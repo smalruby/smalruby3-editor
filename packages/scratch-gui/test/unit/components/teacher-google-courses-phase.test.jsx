@@ -3,7 +3,7 @@
  * Google Classroom のクラスを探して、まとめて取り込む画面（EPIC #5413 の P2・P3・P4・P7・P10）。
  */
 import '@testing-library/jest-dom';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
 import { Provider } from 'react-redux';
@@ -28,12 +28,15 @@ const COURSES = [
     course('c5', '学級活動', '２年１組', 36),
 ];
 
+const token = (sub) => `h.${btoa(JSON.stringify({ sub }))}.s`;
+
 const renderPhase = (over = {}, { seen = true, locale = 'ja' } = {}) => {
     const props = {
         googleCourses: COURSES,
         googleCoursesStatus: 'loaded',
         googleImport: { status: 'idle', items: [], message: null },
         groups: [],
+        idToken: token('teacher-a'),
         onBack: jest.fn(),
         onCreateOwnClass: jest.fn(),
         onGoOnImport: jest.fn(),
@@ -101,12 +104,19 @@ describe('TeacherGoogleCoursesPhase', () => {
         renderPhase();
         type('1年2');
         expect(shown()).toEqual(['c2']);
-        expect(window.localStorage.getItem('smalruby:classroom:googleImportSearch')).toBe('1年2');
+        cleanup();
+        renderPhase();
+        expect(shown()).toEqual(['c2']);
     });
 
-    test('starts with the word of the last time', () => {
-        window.localStorage.setItem('smalruby:classroom:googleImportSearch', '学級');
+    test('starts with 「技術」 whatever another teacher typed, whose word is still there afterwards', () => {
+        renderPhase({ idToken: token('teacher-b') });
+        type('学級');
+        cleanup();
         renderPhase();
+        expect(screen.getByLabelText('クラスを探す')).toHaveValue('技術');
+        cleanup();
+        renderPhase({ idToken: token('teacher-b') });
         expect(shown()).toEqual(['c5']);
     });
 

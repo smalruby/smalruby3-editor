@@ -102,6 +102,7 @@ const ClassroomTeacherModal = ({
         isVerifyingGoogleCourseAccess,
         onVerifyGoogleCourseAccess,
         googleCoursesStatus,
+        idToken,
         googleImport,
         googleSignInRef,
         googleButtonShown,
@@ -662,6 +663,7 @@ const ClassroomTeacherModal = ({
                     googleCoursesStatus={googleCoursesStatus}
                     googleImport={googleImport}
                     groups={groups || []}
+                    idToken={idToken}
                     onBack={onShowClassList}
                     onCreateOwnClass={handleCreateOwnClass}
                     onGoOnImport={onGoOnImport}

@@ -5,23 +5,12 @@
  * 止まったことも分からない）ので、この端末に残す。先生ごと・クラスごとに分け、作り終えたら消す。
  * 先生は、ログインの ID（`sub`）で分ける。メールアドレスは残さない。
  */
-import { teacherIdFromToken } from './classroom-class-label.js';
+import { loadTeacherOwn, saveTeacherOwn } from './classroom-teacher-own-storage.js';
 
 const STANDARD_PLAN_STORAGE_KEY = 'smalruby:classroomStandardPlans';
 
 const isObject = (value) => !!value && typeof value === 'object' && !Array.isArray(value);
 const isPlan = (plan) => isObject(plan) && Array.isArray(plan.units) && Array.isArray(plan.unsent);
-// 開発用のログインの値は ID を持たない。
-const ownerOf = (idToken) => teacherIdFromToken(idToken) || 'unknown';
-
-const readAll = () => {
-    try {
-        const all = JSON.parse(window.localStorage.getItem(STANDARD_PLAN_STORAGE_KEY));
-        return isObject(all) ? all : {};
-    } catch {
-        return {};
-    }
-};
 
 /**
  * @param {string} idToken - 先生の ID トークン
@@ -29,7 +18,7 @@ const readAll = () => {
  *   スターターを送り終えたか分からない課題の id
  */
 const loadStandardPlans = (idToken) => {
-    const mine = readAll()[ownerOf(idToken)];
+    const mine = loadTeacherOwn(STANDARD_PLAN_STORAGE_KEY, idToken);
     return isObject(mine) ? Object.fromEntries(Object.entries(mine).filter(([, plan]) => isPlan(plan))) : {};
 };
 
@@ -39,17 +28,10 @@ const loadStandardPlans = (idToken) => {
  * @param {{units: Array<string>, unsent: Array<string>}} plan - 残っているもの。`units` が空なら消す
  */
 const saveStandardPlan = (idToken, groupId, plan) => {
-    const all = readAll();
     const { [groupId]: _old, ...mine } = loadStandardPlans(idToken);
     if (plan.units.length > 0) mine[groupId] = plan;
-    if (Object.keys(mine).length > 0) all[ownerOf(idToken)] = mine;
-    else delete all[ownerOf(idToken)];
-    try {
-        if (Object.keys(all).length > 0) window.localStorage.setItem(STANDARD_PLAN_STORAGE_KEY, JSON.stringify(all));
-        else window.localStorage.removeItem(STANDARD_PLAN_STORAGE_KEY);
-    } catch {
-        // 残せなくても、課題作りは続ける（同じ標準課題を選べば、まだの分だけができる）。
-    }
+    // 残せなくても、課題作りは続ける（同じ標準課題を選べば、まだの分だけができる）。
+    saveTeacherOwn(STANDARD_PLAN_STORAGE_KEY, idToken, Object.keys(mine).length > 0 ? mine : null);
 };
 
 export { loadStandardPlans, saveStandardPlan, STANDARD_PLAN_STORAGE_KEY };
