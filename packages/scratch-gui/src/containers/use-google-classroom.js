@@ -6,7 +6,7 @@
 import { useCallback, useRef, useState } from 'react';
 import { defineMessages } from 'react-intl';
 import classroomAPI from '../lib/classroom-api.js';
-import { GOOGLE_COURSE_ACCESS } from '../lib/classroom-google-share.js';
+import { GOOGLE_COURSE_ACCESS, assignmentLinkFor, googleReasonOf } from '../lib/classroom-google-share.js';
 import { showAdminPolicyNotice } from '../lib/google-auth-error.js';
 import {
     requestClassroomAccessToken,
@@ -41,12 +41,6 @@ const importErrorMessages = defineMessages({
         id: 'gui.classroom.googleImport.errorGoogle',
     },
 });
-
-// Why the Google side refused (`google...`, see classroom-error-utils.js), or null when it was not Google.
-const googleReasonOf = (err) => {
-    const reason = (err.body && err.body.reason) || err.googleReason;
-    return typeof reason === 'string' && reason.startsWith('google') ? reason : null;
-};
 
 const importErrorMessageFor = (err, reason) => {
     if (err.isNetworkError || err.isScriptLoadError) return importErrorMessages.network;
@@ -229,6 +223,12 @@ const useGoogleClassroom = ({
         [intl, showError],
     );
 
+    /** A refused or expired permission is useless: the next try asks for it again (#1175). */
+    const forgetGoogleAccess = useCallback(() => {
+        clearClassroomAccessToken();
+        setGoogleAccessToken(null);
+    }, []);
+
     /** Forget the Google permission and the classes read with it: they are not those of the next teacher. */
     const resetGoogle = useCallback(() => {
         clearClassroomAccessToken();
@@ -339,7 +339,7 @@ const useGoogleClassroom = ({
             try {
                 const accessToken = googleAccessToken || (await askGoogleAccess());
                 if (!accessToken) return;
-                const link = `${window.location.origin}${window.location.pathname}?classcode=${selectedClassroom.joinCode.toLowerCase()}`;
+                const link = assignmentLinkFor(selectedClassroom);
                 const result = await classroomAPI.postGoogleAssignment(
                     idToken,
                     accessToken,
@@ -414,6 +414,8 @@ const useGoogleClassroom = ({
         handleCheckGoogleCourseAccess,
         handleVerifyGoogleCourseAccess,
         googleCoursesStatus,
+        askGoogleAccess,
+        forgetGoogleAccess,
         resetGoogle,
         handleShowGoogleCourses,
         handleLoadGoogleCourses,

@@ -1252,3 +1252,60 @@ describe('TeacherClassDetail — a lesson date left undecided (#3470)', () => {
         expect(document.querySelector('[data-testid="classroom-detail-lesson-date-undecided"]')).toBeNull();
     });
 });
+
+describe("TeacherClassDetail — making it today's assignment (#5488)", () => {
+    const byTestId = (id) => document.querySelector(`[data-testid="${id}"]`);
+    const today = (over = {}) => ({
+        authProvider: 'google',
+        posts: {},
+        onMakeToday: jest.fn(),
+        onPostToday: jest.fn(),
+        ...over,
+    });
+    const group = (over = {}) => ({
+        groupId: 'g1',
+        googleClassroomCourseId: 'course',
+        googleClassroomLinkedByMe: true,
+        ...over,
+    });
+
+    test('one press, without asking; ［Set to today］ stays beside it for the lesson date only', () => {
+        const props = today();
+        const selectedClassroom = classroom({ lessonDateUndecided: true });
+        renderDetail({ selectedClassroom, group: group(), today: props, onUpdateAssignmentMeta: jest.fn() });
+        expect(byTestId('classroom-detail-lesson-date-today')).toBeInTheDocument();
+        expect(byTestId('classroom-detail-make-today')).toHaveTextContent('post it');
+        fireEvent.click(byTestId('classroom-detail-make-today'));
+        expect(props.onMakeToday).toHaveBeenCalledWith(selectedClassroom);
+    });
+
+    test("gone while it is today's; last week's one can be decided again", () => {
+        const pinned = group({ todayAssignmentId: 'c1' });
+        const now = classroom({ sortDate: new Date().toISOString() });
+        const { unmount } = renderDetail({ selectedClassroom: now, group: pinned, today: today() });
+        expect(byTestId('classroom-detail-make-today')).toBeNull();
+        unmount();
+        const old = classroom({ sortDate: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString() });
+        renderDetail({ selectedClassroom: old, group: pinned, today: today() });
+        expect(byTestId('classroom-detail-make-today')).toBeInTheDocument();
+    });
+
+    test('an expired one cannot be decided', () => {
+        renderDetail({
+            selectedClassroom: classroom({ expiresAt: '2026-01-01T00:00:00Z' }),
+            group: group(),
+            today: today(),
+        });
+        expect(byTestId('classroom-detail-make-today')).toBeNull();
+    });
+
+    test("a failed post is shown here too, only while it is today's", () => {
+        const props = today({ posts: { c1: { status: 'failed', message: '' } } });
+        const { unmount } = renderDetail({ group: group({ todayAssignmentId: 'c1' }), today: props });
+        fireEvent.click(byTestId('classroom-today-post-submit'));
+        expect(props.onPostToday).toHaveBeenCalled();
+        unmount();
+        renderDetail({ group: group({ todayAssignmentId: 'c2' }), today: props });
+        expect(byTestId('classroom-today-post')).toBeNull();
+    });
+});

@@ -10,6 +10,7 @@ import {
     presenceLegend,
     previousLessonDate,
     streamTodayAssignment,
+    suggestFirstAssignment,
 } from '../../../src/lib/classroom-today-assignment.js';
 
 const c = (id, over = {}) => ({
@@ -307,5 +308,38 @@ describe('expired assignments and 📌 (#3875)', () => {
         const result = streamTodayAssignment({ groupId: 'g1', todayAssignmentId: 'cat' }, classrooms, now);
         expect(result.classroom.classroomId).toBe('second');
         expect(result.pinned).toBe(false);
+    });
+});
+
+describe('suggestFirstAssignment: 決まっていないときに提案する課題 (#5488)', () => {
+    const NOW = Date.parse('2027-04-10T01:00:00Z');
+    const undecided = (classroomId, over = {}) => ({
+        classroomId,
+        groupId: 'g1',
+        lessonDateUndecided: true,
+        sortDate: `2027-04-01T00:00:0${classroomId.slice(-1)}.000Z`,
+        ...over,
+    });
+    const numberOf = { a1: 1, a2: 2, b1: 1, b2: 2 };
+    const group = { groupId: 'g1', topics: ['単元A', '単元B'] };
+    const suggest = (list) => (suggestFirstAssignment(group, list, NOW, { numberOf }) || {}).classroomId;
+    const A = [undecided('a2', { topic: '単元A' }), undecided('a1', { topic: '単元A' })];
+    const B = [undecided('b1', { topic: '単元B' }), undecided('b2', { topic: '単元B' })];
+
+    test('単元のいちばん前の時間', () => {
+        expect(suggest([...B, ...A])).toBe('a1');
+    });
+    test('いちばん前の課題をしまってあれば、同じ単元の次の時間', () => {
+        expect(suggest([...B, { ...A[0] }, { ...A[1], status: 'archived' }])).toBe('a2');
+    });
+    test('保存期限の切れた課題は提案しない', () => {
+        expect(suggest([{ ...A[1], expiresAt: '2027-04-01T00:00:00Z' }, A[0]])).toBe('a2');
+    });
+    test('標準課題でないものは後ろ、作った順', () => {
+        expect(suggest([undecided('x2'), undecided('x1')])).toBe('x1');
+        expect(suggest([undecided('x1'), ...A])).toBe('a1');
+    });
+    test('課題が無ければ null', () => {
+        expect(suggest([])).toBeUndefined();
     });
 });

@@ -106,6 +106,9 @@ const _requestToken = (prompt) =>
     new Promise((resolve, reject) => {
         const expectedState = _generateState();
 
+        // There is one callback, so the request before this one would never be answered. End it as if its
+        // window had been closed: whoever waits for it must not wait forever (#5488).
+        _handleTokenClientError({ type: 'popup_closed' });
         _pendingReject = reject;
         _tokenClient.callback = (response) => {
             _pendingReject = null;

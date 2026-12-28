@@ -6395,6 +6395,47 @@ $seat-tile-min: 36px;
     margin-left: auto;
 }
 
+/* ［ほかの課題を選ぶ］（文字のリンク）。 */
+.stream-card-link {
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: $color-action;
+    font-family: inherit;
+    font-size: $font-size-small;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+/* 今日の課題の配信の様子（EPIC #5480 の A15）: 上に線を引いて、課題の情報と分ける。 */
+.today-post {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    width: 100%;
+    padding-top: 0.375rem;
+    border-top: 1px solid $color-border;
+}
+
+/* 未配信は、いま対処が要るので赤（R4）。 */
+.today-post-alert {
+    color: $color-error;
+    font-weight: $font-weight-bold;
+}
+
+.today-post-done {
+    font-weight: $font-weight-bold;
+}
+
+.today-post-open {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    margin-left: auto;
+    color: $color-action;
+    font-weight: $font-weight-bold;
+}
+
 .stream-card-counts {
     margin-left: auto;
     font-size: $font-size-medium;

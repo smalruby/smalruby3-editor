@@ -650,6 +650,18 @@ class ClassroomAPI {
     }
 
     /**
+     * Make an assignment today's assignment of its class and set its lesson date to today, in one call.
+     * Pressing it for another assignment on the same day gives the first one its lesson date back (`restored`).
+     * @param {string} idToken - Teacher ID token
+     * @param {string} classroomId - Classroom (assignment) ID
+     * @returns {Promise<object>} {groupId, todayAssignmentId, sortDate, lessonDateUndecided,
+     *   restored?: {classroomId, sortDate, lessonDateUndecided}}
+     */
+    async makeTodayLesson(idToken, classroomId) {
+        return this._request('POST', `/classrooms/${classroomId}/today-lesson`, null, idToken);
+    }
+
+    /**
      * Where the students of a class are now (［いまの様子］・#2989): per seat number, the
      * assignment opened last within an hour. No nicknames.
      * @param {string} idToken - Teacher ID token
@@ -887,7 +899,9 @@ class ClassroomAPI {
      * @param {string} title - Assignment title
      * @param {string} link - Assignment URL
      * @param {string} [description] - Assignment description
-     * @returns {Promise<object>} Created courseWork data
+     * @returns {Promise<object>} {courseWorkId, alternateLink, googlePostedAt, alreadyPosted?}. An assignment posted
+     *   before is not posted again (`alreadyPosted`). Fails with the reason `googlePostInProgress` (409) while
+     *   another screen is posting it, and `googlePostUnknown` (502) when nobody can tell whether it was posted
      */
     async postGoogleAssignment(idToken, googleAccessToken, classroomId, title, link, description) {
         return this._request(

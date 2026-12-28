@@ -485,6 +485,7 @@ const ClassroomTeacherModal = ({ visible = true }) => {
         googleCourseAccess: teacher.googleCourseAccess,
         isVerifyingGoogleCourseAccess: teacher.isVerifyingGoogleCourseAccess,
         onVerifyGoogleCourseAccess: teacher.handleVerifyGoogleCourseAccess,
+        today: teacher.today,
         googleCoursesStatus: teacher.googleCoursesStatus,
         googleImport: teacher.googleImport,
         googleSignInRef: teacher.googleSignInRef,
