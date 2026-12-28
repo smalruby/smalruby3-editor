@@ -234,7 +234,8 @@ stateDiagram-v2
 | `smalruby:classroom:googleImportSearch` | 先生が [Google Classroom から取り込む画面](teacher-google-courses.md)の「クラスを探す」に最後に残した言葉（先生のログインの ID → 言葉）。同じ先生が次に開いたときに、この言葉で絞って始める（空にしたら、空のまま始める）。先生が変えるまでは無い |
 | `smalruby:classroomStandardPlans` | [標準課題を割り当てる画面](teacher-standard-assign.md)で割り当てようとして、まだ作り終えていない単元（先生のログインの ID → クラス → 単元の名前）。全部できたら消す |
 | `smalruby:classroomTeacherPanelPosition` | いまの課題の状況のパネルの位置 |
-| `smalruby:classroomNotifications` | お知らせセンターの日ごとの控え |
+| `smalruby:classroomNotifications` | お知らせセンターの日ごとの控え。だれの控えかは先生のログインの ID で見分ける（メールアドレスは入れない）。別の先生のもの・メールアドレスが入った前の形のものは、読まずに消す。**ログインが終わると消す** |
+| `smalruby:sharedAuthorProfile` | みんなの課題に投稿したときの表示名と所属。**ログインが終わると消す**（次は、自分の投稿から表示名を入れる） |
 | `smalruby:classroomOverallGrade:<groupId>` | [総合評価](teacher-grading-overall.md)の設定 |
 | `smalruby:classroom:sharedRecommendLater` | みんなの課題の推薦の帯で［あとで］を押した投稿（新しい 100 件まで） |
 
@@ -250,7 +251,12 @@ stateDiagram-v2
   （クラス・課題・アーカイブ・メンバー・みんなの課題と合言葉・お知らせ・Google Classroom の許可とクラス・返していないコメント。`use-teacher-classroom.js` の `forgetTeacher`）。
   先生の画面に覚えておくものを足したら、ここにも足す。
 - 前の先生が頼んだ返事があとから届いても、次の先生の画面には何もしない（`containers/use-teacher-login.js`）。サーバーに届いた操作は取り消さない。
-  始めてあった提出物のダウンロードは、最後まで続く。
+- 提出物の一括ダウンロード（課題 1 つ・クラス全部）は、ログアウトすると止まる。残りの作品は読まず、作りかけの ZIP は保存しない。
+  進み具合もエラーも次の先生には出さず、次の先生はすぐに自分のダウンロードを始められる。クラス管理を隠しただけなら、最後まで続く。
+- 人が分かるもの（お知らせの控え・投稿の表示名と所属・ログインの記録・Microsoft のログインの控え）は、端末から消す
+  （`lib/classroom-teacher-session.js` の `clearTeacherSession`。人が分かるものを端末に残すキーを足したら、ここにも足す）。
+  返事を待って端末に書くものは、`teacherLoginsEnded` が変わっていたら書かない。設定と作業の印（上の表のほかのキー）は残す。
+- 上の 2 つは、ログインが切れて、だれもログインしていなくなったときも同じ（席を離れたあとに保存されるのを防ぐため）。
 - 同じ先生のログインが新しくなっただけ・切れたあとに同じ先生がログインし直しただけのときは、忘れない。
 
 ### 生徒のセッションを消すとき

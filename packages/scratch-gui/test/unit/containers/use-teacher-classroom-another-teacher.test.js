@@ -134,4 +134,16 @@ describe('useTeacherClassroom — another teacher logs in', () => {
             sharing: false,
         });
     });
+
+    test('nothing that tells who B is stays on this PC after the logout, nor comes later (#5461)', async () => {
+        const slow = later();
+        classroomAPI.listNotifications.mockReturnValue(slow.promise);
+        window.localStorage.setItem('smalruby:sharedAuthorProfile', '{"authorName":"B 先生"}');
+        window.localStorage.setItem('smalruby:classroomTeacher', '{"provider":"google"}');
+        const { result } = await renderTeacher();
+        await act(async () => result.current.handleTeacherLogout());
+        await act(async () => slow.resolve({ notifications: [{ id: 'n1' }], unreadCount: 1 }));
+        expect({ ...window.localStorage }).toEqual({});
+        expect({ ...window.sessionStorage }).toEqual({});
+    });
 });

@@ -5,7 +5,7 @@
 import { act, renderHook } from '@testing-library/react';
 import useTeacherAuth, { logoutCachedTeacher } from '../../../src/containers/use-teacher-auth.js';
 import { clearClassroomAccessToken } from '../../../src/lib/google-classroom-auth.js';
-import { attemptSilentReauth } from '../../../src/lib/teacher-auth.js';
+import { attemptSilentReauth, clearAuthSession } from '../../../src/lib/teacher-auth.js';
 
 jest.mock('../../../src/lib/teacher-auth.js', () => ({
     cancelGoogleLogin: jest.fn(),
@@ -94,5 +94,24 @@ describe('useTeacherAuth handleTeacher401', () => {
         await act(async () => expect(await hook.result.current.handleTeacher401()).toBeNull());
         expect(hook.result.current.idToken).toBeNull();
         expect(hook.showSessionExpiredError).toHaveBeenCalledTimes(1);
+    });
+
+    // The screen may be thrown away together with the logout: the hook itself forgets, not an effect of the screen.
+    test.each([
+        ['logged out', (r) => r.logoutAuth()],
+        ['expired', (r) => r.handleTeacher401()],
+    ])('forgets the teacher on this PC when the login is %s (#5461)', async (_name, end) => {
+        const { result } = renderAuth();
+        act(() => result.current.setAuthProvider('microsoft'));
+        window.localStorage.setItem('smalruby:classroomTeacher', '{"provider":"microsoft"}');
+        window.localStorage.setItem('smalruby:sharedAuthorProfile', '{"authorName":"B"}');
+        window.sessionStorage.setItem('smalruby:classroomTeacherToken', '{}');
+        clearAuthSession.mockClear();
+        await act(async () => {
+            await end(result.current);
+        });
+        expect(window.localStorage.length).toBe(0);
+        expect(window.sessionStorage.length).toBe(0);
+        expect(clearAuthSession).toHaveBeenCalledWith('microsoft');
     });
 });

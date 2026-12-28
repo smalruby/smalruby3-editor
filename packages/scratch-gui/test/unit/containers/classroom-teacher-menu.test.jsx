@@ -6,6 +6,7 @@ import { IntlProvider } from 'react-intl';
 import { Provider } from 'react-redux';
 import { combineReducers, createStore } from 'redux';
 import ClassroomTeacherMenu from '../../../src/containers/classroom-teacher-menu.jsx';
+import { clearTeacherSession } from '../../../src/lib/classroom-teacher-session.js';
 import classroomReducer, {
     closeTeacherModal,
     openTeacherModal,
@@ -105,6 +106,24 @@ describe('ClassroomTeacherMenu container (#1199)', () => {
         expect(mockRestore).not.toHaveBeenCalled();
         expect(mockCachedToken).toBe('dev-secret');
         expect(mockLoadDaily).toHaveBeenCalledWith('dev-secret');
+    });
+
+    test('an answer that comes after the logout does not show its unread count to the next teacher (#5461)', async () => {
+        window.localStorage.setItem(TEACHER_KEY, JSON.stringify({ provider: 'google' }));
+        mockRestore.mockResolvedValue('restored-token');
+        mockLogout.mockImplementation(() => clearTeacherSession());
+        let answer;
+        mockLoadDaily.mockReturnValue(
+            new Promise((resolve) => {
+                answer = resolve;
+            }),
+        );
+        const store = renderMenu();
+        await waitFor(() => expect(mockLoadDaily).toHaveBeenCalled());
+        fireEvent.click(screen.getByTestId('classroom-teacher-menu-button'));
+        fireEvent.click(screen.getByTestId('classroom-teacher-menu-logout'));
+        await act(async () => answer({ notifications: [], unreadCount: 3 }));
+        expect(store.getState().scratchGui.classroom.teacherUnreadCount).toBe(0);
     });
 
     test('menu items request a jump in the teacher modal', async () => {

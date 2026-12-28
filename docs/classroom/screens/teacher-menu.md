@@ -22,7 +22,7 @@
 | いまの課題の状況 | 常に | 着席・提出状況のフローティングパネルを開く（モーダルは開かない） | `classroom-teacher-menu-status-panel` |
 | クラス一覧を開く | 常に | クラス一覧（ダッシュボード）を開く | `classroom-teacher-menu-class-list` |
 | お知らせ | 常に（未読時はバッジ `classroom-teacher-menu-notifications-badge`） | お知らせセンターを開く | `classroom-teacher-menu-notifications` |
-| ログアウト | 常に | 先生をログアウトし、保存したログイン記録も消す | `classroom-teacher-menu-logout` |
+| ログアウト | 常に | 先生をログアウトし、保存したログイン記録と、[端末に残した、人が分かるもの](common.md#先生が入れかわったとき共用の-pc)も消す | `classroom-teacher-menu-logout` |
 
 | data-testid | 要素 | 説明 |
 |---|---|---|

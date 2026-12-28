@@ -11,6 +11,7 @@ import {
     loadTeacherSession,
     loadTeacherToken,
     saveTeacherToken,
+    teacherLoginsEnded,
 } from '../lib/classroom-teacher-session.js';
 import { clearClassroomAccessToken } from '../lib/google-classroom-auth.js';
 import {
@@ -71,11 +72,14 @@ export const setCachedTeacherIdToken = (token) => {
 export const restoreTeacherLogin = async (provider, reauth = attemptSilentReauth, now = Date.now()) => {
     let token = loadTeacherToken(provider, now);
     if (!token) {
+        const ended = teacherLoginsEnded();
         try {
             token = await reauth(provider);
         } catch {
             token = null;
         }
+        // The teacher logged in and out while we were waiting: do not log in again.
+        if (ended !== teacherLoginsEnded()) return _cachedTeacherIdToken;
         if (token) saveTeacherToken(provider, token);
     }
     if (!token) {
@@ -182,6 +186,8 @@ const useTeacherAuth = ({ mode, clearError, setPhase, showSessionExpiredError })
         clearAuthSession(authProvider);
         _cachedTeacherIdToken = null;
         _cachedAuthProvider = null;
+        // Not left to an effect of the screen: the screen may be thrown away together with the logout.
+        clearTeacherSession();
         setIdToken(null);
         setAuthProvider(null);
     }, [authProvider]);
@@ -218,9 +224,12 @@ const useTeacherAuth = ({ mode, clearError, setPhase, showSessionExpiredError })
         }
         setIdToken(null);
         _cachedTeacherIdToken = null;
+        // Nobody is logged in: as with a logout, nothing of this teacher stays on a shared PC (#5461).
+        clearAuthSession(authProvider);
+        clearTeacherSession();
         showSessionExpiredError();
         return null;
-    }, [handleSilentReauth, isCurrentLogin, login, showSessionExpiredError]);
+    }, [authProvider, handleSilentReauth, isCurrentLogin, login, showSessionExpiredError]);
 
     // Debug: expose forceTeacher401 for manual testing
     useEffect(() => {

@@ -141,7 +141,7 @@
 
 | 種別 | キー / 変数 | 内容 |
 |------|------------|------|
-| localStorage | `smalruby:sharedAuthorProfile` | 表示名・所属表記の記憶（無いときは自分の投稿の表示名を使う） |
+| localStorage | `smalruby:sharedAuthorProfile` | 表示名・所属表記の記憶（無いときは自分の投稿の表示名を使う）。先生のログアウト・ログイン切れで消す |
 | localStorage | `smalruby:classroom:sharedRecommendLater` | 推薦の提案の帯で［あとで］を押した投稿の id の並び（新しい 100 件まで） |
 | env（Lambda） | `SHARE_DAILY_LIMIT`（既定 10）/ `REPORT_DAILY_LIMIT`（既定 20） | 1日あたりの共有 / 通報回数制限 |
 | env（Lambda） | `SHARED_STARTER_MAX_BYTES`（既定 50MB） | 共有スターターの容量上限 |

@@ -72,6 +72,20 @@ describe('use-teacher-auth restore (#1199)', () => {
         expect(JSON.parse(window.localStorage.getItem(TEACHER_KEY)).provider).toBe('google');
     });
 
+    test('a silent re-auth answered after the teacher logged in and out leaves nothing (#5461)', async () => {
+        const fresh = `h.${btoa(JSON.stringify({ exp: Date.now() / 1000 + 3600 }))}.s`;
+        window.localStorage.setItem(TEACHER_KEY, JSON.stringify({ provider: 'google' }));
+        const { auth } = loadModules();
+        const token = await auth.restoreTeacherLogin('google', () => {
+            auth.setCachedTeacherIdToken('manual-token');
+            auth.logoutCachedTeacher();
+            return Promise.resolve(fresh);
+        });
+        expect(token).toBeNull();
+        expect(auth.getCachedTeacherIdToken()).toBeNull();
+        expect(window.sessionStorage.length).toBe(0);
+    });
+
     test('logoutCachedTeacher forgets token, provider session and persisted login', async () => {
         window.localStorage.setItem(TEACHER_KEY, JSON.stringify({ provider: 'microsoft' }));
         const { auth, teacherAuth } = loadModules();
