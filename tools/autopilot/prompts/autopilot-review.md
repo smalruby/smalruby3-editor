@@ -70,6 +70,7 @@ PR の base が `topic/...`（Issue 本文の `autopilot-base:`）のとき、da
      （`ref` に `Q<n>`、`title` に何が起きるか、`recommendation` に AI の案、`alternatives` にほかの案）。**Issue は作らない**（daemon が作る）。
      **既存の不具合なら `bugBasis` も書く**（どこに何と書いてあり、いまどう違うか・この PR の前から起きていること。決め方は決め方の約束の
      「既存の不具合か、仕様の変更か」）。書かなければ、仕様の変更として扱われる。
+     **個人情報に関わるなら `privacy` も書く**（だれの何が、だれに見える・どこに残るか。約束の「個人情報に関わるか」）。
    - 合意のとおり → `as-agreed` と `basis`。
 3. **この PR で悪くなったものは後続へ出せない。** 直すか、その部分を外して元の動きに戻す（Must）。
 4. 人間が読む台帳（`autopilot-judgment`）には書かない。
@@ -89,6 +90,12 @@ HEAD_BRANCH=$(git branch --show-current)
 ```
 
 `PR` が空のままなら、ほかの PR を推測せずに `signal:"error"`（`AUTOPILOT_ERROR`）で止まり、`summary` に「対象の PR が見つからない」と書く（#3491）。
+
+### 1.5 前の子の Must と、同じ原因の所を見る（EPIC の子のとき）
+
+- `"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/sibling-musts "<PR の base の topic/...>"` で、同じ topic にもう入った子の Must を読み、
+  **同じ原因がこの PR に無いか**を 1 件ずつ確かめる。
+- 直しの PR では、PR 本文の「## 同じ原因の所」が本当かを、自分でも grep して確かめる。抜けがあれば **[Must]**。
 
 ### 2. 変更が touch する領域の `.claude/rules/<area>/` を読む
 
