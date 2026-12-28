@@ -14,6 +14,7 @@ import classNames from 'classnames';
 import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
+import useDocumentVisible from '../../containers/use-document-visible.js';
 import { useStandardIndex } from '../../containers/use-standard-source.js';
 import { DEFAULT_MESH_GROUP_LIMIT } from '../../lib/classroom-assignment-utils.js';
 import { classColorStyle } from '../../lib/classroom-class-color.js';
@@ -23,6 +24,7 @@ import {
     isAssignmentExpired,
     isLessonDateUndecided,
     lessonDateKey,
+    localDateKey,
 } from '../../lib/classroom-class-list-summary.js';
 import { buildAssignmentSections } from '../../lib/classroom-group-utils.js';
 import { retentionLevel } from '../../lib/classroom-retention.js';
@@ -2111,12 +2113,19 @@ const TeacherAssignmentBoard = ({
             ? nextLessonFrom(group, classrooms, current, Date.now(), { numberOf: timeNumbers })
             : null;
     const cardId = suggested ? suggested.classroomId : currentId;
+    // Left open until another day (the PC sleeps until the next lesson): coming back to the page draws the board
+    // again, and the counts of who entered that day are read again (#5489). The day goes on only while the page is
+    // seen, because nothing is read while it is hidden.
+    const pageVisible = useDocumentVisible();
+    const dayRef = useRef(null);
+    if (pageVisible || !dayRef.current) dayRef.current = localDateKey(Date.now());
+    const dayKey = dayRef.current;
     const handleChooseOther = useCallback(() => setTab('classwork'), [setTab]);
     const retention = tab === 'stream' ? retentionSummary(classrooms, archivedClassrooms) : null;
     useEffect(() => {
         if (current) ensureSummary(current.classroom, { refresh: true });
-        // Only when the current assignment changes (or the stream is shown again), not on every render.
-    }, [currentId, ensureSummary]);
+        // Only when the current assignment or the day changes (or the stream is shown again), not on every render.
+    }, [currentId, dayKey, ensureSummary]);
     // Back from［⚙ クラスの設定］(the board stayed while they were shown): a new class size or
     // joins in the meantime are not in the counts shown, so the open row and the stream card
     // are read again (#3584).
@@ -2224,7 +2233,7 @@ const TeacherAssignmentBoard = ({
             cancelled = true;
             if (timer) clearInterval(timer);
         };
-    }, [presenceTab, onLoadGroupPresence, group.groupId]);
+    }, [presenceTab, onLoadGroupPresence, group.groupId, dayKey]);
     const nowCounts = nowCountsByAssignment(presence.seats);
     // ［授業］を開いた・読み直したとき（presence を読んだとき）、生徒がいる課題の行の数を読む（#3849）:
     // 今日の課題と、いま開いている生徒がいる課題を、合わせて BOARD_SUMMARY_MAX 件まで。

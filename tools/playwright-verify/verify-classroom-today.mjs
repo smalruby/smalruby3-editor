@@ -3,6 +3,7 @@
 //   BASE=https://preview.smalruby.app/<slug>/ node verify-classroom-today.mjs   # 全部で 3 分ほど。省くと dev server
 //   ONLY=ok,cut node verify-classroom-today.mjs                                 # 名前が合う場面だけ
 //   DOCS_SHOTS=1 node verify-classroom-today.mjs                                # + docs/classroom/screenshots の画像
+//   WAIT_MS=90000 node verify-classroom-today.mjs                               # 画面を待つ長さ（既定 45000）。開くのが遅い dev server で使う
 // 前提: .env に DEV_BYPASS_TOKEN（ログに出さない）。
 import { mkdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';

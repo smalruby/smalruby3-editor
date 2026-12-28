@@ -2622,4 +2622,44 @@ describe('TeacherAssignmentBoard — a following week (#5489)', () => {
         openRow('c2');
         await waitFor(() => expect(byTestId('classroom-board-row-counts-c2')).toHaveTextContent('Joined 28 of 30'));
     });
+
+    test('left open until another day: coming back reads who entered that day, on both tabs', async () => {
+        const counts = { joined: 28, joinedToday: 28, capacity: 30, submitted: 12 };
+        const onLoadAssignmentSummary = jest.fn().mockResolvedValue(counts);
+        const onLoadGroupPresence = jest.fn().mockResolvedValue([]);
+        const comeBackAfter = (days) => {
+            const now = Date.now() + days * 24 * 60 * 60 * 1000;
+            clock.mockReturnValue(now);
+            for (const state of ['hidden', 'visible']) {
+                visibility.mockReturnValue(state);
+                act(() => {
+                    document.dispatchEvent(new Event('visibilitychange'));
+                });
+            }
+        };
+        const clock = jest.spyOn(Date, 'now');
+        const visibility = jest.spyOn(document, 'visibilityState', 'get');
+        try {
+            renderStream({ classrooms: lessons(0), group: group(), onLoadAssignmentSummary, onLoadGroupPresence });
+            const card = () => byTestId('classroom-board-current-counts-c1');
+            await waitFor(() => expect(card()).toHaveTextContent('Joined 28 of 30'));
+            onLoadAssignmentSummary.mockResolvedValue({ ...counts, joinedToday: 0 });
+            // The same day: nothing is read again.
+            comeBackAfter(0);
+            expect(onLoadAssignmentSummary).toHaveBeenCalledTimes(1);
+            comeBackAfter(7);
+            await waitFor(() => expect(card()).toHaveTextContent('Joined 0 of 30'));
+            expect(byTestId('classroom-board-next')).toHaveTextContent('Next lesson: B');
+
+            fireEvent.click(byTestId('classroom-board-tab-classwork'));
+            const tag = () => byTestId('classroom-board-row-tag-joined-c1');
+            await waitFor(() => expect(onLoadGroupPresence).toHaveBeenCalledTimes(1));
+            onLoadAssignmentSummary.mockResolvedValue({ ...counts, joinedToday: 2 });
+            comeBackAfter(1);
+            await waitFor(() => expect(tag()).toHaveTextContent('2/30'));
+        } finally {
+            clock.mockRestore();
+            visibility.mockRestore();
+        }
+    });
 });
