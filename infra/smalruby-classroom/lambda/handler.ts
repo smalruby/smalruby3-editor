@@ -622,7 +622,7 @@ async function callGoogleClassroomAPI(
   const url = `https://classroom.googleapis.com/v1/${path}`;
   // stg の確認では、Google の代わりにモックが答える（本番では使わない）。
   const mock = googleClassroomMockScenario(accessToken, { stage: STAGE, devBypassToken: DEV_BYPASS_TOKEN });
-  const response = mock ? googleClassroomMock(mock, method, path) : await fetch(url, {
+  const response = mock ? googleClassroomMock(mock, method, path, body) : await fetch(url, {
     method,
     headers: {
       Authorization: `Bearer ${accessToken}`,
@@ -3643,6 +3643,92 @@ export function googlePostedOf(item: Record<string, unknown> | undefined): {
   };
 }
 
+/** 配信を始めてから、これより長く終わらなければ、途中で落ちたとみなす（Lambda の時間切れ 30 秒より長くする）。 */
+const GOOGLE_POST_LOCK_MS = 35_000;
+
+/** 配信の結果が分からない（課題ができたかもしれない）。画面は「確かめられません」と出し、もう一度押すと一覧から調べる。 */
+class GooglePostUnknownError extends Error {}
+/** ほかの操作が、同じ課題を配信している途中。 */
+class GooglePostInProgressError extends Error {}
+
+/**
+ * Google のコースの課題の一覧から、同じリンクの課題を探す。リンクの題は Google がページの題に替えるので、URL で見分ける。
+ * 探すのは、いま配信しようとした課題なので、新しいほうの 1 ページで足りる。
+ * @returns 見つけた課題。無ければ null
+ */
+async function findPostedCourseWork(
+  call: GoogleClassroomCall, courseId: string, link: string, operation: string,
+): Promise<{ id: string; alternateLink: string; topicId?: string } | null> {
+  const res = await call(`courses/${courseId}/courseWork?pageSize=100&orderBy=updateTime%20desc`, 'GET', undefined, operation) as {
+    courseWork?: Array<{ id: string; alternateLink: string; topicId?: string; materials?: Array<{ link?: { url?: string } }> }>;
+  };
+  return (res.courseWork ?? []).find(w => (w.materials ?? []).some(m => m.link?.url === link)) ?? null;
+}
+
+/**
+ * 課題を 1 回だけ配信する。Google は同じ中身を 2 回受けると課題を 2 つ作り、作ったのに返事だけが失われることもある。
+ *
+ * 課題の行の `googlePostStartedAt` に始めた時刻を書いてから送る（条件つきの書き込みなので、同時に押しても 1 つだけが進む）。
+ * - 断られた（4xx）: 課題はできていないので、印を消す。
+ * - 返事が無い・5xx: できたか分からない。一覧で同じリンクの課題を探し、あればそれを使う。
+ * - 前の配信の印が残っていた: 送る前に一覧を探す（ふつうの配信では一覧を読まない）。
+ * 結果が分からないまま終わるときは、印を 0 にする（すぐやり直せて、次は一覧から探す）。
+ */
+async function postCourseWorkOnce(
+  classroomId: string, link: string, find: () => ReturnType<typeof findPostedCourseWork>,
+  post: () => Promise<{ courseWork: { id: string; alternateLink: string }; topicApplied: boolean }>,
+): Promise<{ courseWork: { id: string; alternateLink: string }; topicApplied: boolean }> {
+  const now = Date.now();
+  const mark = (UpdateExpression: string, ExpressionAttributeValues?: Record<string, number>) => docClient.send(new UpdateCommand({
+    TableName: CLASSROOMS_TABLE, Key: { classroomId }, UpdateExpression, ExpressionAttributeValues,
+    ConditionExpression: 'attribute_exists(classroomId)',
+  }));
+  let before: Record<string, unknown> | undefined;
+  try {
+    const locked = await docClient.send(new UpdateCommand({
+      TableName: CLASSROOMS_TABLE,
+      Key: { classroomId },
+      UpdateExpression: 'SET googlePostStartedAt = :now',
+      ExpressionAttributeValues: { ':now': now, ':stale': now - GOOGLE_POST_LOCK_MS },
+      ConditionExpression: 'attribute_exists(classroomId) AND attribute_not_exists(googleClassroomCourseWorkId)'
+        + ' AND (attribute_not_exists(googlePostStartedAt) OR googlePostStartedAt < :stale)',
+      ReturnValues: 'ALL_OLD',
+    }));
+    before = locked.Attributes;
+  } catch (err) {
+    if ((err as { name?: string })?.name === 'ConditionalCheckFailedException') throw new GooglePostInProgressError();
+    throw err;
+  }
+  const posted = (w: { id: string; alternateLink: string; topicId?: string }) => (
+    { courseWork: { id: w.id, alternateLink: w.alternateLink }, topicApplied: Boolean(w.topicId) });
+  const unknown = async (err: unknown) => {
+    await mark('SET googlePostStartedAt = :zero', { ':zero': 0 });
+    // 許可が切れた・足りないで一覧を読めないなら、先生が直せるように、その理由を返す
+    if (err instanceof GoogleAPIError && err.statusCode < 500) throw err;
+    console.error('Google Classroom post result unknown', { classroomId, error: (err as Error)?.message });
+    throw new GooglePostUnknownError();
+  };
+  if (before?.googlePostStartedAt !== undefined) {
+    let found;
+    try { found = await find(); } catch (err) { return unknown(err); }
+    if (found) return posted(found);
+  }
+  try {
+    return await post();
+  } catch (err) {
+    if (err instanceof GoogleAPIError && err.statusCode < 500) {
+      await mark('REMOVE googlePostStartedAt');
+      throw err;
+    }
+    let found;
+    try { found = await find(); } catch (e) { return unknown(e); }
+    if (found) return posted(found);
+    // いまの一覧には無い。遅れて出てくるかもしれないので、次は一覧から探す
+    await mark('SET googlePostStartedAt = :zero', { ':zero': 0 });
+    throw err instanceof GoogleAPIError ? err : new GoogleAPIError(502, 'Google Classroom API unreachable');
+  }
+}
+
 async function handlePostAssignment(
   identity: TeacherIdentity,
   accessToken: string,
@@ -3701,9 +3787,31 @@ async function handlePostAssignment(
   const description = typeof body.description === 'string' ? body.description.trim() : '';
 
   const topicName = normalizeGoogleTopicName(body.topicName);
+  // A 404 means something different depending on who pressed the button: for
+  // anyone but the linker it is "you are not a teacher of that course", but
+  // the linker *is* one, so for them it means the course is gone or no longer
+  // reachable — telling them to ask the teacher who linked it would point
+  // them at themselves (issue #1184).
+  const operation = isGoogleClassroomLinker(identity, linkedByItem) ? 'postCourseWorkAsLinker' : 'postCourseWork';
 
-  const { courseWork, topicApplied } = await postCourseWorkWithTopic(
-    (path, method, reqBody, operation) => callGoogleClassroomAPI(accessToken, path, method, reqBody, operation),
+  // もう配信した課題は、もう一度送らない（返事が届かなかった先生が押し直しても、課題は 1 つ）
+  const already = googlePostedOf(result.Item);
+  if (already.googleClassroomCourseWorkId) {
+    return {
+      statusCode: 200,
+      body: JSON.stringify({
+        courseWorkId: already.googleClassroomCourseWorkId,
+        alternateLink: result.Item.googleClassroomAlternateLink || null,
+        googlePostedAt: already.googlePostedAt,
+        topicApplied: false,
+        alreadyPosted: true,
+      }),
+    };
+  }
+
+  const call: GoogleClassroomCall = (path, method, reqBody, operation) => callGoogleClassroomAPI(accessToken, path, method, reqBody, operation);
+  const post = () => postCourseWorkWithTopic(
+    call,
     courseId,
     {
       title: title.trim(),
@@ -3713,20 +3821,19 @@ async function handlePostAssignment(
       materials: [{ link: { url: link, title: 'スモウルビーで開く' } }],
     },
     topicName,
-    // A 404 means something different depending on who pressed the button: for
-    // anyone but the linker it is "you are not a teacher of that course", but
-    // the linker *is* one, so for them it means the course is gone or no longer
-    // reachable — telling them to ask the teacher who linked it would point
-    // them at themselves (issue #1184).
-    isGoogleClassroomLinker(identity, linkedByItem) ? 'postCourseWorkAsLinker' : 'postCourseWork',
+    operation,
   );
+  const { courseWork, topicApplied } = await postCourseWorkOnce(
+    classroomId, link, () => findPostedCourseWork(call, courseId, link, operation), post);
 
   // Persist courseWork info and the posted time to prevent duplicate posting
   const postedAt = new Date().toISOString();
+  const update = buildGooglePostedUpdate(courseWork, postedAt);
   await docClient.send(new UpdateCommand({
     TableName: CLASSROOMS_TABLE,
     Key: { classroomId },
-    ...buildGooglePostedUpdate(courseWork, postedAt),
+    ...update,
+    UpdateExpression: `${update.UpdateExpression} REMOVE googlePostStartedAt`,
   }));
 
   return {
@@ -3956,7 +4063,7 @@ const TAUGHT_QUERY_CONCURRENCY = 16;
  * @param classroomId - 課題
  * @returns 参加した生徒がいれば true
  */
-async function hasTaughtAssignment(classroomId: string): Promise<boolean> {
+async function hasTaughtAssignment(classroomId: string, onError = false): Promise<boolean> {
   try {
     let startKey: Record<string, unknown> | undefined;
     for (let page = 0; page < MAX_PAGES; page++) {
@@ -3976,7 +4083,7 @@ async function hasTaughtAssignment(classroomId: string): Promise<boolean> {
     return false;
   } catch (err) {
     console.error('taught lookup failed (ignored):', err);
-    return false;
+    return onError;
   }
 }
 
@@ -4271,12 +4378,57 @@ async function sendOrNotFound(command: UpdateCommand): Promise<void> {
   }
 }
 
+/** ［今日の授業にする］で変えた授業日の控え（クラスの行の `todayLessonChange`）。同じ日の決め直しで戻すのに使う。 */
+interface TodayLessonChange {
+  classroomId: string;
+  /** 決めた日（日本時間の YYYY-MM-DD） */
+  on: string;
+  /** 書いた授業日。先生があとで変えていないかを見る */
+  written: string;
+  /** 決める前の授業日 */
+  sortDate: string | null;
+  lessonDateUndecided: boolean;
+}
+
+/**
+ * 同じ日に別の課題へ決め直したとき、前に決めた課題の授業日を、決める前に戻す。
+ * まちがえて決めた課題の授業日が今日のまま残ると、次の週に「次の時間」から外れるため。
+ * 生徒が参加した・先生が授業日を変えた・参加者を数えられないときは戻さない。失敗しても、決め直しは続ける。
+ * @returns 戻した課題。戻さなければ null
+ */
+async function restoreLessonDate(
+  change: TodayLessonChange | undefined, classroomId: string, today: string, now: string,
+): Promise<{ classroomId: string; sortDate: string | null; lessonDateUndecided: boolean } | null> {
+  if (!change || change.on !== today || change.classroomId === classroomId) return null;
+  if (await hasTaughtAssignment(change.classroomId, true)) return null;
+  const { sortDate, lessonDateUndecided } = change;
+  const set = ['#ua = :ua', ...(sortDate ? ['#sd = :sd'] : []), ...(lessonDateUndecided ? ['#ldu = :ldu'] : [])];
+  const remove = [...(sortDate ? [] : ['#sd']), ...(lessonDateUndecided ? [] : ['#ldu'])];
+  try {
+    await docClient.send(new UpdateCommand({
+      TableName: CLASSROOMS_TABLE,
+      Key: { classroomId: change.classroomId },
+      UpdateExpression: `SET ${set.join(', ')}${remove.length ? ` REMOVE ${remove.join(', ')}` : ''}`,
+      ExpressionAttributeNames: { '#ua': 'updatedAt', '#sd': 'sortDate', '#ldu': 'lessonDateUndecided' },
+      ExpressionAttributeValues: {
+        ':ua': now, ':written': change.written, ...(sortDate ? { ':sd': sortDate } : {}), ...(lessonDateUndecided ? { ':ldu': true } : {}),
+      },
+      ConditionExpression: 'attribute_exists(classroomId) AND #sd = :written',
+    }));
+    return { classroomId: change.classroomId, sortDate, lessonDateUndecided };
+  } catch (err) {
+    if ((err as { name?: string })?.name !== 'ConditionalCheckFailedException') console.error('lesson date restore failed (ignored):', err);
+    return null;
+  }
+}
+
 /**
  * ［今日の授業にする］（#3812）: 課題をクラスの「今日の課題」（📌）にし、授業日を今日（日本時間）にする。
  * 先生だけ（クラスを管理できる先生。📌 の口と同じ）。変える前の授業日を返す（画面が「12/15 → 今日」を出すため）。
  * いまの 📌 の口（PATCH /classroom-groups/{id}）と授業日の口（PATCH /classrooms/{id}）はそのまま残す。
  * 課題を先に書き、そのあとクラスの 📌 を書く（途中で落ちても、📌 だけが付いて授業日が古いままには
  * ならない。もう一度押せば両方そろう）。
+ * 同じ日に別の課題へ決め直したら、前に決めた課題の授業日を元に戻す（{@link restoreLessonDate}）。
  * @param identity - 先生
  * @param classroomId - 課題
  * @returns 書いたあとの値と、変える前の授業日
@@ -4315,6 +4467,15 @@ async function handleMakeTodayLesson(
   const sortDate = todayLessonSortDate(nowMs, item);
   const previousSortDate = (item.sortDate || item.createdAt || null) as string | null;
   const previousLessonDateUndecided = lessonDateUndecidedOf(item);
+  const today = jstDate(nowMs);
+  const lastChange = groupResult.Item!.todayLessonChange as TodayLessonChange | undefined;
+  // 同じ日に同じ課題をもう一度決めたときは、はじめの控えを残す（今日の授業日を「決める前」にしない）
+  const change: TodayLessonChange = lastChange && lastChange.on === today && lastChange.classroomId === classroomId
+    ? { ...lastChange, written: sortDate }
+    : {
+      classroomId, on: today, written: sortDate,
+      sortDate: typeof item.sortDate === 'string' ? item.sortDate : null, lessonDateUndecided: previousLessonDateUndecided,
+    };
 
   // 行が読んだあとに消えていたら、書いて作り直さない（UpdateItem は無い行を作るため）。
   await sendOrNotFound(new UpdateCommand({
@@ -4328,11 +4489,12 @@ async function handleMakeTodayLesson(
   await sendOrNotFound(new UpdateCommand({
     TableName: GROUPS_TABLE,
     Key: { groupId },
-    UpdateExpression: 'SET #today = :today, #ua = :ua',
-    ExpressionAttributeNames: { '#today': 'todayAssignmentId', '#ua': 'updatedAt' },
-    ExpressionAttributeValues: { ':today': classroomId, ':ua': now },
+    UpdateExpression: 'SET #today = :today, #ua = :ua, #tlc = :tlc',
+    ExpressionAttributeNames: { '#today': 'todayAssignmentId', '#ua': 'updatedAt', '#tlc': 'todayLessonChange' },
+    ExpressionAttributeValues: { ':today': classroomId, ':ua': now, ':tlc': change },
     ConditionExpression: 'attribute_exists(groupId)',
   }));
+  const restored = await restoreLessonDate(lastChange, classroomId, today, now);
 
   return {
     statusCode: 200,
@@ -4344,6 +4506,7 @@ async function handleMakeTodayLesson(
       lessonDateUndecided: false,
       previousSortDate,
       previousLessonDateUndecided,
+      ...(restored ? { restored } : {}),
     }),
   };
 }
@@ -9055,6 +9218,18 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
           seatNumber: err.seatNumber,
           cause: err.cause,
         }),
+      };
+    }
+    if (err instanceof GooglePostInProgressError) {
+      return {
+        statusCode: 409, headers: corsHeaders,
+        body: JSON.stringify({ error: 'This assignment is being posted to Google Classroom.', reason: 'googlePostInProgress' }),
+      };
+    }
+    if (err instanceof GooglePostUnknownError) {
+      return {
+        statusCode: 502, headers: corsHeaders,
+        body: JSON.stringify({ error: 'Could not tell whether the assignment was posted to Google Classroom.', reason: 'googlePostUnknown' }),
       };
     }
     if (err instanceof GoogleAPIError) {
