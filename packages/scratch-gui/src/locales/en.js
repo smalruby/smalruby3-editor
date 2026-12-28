@@ -644,7 +644,7 @@ export default {
     'gui.classroom.googleImport.importRest': 'Import the rest',
     'gui.classroom.googleImport.loading': 'Reading your classes from Google Classroom…',
     'gui.classroom.googleImport.noCourses':
-        'You are not a teacher of any class in Google Classroom. Make a class in Google Classroom, and connect again. You can also create a class yourself.',
+        'You are not a teacher of any class in Google Classroom. To choose another Google account, or after making a class in Google Classroom, press [Connect again]. You can also create a class yourself.',
     'gui.classroom.googleImport.notConnected':
         'Smalruby is not connected to Google Classroom yet. Press [Connect again].',
     'gui.classroom.googleImport.reconnect': 'Connect again',

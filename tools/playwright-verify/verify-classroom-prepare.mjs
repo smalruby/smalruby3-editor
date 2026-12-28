@@ -733,6 +733,32 @@ const SCENES = {
         await t.see('classroom-class-create-dialog');
         t.check('P10 自分でクラスを作成できる', true);
     },
+    // P10: クラスの無いアカウントを選んだ先生が、［もう一度つなぐ］でアカウントを選び直して続けられる（#5444）。
+    'empty-reconnect': async (t) => {
+        const prompts = async () => (await t.google.prompts()).join(',');
+        // 場面を変えてつなぎ直す。許可の窓を求めてから、次の画面が出るのを待つ（求めなければ下の確認で落ちる）。
+        const reconnect = async (scenario, id) => {
+            const before = (await t.google.prompts()).length;
+            await t.google.set(scenario);
+            await t.click('classroom-google-reconnect');
+            await t.page.waitForFunction((n) => (window.googleMockPrompts || []).length > n, before, { timeout: 5000 }).catch(() => {});
+            await t.see(id);
+        };
+        await t.openImport();
+        t.check('P10 はじめは、いつものとおり許可を求める', (await prompts()) === '', await prompts());
+        const fit = await t.fits('classroom-google-reconnect');
+        t.check('R6 クラスが無い画面が 600px に収まる', fit.ok, JSON.stringify(fit));
+        await t.shot('empty.png');
+        await reconnect('empty', 'classroom-google-no-courses');
+        t.check('P10 ［もう一度つなぐ］で、アカウントを選ぶ窓が出る', (await prompts()) === ',select_account', await prompts());
+        await reconnect('closed', 'classroom-google-not-connected');
+        await reconnect('ok', 'classroom-google-import-confirm');
+        t.check('P10 窓を閉じても、次にまた選べる', (await prompts()) === ',select_account,select_account,select_account', await prompts());
+        t.check('P10 選び直したアカウントのクラスが出る', (await t.tiles()) === 9, await t.tiles());
+        await t.click('classroom-google-import-cancel');
+        await t.openImport();
+        t.check('P10 クラスがあるときは、許可を何度も聞かない', (await t.tiles()) === 9 && (await t.google.prompts()).length === 4, await prompts());
+    },
 };
 
 /** はじめの画面を、いつもの（クラスが 11 個ある先生・日本語・2027-04-05）から変える場面。 */
@@ -740,6 +766,7 @@ const OPTIONS = {
     many: { scenario: 'many' },
     denied: { scenario: 'denied' },
     empty: { scenario: 'empty' },
+    'empty-reconnect': { scenario: 'empty' },
     noroster: { scenario: 'noroster' },
     'next-year': { now: '2026-04-06' },
     'lang-en': { locale: 'en' },

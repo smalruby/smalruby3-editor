@@ -228,6 +228,10 @@ describe('TeacherGoogleCoursesPhase', () => {
         expect(screen.getByTestId('classroom-google-no-courses')).toHaveTextContent(
             'Google Classroom に、先生として入っているクラスがありません。',
         );
+        // The teacher may have chosen the wrong account (#5444).
+        expect(screen.getByTestId('classroom-google-no-courses')).toHaveTextContent(
+            'ほかの Google アカウントを選ぶとき',
+        );
         fireEvent.click(screen.getByTestId('classroom-google-create-own'));
         expect(onCreateOwnClass).toHaveBeenCalled();
         fireEvent.click(screen.getByTestId('classroom-google-reconnect'));

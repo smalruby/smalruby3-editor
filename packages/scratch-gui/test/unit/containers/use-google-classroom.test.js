@@ -8,6 +8,7 @@ import * as auth from '../../../src/lib/google-classroom-auth.js';
 jest.mock('../../../src/lib/google-classroom-auth.js', () => ({
     requestClassroomAccessToken: jest.fn(),
     clearClassroomAccessToken: jest.fn(),
+    chooseClassroomAccountNextTime: jest.fn(),
     getCachedClassroomAccessToken: jest.fn(() => null),
 }));
 
@@ -152,6 +153,7 @@ describe('useGoogleClassroom reading the classes to import (EPIC #5413 P10)', ()
     beforeEach(() => {
         auth.requestClassroomAccessToken.mockResolvedValue('google');
         auth.clearClassroomAccessToken.mockClear();
+        auth.chooseClassroomAccountNextTime.mockClear();
         list = jest.spyOn(classroomAPI, 'listGoogleCourses');
     });
     afterEach(() => list.mockRestore());
@@ -164,6 +166,33 @@ describe('useGoogleClassroom reading the classes to import (EPIC #5413 P10)', ()
         expect(result.current.googleCoursesStatus).toBe('loaded');
         expect(result.current.googleCourses).toEqual([{ courseId: 'c1' }]);
         expect(loadGroups).toHaveBeenCalled();
+        // The permission is kept: Google is not asked again.
+        expect(auth.chooseClassroomAccountNextTime).not.toHaveBeenCalled();
+    });
+
+    test('no class at all: the next connection lets the teacher choose another account (#5444)', async () => {
+        list.mockResolvedValueOnce({ courses: [] });
+        list.mockResolvedValueOnce({ courses: [{ courseId: 'c1' }] });
+        const { result, showError } = renderGoogle();
+        await load(result);
+        expect(result.current.googleCoursesStatus).toBe('loaded');
+        expect(showError).not.toHaveBeenCalled();
+        expect(auth.chooseClassroomAccountNextTime).toHaveBeenCalledTimes(1);
+        await load(result);
+        expect(result.current.googleCourses).toEqual([{ courseId: 'c1' }]);
+        expect(auth.chooseClassroomAccountNextTime).toHaveBeenCalledTimes(1);
+    });
+
+    test('no class at all: the forgotten permission is not used to check the linked class (#5444)', async () => {
+        list.mockResolvedValueOnce({ courses: [] });
+        const access = jest.spyOn(classroomAPI, 'getGoogleCourseAccess').mockResolvedValue({ status: 'teacher' });
+        const { result } = renderGoogle();
+        await load(result);
+        await act(async () => {
+            await result.current.handleCheckGoogleCourseAccess({ groupId: 'g', googleClassroomCourseId: 'c' });
+        });
+        expect(access).not.toHaveBeenCalled();
+        access.mockRestore();
     });
 
     test.each([

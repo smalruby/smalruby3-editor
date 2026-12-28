@@ -27,8 +27,8 @@ const NothingToChoose = ({ empty, hasError, onBack, onCreateOwnClass, onReconnec
         {empty ? (
             <p data-testid="classroom-google-no-courses">
                 <FormattedMessage
-                    defaultMessage="You are not a teacher of any class in Google Classroom. Make a class in Google Classroom, and connect again. You can also create a class yourself."
-                    description="On the import screen when the teacher has no Google Classroom class"
+                    defaultMessage="You are not a teacher of any class in Google Classroom. To choose another Google account, or after making a class in Google Classroom, press [Connect again]. You can also create a class yourself."
+                    description="On the import screen when the teacher has no Google Classroom class; [Connect again] is the button below"
                     id="gui.classroom.googleImport.noCourses"
                 />
             </p>
