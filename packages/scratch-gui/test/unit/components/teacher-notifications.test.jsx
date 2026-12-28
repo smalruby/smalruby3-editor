@@ -3,6 +3,7 @@ import '@testing-library/jest-dom';
 import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
+import TeacherAvatarMenu from '../../../src/components/classroom-teacher-modal/teacher-avatar-menu.jsx';
 import TeacherNotifications from '../../../src/components/classroom-teacher-modal/teacher-notifications.jsx';
 import TeacherEscapeScope, { pressEscape } from '../../helpers/teacher-escape-scope.jsx';
 
@@ -21,6 +22,7 @@ const defaultProps = () => ({
     isOpen: false,
     notifications: [],
     unreadCount: 0,
+    onClose: jest.fn(),
     onMarkAllRead: jest.fn(),
     onOpenLink: jest.fn(),
     onShowAll: jest.fn(),
@@ -136,6 +138,7 @@ describe('TeacherNotifications (EPIC #1111)', () => {
                             isOpen={isOpen}
                             notifications={many(1)}
                             unreadCount={1}
+                            onClose={() => setOpen(false)}
                             onToggle={() => setOpen((v) => !v)}
                         />
                     </TeacherEscapeScope>
@@ -170,5 +173,111 @@ describe('TeacherNotifications (EPIC #1111)', () => {
         fireEvent.click(screen.getByTestId('classroom-notifications-menu-button'));
         expect(screen.getByTestId('classroom-notifications-mark-all-read')).toBeDisabled();
         expect(screen.getByTestId('classroom-notifications-open-all')).toBeEnabled();
+    });
+});
+
+// ヘッダーの右端と同じ並び（ベル → 名前）。開け閉めの状態は、実際と同じく外で持つ。
+const Header = ({ onOpenLink = jest.fn(), onLogout = jest.fn() }) => {
+    const [isOpen, setOpen] = React.useState(false);
+    return (
+        <IntlProvider locale="en">
+            <TeacherEscapeScope>
+                <TeacherNotifications
+                    {...defaultProps()}
+                    isOpen={isOpen}
+                    notifications={many(2)}
+                    unreadCount={2}
+                    onClose={() => setOpen(false)}
+                    onOpenLink={onOpenLink}
+                    onToggle={() => setOpen((v) => !v)}
+                />
+                <TeacherAvatarMenu email="kouji.takao@example.com" onLogout={onLogout} />
+                <button data-testid="outside" type="button" />
+            </TeacherEscapeScope>
+        </IntlProvider>
+    );
+};
+
+// マウスで押す（ブラウザと同じ順。マウスの click は detail が 1）。
+const press = (el) => {
+    fireEvent.mouseDown(el);
+    fireEvent.mouseUp(el);
+    fireEvent.click(el, { detail: 1 });
+};
+const bell = () => screen.getByTestId('classroom-notifications-button');
+const avatar = () => screen.getByTestId('classroom-avatar-button');
+const panel = () => screen.queryByTestId('classroom-notifications-panel');
+const popup = () => screen.queryByTestId('classroom-avatar-popup');
+
+describe('お知らせの欄の外側を押したとき (#5458)', () => {
+    test('名前を押すと欄が閉じ、名前のメニューの［ログアウト］を押せる', () => {
+        const onLogout = jest.fn();
+        render(<Header onLogout={onLogout} />);
+        press(bell());
+        expect(panel()).toBeInTheDocument();
+        press(avatar());
+        expect(panel()).toBeNull();
+        press(screen.getByTestId('classroom-teacher-logout'));
+        expect(onLogout).toHaveBeenCalledTimes(1);
+    });
+
+    test('キーボードで名前を押したとき（mousedown が無い）も欄が閉じる', () => {
+        render(<Header />);
+        press(bell());
+        fireEvent.click(avatar());
+        expect(panel()).toBeNull();
+        expect(popup()).toBeInTheDocument();
+    });
+
+    test('名前のメニューを開いたままキーボードでベルを押すと、名前のメニューが閉じる', () => {
+        render(<Header />);
+        press(avatar());
+        fireEvent.click(bell());
+        expect(popup()).toBeNull();
+        expect(panel()).toBeInTheDocument();
+    });
+
+    test('画面のほかの所を押すと閉じる', () => {
+        render(<Header />);
+        press(bell());
+        press(screen.getByTestId('outside'));
+        expect(panel()).toBeNull();
+    });
+
+    test('ベルをもう一度押すと閉じる（外側の扱いと重なって開き直さない）', () => {
+        render(<Header />);
+        press(bell());
+        press(bell());
+        expect(panel()).toBeNull();
+    });
+
+    test('欄の中を押しても閉じない。⋮ のメニューとお知らせ 1 件は、いままでどおり', () => {
+        const onOpenLink = jest.fn();
+        render(<Header onOpenLink={onOpenLink} />);
+        press(bell());
+        press(screen.getByTestId('classroom-notifications-menu-button'));
+        press(screen.getByTestId('classroom-notifications-mark-all-read'));
+        expect(panel()).toBeInTheDocument();
+        expect(screen.queryByTestId('classroom-notifications-menu')).toBeNull();
+        press(screen.getByTestId('classroom-notification-item-id-0'));
+        expect(onOpenLink).toHaveBeenCalledTimes(1);
+        expect(panel()).toBeInTheDocument();
+    });
+
+    test('キーボードで ⋮ の項目を押しても、欄は開いたまま', () => {
+        render(<Header />);
+        press(bell());
+        fireEvent.click(screen.getByTestId('classroom-notifications-menu-button'));
+        fireEvent.click(screen.getByTestId('classroom-notifications-mark-all-read'));
+        expect(panel()).toBeInTheDocument();
+    });
+
+    test('欄の中から外へドラッグして離しても閉じない', () => {
+        render(<Header />);
+        press(bell());
+        fireEvent.mouseDown(screen.getByTestId('classroom-notification-item-id-0'));
+        // 押した所と離した所が違うと、click は両方を含む親に届く。
+        fireEvent.click(document.body, { detail: 1 });
+        expect(panel()).toBeInTheDocument();
     });
 });
