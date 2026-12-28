@@ -9,6 +9,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { currentSchoolYear } from '../lib/classroom-school-year.js';
 import { findStandardTime } from '../lib/classroom-standard-assignments.js';
+import { loadStandardNotes } from '../lib/classroom-standard-note-storage.js';
 import { loadStandardPlans, saveStandardPlan } from '../lib/classroom-standard-plan-storage.js';
 import { planLeft } from '../lib/classroom-standard-plan.js';
 import { loadStandardIndex } from './use-standard-source.js';
@@ -42,6 +43,7 @@ const useStandardLeft = ({
     const ready = phase === 'teacher-class-list' && classroomsListed && groupsKnown;
     // The mark changes on other screens: read it when the list is shown, and when the assignments change.
     const plans = useMemo(() => (ready ? loadStandardPlans(idToken) : {}), [ready, idToken, classrooms]);
+    const notes = useMemo(() => (ready ? loadStandardNotes(idToken) : {}), [ready, idToken, classrooms]);
 
     const [index, setIndex] = useState(null);
     useEffect(() => {
@@ -71,10 +73,14 @@ const useStandardLeft = ({
                 if (rest.left > 0) result.standardLeft[groupId] = rest;
             }
             const waiting = result.standardLeft[groupId] || (plan && !index);
-            if (group.googleClassroomCourseId && !used.has(groupId) && !waiting) result.unassignedGroups.push(group);
+            // 「なにもしない」 is an answer too: do not ask about the class again (#5429).
+            const decided = !!notes[groupId] && notes[groupId].nothing;
+            if (group.googleClassroomCourseId && !used.has(groupId) && !waiting && !decided) {
+                result.unassignedGroups.push(group);
+            }
         }
         return result;
-    }, [ready, plans, index, classrooms, archivedClassrooms, groups]);
+    }, [ready, plans, notes, index, classrooms, archivedClassrooms, groups]);
 
     // Finished on another screen: without this, archiving one of them later would look like a stop in the middle.
     useEffect(() => {

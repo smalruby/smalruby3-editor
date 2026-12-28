@@ -83,6 +83,7 @@ const TeacherGoogleCoursesPhase = ({
     groups,
     idToken,
     onBack,
+    onChooseGoogleAccount,
     onCreateOwnClass,
     onGoOnImport,
     onImportCourses,
@@ -180,6 +181,22 @@ const TeacherGoogleCoursesPhase = ({
                 error={importing ? null : error}
                 errorTitle={errorTitle}
                 title={<FormattedMessage {...googleImportMessages[TITLES[googleImport.status]]} />}
+                titleEnd={
+                    canChoose && !importing ? (
+                        <button
+                            className={classroomStyles.linkButton}
+                            data-testid="classroom-google-choose-account"
+                            type="button"
+                            onClick={onChooseGoogleAccount}
+                        >
+                            <FormattedMessage
+                                defaultMessage="Choose another Google account"
+                                description="Link next to the title of the screen to choose Google Classroom classes; opens the account chooser of Google"
+                                id="gui.classroom.googleImport.chooseAccount"
+                            />
+                        </button>
+                    ) : null
+                }
             >
                 {importing ? (
                     <GoogleImportProgress
@@ -230,6 +247,7 @@ TeacherGoogleCoursesPhase.propTypes = {
     groups: PropTypes.arrayOf(PropTypes.object).isRequired,
     idToken: PropTypes.string,
     onBack: PropTypes.func.isRequired,
+    onChooseGoogleAccount: PropTypes.func.isRequired,
     onCreateOwnClass: PropTypes.func.isRequired,
     onGoOnImport: PropTypes.func.isRequired,
     onImportCourses: PropTypes.func.isRequired,

@@ -634,6 +634,81 @@ const SCENES = {
         const made = await t.savedAssignments();
         t.check('P7 クラスの画面から押しても、課題は 1 つずつ', inOrder(made, one, 'chat', CHAT) && made.length === CHAT, brief(made));
     },
+    // B1・B3（EPIC #5480）: ［あとで決める］のクラスは数え続け、「なにもしない」のまま終えたクラスは数えない。あとから割り当てても席の断りが出る。
+    'assign-nothing': async (t) => {
+        const row = (courseId, section, studentCount) => ({ courseId, name: '技術', section, studentCount, creationTime: null });
+        await t.replaceCourses([row('nothing-61', '３年１組', 61), row('nothing-0', '３年２組', 0), row('nothing-30', '３年３組', 30)]);
+        const id = await t.importFor('3年');
+        const [over, unknown, plain] = [id['３年１組'], id['３年２組'], id['３年３組']];
+        await t.click('classroom-standard-assign-later');
+        await t.list();
+        const band = await t.text('classroom-class-unassigned');
+        t.check('B1 ［あとで決める］のクラスは、これまでどおり数える', band.includes('クラスが 3 あります'), band);
+        await t.click('classroom-class-unassigned-action');
+        await t.see('classroom-standard-assign-submit');
+        await t.choose(over, 'koshien');
+        await t.choose(unknown, 'koshien');
+        await t.click('classroom-standard-assign-submit');
+        await t.finished();
+        const [first, second, third] = [await t.text(`classroom-standard-assign-item-${over}`), await t.text(`classroom-standard-assign-item-${unknown}`), await t.text(`classroom-standard-assign-item-${plain}`)];
+        t.check('B3 あとから割り当てても、50 席の断りが出る', first.includes('50 人を超えているので、50 席にしました'), first);
+        t.check('B3 あとから割り当てても、40 席の断りが出る', second.includes('40 席にしました'), second);
+        t.check('B3 当たらないクラスには出ない', third.includes('なにもしない') && !third.includes('席'), third);
+        const fit = await t.fits('classroom-standard-assign-finish');
+        t.check('B3 ボタンが 1300×600 に収まる', fit.ok, JSON.stringify(fit));
+        await t.shot('assign-nothing-done.png');
+        await t.click('classroom-standard-assign-finish');
+        const none = async () => {
+            await t.list();
+            await t.page.locator(tid(`classroom-class-card-${over}`)).getByText(`課題 ${KOSHIEN} 件`).waitFor();
+            return (await t.page.locator(tid('classroom-class-unassigned')).count()) === 0;
+        };
+        t.check('B1 「なにもしない」のまま終えたクラスは、案内に数えない', await none());
+        await t.shot('assign-nothing-list.png');
+        await t.signIn('classroom-class-create');
+        t.check('B1 開き直しても、案内は出ない', await none());
+    },
+    // B2（EPIC #5480）: クラスを選ぶ画面で、ほかの Google アカウントを選び直す。
+    'choose-account': async (t) => {
+        const prompts = async () => (await t.google.prompts()).join(',');
+        const link = 'classroom-google-choose-account';
+        /** 場面を変えて押し、選ぶ窓を求めてから、次の画面が出るのを待つ。 */
+        const press = async (button, scenario, next) => {
+            const before = (await t.google.prompts()).length;
+            await t.google.set(scenario);
+            await t.click(button);
+            await t.page.waitForFunction((n) => (window.googleMockPrompts || []).length > n, before, { timeout: 5000 }).catch(() => {});
+            await t.see(next);
+        };
+        await t.openImport();
+        t.check('B2 文字のリンクがある', (await t.text(link)) === 'ほかの Google アカウントを選ぶ', await t.text(link));
+        await press(link, 'many', 'classroom-google-import-confirm');
+        t.check('B2 押すと、アカウントを選ぶ窓が出る', (await prompts()) === ',select_account', await prompts());
+        t.check('B2 選んだアカウントのクラスに替わる', (await t.tiles()) === 120, await t.tiles());
+        const fit = await t.fits('classroom-google-import-confirm');
+        t.check('B2 決定のボタンが 1300×600 に収まる', fit.ok, JSON.stringify(fit));
+        console.log(`     決定のボタンの下端 ${fit.bottom}px・本文 ${fit.screen.join('/')}`);
+        await t.shot('choose-account.png');
+        await press(link, 'closed', 'classroom-google-import-confirm');
+        t.check('B2 窓を閉じると、前の一覧に戻る', (await t.tiles()) === 120 && (await t.page.locator(tid('classroom-error')).count()) === 0, await t.tiles());
+        await press(link, 'empty', 'classroom-google-no-courses');
+        t.check('B2 選んだアカウントにクラスが無いと、次に押すものが分かる', (await t.page.locator(tid(link)).count()) === 0 && (await t.page.locator(tid('classroom-google-reconnect')).isVisible()));
+        await press('classroom-google-reconnect', 'ok', 'classroom-google-import-confirm');
+        t.check('B2 つなぎ直すと、またアカウントを選べる', (await prompts()).endsWith('select_account') && (await t.tiles()) === 9, await prompts());
+        await press(link, 'denied', 'classroom-google-reconnect');
+        t.check('B2 断られたアカウントでは、前の一覧を出さない', (await t.tiles()) === 0 && (await t.text('classroom-error')).includes('許可が足りません'));
+        await press('classroom-google-reconnect', 'ok', 'classroom-google-import-confirm');
+        // 1300×600 の画面を 200% に拡大したときの幅でも、リンクが画面の外に出ない。
+        await t.page.setViewportSize({ width: 650, height: 600 });
+        const box = await t.page.locator(tid(link)).boundingBox();
+        t.check('B2 幅 650 でも、リンクが全部見える', box.x >= 0 && box.x + box.width <= 650, JSON.stringify(box));
+        await t.shot('choose-account-650.png');
+        await t.page.setViewportSize({ width: 1300, height: 600 });
+        await t.page.fill(tid('classroom-google-search'), '3年');
+        await t.importAll();
+        await t.imported();
+        t.check('B2 選び直したあとに取り込める', (await t.saved()).length === 2, (await t.saved()).length);
+    },
     // P7・P9: 途中のクラスを、クラスの画面の「標準課題から作成」から続ける。
     'assign-class': async (t) => {
         const one = (await t.importFor('3年'))['３年１組'];

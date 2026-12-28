@@ -7,6 +7,7 @@ import { act, renderHook } from '@testing-library/react';
 import { useState } from 'react';
 import useStandardAssign from '../../../src/containers/use-standard-assign.js';
 import { resetStandardIndexCache } from '../../../src/containers/use-standard-source.js';
+import { loadStandardNotes } from '../../../src/lib/classroom-standard-note-storage.js';
 import { loadStandardPlans } from '../../../src/lib/classroom-standard-plan-storage.js';
 import { installWebLocks, removeWebLocks } from '../../helpers/web-locks.js';
 
@@ -489,6 +490,120 @@ describe('useStandardAssign', () => {
         expect(status(again)).toBe('done');
         expect(madeIn('g1')).toEqual(CHAT);
         expect(mockServer.rows.every((r) => r.hasAssignment)).toBe(true);
+    });
+
+    describe('what is kept for each class after the screen is closed (EPIC #5480)', () => {
+        const seatsOf = (result) =>
+            Object.fromEntries(result.current.standardAssign.items.map((i) => [i.group.groupId, i.seats]));
+        const openWith = (result, classes, imported) =>
+            act(async () => result.current.handleOpenStandardAssign(classes, { imported }));
+        const over = { ...G1, studentCount: 50 };
+        const unknown = { ...G2, studentCount: 40 };
+        const importTwo = (result) =>
+            openWith(
+                result,
+                [
+                    { group: over, seats: 'over' },
+                    { group: unknown, seats: 'unknown' },
+                    { group: G3, seats: null },
+                ],
+                true,
+            );
+
+        test('the classes left at 「なにもしない」 when all is made, and not the made one (#5429)', async () => {
+            const { result } = renderAssign();
+            await open(result);
+            choose(result, 'g1', 'chat');
+            await start(result);
+            expect(status(result)).toBe('done');
+            expect(loadStandardNotes(token)).toEqual({ g2: { nothing: true }, g3: { nothing: true } });
+        });
+
+        test('nothing is kept by 「あとで決める」, nor when it stopped in the middle (#5429)', async () => {
+            const { result } = renderAssign();
+            await open(result);
+            choose(result, 'g1', 'chat');
+            act(() => result.current.handleLeaveStandardAssign());
+            expect(loadStandardNotes(token)).toEqual({});
+            await open(result);
+            choose(result, 'g1', 'chat');
+            failOnce('create', 2, 'before');
+            await start(result);
+            expect(status(result)).toBe('stopped');
+            expect(loadStandardNotes(token)).toEqual({});
+            await start(result);
+            expect(status(result)).toBe('done');
+            expect(loadStandardNotes(token)).toEqual({ g2: { nothing: true }, g3: { nothing: true } });
+        });
+
+        test('why the seats were changed is shown to the classes assigned later (#5437)', async () => {
+            const { result } = renderAssign();
+            await importTwo(result);
+            act(() => result.current.handleLeaveStandardAssign());
+            await openWith(result, [{ group: over }, { group: unknown }, { group: G3 }], false);
+            expect(seatsOf(result)).toEqual({ g1: 'over', g2: 'unknown', g3: null });
+            choose(result, 'g1', 'chat');
+            await start(result);
+            expect(seatsOf(result)).toEqual({ g1: 'over', g2: 'unknown', g3: null });
+            // Told on the screen of the end: not kept any more.
+            act(() => result.current.handleLeaveStandardAssign());
+            expect(loadStandardNotes(token)).toEqual({ g2: { nothing: true }, g3: { nothing: true } });
+        });
+
+        test('also when a class stopped in the middle is gone on with from the list (#5437)', async () => {
+            const { result } = renderAssign();
+            await importTwo(result);
+            choose(result, 'g1', 'chat');
+            failOnce('create', 2, 'before');
+            await start(result);
+            act(() => result.current.handleLeaveStandardAssign());
+            await act(() => result.current.handleContinueStandardAssign(over, ['chat'], INDEX));
+            expect(status(result)).toBe('done');
+            expect(seatsOf(result)).toEqual({ g1: 'over' });
+        });
+
+        test('not when the teacher changed the seats meanwhile (#5437)', async () => {
+            const { result } = renderAssign();
+            await importTwo(result);
+            act(() => result.current.handleLeaveStandardAssign());
+            const changed = [{ group: { ...over, studentCount: 45 } }, { group: { ...unknown, studentCount: 33 } }];
+            await openWith(result, changed, false);
+            expect(seatsOf(result)).toEqual({ g1: null, g2: null });
+        });
+
+        test('kept too when the classes are imported while others are being made (#5437)', async () => {
+            const { result } = renderAssign();
+            await open(result, [G3]);
+            choose(result, 'g3', 'chat');
+            let release;
+            mockServer.replyGate = new Promise((resolve) => (release = resolve));
+            let making;
+            await act(async () => {
+                making = result.current.handleAssign();
+            });
+            await openWith(result, [{ group: over, seats: 'over' }], true);
+            expect(loadStandardNotes(token)).toEqual({ g1: { seats: 'over' } });
+            release();
+            await act(() => making);
+        });
+
+        test('right after the import, shown even when the browser cannot keep anything', async () => {
+            const blocked = jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+                throw new Error('blocked');
+            });
+            const { result } = renderAssign();
+            await importTwo(result);
+            expect(seatsOf(result)).toEqual({ g1: 'over', g2: 'unknown', g3: null });
+            blocked.mockRestore();
+        });
+
+        test('another teacher on the same PC sees none of it', async () => {
+            const { result } = renderAssign();
+            await importTwo(result);
+            const other = renderAssign({ idToken: `h.${btoa(JSON.stringify({ sub: 'other' }))}.s` });
+            await openWith(other.result, [{ group: over }], false);
+            expect(seatsOf(other.result)).toEqual({ g1: null });
+        });
     });
 
     test('a second press while making does nothing', async () => {

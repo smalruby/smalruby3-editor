@@ -38,6 +38,7 @@ const renderPhase = (over = {}, { seen = true, locale = 'ja' } = {}) => {
         groups: [],
         idToken: token('teacher-a'),
         onBack: jest.fn(),
+        onChooseGoogleAccount: jest.fn(),
         onCreateOwnClass: jest.fn(),
         onGoOnImport: jest.fn(),
         onImportCourses: jest.fn(),
@@ -79,6 +80,22 @@ describe('TeacherGoogleCoursesPhase', () => {
         expect(screen.getByTestId('classroom-google-search-note')).toHaveTextContent(
             '「技術」に合うクラスだけを出しています。文字を消すと、全部のクラスが出ます。',
         );
+    });
+
+    test('another Google account can be chosen next to the title (#5453)', () => {
+        const { onChooseGoogleAccount } = renderPhase();
+        fireEvent.click(screen.getByRole('button', { name: 'ほかの Google アカウントを選ぶ' }));
+        expect(onChooseGoogleAccount).toHaveBeenCalledTimes(1);
+    });
+
+    test.each([
+        ['while reading', { googleCoursesStatus: 'loading' }],
+        ['when there is no class', { googleCourses: [] }],
+        ['when the classes could not be read', { googleCoursesStatus: 'failed' }],
+        ['while importing', { googleImport: { status: 'running', items: [], message: null } }],
+    ])('no link to another account %s (#5453)', (_label, over) => {
+        renderPhase(over);
+        expect(screen.queryByTestId('classroom-google-choose-account')).not.toBeInTheDocument();
     });
 
     test('puts the section and the students together in the way of each language', () => {

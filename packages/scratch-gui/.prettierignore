@@ -437,6 +437,7 @@ src/lib/*
 !src/lib/classroom-standard-create.js
 !src/lib/classroom-standard-plan.js
 !src/lib/classroom-standard-plan-storage.js
+!src/lib/classroom-standard-note-storage.js
 !src/lib/classroom-tab-lock.js
 !src/lib/classroom-teacher-own-storage.js
 !src/lib/classroom-google-import-storage.js

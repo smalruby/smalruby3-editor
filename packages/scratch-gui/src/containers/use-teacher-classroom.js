@@ -561,6 +561,7 @@ const useTeacherClassroom = ({
         handleContinueStandard,
         handleShowGoogleCourses,
         handleLoadGoogleCourses: google.handleLoadGoogleCourses,
+        handleChooseGoogleAccount: google.handleChooseGoogleAccount,
         handleShowPostAssignment: google.handleShowPostAssignment,
         handleBackToDetail: google.handleBackToDetail,
         handlePostAssignment: google.handlePostAssignment,

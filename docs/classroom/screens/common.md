@@ -233,6 +233,7 @@ stateDiagram-v2
 | `smalruby:classroom:standardSchool` | 先生が「標準課題から作成」の「学校の種類」で前に選んだもの（`all` / `es` / `jhs` / `hs`）。次に開いたときにその種類から始める。目録（`index.json`）に無い種類なら「すべて」から始める |
 | `smalruby:classroom:googleImportSearch` | 先生が [Google Classroom から取り込む画面](teacher-google-courses.md)の「クラスを探す」に最後に残した言葉（先生のログインの ID → 言葉）。同じ先生が次に開いたときに、この言葉で絞って始める（空にしたら、空のまま始める）。先生が変えるまでは無い |
 | `smalruby:classroomStandardPlans` | [標準課題を割り当てる画面](teacher-standard-assign.md)で割り当てようとして、まだ作り終えていない単元（先生のログインの ID → クラス → 単元の名前）。全部できたら消す |
+| `smalruby:classroomStandardNotes` | 標準課題を割り当てるときの、クラスごとの覚え書き（先生のログインの ID → クラス → 「なにもしない」と決めた印・席の数を変えた理由）。書くとき・消すときは [端末に残すもの](teacher-standard-assign.md#端末に残すもの) |
 | `smalruby:classroomTeacherPanelPosition` | いまの課題の状況のパネルの位置 |
 | `smalruby:classroomNotifications` | お知らせセンターの日ごとの控え。だれの控えかは先生のログインの ID で見分ける（メールアドレスは入れない）。別の先生のもの・メールアドレスが入った前の形のものは、読まずに消す。**ログインが終わると消す** |
 | `smalruby:sharedAuthorProfile` | みんなの課題に投稿したときの表示名と所属。**ログインが終わると消す**（次は、自分の投稿から表示名を入れる） |
