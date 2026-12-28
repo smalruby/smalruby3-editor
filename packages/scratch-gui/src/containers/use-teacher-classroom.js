@@ -117,6 +117,16 @@ const useTeacherClassroom = ({
         projectChanged,
     });
 
+    const shared = useSharedAssignments({
+        idToken: auth.idToken,
+        handleTeacher401: auth.handleTeacher401,
+        loadClassrooms: classrooms.loadClassrooms,
+        clearError,
+        showError: showErrorOfLogin,
+        intl,
+        setIsLoading,
+    });
+
     const groups = useTeacherGroups({
         idToken: auth.idToken,
         handleTeacher401: auth.handleTeacher401,
@@ -130,6 +140,7 @@ const useTeacherClassroom = ({
         setIsLoading,
         setPhase: setPhaseOfLogin,
         markClassroomCreated: classrooms.markClassroomCreated,
+        onLeaveClass: shared.closeSharedScreens,
     });
 
     const standardAssign = useStandardAssign({
@@ -239,16 +250,6 @@ const useTeacherClassroom = ({
         setPhase,
         openSubmission: submissions.handleOpenSubmission,
         groups: groups.groups,
-    });
-
-    const shared = useSharedAssignments({
-        idToken: auth.idToken,
-        handleTeacher401: auth.handleTeacher401,
-        loadClassrooms: classrooms.loadClassrooms,
-        clearError,
-        showError: showErrorOfLogin,
-        intl,
-        setIsLoading,
     });
 
     // お知らせセンター (EPIC #1111)
