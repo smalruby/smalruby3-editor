@@ -661,6 +661,14 @@ const SCENES = {
                 const fit = await t.fits('classroom-google-import-confirm');
                 t.check('1300×600 に収まり、はみ出さない', fit.ok, JSON.stringify(fit));
                 await t.shot(`seats-${lang}.png`);
+                // タイルが狭い幅（スマホ・拡大率 125% のノート PC）でも、組の番号と席の両方が読める。
+                for (const width of [360, 1280, 1536]) {
+                    await t.page.setViewportSize({ width, height: 800 });
+                    const lost = await t.page.locator(`${TILE}[data-course-id^="seats-"] span`).evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth).map((el) => el.textContent));
+                    const hidden = await t.page.locator(tid('classroom-google-course-long-0')).evaluate(hiddenPixels, unknown);
+                    t.check(`P13 幅 ${width} でも、短いセクションと席が切れない`, lost.length === 0 && hidden === 0, `${lost.join()} / 席は ${hidden}px 隠れている`);
+                    await t.shot(`seats-${lang}-${width}.png`);
+                }
             },
         ]),
     ),

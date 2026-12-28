@@ -1339,9 +1339,11 @@ $teacher-screen-padding-top: $space-small;
 }
 
 /* 「セクション・人数」の行。幅が足りないときは、セクションだけを「…」で切り、人数と席はいつも全部見せる。
+   セクションの 4 文字（３年１組）も入らないほど狭いときだけ、人数を次の行へ送る（組の番号が消えると、クラスを見分けられない）。
    pre は、英語の区切り「, 」の空白を残すため。baseline は、日本語のセクションと英語の人数の文字の高さをそろえるため。 */
 .course-tile-detail {
     display: flex;
+    flex-wrap: wrap;
     align-items: baseline;
     white-space: pre;
 }
@@ -1359,6 +1361,12 @@ $teacher-screen-padding-top: $space-small;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+}
+
+/* 折り返すかは、この 4 文字ぶんの幅で決まる。短いセクションは、文字の幅より広げない。 */
+.course-tile-section {
+    flex: 1 1 4.2em;
+    max-width: max-content;
 }
 
 .course-tile-seats {
