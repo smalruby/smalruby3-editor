@@ -477,6 +477,7 @@ body.teacher .card table td[style],body.teacher .card td{height:20.5mm!important
 .kadai{border:1.8pt solid var(--line);border-radius:2mm;padding:1mm 3mm 2mm;background:#fffdf0}.kadai .ln{display:flex;align-items:flex-end;gap:1.5mm;height:11mm;font-size:10pt;white-space:nowrap}.kadai .ln i{flex:1;border-bottom:1pt solid var(--line);height:8.5mm;font-style:normal;padding:0 1mm;white-space:normal;line-height:1.2;display:flex;align-items:flex-end}
 
 .err{display:flex;flex-direction:column;align-items:flex-start;gap:0;margin:1mm 0}.err span{color:#fff;font-weight:700;font-size:8.6pt;padding:1.5mm 2.5mm;border-radius:1mm;margin-bottom:.4mm;print-color-adjust:exact;-webkit-print-color-adjust:exact}.err i{font-style:normal;background:#fff;color:#333;border-radius:3mm;padding:.3mm 2mm}
+.scr{display:grid;grid-template-columns:70mm 1fr;gap:3mm;align-items:center}.scr figure{margin:0}.scr .names td{height:6.4mm;padding:.4mm 1.5mm}.ls td,.ls th{padding:.7mm 1.8mm;font-size:9.2pt}.ox td{height:7mm;font-size:9.2pt}.ox .m{width:12mm;text-align:center}
 .fix{display:grid;grid-template-columns:66mm 1fr;gap:3mm;align-items:center}.fix th{text-align:left}
 </style>
 </head>
@@ -511,8 +512,8 @@ document.getElementById('tg').addEventListener('change', function(){
 
     <h2 class="sec">1. 10 時間の流れ</h2>
     <table>
-      <tr><th style="width:14mm">時間</th><th>やること</th><th style="width:76mm">できるようになること</th><th style="width:16mm">終わった<br>チェック</th></tr><tr><td style="text-align:center">1</td><td><b>問題の発見</b>：メッセージアプリで困っている人を見つける</td><td>なぜ困ったのかを、しくみから考えられる</td><td style="text-align:center"><span class="ans">✓</span></td></tr><tr><td style="text-align:center">2</td><td>スモウルビーを開く／<b>働きかけ（入力）と応答（出力）</b>のプログラムを作る</td><td>「聞いて待つ」「答え」「言う」が使える</td><td style="text-align:center"><span class="ans">✓</span></td></tr><tr><td style="text-align:center">3</td><td><b>メッセージ</b>で 2 つのスプライトがやりとりする</td><td>合図と中身（変数）のちがいが分かる</td><td style="text-align:center"><span class="ans">✓</span></td></tr><tr><td style="text-align:center">4</td><td><b>メッシュ</b>を使って、別のコンピューターとつながる</td><td>ネットワーク越しに文字を送れる</td><td style="text-align:center"><span class="ans">✓</span></td></tr><tr><td style="text-align:center">5</td><td>おたがいに送れるチャットを作る／用語と図</td><td>用語と図を、自分のチャットで説明できる</td><td style="text-align:center"><span class="ans">✓</span></td></tr><tr><td style="text-align:center">6</td><td><b>課題の設定</b>と<b>設計・計画</b></td><td>だれの、何のための作品かを言える</td><td style="text-align:center"><span class="ans">✓</span></td></tr><tr><td style="text-align:center">7</td><td>チャットを<b>制作</b>する（小さく作る）</td><td>少し作って、動かして確かめられる</td><td style="text-align:center"><span class="ans">✓</span></td></tr><tr><td style="text-align:center">8</td><td>隣の人に使ってもらい、直す（デバッグ）</td><td>思ったとおりに動かない原因を探せる</td><td style="text-align:center"><span class="ans">✓</span></td></tr><tr><td style="text-align:center">9</td><td>困っている人の役で使って<b>評価</b>し、<b>改善・修正</b>する</td><td>使った人の反応から、直すところを決められる</td><td style="text-align:center"><span class="ans">✓</span></td></tr><tr><td style="text-align:center">10</td><td>だれが、どう変わったかを発表する／まとめ</td><td>学んだことを、自分の作品で説明できる</td><td style="text-align:center"><span class="ans">✓</span></td></tr></table>
-    <p class="note" style="margin:0.8mm 0 0">第 2〜5 時は「レッスン」→「チャットをつくろう」で練習してから課題をやる。<b>第 6 時までにレッスン 1・3・4 を終える。</b>レッスン 5 は、課題を設定したあとに参考にする。</p>
+      <tr><th style="width:14mm">時間</th><th>やること</th><th style="width:76mm">できるようになること</th><th style="width:16mm">終わった<br>チェック</th></tr><tr><td style="text-align:center">1</td><td><b>問題の発見</b>：メッセージアプリで困っている人を見つける</td><td>なぜ困ったのかを、しくみから考えられる</td><td style="text-align:center"><span class="ans">✓</span></td></tr><tr><td style="text-align:center">2</td><td>スモウルビーを開き、<b>レッスンでできることを増やす</b></td><td>プログラミングとは何かを、自分の言葉で言える</td><td style="text-align:center"><span class="ans">✓</span></td></tr><tr><td style="text-align:center">3</td><td><b>働きかけ（入力）と応答（出力）</b>／<b>メッセージ</b>でやりとりする</td><td>入力と出力、合図と中身（変数）のちがいが分かる</td><td style="text-align:center"><span class="ans">✓</span></td></tr><tr><td style="text-align:center">4</td><td><b>メッシュ</b>を使って、別のコンピューターとつながる</td><td>ネットワーク越しに文字を送れる</td><td style="text-align:center"><span class="ans">✓</span></td></tr><tr><td style="text-align:center">5</td><td>おたがいに送れるチャットを作る／用語と図</td><td>用語と図を、自分のチャットで説明できる</td><td style="text-align:center"><span class="ans">✓</span></td></tr><tr><td style="text-align:center">6</td><td><b>課題の設定</b>と<b>設計・計画</b></td><td>だれの、何のための作品かを言える</td><td style="text-align:center"><span class="ans">✓</span></td></tr><tr><td style="text-align:center">7</td><td>チャットを<b>制作</b>する（小さく作る）</td><td>少し作って、動かして確かめられる</td><td style="text-align:center"><span class="ans">✓</span></td></tr><tr><td style="text-align:center">8</td><td>隣の人に使ってもらい、直す（デバッグ）</td><td>思ったとおりに動かない原因を探せる</td><td style="text-align:center"><span class="ans">✓</span></td></tr><tr><td style="text-align:center">9</td><td>困っている人の役で使って<b>評価</b>し、<b>改善・修正</b>する</td><td>使った人の反応から、直すところを決められる</td><td style="text-align:center"><span class="ans">✓</span></td></tr><tr><td style="text-align:center">10</td><td>だれが、どう変わったかを発表する／まとめ</td><td>学んだことを、自分の作品で説明できる</td><td style="text-align:center"><span class="ans">✓</span></td></tr></table>
+    <p class="note" style="margin:0.8mm 0 0">第 2 時は「きょうからプログラマー」、第 3〜5 時は「チャットをつくろう」のレッスンで練習してから課題をやる。<b>第 6 時までに、各ページに書いてあるレッスンを終える。</b>レッスン 5 は、課題を設定したあとに参考にする。</p>
 
     <h2 class="sec">2. この単元で使うもの</h2>
     <div class="terms">
@@ -526,7 +527,7 @@ document.getElementById('tg').addEventListener('change', function(){
     <h2 class="sec">4. 提出するもの（先生が見て評価します）</h2>
     <table>
       <tr><th style="width:16mm">課題</th><th>内容</th><th style="width:40mm">提出のしかた</th></tr>
-      <tr><td style="text-align:center">①</td><td>問題の発見（1 ページと、困りごとカード。宿題のカードも）</td><td>ワークシート</td></tr><tr><td style="text-align:center">②〜⑤</td><td>各時間のプログラム（スモウルビーの作品）</td><td>クラスの課題から提出</td></tr>
+      <tr><td style="text-align:center">①</td><td>問題の発見（1 ページと、困りごとカード。宿題のカードも）</td><td>ワークシート</td></tr><tr><td style="text-align:center">レッスン</td><td>「きょうからプログラマー」の必ずやる 5 つ（2 ページ）</td><td>クラスの課題</td></tr><tr><td style="text-align:center">②〜⑤</td><td>各時間のプログラム（スモウルビーの作品）</td><td>クラスの課題から提出</td></tr>
       <tr><td style="text-align:center">⑥</td><td>課題の設定（7 ページ）</td><td>ワークシート</td></tr>
       <tr><td style="text-align:center">⑦</td><td>設計シート（8 ページ）</td><td>ワークシート</td></tr>
       <tr><td style="text-align:center">⑧</td><td>作ったチャットとデバッグの記録（9 ページ）</td><td>作品 + ワークシート</td></tr>
@@ -586,15 +587,14 @@ document.getElementById('tg').addEventListener('change', function(){
   <div class="banner"><span class="unit">双方向コンテンツ</span>スモウルビー・オン・中学校</div>
   <div class="head">
     <div class="num">2</div>
-    <div class="title">スモウルビーを立ち上げてみよう<span class="hour">（第 2 時 前半）</span></div>
+    <div class="title">スモウルビーを立ち上げてみよう<span class="hour">（第 2 時）</span></div>
   </div>
   <div class="name-line"><span></span> 年 <span></span> 組 <span></span> 番　氏名 <span class="nm"></span>　参加コード <span class="cd"></span></div>
 
   <div class="sheet-inner">
     <p class="lead"><b>https://smalruby.app</b> をブラウザで開きます。ブロックを組み合わせて、ネットワークを使った双方向性のあるコンテンツを作れます。</p>
     <h2 class="sec">1. 画面の名前を確かめよう</h2>
-    <figure>
-      <div class="annot">
+    <div class="scr"><figure><div class="annot">
         <img src="images/editor-overview.png" alt="スモウルビーの画面全体">
         <span class="mk" style="left:0.5%;  top:30%">1</span>
         <span class="mk" style="left:16%;   top:30%">2</span>
@@ -605,41 +605,20 @@ document.getElementById('tg').addEventListener('change', function(){
         <span class="mk" style="left:90.5%; top:36%">7</span>
         <span class="mk" style="left:82%;   top:51%">8</span>
         <span class="mk" style="left:4.5%;  top:88.5%">9</span>
-      </div>
-      <figcaption>①〜⑨の名前を、下の語群から選んで表に書きこもう。</figcaption>
-    </figure>
-    <table class="names">
-      <tr>
-        <th style="width:7mm">#</th><th style="width:30mm">名前</th><th>どんなところ</th>
-        <th style="width:7mm">#</th><th style="width:30mm">名前</th><th>どんなところ</th>
-      </tr>
-      <tr><td>①</td><td><span class="ans">カテゴリ</span></td><td>ブロックのなかま分け</td>
-          <td>⑥</td><td><span class="ans">ステージ</span></td><td>実行の結果が見える</td></tr>
-      <tr><td>②</td><td><span class="ans">ブロックパレット</span></td><td>使えるブロックが並ぶ</td>
-          <td>⑦</td><td><span class="ans">スプライトの情報</span></td><td>えらんでいるスプライトの情報</td></tr>
-      <tr><td>③</td><td><span class="ans">スクリプトエリア</span></td><td>ブロックを組み立てる</td>
-          <td>⑧</td><td><span class="ans">スプライトの一覧</span></td><td>スプライトの一覧</td></tr>
-      <tr><td>④</td><td><span class="ans">スタートボタン</span></td><td><img class="ico" src="images/icon-flag.png" alt="緑の旗">プログラムを動かす</td>
-          <td>⑨</td><td><span class="ans">拡張機能</span></td><td><img class="ico" src="images/icon-extension.png" alt="拡張機能を追加">メッシュなどを追加する</td></tr>
-      <tr><td>⑤</td><td><span class="ans">ストップボタン</span></td><td><img class="ico" src="images/icon-stop.png" alt="停止ボタン">プログラムを止める</td>
-          <td colspan="3" style="background:#f7f7f7"></td></tr>
-    </table>
-    <p class="note" style="margin:1mm 0 0; line-height:1.5">語群：カテゴリ ／ ブロックパレット ／ スクリプトエリア ／ スタートボタン<br>
-      　　　ストップボタン ／ ステージ ／ スプライトの情報 ／ スプライトの一覧 ／ 拡張機能</p>
-
-    <h2 class="sec">2. レッスンで、1 つ動かしてみよう</h2>
-    <p class="lead">画面上の<b>「レッスン」</b>→「きょうからプログラマー」の <b>「聞いて答えよう」</b> をやってみよう。できると ✓ がつく。</p>
-    <div class="write lg">できるようになったこと：<span class="ans s">聞いて、答えを使って言わせる</span></div>
-    <div class="task">
-      <div class="tno">れんしゅう</div>
-      <div class="tbody">「聞いて答えよう」が動いたら、<b>「言う」の言葉を 1 つ変えて</b>、もう一度動かす。続けて 3 ページへ。</div>
-    </div>
-
+      </div></figure><div><table class="names"><tr><td style="width:7mm">①</td><td><span class="ans">カテゴリ</span></td><td style="width:7mm">⑥</td><td><span class="ans">ステージ</span></td></tr><tr><td style="width:7mm">②</td><td><span class="ans">ブロックパレット</span></td><td style="width:7mm">⑦</td><td><span class="ans">スプライトの情報</span></td></tr><tr><td style="width:7mm">③</td><td><span class="ans">スクリプトエリア</span></td><td style="width:7mm">⑧</td><td><span class="ans">スプライトの一覧</span></td></tr><tr><td style="width:7mm">④</td><td><span class="ans">スタートボタン</span></td><td style="width:7mm">⑨</td><td><span class="ans">拡張機能</span></td></tr><tr><td style="width:7mm">⑤</td><td><span class="ans">ストップボタン</span></td><td colspan="2" style="background:#f7f7f7"></td></tr></table><p class="note" style="margin:.8mm 0 0;line-height:1.45">語群：カテゴリ／ブロックパレット／スクリプトエリア／スタートボタン／ストップボタン／ステージ／スプライトの情報／スプライトの一覧／拡張機能</p></div></div>
+    <h2 class="sec">2. レッスンで、できることを増やそう</h2>
+    <p class="lead">先生が配信した課題から、<b>「きょうからプログラマー」</b>を開く。1 つ 5 分くらい。できると ✓ がつく。</p>
+    <table class="ls"><tr><th style="width:52mm">必ずやる 5 つ</th><th>できるようになること</th><th style="width:17mm">できた</th></tr><tr><td><b>1-3</b>　押したら話そう</td><td>押すと、何かが起きる</td><td style="text-align:center"><span class="chk-box">□<span class="ans chk-tick">✓</span></span></td></tr><tr><td><b>2-2</b>　もし〜なら</td><td>条件で、することを変える</td><td style="text-align:center"><span class="chk-box">□<span class="ans chk-tick">✓</span></span></td></tr><tr><td><b>2-3</b>　聞いて答えよう</td><td>聞いて、答えを使う</td><td style="text-align:center"><span class="chk-box">□<span class="ans chk-tick">✓</span></span></td></tr><tr><td><b>3-1</b>　数えよう</td><td>変数で、数や言葉をおぼえる</td><td style="text-align:center"><span class="chk-box">□<span class="ans chk-tick">✓</span></span></td></tr><tr><td><b>3-2</b>　なかまに合図しよう</td><td>メッセージで、ほかのスプライトを動かす</td><td style="text-align:center"><span class="chk-box">□<span class="ans chk-tick">✓</span></span></td></tr></table>
+    <table class="ls" style="margin-top:1.6mm"><tr><th style="width:52mm">早く終わったら、好きなものを</th><th>できるようになること</th><th style="width:17mm">できた</th></tr><tr><td><b>1-4</b>　くり返そう</td><td>同じことを、何回もさせる</td><td style="text-align:center">□</td></tr><tr><td><b>2-4</b>　クイズを作ろう</td><td>答えが合っているか調べる</td><td style="text-align:center">□</td></tr><tr><td><b>3-3</b>　つかまえよう</td><td>2 つのスプライトで遊ぶ（ゲーム）</td><td style="text-align:center">□</td></tr><tr><td><b>3-4</b>　しゃべらせよう</td><td>文字を、声で読み上げる</td><td style="text-align:center">□</td></tr><tr><td><b>3-5</b>　メッセージをためよう</td><td>リストに、いくつもためる</td><td style="text-align:center">□</td></tr></table>
+    <h2 class="sec">3. プログラミングって、何だろう</h2>
+    <p class="lead">レッスンをやってみて、合っていると思うものに ○、ちがうと思うものに × を付けよう。</p>
+    <table class="ox"><tr><td>してほしいことを、順番に分けて伝える</td><td class="m"><span class="ans s">○</span></td><td>コンピューターが、気持ちを分かってくれる</td><td class="m"><span class="ans s">×</span></td></tr><tr><td>1 回で、まちがえずに作る</td><td class="m"><span class="ans s">×</span></td><td>動かして、ちがったら直す</td><td class="m"><span class="ans s">○</span></td></tr><tr><td>だれかのために、新しいものを作れる</td><td class="m"><span class="ans s">○</span></td><td>ブロックの名前を、全部おぼえる</td><td class="m"><span class="ans s">×</span></td></tr></table>
+    <div class="write">今日おぼえたことを使って、作れそうなもの：<span class="ans s">例：押すと声で読み上げる、祖母のためのメモ</span></div>
     <div class="foot-eval">
       <div class="reflect">
         <span class="lbl">ふりかえり</span>
         <span class="stars">（できた度：５ ４ ３ ２ １ に○）</span>
-        <div class="rules"><div></div><div></div></div>
+        <div class="rules"><div></div></div>
       </div>
       <div class="teacher"><b>先生の確認</b><div class="sp"></div></div>
     </div>
@@ -648,9 +627,10 @@ document.getElementById('tg').addEventListener('change', function(){
       <b>教員用メモ｜2 ページ</b><br>
       ・名前の答え：①カテゴリ ②ブロックパレット ③スクリプトエリア ④スタートボタン ⑤ストップボタン
       ⑥ステージ ⑦スプライトの情報 ⑧スプライトの一覧 ⑨拡張機能<br>
-      ・画面図の①〜⑨の位置は、<b>実際の画面を投影しながら一緒に確認する</b>のが早い。<br>
-      ・「チャットをつくろう」は「きょうからプログラマー」を前提にしている。開くまでに時間がかかる学級が多いので、<b>やることは 1 つ</b>にしぼってある。進まなければ、3 ページは第 3 時に続けてよい。<br>
-      ・⑨拡張機能は<b>第 4 時（メッシュ）の伏線</b>。ここでボタンの位置だけ押さえておく。
+      ・<b>時間のめやす（35 分）</b>：1 を画面を映しながら 4 分 → 2 を 26 分 → 3 を 5 分。<br>
+      ・<b>「必ずやる 5 つ」を、クラスの課題として配信しておく</b>。終わらなかった分は、次の時間までにやればよい。<br>
+      ・ここで多くのことを知っておくと、第 6 時に出る考えと、作れるものが増える。<b>できることを広げる時間</b>なので、1 つを完ぺきにさせない。<br>
+      ・3 の ○ は「順番に分けて伝える」「ちがったら直す」「だれかのために作れる」の 3 つ。<b>「なぜそう思った？」</b>を、レッスンでうまくいかなかったことと結びつけて話す。
     </div>
   </div>
 
@@ -666,7 +646,7 @@ document.getElementById('tg').addEventListener('change', function(){
   <div class="banner"><span class="unit">双方向コンテンツ</span>スモウルビー・オン・中学校</div>
   <div class="head">
     <div class="num">3</div>
-    <div class="title">使用者の働きかけと応答<span class="hour">（第 2 時 後半）</span></div>
+    <div class="title">使用者の働きかけと応答<span class="hour">（第 3 時 前半）</span></div>
   </div>
   <div class="name-line"><span></span> 年 <span></span> 組 <span></span> 番　氏名 <span class="nm"></span>　参加コード <span class="cd"></span></div>
 
@@ -675,7 +655,7 @@ document.getElementById('tg').addEventListener('change', function(){
       使用者の <b>働きかけ（入力）</b> を受け取って、<b>応答（出力）</b> を返すプログラムを作る。</div>
 
     <div class="lesson"><span class="lbl">▶ レッスンで練習しよう</span>
-      <div class="lbody">「チャットをつくろう」の <b>レッスン 1</b>「手順を図にしよう」の 1-1 と 1-3　<span class="path">（早く終わったら 2-1・2-3）</span></div>
+      <div class="lbody">「チャットをつくろう」の <b>レッスン 1</b>「手順を図にしよう」の 1-1　<span class="path">（早く終わったら 1-2・1-3）</span></div>
       <span class="chk">終わった <span class="chk-box">□<span class="ans chk-tick">✓</span></span></span></div>
 
     <h2 class="sec">1. 入力と出力のブロック</h2>
@@ -743,6 +723,7 @@ document.getElementById('tg').addEventListener('change', function(){
 
     <div class="teacher-note">
       <b>教員用メモ｜3 ページ</b><br>
+      ・3・4 ページで 1 時間。入力・変数・メッセージは、前の時間のレッスンで一度やっているので、<b>「チャットのどこで使うか」</b>を見つける時間にする。<br>
       ・つまずきの定番は <b>「答え」を使わず入力らんの文字をそのまま打ってしまう</b>こと。
       「答え」は<b>丸い形のブロック</b>で、他のブロックの<b>中に入れる</b>と説明する。<br>
             ・課題③のまちがいは、授業でいちばん多いもの。<b>一発で動かないのがふつう</b>だと、ここで体験させる。先に答えを言わない。
@@ -761,7 +742,7 @@ document.getElementById('tg').addEventListener('change', function(){
   <div class="banner"><span class="unit">双方向コンテンツ</span>スモウルビー・オン・中学校</div>
   <div class="head">
     <div class="num">4</div>
-    <div class="title">メッセージで 2 人がやりとりする<span class="hour">（第 3 時）</span></div>
+    <div class="title">メッセージで 2 人がやりとりする<span class="hour">（第 3 時 後半）</span></div>
   </div>
   <div class="name-line"><span></span> 年 <span></span> 組 <span></span> 番　氏名 <span class="nm"></span>　参加コード <span class="cd"></span></div>
 
@@ -770,7 +751,7 @@ document.getElementById('tg').addEventListener('change', function(){
       <b>メッセージ</b>を使って、2 つのスプライトがやりとりするプログラムを作る。</div>
 
     <div class="lesson"><span class="lbl">▶ レッスンで練習しよう</span>
-      <div class="lbody">「チャットをつくろう」の <b>1-2</b> → <b>レッスン 3「メッシュでつながろう」3-1</b>（メッセージと変数を分けて送ろう）</div>
+      <div class="lbody">「チャットをつくろう」の <b>レッスン 3「メッシュでつながろう」3-1</b>（メッセージと変数を分けて送ろう）</div>
       <span class="chk">終わった <span class="chk-box">□<span class="ans chk-tick">✓</span></span></span></div>
 
     <h2 class="sec">1. メッセージ＝スプライトどうしの「合図」</h2>
@@ -1161,10 +1142,10 @@ document.getElementById('tg').addEventListener('change', function(){
     <table class="sekkei">
       <tr><th><span class="sn">1</span>解決したい問題<br><span class="note">7 ページから写す</span></th><td colspan="3" class="free"><span class="ans s">Ａ 相手が読んだか分からない　Ｂ わるい言葉もそのまま送れてしまう　Ｃ だれでもほかの人になりすませる</span></td></tr>
       <tr><th><span class="sn">2</span>設定した課題<br><span class="note">7 ページから写す</span></th><td colspan="3" class="free"><span class="ans s">Ａ 送った人が、相手が読んだことを知ることができるようにする<br>Ｂ 送る人が、わるい言葉を送る前に気づいて直せるようにする<br>Ｃ 受け取る人が、本当に友達からのメッセージか確かめられるようにする</span></td></tr>
-      <tr><th>制約条件<br><span class="note">できたら □ に✓</span></th><td colspan="3" class="cond">
+      <tr><th>制約条件<br><span class="note">必ず守ること</span></th><td colspan="3" class="cond"><span class="note">設計を書き終えたら、1 つずつ見直す。守れる設計なら □ に ✓</span><br>
         <span class="chk-box">□<span class="ans chk-tick">✓</span></span> 第 7・8 時の 2 時間で作れる　<span class="chk-box">□<span class="ans chk-tick">✓</span></span> 相手や自分の情報を守れる　<span class="chk-box">□<span class="ans chk-tick">✓</span></span> 使う人がいやな気持ちにならない<br>
         □ そのほか（<span class="blank w3"><span class="ans s">例：Ｃ 合言葉を画面に出さない</span></span>）</td></tr>
-      <tr class="io"><th rowspan="2"><span class="sn">3</span>必要な機能<br><span class="note">チャット全体で<br>何をどう動かすか</span></th>
+      <tr class="io"><th rowspan="2" style="text-align:left;width:34mm"><span class="sn">3</span>必要な機能<br><span class="note">チャット全体で<br>何をどう動かすか</span></th>
         <th class="i">入力（働きかけ）</th><th class="p">処理</th><th class="o">出力（応答）</th></tr>
       <tr><td style="height:20mm;background:#f6fbf3"><span class="ans s">Ａ 受け取った人がスプライトを押す<br>Ｂ 送る人がメッセージを入力する<br>Ｃ 送る人が合言葉とメッセージを入力する</span></td><td style="background:#f6f9fd"><span class="ans s">Ａ 押されたら「既読」を送り返す<br>Ｂ NG ワードのリストに入っているか調べる<br>Ｃ 合言葉が合っているか調べる</span></td><td style="background:#fefaf4"><span class="ans s">Ａ 送った側に「既読」と出る<br>Ｂ 入っていれば送らずに注意、なければ送る<br>Ｃ 合えば相手に表示、ちがえば送らない</span></td></tr>
       <tr><th>使用する<br>メディア</th><td colspan="3">
@@ -1318,12 +1299,14 @@ document.getElementById('tg').addEventListener('change', function(){
     <table>
       <tr><td>
         ① 班の<b>半分の人</b>が、別の班へ移動する（先生の指示にしたがう）<br>
-        ② 移動した人は、<b>その班の「困っている人」の役</b>になって使う。<b>思ったことを声に出す</b>（3 分）<br>
-        　 作った人は<b>使い方を説明せず、だまって見る</b>。手が止まった所を 3 に書く<br>
-        ③ 使った人が下の表に<b>評価を書く</b>（3 分）<br>
-        ④ 役わりを入れ替えて、もう一度おこなう
+        ② 移動した人は、まず<b>その班の人から説明を聞く</b>（1 分）<br>
+        ③ 移動した人は、<b>「困っている人」の役</b>になって使う。<b>思ったことを声に出す</b>（3 分）<br>
+        　 作った人は、使い始めたら<b>口を出さずに見る</b>。手が止まった所を 3 に書く<br>
+        ④ 使った人が下の表に<b>評価を書く</b>（3 分）<br>
+        ⑤ 役わりを入れ替えて、もう一度おこなう
       </td></tr>
     </table>
+    <div class="rule"><b>説明のこつ</b>　作り方ではなく、<b>使う人の話</b>をする。この 3 つだけでよい。<br>「これは、<b>（だれ）</b>が、<b>（どんなとき）</b>に使うチャットです。」→「まず、<b>ここを押して</b>ください。」→「では、使ってみてください。」</div>
     <div class="warn"><b>書き方のきまり</b>：直すところは「ダメ」で終わらせず、<b>「◯◯を△△のようにしてほしい」</b>と、
     どうしたいかまで書きます。</div>
 
@@ -1334,17 +1317,17 @@ document.getElementById('tg').addEventListener('change', function(){
         <th style="width:52mm">よかったところ</th>
         <th>直したほうがよいところ（◯◯を△△のようにしてほしい）</th>
       </tr>
-      <tr style="background:#fffdf0"><td><b>問題の解決</b><br><span class="note">困りごとは減った？</span></td><td style="height:14.5mm"><span class="ans s">例：お金の話が来ても、合言葉で一度止まれたので安心した</span></td><td><span class="ans s">例：合言葉を忘れたとき、どうすればよいかを出してほしい</span></td></tr>
-      <tr><td><b>便利さ</b><br><span class="note">社会からの要求</span></td><td style="height:14.5mm"><span class="ans s">例：届いたときに音が鳴るので、すぐ気づける</span></td><td><span class="ans s">例：だれが読んだかを、名前で出してほしい</span></td></tr>
-      <tr><td><b>快適さ</b><br><span class="note">使いやすさ</span></td><td style="height:14.5mm"><span class="ans s">例：吹き出しが大きくて読みやすい</span></td><td><span class="ans s">例：前のメッセージも見られるように、リストで残してほしい</span></td></tr>
-      <tr><td><b>安全</b><br><span class="note">安全性・セキュリティ</span></td><td style="height:14.5mm"><span class="ans s">例：合言葉がないと送れないので安心</span></td><td><span class="ans s">例：合言葉を入力するとき、画面に見えないようにしてほしい</span></td></tr>
-      <tr><td><b>モラル</b><br><span class="note">情報の倫理</span></td><td style="height:14.5mm"><span class="ans s">例：わるい言葉を送ろうとすると注意してくれる</span></td><td><span class="ans s">例：「ばかやろう」のような長い言葉でも止めてほしい</span></td></tr>
+      <tr style="background:#fffdf0"><td><b>問題の解決</b><br><span class="note">困りごとは減った？</span></td><td style="height:13mm"><span class="ans s">例：お金の話が来ても、合言葉で一度止まれたので安心した</span></td><td><span class="ans s">例：合言葉を忘れたとき、どうすればよいかを出してほしい</span></td></tr>
+      <tr><td><b>便利さ</b><br><span class="note">社会からの要求</span></td><td style="height:13mm"><span class="ans s">例：届いたときに音が鳴るので、すぐ気づける</span></td><td><span class="ans s">例：だれが読んだかを、名前で出してほしい</span></td></tr>
+      <tr><td><b>快適さ</b><br><span class="note">使いやすさ</span></td><td style="height:13mm"><span class="ans s">例：吹き出しが大きくて読みやすい</span></td><td><span class="ans s">例：前のメッセージも見られるように、リストで残してほしい</span></td></tr>
+      <tr><td><b>安全</b><br><span class="note">安全性・セキュリティ</span></td><td style="height:13mm"><span class="ans s">例：合言葉がないと送れないので安心</span></td><td><span class="ans s">例：合言葉を入力するとき、画面に見えないようにしてほしい</span></td></tr>
+      <tr><td><b>モラル</b><br><span class="note">情報の倫理</span></td><td style="height:13mm"><span class="ans s">例：わるい言葉を送ろうとすると注意してくれる</span></td><td><span class="ans s">例：「ばかやろう」のような長い言葉でも止めてほしい</span></td></tr>
       <tr><td><b>そのほか</b></td><td style="height:11mm"><span class="ans s">例：キャラクターがかわいい</span></td><td><span class="ans s">例：連打しても 1 回だけ送るようにしてほしい</span></td></tr>
     </table>
     <p class="note">相手の班（　　　班／　　　　　　　　　　さん）　　自分が使ったチャットの名前（　　　　　　　　　　　　　）<br><span class="ans s">例：3 班／山田 さくら さん　　チャットの名前：本人かたしかめるチャット</span></p>
 
     <h2 class="sec">3. 自分の班が言われたこと・使う人の手が止まった所（メモ）</h2>
-    <div class="write lg"><div class="ex"><span class="ans s">例：音で気づけるのはよい。だれが読んだか分からないので、名前を出してほしい。「ばかやろう」が送れてしまった。連打すると何回も届く</span></div><div class="rules"><div></div><div></div><div></div></div></div>
+    <div class="write lg"><div class="ex"><span class="ans s">例：音で気づけるのはよい。だれが読んだか分からないので、名前を出してほしい。「ばかやろう」が送れてしまった。連打すると何回も届く</span></div><div class="rules"><div></div><div></div></div></div>
 
     <div class="foot-eval">
       <div class="reflect">
@@ -1357,6 +1340,7 @@ document.getElementById('tg').addEventListener('change', function(){
 
     <div class="teacher-note">
       <b>教員用メモ｜10 ページ</b><br>
+      ・ソフトウェアの説明は、だれもしたことがない。<b>始める前に、先生が 1 つ見本の説明をする</b>。「こう動くはず」まで話すと、使う人が迷う所が見えなくなるので、「使ってみてください」で止める。<br>
       ・入れ替えの目的は <b>「作った本人以外が使うと、新しい問題が見える」</b>ことの体験。役は、先生がしてもよい。
       班をシャッフルする時間が惜しい場合は、<b>隣の班と 2 班ペアで交換</b>するだけでもよい。<br>
       ・「ダメ出しで終わらせない」ルールがないと人間関係のトラブルになりやすい。
