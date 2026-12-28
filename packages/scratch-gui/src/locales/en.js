@@ -610,6 +610,7 @@ export default {
     'gui.classroom.breadcrumbs.importGc': 'Import from Google Classroom',
     'gui.classroom.board.createCancel': 'Cancel',
     'gui.classroom.board.reuseCancel': 'Cancel',
+    'gui.classroom.googleImport.chooseAccount': 'Choose another Google account',
     'gui.classroom.googleImport.grade': 'Grade {grade}',
     'gui.classroom.googleImport.otherGrade': 'Others',
     'gui.classroom.googleImport.pastYear': 'Classes named after an earlier school year',

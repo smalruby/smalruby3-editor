@@ -8,6 +8,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import classroomAPI from '../lib/classroom-api.js';
+import { seatNoteNow } from '../lib/classroom-google-import.js';
 import {
     fetchStandardAssignment,
     standardAssignmentContent,
@@ -20,6 +21,7 @@ import {
     resendStandardStarter,
 } from '../lib/classroom-standard-create.js';
 import { standardMessages, standardTextMessages } from '../lib/classroom-standard-messages.js';
+import { changeStandardNotes, loadStandardNotes } from '../lib/classroom-standard-note-storage.js';
 import { loadStandardPlans, saveStandardPlan } from '../lib/classroom-standard-plan-storage.js';
 import { planUnit } from '../lib/classroom-standard-plan.js';
 import { isBusyInAnotherTab, tabLockMessages, withTabLock } from '../lib/classroom-tab-lock.js';
@@ -41,7 +43,14 @@ import { appendReusedTopic } from './use-teacher-groups.js';
 const IDLE = { status: 'idle', imported: false, asked: false, message: null, items: [] };
 const NO_INDEX = { status: 'loading', index: null };
 
+// What to change in the notes of the classes: `{[groupId]: change(item)}`.
+const notesOf = (items, change) => Object.fromEntries(items.map((item) => [item.group.groupId, change(item)]));
+
 const unitOf = (index, name) => index.units.find((u) => u.name === name);
+const keptSeatNote = (idToken, group) => {
+    const { seats = null } = loadStandardNotes(idToken)[group.groupId] || {};
+    return seatNoteNow(seats, group);
+};
 const sessionCount = (index, units) =>
     units.reduce((sum, name) => sum + standardTimesOf(unitOf(index, name)).length, 0);
 
@@ -94,12 +103,19 @@ const useStandardAssign = ({
                 setPhase(runRef.current && !imported ? 'teacher-standard-assign' : 'teacher-class-list');
                 return;
             }
-            const items = classes.map(({ group, seats = null }) => ({ group, seats, units: [], done: 0, total: 0 }));
+            const items = classes.map(({ group, seats }) => ({
+                group,
+                // Kept by the import (use-google-class-import.js) for the classes assigned on another day (#5437).
+                seats: seats || keptSeatNote(idToken, group),
+                units: [],
+                done: 0,
+                total: 0,
+            }));
             setStandardAssign({ ...IDLE, status: 'choosing', imported, items });
             setPhase('teacher-standard-assign');
             handleLoadStandardIndex();
         },
-        [clearError, handleLoadStandardIndex, setPhase],
+        [clearError, handleLoadStandardIndex, idToken, setPhase],
     );
 
     const changeUnits = useCallback(
@@ -275,6 +291,13 @@ const useStandardAssign = ({
                 // A lost login is told by handleTeacher401.
                 else if (error.status !== 401) message = translateError(intl, error);
             }
+            // The classes left at 「なにもしない」 are decided only now that all is made (#5429).
+            if (!error) {
+                changeStandardNotes(
+                    idToken,
+                    notesOf(start.items, ({ units }) => ({ nothing: units.length === 0 })),
+                );
+            }
             setStandardAssign((prev) => ({ ...prev, status: error ? 'stopped' : 'done', message }));
         },
         [clearError, idToken, intl, makeAll, setIsLoading],
@@ -303,9 +326,10 @@ const useStandardAssign = ({
             setPhase('teacher-standard-assign');
             if (runRef.current) return;
             setStandardIndex({ status: 'ready', index });
-            await runAssign({ ...IDLE, items: [{ group, seats: null, units, done: 0, total: 0 }] }, index);
+            const seats = keptSeatNote(idToken, group);
+            await runAssign({ ...IDLE, items: [{ group, seats, units, done: 0, total: 0 }] }, index);
         },
-        [runAssign, setPhase],
+        [idToken, runAssign, setPhase],
     );
 
     // Logged out (or the login expired) in the middle: make no more, and leave the list of whoever logs in next
@@ -332,10 +356,17 @@ const useStandardAssign = ({
     }, []);
 
     const handleLeaveStandardAssign = useCallback(() => {
+        // The seats were told on the screen of the end.
+        if (standardAssign.status === 'done') {
+            changeStandardNotes(
+                idToken,
+                notesOf(standardAssign.items, () => ({ seats: null })),
+            );
+        }
         clearStandardAssign();
         clearError();
         setPhase('teacher-class-list');
-    }, [clearError, clearStandardAssign, setPhase]);
+    }, [clearError, clearStandardAssign, idToken, setPhase, standardAssign]);
 
     return {
         standardAssign,

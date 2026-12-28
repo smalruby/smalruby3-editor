@@ -38,6 +38,7 @@ const renderPhase = (over = {}, { seen = true, locale = 'ja' } = {}) => {
         groups: [],
         idToken: token('teacher-a'),
         onBack: jest.fn(),
+        onChooseGoogleAccount: jest.fn(),
         onCreateOwnClass: jest.fn(),
         onGoOnImport: jest.fn(),
         onImportCourses: jest.fn(),
@@ -50,14 +51,15 @@ const renderPhase = (over = {}, { seen = true, locale = 'ja' } = {}) => {
         combineReducers({ scratchGui: combineReducers({ classroomTutorial: tutorialReducer }) }),
     );
     if (seen) store.dispatch(markClassroomTutorialSeen('checkboxes'));
-    render(
+    const phase = (more) => (
         <Provider store={store}>
             <IntlProvider locale={locale} messages={locale === 'en' ? en : ja} textComponent="span">
-                <TeacherGoogleCoursesPhase {...props} />
+                <TeacherGoogleCoursesPhase {...props} {...more} />
             </IntlProvider>
-        </Provider>,
+        </Provider>
     );
-    return props;
+    const { rerender } = render(phase());
+    return { ...props, update: (more) => rerender(phase(more)) };
 };
 const box = (id) => screen.getByTestId(`classroom-google-course-check-${id}`);
 const shown = () => screen.getAllByTestId(/^classroom-google-course-c\d+$/).map((el) => el.dataset.courseId);
@@ -79,6 +81,32 @@ describe('TeacherGoogleCoursesPhase', () => {
         expect(screen.getByTestId('classroom-google-search-note')).toHaveTextContent(
             '「技術」に合うクラスだけを出しています。文字を消すと、全部のクラスが出ます。',
         );
+    });
+
+    test('another Google account can be chosen next to the title (#5453)', () => {
+        const { onChooseGoogleAccount } = renderPhase();
+        fireEvent.click(screen.getByRole('button', { name: 'ほかの Google アカウントを選ぶ' }));
+        expect(onChooseGoogleAccount).toHaveBeenCalledTimes(1);
+    });
+
+    test('the focus is back on the link when the classes are shown again, and not taken at first (#5453)', () => {
+        const { update } = renderPhase();
+        expect(document.body).toHaveFocus();
+        fireEvent.click(screen.getByTestId('classroom-google-choose-account'));
+        update({ googleCoursesStatus: 'loading' });
+        expect(document.body).toHaveFocus();
+        update({ googleCoursesStatus: 'loaded' });
+        expect(screen.getByTestId('classroom-google-choose-account')).toHaveFocus();
+    });
+
+    test.each([
+        ['while reading', { googleCoursesStatus: 'loading' }],
+        ['when there is no class', { googleCourses: [] }],
+        ['when the classes could not be read', { googleCoursesStatus: 'failed' }],
+        ['while importing', { googleImport: { status: 'running', items: [], message: null } }],
+    ])('no link to another account %s (#5453)', (_label, over) => {
+        renderPhase(over);
+        expect(screen.queryByTestId('classroom-google-choose-account')).not.toBeInTheDocument();
     });
 
     test('puts the section and the students together in the way of each language', () => {

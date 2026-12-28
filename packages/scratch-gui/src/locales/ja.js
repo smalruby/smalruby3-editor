@@ -634,6 +634,7 @@ export default {
     'gui.classroom.breadcrumbs.importGc': 'Google Classroom から取り込む',
     'gui.classroom.board.createCancel': 'キャンセル',
     'gui.classroom.board.reuseCancel': 'キャンセル',
+    'gui.classroom.googleImport.chooseAccount': 'ほかの Google アカウントを選ぶ',
     'gui.classroom.googleImport.grade': '{grade}年',
     'gui.classroom.googleImport.otherGrade': 'そのほか',
     'gui.classroom.googleImport.pastYear': '前の年度の名前のクラス',
