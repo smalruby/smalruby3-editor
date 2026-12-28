@@ -296,6 +296,9 @@ bin/bot-gh api --method POST "repos/$REPO/issues/$AUTOPILOT_ISSUE/sub_issues" -F
   その場合はこのリポジトリに Issue を作らず、`handling` に `見送り: upstream への報告のみ（<宛先>）` と書く。
   それ以外は、Issue を作ったら必ず `followUps` に入れる（入れずにたまって誰も見なくなった・#3785）。
 
+- **Must を直すときも、同じ役目のものを全部探してから直す**（約束 7）。同じ部品名だけでなく、**形が違っても役目が同じもの**を見る
+  （例: 「離れる前の確認」は、ダイアログのほかに、ページの中に出るものもある）。直したことで動きが変わる操作（閉じる・フォーカス・Esc・
+  ［キャンセル］）を 1 つずつ通し、見た所をまとめコメントの対処（`handling`）に書く。リリース確認の NG は、レビューの直しが作ったものがくり返し出ている。
 - 修正は worktree 内で行い `bin/bot-git` でコミット・push（メッセージは Conventional Commits の形）。
 - 修正 → 関連テスト（直接関係するテストファイルだけ（`CLAUDE.md` の「ローカルで流すテストの範囲」。全体実行は PR の CI で。どうしても全体の結果が要るときだけ例外で、理由を書く））/lint は **`bin/lint-changed`**（変えたファイルだけ。ルートの `npm run lint` の全体は流さない・全体は CI）をローカル再実行 → push。重い処理は `.claude/rules/parallel-work.md` の「重い処理の一覧」を読んでから流す（jest は `npm exec jest -- --runInBand <file>` でファイルを指定、dev server を 2 つ立てない、終わったらブラウザ・webpack の残りを確かめる）。
 - 判断に迷う **Must 級の重大指摘**: EPIC の子では人間に聞かない。悪くなった部分を外して元の動きに戻す。戻しきれなければ `mustCount` に数えて
