@@ -5,6 +5,10 @@ const get = async (scenario: string, path: string, method = 'GET') => {
   const response = googleClassroomMock(scenario, method, path);
   return { status: response.status, body: await response.json() as any };
 };
+const send = async (scenario: string, path: string, body: unknown) => {
+  const response = googleClassroomMock(scenario, 'POST', path, body);
+  return { status: response.status, body: await response.json() as any };
+};
 const LIST = 'courses?teacherId=me&courseStates=ACTIVE&pageSize=100';
 
 describe('googleClassroomMockScenario（モックを使うかどうか）', () => {
@@ -61,7 +65,36 @@ describe('googleClassroomMock（本物から採った形）', () => {
     expect((await get('noroster', LIST)).status).toBe(200);
     expect((await get('noroster', 'courses/mock-1/students?pageSize=0')).status).toBe(403);
   });
+  test('配信: 本物と同じ形で返し、リンクの題はページの題に置きかわる', async () => {
+    const link = { url: 'https://smalruby.app/?classcode=abc234', title: 'スモウルビーで開く' };
+    const work = { title: '第 1 時', workType: 'ASSIGNMENT', state: 'PUBLISHED', materials: [{ link }] };
+    const { status, body } = await send('ok', 'courses/mock-1/courseWork', work);
+    expect(status).toBe(200);
+    expect(body).toMatchObject({
+      courseId: 'mock-1', title: '第 1 時', state: 'PUBLISHED', associatedWithDeveloper: true, assigneeMode: 'ALL_STUDENTS',
+      materials: [{ link: { url: link.url, title: 'Smalruby' } }],
+    });
+    expect(body.alternateLink).toMatch(/^https:\/\/classroom\.google\.com\//);
+    const list = await get('ok', 'courses/mock-1/courseWork?pageSize=100');
+    expect(list.body.courseWork.map((w: any) => w.id)).toContain(body.id);
+  });
+  test('配信のまだ無いクラスの一覧は、欄そのものが無い', async () => {
+    expect((await get('ok', 'courses/mock-2/courseWork')).body).toEqual({});
+  });
+  test('配信だけができない場面: 許可が足りない・先生でない・返事だけ失われる', async () => {
+    expect(await send('nopost', 'courses/mock-1/courseWork', {})).toMatchObject({
+      status: 403, body: { error: { details: [{ reason: 'ACCESS_TOKEN_SCOPE_INSUFFICIENT' }] } },
+    });
+    expect((await get('nopost', LIST)).status).toBe(200);
+    expect((await send('notteacher', 'courses/mock-1/courseWork', {})).status).toBe(404);
+    expect((await send('lostpost', 'courses/mock-3/courseWork', { title: 'あ' })).status).toBe(503);
+    expect((await get('lostpost', 'courses/mock-3/courseWork')).body.courseWork).toHaveLength(1);
+  });
+  test('トピックは、いまの許可では読めない', async () => {
+    expect((await get('ok', 'courses/mock-1/topics')).status).toBe(403);
+  });
   test('まだ形を採っていない呼び出しは、成功したふりをしない', async () => {
-    expect((await get('ok', 'courses/mock-1/courseWork', 'POST')).status).toBe(501);
+    expect((await send('ok', 'courses/mock-1/topics', { name: 'x' })).status).toBe(501);
+    expect((await send('ok', 'courses', { name: 'x' })).status).toBe(501);
   });
 });

@@ -195,7 +195,7 @@ One Tap に頼ると 1 回目のクリックが何も起こさない。Google �
 | `GET` | `/classrooms` | 課題一覧（既定は active のみ。`?includeArchived=1` でアーカイブ済みも返す。各要素に `status` と `meshGroupLimit`（未設定は `0` = 制限なし）、`archivedAt`（アーカイブした日時。active は `null`、日時を持たない古いアーカイブ済み課題は `updatedAt`）を含む。任意の `unreturnedCount` = 返却していない提出の数。下の「返却していない提出の数」参照）。各要素に `standardSource`（無ければ `null`）と `lessonDateUndecided`（属性の無い課題は `false`）を含む。各要素に `taught`（授業をしたか。下の「授業をしたか（`taught`）」）を含む |
 | `GET` | `/classrooms/{id}` | 課題詳細（`archivedAt`（active なので常に `null`）と `meshGroupLimit` を含む。未設定は `0` = 制限なし。`standardSource`（無ければ `null`）と `lessonDateUndecided`（属性の無い課題は `false`）も含む） |
 | `PATCH` | `/classrooms/{id}` | 課題更新。`{status: 'active'}` でアーカイブ済み課題の復元も行う。任意の `meshGroupLimit`（`6` / `0`）を受け付ける（送らなければ保存済みの値を変えない。それ以外の値は 400）。レスポンスに `meshGroupLimit` と `archivedAt` を含む。archived にすると `archivedAt` を記録し、active に戻すと消す。任意の `lessonDateUndecided`（boolean・Issue #3481）: `true` で授業日を未定にし、`sortDate`（授業日）か `false` を送ると未定を外す（両方を送ったときは `true` が勝つ）。boolean でない値は 400。レスポンスに `lessonDateUndecided` を含む |
-| `POST` | `/classrooms/{id}/today-lesson` | ［今日の授業にする］（Issue #3812）。本文なし。1 回の呼び出しで、その課題をクラスの「今日の課題」（`todayAssignmentId`・📌）にし、授業日（`sortDate`）を**今日（日本時間）**の 0 時にして授業日が未定（`lessonDateUndecided`）を外す。もう今日の授業日（未定でない）なら `sortDate` はそのまま。応答は `{classroomId, groupId, todayAssignmentId, sortDate, lessonDateUndecided: false, previousSortDate, previousLessonDateUndecided}`（`previous*` は変える前の授業日。画面が「12/15 → 今日」を出すため）。クラスの所有者・共同管理者だけ（クラスの 📌 も書くので、📌 の口と同じ。課題だけの共同管理者や、クラスの共同管理者から外れた課題の持ち主を含め、ほかは 401）。無い・非 active・TTL 切れの課題は 404、クラスに属さない課題は 400。課題を書いてからクラスの 📌 を書く（途中で落ちても 📌 だけが付くことはない）。📌 の口（`PATCH /classroom-groups/{groupId}` の `todayAssignmentId`）と授業日の口（`PATCH /classrooms/{id}`）はそのまま使える |
+| `POST` | `/classrooms/{id}/today-lesson` | ［今日の授業にする］（Issue #3812）。本文なし。1 回の呼び出しで、その課題をクラスの「今日の課題」（`todayAssignmentId`・📌）にし、授業日（`sortDate`）を**今日（日本時間）**の 0 時にして授業日が未定（`lessonDateUndecided`）を外す。もう今日の授業日（未定でない）なら `sortDate` はそのまま。応答は `{classroomId, groupId, todayAssignmentId, sortDate, lessonDateUndecided: false, previousSortDate, previousLessonDateUndecided}`（`previous*` は変える前の授業日。画面が「12/15 → 今日」を出すため）。クラスの所有者・共同管理者だけ（クラスの 📌 も書くので、📌 の口と同じ。課題だけの共同管理者や、クラスの共同管理者から外れた課題の持ち主を含め、ほかは 401）。無い・非 active・TTL 切れの課題は 404、クラスに属さない課題は 400。課題を書いてからクラスの 📌 を書く（途中で落ちても 📌 だけが付くことはない）。📌 の口（`PATCH /classroom-groups/{groupId}` の `todayAssignmentId`）と授業日の口（`PATCH /classrooms/{id}`）はそのまま使える。**同じ日（日本時間）に別の課題へ決め直したら**、前に決めた課題の授業日を決める前に戻し、応答に `restored: {classroomId, sortDate, lessonDateUndecided}` を足す。生徒がもう参加した・決めたあとに先生が授業日を変えた・参加者を数えられないときは戻さない（`restored` も無い） |
 | `DELETE` | `/classrooms/{id}` | 課題削除 (アーカイブ)。`archivedAt` を記録する。soft-delete でメンバー・提出メタ・S3 は保持され、PATCH で復元可能。生徒の遮断は status ガード（join / lookup / verify-session / 提出がすべて非 active を拒否） |
 | `GET` | `/classrooms/{id}/co-teachers` | 共同管理者一覧 (`{ownerSub, coTeacherEmails}`) |
 | `POST` | `/classrooms/{id}/co-teachers` | 共同管理者を email で招待 (`{email}`)。冪等・最大10・email 形式検証 |
@@ -280,7 +280,7 @@ One Tap に頼ると 1 回目のクリックが何も起こさない。Google �
 | `GET` | `/classrooms/google-courses` | Google Classroom のコース一覧（名前・セクション・人数・作った日 `creationTime`）。Google は生徒を 1 回に 30 人までしか返さないので、続きを最後まで読んで数える。名簿が読めないコースは人数 0。stg では、`X-Google-Access-Token` に `mock-google:<場面>` を渡すと Google の代わりのモックが答える（`google-classroom-mock.ts`。本番では使わない） |
 | `GET` | `/classroom-groups/{groupId}/google-course-access` | **押す先生自身が**紐付け先コースの GC 教師かの判定（`{courseId, status, linkedByEmail, linkedByMe}`。status = `teacher` / `notTeacher` / `notLinked` / `unknown`） |
 | `POST` | `/classrooms/google-import` | コースをインポートして課題を作成（`Classrooms` に書き込む） |
-| `POST` | `/classrooms/{id}/google-assignment` | Google Classroom に課題を投稿（`{title, link, description?, topicName?}`・すぐに公開）。任意の `topicName`（前後の空白を除いて 100 文字まで。文字列でない・長すぎるときは 400）を送ると、コースのトピックを `courses.topics.list` で探し、同じ名前が無ければ `courses.topics.create` で作って、その中に投稿する。トピックは付随の機能なので、一覧・作成の失敗では投稿を止めない（fail-open）: 403（先生が `classroom.topics` を許可していない）・400（トピックの数の上限）・409（同時の投稿が同じ名前を先に作った）・5xx なら、トピックなしで投稿する。401・404 は投稿でも同じに失敗するので、投稿と同じ `reason` で返す。送らない・空なら、トピックなしで投稿する。成功すると課題に `googleClassroomCourseWorkId`・`googleClassroomAlternateLink`・`googlePostedAt`（投稿した時刻）を残し、`{courseWorkId, alternateLink, googlePostedAt, topicApplied}` を返す（`topicApplied` = トピックの中に入れたか）。先生が課題を読む応答（一覧・詳細）は `googlePostedAt` と `googleClassroomCourseWorkId` を出す。`googlePostedAt` より前に投稿した課題は、時刻が分からないので `googlePostedAt` が `null` で、`googleClassroomCourseWorkId` / `googleClassroomAlternateLink` で投稿済みとわかる。二重の投稿は画面の側で止める |
+| `POST` | `/classrooms/{id}/google-assignment` | Google Classroom に課題を投稿（`{title, link, description?, topicName?}`・すぐに公開）。任意の `topicName`（前後の空白を除いて 100 文字まで。文字列でない・長すぎるときは 400）を送ると、コースのトピックを `courses.topics.list` で探し、同じ名前が無ければ `courses.topics.create` で作って、その中に投稿する。トピックは付随の機能なので、一覧・作成の失敗では投稿を止めない（fail-open）: 403（先生が `classroom.topics` を許可していない）・400（トピックの数の上限）・409（同時の投稿が同じ名前を先に作った）・5xx なら、トピックなしで投稿する。401・404 は投稿でも同じに失敗するので、投稿と同じ `reason` で返す。送らない・空なら、トピックなしで投稿する。成功すると課題に `googleClassroomCourseWorkId`・`googleClassroomAlternateLink`・`googlePostedAt`（投稿した時刻）を残し、`{courseWorkId, alternateLink, googlePostedAt, topicApplied}` を返す（`topicApplied` = トピックの中に入れたか）。先生が課題を読む応答（一覧・詳細）は `googlePostedAt` と `googleClassroomCourseWorkId` を出す。`googlePostedAt` より前に投稿した課題は、時刻が分からないので `googlePostedAt` が `null` で、`googleClassroomCourseWorkId` / `googleClassroomAlternateLink` で投稿済みとわかる。二重の投稿は画面の側で止める。**サーバーでも 1 回だけにする**（下の「配信を 1 回だけにする」）: もう配信した課題には送らずに 200 で前の配信と `alreadyPosted: true` を返す。配信の途中なら 409（`reason: googlePostInProgress`）、できたか分からなければ 502（`reason: googlePostUnknown`） |
 
 #### Google API 失敗時のレスポンス
 
@@ -299,6 +299,17 @@ Google Classroom API の失敗は、Google が返した `error.status` / `error.
 | その他 | 502 | `googleApiError` | レート超過・Google 側障害など |
 
 レスポンス本文: `{error, reason, googleStatus?, googleMessage?}`。
+
+#### 配信を 1 回だけにする
+
+Google は、同じ中身を 2 回受けると課題を 2 つ作る（二重を防ぐしくみは無い）。課題ができたのに返事だけが失われることもある。
+そこで `postCourseWorkOnce` が、課題の行の `googlePostStartedAt` に始めた時刻を書いてから送る。
+
+- **同時に押しても 1 つ**: 条件つきの書き込みで、35 秒（Lambda の時間切れより長い）のあいだは 1 つだけが進む。
+- **返事が無い・5xx**: Google の課題の一覧で、同じリンクの課題を探す。あれば、それを配信できたものとして記録する。
+- **一覧も読めない**: `googlePostUnknown` を返す。もう一度押すと、送る前に一覧から探す。
+- ふつうの配信では、一覧を読まない（待つ時間を増やさない）。
+- 見分けはリンクの URL で行う。リンクの題は、送った題ではなく、Google がそのページの題に置きかえるため。
 
 #### 共有できる先生の判定（GC 教師かどうか）
 
@@ -371,6 +382,7 @@ erDiagram
         string googleClassroomCourseWorkId "Google Classroom に投稿した courseWork の id (任意)。POST google-assignment が成功したら記録する。duplicate・取り込みで写さない"
         string googleClassroomAlternateLink "投稿した courseWork のリンク (任意)。googleClassroomCourseWorkId と一緒に記録する"
         string googlePostedAt "Google Classroom に投稿した時刻 ISO8601 (#3813, 任意)。この属性より前に投稿した課題は持たないので、API は null を返す（id とリンクで投稿済みとわかる）"
+        number googlePostStartedAt "Google Classroom への配信を始めた時刻（ミリ秒・任意）。配信の途中か、結果が分からないとき（0）だけある。配信できた・断られたら消す"
         list coTeacherEmails "共同管理者の email 配列 (任意, 最大10)"
         map assignment "課題コンテンツ (任意): {pages: [{text, imageKey?}], starterKey?, updatedAt}"
         boolean startFromPrevious "前回の提出物から始めさせる (#1202, 任意・既定 false)。assignment の外に置くので課題コンテンツが空でも残る。再利用 (duplicate) で引き継ぐ"
@@ -806,6 +818,7 @@ erDiagram
         map rubytee "ルビティー {enabled, confirmed} (#1275, 任意。未設定は無効)"
         string section "セクション (任意, 例: 2年1組)"
         string todayAssignmentId "今日の課題 (任意)"
+        map todayLessonChange "［今日の授業にする］で変えた授業日の控え (任意)。同じ日の決め直しで戻すのに使う"
         string createdAt "ISO8601"
         string updatedAt "ISO8601"
         number ttl "Unix timestamp (既定400日)"
