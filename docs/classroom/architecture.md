@@ -512,7 +512,7 @@ erDiagram
 | 場所（関数） | 読む属性 | 何に使うか |
 |---|---|---|
 | `verifySessionToken`（GSI `sessionToken-index`） | `sessionToken`・`kicked` など | セッションの確かめ（kick なら 410） |
-| `handleListMembers`（`GET /classrooms/{id}/members`） | `lastActiveAt`・`kicked`・`movedAt` ほか | 先生のメンバー一覧（`movedAt` は無ければ `null`）。GUI の `isMemberSeated`（`packages/scratch-gui/src/lib/classroom-presence.js`）が `lastActiveAt` で「着席」を決め、`movedAt` のある行は数えない |
+| `handleListMembers`（`GET /classrooms/{id}/members`） | `lastActiveAt`・`kicked`・`movedAt` ほか | 先生のメンバー一覧（`movedAt` は無ければ `null`）。GUI の `isMemberSeated`（`packages/scratch-gui/src/lib/classroom-presence.js`）が `lastActiveAt` で「着席」を決め、`movedAt` のある行は数えない。同じファイルの `isEnteredToday` が `joinedAt`・`lastActiveAt` で「その日に入った」を決め（ストリームのカード・［授業］の今日の課題の行・［⛶ 映す］）、前の日までに移った行（`movedAt`）は数えない |
 | `handleGetGroupPresence` → `latestPresenceBySeat`（`class-assignments-lib.ts`） | `lastActiveAt`・`kicked`・`movedAt` | 先生の［いまの様子］。`movedAt` のある行を除き、席ごとに `lastActiveAt` がいちばん新しい行の課題を出す |
 | `handleLookupClassroom` | `memberId`・`lastActiveAt`（`kicked` を除く） | 参加の画面の使用中の席（8 時間使われていない席は入れない） |
 | `findClassroomWithSeatOccupied` | 行があるか・`kicked` | 退室依頼を出せるか |

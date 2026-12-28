@@ -14,6 +14,7 @@ import classNames from 'classnames';
 import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
+import useDocumentVisible from '../../containers/use-document-visible.js';
 import { useStandardIndex } from '../../containers/use-standard-source.js';
 import { DEFAULT_MESH_GROUP_LIMIT } from '../../lib/classroom-assignment-utils.js';
 import { classColorStyle } from '../../lib/classroom-class-color.js';
@@ -23,6 +24,7 @@ import {
     isAssignmentExpired,
     isLessonDateUndecided,
     lessonDateKey,
+    localDateKey,
 } from '../../lib/classroom-class-list-summary.js';
 import { buildAssignmentSections } from '../../lib/classroom-group-utils.js';
 import { retentionLevel } from '../../lib/classroom-retention.js';
@@ -34,6 +36,7 @@ import {
 import { buildStreamEvents, retentionSummary } from '../../lib/classroom-stream.js';
 import {
     boardSummaryTargets,
+    nextLessonFrom,
     nowCountsByAssignment,
     pinnedTodayAssignment,
     previousLessonDate,
@@ -368,14 +371,19 @@ TopicAddDialog.propTypes = {
 /**
  * The loaded summary of a row with the seats of the assignment as the list has them now (#3584):
  * the class size can change after the counts were read, and the list is read again then.
+ * Today's assignment counts who entered today, like the full screen (#5489): in a following week it starts from 0.
+ * The other rows are the record of the whole unit.
  * @param {object} classroom - the assignment (from the list)
  * @param {?object} data - the loaded summary
+ * @param {boolean} isCurrent - it is today's assignment
  * @returns {?object} the summary to show
  */
-const withCurrentSeats = (classroom, data) =>
-    data && typeof classroom.studentCount === 'number' && classroom.studentCount !== data.capacity
-        ? { ...data, capacity: classroom.studentCount }
-        : data;
+const countsToShow = (classroom, data, isCurrent) =>
+    data && {
+        ...data,
+        capacity: typeof classroom.studentCount === 'number' ? classroom.studentCount : data.capacity,
+        joined: isCurrent ? data.joinedToday : data.joined,
+    };
 
 const formatShortDate = (intl, iso) => intl.formatDate(new Date(iso), { month: 'numeric', day: 'numeric' });
 // 開いた中の保存期限の 1 行は、課題詳細と同じ文なので、課題詳細と同じ年つきの書式（画面の言葉に従う）で書く
@@ -396,13 +404,12 @@ const formatDateKey = (intl, key) => formatShortDate(intl, `${key}T00:00:00`);
  * (`unreturnedCount`). A number that is not known is not shown.
  * @param {object} props - component props
  * @param {object} props.classroom - the assignment
- * @param {?object} props.data - the loaded summary (`{joined, capacity, submitted, lessonCleared}`)
+ * @param {?object} props.data - the counts (`countsToShow`)
  * @param {number} [props.nowCount] - students who have it open now (［いまの様子］・#2989)
  * @returns {?React.ReactElement} the tags, or null when there is nothing to show
  */
-const RowCountTags = ({ classroom, data: loadedData, nowCount }) => {
+const RowCountTags = ({ classroom, data, nowCount }) => {
     const id = classroom.classroomId;
-    const data = withCurrentSeats(classroom, loadedData);
     const tags = [];
     // 「いま N 人」（#2989）: ［いまの様子］と同じ読み込みで、この課題をいま開いている席の数。
     if (nowCount > 0) {
@@ -549,6 +556,11 @@ const todayMessages = defineMessages({
             "Title of the stream card with today's assignment, and the mark on its row of the classwork list",
         id: 'gui.classroom.board.todayTitle',
     },
+    chooseOther: {
+        defaultMessage: 'Choose another assignment',
+        description: "Link on the stream card that suggests today's assignment: goes to the list of assignments",
+        id: 'gui.classroom.board.chooseOther',
+    },
 });
 
 // 標準課題から作った課題の「📘 第 N 時」。
@@ -641,7 +653,7 @@ const AssignmentRow = ({
     );
     const isDownloading = downloadingId === id && !!downloadProgress;
     const loaded = summary && summary.data;
-    const counts = withCurrentSeats(classroom, loaded);
+    const counts = countsToShow(classroom, loaded, isCurrent);
 
     return (
         <li
@@ -730,7 +742,7 @@ const AssignmentRow = ({
                         </span>
                     ) : null}
                     {/* 数の札は右端のすぐ前。幅が足りないときは名前より先に札を丸ごと隠す（#4627）。 */}
-                    <RowCountTags classroom={classroom} data={loaded ? summary.data : null} nowCount={nowCount} />
+                    <RowCountTags classroom={classroom} data={counts} nowCount={nowCount} />
                     {/* Trailing items stay at the right end whether or not the red
                         mark is shown, so the lesson date does not jump between rows. */}
                     <span className={styles.boardRowTrailing}>
@@ -1233,6 +1245,104 @@ BoardLoading.propTypes = {
 };
 
 /**
+ * The bottom line of today's card some days after its lesson (EPIC #5480 A6・#5489): the next lesson of the unit
+ * with the button that goes on to it, or, at the end of the unit, where to choose. A teacher who continues the
+ * same assignment ignores it, so its buttons are never the main one of the card.
+ * @param {object} props - component props
+ * @param {boolean} props.disabled - a request runs
+ * @param {object} props.group - the class
+ * @param {{classroom: ?object, hasOthers: boolean}} props.next - from `nextLessonFrom`
+ * @param {number} [props.standardNumber] - which session of the unit the next one is
+ * @param {object} props.today - deciding and posting (`todayShape`)
+ * @param {Function} props.onChooseOther - goes to the list where any assignment can be made today's
+ * @param {?Function} props.onChooseStandard - opens the standard assignments
+ * @returns {React.ReactElement} the line
+ */
+const NextLesson = ({ disabled, group, next, standardNumber, today, onChooseOther, onChooseStandard }) => {
+    if (next.classroom) {
+        const name = <strong>{next.classroom.assignmentName || next.classroom.className}</strong>;
+        return (
+            <div className={classNames(styles.todayPost, styles.nextLesson)} data-testid="classroom-board-next">
+                <span className={styles.nextLessonName}>
+                    {standardNumber ? (
+                        <FormattedMessage
+                            defaultMessage="Next lesson: {name} (Session {number})"
+                            description="On the stream card some days after a lesson: the next lesson of the unit and its number"
+                            id="gui.classroom.board.nextLessonNumbered"
+                            values={{ name, number: standardNumber }}
+                        />
+                    ) : (
+                        <FormattedMessage
+                            defaultMessage="Next lesson: {name}"
+                            description="On the stream card some days after a lesson: the next lesson of the unit"
+                            id="gui.classroom.board.nextLesson"
+                            values={{ name }}
+                        />
+                    )}
+                </span>
+                <MakeTodayButton
+                    className={styles.streamCardButton}
+                    classroom={next.classroom}
+                    dataTestId="classroom-board-next-today"
+                    disabled={disabled}
+                    group={group}
+                    today={today}
+                    variant="secondary"
+                />
+            </div>
+        );
+    }
+    return (
+        <div className={classNames(styles.todayPost, styles.nextLesson)} data-testid="classroom-board-next">
+            <span data-testid="classroom-board-next-end">
+                <FormattedMessage
+                    defaultMessage="This is the last lesson of the unit."
+                    description="On the stream card some days after the last lesson of a unit"
+                    id="gui.classroom.board.unitEnd"
+                />
+            </span>
+            {next.hasOthers ? (
+                <button
+                    className={styles.streamCardLink}
+                    data-testid="classroom-board-next-other"
+                    type="button"
+                    onClick={onChooseOther}
+                >
+                    <FormattedMessage {...todayMessages.chooseOther} />
+                </button>
+            ) : null}
+            {onChooseStandard ? (
+                <ClassroomButton
+                    className={styles.streamCardButton}
+                    dataTestId="classroom-board-next-choose"
+                    disabled={disabled}
+                    variant="secondary"
+                    onClick={onChooseStandard}
+                >
+                    <FormattedMessage
+                        defaultMessage="Choose the next standard assignment"
+                        description="Button on the stream card at the end of a unit: opens the standard assignments"
+                        id="gui.classroom.board.chooseNextStandard"
+                    />
+                </ClassroomButton>
+            ) : null}
+        </div>
+    );
+};
+
+const nextLessonShape = PropTypes.shape({ classroom: PropTypes.object, hasOthers: PropTypes.bool.isRequired });
+
+NextLesson.propTypes = {
+    disabled: PropTypes.bool.isRequired,
+    group: PropTypes.object.isRequired,
+    next: nextLessonShape.isRequired,
+    standardNumber: PropTypes.number,
+    today: todayShape.isRequired,
+    onChooseOther: PropTypes.func.isRequired,
+    onChooseStandard: PropTypes.func,
+};
+
+/**
  * The one card of today's assignment on the stream (#1960・Q8・EPIC #5480): the assignment the
  * teacher set with 📌, otherwise the one of the nearest lesson date (`streamTodayAssignment`). From
  * the day after its lesson it is marked as the last lesson's (`previousLessonDate`). Its join code is large, so the teacher
@@ -1242,6 +1352,8 @@ BoardLoading.propTypes = {
  * @param {?{classroom: object, date: string}} props.current - today's assignment (`streamTodayAssignment`)
  * @param {Function} props.onOpen - (classroomId) => void, opens the assignment
  * @param {?Function} props.onShowFullscreen - (classroom) => void; null hides the button
+ * @param {?{classroom: ?object, hasOthers: boolean}} [props.next] - the lesson to go on to (`nextLessonFrom`・#5489)
+ * @param {number} [props.nextNumber] - which session of the unit the next one is
  * @param {?object} props.suggested - nothing is decided and no lesson date is near: the first one of the unit
  *     (`suggestFirstAssignment`・#5488)
  * @param {object} props.today - deciding and posting (`todayShape`)
@@ -1262,6 +1374,8 @@ const TodayAssignmentCard = ({
     group,
     isLoading = false,
     loading = false,
+    next = null,
+    nextNumber,
     onChooseOther,
     onChooseStandard,
     onOpen,
@@ -1336,11 +1450,7 @@ const TodayAssignmentCard = ({
                     type="button"
                     onClick={onChooseOther}
                 >
-                    <FormattedMessage
-                        defaultMessage="Choose another assignment"
-                        description="Link on the stream card that suggests today's assignment: goes to the list of assignments"
-                        id="gui.classroom.board.chooseOther"
-                    />
+                    <FormattedMessage {...todayMessages.chooseOther} />
                 </button>
             </section>
         );
@@ -1389,7 +1499,7 @@ const TodayAssignmentCard = ({
     }
     const id = classroom.classroomId;
     const previousDate = previousLessonDate(current, Date.now());
-    const data = withCurrentSeats(classroom, summary && summary.data);
+    const data = countsToShow(classroom, summary && summary.data, true);
     let counts;
     if (data) {
         counts = classroom.hasLesson ? (
@@ -1501,6 +1611,17 @@ const TodayAssignmentCard = ({
                 primary
                 today={today}
             />
+            {next ? (
+                <NextLesson
+                    disabled={isLoading}
+                    group={group}
+                    next={next}
+                    standardNumber={nextNumber}
+                    today={today}
+                    onChooseOther={onChooseOther}
+                    onChooseStandard={onChooseStandard}
+                />
+            ) : null}
         </section>
     );
 };
@@ -1516,6 +1637,8 @@ TodayAssignmentCard.propTypes = {
     isLoading: PropTypes.bool,
     /** The assignments have not arrived yet (#3572): the loading shape, not 「まだ課題がありません」. */
     loading: PropTypes.bool,
+    next: nextLessonShape,
+    nextNumber: PropTypes.number,
     onChooseOther: PropTypes.func.isRequired,
     onChooseStandard: PropTypes.func,
     onOpen: PropTypes.func.isRequired,
@@ -1984,13 +2107,25 @@ const TeacherAssignmentBoard = ({
         tab === 'stream' && !current && today.onMakeToday
             ? suggestFirstAssignment(group, classrooms, Date.now(), { numberOf: timeNumbers })
             : null;
+    // 続きの週（授業日から 5 日以上）: 次の時間へ 1 回で進める（EPIC #5480 の A6・A7）。
+    const next =
+        current && today.onMakeToday
+            ? nextLessonFrom(group, classrooms, current, Date.now(), { numberOf: timeNumbers })
+            : null;
     const cardId = suggested ? suggested.classroomId : currentId;
+    // Left open until another day (the PC sleeps until the next lesson): coming back to the page draws the board
+    // again, and the counts of who entered that day are read again (#5489). The day goes on only while the page is
+    // seen, because nothing is read while it is hidden.
+    const pageVisible = useDocumentVisible();
+    const dayRef = useRef(null);
+    if (pageVisible || !dayRef.current) dayRef.current = localDateKey(Date.now());
+    const dayKey = dayRef.current;
     const handleChooseOther = useCallback(() => setTab('classwork'), [setTab]);
     const retention = tab === 'stream' ? retentionSummary(classrooms, archivedClassrooms) : null;
     useEffect(() => {
         if (current) ensureSummary(current.classroom, { refresh: true });
-        // Only when the current assignment changes (or the stream is shown again), not on every render.
-    }, [currentId, ensureSummary]);
+        // Only when the current assignment or the day changes (or the stream is shown again), not on every render.
+    }, [currentId, dayKey, ensureSummary]);
     // Back from［⚙ クラスの設定］(the board stayed while they were shown): a new class size or
     // joins in the meantime are not in the counts shown, so the open row and the stream card
     // are read again (#3584).
@@ -2098,7 +2233,7 @@ const TeacherAssignmentBoard = ({
             cancelled = true;
             if (timer) clearInterval(timer);
         };
-    }, [presenceTab, onLoadGroupPresence, group.groupId]);
+    }, [presenceTab, onLoadGroupPresence, group.groupId, dayKey]);
     const nowCounts = nowCountsByAssignment(presence.seats);
     // ［授業］を開いた・読み直したとき（presence を読んだとき）、生徒がいる課題の行の数を読む（#3849）:
     // 今日の課題と、いま開いている生徒がいる課題を、合わせて BOARD_SUMMARY_MAX 件まで。
@@ -2493,6 +2628,8 @@ const TeacherAssignmentBoard = ({
                         group={group}
                         isLoading={isLoading}
                         loading={!classroomsLoaded}
+                        next={next}
+                        nextNumber={next && next.classroom ? standardMarks[next.classroom.classroomId] : null}
                         standardNumber={cardId ? standardMarks[cardId] : null}
                         suggested={suggested}
                         summary={current ? summaries[currentId] : null}

@@ -1,8 +1,9 @@
-// 今日の課題を 1 回で決めて Google Classroom に配信する流れ（EPIC #5480 の A1〜A3・A14・A15・#5488）を、本物の画面と stg の API で確かめる。
+// 今日の課題を 1 回で決めて Google Classroom に配信する流れと、続きの週（EPIC #5480 の A1〜A3・A6・A7・A14・A15・#5488・#5489）を、本物の画面と stg の API で確かめる。
 // Google だけがモック（google-classroom-mock.mjs・人間のログインは要らない）。クラスと課題は API で作り、最後に片づける。
 //   BASE=https://preview.smalruby.app/<slug>/ node verify-classroom-today.mjs   # 全部で 3 分ほど。省くと dev server
 //   ONLY=ok,cut node verify-classroom-today.mjs                                 # 名前が合う場面だけ
 //   DOCS_SHOTS=1 node verify-classroom-today.mjs                                # + docs/classroom/screenshots の画像
+//   WAIT_MS=90000 node verify-classroom-today.mjs                               # 画面を待つ長さ（既定 45000）。開くのが遅い dev server で使う
 // 前提: .env に DEV_BYPASS_TOKEN（ログに出さない）。
 import { mkdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -18,7 +19,7 @@ const TMP_SHOTS = fileURLToPath(new URL('../../tmp/verify-classroom-today/', imp
 const DOCS = fileURLToPath(new URL('../../docs/classroom/screenshots/', import.meta.url));
 mkdirSync(TMP_SHOTS, { recursive: true });
 const tid = (id) => `[data-testid="${id}"]`;
-const WAIT = 45000;
+const WAIT = Number(process.env.WAIT_MS || 45000);
 const DAY = 24 * 60 * 60 * 1000;
 const POST = /\/google-assignment$/;
 let failed = 0;
@@ -137,7 +138,33 @@ const openTeacher = async (name, { scenario = 'ok', linked = true, count = 3, li
         const [{ groups }, ...rows] = await Promise.all([api('GET', '/classroom-groups'), ...ids.map((id) => api('GET', `/classrooms/${id}`))]);
         return { today: groups.find((g) => g.groupId === group.groupId).todayAssignmentId || null, rows };
     };
-    return { ...(await openTab()), check, context, google, group, ids, openTab, saved };
+    // 画面を開けなかったとき（dev server の宛先が違うなど）も、作ったものを残さない。
+    const first = await openTab().catch(async (error) => {
+        await cleanup({ google, group }).catch(() => {});
+        await context.close();
+        throw error;
+    });
+    return { ...first, check, context, google, group, ids, openTab, saved };
+};
+/** 生徒として参加し、生徒の画面が読む「今日の課題」を返す関数を返す。 */
+const joinAsStudent = async (classroomId, seatNumber) => {
+    const { joinCode } = await api('GET', `/classrooms/${classroomId}`);
+    const ask = async (method, path, body, token) => {
+        const headers = { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) };
+        const response = await fetch(`${API}${path}`, { method, headers, body: body && JSON.stringify(body) });
+        if (!response.ok) throw new Error(`student ${method} ${response.status}`);
+        return response.json();
+    };
+    const { sessionToken } = await ask('POST', '/classrooms/join', { joinCode, seatNumber });
+    return {
+        today: async () => (await ask('GET', `/classrooms/${classroomId}/class-assignments`, null, sessionToken)).todayAssignmentId,
+        stays: () => ask('POST', '/classrooms/verify-session', null, sessionToken).then(() => true, () => false),
+    };
+};
+/** その課題を今日の課題に決めてから、授業日を `days` 日前にする（続きの週）。 */
+const decideDaysAgo = async (classroomId, days) => {
+    await api('POST', `/classrooms/${classroomId}/today-lesson`);
+    await api('PATCH', `/classrooms/${classroomId}`, { sortDate: new Date(Date.now() - days * DAY).toISOString() });
 };
 const isToday = (row) => !row.lessonDateUndecided && Math.abs(Date.now() - Date.parse(row.sortDate)) < 1.5 * DAY;
 
@@ -336,6 +363,113 @@ const SCENES = {
         t.check('スマホ（横）でも、カードが横にはみ出さない', wide === 0, wide);
         await t.shot('english-phone.png');
     },
+    // A6・A7: 続きの週。4 日では出ず、5 日で次の時間を提案し、1 回で先生も生徒も次の課題に替わる。
+    next: async (t) => {
+        await t.click('classroom-board-suggest-today');
+        await t.see('classroom-today-post-posted');
+        await decideDaysAgo(t.ids[0], 4);
+        const student = await joinAsStudent(t.ids[0], 7);
+        const early = await t.openTab();
+        t.check('A6 4 日では提案しない', !(await early.has('classroom-board-next')) && (await early.has('classroom-board-current-previous')));
+        await early.page.close();
+        await decideDaysAgo(t.ids[0], 5);
+        const on = await t.openTab();
+        await on.page.waitForFunction((selector) => /第/.test(document.querySelector(selector)?.textContent || ''), tid('classroom-board-next'));
+        const line = await on.text('classroom-board-next');
+        t.check('A6 ちょうど 5 日で、次の時間が出る', line.includes('次の時間: 入力と出力（第 2 時）'), line);
+        t.check('A6 続きをするなら、そのまま映せる', await on.page.isEnabled(tid('classroom-board-current-fullscreen')));
+        const fit = await on.fits('classroom-board-next-today');
+        t.check(`A6 ボタンが 1300×600 に収まる（下端 ${fit.bottom}px）`, fit.ok, JSON.stringify(fit));
+        await on.shot('0402-board-stream-next-lesson.png');
+        t.check('生徒の今日の課題は、先週の課題のまま', (await student.today()) === t.ids[0]);
+        await on.click('classroom-board-next-today');
+        await on.see('classroom-today-post-posted');
+        t.check('A7 ストリームが次の課題に替わり、提案は消える', (await on.text('classroom-board-current-name')) === '入力と出力' && !(await on.has('classroom-board-next')));
+        const now = await t.saved();
+        t.check('A7 サーバーでも、今日の課題・授業日・配信がそろう', now.today === t.ids[1] && isToday(now.rows[1]) && !!now.rows[1].googleClassroomCourseWorkId);
+        t.check('A7 前の課題の授業日は変わらない', !isToday(now.rows[0]) && !now.rows[0].lessonDateUndecided);
+        t.check('A7 生徒の今日の課題も替わり、入っている生徒は追い出されない', (await student.today()) === t.ids[1] && (await student.stays()));
+        await on.click('classroom-board-tab-classwork');
+        t.check('A7 授業の一覧の印も移る', (await on.has(`classroom-board-current-mark-${t.ids[1]}`)) && !(await on.has(`classroom-board-current-mark-${t.ids[0]}`)));
+        await on.click(`classroom-board-pin-${t.ids[0]}`);
+        await on.click('classroom-board-pin-confirm-ok');
+        await on.see(`classroom-board-current-mark-${t.ids[0]}`);
+        t.check('A7 前の課題へ戻すと、生徒も戻る', (await student.today()) === t.ids[0]);
+    },
+    // 続きの週の人数: その日に入った生徒だけ。カードと全画面が同じ。
+    weekcount: async (t) => {
+        await api('POST', `/classrooms/${t.ids[0]}/today-lesson`);
+        await joinAsStudent(t.ids[0], 7);
+        await joinAsStudent(t.ids[0], 8);
+        const counts = `classroom-board-current-counts-${t.ids[0]}`;
+        const seat = (on, n) => on.page.getAttribute(tid(`classroom-projection-seat-${n}`), 'data-seat-color');
+        /** カードと全画面の「参加」と、7 番・8 番の席。 */
+        const look = async (on) => {
+            await on.page.waitForFunction((selector) => /\d/.test(document.querySelector(selector)?.textContent || ''), tid(counts));
+            const card = await on.text(counts);
+            await on.click('classroom-board-current-fullscreen');
+            await on.see('classroom-projection-joined');
+            await on.page.waitForTimeout(3000); // 席の読み込み
+            const full = await on.text('classroom-projection-joined');
+            return { card, full, seats: [await seat(on, 7), await seat(on, 8)].join() };
+        };
+        const first = await look(await t.openTab());
+        t.check('授業の日は、入った 2 人', /参加 2 ?\/ ?30/.test(first.card) && /参加 2 ?\/ ?30/.test(first.full) && first.seats === 'joined,joined', JSON.stringify(first));
+        const week = await t.openTab({ days: 7 });
+        const zero = await look(week);
+        t.check('続きの週は 0 人から', /参加 0 ?\/ ?30/.test(zero.card) && /参加 0 ?\/ ?30/.test(zero.full) && zero.seats === 'empty,empty', JSON.stringify(zero));
+        await week.shot('week-projection.png');
+        await week.click('classroom-projection-close');
+        await week.see('classroom-board-current-title');
+        await week.shot('week-count.png');
+        // 7 番だけが、続きの週に同じ端末で開く（サーバーは lastActiveAt だけを新しくする）。
+        await week.page.route(/\/members$/, async (route) => {
+            const response = await route.fetch().catch(() => null);
+            if (!response) return route.abort().catch(() => {});
+            const body = await response.json();
+            const lastActiveAt = new Date(Date.now() + 7 * DAY).toISOString();
+            return route.fulfill({ response, json: { ...body, members: body.members.map((m) => (m.memberId === 'seat-07' ? { ...m, lastActiveAt } : m)) } }).catch(() => {});
+        });
+        await week.click('classroom-board-tab-classwork');
+        await week.click('classroom-board-tab-stream');
+        await week.page.waitForFunction((selector) => /参加 1/.test(document.querySelector(selector)?.textContent || ''), tid(counts));
+        const one = await look(week);
+        t.check('同じ端末で開いた生徒だけを数え、ほかの番号は空いたまま', /参加 1 ?\/ ?30/.test(one.full) && one.seats === 'joined,empty', JSON.stringify(one));
+        await week.click('classroom-projection-close');
+        await week.click('classroom-board-tab-classwork');
+        t.check('［授業］の今日の課題の行も同じ人数', /1 ?\/ ?30/.test(await week.text(`classroom-board-row-tag-joined-${t.ids[0]}`)));
+    },
+    // A6: 単元の最後。
+    unitend: async (t) => {
+        await t.click('classroom-board-suggest-today');
+        await t.see('classroom-today-post-posted');
+        await decideDaysAgo(t.ids[0], 7);
+        const on = await t.openTab();
+        await on.see('classroom-board-next-end');
+        t.check('A6 単元の最後だと分かる', (await on.text('classroom-board-next-end')) === 'この単元は、これで最後です。' && !(await on.has('classroom-board-next-today')));
+        const fit = await on.fits('classroom-board-next-choose');
+        t.check(`A6 選ぶボタンが 1300×600 に収まる（下端 ${fit.bottom}px）`, fit.ok, JSON.stringify(fit));
+        await on.shot('0403-board-stream-unit-end.png');
+        await on.click('classroom-board-next-choose');
+        await on.see('classroom-standard-view');
+        t.check('A6 標準課題を選ぶ画面が開く', true);
+    },
+    // 続きの週の行が、English と、スマホ（横）でも収まる。
+    nextenglish: async (t) => {
+        await decideDaysAgo(t.ids[0], 7);
+        const on = await t.openTab();
+        await on.see('classroom-board-next');
+        const line = (await on.text('classroom-board-next')).replace('入力と出力', '');
+        t.check('English に日本語が混ざらない', !/[ぁ-んァ-ン一-龠]/.test(line), line);
+        await on.page.setViewportSize({ width: 844, height: 390 });
+        const wide = await on.page.evaluate((selector) => {
+            const box = document.querySelector(selector);
+            return [...box.querySelectorAll('*')].filter((el) => el.getBoundingClientRect().right > window.innerWidth + 1).length;
+        }, tid('classroom-board-current'));
+        t.check('スマホ（横）でも、カードが横にはみ出さない', wide === 0, wide);
+        await on.page.locator(tid('classroom-board-next')).scrollIntoViewIfNeeded();
+        await on.shot('next-english-phone.png');
+    },
     // 課題が無いクラス。
     empty: async (t) => {
         const fit = await t.fits('classroom-board-current-choose');
@@ -384,6 +518,8 @@ const OPTIONS = {
     coteacher: { linkedByMe: false },
     english: { scenario: 'nopost', locale: 'en' },
     empty: { count: 0 },
+    unitend: { count: 1 },
+    nextenglish: { locale: 'en' },
 };
 
 const only = (process.env.ONLY || '').split(',').filter(Boolean);

@@ -743,7 +743,7 @@ describe('TeacherAssignmentBoard — stream entries (B5)', () => {
     });
 
     test('an active entry opens that assignment on Classwork', async () => {
-        const onLoadAssignmentSummary = jest.fn().mockResolvedValue({ joined: 0, capacity: 40, submitted: 0 });
+        const onLoadAssignmentSummary = jest.fn().mockResolvedValue({ joined: 0, joinedToday: 0, capacity: 40, submitted: 0 });
         renderStream({ onLoadAssignmentSummary });
         fireEvent.click(byTestId('classroom-board-stream-item-created-c1'));
         expect(byTestId('classroom-board-tab-classwork')).toHaveAttribute('aria-selected', 'true');
@@ -921,7 +921,7 @@ describe('TeacherAssignmentBoard — topic sections (B6)', () => {
 });
 
 describe('TeacherAssignmentBoard — rows open in place (B3・B7)', () => {
-    const summary = { submitted: 3, joined: 5, capacity: 30, descriptionLine: 'ねこを10歩動かそう' };
+    const summary = { submitted: 3, joined: 5, joinedToday: 5, capacity: 30, descriptionLine: 'ねこを10歩動かそう' };
 
     test('the closed row shows the name and a labelled lesson date only', () => {
         renderBoard({ classrooms: [classroom({ sortDate: '2026-07-03T00:00:00.000Z' })] });
@@ -981,7 +981,7 @@ describe('TeacherAssignmentBoard — rows open in place (B3・B7)', () => {
         let resolveSecond;
         props.onLoadAssignmentSummary = jest
             .fn()
-            .mockResolvedValueOnce({ submitted: 0, joined: 0, capacity: 6, descriptionLine: '' })
+            .mockResolvedValueOnce({ submitted: 0, joined: 0, joinedToday: 0, capacity: 6, descriptionLine: '' })
             .mockReturnValueOnce(
                 new Promise((resolve) => {
                     resolveSecond = resolve;
@@ -995,7 +995,7 @@ describe('TeacherAssignmentBoard — rows open in place (B3・B7)', () => {
         // The old counts stay (no「Loading…」) until the new ones land.
         expect(byTestId('classroom-board-row-counts-c1').textContent).toContain('Joined 0 of 6');
         await act(async () => {
-            resolveSecond({ submitted: 1, joined: 2, capacity: 8, descriptionLine: '' });
+            resolveSecond({ submitted: 1, joined: 2, joinedToday: 2, capacity: 8, descriptionLine: '' });
         });
         expect(byTestId('classroom-board-row-counts-c1').textContent).toContain('Joined 2 of 8');
         expect(byTestId('classroom-board-row-tag-joined-c1').textContent).toContain('2/8');
@@ -1006,7 +1006,7 @@ describe('TeacherAssignmentBoard — rows open in place (B3・B7)', () => {
         props.classrooms = [classroom({ studentCount: 6 })];
         props.onLoadAssignmentSummary = jest
             .fn()
-            .mockResolvedValue({ submitted: 0, joined: 2, capacity: 6, descriptionLine: '' });
+            .mockResolvedValue({ submitted: 0, joined: 2, joinedToday: 2, capacity: 6, descriptionLine: '' });
         const { rerender } = renderBoard(props);
         openRow('c1');
         await waitFor(() => expect(byTestId('classroom-board-row-counts-c1').textContent).toContain('of 6'));
@@ -1026,8 +1026,8 @@ describe('TeacherAssignmentBoard — rows open in place (B3・B7)', () => {
         props.onUpdateGroup = jest.fn();
         props.onLoadAssignmentSummary = jest
             .fn()
-            .mockResolvedValueOnce({ submitted: 0, joined: 0, capacity: 6, descriptionLine: '' })
-            .mockResolvedValueOnce({ submitted: 0, joined: 2, capacity: 6, descriptionLine: '' });
+            .mockResolvedValueOnce({ submitted: 0, joined: 0, joinedToday: 0, capacity: 6, descriptionLine: '' })
+            .mockResolvedValueOnce({ submitted: 0, joined: 2, joinedToday: 2, capacity: 6, descriptionLine: '' });
         renderBoard(props);
         openRow('c1');
         await waitFor(() => expect(byTestId('classroom-board-row-counts-c1').textContent).toContain('Joined 0'));
@@ -1073,7 +1073,7 @@ describe('TeacherAssignmentBoard — the stream cards (#1960・Q8)', () => {
         d.setHours(12, 0, 0, 0);
         return new Date(d.getTime() + days * DAY).toISOString();
     };
-    const summary = { submitted: 12, joined: 24, capacity: 40, descriptionLine: '' };
+    const summary = { submitted: 12, joined: 24, joinedToday: 24, capacity: 40, descriptionLine: '' };
 
     test('the color band says the class name, year, section and the number of students', () => {
         renderStream({
@@ -1215,8 +1215,8 @@ describe('TeacherAssignmentBoard — count tags on the rows (#1960)', () => {
     test('after the summary is loaded, joined and submitted (cleared for a lesson) show on the row', async () => {
         const onLoadAssignmentSummary = jest
             .fn()
-            .mockResolvedValueOnce({ submitted: 12, joined: 24, capacity: 40 })
-            .mockResolvedValueOnce({ submitted: 0, joined: 30, capacity: 40, lessonCleared: 31 });
+            .mockResolvedValueOnce({ submitted: 12, joined: 24, joinedToday: 24, capacity: 40 })
+            .mockResolvedValueOnce({ submitted: 0, joined: 30, joinedToday: 30, capacity: 40, lessonCleared: 31 });
         renderBoard({
             onLoadAssignmentSummary,
             classrooms: [classroom(), classroom({ classroomId: 'c2', hasLesson: true })],
@@ -1339,7 +1339,7 @@ describe('TeacherAssignmentBoard — みんなの課題 (#2789)', () => {
 });
 
 describe('TeacherAssignmentBoard — the open row is kept while class management is hidden (#3254)', () => {
-    const summary = { submitted: 3, joined: 5, capacity: 30, descriptionLine: 'ねこを10歩動かそう' };
+    const summary = { submitted: 3, joined: 5, joinedToday: 5, capacity: 30, descriptionLine: 'ねこを10歩動かそう' };
 
     test('hiding and showing again opens the same row, with the counts already read', async () => {
         const rowMemory = { hidden: false, rows: null };
@@ -1674,7 +1674,7 @@ describe("TeacherAssignmentBoard — today's assignment and［いまの様子］
             classroom({ classroomId: 'c3', assignmentName: '課題3', sortDate: '2026-11-24' }),
         ];
         const onLoadGroupPresence = jest.fn().mockResolvedValue([{ seatNumber: 2, classroomId: 'c1' }]);
-        const onLoadAssignmentSummary = jest.fn().mockResolvedValue({ joined: 1, capacity: 32, submitted: 0 });
+        const onLoadAssignmentSummary = jest.fn().mockResolvedValue({ joined: 1, joinedToday: 1, capacity: 32, submitted: 0 });
         renderBoard({
             classrooms,
             group: { groupId: 'g1', name: '技術', year: 2026, topics: [], todayAssignmentId: 'c2' },
@@ -1691,7 +1691,7 @@ describe("TeacherAssignmentBoard — today's assignment and［いまの様子］
 
     test("［授業］also reads today's assignment, where students move to (#3849)", async () => {
         const onLoadGroupPresence = jest.fn().mockResolvedValue([]);
-        const onLoadAssignmentSummary = jest.fn().mockResolvedValue({ joined: 1, capacity: 32, submitted: 0 });
+        const onLoadAssignmentSummary = jest.fn().mockResolvedValue({ joined: 1, joinedToday: 1, capacity: 32, submitted: 0 });
         renderBoard({
             classrooms: twoAssignments(),
             group: { groupId: 'g1', name: '技術', year: 2026, topics: [], todayAssignmentId: 'c1' },
@@ -1707,7 +1707,7 @@ describe("TeacherAssignmentBoard — today's assignment and［いまの様子］
         jest.useFakeTimers();
         try {
             const onLoadGroupPresence = jest.fn().mockResolvedValue([{ seatNumber: 1, classroomId: 'c1' }]);
-            const onLoadAssignmentSummary = jest.fn().mockResolvedValue({ joined: 1, capacity: 32, submitted: 0 });
+            const onLoadAssignmentSummary = jest.fn().mockResolvedValue({ joined: 1, joinedToday: 1, capacity: 32, submitted: 0 });
             renderStream({
                 classrooms: twoAssignments(),
                 onLoadGroupPresence,
@@ -2307,7 +2307,7 @@ describe('TeacherAssignmentBoard — one card of today’s assignment on the str
                 classroom({ classroomId: 'c1', assignmentName: 'A', joinCode: 'k7m2p9', sortDate: daysFromNow(0) }),
                 classroom({ classroomId: 'c2', assignmentName: 'B', joinCode: 'r2v6ty', sortDate: daysFromNow(7) }),
             ],
-            onLoadAssignmentSummary: jest.fn().mockResolvedValue({ joined: 3, capacity: 30, submitted: 1 }),
+            onLoadAssignmentSummary: jest.fn().mockResolvedValue({ joined: 3, joinedToday: 3, capacity: 30, submitted: 1 }),
             onSelectClassroom,
         };
         const { rerender } = renderStream({ ...props, group: pinned('c1') });
@@ -2522,5 +2522,144 @@ describe("TeacherAssignmentBoard — deciding today's assignment and posting it 
             </IntlProvider>,
         );
         expect(byTestId('classroom-today-post-unposted')).toBeInTheDocument();
+    });
+});
+
+describe('TeacherAssignmentBoard — a following week (#5489)', () => {
+    const daysFromNow = (n) => {
+        const d = new Date();
+        d.setHours(0, 0, 0, 0);
+        d.setDate(d.getDate() + n);
+        return d.toISOString();
+    };
+    const group = (over = {}) => ({
+        groupId: 'g1',
+        name: '技術',
+        year: 2026,
+        topics: ['単元A'],
+        todayAssignmentId: 'c1',
+        googleClassroomCourseId: 'course',
+        googleClassroomLinkedByMe: true,
+        ...over,
+    });
+    const lessons = (days, second = {}) => [
+        classroom({ classroomId: 'c1', assignmentName: 'A', topic: '単元A', sortDate: daysFromNow(-days) }),
+        classroom({
+            classroomId: 'c2',
+            assignmentName: 'B',
+            topic: '単元A',
+            sortDate: daysFromNow(-20),
+            lessonDateUndecided: true,
+            ...second,
+        }),
+    ];
+
+    test('after 5 days the next lesson is offered, and one press goes on to it without asking', () => {
+        const today = todayProps();
+        renderStream({ classrooms: lessons(5), group: group(), today });
+        // The assignment of last week stays ready to be shown.
+        expect(byTestId('classroom-board-current-name')).toHaveTextContent('A');
+        expect(byTestId('classroom-board-current-fullscreen')).toBeInTheDocument();
+        expect(byTestId('classroom-board-next')).toHaveTextContent('Next lesson: B');
+        const button = byTestId('classroom-board-next-today');
+        expect(button).toHaveTextContent('and post it');
+        fireEvent.click(button);
+        expect(today.onMakeToday).toHaveBeenCalledWith(expect.objectContaining({ classroomId: 'c2' }));
+        expect(byTestId('classroom-board-pin-confirm')).toBeNull();
+    });
+
+    test('nothing is offered after 4 days', () => {
+        renderStream({ classrooms: lessons(4), group: group() });
+        expect(byTestId('classroom-board-next')).toBeNull();
+    });
+
+    test('a next lesson that is already posted: the button does not promise a post', () => {
+        const classrooms = lessons(7, { googleClassroomCourseWorkId: 'w1' });
+        renderStream({ classrooms, group: group() });
+        expect(byTestId('classroom-board-next-today')).not.toHaveTextContent('post');
+    });
+
+    test('the button waits while a request runs', () => {
+        renderStream({ classrooms: lessons(7), group: group(), isLoading: true });
+        expect(byTestId('classroom-board-next-today')).toBeDisabled();
+    });
+
+    test('the end of the unit: says so, and opens the standard assignments', () => {
+        renderStream({ classrooms: lessons(7).slice(0, 1), group: group(), onCreateFromStandard: jest.fn() });
+        expect(byTestId('classroom-board-next-end')).toHaveTextContent('This is the last lesson of the unit.');
+        expect(byTestId('classroom-board-next-today')).toBeNull();
+        // Nothing else is left in the class: no link to the list.
+        expect(byTestId('classroom-board-next-other')).toBeNull();
+        fireEvent.click(byTestId('classroom-board-next-choose'));
+        expect(byTestId('classroom-standard-view')).toBeInTheDocument();
+    });
+
+    test('the end of the unit with another unit in the class: a link to the list, where 📌 decides', () => {
+        renderStream({
+            classrooms: lessons(7, { topic: '単元B' }),
+            group: group({ topics: ['単元A', '単元B'] }),
+            onCreateFromStandard: jest.fn(),
+            onUpdateGroup: jest.fn(),
+        });
+        expect(byTestId('classroom-board-next-end')).toBeInTheDocument();
+        fireEvent.click(byTestId('classroom-board-next-other'));
+        expect(byTestId('classroom-board-pin-c2')).toBeInTheDocument();
+    });
+
+    test("today's assignment counts those who entered today, on the card and on its row", async () => {
+        const onLoadAssignmentSummary = jest
+            .fn()
+            .mockResolvedValue({ joined: 28, joinedToday: 3, capacity: 30, submitted: 12 });
+        renderStream({ classrooms: lessons(7), group: group(), onLoadAssignmentSummary });
+        await waitFor(() =>
+            expect(byTestId('classroom-board-current-counts-c1')).toHaveTextContent('Joined 3 of 30 · Submitted 12'),
+        );
+        fireEvent.click(byTestId('classroom-board-tab-classwork'));
+        expect(byTestId('classroom-board-row-tag-joined-c1')).toHaveTextContent('3/30');
+        openRow('c1');
+        expect(byTestId('classroom-board-row-counts-c1')).toHaveTextContent('Joined 3 of 30');
+        // Another assignment keeps the count of the whole unit.
+        openRow('c2');
+        await waitFor(() => expect(byTestId('classroom-board-row-counts-c2')).toHaveTextContent('Joined 28 of 30'));
+    });
+
+    test('left open until another day: coming back reads who entered that day, on both tabs', async () => {
+        const counts = { joined: 28, joinedToday: 28, capacity: 30, submitted: 12 };
+        const onLoadAssignmentSummary = jest.fn().mockResolvedValue(counts);
+        const onLoadGroupPresence = jest.fn().mockResolvedValue([]);
+        const comeBackAfter = (days) => {
+            const now = Date.now() + days * 24 * 60 * 60 * 1000;
+            clock.mockReturnValue(now);
+            for (const state of ['hidden', 'visible']) {
+                visibility.mockReturnValue(state);
+                act(() => {
+                    document.dispatchEvent(new Event('visibilitychange'));
+                });
+            }
+        };
+        const clock = jest.spyOn(Date, 'now');
+        const visibility = jest.spyOn(document, 'visibilityState', 'get');
+        try {
+            renderStream({ classrooms: lessons(0), group: group(), onLoadAssignmentSummary, onLoadGroupPresence });
+            const card = () => byTestId('classroom-board-current-counts-c1');
+            await waitFor(() => expect(card()).toHaveTextContent('Joined 28 of 30'));
+            onLoadAssignmentSummary.mockResolvedValue({ ...counts, joinedToday: 0 });
+            // The same day: nothing is read again.
+            comeBackAfter(0);
+            expect(onLoadAssignmentSummary).toHaveBeenCalledTimes(1);
+            comeBackAfter(7);
+            await waitFor(() => expect(card()).toHaveTextContent('Joined 0 of 30'));
+            expect(byTestId('classroom-board-next')).toHaveTextContent('Next lesson: B');
+
+            fireEvent.click(byTestId('classroom-board-tab-classwork'));
+            const tag = () => byTestId('classroom-board-row-tag-joined-c1');
+            await waitFor(() => expect(onLoadGroupPresence).toHaveBeenCalledTimes(1));
+            onLoadAssignmentSummary.mockResolvedValue({ ...counts, joinedToday: 2 });
+            comeBackAfter(1);
+            await waitFor(() => expect(tag()).toHaveTextContent('2/30'));
+        } finally {
+            clock.mockRestore();
+            visibility.mockRestore();
+        }
     });
 });

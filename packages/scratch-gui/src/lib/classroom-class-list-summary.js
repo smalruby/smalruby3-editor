@@ -232,6 +232,7 @@ const currentEmptyReason = (classrooms, now) => {
 export {
     currentAssignmentFor,
     currentEmptyReason,
+    dayNumber,
     isAssignmentExpired,
     isLessonDateUndecided,
     lessonDateKey,
