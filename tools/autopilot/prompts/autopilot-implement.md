@@ -99,6 +99,9 @@ bin/bot-gh api "repos/${AUTOPILOT_REPO:-smalruby/smalruby3-editor}/issues/$AUTOP
 - 仕様が割れる/設計判断が要るなら **実装に踏み込まず**、bug コメント + `AUTOPILOT_HITL` で確認（understand と同様）。
 - **公開したコース・レッスン・チャレンジを消さない・並べかえない**（`.claude/rules/scratch-gui/lessons.md`）。足すのは互換性がある形
   （レッスンの最後に、発展として）だけ。Issue がこれに反する変更を求めていたら、実装せずに人間に相談する（HITL）。
+- **合意に無いものを消さない**: いまある文言・ボタン・欄を消す・別の意味に置きかえるときは、EPIC の本文の「無くなるもの・残すもの」
+  （単発の Issue では Issue の本文）に「無くなる」と書いてあるかを見る。書いていなければ残す。受け入れ基準を満たすために置きかえるときも、
+  前に分かっていたことが分からなくならないかを見る。
 - **生徒が見る画面・操作を変えない**（`.claude/rules/scratch-gui/stable-ui.md`。先生だけの画面は、いまある課題・評価・設定が
   そのまま使えれば改善してよい）。生徒の画面を変えないと実現できず、人間がまだ認めていなければ、実装せずに変えずに済む案を添えて相談する（HITL）。
 - **infra と GUI を同じ PR に入れない**（infra-first・`.claude/rules/infra/development.md`）。Issue の
