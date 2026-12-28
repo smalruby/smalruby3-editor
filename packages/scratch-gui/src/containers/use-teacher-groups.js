@@ -313,6 +313,7 @@ const useTeacherGroups = ({
      * The assignments of the server are read first (#5416): one that is there without the teacher knowing it (its
      * answer was lost) is not made again, and one left without its content is filled in.
      * While another tab is making assignments, nothing is made (classroom-tab-lock.js).
+     * After a logout in the middle, no more are made (#5446); making them again later makes only what is left.
      * @param {object} group - the class
      * @param {Array<object>} creations - buildStandardCreations
      * @param {object} [options] - options
@@ -330,6 +331,7 @@ const useTeacherGroups = ({
             let found = 0;
             const createRow = async (creation) => {
                 const created = await createStandardClassroom(idToken, group, creation);
+                if (!isCurrentLogin(login)) return null;
                 // Show it in the list right away: if filling in its content fails afterwards, the
                 // assignment exists on the server anyway, and the teacher must see it (not make it twice).
                 markClassroomCreated(created.classroomId);
@@ -360,6 +362,7 @@ const useTeacherGroups = ({
                     });
                     for (const { creation, classroomId: emptyId } of planned.work) {
                         const classroomId = emptyId || (await createRow(creation));
+                        if (!classroomId) return;
                         await fillStandardClassroom(idToken, classroomId, creation, () =>
                             setAssignedClassrooms((prev) =>
                                 prev.map((c) =>
@@ -369,6 +372,7 @@ const useTeacherGroups = ({
                                 ),
                             ),
                         );
+                        if (!isCurrentLogin(login)) return;
                         made++;
                     }
                     found = planned.found;
