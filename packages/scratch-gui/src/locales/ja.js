@@ -639,6 +639,7 @@ export default {
     'gui.classroom.googleImport.pastYear': '前の年度の名前のクラス',
     'gui.classroom.googleImport.students': '{count} 人',
     'gui.classroom.googleImport.defaultSeats': '人数が取れないので 40 席',
+    'gui.classroom.googleImport.maxSeats': '{count} 人・50 席まで',
     'gui.classroom.googleImport.sectionAndSeats': '{section}・{seats}',
     'gui.classroom.googleImport.created': 'Classroom で {month}に作成',
     'gui.classroom.googleImport.importedBefore': '前の年度に取り込み済み',
