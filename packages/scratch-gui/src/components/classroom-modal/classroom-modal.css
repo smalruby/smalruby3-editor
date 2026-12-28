@@ -7846,10 +7846,6 @@ $seat-tile-min: 36px;
     padding: 0;
 }
 
-.standard-view .standard-assign-note {
-    margin-bottom: $space-small;
-}
-
 .standard-view .form-footer {
     flex: none;
     margin-top: $space-small;

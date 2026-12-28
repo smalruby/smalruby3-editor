@@ -1897,6 +1897,27 @@ describe('TeacherAssignmentBoard — 標準課題 (#3036)', () => {
             expect(byTestId('classroom-standard-success')).toBeInTheDocument();
         });
 
+        test('it takes the place of the count, right before the pressed button (#5460)', async () => {
+            await pressWhileBusy(jest.fn().mockResolvedValueOnce(busy).mockResolvedValueOnce({ made: 0, found: 0 }));
+            expect(byTestId('classroom-standard-create').previousElementSibling).toBe(
+                byTestId('classroom-standard-busy'),
+            );
+            expect(byTestId('classroom-standard-summary')).not.toBeInTheDocument();
+
+            await press();
+            expect(byTestId('classroom-standard-create').previousElementSibling).toBe(
+                byTestId('classroom-standard-summary'),
+            );
+            expect(byTestId('classroom-standard-summary')).toHaveTextContent('2 chosen');
+        });
+
+        test('with nothing checked, the footer asks to check instead: the button cannot be pressed (#5460)', async () => {
+            await pressWhileBusy(jest.fn(() => Promise.resolve(busy)));
+            fireEvent.click(byTestId('classroom-standard-series-check-chat'));
+            expect(byTestId('classroom-standard-summary')).toHaveTextContent('Check the hours to create.');
+            expect(byTestId('classroom-standard-busy')).not.toBeInTheDocument();
+        });
+
         test('it is gone after leaving the screen', async () => {
             await pressWhileBusy(jest.fn(() => Promise.resolve(busy)));
             expect(byTestId('classroom-standard-busy')).toBeInTheDocument();
