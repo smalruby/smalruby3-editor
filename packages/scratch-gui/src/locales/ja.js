@@ -642,6 +642,7 @@ export default {
     'gui.classroom.googleImport.maxSeats': '{count} 人・50 席まで',
     'gui.classroom.googleImport.sectionAndSeats': '{section}・{seats}',
     'gui.classroom.googleImport.created': 'Classroom で {month}に作成',
+    'gui.classroom.googleImport.importedArchived': '取り込んでアーカイブ済み',
     'gui.classroom.googleImport.importedBefore': '前の年度に取り込み済み',
     'gui.classroom.googleImport.defaultSearch': '技術',
     'gui.classroom.googleImport.matching':

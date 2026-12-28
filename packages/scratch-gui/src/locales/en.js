@@ -618,6 +618,7 @@ export default {
     'gui.classroom.googleImport.maxSeats': '50 seats ({count, plural, one {# student} other {# students}})',
     'gui.classroom.googleImport.sectionAndSeats': '{section}, {seats}',
     'gui.classroom.googleImport.created': 'Made in Classroom in {month}',
+    'gui.classroom.googleImport.importedArchived': 'Imported and archived',
     'gui.classroom.googleImport.importedBefore': 'Imported in an earlier school year',
     'gui.classroom.googleImport.defaultSearch': 'Technology',
     'gui.classroom.googleImport.matching':

@@ -711,6 +711,34 @@ const SCENES = {
         const years = (await t.saved()).map((g) => g.year).sort().join('/');
         t.check('P4 自分で選べば、今年度のクラスとして取り込める', years === '2026/2027', years);
     },
+    // P4・P7: 今年度に取り込んだクラスをアーカイブしてから、もう一度取り込みの画面を開く。知らないうちに 2 つ目を作らない。
+    archived: async (t) => {
+        const ids = await t.importFor('3年1');
+        await t.signIn('classroom-class-list');
+        await t.list();
+        const id = ids['３年１組'];
+        await t.click(`classroom-class-menu-${id}`);
+        await t.click(`classroom-class-archive-${id}`);
+        await t.click('classroom-class-archive-confirm');
+        const hero = await t.text('classroom-class-import-hero');
+        t.check('P1 今年度のクラスがアーカイブ済みだけなら、取り込みがいちばん目立つ', hero.includes('2027年度のクラスを'), hero);
+        await t.openImport();
+        await t.page.fill(tid('classroom-google-search'), '3年');
+        const tile = t.page.locator(TILE, { hasText: '３年１組' });
+        const shown = await tile.innerText();
+        t.check('P4 アーカイブしたことが、タイルで分かる', shown.includes('取り込んでアーカイブ済み'), shown);
+        await t.click('classroom-google-select-all');
+        t.check('P7 全部選ぶに入らない', !(await tile.locator('input').isChecked()) && (await t.text('classroom-google-import-confirm')).includes('1 クラス'));
+        const fit = await t.fits('classroom-google-import-confirm');
+        t.check('札が出ても 1300×600 に収まる', fit.ok, JSON.stringify(fit));
+        await t.shot('archived-select.png');
+        await t.click('classroom-google-select-all');
+        await tile.click();
+        await t.click('classroom-google-import-confirm');
+        await t.imported();
+        const states = (await t.saved()).map((g) => g.status).sort().join('/');
+        t.check('P4 自分で選べば、もう一度取り込める', states === 'active/archived', states);
+    },
     // どの画面も、English と「にほんご」で崩れない（先生の画面は「にほんご」でも漢字かな交じり）。
     ...Object.fromEntries(
         ['en', 'hira'].map((lang) => [

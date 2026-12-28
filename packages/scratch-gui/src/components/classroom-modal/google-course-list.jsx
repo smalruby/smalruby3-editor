@@ -62,7 +62,7 @@ const seatsMessageOf = (studentCount) => {
 };
 
 const CourseTile = ({ item, selected, onToggle }) => {
-    const { course, imported, importedBefore, selectable, showCreated } = item;
+    const { course, imported, importedArchived, importedBefore, selectable, showCreated } = item;
     const { courseId, name, section, studentCount, creationTime } = course;
     const handleChange = useCallback(() => onToggle(courseId), [courseId, onToggle]);
     const intl = useIntl();
@@ -120,6 +120,18 @@ const CourseTile = ({ item, selected, onToggle }) => {
                         />
                     </span>
                 ) : null}
+                {importedArchived ? (
+                    <span
+                        className={styles.courseTileImported}
+                        data-testid={`classroom-google-course-archived-${courseId}`}
+                    >
+                        <FormattedMessage
+                            defaultMessage="Imported and archived"
+                            description="Badge on a Google Classroom class imported this school year whose class was archived; it can be imported again"
+                            id="gui.classroom.googleImport.importedArchived"
+                        />
+                    </span>
+                ) : null}
                 {importedBefore ? (
                     <span className={styles.courseTileImported}>
                         <FormattedMessage
@@ -144,6 +156,7 @@ CourseTile.propTypes = {
             studentCount: PropTypes.number,
         }),
         imported: PropTypes.bool,
+        importedArchived: PropTypes.bool,
         importedBefore: PropTypes.bool,
         selectable: PropTypes.bool,
         showCreated: PropTypes.bool,
