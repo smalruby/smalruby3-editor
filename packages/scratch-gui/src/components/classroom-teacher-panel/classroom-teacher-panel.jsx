@@ -231,7 +231,7 @@ PanelKickRequest.propTypes = {
 };
 
 /**
- * Floating, draggable "いまの課題の状況" panel for a logged-in teacher (#1203).
+ * Floating, draggable "課題の状況" panel for a logged-in teacher (#1203).
  * Non-modal: the overlay lets pointer events through, so the teacher keeps
  * using the stage / blocks / menu bar while it is shown.
  * @param {object} props - component props
@@ -318,7 +318,7 @@ const ClassroomTeacherPanel = ({
                     <div className={styles.header} data-testid="classroom-teacher-panel-header">
                         <span className={styles.headerTitle}>
                             <FormattedMessage
-                                defaultMessage="Current assignment status"
+                                defaultMessage="Assignment status"
                                 description="Teacher status panel title (#1203)"
                                 id="gui.classroomTeacherPanel.title"
                             />

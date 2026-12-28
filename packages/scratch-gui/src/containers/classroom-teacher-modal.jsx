@@ -234,7 +234,7 @@ const ClassroomTeacherModal = ({ visible = true }) => {
         if (teacherIdToken) dispatch(setTeacherUnreadCount(unreadCount));
     }, [dispatch, teacherIdToken, unreadCount]);
 
-    // Remember the assignment being worked on for "いまの課題を開く".
+    // Remember the assignment being worked on for "前に開いた課題を開く".
     const selectedClassroomId = teacher.selectedClassroom && teacher.selectedClassroom.classroomId;
     const selectedClassroomGroupId =
         (teacher.selectedClassroom && teacher.selectedClassroom.groupId) ||

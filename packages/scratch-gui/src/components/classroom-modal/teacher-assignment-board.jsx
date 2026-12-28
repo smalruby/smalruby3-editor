@@ -6,9 +6,9 @@
  * topic / sort date, and a topic heading's ⋮ renames or removes the topic
  * (cascading to the assignments on the server).
  *
- * The stream (#1960・Q8) opens with the class's color band, then two columns: on the
- * left the「いまの課題」card (the join code to show the class, with the full-screen
- * display) and the deadline card; on the right the record of the class.
+ * The stream (#1960・Q8・EPIC #5480) opens with the class's color band, then the one card of
+ * today's assignment (the join code to show the class, with the full-screen display) across
+ * the screen, then two columns: the deadline card on the left, the record of the class on the right.
  */
 import classNames from 'classnames';
 import PropTypes from 'prop-types';
@@ -36,6 +36,7 @@ import {
     boardSummaryTargets,
     nowCountsByAssignment,
     pinnedTodayAssignment,
+    previousLessonDate,
     streamTodayAssignment,
 } from '../../lib/classroom-today-assignment.js';
 import isImeComposing from '../../lib/ime-composing.js';
@@ -507,11 +508,6 @@ const pinMessages = defineMessages({
             'Tooltip of the disabled 📌 button on a row whose retention date has passed (students no longer see it)',
         id: 'gui.classroom.board.pinExpired',
     },
-    today: {
-        defaultMessage: 'Today',
-        description: "Label next to the 📌 of today's assignment on its row",
-        id: 'gui.classroom.board.pinToday',
-    },
     legendPin: {
         defaultMessage: "📌 = today's assignment (press to set, press again to unset)",
         description: 'Legend under the assignment list of the classwork tab: what the 📌 button means',
@@ -533,6 +529,26 @@ const pinMessages = defineMessages({
         id: 'gui.classroom.board.unpinnedToast',
     },
 });
+
+// 今日の課題の言葉。ストリームのカードと［授業］の行で同じ言葉にする（EPIC #5480 の A13）。
+const todayMessages = defineMessages({
+    title: {
+        defaultMessage: "Today's assignment",
+        description:
+            "Title of the stream card with today's assignment, and the mark on its row of the classwork list",
+        id: 'gui.classroom.board.todayTitle',
+    },
+});
+
+// 標準課題から作った課題の「📘 第 N 時」。
+const standardMarkMessage = defineMessages({
+    mark: {
+        defaultMessage: '📘 Session {number}',
+        description:
+            'Per-row label on an assignment created from a standard assignment: which session of the unit (#3036, #3424)',
+        id: 'gui.classroom.board.standardMark',
+    },
+}).mark;
 
 const AssignmentRow = ({
     classroom,
@@ -642,11 +658,6 @@ const AssignmentRow = ({
                         onClick={handlePin}
                     >
                         <span aria-hidden="true">{'📌'}</span>
-                        {isToday ? (
-                            <span className={styles.boardRowPinLabel}>
-                                <FormattedMessage {...pinMessages.today} />
-                            </span>
-                        ) : null}
                     </button>
                 ) : null}
                 <button
@@ -664,18 +675,14 @@ const AssignmentRow = ({
                     >
                         {classroom.assignmentName || classroom.className}
                     </span>
-                    {/* いまの課題の印 (#4364): 📌 が無いとき、生徒の一覧の帯に出る課題（R5: 文字のラベル）。
-                        今日の授業日の課題が無い日も、どの行がいまの課題かが分かる。 */}
+                    {/* 今日の課題の印 (#4364・EPIC #5480): 生徒の一覧の帯に出る課題（R5: 文字のラベル）。
+                        📌 で決めたときも決めていないときも、同じ言葉で分かる。 */}
                     {isCurrent ? (
                         <span
                             className={styles.boardRowCurrentMark}
                             data-testid={`classroom-board-current-mark-${id}`}
                         >
-                            <FormattedMessage
-                                defaultMessage="Current assignment"
-                                description="Per-row label on the current assignment of the classwork list when no assignment is pinned with 📌: the one shown at the top of the students' list (#4364)"
-                                id="gui.classroom.board.currentMark"
-                            />
+                            <FormattedMessage {...todayMessages.title} />
                         </span>
                     ) : null}
                     {/* レッスンの課題の印 (#1603): 文字のラベル（R5）。 */}
@@ -695,12 +702,7 @@ const AssignmentRow = ({
                             className={styles.boardRowStandardMark}
                             data-testid={`classroom-board-standard-mark-${id}`}
                         >
-                            <FormattedMessage
-                                defaultMessage="📘 Session {number}"
-                                description="Per-row label on an assignment created from a standard assignment: which session of the unit (#3036, #3424)"
-                                id="gui.classroom.board.standardMark"
-                                values={{ number: standardNumber }}
-                            />
+                            <FormattedMessage {...standardMarkMessage} values={{ number: standardNumber }} />
                         </span>
                     ) : null}
                     {/* 共有推奨マーク (#1106): 運営が共有をおすすめした課題。 */}
@@ -1031,7 +1033,7 @@ AssignmentRow.propTypes = {
     classroom: PropTypes.object.isRequired,
     downloadingId: PropTypes.string,
     downloadProgress: PropTypes.shape({ current: PropTypes.number, total: PropTypes.number }),
-    /** 📌 が無いときの、いまの課題か（生徒の一覧の帯に出る課題・#4364）。 */
+    /** 今日の課題か（📌 が無いときも。生徒の一覧の帯に出る課題・#4364）。 */
     isCurrent: PropTypes.bool,
     isLoading: PropTypes.bool,
     isOpen: PropTypes.bool,
@@ -1220,49 +1222,39 @@ BoardLoading.propTypes = {
 };
 
 /**
- * The「いまの課題」card of the stream (#1960・Q8): the assignment the teacher set as today's
- * with 📌 (titled「今日の課題」, #2989), otherwise the assignment of today's lesson, or of
- * the nearest lesson date (`currentAssignmentFor`). Its join code is large, so the teacher
+ * The one card of today's assignment on the stream (#1960・Q8・EPIC #5480): the assignment the
+ * teacher set with 📌, otherwise the one of the nearest lesson date (`streamTodayAssignment`). From
+ * the day after its lesson it is marked as the last lesson's (`previousLessonDate`). Its join code is large, so the teacher
  * can read it out or put it on the projector with［⛶ 全画面で映す］(the assignment's［⛶ 映す］
  * screen: join code, seats and counts). Joined / submitted come from the same summary as the opened row.
  * @param {object} props - component props
- * @param {?{classroom: object, date: string}} props.current - the current assignment
+ * @param {?{classroom: object, date: string}} props.current - today's assignment (`streamTodayAssignment`)
  * @param {Function} props.onOpen - (classroomId) => void, opens the assignment
  * @param {?Function} props.onShowFullscreen - (classroom) => void; null hides the button
  * @param {?object} props.summary - its summary (`{data}` / `{failed}` / `{loading}`)
- * @param {'undecided'|'unscheduled'|'expired'|'none'} [props.emptyReason] - why there is no current assignment
+ * @param {'undecided'|'unscheduled'|'expired'|'none'} [props.emptyReason] - why there is no assignment for today
  *     (`currentEmptyReason`: lesson dates undecided #3470 / no readable date #4194 / all past retention #3918 / none)
  * @param {boolean} [props.loading] - the assignments have not arrived yet (#3572)
+ * @param {number} [props.standardNumber] - which session of the unit it is (`standardMarkNumbers`)
  * @returns {React.ReactElement} the card
  */
-const CurrentAssignmentCard = ({
+const TodayAssignmentCard = ({
     current,
     emptyReason = 'none',
     loading = false,
     onOpen,
     onShowFullscreen,
+    standardNumber,
     summary,
 }) => {
     const intl = useIntl();
     const classroom = current ? current.classroom : null;
     const handleOpen = useCallback(() => onOpen(classroom.classroomId), [onOpen, classroom]);
     const handleFullscreen = useCallback(() => onShowFullscreen(classroom), [onShowFullscreen, classroom]);
-    // 📌 で決めた課題なら「今日の課題」、決めていなければ「いまの課題」（#2989）。
+    // 📌 で決めたときも決めていないときも、同じ「今日の課題」（EPIC #5480）。
     const title = (
         <h3 className={styles.streamCardTitle} data-testid="classroom-board-current-title">
-            {current && current.pinned ? (
-                <FormattedMessage
-                    defaultMessage="Today's assignment"
-                    description="Title of the stream card when the teacher set today's assignment with 📌"
-                    id="gui.classroom.board.todayTitle"
-                />
-            ) : (
-                <FormattedMessage
-                    defaultMessage="Current assignment"
-                    description="Title of the stream card with the assignment of today's (or the nearest) lesson"
-                    id="gui.classroom.board.currentTitle"
-                />
-            )}
+            <FormattedMessage {...todayMessages.title} />
         </h3>
     );
     if (!classroom && loading) {
@@ -1327,6 +1319,7 @@ const CurrentAssignmentCard = ({
         );
     }
     const id = classroom.classroomId;
+    const previousDate = previousLessonDate(current, Date.now());
     const data = withCurrentSeats(classroom, summary && summary.data);
     let counts;
     if (data) {
@@ -1362,8 +1355,36 @@ const CurrentAssignmentCard = ({
     }
     return (
         <section className={styles.streamCard} data-testid="classroom-board-current">
-            {title}
-            <div className={styles.streamCardLine}>
+            <div className={styles.streamCardRow}>
+                {title}
+                {previousDate ? (
+                    // 授業日の翌日から: 前回の授業の課題だと分かる印（生徒の画面には出さない・EPIC #5480 の A5）。
+                    <span className={styles.streamCardChip} data-testid="classroom-board-current-previous">
+                        <FormattedMessage
+                            defaultMessage="From the lesson on {date}"
+                            description="Mark on today's assignment of the stream from the day after its lesson: it is the assignment of the last lesson"
+                            id="gui.classroom.board.previousLesson"
+                            values={{ date: formatDateKey(intl, previousDate) }}
+                        />
+                    </span>
+                ) : null}
+                {onShowFullscreen ? (
+                    <ClassroomButton
+                        className={styles.streamCardButton}
+                        dataTestId="classroom-board-current-fullscreen"
+                        variant="primary"
+                        onClick={handleFullscreen}
+                    >
+                        <span aria-hidden="true">{'⛶ '}</span>
+                        <FormattedMessage
+                            defaultMessage="Show on the full screen"
+                            description="Stream card button: shows the join code on the full screen for the class"
+                            id="gui.classroom.board.currentFullscreen"
+                        />
+                    </ClassroomButton>
+                ) : null}
+            </div>
+            <div className={styles.streamCardRow}>
                 <button
                     className={styles.streamCardName}
                     data-testid="classroom-board-current-name"
@@ -1373,50 +1394,45 @@ const CurrentAssignmentCard = ({
                 >
                     {classroom.assignmentName || classroom.className}
                 </button>
-                <span className={styles.boardRowMeta} data-testid="classroom-board-current-date">
-                    <span className={styles.boardRowMetaLabel}>
-                        <FormattedMessage
-                            defaultMessage="Lesson date"
-                            description="Label of the lesson date on an assignment row"
-                            id="gui.classroom.board.lessonDateLabel"
-                        />
+                {standardNumber ? (
+                    <span className={styles.streamCardChip} data-testid="classroom-board-current-standard">
+                        <FormattedMessage {...standardMarkMessage} values={{ number: standardNumber }} />
                     </span>
-                    {current.date ? formatDateKey(intl, current.date) : '-'}
+                ) : null}
+                {/* 前回の印に日付があるときは、授業日を重ねて出さない。 */}
+                {previousDate ? null : (
+                    <span className={styles.boardRowMeta} data-testid="classroom-board-current-date">
+                        <span className={styles.boardRowMetaLabel}>
+                            <FormattedMessage
+                                defaultMessage="Lesson date"
+                                description="Label of the lesson date on an assignment row"
+                                id="gui.classroom.board.lessonDateLabel"
+                            />
+                        </span>
+                        {current.date ? formatDateKey(intl, current.date) : '-'}
+                    </span>
+                )}
+            </div>
+            <div className={styles.streamCardRow}>
+                <span className={styles.boardRowMetaLabel}>
+                    <FormattedMessage
+                        defaultMessage="Join code"
+                        description="Label of the join code inside an opened assignment row"
+                        id="gui.classroom.board.joinCodeLabel"
+                    />
+                </span>
+                <span className={styles.streamCardCode} data-testid="classroom-board-current-code">
+                    {String(classroom.joinCode || '').toLowerCase()}
+                </span>
+                <span className={styles.streamCardCounts} data-testid={`classroom-board-current-counts-${id}`}>
+                    {counts}
                 </span>
             </div>
-            <span className={styles.boardRowMetaLabel}>
-                <FormattedMessage
-                    defaultMessage="Join code"
-                    description="Label of the join code inside an opened assignment row"
-                    id="gui.classroom.board.joinCodeLabel"
-                />
-            </span>
-            <span className={styles.streamCardCode} data-testid="classroom-board-current-code">
-                {String(classroom.joinCode || '').toLowerCase()}
-            </span>
-            {onShowFullscreen ? (
-                <ClassroomButton
-                    className={styles.streamCardButton}
-                    dataTestId="classroom-board-current-fullscreen"
-                    variant="primary"
-                    onClick={handleFullscreen}
-                >
-                    <span aria-hidden="true">{'⛶ '}</span>
-                    <FormattedMessage
-                        defaultMessage="Show on the full screen"
-                        description="Stream card button: shows the join code on the full screen for the class"
-                        id="gui.classroom.board.currentFullscreen"
-                    />
-                </ClassroomButton>
-            ) : null}
-            <span className={styles.streamCardMuted} data-testid={`classroom-board-current-counts-${id}`}>
-                {counts}
-            </span>
         </section>
     );
 };
 
-CurrentAssignmentCard.propTypes = {
+TodayAssignmentCard.propTypes = {
     current: PropTypes.shape({
         classroom: PropTypes.object.isRequired,
         date: PropTypes.string.isRequired,
@@ -1427,6 +1443,7 @@ CurrentAssignmentCard.propTypes = {
     loading: PropTypes.bool,
     onOpen: PropTypes.func.isRequired,
     onShowFullscreen: PropTypes.func,
+    standardNumber: PropTypes.number,
     summary: PropTypes.object,
 };
 
@@ -1597,14 +1614,14 @@ const TeacherAssignmentBoard = ({
     const pinnedId = pinned ? pinned.classroomId : null;
     // 並びは生徒の課題の一覧と同じ（#3809）: 今日 → 過ぎた課題の新しい順 →「これからの課題」。
     // 同じ日の課題と授業日が未定の課題は、何時間目の順（#3470）。
-    // 同じ日の課題の並びと「いまの課題」は、どちらも標準課題の第何時で決める（#3470・#3920）。
+    // 同じ日の課題の並びと今日の課題は、どちらも標準課題の第何時で決める（#3470・#3920）。
     const timeNumbers = standardTimeNumbers(classrooms, standardIndex);
-    // 📌 が無いときは、いまの課題（［ストリーム］の「いまの課題」・生徒の一覧の帯と同じ決め方）を
-    // いちばん上に置き、行に「いまの課題」の札を付ける。今日の授業日の課題が無い日も、同じ日の課題の上下が
+    // 今日の課題（［ストリーム］のカード・生徒の一覧の帯と同じ決め方）をいちばん上に置き、
+    // 行に「今日の課題」の札を付ける。今日の授業日の課題が無い日も、同じ日の課題の上下が
     // 生徒の一覧とそろう（#4364）。
-    // ［ストリーム］の左のカードも同じ課題を出す（`current`）。
+    // ［ストリーム］のカードも同じ課題を出す（`current`）。
     const boardToday = streamTodayAssignment(group, classrooms, Date.now(), { numberOf: timeNumbers });
-    const boardCurrentId = boardToday && !boardToday.pinned ? boardToday.classroom.classroomId : null;
+    const boardCurrentId = boardToday ? boardToday.classroom.classroomId : null;
     const sections = buildAssignmentSections(classrooms, topics, {
         numberOf: timeNumbers,
         todayId: pinnedId,
@@ -1880,7 +1897,7 @@ const TeacherAssignmentBoard = ({
     // Stream entries open their assignment on［授業］: an active one as the open
     // row, an archived one in the expanded archived section (its［復元］).
     const streamEvents = tab === 'stream' ? buildStreamEvents(classrooms, archivedClassrooms) : [];
-    // The stream's left column (#1960): the current assignment and the deadlines.
+    // The stream's cards (#1960): today's assignment and the deadlines.
     const current = tab === 'stream' ? boardToday : null;
     const currentId = current ? current.classroom.classroomId : null;
     const retention = tab === 'stream' ? retentionSummary(classrooms, archivedClassrooms) : null;
@@ -2373,16 +2390,17 @@ const TeacherAssignmentBoard = ({
                                 : null}
                         </span>
                     </div>
+                    <TodayAssignmentCard
+                        current={current}
+                        emptyReason={current ? 'none' : currentEmptyReason(classrooms, Date.now())}
+                        loading={!classroomsLoaded}
+                        standardNumber={current ? standardMarks[currentId] : null}
+                        summary={current ? summaries[currentId] : null}
+                        onOpen={onSelectClassroom}
+                        onShowFullscreen={handleProjectCurrent}
+                    />
                     <div className={styles.streamColumns}>
                         <div className={styles.streamSide}>
-                            <CurrentAssignmentCard
-                                current={current}
-                                emptyReason={current ? 'none' : currentEmptyReason(classrooms, Date.now())}
-                                loading={!classroomsLoaded}
-                                summary={current ? summaries[current.classroom.classroomId] : null}
-                                onOpen={onSelectClassroom}
-                                onShowFullscreen={handleProjectCurrent}
-                            />
                             <RetentionCard retention={retention} onOpen={handleOpenRetentionEntry} />
                         </div>
                         {/* R6 exception: no main action here, so only this frame scrolls when

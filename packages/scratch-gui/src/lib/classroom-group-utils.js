@@ -83,7 +83,7 @@ const buildSidebarSections = (classrooms, groups) => {
 /**
  * 同じまとまりの中で 2 つの課題を比べる（先生の［授業］と生徒の課題の一覧で同じ決まりにする・#3874・#4140）。
  * - `upcoming`（今日・先の課題）: 授業日の近い順、同じ日は第何時の小さい順、名前の順、作った順、`classroomId` の順。
- *   第何時と名前の順は、いまの課題の決め方（`currentAssignmentFor`）と同じなので、今日のまとまりの先頭はいまの課題になる。
+ *   第何時と名前の順は、今日の課題の決め方（`currentAssignmentFor`）と同じなので、今日のまとまりの先頭は今日の課題になる。
  * - `past`（過ぎた課題）: `upcoming` と同じ鍵をすべて逆の向きで（新しい順、同じ日は第何時の大きい順・名前の逆の順）。
  * - `undecided`（授業日が未定）: 第何時の順、作った順、`classroomId` の順（名前は使わない）。
  * 第何時が分からない課題（標準課題でない・目録が読めない）は `number` を `Infinity` にする（番号のある課題の後ろ。
@@ -146,12 +146,12 @@ const buildAssignmentSections = (
     { numberOf = {}, now = Date.now(), todayId = null, currentId = null } = {},
 ) => {
     const today = localDateKey(now);
-    // いちばん上に置く課題: 📌 の課題、無ければいまの課題（生徒の一覧の帯に出る課題・#4364）。
+    // いちばん上に置く課題: 今日の課題（生徒の一覧の帯に出る課題・#4364）。
     const topId = todayId || currentId;
     const keyOf = (c) => String(c.sortDate || c.createdAt || '');
     const dateOf = (c) => String(lessonDateKey(c) || '');
     const number = (c) => (Number.isInteger(numberOf[c.classroomId]) ? numberOf[c.classroomId] : Infinity);
-    // 名前は、いまの課題の決め方（`currentAssignmentFor`）と同じ値（#4140）。
+    // 名前は、今日の課題の決め方（`currentAssignmentFor`）と同じ値（#4140）。
     const keysOf = (c) => ({
         date: dateOf(c),
         number: number(c),

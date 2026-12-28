@@ -1,4 +1,4 @@
-// 先生用フローティングパネル「いまの課題の状況」（#1203）を 1300×600 で確かめる。
+// 先生用フローティングパネル「課題の状況」（#1203）を 1300×600 で確かめる。
 // classroom API はスタブ（page.route）なので stg / DEV_BYPASS_TOKEN は不要。
 // - 40 席・退室依頼 3 件（最大の状態）でパネルが画面内に収まる
 // - パネルを出したままブロックをドラッグできる
@@ -117,7 +117,7 @@ await page.waitForSelector('[class*="gui_editor-wrapper"]', { timeout: 180000 })
 await page.waitForSelector('[data-testid="classroom-teacher-menu-button"]', { timeout: 30000 });
 await sleep(1000);
 
-// メニュー → いまの課題の状況
+// メニュー → 課題の状況
 await page.click('[data-testid="classroom-teacher-menu-button"]');
 await page.click('[data-testid="classroom-teacher-menu-status-panel"]');
 await page.waitForSelector('[data-testid="classroom-teacher-panel"]');

@@ -82,7 +82,7 @@ const useTeacherGroups = ({
     // The login and the token whose class list request has settled (success or failure). The token: when it has
     // expired, the list is read again with the renewed one. The login: the teacher may come back with the same token.
     // An empty `groups` is ambiguous — "not loaded yet" vs "no classes" — and
-    // the menu bar's「いまの課題を開く」waits on the former only (#1199).
+    // the menu bar's「前に開いた課題を開く」waits on the former only (#1199).
     // One string, not an object: the same mark must not draw the screen again.
     const loginAndToken = `${login} ${idToken}`;
     const [groupsLoadedFor, setGroupsLoadedFor] = useState(null);
