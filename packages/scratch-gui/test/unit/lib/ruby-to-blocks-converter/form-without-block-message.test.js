@@ -1,6 +1,6 @@
 // === Smalruby: This file is Smalruby-specific (the words of the errors of right Ruby without a block) ===
 /**
- * `@h[@k]`, `@h.delete(:a)`, `@a.delete(1)` and `@s == nil` are right in Ruby and have no block. "The wrong
+ * `@h[@k]`, `@h.delete(:a)`, `@a.delete(1)` and `@s.nil?` are right in Ruby and have no block. "The wrong
  * instruction, check the spelling" made a student look for a typing error: the words tell that Smalruby
  * cannot use it and what to write instead, and what they tell to write works (issue #4909).
  */
@@ -56,8 +56,7 @@ const HASH_CAN_USE =
 const ARRAY_CAN_USE =
     '配列で使えるのは、X[0]、X[0] = 1、X.length、X.push(1)、X.insert(0, 1)、X.delete_at(0)、X.clear、X.empty?、X.include?(1)、X.index(1)、X.first、X.last、X.max、X.min、X.sort、X.reverse、X.join(",")、X.each do |x| です。';
 const calcOfKey = (item, calc) => `代わりに ${item} = ${item} ${calc} と書きます。`;
-const NIL_WITH = (name) =>
-    `nil と比べることはできません。空かどうかを調べるときは、先に ${name} = "" と入れておき、${name} == "" と比べます。`;
+const NIL_WITH = (name) => `nil かどうかを調べるときは、${name} == nil のように書きます。`;
 
 // `X.keys` and `X.values` are not an array in the blocks: what works is `each` of the hash, and an array made in it.
 const LIST_OF_HASH = (item, name = '@x') =>
@@ -227,18 +226,14 @@ describe('the error of right Ruby that has no block', () => {
     });
 
     describe('a comparison', () => {
-        const NIL = (name, operator) =>
-            `nil と比べることはできません。空かどうかを調べるときは、先に ${name} = "" と入れておき、${name} ${operator} "" と比べます。`;
         const WHOLE =
             '配列やハッシュは、まるごと比べられません。中身を 1 つずつ比べるか（例: @a[0] == 1、@h[:a] == 1）、空かどうかを調べます（例: @a.empty?、@h.empty?）。';
         const OTHER = '比べられるのは、数・文字列・変数・式です（例: @x == 1）。';
 
         test.each([
-            ['@s == nil', NIL('@s', '==')],
-            ['nil == $s', NIL('$s', '==')],
-            ['@s != nil', NIL('@s', '!=')],
-            ['@a[5] == nil', NIL('@x', '==')],
             ['@s > nil', OTHER],
+            ['nil == nil', OTHER],
+            ['nil == [1]', WHOLE],
             ['@s == [1]', WHOLE],
             ['{a: 1} != @s', WHOLE],
             ['@s == self', OTHER],
@@ -252,29 +247,20 @@ describe('the error of right Ruby that has no block', () => {
             }
         });
 
-        // `@h = ""` would make one name a hash and a string, and an argument cannot be changed.
-        test('nil and a name that cannot be set to "" is told with another name', async () => {
-            for (const lines of [
-                ['@h = {a: 1}', 'say(@h == nil)'],
-                ['@a = [1]', 'say(@a == nil)'],
-                ['@a.push(1)', 'say(@a == nil)'],
-            ]) {
-                expect((await errorsOf(lines))[0].text).toContain('@x = ""');
+        // `==` and `!=` with nil are blocks (issue #3141).
+        test.each(['@s == nil', 'nil == $s', '@s != nil', '@a[5] == nil'])('%s is not an error', async (condition) => {
+            for (const line of [`say(${condition})`, `say(1) if ${condition}`]) {
+                expect(await errorsOf([line])).toEqual([]);
             }
         });
 
-        // `@h[:a] == nil` asks whether the hash has the key, which has its own block.
         test.each(
             casesOf([
                 ['X = {a: 1}', 'say(X[:b] == nil)'],
                 ['X = {"a" => 1}', 'say(nil != X["b"])'],
             ]),
-        )('after %s, %s tells to use key?', async (setting, line) => {
-            const name = setting.split(' ')[0];
-            expect((await errorsOf([setting, line])).map(({ text }) => text)).toEqual([
-                `「${line}」はスモウルビーでは使えません。\n` +
-                    `ハッシュにキーがあるかを調べるときは ${name}.key?(:a) のように書きます。`,
-            ]);
+        )('after %s, %s is not an error', async (setting, line) => {
+            expect(await errorsOf([setting, line])).toEqual([]);
         });
 
         test('a comparison with no other side is still an error of the line', async () => {
@@ -469,6 +455,17 @@ describe('the error of right Ruby that has no block', () => {
     );
 
     describe('nil?', () => {
+        // A hash and an array are never nil in the blocks.
+        test('it is told with another name for a hash and an array', async () => {
+            for (const lines of [
+                ['@h = {a: 1}', 'say(@h.nil?)'],
+                ['@a = [1]', 'say(@a.nil?)'],
+                ['@a.push(1)', 'say(@a.nil?)'],
+            ]) {
+                expect((await errorsOf(lines))[0].text).toContain(NIL_WITH('@x'));
+            }
+        });
+
         test.each([
             'say(@s.nil?)',
             'say(1) if @s.nil?',
@@ -546,7 +543,7 @@ describe('the error of right Ruby that has no block', () => {
         test('the words tell that Smalruby cannot use it, with the values filled in', async () => {
             const lines = [
                 ...CASES.map(([setting, line]) => [setting, line].map((text) => text.replace(/X/g, '@h'))),
-                ...['@s == nil', '@s == [1]', '@s == self'].map((condition) => [`say(${condition})`]),
+                ...['@s.nil?', '@s == [1]', '@s == self'].map((condition) => [`say(${condition})`]),
                 ['case @s', 'when 1, 2', '  say(1)', 'end'],
                 ['@h = {a: 1}', '@h.each do |k|', '  say(k)', 'end'],
                 ['@a.each_with_index do |x, i|', '  say(x)', 'end'],
@@ -617,11 +614,10 @@ describe('the error of right Ruby that has no block', () => {
             );
         });
 
-        // `$h = ""` would make the hash of the stage a string.
         test('nil is not told with the name of the hash', async () => {
             const project = await projectWithVariableToo();
-            const [{ text }] = await errorsOf(['say($h == nil)'], { project });
-            expect(text).toContain('@x = ""');
+            const [{ text }] = await errorsOf(['say($h.nil?)'], { project });
+            expect(text).toContain(NIL_WITH('@x'));
         });
 
         test('a name that this code sets to a string or an array is not told as a hash', async () => {

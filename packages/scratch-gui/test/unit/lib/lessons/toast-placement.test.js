@@ -27,6 +27,23 @@ describe('toastPlacement', () => {
     test('keeps the default place when the room on the left is too narrow', () => {
         expect(toastPlacement(600, 200)).toBeNull();
     });
+
+    // スマホのサイドレール（幅 56px）の右に、全体が収まる（#4943）
+    test.each([320, 375, 414, 568, 667, 844])('fits right of the side rail on a %ipx wide phone', (width) => {
+        const { left, maxWidth } = toastPlacement(width, null, 56);
+        expect(left - maxWidth / 2).toBeGreaterThanOrEqual(56 + 8);
+        expect(left + maxWidth / 2).toBeLessThanOrEqual(width - 8);
+        expect(maxWidth).toBe(Math.min(560, width - 56 - 16));
+        // レールの右の範囲の真ん中
+        expect(left).toBe((56 + width) / 2);
+    });
+
+    test('avoids the panel also right of the side rail, and ignores it when the room is too narrow', () => {
+        const { left, maxWidth } = toastPlacement(844, 500, 56);
+        expect(left - maxWidth / 2).toBeGreaterThanOrEqual(56 + 8);
+        expect(left + maxWidth / 2).toBeLessThanOrEqual(500 - 8);
+        expect(toastPlacement(667, 300, 56)).toEqual(toastPlacement(667, null, 56));
+    });
 });
 
 describe('measureToastPlacement', () => {
@@ -36,6 +53,18 @@ describe('measureToastPlacement', () => {
 
     test('returns null when the practice board is not shown', () => {
         expect(measureToastPlacement()).toBeNull();
+    });
+
+    test('measures the side rail of the phone screen (#4943)', () => {
+        document.body.innerHTML = '<nav data-testid="mobile-side-rail"></nav>';
+        document.querySelector('nav').getBoundingClientRect = () => ({ left: 0, right: 56, top: 0, bottom: 667 });
+        const width = window.innerWidth;
+        window.innerWidth = 375;
+        try {
+            expect(measureToastPlacement()).toEqual({ left: 215.5, maxWidth: 303 });
+        } finally {
+            window.innerWidth = width;
+        }
     });
 
     test('measures the practice board panel', () => {

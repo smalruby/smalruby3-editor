@@ -22,6 +22,7 @@
 ## 手順
 
 1. `AUTOPILOT_TASK_PROMPT_FILE` を Read し、そこに書かれたことを行う。書かれていないことはしない。
+   GitHub は、読むだけのときも `bin/bot-gh ...` で呼ぶ（素の `gh` はログインしていないので失敗する）。
 2. 結果を人間に知らせる必要があるときは、タスクのプロンプトに書かれた場所（Issue へのコメントなど）に書く。
    場所が書かれていなければ、結果の `summary` に 1〜3 行でまとめるだけにする（モニターに出る）。
 3. 変更を残すときは、新しいブランチを切ってコミットし（`bin/bot-git`）、PR を作る（`bin/bot-gh ...`）。
@@ -39,6 +40,10 @@
 - コメントに前の回の質問と人間の答えがあれば、その続きを行う（同じことをもう一度聞かない・済んだところをくり返さない）。
 - 質問は `questions`、頼みは `hitlKind:"assist"` と `assist` で返す（形は契約 §2.3・§2.3.1。両方は書かない）。🙋 が付き、
   人間が GitHub でコメントして答え、🙋 を外すと、同じ回の続きとしてもう一度起動される。選択肢に `recheck`（Icebox に置く）は書かない。
+  質問には 1 つごとに相談の評価 `evaluation`（人間にしかできない作業の頼みなら `request`）を書く。無いと結果が受け付けられない（#5331）。
+  欄は `docs/autopilot/README.md` の「相談の評価」。結果のファイルができた時点で worker は止められるので、先に下書きに書いて確かめてから置く。
+  道具と README は**共有の checkout（`$MAIN`）のもの**を使う（develop を取りこんでいない topic の worktree には無い・検査が古い）:
+  `MAIN=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)"); "$MAIN"/tools/autopilot/bin/consult-check --result "$AUTOPILOT_RESULT_FILE.draft" && mv "$AUTOPILOT_RESULT_FILE.draft" "$AUTOPILOT_RESULT_FILE"`
 - 「ホストでしかできない作業」とあれば、自分では行わず、`assist` の `kind:"host"` で返す
   （手順は `.claude/rules/host-handoff.md` の「autopilot の worker から頼む」）。指示書のディレクトリの名前は毎回新しくする。
   「ホストの Claude が頼みを済ませた」とあれば、もう一度頼まずに `RESULT.md` を確かめて `done` で返す（daemon がその回を済みにする）。
@@ -47,6 +52,13 @@
 - 作った PR は `prUrl` に、作った Issue は `followUps`（`[{"number":N}]`）に書く。daemon が結果のコメントに載せ、Issue を autopilot に乗せる。
 
 ## 結果
+
+**調べた値を目で確かめてから、結果を書く。** 値を調べるコマンドと、結果を書いて合図を出すコマンドを、1 つにまとめない
+（`set -e` を付けても、途中の失敗で止まらないことがある。失敗に気づかず、数が空のまま「済んだ」と報告したことがある）。
+
+1. 値を調べ、出力を読む。空・エラー・ありえない値なら、調べ直す。
+2. `summary` には、読んだ値を文字で書く（変数で埋めない）。
+3. 取れなかった値があれば `done` にしない。0 や空で埋めず、`signal:"error"` で原因を書く。
 
 ```bash
 cat > "$AUTOPILOT_RESULT_FILE" <<EOF

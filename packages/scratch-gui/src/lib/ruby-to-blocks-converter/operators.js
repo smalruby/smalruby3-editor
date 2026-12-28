@@ -35,7 +35,7 @@ const OPERATORS_SENDS = [
 const isSymbolLiteral = (converter, value) => Boolean(converter._isPrimitive(value)) && value.type === 'sym';
 
 /**
- * Whether both sides of a comparison are values its inputs can hold. If not (`@s == nil`), the
+ * Whether both sides of a comparison are values its inputs can hold. If not (`@s == self`), the
  * comparison is not converted, which is an error (`comparisonError`, issue #4739).
  * @param {object} converter - The converter.
  * @param {*} receiver - The left side.
@@ -43,6 +43,29 @@ const isSymbolLiteral = (converter, value) => Boolean(converter._isPrimitive(val
  * @returns {boolean} true when the comparison can be a block.
  */
 const isComparison = (converter, receiver, rh) => converter._isComparable(receiver) && converter._isComparable(rh);
+
+/**
+ * The marker of an "=" block that compares with `nil` (issue #3141). The generator writes `nil`
+ * for its right side while that is still empty.
+ * @type {string}
+ */
+const NIL_MARKER = '@ruby:nil';
+
+/**
+ * Take `nil` out of `a == nil` / `nil == a` (and `!=`): there is no block for `nil`, so it
+ * becomes an empty right side of "=" with `@ruby:nil` on the "=" block. `nil` on the left goes
+ * to the right.
+ * @param {object} converter - The converter.
+ * @param {*} receiver - The left side.
+ * @param {*} rh - The right side.
+ * @returns {?{receiver: *, rh: string}} The sides to use, or null when neither is nil (or both).
+ */
+const nilComparison = (converter, receiver, rh) => {
+    const leftNil = converter.isNil(receiver);
+    const rightNil = converter.isNil(rh);
+    if (leftNil === rightNil) return null;
+    return { receiver: rightNil ? receiver : rh, rh: '' };
+};
 
 /**
  * Operators converter
@@ -123,12 +146,15 @@ const OperatorsConverter = {
         });
 
         converter.registerOnSend(['any', 'symbol'], '!=', 1, (params) => {
-            const { receiver, args, name } = params;
+            const { args, name } = params;
             let rh = args[0];
             if (_.isArray(rh)) {
                 if (rh.length !== 1) return null;
                 rh = rh[0];
             }
+            const nilSide = nilComparison(converter, params.receiver, rh);
+            const receiver = nilSide ? nilSide.receiver : params.receiver;
+            if (nilSide) rh = nilSide.rh;
             if (!isComparison(converter, receiver, rh)) return null;
 
             const index = (converter._context.methodCallIndices[name] || 0) + 1;
@@ -139,7 +165,10 @@ const OperatorsConverter = {
             const equalsBlock = converter._createBlock('operator_equals', 'value_boolean');
             converter._addTextInput(equalsBlock, 'OPERAND1', converter._comparisonOperand(receiver), '');
             converter._addTextInput(equalsBlock, 'OPERAND2', converter._comparisonOperand(rh), '50');
-            equalsBlock.comment = converter._createComment(commentText, equalsBlock.id);
+            equalsBlock.comment = converter._createComment(
+                nilSide ? `${commentText},${NIL_MARKER}` : commentText,
+                equalsBlock.id,
+            );
 
             const block = converter._createBlock('operator_not', 'value_boolean');
             converter._addInput(block, 'OPERAND', equalsBlock);
@@ -267,11 +296,17 @@ const OperatorsConverter = {
 
         ['>', '<', '=='].forEach((operator) => {
             converter.registerOnSend(['any', 'symbol'], operator, 1, (params) => {
-                const { receiver, args } = params;
+                const { args } = params;
+                let receiver = params.receiver;
                 let rh = args[0];
                 if (_.isArray(rh)) {
                     if (rh.length !== 1) return null;
                     rh = rh[0];
+                }
+                const nilSide = operator === '==' ? nilComparison(converter, receiver, rh) : null;
+                if (nilSide) {
+                    receiver = nilSide.receiver;
+                    rh = nilSide.rh;
                 }
 
                 // The blocks have only the place of a symbol in a list: `:a > :b` compared the places, not
@@ -291,6 +326,7 @@ const OperatorsConverter = {
                 const block = converter._createBlock(opcode, 'value_boolean');
                 converter._addTextInput(block, 'OPERAND1', converter._comparisonOperand(receiver), '');
                 converter._addTextInput(block, 'OPERAND2', converter._comparisonOperand(rh), '50');
+                if (nilSide) block.comment = converter._createComment(NIL_MARKER, block.id);
                 return block;
             });
         });

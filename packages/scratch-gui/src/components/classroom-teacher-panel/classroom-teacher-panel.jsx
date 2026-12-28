@@ -83,7 +83,7 @@ const messages = defineMessages({
         id: 'gui.classroomTeacherPanel.selectAssignment',
     },
     kickCount: {
-        defaultMessage: 'Kick requests {count}',
+        defaultMessage: 'Waiting for a seat {count}',
         description: 'Teacher status panel: tag with the number of pending kick requests of this assignment (#1964)',
         id: 'gui.classroomTeacherPanel.kickCount',
     },
@@ -196,7 +196,7 @@ const PanelKickRequest = ({ request, busy, onApprove, onReject }) => {
                     onClick={handleApprove}
                 >
                     <FormattedMessage
-                        defaultMessage="Approve"
+                        defaultMessage="Get the seat ready"
                         description="Teacher kick-request toast: approve (removes the student in the seat) (#1200)"
                         id="gui.classroomTeacherKick.approve"
                     />
@@ -208,7 +208,7 @@ const PanelKickRequest = ({ request, busy, onApprove, onReject }) => {
                     onClick={handleReject}
                 >
                     <FormattedMessage
-                        defaultMessage="Reject"
+                        defaultMessage="Decline"
                         description="Teacher kick-request toast: reject (#1200)"
                         id="gui.classroomTeacherKick.reject"
                     />
@@ -530,13 +530,6 @@ const ClassroomTeacherPanel = ({
                                             className={styles.kickList}
                                             data-testid="classroom-teacher-panel-kick-list"
                                         >
-                                            <div className={styles.kickNote}>
-                                                <FormattedMessage
-                                                    defaultMessage="Check with the students in person before approving."
-                                                    description="Teacher kick-request toast: confirm in the classroom before approving (#1200)"
-                                                    id="gui.classroomTeacherKick.confirmNote"
-                                                />
-                                            </div>
                                             {kickRequests.map((request) => (
                                                 <PanelKickRequest
                                                     busy={busyIds.includes(request.requestId)}

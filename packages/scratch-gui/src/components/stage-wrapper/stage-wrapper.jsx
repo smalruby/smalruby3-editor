@@ -8,6 +8,9 @@ import {STAGE_DISPLAY_SIZES} from '../../lib/layout-constants.js';
 import StageHeader from '../../containers/stage-header.jsx';
 import Stage from '../../containers/stage.jsx';
 import Loader from '../loader/loader.jsx';
+// === Smalruby: Start of full screen tab order ===
+import {useFullScreenInert} from '../../lib/use-full-screen-inert.js';
+// === Smalruby: End of full screen tab order ===
 
 import styles from './stage-wrapper.css';
 
@@ -30,6 +33,10 @@ const StageWrapperComponent = function (props) {
         showNewFeatureCallouts,
         vm
     } = props;
+    // === Smalruby: Start of full screen tab order ===
+    // Tab does not go to the parts of the editor behind the full screen
+    const fullScreenRef = useFullScreenInert(isFullScreen);
+    // === Smalruby: End of full screen tab order ===
     return (
         <Box
             className={classNames(
@@ -40,6 +47,9 @@ const StageWrapperComponent = function (props) {
             role={ariaRole}
             aria-label={ariaLabel}
             element="section"
+            // === Smalruby: Start of full screen tab order ===
+            componentRef={fullScreenRef}
+            // === Smalruby: End of full screen tab order ===
         >
             <Box className={styles.stageMenuWrapper}>
                 <StageHeader

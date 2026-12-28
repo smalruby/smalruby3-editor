@@ -93,6 +93,7 @@ describe('a symbol in a comparison (#4721)', () => {
         ['say(:a != 1)'],
         ['say(:a != "a")'],
         ['say(!(@s == :a))'],
+        ['say(:a != nil)'],
         ['if @s == :+\n  move(10)\nend'],
         ['until @s != :a\n  move(10)\nend'],
     ])('%s comes back as it was written', async (code) => {
@@ -107,7 +108,7 @@ describe('a symbol in a comparison (#4721)', () => {
         ['say(@s =~ :a)', '@s =~ :a'],
         ['say(@s !~ :a)', '@s !~ :a'],
         ['say(/a/ =~ :a)', '/a/ =~ :a'],
-        ['say(:a != nil)', ':a != nil'],
+        ['say(:a != [1])', ':a != [1]'],
     ])('%s is an error, not another program', async (code, source) => {
         const converter = await targetCodeToBlocks(vm, sprite, code, null, { version: '2' });
         expect(converter.errors).toHaveLength(1);

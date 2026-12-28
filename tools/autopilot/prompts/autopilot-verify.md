@@ -24,10 +24,11 @@
 
 PR の base が `topic/...`（Issue 本文の `autopilot-base:`）のとき、daemon は `AUTOPILOT_EPIC_FLOW=1` を渡す。
 この Issue は EPIC の sub-issue で、**人間は EPIC の設計を承認済み**。確認は EPIC ごとにまとめて行うので、
-途中で `🙋 HITL` を出してよいのは次の 4 つだけ（結果ファイルの `hitlKind` に書く）:
+途中で `🙋 HITL` を出してよいのは次の 5 つだけ（結果ファイルの `hitlKind` に書く）:
 
 | `hitlKind` | いつ |
 |---|---|
+| `story` | 合意したストーリーの行ができなくなると分かった。何が成り立たないかを `reason` に、選択肢とおすすめを `questions` に書く（モニターで答えてもらう）。ストーリーが保たれる変更なら聞かずに決める（`docs/autopilot/decision-promises.md` の「合意を変えたくなったとき」） |
 | `diverge` | **3 案以上**に分かれる判断（実装が発散する）。その sub-issue だけ止まる |
 | `must-exhausted` | 直しを 3 回しても Must が残る（daemon が自分で判定する。worker は使わない） |
 | `environment` | エラーで続けられない（認証・使用量・壊れた環境） |
@@ -44,6 +45,9 @@ PR の base が `topic/...`（Issue 本文の `autopilot-base:`）のとき、da
 
 `kind` は `question`（仕様の選択が要る）/ `not-adopted`（採用しなかった指摘）/ `ai-decision`（AI が決めた）/
 `two-way`（2 案。下記）/ `diverge`（3 案以上）。スキーマは `docs/autopilot/autonomous-contract.md` §2.6。
+`question` / `two-way` / `diverge` には、相談の評価 `"evaluation":{"teacher","student","basis"}`（先生への影響・生徒への影響・おすすめの根拠。
+各 300 字まで）も書く。無いと、リリース確認の確認ページの下書きが止まる（#5331）。
+書いたら、下の「人間に選んでほしいことがあるとき」の `consult-check --result` で確かめてから結果を置く。
 
 このフェーズでは: DoD を満たしたら `nextStatus:"Review"`・`hitl:false` で返す（daemon が CI とコンフリクトを
 見て topic へ自動マージする）。headful でしか確かめられないもの（音など）は 🙋 にせず、`decisions` に
@@ -91,15 +95,15 @@ UI に関わる DoD がある場合、**次の 3 種別で確認手順を分岐*
 **daemon を起動しない**（8787 は動いている daemon と取り合いになる。別のポートでも同じ Project を動かし、
 終わるときに herdr の session ごと worker を止める）。daemon の動きは unit テスト（`startHttp` を port 0 で）で確かめる。
 
-ヘルパー `tools/autopilot/bin/pw-check`（bundled chromium・headless 固定・スクショ `tmp/`）を使う:
+ヘルパー `"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/pw-check`（bundled chromium・headless 固定・スクショ `tmp/`）を使う:
 
 ```bash
 # (a) 稼働中の daemon monitor を確認
-node tools/autopilot/bin/pw-check http://localhost:8787/ --wait '#board' --eval 'document.title'
+node "${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/pw-check http://localhost:8787/ --wait '#board' --eval 'document.title'
 
 # (b) daemon が起動していないとき: 自己完結 HTML を静的 serve して確認
 node -e "const {MONITOR_HTML}=require('./tools/autopilot/src/monitor'); require('fs').writeFileSync('tmp/monitor-preview.html', MONITOR_HTML);"
-node tools/autopilot/bin/pw-check --serve-html tmp/monitor-preview.html --wait '#board' --eval 'document.title'
+node "${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/pw-check --serve-html tmp/monitor-preview.html --wait '#board' --eval 'document.title'
 ```
 
 `pw-check` は結果 JSON（`ok` / `title` / `evalResult` / `screenshot`）を stdout に出し、
@@ -119,7 +123,7 @@ GUI の Issue なら、その API はもう stg（と prod）にあるので、�
 **プレビューが PR の head の commit のものかを先に確かめる**。implement・address-review の push は
 `[skip preview]` を付けるので（プレビューの費用を減らすため・`docs/autopilot/autonomous-contract.md` §5）、
 プレビューは前の commit のままのことがある。CI の preview-deploy は飛ばしても「成功」で終わるので、
-CI の結果ではなく `tools/autopilot/bin/preview-status --pr <PR>` の `state` で見る:
+CI の結果ではなく `"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/preview-status --pr <PR>` の `state` で見る:
 
 - `ready` → そのまま確かめる。
 - `stale`（プレビューが head より古い）→ 空の commit で作らせてから待つ。印は付けない:
@@ -149,13 +153,13 @@ CI の結果ではなく `tools/autopilot/bin/preview-status --pr <PR>` の `sta
 
 ```bash
 # プレビュー URL があれば直接確認（dev server 起動不要）
-node tools/autopilot/bin/pw-check \
+node "${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/pw-check \
   'https://preview.smalruby.app/<slug>/?no_beforeunload=1&tab=ruby' \
   --wait '[class*="gui_editor-wrapper"]' --timeout 90000 --eval '<DoD 確認式>'
 
 # ログインが要る確認（先生として）。トークンは .env から読むだけ
 DEV_BYPASS_TOKEN="$(grep -E '^DEV_BYPASS_TOKEN=' .env | cut -d= -f2-)"
-node tools/autopilot/bin/pw-check \
+node "${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/pw-check \
   "https://preview.smalruby.app/<slug>/?no_beforeunload=1&devlogin=${DEV_BYPASS_TOKEN}" \
   --wait '[class*="gui_editor-wrapper"]' --timeout 90000 --eval '<DoD 確認式>'
 
@@ -217,7 +221,7 @@ worker の tmux を閉じても、バックグラウンドで起動した dev se
    ```
 
    まだ応答するなら、1 と同じ方法で 8601 の PID と cwd を見て、自分の worktree のものだけを止める。
-5. **最後に `tools/autopilot/bin/cleanup-leftovers` を流す**（#2463）。`/proc/<pid>/cwd` が自分の worktree の
+5. **最後に `"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/cleanup-leftovers` を流す**（#2463）。`/proc/<pid>/cwd` が自分の worktree の
    webpack・chromedriver・chromium・headless_shell だけを止め、止めたものを出す（`--dry-run` で一覧だけ）。
    webpack は自分のコマンド行を `webpack` に書き換えるので、PGID で止めそこねた webpack もここで見つかる。
    dev server を立てなかったときも、pw-check や integration テストのブラウザが残っていないかをこれで確かめる。
@@ -270,9 +274,20 @@ echo AUTOPILOT_HITL
   「人間が Bot の鍵（`~/.config/smalruby-bot/private-key.pem`）を確かめ、無い・替えたときは新しい鍵を置き、`bin/bot-token --whoami` で確かめてから
   🙋 を外して流し直す」と書く（例は `docs/autopilot/autonomous-contract.md` §2.3）。
 - `signal:"hitl"` で人間に選んでほしいことがあるときは、結果に **`questions`** を足す（選択肢と推奨を必ず書く）:
-  `"questions":[{"id":"q1","text":"<何を選んでほしいか>","options":[{"key":"a","label":"<案>","desc":"<一行の説明>"},{"key":"b","label":"<案>"}],"recommended":"a"}]`。
+  `"questions":[{"id":"q1","text":"<何を選んでほしいか>","options":[{"key":"a","label":"<案>","desc":"<一行の説明>"},{"key":"b","label":"<案>"}],"recommended":"a","evaluation":{…}}]`。
   `id` / `key` は英数字・`_`・`-` だけ。daemon が質問を Issue にマーカー付きで書き、モニターに出す（質問のコメントを自分で書かなくてよい）。
   形は `docs/autopilot/autonomous-contract.md` §2.3。新しい signal は作らない。
+- **質問には 1 つごとに相談の評価 `evaluation` を書く**（人間にしかできない作業の頼みなら、かわりに `request`）。どちらも無いと結果が
+  受け付けられず、済んだ仕事ごと Blocked になる（#5331）。欄と決まりは `docs/autopilot/README.md` の「相談の評価」。
+  結果のファイルができた時点で worker は止められるので、**先に下書きに書いて確かめ、通ってから置く**（理由が出たら直して流し直す）。
+  道具と README は**共有の checkout（`$MAIN`）のもの**を使う（develop を取りこんでいない topic の worktree には無い・検査が古い）:
+
+  ```bash
+  # 結果の JSON を "$AUTOPILOT_RESULT_FILE.draft" に書いてから
+  MAIN=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")
+  "$MAIN"/tools/autopilot/bin/consult-check --result "$AUTOPILOT_RESULT_FILE.draft" && mv "$AUTOPILOT_RESULT_FILE.draft" "$AUTOPILOT_RESULT_FILE"
+  ```
+
 - **外のもの（npm の新しい版・上流の直し・ほかのサービス）を待つので進められない**ときは、質問の選択肢に
   **「Icebox に置き、N 日後に確かめ直す」**を入れ、`recheck` に日数と確かめ方を添える（#4299）:
   `{"key":"park","label":"Icebox に置き、7 日後に確かめ直す","recheck":{"days":7,"what":"<何が出たら進められるか 1 行>"}}`。
@@ -304,7 +319,7 @@ echo AUTOPILOT_HITL
 - **トークンの値を書かない**（#1393）: `DEV_BYPASS_TOKEN` など秘密の値を、PR / Issue のコメント・PR 本文・コミット（メッセージ・コード・テスト）・スクリーンショットの説明に書かない。確認手順は `?devlogin=<DEV_BYPASS_TOKEN>` / `Authorization: Bearer <DEV_BYPASS_TOKEN>` のように**キー名で**書く。テストにはダミーの値を使う。
 - dev server 起動は重い。**プレビュー URL があれば優先**し、無闇に毎回ビルドしない。
 - 起動した dev server は**結果ファイルを書く前に必ず止める**。8601 がほかの worktree のものなら使わない（3-B「dev server の起動と停止」）。
-- 結果ファイルを書く前（DONE / HITL / ERROR・checkpoint のどれでも）に **`tools/autopilot/bin/cleanup-leftovers`** を流し、自分の worktree に残った dev server・ブラウザを止める（3-B の 5）。
+- 結果ファイルを書く前（DONE / HITL / ERROR・checkpoint のどれでも）に **`"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/cleanup-leftovers`** を流し、自分の worktree に残った dev server・ブラウザを止める（3-B の 5）。
 - 音/autoplay の最終確認は実 Chrome（ホスト）— headless で「OK」と誤判定しない（種別 3-C）。
 - スクショは必ず `tmp/` 配下、`?tab=sounds` 直アクセス等 `.claude/rules/scratch-gui/e2e-test.md` の注意を尊重。
 - `AskUserQuestion` を使わない。Project/PR の状態反映は daemon（単一ライター）。bot 認証必須。

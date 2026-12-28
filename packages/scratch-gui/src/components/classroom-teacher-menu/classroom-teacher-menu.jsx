@@ -18,7 +18,7 @@ const ITEM_LABELS = {
     ),
     'kick-requests': (count) => (
         <FormattedMessage
-            defaultMessage="Kick requests ({count})"
+            defaultMessage="Students waiting for a seat ({count})"
             description="Teacher menu item: open the pending kick requests (#1200)"
             id="gui.classroomTeacherMenu.kickRequests"
             values={{ count }}

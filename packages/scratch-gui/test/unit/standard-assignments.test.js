@@ -759,6 +759,158 @@ describe('standard assignments (assignments/)', () => {
             });
         });
 
+        // 学習指導要領とのつながり（assignments/src/pages/course-of-study.json）。版の中身ではなく、ページだけが読む（#5188）
+        describe('the course of study (course-of-study.json)', () => {
+            const cos = readJson('src', 'pages', 'course-of-study.json');
+            const entryOf = (unitName) => cos.units.find((c) => c.unit === unitName);
+            const panelOf = (html) =>
+                (html.match(/<section[^>]* id="course-of-study"[^>]*>[\s\S]*?<\/section>/) || [''])[0];
+            const mapUrl = (type) => `https://smalruby.jp/teachers/course-of-study/#${type}-now`;
+            const styleOf = (html) => html.match(/<style>([\s\S]*?)<\/style>/)[1];
+
+            test('every unit has its data, and no data is left for a unit that is gone', () => {
+                // 単元を足したら course-of-study.json にも書く（書き忘れをここで見つける）
+                expect(cos.units.map((c) => c.unit).sort()).toEqual(units.map((u) => u.name).sort());
+                const filled = (v) => typeof v === 'string' && v.trim() !== '';
+                units.forEach((u) => {
+                    const c = entryOf(u.name);
+                    // 単元のカードに出す項目の名前は、目録の記号と 1 対 1
+                    expect(Object.keys(c.names)).toEqual(u.curriculum.map((i) => i.item));
+                    [...Object.values(c.names), c.source, c.supplement].forEach((v) => expect(filled(v)).toBe(true));
+                    [
+                        [c.items, ['item', 'learn', 'times']],
+                        [c.kokuji, ['item', 'text']],
+                        [c.next, ['grade', 'learn', 'status']],
+                    ].forEach(([rows, keys]) => {
+                        expect(rows.length).toBeGreaterThan(0);
+                        rows.forEach((r) =>
+                            keys.forEach((k) =>
+                                expect({ unit: u.name, k, ok: filled(r[k]) }).toEqual({ unit: u.name, k, ok: true }),
+                            ),
+                        );
+                    });
+                    // 「第N時」は、その単元の時間数をこえない
+                    c.items
+                        .flatMap((r) => r.times.match(/\d+/g) || [])
+                        .forEach((n) => expect(Number(n)).toBeLessThanOrEqual(u.hours));
+                });
+            });
+
+            test('the build stops with the name of the unit without data', async () => {
+                // jest は .mjs の build.mjs を読めないので、node で流す
+                const messageOf = (data) => {
+                    const u = { name: 'new-unit', curriculum: [{ item: 'D(9)' }] };
+                    const script = `
+                    import { courseOfStudyOf } from ${JSON.stringify(path.join(ROOT, 'src/pages/build.mjs'))};
+                    try { courseOfStudyOf(${JSON.stringify(data)}, ${JSON.stringify(u)}); } catch (e) { console.log(e.message); }`;
+                    return execFileSync('node', ['--input-type=module', '-e', script], { encoding: 'utf8' });
+                };
+                const noUnit = messageOf({ units: [] });
+                expect(noUnit).toContain('new-unit');
+                expect(noUnit).toContain('course-of-study.json');
+                // 項目の名前が無いと、カードに「undefined」と出てしまう
+                const noName = messageOf({ units: [{ unit: 'new-unit', names: {} }] });
+                expect(noName).toContain('new-unit');
+                expect(noName).toContain('D(9)');
+                expect(messageOf({ units: [{ unit: 'new-unit', names: { 'D(9)': '名前' } }] })).toBe('');
+            });
+
+            test('each unit page has the tab as the last one, with the sentences of the data in order', () => {
+                units.forEach((u) => {
+                    const html = readPage(u.name, TEACHER_PAGE);
+                    const c = entryOf(u.name);
+                    const tabs = [...html.matchAll(/role="tab" href="([^"]*)"[^>]*>([^<]*)</g)].map((m) => [
+                        m[1],
+                        m[2],
+                    ]);
+                    expect(tabs).toEqual([
+                        ['#times', '時間ごとの資料'],
+                        ['#rubric', '評価規準'],
+                        ['#share', '生徒に配る'],
+                        ['#course-of-study', '学習指導要領'],
+                    ]);
+                    const panel = panelOf(html);
+                    expect(panel).toContain('role="tabpanel"');
+                    let at = 0;
+                    [
+                        '学習指導要領とのつながり',
+                        c.source,
+                        ...c.items.flatMap((r) => [r.item, r.learn, r.times]),
+                        '<b>補ってほしいこと:</b>',
+                        c.supplement,
+                        '<details><summary>告示の文を見る</summary>',
+                        ...c.kokuji.flatMap((k) => [k.item, k.text]),
+                        '次の学習指導要領（2026年12月の答申）では',
+                        '答申にある学習の例と見くらべました。告示で変わることがあります。',
+                        ...c.next.flatMap((n) => [n.grade, n.learn, n.status]),
+                        `href="${mapUrl(u.schoolType)}" target="_blank" rel="noopener"`,
+                        `${SCHOOL_NAMES[u.schoolType]}のほかの項目と、足りないところを見る（smalruby.jp）`,
+                    ].forEach((w) => {
+                        const next = panel.indexOf(w, at);
+                        expect({ unit: u.name, w, found: next !== -1 }).toEqual({ unit: u.name, w, found: true });
+                        at = next + w.length;
+                    });
+                    expect(panel.match(/一部だけ<\/b>/g) || []).toHaveLength(c.items.filter((r) => r.partial).length);
+                    // 教科書会社などへのリンクは足さない
+                    expect(hrefs(panel)).toEqual([mapUrl(u.schoolType)]);
+                });
+            });
+
+            test('the line under the title links to the tab', () => {
+                units.forEach((u) => {
+                    const html = readPage(u.name, TEACHER_PAGE);
+                    const items = u.curriculum.map((c) => c.item).join('・');
+                    expect(html.slice(0, html.indexOf('role="tablist"'))).toContain(
+                        `<a href="#course-of-study" data-to-tab>学習指導要領 ${items}</a>`,
+                    );
+                    // 隠れていたタブへは、ブラウザがスクロールしないので、タブの行まで動かす
+                    expect(html).toContain("querySelectorAll('.way a, [data-to-tab]')");
+                });
+            });
+
+            test('each school type page tells where to see the whole course of study', () => {
+                SCHOOL_TYPES.forEach((type) => {
+                    const html = readPage(type, 'index.html');
+                    const info = (html.match(/<div class="info" data-course-of-study>.*?<\/div>/) || [''])[0];
+                    expect(info).toContain('<b>学習指導要領とのつながり</b>');
+                    expect(info).toContain('どの項目を学べて、どこが足りないかを、項目ごとにまとめています。');
+                    expect(info).toContain(`${SCHOOL_NAMES[type]}の対応を見る（smalruby.jp）`);
+                    expect(hrefs(info)).toEqual([mapUrl(type)]);
+                    // 学習指導要領の行のすぐ下
+                    const { courseOfStudy, subjects } = site.schools.find((s) => s.type === type);
+                    expect(html).toContain(
+                        `${courseOfStudy} ${subjects}</p>\n<div class="info" data-course-of-study>`,
+                    );
+                });
+            });
+
+            test('the unit card tells the name of the item after its number', () => {
+                const expected = {
+                    chat: 'D(2) ネットワークを利用した双方向性のあるコンテンツ',
+                    'sensor-control': 'D(3) 計測・制御',
+                    'kyou-kara-programmer': '総則 第3の1(3)イ プログラミングを体験し、論理的に考える',
+                    koshien: '情報I (3) コンピュータとプログラミング（一部だけ）',
+                };
+                Object.entries(expected).forEach(([name, text]) => {
+                    const { schoolType } = units.find((u) => u.name === name);
+                    expect(readPage(schoolType, 'index.html')).toContain(`学習指導要領: ${text}</p>`);
+                });
+            });
+
+            test('the tables stack and the long links wrap on a phone width', () => {
+                units.forEach((u) => {
+                    const style = styleOf(readPage(u.name, TEACHER_PAGE));
+                    expect(style).toContain('.cos table,.cos tbody,.cos tr,.cos td{display:block}');
+                    expect(cssRule(style, '.cos .ext,.info .ext')).toContain('white-space:normal');
+                });
+                SCHOOL_TYPES.forEach((type) =>
+                    expect(cssRule(styleOf(readPage(type, 'index.html')), '.info .ext')).toContain(
+                        'white-space:normal',
+                    ),
+                );
+            });
+        });
+
         test('the tables of the unit pages fit a phone width', () => {
             // スマホの幅（375px）で、先生用のページの表が横にはみ出さないように（EPIC #4603 の R8）
             units.forEach((u) => {
@@ -972,7 +1124,7 @@ describe('standard assignments (assignments/)', () => {
                     expect(rows).toEqual(TEXTBOOKS);
                 });
 
-                // 教科書の QR コードの先は、その教科書を使う生徒だけのもの。教科書会社のページへはリンクしない
+                // 単元のページには、教科書会社のページへのリンクを足していない（リンク先ごとの決まりは .claude/rules/education-content.md）
                 test('no page links to the publishers', () => {
                     const [box] = readPage('chat', TEACHER_PAGE).match(BOX);
                     expect(box).not.toMatch(/<a |https?:/);

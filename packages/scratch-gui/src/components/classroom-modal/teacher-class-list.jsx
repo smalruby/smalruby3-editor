@@ -20,6 +20,8 @@ import {
     isRubyteeUnconfirmed,
     missingAiConfirmation,
 } from '../../lib/classroom-genai-settings.js';
+import { hasClassOfYear } from '../../lib/classroom-google-import.js';
+import { currentSchoolYear } from '../../lib/classroom-school-year.js';
 import { useHideStore, useKeptState } from '../../lib/kept-state.js';
 import { LoadingStatus, LoadingWhole } from '../loading/loading.jsx';
 import ClassAiSettings from './class-ai-settings.jsx';
@@ -27,6 +29,9 @@ import ClassAiStudentPreview from './class-ai-student-preview.jsx';
 import ClassroomButton from './classroom-button.jsx';
 import styles from './classroom-modal.css';
 import ErrorDisplay from './error-display.jsx';
+import { googleImportMessages } from './google-import-messages.js';
+import { standardAssignMessages } from './standard-assign-messages.js';
+import SuggestionBanner from './suggestion-banner.jsx';
 import { breadcrumbMessages } from './teacher-breadcrumbs.jsx';
 import ClassCard, { ArchiveClassDialog } from './teacher-class-card.jsx';
 import { classTabMessages } from './teacher-class-tabs.jsx';
@@ -34,12 +39,6 @@ import { closeRowMessages } from './teacher-close-row.jsx';
 import TeacherReviewBand from './teacher-review-band.jsx';
 import { TeacherScreen, TeacherSubView } from './teacher-view-layout.jsx';
 import useEscapeLayer from './use-escape-layer.js';
-
-/** Default school year: before April it is still the previous year's term. */
-const currentSchoolYear = () => {
-    const now = new Date();
-    return now.getMonth() + 1 >= 4 ? now.getFullYear() : now.getFullYear() - 1;
-};
 
 // Shared by the create dialog and the class settings: every field has a
 // visible label, and the placeholder only shows an example (R1).
@@ -349,6 +348,7 @@ export const ClassSettingsForm = ({ group, isLoading, onCancel, onUpdateGroup, s
                         </span>
                     ))}
                     <input
+                        aria-describedby={`co-teacher-hint-${group.groupId}`}
                         data-testid="classroom-class-settings-co-teacher-input"
                         disabled={isLoading}
                         placeholder={intl.formatMessage({
@@ -373,6 +373,17 @@ export const ClassSettingsForm = ({ group, isLoading, onCancel, onUpdateGroup, s
                             id="gui.classroom.classSettings.addCoTeacher"
                         />
                     </button>
+                    <p
+                        className={styles.classSettingsCoTeacherHint}
+                        data-testid="classroom-class-settings-co-teacher-hint"
+                        id={`co-teacher-hint-${group.groupId}`}
+                    >
+                        <FormattedMessage
+                            defaultMessage="A teacher with a Microsoft account can join as a co-teacher only when the account has an email address."
+                            description="Hint under the co-teacher email input of the class settings"
+                            id="gui.classroom.classSettings.coTeacherHint"
+                        />
+                    </p>
                 </div>
                 <ClassAiSettings
                     changed={changedAiSettings(group, aiDraft)}
@@ -399,7 +410,7 @@ export const ClassSettingsForm = ({ group, isLoading, onCancel, onUpdateGroup, s
                         data-testid="classroom-class-settings-decrease-confirm-message"
                     >
                         <FormattedMessage
-                            defaultMessage="Reduce the class to {count} students? Seats {from}–{to} are removed from every assignment in this class, and any work submitted on those seats will no longer be shown."
+                            defaultMessage="Reduce the class to {count, plural, one {# student} other {# students}}? Seats {from}–{to} are removed from every assignment in this class, and any work submitted on those seats will no longer be shown."
                             description="Warning before decreasing a class's student count"
                             id="gui.classroom.classSettings.decreaseConfirmMessage"
                             values={{
@@ -656,9 +667,17 @@ const TeacherClassList = ({
     error,
     errorTitle,
     groups,
+    groupsKnown = true,
     groupsLoaded = true,
     isLoading,
+    lacksEmail = false,
+    openCreateForm = false,
+    standardLeft = {},
+    unassignedGroups = [],
+    onAssignStandard,
+    onContinueStandard,
     onCreateClassWithAssignment,
+    onCreateFormOpened,
     onOpenUngrouped,
     onSelectGroup,
     onShowEvaluation,
@@ -667,7 +686,10 @@ const TeacherClassList = ({
     screenMemory,
 }) => {
     const intl = useIntl();
-    const [showCreateForm, setShowCreateForm] = useState(false);
+    const [showCreateForm, setShowCreateForm] = useState(openCreateForm);
+    useEffect(() => {
+        if (openCreateForm && onCreateFormOpened) onCreateFormOpened();
+    }, [openCreateForm, onCreateFormOpened]);
     // The open settings of a class come back after a hide of class management (#3243).
     const kept = useHideStore(screenMemory, 'class-list');
     const [settingsGroupId, setSettingsGroupId] = useKeptState(kept, 'settingsGroupId', null);
@@ -728,6 +750,11 @@ const TeacherClassList = ({
         [onOpenUngrouped],
     );
 
+    const handleAssignStandard = useCallback(
+        () => onAssignStandard(unassignedGroups),
+        [onAssignStandard, unassignedGroups],
+    );
+
     const activeGroups = groups.filter((g) => g.status !== 'archived');
     // Archived classes stay reachable (issue #1051): 「アーカイブ済みのクラス」 next to the
     // title switches the cards to them, each with a restore button, so an accidental
@@ -747,6 +774,15 @@ const TeacherClassList = ({
     const ungrouped = classrooms.filter((c) => !c.groupId || !knownGroupIds.has(c.groupId));
     const settingsGroup = groups.find((g) => g.groupId === settingsGroupId);
     const archivingGroup = groups.find((g) => g.groupId === archivingGroupId);
+
+    // A Google teacher without a class of this school year starts with the import (EPIC #5413 P1).
+    const schoolYear = currentSchoolYear();
+    const leadsWithImport =
+        !!onShowGoogleCourses &&
+        groupsLoaded &&
+        groupsKnown &&
+        !listingArchived &&
+        !hasClassOfYear(groups, schoolYear);
 
     // The header path starts at 「クラス管理」 (#1956 Q2): here it goes back to the cards.
     const classListCrumb = {
@@ -798,8 +834,10 @@ const TeacherClassList = ({
             group={group}
             groups={groups}
             isLoading={isLoading}
+            leftCount={standardLeft[group.groupId] ? standardLeft[group.groupId].left : 0}
             nextLesson={nextLessonFor(classrooms, group.groupId, now)}
-            undecidedCount={undecidedLessonCountFor(classrooms, group.groupId)}
+            undecidedCount={undecidedLessonCountFor(classrooms, group.groupId, now)}
+            onContinueStandard={onContinueStandard}
             onRequestArchive={handleRequestArchive}
             onRestoreGroup={handleRestoreGroup}
             onSelectGroup={onSelectGroup}
@@ -861,7 +899,7 @@ const TeacherClassList = ({
                         )}
                     </ClassroomButton>
                 ) : null}
-                {onShowGoogleCourses ? (
+                {onShowGoogleCourses && !leadsWithImport ? (
                     <ClassroomButton
                         dataTestId="classroom-class-import-gc"
                         disabled={isLoading}
@@ -874,20 +912,72 @@ const TeacherClassList = ({
                         />
                     </ClassroomButton>
                 ) : null}
-                <ClassroomButton
-                    dataTestId="classroom-class-create"
-                    disabled={isLoading}
-                    variant="primary"
-                    onClick={handleOpenCreate}
-                >
-                    <span aria-hidden="true">{'＋'}</span>
-                    <FormattedMessage
-                        defaultMessage="Create a class"
-                        description="Button that opens the class creation dialog"
-                        id="gui.classroom.classList.create"
-                    />
-                </ClassroomButton>
+                {leadsWithImport ? null : (
+                    <ClassroomButton
+                        dataTestId="classroom-class-create"
+                        disabled={isLoading}
+                        variant="primary"
+                        onClick={handleOpenCreate}
+                    >
+                        <span aria-hidden="true">{'＋'}</span>
+                        <FormattedMessage
+                            defaultMessage="Create a class"
+                            description="Button that opens the class creation dialog"
+                            id="gui.classroom.classList.create"
+                        />
+                    </ClassroomButton>
+                )}
             </div>
+            {lacksEmail ? (
+                <p className={styles.classListNoEmail} data-testid="classroom-class-list-no-email">
+                    <FormattedMessage
+                        defaultMessage="We cannot confirm an email address from your Microsoft account, so you cannot join other teachers' classes as a co-teacher. You can still use your own classes."
+                        description="Note on the class list for a teacher whose Microsoft account has no confirmed email"
+                        id="gui.classroom.classList.noEmail"
+                    />
+                </p>
+            ) : null}
+            {leadsWithImport ? (
+                <div className={styles.classListLead} data-testid="classroom-class-import-hero">
+                    <p className={styles.classListLeadText}>
+                        <FormattedMessage {...googleImportMessages.lead} values={{ year: String(schoolYear) }} />
+                    </p>
+                    <ClassroomButton
+                        className={styles.classListLeadButton}
+                        dataTestId="classroom-class-import-gc"
+                        disabled={isLoading}
+                        variant="primary"
+                        onClick={onShowGoogleCourses}
+                    >
+                        <FormattedMessage {...googleImportMessages.leadButton} />
+                    </ClassroomButton>
+                    <ClassroomButton
+                        dataTestId="classroom-class-create"
+                        disabled={isLoading}
+                        variant="text"
+                        onClick={handleOpenCreate}
+                    >
+                        <FormattedMessage {...googleImportMessages.createOwn} />
+                    </ClassroomButton>
+                </div>
+            ) : null}
+            {onAssignStandard && unassignedGroups.length > 0 && !listingArchived ? (
+                <SuggestionBanner
+                    actionDisabled={isLoading}
+                    actionLabel={<FormattedMessage {...standardAssignMessages.crumb} />}
+                    actionVariant="secondary"
+                    heading={
+                        <FormattedMessage
+                            defaultMessage="{count, plural, one {# class has} other {# classes have}} no standard assignment yet."
+                            description="Band on the class list: imported classes without any assignment, with a button that assigns standard assignments to them together"
+                            id="gui.classroom.classList.unassigned"
+                            values={{ count: unassignedGroups.length }}
+                        />
+                    }
+                    testId="classroom-class-unassigned"
+                    onAction={handleAssignStandard}
+                />
+            ) : null}
             {listingArchived ? null : (
                 <TeacherReviewBand
                     classrooms={classrooms}
@@ -917,7 +1007,7 @@ const TeacherClassList = ({
                     </div>
                 ) : groupsLoaded ? (
                     <React.Fragment>
-                        {activeGroups.length === 0 ? (
+                        {activeGroups.length === 0 && !leadsWithImport ? (
                             <p className={styles.classListEmpty} data-testid="classroom-class-list-empty">
                                 <FormattedMessage
                                     defaultMessage={'No classes yet. Press "Create a class" to get started.'}
@@ -1009,15 +1099,30 @@ TeacherClassList.propTypes = {
     error: PropTypes.string,
     errorTitle: PropTypes.string,
     groups: PropTypes.arrayOf(PropTypes.object).isRequired,
+    /** The class list was read. When it failed, 「今年度のクラスが無い」 cannot be said (#5414). */
+    groupsKnown: PropTypes.bool,
     /** The class list has arrived (#3572). Until then the whole loading shape, not 「まだクラスがありません」. */
     groupsLoaded: PropTypes.bool,
     isLoading: PropTypes.bool,
+    /** The teacher's Microsoft account has no email that co-teachers are matched by. */
+    lacksEmail: PropTypes.bool,
     onCreateClassWithAssignment: PropTypes.func.isRequired,
+    /** The dialog asked for by `openCreateForm` is open: the next visit starts without it. */
+    onCreateFormOpened: PropTypes.func,
     onOpenUngrouped: PropTypes.func.isRequired,
     onSelectGroup: PropTypes.func.isRequired,
     onShowEvaluation: PropTypes.func,
     onShowGoogleCourses: PropTypes.func,
     onUpdateGroup: PropTypes.func.isRequired,
+    /** Open with the create dialog (［自分でクラスを作成する］ of the Google Classroom import). */
+    openCreateForm: PropTypes.bool,
+    /** The classes whose standard assignments stopped in the middle: `{[groupId]: {left}}` (use-standard-left.js). */
+    standardLeft: PropTypes.objectOf(PropTypes.shape({ left: PropTypes.number.isRequired })),
+    /** The imported classes without any assignment (use-standard-left.js). */
+    unassignedGroups: PropTypes.arrayOf(PropTypes.object),
+    /** Opens the assigning for these classes. Without it (a Microsoft teacher) the band is not shown. */
+    onAssignStandard: PropTypes.func,
+    onContinueStandard: PropTypes.func,
     /** Kept by the container while class management is hidden (#3243, `useHideStore`). */
     screenMemory: PropTypes.shape({ hidden: PropTypes.bool, stores: PropTypes.instanceOf(Map) }),
 };

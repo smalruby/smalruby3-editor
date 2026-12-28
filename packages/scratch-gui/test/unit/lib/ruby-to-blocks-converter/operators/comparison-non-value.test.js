@@ -1,6 +1,7 @@
-// A value that no block can hold (`nil`, an array, a hash, `self`, a regular expression, a constant) in a
-// comparison was lost: `@s == nil` came back as `@s == 0` without an error. It is now an error on the line,
+// A value that no block can hold (an array, a hash, `self`, a regular expression, a constant) in a
+// comparison was lost: `@s == self` came back as `@s == 0` without an error. It is now an error on the line,
 // on either side and for every operator (issue #4739), which tells that Smalruby cannot use it (issue #4909).
+// `nil` is an error only for the order (`>`): `==` and `!=` with it are blocks (`nil-comparison-table.test.js`).
 import RubyToBlocksConverter from '../../../../../src/lib/ruby-to-blocks-converter';
 import {
     expectRoundTrip,
@@ -27,15 +28,36 @@ const wrongInstruction = (source) => `"${source}" is the wrong instruction.`;
 const cannotBeUsed = (source) => `"${source}" cannot be used in Smalruby.`;
 
 const OPERATORS = ['==', '!=', '>', '<', '>=', '<='];
-const NON_VALUES = ['nil', '(nil)', 'self', '[]', '[1]', '[1, 2]', '{a: 1}', '/a/', 'Integer'];
+const NON_VALUES = ['self', '[]', '[1]', '[1, 2]', '{a: 1}', '/a/', 'Integer'];
+const NILS = ['nil', '(nil)'];
+const isEquality = (operator) => operator === '==' || operator === '!=';
 
 describe('RubyToBlocksConverter/Operators/a comparison with a value that no block can hold', () => {
     describe.each(OPERATORS)('%s', (operator) => {
-        test.each(NON_VALUES)('with %s is an error', async (value) => {
+        test.each(isEquality(operator) ? NON_VALUES : [...NILS, ...NON_VALUES])('with %s is an error', async (value) => {
             for (const code of [`say(@s ${operator} ${value})`, `say(${value} ${operator} @s)`]) {
                 await expectError(code, cannotBeUsed(code));
             }
         });
+    });
+
+    test.each(['==', '!='].flatMap((operator) => NILS.map((value) => [operator, value])))(
+        '%s with %s is not an error',
+        async (operator, value) => {
+            for (const side of ['@s', ':a', '1']) {
+                for (const code of [`say(${side} ${operator} ${value})`, `say(${value} ${operator} ${side})`]) {
+                    expect(await convert(code)).toEqual({ ok: true, errors: [] });
+                }
+            }
+        },
+    );
+
+    test.each(['==', '!='])('nil %s a value that no block can hold is an error', async (operator) => {
+        for (const value of [...NILS, ...NON_VALUES]) {
+            for (const code of [`say(nil ${operator} ${value})`, `say(${value} ${operator} nil)`]) {
+                await expectError(code, cannotBeUsed(code));
+            }
+        }
     });
 
     // The symbol is not what is wrong, so the error does not tell to write `:a.to_s`.
@@ -64,7 +86,7 @@ describe('RubyToBlocksConverter/Operators/a comparison with a value that no bloc
             ['if @x == 1 && COND\n  say(1)\nend'],
             ['if !(COND)\n  say(1)\nend'],
         ])('%j is an error', async (code) => {
-            for (const condition of [`@s ${operator} nil`, `[1] ${operator} @s`]) {
+            for (const condition of [`@s ${operator} self`, `[1] ${operator} @s`]) {
                 await expectError(code.replace('COND', condition), cannotBeUsed(condition));
             }
         });
@@ -72,7 +94,7 @@ describe('RubyToBlocksConverter/Operators/a comparison with a value that no bloc
         test.each([['say(1) if COND'], ['wait until COND'], ['say(COND ? 1 : 2)'], ['say(COND && @x == 1)']])(
             '%s is an error',
             async (code) => {
-                const line = code.replace('COND', `@s ${operator} nil`);
+                const line = code.replace('COND', `@s ${operator} self`);
                 await expectError(line, cannotBeUsed(line));
             },
         );

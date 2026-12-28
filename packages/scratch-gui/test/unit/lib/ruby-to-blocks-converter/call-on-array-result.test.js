@@ -283,9 +283,9 @@ describe('the array that a call gives, compared or calculated (issue #4937)', ()
         ]);
     });
 
-    test('a comparison with nil still tells about nil', async () => {
+    test('a comparison with nil is told as one with a whole array', async () => {
         const [{ text }] = await errorsOf(['@a = [1, 2]', 'say(@a.sort == nil)']);
-        expect(text).toContain('nil と比べることはできません');
+        expect(text).toContain('配列やハッシュは、まるごと比べられません');
     });
 
     test.each(Object.keys(LOCALES))('the words in %s have the values filled in', async (locale) => {

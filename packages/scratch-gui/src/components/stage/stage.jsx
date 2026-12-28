@@ -90,7 +90,13 @@ const StageComponent = props => {
                         }}
                         {...boxProps}
                     />
-                    <Box className={styles.monitorWrapper}>
+                    <Box
+                        className={styles.monitorWrapper}
+                        // === Smalruby: Start of full screen tab order ===
+                        // Tab does not go to the sliders and the lists behind the console of the full screen
+                        inert={isFullScreen && consoleVisible ? '' : null}
+                        // === Smalruby: End of full screen tab order ===
+                    >
                         <MonitorList
                             draggable={useEditorDragStyle}
                             stageSize={stageDimensions}

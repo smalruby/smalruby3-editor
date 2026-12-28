@@ -11,6 +11,11 @@ export const standardMessages = defineMessages({
         description: 'Title of the screen that creates assignments from the standard assignments (#3036)',
         id: 'gui.classroom.standard.title',
     },
+    loadFailed: {
+        defaultMessage: 'Could not load the standard assignments. Check the network and try again.',
+        description: 'The standard assignments (index.json / assignment.json) could not be loaded',
+        id: 'gui.classroom.standard.loadFailed',
+    },
     crumb: {
         defaultMessage: 'Standard assignments',
         description: 'Breadcrumb and create-menu item of the standard assignments (#3036)',

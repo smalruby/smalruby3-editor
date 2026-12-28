@@ -36,6 +36,11 @@ const ASSIGNMENT_UNIT_RE = /^(assignments\/src\/[^/]+)\//;
 // assignments/src/ の直下の共有のファイル（check-public.mjs など）。単元の検査が import するので、
 // 変えたときは全部の単元の検査を流す
 const ASSIGNMENT_SHARED_RE = /^assignments\/src\/[^/]+$/;
+// クラス管理の画面カタログ（docs/classroom/screens/・#5383）。画面かカタログを変えたときだけ、
+// data-testid のずれを知らせる（知らせるだけで、いつも通る）。道具を変えたときは、そのテストを流す
+const SCREEN_CATALOG_RE =
+    /^(docs\/classroom\/(screens\/|testing\.md)|packages\/scratch-gui\/src\/components\/classroom[^/]*\/.*\.jsx?$)/;
+const SCREEN_CATALOG_TOOL_RE = /^(tools\/screen-catalog\/|bin\/screen-catalog$)/;
 const ASSIGNMENT_TEST_RE = /\.test\.mjs$/;
 
 /**
@@ -219,6 +224,12 @@ function rootCommands(files, assignmentTests = []) {
     }
     if (files.some(f => Z_INDEX_CHECK_RE.test(f))) {
         cmds.push({ cwd: 'packages/scratch-gui', args: ['npm', 'run', 'lint:z-index'] });
+    }
+    if (files.some(f => SCREEN_CATALOG_TOOL_RE.test(f))) {
+        cmds.push({ cwd: '.', args: ['node', '--test', 'tools/screen-catalog/test/catalog.test.mjs'] });
+    }
+    if (files.some(f => SCREEN_CATALOG_RE.test(f) || SCREEN_CATALOG_TOOL_RE.test(f))) {
+        cmds.push({ cwd: '.', args: ['bin/screen-catalog', 'check'] });
     }
     if (assignmentTests && assignmentTests.length > 0) {
         cmds.push({ cwd: '.', args: ['node', '--test', ...assignmentTests] });

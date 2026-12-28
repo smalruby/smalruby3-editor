@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# クラス管理の画面カタログ（docs/classroom/screens/）を保つ道具。使い方は tools/screen-catalog/main.mjs の頭
+set -euo pipefail
+exec node "$(git rev-parse --show-toplevel)/tools/screen-catalog/main.mjs" "$@"

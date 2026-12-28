@@ -16,6 +16,24 @@
 - 書ける・書けないが変わったら言語仕様を、表し方が変わったらこの文書を直す。両方変わることが多い。
 - 日本語モード（DNCL）の表し方は [`docs/dncl/`](../dncl/) の担当。日本語 ⇔ Ruby の橋渡しは、あとで「[日本語モード側の橋渡し](#日本語モード側の橋渡し)」に足す。
 
+## 設計の方針（Ruby の書き方を、Scratch のブロックで見せる）
+
+スモウルビーの Ruby は、**極力 Scratch と互換にする**。学習者が「Ruby のこの書き方は、Scratch のブロックではこうなる」と
+見くらべて、Ruby という言語の理解を深めるため。書き方を足す・直す・エラーにするかを決めるときは、次の順で考える。
+
+1. **ブロックで見せられるか**: その Ruby の書き方の意味を、いまある Scratch のブロックで表せるなら、エラーにせずに変換する。
+   同じ意味の書き方は、同じブロックにする（`"abc"[1]` と `@s[1]` は、どちらも「( ) の (2) 番目の文字」）。
+2. **ブロックを読んで意味が分かるか**: 変換したブロックを見て、元の Ruby が何をするかを説明できる形にする。
+   説明できないブロックの組み合わせになるなら、変換せずに、書ける形を伝えるエラーにする。
+3. **元の Ruby に戻るか**: ブロックから Ruby に戻したとき、書いたとおりの Ruby になる（`_return_foo_` のような、
+   学習者が書いていない名前を、戻した Ruby にもエラーの文にも出さない）。
+4. **値の違いは許す。ただし黙らない**: 計算はブロック（scratch-vm）がするので、Ruby のインタプリタと値が少し違ってよい
+   （範囲の外の添字が `nil` でなく空の値になる など）。違いは言語仕様の
+   「[Ruby との違い（注意）](../smalruby-language-spec.ja.md#ruby-との違い注意)」の表に、ブロックの側の理由と一緒に書く。
+
+- 値をインタプリタに合わせるためだけに、Scratch に無いブロックを足したり、ブロックの見た目を分かりにくくしたりしない。
+- 案を人間に出すときは、案ごとに「どのブロックになるか」と「Ruby に戻したときの形」を添える。
+
 ## 全体の流れ
 
 ```
@@ -331,7 +349,7 @@ say(@h.length)
   - attr_accessor（`attr_reader` / `attr_writer`）の変数は、initialize に書かなくても変数ができるので、生成器はふだん initialize に書かない。initialize で値を入れた attr_accessor の変数だけ、名前を `@ruby:initialize:attr=hp+mp` に残し、生成器はその変数を initialize に書く。
   - 注釈の部分は、かっこの外の `,` で区切って読む（`super=(foo(1)),attr=hp` の `super(foo(1))` もそのまま戻る）。
 - **class の中の順**: 生成器は class の中を `set_xxx`・`def initialize`・`include`・`attr_accessor`・スクリプトの順に書く。変換器は書いた順を持たないので、ほかの順に書いたコード（`attr_accessor` を `def initialize` より先に書くなど）は、往復するとこの順になる。この順に書いたコードは同じコードに戻る。
-- **module**: module のメソッドは、include したスプライトの定義ブロックとして作り、`@ruby:module_source:<module 名>` を付ける。生成器はこの注釈の定義ブロックを `module ... end` にまとめて書く。ほかのスプライトの同じ module は `module-sync.js` が同じ内容にそろえる。module の前の `#` コメントは、スプライトのコメントに `\n@ruby:module:<module 名>` を付けて残す。
+- **module**: module のメソッドは、include したスプライトの定義ブロックとして作り、`@ruby:module_source:<module 名>` を付ける。生成器はこの注釈の定義ブロックを `module ... end` にまとめて書く。ほかのスプライトの同じ module は `module-sync.js` が同じ内容にそろえる（v2）。そろえるのは、編集した Ruby をブロックへ変える HOC（`ruby-to-blocks-converter-hoc.jsx`）が apply したあと。Ruby タブを離れるときだけでなく、保存・緑の旗など HOC を通る変換のどれでもそろう。module の前の `#` コメントは、スプライトのコメントに `\n@ruby:module:<module 名>` を付けて残す。
 - **super**: スプライトのメソッドが module の同じ名前のメソッドを `super` で呼ぶとき、module 側の定義を `_super_<メソッド>_<番号>_` に名前を変えて作り、`@ruby:module_source:<module 名>:super_of:<元の名前>` を付ける。`super` はその定義の呼び出しブロックになり、`@ruby:super`（引数あり）か `@ruby:super:forwarding`（引数なし）を付ける。値として使う `super` は `,@ruby:return:<名前>` も付く（→ P2）。
 - **Ruby v1 に戻せない**: `@ruby:class` / `@ruby:module_source` があるプロジェクトは、設定で Ruby v1 に切りかえられない（`settings-menu.jsx` / `mobile-drawer.jsx`）。
 
@@ -399,7 +417,7 @@ end
 - `say(:hello)` のような引数は、文字列 `hello` にしてブロックに `@ruby:symbol:hello` を付ける。
 - 値としてのシンボル（`@s = :abc`）は、ステージのリスト `_symbols_` の「`abc` の位置」ブロック（`data_itemnumoflist`）にし、`@ruby:symbol:abc` を付ける。変数がシンボルを持つときの読み出しは `_symbols_` の項目ブロックにして `@ruby:symbol:var` を付ける。
 - `_symbols_` には、ブロックをプロジェクトに入れるとき（`target-applier.js` の `_applySymbolNames`）に、コードで使ったシンボルの名前（コロンなし）を足す。シンボルの値は名前の位置なので、もう有る名前は動かさず、後ろに足すだけにする（ほかのスプライトのブロックと、シンボルの入った変数が同じ位置を使う）。名前が無いと、どのシンボルも `0` になり、`@s = :a` のあとの `@s == :b` が真になる。
-- 比べる式（`==`・`!=`）は、シンボルが左でも右でも「位置」ブロックを入力に入れる（`@s == :a`、`:a != @s`、`1 == :a`）。`case` の式と `when` の値（`case @s` の `when :a`）も同じ（`_comparisonOperand`・P12）。シンボルどうしは位置の数で比べる。相手が `nil`・配列・`self` など入力に入れられない値なら、P17 の「スモウルビーでは使えません」（`nil == :a` も、シンボルに `.to_s` を付ける案内にはしない）。
+- 比べる式（`==`・`!=`）は、シンボルが左でも右でも「位置」ブロックを入力に入れる（`@s == :a`、`:a != @s`、`1 == :a`）。`case` の式と `when` の値（`case @s` の `when :a`）も同じ（`_comparisonOperand`・P12）。シンボルどうしは位置の数で比べる。相手が配列・`self` など入力に入れられない値なら、P17 の「スモウルビーでは使えません」（`self == :a` も、シンボルに `.to_s` を付ける案内にはしない）。
 - 変数の `.to_s`（`@s.to_s`）は、コードがその変数にシンボルだけを入れるとき（`_readsSymbolOnlyVariable`）、`say(@s)` と同じ `@ruby:symbol:var` の項目ブロックを通して名前にする。シンボルを入れる行が `.to_s` より後ろにあってもよい。数や文字列も入る変数（`if` の片方で `@s = :a`、もう片方で `@s = 5`）は、変数の値をそのまま文字列にする。動くときのシンボルは数なので `5` と見分けられず、名前にすると `5` が空の文字になるため。変数に入れる値は、include したほかのスプライトの module のメソッドと、`attr_accessor :s` があるときの `self.s = 5` も数える（`_settingUsesOf`）。`attr_accessor` が無い `self.direction = 90` は動きのブロックなので、`@direction` には数えない。
 - `class` の `def initialize` の 0 以上の整数（`@s = 0`・`@s = 2`）は、シンボルの数以下なら位置とみなし、「数も入る変数」に数えない。生成器は変数のいまの値（シンボルなら位置の数）を `def initialize` に書くので、数えると、Ruby タブを開き直して変換しただけで `@s.to_s` が名前から数に戻る。シンボルの数は、いまの `_symbols_` の名前と、コードが値として使うシンボルを合わせた数（`_numberOfSymbols`。ハッシュのキー・イベントの名前・`attr_accessor` の名前は数えない）。それより大きい数（`@s = 5`）・小数・負の数・文字列・`nil` は、これまでどおりシンボルではない値として数える。
 - 実行時の警告の「そのときの値」（`ruby-runtime-warning-symbols.js`）は、`@ruby:symbol:<名前>` の「位置」ブロックをたどって、位置の数を `:abc` に戻す。シンボルの入れ方や注釈の形を変えたら、ここも直す。
@@ -459,6 +477,11 @@ end
   - 注釈を文字のブロック（影）に付けないのは、sb3 が影を値だけで保存し、影の注釈が消えるため。変換器は、数を文字にするとき（`_numberToText`）に文字のブロックを控え、最後の段（`finish.js` の `_markInfinityTexts`）で、ほかの注釈のあとに 1 行足す。
   - この注釈はブロックそのものの書き方の手がかりではないので、`getRubyMarkers` は除いて返す（読むのは `isInfinityNumber` と、`@a["x"]` の警告で変数に文字列を入れたかを見る `ruby-runtime-warnings.js` の `putsString`）。
   - `say(1e400)` は、`say(1)` が `say("1")` になるのと同じく `say("Infinity")` になる。
+- `nil` と比べる式（`@a == nil`・`@a != nil`・`nil == @a`）は、「(a) = ()」の右を空の文字列にし、「=」のブロックに `@ruby:nil` を付ける（`!=` は `@ruby:operator:!=:<番号>,@ruby:nil`）。左の `nil` は右へ移す（`nil == @a` は `@a == nil` に戻る）。生成器は、右がまだ空のときだけ `nil` と書く（利用者が右を書きかえたら、ふつうの「=」として書く）。注釈が無い「(a) = ()」は `@a == ""` のまま。日本語モードでは `nil` を `不定` と書く（`相手 == 不定`）。
+  - 甲子園の練習ゲームは、注釈の付いた「=」を `a == nil` として動かす（左が `null`（まだ見ていない座標）か、リストの終わりより後ろの項目なら真）。Scratch の「=」は `null` と `""` を等しいとしないため（`packages/scratch-vm/src/extensions/koshien/index.js` の `_installNilComparison`）。
+  - 以前は `@a == nil` の `nil` が消え、黙って `@a == 0` に変わっていた。
+  - **受け入れている違い**: 甲子園の練習ゲームの外では、注釈の付いた「=」も空の文字列との比較として動く。一度も代入していない変数は Scratch では `0` なので `@s == nil` は偽（Ruby では真）、`""` を入れた変数では真（Ruby では偽）になる。言語仕様の「Ruby との違い（注意）」にも書く。
+  - 配列・ハッシュ・`self` などと `nil` を比べる式（`[1] == nil`）、`nil == nil`、`nil` の大小（`@s > nil`）、`@s.nil?`、`when nil` はエラー（P17）。
 
 **往復の例**:
 
@@ -472,7 +495,7 @@ end
 - 戻すと `say("1")` になる（`say` の引数は文字列の入力なので）。ほかは同じ。
 - `@q = 1e400` は `@q = Float::INFINITY` に戻り、そのあとは変わらない。`@q = "Infinity"` は同じコードに戻る。
 
-**テスト**: `ruby-roundtrip/infinity-table.test.js`、`ruby-roundtrip/infinity-vm.test.js`（VM で動かし、保存して開く）、`ruby-to-blocks-converter/operators/literals.test.js`、`false-condition.test.js`、`ruby-roundtrip/variable-condition.test.js`、`ruby-generator/operators/operators2.test.js`。
+**テスト**: `ruby-roundtrip/nil-comparison-table.test.js`、`ruby-roundtrip/infinity-table.test.js`、`ruby-roundtrip/infinity-vm.test.js`（VM で動かし、保存して開く）、`ruby-to-blocks-converter/operators/literals.test.js`、`false-condition.test.js`、`ruby-roundtrip/variable-condition.test.js`、`ruby-generator/operators/operators2.test.js`。
 
 ### P10. Scratch に無い演算子
 
@@ -736,7 +759,7 @@ $a += 1
 - **エラーの文**: 「`「{ SOURCE }」は命令がまちがっています。`」（`wrongInstruction`）。`SOURCE` は、式がほかの式の中にあっても、その式を含む 1 行の文（`_sourceNodeForError`）。
 - **値だけの行**: 数・文字列・配列だけの行は代入に変える（→ P18）。シンボルだけの行は「命令ではない」エラー。それ以外の値だけの行は `couldNotConvertPrimitive`。
 - **特別な文で知らせるもの**: シンボルの計算・比べる（P7）、配列・ハッシュのリテラルへのメソッド（P4・P5）、戻り値（P2）、変数とリストの名前（P4）、変数の種類（P15）、class / module（P6）、`with_screen_refresh` の場所、v1 で使えない構文など。メッセージは `converter-errors.js` と各変換器ファイルの `defineMessages`、日本語は `src/locales/ja.js`。
-- **Ruby では正しいがブロックの無い書き方**: `@h[@k]`・`@h.delete(:a)`・`@a.delete(1)`・`@s == nil` などは、つづりを見直しても直らないので、「命令がまちがっています」にしない。「「@h.delete(:a)」はスモウルビーでは使えません。」のあとに、代わりの書き方（無ければ無いこと）を書く。文と選び方は `form-without-block-errors.js`。どの書き方をエラーにするかは決めない（呼ぶ側が決める）。例は書いた名前と引数で作り、そのとおりに書けば動くものだけを出す。
+- **Ruby では正しいがブロックの無い書き方**: `@h[@k]`・`@h.delete(:a)`・`@a.delete(1)`・`@s.nil?` などは、つづりを見直しても直らないので、「命令がまちがっています」にしない。「「@h.delete(:a)」はスモウルビーでは使えません。」のあとに、代わりの書き方（無ければ無いこと）を書く。文と選び方は `form-without-block-errors.js`。どの書き方をエラーにするかは決めない（呼ぶ側が決める）。例は書いた名前と引数で作り、そのとおりに書けば動くものだけを出す。
 
   | 書き方 | メッセージ | 代わりに勧めること |
   |---|---|---|
@@ -744,7 +767,7 @@ $a += 1
   | `@h.delete(:a)`・`delete_at` | `hashDelete` | 1 つだけ消す書き方は無い。全部を消すのは `@h = {}` |
   | `@h.clear` | `hashClear` | `@h = {}` |
   | `@h.push(1)`・`<<`・`insert`・`store(:b, 2)` | `hashAdd` | `@h[:b] = 2` |
-  | `@h.include?("a")`・`index`・`has_key?(:a)`・`member?(:a)`・`@h[:a] == nil`（`!=` も） | `hashFind` | `@h.key?(:a)` |
+  | `@h.include?("a")`・`index`・`has_key?(:a)`・`member?(:a)` | `hashFind` | `@h.key?(:a)` |
   | `@h.first`・`sort`・`max`・`join(",")` など配列のメソッド | `hashItems` | `@h.keys.first`・`@h.values.first` |
   | `@h.upcase`・`gsub`・`to_i` など文字列・数のメソッド | `hashValue` | `@h[:a].upcase` |
   | `@h.fetch(:a)`・`@h.fetch("a")` など、キーを渡すほかのメソッド | `hashOther` | ハッシュで使えるものの一覧 |
@@ -758,14 +781,13 @@ $a += 1
   | `@h.values.include?(1)`・`@s.lines.length`・`@h.keys.delete("a")`・`@b = @a.sort` のあとの `@b.sort.length` | `arrayResultEach` | `@h.values.each do \|x\|` |
   | `@a.sort.upcase`・`to_i` など文字列・数のメソッド | `arrayResultValue` | `@a.sort.first.upcase` |
   | `@a.sort + @a.reverse`・`@h.keys * 2`・`1 + @a.sort`・`@b += @a.sort`・`@a[0] += @a.sort`（`-`・`/`・`%` も） | `arrayResultCalculate`（`@h.keys + [1]`・`-` は `hashList`） | 文字列にするのは `@a.sort.join(",")`。配列にまとめるのは、先に `@x = []` と書き、`@a.sort.each do \|x\|` の中に `@x.push(x)` |
-  | `@s == nil`・`!=` | `compareNil` | 先に `@s = ""` と入れ、`@s == ""` と比べる（配列・ハッシュ・ローカル変数・引数のときは `@x` を例にする） |
   | `@s == [1]`・`{a: 1} == @s`（v2）、`@a.sort == @a`（大小も）、`case @a.sort`・`when @a.sort` | `compareWhole` | 中身を 1 つずつ比べる・`empty?` |
-  | ほかの値（`self`・定数・正規表現）、`nil` との大小、v1 の配列・ハッシュ | `compareOther` | 比べられる値 |
+  | ほかの値（`self`・定数・正規表現）、`nil` との大小、`nil == nil`、v1 の配列・ハッシュ | `compareOther` | 比べられる値 |
   | `@a[0] += 1`（`-=`・`*=`・`/=`・`%=` も） | `instead` | `@a[0] = @a[0] + 1` |
   | `@h[:a] += 1`・`@h["a"] += 1` | `instead` | `@h[:a] = @h[:a] + 1` |
   | `@h[:a] \|\|= 1` | `instead` | `@h[:a] = 1 unless @h.key?(:a)` |
   | `@a.size`・`@a.count`・`@h.size`・`@h.keys.size`・`@s.size` | `instead` | `@a.length`・`@h.length`・`@s.length` |
-  | `@s.nil?`・`when nil` | `compareNil`（`@h[:a].nil?` は `hashFind`） | `@s == nil` と同じ |
+  | `@s.nil?`・`when nil` | `compareNil`（`@h[:a].nil?` は `hashFind`） | `@s == nil`（配列・ハッシュ・ローカル変数・引数のときは `@x` を例にする） |
   | `@a.pop`・`shift` | `arrayTakeOut` | 消すのは `@a.delete_at(-1)`・`@a.delete_at(0)`。値を使うときは、先に `@a.last`・`@a.first` を変数に入れる |
   | `@a.unshift(1)`・`prepend`・`append` | `instead` | `@a.insert(0, 1)`・`@a.push(1)` |
   | `@a.push(1, 2)`・`concat([1, 2])`・`insert(0, 1, 2)` | `arrayAddOneByOne` | `@a.push(1)` のように 1 つずつ |
@@ -794,7 +816,7 @@ $a += 1
 - **引数の形**: My Block（`def foo(a)`）とブロック引数（`3.times do |i|`）は、ふつうの引数だけ。既定値（`a = 1`）・`*a` / `*`・キーワード（`a:` / `a: 1`）・`**h`・`&blk`・`...`・分けて受ける形（`(a, b)`）・ブロックの中だけの変数（`|i; j|`）・`|i,|` は、書いた値や引数がブロックに残らないので、その引数の行の「命令がまちがっています」にする（`_rejectParameterShape`。`def foo(a = 1)` なら「「def foo(a = 1)」は命令がまちがっています。」）。`initialize` の引数は書いたままスプライトのコメントに残すので対象外（P6）。
 - **ブロック引数の数**: ブロックを受ける呼び出しは、受けるブロック引数の数が決まっている。ハット（`when_flag_clicked do`・`when_key_pressed("a") do`・拡張機能のハット）と `loop` / `repeat` / `with_screen_refresh` は 0、`N.times do |i|`・`@a.each do |x|` は 0 か 1、ハッシュの `each`（`@h.each do |k, v|`）は 0 か 2（0 個は組の数だけくり返す）。ほかの数（`when_key_pressed("a") do |k|`・`3.times do |i, j|`）は、引数を入れる場所がブロックに無いので、呼び出しの行の「命令がまちがっています」にする（シンボルの `.to_s` の案内にはしない。`self.when(:key_pressed, "a") do |x|` も同じ）。ハッシュと分かっている変数（このコードでハッシュを入れた `@h` / `$h` / `h`、またはプロジェクトにハッシュのリストがある変数。どちらも、ハッシュ以外の値（`@h = 0` など）も入れる変数は除く。`hashListsOfReceiver`）の `@h.each do |k|`・`@h.each { |k| ... }`・`@h.each(&:x)`・`@h.each(&blk)` も、その行のエラーにする（`do |k|` は `@h.each do |k, v|` と書くことを伝える `hashEach`。`&` で渡す形は「命令がまちがっています」）。配列の `each` として変換すると、ハッシュの名前の空のリストをくり返して何も起きず、Ruby では `|k|` に `[キー, 値]` の組が入るので動きが合わないため。`each_pair`・`each_key`・`each_with_index`・`map` などほかのくり返しは、ハッシュにも配列にも当たるブロックが無いので同じエラー。My Block の引数（`def foo(h)` の `h`）は、ハッシュかリストか値かをコードから決められないので、`h.each do |x|` は配列（リスト）の `each` として変換する（`h.each do |k, v|` は、ブロック引数が 2 個の配列の `each` になる変換器が無いのでエラー）。ブロックの代わりに渡す値（`@a.each(&:x)`・`@a.each(&blk)`・`3.times(&blk)`・`loop(&blk)`・`when_flag_clicked(&blk)`）は、ブロックに入れる場所が無いので、どの呼び出しでもその行の「命令がまちがっています」にする（中身の無いブロックにして `&:x` を黙って捨てない。`visitCallNode`）。My Block の呼び出しはブロックを受けない（`foo(1) do ... end`・`foo(1, &blk)`・`foo(1, &:x)` もエラー）。ラムダ（`->(a = 1) {}`）と `define_method` はブロックにならないので、引数の形にかかわらずその行のエラー。
 - **ブロックにできない構文の例**: `for`、`break` / `next` / `redo` / `retry`、`rescue` / `ensure`、`alias` / `undef` / `BEGIN` / `END`、`||=` / `&&=`、シンボルや正規表現の式展開 `:"#{@a}"`、`private` など。一覧は言語仕様の「サポートされていないRuby構文」。
-- **入力に入れられない値を比べる**: `nil`・配列・ハッシュ・`self`・正規表現・定数を `==`・`!=`・`>`・`<`・`>=`・`<=` の左か右に書く式（`@s == nil`、`[1] == @s`、`@s > self`）は、その文のエラーにする（`operators.js` の `isComparison`・`_isComparable`。文は下の `compareNil`・`compareWhole`・`compareOther`）。そのまま入力に置くと値が消え、`@s == nil` が黙って `@s == 0` に変わるため。`nil` を `""` と注釈で表す形（P2）にはしない。一度も代入していない変数は Scratch では `0` なので、動かすと `@s == nil` が偽になり Ruby と合わない。条件の中（`if @s == nil`・`wait until @s == nil`・`@s == nil && @x`）でも同じエラーにする。`visitCallNode` がその場で投げ、「条件が真偽値ではない」（`==` を使うよう勧める文）にはしない。シンボルとの大小（`nil > :a`）は、P7 の `symbolCannotCompare` のまま。
+- **入力に入れられない値を比べる**: 配列・ハッシュ・`self`・正規表現・定数を `==`・`!=`・`>`・`<`・`>=`・`<=` の左か右に書く式（`[1] == @s`、`@s > self`）と、`nil` の大小（`@s > nil`）は、その文のエラーにする（`operators.js` の `isComparison`・`_isComparable`。文は上の表の `compareWhole`・`compareOther`）。そのまま入力に置くと値が消え、`@s == self` が黙って `@s == 0` に変わるため。`==`・`!=` の `nil` だけは、`""` と注釈 `@ruby:nil` で表してブロックにする（P9）。条件の中（`if @s == self`・`wait until @s == self`・`@s == self && @x`）でも同じエラーにする。`visitCallNode` がその場で投げ、「条件が真偽値ではない」（`==` を使うよう勧める文）にはしない。シンボルとの大小（`nil > :a`）は、P7 の `symbolCannotCompare` のまま。
 - **ブロックにならない値を演算に使う**: 式展開のあるシンボル・正規表現・コマンド（`:"a#{@x}"`、`/a#{@x}/`、`` `a#{@x}` ``）は値にならない（式展開の文字列 `"a#{@x}"` はつなぐブロックになる・P10）。比べる式（`@b == :"a#{@x}"`）やほかの演算・メソッド・My Block の呼び出し・`super(...)` の相手や引数に使うと、入力に置く前にその文の「命令がまちがっています」にする（`visitCallNode`・`_handleSuper`）。終わりの無い範囲（`1..`・`..2`）も同じ（`visitRangeNode`）。範囲の端は「乱数」の数の入力に入るので、数か値のブロック（`@a`・`@a + 1`）だけ。かっこで囲んだ端（`1..(@a + 1)`・`1..((2))`）は、中の 1 つの値を入力に入れる（生成器はかっこを付けずに `1..@a + 1` と書く）。前に置くブロックが要る値（`gets.to_i`・値を返す My Block `foo(3)`）も端にできず、その文のエラーになる。先に変数に入れる（`@n = gets.to_i` のあと `rand(1..@n)`）。端がそれ以外（`rand(self..2)`・`rand(1..:a)`・`rand(nil..2)`・`rand(true..2)`・`rand("a".."z")`・`rand([1]..2)`・`rand((@a = 1)..2)`）の範囲は「乱数」にせず、その文の「命令がまちがっています」にする（`_rangeEndValue`・`_isRangeEnd`）。範囲は `when` の値にもできず、`when` の行の「命令がまちがっています」になる（行の終わりの `when 1..` は、次の行までが範囲になる）。
 
 **往復の例**: なし（エラーになり、ブロックは作られない）。
@@ -964,7 +986,7 @@ end
 | `@ruby:return` | `@ruby:return:<メソッド>`、`:<番号>`（控え）、`:initialize`（初期化） | 変換器 `my-blocks.js` / `ast-handlers/expressions.js` | 生成器 `data.js` / `procedure.js` / `control.js`、変換器 `finish.js`（`ruby_*` を残してよいか） | `@ruby:return:foo:1` | P2 |
 | `@ruby:return-bare` | `,@ruby:return-bare`（`@ruby:return` に足す） | 変換器 `expressions.js` | 生成器 `data.js` | `return` | P2 |
 | `@ruby:return-paren` | `,@ruby:return-paren` | 変換器 `expressions.js` | 生成器 `data.js` | `return (x + 1)` | P2 |
-| `@ruby:nil` | `@ruby:nil`（`@ruby:return` に足す） | 変換器 `my-blocks.js` / `expressions.js` | 生成器 `data.js` | `return nil` | P2・P9 |
+| `@ruby:nil` | `@ruby:nil`（`@ruby:return` に足す。`nil` と比べる「=」には単独か `@ruby:operator:!=` に足す） | 変換器 `my-blocks.js` / `expressions.js` / `operators.js` | 生成器 `data.js` / `operators.js`、VM `koshien/index.js`（練習ゲーム） | `return nil`・`@a == nil` | P2・P9 |
 | `@ruby:list_arg` | `@ruby:list_arg:<メソッド>:<引数>` | 変換器 `my-blocks.js` | 生成器 `data-list.js` / `control.js`（何も書かない） | `@ruby:list_arg:goukei:data` | P22 |
 | `@ruby:array` | `literal:<個数>` / `literal:element` / `index` / `index:or` / `delete_at:last`（読むだけ: `delete_at:random` / `insert:last` / `insert:random`） | 変換器 `variables.js` / `variable-list-ops.js` / `variable-hash-ops.js` / `operators.js` / `operators-math.js` | 生成器 `data-list.js` / `operators.js` / `operators-math-gen.js` | `@ruby:array:literal:3` | P4 |
 | `@ruby:list_ref` | `@ruby:list_ref:KEYS\|VALUES:<リストの ID>:<名前>` | 変換器 `smalruby-ruby.js` | VM `scratch-vm/src/extensions/smalruby_ruby/block-method-executors.js` | `@ruby:list_ref:KEYS:abc:_hash_h_keys_` | P13 |

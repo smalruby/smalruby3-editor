@@ -6,6 +6,7 @@
  * - 本文: 要約（課題の数・生徒の数）と次の授業日。共同管理・Google Classroom・生成 AI は小さな札。
  *   課題を読み終わるまでは、本文の 2 行を「大きなまとまり」の読みこみ中の形にする（「課題 0 件」と
  *   出さない・#3572・docs/design-system/components/loading.md）。
+ * - 標準課題の割り当てが途中のクラスだけ: 「途中です。あと N 件」と［続きを作る］（#5416）。
  * - 下: ［採点］［⚙ 設定］と ⋮。アーカイブは ⋮ の中（取り消せる操作なので赤にしない・R4）。
  *   アーカイブ済みのクラスは［元に戻す］だけ。
  */
@@ -31,6 +32,11 @@ const messages = defineMessages({
         defaultMessage: 'Class options',
         description: 'Accessible name of the ⋮ menu on a class card',
         id: 'gui.classroom.classList.cardMenu',
+    },
+    continueOf: {
+        defaultMessage: 'Create the rest for {name}',
+        description: 'Accessible name of the button that goes on with the standard assignments of a class',
+        id: 'gui.classroom.classList.continueOf',
     },
 });
 
@@ -145,7 +151,7 @@ const ClassCardSummary = ({ assignmentCount, id, intl, nextLine, studentCount })
             <span>
                 {intl.formatMessage(
                     {
-                        defaultMessage: '{count} assignments',
+                        defaultMessage: '{count, plural, one {# assignment} other {# assignments}}',
                         description: 'Assignment count on a class card',
                         id: 'gui.classroom.classList.assignmentCount',
                     },
@@ -156,7 +162,7 @@ const ClassCardSummary = ({ assignmentCount, id, intl, nextLine, studentCount })
                 <span>
                     {intl.formatMessage(
                         {
-                            defaultMessage: '{count} students',
+                            defaultMessage: '{count, plural, one {# student} other {# students}}',
                             description: 'Student count (seat numbers) on a class card',
                             id: 'gui.classroom.classList.studentCount',
                         },
@@ -188,8 +194,10 @@ ClassCardSummary.propTypes = {
  * @param {object} props.group - the class
  * @param {Array<object>} props.groups - every class of the teacher (for the color)
  * @param {boolean} props.isLoading - whether a request is in flight
+ * @param {number} [props.leftCount] - standard assignments left when the assigning stopped in the middle (#5416)
  * @param {?{classroom: object, date: string}} props.nextLesson - the next lesson of the class
  * @param {number} [props.undecidedCount] - assignments of the class whose lesson date is undecided (#3470)
+ * @param {Function} [props.onContinueStandard] - makes the standard assignments that are left
  * @param {Function} props.onRequestArchive - asks to archive the class (opens the confirmation)
  * @param {Function} props.onRestoreGroup - restores an archived class
  * @param {Function} props.onSelectGroup - opens the class
@@ -203,7 +211,9 @@ const ClassCard = ({
     group,
     groups,
     isLoading,
+    leftCount = 0,
     nextLesson,
+    onContinueStandard,
     onRequestArchive,
     onRestoreGroup,
     onSelectGroup,
@@ -217,6 +227,7 @@ const ClassCard = ({
     const handleSettings = useCallback(() => onShowSettings(group.groupId), [onShowSettings, group.groupId]);
     const handleRestore = useCallback(() => onRestoreGroup(group.groupId), [onRestoreGroup, group.groupId]);
     const handleArchive = useCallback(() => onRequestArchive(group.groupId), [onRequestArchive, group.groupId]);
+    const handleContinue = useCallback(() => onContinueStandard(group), [onContinueStandard, group]);
     const isArchived = group.status === 'archived';
     const genaiName = genaiServiceName(intl, group.genai);
     const label = formatClassLabel(group, intl);
@@ -345,6 +356,31 @@ const ClassCard = ({
                     </span>
                 </span>
             </button>
+            {leftCount > 0 && !isArchived ? (
+                <div className={styles.classCardLeft} data-testid={`classroom-class-left-${id}`}>
+                    <span className={styles.classCardLeftText}>
+                        <FormattedMessage
+                            defaultMessage="Not finished: {count} left"
+                            description="Class card: making the standard assignments of the class stopped in the middle"
+                            id="gui.classroom.classList.standardLeft"
+                            values={{ count: leftCount }}
+                        />
+                    </span>
+                    <ClassroomButton
+                        ariaLabel={intl.formatMessage(messages.continueOf, { name: label })}
+                        className={styles.classCardFooterButton}
+                        dataTestId={`classroom-class-continue-${id}`}
+                        disabled={isLoading}
+                        onClick={handleContinue}
+                    >
+                        <FormattedMessage
+                            defaultMessage="Create the rest"
+                            description="Button on a class card that makes the standard assignments that are left"
+                            id="gui.classroom.classList.continue"
+                        />
+                    </ClassroomButton>
+                </div>
+            ) : null}
             <div className={styles.classCardFooter}>
                 {isArchived ? (
                     <ClassroomButton
@@ -428,10 +464,12 @@ ClassCard.propTypes = {
     group: PropTypes.object.isRequired,
     groups: PropTypes.arrayOf(PropTypes.object).isRequired,
     isLoading: PropTypes.bool,
+    leftCount: PropTypes.number,
     nextLesson: PropTypes.shape({
         classroom: PropTypes.object.isRequired,
         date: PropTypes.string.isRequired,
     }),
+    onContinueStandard: PropTypes.func,
     onRequestArchive: PropTypes.func,
     onRestoreGroup: PropTypes.func,
     onSelectGroup: PropTypes.func.isRequired,

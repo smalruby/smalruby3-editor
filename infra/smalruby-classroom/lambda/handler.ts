@@ -61,13 +61,25 @@ import {
   latestCommittedSubmission,
 } from './submission-lib';
 import { ttlWithinClassroom } from './retention-lib';
+import { googleClassroomMock, googleClassroomMockScenario } from './google-classroom-mock';
+import {
+  BROADCAST_PARTITION,
+  broadcastMarkTtl,
+  broadcastReadPartition,
+  isBroadcastActive,
+  toTeacherBroadcast,
+  type TeacherBroadcast,
+} from './broadcast-lib';
+import { inboxPartitions, mergeInboxes } from './inbox-lib';
 import {
   classAssignmentStatus,
+  isSeatTakeoverable,
   isValidClassSeatId,
   latestPresenceBySeat,
   lessonDateUndecidedOf,
   resolveTodayAssignmentId,
   seatStartedBefore,
+  seatTakeoverCutoff,
   sortClassAssignments,
   todayLessonSortDate,
 } from './class-assignments-lib';
@@ -119,7 +131,9 @@ const SESSION_TTL_SECONDS = CLASSROOM_TTL_SECONDS;
 // No custom ID_TOKEN_MAX_AGE_SECONDS check needed.
 // Rate limiting for join endpoint (per IP)
 const JOIN_RATE_LIMIT_WINDOW_SECONDS = parseInt(process.env.JOIN_RATE_LIMIT_WINDOW_SECONDS || '60', 10);
-const JOIN_RATE_LIMIT_MAX_ATTEMPTS = parseInt(process.env.JOIN_RATE_LIMIT_MAX_ATTEMPTS || '50', 10);
+// A whole class shares one school IP: 40 students opening the assignment make 80 requests
+// (lookup + join), and each student waiting for a seat adds 12 lookups a minute (#5375).
+const JOIN_RATE_LIMIT_MAX_ATTEMPTS = parseInt(process.env.JOIN_RATE_LIMIT_MAX_ATTEMPTS || '200', 10);
 const JOIN_CODE_REGEX = new RegExp(`^[${JOIN_CODE_CHARS}]{${JOIN_CODE_LENGTH}}$`);
 // Session activity TTL — determines "seated" status for teachers (default 1 hour)
 const SESSION_ACTIVE_TTL_SECONDS = parseInt(process.env.SESSION_ACTIVE_TTL_SECONDS || '3600', 10);
@@ -463,12 +477,14 @@ class KickedError extends Error {
   joinCode: string;
   className: string;
   seatNumber: number;
-  constructor(joinCode: string, className: string, seatNumber: number) {
+  cause: string;
+  constructor(joinCode: string, className: string, seatNumber: number, cause: string) {
     super('You were removed from the classroom by the teacher');
     this.name = 'KickedError';
     this.joinCode = joinCode;
     this.className = className;
     this.seatNumber = seatNumber;
+    this.cause = cause;
   }
 }
 
@@ -604,7 +620,9 @@ async function callGoogleClassroomAPI(
   operation = '',
 ): Promise<unknown> {
   const url = `https://classroom.googleapis.com/v1/${path}`;
-  const response = await fetch(url, {
+  // stg の確認では、Google の代わりにモックが答える（本番では使わない）。
+  const mock = googleClassroomMockScenario(accessToken, { stage: STAGE, devBypassToken: DEV_BYPASS_TOKEN });
+  const response = mock ? googleClassroomMock(mock, method, path) : await fetch(url, {
     method,
     headers: {
       Authorization: `Bearer ${accessToken}`,
@@ -690,6 +708,17 @@ export async function verifyGoogleIdToken(idToken: string): Promise<TeacherIdent
   }
 }
 
+/**
+ * The email of a Microsoft user, or null. Only an email Microsoft marks as
+ * verified (`xms_edov`) is used. The claim arrives as a boolean or as a string
+ * depending on the account type; anything unexpected counts as not verified.
+ */
+function verifiedMicrosoftEmail(payload: Record<string, unknown>): string | null {
+  const verified = [true, 'true', '1', 1].includes(payload.xms_edov as string | number | boolean);
+  const { email } = payload;
+  return verified && typeof email === 'string' && email.includes('@') ? normalizeEmail(email) : null;
+}
+
 export async function verifyMicrosoftIdToken(idToken: string): Promise<TeacherIdentity> {
   if (!MICROSOFT_CLIENT_ID) {
     throw new AuthError('Microsoft authentication is not configured');
@@ -708,10 +737,7 @@ export async function verifyMicrosoftIdToken(idToken: string): Promise<TeacherId
     if (!oid) {
       throw new AuthError('Invalid Microsoft token payload');
     }
-    // Microsoft puts the email in `email` or, failing that, `preferred_username`
-    // (which is the UPN, normally an email address).
-    const rawEmail = (payload.email || payload.preferred_username) as string | undefined;
-    const email = rawEmail && rawEmail.includes('@') ? normalizeEmail(rawEmail) : null;
+    const email = verifiedMicrosoftEmail(payload as Record<string, unknown>);
     return { sub: oid, email };
   } catch (err) {
     if (err instanceof AuthError) throw err;
@@ -1689,7 +1715,7 @@ async function handleJoinClassroom(sourceIp: string, body: Record<string, unknow
   // Class seat mark (#2987): only for assignments in a class. The GUI sends
   // back the one it kept for this class when rejoining with the same seat
   // number; a malformed value is ignored. It never lets a join take an
-  // occupied seat — the condition below is unchanged.
+  // occupied seat — only an idle one (#5375), as the condition below says.
   const classSeatId = classroom.groupId && owningGroup
     ? (isValidClassSeatId(body.classSeatId) ? body.classSeatId.toLowerCase() : crypto.randomUUID())
     : undefined;
@@ -1701,6 +1727,10 @@ async function handleJoinClassroom(sourceIp: string, body: Record<string, unknow
   // student's old session token still resolves to the separate kick marker
   // (issue #1821, see kickMarkerKey), so their verify-session keeps returning
   // 410 reason='kicked' after the seat is reused.
+  // A seat nobody has used for SEAT_TAKEOVER_MS is taken over at once (#5375):
+  // a student who forgot their Chromebook joins from a borrowed one without
+  // waiting for the teacher. The single conditional write also decides between
+  // two devices — the first one refreshes lastActiveAt, so the second gets 409.
   let previousRow: Record<string, unknown> | undefined;
   try {
     const put = await docClient.send(new PutCommand({
@@ -1716,9 +1746,10 @@ async function handleJoinClassroom(sourceIp: string, body: Record<string, unknow
         ttl: ttlWithinClassroom(classroom, Math.floor(Date.now() / 1000), SESSION_TTL_SECONDS),
         ...(classSeatId ? { classSeatId } : {}),
       },
-      ConditionExpression: 'attribute_not_exists(memberId) OR kicked = :kicked',
-      ExpressionAttributeValues: { ':kicked': true },
-      // The kicked tombstone this join replaced, if any: tells startedBefore (#3844).
+      ConditionExpression: 'attribute_not_exists(memberId) OR kicked = :kicked OR lastActiveAt <= :staleBefore',
+      ExpressionAttributeValues: { ':kicked': true, ':staleBefore': seatTakeoverCutoff(Date.parse(now)) },
+      // The row this join replaced, if any (a kicked tombstone or an idle seat):
+      // tells startedBefore (#3844) and whether the seat was occupied.
       ReturnValues: 'ALL_OLD',
     }));
     previousRow = put?.Attributes;
@@ -1729,9 +1760,11 @@ async function handleJoinClassroom(sourceIp: string, body: Record<string, unknow
     throw err;
   }
 
-  // The put only succeeds on an empty (or kicked) seat, so the seat has just
-  // become occupied: a submission already on it counts again (#1972).
-  await adjustUnreturnedCountOnOccupancy(classroom.classroomId as string, memberId, false, true);
+  // An empty (or kicked) seat has just become occupied, so a submission already
+  // on it counts again (#1972). A seat taken over (#5375) was occupied all along:
+  // its submission is already counted.
+  const wasOccupied = !!previousRow && previousRow.kicked !== true;
+  await adjustUnreturnedCountOnOccupancy(classroom.classroomId as string, memberId, wasOccupied, true);
 
   // Joining another assignment of the class with the class seat mark the GUI
   // kept: mark this student's rows in the other assignments as moved (#4044),
@@ -2066,15 +2099,17 @@ async function handleLookupClassroom(sourceIp: string, body: Record<string, unkn
 
   // Get taken seats. Exclude kicked tombstones so a freshly kicked seat
   // appears available immediately to a new student picking from the grid.
+  // Seats a join would take over (#5375) are not taken either.
   const membersResult = await docClient.send(new QueryCommand({
     TableName: MEMBERSHIPS_TABLE,
     KeyConditionExpression: 'classroomId = :cid',
     FilterExpression: 'attribute_not_exists(kicked) OR kicked <> :true',
     ExpressionAttributeValues: { ':cid': classroom.classroomId, ':true': true },
-    ProjectionExpression: 'memberId',
+    ProjectionExpression: 'memberId, lastActiveAt',
   }));
 
-  const takenSeats = (membersResult.Items || []).map(item => {
+  const nowMs = Date.now();
+  const takenSeats = (membersResult.Items || []).filter(item => !isSeatTakeoverable(item, nowMs)).map(item => {
     const match = (item.memberId as string).match(/^seat-(\d+)$/);
     return match ? parseInt(match[1], 10) : 0;
   }).filter(n => n > 0);
@@ -2115,7 +2150,14 @@ async function handleLookupClassroom(sourceIp: string, body: Record<string, unkn
   };
 }
 
-async function handleDeleteMember(identity: TeacherIdentity, classroomId: string, memberId: string): Promise<APIGatewayProxyStructuredResultV2> {
+// Why the seat was emptied. 'seat-request': the teacher freed it for the student
+// waiting on another device (#5375) — the device that lost it did nothing wrong,
+// so the GUI must not tell its student that they were removed.
+type KickCause = 'teacher' | 'seat-request';
+
+async function handleDeleteMember(
+  identity: TeacherIdentity, classroomId: string, memberId: string, cause: KickCause = 'teacher',
+): Promise<APIGatewayProxyStructuredResultV2> {
   // Verify ownership
   const classroom = await docClient.send(new GetCommand({
     TableName: CLASSROOMS_TABLE,
@@ -2142,7 +2184,7 @@ async function handleDeleteMember(identity: TeacherIdentity, classroomId: string
       TableName: MEMBERSHIPS_TABLE,
       Key: { classroomId, memberId },
       UpdateExpression:
-        'SET kicked = :true, kickedAt = :now, kickJoinCode = :jc, kickClassName = :cn, kickSeatNumber = :sn, #ttl = :ttl',
+        'SET kicked = :true, kickedAt = :now, kickJoinCode = :jc, kickClassName = :cn, kickSeatNumber = :sn, kickCause = :cause, #ttl = :ttl',
       ConditionExpression: 'attribute_exists(memberId)',
       ExpressionAttributeNames: { '#ttl': 'ttl' },
       ExpressionAttributeValues: {
@@ -2151,6 +2193,7 @@ async function handleDeleteMember(identity: TeacherIdentity, classroomId: string
         ':jc': classroom.Item.joinCode,
         ':cn': classroom.Item.className,
         ':sn': seatNumber,
+        ':cause': cause,
         ':ttl': kickTtl,
       },
       // The kicked session's token is needed for the kick marker below, and
@@ -2192,6 +2235,7 @@ async function handleDeleteMember(identity: TeacherIdentity, classroomId: string
           kickJoinCode: classroom.Item.joinCode,
           kickClassName: classroom.Item.className,
           kickSeatNumber: seatNumber,
+          kickCause: cause,
           ttl: kickTtl,
         },
       }));
@@ -2239,9 +2283,8 @@ async function findClassroomWithSeatOccupied(
   if (classroom.status !== 'active') {
     throw new NotFoundError('This classroom is no longer active');
   }
-  if (seatNumber < 1 || seatNumber > (classroom.studentCount as number)) {
-    throw new ValidationError(`Seat number must be between 1 and ${classroom.studentCount}`);
-  }
+  // The same count as join: the class may have grown since the assignment was made.
+  validateSeatNumber(seatNumber, seatCountFor(classroom, await getOwningGroup(classroom)));
   const memberId = `seat-${String(seatNumber).padStart(2, '0')}`;
   const memberResult = await docClient.send(new GetCommand({
     TableName: MEMBERSHIPS_TABLE,
@@ -2271,9 +2314,6 @@ async function handleCreateKickRequest(
   }
   const reason = validateKickRequestReason(body.reason);
   const classroom = await findClassroomWithSeatOccupied(joinCode, seatNumber);
-  if (seatNumber < 1 || seatNumber > (classroom.studentCount as number)) {
-    throw new ValidationError(`Seat number must be between 1 and ${classroom.studentCount}`);
-  }
 
   const requestId = crypto.randomUUID();
   const now = new Date().toISOString();
@@ -2298,6 +2338,41 @@ async function handleCreateKickRequest(
       seatNumber,
     }),
   };
+}
+
+/**
+ * The waiting student gives up (#5375): remove their own request, so the
+ * teacher is not asked to free a seat nobody waits for — approving it would
+ * throw out the device that is using it. The random requestId, known only to
+ * the device that asked, is the permission. Idempotent: a request that is
+ * already gone is fine.
+ * @param sourceIp - caller address, for the shared rate limit
+ * @param body - `{joinCode, requestId}`
+ */
+async function handleCancelKickRequest(
+  sourceIp: string,
+  body: Record<string, unknown>,
+): Promise<APIGatewayProxyStructuredResultV2> {
+  checkJoinRateLimit(sourceIp);
+  const joinCode = validateJoinCode(body.joinCode);
+  const requestId = body.requestId;
+  if (typeof requestId !== 'string' || !/^[0-9a-f-]{36}$/.test(requestId)) {
+    throw new ValidationError('requestId is required');
+  }
+  const classroomResult = await docClient.send(new QueryCommand({
+    TableName: CLASSROOMS_TABLE,
+    IndexName: 'joinCode-index',
+    KeyConditionExpression: 'joinCode = :jc',
+    ExpressionAttributeValues: { ':jc': joinCode },
+    Limit: 1,
+  }));
+  const classroom = classroomResult.Items?.[0];
+  if (!classroom) throw new NotFoundError('Invalid join code');
+  await docClient.send(new DeleteCommand({
+    TableName: KICK_REQUESTS_TABLE,
+    Key: { classroomId: classroom.classroomId, requestId },
+  }));
+  return { statusCode: 204, body: '' };
 }
 
 async function handleListKickRequests(
@@ -2337,10 +2412,17 @@ async function handleListKickRequests(
 // the 10-second teacher poll (#1200) cheap even for a teacher with many.
 const PENDING_KICK_MAX_ASSIGNMENTS = 50;
 
-/** Most recent of an assignment's timestamps, for picking the "recent" ones. */
+/**
+ * Most recent of an assignment's timestamps, for picking the "recent" ones.
+ * A lesson date still ahead does not count: a teacher who plans a term for
+ * several classes has more than 50 assignments ahead, and they would push out
+ * today's, whose waiting students the teacher would then never hear about
+ * (#5375). A day of margin keeps today's lesson in every time zone.
+ */
 function assignmentRecency(item: Record<string, unknown>): string {
+  const horizon = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
   return [item.updatedAt, item.sortDate, item.createdAt]
-    .filter((v): v is string => typeof v === 'string')
+    .filter((v): v is string => typeof v === 'string' && v <= horizon)
     .reduce((a, b) => (a > b ? a : b), '');
 }
 
@@ -2433,34 +2515,29 @@ async function handleApproveKickRequest(
   const seatNumber = reqResult.Item.seatNumber as number;
   const memberId = `seat-${String(seatNumber).padStart(2, '0')}`;
 
-  // Reuse the existing kick logic so kicked students get the same
-  // 410 reason='kicked' from verify-session that a direct DELETE
-  // /members/{memberId} would produce.
-  await handleDeleteMember(identity, classroomId, memberId);
-
-  // Delete all requests targeting this seat (including the approved one
-  // and any duplicates the same seat may have accumulated). Otherwise
-  // the teacher would see ghost rows asking to kick a seat that is now
-  // empty.
-  const siblings = await docClient.send(new QueryCommand({
-    TableName: KICK_REQUESTS_TABLE,
-    IndexName: 'classroomId-seatNumber-index',
-    KeyConditionExpression: 'classroomId = :cid AND seatNumber = :sn',
-    ExpressionAttributeValues: { ':cid': classroomId, ':sn': seatNumber },
-    ProjectionExpression: 'requestId',
+  // Someone who sat down after the request was made is not the device it is about: the
+  // seat was freed another way meanwhile, or another waiting device got it first.
+  // Throwing them out would take the seat from a student who has just started (#5375).
+  const occupant = await docClient.send(new GetCommand({
+    TableName: MEMBERSHIPS_TABLE,
+    Key: { classroomId, memberId },
+    ProjectionExpression: 'joinedAt',
   }));
-  if (siblings.Items && siblings.Items.length > 0) {
-    for (let i = 0; i < siblings.Items.length; i += 25) {
-      const batch = siblings.Items.slice(i, i + 25);
-      await docClient.send(new BatchWriteCommand({
-        RequestItems: {
-          [KICK_REQUESTS_TABLE]: batch.map(item => ({
-            DeleteRequest: { Key: { classroomId, requestId: item.requestId as string } },
-          })),
-        },
-      }));
-    }
+  const joinedAt = occupant.Item?.joinedAt;
+  const satDownLater = typeof joinedAt === 'string' && joinedAt > (reqResult.Item.createdAt as string);
+  if (!satDownLater) {
+    // Reuse the existing kick logic so kicked students get the same
+    // 410 reason='kicked' from verify-session that a direct DELETE
+    // /members/{memberId} would produce.
+    await handleDeleteMember(identity, classroomId, memberId, 'seat-request');
   }
+
+  // Only this request: another device waiting for the same number goes on waiting
+  // instead of being told that the teacher declined.
+  await docClient.send(new DeleteCommand({
+    TableName: KICK_REQUESTS_TABLE,
+    Key: { classroomId, requestId },
+  }));
 
   return { statusCode: 204, body: '' };
 }
@@ -2510,6 +2587,7 @@ export async function verifySessionToken(
       (item.kickJoinCode as string) || '',
       (item.kickClassName as string) || '',
       (item.kickSeatNumber as number) || 0,
+      item.kickCause === 'seat-request' ? 'seat-request' : 'teacher',
     );
   }
   return {
@@ -3356,40 +3434,67 @@ async function handleGetGoogleCourseAccess(
   return { statusCode: 200, body: JSON.stringify({ courseId, status, linkedByEmail, linkedByMe }) };
 }
 
-async function handleListGoogleCourses(accessToken: string): Promise<APIGatewayProxyStructuredResultV2> {
-  const data = await callGoogleClassroomAPI(accessToken, 'courses?teacherId=me&courseStates=ACTIVE&pageSize=100') as {
-    courses?: Array<{ id: string; name: string; section?: string }>;
+/** Google の一覧を続きまで読むときの、ページの上限（印が終わらないときに止まるため）。 */
+const GOOGLE_LIST_MAX_PAGES = 10;
+/** 名簿を同時に読むクラスの数。 */
+const GOOGLE_ROSTER_CONCURRENCY = 10;
+
+type GoogleClassroomGet = (path: string) => Promise<unknown>;
+
+/**
+ * Read every page of a Google Classroom list.
+ * Google cuts a page shorter than `pageSize` asks (students: 30 a page even
+ * with pageSize=100), so `nextPageToken` is the only sign that there is more.
+ */
+async function listAllGooglePages<T>(get: GoogleClassroomGet, path: string, key: string): Promise<T[]> {
+  const items: T[] = [];
+  let pageToken = '';
+  for (let pageNumber = 0; pageNumber < GOOGLE_LIST_MAX_PAGES; pageNumber++) {
+    const data = await get(pageToken ? `${path}&pageToken=${encodeURIComponent(pageToken)}` : path) as Record<string, unknown>;
+    items.push(...((data[key] as T[] | undefined) || []));
+    pageToken = typeof data.nextPageToken === 'string' ? data.nextPageToken : '';
+    if (!pageToken) break;
+  }
+  return items;
+}
+
+/** The number of students of a course. Throws when the roster cannot be read. */
+export async function countGoogleStudents(get: GoogleClassroomGet, courseId: string): Promise<number> {
+  return (await listAllGooglePages(get, `courses/${courseId}/students?pageSize=100`, 'students')).length;
+}
+
+/**
+ * The teacher's active courses with their student counts. A course whose roster
+ * cannot be read has the count 0 (the screen then uses its default).
+ */
+export async function listGoogleCourses(get: GoogleClassroomGet): Promise<{
+  courses: Array<{ courseId: string; name: string; section: string | null; studentCount: number; creationTime: string | null }>;
+}> {
+  const found = await listAllGooglePages<{ id: string; name: string; section?: string; creationTime?: string }>(
+    get, 'courses?teacherId=me&courseStates=ACTIVE&pageSize=100', 'courses');
+  const counts: number[] = new Array(found.length).fill(0);
+  let next = 0;
+  const worker = async () => {
+    while (next < found.length) {
+      const index = next++;
+      counts[index] = await countGoogleStudents(get, found[index].id).catch(() => 0);
+    }
   };
-  const courses = data.courses || [];
-
-  // Get student count for each course (in parallel, max 10 at a time)
-  const enriched = await Promise.all(
-    courses.map(async (course) => {
-      try {
-        const students = await callGoogleClassroomAPI(accessToken, `courses/${course.id}/students?pageSize=0`) as {
-          students?: unknown[];
-        };
-        return {
-          courseId: course.id,
-          name: course.name,
-          section: course.section || null,
-          studentCount: students.students?.length || 0,
-        };
-      } catch {
-        return {
-          courseId: course.id,
-          name: course.name,
-          section: course.section || null,
-          studentCount: 0,
-        };
-      }
-    }),
-  );
-
+  await Promise.all(Array.from({ length: Math.min(GOOGLE_ROSTER_CONCURRENCY, found.length) }, worker));
   return {
-    statusCode: 200,
-    body: JSON.stringify({ courses: enriched }),
+    courses: found.map((course, index) => ({
+      courseId: course.id,
+      name: course.name,
+      section: course.section || null,
+      studentCount: counts[index],
+      creationTime: course.creationTime || null,
+    })),
   };
+}
+
+async function handleListGoogleCourses(accessToken: string): Promise<APIGatewayProxyStructuredResultV2> {
+  const result = await listGoogleCourses(path => callGoogleClassroomAPI(accessToken, path));
+  return { statusCode: 200, body: JSON.stringify(result) };
 }
 
 async function handleImportGoogleClassroom(
@@ -3412,15 +3517,12 @@ async function handleImportGoogleClassroom(
   // Fetch student count
   let studentCount = 0;
   try {
-    const students = await callGoogleClassroomAPI(accessToken, `courses/${courseId}/students?pageSize=100`) as {
-      students?: unknown[];
-    };
-    studentCount = students.students?.length || 0;
+    studentCount = await countGoogleStudents(path => callGoogleClassroomAPI(accessToken, path), courseId);
   } catch {
     // If roster access fails, default to 0
   }
   if (studentCount === 0) {
-    studentCount = 35; // default class size
+    studentCount = 40; // default class size
   }
   studentCount = Math.min(studentCount, MAX_STUDENT_COUNT);
 
@@ -4337,9 +4439,12 @@ async function handleSwitchClassroom(
         ttl: ttlWithinClassroom(target, Math.floor(Date.now() / 1000), SESSION_TTL_SECONDS),
         classSeatId,
       },
-      // join と同じ条件に「同じ印の行（自分の前の行）」を足す。
-      ConditionExpression: 'attribute_not_exists(memberId) OR kicked = :kicked OR classSeatId = :csid',
-      ExpressionAttributeValues: { ':kicked': true, ':csid': classSeatId },
+      // join と同じ条件（空席・退室した席・8 時間使われていない席）に「同じ印の行（自分の前の行）」を足す。
+      ConditionExpression: 'attribute_not_exists(memberId) OR kicked = :kicked OR classSeatId = :csid'
+        + ' OR lastActiveAt <= :staleBefore',
+      ExpressionAttributeValues: {
+        ':kicked': true, ':csid': classSeatId, ':staleBefore': seatTakeoverCutoff(Date.parse(now)),
+      },
       ReturnValues: 'ALL_OLD',
     }));
     old = put.Attributes;
@@ -4400,6 +4505,28 @@ async function handleCreateSwitchKickRequest(
   };
 }
 
+/**
+ * The student stopped waiting to move, or chose another assignment (#5375). Only a
+ * request for the student's own seat number can be taken back. Idempotent.
+ */
+async function handleCancelSwitchKickRequest(
+  sessionToken: string, classroomId: string, requestId: string, toClassroomId: unknown,
+): Promise<APIGatewayProxyStructuredResultV2> {
+  const { session, classroom } = await loadStudentClassContext(sessionToken, classroomId);
+  const target = await loadSwitchTarget(classroom, toClassroomId);
+  try {
+    await docClient.send(new DeleteCommand({
+      TableName: KICK_REQUESTS_TABLE,
+      Key: { classroomId: target.classroomId as string, requestId },
+      ConditionExpression: 'attribute_not_exists(requestId) OR seatNumber = :sn',
+      ExpressionAttributeValues: { ':sn': sessionSeatNumber(session.memberId) },
+    }));
+  } catch (err) {
+    if (!(err instanceof Error && err.name === 'ConditionalCheckFailedException')) throw err;
+  }
+  return { statusCode: 204, body: '' };
+}
+
 async function handleGetSwitchKickRequest(
   sessionToken: string, classroomId: string, requestId: string, toClassroomId: unknown,
 ): Promise<APIGatewayProxyStructuredResultV2> {
@@ -4410,7 +4537,7 @@ async function handleGetSwitchKickRequest(
     docClient.send(new GetCommand({
       TableName: MEMBERSHIPS_TABLE,
       Key: { classroomId: targetId, memberId: session.memberId },
-      ProjectionExpression: 'kicked',
+      ProjectionExpression: 'kicked, lastActiveAt',
     })),
     docClient.send(new GetCommand({
       TableName: KICK_REQUESTS_TABLE,
@@ -4425,7 +4552,7 @@ async function handleGetSwitchKickRequest(
   return {
     statusCode: 200,
     body: JSON.stringify({
-      seatFree: !seat.Item || seat.Item.kicked === true,
+      seatFree: !seat.Item || seat.Item.kicked === true || isSeatTakeoverable(seat.Item, Date.now()),
       requestActive,
     }),
   };
@@ -8274,19 +8401,59 @@ async function handleReportSharedAssignment(
 // This API is deliberately read-only for teachers (list + mark-read): the
 // single writer stays on the admin side, so notices cannot be forged from
 // the editor.
+// 全員へのお知らせ（issue #5143）は同じ表の別のパーティションに置く（形は broadcast-lib.ts）。
+
+/** ClassroomNotifications の 1 つのパーティションを、新しい順に全部読む。 */
+const queryNotificationPartition = (partition: string): Promise<Record<string, unknown>[]> =>
+  queryAll({
+    TableName: NOTIFICATIONS_TABLE,
+    KeyConditionExpression: 'teacherSub = :sub',
+    ExpressionAttributeValues: { ':sub': partition },
+    ScanIndexForward: false,
+  });
+
+/** いま出している全員へのお知らせの本体（新しい順）。 */
+async function loadActiveBroadcasts(): Promise<Record<string, unknown>[]> {
+  const now = Date.now();
+  return (await queryNotificationPartition(BROADCAST_PARTITION)).filter(item => isBroadcastActive(item, now));
+}
+
+/** 先生に出す全員へのお知らせ。読めなかったときは null（空の配列は「いま出すものが無い」）。 */
+async function listBroadcastsFor(identity: TeacherIdentity): Promise<TeacherBroadcast[] | null> {
+  try {
+    const [items, marks] = await Promise.all([
+      loadActiveBroadcasts(),
+      queryNotificationPartition(broadcastReadPartition(identity.sub)),
+    ]);
+    const markById = new Map(marks.map(mark => [mark.notificationId, mark]));
+    return items.map(item => toTeacherBroadcast(item, markById.get(item.notificationId)));
+  } catch (err) {
+    // 足した読み取りの失敗で、これまでの受信箱まで読めなくしない（fail-open）。
+    // 画面は結果を覚えるので、「お知らせ無し」と取りちがえて大事なお知らせを消さないよう null で知らせる。
+    console.error('Failed to load broadcasts:', err);
+    return null;
+  }
+}
+
+/** 自分宛ての個別のお知らせ（sub の受信箱と、共同の先生としてメールに届いた分）を新しい順に読む。 */
+async function loadInbox(identity: TeacherIdentity): Promise<Record<string, unknown>[]> {
+  const results = await Promise.all(inboxPartitions(identity.sub, identity.email).map(partition =>
+    docClient.send(new QueryCommand({
+      TableName: NOTIFICATIONS_TABLE,
+      KeyConditionExpression: 'teacherSub = :sub',
+      ExpressionAttributeValues: { ':sub': partition },
+      // notificationId starts with the ISO createdAt → newest first.
+      ScanIndexForward: false,
+      Limit: NOTIFICATION_LIST_LIMIT,
+    }))));
+  return mergeInboxes(results.map(result => result.Items || []), NOTIFICATION_LIST_LIMIT);
+}
 
 async function handleListNotifications(
   identity: TeacherIdentity,
 ): Promise<APIGatewayProxyStructuredResultV2> {
-  const result = await docClient.send(new QueryCommand({
-    TableName: NOTIFICATIONS_TABLE,
-    KeyConditionExpression: 'teacherSub = :sub',
-    ExpressionAttributeValues: { ':sub': identity.sub },
-    // notificationId starts with the ISO createdAt → newest first.
-    ScanIndexForward: false,
-    Limit: NOTIFICATION_LIST_LIMIT,
-  }));
-  const notifications = (result.Items || []).map(item => ({
+  const [inbox, broadcasts] = await Promise.all([loadInbox(identity), listBroadcastsFor(identity)]);
+  const notifications = inbox.map(item => ({
     notificationId: item.notificationId,
     type: item.type || 'admin_message',
     title: item.title,
@@ -8295,8 +8462,9 @@ async function handleListNotifications(
     readAt: item.readAt || null,
     createdAt: item.createdAt,
   }));
+  // unreadCount は受信箱だけの数。broadcasts を知らない古い画面のバッジを変えないため。
   const unreadCount = notifications.filter(n => !n.readAt).length;
-  return { statusCode: 200, body: JSON.stringify({ notifications, unreadCount }) };
+  return { statusCode: 200, body: JSON.stringify({ notifications, unreadCount, broadcasts }) };
 }
 
 async function handleMarkNotificationsRead(
@@ -8313,14 +8481,7 @@ async function handleMarkNotificationsRead(
     // No explicit ids = mark everything currently unread, bounded by the
     // same window the list endpoint shows, so "open panel → clear badge"
     // stays consistent with what the teacher actually saw.
-    const result = await docClient.send(new QueryCommand({
-      TableName: NOTIFICATIONS_TABLE,
-      KeyConditionExpression: 'teacherSub = :sub',
-      ExpressionAttributeValues: { ':sub': identity.sub },
-      ScanIndexForward: false,
-      Limit: NOTIFICATION_LIST_LIMIT,
-    }));
-    ids = (result.Items || [])
+    ids = (await loadInbox(identity))
       .filter(item => !item.readAt)
       .map(item => String(item.notificationId));
   } else if (
@@ -8338,25 +8499,74 @@ async function handleMarkNotificationsRead(
   }
 
   const now = new Date().toISOString();
+  const partitions = inboxPartitions(identity.sub, identity.email);
   let updated = 0;
   for (const notificationId of ids) {
-    try {
-      await docClient.send(new UpdateCommand({
-        TableName: NOTIFICATIONS_TABLE,
-        // The key includes the caller's own teacherSub, so a teacher can
-        // never touch another teacher's rows regardless of the ids sent.
-        Key: { teacherSub: identity.sub, notificationId },
-        UpdateExpression: 'SET readAt = if_not_exists(readAt, :now)',
-        // Never create phantom rows for ids that don't exist (TTL races).
-        ConditionExpression: 'attribute_exists(notificationId)',
-        ExpressionAttributeValues: { ':now': now },
-      }));
-      updated += 1;
-    } catch (err) {
-      if ((err as { name?: string }).name !== 'ConditionalCheckFailedException') throw err;
-    }
+    // 同じお知らせが sub とメールの両方に届いていることがある。両方に付け、1 件と数える。
+    const marked = await Promise.all(partitions.map(async (teacherSub) => {
+      try {
+        await docClient.send(new UpdateCommand({
+          TableName: NOTIFICATIONS_TABLE,
+          // The key is built from the caller's own identity, so a teacher can
+          // never touch another teacher's rows regardless of the ids sent.
+          Key: { teacherSub, notificationId },
+          UpdateExpression: 'SET readAt = if_not_exists(readAt, :now)',
+          // Never create phantom rows for ids that don't exist (TTL races).
+          ConditionExpression: 'attribute_exists(notificationId)',
+          ExpressionAttributeValues: { ':now': now },
+        }));
+        return true;
+      } catch (err) {
+        if ((err as { name?: string }).name !== 'ConditionalCheckFailedException') throw err;
+        return false;
+      }
+    }));
+    if (marked.includes(true)) updated += 1;
   }
   return { statusCode: 200, body: JSON.stringify({ updated }) };
+}
+
+/**
+ * POST /notifications/broadcasts/mark — 全員へのお知らせに、自分の「読んだ」「閉じた」の印を付ける。
+ * 印を付けられるのは、いま出しているお知らせだけ。ほかの id は黙って飛ばす（既読の API と同じ）。
+ */
+async function handleMarkBroadcasts(
+  identity: TeacherIdentity,
+  body: Record<string, unknown>,
+): Promise<APIGatewayProxyStructuredResultV2> {
+  const { notificationIds } = body;
+  if (
+    !Array.isArray(notificationIds) ||
+    notificationIds.length === 0 ||
+    notificationIds.length > NOTIFICATION_LIST_LIMIT ||
+    !notificationIds.every(id => typeof id === 'string' && id.length <= 200)
+  ) {
+    throw new ValidationError(
+      `notificationIds must be a non-empty array of at most ${NOTIFICATION_LIST_LIMIT} strings`,
+    );
+  }
+  // 印は付けるだけで外せない。false を黙って無視すると外れたように見えるので 400 にする。
+  const flags = [body.read, body.dismissed].filter(flag => flag !== undefined);
+  if (flags.length === 0 || flags.some(flag => flag !== true)) {
+    throw new ValidationError('read or dismissed must be true');
+  }
+  const marks = [
+    ...(body.read ? ['readAt = if_not_exists(readAt, :now)'] : []),
+    ...(body.dismissed ? ['dismissedAt = if_not_exists(dismissedAt, :now)'] : []),
+  ];
+
+  const ids = new Set(notificationIds);
+  const targets = (await loadActiveBroadcasts()).filter(item => ids.has(item.notificationId));
+  const now = new Date().toISOString();
+  await Promise.all(targets.map(item => docClient.send(new UpdateCommand({
+    TableName: NOTIFICATIONS_TABLE,
+    // キーは自分の印のパーティションに固定。お知らせの本体にも、ほかの先生の印にも届かない。
+    Key: { teacherSub: broadcastReadPartition(identity.sub), notificationId: item.notificationId },
+    UpdateExpression: `SET ${marks.join(', ')}, #ttl = :ttl`,
+    ExpressionAttributeNames: { '#ttl': 'ttl' },
+    ExpressionAttributeValues: { ':now': now, ':ttl': broadcastMarkTtl(item) },
+  }))));
+  return { statusCode: 200, body: JSON.stringify({ updated: targets.length }) };
 }
 
 // --- Main handler ---
@@ -8423,6 +8633,11 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
       result = await handleGetEvaluationQuota(identity);
 
     // --- Pending kick requests across the teacher's assignments (#1200) ---
+    } else if (method === 'DELETE' && path === '/classrooms/lookup/kick-request') {
+      // The waiting student gives up (#5375). No auth header, as above.
+      const sourceIp = event.requestContext.http.sourceIp || 'unknown';
+      const body = JSON.parse(event.body || '{}');
+      result = await handleCancelKickRequest(sourceIp, body);
     } else if (method === 'GET' && path === '/kick-requests/pending') {
       const token = extractBearerToken(event.headers?.authorization);
       const identity = await verifyTeacherIdToken(token);
@@ -8432,6 +8647,11 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
       const token = extractBearerToken(event.headers?.authorization);
       const identity = await verifyTeacherIdToken(token);
       result = await handleMarkNotificationsRead(identity, body);
+
+    } else if (method === 'POST' && path === '/notifications/broadcasts/mark') {
+      const token = extractBearerToken(event.headers?.authorization);
+      const identity = await verifyTeacherIdToken(token);
+      result = await handleMarkBroadcasts(identity, body);
 
     // --- みんなの課題 (shared assignment library) routes (own root path) ---
     } else if (method === 'POST' && path === '/shared-assignments') {
@@ -8739,6 +8959,16 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
         event.requestContext.http.sourceIp, token, event.pathParameters?.classroomId || '', body,
       );
 
+    } else if (method === 'DELETE' && /^\/classrooms\/[^/]+\/switch\/kick-request\/[^/]+$/.test(path)) {
+      // Student-only (session token): stop waiting to move (#5375).
+      const token = extractBearerToken(event.headers?.authorization);
+      result = await handleCancelSwitchKickRequest(
+        token,
+        event.pathParameters?.classroomId || '',
+        event.pathParameters?.requestId || '',
+        event.queryStringParameters?.toClassroomId,
+      );
+
     } else if (method === 'GET' && /^\/classrooms\/[^/]+\/switch\/kick-request\/[^/]+$/.test(path)) {
       // Student-only (session token): watch that request (#2987).
       const token = extractBearerToken(event.headers?.authorization);
@@ -8823,6 +9053,7 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
           joinCode: err.joinCode,
           className: err.className,
           seatNumber: err.seatNumber,
+          cause: err.cause,
         }),
       };
     }

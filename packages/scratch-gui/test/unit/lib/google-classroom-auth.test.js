@@ -53,6 +53,15 @@ describe('requestClassroomAccessToken', () => {
         delete window.google;
     });
 
+    test('tries the Google scripts again after they failed to load (offline)', async () => {
+        installGis([{ access_token: 'tok-1', expires_in: 3600 }], () => true);
+        const { loadAllGoogleScripts } = require('../../../src/lib/google-script-loader');
+        loadAllGoogleScripts.mockRejectedValueOnce(new Error('offline'));
+        const { requestClassroomAccessToken } = require('../../../src/lib/google-classroom-auth');
+        await expect(requestClassroomAccessToken()).rejects.toThrow('offline');
+        await expect(requestClassroomAccessToken()).resolves.toBe('tok-1');
+    });
+
     test('resolves with the token when every scope is granted', async () => {
         const { requests } = installGis([{ access_token: 'tok-1', expires_in: 3600 }], () => true);
         const { requestClassroomAccessToken } = require('../../../src/lib/google-classroom-auth');
@@ -186,6 +195,43 @@ describe('requestClassroomAccessToken (token client options)', () => {
         await expect(requestClassroomAccessToken()).rejects.toMatchObject({
             googleAuthError: 'admin_policy_enforced',
         });
+    });
+});
+
+describe('chooseClassroomAccountNextTime (#5444)', () => {
+    beforeEach(() => {
+        jest.resetModules();
+        process.env.GOOGLE_CLIENT_ID = 'test-client-id.apps.googleusercontent.com';
+    });
+
+    afterEach(() => {
+        delete window.google;
+    });
+
+    const token = (accessToken) => ({ access_token: accessToken, expires_in: 3600 });
+
+    test('forgets the permission, and lets the teacher choose the account once', async () => {
+        const { requests } = installGis([token('home'), token('school'), token('later')], () => true);
+        const authLib = require('../../../src/lib/google-classroom-auth');
+        await authLib.requestClassroomAccessToken();
+        authLib.chooseClassroomAccountNextTime();
+        expect(authLib.getCachedClassroomAccessToken()).toBeNull();
+        await expect(authLib.requestClassroomAccessToken()).resolves.toBe('school');
+        // The account is chosen now: the permission is used again, and nothing is asked.
+        await expect(authLib.requestClassroomAccessToken()).resolves.toBe('school');
+        // Forgotten for another reason (it ran out): back to the usual request.
+        authLib.clearClassroomAccessToken();
+        await authLib.requestClassroomAccessToken();
+        expect(requests.map(({ prompt }) => prompt)).toEqual(['', 'select_account', '']);
+    });
+
+    test('asks for the account again after the window was closed without choosing', async () => {
+        const { requests } = installGis([{ error: 'access_denied' }, token('school')], () => true);
+        const authLib = require('../../../src/lib/google-classroom-auth');
+        authLib.chooseClassroomAccountNextTime();
+        await expect(authLib.requestClassroomAccessToken()).rejects.toThrow();
+        await expect(authLib.requestClassroomAccessToken()).resolves.toBe('school');
+        expect(requests.map(({ prompt }) => prompt)).toEqual(['select_account', 'select_account']);
     });
 });
 

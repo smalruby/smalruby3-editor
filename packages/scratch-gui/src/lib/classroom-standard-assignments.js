@@ -319,7 +319,8 @@ export const standardMarkNumbers = (classrooms, index) => {
  * このクラスで、標準課題のどの時間から課題を作ったか（#3432）。`standardSource.id` を目録で引き
  * （`moved` もたどる）、目録の時間の id ごとに数える。目録に無い id は数えない。
  * 数えるのは渡した課題（授業の一覧に見えている課題。アーカイブしたものは渡さない）。
- * @param {?Array<object>} classrooms - 課題（`standardSource`）
+ * 途中で切れて中身が空のまま残った課題は、まだ作れていないので数えない（作るときに中身を入れる・#5416）。
+ * @param {?Array<object>} classrooms - 課題（`standardSource`・`hasAssignment`・`hasLesson`）
  * @param {?object} index - index.json
  * @returns {{[timeId: string]: number}} 時間の id → 作った数
  */
@@ -328,7 +329,7 @@ export const standardCreatedCounts = (classrooms, index) => {
     for (const classroom of classrooms || []) {
         const source = classroom && classroom.standardSource;
         const found = source && typeof source.id === 'string' ? findStandardTime(index, source.id) : null;
-        if (!found) continue;
+        if (!found || (classroom.hasAssignment === false && !classroom.hasLesson)) continue;
         counts[found.time.id] = (counts[found.time.id] || 0) + 1;
     }
     return counts;

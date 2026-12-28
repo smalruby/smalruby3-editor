@@ -64,6 +64,21 @@ jest.mock('../../../src/components/google-drive-save-dialog/google-drive-save-di
         ) : null,
 }));
 
+// ドロワーを包む保存の HOC は、渡した指定だけを見る（自動保存の動きは google-drive-saver-hoc.test.jsx）。
+// import のときに呼ばれるので、記録の入れ物は factory の中に作る。
+jest.mock('../../../src/containers/google-drive-saver-hoc.jsx', () => {
+    const receivedOptions = [];
+    return {
+        __esModule: true,
+        receivedOptions,
+        default: (Component, options) => {
+            receivedOptions.push(options);
+            return Component;
+        },
+    };
+});
+const { receivedOptions: saverOptions } = jest.requireMock('../../../src/containers/google-drive-saver-hoc.jsx');
+
 const fakeIntl = {
     locale: 'en',
     formatMessage: (descriptor) => descriptor.defaultMessage,
@@ -92,10 +107,14 @@ const baseProps = () => ({
     onOpenWelcomeModal: jest.fn(),
     onOpenLessonsLibrary: jest.fn(),
     onReportBug: jest.fn(),
+    onShowGoogleDriveSavingAlert: jest.fn(),
+    onShowGoogleDriveSavedAlert: jest.fn(),
+    onCloseGoogleDriveSavingAlert: jest.fn(),
     handyFeatures: false,
     handyFeaturesLocked: false,
     onToggleHandyFeatures: jest.fn(),
     onResetDisplay: jest.fn(),
+    onOpenResetAll: jest.fn(),
     intl: fakeIntl,
 });
 
@@ -110,6 +129,11 @@ const renderWithIntl = (props) => {
         props: merged,
     };
 };
+
+// #3827: スマホの画面の自動保存は、隠れた MenuBar ではなくドロワーが受け持つ
+test('takes the Google Drive auto-save of the mobile screen', () => {
+    expect(saverOptions).toEqual([{ forMobileGui: true }]);
+});
 
 describe('MobileDrawer', () => {
     beforeEach(() => {
@@ -148,6 +172,14 @@ describe('MobileDrawer', () => {
         fireEvent.click(getByTestId('mobile-drawer-new'));
         expect(props.onClickNew).toHaveBeenCalledTimes(1);
         expect(props.onClose).toHaveBeenCalledTimes(1);
+    });
+
+    test('takes the closed drawer, which is only out of the screen, out of the order of Tab', () => {
+        const closed = renderWithIntl({ open: false });
+        expect(closed.getByTestId('mobile-drawer')).toHaveAttribute('inert');
+        closed.unmount();
+        const opened = renderWithIntl({ open: true });
+        expect(opened.getByTestId('mobile-drawer')).not.toHaveAttribute('inert');
     });
 
     describe('File > Open from accordion', () => {
@@ -439,13 +471,41 @@ describe('MobileDrawer', () => {
             const openSettings = (props) => {
                 const r = renderWithIntl(props);
                 fireEvent.click(r.getByTestId('mobile-drawer-toggle-settings'));
+                fireEvent.click(r.getByTestId('mobile-drawer-toggle-settings-reset'));
                 return r;
             };
 
             test('are inside settings, not before it is opened', () => {
                 const { queryByTestId } = renderWithIntl();
                 expect(queryByTestId('mobile-drawer-handy-features')).toBeNull();
+                expect(queryByTestId('mobile-drawer-toggle-settings-reset')).toBeNull();
+            });
+
+            test('keeps the two resets folded in one item until it is opened', () => {
+                const { getByTestId, queryByTestId } = renderWithIntl();
+                fireEvent.click(getByTestId('mobile-drawer-toggle-settings'));
                 expect(queryByTestId('mobile-drawer-reset-display')).toBeNull();
+                expect(queryByTestId('mobile-drawer-reset-all')).toBeNull();
+                fireEvent.click(getByTestId('mobile-drawer-toggle-settings-reset'));
+                expect(getByTestId('mobile-drawer-reset-display')).toBeInTheDocument();
+                expect(getByTestId('mobile-drawer-reset-all')).toBeInTheDocument();
+            });
+
+            test('closes the drawer and opens the dialog that asks before resetting everything', () => {
+                const { getByTestId, props } = openSettings();
+                fireEvent.click(getByTestId('mobile-drawer-reset-all'));
+                expect(props.onClose).toHaveBeenCalledTimes(1);
+                expect(props.onOpenResetAll).toHaveBeenCalledTimes(1);
+            });
+
+            test('greys out resetting everything while the backpack has something in it', () => {
+                const { getByTestId, props } = openSettings({ handyFeatures: true, handyFeaturesLocked: true });
+                const item = getByTestId('mobile-drawer-reset-all');
+                expect(item).toHaveAttribute('aria-disabled', 'true');
+                expect(item).toHaveAttribute('title', 'You cannot reset while the backpack has something in it.');
+                fireEvent.click(item);
+                expect(props.onOpenResetAll).not.toHaveBeenCalled();
+                expect(props.onClose).not.toHaveBeenCalled();
             });
 
             test('turns the handy features on and closes the drawer', () => {
@@ -514,10 +574,7 @@ describe('MobileDrawer', () => {
                     const { getByTestId, props } = openSettings({ handyFeatures: true, handyFeaturesLocked: true });
                     const item = getByTestId('mobile-drawer-reset-display');
                     expect(item).toHaveAttribute('aria-disabled', 'true');
-                    expect(item).toHaveAttribute(
-                        'title',
-                        'You cannot put the look back while the backpack has something in it.',
-                    );
+                    expect(item).toHaveAttribute('title', 'You cannot reset while the backpack has something in it.');
                     fireEvent.click(item);
                     expect(ask).not.toHaveBeenCalled();
                     expect(props.onResetDisplay).not.toHaveBeenCalled();
@@ -564,7 +621,7 @@ describe('MobileDrawer', () => {
             expect(ids).toEqual([
                 'toggle-settings-language',
                 'handy-features',
-                'reset-display',
+                'toggle-settings-reset',
                 'toggle-settings-ruby',
                 'classroom-management',
             ]);
@@ -598,5 +655,66 @@ describe('MobileDrawer', () => {
         isClassroomConfigured.mockReturnValue(false);
         const { queryByTestId } = renderWithIntl();
         expect(queryByTestId('classroom-menu-submit')).toBeNull();
+    });
+
+    // #3766: スマホにはメニューバーの「保存中…」「保存しました」が無いので、アラートで知らせる
+    describe('Google Drive save notices', () => {
+        const renderStatuses = (statuses) => {
+            const props = { ...baseProps(), googleDriveSaveStatus: 'idle', googleDriveSaveDirectStatus: 'idle' };
+            const draw = (next) => (
+                <IntlProvider locale="en" messages={{}}>
+                    <MobileDrawerComponent {...props} {...next} />
+                </IntlProvider>
+            );
+            const result = render(draw(statuses));
+            return { props, update: (next) => result.rerender(draw(next)), unmount: result.unmount };
+        };
+
+        test('closes the "saving" notice when the drawer goes away while saving', () => {
+            const { props, update, unmount } = renderStatuses({});
+            update({ googleDriveSaveStatus: 'saving' });
+            unmount();
+            expect(props.onCloseGoogleDriveSavingAlert).toHaveBeenCalledTimes(1);
+        });
+
+        test('does not touch the alerts when the drawer goes away while idle', () => {
+            const { props, unmount } = renderStatuses({});
+            unmount();
+            expect(props.onCloseGoogleDriveSavingAlert).not.toHaveBeenCalled();
+        });
+
+        test('shows nothing while idle', () => {
+            const { props } = renderStatuses({});
+            expect(props.onShowGoogleDriveSavingAlert).not.toHaveBeenCalled();
+            expect(props.onShowGoogleDriveSavedAlert).not.toHaveBeenCalled();
+            expect(props.onCloseGoogleDriveSavingAlert).not.toHaveBeenCalled();
+        });
+
+        test('shows "saving" then "saved" while saving a copy', () => {
+            const { props, update } = renderStatuses({});
+            update({ googleDriveSaveStatus: 'saving' });
+            expect(props.onShowGoogleDriveSavingAlert).toHaveBeenCalledTimes(1);
+            update({ googleDriveSaveStatus: 'saved' });
+            expect(props.onShowGoogleDriveSavedAlert).toHaveBeenCalledTimes(1);
+            update({ googleDriveSaveStatus: 'idle' });
+            expect(props.onCloseGoogleDriveSavingAlert).not.toHaveBeenCalled();
+            expect(props.onShowGoogleDriveSavingAlert).toHaveBeenCalledTimes(1);
+        });
+
+        test('shows "saving" then "saved" for "Save" (save directly)', () => {
+            const { props, update } = renderStatuses({});
+            update({ googleDriveSaveDirectStatus: 'saving' });
+            expect(props.onShowGoogleDriveSavingAlert).toHaveBeenCalledTimes(1);
+            update({ googleDriveSaveDirectStatus: 'saved' });
+            expect(props.onShowGoogleDriveSavedAlert).toHaveBeenCalledTimes(1);
+        });
+
+        test('closes the "saving" notice when the save fails', () => {
+            const { props, update } = renderStatuses({});
+            update({ googleDriveSaveDirectStatus: 'saving' });
+            update({ googleDriveSaveDirectStatus: 'auth_error' });
+            expect(props.onCloseGoogleDriveSavingAlert).toHaveBeenCalledTimes(1);
+            expect(props.onShowGoogleDriveSavedAlert).not.toHaveBeenCalled();
+        });
     });
 });

@@ -20,6 +20,7 @@ const mockApi = {
     listClassAssignments: jest.fn(),
     switchClassroom: jest.fn(),
     createSwitchKickRequest: jest.fn(),
+    cancelSwitchKickRequest: jest.fn(() => Promise.resolve(null)),
     getSwitchKickRequest: jest.fn(),
 };
 jest.mock('../../../src/lib/classroom-api.js', () => ({
@@ -50,6 +51,10 @@ jest.mock('../../../src/lib/ruby-to-blocks-converter-hoc.jsx', () => ({
 jest.mock('../../../src/lib/url-params.js', () => ({
     getUrlParams: () => ({}),
     clearClasscode: () => {},
+}));
+let mockUnchangedSinceSubmit = false;
+jest.mock('../../../src/lib/classroom-unsent-changes.js', () => ({
+    isUnchangedSinceSubmit: (_vm, mark) => !!mark && mockUnchangedSinceSubmit,
 }));
 jest.mock('../../../src/lib/analytics', () => ({ __esModule: true, default: { event: () => {} } }));
 jest.mock('../../../src/lib/lessons/open-lessons-library.js', () => ({ openAssignmentLessonsLibrary: () => {} }));
@@ -121,6 +126,7 @@ describe('ClassroomModal class assignments (EPIC #2704)', () => {
     beforeEach(() => {
         mockProps = null;
         Object.values(mockApi).forEach((fn) => fn.mockReset());
+        mockApi.cancelSwitchKickRequest.mockResolvedValue(null);
         mockStartSubmit.mockReset();
         mockHandleJoined.mockReset();
         mockHandleJoined.mockResolvedValue('student-joined');
@@ -261,6 +267,42 @@ describe('ClassroomModal class assignments (EPIC #2704)', () => {
             });
         },
     );
+
+    describe('the work submitted and the changes since then (#5301)', () => {
+        const submitted = {
+            ...session,
+            submissionStatus: 'submitted',
+            submittedWorkMark: { generation: 1, changeCount: 2 },
+        };
+        afterEach(() => {
+            mockUnchangedSinceSubmit = false;
+        });
+
+        test('moves without asking when nothing changed since submitting, although it is not saved', async () => {
+            mockUnchangedSinceSubmit = true;
+            mockApi.switchClassroom.mockResolvedValue({
+                classroomId: 'a2',
+                className: '6年1組',
+                assignmentName: 'めいろ',
+                seatNumber: 3,
+                memberId: 'seat-03',
+                sessionToken: 'tok2',
+            });
+            renderModal({ projectChanged: true, classroom: submitted });
+            await act(async () => {
+                await mockProps.onSelectClassAssignment(target);
+            });
+            expect(mockProps.switchConfirm).toBeNull();
+            expect(mockApi.switchClassroom).toHaveBeenCalledWith('tok1', 'a1', 'a2');
+        });
+
+        test('asks when the work changed after submitting', () => {
+            renderModal({ projectChanged: true, classroom: submitted });
+            act(() => mockProps.onSelectClassAssignment(target));
+            expect(mockApi.switchClassroom).not.toHaveBeenCalled();
+            expect(mockProps.switchConfirm).toMatchObject({ fromSubmitted: true });
+        });
+    });
 
     describe('the current assignment is past its storage period (#3877)', () => {
         const expiredList = { ...list, currentExpired: true, assignments: [list.assignments[1]] };
@@ -479,7 +521,7 @@ describe('ClassroomModal class assignments (EPIC #2704)', () => {
         expect(mockProps.switchKickPending).toBeNull();
     });
 
-    test('a taken seat opens the kick request and keeps it with the assignment to move to', async () => {
+    test('a taken seat asks the teacher at once and keeps the request with the assignment to move to', async () => {
         const conflict = Object.assign(new Error('taken'), {
             status: 409,
             body: { reason: 'seat-taken', seatNumber: 3 },
@@ -490,13 +532,53 @@ describe('ClassroomModal class assignments (EPIC #2704)', () => {
         await act(async () => {
             await mockProps.onSelectClassAssignment(target);
         });
-        expect(mockProps.switchKickDialog).toEqual({ seatNumber: 3, to: target });
-        await act(async () => {
-            await mockProps.onConfirmSwitchKick('わたしの番号です');
-        });
-        expect(mockApi.createSwitchKickRequest).toHaveBeenCalledWith('tok1', 'a1', 'a2', 'わたしの番号です');
+        expect(mockApi.createSwitchKickRequest).toHaveBeenCalledWith('tok1', 'a1', 'a2', null);
         expect(loadPendingKickRequest()).toMatchObject({ requestId: 'r1', toClassroomId: 'a2', seatNumber: 3 });
         expect(mockProps.switchKickPending).toMatchObject({ toName: 'めいろ' });
+    });
+
+    describe('while waiting to move (#5374)', () => {
+        const other = { classroomId: 'a3', name: 'ピンポン' };
+        const wait = async () => {
+            mockApi.switchClassroom.mockRejectedValue(
+                Object.assign(new Error('taken'), { status: 409, body: { seatNumber: 3 } }),
+            );
+            mockApi.createSwitchKickRequest.mockReset();
+            mockApi.createSwitchKickRequest.mockResolvedValueOnce({ requestId: 'r1' });
+            mockApi.cancelSwitchKickRequest.mockReset();
+            mockApi.cancelSwitchKickRequest.mockResolvedValue(null);
+            renderModal();
+            await act(async () => {
+                await mockProps.onSelectClassAssignment(target);
+            });
+        };
+
+        test('pressing the same assignment again does not tell the teacher twice', async () => {
+            await wait();
+            await act(async () => {
+                await mockProps.onSelectClassAssignment(target);
+            });
+            expect(mockApi.createSwitchKickRequest).toHaveBeenCalledTimes(1);
+            expect(mockProps.switchKickPending).toMatchObject({ requestId: 'r1' });
+        });
+
+        test('choosing another assignment takes the first request back', async () => {
+            await wait();
+            mockApi.createSwitchKickRequest.mockResolvedValueOnce({ requestId: 'r2' });
+            await act(async () => {
+                await mockProps.onSelectClassAssignment(other);
+            });
+            expect(mockApi.cancelSwitchKickRequest).toHaveBeenCalledWith('tok1', 'a1', 'r1', 'a2');
+            expect(mockProps.switchKickPending).toMatchObject({ requestId: 'r2', toClassroomId: 'a3' });
+        });
+
+        test('stopping takes the request back and stays on the current assignment', async () => {
+            await wait();
+            act(() => mockProps.onStopSwitchWaiting());
+            expect(mockApi.cancelSwitchKickRequest).toHaveBeenCalledWith('tok1', 'a1', 'r1', 'a2');
+            expect(mockProps.switchKickPending).toBeNull();
+            expect(loadPendingKickRequest()).toBeNull();
+        });
     });
 
     test('no seat for the number on the assignment to move to: stays with a notice', async () => {
@@ -513,12 +595,13 @@ describe('ClassroomModal class assignments (EPIC #2704)', () => {
             [
                 'a taken seat',
                 { status: 409, body: { seatNumber: 3 } },
-                (p) => expect(p.switchKickDialog).toBeTruthy(),
+                (p) => expect(p.switchKickPending).toMatchObject({ requestId: 'r1', seatNumber: 3 }),
             ],
             ['no seat for the number', { status: 400 }, (p) => expect(p.classAssignmentsNotice).toMatch(/03/)],
             ['an error', { status: 500 }, (p) => expect(p.error).toBeTruthy()],
         ])('%s', async (_name, fields, check) => {
             mockApi.switchClassroom.mockRejectedValue(Object.assign(new Error('no'), fields));
+            mockApi.createSwitchKickRequest.mockResolvedValue({ requestId: 'r1' });
             renderModal();
             await act(async () => {});
             expect(mockProps.phase).toBe('student-status');
