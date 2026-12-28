@@ -283,7 +283,7 @@ function draftReleasePageData(p) {
     }));
     const round = check ? check.round : null;
     const points = check ? check.points.map((pt) => ({ id: pt.id, title: pt.title, ...splitPointBody(pt.body) })) : [];
-    for (const pt of points) if (!pt.needsReal && NEEDS_REAL_TITLE_RE.test(pt.title)) pt.needsReal = '本物のアカウントや実機';
+    for (const pt of points) if (!pt.needsReal && NEEDS_REAL_TITLE_RE.test(pt.title)) pt.needsReal = '本物のアカウント';
     // 引き継げるのは、人間の回で、それより前の人間の回の OK だけ（AI の回は全部を確かめ直す・#3888）
     for (const pt of points) {
         if (!isValidCarryOver(pt.carriedFrom, round, view.aiEndRound, view.aiStartRound)) { pt.carriedFrom = null; pt.resolved = false; }

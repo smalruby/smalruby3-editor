@@ -50,8 +50,11 @@ PR の base が `topic/...`（Issue 本文の `autopilot-base:`）のとき、da
 書いたら、下の「人間に選んでほしいことがあるとき」の `consult-check --result` で確かめてから結果を置く。
 
 このフェーズでは: DoD を満たしたら `nextStatus:"Review"`・`hitl:false` で返す（daemon が CI とコンフリクトを
-見て topic へ自動マージする）。headful でしか確かめられないもの（音など）は 🙋 にせず、`decisions` に
-`{"kind":"ai-decision","title":"headful の確認が要る: <何を>","recommendation":"EPIC の確認でまとめて見る"}` を書く。
+見て topic へ自動マージする）。headful でしか確かめられないもの（音・カメラなど）は、AI で確かめられる所まで確かめてから、
+残るものだけを `decisions` に書く（🙋 にしない）:
+`{"kind":"ai-decision","title":"headful の確認が要る: <何を>","recommendation":"EPIC の確認でまとめて見る"}`。
+**iPad・スマホの実機での確認は、人間に頼まない**ので、ここに書かない。画面の大きさとタッチを替えたブラウザで確かめる
+（`.claude/rules/working-practices.md`）。
 題の頭「headful の確認が要る」は変えない（確認ページは ai-decision を出さないが、この頭のものだけは残す・`release-page.js` の
 `isHiddenAiDecision`）。
 DoD を満たせないときは `nextStatus:"In Progress"`・`nextAiStatus:"Addressing Comments"`・`hitl:false` で直しに回す。
@@ -294,7 +297,7 @@ echo AUTOPILOT_HITL
   人間が選ぶと、daemon が本文に `autopilot-recheck:` の日と `autopilot-recheck-what:` を書き、Status を Icebox にし、🙋 を外す。
   その日から AI が確かめ直し、進められれば戻す（PR が開いているので Sprint Backlog ではなく Blocked に戻し、address-review が PR の続きから始める・#4313）。`what` は**読むだけの操作で確かめられる**条件にする
   （例: 「tap 22 以上がリリースから 3 日以上たって npm に出ているか」）。`days` は 1〜90。待たずに進める案も選択肢に並べる。
-- **頼む前に、AI のおすすめで進められる部分は先に進める**（#3821）。人間にしかできない短い操作（コンソールの設定・ログイン・実機・
+- **頼む前に、AI のおすすめで進められる部分は先に進める**（#3821）。人間にしかできない短い操作（コンソールの設定・ログイン・
   権限の付与）や、セッションの AI と一緒に片づけるほうが早いこと（調べもの・人間のログインを借りた確認・方針の相談）が残るときは、
   質問ではなく**頼み**で返す: `"hitlKind":"assist"` と `"assist":{"kind":"human"|"session"|"host","what":"<何を頼むか 1 行>",
   "steps":["<してほしいこと>"],"verify":"<確かめ方>","doneSay":"<済んだら何をするか>","estimateMin":<分>,
