@@ -74,8 +74,8 @@ const useTeacherGroups = ({
     // (and the assignment views) to a single class, Google Classroom style.
     const [selectedGroup, setSelectedGroup] = useState(null);
     const migratedForToken = useRef(null);
-    // The token whose class list request has settled (success or failure). A failure is told by token, not by
-    // login: when the token has expired, the list is read again with the renewed one.
+    // The login and the token whose class list request has settled (success or failure). The token: when it has
+    // expired, the list is read again with the renewed one. The login: the teacher may come back with the same token.
     // An empty `groups` is ambiguous — "not loaded yet" vs "no classes" — and
     // the menu bar's「いまの課題を開く」waits on the former only (#1199).
     const [groupsLoadedFor, setGroupsLoadedFor] = useState(null);
@@ -111,8 +111,7 @@ const useTeacherGroups = ({
             log.error('Failed to load groups:', err);
             return [];
         } finally {
-            // The login is asked for too: the teacher may be back with the same token, whose list is still on its way.
-            if (isCurrentLogin(login) && isCurrentToken(idToken)) setGroupsLoadedFor(idToken);
+            if (isCurrentLogin(login) && isCurrentToken(idToken)) setGroupsLoadedFor({ login, idToken });
         }
     }, [idToken, login, isCurrentLogin, isCurrentToken, handleTeacher401]);
 
@@ -520,9 +519,11 @@ const useTeacherGroups = ({
         ],
     );
 
+    const groupsSettled = !!groupsLoadedFor && groupsLoadedFor.login === login && groupsLoadedFor.idToken === idToken;
+
     return {
         groups,
-        groupsLoaded: !!idToken && (groupsLoadedFor === idToken || groupsKnownFor === login),
+        groupsLoaded: !!idToken && (groupsSettled || groupsKnownFor === login),
         groupsKnown: !!idToken && groupsKnownFor === login,
         loadGroups,
         resetGroups,

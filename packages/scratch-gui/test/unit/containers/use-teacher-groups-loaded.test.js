@@ -98,4 +98,22 @@ describe('useTeacherGroups groupsLoaded (#1199)', () => {
         rerender({ ...baseProps, idToken: 'tok-b' });
         expect(result.current.groupsLoaded).toBe(false);
     });
+
+    test('waits again after a login with the same token, when the login had expired without a list', async () => {
+        mockListGroups.mockRejectedValue(Object.assign(new Error('x'), { status: 401 }));
+        const { result, rerender } = renderGroups('tok');
+        await waitFor(() => expect(result.current.groupsLoaded).toBe(true));
+        // An expired login keeps what is on the screen: nothing is reset, unlike a logout.
+        rerender({ ...baseProps, idToken: null });
+        let answer;
+        mockListGroups.mockReturnValue(
+            new Promise((resolve) => {
+                answer = resolve;
+            }),
+        );
+        rerender({ ...baseProps, idToken: 'tok' });
+        expect(result.current.groupsLoaded).toBe(false);
+        await act(async () => answer({ groups: [{ groupId: 'g1', schemaVersion: 2 }] }));
+        expect(result.current.groupsLoaded).toBe(true);
+    });
 });

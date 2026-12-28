@@ -119,6 +119,26 @@ describe('useTeacherClassrooms — classroomsLoaded (#3572)', () => {
         },
     );
 
+    test('waits again after a login with the same token, when the login had expired without a list', async () => {
+        mockListClassrooms.mockRejectedValue(Object.assign(new Error('x'), { status: 401 }));
+        const d = deps();
+        const hook = renderHook((props) => useTeacherClassrooms(props), { initialProps: d });
+        await act(async () => {});
+        expect(hook.result.current.classroomsLoaded).toBe(true);
+        // An expired login keeps what is on the screen: nothing is reset, unlike a logout.
+        hook.rerender({ ...d, idToken: null });
+        let answer;
+        mockListClassrooms.mockReturnValue(
+            new Promise((resolve) => {
+                answer = resolve;
+            }),
+        );
+        hook.rerender(d);
+        expect(hook.result.current.classroomsLoaded).toBe(false);
+        await act(async () => answer({ classrooms: [{ classroomId: 'c1', groupId: 'g1' }] }));
+        expect(hook.result.current.classroomsLoaded).toBe(true);
+    });
+
     test('is false without a login', () => {
         const d = deps({ idToken: null });
         const hook = renderHook(() => useTeacherClassrooms(d));
