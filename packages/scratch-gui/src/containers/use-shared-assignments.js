@@ -33,6 +33,13 @@ const useSharedAssignments = ({
     setIsLoading,
 }) => {
     const { login, isCurrentLogin } = useTeacherLogin(idToken);
+    // The screens below belong to the class they were opened in (#5447). An answer asked for in
+    // one visit to a class must not change the screens opened after leaving it.
+    const visitRef = useRef(0);
+    const followVisit = useCallback(() => {
+        const visit = visitRef.current;
+        return () => isCurrentLogin(login) && visit === visitRef.current;
+    }, [login, isCurrentLogin]);
     // 共有導線はボード（課題一覧）の各行から開く（#1109）。shareTarget が
     // その課題（classroom）で、これが立っている間だけ共有設定ステップを出す。
     // lastShared に発行結果（限定公開なら合言葉）を保持してステップ内で確認する。
@@ -114,11 +121,12 @@ const useSharedAssignments = ({
 
     const handleShareAssignment = useCallback(
         async (payload) => {
+            const isSameVisit = followVisit();
             clearError();
             setIsLoading(true);
             try {
                 const shared = await classroomAPI.shareAssignment(idToken, payload);
-                if (!isCurrentLogin(login)) return;
+                if (!isSameVisit()) return;
                 // ステップに留まり、結果（限定公開なら合言葉）を確認させる。
                 setLastShared(shared);
             } catch (err) {
@@ -131,7 +139,7 @@ const useSharedAssignments = ({
                 setIsLoading(false);
             }
         },
-        [idToken, login, isCurrentLogin, clearError, showError, handleTeacher401, intl, setIsLoading],
+        [idToken, followVisit, clearError, showError, handleTeacher401, intl, setIsLoading],
     );
 
     // --- 合言葉で取り込み（#1109・受け取る側） ---
@@ -152,29 +160,31 @@ const useSharedAssignments = ({
     /** Preview a limited-published item by 合言葉 (sharedId は返らない). */
     const handleLookupPasscode = useCallback(
         async (passcode) => {
+            const isSameVisit = followVisit();
             setPasscodeError(null);
             setPasscodeLookup(null);
             setIsLoading(true);
             try {
                 const found = await classroomAPI.lookupSharedByPasscode(idToken, passcode);
-                if (isCurrentLogin(login)) setPasscodeLookup(found);
+                if (isSameVisit()) setPasscodeLookup(found);
             } catch (err) {
                 if (!isCurrentLogin(login)) return;
                 if (err.status === 401) {
                     await handleTeacher401();
-                } else {
+                } else if (isSameVisit()) {
                     setPasscodeError(translateError(intl, err));
                 }
             } finally {
                 setIsLoading(false);
             }
         },
-        [idToken, login, isCurrentLogin, handleTeacher401, intl, setIsLoading],
+        [idToken, login, isCurrentLogin, followVisit, handleTeacher401, intl, setIsLoading],
     );
 
     /** Import a limited item by 合言葉 into the given class (組). */
     const handleImportByPasscode = useCallback(
         async (passcode, groupId) => {
+            const isSameVisit = followVisit();
             setPasscodeError(null);
             setIsLoading(true);
             try {
@@ -184,7 +194,7 @@ const useSharedAssignments = ({
                 if (loadClassrooms) {
                     await loadClassrooms();
                 }
-                if (!isCurrentLogin(login)) return;
+                if (!isSameVisit()) return;
                 setLastImported(created);
                 // One result toast at a time: the new one replaces the old (#3011).
                 setBroadenDone(false);
@@ -195,14 +205,27 @@ const useSharedAssignments = ({
                 if (!isCurrentLogin(login)) return;
                 if (err.status === 401) {
                     await handleTeacher401();
-                } else {
+                } else if (isSameVisit()) {
                     setPasscodeError(translateError(intl, err));
+                } else {
+                    // The step is closed: say it where the teacher is now.
+                    showError(translateError(intl, err));
                 }
             } finally {
                 setIsLoading(false);
             }
         },
-        [idToken, login, isCurrentLogin, loadClassrooms, handleTeacher401, intl, setIsLoading],
+        [
+            idToken,
+            login,
+            isCurrentLogin,
+            followVisit,
+            loadClassrooms,
+            showError,
+            handleTeacher401,
+            intl,
+            setIsLoading,
+        ],
     );
 
     // --- Catalog (S3) ---
@@ -310,13 +333,14 @@ const useSharedAssignments = ({
 
     const handleOpenSharedDetail = useCallback(
         async (sharedId) => {
+            const isSameVisit = followVisit();
             clearError();
             setCatalogLoading(true);
             setReportSent(false);
             setReportError(null);
             try {
                 const detail = await classroomAPI.getSharedAssignment(idToken, sharedId);
-                if (isCurrentLogin(login)) setSharedDetail(detail);
+                if (isSameVisit()) setSharedDetail(detail);
             } catch (err) {
                 if (!isCurrentLogin(login)) return;
                 if (err.status === 401) {
@@ -328,7 +352,7 @@ const useSharedAssignments = ({
                 setCatalogLoading(false);
             }
         },
-        [idToken, login, isCurrentLogin, clearError, showError, handleTeacher401, intl],
+        [idToken, login, isCurrentLogin, followVisit, clearError, showError, handleTeacher401, intl],
     );
 
     const handleCloseSharedDetail = useCallback(() => {
@@ -338,6 +362,7 @@ const useSharedAssignments = ({
 
     const handleImportShared = useCallback(
         async (sharedId, groupId) => {
+            const isSameVisit = followVisit();
             clearError();
             setIsLoading(true);
             try {
@@ -347,7 +372,7 @@ const useSharedAssignments = ({
                 if (loadClassrooms) {
                     await loadClassrooms();
                 }
-                if (!isCurrentLogin(login)) return;
+                if (!isSameVisit()) return;
                 setLastImported(created);
                 // One result toast at a time: the new one replaces the old (#3011).
                 setBroadenDone(false);
@@ -364,7 +389,7 @@ const useSharedAssignments = ({
                 setIsLoading(false);
             }
         },
-        [idToken, login, isCurrentLogin, clearError, loadClassrooms, showError, handleTeacher401, intl, setIsLoading],
+        [idToken, followVisit, clearError, loadClassrooms, showError, handleTeacher401, intl, setIsLoading],
     );
 
     /**
@@ -377,6 +402,7 @@ const useSharedAssignments = ({
      */
     const handleSetSharedStatus = useCallback(
         async (sharedId, status, title) => {
+            const isSameVisit = followVisit();
             clearError();
             setCatalogLoading(true);
             try {
@@ -385,7 +411,7 @@ const useSharedAssignments = ({
                 } else {
                     await classroomAPI.updateSharedAssignment(idToken, sharedId, { status });
                 }
-                if (!isCurrentLogin(login)) return;
+                if (!isSameVisit()) return;
                 setSharedDetail(null);
                 setLastImported(null);
                 setBroadenDone(false);
@@ -403,7 +429,7 @@ const useSharedAssignments = ({
                 setCatalogLoading(false);
             }
         },
-        [idToken, login, isCurrentLogin, clearError, loadCatalog, showError, handleTeacher401, intl],
+        [idToken, followVisit, clearError, loadCatalog, showError, handleTeacher401, intl],
     );
 
     // --- 限定公開 → 全体公開に広げる (#1110) ---
@@ -430,6 +456,7 @@ const useSharedAssignments = ({
      */
     const handleBroadenShared = useCallback(
         async (payload) => {
+            const isSameVisit = followVisit();
             if (!broadenTarget) return;
             clearError();
             setIsLoading(true);
@@ -438,7 +465,7 @@ const useSharedAssignments = ({
                     ...payload,
                     visibility: 'public',
                 });
-                if (!isCurrentLogin(login)) return;
+                if (!isSameVisit()) return;
                 setBroadenTarget(null);
                 setLastImported(null);
                 setBroadenDone(true);
@@ -459,8 +486,7 @@ const useSharedAssignments = ({
         },
         [
             idToken,
-            login,
-            isCurrentLogin,
+            followVisit,
             broadenTarget,
             clearError,
             loadCatalog,
@@ -500,16 +526,18 @@ const useSharedAssignments = ({
     const handleDismissBroaden = useCallback(() => setBroadenDone(false), []);
     const handleDismissSharedStatusChanged = useCallback(() => setSharedStatusChanged(null), []);
 
-    /** Reset share state (view switch / logout). */
-    const resetSharedAssignments = useCallback(() => {
+    /**
+     * Close every screen and result toast of the class the teacher leaves (#5447): they are kept here,
+     * not in the screen of the class, so they would come back over the class opened next.
+     */
+    const closeSharedScreens = useCallback(() => {
+        visitRef.current += 1;
         setShareTarget(null);
         setLastShared(null);
         setShowPasscodeImport(false);
         setPasscodeLookup(null);
         setPasscodeError(null);
         setShowCatalog(false);
-        setCatalogItems([]);
-        setCatalogCursor(null);
         setSharedDetail(null);
         setLastImported(null);
         setReportSent(false);
@@ -517,9 +545,16 @@ const useSharedAssignments = ({
         setBroadenTarget(null);
         setBroadenDone(false);
         setSharedStatusChanged(null);
+    }, []);
+
+    /** Forget all of the teacher who leaves (logout). */
+    const resetSharedAssignments = useCallback(() => {
+        closeSharedScreens();
+        setCatalogItems([]);
+        setCatalogCursor(null);
         setOwnAuthorEntry(null);
         ownAuthorLookupTokenRef.current = null;
-    }, []);
+    }, [closeSharedScreens]);
 
     return {
         shareTarget,
@@ -567,6 +602,7 @@ const useSharedAssignments = ({
         handleCloseBroaden,
         broadenDraft,
         handleBroadenShared,
+        closeSharedScreens,
         resetSharedAssignments,
     };
 };

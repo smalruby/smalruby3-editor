@@ -251,6 +251,22 @@ const useTeacherClassroom = ({
         setIsLoading,
     });
 
+    // Going to the class list and opening a class both close what was left open over the screen of
+    // the class (#5447). Opening does it too: not every way out of a class goes through the list.
+    const { handleSelectGroup: selectGroup, handleShowClassList: showClassList } = groups;
+    const { closeSharedScreens } = shared;
+    const handleSelectGroup = useCallback(
+        (group) => {
+            closeSharedScreens();
+            selectGroup(group);
+        },
+        [closeSharedScreens, selectGroup],
+    );
+    const handleShowClassList = useCallback(() => {
+        closeSharedScreens();
+        showClassList();
+    }, [closeSharedScreens, showClassList]);
+
     // お知らせセンター (EPIC #1111)
     const notifications = useTeacherNotifications({
         idToken: auth.idToken,
@@ -348,7 +364,7 @@ const useTeacherClassroom = ({
                 }
                 if (target && target.groupId) {
                     const group = (groups.groups || []).find((g) => g.groupId === target.groupId);
-                    if (group) groups.handleSelectGroup(group);
+                    if (group) handleSelectGroup(group);
                 }
                 classrooms.handleSelectClassroom(link.classroomId);
             } else if (link.kind === 'shared-mine') {
@@ -370,11 +386,11 @@ const useTeacherClassroom = ({
                     );
                     return;
                 }
-                groups.handleSelectGroup(target);
+                handleSelectGroup(target);
                 shared.handleOpenCatalogMine();
             }
         },
-        [notifications, classrooms, groups, shared, showError, intl],
+        [notifications, classrooms, groups, handleSelectGroup, shared, showError, intl],
     );
 
     // お知らせパネルの「すべて見る」→ 全件一覧ページ（#1111 レビュー）。
@@ -532,8 +548,8 @@ const useTeacherClassroom = ({
         groupsKnown: groups.groupsKnown,
         groupsLoaded: groups.groupsLoaded,
         selectedGroup: groups.selectedGroup,
-        handleSelectGroup: groups.handleSelectGroup,
-        handleShowClassList: groups.handleShowClassList,
+        handleSelectGroup,
+        handleShowClassList,
         handleCreateClassWithAssignment: groups.handleCreateClassWithAssignment,
         handleUpdateGroupTopics: groups.handleUpdateGroupTopics,
         handleCreateAssignmentInClass,
