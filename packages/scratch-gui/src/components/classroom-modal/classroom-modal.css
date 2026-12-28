@@ -6238,7 +6238,7 @@ $seat-tile-min: 36px;
     color: hsla(225, 15%, 40%, 1);
 }
 
-/* --- Stream: color band + 「いまの課題」 / deadline cards + record (#1960・Q8) --- */
+/* --- Stream: color band + today's assignment + deadline card / record (#1960・Q8・EPIC #5480) --- */
 
 .stream-layout {
     flex: 1 1 auto;
@@ -6317,11 +6317,24 @@ $seat-tile-min: 36px;
     font-weight: $font-weight-bold;
 }
 
-.stream-card-line {
+/* 今日の課題のカードの 1 行（EPIC #5480）: 左に名前・印、右の端に主ボタン・人数。 */
+.stream-card-row {
     display: flex;
-    align-items: baseline;
-    gap: 0.5rem;
-    max-width: 100%;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.75rem;
+    width: 100%;
+}
+
+/* 「前回 11/14 の課題」「📘 第 N 時」の印（R5: 文字のラベル）。 */
+.stream-card-chip {
+    flex: none;
+    padding: 0.05rem 0.5rem;
+    border-radius: 0.25rem;
+    background: $color-background;
+    color: $color-action;
+    font-size: $font-size-small;
+    font-weight: $font-weight-bold;
 }
 
 .stream-card-name {
@@ -6331,7 +6344,8 @@ $seat-tile-min: 36px;
     background: transparent;
     color: $color-action;
     font-family: inherit;
-    font-size: $font-size-medium;
+    font-size: $font-size-heading-small;
+    font-weight: $font-weight-bold;
     text-align: left;
     cursor: pointer;
     overflow: hidden;
@@ -6353,6 +6367,12 @@ $seat-tile-min: 36px;
 
 .stream-card-button {
     min-height: $size-button-height-small;
+    margin-left: auto;
+}
+
+.stream-card-counts {
+    margin-left: auto;
+    font-size: $font-size-medium;
 }
 
 .stream-card-muted {
@@ -6455,7 +6475,7 @@ $seat-tile-min: 36px;
     white-space: nowrap;
 }
 
-/* 📌（今日の課題・#2989）: 押すと決める、もう一度押すと外す。決めた行は青く塗り「今日」を付ける。 */
+/* 📌（今日の課題・#2989）: 押すと決める、もう一度押すと外す。決めた行は青く塗る。 */
 .board-row-pin,
 .board-row-pin-on {
     flex: none;
@@ -6500,10 +6520,6 @@ $seat-tile-min: 36px;
     background: $color-seat-joined;
     color: $color-seat-joined-text;
     font-weight: $font-weight-bold;
-}
-
-.board-row-pin-label {
-    white-space: nowrap;
 }
 
 /* ［授業］の一覧の下の凡例（R5）。一覧の枠（.board-list）の外に置き、枠がスクロールしても
@@ -8100,7 +8116,7 @@ $seat-tile-min: 36px;
     font-weight: bold;
 }
 
-/* 課題の行の「いまの課題」（#4364・R5: 文字のラベル）。見た目は今は 📘 の札と同じだが、別の札なので
+/* 課題の行の「今日の課題」（#4364・R5: 文字のラベル）。見た目は今は 📘 の札と同じだが、別の札なので
    クラスを分ける（📘 の札を直しても、知らないうちに変わらないように・#4627）。 */
 .board-row-current-mark {
     flex: none;

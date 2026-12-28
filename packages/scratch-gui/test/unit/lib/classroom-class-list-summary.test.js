@@ -6,7 +6,6 @@ import {
     isLessonDateUndecided,
     lessonDateKey,
     localDateKey,
-    nextLessonFor,
     reviewItems,
     undecidedLessonCountFor,
 } from '../../../src/lib/classroom-class-list-summary.js';
@@ -35,28 +34,6 @@ describe('lessonDateKey in Japan time', () => {
     test('uses the local time zone when none is given', () => {
         const ms = new Date(2026, 10, 5, 8, 0, 0).getTime();
         expect(lessonDateKey({ sortDate: new Date(ms).toISOString() })).toBe('2026-11-05');
-    });
-});
-
-describe('nextLessonFor', () => {
-    test('picks the nearest lesson date from today on', () => {
-        const classrooms = [
-            { classroomId: 'a', groupId: 'g1', assignmentName: 'past', sortDate: at(-1) },
-            { classroomId: 'b', groupId: 'g1', assignmentName: 'later', sortDate: at(5) },
-            { classroomId: 'c', groupId: 'g1', assignmentName: 'today', sortDate: at(0) },
-            { classroomId: 'd', groupId: 'g2', assignmentName: 'other class', sortDate: at(0) },
-        ];
-        const next = nextLessonFor(classrooms, 'g1', NOW);
-        expect(next.classroom.classroomId).toBe('c');
-        expect(next.date).toBe(localDateKey(NOW));
-    });
-
-    test('falls back to the creation date and returns null when nothing is ahead', () => {
-        expect(
-            nextLessonFor([{ classroomId: 'a', groupId: 'g1', createdAt: at(2) }], 'g1', NOW).classroom.classroomId,
-        ).toBe('a');
-        expect(nextLessonFor([{ classroomId: 'a', groupId: 'g1', sortDate: at(-3) }], 'g1', NOW)).toBeNull();
-        expect(nextLessonFor([], 'g1', NOW)).toBeNull();
     });
 });
 
@@ -192,8 +169,6 @@ describe('lesson dates left undecided (#3470)', () => {
 
     test('is not the next lesson nor the current assignment', () => {
         const dated = { classroomId: 'd', groupId: 'g1', assignmentName: 'd', sortDate: at(3) };
-        expect(nextLessonFor([undecided('u'), dated], 'g1', NOW).classroom.classroomId).toBe('d');
-        expect(nextLessonFor([undecided('u')], 'g1', NOW)).toBeNull();
         expect(currentAssignmentFor([undecided('u'), dated], NOW).classroom.classroomId).toBe('d');
         expect(currentAssignmentFor([undecided('u')], NOW)).toBeNull();
     });

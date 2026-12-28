@@ -37,7 +37,7 @@ describe('pickDetailEntryTab (teacher review on #1199)', () => {
         expect(pickDetailEntryTab({ classroomId: 'a', freshlyCreatedIds: new Set(['a']) })).toBe('description');
     });
 
-    test('a requested tab wins (「いまの課題を開く」 always asks for members)', () => {
+    test('a requested tab wins (「前に開いた課題を開く」 always asks for members)', () => {
         expect(
             pickDetailEntryTab({ classroomId: 'a', requestedTab: 'members', freshlyCreatedIds: new Set(['a']) }),
         ).toBe('members');

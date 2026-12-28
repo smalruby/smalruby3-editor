@@ -238,29 +238,17 @@ describe('TeacherClassList', () => {
         );
     });
 
-    test('says the next lesson is undecided when only undecided assignments are left (#3470)', () => {
-        renderList({
-            classrooms: [
-                { classroomId: 'c1', groupId: 'g1', assignmentName: 'A', sortDate: '2020-04-01T00:00:00.000Z' },
-                {
-                    classroomId: 'c2',
-                    groupId: 'g1',
-                    assignmentName: 'B',
-                    sortDate: new Date().toISOString(),
-                    lessonDateUndecided: true,
-                },
-                {
-                    classroomId: 'c3',
-                    groupId: 'g1',
-                    assignmentName: 'C',
-                    sortDate: new Date().toISOString(),
-                    lessonDateUndecided: true,
-                },
-            ],
-            groups: [group()],
+    test("says today's assignment is undecided when no assignment has a lesson date (#3470・#5487)", () => {
+        const undecided = (id) => ({
+            classroomId: id,
+            groupId: 'g1',
+            assignmentName: id,
+            sortDate: new Date().toISOString(),
+            lessonDateUndecided: true,
         });
+        renderList({ classrooms: [undecided('c1'), undecided('c2')], groups: [group()] });
         expect(document.querySelector('[data-testid="classroom-class-next-undecided-g1"]')).toHaveTextContent(
-            'Next lesson undecided (2 assignments without a lesson date)',
+            "Today's assignment undecided (2 assignments without a lesson date)",
         );
     });
 
@@ -271,27 +259,36 @@ describe('TeacherClassList', () => {
         );
     });
 
-    test('shows the next lesson date of the class, or why there is none', () => {
+    // クラスの一覧も、ストリーム・生徒の画面と同じ今日の課題を出す（EPIC #5480 の A11）。
+    test("shows today's assignment of the class, or why there is none (#5487)", () => {
         const day = 24 * 60 * 60 * 1000;
-        const later = new Date(Date.now() + 3 * day).toISOString();
-        const sooner = new Date(Date.now() + 1 * day).toISOString();
+        const at = (n) => new Date(Date.now() + n * day).toISOString();
+        const one = (classroomId, groupId, assignmentName, over) => ({ classroomId, groupId, assignmentName, ...over });
+        const next = (id) => document.querySelector(`[data-testid="classroom-class-next-${id}"]`);
         renderList({
             classrooms: [
-                { classroomId: 'c1', groupId: 'g1', assignmentName: 'Later', sortDate: later },
-                { classroomId: 'c2', groupId: 'g1', assignmentName: 'Sooner', sortDate: sooner },
-                { classroomId: 'c3', groupId: 'g2', assignmentName: 'Past', sortDate: '2020-04-01T00:00:00.000Z' },
+                one('c1', 'g1', 'Next week', { sortDate: at(7) }),
+                one('c2', 'g1', 'Yesterday', { sortDate: at(-1) }),
+                one('c3', 'g2', 'Pinned', { sortDate: at(-14) }),
+                one('c4', 'g2', 'Tomorrow', { sortDate: at(1) }),
+                one('c5', 'g4', 'Now', { sortDate: at(0) }),
+                one('c6', 'g5', 'Expired', { sortDate: at(0), expiresAt: at(-1) }),
             ],
-            groups: [group(), group({ groupId: 'g2' }), group({ groupId: 'g3' })],
+            groups: [
+                group(),
+                group({ groupId: 'g2', todayAssignmentId: 'c3' }),
+                group({ groupId: 'g3' }),
+                group({ groupId: 'g4' }),
+                group({ groupId: 'g5' }),
+            ],
         });
-        expect(document.querySelector('[data-testid="classroom-class-next-g1"]')).toHaveTextContent(
-            /^Next lesson .+: Sooner$/,
-        );
-        expect(document.querySelector('[data-testid="classroom-class-next-g2"]')).toHaveTextContent(
-            'No upcoming lesson',
-        );
-        expect(document.querySelector('[data-testid="classroom-class-next-g3"]')).toHaveTextContent(
-            'No assignments yet',
-        );
+        // 決めていなければ授業日がいちばん近い課題（過ぎた課題も）、決めていればそれ。
+        expect(next('g1')).toHaveTextContent(/^Today's assignment \(\d+\/\d+\): Yesterday$/);
+        expect(next('g2')).toHaveTextContent(/^Today's assignment \(\d+\/\d+\): Pinned$/);
+        expect(next('g3')).toHaveTextContent('No assignments yet');
+        // 授業日が今日なら日付を付けない。
+        expect(next('g4')).toHaveTextContent(/^Today's assignment: Now$/);
+        expect(next('g5')).toHaveTextContent("Today's assignment is not decided yet");
     });
 
     test('puts Archive in the card ⋮ menu behind a confirmation (#1959)', async () => {

@@ -3,7 +3,7 @@
 // needed — only the dev server (which also serves the repository's assignments/ at /assignments/).
 //
 // Checks: ［授業］ shows the hint and［📘 標準課題から作る］(a secondary button) under the empty
-// text; ［ストリーム］ shows them in the empty list (not in「いまの課題」); both open the screen
+// text; ［ストリーム］ shows them in the empty list (not in「今日の課題」); both open the screen
 // 「標準課題から作成」, and closing it from the stream comes back to［授業］. Measures R6 (the
 // button's bottom, no page / main scroll). Takes the docs screenshots with DOCS_SHOTS=1.
 //
@@ -87,7 +87,7 @@ try {
     await page.locator(tid('classroom-class-open-g1')).click();
     await page.waitForSelector(tid('classroom-board'), { timeout: 20000 });
 
-    // ［ストリーム］ (a class opens on it): the way is in the empty list, not in「いまの課題」.
+    // ［ストリーム］ (a class opens on it): the way is in the empty list, not in「今日の課題」.
     await page.waitForSelector(tid('classroom-board-stream-empty-standard-open'), { timeout: 20000 });
     await page.waitForTimeout(300);
     let m = await measure('classroom-board-stream-empty-standard-open');

@@ -2,7 +2,7 @@
 
 だれがどこで止まっているかを見る画面。レッスンを紐付けた課題だけに出る。
 
-- **前の画面**: 課題の詳細の［メンバー］と［進み具合］のタブ、いまの課題の状況のパネル
+- **前の画面**: 課題の詳細の［メンバー］と［進み具合］のタブ、課題の状況のパネル
 - **部品**: `lesson-seat-tile.jsx`・`teacher-lesson-progress.jsx`・`lesson-member-detail.jsx`（`packages/scratch-gui/src/components/classroom-modal/`）。▶ と ! の決まりは `lib/classroom-lesson-progress.js`
 - **画像の撮り直し**: `DOCS_SHOTS=1 node tools/playwright-verify/verify-classroom-lesson-teacher.mjs` と `verify-classroom-lesson-progress.mjs`・`verify-classroom-lesson-readiness.mjs`
 - **点と CSV**: [レッスンの点と CSV](lesson-scoring.md)
@@ -142,7 +142,7 @@
 | `classroom-lesson-progress-unknown-course` | p | このスモウルビーに無いコースのとき表の代わりに出す文 |
 | `classroom-lesson-progress-csv` | button (menuitem) | ⋮の「進み具合を CSV でダウンロード」（「進み具合」タブのときだけ） |
 
-## いまの課題の状況のパネル
+## 課題の状況のパネル
 
 （[フローティングパネル](teacher-status-panel.md)）
 
@@ -163,7 +163,7 @@
   （タイマーは増やさない）。課題の一覧が届いてレッスンの課題だと分かったときは、その場で 1 回取り直す。
   進み具合の取得だけが失敗したときは、前の進み具合を残す。
 
-![いまの課題の状況（レッスンの課題・40 席・課題クリア・止まっている・チャレンジの横棒）](../screenshots/0249-teacher-status-panel-lesson.png)
+![課題の状況（レッスンの課題・40 席・課題クリア・止まっている・チャレンジの横棒）](../screenshots/0249-teacher-status-panel-lesson.png)
 
 | data-testid | 要素 | 説明 |
 |---|---|---|

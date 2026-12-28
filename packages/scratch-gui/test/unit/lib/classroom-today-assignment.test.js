@@ -1,4 +1,5 @@
 /* eslint-env jest */
+import { todayAssignmentOf } from '../../../src/lib/classroom-class-assignments.js';
 import {
     BOARD_SUMMARY_MAX,
     PRESENCE_COLOR_COUNT,
@@ -7,6 +8,7 @@ import {
     pinnedTodayAssignment,
     presenceGrid,
     presenceLegend,
+    previousLessonDate,
     streamTodayAssignment,
 } from '../../../src/lib/classroom-today-assignment.js';
 
@@ -74,6 +76,107 @@ describe('streamTodayAssignment', () => {
 
     test('returns null when the class has no assignment', () => {
         expect(streamTodayAssignment({ groupId: 'g1' }, [], now)).toBeNull();
+    });
+});
+
+// 1 回の授業のあいだ・翌週・年末に、今日の課題がどれになるか（EPIC #5480 の A4・A5・A11）。
+describe('今日の課題の決め方 (#5487)', () => {
+    // 時刻は利用者の時間帯の昼。日付だけの授業日と同じ日に数える。
+    const noon = (y, m, d) => new Date(y, m - 1, d, 12).getTime();
+    const idOf = (group, classrooms, now) => {
+        const today = streamTodayAssignment(group, classrooms, now);
+        return today ? today.classroom.classroomId : null;
+    };
+    const pinnedA = { groupId: 'g1', todayAssignmentId: 'a', topics: [] };
+    const unpinned = { groupId: 'g1', todayAssignmentId: null, topics: [] };
+
+    test('決めた課題は、次の課題の授業日が来ても、3 週あとも変わらない', () => {
+        const classrooms = [
+            c('a', { sortDate: '2026-11-14' }),
+            c('b', { sortDate: '2026-11-21' }),
+            c('d', { lessonDateUndecided: true }),
+        ];
+        for (const day of [14, 15, 21, 28]) expect(idOf(pinnedA, classrooms, noon(2026, 11, day))).toBe('a');
+        expect(idOf(pinnedA, classrooms, noon(2026, 12, 5))).toBe('a');
+    });
+
+    test('決めたあとに、ほかの授業日を今日にしても、決めた課題の授業日を未定にしても変わらない', () => {
+        const now = noon(2026, 11, 14);
+        expect(idOf(pinnedA, [c('a', { sortDate: '2026-11-01' }), c('b', { sortDate: '2026-11-14' })], now)).toBe(
+            'a',
+        );
+        expect(idOf(pinnedA, [c('a', { lessonDateUndecided: true }), c('b', { sortDate: '2026-11-14' })], now)).toBe(
+            'a',
+        );
+    });
+
+    test('ほかの課題をしまっても変わらない', () => {
+        const classrooms = [
+            c('a', { sortDate: '2026-11-01' }),
+            c('b', { sortDate: '2026-11-14', status: 'archived' }),
+        ];
+        expect(idOf(pinnedA, classrooms, noon(2026, 11, 14))).toBe('a');
+    });
+
+    test('決めた課題をしまう・消す・期限が切れると、決めていないときに戻る', () => {
+        const now = noon(2026, 11, 14);
+        const b = c('b', { sortDate: '2026-11-21' });
+        expect(idOf(pinnedA, [c('a', { status: 'archived' }), b], now)).toBe('b');
+        expect(idOf(pinnedA, [c('a', { expiresAt: '2026-11-01T00:00:00.000Z' }), b], now)).toBe('b');
+        expect(idOf(pinnedA, [b], now)).toBe('b');
+        expect(idOf(pinnedA, [], now)).toBeNull();
+    });
+
+    test('決めていないときは授業日がいちばん近い課題。同じ近さならこれからの授業', () => {
+        const near = [c('a', { sortDate: '2026-11-13' }), c('b', { sortDate: '2026-11-21' })];
+        expect(idOf(unpinned, near, noon(2026, 11, 14))).toBe('a');
+        // 日とともに替わる。
+        expect(idOf(unpinned, near, noon(2026, 11, 17))).toBe('b');
+        expect(idOf(unpinned, near, noon(2026, 11, 18))).toBe('b');
+    });
+
+    test('年末は、年明けの授業のほうが近ければそれ', () => {
+        const classrooms = [c('a', { sortDate: '2026-12-18' }), c('b', { sortDate: '2027-01-08' })];
+        expect(idOf(unpinned, classrooms, noon(2026, 12, 30))).toBe('b');
+    });
+
+    test('全部の授業日を未定に戻すと、今日の課題は無い', () => {
+        const classrooms = [c('a', { lessonDateUndecided: true }), c('b', { lessonDateUndecided: true })];
+        expect(idOf(unpinned, classrooms, noon(2026, 11, 14))).toBeNull();
+    });
+
+    test('同じ日に同じ名前の課題が 2 つあっても、先生と生徒で同じ課題になる', () => {
+        const now = noon(2026, 11, 14);
+        const group = { groupId: 'g1', topics: ['T1', 'T2'] };
+        const same = (id, over) => c(id, { assignmentName: '同じ名前', ...over });
+        // 生徒の一覧はサーバーの順（トピック → 授業日 → id）で届く。先生の一覧の順は決まっていない。
+        const byTopic = [
+            same('x', { topic: 'T2', sortDate: new Date(2026, 10, 14, 8).toISOString() }),
+            same('y', { topic: 'T1', sortDate: new Date(2026, 10, 14, 9).toISOString() }),
+        ];
+        const byTime = [
+            same('x', { sortDate: new Date(2026, 10, 14, 9).toISOString() }),
+            same('y', { sortDate: new Date(2026, 10, 14, 8).toISOString() }),
+        ];
+        const byId = [same('y', { sortDate: '2026-11-14' }), same('x', { sortDate: '2026-11-14' })];
+        const student = (list) =>
+            todayAssignmentOf(
+                { groupId: 'g1', assignments: list.map((a) => ({ ...a, name: a.assignmentName })) },
+                now,
+            ).assignment.classroomId;
+        expect(idOf(group, byTopic, now)).toBe(student([byTopic[1], byTopic[0]]));
+        expect(idOf(group, byTime, now)).toBe(student([byTime[1], byTime[0]]));
+        expect(idOf(group, byId, now)).toBe(student([byId[1], byId[0]]));
+    });
+
+    test('前回の印は授業日の翌日から。授業日の無い課題・これからの課題には無い', () => {
+        const today = streamTodayAssignment(pinnedA, [c('a', { sortDate: '2026-11-14' })], noon(2026, 11, 14));
+        expect(previousLessonDate(today, noon(2026, 11, 13))).toBeNull();
+        expect(previousLessonDate(today, new Date(2026, 10, 14, 23, 59).getTime())).toBeNull();
+        expect(previousLessonDate(today, new Date(2026, 10, 15, 0, 1).getTime())).toBe('2026-11-14');
+        const undecided = streamTodayAssignment(pinnedA, [c('a', { lessonDateUndecided: true })], noon(2026, 11, 14));
+        expect(previousLessonDate(undecided, noon(2026, 11, 21))).toBeNull();
+        expect(previousLessonDate(null, noon(2026, 11, 21))).toBeNull();
     });
 });
 

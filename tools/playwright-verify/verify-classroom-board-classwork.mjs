@@ -4,7 +4,7 @@
 //
 // Measures (R6): the bottom of the main button ［＋ 作成 ▾］ and that the page
 // does not scroll; on the stream that only the stream frame scrolls and that the
-// main button of the stream (［⛶ 全画面で映す］ on the「いまの課題」card, #1960) is
+// main button of the stream (［⛶ 全画面で映す］ on the「今日の課題」card, #1960) is
 // visible. Takes the docs screenshots with DOCS_SHOTS=1.
 //
 //   node verify-classroom-board-classwork.mjs                 # headless, asserts
@@ -51,7 +51,7 @@ const assignment = (over) => ({
     ...over,
 });
 const classrooms = [
-    // c1 has the nearest lesson date, so it is the stream's「いまの課題」(#1960).
+    // c1 has the nearest lesson date, so it is the stream's「今日の課題」(#1960).
     assignment({ classroomId: 'c1', assignmentName: C1_NAME, joinCode: 'abc234', sortDate: iso(now - 2 * DAY), unreturnedCount: 3 }),
     assignment({
         classroomId: 'c2',

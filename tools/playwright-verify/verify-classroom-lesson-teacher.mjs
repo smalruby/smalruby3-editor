@@ -1,7 +1,7 @@
 // The lesson parts of the teacher's other screens (EPIC #1592 / #1603) at the
 // lesson PC size (1300x600): the class screen row (「レッスン」 mark and
 // 「課題クリア N」), the seat detail on the right (per-challenge rows), the
-// 「いまの課題の状況」 floating panel (40 seats, cleared / stuck counts,
+// 「課題の状況」 floating panel (40 seats, cleared / stuck counts,
 // per-challenge bars) and the grading screen (「レッスン」 column).
 // The classroom API is stubbed with page.route, so no login or stg data is
 // needed — only the dev server.
@@ -229,7 +229,7 @@ try {
             "#webpack-dev-server-client-overlay { display: none !important; }",
     });
 
-    // 1. The「いまの課題の状況」panel: 40 seats + 11 challenges in 600px.
+    // 1. The「課題の状況」panel: 40 seats + 11 challenges in 600px.
     await page.click(tid("classroom-teacher-menu-button"));
     await page.click(tid("classroom-teacher-menu-status-panel"));
     await page.waitForSelector(tid("classroom-teacher-panel"));

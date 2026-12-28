@@ -9,7 +9,7 @@
 | 共通: 生徒の画面の決まり | [common-student.md](common-student.md) |
 | 共通: メニューバーの「クラス」と「提出する」 | [menu-bar.md](menu-bar.md) |
 | 先生: メニューバーの「クラス管理」・席を待っている生徒のお知らせ | [teacher-menu.md](teacher-menu.md) |
-| 先生: いまの課題の状況（パネル） | [teacher-status-panel.md](teacher-status-panel.md) |
+| 先生: 課題の状況（パネル） | [teacher-status-panel.md](teacher-status-panel.md) |
 | 先生: ［⛶ 映す］の画面 | [teacher-projection.md](teacher-projection.md) |
 | 先生: ログイン | [teacher-login.md](teacher-login.md) |
 | 言葉の対応表（Google Classroom にそろえる） | [words.md](words.md) |

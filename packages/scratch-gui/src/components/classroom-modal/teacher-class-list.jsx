@@ -10,8 +10,9 @@ import classNames from 'classnames';
 import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
+import { useStandardIndex } from '../../containers/use-standard-source.js';
 import { formatClassLabel } from '../../lib/classroom-class-label.js';
-import { nextLessonFor, undecidedLessonCountFor } from '../../lib/classroom-class-list-summary.js';
+import { undecidedLessonCountFor } from '../../lib/classroom-class-list-summary.js';
 import {
     buildAiSettingsUpdate,
     changedAiSettings,
@@ -22,6 +23,8 @@ import {
 } from '../../lib/classroom-genai-settings.js';
 import { hasClassOfYear } from '../../lib/classroom-google-import.js';
 import { currentSchoolYear } from '../../lib/classroom-school-year.js';
+import { standardTimeNumbers } from '../../lib/classroom-standard-assignments.js';
+import { streamTodayAssignment } from '../../lib/classroom-today-assignment.js';
 import { useHideStore, useKeptState } from '../../lib/kept-state.js';
 import { LoadingStatus, LoadingWhole } from '../loading/loading.jsx';
 import ClassAiSettings from './class-ai-settings.jsx';
@@ -695,8 +698,18 @@ const TeacherClassList = ({
     const [settingsGroupId, setSettingsGroupId] = useKeptState(kept, 'settingsGroupId', null);
     const [showArchived, setShowArchived] = useState(false);
     const [archivingGroupId, setArchivingGroupId] = useState(null);
-    // 次の授業日の「今日」は一覧を開いたときの日付で決める。
-    const [now] = useState(() => Date.now());
+    // 今日の課題は、クラスの中（ストリーム・授業）と同じ決め方・同じ「今日」にする。クラス管理は隠して
+    // 何日も残ることがあるので、開いたときの日付を覚えない（EPIC #5480 の A11）。
+    const now = Date.now();
+    const standardIndex = useStandardIndex(classrooms.some((c) => c && c.standardSource));
+    const timeNumbers = standardTimeNumbers(classrooms, standardIndex);
+    const todayAssignmentFor = (group) =>
+        streamTodayAssignment(
+            group,
+            classrooms.filter((c) => c.groupId === group.groupId),
+            now,
+            { numberOf: timeNumbers },
+        );
 
     // The dialog unmounts when closed, so it opens with the defaults again.
     const handleOpenCreate = useCallback(() => setShowCreateForm(true), []);
@@ -835,7 +848,7 @@ const TeacherClassList = ({
             groups={groups}
             isLoading={isLoading}
             leftCount={standardLeft[group.groupId] ? standardLeft[group.groupId].left : 0}
-            nextLesson={nextLessonFor(classrooms, group.groupId, now)}
+            todayAssignment={todayAssignmentFor(group)}
             undecidedCount={undecidedLessonCountFor(classrooms, group.groupId, now)}
             onContinueStandard={onContinueStandard}
             onRequestArchive={handleRequestArchive}
