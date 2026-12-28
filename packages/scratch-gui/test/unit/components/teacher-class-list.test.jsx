@@ -5,6 +5,7 @@ import React from 'react';
 import { IntlProvider } from 'react-intl';
 import TeacherClassList from '../../../src/components/classroom-modal/teacher-class-list.jsx';
 import { classColorFor } from '../../../src/lib/classroom-class-color.js';
+import jaMessages from '../../../src/locales/ja.js';
 
 // The class names themselves, so that a test can tell the main button of the screen.
 jest.mock('../../../src/components/classroom-modal/classroom-modal.css', () => ({
@@ -283,13 +284,60 @@ describe('TeacherClassList', () => {
             ],
         });
         // 決めていなければ授業日がいちばん近い課題（過ぎた課題も）、決めていればそれ。
-        expect(next('g1')).toHaveTextContent(/^Today's assignment \(\d+\/\d+\): Yesterday$/);
-        expect(next('g2')).toHaveTextContent(/^Today's assignment \(\d+\/\d+\): Pinned$/);
+        expect(next('g1')).toHaveTextContent(/^Today's assignment \(last lesson \d+\/\d+\): Yesterday$/);
+        expect(next('g2')).toHaveTextContent(/^Today's assignment \(last lesson \d+\/\d+\): Pinned$/);
         expect(next('g3')).toHaveTextContent('No assignments yet');
         // 授業日が今日なら日付を付けない。
         expect(next('g4')).toHaveTextContent(/^Today's assignment: Now$/);
         // 期限の切れた課題だけなら「未定」と言わない（ストリームの「保存期限の切れた課題しかありません」と食い違わない）。
         expect(next('g5')).toHaveTextContent('No upcoming lesson');
+    });
+
+    // 過ぎた授業日には「前回」を付ける（ストリームの「前回 11/14 の課題」の印と同じ決まり・EPIC #5480 の A5・#5502）。
+    describe("the mark of the last lesson on today's assignment (#5502)", () => {
+        const now = new Date(2026, 10, 15, 9, 0, 0).getTime();
+        const cardLine = (over, { locale = 'en', messages } = {}) => {
+            render(
+                <IntlProvider locale={locale} messages={messages}>
+                    <TeacherClassList
+                        {...defaultProps()}
+                        classrooms={[{ classroomId: 'c1', groupId: 'g1', assignmentName: 'Cat', ...over }]}
+                        groups={[group({ todayAssignmentId: 'c1' })]}
+                    />
+                </IntlProvider>,
+            );
+            return document.querySelector('[data-testid="classroom-class-next-g1"]').textContent;
+        };
+
+        beforeEach(() => {
+            jest.spyOn(Date, 'now').mockReturnValue(now);
+        });
+
+        afterEach(() => {
+            jest.restoreAllMocks();
+        });
+
+        test('is shown with the date from the day after the lesson', () => {
+            expect(cardLine({ sortDate: '2026-11-14' })).toBe("Today's assignment (last lesson 11/14): Cat");
+        });
+
+        test('is not shown on the day of the lesson, which has no date either', () => {
+            expect(cardLine({ sortDate: '2026-11-15' })).toBe("Today's assignment: Cat");
+        });
+
+        test('is not shown before the lesson, which keeps its date', () => {
+            expect(cardLine({ sortDate: '2026-11-21' })).toBe("Today's assignment (11/21): Cat");
+        });
+
+        test('is not shown when the lesson date is undecided, which has no date either', () => {
+            expect(cardLine({ sortDate: '2026-11-14', lessonDateUndecided: true })).toBe("Today's assignment: Cat");
+        });
+
+        test('reads 「前回 11/14」 in Japanese', () => {
+            expect(cardLine({ sortDate: '2026-11-14' }, { locale: 'ja', messages: jaMessages })).toBe(
+                '今日の課題 前回 11/14「Cat」',
+            );
+        });
     });
 
     // 今日の課題の授業日が過ぎているときだけ、次の授業日の行を足す（EPIC #5480 の S1・#5494）。
@@ -322,7 +370,7 @@ describe('TeacherClassList', () => {
                 classrooms: [one('Yesterday', -1), one('Later', 14), one('Next', 7)],
                 groups: [group()],
             });
-            expect(line('next')).toHaveTextContent(/^Today's assignment \(\d+\/\d+\): Yesterday$/);
+            expect(line('next')).toHaveTextContent(/^Today's assignment \(last lesson \d+\/\d+\): Yesterday$/);
             expect(line('next-lesson')).toHaveTextContent(/^Next lesson \d+\/\d+: Next$/);
         });
 

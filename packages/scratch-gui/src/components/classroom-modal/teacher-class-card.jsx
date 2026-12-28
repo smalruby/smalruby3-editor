@@ -4,7 +4,7 @@
  *
  * - 上: クラスの色の帯（`classColorFor`）に名前と年度・セクション。
  * - 本文: 要約（課題の数・生徒の数）と今日の課題。今日の課題の授業日が過ぎていれば、
- *   その下に次の授業日（#5494）。共同管理・Google Classroom・生成 AI は小さな札。
+ *   日付に「前回」を付け（#5502）、その下に次の授業日（#5494）。共同管理・Google Classroom・生成 AI は小さな札。
  *   課題を読み終わるまでは、本文の 2 行を「大きなまとまり」の読みこみ中の形にする（「課題 0 件」と
  *   出さない・#3572・docs/design-system/components/loading.md）。
  * - 標準課題の割り当てが途中のクラスだけ: 「途中です。あと N 件」と［続きを作る］（#5416）。
@@ -17,6 +17,7 @@ import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 import { classColorStyle } from '../../lib/classroom-class-color.js';
 import { formatClassLabel, formatSchoolYear } from '../../lib/classroom-class-label.js';
 import { localDateKey } from '../../lib/classroom-class-list-summary.js';
+import { previousLessonDate } from '../../lib/classroom-today-assignment.js';
 import { Skeleton } from '../loading/loading.jsx';
 import BoardMenu, { BoardMenuItem } from './board-menu.jsx';
 import ClassroomButton from './classroom-button.jsx';
@@ -243,7 +244,7 @@ const ClassCard = ({
     const genaiName = genaiServiceName(intl, group.genai);
     const label = formatClassLabel(group, intl);
     const id = group.groupId;
-    const todayKey = localDateKey(Date.now());
+    const now = Date.now();
     const monthDay = (key) => intl.formatDate(new Date(`${key}T00:00:00`), { month: 'numeric', day: 'numeric' });
 
     let nextLine;
@@ -259,29 +260,46 @@ const ClassCard = ({
     } else if (todayAssignment) {
         // 今日の課題（ストリーム・授業・生徒の画面と同じ 1 つ・EPIC #5480）。
         const name = todayAssignment.classroom.assignmentName || todayAssignment.classroom.className || '';
-        // 授業日が今日でなければ日付も出す（生徒の帯と同じ決まり）。
-        const date = todayAssignment.date && todayAssignment.date !== todayKey ? todayAssignment.date : null;
-        nextLine = date ? (
-            <FormattedMessage
-                defaultMessage="Today's assignment ({date}): {name}"
-                description="Class card line: today's assignment of the class and its lesson date, when the lesson date is not today"
-                id="gui.classroom.classList.todayAssignmentWithDate"
-                values={{
-                    date: monthDay(date),
-                    name,
-                }}
-            />
-        ) : (
-            <FormattedMessage
-                defaultMessage="Today's assignment: {name}"
-                description="Class card line: today's assignment of the class"
-                id="gui.classroom.classList.todayAssignment"
-                values={{ name }}
-            />
-        );
+        // 授業日が過ぎていれば「前回」と日付（ストリームの印と同じ決まり・#5502）、これからなら日付だけ。
+        const previousDate = previousLessonDate(todayAssignment, now);
+        const isToday = todayAssignment.date === localDateKey(now);
+        if (previousDate) {
+            nextLine = (
+                <FormattedMessage
+                    defaultMessage="Today's assignment (last lesson {date}): {name}"
+                    description="Class card line: today's assignment of the class from the day after its lesson: it is the assignment of the last lesson, on this date"
+                    id="gui.classroom.classList.todayAssignmentPrevious"
+                    values={{
+                        date: monthDay(previousDate),
+                        name,
+                    }}
+                />
+            );
+        } else if (todayAssignment.date && !isToday) {
+            nextLine = (
+                <FormattedMessage
+                    defaultMessage="Today's assignment ({date}): {name}"
+                    description="Class card line: today's assignment of the class and its lesson date, when the lesson is still ahead"
+                    id="gui.classroom.classList.todayAssignmentWithDate"
+                    values={{
+                        date: monthDay(todayAssignment.date),
+                        name,
+                    }}
+                />
+            );
+        } else {
+            nextLine = (
+                <FormattedMessage
+                    defaultMessage="Today's assignment: {name}"
+                    description="Class card line: today's assignment of the class"
+                    id="gui.classroom.classList.todayAssignment"
+                    values={{ name }}
+                />
+            );
+        }
         // 今日の課題の授業日が過ぎている（または授業日が無い）ときだけ、次の授業日も出す（#5494）。
         // 今日かこれからなら、それが次の授業日なので足さない。
-        if (nextLesson && (!todayAssignment.date || todayAssignment.date < todayKey)) {
+        if (nextLesson && (!todayAssignment.date || previousDate)) {
             nextLessonLine = (
                 <FormattedMessage
                     defaultMessage="Next lesson {date}: {name}"
