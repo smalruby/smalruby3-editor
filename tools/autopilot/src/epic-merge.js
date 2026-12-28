@@ -452,7 +452,9 @@ async function applyEpicTopicSync(targets, cfg, state, log, deps = {}) {
                     ? MAX_TOPIC_SYNC_FIXES
                     : countTopicSyncFixes(await listComments(cfg.repo, t.syncPr, readTok), t.syncPr);
             }
-            const plan = topicSyncPlan({ topicPr, syncPr, ...(deps.startFix && fixes != null ? { fixes } : {}) });
+            // まだ数えていない（fixes == null）のは、直し始める所まで来ていないとき。0 回として見る。渡さないと「使い切った」と
+            // 見なされ、1 つ落ちてほかのチェックが走っているあいだに、1 度も直さずに人間へ渡していた
+            const plan = topicSyncPlan({ topicPr, syncPr, ...(deps.startFix ? { fixes: fixes == null ? 0 : fixes } : {}) });
             // 読んでいるあいだに、もう 1 つの呼び出し（tick と競合の見張り・#3341）が取り込みを始めていたら触らない
             // （二重に始めない・running の追跡を上書きしない）
             if (state.topicSyncs[t.epic] && state.topicSyncs[t.epic].running) continue;
