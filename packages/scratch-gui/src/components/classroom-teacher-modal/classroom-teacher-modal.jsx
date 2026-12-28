@@ -129,6 +129,7 @@ const ClassroomTeacherModal = ({
         onPostAssignment,
         onShowGoogleCourses,
         onLoadGoogleCourses,
+        onChooseGoogleAccount,
         onGoOnImport,
         onImportCourses,
         onLeaveImport,
@@ -669,6 +670,7 @@ const ClassroomTeacherModal = ({
                     onGoOnImport={onGoOnImport}
                     onImportCourses={onImportCourses}
                     onLeaveImport={onLeaveImport}
+                    onChooseGoogleAccount={onChooseGoogleAccount}
                     onLoadGoogleCourses={onLoadGoogleCourses}
                     onRetryImport={onRetryImport}
                 />

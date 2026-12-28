@@ -175,6 +175,15 @@ const seatNoteOf = (course, group) => {
 };
 
 /**
+ * Is the note of the import still true? The teacher may have changed the seats in the class settings since.
+ * @param {?string} note - from seatNoteOf
+ * @param {object} group - the class now
+ * @returns {?string} the note, or null
+ */
+const seatNoteNow = (note, group) =>
+    note && group.studentCount === (note === 'over' ? MAX_SEATS : DEFAULT_SEATS) ? note : null;
+
+/**
  * Does the teacher have a usable class of the year, co-managed ones included?
  * @param {Array<object>} groups - the teacher's classes
  * @param {number} year - the school year
@@ -193,5 +202,6 @@ export {
     hasClassOfYear,
     isPastYearCourse,
     matchCourses,
+    seatNoteNow,
     seatNoteOf,
 };

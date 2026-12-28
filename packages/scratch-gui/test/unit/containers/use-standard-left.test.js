@@ -6,6 +6,7 @@
 import { act, renderHook } from '@testing-library/react';
 import useStandardLeft from '../../../src/containers/use-standard-left.js';
 import { resetStandardIndexCache } from '../../../src/containers/use-standard-source.js';
+import { changeStandardNotes } from '../../../src/lib/classroom-standard-note-storage.js';
 import { loadStandardPlans, saveStandardPlan } from '../../../src/lib/classroom-standard-plan-storage.js';
 
 const unit = (name, count) => ({
@@ -80,6 +81,21 @@ describe('useStandardLeft', () => {
             });
             expect(unassigned(result)).toEqual(['g1', 'g2']);
             expect(global.fetch).not.toHaveBeenCalled();
+        });
+
+        test('one left at 「なにもしない」 is not counted; one with only a seat note is (#5429)', async () => {
+            changeStandardNotes(TOKEN, { g1: { nothing: true }, g2: { seats: 'over' } });
+            const { result } = await renderLeft({ groups: [group('g1'), group('g2'), group('g3')] });
+            expect(unassigned(result)).toEqual(['g2', 'g3']);
+        });
+
+        test('reads it again when the teacher comes back to the list (#5429)', async () => {
+            const { result, rerender, props } = await renderLeft();
+            expect(unassigned(result)).toEqual(['g1']);
+            rerender({ ...props, phase: 'teacher-standard-assign' });
+            changeStandardNotes(TOKEN, { g1: { nothing: true } });
+            rerender(props);
+            expect(unassigned(result)).toEqual([]);
         });
 
         test('one moved to the next year already is still to be given one, or gone on with', async () => {

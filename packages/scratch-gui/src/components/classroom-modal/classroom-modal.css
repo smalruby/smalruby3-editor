@@ -1205,7 +1205,8 @@ $teacher-screen-padding-top: $space-small;
     color: $color-text;
 }
 
-.google-import-screen > .teacher-view-title {
+.google-import-screen > .teacher-view-title,
+.google-import-screen > .teacher-view-title-row {
     margin: 0;
     flex-shrink: 0;
 }
@@ -5918,6 +5919,19 @@ $seat-tile-min: 36px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+}
+
+/* 見出しと、すぐ右の文字のリンク。狭い画面では、リンクが次の行に出る。 */
+.teacher-view-title-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 1rem;
+    margin: 0.25rem 0 1rem;
+}
+
+.teacher-view-title-row > .teacher-view-title {
+    margin: 0;
 }
 
 .assignment-preview-header {
