@@ -172,10 +172,13 @@ export const decideDaysAgo = async (classroomId, days) => {
     await api('PATCH', `/classrooms/${classroomId}`, { sortDate: new Date(Date.now() - days * DAY).toISOString() });
 };
 export const isToday = (row) => !row.lessonDateUndecided && Math.abs(Date.now() - Date.parse(row.sortDate)) < 1.5 * DAY;
-/** 作った課題を stg から消し、クラスをアーカイブする（クラスを消す API は無い）。 */
+/** 作った課題を stg から消し、クラスをアーカイブする（クラスを消す API は無い）。通信が一度切れても残さないように、1 回だけやり直す。 */
 const cleanup = async ({ google, group }) => {
-    await Promise.all([...google.created.classrooms].map((id) => api('DELETE', `/classrooms/${id}`)));
-    await api('PATCH', `/classroom-groups/${group.groupId}`, { status: 'archived' });
+    const twice = (...request) => api(...request).catch(() => api(...request));
+    const deleted = await Promise.allSettled([...google.created.classrooms].map((id) => twice('DELETE', `/classrooms/${id}`)));
+    await twice('PATCH', `/classroom-groups/${group.groupId}`, { status: 'archived' });
+    const failure = deleted.find((result) => result.status === 'rejected');
+    if (failure) throw failure.reason;
 };
 /**
  * 場面を流し、作ったものを片づけて終わる。
