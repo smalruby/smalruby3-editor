@@ -95,6 +95,30 @@ describe('useTeacherClassrooms — classroomsLoaded (#3572)', () => {
         expect(hook.result.current.archivedClassrooms).toEqual([archived]);
     });
 
+    test.each([
+        ['arrives', (asked) => asked.resolve({ classrooms: [{ classroomId: 'old', groupId: 'g1' }] })],
+        ['fails', (asked) => asked.reject(Object.assign(new Error('x'), { status: 500 }))],
+    ])(
+        'an answer asked for before a logout that %s after a login with the same token settles nothing',
+        async (_name, settle) => {
+            const asked = [];
+            mockListClassrooms.mockImplementation(
+                () => new Promise((resolve, reject) => asked.push({ resolve, reject })),
+            );
+            const d = deps();
+            const hook = renderHook((props) => useTeacherClassrooms(props), { initialProps: d });
+            act(() => hook.result.current.resetClassrooms());
+            hook.rerender({ ...d, idToken: null });
+            hook.rerender(d);
+            expect(asked).toHaveLength(2);
+            await act(async () => settle(asked[0]));
+            expect([hook.result.current.classrooms, hook.result.current.classroomsLoaded]).toEqual([[], false]);
+            const mine = [{ classroomId: 'c1', groupId: 'g1' }];
+            await act(async () => asked[1].resolve({ classrooms: mine }));
+            expect([hook.result.current.classrooms, hook.result.current.classroomsLoaded]).toEqual([mine, true]);
+        },
+    );
+
     test('is false without a login', () => {
         const d = deps({ idToken: null });
         const hook = renderHook(() => useTeacherClassrooms(d));

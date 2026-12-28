@@ -967,6 +967,7 @@ test/unit/containers/*
 !test/unit/containers/use-teacher-auth-401.test.js
 !test/unit/containers/use-teacher-another-teacher.test.js
 !test/unit/containers/use-teacher-classroom-another-teacher.test.js
+!test/unit/containers/use-teacher-classroom-relogin-order.test.js
 !test/unit/containers/use-teacher-login.test.js
 !test/unit/containers/use-shared-assignments.test.js
 !test/unit/containers/use-google-class-import.test.js

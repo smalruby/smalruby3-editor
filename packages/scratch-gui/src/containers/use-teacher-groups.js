@@ -111,13 +111,15 @@ const useTeacherGroups = ({
             log.error('Failed to load groups:', err);
             return [];
         } finally {
-            if (isCurrentToken(idToken)) setGroupsLoadedFor(idToken);
+            // The login is asked for too: the teacher may be back with the same token, whose list is still on its way.
+            if (isCurrentLogin(login) && isCurrentToken(idToken)) setGroupsLoadedFor(idToken);
         }
     }, [idToken, login, isCurrentLogin, isCurrentToken, handleTeacher401]);
 
     /** Forget the classes: the next teacher must not see them, even when the list cannot be read. */
     const resetGroups = useCallback(() => {
         setGroups([]);
+        setGroupsLoadedFor(null);
         setSelectedGroup(null);
     }, []);
 

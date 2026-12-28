@@ -260,7 +260,8 @@ const useTeacherClassrooms = ({
             }
         } finally {
             setIsLoading(false);
-            if (isCurrentToken(idToken)) setClassroomsLoadedFor(idToken);
+            // The login is asked for too: the teacher may be back with the same token, whose list is still on its way.
+            if (isCurrentLogin(login) && isCurrentToken(idToken)) setClassroomsLoadedFor(idToken);
         }
     }, [
         idToken,
