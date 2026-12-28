@@ -122,17 +122,39 @@ describe('classifyCourses (P4)', () => {
         expect(item).toMatchObject({ imported: true, selectable: false, auto: false });
     });
 
-    test('a class of an archived import can be imported again', () => {
+    test('a class imported this year and archived can be chosen by hand only', () => {
         const a = course('技術', '1年1組');
-        const [item] = classify([a], [imported(a, { status: 'archived' })]);
-        expect(item).toMatchObject({ imported: false, selectable: true, auto: true });
+        const archived = imported(a, { status: 'archived' });
+        // With one of an earlier year too, the archived one of this year is what the teacher has to know.
+        for (const groups of [[archived], [imported(a, { groupId: 'old', year: 2026 }), archived]]) {
+            const [item] = classify([a], groups);
+            expect(item).toMatchObject({
+                imported: false,
+                importedArchived: true,
+                importedBefore: false,
+                selectable: true,
+                auto: false,
+            });
+        }
+    });
+
+    test('a class archived and then imported again is an imported one', () => {
+        const a = course('技術', '1年1組');
+        const [item] = classify([a], [imported(a, { groupId: 'old', status: 'archived' }), imported(a)]);
+        expect(item).toMatchObject({ imported: true, importedArchived: false, selectable: false, auto: false });
     });
 
     test('a class imported in an earlier year can be chosen by hand only', () => {
         const a = course('技術', '1年1組');
         for (const status of ['active', 'archived']) {
             const [item] = classify([a], [imported(a, { year: 2026, status })]);
-            expect(item).toMatchObject({ imported: false, importedBefore: true, selectable: true, auto: false });
+            expect(item).toMatchObject({
+                imported: false,
+                importedArchived: false,
+                importedBefore: true,
+                selectable: true,
+                auto: false,
+            });
         }
     });
 

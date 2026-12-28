@@ -174,6 +174,35 @@ describe('TeacherGoogleCoursesPhase', () => {
         expect(screen.getByLabelText('全部選ぶ（1 クラス）')).toBeInTheDocument();
     });
 
+    test('a class imported this year and archived says so, and is chosen by hand only', () => {
+        const { onImportCourses } = renderPhase({
+            groups: [{ groupId: 'g1', googleClassroomCourseId: 'c1', year: 2027, status: 'archived' }],
+        });
+        expect(screen.getByTestId('classroom-google-course-archived-c1')).toHaveTextContent(
+            '取り込んでアーカイブ済み',
+        );
+        fireEvent.click(screen.getByLabelText('全部選ぶ（2 クラス）'));
+        expect(box('c1')).not.toBeChecked();
+        expect(confirm()).toHaveTextContent('2 クラスを取り込む');
+        fireEvent.click(box('c1'));
+        fireEvent.click(confirm());
+        expect(onImportCourses).toHaveBeenCalledWith([COURSES[0], COURSES[1], COURSES[2]]);
+    });
+
+    test('with only archived classes, has no 「全部選ぶ」 but each can still be chosen', () => {
+        renderPhase(
+            {
+                googleCourses: [course('c1', 'Technology', '3-1')],
+                groups: [{ groupId: 'g1', googleClassroomCourseId: 'c1', year: 2027, status: 'archived' }],
+            },
+            { locale: 'en' },
+        );
+        expect(screen.getByTestId('classroom-google-course-archived-c1')).toHaveTextContent('Imported and archived');
+        expect(screen.queryByTestId('classroom-google-select-all')).toBeNull();
+        fireEvent.click(box('c1'));
+        expect(confirm()).toBeEnabled();
+    });
+
     test('shows the students, and the 40 seats when they cannot be read', () => {
         renderPhase();
         expect(screen.getByTestId('classroom-google-course-c1')).toHaveTextContent('34 人');

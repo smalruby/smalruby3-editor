@@ -86,8 +86,8 @@ const findImportedGroup = (groups, courseId, year) =>
  * @param {object} context - what the choice depends on
  * @param {Array<object>} context.groups - the teacher's classes
  * @param {number} context.year - this school year
- * @returns {Array<object>} `{course, grade, past, imported, importedBefore, showCreated, selectable, auto}`;
- *   `auto`: 「全部選ぶ」 takes it
+ * @returns {Array<object>} `{course, grade, past, imported, importedArchived, importedBefore, showCreated, selectable,
+ *   auto}`; `importedArchived`: imported for this school year, and archived; `auto`: 「全部選ぶ」 takes it
  */
 const classifyCourses = (courses, { groups, year }) => {
     const labelOf = (course) => `${normalize(course.name).trim()}\n${normalize(course.section).trim()}`;
@@ -101,18 +101,21 @@ const classifyCourses = (courses, { groups, year }) => {
         const twins = sameLabel.get(labelOf(course)).filter((c) => c.courseId !== course.courseId);
         const past = isPastYearCourse(course, year);
         const imported = !!findImportedGroup(groups, course.courseId, year);
-        const importedBefore =
-            !imported && groups.some((g) => g.googleClassroomCourseId === course.courseId && g.year < year);
+        // The rest are archived or of an earlier year: chosen by hand only, so as not to make a second one unknowingly.
+        const others = imported ? [] : groups.filter((g) => g.googleClassroomCourseId === course.courseId);
+        const importedArchived = others.some((g) => g.year >= year);
+        const importedBefore = others.length > 0 && !importedArchived;
         const older = twins.some((c) => createdAt(c) > createdAt(course));
         return {
             course,
             grade: courseGrade(course),
             past,
             imported,
+            importedArchived,
             importedBefore,
             showCreated: twins.length > 0 && createdAt(course) > 0,
             selectable: !imported,
-            auto: !imported && !past && !importedBefore && !older,
+            auto: !imported && !past && others.length === 0 && !older,
         };
     });
 };
