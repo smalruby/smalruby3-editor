@@ -4260,8 +4260,14 @@ function sanitizeForSurface(text, maxLen = 600) {
         /([A-Za-z0-9_]*(?:TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL|API_?KEY|PRIVATE_?KEY)[A-Za-z0-9_]*\s*[=:]\s*)("[^"]*"|'[^']*'|\S+)/gi,
         '$1[REDACTED]',
     );
-    // URL のクエリ文字列（presigned URL / トークン入り URL 対策）
-    s = s.replace(/(https?:\/\/[^\s?"'<>]+)\?[^\s"'<>]*/g, '$1?[REDACTED]');
+    // URL のクエリ文字列（presigned URL / トークン入り URL 対策）。
+    // 決まった utm_ だけで、値が短い英小文字・数字のときは残す（宣伝の文案のリンクを、そのままコピーできるように）。
+    // ほかの項目が 1 つでも混ざれば、まるごと伏せる。後ろに続いてよいのは、文や Markdown の閉じの記号だけ。
+    const utm = 'utm_(?:source|medium|campaign|term|content)=[a-z0-9_-]{1,30}';
+    const utmOnly = new RegExp(`^${utm}(?:&${utm})*[)\\]\\x60*.,、。」）]*$`);
+    s = s.replace(/(https?:\/\/[^\s?"'<>]+)\?([^\s"'<>]*)/g, (whole, base, query) =>
+        utmOnly.test(query) ? whole : `${base}?[REDACTED]`,
+    );
     if (s.length > maxLen) s = `${s.slice(0, maxLen)}…（切り詰め。全文はローカルログ参照）`;
     return s;
 }
