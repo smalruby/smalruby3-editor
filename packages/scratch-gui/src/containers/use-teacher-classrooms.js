@@ -179,9 +179,12 @@ const useTeacherClassrooms = ({
     // Archived assignments (issue #1051): kept separate so every existing
     // consumer of `classrooms` keeps its active-only semantics untouched.
     const [archivedClassrooms, setArchivedClassrooms] = useState([]);
-    // The token whose assignment list request has settled (success or failure). An empty
+    // The login and the token whose assignment list request has settled (success or failure); the
+    // login too, because the teacher may come back with the same token. An empty
     // `classrooms` is ambiguous — "not loaded yet" vs "no assignment" — and the class cards
     // must not say 「課題 0 件」 for the former (#3572).
+    // One string, not an object: the same mark must not draw the screen again.
+    const loginAndToken = `${login} ${idToken}`;
     const [classroomsLoadedFor, setClassroomsLoadedFor] = useState(null);
     // The login whose assignment list was read successfully. Unlike `classroomsLoadedFor`, a
     // failed request leaves it unset, so 「not on the list」 can be trusted to mean the teacher
@@ -260,11 +263,12 @@ const useTeacherClassrooms = ({
             }
         } finally {
             setIsLoading(false);
-            if (isCurrentToken(idToken)) setClassroomsLoadedFor(idToken);
+            if (isCurrentLogin(login) && isCurrentToken(idToken)) setClassroomsLoadedFor(loginAndToken);
         }
     }, [
         idToken,
         login,
+        loginAndToken,
         isCurrentLogin,
         isCurrentToken,
         readClassroomList,
@@ -786,7 +790,7 @@ const useTeacherClassrooms = ({
 
     return {
         classrooms,
-        classroomsLoaded: !!idToken && (classroomsLoadedFor === idToken || classroomsListedFor === login),
+        classroomsLoaded: !!idToken && (classroomsLoadedFor === loginAndToken || classroomsListedFor === login),
         classroomsListed: !!idToken && classroomsListedFor === login,
         setClassrooms,
         setAssignedClassrooms,
