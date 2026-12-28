@@ -81,9 +81,12 @@ autopilot が EPIC を Release Check にし、観点のコメント（`<!-- auto
 - 画面は**ホストの Chrome（`mcp__playwright-host__*`・headful）**で動かし、人間がホストの画面で操作を見られるようにする。
 - **観点ごとに、人間が観点を判定できる画面を撮る**（下の「画面を撮って確認ページに載せる」）。1 つの観点に何枚でもよい
   （操作の前と後、先生と生徒の画面、PC とスマホの幅 など）。組を終えるたびに確認ページに載せ、結果の報告に「確認ページに載せた」と書く。
-- 判定は人間が確認ページで行う（観点ごとの機能性・安全性・操作性）。AI は答えの文書（`answers/round-N`）を書かない。
-  AI の見立ては `aiNote` に書く。人間がチャットで答えたときだけ、AI がその答えを下書きに写す。
-- 人間が確認ページで「答えを送る」を押したら、AI が 3. の 4（`POST /delegate`）から続ける。
+- 人間は確認ページで、画面を見て**観点ごとに OK か「気になる」の 1 つ**を選ぶ（人間の決め・2026-12-28）。機能性・安全性・操作性を
+  確かめるのは AI の役目なので、人間に押させない・聞かない。AI の結果を `shots/round-N` の `aspects` に書く（ページは 1 行で見せ、
+  くわしい中身は畳む）。**確かめていないものは入れない**。本物のアカウントなどが要る観点では「今回は確かめない」も選べる
+  （OK と分けて記録し、リリースは止めない）。AI は答えの文書（`answers/round-N`）を書かない。AI の見立ては `aiNote` に書く。人間がチャットで答えたときだけ、AI がその答えを下書きに写す。
+- 人間が「答えた」と言ったら、**セッションの AI がすぐ** 3. の 4（`POST /delegate`）から続け、マージのお願い（3. の 5）まで止まらずに進める
+  （人間の決め・2026-12-28。別のセッションに受け渡しを頼んで 25 分空いた）。
 
 ### 相談を出す前に、セッションの AI が自分で評価する（#5319）
 
@@ -226,7 +229,8 @@ autopilot が EPIC を Release Check にし、観点のコメント（`<!-- auto
      これまでどおり人間に頼む: 「#<EPIC> の行の『答えを AI に渡す』（主ボタン『確認ページを開く』の右）を押してください」。
      断られた理由（`error` の文）を添える。
 5. 人間に報告する。渡せたときは「答えを AI に渡しました」と書き、次の人間の操作を添える:
-   全部 OK なら、release-check の worker が確かめたあと、topic → develop の PR を人間が GitHub で Approve してマージする
+   全部 OK なら、release-check の worker が確かめ、daemon が topic → develop の PR の draft を外す。AI は結果のコメント
+   （`autopilot-release-result` の `allOk=1`）と、PR が draft でないことを確かめてから、人間に GitHub での Approve とマージを頼む
    （マージの時間は問わない。本番へ出す時間はデプロイの側が守る。頼むときはリリースの分類を添える・
    `.claude/rules/merge-and-release.md` の「リリースの分類」）。NG があれば、worker が直しの sub-issue を作るのを待つ。
    Issue の番号・短い題名・PR の番号・GitHub の URL をそろえる（`.claude/rules/communication.md`）。
@@ -251,7 +255,8 @@ autopilot が EPIC を Release Check にし、観点のコメント（`<!-- auto
 ```json
 {"schema":1,"round":3,"updatedAt":1796688371442,
  "points":{"R1":{"shots":[{"asset":"600085e4…","caption":"保存したあと。単元1 の課題が先に並ぶ"}],
-                  "aiNote":"先生: 見出しの「単元」で迷わない。生徒: 名前の欄が無い"}}}
+                  "aiNote":"先生: 見出しの「単元」で迷わない。生徒: 名前の欄が無い",
+                  "aspects":{"function":"ok","safety":"ok","usability":"ok"}}}}
 ```
 
 - 1 つの観点に 12 枚まで。`caption`（200 字まで）は、その画面で何を見ればよいか（「保存したあと。〜が出る」）を書く。
@@ -266,7 +271,8 @@ autopilot が EPIC を Release Check にし、観点のコメント（`<!-- auto
  "decisions":[],"comment":"...","updatedAt":1796688371442}
 ```
 
-- `verdict` は `ok` / `ng`。まだ決まっていない Rn は `results` に入れない。
+- `verdict` は `ok` / `ng`（ページの「気になる」は `ng`）。まだ決まっていない Rn は `results` に入れない。
+- 「今回は確かめない」は `"verdict":"ok","unverified":true`。OK と書きかえない。
 - 確認ページが書いた下書きには、判定がまだ決まっていない Rn（`verdict: null`。メモと途中の `aspects` だけ）も入る。
   続きから始めるときは読んでよいが、送る前に外す（`normalizeReleaseReviewBody` が断る）。
 - 下書きを書くときは `updatedAt` をいまの時刻にする。ページは、自分が最後に保存したものより古い `updatedAt` の下書きを読み込まない。

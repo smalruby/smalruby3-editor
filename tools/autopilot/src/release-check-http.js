@@ -50,7 +50,7 @@ function defaultIo() {
         getEpicMergeFacts: project.getEpicMergeFacts, listPrFeedbackSources: project.listPrFeedbackSources,
         listSubIssueBodies: project.listSubIssueBodies,
         editLabels: project.editLabels, closeIssue: project.closeIssue, findMergedTopicPr: project.findMergedTopicPr,
-        resolvePermissions: project.resolvePermissions,
+        resolvePermissions: project.resolvePermissions, setPrDraft: project.setPrDraft,
     };
 }
 
@@ -571,6 +571,30 @@ function rememberReleaseMerge(state, issue, result, log = () => {}, deps = {}) {
     return true;
 }
 
+/**
+ * 人間の回が全部 OK なら、topic → develop の PR の draft を外す（人間がすぐ Approve してマージできるように）。
+ * 🧭 トラッカーの PR は Status の投影（daemon.js の applyPrProjection）の対象外なので、ここで外す。
+ * 外すのは、確かめた版（headSha）のままの、develop 宛ての open な draft だけ。マージはしない（人間が行う）。
+ * 失敗しても結果の扱いは止めない（モニターの確かめが「draft です」と案内する）。
+ * @returns {Promise<boolean>} 外したか
+ */
+async function readyReleasePr(issue, result, cfg, log = () => {}, deps = {}) {
+    const cand = releaseMergeCandidate(result);
+    if (!cand) return false;
+    const io = { ...defaultIo(), ...deps };
+    try {
+        const pr = await io.getEpicMergeFacts(cfg.repo, cand.pr, await io.readToken(), {}, { files: false });
+        if (!pr || !pr.isDraft || pr.state !== 'OPEN' || pr.baseRefName !== 'develop') return false;
+        if (!pr.headRefOid || !String(pr.headRefOid).toLowerCase().startsWith(cand.head)) return false;
+        await io.setPrDraft(cfg.repo, cand.pr, 'ready', await io.botToken());
+        log(`#${issue}: release check all OK -> PR #${cand.pr} is ready for review`);
+        return true;
+    } catch (e) {
+        log(`#${issue}: PR #${cand.pr} could not be marked ready: ${sanitizeForSurface(e.message)}`);
+        return false;
+    }
+}
+
 /** 材料を消す（EPIC を終わらせたあと） */
 function forgetReleaseMerge(state, issue, deps = {}) {
     if (!state.releaseMerges || !state.releaseMerges[issue]) return;
@@ -803,5 +827,5 @@ module.exports = {
     releasePagesPath, loadReleasePages, saveReleasePages, releasePageTemplateDir, releasePageEnv, rememberReleasePage,
     postReleasePageAnswer, releaseMergeCheckOnce, applyReleaseMergedEpics, finishEpicMerge, releaseMergesPath, loadReleaseMerges,
     epicTopicPrsPath, loadEpicTopicPrs, rememberEpicTopicPr, forgetEpicTopicPr,
-    saveReleaseMerges, rememberReleaseMerge, forgetReleaseMerge, releaseMergeOf, releaseCloseOnce, epicCloseOfferOf,
+    saveReleaseMerges, rememberReleaseMerge, readyReleasePr, forgetReleaseMerge, releaseMergeOf, releaseCloseOnce, epicCloseOfferOf,
 };

@@ -2045,6 +2045,8 @@ async function dispatchInScope(item, cfg, state, log) {
             releaseCheckHttp.rememberReleasePage(state, item.issue, parsed.result, cfg.now(), log);
             // 全部 OK（#2544）なら「GitHub で Approve してマージする」を出す材料を覚える（ほかの結果なら消す）
             releaseCheckHttp.rememberReleaseMerge(state, item.issue, parsed.result, log);
+            // 人間の回が全部 OK なら、topic → develop の PR の draft を外す（マージは人間）
+            await releaseCheckHttp.readyReleasePr(item.issue, parsed.result, cfg, log);
         }
         // signal=error は Blocked で surface する（churn を止める）。理由はサニタイズ済みの
         // 要約だけを GitHub に出し、生ログ（機密を含みうる）はローカル参照に誘導する。
