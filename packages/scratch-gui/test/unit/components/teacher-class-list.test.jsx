@@ -288,7 +288,8 @@ describe('TeacherClassList', () => {
         expect(next('g3')).toHaveTextContent('No assignments yet');
         // 授業日が今日なら日付を付けない。
         expect(next('g4')).toHaveTextContent(/^Today's assignment: Now$/);
-        expect(next('g5')).toHaveTextContent("Today's assignment is not decided yet");
+        // 期限の切れた課題だけなら「未定」と言わない（ストリームの「保存期限の切れた課題しかありません」と食い違わない）。
+        expect(next('g5')).toHaveTextContent('No assignment for today');
     });
 
     test('puts Archive in the card ⋮ menu behind a confirmation (#1959)', async () => {

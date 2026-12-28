@@ -891,7 +891,7 @@ export default {
     'gui.classroom.classList.noAssignments': 'まだ課題がありません',
     'gui.classroom.classList.todayAssignment': '今日の課題「{name}」',
     'gui.classroom.classList.todayAssignmentWithDate': '今日の課題 {date}「{name}」',
-    'gui.classroom.classList.noTodayAssignment': '今日の課題は未定',
+    'gui.classroom.classList.noTodayAssignment': '今日の課題はありません',
     'gui.classroom.classList.hideArchived': 'クラスに戻る',
     'gui.classroom.classList.reviewTitle': '確認が必要な課題',
     'gui.classroom.classList.reviewUnreturned': '返却していない {count}',

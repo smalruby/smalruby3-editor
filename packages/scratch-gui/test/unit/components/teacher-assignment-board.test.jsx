@@ -2117,7 +2117,7 @@ describe('TeacherAssignmentBoard — 標準課題 (#3036)', () => {
         test('［ストリーム］: in the empty list; it opens the screen of［授業］', () => {
             renderStream({ classrooms: [], onCreateFromStandard: jest.fn() });
             expect(byTestId('classroom-board-stream-empty')).toBeInTheDocument();
-            // 「いまの課題」 keeps only its own text (the human chose the list, #3430).
+            // 「今日の課題」 keeps only its own text (the human chose the list, #3430).
             expect(byTestId('classroom-board-current')).not.toHaveTextContent('standard assignments');
             fireEvent.click(byTestId('classroom-board-stream-empty-standard-open'));
             expect(byTestId('classroom-standard-view')).toBeInTheDocument();

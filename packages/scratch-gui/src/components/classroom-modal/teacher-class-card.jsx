@@ -285,7 +285,7 @@ const ClassCard = ({
     } else {
         nextLine = (
             <FormattedMessage
-                defaultMessage="Today's assignment is not decided yet"
+                defaultMessage="No assignment for today"
                 description="Class card line when the class has assignments but none can be today's (e.g. all past their retention date)"
                 id="gui.classroom.classList.noTodayAssignment"
             />

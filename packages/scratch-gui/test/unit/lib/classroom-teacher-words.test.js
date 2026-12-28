@@ -4,11 +4,7 @@
 import en from '../../../src/locales/en.js';
 import ja from '../../../src/locales/ja.js';
 
-const STUDENT_KEYS = [
-    /^gui\.classroom\.error\./,
-    /^gui\.classroom\.stream\./,
-    /^gui\.classroom\.classAssignments\./,
-];
+const STUDENT_KEYS = [/^gui\.classroom\.error\./, /^gui\.classroom\.stream\./, /^gui\.classroom\.classAssignments\./];
 
 const isStudentKey = (key) => STUDENT_KEYS.some((pattern) => pattern.test(key));
 const teacherKeysWith = (messages, words) =>

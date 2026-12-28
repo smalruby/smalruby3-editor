@@ -861,7 +861,7 @@ export default {
     'gui.classroom.classList.noAssignments': 'No assignments yet',
     'gui.classroom.classList.todayAssignment': "Today's assignment: {name}",
     'gui.classroom.classList.todayAssignmentWithDate': "Today's assignment ({date}): {name}",
-    'gui.classroom.classList.noTodayAssignment': "Today's assignment is not decided yet",
+    'gui.classroom.classList.noTodayAssignment': 'No assignment for today',
     'gui.classroom.classList.hideArchived': 'Back to classes',
     'gui.classroom.classList.reviewTitle': 'Needs review',
     'gui.classroom.classList.reviewUnreturned': 'Not returned {count}',
