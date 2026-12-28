@@ -318,6 +318,9 @@ Issue は `bin/bot-gh api "repos/$AUTOPILOT_REPO/issues/$AUTOPILOT_ISSUE/comment
 
 ### 3. 対応する
 
+- **Must を直すときも、同じ役目のものを全部探してから直す**（約束 7）。同じ部品名だけでなく、**形が違っても役目が同じもの**を見る
+  （例: 「離れる前の確認」は、ダイアログのほかに、ページの中に出るものもある）。直したことで動きが変わる操作（閉じる・フォーカス・Esc・
+  ［キャンセル］）を 1 つずつ通し、見た所を、その指摘への返信か PR のコメントに書く。リリース確認の NG は、レビューの直しが作ったものがくり返し出ている。
 - **Must / 改善依頼 / `action:"fix"`**: worktree 内で修正 → 関連テスト（直接関係するテストファイルだけ（`CLAUDE.md` の「ローカルで流すテストの範囲」。全体実行は PR の CI で。どうしても全体の結果が要るときだけ例外で、理由を書く））/lint は **`bin/lint-changed`**（変えたファイルだけ。ルートの `npm run lint` の全体は流さない・全体は CI） → `bin/bot-git` でコミット・push。重い処理は `.claude/rules/parallel-work.md` の「重い処理の一覧」を読んでから流す（jest は `npm exec jest -- --runInBand <file>` でファイルを指定、dev server を 2 つ立てない、終わったらブラウザ・webpack の残りを確かめる）。
 - **push の `[skip preview]`**: autopilot の AI のレビュー（`<!-- autopilot-review-findings round=N -->`）だけに答える
   push は、最後の commit の本文に `[skip preview]` の行を足す（`-m "[skip preview]"`。次も AI のレビューで、プレビューを
@@ -402,7 +405,7 @@ EOF
 echo AUTOPILOT_HITL
 ```
 
-**人間に作業を頼むとき**（CI のログを `tmp/to-ai-files/` に置いてほしい・実機で確かめてほしい など・#2719）は、
+**人間に作業を頼むとき**（CI のログを `tmp/to-ai-files/` に置いてほしい・本物のアカウントで確かめてほしい など・#2719）は、
 (c) の形で結果に **`questions`** を足す。コメントで「置いたら 🙋 を外してください」と頼むだけにしない
 （人間が答えても 🙋 を外し忘れると止まる・#2700）。daemon が `bin/autopilot-ask` と同じ質問のコメントを書き、
 モニターの「答える」に出す。人間が答えると 🙋 が外れ、このフェーズが答えのファイルを受けて続ける
@@ -468,7 +471,7 @@ daemon も run の終了時にこの worktree に残ったものを止める（�
   人間が選ぶと、daemon が本文に `autopilot-recheck:` の日と `autopilot-recheck-what:` を書き、Status を Icebox にし、🙋 を外す。
   その日から AI が確かめ直し、進められれば戻す（PR が開いているので Sprint Backlog ではなく Blocked に戻し、address-review が PR の続きから始める・#4313）。`what` は**読むだけの操作で確かめられる**条件にする
   （例: 「tap 22 以上がリリースから 3 日以上たって npm に出ているか」）。`days` は 1〜90。待たずに進める案も選択肢に並べる。
-- **頼む前に、AI のおすすめで進められる部分は先に進める**（#3821）。人間にしかできない短い操作（コンソールの設定・ログイン・実機・
+- **頼む前に、AI のおすすめで進められる部分は先に進める**（#3821）。人間にしかできない短い操作（コンソールの設定・ログイン・
   権限の付与）や、セッションの AI と一緒に片づけるほうが早いこと（調べもの・人間のログインを借りた確認・方針の相談）が残るときは、
   質問ではなく**頼み**で返す: `"hitlKind":"assist"` と `"assist":{"kind":"human"|"session"|"host","what":"<何を頼むか 1 行>",
   "steps":["<してほしいこと>"],"verify":"<確かめ方>","doneSay":"<済んだら何をするか>","estimateMin":<分>,

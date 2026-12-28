@@ -547,7 +547,7 @@ bin/autopilot-ask <issue> tmp/questions-<issue>.json   # --repo owner/name / --p
 
 ### モニターで頼まれる（🤝 手伝ってほしい・人間のサポート / セッションで一緒に）
 
-worker が自分だけでは進められないもの（Google Cloud のコンソールの操作・ログイン・実機・権限の付与、セッションの AI と
+worker が自分だけでは進められないもの（Google Cloud のコンソールの操作・ログイン・権限の付与、セッションの AI と
 一緒に調べる・人間のログインを借りて確かめる）は、ただ止まらずに**頼み**として返す（`signal=hitl` + `hitlKind:"assist"` + `assist`。
 形は `autonomous-contract.md` §2.3.1）。頼む前に、AI のおすすめで進められる部分は先に進め（`aheadDone`）、残りだけを頼む。
 
@@ -936,7 +936,8 @@ EPIC の最後の確認を 1 枚で済ませるページ（#2474）。決まり�
     質問を Issue とモニターに出す。答えを待つあいだも、ほかの直しは止めない。
   - AI が直したものは仕様として扱う。次の AI の回で、直したところと、その周りの状態をペルソナで確かめ、問題が無ければ OK にし、
     人間の回の観点には残さない。
-  - 人間の回の観点は、**相談するもの・AI では確かめられないもの（実機・音・外部のログイン など）・最後の通しの確認**の 3 つだけにする。
+  - 人間の回の観点は、**相談するもの・AI では確かめられないもの（本物のアカウントでのログイン・音 など）・最後の通しの確認**の 3 つだけにする。
+    iPad・スマホの実機での確認は、人間に頼まない（`.claude/rules/working-practices.md`）。
   - 人間の答えが AI のおすすめと違ったときは、理由を「次からはこう考える」の 1 行にして**ペルソナの学び**（`autopilot-learn --kind persona`）
     としてためる。たまったら、モニターの「📚 学び」と同じ流れで `docs/personas/README.md` の「人間の判断から分かったこと」に PR で足す（Q6）。
 - **リリース確認の線引き**（#3911。AI が相談するかを決める正）:
@@ -1700,7 +1701,7 @@ daemon の `GET /`（既定 `http://localhost:8787/`）は、人間と同意し�
 
   | 状態 | すること | ボタン | 押すと |
   |---|---|---|---|
-  | 🧭 EPIC の最後の確認（Release Check・子が全部済んだ）で topic → develop の PR が develop とコンフリクト | 確かめる | コンフリクトを解消してもらう | `POST /resolve-conflict`。EPIC の PR は直接 push せず、develop を topic に取り込む PR を作って解く（`resolveEpicTopicConflict` → `runTopicSync`。CI が通れば daemon が topic にマージする）。🙋 と Status はそのまま。済めば行は確認のボタンに戻る。自律で進んでいる途中の EPIC は AI の番なのでボタンにしない |
+  | 🧭 EPIC の最後の確認（Release Check・子が全部済んだ）で topic → develop の PR が develop とコンフリクト | 確かめる | コンフリクトを解消してもらう | `POST /resolve-conflict`。EPIC の PR は直接 push せず、develop を topic に取り込む PR を作って解く（`resolveEpicTopicConflict` → `runTopicSync`。CI が通れば daemon が topic にマージする）。🙋 と Status はそのまま。済めば行は確認のボタンに戻る。まとめの PR が板に載っていない（本文が `Refs #<EPIC>`）ときも、develop 宛ての open な PR から探す。自律で進んでいる途中の EPIC は AI の番なのでボタンにしない |
   | 🧭 EPIC で Release Check（最後の確認） | 確かめる | 確認ページを開く | プレビュー / topic → develop の PR と「確認の結果を書く」のダイアログを開く（確認ページの artifact ができるまでのあいだ）。子に答え待ちの質問があれば一文で示す（子は「答えが要る」の欄に出る） |
   | 🧭 EPIC で子が全部済んだ（Release Check の前） | 確かめる | プレビューで確かめる | プレビュー / topic → develop の PR を開く |
   | Review / DoD（ほか 🙋 付き）で OPEN の PR が base とコンフリクト（`mergeable=CONFLICTING`・worker なし） | 確かめる | コンフリクトを解消してもらう | `POST /resolve-conflict`。AI が base を取り込んで解消し push する。🙋 と Status はそのまま（済めば daemon が `mergeable` を直し、行はもとのボタン（Review / DoD なら「PR を見る」）に戻る）。分解済み EPIC の途中の相談の子がこの状態なら、EPIC の行も同じボタン |

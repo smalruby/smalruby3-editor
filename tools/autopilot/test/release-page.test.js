@@ -468,7 +468,7 @@ test('draftReleasePageData: 人間の回は 3 つの観点を判定させず、�
     assert.equal(d.humanRound, true);
     assert.equal(d.personaRound, false);
     assert.equal(d.aspects, null);
-    assert.deepEqual(d.points.map((p) => p.needsReal), ['', 'Google のアカウント', '本物のアカウントや実機']);
+    assert.deepEqual(d.points.map((p) => p.needsReal), ['', 'Google のアカウント', '本物のアカウント']);
     assert.doesNotMatch(d.points[1].rest, /本物が要る/);
 });
 

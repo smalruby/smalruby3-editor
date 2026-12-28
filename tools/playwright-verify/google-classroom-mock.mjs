@@ -8,9 +8,10 @@
 // stg の確認用の先生は、ほかの確認で作ったクラスをたくさん持っている。`onlyMyClasses: true` にすると、この context で作ったクラスと
 // 課題だけが見える（はじめは 1 つも無い先生になる）。保存は stg の本物のサーバーが行う。作ったものは `google.cleanup()` で片づける。
 // 場面: ok / many（クラスが 120 個）/ empty（クラスが無い）/ denied（許可が足りない）/ expired（時間切れ）/ noroster（名簿だけ読めない）
+//       nopost（配信の許可だけが足りない）/ notteacher（そのクラスの先生でない）/ lostpost（配信できたのに返事だけ失われる）
 //       closed（ポップアップを閉じた）/ unchecked（許可のチェックを外した）は、ブラウザの中だけで起きる。
 // google.prompts() は、画面を開いてから許可の窓を求めた回ごとの prompt（'select_account' = アカウントを選ぶ窓）。使い回した回は入らない。
-export const GOOGLE_MOCK_SCENARIOS = ['ok', 'many', 'empty', 'denied', 'expired', 'noroster', 'closed', 'unchecked'];
+export const GOOGLE_MOCK_SCENARIOS = ['ok', 'many', 'empty', 'denied', 'expired', 'noroster', 'nopost', 'notteacher', 'lostpost', 'closed', 'unchecked'];
 
 const KEY = 'verify:googleClassroomMock';
 

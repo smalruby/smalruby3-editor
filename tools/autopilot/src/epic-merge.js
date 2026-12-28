@@ -452,7 +452,9 @@ async function applyEpicTopicSync(targets, cfg, state, log, deps = {}) {
                     ? MAX_TOPIC_SYNC_FIXES
                     : countTopicSyncFixes(await listComments(cfg.repo, t.syncPr, readTok), t.syncPr);
             }
-            const plan = topicSyncPlan({ topicPr, syncPr, ...(deps.startFix && fixes != null ? { fixes } : {}) });
+            // まだ数えていない（fixes == null）のは、直し始める所まで来ていないとき。0 回として見る。渡さないと「使い切った」と
+            // 見なされ、1 つ落ちてほかのチェックが走っているあいだに、1 度も直さずに人間へ渡していた
+            const plan = topicSyncPlan({ topicPr, syncPr, ...(deps.startFix ? { fixes: fixes == null ? 0 : fixes } : {}) });
             // 読んでいるあいだに、もう 1 つの呼び出し（tick と競合の見張り・#3341）が取り込みを始めていたら触らない
             // （二重に始めない・running の追跡を上書きしない）
             if (state.topicSyncs[t.epic] && state.topicSyncs[t.epic].running) continue;
@@ -782,18 +784,25 @@ async function runTopicSyncFix(t, cfg, state, log, deps = {}) {
  * モニターの解消ボタン（POST /resolve-conflict）を EPIC の行で押したとき、topic → develop の PR のコンフリクトを
  * develop を topic に取り込む経路（{@link runTopicSync}）で解く（#2536・I/O）。相手かどうかは
  * {@link epicConflictSyncTarget}。read は EPIC の OPEN の PR 1 件の `gh pr view` だけ（EPIC でなければ読まない）。
+ * 板に PR が載っていないときは、先に develop 宛ての open な PR の一覧を 1 回読んで探す（{@link topicPrForEpic}）。
  * 始めたら `state.topicSyncs` に載せ、取り込む PR のマージは tick の {@link applyEpicTopicSync} が続ける。
  * @param {object} item board item（issue / kind / tracker / subIssues / prs）
- * @param {object} deps { startSync(target), getFacts(repo, pr, token), readToken }
+ * @param {object} deps { startSync(target), getFacts(repo, pr, token), listOpenTopicPrs(repo, base, token), readToken }
  * @returns {Promise<object|null>} 始めた（もう走っていれば already: true）相手。相手でなければ null（呼び出し側が従来の resolve-conflict に回す）
  */
 async function resolveEpicTopicConflict(item, cfg, state, log, deps = {}) {
     if (!isEpicBoardItem(item)) return null;
     const open = (item.prs || []).filter((p) => p && p.state === 'OPEN');
-    const pr = open.find((p) => p.mergeable === 'CONFLICTING') || open[0];
+    const read = async () => deps.readToken || project.readToken();
+    let pr = open.find((p) => p.mergeable === 'CONFLICTING') || open[0];
+    if (!pr) {
+        // まとめの PR は本文が `Refs #<EPIC>` なので、Issue を閉じる PR だけを集める板には載らない。見張りと同じ探し方で見つける
+        const prs = await (deps.listOpenTopicPrs || project.listOpenTopicPrs)(cfg.repo, 'develop', await read());
+        pr = topicPrForEpic(item.issue, prs);
+    }
     if (!pr) return null;
     const getFacts = deps.getFacts || ((repo, n, tok) => project.getEpicMergeFacts(repo, n, tok, {}, { files: false }));
-    const facts = await getFacts(cfg.repo, pr.number, deps.readToken || await project.readToken());
+    const facts = await getFacts(cfg.repo, pr.number, await read());
     const t = epicConflictSyncTarget(item, facts);
     if (!t) return null;
     if (!state.topicSyncs) state.topicSyncs = {};
@@ -811,7 +820,7 @@ async function resolveEpicTopicConflict(item, cfg, state, log, deps = {}) {
     if (!syncPr) {
         // daemon の再起動で追跡を失っても、取り込む PR が開いていれば作り直さずにそれを使う（作ると重なって失敗する）
         const findOpen = deps.findOpenPr || project.findOpenPr;
-        const open = await findOpen(cfg.repo, topicSyncBranch(t.topic, t.base), t.topic, deps.readToken || await project.readToken());
+        const open = await findOpen(cfg.repo, topicSyncBranch(t.topic, t.base), t.topic, await read());
         syncPr = (open && open.number) || null;
     }
     // 人間がボタンで始め直したので、前の失敗の覚え（#3341）は消す
