@@ -89,7 +89,7 @@
    同じ日に決め直すと、まちがえた課題の授業日が元に戻る（応答の `restored` を一覧にも入れる。生徒がもう入っていれば戻らない）。
 2. Google Classroom に配信する（`POST /classrooms/{id}/google-assignment`。題は課題名・説明なし・トピックなし）。もう配信した課題は、配信し直さない。
 
-- Google の許可の窓は、押したらすぐに求める（あとから開くと、ブラウザが止めることがあるため）。窓を開いているあいだに別の課題へ決め直したら、前の課題は配信しない。
+- Google の許可の窓は、押したらすぐに求める（あとから開くと、ブラウザが止めることがあるため）。窓を開いているあいだや、配信の前の読み直しのあいだに別の課題へ決め直したら、前の課題は配信しない。
 - 途中でログアウトしても、始まった配信は最後まで行う。次の先生の画面には何も出さない。
 
 #### 配信の様子
@@ -103,7 +103,7 @@
 | まだ配信していない・できなかった（翌週も） | **赤い文字**「まだ Google Classroom に配信していません」と、主ボタン［Google Classroom に配信する］（このあいだ［全画面で映す］は副ボタン）。できなかった理由があれば、その下に出す | `classroom-today-post-unposted`・`classroom-today-post-submit`・`classroom-today-post-message` |
 | できたか分からない | 「配信できたか確かめられません」と［確かめる］（同じ配信の口をもう一度呼ぶ。2 つにはならない）。赤い文字は出さない | `classroom-today-post-unknown`・`classroom-today-post-check` |
 | コースの先生と確かめられない共同の先生 | 赤い文字と、押せないボタン。だれに頼むかと「自分もこの Google Classroom のクラスの先生です（確認する）」（[配信の画面](teacher-post-assignment.md)と同じ決まり） | `classroom-today-post-blocked`・`classroom-today-post-verify` |
-| 古いタブから配信しようとした | 配信せずに、いまの今日の課題を出し、「ほかの画面で今日の課題が替わっていたので、配信しませんでした。…」 | `classroom-today-post-stale` |
+| 古いタブから配信しようとした（ほかの画面で 📌 が外されていたときも） | 配信せずに、いまの今日の課題を出し、「ほかの画面で今日の課題が替わっていたので、配信しませんでした。…」 | `classroom-today-post-stale` |
 | つないでいないクラス・Microsoft の先生 | 決めた直後だけ「✓ 今日の課題にしました」。Classroom の言葉を出さない | `classroom-today-post-decided` |
 
 まとまり全体は `classroom-today-post`。

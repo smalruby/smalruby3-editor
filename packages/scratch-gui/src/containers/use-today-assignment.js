@@ -84,6 +84,8 @@ const useTodayAssignment = ({
     const postingRef = useRef(new Set());
     // The assignment decided last in each class, on this screen.
     const decidedRef = useRef({});
+    // The last press that decides one in each class ({classroomId}), from before it is saved.
+    const decidingRef = useRef({});
 
     const setEntry = useCallback(
         (session, classroomId, status, message = '') => {
@@ -138,6 +140,7 @@ const useTodayAssignment = ({
     const save = useCallback(
         async (session, classroom, groupId) => {
             savingRef.current = true;
+            decidingRef.current[groupId] = { classroomId: classroom.classroomId };
             clearError();
             setIsLoading(true);
             try {
@@ -278,8 +281,9 @@ const useTodayAssignment = ({
             if (!(await save(session, classroom, group.groupId))) return false;
             if (willPost) {
                 whilePosting(session, classroom.classroomId, () => post(session, classroom, group.groupId, access));
-            } else if (!usesGoogle) {
-                setEntry(session, classroom.classroomId, TODAY_POST.DECIDED);
+            } else {
+                // Nothing to post: what an earlier press left (a failure, an old tab) is over.
+                setEntry(session, classroom.classroomId, usesGoogle ? null : TODAY_POST.DECIDED);
             }
             return true;
         },
@@ -298,6 +302,7 @@ const useTodayAssignment = ({
             const { classroomId } = classroom;
             const { groupId } = group;
             const shownId = group.todayAssignmentId || null;
+            const decidingBefore = decidingRef.current[groupId];
             await whilePosting(session, classroomId, async () => {
                 const access = beginAccess();
                 let freshGroup;
@@ -318,12 +323,20 @@ const useTodayAssignment = ({
                     fail(session, classroomId, err);
                     return;
                 }
+                // Decided another one on this screen while reading: the answer is older than that.
+                const deciding = decidingRef.current[groupId];
+                if (deciding !== decidingBefore && deciding.classroomId !== classroomId) {
+                    setEntry(session, classroomId, null);
+                    return;
+                }
                 const todayId = (freshGroup && freshGroup.todayAssignmentId) || null;
                 if (!freshClassroom || (todayId !== classroomId && todayId !== shownId)) {
                     setEntry(session, classroomId, null);
                     if (!isCurrentLogin(session.login)) return;
                     if (freshGroup) patchGroup(groupId, freshGroup);
-                    if (todayId && todayId !== classroomId) setEntry(session, todayId, TODAY_POST.STALE);
+                    // 📌 taken off on another screen: the same assignment may stay on the card because of its date.
+                    const currentId = todayId || classroomId;
+                    if (freshClassroom || currentId !== classroomId) setEntry(session, currentId, TODAY_POST.STALE);
                     await loadClassrooms();
                     return;
                 }

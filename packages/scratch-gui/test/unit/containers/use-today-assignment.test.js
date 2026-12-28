@@ -87,7 +87,7 @@ const setup = ({ provider = 'google', group: groupOver = {}, classrooms: list, a
                 intl: { formatMessage: (m) => m.defaultMessage },
                 ...fns,
             });
-            return { ...today, group, classrooms };
+            return { ...today, group, classrooms, setClassrooms };
         },
         { initialProps: { idToken: 'token' } },
     );
@@ -95,7 +95,11 @@ const setup = ({ provider = 'google', group: groupOver = {}, classrooms: list, a
     const status = (id) => (hook.result.current.posts[id] || {}).status;
     const make = (id) => act(async () => void (await hook.result.current.handleMakeToday(row(id))));
     const post = (id) => act(async () => void (await hook.result.current.handlePostToday(row(id))));
-    return { ...hook, ...fns, row, status, make, post };
+    const patchRow = (id, changes) =>
+        hook.result.current.setClassrooms((prev) =>
+            prev.map((c) => (c.classroomId === id ? { ...c, ...changes } : c)),
+        );
+    return { ...hook, ...fns, row, status, make, post, patchRow };
 };
 
 describe('決めて配信する', () => {
@@ -387,6 +391,41 @@ describe('古いタブ', () => {
         await t.post('a');
         expect(classroomAPI.postGoogleAssignment).not.toHaveBeenCalled();
         expect(t.result.current.group.todayAssignmentId).toBeNull();
+    });
+
+    test('ほかのタブで外されても同じ課題が出たままのときは、配信しなかったことを伝える', async () => {
+        const t = setup({ group: { todayAssignmentId: 'a' } });
+        await t.post('a');
+        expect(t.status('a')).toBe(TODAY_POST.STALE);
+    });
+
+    test('配信しなかった知らせは、もう配信した課題に決め直すと消える', async () => {
+        const t = setup({ group: { todayAssignmentId: 'a' } });
+        server.today = 'b';
+        server.posted.add('b');
+        await t.post('a');
+        expect(t.status('b')).toBe(TODAY_POST.STALE);
+        act(() => t.patchRow('b', { googleClassroomCourseWorkId: 'w-b' }));
+        await t.make('b');
+        expect(t.status('b')).toBeUndefined();
+    });
+
+    test('読み直しているあいだにこの画面で決め直したら、前の課題は配信せず、新しい課題は配信する', async () => {
+        server.today = 'a';
+        const t = setup({ group: { todayAssignmentId: 'a' } });
+        const reading = deferred();
+        classroomAPI.listGroups.mockReturnValueOnce(reading.promise);
+        const consent = deferred();
+        t.askGoogleAccess.mockResolvedValueOnce('google-token').mockReturnValueOnce(consent.promise);
+        await act(async () => void t.result.current.handlePostToday(t.row('a')));
+        await t.make('b');
+        await act(async () => reading.resolve({ groups: [{ groupId: 'g1', todayAssignmentId: 'a' }] }));
+        await act(async () => consent.resolve('google-token'));
+        await flush();
+        expect(classroomAPI.postGoogleAssignment.mock.calls.map((c) => c[2])).toEqual(['b']);
+        expect(t.result.current.group.todayAssignmentId).toBe('b');
+        expect(t.status('a')).toBeUndefined();
+        expect(t.status('b')).toBe(TODAY_POST.POSTED);
     });
 
     test('ほかのタブでもうしまった・消した課題も、配信しない', async () => {

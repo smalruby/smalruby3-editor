@@ -189,6 +189,20 @@ describe('requestClassroomAccessToken (token client options)', () => {
         });
     });
 
+    test('asked again while the window is open: the one before ends as closed, not waiting forever (#5488)', async () => {
+        const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+        const { requestClassroomAccessToken } = require('../../../src/lib/google-classroom-auth');
+        const first = requestClassroomAccessToken().catch((err) => err);
+        await tick();
+        const second = requestClassroomAccessToken();
+        await tick();
+        const waiting = Symbol('still waiting');
+        const ended = await Promise.race([first, tick().then(() => waiting)]);
+        expect(ended).toMatchObject({ googleAuthError: 'popup_closed' });
+        client.callback({ state: request.mock.calls[1][0].state, access_token: 'tok-2', expires_in: 3600 });
+        await expect(second).resolves.toBe('tok-2');
+    });
+
     test('marks the Google error code on a failed token response', async () => {
         const { requestClassroomAccessToken } = require('../../../src/lib/google-classroom-auth');
         request.mockImplementation(() => client.callback({ error: 'admin_policy_enforced' }));
