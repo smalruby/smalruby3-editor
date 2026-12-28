@@ -36,6 +36,8 @@ export const appendReusedTopic = (group, topic) => {
     return { ...group, topics: [...topics, topic] };
 };
 
+const noop = () => {};
+
 /**
  * @param {object} params - hook dependencies
  * @param {string} params.idToken - teacher ID token
@@ -52,6 +54,8 @@ export const appendReusedTopic = (group, topic) => {
  * @param {Function} params.setPhase - phase setter
  * @param {Function} [params.markClassroomCreated] - remember a new assignment
  *   so its first open shows the description tab
+ * @param {Function} [params.onLeaveClass] - close what was left open over the screen of the class (#5447).
+ *   Called when a class opens too: not every way out of a class goes through the class list
  * @returns {object} groups state and handlers
  */
 const useTeacherGroups = ({
@@ -67,6 +71,7 @@ const useTeacherGroups = ({
     setIsLoading,
     setPhase,
     markClassroomCreated = () => {},
+    onLeaveClass = noop,
 }) => {
     const { login, isCurrentLogin, isCurrentToken } = useTeacherLogin(idToken);
     const [groups, setGroups] = useState([]);
@@ -250,20 +255,22 @@ const useTeacherGroups = ({
     const handleSelectGroup = useCallback(
         (group) => {
             clearError();
+            onLeaveClass();
             setSelectedGroup(group);
             setSelectedClassroom(null);
             setPhase('teacher-dashboard');
         },
-        [clearError, setSelectedClassroom, setPhase],
+        [clearError, onLeaveClass, setSelectedClassroom, setPhase],
     );
 
     /** Back to the class list (the post-login landing view). */
     const handleShowClassList = useCallback(() => {
         clearError();
+        onLeaveClass();
         setSelectedGroup(null);
         setSelectedClassroom(null);
         setPhase('teacher-class-list');
-    }, [clearError, setSelectedClassroom, setPhase]);
+    }, [clearError, onLeaveClass, setSelectedClassroom, setPhase]);
 
     /**
      * Inline assignment creation inside a class (E-3): only the assignment
@@ -488,6 +495,7 @@ const useTeacherGroups = ({
                 }
                 await loadGroups();
                 if (!isCurrentLogin(login)) return;
+                onLeaveClass();
                 setSelectedGroup(group);
                 setSelectedClassroom(null);
                 setPhase('teacher-dashboard');
@@ -506,6 +514,7 @@ const useTeacherGroups = ({
             login,
             isCurrentLogin,
             loadGroups,
+            onLeaveClass,
             setClassrooms,
             setSelectedClassroom,
             setPhase,

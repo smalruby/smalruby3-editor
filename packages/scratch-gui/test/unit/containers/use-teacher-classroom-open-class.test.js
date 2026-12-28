@@ -13,6 +13,7 @@ jest.mock('../../../src/lib/classroom-api.js', () => ({
     __esModule: true,
     default: Object.fromEntries(
         [
+            'createGroup',
             'getClassroom',
             'getSharedAssignment',
             'importSharedAssignment',
@@ -26,6 +27,7 @@ jest.mock('../../../src/lib/classroom-api.js', () => ({
             'listSubmissions',
             'lookupSharedByPasscode',
             'migrateGroups',
+            'reportSharedAssignment',
             'shareAssignment',
         ].map((name) => [name, jest.fn()]),
     ),
@@ -43,7 +45,7 @@ const later = () => {
     return { promise, ...settle };
 };
 
-const renderInClass = async () => {
+const renderInClass = async (showError = jest.fn()) => {
     const props = {
         clearError: jest.fn(),
         dispatch: jest.fn(),
@@ -52,7 +54,7 @@ const renderInClass = async () => {
         phase: 'teacher-class-list',
         setIsLoading: jest.fn(),
         setPhase: jest.fn(),
-        showError: jest.fn(),
+        showError,
         showSessionExpiredError: jest.fn(),
         vm: {},
     };
@@ -154,5 +156,65 @@ describe('useTeacherClassroom — opening a class shows the screen of the class 
             passcodeLookup: null,
             sharedDetail: null,
         });
+    });
+
+    test('the class made by a slow creation opens without the screens of the class opened meanwhile', async () => {
+        const slow = later();
+        const made = { groupId: 'g3', name: '技術 3組', schemaVersion: 2 };
+        classroomAPI.createGroup.mockReturnValue(slow.promise);
+        const result = await renderInClass();
+        await act(async () => result.current.handleShowClassList());
+        act(() => {
+            result.current.handleCreateClassWithAssignment({ name: made.name, year: 2026, studentCount: 30 });
+        });
+        await act(async () => result.current.handleSelectGroup(g2));
+        await act(async () => result.current.shared.handleOpenCatalog());
+        await act(async () => slow.resolve(made));
+        expect(result.current.selectedGroup).toEqual(made);
+        expect(over(result)).toEqual([]);
+    });
+
+    test('a report sent before leaving does not mark the shared assignment opened later', async () => {
+        const slow = later();
+        classroomAPI.reportSharedAssignment.mockReturnValue(slow.promise);
+        const result = await renderInClass();
+        act(() => {
+            result.current.shared.handleReportShared('s1', '理由');
+        });
+        await act(async () => result.current.handleShowClassList());
+        await act(async () => result.current.handleSelectGroup(g2));
+        await act(async () => result.current.shared.handleOpenSharedDetail('s2'));
+        await act(async () => slow.resolve({}));
+        expect(result.current.shared.reportSent).toBe(false);
+    });
+
+    test('a report that fails after leaving is told where the teacher is now', async () => {
+        const slow = later();
+        const showError = jest.fn();
+        classroomAPI.reportSharedAssignment.mockReturnValue(slow.promise);
+        const result = await renderInClass(showError);
+        act(() => {
+            result.current.shared.handleReportShared('s1', '理由');
+        });
+        await act(async () => result.current.handleShowClassList());
+        await act(async () => slow.reject(new TypeError('Failed to fetch')));
+        expect(result.current.shared.reportError).toBeNull();
+        expect(showError).toHaveBeenCalledTimes(1);
+    });
+
+    test.each([
+        ['一覧', 'listSharedAssignments', (shared) => shared.handleOpenCatalog()],
+        ['詳細', 'getSharedAssignment', (shared) => shared.handleOpenSharedDetail('s1')],
+    ])('a failure to read みんなの課題 (%s) is not told after leaving the class', async (_name, api, open) => {
+        const slow = later();
+        const showError = jest.fn();
+        classroomAPI[api].mockReturnValue(slow.promise);
+        const result = await renderInClass(showError);
+        act(() => {
+            open(result.current.shared);
+        });
+        await act(async () => result.current.handleShowClassList());
+        await act(async () => slow.reject(new TypeError('Failed to fetch')));
+        expect(showError).not.toHaveBeenCalled();
     });
 });

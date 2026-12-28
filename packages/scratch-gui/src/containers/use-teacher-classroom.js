@@ -117,6 +117,16 @@ const useTeacherClassroom = ({
         projectChanged,
     });
 
+    const shared = useSharedAssignments({
+        idToken: auth.idToken,
+        handleTeacher401: auth.handleTeacher401,
+        loadClassrooms: classrooms.loadClassrooms,
+        clearError,
+        showError: showErrorOfLogin,
+        intl,
+        setIsLoading,
+    });
+
     const groups = useTeacherGroups({
         idToken: auth.idToken,
         handleTeacher401: auth.handleTeacher401,
@@ -130,6 +140,7 @@ const useTeacherClassroom = ({
         setIsLoading,
         setPhase: setPhaseOfLogin,
         markClassroomCreated: classrooms.markClassroomCreated,
+        onLeaveClass: shared.closeSharedScreens,
     });
 
     const standardAssign = useStandardAssign({
@@ -241,32 +252,6 @@ const useTeacherClassroom = ({
         groups: groups.groups,
     });
 
-    const shared = useSharedAssignments({
-        idToken: auth.idToken,
-        handleTeacher401: auth.handleTeacher401,
-        loadClassrooms: classrooms.loadClassrooms,
-        clearError,
-        showError: showErrorOfLogin,
-        intl,
-        setIsLoading,
-    });
-
-    // Going to the class list and opening a class both close what was left open over the screen of
-    // the class (#5447). Opening does it too: not every way out of a class goes through the list.
-    const { handleSelectGroup: selectGroup, handleShowClassList: showClassList } = groups;
-    const { closeSharedScreens } = shared;
-    const handleSelectGroup = useCallback(
-        (group) => {
-            closeSharedScreens();
-            selectGroup(group);
-        },
-        [closeSharedScreens, selectGroup],
-    );
-    const handleShowClassList = useCallback(() => {
-        closeSharedScreens();
-        showClassList();
-    }, [closeSharedScreens, showClassList]);
-
     // お知らせセンター (EPIC #1111)
     const notifications = useTeacherNotifications({
         idToken: auth.idToken,
@@ -364,7 +349,7 @@ const useTeacherClassroom = ({
                 }
                 if (target && target.groupId) {
                     const group = (groups.groups || []).find((g) => g.groupId === target.groupId);
-                    if (group) handleSelectGroup(group);
+                    if (group) groups.handleSelectGroup(group);
                 }
                 classrooms.handleSelectClassroom(link.classroomId);
             } else if (link.kind === 'shared-mine') {
@@ -386,11 +371,11 @@ const useTeacherClassroom = ({
                     );
                     return;
                 }
-                handleSelectGroup(target);
+                groups.handleSelectGroup(target);
                 shared.handleOpenCatalogMine();
             }
         },
-        [notifications, classrooms, groups, handleSelectGroup, shared, showError, intl],
+        [notifications, classrooms, groups, shared, showError, intl],
     );
 
     // お知らせパネルの「すべて見る」→ 全件一覧ページ（#1111 レビュー）。
@@ -548,8 +533,8 @@ const useTeacherClassroom = ({
         groupsKnown: groups.groupsKnown,
         groupsLoaded: groups.groupsLoaded,
         selectedGroup: groups.selectedGroup,
-        handleSelectGroup,
-        handleShowClassList,
+        handleSelectGroup: groups.handleSelectGroup,
+        handleShowClassList: groups.handleShowClassList,
         handleCreateClassWithAssignment: groups.handleCreateClassWithAssignment,
         handleUpdateGroupTopics: groups.handleUpdateGroupTopics,
         handleCreateAssignmentInClass,

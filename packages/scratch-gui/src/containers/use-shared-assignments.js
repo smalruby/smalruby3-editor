@@ -232,6 +232,7 @@ const useSharedAssignments = ({
 
     const loadCatalog = useCallback(
         async ({ tab = catalogTab, filters = {}, cursor = null, append = false } = {}) => {
+            const isSameVisit = followVisit();
             const request = ++catalogRequestRef.current;
             const isLatest = () => request === catalogRequestRef.current;
             const isWanted = () => isLatest() && isCurrentLogin(login);
@@ -252,7 +253,7 @@ const useSharedAssignments = ({
                 if (!isWanted()) return;
                 if (err.status === 401) {
                     await handleTeacher401();
-                } else {
+                } else if (isSameVisit()) {
                     showError(translateError(intl, err));
                 }
             } finally {
@@ -263,6 +264,7 @@ const useSharedAssignments = ({
             idToken,
             login,
             isCurrentLogin,
+            followVisit,
             catalogTab,
             clearError,
             showError,
@@ -345,7 +347,7 @@ const useSharedAssignments = ({
                 if (!isCurrentLogin(login)) return;
                 if (err.status === 401) {
                     await handleTeacher401();
-                } else {
+                } else if (isSameVisit()) {
                     showError(translateError(intl, err));
                 }
             } finally {
@@ -499,25 +501,29 @@ const useSharedAssignments = ({
 
     const handleReportShared = useCallback(
         async (sharedId, reason) => {
+            const isSameVisit = followVisit();
             clearError();
             setReportError(null);
             setCatalogLoading(true);
             try {
                 await classroomAPI.reportSharedAssignment(idToken, sharedId, reason);
-                if (!isCurrentLogin(login)) return;
+                if (!isSameVisit()) return;
                 setReportSent(true);
             } catch (err) {
                 if (!isCurrentLogin(login)) return;
                 if (err.status === 401) {
                     await handleTeacher401();
-                } else {
+                } else if (isSameVisit()) {
                     setReportError(translateError(intl, err));
+                } else {
+                    // The dialog is closed: say it where the teacher is now.
+                    showError(translateError(intl, err));
                 }
             } finally {
                 setCatalogLoading(false);
             }
         },
-        [idToken, login, isCurrentLogin, clearError, handleTeacher401, intl],
+        [idToken, login, isCurrentLogin, followVisit, clearError, showError, handleTeacher401, intl],
     );
     const handleClearReportError = useCallback(() => setReportError(null), []);
 
