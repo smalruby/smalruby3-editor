@@ -29,6 +29,9 @@ const baseProps = {
     setPhase: jest.fn(),
 };
 
+// Tokens of the same teacher: the second one renews the login.
+const token = (n) => `h.${btoa(JSON.stringify({ sub: 'a', n }))}.s`;
+
 const renderGroups = (idToken) =>
     renderHook((props) => useTeacherGroups(props), { initialProps: { ...baseProps, idToken } });
 
@@ -127,6 +130,22 @@ describe('useTeacherGroups groupsLoaded (#1199)', () => {
         rerender({ ...baseProps, idToken: 'tok' });
         expect(result.current.groupsLoaded).toBe(false);
         await act(async () => answer({ groups: [{ groupId: 'g1', schemaVersion: 2 }] }));
+        expect(result.current.groupsLoaded).toBe(true);
+    });
+
+    // A mark of the old request would take the place of the current one: "loading" would never end.
+    test.each([
+        ['the login before', [null, 'tok']],
+        ['the token before it was renewed', [token(2)]],
+    ])('stays settled after a failure when an answer to %s fails later', async (_name, idTokens) => {
+        const asked = [];
+        mockListGroups.mockImplementation(() => new Promise((_resolve, reject) => asked.push(reject)));
+        const { result, rerender } = renderGroups(idTokens[0] ? token(1) : 'tok');
+        for (const idToken of idTokens) rerender({ ...baseProps, idToken });
+        expect(asked).toHaveLength(2);
+        await act(async () => asked[1](new Error('network')));
+        expect(result.current.groupsLoaded).toBe(true);
+        await act(async () => asked[0](new Error('network')));
         expect(result.current.groupsLoaded).toBe(true);
     });
 });
