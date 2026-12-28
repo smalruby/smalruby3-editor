@@ -82,7 +82,7 @@ const ClassroomTeacherMenu = ({ className, activeClassName, menuClassName, place
             if (!token) {
                 // The persisted record is gone; drop the last assignment read
                 // from it at startup so the next teacher to log in on this
-                // browser is not offered someone else's "いまの課題を開く".
+                // browser is not offered someone else's "前に開いた課題を開く".
                 dispatch(setTeacherLastSelection(null));
                 return;
             }

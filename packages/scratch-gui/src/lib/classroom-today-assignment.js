@@ -1,8 +1,16 @@
 /**
- * 先生の画面の「今日の課題」（📌）と［いまの様子］の判断（EPIC #2704・#2989）。
+ * 先生の画面の「今日の課題」と［いまの様子］の判断（EPIC #2704・#2989・EPIC #5480）。
+ * 今日の課題は、クラスの一覧・ストリーム・授業・全画面のどこでも `streamTodayAssignment` で決める。
+ * 生徒の画面は `todayAssignmentOf`（classroom-class-assignments.js）が同じ決まりで決める。
  * 画面の決まりは docs/classroom/ui-ux.md の「クラスの課題を選ぶ」。
  */
-import { currentAssignmentFor, isAssignmentExpired, lessonDateKey } from './classroom-class-list-summary.js';
+import {
+    currentAssignmentFor,
+    isAssignmentExpired,
+    isLessonDateUndecided,
+    lessonDateKey,
+    localDateKey,
+} from './classroom-class-list-summary.js';
 
 /** ［いまの様子］で課題ごとに塗る色の数（`classroom-modal.css` の `.presenceColor0`〜）。 */
 const PRESENCE_COLOR_COUNT = 6;
@@ -29,8 +37,35 @@ const pinnedTodayAssignment = (group, classrooms, now = Date.now()) => {
 };
 
 /**
- * ［ストリーム］の左のカードに出す課題。📌 で決めた課題があればそれ（見出しは「今日の課題」）、
- * 無ければいまの決め方（`currentAssignmentFor`。見出しは「いまの課題」）。同じ日の課題が 2 つ以上あれば
+ * 生徒の一覧と同じ順（サーバーの `sortClassAssignments`: トピックの順 → 未定は後ろ → 授業日 → id）に並べる。
+ * 授業日・第何時・名前が全部同じ課題が 2 つあるとき、`currentAssignmentFor` は先にあるほうを選ぶので、
+ * 先生の一覧も同じ順にしてから渡し、先生と生徒の今日の課題を食い違わせない。
+ * @param {?object} group - クラス（`topics`）
+ * @param {Array<object>} classrooms - そのクラスの課題の一覧
+ * @returns {Array<object>} 並べた新しい配列
+ */
+const inStudentOrder = (group, classrooms) => {
+    const topics = (group && Array.isArray(group.topics) && group.topics) || [];
+    const topicRank = (topic) => {
+        if (!topic) return -1;
+        const index = topics.indexOf(topic);
+        return index < 0 ? topics.length : index;
+    };
+    const cmp = (x, y) => (x === y ? 0 : x < y ? -1 : 1);
+    return (classrooms || [])
+        .slice()
+        .sort(
+            (a, b) =>
+                topicRank(a.topic) - topicRank(b.topic) ||
+                cmp(isLessonDateUndecided(a), isLessonDateUndecided(b)) ||
+                cmp(String(a.sortDate || ''), String(b.sortDate || '')) ||
+                cmp(String(a.classroomId || ''), String(b.classroomId || '')),
+        );
+};
+
+/**
+ * 今日の課題。先生の画面はどこでもこれで決める（EPIC #5480）。📌 で決めた課題があればそれ、
+ * 無ければ授業日がいちばん近い課題（`currentAssignmentFor`）。同じ日の課題が 2 つ以上あれば
  * 第何時の小さいもの（#3920。生徒の帯 `todayAssignmentOf` と同じ `numberOf` を渡してそろえる）。
  * @param {?object} group - クラス
  * @param {Array<object>} classrooms - そのクラスの課題の一覧
@@ -42,9 +77,19 @@ const pinnedTodayAssignment = (group, classrooms, now = Date.now()) => {
 const streamTodayAssignment = (group, classrooms, now, { numberOf = {} } = {}) => {
     const pinned = pinnedTodayAssignment(group, classrooms, now);
     if (pinned) return { classroom: pinned, date: lessonDateKey(pinned) || '', pinned: true };
-    const current = currentAssignmentFor(classrooms, now, { numberOf });
+    const current = currentAssignmentFor(inStudentOrder(group, classrooms), now, { numberOf });
     return current ? { classroom: current.classroom, date: current.date, pinned: false } : null;
 };
+
+/**
+ * 今日の課題が前回の授業のものなら、その授業日（「前回 11/14 の課題」の印・EPIC #5480）。
+ * 授業日の翌日から出す。授業日が無い・今日・これからなら null。先生の画面だけで使う。
+ * @param {?{date: string}} today - 今日の課題（`streamTodayAssignment`）
+ * @param {number} now - いまの時刻（ms epoch）
+ * @returns {?string} 授業日（`YYYY-MM-DD`）
+ */
+const previousLessonDate = (today, now) =>
+    today && today.date && today.date < localDateKey(now) ? today.date : null;
 
 /**
  * 課題ごとの「いま N 人」。presence は席ごとにいちばん新しく開いた課題 1 つなので、
@@ -111,7 +156,7 @@ const BOARD_SUMMARY_MAX = 3;
 
 /**
  * ［授業］を開いたとき（presence を読んだとき）に、数を読む課題（#3849）。
- * 生徒がいる課題の行に「参加 N/32」を出すため、今日の課題（📌 か、授業日で決めたいまの課題。
+ * 生徒がいる課題の行に「参加 N/32」を出すため、今日の課題（📌 か、授業日がいちばん近い課題。
  * 生徒は参加コードで参加するか、ここへ移ってくる）と、いま開いている生徒がいる課題（人数の多い順、
  * 同じなら一覧の順）を、合わせて `max` 件まで返す。アクティブな課題の一覧に無いものは返さない。
  * @param {Array<object>} classrooms - そのクラスのアクティブな課題（［授業］の並び）
@@ -145,5 +190,6 @@ export {
     pinnedTodayAssignment,
     presenceGrid,
     presenceLegend,
+    previousLessonDate,
     streamTodayAssignment,
 };

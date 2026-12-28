@@ -1549,7 +1549,7 @@ describe("TeacherAssignmentBoard — today's assignment and［いまの様子］
         });
         const pin = byTestId('classroom-board-pin-c1');
         expect(pin).toHaveAttribute('aria-pressed', 'true');
-        expect(pin.textContent).toContain('Today');
+        expect(byTestId('classroom-board-current-mark-c1')).toHaveTextContent("Today's assignment");
         await act(async () => {
             fireEvent.click(pin);
         });
@@ -1596,9 +1596,9 @@ describe("TeacherAssignmentBoard — today's assignment and［いまの様子］
         expect(byTestId('classroom-board-current-name').textContent).toBe('課題1');
     });
 
-    test('without a pin the stream card keeps「いまの課題」', () => {
+    test('without a pin the stream card has the same title「今日の課題」(#5487)', () => {
         renderStream({ classrooms: twoAssignments() });
-        expect(byTestId('classroom-board-current-title').textContent).toBe('Current assignment');
+        expect(byTestId('classroom-board-current-title').textContent).toBe("Today's assignment");
     });
 
     test('［授業］shows「いま N 人」from the presence', async () => {
@@ -2117,7 +2117,7 @@ describe('TeacherAssignmentBoard — 標準課題 (#3036)', () => {
         test('［ストリーム］: in the empty list; it opens the screen of［授業］', () => {
             renderStream({ classrooms: [], onCreateFromStandard: jest.fn() });
             expect(byTestId('classroom-board-stream-empty')).toBeInTheDocument();
-            // 「いまの課題」 keeps only its own text (the human chose the list, #3430).
+            // 「今日の課題」 keeps only its own text (the human chose the list, #3430).
             expect(byTestId('classroom-board-current')).not.toHaveTextContent('standard assignments');
             fireEvent.click(byTestId('classroom-board-stream-empty-standard-open'));
             expect(byTestId('classroom-standard-view')).toBeInTheDocument();
@@ -2246,11 +2246,11 @@ describe('TeacherAssignmentBoard — the current assignment with no lesson today
         classroom({ classroomId: 'c3', assignmentName: 'う', sortDate: daysAgo(7) }),
     ];
 
-    test('the current one is first with the「Current assignment」mark, like the band of the student list', () => {
+    test('today’s one is first with the「今日の課題」mark, like the band of the student list', () => {
         renderBoard({ classrooms });
-        // いまの課題は、同じ日なら名前の順で先のあ（生徒の帯と同じ）。残りは過ぎた課題の新しい順。
+        // 今日の課題は、同じ日なら名前の順で先のあ（生徒の帯と同じ）。残りは過ぎた課題の新しい順。
         expect(rowIds()).toEqual(['classroom-board-row-c2', 'classroom-board-row-c1', 'classroom-board-row-c3']);
-        expect(byTestId('classroom-board-current-mark-c2')).toHaveTextContent('Current assignment');
+        expect(byTestId('classroom-board-current-mark-c2')).toHaveTextContent("Today's assignment");
         expect(byTestId('classroom-board-current-mark-c1')).toBeNull();
         expect(byTestId('classroom-board-current-mark-c3')).toBeNull();
     });
@@ -2268,9 +2268,76 @@ describe('TeacherAssignmentBoard — the current assignment with no lesson today
         expect(byTestId('classroom-board-name-c2')).toHaveAttribute('title', '1 組');
     });
 
-    test('with 📌 there is no「Current assignment」mark, and the pinned one is first', () => {
+    test('with 📌 the pinned one is first and has the same mark (#5487)', () => {
         renderBoard({ classrooms, group: { ...defaultProps().group, todayAssignmentId: 'c3' } });
         expect(rowIds()).toEqual(['classroom-board-row-c3', 'classroom-board-row-c1', 'classroom-board-row-c2']);
-        expect(document.querySelector('[data-testid^="classroom-board-current-mark-"]')).toBeNull();
+        const marks = [...document.querySelectorAll('[data-testid^="classroom-board-current-mark-"]')];
+        expect(marks.map((el) => el.dataset.testid)).toEqual(['classroom-board-current-mark-c3']);
+        expect(marks[0]).toHaveTextContent("Today's assignment");
+    });
+});
+
+describe('TeacherAssignmentBoard — one card of today’s assignment on the stream (#5487)', () => {
+    const daysFromNow = (n) => {
+        const d = new Date();
+        d.setHours(0, 0, 0, 0);
+        d.setDate(d.getDate() + n);
+        return d.toISOString();
+    };
+    const pinned = (id) => ({ ...defaultProps().group, todayAssignmentId: id });
+    const shortDate = (iso) => new Intl.DateTimeFormat('en', { month: 'numeric', day: 'numeric' }).format(new Date(iso));
+
+    test('one card has the name, the join code, the counts and the full screen button', async () => {
+        const onSelectClassroom = jest.fn();
+        const props = {
+            classrooms: [
+                classroom({ classroomId: 'c1', assignmentName: 'A', joinCode: 'k7m2p9', sortDate: daysFromNow(0) }),
+                classroom({ classroomId: 'c2', assignmentName: 'B', joinCode: 'r2v6ty', sortDate: daysFromNow(7) }),
+            ],
+            onLoadAssignmentSummary: jest.fn().mockResolvedValue({ joined: 3, capacity: 30, submitted: 1 }),
+            onSelectClassroom,
+        };
+        const { rerender } = renderStream({ ...props, group: pinned('c1') });
+        const cards = () => document.querySelectorAll('[data-testid="classroom-board-current"]');
+        expect(cards()).toHaveLength(1);
+        expect(cards()[0]).toHaveTextContent('k7m2p9');
+        expect(byTestId('classroom-board-current-name')).toHaveTextContent('A');
+        await waitFor(() => expect(byTestId('classroom-board-current-counts-c1')).toHaveTextContent('Joined 3 of 30'));
+        fireEvent.click(byTestId('classroom-board-current-fullscreen'));
+        expect(onSelectClassroom).toHaveBeenCalledWith('c1', { project: true });
+
+        // 課題を替えても 1 枚のまま、名前・参加コードが替わる。
+        rerender(
+            <IntlProvider locale="en">
+                <TeacherAssignmentBoard {...defaultProps()} {...props} group={pinned('c2')} />
+            </IntlProvider>,
+        );
+        expect(cards()).toHaveLength(1);
+        expect(cards()[0]).toHaveTextContent('r2v6ty');
+        expect(byTestId('classroom-board-current-name')).toHaveTextContent('B');
+        await waitFor(() => expect(byTestId('classroom-board-current-counts-c2')).toHaveTextContent('Joined 3 of 30'));
+    });
+
+    test('from the day after the lesson, the card says it is from the last lesson', () => {
+        const last = daysFromNow(-7);
+        const classrooms = [
+            classroom({ classroomId: 'c1', assignmentName: 'A', sortDate: last }),
+            classroom({ classroomId: 'c2', assignmentName: 'B', sortDate: daysFromNow(0) }),
+        ];
+        const { unmount } = renderStream({ classrooms, group: pinned('c1') });
+        expect(byTestId('classroom-board-current-previous')).toHaveTextContent(shortDate(last));
+        // 印に日付があるので、授業日は重ねて出さない。
+        expect(byTestId('classroom-board-current-date')).toBeNull();
+        unmount();
+
+        // 次を決めると印は消える（授業日が今日の課題）。
+        renderStream({ classrooms, group: pinned('c2') });
+        expect(byTestId('classroom-board-current-previous')).toBeNull();
+        expect(byTestId('classroom-board-current-date')).toBeInTheDocument();
+    });
+
+    test('without a pin, yesterday’s lesson also has the mark', () => {
+        renderStream({ classrooms: [classroom({ classroomId: 'c1', sortDate: daysFromNow(-1) })] });
+        expect(byTestId('classroom-board-current-previous')).toBeInTheDocument();
     });
 });

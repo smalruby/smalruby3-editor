@@ -1,6 +1,6 @@
 /**
  * Lesson progress summaries for the teacher's other screens (EPIC #1592 /
- * #1603): the 「いまの課題の状況」 floating panel, the seat detail on the
+ * #1603): the 「課題の状況」 floating panel, the seat detail on the
  * right, the class screen's［授業］row, the 採点 (grading) screen and the
  * `提出状況.csv` columns.
  *

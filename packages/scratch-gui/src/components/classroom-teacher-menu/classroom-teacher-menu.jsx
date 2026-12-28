@@ -26,14 +26,14 @@ const ITEM_LABELS = {
     ),
     'current-assignment': (
         <FormattedMessage
-            defaultMessage="Open current assignment"
+            defaultMessage="Open the last assignment you opened"
             description="Teacher menu item: jump back to the assignment the teacher last opened (#1199)"
             id="gui.classroomTeacherMenu.currentAssignment"
         />
     ),
     'status-panel': (
         <FormattedMessage
-            defaultMessage="Current assignment status"
+            defaultMessage="Assignment status"
             description="Teacher menu item: open the floating seat / submission status panel (#1203)"
             id="gui.classroomTeacherMenu.statusPanel"
         />

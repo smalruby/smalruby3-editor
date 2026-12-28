@@ -4,7 +4,7 @@
 // /assignments/, for the 「第何時」 of the standard assignments).
 //
 // The nearest lesson date is in the past and has two standard assignments (第 1 時・第 2 時).
-// Checks that the teacher's［授業］ puts 第 1 時 at the top with the「いまの課題」mark and
+// Checks that the teacher's［授業］ puts 第 1 時 at the top with the「今日の課題」mark and
 // 第 2 時 right under it, and that the student's class assignment list shows 第 1 時 on the
 // band with its lesson date and 第 2 時 at the top of the rows (so「上から 2 つ目」is the same
 // assignment for both). Takes the docs screenshots with DOCS_SHOTS=1 (ja only).

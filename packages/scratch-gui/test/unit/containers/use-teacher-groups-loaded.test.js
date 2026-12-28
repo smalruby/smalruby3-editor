@@ -1,7 +1,7 @@
 /* eslint-env jest */
 /**
  * `groupsLoaded` tells "class list not loaded yet" apart from "no classes", so
- * the menu bar's「いまの課題を開く」request does not wait forever (#1199).
+ * the menu bar's「前に開いた課題を開く」request does not wait forever (#1199).
  */
 import { act, renderHook, waitFor } from '@testing-library/react';
 import useTeacherGroups from '../../../src/containers/use-teacher-groups.js';

@@ -1,6 +1,6 @@
 /* eslint-env jest */
-// 先生の［授業］の行の札の CSS のクラス（#4627）。「いまの課題」の札は 📘 の札（.board-row-standard-mark）と
-// 別のクラスにし、📘 の札の見た目を直しても「いまの課題」の札が知らないうちに変わらないようにする。
+// 先生の［授業］の行の札の CSS のクラス（#4627）。「今日の課題」の札は 📘 の札（.board-row-standard-mark）と
+// 別のクラスにし、📘 の札の見た目を直しても「今日の課題」の札が知らないうちに変わらないようにする。
 // CSS モジュールの名前をそのまま返すように差しかえ、どのクラスが付くかを確かめる。
 import '@testing-library/jest-dom';
 import { render } from '@testing-library/react';
@@ -56,7 +56,7 @@ const renderBoard = (classrooms) =>
 const byTestId = (id) => document.querySelector(`[data-testid="${id}"]`);
 
 describe('TeacherAssignmentBoard — the classes of the row marks (#4627)', () => {
-    test('the「Current assignment」mark has its own class, not the 📘 mark one', () => {
+    test('the「今日の課題」mark has its own class, not the 📘 mark one', () => {
         renderBoard([
             classroom({ classroomId: 'c1', assignmentName: 'あ', sortDate: daysAgo(3) }),
             classroom({ classroomId: 'c2', assignmentName: 'い', sortDate: daysAgo(7) }),
