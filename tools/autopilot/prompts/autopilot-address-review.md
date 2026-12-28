@@ -70,7 +70,7 @@ PR の base が `topic/...`（Issue 本文の `autopilot-base:`）のとき、da
 このフェーズでは、`AUTOPILOT_STATUS=In Progress` かつ `AUTOPILOT_AI_STATUS=Addressing Comments` なら
 **Must の自動の直し**（review が Must を残した・CI が落ちた・まだ対応していない Request changes がある）:
 
-1. 最新の review のまとめコメントで、`handling` が `修正済み` でない Must をすべて直す。
+1. 最新の review のまとめコメントで、行の頭が `✅ 修正済み` でない Must をすべて直す（前の形のコメントでは、行の終わりの `— 修正済み（<sha>）` で見る）。
    CI が落ちていればその原因も直す（下の「CI が落ちていれば」）。まだ対応していない Request changes があれば手順 2 と同じく対応する。
 2. まとめコメントを 1 件残す（手順 3 と同じ形）。
 3. `{"signal":"done","nextStatus":"In Progress","nextAiStatus":"Self-Reviewing","hitl":false}` で返す
@@ -341,8 +341,9 @@ Issue は `bin/bot-gh api "repos/$AUTOPILOT_REPO/issues/$AUTOPILOT_ISSUE/comment
   **先頭に、手順 2 で選んだレビューの ID と指示コメントの ID を `addressReviewMarker(reviewIds, instructionIds)` で埋める**
   （例 `<!-- autopilot-address-review handled-reviews=3409123456 handled-instructions=3612345678 -->`）。
   次に 🙋 が外れたとき、このレビューと指示には二重に対応しない。出口 (a)(c) のどちらでも付ける（checkpoint で中断したときは付けない —
-  再開時にもう一度同じレビューを選ぶため）。ID 付き指摘は **ID で 1 行ずつ**書く
-  （例: `Q1: 変更なし（人間 OK） / FYI1: 修正済み（<sha>） / M2: 修正済み（<sha>）`）。
+  再開時にもう一度同じレビューを選ぶため）。ID 付き指摘は **ID で 1 行ずつ**、
+  扱いを頭に置いた箇条書きで書く（印は review のまとめコメントと同じ。表にしない）:
+  `- ✅ 修正済み Q1 — <sha>` / `- ⏭️ 見送り FYI1 — <理由>` / `- 👌 変更なし Q2 — 人間 OK` / `- 💬 返信 M2 — <要点>`。
 - 指定がすべて「そのままで」など、コードに触る必要が無ければコミットしない（冪等・無駄 push をしない）。
 
 ### 3.5 時間契約（実行上限 約60分・soft-limit 52分）
