@@ -95,15 +95,15 @@ UI に関わる DoD がある場合、**次の 3 種別で確認手順を分岐*
 **daemon を起動しない**（8787 は動いている daemon と取り合いになる。別のポートでも同じ Project を動かし、
 終わるときに herdr の session ごと worker を止める）。daemon の動きは unit テスト（`startHttp` を port 0 で）で確かめる。
 
-ヘルパー `tools/autopilot/bin/pw-check`（bundled chromium・headless 固定・スクショ `tmp/`）を使う:
+ヘルパー `"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/pw-check`（bundled chromium・headless 固定・スクショ `tmp/`）を使う:
 
 ```bash
 # (a) 稼働中の daemon monitor を確認
-node tools/autopilot/bin/pw-check http://localhost:8787/ --wait '#board' --eval 'document.title'
+node "${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/pw-check http://localhost:8787/ --wait '#board' --eval 'document.title'
 
 # (b) daemon が起動していないとき: 自己完結 HTML を静的 serve して確認
 node -e "const {MONITOR_HTML}=require('./tools/autopilot/src/monitor'); require('fs').writeFileSync('tmp/monitor-preview.html', MONITOR_HTML);"
-node tools/autopilot/bin/pw-check --serve-html tmp/monitor-preview.html --wait '#board' --eval 'document.title'
+node "${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/pw-check --serve-html tmp/monitor-preview.html --wait '#board' --eval 'document.title'
 ```
 
 `pw-check` は結果 JSON（`ok` / `title` / `evalResult` / `screenshot`）を stdout に出し、
@@ -123,7 +123,7 @@ GUI の Issue なら、その API はもう stg（と prod）にあるので、�
 **プレビューが PR の head の commit のものかを先に確かめる**。implement・address-review の push は
 `[skip preview]` を付けるので（プレビューの費用を減らすため・`docs/autopilot/autonomous-contract.md` §5）、
 プレビューは前の commit のままのことがある。CI の preview-deploy は飛ばしても「成功」で終わるので、
-CI の結果ではなく `tools/autopilot/bin/preview-status --pr <PR>` の `state` で見る:
+CI の結果ではなく `"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/preview-status --pr <PR>` の `state` で見る:
 
 - `ready` → そのまま確かめる。
 - `stale`（プレビューが head より古い）→ 空の commit で作らせてから待つ。印は付けない:
@@ -153,13 +153,13 @@ CI の結果ではなく `tools/autopilot/bin/preview-status --pr <PR>` の `sta
 
 ```bash
 # プレビュー URL があれば直接確認（dev server 起動不要）
-node tools/autopilot/bin/pw-check \
+node "${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/pw-check \
   'https://preview.smalruby.app/<slug>/?no_beforeunload=1&tab=ruby' \
   --wait '[class*="gui_editor-wrapper"]' --timeout 90000 --eval '<DoD 確認式>'
 
 # ログインが要る確認（先生として）。トークンは .env から読むだけ
 DEV_BYPASS_TOKEN="$(grep -E '^DEV_BYPASS_TOKEN=' .env | cut -d= -f2-)"
-node tools/autopilot/bin/pw-check \
+node "${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/pw-check \
   "https://preview.smalruby.app/<slug>/?no_beforeunload=1&devlogin=${DEV_BYPASS_TOKEN}" \
   --wait '[class*="gui_editor-wrapper"]' --timeout 90000 --eval '<DoD 確認式>'
 
@@ -221,7 +221,7 @@ worker の tmux を閉じても、バックグラウンドで起動した dev se
    ```
 
    まだ応答するなら、1 と同じ方法で 8601 の PID と cwd を見て、自分の worktree のものだけを止める。
-5. **最後に `tools/autopilot/bin/cleanup-leftovers` を流す**（#2463）。`/proc/<pid>/cwd` が自分の worktree の
+5. **最後に `"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/cleanup-leftovers` を流す**（#2463）。`/proc/<pid>/cwd` が自分の worktree の
    webpack・chromedriver・chromium・headless_shell だけを止め、止めたものを出す（`--dry-run` で一覧だけ）。
    webpack は自分のコマンド行を `webpack` に書き換えるので、PGID で止めそこねた webpack もここで見つかる。
    dev server を立てなかったときも、pw-check や integration テストのブラウザが残っていないかをこれで確かめる。
@@ -319,7 +319,7 @@ echo AUTOPILOT_HITL
 - **トークンの値を書かない**（#1393）: `DEV_BYPASS_TOKEN` など秘密の値を、PR / Issue のコメント・PR 本文・コミット（メッセージ・コード・テスト）・スクリーンショットの説明に書かない。確認手順は `?devlogin=<DEV_BYPASS_TOKEN>` / `Authorization: Bearer <DEV_BYPASS_TOKEN>` のように**キー名で**書く。テストにはダミーの値を使う。
 - dev server 起動は重い。**プレビュー URL があれば優先**し、無闇に毎回ビルドしない。
 - 起動した dev server は**結果ファイルを書く前に必ず止める**。8601 がほかの worktree のものなら使わない（3-B「dev server の起動と停止」）。
-- 結果ファイルを書く前（DONE / HITL / ERROR・checkpoint のどれでも）に **`tools/autopilot/bin/cleanup-leftovers`** を流し、自分の worktree に残った dev server・ブラウザを止める（3-B の 5）。
+- 結果ファイルを書く前（DONE / HITL / ERROR・checkpoint のどれでも）に **`"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/cleanup-leftovers`** を流し、自分の worktree に残った dev server・ブラウザを止める（3-B の 5）。
 - 音/autoplay の最終確認は実 Chrome（ホスト）— headless で「OK」と誤判定しない（種別 3-C）。
 - スクショは必ず `tmp/` 配下、`?tab=sounds` 直アクセス等 `.claude/rules/scratch-gui/e2e-test.md` の注意を尊重。
 - `AskUserQuestion` を使わない。Project/PR の状態反映は daemon（単一ライター）。bot 認証必須。

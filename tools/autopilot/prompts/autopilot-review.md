@@ -98,7 +98,7 @@ HEAD_BRANCH=$(git branch --show-current)
 ```bash
 FILES=$(bin/bot-gh pr diff "$PR" --repo "${AUTOPILOT_REPO:-smalruby/smalruby3-editor}" --name-only)
 AREAS=$(node -e '
-const { touchedRuleAreas } = require("./tools/autopilot/src/phases.js");
+const { touchedRuleAreas } = require((process.env.AUTOPILOT_TOOLS || "./tools/autopilot") + "/src/phases.js");
 const files = require("fs").readFileSync(0, "utf8").split("\n").filter(Boolean);
 console.log(touchedRuleAreas(files).join("\n"));
 ' <<< "$FILES")
@@ -116,7 +116,7 @@ done
 ```bash
 node -e '
 const fs = require("fs");
-const { rulePathPatterns, scopedRuleFilesFor } = require("./tools/autopilot/src/phases.js");
+const { rulePathPatterns, scopedRuleFilesFor } = require((process.env.AUTOPILOT_TOOLS || "./tools/autopilot") + "/src/phases.js");
 const files = fs.readFileSync(0, "utf8").split("\n").filter(Boolean);
 const rules = fs.readdirSync(".claude/rules", { recursive: true })
   .filter(f => f.endsWith(".md")).map(f => ".claude/rules/" + f)
@@ -138,7 +138,7 @@ touch した領域に関わらず**常に**前提として踏まえる。触っ�
 
 ```bash
 node -e '
-const { learnedRuleFilesFor } = require("./tools/autopilot/src/learnings.js");
+const { learnedRuleFilesFor } = require((process.env.AUTOPILOT_TOOLS || "./tools/autopilot") + "/src/learnings.js");
 const files = require("fs").readFileSync(0, "utf8").split("\n").filter(Boolean);
 console.log(learnedRuleFilesFor(files).join("\n"));
 ' <<< "$FILES" | while read -r f; do [ -f "$f" ] && cat "$f"; done
@@ -243,7 +243,7 @@ console.log(learnedRuleFilesFor(files).join("\n"));
 その本文の ID で書く:
 
 ```bash
-tools/autopilot/bin/autopilot-fyi-skip add --area <分野> --category <種類> --text "<指摘の要約・1 行>" \
+"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/autopilot-fyi-skip add --area <分野> --category <種類> --text "<指摘の要約・1 行>" \
   --reason "<見送りの理由>" --issue "$AUTOPILOT_ISSUE" --pr <PR の番号> --ref FYI<n> [--epic <親の EPIC の番号>]
 ```
 
@@ -277,7 +277,7 @@ bin/bot-gh api --method POST "repos/$REPO/issues/$AUTOPILOT_ISSUE/sub_issues" -F
   - `size`: 見立て（`small` / `middle` / `large`）。書かなければ small。
   - `sameCode`: 親の PR と同じファイル・同じコードに触るなら `true`（既定）。親のマージを待たずに着手してよいなら `false`。
   - `mode`: 既定 `autopilot`（Sprint Backlog・🙋 なし。autopilot がそのまま着手する）。次のときだけ変える
-    （`epic` は `tools/autopilot/bin/epic-followup` が作ったフォローアップの EPIC だけに使う）。
+    （`epic` は `"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/epic-followup` が作ったフォローアップの EPIC だけに使う）。
     - `ask`: 仕様・方針の選択が要る、画面が変わって動くモックアップでの同意が要る（`.claude/rules/ui-mockup-first.md`）。
       `questions`（`bin/autopilot-ask` と同じ形。選択肢・`recommended`・相談の評価 `evaluation` を必ず書く。`evaluation` が無いと結果が
       不正になる。欄は `docs/autopilot/README.md` の「相談の評価」、確かめは結果を置く前の `consult-check --result`。下の「人間に選んでほしいことがあるとき」）と `reason` を付ける。daemon が 🙋 を付けて
@@ -314,7 +314,7 @@ bin/bot-gh api "repos/$REPO/issues/$PR/comments" --paginate \
 # tmp/review-findings-$AUTOPILOT_ISSUE.json に手順 4 のメモの配列（JSON）を書いてから:
 node -e '
 const fs = require("fs");
-const p = require("./tools/autopilot/src/phases.js");
+const p = require((process.env.AUTOPILOT_TOOLS || "./tools/autopilot") + "/src/phases.js");
 const comments = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
 const findings = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
 // 通常は新しい round。中断後の再実行は REVIEW_ROUND で既存 round を指定して編集する
@@ -335,7 +335,7 @@ console.log(existing ? `PATCH ${existing.id}` : "POST");
 
 ### 7. 結果を返す（人間レビューへ）
 
-**先に「終わる前の後片付け」（下の節）を行う**（dev server・ブラウザを使ったとき。`tools/autopilot/bin/cleanup-leftovers`）。
+**先に「終わる前の後片付け」（下の節）を行う**（dev server・ブラウザを使ったとき。`"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/cleanup-leftovers`）。
 
 レビュー＋修正が済んだら、PR を **Ready + `🙋 HITL`** に上げて人間レビューへ（実際の Ready/ラベル/Status は daemon が反映）:
 
@@ -377,7 +377,7 @@ dev server やブラウザ（integration テストの chromedriver・chromium、
    （起動前に 8601 の持ち主の cwd を確かめる・`setsid -f` で起動して PGID を `$WT/tmp/dev-server.pgid` に記録する・
    `kill -- "-$PGID"` でプロセスグループごと止める）。`npx` / `npm` のラッパーだけを止めない。
    webpack は自分のコマンド行を `webpack` に書き換えるので、`pgrep -f 'webpack serve'` では見つからない。
-2. 最後に **`tools/autopilot/bin/cleanup-leftovers`** を流す。`/proc/<pid>/cwd` が**自分の worktree** の
+2. 最後に **`"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/cleanup-leftovers`** を流す。`/proc/<pid>/cwd` が**自分の worktree** の
    webpack・chromedriver・chromium・headless_shell だけを止め、止めたものを出す（`--dry-run` で一覧だけ）。
    ほかの worker・人間のもの（cwd がほかの worktree や `/app`）は止めない。`pkill -f` のような広い一致を使わない。
 3. 手で確かめるときは `.claude/rules/parallel-work.md` の「後片付け」に従う。

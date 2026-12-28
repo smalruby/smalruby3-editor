@@ -10,6 +10,7 @@
 
 const { setTimeout: sleep } = require('timers/promises');
 const fs = require('fs');
+const path = require('path');
 const {
     evaluate, planResend, acceptWindowFor, DEFAULT_WATCHDOG, DEFAULT_CLAUDE_COMMAND, phasePromptCommand,
     shouldSignalCheckpoint, checkpointSignalMessage, workerLaunchEnv, workerLaunchCommand,
@@ -65,13 +66,16 @@ const listSessions = () => getTerminal().listSessions();
 const capture = (session) => getTerminal().capture(session);
 const killSession = (session) => getTerminal().killSession(session);
 // worker を起こす経路はどれも個人のトークンを外す（#2908）
+/** daemon が動いている checkout の tools/autopilot */
+const TOOLS_DIR = path.resolve(__dirname, '..');
 /**
- * worker の env に、目印を信じる Bot（daemon が Bot の設定から決めたもの）を入れる（#2911）。
+ * worker の env に、目印を信じる Bot（daemon が Bot の設定から決めたもの）と、道具の場所を入れる（#2911）。
  * worker の `bin/author-permissions` とプロンプトの `node -e` が daemon と同じ Bot を信じるように。呼び出し側の値が勝つ。
+ * 道具の場所（`AUTOPILOT_TOOLS`）は、develop を取りこんでいない topic の worktree で、古い版の道具が動かないように渡す。
  * @param {object} [env]
  * @returns {object}
  */
-const workerEnvWithBot = (env) => ({ ...autopilotBotEnv(), ...(env || {}) });
+const workerEnvWithBot = (env) => ({ ...autopilotBotEnv(), AUTOPILOT_TOOLS: TOOLS_DIR, ...(env || {}) });
 
 const launch = (session, cwd, env, command) =>
     getTerminal().launch(session, cwd, workerLaunchEnv(workerEnvWithBot(env)), workerLaunchCommand(command));

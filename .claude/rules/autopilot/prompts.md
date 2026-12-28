@@ -18,6 +18,10 @@ paths:
 - フェーズ名 ↔ ファイル名の対応は `phases.js` の `PHASE_BY_COMMAND`（`skill` = basename）。
 - daemon 経由の run は**起動時スナップショット**のプロンプトを読む。プロンプト編集は
   daemon 再起動まで反映されない。
+- プロンプトから道具を呼ぶときは **`"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/<道具>`**、`node -e` では
+  `require((process.env.AUTOPILOT_TOOLS || "./tools/autopilot") + "/src/<ファイル>")` と書く（`AUTOPILOT_TOOLS` は daemon の checkout の絶対パス）。
+  `tools/autopilot/…` と相対パスで書くと、develop を取りこんでいない topic の worktree の**古い版**が動き、プロンプトと合わない
+  （`test/worker-tools-dir.test.js` が見張る）。変更中の画面そのものを見るとき（verify の `MONITOR_HTML`）だけ worktree のものを使う。
 
 ## プロンプト本文の必須要素（コントラクト準拠）
 
