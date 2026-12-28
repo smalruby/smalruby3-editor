@@ -905,7 +905,12 @@ $teacher-screen-padding-top: $space-small;
     border: 0;
 }
 
-/* 採点を離れる確認（#1923 C4）。手順のボタンの行に、［採点を続ける］・文・［書き出す］・［戻る］を並べる。 */
+/* 採点を離れる確認（#1923 C4）。手順のボタンの行に、［採点を続ける］・文・［書き出す］・［戻る］を並べる。
+   .eval-leave は確認の行をまとめるだけの枠で、並びはフッターの行（.button-row）のまま。 */
+.eval-leave {
+    display: contents;
+}
+
 .eval-leave-confirm {
     flex: 1;
     margin: 0;

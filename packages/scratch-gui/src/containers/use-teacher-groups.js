@@ -36,6 +36,8 @@ export const appendReusedTopic = (group, topic) => {
     return { ...group, topics: [...topics, topic] };
 };
 
+const noop = () => {};
+
 /**
  * @param {object} params - hook dependencies
  * @param {string} params.idToken - teacher ID token
@@ -52,6 +54,8 @@ export const appendReusedTopic = (group, topic) => {
  * @param {Function} params.setPhase - phase setter
  * @param {Function} [params.markClassroomCreated] - remember a new assignment
  *   so its first open shows the description tab
+ * @param {Function} [params.onLeaveClass] - close what was left open over the screen of the class (#5447).
+ *   Called when a class opens too: not every way out of a class goes through the class list
  * @returns {object} groups state and handlers
  */
 const useTeacherGroups = ({
@@ -67,6 +71,7 @@ const useTeacherGroups = ({
     setIsLoading,
     setPhase,
     markClassroomCreated = () => {},
+    onLeaveClass = noop,
 }) => {
     const { login, isCurrentLogin, isCurrentToken } = useTeacherLogin(idToken);
     const [groups, setGroups] = useState([]);
@@ -74,10 +79,12 @@ const useTeacherGroups = ({
     // (and the assignment views) to a single class, Google Classroom style.
     const [selectedGroup, setSelectedGroup] = useState(null);
     const migratedForToken = useRef(null);
-    // The token whose class list request has settled (success or failure). A failure is told by token, not by
-    // login: when the token has expired, the list is read again with the renewed one.
+    // The login and the token whose class list request has settled (success or failure). The token: when it has
+    // expired, the list is read again with the renewed one. The login: the teacher may come back with the same token.
     // An empty `groups` is ambiguous — "not loaded yet" vs "no classes" — and
     // the menu bar's「いまの課題を開く」waits on the former only (#1199).
+    // One string, not an object: the same mark must not draw the screen again.
+    const loginAndToken = `${login} ${idToken}`;
     const [groupsLoadedFor, setGroupsLoadedFor] = useState(null);
     // The login whose class list was read. Without it, no classes in `groups` may only mean a failure (#5414).
     const [groupsKnownFor, setGroupsKnownFor] = useState(null);
@@ -111,13 +118,14 @@ const useTeacherGroups = ({
             log.error('Failed to load groups:', err);
             return [];
         } finally {
-            if (isCurrentToken(idToken)) setGroupsLoadedFor(idToken);
+            if (isCurrentLogin(login) && isCurrentToken(idToken)) setGroupsLoadedFor(loginAndToken);
         }
-    }, [idToken, login, isCurrentLogin, isCurrentToken, handleTeacher401]);
+    }, [idToken, login, loginAndToken, isCurrentLogin, isCurrentToken, handleTeacher401]);
 
     /** Forget the classes: the next teacher must not see them, even when the list cannot be read. */
     const resetGroups = useCallback(() => {
         setGroups([]);
+        setGroupsLoadedFor(null);
         setSelectedGroup(null);
     }, []);
 
@@ -250,20 +258,22 @@ const useTeacherGroups = ({
     const handleSelectGroup = useCallback(
         (group) => {
             clearError();
+            onLeaveClass();
             setSelectedGroup(group);
             setSelectedClassroom(null);
             setPhase('teacher-dashboard');
         },
-        [clearError, setSelectedClassroom, setPhase],
+        [clearError, onLeaveClass, setSelectedClassroom, setPhase],
     );
 
     /** Back to the class list (the post-login landing view). */
     const handleShowClassList = useCallback(() => {
         clearError();
+        onLeaveClass();
         setSelectedGroup(null);
         setSelectedClassroom(null);
         setPhase('teacher-class-list');
-    }, [clearError, setSelectedClassroom, setPhase]);
+    }, [clearError, onLeaveClass, setSelectedClassroom, setPhase]);
 
     /**
      * Inline assignment creation inside a class (E-3): only the assignment
@@ -488,6 +498,7 @@ const useTeacherGroups = ({
                 }
                 await loadGroups();
                 if (!isCurrentLogin(login)) return;
+                onLeaveClass();
                 setSelectedGroup(group);
                 setSelectedClassroom(null);
                 setPhase('teacher-dashboard');
@@ -506,6 +517,7 @@ const useTeacherGroups = ({
             login,
             isCurrentLogin,
             loadGroups,
+            onLeaveClass,
             setClassrooms,
             setSelectedClassroom,
             setPhase,
@@ -520,7 +532,7 @@ const useTeacherGroups = ({
 
     return {
         groups,
-        groupsLoaded: !!idToken && (groupsLoadedFor === idToken || groupsKnownFor === login),
+        groupsLoaded: !!idToken && (groupsLoadedFor === loginAndToken || groupsKnownFor === login),
         groupsKnown: !!idToken && groupsKnownFor === login,
         loadGroups,
         resetGroups,
