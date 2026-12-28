@@ -3,7 +3,8 @@
  * 4 列 × 2 行で 8 クラスが 1300×600 の 1 画面に入る大きさ。
  *
  * - 上: クラスの色の帯（`classColorFor`）に名前と年度・セクション。
- * - 本文: 要約（課題の数・生徒の数）と今日の課題。共同管理・Google Classroom・生成 AI は小さな札。
+ * - 本文: 要約（課題の数・生徒の数）と今日の課題。今日の課題の授業日が過ぎていれば、
+ *   その下に次の授業日（#5494）。共同管理・Google Classroom・生成 AI は小さな札。
  *   課題を読み終わるまでは、本文の 2 行を「大きなまとまり」の読みこみ中の形にする（「課題 0 件」と
  *   出さない・#3572・docs/design-system/components/loading.md）。
  * - 標準課題の割り当てが途中のクラスだけ: 「途中です。あと N 件」と［続きを作る］（#5416）。
@@ -136,17 +137,18 @@ ArchiveClassDialog.propTypes = {
 };
 
 /**
- * The two lines of a card body once the assignments arrived: the summary (assignments and
- * students) and the next lesson.
+ * The lines of a card body once the assignments arrived: the summary (assignments and students),
+ * today's assignment (or why there is none) and, when its lesson is over, the next lesson.
  * @param {object} props - component props
  * @param {number} props.assignmentCount - assignments in the class
  * @param {string} props.id - the class id (for the test ids)
  * @param {object} props.intl - react-intl object
- * @param {React.ReactNode} props.nextLine - the next lesson line
+ * @param {?React.ReactNode} [props.nextLessonLine] - the next lesson line, when there is one to add
+ * @param {React.ReactNode} props.nextLine - the line of today's assignment
  * @param {?number} props.studentCount - students (seat numbers) of the class
  * @returns {React.ReactElement} the lines
  */
-const ClassCardSummary = ({ assignmentCount, id, intl, nextLine, studentCount }) => (
+const ClassCardSummary = ({ assignmentCount, id, intl, nextLessonLine = null, nextLine, studentCount }) => (
     <React.Fragment>
         <span className={styles.classCardMeta} data-testid={`classroom-class-summary-${id}`}>
             <span>
@@ -175,6 +177,11 @@ const ClassCardSummary = ({ assignmentCount, id, intl, nextLine, studentCount })
         <span className={styles.classCardNext} data-testid={`classroom-class-next-${id}`}>
             {nextLine}
         </span>
+        {nextLessonLine ? (
+            <span className={styles.classCardNext} data-testid={`classroom-class-next-lesson-${id}`}>
+                {nextLessonLine}
+            </span>
+        ) : null}
     </React.Fragment>
 );
 
@@ -182,6 +189,7 @@ ClassCardSummary.propTypes = {
     assignmentCount: PropTypes.number.isRequired,
     id: PropTypes.string.isRequired,
     intl: PropTypes.object.isRequired,
+    nextLessonLine: PropTypes.node,
     nextLine: PropTypes.node.isRequired,
     studentCount: PropTypes.number,
 };
@@ -196,6 +204,7 @@ ClassCardSummary.propTypes = {
  * @param {Array<object>} props.groups - every class of the teacher (for the color)
  * @param {boolean} props.isLoading - whether a request is in flight
  * @param {number} [props.leftCount] - standard assignments left when the assigning stopped in the middle (#5416)
+ * @param {?{classroom: object, date: string}} props.nextLesson - the next lesson of the class (`nextLessonFor`)
  * @param {?{classroom: object, date: string}} props.todayAssignment - today's assignment (`streamTodayAssignment`)
  * @param {number} [props.undecidedCount] - assignments of the class whose lesson date is undecided (#3470)
  * @param {Function} [props.onContinueStandard] - makes the standard assignments that are left
@@ -213,6 +222,7 @@ const ClassCard = ({
     groups,
     isLoading,
     leftCount = 0,
+    nextLesson,
     onContinueStandard,
     onRequestArchive,
     onRestoreGroup,
@@ -233,8 +243,11 @@ const ClassCard = ({
     const genaiName = genaiServiceName(intl, group.genai);
     const label = formatClassLabel(group, intl);
     const id = group.groupId;
+    const todayKey = localDateKey(Date.now());
+    const monthDay = (key) => intl.formatDate(new Date(`${key}T00:00:00`), { month: 'numeric', day: 'numeric' });
 
     let nextLine;
+    let nextLessonLine = null;
     if (assignmentCount === 0) {
         nextLine = (
             <FormattedMessage
@@ -247,18 +260,14 @@ const ClassCard = ({
         // 今日の課題（ストリーム・授業・生徒の画面と同じ 1 つ・EPIC #5480）。
         const name = todayAssignment.classroom.assignmentName || todayAssignment.classroom.className || '';
         // 授業日が今日でなければ日付も出す（生徒の帯と同じ決まり）。
-        const date =
-            todayAssignment.date && todayAssignment.date !== localDateKey(Date.now()) ? todayAssignment.date : null;
+        const date = todayAssignment.date && todayAssignment.date !== todayKey ? todayAssignment.date : null;
         nextLine = date ? (
             <FormattedMessage
                 defaultMessage="Today's assignment ({date}): {name}"
                 description="Class card line: today's assignment of the class and its lesson date, when the lesson date is not today"
                 id="gui.classroom.classList.todayAssignmentWithDate"
                 values={{
-                    date: intl.formatDate(new Date(`${date}T00:00:00`), {
-                        month: 'numeric',
-                        day: 'numeric',
-                    }),
+                    date: monthDay(date),
                     name,
                 }}
             />
@@ -270,14 +279,29 @@ const ClassCard = ({
                 values={{ name }}
             />
         );
+        // 今日の課題の授業日が過ぎている（または授業日が無い）ときだけ、次の授業日も出す（#5494）。
+        // 今日かこれからなら、それが次の授業日なので足さない。
+        if (nextLesson && (!todayAssignment.date || todayAssignment.date < todayKey)) {
+            nextLessonLine = (
+                <FormattedMessage
+                    defaultMessage="Next lesson {date}: {name}"
+                    description="Class card line: the next lesson date and its assignment"
+                    id="gui.classroom.classList.nextLesson"
+                    values={{
+                        date: monthDay(nextLesson.date),
+                        name: nextLesson.classroom.assignmentName || nextLesson.classroom.className || '',
+                    }}
+                />
+            );
+        }
     } else if (undecidedCount > 0) {
         // 標準課題から作って授業日をまだ決めていない課題だけが残っているとき（#3470）。
         nextLine = (
             <span data-testid={`classroom-class-next-undecided-${group.groupId}`}>
                 <FormattedMessage
-                    defaultMessage="Today's assignment undecided ({count, plural, one {# assignment} other {# assignments}} without a lesson date)"
-                    description="Class card line when no assignment has a lesson date but some have it undecided (#3470)"
-                    id="gui.classroom.classList.todayAssignmentUndecided"
+                    defaultMessage="Next lesson undecided ({count, plural, one {# assignment} other {# assignments}} without a lesson date)"
+                    description="Class card line when there is no assignment for today but some assignments have their lesson date undecided (#3470)"
+                    id="gui.classroom.classList.nextLessonUndecided"
                     values={{ count: undecidedCount }}
                 />
             </span>
@@ -285,9 +309,9 @@ const ClassCard = ({
     } else {
         nextLine = (
             <FormattedMessage
-                defaultMessage="No assignment for today"
+                defaultMessage="No upcoming lesson"
                 description="Class card line when the class has assignments but none can be today's (e.g. all past their retention date)"
-                id="gui.classroom.classList.noTodayAssignment"
+                id="gui.classroom.classList.noNextLesson"
             />
         );
     }
@@ -313,7 +337,7 @@ const ClassCard = ({
                 <span aria-busy={assignmentsLoading ? true : null} className={styles.classCardBody}>
                     {assignmentsLoading ? (
                         <span className={styles.classCardLoading} data-testid={`classroom-class-loading-${id}`}>
-                            <Skeleton className={styles.classCardLoadingMeta} variant="line" width="80%" />
+                            <Skeleton className={styles.classCardLoadingMeta} variant="line" width="50%" />
                             <Skeleton variant="line" width="60%" />
                         </span>
                     ) : (
@@ -321,6 +345,7 @@ const ClassCard = ({
                             assignmentCount={assignmentCount}
                             id={id}
                             intl={intl}
+                            nextLessonLine={nextLessonLine}
                             nextLine={nextLine}
                             studentCount={group.studentCount}
                         />
@@ -477,6 +502,10 @@ ClassCard.propTypes = {
     groups: PropTypes.arrayOf(PropTypes.object).isRequired,
     isLoading: PropTypes.bool,
     leftCount: PropTypes.number,
+    nextLesson: PropTypes.shape({
+        classroom: PropTypes.object.isRequired,
+        date: PropTypes.string.isRequired,
+    }),
     onContinueStandard: PropTypes.func,
     onRequestArchive: PropTypes.func,
     onRestoreGroup: PropTypes.func,

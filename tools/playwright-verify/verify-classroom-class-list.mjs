@@ -7,6 +7,7 @@
 //             assignments with submissions not returned (`unreturnedCount` of GET /classrooms,
 //             #1972), ［開く］ opens the assignment's members, the main button is visible and the
 //             page / body do not scroll (R6). Takes the docs screenshot 0210 with DOCS_SHOTS=1.
+//             The cards of the classes with a lesson ahead have the next lesson line (#5494).
 //   many      11 classes: only the card frame scrolls.
 //   oldapi    GET /classrooms without `unreturnedCount` (before #1972): no band.
 //   empty     no class: the empty message.
@@ -203,6 +204,13 @@ try {
     let m = await measure();
     const expectedTitle = 'クラス';
     record('eight classes on one screen', r6(m) && m.cards === 8 && m.visible === 8 && !m.frameScrolls && m.title === expectedTitle, `title=${m.title} ${r6Detail(m)}`);
+    // The next lesson line (#5494): only on the classes whose today's assignment is over and have a lesson ahead.
+    const lines = await page.evaluate(() =>
+        Array.from(document.querySelectorAll('[data-testid^="classroom-class-next-lesson-"]')).map((e) =>
+            e.getAttribute('data-testid').replace('classroom-class-next-lesson-', ''),
+        ),
+    );
+    record('next lesson lines', lines.join() === 'g1,g2,g3,g4,g5', `classes=${lines.join(',')}`);
     const band = await page.evaluate(() =>
         Array.from(document.querySelectorAll('[data-testid^="classroom-review-item-"]')).map((e) =>
             e.getAttribute('data-testid').replace('classroom-review-item-', ''),
@@ -276,7 +284,7 @@ try {
             bottom: confirm ? Math.round(confirm.getBoundingClientRect().bottom) : null,
         };
     });
-    record('archive confirmation from ⋮', dlg.open && dlg.focus === 'classroom-class-archive-cancel' && dlg.bottom <= VIEWPORT.height, JSON.stringify(dlg));
+    record('archive confirmation from ⋮', dlg.open && dlg.focus === 'classroom-class-archive-confirm' && dlg.bottom <= VIEWPORT.height, JSON.stringify(dlg));
     await shot('archive-dialog', '0235-class-card-archive-confirm.png');
     await page.keyboard.press('Escape');
 
