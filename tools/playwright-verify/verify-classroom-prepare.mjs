@@ -612,6 +612,11 @@ const SCENES = {
         t.check('P7 知らせが出ても、決定のボタンが 1300×600 に収まる', fit.ok, JSON.stringify(fit));
         console.log(`     知らせが出ているときの決定のボタンの下端 ${fit.bottom}px・本文 ${fit.screen.join('/')}`);
         await tab.screenshot({ path: shotPath('assign-class-tabs-busy.png') });
+        // 1300×600 の画面を 200% に拡大したときの幅。知らせが折り返さないと、押すボタンが画面の外へ出る。
+        await tab.setViewportSize({ width: 650, height: 600 });
+        const narrow = await create.boundingBox();
+        t.check('P7 狭い画面でも、知らせがボタンを画面の外へ押し出さない', narrow.x + narrow.width <= 650, `ボタンの右端 ${Math.round(narrow.x + narrow.width)}px`);
+        await tab.setViewportSize({ width: 1300, height: 600 });
         release();
         await t.finished();
         // 本当の失敗（通信）は、赤い字のまま。

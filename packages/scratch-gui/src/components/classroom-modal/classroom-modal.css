@@ -8078,6 +8078,11 @@ $seat-tile-min: 36px;
     margin-left: auto;
 }
 
+/* 狭い画面では折り返す。縮まないと、右の［N 件を作成］が画面の外へ出る。 */
+.standard-footer-end .standard-assign-note {
+    flex-shrink: 1;
+}
+
 /* 課題の行の「📘 第 N 時」（R5: 文字のラベル）。 */
 .board-row-standard-mark {
     flex: none;
