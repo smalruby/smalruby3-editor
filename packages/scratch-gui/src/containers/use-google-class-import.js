@@ -11,6 +11,7 @@ import { defineMessages } from 'react-intl';
 import classroomAPI from '../lib/classroom-api.js';
 import { buildImportRequest, findImportedGroup, seatNoteOf } from '../lib/classroom-google-import.js';
 import { currentSchoolYear } from '../lib/classroom-school-year.js';
+import { changeStandardNotes } from '../lib/classroom-standard-note-storage.js';
 import { isBusyInAnotherTab, tabLockMessages, withTabLock } from '../lib/classroom-tab-lock.js';
 import log from '../lib/log.js';
 import translateError from './classroom-error-utils.js';
@@ -38,6 +39,21 @@ const withGroups = (groups, more) => [
 
 // The classes to assign standard assignments to, next: `{group, seats}`.
 const importedClasses = (items) => items.map(({ course, group }) => ({ group, seats: seatNoteOf(course, group) }));
+
+// The imported ones, those whose answer was lost included.
+const foundItems = (items, groups) => {
+    const year = currentSchoolYear();
+    return items
+        .map(({ course, group }) => ({ course, group: group || findImportedGroup(groups, course.courseId, year) }))
+        .filter((i) => i.group);
+};
+
+// Why the seats were changed is told after the assigning, maybe on another day (#5437). Kept as soon as a class is
+// there: the teacher may leave before the screen of the assigning opens.
+const keepSeatNotes = (idToken, items) => {
+    const changed = importedClasses(items).filter(({ seats }) => seats);
+    changeStandardNotes(idToken, Object.fromEntries(changed.map(({ group, seats }) => [group.groupId, { seats }])));
+};
 
 /**
  * @param {object} params - hook dependencies
@@ -101,6 +117,7 @@ const useGoogleClassImport = ({
                         continue;
                     }
                     if (current.cancelled) return;
+                    keepSeatNotes(idToken, [{ course, group: made }]);
                     setGroups((prev) => withGroups(prev, [made]));
                     items = items.map((i) => (i.course === course ? { course, group: made } : i));
                     setGoogleImport({ status: 'running', items, message: null });
@@ -179,8 +196,8 @@ const useGoogleClassImport = ({
         clearGoogleImport();
         clearError();
         setPhase('teacher-class-list');
-        await loadGroups();
-    }, [clearGoogleImport, clearError, loadGroups, setPhase]);
+        keepSeatNotes(idToken, foundItems(googleImport.items, await loadGroups()));
+    }, [clearGoogleImport, clearError, googleImport, idToken, loadGroups, setPhase]);
 
     /** Go on with the classes imported so far, those whose answer was lost included. */
     const goingOnRef = useRef(false);
@@ -197,17 +214,12 @@ const useGoogleClassImport = ({
             setGoogleImport((prev) => (prev.status === 'running' && !runRef.current ? googleImport : prev));
             return;
         }
-        const year = currentSchoolYear();
-        const items = googleImport.items
-            .map(({ course, group }) => ({
-                course,
-                group: group || findImportedGroup(groups, course.courseId, year),
-            }))
-            .filter((i) => i.group);
+        const items = foundItems(googleImport.items, groups);
+        keepSeatNotes(idToken, items);
         clearGoogleImport();
         clearError();
         onImported(importedClasses(items));
-    }, [clearGoogleImport, clearError, googleImport, loadGroups, onImported]);
+    }, [clearGoogleImport, clearError, googleImport, idToken, loadGroups, onImported]);
 
     return {
         googleImport,

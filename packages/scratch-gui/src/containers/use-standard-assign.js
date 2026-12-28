@@ -97,14 +97,6 @@ const useStandardAssign = ({
     const handleOpenStandardAssign = useCallback(
         (classes, { imported = false } = {}) => {
             clearError();
-            // They may be assigned on another day: keep why the seats were changed until it is told (#5437).
-            changeStandardNotes(
-                idToken,
-                notesOf(
-                    classes.filter(({ seats }) => seats),
-                    ({ seats }) => ({ seats }),
-                ),
-            );
             // Still making for other classes (the teacher left the screen meanwhile): do not mix them. From the
             // class list, show how far it is.
             if (runRef.current || classes.length === 0) {
@@ -113,6 +105,7 @@ const useStandardAssign = ({
             }
             const items = classes.map(({ group, seats }) => ({
                 group,
+                // Kept by the import (use-google-class-import.js) for the classes assigned on another day (#5437).
                 seats: seats || keptSeatNote(idToken, group),
                 units: [],
                 done: 0,

@@ -7,7 +7,7 @@ import { act, renderHook } from '@testing-library/react';
 import { useState } from 'react';
 import useStandardAssign from '../../../src/containers/use-standard-assign.js';
 import { resetStandardIndexCache } from '../../../src/containers/use-standard-source.js';
-import { loadStandardNotes } from '../../../src/lib/classroom-standard-note-storage.js';
+import { changeStandardNotes, loadStandardNotes } from '../../../src/lib/classroom-standard-note-storage.js';
 import { loadStandardPlans } from '../../../src/lib/classroom-standard-plan-storage.js';
 import { installWebLocks, removeWebLocks } from '../../helpers/web-locks.js';
 
@@ -499,8 +499,10 @@ describe('useStandardAssign', () => {
             act(async () => result.current.handleOpenStandardAssign(classes, { imported }));
         const over = { ...G1, studentCount: 50 };
         const unknown = { ...G2, studentCount: 40 };
-        const importTwo = (result) =>
-            openWith(
+        // As the import does: it keeps why the seats were changed, then opens the screen.
+        const importTwo = (result) => {
+            changeStandardNotes(token, { g1: { seats: 'over' }, g2: { seats: 'unknown' } });
+            return openWith(
                 result,
                 [
                     { group: over, seats: 'over' },
@@ -509,6 +511,7 @@ describe('useStandardAssign', () => {
                 ],
                 true,
             );
+        };
 
         test('the classes left at 「なにもしない」 when all is made, and not the made one (#5429)', async () => {
             const { result } = renderAssign();
@@ -569,22 +572,6 @@ describe('useStandardAssign', () => {
             const changed = [{ group: { ...over, studentCount: 45 } }, { group: { ...unknown, studentCount: 33 } }];
             await openWith(result, changed, false);
             expect(seatsOf(result)).toEqual({ g1: null, g2: null });
-        });
-
-        test('kept too when the classes are imported while others are being made (#5437)', async () => {
-            const { result } = renderAssign();
-            await open(result, [G3]);
-            choose(result, 'g3', 'chat');
-            let release;
-            mockServer.replyGate = new Promise((resolve) => (release = resolve));
-            let making;
-            await act(async () => {
-                making = result.current.handleAssign();
-            });
-            await openWith(result, [{ group: over, seats: 'over' }], true);
-            expect(loadStandardNotes(token)).toEqual({ g1: { seats: 'over' } });
-            release();
-            await act(() => making);
         });
 
         test('right after the import, shown even when the browser cannot keep anything', async () => {
