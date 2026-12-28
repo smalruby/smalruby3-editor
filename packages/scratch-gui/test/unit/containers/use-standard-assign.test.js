@@ -464,6 +464,33 @@ describe('useStandardAssign', () => {
         expect(loadStandardPlans(token)).toEqual({ g2: { units: ['sensor'], unsent: [] } });
     });
 
+    test('the logout of the menu bar throws the screen away: makes no more, and going on makes each one once', async () => {
+        const { result, unmount } = renderAssign();
+        await open(result);
+        choose(result, 'g1', 'chat');
+        let answer;
+        mockServer.replyGate = new Promise((resolve) => {
+            answer = resolve;
+        });
+        let running;
+        await act(async () => {
+            running = result.current.handleAssign();
+        });
+        unmount();
+        await act(async () => {
+            answer();
+            await running;
+        });
+        expect(madeIn('g1')).toEqual(['chat-1']);
+        expect(loadStandardPlans(token)).toEqual({ g1: { units: ['chat'], unsent: [] } });
+
+        const { result: again } = renderAssign();
+        await act(() => again.current.handleContinueStandardAssign(G1, ['chat'], INDEX));
+        expect(status(again)).toBe('done');
+        expect(madeIn('g1')).toEqual(CHAT);
+        expect(mockServer.rows.every((r) => r.hasAssignment)).toBe(true);
+    });
+
     test('a second press while making does nothing', async () => {
         const { result } = renderAssign();
         await open(result);

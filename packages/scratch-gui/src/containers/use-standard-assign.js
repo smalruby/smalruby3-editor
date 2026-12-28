@@ -317,6 +317,14 @@ const useStandardAssign = ({
         setStandardAssign((prev) => ({ ...prev, status: 'stopped', message: null }));
         setIsLoading(false);
     }, [idToken, setIsLoading]);
+    // The logout of the menu bar throws the whole teacher screen away, so the effect above does not run (#5446).
+    // Going back to the editor only hides the screen: the making goes on.
+    useEffect(
+        () => () => {
+            if (runRef.current) runRef.current.cancelled = true;
+        },
+        [],
+    );
 
     /** Forget what was chosen (another teacher logged in). */
     const clearStandardAssign = useCallback(() => {

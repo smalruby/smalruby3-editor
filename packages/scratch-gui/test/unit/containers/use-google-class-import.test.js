@@ -300,6 +300,29 @@ describe('useGoogleClassImport', () => {
         expect(props.onImported).not.toHaveBeenCalled();
     });
 
+    test('the logout of the menu bar throws the screen away: makes no more, and importing again makes each once', async () => {
+        const { result, unmount, props } = renderImport();
+        let answer;
+        mockServer.replyGate = new Promise((resolve) => {
+            answer = resolve;
+        });
+        let running;
+        await act(async () => {
+            running = result.current.handleImportCourses(courses);
+        });
+        unmount();
+        await act(async () => {
+            answer();
+            await running;
+        });
+        expect(courseIds()).toEqual(['a']);
+        expect(props.onImported).not.toHaveBeenCalled();
+
+        const { result: again } = renderImport();
+        await act(() => again.current.handleImportCourses(courses));
+        expect(courseIds()).toEqual(['a', 'b', 'c']);
+    });
+
     test('a class refused after the teacher logged out does not start the ones after it', async () => {
         const { result, rerender, props } = renderImport();
         let refuse;

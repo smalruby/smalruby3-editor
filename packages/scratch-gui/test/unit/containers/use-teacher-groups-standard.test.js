@@ -54,8 +54,8 @@ const render = () => {
         setPhase: jest.fn(),
         markClassroomCreated: jest.fn(),
     };
-    const { result } = renderHook(() => useTeacherGroups(props));
-    return { result, props, list: () => list };
+    const hook = renderHook((over) => useTeacherGroups({ ...props, ...over }));
+    return { ...hook, props, list: () => list };
 };
 
 describe('useTeacherGroups handleCreateFromStandard (#3036)', () => {
@@ -191,6 +191,57 @@ describe('useTeacherGroups handleCreateFromStandard (#3036)', () => {
         saveStandardPlan('tok', 'g1', { units: ['u'], unsent: [] });
         await createAll({}, [there('a')]);
         expect(loadStandardPlans('tok')).toEqual({});
+    });
+
+    describe.each([
+        ['the menu bar (throws the screen away)', ({ unmount }) => unmount()],
+        ['the avatar', ({ rerender }) => rerender({ idToken: null })],
+    ])('logged out in the middle from %s', (_, logout) => {
+        /** Log out while the answer to the first call is awaited, then let it come. */
+        const logoutDuring = async (mock, value) => {
+            let answer;
+            mock.mockImplementationOnce(
+                () =>
+                    new Promise((resolve) => {
+                        answer = () => resolve(value);
+                    }),
+            );
+            const hook = render();
+            let making;
+            await act(async () => {
+                making = hook.result.current.handleCreateFromStandard(
+                    group,
+                    ['a', 'b', 'c'].map((id) => creation(id)),
+                    { index: INDEX },
+                );
+            });
+            logout(hook);
+            await act(async () => {
+                answer();
+                await making;
+            });
+            return hook;
+        };
+
+        test('makes no more than the one being created, and making again makes each one once', async () => {
+            saveStandardPlan('tok', 'g1', { units: ['u'], unsent: [] });
+            const { props } = await logoutDuring(mockCreateClassroom, { classroomId: 'id-a', assignmentName: 'a' });
+            expect(mockCreateClassroom).toHaveBeenCalledTimes(1);
+            expect(mockSetAssignment).not.toHaveBeenCalled();
+            expect(props.markClassroomCreated).not.toHaveBeenCalled();
+            expect(props.setIsLoading).toHaveBeenLastCalledWith(false);
+            expect(loadStandardPlans('tok')).toEqual({ g1: { units: ['u'], unsent: [] } });
+
+            mockCreateClassroom.mockClear();
+            const { created } = await createAll({}, [there('a', { hasAssignment: false })]);
+            expect(created).toEqual(['b', 'c']);
+        });
+
+        test('makes no more after the one being filled in', async () => {
+            await logoutDuring(mockSetAssignment, {});
+            expect(mockCreateClassroom).toHaveBeenCalledTimes(1);
+            expect(mockSetAssignment).toHaveBeenCalledTimes(1);
+        });
     });
 
     test('pressed in two tabs together makes one, and tells the second one why (P7)', async () => {
