@@ -2,7 +2,13 @@ import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import ClassroomTeacherMenuComponent from '../components/classroom-teacher-menu/classroom-teacher-menu.jsx';
-import { decideTeacherRestore, loadTeacherSession, teacherMenuItems } from '../lib/classroom-teacher-session.js';
+import {
+    clearTeacherSession,
+    decideTeacherRestore,
+    loadTeacherSession,
+    teacherLoginsEnded,
+    teacherMenuItems,
+} from '../lib/classroom-teacher-session.js';
 import { getUrlParams } from '../lib/url-params.js';
 import {
     clearTeacherSelection,
@@ -58,7 +64,11 @@ const ClassroomTeacherMenu = ({ className, activeClassName, menuClassName, place
             cachedToken: getCachedTeacherIdToken(),
             devlogin: getUrlParams().devlogin,
         });
-        if (strategy === 'none') return () => {};
+        if (strategy === 'none') {
+            // Nobody is logged in: what is left of a teacher who logged out before the logout cleared it (#5461) goes now.
+            if (!getCachedTeacherIdToken()) clearTeacherSession();
+            return () => {};
+        }
         let cancelled = false;
         (async () => {
             let token = null;
@@ -77,9 +87,10 @@ const ClassroomTeacherMenu = ({ className, activeClassName, menuClassName, place
                 return;
             }
             dispatch(setTeacherLoggedIn(true));
+            const ended = teacherLoginsEnded();
             try {
                 const { unreadCount: unread } = await loadDailyNotifications(token);
-                if (!cancelled) dispatch(setTeacherUnreadCount(unread));
+                if (!cancelled && ended === teacherLoginsEnded()) dispatch(setTeacherUnreadCount(unread));
             } catch {
                 // The badge is a hint only; the modal fetches again when opened.
             }
