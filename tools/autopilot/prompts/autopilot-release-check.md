@@ -339,6 +339,7 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
        判断を求める言い方で聞いている、のどちらも残さない）。
      その NG から作った直しの sub-issue の PR の**変えたファイル**（`bin/bot-gh pr view <PR> --json files`）を読み、
      解決済みでない観点ごとに次のどれかにする:
+     - **「今回は確かめない」だった**（`unverified`）→ OK ではないので引き継がない。`- 本物が要る:` の行を付けてもう一度載せる。
      - **OK で、直しが画面に触れていない** → OK を引き継ぐ。観点の見出しと `- OK:` は前のままにし、本文に
        `rc.carryOverLine(R)`（`- 引き継ぎ: round R で OK`）の行を足す（手で書かない）。開く・するは短くしてよい。
        ペルソナの問いの行は前のまま残す（`missingPersonaQuestions` は引き継いだ観点にも問いを求める）。
@@ -388,6 +389,7 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
    - する: <操作>
    - OK: <どうなれば OK か>
    - 出どころ: <#sub-issue の DoD / EPIC の決定 / 見送った指摘 など>
+   - 本物が要る: <本物のアカウント・実機など、AI では確かめられない観点だけ。何が要るか>
 
    - 問い（先生・操作性・分かる）: <round が 2 以上のときだけ。下の「ペルソナの問い」>
    - 問い（生徒・安全性）: <…>
@@ -410,7 +412,9 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
 
      書く前に `missingPersonaQuestions(parseReleaseCheckPoints(<本文>), N)` が `[]` になることを確かめる（問いの無い観点を残さない）。
      確認ページは 2 回目から、観点ごとに問いを並べ、機能性・安全性・操作性の 3 つで判定する（どれかが NG なら NG。
-     AI の回は AI が、人間の回は人間が、AI の撮った画面を見て判定する）。
+     この 3 つを判定するのは AI の回の AI だけ。人間の回の人間は、AI の撮った画面を見て、観点ごとに OK か「気になる」の 1 つを選ぶ）。
+   - **AI では最後まで確かめられない観点**（本物の Google / Microsoft のアカウントなど）には `- 本物が要る: <何が要るか>` の行を書く。
+     人間は確認ページで「今回は確かめない」も選べる。AI が確かめられるものには書かない。
    - **EPIC が `packages/scratch-gui/src/lib/lessons/` を変えていたら**、「公開したコースが、授業の途中の先生と生徒に
      そのまま使える」の観点を必ず 1 つ入れる（問いは `function-teacher` を選ぶ）。本番の版と比べて、レッスン・チャレンジが
      消えていない・番号と並び・前の版の ✓ と課題が変わらないことを確かめる。変わっていたら NG
@@ -703,6 +707,9 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
      いまの head の SHA（`bin/bot-gh pr view "$PR" --repo "$REPO" --json headRefOid -q .headRefOid`）。
      モニターの「GitHub で Approve してマージする」は、この SHA と PR の head が同じときだけ PR を開く（確かめた中身と違うものを
      人間にマージさせない）。PR が無いときは `pr` と `head` を省く（モニターからは確かめられない）。
+   - **`plan.unverified`**（人間が「今回は確かめない」にした観点）があれば、「本物では確かめていないもの」として観点とメモを書く
+     （リリースのあとに不具合が出たとき、疑う所が分かるように）。全部 OK の扱いは変えない。
+   - PR の draft は、人間の回が全部 OK の結果を受けた daemon が外す（worker は触らない・人間に「Ready for review」を頼まない）。
    - **`prOnly` のときは `autopilot-release-result` の目印を書かない**（書くと、その round のモニターの結果をあとで
      人間が書いても「もう受けた」と読まれて取りこぼす・`releaseCheckMode`）。新しいコメントに、1 行目に
      `releasePrSeenMarker(refs)`（直すことが無かった ref が無ければ省く）、続けて受けた PR のレビュー・コメントと
