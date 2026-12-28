@@ -3,6 +3,7 @@
  *
  * Every run reads the teacher's classes from the server first. A class whose creation reached the server
  * but whose answer was lost is found there by the id of the course, so it is never made twice.
+ * Two tabs importing together would make it twice, so only one tab imports at a time (classroom-tab-lock.js).
  * A class the server refuses is left for the next run, and the others are still imported.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -10,6 +11,7 @@ import { defineMessages } from 'react-intl';
 import classroomAPI from '../lib/classroom-api.js';
 import { buildImportRequest, findImportedGroup, seatNoteOf } from '../lib/classroom-google-import.js';
 import { currentSchoolYear } from '../lib/classroom-school-year.js';
+import { isBusyInAnotherTab, tabLockMessages, withTabLock } from '../lib/classroom-tab-lock.js';
 import log from '../lib/log.js';
 import translateError from './classroom-error-utils.js';
 import teacherCaller from './classroom-teacher-caller.js';
@@ -125,11 +127,18 @@ const useGoogleClassImport = ({
             if (runRef.current || items.length === 0) return;
             const current = { cancelled: false };
             runRef.current = current;
-            await importItems(items, current).finally(() => {
-                if (runRef.current === current) runRef.current = null;
-            });
+            await withTabLock(idToken, 'class', () => importItems(items, current))
+                .catch((err) => {
+                    if (!isBusyInAnotherTab(err)) throw err;
+                    if (current.cancelled) return;
+                    clearError();
+                    setGoogleImport({ status: 'stopped', items, message: intl.formatMessage(tabLockMessages.busy) });
+                })
+                .finally(() => {
+                    if (runRef.current === current) runRef.current = null;
+                });
         },
-        [importItems],
+        [clearError, idToken, importItems, intl],
     );
 
     // Logged out (or the login expired) in the middle: make no more classes, and leave the class list of

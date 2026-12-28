@@ -11,7 +11,11 @@ import classroomStyles from '../classroom-modal/classroom-modal.css';
 import ErrorDisplay from '../classroom-modal/error-display.jsx';
 import { classNameOf, standardAssignMessages } from '../classroom-modal/standard-assign-messages.js';
 import StandardAssignPicker from '../classroom-modal/standard-assign-picker.jsx';
-import { StandardAssignDone, StandardAssignStopped } from '../classroom-modal/standard-assign-result.jsx';
+import {
+    StandardAssignBusy,
+    StandardAssignDone,
+    StandardAssignStopped,
+} from '../classroom-modal/standard-assign-result.jsx';
 import { breadcrumbMessages } from '../classroom-modal/teacher-breadcrumbs.jsx';
 import { TeacherScreen } from '../classroom-modal/teacher-view-layout.jsx';
 import { LoadingWhole } from '../loading/loading.jsx';
@@ -21,7 +25,7 @@ const titleOf = ({ status, imported, items }) => {
     if (status === 'stopped') return <FormattedMessage {...standardAssignMessages.titleStopped} />;
     if (status === 'done') return <FormattedMessage {...standardAssignMessages.titleDone} />;
     // While making, the teacher has answered already: do not ask again.
-    if (imported && status !== 'running') {
+    if (imported && status === 'choosing') {
         return <FormattedMessage {...standardAssignMessages.titleImported} values={{ count: items.length }} />;
     }
     return items.length === 1 ? (
@@ -142,6 +146,9 @@ const TeacherStandardAssignPhase = ({
                         testId="classroom-standard-assign-running"
                     />
                 ) : null}
+                {status === 'busy' ? (
+                    <StandardAssignBusy message={message} onLeave={onLeave} onRetry={onAssign} />
+                ) : null}
                 {status === 'stopped' ? (
                     <StandardAssignStopped items={items} message={message} onLeave={onLeave} onRetry={onAssign} />
                 ) : null}
@@ -159,7 +166,7 @@ TeacherStandardAssignPhase.propTypes = {
         imported: PropTypes.bool,
         items: PropTypes.arrayOf(PropTypes.object),
         message: PropTypes.string,
-        status: PropTypes.oneOf(['idle', 'choosing', 'running', 'stopped', 'done']),
+        status: PropTypes.oneOf(['idle', 'choosing', 'running', 'stopped', 'busy', 'done']),
     }).isRequired,
     standardIndex: PropTypes.shape({
         index: PropTypes.object,

@@ -7,6 +7,7 @@
 import { act, renderHook } from '@testing-library/react';
 import useTeacherGroups from '../../../src/containers/use-teacher-groups.js';
 import { loadStandardPlans, saveStandardPlan } from '../../../src/lib/classroom-standard-plan-storage.js';
+import { installWebLocks, removeWebLocks } from '../../helpers/web-locks.js';
 
 const mockCreateClassroom = jest.fn();
 const mockSetAssignment = jest.fn();
@@ -189,5 +190,44 @@ describe('useTeacherGroups handleCreateFromStandard (#3036)', () => {
         saveStandardPlan('tok', 'g1', { units: ['u'], unsent: [] });
         await createAll({}, [there('a')]);
         expect(loadStandardPlans('tok')).toEqual({});
+    });
+
+    test('pressed in two tabs together makes one, and tells the second one why (P7)', async () => {
+        installWebLocks();
+        const server = [];
+        let answer;
+        mockListClassrooms.mockImplementation(async () => ({ classrooms: [...server] }));
+        mockCreateClassroom.mockImplementation(async (tok, className, name) => {
+            await new Promise((resolve) => {
+                answer = resolve;
+            });
+            server.push(there(name));
+            return { classroomId: `old-${name}`, assignmentName: name };
+        });
+        const press = (tab) => tab.result.current.handleCreateFromStandard(group, [creation('a')], { index: INDEX });
+        const [first, second] = [render(), render()];
+        let making;
+        await act(async () => {
+            making = press(first);
+        });
+        let refused;
+        await act(async () => {
+            refused = press(second);
+        });
+        expect(mockCreateClassroom).toHaveBeenCalledTimes(1);
+        expect(await refused).toEqual({ made: 0, found: 0 });
+        expect(second.props.showError).toHaveBeenCalledTimes(1);
+        expect(second.props.setIsLoading).toHaveBeenLastCalledWith(false);
+        await act(async () => {
+            answer();
+            await making;
+        });
+        let again;
+        await act(async () => {
+            again = await press(second);
+        });
+        expect(again).toEqual({ made: 0, found: 1 });
+        expect(mockCreateClassroom).toHaveBeenCalledTimes(1);
+        removeWebLocks();
     });
 });

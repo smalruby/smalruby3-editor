@@ -1,6 +1,6 @@
 /**
- * After making the standard assignments: what each class got, or what is left when it stopped in the middle
- * (EPIC #5413 P7・P8・P13).
+ * After making the standard assignments: what each class got, or what is left when it stopped in the middle, or that
+ * another tab is making them (EPIC #5413 P7・P8・P13).
  */
 import PropTypes from 'prop-types';
 import React from 'react';
@@ -36,6 +36,28 @@ ResultRow.propTypes = {
     children: PropTypes.node,
     item: PropTypes.object.isRequired,
 };
+
+const RetryButton = ({ onRetry }) => (
+    <ClassroomButton dataTestId="classroom-standard-assign-retry" variant="primary" onClick={onRetry}>
+        <FormattedMessage
+            defaultMessage="Create the rest"
+            description="Button that makes only the standard assignments that are left"
+            id="gui.classroom.standardAssign.retry"
+        />
+    </ClassroomButton>
+);
+
+RetryButton.propTypes = {
+    onRetry: PropTypes.func.isRequired,
+};
+
+const ToClassList = () => (
+    <FormattedMessage
+        defaultMessage="To the class list"
+        description="Button that goes to the class list when the classes are ready"
+        id="gui.classroom.standardAssign.finish"
+    />
+);
 
 const StandardAssignStopped = ({ items, message, onLeave, onRetry }) => (
     <React.Fragment>
@@ -75,19 +97,34 @@ const StandardAssignStopped = ({ items, message, onLeave, onRetry }) => (
                     id="gui.classroom.standardAssign.leave"
                 />
             </ClassroomButton>
-            <ClassroomButton dataTestId="classroom-standard-assign-retry" variant="primary" onClick={onRetry}>
-                <FormattedMessage
-                    defaultMessage="Create the rest"
-                    description="Button that makes only the standard assignments that are left"
-                    id="gui.classroom.standardAssign.retry"
-                />
-            </ClassroomButton>
+            <RetryButton onRetry={onRetry} />
         </div>
     </React.Fragment>
 );
 
 StandardAssignStopped.propTypes = {
     items: PropTypes.arrayOf(PropTypes.object).isRequired,
+    message: PropTypes.string,
+    onLeave: PropTypes.func.isRequired,
+    onRetry: PropTypes.func.isRequired,
+};
+
+// Another tab is making them: nothing is wrong, and how many are left is not known here.
+const StandardAssignBusy = ({ message, onLeave, onRetry }) => (
+    <React.Fragment>
+        <p className={styles.standardAssignNote} data-testid="classroom-standard-assign-busy" role="status">
+            {message}
+        </p>
+        <div className={styles.googleImportFooter}>
+            <ClassroomButton dataTestId="classroom-standard-assign-leave" onClick={onLeave}>
+                <ToClassList />
+            </ClassroomButton>
+            <RetryButton onRetry={onRetry} />
+        </div>
+    </React.Fragment>
+);
+
+StandardAssignBusy.propTypes = {
     message: PropTypes.string,
     onLeave: PropTypes.func.isRequired,
     onRetry: PropTypes.func.isRequired,
@@ -131,11 +168,7 @@ const StandardAssignDone = ({ index, items, onFinish }) => (
         </div>
         <div className={styles.googleImportFooter}>
             <ClassroomButton dataTestId="classroom-standard-assign-finish" variant="primary" onClick={onFinish}>
-                <FormattedMessage
-                    defaultMessage="To the class list"
-                    description="Button that goes to the class list when the classes are ready"
-                    id="gui.classroom.standardAssign.finish"
-                />
+                <ToClassList />
             </ClassroomButton>
         </div>
     </React.Fragment>
@@ -148,4 +181,4 @@ StandardAssignDone.propTypes = {
     onFinish: PropTypes.func.isRequired,
 };
 
-export { StandardAssignDone, StandardAssignStopped };
+export { StandardAssignBusy, StandardAssignDone, StandardAssignStopped };

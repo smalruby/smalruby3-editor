@@ -14,6 +14,7 @@ import {
 } from '../lib/classroom-standard-create.js';
 import { loadStandardPlans, saveStandardPlan } from '../lib/classroom-standard-plan-storage.js';
 import { planCreations } from '../lib/classroom-standard-plan.js';
+import { isBusyInAnotherTab, tabLockMessages, withTabLock } from '../lib/classroom-tab-lock.js';
 import log from '../lib/log.js';
 import translateError from './classroom-error-utils.js';
 import useTeacherLogin from './use-teacher-login.js';
@@ -311,6 +312,7 @@ const useTeacherGroups = ({
      * still shown (it exists on the server).
      * The assignments of the server are read first (#5416): one that is there without the teacher knowing it (its
      * answer was lost) is not made again, and one left without its content is filled in.
+     * While another tab is making assignments, nothing is made (classroom-tab-lock.js).
      * @param {object} group - the class
      * @param {Array<object>} creations - buildStandardCreations
      * @param {object} [options] - options
@@ -343,42 +345,46 @@ const useTeacherGroups = ({
                 return created.classroomId;
             };
             try {
-                const { classrooms = [] } = await classroomAPI.listClassrooms(idToken);
-                if (!isCurrentLogin(login)) return { made, found };
-                setAssignedClassrooms(classrooms);
-                const plan = loadStandardPlans(idToken)[groupId] || { units: [], unsent: [] };
-                const planned = planCreations({
-                    ...plan,
-                    index,
-                    creations,
-                    again,
-                    classrooms: classrooms.filter((c) => c.groupId === groupId),
-                    now: Date.now(),
-                });
-                for (const { creation, classroomId: emptyId } of planned.work) {
-                    const classroomId = emptyId || (await createRow(creation));
-                    await fillStandardClassroom(idToken, classroomId, creation, () =>
-                        setAssignedClassrooms((prev) =>
-                            prev.map((c) =>
-                                c.classroomId === classroomId
-                                    ? { ...c, hasAssignment: true, hasLesson: !!creation.lesson }
-                                    : c,
+                await withTabLock(idToken, 'assignment', async () => {
+                    const { classrooms = [] } = await classroomAPI.listClassrooms(idToken);
+                    if (!isCurrentLogin(login)) return;
+                    setAssignedClassrooms(classrooms);
+                    const plan = loadStandardPlans(idToken)[groupId] || { units: [], unsent: [] };
+                    const planned = planCreations({
+                        ...plan,
+                        index,
+                        creations,
+                        again,
+                        classrooms: classrooms.filter((c) => c.groupId === groupId),
+                        now: Date.now(),
+                    });
+                    for (const { creation, classroomId: emptyId } of planned.work) {
+                        const classroomId = emptyId || (await createRow(creation));
+                        await fillStandardClassroom(idToken, classroomId, creation, () =>
+                            setAssignedClassrooms((prev) =>
+                                prev.map((c) =>
+                                    c.classroomId === classroomId
+                                        ? { ...c, hasAssignment: true, hasLesson: !!creation.lesson }
+                                        : c,
+                                ),
                             ),
-                        ),
-                    );
-                    made++;
-                }
-                found = planned.found;
-                if (planned.finished.length > 0) {
-                    const units = plan.units.filter((name) => !planned.finished.includes(name));
-                    saveStandardPlan(idToken, groupId, { ...plan, units });
-                }
+                        );
+                        made++;
+                    }
+                    found = planned.found;
+                    if (planned.finished.length > 0) {
+                        const units = plan.units.filter((name) => !planned.finished.includes(name));
+                        saveStandardPlan(idToken, groupId, { ...plan, units });
+                    }
+                });
             } catch (err) {
                 if (err.status === 401) {
                     handleTeacher401();
                     return { made, found };
                 }
-                showError(translateError(intl, err));
+                showError(
+                    isBusyInAnotherTab(err) ? intl.formatMessage(tabLockMessages.busy) : translateError(intl, err),
+                );
             } finally {
                 setIsLoading(false);
             }

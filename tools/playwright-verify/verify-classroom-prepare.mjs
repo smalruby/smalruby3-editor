@@ -182,8 +182,17 @@ const openTeacher = async (name, { scenario = 'ok', locale = 'ja', now = '2027-0
         await click('google-mock-signin');
         await see(ready);
     };
+    /** 同じ先生が、同じブラウザの別のタブでクラスの一覧を開く。ready が出たら返す。 */
+    const openTab = async (ready) => {
+        const tab = await context.newPage();
+        tab.setDefaultTimeout(WAIT);
+        await tab.goto(`${BASE}?no_beforeunload=1&locale=${locale}`, { waitUntil: 'domcontentloaded' });
+        for (const id of ['settings-menu', 'settings-classroom-management', 'google-mock-signin']) await tab.click(tid(id));
+        await tab.waitForSelector(tid(ready));
+        return tab;
+    };
     await signIn();
-    return { finished, imported, list, replaceCourses, signIn, page, google, check, click, see, text, tiles, shot, fits, saved, savedAssignments, cutCreate, cutAssign, openImport, importAll, importFor, choose };
+    return { finished, imported, list, openTab, replaceCourses, signIn, page, google, check, click, see, text, tiles, shot, fits, saved, savedAssignments, cutCreate, cutAssign, openImport, importAll, importFor, choose };
 };
 
 const perCourse = (groups) => {
@@ -470,6 +479,30 @@ const SCENES = {
         await t.click('classroom-standard-assign-finish');
         await t.list();
         t.check('P11 全部のクラスに課題があると、案内が消える', (await t.page.locator(tid('classroom-class-unassigned')).count()) === 0);
+    },
+    // P7: 作っている途中に、別のタブで［続きを作る］を押す。2 つ目のタブは作らずに伝え、終わったあとは続きを作れる。
+    'assign-tabs': async (t) => {
+        const one = (await t.importFor('3年'))['３年１組'];
+        await t.choose(one, 'chat');
+        let goOn;
+        const gate = new Promise((resolve) => (goOn = resolve));
+        let creates = 0;
+        await t.page.route(/\/classrooms$/, async (route) => {
+            if (route.request().method() === 'POST' && ++creates === 3) await gate;
+            return route.fallback();
+        });
+        await t.click('classroom-standard-assign-submit');
+        const tab = await t.openTab(`classroom-class-continue-${one}`);
+        await tab.click(tid(`classroom-class-continue-${one}`));
+        const told = await tab.locator(tid('classroom-standard-assign-busy')).innerText();
+        t.check('P7 ほかのタブで作っていることを伝える', told.includes('ほかのタブで作っているところです。'), told);
+        await tab.screenshot({ path: shotPath('assign-tabs-busy.png') });
+        goOn();
+        await t.finished();
+        await tab.click(tid('classroom-standard-assign-retry'));
+        await tab.waitForSelector(tid('classroom-standard-assign-finish'), { timeout: 2 * WAIT });
+        const made = await t.savedAssignments();
+        t.check('P7 2 つのタブで押しても、課題は 1 つずつ', inOrder(made, one, 'chat', CHAT) && made.length === CHAT, brief(made));
     },
     // P7・P9: 途中のクラスを、クラスの画面の「標準課題から作成」から続ける。
     'assign-class': async (t) => {
