@@ -1338,13 +1338,31 @@ $teacher-screen-padding-top: $space-small;
     text-overflow: ellipsis;
 }
 
-.course-tile-section {
+/* 「セクション・人数」の行。幅が足りないときは、セクションだけを「…」で切り、人数と席はいつも全部見せる。
+   pre は、英語の区切り「, 」の空白を残すため。baseline は、日本語のセクションと英語の人数の文字の高さをそろえるため。 */
+.course-tile-detail {
+    display: flex;
+    align-items: baseline;
+    white-space: pre;
+}
+
+.course-tile-detail,
+.course-tile-created {
     font-size: 0.85rem;
     color: #5f6368;
     margin-top: 0.15rem;
+}
+
+.course-tile-section,
+.course-tile-created {
+    min-width: 0;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+}
+
+.course-tile-seats {
+    flex-shrink: 0;
 }
 
 .seat-grid {
