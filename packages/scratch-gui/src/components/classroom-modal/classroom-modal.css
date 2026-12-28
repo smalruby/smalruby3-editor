@@ -4283,14 +4283,16 @@ $seat-tile-min: 36px;
 
 /* 1 行目に要約と小さな札、その下に今日の課題と次の授業日を 1 行ずつ。札を要約の横に置いて行間を詰め、
    札が横に収まるかぎり、次の授業日の行が増えても 8 クラスが 1300×600 の 1 画面に入る高さにする（#5494）。
-   札が横に入りきらないときは、札だけが次の行へ折り返す。 */
+   札が横に入りきらないときは、札だけが次の行へ折り返す。
+   min-height は 3 行分。次の授業日の行があるかは課題を読み終わるまで分からないので、いつも場所を取っておき、
+   読み終わったときにカードの高さが変わらないようにする（docs/design-system/components/loading.md）。 */
 .class-card-body {
     display: flex;
     flex-wrap: wrap;
     align-content: flex-start;
     align-items: center;
     gap: 0.0625rem 0.5rem;
-    min-height: 3.75rem;
+    min-height: 4.375rem;
     padding: 0.5rem 0.875rem 0.375rem;
 }
 
@@ -4320,7 +4322,7 @@ $seat-tile-min: 36px;
 }
 
 /* 課題を読みこむあいだの本文（#3572）: 本文の 2 行を「大きなまとまり」の形の棒にする
-   （docs/design-system/components/loading.md）。2 行の高さと札の場所を読み終わったあとにそろえ、入れかわってもずれない。 */
+   （docs/design-system/components/loading.md）。札の場所を読み終わったあとにそろえ、高さは .class-card-body の min-height でそろえる。 */
 .class-card-loading {
     display: contents;
     font-size: $font-size-medium;
