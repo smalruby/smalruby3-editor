@@ -158,6 +158,7 @@ const {
     applyEpicRunSideEffects, applyEpicHumanReleases, epicFixBaseRound, epicDeferRuns, applyEpicAutoMerge, applyEpicTopicPrs, bootEpicTopicPrs,
     topicSyncTarget, applyEpicTopicSync, runTopicSync, runTopicSyncFix, resolveEpicTopicConflict, applyEpicTopicConflictWatch,
 } = require('./epic-merge');
+const { isEpicBoardItem } = require('./epic-pr');
 const { epicTopicBranch } = require('./release-merge');
 // EPIC ごとの進み具合と現在地（#2388）。判断は epic-summary.js / current-status.js、I/O は current-status-job.js
 const { buildStatusMaterial, groupItemsByEpic } = require('./epic-summary');
@@ -4326,12 +4327,15 @@ function startHttp(cfg, state, log, hooks = {}) {
             if (!issue) return send(400, { error: 'issue required' });
             if (state.running.has(issue)) return send(409, { error: 'already running', issue, notNow: true });
             const it = state.board && Array.isArray(state.board.items) ? state.board.items.find((x) => x && x.issue === issue) : null;
-            if (it && prConflictState(it.prs) === null) return send(409, { error: 'no open PR', issue });
+            // EPIC のまとめの PR は板に載らないことがある（本文が Refs）。resolveEpicTopicConflict が PR を探してから決める
+            const noPr = !!it && prConflictState(it.prs) === null;
+            if (noPr && !isEpicBoardItem(it)) return send(409, { error: 'no open PR', issue });
             // EPIC の topic → develop の PR は、develop を topic に取り込む PR を作って解く（#2536）。それ以外は従来どおり
             // 取り込みが走っている・取り込む PR を待っているときは、何を待っているかを応答で返す（モニターが見せる・#3308）
             log(`resolve-conflict requested #${issue}`);
             resolveEpicTopicConflict(it, cfg, state, log, { startSync: topicSyncDeps(cfg, state, log, state.board && state.board.items).startSync })
                 .then((t) => {
+                    if (!t && noPr) return send(409, { error: 'no open PR', issue });
                     if (!t) dispatch({ issue, phase: 'resolve-conflict', itemId: it && it.itemId }, cfg, state, log);
                     send(202, { resolving: issue, ...(t && t.already ? { already: true, message: t.message || '' } : {}) });
                 })

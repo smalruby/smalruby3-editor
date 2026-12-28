@@ -3750,3 +3750,34 @@ test('startHttp POST /inject: 俯瞰ボードがまだ無い・古いときも�
         }
     }
 });
+
+test('startHttp POST /resolve-conflict: まとめの PR が板に載っていない EPIC は断らずに PR を探し、無ければ 409', async () => {
+    const project = require('../src/project');
+    const { epicPrMarker } = require('../src/epic-pr');
+    const saved = { listOpenTopicPrs: project.listOpenTopicPrs, getEpicMergeFacts: project.getEpicMergeFacts, readToken: project.readToken };
+    const topic = 'topic/ruby-warnings-2859';
+    let prs = [{ number: 2928, headRefName: topic, mergeable: 'CONFLICTING', body: epicPrMarker(2859) }];
+    project.readToken = async () => 'r';
+    project.listOpenTopicPrs = async () => prs;
+    project.getEpicMergeFacts = async (repo, n) => ({ number: n, state: 'OPEN', headRefName: topic, baseRefName: 'develop', mergeable: 'CONFLICTING' });
+    const items = [
+        { issue: 2859, kind: 'EPIC', tracker: true, status: 'In Progress', aiStatus: 'EPIC Decomposed', prs: [] },
+        { issue: 7, kind: 'Issue', status: 'Review', prs: [] },
+    ];
+    // 取りこみがもう走っていることにして、worker を起動させずに、EPIC の道に入ったことだけを見る
+    const state = { paused: false, running: new Map(), claudeUsage: null, board: { items },
+        topicSyncs: { 2859: { topic, base: 'develop', running: true } } };
+    const { server, port } = await startTestHttp({ ...makeCfg(), port: 0, repo: 'o/r', now: () => 1 }, state);
+    const post = (n) => httpRequestJson(port, 'POST', `/resolve-conflict?issue=${n}`);
+    try {
+        const epic = await post(2859);
+        assert.strictEqual(epic.status, 202);
+        assert.strictEqual(epic.body.already, true);
+        prs = [];
+        assert.strictEqual((await post(2859)).status, 409);
+        assert.strictEqual((await post(7)).status, 409);
+    } finally {
+        await new Promise((r) => server.close(r));
+        Object.assign(project, saved);
+    }
+});
