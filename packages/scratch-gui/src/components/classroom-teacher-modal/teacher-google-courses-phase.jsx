@@ -6,7 +6,7 @@
  * overlay otherwise.
  */
 import PropTypes from 'prop-types';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { FormattedMessage } from 'react-intl';
 import { useDispatch, useSelector } from 'react-redux';
 import { isTutorialSeen, markClassroomTutorialSeen } from '../../reducers/classroom-tutorial.js';
@@ -98,6 +98,18 @@ const TeacherGoogleCoursesPhase = ({
     const importing = googleImport.status !== 'idle';
     const canChoose = googleCoursesStatus === 'loaded' && googleCourses.length > 0;
 
+    // The link goes away while the classes are read: without this, the focus is nowhere when they are shown again.
+    const chosenAccountRef = useRef(false);
+    const handleChooseAccount = useCallback(() => {
+        chosenAccountRef.current = true;
+        onChooseGoogleAccount();
+    }, [onChooseGoogleAccount]);
+    const focusAccountLink = useCallback((link) => {
+        if (!link || !chosenAccountRef.current) return;
+        chosenAccountRef.current = false;
+        link.focus();
+    }, []);
+
     // On mount: auto-load courses or show auth hint. Not while an import is going on or
     // stopped: the screen comes back to it (class management was hidden, the login expired).
     // Deps intentionally empty — runs once when the phase component mounts.
@@ -186,8 +198,9 @@ const TeacherGoogleCoursesPhase = ({
                         <button
                             className={classroomStyles.linkButton}
                             data-testid="classroom-google-choose-account"
+                            ref={focusAccountLink}
                             type="button"
-                            onClick={onChooseGoogleAccount}
+                            onClick={handleChooseAccount}
                         >
                             <FormattedMessage
                                 defaultMessage="Choose another Google account"
