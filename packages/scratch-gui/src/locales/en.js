@@ -720,6 +720,28 @@ export default {
     'gui.classroom.board.unpinnedToast': "Today's assignment is no longer set",
     'gui.classroom.board.todayTitle': "Today's assignment",
     'gui.classroom.board.previousLesson': 'From the lesson on {date}',
+    'gui.classroom.board.todayNotDecided': 'Not decided yet',
+    'gui.classroom.board.chooseOther': 'Choose another assignment',
+    'gui.classroom.board.chooseToday': "Choose today's assignment",
+    'gui.classroom.board.pinConfirmTitle': 'Make "{name}" today\'s assignment?',
+    'gui.classroom.board.pinConfirmDate': 'Its lesson date becomes today.',
+    'gui.classroom.board.pinConfirmPost': 'It is also posted to Google Classroom.',
+    'gui.classroom.board.pinConfirmPosted': 'It is already on Google Classroom, so it is not posted again.',
+    'gui.classroom.todayPost.makeAndPost': "Make it today's assignment and post it",
+    'gui.classroom.todayPost.network': 'The connection seems to have been lost. Please press the button again.',
+    'gui.classroom.todayPost.posting': 'Posting to Google Classroom…',
+    'gui.classroom.todayPost.posted': 'Posted to Google Classroom',
+    'gui.classroom.todayPost.open': 'Open Classroom',
+    'gui.classroom.todayPost.decided': "This is now today's assignment",
+    'gui.classroom.todayPost.unknown': 'Could not check whether it was posted to Google Classroom',
+    'gui.classroom.todayPost.check': 'Check',
+    'gui.classroom.todayPost.unposted': 'Not posted to Google Classroom yet',
+    'gui.classroom.todayPost.stale':
+        "Today's assignment had been changed on another screen, so nothing was posted. This is the current one.",
+    'gui.classroom.error.googlePostInProgress':
+        'This assignment is being posted to Google Classroom. Please wait a moment.',
+    'gui.classroom.error.googlePostUnknown':
+        'Could not check whether it was posted to Google Classroom. Press the button again to check. It is not posted twice.',
     'gui.classroom.board.tabNow': 'Now',
     'gui.classroom.board.nowLead':
         'Which assignment each seat has open now (within an hour). Press a seat to see it.',
@@ -1257,10 +1279,6 @@ export default {
     'gui.classroom.teacherDetail.lessonDatePick': 'Pick a date',
     'gui.classroom.classList.todayAssignmentUndecided':
         "Today's assignment undecided ({count, plural, one {# assignment} other {# assignments}} without a lesson date)",
-    'gui.classroom.board.currentUnscheduled':
-        "Today's assignment is not decided yet. On the Classwork tab, press 📌 on an assignment to make it today's assignment.",
-    'gui.classroom.board.currentUndecided':
-        'No assignment has a lesson date yet. On the day of the lesson, open the assignment on the Classwork tab and press [Set to today].',
     'gui.classroom.board.standardCreated':
         '✓ Created {count, plural, =1 {1 assignment} other {# assignments (in the order of the unit)}}. {skipped, plural, =0 {} =1 {1 already created was not created again. } other {# already created were not created again. }}The lesson date is left undecided (on the day of the lesson, set it with [Set to today] on the assignment screen). The join code is shown on each assignment.',
     'gui.classroom.board.standardFound':

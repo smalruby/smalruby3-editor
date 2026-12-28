@@ -451,6 +451,10 @@ export default {
     'gui.classroom.error.googleApiFailedDetail': 'Google Classroom にはいしんできませんでした。（Google: {detail}）',
     'gui.classroom.error.googleApiFailed':
         'Google Classroom にはいしんできませんでした。しばらくまってからもういちどおためしください。',
+    'gui.classroom.error.googlePostInProgress':
+        'このかだいは、いま Google Classroom にはいしんしています。すこしまってください。',
+    'gui.classroom.error.googlePostUnknown':
+        'Google Classroom にはいしんできたか、たしかめられません。もういちどおすと、たしかめます。2つはいしんされることはありません。',
     'gui.classroom.error.generic': 'よきしないエラーがはっせいしました。もういちどおためしください。',
     'gui.classroom.serverError.evalDailyLimit':
         'AI のさいてんは 1にち {limit}かいまでです。きょうのぶんを つかいきりました。0じ（ひづけが かわると）また つかえます。',

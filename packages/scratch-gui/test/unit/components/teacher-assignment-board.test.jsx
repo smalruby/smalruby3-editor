@@ -17,7 +17,20 @@ const classroom = (over = {}) => ({
     ...over,
 });
 
+// Deciding today's assignment and posting it (containers/use-today-assignment.js).
+const todayProps = (over = {}) => ({
+    authProvider: 'google',
+    posts: {},
+    googleCourseAccess: null,
+    isVerifying: false,
+    onMakeToday: jest.fn().mockResolvedValue(true),
+    onPostToday: jest.fn(),
+    onVerifyAccess: jest.fn(),
+    ...over,
+});
+
 const defaultProps = () => ({
+    today: todayProps(),
     allClassrooms: [],
     allGroups: [],
     archivedClassrooms: [],
@@ -1126,30 +1139,23 @@ describe('TeacherAssignmentBoard — the stream cards (#1960・Q8)', () => {
         expect(byTestId('classroom-board-current-fullscreen')).not.toBeInTheDocument();
     });
 
-    test('only undecided lesson dates: tells how to decide one, not "no assignments" (#3470)', () => {
-        renderStream({ classrooms: [classroom({ lessonDateUndecided: true, sortDate: new Date().toISOString() })] });
+    test('only assignments without a lesson date: suggests one instead of "no assignments" (#3470・#4194・#5488)', () => {
+        const { unmount } = renderStream({
+            classrooms: [classroom({ lessonDateUndecided: true, sortDate: new Date().toISOString() })],
+        });
         expect(byTestId('classroom-board-current-empty')).not.toBeInTheDocument();
-        expect(byTestId('classroom-board-current-undecided')).toHaveTextContent('[Set to today]');
-    });
-
-    test('only assignments without a readable date: tells to press 📌, not [Set to today] (#4194)', () => {
-        const noDate = { classroomId: 'n1', groupId: 'g1', assignmentName: '日付なし', status: 'active' };
-        const { unmount } = renderStream({ classrooms: [noDate] });
-        expect(byTestId('classroom-board-current-empty')).not.toBeInTheDocument();
-        expect(byTestId('classroom-board-current-undecided')).not.toBeInTheDocument();
-        expect(byTestId('classroom-board-current-unscheduled')).toHaveTextContent('📌');
-        expect(byTestId('classroom-board-current-unscheduled')).not.toHaveTextContent('[Set to today]');
+        expect(byTestId('classroom-board-suggest-name')).toHaveTextContent('課題1');
         unmount();
 
-        // Mixed with an expired one: still the 📌 words, not "past their retention date".
+        // Mixed with an expired one: the one without a readable date, not "past their retention date".
         renderStream({
             classrooms: [
                 classroom({ sortDate: localNoon(0), expiresAt: new Date(Date.now() - DAY).toISOString() }),
-                noDate,
+                { classroomId: 'n1', groupId: 'g1', assignmentName: '日付なし', status: 'active' },
             ],
         });
         expect(byTestId('classroom-board-current-expired')).not.toBeInTheDocument();
-        expect(byTestId('classroom-board-current-unscheduled')).toHaveTextContent('📌');
+        expect(byTestId('classroom-board-suggest-name')).toHaveTextContent('日付なし');
     });
 
     test('only expired assignments: says they are past retention, not "no assignments" (#3918)', () => {
@@ -1515,15 +1521,21 @@ describe("TeacherAssignmentBoard — today's assignment and［いまの様子］
         classroom({ classroomId: 'c2', assignmentName: '課題2', sortDate: '2026-12-08' }),
     ];
 
-    test("📌 on a row makes it today's assignment and tells it in a toast", async () => {
+    test("📌 on a row asks once, makes it today's assignment and tells it in a toast", async () => {
         const onUpdateGroup = jest.fn().mockResolvedValue(true);
-        renderBoard({ classrooms: twoAssignments(), onUpdateGroup });
+        const today = todayProps();
+        renderBoard({ classrooms: twoAssignments(), onUpdateGroup, today });
         const pin = byTestId('classroom-board-pin-c2');
         expect(pin).toHaveAttribute('aria-pressed', 'false');
+        fireEvent.click(pin);
+        expect(byTestId('classroom-board-pin-confirm')).toHaveTextContent('課題2');
+        expect(today.onMakeToday).not.toHaveBeenCalled();
         await act(async () => {
-            fireEvent.click(pin);
+            fireEvent.click(byTestId('classroom-board-pin-confirm-ok'));
         });
-        expect(onUpdateGroup).toHaveBeenCalledWith('g1', { todayAssignmentId: 'c2' });
+        expect(today.onMakeToday).toHaveBeenCalledWith(expect.objectContaining({ classroomId: 'c2' }));
+        expect(onUpdateGroup).not.toHaveBeenCalled();
+        expect(byTestId('classroom-board-pin-confirm')).toBeNull();
         expect(byTestId('classroom-board-pin-toast').textContent).toContain('課題2');
         expect(byTestId('classroom-board-legend').textContent).toContain('📌');
     });
@@ -1557,10 +1569,11 @@ describe("TeacherAssignmentBoard — today's assignment and［いまの様子］
     });
 
     test('no toast when saving failed', async () => {
-        const onUpdateGroup = jest.fn().mockResolvedValue(false);
-        renderBoard({ classrooms: twoAssignments(), onUpdateGroup });
+        const today = todayProps({ onMakeToday: jest.fn().mockResolvedValue(false) });
+        renderBoard({ classrooms: twoAssignments(), onUpdateGroup: jest.fn(), today });
+        fireEvent.click(byTestId('classroom-board-pin-c1'));
         await act(async () => {
-            fireEvent.click(byTestId('classroom-board-pin-c1'));
+            fireEvent.click(byTestId('classroom-board-pin-confirm-ok'));
         });
         expect(byTestId('classroom-board-pin-toast')).not.toBeInTheDocument();
     });
@@ -2339,5 +2352,175 @@ describe('TeacherAssignmentBoard — one card of today’s assignment on the str
     test('without a pin, yesterday’s lesson also has the mark', () => {
         renderStream({ classrooms: [classroom({ classroomId: 'c1', sortDate: daysFromNow(-1) })] });
         expect(byTestId('classroom-board-current-previous')).toBeInTheDocument();
+    });
+});
+
+describe("TeacherAssignmentBoard — deciding today's assignment and posting it (#5488)", () => {
+    const linked = (over = {}) => ({
+        groupId: 'g1',
+        name: '技術',
+        year: 2026,
+        topics: [],
+        googleClassroomCourseId: 'course',
+        googleClassroomLinkedByMe: true,
+        ...over,
+    });
+    const undecided = () => [
+        classroom({ classroomId: 'c1', lessonDateUndecided: true, sortDate: '2026-12-01T00:00:00Z' }),
+        classroom({
+            classroomId: 'c2',
+            assignmentName: '課題2',
+            lessonDateUndecided: true,
+            sortDate: '2026-12-01T00:00:01Z',
+        }),
+    ];
+    const todays = (over = {}) => [classroom({ sortDate: new Date().toISOString(), ...over })];
+    const pinned = (over = {}) => linked({ todayAssignmentId: 'c1', ...over });
+    const LINK = 'https://classroom.google.com/c/1';
+
+    test('nothing decided: the first one is suggested, and one press decides and posts it without asking', () => {
+        const today = todayProps();
+        renderStream({ classrooms: undecided(), group: linked(), today });
+        expect(byTestId('classroom-board-suggest-name')).toHaveTextContent('課題1');
+        expect(byTestId('classroom-board-current-fullscreen')).toBeNull();
+        expect(byTestId('classroom-today-post-unposted')).toBeNull();
+        const button = byTestId('classroom-board-suggest-today');
+        expect(button).toHaveTextContent('and post it');
+        fireEvent.click(button);
+        expect(today.onMakeToday).toHaveBeenCalledWith(expect.objectContaining({ classroomId: 'c1' }));
+        expect(byTestId('classroom-board-pin-confirm')).toBeNull();
+    });
+
+    test('［ほかの課題を選ぶ］goes to the list with 📌', () => {
+        renderStream({ classrooms: undecided(), group: linked(), onUpdateGroup: jest.fn() });
+        fireEvent.click(byTestId('classroom-board-suggest-other'));
+        expect(byTestId('classroom-board-pin-c2')).toBeInTheDocument();
+    });
+
+    test.each([
+        ['a class not linked', linked({ googleClassroomCourseId: null }), 'google'],
+        ['a Microsoft teacher', linked(), 'microsoft'],
+        ['a co-teacher not proved to be of the course', linked({ googleClassroomLinkedByMe: false }), 'google'],
+    ])('%s: the button does not promise a post', (_name, group, authProvider) => {
+        renderStream({ classrooms: undecided(), group, today: todayProps({ authProvider }) });
+        expect(byTestId('classroom-board-suggest-today')).not.toHaveTextContent('post');
+    });
+
+    test('no assignments, or only expired ones: a button to choose one', () => {
+        const onCreateFromStandard = jest.fn();
+        const { unmount } = renderStream({ classrooms: [], onCreateFromStandard });
+        expect(byTestId('classroom-board-current-empty')).toBeInTheDocument();
+        expect(byTestId('classroom-board-current-choose')).toBeInTheDocument();
+        unmount();
+        renderStream({ classrooms: todays({ expiresAt: '2026-01-01T00:00:00Z' }), onCreateFromStandard });
+        expect(byTestId('classroom-board-current-expired')).toBeInTheDocument();
+        expect(byTestId('classroom-board-current-choose')).toBeInTheDocument();
+    });
+
+    test('not posted yet: a red line and a button right below it, with or without 📌', () => {
+        const today = todayProps();
+        const { unmount } = renderStream({ classrooms: todays(), group: pinned(), today });
+        expect(byTestId('classroom-today-post-unposted')).toBeInTheDocument();
+        fireEvent.click(byTestId('classroom-today-post-submit'));
+        expect(today.onPostToday).toHaveBeenCalledWith(expect.objectContaining({ classroomId: 'c1' }));
+        unmount();
+        renderStream({ classrooms: todays(), group: linked(), today });
+        expect(byTestId('classroom-today-post-unposted')).toBeInTheDocument();
+    });
+
+    test('failed: still red, with the reason and no link to Classroom', () => {
+        const posts = { c1: { status: 'failed', message: 'なぜか' } };
+        renderStream({ classrooms: todays(), group: pinned(), today: todayProps({ posts }) });
+        expect(byTestId('classroom-today-post-unposted')).toBeInTheDocument();
+        expect(byTestId('classroom-today-post-message')).toHaveTextContent('なぜか');
+        expect(byTestId('classroom-today-post-open')).toBeNull();
+    });
+
+    test('while waiting: no red line and no button', () => {
+        const posts = { c1: { status: 'posting', message: '' } };
+        renderStream({ classrooms: todays(), group: pinned(), today: todayProps({ posts }) });
+        expect(byTestId('classroom-today-post-posting')).toBeInTheDocument();
+        expect(byTestId('classroom-today-post-unposted')).toBeNull();
+        expect(byTestId('classroom-today-post-submit')).toBeNull();
+    });
+
+    test('nobody can tell: no red line,［確かめる］asks again', () => {
+        const today = todayProps({ posts: { c1: { status: 'unknown', message: '' } } });
+        renderStream({ classrooms: todays(), group: pinned(), today });
+        expect(byTestId('classroom-today-post-unposted')).toBeNull();
+        fireEvent.click(byTestId('classroom-today-post-check'));
+        expect(today.onPostToday).toHaveBeenCalled();
+    });
+
+    test('posted: says so, opens Classroom in another tab, and has no button to post', () => {
+        renderStream({ classrooms: todays({ googleClassroomAlternateLink: LINK }), group: pinned() });
+        expect(byTestId('classroom-today-post-posted')).toBeInTheDocument();
+        expect(byTestId('classroom-today-post-open')).toHaveAttribute('href', LINK);
+        expect(byTestId('classroom-today-post-open')).toHaveAttribute('target', '_blank');
+        expect(byTestId('classroom-today-post-submit')).toBeNull();
+    });
+
+    test('a co-teacher: the button cannot be pressed, and it says whom to ask and how to prove it', () => {
+        const today = todayProps();
+        const group = pinned({ googleClassroomLinkedByMe: false, googleClassroomLinkedByEmail: 'a@example.com' });
+        renderStream({ classrooms: todays(), group, today });
+        expect(byTestId('classroom-today-post-submit')).toBeDisabled();
+        expect(byTestId('classroom-today-post-blocked')).toHaveTextContent('a@example.com');
+        fireEvent.click(byTestId('classroom-today-post-verify'));
+        expect(today.onVerifyAccess).toHaveBeenCalledWith(group);
+    });
+
+    test.each([
+        ['a class not linked', pinned({ googleClassroomCourseId: null }), 'google'],
+        ['a Microsoft teacher', pinned(), 'microsoft'],
+    ])('%s: no word of Classroom, only that it was decided', (_name, group, authProvider) => {
+        const { unmount } = renderStream({ classrooms: todays(), group, today: todayProps({ authProvider }) });
+        expect(byTestId('classroom-board-current')).not.toHaveTextContent('Classroom');
+        unmount();
+        const posts = { c1: { status: 'decided', message: '' } };
+        renderStream({ classrooms: todays(), group, today: todayProps({ authProvider, posts }) });
+        expect(byTestId('classroom-today-post-decided')).toBeInTheDocument();
+        expect(byTestId('classroom-board-current')).not.toHaveTextContent('Classroom');
+    });
+
+    test('an old tab: says that the screen was renewed', () => {
+        const posts = { c1: { status: 'stale', message: '' } };
+        renderStream({ classrooms: todays(), group: pinned(), today: todayProps({ posts }) });
+        expect(byTestId('classroom-today-post-stale')).toBeInTheDocument();
+    });
+
+    test('📌 pressed by mistake: cancelling changes nothing', () => {
+        const today = todayProps();
+        const onUpdateGroup = jest.fn();
+        renderBoard({ classrooms: undecided(), group: linked(), today, onUpdateGroup });
+        fireEvent.click(byTestId('classroom-board-pin-c2'));
+        fireEvent.click(byTestId('classroom-board-pin-confirm-cancel'));
+        expect(byTestId('classroom-board-pin-confirm')).toBeNull();
+        expect(today.onMakeToday).not.toHaveBeenCalled();
+        expect(onUpdateGroup).not.toHaveBeenCalled();
+    });
+
+    test('📌 whose save fails keeps the list as it was; after a save the post is shown on the same tab', async () => {
+        const today = todayProps();
+        const props = { classrooms: todays(), onUpdateGroup: jest.fn() };
+        const { rerender } = renderBoard({ ...props, group: linked(), today });
+        expect(byTestId('classroom-today-post-unposted')).toBeNull();
+        fireEvent.click(byTestId('classroom-board-pin-c1'));
+        await act(async () => {
+            fireEvent.click(byTestId('classroom-board-pin-confirm-ok'));
+        });
+        const posts = { c1: { status: 'failed', message: '' } };
+        rerender(
+            <IntlProvider locale="en">
+                <TeacherAssignmentBoard
+                    {...defaultProps()}
+                    {...props}
+                    group={pinned()}
+                    initialTab="classwork"
+                    today={todayProps({ posts })}
+                />
+            </IntlProvider>,
+        );
+        expect(byTestId('classroom-today-post-unposted')).toBeInTheDocument();
     });
 });

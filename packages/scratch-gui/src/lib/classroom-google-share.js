@@ -18,6 +18,26 @@
 import { defineMessages } from 'react-intl';
 
 /**
+ * Why the Google side refused (`google...`, see classroom-error-utils.js), or null when it was not Google.
+ * A 401 without a Google reason is the Smalruby login, not the Google permission.
+ * @param {Error} err - error from the Google sign-in or a classroom API call
+ * @returns {?string} the reason
+ */
+const googleReasonOf = (err) => {
+    const reason = (err.body && err.body.reason) || err.googleReason;
+    return typeof reason === 'string' && reason.startsWith('google') ? reason : null;
+};
+
+/**
+ * The link posted to Google Classroom. Every post of an assignment must use the same one: the server finds
+ * the post made before by this link.
+ * @param {object} classroom - the assignment (`joinCode`)
+ * @returns {string} the address students open
+ */
+const assignmentLinkFor = (classroom) =>
+    `${window.location.origin}${window.location.pathname}?classcode=${classroom.joinCode.toLowerCase()}`;
+
+/**
  * Result of the "is the signed-in teacher a teacher of the linked course?"
  * probe (`GET /classroom-groups/{groupId}/google-course-access`).
  * @enum {string}
@@ -142,6 +162,8 @@ const googleShareBlockedMessage = (intl, linkedByEmail, verifyFailed = false) =>
 
 export {
     GOOGLE_COURSE_ACCESS,
+    assignmentLinkFor,
+    googleReasonOf,
     googleShareVerdict,
     isGoogleShareBlocked,
     canVerifyGoogleShare,

@@ -61,6 +61,23 @@ const translateGoogleClassroomError = (intl, err) => {
         });
     }
 
+    if (reason === 'googlePostInProgress') {
+        return intl.formatMessage({
+            defaultMessage: 'This assignment is being posted to Google Classroom. Please wait a moment.',
+            description: 'Error when another screen is posting the same assignment to Google Classroom',
+            id: 'gui.classroom.error.googlePostInProgress',
+        });
+    }
+    if (reason === 'googlePostUnknown') {
+        // "Could not post" would be wrong: it may have been posted. Pressing again never makes two.
+        return intl.formatMessage({
+            defaultMessage:
+                'Could not check whether it was posted to Google Classroom. Press the button again to check. ' +
+                'It is not posted twice.',
+            description: 'Error when nobody can tell whether the assignment was posted to Google Classroom',
+            id: 'gui.classroom.error.googlePostUnknown',
+        });
+    }
     // googleInvalidRequest / googleApiError: Google rejected the request for a
     // reason we cannot map. Show its own status and message so the teacher can
     // report something actionable.

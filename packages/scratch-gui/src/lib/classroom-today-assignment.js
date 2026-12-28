@@ -11,6 +11,7 @@ import {
     lessonDateKey,
     localDateKey,
 } from './classroom-class-list-summary.js';
+import { compareLessonOrder } from './classroom-group-utils.js';
 
 /** ［いまの様子］で課題ごとに塗る色の数（`classroom-modal.css` の `.presenceColor0`〜）。 */
 const PRESENCE_COLOR_COUNT = 6;
@@ -79,6 +80,42 @@ const streamTodayAssignment = (group, classrooms, now, { numberOf = {} } = {}) =
     if (pinned) return { classroom: pinned, date: lessonDateKey(pinned) || '', pinned: true };
     const current = currentAssignmentFor(inStudentOrder(group, classrooms), now, { numberOf });
     return current ? { classroom: current.classroom, date: current.date, pinned: false } : null;
+};
+
+/**
+ * 今日の課題が決まっていない（授業日の決まった課題も無い）ときに提案する課題（EPIC #5480 の A1）。
+ * 単元のいちばん前の時間: 標準課題を先に、単元（トピック）の順 → 第何時 → 作った順 → id。
+ * しまった課題と保存期限の切れた課題は選ばない（その次の時間になる）。
+ * @param {?object} group - クラス（`topics`）
+ * @param {Array<object>} classrooms - そのクラスの課題の一覧
+ * @param {number} now - いまの時刻（ms epoch）
+ * @param {object} [options] - options
+ * @param {object} [options.numberOf] - classroomId → 標準課題の第何時（`standardTimeNumbers`）
+ * @returns {?object} 課題。無ければ null
+ */
+const suggestFirstAssignment = (group, classrooms, now, { numberOf = {} } = {}) => {
+    const topics = (group && Array.isArray(group.topics) && group.topics) || [];
+    const keysOf = (c) => {
+        const topicIndex = topics.indexOf(c.topic);
+        const number = Number.isInteger(numberOf[c.classroomId]) ? numberOf[c.classroomId] : Infinity;
+        return {
+            standard: number === Infinity ? 1 : 0,
+            topic: topicIndex < 0 ? topics.length : topicIndex,
+            number,
+            made: String(c.sortDate || c.createdAt || ''),
+            id: String(c.classroomId || ''),
+        };
+    };
+    return (
+        (classrooms || [])
+            .filter((c) => isActive(c) && !isAssignmentExpired(c, now))
+            .map((classroom) => ({ classroom, keys: keysOf(classroom) }))
+            .sort(
+                ({ keys: a }, { keys: b }) =>
+                    a.standard - b.standard || a.topic - b.topic || compareLessonOrder('undecided', a, b),
+            )
+            .map((entry) => entry.classroom)[0] || null
+    );
 };
 
 /**
@@ -192,4 +229,5 @@ export {
     presenceLegend,
     previousLessonDate,
     streamTodayAssignment,
+    suggestFirstAssignment,
 };

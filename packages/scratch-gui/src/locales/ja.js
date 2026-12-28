@@ -742,6 +742,28 @@ export default {
     'gui.classroom.board.unpinnedToast': '今日の課題を外しました',
     'gui.classroom.board.todayTitle': '今日の課題',
     'gui.classroom.board.previousLesson': '前回 {date} の課題',
+    'gui.classroom.board.todayNotDecided': 'まだ決まっていません',
+    'gui.classroom.board.chooseOther': 'ほかの課題を選ぶ',
+    'gui.classroom.board.chooseToday': '今日の課題を選ぶ',
+    'gui.classroom.board.pinConfirmTitle': '「{name}」を今日の課題にしますか？',
+    'gui.classroom.board.pinConfirmDate': '授業日が今日になります。',
+    'gui.classroom.board.pinConfirmPost': 'Google Classroom にも配信します。',
+    'gui.classroom.board.pinConfirmPosted': 'Google Classroom にはもう配信してあるので、配信し直しません。',
+    'gui.classroom.todayPost.makeAndPost': '今日の課題にして配信する',
+    'gui.classroom.todayPost.network': '通信が切れたようです。もう一度押してください。',
+    'gui.classroom.todayPost.posting': 'Google Classroom に配信しています…',
+    'gui.classroom.todayPost.posted': 'Google Classroom に配信しました',
+    'gui.classroom.todayPost.open': 'Classroom を開く',
+    'gui.classroom.todayPost.decided': '今日の課題にしました',
+    'gui.classroom.todayPost.unknown': '配信できたか確かめられません',
+    'gui.classroom.todayPost.check': '確かめる',
+    'gui.classroom.todayPost.unposted': 'まだ Google Classroom に配信していません',
+    'gui.classroom.todayPost.stale':
+        'ほかの画面で今日の課題が替わっていたので、配信しませんでした。いまの今日の課題を出しています。',
+    'gui.classroom.error.googlePostInProgress':
+        'この課題は、いま Google Classroom に配信しています。少し待ってください。',
+    'gui.classroom.error.googlePostUnknown':
+        'Google Classroom に配信できたか確かめられません。もう一度押すと確かめます。2 つ配信されることはありません。',
     'gui.classroom.board.tabNow': 'いまの様子',
     'gui.classroom.board.nowLead':
         '席ごとに、いま開いている課題（1 時間以内）。席を押すと、その課題で詳しく見られます。',
@@ -1318,10 +1340,6 @@ export default {
     'gui.classroom.teacherDetail.lessonDateToday': '今日にする',
     'gui.classroom.teacherDetail.lessonDatePick': '日付を選ぶ',
     'gui.classroom.classList.todayAssignmentUndecided': '今日の課題は未定（授業日が未定の課題 {count} 件）',
-    'gui.classroom.board.currentUnscheduled':
-        '今日の課題が決まっていません。［授業］で課題の 📌 を押して、今日の課題を決めます。',
-    'gui.classroom.board.currentUndecided':
-        '授業日が決まった課題はまだありません。授業をする日に、［授業］で課題を開いて［今日にする］を押します。',
     'gui.classroom.board.standardCreated':
         '✓ {count, plural, =1 {1 件の課題を作成しました} other {# 件の課題を作成しました（単元の順）}}。{skipped, plural, =0 {} other {作成済みの # 件は作っていません。}}授業日は未定にしてあります（授業をする日に、課題の画面の［今日にする］で決められます）。参加コードは、それぞれの課題の画面に出ます。',
     'gui.classroom.board.standardFound': '✓ 選んだ {count} 件は、もう作成済みです。',

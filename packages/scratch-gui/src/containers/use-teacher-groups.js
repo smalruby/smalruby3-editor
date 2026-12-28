@@ -98,6 +98,16 @@ const useTeacherGroups = ({
         setGroups(next);
     }, []);
 
+    /** Show what the server answered about one class (today's assignment), in the list and the opened class. */
+    const patchGroup = useCallback(
+        (groupId, changes) => {
+            const patch = (group) => (group && group.groupId === groupId ? { ...group, ...changes } : group);
+            changeGroups((prev) => prev.map(patch));
+            setSelectedGroup(patch);
+        },
+        [changeGroups],
+    );
+
     /** Read the class list. The answer to a teacher who is not logged in any more is dropped: resolves to []. */
     const loadGroups = useCallback(async () => {
         if (!idToken) return [];
@@ -537,6 +547,7 @@ const useTeacherGroups = ({
         loadGroups,
         resetGroups,
         setGroups: changeGroups,
+        patchGroup,
         selectedGroup,
         handleSelectGroup,
         handleShowClassList,
