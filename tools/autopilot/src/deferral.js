@@ -13,7 +13,7 @@ const crypto = require('node:crypto');
 const path = require('node:path');
 const { execFile } = require('node:child_process');
 const { promisify } = require('node:util');
-const { isAutopilotMarkerComment, sanitizeForSurface, AUTOPILOT_LABEL } = require('./phases');
+const { isAutopilotMarkerComment, sanitizeForSurface, AUTOPILOT_LABEL, EXISTING_BUG_LABEL, SPEC_CHANGE_LABEL } = require('./phases');
 
 /** 相談を後続へ回すフェーズ。設計・実装の段の相談は、合意の前なので今までどおり */
 const DEFER_PHASES = new Set(['review', 'address-review']);
@@ -58,20 +58,21 @@ function deferralKey(ref, title) {
  * 結果から、後続の Issue にするものを取り出す。
  * @param {object} result
  * @param {{plan?: string|null}} outcome
- * @returns {Array<{key:string, ref:(string|null), title:string, recommendation:string, options:string[]}>}
+ * @returns {Array<{key:string, ref:(string|null), title:string, recommendation:string, options:string[], bugBasis:string}>}
+ *     bugBasis は「既存の不具合」の根拠。空なら仕様の変更（根拠の無いものを不具合と呼ばない）
  */
 function deferralsFromResult(result, outcome) {
     if (!result || !DEFER_PHASES.has(result.phase)) return [];
     const out = [];
-    const push = (ref, title, recommendation, options) => {
+    const push = (ref, title, recommendation, options, bugBasis) => {
         const key = deferralKey(ref, title);
-        if (!out.some((x) => x.key === key)) out.push({ key, ref: ref || null, title: oneLine(title), recommendation: oneLine(recommendation), options });
+        if (!out.some((x) => x.key === key)) out.push({ key, ref: ref || null, title: oneLine(title), recommendation: oneLine(recommendation), options, bugBasis: typeof bugBasis === 'string' ? oneLine(bugBasis) : '' });
     };
     const stopped = Boolean(outcome && outcome.plan === 'defer');
     // 相談の質問と同じことを decisions にも書いてあることがある。質問があれば、そちらだけを使う（二重の Issue にしない）
     const asked = stopped && Array.isArray(result.questions) && result.questions.length > 0;
     for (const d of Array.isArray(result.decisions) ? result.decisions : []) {
-        if (isDeferredDecision(d) && !(asked && ['question', 'diverge'].includes(d.kind))) push(d.ref, d.title, d.recommendation, (Array.isArray(d.alternatives) ? d.alternatives : []).map(oneLine));
+        if (isDeferredDecision(d) && !(asked && ['question', 'diverge'].includes(d.kind))) push(d.ref, d.title, d.recommendation, (Array.isArray(d.alternatives) ? d.alternatives : []).map(oneLine), d.bugBasis);
     }
     if (stopped) {
         const qs = Array.isArray(result.questions) ? result.questions : [];
@@ -85,20 +86,22 @@ function deferralsFromResult(result, outcome) {
     return out;
 }
 
-/** 後続の Issue の題。範囲は元の Issue の題から取る */
+/** 後続の Issue の題。範囲は元の Issue の題から取る。既存の不具合は fix、仕様の変更は feat */
 function deferredIssueTitle(item, originTitle) {
     const m = String(originTitle || '').match(/^[a-z]+\(([^)]*)\)/i);
     const text = sanitizeForSurface(item.title, 110);
-    return `feat${m ? `(${m[1]})` : ''}: ${text}`;
+    return `${item.bugBasis ? 'fix' : 'feat'}${m ? `(${m[1]})` : ''}: ${text}`;
 }
 
 /** 後続の Issue の本文 */
 function renderDeferredIssueBody(item, { epic, issue, pr }) {
     const clean = (s) => sanitizeForSurface(s, 2000);
     return [
-        `#${issue}${pr ? `（PR #${pr}）` : ''} のレビューで出たもの。受け入れ基準に行を足さないと直せないので、EPIC #${epic} には入れず、いまの動きのままにした。`,
+        `#${issue}${pr ? `（PR #${pr}）` : ''} のレビューで出たもの。${item.bugBasis
+            ? '前からある不具合で、受け入れ基準に要らない' : '受け入れ基準に行を足さないと直せない'}ので、EPIC #${epic} には入れず、いまの動きのままにした。`,
         '',
-        '## 出たこと', '', clean(item.title),
+        '## 種類', '', item.bugBasis ? `既存の不具合 — ${clean(item.bugBasis)}` : '仕様の変更（既存の不具合だという根拠は書かれていない）',
+        '', '## 出たこと', '', clean(item.title),
         ...(item.recommendation ? ['', '## AI の案', '', clean(item.recommendation)] : []),
         ...(item.options.length ? ['', '## ほかの案', '', ...item.options.map((o) => `- ${clean(o)}`)] : []),
         '', '## 進め方', '',
@@ -120,7 +123,7 @@ function renderDeferredComment(items, { stopped = false } = {}) {
         '',
         'この PR では、いまの動きのまま進めます。',
         '',
-        ...items.map((i) => `- ${sanitizeForSurface(oneLine(i.title), 300)}${i.issue ? ` → #${i.issue}` : '（Issue を作れませんでした。記録だけ残します）'}${i.unlinked ? '（後続の EPIC にまだ足せていません。次の機会に足します）' : ''}`),
+        ...items.map((i) => `- ${sanitizeForSurface(oneLine(i.title), 300)}（${i.bugBasis ? '既存の不具合' : '仕様の変更'}）${i.issue ? ` → #${i.issue}` : '（Issue を作れませんでした。記録だけ残します）'}${i.unlinked ? '（後続の EPIC にまだ足せていません。次の機会に足します）' : ''}`),
         '',
         '</details>',
     ].join('\n');
@@ -193,7 +196,8 @@ async function applyDeferrals(item, result, outcome, info, cfg, log, deps) {
     for (const d of epic ? items.filter((x) => !x.issue) : []) {
         try {
             d.issue = await deps.createIssue(cfg.repo, {
-                title: deferredIssueTitle(d, item.title), body: renderDeferredIssueBody(d, { epic, issue: item.issue, pr }), labels: [AUTOPILOT_LABEL],
+                title: deferredIssueTitle(d, item.title), body: renderDeferredIssueBody(d, { epic, issue: item.issue, pr }),
+                labels: [AUTOPILOT_LABEL, d.bugBasis ? EXISTING_BUG_LABEL : SPEC_CHANGE_LABEL],
             }, deps.token);
             fresh.push(d.issue);
         } catch (e) { note('Issue を作れない', e); }

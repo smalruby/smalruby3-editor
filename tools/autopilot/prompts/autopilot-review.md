@@ -65,8 +65,11 @@ PR の base が `topic/...`（Issue 本文の `autopilot-base:`）のとき、da
 1. `docs/autopilot/decision-promises.md`（決め方の約束）と `docs/autopilot/judgment-persona.md`（人間の判断の手本）を読む。
 2. 指摘ごとに「受け入れ基準に行を足さないと直せないか」を問う。
    - 足さなくてよい → **いま直す**。「大変」「まれ」「効果が小さい」は直さない理由にならない。
+     ただし、**この PR の前からある不具合で、受け入れ基準に要らないものは直さず、`follow-up` にする**（後続でまとめて直す）。
    - 足さないといけない、または約束で 1 つに決まらない → **入れずに**いまの動きのまま進め、`decisions` に `follow-up` を書く
      （`ref` に `Q<n>`、`title` に何が起きるか、`recommendation` に AI の案、`alternatives` にほかの案）。**Issue は作らない**（daemon が作る）。
+     **既存の不具合なら `bugBasis` も書く**（どこに何と書いてあり、いまどう違うか・この PR の前から起きていること。決め方は決め方の約束の
+     「既存の不具合か、仕様の変更か」）。書かなければ、仕様の変更として扱われる。
    - 合意のとおり → `as-agreed` と `basis`。
 3. **この PR で悪くなったものは後続へ出せない。** 直すか、その部分を外して元の動きに戻す（Must）。
 4. 人間が読む台帳（`autopilot-judgment`）には書かない。
