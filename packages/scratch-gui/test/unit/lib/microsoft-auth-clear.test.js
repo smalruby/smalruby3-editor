@@ -3,11 +3,15 @@
  * ログアウトの前に頼んだ Microsoft のログインの更新が、あとから先生の情報をタブに書き戻さない（#5461）。
  */
 const mockSilent = jest.fn();
+const mockPopup = jest.fn();
+const mockClearCache = jest.fn();
 jest.mock('@azure/msal-browser', () => ({
     PublicClientApplication: jest.fn(() => ({
         initialize: async () => {},
         getAllAccounts: () => [{ username: 'b@example.com' }],
         acquireTokenSilent: (...args) => mockSilent(...args),
+        loginPopup: (...args) => mockPopup(...args),
+        clearCache: (...args) => mockClearCache(...args),
     })),
 }));
 
@@ -41,5 +45,20 @@ describe('refreshMicrosoftIdToken', () => {
         answerAfter(() => auth.clearMicrosoftAuth());
         await expect(auth.refreshMicrosoftIdToken()).rejects.toThrow();
         expect(window.sessionStorage.length).toBe(0);
+    });
+
+    test('takes back only the account of the teacher who left when the next one is logging in', async () => {
+        const account = { username: 'b@example.com' };
+        mockClearCache.mockResolvedValue();
+        answerAfter(() => {
+            auth.clearMicrosoftAuth();
+            window.sessionStorage.setItem('msal.interaction.status', 'next');
+            mockSilent.mockRejectedValue(new Error('x'));
+            mockPopup.mockReturnValue(new Promise(() => {}));
+            auth.requestMicrosoftIdToken();
+        });
+        await expect(auth.refreshMicrosoftIdToken()).rejects.toThrow('Logged out');
+        expect(mockClearCache).toHaveBeenCalledWith({ account });
+        expect(window.sessionStorage.getItem('msal.interaction.status')).toBe('next');
     });
 });

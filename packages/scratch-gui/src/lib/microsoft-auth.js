@@ -124,7 +124,9 @@ export const refreshMicrosoftIdToken = async () => {
 
     // Logged out meanwhile: MSAL has just written the account to sessionStorage again (#5461).
     if (_msalInstance !== msalInstance) {
-        if (!_initPromise) clearMicrosoftAuth();
+        // Another login may be going on: take back only this account, not the state of that login.
+        if (_initPromise) await msalInstance.clearCache({ account: accounts[0] });
+        else clearMicrosoftAuth();
         throw new Error('Logged out during the Microsoft silent refresh');
     }
 

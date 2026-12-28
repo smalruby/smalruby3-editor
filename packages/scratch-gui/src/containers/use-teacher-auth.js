@@ -80,7 +80,8 @@ export const restoreTeacherLogin = async (provider, reauth = attemptSilentReauth
         }
         // The teacher logged in and out while we were waiting: do not log in again.
         if (ended !== teacherLoginsEnded()) return _cachedTeacherIdToken;
-        if (token) saveTeacherToken(provider, token);
+        // Nor keep the token of this teacher when another one logged in meanwhile.
+        if (token && !_cachedTeacherIdToken) saveTeacherToken(provider, token);
     }
     if (!token) {
         // A manual login made while the silent attempt was pending (e.g. the

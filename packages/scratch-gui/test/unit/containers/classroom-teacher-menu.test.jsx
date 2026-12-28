@@ -68,6 +68,24 @@ describe('ClassroomTeacherMenu container (#1199)', () => {
         expect(screen.queryByTestId('classroom-teacher-menu-button')).not.toBeInTheDocument();
     });
 
+    // Before #5461 a logout left these: the next teacher would see the name of the one who left.
+    test('nobody is logged in: what a teacher who left earlier is known by does not stay (#5461)', async () => {
+        window.localStorage.setItem('smalruby:sharedAuthorProfile', '{"authorName":"A"}');
+        window.localStorage.setItem('smalruby:classroomNotifications', '{"teacher":"a@example.com"}');
+        window.localStorage.setItem('smalruby:classroom:standardSchool', 'jhs');
+        renderMenu();
+        await act(async () => {});
+        expect({ ...window.localStorage }).toEqual({ 'smalruby:classroom:standardSchool': 'jhs' });
+    });
+
+    test('a teacher is logged in already (the menu bar is drawn again): the name to post with stays (#5461)', async () => {
+        mockCachedToken = 'token';
+        window.localStorage.setItem('smalruby:sharedAuthorProfile', '{"authorName":"A"}');
+        renderMenu();
+        await act(async () => {});
+        expect(window.localStorage.getItem('smalruby:sharedAuthorProfile')).not.toBeNull();
+    });
+
     test('restores a persisted login silently and shows the menu', async () => {
         window.localStorage.setItem(TEACHER_KEY, JSON.stringify({ provider: 'microsoft' }));
         mockRestore.mockResolvedValue('restored-token');

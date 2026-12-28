@@ -3,6 +3,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import ClassroomTeacherMenuComponent from '../components/classroom-teacher-menu/classroom-teacher-menu.jsx';
 import {
+    clearTeacherSession,
     decideTeacherRestore,
     loadTeacherSession,
     teacherLoginsEnded,
@@ -63,7 +64,11 @@ const ClassroomTeacherMenu = ({ className, activeClassName, menuClassName, place
             cachedToken: getCachedTeacherIdToken(),
             devlogin: getUrlParams().devlogin,
         });
-        if (strategy === 'none') return () => {};
+        if (strategy === 'none') {
+            // Nobody is logged in: what is left of a teacher who logged out before the logout cleared it (#5461) goes now.
+            if (!getCachedTeacherIdToken()) clearTeacherSession();
+            return () => {};
+        }
         let cancelled = false;
         (async () => {
             let token = null;
