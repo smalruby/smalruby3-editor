@@ -175,6 +175,6 @@ upsert/skip 計画を phases.js に、I/O を project.js/daemon に）にする�
 
 worker のエラー理由・watchdog の失敗理由など**コマンド出力由来の文字列を GitHub に
 surface するときは必ず `sanitizeForSurface`（`phases.js`）を通す**（トークン・API キー・
-JWT・PEM・URL クエリを redact、600 字で切り詰め）。新しい「GitHub にエラーを書く」経路を
+JWT・PEM・URL クエリを redact、600 字で切り詰め。URL クエリは、決まった `utm_` だけで値が短い英小文字・数字のときだけ残す）。新しい「GitHub にエラーを書く」経路を
 追加するとき、この関数を通さない実装は逸脱。生ログはローカル（daemon ログ / worktree）で
 確認する運用。
