@@ -1581,7 +1581,8 @@ const TeacherAssignmentBoard = ({
     // ［＋ 作成 ▾］→「📘 標準課題」(#3036) と、作ったあとの成功の知らせ（作った数）。
     const [showStandard, setShowStandard] = useState(false);
     const [standardCreated, setStandardCreated] = useState(0);
-    // 単元の見出しのチェックで外した作成済みの時間の数（#3432。作ったあとの知らせに出す）。
+    // 作らなかった作成済みの時間の数（#3432。作ったあとの知らせに出す）: 単元の見出しのチェックで外したものと、
+    // 選んだあとで、もうあると分かったもの（#5416）。
     const [standardSkipped, setStandardSkipped] = useState(0);
     const [reuseFilterGroupId, setReuseFilterGroupId] = useKeptState(keptScreen, 'reuseFilterGroupId', '');
     const [showArchived, setShowArchived] = useState(false);
@@ -1656,6 +1657,7 @@ const TeacherAssignmentBoard = ({
         setReuseFilterGroupId('');
         // The success alert of the standard assignments is for the list right after creating.
         setStandardCreated(0);
+        setStandardSkipped(0);
     }, []);
     const handleToggleInlineCreate = useCallback(() => {
         resetSubViewForms();
@@ -1700,7 +1702,6 @@ const TeacherAssignmentBoard = ({
         resetSubViewForms();
         setShowInlineCreate(false);
         setShowReuse(false);
-        setStandardCreated(0);
         setShowStandard(true);
     }, [resetSubViewForms]);
     // From the empty stream (#3430): the standard assignments are a screen of［授業］, so closing
@@ -1711,15 +1712,16 @@ const TeacherAssignmentBoard = ({
     }, [setTab, handleOpenStandard]);
     const handleCloseStandard = useCallback(() => setShowStandard(false), []);
     const handleCreateFromStandard = useCallback(
-        async (creations, { skipped = 0 } = {}) => {
-            const made = await onCreateFromStandard(group, creations);
-            // 作れたものがあれば授業の一覧に戻って知らせる。1 つも作れなければ画面とエラーを残す。
-            if (made > 0) {
+        async (creations, { skipped = 0, ...options } = {}) => {
+            const { made, found, busy } = await onCreateFromStandard(group, creations, options);
+            // 作れた・もうあったなら、授業の一覧に戻って知らせる。1 つも作れなければ画面とエラーを残す。
+            if (made + found > 0) {
                 setShowStandard(false);
                 setStandardCreated(made);
-                setStandardSkipped(skipped);
+                setStandardSkipped(made > 0 ? skipped + found : found);
                 setTab('classwork');
             }
+            return { busy };
         },
         [onCreateFromStandard, group, setTab],
     );
@@ -2423,22 +2425,31 @@ const TeacherAssignmentBoard = ({
             {pinToast ? (
                 <ClassroomToast message={pinToast} testId="classroom-board-pin-toast" onClose={handleClosePinToast} />
             ) : null}
-            {!subView && tab === 'classwork' && standardCreated > 0 ? (
+            {!subView && tab === 'classwork' && standardCreated + standardSkipped > 0 ? (
                 <div className={styles.sharedAlertSuccess} data-testid="classroom-standard-success" role="status">
                     <span className={styles.sharedAlertText}>
-                        <FormattedMessage
-                            defaultMessage={
-                                '✓ Created {count, plural, =1 {1 assignment} other {# assignments (in the order of the unit)}}. ' +
-                                '{skipped, plural, =0 {} =1 {1 already created was not created again. } ' +
-                                'other {# already created were not created again. }}' +
-                                'The lesson date is left undecided (on the day of the lesson, set it with ' +
-                                '[Set to today] on the assignment screen). ' +
-                                'The join code is shown on each assignment.'
-                            }
-                            description="Success alert after creating assignments from the standard assignments (#3036), with the already created hours left out (#3432) and the lesson date left undecided (#3470)"
-                            id="gui.classroom.board.standardCreated"
-                            values={{ count: standardCreated, skipped: standardSkipped }}
-                        />
+                        {standardCreated > 0 ? (
+                            <FormattedMessage
+                                defaultMessage={
+                                    '✓ Created {count, plural, =1 {1 assignment} other {# assignments (in the order of the unit)}}. ' +
+                                    '{skipped, plural, =0 {} =1 {1 already created was not created again. } ' +
+                                    'other {# already created were not created again. }}' +
+                                    'The lesson date is left undecided (on the day of the lesson, set it with ' +
+                                    '[Set to today] on the assignment screen). ' +
+                                    'The join code is shown on each assignment.'
+                                }
+                                description="Success alert after creating assignments from the standard assignments (#3036), with the already created hours left out (#3432) and the lesson date left undecided (#3470)"
+                                id="gui.classroom.board.standardCreated"
+                                values={{ count: standardCreated, skipped: standardSkipped }}
+                            />
+                        ) : (
+                            <FormattedMessage
+                                defaultMessage="✓ {count, plural, one {The assignment you chose is} other {The # assignments you chose are}} already created."
+                                description="Alert after pressing create on the standard assignments when everything chosen turned out to be in the class already, so nothing was made (#5416)"
+                                id="gui.classroom.board.standardFound"
+                                values={{ count: standardSkipped }}
+                            />
+                        )}
                     </span>
                 </div>
             ) : null}

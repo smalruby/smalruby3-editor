@@ -3,7 +3,7 @@
  * `groupsLoaded` tells "class list not loaded yet" apart from "no classes", so
  * the menu bar's「いまの課題を開く」request does not wait forever (#1199).
  */
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import useTeacherGroups from '../../../src/containers/use-teacher-groups.js';
 
 const mockListGroups = jest.fn();
@@ -49,12 +49,45 @@ describe('useTeacherGroups groupsLoaded (#1199)', () => {
         expect(result.current.groupsLoaded).toBe(false);
         await waitFor(() => expect(result.current.groupsLoaded).toBe(true));
         expect(result.current.groups).toEqual([]);
+        expect(result.current.groupsKnown).toBe(true);
     });
 
     test('becomes true when the list fails to load', async () => {
         mockListGroups.mockRejectedValue(new Error('network'));
         const { result } = renderGroups('tok');
         await waitFor(() => expect(result.current.groupsLoaded).toBe(true));
+        // Settled, but whether there is a class is not known (#5414).
+        expect(result.current.groupsKnown).toBe(false);
+    });
+
+    test('an answer asked for before classes were imported does not take them away again (#5414)', async () => {
+        const old = { groupId: 'g1', schemaVersion: 2 };
+        const imported = { groupId: 'g2', schemaVersion: 2 };
+        mockListGroups.mockResolvedValue({ groups: [old] });
+        const { result } = renderGroups('tok');
+        await waitFor(() => expect(result.current.groupsLoaded).toBe(true));
+        let answer;
+        mockListGroups.mockReturnValue(
+            new Promise((resolve) => {
+                answer = resolve;
+            }),
+        );
+        let reading;
+        act(() => {
+            reading = result.current.loadGroups();
+        });
+        act(() => result.current.setGroups((prev) => [...prev, imported]));
+        await act(async () => {
+            answer({ groups: [old] });
+            await reading;
+        });
+        expect(result.current.groups).toEqual([old, imported]);
+        // A reading that starts afterwards counts again.
+        mockListGroups.mockResolvedValue({ groups: [imported] });
+        await act(async () => {
+            await result.current.loadGroups();
+        });
+        expect(result.current.groups).toEqual([imported]);
     });
 
     test('resets for a different login', async () => {

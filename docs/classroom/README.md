@@ -33,7 +33,7 @@ Smalruby Classroom は、日本の学校の授業で Smalruby を使うための
 ```
 
 - 既存データは初回のクラス一覧表示時に冪等 migration で v2 へ移行（詳細: [architecture.md](architecture.md) の「データモデル v2」）
-- Google Classroom 連携の紐づけ（courseId）はクラス（学級）単位で持ち、課題配信はその courseId を使う。コースを取り込むと、クラスだけを作る（課題は作らない・[取り込みの画面](screens/teacher-google-courses.md)）
+- Google Classroom 連携の紐づけ（courseId）はクラス（学級）単位で持ち、課題配信はその courseId を使う。コースを取り込むと、クラスだけを作る（[取り込みの画面](screens/teacher-google-courses.md)）。課題は、続けて出る[標準課題を割り当てる画面](screens/teacher-standard-assign.md)で選んだものだけを作る
 
 **用語の正**: クラス（学級）= `ClassroomGroups` / `groupId`、課題（1 授業）= `Classrooms` / `classroomId`。**このディレクトリの文書はすべてこの表記に従う**（生徒が参加コードで参加する単位は「課題」であって「クラス」ではない）。「組」「学級」「クラスルーム」といった揺れの扱いと、改名しない識別子（`/admin/classrooms` 等）の対応表は [管理 SPA の用語辞典](../admin/README.md#用語辞典クラス--課題) にまとめてある。
 

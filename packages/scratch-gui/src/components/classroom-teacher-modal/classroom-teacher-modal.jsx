@@ -40,6 +40,7 @@ import TeacherLogoutConfirm from './teacher-logout-confirm.jsx';
 import TeacherNotificationsList from './teacher-notifications-list.jsx';
 import TeacherNotifications from './teacher-notifications.jsx';
 import TeacherOpenWorkConfirm from './teacher-open-work-confirm.jsx';
+import TeacherStandardAssignPhase from './teacher-standard-assign-phase.jsx';
 import useEscapeToClose from './use-escape-to-close.js';
 
 const messagesBreadcrumbs = defineMessages({
@@ -100,7 +101,9 @@ const ClassroomTeacherModal = ({
         googleCourseAccess,
         isVerifyingGoogleCourseAccess,
         onVerifyGoogleCourseAccess,
-        selectedGoogleCourse,
+        googleCoursesStatus,
+        idToken,
+        googleImport,
         googleSignInRef,
         googleButtonShown,
         onGoogleLogin,
@@ -126,8 +129,21 @@ const ClassroomTeacherModal = ({
         onPostAssignment,
         onShowGoogleCourses,
         onLoadGoogleCourses,
-        onSelectGoogleCourse,
-        onConfirmGoogleImport,
+        onGoOnImport,
+        onImportCourses,
+        onLeaveImport,
+        onRetryImport,
+        standardAssign,
+        standardIndex,
+        standardLeft,
+        unassignedGroups,
+        onAssignUnassigned,
+        onContinueStandard,
+        onAddStandardUnit,
+        onAssignStandard,
+        onChooseStandardUnit,
+        onLeaveStandardAssign,
+        onLoadStandardIndex,
         onUpdateAssignmentName,
         kickRequestsBySeat,
         lessonProgress,
@@ -167,6 +183,7 @@ const ClassroomTeacherModal = ({
         onAssignmentCancelDescribeFromStarter,
         onAssignmentSave,
         groups,
+        groupsKnown,
         groupsLoaded,
         teacherEmail,
         selectedGroup,
@@ -212,6 +229,14 @@ const ClassroomTeacherModal = ({
         onSelectGroup(group);
         shared.handleOpenShareFor(selectedClassroom);
     }, [selectedClassroom, selectedGroup, groups, shared, onSelectGroup]);
+
+    // ［自分でクラスを作成する］ of the import screen: the class list opens with the create dialog.
+    const [openCreateForm, setOpenCreateForm] = useState(false);
+    const handleCreateOwnClass = useCallback(() => {
+        setOpenCreateForm(true);
+        onShowClassList();
+    }, [onShowClassList]);
+    const handleCreateFormOpened = useCallback(() => setOpenCreateForm(false), []);
 
     // A class opens on［ストリーム］(B5). Coming back from an assignment of the
     // same class returns to the tab the teacher left (e.g.［授業］); another
@@ -443,10 +468,17 @@ const ClassroomTeacherModal = ({
                         error={error}
                         errorTitle={errorTitle}
                         groups={groups || []}
+                        groupsKnown={groupsKnown !== false}
                         groupsLoaded={groupsLoaded !== false}
                         isLoading={isLoading}
                         lacksEmail={lacksEmail}
+                        openCreateForm={openCreateForm}
+                        standardLeft={standardLeft}
+                        unassignedGroups={unassignedGroups}
+                        onAssignStandard={authProvider === 'google' ? onAssignUnassigned : null}
+                        onContinueStandard={onContinueStandard}
                         onCreateClassWithAssignment={onCreateClassWithAssignment}
+                        onCreateFormOpened={handleCreateFormOpened}
                         onOpenUngrouped={onSelectClassroom}
                         onSelectGroup={onSelectGroup}
                         onShowEvaluation={evaluation ? handleShowGradingFromList : null}
@@ -628,16 +660,32 @@ const ClassroomTeacherModal = ({
                     error={error}
                     errorTitle={errorTitle}
                     googleCourses={googleCourses}
-                    importedCourseIds={(groups || [])
-                        .filter((g) => g.status !== 'archived')
-                        .map((g) => g.googleClassroomCourseId)
-                        .filter(Boolean)}
-                    isLoading={isLoading}
-                    selectedGoogleCourse={selectedGoogleCourse}
+                    googleCoursesStatus={googleCoursesStatus}
+                    googleImport={googleImport}
+                    groups={groups || []}
+                    idToken={idToken}
                     onBack={onShowClassList}
-                    onConfirmGoogleImport={onConfirmGoogleImport}
+                    onCreateOwnClass={handleCreateOwnClass}
+                    onGoOnImport={onGoOnImport}
+                    onImportCourses={onImportCourses}
+                    onLeaveImport={onLeaveImport}
                     onLoadGoogleCourses={onLoadGoogleCourses}
-                    onSelectGoogleCourse={onSelectGoogleCourse}
+                    onRetryImport={onRetryImport}
+                />
+            );
+        }
+
+        if (phase === 'teacher-standard-assign') {
+            return (
+                <TeacherStandardAssignPhase
+                    classrooms={classrooms}
+                    standardAssign={standardAssign}
+                    standardIndex={standardIndex}
+                    onAddUnit={onAddStandardUnit}
+                    onAssign={onAssignStandard}
+                    onChooseUnit={onChooseStandardUnit}
+                    onLeave={onLeaveStandardAssign}
+                    onLoadIndex={onLoadStandardIndex}
                 />
             );
         }

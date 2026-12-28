@@ -128,9 +128,8 @@ const ClassroomTeacherModal = ({ visible = true }) => {
     // below must not re-run (and dispatch again) on every render.
     const resetForAnotherTeacherRef = useRef(null);
     resetForAnotherTeacherRef.current = () => {
-        teacher.setClassrooms([]);
-        teacher.setSelectedClassroom(null);
-        teacher.setMembers([]);
+        teacher.forgetTeacher();
+        setMemberDrafts({});
         dispatch(clearTeacherSelection());
     };
 
@@ -486,7 +485,8 @@ const ClassroomTeacherModal = ({ visible = true }) => {
         googleCourseAccess: teacher.googleCourseAccess,
         isVerifyingGoogleCourseAccess: teacher.isVerifyingGoogleCourseAccess,
         onVerifyGoogleCourseAccess: teacher.handleVerifyGoogleCourseAccess,
-        selectedGoogleCourse: teacher.selectedGoogleCourse,
+        googleCoursesStatus: teacher.googleCoursesStatus,
+        googleImport: teacher.googleImport,
         googleSignInRef: teacher.googleSignInRef,
         googleButtonShown: teacher.googleButtonShown,
         onGoogleLogin: teacher.handleGoogleLogin,
@@ -512,8 +512,21 @@ const ClassroomTeacherModal = ({ visible = true }) => {
         onPostAssignment: teacher.handlePostAssignment,
         onShowGoogleCourses: teacher.handleShowGoogleCourses,
         onLoadGoogleCourses: teacher.handleLoadGoogleCourses,
-        onSelectGoogleCourse: teacher.handleSelectGoogleCourse,
-        onConfirmGoogleImport: teacher.handleConfirmGoogleImport,
+        onGoOnImport: teacher.handleGoOnImport,
+        onImportCourses: teacher.handleImportCourses,
+        onLeaveImport: teacher.handleLeaveImport,
+        onRetryImport: teacher.handleRetryImport,
+        standardAssign: teacher.standardAssign,
+        standardIndex: teacher.standardIndex,
+        standardLeft: teacher.standardLeft,
+        unassignedGroups: teacher.unassignedGroups,
+        onAssignUnassigned: teacher.handleAssignUnassigned,
+        onContinueStandard: teacher.handleContinueStandard,
+        onAddStandardUnit: teacher.handleAddUnit,
+        onAssignStandard: teacher.handleAssign,
+        onChooseStandardUnit: teacher.handleChooseUnit,
+        onLeaveStandardAssign: teacher.handleLeaveStandardAssign,
+        onLoadStandardIndex: teacher.handleLoadStandardIndex,
         onUpdateAssignmentName: teacher.handleUpdateAssignmentName,
         kickRequestsBySeat: teacher.kickRequestsBySeat,
         lessonProgress: teacher.lessonProgress,
@@ -553,7 +566,9 @@ const ClassroomTeacherModal = ({ visible = true }) => {
         onAssignmentCancelDescribeFromStarter: teacher.handleAssignmentCancelDescribeFromStarter,
         onAssignmentSave: teacher.handleAssignmentSave,
         groups: teacher.groups,
+        groupsKnown: teacher.groupsKnown,
         groupsLoaded: teacher.groupsLoaded,
+        idToken: teacher.idToken,
         teacherEmail: teacherEmailFromToken(teacher.idToken),
         selectedGroup: teacher.selectedGroup,
         onSelectGroup: teacher.handleSelectGroup,

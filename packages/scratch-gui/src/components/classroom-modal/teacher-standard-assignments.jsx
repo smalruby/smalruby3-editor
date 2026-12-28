@@ -31,6 +31,7 @@ import {
     standardTextMessages,
 } from '../../lib/classroom-standard-messages.js';
 import { loadStandardSchool, saveStandardSchool } from '../../lib/classroom-standard-school-storage.js';
+import { tabLockMessages } from '../../lib/classroom-tab-lock.js';
 import { COURSES } from '../../lib/lessons/courses.js';
 import ClassroomButton from './classroom-button.jsx';
 import ClassroomConfirmDialog from './classroom-confirm-dialog.jsx';
@@ -293,6 +294,8 @@ const TeacherStandardAssignments = ({ baseUrl, classrooms, fetchFn, isLoading, o
     const [details, setDetails] = useState({});
     const [preparing, setPreparing] = useState(false);
     const [prepareFailed, setPrepareFailed] = useState(false);
+    // 別のタブが作っているので、作らなかった（失敗ではない・#5457）。もう一度押すまで出す。
+    const [busyInAnotherTab, setBusyInAnotherTab] = useState(false);
     // チェックした中に作成済みの時間があるときの確認のダイアログ（#3467）。
     const [confirming, setConfirming] = useState(false);
 
@@ -317,6 +320,18 @@ const TeacherStandardAssignments = ({ baseUrl, classrooms, fetchFn, isLoading, o
 
     const seriesList = filterUnitsBySchool(index, school);
     const createdCounts = useMemo(() => standardCreatedCounts(classrooms, index), [classrooms, index]);
+    // チェックしたあとで作成済みになった時間（一覧が遅れて届いた・途中まで作って止まった）は、先生がもう 1 つ
+    // 作ると決めたものではないので、チェックを外す（#5416）。
+    const knownCountsRef = useRef(createdCounts);
+    useEffect(() => {
+        const known = knownCountsRef.current;
+        knownCountsRef.current = createdCounts;
+        const found = checked.filter((id) => createdCounts[id] && !known[id]);
+        if (found.length === 0) return;
+        setChecked((prev) => prev.filter((id) => !found.includes(id)));
+        setSkipped((prev) => [...prev.filter((id) => !found.includes(id)), ...found]);
+        // 見比べるのは、作成済みの数が変わったときだけ。
+    }, [createdCounts]);
     const findItem = (id) => {
         for (const series of filterUnitsBySchool(index, 'all')) {
             const item = standardTimesOf(series).find((t) => t.id === id);
@@ -420,12 +435,14 @@ const TeacherStandardAssignments = ({ baseUrl, classrooms, fetchFn, isLoading, o
             return;
         }
         setPreparing(false);
-        onCreate(creations, { skipped: skippedCount });
-    }, [index, targetIds, skippedCount, preparing, isLoading, base, intl, onCreate]);
+        const result = await onCreate(creations, { skipped: skippedCount, again: checkedCreated, index });
+        if (result && result.busy) setBusyInAnotherTab(true);
+    }, [index, targetIds, checkedCreated, skippedCount, preparing, isLoading, base, intl, onCreate]);
     const handleSubmit = useCallback(
         (e) => {
             e.preventDefault();
             if (!index || targetIds.length === 0 || preparing || isLoading) return;
+            setBusyInAnotherTab(false);
             if (checkedCreated.length > 0) {
                 setConfirming(true);
                 return;
@@ -452,26 +469,33 @@ const TeacherStandardAssignments = ({ baseUrl, classrooms, fetchFn, isLoading, o
                 />
             </ClassroomButton>
             <span className={styles.standardFooterEnd}>
-                <span className={styles.standardMuted} data-testid="classroom-standard-summary">
-                    {count > 0 ? (
-                        <FormattedMessage
-                            defaultMessage={
-                                '{count} chosen{skipped, plural, =0 {} =1 { (1 already created was left out)} ' +
-                                'other { (# already created were left out)}}. ' +
-                                'Several go into the topic named after their unit.'
-                            }
-                            description="Footer of the standard assignments: how many are checked, and how many already created hours the unit check left out (#3432)"
-                            id="gui.classroom.standard.summaryChecked"
-                            values={{ count, skipped: skippedCount }}
-                        />
-                    ) : (
-                        <FormattedMessage
-                            defaultMessage="Check the hours to create."
-                            description="Footer of the standard assignments: nothing checked, so nothing can be created yet (#3467)"
-                            id="gui.classroom.standard.summaryNone"
-                        />
-                    )}
-                </span>
+                {/* 押したボタンのすぐ左に、件数の文の代わりに出す（#5460）。チェックが無ければ押せないので、チェックを促す文のほうを出す。 */}
+                {busyInAnotherTab && count > 0 ? (
+                    <span className={styles.standardAssignNote} data-testid="classroom-standard-busy" role="status">
+                        <FormattedMessage {...tabLockMessages.busy} />
+                    </span>
+                ) : (
+                    <span className={styles.standardMuted} data-testid="classroom-standard-summary">
+                        {count > 0 ? (
+                            <FormattedMessage
+                                defaultMessage={
+                                    '{count} chosen{skipped, plural, =0 {} =1 { (1 already created was left out)} ' +
+                                    'other { (# already created were left out)}}. ' +
+                                    'Several go into the topic named after their unit.'
+                                }
+                                description="Footer of the standard assignments: how many are checked, and how many already created hours the unit check left out (#3432)"
+                                id="gui.classroom.standard.summaryChecked"
+                                values={{ count, skipped: skippedCount }}
+                            />
+                        ) : (
+                            <FormattedMessage
+                                defaultMessage="Check the hours to create."
+                                description="Footer of the standard assignments: nothing checked, so nothing can be created yet (#3467)"
+                                id="gui.classroom.standard.summaryNone"
+                            />
+                        )}
+                    </span>
+                )}
                 <ClassroomButton
                     dataTestId="classroom-standard-create"
                     disabled={busy || targetIds.length === 0}
@@ -544,11 +568,7 @@ const TeacherStandardAssignments = ({ baseUrl, classrooms, fetchFn, isLoading, o
             </div>
             {indexFailed || prepareFailed ? (
                 <p className={styles.standardError} data-testid="classroom-standard-error" role="alert">
-                    <FormattedMessage
-                        defaultMessage="Could not load the standard assignments. Check the network and try again."
-                        description="The standard assignments (index.json / assignment.json) could not be loaded"
-                        id="gui.classroom.standard.loadFailed"
-                    />
+                    <FormattedMessage {...standardMessages.loadFailed} />
                 </p>
             ) : null}
             {confirming ? (
@@ -720,7 +740,10 @@ TeacherStandardAssignments.propTypes = {
     fetchFn: PropTypes.func,
     isLoading: PropTypes.bool,
     onCancel: PropTypes.func.isRequired,
-    /** (creations, {skipped}) => void。buildStandardCreations の結果と、見出しのチェックで外した作成済みの数。 */
+    /**
+     * (creations, {skipped, again, index}) => Promise<{busy}>。buildStandardCreations の結果と、外した作成済みの数・
+     * 作成済みと知ってもう 1 つ作ると答えた時間の id・目録。`busy` は、別のタブが作っているので作らなかったとき true。
+     */
     onCreate: PropTypes.func.isRequired,
 };
 

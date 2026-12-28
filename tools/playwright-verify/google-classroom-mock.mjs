@@ -9,6 +9,7 @@
 // 課題だけが見える（はじめは 1 つも無い先生になる）。保存は stg の本物のサーバーが行う。作ったものは `google.cleanup()` で片づける。
 // 場面: ok / many（クラスが 120 個）/ empty（クラスが無い）/ denied（許可が足りない）/ expired（時間切れ）/ noroster（名簿だけ読めない）
 //       closed（ポップアップを閉じた）/ unchecked（許可のチェックを外した）は、ブラウザの中だけで起きる。
+// google.prompts() は、画面を開いてから許可の窓を求めた回ごとの prompt（'select_account' = アカウントを選ぶ窓）。使い回した回は入らない。
 export const GOOGLE_MOCK_SCENARIOS = ['ok', 'many', 'empty', 'denied', 'expired', 'noroster', 'closed', 'unchecked'];
 
 const KEY = 'verify:googleClassroomMock';
@@ -37,7 +38,8 @@ const gsi = (key, credential) => {
             oauth2: {
                 initTokenClient: (config) => ({
                     callback: config.callback,
-                    requestAccessToken({ state } = {}) {
+                    requestAccessToken({ prompt = '', state } = {}) {
+                        window.googleMockPrompts = [...(window.googleMockPrompts || []), prompt];
                         setTimeout(() => {
                             if (scenario() === 'closed') return config.error_callback({ type: 'popup_closed' });
                             return this.callback({ access_token: `mock-google:${scenario()}`, expires_in: 3600, state });
@@ -61,7 +63,7 @@ const known = (scenario) => {
  * @param {string} options.credential - 先生の ID トークンの代わり（.env の DEV_BYPASS_TOKEN。ログに出さない）
  * @param {string} [options.scenario] - はじめの場面
  * @param {boolean} [options.onlyMyClasses] - この context で作ったクラスと課題だけを見せる
- * @returns {Promise<{set: Function, created: object, cleanup: Function}>} set(場面) で、開いている画面の場面を変える
+ * @returns {Promise<{set: Function, prompts: Function, created: object, cleanup: Function}>} set(場面) で、開いている画面の場面を変える
  */
 export const installGoogleClassroomMock = async (context, { credential, scenario: first = 'ok', onlyMyClasses = false }) => {
     const js = (body) => (route) => route.fulfill({ contentType: 'text/javascript', body });
@@ -110,6 +112,7 @@ export const installGoogleClassroomMock = async (context, { credential, scenario
     return {
         created,
         cleanup,
+        prompts: async () => (await Promise.all(context.pages().map((p) => p.evaluate(() => window.googleMockPrompts || [])))).flat(),
         set: (scenario) =>
             Promise.all(context.pages().map((p) => p.evaluate(([key, s]) => localStorage.setItem(key, s), [KEY, known(scenario)]))),
     };

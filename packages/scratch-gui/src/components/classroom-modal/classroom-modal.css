@@ -1133,38 +1133,200 @@ $teacher-screen-padding-top: $space-small;
 }
 
 .course-tile-grid {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.6rem;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+    gap: $space-medium;
 }
 
 .course-tile {
-    width: 300px;
-    height: 84px;
     display: flex;
-    flex-direction: column;
-    justify-content: center;
-    padding: 0.6rem 1rem;
-    border: 1px solid #dadce0;
-    border-radius: 8px;
-    background: #f8f9fa;
+    align-items: flex-start;
+    gap: $space-medium;
+    box-sizing: border-box;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid $color-border;
+    border-radius: $radius-medium;
+    background: $color-surface;
     cursor: pointer;
-    text-align: left;
-    overflow: hidden;
-    transition:
-        border-color 0.15s,
-        box-shadow 0.15s;
 }
 
 .course-tile:hover {
-    border-color: #4c97ff;
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
+    border-color: $color-action;
+}
+
+.course-tile:focus-within {
+    outline: 2px solid $color-action;
+    outline-offset: 1px;
 }
 
 .course-tile-selected {
-    border-color: #4c97ff;
-    background: #e9f0ff;
-    box-shadow: 0 1px 4px rgba(76, 151, 255, 0.3);
+    border-color: $color-action;
+    background: $color-background;
+}
+
+.course-tile-disabled,
+.course-tile-disabled:hover {
+    border-color: $color-border;
+    background: $color-disabled;
+    cursor: not-allowed;
+}
+
+.course-tile-body {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    min-width: 0;
+}
+
+.course-tile-body > * {
+    max-width: 100%;
+}
+
+.course-group-heading {
+    margin: $space-medium 0 0.25rem;
+    font-size: $font-size-medium;
+    color: $color-text;
+}
+
+/* Google Classroom から取り込む画面（EPIC #5413）。クラスの一覧の枠だけがスクロールし、
+   決定のボタンの帯はいつも画面の下に見える（R6）。 */
+.google-import-screen {
+    display: flex;
+    flex-direction: column;
+    gap: $space-medium;
+    box-sizing: border-box;
+    height: 100%;
+    padding: $teacher-screen-padding-top 2rem 0;
+    color: $color-text;
+}
+
+.google-import-screen > .teacher-view-title {
+    margin: 0;
+    flex-shrink: 0;
+}
+
+.google-import-search {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 1rem;
+    flex-shrink: 0;
+}
+
+.google-import-search-field {
+    display: flex;
+    align-items: center;
+    gap: $space-small;
+    white-space: nowrap;
+}
+
+.google-import-note {
+    margin: 0;
+    font-size: $font-size-small;
+    color: $color-text;
+}
+
+.google-import-all {
+    display: flex;
+    align-items: center;
+    gap: $space-small;
+    align-self: flex-start;
+    flex-shrink: 0;
+    font-weight: $font-weight-bold;
+    cursor: pointer;
+}
+
+.google-import-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    /* タイルのフォーカスの輪が切れないように少し余白を持たせる。 */
+    padding: 0.25rem;
+}
+
+.google-import-footer {
+    display: flex;
+    align-items: center;
+    gap: $space-small;
+    flex-shrink: 0;
+    margin-top: auto;
+    padding: $space-medium 0;
+    border-top: 1px solid $color-border;
+}
+
+/* 主ボタンは右端。 */
+.google-import-footer > :last-child {
+    margin-left: auto;
+}
+
+.google-import-results {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.google-import-results li {
+    display: flex;
+    gap: 1rem;
+    padding: 0.375rem 0;
+    border-bottom: 1px solid $color-border;
+}
+
+/* 幅を決めて折り返す。長い名前（クラス名とセクションで 100 文字まで）が、右の選択を枠の外へ押し出さないように。 */
+.google-import-result-name {
+    flex: 0 0 16rem;
+    overflow-wrap: anywhere;
+    font-weight: $font-weight-bold;
+}
+
+/* 標準課題を割り当てる画面（EPIC #5413）。枠・行・ボタンの帯は、取り込む画面と同じ。 */
+.standard-assign-note {
+    flex-shrink: 0;
+    margin: 0;
+    font-size: $font-size-medium;
+    color: $color-text;
+}
+
+.standard-assign-choices {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.25rem;
+    min-width: 0;
+    max-width: 44rem;
+}
+
+.standard-assign-add {
+    padding-left: 0;
+}
+
+.standard-assign-missing {
+    margin: 0;
+    font-size: $font-size-small;
+    color: $color-error;
+}
+
+/* 今年度のクラスがまだ無い先生のクラスの一覧の頭（取り込みがこの画面の主ボタン）。 */
+.class-list-lead {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.75rem;
+    flex-shrink: 0;
+    padding: 1rem;
+}
+
+.class-list-lead-text {
+    margin: 0;
+    font-size: $font-size-base;
+    color: $color-text;
+}
+
+.class-list-lead-button.class-list-lead-button {
+    min-height: 3rem;
+    padding: 0 2rem;
+    font-size: $font-size-base;
 }
 
 .course-tile-name {
@@ -1176,13 +1338,39 @@ $teacher-screen-padding-top: $space-small;
     text-overflow: ellipsis;
 }
 
-.course-tile-section {
+/* 「セクション・人数」の行。幅が足りないときは、セクションだけを「…」で切り、人数と席はいつも全部見せる。
+   セクションの 4 文字（３年１組）も入らないほど狭いときだけ、人数を次の行へ送る（組の番号が消えると、クラスを見分けられない）。
+   pre は、英語の区切り「, 」の空白を残すため。baseline は、日本語のセクションと英語の人数の文字の高さをそろえるため。 */
+.course-tile-detail {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    white-space: pre;
+}
+
+.course-tile-detail,
+.course-tile-created {
     font-size: 0.85rem;
     color: #5f6368;
     margin-top: 0.15rem;
+}
+
+.course-tile-section,
+.course-tile-created {
+    min-width: 0;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+}
+
+/* 折り返すかは、この 4 文字ぶんの幅で決まる。短いセクションは、文字の幅より広げない。 */
+.course-tile-section {
+    flex: 1 1 4.2em;
+    max-width: max-content;
+}
+
+.course-tile-seats {
+    flex-shrink: 0;
 }
 
 .seat-grid {
@@ -4141,6 +4329,23 @@ $seat-tile-min: 36px;
     flex-direction: column;
     padding: 0.5rem 0;
     font-size: $font-size-medium;
+}
+
+/* 標準課題の割り当てが途中のクラス（#5416）。急ぐものではないので赤にしない（R4）。 */
+.class-card-left {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: $space-small;
+    padding: 0.25rem 0.5rem 0.25rem 0.875rem;
+    background: $color-confirm-background;
+}
+
+.class-card-left-text {
+    color: $color-confirm-text;
+    font-size: $font-size-small;
+    font-weight: $font-weight-bold;
 }
 
 /* カードの下: ［採点］［⚙ 設定］と ⋮。 */
@@ -7871,6 +8076,11 @@ $seat-tile-min: 36px;
     align-items: center;
     gap: 0.75rem;
     margin-left: auto;
+}
+
+/* 狭い画面では折り返す。縮まないと、右の［N 件を作成］が画面の外へ出る。 */
+.standard-footer-end .standard-assign-note {
+    flex-shrink: 1;
 }
 
 /* 課題の行の「📘 第 N 時」（R5: 文字のラベル）。 */
