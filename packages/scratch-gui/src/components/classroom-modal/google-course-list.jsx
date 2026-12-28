@@ -88,12 +88,18 @@ const CourseTile = ({ item, selected, onToggle }) => {
                 <span className={styles.courseTileName} title={name}>
                     {name}
                 </span>
-                {/* A long section cuts the line: the whole of it, with the seats, is in the tooltip. */}
-                <span className={styles.courseTileSection} title={detail}>
-                    {detail}
+                {/* Only a long section is cut, never the seats: the whole of it is in the tooltip.
+                    formatMessage, as FormattedMessage wraps its parts in one more span, which would not shrink. */}
+                <span className={styles.courseTileDetail} title={detail}>
+                    {section
+                        ? intl.formatMessage(messages.sectionAndSeats, {
+                              section: <span className={styles.courseTileSection}>{section}</span>,
+                              seats: <span className={styles.courseTileSeats}>{seats}</span>,
+                          })
+                        : seats}
                 </span>
                 {showCreated ? (
-                    <span className={styles.courseTileSection}>
+                    <span className={styles.courseTileCreated}>
                         <FormattedMessage
                             defaultMessage="Made in Classroom in {month}"
                             description="When a Google Classroom class was made, to tell two classes of the same name apart"

@@ -52,7 +52,7 @@ const renderPhase = (over = {}, { seen = true, locale = 'ja' } = {}) => {
     if (seen) store.dispatch(markClassroomTutorialSeen('checkboxes'));
     render(
         <Provider store={store}>
-            <IntlProvider locale={locale} messages={locale === 'en' ? en : ja}>
+            <IntlProvider locale={locale} messages={locale === 'en' ? en : ja} textComponent="span">
                 <TeacherGoogleCoursesPhase {...props} />
             </IntlProvider>
         </Provider>,
@@ -196,6 +196,24 @@ describe('TeacherGoogleCoursesPhase', () => {
         const section = '２年１組（火曜 3・4 時間目、木曜 1 時間目）';
         renderPhase({ googleCourses: [course('c1', '技術', section, 0)] });
         expect(screen.getByTitle(`${section}・人数が取れないので 40 席`)).toBeInTheDocument();
+    });
+
+    // The section alone is cut with 「…」: the seats are an element of their own, which does not shrink.
+    test.each([
+        ['ja', 34, '34 人', '・'],
+        ['ja', 61, '61 人・50 席まで', '・'],
+        ['ja', 0, '人数が取れないので 40 席', '・'],
+        ['en', 34, '34 students', ', '],
+        ['en', 61, '50 seats (61 students)', ', '],
+        ['en', 0, '40 seats (students unknown)', ', '],
+    ])('keeps the seats out of a long section (%s, %i students)', (locale, count, seats, separator) => {
+        const section = '技術・家庭（技術分野）'.repeat(5).slice(0, 50);
+        renderPhase({ googleCourses: [course('c1', '技術', section, count)] }, { locale });
+        const line = screen.getByTitle(`${section}${separator}${seats}`);
+        expect(line.textContent).toBe(line.title);
+        // Right under the line, which is the flex box: one more element between them, and nothing is cut.
+        expect(screen.getByText(section).parentElement).toBe(line);
+        expect(screen.getByText(seats).parentElement).toBe(line);
     });
 
     test('shows when two classes of the same name were made', () => {

@@ -210,6 +210,28 @@ const SENSOR = 6;
 const KOSHIEN = 2;
 const IMPORTED = 7; // モックの「技術2027」のクラス
 
+/** Google Classroom のセクションに入れられる、長い組の名前（50 文字）。 */
+const LONG_SECTION = '技術・家庭（技術分野）とても長いセクションの名前の組'.repeat(2).slice(0, 50);
+/** el の中の words が、右に何 px 隠れているか（画面の中で動く）。無ければ -1。 */
+const hiddenPixels = (el, words) => {
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+        const node = walker.currentNode;
+        const start = node.data.indexOf(words);
+        if (start < 0) continue;
+        const range = document.createRange();
+        range.setStart(node, start);
+        range.setEnd(node, start + words.length);
+        const { right } = range.getBoundingClientRect();
+        let edge = Infinity;
+        for (let box = node.parentElement; box !== el.parentElement; box = box.parentElement) {
+            if (getComputedStyle(box).overflowX !== 'visible' || box === el) edge = Math.min(edge, box.getBoundingClientRect().right);
+        }
+        return Math.max(0, Math.ceil(right - edge - 0.5));
+    }
+    return -1;
+};
+
 const SCENES = {
     // P1・P2・P4・P11・P13: はじめての先生が、探して、全部選んで、1 回で取り込む。
     ok: async (t) => {
@@ -611,23 +633,42 @@ const SCENES = {
         await t.shot('odd-list.png');
     },
     // P13: 50 人を超えるクラスは、取り込む前のタイルで 50 席と分かる（50 人ちょうどには出ない）。どの言語でも切れない。
+    // セクションが 50 文字でも、切れるのはセクションだけで、人数と席は全部見える。
     ...Object.fromEntries(
-        Object.entries({ ja: '61 人・50 席まで', hira: '61 人・50 席まで', en: '50 seats (61 students)' }).map(([lang, words]) => [
+        Object.entries({
+            ja: ['61 人・50 席まで', '34 人', '人数が取れないので 40 席'],
+            hira: ['61 人・50 席まで', '34 人', '人数が取れないので 40 席'],
+            en: ['50 seats (61 students)', '34 students', '40 seats (students unknown)'],
+        }).map(([lang, [words, students, unknown]]) => [
             `seats-${lang}`,
             async (t) => {
                 const row = (courseId, section, studentCount) => ({ courseId, name: '技術2027', section, studentCount, creationTime: null });
-                await t.replaceCourses([row('seats-61', '３年１組', 61), row('seats-50', '３年２組', 50), row('seats-0', '３年３組', 0)]);
+                await t.replaceCourses([row('seats-61', '３年１組', 61), row('seats-50', '３年２組', 50), row('seats-0', '３年３組', 0), row('long-61', LONG_SECTION, 61), row('long-34', LONG_SECTION, 34), row('long-0', LONG_SECTION, 0)]);
                 await t.openImport();
                 await t.page.fill(tid('classroom-google-search'), '技術');
                 const over = await t.text('classroom-google-course-seats-61');
                 t.check('P13 50 人を超えると、タイルで 50 席と分かる', over.includes(words), over);
                 const full = await t.text('classroom-google-course-seats-50');
                 t.check('P13 50 人ちょうどには出ない', !/席|seats/.test(full), full);
-                const cut = await t.page.locator(`${TILE} span[title]`).evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth).map((el) => el.title));
+                const cut = await t.page.locator(`${TILE}[data-course-id^="seats-"] span`).evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth).map((el) => el.textContent));
                 t.check('P13 タイルの文が切れない', cut.length === 0, cut.join());
+                for (const [id, seats] of [['long-61', words], ['long-34', students], ['long-0', unknown]]) {
+                    const hidden = await t.page.locator(tid(`classroom-google-course-${id}`)).evaluate(hiddenPixels, seats);
+                    t.check(`P13 セクションが長くても「${seats}」が切れずに見える`, hidden === 0, `${hidden}px 隠れている`);
+                }
+                const heights = await t.page.locator(TILE).evaluateAll((els) => els.map((el) => el.offsetHeight));
+                t.check('P13 セクションが長くても、行が増えない', new Set(heights).size === 1, heights.join('/'));
                 const fit = await t.fits('classroom-google-import-confirm');
                 t.check('1300×600 に収まり、はみ出さない', fit.ok, JSON.stringify(fit));
                 await t.shot(`seats-${lang}.png`);
+                // タイルが狭い幅（スマホ・拡大率 125% のノート PC）でも、組の番号と席の両方が読める。
+                for (const width of [360, 1280, 1536]) {
+                    await t.page.setViewportSize({ width, height: 800 });
+                    const lost = await t.page.locator(`${TILE}[data-course-id^="seats-"] span`).evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth).map((el) => el.textContent));
+                    const hidden = await t.page.locator(tid('classroom-google-course-long-0')).evaluate(hiddenPixels, unknown);
+                    t.check(`P13 幅 ${width} でも、短いセクションと席が切れない`, lost.length === 0 && hidden === 0, `${lost.join()} / 席は ${hidden}px 隠れている`);
+                    await t.shot(`seats-${lang}-${width}.png`);
+                }
             },
         ]),
     ),
