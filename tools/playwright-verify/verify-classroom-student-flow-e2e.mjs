@@ -736,6 +736,13 @@ try {
 
     // === 課題 4（レッスン・作品も提出する）===
     await s2.context().close();
+    // 待つ画面を開き直した生徒に席を用意すると、もういない生徒の依頼が残ることがある（#5507）。先生のお知らせがボタンをふさぐので、片づけて先へ進む。
+    // #5507 を直したら、「依頼が残らない」の確認に替える。
+    const teacherApi = async (method, path) => (await fetch(`${API}${path}`, { method, headers: { Authorization: `Bearer ${DEV_TOKEN}` } })).json().catch(() => ({}));
+    const leftovers = ((await teacherApi('GET', '/kick-requests/pending')).requests || []).filter((r) => r.classroomId === a3.id);
+    log(`残った席の依頼（#5507）: ${leftovers.length}`);
+    for (const r of leftovers) await teacherApi('DELETE', `/classrooms/${a3.id}/kick-requests/${r.requestId}`);
+    await teacher.waitForSelector(tid('classroom-teacher-kick-toast'), { state: 'detached', timeout: 60000 });
     const a4 = await createAssignment(`レッスン課題-${stamp}`);
     await teacher.locator(tid('classroom-tab-description')).click();
     await waitTid(teacher, 'classroom-lesson-settings', 15000);

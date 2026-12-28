@@ -1,6 +1,6 @@
 // 授業の開始（EPIC #5480・docs/classroom/stories/lesson-start.md）を、はじめての週から単元の最後まで通しで確かめる。
 // 先生 1・生徒 3 を、どちらも本物の画面と stg の API で動かす。Google だけがモック（人間のログインは要らない）。
-//   BASE=https://preview.smalruby.app/<slug>/ node verify-classroom-lesson-start.mjs   # 2〜3 分。省くと dev server
+//   BASE=https://preview.smalruby.app/<slug>/ node verify-classroom-lesson-start.mjs   # 3 分ほど。省くと dev server
 //   ONLY=weeks node verify-classroom-lesson-start.mjs                                  # 名前が合う場面だけ
 // 場面: weeks（はじめての週 → 続きの週 → 次の時間 → 単元の最後）・unposted（未配信のまま生徒が入る・同じ番号が 2 回）・
 //       failures（配信の失敗: nopost・notteacher・expired・lostpost・通信が切れる）
