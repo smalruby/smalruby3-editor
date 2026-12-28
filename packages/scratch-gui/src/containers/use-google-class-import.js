@@ -24,7 +24,10 @@ const classroomNetworkMessages = defineMessages({
     },
 });
 
-/** `status`: idle / running / stopped. `items`: `{course, group}`; `group` is null until the class is there. */
+/**
+ * `status`: idle / running / stopped / busy (another tab is importing; nothing was started).
+ * `items`: `{course, group}`; `group` is null until the class is there.
+ */
 const IDLE = { status: 'idle', items: [], message: null };
 
 // The list may be read again meanwhile (a renewed login does it): never the same class twice, nor one missing.
@@ -132,7 +135,7 @@ const useGoogleClassImport = ({
                     if (!isBusyInAnotherTab(err)) throw err;
                     if (current.cancelled) return;
                     clearError();
-                    setGoogleImport({ status: 'stopped', items, message: intl.formatMessage(tabLockMessages.busy) });
+                    setGoogleImport({ status: 'busy', items, message: intl.formatMessage(tabLockMessages.busy) });
                 })
                 .finally(() => {
                     if (runRef.current === current) runRef.current = null;

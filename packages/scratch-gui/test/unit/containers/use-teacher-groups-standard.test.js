@@ -69,6 +69,7 @@ describe('useTeacherGroups handleCreateFromStandard (#3036)', () => {
         mockListClassrooms.mockReset().mockResolvedValue({ classrooms: [] });
         window.localStorage.clear();
     });
+    afterEach(removeWebLocks);
 
     test('creates each one with its topic, date and standardSource, then fills in its content', async () => {
         const { result, list } = render();
@@ -228,6 +229,5 @@ describe('useTeacherGroups handleCreateFromStandard (#3036)', () => {
         });
         expect(again).toEqual({ made: 0, found: 1 });
         expect(mockCreateClassroom).toHaveBeenCalledTimes(1);
-        removeWebLocks();
     });
 });

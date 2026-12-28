@@ -87,7 +87,10 @@ describe('useGoogleClassImport', () => {
         Object.assign(mockServer, { groups: [], fail: null, creates: 0, tokens: [], gate: null, replyGate: null });
         jest.useFakeTimers({ now: new Date(2027, 3, 5) });
     });
-    afterEach(() => jest.useRealTimers());
+    afterEach(() => {
+        jest.useRealTimers();
+        removeWebLocks();
+    });
 
     test('makes one class for each course, with the section and the seats, then goes on to the next screen', async () => {
         const { result, props } = renderImport();
@@ -387,12 +390,11 @@ describe('useGoogleClassImport', () => {
             await Promise.all([running, refused]);
         });
         expect(courseIds()).toEqual(['a', 'b', 'c']);
-        expect(second.result.current.googleImport.status).toBe('stopped');
+        expect(second.result.current.googleImport.status).toBe('busy');
         expect(second.result.current.googleImport.message).toContain('another tab');
         expect(second.props.setIsLoading).not.toHaveBeenLastCalledWith(true);
         await act(() => second.result.current.handleRetryImport());
         expect(mockServer.creates).toBe(3);
         expect(second.props.onImported.mock.calls[0][0]).toHaveLength(3);
-        removeWebLocks();
     });
 });

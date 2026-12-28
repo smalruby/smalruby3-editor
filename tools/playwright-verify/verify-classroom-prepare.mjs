@@ -59,8 +59,8 @@ const openTeacher = async (name, { scenario = 'ok', locale = 'ja', now = '2027-0
     const tiles = () => page.locator(TILE).count();
     const shot = (file) => page.screenshot({ path: shotPath(file) });
     /** 決定のボタンが 600px の中にあり、ページも画面の本文もスクロールせず、横にもはみ出さないか（R6）。 */
-    const fits = (id) =>
-        page.evaluate((selector) => {
+    const fits = (id, on = page) =>
+        on.evaluate((selector) => {
             const button = document.querySelector(selector);
             const screen = button.closest('[data-testid^="classroom-phase-"]');
             const boxes = [];
@@ -480,6 +480,38 @@ const SCENES = {
         await t.list();
         t.check('P11 全部のクラスに課題があると、案内が消える', (await t.page.locator(tid('classroom-class-unassigned')).count()) === 0);
     },
+    // P7: 取り込んでいる途中に、別のタブで同じクラスを取り込む。2 つ目のタブは作らずに伝え、終わったあとは進める。
+    'import-tabs': async (t) => {
+        let goOn;
+        const gate = new Promise((resolve) => (goOn = resolve));
+        let creates = 0;
+        await t.page.route(/\/classroom-groups$/, async (route) => {
+            if (route.request().method() === 'POST' && ++creates === 2) await gate;
+            return route.fallback();
+        });
+        await t.openImport();
+        await t.page.fill(tid('classroom-google-search'), '3年');
+        const count = await t.tiles();
+        const tab = await t.openTab('classroom-class-import-gc');
+        await tab.click(tid('classroom-class-import-gc'));
+        await tab.fill(tid('classroom-google-search'), '3年');
+        await tab.click(tid('classroom-google-select-all'));
+        await t.importAll();
+        await t.see('classroom-google-importing');
+        await tab.click(tid('classroom-google-import-confirm'));
+        const told = await tab.locator(tid('classroom-google-import-busy')).innerText();
+        t.check('P7 ほかのタブで取り込んでいることを伝える', told.includes('ほかのタブで作っているところです。'), told);
+        const fit = await t.fits('classroom-google-import-retry', tab);
+        t.check('P7 ほかのタブで取り込んでいるときの決定のボタンが 1300×600 に収まる', fit.ok, JSON.stringify(fit));
+        console.log(`     ほかのタブで取り込んでいるときの決定のボタンの下端 ${fit.bottom}px・本文 ${fit.screen.join('/')}`);
+        await tab.screenshot({ path: shotPath('import-tabs-busy.png') });
+        goOn();
+        await t.imported();
+        await tab.click(tid('classroom-google-import-retry'));
+        await tab.waitForSelector(tid('classroom-standard-assign-submit'), { timeout: 2 * WAIT });
+        const made = perCourse(await t.saved());
+        t.check('P7 2 つのタブで押しても、クラスは 1 つずつ', count > 1 && made.total === count && made.unique === count, JSON.stringify({ count, ...made }));
+    },
     // P7: 作っている途中に、別のタブで［続きを作る］を押す。2 つ目のタブは作らずに伝え、終わったあとは続きを作れる。
     'assign-tabs': async (t) => {
         const one = (await t.importFor('3年'))['３年１組'];
@@ -496,6 +528,9 @@ const SCENES = {
         await tab.click(tid(`classroom-class-continue-${one}`));
         const told = await tab.locator(tid('classroom-standard-assign-busy')).innerText();
         t.check('P7 ほかのタブで作っていることを伝える', told.includes('ほかのタブで作っているところです。'), told);
+        const fit = await t.fits('classroom-standard-assign-retry', tab);
+        t.check('P7 ほかのタブで作っているときの決定のボタンが 1300×600 に収まる', fit.ok, JSON.stringify(fit));
+        console.log(`     ほかのタブで作っているときの決定のボタンの下端 ${fit.bottom}px・本文 ${fit.screen.join('/')}`);
         await tab.screenshot({ path: shotPath('assign-tabs-busy.png') });
         goOn();
         await t.finished();

@@ -294,6 +294,21 @@ describe('TeacherGoogleCoursesPhase', () => {
             expect(onLeaveImport).not.toHaveBeenCalled();
         });
 
+        test('another tab is importing: says so, not that it stopped or what is left, and can try again or leave', () => {
+            const { onLeaveImport, onRetryImport } = renderPhase({
+                googleImport: { status: 'busy', items: [items[1]], message: ja['gui.classroom.tabLock.busy'] },
+            });
+            expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Google Classroom から取り込む');
+            expect(screen.getByRole('status')).toHaveTextContent('ほかのタブで作っているところです。');
+            expect(screen.queryByRole('alert')).toBeNull();
+            expect(screen.queryByText('まだです')).toBeNull();
+            fireEvent.click(screen.getByText('まだの分を取り込む'));
+            expect(onRetryImport).toHaveBeenCalled();
+            fireEvent.click(screen.getByTestId('classroom-breadcrumb-class-list'));
+            fireEvent.click(screen.getByText('クラスの一覧へもどる'));
+            expect(onLeaveImport).toHaveBeenCalledTimes(2);
+        });
+
         test('when nothing was imported, the other button goes back to the class list', () => {
             const { onLeaveImport } = renderPhase({
                 googleImport: { status: 'stopped', items: [items[1]], message: null },
