@@ -2576,7 +2576,8 @@ const TeacherAssignmentBoard = ({
                             defaultMessage="Its lesson date becomes today."
                             description="What 📌 does, in the question before it"
                             id="gui.classroom.board.pinConfirmDate"
-                        />{' '}
+                        />
+                        <br />
                         {postsWithToday(today, group, pinTarget) ? (
                             <FormattedMessage
                                 defaultMessage="It is also posted to Google Classroom."

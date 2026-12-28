@@ -41,6 +41,7 @@ const google = await installGoogleClassroomMock(context, { credential: DEV_TOKEN
 - 課題の配信（`courseWork`）もモックが答える（形は本物から採った）。配信だけができない場面は `nopost`（許可が足りない）・`notteacher`（そのクラスの先生でない）・`lostpost`（課題はできたのに返事だけ失われる）。
   配信した課題は、サーバーのプログラムが動いているあいだだけ覚える。まだ形を採っていない呼び出し（トピックを作る など）は 501 になる。
 - まとめて取り込み、標準課題を割り当てる流れ（途中で切れたときのやり直しを含む）は `verify-classroom-prepare.mjs` で確かめる（`ONLY=lost`・`ONLY=odd,plain` のように場面を絞れる）。English・「にほんご」の画面は `ONLY=lang`、取り込みから続きまでの通しは `ONLY=through`、クラスの無いアカウントからつなぎ直して続けるのは `ONLY=empty`（`google.prompts()` で、アカウントを選ぶ窓を求めたかを見る）。
+- 今日の課題を決めて配信する流れ（失敗・返事が届かない・2 つのタブ・共同の先生・ログアウトを含む）は `verify-classroom-today.mjs` で確かめる（`ONLY=ok,cut` のように場面を絞れる）。
 - dev server で流すときは、`GOOGLE_CLIENT_ID` に何かの値が要る（モックなので `mock` でよい）。API の宛先は stg にする。
 - 動いているかは `verify-classroom-google-mock.mjs` で確かめる（1 分ほど・読むだけ）。
 

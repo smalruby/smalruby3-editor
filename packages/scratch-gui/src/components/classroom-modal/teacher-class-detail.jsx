@@ -506,6 +506,19 @@ const TeacherClassDetail = ({
     // line fold away, the join code becomes one small line.
     const compactHeader = activeTab === 'progress' && showProgressTab;
 
+    // 授業日が未定の行があれば、その右に並べる（1 行にして、座席の場所を狭くしない）。
+    const makeTodayButton =
+        canMakeToday && !compactHeader ? (
+            <MakeTodayButton
+                classroom={selectedClassroom}
+                dataTestId="classroom-detail-make-today"
+                disabled={isLoading}
+                group={group}
+                today={today}
+                variant="secondary"
+            />
+        ) : null;
+
     const handleDownloadProgressCsv = useCallback(() => {
         if (!lessonCtx || !progressData) return;
         const now = Date.now();
@@ -834,19 +847,11 @@ const TeacherClassDetail = ({
                                     onChange={handleLessonDatePick}
                                 />
                             </label>
+                            {makeTodayButton}
                         </div>
                     ) : null}
-                    {canMakeToday && !compactHeader ? (
-                        <div className={styles.detailLessonDate}>
-                            <MakeTodayButton
-                                classroom={selectedClassroom}
-                                dataTestId="classroom-detail-make-today"
-                                disabled={isLoading}
-                                group={group}
-                                today={today}
-                                variant="secondary"
-                            />
-                        </div>
+                    {makeTodayButton && !(lessonDateUndecided && onUpdateAssignmentMeta) ? (
+                        <div className={styles.detailLessonDate}>{makeTodayButton}</div>
                     ) : null}
                     {showTodayPost ? (
                         <TodayPostStatus

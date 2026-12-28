@@ -52,6 +52,7 @@
 | `classroom-detail-lesson-date-undecided` | div | 授業日が未定の課題の「授業日 未定 ［今日にする］ 日付を選ぶ [日付]」の行（左ペインの上・#3470）。保存期限の切れた課題には出ない（#4194） |
 | `classroom-detail-lesson-date-today` | button | ［今日にする］（1 回で今日を授業日にする） |
 | `classroom-detail-lesson-date-input` | input[type=date] | 「日付を選ぶ」の欄（選ぶとその日を授業日にする） |
+| `classroom-detail-make-today` | button | ［今日の課題にして配信する］（配信しないときは［今日の課題にする］）。確かめずに、[ストリームと同じこと](teacher-class-stream.md#決めると起きること)を行い、下に[配信の様子](teacher-class-stream.md#配信の様子)を出す。［今日にする］と日付の欄は、授業日だけを変える。もう今日の課題で授業日も今日のとき・保存期限の切れた課題・［進み具合］のタブでは出さない |
 | `classroom-detail-assignment-name-save-hint` | div | 課題名の欄の下の「Enter か欄の外をクリックで保存」（欄にカーソルがある間だけ） |
 | `classroom-detail-assignment-name-saved` | span | 課題名の欄の横の「✓ 保存しました」（`role="status"`・保存後 2 秒ほど） |
 | `classroom-detail-assignment-name-save-error` | span | 課題名の欄の横の赤い「保存できませんでした」（`role="alert"`・保存に失敗したとき） |
