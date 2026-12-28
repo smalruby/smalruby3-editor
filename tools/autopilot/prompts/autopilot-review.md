@@ -289,7 +289,7 @@ bin/bot-gh api --method POST "repos/$REPO/issues/$AUTOPILOT_ISSUE/sub_issues" -F
       `questions`（`bin/autopilot-ask` と同じ形。選択肢・`recommended`・相談の評価 `evaluation` を必ず書く。`evaluation` が無いと結果が
       不正になる。欄は `docs/autopilot/README.md` の「相談の評価」、確かめは結果を置く前の `consult-check --result`。下の「人間に選んでほしいことがあるとき」）と `reason` を付ける。daemon が 🙋 を付けて
       Issue とモニターに質問を出す（本文に案を書くだけにしない・`.claude/rules/human-wait.md`）。
-    - `human-task`: 人間しかできない作業（実機での確認・admin の操作など）。Backlog + 🙋（「人間がする作業」の形）で入る。
+    - `human-task`: 人間しかできない作業（admin の操作・本物のアカウントでのログインなど。iPad・スマホの実機での確認は頼まない）。Backlog + 🙋（「人間がする作業」の形）で入る。
 - `🧱 infra` の変更が要る follow-up も乗せる。`--label "🧱 infra"` を付け、本文に「`infra/**` だけ・後方互換な変更だけ」
   「PR は `Refs #<番号>`」を書く（infra-first。daemon は infra を topic 宛てにしない）。
 - **乗せない例外**（よほどのこと）: upstream（Scratch など）への報告だけで、このリポジトリで直すものが無いとき。
@@ -422,7 +422,7 @@ daemon も run の終了時にこの worktree に残ったものを止める（�
   人間が選ぶと、daemon が本文に `autopilot-recheck:` の日と `autopilot-recheck-what:` を書き、Status を Icebox にし、🙋 を外す。
   その日から AI が確かめ直し、進められれば戻す（PR が開いているので Sprint Backlog ではなく Blocked に戻し、address-review が PR の続きから始める・#4313）。`what` は**読むだけの操作で確かめられる**条件にする
   （例: 「tap 22 以上がリリースから 3 日以上たって npm に出ているか」）。`days` は 1〜90。待たずに進める案も選択肢に並べる。
-- **頼む前に、AI のおすすめで進められる部分は先に進める**（#3821）。人間にしかできない短い操作（コンソールの設定・ログイン・実機・
+- **頼む前に、AI のおすすめで進められる部分は先に進める**（#3821）。人間にしかできない短い操作（コンソールの設定・ログイン・
   権限の付与）や、セッションの AI と一緒に片づけるほうが早いこと（調べもの・人間のログインを借りた確認・方針の相談）が残るときは、
   質問ではなく**頼み**で返す: `"hitlKind":"assist"` と `"assist":{"kind":"human"|"session"|"host","what":"<何を頼むか 1 行>",
   "steps":["<してほしいこと>"],"verify":"<確かめ方>","doneSay":"<済んだら何をするか>","estimateMin":<分>,
