@@ -7,19 +7,22 @@
 //             assignments with submissions not returned (`unreturnedCount` of GET /classrooms,
 //             #1972), ［開く］ opens the assignment's members, the main button is visible and the
 //             page / body do not scroll (R6). Takes the docs screenshot 0210 with DOCS_SHOTS=1.
-//             The cards of the classes with a lesson ahead have the next lesson line (#5494).
+//             The cards of the classes with a lesson ahead have the next lesson line (#5494), and
+//             a lesson that is over is marked as the last one (#5502).
 //   loading   the cards keep their height when the assignments arrive, with or without the
 //             next lesson line (docs/design-system/components/loading.md).
 //   many      11 classes: only the card frame scrolls.
 //   oldapi    GET /classrooms without `unreturnedCount` (before #1972): no band.
 //   empty     no class: the empty message.
 //   archived  「アーカイブ済みのクラス」 switches to the archived cards with ［元に戻す］ (docs 0216),
-//             and ⋮ › アーカイブ on a card asks first (docs 0230).
+//             and ⋮ › アーカイブ on a card asks first (docs 0235).
 //   long      long class names and sections are cut with「…」 on one line.
 //   keyboard  Tab reaches the cards and their buttons; Enter opens ⋮, Escape closes it.
 //
 //   node verify-classroom-class-list.mjs                  # headless, asserts (exit 1 on a failure)
 //   DOCS_SHOTS=1 node verify-classroom-class-list.mjs     # + docs/classroom/screenshots
+//   LOCALE=en node verify-classroom-class-list.mjs        # the badges wrap under the longer English summary, so the checks that
+//                                                         # need 8 cards on one screen or an unchanged card height fail
 //   LOCALE=ja-Hira node verify-classroom-class-list.mjs   # ひらがなで測る (DOCS_SHOTS は ja のときだけ)
 //   BASE=http://localhost:8621 node verify-classroom-class-list.mjs
 import { chromium } from 'playwright';
@@ -209,7 +212,7 @@ try {
     await openList({ groups: eight, classrooms: withCounts(makeClassrooms(eight)) });
     await page.waitForSelector(tid('classroom-review-item-c1a'), { timeout: 10000 });
     let m = await measure();
-    const expectedTitle = 'クラス';
+    const expectedTitle = LOCALE === 'en' ? 'Classes' : 'クラス';
     record('eight classes on one screen', r6(m) && m.cards === 8 && m.visible === 8 && !m.frameScrolls && m.title === expectedTitle, `title=${m.title} ${r6Detail(m)}`);
     // The next lesson line (#5494): only on the classes whose today's assignment is over and have a lesson ahead.
     const lines = await page.evaluate(() =>
@@ -218,6 +221,19 @@ try {
         ),
     );
     record('next lesson lines', lines.join() === 'g1,g2,g3,g4,g5', `classes=${lines.join(',')}`);
+    // Every today's assignment here is over: its date is marked as the last lesson (#5502). g7 has no assignment.
+    const previous = await page.evaluate(() =>
+        Array.from(document.querySelectorAll('[data-testid^="classroom-class-next-g"]')).map((e) => ({
+            text: e.textContent,
+            oneLine: e.getBoundingClientRect().height < 2 * parseFloat(getComputedStyle(e).fontSize),
+        })),
+    );
+    const previousMark = LOCALE === 'en' ? /\(last lesson \d+\/\d+\): / : /前回 \d+\/\d+「/;
+    record(
+        'the last lesson is marked, on one line',
+        previous.length === 8 && previous.every((p, i) => p.oneLine && previousMark.test(p.text) === (i !== 6)),
+        previous.map((p) => `${p.text}${p.oneLine ? '' : ' (WRAPS)'}`).join(' | '),
+    );
     const band = await page.evaluate(() =>
         Array.from(document.querySelectorAll('[data-testid^="classroom-review-item-"]')).map((e) =>
             e.getAttribute('data-testid').replace('classroom-review-item-', ''),

@@ -884,6 +884,7 @@ export default {
     'gui.classroom.classList.noAssignments': 'No assignments yet',
     'gui.classroom.classList.todayAssignment': "Today's assignment: {name}",
     'gui.classroom.classList.todayAssignmentWithDate': "Today's assignment ({date}): {name}",
+    'gui.classroom.classList.todayAssignmentPrevious': "Today's assignment (last lesson {date}): {name}",
     'gui.classroom.classList.nextLesson': 'Next lesson {date}: {name}',
     'gui.classroom.classList.noNextLesson': 'No upcoming lesson',
     'gui.classroom.classList.hideArchived': 'Back to classes',
