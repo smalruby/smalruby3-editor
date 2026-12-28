@@ -1,8 +1,10 @@
 /* eslint-env jest */
 import '@testing-library/jest-dom';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
+import ClassroomConfirmDialog from '../../../src/components/classroom-modal/classroom-confirm-dialog.jsx';
+import TeacherAvatarMenu from '../../../src/components/classroom-teacher-modal/teacher-avatar-menu.jsx';
 import TeacherNotifications from '../../../src/components/classroom-teacher-modal/teacher-notifications.jsx';
 import TeacherEscapeScope, { pressEscape } from '../../helpers/teacher-escape-scope.jsx';
 
@@ -21,6 +23,7 @@ const defaultProps = () => ({
     isOpen: false,
     notifications: [],
     unreadCount: 0,
+    onClose: jest.fn(),
     onMarkAllRead: jest.fn(),
     onOpenLink: jest.fn(),
     onShowAll: jest.fn(),
@@ -136,6 +139,7 @@ describe('TeacherNotifications (EPIC #1111)', () => {
                             isOpen={isOpen}
                             notifications={many(1)}
                             unreadCount={1}
+                            onClose={() => setOpen(false)}
                             onToggle={() => setOpen((v) => !v)}
                         />
                     </TeacherEscapeScope>
@@ -170,5 +174,178 @@ describe('TeacherNotifications (EPIC #1111)', () => {
         fireEvent.click(screen.getByTestId('classroom-notifications-menu-button'));
         expect(screen.getByTestId('classroom-notifications-mark-all-read')).toBeDisabled();
         expect(screen.getByTestId('classroom-notifications-open-all')).toBeEnabled();
+    });
+});
+
+// ヘッダーの右端と同じ並び（ベル → 名前）。開け閉めの状態は、実際と同じく外で持つ。
+// confirmLeave: お知らせ 1 件を押すと、採点の画面と同じく、離れる前の確認が出る。
+const Header = ({ confirmLeave = false, onOpenLink = jest.fn(), onLogout = jest.fn() }) => {
+    const [isOpen, setOpen] = React.useState(false);
+    const [asking, setAsking] = React.useState(false);
+    return (
+        <IntlProvider locale="en">
+            <TeacherEscapeScope>
+                {/* クラス管理そのものも aria-modal（react-modal）。 */}
+                <div aria-modal="true" role="dialog">
+                    <TeacherNotifications
+                        {...defaultProps()}
+                        isOpen={isOpen}
+                        notifications={many(2)}
+                        unreadCount={2}
+                        onClose={() => setOpen(false)}
+                        onOpenLink={confirmLeave ? () => setAsking(true) : onOpenLink}
+                        onToggle={() => setOpen((v) => !v)}
+                    />
+                    {asking && (
+                        <ClassroomConfirmDialog
+                            cancelLabel="Cancel"
+                            cancelTestId="leave-cancel"
+                            confirmLabel="Leave"
+                            testId="leave-dialog"
+                            title="Leave?"
+                            onCancel={() => setAsking(false)}
+                            onConfirm={jest.fn()}
+                        />
+                    )}
+                    <TeacherAvatarMenu email="kouji.takao@example.com" onLogout={onLogout} />
+                    <button data-testid="outside" type="button" />
+                    <div data-testid="earlier-backdrop">
+                        <div aria-modal="true" role="dialog">
+                            <button data-testid="earlier-dialog" type="button" />
+                        </div>
+                    </div>
+                </div>
+            </TeacherEscapeScope>
+        </IntlProvider>
+    );
+};
+
+// マウスで押す（ブラウザと同じ順。マウスの click は detail が 1）。
+const press = (el) => {
+    fireEvent.mouseDown(el);
+    fireEvent.mouseUp(el);
+    fireEvent.click(el, { detail: 1 });
+};
+// キーボードで押す（フォーカスのあるボタンに、detail が 0 の click だけが届く）。
+const pressWithKeyboard = (el) => {
+    act(() => el.focus());
+    fireEvent.click(el, { detail: 0 });
+};
+const bell = () => screen.getByTestId('classroom-notifications-button');
+const avatar = () => screen.getByTestId('classroom-avatar-button');
+const panel = () => screen.queryByTestId('classroom-notifications-panel');
+const popup = () => screen.queryByTestId('classroom-avatar-popup');
+
+describe('お知らせの欄の外側を押したとき (#5458)', () => {
+    test('名前を押すと欄が閉じ、名前のメニューの［ログアウト］を押せる', () => {
+        const onLogout = jest.fn();
+        render(<Header onLogout={onLogout} />);
+        press(bell());
+        expect(panel()).toBeInTheDocument();
+        press(avatar());
+        expect(panel()).toBeNull();
+        press(screen.getByTestId('classroom-teacher-logout'));
+        expect(onLogout).toHaveBeenCalledTimes(1);
+    });
+
+    test('キーボードで名前を押したとき（mousedown が無い）も欄が閉じる', () => {
+        render(<Header />);
+        press(bell());
+        pressWithKeyboard(avatar());
+        expect(panel()).toBeNull();
+        expect(popup()).toBeInTheDocument();
+    });
+
+    test('名前のメニューを開いたままキーボードでベルを押すと、名前のメニューが閉じる', () => {
+        render(<Header />);
+        press(avatar());
+        pressWithKeyboard(bell());
+        expect(popup()).toBeNull();
+        expect(panel()).toBeInTheDocument();
+    });
+
+    test('画面のほかの所を押すと閉じる', () => {
+        render(<Header />);
+        press(bell());
+        press(screen.getByTestId('outside'));
+        expect(panel()).toBeNull();
+    });
+
+    test('先に開いていたダイアログの中や、その後ろの灰色の所を押すと閉じる', () => {
+        render(<Header />);
+        press(bell());
+        press(screen.getByTestId('earlier-dialog'));
+        expect(panel()).toBeNull();
+        press(bell());
+        press(screen.getByTestId('earlier-backdrop'));
+        expect(panel()).toBeNull();
+    });
+
+    test('ベルをもう一度押すと閉じる（外側の扱いと重なって開き直さない）', () => {
+        render(<Header />);
+        press(bell());
+        press(bell());
+        expect(panel()).toBeNull();
+    });
+
+    test('欄の中を押しても閉じない。⋮ のメニューとお知らせ 1 件は、いままでどおり', () => {
+        const onOpenLink = jest.fn();
+        render(<Header onOpenLink={onOpenLink} />);
+        press(bell());
+        press(screen.getByTestId('classroom-notifications-menu-button'));
+        press(screen.getByTestId('classroom-notifications-mark-all-read'));
+        expect(panel()).toBeInTheDocument();
+        expect(screen.queryByTestId('classroom-notifications-menu')).toBeNull();
+        press(screen.getByTestId('classroom-notification-item-id-0'));
+        expect(onOpenLink).toHaveBeenCalledTimes(1);
+        expect(panel()).toBeInTheDocument();
+    });
+
+    test('キーボードで ⋮ の項目を押しても、欄は開いたまま', () => {
+        render(<Header />);
+        press(bell());
+        pressWithKeyboard(screen.getByTestId('classroom-notifications-menu-button'));
+        pressWithKeyboard(screen.getByTestId('classroom-notifications-mark-all-read'));
+        expect(panel()).toBeInTheDocument();
+    });
+
+    test('欄の中から外へドラッグして離しても閉じない', () => {
+        render(<Header />);
+        press(bell());
+        fireEvent.mouseDown(screen.getByTestId('classroom-notification-item-id-0'));
+        // 押した所と離した所が違うと、click は両方を含む親に届く。
+        fireEvent.click(document.body, { detail: 1 });
+        expect(panel()).toBeInTheDocument();
+    });
+
+    test.each([
+        ['マウス', press],
+        ['キーボード', pressWithKeyboard],
+    ])(
+        '離れる前の確認で［キャンセル］を%sで押すと、欄は開いたままで、押したお知らせへフォーカスが戻る',
+        (_, push) => {
+            render(<Header confirmLeave />);
+            press(bell());
+            const item = screen.getByTestId('classroom-notification-item-id-0');
+            pressWithKeyboard(item);
+            // 後ろの灰色の所を押しても、確認も欄もそのまま。
+            press(screen.getByTestId('leave-dialog').parentElement);
+            expect(panel()).toBeInTheDocument();
+            push(screen.getByTestId('leave-cancel'));
+            expect(screen.queryByTestId('leave-dialog')).toBeNull();
+            expect(panel()).toBeInTheDocument();
+            expect(document.activeElement).toBe(item);
+        },
+    );
+
+    test('ファイルの保存が終わったとき（プログラムからのクリック）は閉じない', () => {
+        render(<Header />);
+        press(bell());
+        // use-teacher-submissions.js の saveZip と同じ形。
+        const link = document.createElement('a');
+        document.body.appendChild(link);
+        act(() => link.click());
+        link.remove();
+        expect(panel()).toBeInTheDocument();
     });
 });
