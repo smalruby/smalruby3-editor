@@ -10,6 +10,7 @@ import { GOOGLE_COURSE_ACCESS } from '../lib/classroom-google-share.js';
 import { showAdminPolicyNotice } from '../lib/google-auth-error.js';
 import {
     requestClassroomAccessToken,
+    chooseClassroomAccountNextTime,
     clearClassroomAccessToken,
     getCachedClassroomAccessToken,
 } from '../lib/google-classroom-auth.js';
@@ -267,7 +268,13 @@ const useGoogleClassroom = ({
                 data = await classroomAPI.listGoogleCourses(newToken, accessToken);
             }
             if (!isCurrentLogin(login)) return;
-            setGoogleCourses(data.courses || []);
+            const courses = data.courses || [];
+            setGoogleCourses(courses);
+            // No class: this may be the wrong account (a personal one). [Connect again] lets the teacher choose (#5444).
+            if (courses.length === 0) {
+                chooseClassroomAccountNextTime();
+                setGoogleAccessToken(null);
+            }
             setGoogleCoursesStatus('loaded');
             // Which ones are imported already may have changed (another tab, a lost answer). A renewed login
             // reads them by itself, and this loadGroups still has the old one.
@@ -279,6 +286,9 @@ const useGoogleClassroom = ({
             if (reason && (err.status === 401 || err.status === 403)) {
                 clearClassroomAccessToken();
                 setGoogleAccessToken(null);
+                // The unchecked boxes were asked for before this. Google refused the account itself (for example,
+                // Google Classroom is turned off for it), so connecting with it again would fail the same way (#5444).
+                if (err.status === 403) chooseClassroomAccountNextTime();
             }
             const known = importErrorMessageFor(err, reason);
             if (known) showError(intl.formatMessage(known));

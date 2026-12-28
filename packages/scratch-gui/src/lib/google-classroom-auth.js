@@ -25,6 +25,8 @@ let _tokenClient = null;
 let _accessToken = null;
 let _tokenExpiresAt = 0;
 let _initPromise = null;
+// Show Google's account chooser until a permission is given (see chooseClassroomAccountNextTime).
+let _chooseAccount = false;
 // Reject of the token request in progress, for GIS error_callback.
 let _pendingReject = null;
 
@@ -97,7 +99,7 @@ const _initialize = () => {
 
 /**
  * Ask Google Identity Services for a token.
- * @param {string} prompt - GIS prompt mode ('' = silent when already granted).
+ * @param {string} prompt - GIS prompt mode ('' = silent when already granted, 'select_account' = choose the account).
  * @returns {Promise<object>} The GIS token response.
  */
 const _requestToken = (prompt) =>
@@ -147,6 +149,7 @@ const _cacheToken = (response) => {
     _accessToken = response.access_token;
     // expires_in is in seconds
     _tokenExpiresAt = Date.now() + (response.expires_in || 3600) * 1000;
+    _chooseAccount = false;
     return _accessToken;
 };
 
@@ -176,7 +179,7 @@ export const requestClassroomAccessToken = async () => {
         return _accessToken;
     }
 
-    const response = await _requestToken('');
+    const response = await _requestToken(_chooseAccount ? 'select_account' : '');
     if (_hasAllScopes(response)) {
         return _cacheToken(response);
     }
@@ -220,4 +223,14 @@ export const getCachedClassroomAccessToken = () => (_isTokenValid() ? _accessTok
 export const clearClassroomAccessToken = () => {
     _accessToken = null;
     _tokenExpiresAt = 0;
+};
+
+/**
+ * Forget the access token, and let the teacher choose the Google account at the next request.
+ * Without the chooser, Google may go on silently with the account it gave the permission for,
+ * and a teacher who chose the wrong account could not change it (#5444).
+ */
+export const chooseClassroomAccountNextTime = () => {
+    clearClassroomAccessToken();
+    _chooseAccount = true;
 };

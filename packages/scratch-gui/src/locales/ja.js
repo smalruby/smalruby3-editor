@@ -668,7 +668,7 @@ export default {
     'gui.classroom.googleImport.importRest': 'まだの分を取り込む',
     'gui.classroom.googleImport.loading': 'Google Classroom のクラスを読み込んでいます…',
     'gui.classroom.googleImport.noCourses':
-        'Google Classroom に、先生として入っているクラスがありません。Google Classroom でクラスを作ってから、［もう一度つなぐ］を押してください。自分でクラスを作成することもできます。',
+        'Google Classroom に、先生として入っているクラスがありません。ほかの Google アカウントを選ぶときや、Google Classroom でクラスを作ったあとは、［もう一度つなぐ］を押してください。自分でクラスを作成することもできます。',
     'gui.classroom.googleImport.notConnected':
         'まだ Google Classroom とつながっていません。［もう一度つなぐ］を押してください。',
     'gui.classroom.googleImport.reconnect': 'もう一度つなぐ',

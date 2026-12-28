@@ -8,6 +8,7 @@ import * as auth from '../../../src/lib/google-classroom-auth.js';
 jest.mock('../../../src/lib/google-classroom-auth.js', () => ({
     requestClassroomAccessToken: jest.fn(),
     clearClassroomAccessToken: jest.fn(),
+    chooseClassroomAccountNextTime: jest.fn(),
     getCachedClassroomAccessToken: jest.fn(() => null),
 }));
 
@@ -152,6 +153,7 @@ describe('useGoogleClassroom reading the classes to import (EPIC #5413 P10)', ()
     beforeEach(() => {
         auth.requestClassroomAccessToken.mockResolvedValue('google');
         auth.clearClassroomAccessToken.mockClear();
+        auth.chooseClassroomAccountNextTime.mockClear();
         list = jest.spyOn(classroomAPI, 'listGoogleCourses');
     });
     afterEach(() => list.mockRestore());
@@ -164,6 +166,33 @@ describe('useGoogleClassroom reading the classes to import (EPIC #5413 P10)', ()
         expect(result.current.googleCoursesStatus).toBe('loaded');
         expect(result.current.googleCourses).toEqual([{ courseId: 'c1' }]);
         expect(loadGroups).toHaveBeenCalled();
+        // The permission is kept: Google is not asked again.
+        expect(auth.chooseClassroomAccountNextTime).not.toHaveBeenCalled();
+    });
+
+    test('no class at all: the next connection lets the teacher choose another account (#5444)', async () => {
+        list.mockResolvedValueOnce({ courses: [] });
+        list.mockResolvedValueOnce({ courses: [{ courseId: 'c1' }] });
+        const { result, showError } = renderGoogle();
+        await load(result);
+        expect(result.current.googleCoursesStatus).toBe('loaded');
+        expect(showError).not.toHaveBeenCalled();
+        expect(auth.chooseClassroomAccountNextTime).toHaveBeenCalledTimes(1);
+        await load(result);
+        expect(result.current.googleCourses).toEqual([{ courseId: 'c1' }]);
+        expect(auth.chooseClassroomAccountNextTime).toHaveBeenCalledTimes(1);
+    });
+
+    test('no class at all: the forgotten permission is not used to check the linked class (#5444)', async () => {
+        list.mockResolvedValueOnce({ courses: [] });
+        const access = jest.spyOn(classroomAPI, 'getGoogleCourseAccess').mockResolvedValue({ status: 'teacher' });
+        const { result } = renderGoogle();
+        await load(result);
+        await act(async () => {
+            await result.current.handleCheckGoogleCourseAccess({ groupId: 'g', googleClassroomCourseId: 'c' });
+        });
+        expect(access).not.toHaveBeenCalled();
+        access.mockRestore();
     });
 
     test.each([
@@ -191,6 +220,18 @@ describe('useGoogleClassroom reading the classes to import (EPIC #5413 P10)', ()
         expect(showError.mock.calls[0][0]).not.toContain('post');
         expect(auth.clearClassroomAccessToken).toHaveBeenCalledTimes(cleared ? 1 : 0);
         expect(handleTeacher401).not.toHaveBeenCalled();
+    });
+
+    // Every item was allowed, and Google still refused: this account may not use Google Classroom (#5444).
+    test.each([
+        ['refused by Google', { status: 403, body: { reason: 'googlePermissionDenied' } }, 1],
+        ['the permission ran out', { status: 401, body: { reason: 'googleTokenExpired' } }, 0],
+        ['a box was left unchecked', { googleReason: 'googlePermissionDenied' }, 0],
+    ])('%s: whether the next connection lets the teacher choose another account', async (_label, fields, times) => {
+        list.mockRejectedValue(Object.assign(new Error('raw'), fields));
+        const { result } = renderGoogle();
+        await load(result);
+        expect(auth.chooseClassroomAccountNextTime).toHaveBeenCalledTimes(times);
     });
 
     test('closing the Google window is a failure without an error', async () => {
