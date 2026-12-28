@@ -919,7 +919,8 @@ describe('TeacherClassDetail — lesson progress (#1602)', () => {
             },
         ],
     };
-    const members = [{ memberId: 'seat-01', displayName: 'あ', lastActiveAt: recent }];
+    // Now, not a minute ago: right after midnight (Japan) a minute ago is yesterday, and the seat would be empty.
+    const members = [{ memberId: 'seat-01', displayName: 'あ', lastActiveAt: new Date().toISOString() }];
 
     test('the［⛶ 映す］screen of a lesson before its progress arrives: lesson legend, seats loading (FYI3)', () => {
         renderDetail({ members, assignmentEditor: { savedLesson: lessonProgress.lesson, editorPages: [] } });

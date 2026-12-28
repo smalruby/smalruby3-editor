@@ -35,6 +35,8 @@ const browser = await chromium.launch({ headless: process.env.HEADLESS !== 'fals
 const ctx = await browser.newContext({ viewport: VIEWPORT, locale: 'ja-JP' });
 const page = await ctx.newPage();
 page.on('pageerror', (e) => console.log('[pageerror]', e.message));
+// ここに用意の無い口は空で答える（stg を向いた dev server では、にせのトークンが 401 になってログアウトするため）。
+await page.route((url) => /classroom/.test(url.host), (r) => r.fulfill({ json: {} }));
 await page.route('**/notifications', (r) => r.fulfill({ json: { notifications: [], unreadCount: 0 } }));
 await page.route('**/kick-requests/pending', (r) => r.fulfill({ json: { requests: [] } }));
 await page.route('**/classroom-groups', (r) =>
