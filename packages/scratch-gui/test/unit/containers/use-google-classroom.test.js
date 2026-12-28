@@ -222,6 +222,18 @@ describe('useGoogleClassroom reading the classes to import (EPIC #5413 P10)', ()
         expect(handleTeacher401).not.toHaveBeenCalled();
     });
 
+    // Every item was allowed, and Google still refused: this account may not use Google Classroom (#5444).
+    test.each([
+        ['refused by Google', { status: 403, body: { reason: 'googlePermissionDenied' } }, 1],
+        ['the permission ran out', { status: 401, body: { reason: 'googleTokenExpired' } }, 0],
+        ['a box was left unchecked', { googleReason: 'googlePermissionDenied' }, 0],
+    ])('%s: whether the next connection lets the teacher choose another account', async (_label, fields, times) => {
+        list.mockRejectedValue(Object.assign(new Error('raw'), fields));
+        const { result } = renderGoogle();
+        await load(result);
+        expect(auth.chooseClassroomAccountNextTime).toHaveBeenCalledTimes(times);
+    });
+
     test('closing the Google window is a failure without an error', async () => {
         auth.requestClassroomAccessToken.mockRejectedValueOnce(
             Object.assign(new Error('closed'), { googleAuthError: 'popup_closed' }),

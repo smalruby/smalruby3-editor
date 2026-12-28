@@ -346,6 +346,10 @@ const SCENES = {
             const shown = await t.text('classroom-phase-teacher-google-courses');
             t.check(`P10 ${scenario}「${words}」`, shown.includes(words), shown);
             if (scenario === 'denied') await t.shot('0391-teacher-google-courses-denied.png');
+            // Google に断られたアカウントで黙って進まないように、次は選び直せる。時間切れのあとは、いつもの形（#5444）。
+            const asked = (await t.google.prompts()).join(',');
+            if (scenario === 'expired') t.check('P10 断られたあとは、アカウントを選ぶ窓が出る', asked === ',select_account', asked);
+            if (scenario === 'unchecked') t.check('P10 時間切れのあとは、アカウントを選ばせない', asked === ',select_account,,consent', asked);
         }
         await t.page.unroute(/\/google-courses$/, lose);
         await t.click('classroom-google-reconnect');

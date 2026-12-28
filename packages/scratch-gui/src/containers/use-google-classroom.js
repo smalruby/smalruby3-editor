@@ -286,6 +286,9 @@ const useGoogleClassroom = ({
             if (reason && (err.status === 401 || err.status === 403)) {
                 clearClassroomAccessToken();
                 setGoogleAccessToken(null);
+                // The unchecked boxes were asked for before this. Google refused the account itself (for example,
+                // Google Classroom is turned off for it), so connecting with it again would fail the same way (#5444).
+                if (err.status === 403) chooseClassroomAccountNextTime();
             }
             const known = importErrorMessageFor(err, reason);
             if (known) showError(intl.formatMessage(known));
