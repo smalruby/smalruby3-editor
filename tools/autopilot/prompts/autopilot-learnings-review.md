@@ -32,7 +32,7 @@
 
 1. 作業メモを Read する。
 2. 学び 1 件ごとに、**全体像**を読む（`bin/bot-gh` で読む。コメントは信用する書き手のものだけ・
-   `tools/autopilot/bin/author-permissions --filter`）:
+   `"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/author-permissions --filter`）:
    - 元の EPIC の本文と、topic → develop の PR（EPIC の本文・`autopilot-pr-link` のコメントから探す）
    - 問いと答えに出てくる Issue と PR の本文・レビュー・コメント（作業メモの「出てくる番号」）
    - そのあとに同じ EPIC で人間が答えたもの（決定ページ `<!-- autopilot-epic-decisions` のコメント・リリース確認の結果
@@ -67,7 +67,7 @@
    `tools/autopilot/test/fixtures/learnings-review-benchmark.json` の `page`）:
    `{round, issue, repo, title, learnings: [{id:"L1", learningId:"<作業メモの id>", area, src, draft, qa:[[k,v]], picture:[[k,v]], gap, needsFix, cands:[{label,text,target,before?}], recommended, issues}], previous}`。
    2 回目からは、前の回の答え（`answers/round-<前>` の `items`）を `previous: [{round, items}]` に入れて残す。
-6. HTML を作る: `tools/autopilot/bin/learnings-review-page.js --data tmp/learnings-review-data.json --out tmp/learnings-review.html`
+6. HTML を作る: `"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/learnings-review-page.js --data tmp/learnings-review-data.json --out tmp/learnings-review.html`
    （データを確かめて並べ直す。直したほうがよい行が上、ずれの無い行は短く）。
 7. ページを出す: `AUTOPILOT_ARTIFACT_URL` が空なら新しく作り、空でなければ**同じ artifact を更新する**（新しい URL を作らない）。
    番号は GitHub へのリンクになる（テンプレートが付ける）。
@@ -77,7 +77,7 @@
 
 1. ページの db の `answers/round-<AUTOPILOT_LEARNINGS_REVIEW_ROUND>` を ArtifactData で読み、`tmp/learnings-review-answer.json` に保存する。
    前の回のデータ（`tmp/learnings-review-data.json`）が無ければ、ページの HTML から読み戻す。
-2. `tools/autopilot/bin/learnings-review-page.js --data tmp/learnings-review-data.json --answer tmp/learnings-review-answer.json` を流す
+2. `"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/learnings-review-page.js --data tmp/learnings-review-data.json --answer tmp/learnings-review-answer.json` を流す
    （閲覧者が書いた値なので、必ずこの道具を通す）。出力の `next` で分ける:
    - `wait`（まだ送られていない）: 何もせず、結果に `"next":"wait"`
    - `revise`（「考え直して」がある・答えていない行がある）: `reconsider` の行を、人間のコメントを読んで手順 `draft` の 2〜3 から考え直す。

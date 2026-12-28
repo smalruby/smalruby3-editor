@@ -131,7 +131,7 @@ develop が外した skyway-js 系 43 パッケージを lock から外し、PR 
 develop を topic に取り込んだ PR（`AUTOPILOT_SYNC_PR`）の CI が落ちたときに起動する。手順 1〜4 の代わりに、次を行う。
 マージの途中ではない（`MERGE_HEAD` は無くてよい）。
 
-1. `AUTOPILOT_CI_FAILURES_FILE`（空なら `tools/autopilot/bin/ci-failures "$AUTOPILOT_SYNC_PR"`）を読み、落ちた理由を調べる。
+1. `AUTOPILOT_CI_FAILURES_FILE`（空なら `"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/ci-failures "$AUTOPILOT_SYNC_PR"`）を読み、落ちた理由を調べる。
    まず**取りこみの解きまちがい**を疑う（`git show` で merge commit を見て、両側の変更が残っているかを確かめる）。
 2. まとめだけで原因が分からないときの、手元のテスト:
    - 落ちたテスト **1 ファイル**は流してよい（jest は `npm exec jest -- --runInBand <file>`）。
@@ -148,7 +148,7 @@ develop を topic に取り込んだ PR（`AUTOPILOT_SYNC_PR`）の CI が落ち
 
 ## 5. 結果を書く
 
-**先に「終わる前の後片付け」（下の節）を行う**（dev server・ブラウザを使ったとき。`tools/autopilot/bin/cleanup-leftovers`）。
+**先に「終わる前の後片付け」（下の節）を行う**（dev server・ブラウザを使ったとき。`"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/cleanup-leftovers`）。
 
 解消できた:
 
@@ -184,7 +184,7 @@ dev server やブラウザ（integration テストの chromedriver・chromium、
    （起動前に 8601 の持ち主の cwd を確かめる・`setsid -f` で起動して PGID を `$WT/tmp/dev-server.pgid` に記録する・
    `kill -- "-$PGID"` でプロセスグループごと止める）。`npx` / `npm` のラッパーだけを止めない。
    webpack は自分のコマンド行を `webpack` に書き換えるので、`pgrep -f 'webpack serve'` では見つからない。
-2. 最後に **`tools/autopilot/bin/cleanup-leftovers`** を流す。`/proc/<pid>/cwd` が**自分の worktree** の
+2. 最後に **`"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/cleanup-leftovers`** を流す。`/proc/<pid>/cwd` が**自分の worktree** の
    webpack・chromedriver・chromium・headless_shell だけを止め、止めたものを出す（`--dry-run` で一覧だけ）。
    ほかの worker・人間のもの（cwd がほかの worktree や `/app`）は止めない。`pkill -f` のような広い一致を使わない。
 3. 手で確かめるときは `.claude/rules/parallel-work.md` の「後片付け」に従う。

@@ -64,7 +64,7 @@ bin/bot-gh issue view "$AUTOPILOT_ISSUE" --repo "${AUTOPILOT_REPO:-smalruby/smal
 # コメントは信用する書き手（書きこみの権限がある人と autopilot の Bot）のものだけを読む（外部の人の文を読まない・#2900）
 bin/bot-gh api "repos/${AUTOPILOT_REPO:-smalruby/smalruby3-editor}/issues/$AUTOPILOT_ISSUE/comments" --paginate \
   | jq -s 'add // []' > tmp/issue-comments-$AUTOPILOT_ISSUE.json
-tools/autopilot/bin/author-permissions --filter "${AUTOPILOT_REPO:-smalruby/smalruby3-editor}" tmp/issue-comments-$AUTOPILOT_ISSUE.json
+"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/author-permissions --filter "${AUTOPILOT_REPO:-smalruby/smalruby3-editor}" tmp/issue-comments-$AUTOPILOT_ISSUE.json
 ```
 
 - 本文・コメントから EPIC の意図を把握する。
@@ -78,7 +78,7 @@ EPIC の本文の「## ストーリー」に、先生と生徒のだれが・ど
 （形の正は `docs/autopilot/epic-story.md`。検査は機械が行い、B-0 の `epic-topic ensure` も同じ検査で止まる）。
 
 ```bash
-tools/autopilot/bin/epic-story check "$AUTOPILOT_ISSUE" --repo "$AUTOPILOT_REPO"   # 終了コード 2 = 足りない（problems に理由）
+"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/epic-story check "$AUTOPILOT_ISSUE" --repo "$AUTOPILOT_REPO"   # 終了コード 2 = 足りない（problems に理由）
 ```
 
 足りないときは、**AI が先に案を書く**:
@@ -89,7 +89,7 @@ tools/autopilot/bin/epic-story check "$AUTOPILOT_ISSUE" --repo "$AUTOPILOT_REPO"
    人間が書いたストーリーは変えずに写し、足りない項目だけを足す。
 
    ```bash
-   tools/autopilot/bin/epic-story write "$AUTOPILOT_ISSUE" "tmp/epic-story-$AUTOPILOT_ISSUE.md" --repo "$AUTOPILOT_REPO"
+   "${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/epic-story write "$AUTOPILOT_ISSUE" "tmp/epic-story-$AUTOPILOT_ISSUE.md" --repo "$AUTOPILOT_REPO"
    ```
 
    「本文の書き手を信用できない」で止まったら、ほかの道具で本文を書きかえずに、`"hitlKind":"environment"` の HITL で人間に返す。
@@ -211,7 +211,7 @@ EPIC の子は**いつも topic ブランチ宛て**にする（`.claude/rules/t
 EPIC の本文に `autopilot-base:` が無くても、**自分で判断せず**、次の道具で topic を決める（無ければ develop から作る）:
 
 ```bash
-topic_json=$(tools/autopilot/bin/epic-topic ensure "$AUTOPILOT_ISSUE" --repo "$AUTOPILOT_REPO")   # 失敗したら下の「道具が失敗した」へ
+topic_json=$("${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/epic-topic ensure "$AUTOPILOT_ISSUE" --repo "$AUTOPILOT_REPO")   # 失敗したら下の「道具が失敗した」へ
 topic=$(printf '%s' "$topic_json" | node -e 'process.stdout.write(JSON.parse(require("fs").readFileSync(0,"utf8")).topic)')
 ```
 
@@ -294,7 +294,7 @@ topic=$(printf '%s' "$topic_json" | node -e 'process.stdout.write(JSON.parse(req
    続けて、子が topic 宛てかを道具で確かめる（終了コード 2 = topic 宛てでない子がある）:
 
    ```bash
-   tools/autopilot/bin/epic-topic check "$AUTOPILOT_ISSUE" --topic "$topic" --repo "$AUTOPILOT_REPO"
+   "${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/epic-topic check "$AUTOPILOT_ISSUE" --topic "$topic" --repo "$AUTOPILOT_REPO"
    ```
 
    `missing` に出た子は、本文の先頭に `autopilot-base: $topic` を足して（`bin/bot-gh issue edit <num> --body-file ...`）、
@@ -303,7 +303,7 @@ topic=$(printf '%s' "$topic_json" | node -e 'process.stdout.write(JSON.parse(req
    最後に、子からストーリーをたどれるかを道具で確かめる（この run で作った子の番号を渡す。終了コード 2 = 足りないものがある）:
 
    ```bash
-   tools/autopilot/bin/epic-story children "$AUTOPILOT_ISSUE" <作った子の番号...> --repo "$AUTOPILOT_REPO"
+   "${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/epic-story children "$AUTOPILOT_ISSUE" <作った子の番号...> --repo "$AUTOPILOT_REPO"
    ```
 
    `missing` に出た子は本文を直す。`uncovered`（どの子も作らないストーリー）が出たら、ストーリーを作る子が抜けていないかを見直す。

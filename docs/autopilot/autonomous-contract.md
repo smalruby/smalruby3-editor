@@ -478,6 +478,7 @@ PR の base が `topic/...` の Issue（EPIC の sub-issue）では、daemon が
 | `AUTOPILOT_PHASE` | 実行フェーズ名 |
 | `AUTOPILOT_RESULT_FILE` | 結果 JSON の書き込み先パス |
 | （起動メッセージのプロンプトパス） | daemon 経由の run は**起動時スナップショット**の絶対パスのプロンプトを Read する（checkout のブランチ切り替えに非依存）。worker の model/effort/追加ディレクトリは `tools/autopilot/src/settings.js` 参照 |
+| `AUTOPILOT_TOOLS` | daemon が動いている checkout の `tools/autopilot` の絶対パス（どのフェーズにも入る）。プロンプトは道具（`bin/`・`src/`）を worktree からではなくここから呼ぶ。worktree が develop を取りこんでいない topic でも、プロンプトと道具の版がそろう。無ければ worktree の `tools/autopilot` |
 | `AUTOPILOT_PROJECT` | Project 番号（参照のみ。書き込みは daemon） |
 | `AUTOPILOT_REPO` | `smalruby/smalruby3-editor` |
 | `AUTOPILOT_BASE_BRANCH` | PR 先・worktree 分岐元のベースブランチ（既定 `develop`）。Issue 本文の `autopilot-base:` ディレクティブや「ベースブランチ」宣言があれば daemon が渡す（EPIC サブ Issue を親 epic ブランチに積む用）。implement は `bin/bot-gh pr create --base` にこれを使う |

@@ -51,7 +51,7 @@ round 1 は主に機能性、round 2 からはペルソナの目で、前の観�
 - 人間の回に載せるのは、**相談するもの・AI では確かめられないもの・最後の通しの確認**の 3 つだけにする。
 
 **AI の回からのやり直し（#3944）**: 人間かセッションの AI が、人間の回に入った EPIC を「AI の回からやり直す」と指示すると
-（モニターの行の ⋯「🔁 AI の回からやり直す」・`tools/autopilot/bin/release-ai-redo <EPIC>`）、daemon がトラッカーに Bot の目印
+（モニターの行の ⋯「🔁 AI の回からやり直す」・`"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/release-ai-redo <EPIC>`）、daemon がトラッカーに Bot の目印
 `<!-- autopilot-release-ai-redo from=N -->` を書いて 🙋 を外す。round N から、上の決まりの AI の回をもう一度行う
 （NG が 0 になるまで・上限は N から数えて `AI_RELEASE_MAX_ROUNDS` 回。`aiReleaseStartRound` / `aiReleaseEndRound` は目印より後の結果だけを見る）。
 **AI の回かどうかは、いつも `isAiReleaseRound(round, view.aiEndRound, view.aiStartRound)` で決める**（`view = releaseCheckView(comments)`。
@@ -118,7 +118,7 @@ soft-limit を過ぎると runner が「⏰ 残り約8分 …」の信号を 1 �
 区切りで止まるときは（形の正は `docs/autopilot/autonomous-contract.md` §2.5。implement・address-review と同じ）:
 
 1. 書きかけのコメント・sub-issue があれば、書き終えるか、書かずに「残タスク」へ回す（半分だけ書いたものを残さない）。
-   起動したブラウザ・dev server を止める（`tools/autopilot/bin/cleanup-leftovers`。dev server は `autopilot-verify.md` の「dev server の起動と停止」の形で止める）。
+   起動したブラウザ・dev server を止める（`"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/cleanup-leftovers`。dev server は `autopilot-verify.md` の「dev server の起動と停止」の形で止める）。
 2. `tmp/autopilot-continuation-$AUTOPILOT_ISSUE.md` を次の形で書く（既にあれば `iteration` を前回 +1 にする）。
    このフェーズはコミットしない（`tmp/` は git の外。worktree に残り、次の run と daemon が読む）。
 
@@ -181,11 +181,11 @@ bin/bot-gh api "repos/$REPO/pulls/$PR/reviews" --paginate | jq -s 'add // []' > 
 bin/bot-gh api "repos/$REPO/pulls/$PR/comments" --paginate | jq -s 'add // []' > tmp/release-check-pr-review-comments-$N.json
 bin/bot-gh api "repos/$REPO/issues/$PR/comments" --paginate | jq -s 'add // []' > tmp/release-check-pr-comments-$N.json
 # 書いた人のリポジトリの権限（書きこみの権限がある人のものだけを直しにする・#2900）
-tools/autopilot/bin/author-permissions "$REPO" tmp/release-check-pr-reviews-$N.json \
+"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/author-permissions "$REPO" tmp/release-check-pr-reviews-$N.json \
   tmp/release-check-pr-review-comments-$N.json tmp/release-check-pr-comments-$N.json > tmp/release-check-permissions-$N.json
 node -e '
 const fs = require("fs");
-const rc = require("./tools/autopilot/src/release-check");
+const rc = require((process.env.AUTOPILOT_TOOLS || "./tools/autopilot") + "/src/release-check");
 const n = process.argv[1];
 const j = (f) => JSON.parse(fs.readFileSync(`tmp/release-check-${f}-${n}.json`, "utf8"));
 const comments = j("comments");
@@ -199,9 +199,9 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
 
 ### 0.4 EPIC のストーリーを確かめる（無ければ書き足す）
 
-`tools/autopilot/bin/epic-story check "$N" --repo "$REPO"` を流す。終了コード 2（足りない）なら、前からある EPIC なので、
+`"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/epic-story check "$N" --repo "$REPO"` を流す。終了コード 2（足りない）なら、前からある EPIC なので、
 この段で AI がストーリーを書き足す: `docs/personas/README.md` と EPIC の本文・子・docs を読み、`docs/autopilot/epic-story.md` の形で
-節をファイルに書いて `tools/autopilot/bin/epic-story write "$N" <ファイル> --repo "$REPO"` で本文に入れる（人間に聞かない）。
+節をファイルに書いて `"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/epic-story write "$N" <ファイル> --repo "$REPO"` で本文に入れる（人間に聞かない）。
 前からある子の本文は直さない。
 
 ### 0.5 確認ページで送られた答えを読む（`AUTOPILOT_ARTIFACT_URL` が空でないとき）
@@ -228,7 +228,7 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
    ```bash
    node -e '
    const fs = require("fs");
-   const rc = require("./tools/autopilot/src/release-check");
+   const rc = require((process.env.AUTOPILOT_TOOLS || "./tools/autopilot") + "/src/release-check");
    const n = process.argv[1];
    const comments = JSON.parse(fs.readFileSync(`tmp/release-check-comments-${n}.json`, "utf8"));
    const pr = JSON.parse(fs.readFileSync(`tmp/release-check-pr-feedback-${n}.json`, "utf8"));
@@ -277,7 +277,7 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
    プレビューが作られない）:
 
    ```bash
-   tools/autopilot/bin/preview-status --pr "$PR" --repo "$REPO"
+   "${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/preview-status --pr "$PR" --repo "$REPO"
    # → {"ready":true|false,"state":"conflict|no-ci|building|failed|missing|ready","text":"...","line":"...","url":"..."}
    ```
 
@@ -309,7 +309,7 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
      **上限に届いて終わったとき**は、残っている NG を観点のコメントの冒頭に書く:
 
      ```bash
-     node -e 'const fs = require("fs"); const rc = require("./tools/autopilot/src/release-check");
+     node -e 'const fs = require("fs"); const rc = require((process.env.AUTOPILOT_TOOLS || "./tools/autopilot") + "/src/release-check");
      const c = JSON.parse(fs.readFileSync(`tmp/release-check-comments-${process.argv[1]}.json`, "utf8"));
      console.log(JSON.stringify(rc.aiReleaseSummary(c)));' "$N"
      # → {"endRound":4,"reachedLimit":true,"remainingNg":[{"id":"R2","note":"..."}]}
@@ -322,7 +322,7 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
      （`choice`・`alternative`・`note`）で決まったことも読む:
 
      ```bash
-     node -e 'const fs = require("fs"); const rc = require("./tools/autopilot/src/release-check");
+     node -e 'const fs = require("fs"); const rc = require((process.env.AUTOPILOT_TOOLS || "./tools/autopilot") + "/src/release-check");
      const c = JSON.parse(fs.readFileSync(`tmp/release-check-comments-${process.argv[1]}.json`, "utf8"));
      console.log(JSON.stringify(rc.previousHumanAnswers(c, Number(process.argv[2])), null, 2));' "$N" "<いまの round>"
      # → {"rounds":[5],"lastRound":5,"points":[{"round":5,"id":"R4","title":"…","verdict":"ok","note":"…","resolved":true}],
@@ -364,7 +364,7 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
 3.6 **見送った指摘・後続へ出したものを観点にしない**（人間の決め・2026-12-28・#5391）: レビューで見送った FYI、後続の EPIC へ出したもの、
    合意のとおりで直すものが無かった指摘は、確認ページの「記録（人間の判断は要りません）」に閉じて残るだけにする。観点・決定待ち・
    `followUps` の `mode:"ask"` で人間に聞き直さない。AI の回で見つけた直しも、決め方の約束（`docs/autopilot/decision-promises.md`）で決める:
-   受け入れ基準に行を足さずに直せるものは直しの sub-issue、足さないと直せないものは後続の EPIC（Issue を作って `tools/autopilot/bin/epic-followup add <EPIC> <Issue> --next`。結果の
+   受け入れ基準に行を足さずに直せるものは直しの sub-issue、足さないと直せないものは後続の EPIC（Issue を作って `"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/epic-followup add <EPIC> <Issue> --next`。結果の
    `followUps` に EPIC を `mode:"epic"`、子を `mode:"deferred"`（Icebox・🙋 なし。合意の前に実装を始めないため）で入れる）。
 3.7 **全体を通して見る**（AI の回で必ず行う）: 観点の OK / NG の前に次の 2 つを行い、見つけたものは上の決め方で直す。
    - EPIC の本文のストーリーと受け入れ基準だけを読み、**1 行ごとに、それを破る手順を探して**動かす（承認のほかの道・開き直し・2 台・
@@ -401,7 +401,7 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
      行は手で書かずに `personaQuestionLines` で作り、`- 出どころ:` の下に置く:
 
      ```bash
-     node -e 'const rc = require("./tools/autopilot/src/release-check");
+     node -e 'const rc = require((process.env.AUTOPILOT_TOOLS || "./tools/autopilot") + "/src/release-check");
      const r = rc.personaQuestionLines(process.argv.slice(1)); if (!r.ok) { console.error(r.error); process.exit(1); }
      console.log(r.lines.join("\n"));' understand-teacher safety-student
      # → - 問い（先生・操作性・分かる）: 説明を読まずに、…
@@ -471,7 +471,7 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
      - テンプレートは artifact の決まり（タイトル・色のトークン・ダークモード・スマホの幅）を満たしてある。Artifact ツールが
        design / capabilities の skill を読むよう求めたら従ってよいが、**テンプレートの形は変えない**。
      - 本文（`lead`・観点・決定待ち）の Issue / PR の番号は `#N`・`PR #N` の形で書く。テンプレートが GitHub へのリンクにする（#4485）。
-       テンプレートの外で HTML を書く（モックアップなど）ときは、出す前に `tools/autopilot/bin/linkify-issue-refs <page.html>` を通す
+       テンプレートの外で HTML を書く（モックアップなど）ときは、出す前に `"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/linkify-issue-refs <page.html>` を通す
        （人間が番号を調べ直さなくて済むように、ページの中の番号はいつもリンクにする）。
      - 初めて作ったときは、ArtifactData の `list`（`collection: "answers"`）を 1 回流して保存先が読めることを確かめる（空でよい）。
    - 観点のコメントの `**確認ページ**:` の行に URL を入れる（初回は publish のあとで PATCH する）。
@@ -497,7 +497,7 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
 
 1. **観点が古くないかを見る**: 観点のコメントを書いた（直した）あとに EPIC の子が足されていたら（PR のレビューだけを受けた直しが済んで
    戻ってきた）、先に **1. 観点をまとめる**で同じ round の観点を書き直し（PATCH）、それを確かめる。
-2. **プレビューを確かめる**: `tools/autopilot/bin/preview-status --pr "$PR" --repo "$REPO"` が `ready:true` になるまで、この run の中で
+2. **プレビューを確かめる**: `"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/preview-status --pr "$PR" --repo "$REPO"` が `ready:true` になるまで、この run の中で
    待つ（60 秒ごとに見て、20 分まで。`state` が `building` / `missing` のときだけ待つ）。`conflict` / `failed` / `no-ci` のときと、
    20 分待ってもできないときは、確かめずに 🙋 で人間に返す
    （`{"signal":"hitl","hitlKind":"environment","reason":"プレビューが無い（<text>）","nextAiStatus":"Release Check"}`。
@@ -506,8 +506,8 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
    先へ進むのかが分からない）。最後に見た `preview-status` の出力をファイルにして渡す:
 
    ```bash
-   tools/autopilot/bin/preview-status --pr "$PR" --repo "$REPO" > tmp/preview-status-$N.json
-   tools/autopilot/bin/release-verify-blocked --issue "$N" --round <この観点の round の番号> --preview tmp/preview-status-$N.json \
+   "${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/preview-status --pr "$PR" --repo "$REPO" > tmp/preview-status-$N.json
+   "${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/release-verify-blocked --issue "$N" --round <この観点の round の番号> --preview tmp/preview-status-$N.json \
      --pr "$PR" --repo "$REPO" [--waited-minutes 20]
    ```
 
@@ -527,7 +527,7 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
      ファイルが無い・`round` がこの round と違う・`status` が `"submitted"` なら、
      `{"schema":1,"round":<この round>,"status":"draft","results":[],"decisions":[],"comment":""}` で作り直す（前の round の結果に足さない）。
    - 道具は **headless の Playwright だけ**（Playwright MCP・ホストの Chrome は使わない）。1 つの画面なら
-     `tools/autopilot/bin/pw-check`、操作が続くなら `tmp/release-check-verify-$N.js` に Playwright のスクリプトを書いて `node` で流す
+     `"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/pw-check`、操作が続くなら `tmp/release-check-verify-$N.js` に Playwright のスクリプトを書いて `node` で流す
      （`require('playwright')` は monorepo の node_modules から解ける。1 つのブラウザで通し、終わったら閉じる）。
    - 「コンピューターに保存 / から読み込む」は、Chrome のファイルの画面（`showSaveFilePicker` / `showOpenFilePicker`）を
      使うことがある。headless の Playwright は `navigator.webdriver` が true なのでダウンロードとファイルの選択の道になるが、
@@ -575,7 +575,7 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
    （後回しの候補 `plan.later` の `made` を知るため・#3905）。探すだけなら作らない:
 
    ```bash
-   FU=$(tools/autopilot/bin/epic-followup find "$N" --repo "$REPO" | jq -r '.followUpEpic // empty')
+   FU=$("${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/epic-followup find "$N" --repo "$REPO" | jq -r '.followUpEpic // empty')
    if [ -n "$FU" ]; then
      bin/bot-gh api "repos/$REPO/issues/$FU/sub_issues" --paginate | jq -s 'add // []' > tmp/release-check-fu-subs-$N.json
    else
@@ -594,7 +594,7 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
    git ls-remote --heads origin 'topic/*' | awk '{print $2}' > tmp/release-check-topics-$N.txt
    TOPIC_PLAN=$(node -e '
    const fs = require("fs");
-   const rc = require("./tools/autopilot/src/release-check");
+   const rc = require((process.env.AUTOPILOT_TOOLS || "./tools/autopilot") + "/src/release-check");
    const n = process.argv[1];
    const subs = JSON.parse(fs.readFileSync(`tmp/release-check-subs-${n}.json`, "utf8"));
    const title = JSON.parse(process.argv[2]).title;
@@ -648,7 +648,7 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
      ```bash
      url=$(bin/bot-gh issue create --repo "$REPO" --title "<題>" --body-file <本文のファイル> --label "🤖 autopilot")
      num=$(basename "$url")
-     FU_OUT=$(tools/autopilot/bin/epic-followup add "$N" "$num" --repo "$REPO")
+     FU_OUT=$("${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/epic-followup add "$N" "$num" --repo "$REPO")
      echo "$FU_OUT"   # {"epic":N,"followUpEpic":M,"created":...,"topic":"topic/...","added":[...]}
      ```
 
@@ -684,7 +684,7 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
      理由が無くても下書きとしてためる（理由はあれば `--reason` に入れる。きれいにするのは学びの見直し・#4488）:
 
    ```bash
-   tools/autopilot/bin/autopilot-learn --root "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")" \
+   "${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/autopilot-learn --root "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")" \
      --kind persona --areas <分野> --text "<人間は〜と見た（AI は〜と見た）>" --draft \
      --origin release-check --ref "#$N/r<round>/<コメントの id>" \
      --epic "$N" --question "<観点か PR のコメントの要約>" --recommendation "<AI の見立て>" --answer "<人間の答え>"
