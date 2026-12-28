@@ -4029,8 +4029,38 @@ function assignReviewFindingIds(findings, start = {}) {
 }
 
 /**
+ * 指摘の扱い（worker が書く `handling` の頭の言葉）と、まとめコメントの行の頭に出す印。上から順に見て、はじめに合うものにする。
+ */
+const FINDING_FLAGS = [
+    { icon: '💬', label: '情報共有', re: /^見送り\s*[:：]?\s*情報共有(のみ)?/ },
+    { icon: '⏭️', label: '見送り', re: /^見送り/ },
+    { icon: '📤', label: '後続へ', re: /^後続へ/ },
+    { icon: '👌', label: '合意のとおり', re: /^合意のとおり/ },
+    { icon: '🙋', label: '人間の判断', re: /^人間の判断(に委ねる)?/ },
+    { icon: '✅', label: '修正済み', re: /^修正済み/ },
+];
+/** 扱いが書いていない・知らない書き方のもの。見落とさないよう目立つ印にする */
+const FINDING_FLAG_UNKNOWN = { icon: '⚠️', label: '要確認' };
+/** 扱いごとの数を出す順。人間が見たいものを先に、見なくてよい「修正済み」を最後にする */
+const FINDING_FLAG_ORDER = ['人間の判断', '要確認', '見送り', '情報共有', '後続へ', '合意のとおり', '修正済み'];
+
+/**
+ * 扱いの文を、印と残りの説明に分ける（純粋関数・内部用）。知らない書き方は「要確認」にして、文は全部残す。
+ * @param {string} handling
+ * @returns {{flag: {icon: string, label: string}, detail: string}}
+ */
+function splitFindingHandling(handling) {
+    const text = String(handling || '').trim();
+    const flag = FINDING_FLAGS.find(f => f.re.test(text));
+    if (!flag) return { flag: FINDING_FLAG_UNKNOWN, detail: text };
+    const detail = text.replace(flag.re, '').replace(/^\s*[:：]\s*/, '').replace(/^（([0-9a-f]{7,40})）/, '$1').trim();
+    return { flag, detail };
+}
+
+/**
  * 1 回のレビューの全指摘を 1 コメントにまとめた本文を作る（純粋関数・#1248）。
- * 先頭にマーカー、次の行に件数サマリ、以降に分類見出しごとの `- **[ID]** \`場所\` 内容 — 対応`。
+ * 先頭にマーカー、次の行に件数サマリ、扱いごとの数、以降に分類見出しごとの `- <印> <扱い> **[ID]** \`場所\` 内容 — 説明`。
+ * 扱いを行の頭に置くのは、人間が見送ったものだけを一目で拾えるようにするため。
  * @param {object} p
  * @param {number} p.round - {@link nextReviewFindingsRound} の値
  * @param {Array<{category: string, location?: string, text: string, handling?: string}>} p.findings
@@ -4038,21 +4068,28 @@ function assignReviewFindingIds(findings, start = {}) {
  * @returns {string}
  */
 function renderReviewFindingsComment({ round, findings, start }) {
-    const assigned = assignReviewFindingIds(findings, start);
+    const assigned = assignReviewFindingIds(findings, start).map(f => ({ ...f, ...splitFindingHandling(f.handling) }));
     const counts = { Must: 0, Question: 0, FYI: 0 };
     for (const f of assigned) counts[f.category] += 1;
     const lines = [
         reviewFindingsMarker(round),
         `🤖 敵対的レビュー（round ${round}）: ${renderReviewFindingsSummary(counts)}`,
     ];
+    const tally = FINDING_FLAG_ORDER.map((label) => {
+        const group = assigned.filter(f => f.flag.label === label);
+        if (group.length === 0) return null;
+        const ids = label === '修正済み' ? '' : `（${group.map(f => f.id).join('・')}）`;
+        return `${group[0].flag.icon} ${label} ${group.length} 件${ids}`;
+    }).filter(Boolean);
+    if (tally.length > 0) lines.push('', tally.join(' / '));
     for (const category of REVIEW_FINDING_CATEGORIES) {
         const group = assigned.filter(f => f.category === category);
         if (group.length === 0) continue;
         lines.push('', `### ${category}`);
         for (const f of group) {
             const loc = f.location ? `\`${f.location}\` ` : '';
-            const handling = f.handling ? ` — ${f.handling}` : '';
-            lines.push(`- **[${f.id}]** ${loc}${f.text}${handling}`);
+            const detail = f.detail ? ` — ${f.detail}` : '';
+            lines.push(`- ${f.flag.icon} ${f.flag.label} **[${f.id}]** ${loc}${f.text}${detail}`);
         }
     }
     if (assigned.length > 0) {
@@ -4088,13 +4125,21 @@ function classifyFindingInstruction(clause) {
 const REF_CLAUSE_SPLIT_RE = /[,、。\n;!?]|\.(?=\s|$)/;
 /** 引用行（GitHub の Quote reply）。bot の指摘本文の「修正」等を人間の指示と取り違えないため除く */
 const REF_QUOTE_LINE_RE = /^\s*>/;
+/**
+ * まとめコメントの行の貼り付け（`- ✅ 修正済み **[M1]** …`。画面からの貼り付けでは `- ` や `**` が落ちる）。bot の文なので、
+ * 中の「修正」や別の ID を指示と読まず、ID だけを残して次の行の指示を当てる。印の無い行（人間が書いた `- [Q1] は直して`）には合わない。
+ */
+const REF_PASTED_LINE_RE = new RegExp(
+    `^\\s*(?:[-*・]\\s+)?\\S{1,4}\\s*(?:${FINDING_FLAG_ORDER.join('|')})\\s+\\*{0,2}\\[((?:M|Q|FYI)\\d+)\\].*$`,
+);
 /** ID を除くと何も残らない節（「Q1, Q2は直して」の `Q1`）。指示は次の節から引き継ぐ */
 const REF_ID_ONLY_RE = /^[\s・/&+]*$/;
 
 /**
  * 人間の短い返信（例: 「Q1はOK, FYI1は修正して」）から、ID ごとの指示を抜き出す（純粋関数・#1248）。
  * 句読点・カンマ・改行で節に分け、節内の ID すべてにその節の指示を当てる。ID だけの節
- * （「Q1, Q2は直して」の `Q1`）は次に指示のある節の指示を引き継ぐ。引用行（`>`）は無視する。
+ * （「Q1, Q2は直して」の `Q1`）は次に指示のある節の指示を引き継ぐ。引用行（`>`）は無視し、
+ * まとめコメントの行の貼り付けは ID だけとして読む。
  * 同じ ID が複数回出たら後勝ち（言い直しを尊重）。順序は初出順。
  * - 'ok': OK / そのままで / 修正しなくていい → その指摘は変更しない
  * - 'fix': 修正して / 直して → 修正する（FYI でも人間の明示指示を優先）
@@ -4112,6 +4157,7 @@ function parseFindingReferences(text) {
         .normalize('NFKC')
         .split('\n')
         .filter(line => !REF_QUOTE_LINE_RE.test(line))
+        .map(line => line.replace(REF_PASTED_LINE_RE, '$1'))
         .join('\n');
     let pending = [];
     for (const clause of unquoted.split(REF_CLAUSE_SPLIT_RE)) {

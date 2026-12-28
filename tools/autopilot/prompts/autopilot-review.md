@@ -225,6 +225,9 @@ console.log(learnedRuleFilesFor(files).join("\n"));
   `人間の判断に委ねる: <何を選んでほしいか>` も使う）。
   FYI は `修正済み（<sha>）` か `見送り: <理由>`（振る舞いが変わる / 設定値が増える / infra の変更が要る /
   情報共有のみで直すものが無い）
+  - **必ずこの言葉で始める。** `renderReviewFindingsComment` が頭の言葉を読み、行の頭の印（✅ 修正済み・⏭️ 見送り・💬 情報共有・📤 後続へ・
+    👌 合意のとおり・🙋 人間の判断）にする。ほかの書き方・書き忘れは「⚠️ 要確認」になる。印は自分で書かない。
+  - 一部だけ直したときは `修正済み` で始めず、残した所を `見送り:` か `後続へ:` で書く（人間は修正済みの行を読まないため）。
 
 ### 5. 分類ごとの対応方針で処理する
 
@@ -298,7 +301,8 @@ bin/bot-gh api --method POST "repos/$REPO/issues/$AUTOPILOT_ISSUE/sub_issues" -F
 
 - 先頭に冪等マーカー `<!-- autopilot-review-findings round=N -->`
 - 次の行に件数サマリ（`指摘 <N> 件（Must <a> / Question <b> / FYI <c>）`。**別のサマリコメントは出さない**）
-- Must → Question → FYI の見出しごとに `- **[M1]** \`file:line\` 内容 — 対応`
+- 扱いごとの数（`⏭️ 見送り 1 件（FYI2） / ✅ 修正済み 3 件`。修正済みのほかは ID も並ぶ）
+- Must → Question → FYI の見出しごとに `- ✅ 修正済み **[M1]** \`file:line\` 内容 — 説明`
 
 を作る。ID は分類ごとの連番（`M1` / `Q1` / `FYI1` …）で、**同じ PR の再レビュー（round 2 以降）は
 前回の続きから採番する**（`nextReviewFindingNumbers`。round 1 が Q2 までなら round 2 は Q3 から）。
