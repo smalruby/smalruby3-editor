@@ -503,11 +503,18 @@ describe.each([
         expect(item).toHaveFocus();
     });
 
-    test('［キャンセル］など、出したものが無くなるときの［採点を続ける］は、いままでどおり確認を閉じる', () => {
+    test('ヘッダーの「クラス管理」→［採点を続ける］で、押したところへフォーカスが戻る', () => {
         render(<GradingScreen />);
-        push(screen.getByTestId('classroom-breadcrumb-class-list'));
+        const crumb = screen.getByTestId('classroom-breadcrumb-class-list');
+        push(crumb);
+        expect(stay()).toHaveFocus();
         push(stay());
         expect(question()).toBeNull();
+        expect(crumb).toHaveFocus();
+    });
+
+    test('［ログアウト］のように、出したものが無くなるときの［採点を続ける］は、いままでどおり確認を閉じる', () => {
+        render(<GradingScreen />);
         push(avatar());
         push(screen.getByTestId('classroom-teacher-logout'));
         push(stay());
