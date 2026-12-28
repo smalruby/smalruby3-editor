@@ -2258,6 +2258,9 @@ function selectActionable(items, opts = {}) {
 const AUTOPILOT_LABEL = '🤖 autopilot';
 /** 人間の対応待ちを示すラベル（Project HITL=Yes を投影） */
 const HITL_LABEL = '🙋 HITL';
+/** 後続の EPIC へ出したものの種類。書いてある動きと違う根拠があるものだけが「既存の不具合」（docs/autopilot/decision-promises.md） */
+const EXISTING_BUG_LABEL = '🐞 既存の不具合';
+const SPEC_CHANGE_LABEL = '📐 仕様の変更';
 /**
  * 本人以外の人間レビューを必須にする PR に人間が付けるラベル。
  * 以前は worker が Bot 権限外パス（workflows 等）を個人トークンで push した PR に付けていたが、
@@ -6317,6 +6320,8 @@ module.exports = {
     renderHumanWaitsHtml,
     INFRA_LABEL,
     LATER_LABEL,
+    EXISTING_BUG_LABEL,
+    SPEC_CHANGE_LABEL,
     hasLaterLabel,
     laterLabelDiff,
     withLaterLabel,
