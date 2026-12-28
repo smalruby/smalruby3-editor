@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const df = require('../src/deferral');
 const ef = require('../src/epic-flow');
-const { followUpEnrollPlan, HITL_LABEL, EXISTING_BUG_LABEL, SPEC_CHANGE_LABEL } = require('../src/phases');
+const { followUpEnrollPlan, HITL_LABEL, EXISTING_BUG_LABEL, SPEC_CHANGE_LABEL, PRIVACY_LABEL } = require('../src/phases');
 const { validateResult } = require('../src/contract');
 
 const bot = { login: 'smalruby3-editor-bot[bot]', type: 'Bot' };
@@ -182,4 +182,20 @@ test('後続の Issue に、既存の不具合か仕様の変更かを付ける�
     assert.match(calls.created[0].body, /## 種類\n\n既存の不具合[\s\S]*本番でも起きる/);
     assert.match(calls.created[1].body, /## 種類\n\n仕様の変更/);
     assert.match(calls.posts[0].body, /A（既存の不具合） → #91\n- B（仕様の変更） → #92/);
+});
+
+test('個人情報に関わるものには、種類と別に印を付ける。理由が無ければ付けない', async () => {
+    const { calls, deps } = io();
+    const decisions = [
+        { kind: 'follow-up', ref: 'Q1', title: 'A', privacy: 'ログアウトのあとも、共用の PC に先生のメールアドレスが残る' },
+        { kind: 'follow-up', ref: 'Q2', title: 'B', bugBasis: 'docs と違う', privacy: '生徒の名前が次の先生に見える' },
+        { kind: 'follow-up', ref: 'Q3', title: 'C', privacy: ' ' },
+        { kind: 'follow-up', ref: 'Q4', title: 'D', privacy: true },
+    ];
+    await df.applyDeferrals({ issue: 7, title: 'feat(classroom): x' }, { issue: 7, phase: 'review', signal: 'done', decisions }, { plan: null }, { pr: 8 }, cfg, () => {}, deps);
+    assert.deepEqual(calls.created.map((i) => i.labels.slice(1)), [
+        [SPEC_CHANGE_LABEL, PRIVACY_LABEL], [EXISTING_BUG_LABEL, PRIVACY_LABEL], [SPEC_CHANGE_LABEL], [SPEC_CHANGE_LABEL]]);
+    assert.match(calls.created[0].body, /## 個人情報\n\n.*先生のメールアドレスが残る/);
+    assert.doesNotMatch(calls.created[2].body, /## 個人情報/);
+    assert.match(calls.posts[0].body, /A（仕様の変更・個人情報に関わる） → #91/);
 });
