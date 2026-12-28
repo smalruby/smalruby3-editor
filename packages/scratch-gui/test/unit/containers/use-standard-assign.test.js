@@ -8,6 +8,7 @@ import { useState } from 'react';
 import useStandardAssign from '../../../src/containers/use-standard-assign.js';
 import { resetStandardIndexCache } from '../../../src/containers/use-standard-source.js';
 import { loadStandardPlans } from '../../../src/lib/classroom-standard-plan-storage.js';
+import { installWebLocks, removeWebLocks } from '../../helpers/web-locks.js';
 
 const mockServer = { rows: [], fail: null, replyGate: null, starter: false, stored: [] };
 jest.mock('../../../src/lib/classroom-api.js', () => {
@@ -469,5 +470,80 @@ describe('useStandardAssign', () => {
         choose(result, 'g1', 'chat');
         await act(() => Promise.all([result.current.handleAssign(), result.current.handleAssign()]));
         expect(madeIn('g1')).toEqual(CHAT);
+    });
+
+    describe('with another tab of the same browser (P7)', () => {
+        beforeEach(() => installWebLocks());
+        afterEach(removeWebLocks);
+
+        /** The first tab is making 「chat」 for g1, and waits for the answer of its first assignment. */
+        const makeInFirstTab = async () => {
+            let release;
+            mockServer.replyGate = new Promise((resolve) => {
+                release = resolve;
+            });
+            const first = renderAssign();
+            await open(first.result, [G1]);
+            choose(first.result, 'g1', 'chat');
+            let run;
+            await act(async () => {
+                run = first.result.current.handleAssign();
+            });
+            const finish = () =>
+                act(async () => {
+                    release();
+                    await run;
+                });
+            return { first, finish };
+        };
+
+        test('going on from the list while the other tab makes them makes nothing twice', async () => {
+            const { first, finish } = await makeInFirstTab();
+            const { result, props } = renderAssign();
+            let goOn;
+            await act(async () => {
+                goOn = result.current.handleContinueStandardAssign(G1, ['chat'], INDEX);
+            });
+            await finish();
+            await act(() => goOn);
+            expect(madeIn('g1')).toEqual(CHAT);
+            expect(status(first.result)).toBe('done');
+            expect(status(result)).toBe('busy');
+            expect(result.current.standardAssign.message).toContain('another tab');
+            expect(props.setIsLoading).toHaveBeenLastCalledWith(false);
+
+            // Pressed again after the other tab finished: there is nothing left to make.
+            await start(result);
+            expect(status(result)).toBe('done');
+            expect(progress(result)).toEqual([[3, 3]]);
+            expect(madeIn('g1')).toEqual(CHAT);
+            expect(loadStandardPlans(token)).toEqual({});
+        });
+
+        test('chosen in the other tab too: no mark is left, and what was chosen can be made afterwards', async () => {
+            const { finish } = await makeInFirstTab();
+            const { result } = renderAssign();
+            await open(result, [G1, G2]);
+            choose(result, 'g1', 'chat');
+            choose(result, 'g2', 'sensor');
+            await start(result);
+            expect(status(result)).toBe('busy');
+            expect(loadStandardPlans(token)).toEqual({ g1: { units: ['chat'], unsent: [] } });
+            await finish();
+            await start(result);
+            expect(status(result)).toBe('done');
+            expect([madeIn('g1'), madeIn('g2')]).toEqual([CHAT, SENSOR]);
+        });
+
+        test('after the other tab stopped in the middle, the rest is made here', async () => {
+            const { first, finish } = await makeInFirstTab();
+            failOnce('create', 1, 'before');
+            await finish();
+            expect(status(first.result)).toBe('stopped');
+            const { result } = renderAssign();
+            await act(() => result.current.handleContinueStandardAssign(G1, ['chat'], INDEX));
+            expect(status(result)).toBe('done');
+            expect(madeIn('g1')).toEqual(CHAT);
+        });
     });
 });

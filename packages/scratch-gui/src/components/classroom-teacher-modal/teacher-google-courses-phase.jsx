@@ -72,7 +72,7 @@ NothingToChoose.propTypes = {
 };
 
 // The title for each status of the import: it asks to choose only before the import.
-const TITLES = { idle: 'title', running: 'crumb', stopped: 'stoppedTitle' };
+const TITLES = { idle: 'title', running: 'crumb', busy: 'crumb', stopped: 'stoppedTitle' };
 
 const TeacherGoogleCoursesPhase = ({
     error,
@@ -169,7 +169,7 @@ const TeacherGoogleCoursesPhase = ({
                     {
                         label: <FormattedMessage {...breadcrumbMessages.top} />,
                         // Leaving a stopped import reads the classes again: one whose answer was lost shows up.
-                        onClick: { idle: onBack, stopped: onLeaveImport }[googleImport.status],
+                        onClick: { idle: onBack, busy: onLeaveImport, stopped: onLeaveImport }[googleImport.status],
                         testId: 'classroom-breadcrumb-class-list',
                     },
                     {
@@ -226,7 +226,7 @@ TeacherGoogleCoursesPhase.propTypes = {
     errorTitle: PropTypes.string,
     googleCourses: PropTypes.arrayOf(PropTypes.object).isRequired,
     googleCoursesStatus: PropTypes.oneOf(['idle', 'loading', 'loaded', 'failed']).isRequired,
-    googleImport: PropTypes.shape({ status: PropTypes.oneOf(['idle', 'running', 'stopped']) }).isRequired,
+    googleImport: PropTypes.shape({ status: PropTypes.oneOf(['idle', 'running', 'busy', 'stopped']) }).isRequired,
     groups: PropTypes.arrayOf(PropTypes.object).isRequired,
     idToken: PropTypes.string,
     onBack: PropTypes.func.isRequired,

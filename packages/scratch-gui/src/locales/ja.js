@@ -713,6 +713,7 @@ export default {
     'gui.classroom.standardAssign.seatsOver': '生徒が 50 人を超えているので、50 席にしました。',
     'gui.classroom.standardAssign.next': '授業の日に、クラスを開いてください。',
     'gui.classroom.standardAssign.finish': 'クラスの一覧へ',
+    'gui.classroom.tabLock.busy': 'ほかのタブで作っているところです。終わってから、もう一度押してください。',
     'gui.classroom.management.importedBadge': '取り込み済み',
     'gui.classroom.breadcrumbs.assignments': '課題一覧',
     'gui.classroom.breadcrumbs.shareGc': 'Google Classroom に共有',

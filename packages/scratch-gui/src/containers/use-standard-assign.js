@@ -4,6 +4,7 @@
  *
  * Every run reads the assignments from the server first and makes only what is not there (classroom-standard-plan.js).
  * So pressing again after a cut, or choosing the same one on another day, never makes the same assignment twice.
+ * Two tabs making together would, so only one tab makes at a time (classroom-tab-lock.js).
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import classroomAPI from '../lib/classroom-api.js';
@@ -21,6 +22,7 @@ import {
 import { standardMessages, standardTextMessages } from '../lib/classroom-standard-messages.js';
 import { loadStandardPlans, saveStandardPlan } from '../lib/classroom-standard-plan-storage.js';
 import { planUnit } from '../lib/classroom-standard-plan.js';
+import { isBusyInAnotherTab, tabLockMessages, withTabLock } from '../lib/classroom-tab-lock.js';
 import { COURSES } from '../lib/lessons/courses.js';
 import log from '../lib/log.js';
 import translateError from './classroom-error-utils.js';
@@ -30,7 +32,8 @@ import { defaultStandardBaseUrl, loadStandardIndex } from './use-standard-source
 import { appendReusedTopic } from './use-teacher-groups.js';
 
 /**
- * `status`: idle / choosing / running / stopped / done. `imported`: the classes were just imported.
+ * `status`: idle / choosing / running / stopped / busy (another tab is making; nothing was started) / done.
+ * `imported`: the classes were just imported.
  * `asked`: the teacher tried to go on with an added second one not chosen.
  * `items`: `{group, seats, units, done, total}`. `units`: names of the chosen units, at most two; a second one that
  * was added and not chosen yet is null. `done` / `total`: the sessions of the chosen units.
@@ -249,13 +252,18 @@ const useStandardAssign = ({
                 items: start.items.map((i) => ({ ...i, total: sessionCount(index, i.units) })),
             });
             const chosen = start.items.filter((i) => i.units.length > 0);
-            const error = await makeAll(chosen, index, current)
+            const error = await withTabLock(idToken, 'assignment', () => makeAll(chosen, index, current))
                 .catch((err) => err)
                 .finally(() => {
                     if (runRef.current === current) runRef.current = null;
                 });
             if (current.cancelled) return;
             setIsLoading(false);
+            if (isBusyInAnotherTab(error)) {
+                const busy = intl.formatMessage(tabLockMessages.busy);
+                setStandardAssign((prev) => ({ ...prev, status: 'busy', message: busy }));
+                return;
+            }
             let message = null;
             if (error) {
                 log.error('Making the standard assignments stopped:', error);
@@ -269,7 +277,7 @@ const useStandardAssign = ({
             }
             setStandardAssign((prev) => ({ ...prev, status: error ? 'stopped' : 'done', message }));
         },
-        [clearError, intl, makeAll, setIsLoading],
+        [clearError, idToken, intl, makeAll, setIsLoading],
     );
 
     /** Make what was chosen; pressed again after a stop, only what is left. */

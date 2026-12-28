@@ -6,6 +6,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { useState } from 'react';
 import useGoogleClassImport from '../../../src/containers/use-google-class-import.js';
+import { installWebLocks, removeWebLocks } from '../../helpers/web-locks.js';
 
 const mockServer = { groups: [], fail: null, creates: 0, tokens: [], gate: null, replyGate: null };
 jest.mock('../../../src/lib/classroom-api.js', () => {
@@ -86,7 +87,10 @@ describe('useGoogleClassImport', () => {
         Object.assign(mockServer, { groups: [], fail: null, creates: 0, tokens: [], gate: null, replyGate: null });
         jest.useFakeTimers({ now: new Date(2027, 3, 5) });
     });
-    afterEach(() => jest.useRealTimers());
+    afterEach(() => {
+        jest.useRealTimers();
+        removeWebLocks();
+    });
 
     test('makes one class for each course, with the section and the seats, then goes on to the next screen', async () => {
         const { result, props } = renderImport();
@@ -364,5 +368,33 @@ describe('useGoogleClassImport', () => {
             Promise.all([result.current.handleImportCourses(courses), result.current.handleImportCourses(courses)]),
         );
         expect(mockServer.creates).toBe(3);
+    });
+
+    test('imported in another tab at the same time: no class twice, and it can go on afterwards (P7)', async () => {
+        installWebLocks();
+        let answer;
+        mockServer.replyGate = new Promise((resolve) => {
+            answer = resolve;
+        });
+        const [first, second] = [renderImport(), renderImport()];
+        let running;
+        await act(async () => {
+            running = first.result.current.handleImportCourses(courses);
+        });
+        let refused;
+        await act(async () => {
+            refused = second.result.current.handleImportCourses(courses);
+        });
+        await act(async () => {
+            answer();
+            await Promise.all([running, refused]);
+        });
+        expect(courseIds()).toEqual(['a', 'b', 'c']);
+        expect(second.result.current.googleImport.status).toBe('busy');
+        expect(second.result.current.googleImport.message).toContain('another tab');
+        expect(second.props.setIsLoading).not.toHaveBeenLastCalledWith(true);
+        await act(() => second.result.current.handleRetryImport());
+        expect(mockServer.creates).toBe(3);
+        expect(second.props.onImported.mock.calls[0][0]).toHaveLength(3);
     });
 });

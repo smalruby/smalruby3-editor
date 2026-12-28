@@ -1,5 +1,6 @@
 /**
- * The import of Google Classroom classes going on, or stopped in the middle (EPIC #5413 P7).
+ * The import of Google Classroom classes going on, stopped in the middle, or not started because another tab is
+ * importing (EPIC #5413 P7).
  */
 import PropTypes from 'prop-types';
 import React from 'react';
@@ -29,33 +30,45 @@ const GoogleImportProgress = ({ googleImport, onGoOn, onLeave, onRetry }) => {
     }
     return (
         <React.Fragment>
-            <div role="alert">
-                <ErrorDisplay error={message} />
-            </div>
-            <div className={styles.googleImportScroll}>
-                <ul className={styles.googleImportResults}>
-                    {items.map(({ course, group }) => (
-                        <li key={course.courseId} data-testid={`classroom-google-import-item-${course.courseId}`}>
-                            <span className={styles.googleImportResultName}>
-                                {[course.name, course.section].filter(Boolean).join(' ')}
-                            </span>
-                            {group ? (
-                                <FormattedMessage
-                                    defaultMessage="✓ Imported"
-                                    description="A Google Classroom class that was imported before the import stopped"
-                                    id="gui.classroom.googleImport.itemDone"
-                                />
-                            ) : (
-                                <FormattedMessage
-                                    defaultMessage="Not yet"
-                                    description="A Google Classroom class that is not imported yet because the import stopped"
-                                    id="gui.classroom.googleImport.itemLeft"
-                                />
-                            )}
-                        </li>
-                    ))}
-                </ul>
-            </div>
+            {status === 'busy' ? (
+                // Nothing is wrong, and which classes are left is not known here.
+                <p className={styles.standardAssignNote} data-testid="classroom-google-import-busy" role="status">
+                    {message}
+                </p>
+            ) : (
+                <React.Fragment>
+                    <div role="alert">
+                        <ErrorDisplay error={message} />
+                    </div>
+                    <div className={styles.googleImportScroll}>
+                        <ul className={styles.googleImportResults}>
+                            {items.map(({ course, group }) => (
+                                <li
+                                    key={course.courseId}
+                                    data-testid={`classroom-google-import-item-${course.courseId}`}
+                                >
+                                    <span className={styles.googleImportResultName}>
+                                        {[course.name, course.section].filter(Boolean).join(' ')}
+                                    </span>
+                                    {group ? (
+                                        <FormattedMessage
+                                            defaultMessage="✓ Imported"
+                                            description="A Google Classroom class that was imported before the import stopped"
+                                            id="gui.classroom.googleImport.itemDone"
+                                        />
+                                    ) : (
+                                        <FormattedMessage
+                                            defaultMessage="Not yet"
+                                            description="A Google Classroom class that is not imported yet because the import stopped"
+                                            id="gui.classroom.googleImport.itemLeft"
+                                        />
+                                    )}
+                                </li>
+                            ))}
+                        </ul>
+                    </div>
+                </React.Fragment>
+            )}
             <div className={styles.googleImportFooter}>
                 <ClassroomButton
                     dataTestId="classroom-google-import-leave"
@@ -92,7 +105,7 @@ GoogleImportProgress.propTypes = {
     googleImport: PropTypes.shape({
         items: PropTypes.arrayOf(PropTypes.object),
         message: PropTypes.string,
-        status: PropTypes.oneOf(['running', 'stopped']),
+        status: PropTypes.oneOf(['running', 'busy', 'stopped']),
     }).isRequired,
     /** Go on to the next screen with the classes imported so far. */
     onGoOn: PropTypes.func.isRequired,

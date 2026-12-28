@@ -692,6 +692,8 @@ export default {
     'gui.classroom.standardAssign.seatsOver': 'There are more than 50 students, so the class has 50 seats.',
     'gui.classroom.standardAssign.next': 'Open the class on the day of the lesson.',
     'gui.classroom.standardAssign.finish': 'To the class list',
+    'gui.classroom.tabLock.busy':
+        'They are being created in another tab. When it has finished, press the button again.',
     'gui.classroom.management.importedBadge': 'Imported',
     'gui.classroom.breadcrumbs.assignments': 'Assignments',
     'gui.classroom.board.createNamePlaceholder': 'Assignment name (e.g. Move the cat)',

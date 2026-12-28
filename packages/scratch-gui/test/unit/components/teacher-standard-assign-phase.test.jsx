@@ -148,6 +148,21 @@ describe('TeacherStandardAssignPhase', () => {
         expect(onLeave).toHaveBeenCalled();
     });
 
+    test('another tab is making: says so without counting what is left, and can try again or leave (P7)', () => {
+        const { onAssign, onLeave } = renderPhase({
+            status: 'busy',
+            message: ja['gui.classroom.tabLock.busy'],
+            items: [item('g2', '2年1組', { units: ['chat'], done: 0, total: 8 })],
+        });
+        expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('技術 2年1組 に標準課題を割り当てる');
+        expect(screen.getByRole('status')).toHaveTextContent('ほかのタブで作っているところです。');
+        expect(screen.queryByText(/あと 8 件/)).toBeNull();
+        fireEvent.click(screen.getByTestId('classroom-standard-assign-retry'));
+        expect(onAssign).toHaveBeenCalled();
+        fireEvent.click(screen.getByTestId('classroom-standard-assign-leave'));
+        expect(onLeave).toHaveBeenCalled();
+    });
+
     test('making: how far it is, and no way out in the middle', () => {
         renderPhase({ status: 'running', items: [item('g2', '2年1組', { units: ['chat'], done: 3, total: 8 })] });
         expect(screen.getByTestId('classroom-standard-assign-running')).toHaveTextContent('3 / 8');
