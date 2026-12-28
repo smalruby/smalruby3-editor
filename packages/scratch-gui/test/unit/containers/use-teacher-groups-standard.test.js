@@ -244,6 +244,22 @@ describe('useTeacherGroups handleCreateFromStandard (#3036)', () => {
         });
     });
 
+    test('a lost connection and a refusal of the server are told as errors, not as another tab (#5457)', async () => {
+        for (const failure of [
+            Object.assign(new Error('network'), { isNetworkError: true }),
+            Object.assign(new Error('refused'), { status: 500 }),
+        ]) {
+            mockListClassrooms.mockRejectedValueOnce(failure);
+            const { result, props } = render();
+            let told;
+            await act(async () => {
+                told = await result.current.handleCreateFromStandard(group, [creation('a')], { index: INDEX });
+            });
+            expect(props.showError).toHaveBeenCalledTimes(1);
+            expect(told.busy).toBeFalsy();
+        }
+    });
+
     test('pressed in two tabs together makes one, and tells the second one why (P7)', async () => {
         installWebLocks();
         const server = [];
@@ -267,8 +283,9 @@ describe('useTeacherGroups handleCreateFromStandard (#3036)', () => {
             refused = press(second);
         });
         expect(mockCreateClassroom).toHaveBeenCalledTimes(1);
-        expect(await refused).toEqual({ made: 0, found: 0 });
-        expect(second.props.showError).toHaveBeenCalledTimes(1);
+        // Not a failure: the screen tells it in plain text (#5457).
+        expect(await refused).toEqual({ made: 0, found: 0, busy: true });
+        expect(second.props.showError).not.toHaveBeenCalled();
         expect(second.props.setIsLoading).toHaveBeenLastCalledWith(false);
         await act(async () => {
             answer();

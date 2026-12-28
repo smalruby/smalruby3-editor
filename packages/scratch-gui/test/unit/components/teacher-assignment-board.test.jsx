@@ -1856,6 +1856,64 @@ describe('TeacherAssignmentBoard — 標準課題 (#3036)', () => {
         );
     });
 
+    describe('another tab is creating assignments (#5457)', () => {
+        const press = () =>
+            act(async () => {
+                fireEvent.click(byTestId('classroom-standard-create'));
+            });
+        const pressWhileBusy = async (onCreateFromStandard) => {
+            renderBoard({ onCreateFromStandard });
+            openCreateMenu();
+            fireEvent.click(byTestId('classroom-board-create-standard'));
+            await waitFor(() => expect(byTestId('classroom-standard-detail-goal')).toBeInTheDocument());
+            fireEvent.click(byTestId('classroom-standard-series-check-chat'));
+            await press();
+        };
+        const busy = { made: 0, found: 0, busy: true };
+
+        test('it is told as a status, the checks stay, and pressing again clears it and creates', async () => {
+            let answer;
+            const onCreateFromStandard = jest
+                .fn()
+                .mockResolvedValueOnce(busy)
+                .mockImplementationOnce(
+                    () =>
+                        new Promise((resolve) => {
+                            answer = resolve;
+                        }),
+                );
+            await pressWhileBusy(onCreateFromStandard);
+            const told = byTestId('classroom-standard-busy');
+            expect(told).toHaveAttribute('role', 'status');
+            expect(told).toHaveTextContent('They are being created in another tab.');
+            expect(byTestId('classroom-error')).not.toBeInTheDocument();
+            expect(byTestId('classroom-standard-create')).toHaveTextContent('Create 2');
+            expect(byTestId('classroom-standard-create')).toBeEnabled();
+
+            await press();
+            expect(onCreateFromStandard).toHaveBeenCalledTimes(2);
+            expect(byTestId('classroom-standard-busy')).not.toBeInTheDocument();
+            await act(async () => answer({ made: 1, found: 1 }));
+            expect(byTestId('classroom-standard-success')).toBeInTheDocument();
+        });
+
+        test('it is gone after leaving the screen', async () => {
+            await pressWhileBusy(jest.fn(() => Promise.resolve(busy)));
+            expect(byTestId('classroom-standard-busy')).toBeInTheDocument();
+            fireEvent.click(byTestId('classroom-standard-cancel'));
+            openCreateMenu();
+            fireEvent.click(byTestId('classroom-board-create-standard'));
+            await waitFor(() => expect(byTestId('classroom-standard-detail-goal')).toBeInTheDocument());
+            expect(byTestId('classroom-standard-busy')).not.toBeInTheDocument();
+        });
+
+        test('a failure (nothing made, not busy) does not say so', async () => {
+            await pressWhileBusy(jest.fn(() => Promise.resolve({ made: 0, found: 0 })));
+            expect(byTestId('classroom-standard-view')).toBeInTheDocument();
+            expect(byTestId('classroom-standard-busy')).not.toBeInTheDocument();
+        });
+    });
+
     test('the kept version is only the version: no id, no folder, no link (#3413, #3433)', async () => {
         renderBoard({ onCreateFromStandard: jest.fn(() => Promise.resolve({ made: 1, found: 0 })) });
         openCreateMenu();

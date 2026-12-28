@@ -14,7 +14,7 @@ import {
 } from '../lib/classroom-standard-create.js';
 import { loadStandardPlans, saveStandardPlan } from '../lib/classroom-standard-plan-storage.js';
 import { planCreations } from '../lib/classroom-standard-plan.js';
-import { isBusyInAnotherTab, tabLockMessages, withTabLock } from '../lib/classroom-tab-lock.js';
+import { isBusyInAnotherTab, withTabLock } from '../lib/classroom-tab-lock.js';
 import log from '../lib/log.js';
 import translateError from './classroom-error-utils.js';
 import useTeacherLogin from './use-teacher-login.js';
@@ -319,8 +319,9 @@ const useTeacherGroups = ({
      * @param {object} [options] - options
      * @param {Array<string>} [options.again] - the sessions the teacher asked to make again
      * @param {?object} [options.index] - index.json
-     * @returns {Promise<{made: number, found: number}>} `made`: how many assignments were made or filled in.
-     *   `found`: how many were there already, so not made (0 when it stopped at an error)
+     * @returns {Promise<{made: number, found: number, busy: (boolean|undefined)}>} `made`: how many assignments
+     *   were made or filled in. `found`: how many were there already, so not made (0 when it stopped at an error).
+     *   `busy`: nothing was done, because another tab is making them (not an error; the screen tells it)
      */
     const handleCreateFromStandard = useCallback(
         async (group, creations, { again = [], index = null } = {}) => {
@@ -386,9 +387,8 @@ const useTeacherGroups = ({
                     handleTeacher401();
                     return { made, found };
                 }
-                showError(
-                    isBusyInAnotherTab(err) ? intl.formatMessage(tabLockMessages.busy) : translateError(intl, err),
-                );
+                if (isBusyInAnotherTab(err)) return { made, found, busy: true };
+                showError(translateError(intl, err));
             } finally {
                 setIsLoading(false);
             }

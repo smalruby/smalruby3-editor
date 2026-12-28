@@ -1713,7 +1713,7 @@ const TeacherAssignmentBoard = ({
     const handleCloseStandard = useCallback(() => setShowStandard(false), []);
     const handleCreateFromStandard = useCallback(
         async (creations, { skipped = 0, ...options } = {}) => {
-            const { made, found } = await onCreateFromStandard(group, creations, options);
+            const { made, found, busy } = await onCreateFromStandard(group, creations, options);
             // 作れた・もうあったなら、授業の一覧に戻って知らせる。1 つも作れなければ画面とエラーを残す。
             if (made + found > 0) {
                 setShowStandard(false);
@@ -1721,6 +1721,7 @@ const TeacherAssignmentBoard = ({
                 setStandardSkipped(made > 0 ? skipped + found : found);
                 setTab('classwork');
             }
+            return { busy };
         },
         [onCreateFromStandard, group, setTab],
     );

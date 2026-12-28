@@ -31,6 +31,7 @@ import {
     standardTextMessages,
 } from '../../lib/classroom-standard-messages.js';
 import { loadStandardSchool, saveStandardSchool } from '../../lib/classroom-standard-school-storage.js';
+import { tabLockMessages } from '../../lib/classroom-tab-lock.js';
 import { COURSES } from '../../lib/lessons/courses.js';
 import ClassroomButton from './classroom-button.jsx';
 import ClassroomConfirmDialog from './classroom-confirm-dialog.jsx';
@@ -293,6 +294,8 @@ const TeacherStandardAssignments = ({ baseUrl, classrooms, fetchFn, isLoading, o
     const [details, setDetails] = useState({});
     const [preparing, setPreparing] = useState(false);
     const [prepareFailed, setPrepareFailed] = useState(false);
+    // 別のタブが作っているので、作らなかった（失敗ではない・#5457）。もう一度押すまで出す。
+    const [busyInAnotherTab, setBusyInAnotherTab] = useState(false);
     // チェックした中に作成済みの時間があるときの確認のダイアログ（#3467）。
     const [confirming, setConfirming] = useState(false);
 
@@ -432,12 +435,14 @@ const TeacherStandardAssignments = ({ baseUrl, classrooms, fetchFn, isLoading, o
             return;
         }
         setPreparing(false);
-        onCreate(creations, { skipped: skippedCount, again: checkedCreated, index });
+        const result = await onCreate(creations, { skipped: skippedCount, again: checkedCreated, index });
+        if (result && result.busy) setBusyInAnotherTab(true);
     }, [index, targetIds, checkedCreated, skippedCount, preparing, isLoading, base, intl, onCreate]);
     const handleSubmit = useCallback(
         (e) => {
             e.preventDefault();
             if (!index || targetIds.length === 0 || preparing || isLoading) return;
+            setBusyInAnotherTab(false);
             if (checkedCreated.length > 0) {
                 setConfirming(true);
                 return;
@@ -557,6 +562,11 @@ const TeacherStandardAssignments = ({ baseUrl, classrooms, fetchFn, isLoading, o
             {indexFailed || prepareFailed ? (
                 <p className={styles.standardError} data-testid="classroom-standard-error" role="alert">
                     <FormattedMessage {...standardMessages.loadFailed} />
+                </p>
+            ) : null}
+            {busyInAnotherTab ? (
+                <p className={styles.standardAssignNote} data-testid="classroom-standard-busy" role="status">
+                    <FormattedMessage {...tabLockMessages.busy} />
                 </p>
             ) : null}
             {confirming ? (
@@ -729,8 +739,8 @@ TeacherStandardAssignments.propTypes = {
     isLoading: PropTypes.bool,
     onCancel: PropTypes.func.isRequired,
     /**
-     * (creations, {skipped, again, index}) => void。buildStandardCreations の結果と、外した作成済みの数・
-     * 作成済みと知ってもう 1 つ作ると答えた時間の id・目録。
+     * (creations, {skipped, again, index}) => Promise<{busy}>。buildStandardCreations の結果と、外した作成済みの数・
+     * 作成済みと知ってもう 1 つ作ると答えた時間の id・目録。`busy` は、別のタブが作っているので作らなかったとき true。
      */
     onCreate: PropTypes.func.isRequired,
 };
