@@ -318,6 +318,9 @@ Issue は `bin/bot-gh api "repos/$AUTOPILOT_REPO/issues/$AUTOPILOT_ISSUE/comment
 
 ### 3. 対応する
 
+- **Must を直すときも、同じ役目のものを全部探してから直す**（約束 7）。同じ部品名だけでなく、**形が違っても役目が同じもの**を見る
+  （例: 「離れる前の確認」は、ダイアログのほかに、ページの中に出るものもある）。直したことで動きが変わる操作（閉じる・フォーカス・Esc・
+  ［キャンセル］）を 1 つずつ通し、見た所を、その指摘への返信か PR のコメントに書く。リリース確認の NG は、レビューの直しが作ったものがくり返し出ている。
 - **Must / 改善依頼 / `action:"fix"`**: worktree 内で修正 → 関連テスト（直接関係するテストファイルだけ（`CLAUDE.md` の「ローカルで流すテストの範囲」。全体実行は PR の CI で。どうしても全体の結果が要るときだけ例外で、理由を書く））/lint は **`bin/lint-changed`**（変えたファイルだけ。ルートの `npm run lint` の全体は流さない・全体は CI） → `bin/bot-git` でコミット・push。重い処理は `.claude/rules/parallel-work.md` の「重い処理の一覧」を読んでから流す（jest は `npm exec jest -- --runInBand <file>` でファイルを指定、dev server を 2 つ立てない、終わったらブラウザ・webpack の残りを確かめる）。
 - **push の `[skip preview]`**: autopilot の AI のレビュー（`<!-- autopilot-review-findings round=N -->`）だけに答える
   push は、最後の commit の本文に `[skip preview]` の行を足す（`-m "[skip preview]"`。次も AI のレビューで、プレビューを
