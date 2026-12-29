@@ -1,6 +1,6 @@
 # 生徒: 課題を移る
 
-- **前の画面**: [課題の一覧](student-class-assignments.md)・[クラスのストリーム](student-stream.md)・ほかの課題の参加リンク
+- **前の画面**: [課題の一覧](student-class-assignments.md)・[ふりかえり](student-reflection.md)・[クラスのストリーム](student-stream.md)・ほかの課題の参加リンク
 - **次の画面**: 移った先の[参加完了](student-joined.md)か[課題パネル](student-assignment-panel.md)
 - **部品**: `student-class-assignments.jsx`（`packages/scratch-gui/src/components/classroom-modal/`）
 - **画像の撮り直し**: `DOCS_SHOTS=1 node tools/playwright-verify/verify-classroom-viewport.mjs`
@@ -51,9 +51,21 @@
 - 参加コードで入ったセッション（参加コードを持つ）でも、ほかの課題の参加コードの URL を開いたときは同じく先に `lookup` を引き、同じクラスなら `switch` で移る（判定は `decideUrlLookupAction`、`src/containers/classroom-classcode-utils.js`）。
 - 「提出しよう」の吹き出しの時計は課題ごと（いまの `assignmentKey`）なので、移った先で数え直す。
 
+### ふりかえりから移るとき
+
+[ふりかえり](student-reflection.md)の［この課題に取り組む］［作品を開いて直す］も、上と同じ道（移る前の確認・`switch`・席が使われているときの依頼）で移る。違うのは次だけ。
+
+- 移ったら、今日の課題の大きなカードを出さずに、その課題の始め方をすぐ出す（クラスの画面を開き直すと、いつものストリームに戻る）。
+
+  ![ふりかえりから移ったあとの始め方](../screenshots/0417-student-reflection-start.png)
+- ［作品を開いて直す］は、移ったあとに、前に出した作品を開く。
+- レッスンの条件を満たす前・作品を出さない課題・アーカイブされた課題から移るときの確認は、［提出してから移る］を出さず、［やめる］と主ボタン［移る］だけにする。
+- 確認や提出を［やめる］と、見ていた回へ戻る。移れなかったときも、その回に理由を出す。席が使われている（409）・席が無い（400）ときは、課題の一覧に 1 行のお知らせを出す。席が空いて移るときも、ふりかえりから移ったのと同じに進む（依頼の記録の `reflection`）。
+- 出し終えると、その回へ戻る。
+
 | data-testid | 要素 | 説明 |
 |---|---|---|
 | `class-assignment-switch-confirm` | div | 移る前の確認 |
 | `class-assignment-switch-confirm-body` | p | 移る前の確認の説明。いまの課題が未提出なら「まだ提出していません」、提出済み・返却済みなら「提出したあとに変えたところをまだ提出していません」、保存期限が切れていれば「提出できません。…［ファイル］→［コンピューターに保存する］で保存してください」（スマホの画面では［ファイル］→［名前をつけて保存...］） |
 | `class-assignment-switch-cancel` / `class-assignment-switch-without-submit` / `class-assignment-submit-then-switch` | button | ［やめる］［提出しないで移る］［提出してから移る］ |
-| `class-assignment-switch-move` | button | いまの課題の保存期限が切れているときの主ボタン［移る］（［提出しないで移る］［提出してから移る］の代わり） |
+| `class-assignment-switch-move` | button | いまの課題の保存期限が切れているとき・ふりかえりから移るときにいまの課題を提出できないときの主ボタン［移る］（［提出しないで移る］［提出してから移る］の代わり） |

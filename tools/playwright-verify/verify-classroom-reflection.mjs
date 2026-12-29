@@ -306,7 +306,7 @@ const makeWork = async (page, count = 1) => {
     await page.waitForTimeout(300);
 };
 const closeModal = async (page) => {
-    await page.keyboard.press('Escape');
+    await page.locator('[class*="modal_header-item-close"] [role="button"]').tap();
     await page.locator(tid('classroom-modal')).waitFor({ state: 'detached' });
 };
 const actionKind = async (page) => {
@@ -477,6 +477,15 @@ const fits = async (width, height, locale) => {
         all[id] = await measure(page);
         if (['b1', 'b2', 'b3', 'b5', 'b7'].includes(id)) await shot(page, `${width}x${height}-${locale}-${id}`);
     }
+    // コメントが 2 つある「もう一度」の課題を開いていて、作りかけを置きかえる前に確かめる
+    const b7 = server.find('b7');
+    Object.assign(b7, { status: 'returned', submission: submission('#cf63cf', 'ゲーム', { resubmitRequested: true, teacherComment: LONG, previousTeacherComment: LONG }) });
+    server.sb3 = Buffer.from('x');
+    await goTo(page, 'b7');
+    await page.locator(tid('reflection-work')).tap();
+    await page.locator(tid('classroom-replace-confirm')).waitFor();
+    all.asking = await measure(page);
+    await shot(page, `${width}x${height}-${locale}-asking`);
     const values = Object.values(all);
     const name = `${width}×${height} ${locale}`;
     check(`${name}: 本文もページもスクロールせず、中身がはみ出さない`,

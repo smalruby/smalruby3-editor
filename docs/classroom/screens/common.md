@@ -64,6 +64,8 @@ stateDiagram-v2
     s_list --> s_joined: 別の課題へ移る（ページがあれば課題パネル）
     s_status --> s_seat: 「出席番号がちがう」
     s_list --> s_reflection: ［▶ ふりかえり］
+    s_reflection --> s_joined: ［この課題に取り組む］
+    s_submit --> s_reflection: ふりかえりから移った課題を出し終えた
     s_reflection --> s_list: ［◀ 課題の一覧］
     s_status --> s_join: 「クラスから出る」
     s_submit --> s_done: 提出した
