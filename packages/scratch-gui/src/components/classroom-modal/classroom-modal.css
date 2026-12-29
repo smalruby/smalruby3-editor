@@ -2567,50 +2567,65 @@ $seat-tile-min: 36px;
     border-radius: 4px;
 }
 
-/* 授業 PC（1300×600）では、作品・知らせ・前のコメントと、下に留めたコメントの欄が
-   一緒に見える高さにする（R6）。知らせか前のコメントがあるときは、画像を小さくして「1 / 2」の行を
-   画像の横に並べる。両方あるときは、前のコメントが留めた欄に隠れないよう、画像をもう少し小さくする（#5603） */
+/* 知らせか前のコメントがあるとき。どちらも、下に留めたコメントの欄に隠れずに見えるよう（R6）、
+   「1 / 2」の行を画像の横に並べ、画像は右の列の余った高さだけを使う（#5603・#5625）。
+   余りが無ければ flex-basis まで縮み、あれば、ほかの席と同じ 200px まで伸びる。 */
+.member-detail-body-compact {
+    gap: 0.25rem;
+}
+
+.member-detail-body-compact .image-carousel {
+    flex: 1 0 56px;
+    min-height: 0;
+    max-height: 200px;
+    flex-direction: row;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+/* 両方あるときは、前のコメントが隠れないよう、画像をもう少し小さくできるようにする */
+.member-detail-body-tight .image-carousel {
+    flex-basis: 44px;
+}
+
+.member-detail-body-compact .member-detail-thumbnail-large {
+    flex: 1;
+    align-self: stretch;
+    min-width: 0;
+    min-height: 0;
+}
+
+/* 長い作品名が 2 行になると、その分だけ前のコメントが隠れる。全体は TruncatedText が出す */
+.member-detail-body-compact .submission-project-name {
+    flex-shrink: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.member-detail-body-compact .new-submission-note,
+.member-detail-body-compact .previous-teacher-comment {
+    padding-top: 0.2rem;
+    padding-bottom: 0.2rem;
+}
+
+.member-detail-body-compact .comment-section {
+    margin-top: 0;
+    padding-top: 0.25rem;
+}
+
+/* 授業 PC（1300×600）では、画像を小さくして、下に留めたコメントの欄と一緒に見える高さにする（R6） */
 @media (max-height: 700px) {
     .member-detail-thumbnail-large {
         max-height: 90px;
     }
 
-    .member-detail-body-compact {
-        gap: 0.25rem;
-    }
-
-    .member-detail-body-compact .member-detail-thumbnail-large {
-        flex: 1;
-        min-width: 0;
+    .member-detail-body-compact .image-carousel {
         max-height: 56px;
     }
 
-    .member-detail-body-tight .member-detail-thumbnail-large {
+    .member-detail-body-tight .image-carousel {
         max-height: 44px;
-    }
-
-    .member-detail-body-compact .image-carousel {
-        flex-direction: row;
-        align-items: center;
-        gap: 0.5rem;
-    }
-
-    /* 長い作品名が 2 行になると、その分だけ前のコメントが隠れる。全体は TruncatedText が出す */
-    .member-detail-body-compact .submission-project-name {
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
-    .member-detail-body-compact .new-submission-note,
-    .member-detail-body-compact .previous-teacher-comment {
-        padding-top: 0.2rem;
-        padding-bottom: 0.2rem;
-    }
-
-    .member-detail-body-compact .comment-section {
-        margin-top: 0;
-        padding-top: 0.25rem;
     }
 }
 
