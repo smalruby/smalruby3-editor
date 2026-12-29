@@ -18,6 +18,7 @@ import {
     pickerCourses,
 } from '../../lib/classroom-course-picker.js';
 import { COURSES, courseAudienceLabel, courseCategoryMessage } from '../../lib/lessons/courses.js';
+import { coursesForLocale } from '../../lib/lessons/library-filter.js';
 import styles from './classroom-modal.css';
 
 const messages = defineMessages({
@@ -116,7 +117,8 @@ const LessonCoursePicker = ({ disabled, label, noneLabel, selectedId, unknownLab
     const handleSelect = useCallback((e) => onSelect(e.currentTarget.value), [onSelect]);
     const handleNone = useCallback(() => onSelect(null), [onSelect]);
 
-    const rows = pickerCourses(assignableCourses(COURSES), { audience, category }, selectedId);
+    const courses = assignableCourses(coursesForLocale(COURSES, intl.locale, [selectedId]));
+    const rows = pickerCourses(courses, { audience, category }, selectedId);
     const unknown = selectedId && !COURSES.some((c) => c.id === selectedId);
 
     const countText = (course) => {

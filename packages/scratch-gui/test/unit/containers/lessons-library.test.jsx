@@ -28,7 +28,7 @@ const buildStore = ({ visible, focus = null, startFocus = false, challengeId = n
         },
     });
 
-const renderUnconnected = (props = {}) => {
+const renderUnconnected = (props = {}, locale = 'en') => {
     const store = buildStore({ visible: true });
     const all = {
         colorMode: 'default',
@@ -42,7 +42,7 @@ const renderUnconnected = (props = {}) => {
     };
     const utils = render(
         <Provider store={store}>
-            <IntlProvider locale="en">
+            <IntlProvider locale={locale} onError={() => {}}>
                 <LessonsLibrary {...all} />
             </IntlProvider>
         </Provider>,
@@ -50,7 +50,7 @@ const renderUnconnected = (props = {}) => {
     const rerender = (next) =>
         utils.rerender(
             <Provider store={store}>
-                <IntlProvider locale="en">
+                <IntlProvider locale={locale} onError={() => {}}>
                     <LessonsLibrary {...all} {...next} />
                 </IntlProvider>
             </Provider>,
@@ -329,5 +329,46 @@ describe('LessonsLibrary container: reopened during a challenge (#3386)', () => 
         });
         expect(getByTestId('lessons-library-lesson-blocks-l1')).toHaveAttribute('data-focused', 'true');
         expect(getByTestId(`lessons-library-challenge-${CHALLENGE_ID}`)).toHaveAttribute('data-current', 'true');
+    });
+});
+
+describe('the courses written in Japanese (the Japanese tab is only in the Japanese locales)', () => {
+    const DNCL_ID = 'trace-table-l1-count';
+    const DNCL_TAB = 'lessons-library-tab-dncl';
+    const COURSE = 'lessons-library-course-trace-table';
+    const lesson = normalizeAssignmentLesson({
+        courseId: 'trace-table',
+        challengeIds: [DNCL_ID],
+        requiredChallengeIds: [DNCL_ID],
+        completion: { type: 'all' },
+    });
+
+    test.each(['ja', 'ja-Hira'])('%s: the two courses are listed under Japanese', (locale) => {
+        const { getByTestId } = renderUnconnected({}, locale);
+        fireEvent.click(getByTestId(DNCL_TAB));
+        expect(getByTestId(COURSE)).toBeInTheDocument();
+        expect(getByTestId('lessons-library-course-array-index')).toBeInTheDocument();
+    });
+
+    test('en: they are not listed, nor is the language', () => {
+        const { queryByTestId } = renderUnconnected();
+        expect(queryByTestId(DNCL_TAB)).toBeNull();
+    });
+
+    test.each([
+        ['a URL or "Next challenge"', { focusChallengeId: DNCL_ID }],
+        ['the open challenge', { currentChallengeId: DNCL_ID }],
+        ['"Start" of an assignment', { lesson, assignmentOnly: true }],
+    ])('en: %s still opens the course, without the other one', (_name, props) => {
+        const { getByTestId, queryByTestId } = renderUnconnected(props);
+        expect(getByTestId(COURSE)).toBeInTheDocument();
+        expect(getByTestId(`lessons-library-challenge-${DNCL_ID}`)).toBeInTheDocument();
+        expect(queryByTestId('lessons-library-course-array-index')).toBeNull();
+    });
+
+    test('en: the course of the assignment can be chosen from the menu too', () => {
+        const { getByTestId } = renderUnconnected({ lesson });
+        fireEvent.click(getByTestId(DNCL_TAB));
+        expect(getByTestId(COURSE)).toBeInTheDocument();
     });
 });

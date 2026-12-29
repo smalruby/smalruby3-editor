@@ -9,6 +9,7 @@ import { emptyProgress } from '../../../../src/lib/lessons/lesson-progress';
 import {
     CATEGORY_NAV_SPY_OFFSET,
     categoryNavItems,
+    coursesForLocale,
     currentCategory,
     filterCourseStatuses,
     groupStatusesByCategory,
@@ -267,5 +268,26 @@ describe('sortCoursesByCategory (#2792)', () => {
             'hw6',
             'hw9',
         ]);
+    });
+});
+
+describe('coursesForLocale', () => {
+    const blocks = makeCourse('blocks', []);
+    const ruby = makeCourse('ruby', [], LANGUAGES.RUBY);
+    const dncl = makeCourse('dncl', [], LANGUAGES.DNCL);
+    const other = makeCourse('dncl2', [], LANGUAGES.DNCL);
+    const courses = [blocks, ruby, dncl, other];
+
+    test.each(['ja', 'ja-Hira'])('%s: every course, as it is', (locale) => {
+        expect(coursesForLocale(courses, locale)).toEqual(courses);
+    });
+
+    test('the locales without the Japanese tab do not have the Japanese courses', () => {
+        expect(coursesForLocale(courses, 'en')).toEqual([blocks, ruby]);
+        expect(libraryLanguages(coursesForLocale(COURSES, 'en'))).toEqual([LANGUAGES.BLOCKS, LANGUAGES.RUBY]);
+    });
+
+    test('keeps the course a URL, an assignment or the open challenge points to', () => {
+        expect(coursesForLocale(courses, 'en', ['dncl', null])).toEqual([blocks, ruby, dncl]);
     });
 });

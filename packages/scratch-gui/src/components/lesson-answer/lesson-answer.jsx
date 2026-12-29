@@ -49,6 +49,7 @@ const LessonAnswer = ({
     onAnswer,
     onAnswered,
     onCompleted,
+    onJudged = null,
     onNext,
     onSetAnswers,
     step,
@@ -125,6 +126,11 @@ const LessonAnswer = ({
 
     const show = useCallback(
         ({ start = 0, trace = null, ...outcome }) => {
+            // 書きかえで、もとのまま動かした・全部消したものは、答えに数えない
+            const isAnswer = !kind.isEditable || ![firstProgram.trim(), ''].includes(program.trim());
+            if (onJudged && isAnswer && [ANSWER_RESULTS.RIGHT, ANSWER_RESULTS.WRONG].includes(outcome.kind)) {
+                onJudged(outcome.kind === ANSWER_RESULTS.RIGHT);
+            }
             if (outcome.kind === ANSWER_RESULTS.RIGHT) {
                 solve({ ...outcome, title: t('right'), notes: [step.note] }, trace);
                 return;
@@ -137,7 +143,7 @@ const LessonAnswer = ({
             // 空と数でないものは、答えた回数に数えない
             if (isWrong) onAnswered();
         },
-        [onAnswered, solve, step, t],
+        [firstProgram, kind, onAnswered, onJudged, program, solve, step, t],
     );
 
     const handleCheck = useCallback(() => {
@@ -164,6 +170,7 @@ const LessonAnswer = ({
     }, [answer, course, intl, kind, model, show, step, t]);
 
     const handleReveal = useCallback(() => {
+        if (onJudged) onJudged(null);
         if (model.answer) {
             setAnswerProgramAsked((count) => count + 1);
             return;
@@ -172,7 +179,7 @@ const LessonAnswer = ({
         const { rows, trace } = kind.check({ course, intl, model, step, values });
         onSetAnswers(values);
         solve({ kind: SEEN, rows, title: t('seen'), notes: [t('seenFilled'), step.note, t('seenNext')] }, trace);
-    }, [course, intl, kind, model, onSetAnswers, solve, step, t]);
+    }, [course, intl, kind, model, onJudged, onSetAnswers, solve, step, t]);
     useEffect(() => {
         if (answerProgramAsked === 0) return;
         scrollTo(answerProgramRef.current);
@@ -372,6 +379,8 @@ LessonAnswer.propTypes = {
     // 1 回答えた・答えを見た
     onAnswered: PropTypes.func.isRequired,
     onCompleted: PropTypes.func.isRequired,
+    // 答え合わせをした（合ったか）・答えを見た（null）
+    onJudged: PropTypes.func,
     onNext: PropTypes.func.isRequired,
     onSetAnswers: PropTypes.func.isRequired,
     step: PropTypes.shape({

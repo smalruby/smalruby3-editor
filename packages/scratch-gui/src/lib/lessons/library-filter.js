@@ -1,5 +1,6 @@
 // レッスン表の絞り込み（検索）と、上の帯に出すもの（言語のボタン・ジャンルのリンク）を決める純粋関数。
 // 見せる側は components/lessons-library/lessons-library.jsx。
+import { isJapaneseLocale } from '../locale-utils';
 import { COURSE_CATEGORY_ORDER, LANGUAGES } from './courses';
 import { courseProgress } from './lesson-progress';
 
@@ -67,6 +68,20 @@ export const filterCourseStatuses = (courses, progress, query, nameOf) => {
         })
         .filter((status) => !q || status.lessons.length > 0);
 };
+
+/**
+ * いまの表示の言葉で一覧に出すコース。日本語で書くコース（`LANGUAGES.DNCL`）は、日本語タブのある表示（ja / ja-Hira）でだけ
+ * 出す。ほかの表示でも、URL・クラスの課題・いま開いているチャレンジが指すコースは残す（開いた先を行き止まりにしない）。
+ * コースの一覧を見せる画面（レッスン表・課題のコース選び）は、どれもこれを通す。id から探す所（`findCourse` など）は通さない。
+ * @param {Array<object>} courses - コース。
+ * @param {string} locale - いまの locale。
+ * @param {Array<?string>} [keepIds] - いつも残すコースの id（null は無視する）。
+ * @returns {Array<object>} 出すコース（並びはもとのまま）。
+ */
+export const coursesForLocale = (courses, locale, keepIds = []) =>
+    courses.filter(
+        (course) => course.language !== LANGUAGES.DNCL || isJapaneseLocale(locale) || keepIds.includes(course.id),
+    );
 
 /**
  * 上の帯に出す言語（コースがある言語だけ。並びは `LANGUAGE_ORDER`）。Ruby・日本語のボタンは

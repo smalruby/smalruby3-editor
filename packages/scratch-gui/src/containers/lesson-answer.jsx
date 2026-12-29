@@ -7,6 +7,8 @@ import { connect } from 'react-redux';
 import { answerMessage } from '../components/lesson-answer/answer-messages';
 import LessonAnswerScreen from '../components/lesson-answer/lesson-answer.jsx';
 import { nextAnswerChallenge } from '../lib/lessons/answer-problems/next-challenge';
+import { findChallenge } from '../lib/lessons/courses';
+import { sendFirstAnswerEvent } from '../lib/lessons/lesson-analytics';
 import { isChallengeCompleted } from '../lib/lessons/lesson-progress';
 import { openAssignmentLessonsLibrary, openLessonsLibraryAt } from '../lib/lessons/open-lessons-library';
 import { EMPTY_ANSWER, markAnswered, setAnswer, setAnswers } from '../reducers/answer-problem';
@@ -23,6 +25,7 @@ const LessonAnswer = ({
     isStarting = false,
     lastAssignmentChallengeId = null,
     progress,
+    teacherLoggedIn = false,
     vm = null,
 }) => {
     const intl = useIntl();
@@ -30,6 +33,11 @@ const LessonAnswer = ({
     const handleAnswer = useCallback((key, value) => dispatch(setAnswer(id, key, value)), [dispatch, id]);
     const handleAnswered = useCallback(() => dispatch(markAnswered(id)), [dispatch, id]);
     const handleCompleted = useCallback(() => dispatch(markChallengeCompleted(id)), [dispatch, id]);
+    const { clearedAt = null } = progress;
+    const handleJudged = useCallback(
+        (isRight) => sendFirstAnswerEvent(findChallenge(id), isRight, { clearedAt, fromAssignment, teacherLoggedIn }),
+        [clearedAt, fromAssignment, id, teacherLoggedIn],
+    );
     const handleSetAnswers = useCallback((values) => dispatch(setAnswers(id, values)), [dispatch, id]);
     // 課題の「おさらい」からは、続きを始めずに課題だけのレッスン表へもどる（「できた！」の「次のチャレンジ」と同じ）
     const next = useMemo(
@@ -68,6 +76,7 @@ const LessonAnswer = ({
             onAnswer={handleAnswer}
             onAnswered={handleAnswered}
             onCompleted={handleCompleted}
+            onJudged={handleJudged}
             onNext={handleNext}
             onSetAnswers={handleSetAnswers}
         />
@@ -92,11 +101,13 @@ LessonAnswer.propTypes = {
     isStarting: PropTypes.bool,
     lastAssignmentChallengeId: PropTypes.string,
     progress: PropTypes.shape({ challenges: PropTypes.object.isRequired, clearedAt: PropTypes.string }).isRequired,
+    // 先生がクラス管理にログイン中か（そのときは GA に送らない）
+    teacherLoggedIn: PropTypes.bool,
     vm: PropTypes.shape({ runtime: PropTypes.object }),
 };
 
 const mapStateToProps = (state) => {
-    const { answerProblem, lessonMode, vm } = state.scratchGui;
+    const { answerProblem, classroom, lessonMode, vm } = state.scratchGui;
     const current = getCurrentChallenge(state);
     return {
         answers: answerProblem,
@@ -107,6 +118,7 @@ const mapStateToProps = (state) => {
         isStarting: lessonMode.pendingChallengeId !== null,
         lastAssignmentChallengeId: lessonMode.lastAssignmentChallengeId || null,
         progress: lessonMode.progress,
+        teacherLoggedIn: Boolean(classroom && classroom.teacherLoggedIn),
         vm,
     };
 };
