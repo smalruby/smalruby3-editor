@@ -531,7 +531,7 @@ const TeacherMemberDetail = ({
                                     >
                                         <b className={styles.previousTeacherCommentLabel}>
                                             <FormattedMessage
-                                                defaultMessage="Earlier comment (before submitting again)"
+                                                defaultMessage="Previous comment (before submitting again)"
                                                 description="Teacher screens: label of the comment returned on the student's earlier submission (#5554)"
                                                 id="gui.classroom.teacherDetail.previousComment"
                                             />
@@ -622,7 +622,7 @@ const TeacherMemberDetail = ({
                                             </b>
                                             <small>
                                                 <FormattedMessage
-                                                    defaultMessage='The student&apos;s look-back says "Submit it again"'
+                                                    defaultMessage="The student's look-back says &quot;Let's submit again&quot;"
                                                     description="Member detail: note under 「Fix it and submit again」 (#5554)"
                                                     id="gui.classroom.teacherDetail.returnResubmitNote"
                                                 />
