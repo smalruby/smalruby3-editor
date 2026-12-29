@@ -167,7 +167,7 @@ const goodQuestions = [
         id: 'q1', text: 'どちらの案にしますか',
         options: [{ key: 'a', label: '案 A', desc: '速い' }, { key: 'b', label: '案 B' }],
         recommended: 'a',
-        evaluation: { teacher: '口で指示する場所が変わると、授業の案内が通らない', student: '探すボタンが変わると、作品を動かせずに止まる',
+        evaluation: { earlier: '無かった（探した言葉: 旗・始め方）', teacher: '口で指示する場所が変わると、授業の案内が通らない', student: '探すボタンが変わると、作品を動かせずに止まる',
             options: { a: 'いまの指示のまま動かせる', b: '別の始め方を教え直す' }, basis: '先生の口での指示が変わらないため', learned: '無い',
             humanOnly: '授業での使い方を変えるかどうかの選択のため' },
     },

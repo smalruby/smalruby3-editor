@@ -11,7 +11,7 @@
 #
 # questions.json の形は worker の結果の questions と同じ（docs/autopilot/autonomous-contract.md §2.3）:
 #   {"questions":[{"id":"q1","text":"…","options":[{"key":"a","label":"…","desc":"…"}],"recommended":"a",
-#     "evaluation":{"teacher":"…","student":"…","options":{"a":"…","b":"…"},"basis":"…","learned":"…","humanOnly":"…"}}],
+#     "evaluation":{"earlier":"…","teacher":"…","student":"…","options":{"a":"…","b":"…"},"basis":"…","learned":"…","humanOnly":"…"}}],
 #    "reason":"…"}
 #   evaluation（相談の評価）が無いと、何も書かずに理由を出して止まる（docs/autopilot/README.md の「相談の評価」・#5319）。
 #

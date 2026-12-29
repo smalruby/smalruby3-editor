@@ -33,7 +33,7 @@ test('contract: followUps の不正な形を落とす', () => {
     assert.strictEqual(bad([{ number: 11, sameCode: 'yes' }]), false);
     // ask は質問が必須
     assert.strictEqual(bad([{ number: 11, mode: 'ask' }]), false);
-    const evaluation = { teacher: '旗の場所を口で指示するので、消えると案内が通らない', student: '旗を探して押せないと、作品を動かせずに止まる',
+    const evaluation = { earlier: '無かった（探した言葉: 旗・始め方）', teacher: '旗の場所を口で指示するので、消えると案内が通らない', student: '旗を探して押せないと、作品を動かせずに止まる',
         options: { a: 'いまの指示のまま動かせる', b: '別の始め方を教え直す' }, basis: '先生の口での指示が変わらないため', learned: '無い',
         humanOnly: '授業での始め方を変えるかどうかの選択なので' };
     assert.strictEqual(bad([{ number: 11, mode: 'ask', questions: [{ id: 'q1', text: 't', options: [{ key: 'a', label: 'A' }, { key: 'b', label: 'B' }], recommended: 'a', evaluation }] }]), true);

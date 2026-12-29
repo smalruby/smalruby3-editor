@@ -1841,7 +1841,10 @@ function questionCard(entry, open) {
       + '<span class="small">質問 ' + entry.questions.length + (recSay ? ' · AI の推奨 ' + esc(recSay) : '') + '</span>'
       + '<button type="button" class="btn" data-act="q-open" data-issue="' + issue + '">開いて答える</button></div></div>';
   }
-  const qs = entry.questions.map((q) => '<div class="qq"><div class="why">' + esc(q.text) + '</div><div class="opts">'
+  const qs = entry.questions.map((q) => '<div class="qq"><div class="why">' + esc(q.text) + '</div>'
+    // 前の決めを見ずに答えて、逆の答えになるのを防ぐ
+    + (q.evaluation && q.evaluation.earlier ? '<div class="small" data-testid="inbox-question-earlier">前の決め: ' + esc(String(q.evaluation.earlier).replace(/^前の決め[ ]*[:：][ ]*/, '')) + '</div>' : '')
+    + '<div class="opts">'
     + (q.options || []).map((o, oi) => '<button type="button" class="opt" data-act="pick" data-issue="' + issue + '" data-q="' + esc(q.id) + '" data-k="' + esc(o.key) + '"'
       + ' aria-pressed="' + (picks[q.id] === o.key) + '"><span class="key">' + optionMark(oi) + '</span><span><span>' + esc(o.label) + '</span>'
       + (q.recommended === o.key ? '<span class="rec">AI の推奨</span>' : '') + (o.desc ? '<span class="desc">' + esc(o.desc) + '</span>' : '')

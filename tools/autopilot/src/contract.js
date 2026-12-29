@@ -386,6 +386,7 @@ function withStoryQuestion(obj) {
             ],
             recommended: 'keep',
             evaluation: {
+                earlier: '無かった（探した言葉: 無い。worker が質問を書かなかったので、本体は探していない。合意したことは EPIC の本文にある）',
                 teacher: 'worker が影響を書かなかった。上の理由と Issue を見て決める',
                 student: 'worker が影響を書かなかった。上の理由と Issue を見て決める',
                 options: { keep: '合意した一部が、この EPIC では使えないまま出る', change: '合意した使い方が変わる' },
