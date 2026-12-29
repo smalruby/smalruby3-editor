@@ -140,12 +140,12 @@ function newLearningEntry(input, opts) {
 
 // ---------------------------------------------------------------- 下書きの学び（#4512）
 //
-// 人間の判断（リリース確認の人間の回・確認ページの決定待ち・モニターの質問の答え・迷った判断の確かめ・
+// 人間の判断（リリース確認の人間の回・確認ページの決定待ち・モニターの質問の答え・
 // address-review が扱った人間の指摘）を、理由が無くても粗い下書きの学びとして自動でためる。
 // きれいにするのは学びの見直し（#4488）で、AI が関係する PR の全体を見てから行う。
 // 同じ答えを 2 度ためないよう、出どころ（origin）と ref の鍵を置き場の `.seen.json` に覚える（学びを PR にして消したあとも）。
 
-/** 出どころ（`source.origin`）の一覧。`manual` は人の手（`autopilot-learn`・`POST /learnings`）でためたもの */
+/** 出どころ（`source.origin`）の一覧。`manual` は人の手（`autopilot-learn`・`POST /learnings`）でためたもの。`judgment-check` は、もうやめた確かめでためた古い学びを読むために残す */
 const LEARNING_ORIGINS = ['manual', 'release-check', 'decision-page', 'monitor-answer', 'judgment-check', 'address-review'];
 
 /** 出どころの表示名（モニター・docs と同じ） */
@@ -295,25 +295,16 @@ function draftsFromReleaseAnswer(p) {
     return out;
 }
 
-/** 判断の確かめの質問文の鍵（「<分野>/<種類>」）から分野を取る（純粋関数） */
-function judgmentAreaFromText(text) {
-    const m = /「([a-z0-9][a-z0-9-]{0,40})\/[^」]*」/.exec(String(text || ''));
-    return m ? m[1] : null;
-}
-
 /**
- * モニターの質問の答えから、下書きの学びの入力を作る（純粋関数・#4512 の 3 と 4）。
+ * モニターの質問の答えから、下書きの学びの入力を作る（純粋関数・#4512 の 3）。
  * おすすめ（`recommended`）のある質問で、ほかの選択肢かメモだけの答えを選んだものを下書きにする。
- * 置き場の 1 件の `origin` が `judgment-check`（迷った判断の確かめ）なら出どころもそうし、分野を質問の鍵から取る。
  * @param {number} issue
- * @param {object} entry 答えの置き場の 1 件 { round, origin?, questions }
+ * @param {object} entry 答えの置き場の 1 件 { round, questions }
  * @param {object[]} records `planMonitorAnswer` の records
  * @returns {object[]}
  */
 function draftsFromMonitorAnswer(issue, entry, records) {
     if (!Number.isInteger(issue) || !entry || !Array.isArray(entry.questions)) return [];
-    const judgment = entry.origin === 'judgment-check';
-    const origin = judgment ? 'judgment-check' : 'monitor-answer';
     const round = Number.isInteger(entry.round) ? entry.round : 1;
     const byId = new Map(entry.questions.map((q) => [q.id, q]));
     const label = (q, key) => {
@@ -328,18 +319,14 @@ function draftsFromMonitorAnswer(issue, entry, records) {
         const question = draftSnippet(String(q.text || '').split('\n')[0], 200);
         const rec = label(q, q.recommended);
         const answer = r.key == null ? `（選択肢から選ばずメモで答えた）${note ? ` ${note}` : ''}` : label(q, r.key);
-        const area = judgment ? judgmentAreaFromText(q.text) : null;
         out.push({
-            kind: judgment ? 'review' : 'intent',
-            areas: [area || GENERAL_AREA],
+            kind: 'intent',
+            areas: [GENERAL_AREA],
             draft: true,
-            text: judgment
-                ? `（下書き）迷った判断の確かめ #${issue}（${q.id}）で、人間は AI の判断と違う答え（${answer}）をした。`
-                    + 'どの判断がまちがいで、次からどう選ぶかを、見直しで考える。'
-                : `（下書き）#${issue} の質問 ${q.id}「${question}」で、人間は AI のおすすめ（${rec}）と違う答え（${answer}）をした。`
+            text: `（下書き）#${issue} の質問 ${q.id}「${question}」で、人間は AI のおすすめ（${rec}）と違う答え（${answer}）をした。`
                     + 'なぜ違ったか・次からどう選ぶかを、見直しで考える。',
             reason: note || null,
-            source: { origin, ref: `#${issue}/r${round}/${q.id}`, issue, question, recommendation: rec, answer },
+            source: { origin: 'monitor-answer', ref: `#${issue}/r${round}/${q.id}`, issue, question, recommendation: rec, answer },
         });
     }
     return out;
@@ -1161,7 +1148,6 @@ module.exports = {
     draftsFromReleaseAnswer,
     draftsFromMonitorAnswer,
     draftsFromResult,
-    judgmentAreaFromText,
     planLearningsReviewOutcome,
     LEARNINGS_REVIEW_FILE,
     LEARNINGS_REVIEW_CHOICES,

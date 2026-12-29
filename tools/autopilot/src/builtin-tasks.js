@@ -39,7 +39,7 @@ const SEO_ISSUE_COMMAND = `node -e 'const i = require("./tools/autopilot/src/seo
 
 /**
  * 組みこみのタスク。`scope` は Issue をいくつ持つか:
- *  - `assignee`: 担当（daemon）ごとに 1 つ。自分の環境の鍵・台帳・担当の Issue だけを見るもの
+ *  - `assignee`: 担当（daemon）ごとに 1 つ。自分の環境の鍵・担当の Issue だけを見るもの
  *  - `repo`: 全体で 1 つ。だれの daemon が動かしても同じもの
  */
 const BUILTIN_CATALOG = Object.freeze([
@@ -51,17 +51,6 @@ const BUILTIN_CATALOG = Object.freeze([
             'コンテナで `bin/credential-expiry` を流し、残りの日数を見る。',
             'どれかの残りが 14 日を切っていたら、ホストの Claude の `/rotate-credentials` で取り替える（手順の正は `docs/github-app-bot/README.md` の「鍵のローテーション」）。',
             '開いている「…を取り替える」の Issue があれば、取り替えたあとに閉じる。',
-        ],
-    },
-    {
-        name: 'judgment-check', legacyId: 'judgment-check', scope: 'assignee', cron: '30 16 * * 1-5',
-        label: 'AI の迷った判断を人間に確かめる',
-        what: 'AI の迷った判断・見送りの台帳（`tmp/autopilot-judgments.jsonl`）がたまったら、確かめの Issue を作ってモニターで聞く。前の確かめが開いているあいだは聞かない。',
-        manual: [
-            '`tools/autopilot/bin/autopilot-judgment count` を流し、`due` に出た鍵（たまったもの）を見る。空なら終わり。',
-            '`tmp/autopilot-judgments.jsonl` の、その鍵の行（`title`・`chosen`・`alternatives`）を読み、AI の判断で合っているか、人間ならどう選ぶかを決める。',
-            '決めたことを `docs/autopilot/judgment-persona.md` に「次からはこう考える」の形で書き足し、develop 宛ての PR にする。',
-            '手で行うと、聞いた印は台帳に残らない。autopilot を再開したあとに、同じことをもう一度聞かれることがある。そのときは、同じ答えを選ぶ。',
         ],
     },
     {
