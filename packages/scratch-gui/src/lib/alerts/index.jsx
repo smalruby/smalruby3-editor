@@ -420,6 +420,19 @@ const alerts = [
         showRejoin: 'student'
     },
     {
+        alertId: 'classroomLeftInAnotherTab',
+        clearList: ['classroomLeftInAnotherTab', 'classroomSessionExpired'],
+        closeButton: true,
+        content: (
+            <FormattedMessage
+                defaultMessage="You left the class. You can save your project to your computer."
+                description="Alert in a tab with unsent work when the student left the class in another tab"
+                id="gui.classroom.leftInAnotherTab"
+            />
+        ),
+        level: AlertLevels.INFO
+    },
+    {
         alertId: 'classroomTeacherSessionExpired',
         clearList: ['classroomSessionExpired', 'classroomTeacherSessionExpired'],
         closeButton: true,

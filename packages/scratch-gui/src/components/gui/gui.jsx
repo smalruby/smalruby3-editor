@@ -55,6 +55,7 @@ import SmalrubotFirmwareModal from '../../containers/smalrubot-firmware-modal.js
 // === Smalruby: Start of classroom modal ===
 import ClassroomModal from '../../containers/classroom-modal.jsx';
 import ClassroomKickRequestWatcher from '../../containers/classroom-kick-request-watcher.jsx';
+import ClassroomLeaveWatcher from '../../containers/classroom-leave-watcher.jsx';
 import ClassroomWelcomeBackAutoOpen from '../../containers/classroom-welcome-back-auto-open.jsx';
 import ClassroomTeacherKickAlerts from '../../containers/classroom-teacher-kick-alerts.jsx';
 import ClassroomTeacherPanel from '../../containers/classroom-teacher-panel.jsx';
@@ -669,6 +670,7 @@ const GUIComponent = props => {
                     </ClassroomTeacherIntl>
                     <ClassroomPeerPanel />
                     <ClassroomSubmitReminder />
+                    <ClassroomLeaveWatcher />
                     {/* 開いたあとは隠して残す（作品を開いて戻ったとき、元の画面と採点の下書きを残す） */}
                     <ClassroomTeacherIntl>
                         <ClassroomTeacherModalHost />

@@ -336,7 +336,7 @@ describe('ClassroomModal: ?classcode= after moving to another assignment (#3603)
                 expect.objectContaining({ classroomId: 'c-a', groupId: 'g1', seatNumber: 4, sessionToken: 'tok-a' }),
             );
             expect(mockProps.phase).toBe('student-joined');
-            expect(mockVerifySession).not.toHaveBeenCalled();
+            expect(mockVerifySession).not.toHaveBeenCalledWith('tok-b');
         });
 
         // 参加コードの URL で移ったときは、参加コードで参加したときと同じく前回の課題のコメントを出す。

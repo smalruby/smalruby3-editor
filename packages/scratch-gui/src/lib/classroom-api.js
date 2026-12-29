@@ -305,6 +305,17 @@ class ClassroomAPI {
     }
 
     /**
+     * The student's own latest submission of each assignment of the class, for the reflection (EPIC #5514).
+     * @param {string} sessionToken - Student session token
+     * @param {string} classroomId - The joined assignment
+     * @returns {Promise<object>} the class's assignments, each with `submission` (images and the teacher's
+     *     comments; null when none). Fields: docs/classroom/architecture.md
+     */
+    async listMyClassSubmissions(sessionToken, classroomId) {
+        return this._request('GET', `/classrooms/${classroomId}/my-class-submissions`, null, sessionToken);
+    }
+
+    /**
      * Move to another assignment of the same class with the same seat (EPIC #2704).
      * 409 `{reason: 'seat-taken'}` when someone else sits there.
      * @param {string} sessionToken - Student session token
