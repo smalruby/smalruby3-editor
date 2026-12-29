@@ -2,6 +2,7 @@
 // 答えを書く問題の画面を、開いているチャレンジ・記録とつなぐコンテナ。
 import '@testing-library/jest-dom';
 import { act, fireEvent, render, screen } from '@testing-library/react';
+import { EventEmitter } from 'events';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
 import { Provider } from 'react-redux';
@@ -9,9 +10,15 @@ import { combineReducers, createStore } from 'redux';
 import LessonAnswer from '../../../src/containers/lesson-answer.jsx';
 import { ja } from '../../../src/lib/lessons/lessons.locale';
 import answerProblem from '../../../src/reducers/answer-problem';
-import lessonMode, { closeLesson, openChallenge, startChallenge } from '../../../src/reducers/lesson-mode';
+import lessonMode, {
+    clearProgress,
+    closeLesson,
+    openChallenge,
+    startChallenge,
+} from '../../../src/reducers/lesson-mode';
 
 const setup = (challengeId, options) => {
+    const vm = { runtime: new EventEmitter() };
     const store = createStore(
         combineReducers({
             scratchGui: combineReducers({
@@ -19,6 +26,7 @@ const setup = (challengeId, options) => {
                 lessonMode,
                 classroom: (s = {}) => s,
                 modals: (s = {}) => s,
+                vm: (s = vm) => s,
             }),
         }),
     );
@@ -35,7 +43,7 @@ const setup = (challengeId, options) => {
             </IntlProvider>
         </Provider>,
     );
-    return { store, state: () => store.getState().scratchGui, ...utils };
+    return { store, vm, state: () => store.getState().scratchGui, ...utils };
 };
 const id = (name) => screen.queryByTestId(`lesson-answer-${name}`);
 
@@ -78,4 +86,38 @@ test('the last challenge of a lesson goes to the next lesson, the last of the co
     setup('array-index-l3-table');
     fireEvent.click(id('reveal'));
     expect(id('next')).toHaveTextContent('ほかのチャレンジへ');
+});
+
+test('after the records are cleared, nothing of the person before is left and the challenge can be done again', () => {
+    const { store, state } = setup('trace-table-l1-table');
+    fireEvent.click(id('reveal'));
+    act(() => {
+        store.dispatch(clearProgress());
+    });
+    expect(id('message')).toBeNull();
+    expect(id('follow')).toBeNull();
+    expect(id('field-1-1')).toHaveValue('');
+    fireEvent.click(id('reveal'));
+    expect(state().lessonMode.progress.challenges).toHaveProperty('trace-table-l1-table');
+    expect(id('next')).toBeInTheDocument();
+});
+
+test('opening another project ends the lesson, so the project is not hidden under the screen', () => {
+    const { state, store, vm } = setup('trace-table-l1-table');
+    // 次のチャレンジを始めるときの新しい作品では、閉じない
+    act(() => {
+        store.dispatch(startChallenge('trace-table-l1-count'));
+    });
+    act(() => {
+        vm.runtime.emit('PROJECT_LOADED');
+    });
+    expect(id('screen')).toBeInTheDocument();
+    act(() => {
+        store.dispatch(openChallenge('trace-table-l1-count'));
+    });
+    act(() => {
+        vm.runtime.emit('PROJECT_LOADED');
+    });
+    expect(id('screen')).toBeNull();
+    expect(state().lessonMode.challengeId).toBeNull();
 });

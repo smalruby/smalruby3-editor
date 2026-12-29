@@ -1,7 +1,7 @@
 // 答えを書く問題（チャレンジの `answerProblem`）を開いているあいだだけ、エディタの上に答えを書く画面を出す。
 // gui.jsx の本体（.body-wrapper）の最初の子に置く。
 import PropTypes from 'prop-types';
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback, useEffect, useMemo } from 'react';
 import { useIntl } from 'react-intl';
 import { connect } from 'react-redux';
 import { answerMessage } from '../components/lesson-answer/answer-messages';
@@ -11,7 +11,7 @@ import { isChallengeCompleted } from '../lib/lessons/lesson-progress';
 import { openAssignmentLessonsLibrary, openLessonsLibraryAt } from '../lib/lessons/open-lessons-library';
 import { EMPTY_ANSWER, markAnswered, setAnswer, setAnswers } from '../reducers/answer-problem';
 import { selectStudentLesson } from '../reducers/classroom';
-import { getCurrentChallenge, markChallengeCompleted, startChallenge } from '../reducers/lesson-mode';
+import { closeLesson, getCurrentChallenge, markChallengeCompleted, startChallenge } from '../reducers/lesson-mode';
 
 const LessonAnswer = ({
     answers,
@@ -20,8 +20,10 @@ const LessonAnswer = ({
     dispatch,
     fromAssignment = false,
     fromReview = false,
+    isStarting = false,
     lastAssignmentChallengeId = null,
     progress,
+    vm = null,
 }) => {
     const intl = useIntl();
     const id = challenge ? challenge.id : null;
@@ -40,13 +42,23 @@ const LessonAnswer = ({
         else if (fromAssignment) openAssignmentLessonsLibrary(dispatch, id);
         else openLessonsLibraryAt(dispatch, id);
     }, [dispatch, fromAssignment, fromReview, id, lastAssignmentChallengeId, next]);
-    if (!challenge || !challenge.answerProblem) return null;
+    // ほかの作品を開いたら（ファイルから読みこむ・新しい作品・課題の作品など）、レッスンをおえる。重ねたままだと、開いた
+    // 作品がこの画面の下に隠れる。チャレンジを始めるときの新しい作品では閉じない
+    const isShown = Boolean(challenge && challenge.answerProblem);
+    useEffect(() => {
+        if (!isShown || isStarting || !vm || !vm.runtime) return () => {};
+        const handleLoaded = () => dispatch(closeLesson());
+        vm.runtime.on('PROJECT_LOADED', handleLoaded);
+        return () => vm.runtime.removeListener('PROJECT_LOADED', handleLoaded);
+    }, [dispatch, isShown, isStarting, vm]);
+    if (!isShown) return null;
     let nextLabel = 'library';
     if (next) nextLabel = next.isNewLesson ? 'nextLesson' : 'next';
     return (
         <LessonAnswerScreen
-            // チャレンジが変わったら、結果と「1 行ずつ見る」をはじめからにする
-            key={id}
+            // チャレンジが変わったら、結果と「1 行ずつ見る」をはじめからにする。記録を消したとき（「自分の記録ではない」）も、
+            // 前の人の結果を残さず、もう一度「できた」にできるようにする
+            key={`${id} ${progress.clearedAt || ''}`}
             answer={answers[id] || EMPTY_ANSWER}
             completed={isChallengeCompleted(progress, id)}
             course={challenge.answerProblem.course}
@@ -76,12 +88,15 @@ LessonAnswer.propTypes = {
     dispatch: PropTypes.func.isRequired,
     fromAssignment: PropTypes.bool,
     fromReview: PropTypes.bool,
+    // チャレンジを始めているところか（新しい作品を作っている）
+    isStarting: PropTypes.bool,
     lastAssignmentChallengeId: PropTypes.string,
-    progress: PropTypes.shape({ challenges: PropTypes.object.isRequired }).isRequired,
+    progress: PropTypes.shape({ challenges: PropTypes.object.isRequired, clearedAt: PropTypes.string }).isRequired,
+    vm: PropTypes.shape({ runtime: PropTypes.object }),
 };
 
 const mapStateToProps = (state) => {
-    const { answerProblem, lessonMode } = state.scratchGui;
+    const { answerProblem, lessonMode, vm } = state.scratchGui;
     const current = getCurrentChallenge(state);
     return {
         answers: answerProblem,
@@ -89,8 +104,10 @@ const mapStateToProps = (state) => {
         challenge: current ? current.challenge : null,
         fromAssignment: Boolean(lessonMode.fromAssignment),
         fromReview: Boolean(lessonMode.fromReview),
+        isStarting: lessonMode.pendingChallengeId !== null,
         lastAssignmentChallengeId: lessonMode.lastAssignmentChallengeId || null,
         progress: lessonMode.progress,
+        vm,
     };
 };
 

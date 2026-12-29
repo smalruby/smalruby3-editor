@@ -1,7 +1,6 @@
 // 書いた答えの記録（ページを開いているあいだだけ）。
 import answerProblemReducer, {
     answerProblemInitialState,
-    clearAnswers,
     markAnswered,
     setAnswer,
     setAnswers,
@@ -22,7 +21,7 @@ test('keeps the answers of each challenge, also after the lesson is closed', () 
 });
 
 test('answering once is remembered, also when the fields are cleared to try again', () => {
-    const state = run(setAnswers('a', { 0: '1' }), markAnswered('a'), clearAnswers('a'));
+    const state = run(setAnswers('a', { 0: '1' }), markAnswered('a'), setAnswers('a', {}));
     expect(state.a).toEqual({ values: {}, answered: true });
 });
 

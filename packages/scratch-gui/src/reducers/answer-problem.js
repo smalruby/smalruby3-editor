@@ -39,19 +39,12 @@ const reducer = function (state = initialState, action) {
 const setAnswer = (challengeId, key, value) => ({ type: SET_ANSWER, challengeId, key, value });
 
 /**
- * 全部の欄を入れかえる（答えを見たとき）。
+ * 全部の欄を入れかえる（答えを見たとき。もう一度、自分で解くときは空にする）。答えたことは覚えたまま。
  * @param {string} challengeId - チャレンジ。
  * @param {object} values - 欄 → 文字。
  * @returns {object} action。
  */
 const setAnswers = (challengeId, values) => ({ type: SET_ANSWERS, challengeId, values });
-
-/**
- * 欄を空にする（もう一度、自分で解くとき）。答えたことは覚えたまま。
- * @param {string} challengeId - チャレンジ。
- * @returns {object} action。
- */
-const clearAnswers = (challengeId) => setAnswers(challengeId, {});
 
 /**
  * 1 回答えた・答えを見た（これで動かせるようになる）。
@@ -60,11 +53,4 @@ const clearAnswers = (challengeId) => setAnswers(challengeId, {});
  */
 const markAnswered = (challengeId) => ({ type: MARK_ANSWERED, challengeId });
 
-export {
-    clearAnswers,
-    reducer as default,
-    initialState as answerProblemInitialState,
-    markAnswered,
-    setAnswer,
-    setAnswers,
-};
+export { reducer as default, initialState as answerProblemInitialState, markAnswered, setAnswer, setAnswers };
