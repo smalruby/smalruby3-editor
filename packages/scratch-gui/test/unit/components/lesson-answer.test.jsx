@@ -5,6 +5,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import React, { useState } from 'react';
 import { IntlProvider } from 'react-intl';
 import LessonAnswer from '../../../src/components/lesson-answer/lesson-answer.jsx';
+import ProgramView from '../../../src/components/lesson-answer/program-view.jsx';
 import { ARRAY_INDEX } from '../../../src/lib/lessons/answer-problems/array-index';
 import { lines } from '../../../src/lib/lessons/answer-problems/lines';
 import { TRACE_TABLE } from '../../../src/lib/lessons/answer-problems/trace-table';
@@ -204,6 +205,83 @@ describe('follow line by line', () => {
         press('line-number-1');
         expect(id('follow-position')).toHaveTextContent('この先、(01) は動きません');
         expect(line(3)).toHaveAttribute('aria-current', 'step');
+    });
+
+    const MOVES = ['first', 'back', 'forward', 'last'];
+    const locked = () => MOVES.filter((name) => id(`follow-${name}`).getAttribute('aria-disabled') === 'true');
+
+    test('the buttons which cannot move are locked at both ends, and none of them in the middle', () => {
+        open();
+        expect(locked()).toEqual(['first', 'back']);
+        press('follow-forward');
+        expect(locked()).toEqual([]);
+        press('follow-last');
+        expect(locked()).toEqual(['forward', 'last']);
+        press('follow-back');
+        expect(locked()).toEqual([]);
+        press('follow-first');
+        expect(locked()).toEqual(['first', 'back']);
+    });
+
+    test('a locked button keeps the focus and does nothing', () => {
+        open();
+        press('follow-last');
+        press('follow-back');
+        id('follow-forward').focus();
+        press('follow-forward');
+        expect(id('follow-forward')).toHaveAttribute('aria-disabled', 'true');
+        expect(id('follow-forward')).toHaveFocus();
+        expect(id('follow-forward')).toBeEnabled();
+        const end = id('follow-position').textContent;
+        press('follow-forward');
+        expect(id('follow-forward')).toHaveFocus();
+        expect(id('follow-position').textContent).toBe(end);
+    });
+
+    // 途中で止まったプログラムの記録では、さいごの時点にも行がある
+    const STOPPED = { out: [], steps: [1, 2, 3].map((number) => ({ line: number, out: 0, vars: {} })) };
+    const Stopped = () => {
+        const [position, setPosition] = useState(0);
+        return (
+            <IntlProvider locale="ja" messages={ja} onError={() => {}}>
+                <ProgramView
+                    canRun
+                    follow={{ position, trace: STOPPED }}
+                    program={lines('a = 1', 'b = 2', 'c = a / 0')}
+                    onMove={setPosition}
+                    onRun={() => {}}
+                />
+            </IntlProvider>
+        );
+    };
+
+    test('the end reached by a line number locks the buttons too, and a line which does not run changes none', () => {
+        render(<Stopped />);
+        press('line-number-2');
+        expect(locked()).toEqual([]);
+        press('line-number-3');
+        expect(locked()).toEqual(['forward', 'last']);
+        press('line-number-1');
+        expect(id('follow-position')).toHaveTextContent('この先、(01) は動きません');
+        expect(locked()).toEqual(['forward', 'last']);
+        press('follow-forward');
+        expect(id('follow-position')).toHaveTextContent('この先、(01) は動きません');
+    });
+});
+
+describe('the console after ▶', () => {
+    test('a program which prints nothing says so, not that nothing has been printed yet', () => {
+        const step = ARRAY_INDEX.lessons[2].steps[0];
+        expect(step.id).toBe('array-index-l3-table');
+        render(<Harness course={ARRAY_INDEX} done step={step} />);
+        press('run');
+        expect(id('console')).toHaveTextContent('（このプログラムは、何も表示しません）');
+    });
+
+    test('a program which prints shows only what it printed', () => {
+        render(<Harness done />);
+        press('run');
+        expect(id('console').textContent).toBe('合計150円');
     });
 });
 

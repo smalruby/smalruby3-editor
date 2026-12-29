@@ -50,11 +50,12 @@ const FollowPanel = ({ missingLine = null, onMove, position, trace }) => {
                     <ValueButton
                         className={styles.smallButton}
                         data-testid={`lesson-answer-follow-${name}`}
+                        isLocked={to === position}
                         key={name}
                         value={to}
                         onPress={onMove}
                     >
-                        {t(label)}
+                        <span>{t(label)}</span>
                     </ValueButton>
                 ))}
                 <span className={styles.followPosition} data-testid="lesson-answer-follow-position" role="status">
