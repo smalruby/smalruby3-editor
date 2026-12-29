@@ -43,6 +43,7 @@ import { buildLessonPayload, lessonDraftFromSaved } from '../../lib/classroom-le
 import { findCourse } from '../../lib/lessons/courses.js';
 import { AskAiButton } from '../ask-ai/ask-ai.jsx';
 import Spinner from '../spinner/spinner.jsx';
+import TruncatedText from '../truncated-text/truncated-text.jsx';
 import ClassroomButton from './classroom-button.jsx';
 import styles from './classroom-modal.css';
 import LessonScoringField from './lesson-scoring-field.jsx';
@@ -1607,13 +1608,14 @@ const TeacherEvaluation = ({
                             {intl.formatMessage(assignmentMessages.backToBook)}
                         </ClassroomButton>
                     )}
-                    <h3
+                    {/* Cut with「…」on a low screen: a tap shows the whole name too (a phone has no hover). */}
+                    <TruncatedText
+                        as="h3"
                         className={styles.evalAssignmentTitle}
                         data-testid="classroom-eval-assignment-title"
-                        title={lesson.assignmentName}
                     >
                         {lesson.assignmentName}
-                    </h3>
+                    </TruncatedText>
                     {confirmed && (
                         <span className={styles.evalReturnedBadge} data-testid="classroom-eval-confirmed">
                             {intl.formatMessage(assignmentMessages.confirmedBadge)}

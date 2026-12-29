@@ -14,7 +14,7 @@
  *   - 画面とページが横にはみ出さないか・1300×600 では手順が 1 行のままか
  * 課題名が長いとき (#5598) は、低い画面（932×430・844×390・812×375・740×360・667×320）だけで、結果の帯が出ているあいだも
  * 全部の大きさで同じことを見る。課題名が［‹ 採点簿］と同じ行の 1 行か・処理中の帯が 1 行で件数が見えるか・
- * 札［確定］が切れずに見えるかも見る。レッスンの課題（「○○ のレッスンの点」の行がある）は、読む前だけを見る。
+ * 札［確定］が切れずに見えるか・「…」で縮めた課題名の全部をタップで読めるかも見る。レッスンの課題（「○○ のレッスンの点」の行がある）は、読む前だけを見る。
  * 667×320 では、短い課題名でもこの行のぶん 2 行目が切れる（上の行の詰め方は #5527）ので、レッスンの課題では見ない。
  * を出す。1 つでも外れたら exit 1。［① 読み込む］は最低の 667×320 で押して採点を始める。
  *
@@ -226,7 +226,6 @@ const measure = (page) =>
             covered,
             overlapped,
             titleOneLine: Math.abs(middle(titleBox) - middle(back)) < 2 && titleBox.height < fontSize * 2,
-            titleTip: title.title === title.textContent,
             titleBox: `${Math.round(titleBox.width)}x${Math.round(titleBox.height)}`,
             badge: badge && {
                 whole:
@@ -261,7 +260,6 @@ const judge = async (page, locale, [width, height], state, long) => {
     const m = await measure(page);
     const name = `${locale}${long ? ` ${long}` : ''} ${width}x${height} ${state}`;
     if (long) {
-        record(m.titleTip, `${name}: 課題名の全部を title で読める`);
         record(m.titleOneLine, `${name}: 課題名が［‹ 採点簿］と同じ行の 1 行`, m.titleBox);
         if (m.progress) {
             record(m.progress.oneLine && m.progress.endSeen, `${name}: 処理中の帯が 1 行で、文の終わりまで見える`, m.progress.text);
@@ -280,6 +278,22 @@ const judge = async (page, locale, [width, height], state, long) => {
     await page.screenshot({
         path: `${SHOTS}classroom-grading-footer-${LABEL}${locale}-${long ? `${long}-` : ''}${width}x${height}-${state}.png`,
     });
+};
+
+/** 「…」で縮めた課題名を指でタップすると、全部の名前が出て、もう一度タップすると消えるか（スマホには title が出ない）。 */
+const judgeWholeName = async (page, name, whole) => {
+    const title = page.locator(tid('classroom-eval-assignment-title'));
+    const tooltip = page.locator(tid('truncated-text-tooltip'));
+    const cut = await title.evaluate((el) => el.scrollWidth > el.clientWidth);
+    const tap = async () => {
+        await title.dispatchEvent('pointerdown', { pointerType: 'touch' });
+        await title.dispatchEvent('click');
+    };
+    await tap();
+    const shown = (await tooltip.count()) ? await tooltip.textContent() : '';
+    if (shown) await tap();
+    const closed = (await tooltip.count()) === 0;
+    record(closed && shown === (cut ? whole : ''), `${name}: 縮めた課題名の全部をタップで読める`, cut ? shown : '縮んでいない');
 };
 
 /** タブと、その下の中身に届くか。Playwright の click は、隠れている・押せないときに失敗する。 */
@@ -368,6 +382,7 @@ const run = async (browser, locale, nameKey) => {
             await page.setViewportSize({ width, height });
             await page.waitForTimeout(long ? 150 : 400);
             await judge(page, locale, [width, height], state, long);
+            if (long) await judgeWholeName(page, `${label} ${width}x${height} ${state}`, LONG_NAMES[long]);
             if (extra) await extra([width, height]);
         }
     };
