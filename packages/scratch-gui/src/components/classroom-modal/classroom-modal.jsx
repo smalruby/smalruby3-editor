@@ -40,7 +40,9 @@ import {
 import StudentJoinForm from './student-join-form.jsx';
 import StudentJoinedConfirmation from './student-joined-confirmation.jsx';
 import { StudentLeaveConfirm, StudentLeaveLink, useLeaveConfirm } from './student-leave-confirm.jsx';
+import StudentReflection from './student-reflection.jsx';
 import StudentReplaceConfirm from './student-replace-confirm.jsx';
+import StudentReturnedNote from './student-returned-note.jsx';
 import partStyles from './student-screen-parts.css';
 import StudentSeatSelector from './student-seat-selector.jsx';
 import StudentStatusView from './student-status-view.jsx';
@@ -132,6 +134,11 @@ const ClassroomModal = ({
     onBackFromClassAssignments,
     onCancelSwitch,
     onOpenClassAssignments,
+    reflection = null,
+    onCloseReflection,
+    onOpenReflection,
+    onRetryReflection,
+    onSelectReflection,
     onSelectClassAssignment,
     onSubmitPrevious,
     onSubmitThenSwitch,
@@ -285,6 +292,13 @@ const ClassroomModal = ({
         currentStatus !== 'submitted' &&
         currentStatus !== 'returned' &&
         (!currentLesson || (!!currentLesson.submitWork && !currentLessonMain));
+    // 移った先の課題が返却済みなら、返却と先生のコメントを、移った直後の画面でも読めるようにする（#5302）
+    const returnedNote =
+        classroomState?.submissionStatus === 'returned' ? (
+            <StudentReturnedNote badge={!streamFull} teacherComment={teacherComment} />
+        ) : null;
+    // ふりかえり（EPIC #5514）。移る前の確認が要るとき（待っていた席が空いた）は、確認を先に出す
+    const showReflection = phase === 'student-class-assignments' && !!reflection && !switchConfirm;
     // 保存していない作品を置きかえる前の確認（#4659）。始め方のボタンの並びの代わりに出す。
     const replaceConfirm = replaceQuestion ? (
         <StudentReplaceConfirm kind={replaceQuestion} onCancel={onCancelReplace} onConfirm={onConfirmReplace} />
@@ -341,20 +355,23 @@ const ClassroomModal = ({
                 className={classNames(styles.body, styles.studentBody, {
                     // 課題の一覧は、本文の高さに合わせて一覧の枠だけが縮む（#3863・844x390）
                     [styles.studentBodyFill]: phase === 'student-class-assignments',
+                    [styles.studentBodyReflection]: showReflection,
                 })}
                 data-testid="classroom-modal"
             >
                 {/* Where the student is (#1792): replaces the "what to do next" text. */}
-                <StudentStepBand
-                    assignmentReopened={assignmentReopened}
-                    lesson={
-                        studentLesson && lessonStatus
-                            ? { submitWork: !!studentLesson.submitWork, cleared: !!lessonStatus.cleared }
-                            : null
-                    }
-                    phase={phase}
-                    submissionStatus={classroomState?.submissionStatus ?? null}
-                />
+                {!showReflection && (
+                    <StudentStepBand
+                        assignmentReopened={assignmentReopened}
+                        lesson={
+                            studentLesson && lessonStatus
+                                ? { submitWork: !!studentLesson.submitWork, cleared: !!lessonStatus.cleared }
+                                : null
+                        }
+                        phase={phase}
+                        submissionStatus={classroomState?.submissionStatus ?? null}
+                    />
+                )}
                 {/* クラスのストリーム（#3810）: いちばん上に今日の課題 */}
                 {streamFull && (
                     <div className={partStyles.streamMeta} data-testid="classroom-stream-meta">
@@ -392,7 +409,16 @@ const ClassroomModal = ({
                 )}
 
                 {/* Phase: student-class-assignments (EPIC #2704) */}
-                {phase === 'student-class-assignments' && (
+                {showReflection && (
+                    <StudentReflection
+                        {...reflection}
+                        seatNumber={classroomState?.seatNumber || null}
+                        onBack={onCloseReflection}
+                        onRetry={onRetryReflection}
+                        onSelect={onSelectReflection}
+                    />
+                )}
+                {phase === 'student-class-assignments' && !showReflection && (
                     <StudentClassAssignments
                         classAssignments={classAssignments}
                         classDisplayName={studentClassName || null}
@@ -409,6 +435,7 @@ const ClassroomModal = ({
                         onStopSwitchWaiting={onStopSwitchWaiting}
                         onBack={onBackFromClassAssignments}
                         onCancelSwitch={onCancelSwitch}
+                        onOpenReflection={onOpenReflection}
                         onSelect={onSelectClassAssignment}
                         onSubmitThenSwitch={onSubmitThenSwitch}
                         onSwitchWithoutSubmit={onSwitchWithoutSubmit}
@@ -469,6 +496,7 @@ const ClassroomModal = ({
                         isLoading={isLoading}
                         joinedInfo={joinedInfo}
                         replaceConfirm={replaceConfirm}
+                        returnedNote={returnedNote}
                         startMethod={startMethod}
                         studentLesson={studentLesson}
                         onClose={onClose}
@@ -494,6 +522,7 @@ const ClassroomModal = ({
                         joinedInfo={joinedInfo}
                         pageIndex={assignmentPageIndex}
                         replaceConfirm={replaceConfirm}
+                        returnedNote={returnedNote}
                         startMethod={startMethod}
                         onChooseStarter={onChooseStarter}
                         onClose={onClose}
@@ -560,7 +589,9 @@ const ClassroomModal = ({
                                 onSubmit={handleStreamSubmitCurrent}
                             />
                         )}
+                        {streamCurrent && returnedNote}
                         {previousLine}
+                        {stream.previous?.isCurrent && returnedNote}
                     </div>
                 )}
                 {streamFull && !streamLeave && (
@@ -626,6 +657,12 @@ ClassroomModal.propTypes = {
     onBackFromClassAssignments: PropTypes.func,
     onCancelSwitch: PropTypes.func,
     onOpenClassAssignments: PropTypes.func,
+    // ふりかえり（EPIC #5514）: 開いていれば StudentReflection に渡すもの
+    reflection: PropTypes.object,
+    onCloseReflection: PropTypes.func,
+    onOpenReflection: PropTypes.func,
+    onRetryReflection: PropTypes.func,
+    onSelectReflection: PropTypes.func,
     onSelectClassAssignment: PropTypes.func,
     // 「前回の作品を出す」「この作品を出す」 (previous / current)
     onSubmitPrevious: PropTypes.func,

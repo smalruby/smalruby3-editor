@@ -131,6 +131,17 @@ describe('reset-all', () => {
             expect(win.location.replace).toHaveBeenCalledWith('https://smalruby.app/preview/');
         });
 
+        test('tells the other tabs that the student left the class (EPIC #5514)', async () => {
+            const write = jest.spyOn(Storage.prototype, 'setItem');
+            const leaveClassroom = jest.fn(() => Promise.resolve());
+            await resetAll({ classroom: {}, leaveClassroom, win: fakeWindow() });
+            expect(write.mock.calls.map(([key]) => key)).not.toContain('smalruby:classroom:left');
+            await resetAll({ classroom: session, leaveClassroom, win: fakeWindow() });
+            expect(write.mock.calls.map(([key]) => key)).toContain('smalruby:classroom:left');
+            expect(window.localStorage).toHaveLength(0);
+            write.mockRestore();
+        });
+
         test('removes the records also when the class cannot be reached', async () => {
             window.localStorage.setItem('smalruby:classroom', '{}');
             const win = fakeWindow();

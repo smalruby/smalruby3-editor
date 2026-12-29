@@ -54,6 +54,16 @@ $teacher-screen-padding-top: $space-small;
     max-height: calc(100dvh - $library-header-height) !important;
 }
 
+/* ふりかえり: 回によって［次へ ▶］が動かないよう、本文の高さを決めて、画像の枠が残りの高さを取る */
+.student-body.student-body-reflection {
+    height: calc(100vh - 5.125rem - 8px);
+    max-height: 38rem;
+}
+
+:global(body.smalruby-mobile-mode) .student-body.student-body-reflection {
+    height: calc(100dvh - $library-header-height);
+}
+
 /* Seat screen: the grid (or, once a seat is picked, the confirmation with
    Join) on the left, notices on the right. When stacked, notices move above
    the grid so a student reads why they are back here before picking a seat. */

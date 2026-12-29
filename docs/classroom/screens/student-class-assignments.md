@@ -3,7 +3,7 @@
 クラスに属する課題で、同じクラスのほかの課題を選んで移る画面。クラスに属さない古い課題では出さない。API とデータの形は [architecture.md](../architecture.md#クラスの課題を選ぶ設計epic-2704)。
 
 - **前の画面**: [おかえりなさい](student-welcome.md)・[参加完了](student-joined.md)・[課題パネル](student-assignment-panel.md)・[クラスのストリーム](student-stream.md)の「課題の一覧」
-- **次の画面**: [課題を移る](student-switch.md)
+- **次の画面**: [課題を移る](student-switch.md)・[ふりかえり](student-reflection.md)
 - **部品**: `student-class-assignments.jsx`（`packages/scratch-gui/src/components/classroom-modal/`）
 - **画像の撮り直し**: `DOCS_SHOTS=1 node tools/playwright-verify/verify-classroom-viewport.mjs`。0387 は `capture-classroom-current-assignment-docs.mjs`
 
@@ -31,6 +31,7 @@
 |---|---|---|
 | 帯 | 「③ 課題を選ぶ」がいまの段 | — |
 | 詳細 | 「6年1組 2026年度 ・ 出席番号03」（クラス名と年度はおかえりなさい・参加完了の画面と同じ書き方。年度は言葉に合わせて「2026年度」「2026ねんど」「2026 school year」。年度の分からない古い参加ではクラス名だけ。年度は一覧の API（`class-assignments`）の `classYear` を使い、先生が参加のあとで年度を変えても新しい年度が出る。`classYear` を返さない古い API では参加したときの年度。クラス名も一覧の API の `className` で、先生が参加のあとで名前を変えても新しい名前が出る。`className` を返さない古い API・壊れた値・一覧をまだ読んでいないときは、ストリーム・おかえりなさいと同じく参加したときの名前に戻す（見出しを空にしない）） | — |
+| ふりかえり | 詳細の行の右端の「▶ ふりかえり」（文字リンク） | [ふりかえり](student-reflection.md)を開く。課題を移っているあいだなど、通信しているあいだは押せない |
 | 今日の課題の帯 | 小さな「📌 先生が決めた今日の課題」（📌 は先生が決めたときだけ。授業日で決めたときは「今日の課題」）、課題名、自分の状態の札 | 主ボタン［**この課題に取り組む**］（いま開いている課題が今日の課題なら、主ボタンは出さず「いま取り組んでいます」） |
 | 一覧 | トピックの見出し（青の文字。生徒の画面はクラスの色を知らない（色は先生のクラスの一覧の順で決まる）ので、主の色の青にする）の下に、行「課題名・授業日 10/27・状態の札」（授業日が未定の課題は「授業日 未定」）。いま開いている課題の行は左に青の線 | 行を押すとその課題へ移る |
 | これまでの課題 | 今日の課題の帯の下の「▸ これまでの課題（5）」（灰色の文字）。最初は閉じている。行が並ぶと、押してほしい主ボタン「この課題に取り組む」がかすむため | 押すと開く（▾）。もう一度押すか、課題を選ぶと閉じる。状態の凡例は、これまで・これからのどちらかを開いているときだけ出す |
@@ -45,6 +46,7 @@
 |---|---|---|
 | `student-class-assignments` | div | 生徒の課題の一覧（EPIC #2704）。帯の ③ は「課題を選ぶ」 |
 | `class-assignments-today` / `class-assignments-today-open` / `class-assignments-today-current` / `class-assignments-today-date` | div / button / span / span | 今日の課題の帯・［この課題に取り組む］・「いま取り組んでいます」・帯の授業日（授業日が今日でないときだけ） |
+| `class-assignments-reflection` | button | 「▶ ふりかえり」 |
 | `class-assignments-list` | div | 一覧の枠（この中だけスクロール） |
 | `class-assignment-row-{classroomId}` | button | 一覧の行。いま開いている課題は `data-current="true"` で押せない |
 | `class-assignments-past-toggle` / `class-assignments-past` | button / div | 今日の課題の帯の下の「これまでの課題（N）」（`aria-expanded`。最初は閉じている）・開いたときの中身 |

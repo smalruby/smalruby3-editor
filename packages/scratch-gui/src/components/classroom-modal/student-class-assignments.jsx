@@ -87,6 +87,7 @@ StatusBadge.propTypes = { status: PropTypes.string };
  * @param {?object} props.switchKickPending - 送った退室依頼 {seatNumber, toName}
  * @param {Function} props.onBack - もどる
  * @param {Function} props.onCancelSwitch - 確認で［やめる］
+ * @param {?Function} props.onOpenReflection - ［▶ ふりかえり］
  * @param {Function} props.onSelect - 課題を選ぶ (assignment)
  * @param {Function} props.onStopSwitchWaiting - 移る先の席を待つのをやめる
  * @param {Function} props.onSubmitThenSwitch - 確認で［提出してから移る］
@@ -108,6 +109,7 @@ const StudentClassAssignments = ({
     switchKickPending = null,
     onBack,
     onCancelSwitch,
+    onOpenReflection = null,
     onSelect,
     onStopSwitchWaiting,
     onSubmitThenSwitch,
@@ -302,6 +304,21 @@ const StudentClassAssignments = ({
                         values={{ seat: seatLabel }}
                     />
                 </span>
+                {onOpenReflection && (
+                    <span className={styles.reflectionLink}>
+                        <StudentTextLink
+                            dataTestId="class-assignments-reflection"
+                            disabled={isLoading}
+                            onClick={onOpenReflection}
+                        >
+                            <FormattedMessage
+                                defaultMessage="▶ Look back"
+                                description="Link at the top right of the student class assignment list: look back at the student's own works and the teacher's comments, lesson by lesson"
+                                id="gui.classroom.classAssignments.reflection"
+                            />
+                        </StudentTextLink>
+                    </span>
+                )}
             </div>
             {/* いまの課題の保存期限が切れた（#3877）: 理由を 1 行出し、下のいつもの一覧から期限内の課題を選んでもらう */}
             {classAssignments?.currentExpired && (
@@ -622,6 +639,7 @@ StudentClassAssignments.propTypes = {
     }),
     onBack: PropTypes.func.isRequired,
     onCancelSwitch: PropTypes.func.isRequired,
+    onOpenReflection: PropTypes.func,
     onSelect: PropTypes.func.isRequired,
     onStopSwitchWaiting: PropTypes.func,
     onSubmitThenSwitch: PropTypes.func.isRequired,

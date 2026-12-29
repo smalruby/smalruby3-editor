@@ -17,6 +17,7 @@ const StudentJoinedConfirmation = ({
     isLoading,
     joinedInfo,
     replaceConfirm = null,
+    returnedNote = null,
     startMethod,
     studentLesson = null,
     onClose,
@@ -68,6 +69,7 @@ const StudentJoinedConfirmation = ({
                 </div>
             )}
             <StudentPreviousComment previousComment={joinedInfo.previousComment} />
+            {returnedNote}
             <ErrorDisplay error={error} errorTitle={errorTitle} />
             {/* One main button: the way to start decided by decideStartMethod (#1793).
             The other ways sit under 「ほかの始め方」. Nothing is loaded until the
@@ -93,6 +95,8 @@ const StudentJoinedConfirmation = ({
 StudentJoinedConfirmation.propTypes = {
     // 作品を置きかえる前の確認。あるあいだはボタンの並びの代わりに出す（#4659）
     replaceConfirm: PropTypes.node,
+    // この課題の返却（一覧から移った先が返却済みのとき・#5302）
+    returnedNote: PropTypes.node,
     continueOptions: PropTypes.object,
     error: PropTypes.string,
     errorTitle: PropTypes.string,

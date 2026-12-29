@@ -45,6 +45,7 @@ stateDiagram-v2
         state "課題パネル" as s_panel
         state "おかえりなさい" as s_status
         state "課題の一覧" as s_list
+        state "ふりかえり" as s_reflection
         state "提出の確認" as s_submit
         state "提出できました" as s_done
     }
@@ -62,6 +63,8 @@ stateDiagram-v2
     s_status --> s_list: 「課題の一覧」（クラスに属する課題）
     s_list --> s_joined: 別の課題へ移る（ページがあれば課題パネル）
     s_status --> s_seat: 「出席番号がちがう」
+    s_list --> s_reflection: ［▶ ふりかえり］
+    s_reflection --> s_list: ［◀ 課題の一覧］
     s_status --> s_join: 「クラスから出る」
     s_submit --> s_done: 提出した
     s_submit --> [*]: やめる
@@ -209,6 +212,7 @@ stateDiagram-v2
 | `smalruby:classroom:lastSeats` | この PC で前に入った出席番号。キーは `group:<groupId>`（クラス（学級）に入っている課題。`groupId` は `POST /classrooms/lookup` の応答）か `assignment:<classroomId>`（クラスに入っていない課題）、値は出席番号。番号選びの「前回は NN 番でした」に使う。「出席番号がちがう」で空けた番号と、先生に退室させられた番号は消す（自分の番号ではなかったため） |
 | `smalruby:classroom:kickRequest` | 退室依頼の中身（`joinCode`・`seatNumber`・`requestId`・`createdAt`）。依頼が生きている間（最長 1 時間）だけ残し、モーダルを閉じても承認・却下を見張るのに使う。課題を移るときの依頼（設計・「クラスの課題を選ぶ」）は `joinCode` の代わりに `toClassroomId` を持つ |
 | `smalruby:classroom:classSeatIds` | （「クラスの課題を選ぶ」）クラスごとの `classSeatId`。キーは `group:<groupId>`、値は `{seatNumber, classSeatId}`。参加・移ったときに残し、同じクラスの課題に同じ出席番号で参加するときだけ `POST /classrooms/join` に送る。`lastSeats` と同じく、「出席番号がちがう」で空けた番号と先生に退室させられた番号のものは消す |
+| `smalruby:classroom:left` | クラスから出たことを同じブラウザのほかのタブに知らせる合図。書いてすぐ消すので残らない（下の「別のタブでクラスから出たとき」） |
 | `smalruby:classroomUsed` | この端末でクラスを使ったことがある印。メニューバーに「クラス」を出すかに使う（`reducers/textbook-layout.js`） |
 
 生徒が課題に参加すると、以下の情報が localStorage に保存されます:
@@ -261,6 +265,16 @@ stateDiagram-v2
   `containers/classroom-teacher-menu.jsx`。スマホの画面では、このメニューが無いので消さない）。
 - 上の 2 つは、ログインが切れて、だれもログインしていなくなったときも同じ（席を離れたあとに保存されるのを防ぐため）。
 - 同じ先生のログインが新しくなっただけ・切れたあとに同じ先生がログインし直しただけのときは、忘れない。
+
+### 別のタブでクラスから出たとき
+
+「クラスから出る」を押すと、同じブラウザのほかのタブもクラスから出る（共用のパソコンで、前の生徒のふりかえり・コメントを次の生徒に見せないため。`containers/classroom-leave-watcher.jsx`）。席を空けるほかの操作（「出席番号がちがう」・別のクラスの参加コードの URL を開く・「すべての設定と記録をリセット」）も同じ。
+
+- クラスの画面（ふりかえりを含む）を閉じる。開き直すと参加コード入力から始まる。
+- **編集中の作品は消さない**。まだ出していない変更があれば、「クラスから出ました。作品はパソコンに保存できます。」と知らせる。
+- 出たあとに次の生徒が参加していれば、そのセッションは消さない。
+
+![別のタブでクラスから出たときの知らせ](../screenshots/0414-student-left-in-another-tab.png)
 
 ### 生徒のセッションを消すとき
 
