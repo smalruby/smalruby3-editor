@@ -7,6 +7,7 @@
  *   - ［書き出し ▾］と手順のボタンの四角が画面の中にあり、真ん中と両端を押せる（ほかのものが上に無い）か
  *   - 評価の人数・分布の棒・タブの見えている所が、下の行に重ならないか
  *   - ［基準］［生徒］のタブを（枠の中をスクロールして）押せるか・タブの下の中身を枠の中のスクロールで見られるか
+ *   - 下まで送ったまま手順 2 を押したとき、［基準］が先頭から見えるか
  *   - 画面とページが横にはみ出さないか・1300×600 では手順が 1 行のままか
  * を出す。1 つでも外れたら exit 1。スマホの横では［① 読み込む］をその画面で押して採点を始める。
  *
@@ -204,13 +205,22 @@ const judgePane = async (page, locale, [width, height]) => {
             const panel = document.querySelector('[data-testid="classroom-eval-tab-student"]')
                 .closest('[role="tablist"]').nextElementSibling;
             const last = panel.querySelector('textarea[data-testid^="classroom-eval-comment-"]') || panel.lastElementChild;
-            last.scrollIntoView({ block: 'nearest' });
+            // 枠より背の高い欄（スマホの横のコメント欄）でも下の端を見るので、nearest ではなく end にする。
+            last.scrollIntoView({ block: 'end' });
             const r = last.getBoundingClientRect();
             const hit = document.elementFromPoint(r.left + r.width / 2, r.bottom - 6);
             const steps = document.querySelector('[data-testid="classroom-eval-steps"]').getBoundingClientRect();
             return Boolean(hit) && last.contains(hit) && steps.bottom <= window.innerHeight && steps.top >= 0;
         });
         if (!seen) error = 'タブの中身の下まで見られない';
+        // 下まで送ったまま、手順 2 で［基準］へ移る。中身が先頭から見えるか。
+        await page.locator(tid('classroom-eval-rubric')).click({ timeout: 3000 });
+        const fromTop = await page.evaluate(() => {
+            const tabs = document.querySelector('[data-testid="classroom-eval-tab-rubric"]').closest('[role="tablist"]');
+            const pane = tabs.parentElement.getBoundingClientRect();
+            return tabs.getBoundingClientRect().top >= pane.top - 1 && tabs.nextElementSibling.scrollTop === 0;
+        });
+        if (seen && !fromTop) error = '手順 2 で移ったタブが先頭から見えない';
     } catch (e) {
         error = String(e.message).split('\n')[0];
     }

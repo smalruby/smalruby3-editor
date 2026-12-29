@@ -1025,6 +1025,31 @@ describe('［形］のタブ（形の札でまとめて採点）', () => {
     });
 });
 
+describe('低い画面で、右の枠ごとスクロールするとき (#5492)', () => {
+    // jsdom は並びを計算しないので、枠の上端を 100、タブの行を中身の先頭から 150px として置く。
+    const renderScrolled = (scrollTop) => {
+        const view = renderEvaluation();
+        const tabs = view.getByTestId('classroom-eval-tab-rubric').parentElement;
+        const pane = tabs.parentElement;
+        pane.scrollTop = scrollTop;
+        pane.getBoundingClientRect = () => ({ top: 100 });
+        tabs.getBoundingClientRect = () => ({ top: 250 - pane.scrollTop });
+        return { ...view, pane };
+    };
+
+    test('should show the opened tab from its top when the pane is scrolled past the tabs', () => {
+        const { getByTestId, pane } = renderScrolled(600);
+        fireEvent.click(getByTestId('classroom-eval-tab-student'));
+        expect(pane.scrollTop).toBe(150);
+    });
+
+    test('should not move the pane when the tabs are still in view', () => {
+        const { getByTestId, pane } = renderScrolled(40);
+        fireEvent.click(getByTestId('classroom-eval-tab-student'));
+        expect(pane.scrollTop).toBe(40);
+    });
+});
+
 describe('今日の AI の残り (#2448)', () => {
     test('残りの回数を小さく出す。読めないときは出さない', () => {
         const { getByTestId, queryByTestId, rerender } = renderEvaluation({
