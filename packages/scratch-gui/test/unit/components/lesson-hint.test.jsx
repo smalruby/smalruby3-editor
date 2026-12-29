@@ -908,11 +908,122 @@ describe('LessonHint', () => {
             const board = addTarget('x', { left: right - 222, top: 0, right, bottom: window.innerHeight });
             board.setAttribute('data-testid', 'studuino-practice-board');
             resize();
-            // 狭くなった分は左をあけ、右の端を保つ（かかるのは、左へ動かした 4px だけ。左の端を保つと 100px をこえる）
-            expect(edge()).toEqual({ left: right - 4, right: wide.right });
+            // 狭くなった分は左をあけ、右の端を保つ。幅も動かした場所で決めるので、少しもかからない（#5636）
+            expect(edge()).toEqual({ left: right, right: wide.right });
             board.remove();
             resize();
             expect(edge()).toEqual(wide);
+        });
+
+        // 広げる幅は、動かしていないときの置き場所ではなく、生徒が動かした場所で決める（#5636）
+        describe('widened after the student dragged the balloon (#5636)', () => {
+            const { innerHeight } = window;
+            // ふつうの幅（352px）と 372px まではかからず、500px に広げると横に重なるパネル
+            const right = window.innerWidth - 8 - 372;
+            // はじめの窓では、吹き出し（高さ 300px）の上の端より 50px 下まである
+            const bottom = innerHeight - 8 - 300 + 50;
+            const resize = (height = window.innerHeight) => {
+                window.innerHeight = height;
+                fireEvent(window, new Event('resize'));
+            };
+            const page = (props) => (
+                <IntlProvider locale="en" messages={en}>
+                    <LessonHint
+                        count={7}
+                        index={1}
+                        target={HINT_TARGETS.PALETTE}
+                        title={title}
+                        onClose={jest.fn()}
+                        onFinish={jest.fn()}
+                        onNext={jest.fn()}
+                        onPrev={jest.fn()}
+                        {...props}
+                    />
+                </IntlProvider>
+            );
+            const setup = () => {
+                const blocksPage = page({ scratchBlocks: wideBlocks(1000), blocksXml: BLOCKS_XML });
+                const utils = render(blocksPage);
+                const balloon = utils.getByTestId('lesson-hint');
+                balloon.getBoundingClientRect = () => {
+                    const left = parseFloat(balloon.style.left) || 0;
+                    const top = parseFloat(balloon.style.top) || 0;
+                    const width =
+                        parseFloat(balloon.style.maxWidth) ||
+                        parseFloat(balloon.style.getPropertyValue('--hint-max-width')) ||
+                        352;
+                    return { left, top, right: left + width, bottom: top + 300, width, height: 300 };
+                };
+                resize();
+                const moveBy = (x, y) => {
+                    const { left, top } = balloon.getBoundingClientRect();
+                    const from = { x: left + 10, y: top + 10 };
+                    drag(utils.getByTestId('lesson-hint-drag-handle'), from, { x: from.x + x, y: from.y + y });
+                };
+                return { ...utils, balloon, blocksPage, box: () => balloon.getBoundingClientRect(), moveBy };
+            };
+            const addBoard = () =>
+                addTarget('x', { left: right - 222, top: 0, right, bottom }).setAttribute(
+                    'data-testid',
+                    'studuino-practice-board',
+                );
+            afterEach(() => {
+                window.innerHeight = innerHeight;
+            });
+
+            test('does not get wider over the practice board when the window gets higher', () => {
+                addBoard();
+                const { balloon, box, moveBy } = setup();
+                moveBy(0, -60);
+                const dragged = balloon.getAttribute('style');
+                expect(box().left).toBeGreaterThanOrEqual(right);
+                resize(innerHeight + 300);
+                expect(balloon.getAttribute('style')).toBe(dragged);
+                const { top, width } = box();
+                moveBy(0, -10);
+                resize();
+                expect(box()).toMatchObject({ top: top - 10, width });
+                expect(box().left).toBeGreaterThanOrEqual(right);
+                resize(innerHeight);
+                expect(box()).toMatchObject({ top: top - 10, width });
+            });
+
+            test('does not cover the practice board on a page seen before the drag', () => {
+                window.innerHeight = innerHeight + 300;
+                addBoard();
+                const { balloon, blocksPage, box, moveBy, rerender } = setup();
+                // 動かす前は基板の下に置くので、広い
+                expect(box().width).toBe(500);
+                rerender(page({ index: 0 }));
+                expect(box().width).toBe(352);
+                moveBy(0, -310);
+                rerender(blocksPage);
+                expect(balloon.getAttribute('data-roomy')).toBe('true');
+                expect(box().top).toBeLessThan(bottom);
+                expect(box().left).toBeGreaterThanOrEqual(right);
+            });
+
+            test('comes back to the width it was dragged at, also over the board', () => {
+                window.innerHeight = innerHeight + 300;
+                addBoard();
+                const { balloon, box, moveBy } = setup();
+                moveBy(0, -310);
+                expect(box().width).toBe(500);
+                const dragged = balloon.getAttribute('style');
+                resize(innerHeight + 200);
+                resize(innerHeight + 300);
+                expect(balloon.getAttribute('style')).toBe(dragged);
+            });
+
+            test('keeps the wide width when the student put it over the palette', () => {
+                const blocks = addTarget('blocks_blocks_x', { left: 0, top: 86, right: 645, bottom: 768 });
+                blocks.appendChild(addTarget('blocklyFlyout', { left: 62, top: 117, right: 313, bottom: 768 }));
+                blocks.appendChild(addTarget('blocklySvg', { left: 0, top: 117, right: 645, bottom: 768 }));
+                const { box, moveBy } = setup();
+                moveBy(100 - box().left, -60);
+                resize(innerHeight + 100);
+                expect(box()).toMatchObject({ left: 100, width: 500 });
+            });
         });
 
         test('narrow the balloon again when a lower window brings it up to the practice board (#5564)', () => {
