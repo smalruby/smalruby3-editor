@@ -3,6 +3,7 @@ import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { isMemberSeated } from '../../lib/classroom-presence.js';
+import TruncatedText from '../truncated-text/truncated-text.jsx';
 import BoardMenu, { BoardMenuItem } from './board-menu.jsx';
 import ClassroomButton from './classroom-button.jsx';
 import styles from './classroom-modal.css';
@@ -83,7 +84,9 @@ const TeacherMemberDetail = ({
         !draftIsForShown &&
         (hasCommentDraft || returnDraft.resubmit === true);
     // コメントの欄の上に出すもの（知らせ・前のコメント）があるか。
-    const hasReturnNotes = isReplaced || isNewSubmission || !!(shownMember && shownMember.previousTeacherComment);
+    const hasNewSubmissionNote = isReplaced || isNewSubmission;
+    const hasPreviousComment = !!(shownMember && shownMember.previousTeacherComment);
+    const hasReturnNotes = hasNewSubmissionNote || hasPreviousComment;
     const returnChanged = commentText.trim() !== savedComment.trim() || resubmit !== savedResubmit;
     // 「退室させる」の確認（#1923 C3）。押してすぐ退室させない。
     const [confirmingRemove, setConfirmingRemove] = useState(false);
@@ -398,6 +401,7 @@ const TeacherMemberDetail = ({
                         className={classNames(
                             styles.memberDetailBody,
                             hasReturnNotes && styles.memberDetailBodyCompact,
+                            hasNewSubmissionNote && hasPreviousComment && styles.memberDetailBodyTight,
                         )}
                     >
                         {/* Image carousel */}
@@ -438,12 +442,12 @@ const TeacherMemberDetail = ({
                             </div>
                         )}
                         {selectedMemberData.projectName && (
-                            <span
+                            <TruncatedText
                                 className={styles.submissionProjectName}
                                 data-testid="classroom-member-detail-project-name"
                             >
                                 {selectedMemberData.projectName}
-                            </span>
+                            </TruncatedText>
                         )}
                         <div className={styles.memberDetailWorkActions}>
                             {selectedMemberData.projectUrl && (
@@ -482,7 +486,7 @@ const TeacherMemberDetail = ({
                         </div>
                         {hasReturnNotes && (
                             <div className={styles.commentSection}>
-                                {(isReplaced || isNewSubmission) && (
+                                {hasNewSubmissionNote && (
                                     <div
                                         className={styles.newSubmissionNote}
                                         data-testid="classroom-member-detail-new-submission"

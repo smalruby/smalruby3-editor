@@ -2124,6 +2124,11 @@ $seat-tile-min: 36px;
     word-break: break-all;
 }
 
+.submission-project-name:focus-visible {
+    outline: 2px solid $color-action;
+    outline-offset: 2px;
+}
+
 .thumbnail-preview {
     text-align: center;
     margin: 0.5rem 0;
@@ -2563,7 +2568,8 @@ $seat-tile-min: 36px;
 }
 
 /* 授業 PC（1300×600）では、作品・知らせ・前のコメントと、下に留めたコメントの欄が
-   一緒に見える高さにする（R6）。知らせか前のコメントがあるときは、その分もっと小さくする */
+   一緒に見える高さにする（R6）。知らせか前のコメントがあるときは、画像を小さくして「1 / 2」の行を
+   画像の横に並べる。両方あるときは、前のコメントが留めた欄に隠れないよう、画像をもう少し小さくする（#5603） */
 @media (max-height: 700px) {
     .member-detail-thumbnail-large {
         max-height: 90px;
@@ -2574,7 +2580,32 @@ $seat-tile-min: 36px;
     }
 
     .member-detail-body-compact .member-detail-thumbnail-large {
+        flex: 1;
+        min-width: 0;
         max-height: 56px;
+    }
+
+    .member-detail-body-tight .member-detail-thumbnail-large {
+        max-height: 44px;
+    }
+
+    .member-detail-body-compact .image-carousel {
+        flex-direction: row;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+    /* 長い作品名が 2 行になると、その分だけ前のコメントが隠れる。全体は TruncatedText が出す */
+    .member-detail-body-compact .submission-project-name {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .member-detail-body-compact .new-submission-note,
+    .member-detail-body-compact .previous-teacher-comment {
+        padding-top: 0.2rem;
+        padding-bottom: 0.2rem;
     }
 
     .member-detail-body-compact .comment-section {
