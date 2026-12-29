@@ -45,8 +45,11 @@ const ASSIGNMENTS = [
     ['メッセージを送ろう', 'chat-message'],
     ['ネットワークで送ろう', 'chat-mesh'],
 ];
-/** 先生 1 人とクラス 1 つ。クラスのストリームまで進めて返す。 */
-const openTeacher = async (name, { scenario = 'ok', linked = true, count = 3, linkedByMe = true, locale = 'ja' } = {}) => {
+/**
+ * 先生 1 人とクラス 1 つ。クラスのストリームまで進めて返す。
+ * 課題は、単元の順の標準課題を `count` 個か、`rounds`（`{name, topic, days, undecided, sourceId}`。days は授業日が今日から何日先か）。
+ */
+const openTeacher = async (name, { scenario = 'ok', linked = true, count = 3, rounds = null, linkedByMe = true, locale = 'ja' } = {}) => {
     const context = await browser.newContext({ viewport: { width: 1300, height: 600 }, locale: 'ja-JP', timezoneId: 'Asia/Tokyo' });
     const google = await installGoogleClassroomMock(context, { credential: DEV_TOKEN, scenario, onlyMyClasses: true });
     const group = await api('POST', '/classroom-groups', {
@@ -58,15 +61,18 @@ const openTeacher = async (name, { scenario = 'ok', linked = true, count = 3, li
     });
     google.created.groups.add(group.groupId);
     const ids = [];
-    for (let i = 0; i < count; i++) {
+    const lessons = rounds || ASSIGNMENTS.slice(0, count).map(([assignment, sourceId], i) => ({
+        name: assignment, sourceId, topic: '双方向性のあるコンテンツ', days: -1 + (i * 1000) / DAY, undecided: true,
+    }));
+    for (const lesson of lessons) {
         const made = await api('POST', '/classrooms', {
             className: '技術2026',
-            assignmentName: ASSIGNMENTS[i][0],
+            assignmentName: lesson.name,
             groupId: group.groupId,
-            topic: '双方向性のあるコンテンツ',
-            sortDate: new Date(Date.now() - DAY + i * 1000).toISOString(),
-            lessonDateUndecided: true,
-            standardSource: { id: ASSIGNMENTS[i][1], version: '1.0.0' },
+            ...(lesson.topic ? { topic: lesson.topic } : {}),
+            sortDate: new Date(Date.now() + lesson.days * DAY).toISOString(),
+            lessonDateUndecided: lesson.undecided === true,
+            ...(lesson.sourceId ? { standardSource: { id: lesson.sourceId, version: '1.0.0' } } : {}),
         });
         ids.push(made.classroomId);
         google.created.classrooms.add(made.classroomId);
@@ -143,6 +149,7 @@ const openTeacher = async (name, { scenario = 'ok', linked = true, count = 3, li
     };
     // 画面を開けなかったとき（dev server の宛先が違うなど）も、作ったものを残さない。
     const first = await openTab().catch(async (error) => {
+        await context.pages()[0]?.screenshot({ path: `${TMP_SHOTS}fail-open-${name}.png` }).catch(() => {});
         await cleanup({ google, group }).catch(() => {});
         await context.close();
         throw error;
@@ -151,15 +158,18 @@ const openTeacher = async (name, { scenario = 'ok', linked = true, count = 3, li
     return { ...first, check, context, google, group, ids, openTab, saved, shotOf };
 };
 
+/** 生徒の API（参加のセッションで呼ぶ）。 */
+export const askAsStudent = async (method, path, body, token) => {
+    const headers = { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) };
+    const response = await fetch(`${API}${path}`, { method, headers, body: body && JSON.stringify(body) });
+    if (!response.ok) throw new Error(`student ${method} ${path.split('/').pop()} ${response.status}`);
+    return response.json();
+};
+
 /** 生徒として参加し、生徒の画面が読む「今日の課題」を返す関数を返す。 */
 export const joinAsStudent = async (classroomId, seatNumber) => {
     const { joinCode } = await api('GET', `/classrooms/${classroomId}`);
-    const ask = async (method, path, body, token) => {
-        const headers = { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) };
-        const response = await fetch(`${API}${path}`, { method, headers, body: body && JSON.stringify(body) });
-        if (!response.ok) throw new Error(`student ${method} ${response.status}`);
-        return response.json();
-    };
+    const ask = askAsStudent;
     const { sessionToken } = await ask('POST', '/classrooms/join', { joinCode, seatNumber });
     return {
         today: async () => (await ask('GET', `/classrooms/${classroomId}/class-assignments`, null, sessionToken)).todayAssignmentId,
@@ -184,8 +194,9 @@ const cleanup = async ({ google, group }) => {
  * 場面を流し、作ったものを片づけて終わる。
  * @param {object} SCENES - 名前 → 場面（openTeacher の返り値を受ける）
  * @param {object} OPTIONS - 名前 → openTeacher の設定
+ * @param {number} lanes - 並べて流す数（コンテナのメモリのため、3 つ以上は並べない）
  */
-export const runScenes = async (SCENES, OPTIONS = {}) => {
+export const runScenes = async (SCENES, OPTIONS = {}, lanes = 2) => {
     const only = (process.env.ONLY || '').split(',').filter(Boolean);
     const names = Object.keys(SCENES).filter((name) => only.length === 0 || only.some((word) => name.includes(word)));
     const run = async (name) => {
@@ -195,7 +206,8 @@ export const runScenes = async (SCENES, OPTIONS = {}) => {
             await SCENES[name](t);
         } catch (error) {
             failed++;
-            console.log(`FAIL ${name}: ${hide(error)}`);
+            const where = (String(error && error.message).match(/data-testid="[^"]+"/) || [''])[0]; // どの部品を待って止まったか
+            console.log(`FAIL ${name}: ${hide(error)} ${where}`);
             if (t) await t.shot(`fail-${name}.png`).catch(() => {});
         } finally {
             if (t) {
@@ -204,9 +216,8 @@ export const runScenes = async (SCENES, OPTIONS = {}) => {
             }
         }
     };
-    // 2 つずつ流す（コンテナのメモリのため、3 つ以上は並べない）。
     const queue = [...names];
-    await Promise.all([0, 1].map(async () => {
+    await Promise.all([...Array(lanes)].map(async () => {
         while (queue.length) await run(queue.shift());
     }));
     await browser.close();
