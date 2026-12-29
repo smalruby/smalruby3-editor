@@ -167,7 +167,8 @@ const sameRect = (a, b) =>
  *   見る場所（グループの無い場所は null）、`maxWidth` は吹き出しの幅の上限（決めないときは null）、
  *   `areaRight` はスクリプトエリアの右の端（出ていなければ null）、`panels` は開いている練習用のパネルの矩形、
  *   `fitBalloon` は、広げてよい幅 `width` と、その幅だと絵を縮めていたときに見えていたパネルの所を隠すか `coversMore` を求める関数
- *   （広げないときの幅・広げるときの幅・幅を渡すと絵がいまより高くなる分を返す関数・縮めていたときの高さを測る関数を渡す）。
+ *   （広げないときの幅・広げるときの幅・幅を渡すと絵がいまより高くなる分を返す関数・縮めていたときの高さを測る関数と、生徒が
+ *   動かしていれば、その場所 `chosen` を渡す）。
  */
 const useHintPlacement = (target, focus, alsoTarget, noPalette, reading, vm, balloonRef, deps) => {
     const [state, setState] = useState({
@@ -241,14 +242,28 @@ const useHintPlacement = (target, focus, alsoTarget, noPalette, reading, vm, bal
         );
     }, [locate]);
     const fitBalloon = useCallback(
-        ({ normal, wide, growthAt, measureShrunk }) => {
+        ({ normal, wide, growthAt, measureShrunk, chosen }) => {
             const located = locate();
             if (!located) return { width: wide, coversMore: false };
-            const palette = findHintTargetRect(HINT_TARGETS.PALETTE, document);
+            let palette = findHintTargetRect(HINT_TARGETS.PALETTE, document);
             const panels = findPracticePanelRects(document);
-            const { place } = located;
+            let { place } = located;
             const el = balloonRef.current;
-            const maxHeight = maxBalloonHeight(viewportSize());
+            const viewport = viewportSize();
+            const maxHeight = maxBalloonHeight(viewport);
+            let rightLimit = Infinity;
+            if (chosen) {
+                // 動かしたあとは、いま描く場所で決める。動かす前の置き場所で決めると、そこでは隠さない幅が、
+                // 動かした場所では基板を隠すことがある（#5636）
+                const current = el.getBoundingClientRect();
+                place = (width = current.width, height = current.height) =>
+                    settleDraggedHint(chosen, { width, height }, viewport, panels);
+                // 生徒がパレットの上に置いたときは、ふつうの幅で隠している所より左を隠さなければよい
+                if (palette) palette = { ...palette, right: Math.min(palette.right, place(normal).left) };
+                // 広げた分が右へ伸びて、生徒が隠さずに置いたステージを隠さないようにする
+                const stage = findHintTargetRect(HINT_TARGETS.STAGE, document);
+                if (stage) rightLimit = Math.max(stage.left, chosen.left + chosen.width);
+            }
             // 幅で文の折り返しが変わるので、その幅にして測り、すぐ戻す（画面には出ない）
             const atWidth = (width, measureHeight) => {
                 const before = el.style.maxWidth;
@@ -265,7 +280,16 @@ const useHintPlacement = (target, focus, alsoTarget, noPalette, reading, vm, bal
                 panels.length > 0
                     ? atWidth(normal, () => measureShrunk(() => el.getBoundingClientRect().height))
                     : null;
-            const width = hintWideWidth({ place, palette, panels, heightAt, normalHeight, normal, wide });
+            const width = hintWideWidth({
+                place,
+                palette,
+                panels,
+                heightAt,
+                normalHeight,
+                normal,
+                wide,
+                rightLimit,
+            });
             const coversMore =
                 panels.length > 0 &&
                 hintCoversMore({ place, panels, width, height: heightAt(width), normal, normalHeight });
@@ -313,10 +337,11 @@ const DRAG_THRESHOLD = 4;
  * 基板をたたんで広がっているあいだに動かしたときは、開いて狭くなった吹き出しが基板を隠さないよう、右の端を保つ
  * （`settleDraggedHint`）。
  * @param {object} balloonRef - 吹き出しの ref。
+ * @param {Function} onMoved - 生徒が動かした場所（`chosen`）を、動かすたびに知らせる関数。
  * @param {Array} deps - 収め直すきっかけ（ページの番号など）。
  * @returns {{position: ?{left: number, top: number}, onPointerDown: Function}} 描く位置（動かしていなければ null）と取っ手の handler。
  */
-const useHintDrag = (balloonRef, deps) => {
+const useHintDrag = (balloonRef, onMoved, deps) => {
     const [place, setPlace] = useState(null);
     const cleanupRef = useRef(null);
 
@@ -361,7 +386,9 @@ const useHintDrag = (balloonRef, deps) => {
                 const pulled = { left: ev.clientX - offset.x, top: ev.clientY - offset.y };
                 const shown = clampHintPosition(pulled, { width, height }, viewportSize());
                 const clear = coveredPanelArea(shown, { width, height }, findPracticePanelRects(document)) === 0;
-                setPlace({ chosen: { ...shown, width, clear }, shown });
+                const chosen = { ...shown, width, clear };
+                setPlace({ chosen, shown });
+                onMoved(chosen);
             };
             if (cleanupRef.current) cleanupRef.current();
             window.addEventListener('pointermove', onMove);
@@ -369,7 +396,7 @@ const useHintDrag = (balloonRef, deps) => {
             window.addEventListener('pointercancel', stop);
             cleanupRef.current = stop;
         },
-        [balloonRef],
+        [balloonRef, onMoved],
     );
 
     // ドラッグの途中で閉じたとき（unmount）に window の listener を残さない
@@ -404,6 +431,9 @@ const useHintDrag = (balloonRef, deps) => {
 
     return { position: place && place.shown, onPointerDown };
 };
+
+// 絵のために吹き出しの大きさをまだ決めていない（LessonHint の fit）
+const NO_FIT = Object.freeze({ key: null, roomy: false, width: null, frameStyle: null });
 
 const LessonHint = ({
     activityDiagram = null,
@@ -456,7 +486,7 @@ const LessonHint = ({
     }, []);
     // 絵のために吹き出しの大きさを決めたページの印（下の pageKey）と、決めたこと。`roomy` は、ふつうの並べ方と幅では絵が字の
     // 読める大きさで入らなかったか、`width` は広げる幅の上限（#5304）、`frameStyle` は絵の枠の高さの上限（#5600）
-    const [fit, setFit] = useState({ key: null, roomy: false, width: null, frameStyle: null });
+    const [fit, setFit] = useState(NO_FIT);
     // アクティビティ図は 1 ページ目だけ（毎ページ描くと情報が多すぎる・docs/lessons/design.md の「アクティビティ図」）
     const diagram = index === 0 && !lastResort ? activityDiagram : null;
     // 置き方の測り直しは、図が出た・消えたときだけ（図の要素は描くたびに作り直されるので、要素では見ない）
@@ -474,7 +504,8 @@ const LessonHint = ({
     // 絵が字の読める大きさ（0.55 倍）で入らないページは、場所を広げる（Ruby と並べるページは縦に重ね、絵だけのページは
     // 吹き出しを広げる）。広げたあとの幅で判断し直すと行ったり来たりするので、ページと使える幅ごとに 1 回だけ、ふつうの
     // 並べ方で測って決める。ステージの大きさを変えたとき（areaRight）・練習用のパネルを開いた、たたんだとき（panels）・
-    // 窓の高さを変えたとき（吹き出しは下、パネルは上にそろうので、低くすると近づく）も決め直す
+    // 窓の高さを変えたとき（吹き出しは下、パネルは上にそろうので、低くすると近づく）も決め直す。生徒が動かしたあとは、
+    // 動かした場所で決める（draggedRef）
     const pageKey = JSON.stringify([
         index,
         blocksXml,
@@ -486,8 +517,20 @@ const LessonHint = ({
         window.innerWidth,
         window.innerHeight,
     ]);
+    // 生徒が動かした場所と、そのとき決めてあった大きさ（動かしていなければ null）。幅を決めるときだけ見るので ref で持つ
+    // （state にすると、ドラッグの途中で大きさを決め直してしまう）
+    const draggedRef = useRef(null);
+    const currentFitRef = useRef(null);
+    useLayoutEffect(() => {
+        currentFitRef.current = fit.key === pageKey ? fit : null;
+    }, [fit, pageKey]);
+    const handleMoved = useCallback((chosen) => {
+        draggedRef.current = { chosen, fit: currentFitRef.current };
+        // 前に見たページで決めた大きさは、動かす前の場所のもの。そのページに戻ったら、動かした場所で決め直す
+        if (!currentFitRef.current) setFit(NO_FIT);
+    }, []);
     // pageKey が変わると、幅を決め直すあいだ吹き出しがふつうの幅に戻るので、そのときも収め直す
-    const { position: dragged, onPointerDown } = useHintDrag(balloonRef, [
+    const { position: dragged, onPointerDown } = useHintDrag(balloonRef, handleMoved, [
         renderedTick,
         lastResort,
         pageKey,
@@ -501,6 +544,12 @@ const LessonHint = ({
         const frame = balloonRef.current.querySelector('[data-testid="lesson-hint-blocks-frame"]');
         const heightsAt = heightsAtRef.current;
         if (!frame || !heightsAt || frame.clientWidth <= 0) return;
+        const { chosen, fit: draggedFit } = draggedRef.current || {};
+        // 動かしたときと同じ画面に戻ったら、そのときの大きさに戻す
+        if (draggedFit && draggedFit.key === pageKey) {
+            setFit(draggedFit);
+            return;
+        }
         // readableWidth は切り上げた値なので、1px までの不足は入ったとみなす
         const fits = frame.clientWidth + 1 >= blocksMinWidth;
         if (fits && (ruby || !hasPanels)) return;
@@ -533,7 +582,7 @@ const LessonHint = ({
         };
         const { width, coversMore } = ruby
             ? { width: null, coversMore: false }
-            : fitBalloon({ normal, wide: fits ? normal : COMPARE_WIDTH, growthAt, measureShrunk });
+            : fitBalloon({ normal, wide: fits ? normal : COMPARE_WIDTH, growthAt, measureShrunk, chosen });
         if (fits && !coversMore) return;
         // 練習用のパネルの、縮めていたときに見えていた所を隠すなら、枠をそのときの高さまでにして、入らない分は枠の中を動かして読む。
         // 足りないのが絵の下の余白だけなら、動かすものが無いのでスクロールバーを出さない

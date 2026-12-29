@@ -1471,6 +1471,15 @@ describe('hint groups: the place to press decides the place to look at and the p
             expect(widen(() => ({ left: 8, side: HINT_CORNERS.LEFT }))).toBe(500);
         });
 
+        // 生徒が動かした吹き出しは、左の端を保って右へ伸びる（#5636）
+        test('stops at the right limit, and is the normal width when even that is over it', () => {
+            const dragged = (rightLimit) =>
+                hintWideWidth({ place: () => ({ left: 400 }), palette, normal: 352, wide: 500, rightLimit });
+            expect(dragged(900)).toBe(500);
+            expect(dragged(800)).toBe(400);
+            expect(dragged(700)).toBe(352);
+        });
+
         // ヒントを読みながら操作するパネル（練習用の基板・練習相手・練習ゲーム）も隠さない（#5564）
         describe('with a practice panel', () => {
             const board = rect(692, 125, 914, 500);

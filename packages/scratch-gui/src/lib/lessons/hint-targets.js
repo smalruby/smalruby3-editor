@@ -1023,9 +1023,20 @@ const WIDEN_STEP = 4;
  *   見えていた所を隠さない（#5600）。省くと `heightAt(normal)`。
  * @param {number} args.normal - 広げないときの幅の上限（px）。これより狭くはしない。
  * @param {number} args.wide - 広げるときの幅の上限（px）。
+ * @param {number} [args.rightLimit] - 広げた吹き出しの右の端が、こえてはいけない所（px）。生徒が動かした吹き出しは、左の端を保って
+ *   右へ伸びるので、その先のステージを隠さないように渡す（#5636）。
  * @returns {number} 幅の上限（px）。
  */
-export const hintWideWidth = ({ place, palette, panels = [], heightAt, normalHeight = null, normal, wide }) => {
+export const hintWideWidth = ({
+    place,
+    palette,
+    panels = [],
+    heightAt,
+    normalHeight = null,
+    normal,
+    wide,
+    rightLimit = Infinity,
+}) => {
     const base = panels.length > 0 && normalHeight === null ? heightAt(normal) : normalHeight;
     const coversMore = (width) =>
         panels.length > 0 &&
@@ -1034,7 +1045,7 @@ export const hintWideWidth = ({ place, palette, panels = [], heightAt, normalHei
         const placement = place(width);
         // 左下の角は、決まりでパレットの上に置く（パレットを使わないページ）
         const offPalette = !palette || placement.side === HINT_CORNERS.LEFT || placement.left >= palette.right;
-        if (offPalette && !coversMore(width)) return width;
+        if (offPalette && placement.left + width <= rightLimit && !coversMore(width)) return width;
     }
     return normal;
 };
