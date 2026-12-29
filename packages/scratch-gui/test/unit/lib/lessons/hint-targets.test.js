@@ -23,6 +23,7 @@ import {
     hintGroupMaxWidth,
     hintRing,
     hintViewport,
+    hintWideWidth,
     preferredSides,
     revealRubyLine,
     scrollRubyEditorBy,
@@ -1408,6 +1409,33 @@ describe('hint groups: the place to press decides the place to look at and the p
             expect(hintGroupMaxWidth(quizGroup(), document)).toBeNull();
             expect(hintGroupMaxWidth(null, document)).toBeNull();
             expect(hintGroupMaxWidth(hintGroup(HINT_TARGETS.STAGE, document), document)).toBeNull();
+        });
+    });
+
+    // 字が読める大きさで入らない絵のページは吹き出しを広げるが、これから使うブロックのあるパレットは隠さない（#5304）
+    describe('the width of the balloon widened for the blocks (hintWideWidth)', () => {
+        const palette = rect(0, 117, 313, 700);
+        // 右の端をそろえて置く（スクリプトエリアの右下・ステージの左）
+        const endingAt = (right) => (width) => ({ left: right - width, side: HINT_CORNERS.CODE_AREA });
+        const widen = (place, area = palette) => hintWideWidth({ place, palette: area, normal: 352, wide: 500 });
+
+        test('is the wide width when it does not cover the palette', () => {
+            expect(widen(endingAt(918))).toBe(500);
+        });
+
+        test('stops at the palette', () => {
+            const width = widen(endingAt(686));
+            expect(width).toBeLessThanOrEqual(686 - 313);
+            expect(width).toBeGreaterThan(352);
+        });
+
+        test('is the normal width when even that covers the palette (1024x768)', () => {
+            expect(widen(endingAt(642))).toBe(352);
+        });
+
+        test('is the wide width without a palette, and in the corner that is over the palette by design', () => {
+            expect(widen(endingAt(642), null)).toBe(500);
+            expect(widen(() => ({ left: 8, side: HINT_CORNERS.LEFT }))).toBe(500);
         });
     });
 

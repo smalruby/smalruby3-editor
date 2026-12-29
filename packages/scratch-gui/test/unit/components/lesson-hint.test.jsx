@@ -735,6 +735,115 @@ describe('LessonHint', () => {
         expect(div.style.height).toBe('36px');
     });
 
+    // 0.55 倍より小さいと字が読めない（#5304）
+    describe('blocks that do not fit at the readable size (0.55 times)', () => {
+        const BLOCKS_XML = '<xml><block type="looks_sayforsecs"></block></xml>';
+        let available;
+        let mocks;
+
+        const wideBlocks = (width) => {
+            const scratchBlocks = makeScratchBlocks();
+            scratchBlocks.workspace.getBlocksBoundingBox = () => ({ left: 0, top: 0, right: width, bottom: 50 });
+            scratchBlocks.workspace.setScale = jest.fn((scale) => {
+                scratchBlocks.workspace.scale = scale;
+            });
+            return scratchBlocks;
+        };
+
+        beforeEach(() => {
+            available = 320;
+            mocks = [
+                // CSS と同じ決まり: 枠は使える幅まで（max-width: 100%）。min-width は max-width より強い
+                jest.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function () {
+                    const width = Math.min(parseFloat(this.style.width) || 0, available);
+                    return { width: Math.max(width, parseFloat(this.style.minWidth) || 0) };
+                }),
+                jest.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => available),
+            ];
+        });
+
+        afterEach(() => mocks.forEach((mock) => mock.mockRestore()));
+
+        test('are drawn at 0.55 times in a frame that scrolls sideways, not smaller', () => {
+            const scratchBlocks = wideBlocks(1000);
+            const { getByTestId } = renderHint({ scratchBlocks, blocksXml: BLOCKS_XML });
+            expect(scratchBlocks.workspace.scale).toBeCloseTo(0.55);
+            // 1000×0.55 + 16 = 566px。右の端まで枠の中にある
+            expect(getByTestId('lesson-hint-blocks').style.minWidth).toBe('566px');
+            expect(getByTestId('lesson-hint-blocks-frame')).toContainElement(getByTestId('lesson-hint-blocks'));
+            const css = fs.readFileSync(
+                path.resolve(__dirname, '../../../src/components/lesson-hint/lesson-hint.css'),
+                'utf8',
+            );
+            const rule = css.slice(css.indexOf('\n.blocks-frame {')).split('}')[0];
+            expect(rule).toContain('overflow-x: auto');
+        });
+
+        test('widen the balloon when there are only blocks', () => {
+            const { getByTestId } = renderHint({ scratchBlocks: wideBlocks(1000), blocksXml: BLOCKS_XML });
+            expect(getByTestId('lesson-hint').getAttribute('data-roomy')).toBe('true');
+        });
+
+        test('do not widen the balloon over the palette', () => {
+            // 1024×768: パレットの右が 313px。右の端が 640px の吹き出しは、500px に広げるとパレットを隠す
+            const blocks = addTarget('blocks_blocks_x', { left: 0, top: 86, right: 645, bottom: 768 });
+            blocks.appendChild(addTarget('blocklyFlyout', { left: 62, top: 117, right: 313, bottom: 768 }));
+            blocks.appendChild(addTarget('blocklySvg', { left: 0, top: 117, right: 645, bottom: 768 }));
+            addTarget('x', { left: 654, top: 117, right: 1016, bottom: 709 }).setAttribute(
+                'data-testid',
+                'koshien-practice-game',
+            );
+            const { getByTestId } = renderHint({ scratchBlocks: wideBlocks(1000), blocksXml: BLOCKS_XML });
+            const balloon = getByTestId('lesson-hint');
+            expect(balloon.getAttribute('data-roomy')).toBe('true');
+            expect(balloon.style.getPropertyValue('--hint-max-width')).toBe('352px');
+        });
+
+        test('are stacked above the Ruby when there is Ruby', () => {
+            const { getByTestId } = renderHint({
+                scratchBlocks: wideBlocks(1000),
+                blocksXml: BLOCKS_XML,
+                ruby: 'say("Hello!", 2)',
+            });
+            expect(getByTestId('lesson-hint-compare').getAttribute('data-stacked')).toBe('true');
+        });
+
+        test('change nothing when they fit at 0.55 times', () => {
+            // 500×0.55 + 16 = 291px ≤ 320px
+            const alone = renderHint({ scratchBlocks: wideBlocks(500), blocksXml: BLOCKS_XML });
+            expect(alone.getByTestId('lesson-hint').getAttribute('data-roomy')).toBe('false');
+            alone.unmount();
+            const beside = renderHint({
+                scratchBlocks: wideBlocks(500),
+                blocksXml: BLOCKS_XML,
+                ruby: 'say("Hello!", 2)',
+            });
+            expect(beside.getByTestId('lesson-hint-compare').getAttribute('data-stacked')).toBe('false');
+        });
+
+        test('the next page starts with its own width again', () => {
+            const hint = (scratchBlocks, blocksXml) => (
+                <IntlProvider locale="en" messages={en}>
+                    <LessonHint
+                        count={7}
+                        index={1}
+                        target={HINT_TARGETS.PALETTE}
+                        title={title}
+                        scratchBlocks={scratchBlocks}
+                        blocksXml={blocksXml}
+                        onClose={jest.fn()}
+                        onNext={jest.fn()}
+                        onPrev={jest.fn()}
+                    />
+                </IntlProvider>
+            );
+            const { getByTestId, rerender } = render(hint(wideBlocks(1000), BLOCKS_XML));
+            expect(getByTestId('lesson-hint').getAttribute('data-roomy')).toBe('true');
+            rerender(hint(wideBlocks(100), '<xml><block type="looks_nextcostume"></block></xml>'));
+            expect(getByTestId('lesson-hint').getAttribute('data-roomy')).toBe('false');
+        });
+    });
+
     describe('fitting the blocks beside the Ruby', () => {
         const BLOCKS_XML = '<xml><block type="looks_sayforsecs"></block></xml>';
         // 横に並べた Ruby の幅と、2 つを並べる幅。flex は 2 つを style の幅に比例して縮める

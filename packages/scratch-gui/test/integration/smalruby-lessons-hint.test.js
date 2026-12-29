@@ -388,6 +388,65 @@ describe('Smalruby Lessons: hint balloon', () => {
         expect(await getLogs()).toEqual([]);
     });
 
+    test('blocks that are too wide keep a readable size, and scroll sideways to their right end (#5304)', async () => {
+        await loadUri(`${uri}?no_beforeunload=1&locale=ja`);
+        await driver.manage().window().setRect({ width: 1300, height: 800 });
+        await waitForLoadingFinished();
+        const measure = () =>
+            driver.executeScript(`
+                const frame = document.querySelector('[data-testid="lesson-hint-blocks-frame"]');
+                const canvas = frame && frame.querySelector('.blocklyBlockCanvas');
+                const scale = canvas && /scale\\(([\\d.]+)/.exec(canvas.getAttribute('transform') || '');
+                if (!scale || !canvas.querySelector('.blocklyPath')) return null;
+                frame.scrollLeft = frame.scrollWidth;
+                const compare = document.querySelector('[data-testid="lesson-hint-compare"]');
+                const paths = Array.from(canvas.querySelectorAll('.blocklyPath'));
+                const flyout = document.querySelector('[class*="blocks_blocks_"] .blocklyFlyout');
+                const balloon = document.querySelector('[data-testid="lesson-hint"]');
+                return {scale: Number(scale[1]),
+                    overPalette: flyout ? flyout.getBoundingClientRect().right -
+                        balloon.getBoundingClientRect().left : null,
+                    roomy: document.querySelector('[data-testid="lesson-hint"]').getAttribute('data-roomy'),
+                    stacked: compare && compare.getAttribute('data-stacked'),
+                    scrolls: frame.scrollWidth > frame.clientWidth,
+                    cut: Math.max(...paths.map((path) => path.getBoundingClientRect().right)) -
+                        frame.getBoundingClientRect().right};`);
+        const openPage = async (challengeId, page) => {
+            await startChallenge(driver, challengeId);
+            await driver.wait(
+                async () => (await countByTestId(driver, 'lesson-hint-position')) > 0,
+                20000,
+                `the hint of ${challengeId} did not open`,
+            );
+            for (let i = 1; i < page; i++) await clickByTestId(driver, 'lesson-hint-next');
+            await driver.wait(async () => {
+                const seen = await measure();
+                return Boolean(seen) && seen.roomy === 'true';
+            }, 20000);
+            await driver.sleep(500);
+            return measure();
+        };
+        // ブロックの絵だけのページ: 吹き出しを広げても入らないので、枠の中を横にスクロールする
+        const alone = await openPage('koshien-l7-nearest', 3);
+        expect(alone.scale).toBeGreaterThanOrEqual(0.549);
+        expect(alone.scrolls).toBe(true);
+        expect(alone.cut).toBeLessThanOrEqual(0);
+        expect(alone.overPalette).toBeLessThanOrEqual(0);
+        // ステージの左に出るページ: 500px に広げるとパレットのブロックが隠れるので、パレットの手前までにする
+        const besideStage = await openPage('ctrl-l5-hallway', 3);
+        expect(besideStage.scale).toBeGreaterThanOrEqual(0.549);
+        expect(besideStage.cut).toBeLessThanOrEqual(0);
+        expect(besideStage.overPalette).toBeLessThanOrEqual(0);
+        // Ruby と並べるページ: 縦に重ねる
+        const beside = await openPage('ruby3-l2-read', 1);
+        expect(beside.scale).toBeGreaterThanOrEqual(0.549);
+        expect(beside.stacked).toBe('true');
+        expect(beside.cut).toBeLessThanOrEqual(0);
+        await clickByTestId(driver, 'lesson-task-bar-quit');
+
+        expect(await getLogs()).toEqual([]);
+    });
+
     // 画面の写真の 1 点の色（[r, g, b]）。幕は pointer-events: none で elementFromPoint に出ないので、描かれた色で見る
     const colorAt = async (x, y) => {
         const png = await driver.takeScreenshot();

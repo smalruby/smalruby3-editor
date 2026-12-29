@@ -8,7 +8,8 @@
     吹き出しは viewport 座標の position: fixed（置き方は lib/lessons/hint-targets.js の純粋関数）。
     ツールチップと同じ高さ（モーダルより下、ブロックのドラッグ層より下）に置くので、
     照らしたパレットからブロックをドラッグすると、ドラッグ中のブロックは吹き出しの上を通る。
-    --hint-max-width は、エディタの行の番号を残すときの幅の上限（lesson-hint.jsx が付ける。hintGroupMaxWidth）。
+    --hint-max-width は、エディタの行の番号やパレットを隠さないための幅の上限（lesson-hint.jsx が付ける。
+    hintGroupMaxWidth・hintWideWidth）。
 */
 .balloon {
     position: fixed;
@@ -29,7 +30,9 @@
 
 /*
     ブロックの絵（左）と Ruby（右）を横に並べるページ（Ruby のコース）。広い吹き出し（30rem = 480px）では
-    2 つを並べるとブロックの絵が枠からはみ出すので、少し広い 500px にする（docs/lessons/design.md の「Ruby のコース」）
+    2 つを並べるとブロックの絵が枠からはみ出すので、少し広い 500px にする（docs/lessons/design.md の「Ruby のコース」）。
+    ブロックの絵だけのページも、ふつうの幅では字が読めないほど縮むときは、この幅まで広げる（パレットを隠さない所まで。
+    --hint-max-width で狭める。#5304）
 */
 .balloon-compare {
     composes: balloon;
@@ -43,12 +46,12 @@
     gap: 0.75rem;
 }
 
-/* 狭いエディタに合わせて吹き出しを狭めたとき（横に並べると、ブロックの字が読めないほど縮む） */
+/* 横に並べると、ブロックの字が読めないほど縮むとき（吹き出しを狭めたとき・絵の幅が広いページ） */
 .compare-stacked {
     flex-direction: column;
 }
 
-/* 吹き出しより広いブロックは、幅に合わせて縮めて描く（lesson-hint-blocks.jsx） */
+/* 吹き出しより広いブロックは、字が読める大きさまで、幅に合わせて縮めて描く（lesson-hint-blocks.jsx） */
 .compare-stacked > * {
     max-width: 100%;
 }
@@ -184,6 +187,21 @@
     font-size: 0.8125rem;
     font-weight: bold;
     color: $text-primary-transparent;
+}
+
+/*
+    字が読める大きさ（0.55 倍）でも入らない絵は、この枠の中を横にスクロールして読む（.ruby の長い行と同じ）。
+    scratch-blocks は SVG に touch-action: none を付けるので、指でもスクロールできるように戻す（絵は読むだけで、
+    ドラッグするものが無い）
+*/
+.blocks-frame {
+    max-width: 100%;
+    overflow-x: auto;
+}
+
+.blocks-frame :global(.injectionDiv),
+.blocks-frame :global(.injectionDiv *) {
+    touch-action: auto !important;
 }
 
 /* 本物のブロックを描く Blockly の読み取り専用ワークスペース。大きさは描いた中身から決める */
