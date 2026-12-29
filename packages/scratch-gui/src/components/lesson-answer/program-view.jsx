@@ -3,7 +3,7 @@ import classNames from 'classnames';
 import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
-import { changedNames, nextStepAtLine } from '../../lib/lessons/answer-problems/follow-steps';
+import { changedNames, isCutOff, nextStepAtLine } from '../../lib/lessons/answer-problems/follow-steps';
 import { formatValue } from '../../lib/lessons/answer-problems/read-answer';
 import codeIcon from '../gui/icon--code.svg';
 import costumesIcon from '../gui/icon--costumes.svg';
@@ -26,6 +26,12 @@ const TABS = [
     { id: 'gui.smalruby3.gui.japaneseTab', defaultMessage: 'Japanese', icon: japaneseIcon, isCurrent: true },
 ];
 
+// 行番号を押しても進む先が無いときの文（文言のキー）
+const noteOf = (trace, position, line) => {
+    if (isCutOff(trace, line)) return 'goesOn';
+    return trace.steps[position].line === line ? 'lastTime' : 'noMore';
+};
+
 const FollowPanel = ({ lastLine = null, onMove, position, trace }) => {
     const intl = useIntl();
     const t = (key, params) => intl.formatMessage(answerMessage(key), params);
@@ -33,8 +39,7 @@ const FollowPanel = ({ lastLine = null, onMove, position, trace }) => {
     const { line, out, vars } = trace.steps[position];
     const changed = changedNames(trace.steps, position);
     const place = { now: position + 1, total: last + 1, line: line === null ? '' : lineLabel(line) };
-    let note = null;
-    if (lastLine !== null) note = t(lastLine === line ? 'lastTime' : 'noMore', { line: lineLabel(lastLine) });
+    const note = lastLine === null ? null : t(noteOf(trace, position, lastLine), { line: lineLabel(lastLine) });
     const moves = [
         ['first', 'followFirst', 0],
         ['back', 'followBack', Math.max(0, position - 1)],
@@ -84,7 +89,7 @@ const FollowPanel = ({ lastLine = null, onMove, position, trace }) => {
 };
 
 FollowPanel.propTypes = {
-    // 行番号を押したが、進む先が無い行（次に動くのが最後の行か、もう動かない行）
+    // 行番号を押したが、進む先が無い行
     lastLine: PropTypes.number,
     onMove: PropTypes.func.isRequired,
     position: PropTypes.number.isRequired,

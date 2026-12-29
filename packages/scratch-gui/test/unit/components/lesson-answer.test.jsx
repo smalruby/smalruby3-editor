@@ -8,6 +8,7 @@ import LessonAnswer from '../../../src/components/lesson-answer/lesson-answer.js
 import ProgramView from '../../../src/components/lesson-answer/program-view.jsx';
 import { ARRAY_INDEX } from '../../../src/lib/lessons/answer-problems/array-index';
 import { lines } from '../../../src/lib/lessons/answer-problems/lines';
+import { traceProgram } from '../../../src/lib/lessons/answer-problems/trace-program';
 import { TRACE_TABLE } from '../../../src/lib/lessons/answer-problems/trace-table';
 import { ja } from '../../../src/lib/lessons/lessons.locale';
 
@@ -231,6 +232,34 @@ describe('follow line by line', () => {
         press('follow-last');
         press('line-number-3');
         expect(said()).toEqual([`${total} / ${total}　終わりました`, 'この先、(03) は動きません']);
+    });
+
+    test('a loop which does not end: the lines of the loop are not told to stop', () => {
+        const program = lines('a = 0', 'a < 1 の間繰り返す:', '    b = 1', '表示する(a)');
+        const trace = traceProgram(program);
+        const position = trace.steps.length - 1;
+        render(
+            <IntlProvider locale="ja" messages={ja}>
+                <ProgramView
+                    canRun
+                    follow={{ position, trace }}
+                    program={program}
+                    onMove={() => {}}
+                    onRun={() => {}}
+                />
+            </IntlProvider>,
+        );
+        const tell = (number) => {
+            press(`line-number-${number}`);
+            return id('follow-note').textContent;
+        };
+        const goesOn = (label) => `くり返しが終わらないので、${label} はこの先も動きます`;
+        expect([1, 2, 3, 4].map(tell)).toEqual([
+            'この先、(01) は動きません',
+            goesOn('(02)'),
+            goesOn('(03)'),
+            'この先、(04) は動きません',
+        ]);
     });
 
     test.each([
