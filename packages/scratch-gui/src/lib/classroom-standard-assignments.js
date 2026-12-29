@@ -140,6 +140,8 @@ export const orderStandardSelection = (index, ids) => {
  * 標準課題の `lessons` を課題のレッスンの設定（API の `lesson`）にする。最初のコースだけを使い
  * （課題のレッスンは 1 コース）、挙げたレッスンのチャレンジを全部、全部クリアで課題クリアにする。
  * `challenges` にあるチャレンジのレッスンは、挙げたチャレンジだけにする。
+ * `required` があれば、それだけを必須（★）にし、必須が全部できたら課題クリアにする（残りは早く終わった人向け。
+ * 全部クリアのままだと、早い人向けのものまでやらないと作品を提出できない）。
  * はじめのレッスン（レッスン 0）はクラスの課題で選べないので入れない。
  * @param {?Array<object>} lessons - assignment.json の `lessons`
  * @param {object} options - options
@@ -163,11 +165,15 @@ export const standardLessonSetting = (lessons, { submitProject } = {}, courses =
         else if (lessonIds.has(lesson.id)) challengeIds.push(...ids);
     }
     if (challengeIds.length === 0) return null;
+    const requiredChallengeIds = challengeIds.filter((id) => (entry.required || []).includes(id));
     return {
         courseId: course.id,
         challengeIds,
-        requiredChallengeIds: [],
-        completion: { type: 'all', count: null },
+        requiredChallengeIds,
+        completion:
+            requiredChallengeIds.length > 0
+                ? { type: 'count', count: requiredChallengeIds.length }
+                : { type: 'all', count: null },
         submitWork: !!submitProject,
         scoring: null,
     };

@@ -33,6 +33,7 @@ import {
     standardTopicName,
     standardUnitEntryUrl,
 } from '../../../src/lib/classroom-standard-assignments.js';
+import { assignmentProgress, normalizeAssignmentLesson } from '../../../src/lib/lessons/assignment-progress.js';
 import { COURSES } from '../../../src/lib/lessons/courses.js';
 
 const ROOT = path.resolve(__dirname, '../../../../../assignments');
@@ -205,6 +206,32 @@ describe('standardLessonSetting', () => {
         const course = COURSES.find((c) => c.id === 'chat-wo-tsukurou');
         const l4 = course.lessons.find((l) => l.id === 'chat-l4');
         expect(lesson.challengeIds).toEqual(['chat-l3-mesh-signal', ...l4.challenges.map((c) => c.id)]);
+    });
+
+    test('required: only those are needed to clear, the other challenges are for early finishers', () => {
+        const lesson = standardLessonSetting(
+            [
+                {
+                    course: 'chat-wo-tsukurou',
+                    lessons: ['chat-l1'],
+                    challenges: ['chat-l1-sequence', 'chat-l1-repeat', 'chat-l1-branch'],
+                    required: ['chat-l1-sequence', 'not-in-the-challenges'],
+                },
+            ],
+            { submitProject: true },
+            COURSES,
+        );
+        expect(lesson).toMatchObject({
+            challengeIds: ['chat-l1-sequence', 'chat-l1-repeat', 'chat-l1-branch'],
+            requiredChallengeIds: ['chat-l1-sequence'],
+            completion: { type: 'count', count: 1 },
+        });
+        // 必須だけできれば課題クリア（作品を提出できる）。早い人向けだけでは、ならない
+        const cleared = (id) =>
+            assignmentProgress(normalizeAssignmentLesson(lesson), { challenges: { [id]: { completedAt: 'x' } } })
+                .cleared;
+        expect(cleared('chat-l1-sequence')).toBe(true);
+        expect(cleared('chat-l1-repeat')).toBe(false);
     });
 
     test('the warm-up lesson (lesson 0) is not a lesson setting', () => {

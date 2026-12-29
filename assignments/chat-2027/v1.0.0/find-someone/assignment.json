@@ -1,0 +1,57 @@
+{
+    "schemaVersion": 2,
+    "id": "chat-2027-find-someone",
+    "unit": "chat-2027",
+    "name": "find-someone",
+    "version": "1.0.0",
+    "number": 1,
+    "title": "困っている人を見つけよう",
+    "goal": "自分ではないだれかの困りごとから問題を発見し、なぜ困ったのかを考える。見つからないときは、授業で紹介された人を選ぶ。",
+    "schoolType": "jhs",
+    "grade": 2,
+    "subject": "技術・家庭科〈技術分野〉",
+    "curriculum": [
+        {
+            "edition": "2017",
+            "item": "D(2)",
+            "title": "双方向性のあるコンテンツのプログラミングによる問題解決"
+        }
+    ],
+    "hours": 1,
+    "starter": null,
+    "license": "CC0-1.0",
+    "worksheetPages": [
+        0,
+        1,
+        2
+    ],
+    "lessons": [],
+    "submit": {
+        "project": null,
+        "worksheet": true
+    },
+    "files": [
+        {
+            "file": "student/worksheet.pdf",
+            "kind": "worksheet",
+            "audience": "student",
+            "alternates": [
+                {
+                    "file": "student/worksheet.pptx",
+                    "format": "pptx"
+                }
+            ]
+        },
+        {
+            "file": "teacher/worksheet.pdf",
+            "kind": "worksheet",
+            "audience": "teacher",
+            "alternates": [
+                {
+                    "file": "teacher/worksheet.pptx",
+                    "format": "pptx"
+                }
+            ]
+        }
+    ]
+}
