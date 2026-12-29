@@ -455,10 +455,13 @@ async function prNumberFor(item, issue, cfg, io) {
 async function recordHandover(issue, ctx, io) {
     const { cfg, state, log } = ctx;
     const { setReleaseHandover, releaseHandoverMarker } = require('./release-check-http');
-    setReleaseHandover(state, issue, { at: (ctx.now || Date.now)() }, log);
+    // 確認ページがあれば、答えをすぐ読んで Issue に書く（release-answer-job.js）
+    const read = state.releasePages && state.releasePages[issue] ? 'pending' : null;
+    setReleaseHandover(state, issue, { at: (ctx.now || Date.now)(), read }, log);
     try {
         await io.postIssueComment(cfg.repo, issue, `${releaseHandoverMarker('sent')}\n📨 人間がモニターで「答えを AI に渡す」を押しました。`
-            + 'AI が順番を待って、確認ページの答えを読みます。結果はこの Issue に書きます。', await io.botToken());
+            + (read ? 'このあと、確認ページの答えを読んでこの Issue に書きます。続きの作業は、順番が来たら始めます。'
+                : '続きの作業は、順番が来たら始めます。'), await io.botToken());
     } catch (e) { log(`#${issue}: release handover comment failed: ${surfaceError(e, ctx, io)}`); }
 }
 

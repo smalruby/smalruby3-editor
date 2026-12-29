@@ -401,7 +401,7 @@ test('答えを AI に渡すと記録が残り、読み始める前なら取り�
     };
     assert.equal((await delegateOnce(ctx, { issue: 10 }, deps)).status, 200);
     assert.match(posted[0], /^<!-- autopilot-release-handover state=sent -->/);
-    assert.deepEqual(http.releaseHandoverOf(state, item), { at: 1000 });
+    assert.deepEqual(http.releaseHandoverOf(state, item), { at: 1000, read: null });
     // 読み始めたあとは断る
     state.running.set(10, {});
     assert.equal((await http.releaseUndoOnce(ctx, '10', deps)).body.code, 'busy');

@@ -165,6 +165,7 @@ const { epicTopicBranch } = require('./release-merge');
 const { buildStatusMaterial, groupItemsByEpic } = require('./epic-summary');
 const { topicFastForwardPlan } = require('./epic-followup');
 const currentStatusJob = require('./current-status-job');
+const releaseAnswerJob = require('./release-answer-job');
 // モニターで答える（ui-policy §8 の U1・U2）。判断は phases.js、置き場・HTTP・GitHub のつなぎは monitor-answers.js
 const monitorAnswers = require('./monitor-answers');
 const releaseCheckHttp = require('./release-check-http');
@@ -678,6 +679,7 @@ function runningWorkersForPlan(state, deps = {}) {
     }));
     const extra = learnTasks.runningWorkers(state);
     if (state.currentStatusJob) extra.push({ issue: 'current-status', weight: 'light' });
+    for (const n of state.releaseAnswerJobs || []) extra.push({ issue: `release-answer-${n}`, weight: 'light' });
     return [...issues, ...extra];
 }
 
@@ -737,7 +739,9 @@ function planDispatch(eligible, directivesByIssue, items, limits, cfg, state, lo
     const parentByIssue = state.parents || new Map();
     // 人間が答えを渡したリリース確認は、読むだけなので軽く数え、同じ優先度の中で先に始める（#5614）
     const handedOver = (c) => c.phase === 'release-check' && Boolean(state.releaseHandovers && state.releaseHandovers[c.issue]);
-    const ordered = scheduler.orderByPriority(eligible.map((c) => ({ ...c, handedOver: handedOver(c) })), { priorityByIssue, parentByIssue });
+    const ordered = scheduler.orderByPriority(eligible
+        // 答えを読んで Issue に書いているあいだは、続きを始めない（同じ答えを 2 か所で書かない）
+        .filter((c) => !(handedOver(c) && releaseAnswerJob.isReadingAnswer(state, c.issue))).map((c) => ({ ...c, handedOver: handedOver(c) })), { priorityByIssue, parentByIssue });
     if (!state.weights) state.weights = new Map();
     for (const k of [...state.weights.keys()]) if (!state.running.has(k)) state.weights.delete(k);
     const withWeight = ordered.map((item) => {
@@ -3856,6 +3860,7 @@ async function runTickOnce(cfg, state, log, deps = {}) {
     if (state.ticking) return { ran: false, busy: true };
     state.ticking = true;
     try {
+        startAnswerReads(cfg, state, log);
         const summary = await tickFn(cfg, state, log);
         return { ran: true, ...summary, running: [...state.running.keys()] };
     } catch (e) {
@@ -4053,6 +4058,15 @@ function answerHttpContext(cfg, state, log) {
     };
 }
 
+/** 渡された確認ページの答えを読み始め、読み終わったら続きを始める（#5614） */
+function startAnswerReads(cfg, state, log) {
+    releaseAnswerJob.startPendingAnswerReads(cfg, state, log, {
+        onDone: () => {
+            if (!state.paused) runTickOnce(cfg, state, log).catch((e) => log(`tick after release answer error: ${e.message}`));
+        },
+    });
+}
+
 /**
  * `POST /delegate` に渡す ctx（monitor-answers.js の handleDelegateHttp・#2404）。/answer と同じく、通ったら
  * pause 中でなければすぐ 1 tick 回す（pause 中は 🙋 を外して覚えるだけ。再開後の tick で進む）。
@@ -4063,6 +4077,7 @@ function delegateHttpContext(cfg, state, log) {
         cfg, state, log, now: cfg.now,
         afterRelease: () => {
             if (state.paused) return;
+            startAnswerReads(cfg, state, log);
             runTickOnce(cfg, state, log).catch((e) => log(`tick after delegate error: ${e.message}`));
         },
     };

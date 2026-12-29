@@ -209,7 +209,7 @@ async function releaseReviewOnce(ctx, body, deps = {}) {
             return { status: 502, body: { error: r.error, issue: n.issue } };
         }
         const ng = n.results.filter((x) => x.verdict === 'ng').length;
-        setReleaseHandover(state, n.issue, { at: (ctx.now || Date.now)() }, log);
+        setReleaseHandover(state, n.issue, { at: (ctx.now || Date.now)(), read: 'done' }, log);
         log(`#${n.issue}: release review round ${n.round} (${post.action}, NG ${ng}) -> 🙋 released`);
         if (ctx.afterRelease) ctx.afterRelease(n.issue);
         return { status: 200, body: { ok: true, issue: n.issue, round: n.round, action: post.action, ng } };
@@ -748,7 +748,7 @@ async function releaseUndoOnce(ctx, issueRaw, deps = {}) {
         if (Array.isArray(item.labels) && !item.labels.includes(HITL_LABEL)) item.labels = [...item.labels, HITL_LABEL];
         log(`#${issue}: release handover undone -> 🙋`);
         // 記録が書けなくても、取り消しは済んでいる
-        await io.postIssueComment(cfg.repo, issue, `${releaseHandoverMarker('undone')}\n↩ 人間がモニターで、AI に渡した答えを取り消しました。もう一度答えを渡すまで、AI は進めません。`, token)
+        await io.postIssueComment(cfg.repo, issue, `${releaseHandoverMarker('undone')}\n↩ ${deps.undoText || '人間がモニターで、答えを AI に渡すのを取り消しました。もう一度渡すまで、AI は進めません。'}`, token)
             .catch((e) => log(`#${issue}: release undo comment failed: ${sanitizeForSurface(e.message)}`));
         return { status: 200, body: { ok: true, issue } };
     } catch (e) {

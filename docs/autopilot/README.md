@@ -917,9 +917,14 @@ EPIC の最後の確認を 1 枚で済ませるページ（#2474）。決まり�
   セッションの AI が組ごとにホストの Chrome（headful）で画面を動かして人間に見せ、観点ごとに画面を撮って確認ページに載せる。
   人間はページで画面を見ながら判定する。手順の正は `.claude/skills/release-check/SKILL.md`。
 - **答えを AI に渡したあと**（#5614）: 「答えを AI に渡す」を押すと、daemon が 🙋 を外し、トラッカーに目印
-  `<!-- autopilot-release-handover state=sent -->` のコメントを書く（届いた記録）。AI が読み終わるまで、作業机の「AI に渡した」に
+  `<!-- autopilot-release-handover state=sent -->` のコメントを書く（届いた記録）。続きの作業が終わるまで、作業机の「AI に渡した」に
   受け取った時刻と、待っている理由を出す（人間の番の件数には数えない）。
-  - **順番**: 答えを読むだけなので「軽い」と数え、同じ優先度の中では直しと同じ段で先に始める（`estimateWeight` / `workStage` の `handedOver`）。
+  - **答えはすぐ Issue に書く**: 確認ページの答えは Claude でないと読めないので、読むだけの小さな worker
+    （`autopilot-release-answer`・sonnet・1 分ほど）を、順番待ち・優先度・負荷によらず 1 つ動かす。worker は答えをファイルに写すだけで、
+    検証と結果のコメント（`<!-- autopilot-release-review round=R -->`）は daemon が書く。書き終わるまで、続きの作業は始めない。
+  - 読めなかったら、理由を作業机に出す。続きの作業がもう一度読む。取り消して押し直してもよい。
+    答えを送る前に押していたら、人間の番に戻して、することを Issue に書く。一時停止・再起動のあいだは、そのあとの tick で読む。
+  - **続きの作業の順番**: 画面を確かめ直さないので「軽い」と数え、同じ優先度の中では直しと同じ段で先に始める（`estimateWeight` / `workStage` の `handedOver`）。
     重い作業の上限で待たない。負荷が高くて全体を止めているときは待つ。
   - **取り消し**: 「渡すのを取り消す」（`POST /release-check/undo?issue=N`）で、daemon が 🙋 を付け直し、押す前に戻す。AI が読み始めたあとは断る。
     確認ページで送った答えは残る。答えを変えるときは、戻したあと ⋯ の「確認の結果を書く」を使う（送った答えは確認ページでは変えられない）。
@@ -2864,6 +2869,7 @@ cd tools/autopilot && node --test    # 純粋ロジックの unit テスト（�
 | `tools/autopilot/src/current-status-job.js` | 現在地の job の起動と状態ファイル（URL・最終更新・改善メモ） |
 | `tools/autopilot/templates/current-status/` | 現在地のテンプレート（`template.html`）と改善メモの置き場（`IMPROVEMENTS.md`） |
 | `tools/autopilot/bin/current-status-render.js` | 材料 → 下書き、下書き → HTML |
+| `tools/autopilot/src/release-answer-job.js` / `prompts/autopilot-release-answer.md` | 確認ページの答えをすぐ読んで Issue に書く job（#5614） |
 | `tools/autopilot/prompts/autopilot-current-status.md` | 現在地を作る worker のプロンプト |
 | `tools/autopilot/src/usage.js` | usage ファイルから Claude 使用率（session/weekly）を読む純粋関数 |
 | `tools/autopilot/bin/usage-statusline.sh` | worker の status line。stdin JSON の `rate_limits` を usage ファイルへ書き出す |
