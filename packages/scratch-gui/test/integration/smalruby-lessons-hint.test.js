@@ -411,6 +411,7 @@ describe('Smalruby Lessons: hint balloon', () => {
                 const overlap = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) *
                     Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
                 return {scale: Number(scale[1]),
+                    boardLeft: board && board.getBoundingClientRect().left,
                     overBoard: board ? overlap(board.getBoundingClientRect(), balloon.getBoundingClientRect()) : null,
                     overPalette: flyout ? flyout.getBoundingClientRect().right -
                         balloon.getBoundingClientRect().left : null,
@@ -442,6 +443,9 @@ describe('Smalruby Lessons: hint balloon', () => {
         expect(alone.scrolls).toBe(true);
         expect(alone.cut).toBeLessThanOrEqual(0);
         expect(alone.overPalette).toBeLessThanOrEqual(0);
+        // 甲子園の拡張機能が残るとステージが隠れ、練習用の基板が画面の外に置かれるので、読みこみ直してから開く
+        await loadUri(`${uri}?no_beforeunload=1&locale=ja`);
+        await waitForLoadingFinished();
         // ステージの左に出るページ: 500px に広げるとパレットのブロックが隠れるので、パレットの手前までにする
         const besideStage = await openPage('ctrl-l5-hallway', 3);
         expect(besideStage.scale).toBeGreaterThanOrEqual(0.549);
@@ -453,6 +457,7 @@ describe('Smalruby Lessons: hint balloon', () => {
         const besideBoard = await openPage('ctrl-l1-threshold', 4);
         expect(besideBoard.scale).toBeGreaterThanOrEqual(0.549);
         expect(besideBoard.cut).toBeLessThanOrEqual(0);
+        expect(besideBoard.boardLeft).toBeGreaterThan(0);
         expect(besideBoard.overBoard).toBe(0);
         expect(besideBoard.scrollsDown).toBe(false);
         // ステージを小さくすると、ふつうの幅でも基板に重なる。高くしてもっと隠さないよう、枠の中を縦にも動かして読む（#5600）

@@ -164,7 +164,7 @@ const sameRect = (a, b) =>
  *   maxWidth: ?number, areaRight: ?number, panels: Array<object>, fitBalloon: Function, remeasure: Function}} 測った結果。`alsoRect` はもう 1 つ押す場所、`lookRects` は押した結果を
  *   見る場所（グループの無い場所は null）、`maxWidth` は吹き出しの幅の上限（決めないときは null）、
  *   `areaRight` はスクリプトエリアの右の端（出ていなければ null）、`panels` は開いている練習用のパネルの矩形、
- *   `fitBalloon` は、広げてよい幅 `width` と、その幅だと絵を縮めていたときより広くパネルを隠すか `coversMore` を求める関数
+ *   `fitBalloon` は、広げてよい幅 `width` と、その幅だと絵を縮めていたときに見えていたパネルの所を隠すか `coversMore` を求める関数
  *   （広げないときの幅・広げるときの幅・幅を渡すと絵がいまより高くなる分を返す関数・縮めていたときの高さを測る関数を渡す）。
  */
 const useHintPlacement = (target, focus, alsoTarget, noPalette, reading, vm, balloonRef, deps) => {
@@ -532,7 +532,7 @@ const LessonHint = ({
             ? { width: null, coversMore: false }
             : fitBalloon({ normal, wide: fits ? normal : COMPARE_WIDTH, growthAt, measureShrunk });
         if (fits && !coversMore) return;
-        // 練習用のパネルを、縮めていたときより広く隠すなら、枠をそのときの高さまでにして、入らない分は枠の中を動かして読む。
+        // 練習用のパネルの、縮めていたときに見えていた所を隠すなら、枠をそのときの高さまでにして、入らない分は枠の中を動かして読む。
         // 足りないのが絵の下の余白だけなら、動かすものが無いのでスクロールバーを出さない
         const scrollBar = frame.offsetHeight - frame.clientHeight;
         const missing = heightsAt(frame.clientWidth).now + scrollBar - shrunk;

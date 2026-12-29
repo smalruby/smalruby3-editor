@@ -1502,6 +1502,30 @@ describe('hint groups: the place to press decides the place to look at and the p
                 expect(more(270, 260)).toBe(false);
             });
 
+            // 広さは減っても、低く広い吹き出しは、前は触れた左の部品（センサーのスライダー）を隠すことがある（#5600）
+            test('does not hide another part of a panel, even when the covered area gets smaller', () => {
+                const place = (width, h = height) => ({ ...rightCorner(width), top: 592 - h });
+                // ふつうの幅（左の端 940）では右の 102px に、300px の高さで 20px 重なる
+                const board = rect(818, 125, 1042, 312);
+                const covers = (width, h) =>
+                    hintCoversMore({ place, panels: [board], width, height: h, normal: 352, normalHeight: height });
+                expect(covers(360, height - 10)).toBe(true);
+                expect(covers(352, height - 10)).toBe(false);
+                // 届かない高さなら、広くてもよい
+                expect(covers(360, height - 20)).toBe(false);
+                expect(
+                    hintWideWidth({
+                        place,
+                        palette,
+                        panels: [board],
+                        heightAt: () => height - 10,
+                        normalHeight: height,
+                        normal: 352,
+                        wide: 500,
+                    }),
+                ).toBe(352);
+            });
+
             // 広げると絵が大きく描かれて、吹き出しが高くなる。下の端をそろえて置くので、上のパネルに届くことがある
             test('stops at the panel above that only the taller, widened balloon reaches', () => {
                 const above = rect(692, 125, 914, 292);
