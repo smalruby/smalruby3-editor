@@ -428,8 +428,8 @@ describe('Smalruby Lessons: hint balloon', () => {
                     cutBelow,
                     cut: Math.max(...paths.map((path) => path.getBoundingClientRect().right)) -
                         frame.getBoundingClientRect().right};`);
-        // パレットにかかっていなければ true。かかっていれば、落ちたときに分かるよう、それぞれの場所
-        const offPalette = (seen) => seen.overPalette <= 0 || seen.where;
+        // パレットにかかっていなければ true。かかっているとき・パレットが見つからないとき（null）は、落ちたときに分かるよう、それぞれの場所
+        const offPalette = (seen) => (seen.overPalette !== null && seen.overPalette <= 0) || seen.where;
         const openPage = async (challengeId, page) => {
             // 前のチャレンジのヒントが残っているうちにめくらないよう、やめてから始め、1 ページ目が出るのを待つ
             if ((await countByTestId(driver, 'lesson-task-bar-quit')) > 0) {
