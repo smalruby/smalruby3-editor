@@ -122,16 +122,17 @@ const run = async (size, mode, course) => {
             return box.top >= panel.top - 1 && box.bottom <= panel.bottom + 1;
         });
     const tabTo = async (selector) => {
-        for (let i = 0; i < 40; i++) {
+        for (let i = 0; i < 120; i++) {
             if (await page.evaluate((s) => Boolean(document.activeElement.closest(s)), selector)) return;
             await page.keyboard.press('Tab');
         }
         throw new Error(`${selector} に Tab で行けない`);
     };
 
-    const press = async (selector) => {
+    // Playwright は aria-disabled のボタンを押さずに待つので、押せないボタンを押すときは force を付ける
+    const press = async (selector, options = {}) => {
         if (mode === 'mouse') {
-            await page.click(selector);
+            await page.click(selector, options);
             return;
         }
         await tabTo(selector);
@@ -143,6 +144,42 @@ const run = async (size, mode, course) => {
         return page.textContent(id('message'));
     };
     const value = (selector) => page.$eval(selector, (el) => el.value);
+    // 「1 行ずつ見る」の始まり・途中・終わりで、動けないボタンだけが押せない見た目になる。押したボタンのフォーカスは残る
+    const checkFollowEnds = async (challengeId) => {
+        const names = ['first', 'back', 'forward', 'last'];
+        const locked = () =>
+            page.evaluate(
+                (all) =>
+                    all
+                        .map((name) => document.querySelector(`[data-testid="lesson-answer-follow-${name}"]`))
+                        .filter((button) => {
+                            const isLocked = button.getAttribute('aria-disabled') === 'true';
+                            const isPale = getComputedStyle(button.firstElementChild).opacity !== '1';
+                            if (isLocked !== isPale) throw new Error('押せない見た目が aria-disabled と合わない');
+                            return isLocked;
+                        })
+                        .map((button) => button.dataset.testid.split('-').pop())
+                        .join(),
+                names,
+            );
+        const at = async (place, expected) => {
+            const now = await locked();
+            check(`${challengeId} 1 行ずつ見るの${place}`, now === expected, now);
+        };
+        await at('始まり', 'first,back');
+        await shot(`${challengeId}-follow-start`);
+        await press(id('follow-forward'));
+        await at('途中', '');
+        await press(id('follow-last'));
+        await press(id('follow-back'));
+        await press(id('follow-forward'));
+        await at('終わり', 'forward,last');
+        await press(id('follow-forward'), { force: true });
+        const isFocused = await page.evaluate((s) => document.activeElement.matches(s), id('follow-forward'));
+        check(`${challengeId} 終わりで［進む］を押してもフォーカスが残る`, isFocused);
+        await shot(`${challengeId}-follow-end`);
+        await press(id('follow-first'));
+    };
 
     // 表・回数
     const solveFields = async (challengeId, answers) => {
@@ -311,6 +348,14 @@ const run = async (size, mode, course) => {
         check(`${challengeId} 正解`, (await page.textContent(id('message'))).includes('正解です'));
         check(`${challengeId} ［次へ］が見える`, await isShown(id('next')));
         await shot(`${challengeId}-right`);
+        if (challengeId === 'array-index-l3-table') {
+            await checkFollowEnds(challengeId);
+            await press(id('run'));
+            const printed = await page.textContent(id('console'));
+            check(`${challengeId} 何も表示しないと分かる`, printed.includes('何も表示しません'), printed);
+            check(`${challengeId} ▶ のあと［次へ］が見える`, await isShown(id('next')));
+            await shot(`${challengeId}-console-empty`);
+        }
         await press(id('next'));
     }
     await page.waitForSelector('[data-testid="lessons-library"]', { timeout: 10000 });

@@ -266,6 +266,15 @@ button.line-number {
     cursor: pointer;
 }
 
+/* 押せない ▶ と同じ薄さ。フォーカスの輪は薄くしないように、中の字だけを薄くする */
+.small-button[aria-disabled='true'] {
+    cursor: not-allowed;
+}
+
+.small-button[aria-disabled='true'] span {
+    opacity: 0.3;
+}
+
 .follow-position {
     white-space: pre-wrap;
 }
