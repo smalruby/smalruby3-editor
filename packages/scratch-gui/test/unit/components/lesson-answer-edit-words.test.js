@@ -116,6 +116,23 @@ test('a program which stops with the other numbers says the line and why', () =>
     ]);
 });
 
+test('the numbers are written in 2 places: all of them were changed', () => {
+    const loop = 'i を 1 から 6 まで 1 ずつ増やしながら繰り返す:';
+    const add = (limit) => [loop, `    もし i <= ${limit} ならば:`, '        ryoukin = ryoukin + 200'];
+    const program = lines('ryoukin = 0', ...add(2), ...add(4), '表示する(ryoukin, "円")');
+    const judged = judgeEditByTrace(TRACE_TABLE, findStep(TRACE_TABLE, 'trace-table-l2-edit'), program);
+    const first = (...args) => notesOf(judged, translate(...args))[0];
+    expect(first(ja, 'ja')).toBe(
+        'たとえば「i を 1 から 3 まで」のように、同じ数を 2 か所とも替えると、いまは「1000円」、めざすのは「800円」です。',
+    );
+    expect(first(jaHira, 'ja')).toBe(
+        'たとえば「i を 1 から 3 まで」のように、おなじかずを 2 かしょともかえると、いまは「1000円」、めざすのは「800円」です。',
+    );
+    expect(first(en, 'en')).toBe(
+        'For example, with 2 places changed like “i を 1 から 3 まで” it prints “1000円”. The goal is “800円”.',
+    );
+});
+
 test('the other languages say the same', () => {
     const judged = (id, course) => brokenOf(course, findStep(course, id))[0][1];
     const oneLine = judged('trace-table-l2-edit', TRACE_TABLE);

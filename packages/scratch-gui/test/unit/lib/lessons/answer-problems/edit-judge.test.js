@@ -93,7 +93,12 @@ describe('judgeEdit', () => {
         expect(judge('A = [1, 2]\n表示する(3)')).toMatchObject({
             ok: false,
             reason: 'other-numbers',
-            counterexample: { change: 'A = [5, 6]', error: null, row: { line: null, now: '3', goal: '11' } },
+            counterexample: {
+                change: 'A = [5, 6]',
+                places: 1,
+                error: null,
+                row: { line: null, now: '3', goal: '11' },
+            },
         });
     });
 
@@ -112,6 +117,7 @@ describe('judgeEdit', () => {
         test('goes past those which hold, and gives only the first line which differs', () => {
             expect(exampleOf('A = [1, 2]\n表示する(1)\n表示する(A[2])')).toEqual({
                 change: 'A = [4, 9]',
+                places: 1,
                 error: null,
                 row: { line: 1, now: '1', goal: '4' },
             });
@@ -140,6 +146,14 @@ describe('judgeEdit', () => {
             ['only the numbers, when they are left in a comment', 'A = [0] # [1, 2]', '[1, 3]'],
         ])('the place which was changed: %s', (_name, rows, change) => {
             expect(planEdit(course, twoLines, rows).runs[1].change).toBe(change);
+        });
+
+        test.each([
+            ['A = [1, 2]\nB = [1, 2]', 2],
+            ['A = [1, 2] # [1, 2]\n# [1, 2]', 1],
+            ['もし A == [1, 2] かつ B == [1, 2] ならば:', 2],
+        ])('how many places were changed, without the comments: %s', (rows, places) => {
+            expect(planEdit(course, twoLines, rows).runs[1].places).toBe(places);
         });
     });
 

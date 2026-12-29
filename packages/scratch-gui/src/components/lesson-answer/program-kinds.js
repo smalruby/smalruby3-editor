@@ -62,18 +62,21 @@ export const PROGRAM_KEY = 'program';
  * ほかの数で合わなかった 1 組の文。変えた所と、いまの表示とめざす表示（止まったときは、止まった行と理由）。
  * @param {function(string, object): string} t - 文言の関数。
  * @param {object} counterexample - 合わなかった 1 組（edit-judge.js の `counterexampleOf`）。
- * @param {string} counterexample.change - 数を替えた所。
+ * @param {string} counterexample.change - 数を替えた所（初めの 1 か所）。
+ * @param {number} counterexample.places - 数を替えた所の数。
  * @param {?object} counterexample.error - 止まったときの誤り。
  * @param {?object} counterexample.row - 初めてちがう表示の行。
  * @returns {string} 文。
  */
-const describeCounterexample = (t, { change, error, row }) => {
+const describeCounterexample = (t, { change, places, error, row }) => {
+    // 1 か所だけ替えたと読むと、いまの表示が合わない
+    const changed = places > 1 ? t('changedPlaces', { change, count: places }) : t('changedPlace', { change });
     if (error) {
         const { title, message } = describeError(t, error);
-        return t('otherNumbersStopped', { change, stopped: `${title}${t('sentenceEnd')}${message}` });
+        return t('otherNumbersStopped', { changed, stopped: `${title}${t('sentenceEnd')}${message}` });
     }
     const shown = (text) => (text === null ? t('noLine') : t('shownText', { text }));
-    const params = { change, now: shown(row.now), goal: shown(row.goal) };
+    const params = { changed, now: shown(row.now), goal: shown(row.goal) };
     if (row.line === null) return t('otherNumbersShown', params);
     return t('otherNumbersShownAt', { ...params, line: row.line });
 };

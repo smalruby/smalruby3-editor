@@ -62,18 +62,20 @@ export const replaceNumbers = (program, [from, to]) =>
     program.replace(looseRegExp(from), (_match, before) => before + to);
 
 /**
- * 数を替えた所（文で見せる）。生徒が書いた行の頭から、替えた数まで（`i を 1 から 3 まで`）。
+ * 数を替えた所（文で見せる）。生徒が書いた行の頭から、替えた数まで（`i を 1 から 3 まで`）。コメントの中は数えない。
  * @param {string} program - 生徒が書いたプログラム。
  * @param {Array<string>} alt - `[元の書き方, 替えたあと]`。
- * @returns {string} 替えた所。元の書き方がコメントにしか無ければ、替えたあとの数だけ。
+ * @returns {{change: string, places: number}} 初めの 1 か所（元の書き方がコメントにしか無ければ、替えたあとの数だけ）と、
+ *   替えた所の数。
  */
-const changedPlace = (program, [from, to]) => {
-    for (const row of program.split('\n')) {
-        const match = looseRegExp(from).exec(row);
-        const before = match && row.slice(0, match.index) + match[1];
-        if (match && !/[#＃]|\/\//.test(before)) return (before + to).trim();
-    }
-    return to;
+const changedPlaces = (program, [from, to]) => {
+    const found = program.split('\n').flatMap((row) =>
+        [...row.matchAll(looseRegExp(from))]
+            .map((match) => row.slice(0, match.index) + match[1])
+            .filter((before) => !/[#＃]|\/\//.test(before))
+            .map((before) => (before + to).trim()),
+    );
+    return { change: found.length > 0 ? found[0] : to, places: found.length };
 };
 
 /**
@@ -96,21 +98,22 @@ const isGoal = ({ out, error }, goal) => !error && compareOutput(out, goal).ever
  * @param {object} course - 問題のコース。
  * @param {object} step - 書きかえの問題。
  * @param {string} program - 生徒が書いたプログラム（冒頭に約束があってもよい）。
- * @returns {{runs: Array<{source: string, goal: Array<string>, change: ?string}>, missingLine: ?string}} 動かす本文と
- *   めざす表示と数を替えた所（書いたままなら null）・書いたプログラムから消えている元の行（全部残っていれば null）。
+ * @returns {{runs: Array<{source: string, goal: Array<string>, change: ?string, places: number}>, missingLine: ?string}}
+ *   動かす本文とめざす表示と数を替えた所（`changedPlaces`。書いたままなら null と 0）・書いたプログラムから消えている元の行
+ *   （全部残っていれば null）。
  */
 export const planEdit = (course, step, program) => {
     const missing = step.alt.find(([from]) => !looseRegExp(from).test(program));
-    const run = (text, answer, change = null) => ({
+    const run = (text, answer, changed = { change: null, places: 0 }) => ({
         source: sourceOf(course, text),
         goal: goalOf(course, { ...step, answer }),
-        change,
+        ...changed,
     });
     return {
         runs: [
             run(program, step.answer),
             ...step.alt.map((alt) =>
-                run(replaceNumbers(program, alt), replaceNumbers(step.answer, alt), changedPlace(program, alt)),
+                run(replaceNumbers(program, alt), replaceNumbers(step.answer, alt), changedPlaces(program, alt)),
             ),
         ],
         missingLine: missing
@@ -125,20 +128,21 @@ export const planEdit = (course, step, program) => {
 /**
  * ほかの数で合わなかった 1 組。
  * @param {object} run - 動かした本文とめざす表示（`planEdit` の `runs` の 1 つ）。
- * @param {string} run.change - 数を替えた所。
+ * @param {string} run.change - 数を替えた所（初めの 1 か所）。
+ * @param {number} run.places - 数を替えた所の数。
  * @param {Array<string>} run.goal - めざす表示。
  * @param {object} result - 動かした結果。
  * @param {Array<string>} result.out - 表示の行。
  * @param {?object} result.error - 止まったときの誤り。
- * @returns {{change: string, error: ?object, row: ?{line: ?number, now: ?string, goal: ?string}}} 数を替えた所・
- *   止まったときの誤り・初めてちがう表示の行（止まったときは null。`line` は何行めか。1 行だけの表示なら null）。
+ * @returns {{change: string, places: number, error: ?object, row: ?{line: ?number, now: ?string, goal: ?string}}}
+ *   数を替えた所と、その数・止まったときの誤り・初めてちがう表示の行（止まったときは null。`line` は何行めか。1 行だけの表示なら null）。
  */
-const counterexampleOf = ({ change, goal }, { out, error }) => {
-    if (error) return { change, error, row: null };
+const counterexampleOf = ({ change, places, goal }, { out, error }) => {
+    if (error) return { change, places, error, row: null };
     const rows = compareOutput(out, goal);
     const index = rows.findIndex((row) => !row.same);
     const { now, goal: want } = rows[index];
-    return { change, error: null, row: { line: rows.length > 1 ? index + 1 : null, now, goal: want } };
+    return { change, places, error: null, row: { line: rows.length > 1 ? index + 1 : null, now, goal: want } };
 };
 
 /**
