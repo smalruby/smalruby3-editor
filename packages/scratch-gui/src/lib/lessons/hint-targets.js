@@ -925,6 +925,29 @@ export const computeHintCornerPlacement = ({ corner, balloon, viewport, codeArea
     };
 };
 
+// 広げる幅を決めるときに、少しずつ狭める幅（px）
+const WIDEN_STEP = 4;
+
+/**
+ * 字が読める大きさで入らない絵のために吹き出しを広げるときの幅（#5304）。吹き出しは右の端をそろえて置くことが多く、広げた分は
+ * 左へ伸びる。これから使うブロックのあるパレットを隠さないよう、パレットにかからない所までにする。
+ * @param {object} args - 引数。
+ * @param {Function} args.place - 吹き出しの幅（px）を渡すと、置き方 `{left, side}` を返す関数。
+ * @param {?{right: number}} args.palette - パレットの矩形（出ていなければ null）。
+ * @param {number} args.normal - 広げないときの幅の上限（px）。これより狭くはしない。
+ * @param {number} args.wide - 広げるときの幅の上限（px）。
+ * @returns {number} 幅の上限（px）。
+ */
+export const hintWideWidth = ({ place, palette, normal, wide }) => {
+    if (!palette) return wide;
+    for (let width = wide; width > normal; width -= WIDEN_STEP) {
+        const { left, side } = place(width);
+        // 左下の角は、決まりでパレットの上に置く（パレットを使わないページ）
+        if (side === HINT_CORNERS.LEFT || left >= palette.right) return width;
+    }
+    return normal;
+};
+
 // ステージをふさがないために、吹き出しがスクリプトの左の端にかかってよい幅（px）。横に長いスクリプトがあると、
 // スクリプトの左は吹き出しの幅（352px）に少し足りないことがある
 const SCRIPT_EDGE = 40;

@@ -401,7 +401,11 @@ describe('Smalruby Lessons: hint balloon', () => {
                 frame.scrollLeft = frame.scrollWidth;
                 const compare = document.querySelector('[data-testid="lesson-hint-compare"]');
                 const paths = Array.from(canvas.querySelectorAll('.blocklyPath'));
+                const flyout = document.querySelector('[class*="blocks_blocks_"] .blocklyFlyout');
+                const balloon = document.querySelector('[data-testid="lesson-hint"]');
                 return {scale: Number(scale[1]),
+                    overPalette: flyout ? flyout.getBoundingClientRect().right -
+                        balloon.getBoundingClientRect().left : null,
                     roomy: document.querySelector('[data-testid="lesson-hint"]').getAttribute('data-roomy'),
                     stacked: compare && compare.getAttribute('data-stacked'),
                     scrolls: frame.scrollWidth > frame.clientWidth,
@@ -427,6 +431,12 @@ describe('Smalruby Lessons: hint balloon', () => {
         expect(alone.scale).toBeGreaterThanOrEqual(0.549);
         expect(alone.scrolls).toBe(true);
         expect(alone.cut).toBeLessThanOrEqual(0);
+        expect(alone.overPalette).toBeLessThanOrEqual(0);
+        // ステージの左に出るページ: 500px に広げるとパレットのブロックが隠れるので、パレットの手前までにする
+        const besideStage = await openPage('ctrl-l5-hallway', 3);
+        expect(besideStage.scale).toBeGreaterThanOrEqual(0.549);
+        expect(besideStage.cut).toBeLessThanOrEqual(0);
+        expect(besideStage.overPalette).toBeLessThanOrEqual(0);
         // Ruby と並べるページ: 縦に重ねる
         const beside = await openPage('ruby3-l2-read', 1);
         expect(beside.scale).toBeGreaterThanOrEqual(0.549);

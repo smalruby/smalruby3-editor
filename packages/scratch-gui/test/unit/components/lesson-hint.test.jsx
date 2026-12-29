@@ -784,6 +784,21 @@ describe('LessonHint', () => {
             expect(getByTestId('lesson-hint').getAttribute('data-roomy')).toBe('true');
         });
 
+        test('do not widen the balloon over the palette', () => {
+            // 1024×768: パレットの右が 313px。右の端が 640px の吹き出しは、500px に広げるとパレットを隠す
+            const blocks = addTarget('blocks_blocks_x', { left: 0, top: 86, right: 645, bottom: 768 });
+            blocks.appendChild(addTarget('blocklyFlyout', { left: 62, top: 117, right: 313, bottom: 768 }));
+            blocks.appendChild(addTarget('blocklySvg', { left: 0, top: 117, right: 645, bottom: 768 }));
+            addTarget('x', { left: 654, top: 117, right: 1016, bottom: 709 }).setAttribute(
+                'data-testid',
+                'koshien-practice-game',
+            );
+            const { getByTestId } = renderHint({ scratchBlocks: wideBlocks(1000), blocksXml: BLOCKS_XML });
+            const balloon = getByTestId('lesson-hint');
+            expect(balloon.getAttribute('data-roomy')).toBe('true');
+            expect(balloon.style.getPropertyValue('--hint-max-width')).toBe('352px');
+        });
+
         test('are stacked above the Ruby when there is Ruby', () => {
             const { getByTestId } = renderHint({
                 scratchBlocks: wideBlocks(1000),
@@ -816,6 +831,9 @@ describe('LessonHint', () => {
                         title={title}
                         scratchBlocks={scratchBlocks}
                         blocksXml={blocksXml}
+                        onClose={jest.fn()}
+                        onNext={jest.fn()}
+                        onPrev={jest.fn()}
                     />
                 </IntlProvider>
             );

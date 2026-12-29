@@ -38,6 +38,7 @@ import {
     hintGroupMaxWidth,
     hintRing,
     hintViewport,
+    hintWideWidth,
     preferredSides,
 } from '../../lib/lessons/hint-targets';
 import { splitEmphasis } from '../../lib/lessons/hint-text';
@@ -158,8 +159,9 @@ const sameRect = (a, b) =>
  * @param {object} balloonRef - 吹き出しの ref。
  * @param {Array} deps - 測り直すきっかけ（ヒントの番号やブロックの描画）。
  * @returns {{targetRect: ?object, alsoRect: ?object, lookRects: ?Array<object>, placement: ?object,
- *   maxWidth: ?number, remeasure: Function}} 測った結果。`alsoRect` はもう 1 つ押す場所、`lookRects` は押した結果を
- *   見る場所（グループの無い場所は null）、`maxWidth` は吹き出しの幅の上限（決めないときは null）。
+ *   maxWidth: ?number, areaRight: ?number, wideWidth: Function, remeasure: Function}} 測った結果。`alsoRect` はもう 1 つ押す場所、`lookRects` は押した結果を
+ *   見る場所（グループの無い場所は null）、`maxWidth` は吹き出しの幅の上限（決めないときは null）、
+ *   `areaRight` はスクリプトエリアの右の端（出ていなければ null）、`wideWidth` は広げてよい幅を求める関数。
  */
 const useHintPlacement = (target, focus, alsoTarget, noPalette, reading, vm, balloonRef, deps) => {
     const [state, setState] = useState({
@@ -168,10 +170,12 @@ const useHintPlacement = (target, focus, alsoTarget, noPalette, reading, vm, bal
         lookRects: null,
         placement: null,
         maxWidth: null,
+        areaRight: null,
     });
-    const measure = useCallback(() => {
+    // 指す場所と、吹き出しの置き方（幅を渡すと、その幅で置いたときの置き方）
+    const locate = useCallback(() => {
         const el = balloonRef.current;
-        if (!el || typeof document === 'undefined') return;
+        if (!el || typeof document === 'undefined') return null;
         // 押すもの 1 つ（focus）が見えていればそれを、無ければ場所（target）を指す
         const focusRect = focus ? findHintFocusRect(focus, document, { vm }) : null;
         const targetRect = focusRect || (target ? findHintTargetRect(target, document) : null);
@@ -191,25 +195,31 @@ const useHintPlacement = (target, focus, alsoTarget, noPalette, reading, vm, bal
         const lookRects = group ? findHintLookRects(group, document) : null;
         const alsoRect = group && alsoTarget ? findHintTargetRect(alsoTarget, document) : null;
         const maxWidth = hintGroupMaxWidth(group, document);
-        const placement = group
-            ? computeHintCornerPlacement({
-                  corner: group.corner,
-                  balloon,
-                  viewport,
-                  codeArea: findHintTargetRect(group.area, document),
-              })
-            : computeHintPlacement({
+        const args = group
+            ? { corner: group.corner, viewport, codeArea: findHintTargetRect(group.area, document) }
+            : {
                   target: targetRect,
-                  balloon,
                   viewport,
                   sides: focusRect ? focusSides(focus) : preferredSides(target),
                   avoid: findHintAvoidRects(document, target, focusRect ? focus : null),
                   clearance: findHintClearance(document, target, focusRect ? focus : null, noPalette),
-              });
+              };
+        const compute = group ? computeHintCornerPlacement : computeHintPlacement;
+        const place = (width = balloon.width) => compute({ ...args, balloon: { ...balloon, width } });
+        return { targetRect, alsoRect, lookRects, maxWidth, place };
+    }, [target, focus, alsoTarget, noPalette, reading, vm, balloonRef]);
+    const measure = useCallback(() => {
+        const located = locate();
+        if (!located) return;
+        const { targetRect, alsoRect, lookRects, maxWidth, place } = located;
+        const placement = place();
+        const area = findHintTargetRect(HINT_TARGETS.CODE_AREA, document);
+        const areaRight = area && area.right;
         setState((prev) =>
             sameRect(prev.targetRect, targetRect) &&
             sameRect(prev.alsoRect, alsoRect) &&
             prev.maxWidth === maxWidth &&
+            prev.areaRight === areaRight &&
             JSON.stringify(prev.lookRects) === JSON.stringify(lookRects) &&
             prev.placement &&
             prev.placement.left === placement.left &&
@@ -217,9 +227,18 @@ const useHintPlacement = (target, focus, alsoTarget, noPalette, reading, vm, bal
             prev.placement.side === placement.side &&
             JSON.stringify(prev.placement.arrow) === JSON.stringify(placement.arrow)
                 ? prev
-                : { targetRect, alsoRect, lookRects, placement, maxWidth },
+                : { targetRect, alsoRect, lookRects, placement, maxWidth, areaRight },
         );
-    }, [target, focus, alsoTarget, noPalette, reading, vm, balloonRef]);
+    }, [locate]);
+    const wideWidth = useCallback(
+        (normal, wide) => {
+            const located = locate();
+            if (!located) return wide;
+            const palette = findHintTargetRect(HINT_TARGETS.PALETTE, document);
+            return hintWideWidth({ place: located.place, palette, normal, wide });
+        },
+        [locate],
+    );
 
     // 幅の上限が決まると吹き出しの大きさが変わるので、測り直す
     useLayoutEffect(measure, [measure, state.maxWidth, ...deps]);
@@ -232,7 +251,7 @@ const useHintPlacement = (target, focus, alsoTarget, noPalette, reading, vm, bal
         };
     }, [measure]);
 
-    return { ...state, remeasure: measure };
+    return { ...state, wideWidth, remeasure: measure };
 };
 
 const viewportSize = () => hintViewport(document, window);
@@ -242,6 +261,9 @@ const VIEWPORT_MARGIN = 8;
 
 // ブロックの絵と Ruby を横に並べる吹き出しの幅（px。lesson-hint.css の .balloon-compare と同じ 31.25rem）
 const COMPARE_WIDTH = 500;
+// ふつうの吹き出しと、図のある吹き出しの幅（px。lesson-hint.css の .balloon の 22rem・.balloon-wide の 30rem と同じ）
+const BALLOON_WIDTH = 352;
+const BALLOON_WIDE_WIDTH = 480;
 
 // ドラッグとみなすまでに動かす距離（px）。ヘッダーを押しただけの手ぶれで吹き出しを動かさない
 const DRAG_THRESHOLD = 4;
@@ -386,13 +408,13 @@ const LessonHint = ({
         setMeasuredXml(xml);
         setRenderedTick((t) => t + 1);
     }, []);
-    // ふつうの並べ方と幅では、絵が字の読める大きさで入らなかったページの印（下の pageKey。#5304）
-    const [roomyKey, setRoomyKey] = useState(null);
+    // ふつうの並べ方と幅では、絵が字の読める大きさで入らなかったページの印（下の pageKey）と、広げる幅の上限（#5304）
+    const [{ key: roomyKey, width: roomyWidth }, setRoomy] = useState({ key: null, width: null });
     // アクティビティ図は 1 ページ目だけ（毎ページ描くと情報が多すぎる・docs/lessons/design.md の「アクティビティ図」）
     const diagram = index === 0 && !lastResort ? activityDiagram : null;
     // 置き方の測り直しは、図が出た・消えたときだけ（図の要素は描くたびに作り直されるので、要素では見ない）
     const hasDiagram = Boolean(diagram);
-    const { targetRect, alsoRect, lookRects, placement, maxWidth } = useHintPlacement(
+    const { targetRect, alsoRect, lookRects, placement, maxWidth, areaRight, wideWidth } = useHintPlacement(
         target,
         focus,
         alsoTarget,
@@ -413,15 +435,18 @@ const LessonHint = ({
     ]);
     // 絵が字の読める大きさ（0.55 倍）で入らないページは、場所を広げる（Ruby と並べるページは縦に重ね、絵だけのページは
     // 吹き出しを広げる）。広げたあとの幅で判断し直すと行ったり来たりするので、ページと使える幅ごとに 1 回だけ、ふつうの
-    // 並べ方で測って決める
-    const pageKey = JSON.stringify([index, blocksXml, ruby, hasDiagram, maxWidth, window.innerWidth]);
+    // 並べ方で測って決める。ステージの大きさを変えたとき（areaRight）も決め直す
+    const pageKey = JSON.stringify([index, blocksXml, ruby, hasDiagram, maxWidth, areaRight, window.innerWidth]);
     const roomy = roomyKey === pageKey;
     useLayoutEffect(() => {
         if (roomy || !blocksXml || measuredXml !== blocksXml || !balloonRef.current) return;
         const frame = balloonRef.current.querySelector('[data-testid="lesson-hint-blocks-frame"]');
         // readableWidth は切り上げた値なので、1px までの不足は入ったとみなす
-        if (frame && frame.clientWidth > 0 && frame.clientWidth + 1 < blocksMinWidth) setRoomyKey(pageKey);
-    }, [roomy, blocksXml, measuredXml, blocksMinWidth, pageKey, renderedTick]);
+        if (!frame || frame.clientWidth <= 0 || frame.clientWidth + 1 >= blocksMinWidth) return;
+        // Ruby と並べるページは、もう広い（COMPARE_WIDTH）ので重ねるだけ。絵だけのページは、パレットを隠さない幅まで広げる
+        const width = ruby ? null : wideWidth(hasDiagram ? BALLOON_WIDE_WIDTH : BALLOON_WIDTH, COMPARE_WIDTH);
+        setRoomy({ key: pageKey, width });
+    }, [roomy, blocksXml, measuredXml, blocksMinWidth, pageKey, renderedTick, ruby, hasDiagram, wideWidth]);
     // 「正解のプログラムを確認する」を押して、置き換えてよいかを確かめているところか（ページが変わったらやめる）
     const [confirming, setConfirming] = useState(false);
     useEffect(() => setConfirming(false), [index, lastResort]);
@@ -492,7 +517,8 @@ const LessonHint = ({
     const viewport = viewportSize();
     if (viewport.top > 0) balloonStyle.maxHeight = viewport.height - viewport.top - 2 * VIEWPORT_MARGIN;
     // 吹き出しの種類ごとの幅（css の max-width）より狭いときだけ効く
-    if (maxWidth) balloonStyle['--hint-max-width'] = `${maxWidth}px`;
+    const widthLimits = [maxWidth, roomy && roomyWidth].filter(Boolean);
+    if (widthLimits.length > 0) balloonStyle['--hint-max-width'] = `${Math.min(...widthLimits)}px`;
     // ルビータブの場所は、周りを暗くせずに輪で指す（スポットライトの代わり）
     const ring = hintRing(target) && targetRect;
     const showRuby = Boolean(ruby) && !lastResort;
