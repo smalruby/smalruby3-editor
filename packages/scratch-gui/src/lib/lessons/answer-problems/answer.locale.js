@@ -45,11 +45,21 @@ const ABOUT_HIRA = {
     'trace-table': 'にほんごでかかれたプログラムを、うごかすまえに、へんすうのひょうをかいてよむ',
     'array-index': '「なんばんめか」をいれたへんすうをつかって、はいれつからあたいをとりだす',
 };
-const STEPS_HIRA = {
-    table: { name: 'ひょうをうめる', task: 'うごかすまえに、へんすうのひょうをうめましょう' },
-    count: { name: 'かいすうをかぞえる', task: 'ひょうをみながら、じっこうされるかいすうをこたえましょう' },
-    blank: { name: 'くうらんをうめる', task: 'くうらんをえらんで、めざすひょうじにしましょう' },
-    edit: { name: 'かきかえる', task: 'プログラムをかきかえて、めざすひょうじにしましょう' },
+// 名前は、種類（kind）ではなく日本語の名前で引く。同じ種類でも名前がちがう（書きかえる・直す・書き足す）ので、
+// 先生が名前で言ったチャレンジを、どの表示でも見つけられるようにする。
+const STEP_NAMES_HIRA = {
+    表を埋める: 'ひょうをうめる',
+    回数を数える: 'かいすうをかぞえる',
+    空欄を埋める: 'くうらんをうめる',
+    書きかえる: 'かきかえる',
+    直す: 'なおす',
+    書き足す: 'かきたす',
+};
+const STEP_TASKS_HIRA = {
+    table: 'うごかすまえに、へんすうのひょうをうめましょう',
+    count: 'ひょうをみながら、じっこうされるかいすうをこたえましょう',
+    blank: 'くうらんをえらんで、めざすひょうじにしましょう',
+    edit: 'プログラムをかきかえて、めざすひょうじにしましょう',
 };
 
 const NAMES_EN = {
@@ -66,11 +76,19 @@ const ABOUT_EN = {
     'trace-table': 'Read a program written in Japanese by filling in a table of its variables before running it',
     'array-index': 'Take values out of an array with a variable that holds a position',
 };
-const STEPS_EN = {
-    table: { name: 'Fill in the table', task: 'Fill in the table of the variables before you run the program' },
-    count: { name: 'Count the runs', task: 'Look at the table and answer how many times each line runs' },
-    blank: { name: 'Fill in the blanks', task: 'Choose what goes into the blanks to print the goal' },
-    edit: { name: 'Change the program', task: 'Change the program so that it prints the goal' },
+const STEP_NAMES_EN = {
+    表を埋める: 'Fill in the table',
+    回数を数える: 'Count the runs',
+    空欄を埋める: 'Fill in the blanks',
+    書きかえる: 'Change the program',
+    直す: 'Fix the program',
+    書き足す: 'Add to the program',
+};
+const STEP_TASKS_EN = {
+    table: 'Fill in the table of the variables before you run the program',
+    count: 'Look at the table and answer how many times each line runs',
+    blank: 'Choose what goes into the blanks to print the goal',
+    edit: 'Change the program so that it prints the goal',
 };
 
 export const ja = {
@@ -178,7 +196,7 @@ export const jaHira = {
     ...names(
         ({ id }) => NAMES_HIRA[id],
         ({ id }) => ABOUT_HIRA[id],
-        ({ kind }) => STEPS_HIRA[kind],
+        ({ kind, title }) => ({ name: STEP_NAMES_HIRA[title], task: STEP_TASKS_HIRA[kind] }),
     ),
     'gui.lessons.answer.panel': 'こたえをかくらん',
     'gui.lessons.answer.program': 'プログラム',
@@ -281,7 +299,7 @@ export const en = {
     ...names(
         ({ id }) => NAMES_EN[id],
         ({ id }) => ABOUT_EN[id],
-        ({ kind }) => STEPS_EN[kind],
+        ({ kind, title }) => ({ name: STEP_NAMES_EN[title], task: STEP_TASKS_EN[kind] }),
     ),
     'gui.lessons.answer.panel': 'Your answers',
     'gui.lessons.answer.program': 'Program',
