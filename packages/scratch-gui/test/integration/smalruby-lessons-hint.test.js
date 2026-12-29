@@ -403,7 +403,11 @@ describe('Smalruby Lessons: hint balloon', () => {
                 const paths = Array.from(canvas.querySelectorAll('.blocklyPath'));
                 const flyout = document.querySelector('[class*="blocks_blocks_"] .blocklyFlyout');
                 const balloon = document.querySelector('[data-testid="lesson-hint"]');
+                const board = document.querySelector('[data-testid="studuino-practice-board"]');
+                const overlap = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) *
+                    Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
                 return {scale: Number(scale[1]),
+                    overBoard: board ? overlap(board.getBoundingClientRect(), balloon.getBoundingClientRect()) : null,
                     overPalette: flyout ? flyout.getBoundingClientRect().right -
                         balloon.getBoundingClientRect().left : null,
                     roomy: document.querySelector('[data-testid="lesson-hint"]').getAttribute('data-roomy'),
@@ -437,6 +441,14 @@ describe('Smalruby Lessons: hint balloon', () => {
         expect(besideStage.scale).toBeGreaterThanOrEqual(0.549);
         expect(besideStage.cut).toBeLessThanOrEqual(0);
         expect(besideStage.overPalette).toBeLessThanOrEqual(0);
+        // 画面の右下に出るページ: 500px に広げると、読みながら操作する練習用の基板が隠れるので、基板の手前までにする（#5564）
+        // 窓が高いと基板の下に収まるので、授業のパソコンに近い高さで見る
+        await driver.manage().window().setRect({ width: 1300, height: 650 });
+        const besideBoard = await openPage('ctrl-l1-threshold', 4);
+        expect(besideBoard.scale).toBeGreaterThanOrEqual(0.549);
+        expect(besideBoard.cut).toBeLessThanOrEqual(0);
+        expect(besideBoard.overBoard).toBe(0);
+        await driver.manage().window().setRect({ width: 1300, height: 800 });
         // Ruby と並べるページ: 縦に重ねる
         const beside = await openPage('ruby3-l2-read', 1);
         expect(beside.scale).toBeGreaterThanOrEqual(0.549);

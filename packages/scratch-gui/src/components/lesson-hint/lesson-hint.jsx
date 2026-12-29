@@ -33,6 +33,7 @@ import {
     findHintFocusRect,
     findHintLookRects,
     findHintTargetRect,
+    findPracticePanelRects,
     focusSides,
     hintGroup,
     hintGroupMaxWidth,
@@ -159,9 +160,10 @@ const sameRect = (a, b) =>
  * @param {object} balloonRef - 吹き出しの ref。
  * @param {Array} deps - 測り直すきっかけ（ヒントの番号やブロックの描画）。
  * @returns {{targetRect: ?object, alsoRect: ?object, lookRects: ?Array<object>, placement: ?object,
- *   maxWidth: ?number, areaRight: ?number, wideWidth: Function, remeasure: Function}} 測った結果。`alsoRect` はもう 1 つ押す場所、`lookRects` は押した結果を
+ *   maxWidth: ?number, areaRight: ?number, panels: Array<object>, wideWidth: Function, remeasure: Function}} 測った結果。`alsoRect` はもう 1 つ押す場所、`lookRects` は押した結果を
  *   見る場所（グループの無い場所は null）、`maxWidth` は吹き出しの幅の上限（決めないときは null）、
- *   `areaRight` はスクリプトエリアの右の端（出ていなければ null）、`wideWidth` は広げてよい幅を求める関数。
+ *   `areaRight` はスクリプトエリアの右の端（出ていなければ null）、`panels` は開いている練習用のパネルの矩形、
+ *   `wideWidth` は広げてよい幅を求める関数。
  */
 const useHintPlacement = (target, focus, alsoTarget, noPalette, reading, vm, balloonRef, deps) => {
     const [state, setState] = useState({
@@ -171,6 +173,7 @@ const useHintPlacement = (target, focus, alsoTarget, noPalette, reading, vm, bal
         placement: null,
         maxWidth: null,
         areaRight: null,
+        panels: [],
     });
     // 指す場所と、吹き出しの置き方（幅を渡すと、その幅で置いたときの置き方）
     const locate = useCallback(() => {
@@ -206,7 +209,7 @@ const useHintPlacement = (target, focus, alsoTarget, noPalette, reading, vm, bal
               };
         const compute = group ? computeHintCornerPlacement : computeHintPlacement;
         const place = (width = balloon.width) => compute({ ...args, balloon: { ...balloon, width } });
-        return { targetRect, alsoRect, lookRects, maxWidth, place };
+        return { targetRect, alsoRect, lookRects, maxWidth, place, height: size.height };
     }, [target, focus, alsoTarget, noPalette, reading, vm, balloonRef]);
     const measure = useCallback(() => {
         const located = locate();
@@ -215,19 +218,21 @@ const useHintPlacement = (target, focus, alsoTarget, noPalette, reading, vm, bal
         const placement = place();
         const area = findHintTargetRect(HINT_TARGETS.CODE_AREA, document);
         const areaRight = area && area.right;
+        const panels = findPracticePanelRects(document);
         setState((prev) =>
             sameRect(prev.targetRect, targetRect) &&
             sameRect(prev.alsoRect, alsoRect) &&
             prev.maxWidth === maxWidth &&
             prev.areaRight === areaRight &&
             JSON.stringify(prev.lookRects) === JSON.stringify(lookRects) &&
+            JSON.stringify(prev.panels) === JSON.stringify(panels) &&
             prev.placement &&
             prev.placement.left === placement.left &&
             prev.placement.top === placement.top &&
             prev.placement.side === placement.side &&
             JSON.stringify(prev.placement.arrow) === JSON.stringify(placement.arrow)
                 ? prev
-                : { targetRect, alsoRect, lookRects, placement, maxWidth, areaRight },
+                : { targetRect, alsoRect, lookRects, placement, maxWidth, areaRight, panels },
         );
     }, [locate]);
     const wideWidth = useCallback(
@@ -235,7 +240,9 @@ const useHintPlacement = (target, focus, alsoTarget, noPalette, reading, vm, bal
             const located = locate();
             if (!located) return wide;
             const palette = findHintTargetRect(HINT_TARGETS.PALETTE, document);
-            return hintWideWidth({ place: located.place, palette, normal, wide });
+            const panels = findPracticePanelRects(document);
+            const { place, height } = located;
+            return hintWideWidth({ place, palette, panels, height, normal, wide });
         },
         [locate],
     );
@@ -414,7 +421,7 @@ const LessonHint = ({
     const diagram = index === 0 && !lastResort ? activityDiagram : null;
     // 置き方の測り直しは、図が出た・消えたときだけ（図の要素は描くたびに作り直されるので、要素では見ない）
     const hasDiagram = Boolean(diagram);
-    const { targetRect, alsoRect, lookRects, placement, maxWidth, areaRight, wideWidth } = useHintPlacement(
+    const { targetRect, alsoRect, lookRects, placement, maxWidth, areaRight, panels, wideWidth } = useHintPlacement(
         target,
         focus,
         alsoTarget,
@@ -435,15 +442,24 @@ const LessonHint = ({
     ]);
     // 絵が字の読める大きさ（0.55 倍）で入らないページは、場所を広げる（Ruby と並べるページは縦に重ね、絵だけのページは
     // 吹き出しを広げる）。広げたあとの幅で判断し直すと行ったり来たりするので、ページと使える幅ごとに 1 回だけ、ふつうの
-    // 並べ方で測って決める。ステージの大きさを変えたとき（areaRight）も決め直す
-    const pageKey = JSON.stringify([index, blocksXml, ruby, hasDiagram, maxWidth, areaRight, window.innerWidth]);
+    // 並べ方で測って決める。ステージの大きさを変えたとき（areaRight）・練習用のパネルを開いた、たたんだとき（panels）も決め直す
+    const pageKey = JSON.stringify([
+        index,
+        blocksXml,
+        ruby,
+        hasDiagram,
+        maxWidth,
+        areaRight,
+        panels,
+        window.innerWidth,
+    ]);
     const roomy = roomyKey === pageKey;
     useLayoutEffect(() => {
         if (roomy || !blocksXml || measuredXml !== blocksXml || !balloonRef.current) return;
         const frame = balloonRef.current.querySelector('[data-testid="lesson-hint-blocks-frame"]');
         // readableWidth は切り上げた値なので、1px までの不足は入ったとみなす
         if (!frame || frame.clientWidth <= 0 || frame.clientWidth + 1 >= blocksMinWidth) return;
-        // Ruby と並べるページは、もう広い（COMPARE_WIDTH）ので重ねるだけ。絵だけのページは、パレットを隠さない幅まで広げる
+        // Ruby と並べるページは、もう広い（COMPARE_WIDTH）ので重ねるだけ。絵だけのページは、パレットと練習用のパネルを隠さない幅まで広げる
         const width = ruby ? null : wideWidth(hasDiagram ? BALLOON_WIDE_WIDTH : BALLOON_WIDTH, COMPARE_WIDTH);
         setRoomy({ key: pageKey, width });
     }, [roomy, blocksXml, measuredXml, blocksMinWidth, pageKey, renderedTick, ruby, hasDiagram, wideWidth]);

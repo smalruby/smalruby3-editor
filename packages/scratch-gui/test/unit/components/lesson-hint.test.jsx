@@ -756,7 +756,7 @@ describe('LessonHint', () => {
                 // CSS と同じ決まり: 枠は使える幅まで（max-width: 100%）。min-width は max-width より強い
                 jest.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function () {
                     const width = Math.min(parseFloat(this.style.width) || 0, available);
-                    return { width: Math.max(width, parseFloat(this.style.minWidth) || 0) };
+                    return { width: Math.max(width, parseFloat(this.style.minWidth) || 0), height: 300 };
                 }),
                 jest.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => available),
             ];
@@ -797,6 +797,29 @@ describe('LessonHint', () => {
             const balloon = getByTestId('lesson-hint');
             expect(balloon.getAttribute('data-roomy')).toBe('true');
             expect(balloon.style.getPropertyValue('--hint-max-width')).toBe('352px');
+        });
+
+        test('do not widen the balloon over the practice board, also when it is opened later (#5564)', () => {
+            const { getByTestId } = renderHint({ scratchBlocks: wideBlocks(1000), blocksXml: BLOCKS_XML });
+            const balloon = getByTestId('lesson-hint');
+            const maxWidth = () => parseFloat(balloon.style.getPropertyValue('--hint-max-width'));
+            expect(maxWidth()).toBe(500);
+            // 右下の角の吹き出しは右の端が画面の端の 8px 手前。ふつうの幅（352px）はパネルにかからず、500px はかかる
+            const right = window.innerWidth - 8 - 372;
+            const board = addTarget('x', { left: right - 222, top: 0, right, bottom: window.innerHeight });
+            board.setAttribute('data-testid', 'studuino-practice-board');
+            act(() => {
+                jest.advanceTimersByTime(300);
+            });
+            expect(balloon.getAttribute('data-roomy')).toBe('true');
+            expect(maxWidth()).toBeLessThanOrEqual(372);
+            expect(maxWidth()).toBeGreaterThan(352);
+            // たたむと、また広げる
+            board.remove();
+            act(() => {
+                jest.advanceTimersByTime(300);
+            });
+            expect(maxWidth()).toBe(500);
         });
 
         test('are stacked above the Ruby when there is Ruby', () => {
