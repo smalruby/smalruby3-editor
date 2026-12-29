@@ -309,6 +309,7 @@ src/containers/*
 !src/containers/use-teacher-panel-polling.js
 !src/containers/use-google-class-import.js
 !src/containers/use-standard-assign.js
+!src/containers/use-standard-editions.js
 !src/containers/use-standard-left.js
 !src/containers/classroom-teacher-caller.js
 !src/containers/use-google-classroom.js

@@ -7,12 +7,15 @@
  * 同意したモックアップ: https://claude.ai/artifact/NUw2ZVRVz7QVQkLowwedRm （版 2）。
  * このクラスで作成済みの時間には「✓ 作成済み」の札を付け、単元の見出しのチェックでは作成済みの時間を外す（#3432）。
  * 同意したモックアップ: https://claude.ai/artifact/4H4tgZ53SB5L6aP6mFeB2g （印は緑の札・単元の見出しに数を出さない）。
+ * どの単元にも年度を出し、新しい年度版が前に出た単元は、下の「前の年度版」に畳む（#5550）。
+ * 同意した見本: https://claude.ai/artifact/EbGFtDUYm6aDq7Wn3xRn9U 。
  * 何もチェックしていなければ［作成］は押せず、チェックした中に作成済みの時間があれば、作る前に確認のダイアログで
  * 確かめる（#3467。右の枠に見えている 1 つを作る動きは、行を押して読んだだけで余計に 1 つ作ってしまうのでやめた）。
  */
 import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
+import useStandardEditions from '../../containers/use-standard-editions.js';
 import {
     buildStandardCreations,
     fetchStandardAssignment,
@@ -23,6 +26,7 @@ import {
     standardCreatedCounts,
     standardFilesFor,
     standardTimesOf,
+    standardUnitNames,
     standardUnitPick,
 } from '../../lib/classroom-standard-assignments.js';
 import {
@@ -39,6 +43,7 @@ import styles from './classroom-modal.css';
 import StandardFileList from './standard-file-list.jsx';
 import { closeRowMessages } from './teacher-close-row.jsx';
 import { TeacherSubView } from './teacher-view-layout.jsx';
+import useRevealOnExpand from './use-reveal-on-expand.js';
 
 export { standardMessages, standardTextMessages };
 
@@ -280,6 +285,16 @@ SeriesCheckbox.propTypes = {
     seriesId: PropTypes.string.isRequired,
 };
 
+// 単元の題の下の行（「中学校・2026年度版・版 1.1.0」）。年度の無い古い目録では、年度を出さない。
+const seriesMeta = (intl, { schoolType, schoolYear, version }) =>
+    [
+        SCHOOL_MESSAGES[schoolType] ? intl.formatMessage(SCHOOL_MESSAGES[schoolType]) : schoolType,
+        schoolYear ? intl.formatMessage(standardMessages.schoolYear, { year: schoolYear }) : null,
+        intl.formatMessage(standardMessages.seriesVersion, { version }),
+    ]
+        .filter(Boolean)
+        .join(intl.formatMessage(standardMessages.metaSeparator));
+
 const TeacherStandardAssignments = ({ baseUrl, classrooms, fetchFn, isLoading, onCancel, onCreate }) => {
     const intl = useIntl();
     const base = useMemo(() => baseUrl || defaultBaseUrl(), [baseUrl]);
@@ -287,7 +302,8 @@ const TeacherStandardAssignments = ({ baseUrl, classrooms, fetchFn, isLoading, o
     const [index, setIndex] = useState(null);
     const [indexFailed, setIndexFailed] = useState(false);
     const [school, setSchool] = useState('all');
-    const [currentId, setCurrentId] = useState(null);
+    // 右の枠に出す課題。先生が行を押すまでは null で、一覧のいちばん上の課題を出す。
+    const [pickedId, setPickedId] = useState(null);
     const [checked, setChecked] = useState([]);
     // 単元の見出しのチェックで外した作成済みの時間（#3432。件数の文と作ったあとの知らせに出す）。
     const [skipped, setSkipped] = useState([]);
@@ -304,12 +320,10 @@ const TeacherStandardAssignments = ({ baseUrl, classrooms, fetchFn, isLoading, o
         fetchStandardIndex(base, doFetch)
             .then((json) => {
                 if (!alive) return;
+                // 前に選んだ学校の種類から始める（#3431。目録に無い種類なら「すべて」）。目録より先に決める: あとにすると、
+                // 「すべて」のいちばん上の課題を右の枠に一度読んでしまう。
+                setSchool(initialStandardSchool(json, loadStandardSchool()));
                 setIndex(json);
-                // 前に選んだ学校の種類から始める（#3431。目録に無い種類なら「すべて」）。
-                const startSchool = initialStandardSchool(json, loadStandardSchool());
-                setSchool(startSchool);
-                const first = filterUnitsBySchool(json, startSchool).find((u) => standardTimesOf(u).length > 0);
-                if (first) setCurrentId(standardTimesOf(first)[0].id);
             })
             .catch(() => alive && setIndexFailed(true));
         return () => {
@@ -318,7 +332,10 @@ const TeacherStandardAssignments = ({ baseUrl, classrooms, fetchFn, isLoading, o
         // Once per open.
     }, [base]);
 
-    const seriesList = filterUnitsBySchool(index, school);
+    // 並べ方（年度版・#5550）を変えるのは、一覧に出すこの 2 つだけ。ほかはいつも目録の全部の単元から引く。
+    const editions = useStandardEditions(index);
+    const front = filterUnitsBySchool({ units: editions.front }, school);
+    const previous = filterUnitsBySchool({ units: editions.previous }, school);
     const createdCounts = useMemo(() => standardCreatedCounts(classrooms, index), [classrooms, index]);
     // チェックしたあとで作成済みになった時間（一覧が遅れて届いた・途中まで作って止まった）は、先生がもう 1 つ
     // 作ると決めたものではないので、チェックを外す（#5416）。
@@ -339,7 +356,29 @@ const TeacherStandardAssignments = ({ baseUrl, classrooms, fetchFn, isLoading, o
         }
         return null;
     };
+    const firstShown = [...front, ...previous].find((u) => standardTimesOf(u).length > 0);
+    const currentId = pickedId || (firstShown ? standardTimesOf(firstShown)[0].id : null);
     const current = currentId ? findItem(currentId) : null;
+    // このクラスに前の年度版の課題がもうあれば、はじめから開く（中身がまだ空の課題も数える。課題の一覧があとから
+    // 届いても開く）。先生が開け閉めしたら、そのまま。
+    const unitNames = Object.values(standardUnitNames(classrooms, index));
+    const [previousToggled, setPreviousToggled] = useState(null);
+    const previousOpen =
+        previousToggled === null ? previous.some((u) => unitNames.includes(u.name)) : previousToggled;
+    const handlePreviousToggle = useCallback(
+        (e) => {
+            // はじめから開いたときにも届くので、先生が変えたときだけ覚える。
+            if (e.currentTarget.open !== previousOpen) setPreviousToggled(e.currentTarget.open);
+        },
+        [previousOpen],
+    );
+    const reveal = useRevealOnExpand();
+    const handlePreviousClick = useCallback(
+        (e) => {
+            if (!e.currentTarget.parentElement.open) reveal(e.currentTarget);
+        },
+        [reveal],
+    );
 
     // 右の枠の中身は、選んだときに読む（1 度読んだものは覚えておく）。
     useEffect(() => {
@@ -362,20 +401,16 @@ const TeacherStandardAssignments = ({ baseUrl, classrooms, fetchFn, isLoading, o
             );
             setChecked((prev) => prev.filter((id) => visible.has(id)));
             setSkipped((prev) => prev.filter((id) => visible.has(id)));
-            setCurrentId((prev) => {
-                if (prev && visible.has(prev)) return prev;
-                const first = filterUnitsBySchool(index, next).find((u) => standardTimesOf(u).length > 0);
-                return first ? standardTimesOf(first)[0].id : null;
-            });
+            setPickedId((prev) => (visible.has(prev) ? prev : null));
         },
         [index],
     );
-    const handleSelectItem = useCallback((e) => setCurrentId(e.currentTarget.dataset.itemId), []);
+    const handleSelectItem = useCallback((e) => setPickedId(e.currentTarget.dataset.itemId), []);
     const handleItemKeyDown = useCallback((e) => {
         if (e.target !== e.currentTarget) return;
         if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
-            setCurrentId(e.currentTarget.dataset.itemId);
+            setPickedId(e.currentTarget.dataset.itemId);
         }
     }, []);
     const handleItemCheck = useCallback((e) => {
@@ -521,6 +556,62 @@ const TeacherStandardAssignments = ({ baseUrl, classrooms, fetchFn, isLoading, o
         </>
     );
 
+    // 単元 1 つ（見出しと時間の行）。前に出す単元も「前の年度版」の中も、同じ形で出す。
+    const renderSeries = (series) => {
+        const ids = standardTimesOf(series).map((t) => t.id);
+        // 見出しのチェックで選ぶもの（作成済みを外したもの）が全部選ばれていれば ✓（#3432）。
+        const { pick } = standardUnitPick(series, createdCounts);
+        const all = pick.length > 0 && pick.every((id) => checked.includes(id));
+        const some = ids.some((id) => checked.includes(id));
+        return (
+            <div
+                key={series.name}
+                className={styles.standardSeries}
+                data-testid={`classroom-standard-series-${series.name}`}
+            >
+                <div className={styles.standardSeriesHeader}>
+                    <SeriesCheckbox
+                        checked={all}
+                        label={series.title}
+                        mixed={some && !all}
+                        seriesId={series.name}
+                        onChange={handleSeriesCheck}
+                    />
+                    <span className={styles.standardSeriesTitle}>{series.title}</span>
+                    <span className={styles.standardSeriesMeta}>{seriesMeta(intl, series)}</span>
+                </div>
+                {standardTimesOf(series).map((item) => (
+                    <div
+                        key={item.id}
+                        aria-pressed={item.id === currentId}
+                        className={item.id === currentId ? styles.standardItemCurrent : styles.standardItem}
+                        data-item-id={item.id}
+                        data-testid={`classroom-standard-item-${item.id}`}
+                        role="button"
+                        tabIndex={0}
+                        onClick={handleSelectItem}
+                        onKeyDown={handleItemKeyDown}
+                    >
+                        <input
+                            aria-label={item.title}
+                            checked={checked.includes(item.id)}
+                            data-item-id={item.id}
+                            data-testid={`classroom-standard-item-check-${item.id}`}
+                            type="checkbox"
+                            onChange={handleItemCheck}
+                            onClick={stopPropagation}
+                        />
+                        <span className={styles.standardItemNumber}>{`${item.number}.`}</span>
+                        <span className={styles.standardItemTitle}>{item.title}</span>
+                        {createdCounts[item.id] ? (
+                            <CreatedTag count={createdCounts[item.id]} itemId={item.id} />
+                        ) : null}
+                    </div>
+                ))}
+            </div>
+        );
+    };
+
     const detail = current && details[current.item.id];
     return (
         <TeacherSubView
@@ -643,75 +734,29 @@ const TeacherStandardAssignments = ({ baseUrl, classrooms, fetchFn, isLoading, o
                                 />
                             </p>
                         ) : null}
-                        {seriesList.map((series) => {
-                            const ids = standardTimesOf(series).map((t) => t.id);
-                            // 見出しのチェックで選ぶもの（作成済みを外したもの）が全部選ばれていれば ✓（#3432）。
-                            const { pick } = standardUnitPick(series, createdCounts);
-                            const all = pick.length > 0 && pick.every((id) => checked.includes(id));
-                            const some = ids.some((id) => checked.includes(id));
-                            return (
-                                <div
-                                    key={series.name}
-                                    className={styles.standardSeries}
-                                    data-testid={`classroom-standard-series-${series.name}`}
+                        {front.map(renderSeries)}
+                        {previous.length > 0 ? (
+                            <details
+                                className={styles.standardPrevious}
+                                data-testid="classroom-standard-previous"
+                                open={previousOpen}
+                                onToggle={handlePreviousToggle}
+                            >
+                                <summary
+                                    className={styles.standardPreviousToggle}
+                                    data-testid="classroom-standard-previous-toggle"
+                                    onClick={handlePreviousClick}
                                 >
-                                    <div className={styles.standardSeriesHeader}>
-                                        <SeriesCheckbox
-                                            checked={all}
-                                            label={series.title}
-                                            mixed={some && !all}
-                                            seriesId={series.name}
-                                            onChange={handleSeriesCheck}
-                                        />
-                                        <span className={styles.standardSeriesTitle}>{series.title}</span>
-                                        <span className={styles.standardSeriesMeta}>
-                                            {SCHOOL_MESSAGES[series.schoolType]
-                                                ? intl.formatMessage(SCHOOL_MESSAGES[series.schoolType])
-                                                : series.schoolType}
-                                            {'・'}
-                                            <FormattedMessage
-                                                defaultMessage="version {version}"
-                                                description="The version of a standard assignment series"
-                                                id="gui.classroom.standard.seriesVersion"
-                                                values={{ version: series.version }}
-                                            />
-                                        </span>
-                                    </div>
-                                    {standardTimesOf(series).map((item) => (
-                                        <div
-                                            key={item.id}
-                                            aria-pressed={item.id === currentId}
-                                            className={
-                                                item.id === currentId
-                                                    ? styles.standardItemCurrent
-                                                    : styles.standardItem
-                                            }
-                                            data-item-id={item.id}
-                                            data-testid={`classroom-standard-item-${item.id}`}
-                                            role="button"
-                                            tabIndex={0}
-                                            onClick={handleSelectItem}
-                                            onKeyDown={handleItemKeyDown}
-                                        >
-                                            <input
-                                                aria-label={item.title}
-                                                checked={checked.includes(item.id)}
-                                                data-item-id={item.id}
-                                                data-testid={`classroom-standard-item-check-${item.id}`}
-                                                type="checkbox"
-                                                onChange={handleItemCheck}
-                                                onClick={stopPropagation}
-                                            />
-                                            <span className={styles.standardItemNumber}>{`${item.number}.`}</span>
-                                            <span className={styles.standardItemTitle}>{item.title}</span>
-                                            {createdCounts[item.id] ? (
-                                                <CreatedTag count={createdCounts[item.id]} itemId={item.id} />
-                                            ) : null}
-                                        </div>
-                                    ))}
-                                </div>
-                            );
-                        })}
+                                    <FormattedMessage
+                                        defaultMessage="Previous editions ({count})"
+                                        description="Heading of the folded standard assignments that a newer school year edition replaced"
+                                        id="gui.classroom.standard.previousCount"
+                                        values={{ count: previous.length }}
+                                    />
+                                </summary>
+                                {previous.map(renderSeries)}
+                            </details>
+                        ) : null}
                     </div>
                 </div>
                 {current ? (

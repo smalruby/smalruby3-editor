@@ -302,6 +302,22 @@ export const standardTimeNumbers = (classrooms, index) => {
 };
 
 /**
+ * 標準課題から作った課題の、単元の名前（#5550。同じ題材の年度版 `chat` と `chat-2027` を混ぜないため）。
+ * 目録に無いものは入れない。
+ * @param {?Array<object>} classrooms - 課題（`classroomId` と `standardSource`）
+ * @param {?object} index - index.json
+ * @returns {{[classroomId: string]: string}} classroomId → 単元の名前
+ */
+export const standardUnitNames = (classrooms, index) => {
+    const names = {};
+    for (const classroom of classrooms || []) {
+        const found = standardTimeOf(classroom, index);
+        if (found) names[classroom.classroomId] = found.unit.name;
+    }
+    return names;
+};
+
+/**
  * 課題の行に「📘 第 N 時」の札を付けるもの（#3424）。同じクラスの中で、同じ単元から作った課題の
  * 番号が 2 種類以上あるときだけ、その単元の課題に付ける。1 時間だけの単元や、同じ時間の課題だけなら、
  * 続く時間が無いので付けない。単元と番号は、`standardSource.id` を目録（index.json）で引いて決める

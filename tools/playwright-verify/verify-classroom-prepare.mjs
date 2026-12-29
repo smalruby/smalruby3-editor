@@ -584,6 +584,9 @@ const SCENES = {
         await t.click('classroom-standard-assign-submit');
         const tab = await t.openTab(`classroom-class-open-${one}`);
         for (const id of [`classroom-class-open-${one}`, 'classroom-board-tab-classwork', 'classroom-board-create-menu', 'classroom-board-create-standard']) await tab.click(tid(id));
+        // 日付が 2027-04-05 なので、chat は「前の年度版」の中（このクラスの課題をまだ 1 つも読んでいなければ、閉じている）。
+        await tab.waitForSelector(tid('classroom-standard-previous'));
+        if (!(await tab.locator(tid('classroom-standard-previous')).evaluate((el) => el.open))) await tab.click(tid('classroom-standard-previous-toggle'));
         await tab.click(tid('classroom-standard-series-check-chat'));
         const create = tab.locator(tid('classroom-standard-create'));
         const summary = tab.locator(tid('classroom-standard-summary'));
@@ -739,6 +742,7 @@ const SCENES = {
         await t.click('classroom-board-tab-classwork');
         await t.click('classroom-board-create-menu');
         await t.click('classroom-board-create-standard');
+        await t.click('classroom-standard-previous-toggle'); // 日付が 2027-04-05 なので、chat は「前の年度版」の中
         await t.click('classroom-standard-item-check-chat-intro');
         await t.cutAssign('fill', 1, 'reply');
         await t.click('classroom-standard-create');

@@ -64,6 +64,11 @@ const browser = await chromium.launch({ headless: process.env.HEADLESS !== 'fals
 const ctx = await browser.newContext({ viewport: VIEWPORT, locale: 'ja-JP' });
 const page = await ctx.newPage();
 page.on('pageerror', (e) => console.log('[pageerror]', e.message));
+// 下に書いていない API も本物には届けない（プレビューで流すと stg が stub-token を 401 で断り、ログインの画面に戻るため）
+await page.route(
+    (url) => url.origin !== new URL(BASE).origin && url.protocol.startsWith('http'),
+    (r) => (['fetch', 'xhr', 'preflight'].includes(r.request().resourceType()) ? r.fulfill({ json: {} }) : r.fallback()),
+);
 await page.route('**/notifications', (r) => r.fulfill({ json: { notifications: [], unreadCount: 0 } }));
 await page.route('**/kick-requests/pending', (r) => r.fulfill({ json: { requests: [] } }));
 await page.route('**/classroom-groups', (r) =>
@@ -113,7 +118,8 @@ const shot = async (name, docsName) => {
 const text = (id) => page.$eval(tid(id), (el) => el.textContent.trim()).catch(() => null);
 
 try {
-    await page.goto(`${BASE}/?no_beforeunload=1&locale=${LOCALE}&devlogin=stub-token`, { waitUntil: 'load' });
+    // 2027年度版が前に出る前の並びに固定する（4 月 1 日からの並びは verify-classroom-standard-editions.mjs）。
+    await page.goto(`${BASE}/?no_beforeunload=1&locale=${LOCALE}&devlogin=stub-token&assignments_date=2027-03-31`, { waitUntil: 'load' });
     await page.waitForTimeout(3000);
     await page.addStyleTag({ content: '#webpack-dev-server-client-overlay { display: none !important; }' });
     await page.$eval(tid('classroom-teacher-menu-button'), (el) => el.click());
