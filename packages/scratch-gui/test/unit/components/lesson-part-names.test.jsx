@@ -65,6 +65,19 @@ describe('LessonPartNames', () => {
         expect(getByTestId('lesson-part-names-label-spriteList')).toHaveTextContent('スプライトペイン');
     });
 
+    // ヒントの吹き出しがタブのすぐ下に出ると、タブの札の置き場所が課題バーの文の上しか残らない（#5305）
+    test('a tab label that would cover the challenge text is not shown, but its frame stays', () => {
+        addPart('mobile-side-rail-code', { left: 0, top: 88, right: 92, bottom: 120 });
+        addPart('lesson-hint', { left: 0, top: 121, right: 1024, bottom: 768 });
+        // タブの右もふさぐ（空いていれば、札はそこへ移る）
+        addPart('lesson-practice-partner', { left: 93, top: 87, right: 1024, bottom: 121 });
+        addPart('menu-bar-stub', { left: 0, top: 0, right: 1024, bottom: 48 }).className = 'menu-bar_menu-bar_x1';
+        addPart('lesson-task-bar-task', { left: 0, top: 50, right: 1024, bottom: 86 });
+        const { getByTestId } = renderNames();
+        expect(getByTestId('lesson-part-names-label-codeTab')).toHaveAttribute('data-placed', 'false');
+        expect(getByTestId('lesson-part-names-frame-codeTab')).toBeInTheDocument();
+    });
+
     test('when shown by the button, closes after a few seconds', () => {
         const onClose = jest.fn();
         renderNames({ onClose, timed: true });
