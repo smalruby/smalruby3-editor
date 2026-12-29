@@ -153,6 +153,9 @@ HTML に直書きしません。`lessons` に無い単元にはリンクを出�
 node assignments/src/pages/build.mjs
 ```
 
+年度の札・「前の年度版」・前後の年度版への案内は、目録の `schoolYear` と `replaces` から作ります。開いた日で変わるので、ページに
+並べ方のスクリプトを埋めこみます（決まりは `packages/scratch-gui/src/lib/standard-assignment-editions.js` の 1 か所だけ。[`editions.cjs`](editions.cjs) が取り出します）。
+
 タブ（時間ごとの資料・評価規準・生徒に配る・学習指導要領）の下に、「この資料の使い方」「<学校の種類>のほかの単元」「スモウルビーについて」の順に並びます。
 「スモウルビーについて」の文は `pages/site.json` の `about` に書きます。共同研究の年数（「7 年目」）は `about.record` の 1 か所だけなので、年度が変わったらここを直して作り直します。
 単元ごとの「授業の進め方」（時間ごとの流れと、困ったとき）は `pages/site.json` の `plans` に書きます。

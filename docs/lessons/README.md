@@ -60,10 +60,10 @@ Ruby を書きはじめた子のための手がかり（全角の「、」「。
 | `audience` | `{grades: [n, m], subject}` | 対象。`grades` は学年の範囲を**通しの数**で（小 1 = 1 〜 小 6 = 6、中 1 = 7 〜 中 3 = 9、高 1 = 10 〜 高 3 = 12。はじめ ≦ おわり）、`subject` は教科（`SUBJECTS`: `general`（各教科）/ `math` / `music` / `social-studies` / `science` / `class-activities`（学級活動）/ `technology` / `informatics`）。コース名の横の「教科・学年」の印と、クラス管理の絞り込みに使う。書いていなければ `null`（印を出さない） |
 | `hideAnswer` | boolean | **答えを見せない**コースか。`true` なら、ヒントの最後の手段のページに「正解のプログラムを確認する」（`code` を作品に入れる）を出さない（ヒントと「うまく動かないときは」は出す）。レッスン・チャレンジの `hideAnswer` で上書きできる（下の「答えを見せないコース」）。**書いていなければ見せる**（`false`）。甲子園の 2 つのコースだけ `true` |
 | `setup` | object | コースのどのチャレンジにも当てる setup（`lib/lessons/challenge-setup.js`）。言語の既定（ブロックはコードタブ・Ruby はルビータブと Ruby モードと version 2・日本語は日本語タブ）を上書きし、チャレンジの `setup` に上書きされる。Ruby のコースのふりがなモード（`{rubyMode: 'furigana'}`・下の「Ruby のコースはふりがなモードを前提にする」）に使う。書いていなければ `null` |
-| `materials` | `{id, kind, url}[]` | 関連する教材（下の「関連する教材」）。`kind` は `MATERIAL_KINDS`（`book` 書籍 / `textbook` 教科書会社のページ / `worksheet` スモウルビーのワークシート）、`url` は `https://` のリンクか `null`（リンクなし）。題名と一言は `gui.lessons.material.<id>.title` / `.note`（`defineCourse` が message descriptor にして `title` / `note` に入れる）。「できた！」で使う短い題名と短い一言は任意で `.shortTitle` / `.shortNote`（`shortTitle` / `shortNote`。無ければ `null`）。書いていなければ `[]`（出さない） |
+| `materials` | `{id, kind, url, editions?}[]` | 関連する教材（下の「関連する教材」）。`kind` は `MATERIAL_KINDS`（`book` 書籍 / `textbook` 教科書会社のページ / `worksheet` スモウルビーのワークシート）、`url` は `https://` のリンクか `null`（リンクなし）。`editions`（任意）は標準課題の新しい年度版（`{from, url}[]`。`from` の 0 時（日本時間）から `url` の代わりに開く）。題名と一言は `gui.lessons.material.<id>.title` / `.note`（`defineCourse` が message descriptor にして `title` / `note` に入れる）。「できた！」で使う短い題名と短い一言は任意で `.shortTitle` / `.shortNote`（`shortTitle` / `shortNote`。無ければ `null`）。書いていなければ `[]`（出さない） |
 
 `COURSES` のコースは、どれも `category` と `audience` を持つ（`validateCourse` が確かめ、`courses.test.js` で全部のコースを見る）。
-`validateCourse` は教材も確かめる（知らない `kind`・`https://` でない `url`・同じ id が 2 つ → `materials`）。
+`validateCourse` は教材も確かめる（知らない `kind`・`https://` でない `url`・同じ id が 2 つ・`editions` の日付の形や並びの誤り → `materials`）。
 いまのコース:
 
 | コース | カテゴリ | 対象 | 印（ja） |
@@ -2256,6 +2256,8 @@ partner: {
   あるときだけ `shortTitle` / `shortNote` を作る（無ければ `null`）。書籍の章（`kirakira-ruby-ch1`〜`ch6`）は短い文言を持つ。
 - `url` のある教材は題名がリンク（外部リンクのアイコン `ExternalLinkIcon`）で、**新しいタブ**で開く（`rel="noopener noreferrer"`）。押すと GA に `material_open` を送る
   （下の「GA の計測」）。`url` が `null` の教材はリンクなしで題名だけ。書籍の章（`kirakira-ruby-ch1`〜`ch6`）は、出版社（日経 BP）が書籍を公式に紹介しているページ（`KIRAKIRA_RUBY_URL`）へ飛ぶ。
+- 標準課題のワークシートは、開いた日（日本時間）に前に出ている年度版を開く（「チャットをつくろう」は 2027-04-01 から `/assignments/chat-2027/`）。
+  決まりと、日付を進めて見る `?assignments_date=` は [`docs/standard-assignments/README.md`](../standard-assignments/README.md) の「年度版」。
 - 見た目は同意したモックアップ（EPIC #2773 の相談のページの「関連する教材」）の値（見せていない点の色だけは、地と見分けられるように濃くした）。トークンは
   [`docs/design-system/components/carousel.md`](../design-system/components/carousel.md) の「1 行の小さなカルーセル」。
 - 部品は `components/lesson-materials/`（`LessonMaterials`）。レッスン表は `components/lessons-library/` の `CourseSection`、

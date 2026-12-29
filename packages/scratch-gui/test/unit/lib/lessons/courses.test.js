@@ -3098,6 +3098,15 @@ describe('related materials (#2795)', () => {
             });
         expect(validateCourse(make([{ id: 'a', kind: 'book', url: 'https://example.com/' }]))).toEqual([]);
         expect(validateCourse(make([{ id: 'a', kind: 'video' }]))).toEqual(['materials']);
+        // 年度版（editions）は、日付の形と https の URL。古い日から並べる
+        const withEditions = (editions) =>
+            validateCourse(make([{ id: 'a', kind: 'worksheet', url: 'https://example.com/', editions }]));
+        const y2027 = { from: '2027-04-01', url: 'https://example.com/2027/' };
+        const y2028 = { from: '2028-04-01', url: 'https://example.com/2028/' };
+        expect(withEditions([y2027, y2028])).toEqual([]);
+        expect(withEditions([y2028, y2027])).toEqual(['materials']);
+        expect(withEditions([{ ...y2027, from: '2027-4-1' }])).toEqual(['materials']);
+        expect(withEditions([{ ...y2027, url: 'http://example.com/' }])).toEqual(['materials']);
         expect(validateCourse(make([{ id: 'a', kind: 'book', url: 'http://example.com/' }]))).toEqual(['materials']);
         expect(
             validateCourse(

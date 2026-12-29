@@ -6,6 +6,7 @@ import { execFileSync } from 'child_process';
 import fs from 'fs';
 import JSZip from 'jszip';
 import path from 'path';
+import { aliasFolders } from '../../../../assignments/src/editions.cjs';
 import {
     lessonTarget,
     readLessonNames,
@@ -16,7 +17,15 @@ import { findStandardTime, standardLessonSetting } from '../../src/lib/classroom
 import { ASSIGNMENTS_URL, COURSES, courseLessons, MATERIAL_KINDS } from '../../src/lib/lessons/courses.js';
 import { PUBLISHED_LESSON_IDS } from '../../src/lib/lessons/lesson-ids.js';
 import { ja as lessonsJa } from '../../src/lib/lessons/lessons.locale.js';
-import { catalogProblems } from '../../src/lib/standard-assignment-editions.js';
+import { materialUrl } from '../../src/lib/lessons/material-url.js';
+import {
+    arrangeUnits,
+    catalogProblems,
+    currentUnitName,
+    editionLinks,
+    resolveUnitName,
+    unitAlias,
+} from '../../src/lib/standard-assignment-editions.js';
 import guiJa from '../../src/locales/ja.js';
 
 const ROOT = path.resolve(__dirname, '../../../../assignments');
@@ -1679,6 +1688,170 @@ print(json.dumps(out))
             expect(hrefs(m[0])).toContain(`../?lesson=${site.entranceLesson}`);
             expect(m[0]).toContain(LESSON_NOTE);
         });
+    });
+
+    // 年度の札・前の年度版・前後の案内（#5551）。ページは 1 つのままで、開いた日（日本時間）で変わる
+    describe('the school year editions on the pages for teachers', () => {
+        const parse = (html) => new DOMParser().parseFromString(html, 'text/html');
+        const TEACHER_PAGES = units.map((u) => [u.name, TEACHER_PAGE]);
+        const SCHOOL_PAGES = SCHOOL_TYPES.map((type) => [type, 'index.html']);
+        // テストの jsdom の document にページを入れ、日付を指定してページのスクリプトを動かす（JSON-LD は動かさない）
+        const open = (p, date) => {
+            const doc = parse(readPage(...p));
+            window.history.replaceState(null, '', `/assignments/${p.join('/')}?assignments_date=${date}`);
+            document.head.innerHTML = '';
+            document.body.innerHTML = doc.body.innerHTML;
+            doc.querySelectorAll('script:not([type])').forEach((script) => {
+                // eslint-disable-next-line no-new-func
+                new Function(script.textContent)();
+            });
+            return document;
+        };
+        const names = (root) => [...root.querySelectorAll('[data-unit]')].map((c) => c.dataset.unit);
+        const shown = (doc) => {
+            const previous = doc.querySelector('[data-previous]');
+            return {
+                front: names(doc.querySelector('[data-editions] > .cards')),
+                previous: previous && !previous.hidden ? names(previous) : [],
+            };
+        };
+
+        test('every card and every unit page has the school year', () => {
+            [...SCHOOL_PAGES, ...TEACHER_PAGES].forEach((p) => {
+                parse(readPage(...p))
+                    .querySelectorAll('[data-unit]')
+                    .forEach((card) => {
+                        const { schoolYear } = index.units.find((u) => u.name === card.dataset.unit);
+                        expect(card.querySelector('.year').textContent).toBe(`${schoolYear}年度版`);
+                    });
+            });
+            index.units.forEach((u) => {
+                const title = parse(readPage(u.name, TEACHER_PAGE)).querySelector('.title');
+                expect(title.querySelector('.pill').textContent).toBe(`${u.schoolYear}年度版`);
+            });
+        });
+
+        test('the junior high school page puts the new edition in front on April 1, 2027', () => {
+            const before = shown(open(['jhs', 'index.html'], '2027-03-31'));
+            expect(before).toEqual({ front: ['chat', 'chat-2027', 'sensor-control'], previous: [] });
+            const doc = open(['jhs', 'index.html'], '2027-04-01');
+            expect(shown(doc)).toEqual({ front: ['chat-2027', 'sensor-control'], previous: ['chat'] });
+            const details = doc.querySelector('[data-previous]');
+            expect(details.open).toBe(false);
+            expect(details.querySelector('summary').textContent).toBe('前の年度版（1）');
+        });
+
+        test('without the script every unit is in the list', () => {
+            const doc = parse(readPage('jhs', 'index.html'));
+            expect(shown(doc)).toEqual({ front: ['chat', 'chat-2027', 'sensor-control'], previous: [] });
+        });
+
+        test('every page follows the rules shared with the classroom, on every day an edition starts', () => {
+            const starts = index.units.filter((u) => u.replaces).map((u) => u.replaces.from);
+            expect(starts).toContain('2027-04-01');
+            ['2026-12-29', ...starts].forEach((date) => {
+                const arranged = arrangeUnits(index, date);
+                const expected = (schoolType, self) => {
+                    const own = (list) =>
+                        list.filter((u) => u.schoolType === schoolType && u.name !== self).map((u) => u.name);
+                    return { front: own(arranged.front), previous: own(arranged.previous) };
+                };
+                SCHOOL_TYPES.forEach((type) =>
+                    expect({ type, ...shown(open([type, 'index.html'], date)) }).toEqual({
+                        type,
+                        ...expected(type, null),
+                    }),
+                );
+                index.units.forEach((u) => {
+                    const doc = open([u.name, TEACHER_PAGE], date);
+                    if (doc.querySelector('[data-editions]')) {
+                        expect({ unit: u.name, ...shown(doc) }).toEqual({
+                            unit: u.name,
+                            ...expected(u.schoolType, u.name),
+                        });
+                    }
+                    // 案内: 新しい年度版へは、その日が来てから。前の年度版へは、いつも
+                    const { newer, older } = editionLinks(index, u.name, date);
+                    const href = (selector) => {
+                        const box = doc.querySelector(selector);
+                        return box && !box.hidden ? box.querySelector('a').getAttribute('href') : null;
+                    };
+                    expect({ unit: u.name, date, newer: href('[data-newer]'), older: href('[data-older]') }).toEqual({
+                        unit: u.name,
+                        date,
+                        newer: newer && `../../${newer}/teacher/`,
+                        older: older && `../../${older}/teacher/`,
+                    });
+                });
+            });
+        });
+
+        test('the words of the guides between the editions', () => {
+            const older = open(['chat-2027', TEACHER_PAGE], '2026-12-29').querySelector('[data-older]');
+            expect(older.textContent).toBe('8時間の2026年度版は、こちらにあります。2026年度版のページを見る');
+            expect(open(['chat', TEACHER_PAGE], '2027-03-31').querySelector('[data-newer]').hidden).toBe(true);
+            const newer = open(['chat', TEACHER_PAGE], '2027-04-01').querySelector('[data-newer]');
+            expect(newer.textContent).toBe('これは2026年度版です。2027年度版のページを見る');
+        });
+
+        test('the student entrance has no guide and no school year', () => {
+            index.units.forEach((u) => {
+                const doc = parse(readPage(u.name, 'index.html'));
+                expect(doc.querySelector('[data-newer], [data-older], [data-editions], .year')).toBeNull();
+            });
+        });
+    });
+
+    // 別名の URL（/assignments/chat-2026/ など・#5551）: ビルドが同じ中身をもう 1 か所に置く
+    describe('the URLs with the school year (aliases)', () => {
+        test('every unit whose name has no school year is copied to <unit>-<year>/', () => {
+            expect(aliasFolders()).toEqual(
+                index.units.filter(unitAlias).map((u) => ({ unit: u.name, alias: unitAlias(u) })),
+            );
+            expect(aliasFolders().map((a) => a.alias)).toEqual([
+                'kyou-kara-programmer-2026',
+                'chat-2026',
+                'sensor-control-2026',
+                'koshien-2026',
+            ]);
+            aliasFolders().forEach(({ unit, alias }) => {
+                expect(resolveUnitName(index, alias)).toBe(unit);
+                // 置き場がぶつからない
+                expect(exists(alias)).toBe(false);
+                expectUsableName(alias);
+            });
+        });
+
+        test('the build copies the folders, and the pages keep the URL without the year for the search', () => {
+            const config = fs.readFileSync(path.resolve(__dirname, '../../webpack.config.js'), 'utf8');
+            expect(config).toContain("require('../../assignments/src/editions.cjs').aliasFolders()");
+            aliasFolders().forEach(({ unit }) => {
+                ['', 'teacher/'].forEach((dir) => {
+                    const doc = new DOMParser().parseFromString(readPage(unit, dir, 'index.html'), 'text/html');
+                    expect(doc.querySelector('link[rel="canonical"]').getAttribute('href')).toBe(
+                        `${ASSIGNMENTS_URL}${unit}/${dir}`,
+                    );
+                });
+            });
+        });
+    });
+
+    test('the worksheets of the lesson courses open the newest edition of the unit on every day', () => {
+        const worksheets = COURSES.flatMap((c) => c.materials).filter((m) => m.kind === MATERIAL_KINDS.WORKSHEET);
+        const starts = index.units.filter((u) => u.replaces).map((u) => u.replaces.from);
+        ['2026-12-29', '2027-03-31', ...starts, '2099-12-31'].forEach((date) => {
+            worksheets.forEach((m) => {
+                const base = m.url.slice(ASSIGNMENTS_URL.length, -1);
+                expect({ id: m.id, date, url: materialUrl(m, date) }).toEqual({
+                    id: m.id,
+                    date,
+                    url: `${ASSIGNMENTS_URL}${currentUnitName(index, base, date)}/`,
+                });
+            });
+        });
+        const chat = worksheets.find((m) => m.id === 'worksheet-d2-chat');
+        expect(materialUrl(chat, '2027-03-31')).toBe(`${ASSIGNMENTS_URL}chat/`);
+        expect(materialUrl(chat, '2027-04-01')).toBe(`${ASSIGNMENTS_URL}chat-2027/`);
     });
 
     test('the worksheets of the lesson courses link to the unit URL', () => {
