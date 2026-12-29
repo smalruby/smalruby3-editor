@@ -12,6 +12,8 @@
  * A grade the AI proposed is a draft until the teacher confirms the assignment
  * (`confirmedAt`); a grade the teacher set is the teacher's even before that.
  */
+import { isLessonDateUndecided } from '../classroom-class-list-summary.js';
+import { compareLessonOrder, lessonOrderKeys } from '../classroom-group-utils.js';
 
 /** The grades from the best down (the order of the counts row and the buttons). */
 const GRADES = ['S', 'A', 'B', 'C'];
@@ -21,13 +23,11 @@ const isGrade = (value) => GRADES.includes(value);
 const MAX_REASON = 300;
 const MAX_GROUP = 80;
 
-const sortKeyOf = (assignment) => String((assignment && (assignment.sortDate || assignment.createdAt)) || '');
-
-const isUndecided = (assignment) => !!assignment && assignment.lessonDateUndecided === true;
-
 /**
  * The columns of the gradebook: the newest assignment on the left, like Google
- * Classroom. Assignments with the same date keep their order.
+ * Classroom. Assignments with the same lesson date go in the order of the past ones in
+ * the class's list (`compareLessonOrder('past')`, #5329): the later session first, then
+ * the name the other way round. So the two screens agree on which one is the second.
  *
  * An assignment whose lesson date is still undecided (`lessonDateUndecided`, made from
  * the standard assignments, #3470) has the time it was made as its sortDate, so it would
@@ -35,29 +35,22 @@ const isUndecided = (assignment) => !!assignment && assignment.lessonDateUndecid
  * right end (#3541), in the order of the unit's sessions (`numberOf`) and, without the
  * catalog, in the order they were made (the standard assignments of a unit are made
  * session by session), so the unit reads from left to right like the class's list.
- * @param {Array<object>} assignments - [{classroomId, assignmentName, sortDate?, createdAt?, lessonDateUndecided?}]
+ * @param {Array<object>} assignments - [{classroomId, assignmentName, className?, sortDate?, createdAt?,
+ *     lessonDateUndecided?}]
  * @param {object} [options] - options
  * @param {object} [options.numberOf] - classroomId → session number of the standard assignment
  * @returns {Array<object>} the same assignments, newest first and the undecided ones last
  */
 const gradebookColumns = (assignments, { numberOf = {} } = {}) => {
-    const number = (assignment) =>
-        Number.isInteger(numberOf[assignment.classroomId]) ? numberOf[assignment.classroomId] : Infinity;
-    const compare = (a, b) => {
-        const undecided = (isUndecided(a.assignment) ? 1 : 0) - (isUndecided(b.assignment) ? 1 : 0);
-        if (undecided !== 0) return undecided;
-        if (isUndecided(a.assignment)) {
-            const na = number(a.assignment);
-            const nb = number(b.assignment);
-            if (na !== nb) return na < nb ? -1 : 1;
-            return sortKeyOf(a.assignment).localeCompare(sortKeyOf(b.assignment)) || a.index - b.index;
-        }
-        return sortKeyOf(b.assignment).localeCompare(sortKeyOf(a.assignment)) || a.index - b.index;
-    };
-    return (assignments || [])
-        .map((assignment, index) => ({ assignment, index }))
-        .sort(compare)
-        .map(({ assignment }) => assignment);
+    const undecided = [];
+    const dated = [];
+    for (const assignment of assignments || []) {
+        const entry = { assignment, keys: lessonOrderKeys(assignment, numberOf) };
+        (isLessonDateUndecided(assignment) ? undecided : dated).push(entry);
+    }
+    dated.sort((a, b) => compareLessonOrder('past', a.keys, b.keys));
+    undecided.sort((a, b) => compareLessonOrder('undecided', a.keys, b.keys));
+    return [...dated, ...undecided].map(({ assignment }) => assignment);
 };
 
 /**
