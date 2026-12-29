@@ -826,6 +826,29 @@ describe('LessonHint', () => {
             expect(maxWidth()).toBe(500);
         });
 
+        test('narrow the balloon again when a lower window brings it up to the practice board (#5564)', () => {
+            const innerHeight = window.innerHeight;
+            // ふつうの幅（352px）はかからず、500px は横に重なるパネル。はじめは吹き出し（高さ 300px）の上にある
+            const right = window.innerWidth - 8 - 372;
+            addTarget('x', { left: right - 222, top: 0, right, bottom: innerHeight - 8 - 300 }).setAttribute(
+                'data-testid',
+                'studuino-practice-board',
+            );
+            const { getByTestId } = renderHint({ scratchBlocks: wideBlocks(1000), blocksXml: BLOCKS_XML });
+            const maxWidth = () => parseFloat(getByTestId('lesson-hint').style.getPropertyValue('--hint-max-width'));
+            expect(maxWidth()).toBe(500);
+            try {
+                window.innerHeight = innerHeight - 100;
+                act(() => {
+                    window.dispatchEvent(new Event('resize'));
+                });
+                expect(maxWidth()).toBeLessThanOrEqual(372);
+                expect(maxWidth()).toBeGreaterThan(352);
+            } finally {
+                window.innerHeight = innerHeight;
+            }
+        });
+
         test('do not widen the balloon until its taller blocks reach the practice board above it (#5564)', () => {
             // 高さ 300px の吹き出しのすぐ上までのパネル。絵が 0.55 倍より大きくなる幅まで広げると、高くなって届く
             addTarget('x', {

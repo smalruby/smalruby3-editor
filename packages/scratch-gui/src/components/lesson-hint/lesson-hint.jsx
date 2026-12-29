@@ -459,7 +459,8 @@ const LessonHint = ({
     ]);
     // 絵が字の読める大きさ（0.55 倍）で入らないページは、場所を広げる（Ruby と並べるページは縦に重ね、絵だけのページは
     // 吹き出しを広げる）。広げたあとの幅で判断し直すと行ったり来たりするので、ページと使える幅ごとに 1 回だけ、ふつうの
-    // 並べ方で測って決める。ステージの大きさを変えたとき（areaRight）・練習用のパネルを開いた、たたんだとき（panels）も決め直す
+    // 並べ方で測って決める。ステージの大きさを変えたとき（areaRight）・練習用のパネルを開いた、たたんだとき（panels）・
+    // 窓の高さを変えたとき（吹き出しは下、パネルは上にそろうので、低くすると近づく）も決め直す
     const pageKey = JSON.stringify([
         index,
         blocksXml,
@@ -469,6 +470,7 @@ const LessonHint = ({
         areaRight,
         panels,
         window.innerWidth,
+        window.innerHeight,
     ]);
     const roomy = roomyKey === pageKey;
     useLayoutEffect(() => {
