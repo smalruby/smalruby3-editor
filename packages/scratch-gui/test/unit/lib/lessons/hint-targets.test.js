@@ -14,7 +14,7 @@ import {
     findHintFocusElement,
     findHintFocusRect,
     findHintClearance,
-    findHintFloor,
+    findHintCornerArea,
     findHintLookRects,
     findHintTargetRect,
     findRubyLineAtPoint,
@@ -1313,16 +1313,46 @@ describe('hint groups: the place to press decides the place to look at and the p
         });
     });
 
-    test('only while the panel to follow line by line is shown, the balloon of an answer problem stands on it', () => {
-        const group = hintGroup(HINT_TARGETS.ANSWER_PROGRAM, document);
-        expect(findHintFloor(group, document)).toBeNull();
-        const follow = document.createElement('section');
-        follow.dataset.testid = 'lesson-answer-follow';
-        follow.getBoundingClientRect = () => rect(9, 532, 535, 591);
-        document.body.appendChild(follow);
-        expect(findHintFloor(group, document)).toBe(532);
-        expect(findHintFloor(hintGroup(HINT_TARGETS.CODE_AREA, document), document)).toBeNull();
-        expect(findHintFloor(null, document)).toBeNull();
+    describe('the balloon of an answer problem (1024x600)', () => {
+        const group = () => hintGroup(HINT_TARGETS.ANSWER_PROGRAM, document);
+        const add = (testId, ...box) => {
+            const element = document.createElement('div');
+            element.dataset.testid = `lesson-answer-${testId}`;
+            element.getBoundingClientRect = () => rect(...box);
+            document.body.appendChild(element);
+        };
+        const place = (height) => {
+            const balloon = { width: 352, height };
+            const viewport = { width: 1024, height: 600 };
+            const area = findHintCornerArea(group(), document, balloon, viewport);
+            const { left, top } = computeHintCornerPlacement({ corner: group().corner, balloon, viewport, ...area });
+            return [left, top];
+        };
+        // 左のプログラムの最後の行と、右の欄のボタンの下の端
+        const show = ({ lines, buttons, followed = true }) => {
+            add('program-area', 9, 86, 536, 592);
+            add('panel', 544, 86, 1016, 592);
+            add('line-1', 9, 178, 60, lines);
+            add('reveal', 559, buttons - 30, 718, buttons);
+            if (followed) add('follow', 9, 532, 535, 591);
+        };
+
+        test('stands at the bottom of the program, above the panel to follow line by line while it is shown', () => {
+            show({ lines: 274, buttons: 424, followed: false });
+            expect(place(214)).toEqual([179, 378]);
+            add('follow', 9, 532, 535, 591);
+            expect(place(214)).toEqual([179, 318]);
+        });
+
+        test('goes to the free place on the right when it would hide lines of the program', () => {
+            show({ lines: 418, buttons: 403 });
+            expect(place(190)).toEqual([659, 402]);
+        });
+
+        test('stays on the left when it would hide the buttons on the right too', () => {
+            show({ lines: 394, buttons: 404 });
+            expect(place(214)).toEqual([179, 318]);
+        });
     });
 
     test('a page that uses both the sprites and the palette has its own place, in either order', () => {
@@ -1565,17 +1595,6 @@ describe('hint groups: the place to press decides the place to look at and the p
         });
         // スクリプトエリアが出ていないとき（ほかのタブ）は、ステージの側の角
         expect(computeHintCornerPlacement(args).left).toBe(940);
-    });
-
-    test('it stands on the panel under the program (follow line by line), so its buttons can be pressed (1024x600)', () => {
-        const codeArea = rect(9, 86, 536, 592);
-        const args = { corner: HINT_CORNERS.CODE_AREA, balloon: { width: 352, height: 214 }, codeArea };
-        const screen = { width: 1024, height: 600 };
-        expect(computeHintCornerPlacement({ ...args, viewport: screen, floor: 532 })).toMatchObject({
-            left: 179,
-            top: 318,
-        });
-        expect(computeHintCornerPlacement({ ...args, viewport: screen }).top).toBe(378);
     });
 
     test('a tall balloon does not go above 88px (8px under the lesson task bar)', () => {

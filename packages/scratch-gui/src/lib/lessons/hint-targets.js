@@ -113,13 +113,20 @@ const HINT_GROUPS = [
         corner: HINT_CORNERS.RIGHT,
     },
     {
-        // 書きかえる: 左のプログラムを書きかえ、右のめざす表示とボタンを見る。左の右下に置いて、どちらも隠さない
+        // 書きかえる: 左のプログラムを書きかえ、右のめざす表示とボタンを見る。どちらも隠さない所に置く（findHintCornerArea）
         press: [HINT_TARGETS.ANSWER_PROGRAM],
         look: HINT_TARGETS.ANSWER_PROGRAM,
         corner: HINT_CORNERS.CODE_AREA,
         area: HINT_TARGETS.ANSWER_PROGRAM,
-        // 動かしたあとに左の下に出る「1 行ずつ見る」。ボタンと変数の値を隠さないよう、その上に置く
-        floor: '[data-testid="lesson-answer-follow"]',
+        free: {
+            // 動かしたあとに左の下に出る「1 行ずつ見る」
+            above: '[data-testid="lesson-answer-follow"]',
+            // プログラムの行
+            keep: ['[data-testid^="lesson-answer-line-"]'],
+            panel: '[data-testid="lesson-answer-panel"]',
+            // 右の欄のいちばん下のボタン
+            keepInPanel: ['[data-testid="lesson-answer-reveal"]', '[data-testid="lesson-answer-next"]'],
+        },
     },
 ];
 
@@ -392,9 +399,9 @@ export const isMobileLayout = (doc) => visibleRects(doc, ['[data-testid="mobile-
  * @param {?string} [alsoTarget] - 同じページでもう 1 つ押す場所。
  * @param {?object} [focus] - 指す 1 つのもの。命令一覧を見せるページは、一覧がルビータブの左にあって左の角に置くと隠れるので、
  *   グループを使わない。
- * @returns {?{look: string, lookPanels: ?boolean, corner: string, area: ?string, floor: ?string,
- *   keepLineNumbers: ?boolean}} グループ。`area` は `HINT_CORNERS.CODE_AREA` のときに、右下に置く場所。`floor` は、出ている
- *   あいだ、その上に置くもの（selector）。無ければ null。
+ * @returns {?{look: string, lookPanels: ?boolean, corner: string, area: ?string, free: ?object,
+ *   keepLineNumbers: ?boolean}} グループ。`area` は `HINT_CORNERS.CODE_AREA` のときに、右下に置く場所。`free` は、空いている
+ *   所を選ぶときに見るもの（`findHintCornerArea`）。無ければ null。
  */
 export const hintGroup = (target, doc, alsoTarget = null, focus = null) => {
     if (focus && focus.kind === HINT_FOCUS.RUBY_COMMAND_LIST) return null;
@@ -919,16 +926,32 @@ export const hintGroupMaxWidth = (group, doc) => {
     return Math.max(area.right - CODE_AREA_GAP - numbersRight - CODE_AREA_GAP, NARROWEST_BALLOON);
 };
 
+// 行やボタンの下の端の余白（px）。これだけ重なっても、文字は隠れない
+const ROW_PADDING = 4;
+
 /**
- * 吹き出しの下の端をそろえる高さ。グループの `floor` が出ているあいだは、その上の端。
- * @param {?{floor: ?string}} group - グループ（`hintGroup`）。
+ * グループの置き場所が `HINT_CORNERS.CODE_AREA` のときに、右下に置く場所。
+ *
+ * 答えを書く問題（`free`）は、左のプログラムの下（「1 行ずつ見る」が出ていれば、その上）に置く。プログラムの行にかかるときは、
+ * 右の欄の下が空いていれば、そちらに置く。どちらも空いていなければ、左に置く（動かすことも、小さくすることもできる）。
+ * @param {object} group - グループ（`hintGroup`）。
  * @param {Document} doc - 探す document。
- * @returns {?number} 高さ（viewport 座標の px）。画面の下に置くときは null。
+ * @param {{height: number}} balloon - 吹き出しの大きさ。
+ * @param {{height: number}} viewport - 画面の大きさ（`hintViewport`）。
+ * @param {number} [margin] - 画面の端から空ける幅。
+ * @returns {{codeArea: ?object, floor: ?number}} 場所の矩形と、吹き出しの下の端をそろえる高さ（画面の下なら null）。
  */
-export const findHintFloor = (group, doc) => {
-    if (!group || !group.floor) return null;
-    const [floor = null] = visibleRects(doc, [group.floor]);
-    return floor && floor.top;
+export const findHintCornerArea = (group, doc, balloon, viewport, margin = 8) => {
+    const codeArea = findHintTargetRect(group.area, doc);
+    if (!group.free) return { codeArea, floor: null };
+    const [under = null] = visibleRects(doc, [group.free.above]);
+    const place = { codeArea, floor: under && under.top };
+    const hides = (floor, selectors) =>
+        visibleRects(doc, selectors).some(({ bottom }) => floor - balloon.height < bottom - ROW_PADDING);
+    const screenBottom = viewport.height - margin;
+    if (!hides(under ? under.top : screenBottom, group.free.keep)) return place;
+    const [panel = null] = visibleRects(doc, [group.free.panel]);
+    return panel && !hides(screenBottom, group.free.keepInPanel) ? { codeArea: panel, floor: null } : place;
 };
 
 /**
@@ -940,7 +963,7 @@ export const findHintFloor = (group, doc) => {
  * @param {{width: number, height: number, left: ?number, top: ?number}} args.viewport - 画面の大きさ（`hintViewport`）。
  * @param {?{right: number}} [args.codeArea] - `HINT_CORNERS.CODE_AREA` のときの、スクリプトエリアかエディタ（グループの
  *   `area`）。出ていなければ右の角。
- * @param {?number} [args.floor] - 吹き出しの下の端をそろえる高さ（`findHintFloor`）。null なら画面の下。
+ * @param {?number} [args.floor] - 吹き出しの下の端をそろえる高さ（`findHintCornerArea`）。null なら画面の下。
  * @param {number} [args.margin] - 画面の端から空ける幅。
  * @returns {{left: number, top: number, side: string, arrow: null}} 置き方。
  */

@@ -217,15 +217,16 @@ const run = async (size, mode, course) => {
             const title = await page.textContent('[data-testid="lesson-hint-title"]');
             check(`${challengeId} ヒント 1`, title.includes('左のプログラムを書きかえる問題です'));
             await page.waitForTimeout(400);
-            const [hintBottom, followTop] = await page.evaluate(
-                (follow) => [
-                    document.querySelector('[data-testid="lesson-hint"]').getBoundingClientRect().bottom,
-                    document.querySelector(follow).getBoundingClientRect().top,
-                ],
-                id('follow'),
-            );
-            const isClear = hintBottom <= followTop + 1;
-            check(`${challengeId} ヒントが「1 行ずつ見る」を隠さない`, isClear, `${hintBottom} > ${followTop}`);
+            const hidden = await page.evaluate(() => {
+                const box = (testId) => document.querySelector(`[data-testid="${testId}"]`).getBoundingClientRect();
+                const hint = box('lesson-hint');
+                return ['lesson-answer-follow', 'lesson-answer-message', 'lesson-answer-reveal'].filter((testId) => {
+                    const other = box(testId);
+                    const isBeside = hint.right <= other.left || other.right <= hint.left;
+                    return !isBeside && hint.top + 1 < other.bottom && other.top < hint.bottom - 1;
+                });
+            });
+            check(`${challengeId} ヒントが隠さない`, hidden.length === 0, hidden.join(' '));
             await shot(`${challengeId}-hint`);
             await page.click('[data-testid="lesson-hint-next"]');
             await page.click('[data-testid="lesson-hint-next"]');
