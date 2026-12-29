@@ -48,6 +48,10 @@ const TOOLBAR_CONTROLS = ['[data-testid="ruby-toolbar"] button', '[data-testid="
 // 命令一覧の右（エディタの上の端）へ横にずらす（#3384）
 const PANELS = '[data-testid="command-list"]';
 
+// 答えを書く問題の画面（components/lesson-answer/）の右の欄。エディタとステージの上に重なるので、出ているあいだは下の部品を
+// 見ずに、この欄の左（押せないタブの絵の上）に置く。欄の上に置くと、問題文の 1 行目が隠れる
+const ANSWER_PANEL = '[data-testid="lesson-answer-panel"]';
+
 const LessonHintMinimized = ({
     askingLine = false,
     count,
@@ -73,14 +77,16 @@ const LessonHintMinimized = ({
         const el = ref.current;
         if (!el || typeof document === 'undefined') return;
         const size = el.getBoundingClientRect();
+        const answerPanel = toRect(document.querySelector(ANSWER_PANEL));
         const next = minimizedHintPosition({
             bar: toRect(document.querySelector('[data-testid="lesson-task-bar"]')),
             hintButton: compact ? null : toRect(document.querySelector('[data-testid="lesson-task-bar-hint"]')),
-            stage: toRect(document.querySelector(STAGE_COLUMN)),
-            palette: findHintTargetRect(HINT_TARGETS.PALETTE, document),
-            obstacles: compact
-                ? []
-                : Array.from(document.querySelectorAll(TOOLBAR_CONTROLS)).map(toRect).filter(Boolean),
+            stage: answerPanel || toRect(document.querySelector(STAGE_COLUMN)),
+            palette: answerPanel ? null : findHintTargetRect(HINT_TARGETS.PALETTE, document),
+            obstacles:
+                compact || answerPanel
+                    ? []
+                    : Array.from(document.querySelectorAll(TOOLBAR_CONTROLS)).map(toRect).filter(Boolean),
             panels: Array.from(document.querySelectorAll(PANELS)).map(toRect).filter(Boolean),
             chip: { width: size.width, height: size.height },
             viewport: hintViewport(document, window),

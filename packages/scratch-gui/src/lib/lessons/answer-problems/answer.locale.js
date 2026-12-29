@@ -351,7 +351,7 @@ export const en = {
     'gui.lessons.answer.noLine': '(none)',
     'gui.lessons.answer.same': '✓',
     'gui.lessons.answer.different': 'Different',
-    'gui.lessons.answer.moreRows': '{count} more lines are printed.',
+    'gui.lessons.answer.moreRows': 'Lines printed after these: {count}',
     'gui.lessons.answer.answerProgram': 'The program of the answer',
     'gui.lessons.answer.answerProgramNote':
         'Look at the marked lines, change the program on the left in the same way, and press “Run”.',
