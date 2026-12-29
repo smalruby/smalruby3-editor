@@ -43,6 +43,7 @@ import { buildLessonPayload, lessonDraftFromSaved } from '../../lib/classroom-le
 import { findCourse } from '../../lib/lessons/courses.js';
 import { AskAiButton } from '../ask-ai/ask-ai.jsx';
 import Spinner from '../spinner/spinner.jsx';
+import TruncatedText from '../truncated-text/truncated-text.jsx';
 import ClassroomButton from './classroom-button.jsx';
 import styles from './classroom-modal.css';
 import LessonScoringField from './lesson-scoring-field.jsx';
@@ -249,6 +250,14 @@ StepButton.propTypes = {
     onClick: PropTypes.func.isRequired,
 };
 
+/* An assignment name inside a sentence (in `evalNameLine`). On a low screen only the name is cut,
+   so the words and the count around it stay in sight (#5598). */
+const cuttableName = (name) => (
+    <span className={styles.evalNameLineName} key="name" title={name}>
+        {name}
+    </span>
+);
+
 /* What is being done now (spinner, words and a thin bar when the count is known), or the
    short result once it ends (#2419). `role="status"` reads it out. */
 const EvalStatus = ({ evalProgress, evalResult, openingWork, savingName }) => {
@@ -256,12 +265,14 @@ const EvalStatus = ({ evalProgress, evalResult, openingWork, savingName }) => {
     const running = describeEvalRunning({ progress: evalProgress, openingWork, savingName });
     if (running) {
         const percent = running.ratio === null ? null : Math.round(running.ratio * 100);
+        const { name } = running.values;
+        const values = name ? { ...running.values, name: cuttableName(name) } : running.values;
         return (
             <div aria-busy="true" className={styles.evalProgress} data-testid="classroom-eval-progress" role="status">
                 <div className={styles.evalProgressLine}>
                     <Spinner small className={styles.evalSpinner} level="info-blue" />
-                    <span data-testid="classroom-eval-progress-text">
-                        {intl.formatMessage(running.message, running.values)}
+                    <span className={styles.evalNameLine} data-testid="classroom-eval-progress-text">
+                        {intl.formatMessage(running.message, values)}
                     </span>
                 </div>
                 {percent !== null && (
@@ -488,7 +499,13 @@ const LessonScoringPanel = ({ disabled, lesson, saving, onChangeLessonScoring })
             <LessonScoringField
                 savesRightAway
                 className={styles.evalScoringField}
-                title={intl.formatMessage(evalMessages.lessonScoringOf, { name: lesson.assignmentName })}
+                title={
+                    <span className={styles.evalNameLine}>
+                        {intl.formatMessage(evalMessages.lessonScoringOf, {
+                            name: cuttableName(lesson.assignmentName),
+                        })}
+                    </span>
+                }
                 disabled={disabled || saving}
                 draft={draft}
                 onChange={handleChange}
@@ -1591,9 +1608,14 @@ const TeacherEvaluation = ({
                             {intl.formatMessage(assignmentMessages.backToBook)}
                         </ClassroomButton>
                     )}
-                    <h3 className={styles.evalAssignmentTitle} data-testid="classroom-eval-assignment-title">
+                    {/* Cut with「…」on a low screen: a tap shows the whole name too (a phone has no hover). */}
+                    <TruncatedText
+                        as="h3"
+                        className={styles.evalAssignmentTitle}
+                        data-testid="classroom-eval-assignment-title"
+                    >
                         {lesson.assignmentName}
-                    </h3>
+                    </TruncatedText>
                     {confirmed && (
                         <span className={styles.evalReturnedBadge} data-testid="classroom-eval-confirmed">
                             {intl.formatMessage(assignmentMessages.confirmedBadge)}

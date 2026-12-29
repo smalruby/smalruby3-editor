@@ -860,6 +860,36 @@ describe('採点簿 (#2424)', () => {
         expect(getByTestId('classroom-eval-assignment-title')).toHaveTextContent('迷路');
     });
 
+    test('低い画面では課題名を「…」で縮める。帯の中では名前だけを縮め、全部の名前を title で読める（#5598）', () => {
+        const { getByTestId } = renderEvaluation({
+            onShowGradebook: jest.fn(),
+            evalProgress: { kind: 'load', assignmentName: '迷路', done: 3, total: 36 },
+        });
+        const text = getByTestId('classroom-eval-progress-text');
+        expect(text.textContent).toBe('Loading the submissions of 迷路 (3/36)');
+        // 名前だけを縮める。件数まで縮めない。
+        expect(text.querySelector('[title="迷路"]').textContent).toBe('迷路');
+    });
+
+    test('「…」で縮めた課題名は、タップすると全部の名前が出る（スマホの横では title が出ない・#5598）', () => {
+        const originals = ['scrollWidth', 'clientWidth'].map((key) => [
+            key,
+            Object.getOwnPropertyDescriptor(Element.prototype, key),
+        ]);
+        // jsdom は幅を測らないので、「…」で縮んでいる幅にする。
+        Object.defineProperty(Element.prototype, 'scrollWidth', { configurable: true, get: () => 300 });
+        Object.defineProperty(Element.prototype, 'clientWidth', { configurable: true, get: () => 100 });
+        try {
+            const { getByTestId } = renderEvaluation({ onShowGradebook: jest.fn() });
+            const title = getByTestId('classroom-eval-assignment-title');
+            expect(title.tagName).toBe('H3');
+            fireEvent.click(title);
+            expect(getByTestId('truncated-text-tooltip')).toHaveTextContent('迷路');
+        } finally {
+            originals.forEach(([key, descriptor]) => Object.defineProperty(Element.prototype, key, descriptor));
+        }
+    });
+
     test('［基準］のタブ: 説明と基準（無ければそう書く）', () => {
         const { getByTestId, rerender } = renderEvaluation({
             evalLessons: [{ classroomId: 'c1', assignmentName: '迷路', assignmentText: 'ゴールまで動かす' }],
