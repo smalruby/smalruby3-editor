@@ -1,7 +1,7 @@
 // 答えを書く問題の画面（docs/lessons/README.md の「答えを書く問題」）を、レッスンの並びどおりに最後まで解いて確かめる。
-//   node on-preview.mjs --pr <PR> verify-lesson-answer.mjs            # 1024x600 と 1366x650
+//   node on-preview.mjs --pr <PR> verify-lesson-answer.mjs            # 1024x600・1300x600・1366x650
 //   SIZE=1024x600 MODE=keyboard node on-preview.mjs --pr <PR> verify-lesson-answer.mjs
-// MODE: mouse（まちがえてから正解する）/ keyboard（キーだけ。マウスを使わない）。既定は大きさごとに両方。4 通りを並べて流す。
+// MODE: mouse（まちがえてから正解する）/ keyboard（キーだけ。マウスを使わない）。既定は大きさごとに両方。4 通りずつ並べて流す。
 // 画像は SHOT_DIR（既定は tmp/lesson-answer）。DOCS_SHOTS=1 で docs/lessons/screenshots も撮り直す。
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -13,7 +13,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const SHOT_DIR = process.env.SHOT_DIR || resolve(ROOT, 'tmp', 'lesson-answer');
 const DOCS_DIR = resolve(ROOT, 'docs/lessons/screenshots');
 const DOCS_SHOTS = process.env.DOCS_SHOTS === '1';
-const SIZES = (process.env.SIZE || '1024x600,1366x650').split(',');
+const SIZES = (process.env.SIZE || '1024x600,1300x600,1366x650').split(',');
 const MODES = (process.env.MODE || 'mouse,keyboard').split(',');
 mkdirSync(SHOT_DIR, { recursive: true });
 
@@ -318,11 +318,55 @@ const run = async (size, mode, course) => {
         }
     };
 
+    // ヒントを 1 つめから 3 つめまで開き、プログラムの行（`lines` があれば、その行だけ）・「1 行ずつ見る」・結果の文・
+    // ［答えを見て、まねる］を隠さないことを見て、閉じる
+    const checkHints = async (challengeId, when, { lines = null, shotName = null } = {}) => {
+        await page.click('[data-testid="lesson-task-bar-hint"]');
+        await page.waitForSelector('[data-testid="lesson-hint"]');
+        const title = await page.textContent('[data-testid="lesson-hint-title"]');
+        check(`${challengeId} ${when} ヒント 1`, title.includes('左のプログラムを書きかえる問題です'), title);
+        for (const number of [1, 2, 3]) {
+            await page.waitForTimeout(400);
+            const hidden = await page.evaluate((only) => {
+                const find = (testId) => document.querySelector(`[data-testid="${testId}"]`);
+                const hint = find('lesson-hint').getBoundingClientRect();
+                const editor = find('lesson-answer-editor');
+                const { fontFamily, fontSize } = getComputedStyle(editor);
+                const pen = document.createElement('canvas').getContext('2d');
+                pen.font = `${fontSize} ${fontFamily}`;
+                const { left } = editor.getBoundingClientRect();
+                // 行は、番号の高さと、書いてある文字の幅で見る
+                const rows = editor.value.split('\n').map((text, i) => {
+                    const { top, bottom } = find(`lesson-answer-line-${i + 1}`).getBoundingClientRect();
+                    return { name: `(${i + 1})`, left, top, bottom, right: left + pen.measureText(text).width };
+                });
+                const parts = ['lesson-answer-follow', 'lesson-answer-message', 'lesson-answer-reveal']
+                    .filter(find)
+                    .map((testId) => {
+                        const { bottom, left: start, right, top } = find(testId).getBoundingClientRect();
+                        return { name: testId, left: start, top, bottom, right };
+                    });
+                return [...rows.filter((_, i) => !only || only.includes(i + 1)), ...parts]
+                    .filter((other) => {
+                        const isBeside = hint.right <= other.left || other.right <= hint.left;
+                        // 行やボタンの下の余白に 4px までかかるのはよい（hint-targets.js の ROW_PADDING）
+                        return !isBeside && hint.top + 4 < other.bottom && other.top < hint.bottom - 1;
+                    })
+                    .map(({ name }) => name);
+            }, lines);
+            check(`${challengeId} ${when} ヒント ${number} が隠さない`, hidden.length === 0, hidden.join(' '));
+            if (number === 1 && shotName) await shot(shotName);
+            await page.click(`[data-testid="lesson-hint-${number === 3 ? 'finish' : 'next'}"]`);
+        }
+        await page.waitForSelector('[data-testid="lesson-hint"]', { state: 'detached' });
+    };
+
     // 書きかえ。どちらのやり方でも、プログラムはキーで書く
     const solveEdit = async (challengeId, { edit, goal, other }) => {
         const editor = id('editor');
         const count = await page.locator(`${id('compare')} tbody tr`).count();
         check(`${challengeId} めざす表示が初めから見える`, count === goal, String(count));
+        if (mode === 'mouse') await checkHints(challengeId, '動かす前');
         if (mode === 'mouse' && other) {
             await page.focus(editor);
             await writeEdit(other.edit);
@@ -332,6 +376,8 @@ const run = async (size, mode, course) => {
             check(`${challengeId} 合わない 1 組の文が見える`, await isShown(id('message')));
             check(`${challengeId} 文のあと［答えを見て、まねる］が見える`, await isShown(id('reveal')));
             await shot(`${challengeId}-other`);
+            // 右の欄が長く、行を全部は残せない。書きかえる行は読める
+            await checkHints(challengeId, 'ほかの数で合わないとき', { lines: edit.map(({ line }) => line) });
             await page.click(id('reset'));
         }
         if (mode === 'mouse') {
@@ -340,26 +386,7 @@ const run = async (size, mode, course) => {
             check(`${challengeId} 1 行ずつ見る`, (await page.locator(id('follow')).count()) === 1);
             check(`${challengeId} まちがいのあと［答えを見て、まねる］が見える`, await isShown(id('reveal')));
             await shot(`${challengeId}-wrong`);
-            await page.click('[data-testid="lesson-task-bar-hint"]');
-            await page.waitForSelector('[data-testid="lesson-hint"]');
-            const title = await page.textContent('[data-testid="lesson-hint-title"]');
-            check(`${challengeId} ヒント 1`, title.includes('左のプログラムを書きかえる問題です'));
-            await page.waitForTimeout(400);
-            const hidden = await page.evaluate(() => {
-                const box = (testId) => document.querySelector(`[data-testid="${testId}"]`).getBoundingClientRect();
-                const hint = box('lesson-hint');
-                return ['lesson-answer-follow', 'lesson-answer-message', 'lesson-answer-reveal'].filter((testId) => {
-                    const other = box(testId);
-                    const isBeside = hint.right <= other.left || other.right <= hint.left;
-                    // ボタンの下の縁の余白に 4px までかかるのはよい（hint-targets.js の ROW_PADDING）
-                    return !isBeside && hint.top + 4 < other.bottom && other.top < hint.bottom - 1;
-                });
-            });
-            check(`${challengeId} ヒントが隠さない`, hidden.length === 0, hidden.join(' '));
-            await shot(`${challengeId}-hint`);
-            await page.click('[data-testid="lesson-hint-next"]');
-            await page.click('[data-testid="lesson-hint-next"]');
-            await page.click('[data-testid="lesson-hint-finish"]');
+            await checkHints(challengeId, '動かしたあと', { shotName: `${challengeId}-hint` });
             await page.click(id('reveal'));
             await page.waitForTimeout(200);
             check(`${challengeId} 変わる行の印`, (await page.locator('[data-changed="true"]').count()) >= 1);

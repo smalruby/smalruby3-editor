@@ -1349,6 +1349,23 @@ describe('hint groups: the place to press decides the place to look at and the p
             expect(place(190)).toEqual([659, 402]);
         });
 
+        test('a balloon of two lines hides neither the program nor the buttons after a run', () => {
+            // trace-table-l2-edit（9 行）は右の欄の下、array-index-l2-edit（7 行）は左
+            show({ lines: 394, buttons: 404 });
+            expect(place(166)).toEqual([659, 426]);
+        });
+
+        test('a balloon of two lines stays on the left under a shorter program', () => {
+            show({ lines: 346, buttons: 426 });
+            expect(place(166)).toEqual([179, 366]);
+        });
+
+        test('leaves the lines to change readable while the panel tells the other numbers', () => {
+            show({ lines: 394, buttons: 494 });
+            // (06) の下の端は 322
+            expect(place(166)).toEqual([179, 366]);
+        });
+
         test('stays on the left when it would hide the buttons on the right too', () => {
             show({ lines: 394, buttons: 404 });
             expect(place(214)).toEqual([179, 318]);

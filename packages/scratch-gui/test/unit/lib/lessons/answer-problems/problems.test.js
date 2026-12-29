@@ -94,6 +94,19 @@ test('a wrong set of choices of array-index-l1-blank shows the goal in the VM, a
     expect(traceProgram(wrong).error).toMatchObject({ kind: 'runtime', line: 4 });
 });
 
+// 1024×600 で動かしたあと、プログラムが長いこの 2 つでは、3 行以上の吹き出しがプログラムの行か右のボタンにかかる
+test.each([
+    ['trace-table-l2-edit', '(03)〜(06) 行目'],
+    ['array-index-l2-edit', '(03) 行目'],
+])('the first hint of %s tells the place to change, in two lines of the balloon', (id, place) => {
+    const { hints } = ALL.find(([name]) => name === id)[2];
+    expect(hints[0]).toContain(place);
+    // 吹き出しの 1 行は、全角 20 字（半角 40 字）
+    const lines = hints[0].match(/[^。]+。/g);
+    expect(lines).toHaveLength(2);
+    lines.forEach((line) => expect(line.replace(/[^ -~]/g, '..').length).toBeLessThanOrEqual(40));
+});
+
 describe('the tables', () => {
     /** 表の行が終わった所に、表の値を表示する行を足す。 */
     const showRows = (program, { line, cols }) => {
