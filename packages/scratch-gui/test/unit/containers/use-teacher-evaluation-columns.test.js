@@ -29,8 +29,8 @@ jest.mock('../../../src/lib/classroom-api.js', () => ({
 
 const group = { groupId: 'g1', name: '技術' };
 
-const columnsOf = async (classrooms) => {
-    const hook = renderHook(() =>
+const renderEvaluation = (classrooms) =>
+    renderHook(() =>
         useTeacherEvaluation({
             idToken: 'id-token',
             classrooms,
@@ -41,6 +41,9 @@ const columnsOf = async (classrooms) => {
             setPhase: jest.fn(),
         }),
     );
+
+const columnsOf = async (classrooms) => {
+    const hook = renderEvaluation(classrooms);
     await act(async () => {
         hook.result.current.handleShowEvaluation(group);
     });
@@ -92,6 +95,39 @@ describe('useTeacherEvaluation: 採点の表の列', () => {
             { classroomId: 'y', groupId: 'g1', className: 'い', sortDate: '2026-12-12T03:00:00Z' },
         ];
         expect(await columnsOf(classrooms)).toEqual(['second', 'first', 'y', 'z']);
+    });
+
+    test('採点簿を開いたあとに目録が読めたら、開き直さなくても第何時の順になる（#5329）', async () => {
+        const std = (classroomId, id, assignmentName, extra = {}) => ({
+            classroomId,
+            groupId: 'g1',
+            assignmentName,
+            sortDate: '2026-12-13T03:00:00Z',
+            standardSource: { id, version: '1.0.0' },
+            ...extra,
+        });
+        // 名前の順と作った順は、第何時の順と食い違わせてある。
+        const undecided = (sortDate) => ({ sortDate, lessonDateUndecided: true });
+        const classrooms = [
+            std('first', 'kyou-kara-programmer-first-step', 'い'),
+            std('second', 'chat-input-output', 'あ'),
+            std('u1', 'kyou-kara-programmer-first-step', 'う', undecided('2026-12-14T00:00:02Z')),
+            std('u2', 'chat-input-output', 'え', undecided('2026-12-14T00:00:01Z')),
+        ];
+        useStandardIndex.mockReturnValue(null);
+        try {
+            const hook = renderEvaluation(classrooms);
+            await act(async () => {
+                hook.result.current.handleShowEvaluation(group);
+            });
+            const ids = () => hook.result.current.evalLessons.map((l) => l.classroomId);
+            expect(ids()).toEqual(['first', 'second', 'u2', 'u1']);
+            useStandardIndex.mockReturnValue(mockIndex);
+            hook.rerender();
+            expect(ids()).toEqual(['second', 'first', 'u1', 'u2']);
+        } finally {
+            useStandardIndex.mockImplementation((enabled) => (enabled ? mockIndex : null));
+        }
     });
 
     test('未定の課題が無いクラスは新しい順のまま', async () => {
