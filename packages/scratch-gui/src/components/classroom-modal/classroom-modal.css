@@ -7645,9 +7645,17 @@ $seat-tile-min: 36px;
         max-width: max-content;
     }
 
-    /* 文の中の空白を残すため pre にする（flex の中では、名前の前後の文の端の空白が消える）。 */
+    /* 帯が出ているあいだは、そのぶん手順の 2 行目が画面の下で切れるので、点の説明の文だけをしまう。
+       帯が消えれば戻る。満点・必須の点の欄は残す（#5609）。 */
+    .eval-scoring[data-status-shown='true'] .eval-scoring-field > .assignment-option-hint {
+        display: none;
+    }
+
+    /* 文の中の空白を残すため pre にする（flex の中では、名前の前後の文の端の空白が消える）。
+       英語の文と日本語の名前は、字の違いで行の高さが変わるので、文字の下の線でそろえる（#5609）。 */
     .eval-name-line {
         display: flex;
+        align-items: baseline;
         min-width: 0;
         white-space: pre;
     }

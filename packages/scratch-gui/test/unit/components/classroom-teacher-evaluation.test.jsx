@@ -417,6 +417,25 @@ describe('レッスンの課題の採点の流れ (#1778)', () => {
         expect(getByTestId('classroom-eval-lesson-scoring-lw')).toBeInTheDocument();
     });
 
+    // 低い画面で点の説明の文をしまう印（しまうのは classroom-modal.css・#5609）。
+    test.each([
+        ['帯が無い', {}, 'false'],
+        ['処理中の帯', { evalProgress: { kind: 'load', assignmentName: '迷路', done: 1, total: 3 } }, 'true'],
+        ['結果の帯', { evalResult: { kind: 'grade', count: 3, inconsistent: 2 } }, 'true'],
+        ['作品を開いている帯', { openingWork: true }, 'true'],
+        ['レッスンの点を保存している帯', { scoringSavingId: 'lw' }, 'true'],
+    ])('レッスンの点の欄に、帯が出ているかの印を付ける: %s', (_name, props, expected) => {
+        const { getByTestId, queryByTestId } = renderEvaluation({
+            evalLessons: [withWork],
+            currentId: 'lw',
+            onChangeLessonScoring: jest.fn(),
+            ...props,
+        });
+        const band = queryByTestId('classroom-eval-progress') || queryByTestId('classroom-eval-result');
+        expect(String(Boolean(band))).toBe(expected);
+        expect(getByTestId('classroom-eval-lesson-scoring')).toHaveAttribute('data-status-shown', expected);
+    });
+
     test('必須が無いときは、必須の点の欄を使わないと示す', () => {
         const { getByTestId } = renderEvaluation({
             evalLessons: [lessonOnly],
