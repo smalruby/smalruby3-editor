@@ -378,6 +378,7 @@ const EDITION_STYLE = `[hidden]{display:none!important}
 .previous{border:1px solid var(--border);border-radius:.5rem;margin:16px 0;padding:0 16px}.previous summary{cursor:pointer;color:var(--action);font-weight:700;min-height:44px;display:flex;align-items:center}
 .previous summary::-webkit-details-marker{display:none}.previous summary::before{content:"▶";font-size:10px;margin-right:6px}.previous[open] summary::before{content:"▼"}
 .previous p{margin:0}.edition{background:#E9F1FC;border-color:#9DBDEA}.edition a{font-weight:700}
+.edition[data-newer]{margin-top:0}.title .lbl .pill{padding:0 8px;line-height:1.4}
 `;
 
 // The units of a page: the ones in front, and the closed "前の年度版" that the script fills on the day.
