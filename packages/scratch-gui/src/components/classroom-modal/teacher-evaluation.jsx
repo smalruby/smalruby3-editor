@@ -1403,13 +1403,17 @@ const TeacherEvaluation = ({
         ) : null;
     const tabsWithHint = React.isValidElement(tabs) ? React.cloneElement(tabs, { end: hintLine }) : tabs;
 
+    const savingName = savingLesson ? savingLesson.assignmentName : null;
     const status = (
         <EvalStatus
             evalProgress={evalProgress}
             evalResult={evalResult}
             openingWork={openingWork}
-            savingName={savingLesson ? savingLesson.assignmentName : null}
+            savingName={savingName}
         />
+    );
+    const statusShown = Boolean(
+        describeEvalRunning({ progress: evalProgress, openingWork, savingName }) || describeEvalResult(evalResult),
     );
 
     let body;
@@ -1643,9 +1647,15 @@ const TeacherEvaluation = ({
                     )}
                     <AiQuota quota={aiQuota} />
                 </div>
-                {/* レッスンの点（#1778）。変えるとすぐ保存し、表の点も変わる。 */}
+                {/* レッスンの点（#1778）。変えるとすぐ保存し、表の点も変わる。低い画面では、帯が出ているあいだ
+                    点の説明の文をしまう（classroom-modal.css・#5609）。 */}
                 {scoringLessons.length > 0 && (
-                    <div data-testid="classroom-eval-lesson-scoring" ref={scoringRef}>
+                    <div
+                        className={styles.evalScoring}
+                        data-status-shown={statusShown}
+                        data-testid="classroom-eval-lesson-scoring"
+                        ref={scoringRef}
+                    >
                         {scoringLessons.map((l) => (
                             <LessonScoringPanel
                                 disabled={busy}

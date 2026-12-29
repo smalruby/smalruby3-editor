@@ -7636,7 +7636,13 @@ $seat-tile-min: 36px;
 
     /* 無いと、縮める前の名前の幅が枠の最小の幅になり、画面が横にはみ出す。 */
     .eval-scoring-field {
+        row-gap: 0.125rem;
         min-width: 0;
+    }
+
+    /* 点の保存に失敗してエラーの文が出ると、手順の 2 行目が 5px 切れるので、点の行の上下を詰める（#5609）。 */
+    .eval-scoring-row {
+        margin-bottom: 0.25rem;
     }
 
     .eval-scoring-field > :first-child {
@@ -7645,9 +7651,34 @@ $seat-tile-min: 36px;
         max-width: max-content;
     }
 
-    /* 文の中の空白を残すため pre にする（flex の中では、名前の前後の文の端の空白が消える）。 */
+    /* 帯が出ているあいだは、そのぶん手順の 2 行目が画面の下で切れるので、点の説明の文と、必須の点を使わない
+       理由の文をしまう。帯が消えれば戻る。満点・必須の点の欄は残す（#5609）。 */
+    .eval-scoring[data-status-shown='true'] .assignment-option-hint {
+        display: none;
+    }
+
+    /* エラーの文が出ると、枠の余白だけで手順の行に 2px 重なる（844×390）。 */
+    .eval-scoring ~ .eval-workspace > .eval-pane {
+        padding-top: 0.125rem;
+        padding-bottom: 0.125rem;
+    }
+
+    /* 必須の点を使わないとき（必須だけの課題など）は、理由の文のぶん欄の幅が足りず、言葉も文も 2 行に折れて、
+       帯が無くても手順の 2 行目が切れる。言葉・欄・理由を別々に並べ、理由だけを次の行へ送る（#5609）。 */
+    .eval-scoring-field > .lesson-scoring-unused {
+        display: contents;
+    }
+
+    /* 言葉と欄のあいだを、満点と同じ 0.25rem に戻す（並びの間は 0.75rem）。 */
+    .eval-scoring-field > .lesson-scoring-unused > .lesson-count-input {
+        margin-left: -0.5rem;
+    }
+
+    /* 文の中の空白を残すため pre にする（flex の中では、名前の前後の文の端の空白が消える）。
+       英語の文と日本語の名前は、字の違いで行の高さが変わるので、文字の下の線でそろえる（#5609）。 */
     .eval-name-line {
         display: flex;
+        align-items: baseline;
         min-width: 0;
         white-space: pre;
     }
