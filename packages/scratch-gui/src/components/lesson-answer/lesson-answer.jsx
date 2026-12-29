@@ -175,7 +175,8 @@ const LessonAnswer = ({
     const hasValues = Object.values(answer.values).some((value) => value !== '');
     return (
         <div
-            aria-label={t('panel')}
+            // 開いたときにフォーカスを置くので、課題の 1 行を読み上げの名前にする
+            aria-label={step.task}
             className={styles.screen}
             data-testid="lesson-answer-screen"
             ref={screenRef}
@@ -303,6 +304,7 @@ LessonAnswer.propTypes = {
         kind: PropTypes.string.isRequired,
         note: PropTypes.string.isRequired,
         probe: PropTypes.shape({ line: PropTypes.number.isRequired }),
+        task: PropTypes.string.isRequired,
         text: PropTypes.arrayOf(PropTypes.string).isRequired,
     }).isRequired,
 };

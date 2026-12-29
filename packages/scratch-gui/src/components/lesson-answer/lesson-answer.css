@@ -242,6 +242,7 @@ button.line-number {
 
 .text {
     margin: 0 0 0.375rem;
+    font-size: inherit;
 }
 
 .heading {
@@ -321,6 +322,7 @@ button.line-number {
 
 .question-text {
     margin: 0 0 0.125rem;
+    font-size: inherit;
     font-weight: $font-weight-bold;
 }
 
@@ -386,6 +388,7 @@ button.line-number {
 
 .message p {
     margin: 0.125rem 0 0;
+    font-size: inherit;
 }
 
 /* エディタのコンソール（components/smalruby-console/）と同じ色 */
@@ -411,4 +414,33 @@ button.line-number {
     display: flex;
     flex-wrap: wrap;
     gap: $space-medium;
+}
+
+/* 最低の大きさ（1024×600）でも、答え合わせの前は欄の中を送らずに全部見えるように、行間と余白を詰める */
+@media (max-height: 640px) {
+    .screen {
+        line-height: 1.4;
+    }
+
+    .panel {
+        padding-top: 0.375rem;
+        padding-bottom: 0.375rem;
+    }
+
+    .table th,
+    .table td {
+        height: 1.625rem;
+        padding-top: 1px;
+        padding-bottom: 1px;
+    }
+
+    .input {
+        height: 1.5rem;
+    }
+
+    .primary-button,
+    .secondary-button {
+        padding-top: $space-small;
+        padding-bottom: $space-small;
+    }
 }
