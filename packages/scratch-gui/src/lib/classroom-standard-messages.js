@@ -46,6 +46,16 @@ export const standardMessages = defineMessages({
         description: 'The school year of a standard assignment, to tell its editions apart (#5550)',
         id: 'gui.classroom.standard.schoolYear',
     },
+    seriesVersion: {
+        defaultMessage: 'version {version}',
+        description: 'The version of a standard assignment series',
+        id: 'gui.classroom.standard.seriesVersion',
+    },
+    metaSeparator: {
+        defaultMessage: ' · ',
+        description: 'Between the school type, the school year and the version of a standard assignment',
+        id: 'gui.classroom.standard.metaSeparator',
+    },
     previousEditions: {
         defaultMessage: 'Previous editions',
         description: 'Group of the standard assignments that a newer school year edition replaced (#5550)',

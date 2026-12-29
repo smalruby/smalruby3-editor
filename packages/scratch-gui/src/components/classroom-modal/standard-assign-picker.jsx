@@ -122,7 +122,7 @@ const ClassRow = ({ asked, classrooms, editions, index, item, onAdd, onChoose })
     const handleAdd = useCallback(() => onAdd(groupId), [groupId, onAdd]);
     const select = { createdUnits, editions, item, onChoose };
     return (
-        <li>
+        <li className={styles.standardAssignRow}>
             <label
                 className={styles.googleImportResultName}
                 htmlFor={`classroom-standard-assign-select-${groupId}-1`}

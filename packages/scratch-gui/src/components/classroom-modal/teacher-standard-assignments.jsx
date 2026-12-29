@@ -285,6 +285,16 @@ SeriesCheckbox.propTypes = {
     seriesId: PropTypes.string.isRequired,
 };
 
+// 単元の題の下の行（「中学校・2026年度版・版 1.1.0」）。年度の無い古い目録では、年度を出さない。
+const seriesMeta = (intl, { schoolType, schoolYear, version }) =>
+    [
+        SCHOOL_MESSAGES[schoolType] ? intl.formatMessage(SCHOOL_MESSAGES[schoolType]) : schoolType,
+        schoolYear ? intl.formatMessage(standardMessages.schoolYear, { year: schoolYear }) : null,
+        intl.formatMessage(standardMessages.seriesVersion, { version }),
+    ]
+        .filter(Boolean)
+        .join(intl.formatMessage(standardMessages.metaSeparator));
+
 const TeacherStandardAssignments = ({ baseUrl, classrooms, fetchFn, isLoading, onCancel, onCreate }) => {
     const intl = useIntl();
     const base = useMemo(() => baseUrl || defaultBaseUrl(), [baseUrl]);
@@ -568,27 +578,7 @@ const TeacherStandardAssignments = ({ baseUrl, classrooms, fetchFn, isLoading, o
                         onChange={handleSeriesCheck}
                     />
                     <span className={styles.standardSeriesTitle}>{series.title}</span>
-                    <span className={styles.standardSeriesMeta}>
-                        {SCHOOL_MESSAGES[series.schoolType]
-                            ? intl.formatMessage(SCHOOL_MESSAGES[series.schoolType])
-                            : series.schoolType}
-                        {'・'}
-                        {series.schoolYear ? (
-                            <React.Fragment>
-                                <FormattedMessage
-                                    {...standardMessages.schoolYear}
-                                    values={{ year: series.schoolYear }}
-                                />
-                                {'・'}
-                            </React.Fragment>
-                        ) : null}
-                        <FormattedMessage
-                            defaultMessage="version {version}"
-                            description="The version of a standard assignment series"
-                            id="gui.classroom.standard.seriesVersion"
-                            values={{ version: series.version }}
-                        />
-                    </span>
+                    <span className={styles.standardSeriesMeta}>{seriesMeta(intl, series)}</span>
                 </div>
                 {standardTimesOf(series).map((item) => (
                     <div

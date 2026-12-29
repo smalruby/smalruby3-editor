@@ -10,6 +10,7 @@ import { IntlProvider } from 'react-intl';
 import publishedIndex from '../../../../../assignments/index.json';
 import TeacherStandardAssignments from '../../../src/components/classroom-modal/teacher-standard-assignments.jsx';
 import { STANDARD_SCHOOL_STORAGE_KEY } from '../../../src/lib/classroom-standard-school-storage.js';
+import en from '../../../src/locales/en.js';
 import ja from '../../../src/locales/ja.js';
 
 const BASE = 'http://localhost/assignments/';
@@ -534,8 +535,8 @@ describe('TeacherStandardAssignments — the editions of a unit (#5550)', () => 
         moved: [],
     };
     const MADE = [{ classroomId: 'a', standardSource: { id: 'chat-1' }, hasAssignment: true }];
-    const screenWith = (props) => (
-        <IntlProvider locale="ja" messages={ja}>
+    const screenWith = ({ locale = 'ja', messages = ja, ...props } = {}) => (
+        <IntlProvider locale={locale} messages={messages}>
             <TeacherStandardAssignments
                 baseUrl={BASE}
                 classrooms={[]}
@@ -582,6 +583,13 @@ describe('TeacherStandardAssignments — the editions of a unit (#5550)', () => 
         expect(header('chat')).toHaveTextContent('中学校・2026年度版・版 1.0.0');
         expect(header('chat-2027')).toHaveTextContent('中学校・2027年度版・版 1.0.0');
         expect(header('first')).toHaveTextContent('小学校・2026年度版・版 1.0.0');
+    });
+
+    test('the line of a unit is separated the English way in English', async () => {
+        await open({ locale: 'en', messages: en });
+        expect(screen.getByTestId('classroom-standard-series-chat')).toHaveTextContent(
+            'Junior high school · 2026 edition · version 1.0.0',
+        );
     });
 
     test('until 31 March 23:59:59 in Japan the new edition is right under the present one (A3)', async () => {

@@ -105,7 +105,7 @@ const readList = (page) =>
             toggle: fold ? fold.querySelector('summary').textContent : null,
             years: [...list.querySelectorAll('[data-testid^="classroom-standard-series-"]')]
                 .filter((e) => e.tagName === 'DIV')
-                .map((e) => (e.textContent.match(/・(\d{4}年度版|\d{4} edition)・/) || [])[1] || null),
+                .map((e) => (e.textContent.match(/[・·] ?(\d{4}年度版|\d{4} edition) ?[・·]/) || [])[1] || null),
             current: list.querySelector('[aria-pressed="true"]')?.dataset.itemId,
         };
     });
@@ -202,6 +202,8 @@ const scenes = [
     ['create-april-en', createScreen, { date: APRIL, made: [], locale: 'en' }, { ...after, foldOpen: false, toggle: 'Previous editions (1)' }],
     ['assign-march', assignScreen, { date: MARCH, made: [] }, [['中学校', `${OLD}（2026年度版）`, NEW, sensor]]],
     ['assign-april', assignScreen, { date: APRIL, made: [] }, [['中学校', NEW, sensor], ['前の年度版', `${OLD}（2026年度版）`]]],
+    // パソコンの最低の大きさ（.claude/rules/scratch-gui/mobile-ui.md）でも、年度が切れない
+    ['assign-april-1024', assignScreen, { date: APRIL, made: [], viewport: { width: 1024, height: 600 } }, [['中学校', NEW, sensor], ['前の年度版', `${OLD}（2026年度版）`]]],
 ].filter(([name]) => !process.env.ONLY || name.includes(process.env.ONLY));
 // エディタを同時に開くのは 3 つまで（コンテナのメモリのため）。
 await Promise.all(

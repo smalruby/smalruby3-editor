@@ -1331,6 +1331,7 @@ export default {
     'gui.classroom.standard.schoolJhs': 'Junior high school',
     'gui.classroom.standard.schoolLabel': 'School type',
     'gui.classroom.standard.seriesVersion': 'version {version}',
+    'gui.classroom.standard.metaSeparator': ' · ',
     'gui.classroom.standard.starterLabel': 'Starter',
     'gui.classroom.standard.created': '{count, plural, =1 {✓ Created} other {✓ Created #}}',
     'gui.classroom.standard.detailCreated':

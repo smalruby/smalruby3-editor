@@ -1392,6 +1392,7 @@ export default {
     'gui.classroom.standard.schoolJhs': '中学校',
     'gui.classroom.standard.schoolLabel': '学校の種類',
     'gui.classroom.standard.seriesVersion': '版 {version}',
+    'gui.classroom.standard.metaSeparator': '・',
     'gui.classroom.standard.starterLabel': 'スターター',
     'gui.classroom.standard.created': '{count, plural, =1 {✓ 作成済み} other {✓ 作成済み #}}',
     'gui.classroom.standard.detailCreated':

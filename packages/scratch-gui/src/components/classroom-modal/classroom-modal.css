@@ -1304,6 +1304,20 @@ $teacher-screen-padding-top: $space-small;
     max-width: 52rem;
 }
 
+/* 狭い画面（1024 など）では、名前の右に置くと題のうしろの年度が切れるので、名前の下に幅いっぱいで置く。 */
+@media (max-width: 1199px) {
+    .google-import-results .standard-assign-row {
+        flex-direction: column;
+        gap: 0.25rem;
+    }
+
+    .standard-assign-row > .google-import-result-name,
+    .standard-assign-row > .standard-assign-choices {
+        flex: none;
+        width: 100%;
+    }
+}
+
 .standard-assign-add {
     padding-left: 0;
 }
