@@ -112,6 +112,8 @@ await page.route('**/classrooms/c1/members', (r) =>
                 memberId: seatId(n),
                 displayName: '',
                 lastActiveAt: new Date().toISOString(),
+                // 本物の API と同じく、提出の時刻も返す（見出しに出て、行が長くなる）
+                submittedAt: rows.get(n)?.submittedAt || null,
             })),
         },
     }),
@@ -156,7 +158,7 @@ const idle = () =>
         tid('classroom-member-detail-return-seen'),
     );
 // 主ボタン［返却する］の下端と、右の列・ページのスクロール（R6）。
-const measure = async (name) => {
+const measure = async (name, { notes = true } = {}) => {
     const m = await page.evaluate((sel) => {
         const button = document.querySelector(sel);
         let pane = button.parentElement;
@@ -197,9 +199,9 @@ const measure = async (name) => {
             }),
         };
     }, tid('classroom-member-detail-return'));
-    check(`${SIZE}: ${name} の［返却する］が見える`, m.bottom <= 600 && m.inPane && m.page, JSON.stringify(m));
+    check(`${SIZE}: ${name} の［返却する］が見える`, m.bottom <= height && m.inPane && m.page, JSON.stringify(m));
     check(`${SIZE}: ${name} のコメントの欄が、スクロールせずに見える`, m.comment.every(Boolean));
-    for (const note of m.notes) {
+    for (const note of notes ? m.notes : []) {
         const label = note.id === 'previous-comment' ? '前のコメント' : '知らせ';
         check(`${SIZE}: ${name} の${label}の 1 行目が、スクロールせずに読める`, note.first, `見える行 ${note.lines}`);
     }
@@ -333,8 +335,29 @@ const lastLine = await page.evaluate((sel) => {
     return !!hit && box.contains(hit);
 }, tid('classroom-member-detail-previous-comment'));
 check(`${SIZE}: 長い前のコメントは、右の列をスクロールすると終わりまで読める`, lastLine);
-check(`${SIZE}: スクロールしても［返却する］とコメントの欄は見える`,
-    (await giveBack.boundingBox()).y + (await giveBack.boundingBox()).height <= height && (await comment.isVisible()));
+await measure('右の列を下までスクロールしたとき', { notes: false });
+
+// --- 作品名が長くても、前のコメントが隠れない（1 行にし、全体はホバーで出る） ---
+const LONG_NAME = 'ねこがめいろをぬけてゴールをめざすゲーム（音つき・かぎをとってドアをあける・2 面あり）';
+rows.get(5).projectName = LONG_NAME;
+await comment.fill('ゴールの判定がとても上手です。次は敵も足してみましょう。');
+submit(5, '#4cbfe6', 'めいろ 5');
+rows.get(5).projectName = LONG_NAME;
+await page.click(tid('classroom-refresh'));
+await page.waitForFunction(
+    ([sel, name]) => document.querySelector(sel)?.textContent.includes(name),
+    [tid('classroom-member-detail-project-name'), LONG_NAME],
+);
+await notice.waitFor();
+await page.evaluate((sel) => {
+    for (let el = document.querySelector(sel); el; el = el.parentElement) el.scrollTop = 0;
+}, tid('classroom-member-detail-return'));
+await measure('作品名が長く、前のコメントと知らせの両方があるとき');
+await page.hover(tid('classroom-member-detail-project-name'));
+check('長い作品名の全体が、ホバーで出る',
+    (await page.locator(tid('truncated-text-tooltip')).textContent()) === LONG_NAME);
+await shoot('previous-long-name');
+await page.mouse.move(1, 1);
 
 // --- アーカイブの知らせ ---
 await page.click(tid('classroom-detail-more-menu'));

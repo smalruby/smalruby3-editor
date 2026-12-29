@@ -3,6 +3,7 @@ import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { isMemberSeated } from '../../lib/classroom-presence.js';
+import TruncatedText from '../truncated-text/truncated-text.jsx';
 import BoardMenu, { BoardMenuItem } from './board-menu.jsx';
 import ClassroomButton from './classroom-button.jsx';
 import styles from './classroom-modal.css';
@@ -441,12 +442,12 @@ const TeacherMemberDetail = ({
                             </div>
                         )}
                         {selectedMemberData.projectName && (
-                            <span
+                            <TruncatedText
                                 className={styles.submissionProjectName}
                                 data-testid="classroom-member-detail-project-name"
                             >
                                 {selectedMemberData.projectName}
-                            </span>
+                            </TruncatedText>
                         )}
                         <div className={styles.memberDetailWorkActions}>
                             {selectedMemberData.projectUrl && (

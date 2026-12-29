@@ -2124,6 +2124,11 @@ $seat-tile-min: 36px;
     word-break: break-all;
 }
 
+.submission-project-name:focus-visible {
+    outline: 2px solid $color-action;
+    outline-offset: 2px;
+}
+
 .thumbnail-preview {
     text-align: center;
     margin: 0.5rem 0;
@@ -2588,6 +2593,13 @@ $seat-tile-min: 36px;
         flex-direction: row;
         align-items: center;
         gap: 0.5rem;
+    }
+
+    /* 長い作品名が 2 行になると、その分だけ前のコメントが隠れる。全体は TruncatedText が出す */
+    .member-detail-body-compact .submission-project-name {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
     }
 
     .member-detail-body-compact .new-submission-note,
