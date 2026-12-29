@@ -772,6 +772,7 @@ test/unit/*
 
 # Level 3: test/unit/components/*
 test/unit/components/*
+!test/unit/components/teacher-logout-confirm.test.jsx
 !test/unit/components/classroom-toast.test.jsx
 !test/unit/components/computer-file-alert-text.test.jsx
 !test/unit/components/classroom-session-expired-alert.test.jsx
