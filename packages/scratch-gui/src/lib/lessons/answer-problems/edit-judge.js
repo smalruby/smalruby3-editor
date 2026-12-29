@@ -1,0 +1,146 @@
+// === Smalruby: This file is Smalruby-specific (answer problems: judge a program the student wrote) ===
+// 書きかえの判定（純粋関数）。めざす表示になり、元の数をほかの数に替えても正しければ、正解。
+// 書き方は問わない。答えの数をそのまま書いただけのもの・元の数の行を消したものは、正解にしない。
+//
+// 動かすところは分けてある: `planEdit` が動かすプログラムを並べ、動かした結果を `judgeEdit` に渡す
+// （本物の VM の結果でも、実行器の結果でもよい）。
+import { goalOf, sourceOf } from './problem-program';
+import { traceProgram } from './trace-program';
+
+/** 正解にならない理由。 */
+export const EDIT_REASONS = Object.freeze({
+    // 途中で止まった
+    ERROR: 'error',
+    // めざす表示とちがう
+    OUTPUT: 'output',
+    // 表示は合っているが、元の数の行が無い
+    MISSING_LINE: 'missing-line',
+    // 表示は合っているが、ほかの数にすると合わない
+    OTHER_NUMBERS: 'other-numbers',
+});
+
+const WORD_RE = /[A-Za-z0-9_]/;
+const TOKEN_RE = /[A-Za-z0-9_]+|\S/g;
+const SPACES = '[^\\S\\n]*';
+
+const escapeRegExp = (text) => text.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&');
+
+/**
+ * 半角の文字と、同じ意味の全角の文字（ja-notation は、同じものとして読む）。
+ * @param {string} ch - 1 文字。
+ * @returns {string} どちらにも合う正規表現の部分。
+ */
+const eitherWidth = (ch) => {
+    if (!/[!-~]/.test(ch)) return escapeRegExp(ch);
+    return `[${escapeRegExp(ch)}${String.fromCharCode(ch.charCodeAt(0) + 0xfee0)}]`;
+};
+
+/**
+ * `mizu < 70` のような元の書き方を、空白と全角・半角のちがいを気にせずに探す正規表現。
+ * 名前や数の途中（`omizu < 70`・`mizu < 700`）には合わない。
+ * @param {string} text - 元の書き方。
+ * @returns {RegExp} 正規表現（1 つめの組は、前の 1 文字）。
+ */
+const looseRegExp = (text) => {
+    const body = text
+        .match(TOKEN_RE)
+        .map((token) => [...token].map(eitherWidth).join(''))
+        .join(SPACES);
+    const word = 'A-Za-z0-9_Ａ-Ｚａ-ｚ０-９';
+    const before = WORD_RE.test(text[0]) ? `(^|[^${word}])` : '()';
+    const after = WORD_RE.test(text[text.length - 1]) ? `(?![${word}])` : '';
+    return new RegExp(before + body + after, 'gm');
+};
+
+/**
+ * プログラムの元の数を、ほかの数に替える（書いてある所を全部）。
+ * @param {string} program - プログラム。
+ * @param {Array<string>} alt - `[元の書き方, 替えたあと]`。
+ * @returns {string} 替えたプログラム（元の書き方が無ければ、そのまま）。
+ */
+export const replaceNumbers = (program, [from, to]) =>
+    program.replace(looseRegExp(from), (_match, before) => before + to);
+
+/**
+ * 表示の行を、めざす表示と並べる。行の終わりの空白のちがいは見ない。
+ * @param {Array<string>} out - いまの表示。
+ * @param {Array<string>} goal - めざす表示。
+ * @returns {Array<{now: ?string, goal: ?string, same: boolean}>} 行ごとの組（無い行は null）。
+ */
+export const compareOutput = (out, goal) =>
+    Array.from({ length: Math.max(out.length, goal.length) }, (_row, i) => {
+        const now = i < out.length ? out[i] : null;
+        const want = i < goal.length ? goal[i] : null;
+        return { now, goal: want, same: now !== null && want !== null && now.trimEnd() === want.trimEnd() };
+    });
+
+const isGoal = ({ out, error }, goal) => !error && compareOutput(out, goal).every((row) => row.same);
+
+/**
+ * 書いたプログラムを確かめるために、動かすプログラム。はじめは書いたまま、続きは元の数を替えたもの（`alt`）。
+ * @param {object} course - 問題のコース。
+ * @param {object} step - 書きかえの問題。
+ * @param {string} program - 生徒が書いたプログラム（冒頭に約束があってもよい）。
+ * @returns {{runs: Array<{source: string, goal: Array<string>}>, missingLine: ?string}} 動かす本文とめざす表示・
+ *   書いたプログラムから消えている元の行（全部残っていれば null）。
+ */
+export const planEdit = (course, step, program) => {
+    const missing = step.alt.find(([from]) => !looseRegExp(from).test(program));
+    const run = (text, answer) => ({
+        source: sourceOf(course, text),
+        goal: goalOf(course, { ...step, answer }),
+    });
+    return {
+        runs: [
+            run(program, step.answer),
+            ...step.alt.map((alt) => run(replaceNumbers(program, alt), replaceNumbers(step.answer, alt))),
+        ],
+        missingLine: missing
+            ? step.src
+                  .split('\n')
+                  .find((row) => row.includes(missing[0]))
+                  .trim()
+            : null,
+    };
+};
+
+/**
+ * 動かした結果から、正解かを決める。
+ * @param {object} plan - `planEdit` の結果。
+ * @param {Array<object>} plan.runs - 動かす本文とめざす表示。
+ * @param {?string} plan.missingLine - 消えている元の行。
+ * @param {Array<{out: Array<string>, error: ?object}>} results - `plan.runs` を順に動かした結果。はじめの 1 つで
+ *   正解でないと分かるときは、続きは無くてよい。
+ * @returns {{ok: boolean, reason: ?string, error: ?object, missingLine: ?string, rows: Array<object>}} 正解か・
+ *   正解にならない理由（`EDIT_REASONS`）・止まったときの誤り・消えている元の行・表示の比べ（`compareOutput`）。
+ */
+export const judgeEdit = ({ runs, missingLine }, results) => {
+    const [first = { out: [] }] = results;
+    const verdict = (reason) => ({
+        ok: reason === null,
+        reason,
+        error: first.error || null,
+        missingLine: reason === EDIT_REASONS.MISSING_LINE ? missingLine : null,
+        rows: compareOutput(first.out, runs[0].goal),
+    });
+    if (first.error) return verdict(EDIT_REASONS.ERROR);
+    if (!isGoal(first, runs[0].goal)) return verdict(EDIT_REASONS.OUTPUT);
+    if (missingLine !== null) return verdict(EDIT_REASONS.MISSING_LINE);
+    const holds = runs.every((run, i) => Boolean(results[i]) && isGoal(results[i], run.goal));
+    return verdict(holds ? null : EDIT_REASONS.OTHER_NUMBERS);
+};
+
+/**
+ * 実行器で動かして判定する。
+ * @param {object} course - 問題のコース。
+ * @param {object} step - 書きかえの問題。
+ * @param {string} program - 生徒が書いたプログラム。
+ * @returns {object} `judgeEdit` の結果。
+ */
+export const judgeEditByTrace = (course, step, program) => {
+    const plan = planEdit(course, step, program);
+    return judgeEdit(
+        plan,
+        plan.runs.map(({ source }) => traceProgram(source)),
+    );
+};
