@@ -1,0 +1,284 @@
+// 先生の返却（EPIC #5514 S3・#5554）を 1300×600 で確かめる。
+//   - 「見ました」「直して、もう一度出してもらう」を選んで返す。返したあとも変えられる。
+//   - 出し直しと重なったら（409 submissionReplaced）「新しい提出があります」。書いたコメントは残り、「もう一度」は外れる。
+//   - 前のコメントが、メンバーの詳細と採点の画面に出る。
+//   - 採点のまとめて返却は、出し直した席を飛ばして残りに返し、その席を知らせる（#5535）。
+//   - アーカイブの確認に「生徒の振り返りからも消えます」と出る。
+// classroom API は page.route で、出し直し・返却の状態を持つ小さなサーバーに差しかえる（dev server だけが前提）。
+//
+//   node verify-classroom-return.mjs
+//   DOCS_SHOTS=1 node verify-classroom-return.mjs     # + docs/classroom/screenshots
+//   BASE=https://preview.smalruby.app/<slug> node verify-classroom-return.mjs
+import { chromium } from 'playwright';
+import { mkdirSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const BASE = process.env.BASE || 'http://localhost:8601';
+const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const SHOT_DIR = process.env.SHOT_DIR || resolve(REPO_ROOT, 'tmp');
+const DOCS_DIR = resolve(REPO_ROOT, 'docs/classroom/screenshots');
+const DOCS_SHOTS = process.env.DOCS_SHOTS === '1';
+const VIEWPORT = { width: 1300, height: 600 };
+mkdirSync(SHOT_DIR, { recursive: true });
+
+const results = [];
+const check = (name, ok, detail = '') => {
+    results.push(ok);
+    console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail ? ` — ${detail}` : ''}`);
+};
+const tid = (id) => `[data-testid="${id}"]`;
+const seatId = (n) => `seat-${String(n).padStart(2, '0')}`;
+
+const classroom = {
+    classroomId: 'c1',
+    className: '技術',
+    assignmentName: 'ねこ迷路ゲーム',
+    joinCode: 'abc234',
+    studentCount: 40,
+    createdAt: '2026-11-01T00:00:00.000Z',
+    expiresAt: '2027-11-01T00:00:00.000Z',
+    coTeacherEmails: [],
+    groupId: 'g1',
+    topic: null,
+    sortDate: '2026-11-01T00:00:00.000Z',
+    hasAssignment: true,
+    status: 'active',
+    role: 'owner',
+};
+const group = {
+    groupId: 'g1',
+    name: '技術',
+    year: 2026,
+    section: '2年1組',
+    studentCount: 40,
+    status: 'active',
+    schemaVersion: 2,
+    topics: [],
+    coTeacherEmails: [],
+};
+
+// --- 出し直しと返却の状態を持つ小さなサーバー（infra/smalruby-classroom と同じ決まり） ---
+const image = (color, label) =>
+    `data:image/svg+xml,${encodeURIComponent(
+        `<svg xmlns="http://www.w3.org/2000/svg" width="480" height="360"><rect width="480" height="360" fill="${color}"/><text x="240" y="195" font-size="48" fill="white" text-anchor="middle">${label}</text></svg>`,
+    )}`;
+const rows = new Map();
+const gone = new Set();
+const patches = [];
+let serial = 0;
+const submit = (seat, color, label) => {
+    const old = rows.get(seat);
+    if (old) gone.add(old.submissionId);
+    serial++;
+    rows.set(seat, {
+        submissionId: `s${seat}-${serial}`,
+        memberId: seatId(seat),
+        status: 'submitted',
+        submittedAt: new Date(Date.now() - 600000 + serial * 1000).toISOString(),
+        projectName: 'ねこ迷路ゲーム',
+        projectUrl: `https://example.invalid/${seat}.sb3`,
+        thumbnailUrl: image(color, label),
+        screenshotUrls: [],
+        teacherComment: null,
+        resubmitRequested: false,
+        previousTeacherComment:
+            (old && ((old.status === 'returned' && old.teacherComment) || old.previousTeacherComment)) || null,
+    });
+};
+[3, 5, 7, 9].forEach((seat) => submit(seat, '#4c97ff', 'めいろ'));
+
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: VIEWPORT });
+page.setDefaultTimeout(15000);
+page.on('pageerror', (e) => check('page error', false, e.message));
+await page.route('**/notifications', (r) => r.fulfill({ json: { notifications: [], unreadCount: 0 } }));
+await page.route('**/classroom-groups', (r) => r.fulfill({ json: { groups: [group] } }));
+await page.route('**/classroom-groups/migrate', (r) => r.fulfill({ json: { migrated: 0 } }));
+await page.route(/\/classrooms(\?.*)?$/, (r) => r.fulfill({ json: { classrooms: [classroom] } }));
+await page.route('**/classrooms/c1', (r) => r.fulfill({ json: classroom }));
+await page.route('**/classrooms/c1/members', (r) =>
+    r.fulfill({
+        json: {
+            members: [3, 5, 7, 9, 11].map((n) => ({
+                memberId: seatId(n),
+                displayName: '',
+                lastActiveAt: new Date().toISOString(),
+            })),
+        },
+    }),
+);
+await page.route('**/classrooms/c1/kick-requests', (r) => r.fulfill({ json: { requests: [] } }));
+await page.route('**/classrooms/c1/assignment', (r) =>
+    r.fulfill({ json: { assignment: { pages: [{ text: '迷路を作ろう' }] }, pages: [], starterUrl: null } }),
+);
+await page.route('**/classrooms/c1/grading', (r) =>
+    r.fulfill({
+        json: {
+            grading: { rubric: null, grades: { 3: { grade: 'A' }, 5: { grade: 'B' } }, confirmedAt: null },
+        },
+    }),
+);
+await page.route('**/classrooms/c1/submissions', (r) => r.fulfill({ json: { submissions: [...rows.values()] } }));
+await page.route('**/classrooms/c1/submissions/*', (r) => {
+    const id = r.request().url().split('/').pop();
+    const body = JSON.parse(r.request().postData() || '{}');
+    patches.push({ id, body });
+    const row = [...rows.values()].find((x) => x.submissionId === id);
+    if (!row) {
+        const json = gone.has(id)
+            ? { error: 'Submission not found', reason: 'submissionReplaced' }
+            : { error: 'Submission not found' };
+        return r.fulfill({ status: gone.has(id) ? 409 : 400, json });
+    }
+    Object.assign(row, body);
+    if (body.status === 'returned') row.resubmitRequested = body.resubmitRequested === true;
+    return r.fulfill({ json: { submissionId: id, ...body } });
+});
+await page.route('https://example.invalid/**', (r) => r.fulfill({ status: 404, body: '' }));
+
+const shoot = async (name, doc) => {
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: resolve(SHOT_DIR, `classroom-return-${name}.png`) });
+    if (DOCS_SHOTS && doc) await page.screenshot({ path: resolve(DOCS_DIR, doc) });
+};
+const idle = () =>
+    page.waitForFunction(
+        (sel) => document.querySelector(sel) && !document.querySelector(`${sel}[disabled]`),
+        tid('classroom-member-detail-return-seen'),
+    );
+// 主ボタン［返却する］の下端と、右の列・ページのスクロール（R6）。
+const measure = async (name) => {
+    const m = await page.evaluate((sel) => {
+        const button = document.querySelector(sel);
+        let pane = button.parentElement;
+        while (pane && !/auto|scroll/.test(getComputedStyle(pane).overflowY)) pane = pane.parentElement;
+        const se = document.scrollingElement;
+        return {
+            bottom: Math.round(button.getBoundingClientRect().bottom),
+            pane: pane ? `${pane.className} ${pane.scrollHeight}/${pane.clientHeight}` : 'none',
+            page: se.scrollHeight <= se.clientHeight,
+            covered: document.querySelector('[data-testid="classroom-member-detail-comment"]').getBoundingClientRect().bottom > button.parentElement.getBoundingClientRect().top + 1,
+        };
+    }, tid('classroom-member-detail-return'));
+    check(`1300×600: ${name} の［返却する］が見える`, m.bottom <= 600 && m.page, JSON.stringify(m));
+};
+const comment = page.locator(tid('classroom-member-detail-comment'));
+const giveBack = page.locator(tid('classroom-member-detail-return'));
+const again = page.locator(tid('classroom-member-detail-return-resubmit'));
+const seen = page.locator(tid('classroom-member-detail-return-seen'));
+const notice = page.locator(tid('classroom-member-detail-new-submission'));
+const openSeat = async (n) => {
+    await page.click(tid(`classroom-member-seat-${String(n).padStart(2, '0')}`));
+    await comment.waitFor();
+};
+
+const openManagement = async () => {
+    await page.goto(`${BASE}/?no_beforeunload=1&locale=ja&devlogin=stub-token`, { waitUntil: 'load', timeout: 60000 });
+    await page.waitForSelector(tid('settings-menu'));
+    await page.waitForTimeout(1500);
+    await page.click(tid('settings-menu'));
+    await page.click(tid('settings-classroom-management'));
+};
+await openManagement();
+await page.click(tid('classroom-class-open-g1'));
+await page.click(tid('classroom-board-tab-classwork'));
+await page.click(tid('classroom-board-row-toggle-c1'));
+await page.click(tid('classroom-board-open-c1'));
+await page.click(tid('classroom-tab-members'));
+
+// --- 選んで返す ---
+await openSeat(7);
+check('はじめは「見ました」', (await seen.isChecked()) && !(await again.isChecked()));
+await measure('返すとき');
+await comment.fill('せりふが速くて読めません。待つ時間を足して、もう一度出してください。');
+await again.check();
+await shoot('choice', '0404-teacher-member-return-choice.png');
+await giveBack.click();
+await page.waitForFunction((s) => document.querySelector(s)?.disabled, tid('classroom-member-detail-return'));
+await page.waitForTimeout(500);
+check('「もう一度」とコメントが届く', rows.get(7).resubmitRequested && rows.get(7).teacherComment.startsWith('せりふ'));
+check('返したあとも選択が見える', await again.isChecked());
+check('変えるまでは押せない', await giveBack.isDisabled(), await giveBack.textContent());
+await seen.check();
+check('選択を変えると押せる', await giveBack.isEnabled(), await giveBack.textContent());
+await giveBack.click();
+await page.waitForTimeout(600);
+check('「見ました」に変わり、コメントはそのまま', !rows.get(7).resubmitRequested && !!rows.get(7).teacherComment);
+
+// --- 出し直し → 前のコメント ---
+submit(7, '#0fbd8c', 'めいろ 2');
+await page.click(tid('classroom-refresh'));
+await page.waitForSelector(tid('classroom-member-detail-previous-comment'));
+check('出し直すと、前のコメントが出て、欄は空', (await comment.inputValue()) === '');
+check('返却していないものとして出る', await giveBack.isEnabled());
+await measure('前のコメントがあるとき');
+await shoot('previous', '0405-teacher-member-previous-comment.png');
+
+// --- 重なり（先生の画面が古いまま返す） ---
+await openSeat(5);
+await comment.fill('ゴールの判定がとても上手です。次は音を鳴らしてみましょう。');
+await again.check();
+submit(5, '#cf63cf', 'めいろ 新しい');
+await giveBack.click();
+await notice.waitFor();
+check('「新しい提出があります」と出て、返せない', await giveBack.isDisabled(), await notice.textContent());
+check('コメントは残る', (await comment.inputValue()).startsWith('ゴール'));
+check('赤いエラーは出ない', (await page.locator(tid('classroom-error')).count()) === 0);
+await measure('重なったとき');
+await shoot('replaced', '0406-teacher-member-new-submission.png');
+await page.click(tid('classroom-member-detail-show-new'));
+await idle();
+check('新しい作品を見ると返せる。コメントは残り「もう一度」は外れる',
+    (await giveBack.isEnabled()) && (await seen.isChecked()) && (await comment.inputValue()).startsWith('ゴール'));
+await shoot('shown-new');
+await measure('新しい作品を見たあと');
+await giveBack.click();
+await page.waitForTimeout(600);
+check('新しい提出に返る', rows.get(5).status === 'returned' && rows.get(5).teacherComment.startsWith('ゴール'));
+
+// --- アーカイブの知らせ ---
+await page.click(tid('classroom-detail-more-menu'));
+await page.click(tid('classroom-delete-classroom'));
+await page.waitForSelector(tid('classroom-delete-confirm'));
+await shoot('archive');
+check('アーカイブの確認に、振り返りからも消えると出る',
+    (await page.locator(tid('classroom-detail-footer')).textContent()).includes('生徒の振り返りからも消えます'));
+await page.click(tid('classroom-delete-cancel'));
+
+// --- 採点のまとめて返却 ---
+await openManagement();
+await page.click(tid('classroom-class-evaluate-g1'));
+await page.click(tid('classroom-gradebook-open-c1'));
+await page.click(tid('classroom-eval-load'));
+await page.waitForSelector(tid('classroom-eval-result'));
+for (const seat of [3, 7, 9]) {
+    await page.click(tid(`classroom-eval-cell-button-${seat}-c1`));
+    await page.fill(tid(`classroom-eval-comment-${seat}-c1`), `席 ${seat} へのコメント`);
+    if (seat === 7) {
+        check('採点の画面にも前のコメントが出る',
+            await page.locator(tid('classroom-eval-detail-previous-comment')).isVisible());
+        await shoot('grading-previous');
+    }
+}
+submit(3, '#ff8c1a', '出し直し');
+await page.click(tid('classroom-eval-return-comments'));
+await page.waitForSelector(tid('classroom-eval-result-note'));
+check('出し直した席を飛ばして、残りに返る',
+    rows.get(3).status === 'submitted' && rows.get(7).teacherComment === '席 7 へのコメント' &&
+        rows.get(9).status === 'returned',
+    await page.locator(tid('classroom-eval-result')).textContent());
+await page.click(tid('classroom-eval-cell-button-3-c1'));
+check('返せなかった席の下書きは残る',
+    (await page.inputValue(tid('classroom-eval-comment-3-c1'))) === '席 3 へのコメント');
+await shoot('grading-replaced', '0407-teacher-grading-return-replaced.png');
+await page.click(tid('classroom-eval-load'));
+await page.waitForFunction((s) => !document.querySelector(s), tid('classroom-eval-result-note'));
+await page.waitForSelector(tid('classroom-eval-result'));
+await page.click(tid('classroom-eval-return-comments'));
+await page.waitForTimeout(1200);
+check('読み込み直すと、残した下書きを新しい提出に返せる', rows.get(3).teacherComment === '席 3 へのコメント');
+
+await browser.close();
+console.log(`\n${results.filter(Boolean).length}/${results.length} checks passed`);
+process.exit(results.every(Boolean) ? 0 : 1);

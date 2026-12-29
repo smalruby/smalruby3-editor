@@ -28,6 +28,11 @@ export const detailMessages = defineMessages({
         description: 'Grading screen: label of the reason field of the chosen seat (the student does not see it)',
         id: 'gui.classroom.evaluation.fieldReason',
     },
+    previousComment: {
+        defaultMessage: 'Earlier comment (before submitting again)',
+        description: "Teacher screens: label of the comment returned on the student's earlier submission (#5554)",
+        id: 'gui.classroom.teacherDetail.previousComment',
+    },
     fieldComment: {
         defaultMessage: 'Comment to the student',
         description: 'Grading screen: label of the comment field of the chosen seat (returned to the student)',
@@ -270,6 +275,14 @@ const TeacherEvaluationDetail = ({
                 value={cell.reason || ''}
                 onChange={handleReasonChange}
             />
+            {cell.previousTeacherComment && (
+                <div className={styles.previousTeacherComment} data-testid="classroom-eval-detail-previous-comment">
+                    <b className={styles.previousTeacherCommentLabel}>
+                        {intl.formatMessage(detailMessages.previousComment)}
+                    </b>
+                    {cell.previousTeacherComment}
+                </div>
+            )}
             <label className={styles.evalDetailLabel} htmlFor={commentId}>
                 {intl.formatMessage(detailMessages.fieldComment)}
             </label>

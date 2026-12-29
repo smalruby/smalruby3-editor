@@ -4,7 +4,7 @@
 - **次の画面**: [課題の説明](teacher-assignment-description.md)・[レッスンの進み具合](teacher-lesson-progress.md)・[映す画面](teacher-projection.md)・[Google Classroom に配信](teacher-post-assignment.md)
 - **部品**: `teacher-class-detail.jsx`・`teacher-member-detail.jsx`（`packages/scratch-gui/src/components/classroom-modal/`）
 - **画像の撮り直し**: `DOCS_SHOTS=1 node tools/playwright-verify/verify-classroom-assignment-detail.mjs`・`verify-classroom-status-icons.mjs`（0205・0206）・
-  `verify-classroom-undoable-actions.mjs`（0208・0223・0258）・`verify-classroom-board-expiry.mjs`（0281）。0262 は、撮るスクリプトが無い
+  `verify-classroom-undoable-actions.mjs`（0208・0223・0258）・`verify-classroom-return.mjs`（0404〜0406）・`verify-classroom-board-expiry.mjs`（0281）。0262 は、撮るスクリプトが無い
 
 1 つの課題（1 授業）の参加状況と提出を管理する画面。クラス名と課題名はヘッダーの「クラス管理 › {クラス名} › {課題名}」に出す（本文の上にクラス名の見出しは置かない）。本文のいちばん上は「✕ ＋ 課題名」の行（✕・課題名の欄・参加コード）で、✕ で［授業］へ戻る（[画面の組み立て](common-teacher.md#画面の組み立て)）。
 
@@ -82,7 +82,7 @@
 | 凡例 | 状態アイコン + ラベル | `classroom-status-legend` | — |
 | 座席グリッド | — | `classroom-members-grid` | 座席（最大 40）は一覧なので、この枠の中だけスクロールする（ページはスクロールしない・R6） |
 | 全作品ダウンロード | 「全作品ダウンロード」 | `classroom-download-all` | ⋮ メニューの中 |
-| 課題アーカイブ | 「課題をアーカイブ」 | `classroom-delete-classroom` | ⋮ メニューの中。押すと確認（淡いオレンジの枠と主ボタン（青）の［アーカイブ］。戻せる操作なので赤にしない・R4）。soft-delete（復元可能） |
+| 課題アーカイブ | 「課題をアーカイブ」 | `classroom-delete-classroom` | ⋮ メニューの中。押すと確認（淡いオレンジの枠と主ボタン（青）の［アーカイブ］。戻せる操作なので赤にしない・R4。「課題ボードから見えなくなり、生徒の振り返りからも消えますが、…いつでも元に戻せます」と知らせる）。soft-delete（復元可能） |
 
 座席番号が格子状に並び（1行 10列）、各セルは**出席番号 + 状態アイコン**（[状態アイコン](common.md#状態アイコン)）と背景色で状態を表します。色だけに頼らず、アイコンの形と `title` / `aria-label` でも区別できます。出席番号・アイコン・退室依頼バッジはセルの大きさに合わせて拡大縮小します（CSS の container query 単位 `cqi`。狭い画面でも読めるよう下限、広い画面で大きくなりすぎないよう上限を `clamp()` で設定）。
 
@@ -142,7 +142,25 @@ query 単位 `cqw`）から、高さは枠（`classroom-members-grid`）の高�
 | 「スモウルビーで開く」 | — | 副ボタン（白地に青い文字）、左寄せ |
 | コメント入力 | 欄の上にラベル「生徒へのコメント（返却で届きます）」（R1）。プレースホルダーは無し | — |
 | 他の生徒に見せない | チェックボックス「他の生徒に見せない」 | 提出があるときだけ。ON にするとその提出を他者参照から外す（不適切な内容など）。切り替えるとすぐ保存し、再提出しても引き継ぐ |
-| 返却ボタン | 「返却する」（返却済みは「返却済み」で押せない） | **この列の主ボタン**（青・全幅・R2）。退室させるは見出しの ⋮ の中 |
+| 前のコメント | 「前のコメント（出し直す前）」+ コメント | 出し直された提出で、前の提出に返したコメントがあるときだけ。コメントの欄とは分けて出す（読むだけ）。新しく返却しても残る。いちばん新しい 1 つだけ |
+| 返却の選択 | 「見ました　出し直さなくてよい」/「直して、もう一度出してもらう　生徒の振り返りに「もう一度出そう」と出ます」 | はじめは「見ました」。［返却する］と一緒に右の列の下に留め、列をスクロールしてもいつも見える（R6） |
+| 返却ボタン | 「返却する」（返却したままなら「返却済み」で押せない。コメントか選択を変えると「返却する」に戻り、返し直せる） | **この列の主ボタン**（青・全幅・R2）。退室させるは見出しの ⋮ の中 |
+| 新しい提出の知らせ | 「新しい提出があります。書いたコメントは残っています。新しい作品を見てから返してください。」［新しい作品を見る］ | [返却と出し直しが重なったとき](#返却と出し直しが重なったとき) |
+
+![メンバー詳細 — 「直して、もう一度出してもらう」を選んだところ](../screenshots/0404-teacher-member-return-choice.png)
+
+![メンバー詳細 — 出し直された提出の「前のコメント」](../screenshots/0405-teacher-member-previous-comment.png)
+
+### 返却と出し直しが重なったとき
+
+先生の画面が前の提出のまま、生徒が出し直すことがある（一覧は 30 秒ごとに読み直す）。書いたコメントは、どの場合も消えない。
+
+| 起きること | 画面 |
+|---|---|
+| 前の提出に［返却する］を押した（「他の生徒に見せない」を切りかえたときも同じ） | 返却されず、「新しい提出があります」の知らせと［新しい作品を見る］が出る。選択は隠れ、［返却する］は押せない |
+| ［新しい作品を見る］を押した・更新した・自動で読み直された | 新しい作品に替わる。コメントは残り、選択は「見ました」に戻る（「もう一度」は前の作品への選択なので外す）。知らせは、コメントを書き足すか選び直すまで残る。何も書いていない席には出さない |
+
+![メンバー詳細 — 返却と出し直しが重なったとき](../screenshots/0406-teacher-member-new-submission.png)
 
 ![メンバー詳細の「他の生徒に見せない」](../screenshots/0223-teacher-member-detail-hide-from-peers.png)
 
@@ -171,6 +189,11 @@ query 単位 `cqw`）から、高さは枠（`classroom-members-grid`）の高�
 | `classroom-member-detail-next` | button | 次の画像 |
 | `classroom-member-detail-open` | button | スモウルビーで開く（副ボタン）。作品を開くとクラス管理を閉じる（隠して残す）。返却していないコメントは消えないので確かめない。エディタに保存していない変更があれば `classroom-teacher-open-work-confirm-box` を先に出す |
 | `classroom-member-detail-return` | button | 返却（選んだ席の詳細の主ボタン） |
+| `classroom-member-detail-return-seen` | input[type=radio] | 「見ました」（はじめに選ばれている） |
+| `classroom-member-detail-return-resubmit` | input[type=radio] | 「直して、もう一度出してもらう」 |
+| `classroom-member-detail-previous-comment` | div | 「前のコメント（出し直す前）」（あるときだけ） |
+| `classroom-member-detail-new-submission` | div | 「新しい提出があります。」の知らせ（`role="status"`） |
+| `classroom-member-detail-show-new` | button | ［新しい作品を見る］（前の提出を表示しているときだけ） |
 | `classroom-member-detail-comment-label` | label | コメント欄の上のラベル「生徒へのコメント（返却で届きます）」 |
 | `classroom-member-detail-comment` | textarea | コメント入力。下書きは課題と席ごとにクラス管理（container）が持ち、作品を開いても・席を移っても残る |
 | `classroom-member-detail-hide-from-peers` | input (checkbox) | 他の生徒に見せない（提出があるときだけ・切り替えで即保存・Issue #1208） |

@@ -65,6 +65,8 @@ export const enrichMembers = (membersData, submissionsData) => {
                   screenshotLabels: sub.screenshotLabels || null,
                   hiddenFromPeers: sub.hiddenFromPeers === true,
                   teacherComment: sub.teacherComment || '',
+                  resubmitRequested: sub.resubmitRequested === true,
+                  previousTeacherComment: sub.previousTeacherComment || null,
               }
             : m;
     });
@@ -83,6 +85,8 @@ export const enrichMembers = (membersData, submissionsData) => {
                 screenshotLabels: sub.screenshotLabels || null,
                 hiddenFromPeers: sub.hiddenFromPeers === true,
                 teacherComment: sub.teacherComment || '',
+                resubmitRequested: sub.resubmitRequested === true,
+                previousTeacherComment: sub.previousTeacherComment || null,
                 left: true,
             });
         }
