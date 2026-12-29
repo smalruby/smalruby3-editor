@@ -881,6 +881,40 @@ describe('LessonHint', () => {
             expect(balloon.getAttribute('style')).toBe(dragged);
         });
 
+        test('a balloon dragged while the practice board is folded does not hide the board when it opens (#5616)', () => {
+            const right = window.innerWidth - 8 - 372;
+            const { getByTestId } = renderHint({ scratchBlocks: wideBlocks(1000), blocksXml: BLOCKS_XML });
+            const balloon = getByTestId('lesson-hint');
+            balloon.getBoundingClientRect = () => {
+                const left = parseFloat(balloon.style.left) || 0;
+                const top = parseFloat(balloon.style.top) || 0;
+                const width = parseFloat(balloon.style.getPropertyValue('--hint-max-width')) || 352;
+                return { left, top, right: left + width, bottom: top + 300, width, height: 300 };
+            };
+            const resize = () => fireEvent(window, new Event('resize'));
+            resize();
+            const edge = () => {
+                const { left, right: r } = balloon.getBoundingClientRect();
+                return { left, right: r };
+            };
+            const start = edge();
+            expect(start.right - start.left).toBe(500);
+            drag(
+                getByTestId('lesson-hint-drag-handle'),
+                { x: start.left + 10, y: 500 },
+                { x: start.left + 6, y: 440 },
+            );
+            const wide = edge();
+            const board = addTarget('x', { left: right - 222, top: 0, right, bottom: window.innerHeight });
+            board.setAttribute('data-testid', 'studuino-practice-board');
+            resize();
+            // 狭くなった分は左をあけ、右の端を保つ（かかるのは、左へ動かした 4px だけ。左の端を保つと 100px をこえる）
+            expect(edge()).toEqual({ left: right - 4, right: wide.right });
+            board.remove();
+            resize();
+            expect(edge()).toEqual(wide);
+        });
+
         test('narrow the balloon again when a lower window brings it up to the practice board (#5564)', () => {
             const innerHeight = window.innerHeight;
             // ふつうの幅（352px）はかからず、500px は横に重なるパネル。はじめは吹き出し（高さ 300px）の上にある
