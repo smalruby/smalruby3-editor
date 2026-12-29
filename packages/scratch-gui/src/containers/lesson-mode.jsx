@@ -97,6 +97,7 @@ const replaceMessages = defineMessages({
 });
 
 const LessonMode = ({
+    answerText = '',
     assignmentLesson = null,
     completedHidden = false,
     current,
@@ -492,7 +493,8 @@ const LessonMode = ({
         hintAvailable: Boolean(hint && hint.count > 0),
         hintVisible: Boolean(hint && hint.visible),
         blocked: Boolean(toastVisible),
-        resetKey: hint ? `${currentId}|${hint.index}|${hint.minimized ? 'small' : ''}` : '',
+        // 答えを書く問題では、書くことが操作（VM は変わらない）なので、書くたびに数え直す
+        resetKey: hint ? `${currentId}|${hint.index}|${hint.minimized ? 'small' : ''}|${answerText}` : '',
     });
 
     // タップで全文を開くときは、吹き出しと「できた！」に重ねない。クイズのある「できた！」は閉じずに
@@ -598,6 +600,8 @@ const LessonMode = ({
 };
 
 LessonMode.propTypes = {
+    // 答えを書く問題で、いま書いてある答え（変わったことを知るためだけに使う）
+    answerText: PropTypes.string,
     // 参加している課題のレッスンの設定（assignment-progress.js）。無ければ null
     assignmentLesson: PropTypes.shape({
         challengeIds: PropTypes.arrayOf(PropTypes.string).isRequired,
@@ -687,7 +691,9 @@ const seatOf = (classroom) => {
 
 const mapStateToProps = (state) => {
     const { loadingState } = state.scratchGui.projectState;
+    const written = (state.scratchGui.answerProblem || {})[state.scratchGui.lessonMode.challengeId];
     return {
+        answerText: written ? JSON.stringify(written.values) : '',
         assignmentLesson: selectStudentLesson(state),
         current: getCurrentChallenge(state),
         dnclMode: state.scratchGui.dnclMode.dnclMode,

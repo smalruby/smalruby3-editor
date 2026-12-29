@@ -1290,6 +1290,15 @@ describe('LessonMode container: a review outside the assignment (#2300)', () => 
     });
 
     // 答えを書く問題（#5620）: エディタの上に画面を重ねるので、画面の部分の名前の札とヒントのボタンは出さない
+    test('an answer problem to write a program has the hint button (#5621)', () => {
+        const { getByTestId } = renderLessonMode({
+            ...baseProps(),
+            current: findChallenge('trace-table-l1-edit'),
+            hint: { visible: false, index: 0, count: 3 },
+        });
+        expect(getByTestId('lesson-task-bar-hint')).toBeInTheDocument();
+    });
+
     test('an answer problem has no guide and no hint button in the task bar', () => {
         const { getByTestId, queryByTestId } = renderLessonMode({
             ...baseProps(),

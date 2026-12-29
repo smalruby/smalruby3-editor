@@ -1,7 +1,7 @@
 // 答えを書く問題の画面（docs/lessons/README.md の「答えを書く問題」）を、レッスンの並びどおりに最後まで解いて確かめる。
 //   node on-preview.mjs --pr <PR> verify-lesson-answer.mjs            # 1024x600 と 1366x650
 //   SIZE=1024x600 MODE=keyboard node on-preview.mjs --pr <PR> verify-lesson-answer.mjs
-// MODE: mouse（まちがえてから正解する）/ keyboard（Tab と Enter だけ。マウスを使わない）。既定は大きさごとに両方。
+// MODE: mouse（まちがえてから正解する）/ keyboard（キーだけ。マウスを使わない）。既定は大きさごとに両方。4 通りを並べて流す。
 // 画像は SHOT_DIR（既定は tmp/lesson-answer）。DOCS_SHOTS=1 で docs/lessons/screenshots も撮り直す。
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -17,25 +17,68 @@ const SIZES = (process.env.SIZE || '1024x600,1366x650').split(',');
 const MODES = (process.env.MODE || 'mouse,keyboard').split(',');
 mkdirSync(SHOT_DIR, { recursive: true });
 
-// 欄の順の答え（正しさは単体テストが本物の VM と比べている）
+// 答え（正しさは単体テストが本物の VM と比べている）。配列は表と回数の欄の順、`picks` は空欄で選ぶものと 1 つちがう選び方、
+// `edit` は書きかえ: `line` 行目の、`from` を `to` に替える・`add` を下に足す・字下げする（`indent`）
 const COURSES = [
     {
         start: 'trace-table/trace-table-l1/trace-table-l1-table',
         challenges: [
             ['trace-table-l1-table', [30, 60, 100, 150]],
             ['trace-table-l1-count', [5, 1]],
+            ['trace-table-l1-edit', { edit: [{ line: 4, indent: true }], goal: 5 }],
             ['trace-table-l2-table', [600, 800, 1000, 1100, 1200]],
             ['trace-table-l2-count', [2, 4]],
+            ['trace-table-l2-blank', { picks: { ア: 'ryoukin > 1000', イ: '1000' }, wrong: ['ア', 'i > 1000'] }],
+            [
+                'trace-table-l2-edit',
+                {
+                    edit: [
+                        { line: 3, text: '    もし i <= 2 ならば:' },
+                        { line: 4, text: '        ryoukin = ryoukin + 300' },
+                        { line: 5, text: '    そうでなくもし i <= 4 ならば:' },
+                        { line: 6, text: '        ryoukin = ryoukin + 200' },
+                    ],
+                    goal: 1,
+                },
+            ],
             ['trace-table-l3-table', [24, 31, 43, 55, 62, 74]],
             ['trace-table-l3-count', [2, 8]],
+            ['trace-table-l3-edit', { edit: [{ line: 8, add: 'kaisu = kaisu + 1' }], goal: 2 }],
         ],
     },
     {
         start: 'array-index/array-index-l1/array-index-l1-table',
         challenges: [
             ['array-index-l1-table', [25, 2, 27, 26, 2, 27, 28, 5, 28]],
+            [
+                'array-index-l1-blank',
+                {
+                    picks: { ア: 'Kion[ichiban]', イ: 'i', ウ: 'Kion[ichiban]' },
+                    wrong: ['ア', 'Kion[i - 1]'],
+                },
+            ],
+            [
+                'array-index-l1-edit',
+                { edit: [{ line: 4, text: '    もし Kion[i] >= Kion[ichiban] ならば:' }], goal: 1 },
+            ],
             ['array-index-l2-table', [4, 5, -1, 1, 8, 4, 4, 2, 6, 8, -2, 2]],
+            [
+                'array-index-l2-blank',
+                {
+                    picks: { ア: 'Hosu[i - 1]', イ: 'Hosu[i] - Hosu[i - 1]', ウ: 'i' },
+                    wrong: ['ア', 'Hosu[1]'],
+                },
+            ],
+            [
+                'array-index-l2-edit',
+                { edit: [{ line: 3, text: 'i を 2 から 5 まで 1 ずつ増やしながら繰り返す:' }], goal: 1 },
+            ],
             ['array-index-l3-table', [4, 0, 1, 0, 1, 4, 0, 2, 1, 2, 2, 0, 3, 1, 2]],
+            [
+                'array-index-l3-blank',
+                { picks: { ア: 's', イ: 'Kazu[ichiban]', ウ: 'Namae[ichiban]' }, wrong: ['イ', 'Kazu[s - 1]'] },
+            ],
+            ['array-index-l3-edit', { edit: [{ line: 5, add: 'uriage = uriage + Nedan[s]' }], goal: 1 }],
         ],
     },
 ];
@@ -45,6 +88,11 @@ const DOCS = {
     'trace-table-l1-table-right': '1203-answer-table-right-1366x650.png',
     'trace-table-l2-count': '1204-answer-count-1366x650.png',
     'array-index-l3-table': '1205-answer-table-wide-1024x600.png',
+    'array-index-l1-blank-wrong': '1206-answer-blank-wrong-1366x650.png',
+    'trace-table-l1-edit': '1207-answer-edit-1366x650.png',
+    'trace-table-l1-edit-wrong': '1208-answer-edit-wrong-1366x650.png',
+    'trace-table-l3-edit-reveal': '1209-answer-edit-reveal-1366x650.png',
+    'trace-table-l2-edit-hint': '1210-answer-edit-hint-1366x650.png',
 };
 
 const problems = [];
@@ -81,34 +129,24 @@ const run = async (size, mode, course) => {
         throw new Error(`${selector} に Tab で行けない`);
     };
 
-    for (const [challengeId, answers] of course.challenges) {
-        const firstField = `${id('panel')} input`;
-        await page.waitForFunction(
-            // 前のチャレンジの画面から入れかわるのを待つ（書いた答えも結果も無く、欄の数が合う）
-            ([s, count]) => {
-                const inputs = [...document.querySelectorAll(s)];
-                const isNew = !document.querySelector('[data-testid="lesson-answer-message"]');
-                return isNew && inputs.length === count && inputs.every((input) => input.value === '');
-            },
-            [firstField, answers.length],
-            { timeout: 60000 },
-        );
-        await page.waitForTimeout(300);
-        const fit = await page.evaluate(() => {
-            const over = (el) => [el.scrollWidth - el.clientWidth, el.scrollHeight - el.clientHeight];
-            const at = (name) => over(document.querySelector(`[data-testid="lesson-answer-${name}"]`));
-            return {
-                page: document.documentElement.scrollWidth - window.innerWidth,
-                panel: at('panel'),
-                program: at('program'),
-                table: over(document.querySelector('[data-testid="lesson-answer-table"]').parentElement),
-            };
-        });
-        const over = [fit.page, ...fit.panel, ...fit.program, fit.table[0]];
-        check(`${challengeId} 送らずに全部見える`, Math.max(...over) <= 0, JSON.stringify(fit));
-        check(`${challengeId} 答える前は動かせない`, (await page.getAttribute(id('run'), 'aria-disabled')) === 'true');
-        await shot(challengeId);
+    const press = async (selector) => {
+        if (mode === 'mouse') {
+            await page.click(selector);
+            return;
+        }
+        await tabTo(selector);
+        await page.keyboard.press('Enter');
+    };
+    const message = async () => {
+        await page.waitForSelector(id('message'));
+        await page.waitForTimeout(200);
+        return page.textContent(id('message'));
+    };
+    const value = (selector) => page.$eval(selector, (el) => el.value);
 
+    // 表・回数
+    const solveFields = async (challengeId, answers) => {
+        const firstField = `${id('panel')} input`;
         if (mode === 'keyboard') {
             await tabTo(firstField);
             for (const answer of answers) {
@@ -116,31 +154,153 @@ const run = async (size, mode, course) => {
                 await page.keyboard.press('Enter');
             }
             await page.keyboard.press('Space');
-        } else {
-            const fields = page.locator(firstField);
-            await page.click(id('check'));
-            check(`${challengeId} 空を知らせる`, (await page.textContent(id('message'))).includes('空いています'));
-            for (let i = 0; i < answers.length; i++) await fields.nth(i).fill('99');
-            await page.click(id('check'));
-            await page.waitForTimeout(200);
-            check(`${challengeId} まちがいのあと［答えを見て、まねる］が見える`, await isShown(id('reveal')));
-            check(`${challengeId} まちがいの印`, (await page.locator(`${firstField}[aria-invalid="true"]`).count()) >= 1);
-            await shot(`${challengeId}-wrong`);
-            for (let i = 0; i < answers.length; i++) await fields.nth(i).fill(String(answers[i]));
-            await page.click(id('run'));
-            await page.click(id('check'));
+            return;
         }
-        await page.waitForSelector(id('next'));
+        const fields = page.locator(firstField);
+        await page.click(id('check'));
+        check(`${challengeId} 空を知らせる`, (await message()).includes('空いています'));
+        for (let i = 0; i < answers.length; i++) await fields.nth(i).fill('99');
+        await page.click(id('check'));
+        await page.waitForTimeout(200);
+        check(`${challengeId} まちがいのあと［答えを見て、まねる］が見える`, await isShown(id('reveal')));
+        check(`${challengeId} まちがいの印`, (await page.locator(`${firstField}[aria-invalid="true"]`).count()) >= 1);
+        await shot(`${challengeId}-wrong`);
+        for (let i = 0; i < answers.length; i++) await fields.nth(i).fill(String(answers[i]));
+        await page.click(id('run'));
+        await page.click(id('check'));
+    };
+
+    // 空欄。キーボードでは、選択肢の番号だけ ↓ を押す
+    const solveBlanks = async (challengeId, { picks, wrong }) => {
+        const pick = async (name, option) => {
+            const select = page.locator(id(`blank-${name}`)).first();
+            if (mode === 'mouse') {
+                await select.selectOption(option);
+                return;
+            }
+            await tabTo(id(`blank-${name}`));
+            const index = await select.evaluate((el, o) => [...el.options].findIndex((x) => x.value === o), option);
+            for (let i = 0; i < index; i++) await page.keyboard.press('ArrowDown');
+            check(`${challengeId} キーで ${name} を選ぶ`, (await select.inputValue()) === option);
+        };
+        if (mode === 'mouse') {
+            await page.click(id('check'));
+            check(`${challengeId} 空を知らせる`, (await message()).includes('選ばれていません'));
+            for (const [name, option] of Object.entries({ ...picks, [wrong[0]]: wrong[1] })) await pick(name, option);
+            await page.click(id('check'));
+            check(`${challengeId} ちがう数`, (await message()).includes('1 か所ちがいます'));
+            check(`${challengeId} 比べに「ちがう」`, (await page.textContent(id('compare'))).includes('ちがう'));
+            check(`${challengeId} まちがいのあと［答えを見て、まねる］が見える`, await isShown(id('reveal')));
+            await shot(`${challengeId}-wrong`);
+            await pick(wrong[0], picks[wrong[0]]);
+            check(`${challengeId} 選び直すと結果が消える`, (await page.locator(id('message')).count()) === 0);
+            await page.click(id('run'));
+            return;
+        }
+        for (const [name, option] of Object.entries(picks)) await pick(name, option);
+        await press(id('check'));
+    };
+
+    // 書きかえ。どちらのやり方でも、プログラムはキーで書く
+    const solveEdit = async (challengeId, { edit, goal }) => {
+        const editor = id('editor');
+        const count = await page.locator(`${id('compare')} tbody tr`).count();
+        check(`${challengeId} めざす表示が初めから見える`, count === goal, String(count));
+        if (mode === 'mouse') {
+            await page.click(id('check'));
+            check(`${challengeId} はじめは正解ではない`, !(await message()).includes('正解です'));
+            check(`${challengeId} 1 行ずつ見る`, (await page.locator(id('follow')).count()) === 1);
+            check(`${challengeId} まちがいのあと［答えを見て、まねる］が見える`, await isShown(id('reveal')));
+            await shot(`${challengeId}-wrong`);
+            await page.click('[data-testid="lesson-task-bar-hint"]');
+            await page.waitForSelector('[data-testid="lesson-hint"]');
+            const title = await page.textContent('[data-testid="lesson-hint-title"]');
+            check(`${challengeId} ヒント 1`, title.includes('左のプログラムを書きかえる問題です'));
+            await page.waitForTimeout(400);
+            await shot(`${challengeId}-hint`);
+            await page.click('[data-testid="lesson-hint-next"]');
+            await page.click('[data-testid="lesson-hint-next"]');
+            await page.click('[data-testid="lesson-hint-finish"]');
+            await page.click(id('reveal'));
+            await page.waitForTimeout(200);
+            check(`${challengeId} 変わる行の印`, (await page.locator('[data-changed="true"]').count()) >= 1);
+            await shot(`${challengeId}-reveal`);
+        }
+        await tabTo(editor);
+        for (const { add, indent, line, text } of edit) {
+            await page.keyboard.press('Control+Home');
+            for (let i = 1; i < line; i++) await page.keyboard.press('ArrowDown');
+            if (indent) await page.keyboard.press('Tab');
+            if (text) {
+                await page.keyboard.press('Shift+End');
+                await page.keyboard.insertText(text);
+            }
+            if (add) {
+                await page.keyboard.press('End');
+                await page.keyboard.press('Enter');
+                await page.keyboard.insertText(add);
+            }
+        }
+        check(`${challengeId} 書きかえると結果が消える`, (await page.locator(id('message')).count()) === 0);
+        // 元に戻す・やり直す
+        const written = await value(editor);
+        await page.keyboard.press('Control+z');
+        check(`${challengeId} 元に戻せる`, (await value(editor)) !== written);
+        await page.keyboard.press('Control+Shift+z');
+        check(`${challengeId} やり直せる`, (await value(editor)) === written, await value(editor));
+        // Esc のあと Tab で外へ出る
+        await page.keyboard.press('Escape');
+        await page.keyboard.press('Tab');
+        const isOut = await page.evaluate((s) => !document.activeElement.matches(s), editor);
+        check(`${challengeId} Esc のあと Tab で外へ出る`, isOut && (await value(editor)) === written);
+        await press(id(mode === 'mouse' ? 'run' : 'check'));
+    };
+
+    for (const [challengeId, answers] of course.challenges) {
+        const isEdit = Boolean(answers.edit);
+        await page.waitForFunction(
+            // 前のチャレンジの画面から入れかわるのを待つ（その種類の欄があり、書いた答えも結果も無い）
+            ([kind, count]) => {
+                const all = (s) => [...document.querySelectorAll(s)];
+                const inputs = all('[data-testid="lesson-answer-panel"] input');
+                const blanks = all('select[data-field]');
+                const isNew = !document.querySelector('[data-testid="lesson-answer-message"]');
+                if (!isNew || [...inputs, ...blanks].some((field) => field.value !== '')) return false;
+                if (kind === 'edit') return Boolean(document.querySelector('[data-testid="lesson-answer-editor"]'));
+                return kind === 'blank' ? blanks.length > 0 : inputs.length === count;
+            },
+            [isEdit ? 'edit' : answers.picks ? 'blank' : 'fields', answers.length],
+            { timeout: 60000 },
+        );
+        await page.waitForTimeout(300);
+        const fit = await page.evaluate(() => {
+            const over = (el) => (el ? [el.scrollWidth - el.clientWidth, el.scrollHeight - el.clientHeight] : [0, 0]);
+            const at = (name) => over(document.querySelector(`[data-testid="lesson-answer-${name}"]`));
+            const table = document.querySelector('[data-testid="lesson-answer-table"]');
+            return {
+                page: document.documentElement.scrollWidth - window.innerWidth,
+                panel: at('panel'),
+                program: at('program'),
+                editor: at('editor'),
+                table: over(table && table.parentElement),
+            };
+        });
+        const over = [fit.page, ...fit.panel, ...fit.program, fit.editor[0], fit.table[0]];
+        check(`${challengeId} 送らずに全部見える`, Math.max(...over) <= 0, JSON.stringify(fit));
+        const locked = (await page.getAttribute(id('run'), 'aria-disabled')) === 'true';
+        check(`${challengeId} ▶ は${isEdit ? '押せる' : '答える前は押せない'}`, locked === !isEdit);
+        await shot(challengeId);
+
+        if (isEdit) await solveEdit(challengeId, answers);
+        else if (answers.picks) await solveBlanks(challengeId, answers);
+        else await solveFields(challengeId, answers);
+
+        await page.waitForSelector(id('next'), { timeout: 15000 });
         await page.waitForTimeout(200);
         check(`${challengeId} 正解`, (await page.textContent(id('message'))).includes('正解です'));
         check(`${challengeId} ［次へ］が見える`, await isShown(id('next')));
         await shot(`${challengeId}-right`);
-        if (mode === 'keyboard') {
-            await tabTo(id('next'));
-            await page.keyboard.press('Enter');
-        } else {
-            await page.click(id('next'));
-        }
+        await press(id('next'));
     }
     await page.waitForSelector('[data-testid="lessons-library"]', { timeout: 10000 });
     await shot(`${course.start.split('/')[0]}-library`);
@@ -155,14 +315,17 @@ const run = async (size, mode, course) => {
     await context.close();
 };
 
-for (const size of SIZES) {
-    for (const mode of MODES) {
-        for (const course of COURSES) {
-            await run(size, mode, course).catch((e) => problems.push(`${size} ${mode} ${course.start}: ${e.message}`));
-            console.log(`${size} ${mode} ${course.start.split('/')[0]}: 済み`);
-        }
+// 画面は 4 枚まで並べる（コンテナ全体で 5 枚まで・.claude/rules/parallel-work.md）
+const PAGES = Number(process.env.PAGES || 4);
+const jobs = SIZES.flatMap((size) => MODES.flatMap((mode) => COURSES.map((course) => [size, mode, course])));
+const work = async () => {
+    for (let job = jobs.shift(); job; job = jobs.shift()) {
+        const [size, mode, course] = job;
+        await run(size, mode, course).catch((e) => problems.push(`${size} ${mode} ${course.start}: ${e.message}`));
+        console.log(`${size} ${mode} ${course.start.split('/')[0]}: 済み`);
     }
-}
+};
+await Promise.all(Array.from({ length: PAGES }, work));
 await browser.close();
 console.log(problems.length === 0 ? 'OK' : `NG\n${problems.join('\n')}`);
 process.exit(problems.length === 0 ? 0 : 1);

@@ -1,4 +1,4 @@
-// 左の列: 書きかえられないプログラムと、「1 行ずつ見る」。行番号は問題文と同じ (01) から。
+// 左の列: プログラム（見るだけ・空欄を選ぶ・書きかえる）と、「1 行ずつ見る」。行番号は問題文と同じ (01) から。
 import classNames from 'classnames';
 import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -13,6 +13,9 @@ import soundsIcon from '../gui/icon--sounds.svg';
 import iconPlay from '../ruby-toolbar/icon--play.svg';
 import { answerMessage, lineLabel } from './answer-messages';
 import styles from './lesson-answer.css';
+import { ValueButton } from './line-number.jsx';
+import ProgramEditor, { applyEdit } from './program-editor.jsx';
+import ProgramLines from './program-lines.jsx';
 
 // エディタのタブの絵（押せない）。日本語タブのプログラムだと分かるように見せるだけで、文言はエディタのものを使う
 const TABS = [
@@ -22,22 +25,6 @@ const TABS = [
     { id: 'gui.smalruby3.gui.rubyTab', defaultMessage: 'Ruby', icon: rubyIcon },
     { id: 'gui.smalruby3.gui.japaneseTab', defaultMessage: 'Japanese', icon: japaneseIcon, isCurrent: true },
 ];
-
-// 押すと onPress(value) を呼ぶボタン（並べて描くときに使う）
-const ValueButton = ({ children, onPress, value, ...props }) => {
-    const handleClick = useCallback(() => onPress(value), [onPress, value]);
-    return (
-        <button type="button" {...props} onClick={handleClick}>
-            {children}
-        </button>
-    );
-};
-
-ValueButton.propTypes = {
-    children: PropTypes.node.isRequired,
-    onPress: PropTypes.func.isRequired,
-    value: PropTypes.number.isRequired,
-};
 
 const FollowPanel = ({ missingLine = null, onMove, position, trace }) => {
     const intl = useIntl();
@@ -99,21 +86,29 @@ FollowPanel.propTypes = {
     trace: PropTypes.shape({ out: PropTypes.array.isRequired, steps: PropTypes.array.isRequired }).isRequired,
 };
 
+const EDITOR_HELP_ID = 'lesson-answer-editor-help';
+
 const ProgramView = ({
+    blanks = null,
     canRun,
+    firstProgram = null,
+    follow = null,
     markedLine = null,
+    onBlank = null,
     onMove,
     onRun,
-    position = null,
+    onWrite = null,
     program,
     promises = [],
-    trace,
+    runLocked = 'runLocked',
+    values = {},
 }) => {
     const intl = useIntl();
     const t = (key, params) => intl.formatMessage(answerMessage(key), params);
+    const { position, trace } = follow || { position: null, trace: null };
     const [missingLine, setMissingLine] = useState(null);
     useEffect(() => setMissingLine(null), [position]);
-    const currentLine = position === null ? null : trace.steps[position].line;
+    const currentLine = trace ? trace.steps[position].line : null;
     const currentRef = useRef(null);
     useEffect(() => {
         const element = currentRef.current;
@@ -134,8 +129,19 @@ const ProgramView = ({
         },
         [onMove, position, trace],
     );
+    const fieldRef = useRef(null);
+    const handleReset = useCallback(() => {
+        applyEdit(fieldRef.current, {
+            from: 0,
+            to: fieldRef.current.value.length,
+            insert: firstProgram,
+            start: 0,
+            end: 0,
+        });
+    }, [firstProgram]);
+    const shared = { currentLine, currentRef, onLine: trace ? goToLine : null, program };
     return (
-        <section aria-label={t('program')} className={styles.program}>
+        <section aria-label={t('program')} className={styles.program} data-testid="lesson-answer-program-area">
             <div aria-hidden="true" className={styles.tabs}>
                 {TABS.map(({ icon, isCurrent, ...message }) => (
                     <span className={classNames(styles.tab, { [styles.currentTab]: isCurrent })} key={message.id}>
@@ -152,13 +158,27 @@ const ProgramView = ({
                         aria-label={t('run')}
                         className={styles.runButton}
                         data-testid="lesson-answer-run"
-                        title={t(canRun ? 'run' : 'runLocked')}
+                        title={t(canRun ? 'run' : runLocked)}
                         type="button"
                         onClick={canRun ? onRun : null}
                     >
                         <img alt="" draggable={false} src={iconPlay} />
                     </button>
-                    <span>{t('readOnly')}</span>
+                    {onWrite ? (
+                        <>
+                            <button
+                                className={styles.smallButton}
+                                data-testid="lesson-answer-reset"
+                                type="button"
+                                onClick={handleReset}
+                            >
+                                {t('reset')}
+                            </button>
+                            <span id={EDITOR_HELP_ID}>{t('editorHelp')}</span>
+                        </>
+                    ) : (
+                        <span>{t('readOnly')}</span>
+                    )}
                 </div>
                 <div className={styles.languageBand}>
                     <FormattedMessage
@@ -171,45 +191,27 @@ const ProgramView = ({
                         </span>
                     )}
                 </div>
-                {/* はみ出したときに、キーボードでも送れるように tabIndex を付ける */}
+                {/* はみ出したときに、キーボードでも送れるように tabIndex を付ける（書きかえでは、中の欄に止まれる） */}
                 <div
                     aria-label={t('program')}
                     className={styles.code}
                     data-testid="lesson-answer-program"
                     role="group"
-                    tabIndex={0}
+                    tabIndex={onWrite ? null : 0}
                 >
-                    {program.split('\n').map((text, index) => {
-                        const line = index + 1;
-                        const isCurrent = line === currentLine;
-                        return (
-                            <div
-                                aria-current={isCurrent ? 'step' : null}
-                                className={styles.line}
-                                data-marked={line === markedLine}
-                                data-testid={`lesson-answer-line-${line}`}
-                                key={line}
-                                ref={isCurrent ? currentRef : null}
-                            >
-                                {position === null ? (
-                                    <span className={styles.lineNumber}>{lineLabel(line)}</span>
-                                ) : (
-                                    <ValueButton
-                                        aria-label={t('goToLine', { line: lineLabel(line) })}
-                                        className={styles.lineNumber}
-                                        data-testid={`lesson-answer-line-number-${line}`}
-                                        value={line}
-                                        onPress={goToLine}
-                                    >
-                                        {lineLabel(line)}
-                                    </ValueButton>
-                                )}
-                                <span className={styles.lineText}>{text}</span>
-                            </div>
-                        );
-                    })}
+                    {onWrite ? (
+                        <ProgramEditor {...shared} fieldRef={fieldRef} helpId={EDITOR_HELP_ID} onChange={onWrite} />
+                    ) : (
+                        <ProgramLines
+                            {...shared}
+                            blanks={blanks}
+                            markedLine={markedLine}
+                            values={values}
+                            onBlank={onBlank}
+                        />
+                    )}
                 </div>
-                {position !== null && (
+                {trace && (
                     <FollowPanel missingLine={missingLine} position={position} trace={trace} onMove={handleMove} />
                 )}
             </div>
@@ -218,18 +220,31 @@ const ProgramView = ({
 };
 
 ProgramView.propTypes = {
+    // プログラムの中の空欄の選択肢（記号 → 選択肢）
+    blanks: PropTypes.objectOf(PropTypes.arrayOf(PropTypes.string)),
     // 動かせるか（1 回答えるか、答えを見るまで動かせない）
     canRun: PropTypes.bool.isRequired,
+    // ［はじめに戻す］で入れるプログラム（書きかえられるときだけ）
+    firstProgram: PropTypes.string,
+    // 「1 行ずつ見る」の記録と、見ている時点。null なら出さない
+    follow: PropTypes.shape({
+        position: PropTypes.number.isRequired,
+        trace: PropTypes.shape({ steps: PropTypes.array.isRequired }).isRequired,
+    }),
     // 問題文で指す行（色を付ける）
     markedLine: PropTypes.number,
+    onBlank: PropTypes.func,
     onMove: PropTypes.func.isRequired,
     onRun: PropTypes.func.isRequired,
-    // 「1 行ずつ見る」で見ている時点。null なら出さない
-    position: PropTypes.number,
+    // プログラムを書きかえた。無ければ、書きかえられない
+    onWrite: PropTypes.func,
     program: PropTypes.string.isRequired,
     // 問題の約束（「すべての配列の添字は 1 から始まる。」など）
     promises: PropTypes.arrayOf(PropTypes.string),
-    trace: PropTypes.shape({ steps: PropTypes.array.isRequired }).isRequired,
+    // ▶ を押せない理由（文言のキー）
+    runLocked: PropTypes.string,
+    // 選んだもの（記号 → 選択肢）
+    values: PropTypes.objectOf(PropTypes.string),
 };
 
 export default ProgramView;

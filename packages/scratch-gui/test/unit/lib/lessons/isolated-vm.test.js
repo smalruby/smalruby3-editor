@@ -1,0 +1,41 @@
+// 画面の VM に触らない、別の VM。画面（webpack）と同じく、VM と、拡張機能の登録先（central-dispatch）は src の 1 つのもの。
+import VM from '@smalruby/scratch-vm';
+import dispatch from '@smalruby/scratch-vm/src/dispatch/central-dispatch';
+import { runOnVm } from '../../../../src/lib/lessons/answer-problems/run-program';
+import { createIsolatedVm } from '../../../../src/lib/lessons/isolated-vm';
+
+// jest は、ESM だけの uuid（scratch-vm の依存）を読めない
+jest.mock('../../../../../scratch-vm/node_modules/uuid/dist/index.js', () => ({ v4: () => `id-${Math.random()}` }));
+jest.mock('@smalruby/scratch-vm', () => jest.requireActual('@smalruby/scratch-vm/src/index.js'));
+
+if (typeof performance.mark !== 'function') performance.mark = () => {};
+if (typeof performance.measure !== 'function') performance.measure = () => {};
+
+let page;
+beforeEach(async () => {
+    page = new VM();
+    await page.extensionManager.loadExtensionURL('smalrubyConsole');
+});
+afterEach(() => page.quit());
+
+test('running a program leaves the VM of the page as it was, and its extensions can still be loaded', async () => {
+    const before = { ...dispatch.services };
+    const printed = jest.fn();
+    page.runtime.on('SMALRUBY_CONSOLE_PRINT', printed);
+    expect(await runOnVm('a = 1\n表示する(a)')).toEqual({ out: ['1'], error: null });
+    expect(dispatch.services).toEqual(before);
+    expect(dispatch.services.runtime).toBe(page.runtime);
+    expect(dispatch.services.extensions).toBe(page.extensionManager);
+    expect(printed).not.toHaveBeenCalled();
+    // 画面で足した拡張機能は、画面の VM に入る
+    await page.extensionManager.loadExtensionURL('pen');
+    expect(page.runtime._blockInfo.map(({ id }) => id)).toContain('pen');
+});
+
+test('an extension is never loaded from the isolated VM', async () => {
+    const vm = createIsolatedVm(['smalrubyConsole']);
+    expect(vm.extensionManager.isExtensionLoaded('smalrubyConsole')).toBe(true);
+    await expect(vm.extensionManager.loadExtensionURL('pen')).rejects.toThrow('pen');
+    expect(page.runtime._blockInfo.map(({ id }) => id)).not.toContain('pen');
+    vm.quit();
+});

@@ -32,6 +32,8 @@ export const HINT_TARGETS = Object.freeze({
     // ルビータブのエディタとツールバー（Ruby のコース。行・▶・命令一覧のスイッチは `focus` で指す）
     RUBY_EDITOR: 'ruby-editor',
     RUBY_TOOLBAR: 'ruby-toolbar',
+    // 答えを書く問題の、左のプログラム（components/lesson-answer/）
+    ANSWER_PROGRAM: 'answer-program',
     KEYBOARD: 'keyboard',
 });
 
@@ -109,6 +111,13 @@ const HINT_GROUPS = [
         press: [HINT_TARGETS.RUBY_EDITOR],
         look: HINT_TARGETS.RUBY_EDITOR,
         corner: HINT_CORNERS.RIGHT,
+    },
+    {
+        // 書きかえる: 左のプログラムを書きかえ、右のめざす表示とボタンを見る。左の右下に置いて、どちらも隠さない
+        press: [HINT_TARGETS.ANSWER_PROGRAM],
+        look: HINT_TARGETS.ANSWER_PROGRAM,
+        corner: HINT_CORNERS.CODE_AREA,
+        area: HINT_TARGETS.ANSWER_PROGRAM,
     },
 ];
 
@@ -268,6 +277,10 @@ const TARGET_SPECS = {
         sides: [HINT_SIDES.BOTTOM, HINT_SIDES.INSIDE],
         ring: true,
         avoid: RUBY_COMMAND_LIST_PARTS,
+    },
+    [HINT_TARGETS.ANSWER_PROGRAM]: {
+        selectors: ['[data-testid="lesson-answer-program-area"]'],
+        sides: [HINT_SIDES.INSIDE],
     },
     [HINT_TARGETS.KEYBOARD]: { selectors: [], sides: [] },
 };

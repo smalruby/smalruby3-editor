@@ -76,6 +76,11 @@ describe('LessonHint', () => {
         document.body.innerHTML = '';
     });
 
+    test('shows a text which is not translated (the hints of the answer problems)', () => {
+        const { getByTestId } = renderHint({ title: '「>」を「>=」に書きかえます。' });
+        expect(getByTestId('lesson-hint-title')).toHaveTextContent('「>」を「>=」に書きかえます。');
+    });
+
     test('shows the title, the position and the buttons (in the body via a portal)', () => {
         const { getByTestId } = renderHint();
         const balloon = getByTestId('lesson-hint');

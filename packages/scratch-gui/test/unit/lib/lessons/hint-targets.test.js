@@ -1304,6 +1304,14 @@ describe('hint groups: the place to press decides the place to look at and the p
         });
     });
 
+    test('the program of an answer problem is not hidden by the balloon from its line numbers, nor is the goal', () => {
+        expect(hintGroup(HINT_TARGETS.ANSWER_PROGRAM, document)).toMatchObject({
+            look: HINT_TARGETS.ANSWER_PROGRAM,
+            corner: HINT_CORNERS.CODE_AREA,
+            area: HINT_TARGETS.ANSWER_PROGRAM,
+        });
+    });
+
     test('a page that uses both the sprites and the palette has its own place, in either order', () => {
         [
             [HINT_TARGETS.SPRITE_LIST, HINT_TARGETS.PALETTE],

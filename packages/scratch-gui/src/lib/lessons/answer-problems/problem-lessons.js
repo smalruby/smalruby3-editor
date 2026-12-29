@@ -1,9 +1,6 @@
 // === Smalruby: This file is Smalruby-specific (answer problems: put the problems in the lessons) ===
 // 問題のコース（trace-table.js など）を、レッスン表のコース（courses.js の defineCourse）のレッスンの形にする。
-import { PROBLEM_KINDS } from './problem-kinds';
-
-/** 画面のできている種類。ほかの種類の問題は、できるまでレッスン表に出さない。 */
-export const READY_KINDS = Object.freeze([PROBLEM_KINDS.TABLE, PROBLEM_KINDS.COUNT]);
+import { HINT_TARGETS } from '../hint-targets';
 
 /**
  * レッスンの定義（courses.js の defineLesson に渡す形）を作る。
@@ -17,12 +14,12 @@ export const problemLessons = (problemCourse, message, card) =>
         id: lesson.id,
         // 日本語のプログラムを読む問題なので、下のエディタは日本語タブにする
         allowDnclMode: true,
-        challenges: lesson.steps
-            .filter((step) => READY_KINDS.includes(step.kind))
-            .map((step) => ({
-                id: step.id,
-                task: message(`gui.lessons.challenge.${step.id}.task`),
-                card,
-                answerProblem: { course: problemCourse, step },
-            })),
+        challenges: lesson.steps.map((step) => ({
+            id: step.id,
+            task: message(`gui.lessons.challenge.${step.id}.task`),
+            card,
+            answerProblem: { course: problemCourse, step },
+            // 3 段階のヒント。問題文と同じく、日本語のデータのまま出す
+            steps: (step.hints || []).map((text) => ({ text, target: HINT_TARGETS.ANSWER_PROGRAM })),
+        })),
     }));

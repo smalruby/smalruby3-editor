@@ -140,7 +140,7 @@ LessonHintMinimized.propTypes = {
     nudge: PropTypes.bool,
     onRestore: PropTypes.func.isRequired,
     // いまのページの文言（message descriptor。lib/lessons/hint-text.js の hintStepTitle）
-    title: PropTypes.object,
+    title: PropTypes.oneOfType([PropTypes.object, PropTypes.string]),
 };
 
 export default LessonHintMinimized;

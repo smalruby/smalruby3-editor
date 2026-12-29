@@ -1,19 +1,24 @@
 /* eslint-env jest */
 // 答えを書く問題の画面を、開いているチャレンジ・記録とつなぐコンテナ。
 import '@testing-library/jest-dom';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { EventEmitter } from 'events';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
 import { Provider } from 'react-redux';
 import { combineReducers, createStore } from 'redux';
 import LessonAnswer from '../../../src/containers/lesson-answer.jsx';
+import { findChallenge } from '../../../src/lib/lessons/courses';
+import { hintStepTitle } from '../../../src/lib/lessons/hint-text';
 import { ja } from '../../../src/lib/lessons/lessons.locale';
 import answerProblem from '../../../src/reducers/answer-problem';
 import lessonMode, {
     clearProgress,
     closeLesson,
+    getCurrentHint,
+    nextHint,
     openChallenge,
+    showHint,
     startChallenge,
 } from '../../../src/reducers/lesson-mode';
 
@@ -49,6 +54,10 @@ const id = (name) => screen.queryByTestId(`lesson-answer-${name}`);
 
 beforeEach(() => window.localStorage.clear());
 
+// jsdom には無い（scratch-vm が作品を読みこむときに呼ぶ）
+if (typeof performance.mark !== 'function') performance.mark = () => {};
+if (typeof performance.measure !== 'function') performance.measure = () => {};
+
 test('covers the editor only while an answer problem is open', () => {
     const { store } = setup('trace-table-l1-table');
     expect(id('screen')).toHaveFocus();
@@ -78,13 +87,21 @@ test('seeing the answer records the challenge as done, and next starts the next 
     expect(state().lessonMode.pendingChallengeId).toBe('trace-table-l1-count');
 });
 
-test('the last challenge of a lesson goes to the next lesson, the last of the course to the library', () => {
-    const first = setup('trace-table-l1-count');
-    fireEvent.click(id('reveal'));
+// 書きかえは、答えのプログラムを書いて動かすと「できた」になる
+const solveEdit = async (challengeId) => {
+    const { answer } = findChallenge(challengeId).challenge.answerProblem.step;
+    fireEvent.change(id('editor'), { target: { value: answer } });
+    fireEvent.click(id('check'));
+    await waitFor(() => expect(id('next')).toBeInTheDocument());
+};
+
+test('the last challenge of a lesson goes to the next lesson, the last of the course to the library', async () => {
+    const first = setup('trace-table-l1-edit');
+    await solveEdit('trace-table-l1-edit');
     expect(id('next')).toHaveTextContent('次のレッスン');
     first.unmount();
-    setup('array-index-l3-table');
-    fireEvent.click(id('reveal'));
+    setup('array-index-l3-edit');
+    await solveEdit('array-index-l3-edit');
     expect(id('next')).toHaveTextContent('ほかのチャレンジへ');
 });
 
@@ -120,4 +137,30 @@ test('opening another project ends the lesson, so the project is not hidden unde
     });
     expect(id('screen')).toBeNull();
     expect(state().lessonMode.challengeId).toBeNull();
+});
+
+test('what is written stays while the page is open, after going to another challenge and back', () => {
+    const { store } = setup('trace-table-l1-edit');
+    fireEvent.change(id('editor'), { target: { value: 'a = 1' } });
+    act(() => {
+        store.dispatch(openChallenge('trace-table-l1-table'));
+    });
+    expect(id('editor')).toBeNull();
+    act(() => {
+        store.dispatch(openChallenge('trace-table-l1-edit'));
+    });
+    expect(id('editor')).toHaveValue('a = 1');
+    expect(id('reveal')).toBeInTheDocument();
+});
+
+test('the 3 hints of a program to write are read one by one, and only after they are asked for', () => {
+    const { store } = setup('trace-table-l1-edit');
+    const hint = () => getCurrentHint(store.getState());
+    expect(hint()).toMatchObject({ visible: false, count: 3, index: 0, lastResort: false });
+    store.dispatch(showHint());
+    expect(hint()).toMatchObject({ visible: true });
+    expect(hintStepTitle(hint().step)).toMatch(/^左のプログラムを書きかえる問題です。/);
+    store.dispatch(nextHint());
+    store.dispatch(nextHint());
+    expect(hintStepTitle(hint().step)).toBe('(04) 行目の先頭で Tab キーを 1 回押します。');
 });
