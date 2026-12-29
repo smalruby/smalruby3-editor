@@ -280,18 +280,15 @@ const judge = async (page, locale, [width, height], state, long) => {
     });
 };
 
-/** 「…」で縮めた課題名を指でタップすると、全部の名前が出て、もう一度タップすると消えるか（スマホには title が出ない）。 */
+/** 「…」で縮めた課題名を指でタップすると、全部の名前が出て、Esc で消えるか（スマホには title が出ない）。 */
 const judgeWholeName = async (page, name, whole) => {
     const title = page.locator(tid('classroom-eval-assignment-title'));
     const tooltip = page.locator(tid('truncated-text-tooltip'));
     const cut = await title.evaluate((el) => el.scrollWidth > el.clientWidth);
-    const tap = async () => {
-        await title.dispatchEvent('pointerdown', { pointerType: 'touch' });
-        await title.dispatchEvent('click');
-    };
-    await tap();
+    await title.dispatchEvent('pointerdown', { pointerType: 'touch' });
+    await title.dispatchEvent('click');
     const shown = (await tooltip.count()) ? await tooltip.textContent() : '';
-    if (shown) await tap();
+    if (shown) await page.keyboard.press('Escape');
     const closed = (await tooltip.count()) === 0;
     record(closed && shown === (cut ? whole : ''), `${name}: 縮めた課題名の全部をタップで読める`, cut ? shown : '縮んでいない');
 };
