@@ -289,6 +289,16 @@ describe('write the program', () => {
         },
     );
 
+    test('only the conditions are swapped: what was changed, what is printed and the goal are told', async () => {
+        const { step } = open('trace-table-l2-edit');
+        write(step.src.replace('<= 4', '<= @').replace('<= 2', '<= 4').replace('<= @', '<= 2'));
+        const text = await run();
+        expect(compare()).toEqual([['1200円 ✓', '1200円']]);
+        expect(text).toContain('ほかの数にすると合わなくなります');
+        expect(text).toContain('たとえば「i を 1 から 3 まで」にすると、いまは「700円」、めざすのは「800円」です。');
+        expect(text).not.toContain('答えの数を直接書かず');
+    });
+
     test('another right way to write is right', async () => {
         open('array-index-l1-edit', ARRAY_INDEX);
         write(

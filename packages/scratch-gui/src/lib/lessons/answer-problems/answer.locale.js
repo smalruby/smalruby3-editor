@@ -151,7 +151,12 @@ export const ja = {
     'gui.lessons.answer.missingLine': 'はじめからある行が、変わっています',
     'gui.lessons.answer.missingLineNote': '「{line}」は、そのまま残しましょう。',
     'gui.lessons.answer.otherNumbers': 'この表示は合っていますが、ほかの数にすると合わなくなります',
-    'gui.lessons.answer.otherNumbersNote': '答えの数を直接書かずに、課題の決まりどおりに計算しましょう。',
+    'gui.lessons.answer.otherNumbersNote': '数を直接書いていないか、決まりどおりに計算しているかを見ましょう。',
+    'gui.lessons.answer.otherNumbersShown': 'たとえば「{change}」にすると、いまは{now}、めざすのは{goal}です。',
+    'gui.lessons.answer.otherNumbersShownAt':
+        'たとえば「{change}」にすると、表示の {line} 行めが、いまは{now}、めざすのは{goal}です。',
+    'gui.lessons.answer.otherNumbersStopped': 'たとえば「{change}」にすると、{stopped}',
+    'gui.lessons.answer.shownText': '「{text}」',
     'gui.lessons.answer.runFailed': 'うまく動かせませんでした',
     'gui.lessons.answer.runFailedNote': 'もう一度、押してみましょう。',
     'gui.lessons.answer.nowShown': 'いまの表示',
@@ -247,7 +252,12 @@ export const jaHira = {
     'gui.lessons.answer.missingLineNote': '「{line}」は、そのままのこしましょう。',
     'gui.lessons.answer.otherNumbers': 'このひょうじはあっていますが、ほかのかずにするとあわなくなります',
     'gui.lessons.answer.otherNumbersNote':
-        'こたえのかずをちょくせつかかずに、かだいのきまりどおりにけいさんしましょう。',
+        'かずをちょくせつかいていないか、きまりどおりにけいさんしているかをみましょう。',
+    'gui.lessons.answer.otherNumbersShown': 'たとえば「{change}」にすると、いまは{now}、めざすのは{goal}です。',
+    'gui.lessons.answer.otherNumbersShownAt':
+        'たとえば「{change}」にすると、ひょうじの {line} ぎょうめが、いまは{now}、めざすのは{goal}です。',
+    'gui.lessons.answer.otherNumbersStopped': 'たとえば「{change}」にすると、{stopped}',
+    'gui.lessons.answer.shownText': '「{text}」',
     'gui.lessons.answer.runFailed': 'うまくうごかせませんでした',
     'gui.lessons.answer.runFailedNote': 'もういちど、おしてみましょう。',
     'gui.lessons.answer.nowShown': 'いまのひょうじ',
@@ -342,7 +352,13 @@ export const en = {
     'gui.lessons.answer.missingLine': 'A line which was there from the start was changed',
     'gui.lessons.answer.missingLineNote': 'Keep “{line}” as it was.',
     'gui.lessons.answer.otherNumbers': 'It prints the goal, but not when the numbers are changed',
-    'gui.lessons.answer.otherNumbersNote': 'Do not write the numbers of the answer. Work them out as the task says.',
+    'gui.lessons.answer.otherNumbersNote':
+        'See whether a number is written as it is, and whether it is worked out as the task says.',
+    'gui.lessons.answer.otherNumbersShown': 'For example, with “{change}” it prints {now}. The goal is {goal}.',
+    'gui.lessons.answer.otherNumbersShownAt':
+        'For example, with “{change}” line {line} of the output is {now}. The goal is {goal}.',
+    'gui.lessons.answer.otherNumbersStopped': 'For example, with “{change}”: {stopped}',
+    'gui.lessons.answer.shownText': '“{text}”',
     'gui.lessons.answer.runFailed': 'It could not be run',
     'gui.lessons.answer.runFailedNote': 'Try to press it again.',
     'gui.lessons.answer.nowShown': 'Printed now',
