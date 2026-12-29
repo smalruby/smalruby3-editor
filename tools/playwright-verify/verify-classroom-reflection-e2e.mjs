@@ -1,6 +1,6 @@
 // 生徒の振り返りと先生の返却（EPIC #5514・docs/classroom/stories/reflection.md）を、stg の API で通しで確かめる。
 // 先生と生徒の 2 つのブラウザ（別々のコンテキスト）を同時に動かす。生徒の操作はタップだけ。人間のログインは要らない。
-//   BASE=https://preview.smalruby.app/<slug>/ node verify-classroom-reflection-e2e.mjs   # 6 分ほど
+//   BASE=https://preview.smalruby.app/<slug>/ node verify-classroom-reflection-e2e.mjs   # 5 分ほど
 //   ONLY=overlap node verify-classroom-reflection-e2e.mjs                                # 名前が合う場面だけ
 //   DOCS_SHOTS=1 …                                                                       # + docs/classroom/screenshots
 // 場面:
@@ -352,6 +352,8 @@ const SCENES = {
         await s.see('reflection-slide');
         t.check('R5 R7 出し直すと、その回へ戻り「もう一度出そう」が消える', (await s.name()) === '第1時' && (await s.chips()).startsWith('提出済み'), await s.chips());
         t.check('R12 T37 前のコメントが読める', (await s.text('reflection-previous-comment')).includes('色を足そう。'));
+        await s.go(id['第5時']);
+        t.check('T45 前のコメントは、ほかの回に出ない', !(await s.has('reflection-previous-comment')) && !(await s.text('student-reflection')).includes('色を足そう'));
         const [resubmitted] = await submissionsOf(id['第1時']);
         t.check('R12 T38 先生には、まだ返却していないものとして出る', resubmitted.status === 'submitted' && resubmitted.previousTeacherComment === '色を足そう。');
         const other = await t.openTab();
@@ -530,6 +532,18 @@ const SCENES = {
         t.check('R8 R15 まとめて返却は、出し直した席を飛ばして残りに返す', seven.status === 'returned' && seven.teacherComment === '席 7 へ' && seven.resubmitRequested !== true && eighth.status === 'submitted', JSON.stringify([seven.status, eighth.status]));
         await grading.click(`classroom-eval-cell-button-8-${c1}`);
         t.check('R15 返せなかった席の下書きは残る', (await grading.page.inputValue(tid(`classroom-eval-comment-8-${c1}`))) === '席 8 へ');
+
+        // 同じ課題で、7 番は「もう一度」、8 番は何も選ばずに返す
+        await giveBack(c1, { comment: '7 番へ', again: true });
+        await giveBack(c1, { comment: '8 番へ', seat: 8 });
+        await grading.page.close();
+        const e = await openStudent(t, { session: eight.session() });
+        await e.reflect();
+        await s.close();
+        await s.reflect();
+        t.check('T36 T55 「もう一度出そう」は 7 番にだけ出て、コメントも自分のものだけ',
+            (await s.chipsAre('もう一度出そう')) && (await e.chipsAre('見ました')) && (await s.text('reflection-teacher-comment')).includes('7 番へ') && (await e.text('reflection-teacher-comment')).includes('8 番へ'),
+            `${await s.chips()} / ${await e.chips()}`);
     },
 
     devices: async (t) => {
@@ -582,7 +596,11 @@ const SCENES = {
         await a.close();
         await a.tap('classroom-menu-button');
         await a.tap('classroom-leave');
+        await a.see('classroom-leave-dialog');
+        t.check('O5c クラスから出る前に確かめる', await a.has('classroom-leave-cancel'));
         await a.tap('classroom-leave-confirm');
+        await a.see('classroom-phase-student-join');
+        t.check('T58 出たあとの画面からは、ふりかえりへ行けず、内容も出ない', !(await a.has('classroom-open-class-assignments')) && !(await a.has('student-reflection')) && !(await a.text('classroom-modal')).includes('色を足そう'));
         await b.page.bringToFront();
         await b.gone('student-reflection');
         t.check('R10 H12 ほかのタブのふりかえりも閉じ、作りかけは残る', !(await b.has('classroom-modal')) && (await b.blocks()) === made);
@@ -740,7 +758,6 @@ const SCENES = {
             const hover = await s.page.evaluate((x) => [...document.querySelectorAll(`${x} [title]`)].filter((el) => !el.innerText.trim() && !el.getAttribute('aria-label')).map((el) => el.title), tid('student-reflection'));
             t.check('T62 ホバーでしか出ない情報が無い', hover.length === 0, hover.join());
             await s.context.close();
-            await api('DELETE', `/classrooms/${today}`).then(() => api('PATCH', `/classrooms/${today}`, { status: 'active' }));
         }
     },
 };
