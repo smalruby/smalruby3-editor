@@ -1300,7 +1300,8 @@ $teacher-screen-padding-top: $space-small;
     align-items: flex-start;
     gap: 0.25rem;
     min-width: 0;
-    max-width: 44rem;
+    /* いちばん長い単元の題と、うしろの年度（#5550）が切れない幅。 */
+    max-width: 52rem;
 }
 
 .standard-assign-add {

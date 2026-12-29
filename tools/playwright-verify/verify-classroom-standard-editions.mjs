@@ -171,6 +171,15 @@ const assignScreen = async (name, options, expected) => {
     );
     check('選ぶ欄の並び', JSON.stringify(seen.slice(1).filter(([l]) => l !== '高校')) === JSON.stringify(expected), seen);
     check('年度がどれにもある', seen.every(([, ...titles]) => titles.every((t) => t.includes('年度版'))));
+    // 閉じた欄の幅に、いちばん長い題の年度まで入るか（右の矢印のぶんを引く）
+    const room = await page.$eval(select, (el) => {
+        const style = getComputedStyle(el);
+        const pen = document.createElement('canvas').getContext('2d');
+        pen.font = style.font;
+        const longest = Math.max(...[...el.options].map((o) => pen.measureText(o.textContent).width));
+        return [Math.round(longest), Math.round(el.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - 20)];
+    });
+    check('いちばん長い題の年度まで見える', room[0] <= room[1], room);
     await page.selectOption(select, 'chat');
     const fit = await page.evaluate((id) => {
         const box = document.querySelector(id).getBoundingClientRect();
