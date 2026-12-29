@@ -1021,6 +1021,48 @@ describeIfToken('教師フロー — クラス CRUD', () => {
         expect(submission!.teacherComment).toBe('よくできました');
     });
 
+    test('出し直すと前のコメントが残り、消えた提出の返却は 409 submissionReplaced (#5513)', async () => {
+        const student = { Authorization: `Bearer ${sessionToken}` };
+        const list = async () => {
+            const res = await request('GET', `/classrooms/${classroomId}/submissions`, null, teacherHeaders);
+            return (res.data.submissions as Array<Record<string, unknown>>).filter(s => s.memberId === 'seat-01');
+        };
+        const [first] = await list();
+        const patch = (id: unknown, body: Record<string, unknown>) =>
+            request('PATCH', `/classrooms/${classroomId}/submissions/${id as string}`, body, teacherHeaders);
+
+        // 返却したあとでも印を付けられる
+        expect((await patch(first.submissionId, { resubmitRequested: true })).status).toBe(200);
+        expect((await list())[0].resubmitRequested).toBe(true);
+
+        const again = await request(
+            'POST', `/classrooms/${classroomId}/submissions`, { projectName: '出し直し' }, student,
+        );
+        expect(again.status).toBe(201);
+        expect(await list()).toEqual([expect.objectContaining({
+            submissionId: again.data.submissionId,
+            status: 'submitted',
+            teacherComment: null,
+            previousTeacherComment: 'よくできました',
+            resubmitRequested: false,
+        })]);
+
+        const late = await patch(first.submissionId, { status: 'returned', teacherComment: '届かない' });
+        expect(late.status).toBe(409);
+        expect(late.data.reason).toBe('submissionReplaced');
+        expect(await list()).toHaveLength(1);
+
+        const mark = await patch(again.data.submissionId, { resubmitRequested: true });
+        expect(mark.status).toBe(400);
+        const verify = await request('POST', '/classrooms/verify-session', null, student);
+        expect(verify.data.submission).toMatchObject({
+            status: 'submitted', previousTeacherComment: 'よくできました', resubmitRequested: false,
+        });
+        const mine = await request('GET', `/classrooms/${classroomId}/my-class-submissions`, null, student);
+        expect(mine.status).toBe(200);
+        expect(mine.data.currentExpired).toBe(false);
+    });
+
     test('DELETE /classrooms/{id}/members/me — 生徒退出', async () => {
         const { status } = await request(
             'DELETE',
