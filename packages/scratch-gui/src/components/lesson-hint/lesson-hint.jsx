@@ -35,6 +35,7 @@ import {
     findHintTargetRect,
     findPracticePanelRects,
     focusSides,
+    hintCoversMore,
     hintGroup,
     hintGroupMaxWidth,
     hintRing,
@@ -47,7 +48,7 @@ import { formatRoleMessage } from '../../lib/lessons/role-swap';
 import BalloonButton from '../balloon/balloon-button.jsx';
 import BalloonHeader from '../balloon/balloon-header.jsx';
 import Balloon, { BALLOON_VARIANTS } from '../balloon/balloon.jsx';
-import LessonHintBlocks, { hintBlocksHeight } from './lesson-hint-blocks.jsx';
+import LessonHintBlocks, { PADDING, hintBlocksHeight } from './lesson-hint-blocks.jsx';
 import LessonHintDim from './lesson-hint-dim.jsx';
 import LessonHintRuby from './lesson-hint-ruby.jsx';
 import styles from './lesson-hint.css';
@@ -160,10 +161,11 @@ const sameRect = (a, b) =>
  * @param {object} balloonRef - 吹き出しの ref。
  * @param {Array} deps - 測り直すきっかけ（ヒントの番号やブロックの描画）。
  * @returns {{targetRect: ?object, alsoRect: ?object, lookRects: ?Array<object>, placement: ?object,
- *   maxWidth: ?number, areaRight: ?number, panels: Array<object>, wideWidth: Function, remeasure: Function}} 測った結果。`alsoRect` はもう 1 つ押す場所、`lookRects` は押した結果を
+ *   maxWidth: ?number, areaRight: ?number, panels: Array<object>, fitBalloon: Function, remeasure: Function}} 測った結果。`alsoRect` はもう 1 つ押す場所、`lookRects` は押した結果を
  *   見る場所（グループの無い場所は null）、`maxWidth` は吹き出しの幅の上限（決めないときは null）、
  *   `areaRight` はスクリプトエリアの右の端（出ていなければ null）、`panels` は開いている練習用のパネルの矩形、
- *   `wideWidth` は広げてよい幅を求める関数（広げないときの幅・広げるときの幅・幅を渡すと絵がいまより高くなる分を返す関数を渡す）。
+ *   `fitBalloon` は、広げてよい幅 `width` と、その幅だと絵を縮めていたときに見えていたパネルの所を隠すか `coversMore` を求める関数
+ *   （広げないときの幅・広げるときの幅・幅を渡すと絵がいまより高くなる分を返す関数・縮めていたときの高さを測る関数を渡す）。
  */
 const useHintPlacement = (target, focus, alsoTarget, noPalette, reading, vm, balloonRef, deps) => {
     const [state, setState] = useState({
@@ -236,24 +238,36 @@ const useHintPlacement = (target, focus, alsoTarget, noPalette, reading, vm, bal
                 : { targetRect, alsoRect, lookRects, placement, maxWidth, areaRight, panels },
         );
     }, [locate]);
-    const wideWidth = useCallback(
-        (normal, wide, growthAt) => {
+    const fitBalloon = useCallback(
+        ({ normal, wide, growthAt, measureShrunk }) => {
             const located = locate();
-            if (!located) return wide;
+            if (!located) return { width: wide, coversMore: false };
             const palette = findHintTargetRect(HINT_TARGETS.PALETTE, document);
             const panels = findPracticePanelRects(document);
             const { place } = located;
             const el = balloonRef.current;
             const maxHeight = maxBalloonHeight(viewportSize());
             // 幅で文の折り返しが変わるので、その幅にして測り、すぐ戻す（画面には出ない）
-            const heightAt = (width) => {
+            const atWidth = (width, measureHeight) => {
                 const before = el.style.maxWidth;
                 el.style.maxWidth = `${width}px`;
-                const { height } = el.getBoundingClientRect();
+                const height = measureHeight();
                 el.style.maxWidth = before;
+                return height;
+            };
+            const heightAt = (width) => {
+                const height = atWidth(width, () => el.getBoundingClientRect().height);
                 return Math.min(height + growthAt(width), maxHeight);
             };
-            return hintWideWidth({ place, palette, panels, heightAt, normal, wide });
+            const normalHeight =
+                panels.length > 0
+                    ? atWidth(normal, () => measureShrunk(() => el.getBoundingClientRect().height))
+                    : null;
+            const width = hintWideWidth({ place, palette, panels, heightAt, normalHeight, normal, wide });
+            const coversMore =
+                panels.length > 0 &&
+                hintCoversMore({ place, panels, width, height: heightAt(width), normal, normalHeight });
+            return { width, coversMore };
         },
         [locate, balloonRef],
     );
@@ -269,7 +283,7 @@ const useHintPlacement = (target, focus, alsoTarget, noPalette, reading, vm, bal
         };
     }, [measure]);
 
-    return { ...state, wideWidth, remeasure: measure };
+    return { ...state, fitBalloon, remeasure: measure };
 };
 
 const viewportSize = () => hintViewport(document, window);
@@ -426,19 +440,23 @@ const LessonHint = ({
     const [measuredXml, setMeasuredXml] = useState(null);
     // 絵を字の読める大きさで描いたときの高さ（px）
     const [readableHeight, setReadableHeight] = useState(0);
-    const handleRendered = useCallback((readableWidth, xml, height) => {
+    // 枠の幅を渡すと、絵の高さ（いま・縮めていたとき）を返す関数（lesson-hint-blocks.jsx の heightsAt）
+    const heightsAtRef = useRef(null);
+    const handleRendered = useCallback((readableWidth, xml, height, heightsAt) => {
+        heightsAtRef.current = heightsAt;
         setBlocksMinWidth(readableWidth);
         setReadableHeight(height);
         setMeasuredXml(xml);
         setRenderedTick((t) => t + 1);
     }, []);
-    // ふつうの並べ方と幅では、絵が字の読める大きさで入らなかったページの印（下の pageKey）と、広げる幅の上限（#5304）
-    const [{ key: roomyKey, width: roomyWidth }, setRoomy] = useState({ key: null, width: null });
+    // 絵のために吹き出しの大きさを決めたページの印（下の pageKey）と、決めたこと。`roomy` は、ふつうの並べ方と幅では絵が字の
+    // 読める大きさで入らなかったか、`width` は広げる幅の上限（#5304）、`frameStyle` は絵の枠の高さの上限（#5600）
+    const [fit, setFit] = useState({ key: null, roomy: false, width: null, frameStyle: null });
     // アクティビティ図は 1 ページ目だけ（毎ページ描くと情報が多すぎる・docs/lessons/design.md の「アクティビティ図」）
     const diagram = index === 0 && !lastResort ? activityDiagram : null;
     // 置き方の測り直しは、図が出た・消えたときだけ（図の要素は描くたびに作り直されるので、要素では見ない）
     const hasDiagram = Boolean(diagram);
-    const { targetRect, alsoRect, lookRects, placement, maxWidth, areaRight, panels, wideWidth } = useHintPlacement(
+    const { targetRect, alsoRect, lookRects, placement, maxWidth, areaRight, panels, fitBalloon } = useHintPlacement(
         target,
         focus,
         alsoTarget,
@@ -446,7 +464,7 @@ const LessonHint = ({
         reading,
         vm,
         balloonRef,
-        [index, blocksXml, renderedTick, hasDiagram, wrongPlaceTip, ruby, roomyKey],
+        [index, blocksXml, renderedTick, hasDiagram, wrongPlaceTip, ruby, fit.key],
     );
     const { position: dragged, onPointerDown } = useHintDrag(balloonRef, [
         index,
@@ -455,7 +473,7 @@ const LessonHint = ({
         lastResort,
         hasDiagram,
         ruby,
-        roomyKey,
+        fit.key,
     ]);
     // 絵が字の読める大きさ（0.55 倍）で入らないページは、場所を広げる（Ruby と並べるページは縦に重ね、絵だけのページは
     // 吹き出しを広げる）。広げたあとの幅で判断し直すと行ったり来たりするので、ページと使える幅ごとに 1 回だけ、ふつうの
@@ -472,26 +490,58 @@ const LessonHint = ({
         window.innerWidth,
         window.innerHeight,
     ]);
-    const roomy = roomyKey === pageKey;
+    const hasPanels = panels.length > 0;
+    const decided = fit.key === pageKey;
+    const roomy = decided && fit.roomy;
     useLayoutEffect(() => {
-        if (roomy || !blocksXml || measuredXml !== blocksXml || !balloonRef.current) return;
+        if (decided || !blocksXml || measuredXml !== blocksXml || !balloonRef.current) return;
         const frame = balloonRef.current.querySelector('[data-testid="lesson-hint-blocks-frame"]');
+        const heightsAt = heightsAtRef.current;
+        if (!frame || !heightsAt || frame.clientWidth <= 0) return;
         // readableWidth は切り上げた値なので、1px までの不足は入ったとみなす
-        if (!frame || frame.clientWidth <= 0 || frame.clientWidth + 1 >= blocksMinWidth) return;
+        const fits = frame.clientWidth + 1 >= blocksMinWidth;
+        if (fits && (ruby || !hasPanels)) return;
         // Ruby と並べるページは、もう広い（COMPARE_WIDTH）ので重ねるだけ。絵だけのページは、パレットと練習用のパネルを隠さない幅まで広げる
         const normal = hasDiagram ? BALLOON_WIDE_WIDTH : BALLOON_WIDTH;
         // 広げたあとで決め直すときは、まだ大きく描いたままのことがあるので、いまの絵の高さとの差で求める
         const { height } = frame.firstElementChild.getBoundingClientRect();
-        const growthAt = (w) =>
-            hintBlocksHeight({
+        const growthAt = (w) => {
+            if (fits) return heightsAt(frame.clientWidth).now - height;
+            const next = hintBlocksHeight({
                 readableWidth: blocksMinWidth,
                 readableHeight,
                 frameWidth: frame.clientWidth + w - normal,
-            }) - height;
-        const width = ruby ? null : wideWidth(normal, COMPARE_WIDTH, growthAt);
-        setRoomy({ key: pageKey, width });
+            });
+            return next - height;
+        };
+        let shrunk = 0;
+        // 絵を縮めていたとき（#5304 の前）の高さに枠をして測り、すぐ戻す。そのときの描き方と同じく、縮めない絵を入れた枠の幅
+        // （吹き出しにスクロールバーが出れば、その分狭い）に合わせて縮めた高さにする
+        const measureShrunk = (measureHeight) => {
+            const { height: heightBefore, overflowY } = frame.style;
+            frame.style.overflowY = 'hidden';
+            frame.style.height = `${heightsAt(Infinity).shrunk}px`;
+            shrunk = heightsAt(frame.clientWidth).shrunk;
+            frame.style.height = `${shrunk}px`;
+            const measured = measureHeight();
+            frame.style.height = heightBefore;
+            frame.style.overflowY = overflowY;
+            return measured;
+        };
+        const { width, coversMore } = ruby
+            ? { width: null, coversMore: false }
+            : fitBalloon({ normal, wide: fits ? normal : COMPARE_WIDTH, growthAt, measureShrunk });
+        if (fits && !coversMore) return;
+        // 練習用のパネルの、縮めていたときに見えていた所を隠すなら、枠をそのときの高さまでにして、入らない分は枠の中を動かして読む。
+        // 足りないのが絵の下の余白だけなら、動かすものが無いのでスクロールバーを出さない
+        const scrollBar = frame.offsetHeight - frame.clientHeight;
+        const missing = heightsAt(frame.clientWidth).now + scrollBar - shrunk;
+        const frameStyle = coversMore
+            ? { maxHeight: shrunk, overflowY: missing > PADDING ? 'auto' : 'hidden' }
+            : null;
+        setFit({ key: pageKey, roomy: !fits, width, frameStyle });
     }, [
-        roomy,
+        decided,
         blocksXml,
         measuredXml,
         blocksMinWidth,
@@ -500,7 +550,8 @@ const LessonHint = ({
         renderedTick,
         ruby,
         hasDiagram,
-        wideWidth,
+        hasPanels,
+        fitBalloon,
     ]);
     // 「正解のプログラムを確認する」を押して、置き換えてよいかを確かめているところか（ページが変わったらやめる）
     const [confirming, setConfirming] = useState(false);
@@ -549,6 +600,7 @@ const LessonHint = ({
                     mediaPath={mediaPath}
                     colorMode={colorMode}
                     keepReadable
+                    frameStyle={decided ? fit.frameStyle : null}
                     onRendered={handleRendered}
                 />
             ) : null}
@@ -572,7 +624,7 @@ const LessonHint = ({
     const viewport = viewportSize();
     if (viewport.top > 0) balloonStyle.maxHeight = maxBalloonHeight(viewport);
     // 吹き出しの種類ごとの幅（css の max-width）より狭いときだけ効く
-    const widthLimits = [maxWidth, roomy && roomyWidth].filter(Boolean);
+    const widthLimits = [maxWidth, roomy && fit.width].filter(Boolean);
     if (widthLimits.length > 0) balloonStyle['--hint-max-width'] = `${Math.min(...widthLimits)}px`;
     // ルビータブの場所は、周りを暗くせずに輪で指す（スポットライトの代わり）
     const ring = hintRing(target) && targetRect;

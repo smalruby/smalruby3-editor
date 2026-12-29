@@ -19,6 +19,7 @@ import {
     findRubyLineAtPoint,
     findRubyLineRowRect,
     focusSides,
+    hintCoversMore,
     hintGroup,
     hintGroupMaxWidth,
     hintRing,
@@ -1474,6 +1475,55 @@ describe('hint groups: the place to press decides the place to look at and the p
             test('does not trade one panel for another', () => {
                 const partner = rect(1000, 300, 1200, 500);
                 expect(besidePanels(rightCorner, [partner, board])).toBeLessThanOrEqual(1292 - 914);
+            });
+
+            // 絵を縮めていたとき（#5304 の前）の高さ `normalHeight` での重なりと比べる（#5600）
+            test('does not cover more of a panel than the lower balloon with the shrunk blocks did', () => {
+                const place = (width, h = height) => ({ ...rightCorner(width), top: 592 - h });
+                // ふつうの幅でも広げた幅でも、横は全部かかっているパネル。300px の高さでは 20px 重なる
+                const above = rect(1000, 125, 1200, 312);
+                const widen = (normalHeight) =>
+                    hintWideWidth({
+                        place,
+                        palette,
+                        panels: [above],
+                        heightAt: () => height,
+                        normalHeight,
+                        normal: 352,
+                        wide: 500,
+                    });
+                expect(widen(height)).toBe(500);
+                expect(widen(height - 10)).toBe(352);
+                const more = (h, normalHeight) =>
+                    hintCoversMore({ place, panels: [above], height: h, width: 352, normal: 352, normalHeight });
+                expect(more(height, height - 10)).toBe(true);
+                expect(more(height, height)).toBe(false);
+                // どちらの高さでも届かない
+                expect(more(270, 260)).toBe(false);
+            });
+
+            // 広さは減っても、低く広い吹き出しは、前は触れた左の部品（センサーのスライダー）を隠すことがある（#5600）
+            test('does not hide another part of a panel, even when the covered area gets smaller', () => {
+                const place = (width, h = height) => ({ ...rightCorner(width), top: 592 - h });
+                // ふつうの幅（左の端 940）では右の 102px に、300px の高さで 20px 重なる
+                const board = rect(818, 125, 1042, 312);
+                const covers = (width, h) =>
+                    hintCoversMore({ place, panels: [board], width, height: h, normal: 352, normalHeight: height });
+                expect(covers(360, height - 10)).toBe(true);
+                expect(covers(352, height - 10)).toBe(false);
+                // 届かない高さなら、広くてもよい
+                expect(covers(360, height - 20)).toBe(false);
+                expect(
+                    hintWideWidth({
+                        place,
+                        palette,
+                        panels: [board],
+                        heightAt: () => height - 10,
+                        normalHeight: height,
+                        normal: 352,
+                        wide: 500,
+                    }),
+                ).toBe(352);
             });
 
             // 広げると絵が大きく描かれて、吹き出しが高くなる。下の端をそろえて置くので、上のパネルに届くことがある
