@@ -39,4 +39,23 @@ describe('TeacherOpenWorkConfirm', () => {
         fireEvent.click(screen.getByTestId('classroom-teacher-open-work-confirm'));
         expect(onConfirm).toHaveBeenCalledTimes(1);
     });
+
+    test('［やめる］で閉じると、開いたボタンへフォーカスが戻る (#5482)', () => {
+        const Opener = () => {
+            const [open, setOpen] = React.useState(false);
+            return (
+                <IntlProvider locale="ja" messages={ja}>
+                    <button data-testid="opener" type="button" onClick={() => setOpen(true)} />
+                    {open ? (
+                        <TeacherOpenWorkConfirm kind="own" onCancel={() => setOpen(false)} onConfirm={jest.fn()} />
+                    ) : null}
+                </IntlProvider>
+            );
+        };
+        render(<Opener />);
+        screen.getByTestId('opener').focus();
+        fireEvent.click(screen.getByTestId('opener'));
+        fireEvent.click(screen.getByTestId('classroom-teacher-open-work-cancel'));
+        expect(document.activeElement).toBe(screen.getByTestId('opener'));
+    });
 });
