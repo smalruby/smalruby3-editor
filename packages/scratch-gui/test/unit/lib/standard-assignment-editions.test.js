@@ -1,6 +1,7 @@
 // 標準課題の年度版の決まり（#5548）。決まりの正は docs/standard-assignments/README.md の「年度版」。
 import fs from 'fs';
 import path from 'path';
+import { standardTopicName } from '../../../src/lib/classroom-standard-assignments.js';
 import {
     arrangeUnits,
     assignmentsDate,
@@ -219,9 +220,25 @@ describe('standard assignment editions', () => {
                 [CHAT, { ...CHAT_2027, schoolType: 'hs' }],
                 'chat-2027: 学校の種類が代わりの相手と違う',
             ],
+            [
+                'a new edition without the day it comes to the front',
+                [CHAT, unit('chat-2027', 2027)],
+                'chat-2027: 前の年度版（chat）があるのに replaces が無い',
+            ],
             ['an alias used as a name', [CHAT, unit('chat-2026', 2026)], 'chat: 別名（chat-2026）がほかの単元の名前'],
         ])('finds %s', (_label, units, message) => {
             expect(catalogProblems(catalog(...units)).join('\n')).toContain(message);
+        });
+
+        // 決まりのファイルは何も import しないので、トピックの名前の長さを写して持っている。ずれたらここで落ちる
+        test('titles are the same exactly when their topic names are the same', () => {
+            const long = 'あ'.repeat(200);
+            const { length } = standardTopicName({ title: long });
+            const found = (at) => {
+                const other = `${long.slice(0, at)}い${long.slice(at + 1)}`;
+                return catalogProblems(catalog({ ...CHAT, title: long }, { ...SENSOR, title: other })).length > 0;
+            };
+            expect([found(length - 1), found(length)]).toEqual([false, true]);
         });
     });
 

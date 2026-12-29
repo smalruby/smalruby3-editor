@@ -141,8 +141,6 @@ describe('standard assignments (assignments/)', () => {
         });
     });
 
-    // 時間の中身が最後に変わった単元の版（contentVersion）。クラス管理は、これが作った課題の版より新しいときだけ
-    // 「新しい版」の知らせを出す（単元の版が上がっても、中身の変わっていない時間には出さない）。
     // 年度と「どの単元の代わりに、いつから前に出るか」の誤り（決まりは standard-assignment-editions.js）
     test('every unit has its school year and the editions are written without mistakes', () => {
         expect(catalogProblems(index)).toEqual([]);
@@ -254,6 +252,8 @@ print(json.dumps(out))
         });
     });
 
+    // 時間の中身が最後に変わった単元の版（contentVersion）。クラス管理は、これが作った課題の版より新しいときだけ
+    // 「新しい版」の知らせを出す（単元の版が上がっても、中身の変わっていない時間には出さない）。
     test('contentVersion of a time: a published version whose time has the same content', () => {
         const timeContent = (unitName, version, timeName) => {
             const dir = path.join(ROOT, unitName, `v${version}`, timeName);

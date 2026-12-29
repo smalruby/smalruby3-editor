@@ -140,6 +140,13 @@ export const resolveUnitName = (index, name) => {
     return unit ? unit.name : null;
 };
 
+// `chat-2027` なのに `replaces` が無い。書き忘れると、その日が来ても前後が入れ替わらず、2 つとも前に出続ける
+const missingReplacesProblems = (index, unit) => {
+    const suffix = `-${unit.schoolYear}`;
+    const base = unit.name.endsWith(suffix) ? findUnit(index, unit.name.slice(0, -suffix.length)) : null;
+    return base && base.schoolYear < unit.schoolYear ? [`前の年度版（${base.name}）があるのに replaces が無い`] : [];
+};
+
 const replacesProblems = (index, unit) => {
     const { unit: target, from } = unit.replaces;
     const problems = [];
@@ -174,7 +181,7 @@ export const catalogProblems = (index) => {
         }
         const alias = unitAlias(unit);
         if (alias && findUnit(index, alias)) problems.push(`別名（${alias}）がほかの単元の名前`);
-        if (unit.replaces) problems.push(...replacesProblems(index, unit));
+        problems.push(...(unit.replaces ? replacesProblems : missingReplacesProblems)(index, unit));
         return problems.map((problem) => `${unit.name}: ${problem}`);
     });
 };
