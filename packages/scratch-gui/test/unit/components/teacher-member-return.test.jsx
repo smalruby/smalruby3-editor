@@ -7,7 +7,10 @@ import '@testing-library/jest-dom';
 import { fireEvent, render } from '@testing-library/react';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
+import TeacherEvaluationDetail from '../../../src/components/classroom-modal/teacher-evaluation-detail.jsx';
 import TeacherMemberDetail from '../../../src/components/classroom-modal/teacher-member-detail.jsx';
+import en from '../../../src/locales/en';
+import ja from '../../../src/locales/ja';
 
 const member = (over = {}) => ({
     memberId: 'seat-3',
@@ -163,5 +166,49 @@ describe('出し直しと重なったとき', () => {
         expect(byTestId('classroom-member-detail-image-index')).toHaveTextContent('2 / 2');
         update(member({ submissionId: 'sub-2', ...images(2) }));
         expect(byTestId('classroom-member-detail-image-index')).toHaveTextContent('1 / 2');
+    });
+});
+
+// 先生の説明が、生徒の［ふりかえり］に出る言葉と食い違わないようにする（R7・R8・#5602）。
+describe('生徒の画面と同じ言葉', () => {
+    const NOTE = 'gui.classroom.teacherDetail.returnResubmitNote';
+    const CHIP = 'gui.classroom.reflection.chip.again';
+    const TEACHER_LABEL = 'gui.classroom.teacherDetail.previousComment';
+    const STUDENT_LABEL = 'gui.classroom.reflection.previousComment';
+
+    test.each([
+        ['en', `"${en[CHIP]}"`, en],
+        ['ja', `「${ja[CHIP]}」`, ja],
+    ])('%s: 「もう一度」の説明は、生徒に出る札をそのまま引用する', (_locale, quoted, messages) => {
+        expect(messages[NOTE]).toContain(quoted);
+    });
+
+    test('en: 前のコメントの見出しは、生徒の画面と同じ言い方で始まる', () => {
+        expect(en[STUDENT_LABEL]).toMatch(/^Previous comment \(/);
+        expect(en[TEACHER_LABEL]).toMatch(/^Previous comment \(/);
+    });
+
+    // renderDetail は messages を渡さないので、出るのは defaultMessage。
+    test('メンバーの詳細の defaultMessage は en.js と同じ', () => {
+        renderDetail(member({ previousTeacherComment: '色を足そう' }));
+        expect(again().closest('label')).toHaveTextContent(en[NOTE]);
+        expect(byTestId('classroom-member-detail-previous-comment')).toHaveTextContent(en[TEACHER_LABEL]);
+    });
+
+    test('採点の画面の defaultMessage は en.js と同じ', () => {
+        render(
+            <IntlProvider locale="en">
+                <TeacherEvaluationDetail
+                    cell={{ submissionId: 'sub-1', previousTeacherComment: '色を足そう' }}
+                    classroomId="c1"
+                    seatNumber={3}
+                    onSelectSeat={jest.fn()}
+                    onSetCellGrade={jest.fn()}
+                    onSetCellReason={jest.fn()}
+                    onSetComment={jest.fn()}
+                />
+            </IntlProvider>,
+        );
+        expect(byTestId('classroom-eval-detail-previous-comment')).toHaveTextContent(en[TEACHER_LABEL]);
     });
 });

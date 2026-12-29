@@ -8,6 +8,7 @@
 //
 //   node verify-classroom-return.mjs
 //   DOCS_SHOTS=1 node verify-classroom-return.mjs     # + docs/classroom/screenshots
+//   LOCALE=en node verify-classroom-return.mjs       # 英語（既定は ja。文が長く、選択の行が高くなりやすい）
 //   BASE=https://preview.smalruby.app/<slug> node verify-classroom-return.mjs
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
@@ -18,7 +19,8 @@ const BASE = process.env.BASE || 'http://localhost:8601';
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const SHOT_DIR = process.env.SHOT_DIR || resolve(REPO_ROOT, 'tmp');
 const DOCS_DIR = resolve(REPO_ROOT, 'docs/classroom/screenshots');
-const DOCS_SHOTS = process.env.DOCS_SHOTS === '1';
+const LOCALE = process.env.LOCALE || 'ja';
+const DOCS_SHOTS = process.env.DOCS_SHOTS === '1' && LOCALE === 'ja';
 const VIEWPORT = { width: 1300, height: 600 };
 mkdirSync(SHOT_DIR, { recursive: true });
 
@@ -142,7 +144,7 @@ await page.route('https://example.invalid/**', (r) => r.fulfill({ status: 404, b
 
 const shoot = async (name, doc) => {
     await page.waitForTimeout(400);
-    await page.screenshot({ path: resolve(SHOT_DIR, `classroom-return-${name}.png`) });
+    await page.screenshot({ path: resolve(SHOT_DIR, `classroom-return-${LOCALE === 'ja' ? '' : `${LOCALE}-`}${name}.png`) });
     if (DOCS_SHOTS && doc) await page.screenshot({ path: resolve(DOCS_DIR, doc) });
 };
 const idle = () =>
@@ -185,7 +187,7 @@ const openSeat = async (n) => {
 };
 
 const openManagement = async () => {
-    await page.goto(`${BASE}/?no_beforeunload=1&locale=ja&devlogin=stub-token`, { waitUntil: 'load', timeout: 60000 });
+    await page.goto(`${BASE}/?no_beforeunload=1&locale=${LOCALE}&devlogin=stub-token`, { waitUntil: 'load', timeout: 60000 });
     await page.waitForSelector(tid('settings-menu'));
     await page.waitForTimeout(1500);
     await page.click(tid('settings-menu'));
@@ -202,6 +204,21 @@ await page.click(tid('classroom-tab-members'));
 await openSeat(7);
 check('はじめは「見ました」', (await seen.isChecked()) && !(await again.isChecked()));
 await measure('返すとき');
+// 選択の 2 行が枠で切れたり、ほかのものに隠れたりせず見える（英語は説明が長い・#5602）。
+const choice = await page.evaluate(
+    (ids) => ids.map((sel) => {
+        const label = document.querySelector(sel).closest('label');
+        const box = label.getBoundingClientRect();
+        const shown = [box.top + 3, box.bottom - 3].every((y) => {
+            const hit = document.elementFromPoint(box.left + box.width / 2, y);
+            return !!hit && label.contains(hit);
+        });
+        return { text: label.textContent, bottom: Math.round(box.bottom), shown, cut: label.scrollWidth > label.clientWidth + 1 };
+    }),
+    [tid('classroom-member-detail-return-seen'), tid('classroom-member-detail-return-resubmit')],
+);
+check('1300×600: 返し方の選択が 2 つとも、スクロールせずに見える',
+    choice.every((c) => c.shown && !c.cut && c.bottom <= VIEWPORT.height), JSON.stringify(choice));
 await comment.fill('せりふが速くて読めません。待つ時間を足して、もう一度出してください。');
 await again.check();
 await shoot('choice', '0404-teacher-member-return-choice.png');
@@ -265,7 +282,9 @@ await page.click(tid('classroom-delete-classroom'));
 await page.waitForSelector(tid('classroom-delete-confirm'));
 await shoot('archive');
 check('アーカイブの確認に、振り返りからも消えると出る',
-    (await page.locator(tid('classroom-detail-footer')).textContent()).includes('生徒の振り返りからも消えます'));
+    (await page.locator(tid('classroom-detail-footer')).textContent()).includes(
+        LOCALE === 'en' ? "from the students' look-back" : '生徒の振り返りからも消えます',
+    ));
 await page.click(tid('classroom-delete-cancel'));
 
 // --- 採点のまとめて返却 ---

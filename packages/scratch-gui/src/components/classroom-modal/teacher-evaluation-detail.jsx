@@ -29,7 +29,7 @@ export const detailMessages = defineMessages({
         id: 'gui.classroom.evaluation.fieldReason',
     },
     previousComment: {
-        defaultMessage: 'Earlier comment (before submitting again)',
+        defaultMessage: 'Previous comment (before submitting again)',
         description: "Teacher screens: label of the comment returned on the student's earlier submission (#5554)",
         id: 'gui.classroom.teacherDetail.previousComment',
     },
