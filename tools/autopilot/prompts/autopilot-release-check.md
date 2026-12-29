@@ -119,7 +119,7 @@ soft-limit を過ぎると runner が「⏰ 残り約8分 …」の信号を 1 �
 区切りで止まるときは（形の正は `docs/autopilot/autonomous-contract.md` §2.5。implement・address-review と同じ）:
 
 1. 書きかけのコメント・sub-issue があれば、書き終えるか、書かずに「残タスク」へ回す（半分だけ書いたものを残さない）。
-   起動したブラウザ・dev server を止める（`"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/cleanup-leftovers`。dev server は `autopilot-verify.md` の「dev server の起動と停止」の形で止める）。
+   起動したブラウザ・dev server を止める（`"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/cleanup-leftovers`。dev server は `dev-server stop`）。
 2. `tmp/autopilot-continuation-$AUTOPILOT_ISSUE.md` を次の形で書く（既にあれば `iteration` を前回 +1 にする）。
    このフェーズはコミットしない（`tmp/` は git の外。worktree に残り、次の run と daemon が読む）。
 
@@ -527,7 +527,7 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
      `"action":"skip"`）。何度 🙋 で返してもコメントは重ならない。自分でコメントを書き足さない。
    - PR が無いときは `--pr` を省く。コメントを書けなかったとき（コマンドが失敗した）も 🙋 で返し、`reason` にそのことを足す。
    topic も PR も無い EPIC（子が develop へ直接入った）の round 1 は、ローカルの dev server で確かめてよい
-   （手順は `autopilot-verify.md` の「dev server の起動と停止」。起動したものは必ず止める）。
+   （`"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/dev-server start` / `stop`。`autopilot-verify.md` の「手元の dev server（例外）」）。
 3. **確かめる**: 観点ごとに「開く・する・OK」のとおりに画面を動かし、OK の条件に当たる値（文言・状態・数）を DOM から読んで判定する。
    - **観点を 1 つ確かめるごとに、判定を `tmp/release-check-ai-answer-$N.json` に書き足す**（0a の安全な区切り）。書き始めるとき、
      ファイルが無い・`round` がこの round と違う・`status` が `"submitted"` なら、

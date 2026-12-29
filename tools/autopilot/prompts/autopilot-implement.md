@@ -86,7 +86,7 @@ bin/bot-gh api "repos/${AUTOPILOT_REPO:-smalruby/smalruby3-editor}/issues/$AUTOP
 - **既にあるテストの期待値を変えたら、PR 本文の「## 期待値を変えたテスト」に、どのテストを・なぜ変えたかを書く**（#4084）。
   実装に合わせてテストを曲げて GREEN にしない。期待値が誤っていた・仕様が変わった・作りを動かしただけ、のどれかを理由に書く。
 - ローカルで流すのは**関連する直接のテストファイルだけ** + lint（**`bin/lint-changed`** で変えたファイルだけ。ルートの `npm run lint` の全体は流さない・全体は CI）。ディレクトリ全体や `npm test` は流さない（`CLAUDE.md` の「ローカルで流すテストの範囲」。全体実行は PR の CI で。どうしても全体の結果が要るときだけ例外で、理由を書く）。
-- 重い処理は `.claude/rules/parallel-work.md` の「重い処理の一覧」を読んでから流す（jest は `npm exec jest -- --runInBand <file>` でファイルを指定、dev server を 2 つ立てない、終わったらブラウザ・webpack の残りを確かめる）。
+- 重い処理は `.claude/rules/parallel-work.md` の「重い処理の一覧」を読んでから流す（jest は `npm exec jest -- --runInBand <file>` でファイルを指定、画面は CI のプレビューで確かめ、手元の dev server は例外（`dev-server start`）、終わったらブラウザの残りを確かめる）。
 - **翻訳キーを足したら `en.js` / `ja.js` / `ja-Hira.js` の 3 ファイルすべてに入れる**
   （`packages/scratch-gui/src/locales/`。`en.js` も省略しない・`.claude/rules/scratch-gui/development.md`
   の i18n 節）。コミット前に `git diff -U0 -- packages/scratch-gui/src/locales/` で同じキーが
@@ -151,10 +151,10 @@ bin/bot-git commit -m "<type>(<scope>): <subject>" -m "<body 各行 ≤100 字>"
 ```
 
 - コミットメッセージは Conventional Commits の形にそろえる（読みやすさのため。形の検査は無い）。
-- **push する最後の commit の本文に `[skip preview]` の行を足す**（`-m "[skip preview]"`）。このあとは AI のレビューで、
-  ブランチのプレビュー（`preview.smalruby.app`）を見ないので、CI にプレビューを作らせない（費用を減らすため・
-  `docs/autopilot/autonomous-contract.md` §5）。テストは CI でふつうに流れる。プレビューが要る verify は、
-  自分で作らせてから確かめる。
+- **画面を変えたときは、`[skip preview]` を付けずに push する。** CI がブランチのプレビュー（`preview.smalruby.app`）を作るので、
+  Draft PR を作ったあとに、そこで画面を確かめる（下の「3.2 画面を確かめる」）。
+- 画面の確かめが要らない push（内部だけの直し・テストだけの直しなど）は、最後の commit の本文に `[skip preview]` の行を足す
+  （`-m "[skip preview]"`。費用を減らすため・`docs/autopilot/autonomous-contract.md` §5）。テストは CI でふつうに流れる。
 - push は **`bin/autopilot-push --base "${AUTOPILOT_BASE_BRANCH:-develop}"`** を使う:
   - `route=bot` → Bot 名義で push された（通常経路。`bin/bot-git push` と同じ）
   - `route=refused`（終了コード 3）→ 変更に **Bot 権限外パス**（`.github/workflows/**`・`.github/actions/**`）が
@@ -167,6 +167,19 @@ bin/bot-git commit -m "<type>(<scope>): <subject>" -m "<body 各行 ≤100 字>"
 bin/bot-gh pr create --repo "$AUTOPILOT_REPO" --draft --base "${AUTOPILOT_BASE_BRANCH:-develop}" \
   --head "<branch>" --title "<type>(<scope>): <title> (#$AUTOPILOT_ISSUE)" --body-file <(...)
 ```
+
+### 3.2 画面を確かめる（画面を変えたときだけ・#5567）
+
+**CI のプレビューで確かめる。手元で dev server（webpack）を起動しない**。webpack は 1 つで 2〜3 GB を使い、
+動かしているあいだ、ほかの worker を始められなくなる。CI を待つ時間（5〜10 分ほど）は気にしなくてよい。
+
+1. プレビューができるまで待つ: `"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/preview-status --pr <PR> --wait 9`。Bash の制限時間を 10 分（600000）にして
+   **前面で**流し、`building` / `no-ci` ならもう一度流す。バックグラウンドで流して待たない（画面が動かないと、見張りが worker を止まったと見て再起動する）。
+2. `state` が `ready` なら、`pw-check` か `node "${AUTOPILOT_TOOLS:-tools/autopilot}"/../playwright-verify/on-preview.mjs --pr <PR> <確かめのスクリプト>` で確かめる
+   （書き方は `tools/autopilot/prompts/autopilot-verify.md` の 3-B）。
+3. 直したら、また push してプレビューで確かめる。1 回の push で確かめることをまとめ、push の回数を減らす。
+4. プレビューでは確かめられないとき（プレビューを作る CI が自分の変更と関係なく落ちている・手元でしか動かない設定）だけ、
+   `"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/dev-server start` を使う（3-B の「手元の dev server（例外）」）。断られたら、待たずにプレビューに戻る。
 
 ### 3.5 workflow のファイルを変えたいとき（`route=refused` のとき）
 
@@ -236,10 +249,8 @@ dev server やブラウザ（integration テストの chromedriver・chromium、
 自分が起動したものを止める。残すと親を失って動き続け、コンテナのメモリと CPU を食う
 （webpack の dev server が 2.4 GB まで大きくなった・作業場が消えたあとも chromium が残った例がある）。
 
-1. dev server は `tools/autopilot/prompts/autopilot-verify.md` の「dev server の起動と停止」の形で起動・停止する
-   （起動前に 8601 の持ち主の cwd を確かめる・`setsid -f` で起動して PGID を `$WT/tmp/dev-server.pgid` に記録する・
-   `kill -- "-$PGID"` でプロセスグループごと止める）。`npx` / `npm` のラッパーだけを止めない。
-   webpack は自分のコマンド行を `webpack` に書き換えるので、`pgrep -f 'webpack serve'` では見つからない。
+1. dev server は **`"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/dev-server stop`** で止める（起動も `dev-server start` だけ。`npm start` を直接使わない。
+   画面の確かめは、先に CI のプレビューで行う・`tools/autopilot/prompts/autopilot-verify.md` の 3-B）。
 2. 最後に **`"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/cleanup-leftovers`** を流す。`/proc/<pid>/cwd` が**自分の worktree** の
    webpack・chromedriver・chromium・headless_shell だけを止め、止めたものを出す（`--dry-run` で一覧だけ）。
    ほかの worker・人間のもの（cwd がほかの worktree や `/app`）は止めない。`pkill -f` のような広い一致を使わない。

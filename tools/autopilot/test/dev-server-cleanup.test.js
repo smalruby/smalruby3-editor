@@ -193,3 +193,15 @@ test('cleanupIssueWorktree: worktree を消す前にその worktree の dev serv
     assert.equal(r.status, 'removed');
     assert.deepEqual(order, [['stop', [7]], 'remove']);
 });
+
+test('devServerIssues: dev server を動かしている Issue だけを返す（#5567）', () => {
+    const { devServerIssues } = require('../src/phases');
+    const procs = [
+        { pid: 1, cwd: `${ROOT}/issue-1/packages/scratch-gui`, cmd: 'webpack' },
+        { pid: 2, cwd: `${ROOT}/issue-2`, cmd: '/usr/bin/chromedriver' },
+        { pid: 3, cwd: '/app/packages/scratch-gui', cmd: 'webpack' },
+        { pid: 4, cwd: `${ROOT}/issue-4`, cmd: '/bin/bash -c pgrep "webpack serve"' },
+    ];
+    assert.deepEqual([...devServerIssues(procs, ROOT)], [1]);
+    assert.deepEqual([...devServerIssues(null, ROOT)], []);
+});
