@@ -279,6 +279,11 @@ button.line-number {
     white-space: pre-wrap;
 }
 
+/* 行番号を押しても進む先が無いとき。いまの場所の文は消さずに、その下の行に出す */
+.follow-note:not(:empty) {
+    margin-top: $space-small;
+}
+
 .variable {
     padding: 0 0.375rem;
     border: 1px solid $color-border;

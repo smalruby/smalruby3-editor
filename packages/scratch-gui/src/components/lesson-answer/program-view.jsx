@@ -3,7 +3,7 @@ import classNames from 'classnames';
 import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
-import { changedNames, nextStepAtLine } from '../../lib/lessons/answer-problems/follow-steps';
+import { changedNames, isCutOff, nextStepAtLine } from '../../lib/lessons/answer-problems/follow-steps';
 import { formatValue } from '../../lib/lessons/answer-problems/read-answer';
 import codeIcon from '../gui/icon--code.svg';
 import costumesIcon from '../gui/icon--costumes.svg';
@@ -26,15 +26,20 @@ const TABS = [
     { id: 'gui.smalruby3.gui.japaneseTab', defaultMessage: 'Japanese', icon: japaneseIcon, isCurrent: true },
 ];
 
-const FollowPanel = ({ missingLine = null, onMove, position, trace }) => {
+// 行番号を押しても進む先が無いときの文（文言のキー）
+const noteOf = (trace, position, line) => {
+    if (isCutOff(trace, line)) return 'goesOn';
+    return trace.steps[position].line === line ? 'lastTime' : 'noMore';
+};
+
+const FollowPanel = ({ lastLine = null, onMove, position, trace }) => {
     const intl = useIntl();
     const t = (key, params) => intl.formatMessage(answerMessage(key), params);
     const last = trace.steps.length - 1;
     const { line, out, vars } = trace.steps[position];
     const changed = changedNames(trace.steps, position);
     const place = { now: position + 1, total: last + 1, line: line === null ? '' : lineLabel(line) };
-    let status = t(line === null ? 'finished' : 'position', place);
-    if (missingLine !== null) status = t('noMore', { line: lineLabel(missingLine) });
+    const note = lastLine === null ? null : t(noteOf(trace, position, lastLine), { line: lineLabel(lastLine) });
     const moves = [
         ['first', 'followFirst', 0],
         ['back', 'followBack', Math.max(0, position - 1)],
@@ -59,8 +64,12 @@ const FollowPanel = ({ missingLine = null, onMove, position, trace }) => {
                     </ValueButton>
                 ))}
                 <span className={styles.followPosition} data-testid="lesson-answer-follow-position" role="status">
-                    {status}
+                    {t(line === null ? 'finished' : 'position', place)}
                 </span>
+            </div>
+            {/* 読み上げに届くように、文が無いあいだも置いておく */}
+            <div className={styles.followNote} data-testid="lesson-answer-follow-note" role="status">
+                {note}
             </div>
             <div className={styles.variables} data-testid="lesson-answer-follow-variables">
                 {names.length === 0 && t('noVariables')}
@@ -80,8 +89,8 @@ const FollowPanel = ({ missingLine = null, onMove, position, trace }) => {
 };
 
 FollowPanel.propTypes = {
-    // 行番号を押したが、この先は動かない行
-    missingLine: PropTypes.number,
+    // 行番号を押したが、進む先が無い行
+    lastLine: PropTypes.number,
     onMove: PropTypes.func.isRequired,
     position: PropTypes.number.isRequired,
     trace: PropTypes.shape({ out: PropTypes.array.isRequired, steps: PropTypes.array.isRequired }).isRequired,
@@ -107,17 +116,18 @@ const ProgramView = ({
     const intl = useIntl();
     const t = (key, params) => intl.formatMessage(answerMessage(key), params);
     const { position, trace } = follow || { position: null, trace: null };
-    const [missingLine, setMissingLine] = useState(null);
-    useEffect(() => setMissingLine(null), [position]);
+    const [lastLine, setLastLine] = useState(null);
+    useEffect(() => setLastLine(null), [position]);
     const currentLine = trace ? trace.steps[position].line : null;
     const currentRef = useRef(null);
     useEffect(() => {
         const element = currentRef.current;
         if (element && element.scrollIntoView) element.scrollIntoView({ block: 'nearest' });
-    }, [currentLine, position]);
+        // 足した文の分だけプログラムの欄が低くなるので、文が出たときも光る行を見せる
+    }, [currentLine, lastLine, position]);
     const handleMove = useCallback(
         (to) => {
-            setMissingLine(null);
+            setLastLine(null);
             onMove(to);
         },
         [onMove],
@@ -125,7 +135,7 @@ const ProgramView = ({
     const goToLine = useCallback(
         (line) => {
             const to = nextStepAtLine(trace.steps, position, line);
-            if (to === null) setMissingLine(line);
+            if (to === null) setLastLine(line);
             else onMove(to);
         },
         [onMove, position, trace],
@@ -212,9 +222,7 @@ const ProgramView = ({
                         />
                     )}
                 </div>
-                {trace && (
-                    <FollowPanel missingLine={missingLine} position={position} trace={trace} onMove={handleMove} />
-                )}
+                {trace && <FollowPanel lastLine={lastLine} position={position} trace={trace} onMove={handleMove} />}
             </div>
         </section>
     );

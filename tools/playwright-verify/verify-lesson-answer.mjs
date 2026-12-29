@@ -190,6 +190,59 @@ const run = async (size, mode, course) => {
         await press(id('follow-first'));
     };
 
+    // どの行番号も、進む先が無くなるまで押す。最後の文が光っている行と食い違わず、いまの場所の文・光る行・プログラムの行を隠さない
+    const checkLineNumbers = async (challengeId) => {
+        const see = () =>
+            page.evaluate(() => {
+                const get = (name) => document.querySelector(`[data-testid="lesson-answer-${name}"]`);
+                const code = get('program');
+                const editor = get('editor') || code;
+                const lit = code.querySelector('[aria-current="step"]');
+                const [box, row] = [code, lit || code].map((el) => el.getBoundingClientRect());
+                return {
+                    place: get('follow-position').textContent,
+                    note: get('follow-note').textContent,
+                    lit: lit ? lit.textContent.match(/\(\d+\)/)[0] : null,
+                    isLitShown: row.top >= box.top - 1 && row.bottom <= box.bottom + 1,
+                    over: Math.max(code.scrollHeight - code.clientHeight, editor.scrollHeight - editor.clientHeight),
+                    followOver: get('follow').scrollHeight - get('follow').clientHeight,
+                };
+            });
+        const names = await page.$$eval('[data-testid^="lesson-answer-line-number-"]', (all) =>
+            all.map((button) => button.dataset.testid.replace('lesson-answer-', '')),
+        );
+        const stopAt = async (name) => {
+            // 何十回も押すので、画面の中でまとめて押す（描き直しは 1 回ごとに待つ）
+            const isStopped = await page.evaluate(async (selector) => {
+                for (let i = 0; i < 60; i++) {
+                    document.querySelector(selector).click();
+                    await new Promise((done) => requestAnimationFrame(() => setTimeout(done)));
+                    if (document.querySelector('[data-testid="lesson-answer-follow-note"]').textContent) return true;
+                }
+                return false;
+            }, id(name));
+            if (!isStopped) throw new Error(`${challengeId} ${name} を押しても止まらない`);
+            return see();
+        };
+        const checkNote = (name, now, isEnd) => {
+            const label = `(${name.split('-').pop().padStart(2, '0')})`;
+            const isLast = now.lit === label;
+            const note = isLast ? `${label} が動くのは、ここが最後です` : `この先、${label} は動きません`;
+            const isPlace = now.lit ? now.place.endsWith(`次に動くのは ${now.lit}`) : now.place.endsWith('終わりました');
+            const isOk = now.note === note && isPlace && now.isLitShown && now.over <= 0 && now.followOver <= 0;
+            check(`${challengeId} ${name}${isEnd ? '（終わり）' : ''}`, isOk, JSON.stringify(now));
+        };
+        for (const name of names) {
+            if (await page.locator(`${id('follow-first')}[aria-disabled="false"]`).count()) await page.click(id('follow-first'));
+            checkNote(name, await stopAt(name), false);
+            if (name === names[0] || name === names[names.length - 1]) await shot(`${challengeId}-${name}`);
+            if (await page.locator(`${id('follow-last')}[aria-disabled="false"]`).count()) await page.click(id('follow-last'));
+            check(`${challengeId} 終わりへ動くと、足した文が消える`, (await see()).note === '');
+            checkNote(name, await stopAt(name), true);
+        }
+        await page.click(id('follow-first'));
+    };
+
     // 表・回数
     const solveFields = async (challengeId, answers) => {
         const firstField = `${id('panel')} input`;
@@ -373,6 +426,7 @@ const run = async (size, mode, course) => {
         check(`${challengeId} 正解`, (await page.textContent(id('message'))).includes('正解です'));
         check(`${challengeId} ［次へ］が見える`, await isShown(id('next')));
         await shot(`${challengeId}-right`);
+        if (mode === 'mouse') await checkLineNumbers(challengeId);
         if (challengeId === 'array-index-l3-table') {
             await checkFollowEnds(challengeId);
             await press(id('run'));
