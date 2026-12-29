@@ -126,3 +126,73 @@ describe('useTeacherEvaluation — まとめて返却と出し直し', () => {
         expect(deps.handleTeacher401).toHaveBeenCalledTimes(1);
     });
 });
+
+// メンバーの詳細で「直して、もう一度出してもらう」と返した席の印を、まとめて返却で消さない（#5566）。
+describe('useTeacherEvaluation — まとめて返却と「もう一度」の印', () => {
+    const askedAgain = (seat, over) =>
+        submission(seat, { status: 'returned', teacherComment: '直そう', resubmitRequested: true, ...over });
+    const seen = (seat) => submission(seat, { status: 'returned', teacherComment: '見た', resubmitRequested: false });
+    const sentMarks = () =>
+        Object.fromEntries(mockUpdateSubmission.mock.calls.map((call) => [call[2], call[3].resubmitRequested]));
+
+    beforeEach(() => mockUpdateSubmission.mockResolvedValue({}));
+
+    test('「もう一度」で返してある席だけ、印を付けたまま返す', async () => {
+        mockListSubmissions.mockResolvedValue({ submissions: [askedAgain(1), seen(2), submission(3)] });
+        const { hook } = await setup();
+        await returnAll(hook);
+        expect(sentMarks()).toEqual({ s1: true, s2: undefined, s3: undefined });
+        expect(mockUpdateSubmission.mock.calls[0][3].teacherComment).toBe('コメント1');
+        expect(hook.result.current.evalResult).toEqual({ kind: 'return', count: 3 });
+    });
+
+    test('表を読み込んだあとに選び直していたら、いまの印に合わせる', async () => {
+        mockListSubmissions.mockResolvedValue({ submissions: [askedAgain(1), seen(2), submission(3)] });
+        const { hook } = await setup();
+        mockListSubmissions.mockResolvedValue({ submissions: [seen(1), askedAgain(2), askedAgain(3)] });
+        await returnAll(hook);
+        expect(sentMarks()).toEqual({ s1: undefined, s2: true, s3: true });
+    });
+
+    test('出し直したあとの新しい提出は「見ました」で返す', async () => {
+        mockListSubmissions.mockResolvedValue({ submissions: [askedAgain(1), submission(2), submission(3)] });
+        const { hook } = await setup();
+        mockListSubmissions.mockResolvedValue({
+            submissions: [
+                submission(1, { submissionId: 's1b', previousTeacherComment: '直そう', resubmitRequested: false }),
+                submission(2),
+                submission(3),
+            ],
+        });
+        // 読み込み直す前は、前の提出に印を付けずに送り、409 で飛ばす。
+        mockUpdateSubmission.mockImplementation((token, id, submissionId) =>
+            submissionId === 's1' ? Promise.reject(replaced()) : Promise.resolve({}),
+        );
+        await returnAll(hook);
+        expect(sentMarks()).toEqual({ s1: undefined, s2: undefined, s3: undefined });
+        expect(hook.result.current.evalResult).toEqual({ kind: 'return', count: 2, replacedSeats: [1] });
+        await act(async () => hook.result.current.handleLoadSubmissions());
+        mockUpdateSubmission.mockClear();
+        await returnAll(hook);
+        expect(sentMarks()).toEqual({ s1b: undefined, s2: undefined, s3: undefined });
+    });
+
+    test('いまの印を読めなければ、1 件も返さずに止まって知らせる。下書きは残る', async () => {
+        const { hook, deps } = await setup();
+        mockListSubmissions.mockRejectedValue(new Error('offline'));
+        await returnAll(hook);
+        expect(mockUpdateSubmission).not.toHaveBeenCalled();
+        expect(deps.showError).toHaveBeenCalledTimes(1);
+        expect(hook.result.current.evalResult).toEqual({ kind: 'return', failed: true, done: 0, total: 3 });
+        expect(hook.result.current.evalProgress).toBeNull();
+        expect(hook.result.current.hasUnsavedWork).toBe(true);
+    });
+
+    test('いまの印を読むときにログインが切れていたら、返さずにログインへ戻す', async () => {
+        const { hook, deps } = await setup();
+        mockListSubmissions.mockRejectedValue(Object.assign(new Error('x'), { status: 401 }));
+        await returnAll(hook);
+        expect(mockUpdateSubmission).not.toHaveBeenCalled();
+        expect(deps.handleTeacher401).toHaveBeenCalledTimes(1);
+    });
+});
