@@ -3001,6 +3001,21 @@ export default {
     'gui.classroom.reflection.teacherComment': "Teacher's comment",
     'gui.classroom.reflection.previousComment': 'Previous comment (before you submitted again)',
     'gui.classroom.reflection.closed': 'This assignment cannot be submitted now.',
+    'gui.classroom.reflection.work': 'Work on this assignment',
+    'gui.classroom.reflection.submitNote':
+        'This is the project you are making now. Submit it to send it to your teacher and look back at it later.',
+    'gui.classroom.reflection.submit': 'Submit what I have made so far',
+    'gui.classroom.reflection.resubmitNote': 'You have changed your project since you submitted it.',
+    'gui.classroom.reflection.replaceNote': 'You can submit the project you are making now.',
+    'gui.classroom.reflection.resubmit': 'Submit again',
+    'gui.classroom.reflection.replaceQuestion':
+        'The project you are making now will replace the one you submitted before. Submit it?',
+    'gui.classroom.reflection.notMade': 'You have not made anything yet',
+    'gui.classroom.reflection.locked':
+        '{count} more to clear the assignment. You can submit your project after that.',
+    'gui.classroom.reflection.fixNote': 'After you fix it, you can submit it again.',
+    'gui.classroom.reflection.fix': 'Open my project and fix it',
+    'gui.classroom.reflection.fixHint': 'Once you fix it, you can submit it again',
     'gui.classroom.reflection.prev': '◀ Previous',
     'gui.classroom.reflection.start': 'From the beginning',
     'gui.classroom.reflection.next': 'Next ▶',

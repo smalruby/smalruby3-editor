@@ -233,7 +233,7 @@ const StudentClassAssignments = ({
                             id="gui.classroom.classAssignments.confirm.cancel"
                         />
                     </StudentTextLink>
-                    {fromExpired ? (
+                    {fromExpired || switchConfirm.cannotSubmit ? (
                         <button
                             autoFocus
                             className={`${partStyles.mainButton} ${styles.confirmMain}`}
@@ -244,7 +244,7 @@ const StudentClassAssignments = ({
                         >
                             <FormattedMessage
                                 defaultMessage="Move"
-                                description="Main button: move to another assignment when the current one is past its storage period and cannot be submitted"
+                                description="Main button: move to another assignment when the current one cannot be submitted (past its storage period, a lesson not cleared yet, archived)"
                                 id="gui.classroom.classAssignments.confirm.move"
                             />
                         </button>

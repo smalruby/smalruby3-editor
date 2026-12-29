@@ -57,27 +57,41 @@ const revealInStrip = (strip, thumb) => {
  * 生徒の「ふりかえり」（EPIC #5514）。課題の一覧の［▶ ふりかえり］から開き、自分の作品と先生のコメントを、
  * 授業の回ごとに 1 枚ずつ見る。画面の決まりは docs/classroom/screens/student-reflection.md。
  * @param {object} props - component props
+ * @param {boolean} [props.busy] - 送っている・移っている
  * @param {?string} props.currentId - 見ている回
+ * @param {?string} [props.error] - 出せなかった・移れなかったときの文
  * @param {boolean} props.failed - 確かめ直せなかった
  * @param {boolean} props.isLoading - はじめて読みこんでいる
+ * @param {?object} [props.openWorkImages] - まだ出していない、いまの作品の画像
+ * @param {?React.ReactNode} [props.replaceConfirm] - いまの作品を置きかえる前の確認
  * @param {?number} props.seatNumber - 出席番号
  * @param {Array<object>} props.slides - reflectionOf の回
  * @param {?string} props.startId - ［はじめから見る］の行き先
+ * @param {boolean} [props.submitting] - 送っている
  * @param {Function} props.onBack - 課題の一覧へもどる
  * @param {Function} props.onRetry - もう一度確かめる
  * @param {Function} props.onSelect - 回を移る (classroomId)
+ * @param {Function} [props.onSubmit] - いまの作品を出す
+ * @param {Function} [props.onWork] - その課題に取り組む・作品を開いて直す (回)
  * @returns {React.ReactElement} the screen
  */
 const StudentReflection = ({
+    busy = false,
     currentId = null,
+    error = null,
     failed = false,
     isLoading = false,
+    openWorkImages = null,
+    replaceConfirm = null,
     seatNumber = null,
     slides,
     startId = null,
+    submitting = false,
     onBack,
     onRetry,
     onSelect,
+    onSubmit,
+    onWork,
 }) => {
     const intl = useIntl();
     const index = slides.findIndex((s) => s.classroomId === currentId);
@@ -103,7 +117,7 @@ const StudentReflection = ({
         if (!focused || focused === document.body || focused.disabled) {
             screenRef.current.focus({ preventScroll: true });
         }
-    }, [currentId, failed, isLoading]);
+    }, [currentId, failed, isLoading, busy, slide?.action?.kind]);
     const stripRef = useRef(null);
     useLayoutEffect(() => {
         const thumb = stripRef.current && stripRef.current.querySelector('[aria-current="true"]');
@@ -124,7 +138,7 @@ const StudentReflection = ({
             onKeyDown={handleKeyDown}
         >
             <div className={styles.top}>
-                <StudentTextLink dataTestId="reflection-back" onClick={onBack}>
+                <StudentTextLink dataTestId="reflection-back" disabled={busy} onClick={onBack}>
                     <FormattedMessage
                         defaultMessage="◀ Assignment list"
                         description="Look back: link back to the student class assignment list"
@@ -154,6 +168,11 @@ const StudentReflection = ({
                 )}
             </div>
 
+            {error && (
+                <div className={styles.error} data-testid="reflection-error" role="alert">
+                    {error}
+                </div>
+            )}
             {failed && (
                 <div className={styles.failed} data-testid="reflection-failed" role="alert">
                     <FormattedMessage
@@ -192,7 +211,16 @@ const StudentReflection = ({
             {slide && (
                 <>
                     {/* key: 移ったら、選んだスプライトを引き継がない */}
-                    <StudentReflectionSlide key={slide.classroomId} slide={slide} />
+                    <StudentReflectionSlide
+                        busy={busy}
+                        key={slide.classroomId}
+                        openWorkImages={openWorkImages}
+                        replaceConfirm={replaceConfirm}
+                        slide={slide}
+                        submitting={submitting}
+                        onSubmit={onSubmit}
+                        onWork={onWork}
+                    />
                     <div className={styles.nav}>
                         <StudentTextLink dataTestId="reflection-prev" disabled={!previous} onClick={handlePrev}>
                             <FormattedMessage
@@ -262,15 +290,22 @@ const StudentReflection = ({
 };
 
 StudentReflection.propTypes = {
+    busy: PropTypes.bool,
     currentId: PropTypes.string,
+    error: PropTypes.string,
     failed: PropTypes.bool,
     isLoading: PropTypes.bool,
+    openWorkImages: PropTypes.object,
+    replaceConfirm: PropTypes.node,
     seatNumber: PropTypes.number,
     slides: PropTypes.arrayOf(PropTypes.object).isRequired,
     startId: PropTypes.string,
     onBack: PropTypes.func.isRequired,
     onRetry: PropTypes.func.isRequired,
     onSelect: PropTypes.func.isRequired,
+    onSubmit: PropTypes.func,
+    onWork: PropTypes.func,
+    submitting: PropTypes.bool,
 };
 
 export default StudentReflection;

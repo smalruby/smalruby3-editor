@@ -3,11 +3,13 @@
 //   - 回を移ると、先生がそのあいだに返した内容が読める。通信が切れたら知らせと［もう一度］。
 //   - 課題の一覧から返却済みの課題へ移ると、返却と先生のコメントが読める（#5302）。
 //   - 片方のタブで「クラスから出る」と、もう片方のふりかえりも閉じ、作品は残る。
+//   - いまの作品を出す・出したあとに変えて出し直す・出していない回と「もう一度出そう」の回を取り戻して、その回へ戻る（#5556）。
+//     通信は「要求が届かない」「届いたのに返事が来ない」の両方で切る。
 //   - 1300×600・1024×600・844×390・667×320 で、本文がスクロールせず、［次へ ▶］の位置が回によって動かない。
 // classroom API は page.route で、小さなサーバーに差しかえる（dev server だけが前提）。操作はタップだけ。
 //
 //   node verify-classroom-reflection.mjs
-//   PART=fits node verify-classroom-reflection.mjs        # 一部だけ（flow / tabs / fits / phone）
+//   PART=fits node verify-classroom-reflection.mjs        # 一部だけ（flow / catchup / tabs / fits / phone）
 //   DOCS_SHOTS=1 node verify-classroom-reflection.mjs     # + docs/classroom/screenshots
 //   BASE=https://preview.smalruby.app/<slug> node verify-classroom-reflection.mjs
 import { chromium } from 'playwright';
@@ -60,12 +62,15 @@ const makeServer = () => {
     const server = {
         offline: false,
         calls: 0,
+        complete: 'ok', // ok / unreached（要求が届かない）/ lost（届いたのに返事が来ない）
+        submitted: [],
+        sb3: null,
         rounds: [
             ...[...Array(8)].map((_, i) =>
                 round(`a${i + 1}`, `前の単元の課題 ${i + 1}`, UNIT[0], -120 + i * 7, { submission: submission('#7c8aa5', `${i + 1}`), status: 'returned' })),
             round('b1', '順次：ねこに自己紹介をさせよう', UNIT[1], -42, {
                 status: 'returned',
-                submission: submission('#4c97ff', 'じこしょうかい', { resubmitRequested: true, teacherComment: 'せりふが速くて読めません。待つ時間を足して、もう一度出してください。' }),
+                submission: submission('#4c97ff', 'じこしょうかい', { resubmitRequested: true, teacherComment: 'せりふが速くて読めません。待つ時間を足して、もう一度出してください。', previousTeacherComment: LONG }),
             }),
             round('b2', '反復：ずっと動き回るアニメーションを作ろう', UNIT[1], -35, {
                 status: 'returned',
@@ -82,7 +87,22 @@ const makeServer = () => {
         ],
     };
     server.find = (id) => server.rounds.find((r) => r.classroomId === id);
+    const commit = (id) => {
+        const found = server.find(id);
+        const submittedAt = new Date().toISOString();
+        const before = found.submission || {};
+        server.submitted.push(id);
+        found.status = 'submitted';
+        found.submission = submission('#cf63cf', 'ゲーム', {
+            submittedAt, previousTeacherComment: before.teacherComment || before.previousTeacherComment || null,
+        });
+        return { status: 'submitted', submittedAt };
+    };
     server.route = async (ctx) => {
+        await ctx.route('**/mock-s3/**', (route) =>
+            route.request().method() === 'GET'
+                ? route.fulfill({ body: server.sb3, contentType: 'application/octet-stream' })
+                : route.fulfill({ status: 200, body: '' }));
         await ctx.route('**/classrooms/**', async (route) => {
             const url = route.request().url();
             const auth = route.request().headers().authorization || '';
@@ -105,7 +125,18 @@ const makeServer = () => {
                 const to = JSON.parse(route.request().postData()).toClassroomId;
                 return json({ classroomId: to, className: '技術 2年1組', classYear: 2026, assignmentName: server.find(to).name, seatNumber: 7, memberId: 'seat-07', sessionToken: `tok-${to}`, startedBefore: true, hasAssignment: false });
             }
-            if (/continuable-submissions$/.test(url)) return json({ current: null, previous: null });
+            if (/\/submissions$/.test(url)) {
+                return json({ submissionId: `s${Date.now()}`, uploadUrl: `${BASE}/mock-s3/p`, thumbnailUploadUrl: `${BASE}/mock-s3/t`, screenshotUploadUrls: [...Array(10)].map((_, i) => `${BASE}/mock-s3/${i}`), submittedAt: new Date().toISOString() });
+            }
+            if (/\/complete$/.test(url)) {
+                if (server.complete === 'unreached') return route.abort();
+                const answer = commit(id);
+                return server.complete === 'lost' ? route.abort() : json(answer);
+            }
+            if (/continuable-submissions$/.test(url)) {
+                const s = server.sb3 && found && found.submission;
+                return json({ current: s ? { classroomId: id, submittedAt: s.submittedAt, projectUrl: `${BASE}/mock-s3/project.sb3` } : null, previous: null });
+            }
             if (/\/assignment$/.test(url)) return json({ assignment: null, lesson: null, peerView: 'none' });
             return json({});
         });
@@ -257,6 +288,153 @@ const flow = async () => {
     await ctx.close();
 };
 
+/** ブロックを 1 つ足す（生徒の変更として数えられるよう、先に画面を押す）。 */
+const makeWork = async (page, count = 1) => {
+    await page.waitForTimeout(200);
+    await page.evaluate((n) => {
+        window.dispatchEvent(new Event('pointerdown'));
+        const { vm } = window.smalruby;
+        const { blocks } = vm.editingTarget;
+        const made = Object.keys(blocks._blocks).length;
+        for (let i = 0; i < n; i++) {
+            const id = `made${made + i}`;
+            blocks.createBlock({ id, opcode: 'motion_ifonedgebounce', inputs: {}, fields: {}, next: null, parent: null, shadow: false, topLevel: true, x: 40, y: 40 + (made + i) * 90 });
+        }
+        vm.emitWorkspaceUpdate();
+        vm.runtime.emitProjectChanged();
+    }, count);
+    await page.waitForTimeout(300);
+};
+const closeModal = async (page) => {
+    await page.locator('[class*="modal_header-item-close"] [role="button"]').tap();
+    await page.locator(tid('classroom-modal')).waitFor({ state: 'detached' });
+};
+const actionKind = async (page) => {
+    const row = page.locator(tid('reflection-action'));
+    return (await row.count()) ? row.getAttribute('data-kind') : null;
+};
+const submitFromMenu = async (page) => {
+    await page.locator(tid('classroom-menu-submit')).tap();
+    await page.locator(tid('classroom-submit-confirm')).tap();
+};
+const submitHere = async (page) => {
+    await page.locator(tid('reflection-submit')).tap();
+    await page.locator(`${tid('reflection-submit')}:disabled`).waitFor({ state: 'detached', timeout: 20000 });
+};
+
+/** いまの作品を出す・出し直す・出していない回と「もう一度出そう」の回を取り戻す（#5556）。操作はタップだけ。 */
+const catchup = async () => {
+    const server = makeServer();
+    const ctx = await newContext({ width: 1300, height: 600 }, server);
+    const page = await openPage(ctx);
+    const chips = async () => (await textOf(page, 'reflection-chip')).join('+');
+    const name = async () => (await textOf(page, 'reflection-name'))[0];
+
+    await openReflection(page);
+    check('何も作っていなければ「まだ作っていません」で、出すボタンが無い（R2）',
+        (await textOf(page, 'reflection-no-submission'))[0].includes('まだ作っていません') &&
+        (await page.locator(tid('reflection-submit')).count()) === 0);
+    await closeModal(page);
+    await makeWork(page, 3);
+    await openReflection(page);
+    await page.locator(tid('reflection-program-image')).waitFor();
+    check('いま作っている作品と［ここまでを提出する］が出る（R2）',
+        (await actionKind(page)) === 'submit' && (await page.locator(tid('reflection-stage-image')).count()) === 1);
+    await shot(page, 'submit', '0415-student-reflection-submit.png');
+
+    server.complete = 'unreached';
+    await submitHere(page);
+    check('要求が届かなければ、理由が出て、もう一度出せる（T10）',
+        (await page.locator(tid('reflection-error')).count()) === 1 && (await actionKind(page)) === 'submit' && server.submitted.length === 0);
+    const failed = await measure(page);
+    check('理由が出ても、本文がスクロールしない', failed.scroll <= 0 && failed.over <= 1, JSON.stringify(failed));
+    await shot(page, 'submit-failed');
+    server.complete = 'lost';
+    await submitHere(page);
+    check('届いたのに返事が来なければ、提出済みになり、変えていますと言わない（T13・X5）',
+        (await chips()) === '提出済み' && (await actionKind(page)) === null &&
+        (await page.locator(tid('reflection-error')).count()) === 0 && server.submitted.join() === 'b7');
+    server.complete = 'ok';
+    await closeModal(page);
+
+    await makeWork(page);
+    await openReflection(page);
+    check('出したあとに変えると［もう一度提出する］（R13）', (await actionKind(page)) === 'resubmit');
+    await shot(page, 'resubmit', '0416-student-reflection-resubmit.png');
+    await goTo(page, 'b3');
+    await page.locator(tid('reflection-work')).tap();
+    await page.locator(tid('class-assignment-switch-confirm')).waitFor();
+    await page.locator(tid('class-assignment-switch-cancel')).tap();
+    check('作りかけなら移る前に確かめ、やめると見ていた回のまま（R9）', (await name()).startsWith('分岐'));
+    await goTo(page, 'b7');
+    await submitHere(page);
+    check('もう一度出せる', server.submitted.join() === 'b7,b7' && (await actionKind(page)) === null);
+
+    // 出していない回（R5）
+    await goTo(page, 'b3');
+    await page.locator(tid('reflection-work')).tap();
+    await page.locator(tid('classroom-phase-student-joined')).waitFor();
+    check('確かめずに移り、今日の課題のカードを出さずに、始め方が出る（O6a・T23）',
+        (await page.locator(tid('classroom-stream-meta')).count()) === 0 &&
+        (await page.locator(tid('classroom-modal')).innerText()).includes('分岐'));
+    await shot(page, 'start', '0417-student-reflection-start.png');
+    await closeModal(page);
+    await makeWork(page);
+    server.complete = 'unreached';
+    await submitFromMenu(page);
+    await page.locator(tid('classroom-error')).waitFor({ timeout: 20000 });
+    check('移った先で出せなければ、戻らない（O6c）', (await page.locator(tid('student-reflection')).count()) === 0);
+    server.complete = 'ok';
+    await page.locator(tid('classroom-submit-confirm')).tap();
+    await page.locator(tid('reflection-slide')).waitFor({ timeout: 20000 });
+    check('出し終えると、その回へ戻る（R5）', (await name()).startsWith('分岐') && (await chips()) === '提出済み', await chips());
+
+    // もう一度出す回（R7）
+    server.sb3 = Buffer.from(await page.evaluate(async () => {
+        const blob = await window.smalruby.vm.saveProjectSb3();
+        const bytes = new Uint8Array(await new Response(blob).arrayBuffer());
+        return btoa(bytes.reduce((s, b) => s + String.fromCharCode(b), ''));
+    }), 'base64');
+    await goTo(page, 'b1');
+    check('「もう一度出そう」の回に［作品を開いて直す］（R7）', (await actionKind(page)) === 'fix');
+    await page.locator(tid('reflection-work')).tap();
+    await page.locator(tid('classroom-modal')).waitFor({ state: 'detached', timeout: 20000 });
+    check('前に出した作品が開く', await page.evaluate(() => window.smalruby.vm.runtime.targets.some((t) => t.blocks.getBlock('made0'))));
+    await page.waitForTimeout(500);
+    await openReflection(page);
+    await goTo(page, 'b1');
+    check('開いて、まだ変えていなければ案内だけ（H15）',
+        (await actionKind(page)) === 'fixHint' && (await page.locator(tid('reflection-submit')).count()) === 0);
+    await closeModal(page);
+    await makeWork(page);
+    await openReflection(page);
+    await goTo(page, 'b1');
+    check('変えると［もう一度提出する］', (await actionKind(page)) === 'resubmit');
+    await submitHere(page);
+    check('出し直すと「もう一度出そう」が消え、前のコメントが残る（R7・R12）',
+        (await chips()) === '提出済み' && (await textOf(page, 'reflection-previous-comment'))[0].includes('待つ時間'));
+    check('いま開いている課題にだけ届いた（R3）', server.submitted.join() === 'b7,b7,b3,b1', server.submitted.join());
+    await ctx.close();
+
+    // 別の端末で出した課題に、この端末の作りかけを出す（H16a）
+    const other = makeServer();
+    other.find('b7').submission = submission('#4c97ff', '家で作った', { submittedAt: at(-0.01) });
+    other.find('b7').status = 'submitted';
+    const ctx2 = await newContext({ width: 1300, height: 600 }, other);
+    const page2 = await openPage(ctx2);
+    await makeWork(page2);
+    await openReflection(page2);
+    check('別の作品なら「変えています」と言わない', (await actionKind(page2)) === 'replace');
+    await page2.locator(tid('reflection-submit')).tap();
+    await page2.locator(tid('reflection-replace-confirm')).waitFor();
+    const asking = await measure(page2);
+    check('置きかわることを確かめる。本文がスクロールしない（H16a）', asking.scroll <= 0 && asking.over <= 1, JSON.stringify(asking));
+    await shot(page2, 'replace', '0418-student-reflection-replace.png');
+    await page2.locator(tid('reflection-replace-confirm-cancel')).tap();
+    check('やめると、前の提出のまま', other.submitted.length === 0);
+    await ctx2.close();
+};
+
 const otherTab = async () => {
     const server = makeServer();
     const ctx = await newContext({ width: 1300, height: 600 }, server);
@@ -290,14 +468,24 @@ const fits = async (width, height, locale) => {
     const server = makeServer();
     const ctx = await newContext({ width, height }, server);
     const page = await openPage(ctx, locale);
+    await makeWork(page, 3);
     await openReflection(page);
     const all = {};
     for (const id of ['b7', 'b6', 'b5', 'b4', 'b3', 'b2', 'b1', 'a1']) {
         await goTo(page, id);
         await page.waitForTimeout(450);
         all[id] = await measure(page);
-        if (id === 'b2' || id === 'b5') await shot(page, `${width}x${height}-${locale}-${id}`);
+        if (['b1', 'b2', 'b3', 'b5', 'b7'].includes(id)) await shot(page, `${width}x${height}-${locale}-${id}`);
     }
+    // コメントが 2 つある「もう一度」の課題を開いていて、作りかけを置きかえる前に確かめる
+    const b7 = server.find('b7');
+    Object.assign(b7, { status: 'returned', submission: submission('#cf63cf', 'ゲーム', { resubmitRequested: true, teacherComment: LONG, previousTeacherComment: LONG }) });
+    server.sb3 = Buffer.from('x');
+    await goTo(page, 'b7');
+    await page.locator(tid('reflection-work')).tap();
+    await page.locator(tid('classroom-replace-confirm')).waitFor();
+    all.asking = await measure(page);
+    await shot(page, `${width}x${height}-${locale}-asking`);
     const values = Object.values(all);
     const name = `${width}×${height} ${locale}`;
     check(`${name}: 本文もページもスクロールせず、中身がはみ出さない`,
@@ -306,13 +494,15 @@ const fits = async (width, height, locale) => {
     check(`${name}: ［次へ ▶］が見えて、回によって動かない`,
         new Set(values.map((v) => v.nextTop)).size === 1 && values[0].nextBottom <= height && values[0].nextRight <= width,
         `下端 ${values[0].nextBottom}/${height}`);
-    const smallest = Math.min(...values.map((v) => v.works));
-    check(`${name}: 作品の画像の高さ`, smallest >= (height < 400 ? 60 : 120), `いちばん低い回 ${smallest}px`);
+    // 確かめているあいだは、画像が小さくなってよい
+    const smallest = Math.min(...values.filter((v) => v !== all.asking).map((v) => v.works));
+    check(`${name}: 作品の画像の高さ`, smallest >= (height < 400 ? 50 : 120), `いちばん低い回 ${smallest}px`);
     await ctx.close();
 };
 
 const PARTS = {
     flow,
+    catchup,
     tabs: otherTab,
     fits: async () => {
         await Promise.all([fits(1300, 600, 'ja'), fits(1300, 600, 'ja-Hira')]);
@@ -320,7 +510,7 @@ const PARTS = {
     },
     phone: () => Promise.all([fits(844, 390, 'ja'), fits(667, 320, 'ja')]),
 };
-for (const part of (process.env.PART || 'flow,tabs,fits,phone').split(',')) await PARTS[part]();
+for (const part of (process.env.PART || 'flow,catchup,tabs,fits,phone').split(',')) await PARTS[part]();
 await browser.close();
 const failed = results.filter((ok) => !ok).length;
 console.log(`${results.length - failed}/${results.length} PASS`);
