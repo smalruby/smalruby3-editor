@@ -100,13 +100,14 @@ BASE=https://preview.smalruby.app/<slug>/ node verify-classroom-lesson-start.mjs
 
 ```bash
 cd tools/playwright-verify
-BASE=https://preview.smalruby.app/<slug>/ ONLY=lesson,unit,overlap,devices,nextday node verify-classroom-reflection-e2e.mjs   # 3 分ほど（2 つずつ並べて流す）
+BASE=https://preview.smalruby.app/<slug>/ ONLY=lesson,stays,unit,overlap,devices,nextday node verify-classroom-reflection-e2e.mjs   # 3 分ほど（2 つずつ並べて流す）
 BASE=https://preview.smalruby.app/<slug>/ ONLY=halfyear node verify-classroom-reflection-e2e.mjs                              # 1 分ほど（速さを測るので単独で流す）
 ```
 
 | 場面 | 見るもの |
 |---|---|
 | `lesson` | 参加 → 今日の回 → ここから出す（要求が届かない・届いたのに返事が来ない）→ 先生の画面に届く → 出し直す → 先生が今日の課題を替える |
+| `stays` | 回を移らずに出すあいだに、先生が今日の課題を替える（提出が届かない・届く）・アーカイブする。見ていた回のまま |
 | `unit` | 単元が 2 つ・トピックなし・未定・片づけた・レッスンだけの回の並びと札 → 先生がその場で返す → 「もう一度」の回と、出していない回を取り戻す → 一覧から返却済みの課題へ移る |
 | `overlap` | 先生が書いているあいだ・返したあとに直しているあいだ・送っている途中に、出し直しが重なる。まとめて返却 |
 | `devices` | 2 つのタブ・別の端末・共用のパソコン（読み込みの途中も見る）・別の端末で入り直す・先生が席を空ける |

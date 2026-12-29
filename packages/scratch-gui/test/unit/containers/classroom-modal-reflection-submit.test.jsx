@@ -119,6 +119,7 @@ const makeServer = () => {
     const find = (id) => rounds.find((r) => r.classroomId === id);
     let count = 0;
     const s = { rounds, find, posts: [], completeFails: null, listFails: null, switchFails: null, lesson: null };
+    s.today = 'l5';
     s.submitted = (id, over = {}, status = 'submitted') =>
         Object.assign(find(id), { status, submission: { submittedAt: '2026-12-23T01:00:00.000Z', ...over } });
     const commit = (id) => {
@@ -148,7 +149,7 @@ const makeServer = () => {
         }),
         listMyClassSubmissions: async () => {
             if (s.listFails) throw s.listFails;
-            return { topics: [], todayAssignmentId: 'l5', assignments: rounds.map((r) => ({ ...r })) };
+            return { topics: [], todayAssignmentId: s.today, assignments: rounds.map((r) => ({ ...r })) };
         },
         getAssignment: async () => ({ assignment: null, lesson: s.lesson }),
         getContinuableSubmissions: async (_token, id) => {
@@ -335,6 +336,51 @@ describe('submitting and catching up from the reflection', () => {
         await submitHere();
         expect(server.posts).toEqual(['l5']);
         expect(mockProps.error).toBeNull();
+    });
+
+    describe('R18: the teacher changes the assignment of today before the student, who did not move, submits', () => {
+        beforeEach(async () => {
+            edit();
+            await openReflection();
+            expect(view().currentId).toBe('l5');
+        });
+
+        test('submitted: stays at the round, which says submitted', async () => {
+            server.today = 'l4';
+            await submitHere();
+            expect(server.posts).toEqual(['l5']);
+            expect(view().currentId).toBe('l5');
+            expect(roundOf('l5')).toMatchObject({ kind: 'submitted', action: null });
+        });
+
+        test('did not arrive: stays at the round with the reason, and can be submitted again', async () => {
+            server.today = 'l4';
+            server.completeFails = new TypeError('offline');
+            await submitHere();
+            expect(view().currentId).toBe('l5');
+            expect(mockProps.error).toBeTruthy();
+            expect(actionOf('l5')).toBe('submit');
+        });
+
+        test('did not arrive and could not be read: the retry stays at the round', async () => {
+            server.today = 'l4';
+            server.completeFails = new TypeError('offline');
+            server.listFails = new TypeError('offline');
+            await submitHere();
+            expect(view()).toMatchObject({ failed: true, currentId: 'l5' });
+            server.listFails = null;
+            await act1(() => mockProps.onRetryReflection());
+            expect(view()).toMatchObject({ failed: false, currentId: 'l5' });
+            expect(actionOf('l5')).toBe('submit');
+        });
+
+        test('archived: stays at the round, which says that it cannot be submitted now', async () => {
+            server.find('l5').archived = true;
+            server.completeFails = httpError(403);
+            await submitHere();
+            expect(view().currentId).toBe('l5');
+            expect(roundOf('l5')).toMatchObject({ closed: true, action: null });
+        });
     });
 
     test('T13 X5: it arrived but the answer did not: the round says submitted, not changed', async () => {

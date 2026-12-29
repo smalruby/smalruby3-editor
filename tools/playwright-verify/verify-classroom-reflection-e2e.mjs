@@ -5,6 +5,7 @@
 //   DOCS_SHOTS=1 …                                                                       # + docs/classroom/screenshots
 // 場面:
 //   lesson   授業の終わり（S1）: 参加 → 今日の回 → 出す（要求が届かない・届いたのに返事が来ない）→ 先生に届く → 出し直す
+//   stays    回を移らずに出すあいだに、先生が今日の課題を替える・アーカイブする（S1）
 //   unit     単元のまとめ（S2・S3）: 並び・札・先生がその場で返す・もう一度出す回・出していない回を取り戻す
 //   overlap  返却と出し直しが重なる（S3）: 先生の画面が古い・返したあとの直し・送っている途中・まとめて返却
 //   devices  2 つのタブ・別の端末・共用のパソコン・席を空けられた
@@ -284,6 +285,59 @@ const SCENES = {
         t.check('R1 T06 開き直すと、いま先生が決めている回が最初に出る', (await s.name()) === '第2時', await s.name());
         t.check('O1a 開いていない今日の回には、いまの作品を出さず［この課題に取り組む］だけ', (await s.has('reflection-work')) && !(await s.has('reflection-submit')), await s.text('reflection-slide'));
         await s.shot('lesson-other-today.png');
+    },
+
+    stays: async (t) => {
+        const [, c2, c3] = t.ids;
+        const setToday = (id) => api('POST', `/classrooms/${id}/today-lesson`);
+        await setToday(c2);
+        const { joinCode } = await api('GET', `/classrooms/${c2}`);
+        const s = await openStudent(t, { code: joinCode });
+        /** 出して、そのあとの読み直しが届くまで待つ。 */
+        const submitAndRead = async () => {
+            const read = s.page.waitForResponse(/my-class-submissions/);
+            await s.tap('reflection-submit');
+            await read;
+            await sleep(500);
+        };
+        const reopen = async () => {
+            await s.tap('reflection-back');
+            await s.tap('class-assignments-reflection');
+            await s.see('reflection-slide');
+        };
+        await s.join(7);
+        await s.start();
+        await s.make(3);
+        await s.reflect();
+        t.check('R1 今日の回（第2時）が最初に出る', (await s.name()) === '第2時', await s.name());
+
+        await setToday(c3);
+        await s.cut('unreached');
+        await submitAndRead();
+        t.check('R18 今日の課題が替わり、提出が届かなくても、同じ回のまま理由とボタンが出る', (await s.name()) === '第2時' && (await s.has('reflection-error')) && (await s.action()) === 'submit', `${await s.name()} ${await s.action()}`);
+        await s.shot('stays-failed.png');
+        await s.cut(null);
+        await reopen();
+        t.check('T06 開き直すと、いまの今日の回（第3時）が最初に出る', (await s.name()) === '第3時', await s.name());
+
+        await setToday(c2);
+        await reopen();
+        await setToday(c3);
+        await submitAndRead();
+        t.check('R18 今日の課題が替わっても、出した回のまま「提出済み」になる', (await s.name()) === '第2時' && (await s.chips()) === '提出済み' && (await submissionsOf(c2)).length === 1, `${await s.name()} ${await s.chips()}`);
+        await s.shot('stays-submitted.png');
+        await s.tap('reflection-start');
+        t.check('H18b ［はじめから見る］は、最初に出た回の単元の第 1 時', (await s.name()) === '第1時', await s.name());
+
+        await setToday(c2);
+        await s.close();
+        await s.make();
+        await s.reflect();
+        await api('PATCH', `/classrooms/${c2}`, { status: 'archived' });
+        t.google.created.classrooms.delete(c2);
+        await submitAndRead();
+        t.check('R18 出す直前にアーカイブされたら、その回のまま「いまは提出できません」', (await s.name()) === '第2時' && (await s.has('reflection-closed')) && !(await s.has('reflection-submit')), `${await s.name()} ${await s.text('reflection-error')}`);
+        await s.shot('stays-archived.png');
     },
 
     unit: async (t) => {
@@ -777,6 +831,11 @@ async function firstFiles(t, seed, blocks = 3) {
 
 const ROUNDS = {
     lesson: [-14, -7, 0, 7].map((days, i) => ({ name: `第${i + 1}時`, topic: UNIT, days })),
+    stays: [
+        { name: '第1時', topic: UNIT, days: -7 },
+        { name: '第2時', topic: UNIT, days: 0 },
+        { name: '第3時', topic: '次の単元', days: 7 },
+    ],
     unit: [
         { name: '前の単元1', topic: 'プログラミングの基本', days: -60 },
         { name: '前の単元2', topic: 'プログラミングの基本', days: -53 },
