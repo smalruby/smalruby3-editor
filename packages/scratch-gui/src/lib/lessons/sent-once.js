@@ -3,8 +3,8 @@
 
 export const SENT_ONCE_STORAGE_KEY = 'smalruby:lessonSentOnce';
 
-// localStorage に書けないとき（容量・プライベートモード）も、ページを開いているあいだは覚えておく
-const claimed = new Set();
+// localStorage に書けなかったもの（容量・プライベートモード）。ページを開いているあいだは覚えておく
+const unsaved = new Set();
 
 const defaultStorage = () => {
     try {
@@ -20,7 +20,7 @@ const load = (storage) => {
         const keys = JSON.parse(storage.getItem(SENT_ONCE_STORAGE_KEY));
         return Array.isArray(keys) ? keys : [];
     } catch (_e) {
-        return null;
+        return [];
     }
 };
 
@@ -31,14 +31,13 @@ const load = (storage) => {
  * @returns {boolean} はじめてなら true。
  */
 export const claimOnce = (key, storage = defaultStorage()) => {
-    const keys = storage ? load(storage) : null;
-    // 読めたときは端末の控えが正。読めないときだけ、ページの中の控えを見る
-    if (keys ? keys.includes(key) : claimed.has(key)) return false;
-    claimed.add(key);
+    const keys = storage ? load(storage) : [];
+    if (keys.includes(key) || unsaved.has(key)) return false;
     try {
-        if (storage) storage.setItem(SENT_ONCE_STORAGE_KEY, JSON.stringify([...(keys || []), key]));
+        storage.setItem(SENT_ONCE_STORAGE_KEY, JSON.stringify([...keys, key]));
     } catch (_e) {
-        // 書けなくても、レッスンは止めない
+        // 書けなくても（storage が無いときも）、レッスンは止めない
+        unsaved.add(key);
     }
     return true;
 };

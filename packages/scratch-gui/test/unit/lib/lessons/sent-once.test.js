@@ -27,3 +27,21 @@ test('without localStorage, it is remembered while the page is open', () => {
     expect(claimOnce('blocked', storage)).toBe(true);
     expect(claimOnce('blocked', storage)).toBe(false);
 });
+
+test('when the device can be read but not written (full), it is remembered while the page is open', () => {
+    const storage = {
+        getItem: () => '["old"]',
+        setItem: () => {
+            throw new Error('QuotaExceededError');
+        },
+    };
+    expect(claimOnce('old', storage)).toBe(false);
+    expect(claimOnce('full', storage)).toBe(true);
+    expect(claimOnce('full', storage)).toBe(false);
+});
+
+test('what was written is forgotten when the device is cleared', () => {
+    expect(claimOnce('cleared')).toBe(true);
+    window.localStorage.clear();
+    expect(claimOnce('cleared')).toBe(true);
+});

@@ -12,10 +12,10 @@ import { defaultLessonDraft, setChallengeRequired } from '../../../src/lib/class
 import { COURSES, findCourse } from '../../../src/lib/lessons/courses.js';
 import ja from '../../../src/locales/ja.js';
 
-const renderField = (draft, onChange = jest.fn(), locale = 'ja') => {
+const renderField = (draft, onChange = jest.fn(), locale = 'ja', saved = null) => {
     const utils = render(
         <IntlProvider locale={locale} messages={ja}>
-            <LessonSettingsField draft={draft} saved={null} onChange={onChange} />
+            <LessonSettingsField draft={draft} saved={saved} onChange={onChange} />
         </IntlProvider>,
     );
     fireEvent.click(utils.getByTestId('classroom-lesson-toggle'));
@@ -161,6 +161,14 @@ describe('日本語で書くコース（日本語タブの無い表示では選�
         const { getByTestId, queryByTestId } = renderField(draft, jest.fn(), 'en');
         expect(getByTestId('classroom-lesson-course-trace-table')).toHaveAttribute('aria-pressed', 'true');
         expect(queryByTestId('classroom-lesson-course-unknown')).toBeNull();
+        expect(rowIds(getByTestId)).not.toContain('array-index');
+    });
+
+    test('英語の表示でも、保存してあるコースは、ほかのコースを選んだあとに選び直せる', () => {
+        const saved = defaultLessonDraft(findCourse('trace-table'));
+        const { getByTestId, onChange } = renderField(defaultLessonDraft(COURSES[0]), jest.fn(), 'en', saved);
+        fireEvent.click(getByTestId('classroom-lesson-course-trace-table'));
+        expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ courseId: 'trace-table' }));
         expect(rowIds(getByTestId)).not.toContain('array-index');
     });
 });
