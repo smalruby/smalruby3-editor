@@ -11,8 +11,10 @@
 const DEFAULT_LIMITS = Object.freeze({
     /** 同時に使えるスクリプトの数 */
     maxSessions: 3,
-    /** コンテナ全体で同時に開ける画面の数（1 枚 400 MB として 2.4 GB） */
-    maxPages: 6,
+    /** 1 つの作業（Issue）が同時に使えるスクリプトの数。1 つの作業が並べて、ほかの作業を止めないようにする */
+    sessionsPerOwner: 2,
+    /** コンテナ全体で同時に開ける画面の数（6 枚で負荷が 1 コアあたり 2 を超え、新しい作業が始まらなくなる） */
+    maxPages: 5,
     /** 1 つのスクリプトが同時に開ける画面の数（先生と生徒 2 人まで） */
     pagesPerSession: 3,
 });
@@ -51,18 +53,24 @@ function withSharedBrowserHook(env, hookFile) {
 /**
  * 人数と枚数の上限。通せるかを答え、空いたら次に通すものを先に来た順で返す。
  * @param {object} [limits] {@link DEFAULT_LIMITS} の形
- * @returns {object} requestSession / requestPage（通せれば true・待つなら false）、releasePage / end（次に通したもの）、
- *   force（待ちすぎたものを上限を超えて通す）、status
+ * @returns {object} requestSession（`{owner, proc}` は作業とプロセス）/ requestPage（通せれば true・待つなら false）、
+ *   releasePage / end（次に通したもの）、force（待ちすぎたものを上限を超えて通す）、holdsPage、status
  */
 function createLimiter(limits = {}) {
     const L = { ...DEFAULT_LIMITS, ...limits };
-    const pages = new Map(); // 使っている人 → 開いている枚数
+    const people = new Map(); // 使っている人 → { pages: 開いている枚数, owner, proc }
     let queue = [];
-    const total = () => [...pages.values()].reduce((a, n) => a + n, 0);
-    const fits = ({ id, kind }) => (kind === 'session'
-        ? pages.size < L.maxSessions
-        : pages.has(id) && pages.get(id) < L.pagesPerSession && total() < L.maxPages);
-    const take = ({ id, kind }) => pages.set(id, kind === 'session' ? 0 : (pages.get(id) || 0) + 1);
+    const total = () => [...people.values()].reduce((a, p) => a + p.pages, 0);
+    const scripts = (filter = () => true) => new Set([...people.values()].filter(filter).map((p) => p.proc)).size;
+    // 1 本のスクリプトが 2 つめのブラウザを開くとき（先生と生徒など）は待たせない。1 つめを持ったまま待つと進めなくなる
+    const fits = ({ id, kind, owner, proc }) => (kind === 'session'
+        ? scripts((p) => p.proc === proc) > 0
+            || (scripts() < L.maxSessions && scripts((p) => p.owner === owner) < L.sessionsPerOwner)
+        : people.has(id) && people.get(id).pages < L.pagesPerSession && total() < L.maxPages);
+    const take = ({ id, kind, owner, proc }) => {
+        if (kind === 'session') people.set(id, { pages: 0, owner, proc });
+        else if (people.has(id)) people.get(id).pages += 1;
+    };
     const request = (item) => {
         if (fits(item)) { take(item); return true; }
         queue.push(item);
@@ -75,20 +83,21 @@ function createLimiter(limits = {}) {
             if (fits(queue[i])) {
                 const [item] = queue.splice(i, 1);
                 take(item);
-                passed.push(item);
+                passed.push({ id: item.id, kind: item.kind });
             } else i += 1;
         }
         return passed;
     };
     return {
-        requestSession: (id) => request({ id, kind: 'session' }),
+        requestSession: (id, { owner = id, proc = id } = {}) => request({ id, kind: 'session', owner, proc }),
         requestPage: (id) => request({ id, kind: 'page' }),
         releasePage(id) {
-            if (pages.get(id) > 0) pages.set(id, pages.get(id) - 1);
+            const p = people.get(id);
+            if (p && p.pages > 0) p.pages -= 1;
             return advance();
         },
         end(id) {
-            pages.delete(id);
+            people.delete(id);
             queue = queue.filter((q) => q.id !== id);
             return advance();
         },
@@ -98,7 +107,12 @@ function createLimiter(limits = {}) {
             take(queue.splice(i, 1)[0]);
             return true;
         },
-        status: () => ({ sessions: pages.size, pages: total(), waiting: queue.length }),
+        /** この人のスクリプトが、もう画面を開いているか */
+        holdsPage(id) {
+            const me = people.get(id);
+            return !!me && [...people.values()].some((p) => p.proc === me.proc && p.pages > 0);
+        },
+        status: () => ({ sessions: people.size, pages: total(), waiting: queue.length }),
     };
 }
 

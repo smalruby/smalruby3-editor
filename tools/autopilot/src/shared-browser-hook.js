@@ -102,7 +102,10 @@ function install() {
                 const { acquire } = require('./shared-browser-io');
                 const warn = (m) => process.stderr.write(`[shared-browser] ${m}\n`);
                 const who = `${process.cwd()} ${process.argv[1] || ''}`.trim();
-                patchChromium(exports.chromium, { env: process.env, warn, acquire: () => acquire({ who, warn }) });
+                const owner = process.env.AUTOPILOT_ISSUE || process.cwd();
+                patchChromium(exports.chromium, {
+                    env: process.env, warn, acquire: () => acquire({ who, owner, proc: process.pid, warn }),
+                });
             } catch { /* 仕込めなければ、これまでどおり自分で起動する */ }
         }
         return exports;

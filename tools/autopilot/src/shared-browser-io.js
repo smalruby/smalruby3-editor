@@ -15,8 +15,12 @@ const { createLimiter } = require('./shared-browser');
 
 const LOCK_PORT = 8592;
 const GUARD_NAME = 'smalruby-shared-browser';
-/** 待つ上限。過ぎたら上限を超えて通す（スクリプトの制限時間を使い切らせない・自分の画面どうしで待ち合って止まらない） */
-const SESSION_WAIT_MS = 60000;
+/**
+ * 待つ上限。過ぎたら上限を超えて通す（スクリプトの制限時間を使い切らせない）。
+ * 画面を開いたまま次の画面を待つと、待ち合って止まることがあるので、そのときだけ短くする。
+ */
+const SESSION_WAIT_MS = 4 * 60000;
+const FIRST_PAGE_WAIT_MS = 60000;
 const PAGE_WAIT_MS = 15000;
 /** だれも使わなくなってから終わるまで */
 const IDLE_MS = 3 * 60000;
@@ -47,11 +51,13 @@ const send = (socket, json) => { if (!socket.destroyed) socket.write(`${JSON.str
  * @param {object} [opts.limits]
  * @param {number} [opts.idleMs]
  * @param {number} [opts.sessionWaitMs]
+ * @param {number} [opts.firstPageWaitMs] まだ画面を開いていないスクリプトの待ち
  * @param {number} [opts.pageWaitMs]
  * @returns {Promise<{stop: function(): Promise<void>, done: Promise<void>}>} 鍵が取れなければ EADDRINUSE で失敗する
  */
 async function serve({
-    lockPort = LOCK_PORT, launch, limits, idleMs = IDLE_MS, sessionWaitMs = SESSION_WAIT_MS, pageWaitMs = PAGE_WAIT_MS,
+    lockPort = LOCK_PORT, launch, limits, idleMs = IDLE_MS, sessionWaitMs = SESSION_WAIT_MS,
+    firstPageWaitMs = FIRST_PAGE_WAIT_MS, pageWaitMs = PAGE_WAIT_MS,
 }) {
     const limiter = createLimiter(limits);
     const clients = new Map();
@@ -82,12 +88,16 @@ async function serve({
         }
     };
     const passAll = (items) => items.forEach((it) => pass(it.id, it.kind, false));
-    const request = (id, kind) => {
+    const waitMs = (id, kind) => {
+        if (kind === 'session') return sessionWaitMs;
+        return limiter.holdsPage(id) ? pageWaitMs : firstPageWaitMs;
+    };
+    const request = (id, kind, who) => {
         const c = clients.get(id);
-        const ok = kind === 'session' ? limiter.requestSession(id) : limiter.requestPage(id);
+        const ok = kind === 'session' ? limiter.requestSession(id, who) : limiter.requestPage(id);
         c.timers[kind].push(ok ? null : setTimeout(() => {
             if (limiter.force(id, kind)) pass(id, kind, true);
-        }, kind === 'session' ? sessionWaitMs : pageWaitMs));
+        }, waitMs(id, kind)));
         if (ok) pass(id, kind, false);
     };
     const armIdle = () => {
@@ -107,7 +117,7 @@ async function serve({
             } else if (m.op === 'session' && !clients.has(id)) {
                 clearTimeout(idleTimer);
                 clients.set(id, { socket, who: String(m.who || ''), using: false, timers: { session: [], page: [] } });
-                request(id, 'session');
+                request(id, 'session', { owner: m.owner, proc: m.proc });
             } else if (m.op === 'page' && clients.has(id)) request(id, 'page');
             else if (m.op === 'release' && clients.has(id)) passAll(limiter.releasePage(id));
         });
@@ -157,13 +167,17 @@ function startGuard() {
  * @param {object} opts
  * @param {number} [opts.lockPort]
  * @param {string} opts.who だれが使うか（`status` に出す）
+ * @param {string} [opts.owner] どの作業か（1 つの作業が使える数に上限がある）
+ * @param {string|number} [opts.proc] どのプロセスか
  * @param {function(): void} [opts.start]
  * @param {number} [opts.startWaitMs] 番人が立つまで待つ時間
  * @param {function(string): void} [opts.warn]
  * @returns {Promise<{ws: string, forced: boolean, page: function(): Promise<object>, releasePage: function(): void, end: function(): void}>}
  *   使えなければ失敗する（呼ぶ側が自分で起動する）
  */
-async function acquire({ lockPort = LOCK_PORT, who, start = startGuard, startWaitMs = 8000, warn = () => {} }) {
+async function acquire({
+    lockPort = LOCK_PORT, who, owner, proc, start = startGuard, startWaitMs = 8000, warn = () => {},
+}) {
     let socket = await connect(lockPort).catch(() => null);
     if (!socket) {
         start();
@@ -199,7 +213,7 @@ async function acquire({ lockPort = LOCK_PORT, who, start = startGuard, startWai
         }
     };
     try {
-        const { ws, forced } = await ask({ op: 'session', who }, 'ブラウザ');
+        const { ws, forced } = await ask({ op: 'session', who, owner, proc }, 'ブラウザ');
         return {
             ws,
             forced,

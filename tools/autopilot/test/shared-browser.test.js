@@ -63,6 +63,31 @@ test('createLimiter: force は上限を超えて通す（待ちすぎて止ま�
     assert.deepEqual(l.status(), { sessions: 2, pages: 0, waiting: 0 });
 });
 
+test('createLimiter: 1 つの作業が並べられるのは 2 本まで。後ろのほかの作業が先に進む', () => {
+    const l = createLimiter({ maxSessions: 3, sessionsPerOwner: 2 });
+    assert.equal(l.requestSession('a1', { owner: '1', proc: 11 }), true);
+    assert.equal(l.requestSession('a2', { owner: '1', proc: 12 }), true);
+    assert.equal(l.requestSession('a3', { owner: '1', proc: 13 }), false); // 全体は空いているが、作業 1 は 2 本まで
+    assert.equal(l.requestSession('b1', { owner: '2', proc: 21 }), true);
+    assert.deepEqual(l.end('a1').map((x) => x.id), ['a3']);
+});
+
+test('createLimiter: 同じスクリプトの 2 つめのブラウザは待たせず、1 本と数える', () => {
+    const l = createLimiter({ maxSessions: 1, sessionsPerOwner: 1 });
+    assert.equal(l.requestSession('teacher', { owner: '1', proc: 11 }), true);
+    assert.equal(l.requestSession('student', { owner: '1', proc: 11 }), true);
+    assert.equal(l.requestSession('other', { owner: '1', proc: 12 }), false);
+    assert.deepEqual(l.end('teacher'), []); // まだ student が使っている
+    assert.deepEqual(l.end('student').map((x) => x.id), ['other']);
+    // 2 つのブラウザのどちらかで開いていれば、画面を持っている
+    const m = createLimiter();
+    m.requestSession('t', { owner: '1', proc: 11 }); m.requestSession('s', { owner: '1', proc: 11 });
+    m.requestPage('t');
+    assert.equal(m.holdsPage('s'), true);
+    m.releasePage('t');
+    assert.equal(m.holdsPage('s'), false);
+});
+
 const freePort = () => new Promise((resolve) => {
     const s = net.createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => resolve(port)); });
 });
@@ -104,13 +129,31 @@ test('serve: ブラウザが落ちたら、次の人のために起動し直す'
 });
 
 test('serve: 待つ時間が上限を超えたら通す', async (t) => {
-    const { lockPort } = await startServer(t, { sessionWaitMs: 100, pageWaitMs: 100 });
+    const { lockPort } = await startServer(t, { sessionWaitMs: 100, firstPageWaitMs: 100, pageWaitMs: 100 });
     const a = await acquire({ lockPort, who: 'a' });
     const b = await acquire({ lockPort, who: 'b' });
     assert.equal(b.forced, true);
     await a.page(); await a.page();
     assert.equal((await b.page()).forced, true);
     a.end(); b.end();
+});
+
+test('serve: まだ画面を開いていないスクリプトは長く待ち、上限を超えない', async (t) => {
+    const { lockPort } = await startServer(t, {
+        limits: { maxSessions: 3, sessionsPerOwner: 3, maxPages: 1, pagesPerSession: 3 }, pageWaitMs: 50, firstPageWaitMs: 60000,
+    });
+    const a = await acquire({ lockPort, who: 'a', owner: '1', proc: 1 });
+    const b = await acquire({ lockPort, who: 'b', owner: '1', proc: 2 });
+    await a.page();
+    let got = null;
+    const pending = b.page().then((x) => { got = x; });
+    assert.equal((await a.page()).forced, true); // 1 枚持って待つ a は、短く待って通る
+    await sleep(150);
+    assert.equal(got, null);
+    a.end();
+    await pending;
+    assert.equal(got.forced, false);
+    b.end();
 });
 
 test('serve: だれも使わなくなると、ブラウザを閉じて終わる', async (t) => {
