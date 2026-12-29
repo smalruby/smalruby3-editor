@@ -7903,6 +7903,48 @@ $seat-tile-min: 36px;
     }
 }
 
+/* 低くて狭い画面（最低の 667×320 など。844×390 は含めない）: 手順が 3 行になると、最後の行が画面の下に出る。
+   矢印を出さず、余白を詰めて 2 行に収める（いちばん長い English で合わせた値）。件数の棒つきの処理中の帯が出ても
+   切れないよう、画面を外側の枠の下の余白まで広げ、右の枠の上下と下の余白も詰める（#5583）。 */
+@media (max-width: 843px) and (max-height: 500px) {
+    .eval-steps {
+        gap: $space-small;
+    }
+
+    .eval-steps > button {
+        padding-right: 0.3rem;
+        padding-left: 0.3rem;
+    }
+
+    .eval-step-arrow {
+        display: none;
+    }
+
+    .eval-step-number {
+        margin-right: 0.2rem;
+    }
+
+    .teacher-view.evaluation-screen {
+        height: calc(100% + 0.75rem);
+    }
+
+    .eval-workspace {
+        margin-bottom: 0;
+    }
+
+    /* 帯が出ると枠の高さは 0 に近い。余白がその下の行の余白（0.5rem）を超えると、手順の行に重なる。 */
+    .eval-pane {
+        padding-top: 0.125rem;
+        padding-bottom: 0.125rem;
+    }
+
+    /* AI の失敗などでは、エラーの文と失敗の帯の両方が出る。文をタブの行へ寄せないと、2 行目が 17px 切れる。 */
+    .teacher-view.evaluation-screen > .error-text {
+        margin-top: -0.375rem;
+        line-height: 1.2;
+    }
+}
+
 .eval-pane-body {
     display: flex;
     flex-direction: column;
