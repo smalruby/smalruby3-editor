@@ -410,7 +410,13 @@ describe('Smalruby Lessons: hint balloon', () => {
                 const board = document.querySelector('[data-testid="studuino-practice-board"]');
                 const overlap = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) *
                     Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+                const where = (el) => el && ['left', 'top', 'right', 'bottom']
+                    .map((side) => Math.round(el.getBoundingClientRect()[side])).join();
                 return {scale: Number(scale[1]),
+                    page: Number(document.querySelector('[data-testid="lesson-hint-position"]')
+                        .textContent.match(/\\d+/)[0]),
+                    where: 'balloon ' + where(balloon) + ' palette ' + where(flyout) + ' board ' + where(board) +
+                        ' window ' + innerWidth + 'x' + innerHeight,
                     boardLeft: board && board.getBoundingClientRect().left,
                     overBoard: board ? overlap(board.getBoundingClientRect(), balloon.getBoundingClientRect()) : null,
                     overPalette: flyout ? flyout.getBoundingClientRect().right -
@@ -422,35 +428,35 @@ describe('Smalruby Lessons: hint balloon', () => {
                     cutBelow,
                     cut: Math.max(...paths.map((path) => path.getBoundingClientRect().right)) -
                         frame.getBoundingClientRect().right};`);
+        // パレットにかかっていなければ true。かかっていれば、落ちたときに分かるよう、それぞれの場所
+        const offPalette = (seen) => seen.overPalette <= 0 || seen.where;
         const openPage = async (challengeId, page) => {
+            // 前のチャレンジのヒントが残っているうちにめくらないよう、やめてから始め、1 ページ目が出るのを待つ
+            if ((await countByTestId(driver, 'lesson-task-bar-quit')) > 0) {
+                await clickByTestId(driver, 'lesson-task-bar-quit');
+                await driver.wait(async () => (await countByTestId(driver, 'lesson-hint')) === 0, 10000);
+            }
             await startChallenge(driver, challengeId);
             await driver.wait(
-                async () => (await countByTestId(driver, 'lesson-hint-position')) > 0,
+                async () =>
+                    (await countByTestId(driver, 'lesson-hint-position')) > 0 &&
+                    /^\D*1\D/.test(await textByTestId(driver, 'lesson-hint-position')),
                 20000,
                 `the hint of ${challengeId} did not open`,
             );
             for (let i = 1; i < page; i++) await clickByTestId(driver, 'lesson-hint-next');
             await driver.wait(async () => {
                 const seen = await measure();
-                return Boolean(seen) && seen.roomy === 'true';
+                return Boolean(seen) && seen.page === page && seen.roomy === 'true';
             }, 20000);
             await driver.sleep(500);
             return measure();
         };
-        // ブロックの絵だけのページ: 吹き出しを広げても入らないので、枠の中を横にスクロールする
-        const alone = await openPage('koshien-l7-nearest', 3);
-        expect(alone.scale).toBeGreaterThanOrEqual(0.549);
-        expect(alone.scrolls).toBe(true);
-        expect(alone.cut).toBeLessThanOrEqual(0);
-        expect(alone.overPalette).toBeLessThanOrEqual(0);
-        // 甲子園の拡張機能が残るとステージが隠れ、練習用の基板が画面の外に置かれるので、読みこみ直してから開く
-        await loadUri(`${uri}?no_beforeunload=1&locale=ja`);
-        await waitForLoadingFinished();
         // ステージの左に出るページ: 500px に広げるとパレットのブロックが隠れるので、パレットの手前までにする
         const besideStage = await openPage('ctrl-l5-hallway', 3);
         expect(besideStage.scale).toBeGreaterThanOrEqual(0.549);
         expect(besideStage.cut).toBeLessThanOrEqual(0);
-        expect(besideStage.overPalette).toBeLessThanOrEqual(0);
+        expect(offPalette(besideStage)).toBe(true);
         // 画面の右下に出るページ: 500px に広げると、読みながら操作する練習用の基板が隠れるので、基板の手前までにする（#5564）
         // 窓が高いと基板の下に収まるので、授業のパソコンに近い高さで見る
         await driver.manage().window().setRect({ width: 1300, height: 650 });
@@ -483,6 +489,13 @@ describe('Smalruby Lessons: hint balloon', () => {
         expect(overBoard.cutBelow).toBeLessThanOrEqual(0);
         await setStageSize('中サイズのステージに切り替える');
         await driver.manage().window().setRect({ width: 1300, height: 800 });
+        // 甲子園の拡張機能が残るとステージが隠れ、練習用の基板が画面の外に置かれるので、基板のページのあとに開く
+        // ブロックの絵だけのページ: 吹き出しを広げても入らないので、枠の中を横にスクロールする
+        const alone = await openPage('koshien-l7-nearest', 3);
+        expect(alone.scale).toBeGreaterThanOrEqual(0.549);
+        expect(alone.scrolls).toBe(true);
+        expect(alone.cut).toBeLessThanOrEqual(0);
+        expect(offPalette(alone)).toBe(true);
         // Ruby と並べるページ: 縦に重ねる
         const beside = await openPage('ruby3-l2-read', 1);
         expect(beside.scale).toBeGreaterThanOrEqual(0.549);
