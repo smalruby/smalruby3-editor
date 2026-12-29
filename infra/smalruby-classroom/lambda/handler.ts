@@ -477,10 +477,11 @@ class PeerViewForbiddenError extends Error {
 }
 
 // The submission was deleted because the student resubmitted (#5513). The GUI
-// tells it apart by `reason` and asks the teacher to look at the new one.
+// tells it apart by `reason`. The text stays the one the released GUI already
+// translates (classroom-error-messages.js); it shows an unknown one in English.
 class SubmissionReplacedError extends Error {
   constructor() {
-    super('The student has submitted again, so this submission no longer exists');
+    super('Submission not found');
     this.name = 'SubmissionReplacedError';
   }
 }
@@ -2924,7 +2925,7 @@ async function replaceSubmissions(
       }));
       if (!fresh.Item) break; // Already deleted by another request.
       if (attempt >= MAX_REPLACE_ATTEMPTS) {
-        // Readers take the newest row, so a leftover does no harm; the next submission deletes it.
+        // Almost every reader takes the seat's newest row, and the next submission deletes the leftover.
         console.error('replaced submission kept changing; left in place:', { classroomId, submissionId: earlierId });
         break;
       }
@@ -3325,6 +3326,8 @@ async function wasSubmissionReplaced(classroomId: string, submissionId: string):
     FilterExpression: 'contains(replacedSubmissionIds, :sid)',
     ExpressionAttributeValues: { ':cid': classroomId, ':sid': submissionId },
     ProjectionExpression: 'submissionId',
+    // The new row may have been written just now.
+    ConsistentRead: true,
   });
   return rows.length > 0;
 }

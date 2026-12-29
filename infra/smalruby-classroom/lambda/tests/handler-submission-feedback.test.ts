@@ -332,7 +332,8 @@ describe('返却と出し直しが重なったとき (issue #5513)', () => {
     };
     const res = await patch(first, { status: 'returned', teacherComment: '届かない' });
     expect(res.status).toBe(409);
-    expect(res.body.reason).toBe('submissionReplaced');
+    // 公開中の画面が訳せる文のまま返す（知らない文は、英語のまま先生に見える）
+    expect(res.body).toEqual({ error: 'Submission not found', reason: 'submissionReplaced' });
     expect(rowOf(first)).toBeUndefined();
     expect(tables.ClassroomSubmissions).toHaveLength(1);
     expect(count()).toBe(1);
