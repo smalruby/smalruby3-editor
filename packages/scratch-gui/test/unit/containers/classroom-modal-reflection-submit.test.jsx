@@ -471,6 +471,32 @@ describe('submitting and catching up from the reflection', () => {
         },
     );
 
+    test('R11: a return read in the reflection is not undone by a slow answer from before it', async () => {
+        server.submitted('l3');
+        await act1(() => {
+            store.dispatch(openClassroomModal());
+            open();
+        });
+        await act1(() => mockProps.onOpenClassAssignments());
+        const { verifySession } = mockApi;
+        // What the server knew when it was asked, arriving 5 seconds later.
+        mockApi.verifySession = async (token) => {
+            const answer = await verifySession(token);
+            await new Promise((resolve) => {
+                setTimeout(resolve, 5000);
+            });
+            return answer;
+        };
+        await act1(() => mockProps.onSelectClassAssignment(server.find('l3')));
+        expect(classroom().submissionStatus).toBe('submitted');
+        server.submitted('l3', { teacherComment: 'よい' }, 'returned');
+        await act1(() => mockProps.onOpenClassAssignments());
+        await act1(() => mockProps.onOpenReflection());
+        expect(classroom().submissionStatus).toBe('returned');
+        await settle(5000);
+        expect(classroom().submissionStatus).toBe('returned');
+    });
+
     test('O6c: the submission failed after moving: stays, and comes back once it is submitted', async () => {
         await openReflection();
         await work('l3');

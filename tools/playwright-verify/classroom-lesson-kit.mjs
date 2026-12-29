@@ -1,4 +1,5 @@
-// 今日の課題と授業の開始（EPIC #5480）を確かめる道具（verify-classroom-today.mjs・verify-classroom-lesson-start.mjs）の共通の部品。
+// 授業の開始（EPIC #5480）と振り返り（EPIC #5514）を stg で確かめる道具
+// （verify-classroom-today.mjs・verify-classroom-lesson-start.mjs・verify-classroom-reflection-e2e.mjs）の共通の部品。
 // 先生のログイン・クラスと課題を作る・生徒の参加・片づけ。単独では動かさない。
 import { mkdirSync, readFileSync } from 'node:fs';
 import { basename } from 'node:path';

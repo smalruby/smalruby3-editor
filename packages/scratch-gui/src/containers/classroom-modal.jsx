@@ -752,16 +752,19 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
     // teacher may have returned the work meanwhile. Not waited for: a slow or failed answer never stops the
     // move. `joined` (the start of the assignment moved to, which writes 'submitted' for any submission there,
     // also a returned one) is let through first, so that it does not hide the return. An answer older than what
-    // is known by now (moved again, submitted meanwhile) is dropped.
+    // is known by now (moved again, submitted meanwhile, read as returned) is dropped.
     const store = useStore();
     const refreshMovedStatus = useCallback(
         async (token, joined) => {
             try {
                 const submission = submissionFromVerify(await classroomAPI.verifySession(token));
                 await joined.catch(() => {});
-                const { sessionToken, lastSubmittedAt } = store.getState().scratchGui.classroom;
+                const { sessionToken, submissionStatus, lastSubmittedAt } = store.getState().scratchGui.classroom;
                 if (!submission || sessionToken !== token) return;
-                if (lastSubmittedAt && !(Date.parse(submission.submittedAt) >= Date.parse(lastSubmittedAt))) return;
+                const newer = Date.parse(submission.submittedAt) - Date.parse(lastSubmittedAt);
+                if (lastSubmittedAt && !(newer >= 0)) return;
+                // The same submission, already read as returned (the reflection asks by itself).
+                if (newer === 0 && submissionStatus === 'returned' && submission.status !== 'returned') return;
                 dispatch(setSubmissionStatus(submission.status, submission.submittedAt));
                 setStudentTeacherComment({ token, text: submission.teacherComment });
             } catch (err) {

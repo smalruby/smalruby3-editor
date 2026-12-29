@@ -44,21 +44,21 @@ const seedStudent = async (classroomId, seat) => {
         tokens[id] = session.sessionToken;
     };
     const submit = async (id, files) => {
-            if (!tokens[id]) await at(id);
-            const token = tokens[id];
-            const made = await askAsStudent('POST', `/classrooms/${id}/submissions`, {
-                projectName: '通しの確認', screenshotCount: files.screenshots.length, screenshotLabels: files.labels, confirm: true,
-            }, token);
-            const put = async (url, body, type) => {
-                const response = await fetch(url, { method: 'PUT', body, headers: { 'Content-Type': type } });
-                if (!response.ok) throw new Error(`upload ${response.status}`);
-            };
-            await Promise.all([
-                put(made.uploadUrl, files.sb3, 'application/octet-stream'),
-                put(made.thumbnailUploadUrl, files.thumbnail, 'image/png'),
-                ...files.screenshots.map((image, i) => put(made.screenshotUploadUrls[i], image, 'image/png')),
-            ]);
-            await askAsStudent('POST', `/classrooms/${id}/submissions/${made.submissionId}/complete`, null, token);
+        if (!tokens[id]) await at(id);
+        const token = tokens[id];
+        const made = await askAsStudent('POST', `/classrooms/${id}/submissions`, {
+            projectName: '通しの確認', screenshotCount: files.screenshots.length, screenshotLabels: files.labels, confirm: true,
+        }, token);
+        const put = async (url, body, type) => {
+            const response = await fetch(url, { method: 'PUT', body, headers: { 'Content-Type': type } });
+            if (!response.ok) throw new Error(`upload ${response.status}`);
+        };
+        await Promise.all([
+            put(made.uploadUrl, files.sb3, 'application/octet-stream'),
+            put(made.thumbnailUploadUrl, files.thumbnail, 'image/png'),
+            ...files.screenshots.map((image, i) => put(made.screenshotUploadUrls[i], image, 'image/png')),
+        ]);
+        await askAsStudent('POST', `/classrooms/${id}/submissions/${made.submissionId}/complete`, null, token);
     };
     return {
         at,
