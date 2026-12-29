@@ -944,25 +944,30 @@ const WIDEN_STEP = 4;
 /**
  * 字が読める大きさで入らない絵のために吹き出しを広げるときの幅（#5304）。吹き出しは右の端をそろえて置くことが多く、広げた分は
  * 左へ伸びる。これから使うブロックのあるパレットを隠さないよう、パレットにかからない所までにする。ヒントを読みながら操作する
- * 練習用のパネルも、広げないときより広く隠さない所までにする（#5564）。
+ * 練習用のパネルも、広げないときより広く隠さない所までにする（#5564）。広げると絵が大きく描かれて吹き出しが高くなるので、
+ * パネルとの重なりは、その幅での高さで求める。
  * @param {object} args - 引数。
- * @param {Function} args.place - 吹き出しの幅（px）を渡すと、置き方 `{left, top, side}` を返す関数。
+ * @param {Function} args.place - 吹き出しの幅と高さ（px。高さを省くと、いまの高さ）を渡すと、置き方 `{left, top, side}` を返す関数。
  * @param {?{right: number}} args.palette - パレットの矩形（出ていなければ null）。
  * @param {Array<object>} [args.panels] - 開いている練習用のパネルの矩形（`findPracticePanelRects`）。
- * @param {number} [args.height] - 吹き出しの高さ（px）。パネルと重なる広さを求めるのに使う。
+ * @param {Function} [args.heightAt] - 吹き出しの幅（px）を渡すと、その幅での高さ（px）を返す関数。`panels` があれば要る。
  * @param {number} args.normal - 広げないときの幅の上限（px）。これより狭くはしない。
  * @param {number} args.wide - 広げるときの幅の上限（px）。
  * @returns {number} 幅の上限（px）。
  */
-export const hintWideWidth = ({ place, palette, panels = [], height = 0, normal, wide }) => {
-    const coveredAreas = (width, { left, top }) =>
-        panels.map((panel) => overlapArea({ left, top, right: left + width, bottom: top + height }, panel));
-    const normalAreas = coveredAreas(normal, place(normal));
+export const hintWideWidth = ({ place, palette, panels = [], heightAt, normal, wide }) => {
+    const coveredAreas = (width) => {
+        if (panels.length === 0) return [];
+        const height = heightAt(width);
+        const { left, top } = place(width, height);
+        return panels.map((panel) => overlapArea({ left, top, right: left + width, bottom: top + height }, panel));
+    };
+    const normalAreas = coveredAreas(normal);
     for (let width = wide; width > normal; width -= WIDEN_STEP) {
         const placement = place(width);
         // 左下の角は、決まりでパレットの上に置く（パレットを使わないページ）
         const offPalette = !palette || placement.side === HINT_CORNERS.LEFT || placement.left >= palette.right;
-        if (offPalette && coveredAreas(width, placement).every((area, i) => area <= normalAreas[i])) return width;
+        if (offPalette && coveredAreas(width).every((area, i) => area <= normalAreas[i])) return width;
     }
     return normal;
 };

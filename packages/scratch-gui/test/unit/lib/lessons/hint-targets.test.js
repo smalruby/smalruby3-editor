@@ -1444,7 +1444,7 @@ describe('hint groups: the place to press decides the place to look at and the p
             const height = 300;
             const top = 292;
             const besidePanels = (place, panels, area = palette) =>
-                hintWideWidth({ place, palette: area, panels, height, normal: 352, wide: 500 });
+                hintWideWidth({ place, palette: area, panels, heightAt: () => height, normal: 352, wide: 500 });
             // 画面の右下の角（右の端が 1292px）
             const rightCorner = (width) => ({ left: 1292 - width, top, side: HINT_CORNERS.RIGHT });
 
@@ -1474,6 +1474,26 @@ describe('hint groups: the place to press decides the place to look at and the p
             test('does not trade one panel for another', () => {
                 const partner = rect(1000, 300, 1200, 500);
                 expect(besidePanels(rightCorner, [partner, board])).toBeLessThanOrEqual(1292 - 914);
+            });
+
+            // 広げると絵が大きく描かれて、吹き出しが高くなる。下の端をそろえて置くので、上のパネルに届くことがある
+            test('stops at the panel above that only the taller, widened balloon reaches', () => {
+                const above = rect(692, 125, 914, 292);
+                const bottomRight = (width, h = height) => ({ ...rightCorner(width), top: 592 - h });
+                const heightAt = (width) => height + (width - 352) / 4;
+                const widen = (panel) =>
+                    hintWideWidth({
+                        place: bottomRight,
+                        palette,
+                        panels: [panel],
+                        heightAt,
+                        normal: 352,
+                        wide: 500,
+                    });
+                expect(widen(above)).toBeLessThanOrEqual(1292 - 914);
+                expect(widen(above)).toBeGreaterThan(352);
+                // 高くなっても届かないパネルなら、広げる
+                expect(widen(rect(692, 125, 914, 250))).toBe(500);
             });
         });
     });

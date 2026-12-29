@@ -756,7 +756,10 @@ describe('LessonHint', () => {
                 // CSS と同じ決まり: 枠は使える幅まで（max-width: 100%）。min-width は max-width より強い
                 jest.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function () {
                     const width = Math.min(parseFloat(this.style.width) || 0, available);
-                    return { width: Math.max(width, parseFloat(this.style.minWidth) || 0), height: 300 };
+                    return {
+                        width: Math.max(width, parseFloat(this.style.minWidth) || 0),
+                        height: parseFloat(this.style.height) || 300,
+                    };
                 }),
                 jest.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => available),
             ];
@@ -820,6 +823,42 @@ describe('LessonHint', () => {
                 jest.advanceTimersByTime(300);
             });
             expect(maxWidth()).toBe(500);
+        });
+
+        test('do not widen the balloon until its taller blocks reach the practice board above it (#5564)', () => {
+            // 高さ 300px の吹き出しのすぐ上までのパネル。絵が 0.55 倍より大きくなる幅まで広げると、高くなって届く
+            addTarget('x', {
+                left: 0,
+                top: 0,
+                right: window.innerWidth,
+                bottom: window.innerHeight - 8 - 300,
+            }).setAttribute('data-testid', 'studuino-practice-board');
+            // 600×0.55 + 16 = 346px。枠（320px）が 26px 広がるまでは、0.55 倍のまま
+            const { getByTestId } = renderHint({ scratchBlocks: wideBlocks(600), blocksXml: BLOCKS_XML });
+            const maxWidth = parseFloat(getByTestId('lesson-hint').style.getPropertyValue('--hint-max-width'));
+            expect(maxWidth).toBeGreaterThan(352);
+            expect(maxWidth).toBeLessThanOrEqual(352 + 26);
+        });
+
+        test('do not count the enlarged blocks as the normal height when a panel is opened later (#5564)', () => {
+            const { getByTestId } = renderHint({ scratchBlocks: wideBlocks(600), blocksXml: BLOCKS_XML });
+            const balloon = getByTestId('lesson-hint');
+            const maxWidth = () => parseFloat(balloon.style.getPropertyValue('--hint-max-width'));
+            expect(maxWidth()).toBe(500);
+            // 広げたあとに描き直した絵（0.55 倍の 44px から 10px 高い。jsdom には ResizeObserver が無いので、ここで書く）
+            getByTestId('lesson-hint-blocks').style.height = '54px';
+            // いまの高さ（300px）では 5px 届き、ふつうの幅の高さ（290px）では届かないパネル
+            addTarget('x', {
+                left: 0,
+                top: 0,
+                right: window.innerWidth,
+                bottom: window.innerHeight - 8 - 295,
+            }).setAttribute('data-testid', 'studuino-practice-board');
+            act(() => {
+                jest.advanceTimersByTime(300);
+            });
+            expect(maxWidth()).toBeGreaterThan(352);
+            expect(maxWidth()).toBeLessThan(500);
         });
 
         test('are stacked above the Ruby when there is Ruby', () => {
