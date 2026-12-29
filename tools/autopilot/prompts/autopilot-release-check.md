@@ -528,7 +528,7 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
    - PR が無いときは `--pr` を省く。コメントを書けなかったとき（コマンドが失敗した）も 🙋 で返し、`reason` にそのことを足す。
    topic も PR も無い EPIC（子が develop へ直接入った）の round 1 は、ローカルの dev server で確かめてよい
    （`"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/dev-server start` / `stop`。`autopilot-verify.md` の「手元の dev server（例外）」）。
-3. **確かめる**: 観点ごとに「開く・する・OK」のとおりに画面を動かし、OK の条件に当たる値（文言・状態・数）を DOM から読んで判定する。
+3. **確かめる**（ブラウザの使い方は `autopilot-verify.md` の 3-B。1 回の起動で通し、画面 1 枚を使い回す）: 観点ごとに「開く・する・OK」のとおりに画面を動かし、OK の条件に当たる値（文言・状態・数）を DOM から読んで判定する。
    - **観点を 1 つ確かめるごとに、判定を `tmp/release-check-ai-answer-$N.json` に書き足す**（0a の安全な区切り）。書き始めるとき、
      ファイルが無い・`round` がこの round と違う・`status` が `"submitted"` なら、
      `{"schema":1,"round":<この round>,"status":"draft","results":[],"decisions":[],"comment":""}` で作り直す（前の round の結果に足さない）。

@@ -2458,6 +2458,21 @@ daemon ログに理由を残す（残った worktree は `bin/autopilot-worktree
   モニターの重さの表示も同じ）。
 - 判断は `src/dev-server.js`、番人は `src/dev-server-io.js`。
 
+**画面の確かめのブラウザは 1 つを使い回す（#5575）**: 重いのは、ブラウザの数より同時に開いているエディタの枚数
+（1 枚で約 400 MB・何もしなくても 0.2〜0.4 コア）。使い回しと合わせて、同時に使う数に上限を付ける。
+
+- **仕込み**: runner が worker の `NODE_OPTIONS` に `--require …/src/shared-browser-hook.js` を足す（前からある値は残す）。Playwright の
+  `chromium.launch` が、番人のブラウザへの接続に替わる。確かめのスクリプト・自作のスクリプト・pw-check のどれも、書き方はそのままでよい。
+  セッションの AI は `tools/playwright-verify/on-preview.mjs` で流すと同じになる。
+- **番人**（`bin/shared-browser serve`）: 要るときに自動で起動し、127.0.0.1:8592 を「コンテナで 1 つ」の鍵にする。だれも使わなくなって 3 分で終わる。
+  ブラウザが落ちたら、次の人のために起動し直す。様子は `bin/shared-browser status`。
+- **上限**: 同時にスクリプト 3 本・画面 6 枚（1 本につき 3 枚）。超えたら先に来た順に待つ。使う人は接続を張ったままにするので、
+  スクリプトが落ちても枠は戻る。スクリプトは 60 秒・画面は 15 秒待っても空かなければ、上限を超えて通す（制限時間を使い切らせない・止まらせない）。
+- **使い回さないもの**: 目に見える起動（`headless: false`）・`channel`・`slowMo`・ほかの人に響く引数（`--disable-web-security` など）。
+  番人が使えないときも、これまでどおり自分で起動する。`AUTOPILOT_SHARED_BROWSER=off` で切れる。
+- 判断は `src/shared-browser.js`、番人は `src/shared-browser-io.js`、仕込みは `src/shared-browser-hook.js`。
+  Selenium の integration テストと Playwright MCP は対象外。
+
 **dev server・ブラウザの後片付け（#1381・#2463）**: worker が UI 確認で起動した dev server（`webpack serve` /
 `npm start`）は、worker の tmux を閉じても残り、8601 をふさいだり、別の worktree の古いコードを返したり、
 親を失って大きくなり続けたりする。integration テストや pw-check を途中で止めたときのブラウザ
@@ -2842,6 +2857,7 @@ cd tools/autopilot && node --test    # 純粋ロジックの unit テスト（�
 | `tools/autopilot/bin/usage-statusline.sh` | worker の status line。stdin JSON の `rate_limits` を usage ファイルへ書き出す |
 | `tools/autopilot/bin/cleanup-leftovers` | worker が終わる前に、自分の worktree に残した dev server・ブラウザを止める（判定は `phases.js` の `selectLeftoversToStop`） |
 | `tools/autopilot/bin/consult-check` | 人間に出す相談に AI の評価がそろっているかを、出す前に確かめる（「相談の評価」。判断は `tools/autopilot/src/consultation.js`） |
+| `tools/autopilot/bin/shared-browser` | 画面の確かめのブラウザを、コンテナで 1 つだけ動かす番人（ふだんは自動で起動。`status` で使っている人と画面の数） |
 | `tools/autopilot/bin/dev-server` | 手元の dev server を、コンテナで 1 つだけ・最長 15 分で動かす（`start` / `stop` / `status`。判断は `dev-server.js`、番人は `dev-server-io.js`） |
 | `tools/autopilot/bin/preview-status` | PR のプレビューができているかを 1 行の JSON で出す（画面の確かめ・リリース確認の観点を書く前に使う。`--wait <分>` で CI が作り終えるまで待つ。判断は `epic-pr.js` の `previewStatus`） |
 | `tools/autopilot/bin/release-verify-blocked` | リリース確認の AI の回でプレビューが無くて 🙋 で返す前に、トラッカーへ理由と次にすることを 1 回だけ書く（Bot。判断は `release-check.js` の `planReleaseVerifyBlockedPost`） |

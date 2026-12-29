@@ -2,10 +2,11 @@
 //   node tools/playwright-verify/on-preview.mjs --pr <PR> <script.mjs> [script の引数...]
 //   node tools/playwright-verify/on-preview.mjs --url <プレビューの URL> <script.mjs> [...]
 // --pr は、PR の head のプレビューができるまで待つ（最長 8 分。まだなら、もう一度流す）。できていなければスクリプトを流さない。
+// ブラウザはコンテナで 1 つのものを使い回す（tools/autopilot/src/shared-browser-hook.js。プロキシもここで足す）。
 // スクリプトには BASE と BASE_URL で URL を渡す。HEADLESS などほかの環境変数はそのまま渡る。
 import { execFileSync, spawnSync } from 'node:child_process';
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const [flag, value, script, ...args] = process.argv.slice(2);
@@ -32,7 +33,7 @@ const base = url.replace(/\/$/, '');
 console.log(`on-preview: ${base}`);
 const result = spawnSync(
     process.execPath,
-    ['--import', pathToFileURL(path.join(here, 'proxy-launch.mjs')).href, script, ...args],
+    ['--require', path.join(here, '..', 'autopilot', 'src', 'shared-browser-hook.js'), script, ...args],
     { stdio: 'inherit', env: { ...process.env, BASE: base, BASE_URL: base } },
 );
 process.exit(result.status ?? 1);

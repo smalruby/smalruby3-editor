@@ -39,7 +39,7 @@ unit テスト全体を 4 ワーカーで流し（約 4.3 GB）、同時に別�
 | webpack（dev server・`build:dev`） | dev server は 1 つで 2〜3 GB。`npx` のラッパーだけを止めると webpack の子が残る | **画面は CI のブランチのプレビューで確かめる**（`tools/autopilot/bin/preview-status --pr <PR> --wait 9` で待つ。確かめのスクリプトは `tools/playwright-verify/on-preview.mjs --pr <PR> <script>`）。手元で要るときだけ `tools/autopilot/bin/dev-server start`（コンテナで 1 つ・最長 15 分）。使えないと言われたら、待たずにプレビューで |
 | scratch-vm の tap の全体 | 全ファイルを流すと長く重い | ファイルを指定し、`--disable-coverage` を付ける |
 | `npm install` を 2 か所で同時に | node_modules は named volume で共有しているので、壊れることがある | 同時に走らせない |
-| Playwright（headless の確認） | ブラウザ 1 つで数百 MB。止め忘れが残る | 1 つずつ。終わったら閉じる |
+| Playwright（headless の確認） | 開いているエディタ 1 枚で約 400 MB と、何もしなくても 0.2〜0.4 コア | **ブラウザはコンテナで 1 つを使い回す**（worker と `on-preview.mjs` では自動。同時にスクリプト 3 本・画面 6 枚まで）。確かめることを 1 本にまとめ、画面 1 枚を使い回す（幅は `setViewportSize`、やり直しは `reload`）。スクリプトを `&` で並べない。使い終わった画面はすぐ閉じる |
 
 ## develop を取りこむとき（コンフリクトを解くとき）
 
