@@ -387,3 +387,52 @@ test('releaseAiRedoOnce: 🙋 待ちの Release Check でない・AI の回・�
     assert.equal(posted.length, 0);
     assert.equal(released.length, 0);
 });
+
+test('答えを AI に渡すと記録が残り、読み始める前なら取り消せる（#5614）', async () => {
+    const http = require('../src/release-check-http');
+    const { delegateOnce } = require('../src/monitor-answers');
+    const posted = []; const edits = [];
+    const item = trackerItem({ hitlLabel: true, status: 'In Progress', labels: ['🧭 tracking', '🙋 HITL'], tracker: true });
+    const state = { board: { items: [item] }, running: new Map() };
+    const ctx = { cfg, state, log: () => {}, now: () => 1000 };
+    const deps = {
+        botToken: async () => 't', readToken: async () => 'r', getIssueLabels: async () => ['🙋 HITL'], findPrForIssue: async () => null,
+        editLabels: async (_r, _n, _k, e) => { edits.push(e); }, postIssueComment: async (_r, _n, body) => { posted.push(body); },
+    };
+    assert.equal((await delegateOnce(ctx, { issue: 10 }, deps)).status, 200);
+    assert.match(posted[0], /^<!-- autopilot-release-handover state=sent -->/);
+    assert.deepEqual(http.releaseHandoverOf(state, item), { at: 1000 });
+    // 読み始めたあとは断る
+    state.running.set(10, {});
+    assert.equal((await http.releaseUndoOnce(ctx, '10', deps)).body.code, 'busy');
+    state.running.clear();
+    assert.equal((await http.releaseUndoOnce(ctx, '10', deps)).status, 200);
+    assert.deepEqual(edits.at(-1), { add: ['🙋 HITL'] });
+    assert.match(posted[1], /state=undone/);
+    assert.equal(item.hitl, true);
+    assert.equal(state.monitorReleases[10], undefined); // 残すと、付け直した 🙋 が無視される
+    assert.equal(http.releaseHandoverOf(state, item), null);
+    assert.equal((await http.releaseUndoOnce(ctx, '10', deps)).body.code, 'no-handover');
+    // もう一度渡せる
+    assert.equal((await delegateOnce(ctx, { issue: 10 }, deps)).status, 200);
+});
+
+test('答えを渡したリリース確認は軽く数え、重い上限で待たず、同じ優先度で先に始める（#5614）', () => {
+    const s = require('../src/scheduler');
+    assert.equal(s.estimateWeight({ phase: 'release-check' }).weight, 'heavy');
+    assert.equal(s.estimateWeight({ phase: 'release-check', handedOver: true }).weight, 'light');
+    const order = s.orderByPriority([{ issue: 1, phase: 'implement' }, { issue: 2, phase: 'release-check', handedOver: true }], {});
+    assert.deepEqual(order.map((c) => c.issue), [2, 1]);
+});
+
+test('作業机: 渡した答えは「AI に渡した」に理由つきで出て、人間の番の件数には入らない（#5614）', () => {
+    const { forYouModel } = require('../src/human-action');
+    const it = { issue: 10, status: 'In Progress', aiStatus: 'Release Check', hitl: false, tracker: true, kind: 'EPIC', releaseHandover: { at: 0 }, labels: [] };
+    const board = { items: [it], running: [], humanWait: [], schedule: { waiting: [{ issue: 10, why: '負荷が高い' }] } };
+    const m = forYouModel(board, {});
+    const sec = m.sections.find((x) => x.kind === 'handed');
+    assert.equal(sec.rows[0].act, 'undo-handover');
+    assert.match(sec.rows[0].state, /答えを受け取りました.*負荷が高い/);
+    assert.equal(m.counts.total, 0);
+    assert.equal(forYouModel({ ...board, running: [{ issue: 10 }] }, {}).sections.length, 0);
+});

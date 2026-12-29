@@ -449,6 +449,20 @@ async function prNumberFor(item, issue, cfg, io) {
 }
 
 /**
+ * リリース確認の答えを渡したことを、モニターと Issue に残す（#5614）。worker が始まるまで何時間も待つことがあり、
+ * 記録が無いと、届いたかどうかが分からない。コメントに失敗しても、渡したことは取り消さない。
+ */
+async function recordHandover(issue, ctx, io) {
+    const { cfg, state, log } = ctx;
+    const { setReleaseHandover, releaseHandoverMarker } = require('./release-check-http');
+    setReleaseHandover(state, issue, { at: (ctx.now || Date.now)() }, log);
+    try {
+        await io.postIssueComment(cfg.repo, issue, `${releaseHandoverMarker('sent')}\n📨 人間がモニターで「答えを AI に渡す」を押しました。`
+            + 'AI が順番を待って、確認ページの答えを読みます。結果はこの Issue に書きます。', await io.botToken());
+    } catch (e) { log(`#${issue}: release handover comment failed: ${surfaceError(e, ctx, io)}`); }
+}
+
+/**
  * 「AI に任せる」を 1 回受ける（HTTP を外したところ。テストはここを呼ぶ・#2404）。
  * 判断は phases.js の {@link planDelegate}。答えの置き場と同じ inFlight で、同じ Issue に重ねて走らせない。
  *
@@ -508,6 +522,7 @@ async function delegateOnce(ctx, body, deps = {}) {
                 return { status: 502, body: { error, issue: n.issue } };
             }
         }
+        const handsOver = plan.nextPhase === 'release-check' && item.aiStatus === 'Release Check';
         const r = await releaseHumanGate(n.issue, ctx, deps, { intents: plan.intents, itemId: item.itemId });
         if (!r.ok) {
             log(`#${n.issue}: delegate failed: ${r.error}`);
@@ -515,6 +530,7 @@ async function delegateOnce(ctx, body, deps = {}) {
         }
         const how = instruction ? ` with instruction on PR #${instruction.pr} (${instruction.action})` : '';
         log(`#${n.issue}: delegated to AI (${plan.action} -> ${plan.nextPhase})${how} -> 🙋 released`);
+        if (handsOver) await recordHandover(n.issue, ctx, io);
         if (ctx.afterRelease) ctx.afterRelease(n.issue);
         const out = { ok: true, issue: n.issue, action: plan.action, nextPhase: plan.nextPhase };
         if (instruction) out.instruction = instruction;
