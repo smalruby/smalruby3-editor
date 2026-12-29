@@ -251,6 +251,20 @@ describe('TeacherEvaluation export menu (V1)', () => {
         expect(handlers.onExportAuditCsv).toHaveBeenCalledTimes(1);
     });
 
+    test.each(['classroom-eval-export', 'classroom-eval-export-audit'])(
+        'choosing %s puts the focus back on the toggle (#5582)',
+        (testId) => {
+            const { getByTestId } = renderEvaluation({
+                seats: [1],
+                getCell: () => ({ submitted: true, grade: 'A' }),
+            });
+            fireEvent.click(getByTestId('classroom-eval-export-menu'));
+            getByTestId(testId).focus();
+            fireEvent.click(getByTestId(testId));
+            expect(getByTestId('classroom-eval-export-menu')).toHaveFocus();
+        },
+    );
+
     test('a click outside closes the menu', () => {
         const { getByTestId, queryByTestId } = renderEvaluation({
             seats: [1],
