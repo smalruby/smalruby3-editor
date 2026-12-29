@@ -7615,9 +7615,9 @@ $seat-tile-min: 36px;
 }
 
 /* 低い画面（スマホの横）: 長い課題名が次の行へ回る・折り返すと、手順の 2 行目が画面の下で切れる。課題名は
-   ［‹ 採点簿］と同じ行の 1 行にし、処理中の帯は名前だけを縮めて件数を残す。全部の名前は title で読める（#5598）。
-   縮めなくても切れない 430px 以上（932×430 など）では、いままでどおり折り返して全部見せる。 */
-@media (max-height: 429px) {
+   ［‹ 採点簿］と同じ行の 1 行にし、処理中の帯と「レッスンの点」の見出しは名前だけを縮めて前後の文を残す。全部の名前は title で読める（#5598）。
+   932×430 でも、49 字の名前で処理中の帯が出ると切れる。 */
+@media (max-height: 500px) {
     /* 基準の幅を小さくして同じ行に残し、短い名前は中身の幅まで、長い名前は行の残りまで広げる。 */
     .eval-assignment-title {
         flex: 1 1 5rem;
@@ -7628,14 +7628,20 @@ $seat-tile-min: 36px;
         white-space: nowrap;
     }
 
+    .eval-scoring-field > :first-child {
+        flex: 1 1 10rem;
+        min-width: 0;
+        max-width: max-content;
+    }
+
     /* 文の中の空白を残すため pre にする（flex の中では、名前の前後の文の端の空白が消える）。 */
-    .eval-progress-text {
+    .eval-name-line {
         display: flex;
         min-width: 0;
         white-space: pre;
     }
 
-    .eval-progress-name {
+    .eval-name-line-name {
         flex: 0 1 auto;
         min-width: 0;
         overflow: hidden;

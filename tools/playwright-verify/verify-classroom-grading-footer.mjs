@@ -12,9 +12,10 @@
  *     （667×320 は枠が低すぎるので見ない。上の行の詰め方は #5527）
  *   - 下まで送ったまま手順 2 を押したとき、［基準］が先頭から見えるか
  *   - 画面とページが横にはみ出さないか・1300×600 では手順が 1 行のままか
- * 課題名が長いとき (#5598) は、低い画面（844×390・812×375・740×360・667×430・667×320）だけで、結果の帯が出ているあいだも
+ * 課題名が長いとき (#5598) は、低い画面（932×430・844×390・812×375・740×360・667×320）だけで、結果の帯が出ているあいだも
  * 全部の大きさで同じことを見る。課題名が［‹ 採点簿］と同じ行の 1 行か・処理中の帯が 1 行で件数が見えるか・
- * 札［確定］が切れずに見えるかも見る（667×430 は 1 行にする高さより上なので、行の数は見ない）。
+ * 札［確定］が切れずに見えるかも見る。レッスンの課題（「○○ のレッスンの点」の行がある）は、読む前だけを見る。
+ * 667×320 では、短い課題名でもこの行のぶん 2 行目が切れる（上の行の詰め方は #5527）ので、レッスンの課題では見ない。
  * を出す。1 つでも外れたら exit 1。［① 読み込む］は最低の 667×320 で押して採点を始める。
  *
  * classroom API は page.route のスタブ (dev server だけが前提)。スクショは tmp/classroom-grading-footer-*.png。
@@ -41,10 +42,8 @@ const SIZES = [
     [667, 320],
 ];
 const LOWEST = SIZES[SIZES.length - 1];
-// 課題名が長いときに見る大きさ。667×430 は、課題名を縮めない画面のうちいちばん狭くて低いもの（境目の 1 つ上）。
-const LONG_SIZES = [[844, 390], [812, 375], [740, 360], [667, 430], [667, 320]];
-// 課題名を 1 行に縮める高さの上限（classroom-modal.css）。
-const ONE_LINE_MAX_HEIGHT = 429;
+// 課題名が長いときに見る大きさ。どれも、課題名を 1 行に縮める高さ（500px 以下・classroom-modal.css）。
+const LONG_SIZES = [[932, 430], [844, 390], [812, 375], [740, 360], [667, 320]];
 const SHORT_NAME = '04_モーター';
 const LONG_NAMES = {
     '22字': '05_双方向性のあるコンテンツをつくる（前）',
@@ -52,8 +51,17 @@ const LONG_NAMES = {
     '49字': '05_双方向性のあるコンテンツをつくって友だちと試し、良い点と直したい点をまとめて発表する（前編）',
     'en67字': 'Lesson 5 Make interactive content together and share what you found',
 };
-// 流す課題名を絞る（例: NAMES=49字,short）。
-const NAMES = (process.env.NAMES || ['short', ...Object.keys(LONG_NAMES)].join(',')).split(',');
+// レッスンの課題の設定（「レッスンの点」の行が出る形）。
+const LESSON = {
+    courseId: 'kyou-kara-programmer',
+    challengeIds: ['blocks-l1-key-sound', 'blocks-l1-arrow-move', 'blocks-l1-click-say'],
+    requiredChallengeIds: ['blocks-l1-key-sound'],
+    completion: { type: 'all' },
+    submitWork: true,
+    scoring: { total: 100, requiredPoints: 70, optionalPoints: 30 },
+};
+// 流す課題名を絞る（例: NAMES=49字,short,lesson）。
+const NAMES = (process.env.NAMES || ['short', ...Object.keys(LONG_NAMES), 'lesson'].join(',')).split(',');
 const SEATS = 40;
 const tid = (id) => `[data-testid="${id}"]`;
 const seats = Array.from({ length: SEATS }, (_, i) => i + 1);
@@ -79,7 +87,7 @@ zip.file(
 );
 const sb3 = await zip.generateAsync({ type: 'nodebuffer' });
 
-const classroomOf = (assignmentName) => ({
+const classroomOf = (assignmentName, hasLesson) => ({
     classroomId: 'c1',
     className: '3年2組 技術・家庭科（情報の技術）',
     assignmentName,
@@ -92,6 +100,7 @@ const classroomOf = (assignmentName) => ({
     topic: null,
     sortDate: '2026-11-10T00:00:00.000Z',
     hasAssignment: true,
+    hasLesson,
     status: 'active',
     role: 'owner',
 });
@@ -104,8 +113,8 @@ const grading = {
     confirmedAt: null,
 };
 
-const stub = async (page, holdProjects, assignmentName) => {
-    const classroom = classroomOf(assignmentName);
+const stub = async (page, holdProjects, assignmentName, lesson = null) => {
+    const classroom = classroomOf(assignmentName, Boolean(lesson));
     const json = (pattern, body) => page.route(pattern, (route) => route.fulfill({ json: body }));
     await json('**/notifications', { notifications: [], unreadCount: 0 });
     await json('**/kick-requests/pending**', { requests: [], activeAssignmentCount: 1 });
@@ -128,7 +137,7 @@ const stub = async (page, holdProjects, assignmentName) => {
     });
     await json('**/classrooms/c1/assignment', {
         assignment: { pages: [{ text: 'モーターを動かす' }] },
-        lesson: null,
+        lesson,
         startFromPrevious: false,
         peerView: 'none',
     });
@@ -196,7 +205,8 @@ const measure = (page) =>
         const rowTop = Math.min(...rects.map((r) => r.top));
         const overlapped = ['classroom-eval-counts', 'classroom-eval-distribution', 'classroom-eval-tab-rubric'].filter(
             (id) => {
-                const v = visible(get(id));
+                // レッスンだけの課題には、分布とタブが無い。
+                const v = get(id) && visible(get(id));
                 return v && v.bottom > rowTop + 0.5;
             },
         );
@@ -252,15 +262,12 @@ const judge = async (page, locale, [width, height], state, long) => {
     const name = `${locale}${long ? ` ${long}` : ''} ${width}x${height} ${state}`;
     if (long) {
         record(m.titleTip, `${name}: 課題名の全部を title で読める`);
-        if (height <= ONE_LINE_MAX_HEIGHT) {
-            record(m.titleOneLine, `${name}: 課題名が［‹ 採点簿］と同じ行の 1 行`, m.titleBox);
-            if (m.progress) {
-                record(m.progress.oneLine && m.progress.endSeen, `${name}: 処理中の帯が 1 行で、文の終わりまで見える`, m.progress.text);
-            }
+        record(m.titleOneLine, `${name}: 課題名が［‹ 採点簿］と同じ行の 1 行`, m.titleBox);
+        if (m.progress) {
+            record(m.progress.oneLine && m.progress.endSeen, `${name}: 処理中の帯が 1 行で、文の終わりまで見える`, m.progress.text);
         }
         if (/^confirmed/.test(state)) {
-            const sameLine = height > ONE_LINE_MAX_HEIGHT || (m.badge && m.badge.sameLine);
-            record(m.badge && m.badge.whole && sameLine, `${name}: 札［確定］が切れずに見える`);
+            record(m.badge && m.badge.whole && m.badge.sameLine, `${name}: 札［確定］が切れずに見える`);
         }
     }
     record(!m.outside.length, `${name}: 下の行のボタンが全部画面の中にある`, m.outside.join(' '));
@@ -319,7 +326,27 @@ const openGrading = async (page, locale) => {
     await page.locator(tid('settings-classroom-management')).click();
     await page.locator(tid('classroom-class-evaluate-g1')).click({ timeout: 20000 });
     await page.locator(tid('classroom-gradebook-open-c1')).click({ timeout: 20000 });
-    await page.waitForSelector(tid('classroom-eval-distribution'));
+    await page.waitForSelector(tid('classroom-eval-steps'));
+};
+
+/** レッスンの課題で、課題名が長いとき。 */
+const runLesson = async (browser, locale) => {
+    const context = await browser.newContext({ viewport: { width: 1300, height: 600 }, locale: 'ja-JP', reducedMotion: 'reduce' });
+    const page = await context.newPage();
+    await stub(page, null, LONG_NAMES['49字'], LESSON);
+    await openGrading(page, locale);
+    await page.waitForSelector(tid('classroom-eval-lesson-scoring'));
+    for (const size of LONG_SIZES.filter((s) => s !== LONG_SIZES.at(-1))) {
+        await page.setViewportSize({ width: size[0], height: size[1] });
+        await page.waitForTimeout(150);
+        await judge(page, locale, size, 'before-load', 'lesson');
+        const tip = await page.evaluate(
+            (id) => document.querySelector(`[data-testid="${id}"] [title]`)?.title,
+            'classroom-eval-lesson-scoring',
+        );
+        record(tip === LONG_NAMES['49字'], `${locale} lesson ${size.join('x')}: 「レッスンの点」の課題名の全部を title で読める`);
+    }
+    await context.close();
 };
 
 const run = async (browser, locale, nameKey) => {
@@ -409,7 +436,7 @@ try {
     // ロケールごとに別の context なので、並べて流す。課題名は 1 つずつ。
     await Promise.all(
         LOCALES.map(async (locale) => {
-            for (const name of NAMES) await run(browser, locale, name);
+            for (const name of NAMES) await (name === 'lesson' ? runLesson(browser, locale) : run(browser, locale, name));
         }),
     );
 } catch (error) {
