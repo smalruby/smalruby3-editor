@@ -239,7 +239,7 @@ export const jaHira = {
     'gui.lessons.answer.number': '{number} ばんめ',
     'gui.lessons.answer.and': 'と ',
     'gui.lessons.answer.followCount':
-        'ひだりの「1 ぎょうずつみる」で、{line} が「つぎにうごく」になるかいすうをかぞえましょう。ぎょうばんごうをおすと、つぎにそのぎょうがうごくところまですすみます。',
+        'ひだりの「1 ぎょうずつみる」で、「つぎは {line}」になるかいすうをかぞえましょう。ぎょうばんごうをおすと、つぎにそのぎょうがうごくところまですすみます。',
     'gui.lessons.answer.followTitle': '1 ぎょうずつみる',
     'gui.lessons.answer.followFirst': 'はじめ',
     'gui.lessons.answer.followBack': 'もどる',
