@@ -212,7 +212,7 @@ stateDiagram-v2
 | `smalruby:classroom:lastSeats` | この PC で前に入った出席番号。キーは `group:<groupId>`（クラス（学級）に入っている課題。`groupId` は `POST /classrooms/lookup` の応答）か `assignment:<classroomId>`（クラスに入っていない課題）、値は出席番号。番号選びの「前回は NN 番でした」に使う。「出席番号がちがう」で空けた番号と、先生に退室させられた番号は消す（自分の番号ではなかったため） |
 | `smalruby:classroom:kickRequest` | 退室依頼の中身（`joinCode`・`seatNumber`・`requestId`・`createdAt`）。依頼が生きている間（最長 1 時間）だけ残し、モーダルを閉じても承認・却下を見張るのに使う。課題を移るときの依頼（設計・「クラスの課題を選ぶ」）は `joinCode` の代わりに `toClassroomId` を持つ |
 | `smalruby:classroom:classSeatIds` | （「クラスの課題を選ぶ」）クラスごとの `classSeatId`。キーは `group:<groupId>`、値は `{seatNumber, classSeatId}`。参加・移ったときに残し、同じクラスの課題に同じ出席番号で参加するときだけ `POST /classrooms/join` に送る。`lastSeats` と同じく、「出席番号がちがう」で空けた番号と先生に退室させられた番号のものは消す |
-| `smalruby:classroom:left` | 「クラスから出る」を同じブラウザのほかのタブに知らせる合図。書いてすぐ消すので残らない（下の「別のタブでクラスから出たとき」） |
+| `smalruby:classroom:left` | クラスから出たことを同じブラウザのほかのタブに知らせる合図。書いてすぐ消すので残らない（下の「別のタブでクラスから出たとき」） |
 | `smalruby:classroomUsed` | この端末でクラスを使ったことがある印。メニューバーに「クラス」を出すかに使う（`reducers/textbook-layout.js`） |
 
 生徒が課題に参加すると、以下の情報が localStorage に保存されます:
@@ -268,7 +268,7 @@ stateDiagram-v2
 
 ### 別のタブでクラスから出たとき
 
-「クラスから出る」を押すと、同じブラウザのほかのタブもクラスから出る（共用のパソコンで、前の生徒のふりかえり・コメントを次の生徒に見せないため。`containers/classroom-leave-watcher.jsx`）。
+「クラスから出る」を押すと、同じブラウザのほかのタブもクラスから出る（共用のパソコンで、前の生徒のふりかえり・コメントを次の生徒に見せないため。`containers/classroom-leave-watcher.jsx`）。席を空けるほかの操作（「出席番号がちがう」・別のクラスの参加コードの URL を開く・「すべての設定と記録をリセット」）も同じ。
 
 - クラスの画面（ふりかえりを含む）を閉じる。開き直すと参加コード入力から始まる。
 - **編集中の作品は消さない**。まだ出していない変更があれば、「クラスから出ました。作品はパソコンに保存できます。」と知らせる。

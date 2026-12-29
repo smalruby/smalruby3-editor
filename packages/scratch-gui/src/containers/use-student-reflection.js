@@ -47,7 +47,8 @@ const useStudentReflection = ({ sessionToken, classroomId, active, onSessionDead
             appliedRef.current = order;
             const isLatest = order === startedRef.current;
             update((s) => ({
-                data: keepReflectionImages(s.data, data, Date.now()),
+                // 読めなかったあとは URL を引き継がない（そのあいだに読めなかった画像を、もう一度読む）
+                data: keepReflectionImages(s.failed ? null : s.data, data, Date.now()),
                 isLoading: false,
                 failed: isLatest ? false : s.failed,
             }));
@@ -81,7 +82,8 @@ const useStudentReflection = ({ sessionToken, classroomId, active, onSessionDead
     }, [drop]);
 
     const retry = useCallback(() => {
-        setState((s) => s && { ...s, isLoading: !s.data });
+        // まだ何も読めていなければ、知らせの代わりに「読み込んでいます」を出す
+        setState((s) => s && (s.data ? s : { ...s, isLoading: true, failed: false }));
         read();
     }, [read]);
 

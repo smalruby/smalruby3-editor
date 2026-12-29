@@ -230,6 +230,33 @@ describe('the reflection in ClassroomModal', () => {
         expect(shown().teacherComment).toBe('よい');
     });
 
+    test('O14a: images that could not be read offline are read again after the retry', async () => {
+        const stage = (thumbnailUrl) => answer({ status: 'submitted', submission: submissionOf({ thumbnailUrl }) });
+        const url = () => shown().submission.thumbnailUrl;
+        mockApi.listMyClassSubmissions.mockResolvedValue(stage('1.png'));
+        await openReflection();
+        mockApi.listMyClassSubmissions.mockRejectedValueOnce(new TypeError('offline'));
+        select('l1');
+        await settle();
+        expect(url()).toBe('1.png');
+        mockApi.listMyClassSubmissions.mockResolvedValue(stage('2.png'));
+        act(() => mockProps.onRetryReflection());
+        await settle();
+        expect(url()).toBe('2.png');
+    });
+
+    test('the retry of the first reading takes the notice away while it reads', async () => {
+        mockApi.listMyClassSubmissions.mockRejectedValueOnce(httpError(500));
+        await openReflection();
+        const again = deferred();
+        mockApi.listMyClassSubmissions.mockReturnValueOnce(again.promise);
+        act(() => mockProps.onRetryReflection());
+        expect(view()).toMatchObject({ failed: false, isLoading: true });
+        again.reject(httpError(500));
+        await settle();
+        expect(view()).toMatchObject({ failed: true, isLoading: false });
+    });
+
     test('H5: when the first reading fails there is no content; the retry shows the round of today', async () => {
         mockApi.listMyClassSubmissions.mockRejectedValueOnce(httpError(500));
         await openReflection();
@@ -293,9 +320,13 @@ describe('the reflection in ClassroomModal', () => {
         expect(JSON.stringify({ ...window.localStorage, ...window.sessionStorage })).not.toContain('ひみつ');
     });
 
-    test('leaving the class tells the other tabs', async () => {
+    test.each([
+        ['leaving the class', 'onLeaveClassroom'],
+        ['「出席番号がちがう」', 'onWrongSeat'],
+    ])('%s tells the other tabs', async (_name, handler) => {
         const write = jest.spyOn(Storage.prototype, 'setItem');
-        await act(() => mockProps.onLeaveClassroom());
+        await act(() => mockProps[handler]());
+        expect(store.getState().scratchGui.classroom.sessionToken).toBeNull();
         expect(write.mock.calls.map(([key]) => key)).toContain('smalruby:classroom:left');
         write.mockRestore();
     });

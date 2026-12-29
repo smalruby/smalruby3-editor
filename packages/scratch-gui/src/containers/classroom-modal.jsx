@@ -1462,6 +1462,13 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
 
     // --- Leave classroom ---
 
+    // The seat was given up here: 「クラスから出る」, 「出席番号がちがう」 or another class's URL. The next student
+    // on a shared PC must not find this one's work in another tab (EPIC #5514).
+    const endLeftSession = useCallback(() => {
+        dispatch(clearClassroomSession());
+        announceClassLeft();
+    }, [dispatch]);
+
     const handleLeaveClassroom = useCallback(async () => {
         if (classroomState.sessionToken && classroomState.classroomId) {
             try {
@@ -1470,11 +1477,9 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                 // Proceed even if server call fails
             }
         }
-        dispatch(clearClassroomSession());
-        // The next student on a shared PC must not find this one's work in another tab (EPIC #5514).
-        announceClassLeft();
+        endLeftSession();
         setPhase('student-join');
-    }, [classroomState.sessionToken, classroomState.classroomId, dispatch]);
+    }, [classroomState.sessionToken, classroomState.classroomId, endLeftSession]);
 
     // 「出席番号がちがう」 on the welcome back screen (#1794): a shared PC may
     // still hold the previous student's join. Go to the same assignment's
@@ -1539,7 +1544,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                     track(GA.SESSION_END, { reason: extractKickReason(err) ? 'kicked' : 'expired' });
                 }
             }
-            dispatch(clearClassroomSession());
+            endLeftSession();
             showSeatSelection(joinCode, data, { forgetSeat: seatNumber });
         };
         switchingSeatRef.current = true;
@@ -1555,7 +1560,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
         showError,
         intl,
         switchSeatTitle,
-        dispatch,
+        endLeftSession,
         showSeatSelection,
         endDeadSession,
         track,
@@ -1631,7 +1636,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
         classroomAPI.leaveClassroom(leaveSessionToken, leaveClassroomId).catch(() => {
             // Ignore — the new join takes precedence either way.
         });
-        dispatch(clearClassroomSession());
+        endLeftSession();
         if (lookupError) {
             showError(studentLookupError(intl, lookupError), joinErrorTitle());
         } else {
