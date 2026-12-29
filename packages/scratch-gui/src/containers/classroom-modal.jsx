@@ -750,18 +750,21 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
 
     // Read the submission of the assignment just moved to (#5302): the move forgets the status, and the
     // teacher may have returned the work meanwhile. Not waited for: a slow or failed answer never stops the
-    // move. An answer older than what is known by now (moved again, submitted meanwhile) is dropped.
+    // move. `joined` (the start of the assignment moved to, which writes 'submitted' for any submission there,
+    // also a returned one) is let through first, so that it does not hide the return. An answer older than what
+    // is known by now (moved again, submitted meanwhile, read as returned) is dropped.
     const store = useStore();
     const refreshMovedStatus = useCallback(
-        async (token) => {
-            const known = () => {
-                const { sessionToken, submissionStatus, lastSubmittedAt } = store.getState().scratchGui.classroom;
-                return [sessionToken, submissionStatus, lastSubmittedAt].join();
-            };
-            const before = known();
+        async (token, joined) => {
             try {
                 const submission = submissionFromVerify(await classroomAPI.verifySession(token));
-                if (!submission || known() !== before) return;
+                await joined.catch(() => {});
+                const { sessionToken, submissionStatus, lastSubmittedAt } = store.getState().scratchGui.classroom;
+                if (!submission || sessionToken !== token) return;
+                const newer = Date.parse(submission.submittedAt) - Date.parse(lastSubmittedAt);
+                if (lastSubmittedAt && !(newer >= 0)) return;
+                // The same submission, already read as returned (the reflection asks by itself).
+                if (newer === 0 && submissionStatus === 'returned' && submission.status !== 'returned') return;
                 dispatch(setSubmissionStatus(submission.status, submission.submittedAt));
                 setStudentTeacherComment({ token, text: submission.teacherComment });
             } catch (err) {
@@ -845,13 +848,14 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                 setDirectStart(!!to.reflection);
                 setSwitchConfirm(null);
                 setAssignmentReopened(false);
-                refreshMovedStatus(data.sessionToken);
-                const nextPhase = await studentAssignment.handleJoined(
+                const joined = studentAssignment.handleJoined(
                     data.sessionToken,
                     data.classroomId,
                     !!data.hasAssignment,
                     { overwriteConfirmed: confirmed },
                 );
+                refreshMovedStatus(data.sessionToken, joined);
+                const nextPhase = await joined;
                 // The stream of the assignment moved to (its status and today's card change).
                 if (groupId) await refreshClassStream(data.sessionToken, data.classroomId);
                 // When it cannot be opened, the way to start says why, and offers it again.

@@ -443,6 +443,60 @@ describe('submitting and catching up from the reflection', () => {
         expect(mockProps.phase).toBe('student-submit-done');
     });
 
+    // Two answers tell about the submission there; 'submitted' of the one never hides the return the other tells (#5302).
+    test.each([
+        ['first', 0, 50],
+        ['last', 50, 0],
+    ])(
+        'R11 T48: the return is shown after moving, when the submission to continue from comes %s',
+        async (_o, a, b) => {
+            server.submitted('l3', { teacherComment: 'よい' }, 'returned');
+            const late =
+                (run, ms) =>
+                (...args) =>
+                    new Promise((resolve) => {
+                        setTimeout(() => resolve(run(...args)), ms);
+                    });
+            mockApi.getContinuableSubmissions = late(mockApi.getContinuableSubmissions, a);
+            mockApi.verifySession = late(mockApi.verifySession, b);
+            await act1(() => {
+                store.dispatch(openClassroomModal());
+                open();
+            });
+            await act1(() => mockProps.onOpenClassAssignments());
+            await act1(() => mockProps.onSelectClassAssignment(server.find('l3')));
+            expect(classroom().classroomId).toBe('l3');
+            expect(classroom().submissionStatus).toBe('returned');
+            expect(mockProps.teacherComment).toBe('よい');
+        },
+    );
+
+    test('R11: a return read in the reflection is not undone by a slow answer from before it', async () => {
+        server.submitted('l3');
+        await act1(() => {
+            store.dispatch(openClassroomModal());
+            open();
+        });
+        await act1(() => mockProps.onOpenClassAssignments());
+        const { verifySession } = mockApi;
+        // What the server knew when it was asked, arriving 5 seconds later.
+        mockApi.verifySession = async (token) => {
+            const answer = await verifySession(token);
+            await new Promise((resolve) => {
+                setTimeout(resolve, 5000);
+            });
+            return answer;
+        };
+        await act1(() => mockProps.onSelectClassAssignment(server.find('l3')));
+        expect(classroom().submissionStatus).toBe('submitted');
+        server.submitted('l3', { teacherComment: 'よい' }, 'returned');
+        await act1(() => mockProps.onOpenClassAssignments());
+        await act1(() => mockProps.onOpenReflection());
+        expect(classroom().submissionStatus).toBe('returned');
+        await settle(5000);
+        expect(classroom().submissionStatus).toBe('returned');
+    });
+
     test('O6c: the submission failed after moving: stays, and comes back once it is submitted', async () => {
         await openReflection();
         await work('l3');
