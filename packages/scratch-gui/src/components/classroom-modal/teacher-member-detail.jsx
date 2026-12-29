@@ -82,6 +82,8 @@ const TeacherMemberDetail = ({
         !!returnDraft.submissionId &&
         !draftIsForShown &&
         (hasCommentDraft || returnDraft.resubmit === true);
+    // コメントの欄の上に出すもの（知らせ・前のコメント）があるか。
+    const hasReturnNotes = isReplaced || isNewSubmission || !!(shownMember && shownMember.previousTeacherComment);
     const returnChanged = commentText.trim() !== savedComment.trim() || resubmit !== savedResubmit;
     // 「退室させる」の確認（#1923 C3）。押してすぐ退室させない。
     const [confirmingRemove, setConfirmingRemove] = useState(false);
@@ -392,7 +394,12 @@ const TeacherMemberDetail = ({
                     work (thumbnail, comment, return) follows when work is submitted too. */}
                 {lessonDetail ? <LessonMemberDetail detail={lessonDetail} now={lessonNow} /> : null}
                 {showSubmission && selectedMemberData.hasSubmission && (
-                    <div className={styles.memberDetailBody}>
+                    <div
+                        className={classNames(
+                            styles.memberDetailBody,
+                            hasReturnNotes && styles.memberDetailBodyCompact,
+                        )}
+                    >
                         {/* Image carousel */}
                         {selectedMemberData.allImages.length > 0 && (
                             <div className={styles.imageCarousel}>
@@ -473,65 +480,69 @@ const TeacherMemberDetail = ({
                                 </label>
                             )}
                         </div>
-                        {/* Comment + Return */}
-                        <div className={styles.commentSection}>
-                            {(isReplaced || isNewSubmission) && (
-                                <div
-                                    className={styles.newSubmissionNote}
-                                    data-testid="classroom-member-detail-new-submission"
-                                    role="status"
-                                >
-                                    <span>
-                                        <b>
+                        {hasReturnNotes && (
+                            <div className={styles.commentSection}>
+                                {(isReplaced || isNewSubmission) && (
+                                    <div
+                                        className={styles.newSubmissionNote}
+                                        data-testid="classroom-member-detail-new-submission"
+                                        role="status"
+                                    >
+                                        <span>
+                                            <b>
+                                                <FormattedMessage
+                                                    defaultMessage="There is a new submission."
+                                                    description="Member detail: the student submitted again while the teacher was returning the work (#5554)"
+                                                    id="gui.classroom.teacherDetail.newSubmission"
+                                                />
+                                            </b>{' '}
+                                            {hasCommentDraft && (
+                                                <FormattedMessage
+                                                    defaultMessage="The comment you wrote is still here."
+                                                    description="Member detail: after 「There is a new submission.」, the typed comment was kept (#5554)"
+                                                    id="gui.classroom.teacherDetail.newSubmissionCommentKept"
+                                                />
+                                            )}{' '}
                                             <FormattedMessage
-                                                defaultMessage="There is a new submission."
-                                                description="Member detail: the student submitted again while the teacher was returning the work (#5554)"
-                                                id="gui.classroom.teacherDetail.newSubmission"
+                                                defaultMessage="Look at the new work before you return it."
+                                                description="Member detail: after 「There is a new submission.」, what to do next (#5554)"
+                                                id="gui.classroom.teacherDetail.newSubmissionLook"
                                             />
-                                        </b>{' '}
-                                        {hasCommentDraft && (
+                                        </span>
+                                        {isReplaced && (
+                                            <ClassroomButton
+                                                dataTestId="classroom-member-detail-show-new"
+                                                disabled={isLoading}
+                                                onClick={onShowNewSubmission}
+                                            >
+                                                <FormattedMessage
+                                                    defaultMessage="See the new work"
+                                                    description="Member detail: button that shows the student's new submission (#5554)"
+                                                    id="gui.classroom.teacherDetail.showNewSubmission"
+                                                />
+                                            </ClassroomButton>
+                                        )}
+                                    </div>
+                                )}
+                                {selectedMemberData.previousTeacherComment && (
+                                    <div
+                                        className={styles.previousTeacherComment}
+                                        data-testid="classroom-member-detail-previous-comment"
+                                    >
+                                        <b className={styles.previousTeacherCommentLabel}>
                                             <FormattedMessage
-                                                defaultMessage="The comment you wrote is still here."
-                                                description="Member detail: after 「There is a new submission.」, the typed comment was kept (#5554)"
-                                                id="gui.classroom.teacherDetail.newSubmissionCommentKept"
+                                                defaultMessage="Earlier comment (before submitting again)"
+                                                description="Teacher screens: label of the comment returned on the student's earlier submission (#5554)"
+                                                id="gui.classroom.teacherDetail.previousComment"
                                             />
-                                        )}{' '}
-                                        <FormattedMessage
-                                            defaultMessage="Look at the new work before you return it."
-                                            description="Member detail: after 「There is a new submission.」, what to do next (#5554)"
-                                            id="gui.classroom.teacherDetail.newSubmissionLook"
-                                        />
-                                    </span>
-                                    {isReplaced && (
-                                        <ClassroomButton
-                                            dataTestId="classroom-member-detail-show-new"
-                                            disabled={isLoading}
-                                            onClick={onShowNewSubmission}
-                                        >
-                                            <FormattedMessage
-                                                defaultMessage="See the new work"
-                                                description="Member detail: button that shows the student's new submission (#5554)"
-                                                id="gui.classroom.teacherDetail.showNewSubmission"
-                                            />
-                                        </ClassroomButton>
-                                    )}
-                                </div>
-                            )}
-                            {selectedMemberData.previousTeacherComment && (
-                                <div
-                                    className={styles.previousTeacherComment}
-                                    data-testid="classroom-member-detail-previous-comment"
-                                >
-                                    <b className={styles.previousTeacherCommentLabel}>
-                                        <FormattedMessage
-                                            defaultMessage="Earlier comment (before submitting again)"
-                                            description="Teacher screens: label of the comment returned on the student's earlier submission (#5554)"
-                                            id="gui.classroom.teacherDetail.previousComment"
-                                        />
-                                    </b>
-                                    {selectedMemberData.previousTeacherComment}
-                                </div>
-                            )}
+                                        </b>
+                                        {selectedMemberData.previousTeacherComment}
+                                    </div>
+                                )}
+                            </div>
+                        )}
+                        {/* 書く欄・選択・ボタンは、上の表示がどれだけ長くても見えるよう、右の列の下に留める（R6）。 */}
+                        <div className={styles.returnActions}>
                             {/* R1: a visible label, not「...」in the field (#1924 C5) */}
                             <label
                                 className={styles.commentLabel}
@@ -552,101 +563,98 @@ const TeacherMemberDetail = ({
                                 value={commentText}
                                 onChange={handleCommentChange}
                             />
-                            {/* いつも見えるよう、右の列の下に留める（R6）。 */}
-                            <div className={styles.returnActions}>
-                                {/* 置きかわった提出には返せないので、選ばせない（新しい提出で選び直す）。 */}
-                                {!isReplaced && onChangeResubmit && (
-                                    <div
-                                        aria-label={intl.formatMessage({
-                                            defaultMessage: 'How to return it',
-                                            description:
-                                                'Member detail: name of the choice between 「Seen」 and 「again」 (#5554)',
-                                            id: 'gui.classroom.teacherDetail.returnChoice',
-                                        })}
-                                        className={styles.returnChoice}
-                                        role="radiogroup"
-                                    >
-                                        <label className={styles.returnChoiceOption}>
-                                            <input
-                                                checked={!resubmit}
-                                                data-testid="classroom-member-detail-return-seen"
-                                                disabled={isLoading}
-                                                name={returnChoiceId}
-                                                type="radio"
-                                                value="seen"
-                                                onChange={handleResubmitChange}
-                                            />
-                                            <span>
-                                                <b>
-                                                    <FormattedMessage
-                                                        defaultMessage="Seen"
-                                                        description="Member detail: return the work without asking to submit again (#5554)"
-                                                        id="gui.classroom.teacherDetail.returnSeen"
-                                                    />
-                                                </b>
-                                                <small>
-                                                    <FormattedMessage
-                                                        defaultMessage="No need to submit again"
-                                                        description="Member detail: note under 「Seen」 (#5554)"
-                                                        id="gui.classroom.teacherDetail.returnSeenNote"
-                                                    />
-                                                </small>
-                                            </span>
-                                        </label>
-                                        <label className={styles.returnChoiceOption}>
-                                            <input
-                                                checked={resubmit}
-                                                data-testid="classroom-member-detail-return-resubmit"
-                                                disabled={isLoading}
-                                                name={returnChoiceId}
-                                                type="radio"
-                                                value="resubmit"
-                                                onChange={handleResubmitChange}
-                                            />
-                                            <span>
-                                                <b>
-                                                    <FormattedMessage
-                                                        defaultMessage="Fix it and submit again"
-                                                        description="Member detail: return the work and ask the student to submit it again (#5554)"
-                                                        id="gui.classroom.teacherDetail.returnResubmit"
-                                                    />
-                                                </b>
-                                                <small>
-                                                    <FormattedMessage
-                                                        defaultMessage='The student&apos;s look-back says "Submit it again"'
-                                                        description="Member detail: note under 「Fix it and submit again」 (#5554)"
-                                                        id="gui.classroom.teacherDetail.returnResubmitNote"
-                                                    />
-                                                </small>
-                                            </span>
-                                        </label>
-                                    </div>
-                                )}
-                                {/* The main button of the seat detail (R2・#1961). */}
-                                <ClassroomButton
-                                    className={styles.memberDetailReturnButton}
-                                    dataTestId="classroom-member-detail-return"
-                                    disabled={
-                                        isLoading || isReplaced || (selectedMemberData.isReturned && !returnChanged)
-                                    }
-                                    variant="primary"
-                                    onClick={handleReturnClick}
+                            {/* 置きかわった提出には返せないので、選ばせない（新しい提出で選び直す）。 */}
+                            {!isReplaced && onChangeResubmit && (
+                                <div
+                                    aria-label={intl.formatMessage({
+                                        defaultMessage: 'How to return it',
+                                        description:
+                                            'Member detail: name of the choice between 「Seen」 and 「again」 (#5554)',
+                                        id: 'gui.classroom.teacherDetail.returnChoice',
+                                    })}
+                                    className={styles.returnChoice}
+                                    role="radiogroup"
                                 >
-                                    {selectedMemberData.isReturned && !returnChanged ? (
-                                        <FormattedMessage
-                                            defaultMessage="Returned"
-                                            description="Returned status label"
-                                            id="gui.classroom.teacherDetail.returned"
+                                    <label className={styles.returnChoiceOption}>
+                                        <input
+                                            checked={!resubmit}
+                                            data-testid="classroom-member-detail-return-seen"
+                                            disabled={isLoading}
+                                            name={returnChoiceId}
+                                            type="radio"
+                                            value="seen"
+                                            onChange={handleResubmitChange}
                                         />
-                                    ) : (
-                                        <FormattedMessage
-                                            defaultMessage="Return"
-                                            description="Return submission button"
-                                            id="gui.classroom.teacherDetail.returnSubmission"
+                                        <span>
+                                            <b>
+                                                <FormattedMessage
+                                                    defaultMessage="Seen"
+                                                    description="Member detail: return the work without asking to submit again (#5554)"
+                                                    id="gui.classroom.teacherDetail.returnSeen"
+                                                />
+                                            </b>
+                                            <small>
+                                                <FormattedMessage
+                                                    defaultMessage="No need to submit again"
+                                                    description="Member detail: note under 「Seen」 (#5554)"
+                                                    id="gui.classroom.teacherDetail.returnSeenNote"
+                                                />
+                                            </small>
+                                        </span>
+                                    </label>
+                                    <label className={styles.returnChoiceOption}>
+                                        <input
+                                            checked={resubmit}
+                                            data-testid="classroom-member-detail-return-resubmit"
+                                            disabled={isLoading}
+                                            name={returnChoiceId}
+                                            type="radio"
+                                            value="resubmit"
+                                            onChange={handleResubmitChange}
                                         />
-                                    )}
-                                </ClassroomButton>
-                            </div>
+                                        <span>
+                                            <b>
+                                                <FormattedMessage
+                                                    defaultMessage="Fix it and submit again"
+                                                    description="Member detail: return the work and ask the student to submit it again (#5554)"
+                                                    id="gui.classroom.teacherDetail.returnResubmit"
+                                                />
+                                            </b>
+                                            <small>
+                                                <FormattedMessage
+                                                    defaultMessage='The student&apos;s look-back says "Submit it again"'
+                                                    description="Member detail: note under 「Fix it and submit again」 (#5554)"
+                                                    id="gui.classroom.teacherDetail.returnResubmitNote"
+                                                />
+                                            </small>
+                                        </span>
+                                    </label>
+                                </div>
+                            )}
+                            {/* The main button of the seat detail (R2・#1961). */}
+                            <ClassroomButton
+                                className={styles.memberDetailReturnButton}
+                                dataTestId="classroom-member-detail-return"
+                                disabled={
+                                    isLoading || isReplaced || (selectedMemberData.isReturned && !returnChanged)
+                                }
+                                variant="primary"
+                                onClick={handleReturnClick}
+                            >
+                                {selectedMemberData.isReturned && !returnChanged ? (
+                                    <FormattedMessage
+                                        defaultMessage="Returned"
+                                        description="Returned status label"
+                                        id="gui.classroom.teacherDetail.returned"
+                                    />
+                                ) : (
+                                    <FormattedMessage
+                                        defaultMessage="Return"
+                                        description="Return submission button"
+                                        id="gui.classroom.teacherDetail.returnSubmission"
+                                    />
+                                )}
+                            </ClassroomButton>
                         </div>
                     </div>
                 )}

@@ -1978,7 +1978,7 @@ $seat-tile-min: 36px;
     gap: 0.25rem 0.75rem;
 }
 
-/* 選択と［返却する］。右の列がスクロールしても、いつも下に見える（R6） */
+/* コメントの欄・選択・［返却する］。右の列がスクロールしても、いつも下に見える（R6） */
 .return-actions {
     position: sticky;
     bottom: 0;
@@ -1988,6 +1988,18 @@ $seat-tile-min: 36px;
     padding-top: 0.4rem;
     border-top: 1px solid $color-border;
     background: $color-surface;
+}
+
+/* 欄を手で広げても、選択とボタンが押し出されないようにする */
+.return-actions .comment-input {
+    max-height: 30vh;
+}
+
+/* とても低い画面（横向きのスマホ）で留めると、作品がほとんど見えない */
+@media (max-height: 500px) {
+    .return-actions {
+        position: static;
+    }
 }
 
 /* 返却の選択「見ました」「もう一度」（#5554） */
@@ -2047,7 +2059,7 @@ $seat-tile-min: 36px;
 }
 
 .previous-teacher-comment-label {
-    display: block;
+    margin-right: 0.5rem;
     color: $color-text-muted;
 }
 
@@ -2540,10 +2552,24 @@ $seat-tile-min: 36px;
     border-radius: 4px;
 }
 
-/* 授業 PC（1300×600）では、コメントの欄がスクロールせずに見える高さにする（R6） */
+/* 授業 PC（1300×600）では、作品・知らせ・前のコメントと、下に留めたコメントの欄が
+   一緒に見える高さにする（R6）。知らせか前のコメントがあるときは、その分もっと小さくする */
 @media (max-height: 700px) {
     .member-detail-thumbnail-large {
-        max-height: 110px;
+        max-height: 90px;
+    }
+
+    .member-detail-body-compact {
+        gap: 0.25rem;
+    }
+
+    .member-detail-body-compact .member-detail-thumbnail-large {
+        max-height: 56px;
+    }
+
+    .member-detail-body-compact .comment-section {
+        margin-top: 0;
+        padding-top: 0.25rem;
     }
 }
 

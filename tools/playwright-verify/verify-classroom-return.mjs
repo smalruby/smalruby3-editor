@@ -79,7 +79,8 @@ const submit = (seat, color, label) => {
         projectName: 'ねこ迷路ゲーム',
         projectUrl: `https://example.invalid/${seat}.sb3`,
         thumbnailUrl: image(color, label),
-        screenshotUrls: [],
+        // 本物の提出と同じく、ブロックの画像も付ける（「1 / 2」の行の分、右の列が高くなる）
+        screenshotUrls: [image('#ffab19', 'ブロック')],
         teacherComment: null,
         resubmitRequested: false,
         previousTeacherComment:
@@ -154,14 +155,22 @@ const measure = async (name) => {
         let pane = button.parentElement;
         while (pane && !/auto|scroll/.test(getComputedStyle(pane).overflowY)) pane = pane.parentElement;
         const se = document.scrollingElement;
+        const field = document.querySelector('[data-testid="classroom-member-detail-comment"]').getBoundingClientRect();
         return {
             bottom: Math.round(button.getBoundingClientRect().bottom),
             pane: pane ? `${pane.className} ${pane.scrollHeight}/${pane.clientHeight}` : 'none',
+            // 右の列の枠で切れていないか（枠の下端より下は見えない）
+            inPane: !!pane && button.getBoundingClientRect().bottom <= pane.getBoundingClientRect().bottom + 1,
             page: se.scrollHeight <= se.clientHeight,
-            covered: document.querySelector('[data-testid="classroom-member-detail-comment"]').getBoundingClientRect().bottom > button.parentElement.getBoundingClientRect().top + 1,
+            // コメントの欄の上端と下端が、ほかのものに隠れていないか（留めた部品が重なりうる）
+            comment: [4, field.height - 4].map((dy) => {
+                const hit = document.elementFromPoint(field.left + 20, field.top + dy);
+                return !!hit && hit.matches('[data-testid="classroom-member-detail-comment"]');
+            }),
         };
     }, tid('classroom-member-detail-return'));
-    check(`1300×600: ${name} の［返却する］が見える`, m.bottom <= 600 && m.page, JSON.stringify(m));
+    check(`1300×600: ${name} の［返却する］が見える`, m.bottom <= 600 && m.inPane && m.page, JSON.stringify(m));
+    check(`1300×600: ${name} のコメントの欄が、スクロールせずに見える`, m.comment.every(Boolean));
 };
 const comment = page.locator(tid('classroom-member-detail-comment'));
 const giveBack = page.locator(tid('classroom-member-detail-return'));
@@ -236,6 +245,17 @@ await measure('新しい作品を見たあと');
 await giveBack.click();
 await page.waitForTimeout(600);
 check('新しい提出に返る', rows.get(5).status === 'returned' && rows.get(5).teacherComment.startsWith('ゴール'));
+
+// --- 返したコメントを直している間に出し直された（前のコメントと知らせの両方が出る） ---
+await comment.fill('ゴールの判定がとても上手です。次は音と動きを足してみましょう。');
+submit(5, '#59c059', 'めいろ 3');
+await page.click(tid('classroom-refresh'));
+await notice.waitFor();
+check('前のコメントと知らせの両方が出て、直していたコメントは残る',
+    (await page.locator(tid('classroom-member-detail-previous-comment')).count()) === 1 &&
+        (await comment.inputValue()).includes('音と動き'));
+await measure('前のコメントと知らせの両方があるとき');
+await shoot('previous-and-new');
 
 // --- アーカイブの知らせ ---
 await page.click(tid('classroom-detail-more-menu'));
