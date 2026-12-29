@@ -139,9 +139,8 @@ const useStudentReflection = ({ sessionToken, classroomId, active, onSessionDead
         (id, submission) => {
             // 出す前に頼んだ読みこみの答えで、前に戻さない
             drop();
-            setState(
-                (s) => s && { ...keepShown(s), data: withNewSubmission(s.data, id, submission), readAt: Date.now() },
-            );
+            const readAt = Date.now();
+            setState((s) => s && { ...keepShown(s), data: withNewSubmission(s.data, id, submission), readAt });
             return read();
         },
         [drop, read, keepShown],

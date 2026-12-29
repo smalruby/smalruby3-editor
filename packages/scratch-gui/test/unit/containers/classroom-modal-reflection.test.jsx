@@ -218,6 +218,11 @@ describe('the reflection in ClassroomModal', () => {
             act(() => mockProps.onRetryReflection());
             await settle();
         };
+        const originalFetch = global.fetch;
+        afterEach(() => {
+            global.fetch = originalFetch;
+            resetStandardIndexCache();
+        });
 
         test('R18: reading again keeps the round and the start; only the mark of today moves', async () => {
             mockApi.listMyClassSubmissions.mockResolvedValue(topics('l2'));
@@ -279,7 +284,6 @@ describe('the reflection in ClassroomModal', () => {
             expect(settled).not.toBe(before);
             await retry();
             expect(view().currentId).toBe(settled);
-            delete global.fetch;
         });
 
         test('R18: the round shown instead of one that went away stays too', async () => {
