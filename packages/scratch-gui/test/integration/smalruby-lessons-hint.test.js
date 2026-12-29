@@ -456,18 +456,27 @@ describe('Smalruby Lessons: hint balloon', () => {
         expect(besideBoard.overBoard).toBe(0);
         expect(besideBoard.scrollsDown).toBe(false);
         // ステージを小さくすると、ふつうの幅でも基板に重なる。高くしてもっと隠さないよう、枠の中を縦にも動かして読む（#5600）
-        const stageSize = async (nth) => {
-            const button = await driver.findElement({ css: `[class*="toggle-buttons_button"]:nth-child(${nth})` });
-            await driver.actions().move({ origin: button }).click().perform();
+        const setStageSize = async (title) => {
+            await driver.executeScript(`document.querySelector('button[title="${title}"]').click()`);
+            await driver.wait(
+                () =>
+                    driver.executeScript(
+                        `return document.querySelector('button[title="${title}"]').getAttribute('aria-pressed') === 'true'`,
+                    ),
+                10000,
+                `the stage did not change its size: ${title}`,
+            );
+            // 広げる・狭める動きと、吹き出しの測り直し（300ms ごと）が済むまで
+            await driver.sleep(1000);
         };
-        await stageSize(1);
+        await setStageSize('小さいステージに切り替える');
         const overBoard = await openPage('ctrl-l5-slow-car', 3);
         expect(overBoard.scale).toBeGreaterThanOrEqual(0.549);
         expect(overBoard.overBoard).toBeGreaterThan(0);
         expect(overBoard.scrollsDown).toBe(true);
         expect(overBoard.cut).toBeLessThanOrEqual(0);
         expect(overBoard.cutBelow).toBeLessThanOrEqual(0);
-        await stageSize(2);
+        await setStageSize('中サイズのステージに切り替える');
         await driver.manage().window().setRect({ width: 1300, height: 800 });
         // Ruby と並べるページ: 縦に重ねる
         const beside = await openPage('ruby3-l2-read', 1);
