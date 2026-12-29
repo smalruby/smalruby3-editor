@@ -4,7 +4,8 @@
  *
  * iPad の横（1024×768・1024×600）・スマホの横（932×430・844×390・最低の 667×320 (#5583)）と
  * 授業 PC（1300×600）で、日本語・にほんご・English を見る。
- * 読み込む前・手順 1 の処理中（件数の棒つきの帯）・読み込んだあと・確定のあと（667×320 は結果の帯が出ているあいだも）に、
+ * 読み込む前・手順 1 の処理中（件数の棒つきの帯）・読み込んだあと・確定のあと（667×320 は結果の帯が出ているあいだと、
+ * AI が失敗してエラーの文も出たときも）に、
  *   - ［書き出し ▾］と手順のボタンの四角が画面の中に切れずに見えていて、真ん中と両端を押せる（ほかのものが上に無い）か
  *   - 評価の人数・分布の棒・タブの見えている所が、下の行に重ならないか
  *   - ［基準］［生徒］のタブを（枠の中をスクロールして）押せるか・タブの下の中身を枠の中のスクロールで見られるか
@@ -323,6 +324,10 @@ const run = async (browser, locale) => {
     await withResult('confirmed-result', () => page.locator(tid('classroom-eval-confirm')).click());
     await page.waitForSelector(`${tid('classroom-eval-run-comment')}[aria-current="step"]`);
     await each('confirmed');
+    // AI が失敗したとき。エラーの文と失敗の帯の両方が出て、上の行がいちばん高くなる（#5583）。
+    await page.route(/\/evaluate(\?.*)?$/, (route) => route.fulfill({ status: 500, json: { error: 'stub' } }));
+    await withResult('failed-result', () => page.locator(tid('classroom-eval-run-comment')).click());
+    record(await page.locator(tid('classroom-error')).isVisible(), `${locale} ${LOWEST.join('x')}: 失敗のときにエラーの文も出ている`);
     await context.close();
 };
 
