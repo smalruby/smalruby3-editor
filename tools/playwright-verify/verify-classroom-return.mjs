@@ -10,6 +10,7 @@
 //   DOCS_SHOTS=1 node verify-classroom-return.mjs     # + docs/classroom/screenshots
 //   LOCALE=en node verify-classroom-return.mjs       # 英語（既定は ja。文が長く、選択の行が高くなりやすい）
 //   VIEWPORT=1024x600 node verify-classroom-return.mjs   # タブレットの最低の大きさ（docs の画像は撮らない）
+//   VIEWPORT=1536x730 node verify-classroom-return.mjs   # 700px より高い窓（1300x701・1180x750・1300x800・1440x860 も・#5625）
 //   BASE=https://preview.smalruby.app/<slug> node verify-classroom-return.mjs
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
@@ -157,6 +158,47 @@ const idle = () =>
         (sel) => document.querySelector(sel) && !document.querySelector(`${sel}[disabled]`),
         tid('classroom-member-detail-return-seen'),
     );
+// 知らせと前のコメント（出ているものだけ）の行が、ほかのものに隠れていないか（#5603）。
+// 前のコメントは、見出しではなく先生の書いた文の行を見る。
+const readNotes = () =>
+    page.evaluate(() =>
+        ['new-submission', 'previous-comment'].flatMap((id) => {
+            const box = document.querySelector(`[data-testid="classroom-member-detail-${id}"]`);
+            if (!box) return [];
+            const range = document.createRange();
+            range.selectNodeContents(id === 'previous-comment' ? box.lastChild : box.querySelector('span'));
+            const lines = [];
+            for (const rect of range.getClientRects()) {
+                if (rect.width < 1) continue;
+                const last = lines[lines.length - 1];
+                if (!last || rect.top > last.top + rect.height / 2) lines.push(rect);
+            }
+            const shown = lines.map((rect) =>
+                [rect.top + 1, rect.bottom - 1].every((y) => {
+                    const hit = document.elementFromPoint(rect.left + Math.min(4, rect.width / 2), y);
+                    return !!hit && box.contains(hit);
+                }),
+            );
+            return [{ id, first: !!shown[0], shown: shown.filter(Boolean).length, total: shown.length }];
+        }),
+    );
+// 選択の 2 行（出ているときだけ）が、枠で切れたり、ほかのものに隠れたりせず見えるか（英語は説明が長い・#5602）。
+const readChoice = () =>
+    page.evaluate(
+        (ids) => ids.flatMap((sel) => {
+            const label = document.querySelector(sel)?.closest('label');
+            if (!label) return [];
+            const box = label.getBoundingClientRect();
+            const shown = [box.top + 3, box.bottom - 3].every((y) => {
+                const hit = document.elementFromPoint(box.left + box.width / 2, y);
+                return !!hit && label.contains(hit);
+            });
+            return [{ text: label.textContent, bottom: Math.round(box.bottom), shown, cut: label.scrollWidth > label.clientWidth + 1 }];
+        }),
+        [tid('classroom-member-detail-return-seen'), tid('classroom-member-detail-return-resubmit')],
+    );
+const imageHeight = () =>
+    page.locator(tid('classroom-member-detail-thumbnail')).evaluate((img) => img.getBoundingClientRect().height);
 // 主ボタン［返却する］の下端と、右の列・ページのスクロール（R6）。
 const measure = async (name, { notes = true } = {}) => {
     const m = await page.evaluate((sel) => {
@@ -176,34 +218,16 @@ const measure = async (name, { notes = true } = {}) => {
                 const hit = document.elementFromPoint(field.left + 20, field.top + dy);
                 return !!hit && hit.matches('[data-testid="classroom-member-detail-comment"]');
             }),
-            // 知らせと前のコメント（出ているものだけ）の 1 行目が、ほかのものに隠れていないか（#5603）。
-            // 「見える行 / 全部の行」も出す。前のコメントは、見出しではなく先生の書いた文の行を見る。
-            notes: ['new-submission', 'previous-comment'].flatMap((id) => {
-                const box = document.querySelector(`[data-testid="classroom-member-detail-${id}"]`);
-                if (!box) return [];
-                const range = document.createRange();
-                range.selectNodeContents(id === 'previous-comment' ? box.lastChild : box.querySelector('span'));
-                const lines = [];
-                for (const rect of range.getClientRects()) {
-                    if (rect.width < 1) continue;
-                    const last = lines[lines.length - 1];
-                    if (!last || rect.top > last.top + rect.height / 2) lines.push(rect);
-                }
-                const shown = lines.map((rect) =>
-                    [rect.top + 1, rect.bottom - 1].every((y) => {
-                        const hit = document.elementFromPoint(rect.left + Math.min(4, rect.width / 2), y);
-                        return !!hit && box.contains(hit);
-                    }),
-                );
-                return [{ id, first: !!shown[0], lines: `${shown.filter(Boolean).length}/${shown.length}` }];
-            }),
         };
     }, tid('classroom-member-detail-return'));
     check(`${SIZE}: ${name} の［返却する］が見える`, m.bottom <= height && m.inPane && m.page, JSON.stringify(m));
     check(`${SIZE}: ${name} のコメントの欄が、スクロールせずに見える`, m.comment.every(Boolean));
-    for (const note of notes ? m.notes : []) {
+    const choice = await readChoice();
+    check(`${SIZE}: ${name} の返し方の選択が、スクロールせずに見える`,
+        choice.every((c) => c.shown && !c.cut && c.bottom <= height), JSON.stringify(choice));
+    for (const note of notes ? await readNotes() : []) {
         const label = note.id === 'previous-comment' ? '前のコメント' : '知らせ';
-        check(`${SIZE}: ${name} の${label}の 1 行目が、スクロールせずに読める`, note.first, `見える行 ${note.lines}`);
+        check(`${SIZE}: ${name} の${label}の 1 行目が、スクロールせずに読める`, note.first, `見える行 ${note.shown}/${note.total}`);
     }
 };
 const comment = page.locator(tid('classroom-member-detail-comment'));
@@ -234,21 +258,11 @@ await page.click(tid('classroom-tab-members'));
 await openSeat(7);
 check('はじめは「見ました」', (await seen.isChecked()) && !(await again.isChecked()));
 await measure('返すとき');
-// 選択の 2 行が枠で切れたり、ほかのものに隠れたりせず見える（英語は説明が長い・#5602）。
-const choice = await page.evaluate(
-    (ids) => ids.map((sel) => {
-        const label = document.querySelector(sel).closest('label');
-        const box = label.getBoundingClientRect();
-        const shown = [box.top + 3, box.bottom - 3].every((y) => {
-            const hit = document.elementFromPoint(box.left + box.width / 2, y);
-            return !!hit && label.contains(hit);
-        });
-        return { text: label.textContent, bottom: Math.round(box.bottom), shown, cut: label.scrollWidth > label.clientWidth + 1 };
-    }),
-    [tid('classroom-member-detail-return-seen'), tid('classroom-member-detail-return-resubmit')],
-);
-check(`${SIZE}: 返し方の選択が 2 つとも、スクロールせずに見える`,
-    choice.every((c) => c.shown && !c.cut && c.bottom <= VIEWPORT.height), JSON.stringify(choice));
+check(`${SIZE}: 返し方の選択が 2 つある`, (await readChoice()).length === 2);
+// 知らせも前のコメントも無い席の画像は、低い窓（700px 以下）で 90px、それより高い窓で 200px（#5625）
+const plain = Math.round(await imageHeight());
+const plainMax = height <= 700 ? 90 : 200;
+check(`${SIZE}: 知らせも前のコメントも無い席の画像の高さは変わらない`, plain >= plainMax && plain <= plainMax + 2, `${plain}px`);
 await comment.fill('せりふが速くて読めません。待つ時間を足して、もう一度出してください。');
 await again.check();
 await shoot('choice', '0404-teacher-member-return-choice.png');
@@ -305,6 +319,19 @@ check('前のコメントと知らせの両方が出て、直していたコメ�
         (await comment.inputValue()).includes('音と動き'));
 await measure('前のコメントと知らせの両方があるとき');
 await shoot('previous-and-new');
+
+// 窓を高くしても、読める行が減らない（高さで見た目を切りかえる境目の前後・#5625）
+const sweep = [];
+for (const h of [600, 650, 700, 701, 730, 750, 800, 860, 950]) {
+    await page.setViewportSize({ width, height: h });
+    await page.waitForTimeout(300);
+    sweep.push({ h, image: Math.round(await imageHeight()), lines: (await readNotes()).map((n) => n.shown) });
+}
+await page.setViewportSize(VIEWPORT);
+await page.waitForTimeout(300);
+check(`幅 ${width}: 窓を高くしても、知らせと前のコメントの読める行が減らない`,
+    sweep.every((s, i) => i === 0 || s.lines.every((n, j) => n >= sweep[i - 1].lines[j])),
+    sweep.map((s) => `${s.h}px: 画像 ${s.image}・${s.lines.join('+')} 行`).join(' / '));
 
 // --- そのまま返したら、また出し直されていた（ボタンの付いた知らせと、前のコメント） ---
 submit(5, '#ffab19', 'めいろ 4');
