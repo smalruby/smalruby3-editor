@@ -33,7 +33,11 @@ import {
     standardTopicName,
     standardUnitEntryUrl,
 } from '../../../src/lib/classroom-standard-assignments.js';
-import { assignmentProgress, normalizeAssignmentLesson } from '../../../src/lib/lessons/assignment-progress.js';
+import {
+    assignmentLibraryFocus,
+    assignmentProgress,
+    normalizeAssignmentLesson,
+} from '../../../src/lib/lessons/assignment-progress.js';
 import { COURSES } from '../../../src/lib/lessons/courses.js';
 
 const ROOT = path.resolve(__dirname, '../../../../../assignments');
@@ -232,6 +236,57 @@ describe('standardLessonSetting', () => {
                 .cleared;
         expect(cleared('chat-l1-sequence')).toBe(true);
         expect(cleared('chat-l1-repeat')).toBe(false);
+    });
+
+    // 生徒の「次はこれ！」（assignmentLibraryFocus）は challengeIds の並び順に進む
+    const nextOrder = (lessons) => {
+        const lesson = normalizeAssignmentLesson(standardLessonSetting(lessons, {}, COURSES));
+        const progress = { challenges: {} };
+        const order = [];
+        let after = null;
+        for (let i = 0; i < lesson.challengeIds.length; i++) {
+            after = assignmentLibraryFocus(lesson, progress, after).nextChallengeId;
+            order.push(after);
+            progress.challenges[after] = { completedAt: 'x' };
+        }
+        return order;
+    };
+
+    test('the students are guided through the required challenges before the ones for early finishers', () => {
+        expect(
+            nextOrder([
+                {
+                    course: 'chat-wo-tsukurou',
+                    lessons: ['chat-l1', 'chat-l3'],
+                    challenges: ['chat-l1-sequence', 'chat-l1-repeat', 'chat-l1-branch', 'chat-l3-local-message'],
+                    required: ['chat-l1-sequence', 'chat-l3-local-message'],
+                },
+            ]),
+        ).toEqual(['chat-l1-sequence', 'chat-l3-local-message', 'chat-l1-repeat', 'chat-l1-branch']);
+    });
+
+    test('the students are guided in the order the lessons are listed, not in the order of the course', () => {
+        expect(
+            nextOrder([
+                {
+                    course: 'chat-wo-tsukurou',
+                    lessons: ['chat-l4', 'chat-l1'],
+                    challenges: ['chat-l4-send-repeat', 'chat-l4-both-ways', 'chat-l1-read-diagram'],
+                },
+            ]),
+        ).toEqual(['chat-l4-send-repeat', 'chat-l4-both-ways', 'chat-l1-read-diagram']);
+    });
+
+    test('the assignments of the 2026 units keep the order of the course', () => {
+        const order = COURSES.flatMap((c) => c.lessons.flatMap((l) => l.challenges.map((ch) => ch.id)));
+        INDEX.units
+            .filter((unit) => unit.schoolYear === 2026)
+            .flatMap((unit) => unit.times.map((time) => readJson(`${unit.name}/${time.name}/assignment.json`)))
+            .map((a) => standardLessonSetting(a.lessons, {}, COURSES))
+            .filter(Boolean)
+            .forEach(({ challengeIds }) =>
+                expect(challengeIds).toEqual(order.filter((id) => challengeIds.includes(id))),
+            );
     });
 
     test('the warm-up lesson (lesson 0) is not a lesson setting', () => {

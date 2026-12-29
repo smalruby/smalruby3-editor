@@ -615,6 +615,18 @@ print(json.dumps(out))
             });
         });
 
+        // 8 時間の単元（chat）の原本から作ったので、下の行が前の単元を指したままになりやすい
+        test('the rubric leads to this unit, not to the 8-hour one', () => {
+            const html = fs.readFileSync(
+                path.join(ROOT, 'src/d2-bidirectional-content-10h-2027/rubric.html'),
+                'utf8',
+            );
+            expect(html.match(/smalruby\.app\/assignments\/[\w-]+\//g)).toEqual([
+                'smalruby.app/assignments/chat-2027/',
+                'smalruby.app/assignments/chat-2027/',
+            ]);
+        });
+
         test('each hour has the agreed pages of the worksheet', () => {
             expect(entry.times.map((t) => [t.name, timeOf(t.name).worksheetPages])).toEqual(CHAT_2027_HOURS);
             entry.times.forEach((t) => expect(t.hours).toBe(1));
@@ -630,15 +642,16 @@ print(json.dumps(out))
             );
             expect(settings).toEqual({
                 'find-someone': null,
+                // 並びは生徒の「次はこれ！」の順: 必須が先、残りはワークシートの「早く終わったら」の順
                 'first-lessons': [
                     [
                         'blocks-l1-click-say',
-                        'blocks-l1-repeat',
                         'blocks-l1-if',
                         'blocks-l1-ask-answer',
-                        'blocks-l1-quiz',
                         'blocks-l1-count',
                         'blocks-l1-broadcast',
+                        'blocks-l1-repeat',
+                        'blocks-l1-quiz',
                         'blocks-l3-catch',
                         'blocks-l1-speak',
                         'blocks-l1-message-list',
@@ -652,11 +665,11 @@ print(json.dumps(out))
                     ],
                 ],
                 'input-message': [
-                    ['chat-l1-sequence', 'chat-l1-repeat', 'chat-l1-branch', 'chat-l3-local-message'],
+                    ['chat-l1-sequence', 'chat-l3-local-message', 'chat-l1-repeat', 'chat-l1-branch'],
                     ['chat-l1-sequence', 'chat-l3-local-message'],
                 ],
                 'mesh-connect': [['chat-l3-mesh-signal', 'chat-l3-mesh-variable', 'chat-l4-send-once'], []],
-                'mesh-chat': [['chat-l1-read-diagram', 'chat-l4-send-repeat', 'chat-l4-both-ways'], []],
+                'mesh-chat': [['chat-l4-send-repeat', 'chat-l4-both-ways', 'chat-l1-read-diagram'], []],
                 design: null,
                 build: null,
                 debug: null,
@@ -679,6 +692,9 @@ print(json.dumps(out))
             expect(await boxesOf('find-someone', 3)).toBe(22);
             // 7 ページ: 名前の欄 5・問題 6・クラスの問題 1・出た考え 1・課題の文 3・機能 2・ふりかえり 1
             expect(await boxesOf('design', 1)).toBe(19);
+            // 8 ページ: 名前の欄 5・だれの何のため 1・班 1・解決したい問題 1・課題 1・制約条件の □ 4 とそのほか 1（説明の「□ に ✓」には
+            // 置かない）・機能 3・メディア 1・図 2・友達の意見 2・ふりかえり 1
+            expect(await boxesOf('design', 2)).toBe(23);
         });
 
         test('the students are told to write for whom and what for in the name of the work, not a name of a person', () => {

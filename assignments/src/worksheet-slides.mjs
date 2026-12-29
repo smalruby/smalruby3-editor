@@ -110,9 +110,9 @@ const measureFields = (own) => {
         textRects(sheet, /(?<=[（／])　{3,}/g).forEach(({ r }) => push(r, 'line'));
         // 「終わった □」
         sheet.querySelectorAll('.chk-box').forEach((el) => add(el, 'check'));
-        // 表の中に文字だけで書いた □（「□ そのほか」）。見出しの「できたら □ に✓」は外す
+        // 表の中に文字だけで書いた □（「□ そのほか」）。書き方の説明の「できたら □ に✓」は外す
         sheet.querySelectorAll('td').forEach((td) =>
-            textRects(td, /□/g)
+            textRects(td, /□(?!\s*に)/g)
                 .filter(({ node }) => !node.parentElement.closest('.chk-box'))
                 .forEach(({ r }) => push(r, 'check')),
         );
