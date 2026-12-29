@@ -88,6 +88,20 @@ Ruby 経験者にとっては馴染みの深いメソッドが、ブロックプ
   Ruby から変換したブロック。そのブロックで `!` の付かないメソッドを選ぶと、文字の欄に変わる。
 - 選ぶ操作は、元に戻す・やり直すの 1 回分。
 
+### ブロックの名前
+
+3 つのブロックの名前は、パレット・置いたブロック・メニューで選んだあと・Ruby から変換したブロック・前に保存した作品のどれでも同じ。
+
+| 画面の言葉 | `stringMethod` | `arrayMethod` | `hashMethod` |
+|---|---|---|---|
+| 日本語 | 文字列 | 配列 | ハッシュ |
+| にほんご | もじれつ | はいれつ | はっしゅ |
+| ほかの言葉 | String | Array | Hash |
+
+- ブロックが持つ文（mutation の `text`）の名前は、英語のことも、置いたときの言葉のこともある。描くときだけ、文の最初の `[` より前を、
+  いまの言葉のパレットの文に置きかえる（`define-dynamic-block.js` の `textWithPaletteName`）。保存する中身・動き・Ruby は変わらない。
+- 名前を変えるときは、`translations.json` だけを直す。
+
 ## Ruby のセマンティクスとの関係
 
 - 戻り値は **スレッドローカル** (`util.thread._smalrubyReturnValue`) に保存される
@@ -109,6 +123,7 @@ Ruby 経験者にとっては馴染みの深いメソッドが、ブロックプ
 
 - VM 単体テスト: `packages/scratch-vm/test/unit/extension_smalruby_ruby_each.js`・`extension_smalruby_ruby_nested_block_params.js` ほか
 - メソッドを選んだときの欄: `packages/scratch-gui/test/integration/ruby-method-block-menu.test.js`（画面）・`packages/scratch-vm/test/unit/engine_blocks_dynamic_arguments.js`（VM）
+- ブロックの名前: `packages/scratch-gui/test/unit/lib/method-block-name.test.js`（3 つの言葉とすべてのメソッド）・上の `ruby-method-block-menu.test.js`（言葉の切りかえ・元に戻す）
 
 ## 関連ドキュメント
 
