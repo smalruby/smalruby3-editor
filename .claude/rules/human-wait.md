@@ -13,12 +13,41 @@ daemon は手をつけない。セッションも同じで、**人間に言わ�
 |---|---|---|---|
 | 分解済みの EPIC | In Progress / EPIC Decomposed（Kind=EPIC） | あり | 子が全部済んだら Issue を閉じる |
 | まだ分解していない EPIC | Backlog（Kind=EPIC） | あり | Sprint Backlog へ動かす → 分解 |
+| 止めた分解済みの EPIC | Backlog / EPIC Decomposed・Release Check（Kind=EPIC） | あり | 設計し直して、In Progress へ戻す |
 | AI がいずれ進める Issue | Sprint Backlog（Kind=Issue） | あり | 🙋 を外す → autopilot が着手 |
 | 人間がする作業 | Backlog（Kind=Issue） | あり | 人間が済ませて閉じる |
 | ずっと先のもの | Icebox | なし | 人間が Status を戻す |
 
 担当（assignee）は、その Issue を進める daemon の担当（`AUTOPILOT_ASSIGNEE`。App の持ち主の daemon は `takaokouji`）にする。
 担当が違うと daemon は見ない（開発者ごとの daemon は `docs/autopilot/README.md` の「enroll モデル」）。
+
+## EPIC の進み具合を、ラベルで見えるようにする（人間の決め・2026-12-29）
+
+開いている EPIC（Kind=EPIC）には、**いつやるか**と**なに待ちか**のラベルを 1 つずつ付ける。Project の「EPIC」のビューと、
+Issue の一覧の絞り込みで、いまの様子が分かるようにするため。
+
+| いつやるか | 意味 |
+|---|---|
+| `▶️ いまやる` | いま進めている |
+| `⏭️ つぎにやる` | 順番が決まっていて、いまのものが済んだら始める |
+| `💤 later` | あとでやる。順番を決めずに置いてある |
+
+| なに待ちか | 意味 | Status |
+|---|---|---|
+| `AIが作業中` | 何も待っていない | Sprint Backlog / In Progress |
+| `待ち: リリース確認` | ほとんど出来ている。確認か、その前の develop の取りこみを待つ | In Progress |
+| `待ち: 設計の相談` | 始める前に、人間と設計を相談する | Backlog・🙋（相談中は In Progress でもよい） |
+| `待ち: 設計のし直し` | 途中まで作って止めた。設計からやり直す | Backlog・🙋 |
+| `待ち: 先のEPIC` | ほかの EPIC が済むのを待つ | Backlog・🙋 |
+| `待ち: 様子見` | 結果や時期を見てから決める | Backlog・🙋 |
+
+- 待っている中身は、Project の「EPIC なに待ち」の列に 1 行で書く。待つ相手の Issue の番号を入れる。
+- Backlog の EPIC は、相談する順に上から並べる。
+- **変えるのは、EPIC を作った・止めた・再開した・相談の順番が変わった・合意したセッション**。その場で、ラベル・列・Status を一緒に直す。
+- これらのラベルと列は、人間に見せるためのもの。autopilot は読まない・付け外ししない（`💤 later` はモニターの一覧の分けだけに使う）。
+- **分解済みの EPIC（`🧭 tracking`）を Backlog に置くと、autopilot のリリース確認などは止まる。AI Status は消さない。
+  再開するときは In Progress に戻す**（Sprint Backlog に置いても、autopilot は何も始めない）。止めた EPIC の子が、
+  別の `autopilot-after:` の相手が閉じて動き出さないかも見て、動くなら子に 🙋 を付ける。
 
 ## セッションで作業するとき
 
@@ -40,4 +69,6 @@ daemon は手をつけない。セッションも同じで、**人間に言わ�
   なので、閉じたものは Close にそろえる。
 - Project のフィールドを変える・🙋 を付け外しするのは、人間の代わりにセッションが行う操作として扱う
   （daemon の単一ライターの決まりは、daemon と worker の間の決まり。`.claude/rules/autopilot/state-and-labels.md`）。
+- **分解の前の EPIC に、sub-issue を付けない。** 子が 1 つでもあると、daemon は分解済みと見て `🧭 tracking` を付け、分解を始めない（#5514 で起きた）。
+  一緒にやりたい Issue は、EPIC の本文に番号で書き、分解のあとで子にする。
 - daemon を止めずに一度にたくさんの Issue を Project に入れない。入れる前に `POST /pause` で一時停止する。
