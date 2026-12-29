@@ -919,9 +919,11 @@ $teacher-screen-padding-top: $space-small;
 }
 
 /* 採点の手順（1 読み込む → 2 AIで採点 → 3 コメント → 4 返却・#1304 V1）。
-   いまの手順だけ主ボタン。番号は丸で囲み、手順のあいだに矢印を置く。 */
+   いまの手順だけ主ボタン。番号は丸で囲み、手順のあいだに矢印を置く。
+   1 行に入りきらない幅（iPad・スマホの横）では折り返す。折り返さないと、右にそろえた行の左が画面の外に出て押せない（#5492）。 */
 .eval-steps {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 0.35rem;
 }
@@ -7882,6 +7884,23 @@ $seat-tile-min: 36px;
     border: 0;
     padding: 0;
     overflow: visible;
+}
+
+/* 低い画面（スマホの横）: 人数・棒・タブだけで枠の高さを超え、下の手順の行に重なる。タブの中だけでなく、
+   右の枠ごとスクロールさせる（#5492）。 */
+@media (max-height: 500px) {
+    .eval-pane {
+        overflow-y: auto;
+    }
+
+    .eval-pane > * {
+        flex-shrink: 0;
+    }
+
+    .eval-pane-scroll {
+        flex: none;
+        overflow-y: visible;
+    }
 }
 
 .eval-pane-body {

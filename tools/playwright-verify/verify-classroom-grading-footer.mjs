@@ -1,0 +1,293 @@
+/**
+ * 課題の採点の画面のいちばん下の行（［書き出し ▾］と手順のボタン）が、幅の狭い・低い画面でも
+ * 全部画面の中にあって押せるかを測る (#5492)。
+ *
+ * iPad の横（1024×768）・スマホの横（932×430・844×390）と授業 PC（1300×600）で、日本語と English を見る。
+ * 読み込む前・手順 1 の処理中・読み込んだあとの 3 つの状態で、
+ *   - ［書き出し ▾］と手順のボタンの四角が画面の中にあり、真ん中と両端を押せる（ほかのものが上に無い）か
+ *   - 評価の人数・分布の棒・タブの見えている所が、下の行に重ならないか
+ *   - ［基準］［生徒］のタブを（枠の中をスクロールして）押せるか・タブの下の中身を枠の中のスクロールで見られるか
+ *   - 画面とページが横にはみ出さないか・1300×600 では手順が 1 行のままか
+ * を出す。1 つでも外れたら exit 1。スマホの横では［① 読み込む］をその画面で押して採点を始める。
+ *
+ * classroom API は page.route のスタブ (dev server だけが前提)。スクショは tmp/classroom-grading-footer-*.png。
+ *
+ *   node tools/playwright-verify/verify-classroom-grading-footer.mjs
+ *   BASE=http://localhost:8624 LABEL=before node tools/playwright-verify/verify-classroom-grading-footer.mjs
+ */
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright';
+
+const JSZip = createRequire(import.meta.url)('jszip');
+const BASE = process.env.BASE || 'http://localhost:8601';
+const LABEL = process.env.LABEL ? `${process.env.LABEL}-` : '';
+const SHOTS = fileURLToPath(new URL('../../tmp/', import.meta.url));
+const LOCALES = (process.env.LOCALES || 'ja,en').split(',');
+const SIZES = [
+    [1300, 600],
+    [1024, 768],
+    [932, 430],
+    [844, 390],
+];
+const SEATS = 40;
+const tid = (id) => `[data-testid="${id}"]`;
+const seats = Array.from({ length: SEATS }, (_, i) => i + 1);
+const memberId = (n) => `seat-${n}`;
+
+let failed = 0;
+const record = (ok, name, detail) => {
+    if (!ok) failed += 1;
+    console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail ? ` — ${detail}` : ''}`);
+};
+
+const zip = new JSZip();
+const target = { variables: {}, lists: {}, costumes: [], sounds: [], blocks: {} };
+zip.file(
+    'project.json',
+    JSON.stringify({
+        targets: [
+            { ...target, isStage: true, name: 'Stage' },
+            { ...target, isStage: false, name: 'ねこ' },
+        ],
+        meta: { semver: '3.0.0' },
+    }),
+);
+const sb3 = await zip.generateAsync({ type: 'nodebuffer' });
+
+const classroom = {
+    classroomId: 'c1',
+    className: '3年2組 技術・家庭科（情報の技術）',
+    assignmentName: '04_モーター',
+    joinCode: 'abc234',
+    studentCount: SEATS,
+    createdAt: '2026-11-10T00:00:00.000Z',
+    expiresAt: '2027-01-10T00:00:00.000Z',
+    coTeacherEmails: [],
+    groupId: 'g1',
+    topic: null,
+    sortDate: '2026-11-10T00:00:00.000Z',
+    hasAssignment: true,
+    status: 'active',
+    role: 'owner',
+};
+// 評価の分布の棒と % が出るよう、保存した採点を入れておく。
+const grading = {
+    rubric: null,
+    grades: Object.fromEntries(
+        seats.slice(0, 36).map((n) => [n, { grade: 'SAAB'[n % 4], reason: '', source: 'ai' }]),
+    ),
+    confirmedAt: null,
+};
+
+const stub = async (page, holdSubmissions) => {
+    const json = (pattern, body) => page.route(pattern, (route) => route.fulfill({ json: body }));
+    await json('**/notifications', { notifications: [], unreadCount: 0 });
+    await json('**/kick-requests/pending**', { requests: [], activeAssignmentCount: 1 });
+    await json('**/teacher/evaluation-quota', { quota: { limit: 200, used: 30, remaining: 170 } });
+    await json('**/classroom-groups', {
+        groups: [
+            { groupId: 'g1', name: classroom.className, year: 2026, status: 'active', schemaVersion: 2, topics: [] },
+        ],
+    });
+    await json('**/classroom-groups/migrate', { migrated: 0 });
+    await json(/\/classrooms(\?.*)?$/, { classrooms: [classroom] });
+    await json('**/classrooms/c1/grading', { grading });
+    await json('**/classrooms/c1/members', {
+        members: seats.map((n) => ({ memberId: memberId(n), seatNumber: n })),
+    });
+    await json('**/classrooms/c1/assignment', {
+        assignment: { pages: [{ text: 'モーターを動かす' }] },
+        lesson: null,
+        startFromPrevious: false,
+        peerView: 'none',
+    });
+    await page.route('**/classrooms/c1/submissions', async (route) => {
+        await holdSubmissions();
+        await route.fulfill({
+            json: {
+                submissions: seats.slice(0, 36).map((n) => ({
+                    submissionId: `s${n}`,
+                    memberId: memberId(n),
+                    status: 'submitted',
+                    submittedAt: '2026-11-12T03:00:00.000Z',
+                    projectUrl: `https://example.invalid/${n}.sb3`,
+                })),
+            },
+        });
+    });
+    await page.route('https://example.invalid/**', (route) =>
+        route.fulfill({ body: sb3, headers: { 'content-type': 'application/octet-stream' } }),
+    );
+};
+
+/** 画面の中で測る。 */
+const measure = (page) =>
+    page.evaluate(() => {
+        const get = (id) => document.querySelector(`[data-testid="${id}"]`);
+        const steps = get('classroom-eval-steps');
+        const buttons = [get('classroom-eval-export-menu'), ...steps.querySelectorAll('button')];
+        const vw = window.innerWidth;
+        const vh = window.innerHeight;
+        const rects = buttons.map((el) => el.getBoundingClientRect());
+        const outside = [];
+        const covered = [];
+        buttons.forEach((el, i) => {
+            const r = rects[i];
+            const name = el.dataset.testid.replace('classroom-eval-', '');
+            if (r.left < 0 || r.top < 0 || r.right > vw || r.bottom > vh) {
+                outside.push(`${name}(${Math.round(r.left)}..${Math.round(r.right)}, ${Math.round(r.bottom)})`);
+            }
+            const y = r.top + r.height / 2;
+            const hit = [r.left + 6, r.left + r.width / 2, r.right - 6].every((x) => {
+                const top = document.elementFromPoint(x, y);
+                return top && el.contains(top);
+            });
+            if (!hit) covered.push(name);
+        });
+        const rowTop = Math.min(...rects.map((r) => r.top));
+        // 見えている所 = 祖先の枠（overflow が visible でないもの）で切り取った四角。
+        const visible = (el) => {
+            let { top, bottom } = el.getBoundingClientRect();
+            for (let p = el.parentElement; p; p = p.parentElement) {
+                if (getComputedStyle(p).overflowY === 'visible') continue;
+                const r = p.getBoundingClientRect();
+                top = Math.max(top, r.top);
+                bottom = Math.min(bottom, r.bottom);
+            }
+            return bottom > top ? { top, bottom } : null;
+        };
+        const overlapped = ['classroom-eval-counts', 'classroom-eval-distribution', 'classroom-eval-tab-rubric'].filter(
+            (id) => {
+                const v = visible(get(id));
+                return v && v.bottom > rowTop + 0.5;
+            },
+        );
+        const root = get('classroom-phase-teacher-evaluation');
+        const page_ = document.scrollingElement;
+        return {
+            outside,
+            covered,
+            overlapped,
+            lines: new Set(rects.map((r) => Math.round((r.top + r.bottom) / 2 / 8))).size,
+            rowTop: Math.round(rowTop),
+            wide: root.scrollWidth > root.clientWidth || page_.scrollWidth > page_.clientWidth,
+            screen: `${root.scrollHeight}/${root.clientHeight}`,
+            // 前と後で比べるための、ボタンの四角。
+            boxes: rects.map((r) => [r.left, r.top, r.width, r.height].map((v) => Math.round(v * 10) / 10).join(',')),
+        };
+    });
+
+const judge = async (page, locale, [width, height], state) => {
+    const m = await measure(page);
+    const name = `${locale} ${width}x${height} ${state}`;
+    record(!m.outside.length, `${name}: 下の行のボタンが全部画面の中にある`, m.outside.join(' '));
+    record(!m.covered.length, `${name}: 下の行のボタンを全部押せる`, m.covered.join(' '));
+    record(!m.overlapped.length, `${name}: 人数・棒・タブが下の行に重ならない`, m.overlapped.join(' '));
+    record(!m.wide, `${name}: 横にはみ出さない`, `画面の縦 ${m.screen}・行の上端 ${m.rowTop}`);
+    if (width === 1300) record(m.lines === 1, `${name}: 手順は 1 行のまま`, m.boxes.join(' | '));
+    await page.screenshot({
+        path: `${SHOTS}classroom-grading-footer-${LABEL}${locale}-${width}x${height}-${state}.png`,
+    });
+};
+
+/** タブと、その下の中身に届くか。Playwright の click は、隠れている・押せないときに失敗する。 */
+const judgePane = async (page, locale, [width, height]) => {
+    const name = `${locale} ${width}x${height}`;
+    let error = '';
+    try {
+        await page.locator(tid('classroom-eval-tab-student')).click({ timeout: 3000 });
+        await page.locator(tid('classroom-eval-tab-rubric')).click({ timeout: 3000 });
+        await page.locator(tid('classroom-eval-tab-student')).click({ timeout: 3000 });
+        // 中身のいちばん下まで動かして、見えているかを見る。
+        const seen = await page.evaluate(() => {
+            const panel = document.querySelector('[data-testid="classroom-eval-tab-student"]')
+                .closest('[role="tablist"]').nextElementSibling;
+            const last = panel.querySelector('textarea[data-testid^="classroom-eval-comment-"]') || panel.lastElementChild;
+            last.scrollIntoView({ block: 'nearest' });
+            const r = last.getBoundingClientRect();
+            const hit = document.elementFromPoint(r.left + r.width / 2, r.bottom - 6);
+            const steps = document.querySelector('[data-testid="classroom-eval-steps"]').getBoundingClientRect();
+            return Boolean(hit) && last.contains(hit) && steps.bottom <= window.innerHeight && steps.top >= 0;
+        });
+        if (!seen) error = 'タブの中身の下まで見られない';
+    } catch (e) {
+        error = String(e.message).split('\n')[0];
+    }
+    record(!error, `${name}: タブと、その中身の下まで届く（下の行は見えたまま）`, error);
+    await page.screenshot({
+        path: `${SHOTS}classroom-grading-footer-${LABEL}${locale}-${width}x${height}-pane.png`,
+    });
+};
+
+const openGrading = async (page, locale) => {
+    await page.goto(`${BASE}/?no_beforeunload=1&class_hours=off&locale=${locale}&devlogin=stub-token`);
+    await page.locator(tid('settings-menu')).click({ timeout: 60000 });
+    await page.locator(tid('settings-classroom-management')).click();
+    await page.locator(tid('classroom-class-evaluate-g1')).click({ timeout: 20000 });
+    await page.locator(tid('classroom-gradebook-open-c1')).click({ timeout: 20000 });
+    await page.waitForSelector(tid('classroom-eval-distribution'));
+};
+
+const run = async (browser, locale) => {
+    const context = await browser.newContext({ viewport: { width: 1300, height: 600 }, locale: 'ja-JP' });
+    const page = await context.newPage();
+    let release = () => {};
+    await stub(page, () => new Promise((resolve) => { release = resolve; }));
+    await openGrading(page, locale);
+    const each = async (state, extra) => {
+        for (const [width, height] of SIZES) {
+            await page.setViewportSize({ width, height });
+            await page.waitForTimeout(400);
+            await judge(page, locale, [width, height], state);
+            if (extra) await extra([width, height]);
+        }
+    };
+    await each('before-load');
+    // いまの大きさは最後の 844×390。ここで採点を始められるか（報告の症状）。
+    let started = true;
+    try {
+        await page.locator(tid('classroom-eval-load')).click({ timeout: 3000 });
+    } catch {
+        started = false;
+        await page.setViewportSize({ width: 1300, height: 600 });
+        await page.waitForTimeout(400);
+        await page.locator(tid('classroom-eval-load')).click();
+    }
+    record(started, `${locale} 844x390: ［① 読み込む］を押して採点を始められる`);
+    await page.waitForSelector(tid('classroom-eval-load-running'));
+    await each('loading');
+    release();
+    await page.waitForSelector(tid('classroom-eval-progress'), { state: 'detached' });
+    await each('loaded', async ([width, height]) => {
+        const menu = page.locator(tid('classroom-eval-export-menu'));
+        let ok = false;
+        try {
+            await menu.click({ timeout: 3000 });
+            ok = await page.evaluate(() =>
+                [...document.querySelectorAll('[role="menuitem"]')].every((el) => {
+                    const r = el.getBoundingClientRect();
+                    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+                    return r.left >= 0 && r.right <= window.innerWidth && el.contains(hit);
+                }),
+            );
+            await menu.click({ timeout: 3000 });
+        } catch {
+            ok = false;
+        }
+        record(ok, `${locale} ${width}x${height}: ［書き出し ▾］を開いて、中の項目を押せる`);
+        await judgePane(page, locale, [width, height]);
+    });
+    await context.close();
+};
+
+const browser = await chromium.launch({ headless: process.env.HEADLESS !== 'false' });
+try {
+    // ロケールごとに別の context なので、並べて流す。
+    await Promise.all(LOCALES.map((locale) => run(browser, locale)));
+} catch (error) {
+    record(false, '最後まで流れた', String(error.message).split('\n').slice(0, 4).join(' '));
+}
+await browser.close();
+console.log(failed ? `\nNG ${failed}` : '\nOK');
+process.exit(failed ? 1 : 0);
