@@ -69,4 +69,6 @@ Issue の一覧の絞り込みで、いまの様子が分かるようにする�
   なので、閉じたものは Close にそろえる。
 - Project のフィールドを変える・🙋 を付け外しするのは、人間の代わりにセッションが行う操作として扱う
   （daemon の単一ライターの決まりは、daemon と worker の間の決まり。`.claude/rules/autopilot/state-and-labels.md`）。
+- **分解の前の EPIC に、sub-issue を付けない。** 子が 1 つでもあると、daemon は分解済みと見て `🧭 tracking` を付け、分解を始めない（#5514 で起きた）。
+  一緒にやりたい Issue は、EPIC の本文に番号で書き、分解のあとで子にする。
 - daemon を止めずに一度にたくさんの Issue を Project に入れない。入れる前に `POST /pause` で一時停止する。
