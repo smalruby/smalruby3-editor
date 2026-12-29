@@ -849,7 +849,7 @@ describe('TeacherAssignmentBoard — one［＋ 作成 ▾］menu (B6)', () => {
 // menu that opened it (#5482).
 describe('TeacherAssignmentBoard — the focus after［キャンセル］(#5482)', () => {
     // The part of use-shared-assignments.js that opens and closes its screens.
-    const SharedBoard = () => {
+    const SharedBoard = ({ isLoading = false }) => {
         const [shareTarget, setShareTarget] = React.useState(null);
         const [showPasscodeImport, setShowPasscodeImport] = React.useState(false);
         const [showCatalog, setShowCatalog] = React.useState(false);
@@ -876,6 +876,7 @@ describe('TeacherAssignmentBoard — the focus after［キャンセル］(#5482)
                         classroom({ classroomId: 'c2', hasAssignment: true }),
                     ]}
                     initialTab="classwork"
+                    isLoading={isLoading}
                     shared={shared}
                     onCreateFromStandard={jest.fn()}
                 />
@@ -922,6 +923,32 @@ describe('TeacherAssignmentBoard — the focus after［キャンセル］(#5482)
         press(cancelId);
         expect(byTestId('classroom-board-create-menu')).toBeInTheDocument();
         expect(document.activeElement).toBe(byTestId('classroom-board-create-menu'));
+    });
+
+    // ［キャンセル］can be pressed while a passcode is looked up or a share is sent; the menu button
+    // cannot take the focus until that ends.
+    describe('while loading', () => {
+        const cancelWhileLoading = () => {
+            const { rerender } = render(<SharedBoard />);
+            clickCreateItem('classroom-board-passcode-import');
+            rerender(<SharedBoard isLoading />);
+            press('classroom-passcode-cancel');
+            expect(byTestId('classroom-board-create-menu')).toBeDisabled();
+            return () => rerender(<SharedBoard />);
+        };
+
+        test('it goes to［＋ 作成 ▾］when the loading ends', () => {
+            const endLoading = cancelWhileLoading();
+            endLoading();
+            expect(document.activeElement).toBe(byTestId('classroom-board-create-menu'));
+        });
+
+        test('it stays on what the teacher moved to in the meantime', () => {
+            const endLoading = cancelWhileLoading();
+            byTestId('classroom-board-tab-stream').focus();
+            endLoading();
+            expect(document.activeElement).toBe(byTestId('classroom-board-tab-stream'));
+        });
     });
 
     test('creating an assignment does not move it to［＋ 作成 ▾］', () => {
