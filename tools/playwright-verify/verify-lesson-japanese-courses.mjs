@@ -152,8 +152,10 @@ const SCENES = {
         const afterPen = await look(fresh);
         check('ペンのコースのあとは、「ペン」が残る', afterPen.categories === `${first.categories},ペン`, afterPen.categories);
         await fresh.context.close();
-        const plain = await open('locale=ja&tab=japanese');
+        const plain = await open('locale=ja');
         await plain.page.waitForFunction(() => window.smalruby && window.smalruby.startChallenge);
+        await plain.click('gui-tab-japanese');
+        await plain.page.waitForTimeout(2000);
         await start(plain, OTHER);
         const expected = await look(plain);
         await plain.context.close();
