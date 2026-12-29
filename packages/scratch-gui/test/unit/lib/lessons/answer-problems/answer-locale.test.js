@@ -1,5 +1,7 @@
 // 答えを書く問題の文言が、3 つの locale にそろっているか。
 import { en, ja, jaHira } from '../../../../../src/lib/lessons/answer-problems/answer.locale';
+import { ARRAY_INDEX } from '../../../../../src/lib/lessons/answer-problems/array-index';
+import { TRACE_TABLE } from '../../../../../src/lib/lessons/answer-problems/trace-table';
 
 const placeholders = (text) => (text.match(/\{\w+\}/g) || []).sort();
 
@@ -21,4 +23,33 @@ test('ja-Hira has no kanji and en has no Japanese', () => {
     Object.entries(en).forEach(([id, text]) =>
         expect({ id, text }).toEqual({ id, text: expect.not.stringMatching(/[\p{Script=Han}ぁ-ヶ]/u) }),
     );
+});
+
+describe('the names of the challenges', () => {
+    const ids = [TRACE_TABLE, ARRAY_INDEX].flatMap((course) =>
+        course.lessons.flatMap((lesson) => lesson.steps.map((step) => step.id)),
+    );
+    const nameOf = (locale, id) => locale[`gui.lessons.challenge.${id}.name`];
+
+    // 先生が「『直す』をやりましょう」と名前で言っても、ほかの表示の生徒が見つけられるように。
+    test.each([
+        ['ja-Hira', jaHira],
+        ['en', en],
+    ])('are the same in %s exactly when they are the same in ja', (_, locale) => {
+        expect(ids).toHaveLength(19);
+        ids.forEach((id) => {
+            const sameAs = (strings) => ids.filter((other) => nameOf(strings, other) === nameOf(strings, id));
+            expect({ id, sameNames: sameAs(locale) }).toEqual({ id, sameNames: sameAs(ja) });
+        });
+    });
+
+    test.each([
+        ['l1', '書きかえる', 'かきかえる', 'Change the program'],
+        ['l2', '直す', 'なおす', 'Fix the program'],
+        ['l3', '書き足す', 'かきたす', 'Add to the program'],
+    ])('of the edit challenge in %s', (lesson, ...names) => {
+        ['trace-table', 'array-index'].forEach((course) =>
+            expect([ja, jaHira, en].map((locale) => nameOf(locale, `${course}-${lesson}-edit`))).toEqual(names),
+        );
+    });
 });

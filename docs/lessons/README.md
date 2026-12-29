@@ -349,7 +349,9 @@ Ruby を書きはじめた子のための手がかり（全角の「、」「。
 - 1024×600 と 1366×650 で、答え合わせの前は中を送らずに全部見える。文や表の行を増やすときは
   `tools/playwright-verify/verify-lesson-answer.mjs` で確かめる（19 問を、マウスとキーボードだけの両方で最後まで解く）。
 
-**種類を足すとき**は、`answer-kinds.jsx`（左のプログラムに書くものは `program-kinds.js`）に 1 つ足し、`answer.locale.js` の名前に入れる。
+**種類を足すとき**は、`answer-kinds.jsx`（左のプログラムに書くものは `program-kinds.js`）に 1 つ足し、`answer.locale.js` の課題の 1 行（`STEP_TASKS_*`）に入れる。
+チャレンジに新しい日本語の名前（問題のデータの `title`）を付けるときは、同じファイルの `STEP_NAMES_HIRA`・`STEP_NAMES_EN` に足す。
+同じ種類でも名前がちがう（書きかえる・直す・書き足す）ので、名前は種類ではなく日本語の名前で引く。
 種類の形は `answer-kinds.jsx` の頭のコメント。
 
 | まちがえたとき | 正解のとき |
