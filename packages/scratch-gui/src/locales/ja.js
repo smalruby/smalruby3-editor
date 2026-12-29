@@ -1720,7 +1720,8 @@ export default {
     'gui.koshienMockPanel.itemTrap': 'トラバサミ',
     'gui.koshienMockPanel.itemBomb': '爆弾',
     'gui.googleDriveLoader.pickerTitle': 'Google ドライブから Scratch 3.0 プロジェクト (.sb3) を選択',
-    'gui.googleDriveSaveDialog.title': 'Googleドライブにコピーを保存',
+    // \u200B: 狭い画面で見出しを折り返してよい場所（google-drive-save-dialog.css の .title）
+    'gui.googleDriveSaveDialog.title': 'Googleドライブに\u200Bコピーを\u200B保存',
     'gui.googleDriveSaveDialog.filenameLabel': '名前を付けて保存:',
     'gui.googleDriveSaveDialog.whereLabel': 'フォルダ:',
     'gui.googleDriveSaveDialog.myDrive': 'マイドライブ',

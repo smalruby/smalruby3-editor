@@ -644,7 +644,8 @@ export default {
     'gui.koshienMockPanel.itemTrap': 'トラバサミ',
     'gui.koshienMockPanel.itemBomb': 'ばくだん',
     'gui.googleDriveLoader.pickerTitle': 'Google ドライブから Scratch 3.0 プロジェクト (.sb3) をせんたく',
-    'gui.googleDriveSaveDialog.title': 'Googleドライブにコピーをほぞん',
+    // \u200B: 狭い画面で見出しを折り返してよい場所（google-drive-save-dialog.css の .title）
+    'gui.googleDriveSaveDialog.title': 'Googleドライブに\u200Bコピーを\u200Bほぞん',
     'gui.googleDriveSaveDialog.filenameLabel': 'なまえをつけてほぞん:',
     'gui.googleDriveSaveDialog.whereLabel': 'フォルダ:',
     'gui.googleDriveSaveDialog.myDrive': 'マイドライブ',
