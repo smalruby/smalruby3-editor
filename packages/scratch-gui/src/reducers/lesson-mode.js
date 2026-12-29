@@ -159,6 +159,8 @@ const initialState = {
     libraryAssignmentOnly: false,
     // 最後に課題から開いた課題のチャレンジ id（#2300）。「おさらい」の「課題にもどる」の行き先。レッスンを閉じても消さない
     lastAssignmentChallengeId: null,
+    // 最後に開いたチャレンジのコース。レッスンを閉じても消さない（日本語タブの無い表示でも、開いたコースをレッスン表に残す）
+    lastCourseId: null,
     // クラスの課題へ進み具合を送ってほしい回数（クラスの画面を開いたとき・#1600）。
     // containers/lesson-progress-sync.jsx が、増えたら送る（取りこぼしの追いつき）
     progressSendRequest: 0,
@@ -260,6 +262,7 @@ const reducer = function (state, action) {
             return {
                 ...state,
                 courseId: found.course.id,
+                lastCourseId: found.course.id,
                 lessonId: found.lesson.id,
                 challengeId: found.challenge.id,
                 pendingChallengeId: null,

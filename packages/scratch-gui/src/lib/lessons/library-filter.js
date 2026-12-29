@@ -71,7 +71,7 @@ export const filterCourseStatuses = (courses, progress, query, nameOf) => {
 
 /**
  * いまの表示の言葉で一覧に出すコース。日本語で書くコース（`LANGUAGES.DNCL`）は、日本語タブのある表示（ja / ja-Hira）でだけ
- * 出す。ほかの表示でも、URL・クラスの課題・いま開いているチャレンジが指すコースは残す（開いた先を行き止まりにしない）。
+ * 出す。ほかの表示でも、URL・クラスの課題・開いたチャレンジが指すコースは残す（開いた先を行き止まりにしない）。
  * コースの一覧を見せる画面（レッスン表・課題のコース選び）は、どれもこれを通す。id から探す所（`findCourse` など）は通さない。
  * @param {Array<object>} courses - コース。
  * @param {string} locale - いまの locale。

@@ -316,6 +316,24 @@ const run = async (size, mode, course) => {
     await page.waitForSelector('[data-testid="lessons-library"]', { timeout: 10000 });
     await shot(`${course.start.split('/')[0]}-library`);
 
+    // できた印と計測。マウスではまちがえてから正解し、キーボードでは 1 回で正解する
+    const courseId = course.start.split('/')[0];
+    const inCourse = (name) => page.locator(`[data-testid="lessons-library-course-${courseId}"] [data-testid="lessons-library-${name}"]`);
+    check(`${courseId} コースの ✓`, (await inCourse('course-done').count()) === 1);
+    check(`${courseId} レッスンの ✓`, (await inCourse('lesson-done').count()) === 3);
+    const events = await page.evaluate(() => (window.dataLayer || []).filter((e) => e.event === 'lessons'));
+    const count = (action) => events.filter((e) => e.action === action).length;
+    const total = course.challenges.length;
+    // 書きかえは、マウスでは答えを見てから書くので、数えない
+    const asked = course.challenges.filter(([, answers]) => mode === 'keyboard' || !answers.edit).length;
+    const first = [count('first_answer_ok'), count('first_answer_ng')].join();
+    check(`${courseId} 初めの答え`, first === (mode === 'keyboard' ? [asked, 0] : [0, asked]).join(), first);
+    check(`${courseId} 7 割`, count('course_mostly_done') === 1, String(count('course_mostly_done')));
+    check(`${courseId} できた`, count('challenge_complete') === total, String(count('challenge_complete')));
+    const keys = ['event', 'action', 'label', 'course_id', 'lesson_id', 'challenge_id', 'from_assignment', 'page', 'seconds'];
+    const extra = events.flatMap(Object.keys).filter((key) => !keys.includes(key) && !key.startsWith('gtm.'));
+    check(`${courseId} 新しい項目を送らない`, extra.length === 0, [...new Set(extra)].join());
+
     // レッスンをおえると、元の画面（タブ・エディタ・ステージ）にもどる
     await page.keyboard.press('Escape');
     await page.click('[data-testid="lesson-task-bar-end"]');

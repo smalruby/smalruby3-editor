@@ -366,6 +366,12 @@ describe('the courses written in Japanese (the Japanese tab is only in the Japan
         expect(queryByTestId('lessons-library-course-array-index')).toBeNull();
     });
 
+    test('en: after leaving the challenge ("Other challenges"), its course can still be chosen', () => {
+        const { getByTestId } = renderUnconnected({ lastCourseId: 'trace-table' });
+        fireEvent.click(getByTestId(DNCL_TAB));
+        expect(getByTestId(COURSE)).toBeInTheDocument();
+    });
+
     test('en: the course of the assignment can be chosen from the menu too', () => {
         const { getByTestId } = renderUnconnected({ lesson });
         fireEvent.click(getByTestId(DNCL_TAB));

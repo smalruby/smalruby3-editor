@@ -178,8 +178,23 @@ Ruby を書きはじめた子のための手がかり（全角の「、」「。
     `allowDnclMode: true` にする**。不可のままだと、日本語モードで始まったあとにふりがな・Ruby へ切りかえると
     日本語に戻れなくなる。`test/unit/lib/lessons/courses.test.js` が、チャレンジの setup が日本語モードになる
     レッスンはすべて `allowDnclMode: true` かを確かめる。
-- 将来の日本語のレッスン（DNCL のコース）は `allowDnclMode: true` にし、パレットの絞り込みは日本語モードの
+- 日本語のレッスン（DNCL のコース）は `allowDnclMode: true` にし、パレットの絞り込みは日本語モードの
   絞り込みと重ねても使うブロックが残るように `allowedBlocks` を決める。
+
+#### 日本語のコースを出す表示
+
+日本語のコース（`language: 'dncl'`）は日本語のプログラムを読み書きするので、日本語タブの無い表示（英語など）では、コースの一覧に出さない。
+`ja-Hira` では出す。一覧を作る所は、どれも `library-filter.js` の `coursesForLocale(COURSES, locale, keepIds)` を通す。
+
+| コースを読む所 | 日本語タブの無い表示 |
+|---|---|
+| レッスン表（言語のボタン・ジャンルのリンク・検索もここから作る） | 出さない。ただし、URL・「次のチャレンジ」・参加中の課題が指すコースと、いま開いている・最後に開いたチャレンジのコース（ページを開いているあいだ）は出す |
+| 課題のコース選び（クラス管理） | 出さない。ただし、その課題でもう選んであるコースは、選んだものとして出す |
+| `?lesson=` の URL・課題の「はじめる」・進み具合・評価・標準課題（id からコースを探す） | どの表示でも同じ。開ける |
+| ウェルカムの案内・「レッスンを始める」・新しいレッスンの課題のはじめの形 | 先頭のコースだけを使うので、関係しない |
+
+指されたコースを出すのは、先生が配った課題や URL を英語の表示で開いた生徒を、行き止まりにしないため。画面の文言は英語になり、問題文と
+プログラムは日本語のまま。チャレンジをおえると、日本語タブが無いのでルビータブに移る。
 
 ### チャレンジ
 
@@ -1453,6 +1468,44 @@ Ruby のコース R5（言語は Ruby・EPIC #2806）。ブロックのコース
     言わないと、ゴールしたのに「できた！」が出ない理由が画面から分からない。
   - 配列は 0 番目から数える（ブロックの「1 番目」は `[0]`）。`length`・`delete_at`・`push`（レッスン 5）、`each do |item|`（レッスン 7）。
 
+### コース「表で追う」のチャレンジ
+
+高校の「情報Ⅰ」のプログラムの問題を、動かす前に自分で追って読めるようにするコース（情報・高校 1 年生・きほん）。プログラムは
+共通テスト用プログラム表記の日本語で書く。問題はすべて自作で、しくみは上の「答えを書く問題」。コース id は `trace-table`。
+
+![レッスン表の日本語のコース](screenshots/1211-lessons-library-japanese-1366x650.png)
+
+| レッスン | チャレンジ | id | 課題の 1 行 |
+|---|---|---|---|
+| 1 貯金箱の合計（`trace-table-l1`） | 1 表を埋める | `trace-table-l1-table` | 動かす前に、変数の表を埋めましょう |
+| | 2 回数を数える | `trace-table-l1-count` | 表を見ながら、実行される回数を答えましょう |
+| | 3 書きかえる | `trace-table-l1-edit` | 毎日の合計を、1 日ずつ表示するように書きかえましょう |
+| 2 駐車場の料金（`trace-table-l2`） | 1 表を埋める | `trace-table-l2-table` | 動かす前に、変数の表を埋めましょう |
+| | 2 回数を数える | `trace-table-l2-count` | 表を見ながら、実行される回数を答えましょう |
+| | 3 空欄を埋める | `trace-table-l2-blank` | 空欄を選んで、1 日の上限をつけましょう |
+| | 4 直す | `trace-table-l2-edit` | 条件を調べる順番のまちがいを、直しましょう |
+| 3 水そうがいっぱいになるまで（`trace-table-l3`） | 1 表を埋める | `trace-table-l3-table` | 動かす前に、変数の表を埋めましょう |
+| | 2 回数を数える | `trace-table-l3-count` | 表を見ながら、実行される回数を答えましょう |
+| | 3 書き足す | `trace-table-l3-edit` | 水を抜いた回数も表示しましょう |
+
+### コース「配列と番号」のチャレンジ
+
+「何番めか」を入れた変数を使って、配列から値を取り出すコース（情報・高校 1 年生・きほん）。「表で追う」の続きで、コース id は `array-index`。
+
+| レッスン | チャレンジ | id | 課題の 1 行 |
+|---|---|---|---|
+| 1 いちばん暑い日（`array-index-l1`） | 1 表を埋める | `array-index-l1-table` | 動かす前に、変数の表を埋めましょう |
+| | 2 空欄を埋める | `array-index-l1-blank` | 空欄を選んで、いちばん寒い日の気温を表示しましょう |
+| | 3 書きかえる | `array-index-l1-edit` | 同じ気温なら、あとの日を選ぶように書きかえましょう |
+| 2 前の日とくらべる（`array-index-l2`） | 1 表を埋める | `array-index-l2-table` | 動かす前に、変数の表を埋めましょう |
+| | 2 空欄を埋める | `array-index-l2-blank` | 空欄を選んで、いちばん大きく増えた日を表示しましょう |
+| | 3 直す | `array-index-l2-edit` | 途中で止まるプログラムを、直しましょう |
+| 3 食堂でいちばん売れたもの（`array-index-l3`） | 1 表を埋める | `array-index-l3-table` | 動かす前に、変数の表を埋めましょう |
+| | 2 空欄を埋める | `array-index-l3-blank` | 空欄を選んで、いちばん売れたものを表示しましょう |
+| | 3 書き足す | `array-index-l3-edit` | 売り上げの合計も表示しましょう |
+
+どちらのコースも発展は無く、19 問とも必須。できた印・クラスの課題・先生の進み具合は、ほかのコースと同じしくみで動く。
+
 ### 小学生向けのコースの標準課題（指導案）
 
 小学生向けのコース（書籍『小学生から楽しむ きらきら Ruby プログラミング』の各章への入り口）の標準課題は、
@@ -2220,7 +2273,8 @@ partner: {
 
 - **上の帯**: 紫のヘッダー（← 戻る ／ 「レッスンを選ぶ」）、その下の薄い紫の帯に**検索ボックス** ＋ 区切り ＋
   **言語のボタン**（選んでいるものはオレンジ・`aria-pressed`）。言語のボタンは**コースがある言語だけ**出す
-  （いまは「ブロック」と「Ruby」。日本語のコースができたら自然に出る。`libraryLanguages`）。
+  （「ブロック」「Ruby」「日本語」。`libraryLanguages`）。**日本語のコースは、日本語タブのある表示（ja / ja-Hira）でだけ一覧に出す**
+  （下の「日本語のコースを出す表示」）。
   帯は 1 行に収め、はみ出すボタンは横にスクロールする（SP）。
 - **ジャンルへのリンク（2 段目）**: 1 ページに縦に並べ、帯の 2 段目に**ジャンル（カテゴリ）へのリンク**を出す
   （色の点＋名前。押すとそのジャンルの見出しまでスクロール）。コースごとのボタンは出さない（コースが増えると 1 行に
@@ -3645,8 +3699,14 @@ GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム�
 | `lesson_skip` | レッスン 0 の「どこでしょう？」を 1 回もまちがえずに答え、「できた！」の「レッスン n へ進む」を押した（飛ばした回数を見て、レッスン 0 が要らない子の割合を知る） | チャレンジ id（押したときの「どこでしょう？」） | 上の 4 つ |
 | `material_open` | レッスン表・「できた！」の関連する教材のリンクを押した（上の「関連する教材」） | 教材の id（コースのデータにあるものだけ） | `course_id`（そのコース）。ほかの 5 つは `undefined` |
 | `url_open` | `?lesson=` の URL で開いた（上の「レッスンを URL で開く」。ページを開いたときに 1 回） | `exact`（書いてあった id のまま見つかった）／`alias`（対応表でつないで見つかった）／`fallback`（チャレンジかレッスンが無く、その上を開いた）／`not_found`（どれも無く、コースの一覧を開いた）。URL の値そのものは送らない | `course_id`・`lesson_id`・`challenge_id`（開いたもの。開かなかった段は `undefined`）。ほかの 3 つは `undefined` |
+| `first_answer_ok`／`first_answer_ng` | 答えを書く問題で、初めの答えが合った／ちがった（下の「初めの答え」） | チャレンジ id | 上の 4 つ。書いた答えは送らない |
+| `course_mostly_done` | コースの数えるチャレンジ（レッスン表のバーと同じ数）の 7 割（切り上げ。10 個なら 7 個、9 個でも 7 個）を終えた。どのコースでも送る。**同じ端末では、1 つのコースに 1 回だけ**（記録を消してやり直しても送らない）。この計測が入る前に 7 割を終えていたコースは送らない | コースの id | `course_id`。ほかの 5 つは `undefined` |
 | `activity_diagram_open` | ブロックを右クリック →「アクティビティ図」でパネルを開いた（下の「アクティビティ図（ブロックを右クリックして描く）」。**レッスンモードの外でも送る**。メニューから開くたびに 1 回送る（開いたまま別のブロックで開き直したときも送る）） | `sprite`／`stage`（図にしたスクリプトがスプライトのものかステージのものか） | レッスンモードの中なら上の 4 つ（いまのチャレンジ）、外なら 4 つとも `undefined`（レッスン中かどうかは `challenge_id` があるかで見る） |
 
+- **初めの答え**（`first_answer_ok` / `first_answer_ng`）: 1 つのチャレンジで 1 回だけ、初めに［答え合わせ］［動かして確かめる］［動かす］（▶ も同じ）を
+  押したときの結果を送る。ページを開き直しても、もう送らない。空・数でないものと、書きかえのプログラムをもとのまま動かしたときは、答えに数えない。
+  ［答えを見て、まねる］を先に押したチャレンジでは送らない。レッスンの記録を消したあとは別の人なので、あらためて数える。
+  もう送ったかは `smalruby:lessonSentOnce` に持つ（`sent-once.js`。イベントの名前と id だけで、答えも合ったかも持たない）。
 - **ヒントの滞在時間**（`hint_view` の `seconds`）: ページごとに、**そのページを出してから、次のページ・前のページへ
   移る・吹き出しを閉じる（×・「おわり」）・「できた！」になる・チャレンジを閉じる／ほかのチャレンジを開く**までの秒
   （整数に丸める）。1 ページを見おわるたびに 1 回送る（ページを出したときには送らない）。同じページを閉じて開き直すと、
@@ -3751,6 +3811,7 @@ GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム�
 | `packages/scratch-gui/src/lib/lessons/insert-sprite-code.js` | 「プログラムを入れる」で `spriteCodes` をそれぞれのスプライトに入れる（いなければライブラリから足す） |
 | `packages/scratch-gui/src/lib/lessons/sprite-names.js` | コースのキャラクター（Shimaraby / Shimacat）の言語ごとの名前（足すときの名前・どの言語の名前でも探す・「スプライトを選ぶ」の一覧。`containers/sprite-library.jsx` がマーカー付きで使う） |
 | `packages/scratch-gui/src/lib/lessons/lesson-analytics.js` | GA の計測の判断（`stepLessonAnalytics`。前の状態・今の状態・時刻から送るイベントを決める純粋関数）と、ボタンで決まるイベントを送る `sendLessonEvent`（上の「GA の計測」） |
+| `packages/scratch-gui/src/lib/lessons/sent-once.js` | この端末で 1 回だけ送る計測の、もう送ったものの控え（`claimOnce`） |
 | `packages/scratch-gui/src/containers/lesson-analytics.jsx` | GA の計測のコンテナ（描画しない。state を渡して `analytics.event` に送る）。`gui.jsx` のマーカー `lesson mode` の中に常時マウント |
 | `packages/scratch-gui/test/unit/lib/lessons/lesson-analytics.test.js` / `test/unit/containers/lesson-analytics.test.jsx` | GA の計測の unit テスト（イベントの名前・項目・ヒントの滞在時間・送らない項目） |
 | `packages/scratch-gui/src/lib/lessons/lesson-progress-sync.js` | クラスの課題へ進み具合を送るときの決まり（送る中身・本人の確認を出すか・「前」・送らなくてよいか・失敗の扱い）の純粋関数と、本人の確認の答えの保存（design.md の「本人の確認」「進み具合の送り方」） |
@@ -3784,7 +3845,7 @@ GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム�
 | `packages/scratch-gui/src/lib/lessons/announcements.js` | お知らせのデータ（`ANNOUNCEMENTS`・`defineAnnouncement`・`validateAnnouncement`） |
 | `packages/scratch-gui/test/unit/lib/lessons/library-current.test.js` | いまやっているチャレンジ（`currentChallengeFocus`・`currentCardScrollTop`）とお知らせのデータの unit テスト |
 | `packages/scratch-gui/src/components/lesson-materials/` | 関連する教材の 1 行のカルーセル（レッスン表と「できた！」に置く。種類のアイコン `materialIcon`） |
-| `packages/scratch-gui/src/lib/lessons/library-filter.js` | レッスン表の検索（`filterCourseStatuses`）・出す言語（`libraryLanguages`）・ジャンルのリンク（`categoryNavItems` / `showCategoryNav` / `currentCategory`）・コースの並び（`sortCoursesByCategory`） |
+| `packages/scratch-gui/src/lib/lessons/library-filter.js` | レッスン表の検索（`filterCourseStatuses`）・いまの表示の言葉で一覧に出すコース（`coursesForLocale`）・出す言語（`libraryLanguages`）・ジャンルのリンク（`categoryNavItems` / `showCategoryNav` / `currentCategory`）・コースの並び（`sortCoursesByCategory`） |
 | `packages/scratch-gui/test/unit/lib/lessons/library-filter.test.js` | 上の unit テスト |
 | `packages/scratch-gui/src/lib/lessons/library-fold.js` | レッスン表を開いたときのたたみ方（`initialFoldState`・いま進めているコース `currentCourseId`・閉じた行の丸 `lessonDots`・いまのカードのスクロールの位置 `currentCardScrollTop`・見せたいレッスンへのスクロールの位置 `focusedLessonScrollTop`。純粋関数） |
 | `packages/scratch-gui/test/unit/lib/lessons/library-fold.test.js` | 上の unit テスト（全部できた・いま・つぎ・後ろ、検索中、課題だけの表、`focusLessonId`、コースのたたみ、見せたいレッスンへのスクロールの位置） |
@@ -3834,6 +3895,7 @@ GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム�
 |------|------|------|
 | URL パラメータ | `lesson` | `<コース id>/<レッスン id>/<チャレンジ id>`（後ろは省いてよい）。そのチャレンジを始める・レッスン表を開く（上の「レッスンを URL で開く」） |
 | localStorage | `smalruby:lessonProgress` | チャレンジ ID → できた日時（とコース・レッスン） |
+| localStorage | `smalruby:lessonSentOnce` | この端末で 1 回だけ送る計測の、もう送ったものの名前（`course_mostly_done <コース id>`・`first_answer <チャレンジ id> <記録を消した日時>`）。上の「GA の計測」 |
 | localStorage | `smalruby:lessonReadiness` | じゅんびチェックの記録（コース → 土台のチャレンジ → `{correct, answeredAt, clearedAt?}`）と、「先にじゅんびチェックをする？」を聞いた日時（コース → 日時）、記録を消した日時（`clearedAt?`）。下の「じゅんびチェック」 |
 | localStorage | `smalruby:lessonAssignmentConsent` | 本人の確認の答え（課題 × 席 × 席に入った人（参加した時刻、無ければトークンの短いハッシュ）→ `{answer: mine\|cleared\|none, beforeIds, decidedAt}`。新しいものから 50 件） |
 | localStorage | `smalruby:lessonRole` | ペアのチャレンジで生徒が前回**選んだ**役と、そのときの出席番号のペアの印（`{role: 'shimaraby'\|'shimacat', pair: '3-7'\|null}`）。既定の役・出席番号で決まった役は書かない |
