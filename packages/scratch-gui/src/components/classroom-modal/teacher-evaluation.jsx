@@ -256,12 +256,24 @@ const EvalStatus = ({ evalProgress, evalResult, openingWork, savingName }) => {
     const running = describeEvalRunning({ progress: evalProgress, openingWork, savingName });
     if (running) {
         const percent = running.ratio === null ? null : Math.round(running.ratio * 100);
+        // On a low screen only the name is cut, so the count after it stays in sight (#5598).
+        const { name } = running.values;
+        const values = name
+            ? {
+                  ...running.values,
+                  name: (
+                      <span className={styles.evalProgressName} key="name" title={name}>
+                          {name}
+                      </span>
+                  ),
+              }
+            : running.values;
         return (
             <div aria-busy="true" className={styles.evalProgress} data-testid="classroom-eval-progress" role="status">
                 <div className={styles.evalProgressLine}>
                     <Spinner small className={styles.evalSpinner} level="info-blue" />
-                    <span data-testid="classroom-eval-progress-text">
-                        {intl.formatMessage(running.message, running.values)}
+                    <span className={styles.evalProgressText} data-testid="classroom-eval-progress-text">
+                        {intl.formatMessage(running.message, values)}
                     </span>
                 </div>
                 {percent !== null && (
@@ -1591,7 +1603,11 @@ const TeacherEvaluation = ({
                             {intl.formatMessage(assignmentMessages.backToBook)}
                         </ClassroomButton>
                     )}
-                    <h3 className={styles.evalAssignmentTitle} data-testid="classroom-eval-assignment-title">
+                    <h3
+                        className={styles.evalAssignmentTitle}
+                        data-testid="classroom-eval-assignment-title"
+                        title={lesson.assignmentName}
+                    >
                         {lesson.assignmentName}
                     </h3>
                     {confirmed && (
