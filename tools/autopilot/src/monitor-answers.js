@@ -87,8 +87,6 @@ function createAnswerStore(opts = {}) {
                 questions: q.questions, askedAt: new Date(now()).toISOString(), status: 'open', drafts: {},
                 // worker の頼み（#3821）。モニターは「🤝 手伝ってほしい」の欄に出す
                 ...(q.assist ? { assist: q.assist } : {}),
-                // 出どころ（#4512）: 答えを下書きの学びにするとき使う（迷った判断の確かめは `judgment-check`）
-                ...(q.origin ? { origin: q.origin } : {}),
             };
             save();
         },
@@ -312,7 +310,6 @@ async function recordHitlQuestions(issue, result, ctx, deps = {}) {
     const round = plan ? plan.round : 1;
     ctx.store.setQuestions(issue, {
         phase: result.phase, round, reason: sanitizeForSurface(result.reason || ''), questions, ...(assist ? { assist } : {}),
-        ...(typeof result.learnOrigin === 'string' ? { origin: result.learnOrigin } : {}),
     });
     return { recorded: true, round, action: plan ? plan.action : 'failed' };
 }

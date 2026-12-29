@@ -294,8 +294,8 @@ function draftReleasePageData(p) {
     const humanRound = Boolean(round) && isHumanReleaseRound(round, view.aiEndRound, view.aiStartRound);
     const personaRound = isPersonaRound(round) && !humanRound;
     for (const d of decisions) d.tier = decisionTier(d, asked);
-    // AI が決めて入れたもの（ai-decision）は確認ページに出さない（人間の決め・#4281）。記録は PR と EPIC のまとめコメントに残り、
-    // AI が迷ったものは判断の台帳（judgment-ledger.js）で数えて、たまったら人間に確かめる。観点で聞いているものと、
+    // AI が決めて入れたもの（ai-decision）は確認ページに出さない（人間の決め・#4281）。記録は PR と EPIC のまとめコメントに残る。
+    // 観点で聞いているものと、
     // verify の「headful の確認が要る」は残す（isHiddenAiDecision）。
     // 番号（D<n>）は外す前の並びで振ったままにする（観点の本文と答えが番号で指すため）。
     const shown = decisions.filter((d) => !isHiddenAiDecision(d));
