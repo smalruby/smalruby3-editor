@@ -7628,6 +7628,11 @@ $seat-tile-min: 36px;
         white-space: nowrap;
     }
 
+    /* 無いと、縮める前の名前の幅が枠の最小の幅になり、画面が横にはみ出す。 */
+    .eval-scoring-field {
+        min-width: 0;
+    }
+
     .eval-scoring-field > :first-child {
         flex: 1 1 10rem;
         min-width: 0;
