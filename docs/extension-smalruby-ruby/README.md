@@ -100,7 +100,8 @@ Ruby 経験者にとっては馴染みの深いメソッドが、ブロックプ
 
 - ブロックが持つ文（mutation の `text`）の名前は、英語のことも、置いたときの言葉のこともある。描くときだけ、文の最初の `[` より前を、
   いまの言葉のパレットの文に置きかえる（`define-dynamic-block.js` の `textWithPaletteName`）。保存する中身・動き・Ruby は変わらない。
-- 名前を変えるときは、`translations.json` だけを直す。
+- 名前を変えるときは、`translations.json`（日本語・にほんご）と、`block-definitions.js` の `getBlocks` の `default`（ほかの言葉）だけを直す。
+  メソッドごとの文（`argumentsByMethod` の `text`）の名前は、直さなくてよい（描くときに使わない）。
 
 ## Ruby のセマンティクスとの関係
 

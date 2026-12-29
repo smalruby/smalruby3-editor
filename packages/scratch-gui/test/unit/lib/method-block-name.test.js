@@ -21,7 +21,11 @@ const ScratchBlocks = {
 };
 
 const makeInput = (name) => {
-    const input = { name, fields: [], connection: name ? { targetBlock: () => null, getShadowDom: () => null } : null };
+    const input = {
+        name,
+        fields: [],
+        connection: name ? { targetBlock: () => null, getShadowDom: () => null } : null,
+    };
     input.appendField = (field) => input.fields.push(field);
     input.dispose = () => {};
     return input;
