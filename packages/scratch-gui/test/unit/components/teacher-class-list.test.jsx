@@ -5,6 +5,7 @@ import React from 'react';
 import { IntlProvider } from 'react-intl';
 import TeacherClassList from '../../../src/components/classroom-modal/teacher-class-list.jsx';
 import { classColorFor } from '../../../src/lib/classroom-class-color.js';
+import jaMessages from '../../../src/locales/ja.js';
 
 // The class names themselves, so that a test can tell the main button of the screen.
 jest.mock('../../../src/components/classroom-modal/classroom-modal.css', () => ({
@@ -238,27 +239,15 @@ describe('TeacherClassList', () => {
         );
     });
 
-    test('says the next lesson is undecided when only undecided assignments are left (#3470)', () => {
-        renderList({
-            classrooms: [
-                { classroomId: 'c1', groupId: 'g1', assignmentName: 'A', sortDate: '2020-04-01T00:00:00.000Z' },
-                {
-                    classroomId: 'c2',
-                    groupId: 'g1',
-                    assignmentName: 'B',
-                    sortDate: new Date().toISOString(),
-                    lessonDateUndecided: true,
-                },
-                {
-                    classroomId: 'c3',
-                    groupId: 'g1',
-                    assignmentName: 'C',
-                    sortDate: new Date().toISOString(),
-                    lessonDateUndecided: true,
-                },
-            ],
-            groups: [group()],
+    test("says the next lesson is undecided when no assignment has a lesson date (#3470・#5494)", () => {
+        const undecided = (id) => ({
+            classroomId: id,
+            groupId: 'g1',
+            assignmentName: id,
+            sortDate: new Date().toISOString(),
+            lessonDateUndecided: true,
         });
+        renderList({ classrooms: [undecided('c1'), undecided('c2')], groups: [group()] });
         expect(document.querySelector('[data-testid="classroom-class-next-undecided-g1"]')).toHaveTextContent(
             'Next lesson undecided (2 assignments without a lesson date)',
         );
@@ -271,27 +260,151 @@ describe('TeacherClassList', () => {
         );
     });
 
-    test('shows the next lesson date of the class, or why there is none', () => {
+    // クラスの一覧も、ストリーム・生徒の画面と同じ今日の課題を出す（EPIC #5480 の A11）。
+    test("shows today's assignment of the class, or why there is none (#5487)", () => {
         const day = 24 * 60 * 60 * 1000;
-        const later = new Date(Date.now() + 3 * day).toISOString();
-        const sooner = new Date(Date.now() + 1 * day).toISOString();
+        const at = (n) => new Date(Date.now() + n * day).toISOString();
+        const one = (classroomId, groupId, assignmentName, over) => ({ classroomId, groupId, assignmentName, ...over });
+        const next = (id) => document.querySelector(`[data-testid="classroom-class-next-${id}"]`);
         renderList({
             classrooms: [
-                { classroomId: 'c1', groupId: 'g1', assignmentName: 'Later', sortDate: later },
-                { classroomId: 'c2', groupId: 'g1', assignmentName: 'Sooner', sortDate: sooner },
-                { classroomId: 'c3', groupId: 'g2', assignmentName: 'Past', sortDate: '2020-04-01T00:00:00.000Z' },
+                one('c1', 'g1', 'Next week', { sortDate: at(7) }),
+                one('c2', 'g1', 'Yesterday', { sortDate: at(-1) }),
+                one('c3', 'g2', 'Pinned', { sortDate: at(-14) }),
+                one('c4', 'g2', 'Tomorrow', { sortDate: at(1) }),
+                one('c5', 'g4', 'Now', { sortDate: at(0) }),
+                one('c6', 'g5', 'Expired', { sortDate: at(0), expiresAt: at(-1) }),
             ],
-            groups: [group(), group({ groupId: 'g2' }), group({ groupId: 'g3' })],
+            groups: [
+                group(),
+                group({ groupId: 'g2', todayAssignmentId: 'c3' }),
+                group({ groupId: 'g3' }),
+                group({ groupId: 'g4' }),
+                group({ groupId: 'g5' }),
+            ],
         });
-        expect(document.querySelector('[data-testid="classroom-class-next-g1"]')).toHaveTextContent(
-            /^Next lesson .+: Sooner$/,
-        );
-        expect(document.querySelector('[data-testid="classroom-class-next-g2"]')).toHaveTextContent(
-            'No upcoming lesson',
-        );
-        expect(document.querySelector('[data-testid="classroom-class-next-g3"]')).toHaveTextContent(
-            'No assignments yet',
-        );
+        // 決めていなければ授業日がいちばん近い課題（過ぎた課題も）、決めていればそれ。
+        expect(next('g1')).toHaveTextContent(/^Today's assignment \(last lesson \d+\/\d+\): Yesterday$/);
+        expect(next('g2')).toHaveTextContent(/^Today's assignment \(last lesson \d+\/\d+\): Pinned$/);
+        expect(next('g3')).toHaveTextContent('No assignments yet');
+        // 授業日が今日なら日付を付けない。
+        expect(next('g4')).toHaveTextContent(/^Today's assignment: Now$/);
+        // 期限の切れた課題だけなら「未定」と言わない（ストリームの「保存期限の切れた課題しかありません」と食い違わない）。
+        expect(next('g5')).toHaveTextContent('No upcoming lesson');
+    });
+
+    // 過ぎた授業日には「前回」を付ける（ストリームの「前回 11/14 の課題」の印と同じ決まり・EPIC #5480 の A5・#5502）。
+    describe("the mark of the last lesson on today's assignment (#5502)", () => {
+        const now = new Date(2026, 10, 15, 9, 0, 0).getTime();
+        const cardLine = (over, { locale = 'en', messages } = {}) => {
+            render(
+                <IntlProvider locale={locale} messages={messages}>
+                    <TeacherClassList
+                        {...defaultProps()}
+                        classrooms={[{ classroomId: 'c1', groupId: 'g1', assignmentName: 'Cat', ...over }]}
+                        groups={[group({ todayAssignmentId: 'c1' })]}
+                    />
+                </IntlProvider>,
+            );
+            return document.querySelector('[data-testid="classroom-class-next-g1"]').textContent;
+        };
+
+        beforeEach(() => {
+            jest.spyOn(Date, 'now').mockReturnValue(now);
+        });
+
+        afterEach(() => {
+            jest.restoreAllMocks();
+        });
+
+        test('is shown with the date from the day after the lesson', () => {
+            expect(cardLine({ sortDate: '2026-11-14' })).toBe("Today's assignment (last lesson 11/14): Cat");
+        });
+
+        test('is not shown on the day of the lesson, which has no date either', () => {
+            expect(cardLine({ sortDate: '2026-11-15' })).toBe("Today's assignment: Cat");
+        });
+
+        test('is not shown before the lesson, which keeps its date', () => {
+            expect(cardLine({ sortDate: '2026-11-21' })).toBe("Today's assignment (11/21): Cat");
+        });
+
+        test('is not shown when the lesson date is undecided, which has no date either', () => {
+            expect(cardLine({ sortDate: '2026-11-14', lessonDateUndecided: true })).toBe("Today's assignment: Cat");
+        });
+
+        // The line is cut with 「…」 on the card, and the mark leaves less room for the name.
+        test('can be read in full on hover', () => {
+            const text = cardLine({ sortDate: '2026-11-14', assignmentName: 'Make the cat move' });
+            expect(document.querySelector('[data-testid="classroom-class-next-g1"]').title).toBe(text);
+            expect(text).toBe("Today's assignment (last lesson 11/14): Make the cat move");
+        });
+
+        test('reads 「前回 11/14」 in Japanese', () => {
+            expect(cardLine({ sortDate: '2026-11-14' }, { locale: 'ja', messages: jaMessages })).toBe(
+                '今日の課題 前回 11/14「Cat」',
+            );
+        });
+    });
+
+    // 今日の課題の授業日が過ぎているときだけ、次の授業日の行を足す（EPIC #5480 の S1・#5494）。
+    describe('the next lesson under the assignment for today (#5494)', () => {
+        const day = 24 * 60 * 60 * 1000;
+        const at = (n) => new Date(Date.now() + n * day).toISOString();
+        const one = (classroomId, n, over) => ({
+            classroomId,
+            groupId: 'g1',
+            assignmentName: classroomId,
+            sortDate: at(n),
+            ...over,
+        });
+        const line = (name) => document.querySelector(`[data-testid="classroom-class-${name}-g1"]`);
+
+        test('is not added when the lesson of the assignment for today is today or later', () => {
+            renderList({ classrooms: [one('Soon', 2), one('Later', 9)], groups: [group()] });
+            expect(line('next')).toHaveTextContent(/^Today's assignment \(\d+\/\d+\): Soon$/);
+            expect(line('next-lesson')).toBeNull();
+        });
+
+        test('is not added when the lesson of the assignment for today is today', () => {
+            renderList({ classrooms: [one('Now', 0), one('Later', 7)], groups: [group()] });
+            expect(line('next')).toHaveTextContent(/^Today's assignment: Now$/);
+            expect(line('next-lesson')).toBeNull();
+        });
+
+        test('is added when that lesson is over and another lesson is ahead', () => {
+            renderList({
+                classrooms: [one('Yesterday', -1), one('Later', 14), one('Next', 7)],
+                groups: [group()],
+            });
+            expect(line('next')).toHaveTextContent(/^Today's assignment \(last lesson \d+\/\d+\): Yesterday$/);
+            expect(line('next-lesson')).toHaveTextContent(/^Next lesson \d+\/\d+: Next$/);
+            expect(line('next-lesson').title).toBe(line('next-lesson').textContent);
+        });
+
+        test('is not added when no lesson is ahead', () => {
+            renderList({
+                classrooms: [one('Yesterday', -1), one('Undecided', 0, { lessonDateUndecided: true })],
+                groups: [group()],
+            });
+            expect(line('next')).toHaveTextContent(/: Yesterday$/);
+            expect(line('next-lesson')).toBeNull();
+        });
+
+        test('is added when the pinned assignment has no lesson date', () => {
+            renderList({
+                classrooms: [one('Pinned', 0, { lessonDateUndecided: true }), one('Next', 7)],
+                groups: [group({ todayAssignmentId: 'Pinned' })],
+            });
+            expect(line('next')).toHaveTextContent(/^Today's assignment: Pinned$/);
+            expect(line('next-lesson')).toHaveTextContent(/^Next lesson \d+\/\d+: Next$/);
+        });
+
+        test('keeps the words of the next lesson when there is no assignment for today', () => {
+            renderList({ classrooms: [one('Expired', -3, { expiresAt: at(-1) })], groups: [group()] });
+            expect(line('next')).toHaveTextContent(/^No upcoming lesson$/);
+            expect(line('next-lesson')).toBeNull();
+        });
     });
 
     test('puts Archive in the card ⋮ menu behind a confirmation (#1959)', async () => {

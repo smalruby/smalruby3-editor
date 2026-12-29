@@ -218,3 +218,9 @@ describe('useTeacherClassroom — opening a class shows the screen of the class 
         expect(showError).not.toHaveBeenCalled();
     });
 });
+
+// The link on the screen of the classes did nothing when this was not handed over (#5453).
+test('hands over the way to choose another Google account', async () => {
+    const result = await renderInClass();
+    expect(result.current.handleChooseGoogleAccount).toEqual(expect.any(Function));
+});

@@ -131,6 +131,7 @@ export const fetchAssignmentRowSummary = async (api, token, classroom, now = Dat
         members,
         studentCount: classroom.studentCount,
         assignment: assignmentData && assignmentData.assignment,
+        now,
     });
     if (!classroom.hasLesson) return summary;
     const lesson = progressData && progressData.lesson;

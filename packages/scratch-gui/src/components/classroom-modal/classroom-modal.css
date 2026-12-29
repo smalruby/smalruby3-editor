@@ -1205,7 +1205,8 @@ $teacher-screen-padding-top: $space-small;
     color: $color-text;
 }
 
-.google-import-screen > .teacher-view-title {
+.google-import-screen > .teacher-view-title,
+.google-import-screen > .teacher-view-title-row {
     margin: 0;
     flex-shrink: 0;
 }
@@ -4280,11 +4281,18 @@ $seat-tile-min: 36px;
     font-size: $font-size-small;
 }
 
+/* 1 行目に要約と小さな札、その下に今日の課題と次の授業日を 1 行ずつ。札を要約の横に置いて行間を詰め、
+   札が横に収まるかぎり、次の授業日の行が増えても 8 クラスが 1300×600 の 1 画面に入る高さにする（#5494）。
+   札が横に入りきらないときは、札だけが次の行へ折り返す。
+   min-height は 3 行分。次の授業日の行があるかは課題を読み終わるまで分からないので、いつも場所を取っておき、
+   読み終わったときにカードの高さが変わらないようにする（docs/design-system/components/loading.md）。 */
 .class-card-body {
     display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-    min-height: 3.75rem;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    align-items: center;
+    gap: 0.0625rem 0.5rem;
+    min-height: 4.375rem;
     padding: 0.5rem 0.875rem 0.375rem;
 }
 
@@ -4296,6 +4304,7 @@ $seat-tile-min: 36px;
 }
 
 .class-card-meta {
+    max-width: 100%;
     font-size: $font-size-medium;
     color: $color-text;
 }
@@ -4306,25 +4315,27 @@ $seat-tile-min: 36px;
 }
 
 .class-card-next {
+    order: 2;
+    flex: 0 0 100%;
     font-size: $font-size-small;
     color: $color-text-muted;
 }
 
 /* 課題を読みこむあいだの本文（#3572）: 本文の 2 行を「大きなまとまり」の形の棒にする
-   （docs/design-system/components/loading.md）。2 行の高さを読み終わったあとにそろえ、入れかわってもずれない。 */
+   （docs/design-system/components/loading.md）。札の場所を読み終わったあとにそろえ、高さは .class-card-body の min-height でそろえる。 */
 .class-card-loading {
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
+    display: contents;
     font-size: $font-size-medium;
 }
 
 .class-card-loading > span {
+    order: 2;
     margin: 0.3em 0;
 }
 
 /* 1 行目（要約）は文字が大きいので、棒も少し高くする */
 .class-card-loading > .class-card-loading-meta {
+    order: 0;
     height: 1em;
 }
 
@@ -4487,6 +4498,7 @@ $seat-tile-min: 36px;
 }
 
 .class-card-badges {
+    order: 1;
     display: flex;
     flex-wrap: wrap;
     gap: 0.25rem;
@@ -5911,6 +5923,19 @@ $seat-tile-min: 36px;
     white-space: nowrap;
 }
 
+/* 見出しと、すぐ右の文字のリンク。狭い画面では、リンクが次の行に出る。 */
+.teacher-view-title-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 1rem;
+    margin: 0.25rem 0 1rem;
+}
+
+.teacher-view-title-row > .teacher-view-title {
+    margin: 0;
+}
+
 .assignment-preview-header {
     display: flex;
     align-items: center;
@@ -6238,7 +6263,7 @@ $seat-tile-min: 36px;
     color: hsla(225, 15%, 40%, 1);
 }
 
-/* --- Stream: color band + 「いまの課題」 / deadline cards + record (#1960・Q8) --- */
+/* --- Stream: color band + today's assignment + deadline card / record (#1960・Q8・EPIC #5480) --- */
 
 .stream-layout {
     flex: 1 1 auto;
@@ -6317,11 +6342,24 @@ $seat-tile-min: 36px;
     font-weight: $font-weight-bold;
 }
 
-.stream-card-line {
+/* 今日の課題のカードの 1 行（EPIC #5480）: 左に名前・印、右の端に主ボタン・人数。 */
+.stream-card-row {
     display: flex;
-    align-items: baseline;
-    gap: 0.5rem;
-    max-width: 100%;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.75rem;
+    width: 100%;
+}
+
+/* 「前回 11/14 の課題」「📘 第 N 時」の印（R5: 文字のラベル）。 */
+.stream-card-chip {
+    flex: none;
+    padding: 0.05rem 0.5rem;
+    border-radius: 0.25rem;
+    background: $color-background;
+    color: $color-action;
+    font-size: $font-size-small;
+    font-weight: $font-weight-bold;
 }
 
 .stream-card-name {
@@ -6331,7 +6369,8 @@ $seat-tile-min: 36px;
     background: transparent;
     color: $color-action;
     font-family: inherit;
-    font-size: $font-size-medium;
+    font-size: $font-size-heading-small;
+    font-weight: $font-weight-bold;
     text-align: left;
     cursor: pointer;
     overflow: hidden;
@@ -6353,6 +6392,67 @@ $seat-tile-min: 36px;
 
 .stream-card-button {
     min-height: $size-button-height-small;
+    margin-left: auto;
+}
+
+/* ［ほかの課題を選ぶ］（文字のリンク）。 */
+.stream-card-link {
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: $color-action;
+    font-family: inherit;
+    font-size: $font-size-small;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+/* 今日の課題の配信の様子（EPIC #5480 の A15）: 上に線を引いて、課題の情報と分ける。 */
+.today-post {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    width: 100%;
+    padding-top: 0.375rem;
+    border-top: 1px solid $color-border;
+}
+
+/* 続きの週に提案する次の時間（EPIC #5480 の A6）: 名前が長ければ折り返し、ボタンは右端に残す。 */
+.next-lesson {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.75rem;
+}
+
+.next-lesson-name {
+    flex: 1 1 12rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+/* 未配信は、いま対処が要るので赤（R4）。 */
+.today-post-alert {
+    color: $color-error;
+    font-weight: $font-weight-bold;
+}
+
+.today-post-done {
+    font-weight: $font-weight-bold;
+}
+
+.today-post-open {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    margin-left: auto;
+    color: $color-action;
+    font-weight: $font-weight-bold;
+}
+
+.stream-card-counts {
+    margin-left: auto;
+    font-size: $font-size-medium;
 }
 
 .stream-card-muted {
@@ -6455,7 +6555,7 @@ $seat-tile-min: 36px;
     white-space: nowrap;
 }
 
-/* 📌（今日の課題・#2989）: 押すと決める、もう一度押すと外す。決めた行は青く塗り「今日」を付ける。 */
+/* 📌（今日の課題・#2989）: 押すと決める、もう一度押すと外す。決めた行は青く塗る。 */
 .board-row-pin,
 .board-row-pin-on {
     flex: none;
@@ -6500,10 +6600,6 @@ $seat-tile-min: 36px;
     background: $color-seat-joined;
     color: $color-seat-joined-text;
     font-weight: $font-weight-bold;
-}
-
-.board-row-pin-label {
-    white-space: nowrap;
 }
 
 /* ［授業］の一覧の下の凡例（R5）。一覧の枠（.board-list）の外に置き、枠がスクロールしても
@@ -8100,7 +8196,7 @@ $seat-tile-min: 36px;
     font-weight: bold;
 }
 
-/* 課題の行の「いまの課題」（#4364・R5: 文字のラベル）。見た目は今は 📘 の札と同じだが、別の札なので
+/* 課題の行の「今日の課題」（#4364・R5: 文字のラベル）。見た目は今は 📘 の札と同じだが、別の札なので
    クラスを分ける（📘 の札を直しても、知らないうちに変わらないように・#4627）。 */
 .board-row-current-mark {
     flex: none;

@@ -160,6 +160,11 @@ const baseConfig = new ScratchWebpackConfigBuilder(
         // (src/lib/japanese-tab-lock.js). Empty uses the default, 35 minutes.
         'process.env.JAPANESE_TAB_LOCK_MINUTES': `"${process.env.JAPANESE_TAB_LOCK_MINUTES || ''}"`,
         // === Smalruby: End of Japanese tab lock ===
+        // === Smalruby: Start of next lesson days ===
+        // How many days after its lesson the next lesson is offered on the teacher's stream
+        // (src/lib/classroom-today-assignment.js). Empty uses the default, 5 days.
+        'process.env.NEXT_LESSON_DAYS': `"${process.env.NEXT_LESSON_DAYS || ''}"`,
+        // === Smalruby: End of next lesson days ===
         // === Smalruby: Start of classroom API ===
         'process.env.CLASSROOM_API_ENDPOINT': `"${process.env.CLASSROOM_API_ENDPOINT || ''}"`,
         'process.env.CLASSROOM_REFRESH_INTERVAL_MS': `"${process.env.CLASSROOM_REFRESH_INTERVAL_MS || '30000'}"`,

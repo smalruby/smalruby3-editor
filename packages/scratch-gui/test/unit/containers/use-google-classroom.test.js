@@ -257,4 +257,84 @@ describe('useGoogleClassroom reading the classes to import (EPIC #5413 P10)', ()
         expect(result.current.googleCoursesStatus).toBe('loaded');
         expect(auth.clearClassroomAccessToken).not.toHaveBeenCalled();
     });
+
+    describe('choosing another Google account on the screen of the classes (#5453)', () => {
+        const A = [{ courseId: 'a1' }];
+        const B = [{ courseId: 'b1' }];
+        const chooseAccount = (result) => act(() => result.current.handleChooseGoogleAccount());
+        const closed = () => Object.assign(new Error('closed'), { googleAuthError: 'popup_closed' });
+        const loaded = async () => {
+            list.mockResolvedValueOnce({ courses: A });
+            const hook = renderGoogle();
+            await load(hook.result);
+            return hook;
+        };
+
+        test('asks for the account, and shows the classes of the chosen one', async () => {
+            const { result } = await loaded();
+            auth.requestClassroomAccessToken.mockResolvedValueOnce('google-b');
+            list.mockResolvedValueOnce({ courses: B });
+            await chooseAccount(result);
+            expect(auth.chooseClassroomAccountNextTime).toHaveBeenCalledTimes(1);
+            expect(list).toHaveBeenLastCalledWith('token', 'google-b');
+            expect(result.current.googleCourses).toEqual(B);
+            expect(result.current.googleCoursesStatus).toBe('loaded');
+        });
+
+        test.each([
+            ['closed', closed(), 0],
+            ['not opened', Object.assign(new Error('blocked'), { googleAuthError: 'popup_failed_to_open' }), 1],
+        ])('the window was %s: the classes before are back', async (_label, error, errors) => {
+            const { result, showError, setIsLoading } = await loaded();
+            auth.requestClassroomAccessToken.mockRejectedValueOnce(error);
+            await chooseAccount(result);
+            expect(result.current.googleCourses).toEqual(A);
+            expect(result.current.googleCoursesStatus).toBe('loaded');
+            expect(showError).toHaveBeenCalledTimes(errors);
+            expect(setIsLoading).toHaveBeenLastCalledWith(false);
+        });
+
+        test('the chosen account has no class: says so, and not the classes before', async () => {
+            const { result } = await loaded();
+            list.mockResolvedValueOnce({ courses: [] });
+            await chooseAccount(result);
+            expect(result.current.googleCourses).toEqual([]);
+            expect(result.current.googleCoursesStatus).toBe('loaded');
+        });
+
+        test.each([
+            ['a box was left unchecked', 'ask', { googleReason: 'googlePermissionDenied' }],
+            [
+                'Google refused the chosen account',
+                'list',
+                { status: 403, body: { reason: 'googlePermissionDenied' } },
+            ],
+            ['the network was cut while reading', 'list', { isNetworkError: true }],
+        ])('%s: the way to connect again, not the classes of the account before', async (_label, where, fields) => {
+            const { result, showError } = await loaded();
+            const error = Object.assign(new Error('raw'), fields);
+            if (where === 'ask') auth.requestClassroomAccessToken.mockRejectedValueOnce(error);
+            else list.mockRejectedValueOnce(error);
+            await chooseAccount(result);
+            expect(result.current.googleCoursesStatus).toBe('failed');
+            expect(showError).toHaveBeenCalledTimes(1);
+        });
+
+        test('a late answer for the account before does not replace the classes of the chosen one', async () => {
+            let answerA;
+            list.mockReturnValueOnce(new Promise((resolve) => (answerA = resolve)));
+            const { result } = renderGoogle();
+            let first;
+            await act(async () => {
+                first = result.current.handleLoadGoogleCourses();
+            });
+            list.mockResolvedValueOnce({ courses: B });
+            await chooseAccount(result);
+            await act(async () => {
+                answerA({ courses: A });
+                await first;
+            });
+            expect(result.current.googleCourses).toEqual(B);
+        });
+    });
 });

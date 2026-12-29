@@ -190,7 +190,7 @@ describe('lesson dates left undecided (#3470)', () => {
         expect(lessonDateKey(undecided('u'))).toBeNull();
     });
 
-    test('is not the next lesson nor the current assignment', () => {
+    test("is not the next lesson nor today's assignment", () => {
         const dated = { classroomId: 'd', groupId: 'g1', assignmentName: 'd', sortDate: at(3) };
         expect(nextLessonFor([undecided('u'), dated], 'g1', NOW).classroom.classroomId).toBe('d');
         expect(nextLessonFor([undecided('u')], 'g1', NOW)).toBeNull();

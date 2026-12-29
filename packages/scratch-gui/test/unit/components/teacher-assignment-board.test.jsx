@@ -17,7 +17,20 @@ const classroom = (over = {}) => ({
     ...over,
 });
 
+// Deciding today's assignment and posting it (containers/use-today-assignment.js).
+const todayProps = (over = {}) => ({
+    authProvider: 'google',
+    posts: {},
+    googleCourseAccess: null,
+    isVerifying: false,
+    onMakeToday: jest.fn().mockResolvedValue(true),
+    onPostToday: jest.fn(),
+    onVerifyAccess: jest.fn(),
+    ...over,
+});
+
 const defaultProps = () => ({
+    today: todayProps(),
     allClassrooms: [],
     allGroups: [],
     archivedClassrooms: [],
@@ -730,7 +743,7 @@ describe('TeacherAssignmentBoard — stream entries (B5)', () => {
     });
 
     test('an active entry opens that assignment on Classwork', async () => {
-        const onLoadAssignmentSummary = jest.fn().mockResolvedValue({ joined: 0, capacity: 40, submitted: 0 });
+        const onLoadAssignmentSummary = jest.fn().mockResolvedValue({ joined: 0, joinedToday: 0, capacity: 40, submitted: 0 });
         renderStream({ onLoadAssignmentSummary });
         fireEvent.click(byTestId('classroom-board-stream-item-created-c1'));
         expect(byTestId('classroom-board-tab-classwork')).toHaveAttribute('aria-selected', 'true');
@@ -908,7 +921,7 @@ describe('TeacherAssignmentBoard — topic sections (B6)', () => {
 });
 
 describe('TeacherAssignmentBoard — rows open in place (B3・B7)', () => {
-    const summary = { submitted: 3, joined: 5, capacity: 30, descriptionLine: 'ねこを10歩動かそう' };
+    const summary = { submitted: 3, joined: 5, joinedToday: 5, capacity: 30, descriptionLine: 'ねこを10歩動かそう' };
 
     test('the closed row shows the name and a labelled lesson date only', () => {
         renderBoard({ classrooms: [classroom({ sortDate: '2026-07-03T00:00:00.000Z' })] });
@@ -968,7 +981,7 @@ describe('TeacherAssignmentBoard — rows open in place (B3・B7)', () => {
         let resolveSecond;
         props.onLoadAssignmentSummary = jest
             .fn()
-            .mockResolvedValueOnce({ submitted: 0, joined: 0, capacity: 6, descriptionLine: '' })
+            .mockResolvedValueOnce({ submitted: 0, joined: 0, joinedToday: 0, capacity: 6, descriptionLine: '' })
             .mockReturnValueOnce(
                 new Promise((resolve) => {
                     resolveSecond = resolve;
@@ -982,7 +995,7 @@ describe('TeacherAssignmentBoard — rows open in place (B3・B7)', () => {
         // The old counts stay (no「Loading…」) until the new ones land.
         expect(byTestId('classroom-board-row-counts-c1').textContent).toContain('Joined 0 of 6');
         await act(async () => {
-            resolveSecond({ submitted: 1, joined: 2, capacity: 8, descriptionLine: '' });
+            resolveSecond({ submitted: 1, joined: 2, joinedToday: 2, capacity: 8, descriptionLine: '' });
         });
         expect(byTestId('classroom-board-row-counts-c1').textContent).toContain('Joined 2 of 8');
         expect(byTestId('classroom-board-row-tag-joined-c1').textContent).toContain('2/8');
@@ -993,7 +1006,7 @@ describe('TeacherAssignmentBoard — rows open in place (B3・B7)', () => {
         props.classrooms = [classroom({ studentCount: 6 })];
         props.onLoadAssignmentSummary = jest
             .fn()
-            .mockResolvedValue({ submitted: 0, joined: 2, capacity: 6, descriptionLine: '' });
+            .mockResolvedValue({ submitted: 0, joined: 2, joinedToday: 2, capacity: 6, descriptionLine: '' });
         const { rerender } = renderBoard(props);
         openRow('c1');
         await waitFor(() => expect(byTestId('classroom-board-row-counts-c1').textContent).toContain('of 6'));
@@ -1013,8 +1026,8 @@ describe('TeacherAssignmentBoard — rows open in place (B3・B7)', () => {
         props.onUpdateGroup = jest.fn();
         props.onLoadAssignmentSummary = jest
             .fn()
-            .mockResolvedValueOnce({ submitted: 0, joined: 0, capacity: 6, descriptionLine: '' })
-            .mockResolvedValueOnce({ submitted: 0, joined: 2, capacity: 6, descriptionLine: '' });
+            .mockResolvedValueOnce({ submitted: 0, joined: 0, joinedToday: 0, capacity: 6, descriptionLine: '' })
+            .mockResolvedValueOnce({ submitted: 0, joined: 2, joinedToday: 2, capacity: 6, descriptionLine: '' });
         renderBoard(props);
         openRow('c1');
         await waitFor(() => expect(byTestId('classroom-board-row-counts-c1').textContent).toContain('Joined 0'));
@@ -1060,7 +1073,7 @@ describe('TeacherAssignmentBoard — the stream cards (#1960・Q8)', () => {
         d.setHours(12, 0, 0, 0);
         return new Date(d.getTime() + days * DAY).toISOString();
     };
-    const summary = { submitted: 12, joined: 24, capacity: 40, descriptionLine: '' };
+    const summary = { submitted: 12, joined: 24, joinedToday: 24, capacity: 40, descriptionLine: '' };
 
     test('the color band says the class name, year, section and the number of students', () => {
         renderStream({
@@ -1126,30 +1139,23 @@ describe('TeacherAssignmentBoard — the stream cards (#1960・Q8)', () => {
         expect(byTestId('classroom-board-current-fullscreen')).not.toBeInTheDocument();
     });
 
-    test('only undecided lesson dates: tells how to decide one, not "no assignments" (#3470)', () => {
-        renderStream({ classrooms: [classroom({ lessonDateUndecided: true, sortDate: new Date().toISOString() })] });
+    test('only assignments without a lesson date: suggests one instead of "no assignments" (#3470・#4194・#5488)', () => {
+        const { unmount } = renderStream({
+            classrooms: [classroom({ lessonDateUndecided: true, sortDate: new Date().toISOString() })],
+        });
         expect(byTestId('classroom-board-current-empty')).not.toBeInTheDocument();
-        expect(byTestId('classroom-board-current-undecided')).toHaveTextContent('[Set to today]');
-    });
-
-    test('only assignments without a readable date: tells to press 📌, not [Set to today] (#4194)', () => {
-        const noDate = { classroomId: 'n1', groupId: 'g1', assignmentName: '日付なし', status: 'active' };
-        const { unmount } = renderStream({ classrooms: [noDate] });
-        expect(byTestId('classroom-board-current-empty')).not.toBeInTheDocument();
-        expect(byTestId('classroom-board-current-undecided')).not.toBeInTheDocument();
-        expect(byTestId('classroom-board-current-unscheduled')).toHaveTextContent('📌');
-        expect(byTestId('classroom-board-current-unscheduled')).not.toHaveTextContent('[Set to today]');
+        expect(byTestId('classroom-board-suggest-name')).toHaveTextContent('課題1');
         unmount();
 
-        // Mixed with an expired one: still the 📌 words, not "past their retention date".
+        // Mixed with an expired one: the one without a readable date, not "past their retention date".
         renderStream({
             classrooms: [
                 classroom({ sortDate: localNoon(0), expiresAt: new Date(Date.now() - DAY).toISOString() }),
-                noDate,
+                { classroomId: 'n1', groupId: 'g1', assignmentName: '日付なし', status: 'active' },
             ],
         });
         expect(byTestId('classroom-board-current-expired')).not.toBeInTheDocument();
-        expect(byTestId('classroom-board-current-unscheduled')).toHaveTextContent('📌');
+        expect(byTestId('classroom-board-suggest-name')).toHaveTextContent('日付なし');
     });
 
     test('only expired assignments: says they are past retention, not "no assignments" (#3918)', () => {
@@ -1209,8 +1215,8 @@ describe('TeacherAssignmentBoard — count tags on the rows (#1960)', () => {
     test('after the summary is loaded, joined and submitted (cleared for a lesson) show on the row', async () => {
         const onLoadAssignmentSummary = jest
             .fn()
-            .mockResolvedValueOnce({ submitted: 12, joined: 24, capacity: 40 })
-            .mockResolvedValueOnce({ submitted: 0, joined: 30, capacity: 40, lessonCleared: 31 });
+            .mockResolvedValueOnce({ submitted: 12, joined: 24, joinedToday: 24, capacity: 40 })
+            .mockResolvedValueOnce({ submitted: 0, joined: 30, joinedToday: 30, capacity: 40, lessonCleared: 31 });
         renderBoard({
             onLoadAssignmentSummary,
             classrooms: [classroom(), classroom({ classroomId: 'c2', hasLesson: true })],
@@ -1333,7 +1339,7 @@ describe('TeacherAssignmentBoard — みんなの課題 (#2789)', () => {
 });
 
 describe('TeacherAssignmentBoard — the open row is kept while class management is hidden (#3254)', () => {
-    const summary = { submitted: 3, joined: 5, capacity: 30, descriptionLine: 'ねこを10歩動かそう' };
+    const summary = { submitted: 3, joined: 5, joinedToday: 5, capacity: 30, descriptionLine: 'ねこを10歩動かそう' };
 
     test('hiding and showing again opens the same row, with the counts already read', async () => {
         const rowMemory = { hidden: false, rows: null };
@@ -1515,15 +1521,21 @@ describe("TeacherAssignmentBoard — today's assignment and［いまの様子］
         classroom({ classroomId: 'c2', assignmentName: '課題2', sortDate: '2026-12-08' }),
     ];
 
-    test("📌 on a row makes it today's assignment and tells it in a toast", async () => {
+    test("📌 on a row asks once, makes it today's assignment and tells it in a toast", async () => {
         const onUpdateGroup = jest.fn().mockResolvedValue(true);
-        renderBoard({ classrooms: twoAssignments(), onUpdateGroup });
+        const today = todayProps();
+        renderBoard({ classrooms: twoAssignments(), onUpdateGroup, today });
         const pin = byTestId('classroom-board-pin-c2');
         expect(pin).toHaveAttribute('aria-pressed', 'false');
+        fireEvent.click(pin);
+        expect(byTestId('classroom-board-pin-confirm')).toHaveTextContent('課題2');
+        expect(today.onMakeToday).not.toHaveBeenCalled();
         await act(async () => {
-            fireEvent.click(pin);
+            fireEvent.click(byTestId('classroom-board-pin-confirm-ok'));
         });
-        expect(onUpdateGroup).toHaveBeenCalledWith('g1', { todayAssignmentId: 'c2' });
+        expect(today.onMakeToday).toHaveBeenCalledWith(expect.objectContaining({ classroomId: 'c2' }));
+        expect(onUpdateGroup).not.toHaveBeenCalled();
+        expect(byTestId('classroom-board-pin-confirm')).toBeNull();
         expect(byTestId('classroom-board-pin-toast').textContent).toContain('課題2');
         expect(byTestId('classroom-board-legend').textContent).toContain('📌');
     });
@@ -1549,7 +1561,7 @@ describe("TeacherAssignmentBoard — today's assignment and［いまの様子］
         });
         const pin = byTestId('classroom-board-pin-c1');
         expect(pin).toHaveAttribute('aria-pressed', 'true');
-        expect(pin.textContent).toContain('Today');
+        expect(byTestId('classroom-board-current-mark-c1')).toHaveTextContent("Today's assignment");
         await act(async () => {
             fireEvent.click(pin);
         });
@@ -1557,10 +1569,11 @@ describe("TeacherAssignmentBoard — today's assignment and［いまの様子］
     });
 
     test('no toast when saving failed', async () => {
-        const onUpdateGroup = jest.fn().mockResolvedValue(false);
-        renderBoard({ classrooms: twoAssignments(), onUpdateGroup });
+        const today = todayProps({ onMakeToday: jest.fn().mockResolvedValue(false) });
+        renderBoard({ classrooms: twoAssignments(), onUpdateGroup: jest.fn(), today });
+        fireEvent.click(byTestId('classroom-board-pin-c1'));
         await act(async () => {
-            fireEvent.click(byTestId('classroom-board-pin-c1'));
+            fireEvent.click(byTestId('classroom-board-pin-confirm-ok'));
         });
         expect(byTestId('classroom-board-pin-toast')).not.toBeInTheDocument();
     });
@@ -1596,9 +1609,9 @@ describe("TeacherAssignmentBoard — today's assignment and［いまの様子］
         expect(byTestId('classroom-board-current-name').textContent).toBe('課題1');
     });
 
-    test('without a pin the stream card keeps「いまの課題」', () => {
+    test('without a pin the stream card has the same title「今日の課題」(#5487)', () => {
         renderStream({ classrooms: twoAssignments() });
-        expect(byTestId('classroom-board-current-title').textContent).toBe('Current assignment');
+        expect(byTestId('classroom-board-current-title').textContent).toBe("Today's assignment");
     });
 
     test('［授業］shows「いま N 人」from the presence', async () => {
@@ -1661,7 +1674,7 @@ describe("TeacherAssignmentBoard — today's assignment and［いまの様子］
             classroom({ classroomId: 'c3', assignmentName: '課題3', sortDate: '2026-11-24' }),
         ];
         const onLoadGroupPresence = jest.fn().mockResolvedValue([{ seatNumber: 2, classroomId: 'c1' }]);
-        const onLoadAssignmentSummary = jest.fn().mockResolvedValue({ joined: 1, capacity: 32, submitted: 0 });
+        const onLoadAssignmentSummary = jest.fn().mockResolvedValue({ joined: 1, joinedToday: 1, capacity: 32, submitted: 0 });
         renderBoard({
             classrooms,
             group: { groupId: 'g1', name: '技術', year: 2026, topics: [], todayAssignmentId: 'c2' },
@@ -1678,7 +1691,7 @@ describe("TeacherAssignmentBoard — today's assignment and［いまの様子］
 
     test("［授業］also reads today's assignment, where students move to (#3849)", async () => {
         const onLoadGroupPresence = jest.fn().mockResolvedValue([]);
-        const onLoadAssignmentSummary = jest.fn().mockResolvedValue({ joined: 1, capacity: 32, submitted: 0 });
+        const onLoadAssignmentSummary = jest.fn().mockResolvedValue({ joined: 1, joinedToday: 1, capacity: 32, submitted: 0 });
         renderBoard({
             classrooms: twoAssignments(),
             group: { groupId: 'g1', name: '技術', year: 2026, topics: [], todayAssignmentId: 'c1' },
@@ -1694,7 +1707,7 @@ describe("TeacherAssignmentBoard — today's assignment and［いまの様子］
         jest.useFakeTimers();
         try {
             const onLoadGroupPresence = jest.fn().mockResolvedValue([{ seatNumber: 1, classroomId: 'c1' }]);
-            const onLoadAssignmentSummary = jest.fn().mockResolvedValue({ joined: 1, capacity: 32, submitted: 0 });
+            const onLoadAssignmentSummary = jest.fn().mockResolvedValue({ joined: 1, joinedToday: 1, capacity: 32, submitted: 0 });
             renderStream({
                 classrooms: twoAssignments(),
                 onLoadGroupPresence,
@@ -2117,7 +2130,7 @@ describe('TeacherAssignmentBoard — 標準課題 (#3036)', () => {
         test('［ストリーム］: in the empty list; it opens the screen of［授業］', () => {
             renderStream({ classrooms: [], onCreateFromStandard: jest.fn() });
             expect(byTestId('classroom-board-stream-empty')).toBeInTheDocument();
-            // 「いまの課題」 keeps only its own text (the human chose the list, #3430).
+            // 「今日の課題」 keeps only its own text (the human chose the list, #3430).
             expect(byTestId('classroom-board-current')).not.toHaveTextContent('standard assignments');
             fireEvent.click(byTestId('classroom-board-stream-empty-standard-open'));
             expect(byTestId('classroom-standard-view')).toBeInTheDocument();
@@ -2246,11 +2259,11 @@ describe('TeacherAssignmentBoard — the current assignment with no lesson today
         classroom({ classroomId: 'c3', assignmentName: 'う', sortDate: daysAgo(7) }),
     ];
 
-    test('the current one is first with the「Current assignment」mark, like the band of the student list', () => {
+    test('today’s one is first with the「今日の課題」mark, like the band of the student list', () => {
         renderBoard({ classrooms });
-        // いまの課題は、同じ日なら名前の順で先のあ（生徒の帯と同じ）。残りは過ぎた課題の新しい順。
+        // 今日の課題は、同じ日なら名前の順で先のあ（生徒の帯と同じ）。残りは過ぎた課題の新しい順。
         expect(rowIds()).toEqual(['classroom-board-row-c2', 'classroom-board-row-c1', 'classroom-board-row-c3']);
-        expect(byTestId('classroom-board-current-mark-c2')).toHaveTextContent('Current assignment');
+        expect(byTestId('classroom-board-current-mark-c2')).toHaveTextContent("Today's assignment");
         expect(byTestId('classroom-board-current-mark-c1')).toBeNull();
         expect(byTestId('classroom-board-current-mark-c3')).toBeNull();
     });
@@ -2268,9 +2281,385 @@ describe('TeacherAssignmentBoard — the current assignment with no lesson today
         expect(byTestId('classroom-board-name-c2')).toHaveAttribute('title', '1 組');
     });
 
-    test('with 📌 there is no「Current assignment」mark, and the pinned one is first', () => {
+    test('with 📌 the pinned one is first and has the same mark (#5487)', () => {
         renderBoard({ classrooms, group: { ...defaultProps().group, todayAssignmentId: 'c3' } });
         expect(rowIds()).toEqual(['classroom-board-row-c3', 'classroom-board-row-c1', 'classroom-board-row-c2']);
-        expect(document.querySelector('[data-testid^="classroom-board-current-mark-"]')).toBeNull();
+        const marks = [...document.querySelectorAll('[data-testid^="classroom-board-current-mark-"]')];
+        expect(marks.map((el) => el.dataset.testid)).toEqual(['classroom-board-current-mark-c3']);
+        expect(marks[0]).toHaveTextContent("Today's assignment");
+    });
+});
+
+describe('TeacherAssignmentBoard — one card of today’s assignment on the stream (#5487)', () => {
+    const daysFromNow = (n) => {
+        const d = new Date();
+        d.setHours(0, 0, 0, 0);
+        d.setDate(d.getDate() + n);
+        return d.toISOString();
+    };
+    const pinned = (id) => ({ ...defaultProps().group, todayAssignmentId: id });
+    const shortDate = (iso) => new Intl.DateTimeFormat('en', { month: 'numeric', day: 'numeric' }).format(new Date(iso));
+
+    test('one card has the name, the join code, the counts and the full screen button', async () => {
+        const onSelectClassroom = jest.fn();
+        const props = {
+            classrooms: [
+                classroom({ classroomId: 'c1', assignmentName: 'A', joinCode: 'k7m2p9', sortDate: daysFromNow(0) }),
+                classroom({ classroomId: 'c2', assignmentName: 'B', joinCode: 'r2v6ty', sortDate: daysFromNow(7) }),
+            ],
+            onLoadAssignmentSummary: jest.fn().mockResolvedValue({ joined: 3, joinedToday: 3, capacity: 30, submitted: 1 }),
+            onSelectClassroom,
+        };
+        const { rerender } = renderStream({ ...props, group: pinned('c1') });
+        const cards = () => document.querySelectorAll('[data-testid="classroom-board-current"]');
+        expect(cards()).toHaveLength(1);
+        expect(cards()[0]).toHaveTextContent('k7m2p9');
+        expect(byTestId('classroom-board-current-name')).toHaveTextContent('A');
+        await waitFor(() => expect(byTestId('classroom-board-current-counts-c1')).toHaveTextContent('Joined 3 of 30'));
+        fireEvent.click(byTestId('classroom-board-current-fullscreen'));
+        expect(onSelectClassroom).toHaveBeenCalledWith('c1', { project: true });
+
+        // 課題を替えても 1 枚のまま、名前・参加コードが替わる。
+        rerender(
+            <IntlProvider locale="en">
+                <TeacherAssignmentBoard {...defaultProps()} {...props} group={pinned('c2')} />
+            </IntlProvider>,
+        );
+        expect(cards()).toHaveLength(1);
+        expect(cards()[0]).toHaveTextContent('r2v6ty');
+        expect(byTestId('classroom-board-current-name')).toHaveTextContent('B');
+        await waitFor(() => expect(byTestId('classroom-board-current-counts-c2')).toHaveTextContent('Joined 3 of 30'));
+    });
+
+    test('from the day after the lesson, the card says it is from the last lesson', () => {
+        const last = daysFromNow(-7);
+        const classrooms = [
+            classroom({ classroomId: 'c1', assignmentName: 'A', sortDate: last }),
+            classroom({ classroomId: 'c2', assignmentName: 'B', sortDate: daysFromNow(0) }),
+        ];
+        const { unmount } = renderStream({ classrooms, group: pinned('c1') });
+        expect(byTestId('classroom-board-current-previous')).toHaveTextContent(shortDate(last));
+        // 印に日付があるので、授業日は重ねて出さない。
+        expect(byTestId('classroom-board-current-date')).toBeNull();
+        unmount();
+
+        // 次を決めると印は消える（授業日が今日の課題）。
+        renderStream({ classrooms, group: pinned('c2') });
+        expect(byTestId('classroom-board-current-previous')).toBeNull();
+        expect(byTestId('classroom-board-current-date')).toBeInTheDocument();
+    });
+
+    test('without a pin, yesterday’s lesson also has the mark', () => {
+        renderStream({ classrooms: [classroom({ classroomId: 'c1', sortDate: daysFromNow(-1) })] });
+        expect(byTestId('classroom-board-current-previous')).toBeInTheDocument();
+    });
+});
+
+describe("TeacherAssignmentBoard — deciding today's assignment and posting it (#5488)", () => {
+    const linked = (over = {}) => ({
+        groupId: 'g1',
+        name: '技術',
+        year: 2026,
+        topics: [],
+        googleClassroomCourseId: 'course',
+        googleClassroomLinkedByMe: true,
+        ...over,
+    });
+    const undecided = () => [
+        classroom({ classroomId: 'c1', lessonDateUndecided: true, sortDate: '2026-12-01T00:00:00Z' }),
+        classroom({
+            classroomId: 'c2',
+            assignmentName: '課題2',
+            lessonDateUndecided: true,
+            sortDate: '2026-12-01T00:00:01Z',
+        }),
+    ];
+    const todays = (over = {}) => [classroom({ sortDate: new Date().toISOString(), ...over })];
+    const pinned = (over = {}) => linked({ todayAssignmentId: 'c1', ...over });
+    const LINK = 'https://classroom.google.com/c/1';
+
+    test('nothing decided: the first one is suggested, and one press decides and posts it without asking', () => {
+        const today = todayProps();
+        renderStream({ classrooms: undecided(), group: linked(), today });
+        expect(byTestId('classroom-board-suggest-name')).toHaveTextContent('課題1');
+        expect(byTestId('classroom-board-current-fullscreen')).toBeNull();
+        expect(byTestId('classroom-today-post-unposted')).toBeNull();
+        const button = byTestId('classroom-board-suggest-today');
+        expect(button).toHaveTextContent('and post it');
+        fireEvent.click(button);
+        expect(today.onMakeToday).toHaveBeenCalledWith(expect.objectContaining({ classroomId: 'c1' }));
+        expect(byTestId('classroom-board-pin-confirm')).toBeNull();
+    });
+
+    test('［ほかの課題を選ぶ］goes to the list with 📌', () => {
+        renderStream({ classrooms: undecided(), group: linked(), onUpdateGroup: jest.fn() });
+        fireEvent.click(byTestId('classroom-board-suggest-other'));
+        expect(byTestId('classroom-board-pin-c2')).toBeInTheDocument();
+    });
+
+    test.each([
+        ['a class not linked', linked({ googleClassroomCourseId: null }), 'google'],
+        ['a Microsoft teacher', linked(), 'microsoft'],
+        ['a co-teacher not proved to be of the course', linked({ googleClassroomLinkedByMe: false }), 'google'],
+    ])('%s: the button does not promise a post', (_name, group, authProvider) => {
+        renderStream({ classrooms: undecided(), group, today: todayProps({ authProvider }) });
+        expect(byTestId('classroom-board-suggest-today')).not.toHaveTextContent('post');
+    });
+
+    test('no assignments, or only expired ones: a button to choose one', () => {
+        const onCreateFromStandard = jest.fn();
+        const { unmount } = renderStream({ classrooms: [], onCreateFromStandard });
+        expect(byTestId('classroom-board-current-empty')).toBeInTheDocument();
+        expect(byTestId('classroom-board-current-choose')).toBeInTheDocument();
+        unmount();
+        renderStream({ classrooms: todays({ expiresAt: '2026-01-01T00:00:00Z' }), onCreateFromStandard });
+        expect(byTestId('classroom-board-current-expired')).toBeInTheDocument();
+        expect(byTestId('classroom-board-current-choose')).toBeInTheDocument();
+    });
+
+    test('not posted yet: a red line and a button right below it, with or without 📌', () => {
+        const today = todayProps();
+        const { unmount } = renderStream({ classrooms: todays(), group: pinned(), today });
+        expect(byTestId('classroom-today-post-unposted')).toBeInTheDocument();
+        fireEvent.click(byTestId('classroom-today-post-submit'));
+        expect(today.onPostToday).toHaveBeenCalledWith(expect.objectContaining({ classroomId: 'c1' }));
+        unmount();
+        renderStream({ classrooms: todays(), group: linked(), today });
+        expect(byTestId('classroom-today-post-unposted')).toBeInTheDocument();
+    });
+
+    test('failed: still red, with the reason and no link to Classroom', () => {
+        const posts = { c1: { status: 'failed', message: 'なぜか' } };
+        renderStream({ classrooms: todays(), group: pinned(), today: todayProps({ posts }) });
+        expect(byTestId('classroom-today-post-unposted')).toBeInTheDocument();
+        expect(byTestId('classroom-today-post-message')).toHaveTextContent('なぜか');
+        expect(byTestId('classroom-today-post-open')).toBeNull();
+    });
+
+    test('while waiting: no red line and no button', () => {
+        const posts = { c1: { status: 'posting', message: '' } };
+        renderStream({ classrooms: todays(), group: pinned(), today: todayProps({ posts }) });
+        expect(byTestId('classroom-today-post-posting')).toBeInTheDocument();
+        expect(byTestId('classroom-today-post-unposted')).toBeNull();
+        expect(byTestId('classroom-today-post-submit')).toBeNull();
+    });
+
+    test('nobody can tell: no red line,［確かめる］asks again', () => {
+        const today = todayProps({ posts: { c1: { status: 'unknown', message: '' } } });
+        renderStream({ classrooms: todays(), group: pinned(), today });
+        expect(byTestId('classroom-today-post-unposted')).toBeNull();
+        fireEvent.click(byTestId('classroom-today-post-check'));
+        expect(today.onPostToday).toHaveBeenCalled();
+    });
+
+    test('posted: says so, opens Classroom in another tab, and has no button to post', () => {
+        renderStream({ classrooms: todays({ googleClassroomAlternateLink: LINK }), group: pinned() });
+        expect(byTestId('classroom-today-post-posted')).toBeInTheDocument();
+        expect(byTestId('classroom-today-post-open')).toHaveAttribute('href', LINK);
+        expect(byTestId('classroom-today-post-open')).toHaveAttribute('target', '_blank');
+        expect(byTestId('classroom-today-post-submit')).toBeNull();
+    });
+
+    test('a co-teacher: the button cannot be pressed, and it says whom to ask and how to prove it', () => {
+        const today = todayProps();
+        const group = pinned({ googleClassroomLinkedByMe: false, googleClassroomLinkedByEmail: 'a@example.com' });
+        renderStream({ classrooms: todays(), group, today });
+        expect(byTestId('classroom-today-post-submit')).toBeDisabled();
+        expect(byTestId('classroom-today-post-blocked')).toHaveTextContent('a@example.com');
+        fireEvent.click(byTestId('classroom-today-post-verify'));
+        expect(today.onVerifyAccess).toHaveBeenCalledWith(group);
+    });
+
+    test.each([
+        ['a class not linked', pinned({ googleClassroomCourseId: null }), 'google'],
+        ['a Microsoft teacher', pinned(), 'microsoft'],
+    ])('%s: no word of Classroom, only that it was decided', (_name, group, authProvider) => {
+        const { unmount } = renderStream({ classrooms: todays(), group, today: todayProps({ authProvider }) });
+        expect(byTestId('classroom-board-current')).not.toHaveTextContent('Classroom');
+        unmount();
+        const posts = { c1: { status: 'decided', message: '' } };
+        renderStream({ classrooms: todays(), group, today: todayProps({ authProvider, posts }) });
+        expect(byTestId('classroom-today-post-decided')).toBeInTheDocument();
+        expect(byTestId('classroom-board-current')).not.toHaveTextContent('Classroom');
+    });
+
+    test('an old tab: says that the screen was renewed', () => {
+        const posts = { c1: { status: 'stale', message: '' } };
+        renderStream({ classrooms: todays(), group: pinned(), today: todayProps({ posts }) });
+        expect(byTestId('classroom-today-post-stale')).toBeInTheDocument();
+    });
+
+    test('📌 pressed by mistake: cancelling changes nothing', () => {
+        const today = todayProps();
+        const onUpdateGroup = jest.fn();
+        renderBoard({ classrooms: undecided(), group: linked(), today, onUpdateGroup });
+        fireEvent.click(byTestId('classroom-board-pin-c2'));
+        fireEvent.click(byTestId('classroom-board-pin-confirm-cancel'));
+        expect(byTestId('classroom-board-pin-confirm')).toBeNull();
+        expect(today.onMakeToday).not.toHaveBeenCalled();
+        expect(onUpdateGroup).not.toHaveBeenCalled();
+    });
+
+    test('📌 whose save fails keeps the list as it was; after a save the post is shown on the same tab', async () => {
+        const today = todayProps();
+        const props = { classrooms: todays(), onUpdateGroup: jest.fn() };
+        const { rerender } = renderBoard({ ...props, group: linked(), today });
+        expect(byTestId('classroom-today-post-unposted')).toBeNull();
+        fireEvent.click(byTestId('classroom-board-pin-c1'));
+        await act(async () => {
+            fireEvent.click(byTestId('classroom-board-pin-confirm-ok'));
+        });
+        const posts = { c1: { status: 'failed', message: '' } };
+        rerender(
+            <IntlProvider locale="en">
+                <TeacherAssignmentBoard
+                    {...defaultProps()}
+                    {...props}
+                    group={pinned()}
+                    initialTab="classwork"
+                    today={todayProps({ posts })}
+                />
+            </IntlProvider>,
+        );
+        expect(byTestId('classroom-today-post-unposted')).toBeInTheDocument();
+    });
+});
+
+describe('TeacherAssignmentBoard — a following week (#5489)', () => {
+    const daysFromNow = (n) => {
+        const d = new Date();
+        d.setHours(0, 0, 0, 0);
+        d.setDate(d.getDate() + n);
+        return d.toISOString();
+    };
+    const group = (over = {}) => ({
+        groupId: 'g1',
+        name: '技術',
+        year: 2026,
+        topics: ['単元A'],
+        todayAssignmentId: 'c1',
+        googleClassroomCourseId: 'course',
+        googleClassroomLinkedByMe: true,
+        ...over,
+    });
+    const lessons = (days, second = {}) => [
+        classroom({ classroomId: 'c1', assignmentName: 'A', topic: '単元A', sortDate: daysFromNow(-days) }),
+        classroom({
+            classroomId: 'c2',
+            assignmentName: 'B',
+            topic: '単元A',
+            sortDate: daysFromNow(-20),
+            lessonDateUndecided: true,
+            ...second,
+        }),
+    ];
+
+    test('after 5 days the next lesson is offered, and one press goes on to it without asking', () => {
+        const today = todayProps();
+        renderStream({ classrooms: lessons(5), group: group(), today });
+        // The assignment of last week stays ready to be shown.
+        expect(byTestId('classroom-board-current-name')).toHaveTextContent('A');
+        expect(byTestId('classroom-board-current-fullscreen')).toBeInTheDocument();
+        expect(byTestId('classroom-board-next')).toHaveTextContent('Next lesson: B');
+        const button = byTestId('classroom-board-next-today');
+        expect(button).toHaveTextContent('and post it');
+        fireEvent.click(button);
+        expect(today.onMakeToday).toHaveBeenCalledWith(expect.objectContaining({ classroomId: 'c2' }));
+        expect(byTestId('classroom-board-pin-confirm')).toBeNull();
+    });
+
+    test('nothing is offered after 4 days', () => {
+        renderStream({ classrooms: lessons(4), group: group() });
+        expect(byTestId('classroom-board-next')).toBeNull();
+    });
+
+    test('a next lesson that is already posted: the button does not promise a post', () => {
+        const classrooms = lessons(7, { googleClassroomCourseWorkId: 'w1' });
+        renderStream({ classrooms, group: group() });
+        expect(byTestId('classroom-board-next-today')).not.toHaveTextContent('post');
+    });
+
+    test('the button waits while a request runs', () => {
+        renderStream({ classrooms: lessons(7), group: group(), isLoading: true });
+        expect(byTestId('classroom-board-next-today')).toBeDisabled();
+    });
+
+    test('the end of the unit: says so, and opens the standard assignments', () => {
+        renderStream({ classrooms: lessons(7).slice(0, 1), group: group(), onCreateFromStandard: jest.fn() });
+        expect(byTestId('classroom-board-next-end')).toHaveTextContent('This is the last lesson of the unit.');
+        expect(byTestId('classroom-board-next-today')).toBeNull();
+        // Nothing else is left in the class: no link to the list.
+        expect(byTestId('classroom-board-next-other')).toBeNull();
+        fireEvent.click(byTestId('classroom-board-next-choose'));
+        expect(byTestId('classroom-standard-view')).toBeInTheDocument();
+    });
+
+    test('the end of the unit with another unit in the class: a link to the list, where 📌 decides', () => {
+        renderStream({
+            classrooms: lessons(7, { topic: '単元B' }),
+            group: group({ topics: ['単元A', '単元B'] }),
+            onCreateFromStandard: jest.fn(),
+            onUpdateGroup: jest.fn(),
+        });
+        expect(byTestId('classroom-board-next-end')).toBeInTheDocument();
+        fireEvent.click(byTestId('classroom-board-next-other'));
+        expect(byTestId('classroom-board-pin-c2')).toBeInTheDocument();
+    });
+
+    test("today's assignment counts those who entered today, on the card and on its row", async () => {
+        const onLoadAssignmentSummary = jest
+            .fn()
+            .mockResolvedValue({ joined: 28, joinedToday: 3, capacity: 30, submitted: 12 });
+        renderStream({ classrooms: lessons(7), group: group(), onLoadAssignmentSummary });
+        await waitFor(() =>
+            expect(byTestId('classroom-board-current-counts-c1')).toHaveTextContent('Joined 3 of 30 · Submitted 12'),
+        );
+        fireEvent.click(byTestId('classroom-board-tab-classwork'));
+        expect(byTestId('classroom-board-row-tag-joined-c1')).toHaveTextContent('3/30');
+        openRow('c1');
+        expect(byTestId('classroom-board-row-counts-c1')).toHaveTextContent('Joined 3 of 30');
+        // Another assignment keeps the count of the whole unit.
+        openRow('c2');
+        await waitFor(() => expect(byTestId('classroom-board-row-counts-c2')).toHaveTextContent('Joined 28 of 30'));
+    });
+
+    test('left open until another day: coming back reads who entered that day, on both tabs', async () => {
+        const counts = { joined: 28, joinedToday: 28, capacity: 30, submitted: 12 };
+        const onLoadAssignmentSummary = jest.fn().mockResolvedValue(counts);
+        const onLoadGroupPresence = jest.fn().mockResolvedValue([]);
+        const comeBackAfter = (days) => {
+            const now = Date.now() + days * 24 * 60 * 60 * 1000;
+            clock.mockReturnValue(now);
+            for (const state of ['hidden', 'visible']) {
+                visibility.mockReturnValue(state);
+                act(() => {
+                    document.dispatchEvent(new Event('visibilitychange'));
+                });
+            }
+        };
+        const clock = jest.spyOn(Date, 'now');
+        const visibility = jest.spyOn(document, 'visibilityState', 'get');
+        try {
+            renderStream({ classrooms: lessons(0), group: group(), onLoadAssignmentSummary, onLoadGroupPresence });
+            const card = () => byTestId('classroom-board-current-counts-c1');
+            await waitFor(() => expect(card()).toHaveTextContent('Joined 28 of 30'));
+            onLoadAssignmentSummary.mockResolvedValue({ ...counts, joinedToday: 0 });
+            // The same day: nothing is read again.
+            comeBackAfter(0);
+            expect(onLoadAssignmentSummary).toHaveBeenCalledTimes(1);
+            comeBackAfter(7);
+            await waitFor(() => expect(card()).toHaveTextContent('Joined 0 of 30'));
+            expect(byTestId('classroom-board-next')).toHaveTextContent('Next lesson: B');
+
+            fireEvent.click(byTestId('classroom-board-tab-classwork'));
+            const tag = () => byTestId('classroom-board-row-tag-joined-c1');
+            await waitFor(() => expect(onLoadGroupPresence).toHaveBeenCalledTimes(1));
+            onLoadAssignmentSummary.mockResolvedValue({ ...counts, joinedToday: 2 });
+            comeBackAfter(1);
+            await waitFor(() => expect(tag()).toHaveTextContent('2/30'));
+        } finally {
+            clock.mockRestore();
+            visibility.mockRestore();
+        }
     });
 });

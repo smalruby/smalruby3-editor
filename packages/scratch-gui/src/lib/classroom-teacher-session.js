@@ -95,7 +95,7 @@ const saveTeacherLogin = (provider) => {
 };
 
 /**
- * Remember the class / assignment the teacher last opened ("いまの課題を開く").
+ * Remember the class / assignment the teacher last opened ("前に開いた課題を開く").
  * No-op when no login is persisted.
  * @param {object} selection - last selection
  * @param {string|null} selection.classroomId - assignment id

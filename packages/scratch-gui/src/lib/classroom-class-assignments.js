@@ -62,7 +62,7 @@ const isClassAssignmentDateUndecided = (item) => isLessonDateUndecided(item);
 
 /**
  * 「今日の課題」。先生が 📌 で決めた課題（一覧にあるとき）。決めていなければ、先生の［ストリーム］の
- * 「いまの課題」と同じ決め方（授業日が今日・いちばん近い。授業日が未定の課題は選ばない。同じ日なら
+ * 「今日の課題」（`streamTodayAssignment`）と同じ決め方（授業日が今日・いちばん近い。授業日が未定の課題は選ばない。同じ日なら
  * 第何時の小さいもの・#3920）で決めた課題。
  * @param {?object} data - class-assignments の応答
  * @param {number} now - いまの時刻（ms epoch）
@@ -79,7 +79,7 @@ const todayAssignmentOf = (data, now, { numberOf = {} } = {}) => {
     }
     const current = currentAssignmentFor(
         // 一覧の `status` は自分の状態（アーカイブの印ではない）。一覧の課題はどれも active。
-        // 授業日が未定の課題（`lessonDateUndecided`）は、先生の「いまの課題」と同じく選ばない（#3604）。
+        // 授業日が未定の課題（`lessonDateUndecided`）は、先生の「今日の課題」と同じく選ばない（#3604）。
         assignments.map((a) => ({
             classroomId: a.classroomId,
             sortDate: a.sortDate,

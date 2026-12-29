@@ -177,7 +177,7 @@ const storedSession = loadSession();
 
 // The teacher login itself (#1199) is restored by silent re-authentication
 // (classroom-teacher-menu.jsx); only the last opened assignment is read here
-// so the menu can offer "いまの課題を開く" once the login comes back.
+// so the menu can offer "前に開いた課題を開く" once the login comes back.
 const storedTeacherSession = loadTeacherSession();
 
 const initialState = {
@@ -231,7 +231,7 @@ const initialState = {
     // logged in (#1200), and whether the list opened from the menu is shown.
     teacherKickRequests: [],
     teacherKickListOpen: false,
-    // Floating "いまの課題の状況" panel (#1203).
+    // Floating "課題の状況" panel (#1203).
     teacherPanelOpen: false,
     // A work the teacher opened from class management (#1990), for the bar above
     // the editor that goes back: {from: 'evaluation'|'assignment', seatNumber,

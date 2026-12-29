@@ -195,7 +195,7 @@ One Tap に頼ると 1 回目のクリックが何も起こさない。Google �
 | `GET` | `/classrooms` | 課題一覧（既定は active のみ。`?includeArchived=1` でアーカイブ済みも返す。各要素に `status` と `meshGroupLimit`（未設定は `0` = 制限なし）、`archivedAt`（アーカイブした日時。active は `null`、日時を持たない古いアーカイブ済み課題は `updatedAt`）を含む。任意の `unreturnedCount` = 返却していない提出の数。下の「返却していない提出の数」参照）。各要素に `standardSource`（無ければ `null`）と `lessonDateUndecided`（属性の無い課題は `false`）を含む。各要素に `taught`（授業をしたか。下の「授業をしたか（`taught`）」）を含む |
 | `GET` | `/classrooms/{id}` | 課題詳細（`archivedAt`（active なので常に `null`）と `meshGroupLimit` を含む。未設定は `0` = 制限なし。`standardSource`（無ければ `null`）と `lessonDateUndecided`（属性の無い課題は `false`）も含む） |
 | `PATCH` | `/classrooms/{id}` | 課題更新。`{status: 'active'}` でアーカイブ済み課題の復元も行う。任意の `meshGroupLimit`（`6` / `0`）を受け付ける（送らなければ保存済みの値を変えない。それ以外の値は 400）。レスポンスに `meshGroupLimit` と `archivedAt` を含む。archived にすると `archivedAt` を記録し、active に戻すと消す。任意の `lessonDateUndecided`（boolean・Issue #3481）: `true` で授業日を未定にし、`sortDate`（授業日）か `false` を送ると未定を外す（両方を送ったときは `true` が勝つ）。boolean でない値は 400。レスポンスに `lessonDateUndecided` を含む |
-| `POST` | `/classrooms/{id}/today-lesson` | ［今日の授業にする］（Issue #3812）。本文なし。1 回の呼び出しで、その課題をクラスの「今日の課題」（`todayAssignmentId`・📌）にし、授業日（`sortDate`）を**今日（日本時間）**の 0 時にして授業日が未定（`lessonDateUndecided`）を外す。もう今日の授業日（未定でない）なら `sortDate` はそのまま。応答は `{classroomId, groupId, todayAssignmentId, sortDate, lessonDateUndecided: false, previousSortDate, previousLessonDateUndecided}`（`previous*` は変える前の授業日。画面が「12/15 → 今日」を出すため）。クラスの所有者・共同管理者だけ（クラスの 📌 も書くので、📌 の口と同じ。課題だけの共同管理者や、クラスの共同管理者から外れた課題の持ち主を含め、ほかは 401）。無い・非 active・TTL 切れの課題は 404、クラスに属さない課題は 400。課題を書いてからクラスの 📌 を書く（途中で落ちても 📌 だけが付くことはない）。📌 の口（`PATCH /classroom-groups/{groupId}` の `todayAssignmentId`）と授業日の口（`PATCH /classrooms/{id}`）はそのまま使える。**同じ日（日本時間）に別の課題へ決め直したら**、前に決めた課題の授業日を決める前に戻し、応答に `restored: {classroomId, sortDate, lessonDateUndecided}` を足す。生徒がもう参加した・決めたあとに先生が授業日を変えた・参加者を数えられないときは戻さない（`restored` も無い） |
+| `POST` | `/classrooms/{id}/today-lesson` | 今日の課題にする（先生の画面は `use-today-assignment.js` から、配信の前に呼ぶ）。本文なし。1 回の呼び出しで、その課題をクラスの「今日の課題」（`todayAssignmentId`・📌）にし、授業日（`sortDate`）を**今日（日本時間）**の 0 時にして授業日が未定（`lessonDateUndecided`）を外す。もう今日の授業日（未定でない）なら `sortDate` はそのまま。応答は `{classroomId, groupId, todayAssignmentId, sortDate, lessonDateUndecided: false, previousSortDate, previousLessonDateUndecided}`（`previous*` は変える前の授業日。画面が「12/15 → 今日」を出すため）。クラスの所有者・共同管理者だけ（クラスの 📌 も書くので、📌 の口と同じ。課題だけの共同管理者や、クラスの共同管理者から外れた課題の持ち主を含め、ほかは 401）。無い・非 active・TTL 切れの課題は 404、クラスに属さない課題は 400。課題を書いてからクラスの 📌 を書く（途中で落ちても 📌 だけが付くことはない）。📌 の口（`PATCH /classroom-groups/{groupId}` の `todayAssignmentId`）と授業日の口（`PATCH /classrooms/{id}`）はそのまま使える。**同じ日（日本時間）に別の課題へ決め直したら**、前に決めた課題の授業日を決める前に戻し、応答に `restored: {classroomId, sortDate, lessonDateUndecided}` を足す。生徒がもう参加した・決めたあとに先生が授業日を変えた・参加者を数えられないときは戻さない（`restored` も無い） |
 | `DELETE` | `/classrooms/{id}` | 課題削除 (アーカイブ)。`archivedAt` を記録する。soft-delete でメンバー・提出メタ・S3 は保持され、PATCH で復元可能。生徒の遮断は status ガード（join / lookup / verify-session / 提出がすべて非 active を拒否） |
 | `GET` | `/classrooms/{id}/co-teachers` | 共同管理者一覧 (`{ownerSub, coTeacherEmails}`) |
 | `POST` | `/classrooms/{id}/co-teachers` | 共同管理者を email で招待 (`{email}`)。冪等・最大10・email 形式検証 |
@@ -512,7 +512,7 @@ erDiagram
 | 場所（関数） | 読む属性 | 何に使うか |
 |---|---|---|
 | `verifySessionToken`（GSI `sessionToken-index`） | `sessionToken`・`kicked` など | セッションの確かめ（kick なら 410） |
-| `handleListMembers`（`GET /classrooms/{id}/members`） | `lastActiveAt`・`kicked`・`movedAt` ほか | 先生のメンバー一覧（`movedAt` は無ければ `null`）。GUI の `isMemberSeated`（`packages/scratch-gui/src/lib/classroom-presence.js`）が `lastActiveAt` で「着席」を決め、`movedAt` のある行は数えない |
+| `handleListMembers`（`GET /classrooms/{id}/members`） | `lastActiveAt`・`kicked`・`movedAt` ほか | 先生のメンバー一覧（`movedAt` は無ければ `null`）。GUI の `isMemberSeated`（`packages/scratch-gui/src/lib/classroom-presence.js`）が `lastActiveAt` で「着席」を決め、`movedAt` のある行は数えない。同じファイルの `isEnteredToday` が `joinedAt`・`lastActiveAt` で「その日に入った」を決め（ストリームのカード・［授業］の今日の課題の行・［⛶ 映す］）、前の日までに移った行（`movedAt`）は数えない |
 | `handleGetGroupPresence` → `latestPresenceBySeat`（`class-assignments-lib.ts`） | `lastActiveAt`・`kicked`・`movedAt` | 先生の［いまの様子］。`movedAt` のある行を除き、席ごとに `lastActiveAt` がいちばん新しい行の課題を出す |
 | `handleLookupClassroom` | `memberId`・`lastActiveAt`（`kicked` を除く） | 参加の画面の使用中の席（8 時間使われていない席は入れない） |
 | `findClassroomWithSeatOccupied` | 行があるか・`kicked` | 退室依頼を出せるか |
@@ -864,7 +864,7 @@ erDiagram
 - **クラス単位の列挙は必ず `groupId` 起点**（トピック追従・人数の波及・前回コメント再掲・同名課題のオートナンバリング）。クラスのオーナーの `teacherSub` で引くと、共同管理者が作った課題を取りこぼす。例外は **クラスに属さない（v1 の）課題**を扱う `POST /classroom-groups/migrate` で、そこは引く手がかりが呼び出し元の `teacherSub` しか無い
 - **トピック**（`PATCH /classroom-groups/{groupId}/topics`、body `{action: add|remove|rename, name, to?}`）: クラスの `topics` 配列を管理。**rename / remove はクラス内の課題の `topic` へ一括追従**（rename は付け替え、remove は解除）。追従は `groupId` で課題を引くので、共同管理者が作った課題（`teacherSub` がクラスのオーナーと異なる）も取り残さない。課題の作成・更新で新しいトピック名を使うとクラスの一覧へ自動追加される
 - **AI 評価の日次上限**: 先生ごとに `EVAL_DAILY_LIMIT`（既定 200 呼び出し/日。35 人のクラスの全員の採点 1 回 ≈ 4 呼び出しなので、クラスが 4〜6 つの先生が採点・コメント・基準づくりを何度かやり直しても足りる）を DynamoDB のアトミックカウンタ（`Classrooms` テーブルの予約キー `eval-quota#<teacherSub>#<日付>`、TTL 2 日）で永続的に強制。インスタンス内メモリの時間窓（`EVAL_RATE_LIMIT_*`）は高速な一次ゲートとして併用
-- **課題の `topic` / `sortDate`**: `topic` はクラスのトピックへの文字列参照。`sortDate` は並び順キー（既定=作成日・自由変更可。生徒の課題の一覧にも授業日として出る）で、課題管理画面（先生の［授業］）はトピックごとに、生徒の課題の一覧と同じ並び（今日 → 授業日が今日より前の課題の新しい順 →「これからの課題」）で表示する（📌 が無いときは、生徒の一覧の帯に出るいまの課題をいちばん上に置き、「いまの課題」の札を付ける。[［授業］の並び](screens/teacher-classwork.md#課題の並び)）。`sortDate` は「並べる鍵」と「授業日」を兼ねるので、授業日を未定にするときは `sortDate` を消さずに任意の `lessonDateUndecided: true` を付ける（#3481。標準課題から作った課題の授業日を未定にするため・#3470）。属性の無い課題は授業日が決まっているものとして扱う
+- **課題の `topic` / `sortDate`**: `topic` はクラスのトピックへの文字列参照。`sortDate` は並び順キー（既定=作成日・自由変更可。生徒の課題の一覧にも授業日として出る）で、課題管理画面（先生の［授業］）はトピックごとに、生徒の課題の一覧と同じ並び（今日 → 授業日が今日より前の課題の新しい順 →「これからの課題」）で表示する（📌 が無いときは、授業日がいちばん近い課題（生徒の一覧の帯に出る課題）をいちばん上に置く。どちらのときも「今日の課題」の札を付ける。[［授業］の並び](screens/teacher-classwork.md#課題の並び)）。`sortDate` は「並べる鍵」と「授業日」を兼ねるので、授業日を未定にするときは `sortDate` を消さずに任意の `lessonDateUndecided: true` を付ける（#3481。標準課題から作った課題の授業日を未定にするため・#3470）。属性の無い課題は授業日が決まっているものとして扱う
 
 #### クラスの課題を選ぶ（設計・EPIC #2704）
 
@@ -903,7 +903,7 @@ erDiagram
   同じクラスの課題に**前回と同じ出席番号**で参加するときだけ `join` に送る（番号がちがえば送らない。共用の PC で前に使った別の生徒の印を渡さないため）。
   PC の localStorage が消えていれば新しい印になり、前の課題へ戻るときは 409 → いまの退室依頼の流れになる（いまの参加コードでの入り直しと同じ）。
 - `todayAssignmentId` の課題がアーカイブされた・別のクラスへ移った・TTL で消えたときは、読むときに無いものとして扱う（書き直さない）。
-  そのときは、いまの「いまの課題」の決め方（授業日が今日・いちばん近い）に戻る。
+  そのときは、決めていないときの決め方（授業日が今日・いちばん近い）に戻る。
 
 ##### API の追加
 

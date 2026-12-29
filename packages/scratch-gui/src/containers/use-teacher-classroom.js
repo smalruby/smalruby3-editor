@@ -19,6 +19,7 @@ import useTeacherGroups from './use-teacher-groups.js';
 import useTeacherLogin from './use-teacher-login.js';
 import useTeacherNotifications from './use-teacher-notifications.js';
 import useTeacherSubmissions from './use-teacher-submissions.js';
+import useTodayAssignment from './use-today-assignment.js';
 
 export { getCachedTeacherIdToken, setCachedTeacherIdToken };
 
@@ -209,6 +210,25 @@ const useTeacherClassroom = ({
         intl,
         setIsLoading,
         setPhase: setPhaseOfLogin,
+    });
+
+    // Deciding today's assignment and posting it: the stream, 📌 and the assignment screen (EPIC #5480).
+    const todayAssignment = useTodayAssignment({
+        idToken: auth.idToken,
+        authProvider: auth.authProvider,
+        group: groups.selectedGroup,
+        googleCourseAccess: google.googleCourseAccess,
+        askGoogleAccess: google.askGoogleAccess,
+        forgetGoogleAccess: google.forgetGoogleAccess,
+        handleTeacher401: auth.handleTeacher401,
+        patchGroup: groups.patchGroup,
+        setClassrooms: classrooms.setAssignedClassrooms,
+        setSelectedClassroom: classrooms.setSelectedClassroom,
+        loadClassrooms: classrooms.loadClassrooms,
+        clearError,
+        showError: showErrorOfLogin,
+        intl,
+        setIsLoading,
     });
 
     const assignment = useTeacherAssignment({
@@ -548,6 +568,15 @@ const useTeacherClassroom = ({
         googleCourseAccess: google.googleCourseAccess,
         isVerifyingGoogleCourseAccess: google.isVerifyingGoogleCourseAccess,
         handleVerifyGoogleCourseAccess: google.handleVerifyGoogleCourseAccess,
+        today: {
+            authProvider: auth.authProvider,
+            googleCourseAccess: google.googleCourseAccess,
+            isVerifying: google.isVerifyingGoogleCourseAccess,
+            posts: todayAssignment.posts,
+            onMakeToday: todayAssignment.handleMakeToday,
+            onPostToday: todayAssignment.handlePostToday,
+            onVerifyAccess: google.handleVerifyGoogleCourseAccess,
+        },
         googleCoursesStatus: google.googleCoursesStatus,
         googleImport: googleClassImport.googleImport,
         handleGoOnImport: googleClassImport.handleGoOnImport,
@@ -561,6 +590,7 @@ const useTeacherClassroom = ({
         handleContinueStandard,
         handleShowGoogleCourses,
         handleLoadGoogleCourses: google.handleLoadGoogleCourses,
+        handleChooseGoogleAccount: google.handleChooseGoogleAccount,
         handleShowPostAssignment: google.handleShowPostAssignment,
         handleBackToDetail: google.handleBackToDetail,
         handlePostAssignment: google.handlePostAssignment,

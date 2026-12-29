@@ -3,7 +3,12 @@ import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { canDescribeFromStarter } from '../../lib/classroom-assignment-utils.js';
-import { isAssignmentExpired, isLessonDateUndecided, localDateKey } from '../../lib/classroom-class-list-summary.js';
+import {
+    isAssignmentExpired,
+    isLessonDateUndecided,
+    lessonDateKey,
+    localDateKey,
+} from '../../lib/classroom-class-list-summary.js';
 import { assignmentStartKind, lessonForStart } from '../../lib/classroom-continue-options.js';
 import { sanitizeEntryName } from '../../lib/classroom-download-utils.js';
 import {
@@ -59,6 +64,7 @@ import TeacherCloseRow, { closeRowMessages } from './teacher-close-row.jsx';
 import TeacherLessonProgress from './teacher-lesson-progress.jsx';
 import TeacherMemberDetail from './teacher-member-detail.jsx';
 import TeacherProjectionView, { projectionMessages } from './teacher-projection-view.jsx';
+import TodayPostStatus, { MakeTodayButton, NO_TODAY, todayShape } from './teacher-today-post.jsx';
 
 // Lesson assignments (#1602): the seat colour shows the lesson progress, so
 // the legend lists presence and leave requests (+ submission when work is
@@ -157,6 +163,7 @@ const TeacherClassDetail = ({
     onVerifyGoogleCourseAccess,
     onClose,
     hasUnsavedChanges,
+    today = NO_TODAY,
 }) => {
     // Destructured with handle-prefixed names for the embedded editor
     // (react/jsx-handler-names requires handler props to look like handlers).
@@ -352,7 +359,7 @@ const TeacherClassDetail = ({
 
     // 授業日が未定の課題（標準課題から作ったもの・#3470）: 授業をする日に、ここで 1 回押して今日にする。
     // 日付は利用者の時間帯の 0 時で保存する（課題の行の ⋮ の日付の欄と同じ）。未定はサーバーでも外れる。
-    // 保存期限の切れた課題は、今日にしてもいまの課題・今日の課題に選ばれず、生徒の一覧にも出ないので、
+    // 保存期限の切れた課題は、今日にしても今日の課題に選ばれず、生徒の一覧にも出ないので、
     // ［今日にする］と日付の欄を出さない（#4194）。
     const lessonDateUndecided =
         isLessonDateUndecided(selectedClassroom) && !isAssignmentExpired(selectedClassroom, Date.now());
@@ -366,6 +373,14 @@ const TeacherClassDetail = ({
         },
         [onUpdateAssignmentMeta, selectedClassroom.classroomId],
     );
+    // 今日の課題にする（EPIC #5480 の A14）: ストリーム・📌 と同じ処理。もう今日の課題で授業日も今日なら出さない。
+    const isPinnedToday = !!group && group.todayAssignmentId === selectedClassroom.classroomId;
+    const canMakeToday =
+        !!today.onMakeToday &&
+        !!group &&
+        !isAssignmentExpired(selectedClassroom, Date.now()) &&
+        !(isPinnedToday && lessonDateKey(selectedClassroom) === localDateKey(Date.now()));
+    const showTodayPost = isPinnedToday && !!today.posts[selectedClassroom.classroomId];
     const handleLessonDateToday = useCallback(() => saveLessonDate(localDateKey(Date.now())), [saveLessonDate]);
     const handleLessonDatePick = useCallback((e) => saveLessonDate(e.target.value), [saveLessonDate]);
 
@@ -425,7 +440,7 @@ const TeacherClassDetail = ({
     );
     const handleCloseProjection = useCallback(() => {
         if (projection === 'stream' && onBackToBoard) {
-            // Opened from the stream's「いまの課題」card: back to the stream.
+            // Opened from the stream's「今日の課題」card: back to the stream.
             setProjection(null);
             onBackToBoard();
             return;
@@ -490,6 +505,19 @@ const TeacherClassDetail = ({
     // assignment name (editable in the description tab) and the retention
     // line fold away, the join code becomes one small line.
     const compactHeader = activeTab === 'progress' && showProgressTab;
+
+    // 授業日が未定の行があれば、その右に並べる（1 行にして、座席の場所を狭くしない）。
+    const makeTodayButton =
+        canMakeToday && !compactHeader ? (
+            <MakeTodayButton
+                classroom={selectedClassroom}
+                dataTestId="classroom-detail-make-today"
+                disabled={isLoading}
+                group={group}
+                today={today}
+                variant="secondary"
+            />
+        ) : null;
 
     const handleDownloadProgressCsv = useCallback(() => {
         if (!lessonCtx || !progressData) return;
@@ -819,7 +847,19 @@ const TeacherClassDetail = ({
                                     onChange={handleLessonDatePick}
                                 />
                             </label>
+                            {makeTodayButton}
                         </div>
+                    ) : null}
+                    {makeTodayButton && !(lessonDateUndecided && onUpdateAssignmentMeta) ? (
+                        <div className={styles.detailLessonDate}>{makeTodayButton}</div>
+                    ) : null}
+                    {showTodayPost ? (
+                        <TodayPostStatus
+                            classroom={selectedClassroom}
+                            disabled={isLoading}
+                            group={group}
+                            today={today}
+                        />
                     ) : null}
                     {/* 保存期限（#1303 D1・R4）: ふだんは灰色の小さな 1 行。
                                 残り 7 日以内のときだけ赤い警告と「全作品ダウンロード」を
@@ -1558,6 +1598,7 @@ TeacherClassDetail.propTypes = {
     onOpenShareSuggestion: PropTypes.func,
     assignmentEditor: PropTypes.object,
     group: PropTypes.object,
+    today: todayShape,
     googleCourseAccess: PropTypes.shape({
         groupId: PropTypes.string,
         status: PropTypes.string,

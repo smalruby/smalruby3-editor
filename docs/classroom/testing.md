@@ -40,7 +40,9 @@ const google = await installGoogleClassroomMock(context, { credential: DEV_TOKEN
 - 作ったものは `google.cleanup()` で片づける。
 - 課題の配信（`courseWork`）もモックが答える（形は本物から採った）。配信だけができない場面は `nopost`（許可が足りない）・`notteacher`（そのクラスの先生でない）・`lostpost`（課題はできたのに返事だけ失われる）。
   配信した課題は、サーバーのプログラムが動いているあいだだけ覚える。まだ形を採っていない呼び出し（トピックを作る など）は 501 になる。
-- まとめて取り込み、標準課題を割り当てる流れ（途中で切れたときのやり直しを含む）は `verify-classroom-prepare.mjs` で確かめる（`ONLY=lost`・`ONLY=odd,plain` のように場面を絞れる）。English・「にほんご」の画面は `ONLY=lang`、取り込みから続きまでの通しは `ONLY=through`、クラスの無いアカウントからつなぎ直して続けるのは `ONLY=empty`（`google.prompts()` で、アカウントを選ぶ窓を求めたかを見る）。
+- まとめて取り込み、標準課題を割り当てる流れ（途中で切れたときのやり直しを含む）は `verify-classroom-prepare.mjs` で確かめる（`ONLY=lost`・`ONLY=odd,plain` のように場面を絞れる）。English・「にほんご」の画面は `ONLY=lang`、取り込みから続きまでの通しは `ONLY=through`、クラスの無いアカウントからつなぎ直して続けるのは `ONLY=empty`、クラスを選ぶ画面でアカウントを選び直すのは `ONLY=choose-account`、「なにもしない」のクラスと席の断りは `ONLY=assign-nothing`（`google.prompts()` で、アカウントを選ぶ窓を求めたかを見る）。
+- 授業の開始の通し（はじめての週 → 続きの週 → 次の時間 → 単元の最後）は、下の「授業の開始の通し」。
+- 今日の課題を決めて配信する流れ（失敗・返事が届かない・2 つのタブ・共同の先生・ログアウト・続きの週を含む）は `verify-classroom-today.mjs` で確かめる（`ONLY=ok,cut` のように場面を絞れる）。
 - dev server で流すときは、`GOOGLE_CLIENT_ID` に何かの値が要る（モックなので `mock` でよい）。API の宛先は stg にする。
 - 動いているかは `verify-classroom-google-mock.mjs` で確かめる（1 分ほど・読むだけ）。
 
@@ -70,6 +72,25 @@ BASE=https://preview.smalruby.app/<slug>/ node verify-classroom-student-flow-e2e
 - docs のスクリーンショット（0301〜0346 と、クラスの課題を選ぶ 0367〜0372 の生徒の画面）は API をスタブするスクリプトで撮る: `DOCS_SHOTS=1 node verify-classroom-viewport.mjs`（番号選び・参加完了・課題パネル・おかえりなさい・課題の一覧）と `DOCS_SHOTS=1 node verify-classroom-menu-submit.mjs`（メニューバー・提出確認・提出できました・提出サムネイルの事前設定）。`BASE` にはプレビューの URL も使える。
 
 別の Chromebook で始める流れ（席を待つ・先生が席を用意する）だけなら、`verify-classroom-seat-takeover.mjs` が受け入れ基準の番号つきで 2 分ほどで確かめます。
+
+#### 授業の開始の通し（stg・人間のログインは要らない）
+
+[授業を始めるストーリー](stories/lesson-start.md)の受け入れ基準を、先生 1・生徒 3 の本物の画面で、週をまたいで確かめるのが `tools/playwright-verify/verify-classroom-lesson-start.mjs` です。基準の番号（A1〜）つきで PASS / FAIL を出します。
+
+```bash
+cd tools/playwright-verify
+BASE=https://preview.smalruby.app/<slug>/ node verify-classroom-lesson-start.mjs   # ONLY=weeks のように場面を絞れる
+```
+
+| 場面 | 見るもの |
+|---|---|
+| `weeks` | 提案 → 1 回で配信 → 映す → 生徒が入る（先に入った 1 人が進められる・まだの番号が分かる）→ 7 日後（何もしない）→ 次の時間 → 前の課題のアドレスから入る → 単元の最後 |
+| `unposted` | 配信できないまま授業が始まっても、生徒は入って進められる。同じ番号が 2 回入っても 1 人に数える |
+| `failures` | 配信の失敗（`nopost`・`notteacher`・`expired`・通信が切れる・`lostpost`）を続けて。どれも、すぐ下のボタンで直せる |
+
+- 週の移りかわりは、課題の授業日を前の日にして作る。そのため、生徒の「参加した日」は今日のままで、続きの週の生徒の画面の札は「新しい課題」になる（本当の翌週は「前回のつづき」）。続きの週の人数を 0 から数えることは、ブラウザの時計を進める `verify-classroom-today.mjs` の `weekcount` が見る。
+- 1 つずつの細かい場面（2 つのタブ・共同の先生・ログアウト・つないでいないクラスなど）は `verify-classroom-today.mjs`。共通の準備と片づけは `classroom-lesson-kit.mjs`。
+- 作ったクラスと課題は、最後に片づける。
 
 #### 提出・保存期限・期限切れを AI の回で確かめる（stg・devcontainer の中）
 

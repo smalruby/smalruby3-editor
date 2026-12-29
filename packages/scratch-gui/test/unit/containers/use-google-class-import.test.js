@@ -6,6 +6,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { useState } from 'react';
 import useGoogleClassImport from '../../../src/containers/use-google-class-import.js';
+import { loadStandardNotes } from '../../../src/lib/classroom-standard-note-storage.js';
 import { installWebLocks, removeWebLocks } from '../../helpers/web-locks.js';
 
 const mockServer = { groups: [], fail: null, creates: 0, tokens: [], gate: null, replyGate: null };
@@ -84,6 +85,7 @@ const done = (result) => result.current.googleImport.items.map((i) => !!i.group)
 
 describe('useGoogleClassImport', () => {
     beforeEach(() => {
+        window.localStorage.clear();
         Object.assign(mockServer, { groups: [], fail: null, creates: 0, tokens: [], gate: null, replyGate: null });
         jest.useFakeTimers({ now: new Date(2027, 3, 5) });
     });
@@ -269,6 +271,47 @@ describe('useGoogleClassImport', () => {
         });
         expect(courseIds()).toEqual(['a', 'b', 'c']);
         expect(props.onImported).not.toHaveBeenCalled();
+    });
+
+    describe('why the seats were changed is kept for the classes assigned later (#5437)', () => {
+        // The students of the 2nd one could not be counted.
+        const NOTES = { g2: { seats: 'unknown' } };
+
+        test('when the teacher is on another screen at the end, so that the assigning does not open', async () => {
+            const { result, rerender, props } = renderImport();
+            let open;
+            mockServer.gate = new Promise((resolve) => (open = resolve));
+            let running;
+            act(() => {
+                running = result.current.handleImportCourses(courses);
+            });
+            rerender({ ...props, phase: 'teacher-notifications' });
+            await act(async () => {
+                open();
+                await running;
+            });
+            expect(props.onImported).not.toHaveBeenCalled();
+            expect(loadStandardNotes('tok')).toEqual(NOTES);
+        });
+
+        test('when it stopped after the class was made, and the teacher leaves', async () => {
+            const { result } = renderImport();
+            failOnce('create', 3, 'before');
+            await act(() => result.current.handleImportCourses(courses));
+            expect(loadStandardNotes('tok')).toEqual(NOTES);
+        });
+
+        test.each(['handleLeaveImport', 'handleGoOnImport'])(
+            'when the answer of the class was lost, and it is found by %s',
+            async (handler) => {
+                const { result } = renderImport();
+                failOnce('create', 2, 'reply');
+                await act(() => result.current.handleImportCourses(courses));
+                expect(loadStandardNotes('tok')).toEqual({});
+                await act(() => result.current[handler]());
+                expect(loadStandardNotes('tok')).toEqual(NOTES);
+            },
+        );
     });
 
     test('stops when the teacher logs out, and leaves the list of the next teacher alone', async () => {

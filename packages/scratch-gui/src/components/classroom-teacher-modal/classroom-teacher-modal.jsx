@@ -100,6 +100,7 @@ const ClassroomTeacherModal = ({
         googleCourses,
         googleCourseAccess,
         isVerifyingGoogleCourseAccess,
+        today,
         onVerifyGoogleCourseAccess,
         googleCoursesStatus,
         idToken,
@@ -129,6 +130,7 @@ const ClassroomTeacherModal = ({
         onPostAssignment,
         onShowGoogleCourses,
         onLoadGoogleCourses,
+        onChooseGoogleAccount,
         onGoOnImport,
         onImportCourses,
         onLeaveImport,
@@ -618,6 +620,7 @@ const ClassroomTeacherModal = ({
                         hasUnsavedChanges={Boolean(assignmentHasUnsavedChanges)}
                         isLoading={isLoading}
                         isVerifyingGoogleCourseAccess={isVerifyingGoogleCourseAccess}
+                        today={today}
                         kickRequestsBySeat={kickRequestsBySeat}
                         lessonProgress={lessonProgress}
                         members={members}
@@ -669,6 +672,7 @@ const ClassroomTeacherModal = ({
                     onGoOnImport={onGoOnImport}
                     onImportCourses={onImportCourses}
                     onLeaveImport={onLeaveImport}
+                    onChooseGoogleAccount={onChooseGoogleAccount}
                     onLoadGoogleCourses={onLoadGoogleCourses}
                     onRetryImport={onRetryImport}
                 />
@@ -758,6 +762,7 @@ const ClassroomTeacherModal = ({
                         onUpdateAssignmentMeta={onUpdateAssignmentMeta}
                         onUpdateGroup={onUpdateGroup}
                         onUpdateGroupTopics={onUpdateGroupTopics}
+                        today={today}
                         rowMemory={boardRowMemory}
                         screenMemory={screenMemory}
                     />

@@ -82,7 +82,7 @@ const useTeacherGroups = ({
     // The login and the token whose class list request has settled (success or failure). The token: when it has
     // expired, the list is read again with the renewed one. The login: the teacher may come back with the same token.
     // An empty `groups` is ambiguous — "not loaded yet" vs "no classes" — and
-    // the menu bar's「いまの課題を開く」waits on the former only (#1199).
+    // the menu bar's「前に開いた課題を開く」waits on the former only (#1199).
     // One string, not an object: the same mark must not draw the screen again.
     const loginAndToken = `${login} ${idToken}`;
     const [groupsLoadedFor, setGroupsLoadedFor] = useState(null);
@@ -97,6 +97,16 @@ const useTeacherGroups = ({
         changesRef.current += 1;
         setGroups(next);
     }, []);
+
+    /** Show what the server answered about one class (today's assignment), in the list and the opened class. */
+    const patchGroup = useCallback(
+        (groupId, changes) => {
+            const patch = (group) => (group && group.groupId === groupId ? { ...group, ...changes } : group);
+            changeGroups((prev) => prev.map(patch));
+            setSelectedGroup(patch);
+        },
+        [changeGroups],
+    );
 
     /** Read the class list. The answer to a teacher who is not logged in any more is dropped: resolves to []. */
     const loadGroups = useCallback(async () => {
@@ -537,6 +547,7 @@ const useTeacherGroups = ({
         loadGroups,
         resetGroups,
         setGroups: changeGroups,
+        patchGroup,
         selectedGroup,
         handleSelectGroup,
         handleShowClassList,

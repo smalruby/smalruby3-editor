@@ -919,7 +919,8 @@ describe('TeacherClassDetail — lesson progress (#1602)', () => {
             },
         ],
     };
-    const members = [{ memberId: 'seat-01', displayName: 'あ', lastActiveAt: recent }];
+    // Now, not a minute ago: right after midnight (Japan) a minute ago is yesterday, and the seat would be empty.
+    const members = [{ memberId: 'seat-01', displayName: 'あ', lastActiveAt: new Date().toISOString() }];
 
     test('the［⛶ 映す］screen of a lesson before its progress arrives: lesson legend, seats loading (FYI3)', () => {
         renderDetail({ members, assignmentEditor: { savedLesson: lessonProgress.lesson, editorPages: [] } });
@@ -951,6 +952,30 @@ describe('TeacherClassDetail — lesson progress (#1602)', () => {
         expect(seat(2).dataset.seatColor).toBe('empty');
         expect(document.querySelector('[data-testid="classroom-projection-cleared"]').textContent).toBe('Cleared 0');
         expect(document.querySelector('[data-testid="classroom-projection-legend-cleared"]')).toBeInTheDocument();
+    });
+
+    test('the［⛶ 映す］screen of a lesson in a following week: the seat waits, the cleared stay counted (#5489)', () => {
+        const lastWeek = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+        const cleared = {
+            ...lessonProgress,
+            progress: [
+                {
+                    ...lessonProgress.progress[0],
+                    challenges: Object.fromEntries(
+                        lesson.challengeIds.map((id) => [id, { completedAt: lastWeek, before: false }]),
+                    ),
+                },
+            ],
+        };
+        renderDetail({
+            lessonProgress: cleared,
+            members: [{ ...members[0], joinedAt: lastWeek, lastActiveAt: lastWeek }],
+        });
+        fireEvent.click(document.querySelector('[data-testid="classroom-detail-project"]'));
+        const q = (id) => document.querySelector(`[data-testid="${id}"]`);
+        expect(q('classroom-projection-seat-1').dataset.seatColor).toBe('empty');
+        expect(q('classroom-projection-joined').textContent).toMatch(/^Joined 0/);
+        expect(q('classroom-projection-cleared').textContent).toBe('Cleared 1');
     });
 
     test('colours the seats by progress and shows the count, ★ left and「!」', () => {
@@ -1119,6 +1144,28 @@ describe('TeacherClassDetail — ［⛶ 映す］ (#1961)', () => {
         expect(screen.textContent).not.toContain('えおか');
     });
 
+    test('in a following week the seats fill from 0: only those who entered today (#5489)', () => {
+        const lastWeek = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+        const old = {
+            joinedAt: lastWeek,
+            lastActiveAt: lastWeek,
+            hasSubmission: true,
+            submissionStatus: 'submitted',
+        };
+        const members = [
+            { ...old, memberId: 'seat-01' },
+            { ...old, memberId: 'seat-02', lastActiveAt: seatedAt },
+        ];
+        renderDetail({ members });
+        fireEvent.click(byTestId('classroom-detail-project'));
+        expect(byTestId('classroom-projection-joined').textContent).toBe('Joined 1 / 3');
+        expect(byTestId('classroom-projection-seat-1').dataset.seatColor).toBe('empty');
+        expect(byTestId('classroom-projection-seat-2').dataset.seatColor).toBe('submitted');
+        // The submitted works are of the whole unit, and so is the members tab.
+        expect(byTestId('classroom-projection-submitted').textContent).toBe('Submitted 2');
+        expect(byTestId('classroom-members-count').textContent).toBe('2 / 3');
+    });
+
     test('Esc closes the projector screen only, and the focus goes back to［⛶ 映す］(#3484)', () => {
         renderDetailInTeacher();
         act(() => byTestId('classroom-detail-project').focus());
@@ -1250,5 +1297,62 @@ describe('TeacherClassDetail — a lesson date left undecided (#3470)', () => {
     test('nothing is shown when the lesson date is decided', () => {
         renderDetail({ onUpdateAssignmentMeta: jest.fn() });
         expect(document.querySelector('[data-testid="classroom-detail-lesson-date-undecided"]')).toBeNull();
+    });
+});
+
+describe("TeacherClassDetail — making it today's assignment (#5488)", () => {
+    const byTestId = (id) => document.querySelector(`[data-testid="${id}"]`);
+    const today = (over = {}) => ({
+        authProvider: 'google',
+        posts: {},
+        onMakeToday: jest.fn(),
+        onPostToday: jest.fn(),
+        ...over,
+    });
+    const group = (over = {}) => ({
+        groupId: 'g1',
+        googleClassroomCourseId: 'course',
+        googleClassroomLinkedByMe: true,
+        ...over,
+    });
+
+    test('one press, without asking; ［Set to today］ stays beside it for the lesson date only', () => {
+        const props = today();
+        const selectedClassroom = classroom({ lessonDateUndecided: true });
+        renderDetail({ selectedClassroom, group: group(), today: props, onUpdateAssignmentMeta: jest.fn() });
+        expect(byTestId('classroom-detail-lesson-date-today')).toBeInTheDocument();
+        expect(byTestId('classroom-detail-make-today')).toHaveTextContent('post it');
+        fireEvent.click(byTestId('classroom-detail-make-today'));
+        expect(props.onMakeToday).toHaveBeenCalledWith(selectedClassroom);
+    });
+
+    test("gone while it is today's; last week's one can be decided again", () => {
+        const pinned = group({ todayAssignmentId: 'c1' });
+        const now = classroom({ sortDate: new Date().toISOString() });
+        const { unmount } = renderDetail({ selectedClassroom: now, group: pinned, today: today() });
+        expect(byTestId('classroom-detail-make-today')).toBeNull();
+        unmount();
+        const old = classroom({ sortDate: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString() });
+        renderDetail({ selectedClassroom: old, group: pinned, today: today() });
+        expect(byTestId('classroom-detail-make-today')).toBeInTheDocument();
+    });
+
+    test('an expired one cannot be decided', () => {
+        renderDetail({
+            selectedClassroom: classroom({ expiresAt: '2026-01-01T00:00:00Z' }),
+            group: group(),
+            today: today(),
+        });
+        expect(byTestId('classroom-detail-make-today')).toBeNull();
+    });
+
+    test("a failed post is shown here too, only while it is today's", () => {
+        const props = today({ posts: { c1: { status: 'failed', message: '' } } });
+        const { unmount } = renderDetail({ group: group({ todayAssignmentId: 'c1' }), today: props });
+        fireEvent.click(byTestId('classroom-today-post-submit'));
+        expect(props.onPostToday).toHaveBeenCalled();
+        unmount();
+        renderDetail({ group: group({ todayAssignmentId: 'c2' }), today: props });
+        expect(byTestId('classroom-today-post')).toBeNull();
     });
 });

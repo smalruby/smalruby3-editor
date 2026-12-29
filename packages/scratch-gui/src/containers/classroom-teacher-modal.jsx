@@ -234,7 +234,7 @@ const ClassroomTeacherModal = ({ visible = true }) => {
         if (teacherIdToken) dispatch(setTeacherUnreadCount(unreadCount));
     }, [dispatch, teacherIdToken, unreadCount]);
 
-    // Remember the assignment being worked on for "いまの課題を開く".
+    // Remember the assignment being worked on for "前に開いた課題を開く".
     const selectedClassroomId = teacher.selectedClassroom && teacher.selectedClassroom.classroomId;
     const selectedClassroomGroupId =
         (teacher.selectedClassroom && teacher.selectedClassroom.groupId) ||
@@ -485,6 +485,7 @@ const ClassroomTeacherModal = ({ visible = true }) => {
         googleCourseAccess: teacher.googleCourseAccess,
         isVerifyingGoogleCourseAccess: teacher.isVerifyingGoogleCourseAccess,
         onVerifyGoogleCourseAccess: teacher.handleVerifyGoogleCourseAccess,
+        today: teacher.today,
         googleCoursesStatus: teacher.googleCoursesStatus,
         googleImport: teacher.googleImport,
         googleSignInRef: teacher.googleSignInRef,
@@ -512,6 +513,7 @@ const ClassroomTeacherModal = ({ visible = true }) => {
         onPostAssignment: teacher.handlePostAssignment,
         onShowGoogleCourses: teacher.handleShowGoogleCourses,
         onLoadGoogleCourses: teacher.handleLoadGoogleCourses,
+        onChooseGoogleAccount: teacher.handleChooseGoogleAccount,
         onGoOnImport: teacher.handleGoOnImport,
         onImportCourses: teacher.handleImportCourses,
         onLeaveImport: teacher.handleLeaveImport,

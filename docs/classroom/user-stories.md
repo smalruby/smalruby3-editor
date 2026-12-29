@@ -100,7 +100,7 @@ sequenceDiagram
     API-->>UI: 返却完了
 ```
 
-**座席グリッド表示**（生徒の出席番号選択・いまの課題の状況のパネルと同じ意味。詳しくは [座席の色](screens/common.md#座席の色)）:
+**座席グリッド表示**（生徒の出席番号選択・課題の状況のパネルと同じ意味。詳しくは [座席の色](screens/common.md#座席の色)）:
 - 空席 → 白地に青い点線の枠
 - 参加済み（未提出）→ 淡い青
 - 提出済み → 緑（✓）
@@ -109,6 +109,9 @@ sequenceDiagram
 ### 4. Google Classroom に課題を配信する
 
 Google Classroom にリンクしたクラスでは、Smalruby の課題リンクを Google Classroom に投稿できます。
+
+ふだんは、クラスのストリームで［今日の課題にして配信する］を 1 回押すだけです（今日の課題・授業日・配信をまとめて行う。
+[ストリームの画面](screens/teacher-class-stream.md#決めると起きること)）。題と説明を書きかえて配信したいときは、課題の画面から次のようにします。
 
 ```mermaid
 sequenceDiagram

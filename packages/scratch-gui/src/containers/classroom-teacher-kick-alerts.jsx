@@ -111,7 +111,7 @@ const ClassroomTeacherKickAlerts = () => {
         dispatch(openTeacherKickList());
     }, [dispatch]);
 
-    // Reuse the teacher menu's "いまの課題を開く" jump (#1199) for the request's assignment.
+    // Reuse the teacher menu's "前に開いた課題を開く" jump (#1199) for the request's assignment.
     const handleOpenAssignment = useCallback(
         (request) => {
             handleLater();

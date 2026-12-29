@@ -1336,7 +1336,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
     startSubmitRef.current = submit.handleStartSubmit;
 
     // クラスのストリーム（#3810）: どの課題の参加コードで入っても、いちばん上に今日の課題。
-    // 同じ日の課題が 2 つ以上あるときは、先生の「いまの課題」と同じく標準課題の第何時で決める（#3920）。
+    // 同じ日の課題が 2 つ以上あるときは、先生の「今日の課題」と同じく標準課題の第何時で決める（#3920）。
     // 第何時は目録（index.json）で引く。標準課題の課題が無ければ読まない。読めないあいだは名前順。
     const classAssignmentItems =
         (classAssignments && Array.isArray(classAssignments.assignments) && classAssignments.assignments) || [];
