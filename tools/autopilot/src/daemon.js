@@ -926,7 +926,7 @@ async function resolveProjectInfo(cfg) {
 
 /**
  * 人間の pause を残すファイル（#2384）。monitor-answers.json と同じ置き場（`AUTOPILOT_STATE_DIR`、
- * 既定 `~/.config/autopilot/`）。ポートごとに分け、同じ人の別の daemon の pause を巻き込まない。
+ * 既定 `tmp/autopilot-state/`）。ポートごとに分け、同じ人の別の daemon の pause を巻き込まない。
  * @param {object} cfg port を見る
  * @returns {string}
  */
@@ -4505,6 +4505,11 @@ async function main(opts = {}) {
         cfg.snapshotDir = null;
         cfg.promptDir = undefined;
     }
+    // 状態を読む前に、前の置き場（コンテナの作り直しで消える）の記録を写す
+    try {
+        const moved = currentStatusJob.migrateStateDir({ env: process.env });
+        if (moved.length) log(`state: ${moved.length} 件の記録を ${currentStatusJob.stateDir()} に写した`);
+    } catch (e) { log(`state: 前の置き場から写せなかった: ${e.message}`); }
     const state = {
         // booting は最初の Project 情報の取得が終わるまで true（その間の /tick 等を断る・#1510）
         paused: false, pausedBy: null, pausedAt: null, authError: null, booting: true, bootWait: null,

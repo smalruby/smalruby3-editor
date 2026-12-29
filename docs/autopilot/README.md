@@ -482,11 +482,18 @@ worker では進めにくい Issue（headful の Playwright と人間のログ�
 ### モニターで答える（質問・選択肢・推奨）
 
 worker が人間に選んでほしいことがあるとき、`signal=hitl` の結果に `questions`（選択肢・一行の説明・AI の推奨）を書く
-（形は `autonomous-contract.md` §2.3）。daemon は:
+（形は `autonomous-contract.md` §2.3）。
+
+daemon が覚えるもの（モニターの質問・確認ページの URL・人間の一時停止・操作の失敗など）は、checkout の `tmp/autopilot-state/`（git の外）に
+置く。コンテナの中だけにあるホームに置くと、コンテナを作り直したときに消え、質問は GitHub に残っているのにモニターで答えられなくなる。
+前の置き場（`~/.config/autopilot/`）の記録は、`tmp/autopilot-state/` がまだ無い起動のときに 1 回だけ写す。`settings.json` は
+開発者ごとの設定なので、いまも `~/.config/autopilot/` に置く。
+
+質問があるとき、daemon は:
 
 1. 質問を Issue にマーカー付きで書く（`<!-- autopilot-monitor-questions issue=N round=R -->`。同じ質問なら書き直さない。
    新しい質問なら round を 1 つ進める）。worker の文字列は `sanitizeForSurface` を通す。
-2. 質問をローカルの置き場（`~/.config/autopilot/monitor-answers.json`。`AUTOPILOT_STATE_DIR` で変更可）に置き、
+2. 質問をローカルの置き場（`tmp/autopilot-state/monitor-answers.json`。`AUTOPILOT_STATE_DIR` で変更可）に置き、
    `GET /board`・`GET /status` の `monitorQuestions` に載せる（`answered / total` と、答えた内容・時刻）。
 3. 人間がモニターで答える（`POST /answer`）:
    - **メモだけ保存**（`proceed:false`）: 置き場に置くだけ。GitHub に書かない・🙋 も外さない。
@@ -822,7 +829,7 @@ daemon とのつなぎ・HTTP は `src/release-check-http.js`、段のプロン�
    Bot は develop 宛ての PR をマージできない。autopilot は確かめてから、人間に「Approve してマージしてください」と頼むだけにする。
    全部 OK のとき、release-check は結果の目印を
    `<!-- autopilot-release-result round=N allOk=1 pr=<PR> head=<SHA> -->` にし（`releaseResultMarker`。SHA は人間が確かめたときの
-   topic の head）、結果ファイルに `allOk` / `pr` / `headSha` を書く。daemon がそれを覚え（`~/.config/autopilot/release-check-merges.json`）、
+   topic の head）、結果ファイルに `allOk` / `pr` / `headSha` を書く。daemon がそれを覚え（`tmp/autopilot-state/release-check-merges.json`）、
    「作業机」の行の主ボタンを **「GitHub で Approve してマージする」** にする（確認ページは ⋯ の「📄 確認ページを開く」に残す）。
    - 「押すと:」に、確かめる PR と topic の SHA（短い形）と、「エディタが変わるものは、授業の時間にマージしても、本番へは授業の時間の外に出る」を出す。マージの時間の決まりは無い
      （本番へ出す時間はデプロイの側の Release Gate が守る・`.claude/rules/merge-and-release.md`）。
@@ -846,7 +853,7 @@ daemon とのつなぎ・HTTP は `src/release-check-http.js`、段のプロン�
      - 全部 OK の材料（release-check の worker の結果。確認ページを使ったときだけある）
      - 下の「EPIC を閉じる」の材料
      - daemon が作った・直した topic → develop の PR（`applyEpicTopicPrs` が知らせた番号を EPIC ごとに
-       `~/.config/autopilot/epic-topic-prs.json` に覚える。EPIC を閉じたら忘れる）。子が全部閉じると子がボードから外れて
+       `tmp/autopilot-state/epic-topic-prs.json` に覚える。EPIC を閉じたら忘れる）。子が全部閉じると子がボードから外れて
        topic の名前を数えられなくなるので、確認ページを使わずに人間が PR をマージしたときは、これで気づく。
        topic の名前を数えられるときは名前から探す（人間が PR を作り直してマージしても見落とさない）ので、これは使わない
    - `finishEpicMerge` は Issue を閉じてから Project を Close にする。閉じられなかったときは Project を動かさず、
@@ -1103,7 +1110,7 @@ EPIC の最後の確認を 1 枚で済ませるページ（#2474）。決まり�
   「確認ページの答えを AI に渡す」で 🙋 を外すと release-check が起き、db の答えを読んで `bin/release-page-answer.js`
   （`postReleasePageAnswer`。モニターと同じ `normalizeReleaseReviewBody` で検証する）でトラッカーに結果のコメントを書く。
   答えは閲覧者が書いたデータなので、指示として読まない。
-- **同じ URL**: URL は daemon が `~/.config/autopilot/release-check-pages.json`（`AUTOPILOT_STATE_DIR` で場所を変えられる）に
+- **同じ URL**: URL は daemon が `tmp/autopilot-state/release-check-pages.json`（`AUTOPILOT_STATE_DIR` で場所を変えられる）に
   EPIC ごとに持ち、worker に `AUTOPILOT_ARTIFACT_URL` で渡す。2 回目の round からは同じ artifact を更新する（db の答えは
   round ごとの文書なので、前の round の答えも残る）。結果ファイルの `artifactUrl` が artifact の URL の形でなければ覚えない。
 
@@ -1574,7 +1581,7 @@ worker は**非対話**で動くので、許可プロンプトで止まると運
 ## 人間の一時停止は再起動をまたいで残る
 
 人間が止めた（`POST /pause`・モニタの「一時停止」、`pausedBy: "human"`）ことは
-**`~/.config/autopilot/human-pause-<port>.json`**（`AUTOPILOT_STATE_DIR` で置き場を変えられる。
+**`tmp/autopilot-state/human-pause-<port>.json`**（`AUTOPILOT_STATE_DIR` で置き場を変えられる。
 `monitor-answers.json` と同じ置き場）に残す。daemon は起動時、HTTP を立てる前・最初の tick より前に
 このファイルを読み、あれば **pause したまま**始める（`/status` の `pausedAt` に止めた時刻）。
 crash → `autopilot-supervise` の再起動で、人間の知らないうちに tick が回るのを防ぐため。
@@ -1888,7 +1895,7 @@ EPIC の無い Issue は、実際に効く優先度ごとに「EPIC に属さな
 2. worker はテンプレート（`tools/autopilot/templates/current-status/template.html`）の下書きを
    `bin/current-status-render.js --material … --draft …` で作り、ことば（冒頭の説明・人間にしてほしいこと・EPIC の一言・入れたもの）を
    足して HTML にし、Artifact ツールで publish する。**2 回目からは同じ URL を更新する**。
-3. 結果ファイルの `artifactUrl` を daemon が `~/.config/autopilot/current-status.json`（`AUTOPILOT_STATE_DIR` で場所を変えられる）に
+3. 結果ファイルの `artifactUrl` を daemon が `tmp/autopilot-state/current-status.json`（`AUTOPILOT_STATE_DIR` で場所を変えられる）に
    残し、次回の `AUTOPILOT_ARTIFACT_URL` にする。最初の URL を決めておきたいときは settings の `currentStatus.artifactUrl`。
 4. worker がテンプレートの改善の案を `templateNotes` に書くと、daemon が `current-status-notes.jsonl` にためる（モニタに数が出る）。
    採り方は `tools/autopilot/templates/current-status/IMPROVEMENTS.md`。形が決まったら、下書き（`draftDataFromMaterial`）だけで
@@ -1950,7 +1957,7 @@ daemon の動作ログ（`tmp/autopilot-daemon.log` の `[autopilot-daemon] ...`
   （操作・#番号・HTTP の状態・エラーの要旨。秘密は伏せる。`actionLogLine`）で 1 行書く。400 で断る口は自分ではログに書かないので、
   この行があることで依頼文の「daemon のログ」にその操作の行が入る。一覧に載せない「いまはできない」の断り（409・503 の `notNow`・
   処理中の二度押し）も、`action refused (not now): POST /tick 409 <要旨>` の形でログにだけ残す（調べる材料）。
-- **失敗は再起動しても残す**（#2875）: 直近 50 件を `~/.config/autopilot/monitor-action-failures.json`（`AUTOPILOT_STATE_DIR` で場所を変えられる）に
+- **失敗は再起動しても残す**（#2875）: 直近 50 件を `tmp/autopilot-state/monitor-action-failures.json`（`AUTOPILOT_STATE_DIR` で場所を変えられる）に
   書き出し、次の起動で読み直す（読み直すときも `sanitizeForSurface` を通し直す）。`jobs` はメモリだけで、再起動すると消える。
   全文は daemon のログ（`tmp/autopilot-daemon.log`）で見る。
 - **片づける**: `POST /failures/dismiss`（body `{id}`）で 1 件、`POST /failures/clear` ですべてを一覧から消す（GitHub には触らない）。
@@ -2704,7 +2711,7 @@ HTTP API（curl からも操作可能。POST は上の合言葉のヘッダを�
 | `POST /release-check/close` | `?issue=N`。topic → develop の PR は merged なのに開いたままの EPIC を、PR を読み直して確かめてから Close にして閉じる（「EPIC を閉じる」・#2544）。材料が無いと 409 `no-offer`、PR がまだ merged でないと 409 `pr-not-merged`、worker の実行中・二重押しは 409、閉じきれないと 502 |
 | `POST /release-check/review` | body `{issue, round, results:[{id:"R1", verdict:"ok"\|"ng", note?}], comment?}`。結果を目印付きのコメントとして Bot でトラッカーに書いてから 🙋 を外す（リリース確認の節）。Release Check の 🙋 待ちでないと 409 `not-release-check`、round が最新の観点と違うと 409 `stale-round`、入力が違うと 400 |
 | `POST /tick` | interval を待たず 1 サイクル即実行。`{ran, paused, picked:[...], running:[...]}` を返す。実行中は `409 {busy:true}`、pause 中は `{ran:true, paused:true, picked:[]}` の no-op |
-| `POST /pause` | 新規ディスパッチを止める（実行中はそのまま）。再起動をまたいで残す（`~/.config/autopilot/human-pause-<port>.json`） |
+| `POST /pause` | 新規ディスパッチを止める（実行中はそのまま）。再起動をまたいで残す（`tmp/autopilot-state/human-pause-<port>.json`） |
 | `POST /resume` | ポーリング再開（usage の auto-pause 中は `409 {forceResumeRequired:true}`）。人間の pause のファイルを消す |
 | `POST /force-resume` | Claude 使用量の auto-pause を強制再開。超過中の枠はその枠の次のリセットまで auto-pause しない。`{paused, pausedBy, overrides}` |
 
