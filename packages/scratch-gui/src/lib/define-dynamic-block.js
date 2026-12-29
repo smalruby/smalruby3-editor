@@ -84,6 +84,23 @@ const parseBlockText = function (text) {
 };
 
 /**
+ * The text of the block to show. The name of the block (`String`), which is before the first argument, is the one
+ * of the palette in the language now. The text in the mutation has the name in English, from the converter and the
+ * methods of the menu, or in the language in which the block was put. The mutation itself keeps its text.
+ * @param {object} block - the scratch-blocks Block instance.
+ * @param {string} text - the text in the mutation, with [ARG_NAME] placeholders.
+ * @param {object} categoryInfo - extension category info. Its blocks are made again when the language changes.
+ * @returns {string} the text to show.
+ */
+const textWithPaletteName = function (block, text, categoryInfo) {
+    const inPalette = ((categoryInfo && categoryInfo.blocks) || [])
+        .find(({json}) => json && json.type === block.type);
+    const paletteText = inPalette && inPalette.info.text;
+    if (typeof paletteText !== 'string' || !paletteText.includes('[') || !text.includes('[')) return text;
+    return paletteText.slice(0, paletteText.indexOf('[')) + text.slice(text.indexOf('['));
+};
+
+/**
  * The shadow block that an argument has when its method is chosen: for a number or for a text.
  * @param {object} arg - the argument in the blockInfo.
  * @returns {{type: string, field: string}} the type of the block and the name of its field.
@@ -245,7 +262,7 @@ const makeDropdown = function (ScratchBlocks, options, value) {
  * @param {object} categoryInfo - extension category info (for resolving dynamic menus).
  */
 const createAllInputs = function (block, blockInfo, connectionMap, ScratchBlocks, skipShadows, categoryInfo) {
-    const components = parseBlockText(blockInfo.text);
+    const components = parseBlockText(textWithPaletteName(block, blockInfo.text, categoryInfo));
     let pendingLabels = [];
 
     // Add extension icon at the start of the block (matching runtime._convertBlockForScratchBlocks)

@@ -68,9 +68,15 @@ const PAGE_SCRIPT = `
                 errors: errors.slice(),
             };
         };
-        window.methodBlockTest = { ws, put, read };
+        // The words of the block in the workspace, without its inputs and menus
+        const words = (block) => block.inputList
+            .flatMap(input => input.fieldRow)
+            .filter(field => !field.name && typeof field.getValue() === 'string' && !field.getValue().startsWith('data:'))
+            .map(field => field.getText().trim())
+            .filter(text => text);
+        window.methodBlockTest = { ws, put, read, words };
     }
-    const { ws, put, read } = window.methodBlockTest;
+    const { ws, put, read, words } = window.methodBlockTest;
 `;
 
 const inPage = async (script, ...args) => {
@@ -366,5 +372,58 @@ describe('Choosing a method in the menu of the String and Array blocks (issue #5
         const ruby = await currentRuby();
         expect(ruby).toContain('"hello".upcase');
         expect(ruby).not.toContain('upcase(');
+    });
+
+    test('the name of the block is the one of the palette, also after a choice and for the Ruby (issue #5359)', async () => {
+        const nameInPalette = () =>
+            inPage(
+                `return words(ws.getFlyout().getWorkspace().getAllBlocks(false).find(b => b.type === arguments[0]))[0];`,
+                STRING,
+            );
+        const names = () =>
+            inPage(
+                `return ws.getAllBlocks(false).filter(b => b.type === arguments[0]).map(b => words(b)[0]);`,
+                STRING,
+            );
+        const setLocale = async (locale) => {
+            await driver.executeAsyncScript(
+                `const [locale, done] = arguments;
+                const store = document.querySelector('[class*="index_app"]');
+                const key = Object.keys(store).find(k => k.startsWith('__reactContainer'));
+                let found = null;
+                const walk = (fiber) => {
+                    for (let one = fiber; one && !found; one = one.sibling) {
+                        const props = one.memoizedProps;
+                        if (props && props.store && props.store.dispatch) found = props.store;
+                        walk(one.child);
+                    }
+                };
+                walk(store[key].stateNode.current);
+                found.dispatch({ type: 'scratch-gui/locales/SELECT_LOCALE', locale });
+                // The page is made again in the other language, with another workspace
+                delete window.methodBlockTest;
+                setTimeout(done, 1500);`,
+                locale,
+            );
+        };
+
+        const id = await put(STRING);
+        for (const [locale, name] of [
+            ['ja', '文字列'],
+            ['ja-Hira', 'もじれつ'],
+            ['en', 'String'],
+            ['ja', '文字列'],
+        ]) {
+            await setLocale(locale);
+            expect(await nameInPalette()).toBe(name);
+            // The block of the Ruby, and the one from the palette
+            expect(await names()).toEqual([name, name]);
+            await choose(id, 'split');
+            expect(await names()).toEqual([name, name]);
+            await choose(id, 'reverse');
+            await undo();
+            await expectBlock(id, 'split', { RECEIVER: 'hello', ARG1: ':' });
+            expect(await names()).toEqual([name, name]);
+        }
     });
 });
