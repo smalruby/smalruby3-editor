@@ -1024,6 +1024,34 @@ describe('LessonHint', () => {
                 resize(innerHeight + 100);
                 expect(box()).toMatchObject({ left: 100, width: 500 });
             });
+
+            // 動かした場所の右には、授業で見るステージがある
+            describe('with the stage on the right', () => {
+                const stageLeft = 660;
+                beforeEach(() => {
+                    addTarget('stage_stage-wrapper_x', { left: stageLeft, top: 117, right: 1016, bottom: 709 });
+                });
+
+                test('does not get wider over the stage on the next page', () => {
+                    addBoard();
+                    const { balloon, blocksPage, box, moveBy, rerender } = setup();
+                    rerender(page({ index: 0 }));
+                    // 基板の上で、ステージのすぐ左に置く（基板はもう隠れているので、広げても新しくは隠さない）
+                    moveBy(300 - box().left, -60);
+                    expect(box().right).toBeLessThanOrEqual(stageLeft);
+                    rerender(blocksPage);
+                    expect(balloon.getAttribute('data-roomy')).toBe('true');
+                    expect(box().left).toBe(300);
+                    expect(box().right).toBeLessThanOrEqual(stageLeft);
+                });
+
+                test('keeps the wide width when the student put it over the stage', () => {
+                    const { box, moveBy } = setup();
+                    moveBy(400 - box().left, -60);
+                    resize(innerHeight + 100);
+                    expect(box()).toMatchObject({ left: 400, width: 500 });
+                });
+            });
         });
 
         test('narrow the balloon again when a lower window brings it up to the practice board (#5564)', () => {

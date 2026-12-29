@@ -251,6 +251,7 @@ const useHintPlacement = (target, focus, alsoTarget, noPalette, reading, vm, bal
             const el = balloonRef.current;
             const viewport = viewportSize();
             const maxHeight = maxBalloonHeight(viewport);
+            let rightLimit = Infinity;
             if (chosen) {
                 // 動かしたあとは、いま描く場所で決める。動かす前の置き場所で決めると、そこでは隠さない幅が、
                 // 動かした場所では基板を隠すことがある（#5636）
@@ -259,6 +260,9 @@ const useHintPlacement = (target, focus, alsoTarget, noPalette, reading, vm, bal
                     settleDraggedHint(chosen, { width, height }, viewport, panels);
                 // 生徒がパレットの上に置いたときは、ふつうの幅で隠している所より左を隠さなければよい
                 if (palette) palette = { ...palette, right: Math.min(palette.right, place(normal).left) };
+                // 広げた分が右へ伸びて、生徒が隠さずに置いたステージを隠さないようにする
+                const stage = findHintTargetRect(HINT_TARGETS.STAGE, document);
+                if (stage) rightLimit = Math.max(stage.left, chosen.left + chosen.width);
             }
             // 幅で文の折り返しが変わるので、その幅にして測り、すぐ戻す（画面には出ない）
             const atWidth = (width, measureHeight) => {
@@ -276,7 +280,16 @@ const useHintPlacement = (target, focus, alsoTarget, noPalette, reading, vm, bal
                 panels.length > 0
                     ? atWidth(normal, () => measureShrunk(() => el.getBoundingClientRect().height))
                     : null;
-            const width = hintWideWidth({ place, palette, panels, heightAt, normalHeight, normal, wide });
+            const width = hintWideWidth({
+                place,
+                palette,
+                panels,
+                heightAt,
+                normalHeight,
+                normal,
+                wide,
+                rightLimit,
+            });
             const coversMore =
                 panels.length > 0 &&
                 hintCoversMore({ place, panels, width, height: heightAt(width), normal, normalHeight });
