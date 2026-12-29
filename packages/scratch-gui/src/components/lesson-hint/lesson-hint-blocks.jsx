@@ -22,6 +22,23 @@ const SCRIPT_GAP = 24;
 // 広がる。そこで大きく描き直すとまたスクロールバーが出て、くり返しになる
 const REFIT_GROWTH = 24;
 
+/**
+ * 字が読める大きさより小さくしない絵（keepReadable）の、枠の幅ごとの高さ。枠を広げると、合わせて 0.8 倍まで大きく描き直すので
+ * 高くなる（#5564）。
+ * @param {object} args - 引数。
+ * @param {number} args.readableWidth - 0.55 倍で描いたときの幅（px）。
+ * @param {number} args.readableHeight - 0.55 倍で描いたときの高さ（px）。
+ * @param {number} args.frameWidth - 枠の幅（px）。
+ * @returns {number} 絵の高さ（px）。
+ */
+export const hintBlocksHeight = ({ readableWidth, readableHeight, frameWidth }) => {
+    const padding = PADDING * 2;
+    const enlarged = Math.max(1, (frameWidth - padding) / (readableWidth - padding));
+    const ratio = Math.min(enlarged, HINT_BLOCKS_SCALE / HINT_BLOCKS_READABLE_SCALE);
+    // 描くとき（renderBlocks）と同じく切り上げる
+    return Math.ceil((readableHeight - padding) * ratio + padding);
+};
+
 const isHatBlock = (block) => {
     const root = block.getSvgRoot && block.getSvgRoot();
     return !!root && root.getAttribute('data-shapes') === 'hat';
@@ -52,8 +69,8 @@ const stackTopBlocks = (workspace) => {
  * @param {string} mediaPath - ブロックの画像の置き場所。
  * @param {string} colorMode - 色のモード（lib/settings/color-mode）。
  * @param {boolean} keepReadable - 字が読める大きさより小さくしないか（入らない分は、外の枠を横にスクロールする）。
- * @returns {{workspace: object, readableWidth: number, refit: Function}} ワークスペース（dispose は呼ぶ側）、字が読める
- *   大きさで描いたときの幅（px）、枠の幅が変わったときに大きさを合わせ直す関数（合わせ直したら true を返す）。
+ * @returns {{workspace: object, readableWidth: number, readableHeight: number, refit: Function}} ワークスペース（dispose は
+ *   呼ぶ側）、字が読める大きさで描いたときの幅と高さ（px）、枠の幅が変わったときに大きさを合わせ直す関数（合わせ直したら true を返す）。
  */
 const renderBlocks = (scratchBlocks, div, xml, mediaPath, colorMode, keepReadable) => {
     // inject は main workspace を差し替えるので、エディタのワークスペースを戻す
@@ -105,6 +122,8 @@ const renderBlocks = (scratchBlocks, div, xml, mediaPath, colorMode, keepReadabl
         const readableWidth = Math.ceil(contentWidth * HINT_BLOCKS_READABLE_SCALE + PADDING * 2);
         // CSS の min-width は max-width: 100% より強いので、枠より広いまま残り、外の枠がスクロールする
         if (keepReadable) div.style.minWidth = `${readableWidth}px`;
+        const topAt = (scale) => PADDING + (hasHat ? HAT_PADDING * scale : 0);
+        const heightAt = (scale) => Math.max(Math.ceil((box.bottom - box.top) * scale + topAt(scale) + PADDING), 1);
         const shownWidth = () => div.getBoundingClientRect().width;
         let fittedWidth = 0;
         const fit = () => {
@@ -113,12 +132,10 @@ const renderBlocks = (scratchBlocks, div, xml, mediaPath, colorMode, keepReadabl
             const narrow = fittedWidth > PADDING * 2 && fittedWidth + 1 < naturalWidth;
             const scale = narrow ? (fittedWidth - PADDING * 2) / contentWidth : HINT_BLOCKS_SCALE;
             if (workspace.scale !== scale) workspace.setScale(scale);
-            const top = PADDING + (hasHat ? HAT_PADDING * scale : 0);
-            const height = Math.ceil((box.bottom - box.top) * scale + top + PADDING);
-            div.style.height = `${Math.max(height, 1)}px`;
+            div.style.height = `${heightAt(scale)}px`;
             scratchBlocks.svgResize(workspace);
             // 内容の左上が見えるように平行移動する（スクロールバーは無い）
-            workspace.translate(-box.left * scale + PADDING, -box.top * scale + top);
+            workspace.translate(-box.left * scale + PADDING, -box.top * scale + topAt(scale));
         };
         fit();
         let shrunk = false;
@@ -129,7 +146,7 @@ const renderBlocks = (scratchBlocks, div, xml, mediaPath, colorMode, keepReadabl
             fit();
             return true;
         };
-        return { workspace, readableWidth, refit };
+        return { workspace, readableWidth, readableHeight: heightAt(HINT_BLOCKS_READABLE_SCALE), refit };
     } catch (err) {
         // 描けなかったワークスペースを Blockly の一覧（common.getAllWorkspaces）に残さない
         workspace.dispose();
@@ -159,7 +176,8 @@ const LessonHintBlocks = ({
             console.warn('[lesson-hint] could not render the hint blocks:', err);
         }
         const notify = () => {
-            if (onRendered) onRendered(rendered ? rendered.readableWidth : 0, xml);
+            if (onRendered)
+                onRendered(rendered ? rendered.readableWidth : 0, xml, rendered ? rendered.readableHeight : 0);
         };
         notify();
         // 描いたあとに吹き出しの幅が変わる（命令一覧を開いてエディタが狭くなる・画面の大きさを変える）ときも合わせ直す

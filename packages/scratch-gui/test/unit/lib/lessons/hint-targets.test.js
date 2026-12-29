@@ -1437,6 +1437,65 @@ describe('hint groups: the place to press decides the place to look at and the p
             expect(widen(endingAt(642), null)).toBe(500);
             expect(widen(() => ({ left: 8, side: HINT_CORNERS.LEFT }))).toBe(500);
         });
+
+        // ヒントを読みながら操作するパネル（練習用の基板・練習相手・練習ゲーム）も隠さない（#5564）
+        describe('with a practice panel', () => {
+            const board = rect(692, 125, 914, 500);
+            const height = 300;
+            const top = 292;
+            const besidePanels = (place, panels, area = palette) =>
+                hintWideWidth({ place, palette: area, panels, heightAt: () => height, normal: 352, wide: 500 });
+            // 画面の右下の角（右の端が 1292px）
+            const rightCorner = (width) => ({ left: 1292 - width, top, side: HINT_CORNERS.RIGHT });
+
+            test('stops at the panel that the normal width does not cover', () => {
+                const width = besidePanels(rightCorner, [board]);
+                expect(width).toBeLessThanOrEqual(1292 - 914);
+                expect(width).toBeGreaterThan(352);
+            });
+
+            test('stops at the panel without a palette, and in the corner over the palette too', () => {
+                expect(besidePanels(rightCorner, [board], null)).toBeLessThanOrEqual(1292 - 914);
+                const leftCorner = () => ({ left: 8, top, side: HINT_CORNERS.LEFT });
+                expect(besidePanels(leftCorner, [rect(400, 125, 640, 500)])).toBeLessThanOrEqual(400 - 8);
+            });
+
+            test('is the wide width when the panel is above the balloon', () => {
+                expect(besidePanels(rightCorner, [rect(692, 125, 914, 292)])).toBe(500);
+            });
+
+            test('does not cover more of a panel that the normal width already covers', () => {
+                // ふつうの幅（左の端が 940px）で、もう 20px 重なっている
+                expect(besidePanels(rightCorner, [rect(692, 125, 960, 500)])).toBe(352);
+                // 広げても重なる広さが変わらない（パネルの全部がもう下にある）なら、広げる
+                expect(besidePanels(rightCorner, [rect(1000, 300, 1200, 500)])).toBe(500);
+            });
+
+            test('does not trade one panel for another', () => {
+                const partner = rect(1000, 300, 1200, 500);
+                expect(besidePanels(rightCorner, [partner, board])).toBeLessThanOrEqual(1292 - 914);
+            });
+
+            // 広げると絵が大きく描かれて、吹き出しが高くなる。下の端をそろえて置くので、上のパネルに届くことがある
+            test('stops at the panel above that only the taller, widened balloon reaches', () => {
+                const above = rect(692, 125, 914, 292);
+                const bottomRight = (width, h = height) => ({ ...rightCorner(width), top: 592 - h });
+                const heightAt = (width) => height + (width - 352) / 4;
+                const widen = (panel) =>
+                    hintWideWidth({
+                        place: bottomRight,
+                        palette,
+                        panels: [panel],
+                        heightAt,
+                        normal: 352,
+                        wide: 500,
+                    });
+                expect(widen(above)).toBeLessThanOrEqual(1292 - 914);
+                expect(widen(above)).toBeGreaterThan(352);
+                // 高くなっても届かないパネルなら、広げる
+                expect(widen(rect(692, 125, 914, 250))).toBe(500);
+            });
+        });
     });
 
     test('the tabs and the lesson task bar are not in a group (they keep the balloon beside the place)', () => {
