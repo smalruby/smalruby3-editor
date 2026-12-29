@@ -32,6 +32,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import classroomAPI from '../lib/classroom-api.js';
 import { decideStartMethod, normalizeContinueOptions } from '../lib/classroom-continue-options.js';
 import { readMeshState, shouldPromptMeshConnect } from '../lib/classroom-mesh-connect.js';
+import { workMarkOf } from '../lib/classroom-open-work.js';
 import { markLoadedProjectUnchanged } from '../lib/classroom-unsent-changes.js';
 import { submissionKey } from '../lib/classroom-welcome-back.js';
 import { normalizeAssignmentLesson } from '../lib/lessons/assignment-progress.js';
@@ -44,6 +45,7 @@ import {
     requestMeshConnect,
     setStudentLesson,
     setStudentPeerView,
+    setStudentWork,
     setSubmissionStatus,
 } from '../reducers/classroom.js';
 import { translateStudentError } from './classroom-error-utils.js';
@@ -168,10 +170,11 @@ const useStudentAssignment = ({
      * @param {string} source - which choice is loaded ('starter' | 'previous' | 'current')
      * @param {?object} [submission] - the submission loaded (this assignment's is remembered
      *   in this tab so the welcome back screen does not offer it again, #1825)
+     * @param {?string} [classroomId] - the assignment the submission is of
      * @returns {Promise<boolean>} true when the project was loaded (false when the student kept the lesson)
      */
     const loadProjectFromUrl = useCallback(
-        async (url, source, submission = null) => {
+        async (url, source, submission = null, classroomId = null) => {
             const response = await fetch(url);
             if (!response.ok) {
                 throw new Error(`Project download failed: ${response.status}`);
@@ -186,6 +189,15 @@ const useStudentAssignment = ({
             await loadProjectWithChecks(vm, (hasMeshV1) => dispatch(meshV1MigrationAlert(hasMeshV1)), projectData);
             // Only loaded, nothing changed yet: moving to another assignment must not ask (#5301).
             markLoadedProjectUnchanged(vm, dispatch);
+            // Not something the student made for this assignment yet (EPIC #5514); its own submission is known as such.
+            dispatch(
+                setStudentWork({
+                    mark: workMarkOf(vm),
+                    ...(source === 'current' && submission
+                        ? { classroomId, submittedAt: submission.submittedAt }
+                        : {}),
+                }),
+            );
             dispatch(markStudentProjectLoaded(source === 'current' ? submissionKey(submission) : null));
             const prompt = shouldPromptMeshConnect({ source, ...readMeshState(vm) });
             dispatch(prompt ? requestMeshConnect() : clearMeshConnectRequest());
@@ -332,18 +344,17 @@ const useStudentAssignment = ({
      * right before loading — the one shown in the choice may have expired
      * while the student read the assignment.
      * @param {string} kind - 'previous' or 'current'
+     * @param {object} [session] - the session just moved to (default: the one of the last render)
      */
     const loadSubmission = useCallback(
-        async (kind) => {
-            if (!classroomState.sessionToken || !classroomState.classroomId) return;
+        async (kind, session = classroomState) => {
+            const { sessionToken, classroomId } = session;
+            if (!sessionToken || !classroomId) return;
             clearError();
             setIsLoading(true);
             try {
                 const options = normalizeContinueOptions(
-                    await classroomAPI.getContinuableSubmissions(
-                        classroomState.sessionToken,
-                        classroomState.classroomId,
-                    ),
+                    await classroomAPI.getContinuableSubmissions(sessionToken, classroomId),
                 );
                 setContinueOptions(options);
                 const target = options?.[kind];
@@ -351,7 +362,7 @@ const useStudentAssignment = ({
                     showError(intl.formatMessage(messages.submissionGone));
                     return;
                 }
-                if (await loadProjectFromUrl(target.projectUrl, kind, target)) {
+                if (await loadProjectFromUrl(target.projectUrl, kind, target, classroomId)) {
                     setLoadedChoice(kind);
                     if (onStarted) onStarted();
                 }
@@ -361,16 +372,7 @@ const useStudentAssignment = ({
                 setIsLoading(false);
             }
         },
-        [
-            classroomState.sessionToken,
-            classroomState.classroomId,
-            loadProjectFromUrl,
-            onStarted,
-            clearError,
-            showError,
-            intl,
-            setIsLoading,
-        ],
+        [classroomState, loadProjectFromUrl, onStarted, clearError, showError, intl, setIsLoading],
     );
 
     /** Open the assignment panel from the status view (re-fetches URLs). */
@@ -468,6 +470,8 @@ const useStudentAssignment = ({
     );
     const handleChooseStarter = useCallback(() => askOrLoad('starter'), [askOrLoad]);
     const handleLoadSubmission = askOrLoad;
+    /** Open this assignment's submission right after moving here (EPIC #5514): the move already asked. */
+    const openCurrentSubmission = useCallback((session) => loadSubmission('current', session), [loadSubmission]);
 
     /** ［置きかえて開く］: load what was asked about, in the assignment on the screen now. */
     const handleConfirmReplace = useCallback(async () => {
@@ -497,6 +501,7 @@ const useStudentAssignment = ({
         setHasAssignment,
         handleJoined,
         handleLoadSubmission,
+        openCurrentSubmission,
         handleOpenAssignment,
         handleChooseStarter,
         handleConfirmReplace,

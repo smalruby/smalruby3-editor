@@ -2162,6 +2162,21 @@ export default {
     'gui.classroom.reflection.teacherComment': 'せんせいの コメント',
     'gui.classroom.reflection.previousComment': 'まえの コメント（だしなおす まえ）',
     'gui.classroom.reflection.closed': 'この かだいは、いまは ていしゅつできません。',
+    'gui.classroom.reflection.work': 'この かだいに とりくむ',
+    'gui.classroom.reflection.submitNote':
+        'いま つくっている さくひんです。だすと、せんせいにも とどき、あとで みかえせます。',
+    'gui.classroom.reflection.submit': 'ここまでを ていしゅつする',
+    'gui.classroom.reflection.resubmitNote': 'だした あとに、さくひんを かえています。',
+    'gui.classroom.reflection.replaceNote': 'いま つくっている さくひんを ていしゅつできます。',
+    'gui.classroom.reflection.resubmit': 'もういちど ていしゅつする',
+    'gui.classroom.reflection.replaceQuestion':
+        'いま つくっている さくひんが、まえに だした さくひんと おきかわります。ていしゅつしますか？',
+    'gui.classroom.reflection.notMade': 'まだ つくっていません',
+    'gui.classroom.reflection.locked':
+        'あと {count} こで かだいクリア。クリアすると、さくひんを ていしゅつできます。',
+    'gui.classroom.reflection.fixNote': 'なおしたら、もういちど だせます。',
+    'gui.classroom.reflection.fix': 'さくひんを ひらいて なおす',
+    'gui.classroom.reflection.fixHint': 'なおすと、もういちど ていしゅつできます',
     'gui.classroom.reflection.prev': '◀ まえへ',
     'gui.classroom.reflection.start': 'はじめから みる',
     'gui.classroom.reflection.next': 'つぎへ ▶',

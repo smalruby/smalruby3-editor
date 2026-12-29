@@ -207,6 +207,13 @@ $line: #dfe3ec;
     font-weight: $font-weight-bold;
 }
 
+.no-submission {
+    align-content: center;
+    gap: 0.6rem;
+    padding: 0.25rem 0.75rem;
+    text-align: center;
+}
+
 .no-image {
     font-size: 0.85rem;
 }
@@ -251,6 +258,39 @@ $line: #dfe3ec;
     line-height: 1.4;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
+}
+
+/* その回でできること（出す・開いて直す）。文は折り返し、ボタンは縮めない */
+.action {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.3rem 0.75rem;
+    border: 1px solid #cfe0f7;
+    border-radius: 8px;
+    background-color: #f3f7fd;
+}
+
+.action-note {
+    min-width: 0;
+    color: $color-text;
+    font-size: 0.85rem;
+    line-height: 1.35;
+}
+
+.action-button {
+    flex: none;
+    width: auto;
+    padding: 0.4rem 1rem;
+    font-size: 0.95rem;
+}
+
+.error {
+    flex: none;
+    color: $color-error;
+    font-size: 0.85rem;
 }
 
 .closed {
@@ -411,8 +451,17 @@ $line: #dfe3ec;
     }
 
     .start,
-    .next {
+    .next,
+    .action-button {
         padding: 0.35rem 0.8rem;
+    }
+
+    .action {
+        padding: 0.15rem 0.6rem;
+    }
+
+    .action-note {
+        font-size: 0.8rem;
     }
 }
 

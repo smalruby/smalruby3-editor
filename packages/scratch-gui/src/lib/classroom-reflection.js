@@ -89,6 +89,9 @@ const reflectionOf = (data, { now, currentClassroomId = null, numberOf = {} }) =
                 // いま開いている課題がアーカイブされた: もう提出できない
                 closed: !!item.archived,
                 kind,
+                status: item.status || null,
+                submitWork: item.submitWork !== false,
+                hasLesson: !!item.hasLesson,
                 // 前に出して、まだ返却されていない。今日出したばかりのものには言わない
                 waiting: kind === 'submitted' && localDateKey(Date.parse(submission.submittedAt)) < todayKey,
                 submission: submission || null,
@@ -140,6 +143,34 @@ const keepReflectionImages = (previous, next, now) => {
         }),
     };
 };
+
+/**
+ * いま届いた提出を、読み直す前の内容に入れる。画像はいまの作品のもので、読み直すとサーバーの画像に替わる
+ * （`imagesAt` が 0 なので、keepReflectionImages が引き継がない）。
+ * @param {?object} data - my-class-submissions の応答
+ * @param {string} classroomId - 出した課題
+ * @param {object} submission - 提出（`submittedAt` と画像）
+ * @returns {?object} 新しい内容
+ */
+const withNewSubmission = (data, classroomId, submission) =>
+    data && {
+        ...data,
+        assignments: (data.assignments || []).map((item) => {
+            if (item.classroomId !== classroomId) return item;
+            const before = item.submission || {};
+            return {
+                ...item,
+                status: 'submitted',
+                submission: {
+                    ...submission,
+                    teacherComment: null,
+                    resubmitRequested: false,
+                    previousTeacherComment: before.teacherComment || before.previousTeacherComment || null,
+                    imagesAt: 0,
+                },
+            };
+        }),
+    };
 
 /**
  * プログラムの画像（スプライトごと）。名前が残っていない古い提出は `name` を null にし、画面が「スプライト N」と出す。
@@ -198,4 +229,4 @@ const reflectionProgramWidth = ({ naturalWidth, naturalHeight, frameWidth, frame
     return fit > readable ? Math.floor(naturalWidth * fit) : Math.ceil(naturalWidth * readable);
 };
 
-export { keepReflectionImages, reflectionOf, reflectionProgramImages, reflectionProgramWidth };
+export { keepReflectionImages, reflectionOf, reflectionProgramImages, reflectionProgramWidth, withNewSubmission };

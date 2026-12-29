@@ -139,6 +139,9 @@ const ClassroomModal = ({
     onOpenReflection,
     onRetryReflection,
     onSelectReflection,
+    onReflectionSubmit,
+    onReflectionWork,
+    movingFromReflection = false,
     onSelectClassAssignment,
     onSubmitPrevious,
     onSubmitThenSwitch,
@@ -299,6 +302,8 @@ const ClassroomModal = ({
         ) : null;
     // ふりかえり（EPIC #5514）。移る前の確認が要るとき（待っていた席が空いた）は、確認を先に出す
     const showReflection = phase === 'student-class-assignments' && !!reflection && !switchConfirm;
+    const showsMoving =
+        phase === 'student-class-assignments' && movingFromReflection && !showReflection && !switchConfirm;
     // 保存していない作品を置きかえる前の確認（#4659）。始め方のボタンの並びの代わりに出す。
     const replaceConfirm = replaceQuestion ? (
         <StudentReplaceConfirm kind={replaceQuestion} onCancel={onCancelReplace} onConfirm={onConfirmReplace} />
@@ -412,13 +417,26 @@ const ClassroomModal = ({
                 {showReflection && (
                     <StudentReflection
                         {...reflection}
+                        busy={isLoading || isSubmitting}
+                        error={error}
+                        replaceConfirm={replaceConfirm}
+                        submitting={isSubmitting}
+                        onSubmit={onReflectionSubmit}
+                        onWork={onReflectionWork}
                         seatNumber={classroomState?.seatNumber || null}
                         onBack={onCloseReflection}
                         onRetry={onRetryReflection}
                         onSelect={onSelectReflection}
                     />
                 )}
-                {phase === 'student-class-assignments' && !showReflection && (
+                {/* 移っているあいだに、課題の一覧（今日の課題のカード）をちらつかせない */}
+                {showsMoving && (
+                    <LoadingWhole
+                        label={<FormattedMessage {...messages.restoringSeatSelection} />}
+                        testId="reflection-moving"
+                    />
+                )}
+                {phase === 'student-class-assignments' && !showReflection && !showsMoving && (
                     <StudentClassAssignments
                         classAssignments={classAssignments}
                         classDisplayName={studentClassName || null}
@@ -759,6 +777,9 @@ ClassroomModal.propTypes = {
     onJoinWithCode: PropTypes.func.isRequired,
     onLeaveClassroom: PropTypes.func.isRequired,
     onRefreshStudentStatus: PropTypes.func.isRequired,
+    movingFromReflection: PropTypes.bool,
+    onReflectionSubmit: PropTypes.func,
+    onReflectionWork: PropTypes.func,
     onSelectSeat: PropTypes.func.isRequired,
     onSelectTeacher: PropTypes.func,
     phase: PropTypes.string.isRequired,

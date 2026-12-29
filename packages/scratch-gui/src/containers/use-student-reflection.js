@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import classroomAPI from '../lib/classroom-api.js';
-import { keepReflectionImages, reflectionOf } from '../lib/classroom-reflection.js';
+import { keepReflectionImages, reflectionOf, withNewSubmission } from '../lib/classroom-reflection.js';
 import { standardTimeNumbers } from '../lib/classroom-standard-assignments.js';
 import { isSessionDeadError } from './classroom-error-utils.js';
 import { useStandardIndex } from './use-standard-source.js';
@@ -17,8 +17,9 @@ const SELECT_READ_DELAY_MS = 300;
  * @param {?string} params.classroomId - いま開いている課題
  * @param {boolean} params.active - 課題の一覧の画面にいる（離れたら閉じる）
  * @param {Function} params.onSessionDead - セッションが無効だった (error)
- * @returns {{reflection: ?object, open: Function, close: Function, retry: Function, select: Function}}
- *   reflection は StudentReflection に渡すもの（閉じていれば null）
+ * @returns {{reflection: ?object, open: Function, close: Function, retry: Function, select: Function,
+ *   refresh: Function, noteSubmitted: Function}} reflection は StudentReflection に渡すもの（閉じていれば null）。
+ *   open は最初に見せる回（省くと今日の回）を受け取る。noteSubmitted は、いま届いた提出を入れて読み直す
  */
 const useStudentReflection = ({ sessionToken, classroomId, active, onSessionDead }) => {
     // {token, data, isLoading, failed, currentId, firstId}。currentId・firstId は、回を移るまで null（今日の回）
@@ -64,17 +65,20 @@ const useStudentReflection = ({ sessionToken, classroomId, active, onSessionDead
         }
     }, [sessionToken, classroomId, drop]);
 
-    const open = useCallback(() => {
-        setState({
-            token: sessionToken,
-            data: null,
-            isLoading: true,
-            failed: false,
-            currentId: null,
-            firstId: null,
-        });
-        read();
-    }, [sessionToken, read]);
+    const open = useCallback(
+        (id = null) => {
+            setState({
+                token: sessionToken,
+                data: null,
+                isLoading: true,
+                failed: false,
+                currentId: id,
+                firstId: null,
+            });
+            read();
+        },
+        [sessionToken, read],
+    );
 
     const close = useCallback(() => {
         drop();
@@ -86,6 +90,16 @@ const useStudentReflection = ({ sessionToken, classroomId, active, onSessionDead
         setState((s) => s && (s.data ? s : { ...s, isLoading: true, failed: false }));
         read();
     }, [read]);
+
+    const noteSubmitted = useCallback(
+        (id, submission) => {
+            // 出す前に頼んだ読みこみの答えで、前に戻さない
+            drop();
+            setState((s) => s && { ...s, data: withNewSubmission(s.data, id, submission) });
+            return read();
+        },
+        [drop, read],
+    );
 
     useEffect(() => {
         if (state && !live) close();
@@ -129,7 +143,7 @@ const useStudentReflection = ({ sessionToken, classroomId, active, onSessionDead
         isLoading: live.isLoading,
         failed: live.failed,
     };
-    return { reflection, open, close, retry, select };
+    return { reflection, open, close, retry, select, refresh: read, noteSubmitted };
 };
 
 export default useStudentReflection;

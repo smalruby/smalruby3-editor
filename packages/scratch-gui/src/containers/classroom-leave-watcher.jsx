@@ -2,9 +2,15 @@ import { useEffect } from 'react';
 import { useDispatch, useStore } from 'react-redux';
 import { switchConfirmNeeded } from '../lib/classroom-class-assignments.js';
 import { listenClassLeft } from '../lib/classroom-leave-signal.js';
+import { workMarkOf } from '../lib/classroom-open-work.js';
 import { isUnchangedSinceSubmit } from '../lib/classroom-unsent-changes.js';
 import { showAlertWithTimeout } from '../reducers/alerts.js';
-import { CLASSROOM_SESSION_STORAGE_KEY, clearClassroomSession, closeClassroomModal } from '../reducers/classroom.js';
+import {
+    CLASSROOM_SESSION_STORAGE_KEY,
+    clearClassroomSession,
+    closeClassroomModal,
+    setStudentWork,
+} from '../reducers/classroom.js';
 
 const readStoredSession = () => {
     try {
@@ -36,6 +42,8 @@ const ClassroomLeaveWatcher = () => {
                 // 出たタブはセッションを消してから知らせる。いま残っているのが別のセッションなら、そのあとに入った
                 // 次の生徒のものなので、このタブの片づけで消さない。
                 const stored = readStoredSession();
+                // 残した作品を、次に入った生徒のふりかえりに「いま作っている作品」として出さない
+                dispatch(setStudentWork({ mark: workMarkOf(vm) }));
                 dispatch(clearClassroomSession());
                 if (stored && !stored.includes(classroom.sessionToken)) {
                     window.localStorage.setItem(CLASSROOM_SESSION_STORAGE_KEY, stored);

@@ -43,6 +43,9 @@ const CLEAR_STUDENT_SUBMIT_REQUEST = 'scratch-gui/classroom/CLEAR_STUDENT_SUBMIT
 const SET_STUDENT_SUBMITTING = 'scratch-gui/classroom/SET_STUDENT_SUBMITTING';
 const MARK_STUDENT_PROJECT_LOADED = 'scratch-gui/classroom/MARK_STUDENT_PROJECT_LOADED';
 const SET_SUBMITTED_WORK_MARK = 'scratch-gui/classroom/SET_SUBMITTED_WORK_MARK';
+const SET_STUDENT_WORK = 'scratch-gui/classroom/SET_STUDENT_WORK';
+const SET_PENDING_SUBMISSION = 'scratch-gui/classroom/SET_PENDING_SUBMISSION';
+const SET_REFLECTION_RETURN = 'scratch-gui/classroom/SET_REFLECTION_RETURN';
 const SET_SUBMIT_REMINDER_VISIBLE = 'scratch-gui/classroom/SET_SUBMIT_REMINDER_VISIBLE';
 const DISMISS_SUBMIT_REMINDER = 'scratch-gui/classroom/DISMISS_SUBMIT_REMINDER';
 const SETTLE_WELCOME_BACK = 'scratch-gui/classroom/SETTLE_WELCOME_BACK';
@@ -141,6 +144,10 @@ const saveSession = (session) => {
         delete persistable.studentLoadedSubmission;
         delete persistable.projectFromOutside;
         delete persistable.submittedWorkMark;
+        delete persistable.studentWorkBase;
+        delete persistable.studentWorkOrigin;
+        delete persistable.studentPendingSubmission;
+        delete persistable.reflectionReturnId;
         // The answers of the checks (#4531) hold download URLs and the teacher's comment.
         delete persistable.welcomeBackPrecheck;
         // Marks of this page only: whether the welcome back screen is still to be shown by itself (#4531).
@@ -291,6 +298,18 @@ const initialState = {
     // since. Kept on a move (the open project is still the one submitted), dropped on leaving the class;
     // a load of another project makes it stale. Memory only: a reload also drops the project.
     submittedWorkMark: null,
+    // What the open project is, for the look back screen (EPIC #5514, lib/classroom-open-work.js). Memory only.
+    // `touched`: changed in a way told only to Redux (SET_PROJECT_CHANGED), which the mark does not show.
+    // {mark, touched}: unchanged since this mark, it is not something new made for the open assignment.
+    // Kept on leaving the class: the next student on a shared PC is not offered it as an own work.
+    studentWorkBase: null,
+    // {mark, touched, classroomId, submittedAt}: at this mark, it is the work submitted there.
+    studentWorkOrigin: null,
+    // {mark, touched, classroomId, from, to}: sent, but the answer did not arrive (server times in ms).
+    studentPendingSubmission: null,
+    // The assignment moved to (or reopened) from a round of the look back screen: once its work is submitted,
+    // the student goes back to that round. Memory only.
+    reflectionReturnId: null,
     // The page opened with a held session, and whether to show the welcome back screen by itself is
     // not decided yet (#4531, ClassroomWelcomeBackAutoOpen). Once per page: decided, or the student
     // opened the classroom screen first, it never comes back until a reload. Memory only.
@@ -378,6 +397,7 @@ const reducer = (state, action) => {
                     submissionStatus: null,
                     lastSubmittedAt: null,
                     studentLoadedSubmission: null,
+                    reflectionReturnId: null,
                     ...NO_STUDENT_DRAFTS,
                 };
             }
@@ -415,6 +435,9 @@ const reducer = (state, action) => {
                 studentSubmitting: false,
                 studentLoadedSubmission: null,
                 submittedWorkMark: null,
+                studentWorkOrigin: null,
+                studentPendingSubmission: null,
+                reflectionReturnId: null,
                 welcomeBackPending: false,
                 welcomeBackPrecheck: null,
                 submitReminderVisible: false,
@@ -587,8 +610,34 @@ const reducer = (state, action) => {
             };
         case SET_SUBMITTED_WORK_MARK:
             return { ...state, submittedWorkMark: action.mark || null };
-        case SET_PROJECT_CHANGED_ACTION:
-            return action.changed && state.submittedWorkMark ? { ...state, submittedWorkMark: null } : state;
+        case SET_STUDENT_WORK: {
+            const { mark, classroomId, submittedAt } = action;
+            const work = { mark, touched: false };
+            if (!classroomId) return { ...state, studentWorkBase: work };
+            return {
+                ...state,
+                studentWorkBase: work,
+                studentWorkOrigin: { ...work, classroomId, submittedAt },
+                studentPendingSubmission: null,
+            };
+        }
+        case SET_PENDING_SUBMISSION:
+            return { ...state, studentPendingSubmission: { ...action.pending, touched: false } };
+        case SET_REFLECTION_RETURN:
+            return state.reflectionReturnId === action.classroomId
+                ? state
+                : { ...state, reflectionReturnId: action.classroomId };
+        case SET_PROJECT_CHANGED_ACTION: {
+            const touched = !!action.changed;
+            const touch = (work) => (work && work.touched !== touched ? { ...work, touched } : work);
+            const next = {
+                submittedWorkMark: touched ? null : state.submittedWorkMark,
+                studentWorkBase: touch(state.studentWorkBase),
+                studentWorkOrigin: touch(state.studentWorkOrigin),
+                studentPendingSubmission: touch(state.studentPendingSubmission),
+            };
+            return Object.keys(next).every((key) => next[key] === state[key]) ? state : { ...state, ...next };
+        }
         default:
             if (PROJECT_FROM_DEFAULT_ACTIONS.includes(action.type)) {
                 return state.projectFromOutside ? { ...state, projectFromOutside: false } : state;
@@ -648,6 +697,34 @@ const setClassroomSession = ({
     startedBefore,
     rubyteeEnabled,
 });
+
+/**
+ * The open project is not something new from here on (EPIC #5514): loaded from the class, moved with to another
+ * assignment, or left behind. With `classroomId`, it is the work submitted there.
+ * @param {object} work - the work
+ * @param {?object} work.mark - workMarkOf of lib/classroom-open-work.js
+ * @param {?string} [work.classroomId] - the assignment it was submitted to
+ * @param {?string} [work.submittedAt] - when it was submitted (the server's time)
+ * @returns {object} action
+ */
+const setStudentWork = ({ mark, classroomId = null, submittedAt = null }) => ({
+    type: SET_STUDENT_WORK,
+    mark,
+    classroomId,
+    submittedAt,
+});
+/**
+ * A submission was sent, but whether it arrived is not known (EPIC #5514).
+ * @param {{mark: ?object, classroomId: string, from: number, to: number}} pending - the submission
+ * @returns {object} action
+ */
+const setPendingSubmission = (pending) => ({ type: SET_PENDING_SUBMISSION, pending });
+/**
+ * The round of the look back screen to go back to after submitting (EPIC #5514).
+ * @param {?string} classroomId - the assignment of the round, or null to forget it
+ * @returns {object} action
+ */
+const setReflectionReturn = (classroomId) => ({ type: SET_REFLECTION_RETURN, classroomId: classroomId || null });
 
 const clearClassroomSession = () => ({ type: CLEAR_SESSION });
 const requestRelogin = () => ({ type: REQUEST_RELOGIN });
@@ -869,6 +946,9 @@ export {
     clearMeshConnectRequest,
     markStudentProjectLoaded,
     setSubmittedWorkMark,
+    setStudentWork,
+    setPendingSubmission,
+    setReflectionReturn,
     setStudentGenai,
     setRubyteeEnabled,
     setStudentLesson,
