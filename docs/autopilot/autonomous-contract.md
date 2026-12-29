@@ -156,7 +156,7 @@ Bot のトークンが取れない（鍵のファイルが無い）など、環�
 | `text` | string（必須） | 何を選んでほしいか |
 | `options` | object[]（1 件以上） | 選択肢 `{key, label, desc?, recheck?}`。`key` は英数字・`_`・`-`（16 字まで）、`label` は短い名前、`desc` は一行の説明。`recheck` は任意の `{days: 1〜90 の整数, what?: 1 行（500 字まで）}`（#4299）: 人間がこの選択肢を選ぶと、daemon が本文に `autopilot-recheck:`（JST の今日から days 日後）と `autopilot-recheck-what:`（what）を書き、Status を Icebox にして 🙋 を外す（README の「外のものを待つ Issue の確かめ直し」）。1 問に 1 つまで |
 | `recommended` | string \| 省略 | AI の推奨（`options` の `key` のどれか） |
-| `evaluation` | object（`request` を書くときのほかは**必須**。無いと結果は不正になる・#5331） | 相談の評価 `{teacher, student, options:{<key>: 文}, basis, learned, humanOnly, reviewed?}`（`consultation.js`・#5319）。欄の意味と決まりは README の「相談の評価」。`recommended` と 2 つ以上の選択肢も必須になる |
+| `evaluation` | object（`request` を書くときのほかは**必須**。無いと結果は不正になる・#5331） | 相談の評価 `{earlier, teacher, student, options:{<key>: 文}, basis, learned, humanOnly, reviewed?}`（`consultation.js`・#5319）。欄の意味と決まりは README の「相談の評価」。`recommended` と 2 つ以上の選択肢も必須になる |
 | `request` | string \| 省略 | 人間にしかできない作業の頼みのとき、`evaluation` のかわりに書く理由。`options` の `key` は `done` / `cannot` だけ |
 
 worker は、結果を先に `$AUTOPILOT_RESULT_FILE.draft` に書き、`tools/autopilot/bin/consult-check --result` を通してから `mv` で置く
@@ -182,7 +182,8 @@ worker は、結果を先に `$AUTOPILOT_RESULT_FILE.draft` に書き、`tools/a
  "questions":[{"id":"q1","text":"緑の旗をどう扱いますか",
    "options":[{"key":"a","label":"旗を残す","desc":"いまの見た目のまま"},{"key":"b","label":"旗を消す"}],
    "recommended":"a",
-   "evaluation":{"teacher":"「緑の旗を押して」と口で指示するので、消えると授業の始まりの案内を教え直すことになる",
+   "evaluation":{"earlier":"無かった（探した言葉: 緑の旗・始め方・スタート）",
+     "teacher":"「緑の旗を押して」と口で指示するので、消えると授業の始まりの案内を教え直すことになる",
      "student":"作品を動かすときに旗を探す。消えると、2〜3 週あいたあとに始め方が分からず止まる",
      "options":{"a":"いまの指示のまま動かせる","b":"見た目は減るが、別の始め方を教え直す"},
      "basis":"先生の口での指示と、生徒が覚えた始め方が変わらないため",
