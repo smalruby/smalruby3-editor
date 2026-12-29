@@ -177,6 +177,7 @@ bin/bot-gh pr create --repo "$AUTOPILOT_REPO" --draft --base "${AUTOPILOT_BASE_B
    **前面で**流し、`building` / `no-ci` ならもう一度流す。バックグラウンドで流して待たない（画面が動かないと、見張りが worker を止まったと見て再起動する）。
 2. `state` が `ready` なら、`pw-check` か `node "${AUTOPILOT_TOOLS:-tools/autopilot}"/../playwright-verify/on-preview.mjs --pr <PR> <確かめのスクリプト>` で確かめる
    （書き方は `tools/autopilot/prompts/autopilot-verify.md` の 3-B）。
+   ブラウザはコンテナで 1 つを使い回す。1 本のスクリプトにまとめ、画面 1 枚を使い回し、`&` で並べない（3-B の「ブラウザの使い方」）。
 3. 直したら、また push してプレビューで確かめる。1 回の push で確かめることをまとめ、push の回数を減らす。
 4. プレビューでは確かめられないとき（プレビューを作る CI が自分の変更と関係なく落ちている・手元でしか動かない設定）だけ、
    `"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/dev-server start` を使う（3-B の「手元の dev server（例外）」）。断られたら、待たずにプレビューに戻る。

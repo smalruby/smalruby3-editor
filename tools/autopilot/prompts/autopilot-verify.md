@@ -173,6 +173,17 @@ node "${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/pw-check \
 node "${AUTOPILOT_TOOLS:-tools/autopilot}"/../playwright-verify/on-preview.mjs --pr <PR> tools/playwright-verify/verify-<機能>.mjs
 ```
 
+##### ブラウザの使い方（#5575）
+
+ブラウザはコンテナで 1 つのものを使い回す。worker の環境では `chromium.launch` が自動でそれにつながるので、スクリプトは
+ふつうに書いてよい（`launch` → `close`）。同時に使えるのはスクリプト 3 本・画面 6 枚までで、超えた分は順番を待つ。
+
+- **確かめることを 1 本のスクリプトにまとめ、1 回の起動で通す**。観点ごとに起動し直さない。スクリプトを `&` で並べない。
+- **画面 1 枚を使い回す**。幅を変えるのは `page.setViewportSize`、はじめからやり直すのは `page.reload()`。`newContext` で開き直すのは、
+  localStorage・ログイン・言語を変えるときだけ（開き直しは `reload` の 3 倍ほど CPU を使う）。
+- たくさんのもの（全レッスンなど）を順に見るときも、同時に開くのは 3 枚まで。使い終わった画面・context はすぐ `close` する。
+- `[shared-browser] 同時に開く画面が多すぎる` と出たら、開いたままの画面を減らす。
+
 ##### 手元の dev server（例外・#1381・#5567）
 
 プレビューで確かめられないときだけ使う。`npm start` を直接使わず、いつも次の道具で動かす。

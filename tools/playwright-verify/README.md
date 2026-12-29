@@ -39,7 +39,9 @@ node on-preview.mjs --url https://preview.smalruby.app/<slug>/ verify-<機能>.m
 ```
 
 - URL は `BASE` と `BASE_URL` で渡る。新しいスクリプトも、宛先をこのどちらかで受ける。
-- chromium は `HTTPS_PROXY` を読まないので、`proxy-launch.mjs` が `chromium.launch` に proxy を渡す。
+- ブラウザは、コンテナで 1 つのものを使い回す（`tools/autopilot/src/shared-browser-hook.js` が `chromium.launch` を替える。スクリプトの書き方は
+  そのままでよい）。同時に使えるのはスクリプト 3 本・画面 6 枚まで（1 本につき 3 枚まで）で、超えた分は順番を待つ。
+  プロキシもここで足す（chromium は `HTTPS_PROXY` を読まない）。
 - 手元で要るときは `tools/autopilot/bin/dev-server start`（コンテナで 1 つ・最長 15 分）。
 
 ## 目視確認（ホストの Chrome で見ながら動かす）
