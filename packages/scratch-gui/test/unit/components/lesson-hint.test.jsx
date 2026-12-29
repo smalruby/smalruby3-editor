@@ -965,6 +965,18 @@ describe('LessonHint', () => {
                 expect(frameStyle().height).toBe('');
             });
 
+            // 前は、0.8 倍で描いた絵で吹き出しがいっぱいになると、スクロールバーの分だけ狭い枠に合わせて縮めていた
+            test('counts the scroll bar of the balloon that the blocks had when they were drawn at 0.8 times', () => {
+                mocks[1].mockImplementation(function () {
+                    // 0.8 倍: 300 × 0.8 + 16 = 256px
+                    return parseFloat(this.style.height) >= 256 ? available - 15 : available;
+                });
+                addPanel(REST);
+                renderHint({ scratchBlocks: blocksOf(1000, 300), blocksXml: BLOCKS_XML });
+                // 300 × 0.8 × 289 / 800 + 16 = 102.7
+                expect(frameStyle().maxHeight).toBe('103px');
+            });
+
             test('is as tall as the blocks again when the panel is folded', () => {
                 const panel = addPanel(REST);
                 renderHint({ scratchBlocks: blocksOf(1000, 300), blocksXml: BLOCKS_XML });

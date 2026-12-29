@@ -515,15 +515,14 @@ const LessonHint = ({
             return next - height;
         };
         let shrunk = 0;
-        // 絵を縮めていたとき（#5304 の前）の高さに枠をして測り、すぐ戻す。低くすると吹き出しのスクロールバーが消えて枠が広がることが
-        // あるので、2 回目の幅で決める
+        // 絵を縮めていたとき（#5304 の前）の高さに枠をして測り、すぐ戻す。そのときの描き方と同じく、縮めない絵を入れた枠の幅
+        // （吹き出しにスクロールバーが出れば、その分狭い）に合わせて縮めた高さにする
         const measureShrunk = (measureHeight) => {
             const { height: heightBefore, overflowY } = frame.style;
             frame.style.overflowY = 'hidden';
-            for (let i = 0; i < 2; i++) {
-                shrunk = heightsAt(frame.clientWidth).shrunk;
-                frame.style.height = `${shrunk}px`;
-            }
+            frame.style.height = `${heightsAt(Infinity).shrunk}px`;
+            shrunk = heightsAt(frame.clientWidth).shrunk;
+            frame.style.height = `${shrunk}px`;
             const measured = measureHeight();
             frame.style.height = heightBefore;
             frame.style.overflowY = overflowY;
