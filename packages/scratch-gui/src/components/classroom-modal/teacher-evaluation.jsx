@@ -17,7 +17,7 @@
  */
 import classNames from 'classnames';
 import PropTypes from 'prop-types';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { FormattedMessage, defineMessages, useIntl } from 'react-intl';
 import { formatClassLabel } from '../../lib/classroom-class-label.js';
 import {
@@ -1017,6 +1017,17 @@ const TeacherEvaluation = ({
     const [ownInnerTab, setOwnInnerTab] = useState('rubric');
     const innerTab = onSetInnerTab ? innerTabProp || 'rubric' : ownInnerTab;
     const setInnerTab = onSetInnerTab || setOwnInnerTab;
+    // On a low screen (a phone on its side) the whole pane scrolls, not only the tab's contents
+    // (#5492), so the pane goes back to the tabs: an opened tab is seen from its top there too.
+    const paneRef = useRef(null);
+    const innerTabsRef = useRef(null);
+    useLayoutEffect(() => {
+        const pane = paneRef.current;
+        const innerTabs = innerTabsRef.current;
+        if (!pane || !innerTabs) return;
+        const past = pane.getBoundingClientRect().top - innerTabs.getBoundingClientRect().top;
+        if (past > 0) pane.scrollTop -= past;
+    }, [innerTab]);
     const workIds = lesson && !lessonOnly ? [lesson.classroomId] : [];
     // 押した席が一覧にあればその席（出していない席でも）、無ければ最初の提出。
     const detailCell =
@@ -1652,11 +1663,11 @@ const TeacherEvaluation = ({
                             ))}
                         </ul>
                     </div>
-                    <div className={styles.evalPane}>
+                    <div className={styles.evalPane} ref={paneRef}>
                         <Counts counts={counts} />
                         {lessonOnly ? null : <Distribution distribution={distribution} />}
                         {lessonOnly ? null : (
-                            <div className={styles.evalInnerTabs} role="tablist">
+                            <div className={styles.evalInnerTabs} ref={innerTabsRef} role="tablist">
                                 <button
                                     aria-selected={innerTab === 'rubric'}
                                     className={classNames(styles.evalInnerTab, {
