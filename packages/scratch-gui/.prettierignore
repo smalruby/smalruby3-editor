@@ -676,6 +676,8 @@ test/helpers/*
 !test/helpers/teacher-escape-scope.jsx
 !test/helpers/dynamic-category-opcodes.js
 !test/helpers/lesson-goal-run.js
+!test/helpers/to-match-vm.js
+!test/helpers/trace-ja-on-vm.js
 !test/helpers/lesson-goal-operations.js
 !test/helpers/lesson-goal-partner.js
 !test/helpers/compile-css.js

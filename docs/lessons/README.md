@@ -255,6 +255,76 @@ Ruby を書きはじめた子のための手がかり（全角の「、」「。
 `defineCourse` / `defineLesson` / `defineChallenge` は export してあるので、コースやレッスンが増えて
 ファイルを分けるときも同じ形で定義できる。
 
+### 答えを書く問題（`answer-problems/`）
+
+プログラムを読み、動かす前に答えを書く問題（表・回数・空欄・書きかえ）の土台。`packages/scratch-gui/src/lib/lessons/answer-problems/` に、
+問題のデータと純粋関数だけを置く。どれも画面を持たず、問題のデータだけで動く。コースの名前は部品の中に書かない。
+2 つのコース（「表で追う」`trace-table.js`・「配列と番号」`array-index.js`。6 レッスン 19 問）のデータがあり、`COURSES` にはまだ入れていない。
+
+| ファイル | 中身 |
+|---|---|
+| `trace-program.js` | 日本語のプログラムを 1 行ずつ追う実行器（`traceProgram`） |
+| `program-lines.js` | エディタの行と、問題文の行番号 (01) の対応（`toProgramLine` / `toEditorLine`） |
+| `problem-program.js` | 問題のプログラム・表・回数の答え・めざす表示を取り出す |
+| `edit-judge.js` | 書きかえの判定（`planEdit` → 動かす → `judgeEdit`）と、表示の比べ（`compareOutput`） |
+| `problem-shape.js` | データの形の検査（`validateProblemCourse`） |
+
+#### 問題のデータの形
+
+コースは `{id, title, about, settings, lessons: [{id, title, steps}]}`。`settings` は「問題の約束」（`{indexBase: 1}` なら配列の添字は 1 から。
+省くと既定）。**答え（表の値・回数・めざす表示）はデータに書かない**。プログラムを追って求める。
+
+| 項目 | 種類 | 中身 |
+|---|---|---|
+| `id` `title` `task` `text` `note` | 全部 | id・題・課題の 1 行・問題文（段落の配列）・できたときの一言 |
+| `kind` | 全部 | `table`（表）/ `count`（回数）/ `blank`（空欄）/ `edit`（書きかえ） |
+| `src` | 全部 | プログラム。約束の行は書かない。`srcOf` で、ほかの問題のプログラムを使える |
+| `showTable` | 表のほか | いっしょに見せる、埋まった表の問題の id。回数の問題と、文（ヒントと一言も）に「表」がある問題では必ず要る |
+| `probe` | 表 | `{line, cols}`。`line` の行が終わるたびに、`cols` の式の値が表の 1 行になる。「もし」の行を指すと、「そうでなければ」までの全部 |
+| `names` `given` | 表 | 列の見出し（省くと `cols`）・はじめから埋めておく欄（1）と生徒が書く欄（0） |
+| `questions` | 回数 | `{text, of, line}`。`of` は `count`（実行した回数）か `checks`（条件を調べた回数） |
+| `blanks` `key` `why` | 空欄 | 記号ごとの選択肢・正解・思いちがいの選択肢の理由 |
+| `answer` `hints` | 書きかえ | 答えのプログラム・3 段階のヒント（1 つめに「書きかえる問題」と書く） |
+| `alt` | 書きかえ | 裏で数を変える組 `[元の書き方, 替えたあと]`。ありそうなまちがいを全部断れるまで足す |
+| `traps` | 書きかえ | 正解にしてはいけないまちがいの例 `[元の書き方, まちがい]`（テストで使う） |
+
+問題を足したら、`test/unit/lib/lessons/answer-problems/problems.test.js` の `COURSES` に入れる。形・答えが 1 つに決まること・
+空欄の総当たり・`traps`・答えの直書き・VM との一致を確かめる。
+
+#### 実行器で使える書き方
+
+- 代入（`a = 0, b = 1` も）・`+=` `-=` `*=` `/=` `%=`（変数だけ）・`表示する`・`もし`・`の間繰り返す`・`増やしながら / 減らしながら繰り返す`・コメント
+- 数・文字列・`真` / `偽`・配列と要素・`+ - * / ÷ %`・くらべる記号・`and` `or` `not`・`要素数`
+
+ほかの書き方（関数・入力・乱数など）は、黙って飛ばさず `error.kind: 'unsupported'` で止まる。式と文の意味は VM と同じ
+（例: `i を 1 から 5 まで` のくり返しのあとの i は 6。`-7 ÷ 2` は -4）。**次の 4 つは VM とちがい、その行で止まる**。
+まちがいに気づけるようにするため。
+
+| 書いたもの | VM | 実行器 |
+|---|---|---|
+| 配列の番号の外れ | 空の値で続ける | 使える番号を伝えて止まる |
+| まだ何も入っていない変数 | 0 で続ける | 変数の名前を伝えて止まる |
+| 0 での割り算 | `Infinity` などで続ける | 止まる |
+| 数の形の文字（`"3"`）の計算と大小 | 数として続ける | 止まる |
+
+そのため、**空欄は実行器で判定する**（`traceProgram` の `error` が無く、表示が `goalOf` と同じなら正解）。VM の表示だけを見ると、
+`array-index-l1-blank` では、番号の外れるまちがいの組が正解と同じ表示になる。
+
+記録の `steps` は「次に動く行と、その直前の変数」。くり返しの行（`i を 1 から …`）は、i に入れるときと、増やすたびに 1 回ずつ並ぶ。
+
+#### 行番号
+
+日本語タブの本文では、冒頭の「問題の約束」のコメントも 1 行に数えられる（約束が 1 行あると、プログラムの 1 行めがエディタの 2 行め）。
+問題文の (01) は約束の次の行なので、エディタの行番号・強調・誤りの行は `toProgramLine` / `toEditorLine` を通す。
+実行器の行は、はじめから問題文の番号。`a = 0, b = 1` のような 1 行は、`steps` に 2 回並ぶが、回数と表では 1 行として数える。プログラムを日本語タブに入れる・動かすときは、いつも `sourceOf` を通す（約束の行が付く。
+生徒が約束の行を消しても、上に行を足しても、問題文の番号は変わらない）。
+
+#### 書きかえの判定
+
+正解は、めざす表示になり、`alt` のどの数に替えても合うもの。書き方は問わない。空白と全角・半角のちがい・行の終わりの空白のちがいは見ない。
+`planEdit` が動かす本文を並べ、結果を `judgeEdit` に渡す（VM の結果でもよい）。`judgeEditByTrace` は実行器で動かす。
+正解でない理由は `error`（止まった）/ `output`（表示がちがう）/ `missing-line`（元の数の行が無い）/ `other-numbers`（ほかの数にすると合わない）。
+
 ### 英語の UI でも使う（locale ごとの `code`）
 
 コースは日本語の UI だけでなく、**英語の UI（en）でも使える**（英語の生徒もいるため）。文言は 3 locale
@@ -3549,6 +3619,8 @@ GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム�
 | ファイル | 説明 |
 |---------|------|
 | `packages/scratch-gui/src/lib/lessons/images/` | チャレンジの `image` に使う画像（`courses.js` で import する） |
+| `packages/scratch-gui/src/lib/lessons/answer-problems/` | 答えを書く問題のデータと、実行器・判定・検査（上の「答えを書く問題」） |
+| `packages/scratch-gui/test/unit/lib/lessons/answer-problems/` / `test/helpers/trace-ja-on-vm.js` / `test/helpers/to-match-vm.js` | そのテストと、本物の VM で動かして行ごとの記録を取りくらべる補助 |
 | `packages/scratch-gui/src/lib/lessons/card-color.js` | レッスン表のカードの色の決め方（ブロックをなかまごとに数える・いちばん多いなかま、同数ならメイン） |
 | `packages/scratch-gui/src/lib/lessons/courses.js` | コース・レッスン・チャレンジのデータと検索。locale ごとの Ruby を選ぶ `localizeCode` / `challengeCodeFor` / `challengeCodeCandidates`。ふりかえりのクイズを作る `challengeQuiz` と形を確かめる `validateQuiz` |
 | `packages/scratch-gui/src/lib/lessons/lessons.locale.js` | 文言（en / ja / ja-Hira。`src/locales/*.js` に spread） |
