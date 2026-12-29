@@ -14,7 +14,7 @@ import modalStyles from '../classroom-modal/classroom-modal.css';
 import useEscapeLayer from '../classroom-modal/use-escape-layer.js';
 import styles from './classroom-teacher-modal.css';
 
-// 採点の画面の確認の［離れる］やメニューバーから続けて開くと、開いたボタンはもう無い。
+// 採点の画面の確認の［離れる］に続けて開くと、開いたボタンはもう無い。
 // そのときは、ログアウトのある名前のボタンへ戻す（#5582）。
 const findAvatarButton = () => document.querySelector('[data-testid="classroom-avatar-button"]');
 
