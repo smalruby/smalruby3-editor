@@ -2,14 +2,16 @@
  * 課題の採点の画面のいちばん下の行（［書き出し ▾］と手順のボタン）が、幅の狭い・低い画面でも
  * 全部画面の中にあって押せるかを測る (#5492)。
  *
- * iPad の横（1024×768）・スマホの横（932×430・844×390）と授業 PC（1300×600）で、日本語と English を見る。
- * 読み込む前・手順 1 の処理中・読み込んだあとの 3 つの状態で、
+ * iPad の横（1024×768・1024×600）・スマホの横（932×430・844×390・最低の 667×320 (#5583)）と
+ * 授業 PC（1300×600）で、日本語・にほんご・English を見る。
+ * 読み込む前・手順 1 の処理中・読み込んだあと・確定のあとの 4 つの状態で、
  *   - ［書き出し ▾］と手順のボタンの四角が画面の中にあり、真ん中と両端を押せる（ほかのものが上に無い）か
  *   - 評価の人数・分布の棒・タブの見えている所が、下の行に重ならないか
  *   - ［基準］［生徒］のタブを（枠の中をスクロールして）押せるか・タブの下の中身を枠の中のスクロールで見られるか
+ *     （667×320 は枠が低すぎるので見ない。上の行の詰め方は #5527）
  *   - 下まで送ったまま手順 2 を押したとき、［基準］が先頭から見えるか
  *   - 画面とページが横にはみ出さないか・1300×600 では手順が 1 行のままか
- * を出す。1 つでも外れたら exit 1。スマホの横では［① 読み込む］をその画面で押して採点を始める。
+ * を出す。1 つでも外れたら exit 1。［① 読み込む］は最低の 667×320 で押して採点を始める。
  *
  * classroom API は page.route のスタブ (dev server だけが前提)。スクショは tmp/classroom-grading-footer-*.png。
  *
@@ -24,13 +26,17 @@ const JSZip = createRequire(import.meta.url)('jszip');
 const BASE = process.env.BASE || 'http://localhost:8601';
 const LABEL = process.env.LABEL ? `${process.env.LABEL}-` : '';
 const SHOTS = fileURLToPath(new URL('../../tmp/', import.meta.url));
-const LOCALES = (process.env.LOCALES || 'ja,en').split(',');
+const LOCALES = (process.env.LOCALES || 'ja,ja-Hira,en').split(',');
 const SIZES = [
     [1300, 600],
     [1024, 768],
+    [1024, 600],
     [932, 430],
     [844, 390],
+    // いちばん低い画面。最後に置く（読み込みをこの大きさで始める）。
+    [667, 320],
 ];
+const LOWEST = SIZES[SIZES.length - 1];
 const SEATS = 40;
 const tid = (id) => `[data-testid="${id}"]`;
 const seats = Array.from({ length: SEATS }, (_, i) => i + 1);
@@ -93,7 +99,12 @@ const stub = async (page, holdSubmissions) => {
     });
     await json('**/classroom-groups/migrate', { migrated: 0 });
     await json(/\/classrooms(\?.*)?$/, { classrooms: [classroom] });
-    await json('**/classrooms/c1/grading', { grading });
+    // 確定（PUT の confirmedAt）を覚えて返す。
+    let saved = grading;
+    await page.route('**/classrooms/c1/grading', (route) => {
+        if (route.request().method() === 'PUT') saved = { ...saved, ...route.request().postDataJSON() };
+        return route.fulfill({ json: { grading: saved } });
+    });
     await json('**/classrooms/c1/members', {
         members: seats.map((n) => ({ memberId: memberId(n), seatNumber: n })),
     });
@@ -254,7 +265,7 @@ const run = async (browser, locale) => {
         }
     };
     await each('before-load');
-    // いまの大きさは最後の 844×390。ここで採点を始められるか（報告の症状）。
+    // いまの大きさは最後の 667×320。ここで採点を始められるか（報告の症状）。
     let started = true;
     try {
         await page.locator(tid('classroom-eval-load')).click({ timeout: 3000 });
@@ -264,7 +275,7 @@ const run = async (browser, locale) => {
         await page.waitForTimeout(400);
         await page.locator(tid('classroom-eval-load')).click();
     }
-    record(started, `${locale} 844x390: ［① 読み込む］を押して採点を始められる`);
+    record(started, `${locale} ${LOWEST.join('x')}: ［① 読み込む］を押して採点を始められる`);
     await page.waitForSelector(tid('classroom-eval-load-running'));
     await each('loading');
     release();
@@ -286,8 +297,12 @@ const run = async (browser, locale) => {
             ok = false;
         }
         record(ok, `${locale} ${width}x${height}: ［書き出し ▾］を開いて、中の項目を押せる`);
-        await judgePane(page, locale, [width, height]);
+        if (height > LOWEST[1]) await judgePane(page, locale, [width, height]);
     });
+    await page.setViewportSize({ width: 1300, height: 600 });
+    await page.locator(tid('classroom-eval-confirm')).click();
+    await page.waitForSelector(`${tid('classroom-eval-run-comment')}[aria-current="step"]`);
+    await each('confirmed');
     await context.close();
 };
 
