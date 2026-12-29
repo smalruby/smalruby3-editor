@@ -77,6 +77,23 @@ describe('useTeacherEvaluation: 採点の表の列', () => {
         expect(useStandardIndex).toHaveBeenCalledWith(true);
     });
 
+    test('同じ日の課題は、［授業］の過ぎた課題と同じく第何時の大きい順、名前の逆の順に並ぶ（#5329）', async () => {
+        const std = (classroomId, id, sortDate) => ({
+            classroomId,
+            groupId: 'g1',
+            sortDate,
+            standardSource: { id, version: '1.0.0' },
+        });
+        const classrooms = [
+            std('first', 'kyou-kara-programmer-first-step', '2026-12-13T03:00:02Z'),
+            std('second', 'chat-input-output', '2026-12-13T03:00:01Z'),
+            // 名前の無い課題は、クラスの名前で比べる。
+            { classroomId: 'z', groupId: 'g1', className: 'あ', sortDate: '2026-12-12T03:00:00Z' },
+            { classroomId: 'y', groupId: 'g1', className: 'い', sortDate: '2026-12-12T03:00:00Z' },
+        ];
+        expect(await columnsOf(classrooms)).toEqual(['second', 'first', 'y', 'z']);
+    });
+
     test('未定の課題が無いクラスは新しい順のまま', async () => {
         const classrooms = [
             { classroomId: 'a', groupId: 'g1', sortDate: '2026-12-13T00:00:00Z' },

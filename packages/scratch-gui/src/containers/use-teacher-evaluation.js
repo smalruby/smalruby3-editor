@@ -167,7 +167,7 @@ const useTeacherEvaluation = ({
     openSubmission,
 }) => {
     const [evalGroup, setEvalGroup] = useState(null);
-    // 目録（index.json）: 授業日が未定の課題の列を第何時の順に並べるのに使う（#3541）。
+    // 目録（index.json）: 採点簿の列を第何時の順に並べるのに使う（#3541・#5329）。
     const standardIndex = useStandardIndex((classrooms || []).some((c) => c && c.standardSource));
     // Every assignment of the class, the newest first and the undecided ones last (the gradebook's columns).
     const [evalLessons, setEvalLessons] = useState([]);
@@ -387,11 +387,14 @@ const useTeacherEvaluation = ({
         (group) => {
             clearError();
             const groupClassrooms = (classrooms || []).filter((c) => c.groupId === group.groupId);
-            // 授業日が未定の課題はいちばん右に、第何時の順に並べる（#3541。目録が読めるまでは作った順）。
+            // 同じ日の課題は［授業］の過ぎた課題と同じ順（#5329）。授業日が未定の課題はいちばん右に、第何時の順に
+            // 並べる（#3541）。目録が読めるまでは第何時が分からないので、名前の逆の順（未定は作った順）になる。
             const lessons = gradebookColumns(
                 groupClassrooms.map((c) => ({
                     classroomId: c.classroomId,
                     assignmentName: c.assignmentName || '',
+                    // 名前の無い課題を［授業］と同じ値で並べるため。
+                    className: c.className || '',
                     hasLesson: !!c.hasLesson,
                     sortDate: c.sortDate || null,
                     createdAt: c.createdAt || null,
