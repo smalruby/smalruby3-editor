@@ -101,6 +101,12 @@ describe('validateProblemCourse tells what is wrong, with the id of the problem'
         ['names for other columns', { ...table, names: ['i'] }, 'names'],
         ['the table of no problem', { ...blank, showTable: 'nothing' }, 'showTable'],
         ['the text says 表 with no table', { ...blank, text: ['表を見ましょう。'] }, 'showTable'],
+        ['the text says 表 in another way', { ...blank, text: ['上の表と同じです。'] }, 'showTable'],
+        [
+            'a hint says 表 with no table',
+            { ...edit, hints: ['書きかえる問題です。', '表に書きます。', 'c'] },
+            'showTable',
+        ],
         ['a count with no questions', { ...count, questions: [] }, 'questions'],
         ['a count with no table', without(count, 'showTable'), 'showTable'],
         [
@@ -129,6 +135,11 @@ describe('validateProblemCourse tells what is wrong, with the id of the problem'
         const steps = step.id === table.id ? [step] : [table, step];
         const problems = validateProblemCourse(courseOf(...steps));
         expect(problems.some((problem) => problem.startsWith(`${step.id}: ${field}`))).toBe(true);
+    });
+
+    test('表示 and 代表 are not a table', () => {
+        const step = { ...blank, text: ['「2」と表示します。代表の値を表します。'] };
+        expect(validateProblemCourse(courseOf(step))).toEqual([]);
     });
 
     test('the same id twice', () => {

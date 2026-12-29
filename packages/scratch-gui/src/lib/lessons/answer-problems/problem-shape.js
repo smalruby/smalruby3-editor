@@ -20,6 +20,18 @@ const isText = (value) => typeof value === 'string' && value.trim() !== '';
 const isTextList = (value) => Array.isArray(value) && value.length > 0 && value.every(isText);
 
 /**
+ * 問題の文に「表」とあるか（「表示」「表す」「代表」などは数えない）。あれば、画面に表が要る。
+ * @param {object} step - 問題。
+ * @returns {boolean} あれば true。
+ */
+export const saysTable = (step) => {
+    const { task = '', text = [], questions = [], hints = [], note = '' } = step;
+    return [task, ...text, ...questions.map((question) => question.text), ...hints, note].some((sentence) =>
+        /(?:^|[^代発])表(?![示現面さしすせ])/.test(sentence),
+    );
+};
+
+/**
  * 追える（途中で止まらない）プログラムか。
  * @param {object} course - 問題のコース。
  * @param {string} program - プログラム。
@@ -130,9 +142,8 @@ export const validateProblemCourse = (course) => {
             if (!isTextList(step.text)) tell('text がありません');
             if (step.srcOf && !programOf(course, step)) tell('srcOf の問題か、そのプログラムがありません');
             const shown = step.showTable ? findStep(course, step.showTable) : null;
-            const saysTable = /表を|表は/.test([step.task, ...(step.text || [])].join(''));
             if (step.showTable && (!shown || !shown.probe)) tell('showTable の問題に、表がありません');
-            else if (saysTable && step.kind !== PROBLEM_KINDS.TABLE && !step.showTable) {
+            else if (saysTable(step) && step.kind !== PROBLEM_KINDS.TABLE && !step.showTable) {
                 tell('showTable がありません。文に「表」があるので、表をいっしょに見せます');
             }
             const check = CHECKS[step.kind];

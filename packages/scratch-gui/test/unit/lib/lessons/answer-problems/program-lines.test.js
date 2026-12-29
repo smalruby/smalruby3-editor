@@ -1,10 +1,12 @@
 // エディタの行と、問題文の行番号 (01) の対応。
 import { parse, settingsSentences } from '@smalruby/ja-notation';
+import { sourceOf } from '../../../../../src/lib/lessons/answer-problems/problem-program';
 import {
     promiseLineCount,
     toEditorLine,
     toProgramLine,
 } from '../../../../../src/lib/lessons/answer-problems/program-lines';
+import { traceProgram } from '../../../../../src/lib/lessons/answer-problems/trace-program';
 
 const FROM_ONE = settingsSentences({ indexBase: 1 });
 
@@ -50,5 +52,32 @@ describe('toProgramLine / toEditorLine', () => {
     test('the numbers stay with no promise', () => {
         expect(toProgramLine('x = 1', 1)).toBe(1);
         expect(toEditorLine('x = 1', 1)).toBe(1);
+    });
+});
+
+// 生徒は約束の行も消したり、上に行を足したりできる。動かす本文の行番号が、エディタの行とずれないこと。
+describe('sourceOf keeps the numbers of the lines of the editor', () => {
+    const course = { settings: { indexBase: 1 } };
+    test.each([
+        ['the promise as it is', [...FROM_ONE, 'x = y']],
+        ['no promise', ['x = y']],
+        ['a blank line above the promise', ['', ...FROM_ONE, 'x = y']],
+        ['blank lines around the promise', ['  ', '', ...FROM_ONE, '', 'x = y']],
+        ['a blank line and no promise', ['', 'x = y']],
+        ['a comment above the promise', ['# 気温の問題', ...FROM_ONE, 'x = y']],
+        [
+            'another promise under a comment',
+            [...FROM_ONE, '# 気温の問題', ...settingsSentences({ indexBase: 0 }), 'x = y'],
+        ],
+        ['a promise of another index under a comment', ['# 気温', '# すべての配列の添字は 0 から始まる。', 'x = y']],
+    ])('%s', (_name, rows) => {
+        const text = rows.join('\n');
+        const { error } = traceProgram(sourceOf(course, text));
+        expect(toEditorLine(text, error.line)).toBe(rows.length);
+    });
+
+    test('the promise of the course wins over the one the student wrote', () => {
+        const text = '# 気温\n# すべての配列の添字は 0 から始まる。\nA = [5, 6]\n表示する(A[1])';
+        expect(traceProgram(sourceOf(course, text)).out).toEqual(['5']);
     });
 });

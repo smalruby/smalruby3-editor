@@ -1,7 +1,8 @@
 // === Smalruby: This file is Smalruby-specific (answer problems: programs and answers of a problem) ===
 // 問題のデータ（形は docs/lessons/README.md の「答えを書く問題」）から、プログラムと答えを取り出す純粋関数。
 // 答えはデータに書かず、プログラムを追って求める。
-import { settingsSentences, withSettings } from '@smalruby/ja-notation';
+import { settingsSentences } from '@smalruby/ja-notation';
+import { isPromise, promiseLineCount } from './program-lines';
 import { traceProgram } from './trace-program';
 
 /**
@@ -27,15 +28,21 @@ export const programOf = (course, step) => {
 
 /**
  * プログラムの冒頭に、コースの約束（`settings`）のコメントを付ける。日本語タブに入れる本文・動かす本文・追う本文は、
- * どれもこれを通す。生徒が約束の行を消しても、同じ意味で動く。
+ * どれもこれを通す。生徒が約束の行を消しても、同じ意味で動く。書いてあった約束を替えても、プログラムの行番号は変わらない
+ * （約束の上の空の行は、約束といっしょに外す。コメントの下にある約束は、行を残して空にする）。
  * @param {object} course - 問題のコース。
  * @param {string} program - プログラム（約束の行があってもよい）。
  * @returns {string} 本文。
  */
 export const sourceOf = (course, program) => {
     const text = program.replace(/\r\n/g, '\n');
-    const settings = course.settings || {};
-    return settingsSentences(settings).length > 0 ? withSettings(text, settings) : text;
+    const promises = settingsSentences(course.settings || {});
+    if (promises.length === 0) return text;
+    const rows = text.split('\n').slice(promiseLineCount(text));
+    const isComment = (row) => /^\s*(?:#|\/\/|$)/.test(row);
+    const firstCode = rows.findIndex((row) => !isComment(row));
+    const headerEnd = firstCode < 0 ? rows.length : firstCode;
+    return [...promises, ...rows.map((row, i) => (i < headerEnd && isPromise(row) ? '' : row))].join('\n');
 };
 
 /**

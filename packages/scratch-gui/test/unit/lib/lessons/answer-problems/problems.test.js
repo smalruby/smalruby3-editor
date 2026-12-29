@@ -14,7 +14,7 @@ import {
     sourceOf,
     tableOf,
 } from '../../../../../src/lib/lessons/answer-problems/problem-program';
-import { validateProblemCourse } from '../../../../../src/lib/lessons/answer-problems/problem-shape';
+import { saysTable, validateProblemCourse } from '../../../../../src/lib/lessons/answer-problems/problem-shape';
 import { traceProgram } from '../../../../../src/lib/lessons/answer-problems/trace-program';
 import { TRACE_TABLE } from '../../../../../src/lib/lessons/answer-problems/trace-table';
 import '../../../../helpers/to-match-vm';
@@ -86,6 +86,14 @@ test('array-index-l2-edit stops at (04) in the trace, and goes on in the VM', as
     expect((await traceJaOnVm(source)).out).toEqual(['3回増えた']);
 });
 
+// 空欄のまちがいは、VM では正解と同じ表示になることがある。空欄は実行器で判定する。
+test('a wrong set of choices of array-index-l1-blank shows the goal in the VM, and stops in the trace', async () => {
+    const [, course, step] = ALL.find(([id]) => id === 'array-index-l1-blank');
+    const wrong = sourceOf(course, fillBlanks(step.src, { ア: 'Kion[ichiban]', イ: 'Kion[i]', ウ: 'ichiban' }));
+    expect((await traceJaOnVm(wrong)).out).toEqual(goalOf(course, step));
+    expect(traceProgram(wrong).error).toMatchObject({ kind: 'runtime', line: 4 });
+});
+
 describe('the tables', () => {
     /** 表の行が終わった所に、表の値を表示する行を足す。 */
     const showRows = (program, { line, cols }) => {
@@ -116,7 +124,7 @@ describe('the tables', () => {
         expect(given.flat()).toContain(0);
     });
 
-    test.each(ALL.filter(([, , step]) => /表を|表は/.test([step.task, ...step.text].join(''))))(
+    test.each(ALL.filter(([, , step]) => saysTable(step)))(
         '%s says 表, and the screen has one (A5)',
         (_id, course, step) => {
             expect(tableOf(course, step)).not.toBeNull();

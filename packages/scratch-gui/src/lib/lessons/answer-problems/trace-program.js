@@ -4,7 +4,7 @@
 // 読むのはスモウルビーと同じ ja-notation の構文木。式と文の意味は、本物のスモウルビー（VM）に合わせる
 // （test/unit/lib/lessons/answer-problems/ で、VM と同じ記録になるかを確かめている）。
 // 使えない書き方・計算できない値は、黙って別の結果にせず、行の番号と直し方の分かる文を返して止まる。
-// VM は、まだ何も入っていない変数を 0、番号の外れた配列を空の値、0 での割り算を Infinity として続けるが、
+// VM は、まだ何も入っていない変数を 0、番号の外れた配列を空の値、0 での割り算を Infinity、数の形の文字（"3"）を数として続けるが、
 // ここではそこで止まる（まちがいに気づけるように）。
 import { parse } from '@smalruby/ja-notation';
 import { jaNotationErrors } from '../../dncl/ja-notation-errors';
@@ -92,6 +92,20 @@ const textOf = (raw) => {
     const inner = raw.slice(1, -1);
     if (/#\{|\\[^"'\\]/.test(inner)) unsupported('この問題では使えない文字の書き方です。');
     return inner.replace(/\\(.)/g, '$1');
+};
+
+/**
+ * つないで表示するときの、じかに書いた数。小数の形で書いた整数は 1.0 のまま（1.00 も 1.0）、ほかは数（1.50 は 1.5、007 は 7）。
+ * @param {object} e - 式の構文木。
+ * @returns {?string} 表示。じかに書いた数でなければ null。
+ */
+const writtenNumber = (e) => {
+    if (e.type === 'Number') {
+        const value = Number(e.value);
+        return e.value.includes('.') && Number.isInteger(value) ? `${value}.0` : String(value);
+    }
+    const inner = e.type === 'Unary' && e.operator === '-' && e.operand.type === 'Number' && writtenNumber(e.operand);
+    return inner ? `-${inner}` : null;
 };
 
 /** 1 つのプログラムを追う。 */
@@ -266,11 +280,8 @@ class Tracer {
         if (e.type !== 'Call') unsupported();
         if (e.name !== '表示する') this.call(e);
         if (e.args.length === 0) fail('「表示する( )」の ( ) の中に、表示するものを書きます。');
-        // 数をじかに書いたものは、つなぐときに書いたまま（1.0 は 1.0）、1 つだけなら数（1）になる
         const joins = e.args.length > 1;
-        this.record.out.push(
-            e.args.map((arg) => (joins && arg.type === 'Number' ? arg.value : String(this.value(arg)))).join(''),
-        );
+        this.record.out.push(e.args.map((arg) => (joins && writtenNumber(arg)) || String(this.value(arg))).join(''));
     }
 
     simple(s) {
@@ -346,7 +357,12 @@ class Tracer {
         });
     }
 
-    statement(s) {
+    /**
+     * 1 つの文を動かす。
+     * @param {object} s - 文。
+     * @param {boolean} startsLine - 行のはじめの文か（`a = 0, b = 1` は 2 つの文だが、1 行として数える）。
+     */
+    statement(s, startsLine) {
         if (s.type === 'If') {
             this.branch(s);
         } else if (s.type === 'While') {
@@ -359,7 +375,7 @@ class Tracer {
             this.counting(s);
         } else {
             this.visit(s.line);
-            this.tally('count', s.line);
+            if (startsLine) this.tally('count', s.line);
             this.simple(s);
         }
     }
@@ -367,9 +383,11 @@ class Tracer {
     block(statements) {
         statements
             .filter((s) => s.type !== 'Comment')
-            .forEach((s) => {
-                this.statement(s);
-                if (this.probe && s.line - this.offset === this.probe.line) this.row();
+            .forEach((s, i, all) => {
+                const isOnLineOf = (other) => Boolean(other) && other.line === s.line;
+                this.statement(s, !isOnLineOf(all[i - 1]));
+                const endsLine = !isOnLineOf(all[i + 1]);
+                if (this.probe && endsLine && s.line - this.offset === this.probe.line) this.row();
             });
     }
 

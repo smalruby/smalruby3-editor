@@ -8,7 +8,7 @@ import { withSettings } from '@smalruby/ja-notation';
  * @param {string} row - 本文の 1 行。
  * @returns {boolean} 約束なら true。
  */
-const isPromise = (row) => row.trim() !== '' && withSettings(row, {}) === '';
+export const isPromise = (row) => row.trim() !== '' && withSettings(row, {}) === '';
 
 /**
  * 冒頭の約束が、何行あるか。約束と約束のあいだの空の行も数える。ふつうのコメントは、プログラムの行に数える。

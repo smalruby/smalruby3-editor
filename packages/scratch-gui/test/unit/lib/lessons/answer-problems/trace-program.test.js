@@ -33,6 +33,18 @@ describe('traceProgram', () => {
         expect(checks).toEqual({ 2: 4, 4: 3 });
     });
 
+    test('two assignments on a line are one line for the counts and the table', () => {
+        const { count, rows } = traceProgram(
+            program('i を 1 から 2 まで 1 ずつ増やしながら繰り返す:', '    a = i, b = a * 2', '    表示する(b)'),
+            { probe: { line: 2, cols: ['a', 'b'] } },
+        );
+        expect(count).toEqual({ 2: 2, 3: 2 });
+        expect(rows).toEqual([
+            [1, 2],
+            [2, 4],
+        ]);
+    });
+
     test('gives a row of the table each time the line ends (the whole もし for its first line)', () => {
         const { rows, rowSteps, steps } = traceProgram(
             program(
@@ -150,6 +162,10 @@ describe('traceProgram means the same as the VM', () => {
         [
             'decimals ending in 0',
             'x = 1.50\n表示する(x, "a")\n表示する(1.0)\n表示する(1.0, "a")\nA = [2.0]\n表示する(A[0])',
+        ],
+        [
+            'numbers written as they are, joined',
+            '表示する(1.50, "a")\n表示する(1.00, "a")\n表示する(-1.0, "a")\n表示する(-1.50, "a")\n表示する(007, "a")\n表示する(-3, "a")\n表示する(100000000000000000000000, "a")',
         ],
         ['very large and small numbers', '表示する(1000000 * 1000000 * 1000000 * 10000)\n表示する(1 / 10000000)'],
         ['more than one value', 'x = 3\n表示する("a", x, x + 1, "b")\n表示する("")\n表示する("q\\"r")'],
