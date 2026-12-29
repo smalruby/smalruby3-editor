@@ -15,9 +15,10 @@
  * 課題名が長いとき (#5598) は、低い画面（932×430・844×390・812×375・740×360・667×320）だけで、結果の帯が出ているあいだも
  * 全部の大きさで同じことを見る。課題名が［‹ 採点簿］と同じ行の 1 行か・処理中の帯が 1 行で件数が見えるか・
  * 札［確定］が切れずに見えるか・「…」で縮めた課題名の全部をタップで読めるかも見る。
- * レッスンの課題（「○○ のレッスンの点」の行がある・#5609）は、短い課題名（lesson）と長い課題名（lesson-49字）で、低い画面
+ * レッスンの課題（「○○ のレッスンの点」の行がある・#5609）は、短い課題名（lesson）と長い課題名（lesson-49字）、必須の点を使わない
+ * 理由の文が出る形（lesson-必須だけ・lesson-必須だけ-49字・lesson-必須なし）で、低い画面
  * （932×430・844×390・812×375・740×360）の読む前・処理中・読んだあと・AI の採点中と結果（要確認あり。帯が消えない）・確定のあと・失敗を見る。
- * 高さ 500px 以下で帯が出ているあいだだけ点の説明の文が消え、点の欄は残ることと、見出しの課題名と前後の文の高さがそろうことも見る。
+ * 高さ 500px 以下で帯が出ているあいだだけ点の説明の文と理由の文が消え、点の欄は残ることと、見出しの課題名と前後の文の高さがそろうことも見る。
  * 667×320 では、帯が無くてもこの行のぶん 2 行目が切れる（#5607）ので、判定せずに、切れている高さだけを INFO で出す。
  * PASS / FAIL を出す。1 つでも外れたら exit 1。［① 読み込む］は、いちばん低い画面で押して採点を始める。
  *
@@ -65,7 +66,19 @@ const LESSON = {
     submitWork: true,
     scoring: { total: 100, requiredPoints: 70, optionalPoints: 30 },
 };
-const LESSON_NAMES = { lesson: SHORT_NAME, 'lesson-49字': LONG_NAMES['49字'] };
+const LESSON_NAMES = {
+    lesson: SHORT_NAME,
+    'lesson-49字': LONG_NAMES['49字'],
+    'lesson-必須だけ': SHORT_NAME,
+    'lesson-必須だけ-49字': LONG_NAMES['49字'],
+    'lesson-必須なし': SHORT_NAME,
+};
+// 必須だけ・必須なしの課題は、必須の点を使わない理由の文（「（使いません: …）」）が欄の横に出る。
+const lessonOf = (nameKey) => {
+    if (nameKey.includes('必須だけ')) return { ...LESSON, requiredChallengeIds: LESSON.challengeIds };
+    if (nameKey.includes('必須なし')) return { ...LESSON, requiredChallengeIds: [] };
+    return LESSON;
+};
 // 流す課題名を絞る（例: NAMES=49字,short,lesson）。
 const NAMES = (
     process.env.NAMES || ['short', ...Object.keys(LONG_NAMES), ...Object.keys(LESSON_NAMES)].join(',')
@@ -270,7 +283,7 @@ const measure = (page) =>
     });
 
 /** レッスンの課題の「レッスンの点」の行 (#5609)。 */
-const judgeLessonScoring = async (page, name, height) => {
+const judgeLessonScoring = async (page, name, height, hasReason) => {
     const m = await page.evaluate(() => {
         const get = (id) => document.querySelector(`[data-testid="${id}"]`);
         const shown = (el) => Boolean(el) && el.getClientRects().length > 0;
@@ -287,12 +300,17 @@ const judgeLessonScoring = async (page, name, height) => {
         return {
             band: shown(get('classroom-eval-progress')) || shown(get('classroom-eval-result')),
             hint: shown(get('classroom-lesson-scoring-each')),
+            reason: shown(get('classroom-lesson-scoring-required-unused')),
             inputs: ['total', 'required'].every((id) => shown(get(`classroom-lesson-scoring-${id}`))),
             tops,
         };
     });
     const wanted = !(m.band && height <= 500);
     record(m.hint === wanted, `${name}: 点の説明の文が${wanted ? '見える' : '消えている'}`, m.band ? '帯あり' : '帯なし');
+    record(
+        m.reason === (wanted && hasReason),
+        `${name}: 必須の点を使わない理由の文が${wanted && hasReason ? '見える' : '出ていない'}`,
+    );
     record(m.inputs, `${name}: 満点・必須の点の欄が見える`);
     const gap = Math.max(...m.tops) - Math.min(...m.tops);
     record(m.tops.length > 1 && gap < 0.5, `${name}: 見出しの課題名と前後の文の高さがそろう`, `ずれ ${gap.toFixed(1)}px`);
@@ -324,7 +342,7 @@ const judge = async (page, locale, [width, height], state, long) => {
     record(!m.covered.length, `${name}: 下の行のボタンを全部押せる`, m.covered.join(' '));
     record(!m.overlapped.length, `${name}: 人数・棒・タブが下の行に重ならない`, m.overlapped.join(' '));
     record(!m.wide, `${name}: 横にはみ出さない`, `画面の縦 ${m.screen}・行の上端 ${m.rowTop}`);
-    if (LESSON_NAMES[long]) await judgeLessonScoring(page, name, height);
+    if (LESSON_NAMES[long]) await judgeLessonScoring(page, name, height, long.includes('必須'));
     if (width === 1300) record(m.lines === 1, `${name}: 手順は 1 行のまま`, m.boxes.join(' | '));
     // 長い課題名は組み合わせが多いので、画像はいちばん低い画面だけ残す。
     if (long && height > (LESSON_NAMES[long] ? LESSON_SIZES.at(-1)[1] : LOWEST[1])) return;
@@ -409,7 +427,7 @@ const run = async (browser, locale, nameKey) => {
     });
     const page = await context.newPage();
     let release = () => {};
-    await stub(page, new Promise((resolve) => { release = resolve; }), assignmentName, isLesson ? LESSON : null);
+    await stub(page, new Promise((resolve) => { release = resolve; }), assignmentName, isLesson ? lessonOf(long) : null);
     await openGrading(page, locale);
     if (isLesson) await page.waitForSelector(tid('classroom-eval-lesson-scoring'));
     const cutAtLowest = async (state) => {
