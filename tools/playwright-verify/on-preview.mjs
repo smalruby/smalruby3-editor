@@ -1,7 +1,7 @@
 // 確かめのスクリプトを、手元の dev server の代わりに CI のプレビュー（https://preview.smalruby.app/<slug>/）で流す。
 //   node tools/playwright-verify/on-preview.mjs --pr <PR> <script.mjs> [script の引数...]
 //   node tools/playwright-verify/on-preview.mjs --url <プレビューの URL> <script.mjs> [...]
-// --pr は、PR の head のプレビューができるまで待つ（最長 20 分）。できていなければスクリプトを流さない。
+// --pr は、PR の head のプレビューができるまで待つ（最長 8 分。まだなら、もう一度流す）。できていなければスクリプトを流さない。
 // スクリプトには BASE と BASE_URL で URL を渡す。HEADLESS などほかの環境変数はそのまま渡る。
 import { execFileSync, spawnSync } from 'node:child_process';
 import path from 'node:path';
@@ -22,7 +22,7 @@ if (!['--pr', '--url'].includes(flag) || !value || !script) {
 let url = value;
 if (flag === '--pr') {
     const tool = path.join(here, '..', 'autopilot', 'bin', 'preview-status');
-    const status = JSON.parse(execFileSync(tool, ['--pr', value, '--wait', '20'], { encoding: 'utf8' }));
+    const status = JSON.parse(execFileSync(tool, ['--pr', value, '--wait', '8'], { encoding: 'utf8' }));
     if (!status.ready) fail(`${status.text}（state: ${status.state}）`);
     url = status.url;
 }

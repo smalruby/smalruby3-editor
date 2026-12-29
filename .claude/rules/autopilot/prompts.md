@@ -237,7 +237,7 @@ daemon 側: 🧱 infra の Issue は、PR の merge で Project は Close に進
 - worker の UI 確認は **`tools/autopilot/bin/pw-check`（playwright パッケージの bundled
   chromium・headless）**。**Playwright MCP は使わない**（host Chrome 依存でコンテナ内では
   失敗する）。スクショは `tmp/` 配下に保存。
-- scratch-gui の画面は **CI のプレビュー**で確かめる（`preview-status --pr <PR> --wait 20`）。プロンプトに `npm start` を書かない。
+- scratch-gui の画面は **CI のプレビュー**で確かめる（`preview-status --pr <PR> --wait 9`）。プロンプトに `npm start` を書かない。
   手元の dev server は例外で、`bin/dev-server start` / `stop` だけで動かす（コンテナで 1 つ・最長 15 分・#5567）。
 - 音 / autoplay 依存の確認は headless では信用できない → daemon の DoD headful 引き継ぎ
   （`applyDodHandoffs`）で人間/ホスト Claude に渡す（`docs/autopilot/README.md`）。

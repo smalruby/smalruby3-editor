@@ -1313,7 +1313,7 @@ verify フェーズ（`autopilot-verify`）が headless Playwright で自己完�
 
 - **自己完結ページ（autopilot monitor 等）**: dev server 不要。daemon の `http://localhost:8787/` を開くか、
   `MONITOR_HTML` を静的 serve して確認。
-- **scratch-gui の UI**: CI のブランチのプレビューで確かめる（`preview-status --pr <PR> --wait 20` で待ち、`pw-check` か
+- **scratch-gui の UI**: CI のブランチのプレビューで確かめる（`preview-status --pr <PR> --wait 9` で待ち、`pw-check` か
   `tools/playwright-verify/on-preview.mjs` で流す）。手元の dev server は例外（下の「手元の dev server は 1 つまで」）。
 
 **音・autoplay など実 Chrome が必須のケースだけ**、従来どおり daemon が「**ホスト側 Claude（headful

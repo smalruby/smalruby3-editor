@@ -34,7 +34,7 @@ rm -rf .profiles
 手元の dev server（webpack）は 1 つで 2〜3 GB を使うので、コンテナの中の確かめは CI のブランチのプレビューで行う。
 
 ```bash
-node on-preview.mjs --pr <PR> verify-<機能>.mjs      # プレビューができるまで待ってから流す（最長 20 分）
+node on-preview.mjs --pr <PR> verify-<機能>.mjs      # プレビューができるまで待ってから流す（最長 8 分。まだなら、もう一度流す）
 node on-preview.mjs --url https://preview.smalruby.app/<slug>/ verify-<機能>.mjs
 ```
 

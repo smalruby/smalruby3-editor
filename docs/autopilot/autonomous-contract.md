@@ -445,7 +445,7 @@ PR の base が `topic/...` の Issue（EPIC の sub-issue）では、daemon が
   変えたい差分を Issue にコメントして `signal:"hitl"` で人間に返す（`autopilot-implement.md` の 3.5）。
   個人のトークンで代わりに push・PR 作成をしない（脅威 T11・#2902）。
 - **画面の確かめは CI のプレビューで行う**（#5567）: 画面を変えた push には `[skip preview]` を付けず、
-  `tools/autopilot/bin/preview-status --pr <PR> --wait 20` で待ってから確かめる。手元の dev server は例外で、
+  `tools/autopilot/bin/preview-status --pr <PR> --wait 9` で待ってから確かめる。手元の dev server は例外で、
   `tools/autopilot/bin/dev-server` だけで動かす（コンテナで 1 つ・最長 15 分）。
 - **プレビューの費用**: 画面の確かめが要らず、次に読むのが AI のレビューだけの push（implement・AI のレビューに答える address-review）は、
   最後の commit の本文に `[skip preview]` だけの行を足し（`-m "[skip preview]"`）、CI にブランチのプレビューを作らせない（テストは流れる）。
@@ -537,7 +537,7 @@ worker（verify / review フェーズ）は **`playwright` パッケージの bu
   開くか、`MONITOR_HTML` 等を静的 serve して確認（ヘルパー `tools/autopilot/bin/pw-check`）。
   **daemon を起動しない**（8787 は動いている daemon と取り合いになる。別のポートでも同じ Project を動かし、
   終わるときに herdr の session ごと worker を止める）。daemon の動きは unit テスト（`startHttp` を port 0 で）で確かめる。
-- **scratch-gui の UI**: **CI のプレビュー**で確かめる（`preview-status --pr <PR> --wait 20`）。手元の dev server は例外で、
+- **scratch-gui の UI**: **CI のプレビュー**で確かめる（`preview-status --pr <PR> --wait 9`）。手元の dev server は例外で、
   `bin/dev-server start` / `stop` だけで動かす（§5）。
 - **音 / autoplay 依存**: headless chromium では信用できない（`e2e-test.md` の既知事項）→ 実 Chrome が
   要るため **ホスト/人間へ引き継ぐ**（下記 `applyDodHandoffs` の headful 引き継ぎ）。

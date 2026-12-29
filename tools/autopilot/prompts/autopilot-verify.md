@@ -125,8 +125,9 @@ GUI の Issue なら、その API はもう stg（と prod）にあるので、�
 **プレビューが PR の head の commit のものかを先に確かめる**。画面の確かめが要らない push は
 `[skip preview]` を付けるので（プレビューの費用を減らすため・`docs/autopilot/autonomous-contract.md` §5）、
 プレビューは前の commit のままのことがある。CI の preview-deploy は飛ばしても「成功」で終わるので、
-CI の結果ではなく `"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/preview-status --pr <PR> --wait 20` の `state` で見る
-（`--wait` は CI が作り終えるまで待つ。Bash の制限時間は 10 分なので、バックグラウンドで流して通知を待つ）:
+CI の結果ではなく `"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/preview-status --pr <PR> --wait 9` の `state` で見る
+（`--wait` は CI が作り終えるまで、その分数まで待つ。Bash の制限時間を 10 分（600000）にして**前面で**流す。
+バックグラウンドで流して待たない。画面が動かないと、見張りが worker を止まったと見て再起動する）:
 
 - `ready` → そのまま確かめる。
 - `stale`（プレビューが head より古い）→ 空の commit で作らせてから待つ。印は付けない:
@@ -135,7 +136,7 @@ CI の結果ではなく `"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/preview-stat
     -m "Co-Authored-By: Claude Opus 4.8 (1M context) <noreply@anthropic.com>"
   bin/autopilot-push --base "${AUTOPILOT_BASE_BRANCH:-develop}"
   ```
-  push のあと、もう一度 `preview-status --pr <PR> --wait 20` を流し、`ready` になってから確かめる。
+  push のあと、もう一度 `preview-status --pr <PR> --wait 9` を流し、`ready` になってから確かめる。
   1 回作らせても `ready` にならなければ、手元の dev server で確かめる（下）。
 - `building` / `no-ci` → まだできていない。もう一度 `--wait` で待つ。
 - `failed` / `missing` → `ci-failures <PR>` で理由を見る。自分の変更が原因なら直す。関係なければ流し直し
@@ -169,7 +170,7 @@ node "${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/pw-check \
   --wait '[class*="gui_editor-wrapper"]' --timeout 90000 --eval '<DoD 確認式>'
 
 # tools/playwright-verify/ の確かめのスクリプトを、プレビューで流す（できるまで待つ。BASE を渡す）
-node tools/playwright-verify/on-preview.mjs --pr <PR> tools/playwright-verify/verify-<機能>.mjs
+node "${AUTOPILOT_TOOLS:-tools/autopilot}"/../playwright-verify/on-preview.mjs --pr <PR> tools/playwright-verify/verify-<機能>.mjs
 ```
 
 ##### 手元の dev server（例外・#1381・#5567）

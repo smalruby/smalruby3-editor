@@ -19,7 +19,7 @@ const USAGE = `dev-server — 手元の dev server を、コンテナ全体で 1
   tools/autopilot/bin/dev-server stop      自分の作業場のものだけを止める
   tools/autopilot/bin/dev-server status    だれが使っているかと残りの時間
 
-画面の確かめは、先に CI のプレビューで行う（tools/autopilot/bin/preview-status --pr <PR> --wait 20）。
+画面の確かめは、先に CI のプレビューで行う（tools/autopilot/bin/preview-status --pr <PR> --wait 9）。
 終了コード: 0 = 使える / 3 = ほかが使っている・メモリが足りない（プレビューで確かめる） / 1 = 失敗
 `;
 
@@ -68,7 +68,7 @@ function isInside(dir, worktree) {
 }
 
 const PREVIEW_HINT = '手元で待たずに、CI のプレビューで確かめる'
-    + '（push → tools/autopilot/bin/preview-status --pr <PR> --wait 20 → pw-check か on-preview.mjs）。';
+    + '（push → tools/autopilot/bin/preview-status --pr <PR> --wait 9 → pw-check か on-preview.mjs）。';
 
 /**
  * 持ち主と残りの時間の 1 行。

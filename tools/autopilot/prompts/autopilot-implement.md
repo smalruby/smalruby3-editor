@@ -173,9 +173,9 @@ bin/bot-gh pr create --repo "$AUTOPILOT_REPO" --draft --base "${AUTOPILOT_BASE_B
 **CI のプレビューで確かめる。手元で dev server（webpack）を起動しない**。webpack は 1 つで 2〜3 GB を使い、
 動かしているあいだ、ほかの worker を始められなくなる。CI を待つ時間（5〜10 分ほど）は気にしなくてよい。
 
-1. プレビューができるまで待つ: `"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/preview-status --pr <PR> --wait 20`（Bash の制限時間は 10 分なので、
-   バックグラウンドで流して通知を待つ）。
-2. `state` が `ready` なら、`pw-check` か `node tools/playwright-verify/on-preview.mjs --pr <PR> <確かめのスクリプト>` で確かめる
+1. プレビューができるまで待つ: `"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/preview-status --pr <PR> --wait 9`。Bash の制限時間を 10 分（600000）にして
+   **前面で**流し、`building` / `no-ci` ならもう一度流す。バックグラウンドで流して待たない（画面が動かないと、見張りが worker を止まったと見て再起動する）。
+2. `state` が `ready` なら、`pw-check` か `node "${AUTOPILOT_TOOLS:-tools/autopilot}"/../playwright-verify/on-preview.mjs --pr <PR> <確かめのスクリプト>` で確かめる
    （書き方は `tools/autopilot/prompts/autopilot-verify.md` の 3-B）。
 3. 直したら、また push してプレビューで確かめる。1 回の push で確かめることをまとめ、push の回数を減らす。
 4. プレビューでは確かめられないとき（プレビューを作る CI が自分の変更と関係なく落ちている・手元でしか動かない設定）だけ、
