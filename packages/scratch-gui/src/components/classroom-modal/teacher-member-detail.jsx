@@ -83,7 +83,9 @@ const TeacherMemberDetail = ({
         !draftIsForShown &&
         (hasCommentDraft || returnDraft.resubmit === true);
     // コメントの欄の上に出すもの（知らせ・前のコメント）があるか。
-    const hasReturnNotes = isReplaced || isNewSubmission || !!(shownMember && shownMember.previousTeacherComment);
+    const hasNewSubmissionNote = isReplaced || isNewSubmission;
+    const hasPreviousComment = !!(shownMember && shownMember.previousTeacherComment);
+    const hasReturnNotes = hasNewSubmissionNote || hasPreviousComment;
     const returnChanged = commentText.trim() !== savedComment.trim() || resubmit !== savedResubmit;
     // 「退室させる」の確認（#1923 C3）。押してすぐ退室させない。
     const [confirmingRemove, setConfirmingRemove] = useState(false);
@@ -398,6 +400,7 @@ const TeacherMemberDetail = ({
                         className={classNames(
                             styles.memberDetailBody,
                             hasReturnNotes && styles.memberDetailBodyCompact,
+                            hasNewSubmissionNote && hasPreviousComment && styles.memberDetailBodyTight,
                         )}
                     >
                         {/* Image carousel */}
@@ -482,7 +485,7 @@ const TeacherMemberDetail = ({
                         </div>
                         {hasReturnNotes && (
                             <div className={styles.commentSection}>
-                                {(isReplaced || isNewSubmission) && (
+                                {hasNewSubmissionNote && (
                                     <div
                                         className={styles.newSubmissionNote}
                                         data-testid="classroom-member-detail-new-submission"

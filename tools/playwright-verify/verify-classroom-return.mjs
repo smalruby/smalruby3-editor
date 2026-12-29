@@ -1,7 +1,7 @@
-// 先生の返却（EPIC #5514 S3・#5554）を 1300×600 で確かめる。
+// 先生の返却（EPIC #5514 S3・#5554）を 1300×600（VIEWPORT で変えられる）で確かめる。
 //   - 「見ました」「直して、もう一度出してもらう」を選んで返す。返したあとも変えられる。
 //   - 出し直しと重なったら（409 submissionReplaced）「新しい提出があります」。書いたコメントは残り、「もう一度」は外れる。
-//   - 前のコメントが、メンバーの詳細と採点の画面に出る。
+//   - 前のコメントが、メンバーの詳細と採点の画面に出る。知らせと両方出ても、どちらの 1 行目も隠れない（#5603）。
 //   - 採点のまとめて返却は、出し直した席を飛ばして残りに返し、その席を知らせる（#5535）。
 //   - アーカイブの確認に「生徒の振り返りからも消えます」と出る。
 // classroom API は page.route で、出し直し・返却の状態を持つ小さなサーバーに差しかえる（dev server だけが前提）。
@@ -9,6 +9,7 @@
 //   node verify-classroom-return.mjs
 //   DOCS_SHOTS=1 node verify-classroom-return.mjs     # + docs/classroom/screenshots
 //   LOCALE=en node verify-classroom-return.mjs       # 英語（既定は ja。文が長く、選択の行が高くなりやすい）
+//   VIEWPORT=1024x600 node verify-classroom-return.mjs   # タブレットの最低の大きさ（docs の画像は撮らない）
 //   BASE=https://preview.smalruby.app/<slug> node verify-classroom-return.mjs
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
@@ -20,8 +21,10 @@ const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const SHOT_DIR = process.env.SHOT_DIR || resolve(REPO_ROOT, 'tmp');
 const DOCS_DIR = resolve(REPO_ROOT, 'docs/classroom/screenshots');
 const LOCALE = process.env.LOCALE || 'ja';
-const DOCS_SHOTS = process.env.DOCS_SHOTS === '1' && LOCALE === 'ja';
-const VIEWPORT = { width: 1300, height: 600 };
+const [width, height] = (process.env.VIEWPORT || '1300x600').split('x').map(Number);
+const VIEWPORT = { width, height };
+const SIZE = `${width}×${height}`;
+const DOCS_SHOTS = process.env.DOCS_SHOTS === '1' && LOCALE === 'ja' && SIZE === '1300×600';
 mkdirSync(SHOT_DIR, { recursive: true });
 
 const results = [];
@@ -144,7 +147,7 @@ await page.route('https://example.invalid/**', (r) => r.fulfill({ status: 404, b
 
 const shoot = async (name, doc) => {
     await page.waitForTimeout(400);
-    await page.screenshot({ path: resolve(SHOT_DIR, `classroom-return-${LOCALE === 'ja' ? '' : `${LOCALE}-`}${name}.png`) });
+    await page.screenshot({ path: resolve(SHOT_DIR, `classroom-return-${LOCALE === 'ja' ? '' : `${LOCALE}-`}${width === 1300 ? '' : `${width}-`}${name}.png`) });
     if (DOCS_SHOTS && doc) await page.screenshot({ path: resolve(DOCS_DIR, doc) });
 };
 const idle = () =>
@@ -171,10 +174,35 @@ const measure = async (name) => {
                 const hit = document.elementFromPoint(field.left + 20, field.top + dy);
                 return !!hit && hit.matches('[data-testid="classroom-member-detail-comment"]');
             }),
+            // 知らせと前のコメント（出ているものだけ）の 1 行目が、ほかのものに隠れていないか（#5603）。
+            // 「見える行 / 全部の行」も出す。前のコメントは、見出しではなく先生の書いた文の行を見る。
+            notes: ['new-submission', 'previous-comment'].flatMap((id) => {
+                const box = document.querySelector(`[data-testid="classroom-member-detail-${id}"]`);
+                if (!box) return [];
+                const range = document.createRange();
+                range.selectNodeContents(id === 'previous-comment' ? box.lastChild : box.querySelector('span'));
+                const lines = [];
+                for (const rect of range.getClientRects()) {
+                    if (rect.width < 1) continue;
+                    const last = lines[lines.length - 1];
+                    if (!last || rect.top > last.top + rect.height / 2) lines.push(rect);
+                }
+                const shown = lines.map((rect) =>
+                    [rect.top + 1, rect.bottom - 1].every((y) => {
+                        const hit = document.elementFromPoint(rect.left + Math.min(4, rect.width / 2), y);
+                        return !!hit && box.contains(hit);
+                    }),
+                );
+                return [{ id, first: !!shown[0], lines: `${shown.filter(Boolean).length}/${shown.length}` }];
+            }),
         };
     }, tid('classroom-member-detail-return'));
-    check(`1300×600: ${name} の［返却する］が見える`, m.bottom <= 600 && m.inPane && m.page, JSON.stringify(m));
-    check(`1300×600: ${name} のコメントの欄が、スクロールせずに見える`, m.comment.every(Boolean));
+    check(`${SIZE}: ${name} の［返却する］が見える`, m.bottom <= 600 && m.inPane && m.page, JSON.stringify(m));
+    check(`${SIZE}: ${name} のコメントの欄が、スクロールせずに見える`, m.comment.every(Boolean));
+    for (const note of m.notes) {
+        const label = note.id === 'previous-comment' ? '前のコメント' : '知らせ';
+        check(`${SIZE}: ${name} の${label}の 1 行目が、スクロールせずに読める`, note.first, `見える行 ${note.lines}`);
+    }
 };
 const comment = page.locator(tid('classroom-member-detail-comment'));
 const giveBack = page.locator(tid('classroom-member-detail-return'));
@@ -217,7 +245,7 @@ const choice = await page.evaluate(
     }),
     [tid('classroom-member-detail-return-seen'), tid('classroom-member-detail-return-resubmit')],
 );
-check('1300×600: 返し方の選択が 2 つとも、スクロールせずに見える',
+check(`${SIZE}: 返し方の選択が 2 つとも、スクロールせずに見える`,
     choice.every((c) => c.shown && !c.cut && c.bottom <= VIEWPORT.height), JSON.stringify(choice));
 await comment.fill('せりふが速くて読めません。待つ時間を足して、もう一度出してください。');
 await again.check();
@@ -275,6 +303,38 @@ check('前のコメントと知らせの両方が出て、直していたコメ�
         (await comment.inputValue()).includes('音と動き'));
 await measure('前のコメントと知らせの両方があるとき');
 await shoot('previous-and-new');
+
+// --- そのまま返したら、また出し直されていた（ボタンの付いた知らせと、前のコメント） ---
+submit(5, '#ffab19', 'めいろ 4');
+await giveBack.click();
+await page.waitForSelector(tid('classroom-member-detail-show-new'));
+await measure('前のコメントがあって、重なったとき');
+await shoot('previous-and-replaced');
+
+// --- 長い前のコメント（5 行）でも［返却する］は押し出されず、右の列のスクロールで全部読める ---
+rows.get(5).previousTeacherComment = ['1 行目', '2 行目', '3 行目', '4 行目', '5 行目'].join('\n');
+await page.click(tid('classroom-member-detail-show-new'));
+await page.waitForFunction(
+    (sel) => document.querySelector(sel)?.textContent.includes('5 行目'),
+    tid('classroom-member-detail-previous-comment'),
+);
+await idle();
+await measure('長い前のコメントと知らせの両方があるとき');
+await shoot('previous-long');
+const lastLine = await page.evaluate((sel) => {
+    const box = document.querySelector(sel);
+    let pane = box.parentElement;
+    while (pane && !/auto|scroll/.test(getComputedStyle(pane).overflowY)) pane = pane.parentElement;
+    pane.scrollTop = pane.scrollHeight;
+    const range = document.createRange();
+    range.selectNodeContents(box.lastChild);
+    const rect = [...range.getClientRects()].pop();
+    const hit = document.elementFromPoint(rect.left + 4, rect.bottom - 1);
+    return !!hit && box.contains(hit);
+}, tid('classroom-member-detail-previous-comment'));
+check(`${SIZE}: 長い前のコメントは、右の列をスクロールすると終わりまで読める`, lastLine);
+check(`${SIZE}: スクロールしても［返却する］とコメントの欄は見える`,
+    (await giveBack.boundingBox()).y + (await giveBack.boundingBox()).height <= height && (await comment.isVisible()));
 
 // --- アーカイブの知らせ ---
 await page.click(tid('classroom-detail-more-menu'));
