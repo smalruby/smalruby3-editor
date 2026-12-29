@@ -1,0 +1,290 @@
+/* eslint-env jest */
+// 答えを書く問題の画面（表・回数・1 行ずつ見る・答えを見てまねる）。
+import '@testing-library/jest-dom';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import React, { useState } from 'react';
+import { IntlProvider } from 'react-intl';
+import LessonAnswer from '../../../src/components/lesson-answer/lesson-answer.jsx';
+import { ARRAY_INDEX } from '../../../src/lib/lessons/answer-problems/array-index';
+import { lines } from '../../../src/lib/lessons/answer-problems/lines';
+import { TRACE_TABLE } from '../../../src/lib/lessons/answer-problems/trace-table';
+import { ja } from '../../../src/lib/lessons/lessons.locale';
+
+const TABLE = TRACE_TABLE.lessons[0].steps[0];
+const COUNT = TRACE_TABLE.lessons[0].steps[1];
+
+const Harness = ({ course = TRACE_TABLE, step = TABLE, done = false, start, ...spies }) => {
+    const [completed, setCompleted] = useState(done);
+    const [answer, setAnswer] = useState(start || { values: {}, answered: false });
+    return (
+        <IntlProvider locale="ja" messages={ja} onError={() => {}}>
+            <LessonAnswer
+                answer={answer}
+                completed={completed}
+                course={course}
+                isFirst
+                nextLabel="next"
+                step={step}
+                onAnswer={(key, value) => setAnswer((a) => ({ ...a, values: { ...a.values, [key]: value } }))}
+                onAnswered={() => setAnswer((a) => ({ ...a, answered: true }))}
+                onCompleted={() => {
+                    setCompleted(true);
+                    if (spies.onCompleted) spies.onCompleted();
+                }}
+                onNext={spies.onNext || (() => {})}
+                onSetAnswers={(values) => setAnswer((a) => ({ ...a, values }))}
+            />
+        </IntlProvider>
+    );
+};
+
+const id = (name) => screen.getByTestId(`lesson-answer-${name}`);
+const query = (name) => screen.queryByTestId(`lesson-answer-${name}`);
+const field = (key) => id(`field-${key}`);
+const write = (key, value) => fireEvent.change(field(key), { target: { value } });
+const writeAll = (values) => Object.entries(values).forEach(([key, value]) => write(key, value));
+const press = (name) => fireEvent.click(id(name));
+const line = (number) => id(`line-${number}`);
+const RIGHT = { '1-1': '30', '2-1': '60', '3-1': '100', '4-1': '150' };
+
+describe('fill in the table', () => {
+    test('shows the program from (01), the marked line, the table and the words for the first try', () => {
+        render(<Harness />);
+        expect(line(1)).toHaveTextContent('(01)');
+        expect(line(1)).toHaveTextContent('goukei = 0');
+        expect(line(3)).toHaveAttribute('data-marked', 'true');
+        expect(within(id('table')).getAllByRole('textbox')).toHaveLength(4);
+        expect(screen.getByText(/まちがえても大丈夫です/)).toHaveTextContent(
+            /答えを見てまねる.*くり返すうちに慣れます/,
+        );
+        expect(query('follow')).toBeNull();
+        expect(query('next')).toBeNull();
+    });
+
+    test('Enter goes to the next field, and from the last one to the check button; not while an IME composes', () => {
+        render(<Harness />);
+        field('1-1').focus();
+        fireEvent.keyDown(field('1-1'), { key: 'Enter', isComposing: true });
+        expect(field('1-1')).toHaveFocus();
+        fireEvent.keyDown(field('1-1'), { key: 'Enter' });
+        expect(field('2-1')).toHaveFocus();
+        fireEvent.keyDown(field('4-1'), { key: 'Enter' });
+        expect(id('check')).toHaveFocus();
+    });
+
+    test('run is locked with its reason until the answers are checked once', () => {
+        render(<Harness />);
+        expect(id('run')).toHaveAttribute('aria-disabled', 'true');
+        expect(id('run')).toHaveAttribute('title', expect.stringContaining('［答え合わせ］をすると'));
+        press('run');
+        expect(query('follow')).toBeNull();
+        writeAll({ ...RIGHT, '4-1': '9' });
+        press('check');
+        expect(id('run')).toHaveAttribute('aria-disabled', 'false');
+        press('run');
+        expect(id('console')).toHaveTextContent('合計150円');
+        expect(id('follow-position')).toHaveTextContent('1 / ');
+    });
+
+    test('an empty field or a word is told, gets the focus and is not counted as an answer', () => {
+        render(<Harness />);
+        write('1-1', '30');
+        press('check');
+        expect(id('message')).toHaveTextContent('上から 3 行めの「goukei」が、まだ空いています');
+        expect(field('2-1')).toHaveFocus();
+        writeAll({ ...RIGHT, '3-1': 'abc' });
+        press('check');
+        expect(id('message')).toHaveTextContent('上から 4 行めの「goukei」に、数を書いてください');
+        expect(id('message')).toHaveTextContent('「abc」は、数として読めません。');
+        expect(field('3-1')).toHaveFocus();
+        expect(id('run')).toHaveAttribute('aria-disabled', 'true');
+        expect(query('follow')).toBeNull();
+    });
+
+    test('only the first difference is marked, without the right value, and the follow starts at that row', () => {
+        render(<Harness />);
+        writeAll({ '1-1': '30', '2-1': '61', '3-1': '7', '4-1': '8' });
+        press('check');
+        expect(id('message')).toHaveTextContent('上から 3 行めの「goukei」で、初めてずれました');
+        expect(id('message')).toHaveTextContent('「i（何日め）」が 3 の行です。');
+        expect(id('message')).toHaveTextContent('書いた答えは 61 です。その前までは合っています。');
+        expect(id('message')).not.toHaveTextContent('60');
+        expect(['1-1', '2-1', '3-1', '4-1'].map((k) => field(k).getAttribute('aria-invalid'))).toEqual([
+            'false',
+            'true',
+            'false',
+            'false',
+        ]);
+        expect(id('follow-variables')).toHaveTextContent('goukei = 30');
+        write('2-1', '60');
+        expect(field('2-1')).toHaveAttribute('aria-invalid', 'false');
+    });
+
+    test('the right answers complete the challenge once, show the note, the console and the next button', () => {
+        const onCompleted = jest.fn();
+        const onNext = jest.fn();
+        render(<Harness onCompleted={onCompleted} onNext={onNext} />);
+        writeAll({ ...RIGHT, '1-1': '３０円' });
+        press('check');
+        press('check');
+        expect(onCompleted).toHaveBeenCalledTimes(1);
+        expect(id('message')).toHaveTextContent('正解です');
+        expect(id('message')).toHaveTextContent(TABLE.note);
+        expect(id('console')).toHaveTextContent('合計150円');
+        expect(screen.queryByText(/まちがえても大丈夫です/)).toBeNull();
+        press('next');
+        expect(onNext).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('see the answer and copy it', () => {
+    test('can be pressed from the start: fills the fields, completes and goes on; then try again from empty', () => {
+        const onCompleted = jest.fn();
+        render(<Harness onCompleted={onCompleted} />);
+        press('reveal');
+        expect(field('4-1')).toHaveValue('150');
+        expect(id('message')).toHaveTextContent('答えを見ました');
+        expect(onCompleted).toHaveBeenCalledTimes(1);
+        expect(id('next')).toBeInTheDocument();
+        expect(id('run')).toHaveAttribute('aria-disabled', 'false');
+        press('again');
+        expect(field('4-1')).toHaveValue('');
+        expect(query('message')).toBeNull();
+        expect(query('follow')).toBeNull();
+        expect(query('console')).toBeNull();
+        expect(field('1-1')).toHaveFocus();
+        expect(id('reveal')).toBeInTheDocument();
+        expect(id('next')).toBeInTheDocument();
+    });
+
+    test('stays after a wrong answer, after run, and after coming back to a challenge', () => {
+        const { unmount } = render(<Harness />);
+        writeAll({ ...RIGHT, '1-1': '1' });
+        press('check');
+        expect(id('reveal')).toBeInTheDocument();
+        press('run');
+        expect(id('reveal')).toBeInTheDocument();
+        unmount();
+        render(<Harness done start={{ values: { '1-1': '1' }, answered: true }} />);
+        expect(field('1-1')).toHaveValue('1');
+        expect(id('reveal')).toBeInTheDocument();
+        expect(id('next')).toBeInTheDocument();
+        expect(id('run')).toHaveAttribute('aria-disabled', 'false');
+    });
+});
+
+describe('follow line by line', () => {
+    const open = () => {
+        render(<Harness />);
+        press('reveal');
+    };
+
+    test('start, back, forward, end; the next line lights up and what changed is marked', () => {
+        open();
+        expect(line(1)).toHaveAttribute('aria-current', 'step');
+        expect(id('follow-variables')).toHaveTextContent('変数には、まだ何も入っていません');
+        press('follow-back');
+        expect(line(1)).toHaveAttribute('aria-current', 'step');
+        press('follow-forward');
+        expect(line(2)).toHaveAttribute('aria-current', 'step');
+        expect(id('follow-variables').querySelector('[data-changed="true"]')).toHaveTextContent('goukei = 0');
+        press('follow-last');
+        expect(id('follow-position')).toHaveTextContent('終わりました');
+        expect(id('follow-variables')).toHaveTextContent('表示: 合計150円');
+        press('follow-forward');
+        expect(id('follow-position')).toHaveTextContent('終わりました');
+        press('follow-first');
+        expect(line(1)).toHaveAttribute('aria-current', 'step');
+    });
+
+    test('a line number goes on to the next time the line runs', () => {
+        open();
+        press('line-number-3');
+        expect(line(3)).toHaveAttribute('aria-current', 'step');
+        press('line-number-1');
+        expect(id('follow-position')).toHaveTextContent('この先、(01) は動きません');
+        expect(line(3)).toHaveAttribute('aria-current', 'step');
+    });
+});
+
+describe('count the runs', () => {
+    test('shows the filled table with the questions, and tells which question is wrong, not the count', () => {
+        render(<Harness step={COUNT} />);
+        expect(within(id('table')).queryAllByRole('textbox')).toHaveLength(0);
+        expect(id('table')).toHaveTextContent('150');
+        write('0', '4');
+        write('1', '1');
+        press('check');
+        expect(id('message')).toHaveTextContent('1 つめがちがいます');
+        expect(id('message')).toHaveTextContent('(03) が「次に動く」になる回数');
+        expect(id('message')).not.toHaveTextContent('5');
+        expect(field('0')).toHaveAttribute('aria-invalid', 'true');
+        expect(field('1')).toHaveAttribute('aria-invalid', 'false');
+        write('1', '2');
+        press('check');
+        expect(id('message')).toHaveTextContent('1 つめと 2 つめがちがいます');
+        write('0', '5回');
+        write('1', '1');
+        press('check');
+        expect(id('message')).toHaveTextContent('正解です');
+    });
+
+    test('an empty question is told by its number', () => {
+        render(<Harness step={COUNT} />);
+        write('0', '5');
+        press('check');
+        expect(id('message')).toHaveTextContent('2 つめの問いが、まだ空いています');
+        expect(field('1')).toHaveFocus();
+    });
+});
+
+test('the rules of the problem are shown only when the course has them', () => {
+    const { unmount } = render(<Harness />);
+    expect(query('promise')).toBeNull();
+    unmount();
+    render(<Harness course={ARRAY_INDEX} step={ARRAY_INDEX.lessons[0].steps[0]} />);
+    expect(id('promise')).toHaveTextContent('すべての配列の添字は 1 から始まる。');
+    expect(line(1)).toHaveTextContent('Kion = [24, 27, 25, 26, 28]');
+});
+
+// 19 問に無い形（文字の値・真偽値・7 列）でも、データだけで動く（A19）
+describe('data of another shape', () => {
+    const step = {
+        id: 'x-table',
+        kind: 'table',
+        title: 't',
+        task: 't',
+        text: ['x'],
+        note: 'できました',
+        src: lines(
+            'Na = ["赤", "青"]',
+            'i を 0 から 1 まで 1 ずつ増やしながら繰り返す:',
+            '    a = i + 1, b = a * 2, c = b * 1000, d = a > 1, e = 0 - a',
+            '    n = Na[i]',
+        ),
+        probe: { line: 4, cols: ['i', 'a', 'b', 'c', 'd', 'e', 'n'] },
+        given: [
+            [1, 1, 1, 1, 1, 1, 1],
+            [0, 0, 0, 0, 0, 0, 0],
+        ],
+    };
+    const course = { id: 'x', title: 'x', about: 'x', lessons: [{ id: 'x-l1', title: 'x', steps: [step] }] };
+    const values = { '1-0': '1', '1-1': '2', '1-2': '4', '1-3': '4,000', '1-4': '真', '1-5': 'ー2', '1-6': '青' };
+
+    test('a table of 7 columns with words is judged', () => {
+        render(<Harness course={course} step={step} />);
+        writeAll({ ...values, '1-6': '赤' });
+        press('check');
+        expect(id('message')).toHaveTextContent('上から 2 行めの「n」で、初めてずれました');
+        write('1-6', '青');
+        press('check');
+        expect(id('message')).toHaveTextContent('正解です');
+    });
+
+    test('the answer of it can be seen', () => {
+        render(<Harness course={course} step={step} />);
+        press('reveal');
+        expect(field('1-4')).toHaveValue('真');
+        expect(field('1-6')).toHaveValue('青');
+    });
+});

@@ -1,19 +1,10 @@
 // === Smalruby: This file is Smalruby-specific (answer problems: check the data of the problems) ===
 // 問題のデータの形の検査（純粋関数）。単体テストで流す。新しい問題を足したときに、画面を開く前にまちがいが分かる。
+import { PROBLEM_KINDS } from './problem-kinds';
 import { countAnswers, fillBlanks, findStep, programOf, sourceOf, tableOf } from './problem-program';
 import { traceProgram } from './trace-program';
 
-/** 問題の種類。 */
-export const PROBLEM_KINDS = Object.freeze({
-    // 変数の表を埋める
-    TABLE: 'table',
-    // 実行される回数を答える
-    COUNT: 'count',
-    // 空欄を選んで埋める
-    BLANK: 'blank',
-    // プログラムを書きかえる
-    EDIT: 'edit',
-});
+export { PROBLEM_KINDS };
 
 const HINT_COUNT = 3;
 const isText = (value) => typeof value === 'string' && value.trim() !== '';

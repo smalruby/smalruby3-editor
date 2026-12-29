@@ -1,0 +1,97 @@
+// 答えを書く問題（チャレンジの `answerProblem`）を開いているあいだだけ、エディタの上に答えを書く画面を出す。
+// gui.jsx の本体（.body-wrapper）の最初の子に置く。
+import PropTypes from 'prop-types';
+import React, { useCallback, useMemo } from 'react';
+import { useIntl } from 'react-intl';
+import { connect } from 'react-redux';
+import { answerMessage } from '../components/lesson-answer/answer-messages';
+import LessonAnswerScreen from '../components/lesson-answer/lesson-answer.jsx';
+import { nextAnswerChallenge } from '../lib/lessons/answer-problems/next-challenge';
+import { isChallengeCompleted } from '../lib/lessons/lesson-progress';
+import { openAssignmentLessonsLibrary, openLessonsLibraryAt } from '../lib/lessons/open-lessons-library';
+import { EMPTY_ANSWER, markAnswered, setAnswer, setAnswers } from '../reducers/answer-problem';
+import { selectStudentLesson } from '../reducers/classroom';
+import { getCurrentChallenge, markChallengeCompleted, startChallenge } from '../reducers/lesson-mode';
+
+const LessonAnswer = ({
+    answers,
+    assignmentLesson = null,
+    challenge = null,
+    dispatch,
+    fromAssignment = false,
+    fromReview = false,
+    lastAssignmentChallengeId = null,
+    progress,
+}) => {
+    const intl = useIntl();
+    const id = challenge ? challenge.id : null;
+    const handleAnswer = useCallback((key, value) => dispatch(setAnswer(id, key, value)), [dispatch, id]);
+    const handleAnswered = useCallback(() => dispatch(markAnswered(id)), [dispatch, id]);
+    const handleCompleted = useCallback(() => dispatch(markChallengeCompleted(id)), [dispatch, id]);
+    const handleSetAnswers = useCallback((values) => dispatch(setAnswers(id, values)), [dispatch, id]);
+    // 課題の「おさらい」からは、続きを始めずに課題だけのレッスン表へもどる（「できた！」の「次のチャレンジ」と同じ）
+    const next = useMemo(
+        () => (id && !fromReview ? nextAnswerChallenge(id, fromAssignment ? assignmentLesson : null) : null),
+        [assignmentLesson, fromAssignment, fromReview, id],
+    );
+    const handleNext = useCallback(() => {
+        if (next) dispatch(startChallenge(next.challengeId, { fromAssignment }));
+        else if (fromReview) openAssignmentLessonsLibrary(dispatch, lastAssignmentChallengeId);
+        else if (fromAssignment) openAssignmentLessonsLibrary(dispatch, id);
+        else openLessonsLibraryAt(dispatch, id);
+    }, [dispatch, fromAssignment, fromReview, id, lastAssignmentChallengeId, next]);
+    if (!challenge || !challenge.answerProblem) return null;
+    let nextLabel = 'library';
+    if (next) nextLabel = next.isNewLesson ? 'nextLesson' : 'next';
+    return (
+        <LessonAnswerScreen
+            // チャレンジが変わったら、結果と「1 行ずつ見る」をはじめからにする
+            key={id}
+            answer={answers[id] || EMPTY_ANSWER}
+            completed={isChallengeCompleted(progress, id)}
+            course={challenge.answerProblem.course}
+            isFirst={challenge.number === 1}
+            nextLabel={intl.formatMessage(answerMessage(nextLabel))}
+            step={challenge.answerProblem.step}
+            onAnswer={handleAnswer}
+            onAnswered={handleAnswered}
+            onCompleted={handleCompleted}
+            onNext={handleNext}
+            onSetAnswers={handleSetAnswers}
+        />
+    );
+};
+
+LessonAnswer.propTypes = {
+    // reducers/answer-problem.js（チャレンジ id → 書いた答え）
+    answers: PropTypes.objectOf(PropTypes.object).isRequired,
+    // 参加している課題のレッスンの設定（assignment-progress.js）。無ければ null
+    assignmentLesson: PropTypes.shape({ challengeIds: PropTypes.arrayOf(PropTypes.string).isRequired }),
+    // いま開いているチャレンジ。無ければ null
+    challenge: PropTypes.shape({
+        answerProblem: PropTypes.shape({ course: PropTypes.object.isRequired, step: PropTypes.object.isRequired }),
+        id: PropTypes.string.isRequired,
+        number: PropTypes.number.isRequired,
+    }),
+    dispatch: PropTypes.func.isRequired,
+    fromAssignment: PropTypes.bool,
+    fromReview: PropTypes.bool,
+    lastAssignmentChallengeId: PropTypes.string,
+    progress: PropTypes.shape({ challenges: PropTypes.object.isRequired }).isRequired,
+};
+
+const mapStateToProps = (state) => {
+    const { answerProblem, lessonMode } = state.scratchGui;
+    const current = getCurrentChallenge(state);
+    return {
+        answers: answerProblem,
+        assignmentLesson: selectStudentLesson(state),
+        challenge: current ? current.challenge : null,
+        fromAssignment: Boolean(lessonMode.fromAssignment),
+        fromReview: Boolean(lessonMode.fromReview),
+        lastAssignmentChallengeId: lessonMode.lastAssignmentChallengeId || null,
+        progress: lessonMode.progress,
+    };
+};
+
+export default connect(mapStateToProps)(LessonAnswer);

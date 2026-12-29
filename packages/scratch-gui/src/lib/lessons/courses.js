@@ -1,6 +1,9 @@
 // === Smalruby: This file is Smalruby-specific (lesson courses data) ===
 // コース › レッスン › チャレンジのデータ。形の説明は docs/lessons/README.md。
 // 文言は lessons.locale.js（message descriptor の id で引く）。
+import { ARRAY_INDEX } from './answer-problems/array-index';
+import { problemLessons } from './answer-problems/problem-lessons';
+import { TRACE_TABLE } from './answer-problems/trace-table';
 import { HINT_FOCUS, HINT_TARGETS } from './hint-targets';
 import arrowKeysImage from './images/arrow-keys.svg';
 import turnAngleImage from './images/turn-angle.svg';
@@ -218,6 +221,10 @@ export const defineChallenge = (def) =>
         // components/lesson-readiness-check/）。ふつうは readinessQuestion(checkId, baseChallengeId, answer, blocks) で書く。
         // 形は validateReadinessCheck
         readinessCheck: null,
+        // 答えを書く問題（任意）: {course, step}。動かす前に、表や回数の答えを書く。左にプログラム・右に答えを書く欄の
+        // 画面（components/lesson-answer/）を、エディタの上に出す。「できた」はこの画面が決めるので goal は無い。
+        // 問題のデータの形は lib/lessons/answer-problems/。ふつうは problemLessons で書く
+        answerProblem: null,
         // チャレンジの形。null = ふつう、'readDiagram' = 読んで作る（説明とアクティビティ図だけで指示する。
         // 図は必ず出し、ヒントは「図と説明 → 試す → 答えを見る」の 3 ページに置き換える。`steps` は使わない。
         // 「正解のプログラムを確認する」（置き換え）は置かない。lib/lessons/read-diagram.js）
@@ -8684,6 +8691,18 @@ const koshienRubyLesson11 = defineLesson({
     ],
 });
 
+const answerProblemCourse = (problemCourse) =>
+    defineCourse({
+        id: problemCourse.id,
+        language: LANGUAGES.DNCL,
+        category: COURSE_CATEGORIES.BASICS,
+        audience: { grades: [10, 10], subject: SUBJECTS.INFORMATICS },
+        lessons: problemLessons(problemCourse, message, {
+            category: CATEGORIES.VARIABLES,
+            main: CATEGORIES.VARIABLES,
+        }).map(defineLesson),
+    });
+
 export const COURSES = [
     defineCourse({
         id: 'kyou-kara-programmer',
@@ -8919,6 +8938,9 @@ export const COURSES = [
         // リストで道をたどろう（5）・しらべてゴールへ（6）
         baseChallenges: ['koshien-l1-walk', 'koshien-l3-join', 'koshien-l5-route', 'koshien-l6-search'],
     }),
+    // 高校の「情報Ⅰ」のプログラムの問題を、動かす前に自分で追って読む（自作の問題。日本語のプログラム）
+    answerProblemCourse(TRACE_TABLE),
+    answerProblemCourse(ARRAY_INDEX),
 ];
 
 /**

@@ -46,6 +46,14 @@ jest.mock('../../../src/lib/lessons/courses.js', () => {
                 goal: [{ type: 'readinessCheck', count: 2 }],
                 number: 3,
             },
+            // 答えを書く問題（goal は無く、画面が「できた」を決める）
+            {
+                id: 'answer-challenge',
+                name: { id: 'gui.lessons.challenge.answer-challenge.name', defaultMessage: 'Answer' },
+                answerProblem: { course: {}, step: {} },
+                goal: null,
+                number: 4,
+            },
         ],
     };
     const course = {
@@ -602,6 +610,42 @@ describe('LessonGoalWatcher', () => {
                 },
             });
             expect(required.queryByTestId('lesson-completed-toast-skip')).toBeNull();
+        });
+    });
+
+    describe('answer problems (#5620)', () => {
+        const answerWatcher = (props) =>
+            renderWatcher({
+                vm: makeVm(),
+                challengeId: 'answer-challenge',
+                justCompletedId: 'answer-challenge',
+                justCompletedNew: true,
+                progress: { version: 1, challenges: { 'answer-challenge': doneRecord } },
+                ...props,
+            });
+
+        test('the answer screen tells the result, so the toast is not shown and is dismissed', () => {
+            const onDismiss = jest.fn();
+            const { queryByTestId } = answerWatcher({ onDismiss });
+            expect(queryByTestId('lesson-completed-toast')).toBeNull();
+            expect(onDismiss).toHaveBeenCalledTimes(1);
+        });
+
+        test('"Assignment cleared!" is still shown', () => {
+            const onDismiss = jest.fn();
+            const { getByTestId } = answerWatcher({
+                onDismiss,
+                lesson: {
+                    courseId: 'c',
+                    challengeIds: ['answer-challenge'],
+                    requiredChallengeIds: [],
+                    completion: { type: 'all' },
+                    submitWork: false,
+                    scoring: null,
+                },
+            });
+            expect(getByTestId('lesson-completed-toast')).toHaveAttribute('data-assignment-cleared', 'true');
+            expect(onDismiss).not.toHaveBeenCalled();
         });
     });
 });

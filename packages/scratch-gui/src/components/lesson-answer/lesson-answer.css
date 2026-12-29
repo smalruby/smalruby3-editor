@@ -1,0 +1,414 @@
+@import '../../css/smalruby-tokens.css';
+
+/*
+    答えを書く問題の画面。本体（gui.css の .body-wrapper。横に並ぶ flex）の最初の子にして、幅いっぱいを取ってから
+    同じだけ右の余白を引き、エディタとステージの上に重ねる（下の画面は、大きさも中身も変えない）。
+*/
+.screen {
+    position: relative;
+    z-index: $z-index-lesson-answer;
+    display: grid;
+    flex: 0 0 100%;
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+    gap: $space-medium;
+    height: 100%;
+    margin-right: -100%;
+    padding: 0.375rem $space-medium $space-medium;
+    background-color: $color-background;
+    color: $color-text;
+    font-size: 0.9375rem;
+    line-height: 1.5;
+    outline: none;
+}
+
+/* ---- 左: プログラム ---- */
+
+.program {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+}
+
+.tabs {
+    display: flex;
+    flex-shrink: 0;
+    height: 1.875rem;
+    overflow: hidden;
+}
+
+.tab {
+    display: flex;
+    align-items: center;
+    gap: $space-small;
+    padding: 0 0.875rem;
+    border: 1px solid $color-border;
+    border-bottom: none;
+    border-radius: 1rem 1rem 0 0;
+    background-color: $ui-tertiary;
+    color: $color-text-muted;
+    font-size: $font-size-small;
+    white-space: nowrap;
+}
+
+.tab img {
+    width: 1rem;
+    height: 1rem;
+    filter: grayscale(100%);
+    opacity: 0.5;
+}
+
+.current-tab {
+    background-color: $color-surface;
+    box-shadow: inset 0 $size-tab-indicator 0 $color-language-japanese;
+    color: $color-language-japanese;
+    font-weight: $font-weight-bold;
+}
+
+.current-tab img {
+    filter: none;
+    opacity: 1;
+}
+
+.editor {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    min-height: 0;
+    border: 1px solid $color-border;
+    border-radius: 0 0 $radius-medium $radius-medium;
+    background-color: $color-japanese-paper;
+    overflow: hidden;
+}
+
+.toolbar {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: $space-medium;
+    min-height: 2.25rem;
+    padding: 0 $space-medium;
+    background-color: $color-surface;
+    font-size: $font-size-small;
+}
+
+.run-button {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    padding: 0;
+    border: none;
+    border-radius: $radius-small;
+    background: none;
+    cursor: pointer;
+}
+
+.run-button img {
+    width: 1.25rem;
+    height: 1.25rem;
+}
+
+.run-button[aria-disabled='true'] {
+    cursor: not-allowed;
+}
+
+.run-button[aria-disabled='true'] img {
+    opacity: 0.3;
+}
+
+.promise {
+    margin-left: auto;
+}
+
+.language-band {
+    flex-shrink: 0;
+    padding: 0.125rem $space-medium;
+    background-color: $color-language-japanese;
+    color: $ui-white;
+    font-size: $font-size-small;
+    font-weight: $font-weight-bold;
+}
+
+.code {
+    flex: 1 1 0;
+    min-height: 0;
+    padding: $space-small 0;
+    font-family: Menlo, Consolas, 'Noto Sans Mono CJK JP', 'Courier New', monospace;
+    overflow: auto;
+}
+
+.line {
+    display: flex;
+    min-width: max-content;
+    padding-right: $space-medium;
+    line-height: 1.5rem;
+}
+
+/* 問題文で指す行と、「1 行ずつ見る」で次に動く行。同じ行なら、次に動く行の色を見せる */
+.line[data-marked='true'] {
+    background-color: $color-success-background;
+}
+
+.line[aria-current='step'] {
+    background-color: $color-highlight-background;
+}
+
+.line-number {
+    flex-shrink: 0;
+    width: 3.25rem;
+    padding: 0 $space-medium 0 0;
+    border: none;
+    background: none;
+    color: $color-language-japanese;
+    font: inherit;
+    text-align: right;
+}
+
+button.line-number {
+    cursor: pointer;
+    text-decoration: underline;
+    text-decoration-color: $color-border;
+    text-underline-offset: 0.25em;
+}
+
+.line-text {
+    white-space: pre;
+}
+
+.follow {
+    flex-shrink: 0;
+    max-height: 45%;
+    padding: 0.375rem $space-medium;
+    border-top: 1px solid $color-border;
+    background-color: $color-surface;
+    font-size: 0.8125rem;
+    overflow: auto;
+}
+
+.follow-bar,
+.variables {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: $space-small 0.375rem;
+}
+
+.variables {
+    margin-top: $space-small;
+}
+
+.small-button {
+    padding: 0.125rem 0.625rem;
+    border: 1px solid $color-border;
+    border-radius: $radius-small;
+    background-color: $color-surface;
+    color: $color-text;
+    font: inherit;
+    cursor: pointer;
+}
+
+.follow-position {
+    white-space: pre-wrap;
+}
+
+.variable {
+    padding: 0 0.375rem;
+    border: 1px solid $color-border;
+    border-radius: $radius-small;
+    font-family: Menlo, Consolas, 'Noto Sans Mono CJK JP', 'Courier New', monospace;
+    overflow-wrap: anywhere;
+}
+
+/* 変わった変数は、色と太さで見せる（色だけにしない） */
+.variable[data-changed='true'] {
+    background-color: $color-highlight-background;
+    font-weight: $font-weight-bold;
+}
+
+/* ---- 右: 答えを書く欄 ---- */
+
+.panel {
+    min-width: 0;
+    min-height: 0;
+    padding: 0.625rem 0.875rem;
+    border: 1px solid $color-border;
+    border-radius: $radius-medium;
+    background-color: $color-surface;
+    overflow: auto;
+}
+
+.text {
+    margin: 0 0 0.375rem;
+}
+
+.heading {
+    margin: 0;
+    font-size: $font-size-small;
+    font-weight: $font-weight-bold;
+}
+
+.filled-table {
+    border-bottom: 1px solid $color-border;
+}
+
+.table-area {
+    max-width: 100%;
+    margin: $space-small 0 $space-medium;
+    overflow-x: auto;
+}
+
+.table {
+    border-collapse: collapse;
+    font-family: Menlo, Consolas, 'Noto Sans Mono CJK JP', 'Courier New', monospace;
+    font-size: $font-size-medium;
+    line-height: 1.4;
+}
+
+.table th,
+.table td {
+    min-width: 3.625rem;
+    height: 1.75rem;
+    padding: 0.125rem $space-medium;
+    border: 1px solid $color-border;
+    text-align: center;
+}
+
+.table th {
+    background-color: $color-success-background;
+    font-size: $font-size-small;
+}
+
+.wide-table th,
+.wide-table td {
+    min-width: 0;
+    padding: 0.125rem $space-small;
+}
+
+.input {
+    width: 4.6em;
+    height: 1.625rem;
+    padding: 0 $space-small;
+    border: 1px solid $color-text-muted;
+    border-radius: $radius-small;
+    background-color: $color-japanese-paper;
+    color: $color-text;
+    font: inherit;
+    font-size: $font-size-base;
+    text-align: center;
+}
+
+.wide-table .input {
+    width: 3.2em;
+}
+
+.input:focus {
+    border-color: $color-primary;
+    box-shadow: 0 0 0 0.1875rem $color-primary-transparent;
+    outline: 2px solid transparent;
+}
+
+.input[aria-invalid='true'] {
+    border: 2px solid $color-warning;
+    background-color: $color-warning-background;
+}
+
+.question {
+    margin-bottom: $space-medium;
+}
+
+.question-text {
+    margin: 0 0 0.125rem;
+    font-weight: $font-weight-bold;
+}
+
+.primary-button,
+.secondary-button {
+    padding: 0.375rem $space-large;
+    border-radius: $radius-small;
+    font-size: $font-size-dialog;
+    font-weight: $font-weight-bold;
+    cursor: pointer;
+}
+
+.primary-button {
+    border: 1px solid $color-primary;
+    background-color: $color-primary;
+    color: $color-surface;
+}
+
+.primary-button:active {
+    border-color: $color-primary-dark;
+    background-color: $color-primary-dark;
+}
+
+.secondary-button {
+    border: 1px solid $color-border;
+    background-color: $color-surface;
+    color: $color-text;
+}
+
+.secondary-button:active {
+    background-color: $color-background;
+}
+
+.primary-button:focus-visible,
+.secondary-button:focus-visible,
+.small-button:focus-visible,
+.run-button:focus-visible,
+.line-number:focus-visible,
+.message:focus-visible,
+.code:focus-visible {
+    outline: 2px solid $color-primary;
+    outline-offset: 2px;
+}
+
+/* 枠の中いっぱいのもの・行の高さに収まるものは、輪が切れないように内側に引く */
+.line-number:focus-visible,
+.code:focus-visible {
+    outline-offset: -2px;
+}
+
+.message {
+    margin: $space-medium 0;
+    padding: 0.375rem 0.75rem;
+    border: 1px solid $color-warning;
+    border-radius: $radius-medium;
+    background-color: $color-warning-background;
+}
+
+.message-ok {
+    border-color: $color-success;
+    background-color: $color-success-background;
+}
+
+.message p {
+    margin: 0.125rem 0 0;
+}
+
+/* エディタのコンソール（components/smalruby-console/）と同じ色 */
+.console {
+    margin: $space-medium 0;
+    padding: 0.375rem 0.625rem;
+    border-radius: $radius-medium;
+    background-color: #1e2529;
+    color: #e6ebee;
+    font-family: Menlo, Consolas, 'Noto Sans Mono CJK JP', 'Courier New', monospace;
+    font-size: $font-size-medium;
+    white-space: pre-wrap;
+}
+
+.lead {
+    margin: 0.375rem 0;
+    color: $color-text;
+    font-size: 0.8125rem;
+    line-height: 1.4;
+}
+
+.foot {
+    display: flex;
+    flex-wrap: wrap;
+    gap: $space-medium;
+}
