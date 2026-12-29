@@ -223,7 +223,8 @@ const run = async (size, mode, course) => {
                 return ['lesson-answer-follow', 'lesson-answer-message', 'lesson-answer-reveal'].filter((testId) => {
                     const other = box(testId);
                     const isBeside = hint.right <= other.left || other.right <= hint.left;
-                    return !isBeside && hint.top + 1 < other.bottom && other.top < hint.bottom - 1;
+                    // ボタンの下の縁の余白に 4px までかかるのはよい（hint-targets.js の ROW_PADDING）
+                    return !isBeside && hint.top + 4 < other.bottom && other.top < hint.bottom - 1;
                 });
             });
             check(`${challengeId} ヒントが隠さない`, hidden.length === 0, hidden.join(' '));
