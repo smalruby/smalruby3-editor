@@ -975,6 +975,37 @@ export const hintCoversMore = ({ place, panels, width, height, normal, normalHei
     );
 };
 
+/**
+ * 置いた吹き出しが、練習用のパネルに重なる広さ。
+ * @param {{left: number, top: number}} position - 吹き出しの左上。
+ * @param {{width: number, height: number}} balloon - 吹き出しの大きさ。
+ * @param {Array<object>} panels - 開いている練習用のパネルの矩形（`findPracticePanelRects`）。
+ * @returns {number} 重なりの広さの合計（px²。かからなければ 0）。
+ */
+export const coveredPanelArea = ({ left, top }, balloon, panels) => {
+    const box = { left, top, right: left + balloon.width, bottom: top + balloon.height };
+    return panels.reduce((sum, panel) => sum + overlapArea(box, panel), 0);
+};
+
+/**
+ * 生徒が動かした吹き出しを、いまの大きさで描く場所（#5616）。ふだんは動かした場所の左上から、画面の内側に収める。
+ * パネルをたたんで広がっているあいだに動かし、開いて狭くなったときは、左の端を保つと、空いたのが右になって開いたパネルを隠す。
+ * そのときだけ右の端を保つ。生徒がパネルの上に置いた（`clear` が false）ときは、そのままにする。
+ * @param {{left: number, top: number, width: number, clear: boolean}} chosen - 動かした場所・そのときの幅・パネルに
+ *   かかっていなかったか。
+ * @param {{width: number, height: number}} balloon - いまの吹き出しの大きさ。
+ * @param {object} viewport - 置いてよい画面の範囲（`hintViewport`）。
+ * @param {Array<object>} panels - 開いている練習用のパネルの矩形（`findPracticePanelRects`）。
+ * @returns {{left: number, top: number}} 描く場所。
+ */
+export const settleDraggedHint = (chosen, balloon, viewport, panels) => {
+    const byLeft = clampHintPosition(chosen, balloon, viewport);
+    const narrowed = chosen.width - balloon.width;
+    if (!chosen.clear || narrowed <= 0) return byLeft;
+    const byRight = clampHintPosition({ left: chosen.left + narrowed, top: chosen.top }, balloon, viewport);
+    return coveredPanelArea(byRight, balloon, panels) < coveredPanelArea(byLeft, balloon, panels) ? byRight : byLeft;
+};
+
 // 広げる幅を決めるときに、少しずつ狭める幅（px）
 const WIDEN_STEP = 4;
 

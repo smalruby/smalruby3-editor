@@ -66,6 +66,26 @@ const addTarget = (className, rect) => {
 };
 
 describe('LessonHint', () => {
+    // jsdom には PointerEvent が無い（fireEvent が clientX を持たない Event になる）ので、MouseEvent から作る
+    beforeAll(() => {
+        if (typeof window.PointerEvent === 'undefined') {
+            class PointerEvent extends window.MouseEvent {
+                constructor(type, init = {}) {
+                    super(type, init);
+                    this.pointerId = init.pointerId;
+                    this.pointerType = init.pointerType || 'mouse';
+                }
+            }
+            window.PointerEvent = PointerEvent;
+        }
+    });
+
+    const drag = (handle, from, to, pointerType = 'mouse') => {
+        fireEvent.pointerDown(handle, { clientX: from.x, clientY: from.y, button: 0, pointerType, pointerId: 1 });
+        fireEvent.pointerMove(window, { clientX: to.x, clientY: to.y, buttons: 1, pointerType, pointerId: 1 });
+        fireEvent.pointerUp(window, { clientX: to.x, clientY: to.y, pointerType, pointerId: 1 });
+    };
+
     beforeEach(() => {
         jest.useFakeTimers();
     });
@@ -826,6 +846,75 @@ describe('LessonHint', () => {
             expect(maxWidth()).toBe(500);
         });
 
+        test('a dragged balloon comes back when the practice board is folded and opened again (#5616)', () => {
+            const right = window.innerWidth - 8 - 372;
+            const addBoard = () => {
+                const el = addTarget('x', { left: right - 222, top: 0, right, bottom: window.innerHeight });
+                el.setAttribute('data-testid', 'studuino-practice-board');
+                return el;
+            };
+            const board = addBoard();
+            const { getByTestId } = renderHint({ scratchBlocks: wideBlocks(1000), blocksXml: BLOCKS_XML });
+            const balloon = getByTestId('lesson-hint');
+            balloon.getBoundingClientRect = () => {
+                const left = parseFloat(balloon.style.left) || 0;
+                const top = parseFloat(balloon.style.top) || 0;
+                const width =
+                    parseFloat(balloon.style.maxWidth) ||
+                    parseFloat(balloon.style.getPropertyValue('--hint-max-width')) ||
+                    352;
+                return { left, top, right: left + width, bottom: top + 300, width, height: 300 };
+            };
+            // 見張りの間隔を待たずに、同じ描画で直る（ずれた場所を見せない）
+            const resize = () => fireEvent(window, new Event('resize'));
+            resize();
+            const start = parseFloat(balloon.style.left);
+            drag(getByTestId('lesson-hint-drag-handle'), { x: start + 10, y: 500 }, { x: start - 10, y: 440 });
+            const dragged = balloon.getAttribute('style');
+            expect(parseFloat(balloon.style.left)).toBe(start - 20);
+            board.remove();
+            resize();
+            // 500px に広がり、右の端に収めるために左へずれる
+            expect(balloon.style.left).toBe(`${window.innerWidth - 8 - 500}px`);
+            addBoard();
+            resize();
+            expect(balloon.getAttribute('style')).toBe(dragged);
+        });
+
+        test('a balloon dragged while the practice board is folded does not hide the board when it opens (#5616)', () => {
+            const right = window.innerWidth - 8 - 372;
+            const { getByTestId } = renderHint({ scratchBlocks: wideBlocks(1000), blocksXml: BLOCKS_XML });
+            const balloon = getByTestId('lesson-hint');
+            balloon.getBoundingClientRect = () => {
+                const left = parseFloat(balloon.style.left) || 0;
+                const top = parseFloat(balloon.style.top) || 0;
+                const width = parseFloat(balloon.style.getPropertyValue('--hint-max-width')) || 352;
+                return { left, top, right: left + width, bottom: top + 300, width, height: 300 };
+            };
+            const resize = () => fireEvent(window, new Event('resize'));
+            resize();
+            const edge = () => {
+                const { left, right: r } = balloon.getBoundingClientRect();
+                return { left, right: r };
+            };
+            const start = edge();
+            expect(start.right - start.left).toBe(500);
+            drag(
+                getByTestId('lesson-hint-drag-handle'),
+                { x: start.left + 10, y: 500 },
+                { x: start.left + 6, y: 440 },
+            );
+            const wide = edge();
+            const board = addTarget('x', { left: right - 222, top: 0, right, bottom: window.innerHeight });
+            board.setAttribute('data-testid', 'studuino-practice-board');
+            resize();
+            // 狭くなった分は左をあけ、右の端を保つ（かかるのは、左へ動かした 4px だけ。左の端を保つと 100px をこえる）
+            expect(edge()).toEqual({ left: right - 4, right: wide.right });
+            board.remove();
+            resize();
+            expect(edge()).toEqual(wide);
+        });
+
         test('narrow the balloon again when a lower window brings it up to the practice board (#5564)', () => {
             const innerHeight = window.innerHeight;
             // ふつうの幅（352px）はかからず、500px は横に重なるパネル。はじめは吹き出し（高さ 300px）の上にある
@@ -1272,22 +1361,15 @@ describe('LessonHint', () => {
     });
 
     describe('dragging', () => {
-        // jsdom には PointerEvent が無い（fireEvent が clientX を持たない Event になる）ので、MouseEvent から作る
-        beforeAll(() => {
-            if (typeof window.PointerEvent === 'undefined') {
-                class PointerEvent extends window.MouseEvent {
-                    constructor(type, init = {}) {
-                        super(type, init);
-                        this.pointerId = init.pointerId;
-                        this.pointerType = init.pointerType || 'mouse';
-                    }
-                }
-                window.PointerEvent = PointerEvent;
-            }
-        });
-
         // jsdom は layout をしないので、吹き出しの大きさと画面の大きさを決めておく
+        let size;
+        const { innerWidth, innerHeight } = window;
+        afterEach(() => {
+            window.innerWidth = innerWidth;
+            window.innerHeight = innerHeight;
+        });
         const setup = (props = {}) => {
+            size = { width: 300, height: 200 };
             window.innerWidth = 1000;
             window.innerHeight = 600;
             const utils = renderHint({ target: null, ...props });
@@ -1295,17 +1377,12 @@ describe('LessonHint', () => {
             balloon.getBoundingClientRect = () => {
                 const left = parseFloat(balloon.style.left) || 0;
                 const top = parseFloat(balloon.style.top) || 0;
-                return { left, top, right: left + 300, bottom: top + 200, width: 300, height: 200 };
+                return { left, top, right: left + size.width, bottom: top + size.height, ...size };
             };
             act(() => {
                 jest.advanceTimersByTime(400);
             });
             return { ...utils, balloon, handle: utils.getByTestId('lesson-hint-drag-handle') };
-        };
-        const drag = (handle, from, to, pointerType = 'mouse') => {
-            fireEvent.pointerDown(handle, { clientX: from.x, clientY: from.y, button: 0, pointerType, pointerId: 1 });
-            fireEvent.pointerMove(window, { clientX: to.x, clientY: to.y, buttons: 1, pointerType, pointerId: 1 });
-            fireEvent.pointerUp(window, { clientX: to.x, clientY: to.y, pointerType, pointerId: 1 });
         };
 
         test('moves the balloon by the drag (mouse) and hides the tail', () => {
@@ -1369,6 +1446,61 @@ describe('LessonHint', () => {
             });
             expect(balloon.style.left).toBe('250px');
             expect(balloon.style.top).toBe('100px');
+        });
+
+        const place = (balloon) => [balloon.style.left, balloon.style.top];
+        const resizeBalloon = (width, height) => {
+            size = { width, height };
+            act(() => {
+                jest.advanceTimersByTime(400);
+            });
+        };
+        const resizeWindow = (width, height) => {
+            window.innerWidth = width;
+            window.innerHeight = height;
+            fireEvent(window, new Event('resize'));
+        };
+
+        test('comes back to the dragged place after a bigger page pushed it inside the screen (#5616)', () => {
+            const { balloon, handle } = setup();
+            drag(handle, { x: 400, y: 210 }, { x: 700, y: 390 });
+            expect(place(balloon)).toEqual(['650px', '380px']);
+            resizeBalloon(500, 400);
+            expect(place(balloon)).toEqual(['492px', '192px']);
+            resizeBalloon(300, 200);
+            expect(place(balloon)).toEqual(['650px', '380px']);
+        });
+
+        test('comes back to the dragged place after the window was small for a while (#5616)', () => {
+            const { balloon, handle } = setup();
+            drag(handle, { x: 400, y: 210 }, { x: 700, y: 390 });
+            resizeWindow(667, 375);
+            expect(place(balloon)).toEqual(['359px', '167px']);
+            resizeWindow(1000, 600);
+            expect(place(balloon)).toEqual(['650px', '380px']);
+        });
+
+        test('dragged while it is pushed inside, starts from the place on the screen and keeps the new place (#5616)', () => {
+            const { balloon, handle } = setup();
+            drag(handle, { x: 400, y: 210 }, { x: 700, y: 390 });
+            resizeBalloon(500, 400);
+            // 見えている場所（492, 192）のヘッダーをつかむ。手ぶれだけでは、覚えている場所を変えない
+            drag(handle, { x: 600, y: 200 }, { x: 601, y: 201 });
+            resizeBalloon(300, 200);
+            expect(place(balloon)).toEqual(['650px', '380px']);
+            resizeBalloon(500, 400);
+            drag(handle, { x: 600, y: 200 }, { x: 580, y: 190 });
+            expect(place(balloon)).toEqual(['472px', '182px']);
+            resizeBalloon(300, 200);
+            expect(place(balloon)).toEqual(['472px', '182px']);
+        });
+
+        test('dragged past the edge, remembers the place on the screen, not the place of the pointer (#5616)', () => {
+            const { balloon, handle } = setup();
+            drag(handle, { x: 400, y: 210 }, { x: 5000, y: 5000 });
+            expect(place(balloon)).toEqual(['692px', '392px']);
+            resizeBalloon(200, 100);
+            expect(place(balloon)).toEqual(['692px', '392px']);
         });
 
         test('a press with a few pixels of jitter does not move the balloon (the tail stays)', () => {

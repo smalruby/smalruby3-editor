@@ -26,6 +26,7 @@ import {
     HINT_SIDES,
     HINT_TARGETS,
     clampHintPosition,
+    coveredPanelArea,
     computeHintCornerPlacement,
     computeHintPlacement,
     findHintAvoidRects,
@@ -42,6 +43,7 @@ import {
     hintViewport,
     hintWideWidth,
     preferredSides,
+    settleDraggedHint,
 } from '../../lib/lessons/hint-targets';
 import { splitEmphasis } from '../../lib/lessons/hint-text';
 import { formatRoleMessage } from '../../lib/lessons/role-swap';
@@ -306,23 +308,17 @@ const DRAG_THRESHOLD = 4;
 /**
  * ヘッダーをドラッグして吹き出しを動かす（Pointer Events なのでマウスとタッチの両方）。
  * 動かした位置は画面の内側に収め、吹き出しの大きさ（ページで変わる）や画面の大きさが変わったときも収め直す。
+ * 生徒が動かした場所（`chosen`）と、収めて描く場所（`shown`）を分けて覚え、いつも `chosen` から収め直す。大きさが
+ * 元に戻れば、動かした場所に戻る（収めた場所で上書きすると、広がったときにずれた場所が残って基板を隠す・#5616）。
+ * 基板をたたんで広がっているあいだに動かしたときは、開いて狭くなった吹き出しが基板を隠さないよう、右の端を保つ
+ * （`settleDraggedHint`）。
  * @param {object} balloonRef - 吹き出しの ref。
  * @param {Array} deps - 収め直すきっかけ（ページの番号など）。
- * @returns {{position: ?{left: number, top: number}, onPointerDown: Function}} 動かした位置（動かしていなければ null）と取っ手の handler。
+ * @returns {{position: ?{left: number, top: number}, onPointerDown: Function}} 描く位置（動かしていなければ null）と取っ手の handler。
  */
 const useHintDrag = (balloonRef, deps) => {
-    const [position, setPosition] = useState(null);
+    const [place, setPlace] = useState(null);
     const cleanupRef = useRef(null);
-
-    const settle = useCallback(
-        (next) => {
-            const el = balloonRef.current;
-            if (!el || !next) return next;
-            const size = el.getBoundingClientRect();
-            return clampHintPosition(next, { width: size.width, height: size.height }, viewportSize());
-        },
-        [balloonRef],
-    );
 
     const onPointerDown = useCallback(
         (e) => {
@@ -360,7 +356,12 @@ const useHintDrag = (balloonRef, deps) => {
                 // 押しただけ（手ぶれの数 px）では動かさない（動かすとしっぽが消えてしまう）
                 if (!moving && Math.hypot(ev.clientX - origin.x, ev.clientY - origin.y) < DRAG_THRESHOLD) return;
                 moving = true;
-                setPosition(settle({ left: ev.clientX - offset.x, top: ev.clientY - offset.y }));
+                // 画面の外まで引いたときは、見えている（収めた）場所を、生徒が動かした場所として覚える
+                const { width, height } = el.getBoundingClientRect();
+                const pulled = { left: ev.clientX - offset.x, top: ev.clientY - offset.y };
+                const shown = clampHintPosition(pulled, { width, height }, viewportSize());
+                const clear = coveredPanelArea(shown, { width, height }, findPracticePanelRects(document)) === 0;
+                setPlace({ chosen: { ...shown, width, clear }, shown });
             };
             if (cleanupRef.current) cleanupRef.current();
             window.addEventListener('pointermove', onMove);
@@ -368,7 +369,7 @@ const useHintDrag = (balloonRef, deps) => {
             window.addEventListener('pointercancel', stop);
             cleanupRef.current = stop;
         },
-        [balloonRef, settle],
+        [balloonRef],
     );
 
     // ドラッグの途中で閉じたとき（unmount）に window の listener を残さない
@@ -379,14 +380,18 @@ const useHintDrag = (balloonRef, deps) => {
         [],
     );
 
-    // ページが変わって大きさが変わったとき・画面の大きさが変わったときも画面の内側に収め直す
+    // ページが変わって大きさが変わったとき・画面の大きさが変わったときも、
+    // 生徒が動かした場所から画面の内側に収め直す
     const reclamp = useCallback(() => {
-        setPosition((prev) => {
-            if (!prev) return prev;
-            const next = settle(prev);
-            return next.left === prev.left && next.top === prev.top ? prev : next;
+        setPlace((prev) => {
+            const el = balloonRef.current;
+            if (!prev || !el) return prev;
+            const { width, height } = el.getBoundingClientRect();
+            const panels = findPracticePanelRects(document);
+            const shown = settleDraggedHint(prev.chosen, { width, height }, viewportSize(), panels);
+            return shown.left === prev.shown.left && shown.top === prev.shown.top ? prev : { ...prev, shown };
         });
-    }, [settle]);
+    }, [balloonRef]);
     useLayoutEffect(reclamp, [reclamp, ...deps]);
     useEffect(() => {
         window.addEventListener('resize', reclamp);
@@ -397,7 +402,7 @@ const useHintDrag = (balloonRef, deps) => {
         };
     }, [reclamp]);
 
-    return { position, onPointerDown };
+    return { position: place && place.shown, onPointerDown };
 };
 
 const LessonHint = ({
@@ -466,15 +471,6 @@ const LessonHint = ({
         balloonRef,
         [index, blocksXml, renderedTick, hasDiagram, wrongPlaceTip, ruby, fit.key],
     );
-    const { position: dragged, onPointerDown } = useHintDrag(balloonRef, [
-        index,
-        blocksXml,
-        renderedTick,
-        lastResort,
-        hasDiagram,
-        ruby,
-        fit.key,
-    ]);
     // 絵が字の読める大きさ（0.55 倍）で入らないページは、場所を広げる（Ruby と並べるページは縦に重ね、絵だけのページは
     // 吹き出しを広げる）。広げたあとの幅で判断し直すと行ったり来たりするので、ページと使える幅ごとに 1 回だけ、ふつうの
     // 並べ方で測って決める。ステージの大きさを変えたとき（areaRight）・練習用のパネルを開いた、たたんだとき（panels）・
@@ -489,6 +485,13 @@ const LessonHint = ({
         panels,
         window.innerWidth,
         window.innerHeight,
+    ]);
+    // pageKey が変わると、幅を決め直すあいだ吹き出しがふつうの幅に戻るので、そのときも収め直す
+    const { position: dragged, onPointerDown } = useHintDrag(balloonRef, [
+        renderedTick,
+        lastResort,
+        pageKey,
+        fit.key,
     ]);
     const hasPanels = panels.length > 0;
     const decided = fit.key === pageKey;

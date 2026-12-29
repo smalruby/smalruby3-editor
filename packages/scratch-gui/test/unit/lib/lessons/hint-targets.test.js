@@ -8,6 +8,7 @@ import {
     HINT_SIDES,
     HINT_TARGETS,
     clampHintPosition,
+    settleDraggedHint,
     computeHintCornerPlacement,
     computeHintPlacement,
     findHintAvoidRects,
@@ -921,6 +922,37 @@ describe('findHintClearance', () => {
     test('without the stage on the screen there is nothing to keep clear', () => {
         document.body.innerHTML = '';
         expect(findHintClearance(document, HINT_TARGETS.CODE_AREA, null, true)).toBeNull();
+    });
+});
+
+describe('hint targets: settleDraggedHint (#5616)', () => {
+    const viewport = { width: 1300, height: 600 };
+    const board = { left: 698, top: 124, right: 922, bottom: 432 };
+    const chosen = { left: 792, top: 195, width: 500, clear: true };
+    const narrow = { width: 368, height: 340 };
+
+    test('keeps the right edge when the narrowed balloon would hide the board opened after the drag', () => {
+        expect(settleDraggedHint(chosen, narrow, viewport, [board])).toEqual({ left: 924, top: 195 });
+    });
+
+    test('keeps the left edge without a panel, or when the student put the balloon on the panel', () => {
+        expect(settleDraggedHint(chosen, narrow, viewport, [])).toEqual({ left: 792, top: 195 });
+        expect(settleDraggedHint({ ...chosen, clear: false }, narrow, viewport, [board])).toEqual({
+            left: 792,
+            top: 195,
+        });
+    });
+
+    test('keeps the left edge when the panel is on the right, or when the balloon did not get narrower', () => {
+        const rightBoard = { left: 1100, top: 124, right: 1280, bottom: 432 };
+        expect(settleDraggedHint(chosen, narrow, viewport, [rightBoard]).left).toBe(792);
+        expect(settleDraggedHint({ ...chosen, width: 368 }, narrow, viewport, [board]).left).toBe(792);
+    });
+
+    test('puts the balloon inside the screen when it got wider', () => {
+        expect(
+            settleDraggedHint({ ...chosen, left: 924, width: 368 }, { width: 500, height: 340 }, viewport, []),
+        ).toEqual({ left: 792, top: 195 });
     });
 });
 
