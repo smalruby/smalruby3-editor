@@ -1,22 +1,26 @@
 // 答えを書く問題の画面。左にプログラムと「1 行ずつ見る」、右に答えを書く欄。課題バーの下のエディタの上に重ねる。
-// 種類ごとのちがい（欄・まちがいの文）は answer-kinds.jsx。問題のデータだけで動き、コースの名前は書かない。
+// 種類ごとのちがい（欄・答え合わせ・まちがいの文）は answer-kinds.jsx。問題のデータだけで動き、コースの名前は書かない。
 import { settingsSentences } from '@smalruby/ja-notation';
 import classNames from 'classnames';
 import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useIntl } from 'react-intl';
-import { ANSWER_RESULTS, judgeFields } from '../../lib/lessons/answer-problems/judge-answers';
-import { programOf, sourceOf } from '../../lib/lessons/answer-problems/problem-program';
+import { ANSWER_RESULTS } from '../../lib/lessons/answer-problems/judge-answers';
+import { programOf } from '../../lib/lessons/answer-problems/problem-program';
 import { formatValue } from '../../lib/lessons/answer-problems/read-answer';
-import { traceProgram } from '../../lib/lessons/answer-problems/trace-program';
 import KINDS from './answer-kinds.jsx';
 import { answerMessage } from './answer-messages';
+import AnswerProgram from './answer-program.jsx';
 import AnswerTable from './answer-table.jsx';
+import CompareTable from './compare-table.jsx';
 import styles from './lesson-answer.css';
+import { PROGRAM_KEY } from './program-kinds';
 import ProgramView from './program-view.jsx';
 
 /** 答えを見たときの結果（judge-answers.js の結果に足す）。 */
 const SEEN = 'seen';
+/** 動かす道具の側の失敗。答えたことにしない。 */
+const FAILED = 'failed';
 
 const scrollTo = (element) => {
     if (element && element.scrollIntoView) element.scrollIntoView({ block: 'nearest' });
@@ -53,11 +57,9 @@ const LessonAnswer = ({
     const t = useCallback((key, params) => intl.formatMessage(answerMessage(key), params), [intl]);
     const kind = KINDS[step.kind];
     const model = useMemo(() => kind.prepare(course, step), [kind, course, step]);
-    const program = useMemo(() => programOf(course, step), [course, step]);
-    const trace = useMemo(
-        () => traceProgram(sourceOf(course, program), { probe: step.probe || null }),
-        [course, program, step],
-    );
+    const firstProgram = useMemo(() => programOf(course, step), [course, step]);
+    const written = kind.isEditable ? answer.values[PROGRAM_KEY] : null;
+    const program = typeof written === 'string' ? written : firstProgram;
     const promises = useMemo(
         () => settingsSentences(course.settings || {}).map((sentence) => sentence.replace(/^#\s*/, '')),
         [course],
@@ -67,14 +69,26 @@ const LessonAnswer = ({
     const messageRef = useRef(null);
     const footRef = useRef(null);
     const consoleRef = useRef(null);
-    // 答え合わせの結果。`{kind, keys, title, notes}`。kind は ANSWER_RESULTS か SEEN
+    const answerProgramRef = useRef(null);
+    // 答え合わせの結果。`{kind, keys, title, notes, rows}`。kind は ANSWER_RESULTS か SEEN
     const [result, setResult] = useState(null);
     // まちがえた欄の印。書き直した欄から外す
     const [wrongKeys, setWrongKeys] = useState([]);
-    const [position, setPosition] = useState(null);
+    // 「1 行ずつ見る」の記録と、見ている時点
+    const [follow, setFollow] = useState(null);
     const [consoleShown, setConsoleShown] = useState(false);
+    // 答えのプログラムを見せるよう頼んだ回数。0 なら出さない（もう一度押したら、またそこまで送る）
+    const [answerProgramAsked, setAnswerProgramAsked] = useState(0);
     // 「できた」を伝えるのは、チャレンジを開くごとに 1 回だけ（ほかのコースの判定と同じ）
     const completedRef = useRef(false);
+    // いま動かしているもの。書き直した・ほかへ移ったあとに終わった結果は、使わない
+    const runningRef = useRef(null);
+    useEffect(
+        () => () => {
+            runningRef.current = null;
+        },
+        [],
+    );
 
     useCoverSiblings(screenRef);
     useEffect(() => screenRef.current.focus({ preventScroll: true }), []);
@@ -95,43 +109,81 @@ const LessonAnswer = ({
     }, [result, focusField]);
 
     const solve = useCallback(
-        (nextResult) => {
-            setResult(nextResult);
+        (solved, trace) => {
+            setResult(solved);
             setWrongKeys([]);
-            setPosition(0);
-            setConsoleShown(trace.out.length > 0);
+            setFollow(trace ? { trace, position: 0 } : null);
+            setConsoleShown(!solved.rows && trace.out.length > 0);
+            setAnswerProgramAsked(0);
             onAnswered();
             if (completedRef.current) return;
             completedRef.current = true;
             onCompleted();
         },
-        [onAnswered, onCompleted, trace],
+        [onAnswered, onCompleted],
+    );
+
+    const show = useCallback(
+        ({ start = 0, trace = null, ...outcome }) => {
+            if (outcome.kind === ANSWER_RESULTS.RIGHT) {
+                solve({ ...outcome, title: t('right'), notes: [step.note] }, trace);
+                return;
+            }
+            const isWrong = outcome.kind === ANSWER_RESULTS.WRONG;
+            setResult(outcome);
+            setConsoleShown(false);
+            setWrongKeys(isWrong && outcome.keys ? outcome.keys : []);
+            setFollow(trace ? { trace, position: start } : null);
+            // 空と数でないものは、答えた回数に数えない
+            if (isWrong) onAnswered();
+        },
+        [onAnswered, solve, step, t],
     );
 
     const handleCheck = useCallback(() => {
-        const judged = judgeFields(model.fields, answer.values);
-        if (judged.kind === ANSWER_RESULTS.RIGHT) {
-            solve({ ...judged, title: t('right'), notes: [step.note] });
+        // 動かしているあいだに、もう一度押したとき
+        if (runningRef.current) return;
+        const outcome = kind.check({ course, intl, model, step, values: answer.values });
+        if (!(outcome instanceof Promise)) {
+            show(outcome);
             return;
         }
-        setResult({ ...judged, ...kind.describe(intl, model, judged, answer.values) });
-        setConsoleShown(false);
-        const isWrong = judged.kind === ANSWER_RESULTS.WRONG;
-        setWrongKeys(isWrong ? judged.keys : []);
-        // 空と数でないものは、答えた回数に数えない
-        setPosition(isWrong ? kind.startOf(model, trace, judged) : null);
-        if (isWrong) onAnswered();
-    }, [answer, intl, kind, model, onAnswered, solve, step, t, trace]);
+        const running = {};
+        runningRef.current = running;
+        outcome
+            .catch((error) => {
+                // eslint-disable-next-line no-console
+                console.error('[lesson-answer] the program could not be run:', error);
+                return { kind: FAILED, title: t('runFailed'), notes: [t('runFailedNote')] };
+            })
+            .then((finished) => {
+                if (runningRef.current !== running) return;
+                runningRef.current = null;
+                show(finished);
+            });
+    }, [answer, course, intl, kind, model, show, step, t]);
 
     const handleReveal = useCallback(() => {
-        onSetAnswers(Object.fromEntries(model.fields.map(({ key, expected }) => [key, formatValue(expected)])));
-        solve({ kind: SEEN, title: t('seen'), notes: [t('seenFilled'), step.note, t('seenNext')] });
-    }, [model, onSetAnswers, solve, step, t]);
+        if (model.answer) {
+            setAnswerProgramAsked((count) => count + 1);
+            return;
+        }
+        const values = Object.fromEntries(model.fields.map(({ key, expected }) => [key, formatValue(expected)]));
+        const { rows, trace } = kind.check({ course, intl, model, step, values });
+        onSetAnswers(values);
+        solve({ kind: SEEN, rows, title: t('seen'), notes: [t('seenFilled'), step.note, t('seenNext')] }, trace);
+    }, [course, intl, kind, model, onSetAnswers, solve, step, t]);
+    useEffect(() => {
+        if (answerProgramAsked === 0) return;
+        scrollTo(answerProgramRef.current);
+        answerProgramRef.current.focus({ preventScroll: true });
+    }, [answerProgramAsked]);
 
     const clearResult = useCallback(() => {
+        runningRef.current = null;
         setResult(null);
         setWrongKeys([]);
-        setPosition(null);
+        setFollow(null);
         setConsoleShown(false);
     }, []);
 
@@ -144,17 +196,23 @@ const LessonAnswer = ({
     const handleChange = useCallback(
         (key, value) => {
             onAnswer(key, value);
-            // 正解のあとで書きかえたら、その結果はもう合わない
-            if (isSolved) clearResult();
+            // 正解のあと・プログラムを変えたあとは、前の結果はもう合わない
+            if (isSolved || kind.runsProgram) clearResult();
             else setWrongKeys((keys) => keys.filter((wrong) => wrong !== key));
         },
-        [clearResult, isSolved, onAnswer],
+        [clearResult, isSolved, kind, onAnswer],
     );
+    const handleWrite = useCallback((value) => handleChange(PROGRAM_KEY, value), [handleChange]);
 
     const handleRun = useCallback(() => {
-        setPosition(0);
+        if (kind.runsProgram) {
+            handleCheck();
+            return;
+        }
+        setFollow({ trace: model.trace, position: 0 });
         setConsoleShown(true);
-    }, []);
+    }, [handleCheck, kind, model]);
+    const handleMove = useCallback((position) => setFollow((shown) => ({ ...shown, position })), []);
     useEffect(() => {
         if (consoleShown && !isSolved) scrollTo(consoleRef.current);
     }, [consoleShown, isSolved]);
@@ -171,8 +229,9 @@ const LessonAnswer = ({
     // エディタは keyup の既定の動きを止める（lib/vm-listener-hoc.jsx）。この画面のボタンは Space でも押せるように届けない
     const stopKeyUp = useCallback((e) => e.stopPropagation(), []);
 
-    const { Fields } = kind;
-    const hasValues = Object.values(answer.values).some((value) => value !== '');
+    const { Fields = null } = kind;
+    const hasValues = model.fields.some(({ key }) => answer.values[key]);
+    const compareTable = model.goal && <CompareTable goal={model.goal} rows={(result && result.rows) || null} />;
     return (
         <div
             // 開いたときにフォーカスを置くので、課題の 1 行を読み上げの名前にする
@@ -185,14 +244,19 @@ const LessonAnswer = ({
             onKeyUp={stopKeyUp}
         >
             <ProgramView
-                canRun={answer.answered || completed}
+                blanks={model.blanks}
+                canRun={kind.isEditable || answer.answered || completed}
+                firstProgram={firstProgram}
+                follow={follow}
                 markedLine={step.probe ? step.probe.line : null}
-                position={position}
                 program={program}
                 promises={promises}
-                trace={trace}
-                onMove={setPosition}
+                runLocked={kind.runLocked}
+                values={answer.values}
+                onBlank={handleChange}
+                onMove={handleMove}
                 onRun={handleRun}
+                onWrite={kind.isEditable ? handleWrite : null}
             />
             <section aria-label={t('panel')} className={styles.panel} data-testid="lesson-answer-panel">
                 {step.text.map((text, index) => (
@@ -207,7 +271,9 @@ const LessonAnswer = ({
                     </div>
                 )}
                 <div onKeyDown={handleKeyDown}>
-                    <Fields model={model} values={answer.values} wrongKeys={wrongKeys} onChange={handleChange} />
+                    {Fields && (
+                        <Fields model={model} values={answer.values} wrongKeys={wrongKeys} onChange={handleChange} />
+                    )}
                     <button
                         className={styles.primaryButton}
                         data-check
@@ -215,9 +281,11 @@ const LessonAnswer = ({
                         type="button"
                         onClick={handleCheck}
                     >
-                        {t('check')}
+                        {t(kind.checkLabel || 'check')}
                     </button>
                 </div>
+                {/* 書きかえでは、動かす前から、めざす表示を見せる */}
+                {kind.isEditable && compareTable}
                 {result && (
                     <div
                         className={classNames(styles.message, { [styles.messageOk]: isSolved })}
@@ -232,6 +300,7 @@ const LessonAnswer = ({
                         ))}
                     </div>
                 )}
+                {!kind.isEditable && result && result.rows && compareTable}
                 {consoleShown && (
                     <div
                         aria-label={t('console')}
@@ -240,12 +309,17 @@ const LessonAnswer = ({
                         ref={consoleRef}
                         role="group"
                     >
-                        {trace.out.join('\n') || t('consoleEmpty')}
+                        {model.trace.out.join('\n') || t('consoleEmpty')}
                     </div>
                 )}
-                {!isSolved && <p className={styles.lead}>{t(isFirst ? 'leadFirst' : 'lead')}</p>}
+                {answerProgramAsked > 0 && (
+                    <AnswerProgram answer={model.answer} program={firstProgram} ref={answerProgramRef} />
+                )}
+                {!isSolved && answerProgramAsked === 0 && (
+                    <p className={styles.lead}>{t(isFirst ? 'leadFirst' : 'lead')}</p>
+                )}
                 <div className={styles.foot} ref={footRef}>
-                    {!isSolved && (
+                    {(!isSolved || model.answer) && (
                         <button
                             className={styles.secondaryButton}
                             data-testid="lesson-answer-reveal"
@@ -255,7 +329,7 @@ const LessonAnswer = ({
                             {t('reveal')}
                         </button>
                     )}
-                    {completed && (isSolved || hasValues) && (
+                    {completed && (isSolved || hasValues) && model.fields.length > 0 && (
                         <button
                             className={styles.secondaryButton}
                             data-testid="lesson-answer-again"

@@ -1,23 +1,42 @@
-// 問題の種類（データの `kind`）ごとの部品。種類を足すときは、ここに 1 つ足し、
-// lib/lessons/answer-problems/problem-lessons.js の READY_KINDS に入れる。
+// 問題の種類（データの `kind`）ごとの部品。種類を足すときは、ここに 1 つ足す。左のプログラムに答えを書く種類（空欄・書きかえ）は
+// program-kinds.js。
 //
 // 種類の形:
-//   prepare(course, step) → {fields, table, …}   答え合わせに使うもの。fields は judge-answers.js の欄
-//   Fields                                        答えを書く欄の部品
-//   describe(intl, model, result, values) → {title, notes}   空・数でない・まちがいの文（正解の値は出さない）
-//   startOf(model, trace, result) → number        まちがえたとき、「1 行ずつ見る」を始める時点
+//   prepare(course, step) → model   答え合わせと描くのに使うもの:
+//     fields       答えの欄（judge-answers.js の形。［もう一度、自分で解く］で初めの欄へ移る）
+//     filledTable  問いの上にいつも見せる、正しく埋まった表
+//     goal         めざす表示。あれば、いまの表示と並べた表（compare-table.jsx）を出す
+//     blanks       プログラムの中の空欄の選択肢
+//     answer       答えのプログラム（［答えを見て、まねる］で、欄に入れずに見せる）
+//   check({course, intl, model, step, values}) → outcome   答え合わせ。動かすものは Promise を返す:
+//     kind          ANSWER_RESULTS
+//     title, notes  空・数でない・まちがいの文（表と回数では、正解の値を出さない）
+//     keys          あてはまる欄
+//     trace, start  「1 行ずつ見る」の記録と、始める時点。無ければ出さない
+//     rows          表示の比べ
+//   Fields        右に出す、答えを書く欄の部品（左のプログラムに書く種類には無い）
+//   checkLabel, runLocked   確かめるボタンの文言と、▶ を押せない理由（省くと［答え合わせ］）
+//   runsProgram   ▶ でも確かめる。書き直したら、前の結果を消す
+//   isEditable    プログラムを書きかえられるか
 import PropTypes from 'prop-types';
 import React from 'react';
 import { useIntl } from 'react-intl';
 import { startOfRow } from '../../lib/lessons/answer-problems/follow-steps';
-import { ANSWER_RESULTS, countFields, tableFields } from '../../lib/lessons/answer-problems/judge-answers';
+import {
+    ANSWER_RESULTS,
+    countFields,
+    judgeFields,
+    tableFields,
+} from '../../lib/lessons/answer-problems/judge-answers';
 import { PROBLEM_KINDS } from '../../lib/lessons/answer-problems/problem-kinds';
-import { countAnswers, tableOf } from '../../lib/lessons/answer-problems/problem-program';
+import { countAnswers, programOf, sourceOf, tableOf } from '../../lib/lessons/answer-problems/problem-program';
 import { formatValue } from '../../lib/lessons/answer-problems/read-answer';
+import { traceProgram } from '../../lib/lessons/answer-problems/trace-program';
 import AnswerInput from './answer-input.jsx';
 import { answerMessage, lineLabel } from './answer-messages';
 import AnswerTable from './answer-table.jsx';
 import styles from './lesson-answer.css';
+import { blankKind, editKind } from './program-kinds';
 
 const fieldsPropTypes = {
     model: PropTypes.object.isRequired,
@@ -98,27 +117,51 @@ const describeCount = (intl, { questions }, { kind, keys }, values) => {
     return { title: t('wrongCount', { numbers }), notes: [t('followCount', { line })] };
 };
 
+/**
+ * 右の欄に答えを書く種類（表・回数）の、答え合わせ。
+ * @param {function(object, object, object, object): object} describe - まちがいの文。
+ * @param {function(object, object, object): number} startOf - まちがえたとき、「1 行ずつ見る」を始める時点。
+ * @returns {function(object): object} 種類の `check`。
+ */
+const checkFields =
+    (describe, startOf) =>
+    ({ intl, model, values }) => {
+        const { trace } = model;
+        const judged = judgeFields(model.fields, values);
+        if (judged.kind === ANSWER_RESULTS.RIGHT) return { ...judged, trace };
+        const outcome = { ...judged, ...describe(intl, model, judged, values) };
+        // 空と数でないものは、答えた回数に数えない
+        return judged.kind === ANSWER_RESULTS.WRONG
+            ? { ...outcome, trace, start: startOf(model, trace, judged) }
+            : outcome;
+    };
+
+const traceOf = (course, step) =>
+    traceProgram(sourceOf(course, programOf(course, step)), { probe: step.probe || null });
+
 const KINDS = {
     [PROBLEM_KINDS.TABLE]: {
         prepare: (course, step) => {
             const table = tableOf(course, step);
-            return { fields: tableFields(table), table };
+            return { fields: tableFields(table), table, trace: traceOf(course, step) };
         },
         Fields: TableFields,
-        describe: describeTable,
-        startOf: ({ fields }, trace, { keys }) => startOfRow(trace, fields.find(({ key }) => key === keys[0]).row),
+        check: checkFields(describeTable, ({ fields }, trace, { keys }) =>
+            startOfRow(trace, fields.find(({ key }) => key === keys[0]).row),
+        ),
     },
     [PROBLEM_KINDS.COUNT]: {
         prepare: (course, step) => ({
             fields: countFields(countAnswers(course, step)),
             questions: step.questions,
-            // 問いの上にいつも見せる、正しく埋まった表
             filledTable: tableOf(course, step),
+            trace: traceOf(course, step),
         }),
         Fields: CountFields,
-        describe: describeCount,
-        startOf: () => 0,
+        check: checkFields(describeCount, () => 0),
     },
+    [PROBLEM_KINDS.BLANK]: blankKind,
+    [PROBLEM_KINDS.EDIT]: editKind,
 };
 
 export default KINDS;

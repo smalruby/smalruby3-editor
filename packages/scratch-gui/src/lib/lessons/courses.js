@@ -242,7 +242,7 @@ export const defineChallenge = (def) =>
         // 答えを見せないか（#4437）。true = ヒントの最後の手段に「正解のプログラムを確認する」（code を入れる）を出さない。
         // null = レッスン・コースの指定に従う（isAnswerHidden）。レッスンと同じく、書いてあれば真偽にそろえる
         hideAnswer: typeof def.hideAnswer === 'undefined' || def.hideAnswer === null ? null : Boolean(def.hideAnswer),
-        // ヒント。title = 文言、target = 指す場所、focus = 場所の中の指す 1 つのもの（見つからなければ target。
+        // ヒント。title = 文言（text = 訳さない文。答えを書く問題のヒントは、問題文と同じく日本語のデータ）、target = 指す場所、focus = 場所の中の指す 1 つのもの（見つからなければ target。
         // hint-targets.js の HINT_FOCUS）、blocks = 吹き出しに描くブロック（Ruby）、
         // ruby = ブロックの絵の右に並べて見せる Ruby の文（Ruby のコース。blocks と同じく locale ごとにも書ける）、
         // spotlight = はじめて開いたチャレンジだけ周りを暗くして指す場所を照らす、

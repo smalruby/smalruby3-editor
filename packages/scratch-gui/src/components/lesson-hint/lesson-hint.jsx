@@ -30,6 +30,7 @@ import {
     computeHintPlacement,
     findHintAvoidRects,
     findHintClearance,
+    findHintCornerArea,
     findHintFocusRect,
     findHintLookRects,
     findHintTargetRect,
@@ -196,7 +197,7 @@ const useHintPlacement = (target, focus, alsoTarget, noPalette, reading, vm, bal
                   corner: group.corner,
                   balloon,
                   viewport,
-                  codeArea: findHintTargetRect(group.area, document),
+                  ...findHintCornerArea(group, document, balloon, viewport),
               })
             : computeHintPlacement({
                   target: targetRect,
@@ -742,7 +743,7 @@ LessonHint.propTypes = {
     // まちがった場所での操作にすぐ出す一言（message descriptor。チャレンジの wrongPlaceTip）
     tip: PropTypes.object,
     // 吹き出しの文言（message descriptor）
-    title: PropTypes.object,
+    title: PropTypes.oneOfType([PropTypes.object, PropTypes.string]),
     // VM（ステージのスプライトを指すときに位置を求める）
     vm: PropTypes.object,
 };

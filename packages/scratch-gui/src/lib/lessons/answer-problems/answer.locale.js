@@ -3,7 +3,6 @@
 // The problems themselves (the text, the program, the note) are Japanese data (trace-table.js, array-index.js):
 // they are about programs written in Japanese. The ja names are made from the data.
 import { ARRAY_INDEX } from './array-index';
-import { READY_KINDS } from './problem-lessons';
 import { TRACE_TABLE } from './trace-table';
 
 const COURSES = [TRACE_TABLE, ARRAY_INDEX];
@@ -22,13 +21,11 @@ const names = (nameOf, aboutOf, stepOf) => {
         strings[`gui.lessons.course.${course.id}.description`] = aboutOf(course);
         course.lessons.forEach((lesson) => {
             strings[`gui.lessons.lesson.${lesson.id}.name`] = nameOf(lesson);
-            lesson.steps
-                .filter((step) => READY_KINDS.includes(step.kind))
-                .forEach((step) => {
-                    const { name, task } = stepOf(step);
-                    strings[`gui.lessons.challenge.${step.id}.name`] = name;
-                    strings[`gui.lessons.challenge.${step.id}.task`] = task;
-                });
+            lesson.steps.forEach((step) => {
+                const { name, task } = stepOf(step);
+                strings[`gui.lessons.challenge.${step.id}.name`] = name;
+                strings[`gui.lessons.challenge.${step.id}.task`] = task;
+            });
         });
     });
     return strings;
@@ -51,6 +48,8 @@ const ABOUT_HIRA = {
 const STEPS_HIRA = {
     table: { name: 'ひょうをうめる', task: 'うごかすまえに、へんすうのひょうをうめましょう' },
     count: { name: 'かいすうをかぞえる', task: 'ひょうをみながら、じっこうされるかいすうをこたえましょう' },
+    blank: { name: 'くうらんをうめる', task: 'くうらんをえらんで、めざすひょうじにしましょう' },
+    edit: { name: 'かきかえる', task: 'プログラムをかきかえて、めざすひょうじにしましょう' },
 };
 
 const NAMES_EN = {
@@ -70,6 +69,8 @@ const ABOUT_EN = {
 const STEPS_EN = {
     table: { name: 'Fill in the table', task: 'Fill in the table of the variables before you run the program' },
     count: { name: 'Count the runs', task: 'Look at the table and answer how many times each line runs' },
+    blank: { name: 'Fill in the blanks', task: 'Choose what goes into the blanks to print the goal' },
+    edit: { name: 'Change the program', task: 'Change the program so that it prints the goal' },
 };
 
 export const ja = {
@@ -130,6 +131,40 @@ export const ja = {
     'gui.lessons.answer.printed': '表示: {text}',
     'gui.lessons.answer.console': 'コンソール',
     'gui.lessons.answer.consoleEmpty': '（まだ何も表示されていません）',
+    'gui.lessons.answer.blank': '空欄 {name}（{line}）',
+    'gui.lessons.answer.chooseBlank': '{name} を選ぶ',
+    'gui.lessons.answer.checkBlanks': '動かして確かめる',
+    'gui.lessons.answer.runProgram': '動かす',
+    'gui.lessons.answer.runLockedBlanks': '空欄を選んで［動かして確かめる］を押すと、動かせます',
+    'gui.lessons.answer.reset': 'はじめに戻す',
+    'gui.lessons.answer.editorHelp': 'Tab で字下げ・Esc のあと Tab で欄の外へ',
+    'gui.lessons.answer.emptyBlanks': '{names} が、まだ選ばれていません',
+    'gui.lessons.answer.blankSeparator': '・',
+    'gui.lessons.answer.sentenceEnd': '。',
+    'gui.lessons.answer.wrongBlanks': '{count} か所ちがいます',
+    'gui.lessons.answer.stoppedAt': '{line} 行目で止まりました',
+    'gui.lessons.answer.stopped': '途中で止まりました',
+    'gui.lessons.answer.unreadableAt': '{line} 行目を読めませんでした',
+    'gui.lessons.answer.unreadable': 'プログラムを読めませんでした',
+    'gui.lessons.answer.wrongOutput': 'まだ、めざす表示になっていません',
+    'gui.lessons.answer.wrongOutputNote': '上の表で、「ちがう」と出た行を見ましょう。',
+    'gui.lessons.answer.missingLine': 'はじめからある行が、変わっています',
+    'gui.lessons.answer.missingLineNote': '「{line}」は、そのまま残しましょう。',
+    'gui.lessons.answer.otherNumbers': 'この表示は合っていますが、ほかの数にすると合わなくなります',
+    'gui.lessons.answer.otherNumbersNote': '答えの数を直接書かずに、課題の決まりどおりに計算しましょう。',
+    'gui.lessons.answer.runFailed': 'うまく動かせませんでした',
+    'gui.lessons.answer.runFailedNote': 'もう一度、押してみましょう。',
+    'gui.lessons.answer.nowShown': 'いまの表示',
+    'gui.lessons.answer.goalShown': 'めざす表示',
+    'gui.lessons.answer.notRun': 'まだ動かしていません',
+    'gui.lessons.answer.noLine': '（なし）',
+    'gui.lessons.answer.same': '✓',
+    'gui.lessons.answer.different': 'ちがう',
+    'gui.lessons.answer.moreRows': 'ほかに {count} 行、表示されています。',
+    'gui.lessons.answer.answerProgram': '答えのプログラム',
+    'gui.lessons.answer.answerProgramNote':
+        '印の付いた行を見ながら、左のプログラムを同じ形に書きかえて、［動かす］を押しましょう。',
+    'gui.lessons.answer.changedLine': '●',
 };
 
 export const jaHira = {
@@ -191,6 +226,41 @@ export const jaHira = {
     'gui.lessons.answer.printed': 'ひょうじ: {text}',
     'gui.lessons.answer.console': 'コンソール',
     'gui.lessons.answer.consoleEmpty': '（まだなにもひょうじされていません）',
+    'gui.lessons.answer.blank': 'くうらん {name}（{line}）',
+    'gui.lessons.answer.chooseBlank': '{name} をえらぶ',
+    'gui.lessons.answer.checkBlanks': 'うごかしてたしかめる',
+    'gui.lessons.answer.runProgram': 'うごかす',
+    'gui.lessons.answer.runLockedBlanks': 'くうらんをえらんで［うごかしてたしかめる］をおすと、うごかせます',
+    'gui.lessons.answer.reset': 'はじめにもどす',
+    'gui.lessons.answer.editorHelp': 'Tab でじさげ・Esc のあと Tab でらんのそとへ',
+    'gui.lessons.answer.emptyBlanks': '{names} が、まだえらばれていません',
+    'gui.lessons.answer.blankSeparator': '・',
+    'gui.lessons.answer.sentenceEnd': '。',
+    'gui.lessons.answer.wrongBlanks': '{count} かしょちがいます',
+    'gui.lessons.answer.stoppedAt': '{line} ぎょうめでとまりました',
+    'gui.lessons.answer.stopped': 'とちゅうでとまりました',
+    'gui.lessons.answer.unreadableAt': '{line} ぎょうめをよめませんでした',
+    'gui.lessons.answer.unreadable': 'プログラムをよめませんでした',
+    'gui.lessons.answer.wrongOutput': 'まだ、めざすひょうじになっていません',
+    'gui.lessons.answer.wrongOutputNote': 'うえのひょうで、「ちがう」とでたぎょうをみましょう。',
+    'gui.lessons.answer.missingLine': 'はじめからあるぎょうが、かわっています',
+    'gui.lessons.answer.missingLineNote': '「{line}」は、そのままのこしましょう。',
+    'gui.lessons.answer.otherNumbers': 'このひょうじはあっていますが、ほかのかずにするとあわなくなります',
+    'gui.lessons.answer.otherNumbersNote':
+        'こたえのかずをちょくせつかかずに、かだいのきまりどおりにけいさんしましょう。',
+    'gui.lessons.answer.runFailed': 'うまくうごかせませんでした',
+    'gui.lessons.answer.runFailedNote': 'もういちど、おしてみましょう。',
+    'gui.lessons.answer.nowShown': 'いまのひょうじ',
+    'gui.lessons.answer.goalShown': 'めざすひょうじ',
+    'gui.lessons.answer.notRun': 'まだうごかしていません',
+    'gui.lessons.answer.noLine': '（なし）',
+    'gui.lessons.answer.same': '✓',
+    'gui.lessons.answer.different': 'ちがう',
+    'gui.lessons.answer.moreRows': 'ほかに {count} ぎょう、ひょうじされています。',
+    'gui.lessons.answer.answerProgram': 'こたえのプログラム',
+    'gui.lessons.answer.answerProgramNote':
+        'しるしのついたぎょうをみながら、ひだりのプログラムをおなじかたちにかきかえて、［うごかす］をおしましょう。',
+    'gui.lessons.answer.changedLine': '●',
 };
 
 export const en = {
@@ -252,4 +322,38 @@ export const en = {
     'gui.lessons.answer.printed': 'Printed: {text}',
     'gui.lessons.answer.console': 'Console',
     'gui.lessons.answer.consoleEmpty': '(Nothing has been printed yet)',
+    'gui.lessons.answer.blank': 'Blank {name} {line}',
+    'gui.lessons.answer.chooseBlank': 'Choose {name}',
+    'gui.lessons.answer.checkBlanks': 'Run and check',
+    'gui.lessons.answer.runProgram': 'Run',
+    'gui.lessons.answer.runLockedBlanks': 'Choose what goes into the blanks and press “Run and check” to run it',
+    'gui.lessons.answer.reset': 'Back to the first program',
+    'gui.lessons.answer.editorHelp': 'Tab indents. Press Esc, then Tab to leave the field',
+    'gui.lessons.answer.emptyBlanks': 'Not chosen yet: {names}',
+    'gui.lessons.answer.blankSeparator': ', ',
+    'gui.lessons.answer.sentenceEnd': '. ',
+    'gui.lessons.answer.wrongBlanks': 'Not right yet: {count}',
+    'gui.lessons.answer.stoppedAt': 'It stopped at line {line}',
+    'gui.lessons.answer.stopped': 'It stopped on the way',
+    'gui.lessons.answer.unreadableAt': 'Line {line} could not be read',
+    'gui.lessons.answer.unreadable': 'The program could not be read',
+    'gui.lessons.answer.wrongOutput': 'It does not print the goal yet',
+    'gui.lessons.answer.wrongOutputNote': 'Look at the lines marked “Different” in the table above.',
+    'gui.lessons.answer.missingLine': 'A line which was there from the start was changed',
+    'gui.lessons.answer.missingLineNote': 'Keep “{line}” as it was.',
+    'gui.lessons.answer.otherNumbers': 'It prints the goal, but not when the numbers are changed',
+    'gui.lessons.answer.otherNumbersNote': 'Do not write the numbers of the answer. Work them out as the task says.',
+    'gui.lessons.answer.runFailed': 'It could not be run',
+    'gui.lessons.answer.runFailedNote': 'Try to press it again.',
+    'gui.lessons.answer.nowShown': 'Printed now',
+    'gui.lessons.answer.goalShown': 'Goal',
+    'gui.lessons.answer.notRun': 'Not run yet',
+    'gui.lessons.answer.noLine': '(none)',
+    'gui.lessons.answer.same': '✓',
+    'gui.lessons.answer.different': 'Different',
+    'gui.lessons.answer.moreRows': 'Lines printed after these: {count}',
+    'gui.lessons.answer.answerProgram': 'The program of the answer',
+    'gui.lessons.answer.answerProgramNote':
+        'Look at the marked lines, change the program on the left in the same way, and press “Run”.',
+    'gui.lessons.answer.changedLine': '●',
 };

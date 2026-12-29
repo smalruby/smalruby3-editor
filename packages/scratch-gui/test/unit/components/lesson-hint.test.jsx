@@ -5,6 +5,7 @@ import fs from 'fs';
 import path from 'path';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
+import LessonHintMinimized from '../../../src/components/lesson-hint/lesson-hint-minimized.jsx';
 import LessonHint from '../../../src/components/lesson-hint/lesson-hint.jsx';
 import { HINT_FOCUS, HINT_TARGETS } from '../../../src/lib/lessons/hint-targets';
 import en from '../../../src/locales/en';
@@ -74,6 +75,11 @@ describe('LessonHint', () => {
         cleanup();
         jest.useRealTimers();
         document.body.innerHTML = '';
+    });
+
+    test('shows a text which is not translated (the hints of the answer problems)', () => {
+        const { getByTestId } = renderHint({ title: '「>」を「>=」に書きかえます。' });
+        expect(getByTestId('lesson-hint-title')).toHaveTextContent('「>」を「>=」に書きかえます。');
     });
 
     test('shows the title, the position and the buttons (in the body via a portal)', () => {
@@ -974,4 +980,31 @@ describe('LessonHint', () => {
         const plain = renderHint({ blocksXml: '<xml></xml>', scratchBlocks: makeScratchBlocks() });
         expect(plain.queryByTestId('lesson-hint-blocks-label')).toBeNull();
     });
+});
+
+test('the small tag does not hide the text of an answer problem: it is on the left of the panel (#5621)', () => {
+    const rects = {
+        'lesson-task-bar': [0, 40, 1024, 80],
+        'lesson-task-bar-hint': [678, 46, 740, 74],
+        'lesson-answer-panel': [544, 86, 1016, 592],
+        'lesson-hint-minimized': [0, 0, 280, 30],
+    };
+    const original = Element.prototype.getBoundingClientRect;
+    Element.prototype.getBoundingClientRect = function () {
+        const [left, top, right, bottom] = rects[this.dataset.testid] || [0, 0, 0, 0];
+        return { left, top, right, bottom, width: right - left, height: bottom - top };
+    };
+    try {
+        const { getByTestId } = render(
+            <IntlProvider locale="ja" messages={{}} onError={() => {}}>
+                <div data-testid="lesson-task-bar" />
+                <div data-testid="lesson-task-bar-hint" />
+                <div data-testid="lesson-answer-panel" />
+                <LessonHintMinimized count={3} index={0} title="ヒント" onRestore={() => {}} />
+            </IntlProvider>,
+        );
+        expect(parseFloat(getByTestId('lesson-hint-minimized').style.left) + 280).toBeLessThanOrEqual(544);
+    } finally {
+        Element.prototype.getBoundingClientRect = original;
+    }
 });
