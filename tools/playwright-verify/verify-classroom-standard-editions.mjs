@@ -4,11 +4,13 @@
 //
 //   node /app/tools/playwright-verify/on-preview.mjs --pr <PR> tools/playwright-verify/verify-classroom-standard-editions.mjs
 //   BASE=http://localhost:8601 node verify-classroom-standard-editions.mjs
+//   ONLY=assign node verify-classroom-standard-editions.mjs     # 名前に assign を含む場面だけ
 //   DOCS_SHOTS=1 node verify-classroom-standard-editions.mjs    # + docs/classroom/screenshots
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
+import { installGoogleClassroomMock } from './google-classroom-mock.mjs';
 
 const BASE = (process.env.BASE || 'http://localhost:8601').replace(/\/$/, '');
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -16,23 +18,26 @@ const SHOTS = resolve(ROOT, 'tmp/verify-classroom-standard-editions');
 const DOCS = resolve(ROOT, 'docs/classroom/screenshots');
 mkdirSync(SHOTS, { recursive: true });
 const DAY = 24 * 60 * 60 * 1000;
-const WAIT = 45000;
+const WAIT = 20000;
 const OLD = '双方向性のあるコンテンツ（チャットを作ろう）';
 const NEW = '双方向性のあるコンテンツ（だれかのためのチャット・2027年度版）';
 const tid = (id) => `[data-testid="${id}"]`;
 const iso = (ms) => new Date(ms).toISOString();
 
 let failed = 0;
+const pages = new Map(); // 開いている画面（落ちたときに、画面を残して閉じる）
 const browser = await chromium.launch({ headless: process.env.HEADLESS !== 'false' });
 
 const open = async (name, { date, made, locale = 'ja', viewport = { width: 1300, height: 600 } }) => {
     const context = await browser.newContext({ viewport, locale: 'ja-JP', timezoneId: 'America/Los_Angeles' });
+    await installGoogleClassroomMock(context, { credential: 'stub-token' });
     const page = await context.newPage();
     page.setDefaultTimeout(WAIT);
     const check = (what, ok, note = '') => {
         if (!ok) failed++;
         console.log(`${ok ? 'PASS' : 'FAIL'} ${name}: ${what} ${typeof note === 'string' ? note : JSON.stringify(note)}`);
     };
+    pages.set(name, page);
     page.on('pageerror', (e) => check('画面の例外', false, e.message));
     const now = Date.now();
     const classrooms = made.map((id, i) => ({
@@ -54,30 +59,35 @@ const open = async (name, { date, made, locale = 'ja', viewport = { width: 1300,
         lessonDateUndecided: true,
         standardSource: { id, version: '1.0.0' },
     }));
+    const today = new Date();
+    const schoolYear = today.getFullYear() - (today.getMonth() < 3 ? 1 : 0); // 前の年度のクラスには案内が出ない
     const group = (groupId, section, over) => ({
-        groupId, name: '技術', year: 2026, section, studentCount: 30, status: 'active', schemaVersion: 2, topics: [], ...over,
+        groupId, name: '技術', year: schoolYear, section, studentCount: 30, status: 'active', schemaVersion: 2, topics: [], ...over,
     });
     // g2 は取り込んだばかりで、課題がまだ無い（一覧の案内から「クラスに割り当てる」を開ける）
     const groups = [group('g1', '2年1組'), group('g2', '2年2組', { googleClassroomCourseId: 'gc2' })];
     const json = (pattern, body) => page.route(pattern, (r) => r.fulfill({ json: body }));
+    // 下に書いていない API も本物には届けない（stub-token では 401 になり、ログインの画面に戻るため）
+    await page.route(
+        (url) => url.origin !== new URL(BASE).origin && url.protocol.startsWith('http'),
+        (r) => (['fetch', 'xhr', 'preflight'].includes(r.request().resourceType()) ? r.fulfill({ json: {} }) : r.fallback()),
+    );
     await json('**/notifications', { notifications: [], unreadCount: 0 });
     await json(/\/kick-requests/, { requests: [] });
     await json('**/classroom-groups', { groups });
     await json('**/classroom-groups/migrate', { migrated: 0 });
     await json(/\/classrooms(\?.*)?$/, { classrooms });
     await json(/\/classrooms\/[a-z0-9]+\/(members|submissions)$/, { members: [], submissions: [] });
-    const query = `no_beforeunload=1&locale=${locale}&devlogin=stub-token&assignments_date=${date}`;
+    const query = `no_beforeunload=1&locale=${locale}&assignments_date=${date}`;
     await page.goto(`${BASE}/?${query}`, { waitUntil: 'domcontentloaded' });
-    await page.waitForSelector(tid('classroom-teacher-menu-button'), { state: 'attached' });
-    await page.$eval(tid('classroom-teacher-menu-button'), (el) => el.click());
-    await page.waitForSelector(tid('classroom-teacher-menu-class-list'), { state: 'attached' });
-    await page.$eval(tid('classroom-teacher-menu-class-list'), (el) => el.click());
+    // 「クラスに割り当てる」の案内は、Google の先生にだけ出る（?devlogin= では出ない）
+    for (const id of ['settings-menu', 'settings-classroom-management', 'google-mock-signin']) await page.click(tid(id));
     await page.waitForSelector(tid('classroom-class-open-g1'));
     const shot = async (docsName) => {
         await page.screenshot({ path: resolve(SHOTS, `${name}.png`) });
         if (process.env.DOCS_SHOTS && docsName) await page.screenshot({ path: resolve(DOCS, docsName) });
     };
-    return { page, check, shot, close: () => context.close() };
+    return { page, check, shot, close: () => { pages.delete(name); return context.close(); } };
 };
 
 // 一覧の単元の並び（前に出ているもの・「前の年度版」の中）と、年度の札
@@ -177,20 +187,25 @@ const before = { front: ['chat', 'chat-2027', 'sensor-control'], previous: [], f
 const after = { front: ['chat-2027', 'sensor-control'], previous: ['chat'] };
 const sensor = '計測・制御のプログラミングによる問題解決（自動でセンサーとモーターでうごかそう）（2026年度版）';
 const scenes = [
-    () => createScreen('create-march', { date: MARCH, made: [] }, before),
-    () => createScreen('create-april', { date: APRIL, made: [] }, { ...after, foldOpen: false }),
-    () => createScreen('create-april-made', { date: APRIL, made: ['chat-intro'] }, { ...after, foldOpen: true, docs: '0404-board-standard-previous-editions.png' }),
-    () => createScreen('create-april-en', { date: APRIL, made: [], locale: 'en' }, { ...after, foldOpen: false, toggle: 'Previous editions (1)' }),
-    () => assignScreen('assign-march', { date: MARCH, made: [] }, [['中学校', `${OLD}（2026年度版）`, NEW, sensor]]),
-    () => assignScreen('assign-april', { date: APRIL, made: [] }, [['中学校', NEW, sensor], ['前の年度版', `${OLD}（2026年度版）`]]),
-];
+    ['create-march', createScreen, { date: MARCH, made: [] }, before],
+    ['create-april', createScreen, { date: APRIL, made: [] }, { ...after, foldOpen: false }],
+    ['create-april-made', createScreen, { date: APRIL, made: ['chat-intro'] }, { ...after, foldOpen: true, docs: '0404-board-standard-previous-editions.png' }],
+    ['create-april-en', createScreen, { date: APRIL, made: [], locale: 'en' }, { ...after, foldOpen: false, toggle: 'Previous editions (1)' }],
+    ['assign-march', assignScreen, { date: MARCH, made: [] }, [['中学校', `${OLD}（2026年度版）`, NEW, sensor]]],
+    ['assign-april', assignScreen, { date: APRIL, made: [] }, [['中学校', NEW, sensor], ['前の年度版', `${OLD}（2026年度版）`]]],
+].filter(([name]) => !process.env.ONLY || name.includes(process.env.ONLY));
 // エディタを同時に開くのは 3 つまで（コンテナのメモリのため）。
 await Promise.all(
     Array.from({ length: 3 }, async () => {
         while (scenes.length > 0) {
-            await scenes.shift()().catch((error) => {
+            const [name, scene, ...args] = scenes.shift();
+            await scene(name, ...args).catch(async (error) => {
                 failed++;
-                console.log(`FAIL ${String(error.message).split('\n')[0]}`);
+                console.log(`FAIL ${name}: ${String(error.message).slice(0, 900)}`);
+                const page = pages.get(name);
+                if (!page) return;
+                await page.screenshot({ path: resolve(SHOTS, `${name}-failed.png`) }).catch(() => {});
+                await page.context().close();
             });
         }
     }),
