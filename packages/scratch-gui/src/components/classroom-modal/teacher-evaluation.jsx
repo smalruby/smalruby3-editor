@@ -355,14 +355,20 @@ const ExportMenu = ({ disabled, onExportAuditCsv, onExportEvaluationCsv }) => {
         [],
     );
     useEscapeLayer(open, handleClose, { opener: findToggle });
+    // An item goes away with the list, so the focus moves to the toggle (as in BoardMenu; #5582).
+    const closeFromItem = useCallback(() => {
+        setOpen(false);
+        const toggle = findToggle();
+        if (toggle) toggle.focus();
+    }, [findToggle]);
     const handleEvaluation = useCallback(() => {
-        setOpen(false);
+        closeFromItem();
         onExportEvaluationCsv();
-    }, [onExportEvaluationCsv]);
+    }, [closeFromItem, onExportEvaluationCsv]);
     const handleAudit = useCallback(() => {
-        setOpen(false);
+        closeFromItem();
         onExportAuditCsv();
-    }, [onExportAuditCsv]);
+    }, [closeFromItem, onExportAuditCsv]);
 
     return (
         <div className={styles.evalExportMenu} ref={rootRef}>
