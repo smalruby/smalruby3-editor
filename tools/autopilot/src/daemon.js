@@ -165,6 +165,7 @@ const { epicTopicBranch } = require('./release-merge');
 const { buildStatusMaterial, groupItemsByEpic } = require('./epic-summary');
 const { topicFastForwardPlan } = require('./epic-followup');
 const currentStatusJob = require('./current-status-job');
+const releaseAnswerJob = require('./release-answer-job');
 // モニターで答える（ui-policy §8 の U1・U2）。判断は phases.js、置き場・HTTP・GitHub のつなぎは monitor-answers.js
 const monitorAnswers = require('./monitor-answers');
 const releaseCheckHttp = require('./release-check-http');
@@ -678,6 +679,7 @@ function runningWorkersForPlan(state, deps = {}) {
     }));
     const extra = learnTasks.runningWorkers(state);
     if (state.currentStatusJob) extra.push({ issue: 'current-status', weight: 'light' });
+    for (const n of state.releaseAnswerJobs || []) extra.push({ issue: `release-answer-${n}`, weight: 'light' });
     return [...issues, ...extra];
 }
 
@@ -735,13 +737,18 @@ function conflictCapacity(cfg, state, key, deps = {}) {
 function planDispatch(eligible, directivesByIssue, items, limits, cfg, state, log, deps = {}) {
     const priorityByIssue = new Map((items || []).map((it) => [it.issue, it.priority || null]));
     const parentByIssue = state.parents || new Map();
-    const ordered = scheduler.orderByPriority(eligible, { priorityByIssue, parentByIssue });
+    // 人間が答えを渡したリリース確認は、読むだけなので軽く数え、同じ優先度の中で先に始める（#5614）
+    const handedOver = (c) => c.phase === 'release-check' && Boolean(state.releaseHandovers && state.releaseHandovers[c.issue]);
+    const ordered = scheduler.orderByPriority(eligible
+        // 答えを読んで Issue に書いているあいだは、続きを始めない（同じ答えを 2 か所で書かない）
+        .filter((c) => !(handedOver(c) && releaseAnswerJob.isReadingAnswer(state, c.issue))).map((c) => ({ ...c, handedOver: handedOver(c) })), { priorityByIssue, parentByIssue });
     if (!state.weights) state.weights = new Map();
     for (const k of [...state.weights.keys()]) if (!state.running.has(k)) state.weights.delete(k);
     const withWeight = ordered.map((item) => {
         const d = directivesByIssue.get(item.issue) || {};
         const est = scheduler.estimateWeight({
             phase: item.phase,
+            handedOver: item.handedOver,
             content: scheduler.analyzeContent(item.title, d.body || ''),
         });
         return { ...item, weight: est.weight, weightSource: est.source, weightReasons: est.reasons };
@@ -2046,6 +2053,7 @@ async function dispatchInScope(item, cfg, state, log) {
         learnTasks.recordResultDrafts(cfg.repoRoot, item.issue, parsed.result, cfg.now(), log);
         // リリース確認（#2430）のプレビューの URL をモニターの行に出す
         if (phase === 'release-check') {
+            releaseCheckHttp.setReleaseHandover(state, item.issue, null, log);
             releaseCheckHttp.rememberPreview(state, item.issue, parsed.result.previewUrl);
             // 確認ページ（#2474）の URL を覚え、次の round と「作業机」のボタンに使う
             releaseCheckHttp.rememberReleasePage(state, item.issue, parsed.result, cfg.now(), log);
@@ -3710,6 +3718,8 @@ async function refreshBoard(cfg, state, log, deps = {}) {
                 releasePageUrl: releasePageUrl(state.releasePages, it.issue),
                 // 全部 OK でマージを待っている EPIC（#2544）。「作業机」の主ボタンを「GitHub で Approve してマージする」にする（#3259）
                 releaseMerge: releaseCheckHttp.releaseMergeOf(state, it),
+                // 人間が渡した答えを AI が読むのを待っている EPIC（#5614）。「作業机」の「AI に渡した」に出す
+                releaseHandover: releaseCheckHttp.releaseHandoverOf(state, it),
                 // topic → develop の PR は merged なのに開いたままの EPIC（#2544 の予備の口）。主ボタンを「EPIC を閉じる」にする
                 epicCloseOffer: releaseCheckHttp.epicCloseOfferOf(state, it),
             });
@@ -3850,6 +3860,7 @@ async function runTickOnce(cfg, state, log, deps = {}) {
     if (state.ticking) return { ran: false, busy: true };
     state.ticking = true;
     try {
+        startAnswerReads(cfg, state, log);
         const summary = await tickFn(cfg, state, log);
         return { ran: true, ...summary, running: [...state.running.keys()] };
     } catch (e) {
@@ -4047,6 +4058,15 @@ function answerHttpContext(cfg, state, log) {
     };
 }
 
+/** 渡された確認ページの答えを読み始め、読み終わったら続きを始める（#5614） */
+function startAnswerReads(cfg, state, log) {
+    releaseAnswerJob.startPendingAnswerReads(cfg, state, log, {
+        onDone: () => {
+            if (!state.paused) runTickOnce(cfg, state, log).catch((e) => log(`tick after release answer error: ${e.message}`));
+        },
+    });
+}
+
 /**
  * `POST /delegate` に渡す ctx（monitor-answers.js の handleDelegateHttp・#2404）。/answer と同じく、通ったら
  * pause 中でなければすぐ 1 tick 回す（pause 中は 🙋 を外して覚えるだけ。再開後の tick で進む）。
@@ -4057,6 +4077,7 @@ function delegateHttpContext(cfg, state, log) {
         cfg, state, log, now: cfg.now,
         afterRelease: () => {
             if (state.paused) return;
+            startAnswerReads(cfg, state, log);
             runTickOnce(cfg, state, log).catch((e) => log(`tick after delegate error: ${e.message}`));
         },
     };
@@ -4548,6 +4569,8 @@ async function main(opts = {}) {
     // 現在地の artifact の URL・最終更新（#2388）は再起動をまたいで残す
     state.currentStatusState = currentStatusJob.loadCurrentStatusState(cfg);
     state.releasePages = releaseCheckHttp.loadReleasePages();
+    state.releaseHandovers = releaseCheckHttp.loadReleaseHandovers();
+    state.persistReleaseHandovers = true;
     state.releaseMerges = releaseCheckHttp.loadReleaseMerges();
     // daemon が作った topic → develop の PR（子が全部閉じたあとでもマージに気づくため・#3449）
     state.epicTopicPrs = releaseCheckHttp.loadEpicTopicPrs();

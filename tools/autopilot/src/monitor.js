@@ -528,7 +528,7 @@ ${TOKEN_META_EMPTY}
   .a-answer { --c: var(--ap-human); --w: var(--ap-human-wash); }
   .a-go, .a-decompose, .a-start { --c: var(--ap-act-go); --w: var(--ap-act-go-wash); }
   .a-hand { --c: var(--ap-act-hand); --w: var(--ap-act-hand-wash); }
-  .a-idle { --c: var(--ap-idle); --w: var(--ap-idle-wash); }
+  .a-idle, .a-handed { --c: var(--ap-idle); --w: var(--ap-idle-wash); }
   .fy-sum { font-weight: 400; margin-left: 6px; }
   .fy-sec { border-bottom: 1px solid var(--ap-line); }
   .fy-sec-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; padding: 8px 16px 4px; }
@@ -2562,6 +2562,7 @@ async function doForYou(issue, btn) {
     const href = mc && mc.ok && mc.url ? safeHref(mc.url) : '#';
     if (href !== '#') window.open(href, '_blank', 'noopener');
   }
+  else if (w.act === 'undo-handover') { await undoHandover(issue, btn); return; }
   else if (w.act === 'close-epic') { await closeEpic(w, btn); return; }
   else if (w.act === 'delegate' && w.targets.length > 1) { await delegateMany(w, btn); return; }
   else if (w.act === 'delegate') { for (const n of w.targets) await delegateIssue(n, btn, btn ? opKeyForControl(controlOf(btn)) : null); return; }
@@ -2602,6 +2603,13 @@ async function redoReleaseAi(issue, btn) {
   await runOp({ op: 'release-check/ai-redo', issue, btn, query: { issue }, body: {},
     ok: (j) => 'EPIC #' + issue + ' のリリース確認を round ' + j.from + ' から AI の回でやり直します',
     err: (m) => 'EPIC #' + issue + ' を AI の回からやり直せませんでした: ' + m });
+  await refresh();
+}
+// 「渡すのを取り消す」（#5614）: AI に渡した答えを、読み始める前に取り消す（POST /release-check/undo）
+async function undoHandover(issue, btn) {
+  await runOp({ op: 'release-check/undo', issue, btn, query: { issue }, body: {},
+    ok: () => '#' + issue + ' の答えを渡すのを取り消しました。「答えを AI に渡す」からやり直せます',
+    err: (m) => '#' + issue + ' の答えを渡すのを取り消せませんでした: ' + m });
   await refresh();
 }
 // 「EPIC を閉じる」（#2544 の予備の口）: topic → develop の PR はマージ済みなのに開いたままの EPIC。daemon が PR を読み直してから閉じる

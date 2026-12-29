@@ -916,6 +916,19 @@ EPIC の最後の確認を 1 枚で済ませるページ（#2474）。決まり�
   **AI の回が終わった次の round から**（人間の回）は観点をまとめて 🙋 で人間に渡し、
   セッションの AI が組ごとにホストの Chrome（headful）で画面を動かして人間に見せ、観点ごとに画面を撮って確認ページに載せる。
   人間はページで画面を見ながら判定する。手順の正は `.claude/skills/release-check/SKILL.md`。
+- **答えを AI に渡したあと**（#5614）: 「答えを AI に渡す」を押すと、daemon が 🙋 を外し、トラッカーに目印
+  `<!-- autopilot-release-handover state=sent -->` のコメントを書く（届いた記録）。続きの作業が終わるまで、作業机の「AI に渡した」に
+  受け取った時刻と、待っている理由を出す（人間の番の件数には数えない）。
+  - **答えはすぐ Issue に書く**: 確認ページの答えは Claude でないと読めないので、読むだけの小さな worker
+    （`autopilot-release-answer`・sonnet・1 分ほど）を、順番待ち・優先度・負荷によらず 1 つ動かす。worker は答えをファイルに写すだけで、
+    検証と結果のコメント（`<!-- autopilot-release-review round=R -->`）は daemon が書く。書き終わるまで、続きの作業は始めない。
+  - 読めなかったら、理由を作業机に出す。続きの作業がもう一度読む。取り消して押し直してもよい。
+    答えを送る前に押していたら、人間の番に戻して、することを Issue に書く。一時停止・再起動のあいだは、そのあとの tick で読む。
+  - **続きの作業の順番**: 画面を確かめ直さないので「軽い」と数え、同じ優先度の中では直しと同じ段で先に始める（`estimateWeight` / `workStage` の `handedOver`）。
+    重い作業の上限で待たない。負荷が高くて全体を止めているときは待つ。
+  - **取り消し**: 「渡すのを取り消す」（`POST /release-check/undo?issue=N`）で、daemon が 🙋 を付け直し、押す前に戻す。AI が読み始めたあとは断る。
+    確認ページで送った答えは残る。答えを変えるときは、戻したあと ⋯ の「確認の結果を書く」を使う（送った答えは確認ページでは変えられない）。
+  - 渡したものは `$AUTOPILOT_STATE_DIR/release-handovers.json` に持ち、再起動をまたいで残す。
 - **AI の回からのやり直し**（#3944・人間の決め 2026-12-17）: 人間の回に入った EPIC（古い決まりで AI の回を終えたものなど）を、
   人間に相談する前に autopilot がやりきるよう、**AI の回からやり直せる**。
   - **口**: モニターの行の ⋯「🔁 AI の回からやり直す」か、`tools/autopilot/bin/release-ai-redo <EPIC>`（動いている daemon の
@@ -2735,6 +2748,7 @@ HTTP API（curl からも操作可能。POST は上の合言葉のヘッダを�
 | `POST /answer` | body `{issue, answers:[{q, key, note?}], proceed: boolean}`。`q` は質問の `id`。質問の JSON と同じ名前の `id` で送っても受ける（`q` と `id` の両方があって値がちがえば 400・#3551）。モニターで質問に答える（「モニターで答える」の節）。`proceed:false` はメモだけ保存（daemon のローカル）、`proceed:true` は答えを Issue に記録して 🙋 を外す（全部の質問に答えが要る。足りなければ 400、worker が実行中なら 409） |
 | `GET /delegate/findings` | `?issue=N`。「AI に直してもらう」のダイアログで見せる、PR のいちばん新しい round の bot の指摘（`{issue, pr, findings:{round, id, body, counts}\|null, pendingInstructions:[]}`）。押したときだけ REST を 1 回。Project に無いと 404 |
 | `POST /delegate` | body `{issue, instruction?}`。`instruction` があれば、目印付きのコメントとして Bot で PR に残してから 🙋 を外す（address-review の段だけ。空は 400・ほかの段は 409 `no-instruction-phase`・PR が無いと 409 `no-pr`）。モニターの「AI に任せる」（「モニターの『AI に任せる』」の節）。🙋 を外して（まだ分解していない EPIC は Sprint Backlog へ動かしてから）autopilot に渡し、pause 中でなければ 1 tick 回す。`{ok:true, issue, action:'release'\|'decompose', nextPhase}`。入力が違うと 400、Project に無いと 404、🙋 が無い（まだ分解していない EPIC を除く）・worker が実行中・答え待ちの質問がある・トラッカー・人間がする作業などは 409 `{error, code, issue, message}`（`message` は人間向けの日本語の文。断ったことは daemon のログにも残す）、GitHub に書けないと 502 |
+| `POST /release-check/undo?issue=N` | リリース確認の「答えを AI に渡す」を、AI が読み始める前に取り消す（🙋 を付け直す・#5614）。渡していなければ 409 `no-handover`、読み始めていれば 409 `busy` |
 | `GET /release-check` | `?issue=N`。「確認の結果を書く」のダイアログで見せる、トラッカーのいちばん新しい round の観点（`{issue, check:{round, id, body, points:[{id,title,body}], previewUrl}\|null, reviewed}`）。押したときだけ REST を 1 回。Project に無いと 404 |
 | `POST /release-check/merge-check` | `?issue=N`。全部 OK の EPIC の topic → develop の PR を、人間が GitHub で Approve してマージする前に確かめる（#2544・#3259）。**読むだけで、Bot はマージしない・何も書かない**。通れば `{ok:true, issue, pr, url, head, notes:[{code, text}], reason}`（`head` は確かめた topic の SHA の短い形。`notes` は `protected` / `draft` と、いつも最後にリリースの分類の `release-after-school` / `release-anytime` / `release-unknown`）。モニターは注意の頭に、`mergeNoteIcon` の印を付ける（`protected` / `draft` / `release-unknown` と知らない code は ⚠️、文の頭に 🕘 / 🏫 がある分類の案内 `release-anytime` / `release-after-school` は付けない）。断ると 409（`code` は `src/release-merge.js` の `REFUSE_TEXT` のキー）、読み取りの失敗は 502。Project に無いと 404 |
 | `POST /release-check/close` | `?issue=N`。topic → develop の PR は merged なのに開いたままの EPIC を、PR を読み直して確かめてから Close にして閉じる（「EPIC を閉じる」・#2544）。材料が無いと 409 `no-offer`、PR がまだ merged でないと 409 `pr-not-merged`、worker の実行中・二重押しは 409、閉じきれないと 502 |
@@ -2855,6 +2869,7 @@ cd tools/autopilot && node --test    # 純粋ロジックの unit テスト（�
 | `tools/autopilot/src/current-status-job.js` | 現在地の job の起動と状態ファイル（URL・最終更新・改善メモ） |
 | `tools/autopilot/templates/current-status/` | 現在地のテンプレート（`template.html`）と改善メモの置き場（`IMPROVEMENTS.md`） |
 | `tools/autopilot/bin/current-status-render.js` | 材料 → 下書き、下書き → HTML |
+| `tools/autopilot/src/release-answer-job.js` / `prompts/autopilot-release-answer.md` | 確認ページの答えをすぐ読んで Issue に書く job（#5614） |
 | `tools/autopilot/prompts/autopilot-current-status.md` | 現在地を作る worker のプロンプト |
 | `tools/autopilot/src/usage.js` | usage ファイルから Claude 使用率（session/weekly）を読む純粋関数 |
 | `tools/autopilot/bin/usage-statusline.sh` | worker の status line。stdin JSON の `rate_limits` を usage ファイルへ書き出す |

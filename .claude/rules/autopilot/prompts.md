@@ -102,6 +102,12 @@ review / verify などのプロンプトから **`/code-review` / `/security-rev
   base の取り込みは、始めたときの `MERGE_HEAD` の commit で確かめる（終わったときの `origin/<base>` で見ると、
   解いているあいだに base が進んだだけで結果を捨ててしまう）。
 
+## 確認ページの答えを読む job（release-answer）
+
+- `autopilot-release-answer` も Issue に属さない割り込み型の job（`AUTOPILOT_ISSUE=0`）。`phaseForItem` に足さない。答えをファイルに写すだけにし、
+  検証・コメント・ラベルは daemon が行う（`release-answer-job.js`）。
+- 作業フォルダは repo の `tmp/` の中にする。OS の一時フォルダでは、Claude が信用の確認を出して終わる。
+
 ## 現在地を作る job（current-status）
 
 - `autopilot-current-status` は **Issue に属さない割り込み型の job**（`AUTOPILOT_ISSUE=0`）。`PHASE_BY_COMMAND` に
