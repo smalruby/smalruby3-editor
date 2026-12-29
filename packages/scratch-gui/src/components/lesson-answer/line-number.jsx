@@ -4,11 +4,12 @@ import { useIntl } from 'react-intl';
 import { answerMessage, lineLabel } from './answer-messages';
 import styles from './lesson-answer.css';
 
-// 押すと onPress(value) を呼ぶボタン（並べて描くときに使う）
-export const ValueButton = ({ children, onPress, value, ...props }) => {
+// 押すと onPress(value) を呼ぶボタン（並べて描くときに使う）。
+// 押せないあいだ（isLocked）もフォーカスが残るように、disabled ではなく aria-disabled にする
+export const ValueButton = ({ children, isLocked = false, onPress, value, ...props }) => {
     const handleClick = useCallback(() => onPress(value), [onPress, value]);
     return (
-        <button type="button" {...props} onClick={handleClick}>
+        <button aria-disabled={isLocked} type="button" {...props} onClick={isLocked ? null : handleClick}>
             {children}
         </button>
     );
@@ -16,6 +17,7 @@ export const ValueButton = ({ children, onPress, value, ...props }) => {
 
 ValueButton.propTypes = {
     children: PropTypes.node.isRequired,
+    isLocked: PropTypes.bool,
     onPress: PropTypes.func.isRequired,
     value: PropTypes.number.isRequired,
 };
