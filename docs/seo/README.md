@@ -62,7 +62,7 @@ smalruby.jp（`smalruby/smalruby.github.com`・GitHub Pages）の作業は**ホ�
 |---|---|
 | `<title>` | `<ページの名前> \| <サイトの名前>`。標準課題は `… \| スモウルビー標準課題`、ほかは `… \| スモウルビー`。狙う語のいちばん大事なものを前に置く。例外: エディター（`/`・`/en/`）は下の「エディターの日本語と英語のページ」の題名、`/about.html` はサイトの名前を前に置く |
 | `meta description` | 120 字くらいまで。「誰の・何のページか」と「何ができるか」を 1〜2 文で。検索の結果の説明に出る |
-| `link rel="canonical"` | `https://smalruby.app<URL>` の絶対の URL。ブランチのプレビュー（`preview.smalruby.app/<slug>/`）でも本番の URL を指す（プレビューが検索に載らないように） |
+| `link rel="canonical"` | `https://smalruby.app<URL>` の絶対の URL。ブランチのプレビュー（`preview.smalruby.app/<slug>/`）でも本番の URL を指す（プレビューが検索に載らないように）。標準課題の年度を付けた別名（`/assignments/chat-2026/` など）も、年度の無い元の URL を指す。別名は sitemap に入れない |
 | OGP | `og:title`・`og:description`・`og:type`（`website` か `article`）・`og:url`（canonical と同じ）・`og:image`・`og:site_name`（`スモウルビー`）・`og:locale`（`ja_JP`）。`twitter:card` は `summary` |
 | `meta robots` | 載せるページには `noindex` を付けない |
 | GTM | `<head>` の先頭に GTM の置き場（`<!--__SMALRUBY_GTM__-->`）を置く。ビルドのコピーがビルドの GTM に置きかえる（下の「GA4 で確かめる」） |

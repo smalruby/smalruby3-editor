@@ -103,13 +103,19 @@ footer{max-width:1200px;margin:0 auto;padding:0 48px 24px;font-size:12px}
 .cos .ext,.info .ext{display:inline;white-space:normal}
 @media (max-width:620px){.cos table,.cos tbody,.cos tr,.cos td{display:block}.cos tr:first-child{display:none}.cos tr{padding:8px 10px;border-bottom:1px solid rgba(0,0,0,.08)}.cos tr:last-child{border-bottom:0}
 .cos td{padding:0;border:0}.cos td:first-child{font-size:12px;font-weight:700}.cos td:last-child{font-size:13px}.cos .kokuji{grid-template-columns:1fr;gap:2px}.cos .kokuji dd{margin-bottom:6px}}
+[hidden]{display:none!important}
+.band .year{align-self:flex-start;margin-bottom:4px;padding:1px 8px;border-radius:999px;background:#fff;color:var(--action-dark);font-weight:700}
+.previous{border:1px solid var(--border);border-radius:.5rem;margin:16px 0;padding:0 16px}.previous summary{cursor:pointer;color:var(--action);font-weight:700;min-height:44px;display:flex;align-items:center}
+.previous summary::-webkit-details-marker{display:none}.previous summary::before{content:"▶";font-size:10px;margin-right:6px}.previous[open] summary::before{content:"▼"}
+.previous p{margin:0}.edition{background:#E9F1FC;border-color:#9DBDEA}.edition a{font-weight:700}
 </style>
 </head>
 <body>
 <header class="head"><a class="back" href="../../../">← スモウルビーに戻る</a><span class="sep" aria-hidden="true"></span><nav class="crumb" aria-label="パンくずリスト"><a href="../../">標準課題</a> › <a href="../../jhs/">中学校</a> › <b>双方向性のあるコンテンツ（だれかのためのチャット・2027年度版）</b></nav></header>
 <main>
-<div class="title"><div><h1>双方向性のあるコンテンツ（だれかのためのチャット・2027年度版）</h1><p class="lbl" style="margin:2px 0 0">中2・技術・家庭科〈技術分野〉・<a href="#course-of-study" data-to-tab>学習指導要領 D(2)</a>・10時間・版 1.0.0</p><p class="way"><b>授業での使い方</b> <span>① 記入例を見ながら、先生が試す</span> <span>② <a href="#times">ワークシート</a>を印刷する</span> <span>③ 授業で［<a href="#share">生徒に配る</a>］のURLを見せる</span></p></div><div class="actions"><div class="lesson"><span class="cap">先生が試すとき</span><a class="btn secondary" href="../../../?lesson=chat-wo-tsukurou" data-lesson="chat-wo-tsukurou">レッスンを開く</a><span class="lbl">パソコンかタブレットで開くと、レッスンが始まります。</span></div><div class="lesson"><span class="cap">スモウルビーで課題を配り、提出を集めるとき</span><a class="btn primary" href="../../../">＋ クラス管理でこの単元を課題にする</a><span class="lbl">エディタを開き、設定の「クラス管理」から課題を作ります。</span></div></div></div>
+<div class="title"><div><h1>双方向性のあるコンテンツ（だれかのためのチャット・2027年度版）</h1><p class="lbl" style="margin:2px 0 0">中2・技術・家庭科〈技術分野〉・<a href="#course-of-study" data-to-tab>学習指導要領 D(2)</a>・10時間・<b class="pill">2027年度版</b>・版 1.0.0</p><p class="way"><b>授業での使い方</b> <span>① 記入例を見ながら、先生が試す</span> <span>② <a href="#times">ワークシート</a>を印刷する</span> <span>③ 授業で［<a href="#share">生徒に配る</a>］のURLを見せる</span></p></div><div class="actions"><div class="lesson"><span class="cap">先生が試すとき</span><a class="btn secondary" href="../../../?lesson=chat-wo-tsukurou" data-lesson="chat-wo-tsukurou">レッスンを開く</a><span class="lbl">パソコンかタブレットで開くと、レッスンが始まります。</span></div><div class="lesson"><span class="cap">スモウルビーで課題を配り、提出を集めるとき</span><a class="btn primary" href="../../../">＋ クラス管理でこの単元を課題にする</a><span class="lbl">エディタを開き、設定の「クラス管理」から課題を作ります。</span></div></div></div>
 <p class="lead"><b>学ぶこと:</b> 中学校 技術・家庭科〈技術分野〉D(2) の 10 時間の単元。メッセージアプリで困っている人を見つけるところから始め、入力と応答・メッセージ・ネットワーク（メッシュ）を学んで、その人のためのチャットを設計・制作し、使ってもらって直す。1 時間が 1 つの課題。</p>
+<div class="info edition" data-older><span>8時間の2026年度版は、こちらにあります。</span><a href="../../chat/teacher/">2026年度版のページを見る</a></div>
 <div class="tab-row"><h2>授業で使う資料</h2><div class="tabs" role="tablist"><a class="tab" role="tab" href="#times" aria-controls="times" aria-selected="true">時間ごとの資料</a><a class="tab" role="tab" href="#rubric" aria-controls="rubric" aria-selected="false">評価規準</a><a class="tab" role="tab" href="#share" aria-controls="share" aria-selected="false">生徒に配る</a><a class="tab" role="tab" href="#course-of-study" aria-controls="course-of-study" aria-selected="false">学習指導要領</a></div></div>
 <section class="panel" id="times" role="tabpanel"><h2 class="vh">時間ごとの資料</h2>
 <div class="scroll"><table>
@@ -166,10 +172,13 @@ footer{max-width:1200px;margin:0 auto;padding:0 48px 24px;font-size:12px}
 <dt>生徒に見せるもの</dt><dd>生徒には「生徒に配る」の URL を見せてください。生徒の入口には、記入例と評価規準は出ません。</dd></dl>
 </section>
 <section id="other-units"><h2>中学校のほかの単元</h2>
-<div class="cards">
-<div class="card" data-unit="chat"><div class="band" style="background:#3373CC"><b>双方向性のあるコンテンツ（チャットを作ろう）</b><span>中2・技術・家庭科〈技術分野〉・8時間</span></div><div class="card-body"><p>中学校 技術・家庭科〈技術分野〉D(2) の 8 時間の単元。チャットを題材に、入力と応答・メッセージ・ネットワーク（メッシュ）を学び、問題の発見・設計・制作・評価・改善を一巡する。1 時間が 1 つの課題。</p><p class="lbl">学習指導要領: D(2) ネットワークを利用した双方向性のあるコンテンツ</p><p class="lbl" data-note="chat-textbooks">この単元の題材がある教科書を、単元のページで紹介しています。</p></div><div class="card-foot"><a class="btn text" href="../../chat/teacher/">単元のページ</a><a class="btn text" href="../../chat/teacher/#share">生徒に配るURL</a><div class="lesson"><a class="btn text" href="../../../?lesson=chat-wo-tsukurou">レッスンを開く</a><span class="lbl">パソコンかタブレットで開くと、レッスンが始まります。</span></div></div></div>
-<div class="card" data-unit="sensor-control"><div class="band" style="background:#3373CC"><b>計測・制御のプログラミングによる問題解決（自動でセンサーとモーターでうごかそう）</b><span>中3・技術・家庭科〈技術分野〉・10時間</span></div><div class="card-body"><p>中学校 技術・家庭科〈技術分野〉D(3) の 10 時間の単元。アーテックロボの Studuino 基板で、センサーの計測と LED・モーターの制御、ネットワーク（メッシュ）でつなぐ IoT を学び、問題の発見・構想・制作・評価・改善を一巡する。第 1〜5 時は 1 時間が 1 つの課題、問題解決の第 6〜10 時（ワークシート 8〜12 ページ）は 1 つの課題（5 時間）。</p><p class="lbl">学習指導要領: D(3) 計測・制御</p><p class="lbl" data-note="robot-rental">ロボットが学校に無いときは、学校向けのレンタルがあります。 <a href="https://www.artec-kk.co.jp/special/school_programming/pdf/artecrobo1.pdf" target="_blank" rel="noopener">アーテックロボのレンタルの案内（PDF・アーテック社）<span class="ext" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" focusable="false"><path d="M12.5 9v3.5a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1H7"/><path d="M10 2.5h3.5V6"/><path d="M13.5 2.5 7.5 8.5"/></svg></span><span class="vh">（新しいタブで開きます）</span></a></p></div><div class="card-foot"><a class="btn text" href="../../sensor-control/teacher/">単元のページ</a><a class="btn text" href="../../sensor-control/teacher/#share">生徒に配るURL</a><div class="lesson"><a class="btn text" href="../../../?lesson=jidou-sensor-motor">レッスンを開く</a><span class="lbl">パソコンかタブレットで開くと、レッスンが始まります。</span></div></div></div>
+<div data-editions><div class="cards">
+<div class="card" data-unit="chat"><div class="band" style="background:#3373CC"><span class="year">2026年度版</span><b>双方向性のあるコンテンツ（チャットを作ろう）</b><span>中2・技術・家庭科〈技術分野〉・8時間</span></div><div class="card-body"><p>中学校 技術・家庭科〈技術分野〉D(2) の 8 時間の単元。チャットを題材に、入力と応答・メッセージ・ネットワーク（メッシュ）を学び、問題の発見・設計・制作・評価・改善を一巡する。1 時間が 1 つの課題。</p><p class="lbl">学習指導要領: D(2) ネットワークを利用した双方向性のあるコンテンツ</p><p class="lbl" data-note="chat-textbooks">この単元の題材がある教科書を、単元のページで紹介しています。</p></div><div class="card-foot"><a class="btn text" href="../../chat/teacher/">単元のページ</a><a class="btn text" href="../../chat/teacher/#share">生徒に配るURL</a><div class="lesson"><a class="btn text" href="../../../?lesson=chat-wo-tsukurou">レッスンを開く</a><span class="lbl">パソコンかタブレットで開くと、レッスンが始まります。</span></div></div></div>
+<div class="card" data-unit="sensor-control"><div class="band" style="background:#3373CC"><span class="year">2026年度版</span><b>計測・制御のプログラミングによる問題解決（自動でセンサーとモーターでうごかそう）</b><span>中3・技術・家庭科〈技術分野〉・10時間</span></div><div class="card-body"><p>中学校 技術・家庭科〈技術分野〉D(3) の 10 時間の単元。アーテックロボの Studuino 基板で、センサーの計測と LED・モーターの制御、ネットワーク（メッシュ）でつなぐ IoT を学び、問題の発見・構想・制作・評価・改善を一巡する。第 1〜5 時は 1 時間が 1 つの課題、問題解決の第 6〜10 時（ワークシート 8〜12 ページ）は 1 つの課題（5 時間）。</p><p class="lbl">学習指導要領: D(3) 計測・制御</p><p class="lbl" data-note="robot-rental">ロボットが学校に無いときは、学校向けのレンタルがあります。 <a href="https://www.artec-kk.co.jp/special/school_programming/pdf/artecrobo1.pdf" target="_blank" rel="noopener">アーテックロボのレンタルの案内（PDF・アーテック社）<span class="ext" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" focusable="false"><path d="M12.5 9v3.5a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1H7"/><path d="M10 2.5h3.5V6"/><path d="M13.5 2.5 7.5 8.5"/></svg></span><span class="vh">（新しいタブで開きます）</span></a></p></div><div class="card-foot"><a class="btn text" href="../../sensor-control/teacher/">単元のページ</a><a class="btn text" href="../../sensor-control/teacher/#share">生徒に配るURL</a><div class="lesson"><a class="btn text" href="../../../?lesson=jidou-sensor-motor">レッスンを開く</a><span class="lbl">パソコンかタブレットで開くと、レッスンが始まります。</span></div></div></div>
 </div>
+<details class="previous" data-previous hidden><summary>前の年度版（<span data-count></span>）</summary>
+<p>前の年度の教材です。このまま使えて、課題も作れます。</p>
+<div class="cards"></div></details></div>
 <p><a class="btn text" href="../../jhs/">中学校の標準課題をすべて見る →</a></p>
 </section>
 <section class="about" id="about"><h2>スモウルビーについて</h2>
@@ -181,6 +190,87 @@ footer{max-width:1200px;margin:0 auto;padding:0 48px 24px;font-size:12px}
 </section>
 </main>
 <footer>標準課題の資料は CC0 1.0 で公開しています。作っているのは NPO 法人 Rubyプログラミング少年団（<a href="https://smalruby.jp/">smalruby.jp</a>）です。</footer>
+<script>
+(function () {
+const JST_OFFSET_MS = 9 * 60 * 60 * 1000;
+const DATE_PARAM = 'assignments_date';
+const MAX_EDITION_HOPS = 20;
+const unitsOf = (index) => (index && Array.isArray(index.units) ? index.units : []);
+const findUnit = (index, name) => unitsOf(index).find((u) => u.name === name) || null;
+const isDate = (text) => {
+    if (typeof text !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(text)) return false;
+    const time = Date.parse(`${text}T00:00:00Z`);
+    return !Number.isNaN(time) && new Date(time).toISOString().slice(0, 10) === text;
+};
+const jstDate = (now) => new Date(Number(now) + JST_OFFSET_MS).toISOString().slice(0, 10);
+const assignmentsDateParam = (search) => {
+    const text = (new URLSearchParams(search).get(DATE_PARAM) || '').trim();
+    return isDate(text) ? text : null;
+};
+const assignmentsDate = (search, now = Date.now()) => assignmentsDateParam(search) || jstDate(now);
+const successorOf = (index, name) =>
+    unitsOf(index).find((u) => u.replaces && u.replaces.unit === name && u.name !== name) || null;
+const startedSuccessorOf = (index, name, date) => {
+    const next = successorOf(index, name);
+    return next && date >= next.replaces.from ? next : null;
+};
+const arrangeUnits = (index, date) => {
+    const units = unitsOf(index);
+    const ordered = new Set();
+    const put = (unit) => {
+        for (let u = unit; u && !ordered.has(u); u = successorOf(index, u.name)) ordered.add(u);
+    };
+    units.filter((u) => !u.replaces || !findUnit(index, u.replaces.unit)).forEach(put);
+    units.forEach(put);
+    const isPrevious = (u) => !!startedSuccessorOf(index, u.name, date);
+    const all = [...ordered];
+    return {
+        front: all.filter((u) => !isPrevious(u)),
+        previous: all.filter(isPrevious).sort((a, b) => (b.schoolYear || 0) - (a.schoolYear || 0)),
+    };
+};
+const currentUnitName = (index, name, date) => {
+    let current = name;
+    for (let hop = 0; hop < MAX_EDITION_HOPS; hop++) {
+        const next = startedSuccessorOf(index, current, date);
+        if (!next) break;
+        current = next.name;
+    }
+    return current;
+};
+const editionLinks = (index, name, date) => {
+    const current = currentUnitName(index, name, date);
+    const unit = findUnit(index, name);
+    const previous = unit && unit.replaces ? findUnit(index, unit.replaces.unit) : null;
+    return { newer: current === name ? null : current, older: previous ? previous.name : null };
+};
+var index = {"units":[{"name":"chat","schoolYear":2026},{"name":"chat-2027","schoolYear":2027,"replaces":{"unit":"chat","from":"2027-04-01"}},{"name":"sensor-control","schoolYear":2026}]};
+var date = assignmentsDate(location.search);
+var arranged = arrangeUnits(index, date);
+document.querySelectorAll('[data-editions]').forEach(function (box) {
+    var previous = box.querySelector('[data-previous]');
+    var put = function (units, cards) {
+        units.forEach(function (u) {
+            var card = box.querySelector("[data-unit='" + u.name + "']");
+            if (card) cards.appendChild(card);
+        });
+        return cards.children.length;
+    };
+    var count = put(arranged.previous, previous.querySelector('.cards'));
+    put(arranged.front, box.querySelector('.cards'));
+    previous.querySelector('[data-count]').textContent = count;
+    previous.hidden = count === 0;
+});
+var guide = document.querySelector('[data-newer]');
+var newer = guide && editionLinks(index, guide.getAttribute('data-newer'), date).newer;
+if (newer) {
+    var link = guide.querySelector('a');
+    link.href = '../../' + newer + '/teacher/';
+    link.textContent = index.units.find(function (u) { return u.name === newer; }).schoolYear + '年度版のページを見る';
+    guide.hidden = false;
+}
+})();
+</script>
 <script>
 (function () {
     var tabs = Array.prototype.slice.call(document.querySelectorAll('[role="tab"]'));
