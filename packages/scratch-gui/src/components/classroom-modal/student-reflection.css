@@ -410,7 +410,7 @@ $line: #dfe3ec;
 /* 低い画面（スマホの横長）: 見出しを 1 行にまとめ、小さな画像の日付（見出しにも出る）を省いて、
    作品の画像の高さを残す */
 @media (max-height: 480px) {
-    /* 置きかえを確かめているあいだだけ、コメントをたたんで、ボタンを画面の中に出す */
+    /* 置きかえを確かめているあいだだけ、コメント（いちばん低い画面では画像も）をたたんで、ボタンを画面の中に出す */
     .slide:has([role='alertdialog']) .comments {
         display: none;
     }
@@ -498,6 +498,10 @@ $line: #dfe3ec;
     .comment-text {
         flex: 1 1 0;
         min-width: 0;
+    }
+
+    .slide:has([role='alertdialog']) .works {
+        display: none;
     }
 
     .action {
