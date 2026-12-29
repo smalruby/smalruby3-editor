@@ -4,13 +4,17 @@
 
 - **前の画面**: [［授業］](teacher-classwork.md)の［＋ 作成 ▾］→「標準課題」・課題がまだ無いときの［📘 標準課題から作る］
 - **部品**: `teacher-standard-assignments.jsx`・`standard-file-list.jsx`（`packages/scratch-gui/src/components/classroom-modal/`）
-- **画像の撮り直し**: `DOCS_SHOTS=1 node tools/playwright-verify/verify-classroom-standard-assignments.mjs`・`verify-classroom-standard-created.mjs`・`verify-classroom-standard-description.mjs`
+- **画像の撮り直し**: `DOCS_SHOTS=1 node tools/playwright-verify/verify-classroom-standard-assignments.mjs`・`verify-classroom-standard-created.mjs`・`verify-classroom-standard-description.mjs`・`verify-classroom-standard-editions.mjs`
 
 ## 標準課題から作成
 
 - 「標準課題」（EPIC #2086）: 標準課題（`assignments/`・[docs/standard-assignments](../../standard-assignments/README.md)）から課題を作る**サブ画面**を開く（いまいる所は「クラス管理 › {クラス} › 標準課題」、見出しは「標準課題から作成」、✕ で戻る）。一覧はエディタと同じオリジンの `assignments/index.json` を読む（ブランチのプレビューでも確かめられる）。
   - 上に「**学校の種類**」の絞り込み（ラベル付き・R1。すべて／小学校／中学校／高校）。変えると、見えなくなった課題のチェックは外れる。選んだ種類はこの端末に覚えておき（localStorage `smalruby:classroom:standardSchool`）、次に開いたときはその種類から始める（中学校の先生に小学校のコースが先に出ないように）。覚えた種類が目録（`index.json`）に無ければ「すべて」から始める。
-  - 左は**単元と時間の一覧**（単元の見出しは版も出す）。**枠の中だけスクロール**する（R6 の例外）。単元の見出しのチェックで単元をまとめて、時間ごとのチェックで 1 つずつ選ぶ。行を押すと右に中身を出す。
+  - 左は**単元と時間の一覧**（単元の見出しの下に「中学校・2026年度版・版 1.1.0」のように、学校の種類・年度・版を出す）。**枠の中だけスクロール**する（R6 の例外）。単元の見出しのチェックで単元をまとめて、時間ごとのチェックで 1 つずつ選ぶ。行を押すと右に中身を出す。
+  - **年度版の並び**（[年度版の決まり](../../standard-assignments/README.md#年度版schoolyearreplaces)）: 同じ題材の新しい年度版があるとき、その日（`replaces.from`・日本時間の 0 時）が来るまでは、いまの単元のすぐ下に新しい年度版を並べる。その日からは新しい年度版が前に出て、いまの単元は一覧のいちばん下の折りたたみ「**前の年度版（N）**」に入る（新しい年度から並べる。ここからも課題を作れる）。新しい年度版の無い単元は、前の年度の札のまま前に出る。
+    - このクラスに前の年度版の課題が 1 つでもあれば（中身が空のまま止まった課題も数える。アーカイブした課題は数えない）、**はじめから開いておく**。課題の一覧があとから届いても開く。先生が開け閉めしたあとは、そのままにする。
+    - 学校の種類で絞ると、「前の年度版」も絞る。中に 1 つも無ければ、折りたたみごと出さない。
+    - 日付は画面を開いたときに端末の時計で見る。開いたまま 0 時をまたいだ画面は、開き直したときに変わる。URL に `?assignments_date=2027-04-01` を付けると、その日の並びを前もって見られる。
   - **作成済みの印**: このクラスで既に作った時間（授業の一覧に見えている課題の `standardSource.id` を目録で引いて〔`moved` もたどる〕同じ時間になるもの。アーカイブした課題は数えない）の行の右に、緑の札「**✓ 作成済み**」を付ける（2 つ以上なら「✓ 作成済み 2」。緑は済んだ知らせの色）。単元の見出しには数を出さない（行の札だけで足りるため）。第 1 時を作ったあとで単元ぶんをまとめて作ると、第 1 時がもう 1 つでき（名前に「(2)」が付く）、先生は消す手間が増え、生徒はどちらに参加するか迷うため。
     - 途中で切れて**中身が空のまま残った課題**は、作成済みに数えない。作成すると、もう 1 つ作らずに、その課題へ中身を入れる。
     - 単元の見出しのチェックは、**作成済みの時間を外して**選ぶ。外した時間は、チェックを入れればもう 1 つ作れる（先に作成済みの時間にチェックを入れてから見出しを押したときは、そのチェックを残す）。単元の時間が全部作成済みなら、全部を選ぶ（押しても何も起きない、を避ける）。見出しの ✓ は、外したあとの時間が全部選ばれていれば付く。
@@ -27,6 +31,8 @@
 
     ![標準課題から作成（単元をチェックしたところ）](../screenshots/0267-board-standard-assignments.png)
 
+    ![標準課題から作成（4 月 1 日から・8 時間の課題があるクラス）](../screenshots/0404-board-standard-previous-editions.png)
+
     ![標準課題から作成（作成済みの第 1 時を外して単元をチェックしたところ）](../screenshots/0276-board-standard-created-mark.png)
 
     ![標準課題から作成（作成済みの時間にチェックを入れて作ろうとしたときの確認）](../screenshots/0277-board-standard-created-confirm.png)
@@ -37,6 +43,8 @@
 | `classroom-standard-school` | select | 学校の種類の絞り込み |
 | `classroom-standard-list` | div | 単元と時間の一覧（この枠だけスクロール） |
 | `classroom-standard-series-{seriesId}` | div | 単元 1 つ（見出しと時間の行）。`seriesId` は単元の名前（`chat` など） |
+| `classroom-standard-previous` | details | 「前の年度版」の折りたたみ。中は `classroom-standard-series-{seriesId}`。前の年度版が無ければ出ない |
+| `classroom-standard-previous-toggle` | summary | 「前の年度版（N）」。押すと開け閉めする |
 | `classroom-standard-series-check-{seriesId}` | checkbox | 単元をまとめて選ぶ（一部だけ選ぶと indeterminate） |
 | `classroom-standard-item-{assignmentId}` | div (button) | 時間の行。押すと右に中身を出す。`assignmentId` は時間の id（`chat-message` など） |
 | `classroom-standard-item-check-{assignmentId}` | checkbox | その時間を選ぶ |

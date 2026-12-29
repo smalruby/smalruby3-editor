@@ -694,6 +694,7 @@ export default {
     'gui.classroom.standardAssign.nothing': 'なにもしない',
     'gui.classroom.standardAssign.second': '{name} の 2 つ目の標準課題',
     'gui.classroom.standardAssign.choose': '選んでください',
+    'gui.classroom.standardAssign.edition': '{title}（{year}）',
     'gui.classroom.standardAssign.created': '{title}（作成済み）',
     'gui.classroom.standardAssign.add': '＋ 2 つ目の標準課題を足す',
     'gui.classroom.standardAssign.secondMissing':
@@ -1385,6 +1386,9 @@ export default {
     'gui.classroom.standard.schoolAll': 'すべて',
     'gui.classroom.standard.schoolEs': '小学校',
     'gui.classroom.standard.schoolHs': '高校',
+    'gui.classroom.standard.schoolYear': '{year}年度版',
+    'gui.classroom.standard.previousEditions': '前の年度版',
+    'gui.classroom.standard.previousCount': '前の年度版（{count}）',
     'gui.classroom.standard.schoolJhs': '中学校',
     'gui.classroom.standard.schoolLabel': '学校の種類',
     'gui.classroom.standard.seriesVersion': '版 {version}',

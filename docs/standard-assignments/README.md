@@ -264,6 +264,9 @@ id が見つからないときは `moved` をたどる。
 
 - `filterUnitsBySchool`・`findStandardTime` は年度によらず、いつも全部の単元を引く（前の年度版で作った課題の「第 N 時」などを出し続けるため）。
   並べ方を変えるのは、単元を画面に並べる所だけにする。
+- クラス管理では「標準課題から作成」と「標準課題を割り当てる」の 2 つの画面が、`containers/use-standard-editions.js` を通して並べる
+  （日付は画面を開いたときに 1 回だけ見る）。年度の札の出し方は[画面カタログ](../classroom/screens/teacher-standard-assignments.md)。
+- 同じクラスに 2 つの年度版の課題があっても、「第 N 時」・作成済みの印・次の時間は単元ごとに決める（混ぜない）。
 - 日付は端末の時計で見て、日本時間で比べる（端末の時間帯によらない）。
 
 **日付だけを進めて見る**: URL に `?assignments_date=2027-04-01` を付けると、日本時間のその日の並べ方になる（その画面のあいだだけ。
@@ -452,4 +455,5 @@ node assignments/src/unit-page.mjs assignments
 | `packages/scratch-gui/webpack.config.js`                       | `assignments/` のコピー                                                                                            |
 | `packages/scratch-gui/src/lib/lessons/courses.js`              | レッスンの「関連する教材」（単元の URL）                                                                           |
 | `packages/scratch-gui/src/lib/standard-assignment-editions.js` | 年度版の並べ方・別名・目録の誤り（画面とページで共有）                                                             |
+| `packages/scratch-gui/src/containers/use-standard-editions.js` | クラス管理の選ぶ画面で、単元を年度版の決まりで並べる |
 | `packages/scratch-gui/test/unit/standard-assignments.test.js`  | 決まりごとのテスト                                                                                                 |

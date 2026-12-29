@@ -41,6 +41,16 @@ export const standardMessages = defineMessages({
         description: 'School type of a standard assignment: high school',
         id: 'gui.classroom.standard.schoolHs',
     },
+    schoolYear: {
+        defaultMessage: '{year} edition',
+        description: 'The school year of a standard assignment, to tell its editions apart (#5550)',
+        id: 'gui.classroom.standard.schoolYear',
+    },
+    previousEditions: {
+        defaultMessage: 'Previous editions',
+        description: 'Group of the standard assignments that a newer school year edition replaced (#5550)',
+        id: 'gui.classroom.standard.previousEditions',
+    },
     goal: {
         defaultMessage: 'Goal',
         description: 'The goal of a standard assignment (also written on the page of the created assignment)',

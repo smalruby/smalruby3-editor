@@ -8037,6 +8037,18 @@ $seat-tile-min: 36px;
     color: $color-text-muted;
 }
 
+/* 「前の年度版」（#5550）: 新しい年度版が前に出た単元を、一覧のいちばん下に畳む。 */
+.standard-previous-toggle {
+    padding: 0.5rem 0.75rem;
+    font-weight: $font-weight-bold;
+    color: $color-text;
+    cursor: pointer;
+}
+
+.standard-previous[open] > .standard-previous-toggle {
+    border-bottom: 1px solid $color-border;
+}
+
 .standard-item,
 .standard-item-current {
     display: grid;

@@ -202,3 +202,72 @@ describe('TeacherStandardAssignPhase', () => {
         expect(onLeave).toHaveBeenCalled();
     });
 });
+
+describe('StandardAssignPicker — the editions of a unit (#5550)', () => {
+    const year = (u, schoolYear, over = {}) => ({ ...u, schoolYear, ...over });
+    const EDITIONS = {
+        units: [
+            year(unit('first', 'es', 'はじめ'), 2026),
+            year(unit('chat', 'jhs', '双方向（チャット）'), 2026),
+            year(unit('sensor', 'jhs', '計測と制御'), 2026),
+            year(unit('chat-2027', 'jhs', '双方向（だれかのため・2027年度版）'), 2027, {
+                replaces: { unit: 'chat', from: '2027-04-01' },
+            }),
+        ],
+        moved: [],
+    };
+    const standardIndex = { status: 'ready', index: EDITIONS };
+    const groupsOf = (el) =>
+        [...el.querySelectorAll('optgroup')].map((g) => [g.label, [...g.children].map((o) => o.textContent)]);
+    const at = (iso) => jest.spyOn(Date, 'now').mockReturnValue(Date.parse(iso));
+
+    afterEach(() => {
+        jest.restoreAllMocks();
+        window.history.replaceState(null, '', '/');
+    });
+
+    test('until 31 March in Japan the new edition is right under the present one, with the years (A2・A3)', () => {
+        at('2027-03-31T14:59:59Z');
+        renderPhase({}, { standardIndex });
+        expect(groupsOf(select('g1'))).toEqual([
+            ['小学校', ['はじめ（2026年度版）']],
+            // 題に年度が入っている単元には、もう 1 度は付けない
+            [
+                '中学校',
+                [
+                    '双方向（チャット）（2026年度版）',
+                    '双方向（だれかのため・2027年度版）',
+                    '計測と制御（2026年度版）',
+                ],
+            ],
+        ]);
+    });
+
+    test('from 1 April in Japan the present one is under "previous editions" at the end (A4)', () => {
+        at('2027-03-31T15:00:00Z');
+        const { onChooseUnit } = renderPhase({}, { standardIndex });
+        expect(groupsOf(select('g1'))).toEqual([
+            ['小学校', ['はじめ（2026年度版）']],
+            ['中学校', ['双方向（だれかのため・2027年度版）', '計測と制御（2026年度版）']],
+            ['前の年度版', ['双方向（チャット）（2026年度版）']],
+        ]);
+        fireEvent.change(select('g1'), { target: { value: 'chat' } });
+        expect(onChooseUnit).toHaveBeenCalledWith('g1', 0, 'chat');
+    });
+
+    test('the day can be moved forward by the URL (A11)', () => {
+        at('2026-12-29T00:00:00Z');
+        window.history.replaceState(null, '', '/?assignments_date=2027-04-01');
+        renderPhase({}, { standardIndex });
+        expect(groupsOf(select('g1')).map(([label]) => label)).toEqual(['小学校', '中学校', '前の年度版']);
+    });
+
+    test('a class with one edition made in full can still take the other (A6)', () => {
+        at('2027-04-05T00:00:00Z');
+        const made = (id) => ({ groupId: 'g1', standardSource: { id }, hasAssignment: true });
+        renderPhase({}, { standardIndex, classrooms: [made('chat-1'), made('chat-2')] });
+        const option = (name) => within(select('g1')).getByRole('option', { name });
+        expect(option('双方向（チャット）（2026年度版）（作成済み）')).toBeDisabled();
+        expect(option('双方向（だれかのため・2027年度版）')).toBeEnabled();
+    });
+});

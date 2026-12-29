@@ -673,6 +673,7 @@ export default {
     'gui.classroom.standardAssign.nothing': 'Do nothing',
     'gui.classroom.standardAssign.second': 'Second standard assignment of {name}',
     'gui.classroom.standardAssign.choose': 'Choose one',
+    'gui.classroom.standardAssign.edition': '{title} ({year})',
     'gui.classroom.standardAssign.created': '{title} (already created)',
     'gui.classroom.standardAssign.add': '＋ Add a second standard assignment',
     'gui.classroom.standardAssign.secondMissing':
@@ -1324,6 +1325,9 @@ export default {
     'gui.classroom.standard.schoolAll': 'All',
     'gui.classroom.standard.schoolEs': 'Elementary school',
     'gui.classroom.standard.schoolHs': 'High school',
+    'gui.classroom.standard.schoolYear': '{year} edition',
+    'gui.classroom.standard.previousEditions': 'Previous editions',
+    'gui.classroom.standard.previousCount': 'Previous editions ({count})',
     'gui.classroom.standard.schoolJhs': 'Junior high school',
     'gui.classroom.standard.schoolLabel': 'School type',
     'gui.classroom.standard.seriesVersion': 'version {version}',

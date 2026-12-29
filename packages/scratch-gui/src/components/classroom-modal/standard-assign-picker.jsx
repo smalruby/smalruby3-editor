@@ -4,6 +4,7 @@
 import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useRef } from 'react';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
+import useStandardEditions from '../../containers/use-standard-editions.js';
 import { standardTimesOf } from '../../lib/classroom-standard-assignments.js';
 import { standardMessages } from '../../lib/classroom-standard-messages.js';
 import { isUnitCreated } from '../../lib/classroom-standard-plan.js';
@@ -22,6 +23,11 @@ const messages = defineMessages({
         description: 'The added second standard assignment of a class is not chosen yet',
         id: 'gui.classroom.standardAssign.choose',
     },
+    edition: {
+        defaultMessage: '{title} ({year})',
+        description: 'A standard assignment to choose for a class, with its school year ("2026 edition")',
+        id: 'gui.classroom.standardAssign.edition',
+    },
     created: {
         defaultMessage: '{title} (already created)',
         description: 'A standard assignment that the class already has; it cannot be chosen',
@@ -35,13 +41,26 @@ const SCHOOLS = [
     ['hs', standardMessages.schoolHs],
 ];
 
-const UnitSelect = ({ createdUnits, invalid, item, slot, units, onChoose }) => {
+const hasTimes = (unit) => standardTimesOf(unit).length > 0;
+
+// The title with the school year. A new edition has the year in its title already: do not say it twice.
+const editionTitle = (intl, { schoolYear, title }) => {
+    if (!schoolYear) return title;
+    const year = intl.formatMessage(standardMessages.schoolYear, { year: schoolYear });
+    return title.includes(year) ? title : intl.formatMessage(messages.edition, { title, year });
+};
+
+const UnitSelect = ({ createdUnits, editions, invalid, item, slot, onChoose }) => {
     const intl = useIntl();
     const { groupId } = item.group;
     const value = item.units[slot];
     const handleChange = useCallback((e) => onChoose(groupId, slot, e.target.value), [groupId, slot, onChoose]);
     const waiting = value === null;
     const id = `classroom-standard-assign-select-${groupId}-${slot + 1}`;
+    const groups = [
+        ...SCHOOLS.map(([school, label]) => [school, label, editions.front.filter((u) => u.schoolType === school)]),
+        ['previous', standardMessages.previousEditions, editions.previous],
+    ];
     return (
         <select
             aria-describedby={invalid ? `${id}-error` : null}
@@ -59,47 +78,49 @@ const UnitSelect = ({ createdUnits, invalid, item, slot, units, onChoose }) => {
                 </option>
             ) : null}
             <option value="">{intl.formatMessage(standardAssignMessages.nothing)}</option>
-            {SCHOOLS.map(([school, label]) => {
-                const ofSchool = units.filter((u) => u.schoolType === school);
-                if (ofSchool.length === 0) return null;
-                return (
-                    <optgroup key={school} label={intl.formatMessage(label)}>
-                        {ofSchool.map((unit) => {
+            {groups.map(([key, label, units]) =>
+                units.length > 0 ? (
+                    <optgroup key={key} label={intl.formatMessage(label)}>
+                        {units.map((unit) => {
                             const created = createdUnits.includes(unit.name);
                             const inOther = item.units.some((name, i) => i !== slot && name === unit.name);
+                            const title = editionTitle(intl, unit);
                             return (
                                 <option key={unit.name} disabled={created || inOther} value={unit.name}>
-                                    {created
-                                        ? intl.formatMessage(messages.created, { title: unit.title })
-                                        : unit.title}
+                                    {created ? intl.formatMessage(messages.created, { title }) : title}
                                 </option>
                             );
                         })}
                     </optgroup>
-                );
-            })}
+                ) : null,
+            )}
         </select>
     );
 };
 
+const editionsShape = PropTypes.shape({
+    front: PropTypes.arrayOf(PropTypes.object).isRequired,
+    previous: PropTypes.arrayOf(PropTypes.object).isRequired,
+});
+
 UnitSelect.propTypes = {
     createdUnits: PropTypes.arrayOf(PropTypes.string).isRequired,
+    editions: editionsShape.isRequired,
     invalid: PropTypes.bool,
     item: PropTypes.object.isRequired,
     slot: PropTypes.number.isRequired,
-    units: PropTypes.arrayOf(PropTypes.object).isRequired,
     onChoose: PropTypes.func.isRequired,
 };
 
-const ClassRow = ({ asked, classrooms, index, item, onAdd, onChoose }) => {
+const ClassRow = ({ asked, classrooms, editions, index, item, onAdd, onChoose }) => {
     const { groupId } = item.group;
-    const units = index.units.filter((u) => standardTimesOf(u).length > 0);
+    const units = [...editions.front, ...editions.previous];
     const mine = classrooms.filter((c) => c.groupId === groupId);
     const createdUnits = units.filter((u) => isUnitCreated(index, u, mine)).map((u) => u.name);
     const left = units.filter((u) => !createdUnits.includes(u.name) && !item.units.includes(u.name));
     const invalid = asked && item.units.includes(null);
     const handleAdd = useCallback(() => onAdd(groupId), [groupId, onAdd]);
-    const select = { createdUnits, item, units, onChoose };
+    const select = { createdUnits, editions, item, onChoose };
     return (
         <li>
             <label
@@ -146,6 +167,7 @@ const ClassRow = ({ asked, classrooms, index, item, onAdd, onChoose }) => {
 ClassRow.propTypes = {
     asked: PropTypes.bool,
     classrooms: PropTypes.arrayOf(PropTypes.object).isRequired,
+    editions: editionsShape.isRequired,
     index: PropTypes.object.isRequired,
     item: PropTypes.object.isRequired,
     onAdd: PropTypes.func.isRequired,
@@ -154,6 +176,8 @@ ClassRow.propTypes = {
 
 const StandardAssignPicker = ({ asked, classrooms, index, items, onAdd, onAssign, onChoose, onLater }) => {
     const count = items.filter((i) => i.units.length > 0).length;
+    const { front, previous } = useStandardEditions(index);
+    const editions = { front: front.filter(hasTimes), previous: previous.filter(hasTimes) };
     const listRef = useRef(null);
     // To the first one left open; again when pressed again (the list may have been scrolled meanwhile).
     const goToMissing = useCallback(() => {
@@ -175,6 +199,7 @@ const StandardAssignPicker = ({ asked, classrooms, index, items, onAdd, onAssign
                             key={item.group.groupId}
                             asked={asked}
                             classrooms={classrooms}
+                            editions={editions}
                             index={index}
                             item={item}
                             onAdd={onAdd}

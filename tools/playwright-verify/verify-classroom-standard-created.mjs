@@ -113,7 +113,8 @@ const shot = async (name, docsName) => {
 const text = (id) => page.$eval(tid(id), (el) => el.textContent.trim()).catch(() => null);
 
 try {
-    await page.goto(`${BASE}/?no_beforeunload=1&locale=${LOCALE}&devlogin=stub-token`, { waitUntil: 'load' });
+    // 2027年度版が前に出る前の並びに固定する（4 月 1 日からの並びは verify-classroom-standard-editions.mjs）。
+    await page.goto(`${BASE}/?no_beforeunload=1&locale=${LOCALE}&devlogin=stub-token&assignments_date=2027-03-31`, { waitUntil: 'load' });
     await page.waitForTimeout(3000);
     await page.addStyleTag({ content: '#webpack-dev-server-client-overlay { display: none !important; }' });
     await page.$eval(tid('classroom-teacher-menu-button'), (el) => el.click());
