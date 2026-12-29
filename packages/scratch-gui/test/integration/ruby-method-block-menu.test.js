@@ -400,6 +400,8 @@ describe('Choosing a method in the menu of the String and Array blocks (issue #5
                 };
                 walk(store[key].stateNode.current);
                 found.dispatch({ type: 'scratch-gui/locales/SELECT_LOCALE', locale });
+                // The page is made again in the other language, with another workspace
+                delete window.methodBlockTest;
                 setTimeout(done, 1500);`,
                 locale,
             );
