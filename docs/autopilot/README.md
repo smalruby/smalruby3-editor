@@ -167,6 +167,7 @@ daemon に `--assignee <GitHub login>`（または env `AUTOPILOT_ASSIGNEE`）�
   3. フェーズの既定: implement・verify・release-check（headless の Playwright でプレビューを確かめる）は重い。
      triage・understand・decompose・discuss・review・address-review は軽い。
      resolve-conflict は重い（develop が進むと一度にたくさん始まるため。下の「コンフリクトの解消を始める数」）
+  - 動いているあいだに手元の dev server（webpack）を起動した作業は、見立てが軽くても重いと数える（#5567）
 - **コンフリクトの解消を始める数**（`conflictCapacity`）: develop の取りこみ・取りこみの CI の直し・topic 宛ての PR の解消は、
   下の表の重い作業の上限・空きメモリ・負荷で始めてよいかを決める。始められないものは待たせ、次の tick で見直す。
   待っているあいだは、新しく始める重い作業の枠を 1 つ減らして空ける（先に走る dispatch に先を越され続けないため）。
@@ -1312,7 +1313,8 @@ verify フェーズ（`autopilot-verify`）が headless Playwright で自己完�
 
 - **自己完結ページ（autopilot monitor 等）**: dev server 不要。daemon の `http://localhost:8787/` を開くか、
   `MONITOR_HTML` を静的 serve して確認。
-- **scratch-gui の UI**: dev server（`localhost:8601`）が必要。プレビュー URL があれば優先、無ければ起動して待機。
+- **scratch-gui の UI**: CI のブランチのプレビューで確かめる（`preview-status --pr <PR> --wait 20` で待ち、`pw-check` か
+  `tools/playwright-verify/on-preview.mjs` で流す）。手元の dev server は例外（下の「手元の dev server は 1 つまで」）。
 
 **音・autoplay など実 Chrome が必須のケースだけ**、従来どおり daemon が「**ホスト側 Claude（headful
 Playwright / 実 Chrome）に渡す引き継ぎを生成する**」。LLM は in-container で回さず、**純粋な I/O + 文字列
@@ -2444,6 +2446,18 @@ daemon ログに理由を残す（残った worktree は `bin/autopilot-worktree
 判定は `phases.js` の `shouldCleanupWorktree`（純粋関数）、git の実行は daemon の `cleanupIssueWorktree`。
 片付けに失敗しても Close への前進は止めない。
 
+**手元の dev server は 1 つまで（#5567）**: webpack の dev server は 1 つで 2〜3 GB を使い、2 つ重なると 8 GB のコンテナで
+ほかの worker を始められなくなる。画面の確かめは CI のブランチのプレビューで行い、手元の dev server は例外にする。
+
+- **`tools/autopilot/bin/dev-server start`**（`--port`・`--minutes`）だけで起動する。番人のプロセスが 127.0.0.1:8591 で待ち受け、
+  それを「コンテナで 1 つ」の鍵にする。番人が終わればポートが空くので、古い鍵は残らない。
+- 最長 15 分で、プロセスグループごと止まる。`stop` は自分の作業場のものだけを止める。`status` は、だれが使っているかと残りの時間を出す。
+- ほかの作業場が使っている・番人の外で動いている（人間の `npm start` など）・空きメモリが 3 GB 未満のときは、起動せずに終了コード 3 で返し、
+  プレビューで確かめるよう案内する。ほかのものは止めない。
+- 動かしているあいだ、その作業は見立てによらず「重い」と数える（`phases.js` の `devServerIssues` → daemon の `runningWorkersForPlan`。
+  モニターの重さの表示も同じ）。
+- 判断は `src/dev-server.js`、番人は `src/dev-server-io.js`。
+
 **dev server・ブラウザの後片付け（#1381・#2463）**: worker が UI 確認で起動した dev server（`webpack serve` /
 `npm start`）は、worker の tmux を閉じても残り、8601 をふさいだり、別の worktree の古いコードを返したり、
 親を失って大きくなり続けたりする。integration テストや pw-check を途中で止めたときのブラウザ
@@ -2828,7 +2842,8 @@ cd tools/autopilot && node --test    # 純粋ロジックの unit テスト（�
 | `tools/autopilot/bin/usage-statusline.sh` | worker の status line。stdin JSON の `rate_limits` を usage ファイルへ書き出す |
 | `tools/autopilot/bin/cleanup-leftovers` | worker が終わる前に、自分の worktree に残した dev server・ブラウザを止める（判定は `phases.js` の `selectLeftoversToStop`） |
 | `tools/autopilot/bin/consult-check` | 人間に出す相談に AI の評価がそろっているかを、出す前に確かめる（「相談の評価」。判断は `tools/autopilot/src/consultation.js`） |
-| `tools/autopilot/bin/preview-status` | topic → develop の PR のプレビューができているかを 1 行の JSON で出す（リリース確認の観点を書く前に使う。判断は `epic-pr.js` の `previewStatus`） |
+| `tools/autopilot/bin/dev-server` | 手元の dev server を、コンテナで 1 つだけ・最長 15 分で動かす（`start` / `stop` / `status`。判断は `dev-server.js`、番人は `dev-server-io.js`） |
+| `tools/autopilot/bin/preview-status` | PR のプレビューができているかを 1 行の JSON で出す（画面の確かめ・リリース確認の観点を書く前に使う。`--wait <分>` で CI が作り終えるまで待つ。判断は `epic-pr.js` の `previewStatus`） |
 | `tools/autopilot/bin/release-verify-blocked` | リリース確認の AI の回でプレビューが無くて 🙋 で返す前に、トラッカーへ理由と次にすることを 1 回だけ書く（Bot。判断は `release-check.js` の `planReleaseVerifyBlockedPost`） |
 | `tools/autopilot/src/cli.js`, `bin/autopilot` | CLI（単発フェーズ + `daemon` サブコマンド） |
 | `tools/autopilot/test/` | unit テスト（状態遷移網羅 `state-machine.test.js` を含む） |

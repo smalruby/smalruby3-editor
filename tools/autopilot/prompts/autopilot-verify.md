@@ -113,20 +113,20 @@ node "${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/pw-check --serve-html tmp/monitor
 スクリーンショットを `tmp/pw-check-*.png` に保存する。DoD 項目に応じて `--eval` で
 `getBoundingClientRect()` / `getComputedStyle()` / DOM テキストなどを取って検証する。
 
-#### 3-B. scratch-gui の UI（dev server が必要）
+#### 3-B. scratch-gui の UI（CI のプレビューで確かめる）
 
-`localhost:8601` の dev server が要る。**起動は重い（webpack）ので、PR コメントの
-プレビュー URL（`https://preview.smalruby.app/<slug>/`。slug の作り方は `scripts/preview-slug.mjs`）
-があればそれを優先**し、無ければ dev server を起動して待機してから確認する。
+**CI のブランチのプレビュー**（`https://preview.smalruby.app/<slug>/`。slug の作り方は `scripts/preview-slug.mjs`）で確かめる。
+手元の dev server（webpack）は 1 つで 2〜3 GB を使い、ほかの worker を始められなくするので、例外にする（下）。
 プレビューは **stg の API** を見る。先行の 🧱 infra Issue（`autopilot-after`）を待っていた
 GUI の Issue なら、その API はもう stg（と prod）にあるので、プレビューでそのまま確認できる。
 （古い PR のコメントに残る GitHub Pages の旧プレビュー `https://smalruby.jp/smalruby3-editor/<branch>/`
 はもう更新されず、prod の API を見て devlogin も効かないので、確認には使わない。）
 
-**プレビューが PR の head の commit のものかを先に確かめる**。implement・address-review の push は
+**プレビューが PR の head の commit のものかを先に確かめる**。画面の確かめが要らない push は
 `[skip preview]` を付けるので（プレビューの費用を減らすため・`docs/autopilot/autonomous-contract.md` §5）、
 プレビューは前の commit のままのことがある。CI の preview-deploy は飛ばしても「成功」で終わるので、
-CI の結果ではなく `"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/preview-status --pr <PR>` の `state` で見る:
+CI の結果ではなく `"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/preview-status --pr <PR> --wait 20` の `state` で見る
+（`--wait` は CI が作り終えるまで待つ。Bash の制限時間は 10 分なので、バックグラウンドで流して通知を待つ）:
 
 - `ready` → そのまま確かめる。
 - `stale`（プレビューが head より古い）→ 空の commit で作らせてから待つ。印は付けない:
@@ -135,9 +135,11 @@ CI の結果ではなく `"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/preview-stat
     -m "Co-Authored-By: Claude Opus 4.8 (1M context) <noreply@anthropic.com>"
   bin/autopilot-push --base "${AUTOPILOT_BASE_BRANCH:-develop}"
   ```
-  push のあと `bin/bot-gh pr checks <PR> --watch` で CI を待ち、`preview-status` が `ready` になってから確かめる。
-  1 回作らせても `ready` にならなければ、dev server で確かめる（下）。
-- `building` → CI を待つ。`failed` / `missing` → dev server で確かめる。
+  push のあと、もう一度 `preview-status --pr <PR> --wait 20` を流し、`ready` になってから確かめる。
+  1 回作らせても `ready` にならなければ、手元の dev server で確かめる（下）。
+- `building` / `no-ci` → まだできていない。もう一度 `--wait` で待つ。
+- `failed` / `missing` → `ci-failures <PR>` で理由を見る。自分の変更が原因なら直す。関係なければ流し直し
+  （`bin/bot-gh run rerun <run> --failed`）、それでもだめなら手元の dev server で確かめる。
 
 プレビューで確かめる前に、手順の正準 `.claude/rules/infra/development.md` の
 「ブランチプレビューで確かめる（stg の API）」に従う:
@@ -155,7 +157,7 @@ CI の結果ではなく `"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/preview-stat
   出力を貼らずに確認結果だけを書く。
 
 ```bash
-# プレビュー URL があれば直接確認（dev server 起動不要）
+# 画面を直接確かめる
 node "${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/pw-check \
   'https://preview.smalruby.app/<slug>/?no_beforeunload=1&tab=ruby' \
   --wait '[class*="gui_editor-wrapper"]' --timeout 90000 --eval '<DoD 確認式>'
@@ -166,70 +168,29 @@ node "${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/pw-check \
   "https://preview.smalruby.app/<slug>/?no_beforeunload=1&devlogin=${DEV_BYPASS_TOKEN}" \
   --wait '[class*="gui_editor-wrapper"]' --timeout 90000 --eval '<DoD 確認式>'
 
-# プレビュー URL が無いとき（dev server をバックグラウンド起動 → 応答を待つ → 確認 → 必ず止める）
-# 下の「dev server の起動と停止」に従う
+# tools/playwright-verify/ の確かめのスクリプトを、プレビューで流す（できるまで待つ。BASE を渡す）
+node tools/playwright-verify/on-preview.mjs --pr <PR> tools/playwright-verify/verify-<機能>.mjs
 ```
 
-##### dev server の起動と停止（プレビュー URL が無いときだけ・#1381）
+##### 手元の dev server（例外・#1381・#5567）
 
-worker の tmux を閉じても、バックグラウンドで起動した dev server は残る。残ると 8601 をふさぎ、
-次の確認が**別の worktree の古いコード**に当たってしまう。だから **起動前に 8601 の持ち主を確かめ、
-結果ファイルを書く前に自分が起動したものを止める**。
+プレビューで確かめられないときだけ使う。`npm start` を直接使わず、いつも次の道具で動かす。
 
-1. **起動前に 8601 の持ち主を確かめる**。応答していなければ 2 へ。応答していたら、待ち受けている
-   プロセスの cwd を見る（`pkill -f` のような広い一致は使わない。PID と cwd で特定する）:
+```bash
+"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/dev-server start    # 画面を返すまで待ち、URL を JSON で出す（別のポートは --port）
+node "${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/pw-check 'http://localhost:8601/?no_beforeunload=1&...' --wait '[class*="gui_editor-wrapper"]'
+"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/dev-server stop     # 確かめが失敗したときも、結果ファイルを書く前に必ず止める
+```
 
-   ```bash
-   WT="$(git rev-parse --show-toplevel)"
-   for pid in $(lsof -t -iTCP:8601 -sTCP:LISTEN 2>/dev/null); do
-     echo "$pid $(readlink /proc/$pid/cwd)"
-   done
-   ```
-
-   - cwd が**自分の worktree（`$WT` 配下）**なら、それを使ってよい（止めるのは自分で起動したときだけ）。
-   - cwd が**ほかの autopilot worktree（`.autopilot-worktrees/issue-<N>`）**で、末尾が `(deleted)` か
-     #N が終わっている（Close / Done・PR マージ済み）なら、その PID だけを `kill <PID>` で止めて 2 へ。
-     #N の worker がまだ動いている（`tmux ls` に `autopilot-*-<N>` がある）なら使わずに待つか、
-     待てなければ HITL で人間に知らせる。
-   - cwd が **main checkout（`/app`）やそれ以外**（人間・ほかのセッションのもの）なら**止めない**。
-     そのコードは自分の PR ではないので確認には使わず、HITL で人間に知らせる。
-2. **自分の worktree で起動し、プロセスグループを記録する**。Bash の呼び出しをまたぐとシェル変数は消えるので、
-   **ブロックごとに `WT` を定義し直す**（未定義だと `/tmp/dev-server.*` をほかの worker と共有してしまう）。
-   `setsid -f` で新しいセッションに切り離し、`$!` ではなく **8601 で待ち受けている PID の cwd を確かめてから**
-   その PGID を記録する（`$!` はシェルのジョブ制御の有無で npm の PID にならないことがある）:
-
-   ```bash
-   WT="$(git rev-parse --show-toplevel)"
-   rm -f "$WT/tmp/dev-server.pgid"
-   (cd "$WT/packages/scratch-gui" && setsid -f npm start > "$WT/tmp/dev-server.log" 2>&1 < /dev/null)
-   until curl -sf -o /dev/null http://localhost:8601; do sleep 5; done
-   PID="$(lsof -t -iTCP:8601 -sTCP:LISTEN 2>/dev/null | head -1)"
-   case "$(readlink "/proc/$PID/cwd")" in
-     "$WT"/*) ps -o pgid= -p "$PID" | tr -d ' ' > "$WT/tmp/dev-server.pgid" ;;
-     *) echo "8601 が自分の dev server ではない（1 に戻る）" ;;
-   esac
-   ```
-
-3. **pw-check で確認する**（上と同じ。URL は `http://localhost:8601/?no_beforeunload=1&...`）。
-4. **結果ファイルを書く前に止め、止まったことを確かめる**（確認が失敗したときも必ず止める）。
-   `setsid -f` で起動したので、記録した PGID でプロセスグループごと止められる（npm・sh・webpack がまとめて止まる）:
-
-   ```bash
-   WT="$(git rev-parse --show-toplevel)"
-   PGID="$(cat "$WT/tmp/dev-server.pgid" 2>/dev/null)"
-   [ -n "$PGID" ] && kill -- "-$PGID"
-   rm -f "$WT/tmp/dev-server.pgid"
-   for _ in 1 2 3 4 5 6; do curl -sf -o /dev/null http://localhost:8601 || break; sleep 5; done
-   curl -sf -o /dev/null http://localhost:8601 && echo "dev server がまだ応答している" || echo "停止を確認"
-   ```
-
-   まだ応答するなら、1 と同じ方法で 8601 の PID と cwd を見て、自分の worktree のものだけを止める。
-5. **最後に `"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/cleanup-leftovers` を流す**（#2463）。`/proc/<pid>/cwd` が自分の worktree の
-   webpack・chromedriver・chromium・headless_shell だけを止め、止めたものを出す（`--dry-run` で一覧だけ）。
-   webpack は自分のコマンド行を `webpack` に書き換えるので、PGID で止めそこねた webpack もここで見つかる。
-   dev server を立てなかったときも、pw-check や integration テストのブラウザが残っていないかをこれで確かめる。
-   止め忘れても daemon が run の終了時にこの worktree の dev server・ブラウザを止める（保険。頼らないこと）。
-   手で確かめるときは `.claude/rules/parallel-work.md` の「後片付け」に従う（ほかの worktree のものは止めない）。
+- **コンテナ全体で同時に 1 つだけ・最長 15 分**。時間が来ると自動で止まる（ビルドの時間を含む。足りなければ、もう一度 `start` する）。
+- 終了コード 3 は、ほかの作業場が使っているか、メモリが足りない。**待たずに、プレビューで確かめる方法に戻る**。
+  ほかの作業場・人間（`/app`）の dev server は止めない。プレビューでも確かめられないときだけ、HITL で人間に知らせる。
+- 動かしているあいだ、この作業は並列の計画で「重い」と数えられる。確かめが済んだら、すぐ止める。
+- **最後に `"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/cleanup-leftovers` を流す**（#2463）。`/proc/<pid>/cwd` が自分の worktree の
+  webpack・chromedriver・chromium・headless_shell だけを止め、止めたものを出す（`--dry-run` で一覧だけ）。
+  dev server を立てなかったときも、pw-check や integration テストのブラウザが残っていないかをこれで確かめる。
+  止め忘れても daemon が run の終了時にこの worktree の dev server・ブラウザを止める（保険。頼らないこと）。
+  手で確かめるときは `.claude/rules/parallel-work.md` の「後片付け」に従う（ほかの worktree のものは止めない）。
 
 画面を確かめる前に、`.claude/rules/scratch-gui/e2e-test.md` を Read する（paths 付きのルールなので、
 自動では読み込まれないことがある）。その URL パラメータ（`?no_beforeunload=1` 必須、`tab` / `rubyMode` 等）、
@@ -321,9 +282,8 @@ echo AUTOPILOT_HITL
 - **ブラウザは `playwright` パッケージの bundled chromium を headless で使う**（`pw-check` ヘルパー推奨）。**Playwright MCP は使わない**。
 - **merge はしない**（モデル: DoD 後に人間が merge）。本スキルは DoD 確認まで。
 - **トークンの値を書かない**（#1393）: `DEV_BYPASS_TOKEN` など秘密の値を、PR / Issue のコメント・PR 本文・コミット（メッセージ・コード・テスト）・スクリーンショットの説明に書かない。確認手順は `?devlogin=<DEV_BYPASS_TOKEN>` / `Authorization: Bearer <DEV_BYPASS_TOKEN>` のように**キー名で**書く。テストにはダミーの値を使う。
-- dev server 起動は重い。**プレビュー URL があれば優先**し、無闇に毎回ビルドしない。
-- 起動した dev server は**結果ファイルを書く前に必ず止める**。8601 がほかの worktree のものなら使わない（3-B「dev server の起動と停止」）。
-- 結果ファイルを書く前（DONE / HITL / ERROR・checkpoint のどれでも）に **`"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/cleanup-leftovers`** を流し、自分の worktree に残った dev server・ブラウザを止める（3-B の 5）。
+- 画面は CI のプレビューで確かめる。手元の dev server は例外で、`dev-server start` / `stop` だけで動かす（3-B）。
+- 結果ファイルを書く前（DONE / HITL / ERROR・checkpoint のどれでも）に **`"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/cleanup-leftovers`** を流し、自分の worktree に残った dev server・ブラウザを止める（3-B）。
 - 音/autoplay の最終確認は実 Chrome（ホスト）— headless で「OK」と誤判定しない（種別 3-C）。
 - スクショは必ず `tmp/` 配下、`?tab=sounds` 直アクセス等 `.claude/rules/scratch-gui/e2e-test.md` の注意を尊重。
 - `AskUserQuestion` を使わない。Project/PR の状態反映は daemon（単一ライター）。bot 認証必須。

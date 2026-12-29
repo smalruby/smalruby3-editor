@@ -39,6 +39,7 @@ const {
     shouldCloseIssueOnMerge,
     shouldCleanupWorktree,
     selectLeftoversToStop,
+    devServerIssues,
     TERMINAL_STATUSES,
     selectClosedAnswerIssues,
     selectUnlistedAnswerIssues,
@@ -661,14 +662,18 @@ function readResources(deps = {}) {
 /**
  * 並列の計画に数える「実行中の worker」。Issue のフェーズの worker に、そうでない worker
  * （タスク・学びの PR・現在地の job）を足す。どれも同じ claude を動かすので全体の上限に数える。
+ * 手元の dev server を動かしている作業は、見立てによらず重いと数える（#5567）。その Issue は
+ * `state.devServerIssues` に置き、モニターの重さの表示も同じものを使う。
  * @returns {{issue: (number|string), weight: string}[]}
  */
-function runningWorkersForPlan(state) {
+function runningWorkersForPlan(state, deps = {}) {
     if (!state.weights) state.weights = new Map();
+    state.devServerIssues = devServerIssues((deps.listProcesses || listProcesses)(), WORKTREE_ROOT);
     const issues = [...state.running.entries()].map(([issue, r]) => ({
         issue,
         // 解消中は、前のフェーズで覚えた重さ（軽い review など）を使わない（#5086）
-        weight: (r && r.phase !== 'resolve-conflict' && state.weights.get(issue))
+        weight: (state.devServerIssues.has(issue) && 'heavy')
+            || (r && r.phase !== 'resolve-conflict' && state.weights.get(issue))
             || scheduler.estimateWeight({ phase: r && r.phase }).weight,
     }));
     const extra = learnTasks.runningWorkers(state);
@@ -684,7 +689,7 @@ function runningWorkersForPlan(state) {
 function planExtraSlots(cands, cfg, state, deps = {}) {
     const limits = currentSchedulerLimits(cfg, state);
     const resources = (deps.readResources || readResources)();
-    return scheduler.planSlots({ candidates: cands, running: runningWorkersForPlan(state), limits, resources }).picked;
+    return scheduler.planSlots({ candidates: cands, running: runningWorkersForPlan(state, deps), limits, resources }).picked;
 }
 
 /**
@@ -703,7 +708,7 @@ function conflictCapacity(cfg, state, key, deps = {}) {
         const resources = (deps.readResources || readResources)();
         if (typeof resources.memAvailableMb === 'number') resources.memAvailableMb -= started * limits.heavyMemMb;
         const ok = scheduler.planSlots({
-            candidates: [{ issue: 'resolve-conflict', weight: 'heavy' }], running: runningWorkersForPlan(state), limits, resources,
+            candidates: [{ issue: 'resolve-conflict', weight: 'heavy' }], running: runningWorkersForPlan(state, deps), limits, resources,
         }).picked.length > 0;
         if (ok) started += 1;
         else state.conflictWait[key] = true;
@@ -741,7 +746,7 @@ function planDispatch(eligible, directivesByIssue, items, limits, cfg, state, lo
         });
         return { ...item, weight: est.weight, weightSource: est.source, weightReasons: est.reasons };
     });
-    const running = runningWorkersForPlan(state);
+    const running = runningWorkersForPlan(state, deps);
     const resources = (deps.readResources || readResources)();
     // 待っているコンフリクトの解消のために、重い枠を 1 つ残す（conflictCapacity・#5086）
     const conflictWaiting = Object.values(state.conflictWait || {}).some(Boolean);
@@ -3899,7 +3904,9 @@ function boardResponse(cfg, state) {
         boardRefreshing: !!state.boardRefreshing,
         intervalMs: cfg.intervalMs || null,
         running: [...state.running.entries()].map(([issue, v]) => ({
-            issue, phase: v.phase, since: v.since, weight: (state.weights && state.weights.get(issue)) || null,
+            issue, phase: v.phase, since: v.since,
+            weight: (state.devServerIssues && state.devServerIssues.has(issue) && 'heavy')
+                || (state.weights && state.weights.get(issue)) || null,
         })),
         // 並列の計画と理由・いまの上限（EPIC #2384）
         schedule: state.schedulePlan || null,
@@ -4636,7 +4643,7 @@ module.exports = {
     currentSchedulerLimits, readResources, conflictCapacity, planDispatch, setItemPriority, setSchedulerOverrides,
     main, tick, runTickOnce, dispatch, checkIssueTrust, checkPendingQuestions, resolveAutopilotBotIdentity, applyMergeProgression, applyClosedReconcile, isIssueClosedAfterRun, applyPrProjection,
     cleanupIssueWorktree,
-    listProcesses, stopWorktreeLeftovers, applyLeftoverSweep,
+    WORKTREE_ROOT, listProcesses, stopWorktreeLeftovers, applyLeftoverSweep,
     applyDodHandoffs, applyAutoArchive, detectStuck, recoverOrphanedWorkers, recoverStalledInFlightWorkers, rememberHandOff,
     markBlocked, getDirectives, forgetDirectives, populateAssigneeDirectives,
     applyLabelHealing, applyAfterWaitLabels, collectHitlAfterWaits, collectStaleWaits, checkClosedStates, unresolvedAfterFor,
