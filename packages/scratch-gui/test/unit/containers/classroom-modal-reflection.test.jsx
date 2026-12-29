@@ -9,6 +9,7 @@ import { IntlProvider } from 'react-intl';
 import { Provider } from 'react-redux';
 import { combineReducers, createStore } from 'redux';
 import ClassroomModal from '../../../src/containers/classroom-modal.jsx';
+import { resetStandardIndexCache } from '../../../src/containers/use-standard-source.js';
 import classroomReducer, {
     clearClassroomSession,
     setClassroomSession,
@@ -204,6 +205,102 @@ describe('the reflection in ClassroomModal', () => {
         select('l3');
         await settle();
         expect(view()).toMatchObject({ currentId: 'l3', startId: 'l1' });
+    });
+
+    describe('the teacher changes the assignment of today while the student looks at the round shown first', () => {
+        const topics = (todayAssignmentId) => {
+            const data = answer({}, todayAssignmentId);
+            data.topics = ['A', 'B'];
+            data.assignments.forEach((a, i) => Object.assign(a, { topic: i < 2 ? 'A' : 'B' }));
+            return data;
+        };
+        const retry = async () => {
+            act(() => mockProps.onRetryReflection());
+            await settle();
+        };
+        const originalFetch = global.fetch;
+        afterEach(() => {
+            global.fetch = originalFetch;
+            resetStandardIndexCache();
+        });
+
+        test('R18: reading again keeps the round and the start; only the mark of today moves', async () => {
+            mockApi.listMyClassSubmissions.mockResolvedValue(topics('l2'));
+            await openReflection();
+            mockApi.listMyClassSubmissions.mockResolvedValue(topics('l3'));
+            await retry();
+            await retry();
+            expect(view()).toMatchObject({ currentId: 'l2', startId: 'l1' });
+            expect(
+                view()
+                    .slides.filter((s) => s.isToday)
+                    .map((s) => s.classroomId),
+            ).toEqual(['l3']);
+            select('l3');
+            await settle();
+            expect(view()).toMatchObject({ currentId: 'l3', startId: 'l1' });
+        });
+
+        test('T06: opened again, the round of today at that time comes first', async () => {
+            mockApi.listMyClassSubmissions.mockResolvedValue(topics('l2'));
+            await openReflection();
+            mockApi.listMyClassSubmissions.mockResolvedValue(topics('l3'));
+            await retry();
+            act(() => mockProps.onCloseReflection());
+            await settle();
+            act(() => mockProps.onOpenReflection());
+            await settle();
+            expect(view()).toMatchObject({ currentId: 'l3', startId: 'l3' });
+        });
+
+        test('the order of the standard assignments, read after the first content, still decides the round', async () => {
+            const index = deferred();
+            global.fetch = jest.fn(async () => ({ ok: true, json: () => index.promise }));
+            resetStandardIndexCache();
+            const sameDay = () => {
+                const data = answer({}, null);
+                data.assignments.forEach((a, i) =>
+                    Object.assign(a, {
+                        sortDate: '2020-01-01',
+                        standardSource: { id: `id-${i}`, version: '1.0' },
+                    }),
+                );
+                return data;
+            };
+            mockApi.listMyClassSubmissions.mockResolvedValue(sameDay());
+            await openReflection();
+            const before = view().currentId;
+            // The number in the unit is the reverse of the names.
+            index.resolve({
+                units: [
+                    {
+                        name: 'u',
+                        times: [2, 1, 0].map((i, at) => ({ name: `${at + 1}`, id: `id-${i}`, number: at + 1 })),
+                    },
+                ],
+            });
+            await settle();
+            const settled = view().currentId;
+            expect(settled).not.toBe(before);
+            await retry();
+            expect(view().currentId).toBe(settled);
+        });
+
+        test('R18: the round shown instead of one that went away stays too', async () => {
+            await openReflection();
+            const without = (todayAssignmentId) => {
+                const data = answer({}, todayAssignmentId);
+                data.assignments.shift();
+                return data;
+            };
+            mockApi.listMyClassSubmissions.mockResolvedValue(without('l2'));
+            select('l1');
+            await settle();
+            expect(view().currentId).toBe('l2');
+            mockApi.listMyClassSubmissions.mockResolvedValue(without('l3'));
+            await retry();
+            expect(view().currentId).toBe('l2');
+        });
     });
 
     test('a round that went away (archived meanwhile) gives way to the round of today', async () => {
