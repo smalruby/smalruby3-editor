@@ -150,6 +150,8 @@ const candidatesFor = (side, rect, size, gap) => {
  * 部分を指すしっぽ（`arrow`）を返す。
  * スマホ（左にサイドレールがある画面）では、札をレールの右に置く（レールは札より上の層なので、下に隠れる）。レールの中の
  * 部分の札は先に、真横にだけ置いてしっぽで指す（縦にずらすと、しっぽが隣のボタンを指す）。せまくて重ならない置き場所が無い札は出さない（#4936）。
+ * `keepClear`（課題バーの文・メニューバー）には、どの画面でも札をかけない。かかる札は、ほかの重ならない場所に置き、
+ * 場所が無ければ出さない（課題の文が読めない・文を押すとタブが開くため・#5305）。かからない札の置き場所は変えない。
  * @param {object} args - 引数。
  * @param {Array<{label: string, rect: object, sides: Array<string>, small: ?boolean}>} args.parts - 部分
  *   （`findPartNameRects`）。先に書いたものから置く。
@@ -157,6 +159,7 @@ const candidatesFor = (side, rect, size, gap) => {
  * @param {{left: ?number, width: number, height: number}} args.viewport - 画面の大きさ（`left` はサイドレールの幅。
  *   hint-targets.js の hintViewport）。
  * @param {Array<object>} [args.avoid] - かぶせない矩形。
+ * @param {Array<object>} [args.keepClear] - 札をかけるくらいなら、札を出さない矩形。
  * @param {number} [args.gap] - 部分と札のすき間。
  * @param {number} [args.margin] - 画面の端から空ける幅。
  * @param {number} [args.arrowGap] - 小さな部分と札のすき間（しっぽが入る）。
@@ -169,6 +172,7 @@ export const computePartNameLayout = ({
     sizes,
     viewport,
     avoid = [],
+    keepClear = [],
     gap = 4,
     margin = 4,
     arrowGap = 10,
@@ -201,20 +205,25 @@ export const computePartNameLayout = ({
             // 重なりのいちばん小さい所に置く）。広い部分の札は自分の部分の中に置く
             ...(part.small ? smallRects : smallRects.filter((r) => r !== part.rect)),
         ];
-        let best = null;
-        for (const side of sides) {
-            const candidates = candidatesFor(side, rect, size, part.small || onRail ? arrowGap : gap);
-            for (const c of onRail ? candidates.slice(0, 1) : candidates) {
-                const left = clamp(c.left, minLeft, maxLeft);
-                const top = clamp(c.top, margin, maxTop);
-                const box = { left, top, right: left + size.width, bottom: top + size.height };
-                const score = blockers.reduce((sum, b) => sum + overlapArea(box, b), 0);
-                if (best === null || score < best.score) best = { box, score, side };
-                if (score === 0) break;
+        const pick = (rects) => {
+            let best = null;
+            for (const side of sides) {
+                const candidates = candidatesFor(side, rect, size, part.small || onRail ? arrowGap : gap);
+                for (const c of onRail ? candidates.slice(0, 1) : candidates) {
+                    const left = clamp(c.left, minLeft, maxLeft);
+                    const top = clamp(c.top, margin, maxTop);
+                    const box = { left, top, right: left + size.width, bottom: top + size.height };
+                    const score = rects.reduce((sum, b) => sum + overlapArea(box, b), 0);
+                    if (best === null || score < best.score) best = { box, score, side };
+                    if (score === 0) return best;
+                }
             }
-            if (best && best.score === 0) break;
-        }
-        if (onPhone && best.score > 0) return;
+            return best;
+        };
+        let best = pick(blockers);
+        const covers = keepClear.some((r) => overlapArea(best.box, r) > 0);
+        if (covers) best = pick([...blockers, ...keepClear]);
+        if ((onPhone || covers) && best.score > 0) return;
         const small = Boolean(part.small);
         const arrow = small || onRail ? arrowFor(best.box, part.rect, best.side, arrowEdge) : null;
         placed.push({ ...best.box, label: part.label, small, arrow });
