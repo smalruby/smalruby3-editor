@@ -163,7 +163,7 @@ const sameRect = (a, b) =>
  *   maxWidth: ?number, areaRight: ?number, panels: Array<object>, wideWidth: Function, remeasure: Function}} 測った結果。`alsoRect` はもう 1 つ押す場所、`lookRects` は押した結果を
  *   見る場所（グループの無い場所は null）、`maxWidth` は吹き出しの幅の上限（決めないときは null）、
  *   `areaRight` はスクリプトエリアの右の端（出ていなければ null）、`panels` は開いている練習用のパネルの矩形、
- *   `wideWidth` は広げてよい幅を求める関数（広げないときの幅・広げるときの幅・幅を渡すと吹き出しがいまより高くなる分を返す関数を渡す）。
+ *   `wideWidth` は広げてよい幅を求める関数（広げないときの幅・広げるときの幅・幅を渡すと絵がいまより高くなる分を返す関数を渡す）。
  */
 const useHintPlacement = (target, focus, alsoTarget, noPalette, reading, vm, balloonRef, deps) => {
     const [state, setState] = useState({
@@ -210,7 +210,7 @@ const useHintPlacement = (target, focus, alsoTarget, noPalette, reading, vm, bal
         const compute = group ? computeHintCornerPlacement : computeHintPlacement;
         const place = (width = balloon.width, height = balloon.height) =>
             compute({ ...args, balloon: { ...balloon, width, height } });
-        return { targetRect, alsoRect, lookRects, maxWidth, place, height: size.height };
+        return { targetRect, alsoRect, lookRects, maxWidth, place };
     }, [target, focus, alsoTarget, noPalette, reading, vm, balloonRef]);
     const measure = useCallback(() => {
         const located = locate();
@@ -242,11 +242,20 @@ const useHintPlacement = (target, focus, alsoTarget, noPalette, reading, vm, bal
             if (!located) return wide;
             const palette = findHintTargetRect(HINT_TARGETS.PALETTE, document);
             const panels = findPracticePanelRects(document);
-            const { place, height } = located;
-            const heightAt = (width) => Math.min(height + growthAt(width), maxBalloonHeight(viewportSize()));
+            const { place } = located;
+            const el = balloonRef.current;
+            const maxHeight = maxBalloonHeight(viewportSize());
+            // 幅で文の折り返しが変わるので、その幅にして測り、すぐ戻す（画面には出ない）
+            const heightAt = (width) => {
+                const before = el.style.maxWidth;
+                el.style.maxWidth = `${width}px`;
+                const { height } = el.getBoundingClientRect();
+                el.style.maxWidth = before;
+                return Math.min(height + growthAt(width), maxHeight);
+            };
             return hintWideWidth({ place, palette, panels, heightAt, normal, wide });
         },
-        [locate],
+        [locate, balloonRef],
     );
 
     // 幅の上限が決まると吹き出しの大きさが変わるので、測り直す

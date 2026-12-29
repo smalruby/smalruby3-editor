@@ -840,6 +840,26 @@ describe('LessonHint', () => {
             expect(maxWidth).toBeLessThanOrEqual(352 + 26);
         });
 
+        test('widen the balloon when fewer lines of text make up for the taller blocks (#5564)', () => {
+            const size = mocks[0].getMockImplementation();
+            // 400px より広いと、文の行が減って 20px 低くなる吹き出し。絵が高くなる分（10px）を足しても 300px に届かない
+            mocks[0].mockImplementation(function () {
+                if (this.getAttribute('data-testid') !== 'lesson-hint') return size.call(this);
+                return { width: 352, height: parseFloat(this.style.maxWidth) > 400 ? 280 : 300 };
+            });
+            addTarget('x', {
+                left: 0,
+                top: 0,
+                right: window.innerWidth,
+                bottom: window.innerHeight - 8 - 300,
+            }).setAttribute('data-testid', 'studuino-practice-board');
+            const { getByTestId } = renderHint({ scratchBlocks: wideBlocks(600), blocksXml: BLOCKS_XML });
+            const balloon = getByTestId('lesson-hint');
+            expect(balloon.style.getPropertyValue('--hint-max-width')).toBe('500px');
+            // 測るために変えた幅を残さない
+            expect(balloon.style.maxWidth).toBe('');
+        });
+
         test('do not count the enlarged blocks as the normal height when a panel is opened later (#5564)', () => {
             const { getByTestId } = renderHint({ scratchBlocks: wideBlocks(600), blocksXml: BLOCKS_XML });
             const balloon = getByTestId('lesson-hint');
