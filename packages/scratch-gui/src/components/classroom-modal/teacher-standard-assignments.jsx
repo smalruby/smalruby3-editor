@@ -310,9 +310,10 @@ const TeacherStandardAssignments = ({ baseUrl, classrooms, fetchFn, isLoading, o
         fetchStandardIndex(base, doFetch)
             .then((json) => {
                 if (!alive) return;
-                setIndex(json);
-                // 前に選んだ学校の種類から始める（#3431。目録に無い種類なら「すべて」）。
+                // 前に選んだ学校の種類から始める（#3431。目録に無い種類なら「すべて」）。目録より先に決める: あとにすると、
+                // 「すべて」のいちばん上の課題を右の枠に一度読んでしまう。
                 setSchool(initialStandardSchool(json, loadStandardSchool()));
+                setIndex(json);
             })
             .catch(() => alive && setIndexFailed(true));
         return () => {
