@@ -128,6 +128,12 @@ describe('what the student can do at a round (EPIC #5514)', () => {
         expect(screen.getByTestId('reflection-back')).toBeDisabled();
     });
 
+    test('while it is sent, the button of another round does not say so', () => {
+        setup('fix', { kind: 'again', submission }, { busy: true, submitting: true });
+        expect(screen.getByTestId('reflection-work')).toBeDisabled();
+        expect(screen.getByTestId('reflection-work')).toHaveTextContent('作品を開いて直す');
+    });
+
     test('T10: the error of a submission or a move is shown', () => {
         setup('submit', {}, { openWorkImages: images, error: '届きませんでした' });
         expect(screen.getByRole('alert')).toHaveTextContent('届きませんでした');

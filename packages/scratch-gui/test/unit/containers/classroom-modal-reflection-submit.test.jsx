@@ -411,6 +411,24 @@ describe('submitting and catching up from the reflection', () => {
         expect(mockProps.phase).toBe('student-submit-done');
     });
 
+    test('O6a: only for the move: joining again on the same screen shows the card of today', async () => {
+        await openReflection();
+        await work('l3');
+        expect(mockProps.classStream).toBeNull();
+        Object.assign(mockApi, {
+            lookupClassroom: async () => ({ groupId: 'g1', seatCount: 40, activeSeats: [] }),
+            joinClassroom: async () => ({ ...session, classroomId: 'l3', sessionToken: 'tok-l3' }),
+        });
+        await act1(() => mockProps.onLeaveClassroom());
+        await act1(() => mockProps.onJoinWithCode('ABC123'));
+        await act1(() => mockProps.onSelectSeat(3));
+        await act1(() => mockProps.onConfirmJoin());
+        expect(mockProps.phase).toBe('student-joined');
+        expect(mockProps.classStream).not.toBeNull();
+        delete mockApi.lookupClassroom;
+        delete mockApi.joinClassroom;
+    });
+
     test('O6b: moving from the list keeps the card of today, and does not come back', async () => {
         await act1(() => {
             store.dispatch(openClassroomModal());
@@ -465,6 +483,25 @@ describe('submitting and catching up from the reflection', () => {
         close();
         await openReflection();
         expect(actionOf('l3')).toBe('notMade');
+    });
+
+    test('R2: moved without submitting and came back with the same work: it can still be submitted there', async () => {
+        edit();
+        await openReflection();
+        await work('l3');
+        await act1(() => mockProps.onSwitchWithoutSubmit());
+        // 途中でもう 1 つ移っても、だれのために作ったかは変わらない
+        for (const next of ['l2', 'l5']) {
+            close();
+            await openReflection();
+            expect(actionOf(classroom().classroomId)).toBe('notMade');
+            await work(next);
+            if (mockProps.switchConfirm) await act1(() => mockProps.onSwitchWithoutSubmit());
+        }
+        expect(classroom().classroomId).toBe('l5');
+        close();
+        await openReflection();
+        expect(actionOf('l5')).toBe('submit');
     });
 
     test('T25: asks when the work was changed after submitting', async () => {

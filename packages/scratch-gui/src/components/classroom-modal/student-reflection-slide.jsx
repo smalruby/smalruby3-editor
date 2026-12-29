@@ -321,7 +321,7 @@ const ActionRow = ({ busy, kind, onSubmit, onWork, replaceConfirm, submitting })
                     type="button"
                     onClick={kind === 'fix' ? onWork : handleSubmit}
                 >
-                    <FormattedMessage {...actionMessages[submitting ? 'submitting' : row.label]} />
+                    <FormattedMessage {...actionMessages[submitting && kind !== 'fix' ? 'submitting' : row.label]} />
                 </button>
             )}
         </div>

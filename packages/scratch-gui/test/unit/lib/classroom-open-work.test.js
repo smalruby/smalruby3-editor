@@ -7,6 +7,7 @@ import EventEmitter from 'events';
 import { combineReducers, createStore } from 'redux';
 import {
     isPendingSubmission,
+    madeForOf,
     openWorkOf,
     reflectionActionOf,
     workMarkOf,
@@ -88,6 +89,20 @@ describe('openWorkOf: nothing submitted yet', () => {
         expect(workOf({ base })).toBe('none');
         edit();
         expect(workOf({ base })).toBe('new');
+    });
+
+    test('a work brought to another assignment is new only in the one it was made for', () => {
+        const madeFor = madeForOf({ vm, base: null, classroomId: 'l5' });
+        const base = marked({ madeFor });
+        expect(workOf({ base })).toBe('new');
+        expect(workOf({ base, classroomId: 'l3' })).toBe('none');
+        // 変えずに持ったまま、もう 1 つ移った
+        expect(madeForOf({ vm, base, classroomId: 'l3' })).toBe('l5');
+        // 移った先で変えたら、そこで作ったもの
+        edit();
+        expect(madeForOf({ vm, base, classroomId: 'l3' })).toBe('l3');
+        // 読み込んだだけの作品は、だれのためのものでもない
+        expect(madeForOf({ vm, base: marked(), classroomId: 'l3' })).toBeNull();
     });
 
     test('a change told only to Redux counts', () => {

@@ -300,7 +300,8 @@ const initialState = {
     submittedWorkMark: null,
     // What the open project is, for the look back screen (EPIC #5514, lib/classroom-open-work.js). Memory only.
     // `touched`: changed in a way told only to Redux (SET_PROJECT_CHANGED), which the mark does not show.
-    // {mark, touched}: unchanged since this mark, it is not something new made for the open assignment.
+    // {mark, touched, madeFor}: unchanged since this mark, it is not something new made for the open assignment,
+    // unless that is `madeFor` (moved away with the work, and came back).
     // Kept on leaving the class: the next student on a shared PC is not offered it as an own work.
     studentWorkBase: null,
     // {mark, touched, classroomId, submittedAt}: at this mark, it is the work submitted there.
@@ -611,9 +612,9 @@ const reducer = (state, action) => {
         case SET_SUBMITTED_WORK_MARK:
             return { ...state, submittedWorkMark: action.mark || null };
         case SET_STUDENT_WORK: {
-            const { mark, classroomId, submittedAt } = action;
+            const { mark, classroomId, submittedAt, madeFor } = action;
             const work = { mark, touched: false };
-            if (!classroomId) return { ...state, studentWorkBase: work };
+            if (!classroomId) return { ...state, studentWorkBase: madeFor ? { ...work, madeFor } : work };
             return {
                 ...state,
                 studentWorkBase: work,
@@ -705,13 +706,15 @@ const setClassroomSession = ({
  * @param {?object} work.mark - workMarkOf of lib/classroom-open-work.js
  * @param {?string} [work.classroomId] - the assignment it was submitted to
  * @param {?string} [work.submittedAt] - when it was submitted (the server's time)
+ * @param {?string} [work.madeFor] - moved with: the assignment it was made for (madeForOf)
  * @returns {object} action
  */
-const setStudentWork = ({ mark, classroomId = null, submittedAt = null }) => ({
+const setStudentWork = ({ mark, classroomId = null, submittedAt = null, madeFor = null }) => ({
     type: SET_STUDENT_WORK,
     mark,
     classroomId,
     submittedAt,
+    madeFor,
 });
 /**
  * A submission was sent, but whether it arrived is not known (EPIC #5514).

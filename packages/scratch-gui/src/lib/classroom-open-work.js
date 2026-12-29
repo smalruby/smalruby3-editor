@@ -4,7 +4,8 @@
  *
  * 作品がこの課題のために作ったものかは、変更の印（save-target.js の changeMark）で見分ける。redux の classroom に持つ:
  *   - `studentWorkBase`: ここから変えていなければ、新しく作ったものではない（スターター・前回の作品を読み込んだ・
- *     課題を移った・提出した・席を空けた）
+ *     課題を移った・提出した・席を空けた）。課題を移ったときは、だれのために作ったか（`madeFor`）も持ち、
+ *     その課題へ戻れば、また作ったものになる
  *   - `studentWorkOrigin`: この印の作品は、その課題に出した提出と同じ（ここから出した・その提出を読み込んだ）
  *   - `studentPendingSubmission`: 送り終えたのに返事が来なかった提出
  */
@@ -29,6 +30,16 @@ const isUnchangedFrom = (vm, work) => {
     const controller = getSaveTargetController(vm);
     return !!(controller && work && work.mark && !work.touched && !controller.changedSince(work.mark));
 };
+
+/**
+ * いま開いている作品は、どの課題のために作ったものか。課題を移るときに studentWorkBase に入れる。
+ * @param {object} state - いまの状態
+ * @param {object} state.vm - VM
+ * @param {?object} state.base - studentWorkBase
+ * @param {string} state.classroomId - いま開いている課題（移る前）
+ * @returns {?string} 課題。読み込んだだけの作品なら null
+ */
+const madeForOf = ({ vm, base, classroomId }) => (isUnchangedFrom(vm, base) ? base.madeFor || null : classroomId);
 
 /**
  * 作ったものがあるか。空の新しい作品（ねこを動かしただけ）と、まだ読めない作品には無い。
@@ -98,7 +109,7 @@ const openWorkOf = ({
     if (submitted && submitted.mark && controller && !controller.replacedSince(submitted.mark)) {
         return content && !isUnchangedFrom(vm, submitted) ? 'changed' : 'unchanged';
     }
-    if (!content || isUnchangedFrom(vm, base)) return 'none';
+    if (!content || (isUnchangedFrom(vm, base) && base.madeFor !== classroomId)) return 'none';
     return submission ? 'other' : 'new';
 };
 
@@ -133,4 +144,4 @@ const reflectionActionOf = (slide, { isOpen, work, lesson = null, lessonStatus =
     return isOpen && work === 'other' ? { kind: 'replace' } : null;
 };
 
-export { isPendingSubmission, openWorkOf, reflectionActionOf, workMarkOf };
+export { isPendingSubmission, madeForOf, openWorkOf, reflectionActionOf, workMarkOf };

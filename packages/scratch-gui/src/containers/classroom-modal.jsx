@@ -23,7 +23,13 @@ import {
 import { clearLastSeat, loadLastSeat, saveLastSeat } from '../lib/classroom-last-seats-storage.js';
 import { announceClassLeft } from '../lib/classroom-leave-signal.js';
 import { menuSubmitKind, submissionFromVerify } from '../lib/classroom-menu-submit.js';
-import { isPendingSubmission, openWorkOf, reflectionActionOf, workMarkOf } from '../lib/classroom-open-work.js';
+import {
+    isPendingSubmission,
+    madeForOf,
+    openWorkOf,
+    reflectionActionOf,
+    workMarkOf,
+} from '../lib/classroom-open-work.js';
 import {
     KICK_REQUEST_POLL_INTERVAL_MS,
     evaluateKickRequestPoll,
@@ -772,7 +778,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
     // 'fix' opens the work submitted there.
     const switchTo = useCallback(
         async (to, { confirmed = false } = {}) => {
-            const { sessionToken, classroomId, groupId, seatNumber } = classroomState;
+            const { sessionToken, classroomId, groupId, seatNumber, studentWorkBase } = classroomState;
             if (!sessionToken || !classroomId || !to) return;
             clearError();
             setClassAssignmentsNotice(null);
@@ -829,7 +835,12 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                     previousComment: urlFallback ? data.previousComment || null : null,
                 });
                 // The open project came along: it is not something made for this assignment.
-                dispatch(setStudentWork({ mark: workMarkOf(vm) }));
+                dispatch(
+                    setStudentWork({
+                        mark: workMarkOf(vm),
+                        madeFor: madeForOf({ vm, base: studentWorkBase, classroomId }),
+                    }),
+                );
                 dispatch(setReflectionReturn(to.reflection ? data.classroomId : null));
                 setDirectStart(!!to.reflection);
                 setSwitchConfirm(null);
@@ -1157,6 +1168,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                 // is loaded until the student presses a choice; we jump straight
                 // to the assignment pages when there are any.
                 setAssignmentReopened(false);
+                setDirectStart(false);
                 const nextPhase = await studentAssignment.handleJoined(
                     data.sessionToken,
                     data.classroomId,
