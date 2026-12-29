@@ -1021,7 +1021,7 @@ describe('standard assignments (assignments/)', () => {
         // 単元の案内（assignments/src/pages/site.json の notes）。版の中身ではないので、目録の unit.json に入れない
         describe('the notes of a unit (site.json notes)', () => {
             const site = JSON.parse(fs.readFileSync(path.join(ROOT, 'src/pages/site.json'), 'utf8'));
-            const RENTAL_URL = 'https://www.artec-kk.co.jp/special/school_programming/02juniorhigh.php';
+            const RENTAL_URL = 'https://www.artec-kk.co.jp/special/school_programming/pdf/artecrobo1.pdf';
             const externalLinks = (html) =>
                 [...html.matchAll(/<a([^>]*)href="(https?:[^"]*)"([^>]*)>/g)].map((m) => ({
                     href: m[2],
@@ -1064,9 +1064,12 @@ describe('standard assignments (assignments/)', () => {
                 expect(link.attrs).toContain('rel="noopener"');
                 expect(link.attrs).toContain('target="_blank"');
                 // 価格は 1 人あたり。1 台の価格と読まれないように、条件といつの価格かを一緒に出す
-                expect(html).toContain('生徒1人あたり1,000円〜（税込）');
-                expect(html).toContain('4人で1台のコースを3か月借りる場合');
-                expect(html).toContain('2026年12月時点');
+                expect(html).toContain('生徒1人あたり約1,000円〜（税込）');
+                expect(html).toContain('4人で1台を3か月借りる場合');
+                expect(html).toContain('2027年1月時点');
+                expect(html).toContain('1か月の無料レンタル');
+                // 案内の PDF はアーテック社のソフトを紹介しているので、この単元で使うものを書いておく
+                expect(html).toContain('この単元ではスモウルビーを使います');
                 // 案内の枠は、ほかの単元のページには出さない（ほかの単元のカードの 1 行には出る）
                 expect(readPage('chat', TEACHER_PAGE)).not.toContain('<div class="info" data-note="robot-rental">');
             });
