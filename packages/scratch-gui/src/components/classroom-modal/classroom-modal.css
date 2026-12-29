@@ -7657,8 +7657,8 @@ $seat-tile-min: 36px;
         display: none;
     }
 
-    /* エラーの文と失敗の帯の両方が出ると、枠の余白だけで手順の行に 2px 重なる（844×390）。 */
-    .eval-scoring[data-status-shown='true'] ~ .eval-workspace > .eval-pane {
+    /* エラーの文が出ると、枠の余白だけで手順の行に 2px 重なる（844×390）。 */
+    .eval-scoring ~ .eval-workspace > .eval-pane {
         padding-top: 0.125rem;
         padding-bottom: 0.125rem;
     }
