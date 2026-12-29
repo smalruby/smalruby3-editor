@@ -203,8 +203,49 @@ describe('follow line by line', () => {
         press('line-number-3');
         expect(line(3)).toHaveAttribute('aria-current', 'step');
         press('line-number-1');
-        expect(id('follow-position')).toHaveTextContent('この先、(01) は動きません');
+        expect(id('follow-note')).toHaveTextContent('この先、(01) は動きません');
         expect(line(3)).toHaveAttribute('aria-current', 'step');
+    });
+
+    const said = () => [id('follow-position').textContent, id('follow-note').textContent];
+
+    test('a line number with nowhere to go tells whether it runs now for the last time, and keeps the place', () => {
+        open();
+        const total = id('follow-position').textContent.match(/\/ (\d+)/)[1];
+        expect(said()).toEqual([`1 / ${total}　次に動くのは (01)`, '']);
+        press('line-number-1');
+        expect(said()).toEqual([`1 / ${total}　次に動くのは (01)`, '(01) が動くのは、ここが最後です']);
+        expect(line(1)).toHaveAttribute('aria-current', 'step');
+
+        // くり返し 4 回と、終わるかを確かめる 1 回
+        for (let i = 0; i < 5; i++) press('line-number-3');
+        const place = id('follow-position').textContent;
+        expect(place).toMatch(/次に動くのは \(03\)$/);
+        expect(said()).toEqual([place, '']);
+        press('line-number-3');
+        expect(said()).toEqual([place, '(03) が動くのは、ここが最後です']);
+        expect(line(3)).toHaveAttribute('aria-current', 'step');
+        press('line-number-1');
+        expect(said()).toEqual([place, 'この先、(01) は動きません']);
+
+        press('follow-last');
+        press('line-number-3');
+        expect(said()).toEqual([`${total} / ${total}　終わりました`, 'この先、(03) は動きません']);
+    });
+
+    test.each([
+        ['follow-forward', 1],
+        ['follow-last', 1],
+        ['line-number-2', 1],
+        ['follow-back', 3],
+        ['follow-first', 3],
+    ])('%s takes the note of a line number away', (move, from) => {
+        open();
+        if (from !== 1) press(`line-number-${from}`);
+        press('line-number-1');
+        expect(id('follow-note')).not.toBeEmptyDOMElement();
+        press(move);
+        expect(id('follow-note')).toBeEmptyDOMElement();
     });
 
     const MOVES = ['first', 'back', 'forward', 'last'];
@@ -262,10 +303,10 @@ describe('follow line by line', () => {
         press('line-number-3');
         expect(locked()).toEqual(['forward', 'last']);
         press('line-number-1');
-        expect(id('follow-position')).toHaveTextContent('この先、(01) は動きません');
+        expect(id('follow-note')).toHaveTextContent('この先、(01) は動きません');
         expect(locked()).toEqual(['forward', 'last']);
         press('follow-forward');
-        expect(id('follow-position')).toHaveTextContent('この先、(01) は動きません');
+        expect(id('follow-note')).toHaveTextContent('この先、(01) は動きません');
     });
 });
 
