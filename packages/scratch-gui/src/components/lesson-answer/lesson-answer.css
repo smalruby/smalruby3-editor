@@ -119,17 +119,26 @@
     opacity: 0.3;
 }
 
-.promise {
-    margin-left: auto;
-}
-
+/* 日本語タブの帯と同じく、言葉の名前の右に「問題の約束」を並べる */
 .language-band {
+    display: flex;
     flex-shrink: 0;
+    gap: $space-medium;
     padding: 0.125rem $space-medium;
     background-color: $color-language-japanese;
     color: $ui-white;
     font-size: $font-size-small;
     font-weight: $font-weight-bold;
+    white-space: nowrap;
+    overflow: hidden;
+}
+
+.promise {
+    min-width: 0;
+    padding-left: $space-medium;
+    border-left: 1px solid $ui-white-dim;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .code {

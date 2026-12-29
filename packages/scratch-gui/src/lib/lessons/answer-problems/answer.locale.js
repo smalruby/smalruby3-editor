@@ -101,10 +101,10 @@ export const ja = {
     'gui.lessons.answer.seenFilled': '答えを欄に入れました。',
     'gui.lessons.answer.seenNext': '形が分かったら、［もう一度、自分で解く］で、何も見ずにやってみましょう。',
     'gui.lessons.answer.emptyCell': '上から {row} 行めの「{name}」が、まだ空いています',
-    'gui.lessons.answer.emptyCount': '{number} つめの問いが、まだ空いています',
+    'gui.lessons.answer.emptyCount': '{number} 番めの問いが、まだ空いています',
     'gui.lessons.answer.emptyNote': '分からない所も、予想を書いてから答え合わせをしましょう。',
     'gui.lessons.answer.notNumberCell': '上から {row} 行めの「{name}」に、数を書いてください',
-    'gui.lessons.answer.notNumberCount': '{number} つめの問いに、数を書いてください',
+    'gui.lessons.answer.notNumberCount': '{number} 番めの問いに、数を書いてください',
     'gui.lessons.answer.notNumberNote': '「{value}」は、数として読めません。',
     'gui.lessons.answer.wrongCell': '上から {row} 行めの「{name}」で、初めてずれました',
     'gui.lessons.answer.rowIs': '「{name}」が {value} の行です。',
@@ -113,7 +113,7 @@ export const ja = {
     'gui.lessons.answer.followCell':
         '左の「1 行ずつ見る」は、この行の始まりから見せています。［進む］を押して、値の変わり方を確かめましょう。',
     'gui.lessons.answer.wrongCount': '{numbers}がちがいます',
-    'gui.lessons.answer.number': '{number} つめ',
+    'gui.lessons.answer.number': '{number} 番め',
     'gui.lessons.answer.and': 'と ',
     'gui.lessons.answer.followCount':
         '左の「1 行ずつ見る」で、{line} が「次に動く」になる回数を数えましょう。行番号を押すと、次にその行が動く所まで進みます。',
@@ -162,10 +162,10 @@ export const jaHira = {
     'gui.lessons.answer.seenNext':
         'かたちがわかったら、［もういちど、じぶんでとく］で、なにもみずにやってみましょう。',
     'gui.lessons.answer.emptyCell': 'うえから {row} ぎょうめの「{name}」が、まだあいています',
-    'gui.lessons.answer.emptyCount': '{number} つめのといが、まだあいています',
+    'gui.lessons.answer.emptyCount': '{number} ばんめのといが、まだあいています',
     'gui.lessons.answer.emptyNote': 'わからないところも、よそうをかいてからこたえあわせをしましょう。',
     'gui.lessons.answer.notNumberCell': 'うえから {row} ぎょうめの「{name}」に、かずをかいてください',
-    'gui.lessons.answer.notNumberCount': '{number} つめのといに、かずをかいてください',
+    'gui.lessons.answer.notNumberCount': '{number} ばんめのといに、かずをかいてください',
     'gui.lessons.answer.notNumberNote': '「{value}」は、かずとしてよめません。',
     'gui.lessons.answer.wrongCell': 'うえから {row} ぎょうめの「{name}」で、はじめてずれました',
     'gui.lessons.answer.rowIs': '「{name}」が {value} のぎょうです。',
@@ -174,7 +174,7 @@ export const jaHira = {
     'gui.lessons.answer.followCell':
         'ひだりの「1 ぎょうずつみる」は、このぎょうのはじまりからみせています。［すすむ］をおして、あたいのかわりかたをたしかめましょう。',
     'gui.lessons.answer.wrongCount': '{numbers}がちがいます',
-    'gui.lessons.answer.number': '{number} つめ',
+    'gui.lessons.answer.number': '{number} ばんめ',
     'gui.lessons.answer.and': 'と ',
     'gui.lessons.answer.followCount':
         'ひだりの「1 ぎょうずつみる」で、{line} が「つぎにうごく」になるかいすうをかぞえましょう。ぎょうばんごうをおすと、つぎにそのぎょうがうごくところまですすみます。',

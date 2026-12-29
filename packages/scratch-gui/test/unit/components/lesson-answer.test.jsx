@@ -215,14 +215,14 @@ describe('count the runs', () => {
         write('0', '4');
         write('1', '1');
         press('check');
-        expect(id('message')).toHaveTextContent('1 つめがちがいます');
+        expect(id('message')).toHaveTextContent('1 番めがちがいます');
         expect(id('message')).toHaveTextContent('(03) が「次に動く」になる回数');
         expect(id('message')).not.toHaveTextContent('5');
         expect(field('0')).toHaveAttribute('aria-invalid', 'true');
         expect(field('1')).toHaveAttribute('aria-invalid', 'false');
         write('1', '2');
         press('check');
-        expect(id('message')).toHaveTextContent('1 つめと 2 つめがちがいます');
+        expect(id('message')).toHaveTextContent('1 番めと 2 番めがちがいます');
         write('0', '5回');
         write('1', '1');
         press('check');
@@ -233,7 +233,7 @@ describe('count the runs', () => {
         render(<Harness step={COUNT} />);
         write('0', '5');
         press('check');
-        expect(id('message')).toHaveTextContent('2 つめの問いが、まだ空いています');
+        expect(id('message')).toHaveTextContent('2 番めの問いが、まだ空いています');
         expect(field('1')).toHaveFocus();
     });
 });

@@ -159,17 +159,17 @@ const ProgramView = ({
                         <img alt="" draggable={false} src={iconPlay} />
                     </button>
                     <span>{t('readOnly')}</span>
-                    {promises.length > 0 && (
-                        <span className={styles.promise} data-testid="lesson-answer-promise">
-                            {t('promise', { text: promises.join(' ') })}
-                        </span>
-                    )}
                 </div>
                 <div className={styles.languageBand}>
                     <FormattedMessage
                         defaultMessage="Japanese (the notation of the Common Test)"
                         id="gui.rubyTab.japaneseLanguageBand"
                     />
+                    {promises.length > 0 && (
+                        <span className={styles.promise} data-testid="lesson-answer-promise">
+                            {t('promise', { text: promises.join(' ') })}
+                        </span>
+                    )}
                 </div>
                 {/* はみ出したときに、キーボードでも送れるように tabIndex を付ける */}
                 <div
