@@ -278,6 +278,25 @@ describe('the console after ▶', () => {
         expect(id('console')).toHaveTextContent('（このプログラムは、何も表示しません）');
     });
 
+    test('after the right answer, ▶ scrolls to the button for the next challenge under the console', () => {
+        const scrolled = [];
+        const { scrollIntoView } = Element.prototype;
+        Element.prototype.scrollIntoView = function () {
+            scrolled.push(this);
+        };
+        try {
+            render(<Harness course={ARRAY_INDEX} step={ARRAY_INDEX.lessons[2].steps[0]} />);
+            press('reveal');
+            expect(query('console')).toBeNull();
+            scrolled.length = 0;
+            press('run');
+            expect(id('console')).toBeInTheDocument();
+            expect(scrolled.some((element) => element.contains(id('next')))).toBe(true);
+        } finally {
+            Element.prototype.scrollIntoView = scrollIntoView;
+        }
+    });
+
     test('a program which prints shows only what it printed', () => {
         render(<Harness done />);
         press('run');

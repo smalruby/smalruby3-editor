@@ -220,8 +220,9 @@ const LessonAnswer = ({
         setConsoleShown(true);
     }, [handleCheck, kind, model]);
     const handleMove = useCallback((position) => setFollow((shown) => ({ ...shown, position })), []);
+    // 解けたあとは、コンソールのすぐ下の［次のチャレンジ］まで送る（コンソールが増えた分、下に隠れるため）
     useEffect(() => {
-        if (consoleShown && !isSolved) scrollTo(consoleRef.current);
+        if (consoleShown) scrollTo(isSolved ? footRef.current : consoleRef.current);
     }, [consoleShown, isSolved]);
 
     // Enter で次の欄へ。最後の欄からは［答え合わせ］へ（変換を決める Enter では動かない）

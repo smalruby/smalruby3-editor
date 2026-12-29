@@ -353,6 +353,7 @@ const run = async (size, mode, course) => {
             await press(id('run'));
             const printed = await page.textContent(id('console'));
             check(`${challengeId} 何も表示しないと分かる`, printed.includes('何も表示しません'), printed);
+            check(`${challengeId} ▶ のあと［次へ］が見える`, await isShown(id('next')));
             await shot(`${challengeId}-console-empty`);
         }
         await press(id('next'));
