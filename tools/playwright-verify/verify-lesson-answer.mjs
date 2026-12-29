@@ -375,8 +375,9 @@ const run = async (size, mode, course) => {
                 return [...rows.filter((_, i) => !only || only.includes(i + 1)), ...parts]
                     .filter((other) => {
                         const isBeside = hint.right <= other.left || other.right <= hint.left;
-                        // 行やボタンの下の余白に 4px までかかるのはよい（hint-targets.js の ROW_PADDING）
-                        return !isBeside && hint.top + 4 < other.bottom && other.top < hint.bottom - 1;
+                        // 行やボタンの下の余白に 4px までかかるのはよい（hint-targets.js の ROW_PADDING）。読む行を決めて
+                        // 見るときは 5px まで（文字の下の余白は 6px ほど。trace-table-l3-edit は 4.2px かかる）
+                        return !isBeside && hint.top + (only ? 5 : 4) < other.bottom && other.top < hint.bottom - 1;
                     })
                     .map(({ name }) => name);
             }, linesAt(number));
