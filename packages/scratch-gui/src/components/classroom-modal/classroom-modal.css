@@ -1970,6 +1970,99 @@ $seat-tile-min: 36px;
     align-self: flex-start;
 }
 
+/* 作品の操作。1 行に並べて、下のコメントと返却を見えやすくする（R6） */
+.member-detail-work-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.75rem;
+}
+
+/* コメントの欄・選択・［返却する］。右の列がスクロールしても、いつも下に見える（R6） */
+.return-actions {
+    position: sticky;
+    bottom: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    padding-top: 0.4rem;
+    border-top: 1px solid $color-border;
+    background: $color-surface;
+}
+
+/* 欄を手で広げても、選択とボタンが押し出されないようにする */
+.return-actions .comment-input {
+    max-height: 30vh;
+}
+
+/* とても低い画面（横向きのスマホ）で留めると、作品がほとんど見えない */
+@media (max-height: 500px) {
+    .return-actions {
+        position: static;
+    }
+}
+
+/* 返却の選択「見ました」「もう一度」（#5554） */
+.return-choice {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+
+.return-choice-option {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.4rem;
+    font-size: $font-size-small;
+    color: $color-text;
+    cursor: pointer;
+}
+
+.return-choice-option input {
+    margin: 0.15rem 0 0;
+    flex-shrink: 0;
+}
+
+.return-choice-option small {
+    margin-left: 0.5rem;
+    font-size: inherit;
+    color: $color-text-muted;
+}
+
+/* 「新しい提出があります」（#5554）。戻せる・急がない知らせなので赤にしない（R4） */
+.new-submission-note {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.4rem 0.6rem;
+    border: 1px solid $color-action;
+    border-radius: $radius-medium;
+    background: $color-surface;
+    color: $color-text;
+    font-size: $font-size-small;
+}
+
+.new-submission-note button {
+    flex-shrink: 0;
+}
+
+/* 出し直す前の提出に返したコメント（#5554）。読むだけ */
+.previous-teacher-comment {
+    padding: 0.4rem 0.6rem;
+    border: 1px solid $color-border;
+    border-radius: $radius-small;
+    background: $color-surface;
+    color: $color-text;
+    font-size: $font-size-small;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.previous-teacher-comment-label {
+    margin-right: 0.5rem;
+    color: $color-text-muted;
+}
+
 .member-detail-return-button {
     margin-top: 0.25rem;
 }
@@ -2457,6 +2550,27 @@ $seat-tile-min: 36px;
     object-fit: contain;
     border: 1px solid #d9d9d9;
     border-radius: 4px;
+}
+
+/* 授業 PC（1300×600）では、作品・知らせ・前のコメントと、下に留めたコメントの欄が
+   一緒に見える高さにする（R6）。知らせか前のコメントがあるときは、その分もっと小さくする */
+@media (max-height: 700px) {
+    .member-detail-thumbnail-large {
+        max-height: 90px;
+    }
+
+    .member-detail-body-compact {
+        gap: 0.25rem;
+    }
+
+    .member-detail-body-compact .member-detail-thumbnail-large {
+        max-height: 56px;
+    }
+
+    .member-detail-body-compact .comment-section {
+        margin-top: 0;
+        padding-top: 0.25rem;
+    }
 }
 
 .member-detail-empty {

@@ -16,7 +16,8 @@
  *   - {kind: 'gradebook', done, total}: the saved gradings of the class's assignments (#2424)
  *   - {kind: 'confirm', assignmentName}: the grades of an assignment are being confirmed (#2424)
  * A result (`evalResult`) is {kind: 'load'|'grade'|'comment'|'return'|'confirm', count, lessons, failed, done,
- * total, inconsistent} (inconsistent: works of the same shape with different grades after grading everyone).
+ * total, inconsistent, replacedSeats} (inconsistent: works of the same shape with different grades after grading
+ * everyone; replacedSeats: seats whose comment could not be returned because the student submitted again).
  */
 import { defineMessages } from 'react-intl';
 
@@ -135,6 +136,14 @@ const evalStatusMessages = defineMessages({
         description: 'Grading screen: result when returning the comments failed part way (#2419)',
         id: 'gui.classroom.evaluation.status.returnFailed',
     },
+    returnReplaced: {
+        defaultMessage:
+            'Not returned to seat {seats}: there is a new submission. The comment is still here. ' +
+            'Press "Load Submissions" to load it, look at the new work, then return it.',
+        description:
+            'Grading screen: after returning the comments, the seats whose student submitted again meanwhile (#5535)',
+        id: 'gui.classroom.evaluation.status.returnReplaced',
+    },
 });
 
 /**
@@ -243,13 +252,19 @@ const describeEvalRunning = ({ progress, openingWork = false, savingName = null 
 /**
  * The short result after a step ends (or fails).
  * @param {?object} result - `evalResult` of the hook
- * @returns {?{message: object, values: object, failed: boolean}} null when there is nothing to say
+ * @returns {?{message: object, values: object, failed: boolean, note: ?{message: object, values: object}}}
+ *   null when there is nothing to say; `note` is a second sentence (seats whose comment was not returned)
  */
 const describeEvalResult = (result) => {
     if (!result || !RUNNING_STEP_OF_KIND[result.kind]) return null;
+    const replacedSeats = result.replacedSeats || [];
+    const note =
+        replacedSeats.length > 0
+            ? { note: { message: evalStatusMessages.returnReplaced, values: { seats: replacedSeats.join(', ') } } }
+            : {};
     if (result.failed) {
         const message = evalStatusMessages[`${RUNNING_STEP_OF_KIND[result.kind]}Failed`];
-        return { message, values: { done: result.done || 0, total: result.total || 0 }, failed: true };
+        return { message, values: { done: result.done || 0, total: result.total || 0 }, failed: true, ...note };
     }
     if (result.kind === 'load' && !result.count && result.lessons > 0) {
         return { message: evalStatusMessages.loadProgressDone, values: { lessons: result.lessons }, failed: false };
@@ -262,7 +277,7 @@ const describeEvalResult = (result) => {
         };
     }
     const message = evalStatusMessages[`${RUNNING_STEP_OF_KIND[result.kind]}Done`];
-    return { message, values: { count: result.count || 0 }, failed: false };
+    return { message, values: { count: result.count || 0 }, failed: false, ...note };
 };
 
 /**

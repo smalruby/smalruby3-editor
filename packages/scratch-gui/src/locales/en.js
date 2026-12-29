@@ -463,7 +463,8 @@ export default {
     'gui.classroom.teacherDetail.archive': 'Archive',
     'gui.classroom.teacherDetail.archiveClassroom': 'Archive the assignment',
     'gui.classroom.teacherDetail.archiveConfirm':
-        'Archive this assignment? It disappears from the board, but you can restore it anytime ' +
+        "Archive this assignment? It disappears from the board and from the students' look-back, " +
+        'but you can restore it anytime ' +
         'from the archived assignments section.',
     'gui.classroom.teacherDetail.studentCountTitle': 'Change Student Count',
     'gui.classroom.teacherDetail.studentCountHint':
@@ -573,6 +574,16 @@ export default {
     'gui.classroom.teacherDetail.openSubmission': 'Open in Smalruby',
     'gui.classroom.teacherDetail.returnSubmission': 'Return',
     'gui.classroom.teacherDetail.hideFromPeers': "Don't show to other students",
+    'gui.classroom.teacherDetail.newSubmission': 'There is a new submission.',
+    'gui.classroom.teacherDetail.newSubmissionCommentKept': 'The comment you wrote is still here.',
+    'gui.classroom.teacherDetail.newSubmissionLook': 'Look at the new work before you return it.',
+    'gui.classroom.teacherDetail.showNewSubmission': 'See the new work',
+    'gui.classroom.teacherDetail.previousComment': 'Earlier comment (before submitting again)',
+    'gui.classroom.teacherDetail.returnChoice': 'How to return it',
+    'gui.classroom.teacherDetail.returnSeen': 'Seen',
+    'gui.classroom.teacherDetail.returnSeenNote': 'No need to submit again',
+    'gui.classroom.teacherDetail.returnResubmit': 'Fix it and submit again',
+    'gui.classroom.teacherDetail.returnResubmitNote': 'The student\'s look-back says "Submit it again"',
     'gui.classroom.teacherDetail.returned': 'Returned',
     'gui.classroom.teacherDetail.seated': 'Seated',
     'gui.classroom.teacherDetail.notSeated': 'Not seated',
@@ -1372,6 +1383,9 @@ export default {
     'gui.classroom.evaluation.status.loadFailed': 'Could not load the submissions.',
     'gui.classroom.evaluation.status.gradeFailed': 'The AI grading stopped on the way.',
     'gui.classroom.evaluation.status.commentFailed': 'The AI comment drafts stopped on the way.',
+    'gui.classroom.evaluation.status.returnReplaced':
+        'Not returned to seat {seats}: there is a new submission. The comment is still here. ' +
+        'Press "Load Submissions" to load it, look at the new work, then return it.',
     'gui.classroom.evaluation.status.returnFailed':
         'Returning the comments stopped on the way ({done} of {total} returned).',
     'gui.classroom.evaluation.running.load': 'Loading',

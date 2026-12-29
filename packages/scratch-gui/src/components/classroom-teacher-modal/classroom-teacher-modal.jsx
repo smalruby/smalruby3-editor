@@ -211,6 +211,9 @@ const ClassroomTeacherModal = ({
         notificationsCenter,
         memberCommentDrafts,
         onChangeMemberCommentDraft,
+        memberReturnDrafts,
+        onChangeMemberResubmit,
+        replacedSubmissionIds,
         logoutConfirm,
         onConfirmLogout,
         onCancelLogout,
@@ -635,6 +638,9 @@ const ClassroomTeacherModal = ({
                         detailEntry={detailEntry}
                         memberCommentDrafts={memberCommentDrafts}
                         onChangeMemberCommentDraft={onChangeMemberCommentDraft}
+                        memberReturnDrafts={memberReturnDrafts}
+                        replacedSubmissionIds={replacedSubmissionIds}
+                        onChangeMemberResubmit={onChangeMemberResubmit}
                         onBackToBoard={onBackToDashboard}
                         onClose={handleCloseDetail}
                         onProjectEntryUsed={onProjectEntryUsed}

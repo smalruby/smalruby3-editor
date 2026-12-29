@@ -267,6 +267,6 @@ describe('TeacherMemberDetail — ［スモウルビーで開く］(#1980・#199
             commentDrafts: { 'seat-3': '下書き' },
         });
         fireEvent.click(byTestId('classroom-member-detail-return'));
-        expect(onReturnSubmission).toHaveBeenCalledWith('sub-1', '下書き');
+        expect(onReturnSubmission).toHaveBeenCalledWith('sub-1', '下書き', false);
     });
 });

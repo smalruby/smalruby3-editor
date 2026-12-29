@@ -6,7 +6,8 @@
 - **次の画面**: ［‹ 採点簿］・タブの［採点］・ヘッダーのクラス名で採点簿へ
 - **この画面の［基準］のタブ**: [基準づくり](teacher-grading-rubric.md)
 - **部品**: `teacher-evaluation.jsx`・`teacher-evaluation-detail.jsx`・`teacher-grading-shapes.jsx`（`packages/scratch-gui/src/components/classroom-modal/`）
-- **画像の撮り直し**: `DOCS_SHOTS=1 node tools/playwright-verify/verify-classroom-gradebook.mjs` と `verify-classroom-grading.mjs`（確定の取り消し・返却と失敗の表示も確かめる）。
+- **画像の撮り直し**: `DOCS_SHOTS=1 node tools/playwright-verify/verify-classroom-gradebook.mjs` と `verify-classroom-grading.mjs`（確定の取り消し・返却と失敗の表示も確かめる）・
+  `verify-classroom-return.mjs`（0407。出し直しと重なったまとめて返却）。
   タブを切りかえてもタブの行が上下に動かないことは `verify-classroom-tab-offsets.mjs` が測る
 
 ![課題の採点 — 読み込む前](../screenshots/0233-teacher-grading-load.png)
@@ -118,6 +119,7 @@ Google Classroom の「生徒の提出物」の形。ヘッダーは「クラス
 | `classroom-eval-grade-{seat}-{classroomId}` | select | 右の列の点（S/A/B/C。手動変更は較正サンプルになる）。見えるラベル「点」。選んだ席の分だけ出る |
 | `classroom-eval-reason-{seat}-{classroomId}` | textarea | 右の列の根拠。見えるラベル「根拠（先生だけ）」 |
 | `classroom-eval-comment-{seat}-{classroomId}` | textarea | 右の列の生徒へのコメント。見えるラベル「生徒へのコメント」 |
+| `classroom-eval-detail-previous-comment` | div | コメントの欄の上の「前のコメント（出し直す前）」（出し直す前の提出に返したコメントがあるときだけ） |
 | `grading-group-prompt` / `grading-group-prompt-yes` / `grading-group-prompt-no` | div / button / button | 1 件を直したあとの「同じまとまりも変えますか？」と［{n} 件も変える］［この 1 件だけ］（［生徒］のタブ） |
 
 ［作品を開く］で作品を見ている間は、メニューバーの下に戻る帯を出す（[戻る帯](teacher-work-bar.md)）。
@@ -153,6 +155,8 @@ Google Classroom の「生徒の提出物」の形。ヘッダーは「クラス
   - 押したボタンは、終わるか失敗するまで**スピナーと短い言葉**（「読み込み中」「採点中」「下書き中」「返却中」）に替わる（`aria-busy`）。言葉は手順の名前の上に重ねて出し、名前は見えないまま下に残すので、**ボタンの幅は変わらず手順の行は跳ねない**。押せないが、言葉は灰色にせず青のまま。ほかのボタンはこれまでどおり押せない。
   - 表の上に、スピナーと**何をしているかの文**を出す（`role="status"` で読み上げる）: 「{課題} の提出を読み込んでいます（3/28）」「{課題} の進み具合を読み込んでいます」「AI が {課題} を採点しています（11〜20 人目 / 28）」「AI が {課題} のコメントを下書きしています（…）」「コメントを返却しています（5/28）」。件数が分かるものは、その下に**細い進み具合のバー**を出す。
   - 終わったら短い結果を出す（「56 件の提出を読み込みました」「AI が 56 件を採点しました」「56 件のコメントを返却しました」など）。うまくいった結果は 6 秒で消える（1300×600 で表の高さを取り続けないため）。失敗したときは**赤い地**で何が失敗したか（「AI の採点が途中で止まりました」「コメントの返却が途中で止まりました（28 件のうち 5 件を返却済み）」）を、次の手順を押すまで残す。
+  - **返却は、いつも「見ました」**で返す。「もう一度出してもらう」は[メンバーの詳細](teacher-members.md#メンバーの詳細右の列幅-1023px-以下では座席の下)で選ぶ。
+  - **読み込んだあとに出し直した生徒がいても、止まらない**。その席を飛ばして残りに返し、結果の下に「出席番号 3 には返却していません。新しい提出があります。書いたコメントは残っています。［提出を読み込む］で読み込み直し、新しい作品を見てから返却してください。」を、次の手順を押すまで残す。通信の失敗とログインの期限切れでは、そこで止まる。
   - ［作品を開く］（「作品を開いています」）とレッスンの点の保存（「{課題} のレッスンの点を保存しています」）も、同じ形で表の上に出す。
 
 ![採点 — 提出を読み込んでいるところ（① がスピナー・件数のバー）](../screenshots/0348-teacher-grading-loading.png)
@@ -163,6 +167,8 @@ Google Classroom の「生徒の提出物」の形。ヘッダーは「クラス
 
 ![課題の採点 — 返却が終わったあとの結果](../screenshots/0351-teacher-grading-returned-result.png)
 
+![課題の採点 — 出し直した席には返却していないという知らせ](../screenshots/0407-teacher-grading-return-replaced.png)
+
 ![課題の採点 — 全員を採点が途中で失敗したとき（赤い地の結果）](../screenshots/0352-teacher-grading-failed-result.png)
 
 | data-testid | 要素 | 説明 |
@@ -171,6 +177,7 @@ Google Classroom の「生徒の提出物」の形。ヘッダーは「クラス
 | `classroom-eval-progress-text` | span | 処理中の文（「02_LED の提出を読み込んでいます（3/28）」など） |
 | `classroom-eval-progress-bar` | div | 件数が分かるときの細い進み具合のバー（`data-percent`） |
 | `classroom-eval-result` | div | 手順が終わったあとの短い結果（`data-failed="true"` は失敗。赤い地） |
+| `classroom-eval-result-note` | div | 結果の下の、返却しなかった席の知らせ（出し直した生徒がいたときだけ） |
 
 ## レッスンの課題
 

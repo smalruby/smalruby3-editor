@@ -152,6 +152,9 @@ const TeacherClassDetail = ({
     currentTab = null,
     memberCommentDrafts = null,
     onChangeMemberCommentDraft = null,
+    memberReturnDrafts = null,
+    onChangeMemberResubmit = null,
+    replacedSubmissionIds = null,
     detailEntry,
     onBackToBoard,
     onProjectEntryUsed,
@@ -1308,7 +1311,7 @@ const TeacherClassDetail = ({
                                 <div className={classNames(styles.confirmNote, styles.deleteConfirmBox)}>
                                     <div className={styles.deleteConfirmMessage}>
                                         <FormattedMessage
-                                            defaultMessage="Archive this assignment? It disappears from the board, but you can restore it anytime from the archived assignments section."
+                                            defaultMessage="Archive this assignment? It disappears from the board and from the students' look-back, but you can restore it anytime from the archived assignments section."
                                             description="Archive assignment confirmation message"
                                             id="gui.classroom.teacherDetail.archiveConfirm"
                                         />
@@ -1527,12 +1530,16 @@ const TeacherClassDetail = ({
                             selectedMember={selectedMember}
                             showSubmission={!lessonCtx || submitsWork}
                             onApproveKickRequest={onApproveKickRequest}
+                            replacedSubmissionIds={replacedSubmissionIds}
+                            returnDrafts={memberReturnDrafts}
                             onChangeCommentDraft={onChangeMemberCommentDraft}
+                            onChangeResubmit={onChangeMemberResubmit}
                             onDeleteMember={onDeleteMember}
                             onOpenSubmission={onOpenSubmission}
                             onRejectKickRequest={onRejectKickRequest}
                             onReturnSubmission={onReturnSubmission}
                             onSetHiddenFromPeers={onSetHiddenFromPeers}
+                            onShowNewSubmission={onRefresh}
                         />
                     )}
                 </div>
@@ -1581,6 +1588,9 @@ TeacherClassDetail.propTypes = {
     /** memberId → comment typed and kept by the container (#1990). */
     memberCommentDrafts: PropTypes.objectOf(PropTypes.string),
     onChangeMemberCommentDraft: PropTypes.func,
+    memberReturnDrafts: PropTypes.object,
+    onChangeMemberResubmit: PropTypes.func,
+    replacedSubmissionIds: PropTypes.arrayOf(PropTypes.string),
     detailEntry: PropTypes.shape({
         tab: PropTypes.oneOf(['members', 'description', 'progress']),
         seq: PropTypes.number,

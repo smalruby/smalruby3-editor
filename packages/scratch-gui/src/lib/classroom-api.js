@@ -454,7 +454,8 @@ class ClassroomAPI {
      * @param {string} idToken - Google ID token
      * @param {string} classroomId - Classroom ID
      * @param {string} submissionId - Submission ID
-     * @param {object} updates - Fields to update (teacherComment, status, hiddenFromPeers)
+     * @param {object} updates - Fields to update (teacherComment, status, resubmitRequested,
+     *   hiddenFromPeers). 409 with body.reason 'submissionReplaced' when the student submitted again meanwhile
      * @returns {Promise<object>} Updated submission data
      */
     async updateSubmission(idToken, classroomId, submissionId, updates) {
