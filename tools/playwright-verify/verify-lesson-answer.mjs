@@ -1,7 +1,8 @@
 // 答えを書く問題の画面（docs/lessons/README.md の「答えを書く問題」）を、レッスンの並びどおりに最後まで解いて確かめる。
 //   node on-preview.mjs --pr <PR> verify-lesson-answer.mjs            # 1024x600・1300x600・1366x650
 //   SIZE=1024x600 MODE=keyboard node on-preview.mjs --pr <PR> verify-lesson-answer.mjs
-// MODE: mouse（まちがえてから正解する）/ keyboard（キーだけ。マウスを使わない）。既定は大きさごとに両方。4 通りずつ並べて流す。
+// MODE: mouse（まちがえてから正解する）/ keyboard（キーだけ。マウスを使わない）/ hiragana（ひらがなの表示で、書きかえが
+// ほかの数で合わないときのヒントだけ）。既定は大きさごとに全部。4 通りずつ並べて流す。
 // 画像は SHOT_DIR（既定は tmp/lesson-answer）。DOCS_SHOTS=1 で docs/lessons/screenshots も撮り直す。
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -14,7 +15,7 @@ const SHOT_DIR = process.env.SHOT_DIR || resolve(ROOT, 'tmp', 'lesson-answer');
 const DOCS_DIR = resolve(ROOT, 'docs/lessons/screenshots');
 const DOCS_SHOTS = process.env.DOCS_SHOTS === '1';
 const SIZES = (process.env.SIZE || '1024x600,1300x600,1366x650').split(',');
-const MODES = (process.env.MODE || 'mouse,keyboard').split(',');
+const MODES = (process.env.MODE || 'mouse,keyboard,hiragana').split(',');
 mkdirSync(SHOT_DIR, { recursive: true });
 
 // 答え（正しさは単体テストが本物の VM と比べている）。配列は表と回数の欄の順、`picks` は空欄で選ぶものと 1 つちがう選び方、
@@ -51,7 +52,17 @@ const COURSES = [
             ],
             ['trace-table-l3-table', [24, 31, 43, 55, 62, 74]],
             ['trace-table-l3-count', [2, 8]],
-            ['trace-table-l3-edit', { edit: [{ line: 8, add: 'kaisu = kaisu + 1' }], goal: 2 }],
+            [
+                'trace-table-l3-edit',
+                {
+                    edit: [{ line: 8, add: 'kaisu = kaisu + 1' }],
+                    other: {
+                        edit: [{ line: 8, add: 'kaisu = 2' }],
+                        says: 'たとえば「mizu < 90」にすると、表示の 2 行めが、いまは「2回抜いた」、めざすのは「3回抜いた」です。',
+                    },
+                    goal: 2,
+                },
+            ],
         ],
     },
     {
@@ -67,7 +78,14 @@ const COURSES = [
             ],
             [
                 'array-index-l1-edit',
-                { edit: [{ line: 4, text: '    もし Kion[i] >= Kion[ichiban] ならば:' }], goal: 1 },
+                {
+                    edit: [{ line: 4, text: '    もし Kion[i] >= Kion[ichiban] ならば:' }],
+                    other: {
+                        edit: [{ line: 4, text: '    もし Kion[i] >= 27 ならば:' }],
+                        says: 'たとえば「Kion = [29, 24, 28, 29, 27]」にすると、いまは「5日めの27度」、めざすのは「4日めの29度」です。',
+                    },
+                    goal: 1,
+                },
             ],
             ['array-index-l2-table', [4, 5, -1, 1, 8, 4, 4, 2, 6, 8, -2, 2]],
             [
@@ -79,7 +97,14 @@ const COURSES = [
             ],
             [
                 'array-index-l2-edit',
-                { edit: [{ line: 3, text: 'i を 2 から 5 まで 1 ずつ増やしながら繰り返す:' }], goal: 1 },
+                {
+                    edit: [{ line: 3, text: 'i を 2 から 5 まで 1 ずつ増やしながら繰り返す:' }],
+                    other: {
+                        edit: [{ line: 3, text: 'i を 2 から 4 まで 1 ずつ増やしながら繰り返す:' }],
+                        says: 'たとえば「Hosu = [1, 2, 3, 4, 5]」にすると、いまは「3回増えた」、めざすのは「4回増えた」です。',
+                    },
+                    goal: 1,
+                },
             ],
             ['array-index-l3-table', [4, 0, 1, 0, 1, 4, 0, 2, 1, 2, 2, 0, 3, 1, 2]],
             [
@@ -113,7 +138,8 @@ const run = async (size, mode, course) => {
     const context = await browser.newContext({ viewport: { width, height }, locale: 'ja-JP' });
     const page = await context.newPage();
     page.on('pageerror', (e) => problems.push(`${size} ${mode}: ${e.message}`));
-    await page.goto(`${BASE}/?no_beforeunload=1&locale=ja&lesson=${course.start}`, { waitUntil: 'domcontentloaded' });
+    const open = (locale, place) =>
+        page.goto(`${BASE}/?no_beforeunload=1&locale=${locale}&lesson=${place}`, { waitUntil: 'domcontentloaded' });
     const check = (name, ok, more = '') => {
         if (!ok) problems.push(`${size} ${mode} ${name} ${more}`);
     };
@@ -318,9 +344,9 @@ const run = async (size, mode, course) => {
         }
     };
 
-    // ヒントを 1 つめから 3 つめまで開き、プログラムの行（`lines` があれば、その行だけ）・「1 行ずつ見る」・結果の文・
+    // ヒントを 1 つめから 3 つめまで開き、プログラムの行（`linesAt` があれば、そのヒントで読む行だけ）・「1 行ずつ見る」・結果の文・
     // ［答えを見て、まねる］を隠さないことを見て、閉じる
-    const checkHints = async (challengeId, when, { lines = null, shotName = null } = {}) => {
+    const checkHints = async (challengeId, when, { linesAt = () => null, shotName = null } = {}) => {
         await page.click('[data-testid="lesson-task-bar-hint"]');
         await page.waitForSelector('[data-testid="lesson-hint"]');
         const title = await page.textContent('[data-testid="lesson-hint-title"]');
@@ -353,7 +379,7 @@ const run = async (size, mode, course) => {
                         return !isBeside && hint.top + 4 < other.bottom && other.top < hint.bottom - 1;
                     })
                     .map(({ name }) => name);
-            }, lines);
+            }, linesAt(number));
             check(`${challengeId} ${when} ヒント ${number} が隠さない`, hidden.length === 0, hidden.join(' '));
             if (number === 1 && shotName) await shot(shotName);
             await page.click(`[data-testid="lesson-hint-${number === 3 ? 'finish' : 'next'}"]`);
@@ -361,23 +387,32 @@ const run = async (size, mode, course) => {
         await page.waitForSelector('[data-testid="lesson-hint"]', { state: 'detached' });
     };
 
+    // ほかの数で合わない書きかえを動かして、ヒントを見る
+    const checkOther = async (challengeId, { edit, other }) => {
+        await page.focus(id('editor'));
+        await writeEdit(other.edit);
+        await page.click(id('check'));
+        const said = await message();
+        // 文は漢字の表示だけで見る（ひらがなの文は単体テストが見ている）
+        check(`${challengeId} ほかの数で合わない 1 組`, mode === 'hiragana' || said.includes(other.says), said);
+        check(`${challengeId} 合わない 1 組の文が見える`, await isShown(id('message')));
+        check(`${challengeId} 文のあと［答えを見て、まねる］が見える`, await isShown(id('reveal')));
+        await shot(`${challengeId}-other`);
+        // 右の欄が長く、行を全部は残せない。書きかえる行は読める。書き足す問題では、1 つめは足す所のすぐ上の行、
+        // 2 つめからは書き足した行も読める
+        const linesAt = (number) => edit.flatMap(({ add, line }) => (add && number > 1 ? [line, line + 1] : [line]));
+        await checkHints(challengeId, 'ほかの数で合わないとき', { linesAt, shotName: `${challengeId}-other-hint` });
+    };
+
     // 書きかえ。どちらのやり方でも、プログラムはキーで書く
-    const solveEdit = async (challengeId, { edit, goal, other }) => {
+    const solveEdit = async (challengeId, answers) => {
+        const { edit, goal, other } = answers;
         const editor = id('editor');
         const count = await page.locator(`${id('compare')} tbody tr`).count();
         check(`${challengeId} めざす表示が初めから見える`, count === goal, String(count));
         if (mode === 'mouse') await checkHints(challengeId, '動かす前');
         if (mode === 'mouse' && other) {
-            await page.focus(editor);
-            await writeEdit(other.edit);
-            await page.click(id('check'));
-            const said = await message();
-            check(`${challengeId} ほかの数で合わない 1 組`, said.includes(other.says), said);
-            check(`${challengeId} 合わない 1 組の文が見える`, await isShown(id('message')));
-            check(`${challengeId} 文のあと［答えを見て、まねる］が見える`, await isShown(id('reveal')));
-            await shot(`${challengeId}-other`);
-            // 右の欄が長く、行を全部は残せない。書きかえる行は読める
-            await checkHints(challengeId, 'ほかの数で合わないとき', { lines: edit.map(({ line }) => line) });
+            await checkOther(challengeId, answers);
             await page.click(id('reset'));
         }
         if (mode === 'mouse') {
@@ -409,6 +444,19 @@ const run = async (size, mode, course) => {
         await press(id(mode === 'mouse' ? 'run' : 'check'));
     };
 
+    if (mode === 'hiragana') {
+        for (const [challengeId, answers] of course.challenges.filter(([, { other }]) => other)) {
+            const lessonId = challengeId.replace(/-edit$/, '');
+            await open('ja-Hira', `${course.start.split('/')[0]}/${lessonId}/${challengeId}`);
+            await page.waitForSelector(id('editor'), { timeout: 60000 });
+            await page.waitForTimeout(300);
+            await checkOther(challengeId, answers);
+        }
+        await context.close();
+        return;
+    }
+
+    await open('ja', course.start);
     for (const [challengeId, answers] of course.challenges) {
         const isEdit = Boolean(answers.edit);
         await page.waitForFunction(

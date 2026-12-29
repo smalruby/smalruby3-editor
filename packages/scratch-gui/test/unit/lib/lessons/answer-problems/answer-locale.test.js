@@ -26,6 +26,13 @@ test('ja-Hira has no kanji and en has no Japanese', () => {
     );
 });
 
+// 1024×600 では、ボタンの右の 1 行に収める。次の行に落ちると、ヒントの吹き出しが上がって、書きかえる行を隠す
+test('the place to follow line by line is not longer in ja-Hira than in ja', () => {
+    ['position', 'finished']
+        .map((name) => `gui.lessons.answer.${name}`)
+        .forEach((id) => expect(jaHira[id].length).toBeLessThanOrEqual(ja[id].length));
+});
+
 describe('the names of the challenges', () => {
     const ids = [TRACE_TABLE, ARRAY_INDEX].flatMap((course) =>
         course.lessons.flatMap((lesson) => lesson.steps.map((step) => step.id)),

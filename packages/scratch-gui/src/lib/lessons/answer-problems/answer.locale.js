@@ -245,7 +245,7 @@ export const jaHira = {
     'gui.lessons.answer.followBack': 'もどる',
     'gui.lessons.answer.followForward': 'すすむ',
     'gui.lessons.answer.followLast': 'さいご',
-    'gui.lessons.answer.position': '{now} / {total}　つぎにうごくのは {line}',
+    'gui.lessons.answer.position': '{now} / {total}　つぎは {line}',
     'gui.lessons.answer.finished': '{now} / {total}　おわりました',
     'gui.lessons.answer.lastTime': '{line} がうごくのは、ここがさいごです',
     'gui.lessons.answer.noMore': 'このさき、{line} はうごきません',
