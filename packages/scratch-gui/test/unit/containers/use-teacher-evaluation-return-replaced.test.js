@@ -188,6 +188,24 @@ describe('useTeacherEvaluation — まとめて返却と「もう一度」の印
         expect(hook.result.current.hasUnsavedWork).toBe(true);
     });
 
+    test('いまの印を読んでいるあいだに離れたら、1 件も返さない', async () => {
+        const { hook } = await setup();
+        let resolveList;
+        mockListSubmissions.mockImplementation(() => new Promise((resolve) => (resolveList = resolve)));
+        let returning;
+        await act(async () => {
+            returning = hook.result.current.handleReturnComments();
+        });
+        act(() => hook.result.current.handleRequestLeave(jest.fn(), 'leave'));
+        act(() => hook.result.current.handleConfirmLeave());
+        await act(async () => {
+            resolveList({ submissions: [askedAgain(1), submission(2), submission(3)] });
+            await returning;
+        });
+        expect(mockUpdateSubmission).not.toHaveBeenCalled();
+        expect(hook.result.current.evalResult).toBeNull();
+    });
+
     test('いまの印を読むときにログインが切れていたら、返さずにログインへ戻す', async () => {
         const { hook, deps } = await setup();
         mockListSubmissions.mockRejectedValue(Object.assign(new Error('x'), { status: 401 }));
