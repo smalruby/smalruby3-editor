@@ -793,6 +793,7 @@ export {
     prevHint,
     markChallengeCompleted,
     reloadProgress,
+    CLEAR_PROGRESS,
     clearProgress,
     requestProgressSend,
     dismissCompleted,

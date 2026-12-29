@@ -29,6 +29,8 @@ export const PUBLISHED_LESSON_IDS = Object.freeze({
         'catch-game-wo-tsukurou-ruby',
         'koshien-ni-chousen',
         'koshien-ni-chousen-ruby',
+        'trace-table',
+        'array-index',
     ]),
     lessons: Object.freeze([
         'blocks-l0',
@@ -90,6 +92,12 @@ export const PUBLISHED_LESSON_IDS = Object.freeze({
         'koshien-ruby-l9',
         'koshien-ruby-l10',
         'koshien-ruby-l11',
+        'trace-table-l1',
+        'trace-table-l2',
+        'trace-table-l3',
+        'array-index-l1',
+        'array-index-l2',
+        'array-index-l3',
     ]),
     challenges: Object.freeze([
         'blocks-l0-where',
@@ -265,6 +273,15 @@ export const PUBLISHED_LESSON_IDS = Object.freeze({
         'koshien-ruby-l9-count',
         'koshien-ruby-l10-alternate',
         'koshien-ruby-l11-final',
+        'trace-table-l1-table',
+        'trace-table-l1-count',
+        'trace-table-l2-table',
+        'trace-table-l2-count',
+        'trace-table-l3-table',
+        'trace-table-l3-count',
+        'array-index-l1-table',
+        'array-index-l2-table',
+        'array-index-l3-table',
     ]),
 });
 

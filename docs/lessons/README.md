@@ -258,8 +258,9 @@ Ruby を書きはじめた子のための手がかり（全角の「、」「。
 ### 答えを書く問題（`answer-problems/`）
 
 プログラムを読み、動かす前に答えを書く問題（表・回数・空欄・書きかえ）の土台。`packages/scratch-gui/src/lib/lessons/answer-problems/` に、
-問題のデータと純粋関数だけを置く。どれも画面を持たず、問題のデータだけで動く。コースの名前は部品の中に書かない。
-2 つのコース（「表で追う」`trace-table.js`・「配列と番号」`array-index.js`。6 レッスン 19 問）のデータがあり、`COURSES` にはまだ入れていない。
+問題のデータと純粋関数を置き、画面は `components/lesson-answer/`。どれも問題のデータだけで動く。コースの名前は部品の中に書かない。
+2 つのコース（「表で追う」`trace-table.js`・「配列と番号」`array-index.js`。6 レッスン 19 問）のデータがあり、`COURSES` には、
+画面のできている種類（`problem-lessons.js` の `READY_KINDS`。いまは表と回数の 9 問）だけを入れている。
 
 | ファイル | 中身 |
 |---|---|
@@ -267,7 +268,13 @@ Ruby を書きはじめた子のための手がかり（全角の「、」「。
 | `program-lines.js` | エディタの行と、問題文の行番号 (01) の対応（`toProgramLine` / `toEditorLine`） |
 | `problem-program.js` | 問題のプログラム・表・回数の答え・めざす表示を取り出す |
 | `edit-judge.js` | 書きかえの判定（`planEdit` → 動かす → `judgeEdit`）と、表示の比べ（`compareOutput`） |
-| `problem-shape.js` | データの形の検査（`validateProblemCourse`） |
+| `problem-kinds.js` / `problem-shape.js` | 問題の種類の名前 / データの形の検査（`validateProblemCourse`） |
+| `problem-lessons.js` | 問題のコースを `COURSES` のレッスンの形にする（チャレンジの `answerProblem: {course, step}`） |
+| `read-answer.js` | 書いた答えの読み方（全角・空白・いろいろなマイナス・「30円」・「1,000」を同じ数にする）と、値の書き方 |
+| `judge-answers.js` | 表と回数の答え合わせ。結果に正しい値を入れない |
+| `follow-steps.js` | 「1 行ずつ見る」の動き（変わった変数・次にその行が動く時点） |
+| `next-challenge.js` | ［次のチャレンジ］の行き先（課題から開いたときは、課題のチャレンジだけ） |
+| `answer.locale.js` | レッスン表の名前と、画面の文言（3 つの locale）。問題文・プログラム・一言は、日本語のデータのまま |
 
 #### 問題のデータの形
 
@@ -290,6 +297,38 @@ Ruby を書きはじめた子のための手がかり（全角の「、」「。
 
 問題を足したら、`test/unit/lib/lessons/answer-problems/problems.test.js` の `COURSES` に入れる。形・答えが 1 つに決まること・
 空欄の総当たり・`traps`・答えの直書き・VM との一致を確かめる。
+
+#### 答えを書く画面（`components/lesson-answer/`）
+
+![表を埋める](screenshots/1201-answer-table-1366x650.png)
+
+`answerProblem` のあるチャレンジのあいだだけ、課題バーの下に出す。左にプログラム（書きかえられない）と「1 行ずつ見る」、右に答えを書く欄。
+
+- **下の画面は変えない**: `containers/lesson-answer.jsx` を本体（`gui.jsx` の `flexWrapper`）の最初の子に置き、エディタとステージの上に重ねる。
+  重ねているあいだ、下の画面は `inert` にして、キーボードと読み上げから外す。おえる・ほかのチャレンジへ移ると、外れて元の画面にもどる。
+  ほかの作品を開いたとき（ファイルから読みこむ・新しい作品・課題の作品）も、レッスンをおえて、開いた作品を見せる。
+- 左の上のタブは絵で、押せない（ほかのタブへ移る入り口にしない）。課題バーの「ガイド」と、ヒントの無い問題の「ヒント」は出さない。
+- **動かす前に答える**: ▶ は、1 回答えるか答えを見るまで押せない（`aria-disabled` とツールチップ）。空いた欄・数でない欄は、知らせてそこへ
+  移り、答えた回数に数えない。
+- **まちがえたとき**: 表は、上から見て初めてずれた 1 か所だけに印を付け、「1 行ずつ見る」をその行の始まりから見せる。回数は、どの問いかを知らせる。
+  正しい値は出さない。
+- **［答えを見て、まねる］** は初めから押せ、答えを欄に入れて「できた」にする。［もう一度、自分で解く］で空にもどる（✓ は消えない）。
+- **「できた！」は重ねない**: 結果と［次のチャレンジ］は画面の中に出す。課題クリアになったときだけ「課題クリア！」を出す。
+- 書いた答えは `reducers/answer-problem.js` に、ページを開いているあいだだけ持つ（localStorage にもサーバーにも残さない）。
+  レッスンの記録を消す（「自分の記録ではない」）と、いっしょに消える。
+- 1024×600 と 1366×650 で、答え合わせの前は中を送らずに全部見える。文や表の行を増やすときは
+  `tools/playwright-verify/verify-lesson-answer.mjs` で確かめる（9 問を、マウスとキーボードだけの両方で最後まで解く）。
+
+**種類を足すとき**は、`answer-kinds.jsx` に 1 つ足し（欄の部品・答え合わせに使うもの・まちがいの文）、`READY_KINDS` と
+`answer.locale.js` の名前に入れる。
+
+| まちがえたとき | 正解のとき |
+|---|---|
+| ![表のまちがい](screenshots/1202-answer-table-wrong-1366x650.png) | ![表の正解](screenshots/1203-answer-table-right-1366x650.png) |
+
+| 回数を数える | 列の多い表（1024×600） |
+|---|---|
+| ![回数を数える](screenshots/1204-answer-count-1366x650.png) | ![列の多い表](screenshots/1205-answer-table-wide-1024x600.png) |
 
 #### 実行器で使える書き方
 
@@ -3620,6 +3659,8 @@ GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム�
 |---------|------|
 | `packages/scratch-gui/src/lib/lessons/images/` | チャレンジの `image` に使う画像（`courses.js` で import する） |
 | `packages/scratch-gui/src/lib/lessons/answer-problems/` | 答えを書く問題のデータと、実行器・判定・検査（上の「答えを書く問題」） |
+| `packages/scratch-gui/src/components/lesson-answer/` / `src/containers/lesson-answer.jsx` / `src/reducers/answer-problem.js` | 答えを書く問題の画面・つなぐコンテナ・書いた答え |
+| `tools/playwright-verify/verify-lesson-answer.mjs` | 答えを書く問題を、2 つの大きさで最後まで解いて確かめる・画像を撮る |
 | `packages/scratch-gui/test/unit/lib/lessons/answer-problems/` / `test/helpers/trace-ja-on-vm.js` / `test/helpers/to-match-vm.js` | そのテストと、本物の VM で動かして行ごとの記録を取りくらべる補助 |
 | `packages/scratch-gui/src/lib/lessons/card-color.js` | レッスン表のカードの色の決め方（ブロックをなかまごとに数える・いちばん多いなかま、同数ならメイン） |
 | `packages/scratch-gui/src/lib/lessons/courses.js` | コース・レッスン・チャレンジのデータと検索。locale ごとの Ruby を選ぶ `localizeCode` / `challengeCodeFor` / `challengeCodeCandidates`。ふりかえりのクイズを作る `challengeQuiz` と形を確かめる `validateQuiz` |

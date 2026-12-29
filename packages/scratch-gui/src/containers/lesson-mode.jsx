@@ -395,7 +395,10 @@ const LessonMode = ({
     // そのレッスンの決まりにもどす。出しっぱなしのレッスンで消したあと「ガイド」を押すと、また出しっぱなしにする
     // 「どこでしょう？」のクイズ（#2134）のチャレンジでは、名前の札を出さない（答えが見えてしまう）。「ガイド」のボタンも出さない
     const partQuiz = current ? current.challenge.partQuiz : null;
-    const lessonShowsPartNames = Boolean(current && current.lesson.showPartNames && !partQuiz);
+    // 答えを書く問題（#5620）は、エディタの上に画面を重ねる（containers/lesson-answer.jsx）ので、同じく出さない
+    const answerProblem = current ? current.challenge.answerProblem : null;
+    const hidesPartNames = Boolean(partQuiz || answerProblem);
+    const lessonShowsPartNames = Boolean(current && current.lesson.showPartNames && !hidesPartNames);
     const [partNames, setPartNames] = useState({ visible: lessonShowsPartNames, timed: false });
     useEffect(() => {
         setPartNames({ visible: lessonShowsPartNames, timed: false });
@@ -555,11 +558,12 @@ const LessonMode = ({
                 onEnd={handleEnd}
                 onCloseFullText={handleCloseFullText}
                 onChooseRole={handleChooseRole}
-                onHint={handleHint}
+                // 答えを書く問題のうち、ヒントの無いもの（表・回数）では、押せないボタンを出さない
+                onHint={answerProblem && !(hint && hint.count > 0) ? null : handleHint}
                 onOpenFullText={handleOpenFullText}
                 onQuit={handleQuit}
-                onTogglePartNames={partQuiz ? null : handleTogglePartNames}
-                partNamesVisible={partNames.visible && !partQuiz}
+                onTogglePartNames={hidesPartNames ? null : handleTogglePartNames}
+                partNamesVisible={partNames.visible && !hidesPartNames}
                 overQuiz={Boolean(partQuiz)}
                 role={role}
                 toastVisible={toastVisible}
@@ -569,7 +573,7 @@ const LessonMode = ({
             {/* 手が止まったときの「ヒントを見てみよう」（これも document.body への portal） */}
             <LessonHintNudge visible={hintNudge} />
             {/* 画面の部分の名前の札（これも document.body への portal） */}
-            {partNames.visible && !partQuiz && (
+            {partNames.visible && !hidesPartNames && (
                 <LessonPartNames onClose={handleClosePartNames} timed={partNames.timed} />
             )}
             {/* 「どこでしょう？」のクイズ（これも document.body への portal。クイズのあいだ画面のクリックを受ける） */}

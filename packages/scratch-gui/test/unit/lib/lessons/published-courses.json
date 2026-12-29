@@ -319,5 +319,30 @@
         "koshien-ruby-l11": [
             "koshien-ruby-l11-final"
         ]
+    },
+    "trace-table": {
+        "trace-table-l1": [
+            "trace-table-l1-table",
+            "trace-table-l1-count"
+        ],
+        "trace-table-l2": [
+            "trace-table-l2-table",
+            "trace-table-l2-count"
+        ],
+        "trace-table-l3": [
+            "trace-table-l3-table",
+            "trace-table-l3-count"
+        ]
+    },
+    "array-index": {
+        "array-index-l1": [
+            "array-index-l1-table"
+        ],
+        "array-index-l2": [
+            "array-index-l2-table"
+        ],
+        "array-index-l3": [
+            "array-index-l3-table"
+        ]
     }
 }
