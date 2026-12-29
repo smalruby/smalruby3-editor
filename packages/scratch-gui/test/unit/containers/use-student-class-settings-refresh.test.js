@@ -243,6 +243,31 @@ describe('useStudentClassSettingsRefresh when the page is shown again (#5557)', 
         expect(mockVerifySession).toHaveBeenCalledTimes(4);
     });
 
+    // The network changing under a request makes it fail after the page was told it is online.
+    test('should ask again at once when the network came back while a request that fails was on its way', async () => {
+        await mount();
+        let reject;
+        mockVerifySession.mockReturnValueOnce(
+            new Promise((_resolve, r) => {
+                reject = r;
+            }),
+        );
+        await comeBackAt(MONDAY + WEEK);
+        await act(async () => {
+            window.dispatchEvent(new Event('online'));
+            for (let i = 0; i < 6; i++) await Promise.resolve();
+        });
+        // One request at a time.
+        expect(mockVerifySession).toHaveBeenCalledTimes(2);
+        await act(async () => {
+            reject(Object.assign(new Error('network changed'), { isNetworkError: true }));
+            for (let i = 0; i < 6; i++) await Promise.resolve();
+        });
+        expect(mockVerifySession).toHaveBeenCalledTimes(3);
+        await comeBackAt(MONDAY + WEEK + HOUR);
+        expect(mockVerifySession).toHaveBeenCalledTimes(3);
+    });
+
     test('should hide both, and ask no more that day, when the seat is gone', async () => {
         await mount();
         dispatch.mockClear();

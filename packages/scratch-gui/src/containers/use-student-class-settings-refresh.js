@@ -120,17 +120,34 @@ const useStudentClassSettingsRefresh = ({ role, sessionToken, lastSubmittedAt, d
     useEffect(() => {
         if (role !== 'student' || !sessionToken) return () => {};
         let active = true;
+        let pending = false;
+        // Shown again or back online while a request is on its way: if it fails, nothing else would send it again.
+        let calledWhilePending = false;
         const isCurrent = () => active && isSavedSession(sessionToken);
         const handleReturn = () => {
             if (document.visibilityState === 'hidden') return;
+            if (pending) {
+                calledWhilePending = true;
+                return;
+            }
             const today = lessonDayKey(Date.now());
             const previousDay = checkedDay.current;
             if (previousDay === today || !isSavedSession(sessionToken)) return;
             checkedDay.current = today;
-            check(sessionToken, isCurrent).applied.catch(() => {
-                // Not reached: the day is still to be checked, on the next return or when the network is back.
-                if (active) checkedDay.current = previousDay;
-            });
+            pending = true;
+            calledWhilePending = false;
+            check(sessionToken, isCurrent).applied.then(
+                () => {
+                    pending = false;
+                },
+                () => {
+                    pending = false;
+                    if (!active) return;
+                    // Not reached: the day is still to be checked, on the next return or when the network is back.
+                    checkedDay.current = previousDay;
+                    if (calledWhilePending) handleReturn();
+                },
+            );
         };
         document.addEventListener('visibilitychange', handleReturn);
         // A device that just woke up shows the page before its network is back.
