@@ -1120,3 +1120,11 @@ describe('the readiness check of the chat course (#2299)', () => {
         expect(answers['blocks-l1-ask-answer']).toEqual({ correct: false, answeredAt: AT });
     });
 });
+
+test('the course of the last challenge is remembered after the lesson is closed', () => {
+    const opened = reducer(undefined, openChallenge('trace-table-l1-table'));
+    expect(opened.lastCourseId).toBe('trace-table');
+    const closed = reducer(opened, closeLesson());
+    expect(closed.courseId).toBeNull();
+    expect(closed.lastCourseId).toBe('trace-table');
+});
