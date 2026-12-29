@@ -17,7 +17,7 @@
  * 札［確定］が切れずに見えるか・「…」で縮めた課題名の全部をタップで読めるかも見る。
  * レッスンの課題（「○○ のレッスンの点」の行がある・#5609）は、短い課題名（lesson）と長い課題名（lesson-49字）、必須の点を使わない
  * 理由の文が出る形（lesson-必須だけ・lesson-必須だけ-49字・lesson-必須なし）で、低い画面
- * （932×430・844×390・812×375・740×360）の読む前・処理中・読んだあと・AI の採点中と結果（要確認あり。帯が消えない）・確定のあと・失敗を見る。
+ * （932×430・844×390・812×375・740×360）の読む前・点の保存の失敗・処理中・読んだあと・AI の採点中と結果（要確認あり。帯が消えない）・確定のあと・失敗を見る。
  * 高さ 500px 以下で帯が出ているあいだだけ点の説明の文と理由の文が消え、点の欄は残ることと、見出しの課題名と前後の文の高さがそろうことも見る。
  * 667×320 では、帯が無くてもこの行のぶん 2 行目が切れる（#5607）ので、判定せずに、切れている高さだけを INFO で出す。
  * PASS / FAIL を出す。1 つでも外れたら exit 1。［① 読み込む］は、いちばん低い画面で押して採点を始める。
@@ -301,6 +301,10 @@ const judgeLessonScoring = async (page, name, height, hasReason) => {
             band: shown(get('classroom-eval-progress')) || shown(get('classroom-eval-result')),
             hint: shown(get('classroom-lesson-scoring-each')),
             reason: shown(get('classroom-lesson-scoring-required-unused')),
+            // 枠の中身は送り方で見え方が変わるので、枠そのものの下の端で比べる。
+            overlap:
+                get('classroom-eval-counts').parentElement.getBoundingClientRect().bottom -
+                get('classroom-eval-steps').getBoundingClientRect().top,
             inputs: ['total', 'required'].every((id) => shown(get(`classroom-lesson-scoring-${id}`))),
             tops,
         };
@@ -311,6 +315,7 @@ const judgeLessonScoring = async (page, name, height, hasReason) => {
         m.reason === (wanted && hasReason),
         `${name}: 必須の点を使わない理由の文が${wanted && hasReason ? '見える' : '出ていない'}`,
     );
+    record(m.overlap < 0.5, `${name}: 右の枠が手順の行に重ならない`, `重なり ${m.overlap.toFixed(1)}px`);
     record(m.inputs, `${name}: 満点・必須の点の欄が見える`);
     const gap = Math.max(...m.tops) - Math.min(...m.tops);
     record(m.tops.length > 1 && gap < 0.5, `${name}: 見出しの課題名と前後の文の高さがそろう`, `ずれ ${gap.toFixed(1)}px`);
@@ -454,6 +459,18 @@ const run = async (browser, locale, nameKey) => {
         }
     };
     await each('before-load');
+    if (isLesson) {
+        // 点の保存に失敗すると、帯は無くてエラーの文だけが出る。
+        const pattern = '**/classrooms/c1/assignment/lesson-scoring';
+        const fail = (route) => route.fulfill({ status: 500, json: { error: 'stub' } });
+        await page.route(pattern, fail);
+        await page.locator(tid('classroom-lesson-scoring-total')).fill('80');
+        await page.locator(tid('classroom-lesson-scoring-total')).press('Tab');
+        await page.waitForSelector(tid('classroom-error'));
+        await page.locator(tid('classroom-eval-progress')).waitFor({ state: 'detached' });
+        await each('save-error');
+        await page.unroute(pattern, fail);
+    }
     // いまの大きさは、見る大きさの最後（いちばん低い）。ここで採点を始められるか（報告の症状）。
     let started = true;
     try {
