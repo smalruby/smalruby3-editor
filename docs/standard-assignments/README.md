@@ -213,18 +213,57 @@
 
 ### index.json
 
-| 項目            | 内容                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `schemaVersion` | `2`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| `license`       | `CC0-1.0`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `units`         | 単元の並び（学校の種類 `es` → `jhs` → `hs`、その中は `order` の順）。各単元は `name`・`version`・`title`・`schoolType`・`grade`・`subject`・`curriculum`・`order`・`hours`・`files` と、時間の並び `times`（`id`・`name`・`number`・`title`・`hours`・`files`・`contentVersion`）。`contentVersion` は、その時間の中身（版を除いた `assignment.json` と資料）が最後に変わった単元の版で、公開スクリプトが前の版と比べて書く（クラス管理は、これが課題に残した版より新しいときだけ「新しい版」を知らせる）。値は `unit.json`・`assignment.json` と同じ |
-| `upcoming`      | まだ資料の無い「準備中」の単元（`title`・`schoolType`・`grade`・`subject`・`curriculum`・`order`）。URL は作らない（`name` を持たない）。学校の種類のページが 1 行で出す。高校の情報I の単元は、資料ができるまでここに書く（2 単元の原本は `assignments/src/hs-info1/` にあり、コースのレッスンができたら公開する）                                                                                                                                                                                                                                   |
-| `moved`         | 名前を変えたときの案内（`kind` = `unit` / `time`、`from` = 古い単元の名前・時間の id、`to` = 新しい名前・id）。古い名前は、ほかのものに使わない                                                                                                                                                                                                                                                                                                                                                                                                       |
+| 項目            | 内容                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `schemaVersion` | `2`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `license`       | `CC0-1.0`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `units`         | 単元の並び（学校の種類 `es` → `jhs` → `hs`、その中は `order` の順）。各単元は `name`・`version`・`title`・`schoolType`・`grade`・`subject`・`curriculum`・`order`・`hours`・`files` と、時間の並び `times`（`id`・`name`・`number`・`title`・`hours`・`files`・`contentVersion`）。`contentVersion` は、その時間の中身（版を除いた `assignment.json` と資料）が最後に変わった単元の版で、公開スクリプトが前の版と比べて書く（クラス管理は、これが課題に残した版より新しいときだけ「新しい版」を知らせる）。値は `unit.json`・`assignment.json` と同じ。年度の `schoolYear` と `replaces` は目録にだけ書く（下の「年度版」） |
+| `upcoming`      | まだ資料の無い「準備中」の単元（`title`・`schoolType`・`grade`・`subject`・`curriculum`・`order`）。URL は作らない（`name` を持たない）。学校の種類のページが 1 行で出す。高校の情報I の単元は、資料ができるまでここに書く（2 単元の原本は `assignments/src/hs-info1/` にあり、コースのレッスンができたら公開する）                                                                                                                                                                                                                                                                                                         |
+| `moved`         | 名前を変えたときの案内（`kind` = `unit` / `time`、`from` = 古い単元の名前・時間の id、`to` = 新しい名前・id）。古い名前は、ほかのものに使わない                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 
 URL の引き方: 時間の id から、`units[].times[]` を探して単元の `name`・`version` と時間の `name` を得る。資料の URL は
 `/assignments/<単元>/<時間>/<file>`（最新）か `/assignments/<単元>/v<版>/<時間>/<file>`（版を固定）。`file` は
 `student/worksheet.pdf` のように聞き手のフォルダから書いてある。単元の資料は `/assignments/<単元>/<file>`。
 id が見つからないときは `moved` をたどる。
+
+### 年度版（`schoolYear`・`replaces`）
+
+**今後の標準課題には、必ず年度を付ける。** 学習指導要領が変わったときも、授業で使って良くなったときも、いまの単元を書きかえずに
+新しい年度版を足す。前の年度版の URL・資料・id は変えない。年度の無い単元は、公開スクリプトと CI のテストが止める。
+
+目録（`index.json`）の単元に書く項目:
+
+| 項目         | 書く単元             | 内容                                                                                                                                    |
+| ------------ | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `schoolYear` | 全部                 | 年度（整数。例 `2026`）                                                                                                                 |
+| `replaces`   | 新しい年度版の側だけ | `{"unit": "chat", "from": "2027-04-01"}`。`from` の 0 時（日本時間）から、`unit` の代わりに前に出る。置きかえられる単元の側には書かない |
+
+- どちらも公開スクリプトの `UNIT` に書く（`publish_unit.py` が目録に写すので、置き直しても消えない）。`unit.json`・`assignment.json` には
+  書かない（公開した `v<版>/` を変えないため）。知らない読み手は無視できる追加の項目なので、`schemaVersion` は上げていない。
+- **`moved` は使わない。** `moved` は名前の付けかえで、作った課題の行き先まで変わる（途中のクラスの時間が新しい年度版に変わる）。
+  単元 `chat` を `moved` に書くと、`chat-` で始まる `chat-2027` の時間の id まで巻きこむ。
+- 新しい年度版の名前は `<題材>-<年度>`（例 `chat-2027`）。`order` は置きかえる単元と同じにする（目録では古い年度から並ぶ）。
+  題はほかの単元と必ず変える（クラスのトピックの名前になる。はじめの 50 文字で見分けられるようにする）。
+  `chat` があるのに `chat-2027` へ `replaces` を書き忘れると、その日が来ても前後が入れ替わらないので、CI のテストが止める。
+
+並べ方の決まりは `packages/scratch-gui/src/lib/standard-assignment-editions.js` の純粋関数にまとめ、クラス管理の画面と静的なページ
+（`assignments/src/pages/build.mjs`）が同じものを使う。静的なページはこの中身をページに入れて使うので、このファイルは何も import しない。
+
+| 関数                                              | 決めること                                                                                                                                                                               |
+| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `arrangeUnits(index, date)`                       | 前に出す単元（`front`）と「前の年度版」（`previous`。新しい年度から）に分ける。日が来る前の新しい年度版は、置きかえる単元のすぐ下に並ぶ。学校の種類で絞るときは、分けたあとの 2 つを絞る |
+| `currentUnitName(index, name, date)`              | いま前に出ている、いちばん新しい年度版の名前                                                                                                                                             |
+| `editionLinks(index, name, date)`                 | 先生用の単元のページの案内の行き先。`older`（1 つ前の年度版）はいつも、`newer`（いちばん新しい年度版）はその日が来てから                                                                 |
+| `unitAlias(unit)`・`resolveUnitName(index, name)` | 年度を付けた別名（`chat` → `chat-2026`）と、別名から本当の名前                                                                                                                           |
+| `catalogProblems(index)`                          | 目録の誤り。CI のテストが、1 つでもあれば止める                                                                                                                                          |
+
+- `filterUnitsBySchool`・`findStandardTime` は年度によらず、いつも全部の単元を引く（前の年度版で作った課題の「第 N 時」などを出し続けるため）。
+  並べ方を変えるのは、単元を画面に並べる所だけにする。
+- 日付は端末の時計で見て、日本時間で比べる（端末の時間帯によらない）。
+
+**日付だけを進めて見る**: URL に `?assignments_date=2027-04-01` を付けると、日本時間のその日の並べ方になる（その画面のあいだだけ。
+端末に覚えない）。エディタの画面と静的なページの両方で同じ名前・同じ読み方にする（エディタは `parseUrlParams().assignmentsDate`、
+静的なページは `assignmentsDate(location.search)`）。形が違う・本当に無い日は無視して、きょうの日付で見る。
 
 ### unit.json
 
@@ -385,25 +424,26 @@ node assignments/src/unit-page.mjs assignments
 
 1. 原本（`assignments/src/<単元>/`）を直し、PDF を作り直す（手順は `assignments/src/README.md`）。原本には、CC0 にできない素材と、公開しない資料（期末試験・見本の作品・教科書）への参照を書かない。
 2. 単元の公開スクリプトで、新しい版を置く（`assignments/<単元>/v<新しい版>/` を作り、`assignments/<単元>/` をその版と同じ中身にし、`index.json` のその単元の項目を書きかえる。置き方は `assignments/src/publish_unit.py`）。
-3. 新しい単元・時間は、公開スクリプトの `UNIT`・`TIMES` に足す。新しい単元は、先に `assignments/src/pages/course-of-study.json` にも足す（無いとページを作れない）。先生向けのページ（入口・学校の種類・`<単元>/teacher/`）と、生徒向けの単元の入口（`<単元>/index.html`）は、公開スクリプトが目録から作り直す（手で直すときは `node assignments/src/pages/build.mjs` と `node assignments/src/unit-page.mjs assignments`）。準備中の単元は `index.json` の `upcoming` に足し、ページを作り直す。
-4. `packages/scratch-gui/test/unit/standard-assignments.test.js` を流す（使えない名前・id の一意・`moved`・名前を変えた時間の古い版が新しい名前の置き場にあるか・最新と版の中身が同じか・目録と JSON がそろっているか・2 時間以上の課題の `schedule`・先生向けのページが目録とずれていないか・単元のページから全部の資料と生徒の入口にリンクしているか・単元の案内（`notes`）が単元のページと学校の種類のページにだけ出るか・学習指導要領とのつながり（`course-of-study.json`）が全部の単元にあり、ページに出るか・単元のレッスン（`lessons`）が公開したコースを指し、3 つのページにリンクがあるか・学校の種類のページと入口のレッスン（`courses`）が公開したコースでエディタの名前・学年とそろい、学年に合うページに出るか・レッスンの教材が単元の URL を指すか・生徒の入口が目録から作ったものか・生徒用の資料だけにリンクしているか・`#<時間>` で今日が出るか・題名と説明に検索の語があるか・先生用の単元のページの JSON-LD）。
+3. 新しい単元・時間は、公開スクリプトの `UNIT`・`TIMES` に足す。単元には年度（`schoolYear`）を必ず書き、前の年度版があれば `replaces` も書く（上の「年度版」）。新しい単元は、先に `assignments/src/pages/course-of-study.json` にも足す（無いとページを作れない）。先生向けのページ（入口・学校の種類・`<単元>/teacher/`）と、生徒向けの単元の入口（`<単元>/index.html`）は、公開スクリプトが目録から作り直す（手で直すときは `node assignments/src/pages/build.mjs` と `node assignments/src/unit-page.mjs assignments`）。準備中の単元は `index.json` の `upcoming` に足し、ページを作り直す。
+4. `packages/scratch-gui/test/unit/standard-assignments.test.js` を流す（年度と年度版の誤り（`catalogProblems`）・公開スクリプトの `UNIT` が目録と同じか・使えない名前・id の一意・`moved`・名前を変えた時間の古い版が新しい名前の置き場にあるか・最新と版の中身が同じか・目録と JSON がそろっているか・2 時間以上の課題の `schedule`・先生向けのページが目録とずれていないか・単元のページから全部の資料と生徒の入口にリンクしているか・単元の案内（`notes`）が単元のページと学校の種類のページにだけ出るか・学習指導要領とのつながり（`course-of-study.json`）が全部の単元にあり、ページに出るか・単元のレッスン（`lessons`）が公開したコースを指し、3 つのページにリンクがあるか・学校の種類のページと入口のレッスン（`courses`）が公開したコースでエディタの名前・学年とそろい、学年に合うページに出るか・レッスンの教材が単元の URL を指すか・生徒の入口が目録から作ったものか・生徒用の資料だけにリンクしているか・`#<時間>` で今日が出るか・題名と説明に検索の語があるか・先生用の単元のページの JSON-LD）。
 
 ## 主要ファイル
 
-| ファイル                                                      | 役割                                                                                                               |
-| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `assignments/`                                                | 標準課題の成果物                                                                                                   |
-| `assignments/index.json`                                      | 目録                                                                                                               |
-| `assignments/src/`                                            | 原本と PDF を作るスクリプト（公開しない）                                                                          |
-| `assignments/src/publish_unit.py`                             | 単元の公開スクリプトが共有する置き方                                                                               |
-| `assignments/src/pages/build.mjs`                             | 先生向けのページを目録から作る                                                                                     |
-| `assignments/src/pages/site.json`                             | 学校の種類の説明・できること・スモウルビーについて・単元の案内・単元のレッスン・学校の種類のページと入口のレッスン |
-| `assignments/src/search.mjs`                                  | 題名・説明・構造化データ（検索の語）                                                                               |
-| `assignments/src/pages/others.json`                           | ほかの教材との比べの表                                                                                             |
-| `assignments/src/pages/course-of-study.json`                  | 学習指導要領とのつながり（単元のページのタブ・単元のカードの項目の名前）                                           |
-| `assignments/src/pages/qrcode.mjs`                            | 生徒に配る URL の QR コード（SVG）                                                                                 |
-| `assignments/src/unit-page.mjs`                               | 生徒向けの単元の入口を目録から作る                                                                                 |
-| `assignments/<単元>/index.html`                               | 生徒向けの単元の入口（作ったもの）                                                                                 |
-| `packages/scratch-gui/webpack.config.js`                      | `assignments/` のコピー                                                                                            |
-| `packages/scratch-gui/src/lib/lessons/courses.js`             | レッスンの「関連する教材」（単元の URL）                                                                           |
-| `packages/scratch-gui/test/unit/standard-assignments.test.js` | 決まりごとのテスト                                                                                                 |
+| ファイル                                                       | 役割                                                                                                               |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `assignments/`                                                 | 標準課題の成果物                                                                                                   |
+| `assignments/index.json`                                       | 目録                                                                                                               |
+| `assignments/src/`                                             | 原本と PDF を作るスクリプト（公開しない）                                                                          |
+| `assignments/src/publish_unit.py`                              | 単元の公開スクリプトが共有する置き方                                                                               |
+| `assignments/src/pages/build.mjs`                              | 先生向けのページを目録から作る                                                                                     |
+| `assignments/src/pages/site.json`                              | 学校の種類の説明・できること・スモウルビーについて・単元の案内・単元のレッスン・学校の種類のページと入口のレッスン |
+| `assignments/src/search.mjs`                                   | 題名・説明・構造化データ（検索の語）                                                                               |
+| `assignments/src/pages/others.json`                            | ほかの教材との比べの表                                                                                             |
+| `assignments/src/pages/course-of-study.json`                   | 学習指導要領とのつながり（単元のページのタブ・単元のカードの項目の名前）                                           |
+| `assignments/src/pages/qrcode.mjs`                             | 生徒に配る URL の QR コード（SVG）                                                                                 |
+| `assignments/src/unit-page.mjs`                                | 生徒向けの単元の入口を目録から作る                                                                                 |
+| `assignments/<単元>/index.html`                                | 生徒向けの単元の入口（作ったもの）                                                                                 |
+| `packages/scratch-gui/webpack.config.js`                       | `assignments/` のコピー                                                                                            |
+| `packages/scratch-gui/src/lib/lessons/courses.js`              | レッスンの「関連する教材」（単元の URL）                                                                           |
+| `packages/scratch-gui/src/lib/standard-assignment-editions.js` | 年度版の並べ方・別名・目録の誤り（画面とページで共有）                                                             |
+| `packages/scratch-gui/test/unit/standard-assignments.test.js`  | 決まりごとのテスト                                                                                                 |

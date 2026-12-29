@@ -27,6 +27,7 @@ node assignments/src/check-public.mjs
 |---|---|---|---|
 | [`d3-keisoku-seigyo-10h/`](d3-keisoku-seigyo-10h/) | `sensor-control`（中学校 技術 D(3) 計測・制御） | `worksheet.html`・`rubric.html` | [`WORKFLOW.md`](d3-keisoku-seigyo-10h/WORKFLOW.md) |
 | [`d2-bidirectional-content-8h/`](d2-bidirectional-content-8h/) | `chat`（中学校 技術 D(2) 双方向性のあるコンテンツ） | `worksheet.html`・`rubric.html` | [`WORKFLOW.md`](d2-bidirectional-content-8h/WORKFLOW.md) |
+| [`d2-bidirectional-content-10h-2027/`](d2-bidirectional-content-10h-2027/) | `chat-2027`（同じ単元の 2027年度版・10 時間。まだ公開していない） | `worksheet.html`・`rubric.html` | まだ無い |
 | [`hs-koshien-2h/`](hs-koshien-2h/) | `koshien`（高校 2 時間の特別授業 スモウルビー甲子園にちょうせん） | `worksheet.html`（練習マップは練習ゲームの `mock-maps.js` を読んで描く） | [`WORKFLOW.md`](hs-koshien-2h/WORKFLOW.md) |
 | [`first-step/`](first-step/) | `kyou-kara-programmer` の `first-step`（小学校 はじめの一歩） | `map.html`（スモウルビーの地図）・`script.html`（最初の 5 分の台本） | このファイル |
 | [`es-lesson-plan/`](es-lesson-plan/) | 小学生向けのコースの標準課題（指導案。まだ公開していない） | `template.html`（雛形）・`math5-polygon.html`（見本: 算数 5 年「正多角形と円」）・`music3-rhythm.html`（音楽 3 年「リズムをつくろう」）・`social4-region.html`（社会 4 年「都道府県の様子」）・`science6-microbit.html`（理科 6 年「電気の利用」）・`class5-catch-game.html`（学級活動・総合 5 年「キャッチゲームをつくろう」）・`lesson-plan.css` | 下の「小学生向けの指導案」 |
@@ -216,7 +217,7 @@ python3 assignments/src/first-step/publish.py assignments 1.0.1
 
 - `assignments/<単元>/v<版>/` に PDF と `unit.json`・`<時間>/assignment.json` を置き、`assignments/<単元>/`（最新）を同じ中身にします。
   `assignments/index.json` の、その単元の項目も書きかえます（ほかの単元・`upcoming`・`moved` はそのまま）。
-  既にある版のディレクトリは上書きしません。単元と時間の説明（タイトル・めあて・レッスン・学習指導要領）は公開のスクリプトの `UNIT`・`TIMES` に書いてあります。
+  既にある版のディレクトリは上書きしません。`UNIT` には年度（`schoolYear`）を必ず書きます（無いと止まります。新しい年度版の足し方は `docs/standard-assignments/README.md` の「年度版」）。単元と時間の説明（タイトル・めあて・レッスン・学習指導要領）は公開のスクリプトの `UNIT`・`TIMES` に書いてあります。
 - 置き方は 4 つのスクリプトが [`publish_unit.py`](publish_unit.py) を共有しています。使えない名前（`v` で始まり数字が続く名前・`student`・`teacher`・`index`・`src`・`es`・`jhs`・`hs`）を渡すと止まります。
 - `--replace-unreleased`: その版がまだ develop に無い（PR がマージされていない）ときだけ置き直します。
 - 置いたら `packages/scratch-gui/test/unit/standard-assignments.test.js` を流します。
