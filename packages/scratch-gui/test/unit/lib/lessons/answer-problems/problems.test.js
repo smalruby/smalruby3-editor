@@ -94,17 +94,27 @@ test('a wrong set of choices of array-index-l1-blank shows the goal in the VM, a
     expect(traceProgram(wrong).error).toMatchObject({ kind: 'runtime', line: 4 });
 });
 
-// 1024×600 で動かしたあと、プログラムが長いこの 2 つでは、3 行以上の吹き出しがプログラムの行か右のボタンにかかる
+/** 吹き出しの行の数。1 行は、全角 20 字（半角 40 字）。 */
+const balloonLines = (hint) => Math.ceil(hint.replace(/[^ -~]/g, '..').length / 40);
+
+// 1024×600 で動かしたあと、プログラムが長いこの 3 つでは、3 行以上の吹き出しがプログラムの行か右のボタンにかかる
 test.each([
     ['trace-table-l2-edit', '(03)〜(06) 行目'],
     ['array-index-l2-edit', '(03) 行目'],
+    ['trace-table-l3-edit', '水を抜く行'],
 ])('the first hint of %s tells the place to change, in two lines of the balloon', (id, place) => {
     const { hints } = ALL.find(([name]) => name === id)[2];
     expect(hints[0]).toContain(place);
-    // 吹き出しの 1 行は、全角 20 字（半角 40 字）
     const lines = hints[0].match(/[^。]+。/g);
     expect(lines).toHaveLength(2);
-    lines.forEach((line) => expect(line.replace(/[^ -~]/g, '..').length).toBeLessThanOrEqual(40));
+    lines.forEach((line) => expect(balloonLines(line)).toBe(1));
+});
+
+// 書き足した (09) のすぐ下から吹き出しを置くので、1 行に収める
+test('the later hints of trace-table-l3-edit are one line, and only the last one tells the line to write', () => {
+    const { hints } = ALL.find(([name]) => name === 'trace-table-l3-edit')[2];
+    expect(hints.map(balloonLines)).toEqual([2, 1, 1]);
+    expect(hints.map((hint) => hint.includes('kaisu = kaisu + 1'))).toEqual([false, false, true]);
 });
 
 describe('the tables', () => {

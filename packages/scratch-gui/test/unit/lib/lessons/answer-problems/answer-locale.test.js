@@ -26,6 +26,23 @@ test('ja-Hira has no kanji and en has no Japanese', () => {
     );
 });
 
+// 1024×600 では、ボタンの右の 1 行に収める。次の行に落ちると、ヒントの吹き出しが上がって、書きかえる行を隠す
+test('the place to follow line by line is not longer in ja-Hira than in ja', () => {
+    ['position', 'finished']
+        .map((name) => `gui.lessons.answer.${name}`)
+        .forEach((id) => expect(jaHira[id].length).toBeLessThanOrEqual(ja[id].length));
+});
+
+// 「(03) が「次に動く」になる回数を数えましょう」のように、画面の言葉を「」で指す。いまの場所の文を変えたら、いっしょに直す
+// （英語の文は、画面の言葉を引いていない）
+test.each([
+    ['ja', ja, '次に動く'],
+    ['ja-Hira', jaHira, 'つぎは {line}'],
+])('the advice to count in %s quotes the words of the place to follow', (_, messages, words) => {
+    expect(messages['gui.lessons.answer.position']).toContain(words);
+    expect(messages['gui.lessons.answer.followCount']).toContain(`「${words}」`);
+});
+
 describe('the names of the challenges', () => {
     const ids = [TRACE_TABLE, ARRAY_INDEX].flatMap((course) =>
         course.lessons.flatMap((lesson) => lesson.steps.map((step) => step.id)),
