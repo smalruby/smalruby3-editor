@@ -4,7 +4,7 @@
 
 - **部品**: `monitor.js`・`monitor-inbox.js`・`human-action.js`・`blocked-panel.js`（`tools/autopilot/src/`）
 - **見た目の決まり**: [`design-system.md`](../design-system.md)の「『作業机』は人間がすることで分ける」
-- **ほかの所に書いてあること**（まだ移していない）: [質問に答える](../README.md#モニターで答える質問選択肢推奨)・[頼まれたことをする](../README.md#モニターで頼まれる-手伝ってほしい人間のサポート--セッションで一緒に)・[「AI に任せる」と「AI に直してもらう」](../README.md#モニターのai-に任せる人間待ちを-autopilot-に渡す)
+- **つづきの画面**: [質問に答える](desk-questions.md)・[頼まれたことをする](desk-assist.md)・[AI に任せる・AI に直してもらう](desk-delegate.md)・[リリース確認の確認ページとダイアログ](release-page.md)・[止まっている worker](blocked.md)
 
 ## 出るもの
 
@@ -118,10 +118,10 @@ Release Check・決定待ちの件数 = `epicGroups` の `pendingDecisions`）�
 
 （虹色の輪のボタン）
 
-人間待ちの行では「⋯」のメニューから `POST /delegate`（[モニターの「AI に任せる」](../README.md#モニターのai-に任せる人間待ちを-autopilot-に渡す)）。
+人間待ちの行では「⋯」のメニューから `POST /delegate`（[モニターの「AI に任せる」](desk-delegate.md)）。
 Review / DoD で押すと差し戻し（address-review）に進むので、そのときの文言は **「AI に直してもらう」**。
 こちらは押すとダイアログを開き、bot の指摘を見ながら直してほしいことを書いて送る（[「AI に直してもらう」で
-指摘を見て指示を書く](../README.md#ai-に直してもらうで指摘を見て指示を書くreview--dod)）。
+指摘を見て指示を書く](desk-delegate.md#ai-に直してもらうで指摘を見て指示を書くreview--dod)）。
 `humanWait[].delegate.ok=false` の行にはボタンを出さない（理由は行の title）。失敗はトーストに出す。
 質問では **「AI に任せる（推奨 X で進める）」** で、全部の問いに AI の推奨があるときだけ出し、推奨の選択肢を
 `POST /answer`（`proceed:true`）で送る。ほかに「選んだ答えで進める」「メモだけ保存」（`proceed:false`）。

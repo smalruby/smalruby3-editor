@@ -482,174 +482,16 @@ worker では進めにくい Issue（headful の Playwright と人間のログ�
 
 ### モニターで答える（質問・選択肢・推奨）
 
-worker が人間に選んでほしいことがあるとき、`signal=hitl` の結果に `questions`（選択肢・一行の説明・AI の推奨）を書く
-（形は `autonomous-contract.md` §2.3）。
-
-daemon が覚えるもの（モニターの質問・確認ページの URL・人間の一時停止・操作の失敗など）は、checkout の `tmp/autopilot-state/`（git の外）に
-置く。コンテナの中だけにあるホームに置くと、コンテナを作り直したときに消え、質問は GitHub に残っているのにモニターで答えられなくなる。
-前の置き場（`~/.config/autopilot/`）の記録は、`tmp/autopilot-state/` がまだ無い起動のときに 1 回だけ写す。`settings.json` は
-開発者ごとの設定なので、いまも `~/.config/autopilot/` に置く。
-
-質問があるとき、daemon は:
-
-1. 質問を Issue にマーカー付きで書く（`<!-- autopilot-monitor-questions issue=N round=R -->`。同じ質問なら書き直さない。
-   新しい質問なら round を 1 つ進める）。worker の文字列は `sanitizeForSurface` を通す。
-2. 質問をローカルの置き場（`tmp/autopilot-state/monitor-answers.json`。`AUTOPILOT_STATE_DIR` で変更可）に置き、
-   `GET /board`・`GET /status` の `monitorQuestions` に載せる（`answered / total` と、答えた内容・時刻）。
-3. 人間がモニターで答える（`POST /answer`）:
-   - **メモだけ保存**（`proceed:false`）: 置き場に置くだけ。GitHub に書かない・🙋 も外さない。
-   - **答えて先へ進める**（`proceed:true`）: 質問ごとに答えを Issue に書き（`<!-- autopilot-monitor-answer issue=N round=R q=<id> -->`。
-     同じ答えは書き直さない）、Issue / PR の 🙋 を外し、すぐ 1 tick 回す。ゲートは `state-machine.md` の
-     「モニターの『答えて先へ進める』も 🙋 を外す合図」のとおり開く。
-4. 次にその Issue の worker を起こすとき、答え（質問 ID・選んだ選択肢・メモ）を worktree の
-   `tmp/autopilot-answers-<issue>.md` に書き、`AUTOPILOT_ANSWERS_FILE` と起動の指示で渡す。worker を起こすと
-   置き場からは消える（答えていない質問も、worker を起こし直した時点で古くなるので消す）。
-5. worker が二度と起きない Issue（閉じた・PR がマージされた）の項目は、ボードを読み直すとき（起動時の最初の読み直しを含む）に
-   Project の Status が終端（Close / Done）なら置き場と `monitorQuestions` から消す（`selectClosedAnswerIssues`）。
-   Project に無い Issue（アーカイブされた・`bin/autopilot-ask` で聞いたが Project に入れていない）は、tick の閉じたかの確かめ
-   （`checkClosedStates`）のまとめ読みに番号を足して確かめ、GitHub で閉じていれば消す（開いていれば残す）。
-
-**画面での見せ方**: 選択肢の `key` は答えのデータ（`POST /answer` の `key`）のための id で、**画面には出さない**。
-選択肢の頭には並び順の印（A・B・C…。26 個を超えたら番号）を出す。畳んだ行の「AI の推奨」と「AI に任せる（推奨 … で進める）」は、
-1 問なら「印＋選択肢の頭（長ければ `…`）」、2 問以上なら「Q1: B・Q2: A」と言う（推奨の無い問いは飛ばす）。
-worker の 1 文字の key（`a` / `b`）も、セッションの長い key（`quarter1` など）も同じに見える
-（`monitor-inbox.js` の `optionMark` / `recommendedSummary`）。
-
-判断と本文の組み立ては `phases.js`（`planMonitorQuestionsComment` / `planMonitorAnswer` / `planMonitorAnswerComments` /
-`renderMonitorAnswersForPrompt` ほか）、置き場と受け口と GitHub のつなぎは `monitor-answers.js`、書き込みは `project.js`
-（`applyCommentPlans`）。モニターでは「作業机」の「答えが要る」に出る（下の「Web モニタ」）。
-
-**worker 以外が質問を出す — `bin/autopilot-ask`**: セッションの AI や人間が「人間の判断が要る Issue」を作るときは、
-本文に案を書くだけにしない（モニターは決まった形の質問のコメントしか読まないので、「答える」に出ず、ゴーサインの行に
-なってしまう。押すと答えないまま 🙋 が外れて実装が始まる）。代わりに質問を JSON に書いて道具で出す:
-
-```bash
-bin/autopilot-ask <issue> tmp/questions-<issue>.json   # --repo owner/name / --port 8787（env AUTOPILOT_PORT）/ --replace
-```
-
-- 中身の形は worker の結果の `questions` と同じ（`autonomous-contract.md` §2.3 の「worker 以外が質問を出す」）。検証も同じ
-  （`contract.js` の `questionListErrors` → `phases.js` の `normalizeAskInput`）。加えて、質問ごとに相談の評価 `evaluation` が要る
-  （下の「相談の評価」）。無ければ、何も書かずに理由を出して止まる（終了コード 1）。
-- 質問のコメントは worker と同じ道（`monitor-answers.js` の `writeQuestionsComment`）で **Bot 名義**で書く。同じ中身は書かず、
-  新しい質問は round を続ける。Bot のトークンが取れなければ何も書かずに止まる（個人のトークンで書かない）。
-- 書いたあと、daemon の `POST /questions`（合言葉 `X-Autopilot-Token` が要る。`ask.js` が合言葉のファイルを読む）で置き場に載せる。
-  同じ round の同じ質問は置き直さない（モニターで書いた「メモだけ保存」を消さない）。worker が動いている Issue は受けない（409）。
-  答えたがまだ worker に渡していない質問も置き換えない（409 `answers not yet delivered`）。worker が答えを受け取ったあとに流し直す。
-  答えのあとに worker が来ない Issue（セッションが進めている In Progress・AI Status 空、人間の作業の Backlog、答えのあとに閉じた Issue）では
-  409 がずっと続くので、そう分かっているときだけ **`--replace`** を付けて流す（`POST /questions` の body に `replace: true`）。
-  答え済みの項目を新しい質問で置き換える（前の答えは Issue の答えのコメントに残る）。worker が動いている Issue は `--replace` でも受けない（409）。
-  daemon に届かないときはコメントだけ書いて終了コード 2 で終わる。daemon を起こしてからもう一度流せば、コメントは書き直さずに載る。
-- **答えの無い質問がある Issue には着手しない**（#4410）: Issue に手をつける段（triage・implement・decompose）を New Item / Sprint Backlog から
-  始める前に、daemon が
-  いちばん新しい round の質問に答えがあるかを確かめる（`daemon.js` の `checkPendingQuestions`・判断は `phases.js` の
-  `pendingMonitorQuestions` / `questionsHoldPlan`）。答え（モニターの答えのコメント・質問より後の人間のコメント・質問より後に 🙋 を外した記録）が
-  無ければ、worker を起こさず Status は変えずに 🙋 を付け、説明のコメント（`<!-- autopilot-questions-hold issue=N round=R -->`）を round ごとに
-  1 度だけ書く。質問を出したのに 🙋 が付かなかった Issue（道具で質問だけ出した・Project に入れた順が逆になった）でも、答えを待たずに進まない。
-  答えずに AI のおすすめで進めてよいときは、🙋 を外すだけで着手する。🙋 を外して開いた段（Blocked など）は、外したことが人間の合図なので確かめない。
-- 載った質問は、Status（Sprint Backlog・Backlog・Blocked など）・⏳ 待ちによらず「答える」になる（`humanAction`）。
-  ゴーサインにはしない。EPIC の子でも隠さない: 子は「答えが要る」の欄に出て、EPIC の行は段階によらずそれを指す
-  （Release Check の行は「確認ページを開く」のまま、一文に「子 #N に答え待ちの質問があります」を足す。任せる前の
-  「この EPIC を AI に任せる」には質問のある子を入れず、同じ一文で子を指す）。
-- 答えると、いまと同じく答えを記録して 🙋 を外す。Sprint Backlog の Issue は implement に進み、答えのファイル
-  （`tmp/autopilot-answers-<issue>.md`）を受け取る。
+[`screens/desk-questions.md`](screens/desk-questions.md) にある（質問の出し方・置き場・画面での見せ方・`bin/autopilot-ask`）。質問の JSON の形は
+[`autonomous-contract.md`](autonomous-contract.md) §2.3、質問ごとに要る評価は下の「相談の評価」。
 
 ### モニターで頼まれる（🤝 手伝ってほしい・人間のサポート / セッションで一緒に）
 
-worker が自分だけでは進められないもの（Google Cloud のコンソールの操作・ログイン・権限の付与、セッションの AI と
-一緒に調べる・人間のログインを借りて確かめる）は、ただ止まらずに**頼み**として返す（`signal=hitl` + `hitlKind:"assist"` + `assist`。
-形は `autonomous-contract.md` §2.3.1）。頼む前に、AI のおすすめで進められる部分は先に進め（`aheadDone`）、残りだけを頼む。
-
-- 状態は増やさない。Status は Blocked + 🙋（いまの人間待ちと同じ）。新しい AI Status も、GitHub Projects の選択肢を足す作業も要らない。
-- daemon は頼みを質問の置き場に 1 問の質問（ID `assist`）として載せ、Issue に質問と同じマーカーのコメント（「🤝 autopilot から手伝いの頼み」）で書く。
-- モニターの作業机の **「🤝 手伝ってほしい」**（「答えが要る」の上）に出る。1 行に、何を頼んでいるか・見積もり・誰向け（人間 / セッション）、
-  「先に進めたこと」を出し、1 件目だけ頼みの中身（してほしいこと・確かめ方・済んだら）を開く。
-  - **済んだ**（人間の手が要る・黄土の札）: 行の中で「これを行います」と確かめてから、済んだことを Issue に書き、🙋 を外す。
-    次の worker は `AUTOPILOT_ANSWERS_FILE` で「人間が頼みを済ませました」を受け取り、済んでいるかを確かめてから続きを進める。
-  - **セッションで一緒にやる**（セッションで一緒に・青緑の札）: GitHub に何も書かず、引き継ぎの文（Issue・頼み・ここまで・してほしいこと・
-    確かめ方・autopilot に戻す方法）を行の中に見せ、「コピーする」で写す。Claude のセッションに貼ると、セッションの AI が
-    `.claude/rules/human-wait.md` の「セッションで作業するとき」の形（In Progress・AI Status 空・🙋 を外す）で引き取り、
-    済んだら Sprint Backlog・🙋 なしに戻して autopilot に返す。
-  - **✨ AI のおすすめで進めて**（worker が `fallback` を書いたときだけ）: 頼みを取り下げ、代わりの案を答えとして渡して 🙋 を外す。
-  - **ホストに頼む**（`kind:"host"`・人間の作業の黄土の札「🖥 ホストに頼む」・#4239）: コンテナだけではやらないほうがよい作業を、
-    指示書（`notes/host-handoff/<名前>/INSTRUCTIONS.md`）でホストの Claude に頼む。Issue のコメントに指示書のパスと sha256 が出る。
-    「ホストに頼む」でホストの Claude に貼るプロンプト（sha256 を照らす・指示書の全文と行うコマンドを先に人間に見せる）を見せてコピーし、
-    ホストで `RESULT.md` ができたら「済んだ」を押す。それまでその Issue は止まる。手順の正は `.claude/rules/host-handoff.md` の「autopilot の worker から頼む」。
-- 判断は `contract.js`（`validateAssist`）・`phases.js`（`assistToQuestions` / `renderAssistComment` / `assistAnswerLines`）・
-  `monitor-inbox.js`（`inboxModel` の `assists`）・`monitor-assist.js`（札と引き継ぎの文）。見た目は `design-system.md` の「🤝 手伝ってほしい」。
+[`screens/desk-assist.md`](screens/desk-assist.md) にある。結果の形は [`autonomous-contract.md`](autonomous-contract.md) §2.3.1。
 
 ### モニターの「AI に任せる」（人間待ちを autopilot に渡す）
 
-モニターの「作業机」には、🙋 HITL の付いた Issue（人間待ち）が並ぶ（`GET /board` の `humanWait`）。
-各行の「AI に任せる」（`POST /delegate` body `{issue}`）は、人間が GitHub で 🙋 を外す・Status を動かすのと
-同じ意味の操作をする（`.claude/rules/human-wait.md` の表）。押せるかどうかは `humanWait[].delegate` に出る。
-
-| item | 「AI に任せる」ですること | 次の段 |
-|---|---|---|
-| Sprint Backlog（Kind=Issue） | 🙋 を外す | implement |
-| まだ分解していない EPIC（Backlog・Kind=EPIC） | Status を Sprint Backlog にしてから 🙋 を外す。**🙋 が無くても受ける**（モニターで質問に答えると 🙋 は外れて Backlog に残るため）。🧭 が付いていると受けない（409 `tracker`。作業机は「Issue を開く」にする） | decompose |
-| 人間ゲート（Review / DoD / Blocked / Discussing / Awaiting Continuation / Decomposing / Triaging）・New Item | 🙋 を外す | 🙋 を外したときと同じ（address-review・triage・discuss など） |
-| 分解済みの EPIC（🧭・In Progress / EPIC Decomposed） | 受けない（409 `tracker`）。子が全部済んだら人間が閉じる | — |
-| リリース確認の EPIC（🧭・In Progress / Release Check） | 🙋 を外す（ボタンは「確認の結果を書く」。下の節） | release-check |
-| Backlog の Issue（Kind=EPIC・Task 以外・Discussing でない・🙋 なし。triage が「いまは進めない」と置いたもの） | Status を Sprint Backlog にする（action `start`。🙋 が無くても受ける）。ボタンは「AI に始めてもらう」（下の「AI に始めてもらう」） | implement |
-| 人間がする作業（Backlog・Kind=Issue・🙋 付き） | ふだんは受けない（409 `human-work`）。人間が ⋯ の「AI に始めてもらう」で確かめたとき（body `{issue, confirmHumanWork: true}`）だけ、Status を Sprint Backlog にして 🙋 を外す（`start`） | implement |
-| タスク（Kind=Task。どの Status でも） | 受けない（409 `task`）。モニターの答え・🙋 を外す操作も断る。人間が GitHub で 🙋 を外すと、予定どおりに AI が行う | — |
-| 答え待ちの質問がある Issue | 受けない（409 `open-questions`）。「AI の推奨で進める」は `POST /answer` で推奨の選択肢を送る | — |
-| 外しても進める段が無い（例: セッションの作業の In Progress・AI Status 空）・Icebox / Close / Done | 受けない（409 `no-ai-phase` / `resting`） | — |
-
-🙋 を外す流れ（Project のフィールド → Issue / PR の 🙋 → `state.monitorReleases`）は「答えて先へ進める」と同じ
-（`monitor-answers.js` の `releaseHumanGate`）。通ったら pause 中でなければすぐ 1 tick 回す（pause 中は外して覚えるだけ）。
-判断は `phases.js` の `planDelegate` / `humanWaitRows`。`humanWait` には、🙋 の付いた Issue に加えて、
-🙋 の外れたまだ分解していない EPIC（Backlog・Kind=EPIC・Discussing でない）も入る（人間の番のため）。
-🙋 の無い Backlog の Issue は人間の番ではないので `humanWait` に入れない（作業机は items から拾う。下の節）。
-
-#### AI に始めてもらう（Backlog の Issue を Sprint Backlog へ）
-
-triage が「いまは進めない（Scope: Backlog）」と判断した Issue は、🙋 の無い Backlog に置かれる。人間が「始めてよい」と
-決めたら、モニターから Sprint Backlog へ動かして autopilot に渡せる（`planDelegate` の action `start`。Status を
-Sprint Backlog にしてから 🙋 を外す。動かした先はふつうの実装の流れ = 状態遷移表の #7）。
-
-- **作業机**: 🙋 の無い Backlog の Issue（EPIC・相談中・🧭・依存待ち・作業中のものを除く）を、たたんだ欄
-  「**AI に始めてもらえる（Backlog） · N**」（`data-testid="inbox-backlog-start"`）に出す。人間の番ではないので、
-  見出しの件数・内訳には入れない。行のボタンは「**AI に始めてもらう**」（押すと: Sprint Backlog へ動かす。AI が実装して
-  develop 宛て（EPIC の子なら topic 宛て）の PR を作る）。ほかの行と同じく「これを行います」で確かめてから送る
-  （`forYouModel` の `start`）。
-- **行の ⋯**（Issues の一覧・作業机）: Backlog の Issue（Kind=EPIC・Task 以外・Discussing でない・🧭 でない・作業中でない）には
-  「**✨ AI に始めてもらう（Sprint Backlog へ）**」を出す。🙋 の有無は問わない。
-- **人間の作業の見分け**: 🙋 の付いた Backlog の Issue（【人間の作業】など）は、これまでどおり「人間の作業」の欄に
-  「Issue を開く」で出す。⋯ の「AI に始めてもらう」を押すと、すぐには送らず、作業机のその行に「これを行います: 人間が行う作業
-  #N を AI に渡す…」と出して確かめ、「AI に渡す」を押したときだけ `confirmHumanWork: true` を付けて送る
-  （`data-testid="inbox-handover-confirm"`。ブラウザの confirm は使わない）。確かめの無い送信は daemon が 409 `human-work` で断る。
-
-断ったときは、daemon のログに `#N: delegate refused (<code>): <理由>` を 1 行残し、応答の `message` に
-何をすればよいかを日本語で返す（`phases.js` の `delegateRefusalMessage`）。モニターのトーストはこの文を出す
-（例:「🙋 が付いていないので任せられません（もう AI の番か、人間の番ではありません）。モニターを更新して、状態を確かめてください」）。
-
-#### 「AI に直してもらう」で指摘を見て指示を書く（Review / DoD）
-
-次の段が address-review になる行（Review / DoD など）のボタンは **「AI に直してもらう」** で、押してもすぐには
-🙋 を外さない。ダイアログを開いて、その PR の bot の指摘を見せ、直してほしいことを書いてもらう
-（GitHub で Request changes を書く手間をなくすため）。
-
-1. ダイアログを開くと `GET /delegate/findings?issue=N` で、PR の会話コメントを 1 回だけ読む（REST の
-   `issues/<pr>/comments`。押したときだけで、定期では取らない）。いちばん新しい round の指摘のまとめコメント
-   （`<!-- autopilot-review-findings round=N -->`）を、markdown を軽く整形して見せる（`monitor-inbox.js` の
-   `renderMiniMarkdown`。本文を先にエスケープする・外部のライブラリは読まない）。M1 / FYI1 を個別に選ぶ
-   ボタンは作らない。まだ対応されていない前の指示があれば、その件数も出す。
-2. 下のコメント欄に、GitHub にコメントを書くように指示を書く（例: 「FYI1 と FYI3 は直して。FYI2 はそのままで」）。
-   空のままでは送れない。
-3. 「送って AI に直してもらう」で `POST /delegate` body `{issue, instruction}`。daemon は、指示を目印付きの
-   コメント（先頭 `<!-- autopilot-monitor-instruction -->`、本文に「モニターから <login> の指示」）として Bot で
-   PR に残してから、ふつうの「AI に任せる」と同じく 🙋 を外す。押し直しで同じ指示を二重に書かない
-   （まだ対応していない指示に同じ文があれば書かない・`planMonitorInstructionPost`）。
-4. address-review は、まだ対応していない Request changes に加えて、まだ対応していない指示コメント
-   （`selectMonitorInstructions`）も指示として扱う。指示の中の ID は `planAddressReview` で読む。
-   対応した指示コメントの ID は、まとめコメントのマーカーの `handled-instructions=` に残す。
-
-指示を受けるのは次の段が address-review の行だけ（ほかは 409 `no-instruction-phase`）。開いている PR が
-無ければ 409 `no-pr`。判断は `phases.js` の `normalizeDelegateInstruction` / `renderMonitorInstructionComment` /
-`selectMonitorInstructions` / `reviewFindingsView`。
-
-![「AI に直してもらう」のダイアログ](screenshots/monitor-fix-instruction-light.png)
+[`screens/desk-delegate.md`](screens/desk-delegate.md) にある（Issue の状態ごとの動き・「AI に始めてもらう」・「AI に直してもらう」のダイアログ）。
 
 ### topic → develop の draft PR（daemon が作る）
 
@@ -878,26 +720,11 @@ daemon とのつなぎ・HTTP は `src/release-check-http.js`、段のプロン�
 
 #### 確認ページ（artifact）
 
-EPIC の最後の確認を 1 枚で済ませるページ（#2474）。決まり（`.claude/rules/topic-branches.md`）の「決定ページ」にあたる。
+[`screens/release-page.md`](screens/release-page.md) にある（ページの作り・載せるもの・送れない理由・前の回からの引き継ぎ・答えの読み取り・
+作業机の行とダイアログ）。
 
-- **作る**: release-check の「観点をまとめる」段で worker が作る。形は **テンプレート**
-  `tools/autopilot/templates/release-check/template.html` が正で、worker は `bin/release-page-render.js` が
-  トラッカーのコメントから作るデータ（`draftReleasePageData`。`RELEASE_PAGE_SCHEMA`）に、冒頭の一文（`lead`）だけを足す。
-  データの形を変えたら、スキーマ・下書きの関数・テンプレートの JS を対で直す（`test/release-page.test.js` が確かめる）。
-- **番号はリンクにする**（#4485）: 人間の確認に使うページ（確認ページ・決定ページ・モックアップ・現在地）の中の Issue / PR の番号は、
-  いつも GitHub へのリンクにする（人間が番号を調べ直さなくて済むように）。`#N` は `…/issues/N`、`PR #N` は `…/pull/N`、新しいタブで開く。
-  決まりの正は `tools/autopilot/src/issue-links.js`（`issueRefParts` / `linkifyIssueRefs`）。テンプレート（確認ページ・現在地）は
-  同じ決まりの `issueRefParts` を持ち、本文の番号を描くときにリンクにする（リンクの先はデータの `repoUrl`。無ければこのリポジトリ）。
-  テンプレートを使わずに書いた HTML は `tools/autopilot/bin/linkify-issue-refs <page.html>` を通す。コード（`code`・`pre`）・
-  すでにリンクの中・属性（色の `#fff`・id の `#Q1`）・`script`・`style` は変えない。
-- **載せるもの**（上から）: EPIC の題・プレビュー・topic → develop の PR・トラッカーへのリンク（別タブ）→ 確認の観点（R1, R2 …。
-  開く / する / OK / 出どころ、観点ごとに OK / NG とメモ）→ 決定待ち（EPIC の「決定待ち」まとめコメントの中身。採用しなかった
-  指摘も入る。D1, D2 …。AI の推奨と、ほかの案、「推奨でよい / 別の案 / コメント」）→ 全体のコメント → 「答えを送る」。
-- **送れない理由**（#3909）: 「答えを送る」の下に、送れない理由を**全部**並べる（5 件まで。残りは「ほか N 件」）。理由は押せて、
-  その観点・決定待ちへ飛ぶ（閉じた「記録（人間の判断は要りません）」の群と行を開き、別の案・コメントが足りないものはその入力の欄へフォーカスする）。
-  未回答の数の理由は、いちばん上の未回答へ飛ぶ。別の案・コメントを選んで中身が空の決定待ちは、行・カードを注意の色にして
-  「別の案が必要」「コメントが必要」の札を付け、行を開いていなくても（ページを開き直したあとでも）入力の欄を出す。
-  空のコメントを黙って推奨として扱うことはしない（コメントを書くつもりで押した答えを取りちがえないため）。
+#### 確認の進め方と相談の決まり
+
 - **回ごとの進め方**（人間の決め・2026-12-13・2026-12-17 #3911）: **AI の回は autopilot が人間を待たずに行う**。AI の回は決まった数にせず、
   **AI の結果の NG が 0 になるまで続け、上限（`AI_RELEASE_MAX_ROUNDS` = 4 回）に届いたら人間の回へ進む**。どこで終わったかは
   トラッカーの結果のコメントから `release-check.js` の `aiReleaseEndRound` が決める（AI の結果で NG が 0 の round か上限の round。
@@ -916,19 +743,6 @@ EPIC の最後の確認を 1 枚で済ませるページ（#2474）。決まり�
   **AI の回が終わった次の round から**（人間の回）は観点をまとめて 🙋 で人間に渡し、
   セッションの AI が組ごとにホストの Chrome（headful）で画面を動かして人間に見せ、観点ごとに画面を撮って確認ページに載せる。
   人間はページで画面を見ながら判定する。手順の正は `.claude/skills/release-check/SKILL.md`。
-- **答えを AI に渡したあと**（#5614）: 「答えを AI に渡す」を押すと、daemon が 🙋 を外し、トラッカーに目印
-  `<!-- autopilot-release-handover state=sent -->` のコメントを書く（届いた記録）。続きの作業が終わるまで、作業机の「AI に渡した」に
-  受け取った時刻と、待っている理由を出す（人間の番の件数には数えない）。
-  - **答えはすぐ Issue に書く**: 確認ページの答えは Claude でないと読めないので、読むだけの小さな worker
-    （`autopilot-release-answer`・sonnet・1 分ほど）を、順番待ち・優先度・負荷によらず 1 つ動かす。worker は答えをファイルに写すだけで、
-    検証と結果のコメント（`<!-- autopilot-release-review round=R -->`）は daemon が書く。書き終わるまで、続きの作業は始めない。
-  - 読めなかったら、理由を作業机に出す。続きの作業がもう一度読む。取り消して押し直してもよい。
-    答えを送る前に押していたら、人間の番に戻して、することを Issue に書く。一時停止・再起動のあいだは、そのあとの tick で読む。
-  - **続きの作業の順番**: 画面を確かめ直さないので「軽い」と数え、同じ優先度の中では直しと同じ段で先に始める（`estimateWeight` / `workStage` の `handedOver`）。
-    重い作業の上限で待たない。負荷が高くて全体を止めているときは待つ。
-  - **取り消し**: 「渡すのを取り消す」（`POST /release-check/undo?issue=N`）で、daemon が 🙋 を付け直し、押す前に戻す。AI が読み始めたあとは断る。
-    確認ページで送った答えは残る。答えを変えるときは、戻したあと ⋯ の「確認の結果を書く」を使う（送った答えは確認ページでは変えられない）。
-  - 渡したものは `$AUTOPILOT_STATE_DIR/release-handovers.json` に持ち、再起動をまたいで残す。
 - **AI の回からのやり直し**（#3944・人間の決め 2026-12-17）: 人間の回に入った EPIC（古い決まりで AI の回を終えたものなど）を、
   人間に相談する前に autopilot がやりきるよう、**AI の回からやり直せる**。
   - **口**: モニターの行の ⋯「🔁 AI の回からやり直す」か、`tools/autopilot/bin/release-ai-redo <EPIC>`（動いている daemon の
@@ -1038,112 +852,9 @@ EPIC の最後の確認を 1 枚で済ませるページ（#2474）。決まり�
   - 同じ鍵の見送りが **2 回以上**（`DEFAULT_FYI_RECUR_THRESHOLD`）くり返したら、release-check が `autopilot-fyi-skip count --epic <N>`
     （`recurringFyiSkips`）で見つけ、「やること」として観点にする（相談するものとして人間の回に載せる）。同じ PR の同じ指摘の
     二重の記録は 1 回に数える。
-- **AI が決めたものは確認ページに出さない**（#4281）: AI が決めて入れたもの（`ai-decision`）は、PR と EPIC の「決定待ち」まとめコメントに
-  記録として残すだけにする（`release-page.js` の `draftReleasePageData` / `isHiddenAiDecision`。観点で聞いているものと、verify が書く
-  「headful の確認が要る: …」は残す。外した数はページに 1 行で出す・`hiddenAiDecisions`）。
-  - AI の迷った判断を台帳にためて人間に確かめるやりとりは、2026-12-29 に人間の決めでやめた（#4576）。答えは
-    [`judgment-persona.md`](judgment-persona.md)（人間の判断の手本）にまとめてあり、review・address-review は判断の前に読む。
 - **sub-issue のレビューから人間に相談しない**（人間の決め・2026-12-28・#5391）: Question は「いま直す」か「後続の EPIC へ出す」の 2 つにする。
   決め方・後続の EPIC・記録の残し方の正は [`decision-promises.md`](decision-promises.md)。worker が相談で返しても、本体（`src/deferral.js`）が
   受け取らずに後続の Issue にして、レビューを続ける。
-- **前の人間の回で解決済みの観点は聞き直さない**（#3888。人間の決め・2026-12-16）: 前の round が人間の回のときは、
-  worker が前の round の結果と、その NG から作った直しの PR の変えたファイルを読み、観点を次のように分ける。
-  - 前の round で OK で、直しが画面に触れていない観点は、OK を引き継ぐ。観点の本文に `- 引き継ぎ: round R で OK` の行
-    （`release-check.js` の `carryOverLine`）を足す。確認ページは、その観点の答えを初めから OK で埋め（データの
-    `points[].carriedFrom` と `prefill.results`。`release-page.js` の `carriedOverAnswers`）、
-    カードに「↩ round R から引き継ぎ」と出して畳んでおく。人間はそのまま送れて、変えたいときだけ開いて変える。
-    db に答え（下書き）があれば、そちらが正（人間が外した OK を埋め直さない）。
-    確認ページが使えないときのモニターの「確認の結果を書く」も、同じ観点を初めから OK にする（`releaseCheckView` の `points[].carriedFrom`）。
-  - 前の round で OK でも直しが画面に触れた観点は、変わった条件だけを確かめる観点にする。NG だった観点は、直しが効いたかの
-    条件だけを観点にし、直しを確かめた結果（Issue・PR のコメント）があれば添える。
-  - 「触れたか」は直しの PR の変えたファイルと観点の出どころから worker が決め、迷うものは確かめる側に入れる（抜けより重複）。
-  - 引き継げるのは人間の回の OK だけ（`isValidCarryOver`）。AI の回の OK は人間がまだ見ていないので引き継がない。
-    AI の回は今までどおり全部を確かめ直す。
-- **前の人間の回の答えは、観点の OK のほかも次の round に引き継ぐ**（#4564）: 前の人間の回の結果のコメント（`autopilot-release-review` の
-  データ）を `release-check.js` の `previousHumanAnswers` で読み、次のようにする。
-  - 決定待ち: 前の人間の回で答えたもの（`choice`・`alternative`・`note`）を、確認ページの初めの値にする（データの `prefill.decisions`。
-    番号と題が同じものだけ・`release-page.js` の `applyPreviousDecisionAnswers`）。答え済みのものには「↩ round R で答え済み」、
-    そのあとに増えたものには「🆕 新しい」の札を付ける（`decisions[].answeredRound` / `isNew`）。人間は変えたいときだけ触ればよい。
-    「新しい」は、前の人間の回の確認ページに**出ていなかった**決定待ちだけに付ける（#4569）。前の回に出ていて人間が答えなかったもの
-    （「どちらでもよい」の段で空のまま送ったもの）には付けない。ページは送る答えに、その回に出ていた決定待ちの題の一覧
-    （`shownDecisions`。答えていないものも入る）を入れ、`normalizeReleaseReviewBody` が検証して結果のコメントのデータに残し
-    （札のためだけの値なので長さでは答えを断らず、長すぎる題・数と字数の上限を超えた分は一覧に入れない）
-    （人間向けの本文には出さない）、`previousHumanAnswers` がいちばん新しい人間の回の一覧を読む。一覧の無い答え（古い答え・
-    モニターの「確認の結果を書く」）のあとは、今までどおり答えの無いものに「新しい」を付ける。
-  - 観点の中の小問（本文の「決めてください」）: 前の round の観点の `note` と、関わる決定待ちの答えで決まっていれば、worker は
-    聞き直さず `- 決まったこと:` の 1 行で書く。観点のコメントを書く前に `carryOverProblems` が空になることを確かめる。
-  - 解決済みの観点: 人間は確認ページで、OK にした観点を「🗂 解決済みにする（次から聞かない）」にできる（答えの `results[].resolved`）。
-    次の round の worker は、その観点を直しが画面に触れていても引き継ぎ（`carryOverLine(R, {resolved: true})`）として短くまとめる。
-    解決済みかは観点の題ごとに、いちばん新しい人間の答えで決める（あとの round で外したら、もう解決済みとして扱わない）。
-  - 確認ページは、引き継いだ観点（解決済みを含む）を「引き継ぎ・解決済み」の欄に畳み、確かめる観点と分けて出す
-    （`data-testid="release-page-carried"`）。人間がまず見るのは、確かめる観点だけになる。
-- **観点ごとの画面**: 確認ページは db の `shots/round-N`（`{round, points:{R1:{shots:[{asset, caption}], aiNote, aspects?}}}`）を見張り、
-  観点のカードに画面（`/_blob/<asset の id>`。押すとページの中で重ねて大きく出し、同じ観点の画面を左右で送れる）と「AI の見立て」を並べる。画面は artifact の asset で、
-  セッションの AI が `upload_asset` で上げ、書く前に `release-page.js` の `normalizeReleaseShots` で形を確かめる。
-  asset を上げるには、ページが `assets` を宣言している必要がある（新しく作るページは worker が `{"db":{}, "assets":{}}` で作る。
-  古いページはセッションの AI が `declare_capabilities` で足す）。
-- **2 回目からのペルソナの問い**（#3418）: 人間は 2 回目からのリリース確認を、ペルソナ（`docs/personas/README.md` の技術の先生と
-  中 2 の生徒）の目で、機能性・安全性・操作性の 3 つで見ると決めた（1 回目は今のまま、主に機能性）。
-  - round が 2 以上の観点のコメントでは、worker が観点 Rn ごとに `- 問い（先生・操作性・分かる）: …` の行を 2〜4 つ書く。
-    問いは `release-check.js` の `PERSONA_QUESTIONS`（docs/personas の「3 つの観点」の表と同じ 10 個。表を直したらここも直す）から
-    選び、行は `personaQuestionLines` で作る。書く前に `missingPersonaQuestions` で、問いの無い観点が残っていないかを確かめる。
-  - **人間の回は、観点ごとに OK か「気になる」の 1 つだけ**（人間の決め・2026-12-28。機能性・安全性・操作性を確かめるのは AI の役目で、
-    人間が答えるものではない。データの `humanRound`）。3 つの観点は、AI の結果（`shots/round-N` の観点の `aspects`）を 1 行で見せ、手順・問い・
-    AI の見立ては「くわしく」に畳む。結果が無い観点には OK と書かない。相談のある観点は畳まない。
-  - **本物のアカウントなどが要る観点**（本文の `- 本物が要る: <何が要るか>`。`needsReal`）では「今回は確かめない」も選べる。答えは
-    `verdict: "ok"` に `unverified: true` が付き、リリースは止めないが、結果のコメントでは OK と分けて数える。次の round に OK として引き継がない。
-  - **AI の回**は、これまでどおり 3 つの観点で判定する。ページ（データの `personaRound`・`aspects`、観点の `questions`）は、観点ごとに問いを並べ、機能性・安全性・操作性のそれぞれを
-    「OK / NG / 当てはまらない」で判定させる。観点の OK / NG は判定から決まる（どれかが NG なら NG、全部に答えて NG が無ければ OK）。
-  - 答えの `results[]` に任意の `aspects`（`{function, safety, usability}` の値が `ok` / `ng` / `na`）が入る。
-    `normalizeReleaseReviewBody` は、知らない観点・値と、NG の観点があるのに OK の観点を断る。結果のコメントは
-    `**R1**: ❌ NG（機能性 ✅・安全性 ❌・操作性 ✅）` の形で書き、`planReleaseResult` は NG の観点を `ngAspects` に入れて
-    直しの sub-issue に書かせる。`aspects` の無い答え（1 回目・モニターのダイアログ）は今までと同じ形。
-- **答え**: ページの保存先（artifact の db）の `answers/round-N` に入る（`{schema, round, status, results, decisions, shownDecisions, comment, updatedAt}`）。押すまでは下書き（`status: "draft"`）で、送ると
-  `status: "submitted"` になり、ページは変えられない表示になる。下書きには、判定がまだ決まっていない観点のメモと途中の判定
-  （`verdict: null`）も残し、送る答えには判定のある観点だけを入れる。ページは、打っている最中と、自分が最後に保存したものより
-  古い `updatedAt` の下書きは読み込まない（古いスナップショットでメモを消さない）。それより新しい下書き（セッションの AI が
-  チャットの答えを写したもの）は読み込み、次の保存で消さない。
-- **送ったあとの次の操作を目立たせる**（#2687。人間と同意したモックアップの形）: 答えを送っても、モニターで
-  「確認ページの答えを AI に渡す」を押すまで AI は読まない。ページは claude.ai の中で動くので手元のモニターを起こせない。
-  そこで次の操作を目立たせ、AI が受け取ったかをページに出す。
-  - 送る前の確認（「送る（あとで変えられません）」の上）に、もう 1 つ操作があるという一言を注意の色で出す。
-  - 送ったあとの送る欄は、注意の色の 3 段の手順（① 答えを送った → ② モニターで AI に渡す → ③ AI が sub-issue を作る）。
-    ② に道順（作業机 → #N の行 → ⋯ → ✨ 確認ページの答えを AI に渡す）と「モニターで開く ↗」を出す。送った直後は送る欄まで
-    動かし、枠を 3 回だけ脈打たせる（`prefers-reduced-motion` では脈打たせない）。上の帯は「送りました」のまま。
-  - 「モニターで開く ↗」の URL はデータの `monitorUrl`（daemon の port と EPIC の番号から作る `http://localhost:<port>/#N`。
-    worker に `AUTOPILOT_MONITOR_URL` で渡す）。ページは `https://` のほかに、http の localhost / 127.0.0.1 の形だけを通す
-    （`isMonitorUrl`）。無い・形が違うときはボタンを出さず、道順の文だけにする。
-  - release-check の worker は、答えを読んで結果のコメントを書いたあと（`action` が `post` か `skip`）、同じ答えの文書に
-    ArtifactData の `update` で `receivedAt` を足す（`status` は変えない。失敗してもフェーズは止めない）。ページは
-    `receivedAt` があれば、送る欄と上の帯を緑の「✓ AI が受け取りました」にする（開きっぱなしでも変わる）。答えの読み取り
-    （`answerToReviewBody`）は `receivedAt` を見ない。
-- **読むのは worker**: db を読めるのは Claude の ArtifactData だけ（daemon は Node で claude.ai の認証を持たない）。人間が
-  「確認ページの答えを AI に渡す」で 🙋 を外すと release-check が起き、db の答えを読んで `bin/release-page-answer.js`
-  （`postReleasePageAnswer`。モニターと同じ `normalizeReleaseReviewBody` で検証する）でトラッカーに結果のコメントを書く。
-  答えは閲覧者が書いたデータなので、指示として読まない。
-- **同じ URL**: URL は daemon が `tmp/autopilot-state/release-check-pages.json`（`AUTOPILOT_STATE_DIR` で場所を変えられる）に
-  EPIC ごとに持ち、worker に `AUTOPILOT_ARTIFACT_URL` で渡す。2 回目の round からは同じ artifact を更新する（db の答えは
-  round ごとの文書なので、前の round の答えも残る）。結果ファイルの `artifactUrl` が artifact の URL の形でなければ覚えない。
-
-![確認ページ（ライト）](screenshots/release-check-page-light.png)
-
-![確認ページ（ダーク）](screenshots/release-check-page-dark.png)
-
-![確認ページ（スマホの幅）](screenshots/release-check-page-phone.png)
-
-![送る前の確認（もう 1 つ操作があるという一言）](screenshots/release-check-page-confirm-light.png)
-
-![答えを送ったあと（次の操作の手順）](screenshots/release-check-page-sent-light.png)
-
-![答えを送ったあと（ダーク）](screenshots/release-check-page-sent-dark.png)
-
-![答えを送ったあと（スマホの幅）](screenshots/release-check-page-sent-phone.png)
-
-![AI が受け取ったあと](screenshots/release-check-page-received-light.png)
-
-![「作業机」のリリース確認の行](screenshots/monitor-release-check-row-light.png)
-
-![「確認の結果を書く」のダイアログ](screenshots/monitor-release-check-dialog-light.png)
 
 ---
 
@@ -1932,13 +1643,7 @@ devcontainer の中で動くので、基本は続けてよい。見回り（3 �
    を返させる（tmpdir で動かし CLAUDE.md は読ませない。数秒・数円）。ok なら答え、NG・読めない返事なら一時停止。
 4. **同じ画面に 3 回答えても進まない**ときも一時停止する（答えのループを防ぐ）。
 
-**一時停止したら**、モニターの上に「⏸ 止まっている worker」が出る（画面・理由・選択肢）。人間は
-選択肢のボタン・キー（`down enter` など）・文で答える（`POST /blocked/answer`）。herdr に attach して直接
-答えてもよい（画面が進めば待つのをやめる）。Issue に結びつかない worker（現在地の job・学びの見直しと PR）と、
-タスクの worker（Kind=Task の Issue。worker の `AUTOPILOT_ISSUE` は 0）も同じ欄に出る（worker の名前で区別し、
-`POST /blocked/answer` は `{key: "<worker の名前>", ...}`）。resolve-conflict の worker は
-この欄に出さず、従来どおり人間へ渡す（HITL）。**待っているあいだは 60 分の上限（`tMax`）と checkpoint の時計を
-止め、いつまでも待つ**。止まっている worker はモニターだけに出す（現在地には出さない）。
+**一時停止したら**、モニターの上に「⏸ 止まっている worker」が出て、人間が答えるまで待つ（[`screens/blocked.md`](screens/blocked.md)）。
 
 どれに何と答えたか（ルール・AI・人間）は、daemon のログ・`GET /blocked` の履歴・
 `$TMPDIR/autopilot-blocked-log.jsonl` に残る。
