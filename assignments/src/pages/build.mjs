@@ -218,6 +218,23 @@ const renderShortNote = (n) =>
         n.link ? ` ${extLink(n.link.href, n.link.text)}` : ""
     }</p>`;
 
+// ---- the plan of a unit (site.json plans) ----
+
+// How to run each hour (flows: time name → one line) and what to do when stuck (tips). Page-only guidance for
+// teachers, not part of the unit's versioned contents (the same reason as the notes). A unit may have none: its
+// teacher worksheets hold the notes of each page.
+const unitPlan = (site, u) =>
+    (site.plans || []).find((p) => p.unit === u.name) || {
+        flows: {},
+        tips: [],
+    };
+const renderTips = ({ tips }) =>
+    tips.length
+        ? `<div class="use"><h3>授業の進め方で困ったとき</h3><dl>${tips
+              .map((t) => `<dt>${esc(t.title)}</dt><dd>${esc(t.text)}</dd>`)
+              .join("")}</dl></div>\n`
+        : "";
+
 // ---- the ties to the course of study (course-of-study.json) ----
 
 // Which items a unit teaches, and what is missing. Page-only guidance, not part of the unit's versioned
@@ -646,6 +663,7 @@ const renderAbout = ({ about }) =>
 
 const renderTeacher = (catalog, school, u) => {
     const { site, courseOfStudy } = catalog;
+    const plan = unitPlan(site, u);
     let hour = 1;
     const rows = u.times
         .map((t) => {
@@ -667,8 +685,11 @@ const renderTeacher = (catalog, school, u) => {
                         ].join(" "),
                     )
                     .join(" ") || "—";
-            const flow = t.schedule
-                ? `<div class="flow">${t.schedule.map((s) => esc(s.title)).join(" → ")}</div>`
+            const flowText = t.schedule
+                ? t.schedule.map((s) => s.title).join(" → ")
+                : plan.flows[t.name];
+            const flow = flowText
+                ? `<div class="flow">${esc(flowText)}</div>`
                 : "";
             return `<tr data-time="${t.id}"><td class="nowrap">${label}</td><td>${esc(t.title)}${flow}</td><td>${links(
                 "student",
@@ -736,7 +757,7 @@ ${unitNotes(site, u)
     }</th></tr>
 ${rows}
 </table></div>
-${slidesHowTo}</section>
+${renderTips(plan)}${slidesHowTo}</section>
 <section class="panel" id="rubric" role="tabpanel"><h2>評価規準</h2>
 ${rubricBody}
 </section>

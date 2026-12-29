@@ -140,6 +140,10 @@ export const orderStandardSelection = (index, ids) => {
  * 標準課題の `lessons` を課題のレッスンの設定（API の `lesson`）にする。最初のコースだけを使い
  * （課題のレッスンは 1 コース）、挙げたレッスンのチャレンジを全部、全部クリアで課題クリアにする。
  * `challenges` にあるチャレンジのレッスンは、挙げたチャレンジだけにする。
+ * `required` があれば、それだけを必須（★）にし、必須が全部できたら課題クリアにする（残りは早く終わった人向け。
+ * 全部クリアのままだと、早い人向けのものまでやらないと作品を提出できない）。
+ * 並びは、生徒の「次はこれ！」（assignment-progress.js の assignmentLibraryFocus）が進む順: 必須が先で、その中は
+ * `lessons` に挙げたレッスンの順（コースの順と違ってよい。例: レッスン 4 の続き → 1-4）、レッスンの中はコースの順。
  * はじめのレッスン（レッスン 0）はクラスの課題で選べないので入れない。
  * @param {?Array<object>} lessons - assignment.json の `lessons`
  * @param {object} options - options
@@ -154,20 +158,29 @@ export const standardLessonSetting = (lessons, { submitProject } = {}, courses =
     if (!course) return null;
     const lessonIds = new Set(entry.lessons || []);
     const picked = new Set(entry.challenges || []);
-    const challengeIds = [];
-    for (const lesson of course.lessons) {
+    const listed = [];
+    const position = (lesson) => {
+        const at = (entry.lessons || []).indexOf(lesson.id);
+        return at === -1 ? course.lessons.length : at;
+    };
+    for (const lesson of [...course.lessons].sort((a, b) => position(a) - position(b))) {
         const ids = lesson.challenges.map((c) => c.id);
         const narrowed = ids.filter((id) => picked.has(id));
         // `challenges` にそのレッスンのチャレンジがあれば、それだけ（例: 第 3 時はメッシュの前まで）。
-        if (narrowed.length > 0) challengeIds.push(...narrowed);
-        else if (lessonIds.has(lesson.id)) challengeIds.push(...ids);
+        if (narrowed.length > 0) listed.push(...narrowed);
+        else if (lessonIds.has(lesson.id)) listed.push(...ids);
     }
-    if (challengeIds.length === 0) return null;
+    if (listed.length === 0) return null;
+    const requiredChallengeIds = listed.filter((id) => (entry.required || []).includes(id));
+    const challengeIds = [...requiredChallengeIds, ...listed.filter((id) => !requiredChallengeIds.includes(id))];
     return {
         courseId: course.id,
         challengeIds,
-        requiredChallengeIds: [],
-        completion: { type: 'all', count: null },
+        requiredChallengeIds,
+        completion:
+            requiredChallengeIds.length > 0
+                ? { type: 'count', count: requiredChallengeIds.length }
+                : { type: 'all', count: null },
         submitWork: !!submitProject,
         scoring: null,
     };

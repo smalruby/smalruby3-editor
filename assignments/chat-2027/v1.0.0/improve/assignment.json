@@ -1,0 +1,56 @@
+{
+    "schemaVersion": 2,
+    "id": "chat-2027-improve",
+    "unit": "chat-2027",
+    "name": "improve",
+    "version": "1.0.0",
+    "number": 10,
+    "title": "改善・修正して発表しよう／まとめ",
+    "goal": "評価をもとに改善・修正し、だれが、どう変わったかを発表して、単元をまとめる。",
+    "schoolType": "jhs",
+    "grade": 2,
+    "subject": "技術・家庭科〈技術分野〉",
+    "curriculum": [
+        {
+            "edition": "2017",
+            "item": "D(2)",
+            "title": "双方向性のあるコンテンツのプログラミングによる問題解決"
+        }
+    ],
+    "hours": 1,
+    "starter": null,
+    "license": "CC0-1.0",
+    "worksheetPages": [
+        12,
+        13
+    ],
+    "lessons": [],
+    "submit": {
+        "project": "06_◯◯チャット改良版",
+        "worksheet": true
+    },
+    "files": [
+        {
+            "file": "student/worksheet.pdf",
+            "kind": "worksheet",
+            "audience": "student",
+            "alternates": [
+                {
+                    "file": "student/worksheet.pptx",
+                    "format": "pptx"
+                }
+            ]
+        },
+        {
+            "file": "teacher/worksheet.pdf",
+            "kind": "worksheet",
+            "audience": "teacher",
+            "alternates": [
+                {
+                    "file": "teacher/worksheet.pptx",
+                    "format": "pptx"
+                }
+            ]
+        }
+    ]
+}
