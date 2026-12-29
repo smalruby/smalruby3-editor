@@ -8,9 +8,10 @@ import styles from './lesson-hint.css';
 
 // エディタ（BLOCKS_DEFAULT_SCALE = 0.675）より大きく描く
 const HINT_BLOCKS_SCALE = 0.8;
-// Ruby と横に並べて入らないときも、字が読める大きさ（エディタの 0.675 倍より少し小さい）
+// 字が読める大きさの下限（エディタの 0.675 倍より少し小さい）。ヒントでは、入らなくてもこれより小さくしない（#5304）
 const HINT_BLOCKS_READABLE_SCALE = 0.55;
-// Blockly の縮小の下限（既定は 0.3）。幅の広いかたまりがここで止まって右が切れないように下げておく
+// Blockly の縮小の下限（既定は 0.3）。keepReadable でないとき、幅の広いかたまりがここで止まって右が切れないように
+// 下げておく
 const HINT_BLOCKS_MIN_SCALE = 0.1;
 const PADDING = 8;
 // ハットブロックの帽子は原点より上に描かれる（lib/backpack/block-to-image.js と同じ補正）
@@ -50,10 +51,11 @@ const stackTopBlocks = (workspace) => {
  * @param {string} xml - ブロックの XML。
  * @param {string} mediaPath - ブロックの画像の置き場所。
  * @param {string} colorMode - 色のモード（lib/settings/color-mode）。
+ * @param {boolean} keepReadable - 字が読める大きさより小さくしないか（入らない分は、外の枠を横にスクロールする）。
  * @returns {{workspace: object, readableWidth: number, refit: Function}} ワークスペース（dispose は呼ぶ側）、字が読める
  *   大きさで描いたときの幅（px）、枠の幅が変わったときに大きさを合わせ直す関数（合わせ直したら true を返す）。
  */
-const renderBlocks = (scratchBlocks, div, xml, mediaPath, colorMode) => {
+const renderBlocks = (scratchBlocks, div, xml, mediaPath, colorMode, keepReadable) => {
     // inject は main workspace を差し替えるので、エディタのワークスペースを戻す
     // （blocks-gesture-recovery などが getMainWorkspace() でエディタを見るため）
     const mainWorkspace = scratchBlocks.getMainWorkspace();
@@ -100,6 +102,9 @@ const renderBlocks = (scratchBlocks, div, xml, mediaPath, colorMode) => {
         // 縮めた幅を書くと、Ruby と横に並べたとき（.compare は flex）に 2 つの分け方が変わって枠がもう一度狭くなり、
         // 右の端が切れる
         div.style.width = `${naturalWidth}px`;
+        const readableWidth = Math.ceil(contentWidth * HINT_BLOCKS_READABLE_SCALE + PADDING * 2);
+        // CSS の min-width は max-width: 100% より強いので、枠より広いまま残り、外の枠がスクロールする
+        if (keepReadable) div.style.minWidth = `${readableWidth}px`;
         const shownWidth = () => div.getBoundingClientRect().width;
         let fittedWidth = 0;
         const fit = () => {
@@ -124,7 +129,6 @@ const renderBlocks = (scratchBlocks, div, xml, mediaPath, colorMode) => {
             fit();
             return true;
         };
-        const readableWidth = Math.ceil(contentWidth * HINT_BLOCKS_READABLE_SCALE + PADDING * 2);
         return { workspace, readableWidth, refit };
     } catch (err) {
         // 描けなかったワークスペースを Blockly の一覧（common.getAllWorkspaces）に残さない
@@ -133,7 +137,14 @@ const renderBlocks = (scratchBlocks, div, xml, mediaPath, colorMode) => {
     }
 };
 
-const LessonHintBlocks = ({ scratchBlocks, xml, mediaPath, colorMode = DEFAULT_MODE, onRendered }) => {
+const LessonHintBlocks = ({
+    scratchBlocks,
+    xml,
+    mediaPath,
+    colorMode = DEFAULT_MODE,
+    keepReadable = false,
+    onRendered,
+}) => {
     const ref = useRef(null);
 
     useEffect(() => {
@@ -141,14 +152,14 @@ const LessonHintBlocks = ({ scratchBlocks, xml, mediaPath, colorMode = DEFAULT_M
         if (!scratchBlocks || !xml || !div) return () => {};
         let rendered = null;
         try {
-            rendered = renderBlocks(scratchBlocks, div, xml, mediaPath, colorMode);
+            rendered = renderBlocks(scratchBlocks, div, xml, mediaPath, colorMode, keepReadable);
         } catch (err) {
             // 描けなくても吹き出しの文言は出す
             // eslint-disable-next-line no-console
             console.warn('[lesson-hint] could not render the hint blocks:', err);
         }
         const notify = () => {
-            if (onRendered) onRendered(rendered ? rendered.readableWidth : 0);
+            if (onRendered) onRendered(rendered ? rendered.readableWidth : 0, xml);
         };
         notify();
         // 描いたあとに吹き出しの幅が変わる（命令一覧を開いてエディタが狭くなる・画面の大きさを変える）ときも合わせ直す
@@ -170,14 +181,23 @@ const LessonHintBlocks = ({ scratchBlocks, xml, mediaPath, colorMode = DEFAULT_M
             if (rendered) rendered.workspace.dispose();
             div.style.width = '';
             div.style.height = '';
+            div.style.minWidth = '';
         };
-    }, [scratchBlocks, xml, mediaPath, colorMode, onRendered]);
+    }, [scratchBlocks, xml, mediaPath, colorMode, keepReadable, onRendered]);
 
-    return <div ref={ref} className={styles.blocks} data-testid="lesson-hint-blocks" />;
+    const blocks = <div ref={ref} className={styles.blocks} data-testid="lesson-hint-blocks" />;
+    return keepReadable ? (
+        <div className={styles.blocksFrame} data-testid="lesson-hint-blocks-frame">
+            {blocks}
+        </div>
+    ) : (
+        blocks
+    );
 };
 
 LessonHintBlocks.propTypes = {
     colorMode: PropTypes.string,
+    keepReadable: PropTypes.bool,
     mediaPath: PropTypes.string.isRequired,
     onRendered: PropTypes.func,
     scratchBlocks: PropTypes.object,

@@ -379,10 +379,15 @@ const LessonHint = ({
     const [renderedTick, setRenderedTick] = useState(0);
     // ブロックの絵の字が読める幅（px）。Ruby と横に並べるとき、絵をこれより狭めない
     const [blocksMinWidth, setBlocksMinWidth] = useState(0);
-    const handleRendered = useCallback((readableWidth) => {
+    // blocksMinWidth がどの絵のものか（ページをめくった直後は、まだ前のページの絵の幅が入っている）
+    const [measuredXml, setMeasuredXml] = useState(null);
+    const handleRendered = useCallback((readableWidth, xml) => {
         setBlocksMinWidth(readableWidth);
+        setMeasuredXml(xml);
         setRenderedTick((t) => t + 1);
     }, []);
+    // ふつうの並べ方と幅では、絵が字の読める大きさで入らなかったページの印（下の pageKey。#5304）
+    const [roomyKey, setRoomyKey] = useState(null);
     // アクティビティ図は 1 ページ目だけ（毎ページ描くと情報が多すぎる・docs/lessons/design.md の「アクティビティ図」）
     const diagram = index === 0 && !lastResort ? activityDiagram : null;
     // 置き方の測り直しは、図が出た・消えたときだけ（図の要素は描くたびに作り直されるので、要素では見ない）
@@ -395,7 +400,7 @@ const LessonHint = ({
         reading,
         vm,
         balloonRef,
-        [index, blocksXml, renderedTick, hasDiagram, wrongPlaceTip, ruby],
+        [index, blocksXml, renderedTick, hasDiagram, wrongPlaceTip, ruby, roomyKey],
     );
     const { position: dragged, onPointerDown } = useHintDrag(balloonRef, [
         index,
@@ -404,7 +409,19 @@ const LessonHint = ({
         lastResort,
         hasDiagram,
         ruby,
+        roomyKey,
     ]);
+    // 絵が字の読める大きさ（0.55 倍）で入らないページは、場所を広げる（Ruby と並べるページは縦に重ね、絵だけのページは
+    // 吹き出しを広げる）。広げたあとの幅で判断し直すと行ったり来たりするので、ページと使える幅ごとに 1 回だけ、ふつうの
+    // 並べ方で測って決める
+    const pageKey = JSON.stringify([index, blocksXml, ruby, hasDiagram, maxWidth, window.innerWidth]);
+    const roomy = roomyKey === pageKey;
+    useLayoutEffect(() => {
+        if (roomy || !blocksXml || measuredXml !== blocksXml || !balloonRef.current) return;
+        const frame = balloonRef.current.querySelector('[data-testid="lesson-hint-blocks-frame"]');
+        // readableWidth は切り上げた値なので、1px までの不足は入ったとみなす
+        if (frame && frame.clientWidth > 0 && frame.clientWidth + 1 < blocksMinWidth) setRoomyKey(pageKey);
+    }, [roomy, blocksXml, measuredXml, blocksMinWidth, pageKey, renderedTick]);
     // 「正解のプログラムを確認する」を押して、置き換えてよいかを確かめているところか（ページが変わったらやめる）
     const [confirming, setConfirming] = useState(false);
     useEffect(() => setConfirming(false), [index, lastResort]);
@@ -451,6 +468,7 @@ const LessonHint = ({
                     xml={blocksXml}
                     mediaPath={mediaPath}
                     colorMode={colorMode}
+                    keepReadable
                     onRendered={handleRendered}
                 />
             ) : null}
@@ -480,11 +498,11 @@ const LessonHint = ({
     const showRuby = Boolean(ruby) && !lastResort;
     // ブロックの絵と Ruby を横に並べるときは、吹き出しを広げる
     const compare = showRuby && Boolean(blocksXml || blocksError);
-    // 幅を狭めたときは、横に並べると字が読めないほど縮むので、縦に重ねる（スマホの幅と同じ）
-    const stacked = Boolean(maxWidth) && maxWidth < COMPARE_WIDTH;
+    // 幅を狭めたときと、横に並べると絵の字が読めないほど縮むページでは、縦に重ねる（スマホの幅と同じ）
+    const stacked = roomy || (Boolean(maxWidth) && maxWidth < COMPARE_WIDTH);
     let balloonClassName = styles.balloon;
     if (hasDiagram) balloonClassName = styles.balloonWide;
-    if (compare) balloonClassName = styles.balloonCompare;
+    if (compare || roomy) balloonClassName = styles.balloonCompare;
     const arrowStyle = arrow
         ? side === HINT_SIDES.RIGHT || side === HINT_SIDES.LEFT
             ? { top: arrow.y }
@@ -537,13 +555,14 @@ const LessonHint = ({
                 arrowSide={arrow ? side : null}
                 arrowStyle={arrowStyle}
                 // 図のあるページは、図が字の読める大きさのまま収まるよう吹き出しを少し広げる。ブロックの絵と
-                // Ruby を並べるページはもう少し広げる
+                // Ruby を並べるページと、絵が字の読める大きさで入らないページはもう少し広げる
                 className={balloonClassName}
                 data-testid="lesson-hint"
                 data-side={side}
                 data-target={target || ''}
                 data-dragged={dragged ? 'true' : 'false'}
                 data-compare={compare ? 'true' : 'false'}
+                data-roomy={roomy ? 'true' : 'false'}
                 role="dialog"
                 aria-label={intl.formatMessage(messages.ariaLabel)}
                 style={balloonStyle}
