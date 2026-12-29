@@ -35,7 +35,8 @@ export const hintBlocksHeight = ({ readableWidth, readableHeight, frameWidth }) 
     const padding = PADDING * 2;
     const enlarged = Math.max(1, (frameWidth - padding) / (readableWidth - padding));
     const ratio = Math.min(enlarged, HINT_BLOCKS_SCALE / HINT_BLOCKS_READABLE_SCALE);
-    return (readableHeight - padding) * ratio + padding;
+    // 描くとき（renderBlocks）と同じく切り上げる
+    return Math.ceil((readableHeight - padding) * ratio + padding);
 };
 
 const isHatBlock = (block) => {

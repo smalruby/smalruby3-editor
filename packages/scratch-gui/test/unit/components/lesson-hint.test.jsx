@@ -5,6 +5,7 @@ import fs from 'fs';
 import path from 'path';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
+import { hintBlocksHeight } from '../../../src/components/lesson-hint/lesson-hint-blocks.jsx';
 import LessonHint from '../../../src/components/lesson-hint/lesson-hint.jsx';
 import { HINT_FOCUS, HINT_TARGETS } from '../../../src/lib/lessons/hint-targets';
 import en from '../../../src/locales/en';
@@ -838,6 +839,17 @@ describe('LessonHint', () => {
             const maxWidth = parseFloat(getByTestId('lesson-hint').style.getPropertyValue('--hint-max-width'));
             expect(maxWidth).toBeGreaterThan(352);
             expect(maxWidth).toBeLessThanOrEqual(352 + 26);
+        });
+
+        test('the height at a frame width is rounded up as it is drawn (#5564)', () => {
+            const heightAt = (frameWidth) =>
+                hintBlocksHeight({ readableWidth: 346, readableHeight: 117, frameWidth });
+            // 枠に入らないあいだは 0.55 倍のまま。上限は 0.8 倍
+            expect(heightAt(320)).toBe(117);
+            // 101 × 400 / 330 + 16 = 138.4…
+            expect(heightAt(416)).toBe(139);
+            // 101 × 0.8 / 0.55 + 16 = 162.9…
+            expect(heightAt(900)).toBe(163);
         });
 
         test('widen the balloon when fewer lines of text make up for the taller blocks (#5564)', () => {
