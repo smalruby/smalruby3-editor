@@ -79,6 +79,11 @@ export const runOnVm = async (source, { timeLimit = TIME_LIMIT } = {}) => {
 
         const out = [];
         vm.runtime.on('SMALRUBY_CONSOLE_PRINT', (text) => out.push(text));
+        // 入力を待つ命令。この画面には答えを打つ所が無いので、待たずに知らせる（質問が無くなったときは null が届く）
+        let isAsking = false;
+        vm.runtime.on('QUESTION', (question) => {
+            if (question !== null) isAsking = true;
+        });
         // 1 コマずつ自分で進める（vm.start() の時計を待たずに、終わったことがすぐ分かる）
         vm.runtime.currentStepTime = 1000 / 30;
         vm.greenFlag();
@@ -89,6 +94,7 @@ export const runOnVm = async (source, { timeLimit = TIME_LIMIT } = {}) => {
                 return { out, error: { kind: TRACE_ERRORS.ENDLESS, line: null, message } };
             }
             vm.runtime._step();
+            if (isAsking) return unreadable(null, 'この問題では、入力を待つ命令は使えません。');
             await nextTurn();
         }
         return { out, error: null };

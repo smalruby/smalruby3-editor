@@ -22,7 +22,11 @@ test('running a program leaves the VM of the page as it was, and its extensions 
     const before = { ...dispatch.services };
     const printed = jest.fn();
     page.runtime.on('SMALRUBY_CONSOLE_PRINT', printed);
+    // 別の VM が拡張機能を読み直すと、画面のブロックの定義まで書き直される
+    const refreshed = jest.fn();
+    page.runtime.on('BLOCKSINFO_UPDATE', refreshed);
     expect(await runOnVm('a = 1\n表示する(a)')).toEqual({ out: ['1'], error: null });
+    expect(refreshed).not.toHaveBeenCalled();
     expect(dispatch.services).toEqual(before);
     expect(dispatch.services.runtime).toBe(page.runtime);
     expect(dispatch.services.extensions).toBe(page.extensionManager);

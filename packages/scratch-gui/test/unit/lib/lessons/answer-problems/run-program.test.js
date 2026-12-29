@@ -35,6 +35,16 @@ test('a mistype and a program without an end are told', async () => {
     expect((await runOnVm(forever, { timeLimit: 100 })).error).toMatchObject({ kind: 'endless', line: null });
 });
 
+test('a program which waits for an answer is told at once: there is no place to type it', async () => {
+    const startedAt = Date.now();
+    for (const input of ['【外部からの入力】', '【整数を入力】']) {
+        const { error } = await runProgram(`a = 1\nx = ${input}\n表示する(x)`);
+        expect(error).toMatchObject({ kind: 'unsupported', line: null });
+        expect(error.message).toContain('入力');
+    }
+    expect(Date.now() - startedAt).toBeLessThan(4000);
+});
+
 describe('the programs of a plan', () => {
     const step = findStep(ARRAY_INDEX, 'array-index-l1-edit');
     const count = async (program) => {

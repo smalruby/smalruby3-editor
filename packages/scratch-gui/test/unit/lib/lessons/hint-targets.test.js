@@ -14,6 +14,7 @@ import {
     findHintFocusElement,
     findHintFocusRect,
     findHintClearance,
+    findHintFloor,
     findHintLookRects,
     findHintTargetRect,
     findRubyLineAtPoint,
@@ -1312,6 +1313,18 @@ describe('hint groups: the place to press decides the place to look at and the p
         });
     });
 
+    test('only while the panel to follow line by line is shown, the balloon of an answer problem stands on it', () => {
+        const group = hintGroup(HINT_TARGETS.ANSWER_PROGRAM, document);
+        expect(findHintFloor(group, document)).toBeNull();
+        const follow = document.createElement('section');
+        follow.dataset.testid = 'lesson-answer-follow';
+        follow.getBoundingClientRect = () => rect(9, 532, 535, 591);
+        document.body.appendChild(follow);
+        expect(findHintFloor(group, document)).toBe(532);
+        expect(findHintFloor(hintGroup(HINT_TARGETS.CODE_AREA, document), document)).toBeNull();
+        expect(findHintFloor(null, document)).toBeNull();
+    });
+
     test('a page that uses both the sprites and the palette has its own place, in either order', () => {
         [
             [HINT_TARGETS.SPRITE_LIST, HINT_TARGETS.PALETTE],
@@ -1552,6 +1565,17 @@ describe('hint groups: the place to press decides the place to look at and the p
         });
         // スクリプトエリアが出ていないとき（ほかのタブ）は、ステージの側の角
         expect(computeHintCornerPlacement(args).left).toBe(940);
+    });
+
+    test('it stands on the panel under the program (follow line by line), so its buttons can be pressed (1024x600)', () => {
+        const codeArea = rect(9, 86, 536, 592);
+        const args = { corner: HINT_CORNERS.CODE_AREA, balloon: { width: 352, height: 214 }, codeArea };
+        const screen = { width: 1024, height: 600 };
+        expect(computeHintCornerPlacement({ ...args, viewport: screen, floor: 532 })).toMatchObject({
+            left: 179,
+            top: 318,
+        });
+        expect(computeHintCornerPlacement({ ...args, viewport: screen }).top).toBe(378);
     });
 
     test('a tall balloon does not go above 88px (8px under the lesson task bar)', () => {

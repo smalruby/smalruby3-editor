@@ -30,6 +30,7 @@ import {
     computeHintPlacement,
     findHintAvoidRects,
     findHintClearance,
+    findHintFloor,
     findHintFocusRect,
     findHintLookRects,
     findHintTargetRect,
@@ -197,6 +198,7 @@ const useHintPlacement = (target, focus, alsoTarget, noPalette, reading, vm, bal
                   balloon,
                   viewport,
                   codeArea: findHintTargetRect(group.area, document),
+                  floor: findHintFloor(group, document),
               })
             : computeHintPlacement({
                   target: targetRect,

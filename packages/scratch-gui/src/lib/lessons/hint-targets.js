@@ -118,6 +118,8 @@ const HINT_GROUPS = [
         look: HINT_TARGETS.ANSWER_PROGRAM,
         corner: HINT_CORNERS.CODE_AREA,
         area: HINT_TARGETS.ANSWER_PROGRAM,
+        // 動かしたあとに左の下に出る「1 行ずつ見る」。ボタンと変数の値を隠さないよう、その上に置く
+        floor: '[data-testid="lesson-answer-follow"]',
     },
 ];
 
@@ -390,8 +392,9 @@ export const isMobileLayout = (doc) => visibleRects(doc, ['[data-testid="mobile-
  * @param {?string} [alsoTarget] - 同じページでもう 1 つ押す場所。
  * @param {?object} [focus] - 指す 1 つのもの。命令一覧を見せるページは、一覧がルビータブの左にあって左の角に置くと隠れるので、
  *   グループを使わない。
- * @returns {?{look: string, lookPanels: ?boolean, corner: string, area: ?string, keepLineNumbers: ?boolean}} グループ。
- *   `area` は `HINT_CORNERS.CODE_AREA` のときに、右下に置く場所。無ければ null。
+ * @returns {?{look: string, lookPanels: ?boolean, corner: string, area: ?string, floor: ?string,
+ *   keepLineNumbers: ?boolean}} グループ。`area` は `HINT_CORNERS.CODE_AREA` のときに、右下に置く場所。`floor` は、出ている
+ *   あいだ、その上に置くもの（selector）。無ければ null。
  */
 export const hintGroup = (target, doc, alsoTarget = null, focus = null) => {
     if (focus && focus.kind === HINT_FOCUS.RUBY_COMMAND_LIST) return null;
@@ -917,6 +920,18 @@ export const hintGroupMaxWidth = (group, doc) => {
 };
 
 /**
+ * 吹き出しの下の端をそろえる高さ。グループの `floor` が出ているあいだは、その上の端。
+ * @param {?{floor: ?string}} group - グループ（`hintGroup`）。
+ * @param {Document} doc - 探す document。
+ * @returns {?number} 高さ（viewport 座標の px）。画面の下に置くときは null。
+ */
+export const findHintFloor = (group, doc) => {
+    if (!group || !group.floor) return null;
+    const [floor = null] = visibleRects(doc, [group.floor]);
+    return floor && floor.top;
+};
+
+/**
  * グループで決めた置き場所（画面の下）に置く。下の端は画面の下から margin にそろえ、高い吹き出しでも課題バーに
  * かからない（`hintViewport` の top の下）。指す場所から離れるので、しっぽは出さない。
  * @param {object} args - 引数。
@@ -925,14 +940,27 @@ export const hintGroupMaxWidth = (group, doc) => {
  * @param {{width: number, height: number, left: ?number, top: ?number}} args.viewport - 画面の大きさ（`hintViewport`）。
  * @param {?{right: number}} [args.codeArea] - `HINT_CORNERS.CODE_AREA` のときの、スクリプトエリアかエディタ（グループの
  *   `area`）。出ていなければ右の角。
+ * @param {?number} [args.floor] - 吹き出しの下の端をそろえる高さ（`findHintFloor`）。null なら画面の下。
  * @param {number} [args.margin] - 画面の端から空ける幅。
  * @returns {{left: number, top: number, side: string, arrow: null}} 置き方。
  */
-export const computeHintCornerPlacement = ({ corner, balloon, viewport, codeArea = null, margin = 8 }) => {
+export const computeHintCornerPlacement = ({
+    corner,
+    balloon,
+    viewport,
+    codeArea = null,
+    floor = null,
+    margin = 8,
+}) => {
     let left = corner === HINT_CORNERS.LEFT ? 0 : viewport.width;
     if (corner === HINT_CORNERS.CODE_AREA && codeArea) left = codeArea.right - CODE_AREA_GAP - balloon.width;
     return {
-        ...clampHintPosition({ left, top: viewport.height }, balloon, viewport, margin),
+        ...clampHintPosition(
+            { left, top: floor === null ? viewport.height : floor - balloon.height },
+            balloon,
+            viewport,
+            margin,
+        ),
         side: corner,
         arrow: null,
     };
