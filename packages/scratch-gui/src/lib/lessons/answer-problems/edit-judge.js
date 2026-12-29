@@ -62,6 +62,23 @@ export const replaceNumbers = (program, [from, to]) =>
     program.replace(looseRegExp(from), (_match, before) => before + to);
 
 /**
+ * 数を替えた所（文で見せる）。生徒が書いた行の頭から、替えた数まで（`i を 1 から 3 まで`）。コメントの中は数えない。
+ * @param {string} program - 生徒が書いたプログラム。
+ * @param {Array<string>} alt - `[元の書き方, 替えたあと]`。
+ * @returns {{change: string, places: number}} 初めの 1 か所（元の書き方がコメントにしか無ければ、替えたあとの数だけ）と、
+ *   替えた所の数。
+ */
+const changedPlaces = (program, [from, to]) => {
+    const found = program.split('\n').flatMap((row) =>
+        [...row.matchAll(looseRegExp(from))]
+            .map((match) => row.slice(0, match.index) + match[1])
+            .filter((before) => !/[#＃]|\/\//.test(before))
+            .map((before) => (before + to).trim()),
+    );
+    return { change: found.length > 0 ? found[0] : to, places: found.length };
+};
+
+/**
  * 表示の行を、めざす表示と並べる。行の終わりの空白のちがいは見ない。
  * @param {Array<string>} out - いまの表示。
  * @param {Array<string>} goal - めざす表示。
@@ -81,19 +98,23 @@ const isGoal = ({ out, error }, goal) => !error && compareOutput(out, goal).ever
  * @param {object} course - 問題のコース。
  * @param {object} step - 書きかえの問題。
  * @param {string} program - 生徒が書いたプログラム（冒頭に約束があってもよい）。
- * @returns {{runs: Array<{source: string, goal: Array<string>}>, missingLine: ?string}} 動かす本文とめざす表示・
- *   書いたプログラムから消えている元の行（全部残っていれば null）。
+ * @returns {{runs: Array<{source: string, goal: Array<string>, change: ?string, places: number}>, missingLine: ?string}}
+ *   動かす本文とめざす表示と数を替えた所（`changedPlaces`。書いたままなら null と 0）・書いたプログラムから消えている元の行
+ *   （全部残っていれば null）。
  */
 export const planEdit = (course, step, program) => {
     const missing = step.alt.find(([from]) => !looseRegExp(from).test(program));
-    const run = (text, answer) => ({
+    const run = (text, answer, changed = { change: null, places: 0 }) => ({
         source: sourceOf(course, text),
         goal: goalOf(course, { ...step, answer }),
+        ...changed,
     });
     return {
         runs: [
             run(program, step.answer),
-            ...step.alt.map((alt) => run(replaceNumbers(program, alt), replaceNumbers(step.answer, alt))),
+            ...step.alt.map((alt) =>
+                run(replaceNumbers(program, alt), replaceNumbers(step.answer, alt), changedPlaces(program, alt)),
+            ),
         ],
         missingLine: missing
             ? step.src
@@ -105,29 +126,53 @@ export const planEdit = (course, step, program) => {
 };
 
 /**
+ * ほかの数で合わなかった 1 組。
+ * @param {object} run - 動かした本文とめざす表示（`planEdit` の `runs` の 1 つ）。
+ * @param {string} run.change - 数を替えた所（初めの 1 か所）。
+ * @param {number} run.places - 数を替えた所の数。
+ * @param {Array<string>} run.goal - めざす表示。
+ * @param {object} result - 動かした結果。
+ * @param {Array<string>} result.out - 表示の行。
+ * @param {?object} result.error - 止まったときの誤り。
+ * @returns {{change: string, places: number, error: ?object, row: ?{line: ?number, now: ?string, goal: ?string}}}
+ *   数を替えた所と、その数・止まったときの誤り・初めてちがう表示の行（止まったときは null。`line` は何行めか。1 行だけの表示なら null）。
+ */
+const counterexampleOf = ({ change, places, goal }, { out, error }) => {
+    if (error) return { change, places, error, row: null };
+    const rows = compareOutput(out, goal);
+    const index = rows.findIndex((row) => !row.same);
+    const { now, goal: want } = rows[index];
+    return { change, places, error: null, row: { line: rows.length > 1 ? index + 1 : null, now, goal: want } };
+};
+
+/**
  * 動かした結果から、正解かを決める。
  * @param {object} plan - `planEdit` の結果。
  * @param {Array<object>} plan.runs - 動かす本文とめざす表示。
  * @param {?string} plan.missingLine - 消えている元の行。
  * @param {Array<{out: Array<string>, error: ?object}>} results - `plan.runs` を順に動かした結果。はじめの 1 つで
  *   正解でないと分かるときは、続きは無くてよい。
- * @returns {{ok: boolean, reason: ?string, error: ?object, missingLine: ?string, rows: Array<object>}} 正解か・
- *   正解にならない理由（`EDIT_REASONS`）・止まったときの誤り・消えている元の行・表示の比べ（`compareOutput`）。
+ * @returns {{ok: boolean, reason: ?string, error: ?object, missingLine: ?string, counterexample: ?object,
+ *   rows: Array<object>}} 正解か・正解にならない理由（`EDIT_REASONS`）・止まったときの誤り・消えている元の行・
+ *   ほかの数で初めて合わなかった 1 組（`counterexampleOf`）・表示の比べ（`compareOutput`）。
  */
 export const judgeEdit = ({ runs, missingLine }, results) => {
     const [first = { out: [] }] = results;
-    const verdict = (reason) => ({
+    const verdict = (reason, counterexample = null) => ({
         ok: reason === null,
         reason,
         error: first.error || null,
         missingLine: reason === EDIT_REASONS.MISSING_LINE ? missingLine : null,
+        counterexample,
         rows: compareOutput(first.out, runs[0].goal),
     });
     if (first.error) return verdict(EDIT_REASONS.ERROR);
     if (!isGoal(first, runs[0].goal)) return verdict(EDIT_REASONS.OUTPUT);
     if (missingLine !== null) return verdict(EDIT_REASONS.MISSING_LINE);
-    const holds = runs.every((run, i) => Boolean(results[i]) && isGoal(results[i], run.goal));
-    return verdict(holds ? null : EDIT_REASONS.OTHER_NUMBERS);
+    const resultOf = (i) => results[i] || { out: [], error: null };
+    const broken = runs.findIndex((run, i) => !isGoal(resultOf(i), run.goal));
+    if (broken < 0) return verdict(null);
+    return verdict(EDIT_REASONS.OTHER_NUMBERS, counterexampleOf(runs[broken], resultOf(broken)));
 };
 
 /**

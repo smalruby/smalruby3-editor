@@ -526,6 +526,8 @@ button.line-number {
     border: 1px solid $color-warning;
     border-radius: $radius-medium;
     background-color: $color-warning-background;
+    /* 生徒のプログラムの表示や行も入る。切れ目の無い長い文字でも、欄からはみ出さない */
+    overflow-wrap: anywhere;
 }
 
 .message-ok {

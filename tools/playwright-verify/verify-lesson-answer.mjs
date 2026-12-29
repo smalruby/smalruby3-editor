@@ -18,7 +18,8 @@ const MODES = (process.env.MODE || 'mouse,keyboard').split(',');
 mkdirSync(SHOT_DIR, { recursive: true });
 
 // 答え（正しさは単体テストが本物の VM と比べている）。配列は表と回数の欄の順、`picks` は空欄で選ぶものと 1 つちがう選び方、
-// `edit` は書きかえ: `line` 行目の、`from` を `to` に替える・`add` を下に足す・字下げする（`indent`）
+// `edit` は書きかえ: `line` 行目の、`from` を `to` に替える・`add` を下に足す・字下げする（`indent`）。
+// `other` は、めざす表示になるが、ほかの数では合わない書きかえと、そのときの文
 const COURSES = [
     {
         start: 'trace-table/trace-table-l1/trace-table-l1-table',
@@ -38,6 +39,13 @@ const COURSES = [
                         { line: 5, text: '    そうでなくもし i <= 4 ならば:' },
                         { line: 6, text: '        ryoukin = ryoukin + 200' },
                     ],
+                    other: {
+                        edit: [
+                            { line: 3, text: '    もし i <= 2 ならば:' },
+                            { line: 5, text: '    そうでなくもし i <= 4 ならば:' },
+                        ],
+                        says: 'たとえば「i を 1 から 3 まで」にすると、いまは「700円」、めざすのは「800円」です。',
+                    },
                     goal: 1,
                 },
             ],
@@ -93,6 +101,7 @@ const DOCS = {
     'trace-table-l1-edit-wrong': '1208-answer-edit-wrong-1366x650.png',
     'trace-table-l3-edit-reveal': '1209-answer-edit-reveal-1366x650.png',
     'trace-table-l2-edit-hint': '1210-answer-edit-hint-1366x650.png',
+    'trace-table-l2-edit-other': '1212-answer-edit-other-numbers-1366x650.png',
 };
 
 const problems = [];
@@ -238,11 +247,40 @@ const run = async (size, mode, course) => {
         await press(id('check'));
     };
 
+    // カーソルが書く欄にあるときに、プログラムを書きかえる
+    const writeEdit = async (edit) => {
+        for (const { add, indent, line, text } of edit) {
+            await page.keyboard.press('Control+Home');
+            for (let i = 1; i < line; i++) await page.keyboard.press('ArrowDown');
+            if (indent) await page.keyboard.press('Tab');
+            if (text) {
+                await page.keyboard.press('Shift+End');
+                await page.keyboard.insertText(text);
+            }
+            if (add) {
+                await page.keyboard.press('End');
+                await page.keyboard.press('Enter');
+                await page.keyboard.insertText(add);
+            }
+        }
+    };
+
     // 書きかえ。どちらのやり方でも、プログラムはキーで書く
-    const solveEdit = async (challengeId, { edit, goal }) => {
+    const solveEdit = async (challengeId, { edit, goal, other }) => {
         const editor = id('editor');
         const count = await page.locator(`${id('compare')} tbody tr`).count();
         check(`${challengeId} めざす表示が初めから見える`, count === goal, String(count));
+        if (mode === 'mouse' && other) {
+            await page.focus(editor);
+            await writeEdit(other.edit);
+            await page.click(id('check'));
+            const said = await message();
+            check(`${challengeId} ほかの数で合わない 1 組`, said.includes(other.says), said);
+            check(`${challengeId} 合わない 1 組の文が見える`, await isShown(id('message')));
+            check(`${challengeId} 文のあと［答えを見て、まねる］が見える`, await isShown(id('reveal')));
+            await shot(`${challengeId}-other`);
+            await page.click(id('reset'));
+        }
         if (mode === 'mouse') {
             await page.click(id('check'));
             check(`${challengeId} はじめは正解ではない`, !(await message()).includes('正解です'));
@@ -275,20 +313,7 @@ const run = async (size, mode, course) => {
             await shot(`${challengeId}-reveal`);
         }
         await tabTo(editor);
-        for (const { add, indent, line, text } of edit) {
-            await page.keyboard.press('Control+Home');
-            for (let i = 1; i < line; i++) await page.keyboard.press('ArrowDown');
-            if (indent) await page.keyboard.press('Tab');
-            if (text) {
-                await page.keyboard.press('Shift+End');
-                await page.keyboard.insertText(text);
-            }
-            if (add) {
-                await page.keyboard.press('End');
-                await page.keyboard.press('Enter');
-                await page.keyboard.insertText(add);
-            }
-        }
+        await writeEdit(edit);
         check(`${challengeId} 書きかえると結果が消える`, (await page.locator(id('message')).count()) === 0);
         // 元に戻す・やり直す
         const written = await value(editor);
@@ -369,8 +394,8 @@ const run = async (size, mode, course) => {
     const events = await page.evaluate(() => (window.dataLayer || []).filter((e) => e.event === 'lessons'));
     const count = (action) => events.filter((e) => e.action === action).length;
     const total = course.challenges.length;
-    // 書きかえは、マウスでは答えを見てから書くので、数えない
-    const asked = course.challenges.filter(([, answers]) => mode === 'keyboard' || !answers.edit).length;
+    // 書きかえは、マウスでは答えを見てから書くので、数えない（`other` は、見る前にまちがえる）
+    const asked = course.challenges.filter(([, a]) => mode === 'keyboard' || !a.edit || a.other).length;
     const first = [count('first_answer_ok'), count('first_answer_ng')].join();
     check(`${courseId} 初めの答え`, first === (mode === 'keyboard' ? [asked, 0] : [0, asked]).join(), first);
     check(`${courseId} 7 割`, count('course_mostly_done') === 1, String(count('course_mostly_done')));

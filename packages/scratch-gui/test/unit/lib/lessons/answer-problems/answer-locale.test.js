@@ -3,7 +3,8 @@ import { en, ja, jaHira } from '../../../../../src/lib/lessons/answer-problems/a
 import { ARRAY_INDEX } from '../../../../../src/lib/lessons/answer-problems/array-index';
 import { TRACE_TABLE } from '../../../../../src/lib/lessons/answer-problems/trace-table';
 
-const placeholders = (text) => (text.match(/\{\w+\}/g) || []).sort();
+// 「{count}」と、複数形で書き分ける「{count, plural, …}」のどちらも、引数の名前だけにする
+const placeholders = (text) => [...text.matchAll(/\{(\w+)[,}]/g)].map(([, name]) => name).sort();
 
 test('the three locales have the same keys and the same placeholders', () => {
     expect(Object.keys(jaHira).sort()).toEqual(Object.keys(ja).sort());

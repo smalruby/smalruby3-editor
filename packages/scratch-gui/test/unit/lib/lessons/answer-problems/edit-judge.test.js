@@ -67,6 +67,7 @@ describe('judgeEdit', () => {
             reason: null,
             error: null,
             missingLine: null,
+            counterexample: null,
             rows: [{ now: '3', goal: '3', same: true }],
         });
     });
@@ -89,7 +90,71 @@ describe('judgeEdit', () => {
     });
 
     test('the goal, but not with the other numbers', () => {
-        expect(judge('A = [1, 2]\n表示する(3)')).toMatchObject({ ok: false, reason: 'other-numbers' });
+        expect(judge('A = [1, 2]\n表示する(3)')).toMatchObject({
+            ok: false,
+            reason: 'other-numbers',
+            counterexample: {
+                change: 'A = [5, 6]',
+                places: 1,
+                error: null,
+                row: { line: null, now: '3', goal: '11' },
+            },
+        });
+    });
+
+    describe('the first of the other numbers which does not hold', () => {
+        const twoLines = {
+            ...step,
+            answer: 'A = [1, 2]\n表示する(A[1])\n表示する(A[2])',
+            alt: [
+                ['[1, 2]', '[1, 3]'],
+                ['[1, 2]', '[1, 2, 7]'],
+                ['[1, 2]', '[4, 9]'],
+            ],
+        };
+        const exampleOf = (program) => judgeEditByTrace(course, twoLines, program).counterexample;
+
+        test('goes past those which hold, and gives only the first line which differs', () => {
+            expect(exampleOf('A = [1, 2]\n表示する(1)\n表示する(A[2])')).toEqual({
+                change: 'A = [4, 9]',
+                places: 1,
+                error: null,
+                row: { line: 1, now: '1', goal: '4' },
+            });
+            expect(exampleOf('A = [1, 2]\n表示する(A[1])\n表示する(2)').row).toEqual({
+                line: 2,
+                now: '2',
+                goal: '3',
+            });
+        });
+
+        test('a line which is not there, and one too many', () => {
+            const upTo = (n) => `A = [1, 2]\n表示する(A[1])\nもし A[2] ${n} ならば:\n    表示する(A[2])`;
+            expect(exampleOf(upTo('< 3')).row).toEqual({ line: 2, now: null, goal: '3' });
+            const more = 'A = [1, 2]\n表示する(A[1])\n表示する(A[2])\nもし A[2] > 2 ならば:\n    表示する(0)';
+            expect(exampleOf(more).row).toEqual({ line: 3, now: '0', goal: null });
+        });
+
+        test('a program which stops: the error, not the lines', () => {
+            const program = 'A = [1, 2]\n表示する(A[1])\nx = A[A[2]]\n表示する(A[2])';
+            expect(exampleOf(program)).toMatchObject({ change: 'A = [1, 3]', error: { line: 3 }, row: null });
+        });
+
+        test.each([
+            ['as the student wrote it', '  A=[ 1,2 ] # 1, 2', 'A=[1, 3]'],
+            ['not in a comment above', '# A = [1, 2] を使う\nA = [1, 2]', 'A = [1, 3]'],
+            ['only the numbers, when they are left in a comment', 'A = [0] # [1, 2]', '[1, 3]'],
+        ])('the place which was changed: %s', (_name, rows, change) => {
+            expect(planEdit(course, twoLines, rows).runs[1].change).toBe(change);
+        });
+
+        test.each([
+            ['A = [1, 2]\nB = [1, 2]', 2],
+            ['A = [1, 2] # [1, 2]\n# [1, 2]', 1],
+            ['もし A == [1, 2] かつ B == [1, 2] ならば:', 2],
+        ])('how many places were changed, without the comments: %s', (rows, places) => {
+            expect(planEdit(course, twoLines, rows).runs[1].places).toBe(places);
+        });
     });
 
     test('the goal, but the line of the numbers is gone', () => {

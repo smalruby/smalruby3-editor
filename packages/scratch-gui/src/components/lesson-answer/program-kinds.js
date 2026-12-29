@@ -58,7 +58,40 @@ export const blankKind = {
 /** 書いたプログラムの、答えの欄の key。 */
 export const PROGRAM_KEY = 'program';
 
-const describeEdit = (t, { error, missingLine, reason }) => {
+/**
+ * ほかの数で合わなかった 1 組の文。変えた所と、いまの表示とめざす表示（止まったときは、止まった行と理由）。
+ * @param {function(string, object): string} t - 文言の関数。
+ * @param {object} counterexample - 合わなかった 1 組（edit-judge.js の `counterexampleOf`）。
+ * @param {string} counterexample.change - 数を替えた所（初めの 1 か所）。
+ * @param {number} counterexample.places - 数を替えた所の数。
+ * @param {?object} counterexample.error - 止まったときの誤り。
+ * @param {?object} counterexample.row - 初めてちがう表示の行。
+ * @returns {string} 文。
+ */
+const describeCounterexample = (t, { change, places, error, row }) => {
+    // 1 か所だけ替えたと読むと、いまの表示が合わない
+    const alteration = places > 1 ? t('changedPlaces', { change, count: places }) : t('changedPlace', { change });
+    if (error) {
+        const { title, message } = describeError(t, error);
+        return t('otherNumbersStopped', { alteration, stopped: `${title}${t('sentenceEnd')}${message}` });
+    }
+    const shown = (text) => (text === null ? t('noLine') : t('shownText', { text }));
+    const params = { alteration, now: shown(row.now), goal: shown(row.goal) };
+    if (row.line === null) return t('otherNumbersShown', params);
+    return t('otherNumbersShownAt', { ...params, line: row.line });
+};
+
+/**
+ * 書きかえが正解でないときの文。
+ * @param {function(string, object): string} t - 文言の関数。
+ * @param {object} judged - 判定（edit-judge.js の `judgeEdit`）。
+ * @param {?object} judged.counterexample - ほかの数で合わなかった 1 組。
+ * @param {?object} judged.error - 止まったときの誤り。
+ * @param {?string} judged.missingLine - 消えている元の行。
+ * @param {string} judged.reason - 理由（`EDIT_REASONS`）。
+ * @returns {{title: string, notes: Array<string>}} 文。
+ */
+export const describeEdit = (t, { counterexample, error, missingLine, reason }) => {
     if (reason === EDIT_REASONS.ERROR) {
         const { title, message } = describeError(t, error);
         return { title, notes: [message] };
@@ -67,7 +100,10 @@ const describeEdit = (t, { error, missingLine, reason }) => {
         return { title: t('missingLine'), notes: [t('missingLineNote', { line: missingLine })] };
     }
     if (reason === EDIT_REASONS.OTHER_NUMBERS) {
-        return { title: t('otherNumbers'), notes: [t('otherNumbersNote')] };
+        return {
+            title: t('otherNumbers'),
+            notes: [describeCounterexample(t, counterexample), t('otherNumbersNote')],
+        };
     }
     return { title: t('wrongOutput'), notes: [t('wrongOutputNote')] };
 };
