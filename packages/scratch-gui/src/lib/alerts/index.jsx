@@ -430,7 +430,7 @@ const alerts = [
                 id="gui.classroom.leftInAnotherTab"
             />
         ),
-        level: AlertLevels.INFO
+        level: AlertLevels.WARN
     },
     {
         alertId: 'classroomTeacherSessionExpired',

@@ -295,7 +295,7 @@ const ClassroomModal = ({
     // 移った先の課題が返却済みなら、返却と先生のコメントを、移った直後の画面でも読めるようにする（#5302）
     const returnedNote =
         classroomState?.submissionStatus === 'returned' ? (
-            <StudentReturnedNote teacherComment={teacherComment} />
+            <StudentReturnedNote badge={!streamFull} teacherComment={teacherComment} />
         ) : null;
     // ふりかえり（EPIC #5514）。移る前の確認が要るとき（待っていた席が空いた）は、確認を先に出す
     const showReflection = phase === 'student-class-assignments' && !!reflection && !switchConfirm;
@@ -591,6 +591,7 @@ const ClassroomModal = ({
                         )}
                         {streamCurrent && returnedNote}
                         {previousLine}
+                        {stream.previous?.isCurrent && returnedNote}
                     </div>
                 )}
                 {streamFull && !streamLeave && (

@@ -41,6 +41,7 @@
 | 生徒: おかえりなさい | [student-welcome.md](student-welcome.md) |
 | 生徒: クラスのストリーム（今日の課題） | [student-stream.md](student-stream.md) |
 | 生徒: 課題の一覧 | [student-class-assignments.md](student-class-assignments.md) |
+| 生徒: ふりかえり | [student-reflection.md](student-reflection.md) |
 | 生徒: 課題を移る | [student-switch.md](student-switch.md) |
 | 生徒: 「提出しよう」の吹き出し | [student-submit-reminder.md](student-submit-reminder.md) |
 | 生徒: みんなの作品を見る | [student-peer-works.md](student-peer-works.md) |

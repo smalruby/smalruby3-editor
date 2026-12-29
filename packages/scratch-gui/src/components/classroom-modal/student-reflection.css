@@ -367,7 +367,8 @@ $line: #dfe3ec;
     outline-offset: 1px;
 }
 
-/* 低い画面（スマホの横長）: 見出しを 1 行にまとめ、小さな画像の日付を省いて、作品の画像の高さを残す */
+/* 低い画面（スマホの横長）: 見出しを 1 行にまとめ、小さな画像の日付（見出しにも出る）を省いて、
+   作品の画像の高さを残す */
 @media (max-height: 480px) {
     .screen,
     .slide {
@@ -400,6 +401,10 @@ $line: #dfe3ec;
         width: 3.25rem;
     }
 
+    .thumb-label {
+        display: none;
+    }
+
     .thumb-image,
     .thumb-empty {
         height: 1.7rem;
@@ -408,5 +413,36 @@ $line: #dfe3ec;
     .start,
     .next {
         padding: 0.35rem 0.8rem;
+    }
+}
+
+/* いちばん低い画面（667x320）: コメントは「先生のコメント」の見出しと同じ行に出す */
+@media (max-height: 360px) {
+    .screen,
+    .slide {
+        gap: 0.15rem;
+    }
+
+    .name {
+        font-size: 0.85rem;
+    }
+
+    .comment {
+        display: flex;
+        align-items: baseline;
+        gap: 0.5rem;
+    }
+
+    .comment-label {
+        flex: none;
+        max-width: 55%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .comment-text {
+        flex: 1 1 0;
+        min-width: 0;
     }
 }
