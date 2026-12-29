@@ -142,3 +142,21 @@ describe('url-params class hours', () => {
         expect(parseUrlParams().classHours).toBeNull();
     });
 });
+
+describe('url-params assignments date', () => {
+    beforeEach(() => {
+        jest.resetModules();
+        window.history.replaceState(null, '', '/');
+    });
+
+    test('is null without the assignments_date param or with a day it cannot read', () => {
+        expect(loadFresh().parseUrlParams().assignmentsDate).toBeNull();
+        window.history.replaceState(null, '', '/?assignments_date=2027-02-30');
+        expect(loadFresh().parseUrlParams().assignmentsDate).toBeNull();
+    });
+
+    test('reads the day', () => {
+        window.history.replaceState(null, '', '/?assignments_date=2027-04-01');
+        expect(loadFresh().parseUrlParams().assignmentsDate).toBe('2027-04-01');
+    });
+});

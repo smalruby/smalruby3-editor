@@ -16,6 +16,7 @@ import { findStandardTime } from '../../src/lib/classroom-standard-assignments.j
 import { ASSIGNMENTS_URL, COURSES, courseLessons, MATERIAL_KINDS } from '../../src/lib/lessons/courses.js';
 import { PUBLISHED_LESSON_IDS } from '../../src/lib/lessons/lesson-ids.js';
 import { ja as lessonsJa } from '../../src/lib/lessons/lessons.locale.js';
+import { catalogProblems } from '../../src/lib/standard-assignment-editions.js';
 import guiJa from '../../src/locales/ja.js';
 
 const ROOT = path.resolve(__dirname, '../../../../assignments');
@@ -142,6 +143,117 @@ describe('standard assignments (assignments/)', () => {
 
     // 時間の中身が最後に変わった単元の版（contentVersion）。クラス管理は、これが作った課題の版より新しいときだけ
     // 「新しい版」の知らせを出す（単元の版が上がっても、中身の変わっていない時間には出さない）。
+    // 年度と「どの単元の代わりに、いつから前に出るか」の誤り（決まりは standard-assignment-editions.js）
+    test('every unit has its school year and the editions are written without mistakes', () => {
+        expect(catalogProblems(index)).toEqual([]);
+        expect(
+            Object.fromEntries(
+                index.units
+                    .filter((u) => ['kyou-kara-programmer', 'chat', 'sensor-control', 'koshien'].includes(u.name))
+                    .map((u) => [u.name, [u.schoolYear, u.replaces]]),
+            ),
+        ).toEqual({
+            'kyou-kara-programmer': [2026, undefined],
+            chat: [2026, undefined],
+            'sensor-control': [2026, undefined],
+            koshien: [2026, undefined],
+        });
+    });
+
+    describe('the publish scripts write the catalog', () => {
+        const python = (code, ...args) =>
+            execFileSync('python3', ['-B', '-c', code, path.join(ROOT, 'src'), ...args], {
+                encoding: 'utf8',
+                stdio: 'pipe',
+            });
+
+        test('publishing a unit again writes the same item, with the school year', () => {
+            const items = JSON.parse(
+                python(
+                    `
+import glob, importlib.util, json, os, sys
+src, index = sys.argv[1], json.loads(sys.argv[2])
+sys.path.insert(0, src)
+import publish_unit as p
+out = []
+for path in sorted(glob.glob(os.path.join(src, '*', 'publish*.py'))):
+    spec = importlib.util.spec_from_file_location('unit_script', path)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    now = next((u for u in index['units'] if u['name'] == m.UNIT['name']), None)
+    if now:
+        out.append(p.index_entry(m.UNIT, now['version'], {t['name']: t['contentVersion'] for t in now['times']}))
+print(json.dumps(out))
+`,
+                    JSON.stringify(index),
+                ),
+            );
+            const byName = (a, b) => a.name.localeCompare(b.name);
+            expect(items.sort(byName)).toEqual([...index.units].sort(byName));
+        });
+
+        const UNIT = {
+            name: 'chat-2027',
+            title: '題',
+            description: '説明',
+            schoolType: 'jhs',
+            grade: 2,
+            subject: '技術',
+            curriculum: [],
+            order: 1,
+            files: [],
+            times: [],
+            schoolYear: 2027,
+            replaces: { unit: 'chat', from: '2027-04-01' },
+        };
+        const ENTRY =
+            'import json,sys; sys.path.insert(0, sys.argv[1]); import publish_unit as p; ' +
+            "u = json.loads(sys.argv[2]); print(json.dumps([p.index_entry(u, '1.0.0'), p.unit_meta(u, '1.0.0')]))";
+
+        test('only the catalog has the school year and the unit it replaces', () => {
+            const [entry, meta] = JSON.parse(python(ENTRY, JSON.stringify(UNIT)));
+            expect(entry).toMatchObject({ schoolYear: 2027, replaces: UNIT.replaces });
+            // 版のフォルダの unit.json は変えないので、年度は目録だけに書く
+            expect(Object.keys(meta)).not.toEqual(expect.arrayContaining(['schoolYear']));
+            expect(Object.keys(meta)).not.toEqual(expect.arrayContaining(['replaces']));
+        });
+
+        test('a unit without its school year stops before anything is written', () => {
+            const tmp = fs.mkdtempSync(path.join(require('os').tmpdir(), 'standard-year-'));
+            try {
+                expect(() =>
+                    python(
+                        'import json,sys; sys.path.insert(0, sys.argv[1]); import publish_unit as p; ' +
+                            "p.publish(sys.argv[2], json.loads(sys.argv[3]), '1.0.0', sys.argv[2])",
+                        tmp,
+                        JSON.stringify({ ...UNIT, schoolYear: undefined }),
+                    ),
+                ).toThrow(/schoolYear/);
+                expect(fs.readdirSync(tmp)).toEqual([]);
+            } finally {
+                fs.rmSync(tmp, { recursive: true, force: true });
+            }
+        });
+
+        test('the editions of one order are listed from the oldest, whichever is published last', () => {
+            const tmp = fs.mkdtempSync(path.join(require('os').tmpdir(), 'standard-year-'));
+            try {
+                const old = { ...UNIT, name: 'chat', schoolYear: 2026, replaces: undefined };
+                const sensor = { ...old, name: 'sensor-control', order: 2 };
+                python(
+                    'import json,sys; sys.path.insert(0, sys.argv[1]); import publish_unit as p; ' +
+                        "[p.update_index(sys.argv[2], u, '1.0.0') for u in json.loads(sys.argv[3])]",
+                    tmp,
+                    JSON.stringify([sensor, UNIT, old]),
+                );
+                const written = JSON.parse(fs.readFileSync(path.join(tmp, 'index.json'), 'utf8'));
+                expect(written.units.map((u) => u.name)).toEqual(['chat', 'chat-2027', 'sensor-control']);
+            } finally {
+                fs.rmSync(tmp, { recursive: true, force: true });
+            }
+        });
+    });
+
     test('contentVersion of a time: a published version whose time has the same content', () => {
         const timeContent = (unitName, version, timeName) => {
             const dir = path.join(ROOT, unitName, `v${version}`, timeName);
