@@ -70,13 +70,13 @@ export const PROGRAM_KEY = 'program';
  */
 const describeCounterexample = (t, { change, places, error, row }) => {
     // 1 か所だけ替えたと読むと、いまの表示が合わない
-    const changed = places > 1 ? t('changedPlaces', { change, count: places }) : t('changedPlace', { change });
+    const alteration = places > 1 ? t('changedPlaces', { change, count: places }) : t('changedPlace', { change });
     if (error) {
         const { title, message } = describeError(t, error);
-        return t('otherNumbersStopped', { changed, stopped: `${title}${t('sentenceEnd')}${message}` });
+        return t('otherNumbersStopped', { alteration, stopped: `${title}${t('sentenceEnd')}${message}` });
     }
     const shown = (text) => (text === null ? t('noLine') : t('shownText', { text }));
-    const params = { changed, now: shown(row.now), goal: shown(row.goal) };
+    const params = { alteration, now: shown(row.now), goal: shown(row.goal) };
     if (row.line === null) return t('otherNumbersShown', params);
     return t('otherNumbersShownAt', { ...params, line: row.line });
 };
