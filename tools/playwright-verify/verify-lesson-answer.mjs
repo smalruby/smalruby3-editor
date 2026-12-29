@@ -129,9 +129,10 @@ const run = async (size, mode, course) => {
         throw new Error(`${selector} に Tab で行けない`);
     };
 
-    const press = async (selector) => {
+    // Playwright は aria-disabled のボタンを押さずに待つので、押せないボタンを押すときは force を付ける
+    const press = async (selector, options = {}) => {
         if (mode === 'mouse') {
-            await page.click(selector);
+            await page.click(selector, options);
             return;
         }
         await tabTo(selector);
@@ -165,7 +166,6 @@ const run = async (size, mode, course) => {
             const now = await locked();
             check(`${challengeId} 1 行ずつ見るの${place}`, now === expected, now);
         };
-        await press(id('follow-first'));
         await at('始まり', 'first,back');
         await shot(`${challengeId}-follow-start`);
         await press(id('follow-forward'));
@@ -174,7 +174,7 @@ const run = async (size, mode, course) => {
         await press(id('follow-back'));
         await press(id('follow-forward'));
         await at('終わり', 'forward,last');
-        await press(id('follow-forward'));
+        await press(id('follow-forward'), { force: true });
         const isFocused = await page.evaluate((s) => document.activeElement.matches(s), id('follow-forward'));
         check(`${challengeId} 終わりで［進む］を押してもフォーカスが残る`, isFocused);
         await shot(`${challengeId}-follow-end`);
