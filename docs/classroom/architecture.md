@@ -742,7 +742,7 @@ GUI（`packages/scratch-gui/src/containers/use-student-submit.js`）は、作品
 
 提出は席に 1 つで、出し直すと前の行を消す。先生のコメントを失わないよう、次のようにする（実装: 判断は `lambda/submission-lib.ts`、書きこみは `handler.ts` の `replaceSubmissions` / `handleUpdateSubmission`）。
 
-**「もう一度」の印（`resubmitRequested`）**: 返却に付ける「直して、もう一度出してもらう」の印。印の無い返却（まとめて返却・前からある返却）は「見ました」と同じ `false`。出し直した新しい提出には付かない。
+**「もう一度」の印（`resubmitRequested`）**: 返却に付ける「直して、もう一度出してもらう」の印。印の無い返却（前からある返却など）は「見ました」と同じ `false`。まとめて返却は、返す直前に提出の一覧を読み直し、いま印のある提出にだけ `true` を付けて送る（付けないと印が消えるため）。出し直した新しい提出には付かない。
 
 **前のコメント（`previousTeacherComment`）**: 出し直しで消える提出のコメントを、新しい提出に残す。
 

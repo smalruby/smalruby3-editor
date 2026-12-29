@@ -1185,7 +1185,10 @@ const useTeacherEvaluation = ({
     }, [currentLesson, fileBase, seats, getCell]);
 
     /**
-     * Return every non-empty comment draft of the open assignment to its student, always as 「見ました」.
+     * Return every non-empty comment draft of the open assignment to its student as 「見ました」, except
+     * that a submission now returned as 「もう一度」 stays so (#5566). A return without the mark clears it.
+     * The mark is read just before returning: the teacher may have chosen again (members' tab, another
+     * browser tab) since the table was loaded. If it cannot be read, nothing is returned.
      * A student who submitted again since the table was loaded is skipped, not a reason to stop: the
      * others get theirs, and the result names the seats left (#5535). Their drafts stay.
      */
@@ -1214,6 +1217,16 @@ const useTeacherEvaluation = ({
         const replacedSeats = [];
         const left = () => (replacedSeats.length > 0 ? { replacedSeats } : {});
         try {
+            const askedAgain = new Set();
+            if (targets.length > 0) {
+                setEvalProgress({ kind: 'return', done: 0, total: targets.length });
+                const data = await classroomAPI.listSubmissions(idTokenRef.current, currentLesson.classroomId);
+                for (const submission of data.submissions || []) {
+                    if (submission.status === 'returned' && submission.resubmitRequested === true) {
+                        askedAgain.add(submission.submissionId);
+                    }
+                }
+            }
             for (const target of targets) {
                 if (!current()) return;
                 setEvalProgress({ kind: 'return', done: done + replacedSeats.length, total: targets.length });
@@ -1225,6 +1238,7 @@ const useTeacherEvaluation = ({
                         {
                             status: 'returned',
                             teacherComment: target.comment,
+                            ...(askedAgain.has(target.submissionId) ? { resubmitRequested: true } : {}),
                         },
                     );
                 } catch (err) {
