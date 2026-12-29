@@ -399,6 +399,10 @@ describe('Smalruby Lessons: hint balloon', () => {
                 const scale = canvas && /scale\\(([\\d.]+)/.exec(canvas.getAttribute('transform') || '');
                 if (!scale || !canvas.querySelector('.blocklyPath')) return null;
                 frame.scrollLeft = frame.scrollWidth;
+                frame.scrollTop = frame.scrollHeight;
+                const cutBelow = Math.max(...Array.from(canvas.querySelectorAll('.blocklyPath'))
+                    .map((path) => path.getBoundingClientRect().bottom)) - frame.getBoundingClientRect().top -
+                    frame.clientHeight;
                 const compare = document.querySelector('[data-testid="lesson-hint-compare"]');
                 const paths = Array.from(canvas.querySelectorAll('.blocklyPath'));
                 const flyout = document.querySelector('[class*="blocks_blocks_"] .blocklyFlyout');
@@ -413,6 +417,8 @@ describe('Smalruby Lessons: hint balloon', () => {
                     roomy: document.querySelector('[data-testid="lesson-hint"]').getAttribute('data-roomy'),
                     stacked: compare && compare.getAttribute('data-stacked'),
                     scrolls: frame.scrollWidth > frame.clientWidth,
+                    scrollsDown: frame.scrollHeight > frame.clientHeight,
+                    cutBelow,
                     cut: Math.max(...paths.map((path) => path.getBoundingClientRect().right)) -
                         frame.getBoundingClientRect().right};`);
         const openPage = async (challengeId, page) => {
@@ -448,6 +454,20 @@ describe('Smalruby Lessons: hint balloon', () => {
         expect(besideBoard.scale).toBeGreaterThanOrEqual(0.549);
         expect(besideBoard.cut).toBeLessThanOrEqual(0);
         expect(besideBoard.overBoard).toBe(0);
+        expect(besideBoard.scrollsDown).toBe(false);
+        // ステージを小さくすると、ふつうの幅でも基板に重なる。高くしてもっと隠さないよう、枠の中を縦にも動かして読む（#5600）
+        const stageSize = async (nth) => {
+            const button = await driver.findElement({ css: `[class*="toggle-buttons_button"]:nth-child(${nth})` });
+            await driver.actions().move({ origin: button }).click().perform();
+        };
+        await stageSize(1);
+        const overBoard = await openPage('ctrl-l5-slow-car', 3);
+        expect(overBoard.scale).toBeGreaterThanOrEqual(0.549);
+        expect(overBoard.overBoard).toBeGreaterThan(0);
+        expect(overBoard.scrollsDown).toBe(true);
+        expect(overBoard.cut).toBeLessThanOrEqual(0);
+        expect(overBoard.cutBelow).toBeLessThanOrEqual(0);
+        await stageSize(2);
         await driver.manage().window().setRect({ width: 1300, height: 800 });
         // Ruby と並べるページ: 縦に重ねる
         const beside = await openPage('ruby3-l2-read', 1);

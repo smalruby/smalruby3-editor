@@ -916,6 +916,89 @@ describe('LessonHint', () => {
             expect(maxWidth()).toBeLessThan(500);
         });
 
+        // ふつうの幅でもパネルに重なるページ（小さいステージ）。絵を縮めていたとき（#5304 の前）より高くしない（#5600）
+        describe('over a practice panel that the normal width already covers', () => {
+            const MARGIN = 8;
+            // 絵のほか（ヘッダー・文・ボタン）の高さ
+            const REST = 200;
+            const byTestId = (id) => document.querySelector(`[data-testid="${id}"]`);
+            // 画面の下から `reach` px まで来るパネル
+            const addPanel = (reach) => {
+                const panel = addTarget('x', {
+                    left: 0,
+                    top: 0,
+                    right: window.innerWidth,
+                    bottom: window.innerHeight - MARGIN - reach,
+                });
+                panel.setAttribute('data-testid', 'studuino-practice-board');
+                return panel;
+            };
+            const blocksOf = (right, bottom) => {
+                const scratchBlocks = wideBlocks(right);
+                scratchBlocks.workspace.getBlocksBoundingBox = () => ({ left: 0, top: 0, right, bottom });
+                return scratchBlocks;
+            };
+            const frameStyle = () => byTestId('lesson-hint-blocks-frame').style;
+
+            beforeEach(() => {
+                const size = mocks[0].getMockImplementation();
+                // 吹き出しの高さは、絵の枠の高さで決まる
+                mocks[0].mockImplementation(function () {
+                    if (this.getAttribute('data-testid') !== 'lesson-hint') return size.call(this);
+                    const blocks = parseFloat(byTestId('lesson-hint-blocks').style.height) || 0;
+                    const { height, maxHeight } = frameStyle();
+                    const frame = parseFloat(height) || Math.min(blocks, parseFloat(maxHeight) || Infinity);
+                    return { width: 352, height: REST + frame };
+                });
+            });
+
+            test('keeps the height it had with the shrunk blocks, and scrolls the frame down', () => {
+                addPanel(REST);
+                const scratchBlocks = blocksOf(1000, 300);
+                const { getByTestId } = renderHint({ scratchBlocks, blocksXml: BLOCKS_XML });
+                // 縮めていたとき: 300 × 0.304 + 16 = 107.2。いま: 300 × 0.55 + 16 = 181
+                expect(frameStyle().maxHeight).toBe('108px');
+                expect(frameStyle().overflowY).toBe('auto');
+                expect(getByTestId('lesson-hint').style.getPropertyValue('--hint-max-width')).toBe('352px');
+                // 絵は 0.55 倍のまま。測るために変えた高さを残さない
+                expect(scratchBlocks.workspace.scale).toBeCloseTo(0.55);
+                expect(frameStyle().height).toBe('');
+            });
+
+            test('is as tall as the blocks again when the panel is folded', () => {
+                const panel = addPanel(REST);
+                renderHint({ scratchBlocks: blocksOf(1000, 300), blocksXml: BLOCKS_XML });
+                expect(frameStyle().maxHeight).toBe('108px');
+                panel.remove();
+                act(() => {
+                    jest.advanceTimersByTime(300);
+                });
+                expect(frameStyle().maxHeight).toBe('');
+                addPanel(REST);
+                act(() => {
+                    jest.advanceTimersByTime(300);
+                });
+                expect(frameStyle().maxHeight).toBe('108px');
+            });
+
+            test('is as tall as the blocks when even that does not reach the panel', () => {
+                addPanel(REST + 181);
+                const { getByTestId } = renderHint({ scratchBlocks: blocksOf(1000, 300), blocksXml: BLOCKS_XML });
+                expect(getByTestId('lesson-hint').getAttribute('data-roomy')).toBe('true');
+                expect(frameStyle().maxHeight).toBe('');
+            });
+
+            test('does not get 1px taller by rounding, without a scroll bar for it', () => {
+                addPanel(REST);
+                // 500.9 × 0.55 + 16 < 320 なので広げない。300 × 0.6069 + 16 = 198.07、前は 300 × 0.6065 + 16 = 197.95
+                const { getByTestId } = renderHint({ scratchBlocks: blocksOf(500.9, 300), blocksXml: BLOCKS_XML });
+                expect(getByTestId('lesson-hint').getAttribute('data-roomy')).toBe('false');
+                expect(getByTestId('lesson-hint-blocks').style.height).toBe('199px');
+                expect(frameStyle().maxHeight).toBe('198px');
+                expect(frameStyle().overflowY).toBe('hidden');
+            });
+        });
+
         test('are stacked above the Ruby when there is Ruby', () => {
             const { getByTestId } = renderHint({
                 scratchBlocks: wideBlocks(1000),

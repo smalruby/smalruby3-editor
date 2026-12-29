@@ -13,7 +13,8 @@ const HINT_BLOCKS_READABLE_SCALE = 0.55;
 // Blockly の縮小の下限（既定は 0.3）。keepReadable でないとき、幅の広いかたまりがここで止まって右が切れないように
 // 下げておく
 const HINT_BLOCKS_MIN_SCALE = 0.1;
-const PADDING = 8;
+// 絵のまわりの余白（px）
+export const PADDING = 8;
 // ハットブロックの帽子は原点より上に描かれる（lib/backpack/block-to-image.js と同じ補正）
 const HAT_PADDING = 16;
 // スクリプトとスクリプトのあいだ（ワークスペースの単位）
@@ -69,8 +70,10 @@ const stackTopBlocks = (workspace) => {
  * @param {string} mediaPath - ブロックの画像の置き場所。
  * @param {string} colorMode - 色のモード（lib/settings/color-mode）。
  * @param {boolean} keepReadable - 字が読める大きさより小さくしないか（入らない分は、外の枠を横にスクロールする）。
- * @returns {{workspace: object, readableWidth: number, readableHeight: number, refit: Function}} ワークスペース（dispose は
- *   呼ぶ側）、字が読める大きさで描いたときの幅と高さ（px）、枠の幅が変わったときに大きさを合わせ直す関数（合わせ直したら true を返す）。
+ * @returns {{workspace: object, readableWidth: number, readableHeight: number, heightsAt: Function, refit: Function}}
+ *   ワークスペース（dispose は呼ぶ側）、字が読める大きさで描いたときの幅と高さ（px）、枠の幅（px）を渡すと絵の高さ（px）を返す関数
+ *   （`now` はいまの決まり、`shrunk` は下限を付けずに枠の幅まで縮めたとき）、枠の幅が変わったときに大きさを合わせ直す関数（合わせ直したら
+ *   true を返す）。
  */
 const renderBlocks = (scratchBlocks, div, xml, mediaPath, colorMode, keepReadable) => {
     // inject は main workspace を差し替えるので、エディタのワークスペースを戻す
@@ -125,12 +128,21 @@ const renderBlocks = (scratchBlocks, div, xml, mediaPath, colorMode, keepReadabl
         const topAt = (scale) => PADDING + (hasHat ? HAT_PADDING * scale : 0);
         const heightAt = (scale) => Math.max(Math.ceil((box.bottom - box.top) * scale + topAt(scale) + PADDING), 1);
         const shownWidth = () => div.getBoundingClientRect().width;
+        // 吹き出しの幅より広いかたまり（「言う」に「と」を入れたものなど）は、右が切れないように縮めて描く
+        const scaleAt = (shown, fullWidth = contentWidth) =>
+            shown > PADDING * 2 && shown + 1 < naturalWidth ? (shown - PADDING * 2) / fullWidth : HINT_BLOCKS_SCALE;
+        const heightsAt = (frameWidth) => {
+            const shown = Math.min(naturalWidth, frameWidth);
+            return {
+                now: heightAt(scaleAt(keepReadable ? Math.max(shown, readableWidth) : shown)),
+                // 下限を付ける前（#5304 の前）の倍率は、切り上げた幅で割っていた。1px 高くならないよう、同じ式で求める
+                shrunk: heightAt(scaleAt(shown, (naturalWidth - PADDING * 2) / HINT_BLOCKS_SCALE)),
+            };
+        };
         let fittedWidth = 0;
         const fit = () => {
             fittedWidth = shownWidth();
-            // 吹き出しの幅より広いかたまり（「言う」に「と」を入れたものなど）は、右が切れないように縮めて描く
-            const narrow = fittedWidth > PADDING * 2 && fittedWidth + 1 < naturalWidth;
-            const scale = narrow ? (fittedWidth - PADDING * 2) / contentWidth : HINT_BLOCKS_SCALE;
+            const scale = scaleAt(fittedWidth);
             if (workspace.scale !== scale) workspace.setScale(scale);
             div.style.height = `${heightAt(scale)}px`;
             scratchBlocks.svgResize(workspace);
@@ -146,7 +158,7 @@ const renderBlocks = (scratchBlocks, div, xml, mediaPath, colorMode, keepReadabl
             fit();
             return true;
         };
-        return { workspace, readableWidth, readableHeight: heightAt(HINT_BLOCKS_READABLE_SCALE), refit };
+        return { workspace, readableWidth, readableHeight: heightAt(HINT_BLOCKS_READABLE_SCALE), heightsAt, refit };
     } catch (err) {
         // 描けなかったワークスペースを Blockly の一覧（common.getAllWorkspaces）に残さない
         workspace.dispose();
@@ -160,6 +172,7 @@ const LessonHintBlocks = ({
     mediaPath,
     colorMode = DEFAULT_MODE,
     keepReadable = false,
+    frameStyle = null,
     onRendered,
 }) => {
     const ref = useRef(null);
@@ -176,8 +189,9 @@ const LessonHintBlocks = ({
             console.warn('[lesson-hint] could not render the hint blocks:', err);
         }
         const notify = () => {
-            if (onRendered)
-                onRendered(rendered ? rendered.readableWidth : 0, xml, rendered ? rendered.readableHeight : 0);
+            if (!onRendered) return;
+            if (rendered) onRendered(rendered.readableWidth, xml, rendered.readableHeight, rendered.heightsAt);
+            else onRendered(0, xml, 0, null);
         };
         notify();
         // 描いたあとに吹き出しの幅が変わる（命令一覧を開いてエディタが狭くなる・画面の大きさを変える）ときも合わせ直す
@@ -205,7 +219,7 @@ const LessonHintBlocks = ({
 
     const blocks = <div ref={ref} className={styles.blocks} data-testid="lesson-hint-blocks" />;
     return keepReadable ? (
-        <div className={styles.blocksFrame} data-testid="lesson-hint-blocks-frame">
+        <div className={styles.blocksFrame} data-testid="lesson-hint-blocks-frame" style={frameStyle}>
             {blocks}
         </div>
     ) : (
@@ -215,6 +229,8 @@ const LessonHintBlocks = ({
 
 LessonHintBlocks.propTypes = {
     colorMode: PropTypes.string,
+    // 絵の枠の高さの上限（keepReadable のとき。lesson-hint.jsx が、練習用のパネルを隠さないために決める）
+    frameStyle: PropTypes.shape({ maxHeight: PropTypes.number, overflowY: PropTypes.string }),
     keepReadable: PropTypes.bool,
     mediaPath: PropTypes.string.isRequired,
     onRendered: PropTypes.func,

@@ -938,6 +938,29 @@ const overlapArea = (a, b) =>
     Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) *
     Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
 
+// 吹き出しをその幅と高さで置いたときの、パネルごとの重なる広さ（px²）
+const panelAreas = (place, panels, width, height) => {
+    const { left, top } = place(width, height);
+    return panels.map((panel) => overlapArea({ left, top, right: left + width, bottom: top + height }, panel));
+};
+
+/**
+ * 吹き出しが、絵を縮めていたとき（#5304 の前）のふつうの幅と高さで置いたときより、練習用のパネルを広く隠すか（#5600）。
+ * @param {object} args - 引数。
+ * @param {Function} args.place - 吹き出しの幅と高さ（px）を渡すと、置き方 `{left, top}` を返す関数。
+ * @param {Array<object>} args.panels - 開いている練習用のパネルの矩形（`findPracticePanelRects`）。
+ * @param {number} args.width - いまの幅（px）。
+ * @param {number} args.height - いまの高さ（px）。
+ * @param {number} args.normal - ふつうの幅（px）。
+ * @param {number} args.normalHeight - 絵を縮めていたときの、ふつうの幅での高さ（px）。
+ * @returns {boolean} どれかのパネルを、より広く隠すか。
+ */
+export const hintCoversMore = ({ place, panels, width, height, normal, normalHeight }) => {
+    if (panels.length === 0) return false;
+    const before = panelAreas(place, panels, normal, normalHeight);
+    return panelAreas(place, panels, width, height).some((area, i) => area > before[i]);
+};
+
 // 広げる幅を決めるときに、少しずつ狭める幅（px）
 const WIDEN_STEP = 4;
 
@@ -951,23 +974,22 @@ const WIDEN_STEP = 4;
  * @param {?{right: number}} args.palette - パレットの矩形（出ていなければ null）。
  * @param {Array<object>} [args.panels] - 開いている練習用のパネルの矩形（`findPracticePanelRects`）。
  * @param {Function} [args.heightAt] - 吹き出しの幅（px）を渡すと、その幅での高さ（px）を返す関数。`panels` があれば要る。
+ * @param {number} [args.normalHeight] - 広げないときの重なりを求める高さ（px）。絵を縮めていたときの高さを渡すと、そのときより
+ *   広く隠さない（#5600）。省くと `heightAt(normal)`。
  * @param {number} args.normal - 広げないときの幅の上限（px）。これより狭くはしない。
  * @param {number} args.wide - 広げるときの幅の上限（px）。
  * @returns {number} 幅の上限（px）。
  */
-export const hintWideWidth = ({ place, palette, panels = [], heightAt, normal, wide }) => {
-    const coveredAreas = (width) => {
-        if (panels.length === 0) return [];
-        const height = heightAt(width);
-        const { left, top } = place(width, height);
-        return panels.map((panel) => overlapArea({ left, top, right: left + width, bottom: top + height }, panel));
-    };
-    const normalAreas = coveredAreas(normal);
+export const hintWideWidth = ({ place, palette, panels = [], heightAt, normalHeight = null, normal, wide }) => {
+    const base = panels.length > 0 && normalHeight === null ? heightAt(normal) : normalHeight;
+    const coversMore = (width) =>
+        panels.length > 0 &&
+        hintCoversMore({ place, panels, width, height: heightAt(width), normal, normalHeight: base });
     for (let width = wide; width > normal; width -= WIDEN_STEP) {
         const placement = place(width);
         // 左下の角は、決まりでパレットの上に置く（パレットを使わないページ）
         const offPalette = !palette || placement.side === HINT_CORNERS.LEFT || placement.left >= palette.right;
-        if (offPalette && coveredAreas(width).every((area, i) => area <= normalAreas[i])) return width;
+        if (offPalette && !coversMore(width)) return width;
     }
     return normal;
 };
