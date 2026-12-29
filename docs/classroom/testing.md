@@ -143,11 +143,11 @@ await page.evaluate(() => {
 ### 実行方法
 
 ```bash
-# 認証なしテスト（バリデーション、CORS等）
 docker compose run --rm -w /app/infra/smalruby-classroom infra npm run test:integration
-
-# 教師フロー含む全テスト（DEV_BYPASS_TOKEN を使用）
-docker compose run --rm -w /app/infra/smalruby-classroom -e GOOGLE_ID_TOKEN=<DEV_BYPASS_TOKEN> infra npm run test:integration
 ```
 
-`DEV_BYPASS_TOKEN` は `infra/smalruby-classroom/.env.stg` に記載されています。
+宛先（`CLASSROOM_API_ENDPOINT`）と `DEV_BYPASS_TOKEN` は、`infra/smalruby-classroom/.env`（`.env.stg` への symlink）から読みます。
+`DEV_BYPASS_TOKEN` があれば教師フローも動き、無ければ skip されて、認証なしのテスト（バリデーション・CORS など）だけになります。
+本物の先生のトークンで流すときは `-e GOOGLE_ID_TOKEN=...` を渡します（こちらを優先します）。
+
+devcontainer の中では、プロキシを通すために `NODE_USE_ENV_PROXY=1` を付けて直接流します。
