@@ -692,6 +692,7 @@ test/helpers/*
 !test/helpers/performance-marks.js
 !test/helpers/lesson-goal-operations.js
 !test/helpers/lesson-goal-partner.js
+!test/helpers/lesson-program-stub.jsx
 !test/helpers/compile-css.js
 !test/helpers/web-locks.js
 

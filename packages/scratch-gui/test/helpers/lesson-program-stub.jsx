@@ -75,7 +75,14 @@ const Program = ({ lesson }) => {
                     );
                 })}
             {follow && (
-                <FollowPanel lineCount={program.split('\n').length - rules} onGoToLine={goToLine} lastLine={lastLine} position={follow.position} record={follow.record} onMove={move} />
+                <FollowPanel
+                    lineCount={program.split('\n').length - rules}
+                    onGoToLine={goToLine}
+                    lastLine={lastLine}
+                    position={follow.position}
+                    record={follow.record}
+                    onMove={move}
+                />
             )}
         </div>
     );

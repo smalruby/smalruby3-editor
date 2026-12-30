@@ -597,7 +597,7 @@ const useTeacherAssignment = ({
         };
         if (starterMode === 'new') {
             if (starterSource?.source === 'file') return fromZip(starterSource.blob);
-            await putLessonProgramInProject();
+            if (!(await putLessonProgramInProject())) throw new Error('the program cannot be converted');
             return JSON.parse(vm.toJSON());
         }
         if (starterMode === 'keep' && selectedClassroom) {

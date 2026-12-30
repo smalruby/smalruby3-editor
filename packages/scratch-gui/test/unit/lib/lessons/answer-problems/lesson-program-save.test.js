@@ -30,14 +30,22 @@ const vm = {
         calls.push('save');
         return Promise.resolve(new ArrayBuffer(1));
     },
+    toJSON: () => {
+        calls.push('read');
+        return '{"targets":[]}';
+    },
 };
-const openLesson = (canConvert) => {
+const openLesson = (convert) => {
     publishLessonProgram({ id: 'lesson' });
     removePutter = setLessonPutter(() => {
         calls.push('put');
-        return Promise.resolve(canConvert);
+        return convert();
     });
 };
+const converts = () => Promise.resolve(true);
+// 書いたものを変換できない / 変換かブロックに入れる途中で落ちる
+const doesNotConvert = () => Promise.resolve(false);
+const fails = () => Promise.reject(new Error('apply'));
 beforeEach(() => {
     calls = [];
 });
@@ -51,11 +59,14 @@ describe('a bug report', () => {
         const { result } = renderHook(() => useBugReportSubmit({ vm, scratchBlocks: null, projectTitle: 'a' }));
         await act(() => result.current.submitReport({ idToken: 't', description: 'd' }));
     };
-    test('has the program of the lesson, and is sent even if it cannot be converted', async () => {
-        openLesson(false);
-        await report();
-        expect(calls).toEqual(['put', 'save']);
-    });
+    test.each([doesNotConvert, fails])(
+        'is sent even if the program of the lesson cannot be put in (%p)',
+        async (put) => {
+            openLesson(put);
+            await report();
+            expect(calls).toEqual(['put', 'save']);
+        },
+    );
     test('outside a lesson, saves as before', async () => {
         await report();
         expect(calls).toEqual(['save']);
@@ -63,7 +74,7 @@ describe('a bug report', () => {
 });
 
 describe('the starter of a teacher', () => {
-    const saveStarter = async () => {
+    const openStarter = async () => {
         const showError = jest.fn();
         const deps = {
             idToken: 't',
@@ -82,21 +93,38 @@ describe('the starter of a teacher', () => {
         await act(async () => {
             result.current.handleUseCurrentProjectAsStarter();
         });
+        return { result, showError };
+    };
+    const saveStarter = async () => {
+        const { result, showError } = await openStarter();
         await act(async () => {
             await result.current.handleSaveAssignment();
         });
         return showError;
     };
     test('has the program of the lesson', async () => {
-        openLesson(true);
+        openLesson(converts);
         await saveStarter();
         expect(calls).toEqual(['put', 'save']);
     });
-    test('is not saved without what is written, and says so', async () => {
-        openLesson(false);
+    test.each([doesNotConvert, fails])('is not saved without what is written, and says so (%p)', async (put) => {
+        mockSetAssignment.mockClear();
+        openLesson(put);
         const showError = await saveStarter();
         expect(calls).toEqual(['put']);
         expect(showError).toHaveBeenCalled();
-        expect(mockSetAssignment).toHaveBeenCalledTimes(1);
+        expect(mockSetAssignment).not.toHaveBeenCalled();
+    });
+    test('is not described from the program before, and says so', async () => {
+        openLesson(doesNotConvert);
+        const { result } = await openStarter();
+        await act(async () => {
+            await result.current.handleDescribeFromStarter({ confirmed: true });
+        });
+        expect(calls).toEqual(['put']);
+        expect(result.current.starterDescribe).toEqual({
+            status: 'failed',
+            message: expect.stringContaining('could not be read'),
+        });
     });
 });

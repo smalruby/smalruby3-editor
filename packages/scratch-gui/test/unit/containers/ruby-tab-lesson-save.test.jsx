@@ -211,6 +211,21 @@ test('a line which cannot be read stops the save and tells it, as usual; the nex
     expect(applied).toEqual([['target-1', expect.stringContaining('a = 3')]]);
 });
 
+test('the errors of the last conversion go away when the lines written next cannot be read', async () => {
+    const tab = await setup();
+    await tab.publish(lessonOf('a = 1 + 2'));
+    targetCodeToBlocks.mockImplementation(() =>
+        Promise.resolve({
+            result: false,
+            errors: [{ row: 0, column: 0, source: 'a', text: 'wrong', type: 'error' }],
+        }),
+    );
+    await tab.save();
+    expect(tab.gui().rubyCode.errors).toHaveLength(1);
+    await tab.publish(lessonOf('a = @'));
+    expect(tab.gui().rubyCode.errors).toEqual([]);
+});
+
 test('the next challenge: the program of the last one does not go to a project, nor is its error told', async () => {
     const tab = await setup();
     await tab.publish(lessonOf('a = 2'));

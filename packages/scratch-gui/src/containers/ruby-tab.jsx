@@ -2432,7 +2432,12 @@ const RubyTab = (props) => {
         }
         const { errors, ruby, sourceMap } = dnclToRuby(lessonSource);
         setDnclEditError(errors.length > 0);
-        if (errors.length > 0) return;
+        if (errors.length > 0) {
+            // The markers of the last conversion are taken off, as in the Japanese tab (dispatchCode): the lines
+            // which cannot be read have their own
+            if (rubyCode.errors.length > 0) updateRubyCodeErrorsState([]);
+            return;
+        }
         // The editor has no lines of the rules of the course, which are over the program in the project
         const addedLines = lessonSource.split('\n').length - lesson.program.split('\n').length;
         dnclSourceMapRef.current = Object.assign(Object.create(sourceMap), {

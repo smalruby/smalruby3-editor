@@ -708,6 +708,14 @@ const save = async () => {
     await page.waitForTimeout(600);
     await press();
     check('動いているあいだに保存しても、止まらない', (await page.evaluate(() => window.smalruby.vm.runtime.threads.length)) > 0);
+    // 変換の誤りの印は、書きかえて読めない行になったら消える（前の誤りの文を残さない）
+    const converted = () => page.evaluate(() => window.monaco.editor.getModelMarkers({ owner: 'smalruby' }).length);
+    await write('x = "a" + 1');
+    await page.keyboard.press('Control+s');
+    await page.waitForTimeout(1200);
+    check('ブロックにできない行があると、印が付く', (await converted()) === 1, await converted());
+    await write('もし 1 ならば');
+    check('読めない行に書きかえると、前の誤りの印が消える', (await converted()) === 0, await converted());
     // 読めない行
     await write('a = @');
     const kept = await savedCount();
