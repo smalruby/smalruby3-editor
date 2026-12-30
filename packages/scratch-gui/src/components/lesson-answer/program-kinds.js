@@ -11,10 +11,15 @@ const translate = (intl) => (key, params) => intl.formatMessage(answerMessage(ke
 /**
  * 止まったときの文（`(04) 行目で止まりました` と、その理由）。
  * @param {function(string, object): string} t - 文言の関数。
- * @param {{kind: string, line: ?number, message: string}} error - 誤り（run-program.js）。
+ * @param {object} error - 誤り（run-program.js）。
+ * @param {string} error.kind - 種類（`RUN_ERRORS`）。
+ * @param {?number} error.line - 行番号。
+ * @param {string} [error.message] - 読めない行の理由（日本語タブと同じ文）。
+ * @param {{key: string, values: object}} [error.reason] - 読めない行のほかの理由。
  * @returns {{title: string, message: string}} 文。
  */
-const describeError = (t, { kind, line, message }) => {
+const describeError = (t, { kind, line, message: unreadable, reason }) => {
+    const message = reason ? t(reason.key, reason.values) : unreadable;
     const isUnreadable = [RUN_ERRORS.SYNTAX, RUN_ERRORS.UNSUPPORTED].includes(kind);
     if (line === null) return { title: t(isUnreadable ? 'unreadable' : 'stopped'), message };
     return { title: t(isUnreadable ? 'unreadableAt' : 'stoppedAt', { line: lineLabel(line) }), message };

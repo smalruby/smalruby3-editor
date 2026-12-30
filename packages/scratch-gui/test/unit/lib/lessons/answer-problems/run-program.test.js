@@ -8,6 +8,13 @@ import '../../../../helpers/performance-marks';
 const FROM_ONE = '# すべての配列の添字は 1 から始まる。';
 const lineOrder = ({ steps }) => steps.map(({ line }) => line);
 
+// 理由は、文ではなく種類と値で持つ（文は answer.locale.js。言葉は lesson-answer-stop-words.test.js）
+const outOf = (name, index, first, last) => ({
+    key: 'reason.indexOutOfRange',
+    values: { kind: name ? 'list' : 'string', name, index: String(index), first: String(first), last: String(last) },
+});
+const DIVISION = { key: 'reason.divisionByZero', values: {} };
+
 describe('the record', () => {
     test('has the line to run next, the values before it runs, and what is shown', async () => {
         const { steps, out, error } = await runProgram(lines('x = 1', 'x = x + 2', '表示する(x)'));
@@ -104,7 +111,7 @@ describe('the record', () => {
         expect(error).toEqual({
             line: 2,
             kind: 'runtime',
-            message: '配列「A」の番号が 3 になりました。使える番号は 1 から 2 までです。',
+            reason: outOf('A', 3, 1, 2),
         });
     });
 });
@@ -239,42 +246,55 @@ describe('what the VM does with a value', () => {
 
 describe('stops, and tells the line and why', () => {
     test.each([
-        ['an index past the array', lines('A = [1, 2]', 'A[2] = 3'), 2, 'runtime', /番号が 2 に.*0 から 1 まで/],
+        ['an index past the array', lines('A = [1, 2]', 'A[2] = 3'), 2, 'runtime', outOf('A', 2, 0, 1)],
         [
             'an index before the array',
             lines(FROM_ONE, 'A = [1, 2]', '', 'x = A[0]'),
             3,
             'runtime',
-            /番号が 0 に.*1 から 2/,
+            outOf('A', 0, 1, 2),
         ],
-        ['an empty array', lines('A = []', '表示する(A[0])'), 2, 'runtime', /「A」は空/],
-        ['an index out of a string', lines('s = "abc"', '表示する(s[3])'), 2, 'runtime', /文字列の番号が 3 に/],
+        [
+            'an empty array',
+            lines('A = []', '表示する(A[0])'),
+            2,
+            'runtime',
+            { key: 'reason.empty', values: { kind: 'list', name: 'A' } },
+        ],
+        ['an index out of a string', lines('s = "abc"', '表示する(s[3])'), 2, 'runtime', outOf(null, 3, 0, 2)],
         [
             'an index in a condition',
             lines('A = [1]', 'i = 0', 'A[i] > 0 の間繰り返す:', '    i = i + 1'),
             3,
             'runtime',
-            /番号が 1/,
+            outOf('A', 1, 0, 0),
         ],
-        ['an index in an array', lines('A = [1]', 'B = [2, A[1]]'), 2, 'runtime', /番号が 1/],
+        ['an index in an array', lines('A = [1]', 'B = [2, A[1]]'), 2, 'runtime', outOf('A', 1, 0, 0)],
         [
             'an index in a function',
             lines('A = [1]', '関数 f(i):', '    A[i] を返す', 'x = f(5)'),
             3,
             'runtime',
-            /番号が 5/,
+            outOf('A', 5, 0, 0),
         ],
-        ['a division by 0', lines('x = 0', '表示する(1 / x)'), 2, 'runtime', /0 で割る/],
-        ['a quotient by 0', lines('x = 0', '表示する(1 ÷ x)'), 2, 'runtime', /0 で割る/],
-        ['a remainder by 0', '表示する(1 % 0)', 1, 'runtime', /0 で割る/],
+        ['a division by 0', lines('x = 0', '表示する(1 / x)'), 2, 'runtime', DIVISION],
+        ['a quotient by 0', lines('x = 0', '表示する(1 ÷ x)'), 2, 'runtime', DIVISION],
+        ['a remainder by 0', '表示する(1 % 0)', 1, 'runtime', DIVISION],
         ['a line it cannot read', lines('x = 1', 'x = '), 2, 'syntax', /./],
         ['a loop with no lines', lines('x = 1', 'x < 3 の間繰り返す:'), 2, 'syntax', /字下げ/],
         ['a command it does not have', lines('x = 1', 'nanika(1)'), 2, 'syntax', /nanika/],
-        ['what makes no blocks', lines('A = [1]', 'A[0] += 1'), 2, 'unsupported', /使えない書き方/],
-    ])('%s', async (_name, source, line, kind, message) => {
+        [
+            'what makes no blocks',
+            lines('A = [1]', 'A[0] += 1'),
+            2,
+            'unsupported',
+            { key: 'reason.unsupported', values: {} },
+        ],
+    ])('%s', async (_name, source, line, kind, why) => {
         const { error, steps } = await runProgram(source);
-        expect(error).toMatchObject({ line, kind });
-        expect(error.message).toMatch(message);
+        // 読めない行の理由は、ふだんの日本語タブと同じ文のまま
+        if (kind === 'syntax') expect(error).toEqual({ line, kind, message: expect.stringMatching(why) });
+        else expect(error).toEqual({ line, kind, reason: why });
         // 止まった行は、記録の最後にある（動かす前に分かるものは、記録が無い）
         if (kind === 'runtime') expect(steps[steps.length - 1].line).toBe(line);
         else expect(steps).toEqual([]);
@@ -297,8 +317,7 @@ describe('stops, and tells the line and why', () => {
     test('a program which waits for an answer: there is no place to type it', async () => {
         for (const input of ['【外部からの入力】', '【整数を入力】']) {
             const { error } = await runProgram(`a = 1\nx = ${input}\n表示する(x)`);
-            expect(error).toMatchObject({ kind: 'unsupported', line: null });
-            expect(error.message).toContain('入力');
+            expect(error).toEqual({ kind: 'unsupported', line: null, reason: { key: 'reason.input', values: {} } });
         }
     });
 
@@ -309,11 +328,13 @@ describe('stops, and tells the line and why', () => {
             error: {
                 kind: 'runtime',
                 line: 4,
-                message: '配列「Hosu」の番号が 0 になりました。使える番号は 1 から 5 までです。',
+                reason: outOf('Hosu', 0, 1, 5),
             },
         });
     });
 });
+
+const ENDLESS_PROGRAM = { key: 'reason.endlessProgram', values: {} };
 
 describe('a program without an end', () => {
     test.each([
@@ -359,14 +380,13 @@ describe('a program without an end', () => {
         ['a loop in a function', lines('関数 f(a):', '    a < 5 の間繰り返す:', '        b = 1', 'f(1)'), 2],
     ])('%s is stopped at the limit, with the line of the loop', async (_name, source, line) => {
         const { error, steps } = await runProgram(source);
-        expect(error).toMatchObject({ kind: 'endless', line });
-        expect(error.message).toContain('終わりません');
+        expect(error).toEqual({ kind: 'endless', line, reason: { key: 'reason.endlessLoop', values: {} } });
         expect(steps.length).toBeLessThanOrEqual(3001);
     });
 
     test('a function that calls itself', async () => {
         const { error } = await runProgram(lines('関数 f(a):', '    f(a + 1)', 'f(1)'));
-        expect(error).toMatchObject({ kind: 'endless', line: 2 });
+        expect(error).toEqual({ kind: 'endless', line: 2, reason: ENDLESS_PROGRAM });
     });
 
     test('stops by the time too', async () => {
@@ -374,7 +394,7 @@ describe('a program without an end', () => {
             limit: Infinity,
             timeLimit: 50,
         });
-        expect(error).toMatchObject({ kind: 'endless', line: null });
+        expect(error).toEqual({ kind: 'endless', line: null, reason: ENDLESS_PROGRAM });
     });
 
     test('a long program with an end is not stopped', async () => {
