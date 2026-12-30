@@ -239,8 +239,10 @@ const LessonEditor = ({ editor, lesson, monaco, onHeightChange, onOpen }) => {
                 {follow && (
                     <FollowPanel
                         lastLine={lastLine}
+                        lineCount={program.split('\n').length - promiseLineCount(program)}
                         position={follow.position}
                         record={follow.record}
+                        onGoToLine={goToLine}
                         onMove={move}
                     />
                 )}

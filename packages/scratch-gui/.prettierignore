@@ -692,6 +692,7 @@ test/helpers/*
 !test/helpers/performance-marks.js
 !test/helpers/lesson-goal-operations.js
 !test/helpers/lesson-goal-partner.js
+!test/helpers/lesson-program-stub.jsx
 !test/helpers/compile-css.js
 !test/helpers/web-locks.js
 
@@ -972,6 +973,7 @@ test/unit/containers/*
 !test/unit/containers/lesson-analytics.test.jsx
 !test/unit/containers/lesson-answer.test.jsx
 !test/unit/containers/ruby-tab-lesson-locale.test.jsx
+!test/unit/containers/ruby-tab-lesson-save.test.jsx
 !test/unit/containers/dncl-code-tab-problem.test.jsx
 !test/unit/containers/prompt-default-scope.test.jsx
 !test/unit/containers/lesson-progress-sync.test.jsx

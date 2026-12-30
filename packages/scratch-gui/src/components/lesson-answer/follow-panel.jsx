@@ -44,8 +44,10 @@ const noteOf = (record, position, line) => {
     return record.steps[position].line === line ? 'lastTime' : 'noMore';
 };
 
-const FollowPanel = ({ lastLine = null, onMove, position, record }) => {
+const FollowPanel = ({ lastLine = null, lineCount, onGoToLine, onMove, position, record }) => {
     const intl = useIntl();
+    const [chosenLine, setChosenLine] = useState(1);
+    const handleChooseLine = useCallback((e) => setChosenLine(Number(e.target.value)), []);
     const t = (key, params) => intl.formatMessage(answerMessage(key), params);
     const last = record.steps.length - 1;
     const { line, out, vars } = record.steps[position];
@@ -78,6 +80,29 @@ const FollowPanel = ({ lastLine = null, onMove, position, record }) => {
                 <span className={styles.followPosition} data-testid="lesson-answer-follow-position" role="status">
                     {t(line === null ? 'finished' : 'position', place)}
                 </span>
+                {/* 行番号を押すのと同じことを、キーボードでする所。フォーカスが来たときだけ見える */}
+                <span className={styles.followJump}>
+                    <select
+                        aria-label={t('followLine')}
+                        data-testid="lesson-answer-follow-line"
+                        value={Math.min(chosenLine, lineCount)}
+                        onChange={handleChooseLine}
+                    >
+                        {Array.from({ length: lineCount }, (_, index) => (
+                            <option key={index} value={index + 1}>
+                                {lineLabel(index + 1)}
+                            </option>
+                        ))}
+                    </select>
+                    <ValueButton
+                        className={styles.smallButton}
+                        data-testid="lesson-answer-follow-go"
+                        value={Math.min(chosenLine, lineCount)}
+                        onPress={onGoToLine}
+                    >
+                        <span>{t('followGo')}</span>
+                    </ValueButton>
+                </span>
             </div>
             {/* 読み上げに届くように、文が無いあいだも置いておく */}
             <div className={styles.followNote} data-testid="lesson-answer-follow-note" role="status">
@@ -103,6 +128,10 @@ const FollowPanel = ({ lastLine = null, onMove, position, record }) => {
 FollowPanel.propTypes = {
     // 行番号を押したが、進む先が無い行
     lastLine: PropTypes.number,
+    // プログラムの行の数（約束の行は数えない）
+    lineCount: PropTypes.number.isRequired,
+    // 次にその行が動く所まで進む
+    onGoToLine: PropTypes.func.isRequired,
     onMove: PropTypes.func.isRequired,
     position: PropTypes.number.isRequired,
     record: PropTypes.shape({ out: PropTypes.array.isRequired, steps: PropTypes.array.isRequired }).isRequired,
