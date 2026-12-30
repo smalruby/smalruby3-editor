@@ -93,6 +93,7 @@ const setup = async () => {
     const target = {
         id: 'target-1',
         isStage: false,
+        variables: {},
         blocks: { getScripts: () => ['top'], getBlock: () => ({}), getOpcode: () => 'data_setvariableto' },
     };
     const vm = {
@@ -169,6 +170,7 @@ const setup = async () => {
     const gui = () => store.getState().scratchGui;
     return {
         gui,
+        vm,
         publish: (program) => settle(() => publishLessonProgram(program)),
         // 作品が新しくなった（編集するスプライトが変わる）
         replaceProject: (id) =>
@@ -359,6 +361,65 @@ test('only the program of a lesson stops at the mistakes which stop the record',
     await tab.settle(() => mockExecuteLine(1));
     expect(startRun).toHaveBeenCalledTimes(2);
     expect(startRun.mock.calls[1][0].stopOn).toBeUndefined();
+    startRun.mockRestore();
+});
+
+// 判定の記録は、毎回新しい VM で動かす。画面でも、動かすたびに変数を 0、配列を空から始める（#5815）
+test('only the program of a lesson starts with the variables cleared, each time it runs', async () => {
+    const startRun = jest.spyOn(DnclRuntimeWarnings.prototype, 'startRun').mockImplementation(() => {});
+    const tab = await setup();
+    const { editingTarget, runtime } = tab.vm;
+    const count = { name: 'goukei', type: '', value: 150 };
+    const list = { name: 'Kazu', type: 'list', value: [1, 2] };
+    editingTarget.variables = { count, list };
+    const started = [];
+    runtime.toggleScript.mockImplementation(() => started.push([count.value, list.value]));
+    await tab.settle(() => runLessonProgram());
+    count.value = 150;
+    list.value = [1, 2];
+    await tab.settle(() => runLessonProgram());
+    expect(started).toEqual([
+        [0, []],
+        [0, []],
+    ]);
+    count.value = 150;
+    list.value = [1, 2];
+    // おえても、値は残る。おえたあとは、ふだんの日本語タブと同じく、残った値から続ける
+    await tab.publish(null);
+    expect(count.value).toBe(150);
+    await tab.settle(() => mockExecuteLine(1));
+    await tab.settle(() => mockExecuteLine(1));
+    expect(started).toHaveLength(3);
+    expect(started[2]).toEqual([150, [1, 2]]);
+    startRun.mockRestore();
+});
+
+// ブロックに変換しているあいだに、ほかの作品が開いた・レッスンがおわったときは、利用者の作品の値なので消さない（#5815）
+test.each([
+    // 本物の VM では、作品が先に替わり、レッスンのおわりはあとから届く
+    ['another project is opened', (vm, opened) => Object.assign(vm, { editingTarget: opened })],
+    ['the lesson ends', () => publishLessonProgram(null)],
+])('the values stay when %s while the program is made into blocks', async (_name, happen) => {
+    const startRun = jest.spyOn(DnclRuntimeWarnings.prototype, 'startRun').mockImplementation(() => {});
+    const tab = await setup();
+    const { editingTarget } = tab.vm;
+    editingTarget.variables = { count: { name: 'goukei', type: '', value: 150 } };
+    const opened = { ...editingTarget, id: 'target-2', variables: { score: { name: 'score', type: '', value: 7 } } };
+    targetCodeToBlocks.mockImplementation(() =>
+        Promise.resolve({
+            result: true,
+            errors: [],
+            blocks: {},
+            apply: () => {
+                happen(tab.vm, opened);
+                return Promise.resolve();
+            },
+        }),
+    );
+    await tab.settle(() => runLessonProgram());
+    expect(startRun).toHaveBeenCalledTimes(1);
+    expect(editingTarget.variables.count.value).toBe(150);
+    expect(opened.variables.score.value).toBe(7);
     startRun.mockRestore();
 });
 
