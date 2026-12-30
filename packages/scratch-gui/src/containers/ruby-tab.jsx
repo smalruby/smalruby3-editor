@@ -353,7 +353,13 @@ const RubyTab = (props) => {
     // Whether the editor holds the program in Japanese. It follows the tab: true in the
     // Japanese tab, false in the Ruby tab (docs/dncl/design.md 1 章). On the other tabs it keeps
     // the language of the last text tab, and the Code tab narrows the blocks while it is true.
-    const [dnclMode, setDnclMode] = useState(() => isJapaneseLocale(locale) && getInitialDnclMode());
+    // Changing the display language makes the tab anew: a lesson with answers to write goes on in the Japanese tab, in
+    // every locale and whatever the URL asked for.
+    const [dnclMode, setDnclMode] = useState(
+        () =>
+            (getLessonProgram() !== null && activeTabIndex === JAPANESE_TAB_INDEX) ||
+            (isJapaneseLocale(locale) && getInitialDnclMode()),
+    );
     // The Japanese text with errors the tab had before it was made anew (the window changed
     // between the PC and the phone layouts): the blocks do not hold it (issue #2774).
     const [restoredJapaneseDraft] = useState(() =>

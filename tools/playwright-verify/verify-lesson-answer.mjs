@@ -318,7 +318,11 @@ const languages = async () => {
         await menu.locator('[class*="language-menu-item"]', { hasText: name }).first().click();
         await page.waitForTimeout(2500);
     };
-    await open('trace-table-l1-table');
+    // 言語を替えると画面の全部が描き直される。URL の `tab=ruby` があっても、日本語タブの問題のまま続く
+    await goto(`tab=ruby&lesson=${pathOf('trace-table-l1-table')}`);
+    await ready();
+    await page.waitForFunction(() => window.monacoEditor && window.monacoEditor.getValue().startsWith('goukei'));
+    await page.waitForTimeout(500);
     const source = await program();
     await inputs().first().fill('30');
     for (const [name, tab] of [['にほんご', 'にほんご'], ['English', 'Japanese']]) {

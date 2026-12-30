@@ -1,5 +1,5 @@
 // 答えを書く問題のあいだは、表示の言語によらず、日本語タブを使えるままにする（問題のプログラムを日本語タブに出すため）。
-import { act, render } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
 import { Provider } from 'react-redux';
@@ -49,7 +49,7 @@ const LESSON = {
     values: {},
 };
 
-const setup = async () => {
+const setup = async (locale = 'ja') => {
     const target = { id: 'target-1', isStage: false };
     const vm = {
         runtime: {
@@ -83,7 +83,7 @@ const setup = async () => {
             dnclMode: { dnclMode: true, exitDnclModeExternallyRequested: false },
             lessonMode: lessonModeInitialState,
         },
-        locales: { locale: 'ja' },
+        locales: { locale },
     };
     const store = createStore((state = initial, action) => ({
         ...state,
@@ -124,4 +124,12 @@ test('leaves the Japanese tab when the display becomes English outside a lesson'
     const tab = await setup();
     await tab.setLocale('en');
     expect(tab.activeTab()).toBe(RUBY_TAB_INDEX);
+});
+
+// 表示の言語を替えると、画面の全部が描き直される（ConnectedIntlProvider の key）
+test('shows the program of the lesson when the tab is made anew in English', async () => {
+    publishLessonProgram(LESSON);
+    const tab = await setup('en');
+    expect(tab.activeTab()).toBe(JAPANESE_TAB_INDEX);
+    expect(screen.getByTestId('lesson-answer-program-area')).toBeTruthy();
 });
