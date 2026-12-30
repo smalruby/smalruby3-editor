@@ -513,13 +513,14 @@ describe.each([
         expect(crumb).toHaveFocus();
     });
 
-    test('［ログアウト］のように、出したものが無くなるときの［採点を続ける］は、いままでどおり確認を閉じる', () => {
+    test('名前のメニューの［ログアウト］→［採点を続ける］で、名前のボタンへフォーカスが戻る (#5582)', () => {
         render(<GradingScreen />);
         push(avatar());
         push(screen.getByTestId('classroom-teacher-logout'));
         push(stay());
         expect(question()).toBeNull();
         expect(popup()).toBeNull();
+        expect(avatar()).toHaveFocus();
     });
 
     test('クラス管理の外から出した確認では、［採点を続ける］で後ろの画面へフォーカスを移さない', () => {

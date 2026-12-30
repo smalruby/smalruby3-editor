@@ -1,6 +1,6 @@
 import classNames from 'classnames';
 import PropTypes from 'prop-types';
-import React, { useCallback, useEffect, useId, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { isMemberSeated } from '../../lib/classroom-presence.js';
 import BoardMenu, { BoardMenuItem } from './board-menu.jsx';
@@ -88,8 +88,16 @@ const TeacherMemberDetail = ({
     }, [selectedMember, memberMap, onOpenSubmission]);
 
     // ⋮ の［退室させる］は確認を開くだけ。確認の［退室させる］で退室させる（#1923 C3）。
-    const handleRemoveClick = useCallback(() => setConfirmingRemove(true), []);
-    const handleRemoveCancel = useCallback(() => setConfirmingRemove(false), []);
+    // ⋮ の項目が動くとき、フォーカスは ⋮ にある（board-menu.jsx）。［キャンセル］は消えるので、そこへ戻す（#5482）。
+    const removeOpenerRef = useRef(null);
+    const handleRemoveClick = useCallback(() => {
+        removeOpenerRef.current = document.activeElement;
+        setConfirmingRemove(true);
+    }, []);
+    const handleRemoveCancel = useCallback(() => {
+        setConfirmingRemove(false);
+        if (removeOpenerRef.current) removeOpenerRef.current.focus();
+    }, []);
     // onDeleteMember は生徒の ID を受け取る（クリックのイベントをそのまま渡さない）。
     const handleRemoveConfirm = useCallback(() => {
         setConfirmingRemove(false);

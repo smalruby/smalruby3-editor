@@ -845,6 +845,122 @@ describe('TeacherAssignmentBoard — one［＋ 作成 ▾］menu (B6)', () => {
     });
 });
 
+// The pressed［キャンセル］goes away with its screen, so the focus is put back on the button of the
+// menu that opened it (#5482).
+describe('TeacherAssignmentBoard — the focus after［キャンセル］(#5482)', () => {
+    // The part of use-shared-assignments.js that opens and closes its screens.
+    const SharedBoard = ({ isLoading = false }) => {
+        const [shareTarget, setShareTarget] = React.useState(null);
+        const [showPasscodeImport, setShowPasscodeImport] = React.useState(false);
+        const [showCatalog, setShowCatalog] = React.useState(false);
+        const shared = {
+            shareTarget,
+            showPasscodeImport,
+            showCatalog,
+            catalogTab: 'all',
+            catalogItems: [],
+            handleApplyCatalogFilters: jest.fn(),
+            handleOpenShareFor: setShareTarget,
+            handleCloseShareForm: () => setShareTarget(null),
+            handleOpenPasscodeImport: () => setShowPasscodeImport(true),
+            handleClosePasscodeImport: () => setShowPasscodeImport(false),
+            handleOpenCatalog: () => setShowCatalog(true),
+            handleCloseCatalog: () => setShowCatalog(false),
+        };
+        return (
+            <IntlProvider locale="en">
+                <TeacherAssignmentBoard
+                    {...defaultProps()}
+                    classrooms={[
+                        classroom({ hasAssignment: true }),
+                        classroom({ classroomId: 'c2', hasAssignment: true }),
+                    ]}
+                    initialTab="classwork"
+                    isLoading={isLoading}
+                    shared={shared}
+                    onCreateFromStandard={jest.fn()}
+                />
+            </IntlProvider>
+        );
+    };
+    const press = (id) => {
+        byTestId(id).focus();
+        fireEvent.click(byTestId(id));
+    };
+
+    test('the add-topic dialog gives it back to［＋ 作成 ▾］', () => {
+        renderBoard();
+        clickCreateItem('classroom-board-create-topic');
+        press('classroom-topic-add-cancel');
+        expect(byTestId('classroom-topic-add-dialog')).not.toBeInTheDocument();
+        expect(document.activeElement).toBe(byTestId('classroom-board-create-menu'));
+    });
+
+    test.each(['classroom-share-cancel', 'classroom-close-row-close'])(
+        'the share step gives it back to the ⋮ of its row (%s)',
+        (cancelId) => {
+            render(<SharedBoard />);
+            fireEvent.click(byTestId('classroom-board-row-menu-c2'));
+            fireEvent.click(byTestId('classroom-board-share-c2'));
+            expect(byTestId('classroom-phase-share-step')).toBeInTheDocument();
+            press(cancelId);
+            expect(byTestId('classroom-phase-share-step')).not.toBeInTheDocument();
+            expect(document.activeElement).toBe(byTestId('classroom-board-row-menu-c2'));
+        },
+    );
+
+    test.each([
+        ['classroom-board-create', 'classroom-board-create-cancel'],
+        ['classroom-board-create-lesson', 'classroom-board-create-cancel'],
+        ['classroom-board-create-standard', 'classroom-standard-cancel'],
+        ['classroom-board-reuse', 'classroom-board-reuse-cancel'],
+        ['classroom-board-passcode-import', 'classroom-passcode-cancel'],
+        ['classroom-board-shared-catalog', 'shared-catalog-close'],
+    ])('the screen of %s gives it back to［＋ 作成 ▾］(%s)', (itemId, cancelId) => {
+        render(<SharedBoard />);
+        clickCreateItem(itemId);
+        expect(byTestId('classroom-board-create-menu')).not.toBeInTheDocument();
+        press(cancelId);
+        expect(byTestId('classroom-board-create-menu')).toBeInTheDocument();
+        expect(document.activeElement).toBe(byTestId('classroom-board-create-menu'));
+    });
+
+    // ［キャンセル］can be pressed while a passcode is looked up or a share is sent; the menu button
+    // cannot take the focus until that ends.
+    describe('while loading', () => {
+        const cancelWhileLoading = () => {
+            const { rerender } = render(<SharedBoard />);
+            clickCreateItem('classroom-board-passcode-import');
+            rerender(<SharedBoard isLoading />);
+            press('classroom-passcode-cancel');
+            expect(byTestId('classroom-board-create-menu')).toBeDisabled();
+            return () => rerender(<SharedBoard />);
+        };
+
+        test('it goes to［＋ 作成 ▾］when the loading ends', () => {
+            const endLoading = cancelWhileLoading();
+            endLoading();
+            expect(document.activeElement).toBe(byTestId('classroom-board-create-menu'));
+        });
+
+        test('it stays on what the teacher moved to in the meantime', () => {
+            const endLoading = cancelWhileLoading();
+            byTestId('classroom-board-tab-stream').focus();
+            endLoading();
+            expect(document.activeElement).toBe(byTestId('classroom-board-tab-stream'));
+        });
+    });
+
+    test('creating an assignment does not move it to［＋ 作成 ▾］', () => {
+        render(<SharedBoard />);
+        clickCreateItem('classroom-board-create');
+        fireEvent.change(byTestId('classroom-board-create-name'), { target: { value: '課題' } });
+        press('classroom-board-create-submit');
+        expect(byTestId('classroom-board-create-menu')).toBeInTheDocument();
+        expect(document.activeElement).toBe(document.body);
+    });
+});
+
 describe('TeacherAssignmentBoard — topic sections (B6)', () => {
     test('every section has a heading, including "no topic", and empty topics are listed', () => {
         renderBoard({
