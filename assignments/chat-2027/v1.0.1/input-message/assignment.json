@@ -1,0 +1,74 @@
+{
+    "schemaVersion": 2,
+    "id": "chat-2027-input-message",
+    "unit": "chat-2027",
+    "name": "input-message",
+    "version": "1.0.1",
+    "number": 3,
+    "title": "働きかけと応答／メッセージでやりとりする",
+    "goal": "働きかけ（入力）を受け取って応答（出力）を返すプログラムと、2 つのスプライトがメッセージでやりとりするプログラムを作る。",
+    "schoolType": "jhs",
+    "grade": 2,
+    "subject": "技術・家庭科〈技術分野〉",
+    "curriculum": [
+        {
+            "edition": "2017",
+            "item": "D(2)",
+            "title": "双方向性のあるコンテンツのプログラミングによる問題解決"
+        }
+    ],
+    "hours": 1,
+    "starter": null,
+    "license": "CC0-1.0",
+    "worksheetPages": [
+        4,
+        5
+    ],
+    "lessons": [
+        {
+            "course": "chat-wo-tsukurou",
+            "lessons": [
+                "chat-l1",
+                "chat-l3"
+            ],
+            "challenges": [
+                "chat-l1-sequence",
+                "chat-l1-repeat",
+                "chat-l1-branch",
+                "chat-l3-local-message"
+            ],
+            "required": [
+                "chat-l1-sequence",
+                "chat-l3-local-message"
+            ]
+        }
+    ],
+    "submit": {
+        "project": "03_メッセージ",
+        "worksheet": true
+    },
+    "files": [
+        {
+            "file": "student/worksheet.pdf",
+            "kind": "worksheet",
+            "audience": "student",
+            "alternates": [
+                {
+                    "file": "student/worksheet.pptx",
+                    "format": "pptx"
+                }
+            ]
+        },
+        {
+            "file": "teacher/worksheet.pdf",
+            "kind": "worksheet",
+            "audience": "teacher",
+            "alternates": [
+                {
+                    "file": "teacher/worksheet.pptx",
+                    "format": "pptx"
+                }
+            ]
+        }
+    ]
+}

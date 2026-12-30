@@ -36,7 +36,7 @@ worksheet.html  ←── 原本（ここを手で直す）
     ```
 3. 出力される各ページの高さを見る。**`794x1123 px` が A4 1 枚**。先生用は記入例と指導メモが入るので、生徒用より先にあふれる。
    方眼の左右の余白（`.side`）の文はページの高さに出ないので、「方眼の枠からあふれている余白の文」の警告が出ないことも見る。
-4. PDF を作って公開する（版の上げ方は [`../README.md`](../README.md)）:
+4. PDF を作って公開する（版の上げ方は [`../README.md`](../README.md)。**2 つのコマンドの間に、紙面が変わっていない資料を前の版から写す**）:
     ```bash
     node assignments/src/hs-koshien-2h/render-assignments.mjs
     python3 assignments/src/hs-koshien-2h/publish-assignments.py assignments <版>

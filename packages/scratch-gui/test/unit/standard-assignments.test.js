@@ -616,7 +616,7 @@ print(json.dumps(out))
 
         test('replaces the 8-hour unit from April 1, 2027 with a title of its own', () => {
             expect(entry).toMatchObject({
-                version: '1.0.0',
+                version: '1.0.1',
                 title: '双方向性のあるコンテンツ（だれかのためのチャット・2027年度版）',
                 schoolYear: 2027,
                 replaces: { unit: 'chat', from: '2027-04-01' },
@@ -709,6 +709,36 @@ print(json.dumps(out))
         test('the students are told to write for whom and what for in the name of the work, not a name of a person', () => {
             expect(timeOf('build').goal).toContain('だれの・何のため');
             expect(timeOf('build').goal).toContain('人の名前は書かない');
+        });
+
+        // 作品の名前は先生の画面に一覧で出るので、個人情報を入れさせない（文は人間と同意したもの。一字も変えない）
+        test('the notes for teachers on pages 9 and 11 tell to keep personal information out of the name of the work', () => {
+            const html = fs.readFileSync(
+                path.join(ROOT, 'src/d2-bidirectional-content-10h-2027/worksheet.html'),
+                'utf8',
+            );
+            // 紙面の HTML は大きいので、DOM にせずにメモの所だけを取り出す
+            const noteOf = (number) => {
+                const [, note] = html.match(
+                    new RegExp(`<div class="teacher-note">\\s*<b>教員用メモ｜${number} ページ([\\s\\S]*?)</div>`),
+                );
+                return note.replace(/<[^>]*>/g, '').replace(/\n\s*/g, '');
+            };
+            const note9 = noteOf(9);
+            const note11 = noteOf(11);
+            expect(note9).toContain(
+                '・作品の名前に、個人情報を入れさせない。 「だれの」は、名前ではなく年や立場で書く（例：60 代の人のためのチャット）。名前・学校・連絡先は書かない。アプリは止めてくれないので、出す前に声をかける。' +
+                    '・作品の名前は、先生の画面に一覧で出る。教室に映すときは、先に目を通す。' +
+                    '・「なぜ書かないのか」を生徒に言わせるとよい。生成 AI に個人情報を入れないのと同じ理由だと気づかせる。' +
+                    '・机の間を回るときは、',
+            );
+            expect(note11).toMatch(/・作品の名前を書き直すときも、個人情報を入れないことを、もう一度確かめる。\s*$/);
+        });
+
+        // クラス管理の「新しい版」の知らせは、紙面が変わった時間（9 ページと 11 ページを使う時間）だけに出す
+        test('only the hours whose pages changed in 1.0.1 have the new content version', () => {
+            const changed = entry.times.filter((t) => t.contentVersion === '1.0.1').map((t) => t.name);
+            expect(changed).toEqual(['build', 'debug', 'evaluate', 'improve']);
         });
 
         test('only the page for teachers has the plan: the flow of each hour and what to do when stuck', () => {
