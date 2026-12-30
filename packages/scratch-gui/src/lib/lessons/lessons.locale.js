@@ -861,11 +861,11 @@ export const jaHira = {
     'gui.lessons.challenge.blocks-l1-count.step2':
         'きいろい「イベント」の「はたがおされたとき」をスクリプトエリアへドラッグしよう。',
     'gui.lessons.challenge.blocks-l1-count.step3':
-        'そのしたに、「へんすう」の「かいすうを 0 にする」をくっつけよう。はたをおすたびに、0 にもどるよ。',
+        'そのしたに、「へんすう」の「かいすうを 0 にする」をくっつけよう。はたをおすたびに、0 にもどるよ。\nちがうなまえがでていたら、▼ で「かいすう」をえらぼう。',
     'gui.lessons.challenge.blocks-l1-count.step4':
         '2 つめのプログラムをつくろう。きいろい「このスプライトがおされたとき」を、はなれたばしょにおこう。',
     'gui.lessons.challenge.blocks-l1-count.step5':
-        'そのしたに、「へんすう」の「かいすうを 1 ずつかえる」をくっつけよう。',
+        'そのしたに、「へんすう」の「かいすうを 1 ずつかえる」をくっつけよう。\nちがうなまえがでていたら、▼ で「かいすう」をえらぼう。',
     'gui.lessons.challenge.blocks-l1-count.step6': 'そのしたに、むらさきの「みため」の「いう」をくっつけよう。',
     'gui.lessons.challenge.blocks-l1-count.step7':
         'オレンジのまるい「かいすう」を、「いう」のしろいところにいれよう。',

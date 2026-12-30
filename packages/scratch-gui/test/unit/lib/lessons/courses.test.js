@@ -2158,6 +2158,13 @@ describe('chat course: one thing to do on one hint page (#5661, #5662)', () => {
         expect(colonTip).toContain(colon);
     });
 
+    // 同じことは「きょうからプログラマー」の「数えよう」でも起きる（変数のブロックを 2 種類置く）
+    test.each([3, 5])('in ja-Hira blocks-l1-count page %d tells to choose the name too', (page) =>
+        expect(jaHira[steps('blocks-l1-count')[page - 1].title.id]).toMatch(
+            /\nちがうなまえがでていたら、▼ で「かいすう」をえらぼう。$/,
+        ),
+    );
+
     // 「できた！」には、シマネコを押すこと（読んだことを知らせる）も要る
     test('5-1 has a page to click Shimacat before trying "Read"', () => {
         expect(
