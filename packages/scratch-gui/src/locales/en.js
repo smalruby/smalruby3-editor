@@ -3,6 +3,9 @@ import { en as activityDiagramMessages } from '../lib/lessons/activity-diagram/a
 import { en as lessonsMessages } from '../lib/lessons/lessons.locale.js';
 
 export default {
+    'gui.textSeparator.list': '{left}, {right}',
+    'gui.textSeparator.meta': '{left} · {right}',
+    'gui.textSeparator.names': '{left}, {right}',
     'gui.computerFile.writeBlocked':
         'This computer does not allow saving directly to files, so the project will be downloaded instead. From now on, "Save to your computer" downloads the project in this browser.',
     'gui.computerFile.saveFailed': 'Could not save the project to the file. Your project has not been saved yet.',
@@ -1342,7 +1345,6 @@ export default {
     'gui.classroom.standard.schoolJhs': 'Junior high school',
     'gui.classroom.standard.schoolLabel': 'School type',
     'gui.classroom.standard.seriesVersion': 'version {version}',
-    'gui.classroom.standard.metaSeparator': ' · ',
     'gui.classroom.standard.starterLabel': 'Starter',
     'gui.classroom.standard.created': '{count, plural, =1 {✓ Created} other {✓ Created #}}',
     'gui.classroom.standard.detailCreated':
@@ -1524,7 +1526,6 @@ export default {
     'gui.classroom.lessonProgress.readinessReady': 'Prep ✓',
     'gui.classroom.lessonProgress.readinessMissing': 'Prep △ {names}',
     'gui.classroom.lessonProgress.noteMore': '{names} +{count}',
-    'gui.classroom.lessonProgress.noteSeparator': ', ',
     'gui.classroom.lessonProgress.reviewing': 'Reviewing',
     'gui.classroom.lessonProgress.reviewingChallenge': 'Reviewing: {name}',
     'gui.classroom.assignmentEditor.errorLessonUnknownCourse':
@@ -1903,6 +1904,7 @@ export default {
     'gui.koshienMockPanel.actionsLeft': 'Actions left',
     'gui.koshienMockPanel.dynamite': 'Dynamite',
     'gui.koshienMockPanel.bomb': 'Bombs',
+    'gui.koshienMockPanel.pawnLeft': '{actions} · {dynamite} · {bombs}',
     'gui.koshienMockPanel.inWater': 'In water!',
     'gui.koshienMockPanel.journal': 'Log',
     'gui.koshienMockPanel.statusPlaying': 'playing',

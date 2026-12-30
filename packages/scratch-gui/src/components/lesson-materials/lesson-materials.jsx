@@ -33,6 +33,16 @@ const messages = defineMessages({
         defaultMessage: '{index} / {total}',
         description: 'Read aloud for the shown material: which one of how many',
     },
+    note: {
+        id: 'gui.lessons.materials.note',
+        defaultMessage: '· {note}',
+        description: 'The note after the title of a related material, with the separator between them at its head',
+    },
+    titleAndNote: {
+        id: 'gui.lessons.materials.titleAndNote',
+        defaultMessage: '{title} · {note}',
+        description: 'Tooltip of a related material in a narrow place: its full title and note',
+    },
     openLink: {
         id: 'gui.lessons.materials.openLink',
         defaultMessage: 'Open in a new tab',
@@ -111,7 +121,7 @@ const LessonMaterials = ({ materials, onOpen = null, className = null, compact =
                 <span
                     className={styles.text}
                     // compact では短い文言を出すので、元の長い題名と一言をマウスを乗せたときに出す
-                    title={compact ? `${title} ・ ${note}` : null}
+                    title={compact ? intl.formatMessage(messages.titleAndNote, { title, note }) : null}
                     data-testid="lesson-materials-text"
                 >
                     {url ? (
@@ -133,9 +143,9 @@ const LessonMaterials = ({ materials, onOpen = null, className = null, compact =
                         </span>
                     )}
                     {/* 区切りの空白は一言のまとまりの外に置く。compact で一言を inline-block にしたとき、
-                        まとまりの頭の空白は行頭として消えるので、題名と「・」の間が詰まる（#3309） */}{' '}
+                        まとまりの頭の空白は行頭として消えるので、題名と区切りの間が詰まる（#3309） */}{' '}
                     <span className={styles.note} data-testid="lesson-materials-note">
-                        {`・ ${shownNote}`}
+                        {intl.formatMessage(messages.note, { note: shownNote })}
                     </span>
                 </span>
             </div>

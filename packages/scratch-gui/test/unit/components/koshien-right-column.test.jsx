@@ -257,6 +257,17 @@ describe('KoshienPracticeGame', () => {
         expect(screen.getByTestId('koshien-practice-game-journal').children).toHaveLength(2);
     });
 
+    test.each([
+        ['en', en, 'Dynamite 2 · Bombs 1'],
+        ['ja', ja, 'ダイナマイト 2 ・ ばくだん 1'],
+        ['ja-Hira', jaHira, 'ダイナマイト 2 ・ ばくだん 1'],
+    ])('the separator of what the player has left (%s, #5194)', (locale, messages, expected) => {
+        renderWithIntl(<KoshienPracticeGame snapshot={fakeSnapshot()} />, messages, locale === 'en' ? 'en' : 'ja');
+        const me = screen.getByTestId('koshien-practice-game-me');
+        expect(me).toHaveTextContent(expected);
+        if (locale === 'en') expect(me).not.toHaveTextContent('・');
+    });
+
     test('the board is square and fits the width', () => {
         renderWithIntl(<KoshienPracticeGame snapshot={fakeSnapshot()} />);
         const canvas = screen.getByTestId('koshien-practice-game-canvas');
@@ -528,6 +539,8 @@ describe('KoshienPracticeGame', () => {
             expect(screen.queryByTestId('koshien-practice-game-tip')).not.toBeInTheDocument();
             act(() => jest.advanceTimersByTime(350));
             expect(screen.getByTestId('koshien-practice-game-tip')).toHaveTextContent('1:1');
+            // the rival and the fiend are both on the cell: no full-width separator in English (#5194)
+            expect(screen.getByTestId('koshien-practice-game-tip').lastChild.textContent).toMatch(/^[^・]+, [^・]+$/);
             fireEvent.mouseLeave(canvas);
             expect(screen.getByTestId('koshien-practice-game-tip')).toBeInTheDocument();
             act(() => jest.advanceTimersByTime(350));

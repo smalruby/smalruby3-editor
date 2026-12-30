@@ -3,9 +3,9 @@
 import classNames from 'classnames';
 import PropTypes from 'prop-types';
 import React from 'react';
-import { defineMessages, FormattedMessage } from 'react-intl';
+import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 import { SEAT_STATUS } from '../../lib/mesh-v2-seat-connect.js';
-import { SEAT_SEPARATOR } from '../../lib/mesh-v2-seat-label.js';
+import { joinList } from '../../lib/text-separator.js';
 import Box from '../box/box.jsx';
 import styles from './mesh-v2-seat-connect.css';
 
@@ -146,12 +146,13 @@ const MeshV2SeatWaitStep = ({
     onRetry,
     onStartNow,
 }) => {
+    const intl = useIntl();
     const handleRemove = React.useCallback(() => onRemoveSeat(warning.seat), [onRemoveSeat, warning]);
     const handleKeep = React.useCallback(() => onKeepWaiting(warning.seat), [onKeepWaiting, warning]);
     return (
         <Box className={styles.body} data-testid="meshV2-seat-wait">
             <div className={styles.title}>
-                <FormattedMessage {...messages.titleSeats} values={{ seats: chosenSeats.join(SEAT_SEPARATOR) }} />
+                <FormattedMessage {...messages.titleSeats} values={{ seats: joinList(intl, chosenSeats) }} />
             </div>
             <div className={styles.sub} data-testid="meshV2-seat-wait-note">
                 {!connected && hostSeat ? (
@@ -186,7 +187,7 @@ const MeshV2SeatWaitStep = ({
                     <div>
                         <FormattedMessage
                             {...messages.elsewhereWarning}
-                            values={{ seat: warning.seat, seats: (warning.groupSeats || []).join(SEAT_SEPARATOR) }}
+                            values={{ seat: warning.seat, seats: joinList(intl, warning.groupSeats || []) }}
                         />
                     </div>
                     <div className={styles.warningActions}>
