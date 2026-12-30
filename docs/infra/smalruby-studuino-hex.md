@@ -85,7 +85,7 @@ Content-Type: application/json
 
 #### 構文木の検査と書き出し
 
-構文木の形と、op ごとの C++ の書き出しの表は [`docs/studuino-mode/`](../studuino-mode/) の「構文木」が正。
+構文木の形と、op ごとの C++ の書き出しの表は [`docs/studuino-mode/ir.md`](../studuino-mode/ir.md) の「構文木」が正。
 実装は `lambda/ir.ts`（検査）と `lambda/codegen.ts`（書き出し）で、どちらも純粋関数（単体テストは
 `lambda/tests/ir.test.ts`・`codegen.test.ts`）。
 

@@ -154,8 +154,7 @@ await student.route('**/classrooms/lookup', (r) =>
 );
 await student.goto(`${BASE}/?no_beforeunload=1&locale=ja&classcode=abc234`, { waitUntil: 'load' });
 await student.locator('[data-testid="classroom-seat-grid"]').waitFor({ state: 'visible', timeout: 20000 });
-check('taken seat shows occupied icon', await student.locator('[data-testid="classroom-seat-1"] [data-status="occupied"]').isVisible());
-check('free seat has no icon', (await student.locator('[data-testid="classroom-seat-6"] [role="img"]').count()) === 0);
+check('no seat shows an icon or a word (every seat looks the same)', (await student.locator('[data-testid="classroom-seat-grid"] [role="img"]').count()) === 0);
 await student.locator('[data-testid="classroom-phase-student-seat"]').screenshot({ path: resolve(SHOT_DIR, 'status-icons-student-seat.png') });
 await docShot(student, '0302-student-seat.png');
 

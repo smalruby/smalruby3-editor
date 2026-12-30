@@ -1,6 +1,6 @@
 const test = require('tap').test;
 const Scratch3MeshV2Blocks = require('../../src/extensions/scratch3_mesh_v2/index');
-const { validateDomain } = require('../../src/extensions/scratch3_mesh_v2/utils');
+const { getForcePollingFromUrl, validateDomain } = require('../../src/extensions/scratch3_mesh_v2/utils');
 
 test('validateDomain', (t) => {
     t.equal(validateDomain('example.com'), 'example.com');
@@ -52,5 +52,22 @@ test('setDomain', (t) => {
     t.equal(blocks.domain, 'new-domain'); // Should not change
 
     delete global.window;
+    t.end();
+});
+
+test('getForcePollingFromUrl', (t) => {
+    const read = (search) => {
+        global.window = { location: { search } };
+        const result = getForcePollingFromUrl();
+        delete global.window;
+        return result;
+    };
+
+    t.equal(read('?force_polling=1'), true, 'the documented name');
+    t.equal(read('?mesh_polling=1'), true, 'the old name still works');
+    t.equal(read('?force_polling=0'), false);
+    t.equal(read('?force_polling=false'), false);
+    t.equal(read('?mesh_polling=0'), false);
+    t.equal(read(''), false);
     t.end();
 });

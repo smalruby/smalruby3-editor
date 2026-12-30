@@ -590,5 +590,27 @@ test('Mesh V2 Blocks', (t) => {
         st.end();
     });
 
+    t.test('the screen can use the boost', (st) => {
+        const runtime = createMockRuntime();
+        const blocks = new MeshV2Blocks(runtime);
+        blocks.setBoostContext({ inAssignment: true, fullScreen: false });
+        st.same(blocks.getBoostStatus(), { state: 'idle', remainingMs: 0 });
+        st.equal(blocks.resumeBoost(), false, 'not resting');
+
+        blocks.meshService.groupId = 'group1';
+        blocks.meshService._boostState = 'resting';
+        st.equal(blocks.resumeBoost(), true);
+        st.equal(runtime.lastEmittedEvent, 'MESH_V2_BOOST_CHANGED');
+        st.equal(runtime.lastEmittedData.state, 'boosting');
+        st.ok(blocks.getBoostStatus().remainingMs > 170000);
+        blocks.meshService.cleanup();
+
+        blocks.meshService = null;
+        blocks.setBoostContext({ inAssignment: true, fullScreen: true });
+        st.same(blocks.getBoostStatus(), { state: 'idle', remainingMs: 0 }, 'without the service');
+        st.equal(blocks.resumeBoost(), false);
+        st.end();
+    });
+
     t.end();
 });

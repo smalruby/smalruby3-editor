@@ -1,6 +1,7 @@
 // === Smalruby: This file is Smalruby-specific (URL parameters for Playwright testing) ===
 import log from './log.js';
 import { VERSION_1, VERSION_2 } from './settings/ruby-version';
+import { assignmentsDateParam } from './standard-assignment-editions.js';
 
 // Inline tab index constants to avoid circular dependency with editor-tab reducer.
 // These must match the values in ../reducers/editor-tab.js.
@@ -37,6 +38,8 @@ const RUBY_ALIASES = ['ruby'];
  *                        (`mon-fri 08:00-17:00`, or `off` for none). Wins over localStorage (lib/class-hours.js)
  * - japanese_tab_lock_minutes=5 — how long the Japanese tab cannot be pressed after a command the
  *                        Japanese cannot write, for this screen only (lib/japanese-tab-lock.js)
+ * - assignments_date=2027-04-01 — arrange the standard assignments as on that day in Japan, for this
+ *                        screen only (lib/standard-assignment-editions.js)
  * @returns {object} parsed parameters
  */
 const parseUrlParams = () => {
@@ -55,6 +58,7 @@ const parseUrlParams = () => {
             lesson: null,
             classHours: null,
             japaneseTabLockMinutes: null,
+            assignmentsDate: null,
         };
     }
 
@@ -76,6 +80,7 @@ const parseUrlParams = () => {
             lesson: null,
             classHours: null,
             japaneseTabLockMinutes: null,
+            assignmentsDate: null,
         };
     }
 
@@ -152,6 +157,10 @@ const parseUrlParams = () => {
     // lib/japanese-tab-lock.js reads the value and ignores one it cannot read
     const japaneseTabLockMinutes = (params.get('japanese_tab_lock_minutes') || '').trim() || null;
 
+    // assignments_date: the day the standard assignments are arranged for, for this screen only.
+    // The static pages under assignments/ read the same param with the same function
+    const assignmentsDate = assignmentsDateParam(params.toString());
+
     return {
         noBeforeUnload,
         initialTab: initialTabIndex,
@@ -166,6 +175,7 @@ const parseUrlParams = () => {
         lesson,
         classHours,
         japaneseTabLockMinutes,
+        assignmentsDate,
     };
 };
 

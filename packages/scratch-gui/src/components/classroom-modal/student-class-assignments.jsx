@@ -7,12 +7,18 @@ import {
     isClassAssignmentDateUndecided,
     lessonDateLabel,
 } from '../../lib/classroom-class-assignments.js';
-import { formatStudentClassName } from '../../lib/classroom-class-label.js';
+import {
+    classAssignmentsClassNameOf,
+    classAssignmentsYearOf,
+    formatStudentClassName,
+} from '../../lib/classroom-class-label.js';
 import { standardTimeNumbers } from '../../lib/classroom-standard-assignments.js';
-import KickRequestConfirmDialog from './kick-request-confirm-dialog.jsx';
+import { metaSeparator } from '../../lib/text-separator.js';
+import useIsMobileGui from '../../lib/use-is-mobile-gui.js';
 import styles from './student-class-assignments.css';
 import partStyles from './student-screen-parts.css';
 import StudentTextLink from './student-text-link.jsx';
+import useCallTeacher from './use-call-teacher.js';
 
 const messages = defineMessages({
     todo: {
@@ -69,7 +75,8 @@ StatusBadge.propTypes = { status: PropTypes.string };
  * 画面の決まりは docs/classroom/ui-ux.md の「クラスの課題を選ぶ」。
  * @param {object} props - component props
  * @param {?object} props.classAssignments - GET /classrooms/{id}/class-assignments の応答
- * @param {?number} props.classYear - クラスの年度（参加したときの値。無ければクラス名だけ）
+ * @param {?string} props.classDisplayName - クラスの名前（ストリーム・おかえりなさいと同じ値）。一覧の応答に名前があればそちらを使う（#4196）
+ * @param {?number} props.classYear - クラスの年度（参加したときの値）。一覧の応答に年度があればそちらを使う（#3915）
  * @param {?string} props.currentClassroomId - いま開いている課題
  * @param {?string} props.currentName - いま開いている課題の名前（保存期限が切れたことを知らせる 1 行に出す・#3877）
  * @param {?string} props.error - エラーの文
@@ -78,20 +85,19 @@ StatusBadge.propTypes = { status: PropTypes.string };
  * @param {number} props.now - いまの時刻（ms epoch）
  * @param {?number} props.seatNumber - 出席番号
  * @param {?object} props.switchConfirm - 移る前の確認 {to, fromName, fromSubmitted, fromExpired}
- * @param {?object} props.switchKickDialog - 移る先の退室依頼のダイアログ {seatNumber}
- * @param {?string} props.switchKickError - 退室依頼の送信のエラー
  * @param {?object} props.switchKickPending - 送った退室依頼 {seatNumber, toName}
  * @param {Function} props.onBack - もどる
  * @param {Function} props.onCancelSwitch - 確認で［やめる］
- * @param {Function} props.onCancelSwitchKick - 退室依頼をやめる
- * @param {Function} props.onConfirmSwitchKick - 退室依頼を送る (reason)
+ * @param {?Function} props.onOpenReflection - ［▶ ふりかえり］
  * @param {Function} props.onSelect - 課題を選ぶ (assignment)
+ * @param {Function} props.onStopSwitchWaiting - 移る先の席を待つのをやめる
  * @param {Function} props.onSubmitThenSwitch - 確認で［提出してから移る］
  * @param {Function} props.onSwitchWithoutSubmit - 確認で［提出しないで移る］
  * @returns {React.ReactElement} the screen
  */
 const StudentClassAssignments = ({
     classAssignments,
+    classDisplayName = null,
     classYear = null,
     currentClassroomId,
     currentName = null,
@@ -101,18 +107,23 @@ const StudentClassAssignments = ({
     now,
     seatNumber,
     switchConfirm = null,
-    switchKickDialog = null,
-    switchKickError = null,
     switchKickPending = null,
     onBack,
     onCancelSwitch,
-    onCancelSwitchKick,
-    onConfirmSwitchKick,
+    onOpenReflection = null,
     onSelect,
+    onStopSwitchWaiting,
     onSubmitThenSwitch,
     onSwitchWithoutSubmit,
 }) => {
     const intl = useIntl();
+    // The phone screen has no [Save to your computer]: name the menu of that screen (#4630).
+    const isMobileGui = useIsMobileGui();
+    const callTeacher = useCallTeacher(switchKickPending ? switchKickPending.createdAt : null);
+    const kickPendingValues = switchKickPending && {
+        seat: String(switchKickPending.seatNumber).padStart(2, '0'),
+        name: switchKickPending.toName || '',
+    };
     // 同じ授業日の課題は、先生の［授業］と同じく標準課題の第何時で並べる（#3874）。第何時は目録（index.json）で
     // 引く（先生と同じ）。標準課題の課題が無ければ読まない。読めないあいだ・読めなかったときは作った順のまま。
     const assignmentItems =
@@ -123,9 +134,28 @@ const StudentClassAssignments = ({
     });
     const seatLabel = String(seatNumber || '').padStart(2, '0');
     const handleSelectToday = useCallback(() => today && onSelect(today.assignment), [today, onSelect]);
+    // 「これまでの課題」も閉じておく。行が並ぶと、押してほしい「この課題に取り組む」がかすむ。
+    const [pastOpen, setPastOpen] = useState(false);
+    const handleTogglePast = useCallback(() => setPastOpen((open) => !open), []);
+    const pastCount = past.reduce((count, section) => count + section.assignments.length, 0);
     // 「これからの課題」は閉じておく（生徒はいちばん上を押すので、先の課題を押せる位置に出さない）。
     const [laterOpen, setLaterOpen] = useState(false);
     const handleToggleLater = useCallback(() => setLaterOpen((open) => !open), []);
+    // 選んだら閉じる。移れずにこの画面へ戻ったとき（席を待つなど）も、今日の課題が目に入るように。
+    const handleSelectRow = useCallback(
+        (item) => {
+            setPastOpen(false);
+            setLaterOpen(false);
+            onSelect(item);
+        },
+        [onSelect],
+    );
+    // 一覧の枠に並ぶ行（トピックの見出し・課題・「これまで」「これからの課題」の行）の数。3 行以上あるときだけ、
+    // 低い窓で縮めても 2 行ほどは見えるよう min-height を付ける（#3863）。少ないときに付けると、PC でも枠の中に空白ができる。
+    const sectionLines = (sections) =>
+        sections.reduce((n, section) => n + (section.topic ? 1 : 0) + section.assignments.length, 0);
+    const foldedLines = (count, open, sections) => (count > 0 ? 1 + (open ? sectionLines(sections) : 0) : 0);
+    const listLines = foldedLines(pastCount, pastOpen, past) + foldedLines(laterCount, laterOpen, later);
     const renderSections = (sections) =>
         sections.map((section) => (
             <section className={styles.section} key={section.topic || ''}>
@@ -137,24 +167,12 @@ const StudentClassAssignments = ({
                             disabled={isLoading}
                             item={item}
                             key={item.classroomId}
-                            onSelect={onSelect}
+                            onSelect={handleSelectRow}
                         />
                     ))}
                 </ul>
             </section>
         ));
-
-    if (switchKickDialog) {
-        return (
-            <KickRequestConfirmDialog
-                error={switchKickError}
-                isLoading={isLoading}
-                seatNumber={switchKickDialog.seatNumber}
-                onCancel={onCancelSwitchKick}
-                onConfirm={onConfirmSwitchKick}
-            />
-        );
-    }
 
     if (switchConfirm) {
         // The list read after the confirmation was made (a move from a URL or an approved request to
@@ -173,7 +191,14 @@ const StudentClassAssignments = ({
                 <p className={styles.confirmBody} data-testid="class-assignment-switch-confirm-body">
                     {/* 保存期限の切れた課題には提出できないので、提出を勧めず、手元に残す道を案内する（#3877）。
                         提出済み・返却済みの課題では「まだ提出していません」と言わない（提出が消えたと迷う・#3869） */}
-                    {fromExpired ? (
+                    {fromExpired && isMobileGui ? (
+                        <FormattedMessage
+                            defaultMessage="The work for “{name}” cannot be submitted because its storage period has ended. To keep it, save it with [File] → [Save As...] before you move. If you move, your current work will be closed."
+                            description="Explanation of the confirmation before moving to another assignment of the class, when the current assignment is past its storage period, on the phone screen; [File] → [Save As...] are the menu names of the phone screen"
+                            id="gui.classroom.classAssignments.confirm.bodyExpiredMobile"
+                            values={{ name: switchConfirm.fromName || '' }}
+                        />
+                    ) : fromExpired ? (
                         <FormattedMessage
                             defaultMessage="The work for “{name}” cannot be submitted because its storage period has ended. To keep it, save it with [File] → [Save to your computer] before you move. If you move, your current work will be closed."
                             description="Explanation of the confirmation before moving to another assignment of the class, when the current assignment is past its storage period"
@@ -209,7 +234,7 @@ const StudentClassAssignments = ({
                             id="gui.classroom.classAssignments.confirm.cancel"
                         />
                     </StudentTextLink>
-                    {fromExpired ? (
+                    {fromExpired || switchConfirm.cannotSubmit ? (
                         <button
                             autoFocus
                             className={`${partStyles.mainButton} ${styles.confirmMain}`}
@@ -220,7 +245,7 @@ const StudentClassAssignments = ({
                         >
                             <FormattedMessage
                                 defaultMessage="Move"
-                                description="Main button: move to another assignment when the current one is past its storage period and cannot be submitted"
+                                description="Main button: move to another assignment when the current one cannot be submitted (past its storage period, a lesson not cleared yet, archived)"
                                 id="gui.classroom.classAssignments.confirm.move"
                             />
                         </button>
@@ -263,9 +288,15 @@ const StudentClassAssignments = ({
         <div className={styles.screen} data-testid="student-class-assignments">
             <div className={partStyles.welcomeInfo}>
                 <span className={partStyles.welcomeInfoText}>
-                    {formatStudentClassName(classAssignments?.className || '', classYear, intl)}
+                    {/* 一覧の応答に名前が無いとき（古い API・壊れた値）は、ストリーム・おかえりなさいと同じく
+                        参加したときの名前に戻す（見出しを空にしない・#4196） */}
+                    {formatStudentClassName(
+                        classAssignmentsClassNameOf(classAssignments, classDisplayName),
+                        classAssignmentsYearOf(classAssignments, classYear),
+                        intl,
+                    )}
                 </span>
-                <span className={partStyles.welcomeInfoSeparator}>・</span>
+                <span className={partStyles.welcomeInfoSeparator}>{metaSeparator(intl)}</span>
                 <span className={partStyles.welcomeInfoFixed}>
                     <FormattedMessage
                         defaultMessage="Seat No.{seat}"
@@ -274,6 +305,21 @@ const StudentClassAssignments = ({
                         values={{ seat: seatLabel }}
                     />
                 </span>
+                {onOpenReflection && (
+                    <span className={styles.reflectionLink}>
+                        <StudentTextLink
+                            dataTestId="class-assignments-reflection"
+                            disabled={isLoading}
+                            onClick={onOpenReflection}
+                        >
+                            <FormattedMessage
+                                defaultMessage="▶ Look back"
+                                description="Link at the top right of the student class assignment list: look back at the student's own works and the teacher's comments, lesson by lesson"
+                                id="gui.classroom.classAssignments.reflection"
+                            />
+                        </StudentTextLink>
+                    </span>
+                )}
             </div>
             {/* いまの課題の保存期限が切れた（#3877）: 理由を 1 行出し、下のいつもの一覧から期限内の課題を選んでもらう */}
             {classAssignments?.currentExpired && (
@@ -308,15 +354,28 @@ const StudentClassAssignments = ({
             )}
             {switchKickPending && (
                 <div className={styles.notice} data-testid="class-assignments-kick-pending" role="status">
-                    <FormattedMessage
-                        defaultMessage="Asked the teacher to free seat {seat} of “{name}”. You can keep working while you wait."
-                        description="One-line notice while the kick request for the assignment to move to is pending"
-                        id="gui.classroom.classAssignments.kickPending"
-                        values={{
-                            seat: String(switchKickPending.seatNumber).padStart(2, '0'),
-                            name: switchKickPending.toName || '',
-                        }}
-                    />
+                    {callTeacher ? (
+                        <FormattedMessage
+                            defaultMessage="Raise your hand and call your teacher. You are waiting for seat {seat} of “{name}”."
+                            description="One-line notice when the teacher has not freed the seat of the assignment to move to for one minute"
+                            id="gui.classroom.classAssignments.kickPendingCall"
+                            values={kickPendingValues}
+                        />
+                    ) : (
+                        <FormattedMessage
+                            defaultMessage="Your teacher is getting seat {seat} of “{name}” ready. You can keep working while you wait."
+                            description="One-line notice while the kick request for the assignment to move to is pending"
+                            id="gui.classroom.classAssignments.kickPending"
+                            values={kickPendingValues}
+                        />
+                    )}{' '}
+                    <StudentTextLink dataTestId="class-assignments-kick-stop" onClick={onStopSwitchWaiting}>
+                        <FormattedMessage
+                            defaultMessage="Stop waiting"
+                            description="Link that stops waiting for the seat of the assignment to move to"
+                            id="gui.classroom.classAssignments.kickStop"
+                        />
+                    </StudentTextLink>
                 </div>
             )}
             {error && (
@@ -349,6 +408,18 @@ const StudentClassAssignments = ({
                             )}
                         </span>
                         <span className={styles.todayName}>{today.assignment.name}</span>
+                        {/* 授業日が今日でない課題（今日の授業日の課題が無い日・📌 で別の日の課題にしたとき）は、
+                            一覧の行と同じ書き方で授業日を添える（#4364） */}
+                        {today.dateLabel && (
+                            <span className={styles.rowDate} data-testid="class-assignments-today-date">
+                                <FormattedMessage
+                                    defaultMessage="Lesson date {date}"
+                                    description="Lesson date of a row in the student class assignment list (e.g. 10/27)"
+                                    id="gui.classroom.classAssignments.lessonDate"
+                                    values={{ date: today.dateLabel }}
+                                />
+                            </span>
+                        )}
                         <StatusBadge status={today.assignment.status} />
                     </div>
                     {today.assignment.classroomId === currentClassroomId ? (
@@ -376,8 +447,36 @@ const StudentClassAssignments = ({
                     )}
                 </div>
             )}
-            <div className={styles.list} data-testid="class-assignments-list">
-                {renderSections(past)}
+            <div
+                className={styles.list}
+                data-shrink-guard={listLines >= 3 ? 'true' : null}
+                data-testid="class-assignments-list"
+            >
+                {pastCount > 0 && (
+                    <button
+                        aria-controls={pastOpen ? 'class-assignments-past-rows' : null}
+                        aria-expanded={pastOpen}
+                        className={styles.laterToggle}
+                        data-testid="class-assignments-past-toggle"
+                        type="button"
+                        onClick={handleTogglePast}
+                    >
+                        <span aria-hidden="true" className={styles.laterMark}>
+                            {pastOpen ? '▾' : '▸'}
+                        </span>
+                        <FormattedMessage
+                            defaultMessage="Past assignments ({count})"
+                            description="Folded group under today's assignment in the student class assignment list: assignments already taught"
+                            id="gui.classroom.classAssignments.past"
+                            values={{ count: pastCount }}
+                        />
+                    </button>
+                )}
+                {pastOpen && (
+                    <div data-testid="class-assignments-past" id="class-assignments-past-rows">
+                        {renderSections(past)}
+                    </div>
+                )}
                 {laterCount > 0 && (
                     <div className={styles.later}>
                         <button
@@ -406,23 +505,26 @@ const StudentClassAssignments = ({
                     </div>
                 )}
             </div>
-            <div className={styles.legend} data-testid="class-assignments-legend">
-                <FormattedMessage
-                    defaultMessage="Your status:"
-                    description="Label of the legend of the status badges in the student class assignment list"
-                    id="gui.classroom.classAssignments.legend"
-                />
-                {STATUS_KEYS.map((key) => (
-                    <StatusBadge key={key} status={key} />
-                ))}
-                <span>
+            {/* 凡例は、状態の札が並ぶ行を開いているときだけ */}
+            {(pastOpen || laterOpen) && (
+                <div className={styles.legend} data-testid="class-assignments-legend">
                     <FormattedMessage
-                        defaultMessage="📌 = today's assignment set by the teacher"
-                        description="Legend of the pin mark in the student class assignment list"
-                        id="gui.classroom.classAssignments.legendPin"
+                        defaultMessage="Your status:"
+                        description="Label of the legend of the status badges in the student class assignment list"
+                        id="gui.classroom.classAssignments.legend"
                     />
-                </span>
-            </div>
+                    {STATUS_KEYS.map((key) => (
+                        <StatusBadge key={key} status={key} />
+                    ))}
+                    <span>
+                        <FormattedMessage
+                            defaultMessage="📌 = today's assignment set by the teacher"
+                            description="Legend of the pin mark in the student class assignment list"
+                            id="gui.classroom.classAssignments.legendPin"
+                        />
+                    </span>
+                </div>
+            )}
             <div className={partStyles.welcomeLinks}>
                 <StudentTextLink dataTestId="class-assignments-back" disabled={isLoading} onClick={onBack}>
                     <FormattedMessage
@@ -509,6 +611,8 @@ StudentClassAssignments.propTypes = {
         topics: PropTypes.arrayOf(PropTypes.string),
         assignments: PropTypes.arrayOf(PropTypes.object),
     }),
+    // クラスの名前（ストリーム・おかえりなさいと同じ値。一覧の応答に名前が無いときに使う・#4196）
+    classDisplayName: PropTypes.string,
     // クラスの年度（ほかの生徒の画面と同じく、クラス名の後ろに「2026年度」と付ける）
     classYear: PropTypes.number,
     currentClassroomId: PropTypes.string,
@@ -528,16 +632,17 @@ StudentClassAssignments.propTypes = {
         fromSubmitted: PropTypes.bool,
         fromExpired: PropTypes.bool,
     }),
-    // 移る先の番号が使用中のときの退室依頼ダイアログ: {seatNumber}
-    switchKickDialog: PropTypes.shape({ seatNumber: PropTypes.number }),
-    switchKickError: PropTypes.string,
     // 送った退室依頼: {seatNumber, toName}
-    switchKickPending: PropTypes.shape({ seatNumber: PropTypes.number, toName: PropTypes.string }),
+    switchKickPending: PropTypes.shape({
+        createdAt: PropTypes.string,
+        seatNumber: PropTypes.number,
+        toName: PropTypes.string,
+    }),
     onBack: PropTypes.func.isRequired,
     onCancelSwitch: PropTypes.func.isRequired,
-    onCancelSwitchKick: PropTypes.func.isRequired,
-    onConfirmSwitchKick: PropTypes.func.isRequired,
+    onOpenReflection: PropTypes.func,
     onSelect: PropTypes.func.isRequired,
+    onStopSwitchWaiting: PropTypes.func,
     onSubmitThenSwitch: PropTypes.func.isRequired,
     onSwitchWithoutSubmit: PropTypes.func.isRequired,
 };

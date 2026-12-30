@@ -9,6 +9,7 @@
   <url><loc>https://smalruby.app/assignments/hs/</loc></url>
   <url><loc>https://smalruby.app/assignments/kyou-kara-programmer/teacher/</loc></url>
   <url><loc>https://smalruby.app/assignments/chat/teacher/</loc></url>
+  <url><loc>https://smalruby.app/assignments/chat-2027/teacher/</loc></url>
   <url><loc>https://smalruby.app/assignments/sensor-control/teacher/</loc></url>
   <url><loc>https://smalruby.app/assignments/koshien/teacher/</loc></url>
   <url><loc>https://smalruby.app/school/</loc></url>
@@ -17,5 +18,6 @@
   <url><loc>https://smalruby.app/guide/blocks-and-ruby/</loc></url>
   <url><loc>https://smalruby.app/guide/artec-robo/</loc></url>
   <url><loc>https://smalruby.app/guide/first-screen/</loc></url>
+  <url><loc>https://smalruby.app/guide/kirakira-ruby/</loc></url>
   <url><loc>https://smalruby.app/mesh-self-sensor.html</loc></url>
 </urlset>

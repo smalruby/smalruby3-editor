@@ -273,6 +273,15 @@ const TargetApplier = {
             const oldScripts = target.blocks._scripts.slice();
             const oldComments = target.comments;
 
+            // A script that glowed in the last frame is glowed off in the next one by its id:
+            // gone by then, scratch-blocks throws for it, and the runtime fails every frame
+            // (Issue #4550: the green flag while the Japanese program waits after a line).
+            // Quiet the glows of the scripts taken away, as deleting a block in Blockly does.
+            const runtime = this.vm.runtime;
+            if (runtime && typeof runtime.quietGlow === 'function') {
+                oldScripts.forEach((topBlockId) => runtime.quietGlow(topBlockId));
+            }
+
             try {
                 Object.keys(target.blocks._blocks).forEach((blockId) => {
                     target.blocks.deleteBlock(blockId);

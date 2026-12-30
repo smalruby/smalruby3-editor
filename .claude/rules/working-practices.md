@@ -14,7 +14,7 @@
   （新しいブランチは `-b <branch> [<base>]`、既存ブランチは `--branch <branch>`、ある commit を見るだけなら `--detach <ref>`）。
   node_modules・prepare の生成物・`.env` を main から用意するので、`npm install` なしで関係するテストを流せる。
   **素の `git worktree add` を使わない**（node_modules が無く、テストを先に流して落ちるのを確かめられない）。
-  消すときは `bin/autopilot-worktree remove --name <名前> [--delete-branch]`。使い方の正は `docs/autopilot/README.md` の「セッションの worktree」。
+  消すときは `bin/autopilot-worktree remove --name <名前> [--delete-branch]`。使い方の正は `docs/autopilot/worktree.md` の「セッションの worktree」。
 - 作るときに「共有の node_modules が lock と違う」と warn が出たら、そのままテストの結果を信用しない。
   ほかで install が走っていないことを確かめてから main で `npm ci` を 1 回流す（`bin/autopilot-worktree check-deps .` で確かめなおせる）。
 - サブエージェントに `isolation: "worktree"` を付けない。`EnterWorktree` も使わない。どちらも `.claude/worktrees/` に worktree を作る。
@@ -41,7 +41,24 @@
   コードを調べる前に次を確かめる。
     1. 実機で再現するか（できなければ、報告者に端末・OS の版・実機かシミュレータかを聞く）。
     2. upstream（scratch.mit.edu）でも同じ症状が出るか。出るなら Smalruby だけの問題ではない。
-- headless の Playwright のスクリーンショットは、描画の合成で起きる劣化を写せない。実機の Safari で確かめる。
+- headless の Playwright のスクリーンショットは、描画の合成で起きる劣化を写せない。実機での様子は、報告者に聞く（下の節のとおり、人間に実機での確認を頼まない）。
+
+## iPad・スマホの実機での確認を、人間に頼まない
+
+- iPad・スマホの実機での確認は、人間に頼まない。レビュー・リリース確認の観点にも、「まだ確かめていないこと」にも書かない（人間の決め）。
+- 画面の大きさ（iPad の横・スマホ）とタッチを替えたブラウザか、シミュレーターで AI が確かめる。それで足りるとする。
+- 例外は、音・カメラのように、ブラウザの動きをまねても確かめられないもの。AI で確かめられる所まで確かめてから、何が残るかを 1 行で書く。
+- マイコンのボード（micro:bit など）への書きこみは、ここでいう実機ではない。いままでどおり人間に頼んでよい。
+
+## iPad は横で使う想定にする（縦の見た目の崩れは NG にしない）
+
+- iPad の縦（幅 744〜1023px の縦長の画面）の**見た目だけの崩れ**は、レビュー・リリース確認で NG（Must）にせず、観点にも直しの Issue にもしない。
+  縦では操作ができず作業が続けられないときだけ対応する。決まりの正は `.claude/rules/scratch-gui/mobile-ui.md` の「iPad は横で使う想定にする」。
+
+## 最低の画面の大きさより小さい画面は、対象外
+
+- スマホは横だけで 667 × 320、パソコン・タブレットは 1024 × 600（ブラウザの枠を除く）。これより小さい画面は、確かめず、崩れも直さず、NG にもしない
+  （人間の決め・2026-12-29）。決まりの正は `.claude/rules/scratch-gui/mobile-ui.md` の「最低の画面の大きさ」。
 
 ## upstream への追従を軽く保つ
 

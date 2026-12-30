@@ -9,6 +9,17 @@ import backIcon from '../../lib/assets/icon--back.svg';
 
 let closeIcons = {};
 
+// === Smalruby: Start of close button keyboard ===
+// The button is a div, so the browser does not turn Enter / Space into a click.
+// preventDefault: the focus may move to another button when this one closes a modal,
+// and the same key press must not press that button too.
+const handleKeyDown = onClick => event => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault();
+    onClick(event);
+};
+// === Smalruby: End of close button keyboard ===
+
 const CloseButton = props => (
     <div
         aria-label="Close"
@@ -24,6 +35,9 @@ const CloseButton = props => (
         role="button"
         tabIndex="0"
         onClick={props.onClick}
+        // === Smalruby: Start of close button keyboard ===
+        onKeyDown={handleKeyDown(props.onClick)}
+        // === Smalruby: End of close button keyboard ===
     >
         {props.buttonType === 'back' ?
             <img

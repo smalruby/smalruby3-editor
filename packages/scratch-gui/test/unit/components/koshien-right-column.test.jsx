@@ -7,7 +7,7 @@ import '@testing-library/jest-dom';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import EventEmitter from 'events';
 import FormatMessage from 'format-message';
-import React from 'react';
+import React, { useState } from 'react';
 import { IntlProvider } from 'react-intl';
 import { KoshienPracticeGameButton } from '../../../src/components/koshien-practice-game-button/koshien-practice-game-button.jsx';
 import KoshienPracticeGame, {
@@ -17,7 +17,11 @@ import KoshienPracticeGame, {
     shownTurnOf,
 } from '../../../src/components/koshien-practice-game/koshien-practice-game.jsx';
 import { KoshienRightColumn } from '../../../src/components/koshien-right-column/koshien-right-column.jsx';
+import { releaseButtonFocus } from '../../../src/lib/release-button-focus.js';
+import en from '../../../src/locales/en';
 import ja from '../../../src/locales/ja';
+import jaHira from '../../../src/locales/ja-Hira';
+import { withCutText } from '../../helpers/cut-text';
 
 const MOCK_STATE_EVENT = 'KOSHIEN_MOCK_STATE';
 
@@ -91,7 +95,7 @@ describe('KoshienRightColumn', () => {
         expect(game.style.minWidth).toBe('calc(240px + 0.125rem)');
     });
 
-    // #4038: the words and the name are in one box that wraps (koshien-right-column.css), and the link
+    // #4038: the words and the name are in one box that wraps (right-column-strip.css), and the link
     // stays out of it, on its right
     test('the words of the strip are in their own box, apart from the link', () => {
         renderWithIntl(
@@ -108,16 +112,22 @@ describe('KoshienRightColumn', () => {
         expect(screen.getByTestId('koshien-right-column-strip')).toContainElement(program);
     });
 
-    // #4117: a long name is cut with "…" in the strip; the title shows the whole name on hover
-    test('the name in the strip has the whole name as its title', () => {
+    // a long name is cut with "…" in the strip: a tap (and the mouse, #4117) shows all of it (#5119)
+    test('a tap on the cut name in the strip shows the whole name', () => {
         const longName = 'とてもとてもとてもながいなまえのスプライトですよ';
-        renderWithIntl(
-            <KoshienRightColumn gameInColumn stageSize="small" targetName={longName}>
-                <div>sprites</div>
-            </KoshienRightColumn>,
-        );
-        const program = screen.getByTestId('koshien-right-column-program');
-        expect(program.querySelector('b')).toHaveAttribute('title', longName);
+        withCutText(() => {
+            renderWithIntl(
+                <KoshienRightColumn gameInColumn stageSize="small" targetName={longName}>
+                    <div>sprites</div>
+                </KoshienRightColumn>,
+            );
+            const name = screen.getByTestId('koshien-right-column-program').querySelector('b');
+            expect(name).toHaveTextContent(longName);
+            // the title of the browser would be shown on top of it
+            expect(name).not.toHaveAttribute('title');
+            fireEvent.click(name);
+            expect(screen.getByTestId('truncated-text-tooltip')).toHaveTextContent(longName);
+        });
     });
 
     test('no title on the strip while the stage is edited', () => {
@@ -138,6 +148,48 @@ describe('KoshienRightColumn', () => {
         );
         fireEvent.click(screen.getByTestId('koshien-right-column-show-targets'));
         expect(onShowStage).toHaveBeenCalledTimes(1);
+    });
+
+    // the link pressed goes away with the strip (docs/adr/0012-let-space-switch-checkboxes.ja.md, #5017)
+    describe('the focus after the link of the strip is pressed', () => {
+        const Column = () => {
+            const [gameInColumn, setGameInColumn] = useState(true);
+            return (
+                <IntlProvider locale="en">
+                    <aside onClick={releaseButtonFocus}>
+                        <KoshienPracticeGameButton
+                            loaded
+                            isShown={gameInColumn}
+                            onShow={() => setGameInColumn(true)}
+                        />
+                        <KoshienRightColumn
+                            gameInColumn={gameInColumn}
+                            stageSize="small"
+                            onShowStage={() => setGameInColumn(false)}
+                        />
+                    </aside>
+                </IntlProvider>
+            );
+        };
+        // `detail` is the count of the clicks: 0 when the click comes from a key
+        const press = (detail) => {
+            const link = screen.getByTestId('koshien-right-column-show-targets');
+            link.focus();
+            fireEvent.click(link, { detail });
+            expect(screen.queryByTestId('koshien-right-column-strip')).toBeNull();
+        };
+
+        test('goes to the button that brings the game back when it is pressed by the keyboard', () => {
+            render(<Column />);
+            press(0);
+            expect(screen.getByTestId('koshien-practice-game-button')).toHaveFocus();
+        });
+
+        test('goes nowhere when it is pressed by the mouse, so that Space goes to the project', () => {
+            render(<Column />);
+            press(1);
+            expect(document.body).toHaveFocus();
+        });
     });
 
     test('says the stage is hidden while the stage is edited (Japanese)', () => {
@@ -205,6 +257,17 @@ describe('KoshienPracticeGame', () => {
         expect(screen.getByTestId('koshien-practice-game-journal').children).toHaveLength(2);
     });
 
+    test.each([
+        ['en', en, 'Dynamite 2 · Bombs 1'],
+        ['ja', ja, 'ダイナマイト 2 ・ ばくだん 1'],
+        ['ja-Hira', jaHira, 'ダイナマイト 2 ・ ばくだん 1'],
+    ])('the separator of what the player has left (%s, #5194)', (locale, messages, expected) => {
+        renderWithIntl(<KoshienPracticeGame snapshot={fakeSnapshot()} />, messages, locale === 'en' ? 'en' : 'ja');
+        const me = screen.getByTestId('koshien-practice-game-me');
+        expect(me).toHaveTextContent(expected);
+        if (locale === 'en') expect(me).not.toHaveTextContent('・');
+    });
+
     test('the board is square and fits the width', () => {
         renderWithIntl(<KoshienPracticeGame snapshot={fakeSnapshot()} />);
         const canvas = screen.getByTestId('koshien-practice-game-canvas');
@@ -237,44 +300,87 @@ describe('KoshienPracticeGame', () => {
 
         fireEvent.click(wide);
         expect(wide).toHaveAttribute('aria-checked', 'true');
-        expect(screen.queryByTestId('koshien-practice-game-me')).toBeNull();
-        expect(screen.queryByTestId('koshien-practice-game-rival')).toBeNull();
+        // out of the layout and not read aloud, but still there to be measured (#4221)
+        const pawns = screen.getByTestId('koshien-practice-game-pawns');
+        expect(pawns).toHaveAttribute('aria-hidden', 'true');
+        expect(pawns).toContainElement(screen.getByTestId('koshien-practice-game-me'));
+        expect(pawns).toContainElement(screen.getByTestId('koshien-practice-game-rival'));
         expect(screen.getByTestId('koshien-practice-game-journal').children).toHaveLength(2);
 
         fireEvent.click(wide);
         expect(wide).toHaveAttribute('aria-checked', 'false');
-        expect(screen.getByTestId('koshien-practice-game-me')).toBeInTheDocument();
-        expect(screen.getByTestId('koshien-practice-game-rival')).toBeInTheDocument();
+        expect(pawns).not.toHaveAttribute('aria-hidden');
     });
 
     // the switch, the board and the row of the scores must not move when the switch is turned (#4210): the
     // height of the hidden pawns stays in the height under the board, so the board keeps its size
-    test('the board keeps its size when the log is widened', () => {
+    describe('the size of the board and the wide log switch', () => {
         const proto = window.HTMLElement.prototype;
-        const saved = ['clientWidth', 'clientHeight', 'offsetHeight'].map((key) => [
-            key,
-            Object.getOwnPropertyDescriptor(proto, key),
-        ]);
-        Object.defineProperty(proto, 'clientWidth', { configurable: true, get: () => 362 });
-        Object.defineProperty(proto, 'clientHeight', { configurable: true, get: () => 460 });
-        Object.defineProperty(proto, 'offsetHeight', { configurable: true, get: () => 40 });
-        try {
-            renderWithIntl(<KoshienPracticeGame snapshot={fakeSnapshot()} />);
-            const canvas = screen.getByTestId('koshien-practice-game-canvas');
-            const before = canvas.width;
-            // the scores, the pawns and the journal title (40 each) are under the board
-            expect(before).toBe(3 * boardTileSize({ width: 362, height: 460, rest: 120 }, 3));
-            fireEvent.click(screen.getByTestId('koshien-practice-game-wide-journal'));
-            expect(screen.queryByTestId('koshien-practice-game-me')).toBeNull();
-            expect(screen.getByTestId('koshien-practice-game-canvas').width).toBe(before);
-            fireEvent.click(screen.getByTestId('koshien-practice-game-wide-journal'));
-            expect(screen.getByTestId('koshien-practice-game-canvas').width).toBe(before);
-        } finally {
+        // jsdom has no layout: a body of 362×460, and 40 for each part under the board. 「水の中」 makes the
+        // pawns one line (16) higher, as when it wraps
+        const sizes = {
+            clientWidth: () => 362,
+            clientHeight: () => 460,
+            offsetHeight: (el) => (el.textContent.includes('In water') ? 56 : 40),
+        };
+        const boardWidth = (rest) => 3 * boardTileSize({ width: 362, height: 460, rest }, 3);
+        const canvasWidth = () => screen.getByTestId('koshien-practice-game-canvas').width;
+        const turnSwitch = () => fireEvent.click(screen.getByTestId('koshien-practice-game-wide-journal'));
+        let saved;
+
+        beforeEach(() => {
+            saved = Object.keys(sizes).map((key) => [key, Object.getOwnPropertyDescriptor(proto, key)]);
+            Object.entries(sizes).forEach(([key, size]) => {
+                Object.defineProperty(proto, key, {
+                    configurable: true,
+                    get() {
+                        return size(this);
+                    },
+                });
+            });
+        });
+
+        afterEach(() => {
             saved.forEach(([key, desc]) => {
                 if (desc) Object.defineProperty(proto, key, desc);
                 else delete proto[key];
             });
-        }
+        });
+
+        test('the board keeps its size when the log is widened', () => {
+            renderWithIntl(<KoshienPracticeGame snapshot={fakeSnapshot()} />);
+            // the scores, the pawns and the journal title (40 each) are under the board
+            expect(canvasWidth()).toBe(boardWidth(120));
+            turnSwitch();
+            expect(canvasWidth()).toBe(boardWidth(120));
+            turnSwitch();
+            expect(canvasWidth()).toBe(boardWidth(120));
+        });
+
+        // the hidden pawns are measured too: the board follows their height at once, as it does while they are
+        // shown, and nothing is left to move when the switch is turned off (#4221)
+        test('the board does not move at OFF when the pawns changed their height while the log was wide', () => {
+            const inWater = { pawns: [pawn({ inWater: true }), pawn({ side: 2, isUser: false, name: 'rival' })] };
+            const game = (snapshot) => (
+                <IntlProvider locale="en" messages={{}}>
+                    <KoshienPracticeGame snapshot={snapshot} />
+                </IntlProvider>
+            );
+            expect(boardWidth(136)).not.toBe(boardWidth(120));
+            const { rerender } = render(game(fakeSnapshot()));
+            turnSwitch();
+            // into the water
+            rerender(game(fakeSnapshot(inWater)));
+            expect(canvasWidth()).toBe(boardWidth(136));
+            turnSwitch();
+            expect(canvasWidth()).toBe(boardWidth(136));
+            // and out of the water
+            turnSwitch();
+            rerender(game(fakeSnapshot()));
+            expect(canvasWidth()).toBe(boardWidth(120));
+            turnSwitch();
+            expect(canvasWidth()).toBe(boardWidth(120));
+        });
     });
 
     test('the state in the heading', () => {
@@ -287,6 +393,34 @@ describe('KoshienPracticeGame', () => {
         expect(gameStateOf(fakeSnapshot({ over: true, pawns: [pawn({ status: 'completed' })] }).game, true)).toBe(
             'goal',
         );
+    });
+
+    // the rival may stay on the board (the "stop" rival) after the AI reached the goal: the game is not over (#5020)
+    describe('the state in the heading while the rival is still on the board (#5020)', () => {
+        const rival = (status) => pawn({ side: 2, isUser: false, name: 'rival', status });
+        const goalGame = { over: false, pawns: [pawn({ status: 'completed' }), rival('playing')] };
+
+        test.each([
+            ['en', en, 'Goal!'],
+            ['ja', ja, 'ゴール！'],
+            ['ja-Hira', jaHira, 'ゴール！'],
+        ])('says the goal when the AI reached it (%s)', (locale, localeMessages, label) => {
+            const snapshot = fakeSnapshot(goalGame);
+            renderWithIntl(<KoshienPracticeGame snapshot={snapshot} />, localeMessages, locale);
+            expect(screen.getByTestId('koshien-practice-game-state')).toHaveTextContent(label);
+        });
+
+        test('still says the goal after the stop button', () => {
+            const snapshot = { ...fakeSnapshot(goalGame), stopped: true };
+            renderWithIntl(<KoshienPracticeGame snapshot={snapshot} />, ja, 'ja');
+            expect(screen.getByTestId('koshien-practice-game-state')).toHaveTextContent('ゴール！');
+        });
+
+        test('says playing when only the rival reached the goal', () => {
+            const { game } = fakeSnapshot({ over: false, pawns: [pawn({}), rival('completed')] });
+            expect(gameStateOf(game)).toBe('playing');
+            expect(gameStateOf(game, true)).toBe('stopped');
+        });
     });
 
     test('shows the player as stopped by an error after the AI was halted', () => {
@@ -405,6 +539,8 @@ describe('KoshienPracticeGame', () => {
             expect(screen.queryByTestId('koshien-practice-game-tip')).not.toBeInTheDocument();
             act(() => jest.advanceTimersByTime(350));
             expect(screen.getByTestId('koshien-practice-game-tip')).toHaveTextContent('1:1');
+            // the rival and the fiend are both on the cell: no full-width separator in English (#5194)
+            expect(screen.getByTestId('koshien-practice-game-tip').lastChild.textContent).toMatch(/^[^・]+, [^・]+$/);
             fireEvent.mouseLeave(canvas);
             expect(screen.getByTestId('koshien-practice-game-tip')).toBeInTheDocument();
             act(() => jest.advanceTimersByTime(350));

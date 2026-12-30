@@ -10,7 +10,12 @@ import {updateBlockDrag} from '../reducers/block-drag';
 import {updateMonitors} from '../reducers/monitors';
 import {setProjectChanged, setProjectUnchanged} from '../reducers/project-changed';
 import {setRunningState, setTurboState, setStartedState} from '../reducers/vm-status';
-import {showExtensionAlert, showStandardAlert, closeAlertWithId} from '../reducers/alerts';
+import {
+    showExtensionAlert,
+    showStandardAlert,
+    closeAlertWithId,
+    closeExtensionAlerts // === Smalruby: close connection lost alerts ===
+} from '../reducers/alerts';
 import {updateMicIndicator} from '../reducers/mic-indicator';
 
 /*
@@ -25,6 +30,7 @@ const vmListenerHOC = function (WrappedComponent) {
             bindAll(this, [
                 'handleKeyDown',
                 'handleKeyUp',
+                'handlePeripheralConnected', // === Smalruby: close connection lost alerts ===
                 'handleProjectChanged',
                 'handleTargetsUpdate'
             ]);
@@ -45,6 +51,9 @@ const vmListenerHOC = function (WrappedComponent) {
             this.props.vm.on('RUNTIME_STARTED', this.props.onRuntimeStarted);
             this.props.vm.on('PROJECT_START', this.props.onGreenFlag);
             this.props.vm.on('PERIPHERAL_CONNECTION_LOST_ERROR', this.props.onShowExtensionAlert);
+            // === Smalruby: Start of close connection lost alerts ===
+            this.props.vm.on('PERIPHERAL_CONNECTED', this.handlePeripheralConnected);
+            // === Smalruby: End of close connection lost alerts ===
             this.props.vm.on('MIC_LISTENING', this.props.onMicListeningUpdate);
             this.props.vm.on('EXTENSION_DATA_LOADING', this.props.onExtensionDataLoading);
 
@@ -79,6 +88,9 @@ const vmListenerHOC = function (WrappedComponent) {
             this.props.vm.removeListener('RUNTIME_STARTED', this.props.onRuntimeStarted);
             this.props.vm.removeListener('PROJECT_START', this.props.onGreenFlag);
             this.props.vm.removeListener('PERIPHERAL_CONNECTION_LOST_ERROR', this.props.onShowExtensionAlert);
+            // === Smalruby: Start of close connection lost alerts ===
+            this.props.vm.removeListener('PERIPHERAL_CONNECTED', this.handlePeripheralConnected);
+            // === Smalruby: End of close connection lost alerts ===
             this.props.vm.removeListener('MIC_LISTENING', this.props.onMicListeningUpdate);
             this.props.vm.removeListener('EXTENSION_DATA_LOADING', this.props.onExtensionDataLoading);
 
@@ -87,6 +99,15 @@ const vmListenerHOC = function (WrappedComponent) {
                 document.removeEventListener('keyup', this.handleKeyUp);
             }
         }
+        // === Smalruby: Start of close connection lost alerts ===
+        handlePeripheralConnected () {
+            // The event does not tell which extension was connected, so ask each of them.
+            const {vm, onCloseExtensionAlerts} = this.props;
+            onCloseExtensionAlerts(
+                Object.keys(vm.runtime.peripheralExtensions).filter(id => vm.getPeripheralIsConnected(id))
+            );
+        }
+        // === Smalruby: End of close connection lost alerts ===
         handleProjectChanged () {
             if (this.props.shouldUpdateProjectChanged && !this.props.projectChanged) {
                 this.props.onProjectChanged();
@@ -162,6 +183,7 @@ const vmListenerHOC = function (WrappedComponent) {
                 onTurboModeOff,
                 onTurboModeOn,
                 onShowExtensionAlert,
+                onCloseExtensionAlerts, // === Smalruby: close connection lost alerts ===
 
                 ...props
             } = this.props;
@@ -171,6 +193,7 @@ const vmListenerHOC = function (WrappedComponent) {
     VMListener.propTypes = {
         attachKeyboardEvents: PropTypes.bool,
         onBlockDragUpdate: PropTypes.func.isRequired,
+        onCloseExtensionAlerts: PropTypes.func.isRequired, // === Smalruby: close connection lost alerts ===
         onExtensionDataLoading: PropTypes.func.isRequired,
         onGreenFlag: PropTypes.func,
         onKeyDown: PropTypes.func,
@@ -231,6 +254,11 @@ const vmListenerHOC = function (WrappedComponent) {
         onShowExtensionAlert: data => {
             dispatch(showExtensionAlert(data));
         },
+        // === Smalruby: Start of close connection lost alerts ===
+        onCloseExtensionAlerts: extensionIds => {
+            dispatch(closeExtensionAlerts(extensionIds));
+        },
+        // === Smalruby: End of close connection lost alerts ===
         onMicListeningUpdate: listening => {
             dispatch(updateMicIndicator(listening));
         },

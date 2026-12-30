@@ -120,6 +120,18 @@ describe('GET /kick-requests/pending (issue #1200)', () => {
     expect(scans).toHaveLength(0);
   });
 
+  test('先の授業日の課題が 50 件あっても、今日の課題の依頼が届く (#5375)', async () => {
+    const day = 24 * 60 * 60 * 1000;
+    const at = (ms: number) => new Date(Date.now() + ms).toISOString();
+    const termStart = { createdAt: at(-30 * day), updatedAt: at(-30 * day) };
+    const planned = Array.from({ length: 60 }, (_, i) => ({
+      ...own, classroomId: `c-plan-${i}`, ...termStart, sortDate: at((i + 2) * day),
+    }));
+    useTables([...planned, { ...own, ...termStart, sortDate: at(-3 * 60 * 60 * 1000) }], [request('c-own', 'r1')], []);
+    const body = JSON.parse((await handler(makeEvent())).body || '{}');
+    expect(body.requests.map((r: Row) => r.requestId)).toEqual(['r1']);
+  });
+
   test('アーカイブ済みの課題は対象外', async () => {
     useTables([{ ...own, status: 'archived' }], [request('c-own', 'r1')], []);
     const body = JSON.parse((await handler(makeEvent())).body || '{}');

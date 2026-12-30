@@ -6,6 +6,9 @@ import classNames from 'classnames';
 import PropTypes from 'prop-types';
 import React, { useCallback, useState } from 'react';
 import { defineMessages, useIntl } from 'react-intl';
+import { materialUrl } from '../../lib/lessons/material-url.js';
+import { jstDate } from '../../lib/standard-assignment-editions.js';
+import { parseUrlParams } from '../../lib/url-params.js';
 import ExternalLinkIcon from '../external-link-icon/external-link-icon.jsx';
 import styles from './lesson-materials.css';
 
@@ -29,6 +32,16 @@ const messages = defineMessages({
         id: 'gui.lessons.materials.count',
         defaultMessage: '{index} / {total}',
         description: 'Read aloud for the shown material: which one of how many',
+    },
+    note: {
+        id: 'gui.lessons.materials.note',
+        defaultMessage: '· {note}',
+        description: 'The note after the title of a related material, with the separator between them at its head',
+    },
+    titleAndNote: {
+        id: 'gui.lessons.materials.titleAndNote',
+        defaultMessage: '{title} · {note}',
+        description: 'Tooltip of a related material in a narrow place: its full title and note',
     },
     openLink: {
         id: 'gui.lessons.materials.openLink',
@@ -64,6 +77,8 @@ export const materialIcon = (kind) => MATERIAL_ICONS[kind] || null;
 const LessonMaterials = ({ materials, onOpen = null, className = null, compact = false }) => {
     const intl = useIntl();
     const [index, setIndex] = useState(0);
+    // 標準課題の年度版を選ぶ日付（日本時間）。出したときに 1 回だけ見る（クラス管理の use-standard-editions と同じ・#5551）
+    const [date] = useState(() => parseUrlParams().assignmentsDate || jstDate(Date.now()));
     const total = materials.length;
     const handlePrev = useCallback(() => setIndex((i) => (i - 1 + total) % total), [total]);
     const handleNext = useCallback(() => setIndex((i) => (i + 1) % total), [total]);
@@ -72,6 +87,7 @@ const LessonMaterials = ({ materials, onOpen = null, className = null, compact =
         if (onOpen && current) onOpen(current.id);
     }, [current, onOpen]);
     if (!current) return null;
+    const url = materialUrl(current, date);
     const title = intl.formatMessage(current.title);
     const note = intl.formatMessage(current.note);
     // compact では短い文言を使う。短い文言が無い教材（足し忘れも）は長い文言のまま
@@ -105,13 +121,13 @@ const LessonMaterials = ({ materials, onOpen = null, className = null, compact =
                 <span
                     className={styles.text}
                     // compact では短い文言を出すので、元の長い題名と一言をマウスを乗せたときに出す
-                    title={compact ? `${title} ・ ${note}` : null}
+                    title={compact ? intl.formatMessage(messages.titleAndNote, { title, note }) : null}
                     data-testid="lesson-materials-text"
                 >
-                    {current.url ? (
+                    {url ? (
                         <a
                             className={classNames(styles.title, styles.link)}
-                            href={current.url}
+                            href={url}
                             target="_blank"
                             rel="noopener noreferrer"
                             title={intl.formatMessage(messages.openLink)}
@@ -127,9 +143,9 @@ const LessonMaterials = ({ materials, onOpen = null, className = null, compact =
                         </span>
                     )}
                     {/* 区切りの空白は一言のまとまりの外に置く。compact で一言を inline-block にしたとき、
-                        まとまりの頭の空白は行頭として消えるので、題名と「・」の間が詰まる（#3309） */}{' '}
+                        まとまりの頭の空白は行頭として消えるので、題名と区切りの間が詰まる（#3309） */}{' '}
                     <span className={styles.note} data-testid="lesson-materials-note">
-                        {`・ ${shownNote}`}
+                        {intl.formatMessage(messages.note, { note: shownNote })}
                     </span>
                 </span>
             </div>
@@ -177,6 +193,8 @@ LessonMaterials.propTypes = {
             id: PropTypes.string.isRequired,
             kind: PropTypes.string.isRequired,
             url: PropTypes.string,
+            // 標準課題の新しい年度版（その日から url の代わりに開く）
+            editions: PropTypes.arrayOf(PropTypes.shape({ from: PropTypes.string, url: PropTypes.string })),
             title: PropTypes.object.isRequired,
             note: PropTypes.object.isRequired,
             shortTitle: PropTypes.object,

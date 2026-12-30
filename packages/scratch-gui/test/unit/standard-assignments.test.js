@@ -6,16 +6,26 @@ import { execFileSync } from 'child_process';
 import fs from 'fs';
 import JSZip from 'jszip';
 import path from 'path';
+import { aliasFolders } from '../../../../assignments/src/editions.cjs';
 import {
     lessonTarget,
     readLessonNames,
     readUnitLessons,
     renderUnitPage,
 } from '../../../../assignments/src/unit-page.mjs';
-import { findStandardTime } from '../../src/lib/classroom-standard-assignments.js';
+import { findStandardTime, standardLessonSetting } from '../../src/lib/classroom-standard-assignments.js';
 import { ASSIGNMENTS_URL, COURSES, courseLessons, MATERIAL_KINDS } from '../../src/lib/lessons/courses.js';
 import { PUBLISHED_LESSON_IDS } from '../../src/lib/lessons/lesson-ids.js';
 import { ja as lessonsJa } from '../../src/lib/lessons/lessons.locale.js';
+import { materialUrl } from '../../src/lib/lessons/material-url.js';
+import {
+    arrangeUnits,
+    catalogProblems,
+    currentUnitName,
+    editionLinks,
+    resolveUnitName,
+    unitAlias,
+} from '../../src/lib/standard-assignment-editions.js';
 import guiJa from '../../src/locales/ja.js';
 
 const ROOT = path.resolve(__dirname, '../../../../assignments');
@@ -40,6 +50,20 @@ const hrefs = (html) => [...html.matchAll(/href="([^"]*)"/g)].map((m) => m[1]);
 const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const cssRule = (css, selector) =>
     (css.match(new RegExp(`(?:^|[{}\\n])${escapeRegExp(selector)}\\{([^}]*)\\}`)) || [])[1] || '';
+
+// 2027年度版のチャットの単元（10 時間）: 時間の名前と、ワークシートの紙面（0 から数えた位置。「困りごとカード」が 2）
+const CHAT_2027_HOURS = [
+    ['find-someone', [0, 1, 2]],
+    ['first-lessons', [3]],
+    ['input-message', [4, 5]],
+    ['mesh-connect', [6]],
+    ['mesh-chat', [6, 7]],
+    ['design', [8, 9]],
+    ['build', [10]],
+    ['debug', [10]],
+    ['evaluate', [11, 12]],
+    ['improve', [12, 13]],
+];
 
 const index = readJson('index.json');
 const site = readJson('src', 'pages', 'site.json');
@@ -137,6 +161,117 @@ describe('standard assignments (assignments/)', () => {
                     contentVersion: t.contentVersion,
                 });
             });
+        });
+    });
+
+    // 年度と「どの単元の代わりに、いつから前に出るか」の誤り（決まりは standard-assignment-editions.js）
+    test('every unit has its school year and the editions are written without mistakes', () => {
+        expect(catalogProblems(index)).toEqual([]);
+        expect(
+            Object.fromEntries(
+                index.units
+                    .filter((u) => ['kyou-kara-programmer', 'chat', 'sensor-control', 'koshien'].includes(u.name))
+                    .map((u) => [u.name, [u.schoolYear, u.replaces]]),
+            ),
+        ).toEqual({
+            'kyou-kara-programmer': [2026, undefined],
+            chat: [2026, undefined],
+            'sensor-control': [2026, undefined],
+            koshien: [2026, undefined],
+        });
+    });
+
+    describe('the publish scripts write the catalog', () => {
+        const python = (code, ...args) =>
+            execFileSync('python3', ['-B', '-c', code, path.join(ROOT, 'src'), ...args], {
+                encoding: 'utf8',
+                stdio: 'pipe',
+            });
+
+        test('publishing a unit again writes the same item, with the school year', () => {
+            const items = JSON.parse(
+                python(
+                    `
+import glob, importlib.util, json, os, sys
+src, index = sys.argv[1], json.loads(sys.argv[2])
+sys.path.insert(0, src)
+import publish_unit as p
+out = []
+for path in sorted(glob.glob(os.path.join(src, '*', 'publish*.py'))):
+    spec = importlib.util.spec_from_file_location('unit_script', path)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    now = next((u for u in index['units'] if u['name'] == m.UNIT['name']), None)
+    if now:
+        out.append(p.index_entry(m.UNIT, now['version'], {t['name']: t['contentVersion'] for t in now['times']}))
+print(json.dumps(out))
+`,
+                    JSON.stringify(index),
+                ),
+            );
+            const byName = (a, b) => a.name.localeCompare(b.name);
+            expect(items.sort(byName)).toEqual([...index.units].sort(byName));
+        });
+
+        const UNIT = {
+            name: 'chat-2027',
+            title: '題',
+            description: '説明',
+            schoolType: 'jhs',
+            grade: 2,
+            subject: '技術',
+            curriculum: [],
+            order: 1,
+            files: [],
+            times: [],
+            schoolYear: 2027,
+            replaces: { unit: 'chat', from: '2027-04-01' },
+        };
+        const ENTRY =
+            'import json,sys; sys.path.insert(0, sys.argv[1]); import publish_unit as p; ' +
+            "u = json.loads(sys.argv[2]); print(json.dumps([p.index_entry(u, '1.0.0'), p.unit_meta(u, '1.0.0')]))";
+
+        test('only the catalog has the school year and the unit it replaces', () => {
+            const [entry, meta] = JSON.parse(python(ENTRY, JSON.stringify(UNIT)));
+            expect(entry).toMatchObject({ schoolYear: 2027, replaces: UNIT.replaces });
+            // 版のフォルダの unit.json は変えないので、年度は目録だけに書く
+            expect(Object.keys(meta)).not.toEqual(expect.arrayContaining(['schoolYear']));
+            expect(Object.keys(meta)).not.toEqual(expect.arrayContaining(['replaces']));
+        });
+
+        test('a unit without its school year stops before anything is written', () => {
+            const tmp = fs.mkdtempSync(path.join(require('os').tmpdir(), 'standard-year-'));
+            try {
+                expect(() =>
+                    python(
+                        'import json,sys; sys.path.insert(0, sys.argv[1]); import publish_unit as p; ' +
+                            "p.publish(sys.argv[2], json.loads(sys.argv[3]), '1.0.0', sys.argv[2])",
+                        tmp,
+                        JSON.stringify({ ...UNIT, schoolYear: undefined }),
+                    ),
+                ).toThrow(/schoolYear/);
+                expect(fs.readdirSync(tmp)).toEqual([]);
+            } finally {
+                fs.rmSync(tmp, { recursive: true, force: true });
+            }
+        });
+
+        test('the editions of one order are listed from the oldest, whichever is published last', () => {
+            const tmp = fs.mkdtempSync(path.join(require('os').tmpdir(), 'standard-year-'));
+            try {
+                const old = { ...UNIT, name: 'chat', schoolYear: 2026, replaces: undefined };
+                const sensor = { ...old, name: 'sensor-control', order: 2 };
+                python(
+                    'import json,sys; sys.path.insert(0, sys.argv[1]); import publish_unit as p; ' +
+                        "[p.update_index(sys.argv[2], u, '1.0.0') for u in json.loads(sys.argv[3])]",
+                    tmp,
+                    JSON.stringify([sensor, UNIT, old]),
+                );
+                const written = JSON.parse(fs.readFileSync(path.join(tmp, 'index.json'), 'utf8'));
+                expect(written.units.map((u) => u.name)).toEqual(['chat', 'chat-2027', 'sensor-control']);
+            } finally {
+                fs.rmSync(tmp, { recursive: true, force: true });
+            }
         });
     });
 
@@ -469,9 +604,135 @@ describe('standard assignments (assignments/)', () => {
                     'evaluate-improve',
                 ],
             ],
+            ['chat-2027', CHAT_2027_HOURS.map(([name]) => name)],
             ['sensor-control', ['intro', 'sensor-led', 'auto-light', 'motor', 'iot', 'problem-solving']],
             ['koshien', ['search-goal', 'strategy']],
         ]);
+    });
+
+    describe('the 2027 edition of the chat unit (10 hours)', () => {
+        const entry = index.units.find((u) => u.name === 'chat-2027');
+        const timeOf = (name) => readJson('chat-2027', name, 'assignment.json');
+
+        test('replaces the 8-hour unit from April 1, 2027 with a title of its own', () => {
+            expect(entry).toMatchObject({
+                version: '1.0.0',
+                title: '双方向性のあるコンテンツ（だれかのためのチャット・2027年度版）',
+                schoolYear: 2027,
+                replaces: { unit: 'chat', from: '2027-04-01' },
+                hours: 10,
+            });
+        });
+
+        // 8 時間の単元（chat）の原本から作ったので、下の行が前の単元を指したままになりやすい
+        test('the rubric leads to this unit, not to the 8-hour one', () => {
+            const html = fs.readFileSync(
+                path.join(ROOT, 'src/d2-bidirectional-content-10h-2027/rubric.html'),
+                'utf8',
+            );
+            expect(html.match(/smalruby\.app\/assignments\/[\w-]+\//g)).toEqual([
+                'smalruby.app/assignments/chat-2027/',
+                'smalruby.app/assignments/chat-2027/',
+            ]);
+        });
+
+        test('each hour has the agreed pages of the worksheet', () => {
+            expect(entry.times.map((t) => [t.name, timeOf(t.name).worksheetPages])).toEqual(CHAT_2027_HOURS);
+            entry.times.forEach((t) => expect(t.hours).toBe(1));
+        });
+
+        // ワークシートの各ページに書いてあるレッスン。「早く終わったら」のものは必須にしない
+        test('the lessons are those written on the worksheet, and the ones for early finishers are not required', () => {
+            const settings = Object.fromEntries(
+                entry.times.map((t) => {
+                    const lesson = standardLessonSetting(timeOf(t.name).lessons, {}, COURSES);
+                    return [t.name, lesson && [lesson.challengeIds, lesson.requiredChallengeIds]];
+                }),
+            );
+            expect(settings).toEqual({
+                'find-someone': null,
+                // 並びは生徒の「次はこれ！」の順: 必須が先、残りはワークシートの「早く終わったら」の順
+                'first-lessons': [
+                    [
+                        'blocks-l1-click-say',
+                        'blocks-l1-if',
+                        'blocks-l1-ask-answer',
+                        'blocks-l1-count',
+                        'blocks-l1-broadcast',
+                        'blocks-l1-repeat',
+                        'blocks-l1-quiz',
+                        'blocks-l3-catch',
+                        'blocks-l1-speak',
+                        'blocks-l1-message-list',
+                    ],
+                    [
+                        'blocks-l1-click-say',
+                        'blocks-l1-if',
+                        'blocks-l1-ask-answer',
+                        'blocks-l1-count',
+                        'blocks-l1-broadcast',
+                    ],
+                ],
+                'input-message': [
+                    ['chat-l1-sequence', 'chat-l3-local-message', 'chat-l1-repeat', 'chat-l1-branch'],
+                    ['chat-l1-sequence', 'chat-l3-local-message'],
+                ],
+                'mesh-connect': [['chat-l3-mesh-signal', 'chat-l3-mesh-variable', 'chat-l4-send-once'], []],
+                'mesh-chat': [['chat-l4-send-repeat', 'chat-l4-both-ways', 'chat-l1-read-diagram'], []],
+                design: null,
+                build: null,
+                debug: null,
+                evaluate: null,
+                improve: null,
+            });
+        });
+
+        // この紙面だけの形の記入欄（assignments/src/d2-bidirectional-content-10h-2027/render-assignments.mjs の FIELDS）
+        test('the student PowerPoint has the writing boxes that only this worksheet has', async () => {
+            const boxesOf = async (name, page) => {
+                const file = path.join(ROOT, 'chat-2027', name, 'student/worksheet.pptx');
+                const zip = await JSZip.loadAsync(fs.readFileSync(file));
+                const xml = await zip.file(`ppt/slides/slide${page}.xml`).async('string');
+                return (xml.match(/<p:sp>/g) || []).length;
+            };
+            // 1 ページ: 名前の欄 5・困りごとの枠 4・なぜなぜ図 3・ブレスト 4・ふりかえり 1
+            expect(await boxesOf('find-someone', 2)).toBe(17);
+            // 困りごとカード 2 枚: 年・組・番・氏名 4・どこで見つけた 3・表 4
+            expect(await boxesOf('find-someone', 3)).toBe(22);
+            // 7 ページ: 名前の欄 5・問題 6・クラスの問題 1・出た考え 1・課題の文 3・機能 2・ふりかえり 1
+            expect(await boxesOf('design', 1)).toBe(19);
+            // 8 ページ: 名前の欄 5・だれの何のため 1・班 1・解決したい問題 1・課題 1・制約条件の □ 4 とそのほか 1（説明の「□ に ✓」には
+            // 置かない）・機能 3・メディア 1・図 2・友達の意見 2・ふりかえり 1
+            expect(await boxesOf('design', 2)).toBe(23);
+        });
+
+        test('the students are told to write for whom and what for in the name of the work, not a name of a person', () => {
+            expect(timeOf('build').goal).toContain('だれの・何のため');
+            expect(timeOf('build').goal).toContain('人の名前は書かない');
+        });
+
+        test('only the page for teachers has the plan: the flow of each hour and what to do when stuck', () => {
+            const plan = site.plans.find((p) => p.unit === 'chat-2027');
+            expect(Object.keys(plan.flows)).toEqual(entry.times.map((t) => t.name));
+            const html = readPage('chat-2027', TEACHER_PAGE);
+            const table = html.match(/<section class="panel" id="times"[\s\S]*?<\/section>/)[0];
+            entry.times.forEach((t) => {
+                const row = table.match(new RegExp(`<tr data-time="${t.id}">.*</tr>`))[0];
+                expect(row).toContain(`<div class="flow">${plan.flows[t.name]}</div>`);
+            });
+            plan.tips.forEach((tip) => {
+                expect(table).toContain(`<dt>${tip.title}</dt><dd>${tip.text}</dd>`);
+                expect(readPage('chat-2027', 'index.html')).not.toContain(tip.text);
+            });
+            const tips = JSON.stringify(plan.tips);
+            expect(tips).toContain('困っている人が見つからない');
+            expect(tips).toContain('時間が足りない');
+            expect(tips).toContain('第9時のロールプレイだけでも');
+            // 進め方を書いていない単元には出さない
+            units
+                .filter((u) => !site.plans.some((p) => p.unit === u.name))
+                .forEach((u) => expect(readPage(u.name, TEACHER_PAGE)).not.toContain('授業の進め方で困ったとき'));
+        });
     });
 
     test('lessons referenced by an assignment exist in the lesson courses', () => {
@@ -486,6 +747,10 @@ describe('standard assignments (assignments/)', () => {
                 const challengeIds = courseLessons(course).flatMap((l) => l.challenges.map((c) => c.id));
                 (ref.challenges || []).forEach((challengeId) => {
                     expect(challengeIds).toContain(challengeId);
+                });
+                // 必須は、挙げたチャレンジの中から選ぶ
+                (ref.required || []).forEach((challengeId) => {
+                    expect(ref.challenges).toContain(challengeId);
                 });
             });
         });
@@ -759,6 +1024,158 @@ describe('standard assignments (assignments/)', () => {
             });
         });
 
+        // 学習指導要領とのつながり（assignments/src/pages/course-of-study.json）。版の中身ではなく、ページだけが読む（#5188）
+        describe('the course of study (course-of-study.json)', () => {
+            const cos = readJson('src', 'pages', 'course-of-study.json');
+            const entryOf = (unitName) => cos.units.find((c) => c.unit === unitName);
+            const panelOf = (html) =>
+                (html.match(/<section[^>]* id="course-of-study"[^>]*>[\s\S]*?<\/section>/) || [''])[0];
+            const mapUrl = (type) => `https://smalruby.jp/teachers/course-of-study/#${type}-now`;
+            const styleOf = (html) => html.match(/<style>([\s\S]*?)<\/style>/)[1];
+
+            test('every unit has its data, and no data is left for a unit that is gone', () => {
+                // 単元を足したら course-of-study.json にも書く（書き忘れをここで見つける）
+                expect(cos.units.map((c) => c.unit).sort()).toEqual(units.map((u) => u.name).sort());
+                const filled = (v) => typeof v === 'string' && v.trim() !== '';
+                units.forEach((u) => {
+                    const c = entryOf(u.name);
+                    // 単元のカードに出す項目の名前は、目録の記号と 1 対 1
+                    expect(Object.keys(c.names)).toEqual(u.curriculum.map((i) => i.item));
+                    [...Object.values(c.names), c.source, c.supplement].forEach((v) => expect(filled(v)).toBe(true));
+                    [
+                        [c.items, ['item', 'learn', 'times']],
+                        [c.kokuji, ['item', 'text']],
+                        [c.next, ['grade', 'learn', 'status']],
+                    ].forEach(([rows, keys]) => {
+                        expect(rows.length).toBeGreaterThan(0);
+                        rows.forEach((r) =>
+                            keys.forEach((k) =>
+                                expect({ unit: u.name, k, ok: filled(r[k]) }).toEqual({ unit: u.name, k, ok: true }),
+                            ),
+                        );
+                    });
+                    // 「第N時」は、その単元の時間数をこえない
+                    c.items
+                        .flatMap((r) => r.times.match(/\d+/g) || [])
+                        .forEach((n) => expect(Number(n)).toBeLessThanOrEqual(u.hours));
+                });
+            });
+
+            test('the build stops with the name of the unit without data', async () => {
+                // jest は .mjs の build.mjs を読めないので、node で流す
+                const messageOf = (data) => {
+                    const u = { name: 'new-unit', curriculum: [{ item: 'D(9)' }] };
+                    const script = `
+                    import { courseOfStudyOf } from ${JSON.stringify(path.join(ROOT, 'src/pages/build.mjs'))};
+                    try { courseOfStudyOf(${JSON.stringify(data)}, ${JSON.stringify(u)}); } catch (e) { console.log(e.message); }`;
+                    return execFileSync('node', ['--input-type=module', '-e', script], { encoding: 'utf8' });
+                };
+                const noUnit = messageOf({ units: [] });
+                expect(noUnit).toContain('new-unit');
+                expect(noUnit).toContain('course-of-study.json');
+                // 項目の名前が無いと、カードに「undefined」と出てしまう
+                const noName = messageOf({ units: [{ unit: 'new-unit', names: {} }] });
+                expect(noName).toContain('new-unit');
+                expect(noName).toContain('D(9)');
+                expect(messageOf({ units: [{ unit: 'new-unit', names: { 'D(9)': '名前' } }] })).toBe('');
+            });
+
+            test('each unit page has the tab as the last one, with the sentences of the data in order', () => {
+                units.forEach((u) => {
+                    const html = readPage(u.name, TEACHER_PAGE);
+                    const c = entryOf(u.name);
+                    const tabs = [...html.matchAll(/role="tab" href="([^"]*)"[^>]*>([^<]*)</g)].map((m) => [
+                        m[1],
+                        m[2],
+                    ]);
+                    expect(tabs).toEqual([
+                        ['#times', '時間ごとの資料'],
+                        ['#rubric', '評価規準'],
+                        ['#share', '生徒に配る'],
+                        ['#course-of-study', '学習指導要領'],
+                    ]);
+                    const panel = panelOf(html);
+                    expect(panel).toContain('role="tabpanel"');
+                    let at = 0;
+                    [
+                        '学習指導要領とのつながり',
+                        c.source,
+                        ...c.items.flatMap((r) => [r.item, r.learn, r.times]),
+                        '<b>補ってほしいこと:</b>',
+                        c.supplement,
+                        '<details><summary>告示の文を見る</summary>',
+                        ...c.kokuji.flatMap((k) => [k.item, k.text]),
+                        '次の学習指導要領（2026年12月の答申）では',
+                        '答申にある学習の例と見くらべました。告示で変わることがあります。',
+                        ...c.next.flatMap((n) => [n.grade, n.learn, n.status]),
+                        `href="${mapUrl(u.schoolType)}" target="_blank" rel="noopener"`,
+                        `${SCHOOL_NAMES[u.schoolType]}のほかの項目と、足りないところを見る（smalruby.jp）`,
+                    ].forEach((w) => {
+                        const next = panel.indexOf(w, at);
+                        expect({ unit: u.name, w, found: next !== -1 }).toEqual({ unit: u.name, w, found: true });
+                        at = next + w.length;
+                    });
+                    expect(panel.match(/一部だけ<\/b>/g) || []).toHaveLength(c.items.filter((r) => r.partial).length);
+                    // 教科書会社などへのリンクは足さない
+                    expect(hrefs(panel)).toEqual([mapUrl(u.schoolType)]);
+                });
+            });
+
+            test('the line under the title links to the tab', () => {
+                units.forEach((u) => {
+                    const html = readPage(u.name, TEACHER_PAGE);
+                    const items = u.curriculum.map((c) => c.item).join('・');
+                    expect(html.slice(0, html.indexOf('role="tablist"'))).toContain(
+                        `<a href="#course-of-study" data-to-tab>学習指導要領 ${items}</a>`,
+                    );
+                    // 隠れていたタブへは、ブラウザがスクロールしないので、タブの行まで動かす
+                    expect(html).toContain("querySelectorAll('.way a, [data-to-tab]')");
+                });
+            });
+
+            test('each school type page tells where to see the whole course of study', () => {
+                SCHOOL_TYPES.forEach((type) => {
+                    const html = readPage(type, 'index.html');
+                    const info = (html.match(/<div class="info" data-course-of-study>.*?<\/div>/) || [''])[0];
+                    expect(info).toContain('<b>学習指導要領とのつながり</b>');
+                    expect(info).toContain('どの項目を学べて、どこが足りないかを、項目ごとにまとめています。');
+                    expect(info).toContain(`${SCHOOL_NAMES[type]}の対応を見る（smalruby.jp）`);
+                    expect(hrefs(info)).toEqual([mapUrl(type)]);
+                    // 学習指導要領の行のすぐ下
+                    const { courseOfStudy, subjects } = site.schools.find((s) => s.type === type);
+                    expect(html).toContain(
+                        `${courseOfStudy} ${subjects}</p>\n<div class="info" data-course-of-study>`,
+                    );
+                });
+            });
+
+            test('the unit card tells the name of the item after its number', () => {
+                const expected = {
+                    chat: 'D(2) ネットワークを利用した双方向性のあるコンテンツ',
+                    'sensor-control': 'D(3) 計測・制御',
+                    'kyou-kara-programmer': '総則 第3の1(3)イ プログラミングを体験し、論理的に考える',
+                    koshien: '情報I (3) コンピュータとプログラミング（一部だけ）',
+                };
+                Object.entries(expected).forEach(([name, text]) => {
+                    const { schoolType } = units.find((u) => u.name === name);
+                    expect(readPage(schoolType, 'index.html')).toContain(`学習指導要領: ${text}</p>`);
+                });
+            });
+
+            test('the tables stack and the long links wrap on a phone width', () => {
+                units.forEach((u) => {
+                    const style = styleOf(readPage(u.name, TEACHER_PAGE));
+                    expect(style).toContain('.cos table,.cos tbody,.cos tr,.cos td{display:block}');
+                    expect(cssRule(style, '.cos .ext,.info .ext')).toContain('white-space:normal');
+                });
+                SCHOOL_TYPES.forEach((type) =>
+                    expect(cssRule(styleOf(readPage(type, 'index.html')), '.info .ext')).toContain(
+                        'white-space:normal',
+                    ),
+                );
+            });
+        });
+
         test('the tables of the unit pages fit a phone width', () => {
             // スマホの幅（375px）で、先生用のページの表が横にはみ出さないように（EPIC #4603 の R8）
             units.forEach((u) => {
@@ -869,7 +1286,7 @@ describe('standard assignments (assignments/)', () => {
         // 単元の案内（assignments/src/pages/site.json の notes）。版の中身ではないので、目録の unit.json に入れない
         describe('the notes of a unit (site.json notes)', () => {
             const site = JSON.parse(fs.readFileSync(path.join(ROOT, 'src/pages/site.json'), 'utf8'));
-            const RENTAL_URL = 'https://www.artec-kk.co.jp/special/school_programming/02juniorhigh.php';
+            const RENTAL_URL = 'https://www.artec-kk.co.jp/special/school_programming/pdf/artecrobo1.pdf';
             const externalLinks = (html) =>
                 [...html.matchAll(/<a([^>]*)href="(https?:[^"]*)"([^>]*)>/g)].map((m) => ({
                     href: m[2],
@@ -912,9 +1329,12 @@ describe('standard assignments (assignments/)', () => {
                 expect(link.attrs).toContain('rel="noopener"');
                 expect(link.attrs).toContain('target="_blank"');
                 // 価格は 1 人あたり。1 台の価格と読まれないように、条件といつの価格かを一緒に出す
-                expect(html).toContain('生徒1人あたり1,000円〜（税込）');
-                expect(html).toContain('4人で1台のコースを3か月借りる場合');
-                expect(html).toContain('2026年12月時点');
+                expect(html).toContain('生徒1人あたり約1,000円〜（税込）');
+                expect(html).toContain('4人で1台を3か月借りる場合');
+                expect(html).toContain('2027年1月時点');
+                expect(html).toContain('1か月の無料レンタル');
+                // 案内の PDF はアーテック社のソフトを紹介しているので、この単元で使うものを書いておく
+                expect(html).toContain('この単元ではスモウルビーを使います');
                 // 案内の枠は、ほかの単元のページには出さない（ほかの単元のカードの 1 行には出る）
                 expect(readPage('chat', TEACHER_PAGE)).not.toContain('<div class="info" data-note="robot-rental">');
             });
@@ -1021,6 +1441,7 @@ describe('standard assignments (assignments/)', () => {
             expect(site.lessons.map((l) => [l.unit, l.course])).toEqual([
                 ['kyou-kara-programmer', 'kyou-kara-programmer'],
                 ['chat', 'chat-wo-tsukurou'],
+                ['chat-2027', 'chat-wo-tsukurou'],
                 ['sensor-control', 'jidou-sensor-motor'],
                 ['koshien', 'koshien-ni-chousen'],
             ]);
@@ -1269,11 +1690,187 @@ describe('standard assignments (assignments/)', () => {
         });
     });
 
+    // 年度の札・前の年度版・前後の案内（#5551）。ページは 1 つのままで、開いた日（日本時間）で変わる
+    describe('the school year editions on the pages for teachers', () => {
+        const parse = (html) => new DOMParser().parseFromString(html, 'text/html');
+        const TEACHER_PAGES = units.map((u) => [u.name, TEACHER_PAGE]);
+        const SCHOOL_PAGES = SCHOOL_TYPES.map((type) => [type, 'index.html']);
+        // テストの jsdom の document にページを入れ、日付を指定してページのスクリプトを動かす（JSON-LD は動かさない）
+        const open = (p, date) => {
+            const doc = parse(readPage(...p));
+            window.history.replaceState(null, '', `/assignments/${p.join('/')}?assignments_date=${date}`);
+            document.head.innerHTML = '';
+            document.body.innerHTML = doc.body.innerHTML;
+            doc.querySelectorAll('script:not([type])').forEach((script) => {
+                // eslint-disable-next-line no-new-func
+                new Function(script.textContent)();
+            });
+            return document;
+        };
+        const names = (root) => [...root.querySelectorAll('[data-unit]')].map((c) => c.dataset.unit);
+        const shown = (doc) => {
+            const previous = doc.querySelector('[data-previous]');
+            return {
+                front: names(doc.querySelector('[data-editions] > .cards')),
+                previous: previous && !previous.hidden ? names(previous) : [],
+            };
+        };
+
+        test('every card and every unit page has the school year', () => {
+            [...SCHOOL_PAGES, ...TEACHER_PAGES].forEach((p) => {
+                parse(readPage(...p))
+                    .querySelectorAll('[data-unit]')
+                    .forEach((card) => {
+                        const { schoolYear } = index.units.find((u) => u.name === card.dataset.unit);
+                        expect(card.querySelector('.year').textContent).toBe(`${schoolYear}年度版`);
+                    });
+            });
+            index.units.forEach((u) => {
+                const title = parse(readPage(u.name, TEACHER_PAGE)).querySelector('.title');
+                expect(title.querySelector('.pill').textContent).toBe(`${u.schoolYear}年度版`);
+            });
+        });
+
+        test('the junior high school page puts the new edition in front on April 1, 2027', () => {
+            const before = shown(open(['jhs', 'index.html'], '2027-03-31'));
+            expect(before).toEqual({ front: ['chat', 'chat-2027', 'sensor-control'], previous: [] });
+            const doc = open(['jhs', 'index.html'], '2027-04-01');
+            expect(shown(doc)).toEqual({ front: ['chat-2027', 'sensor-control'], previous: ['chat'] });
+            const details = doc.querySelector('[data-previous]');
+            expect(details.open).toBe(false);
+            expect(details.querySelector('summary').textContent).toBe('前の年度版（1）');
+        });
+
+        test('without the script every unit is in the list', () => {
+            const doc = parse(readPage('jhs', 'index.html'));
+            expect(shown(doc)).toEqual({ front: ['chat', 'chat-2027', 'sensor-control'], previous: [] });
+        });
+
+        test('every page follows the rules shared with the classroom, on every day an edition starts', () => {
+            const starts = index.units.filter((u) => u.replaces).map((u) => u.replaces.from);
+            expect(starts).toContain('2027-04-01');
+            ['2026-12-29', ...starts].forEach((date) => {
+                const arranged = arrangeUnits(index, date);
+                const expected = (schoolType, self) => {
+                    const own = (list) =>
+                        list.filter((u) => u.schoolType === schoolType && u.name !== self).map((u) => u.name);
+                    return { front: own(arranged.front), previous: own(arranged.previous) };
+                };
+                SCHOOL_TYPES.forEach((type) =>
+                    expect({ type, ...shown(open([type, 'index.html'], date)) }).toEqual({
+                        type,
+                        ...expected(type, null),
+                    }),
+                );
+                index.units.forEach((u) => {
+                    const doc = open([u.name, TEACHER_PAGE], date);
+                    if (doc.querySelector('[data-editions]')) {
+                        expect({ unit: u.name, ...shown(doc) }).toEqual({
+                            unit: u.name,
+                            ...expected(u.schoolType, u.name),
+                        });
+                    }
+                    // 案内: 新しい年度版へは、その日が来てから。前の年度版へは、いつも
+                    const { newer, older } = editionLinks(index, u.name, date);
+                    const href = (selector) => {
+                        const box = doc.querySelector(selector);
+                        return box && !box.hidden ? box.querySelector('a').getAttribute('href') : null;
+                    };
+                    expect({ unit: u.name, date, newer: href('[data-newer]'), older: href('[data-older]') }).toEqual({
+                        unit: u.name,
+                        date,
+                        newer: newer && `../../${newer}/teacher/`,
+                        older: older && `../../${older}/teacher/`,
+                    });
+                });
+            });
+        });
+
+        test('the words of the guides between the editions', () => {
+            const older = open(['chat-2027', TEACHER_PAGE], '2026-12-29').querySelector('[data-older]');
+            expect(older.textContent).toBe('8時間の2026年度版は、こちらにあります。2026年度版のページを見る');
+            expect(open(['chat', TEACHER_PAGE], '2027-03-31').querySelector('[data-newer]').hidden).toBe(true);
+            const newer = open(['chat', TEACHER_PAGE], '2027-04-01').querySelector('[data-newer]');
+            expect(newer.textContent).toBe('これは2026年度版です。2027年度版のページを見る');
+        });
+
+        // ページの属性から読んだ名前を href に入れると、CodeQL が「DOM text reinterpreted as HTML」と警告し、develop への PR が落ちる
+        test('the address of the guide comes from the catalog in the page, not from an attribute of the page', () => {
+            const addresses = [...SCHOOL_PAGES, ...TEACHER_PAGES].flatMap((p) =>
+                [...parse(readPage(...p)).querySelectorAll('script:not([type])')].flatMap((script) =>
+                    [...script.textContent.matchAll(/\.href = (.*);/g)].map((m) => m[1]),
+                ),
+            );
+            expect(addresses.length).toBeGreaterThan(0);
+            expect([...new Set(addresses)]).toEqual(["'../../' + unit.name + '/teacher/'"]);
+        });
+
+        test('the student entrance has no guide and no school year', () => {
+            index.units.forEach((u) => {
+                const doc = parse(readPage(u.name, 'index.html'));
+                expect(doc.querySelector('[data-newer], [data-older], [data-editions], .year')).toBeNull();
+            });
+        });
+    });
+
+    // 別名の URL（/assignments/chat-2026/ など・#5551）: ビルドが同じ中身をもう 1 か所に置く
+    describe('the URLs with the school year (aliases)', () => {
+        test('every unit whose name has no school year is copied to <unit>-<year>/', () => {
+            expect(aliasFolders()).toEqual(
+                index.units.filter(unitAlias).map((u) => ({ unit: u.name, alias: unitAlias(u) })),
+            );
+            expect(aliasFolders().map((a) => a.alias)).toEqual([
+                'kyou-kara-programmer-2026',
+                'chat-2026',
+                'sensor-control-2026',
+                'koshien-2026',
+            ]);
+            aliasFolders().forEach(({ unit, alias }) => {
+                expect(resolveUnitName(index, alias)).toBe(unit);
+                // 置き場がぶつからない
+                expect(exists(alias)).toBe(false);
+                expectUsableName(alias);
+            });
+        });
+
+        test('the build copies the folders, and the pages keep the URL without the year for the search', () => {
+            const config = fs.readFileSync(path.resolve(__dirname, '../../webpack.config.js'), 'utf8');
+            expect(config).toContain("require('../../assignments/src/editions.cjs').aliasFolders()");
+            aliasFolders().forEach(({ unit }) => {
+                ['', 'teacher/'].forEach((dir) => {
+                    const doc = new DOMParser().parseFromString(readPage(unit, dir, 'index.html'), 'text/html');
+                    expect(doc.querySelector('link[rel="canonical"]').getAttribute('href')).toBe(
+                        `${ASSIGNMENTS_URL}${unit}/${dir}`,
+                    );
+                });
+            });
+        });
+    });
+
+    test('the worksheets of the lesson courses open the newest edition of the unit on every day', () => {
+        const worksheets = COURSES.flatMap((c) => c.materials).filter((m) => m.kind === MATERIAL_KINDS.WORKSHEET);
+        const starts = index.units.filter((u) => u.replaces).map((u) => u.replaces.from);
+        ['2026-12-29', '2027-03-31', ...starts, '2099-12-31'].forEach((date) => {
+            worksheets.forEach((m) => {
+                const base = m.url.slice(ASSIGNMENTS_URL.length, -1);
+                expect({ id: m.id, date, url: materialUrl(m, date) }).toEqual({
+                    id: m.id,
+                    date,
+                    url: `${ASSIGNMENTS_URL}${currentUnitName(index, base, date)}/`,
+                });
+            });
+        });
+        const chat = worksheets.find((m) => m.id === 'worksheet-d2-chat');
+        expect(materialUrl(chat, '2027-03-31')).toBe(`${ASSIGNMENTS_URL}chat/`);
+        expect(materialUrl(chat, '2027-04-01')).toBe(`${ASSIGNMENTS_URL}chat-2027/`);
+    });
+
     test('the worksheets of the lesson courses link to the unit URL', () => {
         const worksheets = COURSES.flatMap((c) => c.materials).filter((m) => m.kind === MATERIAL_KINDS.WORKSHEET);
         expect(worksheets.length).toBeGreaterThan(0);
         worksheets.forEach((m) => {
-            expect(m.url).toMatch(new RegExp(`^${ASSIGNMENTS_URL}[a-z0-9-]+/$`));
+            expect(m.url.slice(0, ASSIGNMENTS_URL.length)).toBe(ASSIGNMENTS_URL);
+            expect(m.url.slice(ASSIGNMENTS_URL.length)).toMatch(/^[a-z0-9-]+\/$/);
             const unitName = m.url.slice(ASSIGNMENTS_URL.length, -1);
             expect(units.map((u) => u.name)).toContain(unitName);
         });

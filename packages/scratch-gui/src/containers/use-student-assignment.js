@@ -32,6 +32,8 @@ import { useDispatch, useSelector } from 'react-redux';
 import classroomAPI from '../lib/classroom-api.js';
 import { decideStartMethod, normalizeContinueOptions } from '../lib/classroom-continue-options.js';
 import { readMeshState, shouldPromptMeshConnect } from '../lib/classroom-mesh-connect.js';
+import { workMarkOf } from '../lib/classroom-open-work.js';
+import { markLoadedProjectUnchanged } from '../lib/classroom-unsent-changes.js';
 import { submissionKey } from '../lib/classroom-welcome-back.js';
 import { normalizeAssignmentLesson } from '../lib/lessons/assignment-progress.js';
 import { loadProjectWithChecks, meshV1MigrationAlert } from '../lib/project-loader-utils.js';
@@ -43,9 +45,10 @@ import {
     requestMeshConnect,
     setStudentLesson,
     setStudentPeerView,
+    setStudentWork,
     setSubmissionStatus,
 } from '../reducers/classroom.js';
-import translateError from './classroom-error-utils.js';
+import { translateStudentError } from './classroom-error-utils.js';
 
 const NO_START_METHOD = { main: 'keep', others: [] };
 
@@ -167,10 +170,11 @@ const useStudentAssignment = ({
      * @param {string} source - which choice is loaded ('starter' | 'previous' | 'current')
      * @param {?object} [submission] - the submission loaded (this assignment's is remembered
      *   in this tab so the welcome back screen does not offer it again, #1825)
+     * @param {?string} [classroomId] - the assignment the submission is of
      * @returns {Promise<boolean>} true when the project was loaded (false when the student kept the lesson)
      */
     const loadProjectFromUrl = useCallback(
-        async (url, source, submission = null) => {
+        async (url, source, submission = null, classroomId = null) => {
             const response = await fetch(url);
             if (!response.ok) {
                 throw new Error(`Project download failed: ${response.status}`);
@@ -183,6 +187,17 @@ const useStudentAssignment = ({
             });
             if (!load) return false;
             await loadProjectWithChecks(vm, (hasMeshV1) => dispatch(meshV1MigrationAlert(hasMeshV1)), projectData);
+            // Only loaded, nothing changed yet: moving to another assignment must not ask (#5301).
+            markLoadedProjectUnchanged(vm, dispatch);
+            // Not something the student made for this assignment yet (EPIC #5514); its own submission is known as such.
+            dispatch(
+                setStudentWork({
+                    mark: workMarkOf(vm),
+                    ...(source === 'current' && submission
+                        ? { classroomId, submittedAt: submission.submittedAt }
+                        : {}),
+                }),
+            );
             dispatch(markStudentProjectLoaded(source === 'current' ? submissionKey(submission) : null));
             const prompt = shouldPromptMeshConnect({ source, ...readMeshState(vm) });
             dispatch(prompt ? requestMeshConnect() : clearMeshConnectRequest());
@@ -211,12 +226,13 @@ const useStudentAssignment = ({
      * "nothing to offer" so the join / status view keeps working.
      * @param {string} sessionToken - student session token
      * @param {string} classroomId - joined classroom ID
+     * @param {?object} [known] - the answer already read (#4531): not asked again
      * @returns {Promise<?object>} normalized options (null when none). The
      *   old `startFromPrevious` setting in the answer is not read (#1825).
      */
-    const fetchContinueOptions = useCallback(async (sessionToken, classroomId) => {
+    const fetchContinueOptions = useCallback(async (sessionToken, classroomId, known = null) => {
         try {
-            const data = await classroomAPI.getContinuableSubmissions(sessionToken, classroomId);
+            const data = known || (await classroomAPI.getContinuableSubmissions(sessionToken, classroomId));
             const options = normalizeContinueOptions(data);
             setContinueOptions(options);
             return options;
@@ -291,45 +307,54 @@ const useStudentAssignment = ({
      * Re-read the assignment's lesson (status view): the teacher may tie a
      * lesson to the assignment, or change it, after the student joined (#1599).
      * Best-effort: a failure keeps the lesson known so far.
+     * @param {?object} [known] - the assignment response already read (#4531): not asked again
      */
-    const refreshLesson = useCallback(async () => {
-        const token = classroomState.sessionToken;
-        if (!token || !classroomState.classroomId) return;
-        try {
-            const data = await classroomAPI.getAssignment(token, classroomState.classroomId);
-            // The student may have left or joined another assignment meanwhile:
-            // an answer for an old session must not land in the new one (#1599 FYI1).
-            if (token !== sessionTokenRef.current) return;
-            rememberPeerView(data);
-            setHasStarter(!!data?.assignment?.starterUrl);
-        } catch {
-            // keep what we have
-        }
-    }, [classroomState.sessionToken, classroomState.classroomId, rememberPeerView]);
+    const refreshLesson = useCallback(
+        async (known = null) => {
+            const token = classroomState.sessionToken;
+            if (!token || !classroomState.classroomId) return;
+            try {
+                const data = known || (await classroomAPI.getAssignment(token, classroomState.classroomId));
+                // The student may have left or joined another assignment meanwhile:
+                // an answer for an old session must not land in the new one (#1599 FYI1).
+                if (token !== sessionTokenRef.current) return;
+                rememberPeerView(data);
+                setHasStarter(!!data?.assignment?.starterUrl);
+            } catch {
+                // keep what we have
+            }
+        },
+        [classroomState.sessionToken, classroomState.classroomId, rememberPeerView],
+    );
 
-    /** Re-fetch the submissions to continue from (status view). */
-    const refreshContinueOptions = useCallback(async () => {
-        if (!classroomState.sessionToken || !classroomState.classroomId) return;
-        await fetchContinueOptions(classroomState.sessionToken, classroomState.classroomId);
-    }, [classroomState.sessionToken, classroomState.classroomId, fetchContinueOptions]);
+    /**
+     * Re-fetch the submissions to continue from (status view).
+     * @param {?object} [known] - the answer already read (#4531): not asked again
+     */
+    const refreshContinueOptions = useCallback(
+        async (known = null) => {
+            if (!classroomState.sessionToken || !classroomState.classroomId) return;
+            await fetchContinueOptions(classroomState.sessionToken, classroomState.classroomId, known);
+        },
+        [classroomState.sessionToken, classroomState.classroomId, fetchContinueOptions],
+    );
 
     /**
      * Load a submission to continue from. The download URL is fetched again
      * right before loading — the one shown in the choice may have expired
      * while the student read the assignment.
      * @param {string} kind - 'previous' or 'current'
+     * @param {object} [session] - the session just moved to (default: the one of the last render)
      */
     const loadSubmission = useCallback(
-        async (kind) => {
-            if (!classroomState.sessionToken || !classroomState.classroomId) return;
+        async (kind, session = classroomState) => {
+            const { sessionToken, classroomId } = session;
+            if (!sessionToken || !classroomId) return;
             clearError();
             setIsLoading(true);
             try {
                 const options = normalizeContinueOptions(
-                    await classroomAPI.getContinuableSubmissions(
-                        classroomState.sessionToken,
-                        classroomState.classroomId,
-                    ),
+                    await classroomAPI.getContinuableSubmissions(sessionToken, classroomId),
                 );
                 setContinueOptions(options);
                 const target = options?.[kind];
@@ -337,7 +362,7 @@ const useStudentAssignment = ({
                     showError(intl.formatMessage(messages.submissionGone));
                     return;
                 }
-                if (await loadProjectFromUrl(target.projectUrl, kind, target)) {
+                if (await loadProjectFromUrl(target.projectUrl, kind, target, classroomId)) {
                     setLoadedChoice(kind);
                     if (onStarted) onStarted();
                 }
@@ -347,16 +372,7 @@ const useStudentAssignment = ({
                 setIsLoading(false);
             }
         },
-        [
-            classroomState.sessionToken,
-            classroomState.classroomId,
-            loadProjectFromUrl,
-            onStarted,
-            clearError,
-            showError,
-            intl,
-            setIsLoading,
-        ],
+        [classroomState, loadProjectFromUrl, onStarted, clearError, showError, intl, setIsLoading],
     );
 
     /** Open the assignment panel from the status view (re-fetches URLs). */
@@ -376,7 +392,7 @@ const useStudentAssignment = ({
             setAssignmentPageIndex(0);
             setPhase('student-assignment');
         } catch (err) {
-            showError(translateError(intl, err));
+            showError(translateStudentError(intl, err));
         } finally {
             setIsLoading(false);
         }
@@ -454,6 +470,8 @@ const useStudentAssignment = ({
     );
     const handleChooseStarter = useCallback(() => askOrLoad('starter'), [askOrLoad]);
     const handleLoadSubmission = askOrLoad;
+    /** Open this assignment's submission right after moving here (EPIC #5514): the move already asked. */
+    const openCurrentSubmission = useCallback((session) => loadSubmission('current', session), [loadSubmission]);
 
     /** ［置きかえて開く］: load what was asked about, in the assignment on the screen now. */
     const handleConfirmReplace = useCallback(async () => {
@@ -483,6 +501,7 @@ const useStudentAssignment = ({
         setHasAssignment,
         handleJoined,
         handleLoadSubmission,
+        openCurrentSubmission,
         handleOpenAssignment,
         handleChooseStarter,
         handleConfirmReplace,

@@ -166,6 +166,17 @@ export async function verifyGoogleIdToken(idToken: string): Promise<Identity> {
   }
 }
 
+/**
+ * The email of a Microsoft user, or null. Only an email Microsoft marks as
+ * verified (`xms_edov`) is used. The claim arrives as a boolean or as a string
+ * depending on the account type; anything unexpected counts as not verified.
+ */
+function verifiedMicrosoftEmail(payload: Record<string, unknown>): string | null {
+  const verified = [true, 'true', '1', 1].includes(payload.xms_edov as string | number | boolean);
+  const { email } = payload;
+  return verified && typeof email === 'string' && email.includes('@') ? normalizeEmail(email) : null;
+}
+
 export async function verifyMicrosoftIdToken(idToken: string): Promise<Identity> {
   if (!MICROSOFT_CLIENT_ID) {
     throw new AuthError('Microsoft authentication is not configured');
@@ -182,8 +193,7 @@ export async function verifyMicrosoftIdToken(idToken: string): Promise<Identity>
     if (!oid) {
       throw new AuthError('Invalid Microsoft token payload');
     }
-    const rawEmail = (payload.email || payload.preferred_username) as string | undefined;
-    const email = rawEmail && rawEmail.includes('@') ? normalizeEmail(rawEmail) : null;
+    const email = verifiedMicrosoftEmail(payload as Record<string, unknown>);
     return { sub: oid, email, provider: 'microsoft' };
   } catch (err) {
     if (err instanceof AuthError) throw err;
@@ -231,9 +241,11 @@ export function isBootstrapAdmin(email: string | null): boolean {
  * Whether the identity is an administrator. Admins are matched by verified
  * email (mirrors the classroom co-teacher model): either the email is in the
  * bootstrap env list, or there is an Admins-table row for it. A user without a
- * verified email can never be an admin.
+ * verified email can never be an admin. Administrators sign in with Google
+ * ('dev' is the stg-only test identity).
  */
 export async function isAdminIdentity(identity: Identity): Promise<boolean> {
+  if (identity.provider !== 'google' && identity.provider !== 'dev') return false;
   if (!identity.email) return false;
   if (isBootstrapAdmin(identity.email)) return true;
   const result = await docClient.send(new GetCommand({

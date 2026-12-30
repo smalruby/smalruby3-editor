@@ -434,8 +434,33 @@ test('resolveEpicTopicConflict: モニターの解消ボタンを、develop を 
     // EPIC でない・PR が無い ときは null（呼び出し側が従来の resolve-conflict に回す）。EPIC でなければ read もしない
     reads.length = 0;
     assert.equal(await em.resolveEpicTopicConflict({ issue: 9, prs: epic.prs }, cfg, {}, quiet, deps), null);
-    assert.equal(await em.resolveEpicTopicConflict({ ...epic, prs: [] }, cfg, {}, quiet, deps), null);
+    assert.equal(await em.resolveEpicTopicConflict({ ...epic, prs: [] }, cfg, {}, quiet, { ...deps, listOpenTopicPrs: async () => [] }), null);
     assert.deepEqual(reads, []);
+});
+
+test('resolveEpicTopicConflict: 板に PR が載っていない EPIC（まとめの PR は Refs #N）でも、目印から PR を見つけて始め直す', async () => {
+    const epic = { issue: 2438, kind: 'EPIC', tracker: true, prs: [] };
+    const lists = [];
+    const started = [];
+    const state = { topicSyncFailed: { 2438: 1 } };
+    const t = await em.resolveEpicTopicConflict(epic, cfg, state, quiet, {
+        readToken: 'r',
+        listOpenTopicPrs: async (repo, base) => {
+            lists.push(base);
+            return [
+                { number: 2470, headRefName: 'topic/other-9', mergeable: 'CONFLICTING', body: ep.epicPrMarker(9) },
+                { number: 2480, headRefName: TOPIC, mergeable: 'CONFLICTING', body: `${ep.epicPrMarker(2438)}\nRefs #2438` },
+            ];
+        },
+        getFacts: async (repo, n) => ({ number: n, state: 'OPEN', headRefName: TOPIC, baseRefName: 'develop', mergeable: 'CONFLICTING' }),
+        startSync: (x) => { started.push(x); },
+        findOpenPr: async () => null,
+    });
+    assert.deepEqual(t, { epic: 2438, topic: TOPIC, base: 'develop', topicPr: 2480 });
+    assert.deepEqual(lists, ['develop']);
+    assert.deepEqual(started, [t]);
+    // 前の失敗の覚え（1 日は自動で始め直さない）も消える
+    assert.deepEqual(state.topicSyncFailed, {});
 });
 
 // --- リリース確認で待っている EPIC の topic が develop と競合したら取りこむ（#3341） ---

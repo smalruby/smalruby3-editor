@@ -243,11 +243,6 @@
     border-top: 1px solid $color-border;
 }
 
-/* 白地に 4.5:1 以上のオレンジ（$error-primary は白に 2.3:1 で小さな文字が読めない） */
-.kick-note {
-    color: $color-attention-action;
-}
-
 .kick-row {
     padding: 0.3rem 0.5rem;
     border: 1px solid $color-border;

@@ -138,24 +138,6 @@ test('draftsFromMonitorAnswer 3: おすすめと違う選択肢だけを下書�
     assert.ok(a.draft);
 });
 
-test('draftsFromMonitorAnswer 4: 判断の確かめで「合っている」以外は judgment-check の下書きにし、分野を鍵から取る', () => {
-    const entry = {
-        round: 1, origin: 'judgment-check',
-        questions: [
-            { id: 'j1', text: '「scratch-gui/fyi-skip」の AI の判断 3 件（迷ったもの・見送ったもの）。…', options: [{ key: 'a', label: 'AI の判断で合っている' }, { key: 'b', label: '人間なら別の案を選ぶ' }], recommended: 'a' },
-            { id: 'j2', text: '「autopilot/naming」の AI の判断 3 件', options: [{ key: 'a', label: 'AI の判断で合っている' }], recommended: 'a' },
-        ],
-    };
-    const inputs = L.draftsFromMonitorAnswer(90, entry, [
-        { q: 'j1', key: 'b', label: '人間なら別の案を選ぶ', note: 'その見送りはまちがい' },
-        { q: 'j2', key: 'a', label: 'AI の判断で合っている', note: null },
-    ]);
-    assert.strictEqual(inputs.length, 1);
-    assert.strictEqual(inputs[0].source.origin, 'judgment-check');
-    assert.deepStrictEqual(inputs[0].areas, ['scratch-gui']);
-    assert.strictEqual(inputs[0].source.ref, '#90/r1/j1');
-});
-
 test('draftsFromResult 5: 結果の learningDrafts を address-review の下書きにする', () => {
     const inputs = L.draftsFromResult(55, {
         phase: 'address-review',
@@ -291,30 +273,19 @@ test('recordReleaseDrafts: やり直しの AI の回（aiStartRound）の round 
 test('answerOnce: 答えを書けたら onAnswered に答えを渡す（失敗しても答えは通る）', async () => {
     const store = createAnswerStore();
     store.setQuestions(5, {
-        phase: 'session', round: 1, origin: 'judgment-check',
+        phase: 'session', round: 1,
         questions: [{ id: 'j1', text: '「autopilot/x」', options: [{ key: 'a', label: 'A' }, { key: 'b', label: 'B' }], recommended: 'a' }],
     });
-    assert.strictEqual(store.get(5).origin, 'judgment-check');
     const seen = [];
     const ctx = {
         store, now: () => 1,
         onProceed: async () => ({ status: 200, body: {} }),
-        onAnswered: (issue, entry, records) => { seen.push({ issue, origin: entry.origin, records }); throw new Error('boom'); },
+        onAnswered: (issue, entry, records) => { seen.push({ issue, round: entry.round, records }); throw new Error('boom'); },
     };
     const r = await answerOnce(ctx, { issue: 5, answers: [{ q: 'j1', key: 'b' }], proceed: true });
     assert.strictEqual(r.status, 200);
     assert.strictEqual(seen.length, 1);
-    assert.strictEqual(seen[0].origin, 'judgment-check');
+    assert.strictEqual(seen[0].round, 1);
     assert.strictEqual(seen[0].records[0].key, 'b');
 });
 
-test('recordHitlQuestions: 結果の learnOrigin を置き場の origin にする', async () => {
-    const store = createAnswerStore();
-    const ctx = { cfg: { repo: 'o/r' }, store, log: () => {} };
-    const deps = { botToken: async () => 'b', readToken: async () => 'r', applyCommentPlans: async () => {} };
-    await recordHitlQuestions(9, {
-        signal: 'hitl', phase: 'session', reason: 'x', learnOrigin: 'judgment-check',
-        questions: [{ id: 'j1', text: 't', options: [{ key: 'a', label: 'A' }], recommended: 'a' }],
-    }, ctx, deps);
-    assert.strictEqual(store.get(9).origin, 'judgment-check');
-});

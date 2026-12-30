@@ -22,7 +22,10 @@ const {
 const { parseAskArgs, ask, tokenFile } = require('../src/ask');
 
 const QUESTIONS = [
-    { id: 'q1', text: '緑の旗をどう扱いますか', options: [{ key: 'a', label: '案 A', desc: '旗を残す' }, { key: 'b', label: '案 B' }], recommended: 'a' },
+    { id: 'q1', text: '緑の旗をどう扱いますか', options: [{ key: 'a', label: '案 A', desc: '旗を残す' }, { key: 'b', label: '案 B' }], recommended: 'a',
+        evaluation: { earlier: '無かった（探した言葉: 旗・始め方）', teacher: '旗の場所を口で指示するので、消えると案内が通らない', student: '旗を探して押せないと、作品を動かせずに止まる',
+        options: { a: 'いまの指示のまま動かせる', b: '別の始め方を教え直す' }, basis: '先生の口での指示が変わらないため', learned: '無い',
+        humanOnly: '授業での始め方を変えるかどうかの選択なので' } },
 ];
 
 /** GitHub のコメントを覚える偽の I/O（applyCommentPlans は post を comments に足す） */

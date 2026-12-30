@@ -54,6 +54,10 @@ const fakeSend = (cmd: { constructor: { name: string }; input: Row }) => {
     if (!old) tables[table].push(row);
     const names = input.ExpressionAttributeNames || {};
     const values = input.ExpressionAttributeValues || {};
+    // 「自分が書いた授業日のままなら」の条件だけをまねる
+    if (/#sd = :written/.test(input.ConditionExpression || '') && row.sortDate !== values[':written']) {
+      return Promise.reject(Object.assign(new Error('condition'), { name: 'ConditionalCheckFailedException' }));
+    }
     const set = /SET (.+?)(?: REMOVE|$)/.exec(input.UpdateExpression || '');
     if (set) {
       for (const assign of set[1].split(',')) {
@@ -283,5 +287,60 @@ describe('POST /classrooms/{id}/today-lesson', () => {
     expect((await makeToday('nope')).status).toBe(404);
     expect((await call('POST', '/classrooms/c2/today-lesson', { pathParameters: { classroomId: 'c2' } })).status)
       .toBe(401);
+  });
+
+  describe('同じ日に決め直す', () => {
+    const at = (iso: string) => jest.useFakeTimers({ now: new Date(iso), doNotFake: ['nextTick', 'setImmediate'] });
+    const row = (id: string) => findRow('Classrooms', { classroomId: id })!;
+
+    test('まちがえた課題の授業日を、決める前に戻す（未定だったものは未定に）', async () => {
+      at('2026-12-15T00:00:00.000Z');
+      Object.assign(row('c2'), { lessonDateUndecided: true });
+      await makeToday('c2');
+      const res = await makeToday('c1');
+      expect(res.body.restored).toEqual({ classroomId: 'c2', sortDate: '2026-10-08T15:00:00.000Z', lessonDateUndecided: true });
+      expect(row('c2')).toMatchObject({ sortDate: '2026-10-08T15:00:00.000Z', lessonDateUndecided: true });
+      expect(row('c1').sortDate).toBe('2026-12-14T15:00:00.000Z');
+    });
+
+    test('同じ課題を 2 回決めてから決め直しても、はじめの授業日に戻る', async () => {
+      at('2026-12-15T00:00:00.000Z');
+      await makeToday('c2');
+      await makeToday('c2');
+      await makeToday('c1');
+      expect(row('c2').sortDate).toBe('2026-10-08T15:00:00.000Z');
+    });
+
+    test('生徒が参加していたら戻さない', async () => {
+      at('2026-12-15T00:00:00.000Z');
+      await makeToday('c1');
+      expect((await makeToday('c2')).body.restored).toBeUndefined();
+      expect(row('c1').sortDate).toBe('2026-12-14T15:00:00.000Z');
+    });
+
+    test('別の日に次を決めたときは戻さない', async () => {
+      at('2026-12-15T00:00:00.000Z');
+      await makeToday('c2');
+      at('2026-12-22T00:00:00.000Z');
+      await makeToday('c3');
+      expect(row('c2').sortDate).toBe('2026-12-14T15:00:00.000Z');
+    });
+
+    test('決めたあとに先生が授業日を変えていたら戻さない', async () => {
+      at('2026-12-15T00:00:00.000Z');
+      await makeToday('c2');
+      row('c2').sortDate = '2026-12-20T15:00:00.000Z';
+      await makeToday('c1');
+      expect(row('c2').sortDate).toBe('2026-12-20T15:00:00.000Z');
+    });
+
+    test('参加した生徒を数えられなければ戻さない', async () => {
+      at('2026-12-15T00:00:00.000Z');
+      await makeToday('c2');
+      mockSend.mockImplementation((cmd: { constructor: { name: string }; input: Row }) =>
+        (cmd.input.Select === 'COUNT' ? Promise.reject(new Error('throttled')) : fakeSend(cmd)));
+      expect((await makeToday('c1')).status).toBe(200);
+      expect(row('c2').sortDate).toBe('2026-12-14T15:00:00.000Z');
+    });
   });
 });

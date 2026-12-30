@@ -5,6 +5,8 @@ import React from 'react';
 import { IntlProvider } from 'react-intl';
 import StudentClassAssignments from '../../../src/components/classroom-modal/student-class-assignments.jsx';
 import { resetStandardIndexCache } from '../../../src/containers/use-standard-source.js';
+import jaHira from '../../../src/locales/ja-Hira.js';
+import ja from '../../../src/locales/ja.js';
 
 const data = {
     groupId: 'g1',
@@ -19,9 +21,9 @@ const data = {
 };
 
 const noop = () => {};
-const renderScreen = (props = {}) =>
+const renderScreen = (props = {}, { locale = 'en', messages = {} } = {}) =>
     render(
-        <IntlProvider locale="en">
+        <IntlProvider locale={locale} messages={messages}>
             <StudentClassAssignments
                 classAssignments={data}
                 currentClassroomId="a1"
@@ -29,8 +31,6 @@ const renderScreen = (props = {}) =>
                 seatNumber={3}
                 onBack={noop}
                 onCancelSwitch={noop}
-                onCancelSwitchKick={noop}
-                onConfirmSwitchKick={noop}
                 onSelect={noop}
                 onSubmitThenSwitch={noop}
                 onSwitchWithoutSubmit={noop}
@@ -39,7 +39,35 @@ const renderScreen = (props = {}) =>
         </IntlProvider>,
     );
 
+const openPast = () => fireEvent.click(screen.getByTestId('class-assignments-past-toggle'));
+
 describe('StudentClassAssignments (EPIC #2704)', () => {
+    test("past assignments are folded, so that today's assignment stands out (#5374)", () => {
+        renderScreen();
+        const toggle = screen.getByTestId('class-assignments-past-toggle');
+        expect(toggle).toHaveTextContent('Past assignments (2)');
+        expect(toggle).toHaveAttribute('aria-expanded', 'false');
+        expect(screen.queryAllByTestId(/^class-assignment-row-/)).toHaveLength(0);
+        expect(screen.queryByTestId('class-assignments-legend')).toBeNull();
+        expect(screen.getByTestId('class-assignments-today-open')).toBeEnabled();
+        fireEvent.click(toggle);
+        expect(toggle).toHaveAttribute('aria-expanded', 'true');
+        expect(screen.getAllByTestId(/^class-assignment-row-/)).toHaveLength(2);
+        expect(screen.getByTestId('class-assignments-legend')).toBeInTheDocument();
+        fireEvent.click(toggle);
+        expect(screen.queryAllByTestId(/^class-assignment-row-/)).toHaveLength(0);
+    });
+
+    test.each([
+        ['en', {}, '6年1組·Seat No.'],
+        ['ja', ja, '6年1組・出席番号'],
+        ['ja-Hira', jaHira, '6年1組・'],
+    ])('the separator before the seat number (%s, #5194)', (locale, messages, expected) => {
+        renderScreen({}, { locale: locale === 'en' ? 'en' : 'ja', messages });
+        const line = screen.getByTestId('student-class-assignments').firstChild.textContent.replace(/ · /g, '·');
+        expect(line).toContain(expected);
+    });
+
     test('shows the pinned assignment above the list and moves to it', () => {
         const onSelect = jest.fn();
         renderScreen({ onSelect });
@@ -60,11 +88,20 @@ describe('StudentClassAssignments (EPIC #2704)', () => {
     test('rows carry the status text and the current row cannot be pressed', () => {
         const onSelect = jest.fn();
         renderScreen({ onSelect });
+        openPast();
         expect(screen.getByTestId('class-assignment-row-a1')).toBeDisabled();
         expect(screen.getByTestId('class-assignment-row-a1')).toHaveTextContent('Submitted');
         fireEvent.click(screen.getByTestId('class-assignment-row-a0'));
         expect(onSelect).toHaveBeenCalledWith(data.assignments[2]);
+    });
+
+    test('choosing a row folds the list again, for when the move has to wait (#5374)', () => {
+        renderScreen();
+        openPast();
         expect(screen.getByTestId('class-assignment-row-a0')).toHaveTextContent('10/13');
+        fireEvent.click(screen.getByTestId('class-assignment-row-a0'));
+        expect(screen.getByTestId('class-assignments-past-toggle')).toHaveAttribute('aria-expanded', 'false');
+        expect(screen.queryAllByTestId(/^class-assignment-row-/)).toHaveLength(0);
     });
 
     test("today's assignment is only in the band; past rows come newest first (#3808)", () => {
@@ -72,9 +109,25 @@ describe('StudentClassAssignments (EPIC #2704)', () => {
         renderScreen({ classAssignments: { ...data, topics: [], todayAssignmentId: null, assignments } });
         expect(screen.getByTestId('class-assignments-today')).toHaveTextContent('めいろ');
         expect(screen.getByTestId('class-assignments-today')).not.toHaveTextContent('📌');
+        openPast();
         expect(screen.queryByTestId('class-assignment-row-a2')).toBeNull();
         const rows = screen.getAllByTestId(/^class-assignment-row-/).map((el) => el.dataset.testid);
         expect(rows).toEqual(['class-assignment-row-a1', 'class-assignment-row-a0']);
+    });
+
+    test('the band has no lesson date when it is a lesson of today (#4364)', () => {
+        renderScreen();
+        // 📌 のめいろは授業日が今日（10/27）なので、帯に授業日を出さない。
+        expect(screen.queryByTestId('class-assignments-today-date')).toBeNull();
+    });
+
+    test('with no lesson today, the band of the nearest lesson says its lesson date (#4364)', () => {
+        const assignments = data.assignments
+            .filter((a) => a.classroomId !== 'a2')
+            .map((a) => ({ ...a, topic: null }));
+        renderScreen({ classAssignments: { ...data, topics: [], todayAssignmentId: null, assignments } });
+        expect(screen.getByTestId('class-assignments-today')).toHaveTextContent('はじめに');
+        expect(screen.getByTestId('class-assignments-today-date')).toHaveTextContent('Lesson date 10/20');
     });
 
     test('later and undecided assignments are folded in "Upcoming assignments (N)" at the bottom (#3808)', () => {
@@ -105,6 +158,29 @@ describe('StudentClassAssignments (EPIC #2704)', () => {
         expect(rows.slice(-2)).toEqual(['class-assignment-row-f1', 'class-assignment-row-u1']);
         fireEvent.click(toggle);
         expect(screen.queryByTestId('class-assignment-row-f1')).toBeNull();
+    });
+
+    test('only a list of 3 lines or more keeps a minimum height when it shrinks (#3863)', () => {
+        renderScreen();
+        // 閉じているあいだは「これまでの課題」の 1 行だけ
+        expect(screen.getByTestId('class-assignments-list')).not.toHaveAttribute('data-shrink-guard');
+        openPast();
+        // 開くと、その行 + a1（トピックなし）+ a0（トピック「ゲーム」の見出し + 1 行）= 4 行
+        expect(screen.getByTestId('class-assignments-list')).toHaveAttribute('data-shrink-guard', 'true');
+    });
+
+    test('a short list does not get the minimum height, so no blank space is left in it (#3863)', () => {
+        // 今日の課題（帯にだけ出る）と「これからの課題」1 つ: 枠の中は「これからの課題」の 1 行だけ
+        const assignments = [
+            { classroomId: 'a2', name: 'めいろ', topic: null, sortDate: '2026-10-27', status: 'todo' },
+            { classroomId: 'f1', name: 'シューティング', topic: null, sortDate: '2026-11-03', status: 'todo' },
+        ];
+        renderScreen({ classAssignments: { ...data, topics: [], assignments } });
+        const list = screen.getByTestId('class-assignments-list');
+        expect(list).not.toHaveAttribute('data-shrink-guard');
+        fireEvent.click(screen.getByTestId('class-assignments-later-toggle'));
+        // 開くと「これからの課題」の行 + シューティング = 2 行のまま
+        expect(list).not.toHaveAttribute('data-shrink-guard');
     });
 
     test('no "Upcoming assignments" when every assignment has been taught', () => {
@@ -169,6 +245,7 @@ describe('StudentClassAssignments (EPIC #2704)', () => {
         test('says why in one line above the usual list of the live assignments', () => {
             const onSelect = jest.fn();
             renderScreen({ classAssignments: live, currentName: 'はじめに', onSelect });
+            openPast();
             expect(screen.getByTestId('class-assignments-expired')).toHaveTextContent(
                 'The storage period of your current assignment “はじめに” has ended. Choose another assignment.',
             );
@@ -214,6 +291,27 @@ describe('StudentClassAssignments (EPIC #2704)', () => {
             expect(onSwitchWithoutSubmit).toHaveBeenCalled();
         });
 
+        test('on the phone screen, points to the menu of the phone screen (#4630)', () => {
+            window.localStorage.setItem('smalruby:displayMode', 'mobile');
+            try {
+                renderScreen({
+                    classAssignments: live,
+                    switchConfirm: {
+                        to: data.assignments[1],
+                        fromName: 'はじめに',
+                        fromSubmitted: false,
+                        fromExpired: true,
+                    },
+                });
+                const body = screen.getByTestId('class-assignment-switch-confirm-body');
+                expect(body).toHaveTextContent('cannot be submitted');
+                expect(body).toHaveTextContent('[File] → [Save As...]');
+                expect(body).not.toHaveTextContent('Save to your computer');
+            } finally {
+                window.localStorage.clear();
+            }
+        });
+
         test('the list read after the confirmation was made says it expired: still no offer to submit', () => {
             renderScreen({
                 classAssignments: live,
@@ -239,9 +337,55 @@ describe('StudentClassAssignments (EPIC #2704)', () => {
         expect(text).not.toContain('school year');
     });
 
-    test('a taken seat opens the kick request dialog', () => {
-        renderScreen({ switchKickDialog: { seatNumber: 3 } });
-        expect(screen.getByTestId('kick-request-confirm-dialog')).toBeInTheDocument();
+    test('the heading follows the school year the list returns when the teacher changed it (#3915)', () => {
+        renderScreen({ classAssignments: { ...data, classYear: 2027 }, classYear: 2026 });
+        const text = screen.getByTestId('student-class-assignments').textContent;
+        expect(text).toContain('6年1組 2027 school year');
+        expect(text).not.toContain('2026 school year');
+    });
+
+    test('the heading drops the year when the list says the class has none (#3915)', () => {
+        renderScreen({ classAssignments: { ...data, classYear: null }, classYear: 2026 });
+        expect(screen.getByTestId('student-class-assignments').textContent).not.toContain('school year');
+    });
+
+    test('the heading falls back to the session class name when the list returns none (#4196)', () => {
+        const { className: _omit, ...withoutName } = data;
+        renderScreen({
+            classAssignments: { ...withoutName, classYear: 2027 },
+            classDisplayName: '6年2組',
+            classYear: 2026,
+        });
+        const text = screen.getByTestId('student-class-assignments').textContent;
+        expect(text).toContain('6年2組 2027 school year');
+    });
+
+    test('the heading falls back to the session class name and year before the list is loaded (#4196)', () => {
+        renderScreen({ classAssignments: null, classDisplayName: '6年2組', classYear: 2026 });
+        expect(screen.getByTestId('student-class-assignments').textContent).toContain('6年2組 2026 school year');
+    });
+
+    test('the heading prefers the name the list returns over the session name (#4142)', () => {
+        renderScreen({ classDisplayName: '旧6年1組', classYear: 2026 });
+        const text = screen.getByTestId('student-class-assignments').textContent;
+        expect(text).toContain('6年1組 2026 school year');
+        expect(text).not.toContain('旧6年1組');
+    });
+
+    test('while the teacher gets the seat ready, the list says to keep working (#5374)', () => {
+        renderScreen({ switchKickPending: { seatNumber: 3, toName: 'めいろ' } });
+        expect(screen.getByTestId('class-assignments-kick-pending')).toHaveTextContent(
+            'Your teacher is getting seat 03 of “めいろ” ready. You can keep working while you wait.',
+        );
+    });
+
+    test('after one minute the notice says to call the teacher, and the wait can be stopped (#5374)', () => {
+        const onStopSwitchWaiting = jest.fn();
+        const createdAt = new Date(Date.now() - 61000).toISOString();
+        renderScreen({ switchKickPending: { seatNumber: 3, toName: 'めいろ', createdAt }, onStopSwitchWaiting });
+        expect(screen.getByTestId('class-assignments-kick-pending')).toHaveTextContent('call your teacher');
+        fireEvent.click(screen.getByTestId('class-assignments-kick-stop'));
+        expect(onStopSwitchWaiting).toHaveBeenCalledTimes(1);
     });
 });
 
@@ -268,7 +412,7 @@ describe('StudentClassAssignments — same lesson date by the session number (#3
         todayAssignmentId: 'pin',
         assignments: [
             { classroomId: 'pin', name: '今日', topic: null, sortDate: '2026-12-16', status: 'todo' },
-            // 第 5 時を先に作った（サーバーは作った順で返す）。目録が無ければ、あとで作った第 3 時が新しいほう。
+            // 第 5 時を先に作った（サーバーは作った順で返す）。目録が無くても、名前の逆の順で第 5 時が先（#4140）。
             {
                 classroomId: 's5',
                 name: '第5時',
@@ -300,14 +444,17 @@ describe('StudentClassAssignments — same lesson date by the session number (#3
     test('past lessons on the same day go by the larger session number first, like the teacher board', async () => {
         global.fetch = jest.fn(() => Promise.resolve({ ok: true, json: () => Promise.resolve(INDEX) }));
         renderScreen({ classAssignments: sameDay, now: Date.parse('2026-12-16T03:00:00Z') });
+        openPast();
         await waitFor(() => expect(rowIds()).toEqual(['s5', 's3']));
         expect(global.fetch.mock.calls[0][0]).toMatch(/index\.json$/);
     });
 
-    test('keeps the server order when the catalog cannot be read', async () => {
+    test('goes by the name (newest first) when the catalog cannot be read, like the teacher board (#4140)', async () => {
         global.fetch = jest.fn(() => Promise.reject(new Error('offline')));
         renderScreen({ classAssignments: sameDay, now: Date.parse('2026-12-16T03:00:00Z') });
+        openPast();
         await waitFor(() => expect(global.fetch).toHaveBeenCalled());
-        expect(rowIds()).toEqual(['s3', 's5']);
+        // 第何時が分からなければ名前で比べ、過ぎた課題は逆の順（サーバーの順ではない）。
+        expect(rowIds()).toEqual(['s5', 's3']);
     });
 });

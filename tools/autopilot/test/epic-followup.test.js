@@ -4,9 +4,9 @@ const test = require('node:test');
 const assert = require('node:assert');
 
 const fu = require('../src/epic-followup');
-const { parseBaseBranch, parseAfterIssues, followUpEnrollPlan, FOLLOW_UP_MODES, HITL_LABEL, AUTOPILOT_LABEL } = require('../src/phases');
+const { parseBaseBranch, parseAfterIssues, followUpEnrollPlan, FOLLOW_UP_MODES, HITL_LABEL, AUTOPILOT_LABEL, EPIC_STAGE_FIELD, EPIC_STAGE_NOT_READY, EPIC_WAIT_FIELD, phaseForItem } = require('../src/phases');
 const { validateResult } = require('../src/contract');
-const { planReleaseResult, renderReleaseReviewComment, parseReleaseReview, releaseNgMarker } = require('../src/release-check');
+const { planReleaseResult, releaseCheckReady, renderReleaseReviewComment, parseReleaseReview, releaseNgMarker } = require('../src/release-check');
 const daemon = require('../src/daemon');
 
 const BOT = { login: 'smalruby3-editor-bot[bot]', type: 'Bot' };
@@ -150,14 +150,18 @@ test('follow-up の mode epic: 契約で通り、分解済みの EPIC の形で�
     const v = validateResult({ issue: 10, phase: 'release-check', signal: 'done', summary: 's', hitl: false, followUps: [{ number: 11, mode: 'epic' }] });
     assert.ok(v.ok, v.errors.join(';'));
     const p = followUpEnrollPlan({ number: 11, mode: 'epic' }, {
-        parentIssue: 10, parentBase: 'topic/foo-1', defaultBase: 'develop', topicExists: true, parentPrOpen: true,
+        parentIssue: 12, originEpic: 10, parentBase: 'topic/foo-1', defaultBase: 'develop', topicExists: true, parentPrOpen: true,
         body: fu.renderFollowUpEpicBody({ epic: 10 }), labels: [], assignees: [], existing: {}, assignee: 'takaokouji',
     });
     assert.deepStrictEqual(p.intents, [
-        { field: 'Status', value: 'In Progress' },
+        { field: 'Status', value: 'Backlog' },
         { field: 'Kind', value: 'EPIC' },
         { field: 'AI Status', value: 'EPIC Decomposed' },
     ]);
+    // 人間に見せる印（段階と、何を待つかの列）
+    assert.deepStrictEqual(p.display[0], { field: EPIC_STAGE_FIELD, value: EPIC_STAGE_NOT_READY });
+    assert.strictEqual(p.display[1].field, EPIC_WAIT_FIELD);
+    assert.match(p.display[1].value, /^#10 /);
     assert.deepStrictEqual(p.addLabels, [AUTOPILOT_LABEL, HITL_LABEL]);
     assert.strictEqual(p.hitl, true);
     assert.strictEqual(p.bodyPrefix, null);
@@ -168,6 +172,7 @@ test('follow-up の mode epic: 契約で通り、分解済みの EPIC の形で�
 test('follow-up の mode epic: 既に Status が入っていれば上書きしない', () => {
     const p = followUpEnrollPlan({ number: 11, mode: 'epic' }, { parentIssue: 10, existing: { status: 'In Progress', kind: 'EPIC', aiStatus: 'EPIC Decomposed' } });
     assert.deepStrictEqual(p.intents, []);
+    assert.deepStrictEqual(p.display, []); // 人間が変えた列を戻さない
 });
 
 test('フォローアップの EPIC の子: 本文の base と元の EPIC の after を残し、レビューの親の after を足さない', () => {
@@ -214,4 +219,12 @@ test('originEpicOf: フォローアップの EPIC は元の EPIC に読みかえ
     assert.strictEqual(fu.originEpicOf(issue({ number: 2704, title: 'feat(classroom): クラス管理' })), 2704);
     // 外部の人の Issue は読みかえない
     assert.strictEqual(fu.originEpicOf(issue({ number: 9, body: fu.followUpEpicMarker(1), user: { login: 'x', type: 'User' } })), 9);
+});
+
+test('Backlog のフォローアップの EPIC は動かず、In Progress に動かすとリリース確認に入れる', () => {
+    const epic = { issue: 80, itemId: 'i', status: 'Backlog', aiStatus: 'EPIC Decomposed', kind: 'EPIC',
+        labels: ['🧭 tracking', HITL_LABEL], hitlLabel: true, subIssues: { total: 2, completed: 2 } };
+    assert.strictEqual(releaseCheckReady(epic, []), false);
+    assert.strictEqual(phaseForItem({ ...epic, hitlLabel: false, labels: ['🧭 tracking'] }), null);
+    assert.strictEqual(releaseCheckReady({ ...epic, status: 'In Progress' }, []), true);
 });

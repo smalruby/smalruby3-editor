@@ -9,6 +9,9 @@ import {
     getIsShowingWithoutId
 } from '../reducers/project-state';
 import {setProjectTitle} from '../reducers/project-title';
+// === Smalruby: Start of keep project title on remount ===
+import isUserProjectTitle from './user-project-title.js';
+// === Smalruby: End of keep project title on remount ===
 
 const messages = defineMessages({
     defaultProjectTitle: {
@@ -25,6 +28,15 @@ const messages = defineMessages({
 const TitledHOC = function (WrappedComponent) {
     class TitledComponent extends React.Component {
         componentDidMount () {
+            // === Smalruby: Start of keep project title on remount ===
+            // The GUI is made anew when the desktop layout and the phone layout are swapped (lib/responsive-gui.jsx)
+            // and when the language changes. Without a title from the owner, the title of the project stays.
+            const {messagesByLocale, projectTitle, reduxProjectTitle} = this.props;
+            if ((projectTitle === null || typeof projectTitle === 'undefined') &&
+                isUserProjectTitle(reduxProjectTitle, messages.defaultProjectTitle, messagesByLocale)) {
+                return;
+            }
+            // === Smalruby: End of keep project title on remount ===
             this.handleReceivedProjectTitle(this.props.projectTitle);
         }
         componentDidUpdate (prevProps) {
@@ -59,6 +71,9 @@ const TitledHOC = function (WrappedComponent) {
                 intl,
                 isAnyCreatingNewState,
                 isShowingWithoutId,
+                // === Smalruby: Start of keep project title on remount ===
+                messagesByLocale: _messagesByLocale,
+                // === Smalruby: End of keep project title on remount ===
                 onChangedProjectTitle,
                 // for children, we replace onUpdateProjectTitle with our own
                 onUpdateProjectTitle,
@@ -81,6 +96,9 @@ const TitledHOC = function (WrappedComponent) {
         intl: intlShape,
         isAnyCreatingNewState: PropTypes.bool,
         isShowingWithoutId: PropTypes.bool,
+        // === Smalruby: Start of keep project title on remount ===
+        messagesByLocale: PropTypes.objectOf(PropTypes.object),
+        // === Smalruby: End of keep project title on remount ===
         onChangedProjectTitle: PropTypes.func,
         onUpdateProjectTitle: PropTypes.func,
         projectTitle: PropTypes.string,
@@ -96,6 +114,9 @@ const TitledHOC = function (WrappedComponent) {
         return {
             isAnyCreatingNewState: getIsAnyCreatingNewState(loadingState),
             isShowingWithoutId: getIsShowingWithoutId(loadingState),
+            // === Smalruby: Start of keep project title on remount ===
+            messagesByLocale: state.locales.messagesByLocale,
+            // === Smalruby: End of keep project title on remount ===
             reduxProjectTitle: state.scratchGui.projectTitle
         };
     };

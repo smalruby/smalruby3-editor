@@ -8,6 +8,7 @@
  * expects and validate client-side limits (mirrors the Lambda validation).
  */
 import { plainAssignmentLine } from './classroom-assignment-text.js';
+import { isEnteredToday } from './classroom-presence.js';
 
 const MAX_ASSIGNMENT_PAGES = 10;
 const MAX_ASSIGNMENT_PAGE_TEXT_LENGTH = 500;
@@ -124,9 +125,11 @@ const moveItem = (items, from, to) => {
  * @param {Array<object>} [params.members] - enriched members
  * @param {number} [params.studentCount] - seats of the assignment
  * @param {?object} [params.assignment] - `assignment` of getAssignment (pages)
- * @returns {{submitted: number, joined: number, capacity: number, descriptionLine: string}} summary
+ * @param {number} [params.now] - current time (ms epoch)
+ * @returns {{submitted: number, joined: number, joinedToday: number, capacity: number, descriptionLine: string}}
+ *   summary. `joined` and `submitted` are of the whole unit; `joinedToday` is who entered today (`isEnteredToday`)
  */
-const summarizeAssignmentRow = ({ members, studentCount, assignment } = {}) => {
+const summarizeAssignmentRow = ({ members, studentCount, assignment, now = Date.now() } = {}) => {
     const joined = (members || []).filter((m) => !m.left);
     const firstPage = assignment && Array.isArray(assignment.pages) ? assignment.pages[0] : null;
     const lines = String((firstPage && firstPage.text) || '')
@@ -136,6 +139,7 @@ const summarizeAssignmentRow = ({ members, studentCount, assignment } = {}) => {
     return {
         submitted: joined.filter((m) => m.hasSubmission).length,
         joined: joined.length,
+        joinedToday: joined.filter((m) => isEnteredToday(m, now)).length,
         capacity: studentCount || 0,
         // the marks of the page text (`*words*`) are not shown in this one plain line
         descriptionLine: plainAssignmentLine(lines[0] || ''),

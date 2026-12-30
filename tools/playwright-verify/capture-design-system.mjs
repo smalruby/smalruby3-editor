@@ -54,6 +54,8 @@ const HIDE_SELECTORS = [
     '[data-testid="welcome-modal"]',
     '[data-testid="lesson-hint"]',
     '[data-testid="lesson-hint-spotlight"]',
+    '[data-testid="lesson-hint-dim"]',
+    '[data-testid="lesson-hint-press-ring"]',
     '[data-testid^="classroom-tutorial-"]',
 ];
 

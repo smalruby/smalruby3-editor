@@ -13,11 +13,16 @@
 //   tools/autopilot/bin/epic-followup add <EPIC> <issue> [<issue>...] [--repo owner/name]
 //     ensure のあと、各 Issue をフォローアップの EPIC の sub-issue にし（親があれば付けかえる）、本文の行頭を
 //     `autopilot-base: <topic>` と `autopilot-after: #<EPIC>` にし、フォローアップの EPIC の本文の「## 子」に足す。
+//     `--next` を付けると、フォローアップの EPIC を渡しても元に読みかえず、その次の後続の EPIC に足す。
 //     出力（1 行の JSON）: {...ensure の出力, "added":[{"issue":N,"bodyChanged":bool,"listed":bool}]}
 //
-// Project #4 のフィールド・🙋 は書かない（単一ライターは daemon）。worker は結果の `followUps` に
-// フォローアップの EPIC（mode `epic`）と子を入れて daemon に渡す。セッションで使うときは、セッションの AI が
-// `.claude/rules/human-wait.md` の表に合わせて入れる。gh は Bot のトークンで読む・書く（`bin/bot-gh`）。
+//   ensure / add に `--enroll` を付けると、フォローアップの EPIC を Project #4 に入れる（セッション用。出力に "enrolled":true）。
+//     Backlog・Kind=EPIC・EPIC Decomposed・🙋 と、列「段階」「EPIC なに待ち」。daemon と同じコード（applyFollowUpEnroll）で書き、
+//     もう Status が入っていれば上書きしない。子は入れない。
+//
+// `--enroll` が無ければ、Project #4 のフィールド・🙋 は書かない（単一ライターは daemon）。worker は結果の `followUps` に
+// フォローアップの EPIC（mode `epic`）と子を入れて daemon に渡す（worker の中では `--enroll` は断る）。
+// gh は Bot のトークンで読む・書く（`bin/bot-gh`）。
 const { execFileSync } = require('child_process');
 const fs = require('fs');
 const os = require('os');
@@ -89,7 +94,9 @@ function find(repo, given) {
     let origin = ghJson(['api', `repos/${repo}/issues/${given}`]);
     if (origin.pull_request) throw new Error(`#${given} は PR です`);
     // フォローアップの EPIC が渡されたら（その子のレビューの follow-up）、元の EPIC に読みかえて同じ EPIC に足す
-    const epic = fu.originEpicOf(origin);
+    // --next（daemon が進行中の子のレビューから呼ぶ・#5391）は読みかえず、フォローアップの EPIC にも次の後続を作る。
+    // 同じ EPIC に足すと、着手しない子が残って、その EPIC がいつまでも終わらないため
+    const epic = process.argv.includes('--next') ? given : fu.originEpicOf(origin);
     if (epic !== given) origin = ghJson(['api', `repos/${repo}/issues/${epic}`]);
     return { epic, origin, found: fu.findFollowUpEpic({ epic, issues: candidates(repo, epic) }) };
 }
@@ -143,29 +150,48 @@ function add(repo, epic, issues) {
     return { ...out, added };
 }
 
-function main() {
+/** フォローアップの EPIC を、daemon と同じコードで Project に入れる（セッション用） */
+async function enroll(repo, out) {
+    const { applyFollowUpEnroll } = require('../src/daemon');
+    const project = require('../src/project');
+    const owner = repo.split('/')[0];
+    const number = Number(arg('--project') || 4);
+    const token = await project.botToken();
+    const proj = await project.getProject(owner, number, token);
+    const cfg = {
+        owner, project: number, repo, projectId: proj.id, fields: await project.getFields(owner, number, token),
+        assignee: process.env.AUTOPILOT_ASSIGNEE || null,
+    };
+    const { failed } = await applyFollowUpEnroll({ issue: out.epic, phase: 'release-check', followUps: [{ number: out.followUpEpic, mode: 'epic' }] },
+        {}, cfg, (m) => process.stderr.write(`epic-followup: ${m}\n`));
+    if (failed.length) throw new Error(`#${out.followUpEpic} を Project に入れられませんでした（理由は上の行）`);
+    return { ...out, enrolled: true };
+}
+
+async function main() {
     const [cmd, epicArg, ...rest] = process.argv.slice(2);
     const epic = Number(epicArg);
     const repo = arg('--repo') || process.env.AUTOPILOT_REPO || 'smalruby/smalruby3-editor';
-    const issues = rest.filter((x, i) => !x.startsWith('--') && rest[i - 1] !== '--repo').map((x) => Number(String(x).replace(/^#/, '')));
+    const issues = rest.filter((x, i) => !x.startsWith('--') && !['--repo', '--project'].includes(rest[i - 1])).map((x) => Number(String(x).replace(/^#/, '')));
     const okIssues = issues.length && issues.every((n) => Number.isInteger(n) && n > 0);
     if (!Number.isInteger(epic) || epic <= 0 || !(cmd === 'find' || cmd === 'ensure' || (cmd === 'add' && okIssues))) {
-        process.stderr.write('使い方: epic-followup find <EPIC> | epic-followup ensure <EPIC> | epic-followup add <EPIC> <issue> [<issue>...] [--repo owner/name]\n');
+        process.stderr.write('使い方: epic-followup find <EPIC> | epic-followup ensure <EPIC> | epic-followup add <EPIC> <issue> [<issue>...] [--enroll] [--repo owner/name]\n');
         process.exit(64);
     }
+    const wantEnroll = process.argv.includes('--enroll');
+    if (wantEnroll && process.env.AUTOPILOT_ISSUE) throw new Error('worker の中では --enroll を使えません（結果の followUps で daemon に渡す）');
     let out;
     if (cmd === 'find') {
         const f = find(repo, epic);
         out = { epic: f.epic, followUpEpic: f.found ? f.found.number : null };
     } else {
         out = cmd === 'ensure' ? ensure(repo, epic) : add(repo, epic, issues);
+        if (wantEnroll) out = await enroll(repo, out);
     }
     process.stdout.write(`${JSON.stringify(out)}\n`);
 }
 
-try {
-    main();
-} catch (e) {
+main().catch((e) => {
     process.stderr.write(`epic-followup: ${e.message}\n`);
     process.exit(1);
-}
+});

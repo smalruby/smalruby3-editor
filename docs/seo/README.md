@@ -24,6 +24,7 @@ smalruby.app の静的なページ（標準課題・学校で導入する・使�
 | `/assignments/hs/` | 標準課題（高校） | 情報I プログラミング 授業、共通テスト用プログラム表記 練習、DNCL 授業 | high school informatics programming | 情報科の先生 |
 | `/assignments/kyou-kara-programmer/teacher/` | きょうからプログラマー（先生用） | 小学校 プログラミング はじめて 授業 | — | 単元の名前・題材で探した先生 |
 | `/assignments/chat/teacher/` | 双方向性のあるコンテンツ（チャット・先生用） | 双方向性のあるコンテンツ チャット 授業、技術科 ネットワーク プログラミング 教材 | — | D(2) の題材で探した先生 |
+| `/assignments/chat-2027/teacher/` | 双方向性のあるコンテンツ（だれかのためのチャット・2027年度版・先生用） | 双方向性のあるコンテンツ 問題の発見 チャット 授業、技術科 ネットワーク プログラミング 10時間 教材 | — | D(2) の題材で探した先生 |
 | `/assignments/sensor-control/teacher/` | 計測・制御（先生用） | 計測・制御 プログラミング 授業、技術科 センサー モーター 教材 | — | D(3) の題材で探した先生 |
 | `/assignments/koshien/teacher/` | スモウルビー甲子園にちょうせん（先生用） | スモウルビー甲子園 授業、情報I プログラミング ワークシート、高校 プログラミング 特別授業 | — | 高校の特別授業の題材で探した先生 |
 | `/school/` | 学校で導入する | プログラミング ソフト 学校 導入 設定、スモウルビー フィルタリング 許可、Chromebook プログラミング 設定 | — | 導入の準備をしている先生・管理業者 |
@@ -32,6 +33,7 @@ smalruby.app の静的なページ（標準課題・学校で導入する・使�
 | `/guide/blocks-and-ruby/` | ブロックと Ruby の対応 | Scratch Ruby 変換、ブロック Ruby 対応表、ブロックからテキスト プログラミング | Scratch blocks to Ruby | ブロックから Ruby へ進みたい先生・学習者 |
 | `/guide/artec-robo/` | アーテックロボの使い方 | アーテックロボ プログラミング、Studuino Ruby、Studuino ブラウザ、計測・制御 ライントレーサー | Studuino Ruby | アーテックロボを授業で使う技術科の先生 |
 | `/guide/first-screen/` | 最初の画面の変わったところ | スモウルビー クラス 参加 出ない、スモウルビー バックパック、スモウルビー 画面 戻す | Smalruby first screen | 画面が変わって困っている先生。お知らせのボタンからも来る |
+| `/guide/kirakira-ruby/` | 小学生から楽しむ きらきら Ruby プログラミング（本の紹介） | きらきら Ruby プログラミング、スモウルビー 本、小学生 Ruby 本 | — | 本を探している人と、本を読みながらいまのスモウルビーを使う人 |
 | `/mesh-self-sensor.html` | メッシュの変更のお知らせ | スモウルビー メッシュ センサーの値 | — | 使っている先生への知らせ |
 
 - 英語の語は、エディターの英語の入口（`/en/`）と、smalruby.jp/en/（英語の紹介のページ）・GitHub の英語の README（`docs/github-presence/`）が受ける。smalruby.app に英語の紹介のページは作らない。
@@ -62,7 +64,7 @@ smalruby.jp（`smalruby/smalruby.github.com`・GitHub Pages）の作業は**ホ�
 |---|---|
 | `<title>` | `<ページの名前> \| <サイトの名前>`。標準課題は `… \| スモウルビー標準課題`、ほかは `… \| スモウルビー`。狙う語のいちばん大事なものを前に置く。例外: エディター（`/`・`/en/`）は下の「エディターの日本語と英語のページ」の題名、`/about.html` はサイトの名前を前に置く |
 | `meta description` | 120 字くらいまで。「誰の・何のページか」と「何ができるか」を 1〜2 文で。検索の結果の説明に出る |
-| `link rel="canonical"` | `https://smalruby.app<URL>` の絶対の URL。ブランチのプレビュー（`preview.smalruby.app/<slug>/`）でも本番の URL を指す（プレビューが検索に載らないように） |
+| `link rel="canonical"` | `https://smalruby.app<URL>` の絶対の URL。ブランチのプレビュー（`preview.smalruby.app/<slug>/`）でも本番の URL を指す（プレビューが検索に載らないように）。標準課題の年度を付けた別名（`/assignments/chat-2026/` など）も、年度の無い元の URL を指す。別名は sitemap に入れない |
 | OGP | `og:title`・`og:description`・`og:type`（`website` か `article`）・`og:url`（canonical と同じ）・`og:image`・`og:site_name`（`スモウルビー`）・`og:locale`（`ja_JP`）。`twitter:card` は `summary` |
 | `meta robots` | 載せるページには `noindex` を付けない |
 | GTM | `<head>` の先頭に GTM の置き場（`<!--__SMALRUBY_GTM__-->`）を置く。ビルドのコピーがビルドの GTM に置きかえる（下の「GA4 で確かめる」） |
