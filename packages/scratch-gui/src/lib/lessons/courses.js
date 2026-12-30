@@ -2469,6 +2469,8 @@ const chatLesson3 = defineLesson({
                     target: HINT_TARGETS.PALETTE,
                     blocks: chatL3Code((w) => `when_receive("${w.wave}") do\n  say("${w.hi}", 2)\nend\n`),
                 },
+                // 「できた！」が出るとパネルが隠れるので、パネルで試すページを先にする
+                { target: HINT_TARGETS.PRACTICE_PARTNER },
                 { target: HINT_TARGETS.KEYBOARD },
             ]),
             debug: debugTips('chat-l3-mesh-signal', 2),

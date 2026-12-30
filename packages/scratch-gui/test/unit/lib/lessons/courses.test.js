@@ -2082,7 +2082,7 @@ describe('chat course: one thing to do on one hint page (#5661, #5662)', () => {
         ['chat-l2-timer', 8],
         ['chat-l2-janken', 13],
         ['chat-l3-local-message', 13],
-        ['chat-l3-mesh-signal', 9],
+        ['chat-l3-mesh-signal', 10],
         ['chat-l3-mesh-variable', 15],
         ['chat-l4-send-once', 11],
         ['chat-l4-send-repeat', 8],
@@ -2188,6 +2188,30 @@ describe('chat course: one thing to do on one hint page (#5661, #5662)', () => {
             /\nちがうなまえがでていたら、▼ で「かいすう」をえらぼう。$/,
         ),
     );
+
+    // スペースキーや旗で「できた！」が出ると、パネルが隠れる。パネルで試すページは、その前に置く
+    test.each([
+        [
+            'chat-l3-mesh-signal',
+            HINT_TARGETS.KEYBOARD,
+            { ja: '「てをふる」', 'ja-Hira': '「てをふる」', en: '"wave"' },
+        ],
+        [
+            'chat-l4-group',
+            HINT_TARGETS.GREEN_FLAG,
+            { ja: '「ミミとして送る」', 'ja-Hira': '「ミミとして おくる」', en: '"Send as Mimi"' },
+        ],
+    ])('%s tries the panel on the page before the last one', (id, lastTarget, button) => {
+        const [panel, last] = steps(id).slice(-2);
+        expect([panel.target, last.target]).toEqual([HINT_TARGETS.PRACTICE_PARTNER, lastTarget]);
+        Object.entries({ ja: 'パネル', 'ja-Hira': 'パネル', en: 'panel' }).forEach(([locale, word]) => {
+            const alone = LOCALES[locale][panel.title.id].split('\n')[1];
+            expect(alone).toMatch(/^(ひとり|On your own): /);
+            expect(alone).toContain(word);
+            expect(alone).toContain(button[locale]);
+            expect(LOCALES[locale][last.title.id]).not.toContain(word);
+        });
+    });
 
     // 「できた！」には、シマネコを押すこと（読んだことを知らせる）も要る
     test('5-1 has a page to click Shimacat before trying "Read"', () => {

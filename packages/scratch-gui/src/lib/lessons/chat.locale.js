@@ -300,7 +300,9 @@ export const ja = {
     [`${C}chat-l3-mesh-signal.step7`]: '右下で**シマネコをえらぼう**。黄色い「てをふるを受け取ったとき」を置こう。',
     [`${C}chat-l3-mesh-signal.step8`]: 'その下に、紫の「やあ！と 2 秒言う」をくっつけよう。',
     [`${C}chat-l3-mesh-signal.step9`]:
-        'ステージを 1 回押してから、スペースキーを押そう。シマネコが「やあ！」と言えば OK。\nひとり: パネルの「てをふる」も押そう。また「やあ！」と言えば OK。',
+        '相手の「てをふる」を受け取ろう。\nひとり: パネルの「てをふる」を押す。シマネコが「やあ！」と言えば OK。\nペア: そのまま次へ。',
+    [`${C}chat-l3-mesh-signal.step10`]:
+        'ステージを 1 回押してから、スペースキーを押そう。\nシマネコが「やあ！」と言えば OK。',
     [`${C}chat-l3-mesh-signal.debug1`]:
         'スペースキーを押しても何も起きないときは、ステージを一度押してから、もう一度スペースキーを押そう。',
     [`${C}chat-l3-mesh-signal.debug2`]:
@@ -1003,7 +1005,9 @@ export const jaHira = {
         'みぎしたで **シマネコを えらぼう**。きいろい「てをふるをうけとったとき」を おこう。',
     [`${C}chat-l3-mesh-signal.step8`]: 'その したに、むらさきの「やあ！と 2 びょういう」を くっつけよう。',
     [`${C}chat-l3-mesh-signal.step9`]:
-        'ステージを 1 かい おしてから、スペースキーを おそう。シマネコが「やあ！」と いえば OK。\nひとり: パネルの「てをふる」も おそう。また「やあ！」と いえば OK。',
+        'あいての「てをふる」を うけとろう。\nひとり: パネルの「てをふる」を おす。シマネコが「やあ！」と いえば OK。\nペア: そのまま つぎへ。',
+    [`${C}chat-l3-mesh-signal.step10`]:
+        'ステージを 1 かい おしてから、スペースキーを おそう。\nシマネコが「やあ！」と いえば OK。',
     [`${C}chat-l3-mesh-signal.debug1`]:
         'スペースキーを おしても なにも おきないときは、ステージを いちど おしてから、もういちど スペースキーを おそう。',
     [`${C}chat-l3-mesh-signal.debug2`]:
@@ -1708,7 +1712,9 @@ export const en = {
         '**Select Shimacat** at the bottom right. Place the yellow "when I receive wave".\nIf it shows another message, choose "wave" from its ▼.',
     [`${C}chat-l3-mesh-signal.step8`]: 'Snap the purple "say Hi! for 2 seconds" under it.',
     [`${C}chat-l3-mesh-signal.step9`]:
-        'Click the stage once, then press the space key. If Shimacat says "Hi!", it works.\nOn your own: click "wave" on the panel too. If it says "Hi!" again, it works.',
+        'Receive "wave" from your partner.\nOn your own: click "wave" on the panel. If Shimacat says "Hi!", it works.\nIn a pair: just go on.',
+    [`${C}chat-l3-mesh-signal.step10`]:
+        'Click the stage once, then press the space key.\nIf Shimacat says "Hi!", it works.',
     [`${C}chat-l3-mesh-signal.debug1`]:
         'If nothing happens when you press the space key, click the stage once and press the space key again.',
     [`${C}chat-l3-mesh-signal.debug2`]:
