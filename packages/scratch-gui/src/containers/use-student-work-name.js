@@ -30,7 +30,7 @@ const useStudentWorkName = (classroomState) => {
 
     // 非同期の処理の途中や、画面が閉じるときに呼ばれても、いまの値で動く
     const latestRef = useRef(null);
-    latestRef.current = { draft, nameOf, workName };
+    latestRef.current = { draft, joined: !!classroomState.sessionToken, nameOf, workName };
 
     // 書くたびに覚える。Esc で閉じても・提出に失敗しても、書いた名前が残る
     const handleChange = useCallback(
@@ -41,10 +41,11 @@ const useStudentWorkName = (classroomState) => {
         [dispatch],
     );
     const handleLeave = useCallback(() => {
-        const { draft: typed, workName: current } = latestRef.current;
+        const { draft: typed, joined, workName: current } = latestRef.current;
         if (typed === null) return;
         setDraft(null);
-        dispatch(setProjectTitle(current.name));
+        // 書いている途中に、ほかのタブでクラスから出た: 名前は消えている。作品と題名は、そのまま残す
+        if (joined || current.written) dispatch(setProjectTitle(current.name));
     }, [dispatch]);
 
     const showTitle = useCallback(

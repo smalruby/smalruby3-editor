@@ -494,6 +494,18 @@ describe('the name of the work', () => {
             expect(gui().classroom.studentWorkName).toBeNull();
         });
 
+        test('書いている途中に、ほかのタブでクラスから出ても、上の帯の題名は変えない', async () => {
+            withStore(<ClassroomLeaveWatcher />);
+            store.dispatch(setProjectTitle('chat-v2'));
+            await openConfirm();
+            type(WRITTEN);
+            await act1(() => mockClassLeft());
+            leaveField();
+            expect(gui().classroom.studentWorkName).toBeNull();
+            expect(gui().projectTitle).toBe('chat-v2');
+            expect(mockProps.workName).not.toBe(WRITTEN);
+        });
+
         describe('提出の途中で席を失ったとき', () => {
             beforeEach(async () => {
                 await openConfirm();
