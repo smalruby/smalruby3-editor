@@ -108,6 +108,8 @@ src/components/*
 !src/components/image-viewer/
 !src/components/image-viewer/**
 !src/components/dncl-mode-notice/
+!src/components/lesson-answer/
+!src/components/lesson-answer/**
 !src/components/lesson-task-bar/
 !src/components/lesson-task-bar/**
 !src/components/lesson-hint/
@@ -355,6 +357,7 @@ src/containers/*
 !src/containers/studuino-unusable-blocks.css
 !src/containers/studuino-write-modal.jsx
 !src/containers/lesson-analytics.jsx
+!src/containers/lesson-answer.jsx
 !src/containers/lesson-progress-sync.jsx
 !src/containers/lesson-url-opener.jsx
 !src/containers/backpack-contents-watcher.jsx
@@ -646,6 +649,7 @@ src/reducers/*
 !src/reducers/google-drive-file.js
 !src/reducers/koshien-file.js
 !src/reducers/koshien-mock-panel.js
+!src/reducers/answer-problem.js
 !src/reducers/lesson-mode.js
 !src/reducers/mesh-v2.js
 !src/reducers/palette-visibility.js
@@ -823,6 +827,11 @@ test/unit/components/*
 !test/unit/components/url-loader-modal.test.jsx
 !test/unit/components/dncl-mode-notice.test.jsx
 !test/unit/components/dncl-code-tab-problem.test.jsx
+!test/unit/components/lesson-answer.test.jsx
+!test/unit/components/lesson-answer-write.test.jsx
+!test/unit/components/lesson-answer-edit-words.test.js
+!test/unit/components/lesson-tab-locked-message.test.jsx
+!test/unit/components/lesson-editor.test.jsx
 !test/unit/components/lesson-task-bar.test.jsx
 !test/unit/components/lesson-part-names.test.jsx
 !test/unit/components/lesson-part-quiz.test.jsx
@@ -961,6 +970,8 @@ test/unit/containers/*
 !test/unit/containers/smalrubot-firmware-modal.test.jsx
 !test/unit/containers/ruby-tab/
 !test/unit/containers/lesson-analytics.test.jsx
+!test/unit/containers/lesson-answer.test.jsx
+!test/unit/containers/ruby-tab-lesson-locale.test.jsx
 !test/unit/containers/dncl-code-tab-problem.test.jsx
 !test/unit/containers/prompt-default-scope.test.jsx
 !test/unit/containers/lesson-progress-sync.test.jsx
@@ -1318,6 +1329,7 @@ test/unit/reducers/*
 !test/unit/reducers/cards_reducer.test.js
 !test/unit/reducers/dncl-mode-reducer.test.js
 !test/unit/reducers/studuino-mode-reducer.test.js
+!test/unit/reducers/answer-problem-reducer.test.js
 !test/unit/reducers/lesson-mode-reducer.test.js
 !test/unit/reducers/tutorial-onboarding-reducer.test.js
 !test/unit/reducers/classroom-reducer.test.js

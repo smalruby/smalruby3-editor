@@ -7,6 +7,9 @@ import failImage from '../assets/icon--error.svg';
 // === Smalruby: Start of computer file alerts ===
 import ComputerFileAlertText from '../../components/computer-file-alert-text/computer-file-alert-text.jsx';
 // === Smalruby: End of computer file alerts ===
+// === Smalruby: Start of lesson tab lock alert ===
+import LessonTabLockedMessage from '../../components/lesson-answer/tab-locked-message.jsx';
+// === Smalruby: End of lesson tab lock alert ===
 // === Smalruby: Start of Google Drive alerts ===
 import {GOOGLE_AUTH_ALERT, GOOGLE_CONNECTIONS_URL, googleAuthErrorMessages} from '../google-auth-error';
 import {GOOGLE_DRIVE_ALERT, GOOGLE_DRIVE_ALERT_IDS, googleDriveAlertMessages} from '../google-drive-alerts';
@@ -550,6 +553,17 @@ const alerts = [
         showSwitchToJapanese: true
     },
     // === Smalruby: End of Japanese tab lock alert ===
+    // === Smalruby: Start of lesson tab lock alert ===
+    {
+        // 答えを書く問題のあいだに使えないタブを押した（lib/lessons/answer-problems/lesson-tab-lock.js）
+        alertId: 'lessonTabLocked',
+        clearList: ['lessonTabLocked'],
+        closeButton: true,
+        content: <LessonTabLockedMessage />,
+        level: AlertLevels.INFO_BLUE,
+        maxDisplaySecs: 10
+    },
+    // === Smalruby: End of lesson tab lock alert ===
     // === Smalruby: Start of Google Drive alerts ===
     ...Object.values(GOOGLE_DRIVE_ALERT).map(alertId => googleDriveAlert(alertId, googleDriveAlertMessages[alertId])),
     ...Object.entries(GOOGLE_AUTH_ALERT).map(([kind, alertId]) =>

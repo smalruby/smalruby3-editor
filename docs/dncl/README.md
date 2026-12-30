@@ -502,7 +502,7 @@ ja-notation が読めて Ruby になっても、その Ruby がブロックに�
 
 #### UI / 状態管理
 
-- `packages/scratch-gui/src/components/gui/gui.jsx` / `src/containers/gui.jsx` — 日本語タブ（`gui-tab-japanese`）。ルビータブのパネルを共有し、日本語タブのパネルは空で隠す。日本語の表示のときだけ出し、日本語を使わないレッスンでは押せない（upstream ファイル、Smalruby マーカー付き）
+- `packages/scratch-gui/src/components/gui/gui.jsx` / `src/containers/gui.jsx` — 日本語タブ（`gui-tab-japanese`）。ルビータブのパネルを共有し、日本語タブのパネルは空で隠す。日本語の表示のときだけ出し（答えを書く問題のあいだは、どの表示の言語でも出す・`docs/lessons/README.md`）、日本語を使わないレッスンでは押せない（upstream ファイル、Smalruby マーカー付き）
 - `packages/scratch-gui/src/components/gui/language-tabs.css` / `icon--japanese.svg` — タブの言葉の色（ルビーは赤・日本語は緑）と日本語タブのアイコン（アイコンはほかのタブと同じ紫 `#855CD6`。緑は言葉の色だけに使う）
 - `packages/scratch-gui/src/reducers/editor-tab.js` — `JAPANESE_TAB_INDEX`（4）と `isTextTabIndex`（ルビータブか日本語タブか）
 - `packages/scratch-gui/src/components/ruby-toolbar/ruby-toolbar.jsx` — ルビータブのふりがな・Ruby の切替（日本語タブでは出さない）

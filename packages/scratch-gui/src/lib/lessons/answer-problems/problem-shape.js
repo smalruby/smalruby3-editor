@@ -1,5 +1,6 @@
 // === Smalruby: This file is Smalruby-specific (answer problems: check the data of the problems) ===
 // 問題のデータの形の検査。単体テストで流す。新しい問題を足したときに、画面を開く前にまちがいが分かる。
+import { TAB_NAMES, limitsOf } from './lesson-limits';
 import { PROBLEM_KINDS } from './problem-kinds';
 import { countAnswers, fillBlanks, findStep, programOf, sourceOf, tableOf } from './problem-program';
 import { runProgram } from './run-program';
@@ -98,6 +99,14 @@ const checkEdit = async (course, step, tell) => {
     if (!/書きかえる問題/.test(hints[0] || '')) tell('hints の 1 つめに「書きかえる問題」と書きます');
 };
 
+const checkLimits = (course, step, tell) => {
+    const { tabs, commandList } = limitsOf(course, step);
+    if (!Array.isArray(tabs) || !tabs.includes('japanese') || !tabs.every((name) => TAB_NAMES.includes(name))) {
+        tell(`limits.tabs に、使えるタブ（${TAB_NAMES.join('・')}）が要ります。japanese は必ず入れます`);
+    }
+    if (typeof commandList !== 'boolean') tell('limits.commandList に、命令一覧を開けるか（true / false）が要ります');
+};
+
 const CHECKS = {
     [PROBLEM_KINDS.TABLE]: checkTable,
     [PROBLEM_KINDS.COUNT]: checkCount,
@@ -138,6 +147,7 @@ export const validateProblemCourse = async (course) => {
             else if (saysTable(step) && step.kind !== PROBLEM_KINDS.TABLE && !step.showTable) {
                 tell('showTable がありません。文に「表」があるので、表をいっしょに見せます');
             }
+            checkLimits(course, step, tell);
             const check = CHECKS[step.kind];
             if (check) await check(course, step, tell);
             else tell(`kind「${step.kind}」はありません`);

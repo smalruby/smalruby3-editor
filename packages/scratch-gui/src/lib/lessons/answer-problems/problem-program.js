@@ -71,15 +71,21 @@ export const tableOf = async (course, step) => {
 };
 
 /**
+ * 記録から、問いごとの回数を取り出す。
+ * @param {object} record - 動かした記録（`runProgram`）。
+ * @param {Array<{of: string, line: number}>} questions - 回数の問い。
+ * @returns {Array<number>} 問いごとの回数（一度も動かない行は 0）。
+ */
+export const countsIn = (record, questions) => questions.map(({ of, line }) => record[of][line] || 0);
+
+/**
  * 回数の問題の答え。
  * @param {object} course - 問題のコース。
  * @param {object} step - 回数の問題。
  * @returns {Promise<Array<number>>} 問いごとの回数（一度も動かない行は 0）。
  */
-export const countAnswers = async (course, step) => {
-    const record = await runProgram(sourceOf(course, programOf(course, step)));
-    return step.questions.map(({ of, line }) => record[of][line] || 0);
-};
+export const countAnswers = async (course, step) =>
+    countsIn(await runProgram(sourceOf(course, programOf(course, step))), step.questions);
 
 /**
  * 正しいプログラム（空欄を正しく埋めたもの・書きかえの答え）。

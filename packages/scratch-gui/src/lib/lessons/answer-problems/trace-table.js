@@ -7,6 +7,8 @@ export const TRACE_TABLE = {
     id: 'trace-table',
     title: '表で追う',
     about: '日本語で書かれたプログラムを、動かす前に、変数の表を書いて読む',
+    // いまは、どの問題も日本語タブだけで解く。命令一覧は、書きかえる問題だけで開ける
+    limits: { tabs: ['japanese'], commandList: false },
     lessons: [
         {
             id: 'trace-table-l1',
@@ -66,6 +68,7 @@ export const TRACE_TABLE = {
                 {
                     id: 'trace-table-l1-edit',
                     kind: 'edit',
+                    limits: { commandList: true },
                     title: '書きかえる',
                     task: '毎日の合計を、1 日ずつ表示するように書きかえましょう',
                     text: [
@@ -191,6 +194,7 @@ export const TRACE_TABLE = {
                 {
                     id: 'trace-table-l2-edit',
                     kind: 'edit',
+                    limits: { commandList: true },
                     title: '直す',
                     task: '条件を調べる順番のまちがいを、直しましょう',
                     text: [
@@ -304,6 +308,7 @@ export const TRACE_TABLE = {
                 {
                     id: 'trace-table-l3-edit',
                     kind: 'edit',
+                    limits: { commandList: true },
                     title: '書き足す',
                     task: '水を抜いた回数も表示しましょう',
                     text: [

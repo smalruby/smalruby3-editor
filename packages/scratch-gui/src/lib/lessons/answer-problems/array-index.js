@@ -7,6 +7,8 @@ export const ARRAY_INDEX = {
     id: 'array-index',
     title: '配列と番号',
     about: '「何番めか」を入れた変数を使って、配列から値を取り出す',
+    // いまは、どの問題も日本語タブだけで解く。命令一覧は、書きかえる問題だけで開ける
+    limits: { tabs: ['japanese'], commandList: false },
     settings: {
         indexBase: 1,
     },
@@ -79,6 +81,7 @@ export const ARRAY_INDEX = {
                 {
                     id: 'array-index-l1-edit',
                     kind: 'edit',
+                    limits: { commandList: true },
                     title: '書きかえる',
                     task: '同じ気温なら、あとの日を選ぶように書きかえましょう',
                     text: [
@@ -192,6 +195,7 @@ export const ARRAY_INDEX = {
                 {
                     id: 'array-index-l2-edit',
                     kind: 'edit',
+                    limits: { commandList: true },
                     title: '直す',
                     task: '途中で止まるプログラムを、直しましょう',
                     text: [
@@ -313,6 +317,7 @@ export const ARRAY_INDEX = {
                 {
                     id: 'array-index-l3-edit',
                     kind: 'edit',
+                    limits: { commandList: true },
                     title: '書き足す',
                     task: '売り上げの合計も表示しましょう',
                     text: [

@@ -155,6 +155,16 @@ describe('SmalrubyConsole', () => {
         expect(screen.queryByTestId('smalruby-console-close')).toBeNull();
     });
 
+    test('in a lesson with answers, is shown in the place the lesson gives, whatever was chosen with >_', () => {
+        renderConsole({ inLesson: true, visible: false, withSlot: true });
+        expect(screen.getByTestId('smalruby-console-slot')).toContainElement(screen.getByTestId('smalruby-console'));
+    });
+
+    test('in a lesson with answers, is not shown until the lesson gives it a place', () => {
+        renderConsole({ inLesson: true, inColumn: true });
+        expect(screen.queryByTestId('smalruby-console')).toBeNull();
+    });
+
     test('comes out in the Japanese tab while the program waits for an answer, even if hidden', () => {
         const { onShow } = renderConsole({ withSlot: true, visible: false, question: '' });
         expect(onShow).toHaveBeenCalled();

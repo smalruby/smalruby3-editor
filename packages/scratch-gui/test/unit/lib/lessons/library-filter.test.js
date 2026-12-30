@@ -86,8 +86,8 @@ describe('filterCourseStatuses', () => {
 
 describe('libraryLanguages', () => {
     test('shows only languages that have a course, in the fixed order', () => {
-        // Ruby のコース「きょうからプログラマー（Ruby）」（#3045）があるので、ブロックと Ruby
-        expect(libraryLanguages(COURSES)).toEqual([LANGUAGES.BLOCKS, LANGUAGES.RUBY]);
+        // Ruby のコース（#3045）と、日本語のプログラムを読むコース（#5688）がある
+        expect(libraryLanguages(COURSES)).toEqual([LANGUAGES.BLOCKS, LANGUAGES.RUBY, LANGUAGES.DNCL]);
         const blocksOnly = COURSES.filter((c) => c.language === LANGUAGES.BLOCKS);
         expect(libraryLanguages(blocksOnly)).toEqual([LANGUAGES.BLOCKS]);
         const ruby = makeCourse('r', [], LANGUAGES.RUBY);

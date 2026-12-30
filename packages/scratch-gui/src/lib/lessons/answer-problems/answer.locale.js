@@ -1,5 +1,5 @@
 // Locale strings of the answer problems (docs/lessons/README.md「答えを書く問題」): the names in the lessons library
-// and the words of the lesson beside the editor. They are not in ../lessons.locale.js yet: no screen uses them.
+// and the words of the lesson beside the editor (components/lesson-answer/). Spread into ../lessons.locale.js.
 // The problems themselves (the text, the program, the note) are Japanese data (trace-table.js, array-index.js):
 // they are about programs written in Japanese. The ja names are made from the data.
 import { ARRAY_INDEX } from './array-index';
@@ -101,8 +101,15 @@ export const ja = {
     'gui.lessons.answer.program': 'プログラム',
     'gui.lessons.answer.readOnly': 'このプログラムは書きかえられません',
     'gui.lessons.answer.blankOnly': '選ぶ所だけ変えられます',
-    'gui.lessons.answer.tabLocked':
-        'いまは日本語タブだけ使えます。「レッスンをおえる」を押すと、ほかのタブも使えます',
+    'gui.lessons.answer.tabLocked': 'いまは{tabs}だけ使えます。「レッスンをおえる」を押すと、ほかのタブも使えます',
+    'gui.lessons.answer.tabAnd': 'と',
+    'gui.lessons.answer.tab.code': 'コードタブ',
+    'gui.lessons.answer.tab.costumes': 'コスチュームタブ',
+    'gui.lessons.answer.tab.sounds': '音タブ',
+    'gui.lessons.answer.tab.ruby': 'ルビータブ',
+    'gui.lessons.answer.tab.japanese': '日本語タブ',
+    'gui.lessons.answer.preparing': 'プログラムを読みこんでいます。',
+    'gui.lessons.answer.consoleEmpty': '（このプログラムは、何も表示しません）',
     'gui.lessons.answer.promise': '問題の約束: {text}',
     'gui.lessons.answer.run': '実行',
     'gui.lessons.answer.runLocked': '答えを書いて［答え合わせ］をすると、動かせます',
@@ -206,7 +213,15 @@ export const jaHira = {
     'gui.lessons.answer.readOnly': 'このプログラムはかきかえられません',
     'gui.lessons.answer.blankOnly': 'えらぶところだけかえられます',
     'gui.lessons.answer.tabLocked':
-        'いまはにほんごタブだけつかえます。「レッスンをおえる」をおすと、ほかのタブもつかえます',
+        'いまは{tabs}だけつかえます。「レッスンをおえる」をおすと、ほかのタブもつかえます',
+    'gui.lessons.answer.tabAnd': 'と',
+    'gui.lessons.answer.tab.code': 'コードタブ',
+    'gui.lessons.answer.tab.costumes': 'コスチュームタブ',
+    'gui.lessons.answer.tab.sounds': 'おとタブ',
+    'gui.lessons.answer.tab.ruby': 'ルビータブ',
+    'gui.lessons.answer.tab.japanese': 'にほんごタブ',
+    'gui.lessons.answer.preparing': 'プログラムをよみこんでいます。',
+    'gui.lessons.answer.consoleEmpty': '（このプログラムは、なにもひょうじしません）',
     'gui.lessons.answer.promise': 'もんだいのやくそく: {text}',
     'gui.lessons.answer.run': 'じっこう',
     'gui.lessons.answer.runLocked': 'こたえをかいて［こたえあわせ］をすると、うごかせます',
@@ -311,7 +326,15 @@ export const en = {
     'gui.lessons.answer.program': 'Program',
     'gui.lessons.answer.readOnly': 'This program cannot be changed',
     'gui.lessons.answer.blankOnly': 'Only the blanks can be changed',
-    'gui.lessons.answer.tabLocked': 'Only the Japanese tab can be used now. Press “End lesson” to use the other tabs',
+    'gui.lessons.answer.tabLocked': 'Only {tabs} can be used now. Press “End lesson” to use the other tabs',
+    'gui.lessons.answer.tabAnd': ' and ',
+    'gui.lessons.answer.tab.code': 'the Code tab',
+    'gui.lessons.answer.tab.costumes': 'the Costumes tab',
+    'gui.lessons.answer.tab.sounds': 'the Sounds tab',
+    'gui.lessons.answer.tab.ruby': 'the Ruby tab',
+    'gui.lessons.answer.tab.japanese': 'the Japanese tab',
+    'gui.lessons.answer.preparing': 'Loading the program.',
+    'gui.lessons.answer.consoleEmpty': '(This program does not print anything)',
     'gui.lessons.answer.promise': 'Rules of the problem: {text}',
     'gui.lessons.answer.run': 'Run',
     'gui.lessons.answer.runLocked': 'Write your answers and press “Check the answers” to run it',

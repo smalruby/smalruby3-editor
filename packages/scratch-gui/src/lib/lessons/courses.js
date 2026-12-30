@@ -1,6 +1,9 @@
 // === Smalruby: This file is Smalruby-specific (lesson courses data) ===
 // コース › レッスン › チャレンジのデータ。形の説明は docs/lessons/README.md。
 // 文言は lessons.locale.js（message descriptor の id で引く）。
+import { ARRAY_INDEX } from './answer-problems/array-index';
+import { problemLessons } from './answer-problems/problem-lessons';
+import { TRACE_TABLE } from './answer-problems/trace-table';
 import { HINT_FOCUS, HINT_TARGETS } from './hint-targets';
 import arrowKeysImage from './images/arrow-keys.svg';
 import turnAngleImage from './images/turn-angle.svg';
@@ -218,6 +221,10 @@ export const defineChallenge = (def) =>
         // components/lesson-readiness-check/）。ふつうは readinessQuestion(checkId, baseChallengeId, answer, blocks) で書く。
         // 形は validateReadinessCheck
         readinessCheck: null,
+        // 答えを書く問題（任意）: {course, step}。動かす前に、表や回数の答えを書く。プログラムは日本語タブに、答えを書く
+        // 欄（components/lesson-answer/）は右の列に出す。「できた」はこの画面が決めるので goal は無い。
+        // 問題のデータの形は lib/lessons/answer-problems/。ふつうは problemLessons で書く
+        answerProblem: null,
         // チャレンジの形。null = ふつう、'readDiagram' = 読んで作る（説明とアクティビティ図だけで指示する。
         // 図は必ず出し、ヒントは「図と説明 → 試す → 答えを見る」の 3 ページに置き換える。`steps` は使わない。
         // 「正解のプログラムを確認する」（置き換え）は置かない。lib/lessons/read-diagram.js）
@@ -235,7 +242,7 @@ export const defineChallenge = (def) =>
         // 答えを見せないか（#4437）。true = ヒントの最後の手段に「正解のプログラムを確認する」（code を入れる）を出さない。
         // null = レッスン・コースの指定に従う（isAnswerHidden）。レッスンと同じく、書いてあれば真偽にそろえる
         hideAnswer: typeof def.hideAnswer === 'undefined' || def.hideAnswer === null ? null : Boolean(def.hideAnswer),
-        // ヒント。title = 文言、target = 指す場所、focus = 場所の中の指す 1 つのもの（見つからなければ target。
+        // ヒント。title = 文言（text = 訳さない文。答えを書く問題のヒントは、問題文と同じく日本語のデータ）、target = 指す場所、focus = 場所の中の指す 1 つのもの（見つからなければ target。
         // hint-targets.js の HINT_FOCUS）、blocks = 吹き出しに描くブロック（Ruby）、
         // ruby = ブロックの絵の右に並べて見せる Ruby の文（Ruby のコース。blocks と同じく locale ごとにも書ける）、
         // spotlight = はじめて開いたチャレンジだけ周りを暗くして指す場所を照らす、
@@ -8696,6 +8703,18 @@ const koshienRubyLesson11 = defineLesson({
     ],
 });
 
+const answerProblemCourse = (problemCourse) =>
+    defineCourse({
+        id: problemCourse.id,
+        language: LANGUAGES.DNCL,
+        category: COURSE_CATEGORIES.BASICS,
+        audience: { grades: [10, 10], subject: SUBJECTS.INFORMATICS },
+        lessons: problemLessons(problemCourse, message, {
+            category: CATEGORIES.VARIABLES,
+            main: CATEGORIES.VARIABLES,
+        }).map(defineLesson),
+    });
+
 export const COURSES = [
     defineCourse({
         id: 'kyou-kara-programmer',
@@ -8937,6 +8956,9 @@ export const COURSES = [
         // リストで道をたどろう（5）・しらべてゴールへ（6）
         baseChallenges: ['koshien-l1-walk', 'koshien-l3-join', 'koshien-l5-route', 'koshien-l6-search'],
     }),
+    // 高校の「情報Ⅰ」のプログラムの問題を、動かす前に自分で追って読む（自作の問題。日本語のプログラム）
+    answerProblemCourse(TRACE_TABLE),
+    answerProblemCourse(ARRAY_INDEX),
 ];
 
 /**

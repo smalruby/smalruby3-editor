@@ -1288,4 +1288,27 @@ describe('LessonMode container: a review outside the assignment (#2300)', () => 
         const { queryByTestId } = renderLessonMode(reviewProps({ assignmentLesson: null }));
         expect(queryByTestId('lesson-task-bar-review')).not.toBeInTheDocument();
     });
+
+    // 答えを書く問題（#5620）: エディタの上に画面を重ねるので、画面の部分の名前の札とヒントのボタンは出さない
+    test('an answer problem to write a program has the hint button (#5621)', () => {
+        const { getByTestId } = renderLessonMode({
+            ...baseProps(),
+            current: findChallenge('trace-table-l1-edit'),
+            hint: { visible: false, index: 0, count: 3 },
+        });
+        expect(getByTestId('lesson-task-bar-hint')).toBeInTheDocument();
+    });
+
+    test('an answer problem has no guide and no hint button in the task bar', () => {
+        const { getByTestId, queryByTestId } = renderLessonMode({
+            ...baseProps(),
+            current: findChallenge('trace-table-l1-table'),
+            hint: { visible: false, index: 0, count: 0 },
+        });
+        expect(getByTestId('lesson-task-bar-task')).toBeInTheDocument();
+        expect(getByTestId('lesson-task-bar-quit')).toBeInTheDocument();
+        expect(getByTestId('lesson-task-bar-end')).toBeInTheDocument();
+        expect(queryByTestId('lesson-task-bar-part-names')).toBeNull();
+        expect(queryByTestId('lesson-task-bar-hint')).toBeNull();
+    });
 });

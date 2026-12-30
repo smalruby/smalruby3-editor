@@ -6,6 +6,7 @@ import {
     tableFields,
 } from '../../../../../src/lib/lessons/answer-problems/judge-answers';
 import { judgeBlanks } from '../../../../../src/lib/lessons/answer-problems/judge-blanks';
+import { limitsOf } from '../../../../../src/lib/lessons/answer-problems/lesson-limits';
 import {
     countAnswers,
     fillBlanks,
@@ -54,7 +55,14 @@ const edit = {
     alt: [['x = 3', 'x = 4']],
     hints: ['書きかえる問題です。', 'b', 'c'],
 };
-const courseOf = (...steps) => ({ id: 'w', title: 't', about: 'a', lessons: [{ id: 'w-l1', title: 't', steps }] });
+const limits = { tabs: ['japanese'], commandList: false };
+const courseOf = (...steps) => ({
+    id: 'w',
+    title: 't',
+    about: 'a',
+    limits,
+    lessons: [{ id: 'w-l1', title: 't', steps }],
+});
 const course = courseOf(table, count, blank, edit);
 
 describe('the common shape', () => {
@@ -170,5 +178,32 @@ describe('validateProblemCourse tells what is wrong, with the id of the problem'
 
     test('the same id twice', async () => {
         expect(await validateProblemCourse(courseOf(table, table))).toContain('w-table: id が 2 つあります');
+    });
+});
+
+describe('what can be used during a lesson (limits)', () => {
+    const problemsOf = (step) => validateProblemCourse(courseOf({ ...table, ...step }));
+    const TABS =
+        'w-table: limits.tabs に、使えるタブ（code・costumes・sounds・ruby・japanese）が要ります。japanese は必ず入れます';
+
+    test.each([
+        ['the limits of the course', {}, []],
+        ['a problem with more tabs', { limits: { tabs: ['japanese', 'ruby'] } }, []],
+        ['without the Japanese tab, where the program is', { limits: { tabs: ['ruby'] } }, [TABS]],
+        ['a tab which does not exist', { limits: { tabs: ['japanese', 'block'] } }, [TABS]],
+        [
+            'the command list not told',
+            { limits: { commandList: null } },
+            ['w-table: limits.commandList に、命令一覧を開けるか（true / false）が要ります'],
+        ],
+    ])('%s', async (_name, step, problems) => {
+        expect(await problemsOf(step)).toEqual(problems);
+    });
+
+    test('a problem changes only what it writes', () => {
+        expect(limitsOf({ limits }, { limits: { commandList: true } })).toEqual({
+            tabs: ['japanese'],
+            commandList: true,
+        });
     });
 });
