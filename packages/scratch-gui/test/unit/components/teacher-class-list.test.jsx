@@ -974,6 +974,28 @@ describe('TeacherClassList — while loading (#3572)', () => {
         renderList({ groups: [], groupsLoaded: true });
         expect(byTestId('classroom-class-list-loading-whole')).toBeNull();
         expect(byTestId('classroom-class-list-empty')).toBeInTheDocument();
+        expect(byTestId('classroom-class-list-failed')).toBeNull();
+    });
+
+    test('says that the classes could not be read, and reads them again (#5483)', () => {
+        const onReloadGroups = jest.fn();
+        renderList({ groups: [], groupsKnown: false, onReloadGroups });
+        expect(byTestId('classroom-class-list-empty')).toBeNull();
+        expect(byTestId('classroom-class-list-failed')).toHaveAttribute('role', 'alert');
+        expect(byTestId('classroom-class-list-failed')).toHaveTextContent('Could not load your classes.');
+        // The assignments are not said to be in no class: nobody knows their classes yet.
+        expect(byTestId('classroom-ungrouped-list')).toBeNull();
+        fireEvent.click(byTestId('classroom-class-list-reload'));
+        expect(onReloadGroups).toHaveBeenCalledTimes(1);
+        // The button goes away while loading: the focus stays on the screen.
+        expect(document.activeElement).toHaveTextContent('Classes');
+    });
+
+    test('keeps the classes made after a failure, next to what could not be read (#5483)', () => {
+        renderList({ groupsKnown: false, onReloadGroups: jest.fn() });
+        expect(byTestId('classroom-class-card-g1')).toBeInTheDocument();
+        expect(byTestId('classroom-class-list-failed')).toBeInTheDocument();
+        expect(byTestId('classroom-ungrouped-list')).toBeNull();
     });
 });
 

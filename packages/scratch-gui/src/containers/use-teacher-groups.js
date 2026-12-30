@@ -108,29 +108,38 @@ const useTeacherGroups = ({
         [changeGroups],
     );
 
-    /** Read the class list. The answer to a teacher who is not logged in any more is dropped: resolves to []. */
-    const loadGroups = useCallback(async () => {
-        if (!idToken) return [];
+    /** Read the class list. Resolves to null when it could not be read, or when its teacher is not logged in any more. */
+    const readGroups = useCallback(async () => {
+        if (!idToken) return null;
         const changes = changesRef.current;
         try {
             const data = await classroomAPI.listGroups(idToken);
-            if (!isCurrentLogin(login)) return [];
+            if (!isCurrentLogin(login)) return null;
             if (changes === changesRef.current) setGroups(data.groups || []);
             setGroupsKnownFor(login);
             return data.groups || [];
         } catch (err) {
             if (err.status === 401) {
                 handleTeacher401();
-                return [];
+                return null;
             }
             // Groups are auxiliary — a failed load must not break the
             // dashboard, so log and keep the previous list.
             log.error('Failed to load groups:', err);
-            return [];
-        } finally {
-            if (isCurrentLogin(login) && isCurrentToken(idToken)) setGroupsLoadedFor(loginAndToken);
+            return null;
         }
-    }, [idToken, login, loginAndToken, isCurrentLogin, isCurrentToken, handleTeacher401]);
+    }, [idToken, login, isCurrentLogin, handleTeacher401]);
+
+    const markGroupsLoaded = useCallback(() => {
+        if (isCurrentLogin(login) && isCurrentToken(idToken)) setGroupsLoadedFor(loginAndToken);
+    }, [idToken, login, loginAndToken, isCurrentLogin, isCurrentToken]);
+
+    /** Read the class list, and say that the reading ended. Resolves to [] when there is nothing to show. */
+    const loadGroups = useCallback(async () => {
+        const loaded = await readGroups();
+        if (idToken) markGroupsLoaded();
+        return loaded || [];
+    }, [idToken, readGroups, markGroupsLoaded]);
 
     /** Forget the classes: the next teacher must not see them, even when the list cannot be read. */
     const resetGroups = useCallback(() => {
@@ -145,28 +154,39 @@ const useTeacherGroups = ({
     // call entirely (adversarial review: minimize AWS traffic). The server
     // stamps schemaVersion after adopting assignments, so a partially failed
     // migration always leaves an unstamped class behind and re-triggers here.
-    useEffect(() => {
+    const openGroups = useCallback(async () => {
         if (!idToken) return;
-        (async () => {
-            const loaded = await loadGroups();
-            if (!isCurrentLogin(login)) return;
-            const showsV1 = loaded.length === 0 || loaded.some((g) => (g.schemaVersion || 1) < 2);
-            if (migratedForToken.current !== idToken && showsV1) {
-                migratedForToken.current = idToken;
-                try {
-                    await classroomAPI.migrateGroups(idToken);
-                    // Migration may have created classes / assigned groupIds —
-                    // refresh both lists so the cards and counts are correct.
-                    await loadGroups();
-                    if (loadClassrooms) {
-                        await loadClassrooms();
-                    }
-                } catch (err) {
-                    log.error('Group migration failed (continuing):', err);
+        // After a failure the list is read once more below, so it still counts as loading until then:
+        // the screen must not say "could not load" and show the classes a moment later (#5483).
+        const loaded = await readGroups();
+        if (!isCurrentLogin(login)) return;
+        const showsV1 = !loaded || loaded.length === 0 || loaded.some((g) => (g.schemaVersion || 1) < 2);
+        if (migratedForToken.current !== idToken && showsV1) {
+            migratedForToken.current = idToken;
+            try {
+                await classroomAPI.migrateGroups(idToken);
+                // Migration may have created classes / assigned groupIds —
+                // refresh both lists so the cards and counts are correct.
+                await loadGroups();
+                if (loadClassrooms) {
+                    await loadClassrooms();
                 }
+            } catch (err) {
+                log.error('Group migration failed (continuing):', err);
             }
-        })();
-    }, [idToken, login, isCurrentLogin, loadClassrooms, loadGroups]);
+        }
+        markGroupsLoaded();
+    }, [idToken, login, isCurrentLogin, loadClassrooms, loadGroups, markGroupsLoaded, readGroups]);
+    useEffect(() => {
+        openGroups();
+    }, [openGroups]);
+
+    /** Read the class list again after a failure, the same way as when class management opens (#5483). */
+    const retryGroups = useCallback(() => {
+        migratedForToken.current = null;
+        setGroupsLoadedFor(null);
+        return openGroups();
+    }, [openGroups]);
 
     /**
      * Save the class's settings, then reload the classes.
@@ -545,6 +565,7 @@ const useTeacherGroups = ({
         groupsLoaded: !!idToken && (groupsLoadedFor === loginAndToken || groupsKnownFor === login),
         groupsKnown: !!idToken && groupsKnownFor === login,
         loadGroups,
+        retryGroups,
         resetGroups,
         setGroups: changeGroups,
         patchGroup,

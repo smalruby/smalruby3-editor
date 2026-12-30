@@ -133,12 +133,61 @@ describe('useTeacherGroups groupsLoaded (#1199)', () => {
         expect(result.current.groupsLoaded).toBe(true);
     });
 
+    test('keeps loading after a failure until the reading after the migration ends too (#5483)', async () => {
+        mockListGroups.mockRejectedValueOnce(new Error('network'));
+        let answer;
+        mockListGroups.mockReturnValueOnce(
+            new Promise((resolve) => {
+                answer = resolve;
+            }),
+        );
+        const { result } = renderGroups('tok');
+        await waitFor(() => expect(mockListGroups).toHaveBeenCalledTimes(2));
+        expect(result.current.groupsLoaded).toBe(false);
+        await act(async () => answer({ groups: [{ groupId: 'g1', schemaVersion: 2 }] }));
+        expect(result.current.groupsLoaded).toBe(true);
+        expect(result.current.groupsKnown).toBe(true);
+    });
+
+    test('reading again after a failure loads, then shows the classes (#5483)', async () => {
+        mockListGroups.mockRejectedValue(new Error('network'));
+        const { result } = renderGroups('tok');
+        await waitFor(() => expect(result.current.groupsLoaded).toBe(true));
+        let answer;
+        mockListGroups.mockReturnValue(
+            new Promise((resolve) => {
+                answer = resolve;
+            }),
+        );
+        act(() => {
+            result.current.retryGroups();
+        });
+        expect(result.current.groupsLoaded).toBe(false);
+        await act(async () => answer({ groups: [{ groupId: 'g1', schemaVersion: 2 }] }));
+        expect(result.current.groupsLoaded).toBe(true);
+        expect(result.current.groupsKnown).toBe(true);
+        expect(result.current.groups).toHaveLength(1);
+    });
+
+    test('reading again that fails again ends the loading (#5483)', async () => {
+        mockListGroups.mockRejectedValue(new Error('network'));
+        const { result } = renderGroups('tok');
+        await waitFor(() => expect(result.current.groupsLoaded).toBe(true));
+        await act(async () => {
+            await result.current.retryGroups();
+        });
+        expect(result.current.groupsLoaded).toBe(true);
+        expect(result.current.groupsKnown).toBe(false);
+    });
+
     // A mark of the old request would take the place of the current one: "loading" would never end.
     test.each([
         ['the login before', [null, 'tok']],
         ['the token before it was renewed', [token(2)]],
     ])('stays settled after a failure when an answer to %s fails later', async (_name, idTokens) => {
         const asked = [];
+        // Without the migration there is no second reading to wait for (#5483).
+        mockMigrateGroups.mockRejectedValue(new Error('network'));
         mockListGroups.mockImplementation(() => new Promise((_resolve, reject) => asked.push(reject)));
         const { result, rerender } = renderGroups(idTokens[0] ? token(1) : 'tok');
         for (const idToken of idTokens) rerender({ ...baseProps, idToken });

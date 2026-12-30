@@ -933,6 +933,8 @@ export default {
     'gui.classroom.classList.archivedBadge': 'Archived',
     'gui.classroom.classList.evaluate': 'Grade',
     'gui.classroom.classList.empty': 'No classes yet. Press "Create a class" to get started.',
+    'gui.classroom.classList.loadFailed': 'Could not load your classes.',
+    'gui.classroom.classList.reload': 'Load again',
     'gui.classroom.classList.back': '\u2039 Class list',
     'gui.classroom.groups.title': 'Class settings',
     'gui.classroom.groups.hint':
