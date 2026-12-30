@@ -36,7 +36,7 @@ export const ANNOUNCEMENT_OPENS = Object.freeze({
     WINDOW: 'window',
 });
 
-/** きらきら Ruby 本の紹介ページ（guide/src/build.mjs が作る。本の画面の違いと、章に合うレッスンも案内する）。 */
+/** きらきら Ruby 本の紹介ページ（guide/src/build.mjs が作る。本の画面の違いと、レッスンのつづきを学べる本の章も案内する）。 */
 export const KIRAKIRA_RUBY_PAGE_URL = 'https://smalruby.app/guide/kirakira-ruby/';
 
 /** 並べてよい枚数。多いとレッスンの一覧のじゃまになる。 */

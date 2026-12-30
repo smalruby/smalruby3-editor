@@ -37,7 +37,7 @@ const GUIDES = [
         dir: 'kirakira-ruby',
         title: '小学生から楽しむ きらきら Ruby プログラミング',
         source: 'docs/lessons/kirakira-ruby.ja.md',
-        h2: ['いまの画面とちがうところ', '本のつづきを、レッスンで'],
+        h2: ['いまの画面とちがうところ', 'レッスンのつづきを、本で'],
         // 本の紹介のページは、ほかの使い方のページへつながない（つなぐ先はレッスンと出版社）
         linksToGuides: false,
     },
@@ -157,7 +157,10 @@ describe('guide pages (guide/src/build.mjs)', () => {
         });
 
         test('the old ways of writing in the table are those the editor finds as the code of the book', () => {
-            const section = html.slice(html.indexOf('いまの画面とちがうところ'), html.indexOf('本のつづきを'));
+            const end = html.indexOf('>レッスンのつづきを、本で</h2>');
+            // 見つからないと -1 で切り出して、表のほかの所まで見てしまう
+            expect(end).toBeGreaterThan(0);
+            const section = html.slice(html.indexOf('いまの画面とちがうところ'), end);
             const rows = [
                 ...section.matchAll(
                     /<tr>\s*<td>.*?<\/td>\s*<td><code>(.*?)<\/code><\/td>\s*<td><code>(.*?)<\/code>/gs,
@@ -188,6 +191,40 @@ describe('guide pages (guide/src/build.mjs)', () => {
                     );
                 });
             });
+        });
+
+        test('tells that the book continues the lessons, not the other way around', () => {
+            expect(html).toContain(
+                '<p>レッスンのつづきを学べる章が、本にあるよ。レッスンは、パソコンかタブレットで開いてね。</p>',
+            );
+            const direction = 'レッスンのつづきを学べる本の章';
+            expect(html).toMatch(new RegExp(`<meta name="description" content="[^"]*${direction}[^"]*">`));
+            expect(html).toMatch(new RegExp(`<meta property="og:description" content="[^"]*${direction}[^"]*">`));
+            const list = readPage('index.html');
+            expect(list).toMatch(new RegExp(`<p>[^<]*${direction}[^<]*</p>`));
+            [html, list].forEach((page) => expect(page).not.toMatch(/本のつづき|合うレッスン/));
+        });
+
+        test('the table goes from the lessons to the chapter, and the number of the chapter does not wrap', () => {
+            const table = html.slice(html.indexOf('<table class="chapters">'));
+            expect([...table.matchAll(/<th>(.*?)<\/th>/g)].map((m) => m[1])).toEqual([
+                'レッスン',
+                '本の章',
+                '本でできること',
+            ]);
+            const rows = [...table.matchAll(/<tr><td>(.*?)<\/td><td>(.*?)<\/td><td>(.*?)<\/td><\/tr>/g)];
+            expect(
+                rows.map(([, lessons, chapter, note]) => ({
+                    courses: [...lessons.matchAll(/\?lesson=([^"]+)"/g)].map((m) => m[1]),
+                    chapter,
+                    note,
+                })),
+            ).toEqual(
+                book.chapters.map((c) => ({ courses: c.courses, chapter: `第 ${c.chapter} 章`, note: c.note })),
+            );
+            const css = baseCss(html);
+            expect(css).toContain('.chapters td:nth-child(2){white-space:nowrap}');
+            expect(css).not.toMatch(/\.chapters td:first-child\{[^}]*nowrap/);
         });
 
         test('the card of the book in the lessons library opens this page', () => {

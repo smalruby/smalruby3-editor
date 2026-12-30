@@ -55,15 +55,15 @@ export const GUIDES = [
         source: 'docs/lessons/kirakira-ruby.ja.md',
         title: '小学生から楽しむ きらきら Ruby プログラミング',
         description:
-            'スモウルビーの作者が書いた本『小学生から楽しむ きらきら Ruby プログラミング』の紹介です。いまのスモウルビーの画面とちがうところと、本の章に合うレッスンも案内します。',
+            'スモウルビーの作者が書いた本『小学生から楽しむ きらきら Ruby プログラミング』の紹介です。いまのスモウルビーの画面とちがうところと、レッスンのつづきを学べる本の章も案内します。',
         band: '#B92F66',
-        summary: 'スモウルビーの作者が書いた本の紹介。いまの画面とちがうところと、本の章に合うレッスン。',
-        // The page of a book: the cover and the buttons on top, and the lessons of each chapter (renderBook)
+        summary: 'スモウルビーの作者が書いた本の紹介。いまの画面とちがうところと、レッスンのつづきを学べる本の章。',
+        // The page of a book: the cover and the buttons on top, and the chapters that continue the lessons (renderBook)
         book: 'kirakira-ruby.json',
     },
 ];
 
-// Where the lessons of each chapter go in the Markdown of a book
+// Where the table of the lessons and the chapters goes in the Markdown of a book
 const CHAPTERS_MARK = '<!-- book:lessons -->';
 
 // The parts the other pages do not have: the parts of a Markdown page (code, quotes, lists, small headings)
@@ -87,7 +87,7 @@ const BOOK_STYLE = `
 .book img{display:block;width:100%;height:auto;border-radius:4px;box-shadow:0 6px 10px rgba(0,0,0,.2)}
 .book h1{font-size:26px;margin:6px 0 8px}.book .actions{margin-top:16px}
 .tag{display:inline-block;font-size:12px;font-weight:700;border:1px solid #8A90A5;border-radius:4px;padding:0 6px;color:#4A5066}
-.chapters a{white-space:normal}.chapters td:first-child{white-space:nowrap}
+.chapters a{white-space:normal}.chapters td:nth-child(2){white-space:nowrap}
 @media (max-width:620px){.book{grid-template-columns:1fr;gap:16px}.book img{max-width:180px}}
 `;
 
@@ -143,7 +143,7 @@ export const renderMarkdown = (markdown, source, dir) =>
         headerIds: true,
     });
 
-// The lessons of each chapter. guide-pages.test.js compares the chapters with the related materials of courses.js.
+// The chapter that continues the lessons of each row (the lessons first: the book continues them). guide-pages.test.js compares the chapters with the related materials of courses.js.
 const renderChapters = (book) => {
     const link = (id) => {
         const course = COURSES.find((c) => c.course === id);
@@ -152,10 +152,10 @@ const renderChapters = (book) => {
     };
     const rows = book.chapters.map(
         (c) =>
-            `<tr><td>第 ${c.chapter} 章</td><td>${esc(c.note)}</td><td>${c.courses.map(link).join('<br>')}</td></tr>`,
+            `<tr><td>${c.courses.map(link).join('<br>')}</td><td>第 ${c.chapter} 章</td><td>${esc(c.note)}</td></tr>`,
     );
     return `<div class="scroll"><table class="chapters">
-<thead><tr><th>本の章</th><th>本でできること</th><th>レッスン</th></tr></thead>
+<thead><tr><th>レッスン</th><th>本の章</th><th>本でできること</th></tr></thead>
 <tbody>
 ${rows.join('\n')}
 </tbody></table></div>`;
