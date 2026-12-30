@@ -69,6 +69,9 @@ const parseSignal = (payload) => {
 const BoostMixin = {
     /** Set up the state. Called once by the constructor. */
     _initBoost() {
+        // GitHub の Variables の MESH_BOOST（#5705）。off のときだけ切。見るのは _startBoosting だけ
+        this._boostAllowed = process.env.MESH_BOOST !== 'off';
+        if (!this._boostAllowed) log.info('Mesh V2: Boost is turned off (MESH_BOOST=off)');
         this._boostContext = { inAssignment: false, fullScreen: false };
         this._boostState = 'idle';
         this._boostTimer = null;
@@ -89,7 +92,7 @@ const BoostMixin = {
 
     /** Forget what belongs to the group. */
     _forgetBoostGroup() {
-        // このグループで一度でもブーストに入ったか。入るまでは、追いこしへの備え（変数・WebSocket の
+        // このグループで一度でもブーストがあったか（自分は切でも、合図を受けたら真）。あるまでは、追いこしへの備え（変数・WebSocket の
         // メッセージ）を働かせない。
         this._boostUsed = false;
         this._boostEndsAt = 0;
@@ -159,7 +162,7 @@ const BoostMixin = {
 
     _startOwnBoost(kind) {
         const id = uuidv4();
-        this._startBoosting(id, BOOST_DURATION_MS);
+        if (!this._startBoosting(id, BOOST_DURATION_MS)) return;
         this._boostSignal = {
             id,
             kind,
@@ -168,7 +171,15 @@ const BoostMixin = {
         };
     },
 
+    /**
+     * The only way into a boost: by itself, by the picture and by the signal of another node.
+     * @param {string} id - Id of the boost.
+     * @param {number} remainingMs - Time left.
+     * @returns {boolean} false when the boost is turned off by MESH_BOOST.
+     * @private
+     */
     _startBoosting(id, remainingMs) {
+        if (!this._boostAllowed) return false;
         const wasBoosting = this.isBoosting();
         this._boostId = id;
         this._seenBoostIds.add(id);
@@ -186,6 +197,7 @@ const BoostMixin = {
         }
         log.info(`Mesh V2: Boost started (${Math.round(remainingMs / 1000)}s)`);
         this._emitBoostChanged();
+        return true;
     },
 
     _setBoostEnd(remainingMs) {
@@ -285,6 +297,8 @@ const BoostMixin = {
 
     _receiveBoostSignal({ id, kind, remainingMs }) {
         if (!this.groupId) return;
+        // 自分は切でも、速く送ってくる人の追いこしには備える
+        this._boostUsed = true;
         if (this.isBoosting()) {
             if (id === this._boostId) {
                 // 送り直しは、届くまでの遅れの分だけ長く見える。短くなるときだけ直す。

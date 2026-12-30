@@ -70,6 +70,26 @@ const installClock = () => {
 };
 
 /**
+ * Run with MESH_BOOST of a build, and put the environment back.
+ * @param {string} [value] - The value, or undefined for "not set".
+ * @param {Function} fn - What to run.
+ * @returns {*} What fn returned.
+ */
+const withBoostSetting = (value, fn) => {
+    const before = process.env.MESH_BOOST;
+    const set = (next) => {
+        if (typeof next === 'undefined') delete process.env.MESH_BOOST;
+        else process.env.MESH_BOOST = next;
+    };
+    set(value);
+    try {
+        return fn();
+    } finally {
+        set(before);
+    }
+};
+
+/**
  * A group on a fake server. It keeps what the real one keeps: the last value of
  * each variable with the server time, and (polling) the events under
  * `EVENT#<server time in seconds>#<orderKey>#<unique>`.
@@ -182,16 +202,20 @@ class World {
     /**
      * Join a node to the group, with a runtime that steps 30 frames a second.
      * @param {string} meshId - Node id.
+     * @param {string} [boostSetting] - MESH_BOOST of the build this node uses (none: not set).
      * @returns {MeshV2Service} The service (`script` runs every frame, `played` has the received events).
      */
-    join(meshId) {
+    join(meshId, boostSetting) {
         const runtime = new EventEmitter();
         runtime.setMaxListeners(0);
         runtime.sequencer = {};
         runtime.ioDevices = { mouse: { _clientX: 1, _clientY: 1, _isDown: false } };
         runtime.stage = { variables: {} };
         runtime.getTargetForStage = () => runtime.stage;
-        const service = new MeshV2Service({ runtime, opcodeFunctions: {} }, meshId, 'domain1');
+        const service = withBoostSetting(
+            boostSetting,
+            () => new MeshV2Service({ runtime, opcodeFunctions: {} }, meshId, 'domain1'),
+        );
         const member = { service, observers: [] };
         const kinds = new Map([
             [REPORT_DATA, 'data'],

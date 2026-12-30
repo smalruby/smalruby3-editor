@@ -38,6 +38,7 @@ This document details the per-operation AWS costs for the Mesh v2 infrastructure
 | `MESH_DATA_UPDATE_INTERVAL_MS` | 1000ms | Sensor data send interval (with merge) |
 | `MESH_EVENT_BATCH_INTERVAL_MS` | 1000ms | Event batch send interval |
 | `MESH_PERIODIC_DATA_SYNC_INTERVAL_MS` | 15000ms | Periodic data sync interval (HTTPS only) |
+| `MESH_BOOST` | (empty = on) | `off` turns the mesh boost mode off, so nothing is sent faster than the intervals above ([how to](README.md#ブーストを切る)) |
 
 ---
 
