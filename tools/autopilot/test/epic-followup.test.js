@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 
 const fu = require('../src/epic-followup');
-const { parseBaseBranch, parseAfterIssues, followUpEnrollPlan, FOLLOW_UP_MODES, HITL_LABEL, AUTOPILOT_LABEL, EPIC_WAIT_PRIOR_LABEL, EPIC_WAIT_FIELD, phaseForItem } = require('../src/phases');
+const { parseBaseBranch, parseAfterIssues, followUpEnrollPlan, FOLLOW_UP_MODES, HITL_LABEL, AUTOPILOT_LABEL, EPIC_STAGE_FIELD, EPIC_STAGE_NOT_READY, EPIC_WAIT_FIELD, phaseForItem } = require('../src/phases');
 const { validateResult } = require('../src/contract');
 const { planReleaseResult, releaseCheckReady, renderReleaseReviewComment, parseReleaseReview, releaseNgMarker } = require('../src/release-check');
 const daemon = require('../src/daemon');
@@ -158,10 +158,10 @@ test('follow-up の mode epic: 契約で通り、分解済みの EPIC の形で�
         { field: 'Kind', value: 'EPIC' },
         { field: 'AI Status', value: 'EPIC Decomposed' },
     ]);
-    // 人間に見せる印（待ちのラベルと、何を待つかの列）。いつやるかのラベルは人間が決めるので付けない
-    assert.strictEqual(p.display.label, EPIC_WAIT_PRIOR_LABEL);
-    assert.strictEqual(p.display.field, EPIC_WAIT_FIELD);
-    assert.match(p.display.value, /^#10 /);
+    // 人間に見せる印（段階と、何を待つかの列）
+    assert.deepStrictEqual(p.display[0], { field: EPIC_STAGE_FIELD, value: EPIC_STAGE_NOT_READY });
+    assert.strictEqual(p.display[1].field, EPIC_WAIT_FIELD);
+    assert.match(p.display[1].value, /^#10 /);
     assert.deepStrictEqual(p.addLabels, [AUTOPILOT_LABEL, HITL_LABEL]);
     assert.strictEqual(p.hitl, true);
     assert.strictEqual(p.bodyPrefix, null);
@@ -172,7 +172,7 @@ test('follow-up の mode epic: 契約で通り、分解済みの EPIC の形で�
 test('follow-up の mode epic: 既に Status が入っていれば上書きしない', () => {
     const p = followUpEnrollPlan({ number: 11, mode: 'epic' }, { parentIssue: 10, existing: { status: 'In Progress', kind: 'EPIC', aiStatus: 'EPIC Decomposed' } });
     assert.deepStrictEqual(p.intents, []);
-    assert.strictEqual(p.display, null); // 人間が変えたラベルと列を戻さない
+    assert.deepStrictEqual(p.display, []); // 人間が変えた列を戻さない
 });
 
 test('フォローアップの EPIC の子: 本文の base と元の EPIC の after を残し、レビューの親の after を足さない', () => {

@@ -102,11 +102,11 @@ EPIC の sub-issue を作り（本文に目印 `<!-- autopilot-release-pr epic=E
 - Project #4 のフィールドと 🙋 は daemon が書く。worker は結果の `followUps` に、フォローアップの EPIC を `mode:"epic"`
   （Kind=EPIC・Backlog・EPIC Decomposed・🙋）、子を `deferred`（Icebox・🙋 なし）で入れる。セッションは `epic-followup` に
   `--enroll` を付ける（EPIC を同じ形で Project に入れる。子はセッションが Icebox に入れる）。
-- はじめて入れるときだけ、ラベル `待ち: 先のEPIC` と、列「EPIC なに待ち」に元の EPIC の番号を書く。人間に見せるだけの印で、あとから読まない・
-  直さない。名前は `src/phases.js` の `EPIC_WAIT_PRIOR_LABEL`・`EPIC_WAIT_FIELD`。いつやるかのラベルは人間が決めるので付けない。
+- はじめて入れるときだけ、列「段階」に `⏸ まだ設計できない` を入れ、列「EPIC なに待ち」に元の EPIC の番号を書く。人間に見せるだけの印で、あとから読まない・
+  直さない。名前は `src/phases.js` の `EPIC_STAGE_FIELD`・`EPIC_STAGE_NOT_READY`・`EPIC_WAIT_FIELD`。
 - **始めるとき**: Backlog のあいだも、子を足す・同じ元の EPIC のものを探して使い回すのは変わらない（開いている Issue の印で探し、Status を見ない）。
   リリース確認には入らない。人間と分け方を合意したら（`/epic-design` の「後続の EPIC」）、進める子を Sprint Backlog に、EPIC を
-  **In Progress** に動かし、ラベルと列も直す。AI Status は EPIC Decomposed のまま。Sprint Backlog に置いても何も始まらない。
+  **In Progress** に動かし、2 つの列も直す。AI Status は EPIC Decomposed のまま。Sprint Backlog に置いても何も始まらない。
 - EPIC の子の PR のレビューで見送った follow-up も、同じフォローアップの EPIC の子にする（`autopilot-review.md` のステップ 5）。
 - 子は topic に AI のレビューでマージされ、topic → develop の draft の PR ができ、子が全部済むとフォローアップの EPIC の
   リリース確認で 1 回にまとめて確かめる（ふつうの EPIC と同じ流れ）。

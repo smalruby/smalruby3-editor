@@ -17,7 +17,7 @@
 //     出力（1 行の JSON）: {...ensure の出力, "added":[{"issue":N,"bodyChanged":bool,"listed":bool}]}
 //
 //   ensure / add に `--enroll` を付けると、フォローアップの EPIC を Project #4 に入れる（セッション用。出力に "enrolled":true）。
-//     Backlog・Kind=EPIC・EPIC Decomposed・🙋 と、待ちのラベル・列。daemon と同じコード（applyFollowUpEnroll）で書き、
+//     Backlog・Kind=EPIC・EPIC Decomposed・🙋 と、列「段階」「EPIC なに待ち」。daemon と同じコード（applyFollowUpEnroll）で書き、
 //     もう Status が入っていれば上書きしない。子は入れない。
 //
 // `--enroll` が無ければ、Project #4 のフィールド・🙋 は書かない（単一ライターは daemon）。worker は結果の `followUps` に

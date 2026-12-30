@@ -200,7 +200,7 @@ Project に入れる（`applyFollowUpEnroll`）。新しい状態は無く、次
 | `autopilot`（既定） | Sprint Backlog / — / 🙋 なし（Kind=Issue） | #7（`autopilot-after: #<親>` があれば親の完了まで待つ） |
 | `ask`（仕様・方針の選択・モックアップが要る） | Sprint Backlog / — / 🙋 あり + 質問 | #8（モニターで答えると 🙋 が外れて #7） |
 | `human-task`（人間しかできない作業） | Backlog / — / 🙋 あり | #5（人間が済ませて閉じる・「AI に始めてもらう」） |
-| `epic`（「<EPIC> のフォローアップ」の EPIC・#3905） | Backlog / EPIC Decomposed / 🙋 あり（Kind=EPIC・待ちのラベルと列つき） | #16d（いつ始めるかは人間が決める） |
+| `epic`（「<EPIC> のフォローアップ」の EPIC・#3905） | Backlog / EPIC Decomposed / 🙋 あり（Kind=EPIC・列「段階」「EPIC なに待ち」つき） | #16d（いつ始めるかは人間が決める） |
 | `deferred`（後続の EPIC の子） | Icebox / — / 🙋 なし（Kind=Issue） | #20（後続の EPIC を始めるときに、進めるものを Sprint Backlog へ動かす） |
 
 ## 状態遷移表

@@ -3052,13 +3052,10 @@ async function applyFollowUpEnroll(result, parent, cfg, log, deps = {}) {
             const itemId = await io.addIssue(cfg.owner, cfg.project, cfg.repo, f.number, token);
             const applied = plan.intents.length ? await io.applyIntents(ctx, itemId, plan.intents, token) : [];
             if (plan.addAssignees.length) await io.addAssignees(cfg.repo, f.number, plan.addAssignees, token);
-            if (plan.display) {
-                // 人間に見せるだけの印。ラベル・列の名前を人間が変えていて書けなくても、取りこみは止めない
-                const show = (what, e) => log(`#${result.issue}: follow-up #${f.number} — ${what}を書けない: ${e.message}`);
-                try { await io.editLabels(cfg.repo, f.number, 'issue', { add: [plan.display.label] }, token); }
-                catch (e) { show(`ラベル「${plan.display.label}」`, e); }
-                try { await io.applyIntents(ctx, itemId, [{ field: plan.display.field, value: plan.display.value }], token); }
-                catch (e) { show(`列「${plan.display.field}」`, e); }
+            for (const d of plan.display) {
+                // 人間に見せるだけの印。列や選択肢の名前を人間が変えていて書けなくても、取りこみは止めない
+                try { await io.applyIntents(ctx, itemId, [d], token); }
+                catch (e) { log(`#${result.issue}: follow-up #${f.number} — 列「${d.field}」を書けない: ${e.message}`); }
             }
             log(`#${result.issue}: follow-up #${f.number} を autopilot に乗せた（${f.mode}`
                 + `${(applied || []).length ? `・${applied.join(', ')}` : ''}${plan.base ? `・base ${plan.base}` : ''}`
