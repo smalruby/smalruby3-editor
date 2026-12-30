@@ -171,6 +171,24 @@ describe('LessonMaterials (#2795)', () => {
             expect(getByTestId('lesson-materials-text').textContent).toMatch(new RegExp(` ・ ${shortNote}$`));
         });
 
+        test('English has its own separator, in the text and in the tooltip (#5194)', () => {
+            const { getByTestId } = renderMaterials(rhythm, { compact: true });
+            const text = getByTestId('lesson-materials-text');
+            expect(getByTestId('lesson-materials-note').textContent).toMatch(/^· /);
+            expect(text.title).toBe(`${en[rhythm[0].title.id]} · ${en[rhythm[0].note.id]}`);
+            expect(text.textContent).not.toContain('・');
+        });
+
+        test.each([
+            ['ja', ja],
+            ['ja-Hira', jaHira],
+        ])('%s keeps 「 ・ 」 (#5194)', (locale, messages) => {
+            const { getByTestId } = renderMaterials(rhythm, { locale: 'ja', messages, compact: true });
+            const text = getByTestId('lesson-materials-text');
+            expect(getByTestId('lesson-materials-note').textContent).toMatch(/^・ /);
+            expect(text.title).toBe(`${messages[rhythm[0].title.id]} ・ ${messages[rhythm[0].note.id]}`);
+        });
+
         test('in compact, the title and the note wrap as whole groups (#3309)', () => {
             const css = fs.readFileSync(
                 path.join(__dirname, '../../../src/components/lesson-materials/lesson-materials.css'),

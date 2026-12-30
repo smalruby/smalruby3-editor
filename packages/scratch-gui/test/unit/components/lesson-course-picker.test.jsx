@@ -10,6 +10,7 @@ import LessonSettingsField from '../../../src/components/classroom-modal/lesson-
 import { assignableCourses } from '../../../src/lib/classroom-course-picker.js';
 import { defaultLessonDraft, setChallengeRequired } from '../../../src/lib/classroom-lesson-settings.js';
 import { COURSES, findCourse } from '../../../src/lib/lessons/courses.js';
+import en from '../../../src/locales/en.js';
 import ja from '../../../src/locales/ja.js';
 
 const renderField = (draft, onChange = jest.fn()) => {
@@ -37,6 +38,17 @@ describe('コースの一覧（#2794）', () => {
         expect(robot).toHaveTextContent('技術');
         expect(robot).toHaveTextContent(/\d+ チャレンジ/);
         expect(getByTestId('classroom-lesson-course-kyou-kara-programmer')).not.toHaveTextContent('が要る');
+    });
+
+    test('英語の画面では、教科と機材の区切りに「・」を使わない（#5194）', () => {
+        const { getByTestId } = render(
+            <IntlProvider locale="en" messages={en}>
+                <LessonSettingsField draft={null} saved={null} onChange={jest.fn()} />
+            </IntlProvider>,
+        );
+        fireEvent.click(getByTestId('classroom-lesson-toggle'));
+        expect(getByTestId('classroom-lesson-course-list')).not.toHaveTextContent('・');
+        expect(getByTestId('classroom-lesson-course-jidou-sensor-motor')).toHaveTextContent(' · ');
     });
 
     test('対象とカテゴリのチップで絞る', () => {

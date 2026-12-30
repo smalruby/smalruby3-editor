@@ -286,6 +286,31 @@ class Scratch3MeshV2Blocks {
         return this.meshService.refreshGroupNodes();
     }
 
+    // Mesh boost (#5221). The screen tells what the VM cannot know, and shows the
+    // state. `MESH_V2_BOOST_CHANGED` of the runtime tells when the state changed.
+
+    /**
+     * @param {{inAssignment: boolean, fullScreen: boolean}} context - in an assignment / stage in full screen.
+     */
+    setBoostContext(context) {
+        if (this.meshService) this.meshService.setBoostContext(context);
+    }
+
+    /**
+     * @returns {{state: string, remainingMs: number}} state is 'idle', 'boosting' or 'resting'.
+     */
+    getBoostStatus() {
+        return this.meshService ? this.meshService.getBoostStatus() : { state: 'idle', remainingMs: 0 };
+    }
+
+    /**
+     * Boost again from the rest (the student pressed the picture).
+     * @returns {boolean} whether it started.
+     */
+    resumeBoost() {
+        return !!this.meshService && this.meshService.resumeBoost();
+    }
+
     /**
      * @returns {boolean} true while connected as the host of a group.
      */

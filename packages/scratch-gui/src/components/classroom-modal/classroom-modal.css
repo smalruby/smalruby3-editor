@@ -4496,11 +4496,6 @@ $seat-tile-min: 36px;
     color: $color-text;
 }
 
-/* 要約の項目は「・」で区切る（#1300 L2）。 */
-.class-card-meta > span + span::before {
-    content: '・';
-}
-
 .class-card-next {
     order: 2;
     flex: 0 0 100%;

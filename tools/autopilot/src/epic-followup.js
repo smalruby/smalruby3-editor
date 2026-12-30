@@ -97,6 +97,8 @@ function renderFollowUpEpicBody({ epic, title }) {
         '',
         '## 進め方',
         '',
+        '- いつ始めるかは人間が決める。それまで Backlog に置く。始めるときは、分け方を人間と 1 回で合意し'
+            + '（`/epic-design` の「後続の EPIC」）、進める子を Sprint Backlog に、この EPIC の Status を In Progress に動かす。',
         '- 子の PR は、この EPIC の topic ブランチに **AI がマージ**する（`.claude/rules/topic-branches.md`）。',
         '- 人間の確認は、topic → develop の前に **リリース確認で 1 回にまとめる**。',
         `- 子は #${epic} の topic のコードの上で直すものなので、**#${epic} が develop に入ってから**着手する`

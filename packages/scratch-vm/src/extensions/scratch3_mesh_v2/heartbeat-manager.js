@@ -46,6 +46,7 @@ const HeartbeatManagerMixin = {
     async renewHeartbeat() {
         if (!this.groupId || !this.client || !this.isHost) return;
 
+        const connectionSeq = this._connectionSeq;
         try {
             this.costTracking.mutationCount++;
             this.costTracking.heartbeatCount++;
@@ -58,6 +59,7 @@ const HeartbeatManagerMixin = {
                 },
             });
 
+            if (this._isAnswerOfLeftGroup(connectionSeq)) return;
             this.expiresAt = result.data.renewHeartbeat.expiresAt;
             debug(() => `Mesh V2: Heartbeat renewed. Expires at: ${this.expiresAt}`);
 
@@ -72,6 +74,7 @@ const HeartbeatManagerMixin = {
             return result.data.renewHeartbeat;
         } catch (error) {
             log.error(`Mesh V2: Heartbeat renewal failed: ${error}`);
+            if (this._isAnswerOfLeftGroup(connectionSeq)) return;
             const reason = this.shouldDisconnectOnError(error);
             if (reason) {
                 this.cleanupAndDisconnect(reason);
@@ -82,6 +85,7 @@ const HeartbeatManagerMixin = {
     async sendMemberHeartbeat() {
         if (!this.groupId || !this.client || this.isHost) return;
 
+        const connectionSeq = this._connectionSeq;
         try {
             this.costTracking.mutationCount++;
             this.costTracking.heartbeatCount++;
@@ -94,6 +98,7 @@ const HeartbeatManagerMixin = {
                 },
             });
 
+            if (this._isAnswerOfLeftGroup(connectionSeq)) return;
             debug(() => 'Mesh V2: Member heartbeat sent');
             if (result.data.sendMemberHeartbeat.expiresAt) {
                 this.expiresAt = result.data.sendMemberHeartbeat.expiresAt;
@@ -102,6 +107,7 @@ const HeartbeatManagerMixin = {
             return result.data.sendMemberHeartbeat;
         } catch (error) {
             log.error(`Mesh V2: Member heartbeat failed: ${error}`);
+            if (this._isAnswerOfLeftGroup(connectionSeq)) return;
             const reason = this.shouldDisconnectOnError(error);
             if (reason) {
                 this.cleanupAndDisconnect(reason);

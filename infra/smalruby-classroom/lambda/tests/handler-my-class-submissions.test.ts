@@ -147,6 +147,8 @@ describe('GET /classrooms/{id}/my-class-submissions', () => {
         taught: false, standardSource: null, hasLesson: false, submitWork: true, archived: false,
         submission: {
           submittedAt: '2026-10-03T00:00:00.000Z',
+          projectName: '作品',
+          projectNameWritten: null,
           thumbnailUrl: 'https://signed.example/c1/new/thumbnail.png',
           screenshotUrls: [
             'https://signed.example/c1/new/screenshot-0.png',
@@ -169,6 +171,8 @@ describe('GET /classrooms/{id}/my-class-submissions', () => {
         taught: false, standardSource: null, hasLesson: false, submitWork: true, archived: false,
         submission: {
           submittedAt: '2026-10-02T00:00:00.000Z',
+          projectName: '作品',
+          projectNameWritten: null,
           thumbnailUrl: 'https://signed.example/c3/s3/thumbnail.png',
           screenshotUrls: [
             'https://signed.example/c3/s3/screenshot-0.png',
@@ -238,6 +242,18 @@ describe('GET /classrooms/{id}/my-class-submissions', () => {
     expect(text).not.toContain('projectUrl');
     expect(text).not.toContain('たろう');
     expect(text).not.toContain('memberId');
+  });
+
+  test('作品の名前と「自分で書いた」印を返す。印の無い古い提出は null（#5720）', async () => {
+    tables.ClassroomSubmissions.push(
+      submission('c1', 's1', 5, { projectName: 'おばあちゃんの買い物メモ', projectNameWritten: true }),
+      submission('c2', 's2', 5, { projectName: '課題 c2', projectNameWritten: false }),
+      submission('c3', 's3', 5, { projectName: undefined }),
+    );
+    const byId = Object.fromEntries((await list()).body.assignments.map((a: Row) => [a.classroomId, a.submission]));
+    expect(byId.c1).toMatchObject({ projectName: 'おばあちゃんの買い物メモ', projectNameWritten: true });
+    expect(byId.c2).toMatchObject({ projectName: '課題 c2', projectNameWritten: false });
+    expect(byId.c3).toMatchObject({ projectName: null, projectNameWritten: null });
   });
 
   test('アップロードが済んでいない提出は無いものとして扱う', async () => {

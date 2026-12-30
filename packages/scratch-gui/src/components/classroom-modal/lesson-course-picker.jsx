@@ -19,6 +19,7 @@ import {
 } from '../../lib/classroom-course-picker.js';
 import { COURSES, courseAudienceLabel, courseCategoryMessage } from '../../lib/lessons/courses.js';
 import { coursesForLocale } from '../../lib/lessons/library-filter.js';
+import { joinMeta } from '../../lib/text-separator.js';
 import styles from './classroom-modal.css';
 
 const messages = defineMessages({
@@ -128,12 +129,13 @@ const LessonCoursePicker = ({ disabled, label, noneLabel, savedId, selectedId, u
             : intl.formatMessage(messages.challenges, counts);
     };
     const metaText = (course) =>
-        [
-            courseAudienceLabel(course, intl),
-            ...courseEquipment(course).map((key) => intl.formatMessage(messages[key])),
-        ]
-            .filter(Boolean)
-            .join('・');
+        joinMeta(
+            intl,
+            [
+                courseAudienceLabel(course, intl),
+                ...courseEquipment(course).map((key) => intl.formatMessage(messages[key])),
+            ].filter(Boolean),
+        );
 
     return (
         <div className={styles.lessonCoursePicker} data-testid="classroom-lesson-course">
