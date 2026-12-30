@@ -2171,6 +2171,34 @@ describe('chat course: one thing to do on one hint page (#5661, #5662)', () => {
         ),
     );
 
+    // かたまりは左のはしが穴に近いときにつながる。つかんだ「と」を「答え」に重ねても入らないので、どこを重ねるかを書く。
+    // つかむ所（左の「と」）も残す（ほかを持つと、中のブロックだけが外れる）
+    test.each([
+        [
+            'ja',
+            '左の「と」の字をつかんで',
+            'かたまりの左のはしを、「メッセージを (答え) にする」の「答え」に重ねてはなそう。',
+        ],
+        [
+            'ja-Hira',
+            'ひだりの「と」の じを つかんで',
+            'かたまりの ひだりの はしを、「メッセージを (こたえ) にする」の「こたえ」に かさねて はなそう。',
+        ],
+        [
+            'en',
+            'Hold the first word "join"',
+            'Put its left edge on "answer" of "set message to (answer)" and let go.',
+        ],
+    ])(
+        '4-4 page 12 tells to hold the left "join" and to put the left edge on "answer" (%s)',
+        (locale, hold, edge) => {
+            const lines = LOCALES[locale][steps('chat-l4-group')[11].title.id].split('\n');
+            expect(lines).toHaveLength(3);
+            expect(lines[0]).toContain(hold);
+            expect(lines[1]).toBe(edge);
+        },
+    );
+
     // 「と」の入れ子は、ヒント（右の中に入れる）と答えのプログラム（左の中に入れる）で違うので、どちらで作っても合う書き方にする
     test.each([
         ['ja', '「：」の左に変数「なまえ」', '「なまえ」と「答え」のあいだに「：」'],
