@@ -653,8 +653,9 @@ LessonMode.propTypes = {
     onOpenChallenge: PropTypes.func.isRequired,
     // 計測と制御のコースを Studuino モードのまま始めようとしたときの確かめを開く（#3094）
     onOpenStuduinoLessonGuard: PropTypes.func.isRequired,
-    // いまのチャレンジの役を選びなおす（始めなおさない役の変更・#2062）
+    // メッシュにつながった・切れたことを知らせる（ヒントの要らないページを飛ばす）
     onSetMeshConnected: PropTypes.func.isRequired,
+    // いまのチャレンジの役を選びなおす（始めなおさない役の変更・#2062）
     onSetRole: PropTypes.func.isRequired,
     onRequestNewProject: PropTypes.func.isRequired,
     onShowHint: PropTypes.func.isRequired,

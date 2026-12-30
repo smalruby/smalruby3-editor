@@ -259,6 +259,8 @@ const LessonHintContainer = ({
             note={step ? roleStepNote(step, role ? { role, source: roleSource } : null) || step.note || null : null}
             onNext={onNextHint}
             onPrev={onPrevHint}
+            // ページを見分ける番号。つながった・切れたときに番号（index）だけが変わっても、同じページのままにする
+            page={hint.stepIndex}
             // 図を読むページ（「図を理解しよう」の 1 ページ目と、読んで作るチャレンジの全部のページ）
             reading={isReadDiagram(current.challenge) || Boolean(step && step.kind === UNDERSTAND_STEP_KIND)}
             ruby={step ? localizeCode(step.ruby, intl.locale) : null}
