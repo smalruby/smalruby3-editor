@@ -1,7 +1,8 @@
 // 答えを書く問題（docs/lessons/README.md の「答えを書く問題」）の画面の確かめ: 表・回数。
-//   node tools/playwright-verify/on-preview.mjs --pr <PR> tools/playwright-verify/verify-lesson-answer.mjs [basic|run|sizes|start|baseline]
+//   node tools/playwright-verify/on-preview.mjs --pr <PR> tools/playwright-verify/verify-lesson-answer.mjs [basic|run|sizes|start|languages|baseline]
 // 画面の画像は SHOTS（既定 tmp/lesson-answer）に出す。basic: 答える前・タブ・読むだけ・答え合わせ / run: ▶ と旗・コンソール・止める /
 // sizes: 表と回数の 9 問 × 3 つの大きさ / start: 作品があるときの始め方・おえたとき・もとの幅。
+// languages: 表示の言語を替えたとき・英語の表示で始めたとき。
 // baseline: くらべる元にする、ほかのコースとふだんの日本語タブの画面を撮るだけ。
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright';
@@ -306,6 +307,38 @@ const start = async () => {
     await page.waitForTimeout(1000);
     check('ほかのタブへ移れる', (await selectedTab()) === 'ルビー', await selectedTab());
 };
+
+// 途中で表示の言語を替えても、続きから解ける。英語の表示のまま始めてもよい（日本語タブは、日本語の表示のときだけのもの）
+const languages = async () => {
+    const choose = async (name) => {
+        const menu = page.locator(byId('settings-menu'));
+        await menu.locator('[class*="dropdown-label"]').click();
+        await menu.locator('[class*="submenu-label"]').first().click();
+        await menu.locator('[class*="language-menu-item"]', { hasText: name }).first().click();
+        await page.waitForTimeout(2500);
+    };
+    await open('trace-table-l1-table');
+    const source = await program();
+    await inputs().first().fill('30');
+    for (const [name, tab] of [['にほんご', 'にほんご'], ['English', 'Japanese']]) {
+        await choose(name);
+        await shot(`language-${tab}`);
+        check(`${name} に替えても、日本語タブのまま続く`,
+            (await selectedTab().catch(() => null)) === tab && (await program()) === source && (await inputs().first().inputValue()) === '30');
+    }
+    await page.click(id('reveal'));
+    await page.waitForTimeout(1000);
+    check('英語の表示でも、答え合わせと表示の出力が動く', (await consoleLines()).join() === '合計150円', await consoleLines());
+    await page.click(byId('lesson-task-bar-end'));
+    await page.waitForTimeout(2000);
+    check('英語の表示でおえると、同じプログラムがルビータブに残る',
+        (await selectedTab()) === 'Ruby' && (await program()).includes('goukei') && !(await program()).includes('繰り返す'), await program());
+    await page.goto(`${BASE}/?no_beforeunload=1&locale=en&lesson=${pathOf('trace-table-l1-count')}`, { waitUntil: 'domcontentloaded' });
+    await ready();
+    await page.waitForTimeout(1500);
+    check('英語の表示で始めても、日本語タブに問題のプログラムが出る', (await selectedTab()) === 'Japanese' && (await program()) === source, await program());
+    await shot('language-start-en');
+};
 const consoleLinesOf = (scope) => page.locator(`${scope} ${byId('smalruby-console-line')}`).allTextContents();
 
 // ほかのコース・ふだんの画面（あとで、この画像とくらべる）
@@ -329,7 +362,7 @@ const baseline = async () => {
     }
 };
 
-await { baseline, basic, run, sizes, start }[PART]();
+await { baseline, basic, languages, run, sizes, start }[PART]();
 await browser.close();
 console.log(failures === 0 ? 'すべて OK' : `NG ${failures} 件`);
 process.exit(failures === 0 ? 0 : 1);

@@ -385,6 +385,9 @@ const RubyTab = (props) => {
     // to the project; the program goes to the project when the lesson ends (keepLessonProgram).
     const lessonProgram = useLessonProgram();
     const lesson = dnclMode ? lessonProgram : null;
+    // The Japanese tab is offered in the Japanese locales, and in every locale during a lesson with answers to write:
+    // its program is in the Japanese tab, and the lesson goes on when the display language is changed
+    const japaneseOffered = isJapaneseLocale(locale) || lessonProgram !== null;
     const lessonRef = useRef(lesson);
     lessonRef.current = lesson;
     const [lessonFootHeight, setLessonFootHeight] = useState(0);
@@ -2247,6 +2250,7 @@ const RubyTab = (props) => {
             if (furiganaEnabled) {
                 setFuriganaEnabled(false);
             }
+            if (japaneseOffered) return;
             if (activeTabIndexRef.current === JAPANESE_TAB_INDEX) {
                 onActivateTab(RUBY_TAB_INDEX);
             } else if (dnclModeRef.current) {
@@ -2258,14 +2262,14 @@ const RubyTab = (props) => {
     // Leaving Japanese from outside the editor (the notice of the Code tab, the extension
     // button, a lesson that does not allow Japanese): the Japanese tab gives way to the
     // Ruby tab. On the other tabs the editor follows when a text tab is opened next.
-    // The Japanese tab is not offered in the other locales either.
+    // The Japanese tab is not offered in the other locales either (`japaneseOffered`).
     // The Studuino mode (#3084) gives way to the Code tab instead, as if the student chose it: the
     // Japanese is made into blocks. It is done once: Japanese that cannot be made into blocks brings the
     // Japanese tab back with its errors, and it stays there until the student fixes it. Japanese text that
     // makes no Ruby is not an outside switch either: it stays, as when the student chose the Code tab (#2546).
     useEffect(() => {
         if (!studuinoMode) studuinoLeftJapaneseRef.current = false;
-        const japaneseUnavailable = dnclModeLocked || !isJapaneseLocale(locale);
+        const japaneseUnavailable = dnclModeLocked || !japaneseOffered;
         if (!exitDnclModeExternallyRequested && !japaneseUnavailable) return;
         if (exitDnclModeExternallyRequested) {
             externalDnclExitCountRef.current += 1;
@@ -2282,7 +2286,7 @@ const RubyTab = (props) => {
             }
         }
         if (exitDnclModeExternallyRequested) onClearExitDnclModeRequest?.();
-    }, [exitDnclModeExternallyRequested, dnclModeLocked, studuinoMode, locale, activeTabIndex]);
+    }, [exitDnclModeExternallyRequested, dnclModeLocked, studuinoMode, japaneseOffered, activeTabIndex]);
 
     // The console is the stage of the Japanese mode (docs/dncl/design.md 5 章): it is shown while the
     // program is written in Japanese, in the Japanese tab and in the other tabs (a reload in the Code
