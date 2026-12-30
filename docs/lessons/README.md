@@ -2233,7 +2233,7 @@ partner: {
     文言を入れるだけで出るが、載せてよいかはこの方針に従う。
 
   - **きらきら Ruby 本の紹介ページ**: 本のカードは `https://smalruby.app/guide/kirakira-ruby/`（`KIRAKIRA_RUBY_PAGE_URL`）を開く。
-    書影・解説・著者・出版社のページへのボタン・いまの画面とちがうところ・章に合うレッスンを載せる。文の原本は
+    書影・解説・著者・出版社のページへのボタン・いまの画面とちがうところ・レッスンのつづきを学べる本の章（表は「レッスン → 本」の順）を載せる。文の原本は
     [`kirakira-ruby.ja.md`](kirakira-ruby.ja.md)、書誌と章の対応は `guide/src/kirakira-ruby.json`、作り方は
     [`../docs-site/README.md`](../docs-site/README.md) の「本の紹介ページ」。コースの「関連する教材」の章のリンクは、出版社のページのまま。
 

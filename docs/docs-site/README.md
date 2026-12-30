@@ -54,7 +54,7 @@
 
 `GUIDES` の項目に `book`（`guide/src/` の JSON）があるページは、頭に書影・札・著者・ボタンを並べる（`renderBook`）。レッスン表のお知らせの本のカードが開く。
 
-- **文**は Markdown。最初の `##` より前の文が、書影の横の解説になる。`<!-- book:lessons -->` の所に、章とレッスンの表が入る。
+- **文**は Markdown。最初の `##` より前の文が、書影の横の解説になる。`<!-- book:lessons -->` の所に、レッスンと章の表（「レッスン → 本」の順）が入る。
 - **書誌・書影・章とコースの対応**は JSON。対応の正は `courses.js` の「関連する教材」（`kirakira-ruby-ch*`）で、JSON とずれると
   `guide-pages.test.js` が落ちる。コースを足す・教材を変えるときは、JSON も直して作り直す。コースの名前は `assignments/src/pages/site.json` から取る。
 - **書影**（`guide/kirakira-ruby/cover.jpg`・幅 720px）は、撮影の情報（Exif など）を消した写真を使う（テストで確かめる）。
