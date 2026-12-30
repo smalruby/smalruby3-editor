@@ -103,7 +103,7 @@ export const canAutoAdvance = ({ lesson, hint, stepCount }) =>
         !hint.lastResort &&
         hint.step &&
         hint.step.advanceOn &&
-        hint.index < stepCount - 1,
+        hint.stepIndex < stepCount - 1,
     );
 
 /**

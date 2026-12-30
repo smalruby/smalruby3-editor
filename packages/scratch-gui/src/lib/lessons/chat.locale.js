@@ -8,20 +8,20 @@ const C = 'gui.lessons.challenge.';
 export const ja = {
     // ペア・グループでやるチャレンジの「メッシュにつなごう」（どのチャレンジでも同じ文・courses.js の connectStep）
     'gui.lessons.chat.connect.pair':
-        'メッシュにつなごう（もうつながっていれば次へ）。ペアなら、「メッシュ」の横のボタンで 1 人が「メッシュのホストになる」、もう 1 人が「メッシュに参加する」。ひとりなら練習相手のパネルを使おう。',
+        'メッシュにつなごう。\nひとり: そのまま次へ。右上の練習相手のパネルを使うよ。\nペア: 「メッシュ」の横のボタンで、1 人が「メッシュのホストになる」、もう 1 人が「メッシュに参加する」。',
     'gui.lessons.chat.connect.pair.inClass':
-        'メッシュにつなごう（もうつながっていれば次へ）。ペアなら、2 人とも「メッシュ」の横のボタンで「出席番号でつながる」を選び、相手の出席番号で「つなぐ」。ひとりなら練習相手のパネルを使おう。',
+        'メッシュにつなごう。\nひとり: そのまま次へ。右上の練習相手のパネルを使うよ。\nペア: 2 人とも「メッシュ」の横のボタンで「出席番号でつながる」を選び、相手の出席番号で「つなぐ」。',
     'gui.lessons.chat.connect.group':
-        'メッシュにつなごう（もうつながっていれば次へ）。グループなら、「メッシュ」の横のボタンで 1 人が「メッシュのホストになる」、ほかの人は「メッシュに参加する」。ひとりなら練習相手のパネルを使おう。',
+        'メッシュにつなごう。\nひとり: そのまま次へ。右上の練習相手のパネルを使うよ。\nグループ: 「メッシュ」の横のボタンで、1 人が「メッシュのホストになる」、ほかの人は「メッシュに参加する」。',
     'gui.lessons.chat.connect.group.inClass':
-        'メッシュにつなごう（もうつながっていれば次へ）。グループなら、全員が「メッシュ」の横のボタンで「出席番号でつながる」を選び、グループの人の出席番号を全部選んで「つなぐ」。ひとりなら練習相手のパネルを使おう。',
+        'メッシュにつなごう。\nひとり: そのまま次へ。右上の練習相手のパネルを使うよ。\nグループ: 全員が「メッシュ」の横のボタンで「出席番号でつながる」を選び、全員の出席番号を選んで「つなぐ」。',
     // 役のあるチャレンジの「役を決めよう」のページ（どのチャレンジでも同じ文・courses.js の roleStep）。吹き出しは課題バーの
     // 役のボタンを指す。シマネコの役でも名前を入れかえない（ボタンの名前・ひとりのときの既定の役なので）
     'gui.lessons.chat.role':
-        '2 人で役を決めて、課題バーの「シマラビの役」「シマネコの役」のボタンで自分の役を選ぼう。ひとりなら、もう「シマラビの役」が選ばれているので、そのまま次へ。',
+        '自分の役を決めよう。\nひとり: もう「シマラビの役」なので、そのまま次へ。\nペア: 課題バーの「シマラビの役」「シマネコの役」のボタンで選ぶ。',
     'gui.lessons.chat.role.asShimacat':
-        '2 人で役を決めて、課題バーの「シマラビの役」「シマネコの役」のボタンで自分の役を選ぼう。ひとりなら、もう「シマラビの役」が選ばれているので、そのまま次へ。',
-    // 「役を決めよう」のページで、このチャレンジで役を選んだあとに出す一言（lib/lessons/hint-text.js の roleStepNote）
+        '自分の役を決めよう。\nひとり: もう「シマラビの役」なので、そのまま次へ。\nペア: 課題バーの「シマラビの役」「シマネコの役」のボタンで選ぶ。',
+    // 「役を決めよう」のページで、このチャレンジで役を選んだあとに出す一言（lib/lessons/lesson-role.js の roleStepNote）
     'gui.lessons.chat.role.chosenShimaraby': '「シマラビの役」を選んだよ。次へ進もう。',
     'gui.lessons.chat.role.chosenShimacat': '「シマネコの役」を選んだよ。次へ進もう。',
     'gui.lessons.course.chat-wo-tsukurou.name': 'チャットをつくろう',
@@ -550,20 +550,20 @@ export const ja = {
 export const jaHira = {
     // ペア・グループでやるチャレンジの「メッシュにつなごう」（どのチャレンジでも同じ文・courses.js の connectStep）
     'gui.lessons.chat.connect.pair':
-        'メッシュに つなごう（もう つながっていれば つぎへ）。ペアなら、「メッシュ」の よこの ボタンで 1 にんが「メッシュのホストになる」、もう 1 にんが「メッシュにさんかする」。ひとりなら れんしゅうあいての パネルを つかおう。',
+        'メッシュに つなごう。\nひとり: そのまま つぎへ。みぎうえの れんしゅうあいての パネルを つかうよ。\nペア: 「メッシュ」の よこの ボタンで、1 にんが「メッシュのホストになる」、もう 1 にんが「メッシュにさんかする」。',
     'gui.lessons.chat.connect.pair.inClass':
-        'メッシュに つなごう（もう つながっていれば つぎへ）。ペアなら、2 にんとも「メッシュ」の よこの ボタンで「しゅっせきばんごうで つながる」を えらび、あいての しゅっせきばんごうで「つなぐ」。ひとりなら れんしゅうあいての パネルを つかおう。',
+        'メッシュに つなごう。\nひとり: そのまま つぎへ。みぎうえの れんしゅうあいての パネルを つかうよ。\nペア: 2 にんとも「メッシュ」の よこの ボタンで「しゅっせきばんごうで つながる」を えらび、あいての しゅっせきばんごうで「つなぐ」。',
     'gui.lessons.chat.connect.group':
-        'メッシュに つなごう（もう つながっていれば つぎへ）。グループなら、「メッシュ」の よこの ボタンで 1 にんが「メッシュのホストになる」、ほかの ひとは「メッシュにさんかする」。ひとりなら れんしゅうあいての パネルを つかおう。',
+        'メッシュに つなごう。\nひとり: そのまま つぎへ。みぎうえの れんしゅうあいての パネルを つかうよ。\nグループ: 「メッシュ」の よこの ボタンで、1 にんが「メッシュのホストになる」、ほかの ひとは「メッシュにさんかする」。',
     'gui.lessons.chat.connect.group.inClass':
-        'メッシュに つなごう（もう つながっていれば つぎへ）。グループなら、ぜんいんが「メッシュ」の よこの ボタンで「しゅっせきばんごうで つながる」を えらび、グループの ひとの しゅっせきばんごうを ぜんぶ えらんで「つなぐ」。ひとりなら れんしゅうあいての パネルを つかおう。',
+        'メッシュに つなごう。\nひとり: そのまま つぎへ。みぎうえの れんしゅうあいての パネルを つかうよ。\nグループ: ぜんいんが「メッシュ」の よこの ボタンで「しゅっせきばんごうで つながる」を えらび、ぜんいんの しゅっせきばんごうを えらんで「つなぐ」。',
     // 役のあるチャレンジの「役を決めよう」のページ（どのチャレンジでも同じ文・courses.js の roleStep）。吹き出しは課題バーの
     // 役のボタンを指す。シマネコの役でも名前を入れかえない（ボタンの名前・ひとりのときの既定の役なので）
     'gui.lessons.chat.role':
-        '2 にんで やくを きめて、かだいバーの「シマラビの やく」「シマネコの やく」の ボタンで じぶんの やくを えらぼう。ひとりなら、もう「シマラビの やく」が えらばれているので、そのまま つぎへ。',
+        'じぶんの やくを きめよう。\nひとり: もう「シマラビの やく」なので、そのまま つぎへ。\nペア: かだいバーの「シマラビの やく」「シマネコの やく」の ボタンで えらぶ。',
     'gui.lessons.chat.role.asShimacat':
-        '2 にんで やくを きめて、かだいバーの「シマラビの やく」「シマネコの やく」の ボタンで じぶんの やくを えらぼう。ひとりなら、もう「シマラビの やく」が えらばれているので、そのまま つぎへ。',
-    // 「役を決めよう」のページで、このチャレンジで役を選んだあとに出す一言（lib/lessons/hint-text.js の roleStepNote）
+        'じぶんの やくを きめよう。\nひとり: もう「シマラビの やく」なので、そのまま つぎへ。\nペア: かだいバーの「シマラビの やく」「シマネコの やく」の ボタンで えらぶ。',
+    // 「役を決めよう」のページで、このチャレンジで役を選んだあとに出す一言（lib/lessons/lesson-role.js の roleStepNote）
     'gui.lessons.chat.role.chosenShimaraby': '「シマラビの やく」を えらんだよ。つぎへ すすもう。',
     'gui.lessons.chat.role.chosenShimacat': '「シマネコの やく」を えらんだよ。つぎへ すすもう。',
     'gui.lessons.course.chat-wo-tsukurou.name': 'チャットをつくろう',
@@ -1104,20 +1104,20 @@ export const jaHira = {
 export const en = {
     // ペア・グループでやるチャレンジの「メッシュにつなごう」（どのチャレンジでも同じ文・courses.js の connectStep）
     'gui.lessons.chat.connect.pair':
-        'Connect to the mesh (if already connected, go on). In a pair, with the button next to "Mesh", one of you chooses "Become Mesh Host" and the other "Join Mesh". On your own, use the practice partner panel.',
+        'Connect to the mesh.\nOn your own: just go on. Use the practice partner panel at the top right.\nIn a pair: with the button next to "Mesh", one of you chooses "Become Mesh Host" and the other "Join Mesh".',
     'gui.lessons.chat.connect.pair.inClass':
-        'Connect to the mesh (if already connected, go on). In a pair, both of you choose "Connect by seat number" with the button next to "Mesh" and "Connect" with your partner\'s seat number. On your own, use the practice partner panel.',
+        'Connect to the mesh.\nOn your own: just go on. Use the practice partner panel at the top right.\nIn a pair: both choose "Connect by seat number" with the button next to "Mesh", then "Connect" with your partner\'s seat number.',
     'gui.lessons.chat.connect.group':
-        'Connect to the mesh (if already connected, go on). In a group, with the button next to "Mesh", one of you chooses "Become Mesh Host" and the others "Join Mesh". On your own, use the practice partner panel.',
+        'Connect to the mesh.\nOn your own: just go on. Use the practice partner panel at the top right.\nIn a group: with the button next to "Mesh", one of you chooses "Become Mesh Host" and the others "Join Mesh".',
     'gui.lessons.chat.connect.group.inClass':
-        'Connect to the mesh (if already connected, go on). In a group, everyone chooses "Connect by seat number" with the button next to "Mesh", picks the seat numbers of the whole group and presses "Connect". On your own, use the practice partner panel.',
+        'Connect to the mesh.\nOn your own: just go on. Use the practice partner panel at the top right.\nIn a group: everyone chooses "Connect by seat number" with the button next to "Mesh", picks all the seat numbers of the group and presses "Connect".',
     // 役のあるチャレンジの「役を決めよう」のページ（どのチャレンジでも同じ文・courses.js の roleStep）。吹き出しは課題バーの
     // 役のボタンを指す。シマネコの役でも名前を入れかえない（ボタンの名前・ひとりのときの既定の役なので）
     'gui.lessons.chat.role':
-        'Decide your roles with your partner and pick yours with the "Shimaraby" / "Shimacat" buttons in the task bar. On your own, "Shimaraby" is already selected, so just go on.',
+        'Choose your role.\nOn your own: you are already "Shimaraby", so just go on.\nIn a pair: pick yours with the "Shimaraby" / "Shimacat" buttons in the task bar.',
     'gui.lessons.chat.role.asShimacat':
-        'Decide your roles with your partner and pick yours with the "Shimaraby" / "Shimacat" buttons in the task bar. On your own, "Shimaraby" is already selected, so just go on.',
-    // 「役を決めよう」のページで、このチャレンジで役を選んだあとに出す一言（lib/lessons/hint-text.js の roleStepNote）
+        'Choose your role.\nOn your own: you are already "Shimaraby", so just go on.\nIn a pair: pick yours with the "Shimaraby" / "Shimacat" buttons in the task bar.',
+    // 「役を決めよう」のページで、このチャレンジで役を選んだあとに出す一言（lib/lessons/lesson-role.js の roleStepNote）
     'gui.lessons.chat.role.chosenShimaraby': 'You picked "Shimaraby". Go on.',
     'gui.lessons.chat.role.chosenShimacat': 'You picked "Shimacat". Go on.',
     'gui.lessons.course.chat-wo-tsukurou.name': "Let's Make a Chat",

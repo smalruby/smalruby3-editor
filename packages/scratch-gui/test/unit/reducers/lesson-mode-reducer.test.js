@@ -39,6 +39,7 @@ import reducer, {
     setLibraryAssignmentOnly,
     getCurrentRole,
     setLessonRole,
+    setMeshConnected,
     solvePartQuiz,
     missPartQuiz,
     answerReadiness,
@@ -456,6 +457,7 @@ describe('lesson-mode reducer: hints', () => {
             visible: true,
             minimized: false,
             index: 0,
+            stepIndex: 0,
             count: 3,
             step: STEPS[0],
             spotlight: false,
@@ -1118,5 +1120,119 @@ describe('the readiness check of the chat course (#2299)', () => {
         const answers = stored().courses['chat-wo-tsukurou'].answers;
         expect(answers['blocks-l0-where']).toEqual({ correct: false, answeredAt: '2026-11-21T11:00:00.000Z' });
         expect(answers['blocks-l1-ask-answer']).toEqual({ correct: false, answeredAt: AT });
+    });
+});
+
+describe('the pages to connect and to choose a role are shown only when they are needed (#5560)', () => {
+    const CONNECT = 'gui.lessons.chat.connect.pair';
+    const ROLE = 'gui.lessons.chat.role';
+    const VARIABLE = 'chat-l3-mesh-variable'; // 図 → つなごう → 役 → 作る…
+    const run = (state, ...actions) => actions.reduce(reducer, state);
+    const open = (id, connected = false) =>
+        run(lessonModeInitialState, setMeshConnected(connected), openChallenge(id));
+    const hintOf = (state) => getCurrentHint(wrap(state));
+    const titleOf = (state) => hintOf(state).step.title.id;
+    const position = (state) => `${hintOf(state).index + 1}/${hintOf(state).count}`;
+    // 1 ページ目から最後まで進めたときの、ページの文言の id
+    const walk = (state) => {
+        const titles = [];
+        for (let s = state; ; s = reducer(s, nextHint())) {
+            const hint = hintOf(s);
+            expect(hint.index).toBe(titles.length);
+            titles.push(hint.step ? hint.step.title.id : 'last');
+            if (hint.index === hint.count - 1) return titles;
+        }
+    };
+
+    beforeEach(() => window.localStorage.clear());
+
+    test('on your own: the page to connect is there, the page to choose a role is not', () => {
+        const titles = walk(open(VARIABLE));
+        expect(titles[1]).toBe(CONNECT);
+        expect(titles).not.toContain(ROLE);
+    });
+
+    test('connected (in a pair, or by seat number in a class): the other way round, with the same number', () => {
+        const titles = walk(open(VARIABLE, true));
+        expect(titles[1]).toBe(ROLE);
+        expect(titles).not.toContain(CONNECT);
+        expect(titles).toHaveLength(walk(open(VARIABLE)).length);
+    });
+
+    test('connecting while reading "connect" keeps the page; the role comes next, and back passes over "connect"', () => {
+        let state = run(open(VARIABLE), nextHint());
+        expect(titleOf(state)).toBe(CONNECT);
+        state = reducer(state, setMeshConnected(true));
+        expect(titleOf(state)).toBe(CONNECT);
+        expect(hintOf(state).visible).toBe(true);
+        state = reducer(state, nextHint());
+        expect(titleOf(state)).toBe(ROLE);
+        expect(position(state)).toMatch(/^2\//);
+        state = reducer(state, prevHint());
+        expect(hintOf(state).stepIndex).toBe(0);
+    });
+
+    test('losing the connection while reading "role" keeps the page; back goes to "connect"', () => {
+        let state = run(open(VARIABLE, true), nextHint(), setMeshConnected(false));
+        expect(titleOf(state)).toBe(ROLE);
+        state = reducer(state, prevHint());
+        expect(titleOf(state)).toBe(CONNECT);
+        state = reducer(state, nextHint());
+        expect(titleOf(state)).not.toBe(ROLE);
+    });
+
+    test('on a later page, connecting changes neither the page nor its number', () => {
+        const before = run(open(VARIABLE), nextHint(), nextHint(), nextHint());
+        const after = reducer(before, setMeshConnected(true));
+        expect(titleOf(after)).toBe(titleOf(before));
+        expect(position(after)).toBe(position(before));
+    });
+
+    test('hintIndex (the page sent to GA) is the same number for the same page, connected or not', () => {
+        const pageOf = (connected, title) => {
+            let state = open(VARIABLE, connected);
+            while (titleOf(state) !== title) state = reducer(state, nextHint());
+            return state.hintIndex;
+        };
+        const made = `gui.lessons.challenge.${VARIABLE}.step4`;
+        expect(pageOf(false, made)).toBe(3);
+        expect(pageOf(true, made)).toBe(3);
+        expect(pageOf(true, ROLE)).toBe(2);
+    });
+
+    test('a small hint comes back at the same page after connecting', () => {
+        const state = run(open(VARIABLE), nextHint(), hideHint(), setMeshConnected(true), showHint());
+        expect(titleOf(state)).toBe(CONNECT);
+    });
+
+    test('choosing a role starts again at the page of the role', () => {
+        let state = run(open(VARIABLE, true), nextHint());
+        state = run(state, startChallenge(VARIABLE, { role: ROLES.SHIMACAT }), openChallenge(VARIABLE));
+        expect(getCurrentRole(wrap(state)).role).toBe(ROLES.SHIMACAT);
+        expect(titleOf(state)).toBe(ROLE);
+    });
+
+    test('closing the lesson does not forget the connection', () => {
+        const state = run(open(VARIABLE, true), closeLesson(), openChallenge('chat-l4-send-repeat'), nextHint());
+        expect(titleOf(state)).toBe(ROLE);
+    });
+
+    test('the same connection again is the same state', () => {
+        const state = open(VARIABLE, true);
+        expect(reducer(state, setMeshConnected(true))).toBe(state);
+    });
+
+    test.each([
+        'chat-l3-mesh-signal',
+        'chat-l4-send-once',
+        'chat-l4-group',
+        'ctrl-l4-send',
+        'ctrl-l4-receive-led',
+        'ctrl-l4-signal-motor',
+        'ctrl-l5-doorbell',
+    ])('%s leaves out its page to connect once connected', (id) => {
+        const isConnect = (title) => /connect\.(pair|group)$|mesh-signal\.step3$|send-once\.step4$/.test(title);
+        expect(walk(open(id)).filter(isConnect)).toHaveLength(1);
+        expect(walk(open(id, true)).filter(isConnect)).toEqual([]);
     });
 });

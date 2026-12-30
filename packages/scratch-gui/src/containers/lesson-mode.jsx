@@ -41,6 +41,7 @@ import { useIdleNudge } from '../lib/lessons/use-idle-nudge';
 import { computeBoundSeat } from '../lib/mesh-v2-classroom-binding.jsx';
 import { targetCodeToBlocks } from '../lib/ruby-to-blocks-converter';
 import { startChallengeGuard } from '../lib/studuino-lesson-guard';
+import { useMeshV2Presence } from '../lib/use-mesh-v2-presence';
 import { closeCards } from '../reducers/cards';
 import { selectStudentLesson } from '../reducers/classroom';
 import { requestExternalExitDnclMode, setDnclMode } from '../reducers/dncl-mode';
@@ -58,6 +59,7 @@ import {
     missPartQuiz,
     openChallenge,
     setLessonRole,
+    setMeshConnected,
     showCompleted,
     showHint,
     solvePartQuiz,
@@ -124,6 +126,7 @@ const LessonMode = ({
     onOpenChallenge,
     onOpenStuduinoLessonGuard,
     onRequestNewProject,
+    onSetMeshConnected,
     onSetRole,
     onShowCompleted,
     onShowHint,
@@ -390,6 +393,13 @@ const LessonMode = ({
         return () => vm.runtime.removeListener('PERIPHERAL_CONNECTED', onConnected);
     }, [roleChallengeOpen, vm]);
 
+    // つながっているときは「メッシュにつなごう」、つながっていないときは「役を決めよう」のヒントを飛ばす
+    // （lib/lessons/hint-pages.js）。つながっているかは reducer が見るので、変わるたびに知らせる
+    const { connected: meshConnected } = useMeshV2Presence(vm);
+    useEffect(() => {
+        onSetMeshConnected(meshConnected);
+    }, [meshConnected, onSetMeshConnected]);
+
     // 画面の部分の名前の札（#2133）。`showPartNames` のレッスンはチャレンジを開いたときから出しっぱなしにし、
     // ほかは課題バーの「ガイド」で数秒だけ出す（どこかを押す・Esc でも消える）。チャレンジが変わったら、
     // そのレッスンの決まりにもどす。出しっぱなしのレッスンで消したあと「ガイド」を押すと、また出しっぱなしにする
@@ -489,7 +499,7 @@ const LessonMode = ({
         hintAvailable: Boolean(hint && hint.count > 0),
         hintVisible: Boolean(hint && hint.visible),
         blocked: Boolean(toastVisible),
-        resetKey: hint ? `${currentId}|${hint.index}|${hint.minimized ? 'small' : ''}` : '',
+        resetKey: hint ? `${currentId}|${hint.stepIndex}|${hint.minimized ? 'small' : ''}` : '',
     });
 
     // タップで全文を開くときは、吹き出しと「できた！」に重ねない。クイズのある「できた！」は閉じずに
@@ -615,6 +625,7 @@ LessonMode.propTypes = {
         visible: PropTypes.bool.isRequired,
         minimized: PropTypes.bool,
         index: PropTypes.number.isRequired,
+        stepIndex: PropTypes.number,
         count: PropTypes.number.isRequired,
         step: PropTypes.object,
     }),
@@ -643,6 +654,7 @@ LessonMode.propTypes = {
     // 計測と制御のコースを Studuino モードのまま始めようとしたときの確かめを開く（#3094）
     onOpenStuduinoLessonGuard: PropTypes.func.isRequired,
     // いまのチャレンジの役を選びなおす（始めなおさない役の変更・#2062）
+    onSetMeshConnected: PropTypes.func.isRequired,
     onSetRole: PropTypes.func.isRequired,
     onRequestNewProject: PropTypes.func.isRequired,
     onShowHint: PropTypes.func.isRequired,
@@ -755,6 +767,7 @@ const mapDispatchToProps = (dispatch) => ({
             ),
         ),
     onOpenStuduinoLessonGuard: (guard) => dispatch(openStuduinoLessonGuard(guard)),
+    onSetMeshConnected: (connected) => dispatch(setMeshConnected(connected)),
     onSetRole: (role, options) => dispatch(setLessonRole(role, options)),
     onRequestNewProject: () => {
         // メニューの「新規」と同じ: Google Drive のファイルとの結び付きも切る。

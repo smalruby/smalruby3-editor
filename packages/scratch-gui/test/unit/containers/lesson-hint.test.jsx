@@ -53,6 +53,7 @@ const hintFor = (index, overrides = {}) => {
     return {
         visible: true,
         index,
+        stepIndex: index,
         count: challenge.steps.length + 1,
         step,
         spotlight: false,
