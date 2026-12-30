@@ -66,7 +66,7 @@ export const textWidth = (text, size = FONT_SIZE) =>
     Array.from(text).reduce((sum, ch) => sum + charWidth(ch, size), 0);
 
 /**
- * 文を幅に収まるように行に分ける（日本語はどこでも、英語はできるだけ空白で切る）。
+ * 文を幅に収まるように行に分ける（日本語はどこでも、英語はできるだけ空白で切る）。2 行目からは空白で始めない。
  * @param {string} text - 文。
  * @param {number} maxWidth - 1 行の幅の上限。
  * @param {number} [size] - 字の大きさ。
@@ -89,6 +89,8 @@ export const wrapText = (text, maxWidth, size = FONT_SIZE) => {
             }
             width = textWidth(line, size);
         }
+        // 空白のところで折り返したら、その空白は落とす（次の行を空白で始めると、真ん中寄せの行が右へずれる）
+        if (ch === ' ' && line === '' && lines.length > 0) return;
         line += ch;
         width += w;
     });
@@ -111,9 +113,7 @@ export const linesWithBreakSpaces = (text, lines) => {
         const at = text.indexOf(line, pos);
         if (at < 0) return line;
         pos = at + line.length;
-        // 空白のところで折り返したときは、次の行が空白で始まる（wrapText）ので足さない（空白が 2 つにならないように）
-        const next = lines[i + 1];
-        return i < lines.length - 1 && text[pos] === ' ' && !next.startsWith(' ') ? `${line} ` : line;
+        return i < lines.length - 1 && text[pos] === ' ' ? `${line} ` : line;
     });
 };
 

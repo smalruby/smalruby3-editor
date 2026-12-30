@@ -160,14 +160,23 @@ describe('linesWithBreakSpaces (#3620)', () => {
         expect(linesWithBreakSpaces(null, ['a', 'b'])).toEqual(['a', 'b']);
     });
 
-    test('adds no second space when the next line starts with the space (broken just at the space)', () => {
-        // 空白のところであふれると、wrapText は次の行を空白から始める
-        const text = Array.from({ length: 40 }, (_, k) => `${'a'.repeat(k + 1)} b`).find((one) =>
-            wrapText(one, 120)
-                .slice(1)
-                .some((line) => line.startsWith(' ')),
-        );
-        expect(text).toBeDefined();
-        expect(linesWithBreakSpaces(text, wrapText(text, 120)).join('')).toBe(text);
+    test('starts no line with a space, also when the text overflows just at the space (#5521)', () => {
+        const texts = Array.from({ length: 40 }, (_, k) => `${'a'.repeat(k + 1)} b`);
+        // あふれる字が空白になる文（空白の前までで幅を使い切る）が、この中にある
+        expect(texts.some((one) => wrapText(one, 120).length === 2 && wrapText(one, 120)[1] === 'b')).toBe(true);
+        texts.forEach((one) => {
+            const lines = wrapText(one, 120);
+            lines.forEach((line) => expect(line).not.toMatch(/^ /));
+            expect(linesWithBreakSpaces(one, lines).join('')).toBe(one);
+        });
+    });
+
+    test('starts no line of a Japanese text with a space (#5521)', () => {
+        const text = '「こんにちは」と 2 秒言う';
+        for (let width = 24; width <= 120; width += 6) {
+            const lines = wrapText(text, width);
+            lines.forEach((line) => expect(line).not.toMatch(/^ /));
+            expect(linesWithBreakSpaces(text, lines).join('')).toBe(text);
+        }
     });
 });
