@@ -62,6 +62,8 @@ const ClassroomTeacherModal = ({ visible = true }) => {
     // The editor's own locale. With ja-Hira this screen is shown in ja (ClassroomTeacherIntl, #3750),
     // but what students read (the lesson description) stays in hiragana.
     const editorLocale = useSelector((state) => state.locales && state.locales.locale);
+    // Every language: the default title of an old submission is in the student's language (#5722).
+    const messagesByLocale = useSelector((state) => state.locales && state.locales.messagesByLocale);
 
     // Auto-login with dev bypass token from URL (e.g. ?devlogin=<secret>)
     const urlParams = getUrlParams();
@@ -509,6 +511,7 @@ const ClassroomTeacherModal = ({ visible = true }) => {
         onDeleteMember: teacher.handleDeleteMember,
         onRefreshDetail: teacher.handleRefreshDetail,
         onSelectMember: teacher.handleSelectMember,
+        messagesByLocale,
         onOpenSubmission: teacher.handleOpenSubmission,
         onReturnSubmission: handleReturnSubmission,
         onSetHiddenFromPeers: teacher.handleSetHiddenFromPeers,

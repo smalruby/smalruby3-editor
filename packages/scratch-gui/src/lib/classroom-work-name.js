@@ -43,6 +43,24 @@ const workNameOf = ({ written, assignmentName, defaultName, messagesByLocale = {
 };
 
 /**
+ * 先生の一覧に出す、提出の名前。生徒が自分で書いたものだけを返す。
+ * @param {object} submission - 提出
+ * @param {?string} submission.projectName - 提出の名前
+ * @param {?boolean} submission.projectNameWritten - 「自分で書いた」印。無い古い提出は null
+ * @param {string} assignmentName - いまの課題名。印の無い古い提出は、これと違う名前なら書いたものとみなす
+ * @param {object} [messagesByLocale] - 言語ごとの訳（はじめの題名は、全部の言語で見くらべる）
+ * @returns {?string} 名前。書いていなければ null
+ */
+const submittedWorkName = ({ projectName, projectNameWritten }, assignmentName, messagesByLocale = {}) => {
+    const name = cut(projectName);
+    if (!name || projectNameWritten === false) return null;
+    if (projectNameWritten === true) return name;
+    const isWritten =
+        name !== cut(assignmentName) && isUserProjectTitle(name, DEFAULT_TITLE_MESSAGE, messagesByLocale);
+    return isWritten ? name : null;
+};
+
+/**
  * 参加したときに残す名前。提出の途中で席を失い、同じ課題の同じ席に戻ったときだけ残す
  * （共用のパソコンで、次の生徒に前の生徒の名前を出さない）。
  * @param {?{name: string, seat: ?{classroomId: string, seatNumber: number}}} studentWorkName - redux の値
@@ -54,4 +72,4 @@ const rejoinedWorkName = (studentWorkName, { classroomId, seatNumber }) => {
     return seat && seat.classroomId === classroomId && seat.seatNumber === seatNumber ? studentWorkName.name : null;
 };
 
-export { DEFAULT_TITLE_MESSAGE, MAX_WORK_NAME_LENGTH, rejoinedWorkName, workNameOf };
+export { DEFAULT_TITLE_MESSAGE, MAX_WORK_NAME_LENGTH, rejoinedWorkName, submittedWorkName, workNameOf };
