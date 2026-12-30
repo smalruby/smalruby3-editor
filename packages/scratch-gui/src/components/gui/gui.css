@@ -414,6 +414,13 @@ body .alerts-container {
     flex-shrink: 1;
     min-width: 0;
 }
+
+/* せまい画面では「不具合を報告」が右の列の旗に重なる（「?」のメニューからも開ける） */
+@media (max-width: 1200px) {
+    .editor-beside-answers .legal-links {
+        display: none;
+    }
+}
 /* === Smalruby: End of lesson mode === */
 
 /* === Smalruby: Start of classroom teacher work bar === */

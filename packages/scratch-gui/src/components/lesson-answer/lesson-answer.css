@@ -19,6 +19,7 @@
     background-color: $color-surface;
     color: $color-text;
     font: inherit;
+    line-height: normal;
     cursor: pointer;
 }
 

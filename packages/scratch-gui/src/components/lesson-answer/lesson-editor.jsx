@@ -12,7 +12,9 @@ import styles from './lesson-answer.css';
 
 const NO_BLANKS = [];
 // 空欄の中の、矢印と枠の幅（px）
-const SELECT_EXTRA = 30;
+const SELECT_EXTRA = 26;
+// 空欄の文字の大きさ（プログラムの文字に対して）。枠ごと 1 行の高さに収める
+const SELECT_FONT = 0.875;
 const isWide = (character) => character.charCodeAt(0) > 0xff;
 
 /**
@@ -43,7 +45,7 @@ export const findBlankPlaces = (program, blanks) => {
  */
 export const blankSize = (texts, { full, half }) => {
     const widthOf = (text) => [...text].reduce((sum, c) => sum + (isWide(c) ? full : half), 0);
-    const width = Math.ceil(Math.max(...texts.map(widthOf)) + SELECT_EXTRA);
+    const width = Math.ceil(Math.max(...texts.map(widthOf)) * SELECT_FONT + SELECT_EXTRA);
     return { gap: Math.max(0, Math.ceil((width + half / 2 - 3 * full) / half)), width };
 };
 
@@ -68,7 +70,7 @@ const BlankWidget = ({ column, editor, fontInfo, id, line, name, onChange, optio
     }, [column, editor, id, line, node]);
     Object.assign(node.style, {
         fontFamily: fontInfo.fontFamily,
-        fontSize: `${fontInfo.fontSize}px`,
+        fontSize: `${fontInfo.fontSize * SELECT_FONT}px`,
         height: `${fontInfo.lineHeight}px`,
         width: `${width}px`,
     });
@@ -136,7 +138,7 @@ const LessonEditor = ({ editor, lesson, monaco, onHeightChange, onOpen }) => {
             range: new monaco.Range(line, column, line, column + 3),
             options: {
                 inlineClassName: 'lesson-blank-text',
-                after: { content: '\u00a0'.repeat(gap + 1), inlineClassName: 'lesson-blank-text' },
+                after: { content: '\u00a0'.repeat(gap), inlineClassName: 'lesson-blank-text' },
             },
         }));
         const numbers = follow

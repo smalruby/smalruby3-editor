@@ -405,6 +405,7 @@
     background-color: $color-surface;
     color: $color-text;
     font: inherit;
+    font-size: $font-size-small;
     white-space: nowrap;
     cursor: pointer;
 }

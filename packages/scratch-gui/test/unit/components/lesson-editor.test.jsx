@@ -91,9 +91,9 @@ test('the places of the blanks, and room for the longest choice', () => {
         { column: 7, line: 2, name: 'イ', options: ['y'] },
         { column: 13, line: 2, name: 'ア', options: ['x'] },
     ]);
-    // 半角 10 文字 = 100px と、矢印と枠
+    // 半角 10 文字 = 100px を 0.875 倍したものと、矢印と枠
     const { gap, width } = blankSize(['0123456789', 'ア'], { full: 16, half: 10 });
-    expect(width).toBe(130);
+    expect(width).toBe(114);
     expect(3 * 16 + gap * 10).toBeGreaterThanOrEqual(width);
 });
 
