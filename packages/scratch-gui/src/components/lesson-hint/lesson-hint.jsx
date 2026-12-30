@@ -955,7 +955,8 @@ LessonHint.propTypes = {
     // 図を読むページか。パレットを隠さないためにステージを指して右に寄せているだけで、ステージを押すページではないので、
     // グループの置き場所（左下 = パレットの上）を使わない（#4975）
     reading: PropTypes.bool,
-    // ブロックの絵と並べる Ruby（チャレンジの `steps[].ruby`。Ruby のコース）
+    // ブロックの絵と並べる Ruby（チャレンジの `steps[].ruby`。Ruby のコース。「ことばを予想する AI」の「Ruby で読む」のページは、
+    // そのページの `blocks`）
     ruby: PropTypes.string,
     scratchBlocks: PropTypes.object,
     spotlight: PropTypes.bool,

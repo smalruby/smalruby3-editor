@@ -106,6 +106,7 @@ describe('LessonsLibrary', () => {
             'catch-game-wo-tsukurou',
             'koshien-ni-chousen',
             'chat-wo-tsukurou',
+            'kotoba-yosou-ai',
             'manpokei-wo-tsukurou',
             'jidou-sensor-motor',
         ]);

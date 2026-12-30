@@ -7,6 +7,8 @@ import { en as chatEn, ja as chatJa, jaHira as chatJaHira } from './chat.locale'
 import { en as controlEn, ja as controlJa, jaHira as controlJaHira } from './control.locale';
 import { en as koshienRubyEn, ja as koshienRubyJa, jaHira as koshienRubyJaHira } from './koshien-ruby.locale';
 import { en as koshienEn, ja as koshienJa, jaHira as koshienJaHira } from './koshien.locale';
+// The strings of the course "ことばを予想する AI をつくろう" are in lm.locale.js (spread after the chat strings).
+import { en as lmEn, ja as lmJa, jaHira as lmJaHira } from './lm.locale';
 import { en as microbitEn, ja as microbitJa, jaHira as microbitJaHira } from './microbit.locale';
 import { en as polygonEn, ja as polygonJa, jaHira as polygonJaHira } from './polygon.locale';
 import { en as regionEn, ja as regionJa, jaHira as regionJaHira } from './region.locale';
@@ -463,6 +465,7 @@ export const ja = {
     'gui.lessons.progressConfirm.back': '戻る',
     'gui.lessons.progressConfirm.clear': '消す',
     ...chatJa,
+    ...lmJa,
     ...controlJa,
     ...polygonJa,
     ...microbitJa,
@@ -946,6 +949,7 @@ export const jaHira = {
     'gui.lessons.progressConfirm.back': 'もどる',
     'gui.lessons.progressConfirm.clear': 'けす',
     ...chatJaHira,
+    ...lmJaHira,
     ...controlJaHira,
     ...polygonJaHira,
     ...microbitJaHira,
@@ -1419,6 +1423,7 @@ export const en = {
     'gui.lessons.progressConfirm.back': 'Back',
     'gui.lessons.progressConfirm.clear': 'Clear',
     ...chatEn,
+    ...lmEn,
     ...controlEn,
     ...polygonEn,
     ...microbitEn,

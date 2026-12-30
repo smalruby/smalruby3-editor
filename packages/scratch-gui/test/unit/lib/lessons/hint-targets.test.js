@@ -64,6 +64,14 @@ describe('hint targets: data', () => {
                 'catch-l1-bowl 1',
                 'ctrl-l5-doorbell 3',
                 'ctrl-l5-slow-car 2',
+                'lm-l2-learn 2',
+                'lm-l3-pick 1',
+                'lm-l4-span 2',
+                'lm-l4-two 1',
+                'lm-l5-measure 1',
+                'lm-l5-mine 1',
+                'lm-l5-mine 2',
+                'lm-l5-reply 1',
                 'mbit-l1-draw 2',
                 'polygon-l1-circle 2',
                 'polygon-l1-star 2',
@@ -99,6 +107,18 @@ describe('hint targets: data', () => {
             ({ step }) => step.target === HINT_TARGETS.SPRITE_LIST && step.blocks && !step.alsoTarget,
         );
         expect(withBlocks.map(({ where }) => where)).toEqual(['chat-l5-ng-word 5']);
+    });
+
+    test('a page that asks to press the robot points at the stage, not at the flag (#4896)', () => {
+        const pages = allSteps().filter(
+            ({ step, courseId }) =>
+                courseId === 'kotoba-yosou-ai' &&
+                [HINT_TARGETS.GREEN_FLAG, HINT_TARGETS.STAGE].includes(step.target) &&
+                /ロボットを(何回か)?押/.test(ja[step.title.id]),
+        );
+        expect(pages.length).toBeGreaterThanOrEqual(12);
+        const atTheFlag = pages.filter(({ step }) => step.target !== HINT_TARGETS.STAGE);
+        expect(atTheFlag.map(({ where }) => where)).toEqual([]);
     });
 
     test('a page that asks to move the mouse over the stage points at the stage, not at the flag (#4927)', () => {

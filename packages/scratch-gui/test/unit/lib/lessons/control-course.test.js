@@ -63,9 +63,9 @@ const satisfied = (c, facts, snapshot = { isExtensionLoaded: (id) => id === 'sma
     evaluateGoal(c.goal, facts, snapshot).satisfied;
 
 describe('control course "自動でセンサーとモーターでうごかそう" (#2158)', () => {
-    test('is the third blocks course', () => {
+    test('is the fourth blocks course (after the course of the AI that predicts words)', () => {
         const course = findCourse(COURSE_ID);
-        expect(COURSES[2]).toBe(course);
+        expect(COURSES[3]).toBe(course);
         expect(course.language).toBe(LANGUAGES.BLOCKS);
         expect(ja[course.name.id]).toBe('自動でセンサーとモーターでうごかそう');
         expect(course.lessons.map((l) => l.id)).toEqual(['ctrl-l1', 'ctrl-l2', 'ctrl-l3', 'ctrl-l4', 'ctrl-l5']);

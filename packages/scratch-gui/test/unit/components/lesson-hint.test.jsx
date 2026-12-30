@@ -490,7 +490,7 @@ describe('LessonHint', () => {
             window.innerHeight = innerHeight;
         });
 
-        // 844x390 で、スクリプトを読むヒントが出ている並び（headless chromium で測った値。ステージは閉じている）
+        // 844x390 の「ことばを予想する AI」3-2 の並び（headless chromium で測った値。ステージは閉じている）
         const place = (props) => {
             window.innerWidth = 844;
             window.innerHeight = 390;

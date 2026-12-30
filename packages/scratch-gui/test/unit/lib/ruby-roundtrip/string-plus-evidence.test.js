@@ -136,6 +136,68 @@ describe('Ruby to blocks: string + from the evidence of the code (issue #1659)',
         });
     });
 
+    // `x + s` with `s` holding a String where it is converted runs only when `x` is a String too (a number
+    // or a list raises a TypeError), so it is joined although the code also sets `x` to a value of
+    // unknown type (an item of a list, `x + s` itself). The AI of the lessons that predicts words
+    // makes a sentence from what was entered: `@文 = answer` then `@文 = @文 + @文字` (issue #3614).
+    describe('a name of unknown type + a name holding a string is joined (issue #3614)', () => {
+        // The `+` blocks of the code, without the `+ 1` of the index of `@l[0]` (`data_itemoflist`)
+        const plusOpcodes = () => {
+            const blocks = converter._context.blocks;
+            return Object.values(blocks)
+                .filter((b) => ['operator_add', 'operator_join'].includes(b.opcode))
+                .filter((b) => !(b.parent && blocks[b.parent] && blocks[b.parent].opcode === 'data_itemoflist'))
+                .map((b) => b.opcode);
+        };
+
+        test.each([
+            ['an item of a list', '@l = ["a"]\n@a = @l[0]\n@b = "x"\nsay(@a + @b)'],
+            [
+                'the sentence of the lessons made from what was entered',
+                dedent`
+                    @l = ["a"]
+                    @s = @l[0]
+                    ask("start?")
+                    @s = answer
+                    @c = ""
+                    @s = @s + @c
+                    say(@s)
+                `,
+            ],
+            [
+                'in a method that calls the method that picks the letter',
+                dedent`
+                    def pick
+                      @c = @l[0]
+                    end
+
+                    def make
+                      @s = answer
+                      @c = ""
+                      3.times do
+                        pick
+                        @s = @s + @c
+                      end
+                    end
+
+                    @l = ["a"]
+                    make
+                `,
+            ],
+        ])('%s', async (_name, code) => {
+            await expectRoundTrip(converter, target, code);
+            expect(plusOpcodes()).toEqual(['operator_join']);
+        });
+
+        test.each([
+            ['set to a number', '@a = 0\n@b = "x"\nsay(@a + @b)'],
+            ['the right side not known to be a string', '@l = ["a"]\n@a = @l[0]\n@b = @l[0]\nsay(@a + @b)'],
+        ])('%s: stays the number +', async (_name, code) => {
+            await expectRoundTrip(converter, target, code);
+            expect(plusOpcodes()).toEqual(['operator_add']);
+        });
+    });
+
     test('@a += @b, both set by gets, stays the number change as before', async () => {
         await expectRoundTrip(converter, target, '@a = gets\n@b = gets\n@a += @b');
         expect(opcodesOf()).toContain('data_changevariableby');

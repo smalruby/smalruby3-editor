@@ -90,7 +90,11 @@ const OperatorsMath = {
                 if (rh.length !== 1) return null;
                 rh = rh[0];
             }
-            if (!converter._isStringVariable(variable) && !converter._isJoinedWithStringLiteral(variable, rh)) {
+            if (
+                !converter._isStringVariable(variable) &&
+                !converter._isJoinedWithStringLiteral(variable, rh) &&
+                !converter._isJoinedWithStringVariable(variable, rh)
+            ) {
                 return null;
             }
 
@@ -203,6 +207,15 @@ const OperatorsMath = {
                     converter._discardBlock(receiver);
                     itemNum.parent = null;
                     return itemNum;
+                }
+
+                // One side known to be a String and the other not known to be a number: the string
+                // `+` (issue #4459). `answer + @s` and `@a + @n.to_s` were the number `+`.
+                if (operator === '+' && converter._isStringPlusByTypes(receiver, rh)) {
+                    const block = converter._createBlock('operator_join', 'value');
+                    converter._addTextInput(block, 'STRING1', receiver, 'apple');
+                    converter._addTextInput(block, 'STRING2', rh, 'banana');
+                    return block;
                 }
 
                 let opcode;
