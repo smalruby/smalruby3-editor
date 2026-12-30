@@ -29,6 +29,21 @@ node <script>.mjs
 rm -rf .profiles
 ```
 
+## CI のプレビューで流す（コンテナの中の既定）
+
+手元の dev server（webpack）は 1 つで 2〜3 GB を使うので、コンテナの中の確かめは CI のブランチのプレビューで行う。
+
+```bash
+node on-preview.mjs --pr <PR> verify-<機能>.mjs      # プレビューができるまで待ってから流す（最長 8 分。まだなら、もう一度流す）
+node on-preview.mjs --url https://preview.smalruby.app/<slug>/ verify-<機能>.mjs
+```
+
+- URL は `BASE` と `BASE_URL` で渡る。新しいスクリプトも、宛先をこのどちらかで受ける。
+- ブラウザは、コンテナで 1 つのものを使い回す（`tools/autopilot/src/shared-browser-hook.js` が `chromium.launch` を替える。スクリプトの書き方は
+  そのままでよい）。同時に使えるのはスクリプト 3 本（1 つの作業で 2 本）・画面 5 枚まで（1 本につき 3 枚まで）で、超えた分は順番を待つ。
+  プロキシもここで足す（chromium は `HTTPS_PROXY` を読まない）。
+- 手元で要るときは `tools/autopilot/bin/dev-server start`（コンテナで 1 つ・最長 15 分）。
+
 ## 目視確認（ホストの Chrome で見ながら動かす）
 
 devcontainer は画面を持たない（`DISPLAY` 未設定）ので、コンテナ内で `headless:false`

@@ -27,7 +27,7 @@ PR の前の見直し（下の「流れ」の 2）で、AI が関係する PR �
 | `release-check` | リリース確認の**人間の回**で、観点を NG にしたとき（AI の回を通ったあと。AI の回は上限で NG を残して終わることもあるので、AI が OK にしたとは限らない） | 確認ページの答え（`bin/release-page-answer.js`）とモニターの「確認の結果を書く」（`release-check-http.js` の `recordReleaseDrafts`） | `persona` |
 | `decision-page` | 決定待ちで、AI のおすすめと違う答え（別の案・コメント）をしたとき | 同上。セッションの決定ページ（autopilot スキルの E の 5）は `autopilot-learn --origin decision-page --ref "#<EPIC>/<Qid>" --draft` | `intent` |
 | `monitor-answer` | モニターの質問で、おすすめ（`recommended`）と違う選択肢・メモだけの答えを選んだとき | daemon の `POST /answer`（答えを書けたあと・`answerHttpContext` の `onAnswered`） | `intent` |
-| `judgment-check` | 迷った判断の確かめ（組み込みのタスク `judgment-check`）で、「AI の判断で合っている」以外を選んだとき。分野は質問の鍵（`<分野>/<種類>`）から取る | 同上（確かめの質問を置くとき、結果の `learnOrigin` で置き場に出どころを持たせる） | `review` |
+| `judgment-check` | もうためない（AI の迷った判断を人間に確かめるやりとりは 2026-12-29 にやめた・#4576）。前にためた学びの出どころとして残る | — | `review` |
 | `address-review` | address-review が人間の Request changes・行コメントを扱ったとき | worker の結果の `learningDrafts`（daemon が結果を反映したあと・`recordResultDrafts`） | `review` |
 | `manual` | 人の手でためたもの（出どころの無い古い学びも） | `autopilot-learn`・`POST /learnings` | 指定どおり |
 
@@ -198,7 +198,6 @@ Issue の文を worker に渡さず、daemon が決まったコード（`learn-t
 | 名前 | 予定（JST） | Issue の数 | すること |
 |---|---|---|---|
 | `credential-expiry` | 月曜 8:30 | 担当ごとに 1 つ | Bot の鍵と読むだけの PAT の期限の見張り（下） |
-| `judgment-check` | 平日 16:30 | 担当ごとに 1 つ | AI の迷った判断がたまったら人間に確かめる（`README.md` の「迷った判断の台帳」） |
 | `seo-monthly` | 毎月 1 日 9:00 | 全体で 1 つ | 「SEO の月次」の人間待ちの Issue を作る（下） |
 | `recheck` | 毎時 20 分 | 担当ごとに 1 つ | 確かめ直す日が来た Icebox / Backlog の Issue を確かめる（#4287）。Issue ごとに軽い worker（`autopilot-recheck`）を起こすが、Status・🙋・目印のコメントを書くのは daemon。詳しくは `README.md` の「外のものを待つ Issue の確かめ直し」 |
 
@@ -216,13 +215,12 @@ Issue の文を worker に渡さず、daemon が決まったコード（`learn-t
 |---|---|---|
 | 次の予定・回数・前回の結果 | `lastRunAt`・`lastOutcome`・`lastSummary`・`firstSeenAt` | タスクの Issue の、Bot の最後の目印と結果のコメント（`taskSchedule`・`latestTaskResult`） |
 | 期限を知らせた Issue と、知らせた段 | `credentialAlert` | 開いた Issue を担当の目印で探し（`pickCredentialAlertIssue`）、段は本文の 2 行目とコメントの 1 行目の `<!-- autopilot-credential-notice … -->` から読む（`credentialNotices`） |
-| 開いている確かめの Issue | `judgmentCheck` | Bot が作った開いた Issue を目印で探す（`pickJudgmentCheckIssue`）。聞いた判断は台帳の `asked` の印 |
 | その月の SEO の Issue・先月の Issue | `seoMonthly.issues` | その月の目印か題で、閉じたものも探す（`findSeoMonthlyIssue`） |
 | 確かめ直しを待つ一覧（表示だけ） | `recheckWaiting` | daemon のメモリ（再起動のあとは次の回まで空）。次の日・回数の正は各 Issue の目印 |
 
 探し方はどれも同じ（`learn-tasks.js` の `findCandidates`）: 開いた人間待ちの一覧（`listOpenIssuesByLabel`。作った直後も出る）と、
 題の search（`searchIssuesByTitle`。閉じたもの・🙋 を外したものも出るが、索引が少し遅れる）の両方を使い、Bot が作ったものだけを信じる。
-片方が落ちてももう片方で探す。両方とも落ちたときは、逃すと間が空くもの（期限・月次）は作り、`judgment-check` は聞かずに次の回に回す。
+片方が落ちてももう片方で探す。両方とも落ちたときは、逃すと間が空くもの（期限・月次）なので作る。
 
 #### 組みこみのタスクの Issue を作る（古い定義から移す）
 

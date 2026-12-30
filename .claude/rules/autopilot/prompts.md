@@ -102,6 +102,12 @@ review / verify などのプロンプトから **`/code-review` / `/security-rev
   base の取り込みは、始めたときの `MERGE_HEAD` の commit で確かめる（終わったときの `origin/<base>` で見ると、
   解いているあいだに base が進んだだけで結果を捨ててしまう）。
 
+## 確認ページの答えを読む job（release-answer）
+
+- `autopilot-release-answer` も Issue に属さない割り込み型の job（`AUTOPILOT_ISSUE=0`）。`phaseForItem` に足さない。答えをファイルに写すだけにし、
+  検証・コメント・ラベルは daemon が行う（`release-answer-job.js`）。
+- 作業フォルダは repo の `tmp/` の中にする。OS の一時フォルダでは、Claude が信用の確認を出して終わる。
+
 ## 現在地を作る job（current-status）
 
 - `autopilot-current-status` は **Issue に属さない割り込み型の job**（`AUTOPILOT_ISSUE=0`）。`PHASE_BY_COMMAND` に
@@ -237,5 +243,7 @@ daemon 側: 🧱 infra の Issue は、PR の merge で Project は Close に進
 - worker の UI 確認は **`tools/autopilot/bin/pw-check`（playwright パッケージの bundled
   chromium・headless）**。**Playwright MCP は使わない**（host Chrome 依存でコンテナ内では
   失敗する）。スクショは `tmp/` 配下に保存。
+- scratch-gui の画面は **CI のプレビュー**で確かめる（`preview-status --pr <PR> --wait 9`）。プロンプトに `npm start` を書かない。
+  手元の dev server は例外で、`bin/dev-server start` / `stop` だけで動かす（コンテナで 1 つ・最長 15 分・#5567）。
 - 音 / autoplay 依存の確認は headless では信用できない → daemon の DoD headful 引き継ぎ
   （`applyDodHandoffs`）で人間/ホスト Claude に渡す（`docs/autopilot/README.md`）。

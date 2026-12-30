@@ -206,8 +206,8 @@ One Tap に頼ると 1 回目のクリックが何も起こさない。Google �
 | `POST` | `/classrooms/{id}/kick-requests/{requestId}/approve` | 承認 = `handleDeleteMember` (= kick) + その依頼の削除。依頼のあとに席に着いた生徒がいれば退室させず、依頼だけを消す（待つ間に別の理由で席が空くことがあるため）。同じ番号で待っているほかの端末の依頼は残る |
 | `DELETE` | `/classrooms/{id}/kick-requests/{requestId}` | 却下 = リクエストのみ削除、メンバーは残る |
 | `GET` | `/kick-requests/pending` | 先生に見える課題（`GET /classrooms` と同じ範囲）をまたいだ未処理の退室依頼。`?since=<ISO>` でそれ以降に作られた依頼だけ。各要素は `requestId, classroomId, className, assignmentName, groupId, seatNumber, reason, occupantName, createdAt`、ほかに `activeAssignmentCount`。下の「退室依頼の先生への通知」参照 |
-| `GET` | `/classrooms/{id}/submissions` | 提出一覧 (ダウンロード URL 付き)。各提出に `screenshotLabels`（スプライト名の配列。無い古い提出は `null`）と `hiddenFromPeers`（既定 false・Issue #1239）を含む |
-| `PATCH` | `/classrooms/{id}/submissions/{subId}` | 提出の返却・コメント。任意の `hiddenFromPeers`（boolean・Issue #1239）で、その提出を他者参照で「他の生徒に見せない」に切り替える |
+| `GET` | `/classrooms/{id}/submissions` | 提出一覧 (ダウンロード URL 付き)。各提出に `screenshotLabels`（スプライト名の配列。無い古い提出は `null`）と `hiddenFromPeers`（既定 false・Issue #1239）、`resubmitRequested`（返却済みのときだけ true になりうる）、`previousTeacherComment`（出し直す前のコメント。無ければ `null`）を含む（[返却と出し直し](#返却と出し直し)） |
+| `PATCH` | `/classrooms/{id}/submissions/{subId}` | 提出の返却・コメント。任意の `hiddenFromPeers`（boolean・Issue #1239）で、その提出を他者参照で「他の生徒に見せない」に切り替える。任意の `resubmitRequested`（boolean）で「直して、もう一度出してもらう」の印を付ける（`status: 'returned'` と一緒か、もう返却済みの提出だけ。ほかは 400。`status: 'returned'` を印なしで送ると `false`）。生徒が出し直して提出が無くなっていたら、何も書かずに 409 `{reason: 'submissionReplaced'}`（[返却と出し直し](#返却と出し直し)） |
 | `PUT` | `/classrooms/{id}/assignment` | 課題コンテンツの設定・更新（ページ + スターター。画像/スターターの Presigned upload URL を返す。空 body で削除）。任意の `startFromPrevious`（boolean・Issue #1202）で「前回の提出物から始めさせる」を設定する（GUI はもう送らない。送らなければ保存済みの値を変えない。課題コンテンツを空にしても設定は残る）。任意の `peerView`（`none` / `always` / `afterSubmit`・Issue #1239）で他者参照を設定する（扱いは `startFromPrevious` と同じ）。レスポンスに `startFromPrevious` と `peerView` を含む。任意の `lesson`（下記「レッスンの設定」・EPIC #1592）でレッスンを紐付ける（送らなければ保存済みの値を変えない・`null` で外す・課題コンテンツを空にしても残る。不正な値は 400）。レスポンスに `lesson`（無ければ `null`）を含む。任意の `standardSource`（下記「作るもとにした標準課題」・Issue #3035）も `lesson` と同じ扱い（送らなければ保存済みの値を変えない・`null` で外す・課題コンテンツを空にしても残る・形の誤りは 400）。レスポンスに `standardSource`（無ければ `null`）を含む |
 | `PATCH` | `/classrooms/{id}/assignment/lesson-scoring` | レッスンの点（`lesson.scoring`）だけを更新する。本文は `{scoring}`（形と検証は下記「レッスンの設定」の `scoring` と同じ・`null` で既定の「点の設定なし」に戻す・`scoring` を送らない本文は 400）。書くのは `lesson.scoring` と課題の `updatedAt` だけで、ページ・画像・開始プロジェクト・`lesson` のほかの項目・課題の設定には触らない（`PUT /assignment` と違い、参照されなくなった画像・スターターの後片付けもしない。採点の画面が保存の直前に読んだ `pages` を送り返さずに済む）。認可は `PUT /assignment` と同じ（所有者か共同管理者・ほかは 401、無い・非 active は 404）。`lesson` の無い課題は 400（読んだあとで `lesson` が外されたときも条件付き更新で 400）。レスポンスは `{lesson}`（更新後の設定） |
 | `POST` | `/classroom-groups` | クラス（学級）の作成（name, year, 任意で studentCount / googleClassroomCourseId） |
@@ -258,7 +258,7 @@ One Tap に頼ると 1 回目のクリックが何も起こさない。Google �
 | `POST` | `/classrooms/lookup/kick-request` | 不要 | 「使用中の席」を空けてもらう依頼を先生に送信 (Issue #692) |
 | `DELETE` | `/classrooms/lookup/kick-request` | 不要 | 待っている生徒が自分の依頼を取り消す。body `{joinCode, requestId}`。`requestId` は依頼した端末だけが知る。もう無い依頼でも 204。残すと、先生が承認して使用中の端末を退室させてしまう |
 | `POST` | `/classrooms/join` | 不要 | 課題に参加 (→ sessionToken 取得)。`meshGroupLimit` / `genai` / `rubytee`（lookup と同じ）を含む。任意の `classSeatId`（UUID の形。クラスに属する課題でだけ使い、形がちがえば新しく作る。使用中の席は取れない）を受け付け、応答に `classSeatId`（クラスに属さない課題は `null`）を足す。応答の `startedBefore`（boolean）は、この参加の前からその席で取り組んでいたか: 参加で上書きした前の行（kick の tombstone）が同じ `classSeatId` を持っていた、またはその席に確定した提出（アップロード中・TTL が切れたものを除く）があれば `true`、初めての参加は `false`。提出を読めなくても参加は止めず `false`。GUI はこれをセッションの `startedBefore` に入れ、ストリームの札を「前回のつづき」にする（[クラスの課題を選ぶ](#クラスの課題を選ぶ設計epic-2704)） |
-| `POST` | `/classrooms/verify-session` | Session Token | セッション検証 + 提出状況取得。kick された生徒には 410 + `{reason: 'kicked', joinCode, className, seatNumber, cause}` を返す（`cause` は `teacher` / `seat-request`。`seat-request` は、別の端末で待つ生徒のために席を空けたとき）。課題が非 active（アーカイブ/期限切れ）なら 401。`meshGroupLimit` / `genai` / `rubytee`（lookup と同じ。参加後に先生が変えた値もここで届く）を含む。`todayAssignmentId`（クラスの「今日の課題」。もうアクティブでなければ `null`）を含む。`joinCode`（いまの課題の参加コード。無ければ `null`・Issue #3882）を含む。確認のたびにいまの値を返すので、先生が参加コードを作り直しても古くならない。課題を移ったあとのセッションでも、GUI が「出席番号がちがう」から番号選びに戻れるようにするため（参加コードは授業でクラス全員に配るもので、410 の応答もすでに返している） |
+| `POST` | `/classrooms/verify-session` | Session Token | セッション検証 + 提出状況取得。kick された生徒には 410 + `{reason: 'kicked', joinCode, className, seatNumber, cause}` を返す（`cause` は `teacher` / `seat-request`。`seat-request` は、別の端末で待つ生徒のために席を空けたとき）。課題が非 active（アーカイブ/期限切れ）なら 401。`meshGroupLimit` / `genai` / `rubytee`（lookup と同じ。参加後に先生が変えた値もここで届く）を含む。`todayAssignmentId`（クラスの「今日の課題」。もうアクティブでなければ `null`）を含む。`joinCode`（いまの課題の参加コード。無ければ `null`・Issue #3882）を含む。`submission`（無ければ `null`）は `{status, submittedAt, teacherComment, resubmitRequested, previousTeacherComment}`。確認のたびにいまの値を返すので、先生が参加コードを作り直しても古くならない。課題を移ったあとのセッションでも、GUI が「出席番号がちがう」から番号選びに戻れるようにするため（参加コードは授業でクラス全員に配るもので、410 の応答もすでに返している） |
 | `POST` | `/classrooms/{id}/submissions` | Session Token | 提出 (Presigned URL 取得)。課題が非 active・TTL 切れ（まだ消えていない）なら 404。任意の `screenshotLabels`（各ブロック画像のスプライト名の配列・`screenshotCount` 以下・各100文字以内・Issue #1239）を保存する。任意の `confirm: true` で「アップロードのあとで確定する」提出にする（下の「提出の流れ」。レスポンスに `status: 'uploading'` が付く）。`confirm` が無ければ、作った時点で「提出済み」になり前の提出を消す（古い GUI） |
 | `POST` | `/classrooms/{id}/submissions/{subId}/complete` | Session Token | 提出の確定（`confirm: true` で作った提出）。S3 に `project.sb3` があれば `submitted` にして `{submissionId, projectName, status, submittedAt}` を返し、同じ席の前の提出（記録とファイル）を消す。無ければ 409 で、記録は `uploading` のまま。確定済みの提出はそのまま 200。自分の席の提出でなければ・無ければ 404、パスの課題とセッションの課題が違えば 401、課題が非 active・TTL 切れ（まだ消えていない）なら 404 |
 | `DELETE` | `/classrooms/{id}/members/me` | Session Token | 自主退出 |
@@ -266,7 +266,7 @@ One Tap に頼ると 1 回目のクリックが何も起こさない。Google �
 | `GET` | `/classrooms/{id}/continuable-submissions` | Session Token | 続きに使える提出物（Issue #1201）。`{current, previous, startFromPrevious}` を返す（`startFromPrevious` は課題の設定・Issue #1202。GUI は読まない）。`current` = この課題での自分の席の提出物、`previous` = 同じクラスのこの課題より前に作られた課題（最大3回分遡る）での同じ席番号の提出物。各要素は `{classroomId, assignmentName, projectName, submittedAt, projectUrl}`（`projectUrl` は project.sb3 の Presigned GET URL）か `null`。TTL 切れの提出物・課題、project.sb3 の無い記録は返さない。パスの課題とセッションの課題が違えば 401、課題が非 active なら 404 |
 | `PUT` | `/classrooms/{id}/lesson-progress` | Session Token | レッスンの進み具合を送る（EPIC #1592）。その席・その課題の 1 件をまとめて送る: `{challenges?: {<challengeId>: {completedAt, before?}}, current?: {challengeId, openedAt, review?} \| null, readiness?: {checkedAt, missing: [<challengeId>]} \| null}`。サーバーはマージする — 課題の対象外のチャレンジは捨てる・保存済みの「できた」は消さず、時刻も `before` も変えない（あとから来た記録で上書きしない）・`current` は送ったときだけ変える（`null` で外す。対象外のチャレンジは無視。ただし `review: true`（課題の外のチャレンジをおさらいしている）なら対象外でも `review: true` を付けて保つ。対象のチャレンジには `review` を付けない。対象外のチャレンジの「できた」は `review` でも捨てる）・`readiness`（コースのじゅんびチェックの結果。`missing` はまだできていない基本のチャレンジの ID・20 件まで・重複不可）は送ったときだけ変える（`null` で外す。課題の対象かどうかは見ない）・未来の日時は今に丸める。どちらも任意で、送らない古い画面は今までどおり。変わらない送信は書き込まない（はじめてでも中身が空なら行を作らない。`{}` を送ると今の記録を返し、まだ無ければ空の記録 `{challenges: {}, current: null, readiness: null, updatedAt: null}` を返す）。席に別の生徒が座ったあと（kick・退出のあと別の人が参加）は、前の人の行に重ねずに作り直す。レスポンスはマージ後の 1 件（`GET` の `progress` の要素と同じ形）。ID の形の違い・日時でない値・101 件以上は 400。席ごとに 1 分 20 回まで（超えると 400）。レッスンの無い課題は 400、非 active・TTL 切れは 404、パスの課題とセッションの課題が違えば 401。同じ席の同時送信は `version` で楽観ロックし、読み直して最大 3 回試す（だめなら 409） |
 | `GET` | `/classrooms/{id}/class-assignments` | Session Token | 同じクラスのアクティブな課題の一覧 `{groupId, className, classYear, topics, todayAssignmentId, assignments: [{classroomId, name, topic, sortDate, lessonDateUndecided, status, taught, standardSource}], currentExpired}`。`classYear` はクラスの年度（例: `2026`。年度の無いクラスは `null`。参加の応答の `classYear` と同じ値で、一覧の見出しに使う）。`status` は `todo` / `inProgress` / `submitted` / `returned`（TTL が切れた提出は数えない）。`taught` は授業をしたか（下の「授業をしたか（`taught`）」）。`standardSource` は作るもとにした標準課題の `{id, version}`（無ければ `null`・Issue #3882。GUI が同じ授業日の課題を第何時の順に並べるのに使う）。並びはトピック順・授業日の古い順で、授業日が未定（`lessonDateUndecided: true`）の課題はトピックの中のいちばん下、未定どうしは `sortDate`（作った時刻）の順。参加コード・メンバー・提出の中身は返さない。`currentExpired` は、いまの課題（セッションの課題）の保存期限（TTL）が切れたか。切れていても 200 で期限内の課題を返し、生徒はそこから `switch` で移れる（切れた課題そのものは `assignments` に入らない）。これが効くのは DynamoDB が切れた行を消すまでのあいだ（席の行の TTL も課題の TTL を上限にするので一緒に消え、消えたあとはセッションが無効になって 401）。クラスに属さない課題は `{groupId: null, classYear: null, assignments: [], currentExpired}`、アーカイブした課題は 404（[クラスの課題を選ぶ](#クラスの課題を選ぶ設計epic-2704)） |
-| `GET` | `/classrooms/{id}/my-class-submissions` | Session Token | 自分の提出のふりかえり。同じクラスのアクティブな課題ごとに、**自分の席**（`class-assignments` の自分の状態と同じ読み方）の最新の確定した提出を `{groupId, className, topics, assignments: [{classroomId, name, topic, sortDate, lessonDateUndecided, status, description, submission}]}` で返す（課題の並びと `status` は `class-assignments` と同じ）。`description` は課題の説明で、生徒が課題の画面（`GET /classrooms/{id}/assignment`）で読む**最初の空でないページの文**（前後の空白を除く。ページの文が無い課題は `null`）。ふりかえりの 1 枚に説明の 1 行目を出すために使う。画像・スターターのキー・標準課題の元など、ほかの課題の項目は返さない。`submission` は提出が無ければ `null`、あれば `{submittedAt, thumbnailUrl, screenshotUrls, screenshotLabels, teacherComment}`（URL は Presigned GET・`screenshotLabels` は無ければ `null`・`teacherComment` は返却した提出のときだけで、ほかは `null`）。**`.sb3` の URL・ニックネーム・作品名・ほかの席の提出は返さない**。TTL が切れた提出は（消えるのを待っていても）無いものとして扱う。クラスに属さない課題は `{groupId: null, assignments: []}`、パスの課題とセッションの課題が違えば 401、課題が非 active なら 404 |
+| `GET` | `/classrooms/{id}/my-class-submissions` | Session Token | 自分の提出のふりかえり。同じクラスのアクティブな課題（と、アーカイブされたいまの課題）ごとに、**自分の席**（`class-assignments` の自分の状態と同じ読み方）の最新の確定した提出を `{groupId, className, topics, todayAssignmentId, currentExpired, assignments: [{classroomId, name, topic, sortDate, lessonDateUndecided, status, taught, standardSource, hasLesson, submitWork, archived, description, submission}]}` で返す（課題の並びと `status`・`taught`・`standardSource`・`todayAssignmentId`・`currentExpired` は `class-assignments` と同じ）。`hasLesson` はレッスンの課題か、`submitWork` は作品を出す課題か（レッスンの課題は作品も出す設定のときだけ `true`、ほかはいつも `true`）で、「提出のない回」を見分けるために使う。どちらも生徒が `GET /classrooms/{id}/assignment` で読めるもので、レッスンの設定の中身は返さない。`description` は課題の説明で、生徒が課題の画面（`GET /classrooms/{id}/assignment`）で読む**最初の空でないページの文**（前後の空白を除く。ページの文が無い課題は `null`）。ふりかえりの 1 枚に説明の 1 行目を出すために使う。画像・スターターのキーなど、ほかの課題の項目は返さない。`submission` は提出が無ければ `null`、あれば `{submittedAt, thumbnailUrl, screenshotUrls, screenshotLabels, teacherComment, resubmitRequested, previousTeacherComment}`（URL は Presigned GET・`screenshotLabels` は無ければ `null`・`teacherComment` は返却した提出のときだけで、ほかは `null`。`resubmitRequested` も返却した提出のときだけ `true` になりうる）。**`.sb3` の URL・ニックネーム・作品名・ほかの席の提出は返さない**。TTL が切れた提出は（消えるのを待っていても）無いものとして扱う。いまの課題の TTL が切れていても残りの回を返す（`currentExpired: true`）。いまの課題がアーカイブされていても、残りの回と、その課題の回（`archived: true`。もう提出できない）を返す（`class-assignments` は 404 のまま。ほかのアーカイブした課題は返さない）。クラスに属さない課題は `{groupId: null, assignments: []}`、パスの課題とセッションの課題が違えば 401、課題が無い・削除済みなら 404 |
 | `POST` | `/classrooms/{id}/switch` | Session Token | `{toClassroomId}`。同じクラスのアクティブな課題へ同じ席番号・ニックネームで移り、`join` と同じ形の応答（新しい `sessionToken`・`startedBefore`。同じ `classSeatId` の行を使い直したときも `true`）を返す。ほかの生徒が座っていれば 409 `{reason: 'seat-taken', seatNumber}`。別のクラス・非 active・TTL 切れ・無い課題は 404。移る前の課題は TTL が切れていても移れる（期限の切れた課題から先へ進むため）。移る前の行・提出は変えない（[クラスの課題を選ぶ](#クラスの課題を選ぶ設計epic-2704)） |
 | `POST` | `/classrooms/{id}/switch/kick-request` | Session Token | `{toClassroomId, reason?}`。移る先の同じ席番号を空けてもらう依頼（`lookup/kick-request` と同じ記録）。`{requestId, classroomId, seatNumber}`（[クラスの課題を選ぶ](#クラスの課題を選ぶ設計epic-2704)） |
 | `GET` | `/classrooms/{id}/switch/kick-request/{requestId}?toClassroomId=` | Session Token | 上の依頼の見張り `{seatFree, requestActive}`（[クラスの課題を選ぶ](#クラスの課題を選ぶ設計epic-2704)） |
@@ -448,7 +448,7 @@ erDiagram
 | 提出（`POST /classrooms/{id}/submissions`・`confirm` 無し） | +1。同じ席の前の提出が返却していないものなら ±0 | 前の提出の削除を `ReturnValues: ALL_OLD` で返させる（追加の読み込みなし） |
 | 提出（`confirm: true`）の作成 | ±0（確定するまで数えない。`uploading` の行は数えない） | なし |
 | 提出の確定（`POST .../submissions/{id}/complete`） | 上の `confirm` 無しの提出と同じ | 同上。`uploading` から `submitted` へ動かした要求だけが数を動かす（条件付き `UpdateItem`） |
-| 返却（`PATCH .../submissions/{id}` の `status: returned`） | 在席の席の、返却していないものを返却したときだけ -1。同じ提出の 2 回目の返却・コメントだけの更新は ±0 | 更新の `ReturnValues: UPDATED_OLD`（前の status）+ 席のメンバーの `GetItem` 1 回 |
+| 返却（`PATCH .../submissions/{id}` の `status: returned`） | 在席の席の、返却していないものを返却したときだけ -1。同じ提出の 2 回目の返却・コメントだけの更新は ±0 | 更新の `ReturnValues: UPDATED_OLD`（前の status）+ 席のメンバーの `GetItem` 1 回。出し直しで行が消えていれば何も書かない（409） |
 | 自分で退室（`DELETE .../members/me`）・先生が退室させる（`DELETE .../members/{id}`・退室依頼の承認） | その席に返却していない提出があれば -1。もう空いていた席なら ±0 | 削除・更新の `ReturnValues: ALL_OLD`（前に在席だったか）+ その席の提出の Query 1 回（GSI `classroomId-memberId-index`） |
 | 空いた席への参加（`POST /classrooms/join`） | その席に返却していない提出があれば +1。8 時間使われていない席の引き継ぎは ±0（ずっと在席として数えていたため） | その席の提出の Query 1 回 |
 | アーカイブ・復元（`PATCH status`） | ±0（数はそのまま残る） | なし |
@@ -704,6 +704,9 @@ erDiagram
         string submittedAt "ISO8601"
         string updatedAt "ISO8601"
         string teacherComment "最大500文字"
+        boolean resubmitRequested "直して、もう一度出してもらう印（任意。無い返却は false と同じ）"
+        string previousTeacherComment "出し直す前の返却のコメント（任意。返却のコメントではない）"
+        list replacedSubmissionIds "この提出が置きかえた提出の id（任意・新しいものから 20 個まで。応答には出さない）"
         number ttl "Unix timestamp"
     }
 ```
@@ -717,13 +720,45 @@ erDiagram
 
 1. `POST /classrooms/{id}/submissions` に `confirm: true` を付ける。サーバーは新しい記録を `status: 'uploading'` で書き、presigned URL を返す。**前の提出の記録とファイルはまだ消さない**。未返却の数も動かさない。同じ席に確定されずに残った `uploading` の記録があれば、ここでファイルごと消す（GSI の読み取りは少し遅れるので、消すのはまだ `uploading` の行だけ。条件付きの `DeleteItem`）。
 2. ブラウザが presigned URL で作品（`project.sb3`）・サムネイル・スクリーンショットを上げる。
-3. `POST /classrooms/{id}/submissions/{subId}/complete` で確定する。サーバーは S3 に `project.sb3` があることを `HeadObject` で確かめてから `submitted` にし、`submittedAt` を確定の時刻にする。そのあとで同じ席の前の提出（確定した提出と、この提出より前に作られた `uploading`）の記録とファイルを消し、未返却の数を動かす。先生が前の提出を「ほかの生徒に見せない」にしていれば、確定した提出に引き継ぐ（アップロードの途中で先生が変えた場合も）。`project.sb3` が無ければ 409 で、記録は `uploading` のまま（前の提出も残る）。
+3. `POST /classrooms/{id}/submissions/{subId}/complete` で確定する。サーバーは S3 に `project.sb3` があることを `HeadObject` で確かめてから `submitted` にし、`submittedAt` を確定の時刻にする。そのあとで同じ席の前の提出（確定した提出と、この提出より前に作られた `uploading`）の記録とファイルを消し、未返却の数を動かす。先生が前の提出を「ほかの生徒に見せない」にしていれば、確定した提出に引き継ぐ（アップロードの途中で先生が変えた場合も）。返却のコメントは「前のコメント」として引き継ぐ（下の「返却と出し直し」）。`project.sb3` が無ければ 409 で、記録は `uploading` のまま（前の提出も残る）。
 
 GUI（`packages/scratch-gui/src/containers/use-student-submit.js`）は、作品を保存して 10 MB の大きさを確かめてから 1 を呼ぶ（大きすぎる作品では記録を作らない）。作品・サムネイル・スクリーンショットを全部上げ終えてから 3 を呼び、確定が成功したときだけ「提出できました ✓」にして、メニューの「提出済み」の時刻を確定の時刻にする。アップロードか確定に失敗したらエラーを出し、「提出済み」の表示を変えない。
 
 `uploading` の記録は、先生の提出一覧・メンバー一覧・返却・ほかの生徒の一覧（peer）・続きから（continuable）・セッションの確認・前回コメント・未返却の数の対象にしない。確定するまでは、前の提出がそのまま見える。
 
-`confirm` を送らない古い GUI は、作った時点で `submitted` になり、同じ席の行（前の提出と、残っていた `uploading`）をすぐ消す。確定されないまま残った `uploading` の記録は、次の作成か確定で消えるほか、提出と同じ TTL と S3 の lifecycle で消える。
+`confirm` を送らない古い GUI は、作った時点で `submitted` になり、新しい行を書いたあとで、同じ席の行（前の提出と、残っていた `uploading`）をすぐ消す。確定されないまま残った `uploading` の記録は、次の作成か確定で消えるほか、提出と同じ TTL と S3 の lifecycle で消える。
+
+### 返却と出し直し
+
+提出は席に 1 つで、出し直すと前の行を消す。先生のコメントを失わないよう、次のようにする（実装: 判断は `lambda/submission-lib.ts`、書きこみは `handler.ts` の `replaceSubmissions` / `handleUpdateSubmission`）。
+
+**「もう一度」の印（`resubmitRequested`）**: 返却に付ける「直して、もう一度出してもらう」の印。印の無い返却（まとめて返却・前からある返却）は「見ました」と同じ `false`。出し直した新しい提出には付かない。
+
+**前のコメント（`previousTeacherComment`）**: 出し直しで消える提出のコメントを、新しい提出に残す。
+
+- 残すのは、いちばん新しい前の 1 つ。前の提出が「コメントなしで返却」「まだ返却していない」のときは、その行が持っていた `previousTeacherComment` を引き継ぐ。
+- **`teacherComment` には写さない**。写すと、返却していない提出が返却済みに見える。読む側も、返却のコメントとして扱わない。
+- 確定の API と、`confirm` を送らない古い GUI の提出の両方で同じ。
+
+**消す順番**: 新しい行に引き継ぐものを書く → 前の行を「引き継ぐものを決めたときの内容のままなら」の条件で消す。席の提出は遅れて見える GSI で読むので、送っている途中に先生が返却すると条件が外れる。そのときは前の行を読み直し、**新しい行を直してから**、もう一度消す。どこで失敗しても、コメントは 2 つの行のどちらかに残る。
+
+**返却と出し直しが重なったとき**: 返却の書きこみは「行があるときだけ」。出し直しで前の行が消えていたら、行を作り直さず 409 `submissionReplaced` を返す（未返却の数も動かさない）。先生が古い一覧を開いたまま返却したときも同じ理由にするため、新しい提出は置きかえた提出の id（`replacedSubmissionIds`）を覚えておく。id がどの提出にも無ければ、いままでどおり 400。409 の `error` の文は 400 と同じ `Submission not found` にする。公開中の画面は知っている文だけを訳すので、新しい文にすると英語のまま先生に見える。見分けるのは `reason`。
+
+**提出の行のコメントと状態を読み書きする所**
+
+| 場所（関数） | 読む / 書く | 何に使うか |
+|---|---|---|
+| `handleCreateSubmission`・`handleCompleteSubmission` → `replaceSubmissions` | 前の行の `status`・`teacherComment`・`previousTeacherComment`・`hiddenFromPeers`・`replacedSubmissionIds` を読み、新しい行に引き継ぐものを書く | 出し直し |
+| `handleUpdateSubmission` | `status`・`teacherComment`・`resubmitRequested`・`hiddenFromPeers` を書く | 返却・コメント |
+| `handleVerifySession` | `status`・`teacherComment`・`resubmitRequested`・`previousTeacherComment` | 生徒の課題の画面 |
+| `handleListMyClassSubmissions` | 同上（`teacherComment` は返却済みのときだけ） | ふりかえり |
+| `handleListSubmissions` | 同上 | 先生の一覧・採点（GUI がこの応答を使う） |
+| `findPreviousComment`（join） | 返却済みの `teacherComment` だけ | 前回の課題のコメント。`previousTeacherComment` は使わない |
+| `handleListMembers`・`classAssignmentStatus`・`unreturned-count-lib.ts` | `status` だけ | 提出の状態・未返却の数 |
+| `handleListPeerSubmissions`・`handleListContinuableSubmissions` | コメントも印も返さない | ほかの生徒の作品・続きから |
+| `bin/extend-classroom-ttl.ts`・`bin/restore-classroom.ts`・smalruby-admin の復元・archiver | 行をまるごと（または `ttl` だけ） | 延長・復元・保管。足した属性もそのまま写る |
+
+どの属性も提出の行にあり、提出と一緒に消える（TTL も同じ）。
 
 ### ClassroomLessonProgress テーブル（レッスンの進み具合・EPIC #1592）
 
@@ -851,7 +886,7 @@ erDiagram
 - **前回コメント再掲**: クラスに属する課題に生徒が join すると、同じクラスの直近の授業（最大3回分遡る）で同じ席に返却されたコメントが `previousComment` として join レスポンスに載る（連休明けの個別リキャップ用）。前回授業の列挙は `groupId` 起点なので、前回を共同管理者が作っていても拾える
 - **前回の提出物から続ける**（Issue #1201）: 同じ席番号の対応を使い、`GET /classrooms/{id}/continuable-submissions` が前回の課題での同じ席の提出物（と、この課題で自分が出した提出物）のダウンロード URL を返す。生徒が自分の提出物を取れる経路はこれだけ（先生の `GET /submissions` とは別）
 - **⚠️ プライバシーの前提（席番号は匿名）**: 生徒は課題ごとに匿名の席番号で参加するだけで、本人を識別する情報は持たない。そのため「前回その席に座っていた生徒」と「今回その席に座った生徒」が同じ人だとはシステムは確かめられない。**同じクラスの次の課題で同じ席番号を選んだ別の生徒も、前回の提出物を読み込める**。これは前回コメント再掲（`previousComment`）と同じ範囲のリスクで、席番号を毎回同じにする運用（出席番号を使う）を前提にしている。別のクラスの課題・別の席の提出物は取れない
-- **自分の提出のふりかえり**: `GET /classrooms/{id}/my-class-submissions` は、同じクラスの課題ごとに、自分の席（同じ席番号）の最新の提出の**画像（サムネイル・ブロック画像）とスプライト名・提出日時・返却した提出の先生のコメント**と、課題の説明（生徒が課題の画面で読むページの文）を返す。単元を通して自分の作品を見返すため。席は名前と結びつかないので、**その席に座った人が見られる**（前回の提出物から続けると同じ考え。上の「プライバシーの前提」）。そのため `.sb3`・ニックネーム・作品名は返さず、ほかの席の提出・ほかのクラスの課題も返さない
+- **自分の提出のふりかえり**: `GET /classrooms/{id}/my-class-submissions` は、同じクラスの課題ごとに、自分の席（同じ席番号）の最新の提出の**画像（サムネイル・ブロック画像）とスプライト名・提出日時・返却した提出の先生のコメント（と「もう一度」の印）・出し直す前のコメント**と、課題の説明（生徒が課題の画面で読むページの文）を返す。単元を通して自分の作品を見返すため。席は名前と結びつかないので、**その席に座った人が見られる**（前回の提出物から続けると同じ考え。上の「プライバシーの前提」）。そのため `.sb3`・ニックネーム・作品名は返さず、ほかの席の提出・ほかのクラスの課題も返さない
 - **他者参照のプライバシー**（Issue #1239）: `GET /classrooms/{id}/peer-submissions` は課題の `peerView` が許すときだけ、同じ課題の提出済みクラスメイトの**画像（サムネイル・ブロック画像）とスプライト名・席番号・提出日時だけ**を返す。作品をそのまま写せないよう `.sb3` は渡さず、誰の作品か分からないようニックネーム・作品名・先生のコメントも返さない。先生は提出ごとに `hiddenFromPeers` で見せないようにできる（生徒が再提出しても引き継ぐので、出し直しで外せない）。別の課題の提出は（同じクラスでも）返さない
 
 #### データモデル v2（クラス→課題モデル）

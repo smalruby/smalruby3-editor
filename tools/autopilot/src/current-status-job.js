@@ -8,8 +8,8 @@
  * 入れない（resolve-conflict と同じ「割り込み」の形・`.claude/rules/autopilot/prompts.md`）。
  * 判断（結果の解釈・次の状態）は current-status.js の純粋関数、ここはファイルと worker の起動だけ。
  *
- * 状態（artifact の URL・最終更新）は daemon の再起動をまたいで残すため、repo の外のファイルに置く:
- *   $AUTOPILOT_STATE_DIR（既定 ~/.config/autopilot）/current-status.json
+ * 状態（artifact の URL・最終更新）は daemon の再起動とコンテナの作り直しをまたいで残すため、git の外のファイルに置く:
+ *   $AUTOPILOT_STATE_DIR（既定は daemon を動かす checkout の tmp/autopilot-state）/current-status.json
  *   同じ場所の current-status-notes.jsonl に、worker が出したテンプレートの改善メモをためる。
  */
 
@@ -22,9 +22,34 @@ const {
     CURRENT_STATUS_PHASE, CURRENT_STATUS_SKILL, planCurrentStatusOutcome, currentStatusView,
 } = require('./current-status');
 
-/** 状態ファイルの置き場（テストや試しの daemon は env で分ける）。 */
+/** 前の置き場。コンテナの中だけにあり、コンテナを作り直すと消える（settings.json はいまもここ） */
+const legacyStateDir = () => path.join(os.homedir(), '.config', 'autopilot');
+
+/**
+ * 状態ファイルの置き場（テストや試しの daemon は env で分ける）。既定は checkout の `tmp/`（git の外）。
+ * ホームに置くと、コンテナを作り直したときにモニターの質問・確認ページの URL・人間の一時停止が消える。
+ */
 function stateDir(env = process.env) {
-    return env.AUTOPILOT_STATE_DIR || path.join(os.homedir(), '.config', 'autopilot');
+    return env.AUTOPILOT_STATE_DIR || path.join(__dirname, '..', '..', '..', 'tmp', 'autopilot-state');
+}
+
+/**
+ * 前の置き場の記録を、いまの置き場へ写す（daemon の起動のとき、状態を読む前に呼ぶ）。前の置き場は消さない。
+ * 写すのは、いまの置き場がまだ無いときの 1 回だけ（毎回写すと、再開して消した一時停止などが戻る）。
+ * 途中で失敗したら次の起動でやり直せるよう、隣に写してから名前を変える。
+ * @param {object} [opts] { env, from, to }
+ * @returns {string[]} 写したファイルの名前
+ */
+function migrateStateDir({ env = {}, from = legacyStateDir(), to = stateDir(env) } = {}) {
+    if (env.AUTOPILOT_STATE_DIR || fs.existsSync(to) || !fs.existsSync(from)) return [];
+    const names = fs.readdirSync(from, { withFileTypes: true })
+        .filter((e) => e.isFile() && e.name !== 'settings.json').map((e) => e.name);
+    if (!names.length) return [];
+    fs.mkdirSync(path.dirname(to), { recursive: true });
+    const work = fs.mkdtempSync(`${to}-copy-`);
+    for (const n of names) fs.copyFileSync(path.join(from, n), path.join(work, n));
+    fs.renameSync(work, to);
+    return names;
 }
 
 function statePath(env) { return path.join(stateDir(env), 'current-status.json'); }
@@ -146,7 +171,7 @@ async function runCurrentStatusJob(cfg, state, log, deps = {}) {
 }
 
 module.exports = {
-    stateDir, statePath, notesPath, templateDir,
+    stateDir, migrateStateDir, statePath, notesPath, templateDir,
     loadCurrentStatusState, saveCurrentStatusState, countNotes, appendNotes,
     refreshCurrentStatusView, runCurrentStatusJob,
 };

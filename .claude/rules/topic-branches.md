@@ -9,6 +9,8 @@ EPIC が止まらないように、**topic までは AI が進め、人間の確
 autopilot の worker も、セッションの AI が手で作るときも同じ。形の正は `docs/autopilot/epic-story.md`。
 
 - 始める前に、ストーリーと受け入れ基準を人間と合意する。進め方は `/epic-design`（`.claude/skills/epic-design/SKILL.md`）。
+- **設計の相談は 1 本ずつにし、聞く前と始める直前に、前の決め・進行中の EPIC の設計と照らし合わせる**（人間の決め・2026-12-29）。
+  手順の正は `/epic-design` の「設計は 1 本ずつ」。
 - 大きな要求は、小さい EPIC に分けて提案する（`.claude/rules/epic-size.md`）。
 - EPIC の本文に、必ず「## ストーリー」の節を書く。先生と生徒それぞれの、だれが・いつ・何をする・どう気づく・何がうれしい・
   うまくいかないとき。**AI が先に案を書き**（材料は `docs/personas/README.md` と学び）、人間に聞くのは、そこから決められないことだけにする

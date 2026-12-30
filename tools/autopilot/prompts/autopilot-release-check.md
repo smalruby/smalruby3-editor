@@ -119,7 +119,7 @@ soft-limit を過ぎると runner が「⏰ 残り約8分 …」の信号を 1 �
 区切りで止まるときは（形の正は `docs/autopilot/autonomous-contract.md` §2.5。implement・address-review と同じ）:
 
 1. 書きかけのコメント・sub-issue があれば、書き終えるか、書かずに「残タスク」へ回す（半分だけ書いたものを残さない）。
-   起動したブラウザ・dev server を止める（`"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/cleanup-leftovers`。dev server は `autopilot-verify.md` の「dev server の起動と停止」の形で止める）。
+   起動したブラウザ・dev server を止める（`"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/cleanup-leftovers`。dev server は `dev-server stop`）。
 2. `tmp/autopilot-continuation-$AUTOPILOT_ISSUE.md` を次の形で書く（既にあれば `iteration` を前回 +1 にする）。
    このフェーズはコミットしない（`tmp/` は git の外。worktree に残り、次の run と daemon が読む）。
 
@@ -427,10 +427,11 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
      （同じ画面の確認は 1 つに）。人間の判断が要るものは、下の「相談の書き方」で書く。
    - **相談の書き方**（#5319）: 1 つの観点に相談は 1 つだけ。3 つ聞きたいなら観点を 3 つに分け、1 つずつ評価する。
      `docs/personas/README.md`・`docs/autopilot/learned/`・関係する `.claude/rules/` を読み、前の round やレビューのおすすめを写さずに評価し直す。
-     `- 出どころ:` の下に、次の行を全部書く（行の頭の名前は変えない。案は `(a)` の形で、おすすめの案の頭に `（おすすめ）`）:
+     前の決めも探す（探す所は `docs/autopilot/README.md` の「前の決め」）。`- 出どころ:` の下に、次の行を全部書く（行の頭の名前は変えない。案は `(a)` の形で、おすすめの案の頭に `（おすすめ）`）:
 
      ```markdown
      - 選んでほしいこと: (a)（おすすめ）<案>。(b) <案>
+     - 前の決め: <中身（日付・#番号）>。無ければ「無かった（探した言葉: …）」
      - 先生への影響: <どのストーリーの、どの場面で、何が起きるか>
      - 生徒への影響: <同じ。影響が無いなら、無いと言える理由>
      - 案の評価: (a) <先生と生徒に何が起きるか> (b) <…>
@@ -526,8 +527,8 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
      `"action":"skip"`）。何度 🙋 で返してもコメントは重ならない。自分でコメントを書き足さない。
    - PR が無いときは `--pr` を省く。コメントを書けなかったとき（コマンドが失敗した）も 🙋 で返し、`reason` にそのことを足す。
    topic も PR も無い EPIC（子が develop へ直接入った）の round 1 は、ローカルの dev server で確かめてよい
-   （手順は `autopilot-verify.md` の「dev server の起動と停止」。起動したものは必ず止める）。
-3. **確かめる**: 観点ごとに「開く・する・OK」のとおりに画面を動かし、OK の条件に当たる値（文言・状態・数）を DOM から読んで判定する。
+   （`"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/dev-server start` / `stop`。`autopilot-verify.md` の「手元の dev server（例外）」）。
+3. **確かめる**（ブラウザの使い方は `autopilot-verify.md` の 3-B。1 回の起動で通し、画面 1 枚を使い回す）: 観点ごとに「開く・する・OK」のとおりに画面を動かし、OK の条件に当たる値（文言・状態・数）を DOM から読んで判定する。
    - **観点を 1 つ確かめるごとに、判定を `tmp/release-check-ai-answer-$N.json` に書き足す**（0a の安全な区切り）。書き始めるとき、
      ファイルが無い・`round` がこの round と違う・`status` が `"submitted"` なら、
      `{"schema":1,"round":<この round>,"status":"draft","results":[],"decisions":[],"comment":""}` で作り直す（前の round の結果に足さない）。

@@ -75,7 +75,7 @@ PR の base が `topic/...`（Issue 本文の `autopilot-base:`）のとき、da
      `basis` にその子の番号を書く（後続の Issue と二重に直さないため）。
    - 合意のとおり → `as-agreed` と `basis`。
 3. **この PR で悪くなったものは後続へ出せない。** 直すか、その部分を外して元の動きに戻す（Must）。
-4. 人間が読む台帳（`autopilot-judgment`）には書かない。
+4. **生徒が見る画面のおかしな点は、小さくても FYI にしない。** Question にして、いま直すか、後続へ出す（正は `docs/autopilot/decision-promises.md` の「生徒の画面のおかしな点は、小さくても見送らない」）。
 
 ## 手順
 
@@ -218,7 +218,7 @@ console.log(learnedRuleFilesFor(files).join("\n"));
 |---|---|---|
 | **Must** | リリース前に必ず直す。**セキュリティ問題・考慮漏れ**（明確なバグ/退行） | null 未処理でクラッシュ、秘密情報のログ出力、規約の不変条件違反 |
 | **Question** | **EPIC の子（`AUTOPILOT_EPIC_FLOW=1`）**: 上の「迷ったとき」で、いま直す / `後続へ` / `合意のとおり` のどれかにする。Issue も `followUps` も作らない（daemon が作る）。**develop 宛ての PR**: 基本は自分で直す（`phases.js` の既定方針 `fix-or-followup`）。見送るときは follow-up の sub-issue を作り（作り方は下記）、`見送り: <理由>。#<番号> で対応` と書く。人間にしかできない選択だけ `人間の判断に委ねる: <選んでほしいこと>` と書く |
-| **FYI** | 動作・安全性には影響しない改善点（重複・冗長・整理の余地・小さな不整合） | より簡潔に書ける、使われなくなったコードや文言、将来的な整理の余地 |
+| **FYI** | 動作・安全性に影響せず、**生徒の画面にも出ない**改善点（重複・冗長・整理の余地・コードや docs の小さな不整合） | より簡潔に書ける、使われなくなったコードや文言、将来的な整理の余地 |
 
 分類は「直すかどうか」ではなく**影響の大きさ**で決める。Question / FYI も、ステップ 5 の方針で
 **できるだけこのレビューの中で直す**（載せるだけで終わらせない）。
@@ -248,7 +248,7 @@ console.log(learnedRuleFilesFor(files).join("\n"));
 |---|---|
 | **Must** | **自分で修正する**。まとめコメントの `handling` に `修正済み（<sha>）` を書く |
 | **Question** | **基本は自分で直す**（`phases.js` の既定方針 `fix-or-followup`）。**よほど大変・効果が小さい**と判断して見送るときも、何もしないで終わらせず **follow-up の sub-issue を作り**、`handling` に `見送り: <理由>。#<番号> で対応` と書く（作り方は下記）。**仕様・方針の選択が人間にしかできないもの**（どちらの挙動にするか、何を残すか）だけは直さず `人間の判断に委ねる: <選んでほしいこと>` と書く（Review フェーズはどのみち `🙋 HITL` で人間に渡るので、追加の HITL 分岐は不要） |
-| **FYI** | **簡単に直せるものは自分で直す**（既定方針 `fix-if-easy`）。ただし次のどれかに当たるものは直さず、`handling` に `見送り: <理由>` と書く: ① **振る舞いが変わる**（ユーザー・API 利用者から見える挙動や出力が変わる）② **設定値が増える**（env・settings・URL パラメータ・localStorage キーなど）③ **infra（`infra/**`）の変更が要る**。情報共有だけの FYI（確認したことの記録など）は直すものが無いので `見送り: 情報共有のみ` でよい |
+| **FYI** | **簡単に直せるものは自分で直す**（既定方針 `fix-if-easy`）。生徒が見る画面のおかしな点は、FYI ではなく Question の行で扱う（見送らない）。ほかの FYI は、次のどれかに当たるものは直さず、`handling` に `見送り: <理由>` と書く: ① **振る舞いが変わる**（ユーザー・API 利用者から見える挙動や出力が変わる）② **設定値が増える**（env・settings・URL パラメータ・localStorage キーなど）③ **infra（`infra/**`）の変更が要る**。情報共有だけの FYI（確認したことの記録など）は直すものが無いので `見送り: 情報共有のみ` でよい |
 
 **見送った FYI は台帳に書く**（#3911 の P6。情報共有だけのものは除く）。FYI は AI のおすすめのまま進め、人間に確かめてもらわない。
 台帳は、同じような見送りが続いていないかを後から調べるための記録。
@@ -306,7 +306,7 @@ bin/bot-gh api --method POST "repos/$REPO/issues/$AUTOPILOT_ISSUE/sub_issues" -F
   （例: 「離れる前の確認」は、ダイアログのほかに、ページの中に出るものもある）。直したことで動きが変わる操作（閉じる・フォーカス・Esc・
   ［キャンセル］）を 1 つずつ通し、見た所をまとめコメントの対処（`handling`）に書く。リリース確認の NG は、レビューの直しが作ったものがくり返し出ている。
 - 修正は worktree 内で行い `bin/bot-git` でコミット・push（メッセージは Conventional Commits の形）。
-- 修正 → 関連テスト（直接関係するテストファイルだけ（`CLAUDE.md` の「ローカルで流すテストの範囲」。全体実行は PR の CI で。どうしても全体の結果が要るときだけ例外で、理由を書く））/lint は **`bin/lint-changed`**（変えたファイルだけ。ルートの `npm run lint` の全体は流さない・全体は CI）をローカル再実行 → push。重い処理は `.claude/rules/parallel-work.md` の「重い処理の一覧」を読んでから流す（jest は `npm exec jest -- --runInBand <file>` でファイルを指定、dev server を 2 つ立てない、終わったらブラウザ・webpack の残りを確かめる）。
+- 修正 → 関連テスト（直接関係するテストファイルだけ（`CLAUDE.md` の「ローカルで流すテストの範囲」。全体実行は PR の CI で。どうしても全体の結果が要るときだけ例外で、理由を書く））/lint は **`bin/lint-changed`**（変えたファイルだけ。ルートの `npm run lint` の全体は流さない・全体は CI）をローカル再実行 → push。重い処理は `.claude/rules/parallel-work.md` の「重い処理の一覧」を読んでから流す（jest は `npm exec jest -- --runInBand <file>` でファイルを指定、画面は CI のプレビューで確かめ、手元の dev server は例外（`dev-server start`）、終わったらブラウザの残りを確かめる）。
 - 判断に迷う **Must 級の重大指摘**: EPIC の子では人間に聞かない。悪くなった部分を外して元の動きに戻す。戻しきれなければ `mustCount` に数えて
   `done` で返す（後続へ出さない）。develop 宛ての PR だけ、自分で直さずコメント + `AUTOPILOT_HITL` で確認する（後述）。
 
@@ -389,10 +389,8 @@ dev server やブラウザ（integration テストの chromedriver・chromium、
 自分が起動したものを止める。残すと親を失って動き続け、コンテナのメモリと CPU を食う
 （webpack の dev server が 2.4 GB まで大きくなった・作業場が消えたあとも chromium が残った例がある）。
 
-1. dev server は `tools/autopilot/prompts/autopilot-verify.md` の「dev server の起動と停止」の形で起動・停止する
-   （起動前に 8601 の持ち主の cwd を確かめる・`setsid -f` で起動して PGID を `$WT/tmp/dev-server.pgid` に記録する・
-   `kill -- "-$PGID"` でプロセスグループごと止める）。`npx` / `npm` のラッパーだけを止めない。
-   webpack は自分のコマンド行を `webpack` に書き換えるので、`pgrep -f 'webpack serve'` では見つからない。
+1. dev server は **`"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/dev-server stop`** で止める（起動も `dev-server start` だけ。`npm start` を直接使わない。
+   画面の確かめは、先に CI のプレビューで行う・`tools/autopilot/prompts/autopilot-verify.md` の 3-B）。
 2. 最後に **`"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/cleanup-leftovers`** を流す。`/proc/<pid>/cwd` が**自分の worktree** の
    webpack・chromedriver・chromium・headless_shell だけを止め、止めたものを出す（`--dry-run` で一覧だけ）。
    ほかの worker・人間のもの（cwd がほかの worktree や `/app`）は止めない。`pkill -f` のような広い一致を使わない。
@@ -416,6 +414,7 @@ daemon も run の終了時にこの worktree に残ったものを止める（�
   形は `docs/autopilot/autonomous-contract.md` §2.3。新しい signal は作らない。
 - **質問には 1 つごとに相談の評価 `evaluation` を書く**（人間にしかできない作業の頼みなら、かわりに `request`）。どちらも無いと結果が
   受け付けられず、済んだ仕事ごと Blocked になる（#5331）。欄と決まりは `docs/autopilot/README.md` の「相談の評価」。
+  **聞く前に前の決めを探し、`evaluation.earlier` に書く**（探す所は同じ README の「前の決め」。develop の docs だけでは足りない）。
   結果のファイルができた時点で worker は止められるので、**先に下書きに書いて確かめ、通ってから置く**（理由が出たら直して流し直す）。
   道具と README は**共有の checkout（`$MAIN`）のもの**を使う（develop を取りこんでいない topic の worktree には無い・検査が古い）:
 

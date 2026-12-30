@@ -91,7 +91,7 @@ PR の base が `topic/...`（Issue 本文の `autopilot-base:`）のとき、da
      **個人情報に関わるなら `privacy` も書く**（だれの何が、だれに見える・どこに残るか。約束の「個人情報に関わるか」）。
    - 合意のとおり → `as-agreed` と `basis`。
 3. **この PR で悪くなったものは後続へ出せない。** 直すか、その部分を外して元の動きに戻す（Must）。
-4. 人間が読む台帳（`autopilot-judgment`）には書かない。
+4. **生徒が見る画面のおかしな点は、小さくても FYI にしない。** Question にして、いま直すか、後続へ出す（正は `docs/autopilot/decision-promises.md` の「生徒の画面のおかしな点は、小さくても見送らない」）。
 
 ### CI が落ちていれば（#4258）
 
@@ -321,10 +321,12 @@ Issue は `bin/bot-gh api "repos/$AUTOPILOT_REPO/issues/$AUTOPILOT_ISSUE/comment
 - **Must を直すときも、同じ役目のものを全部探してから直す**（約束 7）。同じ部品名だけでなく、**形が違っても役目が同じもの**を見る
   （例: 「離れる前の確認」は、ダイアログのほかに、ページの中に出るものもある）。直したことで動きが変わる操作（閉じる・フォーカス・Esc・
   ［キャンセル］）を 1 つずつ通し、見た所を、その指摘への返信か PR のコメントに書く。リリース確認の NG は、レビューの直しが作ったものがくり返し出ている。
-- **Must / 改善依頼 / `action:"fix"`**: worktree 内で修正 → 関連テスト（直接関係するテストファイルだけ（`CLAUDE.md` の「ローカルで流すテストの範囲」。全体実行は PR の CI で。どうしても全体の結果が要るときだけ例外で、理由を書く））/lint は **`bin/lint-changed`**（変えたファイルだけ。ルートの `npm run lint` の全体は流さない・全体は CI） → `bin/bot-git` でコミット・push。重い処理は `.claude/rules/parallel-work.md` の「重い処理の一覧」を読んでから流す（jest は `npm exec jest -- --runInBand <file>` でファイルを指定、dev server を 2 つ立てない、終わったらブラウザ・webpack の残りを確かめる）。
-- **push の `[skip preview]`**: autopilot の AI のレビュー（`<!-- autopilot-review-findings round=N -->`）だけに答える
-  push は、最後の commit の本文に `[skip preview]` の行を足す（`-m "[skip preview]"`。次も AI のレビューで、プレビューを
-  見ないため・`docs/autopilot/autonomous-contract.md` §5）。**人間のレビュー・コメントに答える push には付けない**
+- **Must / 改善依頼 / `action:"fix"`**: worktree 内で修正 → 関連テスト（直接関係するテストファイルだけ（`CLAUDE.md` の「ローカルで流すテストの範囲」。全体実行は PR の CI で。どうしても全体の結果が要るときだけ例外で、理由を書く））/lint は **`bin/lint-changed`**（変えたファイルだけ。ルートの `npm run lint` の全体は流さない・全体は CI） → `bin/bot-git` でコミット・push。重い処理は `.claude/rules/parallel-work.md` の「重い処理の一覧」を読んでから流す（jest は `npm exec jest -- --runInBand <file>` でファイルを指定、画面は CI のプレビューで確かめ、手元の dev server は例外（`dev-server start`）、終わったらブラウザの残りを確かめる）。
+- **画面を直したら、CI のプレビューで確かめる**（手元で dev server を起動しない・#5567）。`[skip preview]` を付けずに push し、
+  `autopilot-implement.md` の「3.2 画面を確かめる」のとおりに確かめる。
+- **push の `[skip preview]`**: autopilot の AI のレビュー（`<!-- autopilot-review-findings round=N -->`）だけに答え、
+  画面の確かめも要らない push は、最後の commit の本文に `[skip preview]` の行を足す（`-m "[skip preview]"`・
+  `docs/autopilot/autonomous-contract.md` §5）。**人間のレビュー・コメントに答える push には付けない**
   （人間がプレビューで確かめる）。迷ったら付けない。
 - **質問 / `action:"reply"`**: PR に bot で返信。コード変更を伴うならあわせて push。
 - **`action:"no-change"`**: 何もしない（既存のコメントを消さない）。
@@ -429,10 +431,8 @@ dev server やブラウザ（integration テストの chromedriver・chromium、
 自分が起動したものを止める。残すと親を失って動き続け、コンテナのメモリと CPU を食う
 （webpack の dev server が 2.4 GB まで大きくなった・作業場が消えたあとも chromium が残った例がある）。
 
-1. dev server は `tools/autopilot/prompts/autopilot-verify.md` の「dev server の起動と停止」の形で起動・停止する
-   （起動前に 8601 の持ち主の cwd を確かめる・`setsid -f` で起動して PGID を `$WT/tmp/dev-server.pgid` に記録する・
-   `kill -- "-$PGID"` でプロセスグループごと止める）。`npx` / `npm` のラッパーだけを止めない。
-   webpack は自分のコマンド行を `webpack` に書き換えるので、`pgrep -f 'webpack serve'` では見つからない。
+1. dev server は **`"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/dev-server stop`** で止める（起動も `dev-server start` だけ。`npm start` を直接使わない。
+   画面の確かめは、先に CI のプレビューで行う・`tools/autopilot/prompts/autopilot-verify.md` の 3-B）。
 2. 最後に **`"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/cleanup-leftovers`** を流す。`/proc/<pid>/cwd` が**自分の worktree** の
    webpack・chromedriver・chromium・headless_shell だけを止め、止めたものを出す（`--dry-run` で一覧だけ）。
    ほかの worker・人間のもの（cwd がほかの worktree や `/app`）は止めない。`pkill -f` のような広い一致を使わない。
@@ -456,6 +456,7 @@ daemon も run の終了時にこの worktree に残ったものを止める（�
   形は `docs/autopilot/autonomous-contract.md` §2.3。新しい signal は作らない。
 - **質問には 1 つごとに相談の評価 `evaluation` を書く**（人間にしかできない作業の頼みなら、かわりに `request`）。どちらも無いと結果が
   受け付けられず、済んだ仕事ごと Blocked になる（#5331）。欄と決まりは `docs/autopilot/README.md` の「相談の評価」。
+  **聞く前に前の決めを探し、`evaluation.earlier` に書く**（探す所は同じ README の「前の決め」。develop の docs だけでは足りない）。
   結果のファイルができた時点で worker は止められるので、**先に下書きに書いて確かめ、通ってから置く**（理由が出たら直して流し直す）。
   道具と README は**共有の checkout（`$MAIN`）のもの**を使う（develop を取りこんでいない topic の worktree には無い・検査が古い）:
 

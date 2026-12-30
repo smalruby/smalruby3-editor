@@ -225,6 +225,106 @@ describe('computePartNameLayout', () => {
     });
 });
 
+// 課題バーの文とメニューバーには札をかけない（#5305）。1300×600 の「タブをめぐろう」のヒント 1 で測った場所
+describe('computePartNameLayout with rects to keep clear (#5305)', () => {
+    const TASK_TEXT = rect(63, 52, 858, 68);
+    const MENU_BAR = rect(0, 0, 1300, 40);
+    // タブのすぐ下に出るヒントの吹き出し。下にも横にも、重ならない置き場所が無い
+    const BALLOON = rect(4, 122, 500, 400);
+    const TABS = PARTS_1300.filter((p) => ['codeTab', 'costumesTab', 'soundsTab', 'rubyTab'].includes(p.label));
+    const args = { parts: PARTS_1300, sizes: SIZES, viewport: VIEWPORT };
+    const keepClear = [TASK_TEXT, MENU_BAR];
+    const hits = (labels, r) => labels.filter((l) => overlapsRect(l, r)).map((l) => l.label);
+
+    test('a label that can only sit on the challenge text or the menu bar is left out', () => {
+        const before = computePartNameLayout({ ...args, avoid: [BALLOON] });
+        expect(hits(before, TASK_TEXT).length).toBeGreaterThan(0);
+        const after = computePartNameLayout({ ...args, avoid: [BALLOON], keepClear });
+        expect(hits(after, TASK_TEXT)).toEqual([]);
+        expect(hits(after, MENU_BAR)).toEqual([]);
+        expect(after.length).toBeLessThan(before.length);
+        // 残った札は、吹き出しにもタブにもかからない所にある
+        after
+            .filter((l) => TABS.some((t) => t.label === l.label))
+            .forEach((l) => expect(overlapsRect(l, BALLOON)).toBe(false));
+    });
+
+    test('a label moves to a free place when there is one', () => {
+        // 旗の下は文でふさがり、左が空いている
+        const [placed] = computePartNameLayout({
+            parts: [{ label: 'greenFlag', rect: rect(600, 300, 632, 332), sides: ['below', 'left'], small: true }],
+            sizes: { greenFlag: { width: 60, height: 22 } },
+            viewport: VIEWPORT,
+            keepClear: [rect(0, 336, 1300, 380)],
+        });
+        expect(placed.left + placed.width).toBe(590);
+        expect(placed.arrow.side).toBe('right');
+    });
+
+    test('labels away from the text stay where they were, even one that overlaps something else', () => {
+        // 吹き出しがスプライトペインをふさぐ（ほかのチャレンジのヒント）。札は今までどおり重なりのいちばん小さい所に出す
+        const avoid = [rect(700, 480, 1300, 600)];
+        const before = computePartNameLayout({ ...args, avoid });
+        expect(hits(before, avoid[0])).toEqual(['spriteList', 'backdrop']);
+        expect(computePartNameLayout({ ...args, avoid, keepClear })).toEqual(before);
+    });
+});
+
+// タブはとなり合うので、横へずれた札のしっぽは、となりのタブを指してしまう。指せない札は出さない（#5538）。
+// 1300×600 の「タブをめぐろう」で測った場所（日本語）
+describe('computePartNameLayout: tab labels that cannot point at their tab (#5538)', () => {
+    const RECTS = {
+        hint: rect(954, 47, 1016, 74),
+        codeTab: rect(0, 85, 102, 117),
+        costumesTab: rect(94, 88, 232, 117),
+        soundsTab: rect(224, 88, 302, 117),
+        rubyTab: rect(294, 88, 396, 117),
+        greenFlag: rect(930, 82, 962, 114),
+        stop: rect(962, 82, 994, 114),
+    };
+    const WIDTHS = { hint: 58, codeTab: 86, costumesTab: 128, soundsTab: 58, rubyTab: 86, greenFlag: 58, stop: 86 };
+    const TABS = ['codeTab', 'costumesTab', 'soundsTab', 'rubyTab'];
+    const parts = PART_NAMES.filter((p) => RECTS[p.label]).map(({ target, ...p }) => ({
+        ...p,
+        rect: RECTS[p.label],
+    }));
+    const sizes = Object.fromEntries(Object.entries(WIDTHS).map(([k, width]) => [k, { width, height: 22 }]));
+    const keepClear = [rect(63, 52, 858, 68), rect(0, 0, 1300, 40)];
+    const layoutWith = (avoid) => computePartNameLayout({ parts, sizes, viewport: VIEWPORT, avoid, keepClear });
+    const tabsIn = (layout) => layout.map((l) => l.label).filter((label) => TABS.includes(label));
+    const missing = (layout) =>
+        layout
+            .filter((l) => TABS.includes(l.label) && l.arrow)
+            .filter(({ label, left, top, arrow }) => {
+                const r = RECTS[label];
+                return arrow.side === 'top' || arrow.side === 'bottom'
+                    ? left + arrow.offset < r.left || left + arrow.offset > r.right
+                    : top + arrow.offset < r.top || top + arrow.offset > r.bottom;
+            })
+            .map((l) => l.label);
+
+    test('without a hint balloon in the way, every tab has a label that points at it', () => {
+        const layout = layoutWith([rect(474, 242, 826, 439)]);
+        expect(tabsIn(layout)).toEqual(TABS);
+        expect(missing(layout)).toEqual([]);
+    });
+
+    test.each([
+        ['hints 1, 2 and 5', rect(8, 129, 360, 295), []],
+        ['hints 3 and 4', rect(87, 129, 439, 295), []],
+        ['hint 6', rect(169, 129, 521, 415), ['codeTab', 'rubyTab']],
+    ])('%s: a tab label pushed off its tab is left out', (name, balloon, shown) => {
+        const layout = layoutWith([balloon]);
+        expect(missing(layout)).toEqual([]);
+        expect(tabsIn(layout)).toEqual(shown);
+    });
+
+    test('the labels of the other small parts stay, wherever they are', () => {
+        const others = layoutWith([rect(8, 129, 360, 295)]).filter((l) => !TABS.includes(l.label));
+        expect(others.map((l) => l.label)).toEqual(['hint', 'greenFlag', 'stop']);
+    });
+});
+
 describe('computePartNameLayout on a phone (#4936)', () => {
     // 375×667 の縦向き。左の 56px はサイドレール（札より上の層）で、タブと旗はその中のボタン
     const RAIL = 56;

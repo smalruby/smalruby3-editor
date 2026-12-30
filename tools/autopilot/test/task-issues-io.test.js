@@ -347,7 +347,7 @@ test('質問が返ったら 🙋 で開いたまま残し、答えて 🙋 を�
     const done = c.result;
     c.result = { issue: 0, phase: 'task', signal: 'hitl', summary: 's', reason: 'どちらの数ですか',
         questions: [{ id: 'q1', text: 'どちら', options: [{ key: 'a', label: 'A' }, { key: 'b', label: 'B' }], recommended: 'a',
-            evaluation: { teacher: '先生の画面は変わらず、影響は無い', student: '生徒の画面は変わらず、影響は無い',
+            evaluation: { earlier: '無かった（探した言葉: 旗・始め方）', teacher: '先生の画面は変わらず、影響は無い', student: '生徒の画面は変わらず、影響は無い',
                 options: { a: '次の週から新しい形になる', b: 'いまの形のまま続く' }, basis: '次の回から手間が減るため（生徒には影響しない）', learned: '無い',
                 humanOnly: '残す記録の形は、使う人間が決めるため' } }] };
     await c.tick();

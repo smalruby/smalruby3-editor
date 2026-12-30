@@ -15,6 +15,7 @@
 
 /** 相談 1 つに必ず書く欄。`key` は質問の JSON の `evaluation` のキー、`label` は観点の行とエラーの文に使う名前 */
 const EVALUATION_FIELDS = Object.freeze([
+    { key: 'earlier', label: '前の決め' },
     { key: 'teacher', label: '先生への影響' },
     { key: 'student', label: '生徒への影響' },
     { key: 'options', label: '案の評価' },
@@ -34,6 +35,13 @@ const MAX_EVALUATION_LINE = MAX_TEXT + 100;
 
 /** 当たる学びと決まり: 文書の名前（docs/・.claude/・*.md）か「無い」 */
 const LEARNED_RE = /docs\/|\.claude\/|\.md\b|^(無い|無し|ない|なし)/;
+/**
+ * 前の決め: 中身に日付と、番号か文書を添えたものか、探した言葉を書いた「無かった」。前の決めを見ずに聞いて、人間が逆の答えを
+ * してしまうのを防ぐ（人間の決め・2026-12-29）。
+ */
+const EARLIER_NONE_RE = /^無かった[（(]探した言葉[:：]\s*[^\s）)]/;
+const EARLIER_DATE_RE = /\d{4}-\d{1,2}-\d{1,2}|\d{1,2}[/／]\d{1,2}|\d{1,2}\s*月\s*\d{1,2}\s*日/;
+const EARLIER_REF_RE = /#\d+|docs\/|\.claude\//;
 /** 作る側の都合の言葉。「まれ」は「含まれる」「生まれる」と読みちがえないよう、前後を見る */
 const MAKER_RE = /ぶつか|競合|コンフリクト|手間|工数|範囲の?外|EPIC の外|本家のファイル|差分が(?:大き|増え)|(?:^|[\s、。（(はがもでくてり])まれ(?=$|[\s、。）)でなに])/;
 /** 使う人のことを書いているか */
@@ -75,6 +83,7 @@ function evaluationProblems(c) {
             if (long.length) out.push(`「${label}」が長すぎる（${MAX_TEXT} 字まで）: ${long.join(', ')}`);
             continue;
         }
+        if (key === 'earlier') { out.push(...earlierProblems(label, e[key])); continue; }
         if (key !== 'learned') { out.push(...textFieldProblems(label, e[key], MAX_TEXT)); continue; }
         const v = text(e[key]);
         if (!LEARNED_RE.test(v)) out.push(`「${label}」に、当たる文書（docs/personas/README.md・docs/autopilot/learned/・.claude/rules/）と項目を書く。無ければ「無い」と書く`);
@@ -89,6 +98,17 @@ function textFieldProblems(label, value, max) {
     const v = text(value);
     if (v.length < MIN_TEXT) return [`「${label}」が無いか短すぎる（${MIN_TEXT} 字以上。影響が無いなら、無いと言える理由を書く）`];
     return v.length > max ? [`「${label}」が長すぎる（${max} 字まで）`] : [];
+}
+
+/** 前の決めの文から、書いてしまった欄の名前を外す（純粋関数。検査・コメント・モニターで同じ文にする） */
+function earlierText(value) { return text(value).replace(/^前の決め\s*[:：]\s*/, ''); }
+
+/** 前の決めの検査（内部用） */
+function earlierProblems(label, value) {
+    const v = earlierText(value);
+    if (v.length > MAX_TEXT) return [`「${label}」が長すぎる（${MAX_TEXT} 字まで）`];
+    if (EARLIER_NONE_RE.test(v) || (EARLIER_DATE_RE.test(v) && EARLIER_REF_RE.test(v))) return [];
+    return [`「${label}」に、前の決めの中身と日付・番号（例「…とする（2026-12-10・#3141）」）を書く。探して無ければ「無かった（探した言葉: …）」と書く`];
 }
 
 /** 根拠が作る側の都合だけになっていないかの検査（内部用） */
@@ -208,7 +228,7 @@ function evaluationLines(q) {
             lines.push(`- ${label}:`);
             for (const o of q.options || []) lines.push(`  - \`${o.key}\` ${oneLine(e.options && e.options[o.key])}`);
         } else {
-            lines.push(`- ${label}: ${oneLine(e[key])}`);
+            lines.push(`- ${label}: ${oneLine(key === 'earlier' ? earlierText(e[key]) : e[key])}`);
         }
     }
     if (text(e.reviewed)) lines.push(`- ${REVIEWED_LABEL}: ${oneLine(e.reviewed)}`);

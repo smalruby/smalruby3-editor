@@ -348,6 +348,23 @@ function isStalePreview(deployedCommit, headSha) {
     return a.slice(0, n) !== b.slice(0, n);
 }
 
+/** CI が成功してから、プレビューの URL と version.json が新しくなるまでのずれとして待つ時間（ms） */
+const PREVIEW_SETTLE_MS = 2 * 60000;
+
+/**
+ * `preview-status --wait` で、もう一度見るまで待つか（純粋関数・#5567）。
+ * @param {string} state {@link previewStatus} の state
+ * @param {number} elapsedMs 待ち始めてからの時間
+ * @param {number} limitMs 待つ上限
+ * @param {number} [sameStateMs] いまの state が続いている時間
+ * @returns {boolean}
+ */
+function shouldWaitPreview(state, elapsedMs, limitMs, sameStateMs = 0) {
+    if (elapsedMs >= limitMs) return false;
+    if (state === 'no-ci' || state === 'building') return true;
+    return (state === 'stale' || state === 'missing') && sameStateMs < PREVIEW_SETTLE_MS;
+}
+
 /**
  * プレビューの状態を人間に見せる一文（純粋関数・#2485）。epic-pr の本文とリリース確認の観点のコメントで使う。
  * @param {{state:string}} status {@link previewStatus} の結果
@@ -647,7 +664,8 @@ module.exports = {
     EPIC_PR_MARKER, EPIC_PR_STATUS_MARKER, PREVIEW_BASE_URL, PREVIEW_SLUG_MAX_LENGTH, CHILD_STATE_LABELS, WORKING_STATUSES,
     epicPrMarker, epicPrStatusMarker, previewSlug, previewUrlForBranch, epicPrTitle, issueFromHeadBranch,
     childStates, renderEpicPrBody, renderEpicPrStatusComment, selectEpicPr, epicPrPlan, topicMergeTargets,
-    previewStatus, previewStatusText, isStalePreview, topicSyncBranch, topicSyncMarker, renderTopicSyncBody, topicSyncPlan,
+    previewStatus,
+    shouldWaitPreview, previewStatusText, isStalePreview, topicSyncBranch, topicSyncMarker, renderTopicSyncBody, topicSyncPlan,
     MAX_TOPIC_SYNC_FIXES, topicSyncFixMarker, countTopicSyncFixes,
     topicSyncHandoffMarker, hasTopicSyncHandoffComment, shouldPostTopicSyncHandoff,
     isEpicBoardItem, epicConflictSyncTarget,

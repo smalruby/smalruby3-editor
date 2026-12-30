@@ -156,7 +156,7 @@ Bot のトークンが取れない（鍵のファイルが無い）など、環�
 | `text` | string（必須） | 何を選んでほしいか |
 | `options` | object[]（1 件以上） | 選択肢 `{key, label, desc?, recheck?}`。`key` は英数字・`_`・`-`（16 字まで）、`label` は短い名前、`desc` は一行の説明。`recheck` は任意の `{days: 1〜90 の整数, what?: 1 行（500 字まで）}`（#4299）: 人間がこの選択肢を選ぶと、daemon が本文に `autopilot-recheck:`（JST の今日から days 日後）と `autopilot-recheck-what:`（what）を書き、Status を Icebox にして 🙋 を外す（README の「外のものを待つ Issue の確かめ直し」）。1 問に 1 つまで |
 | `recommended` | string \| 省略 | AI の推奨（`options` の `key` のどれか） |
-| `evaluation` | object（`request` を書くときのほかは**必須**。無いと結果は不正になる・#5331） | 相談の評価 `{teacher, student, options:{<key>: 文}, basis, learned, humanOnly, reviewed?}`（`consultation.js`・#5319）。欄の意味と決まりは README の「相談の評価」。`recommended` と 2 つ以上の選択肢も必須になる |
+| `evaluation` | object（`request` を書くときのほかは**必須**。無いと結果は不正になる・#5331） | 相談の評価 `{earlier, teacher, student, options:{<key>: 文}, basis, learned, humanOnly, reviewed?}`（`consultation.js`・#5319）。欄の意味と決まりは README の「相談の評価」。`recommended` と 2 つ以上の選択肢も必須になる |
 | `request` | string \| 省略 | 人間にしかできない作業の頼みのとき、`evaluation` のかわりに書く理由。`options` の `key` は `done` / `cannot` だけ |
 
 worker は、結果を先に `$AUTOPILOT_RESULT_FILE.draft` に書き、`tools/autopilot/bin/consult-check --result` を通してから `mv` で置く
@@ -182,7 +182,8 @@ worker は、結果を先に `$AUTOPILOT_RESULT_FILE.draft` に書き、`tools/a
  "questions":[{"id":"q1","text":"緑の旗をどう扱いますか",
    "options":[{"key":"a","label":"旗を残す","desc":"いまの見た目のまま"},{"key":"b","label":"旗を消す"}],
    "recommended":"a",
-   "evaluation":{"teacher":"「緑の旗を押して」と口で指示するので、消えると授業の始まりの案内を教え直すことになる",
+   "evaluation":{"earlier":"無かった（探した言葉: 緑の旗・始め方・スタート）",
+     "teacher":"「緑の旗を押して」と口で指示するので、消えると授業の始まりの案内を教え直すことになる",
      "student":"作品を動かすときに旗を探す。消えると、2〜3 週あいたあとに始め方が分からず止まる",
      "options":{"a":"いまの指示のまま動かせる","b":"見た目は減るが、別の始め方を教え直す"},
      "basis":"先生の口での指示と、生徒が覚えた始め方が変わらないため",
@@ -443,7 +444,10 @@ PR の base が `topic/...` の Issue（EPIC の sub-issue）では、daemon が
   含まれると **push しない**（`route=refused`・終了コード 3）。worker は PR を作らずに止まり、
   変えたい差分を Issue にコメントして `signal:"hitl"` で人間に返す（`autopilot-implement.md` の 3.5）。
   個人のトークンで代わりに push・PR 作成をしない（脅威 T11・#2902）。
-- **プレビューの費用**: 次に読むのが AI のレビューだけの push（implement・AI のレビューに答える address-review）は、
+- **画面の確かめは CI のプレビューで行う**（#5567）: 画面を変えた push には `[skip preview]` を付けず、
+  `tools/autopilot/bin/preview-status --pr <PR> --wait 9` で待ってから確かめる。手元の dev server は例外で、
+  `tools/autopilot/bin/dev-server` だけで動かす（コンテナで 1 つ・最長 15 分）。
+- **プレビューの費用**: 画面の確かめが要らず、次に読むのが AI のレビューだけの push（implement・AI のレビューに答える address-review）は、
   最後の commit の本文に `[skip preview]` だけの行を足し（`-m "[skip preview]"`）、CI にブランチのプレビューを作らせない（テストは流れる）。
   人間のレビューに戻る push・resolve-conflict の merge には付けない。プレビューで確かめる verify は、
   `tools/autopilot/bin/preview-status --pr <PR>` が `stale` なら空の commit を印なしで push して作らせる。
@@ -533,8 +537,8 @@ worker（verify / review フェーズ）は **`playwright` パッケージの bu
   開くか、`MONITOR_HTML` 等を静的 serve して確認（ヘルパー `tools/autopilot/bin/pw-check`）。
   **daemon を起動しない**（8787 は動いている daemon と取り合いになる。別のポートでも同じ Project を動かし、
   終わるときに herdr の session ごと worker を止める）。daemon の動きは unit テスト（`startHttp` を port 0 で）で確かめる。
-- **scratch-gui の UI**: dev server（`localhost:8601`）が必要。起動は重いので **プレビュー URL があれば優先**、
-  無ければ dev server を起動して待機してから確認。
+- **scratch-gui の UI**: **CI のプレビュー**で確かめる（`preview-status --pr <PR> --wait 9`）。手元の dev server は例外で、
+  `bin/dev-server start` / `stop` だけで動かす（§5）。
 - **音 / autoplay 依存**: headless chromium では信用できない（`e2e-test.md` の既知事項）→ 実 Chrome が
   要るため **ホスト/人間へ引き継ぐ**（下記 `applyDodHandoffs` の headful 引き継ぎ）。
 

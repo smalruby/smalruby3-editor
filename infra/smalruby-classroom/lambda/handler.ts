@@ -56,9 +56,15 @@ import {
   unreturnedDeltaOnUpdate,
 } from './unreturned-count-lib';
 import {
+  type CarriedFeedback,
   SUBMISSION_STATUS_UPLOADING,
+  carriedFeedbackAttributes,
+  carriedFeedbackOf,
   isCommittedSubmission,
   latestCommittedSubmission,
+  previousTeacherCommentOf,
+  resubmitRequestedOf,
+  unchangedSinceReadCondition,
 } from './submission-lib';
 import { ttlWithinClassroom } from './retention-lib';
 import { googleClassroomMock, googleClassroomMockScenario } from './google-classroom-mock';
@@ -467,6 +473,16 @@ class PeerViewForbiddenError extends Error {
       : 'Submit your own work to see classmates\' submissions');
     this.name = 'PeerViewForbiddenError';
     this.reason = reason;
+  }
+}
+
+// The submission was deleted because the student resubmitted (#5513). The GUI
+// tells it apart by `reason`. The text stays the one the released GUI already
+// translates (classroom-error-messages.js); it shows an unknown one in English.
+class SubmissionReplacedError extends Error {
+  constructor() {
+    super('Submission not found');
+    this.name = 'SubmissionReplacedError';
   }
 }
 
@@ -2724,10 +2740,10 @@ async function handleCreateSubmission(
   const confirm = body.confirm === true;
   const seatSubmissions = await querySeatSubmissions(classroomId, memberId);
   // A teacher's "hide from classmates" survives a resubmission (#1239): the
-  // student must not be able to lift it by submitting again.
-  const hiddenFromPeers = latestCommittedSubmission(seatSubmissions)?.hiddenFromPeers === true;
-  const replaced = seatSubmissions.filter(item => !confirm || !isCommittedSubmission(item));
-  const deletedPrevious = await deleteSubmissions(classroomId, replaced, confirm);
+  // student must not be able to lift it by submitting again. The previous
+  // comment (#5513) is carried only by the write that replaces the row.
+  const carried = carriedFeedbackOf(seatSubmissions);
+  if (confirm) await deleteUploadingLeftovers(classroomId, seatSubmissions);
 
   const submissionId = crypto.randomUUID();
   const now = new Date().toISOString();
@@ -2783,7 +2799,9 @@ async function handleCreateSubmission(
       thumbnailS3Key: s3KeyThumbnail,
       screenshotCount,
       ...(screenshotLabels ? { screenshotLabels } : {}),
-      ...(hiddenFromPeers ? { hiddenFromPeers } : {}),
+      ...(confirm
+        ? (carried.hiddenFromPeers ? { hiddenFromPeers: true } : {})
+        : carriedFeedbackAttributes(carried)),
       status: confirm ? SUBMISSION_STATUS_UPLOADING : 'submitted',
       submittedAt: now,
       updatedAt: now,
@@ -2795,6 +2813,7 @@ async function handleCreateSubmission(
   // submission counts, minus the replaced one if it was still unreturned.
   // A confirmed submission counts only once /complete makes it `submitted`.
   if (!confirm) {
+    const deletedPrevious = await replaceSubmissions(classroomId, submissionId, seatSubmissions, carried);
     await adjustUnreturnedCount(classroomId, unreturnedDeltaOnSubmit(deletedPrevious));
   }
 
@@ -2813,52 +2832,141 @@ async function handleCreateSubmission(
 }
 
 /**
- * Delete submissions of one seat: the row first, then its S3 objects
+ * Delete one submission row if `condition` still holds, then its S3 objects
  * (best-effort), so a failure in between never leaves a row whose files are gone.
  * @param classroomId - assignment
- * @param items - rows to delete
- * @param onlyUploading - delete a row only while it is still `uploading` (its
- *   files too). The rows come from an eventually consistent GSI read, so one
- *   that looks `uploading` may have been confirmed meanwhile (#2854).
- * @returns the newest committed row this request really removed (ALL_OLD), for
- *   unreturnedCount (#1972) — the GSI read is eventually consistent and may
- *   predate a return — or null when none was removed
+ * @param submissionId - row to delete
+ * @param condition - the DeleteItem condition
+ * @returns the deleted row (ALL_OLD), or null when the condition did not hold
+ *   (including when the row was already gone)
  */
-async function deleteSubmissions(
-  classroomId: string, items: Record<string, unknown>[], onlyUploading = false,
+async function deleteSubmissionIf(
+  classroomId: string, submissionId: string, condition: ReturnType<typeof unchangedSinceReadCondition>,
 ): Promise<Record<string, unknown> | null> {
+  let old: Record<string, unknown> | undefined;
+  try {
+    const deleted = await docClient.send(new DeleteCommand({
+      TableName: SUBMISSIONS_TABLE,
+      Key: { classroomId, submissionId },
+      ...condition,
+      ReturnValues: 'ALL_OLD',
+    }));
+    old = deleted?.Attributes;
+  } catch (err) {
+    if ((err as { name?: string })?.name === 'ConditionalCheckFailedException') return null;
+    throw err;
+  }
+  if (!old) return null;
+  const screenshots = (old.screenshotCount as number) || 0;
+  const deleteKeys = [
+    `${classroomId}/${submissionId}/project.sb3`,
+    `${classroomId}/${submissionId}/thumbnail.png`,
+    ...Array.from({ length: screenshots }, (_, i) => `${classroomId}/${submissionId}/screenshot-${i}.png`),
+  ];
+  await Promise.allSettled(
+    deleteKeys.map(key => s3Client.send(new DeleteObjectCommand({ Bucket: SUBMISSIONS_BUCKET, Key: key }))),
+  );
+  return old;
+}
+
+/**
+ * Delete the seat's unconfirmed `uploading` leftovers. The rows come from an
+ * eventually consistent GSI read, so one that looks `uploading` may have been
+ * confirmed meanwhile (#2854): it is deleted only while it still is.
+ * @param classroomId - assignment
+ * @param items - the seat's submissions
+ */
+async function deleteUploadingLeftovers(classroomId: string, items: Record<string, unknown>[]): Promise<void> {
+  for (const item of items.filter(i => !isCommittedSubmission(i))) {
+    await deleteSubmissionIf(classroomId, item.submissionId as string, {
+      ConditionExpression: '#st = :uploading',
+      ExpressionAttributeNames: { '#st': 'status' },
+      ExpressionAttributeValues: { ':uploading': SUBMISSION_STATUS_UPLOADING },
+    });
+  }
+}
+
+/** How many times a row that keeps changing is read again before it is left in place. */
+const MAX_REPLACE_ATTEMPTS = 5;
+
+/**
+ * Delete the submissions that a new one replaces, without losing the teacher's
+ * comment (#5513). The new row already carries what `earlier` held, but
+ * `earlier` comes from an eventually consistent GSI read and the teacher may be
+ * returning the work right now. So a row is deleted only while it still holds
+ * what the new row carries; when it has changed, it is read again, the new row
+ * is corrected first, and only then is the deletion retried. At every step the
+ * comment is in at least one of the two rows.
+ * @param classroomId - assignment
+ * @param submissionId - the new submission
+ * @param earlier - the rows it replaces
+ * @param carried - what the new row was written with
+ * @returns the newest committed row this request really removed (ALL_OLD), for
+ *   unreturnedCount (#1972), or null when none was removed
+ */
+async function replaceSubmissions(
+  classroomId: string, submissionId: string, earlier: Record<string, unknown>[], carried: CarriedFeedback,
+): Promise<Record<string, unknown> | null> {
+  const rows = [...earlier];
   const removed: Record<string, unknown>[] = [];
-  for (const item of items) {
-    const prevId = item.submissionId as string;
-    let old: Record<string, unknown> | undefined;
-    try {
-      const deleted = await docClient.send(new DeleteCommand({
+  let written = carried;
+  for (let i = 0; i < rows.length; i++) {
+    const earlierId = rows[i].submissionId as string;
+    for (let attempt = 1; ; attempt++) {
+      const old = await deleteSubmissionIf(classroomId, earlierId, unchangedSinceReadCondition(rows[i]));
+      if (old) {
+        removed.push(old);
+        break;
+      }
+      const fresh = await docClient.send(new GetCommand({
         TableName: SUBMISSIONS_TABLE,
-        Key: { classroomId, submissionId: prevId },
-        ...(onlyUploading ? {
-          ConditionExpression: '#st = :uploading',
-          ExpressionAttributeNames: { '#st': 'status' },
-          ExpressionAttributeValues: { ':uploading': SUBMISSION_STATUS_UPLOADING },
-        } : {}),
-        ReturnValues: 'ALL_OLD',
+        Key: { classroomId, submissionId: earlierId },
+        ConsistentRead: true,
       }));
-      old = deleted?.Attributes as Record<string, unknown> | undefined;
-    } catch (err) {
-      if (!onlyUploading || (err as { name?: string })?.name !== 'ConditionalCheckFailedException') throw err;
-      continue;
+      if (!fresh.Item) break; // Already deleted by another request.
+      if (attempt >= MAX_REPLACE_ATTEMPTS) {
+        // Almost every reader takes the seat's newest row, and the next submission deletes the leftover.
+        console.error('replaced submission kept changing; left in place:', { classroomId, submissionId: earlierId });
+        break;
+      }
+      rows[i] = fresh.Item;
+      const next = carriedFeedbackOf(rows);
+      if (JSON.stringify(next) !== JSON.stringify(written)) {
+        // The new row is gone: a newer submission replaced it, and deletes the earlier rows itself.
+        if (!(await rewriteCarriedFeedback(classroomId, submissionId, next))) return latestCommittedSubmission(removed);
+        written = next;
+      }
     }
-    if (old) removed.push(old);
-    const prevScreenshots = ((old || item).screenshotCount as number) || 0;
-    const deleteKeys = [
-      `${classroomId}/${prevId}/project.sb3`,
-      `${classroomId}/${prevId}/thumbnail.png`,
-      ...Array.from({ length: prevScreenshots }, (_, i) => `${classroomId}/${prevId}/screenshot-${i}.png`),
-    ];
-    await Promise.allSettled(
-      deleteKeys.map(key => s3Client.send(new DeleteObjectCommand({ Bucket: SUBMISSIONS_BUCKET, Key: key }))),
-    );
   }
   return latestCommittedSubmission(removed);
+}
+
+/**
+ * Correct what a new submission carries from the ones it replaces (#5513).
+ * `hiddenFromPeers` is only ever turned on here, never off (#1239).
+ * @param classroomId - assignment
+ * @param submissionId - the new submission
+ * @param carried - what it should carry
+ * @returns false when the submission no longer exists
+ */
+async function rewriteCarriedFeedback(
+  classroomId: string, submissionId: string, carried: CarriedFeedback,
+): Promise<boolean> {
+  const attributes = Object.entries(carriedFeedbackAttributes(carried));
+  try {
+    await docClient.send(new UpdateCommand({
+      TableName: SUBMISSIONS_TABLE,
+      Key: { classroomId, submissionId },
+      UpdateExpression: `SET ${attributes.map(([name], i) => `${name} = :c${i}`).join(', ')}${
+        carried.previousTeacherComment ? '' : ' REMOVE previousTeacherComment'}`,
+      ConditionExpression: 'attribute_exists(submissionId)',
+      ExpressionAttributeValues: Object.fromEntries(attributes.map(([, value], i) => [`:c${i}`, value])),
+    }));
+    return true;
+  } catch (err) {
+    if ((err as { name?: string })?.name === 'ConditionalCheckFailedException') return false;
+    throw err;
+  }
 }
 
 /** True when S3 reports the object as missing (HeadObject has no body, so only the status tells). */
@@ -2923,10 +3031,10 @@ async function handleCompleteSubmission(
   const earlier = seatSubmissions.filter(item =>
     item.submissionId !== submissionId
     && (isCommittedSubmission(item) || String(item.submittedAt || '') < createdAt));
-  // The teacher may have hidden the previous submission while this one was
-  // uploading; the hide must survive the replacement (#1239).
-  const hiddenFromPeers = row.hiddenFromPeers === true
-    || latestCommittedSubmission(earlier)?.hiddenFromPeers === true;
+  // The teacher may have returned or hidden the previous submission while this
+  // one was uploading; the comment (#5513) and the hide (#1239) must survive.
+  const carried = carriedFeedbackOf(earlier);
+  const carriedAttributes = Object.entries(carriedFeedbackAttributes(carried));
 
   const now = new Date().toISOString();
   let updated: Record<string, unknown>;
@@ -2934,14 +3042,15 @@ async function handleCompleteSubmission(
     const result = await docClient.send(new UpdateCommand({
       TableName: SUBMISSIONS_TABLE,
       Key: { classroomId, submissionId },
-      UpdateExpression: `SET #st = :st, submittedAt = :sa, updatedAt = :ua${hiddenFromPeers ? ', hiddenFromPeers = :hp' : ''}`,
+      UpdateExpression: `SET #st = :st, submittedAt = :sa, updatedAt = :ua${
+        carriedAttributes.map(([name], i) => `, ${name} = :c${i}`).join('')}`,
       // Only the request that moves it out of `uploading` deletes the
       // previous submission and counts it (a double click must not count twice).
       ConditionExpression: '#st = :uploading',
       ExpressionAttributeNames: { '#st': 'status' },
       ExpressionAttributeValues: {
         ':st': 'submitted', ':sa': now, ':ua': now, ':uploading': SUBMISSION_STATUS_UPLOADING,
-        ...(hiddenFromPeers ? { ':hp': true } : {}),
+        ...Object.fromEntries(carriedAttributes.map(([, value], i) => [`:c${i}`, value])),
       },
       ReturnValues: 'ALL_NEW',
     }));
@@ -2957,7 +3066,7 @@ async function handleCompleteSubmission(
     throw new NotFoundError('Submission not found');
   }
 
-  const deletedPrevious = await deleteSubmissions(classroomId, earlier);
+  const deletedPrevious = await replaceSubmissions(classroomId, submissionId, earlier, carried);
   await adjustUnreturnedCount(classroomId, unreturnedDeltaOnSubmit(deletedPrevious));
 
   return completed(updated);
@@ -3187,6 +3296,8 @@ async function handleListSubmissions(
         status: item.status,
         submittedAt: item.submittedAt,
         teacherComment: item.teacherComment || null,
+        resubmitRequested: resubmitRequestedOf(item),
+        previousTeacherComment: previousTeacherCommentOf(item),
         thumbnailUrl,
         projectUrl,
         screenshotUrls,
@@ -3202,6 +3313,25 @@ async function handleListSubmissions(
   };
 }
 
+/**
+ * Whether the student has replaced this submission with a new one (#5513).
+ * Read only when the row is missing. New rows remember the ids they replaced
+ * (`replacedSubmissionIds`), so this also tells for a teacher's page that was
+ * opened several submissions ago.
+ */
+async function wasSubmissionReplaced(classroomId: string, submissionId: string): Promise<boolean> {
+  const rows = await queryAll({
+    TableName: SUBMISSIONS_TABLE,
+    KeyConditionExpression: 'classroomId = :cid',
+    FilterExpression: 'contains(replacedSubmissionIds, :sid)',
+    ExpressionAttributeValues: { ':cid': classroomId, ':sid': submissionId },
+    ProjectionExpression: 'submissionId',
+    // The new row may have been written just now.
+    ConsistentRead: true,
+  });
+  return rows.length > 0;
+}
+
 async function handleUpdateSubmission(
   identity: TeacherIdentity, classroomId: string, submissionId: string, body: Record<string, unknown>
 ): Promise<APIGatewayProxyStructuredResultV2> {
@@ -3214,11 +3344,16 @@ async function handleUpdateSubmission(
     throw new AuthError('Not authorized to update submissions');
   }
 
-  // Verify submission exists
+  // Verify submission exists. Read consistently: the mark below depends on
+  // whether it has been returned, possibly just now.
   const submission = await docClient.send(new GetCommand({
     TableName: SUBMISSIONS_TABLE,
     Key: { classroomId, submissionId },
+    ConsistentRead: true,
   }));
+  if (!submission.Item && await wasSubmissionReplaced(classroomId, submissionId)) {
+    throw new SubmissionReplacedError();
+  }
   if (!submission.Item || !isCommittedSubmission(submission.Item)) {
     throw new ValidationError('Submission not found');
   }
@@ -3257,6 +3392,20 @@ async function handleUpdateSubmission(
     exprValues[':st'] = 'returned';
   }
 
+  if (body.resubmitRequested !== undefined && typeof body.resubmitRequested !== 'boolean') {
+    throw new ValidationError('resubmitRequested must be a boolean');
+  }
+  if (body.resubmitRequested !== undefined && updates.status !== 'returned' && submission.Item.status !== 'returned') {
+    throw new ValidationError('resubmitRequested can only be set on a returned submission');
+  }
+  if (body.resubmitRequested !== undefined || updates.status === 'returned') {
+    // "Fix it and submit again" (#5513). A return without it means "seen".
+    updates.resubmitRequested = body.resubmitRequested === true;
+    exprParts.push('#rr = :rr');
+    exprNames['#rr'] = 'resubmitRequested';
+    exprValues[':rr'] = updates.resubmitRequested;
+  }
+
   if (exprParts.length === 0) {
     throw new ValidationError('No fields to update');
   }
@@ -3265,22 +3414,29 @@ async function handleUpdateSubmission(
   exprNames['#ua'] = 'updatedAt';
   exprValues[':ua'] = updates.updatedAt;
 
-  const updated = await docClient.send(new UpdateCommand({
-    TableName: SUBMISSIONS_TABLE,
-    Key: { classroomId, submissionId },
-    UpdateExpression: `SET ${exprParts.join(', ')}`,
-    ExpressionAttributeNames: exprNames,
-    ExpressionAttributeValues: exprValues,
-    // The old status (atomic with this write) decides whether this request
-    // is the one that returned it — two clicks must not count twice (#1972).
-    ReturnValues: 'UPDATED_OLD',
-  }));
+  let updated;
+  try {
+    updated = await docClient.send(new UpdateCommand({
+      TableName: SUBMISSIONS_TABLE,
+      Key: { classroomId, submissionId },
+      UpdateExpression: `SET ${exprParts.join(', ')}`,
+      // If the student resubmitted between the GetItem above and this write, the
+      // row is gone. Without this the update would recreate it, and the teacher
+      // would believe that the comment had reached the student (#5513).
+      ConditionExpression: 'attribute_exists(submissionId)',
+      ExpressionAttributeNames: exprNames,
+      ExpressionAttributeValues: exprValues,
+      // The old status (atomic with this write) decides whether this request
+      // is the one that returned it — two clicks must not count twice (#1972).
+      ReturnValues: 'UPDATED_OLD',
+    }));
+  } catch (err) {
+    if ((err as { name?: string })?.name === 'ConditionalCheckFailedException') throw new SubmissionReplacedError();
+    throw err;
+  }
 
   if (updates.status === 'returned') {
-    // Only the value returned atomically by this write counts. If the student
-    // resubmitted between the GetItem above and this Update, the Update has
-    // just recreated the deleted row and UPDATED_OLD carries no status — the
-    // re-read status must not stand in for it, or the count drifts (#1972).
+    // Only the value returned atomically by this write counts, not the one read above (#1972).
     const oldStatus = updated?.Attributes?.status;
     if (oldStatus !== undefined && oldStatus !== 'returned') {
       try {
@@ -3986,6 +4142,8 @@ async function handleVerifySession(sessionToken: string): Promise<APIGatewayProx
       status: item.status,
       submittedAt: item.submittedAt,
       teacherComment: item.teacherComment || null,
+      resubmitRequested: resubmitRequestedOf(item),
+      previousTeacherComment: previousTeacherCommentOf(item),
     };
   }
   const todayAssignmentId = await readTodayAssignmentId(owningGroup);
@@ -4177,12 +4335,14 @@ async function loadSwitchTarget(
  * @param classroomId - パスの課題（セッションの課題と同じでなければ 401）
  * @param options - 読み方
  * @param options.allowExpiredCurrent - いまの課題の保存期限（TTL）が切れていても読む（#3876）。
- *   課題の一覧だけが使い、生徒が同じクラスの期限内の課題へ移れるようにする。アーカイブは今までどおり 404
+ *   課題の一覧とふりかえりが使い、生徒が同じクラスの期限内の課題を見られるようにする
+ * @param options.allowArchivedCurrent - いまの課題がアーカイブされていても読み、その課題の行も返す（#5513）。
+ *   ふりかえりだけが使う（一覧は 404 のまま）。ほかのアーカイブした課題は返さない
  * @returns クラス・課題（生きているもの）・各課題の状態と最新の確定した提出・いまの課題の期限が切れたか。
  *   クラスに属さなければ group は null
  */
 async function loadSeatClassAssignments(
-  sessionToken: string, classroomId: string, options: { allowExpiredCurrent?: boolean } = {},
+  sessionToken: string, classroomId: string, options: { allowExpiredCurrent?: boolean; allowArchivedCurrent?: boolean } = {},
 ): Promise<{
   classroom: Record<string, unknown>;
   currentExpired: boolean;
@@ -4198,8 +4358,11 @@ async function loadSeatClassAssignments(
 }> {
   const { session, classroom } = await loadStudentClassContext(sessionToken, classroomId);
   const nowSec = Math.floor(Date.now() / 1000);
-  const currentExpired = classroom.status === 'active' && isTtlExpired(classroom, nowSec);
-  if (!isLiveAssignment(classroom, nowSec) && !(options.allowExpiredCurrent && currentExpired)) {
+  const currentExpired = isTtlExpired(classroom, nowSec);
+  const currentArchived = classroom.status === 'archived';
+  const allowed = (classroom.status === 'active' || (options.allowArchivedCurrent && currentArchived))
+    && (options.allowExpiredCurrent || !currentExpired);
+  if (!allowed) {
     throw new NotFoundError('This classroom is no longer active');
   }
   const group = await getOwningGroup(classroom);
@@ -4218,7 +4381,9 @@ async function loadSeatClassAssignments(
   const active = (await listAssignmentsInGroups([group.groupId as string]))
     .filter(item => isLiveAssignment(item, nowSec));
 
-  const rows = await Promise.all(active.map(async (item) => {
+  // active には足さない（アーカイブした課題は「今日の課題」にならない）。
+  const shown = currentArchived && !currentExpired ? [...active, classroom] : active;
+  const rows = await Promise.all(shown.map(async (item) => {
     const id = item.classroomId as string;
     const [submissions, membership, taught] = await Promise.all([
       // TTL が切れて消えるのを待っている提出は、もう無いものとして読む（peer-submissions・continuable-submissions と同じ）。
@@ -4319,6 +4484,15 @@ export function assignmentDescriptionOf(item: Record<string, unknown>): string |
 }
 
 /**
+ * 生徒が作品を出す課題か。レッスンの課題は、作品も出す設定（`submitWork`）のときだけ。
+ * @param item - 課題の行
+ */
+function assignmentTakesWork(item: Record<string, unknown>): boolean {
+  const lesson = lessonSettingOf(item);
+  return lesson === null || lesson.submitWork === true;
+}
+
+/**
  * 自分の提出のふりかえり（#3814）: 同じクラスの課題ごとに、自分の席の最新の提出の画像を返す。
  * 席の読み方は課題の一覧（handleListClassAssignments）と同じ。返すのは見るための画像
  * （サムネイル・プログラムの画像とスプライトの名前）と、返却した提出の先生のコメントだけで、
@@ -4331,15 +4505,29 @@ export function assignmentDescriptionOf(item: Record<string, unknown>): string |
 async function handleListMyClassSubmissions(
   sessionToken: string, classroomId: string,
 ): Promise<APIGatewayProxyStructuredResultV2> {
-  const { classroom, group, topics, rows } = await loadSeatClassAssignments(sessionToken, classroomId);
+  // いまの課題が期限切れ・アーカイブでも、残りの回は見返せるようにする（#5513）。
+  const { classroom, currentExpired, group, topics, active, rows } = await loadSeatClassAssignments(
+    sessionToken, classroomId, { allowExpiredCurrent: true, allowArchivedCurrent: true },
+  );
   if (!group) {
     return {
       statusCode: 200,
-      body: JSON.stringify({ groupId: null, className: classroom.className || null, topics: [], assignments: [] }),
+      body: JSON.stringify({
+        groupId: null, className: classroom.className || null, topics: [], todayAssignmentId: null,
+        assignments: [], currentExpired,
+      }),
     };
   }
-  const assignments = await Promise.all(rows.map(async ({ item, status, latest }) => ({
+  const assignments = await Promise.all(rows.map(async ({ item, status, latest, taught }) => ({
     ...classAssignmentRowOf(item, status),
+    // taught・standardSource は課題の一覧と同じ値。ふりかえりのために 2 つの口を読まなくて済むように（#5513）。
+    taught,
+    standardSource: standardSourceOf(item),
+    // 「提出のない回」を見分けるため。どちらも生徒が GET /classrooms/{id}/assignment で読める（#5513）。
+    hasLesson: lessonSettingOf(item) !== null,
+    submitWork: assignmentTakesWork(item),
+    // いま開いている課題を先生がアーカイブした（もう提出できない）。
+    archived: item.status === 'archived',
     // description: ふりかえりの 1 枚に課題の説明の 1 行目を出すため（#4438・足すだけ）。
     description: assignmentDescriptionOf(item),
     submission: latest
@@ -4349,6 +4537,8 @@ async function handleListMyClassSubmissions(
         screenshotUrls: await screenshotUrlsOf(latest),
         screenshotLabels: screenshotLabelsOf(latest),
         teacherComment: latest.status === 'returned' ? (latest.teacherComment || null) : null,
+        resubmitRequested: resubmitRequestedOf(latest),
+        previousTeacherComment: previousTeacherCommentOf(latest),
       }
       : null,
   })));
@@ -4358,7 +4548,9 @@ async function handleListMyClassSubmissions(
       groupId: group.groupId,
       className: group.name || classroom.className || null,
       topics,
+      todayAssignmentId: resolveTodayAssignmentId(group, active.map(item => item.classroomId as string)),
       assignments: sortClassAssignments(assignments, topics),
+      currentExpired,
     }),
   };
 }
@@ -9202,6 +9394,9 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
     }
     if (err instanceof ConflictError) {
       return { statusCode: 409, headers: corsHeaders, body: JSON.stringify({ error: err.message }) };
+    }
+    if (err instanceof SubmissionReplacedError) {
+      return { statusCode: 409, headers: corsHeaders, body: JSON.stringify({ error: err.message, reason: 'submissionReplaced' }) };
     }
     if (err instanceof PeerViewForbiddenError) {
       return { statusCode: 403, headers: corsHeaders, body: JSON.stringify({ error: err.message, reason: err.reason }) };
