@@ -1,3 +1,4 @@
+import { findCourse } from '../../../../src/lib/lessons/courses';
 import {
     activityDiagramEvent,
     sendActivityDiagramEvent,
@@ -11,6 +12,7 @@ import {
     createLessonAnalyticsMemo,
     lessonAnalyticsSnapshot,
     lessonEventIds,
+    lessonEventToSend,
     materialOpenEvent,
     sendLessonEvent,
     sendMaterialOpenEvent,
@@ -26,6 +28,7 @@ const closed = {
     hintVisible: false,
     hintIndex: 0,
     justCompletedId: null,
+    mostlyDoneCourseId: null,
     libraryVisible: false,
     libraryFocus: false,
     teacherLoggedIn: false,
@@ -255,6 +258,7 @@ describe('lesson analytics', () => {
             hintVisible: true,
             hintIndex: 2,
             justCompletedId: null,
+            mostlyDoneCourseId: null,
             libraryVisible: true,
             libraryFocus: true,
             teacherLoggedIn: true,
@@ -476,5 +480,71 @@ describe('related material analytics (#2795)', () => {
         const quiet = jest.fn();
         sendMaterialOpenEvent(course, 'kairyudo-twoway-web', { teacherLoggedIn: true }, quiet);
         expect(quiet).not.toHaveBeenCalled();
+    });
+});
+
+describe('most of a course is done (course_mostly_done)', () => {
+    const course = findCourse('array-index');
+    const challengeIds = course.lessons.flatMap((lesson) => lesson.challenges.map((c) => c.id));
+    const stateAfter = (count, lessonMode = {}) => {
+        const done = challengeIds.slice(0, count);
+        const last = done[count - 1];
+        const challenges = Object.fromEntries(
+            done.map((id) => [id, { completedAt: '2027-01-01T00:00:00.000Z', courseId: course.id, lessonId: 'x' }]),
+        );
+        return {
+            scratchGui: {
+                lessonMode: {
+                    courseId: course.id,
+                    lessonId: 'array-index-l3',
+                    challengeId: last,
+                    justCompletedId: last,
+                    justCompletedNew: true,
+                    progress: { version: 1, challenges },
+                    ...lessonMode,
+                },
+                modals: {},
+            },
+        };
+    };
+
+    test('70% rounded up: 7 of 9 is the time, 6 and 8 are not', () => {
+        expect(challengeIds).toHaveLength(9);
+        expect(lessonAnalyticsSnapshot(stateAfter(6)).mostlyDoneCourseId).toBeNull();
+        expect(lessonAnalyticsSnapshot(stateAfter(7)).mostlyDoneCourseId).toBe('array-index');
+        expect(lessonAnalyticsSnapshot(stateAfter(8)).mostlyDoneCourseId).toBeNull();
+    });
+
+    test('doing the 7th one again is not the time', () => {
+        expect(lessonAnalyticsSnapshot(stateAfter(7, { justCompletedNew: false })).mostlyDoneCourseId).toBeNull();
+    });
+
+    test('is sent after challenge_complete, with the course only', () => {
+        const events = run([
+            [opened({ hintVisible: false }), 0],
+            [opened({ hintVisible: false, justCompletedId: 'blocks-l1-click-say', mostlyDoneCourseId: 'c' }), 1000],
+        ]);
+        expect(actions(events)).toEqual(['challenge_open', 'challenge_complete', 'course_mostly_done']);
+        expect(events[2]).toEqual({
+            category: 'lessons',
+            action: 'course_mostly_done',
+            label: 'c',
+            course_id: 'c',
+            lesson_id: undefined,
+            challenge_id: undefined,
+            from_assignment: undefined,
+            page: undefined,
+            seconds: undefined,
+        });
+    });
+
+    test('is sent once on the device, even after the records are cleared', () => {
+        window.localStorage.clear();
+        const event = { action: 'course_mostly_done', course_id: 'array-index' };
+        expect(lessonEventToSend(event)).toBe(true);
+        expect(lessonEventToSend(event)).toBe(false);
+        expect(lessonEventToSend({ ...event, course_id: 'trace-table' })).toBe(true);
+        expect(lessonEventToSend({ action: 'challenge_open', course_id: 'array-index' })).toBe(true);
+        expect(lessonEventToSend({ action: 'challenge_open', course_id: 'array-index' })).toBe(true);
     });
 });

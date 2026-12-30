@@ -14,6 +14,7 @@ import {
     getSharedLessonAnalyticsMemo,
     installVisibilityTracking,
     lessonAnalyticsSnapshot,
+    lessonEventToSend,
     setSharedLessonAnalyticsMemo,
     stepLessonAnalytics,
 } from '../lib/lessons/lesson-analytics';
@@ -27,6 +28,7 @@ const LessonAnalytics = ({
     hintVisible = false,
     hintIndex = 0,
     justCompletedId = null,
+    mostlyDoneCourseId = null,
     libraryVisible = false,
     libraryFocus = false,
     teacherLoggedIn = false,
@@ -46,6 +48,7 @@ const LessonAnalytics = ({
             hintVisible,
             hintIndex,
             justCompletedId,
+            mostlyDoneCourseId,
             libraryVisible,
             libraryFocus,
             teacherLoggedIn,
@@ -54,7 +57,7 @@ const LessonAnalytics = ({
         setSharedLessonAnalyticsMemo(memo);
         events.forEach((event) => {
             try {
-                send(event);
+                if (lessonEventToSend(event)) send(event);
             } catch (_e) {
                 // 計測に失敗してもレッスンは止めない
             }
@@ -68,6 +71,7 @@ const LessonAnalytics = ({
         hintVisible,
         hintIndex,
         justCompletedId,
+        mostlyDoneCourseId,
         libraryVisible,
         libraryFocus,
         teacherLoggedIn,
@@ -88,6 +92,8 @@ LessonAnalytics.propTypes = {
     lessonId: PropTypes.string,
     libraryFocus: PropTypes.bool,
     libraryVisible: PropTypes.bool,
+    // いまの「できた」で 7 割に届いたコース
+    mostlyDoneCourseId: PropTypes.string,
     // 先生がクラス管理にログイン中か（そのときは送らない）
     teacherLoggedIn: PropTypes.bool,
     // テスト用: 時計と送り先

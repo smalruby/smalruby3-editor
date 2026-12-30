@@ -1,0 +1,146 @@
+// === Smalruby: This file is Smalruby-specific (answer problems: check the data of the problems) ===
+// 問題のデータの形の検査（純粋関数）。単体テストで流す。新しい問題を足したときに、画面を開く前にまちがいが分かる。
+import { PROBLEM_KINDS } from './problem-kinds';
+import { countAnswers, fillBlanks, findStep, programOf, sourceOf, tableOf } from './problem-program';
+import { traceProgram } from './trace-program';
+
+export { PROBLEM_KINDS };
+
+const HINT_COUNT = 3;
+const isText = (value) => typeof value === 'string' && value.trim() !== '';
+const isTextList = (value) => Array.isArray(value) && value.length > 0 && value.every(isText);
+
+/**
+ * 問題の文に「表」とあるか（「表示」「表す」「代表」などは数えない）。あれば、画面に表が要る。
+ * @param {object} step - 問題。
+ * @returns {boolean} あれば true。
+ */
+export const saysTable = (step) => {
+    const { task = '', text = [], questions = [], hints = [], note = '' } = step;
+    return [task, ...text, ...questions.map((question) => question.text), ...hints, note].some((sentence) =>
+        /(?:^|[^代発])表(?![示現面さしすせ])/.test(sentence),
+    );
+};
+
+/**
+ * 追える（途中で止まらない）プログラムか。
+ * @param {object} course - 問題のコース。
+ * @param {string} program - プログラム。
+ * @returns {boolean} 追えるなら true。
+ */
+const isRunnable = (course, program) => isText(program) && !traceProgram(sourceOf(course, program)).error;
+
+const checkTable = (course, step, tell) => {
+    if (!isRunnable(course, step.src)) tell('src が無いか、途中で止まります');
+    if (!step.probe || !Number.isInteger(step.probe.line) || !isTextList(step.probe.cols)) {
+        tell('probe に、行の番号（line）と列の式（cols）が要ります');
+        return;
+    }
+    if (!isText(step.src)) return;
+    if (step.names && step.names.length !== step.probe.cols.length) tell('names の数が、表の列の数とちがいます');
+    const { rows, given } = tableOf(course, step);
+    const isSameSize =
+        rows.length > 0 &&
+        Array.isArray(given) &&
+        given.length === rows.length &&
+        given.every((row, i) => row.length === rows[i].length);
+    if (!isSameSize) tell(`given の大きさが、表（${rows.length} 行 ${step.probe.cols.length} 列）とちがいます`);
+    else if (!given.flat().includes(0)) tell('given に、生徒が書く欄（0）がありません');
+};
+
+const checkCount = (course, step, tell) => {
+    if (!isRunnable(course, programOf(course, step))) tell('src か srcOf が無いか、途中で止まります');
+    if (!step.showTable) tell('showTable に、いっしょに見せる表の問題の id が要ります');
+    const questions = Array.isArray(step.questions) ? step.questions : [];
+    if (questions.length === 0) tell('questions がありません');
+    else if (!questions.every(({ text, of }) => isText(text) && ['count', 'checks'].includes(of))) {
+        tell('questions に、問いの文（text）と、count か checks（of）が要ります');
+    } else if (programOf(course, step) && countAnswers(course, step).includes(0)) {
+        tell('questions に、一度も動かない行の問いがあります');
+    }
+};
+
+const checkBlank = (course, step, tell) => {
+    if (!isText(step.src)) tell('src がありません');
+    const blanks = step.blanks || {};
+    const names = Object.keys(blanks);
+    const inProgram = [...new Set((step.src || '').match(/【.】/g) || [])].map((blank) => blank[1]);
+    const isSet = names.length > 0 && names.length === inProgram.length && inProgram.every((name) => blanks[name]);
+    if (!isSet) tell('blanks が、プログラムの空欄（【ア】）と合いません');
+    if (!names.every((name) => isTextList(blanks[name]) && new Set(blanks[name]).size === blanks[name].length)) {
+        tell('blanks の選択肢が空か、同じものが 2 つあります');
+    }
+    const key = step.key || {};
+    if (!names.every((name) => blanks[name].includes(key[name]))) tell('key が、選択肢の中にありません');
+    else if (isText(step.src) && !isRunnable(course, fillBlanks(step.src, key)))
+        tell('key を入れると、途中で止まります');
+    const isWhyOfWrong = Object.entries(step.why || {}).every(([name, reasons]) =>
+        Object.keys(reasons).every((option) => (blanks[name] || []).includes(option) && option !== key[name]),
+    );
+    if (!isWhyOfWrong) tell('why に、まちがいの選択肢でないものがあります');
+};
+
+const checkEdit = (course, step, tell) => {
+    if (!isText(step.src)) tell('src がありません');
+    if (!isRunnable(course, step.answer)) tell('answer が無いか、途中で止まります');
+    const programs = [step.src || '', step.answer || ''];
+    const alt = step.alt || [];
+    if (alt.length === 0) tell('alt（裏で変える数）がありません');
+    if (!alt.every(([from]) => programs.every((program) => program.includes(from)))) {
+        tell('alt の元の書き方が、src と answer の両方にはありません');
+    }
+    if (!(step.traps || []).every(([from]) => programs.some((program) => program.includes(from)))) {
+        tell('traps の元の書き方が、src にも answer にもありません');
+    }
+    const hints = step.hints || [];
+    if (hints.length !== HINT_COUNT || !isTextList(hints)) tell(`hints は ${HINT_COUNT} 段階にします`);
+    if (!/書きかえる問題/.test(hints[0] || '')) tell('hints の 1 つめに「書きかえる問題」と書きます');
+};
+
+const CHECKS = {
+    [PROBLEM_KINDS.TABLE]: checkTable,
+    [PROBLEM_KINDS.COUNT]: checkCount,
+    [PROBLEM_KINDS.BLANK]: checkBlank,
+    [PROBLEM_KINDS.EDIT]: checkEdit,
+};
+
+/**
+ * 問題のコースのデータの形を確かめる。
+ * @param {object} course - 問題のコース。
+ * @returns {Array<string>} まちがい（`<問題の id>: <項目> …`）。無ければ空。
+ */
+export const validateProblemCourse = (course) => {
+    const problems = [];
+    const seen = new Set();
+    const useId = (id) => {
+        if (!isText(id)) problems.push('id の無いものがあります');
+        else if (seen.has(id)) problems.push(`${id}: id が 2 つあります`);
+        seen.add(id);
+    };
+    useId(course.id);
+    ['title', 'about'].forEach((field) => {
+        if (!isText(course[field])) problems.push(`${course.id}: ${field} がありません`);
+    });
+    course.lessons.forEach((lesson) => {
+        useId(lesson.id);
+        if (!isText(lesson.title)) problems.push(`${lesson.id}: title がありません`);
+        lesson.steps.forEach((step) => {
+            const tell = (message) => problems.push(`${step.id}: ${message}`);
+            useId(step.id);
+            ['title', 'task', 'note'].forEach((field) => {
+                if (!isText(step[field])) tell(`${field} がありません`);
+            });
+            if (!isTextList(step.text)) tell('text がありません');
+            if (step.srcOf && !programOf(course, step)) tell('srcOf の問題か、そのプログラムがありません');
+            const shown = step.showTable ? findStep(course, step.showTable) : null;
+            if (step.showTable && (!shown || !shown.probe)) tell('showTable の問題に、表がありません');
+            else if (saysTable(step) && step.kind !== PROBLEM_KINDS.TABLE && !step.showTable) {
+                tell('showTable がありません。文に「表」があるので、表をいっしょに見せます');
+            }
+            const check = CHECKS[step.kind];
+            if (check) check(course, step, tell);
+            else tell(`kind「${step.kind}」はありません`);
+        });
+    });
+    return problems;
+};

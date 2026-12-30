@@ -35,6 +35,7 @@ import TipsLibrary from '../../containers/tips-library.jsx';
 import Cards from '../../containers/cards.jsx';
 // === Smalruby: Start of lesson mode ===
 import LessonMode from '../../containers/lesson-mode.jsx';
+import LessonAnswer from '../../containers/lesson-answer.jsx';
 import LessonAnalytics from '../../containers/lesson-analytics.jsx';
 import LessonProgressSync from '../../containers/lesson-progress-sync.jsx';
 import LessonUrlOpener from '../../containers/lesson-url-opener.jsx';
@@ -848,6 +849,10 @@ const GUIComponent = props => {
                     </ClassroomTeacherIntl>
                     {/* === Smalruby: End of classroom teacher work bar === */}
                     <Box className={classNames(boxStyles, styles.flexWrapper)}>
+                        {/* === Smalruby: Start of lesson mode === */}
+                        {/* 答えを書く問題のあいだだけ、エディタとステージの上に重ねる */}
+                        <LessonAnswer />
+                        {/* === Smalruby: End of lesson mode === */}
                         <Box
                             role="main"
                             aria-label={intl.formatMessage(ariaMessages.editor)}

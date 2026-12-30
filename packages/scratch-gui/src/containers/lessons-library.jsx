@@ -19,6 +19,7 @@
 //     だけ・#2300）。そこから開いたチャレンジは「おさらい」（課題の数に入らない）
 import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useMemo } from 'react';
+import { useIntl } from 'react-intl';
 import { connect } from 'react-redux';
 import LessonAssignmentBand from '../components/lesson-assignment-band/lesson-assignment-band.jsx';
 import LessonsLibraryComponent from '../components/lessons-library/lessons-library.jsx';
@@ -36,6 +37,7 @@ import {
     lessonsLibraryFocusAt,
     startLessonsFocus,
 } from '../lib/lessons/lesson-progress';
+import { coursesForLocale } from '../lib/lessons/library-filter';
 import { assignmentReviewChallenges, challengeOpenContext, recommendedChallengeIds } from '../lib/lessons/readiness';
 import { requestStudentSubmit, selectStudentLesson } from '../reducers/classroom';
 import { clearLessonsLibraryFocus, reloadProgress, startChallenge } from '../reducers/lesson-mode';
@@ -48,6 +50,7 @@ const LessonsLibrary = ({
     currentChallengeId = null,
     focusChallengeId = null,
     focusTarget = null,
+    lastCourseId = null,
     lesson = null,
     onReloadProgress,
     onRequestClose,
@@ -60,6 +63,7 @@ const LessonsLibrary = ({
     teacherLoggedIn = false,
     visible,
 }) => {
+    const { locale } = useIntl();
     useEffect(() => {
         if (visible) onReloadProgress();
     }, [visible, onReloadProgress]);
@@ -83,7 +87,18 @@ const LessonsLibrary = ({
     const current = useMemo(() => currentChallengeFocus(currentChallengeId), [currentChallengeId]);
     const initialLanguage = (focus && focus.language) || (current && current.language) || null;
     const status = useMemo(() => assignmentProgress(lesson, progress), [lesson, progress]);
-    const courses = useMemo(() => (restricted ? [assignmentCourse] : COURSES), [restricted, assignmentCourse]);
+    const courses = useMemo(
+        () =>
+            restricted
+                ? [assignmentCourse]
+                : coursesForLocale(COURSES, locale, [
+                      assignmentCourse && assignmentCourse.id,
+                      focus && focus.courseId,
+                      lastCourseId,
+                      current && current.courseId,
+                  ]),
+        [assignmentCourse, current, focus, lastCourseId, locale, restricted],
+    );
     // じゅんびチェックで「おすすめ」になったチャレンジ（カードに「おすすめ」の印・#2299）
     const recommendedIds = useMemo(() => (readiness ? recommendedChallengeIds(readiness) : []), [readiness]);
     // 課題だけのときは、課題のチャレンジのあとに「おさらい（課題の外）」（じゅんびチェックとそのおすすめだけ・#2300）
@@ -165,6 +180,8 @@ LessonsLibrary.propTypes = {
     focusChallengeId: PropTypes.string,
     // focusChallengeId を URL（?lesson=）で入れたとき、URL が指したもの（'course' / 'lesson'・#4613）。「次のチャレンジ」では null
     focusTarget: PropTypes.oneOf(['course', 'lesson']),
+    // 最後に開いたチャレンジのコース（日本語タブの無い表示でも一覧に残す）
+    lastCourseId: PropTypes.string,
     // 参加している課題のレッスンの設定（assignment-progress.js の normalizeAssignmentLesson）。無ければ null
     lesson: PropTypes.shape({
         courseId: PropTypes.string.isRequired,
@@ -192,6 +209,7 @@ LessonsLibrary.propTypes = {
 const mapStateToProps = (state) => ({
     assignmentName: state.scratchGui.classroom ? state.scratchGui.classroom.assignmentName : null,
     assignmentOnly: Boolean(state.scratchGui.lessonMode.libraryAssignmentOnly),
+    lastCourseId: state.scratchGui.lessonMode.lastCourseId || null,
     lesson: selectStudentLesson(state),
     submitted: Boolean(state.scratchGui.classroom && state.scratchGui.classroom.submissionStatus),
     colorMode: state.scratchGui.settings.colorMode,

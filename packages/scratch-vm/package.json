@@ -20,6 +20,7 @@
       "node": "./dist/node/scratch-vm.js",
       "default": "./src/index.js"
     },
+    "./src/dispatch/central-dispatch": "./src/dispatch/central-dispatch.js",
     "./src/extension-support/block-type": "./src/extension-support/block-type",
     "./src/extensions/koshien/mock-maps": "./src/extensions/koshien/mock-maps.js",
     "./src/extensions/scratch3_mesh_v2/seat-naming": "./src/extensions/scratch3_mesh_v2/seat-naming.js",
