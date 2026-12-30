@@ -7,7 +7,7 @@ description: EPIC のリリース確認の人間の回（AI の回は autopilot 
 
 autopilot が EPIC を Release Check にし、観点のコメント（`<!-- autopilot-release-check round=N -->`）と
 確認ページ（artifact）を作ったあとの、**人間の確認の段**を AI が手伝うスキル。
-仕組み（観点・確認ページ・答えを渡したあと）の正は `docs/autopilot/README.md` の「リリース確認」。
+仕組み（観点・確認ページ・答えを渡したあと）の正は `docs/autopilot/release-check.md`。
 
 人間への文は、漢字かな交じりの日本語で書く（`.claude/rules/communication.md`）。
 
@@ -30,8 +30,8 @@ autopilot が EPIC を Release Check にし、観点のコメント（`<!-- auto
 
 - 「回」は autopilot の round（観点のコメントの `round=N`）と同じ数。AI の回かどうかは `release-check.js` の `isAiReleaseRound`
   （`aiReleaseEndRound` が、AI の結果の NG が 0 の round か上限の round を返す。AI の回からやり直したときは、目印の round から数える・#3944）。
-  仕組みの正は `tools/autopilot/prompts/autopilot-release-check.md` の「1.5 AI が確かめる」と `docs/autopilot/README.md` の「回ごとの進め方」。
-  相談するか AI のおすすめで進めるかの線引きの正は `docs/autopilot/README.md` の「リリース確認の線引き」。
+  仕組みの正は `tools/autopilot/prompts/autopilot-release-check.md` の「1.5 AI が確かめる」と `docs/autopilot/release-check.md` の「回ごとの進め方」。
+  相談するか AI のおすすめで進めるかの線引きの正は `docs/autopilot/consultation.md` の「リリース確認の線引き」。
 - 人間の回の 2 回目より後（人間の回で NG が出て直したあと）は、同じ形で進める。ただし、前の回で人間が OK と答え、そのあとの直しが
   画面に触れていない観点は、worker が OK を引き継いでいる（観点の本文の `- 引き継ぎ: round R で OK`・確認ページのカードの
   「↩ round R から引き継ぎ」。答えは初めから OK で埋めてある・#3888）。**引き継いだ観点は組に入れず、確かめ直さない・画面も撮らない**。
@@ -90,7 +90,7 @@ autopilot が EPIC を Release Check にし、観点のコメント（`<!-- auto
 
 ### 相談を出す前に、セッションの AI が自分で評価する（#5319）
 
-決まりと欄の正は `docs/autopilot/README.md` の「相談の評価」。
+決まりと欄の正は `docs/autopilot/consultation.md` の「相談の評価」。
 
 - **前の AI のおすすめを、そのまま人間に渡さない。** 観点のコメントに書いてある影響・案の評価・根拠を、自分で画面と
   `docs/personas/README.md`・`docs/autopilot/learned/`・関係する `.claude/rules/` に当てて確かめてから出す。違っていたら、
