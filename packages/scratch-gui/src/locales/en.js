@@ -456,6 +456,11 @@ export default {
     'gui.classroom.submitConfirm.resubmitMessage':
         'The project you submitted before will be replaced with your current project.',
     'gui.classroom.submitConfirm.resubmit': 'Submit again',
+    'gui.classroom.submitConfirm.workName': 'Project name',
+    'gui.classroom.submitConfirm.workNameHint':
+        'A name that says who and what it is for tells your teacher about your project.',
+    'gui.classroom.submitConfirm.workNameNote': "You can submit without changing it. Do not write anyone's name.",
+    'gui.classroom.reflection.workName': 'Project name: {name}',
     'gui.classroom.submitDone.title': 'Your project is submitted ✓',
     'gui.classroom.submitDone.continue': 'Continue',
     'gui.classroom.submitDone.backToToday': "Back to today's assignment",

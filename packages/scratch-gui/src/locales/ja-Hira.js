@@ -413,6 +413,11 @@ export default {
     'gui.classroom.submitConfirm.resubmitTitle': 'もういちどていしゅつします',
     'gui.classroom.submitConfirm.resubmitMessage': 'まえにだしたさくひんは、いまのさくひんにおきかわります。',
     'gui.classroom.submitConfirm.resubmit': 'もういちどていしゅつする',
+    'gui.classroom.submitConfirm.workName': 'さくひんのなまえ',
+    'gui.classroom.submitConfirm.workNameHint':
+        'だれの・なんのためのさくひんかわかるなまえにすると、せんせいにつたわります。',
+    'gui.classroom.submitConfirm.workNameNote': 'かえなくてもていしゅつできます。ひとのなまえはかかないでください。',
+    'gui.classroom.reflection.workName': 'さくひんのなまえ: {name}',
     'gui.classroom.submitDone.title': 'ていしゅつできました ✓',
     'gui.classroom.submitDone.continue': 'つづける',
     'gui.classroom.submitDone.backToToday': 'きょうの かだいに もどる',

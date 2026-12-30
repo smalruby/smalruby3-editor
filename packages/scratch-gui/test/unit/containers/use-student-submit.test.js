@@ -59,7 +59,7 @@ const setup = (targets, extra = {}) => {
         classroomState: { sessionToken: 's', classroomId: 'c1', submissionThumbnail: null },
         vm,
         scratchBlocks: { getMainWorkspace: () => ({}) },
-        projectTitle: 'ねこ',
+        workName: { name: 'ねこ', written: true },
         dispatch: jest.fn(),
         clearError: jest.fn(),
         showError: jest.fn(),
@@ -108,6 +108,7 @@ describe('useStudentSubmit — screenshotLabels (#1208)', () => {
         await submit(hook);
         expect(mockCreateSubmission).toHaveBeenCalledWith('s', 'c1', 'ねこ', 2, ['Stage', 'いぬ'], {
             confirm: true,
+            projectNameWritten: true,
         });
     });
 
