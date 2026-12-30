@@ -695,7 +695,7 @@
 }
 
 /* いまの課題の返却のコメントと並ぶ、前回の課題のコメント（#5593）。2 つでも始め方が 1300x600 に収まるように */
-.teacher-note-text.teacher-note-text-short {
+.teacher-note-text[data-short='true'] {
     max-height: calc(1.5em * 1.5);
 }
 

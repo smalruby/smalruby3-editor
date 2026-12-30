@@ -60,8 +60,8 @@ const StudentTeacherNote = ({ compact = false, context = null, dataTestId, short
                     aria-labelledby={fromId}
                     className={classNames(styles.teacherNoteText, {
                         [styles.teacherNoteTextCompact]: compact,
-                        [styles.teacherNoteTextShort]: short,
                     })}
+                    data-short={String(short)}
                     data-testid={textTestId}
                     role="region"
                     tabIndex={0}
