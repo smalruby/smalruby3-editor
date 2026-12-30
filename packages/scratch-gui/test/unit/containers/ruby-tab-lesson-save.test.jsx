@@ -298,3 +298,25 @@ test('outside a lesson they save as they are', async () => {
     expect(await putLessonProgramInProject()).toBe(true);
     expect(applied).toEqual([]);
 });
+
+// おえたとき（途中でやめたときも）に残った空欄には、正しい答えが入る。そのことを知らせる（A27）
+describe('the end of the lesson', () => {
+    test('tells that the right answers went into the blanks which were left', async () => {
+        const tab = await setup();
+        await tab.publish(lessonOf('a = 2', { fillsBlanks: true }));
+        expect(tab.gui().alerts.alertsList).toEqual([]);
+        await tab.publish(null);
+        expect(tab.gui().alerts.alertsList).toEqual(['lessonBlanksFilled']);
+    });
+
+    test('tells nothing when no blank was left, or when another project was opened', async () => {
+        const tab = await setup();
+        await tab.publish(null);
+        await tab.publish(lessonOf('a = 2', { fillsBlanks: true }));
+        await tab.settle(() => {
+            discardLessonProgram();
+            publishLessonProgram(null);
+        });
+        expect(tab.gui().alerts.alertsList).toEqual([]);
+    });
+});

@@ -2397,8 +2397,10 @@ const RubyTab = (props) => {
     // written in the Japanese tab.
     useKeptLessonProgram(
         lessonProgram,
-        (text) => {
-            if (!dnclModeRef.current || !editorRef.current) return;
+        (text, { fillsBlanks }) => {
+            if (!dnclModeRef.current) return;
+            if (fillsBlanks) onShowAlert('lessonBlanksFilled');
+            if (!editorRef.current) return;
             replaceQuietly(text);
             dispatchCode(text);
         },

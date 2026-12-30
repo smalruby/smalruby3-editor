@@ -9,6 +9,7 @@ import ComputerFileAlertText from '../../components/computer-file-alert-text/com
 // === Smalruby: End of computer file alerts ===
 // === Smalruby: Start of lesson tab lock alert ===
 import LessonTabLockedMessage from '../../components/lesson-answer/tab-locked-message.jsx';
+import LessonAnswerNotice from '../../components/lesson-answer/answer-notice.jsx';
 // === Smalruby: End of lesson tab lock alert ===
 // === Smalruby: Start of Google Drive alerts ===
 import {GOOGLE_AUTH_ALERT, GOOGLE_CONNECTIONS_URL, googleAuthErrorMessages} from '../google-auth-error';
@@ -560,6 +561,24 @@ const alerts = [
         clearList: ['lessonTabLocked'],
         closeButton: true,
         content: <LessonTabLockedMessage />,
+        level: AlertLevels.INFO_BLUE,
+        maxDisplaySecs: 10
+    },
+    {
+        // 選んでいない空欄を残してレッスンをおえた（containers/ruby-tab.jsx）
+        alertId: 'lessonBlanksFilled',
+        clearList: ['lessonBlanksFilled'],
+        closeButton: true,
+        content: <LessonAnswerNotice message="blanksFilled" />,
+        level: AlertLevels.INFO_BLUE,
+        maxDisplaySecs: 10
+    },
+    {
+        // 答えを書く問題をスマホで始めようとした（containers/lesson-mode.jsx）
+        alertId: 'lessonNeedsLargerScreen',
+        clearList: ['lessonNeedsLargerScreen'],
+        closeButton: true,
+        content: <LessonAnswerNotice message="largerScreen" />,
         level: AlertLevels.INFO_BLUE,
         maxDisplaySecs: 10
     },

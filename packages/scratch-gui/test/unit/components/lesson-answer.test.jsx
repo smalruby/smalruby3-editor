@@ -4,6 +4,7 @@ import '@testing-library/jest-dom';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import React, { useLayoutEffect, useState } from 'react';
 import { IntlProvider } from 'react-intl';
+import ANSWER_PANELS, { PANEL_PLACES } from '../../../src/components/lesson-answer/answer-panels.jsx';
 import LessonAnswer from '../../../src/components/lesson-answer/lesson-answer.jsx';
 import { ARRAY_INDEX } from '../../../src/lib/lessons/answer-problems/array-index';
 import { publishLessonProgram, setLessonRunner } from '../../../src/lib/lessons/answer-problems/lesson-program';
@@ -498,5 +499,52 @@ describe('data of another shape', () => {
         press('reveal');
         expect(field('1-4')).toHaveValue('真');
         expect(field('1-6')).toHaveValue('青');
+    });
+
+    // 時間の帯の図（書いた値で描く）と、3 つの問の行き来を、右の列に足す（A28）
+    describe('with panels the data asks for', () => {
+        const Bands = ({ model, panel, values }) => (
+            <figure data-testid="bands">
+                {panel.unit}:{model.fields.map(({ key }) => values[key] || '-').join()}
+            </figure>
+        );
+        const Jumps = ({ onGoToField, panel }) =>
+            panel.fields.map((key, index) => (
+                <button data-testid={`jump-${index}`} key={key} onClick={() => onGoToField(key)} />
+            ));
+        beforeEach(() => {
+            ANSWER_PANELS.testBands = { place: PANEL_PLACES.FIELDS, Panel: Bands };
+            ANSWER_PANELS.testJumps = { place: PANEL_PLACES.TOP, Panel: Jumps };
+        });
+        afterEach(() => {
+            delete ANSWER_PANELS.testBands;
+            delete ANSWER_PANELS.testJumps;
+        });
+        const panels = [
+            { kind: 'testBands', unit: '分' },
+            { kind: 'testJumps', fields: ['1-0', '1-3', '1-6'] },
+        ];
+
+        test('the figure is under the table and follows what is written, without a change of the parts', async () => {
+            await open(<Harness course={course} step={{ ...step, id: 'x-bands', panels }} />);
+            const bands = screen.getByTestId('bands');
+            expect(id('panel')).toContainElement(bands);
+            expect(id('table').compareDocumentPosition(bands)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+            expect(bands.compareDocumentPosition(id('check'))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+            expect(bands).toHaveTextContent('分:-,-,-,-,-,-,-');
+            write('1-1', '2');
+            expect(bands).toHaveTextContent('分:-,2,-,-,-,-,-');
+            writeAll(values);
+            press('check');
+            expect(id('message')).toHaveTextContent('正解です');
+        });
+
+        test('the way between three questions is over the table and goes to their fields', async () => {
+            await open(<Harness course={course} step={{ ...step, id: 'x-jumps', panels }} />);
+            const jump = screen.getByTestId('jump-2');
+            expect(jump.compareDocumentPosition(id('table'))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+            fireEvent.click(jump);
+            expect(field('1-6')).toHaveFocus();
+        });
     });
 });

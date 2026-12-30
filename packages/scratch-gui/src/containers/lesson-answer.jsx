@@ -10,6 +10,8 @@ import { isTabAllowed, limitsOf } from '../lib/lessons/answer-problems/lesson-li
 import { discardLessonProgram } from '../lib/lessons/answer-problems/lesson-program';
 import { LESSON_TAB_LOCKED_ALERT_ID } from '../lib/lessons/answer-problems/lesson-tab-lock';
 import { nextAnswerChallenge } from '../lib/lessons/answer-problems/next-challenge';
+import { findChallenge } from '../lib/lessons/courses';
+import { sendFirstAnswerEvent } from '../lib/lessons/lesson-analytics';
 import { isChallengeCompleted } from '../lib/lessons/lesson-progress';
 import { openAssignmentLessonsLibrary, openLessonsLibraryAt } from '../lib/lessons/open-lessons-library';
 import { closeAlertsWithId } from '../reducers/alerts';
@@ -33,6 +35,7 @@ const LessonAnswer = ({
     japaneseUnavailable = false,
     lastAssignmentChallengeId = null,
     progress,
+    teacherLoggedIn = false,
     vm = null,
 }) => {
     const intl = useIntl();
@@ -40,6 +43,12 @@ const LessonAnswer = ({
     const handleAnswer = useCallback((key, value) => dispatch(setAnswer(id, key, value)), [dispatch, id]);
     const handleAnswered = useCallback(() => dispatch(markAnswered(id)), [dispatch, id]);
     const handleCompleted = useCallback(() => dispatch(markChallengeCompleted(id)), [dispatch, id]);
+    // 初めの答えが合ったかを数える（書いた答えは渡さない）
+    const { clearedAt = null } = progress;
+    const handleJudged = useCallback(
+        (isRight) => sendFirstAnswerEvent(findChallenge(id), isRight, { clearedAt, fromAssignment, teacherLoggedIn }),
+        [clearedAt, fromAssignment, id, teacherLoggedIn],
+    );
     const handleSetAnswers = useCallback((values) => dispatch(setAnswers(id, values)), [dispatch, id]);
     // 課題の「おさらい」からは、続きを始めずに課題だけのレッスン表へもどる（「できた！」の「次のチャレンジ」と同じ）
     const next = useMemo(
@@ -102,6 +111,7 @@ const LessonAnswer = ({
             onAnswer={handleAnswer}
             onAnswered={handleAnswered}
             onCompleted={handleCompleted}
+            onJudged={handleJudged}
             onNext={handleNext}
             onSetAnswers={handleSetAnswers}
         />
@@ -138,11 +148,13 @@ LessonAnswer.propTypes = {
     japaneseUnavailable: PropTypes.bool,
     lastAssignmentChallengeId: PropTypes.string,
     progress: PropTypes.shape({ challenges: PropTypes.object.isRequired, clearedAt: PropTypes.string }).isRequired,
+    // 先生がクラス管理にログイン中か（そのときは GA に送らない）
+    teacherLoggedIn: PropTypes.bool,
     vm: PropTypes.shape({ runtime: PropTypes.object }),
 };
 
 const mapStateToProps = (state) => {
-    const { answerProblem, editorTab, lessonMode, vm } = state.scratchGui;
+    const { answerProblem, classroom, editorTab, lessonMode, vm } = state.scratchGui;
     const current = getCurrentChallenge(state);
     return {
         activeTabIndex: editorTab.activeTabIndex,
@@ -155,6 +167,7 @@ const mapStateToProps = (state) => {
         japaneseUnavailable: isStuduinoMode(state),
         lastAssignmentChallengeId: lessonMode.lastAssignmentChallengeId || null,
         progress: lessonMode.progress,
+        teacherLoggedIn: Boolean(classroom && classroom.teacherLoggedIn),
         vm,
     };
 };

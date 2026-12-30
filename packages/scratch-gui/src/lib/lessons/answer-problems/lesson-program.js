@@ -93,7 +93,7 @@ export const useIsLessonProgramShown = () => useSyncExternalStore(subscribe, isS
 /**
  * レッスンがおわったときに、残すプログラムを 1 回だけ渡す。
  * @param {?object} program - 見せているプログラム。
- * @param {function(string): void} onKeep - 残す本文を受け取る。
+ * @param {function(string, object): void} onKeep - 残す本文と、おわる前に見せていたプログラムを受け取る。
  * @param {function(): void} onDiscard - 残さずにおわった（ほかの作品を開いたとき）。
  */
 export const useKeptLessonProgram = (program, onKeep, onDiscard) => {
@@ -103,6 +103,6 @@ export const useKeptLessonProgram = (program, onKeep, onDiscard) => {
         lastRef.current = program;
         if (program || !last) return;
         if (isDiscarded) onDiscard();
-        else onKeep(last.finalSource);
+        else onKeep(last.finalSource, last);
     });
 };

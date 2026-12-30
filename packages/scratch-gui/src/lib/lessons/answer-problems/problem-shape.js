@@ -148,6 +148,9 @@ export const validateProblemCourse = async (course) => {
                 tell('showTable がありません。文に「表」があるので、表をいっしょに見せます');
             }
             checkLimits(course, step, tell);
+            if (step.panels && !(Array.isArray(step.panels) && step.panels.every(({ kind }) => isText(kind)))) {
+                tell('panels に、右の列に足すものの名前（kind）が要ります');
+            }
             const check = CHECKS[step.kind];
             if (check) await check(course, step, tell);
             else tell(`kind「${step.kind}」はありません`);
