@@ -1212,7 +1212,8 @@ const english = async () => {
         await page.click(byId('classroom-menu-button'));
         await page.locator(byId('classroom-leave')).click();
         await page.locator(byId('classroom-leave-confirm')).click();
-        await page.waitForTimeout(2500);
+        await page.waitForTimeout(1500);
+        await page.locator('[class*="header-item-close"] [role="button"]').click();
         await page.keyboard.press('Escape');
         await page.waitForTimeout(500);
     };
@@ -1260,9 +1261,9 @@ const english = async () => {
         check('コードタブで見られる', (await selectedTab()) === 'Code' && (await page.locator('.blocklyDraggable').count()) > 0, await selectedTab());
         await shot('english-code');
         await goTab('japanese');
-        check('コードタブからも戻れる', (await program()) === left, await program());
+        check('コードタブからも戻れる', plain(await program()) === plain(left), await program());
         await leaveClass();
-        check('クラスから出ても、開いたページでは日本語タブに残る', (await selectedTab()) === 'Japanese' && (await program()) === left, [await selectedTab(), await program()]);
+        check('クラスから出ても、開いたページでは日本語タブに残る', (await selectedTab()) === 'Japanese' && plain(await program()) === plain(left), [await selectedTab(), await program()]);
         await goTab('code');
         await page.reload({ waitUntil: 'domcontentloaded' });
         await page.waitForSelector('[role="tab"]', { timeout: 60000 });

@@ -23,7 +23,11 @@ import lessonModeReducer, {
 jest.mock('@monaco-editor/react', () => ({ __esModule: true, default: () => null }));
 jest.mock('../../../src/lib/ruby-to-blocks-converter-hoc.jsx', () => (C) => C);
 jest.mock('../../../src/containers/genai-concierge.jsx', () => () => null);
-jest.mock('../../../src/components/ruby-toolbar/ruby-toolbar.jsx', () => ({ __esModule: true, default: () => null }));
+const mockToolbar = jest.fn(() => null);
+jest.mock('../../../src/components/ruby-toolbar/ruby-toolbar.jsx', () => ({
+    __esModule: true,
+    default: (props) => mockToolbar(props),
+}));
 jest.mock('../../../src/containers/ruby-downloader.jsx', () => ({ __esModule: true, default: () => null }));
 jest.mock('../../../src/containers/ruby-tab/debug-globals', () => jest.fn());
 jest.mock('../../../src/lib/smalruby-console-loaded', () => ({
@@ -168,6 +172,15 @@ test('shows the program of the lesson when the tab is made anew in English', asy
     const tab = await setup('en', { lessonMode });
     expect(tab.activeTab()).toBe(JAPANESE_TAB_INDEX);
     expect(screen.getByTestId('lesson-answer-program-area')).toBeTruthy();
+});
+
+// URL の `tab=ruby` で開いたページでも、日本語タブにいるときに作り直されたら、日本語で見せる（getInitialDnclMode は URL を先に見る）
+test.each(['ja', 'en'])('%s: the Japanese tab made anew after a lesson is written in Japanese', async (locale) => {
+    window.localStorage.setItem('smalruby:dnclMode', 'false');
+    const opened = lessonModeReducer(lessonModeInitialState, openChallenge('trace-table-l1-table'));
+    const tab = await setup(locale, { lessonMode: lessonModeReducer(opened, closeLesson()) });
+    expect(tab.activeTab()).toBe(JAPANESE_TAB_INDEX);
+    expect(mockToolbar.mock.lastCall[0].dnclMode).toBe(true);
 });
 
 describe('an assignment with a Japanese course, in English', () => {
