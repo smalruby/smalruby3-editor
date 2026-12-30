@@ -93,7 +93,7 @@ export const ja = {
     'gui.lessons.challenge.blocks-l0-flag.task':
         '「旗が押されたとき」をいちばん上にくっつけて、緑の旗（ステージの左上の旗）を押そう。\n止めるときは停止ボタン（緑の旗の右の赤い ●）',
     'gui.lessons.challenge.blocks-l0-flag.step1':
-        '黄色い「イベント」の「旗が押されたとき」を、ブロックのいちばん上にくっつけよう。\n見つからないときは、左の黄色い「イベント」を押そう。',
+        '黄色い「イベント」の「旗が押されたとき」を、「10 歩動かす」に重ねてはなそう。\nいちばん上にくっつけば OK。\n見つからないときは、左の黄色い「イベント」を押そう。',
     'gui.lessons.challenge.blocks-l0-flag.step2':
         '動いているプログラムを止めるときは、停止ボタン（赤い ●）を押すよ。\nいまは、押さなくていいよ。',
     'gui.lessons.challenge.blocks-l0-flag.step3': 'ステージの上の緑の旗を押そう。ネコが動けば OK。',
@@ -149,7 +149,8 @@ export const ja = {
         '黄色い「イベント」の「スペースキーが押されたとき」をスクリプトエリアへドラッグしよう。',
     'gui.lessons.challenge.blocks-l1-key-sound.step2':
         'その下に、ピンクの「音」の「終わるまでニャーの音を鳴らす」をくっつけよう。カチッとはまれば OK。',
-    'gui.lessons.challenge.blocks-l1-key-sound.step3': 'スペースキーを押そう。ネコが「ニャー」と鳴けば OK。',
+    'gui.lessons.challenge.blocks-l1-key-sound.step3':
+        'ステージを 1 回押してから、スペースキーを押そう。ネコが「ニャー」と鳴けば OK。',
     'gui.lessons.challenge.blocks-l1-key-sound.debug1': '鳴らないときは、パソコンの音量を見よう。',
     'gui.lessons.challenge.blocks-l1-key-sound.debug2': 'ブロックがはなれていると、下のブロックは動かないよ。',
     'gui.lessons.challenge.blocks-l1-arrow-move.name': '矢印キーで動かそう',
@@ -165,7 +166,7 @@ export const ja = {
     'gui.lessons.challenge.blocks-l1-arrow-move.step5':
         '2 つめのかたまりの「10」を押して、「-10」に書きかえよう。\n「-」（マイナス）を付けると、下へ動くよ。',
     'gui.lessons.challenge.blocks-l1-arrow-move.step6':
-        '上向き矢印キーと下向き矢印キーを押そう。ネコが上と下に動けば OK。',
+        'ステージを 1 回押してから、上向き矢印キーと下向き矢印キーを押そう。\nネコが上と下に動けば OK。',
     'gui.lessons.challenge.blocks-l1-arrow-move.debug1':
         '動かないときは、ステージを 1 回クリックしてからキーを押そう。',
     'gui.lessons.challenge.blocks-l1-arrow-move.debug2':
@@ -185,7 +186,7 @@ export const ja = {
         'その下に、紫の「見た目」の「次のコスチュームにする」をくっつけよう。',
     'gui.lessons.challenge.blocks-l1-click-say.step7':
         'まちがえて置いたブロックは、ブロックパレットへドラッグしてもどすと消えるよ。',
-    'gui.lessons.challenge.blocks-l1-click-say.step8': 'ステージのネコを押そう。話して、見た目がかわれば OK。',
+    'gui.lessons.challenge.blocks-l1-click-say.step8': 'ステージのスプライトを押そう。話して、見た目がかわれば OK。',
     'gui.lessons.challenge.blocks-l1-click-say.debug1':
         '何も起きないときは、ステージのスプライトそのものを押しているか見よう。',
     'gui.lessons.challenge.blocks-l1-click-say.debug2':
@@ -208,7 +209,8 @@ export const ja = {
         '同じ 2 つを、「繰り返す」の口の中の、いちばん下にもう 1 組入れよう。',
     'gui.lessons.challenge.blocks-l1-repeat.step8':
         'いま入れた「背景を Canyon にする」の ▼ で、「Arctic」をえらぼう。',
-    'gui.lessons.challenge.blocks-l1-repeat.step9': '1 のキーを押そう。2 つの背景が、3 回くり返してかわれば OK。',
+    'gui.lessons.challenge.blocks-l1-repeat.step9':
+        'ステージを 1 回押してから、1 のキーを押そう。2 つの背景が、3 回くり返してかわれば OK。',
     'gui.lessons.challenge.blocks-l1-repeat.debug1':
         '1 回しかかわらないときは、ブロックが「繰り返す」の口の中に入っているか見よう。',
     'gui.lessons.challenge.blocks-l1-repeat.debug2': 'すぐ終わるときは「1 秒待つ」が入っているか見よう。',
@@ -633,7 +635,7 @@ export const jaHira = {
     'gui.lessons.challenge.blocks-l0-flag.task':
         '「はたが おされたとき」を いちばん うえに くっつけて、みどりのはた（ステージの ひだりうえの はた）を おそう。\nとめるときは ていしボタン（みどりのはたの みぎの あかい ●）',
     'gui.lessons.challenge.blocks-l0-flag.step1':
-        'きいろい「イベント」の「はたが おされたとき」を、ブロックの いちばん うえに くっつけよう。\nみつからないときは、ひだりの きいろい「イベント」を おそう。',
+        'きいろい「イベント」の「はたが おされたとき」を、「10 ほうごかす」に かさねて はなそう。\nいちばん うえに くっつけば OK。\nみつからないときは、ひだりの きいろい「イベント」を おそう。',
     'gui.lessons.challenge.blocks-l0-flag.step2':
         'うごいている プログラムを とめるときは、ていしボタン（あかい ●）を おすよ。\nいまは、おさなくて いいよ。',
     'gui.lessons.challenge.blocks-l0-flag.step3': 'ステージの うえの みどりのはたを おそう。ネコが うごけば OK。',
@@ -692,7 +694,8 @@ export const jaHira = {
         'きいろい「イベント」の「スペースキーがおされたとき」をスクリプトエリアへドラッグしよう。',
     'gui.lessons.challenge.blocks-l1-key-sound.step2':
         'そのしたに、ピンクの「おと」の「おわるまで Meow のおとをならす」をくっつけよう。カチッとはまれば OK。\n「Meow」というなまえのおとが、ネコの「ニャー」だよ。',
-    'gui.lessons.challenge.blocks-l1-key-sound.step3': 'スペースキーをおそう。ネコが「ニャー」となけば OK。',
+    'gui.lessons.challenge.blocks-l1-key-sound.step3':
+        'ステージを 1 かいおしてから、スペースキーをおそう。ネコが「ニャー」となけば OK。',
     'gui.lessons.challenge.blocks-l1-key-sound.debug1': 'ならないときは、パソコンのおんりょうをみよう。',
     'gui.lessons.challenge.blocks-l1-key-sound.debug2': 'ブロックがはなれていると、したのブロックはうごかないよ。',
     'gui.lessons.challenge.blocks-l1-arrow-move.name': 'やじるしキーでうごかそう',
@@ -711,7 +714,7 @@ export const jaHira = {
     'gui.lessons.challenge.blocks-l1-arrow-move.step5':
         '2 つめのかたまりの「10」をおして、「-10」にかきかえよう。\n「-」（マイナス）をつけると、したへうごくよ。',
     'gui.lessons.challenge.blocks-l1-arrow-move.step6':
-        'うわむきやじるしキーとしたむきやじるしキーをおそう。ネコがうえとしたにうごけば OK。',
+        'ステージを 1 かいおしてから、うわむきやじるしキーとしたむきやじるしキーをおそう。\nネコがうえとしたにうごけば OK。',
     'gui.lessons.challenge.blocks-l1-arrow-move.debug1':
         'うごかないときは、ステージを 1 かいクリックしてからキーをおそう。',
     'gui.lessons.challenge.blocks-l1-arrow-move.debug2':
@@ -731,7 +734,8 @@ export const jaHira = {
         'そのしたに、むらさきの「みため」の「つぎのコスチュームにする」をくっつけよう。',
     'gui.lessons.challenge.blocks-l1-click-say.step7':
         'まちがえておいたブロックは、ブロックパレットへドラッグしてもどすときえるよ。',
-    'gui.lessons.challenge.blocks-l1-click-say.step8': 'ステージのネコをおそう。はなして、みためがかわれば OK。',
+    'gui.lessons.challenge.blocks-l1-click-say.step8':
+        'ステージのスプライトをおそう。はなして、みためがかわれば OK。',
     'gui.lessons.challenge.blocks-l1-click-say.debug1':
         'なにもおきないときは、ステージのスプライトそのものをおしているかみよう。',
     'gui.lessons.challenge.blocks-l1-click-say.debug2':
@@ -755,7 +759,7 @@ export const jaHira = {
     'gui.lessons.challenge.blocks-l1-repeat.step8':
         'いまいれた「はいけいを Canyon にする」の ▼ で、「Arctic」をえらぼう。',
     'gui.lessons.challenge.blocks-l1-repeat.step9':
-        '1 のキーをおそう。2 つのはいけいが、3 かいくりかえしてかわれば OK。',
+        'ステージを 1 かいおしてから、1 のキーをおそう。2 つのはいけいが、3 かいくりかえしてかわれば OK。',
     'gui.lessons.challenge.blocks-l1-repeat.debug1':
         '1 かいしかかわらないときは、ブロックが「くりかえす」のくちのなかにはいっているかみよう。',
     'gui.lessons.challenge.blocks-l1-repeat.debug2': 'すぐおわるときは「1 びょうまつ」がはいっているかみよう。',
@@ -1187,7 +1191,7 @@ export const en = {
     'gui.lessons.challenge.blocks-l0-flag.task':
         'Snap "when flag clicked" on top and click the Green Flag (the flag at the top left of the stage).\nThe Stop Button (the red ● right of the Green Flag) stops it',
     'gui.lessons.challenge.blocks-l0-flag.step1':
-        'Snap the yellow "Events" block "when flag clicked" on top of the blocks.\nIf you cannot find it, click the yellow "Events" on the left.',
+        'Drag the yellow "Events" block "when flag clicked" onto "move 10 steps" and let go.\nIf it snaps on at the very top, it is right.\nIf you cannot find it, click the yellow "Events" on the left.',
     'gui.lessons.challenge.blocks-l0-flag.step2':
         'To stop a running program, click the Stop Button (red ●).\nYou do not need to click it now.',
     'gui.lessons.challenge.blocks-l0-flag.step3': 'Click the Green Flag above the stage. If the cat moves, it works.',
@@ -1244,7 +1248,8 @@ export const en = {
         'Drag "when space key pressed" from the yellow "Events" to the Code Area.',
     'gui.lessons.challenge.blocks-l1-key-sound.step2':
         'Snap "play sound Meow until done" from the pink "Sound" under it. It is in when it clicks into place.',
-    'gui.lessons.challenge.blocks-l1-key-sound.step3': 'Press the space key. If the cat meows, it works.',
+    'gui.lessons.challenge.blocks-l1-key-sound.step3':
+        'Click the stage once, then press the space key. If the cat meows, it works.',
     'gui.lessons.challenge.blocks-l1-key-sound.debug1': 'If you hear nothing, check the volume of the computer.',
     'gui.lessons.challenge.blocks-l1-key-sound.debug2': 'If the blocks are apart, the lower block does not run.',
     'gui.lessons.challenge.blocks-l1-arrow-move.name': 'Move with the arrow keys',
@@ -1262,7 +1267,7 @@ export const en = {
     'gui.lessons.challenge.blocks-l1-arrow-move.step5':
         'Click the "10" of the 2nd script and change it to "-10".\nWith "-" (minus), the cat moves down.',
     'gui.lessons.challenge.blocks-l1-arrow-move.step6':
-        'Press the up arrow key and the down arrow key. If the cat moves up and down, it works.',
+        'Click the stage once, then press the up arrow key and the down arrow key.\nIf the cat moves up and down, it works.',
     'gui.lessons.challenge.blocks-l1-arrow-move.debug1':
         'If it does not move, click the stage once and then press the key.',
     'gui.lessons.challenge.blocks-l1-arrow-move.debug2':
@@ -1282,7 +1287,7 @@ export const en = {
     'gui.lessons.challenge.blocks-l1-click-say.step7':
         'If you put a block by mistake, drag it back to the Block Palette to remove it.',
     'gui.lessons.challenge.blocks-l1-click-say.step8':
-        'Click the cat on the stage. If it talks and its look changes, it works.',
+        'Click the sprite on the stage. If it talks and its look changes, it works.',
     'gui.lessons.challenge.blocks-l1-click-say.debug1':
         'If nothing happens, check that you are clicking the sprite itself on the stage.',
     'gui.lessons.challenge.blocks-l1-click-say.debug2':
@@ -1305,7 +1310,8 @@ export const en = {
         'Put the same 2 blocks in the mouth of "repeat" once more, at the very bottom.',
     'gui.lessons.challenge.blocks-l1-repeat.step8':
         'In the "switch backdrop to Canyon" you just put in, choose "Arctic" with the ▼.',
-    'gui.lessons.challenge.blocks-l1-repeat.step9': 'Press the 1 key. If the 2 backdrops switch 3 times, it works.',
+    'gui.lessons.challenge.blocks-l1-repeat.step9':
+        'Click the stage once, then press the 1 key. If the 2 backdrops switch 3 times, it works.',
     'gui.lessons.challenge.blocks-l1-repeat.debug1':
         'If it switches only once, check that the blocks are inside the mouth of "repeat".',
     'gui.lessons.challenge.blocks-l1-repeat.debug2':
