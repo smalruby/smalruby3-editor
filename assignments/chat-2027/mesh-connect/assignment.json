@@ -3,7 +3,7 @@
     "id": "chat-2027-mesh-connect",
     "unit": "chat-2027",
     "name": "mesh-connect",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "number": 4,
     "title": "メッシュで別のコンピューターとつながる",
     "goal": "メッシュ拡張機能を使って、別のコンピューターとつながり、合図と文字を届ける。",

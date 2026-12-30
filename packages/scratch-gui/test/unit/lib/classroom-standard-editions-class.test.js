@@ -203,8 +203,10 @@ describe('a class in the middle of the 8 hours stays as it is with the 10 hours 
 
     test('the notice of a new version never points to the other unit', () => {
         expect(newerStandardVersion({ id: 'chat-intro', version: CHAT.version }, publishedIndex)).toBeNull();
-        expect(newerStandardVersion({ id: 'chat-2027-find-someone', version: '1.0.0' }, publishedIndex)).toBe(
-            CHAT_2027.version === '1.0.0' ? null : CHAT_2027.version,
+        // 1.0.1 で変わったのは先生用の 9・11 ページだけ。変わっていない時間には知らせない
+        expect(newerStandardVersion({ id: 'chat-2027-find-someone', version: '1.0.0' }, publishedIndex)).toBeNull();
+        expect(newerStandardVersion({ id: 'chat-2027-build', version: '1.0.0' }, publishedIndex)).toBe(
+            CHAT_2027.version,
         );
     });
 });
