@@ -140,7 +140,7 @@ mesh のリグレッション確認には `tools/playwright-verify/` の **ス�
 | スクリプト | 検証対象 |
 |-----------|---------|
 | `verify-mesh-v2-boost.mjs` | **下の Step 3・4 とメッシュブースト**。1 つの画面に 2 人分を作り、WebSocket とポーリングを同時に確かめる（1 分ほど。ブランチのプレビューの URL を `BASE_URL` に渡す） |
-| `verify-mesh-v2-reconnect.mjs` | **抜けてすぐつなぎ直しても、メッセージが全部届くこと**（WebSocket の購読・接続を変えたとき。6 回分を 1 分半ほど） |
+| `verify-mesh-v2-reconnect.mjs` | **抜けてすぐつなぎ直しても、はじめてつなぐときと同じようにメッセージが届くこと**（WebSocket の購読・接続を変えたとき。6 回分を 1 分半ほど） |
 | `verify-mesh-boost-screen.mjs` | **メッシュブーストの画面**（全画面のロケット）。サーバーには送らない（30 秒ほど） |
 | `verify-mesh-boost-group.mjs` | **メッシュブーストの速さ・入る条件・終わり**。3 人のグループを本物の画面と作品で通し、通信の回数を数える（ブーストか送りの間隔を変えたとき。場面ごとに 1 分半〜4 分） |
 | `mesh-v2-classroom-binding.mjs` | **mesh v2 ↔ クラス管理ドメイン連動の本命リグレッション**。teacher/student 2 タブで参加コード→ `state.scratchGui.meshV2.domain` 一致、接続モーダル入力欄 disabled、解除時の復元 |

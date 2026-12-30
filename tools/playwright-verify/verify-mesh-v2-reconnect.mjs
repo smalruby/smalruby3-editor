@@ -2,6 +2,8 @@
 // 送る人と受け取る人を別々のページで動かす（同じページだと、1 つの WebSocket を分け合うので起きない）。
 // 使い方: BASE_URL=https://preview.smalruby.app/<slug>/ node verify-mesh-v2-reconnect.mjs
 // 受け取る人を RECEIVERS 人（既定 3）同時に動かし、ROUNDS 回（既定 2）くり返す。既定で 6 回分を 1 分半ほどで測る。
+// つないで数秒は、はじめてつなぐ人にも、サーバーがメッセージの一部を届けないことがある（docs/mesh-v2/README.md の「制限」）。
+// そのあいだの欠けだけなら △ にして、落とさない。購読のやり直し・そのあとの欠け・二重に届いたものは ✗。
 //   COUNT（1 回に送る数・既定 25。直す前は、つないで 16 秒後まで欠けた）、GAP_MS（抜けてからつなぎ直すまで・既定 700）
 import { chromium } from 'playwright';
 
@@ -10,6 +12,7 @@ const RECEIVERS = Number(process.env.RECEIVERS || 3);
 const ROUNDS = Number(process.env.ROUNDS || 2);
 const COUNT = Number(process.env.COUNT || 25);
 const GAP_MS = Number(process.env.GAP_MS || 700);
+const SERVER_SETTLE_MESSAGES = 6; // サーバーの制限の 6 秒までに送るもの（1 秒に 1 件）
 const url = new URL(BASE_URL);
 url.search = '?no_beforeunload=1&tab=ruby&ruby_version=2';
 
@@ -105,10 +108,12 @@ for (let round = 1; round <= ROUNDS; round++) {
         const played = await page.evaluate(() => window.service.played);
         const again = frames.get(page).slice(joined[i]);
         const missing = names.filter((name) => !played.includes(name));
-        const ok = missing.length === 0 && played.length === COUNT && again.length === 0;
+        const lateMissing = missing.filter((name) => names.indexOf(name) >= SERVER_SETTLE_MESSAGES);
+        const ok = lateMissing.length === 0 && played.length === COUNT - missing.length && again.length === 0;
         if (!ok) failed++;
+        const mark = ok ? (missing.length === 0 ? '✓' : '△') : '✗';
         console.log(
-            `${ok ? '✓' : '✗'} ${round} 回目の ${i + 1} 人目: ${COUNT - missing.length}/${COUNT} 届いた` +
+            `${mark} ${round} 回目の ${i + 1} 人目: ${COUNT - missing.length}/${COUNT} 届いた` +
                 `（届かない: ${missing.join() || 'なし'}・つないだあとの購読のやり直し: ${again.join() || 'なし'}）`,
         );
     }
