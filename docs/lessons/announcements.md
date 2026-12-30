@@ -26,7 +26,8 @@
 ## カードの決まり
 
 絵・文・札・最後の行・「新しい」の印・枚数は、動くモックアップで人間と同意した形
-（https://claude.ai/artifact/LAuCevnjnhq7rrMhV5zWPX の「レッスン表のお知らせ欄」）。載せる期間・出す相手・消し方は、
+（https://claude.ai/artifact/LAuCevnjnhq7rrMhV5zWPX の「レッスン表のお知らせ欄」）。そのうち、「やってみよう！プログラミング」の絵の出し方と
+標準課題の最後の行は、あとの合意のページ（https://claude.ai/artifact/9JfSoxkaMFgrPtegRtsBFi ）で決め直した形が正。載せる期間・出す相手・消し方は、
 モックアップには無く、方針を決めた Issue（#3402）の対話で決めた。
 「色だけで見分けさせない」「端末に覚える」は AI の案。
 
