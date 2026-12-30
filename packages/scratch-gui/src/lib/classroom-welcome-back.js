@@ -10,6 +10,11 @@
  * どれか 1 つでも確かめられないときは、いつもどおり「つづける」（作品を勝手に置きかえない側に倒す）。
  * docs/classroom/ui-ux.md の「おかえりなさい」。
  */
+import { classStreamOf } from './classroom-class-assignments.js';
+import { normalizeContinueOptions } from './classroom-continue-options.js';
+import { submissionFromVerify } from './classroom-menu-submit.js';
+import { standardTimeNumbers } from './classroom-standard-assignments.js';
+import { normalizeAssignmentLesson } from './lessons/assignment-progress.js';
 
 /**
  * 提出物を 1 つに決めるキー（課題 + 提出した時刻）。出し直すと別のキーになる。
@@ -119,3 +124,70 @@ export const shouldOfferStarter = ({
  */
 export const verifiedJoinCodeFrom = (result) =>
     result && typeof result.joinCode === 'string' && result.joinCode ? result.joinCode : null;
+
+/**
+ * 自動で出すのを待っているあいだに、生徒がほかの画面を開いたか（#4531）。作品を読み込んでいる表示
+ * （loadingProject）は、ページを開いたときにいつも出るので数えない。
+ * @param {object} gui - Redux の scratchGui
+ * @returns {boolean} ほかの画面が開いている
+ */
+export const isOtherScreenOpen = (gui) =>
+    Object.entries(gui.modals || {}).some(([name, open]) => !!open && name !== 'loadingProject') ||
+    !!(gui.lessonMode?.challengeId || gui.lessonMode?.pendingChallengeId) ||
+    !!gui.cards?.visible ||
+    !!gui.bugReport?.modalVisible ||
+    !!gui.blockDisplay?.modalVisible ||
+    !!gui.smalrubotFirmware?.modalVisible ||
+    !!gui.classroom?.teacherModalVisible ||
+    !!gui.classroom?.studentPeerPanelOpen ||
+    !!gui.mode?.isFullScreen;
+
+/**
+ * 生徒が作品に手を付けたか（#4531）。Ruby タブに打っただけでブロックにまだ直していない文字もふくむ。
+ * ブロックがあるかは projectHasBlocks で見る。
+ * @param {object} gui - Redux の scratchGui
+ * @returns {boolean} 変えた・ほかの作品を開いた
+ */
+export const isProjectTouched = (gui) =>
+    !!(gui.projectChanged || gui.classroom?.projectFromOutside || gui.rubyCode?.modified);
+
+/**
+ * ページを読み直したあと、「おかえりなさい」を自動で出すか（#4531）。出すのは、主ボタンが「この課題で
+ * 出した作品から続ける」か「スターターから始める」になるときだけ（画面の決め方と同じ関数で決める）。
+ * 今日の課題が別の課題のときは、画面が今日の課題のストリームに置きかわるので出さない。
+ * @param {object} input - 判断の材料
+ * @param {object} input.precheck - 確かめた答え（session・continuable・assignment・classAssignments）
+ * @param {object} input.classroom - Redux の classroom
+ * @param {boolean} input.touched - 作品に手を付けた（isProjectTouched）
+ * @param {boolean} input.hasBlocks - ブロックがある（projectHasBlocks）
+ * @param {?object} [input.standardIndex] - 標準課題の目録（同じ日の課題の順を決める。無ければ名前の順）
+ * @param {number} input.now - いまの時刻（ms epoch）
+ * @returns {boolean} 出すとき true
+ */
+export const shouldAutoOpenWelcomeBack = ({ precheck, classroom, touched, hasBlocks, standardIndex = null, now }) => {
+    const { session, continuable, assignment, classAssignments } = precheck;
+    const stream = classStreamOf(classAssignments, {
+        currentClassroomId: classroom.classroomId,
+        now,
+        numberOf: standardTimeNumbers(classAssignments?.assignments, standardIndex),
+    });
+    if (stream && !stream.today.isCurrent) return false;
+    const lesson =
+        assignment && 'lesson' in assignment ? normalizeAssignmentLesson(assignment.lesson) : classroom.studentLesson;
+    const submission = submissionFromVerify(session);
+    const input = {
+        sessionVerified: true,
+        lesson: !!lesson,
+        projectChanged: touched,
+        hasBlocks,
+        current: normalizeContinueOptions(continuable)?.current || null,
+    };
+    return (
+        shouldOfferCurrentSubmission({ ...input, loadedSubmission: classroom.studentLoadedSubmission }) ||
+        shouldOfferStarter({
+            ...input,
+            submissionStatus: submission ? submission.status : classroom.submissionStatus,
+            hasStarter: !!assignment?.assignment?.starterUrl,
+        })
+    );
+};

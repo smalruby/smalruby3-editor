@@ -7,7 +7,7 @@ import React from 'react';
 import { IntlProvider } from 'react-intl';
 import LessonMaterials, { materialIcon } from '../../../src/components/lesson-materials/lesson-materials.jsx';
 import { findCourse, MATERIAL_KINDS } from '../../../src/lib/lessons/courses.js';
-import { en, ja } from '../../../src/lib/lessons/lessons.locale.js';
+import { en, ja, jaHira } from '../../../src/lib/lessons/lessons.locale.js';
 
 const renderMaterials = (materials, { onOpen = jest.fn(), locale = 'en', messages = en, compact = false } = {}) =>
     render(
@@ -45,6 +45,37 @@ describe('LessonMaterials (#2795)', () => {
         expect(current()).toBe('kairyudo-twoway-web');
         fireEvent.click(getByTestId('lesson-materials-prev'));
         expect(current()).toBe('worksheet-d2-chat');
+    });
+
+    // 標準課題の年度版（#5551）: 開いた日の日本時間で、いちばん新しい年度版を開く。どの言語でも同じ
+    describe('the worksheet of the chat course', () => {
+        const worksheet = chat.filter((m) => m.id === 'worksheet-d2-chat');
+        const hrefOn = (options) => renderMaterials(worksheet, options).getByTestId('lesson-materials-link').href;
+
+        afterEach(() => {
+            jest.useRealTimers();
+            window.history.replaceState(null, '', '/');
+        });
+
+        test.each([
+            ['2027-03-31T14:59:59Z', 'chat'],
+            ['2027-03-31T15:00:00Z', 'chat-2027'],
+        ])('at %s opens %s', (now, unit) => {
+            jest.useFakeTimers().setSystemTime(new Date(now));
+            expect(hrefOn()).toBe(`https://smalruby.app/assignments/${unit}/`);
+        });
+
+        test.each([
+            ['ja', ja],
+            ['ja-Hira', jaHira],
+            ['en', en],
+        ])('opens the 2027 edition with ?assignments_date=2027-04-01 (%s)', (locale, messages) => {
+            window.history.replaceState(null, '', '/?assignments_date=2027-04-01');
+            // IntlProvider は ja-Hira を知らないので、文言だけを替える
+            expect(hrefOn({ locale: locale === 'en' ? 'en' : 'ja', messages })).toBe(
+                'https://smalruby.app/assignments/chat-2027/',
+            );
+        });
     });
 
     test('a link opens in a new tab and tells which material was opened', () => {

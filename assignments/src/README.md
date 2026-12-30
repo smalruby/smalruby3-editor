@@ -27,6 +27,7 @@ node assignments/src/check-public.mjs
 |---|---|---|---|
 | [`d3-keisoku-seigyo-10h/`](d3-keisoku-seigyo-10h/) | `sensor-control`（中学校 技術 D(3) 計測・制御） | `worksheet.html`・`rubric.html` | [`WORKFLOW.md`](d3-keisoku-seigyo-10h/WORKFLOW.md) |
 | [`d2-bidirectional-content-8h/`](d2-bidirectional-content-8h/) | `chat`（中学校 技術 D(2) 双方向性のあるコンテンツ） | `worksheet.html`・`rubric.html` | [`WORKFLOW.md`](d2-bidirectional-content-8h/WORKFLOW.md) |
+| [`d2-bidirectional-content-10h-2027/`](d2-bidirectional-content-10h-2027/) | `chat-2027`（同じ単元の 2027年度版・10 時間） | `worksheet.html`・`rubric.html` | [`WORKFLOW.md`](d2-bidirectional-content-10h-2027/WORKFLOW.md) |
 | [`hs-koshien-2h/`](hs-koshien-2h/) | `koshien`（高校 2 時間の特別授業 スモウルビー甲子園にちょうせん） | `worksheet.html`（練習マップは練習ゲームの `mock-maps.js` を読んで描く） | [`WORKFLOW.md`](hs-koshien-2h/WORKFLOW.md) |
 | [`first-step/`](first-step/) | `kyou-kara-programmer` の `first-step`（小学校 はじめの一歩） | `map.html`（スモウルビーの地図）・`script.html`（最初の 5 分の台本） | このファイル |
 | [`es-lesson-plan/`](es-lesson-plan/) | 小学生向けのコースの標準課題（指導案。まだ公開していない） | `template.html`（雛形）・`math5-polygon.html`（見本: 算数 5 年「正多角形と円」）・`music3-rhythm.html`（音楽 3 年「リズムをつくろう」）・`social4-region.html`（社会 4 年「都道府県の様子」）・`science6-microbit.html`（理科 6 年「電気の利用」）・`class5-catch-game.html`（学級活動・総合 5 年「キャッチゲームをつくろう」）・`lesson-plan.css` | 下の「小学生向けの指導案」 |
@@ -146,15 +147,20 @@ HTML に直書きしません。`lessons` に無い単元にはリンクを出�
 
 ### 先生用の単元のページの並び
 
-`assignments/<単元>/teacher/index.html` は、`pages/build.mjs` が目録と `pages/site.json` から作ります（手で直しません）。
+`assignments/<単元>/teacher/index.html` は、`pages/build.mjs` が目録と `pages/site.json`・`pages/course-of-study.json` から作ります（手で直しません）。
 
 ```bash
 node assignments/src/pages/build.mjs
 ```
 
-タブ（時間ごとの資料・評価規準・生徒に配る）の下に、「この資料の使い方」「<学校の種類>のほかの単元」「スモウルビーについて」の順に並びます。
+年度の札・「前の年度版」・前後の年度版への案内は、目録の `schoolYear` と `replaces` から作ります。開いた日で変わるので、ページに
+並べ方のスクリプトを埋めこみます（決まりは `packages/scratch-gui/src/lib/standard-assignment-editions.js` の 1 か所だけ。[`editions.cjs`](editions.cjs) が取り出します）。
+
+タブ（時間ごとの資料・評価規準・生徒に配る・学習指導要領）の下に、「この資料の使い方」「<学校の種類>のほかの単元」「スモウルビーについて」の順に並びます。
 「スモウルビーについて」の文は `pages/site.json` の `about` に書きます。共同研究の年数（「7 年目」）は `about.record` の 1 か所だけなので、年度が変わったらここを直して作り直します。
-決まりの正は [`docs/standard-assignments/README.md`](../../docs/standard-assignments/README.md) の「単元のページの並び」です。
+単元ごとの「授業の進め方」（時間ごとの流れと、困ったとき）は `pages/site.json` の `plans` に書きます。
+タブ「学習指導要領」の文は `pages/course-of-study.json` に書きます。単元を足したらここにも足し、教材を公開したときと告示が出たときに、smalruby.jp の学習指導要領のページとそろえて見直します。
+決まりの正は [`docs/standard-assignments/README.md`](../../docs/standard-assignments/README.md) の「単元のページの並び」と「学習指導要領とのつながり」です。
 
 ## 直し方
 
@@ -165,6 +171,7 @@ node assignments/src/pages/build.mjs
    ```bash
    node assignments/src/d3-keisoku-seigyo-10h/render-preview.mjs
    node assignments/src/d2-bidirectional-content-8h/render-preview.mjs
+   node assignments/src/d2-bidirectional-content-10h-2027/render-preview.mjs
    node assignments/src/hs-koshien-2h/render-preview.mjs
    ```
 
@@ -179,6 +186,7 @@ chromium は playwright のもの（`channel: 'chromium'`）を使います。
 ```bash
 node assignments/src/d3-keisoku-seigyo-10h/render-assignments.mjs   # rubric.pdf と .pptx も作る
 node assignments/src/d2-bidirectional-content-8h/render-assignments.mjs   # rubric.pdf と .pptx も作る
+node assignments/src/d2-bidirectional-content-10h-2027/render-assignments.mjs   # rubric.pdf と .pptx も作る
 node assignments/src/hs-koshien-2h/render-assignments.mjs   # .pptx も作る
 node assignments/src/first-step/render.mjs
 ```
@@ -209,14 +217,15 @@ node assignments/src/first-step/render.mjs
 ```bash
 python3 assignments/src/d3-keisoku-seigyo-10h/publish-assignments.py assignments 1.0.1
 python3 assignments/src/d2-bidirectional-content-8h/publish-assignments.py assignments 1.0.1
+python3 assignments/src/d2-bidirectional-content-10h-2027/publish-assignments.py assignments 1.0.1
 python3 assignments/src/hs-koshien-2h/publish-assignments.py assignments 1.0.1
 python3 assignments/src/first-step/publish.py assignments 1.0.1
 ```
 
 - `assignments/<単元>/v<版>/` に PDF と `unit.json`・`<時間>/assignment.json` を置き、`assignments/<単元>/`（最新）を同じ中身にします。
   `assignments/index.json` の、その単元の項目も書きかえます（ほかの単元・`upcoming`・`moved` はそのまま）。
-  既にある版のディレクトリは上書きしません。単元と時間の説明（タイトル・めあて・レッスン・学習指導要領）は公開のスクリプトの `UNIT`・`TIMES` に書いてあります。
-- 置き方は 4 つのスクリプトが [`publish_unit.py`](publish_unit.py) を共有しています。使えない名前（`v` で始まり数字が続く名前・`student`・`teacher`・`index`・`src`・`es`・`jhs`・`hs`）を渡すと止まります。
+  既にある版のディレクトリは上書きしません。`UNIT` には年度（`schoolYear`）を必ず書きます（無いと止まります。新しい年度版の足し方は `docs/standard-assignments/README.md` の「年度版」）。単元と時間の説明（タイトル・めあて・レッスン・学習指導要領）は公開のスクリプトの `UNIT`・`TIMES` に書いてあります。
+- 置き方は 5 つのスクリプトが [`publish_unit.py`](publish_unit.py) を共有しています。使えない名前（`v` で始まり数字が続く名前・`student`・`teacher`・`index`・`src`・`es`・`jhs`・`hs`）を渡すと止まります。
 - `--replace-unreleased`: その版がまだ develop に無い（PR がマージされていない）ときだけ置き直します。
 - 置いたら `packages/scratch-gui/test/unit/standard-assignments.test.js` を流します。
 

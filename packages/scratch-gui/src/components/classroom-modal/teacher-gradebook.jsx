@@ -54,7 +54,7 @@ export const gradebookMessages = defineMessages({
         id: 'gui.classroom.gradebook.stateNone',
     },
     stateDraft: {
-        defaultMessage: '{drafts} AI drafts, not confirmed',
+        defaultMessage: '{drafts, plural, one {# AI draft} other {# AI drafts}}, not confirmed',
         description: 'Gradebook: state of an assignment graded but not confirmed (#2424)',
         id: 'gui.classroom.gradebook.stateDraft',
     },

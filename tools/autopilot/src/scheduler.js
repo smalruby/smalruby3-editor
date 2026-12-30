@@ -104,9 +104,11 @@ function analyzeContent(title, body) {
  * @param {object} args
  * @param {string} args.phase
  * @param {object} [args.content] {@link analyzeContent} の結果
+ * @param {boolean} [args.handedOver] 人間が渡した答えを読むリリース確認（#5614）。画面を確かめ直さないので軽い
  * @returns {{weight:'heavy'|'light', source:'directive'|'content'|'phase', reasons:string[]}}
  */
-function estimateWeight({ phase, content } = {}) {
+function estimateWeight({ phase, content, handedOver } = {}) {
+    if (handedOver) return { weight: LIGHT, source: 'phase', reasons: ['release-answer'] };
     const c = content || { heavyScore: 0, lightScore: 0, matched: [], directive: null };
     if (c.directive === HEAVY || c.directive === LIGHT) {
         return { weight: c.directive, source: 'directive', reasons: ['autopilot-weight'] };
@@ -375,11 +377,12 @@ const PR_PHASES = new Set(['review', 'verify', 'resolve-conflict']);
 /**
  * 候補が「続きの作業」のどの段か。daemon が dispatch のために既に持っている値
  * （次のフェーズ `phase` と、ゲートの ctx から来る `pr`）だけで決める（追加の GitHub の read をしない）。
- * @param {{phase?:string, pr?:*}} c
+ * 人間がリリース確認の答えを渡したもの（`handedOver`・#5614）も、人間を待たせているので直しと同じ段にする。
+ * @param {{phase?:string, pr?:*, handedOver?:boolean}} c
  * @returns {'fix'|'pr'|'new'}
  */
 function workStage(c = {}) {
-    if (c.phase === 'address-review') return 'fix';
+    if (c.phase === 'address-review' || c.handedOver) return 'fix';
     if (PR_PHASES.has(c.phase) || c.pr) return 'pr';
     return 'new';
 }

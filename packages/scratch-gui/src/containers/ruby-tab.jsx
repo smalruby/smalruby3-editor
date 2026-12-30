@@ -22,6 +22,7 @@ import { autoCorrect, defaultSettings as defaultAutoCorrectSettings } from '../l
 import collectMetadata from '../lib/collect-metadata.js';
 import {
     isCommandListOverlay,
+    isCommandListShown,
     isNarrowEditor,
     loadCommandListOpen,
     saveCommandListOpen,
@@ -86,7 +87,6 @@ import { markJapaneseUsable, noteJapaneseProjectLoaded } from '../lib/japanese-t
 import { FURIGANA_SETTING_EVENT } from '../lib/lessons/apply-setup';
 import { emitRubyEditApplied } from '../lib/lessons/goal-monitor';
 import { isJapaneseLocale } from '../lib/locale-utils';
-import { syncModules } from '../lib/module-sync';
 import { loadMonacoLocale } from '../lib/monaco-i18n-helper';
 import { getPrism, loadPrism } from '../lib/prism-parser';
 import RubyGenerator from '../lib/ruby-generator';
@@ -126,7 +126,12 @@ import {
     isTextTabIndex,
 } from '../reducers/editor-tab';
 import { setAiSaveStatus, clearAiSaveStatus } from '../reducers/koshien-file';
-import { getLessonAllowedBlocks, getLessonDnclModeAllowed, isLessonMode } from '../reducers/lesson-mode';
+import {
+    getLessonAllowedBlocks,
+    getLessonDnclModeAllowed,
+    isAskingRubyLine,
+    isLessonMode,
+} from '../reducers/lesson-mode';
 import { closeFileMenu } from '../reducers/menus.js';
 import { setProjectChanged } from '../reducers/project-changed';
 import {
@@ -299,6 +304,7 @@ const RubyTab = (props) => {
         dnclModeLocked,
         lessonMode,
         lessonAllowedBlocks,
+        lessonAsksLine,
         studuinoMode,
         handyFeatures,
         onClearExitDnclModeRequest,
@@ -461,6 +467,15 @@ const RubyTab = (props) => {
     const [narrowEditor, setNarrowEditor] = useState(false);
     const narrowScreen = useIsNarrowScreen();
     const commandListOverlay = isCommandListOverlay({ narrowScreen, narrowEditor });
+    // A drawer over the editor is put away while a lesson asks a line of the program (Issues #4944, #4949).
+    // The width that makes it a drawer is the tab's, not the editor's, so hiding it does not change it back.
+    const commandListShown = isCommandListShown({
+        open: commandListOpen,
+        overlay: commandListOverlay,
+        askingLine: lessonAsksLine,
+    });
+    const commandListPutAwayRef = useRef(false);
+    commandListPutAwayRef.current = commandListOverlay && lessonAsksLine;
     const blankTabRef = useRef(null);
     const containerRef = useRef(null);
     const resizeObserverRef = useRef(null);
@@ -939,6 +954,8 @@ const RubyTab = (props) => {
     // --- UI event handlers (useCallback for react/jsx-no-bind) ---
 
     const handleToggleCommandList = useCallback(() => {
+        // The switch can still be reached with a keyboard: do not change what is remembered unseen
+        if (commandListPutAwayRef.current) return;
         setCommandListOpen((open) => {
             saveCommandListOpen(!open);
             return !open;
@@ -1771,16 +1788,9 @@ const RubyTab = (props) => {
             if (converter.result) {
                 converter
                     .apply()
-                    .then(async () => {
+                    .then(() => {
                         clearErrors();
-                        if (rubyCode.target && String(newVersion) === '2') {
-                            try {
-                                await syncModules(vm, rubyCode.target, intl, newVersion);
-                            } catch (e) {
-                                // eslint-disable-next-line no-console
-                                console.error('Module sync error:', e);
-                            }
-                        }
+                        // The HOC synced the modules to the other sprites in the apply (v2, Issue #3562)
                         updateRubyCodeTargetState(vm.editingTarget, newVersion);
                     })
                     .catch((error) => {
@@ -2739,7 +2749,7 @@ const RubyTab = (props) => {
                     targetCodeToBlocksHOC(intl)
                         .then((converter) => {
                             if (converter.result) {
-                                return converter.apply().then(async () => {
+                                return converter.apply().then(() => {
                                     modified = false;
                                     clearErrors();
                                     // Leaving the Japanese tab makes the blocks again (new ids): the green
@@ -2753,14 +2763,8 @@ const RubyTab = (props) => {
                                             japanese: editorRef.current ? editorRef.current.getValue() : '',
                                         });
                                     }
-                                    if (rubyCode.target && String(rubyVersion) === '2') {
-                                        try {
-                                            await syncModules(vm, rubyCode.target, intl, rubyVersion);
-                                        } catch (e) {
-                                            // eslint-disable-next-line no-console
-                                            console.error('Module sync error:', e);
-                                        }
-                                    }
+                                    // The HOC synced the modules to the other sprites in the apply
+                                    // (v2, Issue #3562)
                                     if (!modified) {
                                         const etChanged = editingTarget && editingTarget !== prev.editingTarget;
                                         if ((isVisible && !prev.isVisible) || etChanged) {
@@ -2929,7 +2933,7 @@ const RubyTab = (props) => {
                     problemSettingsPatternId={problemSettingsPatternId}
                     onOpenProblemSettings={handleOpenProblemSettings}
                     onProblemSettingsPlaceChange={setProblemSettingsInBand}
-                    commandListOpen={commandListOpen}
+                    commandListOpen={commandListShown}
                     onToggleCommandList={commandListLanguage ? handleToggleCommandList : null}
                     locale={locale}
                 />
@@ -2950,7 +2954,7 @@ const RubyTab = (props) => {
                 {dnclMode && pasteReport && (
                     <DnclPasteReport report={pasteReport} vm={vm} onHeightChange={setPasteReportHeight} />
                 )}
-                {commandListLanguage && commandListOpen && (
+                {commandListLanguage && commandListShown && (
                     <div
                         className={classNames(styles.commandListSlot, {
                             [styles.commandListSlotWithBand]: dnclMode || dnclValidating,
@@ -2974,7 +2978,7 @@ const RubyTab = (props) => {
                     className={classNames(styles.editorWrapper, {
                         [styles.editorWrapperWithBand]: dnclMode || dnclValidating,
                         [styles.editorWrapperWithCommandList]:
-                            commandListLanguage && commandListOpen && !commandListOverlay,
+                            commandListLanguage && commandListShown && !commandListOverlay,
                     })}
                     // レッスンのヒントがエディタと行を指すときの目印（lib/lessons/hint-targets.js の RUBY_EDITOR）
                     data-testid="ruby-editor"
@@ -3116,6 +3120,7 @@ RubyTab.propTypes = {
     exitDnclModeExternallyRequested: PropTypes.bool,
     dnclModeLocked: PropTypes.bool,
     lessonMode: PropTypes.bool,
+    lessonAsksLine: PropTypes.bool,
     lessonAllowedBlocks: PropTypes.object,
     studuinoMode: PropTypes.bool,
     handyFeatures: PropTypes.bool,
@@ -3147,6 +3152,7 @@ const mapStateToProps = (state) => ({
     // The command list of a lesson in the Ruby tab (#3041); the same reference while the challenge is open
     lessonMode: isLessonMode(state),
     lessonAllowedBlocks: getLessonAllowedBlocks(state),
+    lessonAsksLine: isAskingRubyLine(state),
 });
 
 const mapDispatchToProps = (dispatch) => ({

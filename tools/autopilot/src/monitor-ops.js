@@ -34,6 +34,7 @@ const MONITOR_OPERATIONS = [
     { op: 'release-check/merge-check', label: 'GitHub で開く前に確かめる', background: false },
     { op: 'release-check/close', label: 'EPIC を閉じる', background: true },
     { op: 'release-check/ai-redo', label: 'AI の回からやり直す', background: false },
+    { op: 'release-check/undo', label: '答えを渡すのを取り消す', background: false },
     { op: 'tick', label: 'tick を走らせる', background: true },
     { op: 'resolve-conflict', label: 'コンフリクトを解消する', background: false },
     { op: 'later', label: 'あとでやるを切りかえる', background: false },

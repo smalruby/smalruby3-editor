@@ -160,6 +160,11 @@ const baseConfig = new ScratchWebpackConfigBuilder(
         // (src/lib/japanese-tab-lock.js). Empty uses the default, 35 minutes.
         'process.env.JAPANESE_TAB_LOCK_MINUTES': `"${process.env.JAPANESE_TAB_LOCK_MINUTES || ''}"`,
         // === Smalruby: End of Japanese tab lock ===
+        // === Smalruby: Start of next lesson days ===
+        // How many days after its lesson the next lesson is offered on the teacher's stream
+        // (src/lib/classroom-today-assignment.js). Empty uses the default, 5 days.
+        'process.env.NEXT_LESSON_DAYS': `"${process.env.NEXT_LESSON_DAYS || ''}"`,
+        // === Smalruby: End of next lesson days ===
         // === Smalruby: Start of classroom API ===
         'process.env.CLASSROOM_API_ENDPOINT': `"${process.env.CLASSROOM_API_ENDPOINT || ''}"`,
         'process.env.CLASSROOM_REFRESH_INTERVAL_MS': `"${process.env.CLASSROOM_REFRESH_INTERVAL_MS || '30000'}"`,
@@ -417,10 +422,16 @@ const buildConfig = baseConfig.clone()
             // === Smalruby: Start of standard assignments ===
             // Publish the repository's assignments/ at smalruby.app/assignments/ (CC0 materials).
             // assignments/src/ holds the sources of the PDFs and is not published.
-            {
+            // The units whose name has no school year are copied once more under the name with it
+            // (chat → assignments/chat-2026/), so that both URLs open the same contents.
+            ...[
+                { context: '', to: 'assignments' },
+                ...require('../../assignments/src/editions.cjs').aliasFolders()
+                    .map(({ unit, alias }) => ({ context: unit, to: `assignments/${alias}` }))
+            ].map(({ context, to }) => ({
                 from: '**/*',
-                context: path.resolve(__dirname, '../../assignments'),
-                to: 'assignments',
+                context: path.resolve(__dirname, '../../assignments', context),
+                to,
                 globOptions: { ignore: ['**/README.md', 'src/**'] },
                 // GTM of this build (GTM_ID, only on develop) into every page (school/src/gtm.cjs), so that the
                 // visits from search are counted (docs/seo/README.md).
@@ -429,7 +440,7 @@ const buildConfig = baseConfig.clone()
                         require('../../school/src/gtm.cjs').injectGtm(content.toString(), process.env) :
                         content
                 )
-            },
+            })),
             // === Smalruby: End of standard assignments ===
             // === Smalruby: Start of school pages ===
             // Publish the repository's school/ at smalruby.app/school/ (the pages for schools).

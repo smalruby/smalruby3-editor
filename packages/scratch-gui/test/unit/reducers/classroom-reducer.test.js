@@ -39,7 +39,17 @@ import reducer, {
     openTeacherModal,
     closeTeacherModal,
     teacherLoggedOut,
+    setStudentJoinCodeDraft,
+    setStudentSeatDraft,
+    openWelcomeBackAutomatically,
+    settleWelcomeBack,
+    clearWelcomeBackPrecheck,
+    setPendingSubmission,
+    setReflectionReturn,
+    setStudentWork,
+    setSubmittedWorkMark,
 } from '../../../src/reducers/classroom';
+import { setProjectChanged, setProjectUnchanged } from '../../../src/reducers/project-changed';
 
 const STORAGE_KEY = 'smalruby:classroom';
 
@@ -878,6 +888,232 @@ describe('classroom reducer', () => {
         test('クラスから出るとしまう', () => {
             const state = reducer(classroomInitialState, setSubmitReminderVisible(true));
             expect(reducer(state, clearClassroomSession()).submitReminderVisible).toBe(false);
+        });
+    });
+
+    describe('drafts of the student join screen (#4144)', () => {
+        const withDrafts = () =>
+            reducer(
+                reducer(
+                    reducer(undefined, setStudentJoinCodeDraft('abc123')),
+                    setStudentSeatDraft({ joinCode: 'abc123', selectedSeat: 5 }),
+                ),
+                openClassroomModal(),
+            );
+
+        test('start empty', () => {
+            const state = reducer(undefined, { type: 'unknown' });
+            expect(state.studentJoinCodeDraft).toBe('');
+            expect(state.studentSeatDraft).toBeNull();
+        });
+
+        test('are kept', () => {
+            const state = withDrafts();
+            expect(state.studentJoinCodeDraft).toBe('abc123');
+            expect(state.studentSeatDraft).toEqual({ joinCode: 'abc123', selectedSeat: 5 });
+        });
+
+        test('are forgotten when the modal closes', () => {
+            const state = reducer(withDrafts(), closeClassroomModal());
+            expect(state.studentJoinCodeDraft).toBe('');
+            expect(state.studentSeatDraft).toBeNull();
+        });
+
+        test('are forgotten when the student joins', () => {
+            const state = reducer(
+                withDrafts(),
+                setClassroomSession({ role: 'student', classroomId: 'c1', sessionToken: 'tok', seatNumber: 5 }),
+            );
+            expect(state.studentJoinCodeDraft).toBe('');
+            expect(state.studentSeatDraft).toBeNull();
+        });
+
+        test('are not saved to localStorage', () => {
+            reducer(
+                withDrafts(),
+                setClassroomSession({ role: 'student', classroomId: 'c1', sessionToken: 'tok', seatNumber: 5 }),
+            );
+            expect(window.localStorage.getItem(STORAGE_KEY)).not.toContain('Draft');
+        });
+    });
+
+    // 読み直したあと「おかえりなさい」を自動で出す（#4531）。ページを開いたあと 1 回だけ。
+    describe('welcome back opened automatically (#4531)', () => {
+        const precheck = { sessionToken: 'tok', session: { valid: true } };
+        const pending = { ...classroomInitialState, role: 'student', sessionToken: 'tok', welcomeBackPending: true };
+
+        test('is pending only when the page opened with a held session', () => {
+            expect(classroomInitialState.welcomeBackPending).toBe(false);
+            window.localStorage.setItem(
+                STORAGE_KEY,
+                JSON.stringify({ role: 'student', sessionToken: 'tok', classroomId: 'c1' }),
+            );
+            jest.isolateModules(() => {
+                const fresh = jest.requireActual('../../../src/reducers/classroom');
+                expect(fresh.classroomInitialState.welcomeBackPending).toBe(true);
+            });
+        });
+
+        test('opens the modal with the answers of the checks, marked as opened automatically', () => {
+            expect(reducer(pending, openWelcomeBackAutomatically(precheck))).toMatchObject({
+                modalVisible: true,
+                modalOpenedAutomatically: true,
+                welcomeBackPending: false,
+                welcomeBackPrecheck: precheck,
+            });
+        });
+
+        test('closing forgets both, and opening from the menu is not automatic', () => {
+            const closed = reducer(reducer(pending, openWelcomeBackAutomatically(precheck)), closeClassroomModal());
+            expect(closed).toMatchObject({ modalOpenedAutomatically: false, welcomeBackPrecheck: null });
+            expect(reducer(closed, openClassroomModal()).modalOpenedAutomatically).toBe(false);
+        });
+
+        test.each([
+            ['opening the modal', openClassroomModal()],
+            ['asking to submit', requestStudentSubmit('menu_bar')],
+            ['leaving the class', clearClassroomSession()],
+            ['deciding not to open', settleWelcomeBack()],
+        ])('%s ends the wait', (_label, action) => {
+            expect(reducer(pending, action).welcomeBackPending).toBe(false);
+        });
+
+        test('the answers are used once', () => {
+            const opened = reducer(pending, openWelcomeBackAutomatically(precheck));
+            expect(reducer(opened, clearWelcomeBackPrecheck())).toMatchObject({
+                modalVisible: true,
+                modalOpenedAutomatically: true,
+                welcomeBackPrecheck: null,
+            });
+        });
+
+        test('the answers are never persisted', () => {
+            const opened = reducer(pending, openWelcomeBackAutomatically(precheck));
+            reducer(opened, setSubmissionStatus('submitted', '2026-12-23T01:00:00Z'));
+            expect(window.localStorage.getItem(STORAGE_KEY)).not.toContain('welcomeBackPrecheck');
+        });
+
+        test('the marks of this page are never persisted', () => {
+            const opened = reducer(pending, openWelcomeBackAutomatically(precheck));
+            reducer(opened, setSubmissionStatus('submitted', '2026-12-23T01:00:00Z'));
+            const stored = JSON.parse(window.localStorage.getItem(STORAGE_KEY));
+            expect(stored).not.toHaveProperty('welcomeBackPending');
+            expect(stored).not.toHaveProperty('modalOpenedAutomatically');
+        });
+    });
+
+    // 「提出してから変えたか」は、提出し終えたときの作品の印で決める。
+    describe('the mark of the work submitted (#5301)', () => {
+        const mark = { generation: 1, changeCount: 2 };
+        const session = {
+            role: 'student',
+            classroomId: 'a1',
+            className: '6年1組',
+            groupId: 'g1',
+            assignmentName: 'はじめに',
+            joinCode: 'ABC123',
+            seatNumber: 3,
+            memberId: 'seat-03',
+            sessionToken: 'tok1',
+        };
+        const joined = () => reducer(classroomInitialState, setClassroomSession(session));
+        const submitted = () => reducer(joined(), setSubmittedWorkMark(mark));
+
+        test('there is none at first (also after reading the page again)', () => {
+            expect(classroomInitialState.submittedWorkMark).toBeNull();
+        });
+
+        test('is kept when the student moves to another assignment (the open work is still the one submitted)', () => {
+            const moved = reducer(submitted(), setClassroomSession({ ...session, classroomId: 'a2' }));
+            expect(moved.submittedWorkMark).toEqual(mark);
+        });
+
+        test('is dropped when the student leaves the class', () => {
+            expect(reducer(submitted(), clearClassroomSession()).submittedWorkMark).toBeNull();
+        });
+
+        test('is dropped by a change told only to Redux (the blocks to show)', () => {
+            expect(reducer(submitted(), setProjectChanged()).submittedWorkMark).toBeNull();
+        });
+
+        test('is kept when the project is saved', () => {
+            expect(reducer(submitted(), setProjectUnchanged()).submittedWorkMark).toEqual(mark);
+        });
+
+        test('is never persisted', () => {
+            reducer(submitted(), setSubmissionStatus('submitted', '2026-12-27T01:00:00Z'));
+            const stored = JSON.parse(window.localStorage.getItem(STORAGE_KEY));
+            expect(stored.submissionStatus).toBe('submitted');
+            expect(stored).not.toHaveProperty('submittedWorkMark');
+        });
+    });
+
+    describe('the open work, and the round to go back to (EPIC #5514)', () => {
+        const session = { role: 'student', classroomId: 'a1', seatNumber: 3, sessionToken: 'tok' };
+        const mark = { generation: 1, changeCount: 2 };
+        const joined = () => reducer(classroomInitialState, setClassroomSession(session));
+        const submitted = () =>
+            reducer(joined(), setStudentWork({ mark, classroomId: session.classroomId, submittedAt: 't1' }));
+        const pending = { classroomId: session.classroomId, from: 1, to: 2, mark };
+
+        test('a submission is both the base and the origin, and answers the pending one', () => {
+            const state = reducer(
+                reducer(joined(), setPendingSubmission(pending)),
+                setStudentWork({ mark, classroomId: session.classroomId, submittedAt: 't1' }),
+            );
+            expect(state.studentWorkBase).toEqual({ mark, touched: false });
+            expect(state.studentWorkOrigin).toEqual({
+                mark,
+                touched: false,
+                classroomId: session.classroomId,
+                submittedAt: 't1',
+            });
+            expect(state.studentPendingSubmission).toBeNull();
+        });
+
+        test('a move or a starter changes only the base', () => {
+            const state = reducer(submitted(), setStudentWork({ mark: { generation: 2, changeCount: 0 } }));
+            expect(state.studentWorkBase.mark.generation).toBe(2);
+            expect(state.studentWorkOrigin.submittedAt).toBe('t1');
+        });
+
+        test('a change told only to Redux touches them; the load of a project takes it back', () => {
+            const touched = reducer(reducer(submitted(), setPendingSubmission(pending)), setProjectChanged());
+            const flags = (s) =>
+                [s.studentWorkBase, s.studentWorkOrigin, s.studentPendingSubmission].map((w) => w.touched);
+            expect(flags(touched)).toEqual([true, true, true]);
+            expect(flags(reducer(touched, setProjectUnchanged()))).toEqual([false, false, false]);
+        });
+
+        test('leaving the class forgets whose submission it was, and keeps what is no new work', () => {
+            const state = reducer(
+                reducer(reducer(submitted(), setPendingSubmission(pending)), setReflectionReturn('a1')),
+                clearClassroomSession(),
+            );
+            expect(state.studentWorkOrigin).toBeNull();
+            expect(state.studentPendingSubmission).toBeNull();
+            expect(state.reflectionReturnId).toBeNull();
+            expect(state.studentWorkBase.mark).toEqual(mark);
+        });
+
+        test('the round to go back to is forgotten when the student moves to another assignment', () => {
+            const state = reducer(joined(), setReflectionReturn(session.classroomId));
+            expect(state.reflectionReturnId).toBe(session.classroomId);
+            expect(
+                reducer(state, setClassroomSession({ ...session, classroomId: 'a2' })).reflectionReturnId,
+            ).toBeNull();
+        });
+
+        test('nothing of them is persisted', () => {
+            const state = reducer(
+                reducer(submitted(), setPendingSubmission(pending)),
+                setReflectionReturn(session.classroomId),
+            );
+            reducer(state, setSubmissionStatus('submitted', '2026-12-27T01:00:00Z'));
+            const stored = JSON.parse(window.localStorage.getItem(STORAGE_KEY));
+            expect(Object.keys(stored).filter((k) => /^studentWork|PendingSubmission|reflection/.test(k))).toEqual(
+                [],
+            );
         });
     });
 });

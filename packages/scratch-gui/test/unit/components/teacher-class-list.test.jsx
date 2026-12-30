@@ -5,6 +5,12 @@ import React from 'react';
 import { IntlProvider } from 'react-intl';
 import TeacherClassList from '../../../src/components/classroom-modal/teacher-class-list.jsx';
 import { classColorFor } from '../../../src/lib/classroom-class-color.js';
+import jaMessages from '../../../src/locales/ja.js';
+
+// The class names themselves, so that a test can tell the main button of the screen.
+jest.mock('../../../src/components/classroom-modal/classroom-modal.css', () => ({
+    primaryButton: 'primaryButton',
+}));
 
 const group = (over = {}) => ({
     groupId: 'g1',
@@ -72,6 +78,17 @@ describe('TeacherClassList', () => {
     test('should show co-managed badge for co-teacher classes', () => {
         renderList({ groups: [group({ role: 'co-teacher' })] });
         expect(document.querySelector('[data-testid="classroom-class-card-g1"]')).toHaveTextContent('Co-managed');
+    });
+
+    test('Cancel in the "Create a class" dialog gives the focus back to its button (#5482)', () => {
+        renderList();
+        const byTestId = (id) => document.querySelector(`[data-testid="${id}"]`);
+        byTestId('classroom-class-create').focus();
+        fireEvent.click(byTestId('classroom-class-create'));
+        byTestId('classroom-class-create-cancel').focus();
+        fireEvent.click(byTestId('classroom-class-create-cancel'));
+        expect(byTestId('classroom-class-create-dialog')).toBeNull();
+        expect(document.activeElement).toBe(byTestId('classroom-class-create'));
     });
 
     test('opens a small "Create a class" dialog over the class list with labelled fields', () => {
@@ -191,6 +208,13 @@ describe('TeacherClassList', () => {
         );
     });
 
+    test('a class with one student says "1 student" in English (#4363)', () => {
+        renderList({ groups: [group({ studentCount: 1 })] });
+        const summary = document.querySelector('[data-testid="classroom-class-summary-g1"]');
+        expect(summary).toHaveTextContent('1 student');
+        expect(summary).not.toHaveTextContent('1 students');
+    });
+
     test('leaves the generative AI out of the summary when it is not used', () => {
         renderList({ groups: [group({ studentCount: 8, genai: { enabled: false } })] });
         const summary = document.querySelector('[data-testid="classroom-class-summary-g1"]');
@@ -226,27 +250,15 @@ describe('TeacherClassList', () => {
         );
     });
 
-    test('says the next lesson is undecided when only undecided assignments are left (#3470)', () => {
-        renderList({
-            classrooms: [
-                { classroomId: 'c1', groupId: 'g1', assignmentName: 'A', sortDate: '2020-04-01T00:00:00.000Z' },
-                {
-                    classroomId: 'c2',
-                    groupId: 'g1',
-                    assignmentName: 'B',
-                    sortDate: new Date().toISOString(),
-                    lessonDateUndecided: true,
-                },
-                {
-                    classroomId: 'c3',
-                    groupId: 'g1',
-                    assignmentName: 'C',
-                    sortDate: new Date().toISOString(),
-                    lessonDateUndecided: true,
-                },
-            ],
-            groups: [group()],
+    test("says the next lesson is undecided when no assignment has a lesson date (#3470・#5494)", () => {
+        const undecided = (id) => ({
+            classroomId: id,
+            groupId: 'g1',
+            assignmentName: id,
+            sortDate: new Date().toISOString(),
+            lessonDateUndecided: true,
         });
+        renderList({ classrooms: [undecided('c1'), undecided('c2')], groups: [group()] });
         expect(document.querySelector('[data-testid="classroom-class-next-undecided-g1"]')).toHaveTextContent(
             'Next lesson undecided (2 assignments without a lesson date)',
         );
@@ -259,27 +271,151 @@ describe('TeacherClassList', () => {
         );
     });
 
-    test('shows the next lesson date of the class, or why there is none', () => {
+    // クラスの一覧も、ストリーム・生徒の画面と同じ今日の課題を出す（EPIC #5480 の A11）。
+    test("shows today's assignment of the class, or why there is none (#5487)", () => {
         const day = 24 * 60 * 60 * 1000;
-        const later = new Date(Date.now() + 3 * day).toISOString();
-        const sooner = new Date(Date.now() + 1 * day).toISOString();
+        const at = (n) => new Date(Date.now() + n * day).toISOString();
+        const one = (classroomId, groupId, assignmentName, over) => ({ classroomId, groupId, assignmentName, ...over });
+        const next = (id) => document.querySelector(`[data-testid="classroom-class-next-${id}"]`);
         renderList({
             classrooms: [
-                { classroomId: 'c1', groupId: 'g1', assignmentName: 'Later', sortDate: later },
-                { classroomId: 'c2', groupId: 'g1', assignmentName: 'Sooner', sortDate: sooner },
-                { classroomId: 'c3', groupId: 'g2', assignmentName: 'Past', sortDate: '2020-04-01T00:00:00.000Z' },
+                one('c1', 'g1', 'Next week', { sortDate: at(7) }),
+                one('c2', 'g1', 'Yesterday', { sortDate: at(-1) }),
+                one('c3', 'g2', 'Pinned', { sortDate: at(-14) }),
+                one('c4', 'g2', 'Tomorrow', { sortDate: at(1) }),
+                one('c5', 'g4', 'Now', { sortDate: at(0) }),
+                one('c6', 'g5', 'Expired', { sortDate: at(0), expiresAt: at(-1) }),
             ],
-            groups: [group(), group({ groupId: 'g2' }), group({ groupId: 'g3' })],
+            groups: [
+                group(),
+                group({ groupId: 'g2', todayAssignmentId: 'c3' }),
+                group({ groupId: 'g3' }),
+                group({ groupId: 'g4' }),
+                group({ groupId: 'g5' }),
+            ],
         });
-        expect(document.querySelector('[data-testid="classroom-class-next-g1"]')).toHaveTextContent(
-            /^Next lesson .+: Sooner$/,
-        );
-        expect(document.querySelector('[data-testid="classroom-class-next-g2"]')).toHaveTextContent(
-            'No upcoming lesson',
-        );
-        expect(document.querySelector('[data-testid="classroom-class-next-g3"]')).toHaveTextContent(
-            'No assignments yet',
-        );
+        // 決めていなければ授業日がいちばん近い課題（過ぎた課題も）、決めていればそれ。
+        expect(next('g1')).toHaveTextContent(/^Today's assignment \(last lesson \d+\/\d+\): Yesterday$/);
+        expect(next('g2')).toHaveTextContent(/^Today's assignment \(last lesson \d+\/\d+\): Pinned$/);
+        expect(next('g3')).toHaveTextContent('No assignments yet');
+        // 授業日が今日なら日付を付けない。
+        expect(next('g4')).toHaveTextContent(/^Today's assignment: Now$/);
+        // 期限の切れた課題だけなら「未定」と言わない（ストリームの「保存期限の切れた課題しかありません」と食い違わない）。
+        expect(next('g5')).toHaveTextContent('No upcoming lesson');
+    });
+
+    // 過ぎた授業日には「前回」を付ける（ストリームの「前回 11/14 の課題」の印と同じ決まり・EPIC #5480 の A5・#5502）。
+    describe("the mark of the last lesson on today's assignment (#5502)", () => {
+        const now = new Date(2026, 10, 15, 9, 0, 0).getTime();
+        const cardLine = (over, { locale = 'en', messages } = {}) => {
+            render(
+                <IntlProvider locale={locale} messages={messages}>
+                    <TeacherClassList
+                        {...defaultProps()}
+                        classrooms={[{ classroomId: 'c1', groupId: 'g1', assignmentName: 'Cat', ...over }]}
+                        groups={[group({ todayAssignmentId: 'c1' })]}
+                    />
+                </IntlProvider>,
+            );
+            return document.querySelector('[data-testid="classroom-class-next-g1"]').textContent;
+        };
+
+        beforeEach(() => {
+            jest.spyOn(Date, 'now').mockReturnValue(now);
+        });
+
+        afterEach(() => {
+            jest.restoreAllMocks();
+        });
+
+        test('is shown with the date from the day after the lesson', () => {
+            expect(cardLine({ sortDate: '2026-11-14' })).toBe("Today's assignment (last lesson 11/14): Cat");
+        });
+
+        test('is not shown on the day of the lesson, which has no date either', () => {
+            expect(cardLine({ sortDate: '2026-11-15' })).toBe("Today's assignment: Cat");
+        });
+
+        test('is not shown before the lesson, which keeps its date', () => {
+            expect(cardLine({ sortDate: '2026-11-21' })).toBe("Today's assignment (11/21): Cat");
+        });
+
+        test('is not shown when the lesson date is undecided, which has no date either', () => {
+            expect(cardLine({ sortDate: '2026-11-14', lessonDateUndecided: true })).toBe("Today's assignment: Cat");
+        });
+
+        // The line is cut with 「…」 on the card, and the mark leaves less room for the name.
+        test('can be read in full on hover', () => {
+            const text = cardLine({ sortDate: '2026-11-14', assignmentName: 'Make the cat move' });
+            expect(document.querySelector('[data-testid="classroom-class-next-g1"]').title).toBe(text);
+            expect(text).toBe("Today's assignment (last lesson 11/14): Make the cat move");
+        });
+
+        test('reads 「前回 11/14」 in Japanese', () => {
+            expect(cardLine({ sortDate: '2026-11-14' }, { locale: 'ja', messages: jaMessages })).toBe(
+                '今日の課題 前回 11/14「Cat」',
+            );
+        });
+    });
+
+    // 今日の課題の授業日が過ぎているときだけ、次の授業日の行を足す（EPIC #5480 の S1・#5494）。
+    describe('the next lesson under the assignment for today (#5494)', () => {
+        const day = 24 * 60 * 60 * 1000;
+        const at = (n) => new Date(Date.now() + n * day).toISOString();
+        const one = (classroomId, n, over) => ({
+            classroomId,
+            groupId: 'g1',
+            assignmentName: classroomId,
+            sortDate: at(n),
+            ...over,
+        });
+        const line = (name) => document.querySelector(`[data-testid="classroom-class-${name}-g1"]`);
+
+        test('is not added when the lesson of the assignment for today is today or later', () => {
+            renderList({ classrooms: [one('Soon', 2), one('Later', 9)], groups: [group()] });
+            expect(line('next')).toHaveTextContent(/^Today's assignment \(\d+\/\d+\): Soon$/);
+            expect(line('next-lesson')).toBeNull();
+        });
+
+        test('is not added when the lesson of the assignment for today is today', () => {
+            renderList({ classrooms: [one('Now', 0), one('Later', 7)], groups: [group()] });
+            expect(line('next')).toHaveTextContent(/^Today's assignment: Now$/);
+            expect(line('next-lesson')).toBeNull();
+        });
+
+        test('is added when that lesson is over and another lesson is ahead', () => {
+            renderList({
+                classrooms: [one('Yesterday', -1), one('Later', 14), one('Next', 7)],
+                groups: [group()],
+            });
+            expect(line('next')).toHaveTextContent(/^Today's assignment \(last lesson \d+\/\d+\): Yesterday$/);
+            expect(line('next-lesson')).toHaveTextContent(/^Next lesson \d+\/\d+: Next$/);
+            expect(line('next-lesson').title).toBe(line('next-lesson').textContent);
+        });
+
+        test('is not added when no lesson is ahead', () => {
+            renderList({
+                classrooms: [one('Yesterday', -1), one('Undecided', 0, { lessonDateUndecided: true })],
+                groups: [group()],
+            });
+            expect(line('next')).toHaveTextContent(/: Yesterday$/);
+            expect(line('next-lesson')).toBeNull();
+        });
+
+        test('is added when the pinned assignment has no lesson date', () => {
+            renderList({
+                classrooms: [one('Pinned', 0, { lessonDateUndecided: true }), one('Next', 7)],
+                groups: [group({ todayAssignmentId: 'Pinned' })],
+            });
+            expect(line('next')).toHaveTextContent(/^Today's assignment: Pinned$/);
+            expect(line('next-lesson')).toHaveTextContent(/^Next lesson \d+\/\d+: Next$/);
+        });
+
+        test('keeps the words of the next lesson when there is no assignment for today', () => {
+            renderList({ classrooms: [one('Expired', -3, { expiresAt: at(-1) })], groups: [group()] });
+            expect(line('next')).toHaveTextContent(/^No upcoming lesson$/);
+            expect(line('next-lesson')).toBeNull();
+        });
     });
 
     test('puts Archive in the card ⋮ menu behind a confirmation (#1959)', async () => {
@@ -557,6 +693,26 @@ describe('TeacherClassList', () => {
     });
 });
 
+describe('TeacherClassList — co-teachers who sign in with Microsoft', () => {
+    const byTestId = (id) => document.querySelector(`[data-testid="${id}"]`);
+
+    test('the class settings tell that a Microsoft teacher needs an email address', () => {
+        renderList();
+        fireEvent.click(byTestId('classroom-class-settings-open-g1'));
+        const hint = byTestId('classroom-class-settings-co-teacher-hint');
+        expect(hint).toHaveTextContent('Microsoft');
+        expect(byTestId('classroom-class-settings-co-teacher-input')).toHaveAttribute('aria-describedby', hint.id);
+    });
+
+    test('tells a teacher without a usable email, and nobody else', () => {
+        const { unmount } = renderList({ lacksEmail: true });
+        expect(byTestId('classroom-class-list-no-email')).toBeInTheDocument();
+        unmount();
+        renderList();
+        expect(byTestId('classroom-class-list-no-email')).not.toBeInTheDocument();
+    });
+});
+
 describe('TeacherClassList — archived classes section (issue #1051)', () => {
     const byTestId = (id) => document.querySelector(`[data-testid="${id}"]`);
 
@@ -781,6 +937,12 @@ describe('TeacherClassList — while loading (#3572)', () => {
         expect(byTestId('classroom-class-card-g1').querySelector('[aria-busy="true"]')).toBeNull();
     });
 
+    test('a class with one assignment says "1 assignment" in English (#4363)', () => {
+        renderList({ classrooms: [{ classroomId: 'c1', groupId: 'g1' }], classroomsLoaded: true });
+        expect(byTestId('classroom-class-summary-g1')).toHaveTextContent('1 assignment');
+        expect(byTestId('classroom-class-summary-g1')).not.toHaveTextContent('1 assignments');
+    });
+
     test('a class with assignments shows their count once they arrived', () => {
         renderList({ classroomsLoaded: true });
         expect(byTestId('classroom-class-summary-g1')).toHaveTextContent('2 assignments');
@@ -800,5 +962,124 @@ describe('TeacherClassList — while loading (#3572)', () => {
         renderList({ groups: [], groupsLoaded: true });
         expect(byTestId('classroom-class-list-loading-whole')).toBeNull();
         expect(byTestId('classroom-class-list-empty')).toBeInTheDocument();
+    });
+});
+
+describe('TeacherClassList without a class of this year (#5414)', () => {
+    const byTestId = (id) => document.querySelector(`[data-testid="${id}"]`);
+    const google = { onShowGoogleCourses: () => {} };
+    beforeEach(() => jest.useFakeTimers({ now: new Date(2027, 3, 5) }));
+    afterEach(() => jest.useRealTimers());
+
+    test.each([
+        ['there is no class', []],
+        ['every class is of an earlier year', [group()]],
+        ['the co-managed class is of an earlier year', [group({ role: 'co-teacher' })]],
+        ['the class of this year is archived', [group({ year: 2027, status: 'archived' })]],
+    ])('leads with the import when %s', (_label, groups) => {
+        const onShowGoogleCourses = jest.fn();
+        renderList({ groups, onShowGoogleCourses });
+        expect(byTestId('classroom-class-import-hero')).toHaveTextContent('2027');
+        expect(document.querySelectorAll('.primaryButton')).toHaveLength(1);
+        const button = byTestId('classroom-class-import-gc');
+        expect(button).toHaveClass('primaryButton');
+        expect(byTestId('classroom-class-create')).not.toHaveClass('primaryButton');
+        expect(byTestId('classroom-class-list-empty')).toBeNull();
+        fireEvent.click(button);
+        expect(onShowGoogleCourses).toHaveBeenCalled();
+    });
+
+    test('keeps the classes of earlier years, and the class can still be made by hand', () => {
+        renderList({ ...google, groups: [group()] });
+        expect(byTestId('classroom-class-card-g1')).toBeInTheDocument();
+        fireEvent.click(byTestId('classroom-class-create'));
+        expect(byTestId('classroom-class-create-dialog')).toBeInTheDocument();
+    });
+
+    test.each([
+        ['a class of this year', { ...google, groups: [group({ year: 2027 })] }],
+        ['a co-managed class of this year', { ...google, groups: [group({ year: 2027, role: 'co-teacher' })] }],
+        ['a Microsoft teacher without a class', { groups: [] }],
+        ['a Microsoft teacher with an earlier year only', { groups: [group()] }],
+    ])('leaves the screen as it was for %s', (_label, props) => {
+        renderList(props);
+        expect(byTestId('classroom-class-import-hero')).toBeNull();
+        expect(byTestId('classroom-class-create')).toHaveClass('primaryButton');
+        expect(!!byTestId('classroom-class-import-gc')).toBe(!!props.onShowGoogleCourses);
+    });
+
+    test('keeps both buttons in the heading while the archived classes are shown', () => {
+        renderList({ ...google, groups: [group({ year: 2027, status: 'archived' })] });
+        fireEvent.click(byTestId('classroom-show-archived'));
+        expect(byTestId('classroom-class-import-hero')).toBeNull();
+        expect(byTestId('classroom-class-create')).toBeInTheDocument();
+        expect(byTestId('classroom-class-import-gc')).toBeInTheDocument();
+    });
+
+    test('does not lead with the import until the classes arrive', () => {
+        renderList({ ...google, groups: [], groupsLoaded: false });
+        expect(byTestId('classroom-class-import-hero')).toBeNull();
+    });
+
+    test('does not lead with the import when the classes could not be read', () => {
+        renderList({ ...google, groups: [], groupsKnown: false });
+        expect(byTestId('classroom-class-import-hero')).toBeNull();
+        expect(byTestId('classroom-class-import-gc')).toBeInTheDocument();
+    });
+
+    test('opens the create dialog when asked from the import screen', () => {
+        const onCreateFormOpened = jest.fn();
+        renderList({ ...google, groups: [], openCreateForm: true, onCreateFormOpened });
+        expect(byTestId('classroom-class-create-dialog')).toBeInTheDocument();
+        expect(onCreateFormOpened).toHaveBeenCalled();
+    });
+});
+
+describe('TeacherClassList — going on with the standard assignments (#5416)', () => {
+    const byTestId = (id) => document.querySelector(`[data-testid="${id}"]`);
+
+    test('leaves the list as it was when there is nothing to go on with', () => {
+        renderList();
+        expect(byTestId('classroom-class-unassigned')).toBeNull();
+        expect(byTestId('classroom-class-left-g1')).toBeNull();
+        renderList({ standardLeft: {}, unassignedGroups: [], onAssignStandard: jest.fn() });
+        expect(byTestId('classroom-class-unassigned')).toBeNull();
+    });
+
+    test('offers the classes without an assignment together; the main button stays "Create a class"', () => {
+        const onAssignStandard = jest.fn();
+        const unassignedGroups = [group(), group({ groupId: 'g2' })];
+        renderList({ groups: unassignedGroups, unassignedGroups, onAssignStandard });
+        expect(byTestId('classroom-class-unassigned')).toHaveTextContent(
+            '2 classes have no standard assignment yet.',
+        );
+        expect(document.querySelectorAll('.primaryButton')).toHaveLength(1);
+        expect(byTestId('classroom-class-create')).toHaveClass('primaryButton');
+        fireEvent.click(byTestId('classroom-class-unassigned-action'));
+        expect(onAssignStandard).toHaveBeenCalledWith(unassignedGroups);
+    });
+
+    test('a class stopped in the middle says how many are left, and goes on', () => {
+        const onContinueStandard = jest.fn();
+        const standardLeft = { g1: { units: ['chat'], left: 5 }, g2: { units: ['chat'], left: 1 } };
+        const groups = [group(), group({ groupId: 'g2', status: 'archived' })];
+        renderList({ groups, standardLeft, onContinueStandard });
+        expect(byTestId('classroom-class-left-g1')).toHaveTextContent('Not finished: 5 left');
+        const button = byTestId('classroom-class-continue-g1');
+        expect(button).toHaveAccessibleName(/2年1組/);
+        fireEvent.click(button);
+        expect(onContinueStandard).toHaveBeenCalledWith(groups[0]);
+        fireEvent.click(byTestId('classroom-show-archived'));
+        expect(byTestId('classroom-class-left-g2')).toBeNull();
+    });
+
+    test('while the archived classes are shown, or while busy, nothing can be started', () => {
+        const props = { unassignedGroups: [group()], standardLeft: { g1: { units: ['chat'], left: 5 } } };
+        const groups = [group(), group({ groupId: 'g2', status: 'archived' })];
+        renderList({ ...props, groups, isLoading: true, onAssignStandard: jest.fn() });
+        expect(byTestId('classroom-class-unassigned-action')).toBeDisabled();
+        expect(byTestId('classroom-class-continue-g1')).toBeDisabled();
+        fireEvent.click(byTestId('classroom-show-archived'));
+        expect(byTestId('classroom-class-unassigned')).toBeNull();
     });
 });

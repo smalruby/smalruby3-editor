@@ -2,16 +2,15 @@
  * Pure helpers for the student seat-selection screen (#1198).
  *
  * In a real lesson a student whose seat was already taken did not know how
- * to get it back and stayed out of the class until late. The screen now
- * accepts a typed seat number, explains how to ask for an occupied seat,
- * and joins automatically once the teacher frees it. The decisions behind
+ * to get it back and stayed out of the class until late. Every seat can be
+ * pressed the same way; when it turns out to be in use, the teacher is asked
+ * automatically and the student joins once the teacher frees it. The decisions behind
  * that flow live here so they can be unit-tested without React.
  */
 
-// After this long without picking a seat, a guide appears next to the grid
-// and the occupied seats glow once: some students do not dare to press a
-// seat marked "in use" even when it is their own (#1796).
-const SEAT_IDLE_HINT_MS = 30 * 1000;
+// A waiting student who hears nothing for this long is told to call the
+// teacher: some students just keep waiting in front of the screen.
+const SEAT_CALL_TEACHER_MS = 60 * 1000;
 
 // Lookup polling while a kick request is pending. It only runs while the
 // request is alive (at most the 1h TTL) and the tab is visible, so the
@@ -36,20 +35,6 @@ const parseSeatNumberInput = (value, seatCount) => {
     const seat = parseInt(text, 10);
     if (seat < 1 || seat > seatCount) return { seat: null, error: 'outOfRange' };
     return { seat, error: null };
-};
-
-/**
- * Decide what happens when the student picks a seat (typed or tapped).
- * @param {number} seat - chosen seat number.
- * @param {number[]} takenSeats - seats already in use.
- * @param {?object} pendingKickRequest - the outstanding kick request, if any.
- * @returns {string} `select` (free seat), `requestKick` (ask the teacher to
- *     free it) or `alreadyRequested` (one request at a time).
- */
-const decideSeatAction = (seat, takenSeats, pendingKickRequest = null) => {
-    if (!(takenSeats || []).includes(seat)) return 'select';
-    if (pendingKickRequest) return 'alreadyRequested';
-    return 'requestKick';
 };
 
 /**
@@ -82,37 +67,16 @@ const evaluateKickRequestPoll = (pending, lookup) => {
 const shouldPollKickRequest = ({ pending, visible, hasSession }) => !!pending && !!visible && !hasSession;
 
 /**
- * Whether the 30s idle count runs: only while the seat grid is shown and the
- * student is not waiting for anything (confirmation, kick dialog, pending
- * request). The count restarts each time this turns true again (#1796).
- * @param {object} args - arguments.
- * @param {?number} args.selectedSeat - seat in the join confirmation.
- * @param {?number} args.kickRequestDialogSeat - seat in the kick dialog.
- * @param {?object} args.kickRequestPending - the outstanding kick request.
- * @returns {boolean} true while counting.
+ * How long until the waiting student is told to call the teacher. Counted from
+ * when the request was sent, so reopening the page does not start it over.
+ * @param {?string} createdAt - when the request was sent (ISO 8601).
+ * @param {number} now - the current time (ms epoch).
+ * @returns {number} milliseconds left; 0 or less when it is time to call.
  */
-const isSeatIdleCounting = ({ selectedSeat, kickRequestDialogSeat, kickRequestPending }) =>
-    !selectedSeat && !kickRequestDialogSeat && !kickRequestPending;
-
-/**
- * Which guide to show to the right of the grid, and whether the occupied
- * seats glow once (#1796). A previous seat that is now in use is most often
- * the student's own seat left over from the last lesson, so its guide shows
- * at once instead of after 30 seconds.
- * @param {object} args - arguments.
- * @param {?number} args.previousSeat - seat this PC joined last time.
- * @param {number[]} args.takenSeats - seats in use.
- * @param {boolean} args.idle - SEAT_IDLE_HINT_MS passed without a pick.
- * @param {boolean} args.counting - see isSeatIdleCounting.
- * @returns {{guide: (string|null), flashTaken: boolean}} `guide` is
- *     `previousTaken`, `idle` or null.
- */
-const seatGuideFor = ({ previousSeat, takenSeats, idle, counting }) => {
-    const taken = takenSeats || [];
-    if (!counting || taken.length === 0) return { guide: null, flashTaken: false };
-    const flashTaken = !!idle;
-    if (previousSeat && taken.includes(previousSeat)) return { guide: 'previousTaken', flashTaken };
-    return { guide: idle ? 'idle' : null, flashTaken };
+const seatWaitRemaining = (createdAt, now) => {
+    const sent = Date.parse(createdAt || '');
+    if (Number.isNaN(sent)) return SEAT_CALL_TEACHER_MS;
+    return SEAT_CALL_TEACHER_MS - Math.max(0, now - sent);
 };
 
 // --- Previous seat on this PC (localStorage `smalruby:classroom:lastSeats`) ---
@@ -204,35 +168,16 @@ const forgetSeatIn = (seats, key, seat) => {
     return next;
 };
 
-/**
- * 「出席番号がちがう」 looks the class up before it leaves the seat (so a
- * failed lookup keeps the session). That lookup still lists the seat the
- * student is leaving as in use, so the seat screen would show the student's
- * own just-freed seat as 「使用中」 (#1797). Drop it from the seats in use.
- * @param {object} data - the lookup result (`takenSeats`).
- * @param {?number} seat - the seat that was just freed.
- * @returns {object} the lookup without that seat in `takenSeats` (the same object when nothing changes).
- */
-const withSeatFreed = (data, seat) => {
-    const taken = data && data.takenSeats;
-    const freed = Number(seat);
-    if (!freed || !Array.isArray(taken) || !taken.some((s) => Number(s) === freed)) return data;
-    return { ...data, takenSeats: taken.filter((s) => Number(s) !== freed) };
-};
-
 export {
     KICK_REQUEST_POLL_INTERVAL_MS,
-    SEAT_IDLE_HINT_MS,
-    decideSeatAction,
+    SEAT_CALL_TEACHER_MS,
     evaluateKickRequestPoll,
     forgetSeatIn,
-    isSeatIdleCounting,
     lastSeatKeyFor,
     parseLastSeats,
     parseSeatNumberInput,
     recallSeatFrom,
     rememberSeatIn,
-    seatGuideFor,
+    seatWaitRemaining,
     shouldPollKickRequest,
-    withSeatFreed,
 };

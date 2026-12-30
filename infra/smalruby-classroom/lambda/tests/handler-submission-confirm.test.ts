@@ -1,5 +1,4 @@
-// このファイルをモジュールにするための宣言（#1144）。
-export {};
+import { applyUpdate, meetsCondition } from './helpers/dynamo-expression';
 
 /**
  * 作品のアップロードが済んでから提出を確定する（issue #2854）。
@@ -132,24 +131,22 @@ const useTables = (
       }
       if (name === 'DeleteCommand') {
         const old = subs.get(input.Key.submissionId);
-        if (input.ConditionExpression && (!old || old.status !== values[':uploading'])) {
-          return Promise.reject(conditionFailed());
-        }
+        if (!meetsCondition(input, old)) return Promise.reject(conditionFailed());
         subs.delete(input.Key.submissionId);
         return Promise.resolve(input.ReturnValues === 'ALL_OLD' && old ? { Attributes: old } : {});
       }
       if (name === 'GetCommand') return Promise.resolve({ Item: subs.get(input.Key.submissionId) });
-      if (name === 'UpdateCommand' && !input.ConditionExpression) {
+      if (name === 'UpdateCommand') {
         opts.beforeSubmissionUpdate?.(subs);
         const existing = subs.get(input.Key.submissionId);
+        if (!meetsCondition(input, existing)) return Promise.reject(conditionFailed());
         // 実 DynamoDB と同じく、条件の無い Update は行が無ければ作る。
         // そのとき UPDATED_OLD は Attributes を返さない。
-        const row = existing || { ...input.Key };
-        if (!existing) subs.set(input.Key.submissionId, row);
-        const old = existing ? { status: existing.status } : undefined;
-        if (values[':st']) row.status = values[':st'];
-        if (values[':tc'] !== undefined) row.teacherComment = values[':tc'];
-        return Promise.resolve(input.ReturnValues === 'UPDATED_OLD' && old ? { Attributes: old } : {});
+        const row = applyUpdate(input, existing || { ...input.Key });
+        subs.set(input.Key.submissionId, row);
+        if (input.ReturnValues === 'ALL_NEW') return Promise.resolve({ Attributes: { ...row } });
+        return Promise.resolve(input.ReturnValues === 'UPDATED_OLD' && existing
+          ? { Attributes: { status: existing.status } } : {});
       }
       if (name === 'QueryCommand') {
         let rows = [...subs.values()].map(s => staleGsi.get(s.submissionId) || s)
@@ -160,15 +157,6 @@ const useTables = (
         rows = rows.reverse();
         if (typeof input.Limit === 'number') rows = rows.slice(0, input.Limit);
         return Promise.resolve({ Items: rows });
-      }
-      if (name === 'UpdateCommand' && input.ConditionExpression) {
-        const existing = subs.get(input.Key.submissionId);
-        if (!existing || existing.status !== values[':uploading']) return Promise.reject(conditionFailed());
-        existing.status = values[':st'];
-        existing.submittedAt = values[':sa'];
-        existing.updatedAt = values[':ua'];
-        if (values[':hp'] !== undefined) existing.hiddenFromPeers = values[':hp'];
-        return Promise.resolve({ Attributes: { ...existing } });
       }
       return Promise.resolve({});
     }

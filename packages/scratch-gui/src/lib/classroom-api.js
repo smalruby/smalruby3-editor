@@ -22,6 +22,21 @@ const getEndpointHost = () => {
     }
 };
 
+/**
+ * The error for a request that never reached the host (fetch rejected with a TypeError: DNS failure,
+ * firewall block, offline, CORS preflight refusal), flagged `isNetworkError` with the unreachable
+ * host so the screen shows an actionable sentence instead of the raw 「Failed to fetch」.
+ * @param {TypeError} err - The error fetch rejected with
+ * @param {string} host - The host that could not be reached
+ * @returns {Error} The flagged error
+ */
+const networkError = (err, host) => {
+    const netError = new Error(err.message || 'Network request failed');
+    netError.isNetworkError = true;
+    netError.endpointHost = host;
+    return netError;
+};
+
 class ClassroomAPI {
     /**
      * Check if the classroom API is configured.
@@ -195,6 +210,16 @@ class ClassroomAPI {
     }
 
     /**
+     * Take back a request made with createKickRequest: the student stopped waiting (#5374).
+     * @param {string} joinCode - 6-digit join code
+     * @param {string} requestId - the request to take back
+     * @returns {Promise<null>} Resolves to null on success (HTTP 204).
+     */
+    async cancelKickRequest(joinCode, requestId) {
+        return this._request('DELETE', '/classrooms/lookup/kick-request', { joinCode, requestId });
+    }
+
+    /**
      * List pending kick requests for a classroom (teacher only).
      * @param {string} idToken - Teacher ID token
      * @param {string} classroomId - Classroom ID
@@ -280,6 +305,17 @@ class ClassroomAPI {
     }
 
     /**
+     * The student's own latest submission of each assignment of the class, for the reflection (EPIC #5514).
+     * @param {string} sessionToken - Student session token
+     * @param {string} classroomId - The joined assignment
+     * @returns {Promise<object>} the class's assignments, each with `submission` (images and the teacher's
+     *     comments; null when none). Fields: docs/classroom/architecture.md
+     */
+    async listMyClassSubmissions(sessionToken, classroomId) {
+        return this._request('GET', `/classrooms/${classroomId}/my-class-submissions`, null, sessionToken);
+    }
+
+    /**
      * Move to another assignment of the same class with the same seat (EPIC #2704).
      * 409 `{reason: 'seat-taken'}` when someone else sits there.
      * @param {string} sessionToken - Student session token
@@ -303,6 +339,23 @@ class ClassroomAPI {
         const body = { toClassroomId };
         if (reason) body.reason = reason;
         return this._request('POST', `/classrooms/${classroomId}/switch/kick-request`, body, sessionToken);
+    }
+
+    /**
+     * Take back a request made with createSwitchKickRequest: stopped waiting to move (#5374).
+     * @param {string} sessionToken - Student session token
+     * @param {string} classroomId - The joined assignment
+     * @param {string} requestId - The request
+     * @param {string} toClassroomId - The assignment to move to
+     * @returns {Promise<null>} Resolves to null on success (HTTP 204).
+     */
+    async cancelSwitchKickRequest(sessionToken, classroomId, requestId, toClassroomId) {
+        return this._request(
+            'DELETE',
+            `/classrooms/${classroomId}/switch/kick-request/${requestId}?toClassroomId=${encodeURIComponent(toClassroomId)}`,
+            null,
+            sessionToken,
+        );
     }
 
     /**
@@ -412,7 +465,8 @@ class ClassroomAPI {
      * @param {string} idToken - Google ID token
      * @param {string} classroomId - Classroom ID
      * @param {string} submissionId - Submission ID
-     * @param {object} updates - Fields to update (teacherComment, status, hiddenFromPeers)
+     * @param {object} updates - Fields to update (teacherComment, status, resubmitRequested,
+     *   hiddenFromPeers). 409 with body.reason 'submissionReplaced' when the student submitted again meanwhile
      * @returns {Promise<object>} Updated submission data
      */
     async updateSubmission(idToken, classroomId, submissionId, updates) {
@@ -608,6 +662,18 @@ class ClassroomAPI {
     }
 
     /**
+     * Make an assignment today's assignment of its class and set its lesson date to today, in one call.
+     * Pressing it for another assignment on the same day gives the first one its lesson date back (`restored`).
+     * @param {string} idToken - Teacher ID token
+     * @param {string} classroomId - Classroom (assignment) ID
+     * @returns {Promise<object>} {groupId, todayAssignmentId, sortDate, lessonDateUndecided,
+     *   restored?: {classroomId, sortDate, lessonDateUndecided}}
+     */
+    async makeTodayLesson(idToken, classroomId) {
+        return this._request('POST', `/classrooms/${classroomId}/today-lesson`, null, idToken);
+    }
+
+    /**
      * Where the students of a class are now (［いまの様子］・#2989): per seat number, the
      * assignment opened last within an hour. No nicknames.
      * @param {string} idToken - Teacher ID token
@@ -756,19 +822,42 @@ class ClassroomAPI {
 
     /**
      * Upload data to a presigned URL.
+     * A failure is flagged `isUploadError` so the screen shows a translated sentence instead of the
+     * English one (#4366). The storage's status goes in `uploadStatus`, not `status`: `status` is the
+     * classroom API's answer (401 = the session is gone, 5xx = a server problem). An unreachable
+     * storage is also `isNetworkError`, with the storage's host in `endpointHost`.
      * @param {string} url - Presigned URL
      * @param {ArrayBuffer|Blob|string} data - Data to upload
      * @param {string} contentType - MIME type
      * @returns {Promise<void>}
      */
     async uploadToPresignedUrl(url, data, contentType) {
-        const response = await fetch(url, {
-            method: 'PUT',
-            headers: { 'Content-Type': contentType },
-            body: data,
-        });
+        let response;
+        try {
+            response = await fetch(url, {
+                method: 'PUT',
+                headers: { 'Content-Type': contentType },
+                body: data,
+            });
+        } catch (err) {
+            if (err instanceof TypeError) {
+                let host = '';
+                try {
+                    host = new URL(url).host;
+                } catch (_e) {
+                    // Keep the host empty: the sentence still reads without it.
+                }
+                const netError = networkError(err, host);
+                netError.isUploadError = true;
+                throw netError;
+            }
+            throw err;
+        }
         if (!response.ok) {
-            throw new Error(`Upload failed: ${response.status}`);
+            const uploadError = new Error(`Upload failed: ${response.status}`);
+            uploadError.isUploadError = true;
+            uploadError.uploadStatus = response.status;
+            throw uploadError;
         }
     }
 
@@ -822,7 +911,9 @@ class ClassroomAPI {
      * @param {string} title - Assignment title
      * @param {string} link - Assignment URL
      * @param {string} [description] - Assignment description
-     * @returns {Promise<object>} Created courseWork data
+     * @returns {Promise<object>} {courseWorkId, alternateLink, googlePostedAt, alreadyPosted?}. An assignment posted
+     *   before is not posted again (`alreadyPosted`). Fails with the reason `googlePostInProgress` (409) while
+     *   another screen is posting it, and `googlePostUnknown` (502) when nobody can tell whether it was posted
      */
     async postGoogleAssignment(idToken, googleAccessToken, classroomId, title, link, description) {
         return this._request(
@@ -857,7 +948,7 @@ class ClassroomAPI {
         }
 
         const options = { method, headers };
-        if (body && (method === 'POST' || method === 'PUT' || method === 'PATCH')) {
+        if (body && method !== 'GET') {
             options.body = JSON.stringify(body);
         }
 
@@ -875,12 +966,7 @@ class ClassroomAPI {
                 // can show an actionable message instead of the raw
                 // "Failed to fetch". Do not retry — retrying an unreachable
                 // host just delays the error.
-                if (err instanceof TypeError) {
-                    const netError = new Error(err.message || 'Network request failed');
-                    netError.isNetworkError = true;
-                    netError.endpointHost = getEndpointHost();
-                    throw netError;
-                }
+                if (err instanceof TypeError) throw networkError(err, getEndpointHost());
                 throw err;
             }
 

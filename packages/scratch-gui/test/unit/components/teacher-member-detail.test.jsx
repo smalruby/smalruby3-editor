@@ -167,6 +167,15 @@ describe('TeacherMemberDetail — ［退室させる］と提出時刻 (#1919 / 
         expect(byTestId('classroom-member-remove-confirm-message')).not.toBeInTheDocument();
     });
 
+    test('確認で［キャンセル］を押すと、フォーカスが ⋮ へ戻る (#5482)', () => {
+        renderDetail(member());
+        fireEvent.click(byTestId('classroom-member-more-menu'));
+        fireEvent.click(byTestId('classroom-member-remove'));
+        expect(document.activeElement).toBe(byTestId('classroom-member-remove-cancel'));
+        fireEvent.click(byTestId('classroom-member-remove-cancel'));
+        expect(document.activeElement).toBe(byTestId('classroom-member-more-menu'));
+    });
+
     test('ほかのメンバーを選ぶと、開いていた確認は閉じる', () => {
         const a = member({ memberId: 'seat-01' });
         const b = member({ memberId: 'seat-02' });
@@ -267,6 +276,6 @@ describe('TeacherMemberDetail — ［スモウルビーで開く］(#1980・#199
             commentDrafts: { 'seat-3': '下書き' },
         });
         fireEvent.click(byTestId('classroom-member-detail-return'));
-        expect(onReturnSubmission).toHaveBeenCalledWith('sub-1', '下書き');
+        expect(onReturnSubmission).toHaveBeenCalledWith('sub-1', '下書き', false);
     });
 });

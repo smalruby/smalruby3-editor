@@ -1,7 +1,7 @@
 /**
  * The［⛶ 映す］screen of an assignment (#1956 Q9・Q13): what the teacher puts on the
  * projector at the start of a lesson. Only the join code, the seats and the numbers
- * of joined / submitted (cleared for a lesson), large enough to read from the back of
+ * of joined (who entered today) / submitted (cleared for a lesson), large enough to read from the back of
  * the classroom (`$font-size-projection-*`). Students' names are never shown — a seat
  * is its number only.
  *
@@ -18,6 +18,7 @@ import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 import { summarizeAssignmentRow } from '../../lib/classroom-assignment-utils.js';
 import { formatClassLabel } from '../../lib/classroom-class-label.js';
 import { SEAT_STATES, clearedSummary, seatMemberId } from '../../lib/classroom-lesson-progress.js';
+import { isEnteredToday } from '../../lib/classroom-presence.js';
 import ClassroomButton from './classroom-button.jsx';
 import styles from './classroom-modal.css';
 import SeatColorLegend, {
@@ -96,7 +97,7 @@ const SEAT_CLASSES = {
  * The colour of each seat (1 … studentCount) of the screen.
  * @param {object} params - inputs
  * @param {number} params.studentCount - the number of seats
- * @param {object} params.memberMap - memberId → member record
+ * @param {object} params.memberMap - memberId → member record, of those who entered today
  * @param {?Array<object>} params.lessonTiles - lesson seat tiles (lesson assignments), else null
  * @param {?string} params.lessonStatus - a lesson assignment: 'loading' | 'ready' | 'error'; null otherwise
  * @returns {Array<{number: number, kind: string}>} the seats in order
@@ -106,8 +107,10 @@ const projectionSeats = ({ studentCount, memberMap, lessonTiles, lessonStatus = 
         let kind;
         // A lesson seat is never drawn as an ordinary one: until the progress is read
         // it is「loading」(grey, no meaning in the legend).
-        if (lessonStatus) kind = lessonTiles && lessonTiles[i] ? lessonSeatKind(lessonTiles[i]) : 'loading';
-        else kind = memberSeatColorKind(memberMap[seatMemberId(i + 1)] || null);
+        const member = memberMap[seatMemberId(i + 1)] || null;
+        if (!lessonStatus) kind = memberSeatColorKind(member);
+        else if (!lessonTiles || !lessonTiles[i]) kind = 'loading';
+        else kind = member ? lessonSeatKind(lessonTiles[i]) : 'empty';
         return { number: i + 1, kind };
     });
 
@@ -116,9 +119,10 @@ const TeacherProjectionView = ({ classroom, group, lessonStatus, lessonTiles, me
     // Esc is［閉じる］(#3484): back to the assignment, the focus on the button that opened it.
     useEscapeLayer(true, onClose);
 
+    // A seat is filled when its student enters today, also in a following week of the same assignment (#5489).
     const memberMap = React.useMemo(() => {
         const map = {};
-        for (const m of members) map[m.memberId] = m;
+        for (const m of members) if (isEnteredToday(m)) map[m.memberId] = m;
         return map;
     }, [members]);
     const studentCount = classroom.studentCount || 0;
@@ -177,7 +181,7 @@ const TeacherProjectionView = ({ classroom, group, lessonStatus, lessonTiles, me
                     >
                         <FormattedMessage
                             {...projectionMessages.joined}
-                            values={{ joined: summary.joined, capacity: summary.capacity }}
+                            values={{ joined: summary.joinedToday, capacity: summary.capacity }}
                         />
                     </span>
                     {isLesson ? (

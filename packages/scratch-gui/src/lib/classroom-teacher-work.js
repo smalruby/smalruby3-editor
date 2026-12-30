@@ -66,10 +66,53 @@ const memberDraftsForClassroom = (drafts, classroomId) => {
     if (!classroomId) return out;
     const prefix = `${classroomId}\n`;
     for (const [key, value] of Object.entries(drafts || {})) {
-        if (key.startsWith(prefix)) out[key.slice(prefix.length)] = value.text;
+        if (key.startsWith(prefix) && typeof value.text === 'string') out[key.slice(prefix.length)] = value.text;
     }
     return out;
 };
+
+/**
+ * What the teacher chose for the return, of one assignment (#5554): memberId → the
+ * submission it was made for, and whether to ask for another submission.
+ * @param {object} drafts - memberCommentDraftKey → draft (see nextMemberDraft)
+ * @param {?string} classroomId - the shown assignment
+ * @returns {object} memberId → {submissionId, resubmit}
+ */
+const memberReturnDraftsForClassroom = (drafts, classroomId) => {
+    const out = {};
+    if (!classroomId) return out;
+    const prefix = `${classroomId}\n`;
+    for (const [key, { submissionId, resubmit }] of Object.entries(drafts || {})) {
+        if (key.startsWith(prefix)) out[key.slice(prefix.length)] = { submissionId, resubmit };
+    }
+    return out;
+};
+
+/**
+ * A member's draft after the teacher typed a comment or chose how to return it.
+ * On another submission than the draft's (the student submitted again), the comment goes on
+ * and the 「もう一度」 choice does not: it was about the earlier work (#5554).
+ * @param {?object} draft - the draft so far: {text, base, submissionId, resubmit}
+ * @param {?object} member - the member's row now
+ * @param {{text: string}|{resubmit: boolean}} change - what the teacher changed
+ * @returns {object} the new draft
+ */
+const nextMemberDraft = (draft, member, change) => {
+    const submissionId = (member && member.submissionId) || null;
+    if (draft && draft.submissionId === submissionId) return { ...draft, ...change };
+    const next = { base: (member && member.teacherComment) || '', submissionId };
+    if (draft && typeof draft.text === 'string') next.text = draft.text;
+    return { ...next, ...change };
+};
+
+/**
+ * Whether a submission could not be updated because the student submitted again meanwhile.
+ * Told by `reason`: the text of the error is the same as for a submission that never existed.
+ * @param {?Error} err - error of classroomAPI.updateSubmission
+ * @returns {boolean} whether there is a newer submission
+ */
+const isSubmissionReplaced = (err) =>
+    !!err && err.status === 409 && !!err.body && err.body.reason === 'submissionReplaced';
 
 /**
  * Whether some members-tab comment is typed and not returned: not empty and not
@@ -98,5 +141,8 @@ export {
     decideSessionResume,
     memberCommentDraftKey,
     memberDraftsForClassroom,
+    memberReturnDraftsForClassroom,
+    nextMemberDraft,
+    isSubmissionReplaced,
     unsavedMemberCommentDrafts,
 };

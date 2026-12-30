@@ -51,7 +51,7 @@ const messages = defineMessages({
     statusPanelDesc: {
         id: 'gui.classroom.carousel.statusPanelDesc',
         defaultMessage:
-            'Keep "Current assignment status" open to teach on your own screen and see who has submitted by the seat colors.',
+            'Keep "Assignment status" open to teach on your own screen and see who has submitted by the seat colors.',
         description: 'Carousel slide 3 text',
     },
     lessonProgressTitle: {

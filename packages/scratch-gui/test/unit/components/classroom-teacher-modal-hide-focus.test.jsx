@@ -35,7 +35,7 @@ jest.mock('../../../src/components/classroom-modal/teacher-assignment-board.jsx'
 
 const group = { groupId: 'g1', name: '技術', year: 2026, topics: [] };
 
-const renderModal = (focusMemoryRef, onClose = jest.fn()) => {
+const renderModal = (focusMemoryRef, onClose = jest.fn(), more = {}) => {
     const props = {
         phase: 'teacher-dashboard',
         classrooms: [],
@@ -46,6 +46,7 @@ const renderModal = (focusMemoryRef, onClose = jest.fn()) => {
         onShowClassList: jest.fn(),
         onBackToDashboard: jest.fn(),
         onTeacherLogout: jest.fn(),
+        ...more,
     };
     return render(
         <IntlProvider locale="en">
@@ -121,6 +122,26 @@ describe('ClassroomTeacherModal — the focus after「← エディタに戻る�
         // Nothing is open any more: the next Escape does nothing.
         fireEvent.keyDown(document.activeElement, { key: 'Escape', keyCode: 27 });
         expect(onClose).not.toHaveBeenCalled();
+    });
+
+    test('pressing the avatar with the notification panel open closes the panel and shows the menu (#5458)', () => {
+        const handleCloseNotifications = jest.fn();
+        const notificationsCenter = {
+            isOpen: true,
+            notifications: [],
+            unreadCount: 0,
+            handleCloseNotifications,
+            handleMarkAllRead: jest.fn(),
+            handleOpenLink: jest.fn(),
+            handleShowAll: jest.fn(),
+            handleToggleNotifications: jest.fn(),
+        };
+        renderModal({ current: null }, jest.fn(), { notificationsCenter });
+        const avatar = document.querySelector('[data-testid="classroom-avatar-button"]');
+        fireEvent.mouseDown(avatar);
+        fireEvent.click(avatar, { detail: 1 });
+        expect(handleCloseNotifications).toHaveBeenCalledTimes(1);
+        expect(document.querySelector('[data-testid="classroom-teacher-logout"]')).not.toBeNull();
     });
 
     test('nothing is remembered when nothing was focused before the button', () => {

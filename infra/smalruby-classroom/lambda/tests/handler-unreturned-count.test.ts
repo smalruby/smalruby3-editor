@@ -1,5 +1,4 @@
-// このファイルをモジュールにするための宣言（#1144）。
-export {};
+import { applyUpdate, meetsCondition } from './helpers/dynamo-expression';
 
 /**
  * 課題の一覧の `unreturnedCount`（返却していない提出の数・issue #1972）。
@@ -115,6 +114,7 @@ const useTables = (
       }
       if (name === 'DeleteCommand') {
         const old = subs.get(input.Key.submissionId);
+        if (!meetsCondition(input, old)) return Promise.reject(conditionFailed());
         subs.delete(input.Key.submissionId);
         return Promise.resolve(input.ReturnValues === 'ALL_OLD' && old ? { Attributes: old } : {});
       }
@@ -122,14 +122,12 @@ const useTables = (
       if (name === 'UpdateCommand') {
         opts.beforeSubmissionUpdate?.(subs);
         const existing = subs.get(input.Key.submissionId);
+        if (!meetsCondition(input, existing)) return Promise.reject(conditionFailed());
         // 実 DynamoDB と同じく、条件の無い Update は行が無ければ作る。
         // そのとき UPDATED_OLD は Attributes を返さない。
-        const row = existing || { ...input.Key };
-        if (!existing) subs.set(input.Key.submissionId, row);
-        const old = existing ? { status: existing.status } : undefined;
-        if (values[':st']) row.status = values[':st'];
-        if (values[':tc'] !== undefined) row.teacherComment = values[':tc'];
-        return Promise.resolve(input.ReturnValues === 'UPDATED_OLD' && old ? { Attributes: old } : {});
+        subs.set(input.Key.submissionId, applyUpdate(input, existing || { ...input.Key }));
+        return Promise.resolve(input.ReturnValues === 'UPDATED_OLD' && existing
+          ? { Attributes: { status: existing.status } } : {});
       }
       if (name === 'QueryCommand') {
         let rows = [...subs.values()].filter(s => s.classroomId === values[':cid']);
@@ -249,10 +247,10 @@ describe('GET /classrooms の unreturnedCount (issue #1972)', () => {
     expect((await listed(c.classroomId)).unreturnedCount).toBe(1);
   });
 
-  test('読み直したあとに出し直されて Update が行を作っても、数は減らさない', async () => {
+  test('読んだあとに出し直されて行が消えたら、返却は 409 で行を作り直さず、数も減らさない（#5513）', async () => {
     let resubmitted = false;
     let pending: string | null = null;
-    const { classrooms } = useTables({}, {
+    const { classrooms, subs: rows } = useTables({}, {
       beforeSubmissionUpdate: (subs) => {
         // GetItem と Update の間に、同じ席の生徒が出し直した（前の提出の行が消えた）。
         if (pending && !resubmitted) {
@@ -266,8 +264,12 @@ describe('GET /classrooms の unreturnedCount (issue #1972)', () => {
     pending = await submit(c.classroomId, s1);
     // 出し直しの数え方（前の提出が未返却 → ±0）はそのまま 1 のはずなので、ここでは数だけを見る。
     expect(classrooms.get(c.classroomId)!.unreturnedCount).toBe(1);
-    await giveBack(c.classroomId, pending);
+    const res = await call('PATCH', `/classrooms/${c.classroomId}/submissions/${pending}`, {
+      token: DEV_TOKEN, pathParameters: { classroomId: c.classroomId, submissionId: pending }, body: { status: 'returned' },
+    });
+    expect(res.status).toBe(409);
     expect(resubmitted).toBe(true);
+    expect(rows.has(pending)).toBe(false);
     expect(classrooms.get(c.classroomId)!.unreturnedCount).toBe(1);
   });
 

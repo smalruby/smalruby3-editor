@@ -1,9 +1,9 @@
 /* eslint-env jest */
 /**
  * `groupsLoaded` tells "class list not loaded yet" apart from "no classes", so
- * the menu bar's「いまの課題を開く」request does not wait forever (#1199).
+ * the menu bar's「前に開いた課題を開く」request does not wait forever (#1199).
  */
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import useTeacherGroups from '../../../src/containers/use-teacher-groups.js';
 
 const mockListGroups = jest.fn();
@@ -15,7 +15,7 @@ jest.mock('../../../src/lib/classroom-api.js', () => ({
         migrateGroups: (...args) => mockMigrateGroups(...args),
     },
 }));
-jest.mock('../../../src/lib/log.js', () => ({ error: jest.fn() }));
+jest.mock('../../../src/lib/log.js', () => ({ error: jest.fn(), warn: jest.fn() }));
 
 const baseProps = {
     handleTeacher401: jest.fn(),
@@ -28,6 +28,9 @@ const baseProps = {
     setIsLoading: jest.fn(),
     setPhase: jest.fn(),
 };
+
+// Tokens of the same teacher: the second one renews the login.
+const token = (n) => `h.${btoa(JSON.stringify({ sub: 'a', n }))}.s`;
 
 const renderGroups = (idToken) =>
     renderHook((props) => useTeacherGroups(props), { initialProps: { ...baseProps, idToken } });
@@ -49,12 +52,45 @@ describe('useTeacherGroups groupsLoaded (#1199)', () => {
         expect(result.current.groupsLoaded).toBe(false);
         await waitFor(() => expect(result.current.groupsLoaded).toBe(true));
         expect(result.current.groups).toEqual([]);
+        expect(result.current.groupsKnown).toBe(true);
     });
 
     test('becomes true when the list fails to load', async () => {
         mockListGroups.mockRejectedValue(new Error('network'));
         const { result } = renderGroups('tok');
         await waitFor(() => expect(result.current.groupsLoaded).toBe(true));
+        // Settled, but whether there is a class is not known (#5414).
+        expect(result.current.groupsKnown).toBe(false);
+    });
+
+    test('an answer asked for before classes were imported does not take them away again (#5414)', async () => {
+        const old = { groupId: 'g1', schemaVersion: 2 };
+        const imported = { groupId: 'g2', schemaVersion: 2 };
+        mockListGroups.mockResolvedValue({ groups: [old] });
+        const { result } = renderGroups('tok');
+        await waitFor(() => expect(result.current.groupsLoaded).toBe(true));
+        let answer;
+        mockListGroups.mockReturnValue(
+            new Promise((resolve) => {
+                answer = resolve;
+            }),
+        );
+        let reading;
+        act(() => {
+            reading = result.current.loadGroups();
+        });
+        act(() => result.current.setGroups((prev) => [...prev, imported]));
+        await act(async () => {
+            answer({ groups: [old] });
+            await reading;
+        });
+        expect(result.current.groups).toEqual([old, imported]);
+        // A reading that starts afterwards counts again.
+        mockListGroups.mockResolvedValue({ groups: [imported] });
+        await act(async () => {
+            await result.current.loadGroups();
+        });
+        expect(result.current.groups).toEqual([imported]);
     });
 
     test('resets for a different login', async () => {
@@ -64,5 +100,52 @@ describe('useTeacherGroups groupsLoaded (#1199)', () => {
         mockListGroups.mockReturnValue(new Promise(() => {}));
         rerender({ ...baseProps, idToken: 'tok-b' });
         expect(result.current.groupsLoaded).toBe(false);
+    });
+
+    test('reading the list again in the same login does not draw the screen again by itself', async () => {
+        // A new mark on every reading would never stop when the reading is made anew on every drawing.
+        mockListGroups.mockRejectedValue(new Error('network'));
+        const { result } = renderGroups('tok');
+        await waitFor(() => expect(result.current.groupsLoaded).toBe(true));
+        await act(async () => {});
+        const drawn = result.current;
+        await act(async () => {
+            await drawn.loadGroups();
+        });
+        expect(result.current).toBe(drawn);
+    });
+
+    test('waits again after a login with the same token, when the login had expired without a list', async () => {
+        mockListGroups.mockRejectedValue(Object.assign(new Error('x'), { status: 401 }));
+        const { result, rerender } = renderGroups('tok');
+        await waitFor(() => expect(result.current.groupsLoaded).toBe(true));
+        // An expired login keeps what is on the screen: nothing is reset, unlike a logout.
+        rerender({ ...baseProps, idToken: null });
+        let answer;
+        mockListGroups.mockReturnValue(
+            new Promise((resolve) => {
+                answer = resolve;
+            }),
+        );
+        rerender({ ...baseProps, idToken: 'tok' });
+        expect(result.current.groupsLoaded).toBe(false);
+        await act(async () => answer({ groups: [{ groupId: 'g1', schemaVersion: 2 }] }));
+        expect(result.current.groupsLoaded).toBe(true);
+    });
+
+    // A mark of the old request would take the place of the current one: "loading" would never end.
+    test.each([
+        ['the login before', [null, 'tok']],
+        ['the token before it was renewed', [token(2)]],
+    ])('stays settled after a failure when an answer to %s fails later', async (_name, idTokens) => {
+        const asked = [];
+        mockListGroups.mockImplementation(() => new Promise((_resolve, reject) => asked.push(reject)));
+        const { result, rerender } = renderGroups(idTokens[0] ? token(1) : 'tok');
+        for (const idToken of idTokens) rerender({ ...baseProps, idToken });
+        expect(asked).toHaveLength(2);
+        await act(async () => asked[1](new Error('network')));
+        expect(result.current.groupsLoaded).toBe(true);
+        await act(async () => asked[0](new Error('network')));
+        expect(result.current.groupsLoaded).toBe(true);
     });
 });

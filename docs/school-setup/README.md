@@ -56,7 +56,7 @@ smalruby.app の「学校で導入する」ページの**元になる表**で、
 | 顔認識の拡張機能 | `cdn.jsdelivr.net` | HTTPS | 顔認識のモデル。ふつうは `smalruby.app` から読み、読めなかったときだけここから読む | `packages/scratch-vm/src/extensions/scratch3_face_sensing/index.js`（`fallbackConfig`） |
 | Teachable Machine（tm2scratch） | `teachablemachine.withgoogle.com`・`storage.googleapis.com`（要確認） | HTTPS | 先生・生徒が作ったモデルの読み込み | `packages/scratch-vm/src/extensions/scratch3_tm2scratch/index.js`（`metadata.json`・`model.json`） |
 | スモウルビー甲子園 | `smalruby-koshien-web.netlab.jp` | HTTPS | 甲子園のテストのページ（別のタブで開く） | `packages/scratch-gui/src/lib/koshien-test-url.js` |
-| 学校の生成 AI に相談（クラス管理の設定） | `gemini.google.com`・`chatgpt.com`・または先生が決めた URL | HTTPS | 生徒が別のタブで開く。先生が「使わない」にすれば要らない | `docs/classroom/ui-ux.md`（学校の生成 AI に相談） |
+| 学校の生成 AI に相談（クラス管理の設定） | `gemini.google.com`・`chatgpt.com`・または先生が決めた URL | HTTPS | 生徒が別のタブで開く。先生が「使わない」にすれば要らない | `docs/classroom/screens/teacher-class-settings.md`（学校の生成 AI に相談） |
 | チュートリアル（「?」メニュー） | `fast.wistia.com`（ほかの `*.wistia.com`・`*.wistia.net` は要確認） | HTTPS | チュートリアルのカードの動画（Wistia の動画の再生と、その API） | `packages/scratch-gui/src/components/cards/cards.jsx`（`VideoStep`）、`docs/tutorial/README.md` |
 | 導入の問い合わせ・意見 | `docs.google.com` | HTTPS | Google フォームを開く | `packages/scratch-gui/src/lib/feedback-form.js` |
 | 利用の計測 | `www.googletagmanager.com`・`www.google-analytics.com`・`*.google-analytics.com`（要確認） | HTTPS | 使われ方の計測（Google Tag Manager・GA4）。止めてもエディタは動く | `packages/scratch-gui/src/playground/index.ejs`、`docs/analytics/README.md` |
@@ -116,8 +116,8 @@ Google Classroom への課題の配信）は、管理コンソールで許可さ
 
 ## 4. Microsoft のアカウント（クラス管理の先生のログイン）
 
-- スモウルビーは、Microsoft のログインで **`openid`・`profile`** だけを求める（`packages/scratch-gui/src/lib/microsoft-auth.js`）。
-  権限は「サインインとプロフィールの読み取り」だけ。メール・ファイル・予定表などには触らない。
+- スモウルビーは、Microsoft のログインで **`openid`・`profile`・`email`** だけを求める（`openid`・`profile` は `packages/scratch-gui/src/lib/microsoft-auth.js`、`email` はアプリの登録）。
+  権限は「サインインと、プロフィール・メールアドレスの読み取り」だけ。`email` は共同管理者の照合に使う。メールの本文・ファイル・予定表などには触らない。
 - 機関は `common`（学校・職場のアカウントと個人のアカウントのどちらでも入れる）。
 - 学校の Microsoft Entra ID で「ユーザーがアプリに同意できない」設定になっているときは、管理者がスモウルビーに**管理者の同意**を与える。
   場所（**要確認**）: Microsoft Entra 管理センター > エンタープライズ アプリケーション > 同意とアクセス許可 > ユーザーの同意設定、
@@ -234,7 +234,7 @@ AI がコードからは確かめきれなかったもの。ページに書く�
    Google・Wistia のライブラリの中の動きで、コードに名前が無い。実際の通信（ブラウザの開発者ツールのネットワーク）で確かめる。
 4. **Google の管理コンソールの設定の名前と場所**: 上の表の場所・ヘルプの名前は、AI の知識で書いた。いまの管理コンソールの表記と合っているか。
    特に、18 歳未満のユーザーの設定で、スモウルビーを「信頼できる」にするのか「制限付き」でよいのか。
-5. **Microsoft Entra ID の設定の名前と場所**と、管理者の同意が実際に要る学校があるか（`openid`・`profile` だけなら、多くの学校では要らないはず）。
+5. **Microsoft Entra ID の設定の名前と場所**と、管理者の同意が実際に要る学校があるか（`openid`・`profile`・`email` だけなら、多くの学校では要らないはず）。
 6. **Chrome のポリシー**: 管理コンソールでの場所と、Scratch Link が Chromebook で使えないこと。
 7. **計測の宛先**（GTM・GA4）を表に載せるか。載せないなら、止めても動くことだけ書く。
 8. **`smalruby.app` 以外の入り口**: 学校が `www.smalruby.app` や `smalruby.jp` で開くことは無いか（いまの配信の代替ドメインは `smalruby.app` だけ）。

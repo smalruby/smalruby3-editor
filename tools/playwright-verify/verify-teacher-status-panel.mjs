@@ -1,4 +1,4 @@
-// 先生用フローティングパネル「いまの課題の状況」（#1203）を 1300×600 で確かめる。
+// 先生用フローティングパネル「課題の状況」（#1203）を 1300×600 で確かめる。
 // classroom API はスタブ（page.route）なので stg / DEV_BYPASS_TOKEN は不要。
 // - 40 席・退室依頼 3 件（最大の状態）でパネルが画面内に収まる
 // - パネルを出したままブロックをドラッグできる
@@ -66,7 +66,7 @@ const calls = [];
 // 退室依頼は、パネルが座席を読み込んで右下に置かれたあとで届く（#1964 Q1: 伸びても画面の中に戻すか）
 let kicksArrived = false;
 
-const browser = await chromium.launch({ headless: HEADLESS });
+const browser = await chromium.launch({ headless: HEADLESS, channel: process.env.CHANNEL || undefined });
 const ctx = await browser.newContext({ viewport: VIEWPORT, locale: 'ja-JP' });
 const page = await ctx.newPage();
 page.on('pageerror', (e) => console.log('[page:err]', e.message));
@@ -117,7 +117,7 @@ await page.waitForSelector('[class*="gui_editor-wrapper"]', { timeout: 180000 })
 await page.waitForSelector('[data-testid="classroom-teacher-menu-button"]', { timeout: 30000 });
 await sleep(1000);
 
-// メニュー → いまの課題の状況
+// メニュー → 課題の状況
 await page.click('[data-testid="classroom-teacher-menu-button"]');
 await page.click('[data-testid="classroom-teacher-menu-status-panel"]');
 await page.waitForSelector('[data-testid="classroom-teacher-panel"]');
@@ -170,7 +170,7 @@ if (LOCALE === 'ja') {
         (await page.textContent('[data-testid="classroom-teacher-panel-submitted"]')).includes('提出 12 / 36'),
         'submitted / joined count');
     await check(
-        (await page.textContent('[data-testid="classroom-teacher-panel-kick-count"]')).includes('退室依頼 3'),
+        (await page.textContent('[data-testid="classroom-teacher-panel-kick-count"]')).includes('席を待っている 3'),
         'kick request count tag');
 }
 const vpName = `${VIEWPORT.width}x${VIEWPORT.height}`;

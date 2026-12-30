@@ -36,6 +36,17 @@ describe('standardCreatedCounts', () => {
         ).toEqual({ 'chat-intro': 1, 'chat-message': 2 });
     });
 
+    test('does not count one left without its content (it is filled in, not made again)', () => {
+        const row = {
+            classroomId: 'a',
+            standardSource: { id: 'chat-intro' },
+            hasAssignment: false,
+            hasLesson: false,
+        };
+        expect(standardCreatedCounts([row], INDEX)).toEqual({});
+        expect(standardCreatedCounts([{ ...row, hasLesson: true }], INDEX)).toEqual({ 'chat-intro': 1 });
+    });
+
     test('follows moved ids of the catalog', () => {
         expect(
             standardCreatedCounts([{ classroomId: 'a', standardSource: { id: 'chat-old-intro' } }], INDEX),

@@ -58,6 +58,7 @@ const conditionHolds = (expr: string | undefined, old: Row | undefined, values: 
     if (p === 'attribute_not_exists(memberId)') return !old;
     const m = /^(\w+) = (:\w+)$/.exec(p);
     if (m) return !!old && old[m[1]] === values[m[2]];
+    if (p === 'lastActiveAt <= :staleBefore') return !!old && !!old.lastActiveAt && old.lastActiveAt <= values[':staleBefore'];
     if (p === 'attribute_exists(groupId)') return !!old;
     throw new Error(`unsupported condition: ${p}`);
   });
@@ -733,12 +734,14 @@ describe('期限の切れた課題のセッションから（#3876）', () => {
     expect((await list()).status).toBe(404);
   });
 
-  test('自分の提出のふりかえり（my-class-submissions）は今までどおり 404', async () => {
+  test('自分の提出のふりかえり（my-class-submissions）も、残りの回を返す（#5513）', async () => {
     expireC1();
     const res = await call('GET', '/classrooms/c1/my-class-submissions', {
       token: STUDENT, pathParameters: { classroomId: 'c1' },
     });
-    expect(res.status).toBe(404);
+    expect(res.status).toBe(200);
+    expect(res.body.currentExpired).toBe(true);
+    expect(res.body.assignments.map((a: Row) => a.classroomId)).toEqual(['c2', 'c3']);
   });
 
   test('同じクラスの期限内の課題へ移れる', async () => {
