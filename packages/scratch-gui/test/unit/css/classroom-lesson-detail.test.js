@@ -26,3 +26,17 @@ test('the lesson part never gets lower than its header and the minimum list', ()
         header + rem('.lesson-detail-list', 'min-height'),
     );
 });
+
+// 英語は［Open in Smalruby］とチェックの合計が枠より 1px ほど広い。折り返すと、低い窓で前のコメントの 1 行目が隠れる
+test('the open button and the check stay on one line in a low window when there are return notes', () => {
+    let wrap = null;
+    root.walkAtRules('media', (media) => {
+        if (media.params !== '(max-height: 700px)') return;
+        media.walkRules('.member-detail-body-lesson-notes .member-detail-work-actions', (rule) => {
+            rule.walkDecls('flex-wrap', (decl) => {
+                wrap = decl.value;
+            });
+        });
+    });
+    expect(wrap).toBe('nowrap');
+});

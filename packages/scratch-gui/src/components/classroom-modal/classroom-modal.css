@@ -2663,6 +2663,21 @@ $seat-tile-min: 36px;
         align-self: stretch;
     }
 
+    /* 英語でも、開くボタンとチェックを折り返さない。入りきらない文字は、ボタンの高さの中で 2 行にする */
+    .member-detail-body-lesson-notes .member-detail-work-actions {
+        flex-wrap: nowrap;
+        column-gap: 0.5rem;
+    }
+
+    .member-detail-body-lesson-notes .member-detail-open-button {
+        flex: none;
+    }
+
+    .member-detail-body-lesson-notes .hide-from-peers {
+        min-width: 0;
+        line-height: 1.1;
+    }
+
     .member-detail-body-lesson-notes.member-detail-body-tight .member-detail-work {
         height: 36px;
     }
