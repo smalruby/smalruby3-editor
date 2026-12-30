@@ -2028,13 +2028,27 @@ describe('chat course: how to connect over the mesh, in and outside a class', ()
             ['chat-l4-send-repeat', 8],
         ].forEach(([id, number]) => {
             const step = challenge(id).steps[number - 1];
-            const pairLine = LOCALES[locale][step.title.id].split('\n').at(-1);
+            const pairStart = { ja: 'ペア: ', 'ja-Hira': 'ペア: ', en: 'In a pair: ' }[locale];
+            const pairLine = LOCALES[locale][step.title.id].split('\n').find((line) => line.startsWith(pairStart));
             expect(step.target).toBe('green-flag');
             expect(pairLine).toContain(MESH_BUTTON[locale]);
             expect(pairLine).toContain(received);
             // 窓は「状態」のタブで開くので、行の出る「履歴」のタブも書く
             expect(pairLine).toContain({ ja: '「履歴」', 'ja-Hira': '「りれき」', en: '"History"' }[locale]);
         });
+    });
+
+    // 「履歴」は新しい 3 行だけを出す。2 人とも 2 回送ると 4 行になり、「受け取った」の行が隠れる（#5767）
+    test.each([
+        ['ja', 'ペアで「受け取った」が 2 つ見えないときは、', 'もっと見る'],
+        ['ja-Hira', 'ペアで「うけとった」が 2 つ みえないときは、', 'もっとみる'],
+        ['en', 'In a pair, if you cannot see 2 "Received" lines, ', 'Show more'],
+    ])('4-2 tells a pair how to see the lines hidden in the history (%s)', (locale, start, button) => {
+        const line = LOCALES[locale][challenge('chat-l4-send-repeat').steps.at(-1).title.id].split('\n').at(-1);
+        expect(line.startsWith(start)).toBe(true);
+        // 画面のボタンの字から、うしろのかっこ（50 件まで）を外したもの
+        expect(LOCALES[locale]['gui.meshStatus.showMore'].replace(/\s*[（(].*$/, '')).toBe(button);
+        expect(line).toContain(locale === 'en' ? `"${button}"` : `「${button}」`);
     });
 
     test.each(Object.keys(LOCALES))(
