@@ -2547,6 +2547,8 @@ const RubyTab = (props) => {
         readOnly: lessonIsLocked,
         readOnlyMessage: { value: lessonNote || '' },
         renderLineHighlight: lessonIsLocked ? 'none' : 'line',
+        // A program which is only read shows the wavy lines of its run too (Monaco hides them by default)
+        renderValidationDecorations: lesson ? 'on' : 'editable',
         scrollBeyondLastLine: !lesson,
     };
 

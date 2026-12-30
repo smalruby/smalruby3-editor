@@ -22,7 +22,14 @@ import { lessonModeInitialState } from '../../../src/reducers/lesson-mode';
 import projectChangedReducer from '../../../src/reducers/project-changed';
 import rubyCodeReducer from '../../../src/reducers/ruby-code';
 
-jest.mock('@monaco-editor/react', () => ({ __esModule: true, default: () => null }));
+let mockEditorOptions = null;
+jest.mock('@monaco-editor/react', () => ({
+    __esModule: true,
+    default: ({ options }) => {
+        mockEditorOptions = options;
+        return null;
+    },
+}));
 jest.mock('../../../src/containers/genai-concierge.jsx', () => () => null);
 let mockExecuteLine = null;
 jest.mock('../../../src/components/ruby-toolbar/ruby-toolbar.jsx', () => ({
@@ -395,6 +402,15 @@ test('the warnings of the lesson know the text the editor shows', async () => {
     await tab.settle(() => runLessonProgram());
     expect(startRun.mock.calls[0][0]).toMatchObject({ japanese: 'a = 2', shown: 'a = 【ア】' });
     startRun.mockRestore();
+});
+
+// Monaco は、既定（editable）では、読むだけのエディタに波線を描かない
+test('the wavy lines are drawn in the problems which can only be read', async () => {
+    const tab = await setup();
+    await tab.publish(lessonOf('a = 2', { program: 'a = 【ア】', isEditable: false }));
+    expect(mockEditorOptions).toMatchObject({ readOnly: true, renderValidationDecorations: 'on' });
+    await tab.publish(null);
+    expect(mockEditorOptions).toMatchObject({ readOnly: false, renderValidationDecorations: 'editable' });
 });
 
 // 空欄を選んでも、エディタの本文は変わらない

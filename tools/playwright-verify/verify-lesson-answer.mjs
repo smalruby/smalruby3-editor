@@ -265,6 +265,8 @@ const runtimeMarks = () =>
         window.monaco.editor
             .getModelMarkers({ owner: 'smalruby-dncl-runtime-warning' })
             .map(({ startLineNumber }) => startLineNumber));
+// 画面に描かれている波線の数（印があっても、エディタの設定で描かれないことがある）
+const drawnWaves = () => page.locator('.monaco-editor .squiggly-warning').count();
 
 // 「(NN) 行目で止まりました」の文・「いまの表示」・コンソールが同じか（コンソールの知らせは「ここで止まりました」の 1 つだけ）
 const checkStopped = async (name, line, shown) => {
@@ -279,8 +281,9 @@ const checkStopped = async (name, line, shown) => {
             warnings.length === 1 && warnings[0].includes('ここで止まりました') && !warnings[0].includes('続けます'),
         { said, now, lines, warnings });
     const marks = await runtimeMarks();
+    const drawn = await drawnWaves();
     check(`${name}: コンソールの行番号と波線が、文と同じ行`,
-        warnings.length === 1 && warnings[0].includes(`(${line})`) && marks.join() === String(Number(line)), { warnings, marks });
+        warnings.length === 1 && warnings[0].includes(`(${line})`) && marks.join() === String(Number(line)) && drawn > 0, { warnings, marks, drawn });
     await page.evaluate(() => window.monacoEditor.setPosition({ lineNumber: 1, column: 1 }));
     await page.locator(`${CONSOLE} ${byId('smalruby-console-warning-line')}`).click();
     const at = await page.evaluate(() => window.monacoEditor.getPosition().lineNumber);
@@ -389,7 +392,7 @@ const blank = async () => {
     for (const [name, button] of [['▶', RUN], ['旗', id('flag')]]) {
         await blankOf('ア').first().selectOption('s');
         await page.waitForTimeout(300);
-        check(`${name} の前: 選び直すと、波線が消える`, (await runtimeMarks()).length === 0, await runtimeMarks());
+        check(`${name} の前: 選び直すと、波線が消える`, (await runtimeMarks()).length === 0 && (await drawnWaves()) === 0, await runtimeMarks());
         await blankOf('ア').first().selectOption('i');
         await page.click(button);
         await checkStopped(`空欄（${name}）`, '06', []);
@@ -397,13 +400,13 @@ const blank = async () => {
     await page.click(id('check'));
     await checkStopped('空欄（そのまま、もう一度）', '06', []);
     await go('array-index-l1-blank');
-    check('ほかの問題へ移ると、波線が消える', (await runtimeMarks()).length === 0, await runtimeMarks());
+    check('ほかの問題へ移ると、波線が消える', (await runtimeMarks()).length === 0 && (await drawnWaves()) === 0, await runtimeMarks());
     await go('array-index-l3-blank');
     await page.click(id('check'));
     await checkStopped('空欄（もどって、もう一度）', '06', []);
     await page.click(byId('lesson-task-bar-end'));
     await page.waitForTimeout(1000);
-    check('レッスンをおえると、波線が消える', (await runtimeMarks()).length === 0, await runtimeMarks());
+    check('レッスンをおえると、波線が消える', (await runtimeMarks()).length === 0 && (await drawnWaves()) === 0, await runtimeMarks());
 };
 
 const edit = async () => {
