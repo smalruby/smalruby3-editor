@@ -354,3 +354,23 @@ test('only the program of a lesson stops at the mistakes which stop the record',
     expect(startRun.mock.calls[1][0].stopOn).toBeUndefined();
     startRun.mockRestore();
 });
+
+// おえたあとにコードタブで押したブロックは startRun を通らないので、おえたときに、止める指定を消す
+test.each([
+    ['ends', () => publishLessonProgram(null)],
+    [
+        'ends with another project',
+        () => {
+            discardLessonProgram();
+            publishLessonProgram(null);
+        },
+    ],
+])('the program no longer stops at the mistakes once the lesson %s', async (_name, end) => {
+    const tab = await setup();
+    const goOn = jest.spyOn(DnclRuntimeWarnings.prototype, 'goOn');
+    await tab.publish(lessonOf('a = 2'));
+    expect(goOn).not.toHaveBeenCalled();
+    await tab.settle(end);
+    expect(goOn).toHaveBeenCalledTimes(1);
+    goOn.mockRestore();
+});

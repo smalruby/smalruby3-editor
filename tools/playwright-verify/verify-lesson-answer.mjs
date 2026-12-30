@@ -503,6 +503,26 @@ const edit = async () => {
     const after = await page.locator(byId('smalruby-console-line')).allTextContents();
     check('おえたあとは、いままでどおり知らせて続ける', told.length === 1 && told[0].includes('続けます') && after.length === 5, { told, after });
 
+    // おえてすぐに、コードタブでブロックを押す（日本語タブの ▶ を通らない実行）
+    await open('trace-table-l1-edit');
+    await write(divided);
+    await page.click(RUN);
+    await page.waitForSelector(id('message'));
+    await page.waitForTimeout(800);
+    await page.click(byId('lesson-task-bar-end'));
+    await page.waitForTimeout(1000);
+    await page.locator('[role="tab"]').first().click();
+    await page.waitForTimeout(2000);
+    const printed = await page.evaluate(async () => {
+        const { vm } = window.smalruby;
+        const lines = [];
+        vm.runtime.on('SMALRUBY_CONSOLE_PRINT', (line) => lines.push(line));
+        vm.runtime.toggleScript(vm.editingTarget.blocks.getScripts()[0], { target: vm.editingTarget, stackClick: true });
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+        return lines;
+    });
+    check('おえてすぐにコードタブで押したブロックも、止まらずに続ける', printed.length === 5, printed);
+
     await open('array-index-l2-edit');
     runLabel = await page.getAttribute(RUN, 'aria-label');
     await page.click(RUN);

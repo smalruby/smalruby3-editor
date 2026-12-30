@@ -2421,6 +2421,10 @@ const RubyTab = (props) => {
     useEffect(() => {
         isModeSwitchRef.current = false;
     }, [showsLesson]);
+    // The mistakes stop the program only in the lesson, on any tab (docs/lessons/README.md)
+    useEffect(() => {
+        if (!showsLesson && runtimeWarningsRef.current) runtimeWarningsRef.current.goOn();
+    }, [showsLesson]);
     // The lesson ended: the program the student wrote or chose becomes the program of the project, as if it had been
     // written in the Japanese tab.
     useKeptLessonProgram(

@@ -97,6 +97,20 @@ class DnclRuntimeWarnings {
     }
 
     /**
+     * Let the program go on again at the checks of `stopOn` (the lesson ended). The blocks also run without
+     * `startRun`, such as a script pressed in the code tab. What was told in the lesson says that the program
+     * stopped, so the next violation is put in words again.
+     */
+    goOn() {
+        if (!this._run) return;
+        RuntimeChecks.of(this.vm.runtime).setStopOn([]);
+        this._dropPending();
+        this.clearMarkers();
+        this._run.keys.clear();
+        this._run.warnings.clear();
+    }
+
+    /**
      * Stop watching: the Ruby tab runs its program, or the Japanese mode is left.
      */
     stopChecks() {
