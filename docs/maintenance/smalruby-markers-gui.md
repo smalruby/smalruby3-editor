@@ -43,6 +43,8 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/lib/detect-locale.js` | case-insensitive locale matching | URL (`?locale=` / `?lang=`) とブラウザの言語を、大文字・小文字を区別せずに対応言語と比べ、対応言語の正しい表記で返す（`ja-hira` → `ja-Hira`）。upstream は小文字にしてから `includes` で比べるため、`ja-Hira` のような大文字を含む言語に一致しない。`findSupportedLocale` の追加と 2 か所の比較（3 ペア） |
 | `src/lib/detect-locale.js` | replace query-string with URLSearchParams | `query-string`（脆弱性のある `decode-uri-component` に依存）の代わりに、`URLSearchParams` で読む `src/lib/url-query.js`（Smalruby 固有）の default export を import する。呼び出し（`queryString.parse` / `queryString.stringify`）は upstream のまま（import の 1 ペア。`docs/adr/0009-replace-query-string-with-url-search-params.ja.md`） |
 | `src/lib/detect-locale.js` | English editor entry | エディターの英語のページ（`/en/`・`/en/index.html`・プレビューの `/<slug>/en/`）では、`?locale=` が無ければブラウザの言語によらず英語にする `isEnglishEditorPath` とその判定（2 ペア・`docs/seo/README.md`） |
+| `src/lib/throttled-property-hoc.jsx` | deliver the last throttled value | 間引く時間の中に届いた最後の値を、時間が過ぎたら描く（upstream は捨てる）。エディタを開いた直後に、作業場の右上のスプライトの薄い絵が出ないことがあるのを防ぐ。スプライトの一覧とステージの絵も同じ部品を使う（2 ペア） |
+| `test/unit/util/throttled-property-hoc.test.jsx` | deliver the last throttled value | `src/lib/throttled-property-hoc.jsx` の同じマーカーのテスト（import と describe の 2 ペア） |
 | `src/lib/query-parser-hoc.jsx` | replace query-string with URLSearchParams | `query-string`（脆弱性のある `decode-uri-component` に依存）の代わりに、`URLSearchParams` で読む `src/lib/url-query.js`（Smalruby 固有）の default export を import する。呼び出し（`queryString.parse` / `queryString.stringify`）は upstream のまま（import の 1 ペア。`docs/adr/0009-replace-query-string-with-url-search-params.ja.md`） |
 | `src/lib/save-project-to-server.js` | replace query-string with URLSearchParams | `query-string`（脆弱性のある `decode-uri-component` に依存）の代わりに、`URLSearchParams` で読む `src/lib/url-query.js`（Smalruby 固有）の default export を import する。呼び出し（`queryString.parse` / `queryString.stringify`）は upstream のまま（import の 1 ペア。`docs/adr/0009-replace-query-string-with-url-search-params.ja.md`） |
 | `test/unit/util/detect-locale.test.js` | case-insensitive locale matching | `src/lib/detect-locale.js` の同じマーカーのテスト。scratch-l10n の import と、大文字・小文字を区別しない比べ方の describe（2 ペア） |
@@ -74,9 +76,10 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/components/gui/gui.jsx` | bug report modal | プログラム不具合報告モーダルの import、`legalLinks` の「不具合を報告」リンク、`<BugReportModal />` 配置、`handleBugReportClick` ハンドラ、`onOpenBugReportModal` prop/propType、props 伝播防止リスト |
 | `src/containers/gui.jsx` | bug report modal | `openBugReportModal` の import、`onOpenBugReportModal` を Redux `openBugReportModal()` にマップ |
 | `src/components/modal/modal.css` | default modal background | `.modal-content` (非フルスクリーン) に既定背景 `$ui-white` を付与し、本文背景の設定漏れでも青いオーバーレイが透けないようにする (案X)。`background-clip: padding-box` で枠（白 25%）の下は塗らず、枠は上流と同じ淡い青に見せる |
-| `src/components/gui/gui.jsx` | meshV2 classroom binding | クラス状態に応じて Mesh v2 ドメインを参加コードに固定する常時マウントの binding |
+| `src/components/gui/gui.jsx` | meshV2 classroom binding | クラス状態に応じて Mesh v2 ドメインを参加コードに固定する常時マウントの binding と、課題に入っているか・全画面かをメッシュに知らせる `MeshBoostContext`（`containers/mesh-boost-context.jsx`） |
 | `src/components/gui/gui.jsx` | mesh status popup | メッシュの「状態と履歴」ウィンドウ（`containers/mesh-status-popup.jsx`）の import と、エディターとプレイヤーのツリー（`StageWrapper` 内）への常時マウント（`docs/mesh-v2/README.md`） |
 | `src/components/stage-header/stage-header.jsx` | mesh status button | 緑の旗・停止（`Controls`）とメッシュのボタン（`MeshStatusButton`）を 1 つのまとまり（`controlsGroup`）に入れる。通常表示と全画面の 2 か所 + import |
+| `src/components/stage-header/stage-header.jsx` | mesh boost indicator | メッシュブーストのロケット（`MeshBoostIndicator`・`components/mesh-boost-indicator/`）を、**全画面のときだけ** `Controls` の次に置く（通常表示には置かない）+ import |
 | `src/components/stage-header/stage-header.jsx` | console button | コンソールのボタン（`SmalrubyConsoleButton`）をメッシュのボタンの後ろに置く。通常表示と全画面の 2 か所 + import。全画面をやめるボタンに `data-testid`（`stage-header-unfullscreen`。キーボードでコンソールを閉じたあとのフォーカスの行き先）を付ける 1 か所 |
 | `src/components/stage-header/stage-header.jsx` | koshien practice game button | 甲子園の練習ゲームのボタン（`KoshienPracticeGameButton`・`components/koshien-practice-game-button/`）を、通常表示の `>_` の右に置く（全画面には置かない）+ import |
 | `src/components/stage-header/stage-header.jsx` | studuino write button | Studuino モード（書きこんで動かす）のときだけ、旗・止めるの後ろに「Studuino に書きこむ」のボタン（`StuduinoWriteButton`）を置く。通常表示と全画面の 2 か所 + import |
@@ -360,6 +363,7 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/containers/blocks.jsx` | textbook layout | `selectHandyFeaturesShown`・`selectPaletteToggleShown` の import、`handyFeatures`・`paletteToggleShown` の分割代入・propType・`mapStateToProps`・`shouldComponentUpdate`（1 行のマーカー）・変わったら作業場を描きなおす `resize`。パレットをたたむ（`palette toggle`）は `paletteToggleShown`（PC は便利な機能のとき・スマホはいつも）、カメラ（`blocks screenshot`）は便利な機能のときだけ、それぞれのペアの中で出す |
 | `webpack.config.js` | class hours | ビルドの環境変数 `CLASS_HOURS`（授業の時間。`src/lib/class-hours.js`） |
 | `webpack.config.js` | Japanese tab lock | ビルドの環境変数 `JAPANESE_TAB_LOCK_MINUTES`（日本語のタブを押せなくする長さ。`src/lib/japanese-tab-lock.js`） |
+| `webpack.config.js` | mesh boost | ビルドの環境変数 `MESH_BOOST`（`off` でメッシュブーストモードを切る。scratch-vm の `src/extensions/scratch3_mesh_v2/boost.js`） |
 | `webpack.config.js` | next lesson days | ビルドの環境変数 `NEXT_LESSON_DAYS`（次の時間を提案するまでの日数。`src/lib/classroom-today-assignment.js`） |
 | `src/lib/alerts/index.jsx` | Google Drive alerts | Google ドライブの読み込み・保存・ログインの失敗の知らせ（`googleDrive*`・`googleAuth*`。注意・閉じるボタン・時間では消さない）。文と id は `src/lib/google-drive-alerts.js`・`src/lib/google-auth-error.js`（`docs/google-drive/README.md`） |
 | `src/lib/alerts/index.jsx` | mesh v1 migration alert | 読み込んだ作品のメッシュ v1 を v2 に置き換えたお知らせ `meshV1AutoMigrated`（青・閉じるボタン。`src/lib/project-loader-utils.js` の `meshV1MigrationAlert` が出す・次の作品の読み込みで閉じる） |
@@ -410,6 +414,10 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/lib/sb-file-uploader-hoc.jsx` | studuino lesson load guard | 計測と制御のコース（通常モード専用）の途中に Studuino モードの作品を選んだら、置きかえる前に確かめる（#3111。import・bindAll・`handleChange` の「作品を置きかえますか」のあとの読みこみを `uploadUnlessStuduinoGuarded` で包む所（2 ペア）と、そのメソッド・propType・mapStateToProps・mapDispatchToProps・render の分割代入の 9 ペア）。包む所の中の `clear Google Drive state on file upload` と upstream の `requestProjectUpload` は字下げが 1 段深い |
 | `src/lib/vm-listener-hoc.jsx` | checkboxes by Space | `handleKeyUp` で、対象がチェックボックスのときは `preventDefault()` しない（ブラウザが `Space` で切りかえられるように）。VM への通知は upstream のまま（1 ペア。`docs/adr/0012-let-space-switch-checkboxes.ja.md`） |
 | `test/unit/util/vm-listener-hoc.test.jsx` | checkboxes by Space | 上の振る舞いのテスト（1 ペア） |
+| `src/lib/vm-listener-hoc.jsx` | close connection lost alerts | `PERIPHERAL_CONNECTED` が来たら、つながっている拡張機能の「接続が失われました」の知らせを閉じる（購読・解除・`handlePeripheralConnected`・mapDispatchToProps の 4 ペアと、import・bindAll・render の分割代入・propType の 1 行のマーカー 4 つ。`docs/adr/0014-close-connection-lost-alerts-when-connected.ja.md`） |
+| `src/reducers/alerts.js` | close connection lost alerts | 同じ拡張機能の知らせを 1 つだけにする所と、`closeExtensionAlerts`、つなぐ画面を開いたときにもう出ていた知らせに付ける印 `behindConnectionModal`（定数・`SHOW_EXTENSION_ALERT`・reducer・action creator の 4 ペアと、export の 1 行のマーカー） |
+| `src/containers/alert.jsx` | close connection lost alerts | ［再接続］を押しただけでは知らせを閉じない（upstream は閉じる）。その拡張機能をつなぐ画面を開いたときにもう出ていた知らせは、画面が開いているあいだ描かない（`isBehindConnectionModal`。`handleOnReconnect`・render・mapStateToProps の 3 ペアと、propType の 1 行のマーカー） |
+| `test/unit/util/vm-listener-hoc.test.jsx`・`test/unit/reducers/alerts-reducer.test.js` | close connection lost alerts | 上の振る舞いのテスト |
 | `src/components/extension-button/extension-button.jsx` | extension button test id | `data-testid="extension-button"` |
 
 > 注: `src/lib/url-params.js` は Smalruby 固有ファイル（`.prettierignore` ホワイトリスト対象）の

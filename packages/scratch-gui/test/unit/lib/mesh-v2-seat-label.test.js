@@ -11,7 +11,7 @@ describe('mesh-v2 seat label', () => {
         test('seat groups list the seats', () => {
             expect(describeSeatGroup({ baseName: 'abc', seats: [3, 7, 12], host: 3 })).toEqual({
                 kind: 'seats',
-                seats: '3・7・12',
+                seats: [3, 7, 12],
             });
         });
 

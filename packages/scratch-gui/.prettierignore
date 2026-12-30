@@ -155,6 +155,8 @@ src/components/*
 !src/components/lesson-progress-confirm/
 !src/components/lesson-progress-confirm/**
 !src/components/koshien-mock-panel/**
+!src/components/mesh-boost-indicator/
+!src/components/mesh-boost-indicator/**
 !src/components/mesh-status-button/
 !src/components/mesh-status-button/**
 !src/components/smalruby-console/
@@ -366,6 +368,7 @@ src/containers/*
 !src/containers/lesson-mode.jsx
 !src/containers/lesson-readiness-check.jsx
 !src/containers/lessons-library.jsx
+!src/containers/mesh-boost-context.jsx
 !src/containers/mesh-status-popup.jsx
 !src/containers/mesh-v2-seat-connect.jsx
 !src/containers/google-drive-saver-hoc.jsx
@@ -415,6 +418,7 @@ src/lib/*
 !src/lib/japanese-tab-lock.js
 !src/lib/japanese-tab-lock-guard.js
 !src/lib/release-button-focus.js
+!src/lib/text-separator.js
 !src/lib/use-full-screen-inert.js
 !src/lib/reset-display.js
 !src/lib/reset-all.js
@@ -519,8 +523,10 @@ src/lib/*
 !src/lib/mesh-v2-seat-label.js
 !src/lib/mesh-v2-seat-snapshot.js
 !src/lib/mesh-v2-status.js
+!src/lib/mesh-boost-screen.js
 !src/lib/mesh-practice/
 !src/lib/mesh-practice/**
+!src/lib/use-mesh-boost-status.js
 !src/lib/use-mesh-v2-presence.js
 !src/lib/smalruby-console.js
 !src/lib/smalruby-console-loaded.js
@@ -865,7 +871,10 @@ test/unit/components/*
 !test/unit/components/lesson-assignment-band.test.jsx
 !test/unit/components/lesson-progress-confirm.test.jsx
 !test/unit/components/mesh-status-popup.test.jsx
+!test/unit/components/mesh-boost-indicator.test.jsx
+!test/unit/components/mesh-boost-setting.test.jsx
 !test/unit/components/mesh-status-button.test.jsx
+!test/unit/components/stage-header-mesh-boost.test.jsx
 !test/unit/components/smalruby-console.test.jsx
 !test/unit/components/ruby-script-preview.test.jsx
 !test/unit/components/japanese-right-column.test.jsx
@@ -1050,6 +1059,7 @@ test/unit/containers/*
 !test/unit/containers/use-teacher-assignment-standard.test.js
 !test/unit/components/teacher-assignment-editor-standard.test.jsx
 !test/unit/components/teacher-standard-assignments.test.jsx
+!test/unit/components/teacher-legacy-import.test.jsx
 !test/unit/containers/use-teacher-notifications.test.js
 !test/unit/containers/use-teacher-classroom-notifications.test.js
 !test/unit/containers/use-teacher-classroom-notification-link.test.js
@@ -1064,6 +1074,7 @@ test/unit/containers/*
 !test/unit/containers/use-before-unload-while.test.js
 !test/unit/containers/classroom-teacher-modal-leave.test.jsx
 !test/unit/containers/classroom-teacher-intl.test.jsx
+!test/unit/containers/alert-reconnect.test.jsx
 !test/unit/containers/alert-teacher-intl.test.jsx
 !test/unit/containers/classroom-teacher-modal-host.test.jsx
 !test/unit/containers/classroom-teacher-modal-hide-memory.test.jsx
@@ -1075,6 +1086,7 @@ test/unit/containers/*
 !test/unit/containers/ruby-downloader.test.jsx
 !test/unit/containers/ruby-tab-project-changed.test.js
 !test/unit/containers/stage-header.test.jsx
+!test/unit/containers/mesh-boost-context.test.jsx
 !test/unit/containers/mesh-status-popup.test.jsx
 !test/unit/containers/mesh-practice-partner.test.jsx
 !test/unit/containers/koshien-mock-panel.test.jsx
@@ -1093,6 +1105,7 @@ test/unit/lib/*
 !test/unit/lib/lessons/**
 # The ledger is written by published-courses.test.js (UPDATE_PUBLISHED_COURSES=1)
 test/unit/lib/lessons/published-courses.json
+!test/unit/lib/mesh-boost-screen.test.js
 !test/unit/lib/mesh-practice/
 !test/unit/lib/mesh-practice/**
 !test/unit/lib/dncl/**

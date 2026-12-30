@@ -64,6 +64,11 @@ $color-hint-dim: hsla(0, 0%, 0%, 0.5);
 $color-hint-press: #f2b500;
 /* 文の中のマーカー（課題のページの `*ことば*`）。黄色の蛍光ペンの地。本文の文字（$color-text）は地に 5.6:1 */
 $color-highlight-background: #fff59d;
+/* メッシュブーストのロケット（全画面のステージの上）: ブースト中の札の地と文字（11:1）・休み中のボタンのホバーの地。
+   絵のオレンジにそろえた淡いオレンジ */
+$color-boost-background: #ffd9b3;
+$color-boost-text: #4d2600;
+$color-boost-hover: #ffeedd;
 /* 取り消せる操作の確認（「アーカイブしますか？」「退室させますか？」「採点を離れますか？」）の
    淡いオレンジの地と文字。赤は使わない（クラス管理の R4）。文字は地に 7:1 以上 */
 $color-confirm-background: hsla(35, 90%, 55%, 0.12);

@@ -180,6 +180,11 @@ function humanAction(it, ctx) {
             'リリース確認を時間切れで区切った。続けてよいかのゴーサイン待ち',
             delegateOk ? 'delegate' : 'open', delegateOk ? null : issueUrl, delegateOk ? [it.issue] : []));
     }
+    // Backlog に置いた分解済みの EPIC（フォローアップの EPIC・止めた EPIC）は、始める時期を人間が決める。
+    // 「AI が進めています」とも、子をまとめて任せる行とも出さない
+    if (decomposed && s === 'Backlog') {
+        return r('idle', null, null, 'まだ始めていない EPIC（Backlog）。始めるときは、分け方を相談してから Status を In Progress に動かす');
+    }
     if (decomposed) {
         const go = kids.filter(goKid).sort((a, b) => a.issue - b.issue);
         const done = (sub.completed || 0) + '/' + (sub.total || 0);

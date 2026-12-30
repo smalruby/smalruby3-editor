@@ -5,7 +5,9 @@
 // - `smalruby:` で始まるキーを全部 + それ以外の名前の一覧で消す。あとでキーが増えても消し忘れない。
 // - クラスに参加中なら、先にクラスから出る（端末の記録だけを消すと、先生の画面で席が使用中のまま残る）。
 // - 消したらすぐに読み込み直す。画面に残っている古い値が書き戻されないようにするため。
-// - バックパックに中身があるあいだは何もしない（利用者が作ったものを、設定の操作で消さない）。
+// - バックパックに中身があるあいだは始めない（利用者が作ったものを、設定の操作で消さない）。
+//   クラスから出るのを待つあいだに別のタブで中身が入ったら、止めずにバックパックだけを残して消す
+//   （席は空いたので、参加の記録を端末に残さない）。次の起動で便利な機能が入になり、中身は見える。
 // 消すキーと決まりは docs/design-system/textbook-layout.md の「すべての設定と記録をリセット」。
 import { BACKPACK_STORAGE_KEY, readBackpackHasContents } from './backpack-local-storage.js';
 import { announceClassLeft } from './classroom-leave-signal.js';
@@ -20,7 +22,7 @@ const KEY_PREFIX = 'smalruby:';
  * - mesh_v2_domain: scratch-vm の scratch3_mesh_v2/utils.js
  * - hasIntroducedEditorManualSetThumbnail: components/stage-header/stage-header.jsx（upstream）
  */
-const OTHER_LOCAL_KEYS = [BACKPACK_STORAGE_KEY, 'mesh_v2_domain', 'hasIntroducedEditorManualSetThumbnail'];
+const OTHER_LOCAL_KEYS = ['mesh_v2_domain', 'hasIntroducedEditorManualSetThumbnail'];
 
 /** The Microsoft login (MSAL) keeps its cache in sessionStorage (lib/microsoft-auth.js). */
 const MSAL_PREFIX = 'msal.';
@@ -58,19 +60,19 @@ const removeKeys = (storage, shouldRemove) => {
 };
 
 /**
- * Remove everything Smalruby keeps in this browser. Nothing is removed while
- * the backpack has something in it.
+ * Remove everything Smalruby keeps in this browser, except a backpack that has
+ * something in it (the next load shows it: detectHandyFeatures).
  * @param {Window} [win] - The window (for tests).
- * @returns {boolean} true when the records were removed.
  */
 const clearDeviceRecords = (win = window) => {
-    if (readBackpackHasContents()) return false;
-    removeKeys(storageOf(win, 'localStorage'), (key) => key.startsWith(KEY_PREFIX) || OTHER_LOCAL_KEYS.includes(key));
+    removeKeys(storageOf(win, 'localStorage'), (key) => {
+        if (key === BACKPACK_STORAGE_KEY) return !readBackpackHasContents();
+        return key.startsWith(KEY_PREFIX) || OTHER_LOCAL_KEYS.includes(key);
+    });
     removeKeys(storageOf(win, 'sessionStorage'), (key) => key.startsWith(KEY_PREFIX) || key.startsWith(MSAL_PREFIX));
     COOKIE_NAMES.forEach((name) => {
         win.document.cookie = `${name}=;expires=Thu, 01 Jan 1970 00:00:00 GMT;path=/`;
     });
-    return true;
 };
 
 const hasOverallGrade = (win) => {
@@ -134,8 +136,8 @@ const resetAll = async ({ classroom, leaveClassroom, win = window, leaveTimeoutM
     if (classroom.sessionToken && classroom.classroomId) {
         await leave(leaveClassroom, classroom, leaveTimeoutMs);
     }
-    // Another tab may have put something in the backpack meanwhile.
-    if (!clearDeviceRecords(win)) return false;
+    // The class was left (or could not be reached): never stop here, even if another tab filled the backpack meanwhile.
+    clearDeviceRecords(win);
     // The next student must not find this one's work in another tab.
     if (classroom.sessionToken) announceClassLeft();
     // The screen that is closing can still write its old values.
