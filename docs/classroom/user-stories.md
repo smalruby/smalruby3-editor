@@ -51,9 +51,9 @@ sequenceDiagram
 - 参加コードは6文字の英数字（紛らわしい文字 I, O, 0, 1 は除外）
 - 「招待リンクをコピー」で URL を共有可能
 
-### 2. Google Classroom からインポートする
+### 2. Google Classroom からクラスを取り込む
 
-Google Classroom を使っている場合、コースをインポートして自動的に課題を作成できます。
+Google Classroom を使っている場合、クラスを探して、まとめて取り込めます。ストーリーと受け入れ基準は [授業の準備](stories/lesson-prepare.md)、画面は [Google Classroom から取り込む](screens/teacher-google-courses.md)。取り込むと、続けて [クラスごとに標準課題を割り当てる](screens/teacher-standard-assign.md) 画面になります。
 
 ```mermaid
 sequenceDiagram
@@ -62,16 +62,19 @@ sequenceDiagram
     participant API as Backend
     participant GC as Google Classroom
 
-    T->>UI: 「Google Classroom からインポート」
+    T->>UI: 「Google Classroom からクラスを取り込む」
     UI->>T: Google Classroom へのアクセス許可を要求
     T->>UI: 許可
     UI->>API: GET /classrooms/google-courses
     API->>GC: コース一覧取得
     GC-->>API: コース情報
     API-->>UI: コース一覧
-    T->>UI: コースを選択して「インポート」
-    UI->>API: POST /classrooms/google-import
-    API-->>UI: 課題作成完了（生徒数は自動取得）
+    T->>UI: クラスを選んで「N クラスを取り込む」
+    UI->>API: GET /classroom-groups（もう作ったクラスを見分ける）
+    loop まだ無いクラスを 1 つずつ
+        UI->>API: POST /classroom-groups
+    end
+    UI-->>T: 標準課題を割り当てる画面
 ```
 
 ### 3. 提出を確認する
@@ -97,7 +100,7 @@ sequenceDiagram
     API-->>UI: 返却完了
 ```
 
-**座席グリッド表示**（生徒の出席番号選択・いまの課題の状況のパネルと同じ意味。詳しくは [ui-ux.md の「座席の色」](ui-ux.md#座席の色)）:
+**座席グリッド表示**（生徒の出席番号選択・課題の状況のパネルと同じ意味。詳しくは [座席の色](screens/common.md#座席の色)）:
 - 空席 → 白地に青い点線の枠
 - 参加済み（未提出）→ 淡い青
 - 提出済み → 緑（✓）
@@ -106,6 +109,9 @@ sequenceDiagram
 ### 4. Google Classroom に課題を配信する
 
 Google Classroom にリンクしたクラスでは、Smalruby の課題リンクを Google Classroom に投稿できます。
+
+ふだんは、クラスのストリームで［今日の課題にして配信する］を 1 回押すだけです（今日の課題・授業日・配信をまとめて行う。
+[ストリームの画面](screens/teacher-class-stream.md#決めると起きること)）。題と説明を書きかえて配信したいときは、課題の画面から次のようにします。
 
 ```mermaid
 sequenceDiagram

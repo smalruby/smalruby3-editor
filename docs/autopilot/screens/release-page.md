@@ -1,0 +1,244 @@
+# リリース確認の確認ページとダイアログ（`release-page`）
+
+EPIC の最後の確認で、人間が見て答えるページ（artifact）と、作業机の行・予備のダイアログ。
+
+- **部品**: `templates/release-check/template.html`・`src/release-page.js`・`src/release-check-http.js`・`src/human-action.js`（`tools/autopilot/`）
+- **見た目の決まり**: [`design-system.md`](../design-system.md) の「リリース確認の確認ページ（artifact）」
+- **確認の流れ・相談の決まり**: [`../release-check.md`](../release-check.md)（何回確かめるか・マージの確かめ）と [`../consultation.md`](../consultation.md)（何を人間に相談するか）
+
+EPIC の最後の確認を 1 枚で済ませるページ（#2474）。決まり（`.claude/rules/topic-branches.md`）の「決定ページ」にあたる。
+
+## 出るもの
+
+作業机の行:
+
+| 出るもの | 押すと・出る条件 | data-testid |
+|---|---|---|
+| 確認ページを開く | 確認ページがあるとき。別タブで開く | `inbox-action` |
+| 答えを AI に渡す | 押すとすぐ送る | `inbox-secondary` |
+| 渡すのを取り消す | AI に渡したあと、続きが始まるまで。行の中で確かめる | `inbox-action`（行の `data-kind` は `handed`） |
+
+「確認の結果を書く」のダイアログ（確認ページが開けないときの予備）:
+
+| 出るもの | 押すと・出る条件 | data-testid |
+|---|---|---|
+| ダイアログ・観点 | OK / NG とコメント | `release-modal`・`release-points`・`release-point` |
+| 全体のコメント・送る・やめる | — | `release-note`・`release-send`・`release-cancel` |
+| AI に観点をまとめてもらう | 観点がまだ無いとき | `release-collect` |
+
+確認ページ:
+
+| 出るもの | 押すと・出る条件 | data-testid |
+|---|---|---|
+| 上の帯 | 答えた数と、次の未回答へ飛ぶボタン | `release-page-bar` |
+| 観点 | 手順・問いは「くわしく」に畳むことがある | `release-page-point`・`release-page-detail`・AI の結果の 1 行 `release-page-ai-line` |
+| 観点の画面 | 押すと大きく出す。左右で送る | `release-page-shots`・`release-page-shot`・`release-page-viewer`（`-prev` / `-next` / `-close`） |
+| 3 つの観点の判定 | AI の回 | `release-page-aspect`（`data-aspect`） |
+| 解決済みにする | OK にした観点 | `release-page-resolve` |
+| 引き継ぎ・解決済み | 畳んである | `release-page-carried` |
+| 決定待ち | 「相談する」などの段ごとに並ぶ | `release-page-decision`・段 `release-page-tier-<段>`・札 `release-page-answered` / `release-page-new` / `release-page-need` |
+| 出さなかった AI の決定の数 | あるとき | `release-page-hidden-ai-decisions` |
+| 答えを送る・送れない理由 | — | `release-page-send`・`release-page-why-box`・`release-page-why` |
+| 送ったあとの手順・モニターで開く | 送ったあと | `release-page-steps`・`release-page-open-monitor` |
+
+![「作業机」のリリース確認の行](../screenshots/monitor-release-check-row-light.png)
+
+![「確認の結果を書く」のダイアログ](../screenshots/monitor-release-check-dialog-light.png)
+
+## 作る
+
+release-check の「観点をまとめる」段で worker が作る。形は **テンプレート**
+`tools/autopilot/templates/release-check/template.html` が正で、worker は `bin/release-page-render.js` が
+トラッカーのコメントから作るデータ（`draftReleasePageData`。`RELEASE_PAGE_SCHEMA`）に、冒頭の一文（`lead`）だけを足す。
+データの形を変えたら、スキーマ・下書きの関数・テンプレートの JS を対で直す（`test/release-page.test.js` が確かめる）。
+
+## 番号はリンクにする
+
+（#4485）
+
+人間の確認に使うページ（確認ページ・決定ページ・モックアップ・現在地）の中の Issue / PR の番号は、
+いつも GitHub へのリンクにする（人間が番号を調べ直さなくて済むように）。`#N` は `…/issues/N`、`PR #N` は `…/pull/N`、新しいタブで開く。
+決まりの正は `tools/autopilot/src/issue-links.js`（`issueRefParts` / `linkifyIssueRefs`）。テンプレート（確認ページ・現在地）は
+同じ決まりの `issueRefParts` を持ち、本文の番号を描くときにリンクにする（リンクの先はデータの `repoUrl`。無ければこのリポジトリ）。
+テンプレートを使わずに書いた HTML は `tools/autopilot/bin/linkify-issue-refs <page.html>` を通す。コード（`code`・`pre`）・
+すでにリンクの中・属性（色の `#fff`・id の `#Q1`）・`script`・`style` は変えない。
+
+## 載せるもの
+
+（上から）
+
+EPIC の題・プレビュー・topic → develop の PR・トラッカーへのリンク（別タブ）→ 確認の観点（R1, R2 …。
+開く / する / OK / 出どころ、観点ごとに OK / NG とメモ）→ 決定待ち（EPIC の「決定待ち」まとめコメントの中身。採用しなかった
+指摘も入る。D1, D2 …。AI の推奨と、ほかの案、「推奨でよい / 別の案 / コメント」）→ 全体のコメント → 「答えを送る」。
+
+## 送れない理由
+
+（#3909）
+
+「答えを送る」の下に、送れない理由を**全部**並べる（5 件まで。残りは「ほか N 件」）。理由は押せて、
+その観点・決定待ちへ飛ぶ（閉じた「記録（人間の判断は要りません）」の群と行を開き、別の案・コメントが足りないものはその入力の欄へフォーカスする）。
+未回答の数の理由は、いちばん上の未回答へ飛ぶ。別の案・コメントを選んで中身が空の決定待ちは、行・カードを注意の色にして
+「別の案が必要」「コメントが必要」の札を付け、行を開いていなくても（ページを開き直したあとでも）入力の欄を出す。
+空のコメントを黙って推奨として扱うことはしない（コメントを書くつもりで押した答えを取りちがえないため）。
+
+## 観点ごとの画面
+
+確認ページは db の `shots/round-N`（`{round, points:{R1:{shots:[{asset, caption}], aiNote, aspects?}}}`）を見張り、
+観点のカードに画面（`/_blob/<asset の id>`。押すとページの中で重ねて大きく出し、同じ観点の画面を左右で送れる）と「AI の見立て」を並べる。画面は artifact の asset で、
+セッションの AI が `upload_asset` で上げ、書く前に `release-page.js` の `normalizeReleaseShots` で形を確かめる。
+asset を上げるには、ページが `assets` を宣言している必要がある（新しく作るページは worker が `{"db":{}, "assets":{}}` で作る。
+古いページはセッションの AI が `declare_capabilities` で足す）。
+
+## 2 回目からのペルソナの問い
+
+（#3418）
+
+人間は 2 回目からのリリース確認を、ペルソナ（`docs/personas/README.md` の技術の先生と
+中 2 の生徒）の目で、機能性・安全性・操作性の 3 つで見ると決めた（1 回目は今のまま、主に機能性）。
+- round が 2 以上の観点のコメントでは、worker が観点 Rn ごとに `- 問い（先生・操作性・分かる）: …` の行を 2〜4 つ書く。
+  問いは `release-check.js` の `PERSONA_QUESTIONS`（docs/personas の「3 つの観点」の表と同じ 10 個。表を直したらここも直す）から
+  選び、行は `personaQuestionLines` で作る。書く前に `missingPersonaQuestions` で、問いの無い観点が残っていないかを確かめる。
+- **人間の回は、観点ごとに OK か「気になる」の 1 つだけ**（人間の決め・2026-12-28。機能性・安全性・操作性を確かめるのは AI の役目で、
+  人間が答えるものではない。データの `humanRound`）。3 つの観点は、AI の結果（`shots/round-N` の観点の `aspects`）を 1 行で見せ、手順・問い・
+  AI の見立ては「くわしく」に畳む。結果が無い観点には OK と書かない。相談のある観点は畳まない。
+- **本物のアカウントなどが要る観点**（本文の `- 本物が要る: <何が要るか>`。`needsReal`）では「今回は確かめない」も選べる。答えは
+  `verdict: "ok"` に `unverified: true` が付き、リリースは止めないが、結果のコメントでは OK と分けて数える。次の round に OK として引き継がない。
+- **AI の回**は、これまでどおり 3 つの観点で判定する。ページ（データの `personaRound`・`aspects`、観点の `questions`）は、観点ごとに問いを並べ、機能性・安全性・操作性のそれぞれを
+  「OK / NG / 当てはまらない」で判定させる。観点の OK / NG は判定から決まる（どれかが NG なら NG、全部に答えて NG が無ければ OK）。
+- 答えの `results[]` に任意の `aspects`（`{function, safety, usability}` の値が `ok` / `ng` / `na`）が入る。
+  `normalizeReleaseReviewBody` は、知らない観点・値と、NG の観点があるのに OK の観点を断る。結果のコメントは
+  `**R1**: ❌ NG（機能性 ✅・安全性 ❌・操作性 ✅）` の形で書き、`planReleaseResult` は NG の観点を `ngAspects` に入れて
+  直しの sub-issue に書かせる。`aspects` の無い答え（1 回目・モニターのダイアログ）は今までと同じ形。
+
+## 前の人間の回で解決済みの観点は聞き直さない
+
+（#3888。人間の決め・2026-12-16）
+
+前の round が人間の回のときは、
+worker が前の round の結果と、その NG から作った直しの PR の変えたファイルを読み、観点を次のように分ける。
+- 前の round で OK で、直しが画面に触れていない観点は、OK を引き継ぐ。観点の本文に `- 引き継ぎ: round R で OK` の行
+  （`release-check.js` の `carryOverLine`）を足す。確認ページは、その観点の答えを初めから OK で埋め（データの
+  `points[].carriedFrom` と `prefill.results`。`release-page.js` の `carriedOverAnswers`）、
+  カードに「↩ round R から引き継ぎ」と出して畳んでおく。人間はそのまま送れて、変えたいときだけ開いて変える。
+  db に答え（下書き）があれば、そちらが正（人間が外した OK を埋め直さない）。
+  確認ページが使えないときのモニターの「確認の結果を書く」も、同じ観点を初めから OK にする（`releaseCheckView` の `points[].carriedFrom`）。
+- 前の round で OK でも直しが画面に触れた観点は、変わった条件だけを確かめる観点にする。NG だった観点は、直しが効いたかの
+  条件だけを観点にし、直しを確かめた結果（Issue・PR のコメント）があれば添える。
+- 「触れたか」は直しの PR の変えたファイルと観点の出どころから worker が決め、迷うものは確かめる側に入れる（抜けより重複）。
+- 引き継げるのは人間の回の OK だけ（`isValidCarryOver`）。AI の回の OK は人間がまだ見ていないので引き継がない。
+  AI の回は今までどおり全部を確かめ直す。
+
+## 前の人間の回の答えは、観点の OK のほかも次の round に引き継ぐ
+
+（#4564）
+
+前の人間の回の結果のコメント（`autopilot-release-review` の
+データ）を `release-check.js` の `previousHumanAnswers` で読み、次のようにする。
+- 決定待ち: 前の人間の回で答えたもの（`choice`・`alternative`・`note`）を、確認ページの初めの値にする（データの `prefill.decisions`。
+  番号と題が同じものだけ・`release-page.js` の `applyPreviousDecisionAnswers`）。答え済みのものには「↩ round R で答え済み」、
+  そのあとに増えたものには「🆕 新しい」の札を付ける（`decisions[].answeredRound` / `isNew`）。人間は変えたいときだけ触ればよい。
+  「新しい」は、前の人間の回の確認ページに**出ていなかった**決定待ちだけに付ける（#4569）。前の回に出ていて人間が答えなかったもの
+  （「どちらでもよい」の段で空のまま送ったもの）には付けない。ページは送る答えに、その回に出ていた決定待ちの題の一覧
+  （`shownDecisions`。答えていないものも入る）を入れ、`normalizeReleaseReviewBody` が検証して結果のコメントのデータに残し
+  （札のためだけの値なので長さでは答えを断らず、長すぎる題・数と字数の上限を超えた分は一覧に入れない）
+  （人間向けの本文には出さない）、`previousHumanAnswers` がいちばん新しい人間の回の一覧を読む。一覧の無い答え（古い答え・
+  モニターの「確認の結果を書く」）のあとは、今までどおり答えの無いものに「新しい」を付ける。
+- 観点の中の小問（本文の「決めてください」）: 前の round の観点の `note` と、関わる決定待ちの答えで決まっていれば、worker は
+  聞き直さず `- 決まったこと:` の 1 行で書く。観点のコメントを書く前に `carryOverProblems` が空になることを確かめる。
+- 解決済みの観点: 人間は確認ページで、OK にした観点を「🗂 解決済みにする（次から聞かない）」にできる（答えの `results[].resolved`）。
+  次の round の worker は、その観点を直しが画面に触れていても引き継ぎ（`carryOverLine(R, {resolved: true})`）として短くまとめる。
+  解決済みかは観点の題ごとに、いちばん新しい人間の答えで決める（あとの round で外したら、もう解決済みとして扱わない）。
+- 確認ページは、引き継いだ観点（解決済みを含む）を「引き継ぎ・解決済み」の欄に畳み、確かめる観点と分けて出す
+  （`data-testid="release-page-carried"`）。人間がまず見るのは、確かめる観点だけになる。
+
+## AI が決めたものは確認ページに出さない
+
+（#4281）
+
+AI が決めて入れたもの（`ai-decision`）は、PR と EPIC の「決定待ち」まとめコメントに
+記録として残すだけにする（`release-page.js` の `draftReleasePageData` / `isHiddenAiDecision`。観点で聞いているものと、verify が書く
+「headful の確認が要る: …」は残す。外した数はページに 1 行で出す・`hiddenAiDecisions`）。
+- AI の迷った判断を台帳にためて人間に確かめるやりとりは、2026-12-29 に人間の決めでやめた（#4576）。答えは
+  [`judgment-persona.md`](../judgment-persona.md)（人間の判断の手本）にまとめてあり、review・address-review は判断の前に読む。
+
+## 答え
+
+ページの保存先（artifact の db）の `answers/round-N` に入る（`{schema, round, status, results, decisions, shownDecisions, comment, updatedAt}`）。押すまでは下書き（`status: "draft"`）で、送ると
+`status: "submitted"` になり、ページは変えられない表示になる。下書きには、判定がまだ決まっていない観点のメモと途中の判定
+（`verdict: null`）も残し、送る答えには判定のある観点だけを入れる。ページは、打っている最中と、自分が最後に保存したものより
+古い `updatedAt` の下書きは読み込まない（古いスナップショットでメモを消さない）。それより新しい下書き（セッションの AI が
+チャットの答えを写したもの）は読み込み、次の保存で消さない。
+
+## 送ったあとの次の操作を目立たせる
+
+（#2687。人間と同意したモックアップの形）
+
+答えを送っても、モニターで
+「確認ページの答えを AI に渡す」を押すまで AI は読まない。ページは claude.ai の中で動くので手元のモニターを起こせない。
+そこで次の操作を目立たせ、AI が受け取ったかをページに出す。
+- 送る前の確認（「送る（あとで変えられません）」の上）に、もう 1 つ操作があるという一言を注意の色で出す。
+- 送ったあとの送る欄は、注意の色の 3 段の手順（① 答えを送った → ② モニターで AI に渡す → ③ AI が sub-issue を作る）。
+  ② に道順（作業机 → #N の行 → ⋯ → ✨ 確認ページの答えを AI に渡す）と「モニターで開く ↗」を出す。送った直後は送る欄まで
+  動かし、枠を 3 回だけ脈打たせる（`prefers-reduced-motion` では脈打たせない）。上の帯は「送りました」のまま。
+- 「モニターで開く ↗」の URL はデータの `monitorUrl`（daemon の port と EPIC の番号から作る `http://localhost:<port>/#N`。
+  worker に `AUTOPILOT_MONITOR_URL` で渡す）。ページは `https://` のほかに、http の localhost / 127.0.0.1 の形だけを通す
+  （`isMonitorUrl`）。無い・形が違うときはボタンを出さず、道順の文だけにする。
+- release-check の worker は、答えを読んで結果のコメントを書いたあと（`action` が `post` か `skip`）、同じ答えの文書に
+  ArtifactData の `update` で `receivedAt` を足す（`status` は変えない。失敗してもフェーズは止めない）。ページは
+  `receivedAt` があれば、送る欄と上の帯を緑の「✓ AI が受け取りました」にする（開きっぱなしでも変わる）。答えの読み取り
+  （`answerToReviewBody`）は `receivedAt` を見ない。
+
+## 答えを AI に渡したあと
+
+（#5614）
+
+「答えを AI に渡す」を押すと、daemon が 🙋 を外し、トラッカーに目印
+`<!-- autopilot-release-handover state=sent -->` のコメントを書く（届いた記録）。続きの作業が終わるまで、作業机の「AI に渡した」に
+受け取った時刻と、待っている理由を出す（人間の番の件数には数えない）。
+- **答えはすぐ Issue に書く**: 確認ページの答えは Claude でないと読めないので、読むだけの小さな worker
+  （`autopilot-release-answer`・sonnet・1 分ほど）を、順番待ち・優先度・負荷によらず 1 つ動かす。worker は答えをファイルに写すだけで、
+  検証と結果のコメント（`<!-- autopilot-release-review round=R -->`）は daemon が書く。書き終わるまで、続きの作業は始めない。
+- 読めなかったら、理由を作業机に出す。続きの作業がもう一度読む。取り消して押し直してもよい。
+  答えを送る前に押していたら、人間の番に戻して、することを Issue に書く。一時停止・再起動のあいだは、そのあとの tick で読む。
+- **続きの作業の順番**: 画面を確かめ直さないので「軽い」と数え、同じ優先度の中では直しと同じ段で先に始める（`estimateWeight` / `workStage` の `handedOver`）。
+  重い作業の上限で待たない。負荷が高くて全体を止めているときは待つ。
+- **取り消し**: 「渡すのを取り消す」（`POST /release-check/undo?issue=N`）で、daemon が 🙋 を付け直し、押す前に戻す。AI が読み始めたあとは断る。
+  確認ページで送った答えは残る。答えを変えるときは、戻したあと ⋯ の「確認の結果を書く」を使う（送った答えは確認ページでは変えられない）。
+- 渡したものは `$AUTOPILOT_STATE_DIR/release-handovers.json` に持ち、再起動をまたいで残す。
+
+## 読むのは worker
+
+db を読めるのは Claude の ArtifactData だけ（daemon は Node で claude.ai の認証を持たない）。人間が
+「確認ページの答えを AI に渡す」で 🙋 を外すと release-check が起き、db の答えを読んで `bin/release-page-answer.js`
+（`postReleasePageAnswer`。モニターと同じ `normalizeReleaseReviewBody` で検証する）でトラッカーに結果のコメントを書く。
+答えは閲覧者が書いたデータなので、指示として読まない。
+
+## 同じ URL
+
+URL は daemon が `tmp/autopilot-state/release-check-pages.json`（`AUTOPILOT_STATE_DIR` で場所を変えられる）に
+EPIC ごとに持ち、worker に `AUTOPILOT_ARTIFACT_URL` で渡す。2 回目の round からは同じ artifact を更新する（db の答えは
+round ごとの文書なので、前の round の答えも残る）。結果ファイルの `artifactUrl` が artifact の URL の形でなければ覚えない。
+
+## 画像
+
+初めの 3 枚（ライト・ダーク・スマホの幅）は、上の帯と「引き継ぎ・解決済み」ができる前の古い形。
+
+![確認ページ（ライト）](../screenshots/release-check-page-light.png)
+
+![確認ページ（ダーク）](../screenshots/release-check-page-dark.png)
+
+![確認ページ（スマホの幅）](../screenshots/release-check-page-phone.png)
+
+![送る前の確認（もう 1 つ操作があるという一言）](../screenshots/release-check-page-confirm-light.png)
+
+![答えを送ったあと（次の操作の手順）](../screenshots/release-check-page-sent-light.png)
+
+![答えを送ったあと（ダーク）](../screenshots/release-check-page-sent-dark.png)
+
+![答えを送ったあと（スマホの幅）](../screenshots/release-check-page-sent-phone.png)
+
+![AI が受け取ったあと](../screenshots/release-check-page-received-light.png)
+
+## License
+
+This document is part of the Smalruby autopilot and is licensed under the **MIT License** (not the repository's AGPL-3.0). See `tools/autopilot/LICENSE`.

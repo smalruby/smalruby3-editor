@@ -7,6 +7,7 @@ import { act, fireEvent, render } from '@testing-library/react';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
 import StudentJoinedConfirmation from '../../../src/components/classroom-modal/student-joined-confirmation.jsx';
+import StudentReturnedNote from '../../../src/components/classroom-modal/student-returned-note.jsx';
 
 const JOINED = { className: '1組', classYear: 8, seatNumber: 3, assignmentName: 'ねこの迷路' };
 
@@ -39,6 +40,15 @@ describe('StudentJoinedConfirmation', () => {
         expect(queryByTestId('classroom-start-notice')).not.toBeInTheDocument();
         fireEvent.click(getByTestId('classroom-start-main'));
         expect(onLoadSubmission).toHaveBeenCalledWith('previous');
+    });
+
+    test('移った先が返却済みなら、「返却」の札と先生のコメントを出す（コメントなしなら札だけ・#5302）', () => {
+        const withComment = renderJoined({ returnedNote: <StudentReturnedNote teacherComment="よい" /> });
+        expect(withComment.getByTestId('classroom-returned-note')).toHaveTextContent('Returned');
+        expect(withComment.getByTestId('classroom-returned-note')).toHaveTextContent('よい');
+        withComment.unmount();
+        const { getByTestId } = renderJoined({ returnedNote: <StudentReturnedNote /> });
+        expect(getByTestId('classroom-returned-note')).toHaveTextContent(/^Returned$/);
     });
 
     test('使えるものが無ければ「はじめる」だけで、押すとモーダルを閉じる', () => {

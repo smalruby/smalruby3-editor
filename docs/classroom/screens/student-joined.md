@@ -22,7 +22,7 @@
 | 詳細 | 「テスト8年1組 ・ 出席番号03」 | — | 全体 `classroom-joined-details`・クラス名 `classroom-joined-class-name`・番号 `classroom-joined-seat-number`（2 桁） |
 | 課題名 | 「第１回チャットアプリを作ろう」（大きい字） | 課題名があるとき | `classroom-joined-assignment` |
 | ゴールのカード | 「チャレンジを N こクリア（★ M こはかならず）」・レッスン・提出 | レッスンの課題のとき | 入れ物 `classroom-joined-lesson-notice`・カード `classroom-joined-goal`・中は `classroom-joined-goal-count` / `classroom-joined-goal-lessons` / `classroom-joined-goal-next`（課題パネルの `classroom-assignment-goal-*` と同じ中身） |
-| 前回のコメント | 先生からのコメントの吹き出し。「先生から」の横に「前回の課題「課題名」」（[見せ方](../ui-ux.md#先生からのコメントの見せ方)） | あるとき | — |
+| 前回のコメント | 先生からのコメントの吹き出し。「先生から」の横に「前回の課題「課題名」」（[見せ方](student-welcome.md#先生からのコメントの見せ方)） | あるとき | — |
 | 主ボタン | 決めた始め方（下の表）。2 行目に何を開くか（例:「『ねこの迷路（第 1 回）』10/25 に出したもの」） | その作品で始める | `classroom-start-main`・2 行目 `classroom-start-main-note` |
 | ほかの始め方 | 小さなリンク | 主ボタンの下の同じ行に、残りの始め方を小さなリンクで並べる（1300×600 で高さを増やさない）。ほかに無ければ出さない | `classroom-start-others-toggle`（`aria-expanded`）・開いた所 `classroom-start-others`・1 つずつ `classroom-start-other-{kind}` |
 
@@ -68,4 +68,4 @@
 
 ## 計測
 
-`start_view`・`start_choose`。項目の意味は [GA の計測](../ui-ux.md#ga-の計測生徒の参加提出)。
+`start_view`・`start_choose`。項目の意味は [GA の計測](student-analytics.md)。

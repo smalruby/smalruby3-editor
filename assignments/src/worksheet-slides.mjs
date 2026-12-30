@@ -28,8 +28,10 @@ body{ padding:0 !important; margin:0 !important; }
  * ブラウザの中で、紙面ごとの記入欄を測る（紙面の左上からの mm）。page.evaluate に渡す。
  * @returns {Array<{fields: Array<object>, overflow: boolean, covered: Array<string>}>} 紙面ごとの記入欄。
  *   covered は、欄がかぶさっている印刷の文字（空でなければ、書いた文字が重なって読めない）
+ * @param {{boxes?: string, lines?: string, checks?: string, blanks?: string}} own - その単元だけの記入欄のセレクター
+ *   （boxes = 見出しの文字の下に書く枠、lines = 下線、checks = 文の中の □、blanks = 全角の空きだけで空けた所）
  */
-const measureFields = () => {
+const measureFields = (own) => {
     const PX_PER_MM = 96 / 25.4;
     const shown = (el) => {
         const r = el.getBoundingClientRect();
@@ -75,6 +77,16 @@ const measureFields = () => {
             if (!rows.length) return {};
             return { lineMm: rows[0].getBoundingClientRect().height / PX_PER_MM, lines: rows.length };
         };
+        // その単元だけの記入欄（ほかの決まりより先に取る）
+        const ownElements = (selector) => (selector ? [...sheet.querySelectorAll(selector)] : []);
+        ownElements(own.boxes).forEach((el) => {
+            const r = el.getBoundingClientRect();
+            const top = Math.max(r.top, ...textRects(el, /\S+/g).map((t) => t.r.bottom));
+            add(el, 'box', {}, { left: r.left, right: r.right, top, bottom: r.bottom });
+        });
+        ownElements(own.lines).forEach((el) => add(el, 'line'));
+        ownElements(own.checks).forEach((el) => textRects(el, /□/g).forEach(({ r }) => push(r, 'check')));
+        ownElements(own.blanks).forEach((el) => textRects(el, /　{2,}/g).forEach(({ r }) => push(r, 'line')));
         // 枠。中に罫線があれば、1 本目の行の上から枠の下までを罫線の欄にする（行の間を罫線にそろえるため）
         sheet.querySelectorAll('.write').forEach((el) => {
             const rules = [...el.querySelectorAll('.rules')].find(shown);
@@ -98,9 +110,9 @@ const measureFields = () => {
         textRects(sheet, /(?<=[（／])　{3,}/g).forEach(({ r }) => push(r, 'line'));
         // 「終わった □」
         sheet.querySelectorAll('.chk-box').forEach((el) => add(el, 'check'));
-        // 表の中に文字だけで書いた □（「□ そのほか」）。見出しの「できたら □ に✓」は外す
+        // 表の中に文字だけで書いた □（「□ そのほか」）。書き方の説明の「できたら □ に✓」は外す
         sheet.querySelectorAll('td').forEach((td) =>
-            textRects(td, /□/g)
+            textRects(td, /□(?!\s*に)/g)
                 .filter(({ node }) => !node.parentElement.closest('.chk-box'))
                 .forEach(({ r }) => push(r, 'check')),
         );
@@ -147,9 +159,11 @@ const measureFields = () => {
  * @param {import('playwright').Browser} browser - chromium
  * @param {string} html - worksheet.html のパス
  * @param {boolean} teacher - 先生用（body.teacher）か
+ * @param {string} [css] - 描画のときだけ足す CSS
+ * @param {object} [fields] - その単元だけの記入欄のセレクター（measureFields の own）
  * @returns {Promise<Array<{image: object, fields: Array<object>}>>} 紙面ごとの画像と記入欄
  */
-export const captureSheets = async (browser, html, teacher) => {
+export const captureSheets = async (browser, html, teacher, css = '', fields = {}) => {
     const context = await browser.newContext({
         viewport: { width: 900, height: 1200 },
         deviceScaleFactor: DEVICE_SCALE,
@@ -159,9 +173,9 @@ export const captureSheets = async (browser, html, teacher) => {
         await p.goto(`file://${html}`, { waitUntil: 'load' });
         await p.waitForTimeout(2000);
         await p.evaluate((t) => document.body.classList.toggle('teacher', t), teacher);
-        await p.addStyleTag({ content: CAPTURE_CSS });
+        await p.addStyleTag({ content: CAPTURE_CSS + css });
         await p.waitForTimeout(300);
-        const measured = await p.evaluate(measureFields);
+        const measured = await p.evaluate(measureFields, fields);
         const sheets = p.locator('.sheet');
         const result = [];
         for (let i = 0; i < measured.length; i++) {
@@ -190,10 +204,12 @@ export const captureSheets = async (browser, html, teacher) => {
  * @param {string} options.outDir - out/assignments/<単元>
  * @param {number} options.sheets - 紙面の数（違えば止める）
  * @param {string} options.title - 文書の題
+ * @param {object} [options.fields] - その単元だけの記入欄のセレクター（measureFields の own）
+ * @param {string} [options.css] - 描画のときだけ足す CSS（原本を変えずに、紙面を A4 に収めるため）
  */
-export const writeWorksheetSlides = async (browser, { html, hours, outDir, sheets, title }) => {
+export const writeWorksheetSlides = async (browser, { html, hours, outDir, sheets, title, css, fields }) => {
     for (const teacher of [false, true]) {
-        const captured = await captureSheets(browser, html, teacher);
+        const captured = await captureSheets(browser, html, teacher, css, fields);
         if (captured.length !== sheets) throw new Error(`expected ${sheets} sheets, got ${captured.length}`);
         for (const h of hours) {
             const dir = path.join(outDir, h.name, teacher ? 'teacher' : 'student');

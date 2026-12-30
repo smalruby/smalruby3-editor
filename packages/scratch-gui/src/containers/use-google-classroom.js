@@ -1,18 +1,53 @@
 /**
  * Google Classroom integration hook.
  *
- * Manages course listing, import flow, and assignment posting.
+ * Manages course listing and assignment posting. The import itself is in use-google-class-import.js.
  */
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
+import { defineMessages } from 'react-intl';
 import classroomAPI from '../lib/classroom-api.js';
-import { GOOGLE_COURSE_ACCESS } from '../lib/classroom-google-share.js';
+import { GOOGLE_COURSE_ACCESS, assignmentLinkFor, googleReasonOf } from '../lib/classroom-google-share.js';
 import { showAdminPolicyNotice } from '../lib/google-auth-error.js';
 import {
     requestClassroomAccessToken,
+    chooseClassroomAccountNextTime,
     clearClassroomAccessToken,
     getCachedClassroomAccessToken,
 } from '../lib/google-classroom-auth.js';
 import translateError from './classroom-error-utils.js';
+import useTeacherLogin from './use-teacher-login.js';
+
+// Failures while reading the classes to import. The general messages speak of posting an assignment.
+const importErrorMessages = defineMessages({
+    permission: {
+        defaultMessage:
+            'Smalruby is not allowed to see your Google Classroom. Connect again, and check every item that appears.',
+        description: 'Error on the import screen when the teacher did not allow every Google Classroom permission',
+        id: 'gui.classroom.googleImport.errorPermission',
+    },
+    expired: {
+        defaultMessage: 'The Google permission has expired. Please connect again.',
+        description: 'Error on the import screen when the Google permission ran out',
+        id: 'gui.classroom.googleImport.errorExpired',
+    },
+    network: {
+        defaultMessage: 'Could not connect. Check your internet connection, and press the button again.',
+        description: 'Error on the import screen when the network is down',
+        id: 'gui.classroom.googleImport.errorNetwork',
+    },
+    google: {
+        defaultMessage: 'Smalruby could not read your classes of Google Classroom. Wait a moment, and connect again.',
+        description: 'Error on the import screen when Google Classroom answered with another error',
+        id: 'gui.classroom.googleImport.errorGoogle',
+    },
+});
+
+const importErrorMessageFor = (err, reason) => {
+    if (err.isNetworkError || err.isScriptLoadError) return importErrorMessages.network;
+    if (reason === 'googlePermissionDenied') return importErrorMessages.permission;
+    if (reason === 'googleTokenExpired') return importErrorMessages.expired;
+    return reason ? importErrorMessages.google : null;
+};
 
 /**
  * @param {object} params - hook dependencies
@@ -25,7 +60,8 @@ import translateError from './classroom-error-utils.js';
  * @param {object} params.intl - react-intl intl object
  * @param {Function} params.setIsLoading - loading state setter
  * @param {Function} params.setPhase - phase setter
- * @param {Function} params.onImportCourse - create a class from a GC course (v2)
+ * @param {Function} params.handleTeacher401 - 401 handler; resolves to a new token, or null
+ * @param {Function} params.loadGroups - reload the class list (which courses are imported)
  * @returns {object} Google Classroom state and handler functions
  */
 const useGoogleClassroom = ({
@@ -38,15 +74,33 @@ const useGoogleClassroom = ({
     intl,
     setIsLoading,
     setPhase,
-    onImportCourse,
+    handleTeacher401,
+    loadGroups,
 }) => {
+    const { login, isCurrentLogin } = useTeacherLogin(idToken);
     const [googleAccessToken, setGoogleAccessToken] = useState(null);
     const [googleCourses, setGoogleCourses] = useState([]);
-    const [selectedGoogleCourse, setSelectedGoogleCourse] = useState(null);
+    // idle / loading / loaded / failed: no classes yet is not 「クラスがありません」 (EPIC #5413 P10).
+    const [googleCoursesStatus, setGoogleCoursesStatus] = useState('idle');
     // Share-button verdict: {groupId, status, linkedByEmail, linkedByMe,
     // verifyFailed}. Sharing is blocked unless this says otherwise (#1184).
     const [googleCourseAccess, setGoogleCourseAccess] = useState(null);
     const [isVerifyingGoogleCourseAccess, setIsVerifyingGoogleCourseAccess] = useState(false);
+
+    /**
+     * Ask for the Google permission. One given after the teacher logged out (the window of Google was still open)
+     * is forgotten at once: the next teacher must not use it.
+     * @returns {Promise<?string>} the access token, or null when the teacher is not logged in any more
+     */
+    const askGoogleAccess = useCallback(async () => {
+        const accessToken = await requestClassroomAccessToken();
+        if (!isCurrentLogin(login)) {
+            clearClassroomAccessToken();
+            return null;
+        }
+        setGoogleAccessToken(accessToken);
+        return accessToken;
+    }, [login, isCurrentLogin]);
 
     /**
      * Find out whether this teacher can post to the class's linked Google
@@ -81,6 +135,7 @@ const useGoogleClassroom = ({
             }
             try {
                 const data = await classroomAPI.getGoogleCourseAccess(idToken, accessToken, group.groupId);
+                if (!isCurrentLogin(login)) return;
                 setGoogleCourseAccess({
                     ...unknown,
                     status: data.status || GOOGLE_COURSE_ACCESS.UNKNOWN,
@@ -90,10 +145,10 @@ const useGoogleClassroom = ({
             } catch {
                 // Nothing the teacher did has failed yet, so this must not
                 // raise an error banner.
-                setGoogleCourseAccess(unknown);
+                if (isCurrentLogin(login)) setGoogleCourseAccess(unknown);
             }
         },
-        [idToken, googleAccessToken],
+        [idToken, login, isCurrentLogin, googleAccessToken],
     );
 
     /**
@@ -118,12 +173,10 @@ const useGoogleClassroom = ({
             };
             setIsVerifyingGoogleCourseAccess(true);
             try {
-                let accessToken = googleAccessToken || getCachedClassroomAccessToken();
-                if (!accessToken) {
-                    accessToken = await requestClassroomAccessToken();
-                    setGoogleAccessToken(accessToken);
-                }
+                const accessToken = googleAccessToken || getCachedClassroomAccessToken() || (await askGoogleAccess());
+                if (!accessToken) return;
                 const data = await classroomAPI.getGoogleCourseAccess(idToken, accessToken, group.groupId);
+                if (!isCurrentLogin(login)) return;
                 const status = data.status || GOOGLE_COURSE_ACCESS.UNKNOWN;
                 setGoogleCourseAccess({
                     ...base,
@@ -133,6 +186,7 @@ const useGoogleClassroom = ({
                     verifyFailed: status !== GOOGLE_COURSE_ACCESS.TEACHER,
                 });
             } catch (err) {
+                if (!isCurrentLogin(login)) return;
                 // The teacher cannot lift this one alone: say whom to ask (#3494).
                 showAdminPolicyNotice(err);
                 // A refused or expired token is useless for the next attempt,
@@ -150,7 +204,7 @@ const useGoogleClassroom = ({
                 setIsVerifyingGoogleCourseAccess(false);
             }
         },
-        [idToken, googleAccessToken],
+        [idToken, login, isCurrentLogin, googleAccessToken],
     );
 
     /**
@@ -169,48 +223,113 @@ const useGoogleClassroom = ({
         [intl, showError],
     );
 
+    /** A refused or expired permission is useless: the next try asks for it again (#1175). */
+    const forgetGoogleAccess = useCallback(() => {
+        clearClassroomAccessToken();
+        setGoogleAccessToken(null);
+    }, []);
+
+    /** Forget the Google permission and the classes read with it: they are not those of the next teacher. */
+    const resetGoogle = useCallback(() => {
+        clearClassroomAccessToken();
+        setGoogleAccessToken(null);
+        setGoogleCourses([]);
+        setGoogleCoursesStatus('idle');
+    }, []);
+
     const handleShowGoogleCourses = useCallback(() => {
         clearError();
         setGoogleCourses([]);
-        setSelectedGoogleCourse(null);
+        setGoogleCoursesStatus('idle');
         setPhase('teacher-google-courses');
     }, [clearError, setPhase]);
 
-    const handleLoadGoogleCourses = useCallback(async () => {
-        clearError();
-        setIsLoading(true);
-        try {
-            const accessToken = await requestClassroomAccessToken();
-            setGoogleAccessToken(accessToken);
-            const data = await classroomAPI.listGoogleCourses(idToken, accessToken);
-            setGoogleCourses(data.courses || []);
-            setSelectedGoogleCourse(null);
-        } catch (err) {
-            if (err.status === 401 || err.status === 403) {
-                clearClassroomAccessToken();
+    // The reading asked for last: the answer of one before it (maybe of another account) is thrown away.
+    const readingRef = useRef(null);
+    /**
+     * Read the classes to import. Every failure leaves a way to go on (EPIC #5413 P10).
+     * @param {object} [options] - options
+     * @param {boolean} [options.another] - let the teacher choose another Google account first (#5453)
+     */
+    const readGoogleCourses = useCallback(
+        async ({ another = false } = {}) => {
+            const reading = {};
+            readingRef.current = reading;
+            const isCurrent = () => readingRef.current === reading && isCurrentLogin(login);
+            clearError();
+            setIsLoading(true);
+            setGoogleCoursesStatus('loading');
+            if (another) {
+                chooseClassroomAccountNextTime();
                 setGoogleAccessToken(null);
             }
-            showTranslatedError(err);
-        } finally {
-            setIsLoading(false);
-        }
-    }, [idToken, clearError, showTranslatedError, setIsLoading]);
+            let accessToken = null;
+            try {
+                accessToken = await askGoogleAccess();
+                if (!accessToken || !isCurrent()) return;
+                let data;
+                let renewed = false;
+                try {
+                    data = await classroomAPI.listGoogleCourses(idToken, accessToken);
+                } catch (err) {
+                    // A 401 without a Google reason is the Smalruby login, not the Google permission.
+                    if (err.status !== 401 || googleReasonOf(err)) throw err;
+                    const newToken = await handleTeacher401();
+                    if (!newToken) {
+                        if (isCurrent()) setGoogleCoursesStatus('failed');
+                        return;
+                    }
+                    renewed = true;
+                    data = await classroomAPI.listGoogleCourses(newToken, accessToken);
+                }
+                if (!isCurrent()) return;
+                const courses = data.courses || [];
+                setGoogleCourses(courses);
+                // No class: this may be the wrong account (a personal one). [Connect again] lets the teacher choose (#5444).
+                if (courses.length === 0) {
+                    chooseClassroomAccountNextTime();
+                    setGoogleAccessToken(null);
+                }
+                setGoogleCoursesStatus('loaded');
+                // Which ones are imported already may have changed (another tab, a lost answer). A renewed login
+                // reads them by itself, and this loadGroups still has the old one.
+                if (!renewed) loadGroups();
+            } catch (err) {
+                if (!isCurrent()) return;
+                const reason = googleReasonOf(err);
+                // The window was closed or did not open, so no other account was chosen: back to the classes before.
+                setGoogleCoursesStatus(another && !accessToken && !reason ? 'loaded' : 'failed');
+                if (reason && (err.status === 401 || err.status === 403)) {
+                    clearClassroomAccessToken();
+                    setGoogleAccessToken(null);
+                    // The unchecked boxes were asked for before this. Google refused the account itself (for example,
+                    // Google Classroom is turned off for it), so connecting with it again would fail the same way (#5444).
+                    if (err.status === 403) chooseClassroomAccountNextTime();
+                }
+                const known = importErrorMessageFor(err, reason);
+                if (known) showError(intl.formatMessage(known));
+                else showTranslatedError(err);
+            } finally {
+                if (readingRef.current === reading) setIsLoading(false);
+            }
+        },
+        [
+            idToken,
+            login,
+            isCurrentLogin,
+            askGoogleAccess,
+            clearError,
+            handleTeacher401,
+            intl,
+            loadGroups,
+            showError,
+            showTranslatedError,
+            setIsLoading,
+        ],
+    );
 
-    const handleSelectGoogleCourse = useCallback((course) => {
-        setSelectedGoogleCourse(course);
-    }, []);
-
-    // v2: confirming an import creates a class from the course (wired via a
-    // ref in the facade because the groups hook is created later).
-    const handleConfirmGoogleImport = useCallback(() => {
-        if (!selectedGoogleCourse) return;
-        onImportCourse(selectedGoogleCourse);
-    }, [selectedGoogleCourse, onImportCourse]);
-
-    const handleShowCreateForm = useCallback(() => {
-        setSelectedGoogleCourse(null);
-        setPhase('teacher-create');
-    }, [setPhase]);
+    const handleLoadGoogleCourses = useCallback(() => readGoogleCourses(), [readGoogleCourses]);
+    const handleChooseGoogleAccount = useCallback(() => readGoogleCourses({ another: true }), [readGoogleCourses]);
 
     const handlePostAssignment = useCallback(
         async (title, description) => {
@@ -218,12 +337,9 @@ const useGoogleClassroom = ({
             clearError();
             setIsLoading(true);
             try {
-                let accessToken = googleAccessToken;
-                if (!accessToken) {
-                    accessToken = await requestClassroomAccessToken();
-                    setGoogleAccessToken(accessToken);
-                }
-                const link = `${window.location.origin}${window.location.pathname}?classcode=${selectedClassroom.joinCode.toLowerCase()}`;
+                const accessToken = googleAccessToken || (await askGoogleAccess());
+                if (!accessToken) return;
+                const link = assignmentLinkFor(selectedClassroom);
                 const result = await classroomAPI.postGoogleAssignment(
                     idToken,
                     accessToken,
@@ -250,6 +366,7 @@ const useGoogleClassroom = ({
                 }
                 return result;
             } catch (err) {
+                if (!isCurrentLogin(login)) throw err;
                 // 401 = the Google token expired; 403 = Google refused (most
                 // often a scope the teacher did not grant). Either way the
                 // cached token is useless, so drop it and let the next attempt
@@ -266,6 +383,9 @@ const useGoogleClassroom = ({
         },
         [
             idToken,
+            login,
+            isCurrentLogin,
+            askGoogleAccess,
             googleAccessToken,
             selectedClassroom,
             setSelectedClassroom,
@@ -287,27 +407,22 @@ const useGoogleClassroom = ({
         setPhase('teacher-class-detail');
     }, [clearError, setPhase]);
 
-    /** Clear the selected Google course (used after classroom creation). */
-    const clearSelectedCourse = useCallback(() => {
-        setSelectedGoogleCourse(null);
-    }, []);
-
     return {
         googleCourses,
         googleCourseAccess,
         isVerifyingGoogleCourseAccess,
         handleCheckGoogleCourseAccess,
         handleVerifyGoogleCourseAccess,
-        selectedGoogleCourse,
+        googleCoursesStatus,
+        askGoogleAccess,
+        forgetGoogleAccess,
+        resetGoogle,
         handleShowGoogleCourses,
         handleLoadGoogleCourses,
-        handleSelectGoogleCourse,
-        handleConfirmGoogleImport,
-        handleShowCreateForm,
+        handleChooseGoogleAccount,
         handlePostAssignment,
         handleShowPostAssignment,
         handleBackToDetail,
-        clearSelectedCourse,
     };
 };
 

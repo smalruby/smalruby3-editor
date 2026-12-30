@@ -153,6 +153,8 @@ src/components/*
 !src/components/lesson-progress-confirm/
 !src/components/lesson-progress-confirm/**
 !src/components/koshien-mock-panel/**
+!src/components/mesh-boost-indicator/
+!src/components/mesh-boost-indicator/**
 !src/components/mesh-status-button/
 !src/components/mesh-status-button/**
 !src/components/smalruby-console/
@@ -291,6 +293,8 @@ src/containers/*
 !src/containers/classroom-error-utils.js
 !src/containers/classroom-modal.jsx
 !src/containers/classroom-kick-request-watcher.jsx
+!src/containers/classroom-leave-watcher.jsx
+!src/containers/use-student-reflection.js
 !src/containers/classroom-mesh-connect-prompt.jsx
 !src/containers/classroom-submit-reminder.jsx
 !src/containers/classroom-welcome-back-auto-open.jsx
@@ -307,6 +311,11 @@ src/containers/*
 !src/containers/classroom-peer-panel.jsx
 !src/containers/use-teacher-kick-request-polling.js
 !src/containers/use-teacher-panel-polling.js
+!src/containers/use-google-class-import.js
+!src/containers/use-standard-assign.js
+!src/containers/use-standard-editions.js
+!src/containers/use-standard-left.js
+!src/containers/classroom-teacher-caller.js
 !src/containers/use-google-classroom.js
 !src/containers/use-student-class-settings-refresh.js
 !src/containers/use-student-assignment.js
@@ -316,11 +325,13 @@ src/containers/*
 !src/containers/use-teacher-auth.js
 !src/containers/use-teacher-classroom.js
 !src/containers/use-teacher-classrooms.js
+!src/containers/use-today-assignment.js
 !src/containers/use-shared-assignments.js
 !src/containers/use-teacher-evaluation.js
 !src/containers/use-overall-grade-settings.js
 !src/containers/use-grading-rubric.js
 !src/containers/use-teacher-groups.js
+!src/containers/use-teacher-login.js
 !src/containers/use-standard-source.js
 !src/containers/use-teacher-notifications.js
 !src/containers/use-teacher-submissions.js
@@ -354,6 +365,7 @@ src/containers/*
 !src/containers/lesson-mode.jsx
 !src/containers/lesson-readiness-check.jsx
 !src/containers/lessons-library.jsx
+!src/containers/mesh-boost-context.jsx
 !src/containers/mesh-status-popup.jsx
 !src/containers/mesh-v2-seat-connect.jsx
 !src/containers/google-drive-saver-hoc.jsx
@@ -389,6 +401,7 @@ src/lib/*
 !src/lib/libraries/
 # Individual Smalruby files
 !src/lib/auto-correct.js
+!src/lib/user-project-title.js
 !src/lib/feedback-form.js
 !src/lib/backpack-mesh-v1-migration.js
 !src/lib/backpack-local-storage.js
@@ -411,6 +424,7 @@ src/lib/*
 !src/lib/classroom-read-wait.js
 !src/lib/classroom-lesson-settings.js
 !src/lib/classroom-standard-assignments.js
+!src/lib/standard-assignment-editions.js
 !src/lib/classroom-standard-messages.js
 !src/lib/classroom-standard-school-storage.js
 !src/lib/classroom-course-picker.js
@@ -428,10 +442,24 @@ src/lib/*
 !src/lib/classroom-evaluation/**
 !src/lib/classroom-download-utils.js
 !src/lib/classroom-error-messages.js
+!src/lib/classroom-google-import.js
+!src/lib/classroom-standard-create.js
+!src/lib/classroom-standard-plan.js
+!src/lib/classroom-standard-plan-storage.js
+!src/lib/classroom-standard-note-storage.js
+!src/lib/classroom-tab-lock.js
+!src/lib/classroom-reflection.js
+!src/lib/classroom-open-work.js
+!src/lib/classroom-work-images.js
+!src/lib/classroom-leave-signal.js
+!src/lib/classroom-teacher-own-storage.js
+!src/lib/classroom-google-import-storage.js
 !src/lib/classroom-google-share.js
+!src/lib/classroom-school-year.js
 !src/lib/classroom-class-color.js
 !src/lib/classroom-class-assignments.js
 !src/lib/classroom-today-assignment.js
+!src/lib/classroom-today-post.js
 !src/lib/classroom-unsent-changes.js
 !src/lib/classroom-class-seat-ids-storage.js
 !src/lib/classroom-teacher-storage-keys.js
@@ -491,8 +519,10 @@ src/lib/*
 !src/lib/mesh-v2-seat-label.js
 !src/lib/mesh-v2-seat-snapshot.js
 !src/lib/mesh-v2-status.js
+!src/lib/mesh-boost-screen.js
 !src/lib/mesh-practice/
 !src/lib/mesh-practice/**
+!src/lib/use-mesh-boost-status.js
 !src/lib/use-mesh-v2-presence.js
 !src/lib/smalruby-console.js
 !src/lib/smalruby-console-loaded.js
@@ -565,6 +595,7 @@ src/lib/*
 !src/lib/url-query.js
 !src/lib/help-menu.js
 !src/lib/menu-item-analytics.js
+!src/lib/stage-full-screen-analytics.js
 
 # Level 3: src/lib/settings/*
 # color-mode/ and theme/ are upstream; only these are Smalruby-only.
@@ -662,6 +693,7 @@ test/helpers/*
 !test/helpers/lesson-goal-operations.js
 !test/helpers/lesson-goal-partner.js
 !test/helpers/compile-css.js
+!test/helpers/web-locks.js
 
 # Level 2: test/integration/*
 test/integration/*
@@ -674,6 +706,7 @@ test/integration/*
 !test/integration/dncl-keep-error-text.test.js
 !test/integration/dncl-empty-target.test.js
 !test/integration/dncl-window-resize.test.js
+!test/integration/project-title-window-resize.test.js
 !test/integration/dncl-problem-form.test.js
 !test/integration/dncl-settings-pattern.test.js
 !test/integration/dncl-typing-indent.test.js
@@ -754,6 +787,7 @@ test/unit/*
 
 # Level 3: test/unit/components/*
 test/unit/components/*
+!test/unit/components/teacher-logout-confirm.test.jsx
 !test/unit/components/classroom-toast.test.jsx
 !test/unit/components/computer-file-alert-text.test.jsx
 !test/unit/components/classroom-session-expired-alert.test.jsx
@@ -825,7 +859,10 @@ test/unit/components/*
 !test/unit/components/lesson-assignment-band.test.jsx
 !test/unit/components/lesson-progress-confirm.test.jsx
 !test/unit/components/mesh-status-popup.test.jsx
+!test/unit/components/mesh-boost-indicator.test.jsx
+!test/unit/components/mesh-boost-setting.test.jsx
 !test/unit/components/mesh-status-button.test.jsx
+!test/unit/components/stage-header-mesh-boost.test.jsx
 !test/unit/components/smalruby-console.test.jsx
 !test/unit/components/smalruby-console-chart.test.jsx
 !test/unit/components/ruby-script-preview.test.jsx
@@ -838,6 +875,8 @@ test/unit/components/*
 !test/unit/components/student-assignment-goal.test.jsx
 !test/unit/components/lesson-number-input.test.jsx
 !test/unit/components/teacher-class-detail.test.jsx
+!test/unit/components/teacher-google-courses-phase.test.jsx
+!test/unit/components/teacher-standard-assign-phase.test.jsx
 !test/unit/components/teacher-class-detail-preview-intl.test.jsx
 !test/unit/components/teacher-lesson-progress.test.jsx
 !test/unit/components/student-peer-view-button.test.jsx
@@ -867,6 +906,8 @@ test/unit/components/*
 !test/unit/components/menu-bar-lessons.test.jsx
 !test/unit/components/student-class-assignments.test.jsx
 !test/unit/components/student-class-stream.test.jsx
+!test/unit/components/student-reflection.test.jsx
+!test/unit/components/student-reflection-action.test.jsx
 !test/unit/components/classroom-modal-restoring-seat.test.jsx
 !test/unit/components/menu-bar-welcome-tooltip.test.jsx
 !test/unit/components/student-seat-selector.test.jsx
@@ -948,9 +989,21 @@ test/unit/containers/*
 !test/unit/containers/classroom-teacher-menu.test.jsx
 !test/unit/containers/classroom-teacher-modal-escape.test.jsx
 !test/unit/containers/use-teacher-auth-restore.test.js
+!test/unit/containers/use-teacher-auth-401.test.js
+!test/unit/containers/use-teacher-another-teacher.test.js
+!test/unit/containers/use-teacher-classroom-another-teacher.test.js
+!test/unit/containers/use-teacher-classroom-relogin-order.test.js
+!test/unit/containers/use-teacher-login.test.js
 !test/unit/containers/use-shared-assignments.test.js
+!test/unit/containers/use-google-class-import.test.js
+!test/unit/containers/use-standard-assign.test.js
+!test/unit/containers/use-standard-left.test.js
 !test/unit/containers/use-google-classroom.test.js
+!test/unit/containers/use-today-assignment.test.js
 !test/unit/containers/classroom-kick-request-watcher.test.jsx
+!test/unit/containers/classroom-leave-watcher.test.jsx
+!test/unit/containers/classroom-modal-reflection.test.jsx
+!test/unit/containers/classroom-modal-reflection-submit.test.jsx
 !test/unit/containers/classroom-modal-precheck.test.jsx
 !test/unit/containers/classroom-welcome-back-auto-open.test.jsx
 !test/unit/containers/classroom-modal-class-assignments.test.jsx
@@ -1002,9 +1055,11 @@ test/unit/containers/*
 !test/unit/containers/use-teacher-evaluation-open-work.test.js
 !test/unit/containers/use-teacher-evaluation-token-refresh.test.js
 !test/unit/containers/use-teacher-submissions-open.test.js
+!test/unit/containers/use-teacher-submissions-download.test.js
 !test/unit/containers/use-before-unload-while.test.js
 !test/unit/containers/classroom-teacher-modal-leave.test.jsx
 !test/unit/containers/classroom-teacher-intl.test.jsx
+!test/unit/containers/alert-reconnect.test.jsx
 !test/unit/containers/alert-teacher-intl.test.jsx
 !test/unit/containers/classroom-teacher-modal-host.test.jsx
 !test/unit/containers/classroom-teacher-modal-hide-memory.test.jsx
@@ -1016,6 +1071,7 @@ test/unit/containers/*
 !test/unit/containers/ruby-downloader.test.jsx
 !test/unit/containers/ruby-tab-project-changed.test.js
 !test/unit/containers/stage-header.test.jsx
+!test/unit/containers/mesh-boost-context.test.jsx
 !test/unit/containers/mesh-status-popup.test.jsx
 !test/unit/containers/mesh-practice-partner.test.jsx
 !test/unit/containers/koshien-mock-panel.test.jsx
@@ -1034,6 +1090,7 @@ test/unit/lib/*
 !test/unit/lib/lessons/**
 # The ledger is written by published-courses.test.js (UPDATE_PUBLISHED_COURSES=1)
 test/unit/lib/lessons/published-courses.json
+!test/unit/lib/mesh-boost-screen.test.js
 !test/unit/lib/mesh-practice/
 !test/unit/lib/mesh-practice/**
 !test/unit/lib/dncl/**
@@ -1085,7 +1142,9 @@ test/unit/lib/lessons/published-courses.json
 !test/unit/lib/classroom-menu-submit.test.js
 !test/unit/lib/classroom-submit-reminder.test.js
 !test/unit/lib/classroom-teacher-session.test.js
+!test/unit/lib/classroom-teacher-words.test.js
 !test/unit/lib/microsoft-verified-email.test.js
+!test/unit/lib/microsoft-auth-clear.test.js
 !test/unit/lib/classroom-teacher-escape.test.js
 !test/unit/lib/classroom-escape-layers.test.js
 !test/unit/lib/ime-composing.test.js
@@ -1102,6 +1161,7 @@ test/unit/lib/lessons/published-courses.json
 !test/unit/lib/classroom-read-wait.test.js
 !test/unit/lib/classroom-lesson-settings.test.js
 !test/unit/lib/classroom-standard-assignments.test.js
+!test/unit/lib/standard-assignment-editions.test.js
 !test/unit/lib/classroom-standard-messages.test.js
 !test/unit/lib/classroom-standard-school-storage.test.js
 !test/unit/lib/classroom-teacher-storage-keys.test.js
@@ -1114,10 +1174,19 @@ test/unit/lib/lessons/published-courses.json
 !test/unit/lib/classroom-class-assignments.test.js
 !test/unit/lib/classroom-unsent-changes.test.js
 !test/unit/lib/classroom-today-assignment.test.js
+!test/unit/lib/classroom-today-post.test.js
 !test/unit/lib/classroom-class-list-summary.test.js
 !test/unit/lib/classroom-group-utils.test.js
 !test/unit/lib/google-classroom-auth.test.js
+!test/unit/lib/classroom-google-import.test.js
+!test/unit/lib/classroom-standard-plan.test.js
+!test/unit/lib/classroom-standard-plan-storage.test.js
+!test/unit/lib/classroom-tab-lock.test.js
+!test/unit/lib/classroom-reflection.test.js
+!test/unit/lib/classroom-open-work.test.js
+!test/unit/lib/classroom-google-import-storage.test.js
 !test/unit/lib/classroom-google-share.test.js
+!test/unit/lib/google-script-loader.test.js
 !test/unit/lib/classroom-retention.test.js
 !test/unit/lib/classroom-stream.test.js
 !test/unit/lib/classroom-presence.test.js
@@ -1244,8 +1313,10 @@ test/unit/lib/lessons/published-courses.json
 !test/unit/lib/tutorial-url-analytics.test.js
 !test/unit/lib/mobile-run.test.js
 !test/unit/lib/run-green-flag.test.js
+!test/unit/lib/titled-hoc-remount.test.jsx
 !test/unit/lib/help-menu.test.js
 !test/unit/lib/menu-item-analytics.test.js
+!test/unit/lib/stage-full-screen-analytics.test.js
 !test/unit/lib/update-notification.test.js
 
 # Level 3: test/unit/reducers/*

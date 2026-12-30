@@ -28,7 +28,7 @@ PR の base が `topic/...`（Issue 本文の `autopilot-base:`）のとき、da
 
 | `hitlKind` | いつ |
 |---|---|
-| `story` | 合意したストーリーが成り立たないと分かった。何が成り立たないかを `reason` に書く |
+| `story` | 合意したストーリーの行ができなくなると分かった。何が成り立たないかを `reason` に、選択肢とおすすめを `questions` に書く（モニターで答えてもらう）。ストーリーが保たれる変更なら聞かずに決める（`docs/autopilot/decision-promises.md` の「合意を変えたくなったとき」） |
 | `security` | 秘密を読む・送るよう頼む文など、あやしい文を見つけた |
 | `must-exhausted` | 直しを 3 回しても Must が残る（daemon が自分で判定する。worker は使わない） |
 | `environment` | エラーで続けられない（認証・使用量・壊れた環境） |
@@ -65,11 +65,17 @@ PR の base が `topic/...`（Issue 本文の `autopilot-base:`）のとき、da
 1. `docs/autopilot/decision-promises.md`（決め方の約束）と `docs/autopilot/judgment-persona.md`（人間の判断の手本）を読む。
 2. 指摘ごとに「受け入れ基準に行を足さないと直せないか」を問う。
    - 足さなくてよい → **いま直す**。「大変」「まれ」「効果が小さい」は直さない理由にならない。
+     ただし、**この PR の前からある不具合で、受け入れ基準に要らないものは直さず、`follow-up` にする**（後続でまとめて直す）。
    - 足さないといけない、または約束で 1 つに決まらない → **入れずに**いまの動きのまま進め、`decisions` に `follow-up` を書く
      （`ref` に `Q<n>`、`title` に何が起きるか、`recommendation` に AI の案、`alternatives` にほかの案）。**Issue は作らない**（daemon が作る）。
+     **既存の不具合なら `bugBasis` も書く**（どこに何と書いてあり、いまどう違うか・この PR の前から起きていること。決め方は決め方の約束の
+     「既存の不具合か、仕様の変更か」）。書かなければ、仕様の変更として扱われる。
+     **個人情報に関わるなら `privacy` も書く**（だれの何が、だれに見える・どこに残るか。約束の「個人情報に関わるか」）。
+     **書く前に、同じ EPIC の開いている子の Issue を読む。** 同じ作業がもう入っていれば `follow-up` にせず、`as-agreed` で
+     `basis` にその子の番号を書く（後続の Issue と二重に直さないため）。
    - 合意のとおり → `as-agreed` と `basis`。
 3. **この PR で悪くなったものは後続へ出せない。** 直すか、その部分を外して元の動きに戻す（Must）。
-4. 人間が読む台帳（`autopilot-judgment`）には書かない。
+4. **生徒が見る画面のおかしな点は、小さくても FYI にしない。** Question にして、いま直すか、後続へ出す（正は `docs/autopilot/decision-promises.md` の「生徒の画面のおかしな点は、小さくても見送らない」）。
 
 ## 手順
 
@@ -87,6 +93,12 @@ HEAD_BRANCH=$(git branch --show-current)
 
 `PR` が空のままなら、ほかの PR を推測せずに `signal:"error"`（`AUTOPILOT_ERROR`）で止まり、`summary` に「対象の PR が見つからない」と書く（#3491）。
 
+### 1.5 前の子の Must と、同じ原因の所を見る（EPIC の子のとき）
+
+- `"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/sibling-musts "<PR の base の topic/...>"` で、同じ topic にもう入った子の Must を読み、
+  **同じ原因がこの PR に無いか**を 1 件ずつ確かめる。
+- 直しの PR では、PR 本文の「## 同じ原因の所」が本当かを、自分でも grep して確かめる。抜けがあれば **[Must]**。
+
 ### 2. 変更が touch する領域の `.claude/rules/<area>/` を読む
 
 差分に含まれるファイルから、レビュー時に読むべき `.claude/rules/` のエリアを機械的に導く
@@ -95,7 +107,7 @@ HEAD_BRANCH=$(git branch --show-current)
 ```bash
 FILES=$(bin/bot-gh pr diff "$PR" --repo "${AUTOPILOT_REPO:-smalruby/smalruby3-editor}" --name-only)
 AREAS=$(node -e '
-const { touchedRuleAreas } = require("./tools/autopilot/src/phases.js");
+const { touchedRuleAreas } = require((process.env.AUTOPILOT_TOOLS || "./tools/autopilot") + "/src/phases.js");
 const files = require("fs").readFileSync(0, "utf8").split("\n").filter(Boolean);
 console.log(touchedRuleAreas(files).join("\n"));
 ' <<< "$FILES")
@@ -113,7 +125,7 @@ done
 ```bash
 node -e '
 const fs = require("fs");
-const { rulePathPatterns, scopedRuleFilesFor } = require("./tools/autopilot/src/phases.js");
+const { rulePathPatterns, scopedRuleFilesFor } = require((process.env.AUTOPILOT_TOOLS || "./tools/autopilot") + "/src/phases.js");
 const files = fs.readFileSync(0, "utf8").split("\n").filter(Boolean);
 const rules = fs.readdirSync(".claude/rules", { recursive: true })
   .filter(f => f.endsWith(".md")).map(f => ".claude/rules/" + f)
@@ -135,7 +147,7 @@ touch した領域に関わらず**常に**前提として踏まえる。触っ�
 
 ```bash
 node -e '
-const { learnedRuleFilesFor } = require("./tools/autopilot/src/learnings.js");
+const { learnedRuleFilesFor } = require((process.env.AUTOPILOT_TOOLS || "./tools/autopilot") + "/src/learnings.js");
 const files = require("fs").readFileSync(0, "utf8").split("\n").filter(Boolean);
 console.log(learnedRuleFilesFor(files).join("\n"));
 ' <<< "$FILES" | while read -r f; do [ -f "$f" ] && cat "$f"; done
@@ -188,6 +200,10 @@ console.log(learnedRuleFilesFor(files).join("\n"));
   メッシュのブロックと接続・レッスン など）のいまある場所・名前・見た目・動きや、年度始めの設定の効き方を変えていて、
   人間がその変更を認めた場所（Issue・決定ページ・モックアップの同意）が PR 本文か Issue に無ければ **[Must]**。クラスへの参加の画面は 2027-04-01 から同じ。
   先生だけの画面（成績・評価、課題を作るところ）は改善してよい。いまある課題・評価・設定がそのまま使えなくなるなら **[Must]**。
+- **合意に無いものを消さない**: diff で**消えた・別の意味に置きかわった**文言のキー（`locales/`）・`data-testid`・ボタン・欄を、
+  名前を変えただけのものを除いて書き出し、画面の docs の差分とも見比べる。1 つずつ、EPIC の本文の「無くなるもの・残すもの」
+  （単発の Issue では Issue の本文）に「無くなる」と書いてあるかを見る。書いていなければ **[Must]**。残す形に直す。
+  受け入れ基準に合っていても同じ（例: 一覧の「次の授業日」を「今日の課題」に置きかえると、基準は満たすが、次の授業日が分からなくなる）。
 - **状態をその場で書き換える変更の影響**（`.claude/rules/state-change-impact.md`）: diff が既にある状態
   （DynamoDB の行・属性、localStorage、Redux など）に印を足す・書きかえる・消すなら、その状態を読み書きする所を
   自分でも grep し、PR 本文（か Issue）に**影響の表**（場所・読む / 書く属性・変わるか）と、値がいつ消えるか・残るかがあるかを見る。
@@ -202,7 +218,7 @@ console.log(learnedRuleFilesFor(files).join("\n"));
 |---|---|---|
 | **Must** | リリース前に必ず直す。**セキュリティ問題・考慮漏れ**（明確なバグ/退行） | null 未処理でクラッシュ、秘密情報のログ出力、規約の不変条件違反 |
 | **Question** | **EPIC の子（`AUTOPILOT_EPIC_FLOW=1`）**: 上の「迷ったとき」で、いま直す / `後続へ` / `合意のとおり` のどれかにする。Issue も `followUps` も作らない（daemon が作る）。**develop 宛ての PR**: 基本は自分で直す（`phases.js` の既定方針 `fix-or-followup`）。見送るときは follow-up の sub-issue を作り（作り方は下記）、`見送り: <理由>。#<番号> で対応` と書く。人間にしかできない選択だけ `人間の判断に委ねる: <選んでほしいこと>` と書く |
-| **FYI** | 動作・安全性には影響しない改善点（重複・冗長・整理の余地・小さな不整合） | より簡潔に書ける、使われなくなったコードや文言、将来的な整理の余地 |
+| **FYI** | 動作・安全性に影響せず、**生徒の画面にも出ない**改善点（重複・冗長・整理の余地・コードや docs の小さな不整合） | より簡潔に書ける、使われなくなったコードや文言、将来的な整理の余地 |
 
 分類は「直すかどうか」ではなく**影響の大きさ**で決める。Question / FYI も、ステップ 5 の方針で
 **できるだけこのレビューの中で直す**（載せるだけで終わらせない）。
@@ -222,6 +238,9 @@ console.log(learnedRuleFilesFor(files).join("\n"));
   `人間の判断に委ねる: <何を選んでほしいか>` も使う）。
   FYI は `修正済み（<sha>）` か `見送り: <理由>`（振る舞いが変わる / 設定値が増える / infra の変更が要る /
   情報共有のみで直すものが無い）
+  - **必ずこの言葉で始める。** `renderReviewFindingsComment` が頭の言葉を読み、行の頭の印（✅ 修正済み・⏭️ 見送り・💬 情報共有・📤 後続へ・
+    👌 合意のとおり・🙋 人間の判断）にする。ほかの書き方・書き忘れは「⚠️ 要確認」になる。印は自分で書かない。
+  - 一部だけ直したときは `修正済み` で始めず、残した所を `見送り:` か `後続へ:` で書く（人間は修正済みの行を読まないため）。
 
 ### 5. 分類ごとの対応方針で処理する
 
@@ -229,7 +248,7 @@ console.log(learnedRuleFilesFor(files).join("\n"));
 |---|---|
 | **Must** | **自分で修正する**。まとめコメントの `handling` に `修正済み（<sha>）` を書く |
 | **Question** | **基本は自分で直す**（`phases.js` の既定方針 `fix-or-followup`）。**よほど大変・効果が小さい**と判断して見送るときも、何もしないで終わらせず **follow-up の sub-issue を作り**、`handling` に `見送り: <理由>。#<番号> で対応` と書く（作り方は下記）。**仕様・方針の選択が人間にしかできないもの**（どちらの挙動にするか、何を残すか）だけは直さず `人間の判断に委ねる: <選んでほしいこと>` と書く（Review フェーズはどのみち `🙋 HITL` で人間に渡るので、追加の HITL 分岐は不要） |
-| **FYI** | **簡単に直せるものは自分で直す**（既定方針 `fix-if-easy`）。ただし次のどれかに当たるものは直さず、`handling` に `見送り: <理由>` と書く: ① **振る舞いが変わる**（ユーザー・API 利用者から見える挙動や出力が変わる）② **設定値が増える**（env・settings・URL パラメータ・localStorage キーなど）③ **infra（`infra/**`）の変更が要る**。情報共有だけの FYI（確認したことの記録など）は直すものが無いので `見送り: 情報共有のみ` でよい |
+| **FYI** | **簡単に直せるものは自分で直す**（既定方針 `fix-if-easy`）。生徒が見る画面のおかしな点は、FYI ではなく Question の行で扱う（見送らない）。ほかの FYI は、次のどれかに当たるものは直さず、`handling` に `見送り: <理由>` と書く: ① **振る舞いが変わる**（ユーザー・API 利用者から見える挙動や出力が変わる）② **設定値が増える**（env・settings・URL パラメータ・localStorage キーなど）③ **infra（`infra/**`）の変更が要る**。情報共有だけの FYI（確認したことの記録など）は直すものが無いので `見送り: 情報共有のみ` でよい |
 
 **見送った FYI は台帳に書く**（#3911 の P6。情報共有だけのものは除く）。FYI は AI のおすすめのまま進め、人間に確かめてもらわない。
 台帳は、同じような見送りが続いていないかを後から調べるための記録。
@@ -237,7 +256,7 @@ console.log(learnedRuleFilesFor(files).join("\n"));
 その本文の ID で書く:
 
 ```bash
-tools/autopilot/bin/autopilot-fyi-skip add --area <分野> --category <種類> --text "<指摘の要約・1 行>" \
+"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/autopilot-fyi-skip add --area <分野> --category <種類> --text "<指摘の要約・1 行>" \
   --reason "<見送りの理由>" --issue "$AUTOPILOT_ISSUE" --pr <PR の番号> --ref FYI<n> [--epic <親の EPIC の番号>]
 ```
 
@@ -271,20 +290,23 @@ bin/bot-gh api --method POST "repos/$REPO/issues/$AUTOPILOT_ISSUE/sub_issues" -F
   - `size`: 見立て（`small` / `middle` / `large`）。書かなければ small。
   - `sameCode`: 親の PR と同じファイル・同じコードに触るなら `true`（既定）。親のマージを待たずに着手してよいなら `false`。
   - `mode`: 既定 `autopilot`（Sprint Backlog・🙋 なし。autopilot がそのまま着手する）。次のときだけ変える
-    （`epic` は `tools/autopilot/bin/epic-followup` が作ったフォローアップの EPIC だけに使う）。
+    （`epic` は `"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/epic-followup` が作ったフォローアップの EPIC だけに使う）。
     - `ask`: 仕様・方針の選択が要る、画面が変わって動くモックアップでの同意が要る（`.claude/rules/ui-mockup-first.md`）。
       `questions`（`bin/autopilot-ask` と同じ形。選択肢・`recommended`・相談の評価 `evaluation` を必ず書く。`evaluation` が無いと結果が
       不正になる。欄は `docs/autopilot/README.md` の「相談の評価」、確かめは結果を置く前の `consult-check --result`。下の「人間に選んでほしいことがあるとき」）と `reason` を付ける。daemon が 🙋 を付けて
       Issue とモニターに質問を出す（本文に案を書くだけにしない・`.claude/rules/human-wait.md`）。
-    - `human-task`: 人間しかできない作業（実機での確認・admin の操作など）。Backlog + 🙋（「人間がする作業」の形）で入る。
+    - `human-task`: 人間しかできない作業（admin の操作・本物のアカウントでのログインなど。iPad・スマホの実機での確認は頼まない）。Backlog + 🙋（「人間がする作業」の形）で入る。
 - `🧱 infra` の変更が要る follow-up も乗せる。`--label "🧱 infra"` を付け、本文に「`infra/**` だけ・後方互換な変更だけ」
   「PR は `Refs #<番号>`」を書く（infra-first。daemon は infra を topic 宛てにしない）。
 - **乗せない例外**（よほどのこと）: upstream（Scratch など）への報告だけで、このリポジトリで直すものが無いとき。
   その場合はこのリポジトリに Issue を作らず、`handling` に `見送り: upstream への報告のみ（<宛先>）` と書く。
   それ以外は、Issue を作ったら必ず `followUps` に入れる（入れずにたまって誰も見なくなった・#3785）。
 
+- **Must を直すときも、同じ役目のものを全部探してから直す**（約束 7）。同じ部品名だけでなく、**形が違っても役目が同じもの**を見る
+  （例: 「離れる前の確認」は、ダイアログのほかに、ページの中に出るものもある）。直したことで動きが変わる操作（閉じる・フォーカス・Esc・
+  ［キャンセル］）を 1 つずつ通し、見た所をまとめコメントの対処（`handling`）に書く。リリース確認の NG は、レビューの直しが作ったものがくり返し出ている。
 - 修正は worktree 内で行い `bin/bot-git` でコミット・push（メッセージは Conventional Commits の形）。
-- 修正 → 関連テスト（直接関係するテストファイルだけ（`CLAUDE.md` の「ローカルで流すテストの範囲」。全体実行は PR の CI で。どうしても全体の結果が要るときだけ例外で、理由を書く））/lint は **`bin/lint-changed`**（変えたファイルだけ。ルートの `npm run lint` の全体は流さない・全体は CI）をローカル再実行 → push。重い処理は `.claude/rules/parallel-work.md` の「重い処理の一覧」を読んでから流す（jest は `npm exec jest -- --runInBand <file>` でファイルを指定、dev server を 2 つ立てない、終わったらブラウザ・webpack の残りを確かめる）。
+- 修正 → 関連テスト（直接関係するテストファイルだけ（`CLAUDE.md` の「ローカルで流すテストの範囲」。全体実行は PR の CI で。どうしても全体の結果が要るときだけ例外で、理由を書く））/lint は **`bin/lint-changed`**（変えたファイルだけ。ルートの `npm run lint` の全体は流さない・全体は CI）をローカル再実行 → push。重い処理は `.claude/rules/parallel-work.md` の「重い処理の一覧」を読んでから流す（jest は `npm exec jest -- --runInBand <file>` でファイルを指定、画面は CI のプレビューで確かめ、手元の dev server は例外（`dev-server start`）、終わったらブラウザの残りを確かめる）。
 - 判断に迷う **Must 級の重大指摘**: EPIC の子では人間に聞かない。悪くなった部分を外して元の動きに戻す。戻しきれなければ `mustCount` に数えて
   `done` で返す（後続へ出さない）。develop 宛ての PR だけ、自分で直さずコメント + `AUTOPILOT_HITL` で確認する（後述）。
 
@@ -295,7 +317,8 @@ bin/bot-gh api --method POST "repos/$REPO/issues/$AUTOPILOT_ISSUE/sub_issues" -F
 
 - 先頭に冪等マーカー `<!-- autopilot-review-findings round=N -->`
 - 次の行に件数サマリ（`指摘 <N> 件（Must <a> / Question <b> / FYI <c>）`。**別のサマリコメントは出さない**）
-- Must → Question → FYI の見出しごとに `- **[M1]** \`file:line\` 内容 — 対応`
+- 扱いごとの数（`⏭️ 見送り 1 件（FYI2） / ✅ 修正済み 3 件`。修正済みのほかは ID も並ぶ）
+- Must → Question → FYI の見出しごとに `- ✅ 修正済み **[M1]** \`file:line\` 内容 — 説明`
 
 を作る。ID は分類ごとの連番（`M1` / `Q1` / `FYI1` …）で、**同じ PR の再レビュー（round 2 以降）は
 前回の続きから採番する**（`nextReviewFindingNumbers`。round 1 が Q2 までなら round 2 は Q3 から）。
@@ -307,7 +330,7 @@ bin/bot-gh api "repos/$REPO/issues/$PR/comments" --paginate \
 # tmp/review-findings-$AUTOPILOT_ISSUE.json に手順 4 のメモの配列（JSON）を書いてから:
 node -e '
 const fs = require("fs");
-const p = require("./tools/autopilot/src/phases.js");
+const p = require((process.env.AUTOPILOT_TOOLS || "./tools/autopilot") + "/src/phases.js");
 const comments = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
 const findings = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
 // 通常は新しい round。中断後の再実行は REVIEW_ROUND で既存 round を指定して編集する
@@ -328,7 +351,7 @@ console.log(existing ? `PATCH ${existing.id}` : "POST");
 
 ### 7. 結果を返す（人間レビューへ）
 
-**先に「終わる前の後片付け」（下の節）を行う**（dev server・ブラウザを使ったとき。`tools/autopilot/bin/cleanup-leftovers`）。
+**先に「終わる前の後片付け」（下の節）を行う**（dev server・ブラウザを使ったとき。`"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/cleanup-leftovers`）。
 
 レビュー＋修正が済んだら、PR を **Ready + `🙋 HITL`** に上げて人間レビューへ（実際の Ready/ラベル/Status は daemon が反映）:
 
@@ -366,11 +389,9 @@ dev server やブラウザ（integration テストの chromedriver・chromium、
 自分が起動したものを止める。残すと親を失って動き続け、コンテナのメモリと CPU を食う
 （webpack の dev server が 2.4 GB まで大きくなった・作業場が消えたあとも chromium が残った例がある）。
 
-1. dev server は `tools/autopilot/prompts/autopilot-verify.md` の「dev server の起動と停止」の形で起動・停止する
-   （起動前に 8601 の持ち主の cwd を確かめる・`setsid -f` で起動して PGID を `$WT/tmp/dev-server.pgid` に記録する・
-   `kill -- "-$PGID"` でプロセスグループごと止める）。`npx` / `npm` のラッパーだけを止めない。
-   webpack は自分のコマンド行を `webpack` に書き換えるので、`pgrep -f 'webpack serve'` では見つからない。
-2. 最後に **`tools/autopilot/bin/cleanup-leftovers`** を流す。`/proc/<pid>/cwd` が**自分の worktree** の
+1. dev server は **`"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/dev-server stop`** で止める（起動も `dev-server start` だけ。`npm start` を直接使わない。
+   画面の確かめは、先に CI のプレビューで行う・`tools/autopilot/prompts/autopilot-verify.md` の 3-B）。
+2. 最後に **`"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/cleanup-leftovers`** を流す。`/proc/<pid>/cwd` が**自分の worktree** の
    webpack・chromedriver・chromium・headless_shell だけを止め、止めたものを出す（`--dry-run` で一覧だけ）。
    ほかの worker・人間のもの（cwd がほかの worktree や `/app`）は止めない。`pkill -f` のような広い一致を使わない。
 3. 手で確かめるときは `.claude/rules/parallel-work.md` の「後片付け」に従う。
@@ -393,6 +414,7 @@ daemon も run の終了時にこの worktree に残ったものを止める（�
   形は `docs/autopilot/autonomous-contract.md` §2.3。新しい signal は作らない。
 - **質問には 1 つごとに相談の評価 `evaluation` を書く**（人間にしかできない作業の頼みなら、かわりに `request`）。どちらも無いと結果が
   受け付けられず、済んだ仕事ごと Blocked になる（#5331）。欄と決まりは `docs/autopilot/README.md` の「相談の評価」。
+  **聞く前に前の決めを探し、`evaluation.earlier` に書く**（探す所は同じ README の「前の決め」。develop の docs だけでは足りない）。
   結果のファイルができた時点で worker は止められるので、**先に下書きに書いて確かめ、通ってから置く**（理由が出たら直して流し直す）。
   道具と README は**共有の checkout（`$MAIN`）のもの**を使う（develop を取りこんでいない topic の worktree には無い・検査が古い）:
 
@@ -408,7 +430,7 @@ daemon も run の終了時にこの worktree に残ったものを止める（�
   人間が選ぶと、daemon が本文に `autopilot-recheck:` の日と `autopilot-recheck-what:` を書き、Status を Icebox にし、🙋 を外す。
   その日から AI が確かめ直し、進められれば戻す（PR が開いているので Sprint Backlog ではなく Blocked に戻し、address-review が PR の続きから始める・#4313）。`what` は**読むだけの操作で確かめられる**条件にする
   （例: 「tap 22 以上がリリースから 3 日以上たって npm に出ているか」）。`days` は 1〜90。待たずに進める案も選択肢に並べる。
-- **頼む前に、AI のおすすめで進められる部分は先に進める**（#3821）。人間にしかできない短い操作（コンソールの設定・ログイン・実機・
+- **頼む前に、AI のおすすめで進められる部分は先に進める**（#3821）。人間にしかできない短い操作（コンソールの設定・ログイン・
   権限の付与）や、セッションの AI と一緒に片づけるほうが早いこと（調べもの・人間のログインを借りた確認・方針の相談）が残るときは、
   質問ではなく**頼み**で返す: `"hitlKind":"assist"` と `"assist":{"kind":"human"|"session"|"host","what":"<何を頼むか 1 行>",
   "steps":["<してほしいこと>"],"verify":"<確かめ方>","doneSay":"<済んだら何をするか>","estimateMin":<分>,

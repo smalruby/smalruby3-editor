@@ -43,7 +43,7 @@ const menuSubmitKind = ({ joined, submissionStatus = null, lesson = null, lesson
 /**
  * verify-session の応答から、この課題の提出状況を読む (#1795)。
  *
- * 応答はいつも `submission` を持つ（無ければ null = まだ出していない）。ページを開いたとき・
+ * 応答はいつも `submission` を持つ（無ければ null = まだ出していない）。ページを開いたとき・日をまたいで戻ったとき・
  * クラスの画面を開いたときの確かめで、メニューバーのボタンを古いままにしないために使う。
  * 別の PC で出した・先生が返却した、もこれで反映される。
  * @param {?object} result - verify-session の応答

@@ -116,7 +116,7 @@ OFF のトラックの枠とつまみ（`$text-primary-transparent`）は白の�
 - 副ボタンの文字は、上の「独自の画面で使う形」（`$color-text`）と違って青にする。作り替えの設計で人間が「この案でよい」と答えたモックの副ボタン（白地・枠・青の文字）に合わせたもので、主ボタンと同じ色の文字で「押せるもの」とひと目で分かるようにするため。
 - 主ボタンは 1 画面に 1 つ（クラス管理の R2）。カードの下の「採点」「⚙ 設定」のような軽い操作はテキストボタンにする。
 - `variant="danger"`（採点を離れる確認の［戻る］だけ）は形だけ同じにしてあり、色は画面ごとの Issue で R4 に合わせて見直す。
-- 並べ方（副が左・主が右）は `TeacherScreen` / `TeacherSubView` の `footer` が持つ（[`../../classroom/source-code.md`](../../classroom/source-code.md)）。
+- 並べ方（副が左・主が右）は `TeacherScreen` / `TeacherSubView` の `footer` が持つ（`teacher-view-layout.jsx`。決まりは `.claude/rules/scratch-gui/classroom-ui.md`）。
 
 ## 生徒の「クラス」の主ボタンと導線の行（`classroom-modal/student-main-button.jsx`・`student-text-link.jsx`）
 

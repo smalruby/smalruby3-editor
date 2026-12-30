@@ -95,6 +95,7 @@ const GenaiConcierge = ({
     rubyteeAvailable,
     role,
     sessionToken,
+    lastSubmittedAt,
     scratchBlocks,
     dispatch,
 }) => {
@@ -105,7 +106,7 @@ const GenaiConcierge = ({
     );
     // The teacher may have turned the generative AI off since the page was last open.
     // The code tab's panel reads it for both (both tabs are mounted at once, #1398).
-    useStudentClassSettingsRefresh({ role: rubyTab ? null : role, sessionToken, dispatch });
+    useStudentClassSettingsRefresh({ role: rubyTab ? null : role, sessionToken, lastSubmittedAt, dispatch });
     const [area, setArea] = useState({ left: 12, width: 0, height: 0 });
     const [nudge, setNudge] = useState(false);
     const [open, setOpen] = useState(false);
@@ -517,6 +518,7 @@ GenaiConcierge.propTypes = {
     rubyteeAvailable: PropTypes.bool,
     role: PropTypes.string,
     sessionToken: PropTypes.string,
+    lastSubmittedAt: PropTypes.string,
     scratchBlocks: PropTypes.shape({
         Blocks: PropTypes.object,
         getMainWorkspace: PropTypes.func,
@@ -541,6 +543,7 @@ const mapStateToProps = (state, ownProps) => {
         rubyVersion: state.scratchGui.settings.rubyVersion,
         role: classroom.role,
         sessionToken: classroom.sessionToken,
+        lastSubmittedAt: classroom.lastSubmittedAt,
         scratchBlocks: state.scratchGui.blockDisplay && state.scratchGui.blockDisplay.scratchBlocks,
         assignmentName: classroom.assignmentName,
         classGenai: classroom.studentGenai,

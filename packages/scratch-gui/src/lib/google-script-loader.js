@@ -32,7 +32,11 @@ const loadScript = (src, id) =>
         };
 
         script.onerror = () => {
-            reject(new Error(`Failed to load script: ${src}`));
+            // Take the tag away, so the next try loads it again instead of taking it as loaded.
+            script.remove();
+            const error = new Error(`Failed to load script: ${src}`);
+            error.isScriptLoadError = true;
+            reject(error);
         };
 
         document.head.appendChild(script);

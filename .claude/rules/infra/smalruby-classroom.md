@@ -18,7 +18,6 @@ CDK project for the Classroom service (API Gateway + Lambda + DynamoDB + S3).
 |-------------|-------------|
 | `docs/classroom/architecture.md` | **API ルート、データモデル、認証フロー、CORS、レート制限** |
 | `docs/classroom/cost-estimate.md` | AWS/GCP 費用見積もり |
-| `docs/classroom/source-code.md` | Lambda ハンドラーの関数一覧、CDK コマンド |
 | `docs/classroom/testing.md` | 結合テストの実行方法 |
 
 ## Architecture

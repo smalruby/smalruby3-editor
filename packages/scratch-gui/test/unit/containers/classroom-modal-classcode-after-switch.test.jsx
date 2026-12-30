@@ -160,9 +160,13 @@ describe('ClassroomModal: ?classcode= after moving to another assignment (#3603)
     test('ほかのクラスの課題の参加コードなら、いままでどおり席を空けて番号選びへ', async () => {
         mockClasscode = 'cccccc';
         mockLookupClassroom.mockResolvedValue(lookup('c-c', 'g2'));
+        const write = jest.spyOn(Storage.prototype, 'setItem');
         const store = renderModal(MOVED_SESSION);
         await flush();
 
+        // 共用のパソコンで、ほかのタブに前の生徒のふりかえりを残さない（EPIC #5514）
+        expect(write.mock.calls.map(([key]) => key)).toContain('smalruby:classroom:left');
+        write.mockRestore();
         expect(mockLeaveClassroom).toHaveBeenCalledWith('tok-b', 'c-b');
         expect(store.getActions().map((a) => a.type)).toContain('scratch-gui/classroom/CLEAR_SESSION');
         expect(mockProps.phase).toBe('student-seat');
@@ -336,7 +340,7 @@ describe('ClassroomModal: ?classcode= after moving to another assignment (#3603)
                 expect.objectContaining({ classroomId: 'c-a', groupId: 'g1', seatNumber: 4, sessionToken: 'tok-a' }),
             );
             expect(mockProps.phase).toBe('student-joined');
-            expect(mockVerifySession).not.toHaveBeenCalled();
+            expect(mockVerifySession).not.toHaveBeenCalledWith('tok-b');
         });
 
         // 参加コードの URL で移ったときは、参加コードで参加したときと同じく前回の課題のコメントを出す。

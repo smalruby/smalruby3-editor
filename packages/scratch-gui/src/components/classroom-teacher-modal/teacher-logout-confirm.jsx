@@ -14,9 +14,13 @@ import modalStyles from '../classroom-modal/classroom-modal.css';
 import useEscapeLayer from '../classroom-modal/use-escape-layer.js';
 import styles from './classroom-teacher-modal.css';
 
+// 採点の画面の確認の［離れる］に続けて開くと、開いたボタンはもう無い。
+// そのときは、ログアウトのある名前のボタンへ戻す（#5582）。
+const findAvatarButton = () => document.querySelector('[data-testid="classroom-avatar-button"]');
+
 const TeacherLogoutConfirm = ({ onCancel, onConfirm }) => {
-    // Esc は［キャンセル］と同じ（#3484）。
-    useEscapeLayer(true, onCancel);
+    // Esc は［キャンセル］と同じ（#3484）。どちらも、開いたボタンへフォーカスを戻す（#5482）。
+    const handleCancel = useEscapeLayer(true, onCancel, { fallback: findAvatarButton });
     return (
         <div
             className={classNames(modalStyles.confirmNote, styles.logoutConfirm)}
@@ -34,7 +38,7 @@ const TeacherLogoutConfirm = ({ onCancel, onConfirm }) => {
                 />
             </p>
             <div className={modalStyles.buttonRow}>
-                <ClassroomButton autoFocus dataTestId="classroom-teacher-logout-cancel" onClick={onCancel}>
+                <ClassroomButton autoFocus dataTestId="classroom-teacher-logout-cancel" onClick={handleCancel}>
                     <FormattedMessage
                         defaultMessage="Stay"
                         description="Class management: closes the logout question and keeps the comments (#1990)"

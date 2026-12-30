@@ -75,6 +75,7 @@ const classrooms = [
 const members = Array.from({ length: 24 }, (_, i) => ({
     memberId: `seat-${String(i + 1).padStart(2, '0')}`,
     displayName: `なまえ${i + 1}`,
+    joinedAt: iso(now), // 映す画面の「参加」と席の色は、今日入った生徒だけ
     lastActiveAt: i % 3 === 0 ? iso(now - 60 * 1000) : iso(now - 2 * 60 * 60 * 1000),
 }));
 const submissions = members
@@ -104,6 +105,8 @@ const browser = await chromium.launch({ headless: process.env.HEADLESS !== 'fals
 const ctx = await browser.newContext({ viewport: VIEWPORT, locale: 'ja-JP' });
 const page = await ctx.newPage();
 page.on('pageerror', (e) => console.log('[pageerror]', e.message));
+// ここに用意の無い口は空で答える（stg を向いた dev server では、にせのトークンが 401 になってログアウトするため）。
+await page.route((url) => /classroom/.test(url.host), (r) => r.fulfill({ json: {} }));
 await page.route('**/notifications', (r) => r.fulfill({ json: { notifications: [], unreadCount: 0 } }));
 await page.route('**/kick-requests/pending', (r) => r.fulfill({ json: { requests: [] } }));
 await page.route(/\/kick-requests/, (r) => r.fulfill({ json: { requests: [] } }));

@@ -181,43 +181,6 @@ test('組みこみ: credential-expiry は、期限が近くなければ GitHub �
     assert.deepEqual(c.kinds(), ['lookup', 'lookup', 'create', 'addIssue', 'intents']);
 });
 
-test('組みこみ: judgment-check は、台帳がたまったら確かめの Issue と質問を 1 度だけ出し、聞いた印を残す（#4281）', async () => {
-    const c = builtinSetup();
-    const Jio = require('../src/judgment-ledger-io');
-    const add = (refs) => { for (const ref of refs) Jio.addJudgment(c.root, { kind: 'unsure', area: 'scratch-gui', category: 'wording', title: `札 ${ref}`, pr: 5, ref }, 1); };
-    c.deps.recordQuestions = async (n, r) => { c.io.push(['questions', n, r.questions.length, r.signal]); };
-    await c.run('judgment-check');
-    assert.deepEqual(c.io, []); // たまっていなければ何も聞かない
-    add(['Q1', 'Q2', 'Q3']);
-    await c.run('judgment-check');
-    assert.deepEqual(c.io, [
-        ['create', 100, c.issues[0].title, ['🙋 HITL'], ['alice']],
-        ['addIssue', 100],
-        ['intents', 'ITEM', ['Status=Sprint Backlog', 'Kind=Issue']],
-        ['questions', 100, 1, 'hitl'],
-    ]);
-    assert.equal(Jio.readJudgments(c.root).filter((e) => e.type === 'asked').length, 1);
-    // 開いているあいだは、新しくたまっても重ねて聞かない（🙋 が外れていても）。閉じたら聞く
-    c.io.length = 0;
-    add(['Q4', 'Q5', 'Q6']);
-    c.issues[0].labels = [];
-    assert.match((await c.run('judgment-check')).summary, /#100 の答え待ち/);
-    assert.deepEqual(c.io, []);
-    c.issues[0].state = 'closed';
-    await c.run('judgment-check');
-    assert.deepEqual(c.kinds(), ['create', 'addIssue', 'intents', 'questions']);
-});
-
-test('組みこみ: judgment-check は、開いた確かめを探せなければ聞かずに失敗にする（二重に聞かない）', async () => {
-    const c = builtinSetup();
-    const Jio = require('../src/judgment-ledger-io');
-    for (const ref of ['Q1', 'Q2', 'Q3']) Jio.addJudgment(c.root, { kind: 'unsure', area: 'a', category: 'wording', title: ref, pr: 5, ref }, 1);
-    c.deps.io.listOpenIssuesByLabel = async () => { throw new Error('rate limited'); };
-    c.deps.io.searchIssuesByTitle = async () => { throw new Error('rate limited'); };
-    assert.equal((await c.run('judgment-check')).signal, 'error');
-    assert.deepEqual(c.io, []);
-});
-
 test('組みこみ: seo-monthly は、その月の人間待ちの Issue を 1 度だけ作る（閉じても・🙋 を外しても作り直さない）', async () => {
     const c = builtinSetup();
     const S = require('../src/seo-monthly');

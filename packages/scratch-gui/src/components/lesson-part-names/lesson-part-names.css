@@ -3,8 +3,9 @@
 
 /*
     画面全体に重ねるが、pointer-events を通す（出したままでもドラッグ・クリックを邪魔しない。小さな部分の札だけは押せる）。
-    ヒントの吹き出し（$z-index-tooltip）と課題バー（$z-index-menu-bar）より下に描く（吹き出しを読みながら操作するため）。
-    札の置き場所は、吹き出しと練習相手のパネルをよけて決める（lib/lessons/part-names.js）
+    ヒントの吹き出し（$z-index-tooltip）とメニューバー（$z-index-menu-bar）より下に描く（吹き出しを読みながら操作するため）。
+    課題バーの帯には層が無く、札のほうが上に出るので、課題の文は札の置き場所でよける。
+    札の置き場所は、吹き出しと練習相手のパネルもよけて決める（lib/lessons/part-names.js）
 */
 .overlay {
     position: fixed;

@@ -190,6 +190,23 @@ describe('ClassroomsView (issue #1084 + 俯瞰 #1106)', () => {
         await waitFor(() => screen.getByTestId('classroom-admin-notify-done'));
     });
 
+    // 1 人にだけ届くと読むと、ほかの先生に見せられない本文を書いてしまう。
+    test('お知らせの宛先は、作成した先生だけでなく共同の先生も含むと示す (#5177)', async () => {
+        render(<ClassroomsView />);
+        fireEvent.click(screen.getByTestId('classroom-admin-tab-live'));
+        await waitFor(() => screen.getByTestId('classroom-admin-item-c1'));
+        fireEvent.click(screen.getByTestId('classroom-admin-item-c1'));
+        await waitFor(() => screen.getByTestId('classroom-admin-notify'));
+
+        const notifyText = screen.getByTestId('classroom-admin-notify').textContent;
+        expect(notifyText).toContain('作成した先生と共同の先生の全員');
+        expect(notifyText).toContain('クラスを管理する先生も含みます');
+
+        fireEvent.click(screen.getByTestId('classroom-admin-recommend'));
+        expect(screen.getByTestId('classroom-admin-recommend-confirm').textContent)
+            .toContain('作成した先生と共同の先生の全員にお知らせが届き');
+    });
+
     // 用語統一 (#1131): この面の操作対象は Classrooms テーブル = 「課題（1授業）」で、
     // クラス（学級）= ClassroomGroups は一切変更しない。文言が「クラス」を名乗ると
     // 運用者が「先生の画面に戻った」と誤読するため、テストで固定する。

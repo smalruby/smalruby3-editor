@@ -2,14 +2,14 @@
 
 だれがどこで止まっているかを見る画面。レッスンを紐付けた課題だけに出る。
 
-- **前の画面**: 課題の詳細の［メンバー］と［進み具合］のタブ、いまの課題の状況のパネル
+- **前の画面**: 課題の詳細の［メンバー］と［進み具合］のタブ、課題の状況のパネル
 - **部品**: `lesson-seat-tile.jsx`・`teacher-lesson-progress.jsx`・`lesson-member-detail.jsx`（`packages/scratch-gui/src/components/classroom-modal/`）。▶ と ! の決まりは `lib/classroom-lesson-progress.js`
 - **画像の撮り直し**: `DOCS_SHOTS=1 node tools/playwright-verify/verify-classroom-lesson-teacher.mjs` と `verify-classroom-lesson-progress.mjs`・`verify-classroom-lesson-readiness.mjs`
 - **点と CSV**: [レッスンの点と CSV](lesson-scoring.md)
 
 ## 座席の色（［メンバー］のタブ）
 
-レッスンの課題では、[座席グリッド](../ui-ux.md#4-先生-課題詳細のメンバータブ-teacher-detail)のタイルの色を進み具合で決める。
+レッスンの課題では、[座席グリッド](teacher-members.md)のタイルの色を進み具合で決める。
 
 | タイルの色 | 状態 |
 |---|---|
@@ -17,7 +17,7 @@
 | 淡い青（`#DCE8FB`・参加済みと同じ） | とちゅう |
 | 緑（`#0A7D5C`）+ 席番号の横に ★ | 課題クリア |
 
-色の意味はふつうの課題と同じ段階（[座席の色](../ui-ux.md#座席の色)）。淡い地のタイルでは、できた数のバーを濃い青で描く。
+色の意味はふつうの課題と同じ段階（[座席の色](common.md#座席の色)）。淡い地のタイルでは、できた数のバーを濃い青で描く。
 
 - タイルに「**できた数 / 条件の数**」と細いバー、**★ の残り**（「★ あと 1」）を出す。できた数は条件の数で止める
   （「5/4」にしない。必須が残っていれば「4/4 ★1」になり、緑にはならない）。
@@ -142,7 +142,7 @@
 | `classroom-lesson-progress-unknown-course` | p | このスモウルビーに無いコースのとき表の代わりに出す文 |
 | `classroom-lesson-progress-csv` | button (menuitem) | ⋮の「進み具合を CSV でダウンロード」（「進み具合」タブのときだけ） |
 
-## いまの課題の状況のパネル
+## 課題の状況のパネル
 
 （[フローティングパネル](teacher-status-panel.md)）
 
@@ -163,7 +163,7 @@
   （タイマーは増やさない）。課題の一覧が届いてレッスンの課題だと分かったときは、その場で 1 回取り直す。
   進み具合の取得だけが失敗したときは、前の進み具合を残す。
 
-![いまの課題の状況（レッスンの課題・40 席・課題クリア・止まっている・チャレンジの横棒）](../screenshots/0249-teacher-status-panel-lesson.png)
+![課題の状況（レッスンの課題・40 席・課題クリア・止まっている・チャレンジの横棒）](../screenshots/0249-teacher-status-panel-lesson.png)
 
 | data-testid | 要素 | 説明 |
 |---|---|---|
@@ -202,7 +202,7 @@
 
 ## ［授業］の行
 
-[1.6 クラスの画面](../ui-ux.md#16-先生-クラスの画面ストリーム授業のタブteacher-dashboard)の課題の行:
+[1.6 クラスの画面](teacher-class-stream.md)の課題の行:
 
 - 開いた中に「**課題クリア N**」を出す（「提出済み N ・ 参加済み N」と並べる）。行を開いたときに、ほかの数と一緒に
   進み具合を 1 回取る。数えられないとき（取得に失敗した・このスモウルビーに無いコース）は「課題クリア -」。

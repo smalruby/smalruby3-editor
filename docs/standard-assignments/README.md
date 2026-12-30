@@ -15,6 +15,7 @@
 | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | `kyou-kara-programmer` | 小学 4〜6 年のプログラミングの時間。1 つめの時間 `first-step`「はじめの一歩」は、スモウルビーの地図（`student/map.pdf`）と最初の 5 分の台本（`teacher/script.pdf`）                                                                                                                                                                                                                                                                                                           | 「きょうからプログラマー」（`docs/lessons/design.md` の「はじめの一歩」）                                                   |
 | `chat`                 | 中学校 技術・家庭科〈技術分野〉D(2)「双方向性のあるコンテンツ」8 時間                                                                                                                                                                                                                                                                                                                                                                                                         | 「チャットをつくろう」（対応は `docs/lessons/design.md` の「ワークシートとのリンク」）                                      |
+| `chat-2027` | 同じ D(2)「双方向性のあるコンテンツ」の **2027年度版**・10 時間（だれかのためのチャット）。メッセージアプリで困っている人を見つけ、その人のためのチャットを作り、役の人に使ってもらって直す。ワークシートは 14 ページ（0〜12 ページと「困りごとカード」）。2027-04-01 から `chat` の代わりに前に出る（下の「年度版」） | 「きょうからプログラマー」（第 2 時）と「チャットをつくろう」（第 3〜5 時）。時間ごとの対応は `assignments/src/d2-bidirectional-content-10h-2027/WORKFLOW.md` |
 | `sensor-control`       | 中学校 技術・家庭科〈技術分野〉D(3)「計測・制御のプログラミングによる問題解決」10 時間・6 つの時間（問題解決の第 6〜10 時・ワークシート 8〜12 ページは 1 つの時間 `problem-solving`・5 時間）                                                                                                                                                                                                                                                                                 | 「自動でセンサーとモーターでうごかそう」（対応は `docs/lessons/design.md` の「中 3 のコース」の「ワークシートとのリンク」） |
 | `koshien`              | 高校生向けの 2 時間の特別授業「スモウルビー甲子園にちょうせん」（1 時間 = 1 つの時間: `search-goal`・`strategy`）。ワークシートは穴埋めではなく、授業の PC の小さな画面と一緒に手もとで見る道具（チートシート・座標の方眼・作戦シート・練習マップ集の 4 ページ）。提出は 2 時間目の作戦シートと「AIを保存」の `.rb`。教科の単元ではないので、教科は「特別授業（プログラミング）」、学習指導要領は内容が最も近い 情報I (3) を挙げる。評価規準はまだ無い（単元の `files` は空） | 「スモウルビー甲子園にちょうせん」（1 時間目 = レッスン 1〜6、2 時間目 = レッスン 7〜11 と練習ゲームでの対戦）              |
 
@@ -45,6 +46,8 @@
 
 例: `/assignments/chat/message/student/worksheet.pdf`（最新）と `/assignments/chat/v1.0.0/message/student/worksheet.pdf`（版を固定）。
 
+- **年度を付けた別名**: 名前に年度の無い単元（`chat`・`sensor-control`・`kyou-kara-programmer`・`koshien`）は、`/assignments/chat-2026/` のように
+  年度を付けた名前でも同じ中身を開ける（`teacher/`・`v<版>/…pdf` も同じ）。下の「年度を付けた別名の URL」。
 - **単元の名前**は題材の名前にする（`chat`・`sensor-control`・`kyou-kara-programmer`）。学校の種類・学年・教科・学習指導要領・並び順は URL に入れず、目録に書く（あとから変わっても URL が変わらないように）。
 - **時間の名前**は単元の中の名前（`intro`・`message` など）。番号は URL に入れない（時間を足したり並べかえたりしても URL が変わらないように）。
 - **版**は単元で 1 つ（`x.y.z`。最初は `1.0.0`）。1 時間だけ直しても単元の版を上げる。
@@ -92,13 +95,14 @@
 | `/assignments/<学校の種類>/`   | 説明と学習指導要領（告示の年と教科）、「学習指導要領とのつながり」の枠（smalruby.jp の対応のページへのリンク）、単元のカード（学年・教科・時間数・説明・学習指導要領の項目の記号と名前。下に［単元のページ］［生徒に配るURL］）、準備中の単元の 1 行（リンクなし）、「レッスンですぐ試す」（その学校の学年のコースのカード。合うコースが無いときは「スモウルビーを開く」のエディタのボタン）、ほかの教材との比べの表                                                                                                                                                                                                                                                                                           |
 | `/assignments/<単元>/teacher/` | 単元の名前・学年・教科・学習指導要領・時間数・版、主ボタン「＋ クラス管理でこの単元を課題にする」（エディタを開く。すぐ下に見える添え書き「エディタを開き、設定の「クラス管理」から課題を作ります。」。タッチでも読めるよう `title` にしない）、下線のタブ［時間ごとの資料］（ワークシートの PDF と、その横に「スライド（.pptx）」。先生用の列は「記入例のスライド（.pptx）」で、答えの入ったものを生徒に配らないよう名前で分ける。表の下に Google スライドで使う手順）［評価規準］［生徒に配る］（生徒の入口の URL と QR コード）［学習指導要領］（どの項目をどの時間で学べるか・補ってほしいこと・次の学習指導要領との見くらべ）、「この資料の使い方」、同じ学校の種類のほかの単元、「スモウルビーについて」 |
 
-画面: [入口](screenshots/0301-teacher-entrance.png)・[中学校](screenshots/0302-teacher-school-jhs.png)・[単元のページ](screenshots/0303-teacher-unit-chat.png)・[生徒に配る](screenshots/0304-teacher-unit-chat-share.png)・[スマホの幅](screenshots/0305-teacher-unit-sensor-control-phone.png)・[小学校のレッスン](screenshots/0306-teacher-school-es-lessons.png)・[高校](screenshots/0307-teacher-school-hs-editor.png)・[入口（スマホの幅）](screenshots/0308-teacher-entrance-phone.png)・[単元のカード（スマホの幅）](screenshots/0309-teacher-school-es-unit-card-phone.png)・[教科書の表（スマホの幅）](screenshots/0310-teacher-unit-chat-phone.png)・[学習指導要領](screenshots/0311-teacher-unit-chat-course-of-study.png)・[学習指導要領（スマホの幅）](screenshots/0312-teacher-unit-sensor-control-course-of-study-phone.png)。
+画面: [入口](screenshots/0301-teacher-entrance.png)・[中学校](screenshots/0302-teacher-school-jhs.png)・[単元のページ](screenshots/0303-teacher-unit-chat.png)・[生徒に配る](screenshots/0304-teacher-unit-chat-share.png)・[スマホの幅](screenshots/0305-teacher-unit-sensor-control-phone.png)・[小学校のレッスン](screenshots/0306-teacher-school-es-lessons.png)・[高校](screenshots/0307-teacher-school-hs-editor.png)・[入口（スマホの幅）](screenshots/0308-teacher-entrance-phone.png)・[単元のカード（スマホの幅）](screenshots/0309-teacher-school-es-unit-card-phone.png)・[教科書の表（スマホの幅）](screenshots/0310-teacher-unit-chat-phone.png)・[学習指導要領](screenshots/0311-teacher-unit-chat-course-of-study.png)・[学習指導要領（スマホの幅）](screenshots/0312-teacher-unit-sensor-control-course-of-study-phone.png)・[中学校（4 月 1 日から）](screenshots/0313-teacher-school-jhs-april.png)・[2026年度版の単元のページ（4 月 1 日から）](screenshots/0314-teacher-unit-chat-april.png)・[2027年度版の単元のページ](screenshots/0315-teacher-unit-chat-2027.png)。
 
 - **作り方**: ページは手で書かず、`assignments/src/pages/build.mjs` が目録から作る（`node assignments/src/pages/build.mjs`）。
   共有の CSS（`STYLE`）は使い方（`guide/`）と学校で導入する（`school/`）のページも読むので、`STYLE` を変えたら `node guide/src/build.mjs` と `node school/src/build.mjs` でそれらも作り直す（作り直さないと CI の `guide-pages.test.js`・`school-pages.test.js` が落ちる）。
   見出しと並び（学校の種類・学年・学習指導要領・単元・準備中）は `index.json`・`unit.json`・`assignment.json` から作るので、目録を足せば一覧も増える。
   単元の公開スクリプト（`publish_unit.py`）は、最後にこれを流す。テストは `--check` で、ページが目録とずれていないかを確かめる。
 - **単元のページの並び**（`/assignments/<単元>/teacher/`）: 題名と使い方の 1 行とボタン → 説明 → 単元の案内（`notes`） → タブ → 次の 3 つの枠 → footer。
+  年度版のある単元では、題名の上に新しい年度版への案内、説明と単元の案内のあいだに前の年度版への案内が入る（下の「ページでの出し方」）。
   先生が「何を、どの順番でするか」を迷わないように、次のラベルと罫線を置く（並びと中身は変えずに足したもの。教科書会社にこのページを案内しているので、並びを大きく変えない）。
     - 題名の下の 1 行「授業での使い方」: ① 先生が試す → ② 印刷する → ③［生徒に配る］のURLを見せる。資料の名前は単元の資料から作る（記入例の無い小学校は「最初の5分の台本を読んで」、地図は「映すか、印刷する」）。
       ②と③のリンクはタブを開き、タブの行まで動かす（隠れていたタブへは、ブラウザがスクロールしないため）。
@@ -137,9 +141,10 @@
   1 つは `id`・`unit`（単元の名前）・`title`・`text`（単元のページの案内の枠）・`short`（学校の種類のページの単元のカードの 1 行）と、`link`（`href`・`text`）か `textbooks`（教科書会社ごとの表。1 行は `publisher`・`book`・`chapter`・`pages`。リンクは持たない）のどちらか。
   リンクは新しいタブで開く外部リンク（`target="_blank" rel="noopener"`・外部リンクのアイコン）。生徒向けの単元の入口には出さない（生徒用の資料のほかへリンクしない決まり）。
     - いまある案内: `robot-rental` — 計測・制御（`sensor-control`）の「ロボットが学校に無いとき」。アーテックロボの学校向けのレンタル
-      （アーテック社の [学校教育機関向けプログラミング事業](https://www.artec-kk.co.jp/special/school_programming/02juniorhigh.php)）へ案内する。
-      費用の目安は、アーテック社の[カタログ](https://www.artec-kk.co.jp/new/pdf/056008.pdf#page=168)（167 ページ「基本実践パッケージ」・093628）の価格をそのまま載せる。
-      1 人あたりの価格なので、1 台の価格と読まれないように「生徒1人あたり」・コース・期間・いつの価格かを一緒に書く。カタログが新しくなったら `text` を直す。
+      （アーテック社の [レンタルの案内（PDF）](https://www.artec-kk.co.jp/special/school_programming/pdf/artecrobo1.pdf)。リンク先はアーテック社の指定）へ案内する。
+      費用の目安は、案内の PDF の「基本実践パッケージ」の価格をそのまま載せる（もとは [カタログ](https://www.artec-kk.co.jp/new/pdf/056008.pdf#page=168) の 167 ページ・093628）。
+      案内の PDF はアーテック社のソフトを紹介しているので、先生が迷わないように、この単元ではスモウルビーを使うことを書く。アーテック社の写真・ロゴは使わない。
+      1 人あたりの価格なので、1 台の価格と読まれないように「生徒1人あたり」・コース・期間・いつの価格かを一緒に書く。案内の PDF かカタログが新しくなったら `text` を直す。
       価格を出すのは単元のページだけ（学校の種類のページの 1 行には出さない）。
       置き場は `/assignments/sensor-control/teacher/` の説明の下の枠と、`/assignments/jhs/` の計測・制御のカードの 1 行。
     - いまある案内: `chat-textbooks` — チャット（`chat`）の「教科書とあわせて使う」。この単元と同じ内容を扱う教科書の、教科書名・章・ページ番号だけを、教科書会社ごとに 1 行の表で紹介する。
@@ -161,12 +166,16 @@
     - 外部の教材を紹介する案内では、その教材を出している会社の名前（教科書の出版社を含む）を書いてよい。ワークシートなどの原本には出版社の名前を書かない（`assignments/src/check-public.mjs` が `notes` のある `site.json` だけを外して検査する・`.claude/rules/education-content.md`）。
     - 押された数は、GA4 の拡張計測の離脱クリック（`click`・`link_url`）で数える。拡張計測の離脱クリックが有効であることが前提（`docs/analytics/README.md` の「いまの設定」）。標準課題のページはイベントを送らない（`docs/analytics/README.md`）。
 
+- **授業の進め方**（`site.json` の `plans`。1 つは `unit`・`flows`（時間の名前 → 1 行の流れ）・`tips`（`title`・`text`））: 先生用の単元のページの［時間ごとの資料］に出す。
+  `flows` は時間の題の下（2 時間以上の課題の `schedule` と同じ所）、`tips` は表の下の「授業の進め方で困ったとき」。書いてある単元だけに出す（いまは `chat-2027` だけ。
+  困っている人が見つからない・時間が足りない・前の時間の続き・作品が 2 つある時間・制作で手が止まった・作品の名前）。版の中身ではないので、`unit.json` には入れない（単元の案内 `notes` と同じ理由）。
+  生徒向けの単元の入口には出さない。ページごとのくわしい進め方は、先生用のワークシートの「教員用メモ」にある。
 - **単元のレッスン**（`site.json` の `lessons`。1 つは `unit`（単元の名前）・`course`（コース id））: 単元のページから、その単元のレッスンを開くリンクを出す。
   検索から来た人が、ワークシートを見るだけで終わらず、そのままレッスンでスモウルビーを触れるようにするため。
   行き先は変わらない URL の `?lesson=<コース id>`（[`docs/lessons/README.md`](../lessons/README.md) の「レッスンを URL で開く」。レッスン表を開き、コースの最初のチャレンジを目立たせる）。
   コース id は公開した id（`packages/scratch-gui/src/lib/lessons/lesson-ids.js` の `PUBLISHED_LESSON_IDS`）だけを使う。対応を HTML に直書きせず、ページは `site.json` から作る。
   `lessons` に無い単元（レッスンの無い単元）にはリンクを出さない。
-    - いまの対応: `kyou-kara-programmer` → `kyou-kara-programmer`、`chat` → `chat-wo-tsukurou`、`sensor-control` → `jidou-sensor-motor`、`koshien` → `koshien-ni-chousen`。
+    - いまの対応: `kyou-kara-programmer` → `kyou-kara-programmer`、`chat`・`chat-2027` → `chat-wo-tsukurou`、`sensor-control` → `jidou-sensor-motor`、`koshien` → `koshien-ni-chousen`。
     - 置き場: 先生用の単元のページ（`<単元>/teacher/`）の題名のすぐ下、主ボタンの左（副ボタン「レッスンを開く」。主ボタンは「クラス管理でこの単元を課題にする」のまま 1 つ。2 つのボタンの並びは添え書きの幅だけ広く、いまの 4 単元では PC の幅でも題名の右に入らないので下に折り返す）、
       学校の種類のページの単元のカードの下（テキストボタン「レッスンを開く」。同じページのコースのカードと同じ言葉にそろえる。ボタンのすぐ下に `lessonNote` を見える文で添える。ホバーの `title` はタッチでは見えないので使わない）、生徒向けの単元の入口（下の「生徒向けの単元の入口」）。
     - `?lesson=` はスマホの幅（744px 未満）ではレッスンを開かない（レッスンモードは PC・iPad の画面にだけある）。そのため、リンクのそばに
@@ -190,7 +199,7 @@
     - 書き方の決まり: 名前は文字だけ（ロゴ・画面の写しを使わない）。●は「その教材が扱っている（出典がある）」印で、空の欄は「調べた範囲では見つからなかった」もの（扱わないとは書かない。表の下にそう書く）。各教材の公式サイトの言い方に合わせ、良し悪しは書かない。教科書の出版社の名前は書かない（`.claude/rules/education-content.md`）。表の下に調べた時点（`checkedAt`）と公式サイトへのリンクを置く。
     - 学校の種類のページには、`targets` にその学校の種類がある行だけを出す。
     - 中身はリリース確認で人間がもう一度確かめる。
-- **見た目**: 先生の画面は、クラス管理のデザインシステムで作る（`docs/classroom/ui-ux.md` と `docs/design-system/components/buttons.md` の「クラス管理のボタン」）。新しい形は作らない。
+- **見た目**: 先生の画面は、クラス管理のデザインシステムで作る（`docs/classroom/screens/README.md` と `docs/design-system/components/buttons.md` の「クラス管理のボタン」）。新しい形は作らない。
     - ヘッダーは紫（#855CD6）・高さ 50px。左に「← スモウルビーに戻る」・縦の区切り線・パンくず（今のページを太字）。
     - 文字は本文 14px・ラベル 12px・見出し 17 / 22px。ボタンは高さ 36px・角丸 4px・太字 14px。主ボタン（青 #3373CC・枠 #2F6ABC）は 1 画面に 1 つ。副ボタンは白・枠・青の文字。新しいタブで開くリンクには外部リンクのアイコン（`external-link-icon` と同じ形。「↗」は使わない）。
     - カードはクラスのカードの形（枠 1px・角丸 0.5rem・上に高さ 4rem の色の帯・下に文字のボタン）。学校の種類の色は 小学校 = pen #0A8562、中学校 = motion #3373CC、高校 = looks #774DCB。単元のカードは学校の種類の色の帯。
@@ -212,18 +221,105 @@
 
 ### index.json
 
-| 項目            | 内容                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `schemaVersion` | `2`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| `license`       | `CC0-1.0`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `units`         | 単元の並び（学校の種類 `es` → `jhs` → `hs`、その中は `order` の順）。各単元は `name`・`version`・`title`・`schoolType`・`grade`・`subject`・`curriculum`・`order`・`hours`・`files` と、時間の並び `times`（`id`・`name`・`number`・`title`・`hours`・`files`・`contentVersion`）。`contentVersion` は、その時間の中身（版を除いた `assignment.json` と資料）が最後に変わった単元の版で、公開スクリプトが前の版と比べて書く（クラス管理は、これが課題に残した版より新しいときだけ「新しい版」を知らせる）。値は `unit.json`・`assignment.json` と同じ |
-| `upcoming`      | まだ資料の無い「準備中」の単元（`title`・`schoolType`・`grade`・`subject`・`curriculum`・`order`）。URL は作らない（`name` を持たない）。学校の種類のページが 1 行で出す。高校の情報I の単元は、資料ができるまでここに書く（2 単元の原本は `assignments/src/hs-info1/` にあり、コースのレッスンができたら公開する）                                                                                                                                                                                                                                   |
-| `moved`         | 名前を変えたときの案内（`kind` = `unit` / `time`、`from` = 古い単元の名前・時間の id、`to` = 新しい名前・id）。古い名前は、ほかのものに使わない                                                                                                                                                                                                                                                                                                                                                                                                       |
+| 項目            | 内容                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `schemaVersion` | `2`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `license`       | `CC0-1.0`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `units`         | 単元の並び（学校の種類 `es` → `jhs` → `hs`、その中は `order` の順）。各単元は `name`・`version`・`title`・`schoolType`・`grade`・`subject`・`curriculum`・`order`・`hours`・`files` と、時間の並び `times`（`id`・`name`・`number`・`title`・`hours`・`files`・`contentVersion`）。`contentVersion` は、その時間の中身（版を除いた `assignment.json` と資料）が最後に変わった単元の版で、公開スクリプトが前の版と比べて書く（クラス管理は、これが課題に残した版より新しいときだけ「新しい版」を知らせる）。値は `unit.json`・`assignment.json` と同じ。年度の `schoolYear` と `replaces` は目録にだけ書く（下の「年度版」） |
+| `upcoming`      | まだ資料の無い「準備中」の単元（`title`・`schoolType`・`grade`・`subject`・`curriculum`・`order`）。URL は作らない（`name` を持たない）。学校の種類のページが 1 行で出す。高校の情報I の単元は、資料ができるまでここに書く（2 単元の原本は `assignments/src/hs-info1/` にあり、コースのレッスンができたら公開する）                                                                                                                                                                                                                                                                                                         |
+| `moved`         | 名前を変えたときの案内（`kind` = `unit` / `time`、`from` = 古い単元の名前・時間の id、`to` = 新しい名前・id）。古い名前は、ほかのものに使わない                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 
 URL の引き方: 時間の id から、`units[].times[]` を探して単元の `name`・`version` と時間の `name` を得る。資料の URL は
 `/assignments/<単元>/<時間>/<file>`（最新）か `/assignments/<単元>/v<版>/<時間>/<file>`（版を固定）。`file` は
 `student/worksheet.pdf` のように聞き手のフォルダから書いてある。単元の資料は `/assignments/<単元>/<file>`。
 id が見つからないときは `moved` をたどる。
+
+### 年度版（`schoolYear`・`replaces`）
+
+**今後の標準課題には、必ず年度を付ける。** 学習指導要領が変わったときも、授業で使って良くなったときも、いまの単元を書きかえずに
+新しい年度版を足す。前の年度版の URL・資料・id は変えない。年度の無い単元は、公開スクリプトと CI のテストが止める。
+
+目録（`index.json`）の単元に書く項目:
+
+| 項目         | 書く単元             | 内容                                                                                                                                    |
+| ------------ | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `schoolYear` | 全部                 | 年度（整数。例 `2026`）                                                                                                                 |
+| `replaces`   | 新しい年度版の側だけ | `{"unit": "chat", "from": "2027-04-01"}`。`from` の 0 時（日本時間）から、`unit` の代わりに前に出る。置きかえられる単元の側には書かない |
+
+- どちらも公開スクリプトの `UNIT` に書く（`publish_unit.py` が目録に写すので、置き直しても消えない）。`unit.json`・`assignment.json` には
+  書かない（公開した `v<版>/` を変えないため）。知らない読み手は無視できる追加の項目なので、`schemaVersion` は上げていない。
+- **`moved` は使わない。** `moved` は名前の付けかえで、作った課題の行き先まで変わる（途中のクラスの時間が新しい年度版に変わる）。
+  単元 `chat` を `moved` に書くと、`chat-` で始まる `chat-2027` の時間の id まで巻きこむ。
+- 新しい年度版の名前は `<題材>-<年度>`（例 `chat-2027`）。`order` は置きかえる単元と同じにする（目録では古い年度から並ぶ）。
+  題はほかの単元と必ず変える（クラスのトピックの名前になる。はじめの 50 文字で見分けられるようにする）。
+  `chat` があるのに `chat-2027` へ `replaces` を書き忘れると、その日が来ても前後が入れ替わらないので、CI のテストが止める。
+
+並べ方の決まりは `packages/scratch-gui/src/lib/standard-assignment-editions.js` の純粋関数にまとめ、クラス管理の画面と静的なページ
+（`assignments/src/pages/build.mjs`）が同じものを使う。静的なページはこの中身をページに入れて使うので、このファイルは何も import しない。
+
+| 関数                                              | 決めること                                                                                                                                                                               |
+| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `arrangeUnits(index, date)`                       | 前に出す単元（`front`）と「前の年度版」（`previous`。新しい年度から）に分ける。日が来る前の新しい年度版は、置きかえる単元のすぐ下に並ぶ。学校の種類で絞るときは、分けたあとの 2 つを絞る |
+| `currentUnitName(index, name, date)`              | いま前に出ている、いちばん新しい年度版の名前                                                                                                                                             |
+| `editionLinks(index, name, date)`                 | 先生用の単元のページの案内の行き先。`older`（1 つ前の年度版）はいつも、`newer`（いちばん新しい年度版）はその日が来てから                                                                 |
+| `unitAlias(unit)`・`resolveUnitName(index, name)` | 年度を付けた別名（`chat` → `chat-2026`）と、別名から本当の名前                                                                                                                           |
+| `catalogProblems(index)`                          | 目録の誤り。CI のテストが、1 つでもあれば止める                                                                                                                                          |
+
+- `filterUnitsBySchool`・`findStandardTime` は年度によらず、いつも全部の単元を引く（前の年度版で作った課題の「第 N 時」などを出し続けるため）。
+  並べ方を変えるのは、単元を画面に並べる所だけにする。
+- クラス管理では「標準課題から作成」と「標準課題を割り当てる」の 2 つの画面が、`containers/use-standard-editions.js` を通して並べる
+  （日付は画面を開いたときに 1 回だけ見る）。年度の札の出し方は[画面カタログ](../classroom/screens/teacher-standard-assignments.md)。
+- 同じクラスに 2 つの年度版の課題があっても、「第 N 時」・作成済みの印・次の時間は単元ごとに決める（混ぜない）。
+- 日付は端末の時計で見て、日本時間で比べる（端末の時間帯によらない）。
+
+**日付だけを進めて見る**: URL に `?assignments_date=2027-04-01` を付けると、日本時間のその日の並べ方になる（その画面のあいだだけ。
+端末に覚えない）。エディタの画面と静的なページの両方で同じ名前・同じ読み方にする（エディタは `parseUrlParams().assignmentsDate`、
+静的なページは `assignmentsDate(location.search)`）。形が違う・本当に無い日は無視して、きょうの日付で見る。
+
+#### ページでの出し方（年度の札・前の年度版・案内）
+
+先生向けのページは 1 つのままで、**開いた日**（日本時間）で並べ方と案内が変わる。4 月 1 日にビルドやリリースをしなくてよい。
+`build.mjs` が、上の関数（`assignments/src/editions.cjs` が決まりのファイルから取り出す）と、その学校の種類の単元の年度をページに埋めこむ。
+
+| 出すもの | 出す所 | いつ |
+| --- | --- | --- |
+| 年度の札（「2026年度版」） | 単元のカード（学校の種類のページと、単元のページの「ほかの単元」）の題の上・単元のページの題の下の行 | いつも |
+| 「前の年度版（N）」（閉じたアコーディオン） | 学校の種類のページの単元のカードの下・単元のページの「ほかの単元」の下 | 新しい年度版が前に出た日から。前の年度版が無ければ出さない |
+| 前の年度版への案内（「8時間の2026年度版は、こちらにあります。」） | 新しい年度版の単元のページの、説明の下 | いつも |
+| 新しい年度版への案内（「これは2026年度版です。」） | 前の年度版の単元のページの、題の上 | 新しい年度版が前に出た日から。いちばん新しい年度版を指す |
+
+- 生徒向けの単元の入口には、札も案内も出さない。
+- スクリプトが動かないときは、単元を全部並べ、「前の年度版」と新しい年度版への案内は出さない（隠れて見つからない単元を作らない）。
+- 年度版の無い学校の種類のページには、スクリプトを入れない（札だけ）。
+- CSS は `build.mjs` の `EDITION_STYLE`（`STYLE` に足すと `guide/`・`school/` にも入るため）。
+
+#### レッスンの「関連する教材」
+
+`courses.js` の教材の `editions`（`[{from: '2027-04-01', url: …/chat-2027/}]`）に、新しい年度版を古い日から並べる。`from` の 0 時（日本時間）から
+`url` の代わりに開く（`lib/lessons/material-url.js`。日付は教材を出したときに 1 回だけ見る）。目録の `replaces` とずれると
+`standard-assignments.test.js` が落ちるので、新しい年度版を足したらここにも足す。
+
+#### 年度を付けた別名の URL
+
+ビルド（`webpack.config.js` のマーカー `standard assignments`）が、`aliasFolders()`（`assignments/src/editions.cjs`）の単元のフォルダを
+`assignments/<単元>-<年度>/` にもう 1 回コピーする。リポジトリには別名のフォルダを置かない。
+
+- 中身は同じ（ページの canonical・OGP・生徒に配る URL・QR コードは、年度の無いいまの URL のまま）。sitemap にも入れない。
+- 目録の年度から決まるので、単元を足しても書き足すものは無い。`chat-2027` のように名前が年度で終わる単元には、別名は無い。
+- その分だけビルドの出力が増える（4 つの単元で約 100 MB。版のフォルダも写すため）。
+
+#### 4 月 1 日の画面を、前もって見る
+
+同じビルドのまま、URL に `?assignments_date=2027-04-01` を付けて開く（ブランチのプレビューでも、本番でも同じ）。前の日は `2027-03-31`。
+リンクの先には引き継がないので、ページごとに付ける。
+
+| 見るもの | URL | 4 月 1 日の画面 |
+| --- | --- | --- |
+| 中学校のページ | `/assignments/jhs/?assignments_date=2027-04-01` | 2027年度版が前に出て、2026年度版は「前の年度版（1）」の中 |
+| 2026年度版の単元のページ | `/assignments/chat/teacher/?assignments_date=2027-04-01`（別名の `/assignments/chat-2026/teacher/` でも同じ） | いちばん上に、2027年度版への案内 |
+| 2027年度版の単元のページ | `/assignments/chat-2027/teacher/` | 2026年度版への案内（日付によらない） |
+| 「関連する教材」 | `/?lesson=chat-wo-tsukurou&assignments_date=2027-04-01` で開き、▶ でワークシートに送る | リンクが `/assignments/chat-2027/` |
+| クラス管理の 2 つの画面 | `/?assignments_date=2027-04-01` で開き、クラス管理へ進む | [画面カタログ](../classroom/screens/teacher-standard-assignments.md) |
 
 ### unit.json
 
@@ -251,8 +347,8 @@ id が見つからないときは `moved` をたどる。
 | `schoolType` / `grade` / `subject` / `curriculum` | 単元と同じ                                                                                                                                       |
 | `hours`                                           | 時間数（1 以上の整数。ふつうは 1）                                                                                                               |
 | `schedule`                                        | 2 時間以上の課題だけ: 時間ごとの流れ（1 時間に 1 つ。`title`・`goal`・`worksheetPages`）。ページを順に合わせると課題の `worksheetPages` になる   |
-| `worksheetPages`                                  | ワークシート全体の中のページ（0 から）。ワークシートの無い課題（はじめの一歩）には無い                                                           |
-| `lessons`                                         | 合わせて使うスモウルビーのレッスン（`course` = コースの ID、`lessons` / `challenges` = レッスン・チャレンジの ID。`src/lib/lessons/courses.js`） |
+| `worksheetPages` | ワークシート全体の中のページの位置（0 から）。ワークシートの無い課題（はじめの一歩）には無い。紙面に印刷した番号と同じとは限らない（`chat-2027` は番号の無い「困りごとカード」が 2 なので、印刷した 2 ページ目からは 1 つずれる） |
+| `lessons` | 合わせて使うスモウルビーのレッスン（`course` = コースの ID、`lessons` / `challenges` = レッスン・チャレンジの ID。`src/lib/lessons/courses.js`）。`required`（任意）は、`challenges` のうち必ずやるもの。書くと、それだけが必須（★）になり、全部できたら課題クリアになる（残りは早く終わった人向け）。書かなければ、挙げたもの全部で課題クリア。生徒の「次はこれ！」は、必須が先、その中は `lessons` に挙げた順に進む（コースの順と違う順に進めたいときは、`lessons` をその順に書く） |
 | `submit`                                          | 提出するもの（`project` = 作品の名前の例、`worksheet` = ワークシートを提出するか）                                                               |
 | `files`                                           | 資料。形は下の `files`                                                                                                                           |
 | `starter`                                         | スターターの sb3（いまは `null`）                                                                                                                |
@@ -279,6 +375,7 @@ Google Classroom の「生徒ごとにコピーを作成」は Google ドキュ�
       PowerPoint で開くと罫線とそろわない（Google スライドに直して使う資料なので、受け入れる）。
     - 案内の文があるセルは、案内の下から欄を置く（書いた文字が案内に重ならないように）。
     - 「（　　　班／　　　さん）」のように全角の空きだけで空けた所と、表の中の「□」にも欄を置く。
+    - その単元だけの形の記入欄（`chat-2027` の「なぜなぜ図」など）は、描画のスクリプトが `writeWorksheetSlides` の `fields` でセレクターを渡す。
     - 欄が印刷の文字にかぶさると、描画のスクリプトが `fields over the printed text` と警告する。
     - ○を付ける所（「できた度」・「ある・ない」など）に欄は無い。生徒は「挿入」→「図形」の円を重ねる（先生のページにもそう書く）。
 - 欄の作りを変えたら、欄に文字を入れた写しを Google スライドで開いて、罫線・はみ出し・重なりを確かめる（手元の描画だけでは決めない）。
@@ -288,12 +385,13 @@ Google Classroom の「生徒ごとにコピーを作成」は Google ドキュ�
 
 ## クラス管理から使う
 
-クラス管理の［＋ 作成 ▾］→「📘 標準課題」は、目録（`index.json`）と各時間の `assignment.json` を同じオリジンから読んで課題を作る（`packages/scratch-gui/src/lib/classroom-standard-assignments.js`。画面は `docs/classroom/ui-ux.md` の「標準課題」）。`lessons` は最初のコースだけを使い、`challenges` にあるチャレンジのレッスンはそのチャレンジだけにする。作った課題は `standardSource: {id, version}` を残し、［説明］のタブはその版の `assignment.json` から先生用の資料を出す。`index.json` の版が新しくなると、作った課題に知らせを出す（自動では変えない。先生が［新しい版の内容にする］を選んだときだけ）。そのため、**一度置いた版のディレクトリは消さない**。
+クラス管理の［＋ 作成 ▾］→「📘 標準課題」は、目録（`index.json`）と各時間の `assignment.json` を同じオリジンから読んで課題を作る（`packages/scratch-gui/src/lib/classroom-standard-assignments.js`。画面は `docs/classroom/screens/teacher-standard-assignments.md`）。`lessons` は最初のコースだけを使い、`challenges` にあるチャレンジのレッスンはそのチャレンジだけにする。`required` があれば、それだけを必須にする。作った課題は `standardSource: {id, version}` を残し、［説明］のタブはその版の `assignment.json` から先生用の資料を出す。`index.json` の版が新しくなると、作った課題に知らせを出す（自動では変えない。先生が［新しい版の内容にする］を選んだときだけ）。そのため、**一度置いた版のディレクトリは消さない**。
 
 ## 公開のしかた
 
 - ビルドで `assignments/` をそのまま `build/assignments/`（本番は `dist/assignments/`）へコピーする
   （`packages/scratch-gui/webpack.config.js` の CopyWebpackPlugin。マーカー `standard assignments`）。`README.md` と原本の `src/` はコピーしない。
+- 名前に年度の無い単元は、年度を付けた別名（`assignments/chat-2026/` など）へもコピーする（上の「年度を付けた別名の URL」）。
 - ブランチのプレビュー（`preview.smalruby.app/<slug>/assignments/`）でも見られる。
 - 単元の URL（`/assignments/chat/` など）は、生徒向けの単元の入口（下）。レッスンの「関連する教材」は単元の URL を開く。
 
@@ -384,25 +482,29 @@ node assignments/src/unit-page.mjs assignments
 
 1. 原本（`assignments/src/<単元>/`）を直し、PDF を作り直す（手順は `assignments/src/README.md`）。原本には、CC0 にできない素材と、公開しない資料（期末試験・見本の作品・教科書）への参照を書かない。
 2. 単元の公開スクリプトで、新しい版を置く（`assignments/<単元>/v<新しい版>/` を作り、`assignments/<単元>/` をその版と同じ中身にし、`index.json` のその単元の項目を書きかえる。置き方は `assignments/src/publish_unit.py`）。
-3. 新しい単元・時間は、公開スクリプトの `UNIT`・`TIMES` に足す。新しい単元は、先に `assignments/src/pages/course-of-study.json` にも足す（無いとページを作れない）。先生向けのページ（入口・学校の種類・`<単元>/teacher/`）と、生徒向けの単元の入口（`<単元>/index.html`）は、公開スクリプトが目録から作り直す（手で直すときは `node assignments/src/pages/build.mjs` と `node assignments/src/unit-page.mjs assignments`）。準備中の単元は `index.json` の `upcoming` に足し、ページを作り直す。
-4. `packages/scratch-gui/test/unit/standard-assignments.test.js` を流す（使えない名前・id の一意・`moved`・名前を変えた時間の古い版が新しい名前の置き場にあるか・最新と版の中身が同じか・目録と JSON がそろっているか・2 時間以上の課題の `schedule`・先生向けのページが目録とずれていないか・単元のページから全部の資料と生徒の入口にリンクしているか・単元の案内（`notes`）が単元のページと学校の種類のページにだけ出るか・学習指導要領とのつながり（`course-of-study.json`）が全部の単元にあり、ページに出るか・単元のレッスン（`lessons`）が公開したコースを指し、3 つのページにリンクがあるか・学校の種類のページと入口のレッスン（`courses`）が公開したコースでエディタの名前・学年とそろい、学年に合うページに出るか・レッスンの教材が単元の URL を指すか・生徒の入口が目録から作ったものか・生徒用の資料だけにリンクしているか・`#<時間>` で今日が出るか・題名と説明に検索の語があるか・先生用の単元のページの JSON-LD）。
+3. 新しい単元・時間は、公開スクリプトの `UNIT`・`TIMES` に足す。単元には年度（`schoolYear`）を必ず書き、前の年度版があれば `replaces` も書く（上の「年度版」）。新しい単元は、先に `assignments/src/pages/course-of-study.json` にも足す（無いとページを作れない）。先生向けのページ（入口・学校の種類・`<単元>/teacher/`）と、生徒向けの単元の入口（`<単元>/index.html`）は、公開スクリプトが目録から作り直す（手で直すときは `node assignments/src/pages/build.mjs` と `node assignments/src/unit-page.mjs assignments`）。準備中の単元は `index.json` の `upcoming` に足し、ページを作り直す。
+4. `packages/scratch-gui/test/unit/standard-assignments.test.js` を流す（年度と年度版の誤り（`catalogProblems`）・公開スクリプトの `UNIT` が目録と同じか・使えない名前・id の一意・`moved`・名前を変えた時間の古い版が新しい名前の置き場にあるか・最新と版の中身が同じか・目録と JSON がそろっているか・2 時間以上の課題の `schedule`・先生向けのページが目録とずれていないか・単元のページから全部の資料と生徒の入口にリンクしているか・単元の案内（`notes`）が単元のページと学校の種類のページにだけ出るか・学習指導要領とのつながり（`course-of-study.json`）が全部の単元にあり、ページに出るか・単元のレッスン（`lessons`）が公開したコースを指し、3 つのページにリンクがあるか・学校の種類のページと入口のレッスン（`courses`）が公開したコースでエディタの名前・学年とそろい、学年に合うページに出るか・レッスンの教材が単元の URL を指すか・生徒の入口が目録から作ったものか・生徒用の資料だけにリンクしているか・`#<時間>` で今日が出るか・題名と説明に検索の語があるか・先生用の単元のページの JSON-LD）。
 
 ## 主要ファイル
 
-| ファイル                                                      | 役割                                                                                                               |
-| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `assignments/`                                                | 標準課題の成果物                                                                                                   |
-| `assignments/index.json`                                      | 目録                                                                                                               |
-| `assignments/src/`                                            | 原本と PDF を作るスクリプト（公開しない）                                                                          |
-| `assignments/src/publish_unit.py`                             | 単元の公開スクリプトが共有する置き方                                                                               |
-| `assignments/src/pages/build.mjs`                             | 先生向けのページを目録から作る                                                                                     |
-| `assignments/src/pages/site.json`                             | 学校の種類の説明・できること・スモウルビーについて・単元の案内・単元のレッスン・学校の種類のページと入口のレッスン |
-| `assignments/src/search.mjs`                                  | 題名・説明・構造化データ（検索の語）                                                                               |
-| `assignments/src/pages/others.json`                           | ほかの教材との比べの表                                                                                             |
-| `assignments/src/pages/course-of-study.json`                  | 学習指導要領とのつながり（単元のページのタブ・単元のカードの項目の名前）                                           |
-| `assignments/src/pages/qrcode.mjs`                            | 生徒に配る URL の QR コード（SVG）                                                                                 |
-| `assignments/src/unit-page.mjs`                               | 生徒向けの単元の入口を目録から作る                                                                                 |
-| `assignments/<単元>/index.html`                               | 生徒向けの単元の入口（作ったもの）                                                                                 |
-| `packages/scratch-gui/webpack.config.js`                      | `assignments/` のコピー                                                                                            |
-| `packages/scratch-gui/src/lib/lessons/courses.js`             | レッスンの「関連する教材」（単元の URL）                                                                           |
-| `packages/scratch-gui/test/unit/standard-assignments.test.js` | 決まりごとのテスト                                                                                                 |
+| ファイル                                                       | 役割                                                                                                               |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `assignments/`                                                 | 標準課題の成果物                                                                                                   |
+| `assignments/index.json`                                       | 目録                                                                                                               |
+| `assignments/src/`                                             | 原本と PDF を作るスクリプト（公開しない）                                                                          |
+| `assignments/src/publish_unit.py`                              | 単元の公開スクリプトが共有する置き方                                                                               |
+| `assignments/src/pages/build.mjs`                              | 先生向けのページを目録から作る                                                                                     |
+| `assignments/src/editions.cjs` | 年度版の決まりをページに埋めこむ・ビルドで使う（別名のフォルダの一覧） |
+| `assignments/src/pages/site.json`                              | 学校の種類の説明・できること・スモウルビーについて・単元の案内・単元のレッスン・学校の種類のページと入口のレッスン |
+| `assignments/src/search.mjs`                                   | 題名・説明・構造化データ（検索の語）                                                                               |
+| `assignments/src/pages/others.json`                            | ほかの教材との比べの表                                                                                             |
+| `assignments/src/pages/course-of-study.json`                   | 学習指導要領とのつながり（単元のページのタブ・単元のカードの項目の名前）                                           |
+| `assignments/src/pages/qrcode.mjs`                             | 生徒に配る URL の QR コード（SVG）                                                                                 |
+| `assignments/src/unit-page.mjs`                                | 生徒向けの単元の入口を目録から作る                                                                                 |
+| `assignments/<単元>/index.html`                                | 生徒向けの単元の入口（作ったもの）                                                                                 |
+| `packages/scratch-gui/webpack.config.js` | `assignments/` のコピーと、年度を付けた別名のコピー |
+| `packages/scratch-gui/src/lib/lessons/courses.js` | レッスンの「関連する教材」（単元の URL と、その年度版 `editions`） |
+| `packages/scratch-gui/src/lib/lessons/material-url.js` | 「関連する教材」が、その日に開く年度版の URL |
+| `packages/scratch-gui/src/lib/standard-assignment-editions.js` | 年度版の並べ方・別名・目録の誤り（画面とページで共有）                                                             |
+| `packages/scratch-gui/src/containers/use-standard-editions.js` | クラス管理の選ぶ画面で、単元を年度版の決まりで並べる |
+| `packages/scratch-gui/test/unit/standard-assignments.test.js`  | 決まりごとのテスト                                                                                                 |

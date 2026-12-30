@@ -768,3 +768,14 @@ test('humanAction: 🚀 after-release の Kind=Task は、リリースを待つ�
     assert.doesNotMatch(a.state, /AI が始める/);
     assert.match(humanAction({ ...it, kind: 'Issue' }, { repoUrl: REPO }).state, /AI が始める/);
 });
+
+test('Backlog に置いた分解済みの EPIC は「まだ始めていない」。AI が進めているとも、任せるとも出さない', () => {
+    const epic = { issue: 80, status: 'Backlog', aiStatus: 'EPIC Decomposed', kind: 'EPIC', hitl: true, tracker: true,
+        labels: ['🧭 tracking', '🙋 HITL'], subIssues: { total: 2, completed: 0 } };
+    const kids = [kid(81, 80, { status: 'Icebox', kind: 'Issue' }), kid(82, 80, { status: 'Sprint Backlog', kind: 'Issue', hitl: true })];
+    const a = humanAction(epic, { kids, running: [], questions: [], repoUrl: REPO });
+    assert.strictEqual(a.kind, 'idle');
+    assert.match(a.state, /まだ始めていない/);
+    const started = humanAction({ ...epic, status: 'In Progress' }, { kids, running: [], questions: [], repoUrl: REPO });
+    assert.strictEqual(started.act, 'delegate');
+});

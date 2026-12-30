@@ -44,6 +44,9 @@ import reducer, {
     openWelcomeBackAutomatically,
     settleWelcomeBack,
     clearWelcomeBackPrecheck,
+    setPendingSubmission,
+    setReflectionReturn,
+    setStudentWork,
     setSubmittedWorkMark,
 } from '../../../src/reducers/classroom';
 import { setProjectChanged, setProjectUnchanged } from '../../../src/reducers/project-changed';
@@ -1042,6 +1045,75 @@ describe('classroom reducer', () => {
             const stored = JSON.parse(window.localStorage.getItem(STORAGE_KEY));
             expect(stored.submissionStatus).toBe('submitted');
             expect(stored).not.toHaveProperty('submittedWorkMark');
+        });
+    });
+
+    describe('the open work, and the round to go back to (EPIC #5514)', () => {
+        const session = { role: 'student', classroomId: 'a1', seatNumber: 3, sessionToken: 'tok' };
+        const mark = { generation: 1, changeCount: 2 };
+        const joined = () => reducer(classroomInitialState, setClassroomSession(session));
+        const submitted = () =>
+            reducer(joined(), setStudentWork({ mark, classroomId: session.classroomId, submittedAt: 't1' }));
+        const pending = { classroomId: session.classroomId, from: 1, to: 2, mark };
+
+        test('a submission is both the base and the origin, and answers the pending one', () => {
+            const state = reducer(
+                reducer(joined(), setPendingSubmission(pending)),
+                setStudentWork({ mark, classroomId: session.classroomId, submittedAt: 't1' }),
+            );
+            expect(state.studentWorkBase).toEqual({ mark, touched: false });
+            expect(state.studentWorkOrigin).toEqual({
+                mark,
+                touched: false,
+                classroomId: session.classroomId,
+                submittedAt: 't1',
+            });
+            expect(state.studentPendingSubmission).toBeNull();
+        });
+
+        test('a move or a starter changes only the base', () => {
+            const state = reducer(submitted(), setStudentWork({ mark: { generation: 2, changeCount: 0 } }));
+            expect(state.studentWorkBase.mark.generation).toBe(2);
+            expect(state.studentWorkOrigin.submittedAt).toBe('t1');
+        });
+
+        test('a change told only to Redux touches them; the load of a project takes it back', () => {
+            const touched = reducer(reducer(submitted(), setPendingSubmission(pending)), setProjectChanged());
+            const flags = (s) =>
+                [s.studentWorkBase, s.studentWorkOrigin, s.studentPendingSubmission].map((w) => w.touched);
+            expect(flags(touched)).toEqual([true, true, true]);
+            expect(flags(reducer(touched, setProjectUnchanged()))).toEqual([false, false, false]);
+        });
+
+        test('leaving the class forgets whose submission it was, and keeps what is no new work', () => {
+            const state = reducer(
+                reducer(reducer(submitted(), setPendingSubmission(pending)), setReflectionReturn('a1')),
+                clearClassroomSession(),
+            );
+            expect(state.studentWorkOrigin).toBeNull();
+            expect(state.studentPendingSubmission).toBeNull();
+            expect(state.reflectionReturnId).toBeNull();
+            expect(state.studentWorkBase.mark).toEqual(mark);
+        });
+
+        test('the round to go back to is forgotten when the student moves to another assignment', () => {
+            const state = reducer(joined(), setReflectionReturn(session.classroomId));
+            expect(state.reflectionReturnId).toBe(session.classroomId);
+            expect(
+                reducer(state, setClassroomSession({ ...session, classroomId: 'a2' })).reflectionReturnId,
+            ).toBeNull();
+        });
+
+        test('nothing of them is persisted', () => {
+            const state = reducer(
+                reducer(submitted(), setPendingSubmission(pending)),
+                setReflectionReturn(session.classroomId),
+            );
+            reducer(state, setSubmissionStatus('submitted', '2026-12-27T01:00:00Z'));
+            const stored = JSON.parse(window.localStorage.getItem(STORAGE_KEY));
+            expect(Object.keys(stored).filter((k) => /^studentWork|PendingSubmission|reflection/.test(k))).toEqual(
+                [],
+            );
         });
     });
 });

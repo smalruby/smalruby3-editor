@@ -1,481 +1,9 @@
 # テスト
 
-## data-testid 一覧
-
-Playwright MCP および Selenium integration tests で使用する `data-testid` 属性の完全な一覧です。
-
-> **[画面カタログ](screens/README.md)に移した画面の data-testid は、その画面のファイルにある。** それ以外は、この一覧だけに書く。画面ごとの見た目・文言・操作は [ui-ux.md](ui-ux.md) にあり、そちらには testid を書かない。testid を追加・変更したら、どちらか 1 か所だけを更新する。
+data-testid は、[画面カタログ](screens/README.md)のその画面のファイルにある（いまどの画面が出ているかを見分けるものは[共通の決まり](screens/common.md#画面全体の-data-testid)）。ここには書かない。
 
 > **はじめて開いた端末には、メニューバーの「クラス」が無い。** 生徒は `?classcode=` か参加の記録（`smalruby:classroom`）を入れて開き、先生は設定の「クラス管理...」から入る。
 > 入り方の正は [`.claude/rules/scratch-gui/e2e-test.md`](../../.claude/rules/scratch-gui/e2e-test.md) の「教科書にそろえた最初の画面での入り方」。
-
-### フェーズ検出
-
-各フェーズのルート要素に付与されます。現在表示中のフェーズを判定するのに使います。
-
-| data-testid | フェーズ |
-|------------|---------|
-| `classroom-modal` | モーダル全体 |
-| `classroom-phase-teacher-login` | 先生: ログイン (Google / Microsoft) |
-| `classroom-phase-teacher-class-list` | 先生: クラス一覧（ログイン後の入口。v2 landing） |
-| `classroom-phase-teacher-dashboard` | 先生: 課題ダッシュボード（クラス選択後）。クラスを選んでいないときは「クラスの一覧からクラスを選んでください」と［クラスの一覧へ］（`classroom-teacher-empty-class-list`）を出す |
-| `classroom-phase-teacher-create` | 先生: 課題作成 |
-| `classroom-phase-teacher-detail` | 先生: 課題詳細 |
-| `classroom-phase-teacher-google-courses` | 先生: GC コース一覧 |
-| `classroom-phase-teacher-post-assignment` | 先生: 課題配信 |
-| `classroom-phase-student-join` | 生徒: 参加コード入力 |
-| `classroom-seat-restoring` | 生徒: 番号選びの途中で画面が作り直されたとき、参加コードで照会し直すあいだの読みこみ中の形（参加の画面の代わり） |
-| `classroom-phase-student-seat` | 生徒: 席番号選択 |
-| `classroom-phase-student-joined` | 生徒: 参加完了 |
-| `classroom-phase-student-status` | 生徒: ステータス |
-| `classroom-phase-submit-confirm` | 生徒: 提出確認 |
-| `classroom-phase-submit-done` | 生徒: 提出できました |
-
-### クラス一覧の取り込みボタン
-
-| data-testid | 要素 | 説明 |
-|------------|------|------|
-| `classroom-google-import` | button | Google Classroom からインポート |
-
-### 課題詳細 (先生)
-
-| data-testid | 要素 | 説明 |
-|------------|------|------|
-| `classroom-detail-assignment-name` | input[type=text] | 課題名（1 行・blur / Enter で保存） |
-| `classroom-detail-lesson-date-undecided` | div | 授業日が未定の課題の「授業日 未定 ［今日にする］ 日付を選ぶ [日付]」の行（左ペインの上・#3470）。保存期限の切れた課題には出ない（#4194） |
-| `classroom-detail-lesson-date-today` | button | ［今日にする］（1 回で今日を授業日にする） |
-| `classroom-detail-lesson-date-input` | input[type=date] | 「日付を選ぶ」の欄（選ぶとその日を授業日にする） |
-| `classroom-detail-assignment-name-save-hint` | div | 課題名の欄の下の「Enter か欄の外をクリックで保存」（欄にカーソルがある間だけ） |
-| `classroom-detail-assignment-name-saved` | span | 課題名の欄の横の「✓ 保存しました」（`role="status"`・保存後 2 秒ほど） |
-| `classroom-detail-assignment-name-save-error` | span | 課題名の欄の横の赤い「保存できませんでした」（`role="alert"`・保存に失敗したとき） |
-| `classroom-detail-two-pane` | div | 課題詳細の「✕ ＋ 課題名」の行より下（左の列と右の列）。［説明］のタブではこの枠 1 本だけがスクロールする（#3434） |
-| `classroom-detail-expires-at` | div | 保存期限（ふだんは灰色。残り 7 日以内は `classroom-retention-banner` を含む。`data-expiry="near"`（残り 7 日以内）/ `"expired"`（期限切れ）） |
-| `classroom-detail-project` | button | タブの行の右の［⛶ 映す］（tablist の外）。`classroom-projection` を開く |
-| `classroom-detail-more-menu` | button | タブの行の右端の⋮（tablist の外。一覧は `classroom-detail-more-menu-list`） |
-| `classroom-download-progress` | span | ⋮の左の全作品ダウンロードの進み具合（`n/m`・ダウンロード中のみ） |
-| `classroom-tab-members` | button | 「メンバー」タブ（凡例 + 人数 + 更新 + 座席グリッド） |
-| `classroom-view-assignment` | a | 「課題を確認」（配信済みのとき・新しいタブ。生徒のステータス画面にもある） |
-| `classroom-detail-join-code` | div | 参加コード |
-| `classroom-detail-expand-code` | button | 参加コードの横の［⛶ 全画面］。［⛶ 映す］と同じ `classroom-projection` を開く |
-| `classroom-members-grid` | div | 座席グリッド |
-| `classroom-seat-color-legend` | div | 座席の色の凡例（空席・参加済み・提出済み ✓・返却済み ↩。状態アイコンの凡例より前） |
-| `classroom-seat-color-legend-{kind}` | span | 凡例の 1 項目（`kind` = `empty` / `joined` / `submitted` / `returned`） |
-| `classroom-status-legend` | div | 状態アイコンの凡例（各項目 `classroom-status-legend-{status}`） |
-| `classroom-status-icons` | span | 1 セル内の着席系 + 提出系アイコンのまとまり |
-| `classroom-status-icon-{status}` | span[role=img] | 状態アイコン（`data-status` と `aria-label` を持つ。status は `seated` / `notSeated` / `notJoined` / `submitted` / `notSubmitted` / `returned` / `kickRequested` / `occupied`） |
-| `classroom-members-count` | span | メンバー数 |
-| `classroom-delete-classroom` | button (menuitem) | ⋮の「課題をアーカイブ」（歴史的経緯で testid は delete のまま。soft-delete・復元可能） |
-| `classroom-delete-confirm` | button | アーカイブ確認 |
-| `classroom-delete-cancel` | button | アーカイブキャンセル |
-| `classroom-detail-footer` | div | 左の列の下の帯の枠（アーカイブの確認・エラー）。確認を出すと、この枠を見えるところまでスクロールする（中の確認の箱は伸びるアニメーションをするので、箱ではなく枠に合わせる・#3465） |
-| `classroom-download-all` | button (menuitem) | ⋮の「全作品ダウンロード」 |
-
-### メンバー詳細パネル (先生)
-
-| data-testid | 要素 | 説明 |
-|------------|------|------|
-| `classroom-member-detail` | div | 詳細パネル |
-| `classroom-member-detail-name` | span | ニックネーム |
-| `classroom-member-detail-seat` | span | 出席番号 |
-| `classroom-member-detail-seated` | span | 着席状態（着席中 / 未着席アイコン付き） |
-| `classroom-member-detail-not-submitted` | span | 未提出表示（提出が無いときのみ） |
-| `classroom-member-detail-submitted` | span | 提出状態 |
-| `classroom-member-detail-thumbnail` | img | サムネイル |
-| `classroom-member-detail-image-index` | span | 画像インデックス |
-| `classroom-member-detail-prev` | button | 前の画像 |
-| `classroom-member-detail-next` | button | 次の画像 |
-| `classroom-member-detail-open` | button | スモウルビーで開く（副ボタン）。作品を開くとクラス管理を閉じる（隠して残す）。返却していないコメントは消えないので確かめない。エディタに保存していない変更があれば `classroom-teacher-open-work-confirm-box` を先に出す |
-| `classroom-member-detail-return` | button | 返却（選んだ席の詳細の主ボタン） |
-| `classroom-member-detail-comment-label` | label | コメント欄の上のラベル「生徒へのコメント（返却で届きます）」 |
-| `classroom-member-detail-comment` | textarea | コメント入力。下書きは課題と席ごとにクラス管理（container）が持ち、作品を開いても・席を移っても残る |
-| `classroom-member-detail-hide-from-peers` | input (checkbox) | 他の生徒に見せない（提出があるときだけ・切り替えで即保存・Issue #1208） |
-| `classroom-member-more-menu` | button | メンバー詳細の見出しの右端の ⋮（開くと `classroom-member-more-menu-list`） |
-| `classroom-member-remove` | button | ⋮ の中の「退室させる」。押すと確認を開く（すぐには退室させない） |
-| `classroom-member-remove-confirm-box` | div | 「退室させますか？」の確認（見出しの下・淡いオレンジ） |
-| `classroom-member-remove-confirm-message` | p | 「出席番号 N の生徒を課題から退室させますか？（作品は残ります）」 |
-| `classroom-member-remove-cancel` | button | 確認の［キャンセル］ |
-| `classroom-member-remove-confirm` | button | 確認の［退室させる］（主ボタン。押すとメンバーを退室させる） |
-
-### 生徒: 課題の一覧とストリーム
-
-
-| data-testid | 要素 | 説明 |
-|------------|------|------|
-| `student-class-assignments` | div | 生徒の課題の一覧（EPIC #2704）。帯の ③ は「課題を選ぶ」 |
-| `class-assignments-today` / `class-assignments-today-open` / `class-assignments-today-current` / `class-assignments-today-date` | div / button / span / span | 今日の課題の帯・［この課題に取り組む］・「いま取り組んでいます」・帯の授業日（授業日が今日でないときだけ） |
-| `class-assignments-list` | div | 一覧の枠（この中だけスクロール） |
-| `class-assignment-row-{classroomId}` | button | 一覧の行。いま開いている課題は `data-current="true"` で押せない |
-| `class-assignments-past-toggle` / `class-assignments-past` | button / div | 今日の課題の帯の下の「これまでの課題（N）」（`aria-expanded`。最初は閉じている）・開いたときの中身 |
-| `class-assignments-later-toggle` / `class-assignments-later` | button / div | 一覧のいちばん下の「これからの課題（N）」（`aria-expanded`。最初は閉じている）・開いたときの中身 |
-| `class-assignment-status` | span | 状態の札。`data-status` = `todo` / `inProgress` / `submitted` / `returned` |
-| `class-assignments-legend` / `class-assignments-back` | div / button | 凡例（これまで・これからのどちらかを開いているときだけ）・［もどる］ |
-| `class-assignments-notice` / `class-assignments-error` | div | 1 行のお知らせ（席が無い・先生が席を用意しなかった）・エラー |
-| `class-assignments-kick-pending` | div | 移る先の席を待っている 1 行の案内。1 分たつと「手をあげて、先生を呼んでください。…」に変わる |
-| `class-assignments-kick-stop` | button | 「待つのをやめる」（依頼を取り消し、いまの課題に残る） |
-| `class-assignments-expired` | div | いまの課題の保存期限が切れたことを知らせる 1 行（応答の `currentExpired`。「いまの課題「〜」は保存期限が過ぎました。ほかの課題を選んでください。」） |
-| `class-assignment-switch-confirm` | div | 移る前の確認 |
-| `class-assignment-switch-confirm-body` | p | 移る前の確認の説明。いまの課題が未提出なら「まだ提出していません」、提出済み・返却済みなら「提出したあとに変えたところをまだ提出していません」、保存期限が切れていれば「提出できません。…［ファイル］→［コンピューターに保存する］で保存してください」（スマホの画面では［ファイル］→［名前をつけて保存...］） |
-| `class-assignment-switch-cancel` / `class-assignment-switch-without-submit` / `class-assignment-submit-then-switch` | button | ［やめる］［提出しないで移る］［提出してから移る］ |
-| `class-assignment-switch-move` | button | いまの課題の保存期限が切れているときの主ボタン［移る］（［提出しないで移る］［提出してから移る］の代わり） |
-| `classroom-open-class-assignments` | button | 小さなリンク「課題の一覧」。おかえりなさい・参加完了・ストリーム・参加した直後と移った直後の課題パネルの、主ボタンの下の導線の行の左 |
-| `classroom-stream-meta` | div | クラスのストリーム（#3810）のクラスと出席番号の行（今日の課題がいま開いている課題でないとき） |
-| `classroom-stream-today` / `classroom-stream-today-name` / `classroom-stream-today-start` | div / div / button | 今日の課題の大きなカード・課題名・［はじめる］（今日の課題へ移る） |
-| `classroom-stream-today-head` | span | 今日の課題がいま開いている課題のとき、おかえりなさいの見出し・参加完了のクラスの行に添える札（新しい課題 / 前回のつづき） |
-| `classroom-stream-today-kind` | span | 札「新しい課題」/「前回のつづき」（`data-kind` が `new` / `continue`） |
-| `classroom-stream-previous` / `classroom-stream-previous-name` / `classroom-stream-previous-submit` | div / span / button | 「前回」の 1 行・課題名・文字リンク「前回の作品を出す」（状態の札は `class-assignment-status`。その席で前回に取り組んだ記録が無ければ行ごと出ない） |
-| `classroom-stream-current` / `classroom-stream-current-name` / `classroom-stream-current-continue` / `classroom-stream-current-submit` | div / span / button / button | ストリーム（おかえりなさい・参加の完了・課題パネル）の「いまの課題」の 1 行（いま開いている課題が今日の課題でも前回でもないとき）・課題名・文字リンク「このまま つづける」か「レッスンを続ける」・「この作品を出す」（状態の札は `class-assignment-status`） |
-| `classroom-stream-wrong-seat` | button | おかえりなさいのストリームの「出席番号がちがう」 |
-
-### 生徒: 参加
-
-| data-testid | 要素 | 説明 |
-|------------|------|------|
-| `classroom-join-code-input` | input | 参加コード入力（見えるラベル「参加コード（先生が見せている 6 文字）」が付く） |
-| `classroom-join-submit` | button | 参加コード送信（主ボタン「次へ」） |
-| `classroom-join-history` | select | これまでに参加したクラス・課題の参加コード（あるときだけ。見えるラベル「前に参加した課題」が付く） |
-| `classroom-join-hint` | div | ヒント（参加コードは先生が黒板や画面に出している） |
-| `classroom-join-teacher-hint` | div | ヒントの下の先生向けの小さな案内「あなたは先生ですか？…」 |
-| `classroom-teacher-link` | button | 先生向けの「クラス管理を開く」。生徒の「クラス」を閉じて先生のクラス管理を開く |
-
-### 生徒: ステータス（おかえりなさい）
-
-参加中にクラスの画面を開いたとき（同じクラスに入り直したときもふくむ）の画面。主ボタンは 1 つ（`classroom-status-continue`、レッスンの課題のとちゅうは `classroom-continue-lesson-button`）。提出のボタンは無い（メニューバーの `classroom-menu-submit` から）。
-
-| data-testid | 要素 | 説明 |
-|------------|------|------|
-| `classroom-status-title` | div | 見出し「おかえりなさい」 |
-| `classroom-status-info` | div | 1 行の情報（クラス ・ 出席番号 ・ 課題 ・ 提出状況 ・ ↻）。長いクラス名・課題名は「…」で切る |
-| `classroom-status-class-name` | span | クラス（学級）名（`title` に全体） |
-| `classroom-status-seat-number` | span | 「出席番号03」（0埋め2桁） |
-| `classroom-status-assignment` | span | 課題名（`title` に全体） |
-| `classroom-submit-status` | span | 提出状況（未提出 / ✓ 提出済み (時刻) / ↩ 返却済み (時刻)）。作品を提出しないレッスンの課題では出さない |
-| `classroom-student-refresh` | button | 更新 (↻)。`aria-label` / `title` は「読み込み直す」 |
-| `classroom-status-teacher-comment` | div | 先生からのコメントの吹き出し（「先生から」の見出しとアイコン。返却済みのときだけ） |
-| `classroom-previous-comment` / `classroom-previous-comment-text` | div | 参加した直後の、前回の課題で先生から届いたコメントの吹き出し / その本文 |
-| `classroom-status-continue` | button | 主ボタン「つづける」（何も読み込まずに閉じる。説明の行は `classroom-status-continue-note`）。レッスンの課題では、作品も提出する課題で条件を満たしたあとだけ |
-| `classroom-status-continue-current` | button | 主ボタン「この課題で出した作品から続ける」（リロードしたあと、作品が新しい作品のまま・この課題で出した作品がある・このタブでまだ読み込んでいないときだけ。`classroom-status-continue` の代わりに出す）。押すとその提出物を読み込んで閉じる（確認は出さない） |
-| `classroom-status-start-starter` | button | 主ボタン「スターターから始める」（リロードしたあと、作品が新しい作品のまま・未提出・課題にスターターがあるときだけ。`classroom-status-continue` の代わりに出す）。押すとスターターを読み込んで閉じる |
-| `classroom-status-continue-as-is` | button | 小さなリンク「このまま つづける」（`classroom-status-continue-current` か `classroom-status-start-starter` を出すときだけ）。何も読み込まずに閉じる |
-| `classroom-view-assignment-button` | button | 小さなリンク「課題を見る」（hasAssignment 時のみ） |
-| `classroom-peer-view-button` | button | 小さなリンク「みんなの作品を見る」（他者参照が有効なとき。押すとモーダルを閉じてパネルを開く） |
-| `classroom-peer-view-locked` | span | 「提出すると見られます」（`自分が提出したら` で未提出のとき。リンクの代わりの押せない文字） |
-| `classroom-status-wrong-seat` | button | 小さなリンク「出席番号がちがう」（いまの席を空けて同じ課題の番号選びへ。空けた番号は前回の番号として残さない） |
-| `classroom-status-reload-toggle` | button | 小さなリンク「作品を読み込み直す ▾」（読み込めるものが 1 つ以上あるときだけ。`aria-expanded`） |
-| `classroom-status-reload-options` | div | 開いたときに並ぶリンクのまとまり（同じ行に並ぶ） |
-| `classroom-status-reload-{kind}` | button | 読み込めるもの（`kind` = `current` この課題で出した作品 / `previous` 前回の作品 / `starter` スターター。この順）。押すとその作品を開いてモーダルを閉じる（編集中は confirm） |
-| `classroom-leave` | button | 小さなリンク「クラスから出る」（導線の行の右端。押すと確認。おかえりなさいと、今日の課題のカードが出るストリームの画面に出る） |
-| `classroom-leave-dialog` | div (`role="alertdialog"`) | 確認「クラスから出ますか？ 出ても、提出した作品は残ります。」（主ボタンとリンクの代わりに出る。名前は質問の文（`aria-labelledby`）。開くとフォーカスは `classroom-leave-confirm`、Esc は確認だけを閉じる） |
-| `classroom-leave-confirm` | button | 確認の主ボタン「出る」（→ student-join） |
-| `classroom-leave-cancel` | button | 確認の小さなリンク「やめる」 |
-
-1300×600 の収まりは `tools/playwright-verify/verify-classroom-viewport.mjs` が、返却のコメントと長い名前の状態・「作品を読み込み直す」を開いた状態・「クラスから出る」の確認・提出済み・リロードしたあとの「この課題で出した作品から続ける」・リロードしたあとの「スターターから始める」（未提出・スターターあり）・レッスンの課題（「作品を読み込み直す」を開いた状態）で測る（`LOCALE=ja-Hira` でひらがなでも測れる）。
-
-### 組（グループ）管理
-
-| data-testid | 要素 | 説明 |
-|------------|------|------|
-| `classroom-class-create` | button | クラス一覧の主ボタン「＋ クラスを作成」（作成ダイアログを開く） |
-| `classroom-class-list-loading` | span | 「クラスを作成」の横の「読み込み中…」（処理中のみ） |
-| `classroom-class-create-dialog` | form (`role="dialog"`) | 「クラスを作成」の小さな画面（クラス一覧の上に開く。［キャンセル］で閉じる） |
-| `classroom-class-create-name` | input | 作成: クラス名（必須） |
-| `classroom-class-create-year` | input | 作成: 年度 |
-| `classroom-class-create-count` | input | 作成: 人数（出席番号の数・必須） |
-| `classroom-class-create-cancel` | button | 作成: キャンセル |
-| `classroom-class-create-submit` | button | 作成: 作成（文言は固定） |
-| `classroom-class-summary-{groupId}` | span | クラスカードの要約（課題数・生徒数）。課題を読み終わってから出る |
-| `classroom-class-loading-{groupId}` | span | クラスカードの本文の読みこみ中の形（課題がまだ届いていないとき。要約と次の授業日の代わり・#3572） |
-| `classroom-class-band-{groupId}` | span | クラスカードの色の帯（クラス名・年度・セクション。色は `classColorFor`） |
-| `classroom-class-next-{groupId}` | span | クラスカードの次の授業日（「次の授業日 11/5「課題名」」・無いとき「次の授業日はありません」・課題が 0 件のとき「まだ課題がありません」） |
-| `classroom-class-next-undecided-{groupId}` | span | クラスカードの「次の授業日は未定（授業日が未定の課題 N 件）」（次の授業日が無く、授業日が未定の課題があるとき・#3470） |
-| `classroom-class-genai-{groupId}` | span | クラスカードの生成AI の札（「生成AI: Gemini」。使うときだけ） |
-| `classroom-class-menu-{groupId}` | button | クラスカードの ⋮（一覧は `classroom-class-menu-{groupId}-list`） |
-| `classroom-class-archive-{groupId}` | button (`role="menuitem"`) | ⋮ の「アーカイブ」（確認の小さな画面を開く） |
-| `classroom-class-archive-dialog` | div (`role="dialog"`) | カードの ⋮ からのアーカイブの確認のダイアログ（［アーカイブしない］で閉じる） |
-| `classroom-class-archive-confirm-message` | p | その確認の説明 |
-| `classroom-class-archive-cancel` / `classroom-class-archive-confirm` | button | その確認の［アーカイブしない］/［アーカイブする］（開いたときにフォーカス） |
-| `classroom-review-band` | section | 「確認が必要な課題」の帯（どの課題にも `unreturnedCount` が無いとき（古い API）・課題が無いときは出ない。数の無い課題（レッスンなど）は帯に出ない） |
-| `classroom-review-item-{classroomId}` | li | 帯の 1 件（クラス名・課題名・「返却していない {数}」） |
-| `classroom-review-open-{classroomId}` | button | 帯の［開く］（その課題の詳細を［メンバー］で開く＝返却する画面） |
-| `classroom-review-none` | span | 帯の「返却していない提出はありません。」（全部の課題の数がそろって 0 のときだけ） |
-| `classroom-class-list` | ul | クラス一覧（カード 4 列。クラスが 0 件のときは出ない） |
-| `classroom-class-list-scroll` | div | カードの一覧の枠（9 クラス目からこの枠の中だけがスクロールする） |
-| `classroom-class-list-empty` | p | クラス一覧の空メッセージ（クラスを読み終わって 0 件のときだけ） |
-| `classroom-class-list-loading-whole` | div | クラスがまだ届いていないときの全体の読みこみ中の形（輪と「読み込み中…」・#3572） |
-| `classroom-class-list-assignments-loading` | span | 読み上げだけの「課題を読み込み中…」（カードが課題を待つあいだ・#3572） |
-| `classroom-class-card-{groupId}` | li | クラスカード |
-| `classroom-class-open-{groupId}` | button | クラスカード本体（クリックでクラスをひらく） |
-| `classroom-class-evaluate-{groupId}` | button | クラスカードの「採点」 |
-| `classroom-class-import-gc` | button | クラス一覧の「Google Classroom からインポート」（Google ログイン時のみ） |
-| `classroom-teacher-logout-confirm-box` / `classroom-teacher-logout-confirm-message` | div / p | ログアウトの前の確認「返却していないコメントは消えます。ログアウトしますか？」（ヘッダーの下・右に重ねて出す。メニューバーの「ログアウト」からでも出る） |
-| `classroom-teacher-logout-cancel` / `classroom-teacher-logout-confirm` | button | 確認の［とどまる］（コメントを残す）/［ログアウトする］ |
-| `classroom-teacher-open-work-confirm-box` / `classroom-teacher-open-work-confirm-message` | div / p | 生徒の作品を開く前の確認（#1983。ヘッダーの下・右に重ねて出す）。エディタに保存していない変更があるときだけ出る。message の `data-kind` が `own`（先生自身の作品「エディタにある先生の作品に、保存していない変更があります。…」）か `opened`（前に開いた生徒の作品を先生が変えた「…生徒の作品の上の変更で、どこにも保存されていません。…」） |
-| `classroom-teacher-open-work-cancel` / `classroom-teacher-open-work-confirm` | button | 確認の［やめる］（開かない）/［開く］（エディタの作品を置きかえて開く） |
-| `classroom-class-create-section` | input | 作成: セクション（オプション） |
-| `classroom-class-settings-open-{groupId}` | button | クラスカードの「⚙ 設定」（クラスの設定の画面を開く） |
-| `classroom-class-settings-{groupId}` | form | クラス設定のインライン編集フォーム |
-| `classroom-class-settings-name/year/section/count` | input | クラス設定の各フィールド（それぞれ見えるラベル付き） |
-| `classroom-class-settings-co-teacher-input` | input | 共同管理者メール入力（クラス単位） |
-| `classroom-class-settings-add-co-teacher` | button | 共同管理者を追加 |
-| `classroom-class-settings-remove-co-teacher-{email}` | button | 共同管理者を削除 |
-| `classroom-class-settings-archive` | button | アーカイブ/もどす（アーカイブは 2 段階確認: 1 回目で確認表示、2 回目で実行） |
-| `classroom-class-settings-archive-confirm-message` | p | アーカイブ確認メッセージ |
-| `classroom-class-settings-archive-cancel` | button | アーカイブ確認のキャンセル |
-| `classroom-class-settings-save` / `classroom-class-settings-cancel` | button | 保存 / キャンセル |
-| `classroom-class-settings-save-hint` | button | ［保存］が押せない理由（足りない必須チェック: 生成AI / ルビティー）。押すとそのチェックへスクロールしてフォーカス。足りないチェックが無いときは出ない |
-| `classroom-class-ai-settings` | div | クラス設定の「このクラスで使う AI」欄（生成AI とルビティーの 2 行を常に表示） |
-| `classroom-class-ai-genai` | div | 「学校の生成AI に相談」の行 |
-| `classroom-class-ai-genai-unsaved` | span | 生成AI の行の「未保存」の印（保存済みの値から変わったときだけ） |
-| `classroom-class-ai-service-none/gemini/chatgpt/other` | button | 「使わない / Gemini / ChatGPT / その他」（選んでいるものは `aria-pressed="true"`。Claude は出さない） |
-| `classroom-class-ai-confirm-panel` | div | 生成AI を選んだときだけ行の下に開く確認（条件・確認チェック・URL） |
-| `classroom-class-ai-confirm` | checkbox | 「このクラスは条件を満たしています（必須）」。未チェックだと保存できない。サービスを変えると外れる |
-| `classroom-class-ai-url-change` | button | 「生徒が開くページを変える（いまは …）」。必須のチェックと同じ行の右。押すと URL の入力欄を出す（「その他」では出ず、最初から入力欄） |
-| `classroom-class-ai-url` | input | 生徒が開くページの URL（Gemini / ChatGPT は既定値入り） |
-| `classroom-class-ai-url-error` | span | URL の誤り（空・https 以外・18 歳以上限定サービス）。「試す」と同じ場所に出る |
-| `classroom-class-ai-try` | a | 「試す」＋外部リンクのアイコン（新しいタブ。URL が正しいときだけ表示） |
-| `classroom-class-ai-rubytee-row` | div | ルビティーの行 |
-| `classroom-class-ai-rubytee` | checkbox (`role="switch"`) | ルビティーのオン/オフ（既定オフ） |
-| `classroom-class-ai-rubytee-unsaved` | span | ルビティーの行の「未保存」の印 |
-| `classroom-class-ai-rubytee-confirm-panel` | div | ルビティーをオンにしたときだけ行の下に開く確認（条件・リンク・確認チェック） |
-| `classroom-class-ai-rubytee-conditions-summary` | span | ルビティーの条件の 1 行の要約 |
-| `classroom-class-ai-rubytee-conditions-toggle` | button | ［詳しく］/［閉じる］（`aria-expanded`）。条件の箇条書きを開く・畳む |
-| `classroom-class-ai-rubytee-conditions` | ul | ルビティーの条件の箇条書き（［詳しく］で開いたときだけ） |
-| `classroom-class-ai-rubytee-confirm` | checkbox | 「このクラスは上の条件を満たしています（必須）」。オンなのに未チェックだと保存できない。オフにすると外れる |
-| `classroom-class-ai-rubytee-terms` / `classroom-class-ai-rubytee-privacy` | a | 利用規約 / プライバシーポリシー（新しいタブ・外部リンクのアイコン付き） |
-| `classroom-class-ai-rubytee-unconfirmed` | p | 確認の仕組みより前に有効にしたクラス（`rubytee.confirmed` が無い）の「まだ確認されていません」 |
-| `classroom-class-ai-preview` | aside | 「生徒の画面はこうなります」の見本（幅 1100px 未満では `display: none`） |
-| `classroom-class-ai-preview-consult` | span | 見本のコード画面の「AI に相談」の顔（生成AI を使うときだけ） |
-| `classroom-class-ai-preview-consult-ruby` | span | 見本の Ruby 画面の「AI に相談」の顔（生成AI を使うときだけ） |
-| `classroom-class-ai-preview-consult-off` | p | 生成AI を使わないときの説明 |
-| `classroom-class-ai-preview-rubytee` | span | 見本の顔のパネルの［ルビティーにまかせる］（生成AI を使うときだけ。`data-on="true/false"`。オフは薄く表示） |
-| `classroom-class-ai-preview-rubytee-off` | p | 生成AI を使い、ルビティーがオフのときの説明 |
-| `classroom-class-ai-preview-rubytee-no-genai` | p | 生成AI を使わず、ルビティーがオンのときの説明（ルビティーは顔のパネルから使う） |
-| `classroom-show-archived` | button | 見出しの行の「アーカイブ済みのクラス（{count}）」（アーカイブ済みが 1 件以上のとき表示）。押すとカードがアーカイブ済みに切りかわり、文言が「クラスに戻る」になる（`aria-expanded`） |
-| `classroom-archived-class-list` | ul | アーカイブ済みクラスのカード一覧 |
-| `classroom-class-restore-{groupId}` | button | アーカイブ済みクラスカードの「元に戻す」 |
-| `classroom-board` | div | 課題管理ボード（クラス内のメイン領域） |
-| `classroom-class-tabs` | div (tablist) | クラスの中のタブの行（クラスの画面と採点の画面の両方に出る） |
-| `classroom-board-tab-stream` / `classroom-board-tab-classwork` / `classroom-board-tab-now` / `classroom-board-tab-grading` | button (tab) | クラスの中の［ストリーム］［授業］［いまの様子］［採点］タブ（`aria-selected`。最初は［ストリーム］。採点の画面では［採点］が選ばれる。採点の画面からほかのタブへ移るときは離れる確認を通る） |
-| `classroom-board-class-settings` | button | タブの行の右端の［⚙ クラスの設定］（ストリーム・授業のとき） |
-| `classroom-board-settings-view` | div | クラスの中で開いたクラスの設定の画面（中のフォームは `classroom-class-settings-{groupId}`） |
-| `classroom-board-stream-band` | div | ［ストリーム］の上のクラスの色の帯（クラス名・年度・セクション・人数） |
-| `classroom-board-current` | section | ストリームの左の「いまの課題」カード（授業日が今日の課題、無ければ授業日がいちばん近い課題） |
-| `classroom-board-current-title` | h3 | カードの見出し。📌 で決めた課題なら「今日の課題」、決めていなければ「いまの課題」 |
-| `classroom-board-current-name` | button | いまの課題の名前（押すと課題詳細へ） |
-| `classroom-board-current-date` | span | いまの課題の「授業日」（ラベル付き） |
-| `classroom-board-current-code` | span | いまの課題の参加コード（大きく） |
-| `classroom-board-current-fullscreen` | button | ［⛶ 全画面で映す］（ストリームの主ボタン。いまの課題を開き、その［⛶ 映す］画面 `classroom-projection` を出す。閉じるとストリームに戻る） |
-| `classroom-board-current-counts-{classroomId}` | span | いまの課題の「参加 N / N・提出 N」（レッスンの課題は「クリア N」）。読み込み中は「読み込み中…」、失敗は「-」 |
-| `classroom-board-current-empty` | p | 課題が無いクラスのいまの課題カードの案内 |
-| `classroom-board-current-undecided` | p | 授業日が未定の課題しか無いクラスのいまの課題カードの案内（#3470） |
-| `classroom-board-current-unscheduled` | p | 期限内の課題が授業日の読めない課題だけ（期限切れと混ざるときも）のクラスのいまの課題カードの案内。［今日にする］ではなく行の 📌 を押す案内（#4194） |
-| `classroom-board-current-expired` | p | 保存期限の切れた課題しか無いクラスのいまの課題カードの案内（#3918） |
-| `classroom-board-retention-card` | section | ストリームの左の「保存期限」カード。`data-urgent="true"` は 7 日以内に消える課題があるとき（赤） |
-| `classroom-board-retention-card-item-{classroomId}` | button | 7 日以内に消える課題（押すとストリームの行と同じく［授業］でその課題へ） |
-| `classroom-board-retention-card-none` | p | 「7 日以内に消える課題はありません。」（灰色） |
-| `classroom-board-retention-card-next` | p | 次の保存期限（灰色。7 日以内のものが無いとき） |
-| `classroom-board-stream` | div | ［ストリーム］の右の記録の枠（件数が多いときはこの中だけスクロール） |
-| `classroom-board-stream-item-{type}-{classroomId}` | button | ストリームの 1 行。`{type}` は `created`（作成）/ `archived`（アーカイブ）/ `expiring`（残り 7 日以内の自動削除の予定。ほかの行と同じ灰色・赤い警告は `classroom-board-retention-card`）。押すと［授業］でその課題へ |
-| `classroom-board-stream-date-{type}-{classroomId}` | span | ストリームの行の右端の日付とラベル（「作成日」／「アーカイブした日」）。`expiring` の行には無い（日付は文中） |
-| `classroom-board-stream-empty` | p | ストリームが空のときの案内 |
-| `classroom-board-stream-loading` / `classroom-board-current-loading` / `classroom-board-list-loading` | div | 課題がまだ届いていないときの［ストリーム］の一覧・いまの課題・［授業］の一覧の読みこみ中の形（#3572） |
-| `classroom-board-stream-empty-standard` | div | ストリームが空のときの標準課題への案内（文とボタン） |
-| `classroom-board-stream-empty-standard-open` | button | ［📘 標準課題から作る］（［授業］に移って標準課題の画面を開く） |
-| `classroom-board-create-menu` | button | ［＋ 作成 ▾］（主ボタン）。開いた一覧は `classroom-board-create-menu-list`（`role="menu"`） |
-| `classroom-board-create` | button (menuitem) | 作成メニューの「課題」（課題の作成画面へ） |
-| `classroom-board-create-lesson` | button (menuitem) | 作成メニューの「レッスン」（「課題」のすぐ下。同じ作成画面へ。作ると説明タブでレッスン欄が開き、最初のコースの最初のレッスンが選ばれる） |
-| `classroom-board-create-standard` | button (menuitem) | 作成メニューの「📘 標準課題」（「レッスン」のすぐ下・#3036）。「標準課題から作成」のサブ画面を開く |
-| `classroom-standard-view` | form | 「標準課題から作成」のサブ画面 |
-| `classroom-standard-school` | select | 学校の種類の絞り込み |
-| `classroom-standard-list` | div | 単元と時間の一覧（この枠だけスクロール） |
-| `classroom-standard-series-{seriesId}` | div | 単元 1 つ（見出しと時間の行）。`seriesId` は単元の名前（`chat` など） |
-| `classroom-standard-series-check-{seriesId}` | checkbox | 単元をまとめて選ぶ（一部だけ選ぶと indeterminate） |
-| `classroom-standard-item-{assignmentId}` | div (button) | 時間の行。押すと右に中身を出す。`assignmentId` は時間の id（`chat-message` など） |
-| `classroom-standard-item-check-{assignmentId}` | checkbox | その時間を選ぶ |
-| `classroom-standard-created-{assignmentId}` | span | 時間の行の「✓ 作成済み」の札（このクラスで作った時間だけ。2 つ以上なら数も出す。#3432） |
-| `classroom-standard-detail` | section | 右の中身 |
-| `classroom-standard-detail-created` | p | 右の中身の「✓ このクラスで作成済みです。チェックして［作成］すると、もう 1 つできます。」（作成済みの時間を見ているときだけ。#3432） |
-| `classroom-standard-detail-goal` / `-lesson` / `-files` / `-version` | dd / ul / p | 中身のめあて・レッスン・資料（「先生だけ」「生徒にも見せる」の札）・残す版 |
-| `classroom-standard-teacher-note` | span | 資料の「先生だけ」の札の横の「生徒の画面には出しませんが、公開の資料です」（#3442。「標準課題から作成」と課題の［説明］の資料の一覧） |
-| `classroom-standard-summary` | span | 下の行の説明（何件を作るか。チェックが無ければチェックを促す文） |
-| `classroom-standard-cancel` / `classroom-standard-create` | button | ［キャンセル］／主ボタン［作成］・［N 件を作成］（チェックが無ければ押せない・#3467） |
-| `classroom-standard-created-confirm` | div (dialog) | チェックした中に作成済みの時間があるときの確認のダイアログ「作成済みの課題をもう 1 つ作成しますか？」（#3467） |
-| `classroom-standard-created-confirm-cancel` / `classroom-standard-created-confirm-create` | button | 確認のダイアログの［キャンセル］（作らずに戻る）／［作成する］ |
-| `classroom-standard-error` | p | 標準課題を読み込めなかった |
-| `classroom-standard-success` | div | 作ったあとの成功のアラート（授業の一覧） |
-| `classroom-board-standard-mark-{classroomId}` | span | 課題の行の「📘 第 N 時」（標準課題から作った課題で、同じ単元の番号が 2 種類以上あるときだけ） |
-| `classroom-board-name-{classroomId}` | span | 課題の行の名前（切れたときは `title` に全文） |
-| `classroom-board-current-mark-{classroomId}` | span | 課題の行の「いまの課題」（📌 が無いとき、生徒の一覧の帯に出るいまの課題の行だけ） |
-| `classroom-board-section-standard-{topic}` | span | トピックの見出しの「📘 標準課題から」（課題が全部標準課題から作ったものなら） |
-| `classroom-standard-new-version` | div | 課題の［説明］の、標準課題の新しい版の知らせ（#3037。新しい版があるときだけ） |
-| `classroom-standard-diff-toggle` / `classroom-standard-apply` | button | 知らせの［違いを見る］（開いていれば［違いを閉じる］）／［新しい版の内容にする］ |
-| `classroom-standard-apply-confirm` / `classroom-standard-apply-ok` / `classroom-standard-apply-cancel` | div / button / button | ［新しい版の内容にする］の確認のダイアログと、その［置きかえる］／［キャンセル］（#3427） |
-| `classroom-standard-diff` / `classroom-standard-diff-{key}` | dl / dd | 違いの一覧と、その 1 つ（`key` は `title` / `goal` / `lessons` / `project` / `starter` / `files`） |
-| `classroom-standard-diff-none` | p | 課題に入る部分に違いが無い |
-| `classroom-standard-applied` | p | ［新しい版の内容にする］のあと、保存するまでの一言 |
-| `classroom-standard-materials` / `classroom-standard-materials-files` | div / ul | 課題の［説明］の「📘 標準課題の資料」と、その一覧（`li` の `data-audience` が `teacher` / `student`） |
-| `classroom-assignment-standard-source` | p | 「詳しい設定」の「もとにした標準課題: {id} の版 {version}」 |
-| `classroom-assignment-advanced-summary-standard` | span | 「詳しい設定」の要約の「標準課題: 版 X」（保存していなければ `data-changed="true"`） |
-| `classroom-board-create-topic` | button (menuitem) | 作成メニューの「トピック」（トピックを追加の小さな画面へ） |
-| `classroom-board-more-menu` | button | 右上の ⋮（中に `classroom-board-download-class`） |
-| `classroom-board-empty` | p | ボードの空メッセージ |
-| `classroom-board-empty-standard` | div | ［授業］が空のときの標準課題への案内（文とボタン） |
-| `classroom-board-empty-standard-open` | button | ［📘 標準課題から作る］（標準課題の画面を開く） |
-| `classroom-board-section-{topic}` | div | トピックセクション（未設定は `-none`） |
-| `classroom-board-section-title-{topic}` | h3 | セクションの見出し（未設定は `-none` =「トピックなし」） |
-| `classroom-board-later-toggle-{topic}` | button | トピックの中の「これからの課題（N）」の見出し（授業日が先・未定の課題があるときだけ。`aria-expanded`。先生の画面では開いておき、押すと閉じる。未設定は `-none`） |
-| `classroom-board-later-list-{topic}` | ul | 「これからの課題」の行の一覧（開いているときだけ。未設定は `-none`） |
-| `classroom-topic-menu-{topic}` | button | トピック見出しの ⋮ |
-| `classroom-topic-rename-{topic}` | button (menuitem) | 「名前を変更」（見出しがその場の入力欄になる） |
-| `classroom-topic-rename-input-{topic}` | input | リネーム入力（Enter/blur で確定） |
-| `classroom-topic-remove-{topic}` | button (menuitem) | 「削除」（課題側はトピックなしへ） |
-| `classroom-topic-add-dialog` | form (dialog) | 「トピックを追加」の小さな画面 |
-| `classroom-topic-add-input` | input | トピック名 |
-| `classroom-topic-add-cancel` / `classroom-topic-add` | button | ［キャンセル］［追加］ |
-| `classroom-board-row-{classroomId}` | li | 課題行 |
-| `classroom-board-row-toggle-{classroomId}` | button | 課題行本体（押すとその場で開く・`aria-expanded`。開く行は 1 つだけ） |
-| `classroom-board-row-date-{classroomId}` | span | 閉じた行の「授業日」（ラベル付き。利用者の時間帯の日付） |
-| `classroom-board-row-date-undecided-{classroomId}` | span | 閉じた行の「授業日 未定」（授業日が未定の課題・#3470） |
-| `classroom-board-row-tags-{classroomId}` | span | 行の数の札のまとまり（出す札が無い行には無い） |
-| `classroom-board-row-tag-joined-{classroomId}` / `classroom-board-row-tag-submitted-{classroomId}` / `classroom-board-row-tag-cleared-{classroomId}` | span | 「参加 N/N」「提出 N」（レッスンの課題は「クリア N」）。行を開いたか、いまの課題カードで数を読み込んだ課題だけ |
-| `classroom-board-row-tag-unreturned-{classroomId}` | span | 「返却していない N」（課題の一覧の `unreturnedCount` が 1 以上の課題） |
-| `classroom-board-row-tag-now-{classroomId}` | span | 「いま N 人」（青。その課題をいま開いている席の数。1 人以上のときだけ） |
-| `classroom-board-pin-{classroomId}` | button | 行の左の 📌（`aria-pressed`。押すと今日の課題にする・もう一度押すと外す。決めた行は「今日」が付く） |
-| `classroom-board-pin-toast` | div | 📌 のあとのトースト「今日の課題を「〜」にしました」/「今日の課題を外しました」 |
-| `classroom-board-legend` | p | ［授業］の一覧の枠（`classroom-board-list`）の外、すぐ下の凡例（📌 と「いま N 人」の意味。一覧がスクロールしても見えたまま） |
-| `classroom-board-now` | div | ［いまの様子］のタブの中身 |
-| `classroom-board-now-grid` | ul | 座席の格子（この枠の中だけスクロール） |
-| `classroom-board-now-seat-{seatNumber}` | button / li | 席。開いている課題があれば button（押すとその課題のメンバータブでその席を開く）、無ければ「—」の li |
-| `classroom-board-now-legend` / `classroom-board-now-legend-{classroomId}` | ul / li | 凡例（課題名と人数・「— = 開いていない」） |
-| `classroom-board-now-loading` / `classroom-board-now-failed` | p | 読み込み中・読めなかったときの 1 行 |
-| `classroom-board-expiry-mark-{classroomId}` | span | 閉じた行の保存期限の札（保存期限 7 日以内のときだけ）。`data-expiry="near"` は淡い赤の札（⚠ +「保存期限: 日付」・印は `data-icon="warning"`）、`data-expiry="expired"` は期限の切れた灰色の札（砂時計 +「保存期限切れ」・印は `data-icon="hourglass"`）。期限の切れた行の `classroom-board-row-{classroomId}` には `data-expired="true"` が付く（名前と日付を薄くする） |
-| `classroom-board-row-menu-{classroomId}` | button | 課題行の ⋮（中にトピック・授業日・共有） |
-| `classroom-board-topic-{classroomId}` | select | ⋮ の「トピック」 |
-| `classroom-board-date-{classroomId}` | input | ⋮ の「授業日」（並び順キー） |
-| `classroom-board-date-undecide-{classroomId}` | button | ⋮ の「授業日を未定にする」（標準課題から作り、授業日が決まっている課題だけ・#3470） |
-| `classroom-board-row-detail-{classroomId}` | div | 開いた行の中身 |
-| `classroom-board-row-code-{classroomId}` | span | 開いた中の「参加コード」 |
-| `classroom-board-retention-{classroomId}` | span | 開いた中の灰色の保存期限（7 日より先） |
-| `classroom-board-row-description-{classroomId}` | p | 開いた中の説明の 1 行目（読み込み後・説明があるときだけ） |
-| `classroom-board-row-counts-{classroomId}` | span | 開いた中の「提出済み・参加済み（N 人中）」（開いたときに読み込む） |
-| `classroom-board-row-lesson-cleared-{classroomId}` | span | 開いた中の「課題クリア N」（レッスンの課題だけ・#1603） |
-| `classroom-board-lesson-mark-{classroomId}` | span | 閉じた行の「レッスン」の印（レッスンの課題だけ・#1603） |
-| `classroom-board-open-{classroomId}` | button | 開いた中の［課題を開く］（課題詳細へ） |
-| `classroom-board-archived-section` | div | アーカイブ済み課題セクション（1 件以上のとき表示） |
-| `classroom-board-archived-toggle` | button | 「アーカイブ済みの課題（{count}）」トグル |
-| `classroom-board-archived-list` | ul | アーカイブ済み課題の行一覧 |
-| `classroom-board-archived-row-{classroomId}` | li | アーカイブ済み課題行（保存期限を表示） |
-| `classroom-board-restore-{classroomId}` | button | アーカイブ済み課題の「元に戻す」 |
-| `classroom-board-expiry-{classroomId}` | div | 開いた中の保存期限の 1 行（保存期限 7 日以内のときだけ）。`data-expiry="near"` は赤の自動削除の警告（⚠ +「{日付} に自動で削除されます」）、`data-expiry="expired"` は期限の切れた課題の灰色の 1 行（砂時計 +「保存期限切れ（{日付}）。まもなく自動で削除されます」・印は `data-icon="hourglass"`） |
-| `classroom-board-download-{classroomId}` | button | 開いた中の「全作品ダウンロード」（その課題だけ。期限の切れた課題でも出る） |
-| `classroom-board-download-class` | button (menuitem) | ⋮の「全課題の提出物をダウンロード」（active + アーカイブ済みを 1 つの zip に） |
-| `classroom-retention-banner` | div | 課題詳細の保存期限の赤い警告（残り 7 日以内のときだけ・保存期限の右）。期限が切れた課題では赤にせず、灰色の地と砂時計（`[data-icon="hourglass"]`）の「保存期限切れ（{日付}）。まもなく自動で削除されます。」 |
-| `classroom-retention-banner-download` | button | 警告の中の「全作品ダウンロード」 |
-| `classroom-share-assignment` | button | 課題詳細の「この課題を共有」（みんなの課題フォームを開く） |
-| `shared-form` | form | みんなの課題の共有フォーム |
-| `shared-form-title` / `shared-form-summary` | input | タイトル / 短い説明 |
-| `shared-form-level` | select | 学校種 |
-| `shared-form-subject` | select | 教科（制御語彙。学校種=その他のときは `shared-form-subject-free` input） |
-| `shared-form-grade-{n}` | checkbox | 対象学年 |
-| `shared-form-tags` | input | タグ（カンマ区切り・最大5） |
-| `shared-form-lesson-count` | input | 想定コマ数 |
-| `shared-form-url` | input | 補足資料 URL（https のみ。ガイダンス=`shared-form-url-hint`、エラー=`shared-form-url-error`） |
-| `shared-form-author-name` / `shared-form-author-affiliation` | input | 表示名（畳む側の外） / 所属表記（「詳しい設定」の中）。前回の値（localStorage・無ければ自分の投稿）を入れておく |
-| `shared-form-consent` | checkbox | CC BY 4.0 同意（未チェックだと送信不可） |
-| `shared-form-hint` | p | 何が公開されるかの 1 行（ボタンの行の［キャンセル］と［共有する］の間） |
-| `shared-form-advanced` | details | 「詳しい設定」（コマ数・タグ・補足資料 URL・所属を畳む。いつも閉じて始める） |
-| `shared-form-advanced-toggle` | summary | 「詳しい設定」の開閉（押すと開く・閉じる） |
-| `shared-form-advanced-summary` | span | 閉じていても出す、いまの値の 1 行（コマ数・タグ・補足資料・所属） |
-| `shared-form-advanced-summary-url-error` | span | 1 行の要約の中の、補足資料の URL の誤り（https でないとき）。赤（`$color-error`） |
-| `shared-form-submit` / `shared-form-cancel` | button | 共有する / キャンセル |
-| `shared-form-success` | p | 公開完了メッセージ（© 表示名 / CC BY 4.0） |
-| `classroom-board-shared-catalog` | button (menuitem) | 作成メニューの「みんなの課題からさがす」 |
-| `classroom-board-passcode-import` | button (menuitem) | 作成メニューの「合言葉で取り込み」 |
-| `classroom-board-share-{classroomId}` | button (menuitem) | 課題行の ⋮ の「共有」（説明ページかスターターがある課題だけ） |
-| `shared-catalog` | div | みんなの課題カタログ（ボードのサブ画面。開いている間はボードの中身を隠す） |
-| `shared-catalog-close` | button | 左上の ✕（名前は「課題一覧に戻る」）。課題一覧に戻る |
-| `shared-catalog-tab-all` / `shared-catalog-tab-mine` | button | すべて / 自分の投稿 タブ |
-| `shared-catalog-filter-level/subject/grade/tag` | select/input | 絞り込み（学校の種類・教科・学年・タグ。ラベル付き）。選ぶとすぐ絞り込む。タグは Enter か、入力が止まって 0.5 秒で |
-| `shared-catalog-list` / `shared-catalog-item-{id}` / `shared-catalog-open-{id}` | ul/li/button | カード一覧（学校・教科・学年の補助の文字・「#タグ」・投稿者・取り込み回数） |
-| `shared-catalog-load-more` | button | 次ページ読み込み（cursor があるときのみ） |
-| `shared-catalog-empty` | p | 空メッセージ |
-| `shared-catalog-detail` | div | 詳細（サブ画面。見出しは課題の題） |
-| `shared-detail-close` | button | 左上の ✕（名前は「みんなの課題に戻る」）。一覧に戻る |
-| `shared-detail-cancel` | button | 右下の［キャンセル］。一覧に戻る |
-| `shared-detail-more-menu` / `shared-detail-more-menu-list` | button/div | 見出しの行の右端の ⋮ とその中身 |
-| `shared-detail-credit` | p | 「© 表示名（所属） / CC BY 4.0」クレジット行（限定公開は「© 表示名（所属）」だけ。表示名が無いと出ない） |
-| `shared-detail-attrs` | p | 学校の種類・教科・学年の補助の文字（どれも無いと出ない） |
-| `shared-detail-starter` | p | スターター付きの説明 |
-| `shared-detail-url` | button | 補足資料（テキストボタン＋外部リンクのアイコン。押すと確認のダイアログを出す） |
-| `shared-detail-url-confirm` | div (`role="dialog"`) | 補足資料の確認のダイアログ「外部のサイトを開きますか？」（開く先の名前を出す。［キャンセル］でダイアログだけ閉じる） |
-| `shared-detail-url-open` / `shared-detail-url-cancel` | a/button | そのダイアログの［開く］（外部リンクのアイコン付き・rel=noopener・新しいタブ・開いたときにフォーカス。押すとダイアログも閉じる）/［キャンセル］ |
-| `external-link-icon` | svg | 新しいタブで開くリンクの外部リンクのアイコン（`aria-hidden`。読み上げは隣の見えない文字「（新しいタブで開きます）」） |
-| `shared-detail-import` | button | 右下の主ボタン［このクラスに取り込む］（published のみ表示） |
-| `shared-detail-report` | button (menuitem) | ⋮ の「通報」（他人の投稿のみ） |
-| `shared-report-form` / `shared-report-reason` / `shared-report-cancel` / `shared-report-submit` | dialog/textarea/button/button | 通報の確認のダイアログ（`ClassroomConfirmDialog`。ラベル「通報の理由」と補助の文字「（必須・200字まで）」）と［キャンセル］［通報を送る］ |
-| `shared-report-reason-hint` | span | 通報の理由のラベルの横の補助の文字（理由の欄の `aria-describedby`） |
-| `shared-report-sent` | p | 通報完了メッセージ |
-| `shared-detail-unlist` / `shared-detail-republish` | button (menuitem) | ⋮ の 取り下げる（確認のダイアログを出す）/ 再公開（確認なし）（自分の投稿） |
-| `shared-unlist-dialog` / `shared-unlist-cancel` / `shared-unlist-confirm` | div (`role="dialog"`)/button/button | 取り下げの確認のダイアログ「『{課題名}』を取り下げますか？」（`ClassroomConfirmDialog`。決める方は青の主ボタン）と［キャンセル］［取り下げる］。Esc と［キャンセル］では何もしない |
-| `shared-status-done` | div | 取り下げ・再公開の完了の知らせ「『{課題名}』を取り下げました / 再公開しました」。画面の左下のトースト（`#classroom-toast-region` の中） |
-| `shared-status-done-close` | button | 取り下げ・再公開の完了のトーストの ✕ |
-| `shared-card-limited-badge` / `shared-card-recommended-badge` | span | カードの 限定公開（灰色の枠）/ 推薦（緑の枠）の札（#1110） |
-| `shared-detail-recommended-note` | div | 自分の限定公開が推薦を受けたときの青の提案の帯（#1110・#3020。`data-kind="suggestion"`） |
-| `shared-detail-recommended-note-action` / `shared-detail-recommended-note-later` | button | 提案の帯の［みんなの課題に公開する］（⋮ の「みんなの課題に公開する」と同じ動き）/［あとで］（その投稿では帯を出さない） |
-| `shared-detail-broaden` | button (menuitem) | ⋮ の先頭の「みんなの課題に公開する」（自分の限定公開のみ・#1110） |
-| `shared-broaden-done` | div | 全体公開の完了の知らせ。画面の左下のトースト（`#classroom-toast-region` の中・5 秒で消える） |
-| `shared-broaden-done-close` | button | 全体公開の完了のトーストの ✕ |
-| `shared-import-success` | div | 取り込み完了の知らせ。画面の左下のトースト（`#classroom-toast-region` の中・10 秒で消える。マウスが乗っている・フォーカスが中にあるあいだは消えない） |
-| `shared-import-success-close` | button | 取り込み完了のトーストの ✕ |
-| `shared-import-open` | button | 取り込み完了のトーストの「課題を開く」。取り込んだ課題を開く（トーストも閉じる） |
-| `classroom-teacher-header` | header | 紫のヘッダー（「← エディタに戻る｜クラス管理 › …」・ベル・アバター） |
-| `classroom-teacher-back-to-editor` | button | ヘッダー左の「← エディタに戻る」（クラス管理を閉じる。共有モーダルの「戻る」の代わり） |
-| `classroom-breadcrumbs` | nav | ヘッダーの中のいまいる所（クラス管理 › {クラス名} › 課題を作成などのサブビュー｜{課題名}）。いまの画面は `aria-current="page"` |
-| `classroom-breadcrumb-class-list` / `classroom-breadcrumb-assignments` | button | いまいる所の「クラス管理」（クラス一覧へ）/ {クラス名}（クラスの画面へ）のリンク |
-| `classroom-breadcrumb-assignment-name` | span | 課題詳細のいまいる所の末尾（課題名） |
-| `classroom-breadcrumb-assignment-detail` | button | Google Classroom に共有の画面で、課題名（課題詳細へ戻る） |
-| `classroom-board-create-name` / `classroom-board-create-submit` | input / button | インライン課題作成（課題名） |
-| `classroom-board-reuse` | button (menuitem) | 作成メニューの「課題を再利用」 |
-| `classroom-board-reuse-view` | div | 再利用ビュー（全課題を日付降順） |
-| `classroom-board-reuse-filter` | select | 再利用ビューのクラスフィルタ |
-| `classroom-board-reuse-copy-{classroomId}` | button | このクラスに複製 |
-| `classroom-avatar-email` | span | アカウントメニュー内のユーザーメール（OIDC トークンに email がある場合のみ。旧 `classroom-teacher-email` は廃止） |
-| `classroom-board-create-cancel` / `classroom-board-reuse-cancel` | button | インラインフォームのキャンセル |
-| `classroom-breadcrumb-assignments` | button | いまいる所のクラス名リンク（クラスの画面へ戻る。testid は「課題一覧」だった頃の名前のまま。クラスに属さない古い課題では「課題一覧」） |
-| `classroom-ungrouped-list` | div | クラス未所属の課題のフォールバック一覧（develop 互換） |
-| `classroom-ungrouped-open-{classroomId}` | button | 未所属課題をひらく |
-| `classroom-phase-teacher-group-manage` | div | 組管理フェーズのルート |
-
-### 強制退室通知 / 退室リクエスト (Issue #692)
-
-| data-testid | 要素 | 説明 |
-|------------|------|------|
-| `classroom-seat-kick-request-{seatNumber}` | span | 先生の課題詳細の座席グリッドに表示する退室依頼アイコン（`classroom-status-icon-kickRequested`）のバッジ |
-| `classroom-member-kick-request-panel` | div | 先生メンバー詳細パネルに表示される依頼一覧 |
-| `classroom-kick-request-row-{requestId}` | div | 1 リクエストの行 |
-| `classroom-kick-request-approve-{requestId}` | button | 「席を用意する」（kick + リクエスト削除）。色はお知らせ・状況のパネルの［席を用意する］と同じ濃いオレンジ（`$color-attention-action`）。確認を挟まずに退室させる |
-| `classroom-kick-request-reject-{requestId}` | button | 「ことわる」（リクエストのみ削除）|
-
-### お知らせセンター (先生)
-
-| data-testid | 要素 | 説明 |
-|------------|------|------|
-| `classroom-notifications-button` | button | ベル（クリックでパネル開閉） |
-| `classroom-notifications-badge` | span | 未読数（10 以上は「9+」。未読 0 で非表示） |
-| `classroom-notifications-panel` | div | 一覧パネル（先頭 5 件プレビュー） |
-| `classroom-notifications-menu-button` | button | パネルヘッダー右の ⋮ |
-| `classroom-notifications-menu` | div | ⋮ メニュー |
-| `classroom-notifications-mark-all-read` | button | すべて既読にする（未読 0 で無効） |
-| `classroom-notifications-open-all` | button | お知らせを開く（全件一覧ページへ） |
-| `classroom-notification-item-{notificationId}` | button | パネル内のお知らせ 1 件（クリックでリンク先へ + パネルを閉じる） |
-| `classroom-notification-unread-dot` | span | 未読ドット（未読アイテムのみ） |
-| `classroom-notifications-empty` | div | お知らせ 0 件のとき |
-| `classroom-notifications-page` | div | 全件一覧ページ（`teacher-notifications` フェーズ） |
-| `classroom-breadcrumb-top` | button | お知らせの一覧ページのいまいる所の「クラス管理」（トップ = クラス一覧へ） |
-| `classroom-notifications-back` | button | 左下の「戻る」（クラス一覧へ） |
-| `classroom-notification-page-item-{notificationId}` | button | 一覧ページ内のお知らせ 1 件 |
-| `classroom-notifications-pager` / `-prev` / `-next` | div / button | ページャ（10 件/ページ） |
-
----
 
 ## Playwright MCP でのテスト
 
@@ -496,6 +24,27 @@ http://localhost:8601?no_beforeunload=1&devlogin=<DEV_BYPASS_TOKEN>
 - **URL からは消える**: エディタは `devlogin` を読み取った直後に、アドレスバーの URL からこのパラメータだけを取り除きます（`history.replaceState`。ほかのパラメータとハッシュは残る）。スクリーンショット・履歴・共有した URL に値が写らないようにするためです。値はページを開いている間だけメモリに残り、保存されないので、**再読み込みするとログインは外れます**。もう一度 `?devlogin=` を付けて開いてください。
 - **値を書かない**: トークンの値を PR / Issue のコメント・PR 本文・コミット（コード・テスト・メッセージ）・スクリーンショットの説明に書かないでください。手順は `?devlogin=<DEV_BYPASS_TOKEN>` / `Authorization: Bearer <DEV_BYPASS_TOKEN>` のように**キー名で**書き、値は `.env` から読みます。テストにはダミーの値を使います。
 - **コミット前と CI で止まる**: 追跡ファイルに `DEV_BYPASS_TOKEN` の値（16 文字以上）が入っていると（`DEV_BYPASS_TOKEN=<値>` の形も、Playwright スクリプトや docs の手順に書いた `?devlogin=<値>` の URL の形も）、コミット前の検査（`.githooks/pre-commit`）と `npm run lint`（CI）が失敗します（`scripts/check-dev-bypass-token.mjs`）。空の値（`.env.example`）や `<DEV_BYPASS_TOKEN>` / `${DEV_BYPASS_TOKEN}` のようなプレースホルダー、`?devlogin=1` のような短いダミーは通ります。autopilot が GitHub に書くエラー文も `sanitizeForSurface` が `DEV_BYPASS_TOKEN=` / `devlogin=` / `Bearer` の値を伏せます。
+
+### Google Classroom の取り込みを、人間のログイン無しで確かめる（stg）
+
+`tools/playwright-verify/google-classroom-mock.mjs` を使う。Google のログインのボタンと許可の画面をブラウザの中で替え、stg のサーバーが
+Google の代わりに答える（`infra/smalruby-classroom/lambda/google-classroom-mock.ts`。応答の形は本物から採った）。画面・サーバー・保存は本物のまま動く。
+
+```js
+const google = await installGoogleClassroomMock(context, { credential: DEV_TOKEN, onlyMyClasses: true });
+```
+
+- 場面（`ok`・`many`・`empty`・`denied`・`expired`・`noroster`・`nopost`・`notteacher`・`lostpost`・`closed`・`unchecked`）の一覧と使い方は、ファイルの頭のコメント。
+- `?devlogin=` では Google の先生にならず、取り込みのボタンが出ない。ログインの画面の `google-mock-signin` を押す。
+- `onlyMyClasses: true` で、クラスが 1 つも無い先生から始められる（stg の確認用の先生は、ほかの確認のクラスをたくさん持っている）。
+- 作ったものは `google.cleanup()` で片づける。
+- 課題の配信（`courseWork`）もモックが答える（形は本物から採った）。配信だけができない場面は `nopost`（許可が足りない）・`notteacher`（そのクラスの先生でない）・`lostpost`（課題はできたのに返事だけ失われる）。
+  配信した課題は、サーバーのプログラムが動いているあいだだけ覚える。まだ形を採っていない呼び出し（トピックを作る など）は 501 になる。
+- まとめて取り込み、標準課題を割り当てる流れ（途中で切れたときのやり直しを含む）は `verify-classroom-prepare.mjs` で確かめる（`ONLY=lost`・`ONLY=odd,plain` のように場面を絞れる）。English・「にほんご」の画面は `ONLY=lang`、取り込みから続きまでの通しは `ONLY=through`、クラスの無いアカウントからつなぎ直して続けるのは `ONLY=empty`、クラスを選ぶ画面でアカウントを選び直すのは `ONLY=choose-account`、「なにもしない」のクラスと席の断りは `ONLY=assign-nothing`（`google.prompts()` で、アカウントを選ぶ窓を求めたかを見る）。
+- 授業の開始の通し（はじめての週 → 続きの週 → 次の時間 → 単元の最後）は、下の「授業の開始の通し」。
+- 今日の課題を決めて配信する流れ（失敗・返事が届かない・2 つのタブ・共同の先生・ログアウト・続きの週を含む）は `verify-classroom-today.mjs` で確かめる（`ONLY=ok,cut` のように場面を絞れる）。
+- dev server で流すときは、`GOOGLE_CLIENT_ID` に何かの値が要る（モックなので `mock` でよい）。API の宛先は stg にする。
+- 動いているかは `verify-classroom-google-mock.mjs` で確かめる（1 分ほど・読むだけ）。
 
 ### tools/playwright-verify/ の手動 E2E スクリプト
 
@@ -522,7 +71,60 @@ BASE=https://preview.smalruby.app/<slug>/ node verify-classroom-student-flow-e2e
 - 結果は `tmp/verify-classroom-student-flow-e2e/results.json`（手順ごとの PASS / FAIL と測った値）とスクショ。
 - docs のスクリーンショット（0301〜0346 と、クラスの課題を選ぶ 0367〜0372 の生徒の画面）は API をスタブするスクリプトで撮る: `DOCS_SHOTS=1 node verify-classroom-viewport.mjs`（番号選び・参加完了・課題パネル・おかえりなさい・課題の一覧）と `DOCS_SHOTS=1 node verify-classroom-menu-submit.mjs`（メニューバー・提出確認・提出できました・提出サムネイルの事前設定）。`BASE` にはプレビューの URL も使える。
 
+生徒の[ふりかえり](screens/student-reflection.md)は `verify-classroom-reflection.mjs` で確かめる（API はスタブ。`PART=flow`・`catchup`・`tabs`・`fits`・`phone` のように分けて流せる）。先生と生徒の本物の通しは、下の「振り返りと返却の通し」。
+
 別の Chromebook で始める流れ（席を待つ・先生が席を用意する）だけなら、`verify-classroom-seat-takeover.mjs` が受け入れ基準の番号つきで 2 分ほどで確かめます。
+
+#### 授業の開始の通し（stg・人間のログインは要らない）
+
+[授業を始めるストーリー](stories/lesson-start.md)の受け入れ基準を、先生 1・生徒 3 の本物の画面で、週をまたいで確かめるのが `tools/playwright-verify/verify-classroom-lesson-start.mjs` です。基準の番号（A1〜）つきで PASS / FAIL を出します。
+
+```bash
+cd tools/playwright-verify
+BASE=https://preview.smalruby.app/<slug>/ node verify-classroom-lesson-start.mjs   # ONLY=weeks のように場面を絞れる
+```
+
+| 場面 | 見るもの |
+|---|---|
+| `weeks` | 提案 → 1 回で配信 → 映す → 生徒が入る（先に入った 1 人が進められる・まだの番号が分かる）→ 7 日後（何もしない）→ 次の時間 → 前の課題のアドレスから入る → 単元の最後 |
+| `unposted` | 配信できないまま授業が始まっても、生徒は入って進められる。同じ番号が 2 回入っても 1 人に数える |
+| `failures` | 配信の失敗（`nopost`・`notteacher`・`expired`・通信が切れる・`lostpost`）を続けて。どれも、すぐ下のボタンで直せる |
+
+- 週の移りかわりは、課題の授業日を前の日にして作る。そのため、生徒の「参加した日」は今日のままで、続きの週の生徒の画面の札は「新しい課題」になる（本当の翌週は「前回のつづき」）。続きの週の人数を 0 から数えることは、ブラウザの時計を進める `verify-classroom-today.mjs` の `weekcount` が見る。
+- 1 つずつの細かい場面（2 つのタブ・共同の先生・ログアウト・つないでいないクラスなど）は `verify-classroom-today.mjs`。共通の準備と片づけは `classroom-lesson-kit.mjs`。
+- 作ったクラスと課題は、最後に片づける。
+
+#### 振り返りと返却の通し（stg・人間のログインは要らない）
+
+[授業を振り返るストーリー](stories/reflection.md)の受け入れ基準を、先生と生徒の 2 つのブラウザを同時に動かして確かめるのが `tools/playwright-verify/verify-classroom-reflection-e2e.mjs` です。基準の番号（R1〜）つきで PASS / FAIL を出します。生徒の操作はタップだけです。
+
+```bash
+cd tools/playwright-verify
+BASE=https://preview.smalruby.app/<slug>/ ONLY=lesson,stays,unit,overlap,devices,nextday node verify-classroom-reflection-e2e.mjs   # 3 分ほど（2 つずつ並べて流す）
+BASE=https://preview.smalruby.app/<slug>/ ONLY=halfyear node verify-classroom-reflection-e2e.mjs                              # 1 分ほど（速さを測るので単独で流す）
+```
+
+| 場面 | 見るもの |
+|---|---|
+| `lesson` | 参加 → 今日の回 → ここから出す（要求が届かない・届いたのに返事が来ない）→ 先生の画面に届く → 出し直す → 先生が今日の課題を替える |
+| `stays` | 回を移らずに出すあいだに、先生が今日の課題を替える（提出が届かない・届く）・アーカイブする。見ていた回のまま |
+| `unit` | 単元が 2 つ・トピックなし・未定・片づけた・レッスンだけの回の並びと札 → 先生がその場で返す → 「もう一度」の回と、出していない回を取り戻す → 一覧から返却済みの課題へ移る |
+| `overlap` | 先生が書いているあいだ・返したあとに直しているあいだ・送っている途中に、出し直しが重なる。まとめて返却 |
+| `devices` | 2 つのタブ・別の端末・共用のパソコン（読み込みの途中も見る）・別の端末で入り直す・先生が席を空ける |
+| `nextday` | きのうから開いたままのページで続きを始める |
+| `halfyear` | 20 回分を順に見る速さ（コンテナの回線と、下り 5Mbps・遅れ 100ms）と、1300×600 でタップだけの通し |
+
+- 「返却はまだ」と日をまたぐ動きは、生徒のブラウザの時計を 1 日進めて作る（提出した日はサーバーが付けるので、前の日の提出は作れない）。そのため `unit` では、いま出した作品にも「返却はまだ」が付く。
+- 保存期限が切れた課題は作れないので、サーバーの単体テスト（`handler-my-class-submissions.test.ts`）が見る。
+- 確認用の先生は stg にたくさんのクラスを持っていて、クラスの一覧を開くのに 15 秒以上かかることがある。`WAIT_MS` を短くしない。
+- 失敗すると、先生と生徒の画面を `tmp/verify-classroom-reflection-e2e/fail-*.png` に残す。
+
+速さの目安（2026-12-29・20 回・1 回の画像 185KB・コンテナの headless）:
+
+| 回線 | 開いてから最初の回 | 次の回へ（文字） | 次の回へ（画像） |
+|---|---|---|---|
+| コンテナの回線 | 0.6 秒 | 中央 0.06 秒・最大 0.8 秒 | 中央 0.1 秒・最大 0.9 秒 |
+| 下り 5Mbps・遅れ 100ms | 0.6 秒 | 中央 0.07 秒・最大 0.6 秒 | 中央 0.5 秒・最大 0.8 秒 |
 
 #### 提出・保存期限・期限切れを AI の回で確かめる（stg・devcontainer の中）
 
@@ -575,11 +177,11 @@ await page.evaluate(() => {
 ### 実行方法
 
 ```bash
-# 認証なしテスト（バリデーション、CORS等）
 docker compose run --rm -w /app/infra/smalruby-classroom infra npm run test:integration
-
-# 教師フロー含む全テスト（DEV_BYPASS_TOKEN を使用）
-docker compose run --rm -w /app/infra/smalruby-classroom -e GOOGLE_ID_TOKEN=<DEV_BYPASS_TOKEN> infra npm run test:integration
 ```
 
-`DEV_BYPASS_TOKEN` は `infra/smalruby-classroom/.env.stg` に記載されています。
+宛先（`CLASSROOM_API_ENDPOINT`）と `DEV_BYPASS_TOKEN` は、`infra/smalruby-classroom/.env`（`.env.stg` への symlink）から読みます。
+`DEV_BYPASS_TOKEN` があれば教師フローも動き、無ければ skip されて、認証なしのテスト（バリデーション・CORS など）だけになります。
+本物の先生のトークンで流すときは `-e GOOGLE_ID_TOKEN=...` を渡します（こちらを優先します）。
+
+devcontainer の中では、プロキシを通すために `NODE_USE_ENV_PROXY=1` を付けて直接流します。

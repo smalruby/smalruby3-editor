@@ -1,7 +1,7 @@
 /**
  * @jest-environment node
  */
-// 先生の［授業］の行（#4627）。札が並んでも課題の名前を読めること、「いまの課題」の札が 📘 の札と別のクラスで
+// 先生の［授業］の行（#4627）。札が並んでも課題の名前を読めること、「今日の課題」の札が 📘 の札と別のクラスで
 // 見た目は同じであること、期限の切れた行で薄くする一覧に入っていることを、CSS の規則で確かめる。
 import fs from 'fs';
 import path from 'path';
@@ -33,8 +33,8 @@ const hasSelector = (selector) => {
 };
 
 describe('classroom-modal.css — the row of the classwork list (#4627)', () => {
-    test('the「Current assignment」mark has its own rule with today’s look', () => {
-        // 📘 の札と比べない（📘 の札を直したら、このテストも落ちて「いまの課題」の札を直させてしまう）。
+    test('the「今日の課題」mark has its own rule with today’s look', () => {
+        // 📘 の札と比べない（📘 の札を直したら、このテストも落ちて「今日の課題」の札を直させてしまう）。
         // 見た目はクラスを分ける前と同じ値（地 $color-background・文字 $color-action）。
         expect(declsOf('.board-row-current-mark')).toEqual({
             flex: 'none',
@@ -48,7 +48,7 @@ describe('classroom-modal.css — the row of the classwork list (#4627)', () => 
         });
     });
 
-    test('the「Current assignment」mark is dimmed on an expired row like the other marks', () => {
+    test('the「今日の課題」mark is dimmed on an expired row like the other marks', () => {
         expect(hasSelector('.board-row-expired .board-row-main .board-row-standard-mark')).toBe(true);
         expect(hasSelector('.board-row-expired .board-row-main .board-row-current-mark')).toBe(true);
     });

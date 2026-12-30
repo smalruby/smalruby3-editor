@@ -39,6 +39,7 @@ const StudentAssignmentPanel = ({
     joinedInfo,
     pageIndex,
     replaceConfirm = null,
+    returnedNote = null,
     startMethod,
     studentLesson = null,
     onChooseStarter,
@@ -136,6 +137,7 @@ const StudentAssignmentPanel = ({
                 )}
             </div>
             {justJoined && <StudentPreviousComment previousComment={joinedInfo.previousComment} />}
+            {justJoined && returnedNote}
 
             <ErrorDisplay error={error} errorTitle={errorTitle} />
 
@@ -236,6 +238,8 @@ StudentAssignmentPanel.propTypes = {
         previousComment: PropTypes.object,
     }),
     pageIndex: PropTypes.number.isRequired,
+    // この課題の返却（一覧から移った先が返却済みのとき・#5302）
+    returnedNote: PropTypes.node,
     // decideStartMethod の結果 (#1793)。参加した直後だけ使う
     startMethod: PropTypes.shape({
         main: PropTypes.string.isRequired,

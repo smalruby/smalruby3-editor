@@ -32,11 +32,9 @@ paths:
 | `docs/classroom/architecture.md` | API ルート、データモデル、認証フローの確認 |
 | `docs/classroom/stories/` | **授業のストーリーと受け入れ基準**（変える前と確かめるとき） |
 | `docs/classroom/user-stories.md` | ユーザーフローの理解 |
-| `docs/classroom/screens/` | **画面カタログ**（画面ごとに 1 ファイル。画像・ふるまい・data-testid）。移した画面はここが正 |
-| `docs/classroom/ui-ux.md` | まだ移していない画面のスクリーンショット・UI パーツ・文言・操作 |
+| `docs/classroom/screens/` | **画面カタログ**（画面ごとに 1 ファイル。画像・ふるまい・data-testid） |
 | `docs/classroom/cost-estimate.md` | AWS/GCP 費用 |
-| `docs/classroom/source-code.md` | ファイル・関数の一覧 |
-| `docs/classroom/testing.md` | まだ移していない画面の **data-testid の一覧**（Playwright テストで参照）、テスト実行方法 |
+| `docs/classroom/testing.md` | テストの実行方法 |
 
 ## 主要ファイル
 
@@ -56,12 +54,11 @@ paths:
 
 ## UI フェーズ
 
-13 フェーズの詳細は `docs/classroom/ui-ux.md` を参照。各フェーズのルートには `data-testid` が付与されている（一覧は `docs/classroom/testing.md`）。
+画面の移り変わりと、いまの画面を見分ける `data-testid` は `docs/classroom/screens/common.md`。
 
 ## Playwright テスト
 
-画面カタログ（`docs/classroom/screens/README.md` の表）にある画面は、見た目・操作・`data-testid` がその画面のファイル 1 つにある。画面を変えたら、そのファイルだけを直す。
-まだ移していない画面は、見た目・操作が `docs/classroom/ui-ux.md`、`data-testid` が `docs/classroom/testing.md` にある。どの画面も、同じことを 2 か所に書かない。
+見た目・操作・`data-testid` は、画面カタログ（`docs/classroom/screens/README.md` の表）のその画面のファイル 1 つにある。画面を変えたら、そのファイルだけを直す。同じことを 2 か所に書かない。
 
 テスト用 URL:
 ```

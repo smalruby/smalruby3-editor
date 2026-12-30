@@ -354,6 +354,227 @@ describe('Smalruby Lessons: hint balloon', () => {
         expect(await getLogs()).toEqual([]);
     });
 
+    test('the blocks beside the Ruby are shrunk to fit, and their right end is not cut off (#5217)', async () => {
+        await loadUri(`${uri}?no_beforeunload=1&locale=ja`);
+        await driver.manage().window().setRect({ width: 1300, height: 800 });
+        await waitForLoadingFinished();
+        // それぞれのヒント 1 のプログラムだけにあるブロック
+        const pages = { 'ruby1-l1-read': 'こんにちは！', 'ruby1-l2-read': 'さわった！' };
+        for (const [challengeId, text] of Object.entries(pages)) {
+            await startChallenge(driver, challengeId);
+            await driver.wait(
+                async () => (await hintBlockText(driver)).includes(text),
+                20000,
+                `the hint blocks of ${challengeId} did not render`,
+            );
+            expect(await attrByTestId(driver, 'lesson-hint', 'data-compare')).toBe('true');
+            await driver.sleep(500);
+            const seen = await driver.executeScript(`
+                const frame = document.querySelector('[data-testid="lesson-hint-blocks"]');
+                const paths = Array.from(frame.querySelectorAll('.blocklyBlockCanvas .blocklyPath'));
+                return {frameRight: frame.getBoundingClientRect().right,
+                    blocksRight: Math.max(...paths.map((path) => path.getBoundingClientRect().right))};`);
+            expect(seen.blocksRight).toBeLessThanOrEqual(seen.frameRight);
+        }
+        // 狭い画面（768px 以下）では縦に重ねる。絵の枠も吹き出しの幅で止まり、吹き出しは横にスクロールしない
+        await driver.manage().window().setRect({ width: 700, height: 800 });
+        await driver.sleep(1000);
+        const overflow = await driver.executeScript(`
+            const body = document.querySelector('[data-testid="lesson-hint-compare"]').parentElement;
+            return body.scrollWidth - body.clientWidth;`);
+        expect(overflow).toBe(0);
+        await clickByTestId(driver, 'lesson-task-bar-quit');
+
+        expect(await getLogs()).toEqual([]);
+    });
+
+    test('blocks that are too wide keep a readable size, and scroll sideways to their right end (#5304)', async () => {
+        await loadUri(`${uri}?no_beforeunload=1&locale=ja`);
+        await driver.manage().window().setRect({ width: 1300, height: 800 });
+        await waitForLoadingFinished();
+        const measure = () =>
+            driver.executeScript(`
+                const frame = document.querySelector('[data-testid="lesson-hint-blocks-frame"]');
+                const canvas = frame && frame.querySelector('.blocklyBlockCanvas');
+                const scale = canvas && /scale\\(([\\d.]+)/.exec(canvas.getAttribute('transform') || '');
+                if (!scale || !canvas.querySelector('.blocklyPath')) return null;
+                frame.scrollLeft = frame.scrollWidth;
+                frame.scrollTop = frame.scrollHeight;
+                const cutBelow = Math.max(...Array.from(canvas.querySelectorAll('.blocklyPath'))
+                    .map((path) => path.getBoundingClientRect().bottom)) - frame.getBoundingClientRect().top -
+                    frame.clientHeight;
+                const compare = document.querySelector('[data-testid="lesson-hint-compare"]');
+                const paths = Array.from(canvas.querySelectorAll('.blocklyPath'));
+                const flyout = document.querySelector('[class*="blocks_blocks_"] .blocklyFlyout');
+                const balloon = document.querySelector('[data-testid="lesson-hint"]');
+                const board = document.querySelector('[data-testid="studuino-practice-board"]');
+                const overlap = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) *
+                    Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+                const where = (el) => el && ['left', 'top', 'right', 'bottom']
+                    .map((side) => Math.round(el.getBoundingClientRect()[side])).join();
+                return {scale: Number(scale[1]),
+                    page: Number(document.querySelector('[data-testid="lesson-hint-position"]')
+                        .textContent.match(/\\d+/)[0]),
+                    where: 'balloon ' + where(balloon) + ' palette ' + where(flyout) + ' board ' + where(board) +
+                        ' window ' + innerWidth + 'x' + innerHeight,
+                    boardLeft: board && board.getBoundingClientRect().left,
+                    overBoard: board ? overlap(board.getBoundingClientRect(), balloon.getBoundingClientRect()) : null,
+                    overPalette: flyout ? flyout.getBoundingClientRect().right -
+                        balloon.getBoundingClientRect().left : null,
+                    roomy: document.querySelector('[data-testid="lesson-hint"]').getAttribute('data-roomy'),
+                    stacked: compare && compare.getAttribute('data-stacked'),
+                    scrolls: frame.scrollWidth > frame.clientWidth,
+                    scrollsDown: frame.scrollHeight > frame.clientHeight,
+                    cutBelow,
+                    cut: Math.max(...paths.map((path) => path.getBoundingClientRect().right)) -
+                        frame.getBoundingClientRect().right};`);
+        // パレットにかかっていなければ true。かかっているとき・パレットが見つからないとき（null）は、落ちたときに分かるよう、それぞれの場所
+        const offPalette = (seen) => (seen.overPalette !== null && seen.overPalette <= 0) || seen.where;
+        const openPage = async (challengeId, page) => {
+            // 前のチャレンジのヒントが残っているうちにめくらないよう、やめてから始め、1 ページ目が出るのを待つ
+            if ((await countByTestId(driver, 'lesson-task-bar-quit')) > 0) {
+                await clickByTestId(driver, 'lesson-task-bar-quit');
+                await driver.wait(async () => (await countByTestId(driver, 'lesson-hint')) === 0, 10000);
+            }
+            await startChallenge(driver, challengeId);
+            await driver.wait(
+                async () =>
+                    (await countByTestId(driver, 'lesson-hint-position')) > 0 &&
+                    /^\D*1\D/.test(await textByTestId(driver, 'lesson-hint-position')),
+                20000,
+                `the hint of ${challengeId} did not open`,
+            );
+            for (let i = 1; i < page; i++) await clickByTestId(driver, 'lesson-hint-next');
+            await driver.wait(async () => {
+                const seen = await measure();
+                return Boolean(seen) && seen.page === page && seen.roomy === 'true';
+            }, 20000);
+            await driver.sleep(500);
+            return measure();
+        };
+        // ステージの左に出るページ: 500px に広げるとパレットのブロックが隠れるので、パレットの手前までにする
+        const besideStage = await openPage('ctrl-l5-hallway', 3);
+        expect(besideStage.scale).toBeGreaterThanOrEqual(0.549);
+        expect(besideStage.cut).toBeLessThanOrEqual(0);
+        expect(offPalette(besideStage)).toBe(true);
+        // 画面の右下に出るページ: 500px に広げると、読みながら操作する練習用の基板が隠れるので、基板の手前までにする（#5564）
+        // 窓が高いと基板の下に収まるので、授業のパソコンに近い高さで見る
+        await driver.manage().window().setRect({ width: 1300, height: 650 });
+        const besideBoard = await openPage('ctrl-l1-threshold', 4);
+        expect(besideBoard.scale).toBeGreaterThanOrEqual(0.549);
+        expect(besideBoard.cut).toBeLessThanOrEqual(0);
+        expect(besideBoard.boardLeft).toBeGreaterThan(0);
+        expect(besideBoard.overBoard).toBe(0);
+        expect(besideBoard.scrollsDown).toBe(false);
+        // ステージを小さくすると、ふつうの幅でも基板に重なる。高くしてもっと隠さないよう、枠の中を縦にも動かして読む（#5600）
+        const setStageSize = async (title) => {
+            await driver.executeScript(`document.querySelector('button[title="${title}"]').click()`);
+            await driver.wait(
+                () =>
+                    driver.executeScript(
+                        `return document.querySelector('button[title="${title}"]').getAttribute('aria-pressed') === 'true'`,
+                    ),
+                10000,
+                `the stage did not change its size: ${title}`,
+            );
+            // 広げる・狭める動きと、吹き出しの測り直し（300ms ごと）が済むまで
+            await driver.sleep(1000);
+        };
+        await setStageSize('小さいステージに切り替える');
+        const overBoard = await openPage('ctrl-l5-slow-car', 3);
+        expect(overBoard.scale).toBeGreaterThanOrEqual(0.549);
+        expect(overBoard.overBoard).toBeGreaterThan(0);
+        expect(overBoard.scrollsDown).toBe(true);
+        expect(overBoard.cut).toBeLessThanOrEqual(0);
+        expect(overBoard.cutBelow).toBeLessThanOrEqual(0);
+        await setStageSize('中サイズのステージに切り替える');
+        await driver.manage().window().setRect({ width: 1300, height: 800 });
+        // 甲子園の拡張機能が残るとステージが隠れ、練習用の基板が画面の外に置かれるので、基板のページのあとに開く
+        // ブロックの絵だけのページ: 吹き出しを広げても入らないので、枠の中を横にスクロールする
+        const alone = await openPage('koshien-l7-nearest', 3);
+        expect(alone.scale).toBeGreaterThanOrEqual(0.549);
+        expect(alone.scrolls).toBe(true);
+        expect(alone.cut).toBeLessThanOrEqual(0);
+        expect(offPalette(alone)).toBe(true);
+        // Ruby と並べるページ: 縦に重ねる
+        const beside = await openPage('ruby3-l2-read', 1);
+        expect(beside.scale).toBeGreaterThanOrEqual(0.549);
+        expect(beside.stacked).toBe('true');
+        expect(beside.cut).toBeLessThanOrEqual(0);
+        await clickByTestId(driver, 'lesson-task-bar-quit');
+
+        expect(await getLogs()).toEqual([]);
+    });
+
+    // 画面の写真の 1 点の色（[r, g, b]）。幕は pointer-events: none で elementFromPoint に出ないので、描かれた色で見る
+    const colorAt = async (x, y) => {
+        const png = await driver.takeScreenshot();
+        return driver.executeAsyncScript(
+            `const [png, x, y, done] = arguments;
+            const image = new Image();
+            image.onload = () => {
+                const canvas = document.createElement('canvas');
+                canvas.width = image.width;
+                canvas.height = image.height;
+                const context = canvas.getContext('2d');
+                context.drawImage(image, 0, 0);
+                const scale = image.width / window.innerWidth;
+                done(Array.from(context.getImageData(x * scale, y * scale, 1, 1).data).slice(0, 3));
+            };
+            image.src = 'data:image/png;base64,' + png;`,
+            png,
+            x,
+            y,
+        );
+    };
+
+    test.each([
+        ['the cover with holes', 'blocks-l0-snap', 'lesson-hint-dim'],
+        ['the spotlight on one place', 'blocks-l0-tabs', 'lesson-hint-spotlight'],
+    ])('the task bar and the full text are not darkened by %s (#5294)', async (name, challengeId, darkTestId) => {
+        await loadUri(`${uri}?no_beforeunload=1`);
+        await driver.manage().window().setRect({ width: 1300, height: 800 });
+        await waitForLoadingFinished();
+        await startChallenge(driver, challengeId);
+        await findByXpath(byTestId(darkTestId));
+        await driver.sleep(500);
+        const bar = await driver.executeScript(`
+            const r = document.querySelector('[data-testid="lesson-task-bar"]').getBoundingClientRect();
+            return {left: r.left, top: r.top, bottom: r.bottom, color: getComputedStyle(
+                document.querySelector('[data-testid="lesson-task-bar"]')).backgroundColor.match(/\\d+/g).map(Number)};`);
+        // バーの左の余白（字もボタンも無い所）の上から下まで、もとの地の色のまま（描くときの丸めで 1 ずれることがある）
+        const farthest = (color) => Math.max(...color.map((value, i) => Math.abs(value - bar.color[i])));
+        expect(farthest(await colorAt(bar.left + 4, bar.top + 2))).toBeLessThanOrEqual(2);
+        expect(farthest(await colorAt(bar.left + 4, bar.bottom - 2))).toBeLessThanOrEqual(2);
+        // バーのすぐ下（タブの行の左の端）は、これまでどおり暗い
+        expect(Math.max(...(await colorAt(bar.left + 2, bar.bottom + 4)))).toBeLessThan(160);
+
+        // マウスを乗せて出した全文のパネルも白いまま（文にも、「ガイド」の札にもかからない所で見る）
+        const textColor = () =>
+            driver
+                .executeScript(
+                    `const r = document.querySelector('[data-testid="lesson-task-bar-full-text"]').getBoundingClientRect();
+                    return [r.left + r.width * 0.7, r.top + 6];`,
+                )
+                .then(([x, y]) => colorAt(x, y));
+        const task = await driver.findElement({ css: '[data-testid="lesson-task-bar-task"]' });
+        await driver.actions().move({ origin: task }).perform();
+        await findByXpath(byTestId('lesson-task-bar-full-text'));
+        expect(await countByTestId(driver, darkTestId)).toBe(1);
+        expect(await textColor()).toEqual([255, 255, 255]);
+        await driver.actions().move({ x: 600, y: 400 }).perform();
+        await driver.wait(async () => (await countByTestId(driver, 'lesson-task-bar-full-text')) === 0, 5000);
+
+        // タップ（マウスではない押し方）で開いたままにすると、ヒントが小さくなって幕も消える（幕と一緒には出ない）
+        await clickByTestId(driver, 'lesson-task-bar-task');
+        await findByXpath(byTestId('lesson-task-bar-full-text'));
+        expect(await countByTestId(driver, darkTestId)).toBe(0);
+        expect(await textColor()).toEqual([255, 255, 255]);
+        await clickByTestId(driver, 'lesson-task-bar-quit');
+
+        expect(await getLogs()).toEqual([]);
+    });
+
     test('completing the challenge closes the balloon so it does not cover "You did it!" (#1528)', async () => {
         await loadUri(`${uri}?no_beforeunload=1`);
         await driver.manage().window().setRect({ width: 1300, height: 600 });

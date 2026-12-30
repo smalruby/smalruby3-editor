@@ -5,6 +5,7 @@ import fs from 'fs';
 import path from 'path';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
+import { hintBlocksHeight } from '../../../src/components/lesson-hint/lesson-hint-blocks.jsx';
 import LessonHint from '../../../src/components/lesson-hint/lesson-hint.jsx';
 import { HINT_FOCUS, HINT_TARGETS } from '../../../src/lib/lessons/hint-targets';
 import en from '../../../src/locales/en';
@@ -65,6 +66,26 @@ const addTarget = (className, rect) => {
 };
 
 describe('LessonHint', () => {
+    // jsdom には PointerEvent が無い（fireEvent が clientX を持たない Event になる）ので、MouseEvent から作る
+    beforeAll(() => {
+        if (typeof window.PointerEvent === 'undefined') {
+            class PointerEvent extends window.MouseEvent {
+                constructor(type, init = {}) {
+                    super(type, init);
+                    this.pointerId = init.pointerId;
+                    this.pointerType = init.pointerType || 'mouse';
+                }
+            }
+            window.PointerEvent = PointerEvent;
+        }
+    });
+
+    const drag = (handle, from, to, pointerType = 'mouse') => {
+        fireEvent.pointerDown(handle, { clientX: from.x, clientY: from.y, button: 0, pointerType, pointerId: 1 });
+        fireEvent.pointerMove(window, { clientX: to.x, clientY: to.y, buttons: 1, pointerType, pointerId: 1 });
+        fireEvent.pointerUp(window, { clientX: to.x, clientY: to.y, pointerType, pointerId: 1 });
+    };
+
     beforeEach(() => {
         jest.useFakeTimers();
     });
@@ -362,6 +383,36 @@ describe('LessonHint', () => {
         expect(noPlace.queryByTestId('lesson-hint-spotlight')).not.toBeInTheDocument();
         expect(noPlace.queryByTestId('lesson-hint-dim')).not.toBeInTheDocument();
         expect(noPlace.getByTestId('lesson-hint').getAttribute('data-side')).toBe('left-bottom');
+    });
+
+    describe('the task bar is never darkened (#5294)', () => {
+        const addTaskBar = () => {
+            addTarget('x', { left: 0, top: 48, right: 1300, bottom: 88 }).dataset.testid = 'lesson-task-bar';
+        };
+
+        test('the dark cover with holes starts below the task bar', () => {
+            addTaskBar();
+            addTarget('green-flag_green-flag_x', { left: 930, top: 96, right: 962, bottom: 128 });
+            addTarget('stage_stage-wrapper_x', { left: 930, top: 134, right: 1292, bottom: 406 });
+            const { getByTestId } = renderHint({ spotlight: true, target: HINT_TARGETS.GREEN_FLAG });
+            expect(getByTestId('lesson-hint-dim').style.clipPath).toBe('inset(88px 0 0 0)');
+        });
+
+        test('the shadow of the spotlight on one place starts below the task bar', () => {
+            addTaskBar();
+            addTarget('x', { left: 100, top: 96, right: 200, bottom: 130 }).dataset.testid = 'mobile-side-rail-ruby';
+            const { getByTestId } = renderHint({ spotlight: true, target: HINT_TARGETS.RUBY_TAB });
+            const spotlight = getByTestId('lesson-hint-spotlight');
+            expect(spotlight.style.top).toBe('92px');
+            // 影は箱の外に出るので、上だけを課題バーの下の端（箱の上の端から -4px）で切り、ほかの 3 辺は切らない
+            expect(spotlight.style.clipPath).toBe('inset(-4px -200vmax -200vmax -200vmax)');
+        });
+
+        test('nothing is cut off when there is no task bar on the screen', () => {
+            addTarget('x', { left: 100, top: 96, right: 200, bottom: 130 }).dataset.testid = 'mobile-side-rail-ruby';
+            const { getByTestId } = renderHint({ spotlight: true, target: HINT_TARGETS.RUBY_TAB });
+            expect(getByTestId('lesson-hint-spotlight').style.clipPath).toBeFalsy();
+        });
     });
 
     describe('a page of the group of the flag and the stage (#4975)', () => {
@@ -700,8 +751,692 @@ describe('LessonHint', () => {
         const div = getByTestId('lesson-hint-blocks');
         // 500×0.8 + 16 = 416px → 見える 216px（中身 200px = 500 × 0.4）に縮める
         expect(scratchBlocks.workspace.setScale).toHaveBeenCalledWith(0.4);
-        expect(div.style.width).toBe('216px');
+        // 枠の幅は縮める前のまま（見える幅は max-width: 100% が決める。#5217）
+        expect(div.style.width).toBe('416px');
         expect(div.style.height).toBe('36px');
+    });
+
+    // 0.55 倍より小さいと字が読めない（#5304）
+    describe('blocks that do not fit at the readable size (0.55 times)', () => {
+        const BLOCKS_XML = '<xml><block type="looks_sayforsecs"></block></xml>';
+        let available;
+        let mocks;
+
+        const wideBlocks = (width) => {
+            const scratchBlocks = makeScratchBlocks();
+            scratchBlocks.workspace.getBlocksBoundingBox = () => ({ left: 0, top: 0, right: width, bottom: 50 });
+            scratchBlocks.workspace.setScale = jest.fn((scale) => {
+                scratchBlocks.workspace.scale = scale;
+            });
+            return scratchBlocks;
+        };
+
+        beforeEach(() => {
+            available = 320;
+            mocks = [
+                // CSS と同じ決まり: 枠は使える幅まで（max-width: 100%）。min-width は max-width より強い
+                jest.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function () {
+                    const width = Math.min(parseFloat(this.style.width) || 0, available);
+                    return {
+                        width: Math.max(width, parseFloat(this.style.minWidth) || 0),
+                        height: parseFloat(this.style.height) || 300,
+                    };
+                }),
+                jest.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => available),
+            ];
+        });
+
+        afterEach(() => mocks.forEach((mock) => mock.mockRestore()));
+
+        test('are drawn at 0.55 times in a frame that scrolls sideways, not smaller', () => {
+            const scratchBlocks = wideBlocks(1000);
+            const { getByTestId } = renderHint({ scratchBlocks, blocksXml: BLOCKS_XML });
+            expect(scratchBlocks.workspace.scale).toBeCloseTo(0.55);
+            // 1000×0.55 + 16 = 566px。右の端まで枠の中にある
+            expect(getByTestId('lesson-hint-blocks').style.minWidth).toBe('566px');
+            expect(getByTestId('lesson-hint-blocks-frame')).toContainElement(getByTestId('lesson-hint-blocks'));
+            const css = fs.readFileSync(
+                path.resolve(__dirname, '../../../src/components/lesson-hint/lesson-hint.css'),
+                'utf8',
+            );
+            const rule = css.slice(css.indexOf('\n.blocks-frame {')).split('}')[0];
+            expect(rule).toContain('overflow-x: auto');
+        });
+
+        test('widen the balloon when there are only blocks', () => {
+            const { getByTestId } = renderHint({ scratchBlocks: wideBlocks(1000), blocksXml: BLOCKS_XML });
+            expect(getByTestId('lesson-hint').getAttribute('data-roomy')).toBe('true');
+        });
+
+        test('do not widen the balloon over the palette', () => {
+            // 1024×768: パレットの右が 313px。右の端が 640px の吹き出しは、500px に広げるとパレットを隠す
+            const blocks = addTarget('blocks_blocks_x', { left: 0, top: 86, right: 645, bottom: 768 });
+            blocks.appendChild(addTarget('blocklyFlyout', { left: 62, top: 117, right: 313, bottom: 768 }));
+            blocks.appendChild(addTarget('blocklySvg', { left: 0, top: 117, right: 645, bottom: 768 }));
+            addTarget('x', { left: 654, top: 117, right: 1016, bottom: 709 }).setAttribute(
+                'data-testid',
+                'koshien-practice-game',
+            );
+            const { getByTestId } = renderHint({ scratchBlocks: wideBlocks(1000), blocksXml: BLOCKS_XML });
+            const balloon = getByTestId('lesson-hint');
+            expect(balloon.getAttribute('data-roomy')).toBe('true');
+            expect(balloon.style.getPropertyValue('--hint-max-width')).toBe('352px');
+        });
+
+        test('do not widen the balloon over the practice board, also when it is opened later (#5564)', () => {
+            const { getByTestId } = renderHint({ scratchBlocks: wideBlocks(1000), blocksXml: BLOCKS_XML });
+            const balloon = getByTestId('lesson-hint');
+            const maxWidth = () => parseFloat(balloon.style.getPropertyValue('--hint-max-width'));
+            expect(maxWidth()).toBe(500);
+            // 右下の角の吹き出しは右の端が画面の端の 8px 手前。ふつうの幅（352px）はパネルにかからず、500px はかかる
+            const right = window.innerWidth - 8 - 372;
+            const board = addTarget('x', { left: right - 222, top: 0, right, bottom: window.innerHeight });
+            board.setAttribute('data-testid', 'studuino-practice-board');
+            act(() => {
+                jest.advanceTimersByTime(300);
+            });
+            expect(balloon.getAttribute('data-roomy')).toBe('true');
+            expect(maxWidth()).toBeLessThanOrEqual(372);
+            expect(maxWidth()).toBeGreaterThan(352);
+            // たたむと、また広げる
+            board.remove();
+            act(() => {
+                jest.advanceTimersByTime(300);
+            });
+            expect(maxWidth()).toBe(500);
+        });
+
+        test('a dragged balloon comes back when the practice board is folded and opened again (#5616)', () => {
+            const right = window.innerWidth - 8 - 372;
+            const addBoard = () => {
+                const el = addTarget('x', { left: right - 222, top: 0, right, bottom: window.innerHeight });
+                el.setAttribute('data-testid', 'studuino-practice-board');
+                return el;
+            };
+            const board = addBoard();
+            const { getByTestId } = renderHint({ scratchBlocks: wideBlocks(1000), blocksXml: BLOCKS_XML });
+            const balloon = getByTestId('lesson-hint');
+            balloon.getBoundingClientRect = () => {
+                const left = parseFloat(balloon.style.left) || 0;
+                const top = parseFloat(balloon.style.top) || 0;
+                const width =
+                    parseFloat(balloon.style.maxWidth) ||
+                    parseFloat(balloon.style.getPropertyValue('--hint-max-width')) ||
+                    352;
+                return { left, top, right: left + width, bottom: top + 300, width, height: 300 };
+            };
+            // 見張りの間隔を待たずに、同じ描画で直る（ずれた場所を見せない）
+            const resize = () => fireEvent(window, new Event('resize'));
+            resize();
+            const start = parseFloat(balloon.style.left);
+            drag(getByTestId('lesson-hint-drag-handle'), { x: start + 10, y: 500 }, { x: start - 10, y: 440 });
+            const dragged = balloon.getAttribute('style');
+            expect(parseFloat(balloon.style.left)).toBe(start - 20);
+            board.remove();
+            resize();
+            // 500px に広がり、右の端に収めるために左へずれる
+            expect(balloon.style.left).toBe(`${window.innerWidth - 8 - 500}px`);
+            addBoard();
+            resize();
+            expect(balloon.getAttribute('style')).toBe(dragged);
+        });
+
+        test('a balloon dragged while the practice board is folded does not hide the board when it opens (#5616)', () => {
+            const right = window.innerWidth - 8 - 372;
+            const { getByTestId } = renderHint({ scratchBlocks: wideBlocks(1000), blocksXml: BLOCKS_XML });
+            const balloon = getByTestId('lesson-hint');
+            balloon.getBoundingClientRect = () => {
+                const left = parseFloat(balloon.style.left) || 0;
+                const top = parseFloat(balloon.style.top) || 0;
+                const width = parseFloat(balloon.style.getPropertyValue('--hint-max-width')) || 352;
+                return { left, top, right: left + width, bottom: top + 300, width, height: 300 };
+            };
+            const resize = () => fireEvent(window, new Event('resize'));
+            resize();
+            const edge = () => {
+                const { left, right: r } = balloon.getBoundingClientRect();
+                return { left, right: r };
+            };
+            const start = edge();
+            expect(start.right - start.left).toBe(500);
+            drag(
+                getByTestId('lesson-hint-drag-handle'),
+                { x: start.left + 10, y: 500 },
+                { x: start.left + 6, y: 440 },
+            );
+            const wide = edge();
+            const board = addTarget('x', { left: right - 222, top: 0, right, bottom: window.innerHeight });
+            board.setAttribute('data-testid', 'studuino-practice-board');
+            resize();
+            // 狭くなった分は左をあけ、右の端を保つ。幅も動かした場所で決めるので、少しもかからない（#5636）
+            expect(edge()).toEqual({ left: right, right: wide.right });
+            board.remove();
+            resize();
+            expect(edge()).toEqual(wide);
+        });
+
+        // 広げる幅は、動かしていないときの置き場所ではなく、生徒が動かした場所で決める（#5636）
+        describe('widened after the student dragged the balloon (#5636)', () => {
+            const { innerHeight } = window;
+            // ふつうの幅（352px）と 372px まではかからず、500px に広げると横に重なるパネル
+            const right = window.innerWidth - 8 - 372;
+            // はじめの窓では、吹き出し（高さ 300px）の上の端より 50px 下まである
+            const bottom = innerHeight - 8 - 300 + 50;
+            const resize = (height = window.innerHeight) => {
+                window.innerHeight = height;
+                fireEvent(window, new Event('resize'));
+            };
+            const page = (props) => (
+                <IntlProvider locale="en" messages={en}>
+                    <LessonHint
+                        count={7}
+                        index={1}
+                        target={HINT_TARGETS.PALETTE}
+                        title={title}
+                        onClose={jest.fn()}
+                        onFinish={jest.fn()}
+                        onNext={jest.fn()}
+                        onPrev={jest.fn()}
+                        {...props}
+                    />
+                </IntlProvider>
+            );
+            const setup = () => {
+                const blocksPage = page({ scratchBlocks: wideBlocks(1000), blocksXml: BLOCKS_XML });
+                const utils = render(blocksPage);
+                const balloon = utils.getByTestId('lesson-hint');
+                balloon.getBoundingClientRect = () => {
+                    const left = parseFloat(balloon.style.left) || 0;
+                    const top = parseFloat(balloon.style.top) || 0;
+                    const width =
+                        parseFloat(balloon.style.maxWidth) ||
+                        parseFloat(balloon.style.getPropertyValue('--hint-max-width')) ||
+                        352;
+                    return { left, top, right: left + width, bottom: top + 300, width, height: 300 };
+                };
+                resize();
+                const moveBy = (x, y) => {
+                    const { left, top } = balloon.getBoundingClientRect();
+                    const from = { x: left + 10, y: top + 10 };
+                    drag(utils.getByTestId('lesson-hint-drag-handle'), from, { x: from.x + x, y: from.y + y });
+                };
+                return { ...utils, balloon, blocksPage, box: () => balloon.getBoundingClientRect(), moveBy };
+            };
+            const addBoard = () =>
+                addTarget('x', { left: right - 222, top: 0, right, bottom }).setAttribute(
+                    'data-testid',
+                    'studuino-practice-board',
+                );
+            afterEach(() => {
+                window.innerHeight = innerHeight;
+            });
+
+            test('does not get wider over the practice board when the window gets higher', () => {
+                addBoard();
+                const { balloon, box, moveBy } = setup();
+                moveBy(0, -60);
+                const dragged = balloon.getAttribute('style');
+                expect(box().left).toBeGreaterThanOrEqual(right);
+                resize(innerHeight + 300);
+                expect(balloon.getAttribute('style')).toBe(dragged);
+                const { top, width } = box();
+                moveBy(0, -10);
+                resize();
+                expect(box()).toMatchObject({ top: top - 10, width });
+                expect(box().left).toBeGreaterThanOrEqual(right);
+                resize(innerHeight);
+                expect(box()).toMatchObject({ top: top - 10, width });
+            });
+
+            test('does not cover the practice board on a page seen before the drag', () => {
+                window.innerHeight = innerHeight + 300;
+                addBoard();
+                const { balloon, blocksPage, box, moveBy, rerender } = setup();
+                // 動かす前は基板の下に置くので、広い
+                expect(box().width).toBe(500);
+                rerender(page({ index: 0 }));
+                expect(box().width).toBe(352);
+                moveBy(0, -310);
+                rerender(blocksPage);
+                expect(balloon.getAttribute('data-roomy')).toBe('true');
+                expect(box().top).toBeLessThan(bottom);
+                expect(box().left).toBeGreaterThanOrEqual(right);
+            });
+
+            test('comes back to the width it was dragged at, also over the board', () => {
+                window.innerHeight = innerHeight + 300;
+                addBoard();
+                const { balloon, box, moveBy } = setup();
+                moveBy(0, -310);
+                expect(box().width).toBe(500);
+                const dragged = balloon.getAttribute('style');
+                resize(innerHeight + 200);
+                resize(innerHeight + 300);
+                expect(balloon.getAttribute('style')).toBe(dragged);
+            });
+
+            test('keeps the wide width when the student put it over the palette', () => {
+                const blocks = addTarget('blocks_blocks_x', { left: 0, top: 86, right: 645, bottom: 768 });
+                blocks.appendChild(addTarget('blocklyFlyout', { left: 62, top: 117, right: 313, bottom: 768 }));
+                blocks.appendChild(addTarget('blocklySvg', { left: 0, top: 117, right: 645, bottom: 768 }));
+                const { box, moveBy } = setup();
+                moveBy(100 - box().left, -60);
+                resize(innerHeight + 100);
+                expect(box()).toMatchObject({ left: 100, width: 500 });
+            });
+
+            // 動かした場所の右には、授業で見るステージがある
+            describe('with the stage on the right', () => {
+                const stageLeft = 660;
+                beforeEach(() => {
+                    addTarget('stage_stage-wrapper_x', { left: stageLeft, top: 117, right: 1016, bottom: 709 });
+                });
+
+                test('does not get wider over the stage on the next page', () => {
+                    addBoard();
+                    const { balloon, blocksPage, box, moveBy, rerender } = setup();
+                    rerender(page({ index: 0 }));
+                    // 基板の上で、ステージのすぐ左に置く（基板はもう隠れているので、広げても新しくは隠さない）
+                    moveBy(300 - box().left, -60);
+                    expect(box().right).toBeLessThanOrEqual(stageLeft);
+                    rerender(blocksPage);
+                    expect(balloon.getAttribute('data-roomy')).toBe('true');
+                    expect(box().left).toBe(300);
+                    expect(box().right).toBeLessThanOrEqual(stageLeft);
+                });
+
+                test('keeps the wide width when the student put it over the stage', () => {
+                    const { box, moveBy } = setup();
+                    moveBy(400 - box().left, -60);
+                    resize(innerHeight + 100);
+                    expect(box()).toMatchObject({ left: 400, width: 500 });
+                });
+            });
+        });
+
+        test('narrow the balloon again when a lower window brings it up to the practice board (#5564)', () => {
+            const innerHeight = window.innerHeight;
+            // ふつうの幅（352px）はかからず、500px は横に重なるパネル。はじめは吹き出し（高さ 300px）の上にある
+            const right = window.innerWidth - 8 - 372;
+            addTarget('x', { left: right - 222, top: 0, right, bottom: innerHeight - 8 - 300 }).setAttribute(
+                'data-testid',
+                'studuino-practice-board',
+            );
+            const { getByTestId } = renderHint({ scratchBlocks: wideBlocks(1000), blocksXml: BLOCKS_XML });
+            const maxWidth = () => parseFloat(getByTestId('lesson-hint').style.getPropertyValue('--hint-max-width'));
+            expect(maxWidth()).toBe(500);
+            try {
+                window.innerHeight = innerHeight - 100;
+                act(() => {
+                    window.dispatchEvent(new Event('resize'));
+                });
+                expect(maxWidth()).toBeLessThanOrEqual(372);
+                expect(maxWidth()).toBeGreaterThan(352);
+            } finally {
+                window.innerHeight = innerHeight;
+            }
+        });
+
+        test('do not widen the balloon until its taller blocks reach the practice board above it (#5564)', () => {
+            // 高さ 300px の吹き出しのすぐ上までのパネル。絵が 0.55 倍より大きくなる幅まで広げると、高くなって届く
+            addTarget('x', {
+                left: 0,
+                top: 0,
+                right: window.innerWidth,
+                bottom: window.innerHeight - 8 - 300,
+            }).setAttribute('data-testid', 'studuino-practice-board');
+            // 600×0.55 + 16 = 346px。枠（320px）が 26px 広がるまでは、0.55 倍のまま
+            const { getByTestId } = renderHint({ scratchBlocks: wideBlocks(600), blocksXml: BLOCKS_XML });
+            const maxWidth = parseFloat(getByTestId('lesson-hint').style.getPropertyValue('--hint-max-width'));
+            expect(maxWidth).toBeGreaterThan(352);
+            expect(maxWidth).toBeLessThanOrEqual(352 + 26);
+        });
+
+        test('the height at a frame width is rounded up as it is drawn (#5564)', () => {
+            const heightAt = (frameWidth) =>
+                hintBlocksHeight({ readableWidth: 346, readableHeight: 117, frameWidth });
+            // 枠に入らないあいだは 0.55 倍のまま。上限は 0.8 倍
+            expect(heightAt(320)).toBe(117);
+            // 101 × 400 / 330 + 16 = 138.4…
+            expect(heightAt(416)).toBe(139);
+            // 101 × 0.8 / 0.55 + 16 = 162.9…
+            expect(heightAt(900)).toBe(163);
+        });
+
+        test('widen the balloon when fewer lines of text make up for the taller blocks (#5564)', () => {
+            const size = mocks[0].getMockImplementation();
+            // 400px より広いと、文の行が減って 20px 低くなる吹き出し。絵が高くなる分（10px）を足しても 300px に届かない
+            mocks[0].mockImplementation(function () {
+                if (this.getAttribute('data-testid') !== 'lesson-hint') return size.call(this);
+                return { width: 352, height: parseFloat(this.style.maxWidth) > 400 ? 280 : 300 };
+            });
+            addTarget('x', {
+                left: 0,
+                top: 0,
+                right: window.innerWidth,
+                bottom: window.innerHeight - 8 - 300,
+            }).setAttribute('data-testid', 'studuino-practice-board');
+            const { getByTestId } = renderHint({ scratchBlocks: wideBlocks(600), blocksXml: BLOCKS_XML });
+            const balloon = getByTestId('lesson-hint');
+            expect(balloon.style.getPropertyValue('--hint-max-width')).toBe('500px');
+            // 測るために変えた幅を残さない
+            expect(balloon.style.maxWidth).toBe('');
+        });
+
+        test('do not count the enlarged blocks as the normal height when a panel is opened later (#5564)', () => {
+            const { getByTestId } = renderHint({ scratchBlocks: wideBlocks(600), blocksXml: BLOCKS_XML });
+            const balloon = getByTestId('lesson-hint');
+            const maxWidth = () => parseFloat(balloon.style.getPropertyValue('--hint-max-width'));
+            expect(maxWidth()).toBe(500);
+            // 広げたあとに描き直した絵（0.55 倍の 44px から 10px 高い。jsdom には ResizeObserver が無いので、ここで書く）
+            getByTestId('lesson-hint-blocks').style.height = '54px';
+            // いまの高さ（300px）では 5px 届き、ふつうの幅の高さ（290px）では届かないパネル
+            addTarget('x', {
+                left: 0,
+                top: 0,
+                right: window.innerWidth,
+                bottom: window.innerHeight - 8 - 295,
+            }).setAttribute('data-testid', 'studuino-practice-board');
+            act(() => {
+                jest.advanceTimersByTime(300);
+            });
+            expect(maxWidth()).toBeGreaterThan(352);
+            expect(maxWidth()).toBeLessThan(500);
+        });
+
+        // ふつうの幅でもパネルに重なるページ（小さいステージ）。絵を縮めていたとき（#5304 の前）より高くしない（#5600）
+        describe('over a practice panel that the normal width already covers', () => {
+            const MARGIN = 8;
+            // 絵のほか（ヘッダー・文・ボタン）の高さ
+            const REST = 200;
+            const byTestId = (id) => document.querySelector(`[data-testid="${id}"]`);
+            // 画面の下から `reach` px まで来るパネル
+            const addPanel = (reach) => {
+                const panel = addTarget('x', {
+                    left: 0,
+                    top: 0,
+                    right: window.innerWidth,
+                    bottom: window.innerHeight - MARGIN - reach,
+                });
+                panel.setAttribute('data-testid', 'studuino-practice-board');
+                return panel;
+            };
+            const blocksOf = (right, bottom) => {
+                const scratchBlocks = wideBlocks(right);
+                scratchBlocks.workspace.getBlocksBoundingBox = () => ({ left: 0, top: 0, right, bottom });
+                return scratchBlocks;
+            };
+            const frameStyle = () => byTestId('lesson-hint-blocks-frame').style;
+
+            beforeEach(() => {
+                const size = mocks[0].getMockImplementation();
+                // 吹き出しの高さは、絵の枠の高さで決まる
+                mocks[0].mockImplementation(function () {
+                    if (this.getAttribute('data-testid') !== 'lesson-hint') return size.call(this);
+                    const blocks = parseFloat(byTestId('lesson-hint-blocks').style.height) || 0;
+                    const { height, maxHeight } = frameStyle();
+                    const frame = parseFloat(height) || Math.min(blocks, parseFloat(maxHeight) || Infinity);
+                    return { width: 352, height: REST + frame };
+                });
+            });
+
+            test('keeps the height it had with the shrunk blocks, and scrolls the frame down', () => {
+                addPanel(REST);
+                const scratchBlocks = blocksOf(1000, 300);
+                const { getByTestId } = renderHint({ scratchBlocks, blocksXml: BLOCKS_XML });
+                // 縮めていたとき: 300 × 0.304 + 16 = 107.2。いま: 300 × 0.55 + 16 = 181
+                expect(frameStyle().maxHeight).toBe('108px');
+                expect(frameStyle().overflowY).toBe('auto');
+                expect(getByTestId('lesson-hint').style.getPropertyValue('--hint-max-width')).toBe('352px');
+                // 絵は 0.55 倍のまま。測るために変えた高さを残さない
+                expect(scratchBlocks.workspace.scale).toBeCloseTo(0.55);
+                expect(frameStyle().height).toBe('');
+            });
+
+            // 前は、0.8 倍で描いた絵で吹き出しがいっぱいになると、スクロールバーの分だけ狭い枠に合わせて縮めていた
+            test('counts the scroll bar of the balloon that the blocks had when they were drawn at 0.8 times', () => {
+                mocks[1].mockImplementation(function () {
+                    // 0.8 倍: 300 × 0.8 + 16 = 256px
+                    return parseFloat(this.style.height) >= 256 ? available - 15 : available;
+                });
+                addPanel(REST);
+                renderHint({ scratchBlocks: blocksOf(1000, 300), blocksXml: BLOCKS_XML });
+                // 300 × 0.8 × 289 / 800 + 16 = 102.7
+                expect(frameStyle().maxHeight).toBe('103px');
+            });
+
+            test('is as tall as the blocks again when the panel is folded', () => {
+                const panel = addPanel(REST);
+                renderHint({ scratchBlocks: blocksOf(1000, 300), blocksXml: BLOCKS_XML });
+                expect(frameStyle().maxHeight).toBe('108px');
+                panel.remove();
+                act(() => {
+                    jest.advanceTimersByTime(300);
+                });
+                expect(frameStyle().maxHeight).toBe('');
+                addPanel(REST);
+                act(() => {
+                    jest.advanceTimersByTime(300);
+                });
+                expect(frameStyle().maxHeight).toBe('108px');
+            });
+
+            test('is as tall as the blocks when even that does not reach the panel', () => {
+                addPanel(REST + 181);
+                const { getByTestId } = renderHint({ scratchBlocks: blocksOf(1000, 300), blocksXml: BLOCKS_XML });
+                expect(getByTestId('lesson-hint').getAttribute('data-roomy')).toBe('true');
+                expect(frameStyle().maxHeight).toBe('');
+            });
+
+            test('does not get 1px taller by rounding, without a scroll bar for it', () => {
+                addPanel(REST);
+                // 500.9 × 0.55 + 16 < 320 なので広げない。300 × 0.6069 + 16 = 198.07、前は 300 × 0.6065 + 16 = 197.95
+                const { getByTestId } = renderHint({ scratchBlocks: blocksOf(500.9, 300), blocksXml: BLOCKS_XML });
+                expect(getByTestId('lesson-hint').getAttribute('data-roomy')).toBe('false');
+                expect(getByTestId('lesson-hint-blocks').style.height).toBe('199px');
+                expect(frameStyle().maxHeight).toBe('198px');
+                expect(frameStyle().overflowY).toBe('hidden');
+            });
+        });
+
+        test('are stacked above the Ruby when there is Ruby', () => {
+            const { getByTestId } = renderHint({
+                scratchBlocks: wideBlocks(1000),
+                blocksXml: BLOCKS_XML,
+                ruby: 'say("Hello!", 2)',
+            });
+            expect(getByTestId('lesson-hint-compare').getAttribute('data-stacked')).toBe('true');
+        });
+
+        test('change nothing when they fit at 0.55 times', () => {
+            // 500×0.55 + 16 = 291px ≤ 320px
+            const alone = renderHint({ scratchBlocks: wideBlocks(500), blocksXml: BLOCKS_XML });
+            expect(alone.getByTestId('lesson-hint').getAttribute('data-roomy')).toBe('false');
+            alone.unmount();
+            const beside = renderHint({
+                scratchBlocks: wideBlocks(500),
+                blocksXml: BLOCKS_XML,
+                ruby: 'say("Hello!", 2)',
+            });
+            expect(beside.getByTestId('lesson-hint-compare').getAttribute('data-stacked')).toBe('false');
+        });
+
+        test('the next page starts with its own width again', () => {
+            const hint = (scratchBlocks, blocksXml) => (
+                <IntlProvider locale="en" messages={en}>
+                    <LessonHint
+                        count={7}
+                        index={1}
+                        target={HINT_TARGETS.PALETTE}
+                        title={title}
+                        scratchBlocks={scratchBlocks}
+                        blocksXml={blocksXml}
+                        onClose={jest.fn()}
+                        onNext={jest.fn()}
+                        onPrev={jest.fn()}
+                    />
+                </IntlProvider>
+            );
+            const { getByTestId, rerender } = render(hint(wideBlocks(1000), BLOCKS_XML));
+            expect(getByTestId('lesson-hint').getAttribute('data-roomy')).toBe('true');
+            rerender(hint(wideBlocks(100), '<xml><block type="looks_nextcostume"></block></xml>'));
+            expect(getByTestId('lesson-hint').getAttribute('data-roomy')).toBe('false');
+        });
+    });
+
+    describe('fitting the blocks beside the Ruby', () => {
+        const BLOCKS_XML = '<xml><block type="looks_sayforsecs"></block></xml>';
+        // 横に並べた Ruby の幅と、2 つを並べる幅。flex は 2 つを style の幅に比例して縮める
+        const RUBY_WIDTH = 416;
+        let rowWidth;
+        let rect;
+        let resize;
+        let notifyResize;
+        let requestFrame;
+        let runFrame;
+        let cancelFrame;
+        let disconnect;
+        const originalResizeObserver = window.ResizeObserver;
+
+        const frameWidth = (div) => {
+            const width = parseFloat(div.style.width) || 0;
+            return Math.min(width, (width * rowWidth) / (width + RUBY_WIDTH));
+        };
+
+        const renderWideBlocks = () => {
+            const scratchBlocks = makeScratchBlocks();
+            scratchBlocks.workspace.getBlocksBoundingBox = () => ({ left: 0, top: 0, right: 500, bottom: 50 });
+            scratchBlocks.workspace.setScale = jest.fn((scale) => {
+                scratchBlocks.workspace.scale = scale;
+            });
+            const utils = renderHint({
+                scratchBlocks,
+                blocksXml: BLOCKS_XML,
+                mediaPath: './static/blocks-media/default/',
+            });
+            const div = utils.getByTestId('lesson-hint-blocks');
+            // 描いた中身の幅（左右の余白 8px を含む）
+            const drawnWidth = () => 500 * scratchBlocks.workspace.scale + 16;
+            return { ...utils, scratchBlocks, div, drawnWidth };
+        };
+
+        beforeEach(() => {
+            rowWidth = 432;
+            rect = jest.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function () {
+                return { width: frameWidth(this) };
+            });
+            // 次の描画（requestAnimationFrame）は、runFrame を呼ぶまで進めない
+            let frame = null;
+            requestFrame = jest.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
+                frame = callback;
+                return 1;
+            });
+            cancelFrame = jest.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {
+                frame = null;
+            });
+            runFrame = () => {
+                const callback = frame;
+                frame = null;
+                if (callback) callback();
+            };
+            resize = () => {
+                notifyResize();
+                runFrame();
+            };
+            disconnect = jest.fn();
+            window.ResizeObserver = class {
+                constructor(callback) {
+                    notifyResize = callback;
+                }
+                observe() {}
+                disconnect() {
+                    disconnect();
+                }
+            };
+        });
+
+        afterEach(() => {
+            rect.mockRestore();
+            requestFrame.mockRestore();
+            cancelFrame.mockRestore();
+            window.ResizeObserver = originalResizeObserver;
+        });
+
+        test('the frame does not get narrower than the drawn blocks after shrinking them (#5217)', () => {
+            const { div, drawnWidth } = renderWideBlocks();
+            // 500×0.8 + 16 = 416px が、同じ幅の Ruby と並んで 216px になる
+            expect(frameWidth(div)).toBe(216);
+            expect(drawnWidth()).toBeCloseTo(216);
+        });
+
+        test('the blocks keep a readable width beside the Ruby (0.55 times)', () => {
+            rowWidth = 2000;
+            const { getByTestId } = renderHint({
+                blocksXml: BLOCKS_XML,
+                ruby: 'say("Hello!", 2)',
+                scratchBlocks: makeScratchBlocks(),
+            });
+            // 100×0.55 + 16。CSS が、並べる幅の半分までこの幅を守る
+            expect(
+                getByTestId('lesson-hint-compare').firstElementChild.style.getPropertyValue(
+                    '--hint-blocks-min-width',
+                ),
+            ).toBe('71px');
+        });
+
+        test('fits the blocks again when the width of the frame changes', () => {
+            const { div, drawnWidth, scratchBlocks, unmount } = renderWideBlocks();
+            rowWidth = 232;
+            act(() => resize());
+            expect(frameWidth(div)).toBe(116);
+            expect(drawnWidth()).toBeCloseTo(116);
+            // 広がったときは元の大きさ（0.8 倍）まで戻し、それより大きくしない
+            rowWidth = 2000;
+            act(() => resize());
+            expect(scratchBlocks.workspace.scale).toBeCloseTo(0.8);
+            // 高さを書いただけの知らせでは描き直さない
+            scratchBlocks.workspace.setScale.mockClear();
+            act(() => resize());
+            expect(scratchBlocks.workspace.setScale).not.toHaveBeenCalled();
+            unmount();
+            expect(disconnect).toHaveBeenCalledTimes(1);
+        });
+
+        // 知らせの中で高さを書くと、ブラウザが「ResizeObserver loop completed with undelivered notifications」の
+        // エラーを window に上げる（dev server では画面をおおう）
+        test('fits the blocks in the next frame, not inside the ResizeObserver callback', () => {
+            const { scratchBlocks, unmount } = renderWideBlocks();
+            const { setScale } = scratchBlocks.workspace;
+            setScale.mockClear();
+            rowWidth = 232;
+            act(() => notifyResize());
+            expect(setScale).not.toHaveBeenCalled();
+            act(() => runFrame());
+            expect(setScale).toHaveBeenCalledTimes(1);
+            // 次の描画の前に吹き出しが消えたら、捨てたワークスペースに描かない
+            rowWidth = 432;
+            act(() => notifyResize());
+            unmount();
+            act(() => runFrame());
+            expect(setScale).toHaveBeenCalledTimes(1);
+        });
+
+        test('a small growth right after shrinking is ignored, so that a scroll bar does not make it flicker', () => {
+            const { scratchBlocks } = renderWideBlocks();
+            const { setScale } = scratchBlocks.workspace;
+            // 縮め直していなければ、少しの広がりにも合わせる
+            rowWidth = 452;
+            setScale.mockClear();
+            act(() => resize());
+            expect(setScale).toHaveBeenCalledTimes(1);
+            // スクロールバーが出て狭くなり（合わせ直す）、低くなって消えて元の幅に戻る（合わせ直さない）
+            rowWidth = 432;
+            act(() => resize());
+            expect(setScale).toHaveBeenCalledTimes(2);
+            rowWidth = 452;
+            act(() => resize());
+            expect(setScale).toHaveBeenCalledTimes(2);
+        });
     });
 
     test('stacks the scripts vertically so that they do not overlap in the read-only workspace', () => {
@@ -765,22 +1500,15 @@ describe('LessonHint', () => {
     });
 
     describe('dragging', () => {
-        // jsdom には PointerEvent が無い（fireEvent が clientX を持たない Event になる）ので、MouseEvent から作る
-        beforeAll(() => {
-            if (typeof window.PointerEvent === 'undefined') {
-                class PointerEvent extends window.MouseEvent {
-                    constructor(type, init = {}) {
-                        super(type, init);
-                        this.pointerId = init.pointerId;
-                        this.pointerType = init.pointerType || 'mouse';
-                    }
-                }
-                window.PointerEvent = PointerEvent;
-            }
-        });
-
         // jsdom は layout をしないので、吹き出しの大きさと画面の大きさを決めておく
+        let size;
+        const { innerWidth, innerHeight } = window;
+        afterEach(() => {
+            window.innerWidth = innerWidth;
+            window.innerHeight = innerHeight;
+        });
         const setup = (props = {}) => {
+            size = { width: 300, height: 200 };
             window.innerWidth = 1000;
             window.innerHeight = 600;
             const utils = renderHint({ target: null, ...props });
@@ -788,17 +1516,12 @@ describe('LessonHint', () => {
             balloon.getBoundingClientRect = () => {
                 const left = parseFloat(balloon.style.left) || 0;
                 const top = parseFloat(balloon.style.top) || 0;
-                return { left, top, right: left + 300, bottom: top + 200, width: 300, height: 200 };
+                return { left, top, right: left + size.width, bottom: top + size.height, ...size };
             };
             act(() => {
                 jest.advanceTimersByTime(400);
             });
             return { ...utils, balloon, handle: utils.getByTestId('lesson-hint-drag-handle') };
-        };
-        const drag = (handle, from, to, pointerType = 'mouse') => {
-            fireEvent.pointerDown(handle, { clientX: from.x, clientY: from.y, button: 0, pointerType, pointerId: 1 });
-            fireEvent.pointerMove(window, { clientX: to.x, clientY: to.y, buttons: 1, pointerType, pointerId: 1 });
-            fireEvent.pointerUp(window, { clientX: to.x, clientY: to.y, pointerType, pointerId: 1 });
         };
 
         test('moves the balloon by the drag (mouse) and hides the tail', () => {
@@ -862,6 +1585,61 @@ describe('LessonHint', () => {
             });
             expect(balloon.style.left).toBe('250px');
             expect(balloon.style.top).toBe('100px');
+        });
+
+        const place = (balloon) => [balloon.style.left, balloon.style.top];
+        const resizeBalloon = (width, height) => {
+            size = { width, height };
+            act(() => {
+                jest.advanceTimersByTime(400);
+            });
+        };
+        const resizeWindow = (width, height) => {
+            window.innerWidth = width;
+            window.innerHeight = height;
+            fireEvent(window, new Event('resize'));
+        };
+
+        test('comes back to the dragged place after a bigger page pushed it inside the screen (#5616)', () => {
+            const { balloon, handle } = setup();
+            drag(handle, { x: 400, y: 210 }, { x: 700, y: 390 });
+            expect(place(balloon)).toEqual(['650px', '380px']);
+            resizeBalloon(500, 400);
+            expect(place(balloon)).toEqual(['492px', '192px']);
+            resizeBalloon(300, 200);
+            expect(place(balloon)).toEqual(['650px', '380px']);
+        });
+
+        test('comes back to the dragged place after the window was small for a while (#5616)', () => {
+            const { balloon, handle } = setup();
+            drag(handle, { x: 400, y: 210 }, { x: 700, y: 390 });
+            resizeWindow(667, 375);
+            expect(place(balloon)).toEqual(['359px', '167px']);
+            resizeWindow(1000, 600);
+            expect(place(balloon)).toEqual(['650px', '380px']);
+        });
+
+        test('dragged while it is pushed inside, starts from the place on the screen and keeps the new place (#5616)', () => {
+            const { balloon, handle } = setup();
+            drag(handle, { x: 400, y: 210 }, { x: 700, y: 390 });
+            resizeBalloon(500, 400);
+            // 見えている場所（492, 192）のヘッダーをつかむ。手ぶれだけでは、覚えている場所を変えない
+            drag(handle, { x: 600, y: 200 }, { x: 601, y: 201 });
+            resizeBalloon(300, 200);
+            expect(place(balloon)).toEqual(['650px', '380px']);
+            resizeBalloon(500, 400);
+            drag(handle, { x: 600, y: 200 }, { x: 580, y: 190 });
+            expect(place(balloon)).toEqual(['472px', '182px']);
+            resizeBalloon(300, 200);
+            expect(place(balloon)).toEqual(['472px', '182px']);
+        });
+
+        test('dragged past the edge, remembers the place on the screen, not the place of the pointer (#5616)', () => {
+            const { balloon, handle } = setup();
+            drag(handle, { x: 400, y: 210 }, { x: 5000, y: 5000 });
+            expect(place(balloon)).toEqual(['692px', '392px']);
+            resizeBalloon(200, 100);
+            expect(place(balloon)).toEqual(['692px', '392px']);
         });
 
         test('a press with a few pixels of jitter does not move the balloon (the tail stays)', () => {

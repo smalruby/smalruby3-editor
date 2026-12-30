@@ -54,6 +54,16 @@ $teacher-screen-padding-top: $space-small;
     max-height: calc(100dvh - $library-header-height) !important;
 }
 
+/* ふりかえり: 回によって［次へ ▶］が動かないよう、本文の高さを決めて、画像の枠が残りの高さを取る */
+.student-body.student-body-reflection {
+    height: calc(100vh - 5.125rem - 8px);
+    max-height: 38rem;
+}
+
+:global(body.smalruby-mobile-mode) .student-body.student-body-reflection {
+    height: calc(100dvh - $library-header-height);
+}
+
 /* Seat screen: the grid (or, once a seat is picked, the confirmation with
    Join) on the left, notices on the right. When stacked, notices move above
    the grid so a student reads why they are back here before picking a seat. */
@@ -905,7 +915,12 @@ $teacher-screen-padding-top: $space-small;
     border: 0;
 }
 
-/* 採点を離れる確認（#1923 C4）。手順のボタンの行に、［採点を続ける］・文・［書き出す］・［戻る］を並べる。 */
+/* 採点を離れる確認（#1923 C4）。手順のボタンの行に、［採点を続ける］・文・［書き出す］・［戻る］を並べる。
+   .eval-leave は確認の行をまとめるだけの枠で、並びはフッターの行（.button-row）のまま。 */
+.eval-leave {
+    display: contents;
+}
+
 .eval-leave-confirm {
     flex: 1;
     margin: 0;
@@ -914,9 +929,11 @@ $teacher-screen-padding-top: $space-small;
 }
 
 /* 採点の手順（1 読み込む → 2 AIで採点 → 3 コメント → 4 返却・#1304 V1）。
-   いまの手順だけ主ボタン。番号は丸で囲み、手順のあいだに矢印を置く。 */
+   いまの手順だけ主ボタン。番号は丸で囲み、手順のあいだに矢印を置く。
+   1 行に入りきらない幅（iPad・スマホの横）では折り返す。折り返さないと、右にそろえた行の左が画面の外に出て押せない（#5492）。 */
 .eval-steps {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 0.35rem;
 }
@@ -1133,38 +1150,216 @@ $teacher-screen-padding-top: $space-small;
 }
 
 .course-tile-grid {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.6rem;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+    gap: $space-medium;
 }
 
 .course-tile {
-    width: 300px;
-    height: 84px;
     display: flex;
-    flex-direction: column;
-    justify-content: center;
-    padding: 0.6rem 1rem;
-    border: 1px solid #dadce0;
-    border-radius: 8px;
-    background: #f8f9fa;
+    align-items: flex-start;
+    gap: $space-medium;
+    box-sizing: border-box;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid $color-border;
+    border-radius: $radius-medium;
+    background: $color-surface;
     cursor: pointer;
-    text-align: left;
-    overflow: hidden;
-    transition:
-        border-color 0.15s,
-        box-shadow 0.15s;
 }
 
 .course-tile:hover {
-    border-color: #4c97ff;
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
+    border-color: $color-action;
+}
+
+.course-tile:focus-within {
+    outline: 2px solid $color-action;
+    outline-offset: 1px;
 }
 
 .course-tile-selected {
-    border-color: #4c97ff;
-    background: #e9f0ff;
-    box-shadow: 0 1px 4px rgba(76, 151, 255, 0.3);
+    border-color: $color-action;
+    background: $color-background;
+}
+
+.course-tile-disabled,
+.course-tile-disabled:hover {
+    border-color: $color-border;
+    background: $color-disabled;
+    cursor: not-allowed;
+}
+
+.course-tile-body {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    min-width: 0;
+}
+
+.course-tile-body > * {
+    max-width: 100%;
+}
+
+.course-group-heading {
+    margin: $space-medium 0 0.25rem;
+    font-size: $font-size-medium;
+    color: $color-text;
+}
+
+/* Google Classroom から取り込む画面（EPIC #5413）。クラスの一覧の枠だけがスクロールし、
+   決定のボタンの帯はいつも画面の下に見える（R6）。 */
+.google-import-screen {
+    display: flex;
+    flex-direction: column;
+    gap: $space-medium;
+    box-sizing: border-box;
+    height: 100%;
+    padding: $teacher-screen-padding-top 2rem 0;
+    color: $color-text;
+}
+
+.google-import-screen > .teacher-view-title,
+.google-import-screen > .teacher-view-title-row {
+    margin: 0;
+    flex-shrink: 0;
+}
+
+.google-import-search {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 1rem;
+    flex-shrink: 0;
+}
+
+.google-import-search-field {
+    display: flex;
+    align-items: center;
+    gap: $space-small;
+    white-space: nowrap;
+}
+
+.google-import-note {
+    margin: 0;
+    font-size: $font-size-small;
+    color: $color-text;
+}
+
+.google-import-all {
+    display: flex;
+    align-items: center;
+    gap: $space-small;
+    align-self: flex-start;
+    flex-shrink: 0;
+    font-weight: $font-weight-bold;
+    cursor: pointer;
+}
+
+.google-import-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    /* タイルのフォーカスの輪が切れないように少し余白を持たせる。 */
+    padding: 0.25rem;
+}
+
+.google-import-footer {
+    display: flex;
+    align-items: center;
+    gap: $space-small;
+    flex-shrink: 0;
+    margin-top: auto;
+    padding: $space-medium 0;
+    border-top: 1px solid $color-border;
+}
+
+/* 主ボタンは右端。 */
+.google-import-footer > :last-child {
+    margin-left: auto;
+}
+
+.google-import-results {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.google-import-results li {
+    display: flex;
+    gap: 1rem;
+    padding: 0.375rem 0;
+    border-bottom: 1px solid $color-border;
+}
+
+/* 幅を決めて折り返す。長い名前（クラス名とセクションで 100 文字まで）が、右の選択を枠の外へ押し出さないように。 */
+.google-import-result-name {
+    flex: 0 0 16rem;
+    overflow-wrap: anywhere;
+    font-weight: $font-weight-bold;
+}
+
+/* 標準課題を割り当てる画面（EPIC #5413）。枠・行・ボタンの帯は、取り込む画面と同じ。 */
+.standard-assign-note {
+    flex-shrink: 0;
+    margin: 0;
+    font-size: $font-size-medium;
+    color: $color-text;
+}
+
+.standard-assign-choices {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.25rem;
+    min-width: 0;
+    /* いちばん長い単元の題と、うしろの年度（#5550）が切れない幅。 */
+    max-width: 52rem;
+}
+
+/* 狭い画面（1024 など）では、名前の右に置くと題のうしろの年度が切れるので、名前の下に幅いっぱいで置く。 */
+@media (max-width: 1199px) {
+    .google-import-results .standard-assign-row {
+        flex-direction: column;
+        gap: 0.25rem;
+    }
+
+    .standard-assign-row > .google-import-result-name,
+    .standard-assign-row > .standard-assign-choices {
+        flex: none;
+        width: 100%;
+    }
+}
+
+.standard-assign-add {
+    padding-left: 0;
+}
+
+.standard-assign-missing {
+    margin: 0;
+    font-size: $font-size-small;
+    color: $color-error;
+}
+
+/* 今年度のクラスがまだ無い先生のクラスの一覧の頭（取り込みがこの画面の主ボタン）。 */
+.class-list-lead {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.75rem;
+    flex-shrink: 0;
+    padding: 1rem;
+}
+
+.class-list-lead-text {
+    margin: 0;
+    font-size: $font-size-base;
+    color: $color-text;
+}
+
+.class-list-lead-button.class-list-lead-button {
+    min-height: 3rem;
+    padding: 0 2rem;
+    font-size: $font-size-base;
 }
 
 .course-tile-name {
@@ -1176,13 +1371,39 @@ $teacher-screen-padding-top: $space-small;
     text-overflow: ellipsis;
 }
 
-.course-tile-section {
+/* 「セクション・人数」の行。幅が足りないときは、セクションだけを「…」で切り、人数と席はいつも全部見せる。
+   セクションの 4 文字（３年１組）も入らないほど狭いときだけ、人数を次の行へ送る（組の番号が消えると、クラスを見分けられない）。
+   pre は、英語の区切り「, 」の空白を残すため。baseline は、日本語のセクションと英語の人数の文字の高さをそろえるため。 */
+.course-tile-detail {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    white-space: pre;
+}
+
+.course-tile-detail,
+.course-tile-created {
     font-size: 0.85rem;
     color: #5f6368;
     margin-top: 0.15rem;
+}
+
+.course-tile-section,
+.course-tile-created {
+    min-width: 0;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+}
+
+/* 折り返すかは、この 4 文字ぶんの幅で決まる。短いセクションは、文字の幅より広げない。 */
+.course-tile-section {
+    flex: 1 1 4.2em;
+    max-width: max-content;
+}
+
+.course-tile-seats {
+    flex-shrink: 0;
 }
 
 .seat-grid {
@@ -1776,6 +1997,99 @@ $seat-tile-min: 36px;
     align-self: flex-start;
 }
 
+/* 作品の操作。1 行に並べて、下のコメントと返却を見えやすくする（R6） */
+.member-detail-work-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.75rem;
+}
+
+/* コメントの欄・選択・［返却する］。右の列がスクロールしても、いつも下に見える（R6） */
+.return-actions {
+    position: sticky;
+    bottom: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    padding-top: 0.4rem;
+    border-top: 1px solid $color-border;
+    background: $color-surface;
+}
+
+/* 欄を手で広げても、選択とボタンが押し出されないようにする */
+.return-actions .comment-input {
+    max-height: 30vh;
+}
+
+/* とても低い画面（横向きのスマホ）で留めると、作品がほとんど見えない */
+@media (max-height: 500px) {
+    .return-actions {
+        position: static;
+    }
+}
+
+/* 返却の選択「見ました」「もう一度」（#5554） */
+.return-choice {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+
+.return-choice-option {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.4rem;
+    font-size: $font-size-small;
+    color: $color-text;
+    cursor: pointer;
+}
+
+.return-choice-option input {
+    margin: 0.15rem 0 0;
+    flex-shrink: 0;
+}
+
+.return-choice-option small {
+    margin-left: 0.5rem;
+    font-size: inherit;
+    color: $color-text-muted;
+}
+
+/* 「新しい提出があります」（#5554）。戻せる・急がない知らせなので赤にしない（R4） */
+.new-submission-note {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.4rem 0.6rem;
+    border: 1px solid $color-action;
+    border-radius: $radius-medium;
+    background: $color-surface;
+    color: $color-text;
+    font-size: $font-size-small;
+}
+
+.new-submission-note button {
+    flex-shrink: 0;
+}
+
+/* 出し直す前の提出に返したコメント（#5554）。読むだけ */
+.previous-teacher-comment {
+    padding: 0.4rem 0.6rem;
+    border: 1px solid $color-border;
+    border-radius: $radius-small;
+    background: $color-surface;
+    color: $color-text;
+    font-size: $font-size-small;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.previous-teacher-comment-label {
+    margin-right: 0.5rem;
+    color: $color-text-muted;
+}
+
 .member-detail-return-button {
     margin-top: 0.25rem;
 }
@@ -1825,6 +2139,11 @@ $seat-tile-min: 36px;
     font-size: 0.8rem;
     color: #999;
     word-break: break-all;
+}
+
+.submission-project-name:focus-visible {
+    outline: 2px solid $color-action;
+    outline-offset: 2px;
 }
 
 .thumbnail-preview {
@@ -2263,6 +2582,68 @@ $seat-tile-min: 36px;
     object-fit: contain;
     border: 1px solid #d9d9d9;
     border-radius: 4px;
+}
+
+/* 知らせか前のコメントがあるとき。どちらも、下に留めたコメントの欄に隠れずに見えるよう（R6）、
+   「1 / 2」の行を画像の横に並べ、画像は右の列の余った高さだけを使う（#5603・#5625）。
+   余りが無ければ flex-basis まで縮み、あれば、ほかの席と同じ 200px まで伸びる。 */
+.member-detail-body-compact {
+    gap: 0.25rem;
+}
+
+.member-detail-body-compact .image-carousel {
+    flex: 1 0 56px;
+    min-height: 0;
+    max-height: 200px;
+    flex-direction: row;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+/* 両方あるときは、前のコメントが隠れないよう、画像をもう少し小さくできるようにする */
+.member-detail-body-tight .image-carousel {
+    flex-basis: 44px;
+}
+
+.member-detail-body-compact .member-detail-thumbnail-large {
+    flex: 1;
+    align-self: stretch;
+    min-width: 0;
+    min-height: 0;
+}
+
+/* 長い作品名が 2 行になると、その分だけ前のコメントが隠れる。全体は TruncatedText が出す */
+.member-detail-body-compact .submission-project-name {
+    flex-shrink: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.member-detail-body-compact .new-submission-note,
+.member-detail-body-compact .previous-teacher-comment {
+    padding-top: 0.2rem;
+    padding-bottom: 0.2rem;
+}
+
+.member-detail-body-compact .comment-section {
+    margin-top: 0;
+    padding-top: 0.25rem;
+}
+
+/* 授業 PC（1300×600）では、画像を小さくして、下に留めたコメントの欄と一緒に見える高さにする（R6） */
+@media (max-height: 700px) {
+    .member-detail-thumbnail-large {
+        max-height: 90px;
+    }
+
+    .member-detail-body-compact .image-carousel {
+        max-height: 56px;
+    }
+
+    .member-detail-body-tight .image-carousel {
+        max-height: 44px;
+    }
 }
 
 .member-detail-empty {
@@ -4087,11 +4468,18 @@ $seat-tile-min: 36px;
     font-size: $font-size-small;
 }
 
+/* 1 行目に要約と小さな札、その下に今日の課題と次の授業日を 1 行ずつ。札を要約の横に置いて行間を詰め、
+   札が横に収まるかぎり、次の授業日の行が増えても 8 クラスが 1300×600 の 1 画面に入る高さにする（#5494）。
+   札が横に入りきらないときは、札だけが次の行へ折り返す。
+   min-height は 3 行分。次の授業日の行があるかは課題を読み終わるまで分からないので、いつも場所を取っておき、
+   読み終わったときにカードの高さが変わらないようにする（docs/design-system/components/loading.md）。 */
 .class-card-body {
     display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-    min-height: 3.75rem;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    align-items: center;
+    gap: 0.0625rem 0.5rem;
+    min-height: 4.375rem;
     padding: 0.5rem 0.875rem 0.375rem;
 }
 
@@ -4103,6 +4491,7 @@ $seat-tile-min: 36px;
 }
 
 .class-card-meta {
+    max-width: 100%;
     font-size: $font-size-medium;
     color: $color-text;
 }
@@ -4113,25 +4502,27 @@ $seat-tile-min: 36px;
 }
 
 .class-card-next {
+    order: 2;
+    flex: 0 0 100%;
     font-size: $font-size-small;
     color: $color-text-muted;
 }
 
 /* 課題を読みこむあいだの本文（#3572）: 本文の 2 行を「大きなまとまり」の形の棒にする
-   （docs/design-system/components/loading.md）。2 行の高さを読み終わったあとにそろえ、入れかわってもずれない。 */
+   （docs/design-system/components/loading.md）。札の場所を読み終わったあとにそろえ、高さは .class-card-body の min-height でそろえる。 */
 .class-card-loading {
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
+    display: contents;
     font-size: $font-size-medium;
 }
 
 .class-card-loading > span {
+    order: 2;
     margin: 0.3em 0;
 }
 
 /* 1 行目（要約）は文字が大きいので、棒も少し高くする */
 .class-card-loading > .class-card-loading-meta {
+    order: 0;
     height: 1em;
 }
 
@@ -4141,6 +4532,23 @@ $seat-tile-min: 36px;
     flex-direction: column;
     padding: 0.5rem 0;
     font-size: $font-size-medium;
+}
+
+/* 標準課題の割り当てが途中のクラス（#5416）。急ぐものではないので赤にしない（R4）。 */
+.class-card-left {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: $space-small;
+    padding: 0.25rem 0.5rem 0.25rem 0.875rem;
+    background: $color-confirm-background;
+}
+
+.class-card-left-text {
+    color: $color-confirm-text;
+    font-size: $font-size-small;
+    font-weight: $font-weight-bold;
 }
 
 /* カードの下: ［採点］［⚙ 設定］と ⋮。 */
@@ -4277,6 +4685,7 @@ $seat-tile-min: 36px;
 }
 
 .class-card-badges {
+    order: 1;
     display: flex;
     flex-wrap: wrap;
     gap: 0.25rem;
@@ -5701,6 +6110,19 @@ $seat-tile-min: 36px;
     white-space: nowrap;
 }
 
+/* 見出しと、すぐ右の文字のリンク。狭い画面では、リンクが次の行に出る。 */
+.teacher-view-title-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 1rem;
+    margin: 0.25rem 0 1rem;
+}
+
+.teacher-view-title-row > .teacher-view-title {
+    margin: 0;
+}
+
 .assignment-preview-header {
     display: flex;
     align-items: center;
@@ -6028,7 +6450,7 @@ $seat-tile-min: 36px;
     color: hsla(225, 15%, 40%, 1);
 }
 
-/* --- Stream: color band + 「いまの課題」 / deadline cards + record (#1960・Q8) --- */
+/* --- Stream: color band + today's assignment + deadline card / record (#1960・Q8・EPIC #5480) --- */
 
 .stream-layout {
     flex: 1 1 auto;
@@ -6107,11 +6529,24 @@ $seat-tile-min: 36px;
     font-weight: $font-weight-bold;
 }
 
-.stream-card-line {
+/* 今日の課題のカードの 1 行（EPIC #5480）: 左に名前・印、右の端に主ボタン・人数。 */
+.stream-card-row {
     display: flex;
-    align-items: baseline;
-    gap: 0.5rem;
-    max-width: 100%;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.75rem;
+    width: 100%;
+}
+
+/* 「前回 11/14 の課題」「📘 第 N 時」の印（R5: 文字のラベル）。 */
+.stream-card-chip {
+    flex: none;
+    padding: 0.05rem 0.5rem;
+    border-radius: 0.25rem;
+    background: $color-background;
+    color: $color-action;
+    font-size: $font-size-small;
+    font-weight: $font-weight-bold;
 }
 
 .stream-card-name {
@@ -6121,7 +6556,8 @@ $seat-tile-min: 36px;
     background: transparent;
     color: $color-action;
     font-family: inherit;
-    font-size: $font-size-medium;
+    font-size: $font-size-heading-small;
+    font-weight: $font-weight-bold;
     text-align: left;
     cursor: pointer;
     overflow: hidden;
@@ -6143,6 +6579,67 @@ $seat-tile-min: 36px;
 
 .stream-card-button {
     min-height: $size-button-height-small;
+    margin-left: auto;
+}
+
+/* ［ほかの課題を選ぶ］（文字のリンク）。 */
+.stream-card-link {
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: $color-action;
+    font-family: inherit;
+    font-size: $font-size-small;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+/* 今日の課題の配信の様子（EPIC #5480 の A15）: 上に線を引いて、課題の情報と分ける。 */
+.today-post {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    width: 100%;
+    padding-top: 0.375rem;
+    border-top: 1px solid $color-border;
+}
+
+/* 続きの週に提案する次の時間（EPIC #5480 の A6）: 名前が長ければ折り返し、ボタンは右端に残す。 */
+.next-lesson {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.75rem;
+}
+
+.next-lesson-name {
+    flex: 1 1 12rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+/* 未配信は、いま対処が要るので赤（R4）。 */
+.today-post-alert {
+    color: $color-error;
+    font-weight: $font-weight-bold;
+}
+
+.today-post-done {
+    font-weight: $font-weight-bold;
+}
+
+.today-post-open {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    margin-left: auto;
+    color: $color-action;
+    font-weight: $font-weight-bold;
+}
+
+.stream-card-counts {
+    margin-left: auto;
+    font-size: $font-size-medium;
 }
 
 .stream-card-muted {
@@ -6245,7 +6742,7 @@ $seat-tile-min: 36px;
     white-space: nowrap;
 }
 
-/* 📌（今日の課題・#2989）: 押すと決める、もう一度押すと外す。決めた行は青く塗り「今日」を付ける。 */
+/* 📌（今日の課題・#2989）: 押すと決める、もう一度押すと外す。決めた行は青く塗る。 */
 .board-row-pin,
 .board-row-pin-on {
     flex: none;
@@ -6290,10 +6787,6 @@ $seat-tile-min: 36px;
     background: $color-seat-joined;
     color: $color-seat-joined-text;
     font-weight: $font-weight-bold;
-}
-
-.board-row-pin-label {
-    white-space: nowrap;
 }
 
 /* ［授業］の一覧の下の凡例（R5）。一覧の枠（.board-list）の外に置き、枠がスクロールしても
@@ -7306,6 +7799,83 @@ $seat-tile-min: 36px;
     font-size: $font-size-heading-small;
 }
 
+/* 「…」で縮んでいるあいだだけ、Tab で止まる（truncated-text.jsx）。 */
+.eval-assignment-title:focus-visible {
+    outline: 2px solid $color-primary;
+    outline-offset: 2px;
+}
+
+/* 低い画面（スマホの横）: 長い課題名が次の行へ回る・折り返すと、手順の 2 行目が画面の下で切れる。課題名は
+   ［‹ 採点簿］と同じ行の 1 行にし、処理中の帯と「レッスンの点」の見出しは名前だけを縮めて前後の文を残す。全部の名前は、課題名のホバー・タップで読める（#5598）。
+   932×430 でも、49 字の名前で処理中の帯が出ると切れる。 */
+@media (max-height: 500px) {
+    /* 基準の幅を小さくして同じ行に残し、短い名前は中身の幅まで、長い名前は行の残りまで広げる。 */
+    .eval-assignment-title {
+        flex: 1 1 5rem;
+        min-width: 0;
+        max-width: max-content;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    /* 無いと、縮める前の名前の幅が枠の最小の幅になり、画面が横にはみ出す。 */
+    .eval-scoring-field {
+        row-gap: 0.125rem;
+        min-width: 0;
+    }
+
+    /* 点の保存に失敗してエラーの文が出ると、手順の 2 行目が 5px 切れるので、点の行の上下を詰める（#5609）。 */
+    .eval-scoring-row {
+        margin-bottom: 0.25rem;
+    }
+
+    .eval-scoring-field > :first-child {
+        flex: 1 1 10rem;
+        min-width: 0;
+        max-width: max-content;
+    }
+
+    /* 帯が出ているあいだは、そのぶん手順の 2 行目が画面の下で切れるので、点の説明の文と、必須の点を使わない
+       理由の文をしまう。帯が消えれば戻る。満点・必須の点の欄は残す（#5609）。 */
+    .eval-scoring[data-status-shown='true'] .assignment-option-hint {
+        display: none;
+    }
+
+    /* エラーの文が出ると、枠の余白だけで手順の行に 2px 重なる（844×390）。 */
+    .eval-scoring ~ .eval-workspace > .eval-pane {
+        padding-top: 0.125rem;
+        padding-bottom: 0.125rem;
+    }
+
+    /* 必須の点を使わないとき（必須だけの課題など）は、理由の文のぶん欄の幅が足りず、言葉も文も 2 行に折れて、
+       帯が無くても手順の 2 行目が切れる。言葉・欄・理由を別々に並べ、理由だけを次の行へ送る（#5609）。 */
+    .eval-scoring-field > .lesson-scoring-unused {
+        display: contents;
+    }
+
+    /* 言葉と欄のあいだを、満点と同じ 0.25rem に戻す（並びの間は 0.75rem）。 */
+    .eval-scoring-field > .lesson-scoring-unused > .lesson-count-input {
+        margin-left: -0.5rem;
+    }
+
+    /* 文の中の空白を残すため pre にする（flex の中では、名前の前後の文の端の空白が消える）。
+       英語の文と日本語の名前は、字の違いで行の高さが変わるので、文字の下の線でそろえる（#5609）。 */
+    .eval-name-line {
+        display: flex;
+        align-items: baseline;
+        min-width: 0;
+        white-space: pre;
+    }
+
+    .eval-name-line-name {
+        flex: 0 1 auto;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+}
+
 .eval-save-failed {
     color: $color-confirm-text;
     font-weight: $font-weight-bold;
@@ -7387,13 +7957,15 @@ $seat-tile-min: 36px;
     font-size: $font-size-small;
 }
 
-/* 右: 人数と［基準］［生徒］のタブ。 */
+/* 右: 人数と［基準］［生徒］のタブ。人数・棒・タブだけで枠の高さを超えるときは、下の手順の行に重ねず、
+   枠ごとスクロールさせる（#5492・#5680）。 */
 .eval-pane {
     display: flex;
     flex-direction: column;
     flex: 1 1 auto;
     min-width: 0;
     min-height: 0;
+    overflow-y: auto;
     padding: 0.5rem 1rem;
     border: 1px solid $color-border;
     border-radius: $radius-medium;
@@ -7570,12 +8142,87 @@ $seat-tile-min: 36px;
     overflow-y: auto;
 }
 
+/* 幅の狭い画面（iPad の横の 1024×600 など）: レッスンの課題で結果の帯が高いと、タブの中身の高さが 0 になって届かない。
+   少し残し、足りない分は右の枠ごとスクロールさせる。値は、1024×600 で帯が出ていないときのいちばん低い高さ
+   （それより大きくすると、帯の無い画面まで変わる・#5680）。 */
+@media (max-width: 1199px) {
+    .eval-pane-scroll {
+        min-height: 3.5rem;
+    }
+}
+
 /* ［生徒］の中の詳細は、右の枠の中に入るので枠と幅を外す。 */
 .eval-pane-scroll .eval-detail {
     width: auto;
     border: 0;
     padding: 0;
     overflow: visible;
+}
+
+/* 低い画面（スマホの横）: 右の枠が低いので、タブの中だけでなく、右の枠ごとスクロールさせる（#5492）。
+   まとめて返却で返せなかった席の知らせのように、上の帯が高くなると、手順の行が画面の下へ押し出される。手順の行を
+   画面の下に留め、上の残りを送って読む形にする。帯が低くて送る所が無いときの見え方は変わらない。
+   画面の下の余白（0.75rem）まで行の地の色で覆う。覆わないと、後ろを通る帯が行の下に見える（#5680）。 */
+@media (max-height: 500px) {
+    .teacher-view.evaluation-screen > .eval-workspace ~ .button-row {
+        position: sticky;
+        bottom: -0.75rem;
+        z-index: 1;
+        margin-bottom: -0.75rem;
+        padding-bottom: 0.75rem;
+        background-color: $color-surface;
+    }
+
+    .eval-pane > * {
+        flex-shrink: 0;
+    }
+
+    .eval-pane-scroll {
+        flex: none;
+        overflow-y: visible;
+    }
+}
+
+/* 低くて狭い画面（最低の 667×320 など。844×390 は含めない）: 手順が 3 行になると、最後の行が画面の下に出る。
+   矢印を出さず、余白を詰めて 2 行に収める（いちばん長い English で合わせた値）。件数の棒つきの処理中の帯が出ても
+   切れないよう、画面を外側の枠の下の余白まで広げ、右の枠の上下と下の余白も詰める（#5583）。 */
+@media (max-width: 843px) and (max-height: 500px) {
+    .eval-steps {
+        gap: $space-small;
+    }
+
+    .eval-steps > button {
+        padding-right: 0.3rem;
+        padding-left: 0.3rem;
+    }
+
+    .eval-step-arrow {
+        display: none;
+    }
+
+    .eval-step-number {
+        margin-right: 0.2rem;
+    }
+
+    .teacher-view.evaluation-screen {
+        height: calc(100% + 0.75rem);
+    }
+
+    .eval-workspace {
+        margin-bottom: 0;
+    }
+
+    /* 帯が出ると枠の高さは 0 に近い。余白がその下の行の余白（0.5rem）を超えると、手順の行に重なる。 */
+    .eval-pane {
+        padding-top: 0.125rem;
+        padding-bottom: 0.125rem;
+    }
+
+    /* AI の失敗などでは、エラーの文と失敗の帯の両方が出る。文をタブの行へ寄せないと、2 行目が 17px 切れる。 */
+    .teacher-view.evaluation-screen > .error-text {
+        margin-top: -0.375rem;
+        line-height: 1.2;
+    }
 }
 
 .eval-pane-body {
@@ -7731,6 +8378,18 @@ $seat-tile-min: 36px;
     color: $color-text-muted;
 }
 
+/* 「前の年度版」（#5550）: 新しい年度版が前に出た単元を、一覧のいちばん下に畳む。 */
+.standard-previous-toggle {
+    padding: 0.5rem 0.75rem;
+    font-weight: $font-weight-bold;
+    color: $color-text;
+    cursor: pointer;
+}
+
+.standard-previous[open] > .standard-previous-toggle {
+    border-bottom: 1px solid $color-border;
+}
+
 .standard-item,
 .standard-item-current {
     display: grid;
@@ -7873,6 +8532,11 @@ $seat-tile-min: 36px;
     margin-left: auto;
 }
 
+/* 狭い画面では折り返す。縮まないと、右の［N 件を作成］が画面の外へ出る。 */
+.standard-footer-end .standard-assign-note {
+    flex-shrink: 1;
+}
+
 /* 課題の行の「📘 第 N 時」（R5: 文字のラベル）。 */
 .board-row-standard-mark {
     flex: none;
@@ -7885,7 +8549,7 @@ $seat-tile-min: 36px;
     font-weight: bold;
 }
 
-/* 課題の行の「いまの課題」（#4364・R5: 文字のラベル）。見た目は今は 📘 の札と同じだが、別の札なので
+/* 課題の行の「今日の課題」（#4364・R5: 文字のラベル）。見た目は今は 📘 の札と同じだが、別の札なので
    クラスを分ける（📘 の札を直しても、知らないうちに変わらないように・#4627）。 */
 .board-row-current-mark {
     flex: none;

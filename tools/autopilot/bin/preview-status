@@ -3,13 +3,15 @@
 'use strict';
 // topic → develop の PR のプレビューができているかを確かめる（#2485）。リリース確認の観点を書く前に使う。
 // 競合している PR では CI が動かず、プレビューが作られない。人間に開けない URL を「確かめる場所」として渡さない。
-//   tools/autopilot/bin/preview-status --pr <topic → develop の PR> [--repo owner/name]
+//   tools/autopilot/bin/preview-status --pr <PR> [--repo owner/name] [--wait <分>]
+// --wait: CI がプレビューを作り終える・落ちるまで、その分数まで待ってから出す（worker の画面の確かめ用・#5567）。
 // 出力（1 行の JSON）: {"ready":true|false,"state":"...","text":"<人間に見せる一文>",
 //   "line":"<観点のコメントの **プレビュー**: の行>","url":"<プレビューの URL>"}
 // state の stale は、プレビューが PR の head より古い commit のもの（CI がプレビューを飛ばした）。
 const { execFileSync } = require('child_process');
 const path = require('path');
-const { previewStatus, previewStatusText, previewUrlForBranch } = require('../src/epic-pr');
+const { setTimeout: sleep } = require('timers/promises');
+const { previewStatus, shouldWaitPreview, previewStatusText, previewUrlForBranch } = require('../src/epic-pr');
 const { releasePreviewLine } = require('../src/release-check');
 
 function arg(name) {
@@ -38,7 +40,7 @@ async function deployedCommit(url) {
     }
 }
 
-async function main() {
+async function check() {
     const pr = arg('--pr');
     const repo = arg('--repo') || process.env.AUTOPILOT_REPO || 'smalruby/smalruby3-editor';
     let facts = null;
@@ -54,7 +56,21 @@ async function main() {
     const deployed = url && http === 200 ? await deployedCommit(url) : null;
     const status = previewStatus(facts, { httpStatus: http, deployedCommit: deployed, headSha: facts && facts.headRefOid });
     const base = (facts && facts.baseRefName) || 'develop';
-    const out = { ...status, text: previewStatusText(status, base), line: releasePreviewLine(status, url, base), url };
+    return { ...status, text: previewStatusText(status, base), line: releasePreviewLine(status, url, base), url };
+}
+
+async function main() {
+    const minutes = arg('--wait') === null ? 0 : Number(arg('--wait'));
+    if (!(minutes >= 0 && minutes <= 60)) throw new Error('--wait は 0〜60 の分数');
+    const started = Date.now();
+    let since = started;
+    let out = await check();
+    while (shouldWaitPreview(out.state, Date.now() - started, minutes * 60000, Date.now() - since)) {
+        await sleep(20000);
+        const next = await check();
+        if (next.state !== out.state) since = Date.now();
+        out = next;
+    }
     process.stdout.write(`${JSON.stringify(out)}\n`);
 }
 

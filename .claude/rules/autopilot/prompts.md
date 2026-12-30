@@ -18,6 +18,10 @@ paths:
 - フェーズ名 ↔ ファイル名の対応は `phases.js` の `PHASE_BY_COMMAND`（`skill` = basename）。
 - daemon 経由の run は**起動時スナップショット**のプロンプトを読む。プロンプト編集は
   daemon 再起動まで反映されない。
+- プロンプトから道具を呼ぶときは **`"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/<道具>`**、`node -e` では
+  `require((process.env.AUTOPILOT_TOOLS || "./tools/autopilot") + "/src/<ファイル>")` と書く（`AUTOPILOT_TOOLS` は daemon の checkout の絶対パス）。
+  `tools/autopilot/…` と相対パスで書くと、develop を取りこんでいない topic の worktree の**古い版**が動き、プロンプトと合わない
+  （`test/worker-tools-dir.test.js` が見張る）。変更中の画面そのものを見るとき（verify の `MONITOR_HTML`）だけ worktree のものを使う。
 
 ## プロンプト本文の必須要素（コントラクト準拠）
 
@@ -51,7 +55,7 @@ review / verify などのプロンプトから **`/code-review` / `/security-rev
 `scopedRuleFilesFor` で変更ファイルに `paths:` が合うルールも選んでから読む（#921。paths 付きのルールは
 差分を読むだけでは読み込まれない）。指摘は Must / Question / FYI に 3 分類し、**1 回のレビューの全指摘を 1 コメントに
 まとめる**（`renderReviewFindingsComment`。先頭マーカー `<!-- autopilot-review-findings round=N -->`・
-2 行目に件数サマリ・各指摘に `**[M1]**` / `**[Q1]**` / `**[FYI1]**` の連番 ID。再レビューは
+2 行目に件数サマリ・次に扱いごとの数・各指摘の行の頭に扱いの印（`✅ 修正済み`・`⏭️ 見送り` など。`FINDING_FLAGS`）と `**[M1]**` / `**[Q1]**` / `**[FYI1]**` の連番 ID。再レビューは
 `nextReviewFindingNumbers` で連番を継続・#1248）。指摘ごとの別コメントや別のサマリコメントを
 出すのは逸脱。対応方針は Must=修正 / Question=基本は修正・見送るときも follow-up の sub-issue を
 作り、結果の `followUps` で daemon に渡して autopilot に乗せる（仕様の選択だけ人間へ・#3785。EPIC の子では「いま直す」か `decisions` の `follow-up`・`docs/autopilot/decision-promises.md`）/ FYI=簡単なら修正（振る舞いが変わる・設定値が増える・infra の変更が
@@ -97,6 +101,12 @@ review / verify などのプロンプトから **`/code-review` / `/security-rev
   確かめる（`runConflictResolver`）。確かめられなければ merge を中断して人間へ渡す。
   base の取り込みは、始めたときの `MERGE_HEAD` の commit で確かめる（終わったときの `origin/<base>` で見ると、
   解いているあいだに base が進んだだけで結果を捨ててしまう）。
+
+## 確認ページの答えを読む job（release-answer）
+
+- `autopilot-release-answer` も Issue に属さない割り込み型の job（`AUTOPILOT_ISSUE=0`）。`phaseForItem` に足さない。答えをファイルに写すだけにし、
+  検証・コメント・ラベルは daemon が行う（`release-answer-job.js`）。
+- 作業フォルダは repo の `tmp/` の中にする。OS の一時フォルダでは、Claude が信用の確認を出して終わる。
 
 ## 現在地を作る job（current-status）
 
@@ -233,5 +243,7 @@ daemon 側: 🧱 infra の Issue は、PR の merge で Project は Close に進
 - worker の UI 確認は **`tools/autopilot/bin/pw-check`（playwright パッケージの bundled
   chromium・headless）**。**Playwright MCP は使わない**（host Chrome 依存でコンテナ内では
   失敗する）。スクショは `tmp/` 配下に保存。
+- scratch-gui の画面は **CI のプレビュー**で確かめる（`preview-status --pr <PR> --wait 9`）。プロンプトに `npm start` を書かない。
+  手元の dev server は例外で、`bin/dev-server start` / `stop` だけで動かす（コンテナで 1 つ・最長 15 分・#5567）。
 - 音 / autoplay 依存の確認は headless では信用できない → daemon の DoD headful 引き継ぎ
   （`applyDodHandoffs`）で人間/ホスト Claude に渡す（`docs/autopilot/README.md`）。

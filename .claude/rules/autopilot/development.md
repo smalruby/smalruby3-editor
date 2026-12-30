@@ -15,6 +15,7 @@ paths:
 ここから逸脱するコードはレビューで指摘する。
 
 > **docs との役割分担**: 機能の全体像・運用手順は `docs/autopilot/README.md`、
+> モニターの画面は、欄ごとの `docs/autopilot/screens/`（画面を変えたら、その欄のファイルを直す）、
 > 状態遷移の正準表は `docs/autopilot/state-machine.md`、プロンプト⇔Runner の契約は
 > `docs/autopilot/autonomous-contract.md`。**本 rules は「コードを書く/レビューするときの
 > 規約と不変条件」に限定**し、docs の内容を繰り返さない。
@@ -31,6 +32,8 @@ paths:
 | `src/project.js` | GitHub（Projects v2 / Issue / PR / ラベル / sticky）への **gh CLI ラッパ**。GitHub I/O はここに集約 | 判断ロジックを書かない（純粋な選別・整形は phases.js へ） |
 | `src/daemon.js` | 常駐 tick のオーケストレーション（poll → dispatch → `apply*` ステップ群 → face sync）と HTTP 制御 | 判定は phases.js の純粋関数を呼ぶ。直接 GitHub を叩かず project.js を使う |
 | `src/runner.js` | worker（子 claude）の起動・キー送信・watchdog ループ。blocked は `blocked-handler.js` に任せる | 判断は `phases.js` の `evaluate` / `shouldResend` / `shouldSignalCheckpoint`（純粋）と `blocked.js` に委ねる。tmux / herdr のコマンドを直接書かない |
+| `src/dev-server.js` / `src/dev-server-io.js` | 手元の dev server をコンテナで 1 つまでにする判断の**純粋関数**（引数・始めてよいか・持ち主の文） / 番人の I/O（鍵のポート・期限・プロセスグループの停止）。CLI は `bin/dev-server`（#5567） | 純粋関数の側に I/O・時計を持ち込まない（`now` と空きメモリは引数）。ほかの作業場・人間の dev server を止める判断を足さない |
+| `src/shared-browser.js` / `src/shared-browser-io.js` / `src/shared-browser-hook.js` | 画面の確かめのブラウザを使い回す判断の**純粋関数**（使い回せる起動か・人数と枚数の上限と順番） / 番人と頼み方の I/O / `chromium.launch` を替える仕込み（#5575） | 仕込みは worker の**すべての node** が読む。playwright が読まれるまで何もせず、失敗したら必ず元の動きに戻す。重い `require` を頭に足さない |
 | `src/terminal.js` | 端末の backend（herdr / tmux）。`launch` / `snapshot` / `sendLine` / `sendKeys` / `killSession` / `listSessions` / `shutdown` を同じ形で持つ | 判断を書かない。新しい端末操作は両方の backend に足す |
 | `src/blocked.js` | blocked の画面の判定・AI 判定の読み取り・人間の答えの確認・端末設定の解釈（**純粋関数**） | I/O・時計を持ち込まない |
 | `src/blocked-handler.js` / `src/blocked-hub.js` / `src/blocked-panel.js` | 1 worker の blocked の扱い（答える・一時停止・待った時間）/ 止まっている worker の置き場と `/blocked` の HTTP / モニターの欄 | daemon・monitor への差分は呼び出しだけにする |
@@ -54,9 +57,8 @@ paths:
 | `src/deps-drift.js` | 共有の node_modules と develop の lock のずれの判断（比べ直しの鍵・モニターの札と直し方）の**純粋関数**（#4088）。比べ方は `lockfile.js` を使う | I/O・時計を持ち込まない（lock の読み取りと時刻は daemon の `checkDepsDrift` が渡す）。`npm ci` を自動で流す判断を足さない |
 | `src/usage.js` / `src/version.js` / `src/pw-check.js` | usage ファイル読取 / 稼働バージョン・更新検知 / headless UI 確認ヘルパー | — |
 | `src/learnings.js` / `src/tasks.js` | 学び（M6/R1）の判断・タスクの予定（cron）の計算の**純粋関数** | phases.js と同じ（I/O・時計・乱数なし） |
-| `src/fyi-skips.js` / `src/fyi-skips-io.js` | 見送った FYI の台帳（鍵 `<分野>/<種類>`・くり返しの数え方）の**純粋関数** / 置き場（main checkout の `tmp/autopilot-fyi-skips.jsonl`）の読み書き（#3911） | 純粋関数の側に I/O・時計を持ち込まない。鍵の種類を足したら `docs/autopilot/README.md` の「見送った FYI の台帳」も直す |
-| `src/judgment-ledger.js` / `src/judgment-ledger-io.js` | AI が迷った判断・見送りの判断の台帳（鍵 `<分野>/<種類>`・しきい値・確かめの質問と Issue の計画）の**純粋関数** / 置き場（main checkout の `tmp/autopilot-judgments.jsonl`）の読み書き（#4281）。人間に聞くのは daemon の組みこみのタスク `judgment-check`（`learn-tasks.js`） | 純粋関数の側に I/O・時計を持ち込まない。種類・しきい値を変えたら `docs/autopilot/README.md` の「迷った判断の台帳」も直す |
-| `src/consultation.js` | 人間に出す相談の評価（先生と生徒への影響・根拠・学びとの照らし合わせ など）がそろっているかの検査の**純粋関数**（#5319）。モニターの質問・結果の `questions`・`followUps` の `mode:"ask"`・リリース確認の観点・確認ページの決定待ち（#5331）の 5 つの出口が同じものを呼ぶ | I/O・時計を持ち込まない。`contract.js` / `phases.js` / `release-check.js` を読み込まない（循環する）。欄を変えたら `docs/autopilot/README.md` の「相談の評価」と `autonomous-contract.md` §2.3 も直す |
+| `src/fyi-skips.js` / `src/fyi-skips-io.js` | 見送った FYI の台帳（鍵 `<分野>/<種類>`・くり返しの数え方）の**純粋関数** / 置き場（main checkout の `tmp/autopilot-fyi-skips.jsonl`）の読み書き（#3911） | 純粋関数の側に I/O・時計を持ち込まない。鍵の種類を足したら `docs/autopilot/release-check.md` の「見送った FYI の台帳」も直す |
+| `src/consultation.js` | 人間に出す相談の評価（先生と生徒への影響・根拠・学びとの照らし合わせ など）がそろっているかの検査の**純粋関数**（#5319）。モニターの質問・結果の `questions`・`followUps` の `mode:"ask"`・リリース確認の観点・確認ページの決定待ち（#5331）の 5 つの出口が同じものを呼ぶ | I/O・時計を持ち込まない。`contract.js` / `phases.js` / `release-check.js` を読み込まない（循環する）。欄を変えたら `docs/autopilot/consultation.md` の「相談の評価」と `autonomous-contract.md` §2.3 も直す |
 | `src/credentials.js` | Bot の鍵と読むだけの PAT の期限の見張りの判断の**純粋関数**（応答の頭・日付の読み取り・知らせの段・Issue の文・`credentialAlertPlan`・#3355） | phases.js と同じ（I/O・時計・乱数なし）。トークンや鍵の中身を入力にしない |
 | `src/seo-monthly.js` | 「SEO の月次」の人間待ちの Issue の判断の**純粋関数**（JST の月・その月の Issue の見分け・本文・`seoMonthlyPlan`・#4238）。実行は `learn-tasks.js` の `runSeoMonthly` | phases.js と同じ（I/O・時計・乱数なし） |
 | `src/recheck.js` | 外のものを待つ Issue の確かめ直しの判断の**純粋関数**（本文の `autopilot-recheck:`・Bot の目印・次の日と間隔・選び方・結果ごとの計画・#4287）。実行は `learn-tasks.js` の `runRecheck` | phases.js と同じ（I/O・時計・乱数なし）。次の日・回数を daemon の状態ファイルに持たない（Bot の目印が正） |
