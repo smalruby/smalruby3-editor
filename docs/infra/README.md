@@ -20,8 +20,8 @@ Smalruby のバックエンドは **AWS CDK** で管理される独立したプ�
 | 項目 | 値 |
 |---|---|
 | リージョン | `ap-northeast-1` (東京) |
-| CDK バージョン | `aws-cdk-lib` 2.275.0 / CLI `aws-cdk` 2.1147.0（全プロジェクト同一） |
-| Lambda ランタイム | Node.js 24.x（mesh-v2 のみ Ruby も使用） |
+| CDK バージョン | `aws-cdk-lib` 2.279.0 / CLI `aws-cdk` 2.1147.0（全プロジェクト同一） |
+| Lambda ランタイム | Node.js 24.x（mesh-v2 のみ Ruby も使用。studuino-hex はコンテナで動き、版は土台のイメージで決まる） |
 | DynamoDB 課金 | `PAY_PER_REQUEST` (オンデマンド) |
 | TTL 属性 | 全テーブル `ttl` フィールドで自動削除 |
 | ログ保持 | prod: 1 ヶ月 / stg: 1 週間 |

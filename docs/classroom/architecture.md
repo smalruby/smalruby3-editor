@@ -144,7 +144,7 @@ One Tap に頼ると 1 回目のクリックが何も起こさない。Google �
 | サービス | リソース名 | 用途 |
 |---------|-----------|------|
 | **API Gateway** | `ClassroomApi-{stage}` | HTTP API エンドポイント |
-| **Lambda** | `ClassroomHandler-{stage}` | ビジネスロジック (Node.js 24, 256MB, 30秒) |
+| **Lambda** | `ClassroomHandler-{stage}` | ビジネスロジック (Node.js 24, 1024MB, 30秒) |
 | **Lambda** | `ClassroomArchiver-{stage}` | DynamoDB Streams の REMOVE を S3 へスナップショット（下記「削除スナップショットと長期保持」） |
 | **DynamoDB** | `Classrooms-{stage}` | 課題（1 授業）情報（Streams: OLD_IMAGE） |
 | **DynamoDB** | `ClassroomMemberships-{stage}` | メンバー (生徒) 情報（Streams: OLD_IMAGE） |
