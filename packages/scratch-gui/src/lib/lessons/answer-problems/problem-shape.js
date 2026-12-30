@@ -38,7 +38,8 @@ const checkTable = async (course, step, tell) => {
     }
     if (!isText(step.src)) return;
     if (step.names && step.names.length !== step.probe.cols.length) tell('names の数が、表の列の数とちがいます');
-    const { rows, given } = await tableOf(course, step);
+    const { rows, given, record } = await tableOf(course, step);
+    if (record.error) tell('probe の列の式を計算すると、途中で止まります');
     const isSameSize =
         rows.length > 0 &&
         Array.isArray(given) &&

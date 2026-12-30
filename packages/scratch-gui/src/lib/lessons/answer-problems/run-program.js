@@ -149,6 +149,8 @@ class Recorder {
         this.variables = new Map();
         // くり返しのブロックの id → 中に入ってから回った回数
         this.times = new Map();
+        // くり返しのブロックの id → これまでに終わったときの、いちばん多い回数
+        this.longest = new Map();
         this.probed = [];
         this.record = { out: [], steps: [], count: {}, checks: {}, rows: [], rowSteps: [], error: null };
     }
@@ -190,15 +192,20 @@ class Recorder {
 
     // くり返しが、中に入ってから何回めかを数える。
     turn(id, thread) {
-        const goesOn = thread.peekStackFrame().isLoop;
-        this.times.set(id, goesOn ? (this.times.get(id) || 0) + 1 : 0);
+        const times = this.times.get(id) || 0;
+        if (thread.peekStackFrame().isLoop) {
+            this.times.set(id, times + 1);
+        } else {
+            this.longest.set(id, Math.max(this.longest.get(id) || 0, times));
+            this.times.set(id, 0);
+        }
     }
 
-    // 終わらないのは、いま回っている中で、いちばん多く回っているくり返し。
+    // 終わらないのは、いま回っている中で、いちばん多く回っているくり返し。前に終わったことのあるくり返しは、そのときの回数を
+    // こえた分だけを数える（終わらないくり返しの中の、100 回で終わるくり返しを指さないように）。
     stopEndless(line, thread) {
-        const [endless] = thread.stack
-            .filter((id) => this.times.get(id) > 0)
-            .sort((a, b) => this.times.get(b) - this.times.get(a));
+        const extra = (id) => (this.times.get(id) || 0) - (this.longest.get(id) || 0);
+        const [endless] = thread.stack.filter((id) => extra(id) > 0).sort((a, b) => extra(b) - extra(a));
         if (endless) {
             const at = this.statements.get(endless);
             this.stop(RUN_ERRORS.ENDLESS, at.line, 'くり返しが終わりません。止まる条件を見直しましょう。');

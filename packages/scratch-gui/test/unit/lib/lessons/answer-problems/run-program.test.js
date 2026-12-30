@@ -141,6 +141,36 @@ describe('a program written freely', () => {
         expect(record.steps[12].vars).toEqual({ A: [1, 2], y: 1 });
     });
 
+    // 変換器は、条件の関数を呼び直すブロックを、くり返しの中のいちばん下に足す
+    test('a function in the condition of a loop: the line of the loop comes before each check', async () => {
+        const record = await runProgram(
+            lines('関数 f(a):', '    a + 1 を返す', 'x = 0', 'f(x) < 3 の間繰り返す:', '    x = f(x)', '表示する(x)'),
+        );
+        expect(record).toMatchObject({ error: null, out: ['2'] });
+        expect(lineOrder(record)).toEqual([3, 4, 2, 5, 2, 4, 2, 5, 2, 4, 2, 6, null]);
+        expect(record.checks).toEqual({ 4: 3 });
+        expect(record.count).toEqual({ 2: 5, 3: 1, 5: 2, 6: 1 });
+        expect(record.steps[record.steps.length - 1].vars).toEqual({ x: 2 });
+    });
+
+    test('a function in the end of a counting loop, and one which takes an array', async () => {
+        const record = await runProgram(
+            lines(
+                'A = [2]',
+                '関数 f(B):',
+                '    B[0] を返す',
+                'i を 1 から f(A) まで 1 ずつ増やしながら繰り返す:',
+                '    x = i',
+                '表示する(x)',
+            ),
+        );
+        expect(record).toMatchObject({ error: null, out: ['2'] });
+        expect(lineOrder(record)).toEqual([1, 4, 3, 5, 4, 3, 5, 4, 3, 6, null]);
+        expect(record.checks).toEqual({ 4: 3 });
+        expect(record.count).toEqual({ 1: 1, 3: 3, 5: 2, 6: 1 });
+        expect(record.steps[record.steps.length - 1].vars).toEqual({ A: [2], i: 3, x: 2 });
+    });
+
     test('arrays made, emptied and added to: one step for each line', async () => {
         const record = await runProgram(
             lines(
@@ -298,6 +328,21 @@ describe('a program without an end', () => {
                 '        y = i',
             ),
             2,
+        ],
+        [
+            'a loop around a long one that ends',
+            lines(
+                'x = 0',
+                'x < 1 の間繰り返す:',
+                '    i を 1 から 100 まで 1 ずつ増やしながら繰り返す:',
+                '        y = i',
+            ),
+            2,
+        ],
+        [
+            'a loop whose condition uses a function',
+            lines('関数 f(a):', '    a を返す', 'x = 0', 'f(x) < 1 の間繰り返す:', '    y = 1'),
+            4,
         ],
         [
             'a loop in one that ends',

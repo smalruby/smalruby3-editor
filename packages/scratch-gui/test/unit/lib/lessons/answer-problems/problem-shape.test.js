@@ -116,6 +116,11 @@ describe('validateProblemCourse tells what is wrong, with the id of the problem'
         ['a program that stops', { ...table, src: 'x = 1 / 0' }, 'src'],
         ['no probe', without(table, 'probe'), 'probe'],
         ['a probe line that is never reached', { ...table, probe: { line: 99, cols: ['i'] } }, 'given'],
+        [
+            'a column that stops the program',
+            { ...table, probe: { line: 5, cols: ['i', 'Iro[i + 1]'] }, given: [[1, 0]] },
+            'probe',
+        ],
         ['given with fewer rows than the table', { ...table, given: [table.given[0]] }, 'given'],
         ['given with fewer columns', { ...table, given: [[1], [0]] }, 'given'],
         ['given with nothing to write', { ...table, given: table.given.map((r) => r.map(() => 1)) }, 'given'],

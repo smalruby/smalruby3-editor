@@ -14,6 +14,8 @@ const ELEMENT = '@ruby:array:literal:element';
 const HELPER = /^@ruby:(?:list_arg|return):/;
 // 関数の始まりで、返す値を空にするブロックの印（日本語には無い）
 const RETURN_START = /^@ruby:return:.+:initialize$/;
+// くり返しの条件の関数を、次に条件を調べる前に呼び直すブロックの印（くり返しの中のいちばん下にある）
+const CHECK_AGAIN = '@ruby:loop_condition_call';
 // 文のブロックを持たない Ruby の行
 const NO_STATEMENT = /^\s*(?:end|else|def\s.*|#.*)?\s*$/;
 
@@ -49,8 +51,8 @@ export const statementsOf = (target, { ruby, rubyLineOf, jaLineOf }) => {
             .reduce((found, [, { block }]) => found || rubyLineIn(block), null);
     };
 
-    // 続いているブロックを、文ごとに分ける。
-    const groupsFrom = (firstId) => {
+    // 続いているブロックを、文ごとに分ける（`loop` は、それを中に持つ文）。
+    const groupsFrom = (firstId, loop = null) => {
         const groups = [];
         let open = null;
         for (let block = blocks.getBlock(firstId); block; block = blocks.getBlock(block.next)) {
@@ -58,13 +60,17 @@ export const statementsOf = (target, { ruby, rubyLineOf, jaLineOf }) => {
             const markers = rubyMarkersOf(comment ? comment.text : null);
             const last = groups[groups.length - 1];
             if (block.opcode === 'procedures_definition' || markers.some((m) => RETURN_START.test(m))) continue;
+            if (markers.includes(CHECK_AGAIN) && loop) {
+                loop.again.push(block.id);
+                continue;
+            }
             if (markers.includes(ELEMENT) && last) {
                 last.ids.push(block.id);
                 last.rubyLine = last.rubyLine || rubyLineIn(block.id);
                 continue;
             }
             if (!open) {
-                open = { ids: [], helpers: new Set(), opcode: null, rubyLine: null, inside: [] };
+                open = { ids: [], helpers: new Set(), opcode: null, rubyLine: null, inside: [], again: [] };
                 all.push(open);
             }
             open.ids.push(block.id);
@@ -74,9 +80,10 @@ export const statementsOf = (target, { ruby, rubyLineOf, jaLineOf }) => {
             }
             open.opcode = block.opcode;
             open.rubyLine = rubyLineIn(block.id);
-            open.inside = SUBSTACKS.filter((name) => block.inputs[name] && block.inputs[name].block).map((name) =>
-                groupsFrom(block.inputs[name].block),
-            );
+            for (const name of SUBSTACKS) {
+                const { block: inner } = block.inputs[name] || {};
+                if (inner) open.inside.push(groupsFrom(inner, open));
+            }
             groups.push(open);
             open = null;
         }
@@ -101,7 +108,7 @@ export const statementsOf = (target, { ruby, rubyLineOf, jaLineOf }) => {
     const statements = new Map();
     const place = (groups, counter = null) => {
         let before = null;
-        groups.forEach(({ ids, helpers, opcode, rubyLine, inside }, i) => {
+        groups.forEach(({ ids, helpers, opcode, rubyLine, inside, again }, i) => {
             let line = rubyLine ? jaLineOf(rubyLine) : null;
             let kind = 'simple';
             if (BRANCHES.has(opcode)) kind = 'branch';
@@ -118,6 +125,9 @@ export const statementsOf = (target, { ruby, rubyLineOf, jaLineOf }) => {
             }
             const statement = { first: ids[0], line, kind, helpers, startsLine: !before || before.line !== line };
             ids.forEach((id) => statements.set(id, statement));
+            // 条件を調べ直すのは、同じくり返しの文が、呼び直すブロックから始まるのと同じ
+            const recheck = { ...statement, first: again[0], helpers: new Set(again) };
+            again.forEach((id) => statements.set(id, recheck));
             inside.forEach((group) => place(group, kind === 'counting' ? statement : null));
             before = statement;
         });
