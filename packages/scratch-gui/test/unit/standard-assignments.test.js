@@ -717,12 +717,13 @@ print(json.dumps(out))
                 path.join(ROOT, 'src/d2-bidirectional-content-10h-2027/worksheet.html'),
                 'utf8',
             );
-            // 紙面の HTML は大きいので、DOM にせずにメモの所だけを取り出す
+            // 紙面の HTML は大きいので、メモの所だけを取り出してから DOM に入れて、文を読む
             const noteOf = (number) => {
                 const [, note] = html.match(
                     new RegExp(`<div class="teacher-note">\\s*<b>教員用メモ｜${number} ページ([\\s\\S]*?)</div>`),
                 );
-                return note.replace(/<[^>]*>/g, '').replace(/\n\s*/g, '');
+                const { body } = new DOMParser().parseFromString(note, 'text/html');
+                return body.textContent.replace(/\n\s*/g, '');
             };
             const note9 = noteOf(9);
             const note11 = noteOf(11);
