@@ -38,7 +38,7 @@
     ```bash
     node assignments/src/d2-bidirectional-content-10h-2027/render-preview.mjs
     ```
-3. PDF・PowerPoint・`rubric.pdf` を作り、新しい版で置く:
+3. PDF・PowerPoint・`rubric.pdf` を作り、新しい版で置く。**2 つのコマンドの間に、紙面が変わっていない資料を前の版から写す**（写さないと、変わっていない時間にも「新しい版」が知らされる。[`../README.md`](../README.md) の「公開する（版を上げる）」）:
     ```bash
     node assignments/src/d2-bidirectional-content-10h-2027/render-assignments.mjs
     python3 assignments/src/d2-bidirectional-content-10h-2027/publish-assignments.py assignments <新しい版>
