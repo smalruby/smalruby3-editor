@@ -255,6 +255,101 @@ Ruby を書きはじめた子のための手がかり（全角の「、」「。
 `defineCourse` / `defineLesson` / `defineChallenge` は export してあるので、コースやレッスンが増えて
 ファイルを分けるときも同じ形で定義できる。
 
+### 答えを書く問題（`answer-problems/`）
+
+プログラムを読み、動かす前に答えを書く問題（表・回数・空欄・書きかえ）の土台。`packages/scratch-gui/src/lib/lessons/answer-problems/` に、
+問題のデータ・判定・VM での記録を置く。どれも問題のデータだけで動き、コースの名前は部品の中に書かない。
+データは 2 つのコース（「表で追う」`trace-table.js`・「配列と番号」`array-index.js`。6 レッスン 19 問）。
+**まだどの画面からも使っていない**（レッスン表にも出ない）。
+
+| ファイル | 中身 |
+|---|---|
+| `run-program.js` | 日本語のプログラムを VM で動かして記録する（`runProgram`） |
+| `statement-lines.js` | VM のブロックが、日本語のどの行の文か（`statementsOf`） |
+| `../isolated-vm.js` | 画面の VM に触らない、別の VM（`createIsolatedVm`） |
+| `program-lines.js` | エディタの行と、問題文の行番号 (01) の対応（`toProgramLine` / `toEditorLine`） |
+| `problem-program.js` | 問題のプログラム・表・回数の答え・めざす表示を取り出す |
+| `problem-kinds.js` / `problem-shape.js` | 問題の種類の名前 / データの形の検査（`validateProblemCourse`） |
+| `read-answer.js` | 書いた答えの読み方（全角・空白・いろいろなマイナス・「30円」・「1,000」を同じ数にする）と、値の書き方 |
+| `judge-answers.js` | 表と回数の答え合わせ。結果に正しい値を入れない |
+| `judge-blanks.js` | 空欄の判定（ちがう数・思いちがいの理由・表示の比べ） |
+| `edit-judge.js` | 書きかえの判定（`checkEdit`）と、表示の比べ（`compareOutput`） |
+| `follow-steps.js` | 「1 行ずつ見る」の動き（変わった変数・次にその行が動く時点） |
+| `answer.locale.js` | 文言（en / ja / ja-Hira）。画面が使うまでは `lessons.locale.js` に入れない |
+
+#### 問題のデータ
+
+答え（表の値・回数・めざす表示）は書かない。プログラムを VM で動かして求める。そのため、答えを取り出す関数はどれも Promise を返す。
+
+| 項目 | 種類 | 中身 |
+|---|---|---|
+| `id` `title` `task` `text` `note` | 全部 | id・題・課題の 1 行・問題文（段落の配列）・できたときの一言 |
+| `kind` | 全部 | `table`（表）/ `count`（回数）/ `blank`（空欄）/ `edit`（書きかえ） |
+| `src` | 全部 | プログラム（標準の形）。約束の行は書かない。`srcOf` で、ほかの問題のプログラムを使える |
+| `showTable` | 表のほか | いっしょに見せる、埋まった表の問題の id。回数の問題と、文（ヒントと一言も）に「表」がある問題では必ず要る |
+| `probe` | 表 | `{line, cols}`。`line` の行が終わるたびに、`cols` の式の値が表の 1 行になる。「もし」の行を指すと、「そうでなければ」までの全部 |
+| `names` `given` | 表 | 列の見出し（省くと `cols`）・はじめから埋めておく欄（1）と生徒が書く欄（0） |
+| `questions` | 回数 | `{text, of, line}`。`of` は `count`（実行した回数）か `checks`（条件を調べた回数） |
+| `blanks` `key` `why` | 空欄 | 記号ごとの選択肢・正解・思いちがいの選択肢の理由 |
+| `answer` `hints` | 書きかえ | 答えのプログラム・3 段階のヒント（1 つめに「書きかえる問題」と書く） |
+| `alt` | 書きかえ | 裏で数を変える組 `[元の書き方, 替えたあと]`。ありそうなまちがいを全部断れるまで足す。元の書き方に変数の名前を入れない（生徒が名前を変えると、数の行が消えたとみなす） |
+| `traps` | 書きかえ | 正解にしてはいけないまちがいの例 `[元の書き方, まちがい]`（テストで使う） |
+
+問題を足したら、`test/unit/lib/lessons/answer-problems/problems.test.js` の `COURSES` と、同じ場所の `expected-runs.json`
+（行の順・表示・表の値。VM の結果を写さず、手で確かめる）に入れる。形・答えが 1 つに決まること・空欄の総当たり・`traps`・
+答えの直書きを確かめる。
+
+#### VM での記録
+
+`runProgram(source, {probe})` は、日本語タブと同じ道（日本語 → Ruby → ブロック。スクリプトを書いた順に 1 つずつ）で、scratch-vm で動かす。
+式や文の意味をこちらに書かないので、2 つめの実行のしくみを持たずに済む。
+
+- **記録**: `steps`（次に動く行と、その直前の変数・表示の行数）・`out`（表示）・`count` / `checks`（行ごとの、実行した回数と条件を調べた回数）・
+  `rows` / `rowSteps`（表の値と、その時点）・`error`。くり返しの行（`i を 1 から …`）は、i に入れるときと増やすたびに 1 回ずつ並ぶ。
+  `a = 0, b = 1` のような 1 行は、`steps` に 2 回並ぶが、回数と表では 1 行として数える。
+- **ブロックの行**: 1 つの文が何個ものブロックになる（配列・関数・くり返し）ので、`statement-lines.js` で文にまとめる。行は変換器に聞き、
+  行を持たないブロックは、変換器の印（`@ruby:`）と書いてある順で補う。ブロックの作り方を変えたら、`run-program.test.js` を流す。
+- **表の値**: `probe` の行が終わる所に、式を変数に入れる行をこっそり足して動かし、入れた値を読む。足した行は、記録にも行番号にも出さない。
+
+VM が黙って続けるまちがいのうち、次の 2 つは、日本語タブの見張り（scratch-vm の `src/smalruby/runtime-checks/`）で見つけ、その行で止める。
+見張りの知らせは文のブロックが動く前に出るので、行は知らせの `blockId` から親をたどって取る。
+
+| 書いたもの | 記録 | ふだんの日本語タブ |
+|---|---|---|
+| 配列・文字列の番号の外れ | 使える番号を伝えて、その行で止まる | 知らせて、空の値で続ける |
+| 0 での割り算 | その行で止まる | 知らせて、`Infinity` などで続ける |
+| 何も入っていない変数 | 0 として続く（値を入れるまで `vars` には出ない） | 同じ |
+| ほかの見張り（整数でない番号・数でない文字の計算など） | 続く | 知らせて続ける |
+
+| `error.kind` | いつ |
+|---|---|
+| `syntax` | プログラムとして読めない（打ちまちがい・無い命令） |
+| `runtime` | 上の 2 つ |
+| `endless` | 記録が `STEP_LIMIT`（3000 行）を超えた。いちばん多く回っているくり返しの行を指す。行が進まないときは時間（5 秒）でも止める |
+| `unsupported` | ブロックにできない・入力を待つ（答えを打つ所が無い） |
+
+**表示だけで判定しない**。`array-index-l1-blank` では、番号の外れるまちがいの組（ア `Kion[ichiban]`・イ `Kion[i]`・ウ `ichiban`）が、
+止めずに動かすと正解と同じ表示になる。`error` が無く、表示が `goalOf` と同じときだけ正解にする。
+
+**動かすのは、画面の VM とは別の VM**（`createIsolatedVm`）。数を変えて何回も動かすので、画面の VM で動かすと、生徒の作品・ステージ・
+コンソールが途中で変わる。`new VM()` をそのまま使わない: VM は拡張機能の登録先（scratch-vm の `central-dispatch`）をページに 1 つしか
+持たず、2 つめの VM が登録を替えると、そのあと画面で足した拡張機能が、捨てた VM のほうに入る。拡張機能を読み直す処理（`refreshBlocks`）も
+登録先を通って画面の VM に届くので、別の VM では止めてある。
+
+#### 行番号
+
+日本語タブの本文では、冒頭の「問題の約束」のコメントも 1 行に数えられる（約束が 1 行あると、プログラムの 1 行めがエディタの 2 行め）。
+問題文の (01) は約束の次の行なので、エディタの行番号・強調・誤りの行は `toProgramLine` / `toEditorLine` を通す。記録の行は、はじめから
+問題文の番号。プログラムを日本語タブに入れる・動かすときは、いつも `sourceOf` を通す（約束の行が付く。生徒が約束の行を消しても、
+上に行を足しても、問題文の番号は変わらない）。
+
+#### 書きかえの判定
+
+正解は、めざす表示になり、`alt` のどの数に替えても合うもの。書き方は問わない。空白と全角・半角のちがい・行の終わりの空白のちがいは見ない。
+正解でない理由は `error`（止まった）/ `output`（表示がちがう）/ `missing-line`（元の数の行が無い）/ `other-numbers`（ほかの数にすると合わない）。
+`other-numbers` のときは、`alt` の順に見て初めて合わなかった 1 組を `counterexample` で返す（変えた所・初めてちがう 1 行の、いまの表示とめざす表示）。
+`checkEdit` の `record` は、書いたままのプログラムの記録（「1 行ずつ見る」に使う）。
+
 ### 英語の UI でも使う（locale ごとの `code`）
 
 コースは日本語の UI だけでなく、**英語の UI（en）でも使える**（英語の生徒もいるため）。文言は 3 locale
@@ -3598,6 +3693,7 @@ GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム�
 | `packages/scratch-gui/src/lib/lessons/images/` | チャレンジの `image` に使う画像（`courses.js` で import する） |
 | `packages/scratch-gui/src/lib/lessons/card-color.js` | レッスン表のカードの色の決め方（ブロックをなかまごとに数える・いちばん多いなかま、同数ならメイン） |
 | `packages/scratch-gui/src/lib/lessons/courses.js` | コース・レッスン・チャレンジのデータと検索。locale ごとの Ruby を選ぶ `localizeCode` / `challengeCodeFor` / `challengeCodeCandidates`。ふりかえりのクイズを作る `challengeQuiz` と形を確かめる `validateQuiz` |
+| `packages/scratch-gui/src/lib/lessons/answer-problems/`・`isolated-vm.js` | 答えを書く問題のデータ・判定・VM での記録（上の「答えを書く問題」） |
 | `packages/scratch-gui/src/lib/lessons/lessons.locale.js` | 文言（en / ja / ja-Hira。`src/locales/*.js` に spread） |
 | `packages/scratch-gui/src/lib/lessons/chat.locale.js` | コース「チャットをつくろう」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
 | `packages/scratch-gui/src/lib/lessons/control.locale.js` | コース「自動でセンサーとモーターでうごかそう」の文言（en / ja / ja-Hira。`lessons.locale.js` に spread） |
