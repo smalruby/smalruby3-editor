@@ -318,6 +318,7 @@ const RubyTab = (props) => {
         lessonMode,
         lessonAllowedBlocks,
         lessonAsksLine,
+        lessonStarting,
         studuinoMode,
         handyFeatures,
         onClearExitDnclModeRequest,
@@ -2401,10 +2402,12 @@ const RubyTab = (props) => {
             replaceQuietly(text);
             dispatchCode(text);
         },
-        // Another project was opened. The lines with an error went away with the lesson, and the program of the
-        // project, which may have come while the editor still showed the lesson, is written in Japanese now.
+        // Another project was opened, maybe before the lesson ended: its program is read again and written in Japanese.
+        // The lines with an error went away with the lesson.
         () => {
             setDnclEditError(false);
+            lessonRubyRef.current = null;
+            if (vm.editingTarget) updateRubyCodeTargetState(vm.editingTarget, rubyVersion);
             dnclShownTargetIdRef.current = null;
             setDiscardedLessons((count) => count + 1);
         },
@@ -2414,12 +2417,19 @@ const RubyTab = (props) => {
     // Put again when the project is made anew for the next challenge, once the tab has its sprite.
     const lessonSource = lesson && lesson.finalSource;
     const lessonId = lesson && lesson.id;
-    const openedLessonRef = useRef({ id: null, source: null });
+    const openedLessonRef = useRef({ id: null, source: null, targetId: null });
     useEffect(() => {
         if (!lesson) return;
-        if (openedLessonRef.current.id !== lessonId) openedLessonRef.current = { id: lessonId, source: lessonSource };
         const { target } = rubyCode;
         if (!target || !vm.editingTarget || target.id !== vm.editingTarget.id) return;
+        const { current: opened } = openedLessonRef;
+        if (opened.id !== lessonId) {
+            openedLessonRef.current = { id: lessonId, source: lessonSource, targetId: target.id };
+        } else if (opened.targetId !== target.id) {
+            // Another project was opened: the lesson is about to end, and its program does not go there
+            if (!lessonStarting) return;
+            opened.targetId = target.id;
+        }
         const { errors, ruby, sourceMap } = dnclToRuby(lessonSource);
         setDnclEditError(errors.length > 0);
         if (errors.length > 0) return;
@@ -3368,6 +3378,8 @@ RubyTab.propTypes = {
     dnclModeLocked: PropTypes.bool,
     lessonMode: PropTypes.bool,
     lessonAsksLine: PropTypes.bool,
+    // A challenge is being started: the project is being made anew for it
+    lessonStarting: PropTypes.bool,
     lessonAllowedBlocks: PropTypes.object,
     studuinoMode: PropTypes.bool,
     handyFeatures: PropTypes.bool,
@@ -3400,6 +3412,7 @@ const mapStateToProps = (state) => ({
     lessonMode: isLessonMode(state),
     lessonAllowedBlocks: getLessonAllowedBlocks(state),
     lessonAsksLine: isAskingRubyLine(state),
+    lessonStarting: Boolean(state.scratchGui.lessonMode?.pendingChallengeId),
 });
 
 const mapDispatchToProps = (dispatch) => ({

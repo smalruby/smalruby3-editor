@@ -714,7 +714,7 @@ const save = async () => {
 
 // レッスンの課題の途中で提出する（クラスの API は、ここで返す代わりのもの）
 const submit = async () => {
-    const lesson = { courseId: 'trace-table', challengeIds: ['trace-table-l1-table', 'trace-table-l1-count', 'trace-table-l1-edit'], requiredChallengeIds: [], completion: { type: 'all', count: 1 }, submitWork: true, scoring: null };
+    const lesson = { courseId: 'trace-table', challengeIds: ['trace-table-l1-table', 'trace-table-l1-count', 'trace-table-l1-edit'], requiredChallengeIds: [], completion: { type: 'count', count: 1 }, submitWork: true, scoring: null };
     let uploaded = null;
     const json = (route, body) => route.fulfill({ json: body });
     await page.route('**/classrooms/verify-session', (route) => json(route, { valid: true, hasAssignment: true, submission: null }));
@@ -732,7 +732,11 @@ const submit = async () => {
         if (window.location.protocol !== 'https:' && window.location.protocol !== 'http:') return;
         window.localStorage.setItem('smalruby:classroom', JSON.stringify(stored));
     }, { role: 'student', classroomId: 'c1', className: '1 年 1 組', assignmentName: '表で追う', joinCode: 'abc234', seatNumber: 7, memberId: 'seat-07', sessionToken: 'stub', joinedAt: new Date().toISOString(), submissionStatus: null, lastSubmittedAt: null, studentLesson: lesson });
-    await open('trace-table-l1-edit');
+    // 提出するボタンは、課題の条件（1 つ）を満たすと出る
+    await open('trace-table-l1-table');
+    await page.click(id('reveal'));
+    await page.waitForTimeout(1500);
+    await go('trace-table-l1-edit');
     const mine = (await program()).replace('i * 10', 'i * 20');
     await write(mine);
     await shot('submit-before');

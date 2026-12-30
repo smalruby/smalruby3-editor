@@ -111,7 +111,8 @@ const setup = async () => {
                 tutorialOnboarding: constant({ rubyTabUsed: true }),
                 koshienFile: constant({ aiSaveStatus: null }),
                 dnclMode: dnclModeReducer,
-                lessonMode: constant(lessonModeInitialState),
+                lessonMode: (state = lessonModeInitialState, action) =>
+                    action.type === 'test/START' ? { ...state, pendingChallengeId: action.id } : state,
             }),
             locales: constant({ locale: 'ja' }),
         }),
@@ -150,6 +151,8 @@ const setup = async () => {
                 vm.editingTarget = { id, isStage: false };
                 store.dispatch({ type: 'test/TARGET', id });
             }),
+        // チャレンジを始めているところ（null で、始め終わった）
+        start: (id) => store.dispatch({ type: 'test/START', id }),
         save: (options) =>
             settle(async () => {
                 const converter = await convert({}, options);
@@ -231,6 +234,31 @@ test('another project opened during the lesson does not get the program of the l
     await tab.save();
     expect(applied).toEqual([]);
     expect(tab.gui().dnclMode.japaneseEditError).toBe(false);
+});
+
+// 本物の VM では、作品が先に替わり、レッスンのおわりはあとから届く
+test('nor does it when the project comes before the lesson ends', async () => {
+    const tab = await setup();
+    await tab.publish(lessonOf('a = 2'));
+    await tab.replaceProject('target-2');
+    expect(tab.gui().rubyCode).toMatchObject({ code: '', modified: false });
+    await tab.save();
+    await tab.settle(() => {
+        discardLessonProgram();
+        publishLessonProgram(null);
+    });
+    await tab.save();
+    expect(applied).toEqual([]);
+    expect(tab.gui().rubyCode).toMatchObject({ code: '', modified: false });
+});
+
+test('the same challenge started again puts its program in the new project', async () => {
+    const tab = await setup();
+    await tab.settle(() => tab.start('trace-table-l1-edit'));
+    await tab.replaceProject('target-2');
+    await tab.settle(() => tab.start(null));
+    await tab.save();
+    expect(applied).toEqual([['target-2', expect.stringContaining('a = 1')]]);
 });
 
 // ふだんは変換しないで保存する所（不具合の報告・先生のひな形）
