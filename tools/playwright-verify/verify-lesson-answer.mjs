@@ -1,8 +1,9 @@
 // 答えを書く問題（docs/lessons/README.md の「答えを書く問題」）の画面の確かめ: 表・回数。
-//   node tools/playwright-verify/on-preview.mjs --pr <PR> tools/playwright-verify/verify-lesson-answer.mjs [basic|run|sizes|start|languages|baseline]
+//   node tools/playwright-verify/on-preview.mjs --pr <PR> tools/playwright-verify/verify-lesson-answer.mjs [basic|run|sizes|start|languages|studuino|baseline]
 // 画面の画像は SHOTS（既定 tmp/lesson-answer）に出す。basic: 答える前・タブ・読むだけ・答え合わせ / run: ▶ と旗・コンソール・止める /
 // sizes: 表と回数の 9 問 × 3 つの大きさ / start: 作品があるときの始め方・おえたとき・もとの幅。
 // languages: 表示の言語を替えたとき・英語の表示で始めたとき。
+// studuino: 途中で「書きこんで動かす」に替えようとしたとき・その作品を開いたとき。
 // baseline: くらべる元にする、ほかのコースとふだんの日本語タブの画面を撮るだけ。
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright';
@@ -339,6 +340,43 @@ const languages = async () => {
     check('英語の表示で始めても、日本語タブに問題のプログラムが出る', (await selectedTab()) === 'Japanese' && (await program()) === source, await program());
     await shot('language-start-en');
 };
+
+// アーテックロボを足したあとのレッスンで、「書きこんで動かす」（日本語タブを使えないモード）に替えようとしたとき・その作品を開いたとき
+const studuino = async () => {
+    await goto('tab=code');
+    await page.waitForFunction(() => window.smalruby && window.smalruby.startChallenge, null, { timeout: 60000 });
+    await page.waitForTimeout(1000);
+    await page.evaluate(() => {
+        window.smalruby.startChallenge('trace-table-l1-table');
+    });
+    await ready();
+    await page.waitForFunction(() => window.smalruby.vm);
+    await page.evaluate(() => window.smalruby.vm.extensionManager.loadExtensionURL('smalrubotS1'));
+    await page.waitForTimeout(800);
+    const choose = async () => {
+        await page.click(byId('menu-smalrubot-s1'));
+        await page.locator('[role="menuitemradio"]', { hasText: '書きこんで動かす' }).click();
+        await page.waitForTimeout(800);
+    };
+    await choose();
+    await shot('studuino-guard');
+    check('先にレッスンをおえるよう知らせ、替えない',
+        (await page.locator(byId('studuino-lesson-guard-dialog')).count()) === 1 && (await selectedTab()) === '日本語');
+    await page.click(byId('studuino-lesson-guard-cancel'));
+    await page.waitForTimeout(500);
+    check('やめると、レッスンが続く', await page.locator(id('panel')).isVisible());
+    const loadError = await page.evaluate(async () => {
+        const { vm } = window.smalruby;
+        const json = JSON.parse(vm.toJSON());
+        json.extensions = ['smalrubotS1'];
+        json.extensionStorage = { smalrubotS1: { version: 1, mode: 'studuino', ports: {} } };
+        return vm.loadProject(JSON.stringify(json)).then(() => null, (error) => String(error));
+    });
+    await page.waitForTimeout(2000);
+    await shot('studuino-loaded');
+    check('途中でその作品を開くと、レッスンがおわって使える',
+        loadError === null && (await page.locator(id('panel')).count()) === 0 && (await selectedTab()) === 'コード', [loadError, await selectedTab()]);
+};
 const consoleLinesOf = (scope) => page.locator(`${scope} ${byId('smalruby-console-line')}`).allTextContents();
 
 // ほかのコース・ふだんの画面（あとで、この画像とくらべる）
@@ -362,7 +400,7 @@ const baseline = async () => {
     }
 };
 
-await { baseline, basic, languages, run, sizes, start }[PART]();
+await { baseline, basic, languages, run, sizes, start, studuino }[PART]();
 await browser.close();
 console.log(failures === 0 ? 'すべて OK' : `NG ${failures} 件`);
 process.exit(failures === 0 ? 0 : 1);

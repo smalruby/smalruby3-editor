@@ -18,6 +18,7 @@ import { selectStudentLesson } from '../reducers/classroom';
 import { JAPANESE_TAB_INDEX, activateTab } from '../reducers/editor-tab';
 import { closeLesson, getCurrentChallenge, markChallengeCompleted, startChallenge } from '../reducers/lesson-mode';
 import { clearSmalrubyConsole } from '../reducers/smalruby-console';
+import { isStuduinoMode } from '../reducers/studuino-mode';
 
 const LessonAnswer = ({
     activeTabIndex,
@@ -29,6 +30,7 @@ const LessonAnswer = ({
     fromAssignment = false,
     fromReview = false,
     isStarting = false,
+    japaneseUnavailable = false,
     lastAssignmentChallengeId = null,
     progress,
     vm = null,
@@ -77,12 +79,13 @@ const LessonAnswer = ({
         return () => dispatch(closeAlertsWithId(LESSON_TAB_LOCKED_ALERT_ID));
     }, [dispatch, isShown]);
     // レッスンのあいだは、使えるタブ（問題のデータの `limits`）に置く。ほかのタブからは、日本語タブにもどす。始める前の作品を片づける途中の「コードタブへもどる」（ruby-tab.jsx の、
-    // 書きかけのプログラムをブロックに変えてから移る動き）や URL の `tab=` が、始めたあとに届くことがある
+    // 書きかけのプログラムをブロックに変えてから移る動き）や URL の `tab=` が、始めたあとに届くことがある。日本語タブを使えない
+    // Studuino モード（途中でその作品を開いたとき）では、もどさない。ruby-tab.jsx が日本語タブから出すので、取り合いが止まらなくなる
     useEffect(() => {
-        if (!isShown || isStarting) return;
+        if (!isShown || isStarting || japaneseUnavailable) return;
         const { course, step } = challenge.answerProblem;
         if (!isTabAllowed(limitsOf(course, step), activeTabIndex)) dispatch(activateTab(JAPANESE_TAB_INDEX));
-    }, [activeTabIndex, challenge, dispatch, isShown, isStarting]);
+    }, [activeTabIndex, challenge, dispatch, isShown, isStarting, japaneseUnavailable]);
     let nextLabel = 'library';
     if (next) nextLabel = next.isNewLesson ? 'nextLesson' : 'next';
     const screen = isShown && (
@@ -131,6 +134,8 @@ LessonAnswer.propTypes = {
     fromReview: PropTypes.bool,
     // チャレンジを始めているところか（新しい作品を作っている）
     isStarting: PropTypes.bool,
+    // 日本語タブを使えないか（Studuino モード）
+    japaneseUnavailable: PropTypes.bool,
     lastAssignmentChallengeId: PropTypes.string,
     progress: PropTypes.shape({ challenges: PropTypes.object.isRequired, clearedAt: PropTypes.string }).isRequired,
     vm: PropTypes.shape({ runtime: PropTypes.object }),
@@ -147,6 +152,7 @@ const mapStateToProps = (state) => {
         fromAssignment: Boolean(lessonMode.fromAssignment),
         fromReview: Boolean(lessonMode.fromReview),
         isStarting: lessonMode.pendingChallengeId !== null,
+        japaneseUnavailable: isStuduinoMode(state),
         lastAssignmentChallengeId: lessonMode.lastAssignmentChallengeId || null,
         progress: lessonMode.progress,
         vm,

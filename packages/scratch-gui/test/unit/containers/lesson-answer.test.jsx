@@ -31,6 +31,7 @@ import lessonMode, {
     startChallenge,
 } from '../../../src/reducers/lesson-mode';
 import smalrubyConsole, { addSmalrubyConsoleLine } from '../../../src/reducers/smalruby-console';
+import studuinoMode, { setStuduinoModeSettings } from '../../../src/reducers/studuino-mode';
 import LessonProgramStub from '../../helpers/lesson-program-stub.jsx';
 import '../../helpers/performance-marks';
 
@@ -49,6 +50,7 @@ const setup = async (challengeId) => {
                 classroom: (s = {}) => s,
                 modals: (s = {}) => s,
                 smalrubyConsole,
+                studuinoMode,
                 vm: (s = vm) => s,
             }),
         }),
@@ -98,6 +100,15 @@ test('keeps the Japanese tab open, also when another tab is asked for after it s
         store.dispatch(closeLesson());
     });
     act(() => {
+        store.dispatch(activateTab(BLOCKS_TAB_INDEX));
+    });
+    expect(state().editorTab.activeTabIndex).toBe(BLOCKS_TAB_INDEX);
+});
+
+test('does not bring the Japanese tab back in the Studuino mode, which leaves it (the two would take turns forever)', async () => {
+    const { state, store } = await setup('trace-table-l1-table');
+    act(() => {
+        store.dispatch(setStuduinoModeSettings({ mode: 'studuino' }));
         store.dispatch(activateTab(BLOCKS_TAB_INDEX));
     });
     expect(state().editorTab.activeTabIndex).toBe(BLOCKS_TAB_INDEX);
