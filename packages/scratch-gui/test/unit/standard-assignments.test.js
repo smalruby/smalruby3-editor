@@ -1794,6 +1794,17 @@ print(json.dumps(out))
             expect(newer.textContent).toBe('これは2026年度版です。2027年度版のページを見る');
         });
 
+        // ページの属性から読んだ名前を href に入れると、CodeQL が「DOM text reinterpreted as HTML」と警告し、develop への PR が落ちる
+        test('the address of the guide comes from the catalog in the page, not from an attribute of the page', () => {
+            const addresses = [...SCHOOL_PAGES, ...TEACHER_PAGES].flatMap((p) =>
+                [...parse(readPage(...p)).querySelectorAll('script:not([type])')].flatMap((script) =>
+                    [...script.textContent.matchAll(/\.href = (.*);/g)].map((m) => m[1]),
+                ),
+            );
+            expect(addresses.length).toBeGreaterThan(0);
+            expect([...new Set(addresses)]).toEqual(["'../../' + unit.name + '/teacher/'"]);
+        });
+
         test('the student entrance has no guide and no school year', () => {
             index.units.forEach((u) => {
                 const doc = parse(readPage(u.name, 'index.html'));

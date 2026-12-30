@@ -415,6 +415,8 @@ const renderNewer = ({ index }, u) =>
         : "";
 
 // At the end of the body, before the first paint, so that the cards do not move while the teacher looks
+// The address of the guide is made from the unit in the catalog, not from the text of data-newer: CodeQL reports
+// an attribute that flows into href ("DOM text reinterpreted as HTML").
 const editionScript = (catalog, school) => {
     if (!hasEditions(catalog, school)) return "";
     const index = {
@@ -449,9 +451,10 @@ document.querySelectorAll('[data-editions]').forEach(function (box) {
 var guide = document.querySelector('[data-newer]');
 var newer = guide && editionLinks(index, guide.getAttribute('data-newer'), date).newer;
 if (newer) {
+    var unit = index.units.find(function (u) { return u.name === newer; });
     var link = guide.querySelector('a');
-    link.href = '../../' + newer + '/teacher/';
-    link.textContent = index.units.find(function (u) { return u.name === newer; }).schoolYear + '年度版のページを見る';
+    link.href = '../../' + unit.name + '/teacher/';
+    link.textContent = unit.schoolYear + '年度版のページを見る';
     guide.hidden = false;
 }
 })();
