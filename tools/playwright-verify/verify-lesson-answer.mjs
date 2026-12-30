@@ -1042,12 +1042,15 @@ const phone = async () => {
     await open('trace-table-l1-table');
     await inputs().first().fill('30');
     await page.setViewportSize({ width: 667, height: 320 });
-    await page.waitForSelector(notice);
+    const shrunk = byId('lesson-notice-screenShrunk');
+    await page.waitForSelector(shrunk);
     await shot('phone-shrunk');
+    check('途中で小さくすると、もどせば続けられると出る',
+        (await page.textContent(shrunk)) === '画面が小さいので、答える欄を出せません。もとにもどすと、続きから解けます' && (await page.locator(notice).count()) === 0);
     await page.setViewportSize({ width: 1366, height: 650 });
     await ready();
     await page.waitForTimeout(1500);
-    check('途中で小さくすると案内が出て、もどすと続きから解ける', (await inputs().first().inputValue()) === '30' && (await selectedTab()) === '日本語' && (await program()).startsWith('goukei'), await program());
+    check('もどすと続きから解ける', (await inputs().first().inputValue()) === '30' && (await selectedTab()) === '日本語' && (await program()).startsWith('goukei'), await program());
 };
 
 // 計測（A16）: dataLayer に入るもの

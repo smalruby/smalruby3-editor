@@ -1,4 +1,5 @@
-// 答えを書く問題のお知らせの文（lib/alerts/index.jsx の lessonBlanksFilled・lessonNeedsLargerScreen）。
+// 答えを書く問題のお知らせの文（lib/alerts/index.jsx の lessonBlanksFilled・lessonNeedsLargerScreen・
+// lessonScreenShrunk）。
 import PropTypes from 'prop-types';
 import React from 'react';
 import { useIntl } from 'react-intl';

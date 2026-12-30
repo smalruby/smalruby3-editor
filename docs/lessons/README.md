@@ -418,8 +418,8 @@ Ruby を書きはじめた子のための手がかり（全角の「、」「。
 
 スマホの画面と、スマホの大きさ（`use-is-narrow-screen.js`）では解けないので、レッスン表・`?lesson=`・［次のチャレンジ］のどこから始めても、
 お知らせ `lessonNeedsLargerScreen`（「このレッスンは、パソコンかタブレットで開いてください」）を出して始めない。いまの作品も、いまのレッスンもそのまま。
-表示モードで「PC」を選んだスマホも同じ。途中で窓が小さくなったときは、同じお知らせを出し、レッスンと書いた答えはそのままにする
-（もとの大きさに戻すと、続きから解ける）。止めるのは `containers/lesson-mode.jsx`。
+表示モードで「PC」を選んだスマホも同じ。途中で窓が小さくなった（大きくズームした）ときは、お知らせ `lessonScreenShrunk`（「画面が小さいので、
+答える欄を出せません。もとにもどすと、続きから解けます」）を出し、レッスンと書いた答えはそのままにする。出すのは、どちらも `containers/lesson-mode.jsx`。
 
 ![スマホで始めようとしたとき](screenshots/1211-answer-phone-667x320.png)
 
@@ -429,7 +429,7 @@ Ruby を書きはじめた子のための手がかり（全角の「、」「。
 
 1. `components/lesson-answer/answer-panels.jsx` の `ANSWER_PANELS` に、`kind` → `{place, Panel}` を 1 つ足す。`place` は、答えの欄の上（`TOP`）か、
    すぐ下（`FIELDS`）。
-2. 問題のデータに `panels: [{kind: '<名前>', …}]` と書く。書いた順に並ぶ。
+2. 問題のデータに `panels: [{kind: '<名前>', …}]` と書く。書いた順に並ぶ。`ANSWER_PANELS` に無い名前は、`problems.test.js` が落ちる。
 3. `Panel` には、データに書いたもの（`panel`）・書いた答え（`values`。書くたびに変わる）・`model`・`wrongKeys`・欄へ移る関数（`onGoToField`）が渡る。
    `model` には正しい値が入っているので、図に出さない。
 

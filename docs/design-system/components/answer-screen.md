@@ -19,7 +19,7 @@
 | まちがいの印 | 枠 2px のオレンジと淡いオレンジの地（赤は使わない）。`aria-invalid` | `$color-warning`・`$color-warning-background` |
 | 結果の文 | 注意・成功の色の組。見出しは太字。`role="status"` | `$color-warning*`・`$color-success*` |
 | 表示の出力 | いつものコンソール（`smalruby-console/`）をそのまま、欄の中に置く。高さは 9rem まで。多いときはコンソールの中を送る | — |
-| お知らせ | 画面の上のお知らせ（青・閉じるボタン・10 秒で消える）。使えないタブ・空欄に入れた答え・スマホ。見本: [`1210`](../../lessons/screenshots/1210-answer-end-blank-1366x650.png)・[`1211`](../../lessons/screenshots/1211-answer-phone-667x320.png) | `AlertLevels.INFO_BLUE` |
+| お知らせ | 画面の上のお知らせ（青・閉じるボタン・10 秒で消える）。使えないタブ・空欄に入れた答え・スマホ・途中で小さくなった画面。見本: [`1210`](../../lessons/screenshots/1210-answer-end-blank-1366x650.png)・[`1211`](../../lessons/screenshots/1211-answer-phone-667x320.png) | `AlertLevels.INFO_BLUE` |
 | ボタン | 主: ［答え合わせ］と、解けたあとの［次のチャレンジ］。副: ［答えを見て、まねる］［もう一度、自分で解く］ | [`README.md`](README.md) の「主ボタン・副ボタン」。余白だけ小さい |
 
 - **表の印は 1 か所だけ**にする。全部の欄に ○ と × を付けると、考えずに × の欄だけを書きかえて当てられる。

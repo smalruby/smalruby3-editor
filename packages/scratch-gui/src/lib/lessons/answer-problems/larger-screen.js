@@ -4,7 +4,10 @@
 import useIsMobileGui, { isMobileGuiNow } from '../../use-is-mobile-gui';
 import useIsNarrowScreen, { NARROW_SCREEN_QUERY } from '../../use-is-narrow-screen';
 
+// 始めようとしたとき
 export const LARGER_SCREEN_ALERT_ID = 'lessonNeedsLargerScreen';
+// 途中で小さくなったとき
+export const SCREEN_SHRUNK_ALERT_ID = 'lessonScreenShrunk';
 
 /** @returns {boolean} いまの画面では、答えを書く問題を解けないか（スマホの画面か、スマホの大きさ）。 */
 export const isTooSmallForAnswers = () =>

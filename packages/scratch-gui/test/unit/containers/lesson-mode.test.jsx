@@ -635,15 +635,18 @@ describe('LessonMode container', () => {
             expect(larger.onRequestNewProject).toHaveBeenCalledTimes(1);
         });
 
-        test('tells it too when the screen becomes small during the problem, and keeps the lesson', () => {
+        test('tells how to go on when the screen becomes small during the problem, and keeps the lesson', () => {
             setNarrow(true);
             const props = {
                 ...baseProps(),
                 current: findChallenge('trace-table-l1-table'),
                 onTellLargerScreen: jest.fn(),
+                onTellScreenShrunk: jest.fn(),
             };
             renderLessonMode(props);
-            expect(props.onTellLargerScreen).toHaveBeenCalledTimes(1);
+            // もうパソコンかタブレットで開いているので、「パソコンかタブレットで」とは言わない
+            expect(props.onTellScreenShrunk).toHaveBeenCalledTimes(1);
+            expect(props.onTellLargerScreen).not.toHaveBeenCalled();
             expect(props.onEndLesson).not.toHaveBeenCalled();
             expect(props.onCloseLesson).not.toHaveBeenCalled();
         });

@@ -104,6 +104,7 @@ export const ja = {
     'gui.lessons.answer.tabLocked': 'いまは{tabs}だけ使えます。「レッスンをおえる」を押すと、ほかのタブも使えます',
     'gui.lessons.answer.blanksFilled': '選んでいなかった空欄には、正しい答えを入れました',
     'gui.lessons.answer.largerScreen': 'このレッスンは、パソコンかタブレットで開いてください',
+    'gui.lessons.answer.screenShrunk': '画面が小さいので、答える欄を出せません。もとにもどすと、続きから解けます',
     'gui.lessons.answer.tabAnd': 'と',
     'gui.lessons.answer.tab.code': 'コードタブ',
     'gui.lessons.answer.tab.costumes': 'コスチュームタブ',
@@ -220,6 +221,8 @@ export const jaHira = {
         'いまは{tabs}だけつかえます。「レッスンをおえる」をおすと、ほかのタブもつかえます',
     'gui.lessons.answer.blanksFilled': 'えらんでいなかったくうらんには、ただしいこたえをいれました',
     'gui.lessons.answer.largerScreen': 'このレッスンは、パソコンかタブレットでひらいてください',
+    'gui.lessons.answer.screenShrunk':
+        'がめんがちいさいので、こたえるらんをだせません。もとにもどすと、つづきからとけます',
     'gui.lessons.answer.tabAnd': 'と',
     'gui.lessons.answer.tab.code': 'コードタブ',
     'gui.lessons.answer.tab.costumes': 'コスチュームタブ',
@@ -337,6 +340,8 @@ export const en = {
     'gui.lessons.answer.tabLocked': 'Only {tabs} can be used now. Press “End lesson” to use the other tabs',
     'gui.lessons.answer.blanksFilled': 'The right answers were put into the blanks which were not chosen',
     'gui.lessons.answer.largerScreen': 'Open this lesson on a computer or a tablet',
+    'gui.lessons.answer.screenShrunk':
+        'The screen is too small to show the answers. Make it larger again to go on from here',
     'gui.lessons.answer.tabAnd': ' and ',
     'gui.lessons.answer.tab.code': 'the Code tab',
     'gui.lessons.answer.tab.costumes': 'the Costumes tab',

@@ -582,6 +582,15 @@ const alerts = [
         level: AlertLevels.INFO_BLUE,
         maxDisplaySecs: 10
     },
+    {
+        // 答えを書く問題の途中で、画面が小さくなった（containers/lesson-mode.jsx）
+        alertId: 'lessonScreenShrunk',
+        clearList: ['lessonScreenShrunk'],
+        closeButton: true,
+        content: <LessonAnswerNotice message="screenShrunk" />,
+        level: AlertLevels.INFO_BLUE,
+        maxDisplaySecs: 10
+    },
     // === Smalruby: End of lesson tab lock alert ===
     // === Smalruby: Start of Google Drive alerts ===
     ...Object.values(GOOGLE_DRIVE_ALERT).map(alertId => googleDriveAlert(alertId, googleDriveAlertMessages[alertId])),

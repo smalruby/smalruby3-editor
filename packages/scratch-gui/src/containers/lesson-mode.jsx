@@ -19,6 +19,7 @@ import { askConfirm } from '../lib/confirm-dialog';
 import { useChallengeActivityDiagram } from '../lib/lessons/activity-diagram/use-challenge-activity-diagram';
 import {
     LARGER_SCREEN_ALERT_ID,
+    SCREEN_SHRUNK_ALERT_ID,
     isTooSmallForAnswers,
     useIsTooSmallForAnswers,
 } from '../lib/lessons/answer-problems/larger-screen';
@@ -137,6 +138,7 @@ const LessonMode = ({
     onSolvePartQuiz,
     onStartChallenge,
     onTellLargerScreen,
+    onTellScreenShrunk,
     partQuizSolved = 0,
     pendingChallengeId,
     pendingRole = null,
@@ -414,12 +416,12 @@ const LessonMode = ({
     const partQuiz = current ? current.challenge.partQuiz : null;
     // 答えを書く問題（#5620）は、右の列がレッスンの欄になる（containers/lesson-answer.jsx）ので、同じく出さない
     const answerProblem = current ? current.challenge.answerProblem : null;
-    // 途中で画面が小さくなったとき（窓を縮める・大きくズームする）。答える欄が見えなくなるので、わけを知らせる。レッスンと
-    // 書いた答えはそのままで、画面をもとの大きさにもどすと続きから解ける
+    // 途中で画面が小さくなったとき（窓を縮める・大きくズームする）。答える欄が見えなくなるので、わけと直し方を
+    // 知らせる（もうパソコンかタブレットで開いているので、始めるときとは別の文）。レッスンと書いた答えはそのままで、もどすと続きから解ける
     const isTooSmall = useIsTooSmallForAnswers() && Boolean(answerProblem);
     useEffect(() => {
-        if (isTooSmall) onTellLargerScreen();
-    }, [isTooSmall, onTellLargerScreen]);
+        if (isTooSmall) onTellScreenShrunk();
+    }, [isTooSmall, onTellScreenShrunk]);
     const hidesPartNames = Boolean(partQuiz || answerProblem);
     const lessonShowsPartNames = Boolean(current && current.lesson.showPartNames && !hidesPartNames);
     const [partNames, setPartNames] = useState({ visible: lessonShowsPartNames, timed: false });
@@ -681,6 +683,8 @@ LessonMode.propTypes = {
     onStartChallenge: PropTypes.func.isRequired,
     // 答えを書く問題は、パソコンかタブレットで開くよう知らせる
     onTellLargerScreen: PropTypes.func.isRequired,
+    // 答えを書く問題の途中で画面が小さくなったので、もどすよう知らせる
+    onTellScreenShrunk: PropTypes.func.isRequired,
     // 「どこでしょう？」のクイズで正しく答えた数（reducers/lesson-mode.js の partQuizSolved）
     partQuizSolved: PropTypes.number,
     pendingChallengeId: PropTypes.string,
@@ -802,6 +806,7 @@ const mapDispatchToProps = (dispatch) => ({
     onSolvePartQuiz: (challengeId, index) => dispatch(solvePartQuiz(challengeId, index)),
     onStartChallenge: (challengeId, options) => dispatch(startChallenge(challengeId, options)),
     onTellLargerScreen: () => showAlertWithTimeout(dispatch, LARGER_SCREEN_ALERT_ID),
+    onTellScreenShrunk: () => showAlertWithTimeout(dispatch, SCREEN_SHRUNK_ALERT_ID),
 });
 
 export { LessonMode };
