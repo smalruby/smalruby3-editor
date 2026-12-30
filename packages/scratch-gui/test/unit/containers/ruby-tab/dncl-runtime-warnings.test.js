@@ -52,7 +52,7 @@ const makeEditor = (text) => {
     };
 };
 
-const setup = ({ japanese = PROGRAM, active = true } = {}) => {
+const setup = ({ japanese = PROGRAM, active = true, unnumbered = 0 } = {}) => {
     const runtime = new EventEmitter();
     runtime._primitives = { operator_letter_of: () => '' };
     runtime.targets = [];
@@ -71,6 +71,7 @@ const setup = ({ japanese = PROGRAM, active = true } = {}) => {
         getMonaco: () => monaco,
         getIntl: () => createIntl({ locale: 'ja', messages: ja }),
         isActive: () => active,
+        getUnnumberedLineCount: () => unnumbered,
     });
     const { ruby, sourceMap } = dnclToRuby(japanese);
     const sayLine = ruby.split('\n').findIndex((line) => line.includes('console.puts')) + 1;
@@ -275,6 +276,21 @@ describe('DnclRuntimeWarnings', () => {
             violate(0);
             warnings.flush();
             expect(told).toEqual([expect.objectContaining({ line: 4 })]);
+            warnings.dispose();
+        });
+
+        // The editor gives no number to the rules the student pasted on the top: (01) is the line after them
+        test('tells the number the editor shows, and marks the line under the rules', () => {
+            const japanese = `${RULE}\n${PROGRAM}`;
+            const { converter, monaco, ruby, sourceMap, told, violate, warnings } = setup({
+                japanese,
+                unnumbered: 1,
+            });
+            warnings.startRun({ converter, code: ruby, sourceMap, japanese, shown: japanese });
+            violate(0);
+            warnings.flush();
+            expect(told).toEqual([expect.objectContaining({ line: 5, label: '(04)' })]);
+            expect(lastMarkers(monaco)).toEqual([expect.objectContaining({ startLineNumber: 5 })]);
             warnings.dispose();
         });
 

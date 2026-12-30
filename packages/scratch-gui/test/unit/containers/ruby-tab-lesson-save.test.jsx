@@ -404,6 +404,19 @@ test('the warnings of the lesson know the text the editor shows', async () => {
     startRun.mockRestore();
 });
 
+// 書きかえで、冒頭に約束の行を貼っても、コンソールの番号は、エディタの余白の番号（約束の次の行が (01)）と同じ
+test('the warnings of the lesson do not count the rules written over the program', async () => {
+    const startRun = jest.spyOn(DnclRuntimeWarnings.prototype, 'startRun').mockImplementation(() => {});
+    const tab = await setup();
+    await tab.publish(lessonOf('# すべての配列の添字は 1 から始まる。\na = 2'));
+    await tab.settle(() => runLessonProgram());
+    const { contexts } = startRun.mock;
+    expect(contexts[0].getUnnumberedLineCount()).toBe(1);
+    await tab.publish(null);
+    expect(contexts[0].getUnnumberedLineCount()).toBe(0);
+    startRun.mockRestore();
+});
+
 // Monaco は、既定（editable）では、読むだけのエディタに波線を描かない
 test('the wavy lines are drawn in the problems which can only be read', async () => {
     const tab = await setup();

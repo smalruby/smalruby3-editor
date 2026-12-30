@@ -466,6 +466,13 @@ const edit = async () => {
     await page.waitForTimeout(1200);
     check('直すと、印が消える', (await marked()).length === 0, await marked());
 
+    // 冒頭に約束の行を貼っても、コンソールの番号は、文・余白の番号と同じ（約束の行は数えない）
+    await write(`# すべての配列の添字は 1 から始まる。\n${first}\n表示する(1 / 0)`);
+    await page.click(id('check'));
+    await page.waitForSelector(byId('smalruby-console-warning-line'));
+    const numbered = [await message(), await page.locator(byId('smalruby-console-warning-line')).allTextContents(), await runtimeMarks()];
+    check('約束の行を貼っても、コンソールの番号が文と同じ', numbered[0].includes('(05) 行目で止まりました') && numbered[1].join() === '(05)' && numbered[2].join() === '6', numbered);
+
     // 答えの直書き・行を消す・正しい別の書き方・自動置換
     await write('i を 1 から 5 まで 1 ずつ増やしながら繰り返す:\n    a = 0\n表示する("合計10円")\n表示する("合計30円")\n表示する("合計60円")\n表示する("合計100円")\n表示する("合計150円")');
     await page.click(id('check'));

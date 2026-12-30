@@ -29,13 +29,16 @@ class DnclRuntimeWarnings {
      * @param {function(): ?object} options.getMonaco - The Monaco namespace.
      * @param {function(): object} options.getIntl - The intl object of react-intl.
      * @param {function(): boolean} options.isActive - Whether the Japanese tab shows the program.
+     * @param {function(): number} [options.getUnnumberedLineCount] - How many lines on the top the editor gives no
+     *     number now (the rules over the program of a lesson).
      */
-    constructor({ vm, getEditor, getMonaco, getIntl, isActive }) {
+    constructor({ vm, getEditor, getMonaco, getIntl, isActive, getUnnumberedLineCount = () => 0 }) {
         this.vm = vm;
         this.getEditor = getEditor;
         this.getMonaco = getMonaco;
         this.getIntl = getIntl;
         this.isActive = isActive;
+        this.getUnnumberedLineCount = getUnnumberedLineCount;
         this._run = null;
         // key -> {line, message}: the wavy lines in the editor.
         this._markers = new Map();
@@ -207,7 +210,9 @@ class DnclRuntimeWarnings {
                 key,
                 text: runtimeWarningText(described, this.getIntl()),
                 line,
-                label: line ? problemFormLabel(line, numberedLineCount(current)) : null,
+                label: line
+                    ? problemFormLabel(line - this.getUnnumberedLineCount(), numberedLineCount(current))
+                    : null,
             });
         }
         return key;

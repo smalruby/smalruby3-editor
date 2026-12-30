@@ -2190,6 +2190,11 @@ const RubyTab = (props) => {
             getMonaco: () => monacoRef.current,
             getIntl: () => intlRef.current,
             isActive: () => dnclModeRef.current,
+            // The same count as `lessonLineNumbers`, for the numbers of the console
+            getUnnumberedLineCount: () => {
+                const shownLesson = getLessonProgram();
+                return shownLesson ? promiseLineCount(shownLesson.program) : 0;
+            },
         });
 
         window.smalruby = window.smalruby || {};
