@@ -19,7 +19,7 @@ import { createIsolatedVm } from '../isolated-vm';
 import { hookOpcodeExecution } from '../vm-execution-hook';
 import { toEditorLine, toProgramLine } from './program-lines';
 import { statementsOf } from './statement-lines';
-import { stopMessageOf } from './stopping-checks';
+import { stopReasonOf } from './stopping-checks';
 
 /** 記録する行の数の上限。超えたら、終わらないとみなす。 */
 export const STEP_LIMIT = 3000;
@@ -38,6 +38,9 @@ export const RUN_ERRORS = Object.freeze({
     // 読めるが、この問題では動かせない（ブロックにできない・入力を待つ）
     UNSUPPORTED: 'unsupported',
 });
+
+// 止まった理由（文言のキーと値）。文は、画面の言葉で作る（answer.locale.js）
+const reasonOf = (name) => ({ key: `reason.${name}`, values: {} });
 
 const COSTUME = {
     name: 'costume1',
@@ -150,8 +153,8 @@ class Recorder {
         return this.record.error !== null;
     }
 
-    stop(kind, line, message) {
-        if (!this.isStopped) this.record.error = { kind, line, message };
+    stop(kind, line, reason) {
+        if (!this.isStopped) this.record.error = { kind, line, reason };
     }
 
     print(text) {
@@ -199,9 +202,9 @@ class Recorder {
         const [endless] = thread.stack.filter((id) => extra(id) > 0).sort((a, b) => extra(b) - extra(a));
         if (endless) {
             const at = this.statements.get(endless);
-            this.stop(RUN_ERRORS.ENDLESS, at.line, 'くり返しが終わりません。止まる条件を見直しましょう。');
+            this.stop(RUN_ERRORS.ENDLESS, at.line, reasonOf('endlessLoop'));
         } else {
-            this.stop(RUN_ERRORS.ENDLESS, line, 'プログラムが終わりません。止まる条件を見直しましょう。');
+            this.stop(RUN_ERRORS.ENDLESS, line, reasonOf('endlessProgram'));
         }
     }
 
@@ -237,27 +240,27 @@ class Recorder {
 
     // 見張りが、まちがいを知らせた（知らせは、文のブロックが動く前に出る）。
     violate({ checkId, blockId, values }) {
-        const message = stopMessageOf(checkId, values, this.indexBase);
-        if (this.isStopped || !message) return;
+        const reason = stopReasonOf(checkId, values, this.indexBase);
+        if (this.isStopped || !reason) return;
         let id = blockId;
         while (id && !this.statements.has(id)) id = this.target.blocks.getBlock(id).parent;
         const statement = this.statements.get(id);
         // 値のブロックで止まったときは、文がまだ動きはじめていないので、止まった行として記録する
         const isInValue = id !== blockId;
         if (statement && isInValue && !statement.isProbe && statement.first === id) this.begin(statement);
-        this.stop(RUN_ERRORS.RUNTIME, statement ? statement.line : null, message);
+        this.stop(RUN_ERRORS.RUNTIME, statement ? statement.line : null, reason);
     }
 }
 
 // 記録を始めずに終わる結果。
-const notRun = (kind, line, message) => ({
+const notRun = (error) => ({
     out: [],
     steps: [],
     count: {},
     checks: {},
     rows: [],
     rowSteps: [],
-    error: { kind, line, message },
+    error,
 });
 
 /**
@@ -272,13 +275,17 @@ const notRun = (kind, line, message) => ({
  *   `steps`: `{line, vars, out}` の配列。次に動く行と、その行が動く直前の変数・表示の行数。最後は `line: null`（終わったあと）。
  *   `out`: 表示の行。`count`: 行ごとの、実行した回数（条件とくり返しの行は入れない）。`checks`: 行ごとの、条件を調べた回数。
  *   `rows`: 表の値。`rowSteps`: 表の各行の値になった時点（`steps` の番号）。
- *   `error`: 止まったときの `{kind, message, line}`（`RUN_ERRORS`。行が分からなければ `line` は null）。最後まで動けば null。
+ *   `error`: 止まったときの `{kind, line, reason}`（`RUN_ERRORS`。行が分からなければ `line` は null）。最後まで動けば null。
+ *   `reason` は文言のキーと値。読めない行（`SYNTAX`）だけは、`reason` の代わりに、日本語タブと同じ文の `message`。
  *   止まるまでの記録は残る。
  */
 export const runProgram = async (source, { probe = null, limit = STEP_LIMIT, timeLimit = TIME_LIMIT } = {}) => {
     const { text, lineOf } = withProbe(source, probe);
     const { ruby, errors, sourceMap } = dnclToRuby(text);
-    if (errors.length > 0) return notRun(RUN_ERRORS.SYNTAX, lineOf(errors[0].line), errors[0].message);
+    if (errors.length > 0) {
+        const [{ line, message }] = errors;
+        return notRun({ kind: RUN_ERRORS.SYNTAX, line: lineOf(line), message });
+    }
     const vm = createIsolatedVm([SMALRUBY_CONSOLE_EXTENSION_ID]);
     let unhook = () => {};
     try {
@@ -287,17 +294,16 @@ export const runProgram = async (source, { probe = null, limit = STEP_LIMIT, tim
         const target = runtime.targets.find(({ isStage }) => !isStage);
         vm.setEditingTarget(target.id);
         const converter = await targetCodeToBlocks(vm, target, ruby, null, { version: '2' });
-        const unsupported = 'この問題では使えない書き方です。';
+        const unsupported = (line) => notRun({ kind: RUN_ERRORS.UNSUPPORTED, line, reason: reasonOf('unsupported') });
         if (converter.errors.length > 0) {
-            const line = lineOf(sourceMap.rubyLineToDnclLine(converter.errors[0].row + 1));
-            return notRun(RUN_ERRORS.UNSUPPORTED, line, unsupported);
+            return unsupported(lineOf(sourceMap.rubyLineToDnclLine(converter.errors[0].row + 1)));
         }
         // ほかの拡張機能が要る命令も、ここでは使えない
         const isReady = await converter.apply().then(
             () => true,
             () => false,
         );
-        if (!isReady) return notRun(RUN_ERRORS.UNSUPPORTED, null, unsupported);
+        if (!isReady) return unsupported(null);
 
         const statements = statementsOf(target, {
             ruby,
@@ -318,7 +324,7 @@ export const runProgram = async (source, { probe = null, limit = STEP_LIMIT, tim
         // 入力を待つ命令。この画面には答えを打つ所が無いので、待たずに知らせる（質問が無くなったときは null が届く）
         runtime.on('QUESTION', (question) => {
             if (question === null) return;
-            recorder.stop(RUN_ERRORS.UNSUPPORTED, null, 'この問題では、入力を待つ命令は使えません。');
+            recorder.stop(RUN_ERRORS.UNSUPPORTED, null, reasonOf('input'));
         });
         runtime.on(RuntimeChecks.RUNTIME_CHECK_VIOLATION, (violation) => recorder.violate(violation));
         RuntimeChecks.of(runtime).enable();
@@ -331,8 +337,7 @@ export const runProgram = async (source, { probe = null, limit = STEP_LIMIT, tim
             runtime.toggleScript(topBlockId, { target, stackClick: true });
             while (!recorder.isStopped && runtime.threads.length > 0) {
                 if (Date.now() - startedAt > timeLimit) {
-                    const message = 'プログラムが終わりません。止まる条件を見直しましょう。';
-                    recorder.stop(RUN_ERRORS.ENDLESS, null, message);
+                    recorder.stop(RUN_ERRORS.ENDLESS, null, reasonOf('endlessProgram'));
                     break;
                 }
                 runtime._step();

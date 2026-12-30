@@ -266,7 +266,7 @@ Ruby を書きはじめた子のための手がかり（全角の「、」「。
 |---|---|
 | `run-program.js` | 日本語のプログラムを VM で動かして記録する（`runProgram`） |
 | `fresh-variables.js` | 画面で動かす直前に、前に動かしたときの変数と配列の値を消す |
-| `stopping-checks.js` | 記録と画面の両方で、その行で止めるまちがい（`STOPPING_CHECKS`）と、その文 |
+| `stopping-checks.js` | 記録と画面の両方で、その行で止めるまちがい（`STOPPING_CHECKS`）と、その理由（文言のキーと値） |
 | `statement-lines.js` | VM のブロックが、日本語のどの行の文か（`statementsOf`） |
 | `../isolated-vm.js` | 画面の VM に触らない、別の VM（`createIsolatedVm`） |
 | `program-lines.js` | エディタの行と、問題文の行番号 (01) の対応（`toProgramLine` / `toEditorLine`） |
@@ -282,7 +282,7 @@ Ruby を書きはじめた子のための手がかり（全角の「、」「。
 | `lesson-tab-lock.js` | 使えないタブを押したときに止めて、お知らせを出す |
 | `larger-screen.js` | スマホの画面・スマホの大きさか（始める前に止める） |
 | `problem-lessons.js` / `next-challenge.js` | 問題のコースを `COURSES` のレッスンの形にする / ［次のチャレンジ］の行き先 |
-| `answer.locale.js` | 文言（en / ja / ja-Hira。`lessons.locale.js` に spread）。問題文・プログラム・一言は、日本語のデータのまま |
+| `answer.locale.js` | 文言（en / ja / ja-Hira。`lessons.locale.js` に spread）。止まった理由の文（`reason.*`）もここに置く。問題文・プログラム・一言は、日本語のデータのまま |
 
 #### 問題のデータ
 
@@ -513,6 +513,9 @@ VM が黙って続けるまちがいのうち、次の 2 つは、日本語タ�
 | `runtime` | 上の 2 つ |
 | `endless` | 記録が `STEP_LIMIT`（3000 行）を超えた。いちばん多く回っているくり返しの行を指す（前に終わったことのあるくり返しは、そのときの回数をこえた分だけを数える）。行が進まないときは時間（5 秒）でも止める |
 | `unsupported` | ブロックにできない・入力を待つ（答えを打つ所が無い） |
+
+`error` に残す理由は、文ではなく文言のキーと値（`reason`。例: `{key: 'reason.indexOutOfRange', values: {kind, name, index, first, last}}`）。
+文は画面（`program-kinds.js` の `describeError`）が、表示の言葉で作る。`syntax` だけは、日本語タブの波線と同じ文（日本語だけ）を `message` に入れる。
 
 **表示だけで判定しない**。`array-index-l1-blank` では、番号の外れるまちがいの組（ア `Kion[ichiban]`・イ `Kion[i]`・ウ `ichiban`）が、
 止めずに動かすと正解と同じ表示になる。`error` が無く、表示が `goalOf` と同じときだけ正解にする。

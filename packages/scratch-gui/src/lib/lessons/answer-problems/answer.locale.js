@@ -179,6 +179,15 @@ export const ja = {
     'gui.lessons.answer.stopped': '途中で止まりました',
     'gui.lessons.answer.unreadableAt': '{line} 行目を読めませんでした',
     'gui.lessons.answer.unreadable': 'プログラムを読めませんでした',
+    'gui.lessons.answer.reason.indexOutOfRange':
+        '{kind, select, string {文字列} other {配列「{name}」}}の番号が {index} になりました。使える番号は {first} から {last} までです。',
+    'gui.lessons.answer.reason.empty':
+        '{kind, select, string {文字列} other {配列「{name}」}}は空なので、値を取り出せません。',
+    'gui.lessons.answer.reason.divisionByZero': '0 で割ることはできません。',
+    'gui.lessons.answer.reason.endlessLoop': 'くり返しが終わりません。止まる条件を見直しましょう。',
+    'gui.lessons.answer.reason.endlessProgram': 'プログラムが終わりません。止まる条件を見直しましょう。',
+    'gui.lessons.answer.reason.unsupported': 'この問題では使えない書き方です。',
+    'gui.lessons.answer.reason.input': 'この問題では、入力を待つ命令は使えません。',
     'gui.lessons.answer.wrongOutput': 'まだ、めざす表示になっていません',
     'gui.lessons.answer.wrongOutputNote': '上の表で、「ちがう」と出た行を見ましょう。',
     'gui.lessons.answer.missingLine': 'はじめからある行が、変わっています',
@@ -298,6 +307,15 @@ export const jaHira = {
     'gui.lessons.answer.stopped': 'とちゅうでとまりました',
     'gui.lessons.answer.unreadableAt': '{line} ぎょうめをよめませんでした',
     'gui.lessons.answer.unreadable': 'プログラムをよめませんでした',
+    'gui.lessons.answer.reason.indexOutOfRange':
+        '{kind, select, string {もじれつ} other {はいれつ「{name}」}}のばんごうが {index} になりました。つかえるばんごうは {first} から {last} までです。',
+    'gui.lessons.answer.reason.empty':
+        '{kind, select, string {もじれつ} other {はいれつ「{name}」}}はからなので、あたいをとりだせません。',
+    'gui.lessons.answer.reason.divisionByZero': '0 でわることはできません。',
+    'gui.lessons.answer.reason.endlessLoop': 'くりかえしがおわりません。とまるじょうけんをみなおしましょう。',
+    'gui.lessons.answer.reason.endlessProgram': 'プログラムがおわりません。とまるじょうけんをみなおしましょう。',
+    'gui.lessons.answer.reason.unsupported': 'このもんだいではつかえないかきかたです。',
+    'gui.lessons.answer.reason.input': 'このもんだいでは、にゅうりょくをまつめいれいはつかえません。',
     'gui.lessons.answer.wrongOutput': 'まだ、めざすひょうじになっていません',
     'gui.lessons.answer.wrongOutputNote': 'うえのひょうで、「ちがう」とでたぎょうをみましょう。',
     'gui.lessons.answer.missingLine': 'はじめからあるぎょうが、かわっています',
@@ -417,6 +435,15 @@ export const en = {
     'gui.lessons.answer.stopped': 'It stopped on the way',
     'gui.lessons.answer.unreadableAt': 'Line {line} could not be read',
     'gui.lessons.answer.unreadable': 'The program could not be read',
+    'gui.lessons.answer.reason.indexOutOfRange':
+        'The index {index} of {kind, select, string {the string} other {the array “{name}”}} is out of range. The index goes from {first} to {last}.',
+    'gui.lessons.answer.reason.empty':
+        'No value can be taken out of {kind, select, string {the string} other {the array “{name}”}}, because it is empty.',
+    'gui.lessons.answer.reason.divisionByZero': 'It cannot divide by 0.',
+    'gui.lessons.answer.reason.endlessLoop': 'The loop does not end. Check the condition which stops it.',
+    'gui.lessons.answer.reason.endlessProgram': 'The program does not end. Check the condition which stops it.',
+    'gui.lessons.answer.reason.unsupported': 'It is written in a way which cannot be used in this problem.',
+    'gui.lessons.answer.reason.input': 'Commands which wait for an input cannot be used in this problem.',
     'gui.lessons.answer.wrongOutput': 'It does not print the goal yet',
     'gui.lessons.answer.wrongOutputNote': 'Look at the lines marked “Different” in the table above.',
     'gui.lessons.answer.missingLine': 'A line which was there from the start was changed',
