@@ -759,13 +759,13 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
     // the comment of the assignment before is never shown.
     const [studentTeacherComment, setStudentTeacherComment] = useState(null);
 
-    // Read the submission of the assignment just moved to (#5302): the move forgets the status, and the
-    // teacher may have returned the work meanwhile. Not waited for: a slow or failed answer never stops the
-    // move. `joined` (the start of the assignment moved to, which writes 'submitted' for any submission there,
+    // Read the submission of the assignment just moved to (#5302) or joined with the seat number (#5593): both
+    // start without the status, and the teacher may have returned the work. Not waited for: a slow or failed answer
+    // never stops the student. `joined` (the start of that assignment, which writes 'submitted' for any submission there,
     // also a returned one) is let through first, so that it does not hide the return. An answer older than what
     // is known by now (moved again, submitted meanwhile, read as returned) is dropped.
     const store = useStore();
-    const refreshMovedStatus = useCallback(
+    const refreshEnteredStatus = useCallback(
         async (token, joined) => {
             try {
                 const submission = submissionFromVerify(await classroomAPI.verifySession(token));
@@ -779,7 +779,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                 dispatch(setSubmissionStatus(submission.status, submission.submittedAt));
                 setStudentTeacherComment({ token, text: submission.teacherComment });
             } catch (err) {
-                log.warn('[classroom] the state of the assignment moved to could not be read', err);
+                log.warn('[classroom] the state of the assignment entered could not be read', err);
             }
         },
         [dispatch, store],
@@ -866,7 +866,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                     !!data.hasAssignment,
                     { overwriteConfirmed: confirmed },
                 );
-                refreshMovedStatus(data.sessionToken, joined);
+                refreshEnteredStatus(data.sessionToken, joined);
                 const nextPhase = await joined;
                 // The stream of the assignment moved to (its status and today's card change).
                 if (groupId) await refreshClassStream(data.sessionToken, data.classroomId);
@@ -936,7 +936,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
             showSeatSelection,
             studentAssignment,
             refreshClassStream,
-            refreshMovedStatus,
+            refreshEnteredStatus,
             showSwitchOutcomeInList,
             requestSwitchSeat,
             loadClassAssignments,
@@ -1189,11 +1189,13 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                 // to the assignment pages when there are any.
                 setAssignmentReopened(false);
                 setDirectStart(false);
-                const nextPhase = await studentAssignment.handleJoined(
+                const started = studentAssignment.handleJoined(
                     data.sessionToken,
                     data.classroomId,
                     !!data.hasAssignment,
                 );
+                refreshEnteredStatus(data.sessionToken, started);
+                const nextPhase = await started;
                 // Read the stream before showing the joined screen, so that its main button is
                 // today's assignment from the start (#3810).
                 if (groupId) await refreshClassStream(data.sessionToken, data.classroomId);
@@ -1227,6 +1229,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
             studentAssignment,
             track,
             refreshClassStream,
+            refreshEnteredStatus,
             waitForSeat,
             dropKickRequest,
             startWork,

@@ -446,56 +446,63 @@ const TeacherMemberDetail = ({
                     <div
                         className={classNames(
                             styles.memberDetailBody,
-                            hasReturnNotes && styles.memberDetailBodyCompact,
+                            (hasReturnNotes || lessonDetail) && styles.memberDetailBodyCompact,
+                            lessonDetail && styles.memberDetailBodyLesson,
+                            lessonDetail && hasReturnNotes && styles.memberDetailBodyLessonNotes,
                             hasNewSubmissionNote && hasPreviousComment && styles.memberDetailBodyTight,
                         )}
                     >
-                        {selectedMemberData.projectName && (
-                            <TruncatedText
-                                as="h4"
-                                className={styles.submissionProjectName}
-                                data-testid="classroom-member-detail-project-name"
-                            >
-                                {selectedMemberData.projectName}
-                            </TruncatedText>
-                        )}
-                        {/* Image carousel */}
-                        {selectedMemberData.allImages.length > 0 && (
-                            <div className={styles.imageCarousel}>
-                                {selectedMemberData.allImages.length > 1 && (
-                                    <div className={styles.carouselNav}>
-                                        <button
-                                            className={styles.carouselButton}
-                                            data-testid="classroom-member-detail-prev"
-                                            disabled={currentImageIndex === 0}
-                                            onClick={handlePrevImage}
-                                        >
-                                            {'<'}
-                                        </button>
-                                        <span data-testid="classroom-member-detail-image-index">
-                                            {`${currentImageIndex + 1} / ${selectedMemberData.allImages.length}`}
-                                        </span>
-                                        <button
-                                            className={styles.carouselButton}
-                                            data-testid="classroom-member-detail-next"
-                                            disabled={currentImageIndex >= selectedMemberData.allImages.length - 1}
-                                            onClick={handleNextImage}
-                                        >
-                                            {'>'}
-                                        </button>
-                                    </div>
-                                )}
-                                <img
-                                    alt="Submission image"
-                                    className={styles.memberDetailThumbnailLarge}
-                                    data-testid="classroom-member-detail-thumbnail"
-                                    src={
-                                        selectedMemberData.allImages[currentImageIndex] ||
-                                        selectedMemberData.allImages[0]
-                                    }
-                                />
-                            </div>
-                        )}
+                        {/* 名前と画像。レッスンの課題の低い窓では 1 行に並べる（#5613） */}
+                        <div className={styles.memberDetailWork}>
+                            {selectedMemberData.projectName && (
+                                <TruncatedText
+                                    as="h4"
+                                    className={styles.submissionProjectName}
+                                    data-testid="classroom-member-detail-project-name"
+                                >
+                                    {selectedMemberData.projectName}
+                                </TruncatedText>
+                            )}
+                            {/* Image carousel */}
+                            {selectedMemberData.allImages.length > 0 && (
+                                <div className={styles.imageCarousel}>
+                                    {selectedMemberData.allImages.length > 1 && (
+                                        <div className={styles.carouselNav}>
+                                            <button
+                                                className={styles.carouselButton}
+                                                data-testid="classroom-member-detail-prev"
+                                                disabled={currentImageIndex === 0}
+                                                onClick={handlePrevImage}
+                                            >
+                                                {'<'}
+                                            </button>
+                                            <span data-testid="classroom-member-detail-image-index">
+                                                {`${currentImageIndex + 1} / ${selectedMemberData.allImages.length}`}
+                                            </span>
+                                            <button
+                                                className={styles.carouselButton}
+                                                data-testid="classroom-member-detail-next"
+                                                disabled={
+                                                    currentImageIndex >= selectedMemberData.allImages.length - 1
+                                                }
+                                                onClick={handleNextImage}
+                                            >
+                                                {'>'}
+                                            </button>
+                                        </div>
+                                    )}
+                                    <img
+                                        alt="Submission image"
+                                        className={styles.memberDetailThumbnailLarge}
+                                        data-testid="classroom-member-detail-thumbnail"
+                                        src={
+                                            selectedMemberData.allImages[currentImageIndex] ||
+                                            selectedMemberData.allImages[0]
+                                        }
+                                    />
+                                </div>
+                            )}
+                        </div>
                         <div className={styles.memberDetailWorkActions}>
                             {selectedMemberData.projectUrl && (
                                 /* A secondary button: the main one of this pane is［返却］(R2・#1961). */

@@ -192,28 +192,28 @@ const StudentClassAssignments = ({
                         提出済み・返却済みの課題では「まだ提出していません」と言わない（提出が消えたと迷う・#3869） */}
                     {fromExpired && isMobileGui ? (
                         <FormattedMessage
-                            defaultMessage="The work for “{name}” cannot be submitted because its storage period has ended. To keep it, save it with [File] → [Save As...] before you move. If you move, your current work will be closed."
+                            defaultMessage="The work for “{name}” cannot be submitted because its storage period has ended. To keep it, save it with [File] → [Save As...] before you move. Your current work will be closed if you open another one after you move."
                             description="Explanation of the confirmation before moving to another assignment of the class, when the current assignment is past its storage period, on the phone screen; [File] → [Save As...] are the menu names of the phone screen"
                             id="gui.classroom.classAssignments.confirm.bodyExpiredMobile"
                             values={{ name: switchConfirm.fromName || '' }}
                         />
                     ) : fromExpired ? (
                         <FormattedMessage
-                            defaultMessage="The work for “{name}” cannot be submitted because its storage period has ended. To keep it, save it with [File] → [Save to your computer] before you move. If you move, your current work will be closed."
+                            defaultMessage="The work for “{name}” cannot be submitted because its storage period has ended. To keep it, save it with [File] → [Save to your computer] before you move. Your current work will be closed if you open another one after you move."
                             description="Explanation of the confirmation before moving to another assignment of the class, when the current assignment is past its storage period"
                             id="gui.classroom.classAssignments.confirm.bodyExpired"
                             values={{ name: switchConfirm.fromName || '' }}
                         />
                     ) : switchConfirm.fromSubmitted ? (
                         <FormattedMessage
-                            defaultMessage="The changes to your work for “{name}” since you submitted it are not submitted yet. If you move, your current work will be closed."
+                            defaultMessage="The changes to your work for “{name}” since you submitted it are not submitted yet. Your current work will be closed if you open another one after you move."
                             description="Explanation of the confirmation before moving to another assignment of the class, when the current assignment was already submitted or returned"
                             id="gui.classroom.classAssignments.confirm.bodySubmitted"
                             values={{ name: switchConfirm.fromName || '' }}
                         />
                     ) : (
                         <FormattedMessage
-                            defaultMessage="You have not submitted your work for “{name}”. If you move, your current work will be closed."
+                            defaultMessage="You have not submitted your work for “{name}”. Your current work will be closed if you open another one after you move."
                             description="Explanation of the confirmation before moving to another assignment of the class"
                             id="gui.classroom.classAssignments.confirm.body"
                             values={{ name: switchConfirm.fromName || '' }}

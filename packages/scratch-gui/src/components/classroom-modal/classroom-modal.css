@@ -2612,6 +2612,20 @@ $seat-tile-min: 36px;
     padding-top: 0.25rem;
 }
 
+/* 名前と画像の入れ物。ふつうは、上の並び（縦）にそのまま入る */
+.member-detail-work {
+    display: contents;
+}
+
+/* レッスンの課題（#5613）。チャレンジの一覧の分だけ低くなるので、画像は一覧と高さを分け合う */
+.member-detail-body-lesson .image-carousel {
+    flex-basis: 120px;
+}
+
+.member-detail-body-lesson-notes .image-carousel {
+    flex-basis: 56px;
+}
+
 /* 授業 PC（1300×600）では、画像を小さくして、下に留めたコメントの欄と一緒に見える高さにする（R6） */
 @media (max-height: 700px) {
     .member-detail-thumbnail-large {
@@ -2624,6 +2638,53 @@ $seat-tile-min: 36px;
 
     .member-detail-body-tight .image-carousel {
         max-height: 44px;
+    }
+
+    .member-detail-body-lesson .image-carousel {
+        flex-basis: 56px;
+    }
+
+    /* レッスンの課題に知らせか前のコメントもあるときは、名前と画像を 1 行に並べて、1 行目が隠れないようにする（#5613） */
+    .member-detail-body-lesson-notes .member-detail-work {
+        display: flex;
+        flex: none;
+        align-items: center;
+        gap: 0.5rem;
+        height: 56px;
+    }
+
+    .member-detail-body-lesson-notes .submission-project-name {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .member-detail-body-lesson-notes .image-carousel {
+        flex: 1;
+        align-self: stretch;
+    }
+
+    /* 英語でも、開くボタンとチェックを折り返さない。入りきらない文字は、ボタンの高さの中で 2 行にする */
+    .member-detail-body-lesson-notes .member-detail-work-actions {
+        flex-wrap: nowrap;
+        column-gap: 0.5rem;
+    }
+
+    .member-detail-body-lesson-notes .member-detail-open-button {
+        flex: none;
+    }
+
+    .member-detail-body-lesson-notes .hide-from-peers {
+        min-width: 0;
+        line-height: 1.1;
+    }
+
+    .member-detail-body-lesson-notes.member-detail-body-tight .member-detail-work {
+        height: 36px;
+    }
+
+    .member-detail-body-lesson-notes.member-detail-body-tight .comment-input {
+        min-height: 36px;
+        height: 36px;
     }
 }
 
@@ -3719,6 +3780,23 @@ $seat-tile-min: 36px;
 
 .assignment-view-page-short .assignment-view-image {
     max-height: 11rem;
+}
+
+/* 参加した直後に返却のコメントも出るとき（#5593）。コメントの分だけ低くして、主ボタンを 1300x600 に収める */
+.assignment-view-page[data-low='true'] {
+    max-height: 10rem;
+}
+
+.assignment-view-page-short[data-low='true'] {
+    max-height: 8.5rem;
+}
+
+.assignment-view-page[data-low='true'] .assignment-view-image {
+    max-height: 8.5rem;
+}
+
+.assignment-view-page-short[data-low='true'] .assignment-view-image {
+    max-height: 7rem;
 }
 
 /* The one main button under the page (「つぎのページ」 / 「とじる」, #1793). */
@@ -7549,16 +7627,19 @@ $seat-tile-min: 36px;
     display: flex;
     flex-direction: column;
     flex: 0 1 auto;
-    min-height: 0;
+    /* 見出し（1.2 + 0.25rem）と一覧の最低の高さ（3rem）。これより縮むと、下の作品の画像が一覧に重なる（#5613） */
+    min-height: 4.45rem;
     margin-bottom: 0.5rem;
 }
 
 .lesson-detail-header {
     display: flex;
+    flex: none;
     align-items: baseline;
     gap: 0.5rem;
     margin-bottom: 0.25rem;
     font-size: 0.8rem;
+    line-height: 1.2rem;
 }
 
 .lesson-detail-title {

@@ -4,6 +4,7 @@ import { act, fireEvent, render } from '@testing-library/react';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
 import StudentAssignmentPanel from '../../../src/components/classroom-modal/student-assignment-panel.jsx';
+import StudentReturnedNote from '../../../src/components/classroom-modal/student-returned-note.jsx';
 
 const defaultProps = () => ({
     assignment: {
@@ -62,6 +63,28 @@ describe('StudentAssignmentPanel', () => {
             'src',
             'https://example.com/page2.png',
         );
+    });
+
+    // 1300×600 で主ボタンが画面の外に出ないように、返却のコメントの分だけページの枠を低くする（#5593）
+    test.each([
+        ['with a comment', 'よい', null, 'true'],
+        ['without a comment, next to the comment of the assignment before', null, '前回', 'true'],
+        ['without any comment', null, null, 'false'],
+    ])('the page gets lower for a return %s', (_name, teacherComment, previous, low) => {
+        const { getByTestId } = renderPanel({
+            joinedInfo: { seatNumber: 3, previousComment: previous && { teacherComment: previous } },
+            returnedNote: <StudentReturnedNote teacherComment={teacherComment} />,
+            hasReturnedComment: !!teacherComment,
+        });
+        expect(getByTestId('classroom-assignment-view-page')).toHaveAttribute('data-low', low);
+        expect(getByTestId('classroom-joined-notes')).toContainElement(getByTestId('classroom-returned-note'));
+    });
+
+    test('the page keeps its height when nothing was returned', () => {
+        const { getByTestId } = renderPanel({
+            joinedInfo: { seatNumber: 3, previousComment: { teacherComment: '前回' } },
+        });
+        expect(getByTestId('classroom-assignment-view-page')).toHaveAttribute('data-low', 'false');
     });
 
     test('pager shows position and disables prev on the first page', () => {

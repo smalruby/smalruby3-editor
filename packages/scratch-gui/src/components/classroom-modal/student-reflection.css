@@ -233,6 +233,8 @@ $line: #dfe3ec;
 }
 
 .no-image {
+    padding: 0.25rem 0.75rem;
+    text-align: center;
     font-size: 0.85rem;
 }
 

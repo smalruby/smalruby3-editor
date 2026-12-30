@@ -16,6 +16,7 @@ import classroomReducer, {
     openClassroomModal,
     requestStudentSubmit,
     setClassroomSession,
+    setSubmissionStatus,
 } from '../../../src/reducers/classroom.js';
 import googleDriveFile from '../../../src/reducers/google-drive-file';
 import projectChanged, { setProjectChanged } from '../../../src/reducers/project-changed.js';
@@ -516,6 +517,79 @@ describe('submitting and catching up from the reflection', () => {
             expect(mockProps.teacherComment).toBe('よい');
         },
     );
+
+    describe('joining with the seat number an assignment already returned (#5593)', () => {
+        const joinSeat = async (onJoin = () => {}) => {
+            mockApi.lookupClassroom = async () => ({ groupId: 'g1', studentCount: 40, takenSeats: [] });
+            mockApi.joinClassroom = async () => {
+                onJoin();
+                return { ...session, sessionToken: 'tok-l5' };
+            };
+            mockApi.leaveClassroom = async () => null;
+            await act1(() => {
+                store.dispatch(openClassroomModal());
+                open();
+            });
+            await act1(() => mockProps.onWrongSeat());
+            expect(classroom().sessionToken).toBeNull();
+            await act1(() => mockProps.onSelectSeat(3));
+            await act1(() => mockProps.onConfirmJoin());
+            expect(mockProps.phase).toBe('student-joined');
+        };
+        afterEach(() => {
+            delete mockApi.lookupClassroom;
+            delete mockApi.joinClassroom;
+            delete mockApi.leaveClassroom;
+        });
+
+        test.each([
+            ['with a comment', 'よい'],
+            ['without a comment', null],
+        ])('shows the return %s right after joining', async (_name, teacherComment) => {
+            server.submitted('l5', { teacherComment }, 'returned');
+            await joinSeat();
+            expect(classroom().submissionStatus).toBe('returned');
+            expect(mockProps.teacherComment).toBe(teacherComment);
+        });
+
+        test('a submission not returned stays submitted', async () => {
+            server.submitted('l5');
+            await joinSeat();
+            expect(classroom().submissionStatus).toBe('submitted');
+            expect(mockProps.teacherComment).toBeNull();
+        });
+
+        test('joins although the state cannot be read', async () => {
+            server.submitted('l5', { teacherComment: 'よい' }, 'returned');
+            mockApi.verifySession = async () => {
+                throw new TypeError('offline');
+            };
+            await joinSeat();
+            expect(classroom().submissionStatus).toBe('submitted');
+        });
+
+        test('a slow answer from before the student submitted does not take the submission back', async () => {
+            server.submitted('l5', { teacherComment: 'よい' }, 'returned');
+            const { verifySession } = mockApi;
+            const slowly = async (token) => {
+                const answer = await verifySession(token);
+                await new Promise((resolve) => {
+                    setTimeout(resolve, 5000);
+                });
+                return answer;
+            };
+            await joinSeat(() => {
+                mockApi.verifySession = slowly;
+            });
+            expect(classroom().submissionStatus).toBe('submitted');
+            act(() => {
+                store.dispatch(setSubmissionStatus('submitted', '2026-12-24T06:00:00.000Z'));
+            });
+            await settle(6000);
+            expect(classroom().submissionStatus).toBe('submitted');
+            expect(classroom().lastSubmittedAt).toBe('2026-12-24T06:00:00.000Z');
+        });
+    });
 
     test('R11: a return read in the reflection is not undone by a slow answer from before it', async () => {
         server.submitted('l3');

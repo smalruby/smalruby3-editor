@@ -142,15 +142,24 @@ const Chip = ({ kind }) => (
 );
 Chip.propTypes = { kind: PropTypes.oneOf(Object.keys(chipMessages)).isRequired };
 
-const NoImage = () => (
+const NoImage = ({ missed = false }) => (
     <div className={styles.noImage}>
-        <FormattedMessage
-            defaultMessage="No image"
-            description="Look back: shown where the stage or the program image of a submission is missing"
-            id="gui.classroom.reflection.noImage"
-        />
+        {missed ? (
+            <FormattedMessage
+                defaultMessage="Submit your project to see the programs of all the sprites"
+                description="Look back: shown in place of the program image of the project not submitted yet, when it has a program but its image could not be taken"
+                id="gui.classroom.reflection.programMissed"
+            />
+        ) : (
+            <FormattedMessage
+                defaultMessage="No image"
+                description="Look back: shown where the stage or the program image of a submission is missing"
+                id="gui.classroom.reflection.noImage"
+            />
+        )}
     </div>
 );
+NoImage.propTypes = { missed: PropTypes.bool };
 
 /**
  * コメントの欄。長いコメントは欄の中だけスクロールする。
@@ -202,6 +211,9 @@ const Works = ({ name, submission }) => {
     const shown = program.find((p) => p.key === spriteKey) || program[0] || null;
     const spriteName = (p) => p.name || intl.formatMessage(messages.sprite, { number: p.number });
     const readable = (src) => !!src && !failedSrcs.includes(src);
+    // いま出したばかりで、まだサーバーから読み直していない（`imagesAt` が 0）。プログラムの画像はあとから届くので、
+    // 「画像がありません」とも「提出すると…」とも言わず、枠だけを出す
+    const programPending = !shown && !!submission && submission.imagesAt === 0;
     return (
         <div className={styles.works}>
             <figure className={styles.work}>
@@ -246,7 +258,7 @@ const Works = ({ name, submission }) => {
                         </button>
                     ))}
                 </figcaption>
-                {!submission && <div className={styles.programFrame} />}
+                {(!submission || programPending) && <div className={styles.programFrame} />}
                 {shown && readable(shown.src) && (
                     <StudentReflectionProgram
                         alt={intl.formatMessage(messages.programAlt, { sprite: spriteName(shown) })}
@@ -256,7 +268,9 @@ const Works = ({ name, submission }) => {
                         onError={handleError}
                     />
                 )}
-                {submission && !(shown && readable(shown.src)) && <NoImage />}
+                {submission && !programPending && !(shown && readable(shown.src)) && (
+                    <NoImage missed={!shown && submission.programMissed === true} />
+                )}
             </figure>
         </div>
     );
