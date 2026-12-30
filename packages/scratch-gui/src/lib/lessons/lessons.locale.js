@@ -317,7 +317,8 @@ export const ja = {
         '黄色い「（ ）を受け取ったとき」をスクリプトエリアへドラッグしよう。\n▼ が「あいさつ」になっていれば OK。ちがうときは、▼ でえらぼう。',
     'gui.lessons.challenge.blocks-l1-broadcast.step7':
         'その下に、紫の「見た目」の「やあ！と 2 秒言う」をくっつけよう。',
-    'gui.lessons.challenge.blocks-l1-broadcast.step8': 'ステージのネコを押そう。ペンギンが「やあ！」と言えば OK。',
+    'gui.lessons.challenge.blocks-l1-broadcast.step8':
+        'ステージのネコを押そう。ペンギンが「やあ！」と言えば OK。\nネコがかくれているときは、ペンギンをドラッグして動かそう。',
     'gui.lessons.challenge.blocks-l1-broadcast.debug1':
         'ペンギンが言わないときは、「送る」と「受け取ったとき」のメッセージの名前が同じか見よう。',
     'gui.lessons.challenge.blocks-l1-broadcast.debug2': 'ペンギンのプログラムを、ネコに書いていないかも見よう。',
@@ -853,7 +854,8 @@ export const jaHira = {
         'きいろい「（ ）をうけとったとき」をスクリプトエリアへドラッグしよう。\n▼ が「あいさつ」になっていれば OK。ちがうときは、▼ でえらぼう。',
     'gui.lessons.challenge.blocks-l1-broadcast.step7':
         'そのしたに、むらさきの「みため」の「やあ！と 2 びょういう」をくっつけよう。',
-    'gui.lessons.challenge.blocks-l1-broadcast.step8': 'ステージのネコをおそう。ペンギンが「やあ！」といえば OK。',
+    'gui.lessons.challenge.blocks-l1-broadcast.step8':
+        'ステージのネコをおそう。ペンギンが「やあ！」といえば OK。\nネコがかくれているときは、ペンギンをドラッグしてうごかそう。',
     'gui.lessons.challenge.blocks-l1-broadcast.debug1':
         'ペンギンがいわないときは、「おくる」と「うけとったとき」のメッセージのなまえがおなじかみよう。',
     'gui.lessons.challenge.blocks-l1-broadcast.debug2': 'ペンギンのプログラムを、ネコにかいていないかもみよう。',
@@ -1377,7 +1379,7 @@ export const en = {
     'gui.lessons.challenge.blocks-l1-broadcast.step7':
         'Snap "say Hi! for 2 seconds" from the purple "Looks" under it.',
     'gui.lessons.challenge.blocks-l1-broadcast.step8':
-        'Click the cat on the stage. If the penguin says "Hi!", it works.',
+        'Click the cat on the stage. If the penguin says "Hi!", it works.\nIf the cat is hidden, drag the penguin out of the way.',
     'gui.lessons.challenge.blocks-l1-broadcast.debug1':
         'If the penguin does not speak, check that the message in "broadcast" and in "when I receive" has the same name.',
     'gui.lessons.challenge.blocks-l1-broadcast.debug2':

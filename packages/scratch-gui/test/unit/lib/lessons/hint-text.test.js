@@ -30,6 +30,14 @@ describe('splitEmphasis', () => {
         expect(splitEmphasis('**<b>x</b>**')).toEqual([{ text: '<b>x</b>', strong: true }]);
     });
 
+    test('an empty hole （ ） does not break across lines', () => {
+        expect(splitEmphasis('青い「（ ）へ行く」を**「（ ）を送る」**の下に')).toEqual([
+            { text: '青い「（\u00a0）へ行く」を', strong: false },
+            { text: '「（\u00a0）を送る」', strong: true },
+            { text: 'の下に', strong: false },
+        ]);
+    });
+
     test('empty or not a string gives no parts', () => {
         expect(splitEmphasis('')).toEqual([]);
         expect(splitEmphasis(null)).toEqual([]);
