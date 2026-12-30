@@ -15,6 +15,7 @@ import { formatValue } from '../../lib/lessons/answer-problems/read-answer';
 import { SmalrubyConsoleSlot } from '../smalruby-console/smalruby-console-slot.jsx';
 import KINDS from './answer-kinds.jsx';
 import { answerMessage } from './answer-messages';
+import { AnswerPanels, PANEL_PLACES } from './answer-panels.jsx';
 import AnswerProgram from './answer-program.jsx';
 import AnswerTable from './answer-table.jsx';
 import CompareTable from './compare-table.jsx';
@@ -55,6 +56,7 @@ const LessonAnswer = ({
     onAnswer,
     onAnswered,
     onCompleted,
+    onJudged = null,
     onNext,
     onSetAnswers,
     step,
@@ -164,6 +166,11 @@ const LessonAnswer = ({
 
     const show = useCallback(
         ({ start = 0, record = null, ...outcome }) => {
+            // 書きかえで、もとのまま動かした・全部消したものは、答えに数えない（まず動かすのが、正しい使い方）
+            const isAnswer = !kind.isEditable || ![firstProgram.trim(), ''].includes(program.trim());
+            if (onJudged && isAnswer && [ANSWER_RESULTS.RIGHT, ANSWER_RESULTS.WRONG].includes(outcome.kind)) {
+                onJudged(outcome.kind === ANSWER_RESULTS.RIGHT);
+            }
             if (outcome.kind === ANSWER_RESULTS.RIGHT) {
                 solve({ ...outcome, title: t('right'), notes: [step.note] }, record);
                 return;
@@ -177,7 +184,7 @@ const LessonAnswer = ({
             if (isWrong) onAnswered();
             if (isWrong && record && kind.runsProgram) runOnScreen();
         },
-        [kind, onAnswered, runOnScreen, solve, step, t],
+        [firstProgram, kind, onAnswered, onJudged, program, runOnScreen, solve, step, t],
     );
 
     // 答え合わせをして、結果を渡す。動かすものは、終わってから渡す
@@ -208,6 +215,7 @@ const LessonAnswer = ({
     const handleCheck = useCallback(() => check(answer.values, show), [answer, check, show]);
 
     const handleReveal = useCallback(() => {
+        if (onJudged) onJudged(null);
         if (model.answer) {
             setAnswerProgramAsked((count) => count + 1);
             return;
@@ -217,7 +225,7 @@ const LessonAnswer = ({
             onSetAnswers(values);
             solve({ kind: SEEN, rows, title: t('seen'), notes: [t('seenFilled'), step.note, t('seenNext')] }, record);
         });
-    }, [check, model, onSetAnswers, solve, step, t]);
+    }, [check, model, onJudged, onSetAnswers, solve, step, t]);
     useEffect(() => {
         if (answerProgramAsked === 0) return;
         scrollTo(answerProgramRef.current);
@@ -294,6 +302,8 @@ const LessonAnswer = ({
             // おえたあとに、日本語タブに残す本文（約束の行・選んだもの・書いたものが入る。選んでいない空欄は正しい答え）。
             // 途中で保存・提出した作品にも、これが入る
             finalSource: sourceOf(course, blanks ? fillBlanks(program, { ...step.key, ...picks }) : program),
+            // 選んでいない空欄に、正しい答えを入れてあるか（おえたときに知らせる）
+            fillsBlanks: Boolean(blanks) && Object.keys(blanks).some((name) => !picks[name]),
             firstProgram,
             follow,
             id,
@@ -334,6 +344,7 @@ const LessonAnswer = ({
     const compareTable = model && model.goal && (
         <CompareTable goal={model.goal} rows={(result && result.rows) || null} />
     );
+    const panelProps = { model, panels: step.panels, values: answer.values, wrongKeys, onGoToField: focusField };
     return (
         <section
             // 開いたときにフォーカスを置くので、課題の 1 行を読み上げの名前にする
@@ -351,6 +362,7 @@ const LessonAnswer = ({
                 </p>
             ))}
             {!model && !result && <p className={styles.lead}>{t('preparing')}</p>}
+            {model && <AnswerPanels {...panelProps} place={PANEL_PLACES.TOP} />}
             {model && model.filledTable && (
                 <div className={styles.filledTable}>
                     <h2 className={styles.heading}>{t('filledTable')}</h2>
@@ -362,6 +374,7 @@ const LessonAnswer = ({
                     {Fields && (
                         <Fields model={model} values={answer.values} wrongKeys={wrongKeys} onChange={handleChange} />
                     )}
+                    <AnswerPanels {...panelProps} place={PANEL_PLACES.FIELDS} />
                     <button
                         className={styles.primaryButton}
                         data-check
@@ -457,6 +470,8 @@ LessonAnswer.propTypes = {
     // 1 回答えた・答えを見た
     onAnswered: PropTypes.func.isRequired,
     onCompleted: PropTypes.func.isRequired,
+    // 答えを判定した（合ったか。答えを見たときは null）
+    onJudged: PropTypes.func,
     onNext: PropTypes.func.isRequired,
     onSetAnswers: PropTypes.func.isRequired,
     step: PropTypes.shape({
@@ -465,6 +480,8 @@ LessonAnswer.propTypes = {
         key: PropTypes.objectOf(PropTypes.string),
         kind: PropTypes.string.isRequired,
         note: PropTypes.string.isRequired,
+        // 右の列に足す図や道具（answer-panels.jsx）
+        panels: PropTypes.arrayOf(PropTypes.shape({ kind: PropTypes.string.isRequired })),
         probe: PropTypes.shape({ line: PropTypes.number.isRequired }),
         task: PropTypes.string.isRequired,
         text: PropTypes.arrayOf(PropTypes.string).isRequired,

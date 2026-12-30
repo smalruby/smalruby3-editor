@@ -586,6 +586,72 @@ describe('LessonMode container', () => {
         expect(props.onOpenChallenge).not.toHaveBeenCalled();
     });
 
+    // 答えを書く問題は、画面が小さいと解けない（A32）
+    describe('on a phone', () => {
+        const { matchMedia } = window;
+        const setNarrow = (matches) => {
+            window.matchMedia = () => ({ matches, addEventListener: () => {}, removeEventListener: () => {} });
+        };
+        afterEach(() => {
+            window.matchMedia = matchMedia;
+            window.localStorage.removeItem('smalruby:displayMode');
+        });
+        const start = (pendingChallengeId) => {
+            const props = {
+                ...baseProps(),
+                onTellLargerScreen: jest.fn(),
+                pendingChallengeId,
+                projectChanged: true,
+            };
+            renderLessonMode(props);
+            return props;
+        };
+
+        test.each(['auto', 'desktop'])(
+            'a problem with answers does not start and leaves the project as it is (%s)',
+            async (displayMode) => {
+                window.localStorage.setItem('smalruby:displayMode', displayMode);
+                setNarrow(true);
+                const props = start('trace-table-l1-table');
+                await flush();
+                expect(props.onTellLargerScreen).toHaveBeenCalledTimes(1);
+                expect(props.onCancelStart).toHaveBeenCalledTimes(1);
+                expect(askConfirm).not.toHaveBeenCalled();
+                expect(props.onRequestNewProject).not.toHaveBeenCalled();
+            },
+        );
+
+        test('the other courses start as before, and so does the problem on a larger screen', async () => {
+            setNarrow(true);
+            const other = start(CHALLENGE_ID);
+            await flush();
+            expect(other.onTellLargerScreen).not.toHaveBeenCalled();
+            expect(other.onRequestNewProject).toHaveBeenCalledTimes(1);
+            cleanup();
+            setNarrow(false);
+            const larger = start('trace-table-l1-table');
+            await flush();
+            expect(larger.onTellLargerScreen).not.toHaveBeenCalled();
+            expect(larger.onRequestNewProject).toHaveBeenCalledTimes(1);
+        });
+
+        test('tells how to go on when the screen becomes small during the problem, and keeps the lesson', () => {
+            setNarrow(true);
+            const props = {
+                ...baseProps(),
+                current: findChallenge('trace-table-l1-table'),
+                onTellLargerScreen: jest.fn(),
+                onTellScreenShrunk: jest.fn(),
+            };
+            renderLessonMode(props);
+            // もうパソコンかタブレットで開いているので、「パソコンかタブレットで」とは言わない
+            expect(props.onTellScreenShrunk).toHaveBeenCalledTimes(1);
+            expect(props.onTellLargerScreen).not.toHaveBeenCalled();
+            expect(props.onEndLesson).not.toHaveBeenCalled();
+            expect(props.onCloseLesson).not.toHaveBeenCalled();
+        });
+    });
+
     test('other courses start in the Studuino mode as before (#3094)', () => {
         const props = {
             ...baseProps(),

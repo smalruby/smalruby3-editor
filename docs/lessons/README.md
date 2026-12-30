@@ -278,6 +278,7 @@ Ruby を書きはじめた子のための手がかり（全角の「、」「。
 | `lesson-limits.js` | 問題のあいだ使えるタブと命令一覧（データの `limits`。`limitsOf` / `isTabAllowed`） |
 | `lesson-program.js` | 日本語タブのエディタに見せるプログラムの受け渡しと、画面の VM で動かす頼み（`runLessonProgram`）・作品に入れる頼み（`putLessonProgramInProject`） |
 | `lesson-tab-lock.js` | 使えないタブを押したときに止めて、お知らせを出す |
+| `larger-screen.js` | スマホの画面・スマホの大きさか（始める前に止める） |
 | `problem-lessons.js` / `next-challenge.js` | 問題のコースを `COURSES` のレッスンの形にする / ［次のチャレンジ］の行き先 |
 | `answer.locale.js` | 文言（en / ja / ja-Hira。`lessons.locale.js` に spread）。問題文・プログラム・一言は、日本語のデータのまま |
 
@@ -290,6 +291,7 @@ Ruby を書きはじめた子のための手がかり（全角の「、」「。
 | `id` `title` `task` `text` `note` | 全部 | id・題・課題の 1 行・問題文（段落の配列）・できたときの一言 |
 | `kind` | 全部 | `table`（表）/ `count`（回数）/ `blank`（空欄）/ `edit`（書きかえ） |
 | `limits` | コース・全部 | そのあいだ使えるもの。下の「使えるタブと命令一覧」 |
+| `panels` | 全部 | 右の列に足す図や道具 `[{kind, …}]`（いまの 19 問には無い）。下の「図や道具を足す」 |
 | `src` | 全部 | プログラム（標準の形）。約束の行は書かない。`srcOf` で、ほかの問題のプログラムを使える |
 | `showTable` | 表のほか | いっしょに見せる、埋まった表の問題の id。回数の問題と、文（ヒントと一言も）に「表」がある問題では必ず要る |
 | `probe` | 表 | `{line, cols}`。`line` の行が終わるたびに、`cols` の式の値が表の 1 行になる。「もし」の行を指すと、「そうでなければ」までの全部 |
@@ -385,6 +387,63 @@ Ruby を書きはじめた子のための手がかり（全角の「、」「。
   不具合の報告は、変換できなくても送る。ひな形（保存と「スターターから説明を作る」）は、変換できなければ先へ進まずに知らせる。**保存する所を足すときは、どちらに当たるかを見る。**
 - 問題を開いただけでは「変更あり」にしない。書く・選ぶと「変更あり」になる。次のチャレンジへ移るときは、確認を出さない。
 - 途中でほかの作品を開くと、レッスンはおわり、レッスンのプログラムはその作品に入らない。
+
+##### おえたとき
+
+［レッスンをおえる］・［ほかのチャレンジへ］のどちらでも、途中でも、いま見えているプログラム（`finalSource`）が日本語タブに残り、全部のタブと機能が
+使える。選んでいない空欄には正しい答えが入り、そのときだけお知らせ `lessonBlanksFilled`（「選んでいなかった空欄には、正しい答えを入れました」）を出す。
+空欄（`【ア】`）が残らないので、ルビーとコードのタブへそのまま移れる。
+
+![空欄を残しておえたとき](screenshots/1210-answer-end-blank-1366x650.png)
+
+レッスンのあいだだけ替えるものは、どれも「レッスンのプログラムを見せているか」（`useLessonProgram`）から決め、始める前の値を書きかえない。
+そのため、どのおえ方でも戻る。**替えるものを足すときも、この形にする**（始めるときに書きかえて、おえるときに戻す形にしない）。
+
+| 替えるもの | 決める所 | おえたあと |
+|---|---|---|
+| 使えるタブ | `lesson-tab-lock.js` | 全部使える |
+| 読むだけ・行番号・行の光り・空欄・「1 行ずつ見る」 | `ruby-tab.jsx` の `lessonEditorOptions` と `lesson-editor.jsx` | ふだんの日本語タブ |
+| 右の列の幅と中身・ステージの大きさのボタン | `lesson-answer.jsx`・`stage-header.jsx`（ステージの大きさの state は変えない） | 始める前の大きさ |
+| 命令一覧の開け閉め | `ruby-tab.jsx` の `lessonCommandListOpen`（ふだんの記録とは別） | 始める前のまま |
+| コンソールの場所 | `SmalrubyConsoleSlot` | 日本語タブの右の列 |
+
+| おえ方 | 残るプログラム |
+|---|---|
+| ［レッスンをおえる］・［ほかのチャレンジへ］・全部できたあと | いま見えているもの |
+| ほかのコースのチャレンジを始める | そのチャレンジの新しい作品（お知らせは出ない） |
+| ほかの作品を開く | 開いた作品（お知らせは出ない） |
+| ページを読み直す | レッスンの外で始まる。できた印だけが残る（書いた答えは残さない） |
+
+##### スマホ
+
+スマホの画面と、スマホの大きさ（`use-is-narrow-screen.js`）では解けないので、レッスン表・`?lesson=`・［次のチャレンジ］のどこから始めても、
+お知らせ `lessonNeedsLargerScreen`（「このレッスンは、パソコンかタブレットで開いてください」）を出して始めない。いまの作品も、いまのレッスンもそのまま。
+表示モードで「PC」を選んだスマホも同じ。途中で窓が小さくなった（大きくズームした）ときは、お知らせ `lessonScreenShrunk`（「画面が小さいので、
+答える欄を出せません。もとにもどすと、続きから解けます」）を出し、レッスンと書いた答えはそのままにする。出すのは、どちらも `containers/lesson-mode.jsx`。
+
+![スマホで始めようとしたとき](screenshots/1211-answer-phone-667x320.png)
+
+##### 図や道具を足す（`panels`）
+
+時間の帯の図や、問の行き来のような部品は、右の列の決まった所に足せる。`lesson-answer.jsx` は変えない。
+
+1. `components/lesson-answer/answer-panels.jsx` の `ANSWER_PANELS` に、`kind` → `{place, Panel}` を 1 つ足す。`place` は、答えの欄の上（`TOP`）か、
+   すぐ下（`FIELDS`）。
+2. 問題のデータに `panels: [{kind: '<名前>', …}]` と書く。書いた順に並ぶ。`ANSWER_PANELS` に無い名前は、`problems.test.js` が落ちる。
+3. `Panel` には、データに書いたもの（`panel`）・書いた答え（`values`。書くたびに変わる）・`model`・`wrongKeys`・欄へ移る関数（`onGoToField`）が渡る。
+   `model` には正しい値が入っているので、図に出さない。
+
+##### 新しいレッスン・コースを足す
+
+1. `answer-problems/` に問題のデータを書く（いまのコースなら `trace-table.js`・`array-index.js`。新しいコースは新しいファイル）。
+   公開したコースにレッスンを足すときは、先に「id の決まり」を読む。
+2. 新しいコースなら、`courses.js` の `COURSES` に `answerProblemCourse(<データ>)` を、`answer.locale.js` の `COURSES` に同じデータを足す。
+   コースとレッスンの題（ja）はデータから作る。en と ja-Hira は `answer.locale.js` に書く。
+3. id を `lesson-ids.js` と `published-courses.json` に足す（「id の決まり」）。
+4. `problems.test.js` の `COURSES` と `expected-runs.json` に足す（「問題のデータ」）。
+5. 画面の収まりを `verify-lesson-answer.mjs` の `sizes` で見る（`PROBLEMS` に足す）。
+
+クラスの課題へは、ほかのコースと同じに入れられ、できた印と先生の画面の進み具合も同じに動く（足すものは無い）。
 
 種類を足すときは、`answer-kinds.jsx`（左のプログラムに書くものは `program-kinds.js`）に 1 つ足し、`answer.locale.js` の課題の 1 行（`STEP_TASKS_*`）に
 入れる。種類の形は `answer-kinds.jsx` の頭のコメント。
@@ -3743,6 +3802,8 @@ GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム�
 | `other_challenge` | 課題バーの「ほかのチャレンジへ」を押した | チャレンジ id | 上の 4 つ |
 | `lesson_end` | 課題バーの「レッスンをおえる」を押した | チャレンジ id | 上の 4 つ |
 | `lesson_skip` | レッスン 0 の「どこでしょう？」を 1 回もまちがえずに答え、「できた！」の「レッスン n へ進む」を押した（飛ばした回数を見て、レッスン 0 が要らない子の割合を知る） | チャレンジ id（押したときの「どこでしょう？」） | 上の 4 つ |
+| `first_answer_ok` / `first_answer_ng` | 答えを書く問題で、初めの答えが合った／ちがった。1 つのチャレンジで、この端末から 1 回だけ。空・数でない欄、書きかえをもとのまま動かしたものは答えに数えない。先に［答えを見て、まねる］を押したら、あとで解いても送らない | チャレンジ id | 上の 4 つ。書いた答えは送らない |
+| `course_mostly_done` | コースのチャレンジの 7 割（切り上げ。レッスン表のバーと同じ数え方。答えを見て付いた印も入る）を終えた。どのコースでも、この端末から 1 つのコースに 1 回だけ | コースの id | `course_id`。ほかの 5 つは `undefined` |
 | `material_open` | レッスン表・「できた！」の関連する教材のリンクを押した（上の「関連する教材」） | 教材の id（コースのデータにあるものだけ） | `course_id`（そのコース）。ほかの 5 つは `undefined` |
 | `url_open` | `?lesson=` の URL で開いた（上の「レッスンを URL で開く」。ページを開いたときに 1 回） | `exact`（書いてあった id のまま見つかった）／`alias`（対応表でつないで見つかった）／`fallback`（チャレンジかレッスンが無く、その上を開いた）／`not_found`（どれも無く、コースの一覧を開いた）。URL の値そのものは送らない | `course_id`・`lesson_id`・`challenge_id`（開いたもの。開かなかった段は `undefined`）。ほかの 3 つは `undefined` |
 | `activity_diagram_open` | ブロックを右クリック →「アクティビティ図」でパネルを開いた（下の「アクティビティ図（ブロックを右クリックして描く）」。**レッスンモードの外でも送る**。メニューから開くたびに 1 回送る（開いたまま別のブロックで開き直したときも送る）） | `sprite`／`stage`（図にしたスクリプトがスプライトのものかステージのものか） | レッスンモードの中なら上の 4 つ（いまのチャレンジ）、外なら 4 つとも `undefined`（レッスン中かどうかは `challenge_id` があるかで見る） |
@@ -3934,5 +3995,6 @@ GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム�
 | localStorage | `smalruby:lessonReadiness` | じゅんびチェックの記録（コース → 土台のチャレンジ → `{correct, answeredAt, clearedAt?}`）と、「先にじゅんびチェックをする？」を聞いた日時（コース → 日時）、記録を消した日時（`clearedAt?`）。下の「じゅんびチェック」 |
 | localStorage | `smalruby:lessonAssignmentConsent` | 本人の確認の答え（課題 × 席 × 席に入った人（参加した時刻、無ければトークンの短いハッシュ）→ `{answer: mine\|cleared\|none, beforeIds, decidedAt}`。新しいものから 50 件） |
 | localStorage | `smalruby:lessonRole` | ペアのチャレンジで生徒が前回**選んだ**役と、そのときの出席番号のペアの印（`{role: 'shimaraby'\|'shimacat', pair: '3-7'\|null}`）。既定の役・出席番号で決まった役は書かない |
+| localStorage | `smalruby:lessonSentOnce` | 端末で 1 回だけ送る計測（`first_answer_*`・`course_mostly_done`）の、送ったものの控え。イベントの名前とコース・チャレンジの id・記録を消した日時だけ（書いた答えも、合ったかも持たない） |
 | localStorage | `smalruby:lessonSpotlightSeen` | チャレンジ ID → はじめて開いた日時（ヒントのスポットライトを 2 回目から出さないため） |
 | localStorage | `smalruby:tutorialSeen` | レッスン表を開くと `true` を書く（`tutorial-onboarding` reducer の `markTutorialSeen`）。いまは読む画面が無い（「レッスン」ボタンの下の吹き出しは出さないため） |

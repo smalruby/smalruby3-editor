@@ -2,6 +2,7 @@
 //
 // expected-runs.json は、19 問・空欄の選び方の総当たり・書きかえの数を替えたものの、行の順・表示・止まる行・表の値。
 // VM で動かした記録とは別に、構文木から 1 行ずつ計算する道具（いまは無い）で作った。問題のデータを変えたら、手で確かめて直す。
+import ANSWER_PANELS from '../../../../../src/components/lesson-answer/answer-panels.jsx';
 import { ARRAY_INDEX } from '../../../../../src/lib/lessons/answer-problems/array-index';
 import {
     EDIT_REASONS,
@@ -56,6 +57,14 @@ test('there are 6 lessons and 19 problems', () => {
 
 test.each(COURSES.map((course) => [course.id, course]))('%s has the shape of the problems', async (_id, course) => {
     expect(await validateProblemCourse(course)).toEqual([]);
+});
+
+// 名前を書きまちがえると、画面に何も出ない
+test('every panel the problems ask for is there', () => {
+    const missing = ALL.flatMap(([id, , { panels = [] }]) =>
+        panels.filter(({ kind }) => !(kind in ANSWER_PANELS)).map(({ kind }) => `${id}: ${kind}`),
+    );
+    expect(missing).toEqual([]);
 });
 
 describe('the record of the VM: the lines in order, what is shown, and where it stops (A14)', () => {

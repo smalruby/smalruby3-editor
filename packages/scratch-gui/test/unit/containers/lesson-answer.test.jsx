@@ -8,6 +8,7 @@ import { IntlProvider } from 'react-intl';
 import { Provider } from 'react-redux';
 import { combineReducers, createStore } from 'redux';
 import LessonAnswer from '../../../src/containers/lesson-answer.jsx';
+import analytics from '../../../src/lib/analytics';
 import { getLessonProgram } from '../../../src/lib/lessons/answer-problems/lesson-program';
 import { activateTabUnlessInLesson } from '../../../src/lib/lessons/answer-problems/lesson-tab-lock';
 import { findChallenge } from '../../../src/lib/lessons/courses';
@@ -35,10 +36,12 @@ import studuinoMode, { setStuduinoModeSettings } from '../../../src/reducers/stu
 import LessonProgramStub from '../../helpers/lesson-program-stub.jsx';
 import '../../helpers/performance-marks';
 
+jest.mock('../../../src/lib/analytics', () => ({ __esModule: true, default: { event: jest.fn() } }));
+
 /** 右の列の欄の部品 */
 const id = (name) => screen.queryByTestId(`lesson-answer-${name}`);
 
-const setup = async (challengeId) => {
+const setup = async (challengeId, options = null, classroom = {}) => {
     const vm = { runtime: new EventEmitter(), stopAll: jest.fn() };
     const store = createStore(
         combineReducers({
@@ -47,7 +50,7 @@ const setup = async (challengeId) => {
                 answerProblem,
                 editorTab,
                 lessonMode,
-                classroom: (s = {}) => s,
+                classroom: (s = classroom) => s,
                 modals: (s = {}) => s,
                 smalrubyConsole,
                 studuinoMode,
@@ -56,6 +59,7 @@ const setup = async (challengeId) => {
         }),
     );
     store.dispatch(addSmalrubyConsoleLine('前の作品の表示'));
+    if (options) store.dispatch(startChallenge(challengeId, options));
     store.dispatch(openChallenge(challengeId));
     const utils = render(
         <Provider store={store}>
@@ -74,6 +78,7 @@ const setup = async (challengeId) => {
 
 beforeEach(() => {
     window.localStorage.clear();
+    analytics.event.mockClear();
 });
 
 test('takes the right column only while an answer problem is open, and tells the editor its program', async () => {
@@ -260,4 +265,101 @@ test('a tab the data of the problem allows can be opened', async () => {
     } finally {
         delete step.limits;
     }
+});
+
+describe('the first answer is counted once (first_answer_ok / first_answer_ng)', () => {
+    const TABLE = 'trace-table-l1-table';
+    const RIGHT = { '1-1': '30', '2-1': '60', '3-1': '100', '4-1': '150' };
+    const writeAll = (values) =>
+        Object.entries(values).forEach(([key, value]) => fireEvent.change(id(`field-${key}`), { target: { value } }));
+    const check = () => fireEvent.click(id('check'));
+    const sent = () => analytics.event.mock.calls.map(([event]) => event);
+
+    test('right: sends the ids of the challenge, and nothing of what was written', async () => {
+        await setup(TABLE);
+        writeAll(RIGHT);
+        check();
+        expect(sent()).toEqual([
+            {
+                category: 'lessons',
+                action: 'first_answer_ok',
+                label: TABLE,
+                course_id: 'trace-table',
+                lesson_id: 'trace-table-l1',
+                challenge_id: TABLE,
+                from_assignment: false,
+                page: undefined,
+                seconds: undefined,
+            },
+        ]);
+    });
+
+    test('wrong, then right: only the first one, also after the page is opened again', async () => {
+        const { unmount } = await setup(TABLE, { fromAssignment: true });
+        writeAll({ ...RIGHT, '4-1': '99' });
+        check();
+        writeAll(RIGHT);
+        check();
+        unmount();
+        await setup(TABLE);
+        writeAll(RIGHT);
+        check();
+        expect(sent().map((e) => [e.action, e.from_assignment])).toEqual([['first_answer_ng', true]]);
+    });
+
+    test('an empty field and a word are not an answer', async () => {
+        await setup(TABLE);
+        check();
+        writeAll({ ...RIGHT, '1-1': 'abc' });
+        check();
+        expect(sent()).toEqual([]);
+        writeAll(RIGHT);
+        check();
+        expect(sent().map((e) => e.action)).toEqual(['first_answer_ok']);
+    });
+
+    test('after seeing the answer, nothing is counted', async () => {
+        await setup(TABLE);
+        fireEvent.click(id('reveal'));
+        fireEvent.click(id('again'));
+        writeAll(RIGHT);
+        check();
+        expect(sent()).toEqual([]);
+    });
+
+    test('a program: running it as it is given is not an answer, the first change is', async () => {
+        await setup('trace-table-l1-edit');
+        check();
+        await waitFor(() => expect(id('message')).toBeInTheDocument());
+        expect(sent()).toEqual([]);
+        await solveEdit('trace-table-l1-edit');
+        expect(sent().map((e) => e.action)).toEqual(['first_answer_ok']);
+    });
+
+    test('a program: after seeing the program of the answer, nothing is counted', async () => {
+        await setup('trace-table-l1-edit');
+        fireEvent.click(id('reveal'));
+        await solveEdit('trace-table-l1-edit');
+        expect(sent()).toEqual([]);
+    });
+
+    test('another person after the records are cleared is counted again', async () => {
+        const { store } = await setup(TABLE);
+        writeAll(RIGHT);
+        check();
+        act(() => {
+            store.dispatch(clearProgress());
+        });
+        await screen.findByTestId('lesson-answer-field-1-1');
+        writeAll({ ...RIGHT, '4-1': '99' });
+        check();
+        expect(sent().map((e) => e.action)).toEqual(['first_answer_ok', 'first_answer_ng']);
+    });
+
+    test('nothing is sent while a teacher is logged in', async () => {
+        await setup(TABLE, null, { teacherLoggedIn: true });
+        writeAll(RIGHT);
+        check();
+        expect(sent()).toEqual([]);
+    });
 });

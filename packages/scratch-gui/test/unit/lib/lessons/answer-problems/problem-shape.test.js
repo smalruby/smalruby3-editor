@@ -207,3 +207,11 @@ describe('what can be used during a lesson (limits)', () => {
         });
     });
 });
+
+// 右の列に足す図や道具（components/lesson-answer/answer-panels.jsx）
+test.each([
+    ['named panels', [{ kind: 'timeBands', unit: '分' }], []],
+    ['a panel without its name', [{ unit: '分' }], ['w-table: panels に、右の列に足すものの名前（kind）が要ります']],
+])('the panels of the right column: %s', async (_, panels, problems) => {
+    expect(await validateProblemCourse(courseOf({ ...table, panels }))).toEqual(problems);
+});
