@@ -29,6 +29,7 @@ const site = (props = {}) => ({
     opens: ANNOUNCEMENT_OPENS.SITE,
     url: 'https://example.com/',
     image: null,
+    imageFocus: null,
     period: null,
     audience: null,
     date: null,
@@ -71,7 +72,7 @@ describe('the announcements in the data (#5150)', () => {
         expect(ANNOUNCEMENTS.length).toBeLessThanOrEqual(MAX_ANNOUNCEMENTS);
     });
 
-    test('the book opens its page with the cover, the worksheets open another site (#5151)', () => {
+    test('the book opens its page with the cover, the worksheets open the worksheets (#5151, #5703)', () => {
         const byId = Object.fromEntries(ANNOUNCEMENTS.map((a) => [a.id, a]));
         expect(byId['kirakira-ruby']).toMatchObject({
             label: 'author-book',
@@ -79,7 +80,7 @@ describe('the announcements in the data (#5150)', () => {
             url: 'https://smalruby.app/guide/kirakira-ruby/',
         });
         expect(byId['kirakira-ruby'].image).toEqual(expect.any(String));
-        expect(byId['standard-assignments']).toMatchObject({ label: 'material', opens: 'site' });
+        expect(byId['standard-assignments']).toMatchObject({ label: 'material', opens: 'worksheet' });
     });
 
     test('the programming site of Kairyudo is introduced with its picture and the name of the company (#5166)', () => {
@@ -107,6 +108,11 @@ describe('the announcements in the data (#5150)', () => {
             (a) => new URL(a.url).hostname,
         );
         expect([...new Set(otherHosts)]).toEqual(['smalruby.app']);
+    });
+
+    test('only the wide picture of the site fills its frame, around the blocks (#5703)', () => {
+        const focused = ANNOUNCEMENTS.filter((a) => a.imageFocus !== null);
+        expect(focused.map((a) => [a.id, a.imageFocus])).toEqual([['kairyudo-twoway-web', '38% 50%']]);
     });
 
     test('the picture of the site is small and has no metadata (#5166)', () => {
@@ -195,6 +201,14 @@ describe('validateAnnouncement (#5150)', () => {
         ['', 'http://example.com/a.png', '//example.com/a.png', 'javascript:alert(1)'].forEach((image) =>
             expect({ image, errors: validateAnnouncement(site({ image })) }).toEqual({ image, errors: ['image'] }),
         );
+    });
+
+    test('the focus of an image is two percentages, and needs an image (#5703)', () => {
+        const image = 'https://example.com/a.png';
+        expect(validateAnnouncement(site({ image, imageFocus: '38% 50%' }))).toEqual([]);
+        expect(validateAnnouncement(site({ image, imageFocus: '101% 50%' }))).toEqual(['imageFocus']);
+        expect(validateAnnouncement(site({ image, imageFocus: 'left' }))).toEqual(['imageFocus']);
+        expect(validateAnnouncement(site({ imageFocus: '38% 50%' }))).toEqual(['imageFocus']);
     });
 
     test('a link needs a URL, and a message needs the text, the name and the date', () => {

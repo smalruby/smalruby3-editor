@@ -28,6 +28,8 @@ export const ANNOUNCEMENT_LABELS = Object.freeze({
 export const ANNOUNCEMENT_OPENS = Object.freeze({
     // 外のサイト（新しいタブ）
     SITE: 'site',
+    // 標準課題のワークシートのページ（smalruby.app の中。新しいタブ）
+    WORKSHEET: 'worksheet',
     // スモウルビーの中の、本の紹介ページ（新しいタブ。作りかけの作品を失わないように）
     PAGE: 'page',
     // レッスン表の上の窓で、メッセージの全文を読む
@@ -59,6 +61,8 @@ const optionalMessage = (id) => (typeof ja[id] === 'string' ? message(id) : null
  * @param {string} spec.opens - 押すと何が開くか（`ANNOUNCEMENT_OPENS`）。
  * @param {?string} [spec.url] - 開くページ（https だけ）。メッセージには無い。
  * @param {?string} [spec.image] - 画像（書影・写真・イラスト）。import した画像か https の URL。無ければアイコン。
+ * @param {?string} [spec.imageFocus] - 画像を枠いっぱいに出すときに、枠に入れる所（`object-position` の `横% 縦%`）。
+ *   横長で、縮めると何か分からない画像に付ける。null なら全体を枠に収める。
  * @param {?object} [spec.period] - 載せる期間 `{start, end}`（日本時間の `YYYY-MM-DD`。どちらの日も含む。片方は null でよい）。
  * @param {?object} [spec.audience] - 出す相手 `{locales, inClass}`。`locales` は言語の配列、`inClass` はクラスに参加中か。
  *   null の項目では絞らない。
@@ -72,6 +76,7 @@ export const defineAnnouncement = ({
     opens,
     url = null,
     image = null,
+    imageFocus = null,
     period = null,
     audience = null,
     date = null,
@@ -82,6 +87,7 @@ export const defineAnnouncement = ({
     opens,
     url,
     image,
+    imageFocus,
     period,
     audience,
     date,
@@ -100,6 +106,9 @@ const isImage = (value) =>
     (typeof value === 'string' &&
         value !== '' &&
         (value.startsWith('data:image/') || !/^(\/\/|[a-z][a-z0-9+.-]*:)/i.test(value)));
+const isImageFocus = ({ image, imageFocus = null }) =>
+    imageFocus === null ||
+    (image !== null && typeof imageFocus === 'string' && /^(\d{1,2}|100)% (\d{1,2}|100)%$/.test(imageFocus));
 // Date.parse は 2 月 30 日を 3 月 2 日と読むので、読んだ日付が元の文字と同じかまで見る
 const isDate = (value) => {
     if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -149,6 +158,7 @@ export const validateAnnouncement = (announcement) => {
     if (!Object.values(ANNOUNCEMENT_OPENS).includes(announcement.opens)) errors.push('opens');
     if (inWindow ? announcement.url !== null : !isHttps(announcement.url)) errors.push('url');
     if (!isImage(announcement.image)) errors.push('image');
+    if (!isImageFocus(announcement)) errors.push('imageFocus');
     if (!isPeriod(announcement.period)) errors.push('period');
     if (!isAudience(announcement.audience)) errors.push('audience');
     if (!announcement.title.defaultMessage) errors.push('title');
@@ -204,7 +214,7 @@ export const ANNOUNCEMENTS = Object.freeze([
         id: 'standard-assignments',
         kind: ANNOUNCEMENT_KINDS.WORKSHEET,
         label: ANNOUNCEMENT_LABELS.MATERIAL,
-        opens: ANNOUNCEMENT_OPENS.SITE,
+        opens: ANNOUNCEMENT_OPENS.WORKSHEET,
         url: ASSIGNMENTS_URL,
     }),
     defineAnnouncement({
@@ -216,6 +226,8 @@ export const ANNOUNCEMENTS = Object.freeze([
         url: 'https://www.kairyudo.co.jp/contents/02_chu/gijutsu/r7/twowayweb/',
         // サイトの画面から、エディターの所だけを切り出して縮めたもの（人間の判断で載せる・docs/lessons/announcements.md）
         image: kairyudoTwowayWebImage,
+        // 横長なので、ブロックの並ぶ所を枠いっぱいに出す
+        imageFocus: '38% 50%',
     }),
     // 文はスモウルビーの作者が書いた。AI は文を変えない（docs/lessons/announcements.md）
     defineAnnouncement({

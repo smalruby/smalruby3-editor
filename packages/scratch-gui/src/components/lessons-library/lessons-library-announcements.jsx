@@ -67,6 +67,12 @@ const opensMessages = defineMessages({
         description: 'Last line of a news card in the lessons library: pressing it opens a site outside the editor',
         defaultMessage: 'Opens another site',
     },
+    [ANNOUNCEMENT_OPENS.WORKSHEET]: {
+        id: 'gui.lessonsLibrary.announcements.opens.worksheet',
+        description:
+            'Last line of a news card in the lessons library: pressing it opens the page of the standard worksheets',
+        defaultMessage: 'Opens the worksheets',
+    },
     [ANNOUNCEMENT_OPENS.PAGE]: {
         id: 'gui.lessonsLibrary.announcements.opens.page',
         description:
@@ -87,14 +93,20 @@ const announcementIcon = (kind) => materialIcon(kind) || MESSAGE_ICON;
 
 const AnnouncementCard = ({ announcement, isNew, onOpen }) => {
     const intl = useIntl();
-    const { from, id, image, kind, label, opens, url } = announcement;
+    const { from, id, image, imageFocus, kind, label, opens, url } = announcement;
     const inWindow = opens === ANNOUNCEMENT_OPENS.WINDOW;
     const handleClick = useCallback(() => onOpen(announcement), [announcement, onOpen]);
     const content = (
         <React.Fragment>
             <span className={styles.picture} aria-hidden="true">
                 {image ? (
-                    <img className={styles.image} src={image} alt="" loading="lazy" />
+                    <img
+                        className={styles.image}
+                        style={imageFocus ? { objectFit: 'cover', objectPosition: imageFocus } : null}
+                        src={image}
+                        alt=""
+                        loading="lazy"
+                    />
                 ) : (
                     <span className={styles.icon} data-testid="lessons-library-announcement-icon">
                         {announcementIcon(kind)}
@@ -166,6 +178,7 @@ const announcementShape = PropTypes.shape({
     opens: PropTypes.oneOf(Object.values(ANNOUNCEMENT_OPENS)).isRequired,
     url: PropTypes.string,
     image: PropTypes.string,
+    imageFocus: PropTypes.string,
     period: PropTypes.shape({ start: PropTypes.string, end: PropTypes.string }),
     audience: PropTypes.shape({ locales: PropTypes.arrayOf(PropTypes.string), inClass: PropTypes.bool }),
     date: PropTypes.string,

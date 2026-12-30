@@ -77,6 +77,32 @@ describe('LessonsLibraryAnnouncements (#5150)', () => {
         ]);
     });
 
+    test.each([
+        ['ja', ja, 'ワークシートが開くよ', 'ほかのサイトが開くよ'],
+        ['ja-Hira', jaHira, 'ワークシートが ひらくよ', 'ほかの サイトが ひらくよ'],
+        ['en', en, 'Opens the worksheets', 'Opens another site'],
+    ])('the standard worksheets tell that worksheets open in %s (#5703)', (locale, messages, worksheet, site) => {
+        const { getAllByTestId } = renderCards({}, { locale, messages });
+        const opens = Object.fromEntries(
+            getAllByTestId('lessons-library-announcement').map((el) => [
+                el.getAttribute('data-announcement-id'),
+                within(el).getByTestId('lessons-library-announcement-opens').textContent,
+            ]),
+        );
+        expect(opens['standard-assignments']).toBe(worksheet);
+        expect(opens['kairyudo-twoway-web']).toBe(site);
+    });
+
+    test('only a picture with a focus fills its frame (#5703)', () => {
+        const image = 'https://example.com/wide.png';
+        const { getAllByTestId } = renderCards({
+            announcements: [card({ id: 'a', image, imageFocus: '38% 50%' }), card({ id: 'b', image })],
+        });
+        const [filled, whole] = getAllByTestId('lessons-library-announcement').map((el) => el.querySelector('img'));
+        expect(filled).toHaveStyle({ objectFit: 'cover', objectPosition: '38% 50%' });
+        expect(whole).not.toHaveAttribute('style');
+    });
+
     test('a card with a link tells who made it when the data has the name (#5166)', () => {
         const from = text('a.from', 'テスト用の会社');
         const { getAllByTestId } = renderCards({
@@ -101,6 +127,7 @@ describe('LessonsLibraryAnnouncements (#5150)', () => {
             'label.message',
             'label.ad',
             'opens.site',
+            'opens.worksheet',
             'opens.page',
             'opens.window',
             'new',
