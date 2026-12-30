@@ -8,6 +8,7 @@ import {
     HINT_SIDES,
     HINT_TARGETS,
     clampHintPosition,
+    settleDraggedHint,
     computeHintCornerPlacement,
     computeHintPlacement,
     findHintAvoidRects,
@@ -20,10 +21,12 @@ import {
     findRubyLineAtPoint,
     findRubyLineRowRect,
     focusSides,
+    hintCoversMore,
     hintGroup,
     hintGroupMaxWidth,
     hintRing,
     hintViewport,
+    hintWideWidth,
     preferredSides,
     revealRubyLine,
     scrollRubyEditorBy,
@@ -923,6 +926,37 @@ describe('findHintClearance', () => {
     });
 });
 
+describe('hint targets: settleDraggedHint (#5616)', () => {
+    const viewport = { width: 1300, height: 600 };
+    const board = { left: 698, top: 124, right: 922, bottom: 432 };
+    const chosen = { left: 792, top: 195, width: 500, clear: true };
+    const narrow = { width: 368, height: 340 };
+
+    test('keeps the right edge when the narrowed balloon would hide the board opened after the drag', () => {
+        expect(settleDraggedHint(chosen, narrow, viewport, [board])).toEqual({ left: 924, top: 195 });
+    });
+
+    test('keeps the left edge without a panel, or when the student put the balloon on the panel', () => {
+        expect(settleDraggedHint(chosen, narrow, viewport, [])).toEqual({ left: 792, top: 195 });
+        expect(settleDraggedHint({ ...chosen, clear: false }, narrow, viewport, [board])).toEqual({
+            left: 792,
+            top: 195,
+        });
+    });
+
+    test('keeps the left edge when the panel is on the right, or when the balloon did not get narrower', () => {
+        const rightBoard = { left: 1100, top: 124, right: 1280, bottom: 432 };
+        expect(settleDraggedHint(chosen, narrow, viewport, [rightBoard]).left).toBe(792);
+        expect(settleDraggedHint({ ...chosen, width: 368 }, narrow, viewport, [board]).left).toBe(792);
+    });
+
+    test('puts the balloon inside the screen when it got wider', () => {
+        expect(
+            settleDraggedHint({ ...chosen, left: 924, width: 368 }, { width: 500, height: 340 }, viewport, []),
+        ).toEqual({ left: 792, top: 195 });
+    });
+});
+
 describe('hint targets: clampHintPosition (dragging the balloon)', () => {
     const viewport = { width: 1000, height: 600 };
     const balloon = { width: 300, height: 200 };
@@ -1476,6 +1510,150 @@ describe('hint groups: the place to press decides the place to look at and the p
             expect(hintGroupMaxWidth(quizGroup(), document)).toBeNull();
             expect(hintGroupMaxWidth(null, document)).toBeNull();
             expect(hintGroupMaxWidth(hintGroup(HINT_TARGETS.STAGE, document), document)).toBeNull();
+        });
+    });
+
+    // 字が読める大きさで入らない絵のページは吹き出しを広げるが、これから使うブロックのあるパレットは隠さない（#5304）
+    describe('the width of the balloon widened for the blocks (hintWideWidth)', () => {
+        const palette = rect(0, 117, 313, 700);
+        // 右の端をそろえて置く（スクリプトエリアの右下・ステージの左）
+        const endingAt = (right) => (width) => ({ left: right - width, side: HINT_CORNERS.CODE_AREA });
+        const widen = (place, area = palette) => hintWideWidth({ place, palette: area, normal: 352, wide: 500 });
+
+        test('is the wide width when it does not cover the palette', () => {
+            expect(widen(endingAt(918))).toBe(500);
+        });
+
+        test('stops at the palette', () => {
+            const width = widen(endingAt(686));
+            expect(width).toBeLessThanOrEqual(686 - 313);
+            expect(width).toBeGreaterThan(352);
+        });
+
+        test('is the normal width when even that covers the palette (1024x768)', () => {
+            expect(widen(endingAt(642))).toBe(352);
+        });
+
+        test('is the wide width without a palette, and in the corner that is over the palette by design', () => {
+            expect(widen(endingAt(642), null)).toBe(500);
+            expect(widen(() => ({ left: 8, side: HINT_CORNERS.LEFT }))).toBe(500);
+        });
+
+        // 生徒が動かした吹き出しは、左の端を保って右へ伸びる（#5636）
+        test('stops at the right limit, and is the normal width when even that is over it', () => {
+            const dragged = (rightLimit) =>
+                hintWideWidth({ place: () => ({ left: 400 }), palette, normal: 352, wide: 500, rightLimit });
+            expect(dragged(900)).toBe(500);
+            expect(dragged(800)).toBe(400);
+            expect(dragged(700)).toBe(352);
+        });
+
+        // ヒントを読みながら操作するパネル（練習用の基板・練習相手・練習ゲーム）も隠さない（#5564）
+        describe('with a practice panel', () => {
+            const board = rect(692, 125, 914, 500);
+            const height = 300;
+            const top = 292;
+            const besidePanels = (place, panels, area = palette) =>
+                hintWideWidth({ place, palette: area, panels, heightAt: () => height, normal: 352, wide: 500 });
+            // 画面の右下の角（右の端が 1292px）
+            const rightCorner = (width) => ({ left: 1292 - width, top, side: HINT_CORNERS.RIGHT });
+
+            test('stops at the panel that the normal width does not cover', () => {
+                const width = besidePanels(rightCorner, [board]);
+                expect(width).toBeLessThanOrEqual(1292 - 914);
+                expect(width).toBeGreaterThan(352);
+            });
+
+            test('stops at the panel without a palette, and in the corner over the palette too', () => {
+                expect(besidePanels(rightCorner, [board], null)).toBeLessThanOrEqual(1292 - 914);
+                const leftCorner = () => ({ left: 8, top, side: HINT_CORNERS.LEFT });
+                expect(besidePanels(leftCorner, [rect(400, 125, 640, 500)])).toBeLessThanOrEqual(400 - 8);
+            });
+
+            test('is the wide width when the panel is above the balloon', () => {
+                expect(besidePanels(rightCorner, [rect(692, 125, 914, 292)])).toBe(500);
+            });
+
+            test('does not cover more of a panel that the normal width already covers', () => {
+                // ふつうの幅（左の端が 940px）で、もう 20px 重なっている
+                expect(besidePanels(rightCorner, [rect(692, 125, 960, 500)])).toBe(352);
+                // 広げても重なる広さが変わらない（パネルの全部がもう下にある）なら、広げる
+                expect(besidePanels(rightCorner, [rect(1000, 300, 1200, 500)])).toBe(500);
+            });
+
+            test('does not trade one panel for another', () => {
+                const partner = rect(1000, 300, 1200, 500);
+                expect(besidePanels(rightCorner, [partner, board])).toBeLessThanOrEqual(1292 - 914);
+            });
+
+            // 絵を縮めていたとき（#5304 の前）の高さ `normalHeight` での重なりと比べる（#5600）
+            test('does not cover more of a panel than the lower balloon with the shrunk blocks did', () => {
+                const place = (width, h = height) => ({ ...rightCorner(width), top: 592 - h });
+                // ふつうの幅でも広げた幅でも、横は全部かかっているパネル。300px の高さでは 20px 重なる
+                const above = rect(1000, 125, 1200, 312);
+                const widen = (normalHeight) =>
+                    hintWideWidth({
+                        place,
+                        palette,
+                        panels: [above],
+                        heightAt: () => height,
+                        normalHeight,
+                        normal: 352,
+                        wide: 500,
+                    });
+                expect(widen(height)).toBe(500);
+                expect(widen(height - 10)).toBe(352);
+                const more = (h, normalHeight) =>
+                    hintCoversMore({ place, panels: [above], height: h, width: 352, normal: 352, normalHeight });
+                expect(more(height, height - 10)).toBe(true);
+                expect(more(height, height)).toBe(false);
+                // どちらの高さでも届かない
+                expect(more(270, 260)).toBe(false);
+            });
+
+            // 広さは減っても、低く広い吹き出しは、前は触れた左の部品（センサーのスライダー）を隠すことがある（#5600）
+            test('does not hide another part of a panel, even when the covered area gets smaller', () => {
+                const place = (width, h = height) => ({ ...rightCorner(width), top: 592 - h });
+                // ふつうの幅（左の端 940）では右の 102px に、300px の高さで 20px 重なる
+                const board = rect(818, 125, 1042, 312);
+                const covers = (width, h) =>
+                    hintCoversMore({ place, panels: [board], width, height: h, normal: 352, normalHeight: height });
+                expect(covers(360, height - 10)).toBe(true);
+                expect(covers(352, height - 10)).toBe(false);
+                // 届かない高さなら、広くてもよい
+                expect(covers(360, height - 20)).toBe(false);
+                expect(
+                    hintWideWidth({
+                        place,
+                        palette,
+                        panels: [board],
+                        heightAt: () => height - 10,
+                        normalHeight: height,
+                        normal: 352,
+                        wide: 500,
+                    }),
+                ).toBe(352);
+            });
+
+            // 広げると絵が大きく描かれて、吹き出しが高くなる。下の端をそろえて置くので、上のパネルに届くことがある
+            test('stops at the panel above that only the taller, widened balloon reaches', () => {
+                const above = rect(692, 125, 914, 292);
+                const bottomRight = (width, h = height) => ({ ...rightCorner(width), top: 592 - h });
+                const heightAt = (width) => height + (width - 352) / 4;
+                const widen = (panel) =>
+                    hintWideWidth({
+                        place: bottomRight,
+                        palette,
+                        panels: [panel],
+                        heightAt,
+                        normal: 352,
+                        wide: 500,
+                    });
+                expect(widen(above)).toBeLessThanOrEqual(1292 - 914);
+                expect(widen(above)).toBeGreaterThan(352);
+                // 高くなっても届かないパネルなら、広げる
+                expect(widen(rect(692, 125, 914, 250))).toBe(500);
+            });
         });
     });
 

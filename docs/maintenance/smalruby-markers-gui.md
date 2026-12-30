@@ -220,6 +220,7 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/lib/project-saver-hoc.jsx` | classroom beforeunload guard | クラス管理（教師）/生徒参加モーダル表示中はリロード/タブ閉じで beforeunload 確認ダイアログを出す。`mapStateToProps` の `classroomModalOpen` 導出（`teacherModalVisible \|\| modalVisible`、classroom reducer 不在でも安全）、`leavePageConfirm` の OR 条件、propType、props 伝播防止 (issue #1030) |
 | `src/lib/project-fetcher-hoc.jsx` | URL params for Playwright | URL パラメーター import |
 | `src/lib/project-fetcher-hoc.jsx` | initial tab from URL param | 初期タブ URL パラメーター |
+| `src/lib/titled-hoc.jsx` | keep project title on remount | PC とスマホの画面の入れかえ・言葉の切りかえで GUI が作り直されても、利用者が付けた作品の名前を既定の名前で上書きしない（判断は独自ファイル `src/lib/user-project-title.js`。5 ペア） |
 | `src/reducers/editor-tab.js` | initial tab from URL param | 初期タブ URL パラメーター |
 | `src/reducers/editor-tab.js` | Japanese tab | 日本語タブ `JAPANESE_TAB_INDEX`（4）と、Ruby タブか日本語タブかを見る `isTextTabIndex`（`docs/dncl/README.md`） |
 | `src/reducers/project-state.js` | restore project state after URL load failure (#972) | Scratch URL 読み込み失敗時に、直前プロジェクトの id + 表示状態へアトミックに復帰する `RESTORE_PROJECT_STATE` アクション/reducer case/`restoreProjectState` action creator（VM 復元内容と redux の projectId 不整合・ERROR 化を防ぐ。4 ペア） |

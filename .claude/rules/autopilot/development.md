@@ -15,6 +15,7 @@ paths:
 ここから逸脱するコードはレビューで指摘する。
 
 > **docs との役割分担**: 機能の全体像・運用手順は `docs/autopilot/README.md`、
+> モニターの画面は、欄ごとの `docs/autopilot/screens/`（画面を変えたら、その欄のファイルを直す）、
 > 状態遷移の正準表は `docs/autopilot/state-machine.md`、プロンプト⇔Runner の契約は
 > `docs/autopilot/autonomous-contract.md`。**本 rules は「コードを書く/レビューするときの
 > 規約と不変条件」に限定**し、docs の内容を繰り返さない。

@@ -1,6 +1,7 @@
 import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import useEscapeLayer from '../classroom-modal/use-escape-layer.js';
 import styles from './truncated-text.css';
 
 /** The room (px) kept between the whole text and the edges of the window. */
@@ -77,6 +78,8 @@ const TruncatedText = ({ as: Tag = 'span', children, className = null, ...rest }
         if (measure()) setOpen(true);
     }, [measure]);
     const hide = useCallback(() => setOpen(false), []);
+    // class management takes every Escape on window, before handleKeyDown; elsewhere this does nothing (#5598)
+    useEscapeLayer(shown, hide);
 
     // the keyboard stops on the text only while it is cut, so it is known before anyone points at it
     useLayoutEffect(() => {

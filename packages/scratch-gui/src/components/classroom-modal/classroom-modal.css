@@ -919,9 +919,11 @@ $teacher-screen-padding-top: $space-small;
 }
 
 /* 採点の手順（1 読み込む → 2 AIで採点 → 3 コメント → 4 返却・#1304 V1）。
-   いまの手順だけ主ボタン。番号は丸で囲み、手順のあいだに矢印を置く。 */
+   いまの手順だけ主ボタン。番号は丸で囲み、手順のあいだに矢印を置く。
+   1 行に入りきらない幅（iPad・スマホの横）では折り返す。折り返さないと、右にそろえた行の左が画面の外に出て押せない（#5492）。 */
 .eval-steps {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 0.35rem;
 }
@@ -7612,6 +7614,83 @@ $seat-tile-min: 36px;
     font-size: $font-size-heading-small;
 }
 
+/* 「…」で縮んでいるあいだだけ、Tab で止まる（truncated-text.jsx）。 */
+.eval-assignment-title:focus-visible {
+    outline: 2px solid $color-primary;
+    outline-offset: 2px;
+}
+
+/* 低い画面（スマホの横）: 長い課題名が次の行へ回る・折り返すと、手順の 2 行目が画面の下で切れる。課題名は
+   ［‹ 採点簿］と同じ行の 1 行にし、処理中の帯と「レッスンの点」の見出しは名前だけを縮めて前後の文を残す。全部の名前は、課題名のホバー・タップで読める（#5598）。
+   932×430 でも、49 字の名前で処理中の帯が出ると切れる。 */
+@media (max-height: 500px) {
+    /* 基準の幅を小さくして同じ行に残し、短い名前は中身の幅まで、長い名前は行の残りまで広げる。 */
+    .eval-assignment-title {
+        flex: 1 1 5rem;
+        min-width: 0;
+        max-width: max-content;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    /* 無いと、縮める前の名前の幅が枠の最小の幅になり、画面が横にはみ出す。 */
+    .eval-scoring-field {
+        row-gap: 0.125rem;
+        min-width: 0;
+    }
+
+    /* 点の保存に失敗してエラーの文が出ると、手順の 2 行目が 5px 切れるので、点の行の上下を詰める（#5609）。 */
+    .eval-scoring-row {
+        margin-bottom: 0.25rem;
+    }
+
+    .eval-scoring-field > :first-child {
+        flex: 1 1 10rem;
+        min-width: 0;
+        max-width: max-content;
+    }
+
+    /* 帯が出ているあいだは、そのぶん手順の 2 行目が画面の下で切れるので、点の説明の文と、必須の点を使わない
+       理由の文をしまう。帯が消えれば戻る。満点・必須の点の欄は残す（#5609）。 */
+    .eval-scoring[data-status-shown='true'] .assignment-option-hint {
+        display: none;
+    }
+
+    /* エラーの文が出ると、枠の余白だけで手順の行に 2px 重なる（844×390）。 */
+    .eval-scoring ~ .eval-workspace > .eval-pane {
+        padding-top: 0.125rem;
+        padding-bottom: 0.125rem;
+    }
+
+    /* 必須の点を使わないとき（必須だけの課題など）は、理由の文のぶん欄の幅が足りず、言葉も文も 2 行に折れて、
+       帯が無くても手順の 2 行目が切れる。言葉・欄・理由を別々に並べ、理由だけを次の行へ送る（#5609）。 */
+    .eval-scoring-field > .lesson-scoring-unused {
+        display: contents;
+    }
+
+    /* 言葉と欄のあいだを、満点と同じ 0.25rem に戻す（並びの間は 0.75rem）。 */
+    .eval-scoring-field > .lesson-scoring-unused > .lesson-count-input {
+        margin-left: -0.5rem;
+    }
+
+    /* 文の中の空白を残すため pre にする（flex の中では、名前の前後の文の端の空白が消える）。
+       英語の文と日本語の名前は、字の違いで行の高さが変わるので、文字の下の線でそろえる（#5609）。 */
+    .eval-name-line {
+        display: flex;
+        align-items: baseline;
+        min-width: 0;
+        white-space: pre;
+    }
+
+    .eval-name-line-name {
+        flex: 0 1 auto;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+}
+
 .eval-save-failed {
     color: $color-confirm-text;
     font-weight: $font-weight-bold;
@@ -7882,6 +7961,65 @@ $seat-tile-min: 36px;
     border: 0;
     padding: 0;
     overflow: visible;
+}
+
+/* 低い画面（スマホの横）: 人数・棒・タブだけで枠の高さを超え、下の手順の行に重なる。タブの中だけでなく、
+   右の枠ごとスクロールさせる（#5492）。 */
+@media (max-height: 500px) {
+    .eval-pane {
+        overflow-y: auto;
+    }
+
+    .eval-pane > * {
+        flex-shrink: 0;
+    }
+
+    .eval-pane-scroll {
+        flex: none;
+        overflow-y: visible;
+    }
+}
+
+/* 低くて狭い画面（最低の 667×320 など。844×390 は含めない）: 手順が 3 行になると、最後の行が画面の下に出る。
+   矢印を出さず、余白を詰めて 2 行に収める（いちばん長い English で合わせた値）。件数の棒つきの処理中の帯が出ても
+   切れないよう、画面を外側の枠の下の余白まで広げ、右の枠の上下と下の余白も詰める（#5583）。 */
+@media (max-width: 843px) and (max-height: 500px) {
+    .eval-steps {
+        gap: $space-small;
+    }
+
+    .eval-steps > button {
+        padding-right: 0.3rem;
+        padding-left: 0.3rem;
+    }
+
+    .eval-step-arrow {
+        display: none;
+    }
+
+    .eval-step-number {
+        margin-right: 0.2rem;
+    }
+
+    .teacher-view.evaluation-screen {
+        height: calc(100% + 0.75rem);
+    }
+
+    .eval-workspace {
+        margin-bottom: 0;
+    }
+
+    /* 帯が出ると枠の高さは 0 に近い。余白がその下の行の余白（0.5rem）を超えると、手順の行に重なる。 */
+    .eval-pane {
+        padding-top: 0.125rem;
+        padding-bottom: 0.125rem;
+    }
+
+    /* AI の失敗などでは、エラーの文と失敗の帯の両方が出る。文をタブの行へ寄せないと、2 行目が 17px 切れる。 */
+    .teacher-view.evaluation-screen > .error-text {
+        margin-top: -0.375rem;
+        line-height: 1.2;
+    }
 }
 
 .eval-pane-body {
