@@ -2064,9 +2064,12 @@ const RubyTab = (props) => {
                         // The green flag on the other tabs finds the lines through this run (Issue #2858).
                         lastJapaneseRunRef.current = { targetId: vm.editingTarget.id, ...warningsRun };
                         if (runtimeWarningsRef.current) {
-                            // A lesson stops where the record its message is made from stops
+                            // A lesson stops where the record its message is made from stops. It may have ended
+                            // while its program was being made into blocks
                             runtimeWarningsRef.current.startRun(
-                                lessonToRun ? { ...warningsRun, stopOn: STOPPING_CHECKS } : warningsRun,
+                                lessonToRun && getLessonProgram()
+                                    ? { ...warningsRun, stopOn: STOPPING_CHECKS }
+                                    : warningsRun,
                             );
                         }
 

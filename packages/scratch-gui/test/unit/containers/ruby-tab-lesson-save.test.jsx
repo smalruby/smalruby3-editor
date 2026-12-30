@@ -374,3 +374,15 @@ test.each([
     expect(goOn).toHaveBeenCalledTimes(1);
     goOn.mockRestore();
 });
+
+test('nor does it when the lesson ends while its program is being made into blocks', async () => {
+    const startRun = jest.spyOn(DnclRuntimeWarnings.prototype, 'startRun').mockImplementation(() => {});
+    const tab = await setup();
+    await tab.settle(() => {
+        runLessonProgram();
+        publishLessonProgram(null);
+    });
+    expect(startRun).toHaveBeenCalledTimes(1);
+    expect(startRun.mock.calls[0][0].stopOn).toBeUndefined();
+    startRun.mockRestore();
+});
