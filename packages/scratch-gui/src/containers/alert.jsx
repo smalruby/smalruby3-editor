@@ -66,9 +66,9 @@ class Alert extends React.Component {
             showSwitchToJapanese // === Smalruby: Japanese tab lock ===
         } = this.props;
         // === Smalruby: Start of close connection lost alerts ===
-        // Alerts are drawn above modals. Do not cover the modal which is connecting this extension;
+        // Alerts are drawn above modals. Do not cover the modal which is opened to connect this extension again;
         // the alert comes back when the modal is closed without connecting.
-        if (this.props.isConnectionModalOpen) return null;
+        if (this.props.isBehindConnectionModal) return null;
         // === Smalruby: End of close connection lost alerts ===
         // === Smalruby: Start of classroom session expired ===
         // The teacher's login-expired alert is part of the teacher screen: shown in ja even when the
@@ -115,9 +115,12 @@ class Alert extends React.Component {
 
 // === Smalruby: Start of close connection lost alerts ===
 const mapStateToProps = (state, {extensionId}) => ({
-    isConnectionModalOpen: Boolean(extensionId) &&
+    isBehindConnectionModal: Boolean(extensionId) &&
         state.scratchGui.modals.connectionModal &&
-        state.scratchGui.connectionModal.extensionId === extensionId
+        state.scratchGui.connectionModal.extensionId === extensionId &&
+        state.scratchGui.alerts.alertsList.some(alert => (
+            alert.extensionId === extensionId && alert.behindConnectionModal
+        ))
 });
 // === Smalruby: End of close connection lost alerts ===
 
@@ -155,7 +158,7 @@ Alert.propTypes = {
     iconURL: PropTypes.string,
     inTeacherIntl: PropTypes.bool, // === Smalruby: classroom session expired === (already in ClassroomTeacherIntl)
     index: PropTypes.number,
-    isConnectionModalOpen: PropTypes.bool, // === Smalruby: close connection lost alerts ===
+    isBehindConnectionModal: PropTypes.bool, // === Smalruby: close connection lost alerts ===
     level: PropTypes.string.isRequired,
     message: PropTypes.string,
     onCloseAlert: PropTypes.func.isRequired,

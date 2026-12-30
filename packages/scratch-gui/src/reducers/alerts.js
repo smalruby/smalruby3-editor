@@ -137,6 +137,18 @@ const reducer = function (state, action) {
             ))
         });
     }
+    case 'scratch-gui/modals/OPEN_MODAL': {
+        // Mark the alerts which are already shown, so that they do not cover the connection modal (containers/alert.jsx).
+        // An alert which comes later has no mark: the modal keeps saying "connected", so the alert has to be drawn.
+        if (action.modal !== 'connectionModal') return state;
+        return Object.assign({}, state, {
+            alertsList: state.alertsList.map(curAlert => (
+                curAlert.alertType === AlertTypes.EXTENSION ?
+                    Object.assign({}, curAlert, {behindConnectionModal: true}) :
+                    curAlert
+            ))
+        });
+    }
     // === Smalruby: End of close connection lost alerts ===
     default:
         return state;
