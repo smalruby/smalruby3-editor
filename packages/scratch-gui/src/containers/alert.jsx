@@ -31,7 +31,10 @@ class Alert extends React.Component {
     }
     handleOnReconnect () {
         this.props.onOpenConnectionModal(this.props.extensionId);
-        this.handleOnCloseAlert();
+        // === Smalruby: Start of close connection lost alerts ===
+        // Upstream closes the alert here. Keep it: vm-listener-hoc closes it when the extension is connected,
+        // so it stays when the connection fails.
+        // === Smalruby: End of close connection lost alerts ===
     }
     // === Smalruby: Start of classroom session expired ===
     handleOnRejoin () {
