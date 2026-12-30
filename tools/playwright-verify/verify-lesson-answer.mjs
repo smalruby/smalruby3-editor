@@ -540,9 +540,17 @@ const keyboard = async () => {
             notes.push(error.message.split('\n')[0]);
         }
         check(`${problem}: キーボードだけで解いて、次へ進む`, notes.length === 0, notes);
-        if (notes.length > 0 && index < PROBLEMS.length - 1) {
+        // コースの最後の問題のあとは、レッスン表が開く
+        const next = PROBLEMS[index + 1];
+        const endsCourse = next && next.split('-l')[0] !== problem.split('-l')[0];
+        if (endsCourse) {
+            await page.waitForTimeout(800);
+            check(`${problem} のあとは、レッスン表が開く`, (await page.locator('[class*="lessons-library"]').count()) > 0);
+            await page.keyboard.press('Escape');
+        }
+        if (next && (notes.length > 0 || endsCourse)) {
             jumps.last = null;
-            await go(PROBLEMS[index + 1]);
+            await go(next);
         }
     }
     await page.waitForTimeout(1000);
