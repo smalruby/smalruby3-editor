@@ -221,4 +221,21 @@ describe('hint pictures', () => {
             });
         });
     });
+
+    describe('グループチャットにしよう (chat-l4-group)', () => {
+        // 「なまえ」は文字の変数だと分からないので、「+」が足し算で描かれないかを見る
+        test('the step 9 to 12 pictures build the two "join" blocks one by one', () => {
+            [drawn, drawnInProduction].forEach((all) => {
+                LOCALES.forEach((locale) => {
+                    const opcodes = [9, 10, 11, 12].map((step) => hintOf(all, 'chat-l4-group', step, locale).opcodes);
+                    expect(opcodes).toEqual([
+                        ['operator_join', 'data_variable'],
+                        ['operator_join', 'data_variable', 'operator_join'],
+                        ['operator_join', 'data_variable', 'operator_join', 'sensing_answer'],
+                        ['data_setvariableto', 'operator_join', 'data_variable', 'operator_join', 'sensing_answer'],
+                    ]);
+                });
+            });
+        });
+    });
 });

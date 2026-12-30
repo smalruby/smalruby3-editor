@@ -2709,10 +2709,10 @@ export default {
     'gui.lessonHint.readDiagram.answerAtEnd':
         '図と説明を読んで、自分でプログラムを作ろう。答えはヒントの最後のページにあるよ。',
     'gui.lessonHint.readDiagram.try':
-        'できたら、動かして試そう。図のとおりに動くかな？ ちがったら、図をもう一度読んで直そう。答えは次のページで見られるよ。',
+        'できたら、動かして試そう。図のとおりに動けば OK。\nちがったら、図をもう一度読んで直そう。答えは次のページで見られるよ。',
     'gui.lessonHint.readDiagram.answerOf': '{name}のプログラム',
     'gui.lessonHint.readDiagram.answer':
-        'これが答えのプログラムだよ。自分のプログラムと見くらべよう。あなたのプログラムはそのままだよ。',
+        '答えのプログラムを見て、自分のプログラムと見くらべよう。\nあなたのプログラムは、そのまま残るよ。',
     'gui.menuBar.lessons': 'レッスン',
     'gui.lessonsLibrary.categoryNav': 'ジャンル',
     'gui.lessonsLibrary.title': 'レッスンを選ぶ',
