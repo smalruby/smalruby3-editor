@@ -160,8 +160,11 @@ const LessonReadinessCheck = ({
                               key={`${i}-${place.width}`}
                               className={styles.script}
                           >
+                              {/* ヒントと同じく、字が読める大きさ（0.55 倍）より小さくしない。入らない分は枠の中を
+                                  横にスクロールする（#5542） */}
                               <LessonHintBlocks
                                   colorMode={colorMode}
+                                  keepReadable
                                   mediaPath={mediaPath}
                                   scratchBlocks={scratchBlocks}
                                   xml={xml}
