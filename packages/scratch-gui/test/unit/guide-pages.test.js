@@ -150,8 +150,8 @@ describe('guide pages (guide/src/build.mjs)', () => {
             expect(html).toContain('著: 高尾宏治・藤村健吾');
             expect(html).toContain('監修: まつもとゆきひろ');
             expect(html).toContain('これからプログラミングをする人のために');
-            expect(html).toMatch(
-                new RegExp(`<a class="btn primary" href="${KIRAKIRA_RUBY_URL}" target="_blank" rel="noopener">`),
+            expect(html).toContain(
+                `<a class="btn primary" href="${KIRAKIRA_RUBY_URL}" target="_blank" rel="noopener">`,
             );
             expect(html).toContain('<a class="btn secondary" href="../../">スモウルビーを開く</a>');
         });
