@@ -2044,6 +2044,31 @@ describe('chat course lessons 3 and 5: one thing to do on one hint page (#5661)'
         expect(ja[steps('chat-l5-read-receipt')[11].title.id]).toMatch(/^シマネコを押して、/);
     });
 
+    // 相手はもう 1 つの役で、名前を入れかえたプログラムを作る。相手の画面のスプライトは、自分の画面の同じ役目のスプライトと
+    // 名前が逆になる（例: 自分の画面でスタンプを送るのはシマラビ、相手の画面ではシマネコ）
+    test.each([
+        ['chat-l5-read-receipt', 12, 'シマネコ', 'Shimacat'],
+        ['chat-l5-read-receipt', 13, 'シマラビ', 'Shimaraby'],
+        ['chat-l5-ng-word', 14, 'シマラビ', 'Shimaraby'],
+        ['chat-l5-password', 13, 'シマラビ', 'Shimaraby'],
+        ['chat-l5-stamp', 11, 'シマネコ', 'Shimacat'],
+    ])('%s page %d names the sprite of the screen of the pair', (id, page, name, enName) => {
+        const key = steps(id)[page - 1].title.id;
+        const pairLine = (messages) => messages[key].split('\n').at(-1);
+        expect(pairLine(ja)).toMatch(new RegExp(`^ペア: 相手の画面(で、|の)${name}[がを]`));
+        expect(pairLine(jaHira)).toMatch(new RegExp(`^ペア: あいての がめん(で、|の )${name}[がを]`));
+        expect(pairLine(en)).toMatch(new RegExp(`^In a pair: .*\\b${enName} on your partner's screen`));
+    });
+
+    // 21 のままの人は 2 人のどちらでもよいので、スプライトの名前では書かない
+    test('5-3 tells where the reply of the pair appears without the name of a sprite', () => {
+        const key = steps('chat-l5-auto-reply')[12].title.id;
+        const pairLine = (messages) => messages[key].split('\n').at(-1);
+        expect(pairLine(ja)).not.toMatch(/シマラビ|シマネコ/);
+        expect(pairLine(jaHira)).not.toMatch(/シマラビ|シマネコ/);
+        expect(pairLine(en)).not.toMatch(/Shimaraby|Shimacat/);
+    });
+
     test('in the role of Shimacat the pages are as many, with the names swapped', () => {
         const intl = createIntl({ locale: 'ja', messages: ja });
         PAGES.filter(([id]) => findChallenge(id).challenge.roles).forEach(([id, count]) => {

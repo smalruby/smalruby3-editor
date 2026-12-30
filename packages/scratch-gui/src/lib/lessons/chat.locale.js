@@ -449,9 +449,9 @@ export const ja = {
     [`${C}chat-l5-read-receipt.step11`]:
         '音を試そう。シマネコから音が鳴れば OK。\nひとり: パネルの「発言する」を押す。\nペア: 相手にメッセージを送ってもらう。',
     [`${C}chat-l5-read-receipt.step12`]:
-        'シマネコを押して、読んだことを相手に知らせよう。\nひとり: パネルの「シマネコに届いた」に「シマラビがよんだ」が出れば OK。\nペア: 相手のシマラビが「既読」と言えば OK。',
+        'シマネコを押して、読んだことを相手に知らせよう。\nひとり: パネルの「シマネコに届いた」に「シマラビがよんだ」が出れば OK。\nペア: 相手の画面で、シマネコが「既読」と言えば OK。',
     [`${C}chat-l5-read-receipt.step13`]:
-        '既読を試そう。シマラビが「既読」と言えば OK。\nひとり: パネルの「既読にする」を押す。\nペア: 相手に、シマネコを押してもらう。',
+        '既読を試そう。シマラビが「既読」と言えば OK。\nひとり: パネルの「既読にする」を押す。\nペア: 相手の画面のシマラビを、相手に押してもらう。',
     [`${C}chat-l5-read-receipt.debug1`]:
         '音が鳴らないときは、「Meow の音を鳴らす」が「シマネコのメッセージを受け取ったとき」の下にあるか見よう。',
     [`${C}chat-l5-read-receipt.debug2`]:
@@ -489,7 +489,7 @@ export const ja = {
     [`${C}chat-l5-ng-word.step13`]:
         '緑の旗を押して、出てきたらんに「ばか」と書いて ✓ を押そう。\nシマラビが「その言葉は送れません」と言えば OK。',
     [`${C}chat-l5-ng-word.step14`]:
-        'つづけて、「おはよう」のような、ふつうの言葉を書いて ✓ を押そう。\nひとり: パネルの「シマネコに届いた」に出れば OK。\nペア: 相手のシマネコが言えば OK。',
+        'つづけて、「おはよう」のような、ふつうの言葉を書いて ✓ を押そう。\nひとり: パネルの「シマネコに届いた」に出れば OK。\nペア: 相手の画面で、シマラビが言えば OK。',
     [`${C}chat-l5-ng-word.debug1`]:
         '「ばか」も送られてしまうときは、「送る」が「でなければ」の中にあるか見よう。「もし」の外にあると、注意したあとに送ってしまう。',
     [`${C}chat-l5-ng-word.debug2`]:
@@ -522,7 +522,7 @@ export const ja = {
     [`${C}chat-l5-auto-reply.step12`]:
         '昼でも試せるように、「21」を「0」に書きかえよう。試したあとは、21 にもどそう。\nペア: どちらか 1 人だけが書きかえる。',
     [`${C}chat-l5-auto-reply.step13`]:
-        '自動の返事を試そう。\nひとり: パネルの「こんにちは」を押す。「シマネコに届いた」に「もう寝ています」と出れば OK。\nペア: 21 のままの人が、メッセージを送る。シマネコが「もう寝ています」と言えば OK。',
+        '自動の返事を試そう。\nひとり: パネルの「こんにちは」を押す。「シマネコに届いた」に「もう寝ています」と出れば OK。\nペア: 21 のままの人が、メッセージを送る。その人の画面に「もう寝ています」と出れば OK。',
     [`${C}chat-l5-auto-reply.debug1`]:
         '返事が来ないときは、「もし」の数が今の時より小さいか、「受け取ったとき」の ▼ が「シマネコのメッセージ」か見よう。',
     [`${C}chat-l5-auto-reply.debug2`]:
@@ -558,7 +558,7 @@ export const ja = {
     [`${C}chat-l5-password.step12`]:
         'もう 1 回緑の旗を押して、「もみじ」と書いて ✓ を押そう。\n「メッセージを入力」と聞かれたら OK。',
     [`${C}chat-l5-password.step13`]:
-        'メッセージを書いて ✓ を押そう。\nひとり: パネルの「シマネコに届いた」に出れば OK。\nペア: 相手のシマネコが言えば OK。',
+        'メッセージを書いて ✓ を押そう。\nひとり: パネルの「シマネコに届いた」に出れば OK。\nペア: 相手の画面で、シマラビが言えば OK。',
     [`${C}chat-l5-password.debug1`]:
         '「もみじ」でも入れないときは、= の右が「もみじ」か（空白が入っていないか）見よう。',
     [`${C}chat-l5-password.debug2`]:
@@ -588,7 +588,7 @@ export const ja = {
     [`${C}chat-l5-stamp.step10`]:
         'その下に、「コスチュームを shimacat-b にする」をもう 1 つくっつけよう。\n▼ で「shimacat-a」をえらぼう。',
     [`${C}chat-l5-stamp.step11`]:
-        'スタンプを試そう。シマネコの絵が 2 秒かわれば OK。\nひとり: シマラビを押す。練習相手がスタンプを返してくれるよ。\nペア: 相手に、シマラビを押してもらう。',
+        'スタンプを試そう。シマネコの絵が 2 秒かわれば OK。\nひとり: シマラビを押す。練習相手がスタンプを返してくれるよ。\nペア: 相手の画面のシマネコを、相手に押してもらう。',
     [`${C}chat-l5-stamp.debug1`]:
         'シマネコがかわらないときは、「受け取ったとき」の ▼ が「シマネコのスタンプ」か、送るのが「シマラビのスタンプ」か見よう。',
     [`${C}chat-l5-stamp.debug2`]:
@@ -1061,9 +1061,9 @@ export const jaHira = {
     [`${C}chat-l5-read-receipt.step11`]:
         'おとを ためそう。シマネコから おとが なれば OK。\nひとり: パネルの「はつげんする」を おす。\nペア: あいてに メッセージを おくってもらう。',
     [`${C}chat-l5-read-receipt.step12`]:
-        'シマネコを おして、よんだ ことを あいてに しらせよう。\nひとり: パネルの「シマネコに とどいた」に「シマラビがよんだ」が でれば OK。\nペア: あいての シマラビが「きどく」と いえば OK。',
+        'シマネコを おして、よんだ ことを あいてに しらせよう。\nひとり: パネルの「シマネコに とどいた」に「シマラビがよんだ」が でれば OK。\nペア: あいての がめんで、シマネコが「きどく」と いえば OK。',
     [`${C}chat-l5-read-receipt.step13`]:
-        'きどくを ためそう。シマラビが「きどく」と いえば OK。\nひとり: パネルの「きどくにする」を おす。\nペア: あいてに、シマネコを おしてもらう。',
+        'きどくを ためそう。シマラビが「きどく」と いえば OK。\nひとり: パネルの「きどくにする」を おす。\nペア: あいての がめんの シマラビを、あいてに おしてもらう。',
     [`${C}chat-l5-read-receipt.debug1`]:
         'おとが ならない ときは、「Meow の おとを ならす」が「シマネコのメッセージを うけとったとき」の したに あるか みよう。',
     [`${C}chat-l5-read-receipt.debug2`]:
@@ -1101,7 +1101,7 @@ export const jaHira = {
     [`${C}chat-l5-ng-word.step13`]:
         'みどりのはたを おして、でてきた らんに「ばか」と かいて ✓ を おそう。\nシマラビが「その ことばは おくれません」と いえば OK。',
     [`${C}chat-l5-ng-word.step14`]:
-        'つづけて、「おはよう」のような、ふつうの ことばを かいて ✓ を おそう。\nひとり: パネルの「シマネコに とどいた」に でれば OK。\nペア: あいての シマネコが いえば OK。',
+        'つづけて、「おはよう」のような、ふつうの ことばを かいて ✓ を おそう。\nひとり: パネルの「シマネコに とどいた」に でれば OK。\nペア: あいての がめんで、シマラビが いえば OK。',
     [`${C}chat-l5-ng-word.debug1`]:
         '「ばか」も おくられてしまう ときは、「おくる」が「でなければ」の なかに あるか みよう。「もし」の そとに あると、ちゅういした あとに おくってしまう。',
     [`${C}chat-l5-ng-word.debug2`]:
@@ -1136,7 +1136,7 @@ export const jaHira = {
     [`${C}chat-l5-auto-reply.step12`]:
         'ひるでも ためせる ように、「21」を「0」に かきかえよう。ためした あとは、21 に もどそう。\nペア: どちらか 1 にんだけが かきかえる。',
     [`${C}chat-l5-auto-reply.step13`]:
-        'じどうの へんじを ためそう。\nひとり: パネルの「こんにちは」を おす。「シマネコに とどいた」に「もう ねています」と でれば OK。\nペア: 21 の ままの ひとが、メッセージを おくる。シマネコが「もう ねています」と いえば OK。',
+        'じどうの へんじを ためそう。\nひとり: パネルの「こんにちは」を おす。「シマネコに とどいた」に「もう ねています」と でれば OK。\nペア: 21 の ままの ひとが、メッセージを おくる。その ひとの がめんに「もう ねています」と でれば OK。',
     [`${C}chat-l5-auto-reply.debug1`]:
         'へんじが こない ときは、「もし」の かずが いまの じより ちいさいか、「うけとったとき」の ▼ が「シマネコのメッセージ」か みよう。',
     [`${C}chat-l5-auto-reply.debug2`]:
@@ -1172,7 +1172,7 @@ export const jaHira = {
     [`${C}chat-l5-password.step12`]:
         'もう 1 かい みどりのはたを おして、「もみじ」と かいて ✓ を おそう。\n「メッセージを にゅうりょく」と きかれたら OK。',
     [`${C}chat-l5-password.step13`]:
-        'メッセージを かいて ✓ を おそう。\nひとり: パネルの「シマネコに とどいた」に でれば OK。\nペア: あいての シマネコが いえば OK。',
+        'メッセージを かいて ✓ を おそう。\nひとり: パネルの「シマネコに とどいた」に でれば OK。\nペア: あいての がめんで、シマラビが いえば OK。',
     [`${C}chat-l5-password.debug1`]:
         '「もみじ」でも はいれない ときは、= の みぎが「もみじ」か（くうはくが はいっていないか）みよう。',
     [`${C}chat-l5-password.debug2`]:
@@ -1203,7 +1203,7 @@ export const jaHira = {
     [`${C}chat-l5-stamp.step10`]:
         'その したに、「コスチュームを shimacat-b にする」を もう 1 つ くっつけよう。\n▼ で「shimacat-a」を えらぼう。',
     [`${C}chat-l5-stamp.step11`]:
-        'スタンプを ためそう。シマネコの えが 2 びょう かわれば OK。\nひとり: シマラビを おす。れんしゅうあいてが スタンプを かえしてくれるよ。\nペア: あいてに、シマラビを おしてもらう。',
+        'スタンプを ためそう。シマネコの えが 2 びょう かわれば OK。\nひとり: シマラビを おす。れんしゅうあいてが スタンプを かえしてくれるよ。\nペア: あいての がめんの シマネコを、あいてに おしてもらう。',
     [`${C}chat-l5-stamp.debug1`]:
         'シマネコが かわらない ときは、「うけとったとき」の ▼ が「シマネコのスタンプ」か、おくるのが「シマラビのスタンプ」か みよう。',
     [`${C}chat-l5-stamp.debug2`]:
@@ -1671,9 +1671,9 @@ export const en = {
     [`${C}chat-l5-read-receipt.step11`]:
         'Try the sound. If Shimacat plays a sound, it works.\nOn your own: click "Say something" on the panel.\nIn a pair: ask your partner to send a message.',
     [`${C}chat-l5-read-receipt.step12`]:
-        'Click Shimacat to tell the other side that you read it.\nOn your own: if "shimaraby_read" appears in "Reached Shimacat" on the panel, it works.\nIn a pair: if Shimaraby on your partner\'s screen says "Read", it works.',
+        'Click Shimacat to tell the other side that you read it.\nOn your own: if "shimaraby_read" appears in "Reached Shimacat" on the panel, it works.\nIn a pair: if Shimacat on your partner\'s screen says "Read", it works.',
     [`${C}chat-l5-read-receipt.step13`]:
-        'Try "Read". If Shimaraby says "Read", it works.\nOn your own: click "Mark as read" on the panel.\nIn a pair: ask your partner to click Shimacat.',
+        'Try "Read". If Shimaraby says "Read", it works.\nOn your own: click "Mark as read" on the panel.\nIn a pair: ask your partner to click Shimaraby on your partner\'s screen.',
     [`${C}chat-l5-read-receipt.debug1`]:
         'If no sound plays, check that "start sound Meow" is under "when I receive shimacat_message".',
     [`${C}chat-l5-read-receipt.debug2`]:
@@ -1711,7 +1711,7 @@ export const en = {
     [`${C}chat-l5-ng-word.step13`]:
         'Click the Green Flag, type "stupid" in the box that appears, and click ✓.\nIf Shimaraby says "You can\'t send that word", it works.',
     [`${C}chat-l5-ng-word.step14`]:
-        'Next, type an ordinary word like "Good morning" and click ✓.\nOn your own: if it appears in "Reached Shimacat" on the panel, it works.\nIn a pair: if Shimacat on your partner\'s screen says it, it works.',
+        'Next, type an ordinary word like "Good morning" and click ✓.\nOn your own: if it appears in "Reached Shimacat" on the panel, it works.\nIn a pair: if Shimaraby on your partner\'s screen says it, it works.',
     [`${C}chat-l5-ng-word.debug1`]:
         'If "stupid" is sent too, check that "broadcast" is inside "else". Outside "if", it sends after the warning.',
     [`${C}chat-l5-ng-word.debug2`]:
@@ -1745,7 +1745,7 @@ export const en = {
     [`${C}chat-l5-auto-reply.step12`]:
         'Change "21" to "0" so that you can try it in the daytime. After you try it, change it back to 21.\nIn a pair: only one of you changes it.',
     [`${C}chat-l5-auto-reply.step13`]:
-        'Try the automatic reply.\nOn your own: click "Hello" on the panel. If "I am sleeping now" appears in "Reached Shimacat", it works.\nIn a pair: the one who kept 21 sends a message. If Shimacat says "I am sleeping now", it works.',
+        'Try the automatic reply.\nOn your own: click "Hello" on the panel. If "I am sleeping now" appears in "Reached Shimacat", it works.\nIn a pair: the one who kept 21 sends a message. If "I am sleeping now" appears on that screen, it works.',
     [`${C}chat-l5-auto-reply.debug1`]:
         'If no reply comes, check that the number in "if" is smaller than the hour now and the ▼ of "when I receive" is "shimacat_message".',
     [`${C}chat-l5-auto-reply.debug2`]:
@@ -1781,7 +1781,7 @@ export const en = {
     [`${C}chat-l5-password.step12`]:
         'Click the Green Flag again, type "maple", and click ✓.\nIf it asks "Enter a message", it works.',
     [`${C}chat-l5-password.step13`]:
-        'Type a message and click ✓.\nOn your own: if it appears in "Reached Shimacat" on the panel, it works.\nIn a pair: if Shimacat on your partner\'s screen says it, it works.',
+        'Type a message and click ✓.\nOn your own: if it appears in "Reached Shimacat" on the panel, it works.\nIn a pair: if Shimaraby on your partner\'s screen says it, it works.',
     [`${C}chat-l5-password.debug1`]:
         'If "maple" does not let you in, check that the right side of = is "maple" (with no spaces).',
     [`${C}chat-l5-password.debug2`]:
@@ -1811,7 +1811,7 @@ export const en = {
     [`${C}chat-l5-stamp.step10`]:
         'Snap another "switch costume to shimacat-b" under it.\nChoose "shimacat-a" from its ▼.',
     [`${C}chat-l5-stamp.step11`]:
-        'Try the stamps. If the picture of Shimacat changes for 2 seconds, it works.\nOn your own: click Shimaraby. The practice partner sends a stamp back.\nIn a pair: ask your partner to click Shimaraby.',
+        "Try the stamps. If the picture of Shimacat changes for 2 seconds, it works.\nOn your own: click Shimaraby. The practice partner sends a stamp back.\nIn a pair: ask your partner to click Shimacat on your partner's screen.",
     [`${C}chat-l5-stamp.debug1`]:
         'If Shimacat does not change, check that the ▼ of "when I receive" is "shimacat_stamp" and you broadcast "shimaraby_stamp".',
     [`${C}chat-l5-stamp.debug2`]:
