@@ -79,6 +79,29 @@ describe('useTeacherAuth handleTeacher401', () => {
         await act(async () => expect(await hook.result.current.handleTeacher401()).toBe(token('teacher-a', 2)));
     });
 
+    test('tells the renewal that goes on to a call that did not start it (#5483)', async () => {
+        let answer;
+        attemptSilentReauth.mockReturnValue(
+            new Promise((resolve) => {
+                answer = resolve;
+            }),
+        );
+        const { result } = renderAuth();
+        await act(async () => expect(await result.current.waitForRenewal()).toBeNull());
+        const renewed = token('teacher-b', 2);
+        let waiting;
+        act(() => {
+            result.current.handleTeacher401();
+            waiting = result.current.waitForRenewal();
+        });
+        await act(async () => {
+            answer(renewed);
+            expect(await waiting).toBe(renewed);
+        });
+        // Nothing goes on any more.
+        await act(async () => expect(await result.current.waitForRenewal()).toBeNull());
+    });
+
     test('the logout of the menu bar forgets the Google permission too', () => {
         logoutCachedTeacher();
         expect(clearClassroomAccessToken).toHaveBeenCalled();

@@ -17,7 +17,7 @@ Proxies requests from the Ruby tab's AI chat to the Anthropic Claude API with ra
     非同期ジョブを作って `202 { jobId, status: "pending" }` を返す
   - `GET /jobs/{jobId}` — takeover ジョブの結果の問い合わせ（ルート単位のスロットリング: prod 40/80、stg 10/20。
     レート制限の回数には数えない）
-- **Lambda (Node.js 22)** 2 つ
+- **Lambda (Node.js 24)** 2 つ
   - `RubyteeRelayHandler{suffix}` — 入力チェック・レート制限・同期の Claude 呼び出し・takeover ジョブの作成と照会
   - `RubyteeRelayTakeoverWorker{suffix}` — takeover の Claude 呼び出し。**HTTP ルートなし**（API Lambda から非同期
     invoke のみ）・再試行 0 回・`maxEventAge` 60 秒・同時実行数の上限あり（Claude の二重呼び出しと費用の青天井を防ぐ）

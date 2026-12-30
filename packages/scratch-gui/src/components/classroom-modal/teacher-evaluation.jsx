@@ -40,6 +40,7 @@ import {
 } from '../../lib/classroom-evaluation/gradebook.js';
 import { stackedSegments } from '../../lib/classroom-evaluation/overall-chart.js';
 import { buildLessonPayload, lessonDraftFromSaved } from '../../lib/classroom-lesson-settings.js';
+import { describeFocus, findFocusTarget } from '../../lib/classroom-teacher-escape.js';
 import { findCourse } from '../../lib/lessons/courses.js';
 import { joinList, localizeSeparators } from '../../lib/text-separator.js';
 import { AskAiButton } from '../ask-ai/ask-ai.jsx';
@@ -319,17 +320,35 @@ EvalStatus.propTypes = {
 
 /* The leave question in the footer (#1923 C4). It is not a dialog, so it is marked for the
    dropdowns open over it, and [Keep grading] puts the focus back on what asked (a
-   notification, a tab) while that is still in the same dialog (#5481). Mounted anew for each
-   request, so the element focused at the first render is the one that asked. */
+   notification, a tab; #5481). Mounted anew for each request, so the element focused at the
+   first render is the one that asked. A footer button that asked ([Cancel], [Load]) is drawn
+   again after the question: it is found by its place. When there is nothing to go back to
+   (the seat request toast is gone, or it was behind class management, such as the menu bar),
+   the focus goes to the screen (main), not to the page (#5486). */
 const LeaveQuestion = ({ children, stayLabel, onStay }) => {
-    const [opener] = useState(() => document.activeElement);
     const ref = useRef(null);
-    const handleStay = useCallback(() => {
+    const stayedRef = useRef(false);
+    const [asked] = useState(() => {
+        const opener = document.activeElement;
+        // Taken now: the footer's buttons go away when the question is drawn.
+        return { opener, place: describeFocus(opener && opener.closest('[aria-modal="true"]'), opener) };
+    });
+    useEffect(() => {
         const dialog = ref.current && ref.current.closest('[aria-modal="true"]');
-        // Not something behind class management, such as the menu bar.
-        if (dialog && dialog.contains(opener)) opener.focus();
+        // After the question is gone, when the footer's buttons are back.
+        return () => {
+            if (!stayedRef.current || !dialog) return;
+            const target = dialog.contains(asked.opener) ? asked.opener : findFocusTarget(dialog, asked.place);
+            if (target) target.focus();
+            if (target && document.activeElement === target) return;
+            const main = dialog.querySelector('main');
+            if (main) main.focus({ preventScroll: true });
+        };
+    }, [asked]);
+    const handleStay = useCallback(() => {
+        stayedRef.current = true;
         if (onStay) onStay();
-    }, [opener, onStay]);
+    }, [onStay]);
     return (
         <div className={styles.evalLeave} data-testid="classroom-eval-leave" ref={ref} {...pageConfirmProps}>
             <ClassroomButton autoFocus dataTestId="classroom-eval-leave-cancel" onClick={handleStay}>
