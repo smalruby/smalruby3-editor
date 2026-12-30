@@ -2,7 +2,7 @@
 /**
  * 提出する作品の名前と「自分で書いた」印を決める関数（EPIC #5545 の A2〜A4）。
  */
-import { rejoinedWorkName, workNameOf } from '../../../src/lib/classroom-work-name.js';
+import { rejoinedWorkName, submittedWorkName, workNameOf } from '../../../src/lib/classroom-work-name.js';
 import en from '../../../src/locales/en.js';
 import jaHira from '../../../src/locales/ja-Hira.js';
 import ja from '../../../src/locales/ja.js';
@@ -67,5 +67,35 @@ describe('rejoinedWorkName', () => {
     test('席を失っていないとき（参加する前に書いた名前）は残さない', () => {
         expect(rejoinedWorkName({ name: 'ねこの絵本', seat: null }, { classroomId: 'c1', seatNumber: 3 })).toBeNull();
         expect(rejoinedWorkName(null, { classroomId: 'c1', seatNumber: 3 })).toBeNull();
+    });
+});
+
+describe('submittedWorkName — 先生の一覧に出す名前（A5）', () => {
+    const shown = (projectName, projectNameWritten, messages = ja) =>
+        submittedWorkName({ projectName, projectNameWritten }, '05 チャット', messages);
+
+    test('自分で書いた印があれば、その名前', () => {
+        expect(shown('転校生のためのチャット', true)).toBe('転校生のためのチャット');
+    });
+
+    test('書いていない印なら、あとで課題名が変わっていても出さない', () => {
+        expect(shown('前の課題名', false)).toBeNull();
+    });
+
+    test.each([null, undefined])('印の無い古い提出（%s）は、いまの課題名と違う名前だけを出す', (mark) => {
+        expect(shown('ねこのゲーム', mark)).toBe('ねこのゲーム');
+        expect(shown(' 05 チャット ', mark)).toBeNull();
+    });
+
+    test('印の無い古い提出の、空の名前とはじめの題名は出さない', () => {
+        expect(shown(null, null)).toBeNull();
+        expect(shown('  ', null)).toBeNull();
+        expect(shown('スモウルビーのプロジェクト', null)).toBeNull();
+        expect(shown('Smalruby Project', null)).toBeNull();
+    });
+
+    test('100 字で切られた課題名も、課題名とみなす', () => {
+        const long = 'あ'.repeat(120);
+        expect(submittedWorkName({ projectName: 'あ'.repeat(100), projectNameWritten: null }, long, ja)).toBeNull();
     });
 });

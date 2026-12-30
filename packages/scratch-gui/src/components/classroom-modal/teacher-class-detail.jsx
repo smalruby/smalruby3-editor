@@ -503,6 +503,9 @@ const TeacherClassDetail = ({
     }, [lessonCtx, progressData, totalCount, memberMap, rowsByMember, progressNow]);
     const lessonSummary = lessonTiles ? clearedSummary(lessonTiles) : null;
     const submitsWork = Boolean(lesson && lesson.submitWork);
+    // 出した作品の一覧（#5722）は［メンバー］だけに出す。作品を出さないレッスンの課題と、
+    // レッスンの設定がまだ分からないあいだは出さない。
+    const collectsWork = lesson ? submitsWork : !selectedClassroom.hasLesson || Boolean(fetchedProgress);
     // The seat detail on the right (#1603): one row per challenge of the setting.
     const lessonDetail =
         lessonCtx && progressData && !progressError && selectedMember
@@ -1520,6 +1523,7 @@ const TeacherClassDetail = ({
                         </div>
                     ) : (
                         <TeacherMemberDetail
+                            assignmentName={selectedClassroom.assignmentName || selectedClassroom.className}
                             isLoading={isLoading}
                             kickRequestsForSelectedSeat={(() => {
                                 if (!selectedMember || !kickRequestsBySeat) return [];
@@ -1534,6 +1538,7 @@ const TeacherClassDetail = ({
                             members={members}
                             selectedMember={selectedMember}
                             showSubmission={!lessonCtx || submitsWork}
+                            showWorkList={activeTab === 'members' && collectsWork}
                             onApproveKickRequest={onApproveKickRequest}
                             replacedSubmissionIds={replacedSubmissionIds}
                             returnDrafts={memberReturnDrafts}
@@ -1543,6 +1548,7 @@ const TeacherClassDetail = ({
                             onOpenSubmission={onOpenSubmission}
                             onRejectKickRequest={onRejectKickRequest}
                             onReturnSubmission={onReturnSubmission}
+                            onSelectMember={onSelectMember}
                             onSetHiddenFromPeers={onSetHiddenFromPeers}
                             onShowNewSubmission={onRefresh}
                         />

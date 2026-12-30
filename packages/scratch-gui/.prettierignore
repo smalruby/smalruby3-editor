@@ -806,6 +806,7 @@ test/unit/components/*
 !test/unit/components/koshien-practice-game-redraw.test.jsx
 !test/unit/components/studuino-right-column-layout.test.js
 !test/unit/components/teacher-member-detail.test.jsx
+!test/unit/components/teacher-work-list.test.jsx
 !test/unit/components/class-ai-settings.test.jsx
 !test/unit/components/classroom-use-reveal-on-expand.test.jsx
 !test/unit/components/classroom-confirm-dialog.test.jsx
@@ -1022,6 +1023,7 @@ test/unit/containers/*
 !test/unit/containers/use-teacher-classrooms-loaded.test.js
 !test/unit/containers/use-teacher-classrooms-rename.test.js
 !test/unit/containers/use-teacher-classrooms-project.test.js
+!test/unit/containers/use-teacher-classrooms-enrich.test.js
 !test/unit/containers/use-teacher-classrooms-seat.test.js
 !test/unit/containers/use-teacher-classrooms-lesson-progress.test.js
 !test/unit/containers/use-teacher-classrooms-student-count.test.js

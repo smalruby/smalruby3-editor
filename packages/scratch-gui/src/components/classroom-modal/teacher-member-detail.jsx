@@ -9,6 +9,7 @@ import ClassroomButton from './classroom-button.jsx';
 import styles from './classroom-modal.css';
 import ClassroomStatusIcon from './classroom-status-icon.jsx';
 import LessonMemberDetail from './lesson-member-detail.jsx';
+import TeacherWorkList from './teacher-work-list.jsx';
 
 // 提出時刻は日付つきで書く（別の日の提出と見分けるため）。値が無い・読めないときは何も出さない
 // （そのまま Date にすると「Invalid Date」や 1970 年の時刻が出てしまう）。
@@ -51,6 +52,9 @@ const TeacherMemberDetail = ({
     onChangeResubmit = null,
     replacedSubmissionIds = null,
     onShowNewSubmission = null,
+    assignmentName = '',
+    onSelectMember = null,
+    showWorkList = false,
 }) => {
     const intl = useIntl();
     // Ties the visible label to the comment field (R1)
@@ -136,6 +140,44 @@ const TeacherMemberDetail = ({
         if (selectedMember) onDeleteMember(selectedMember);
     }, [selectedMember, onDeleteMember]);
 
+    // 一覧の行も［◀ 一覧］も押すと消えるので、フォーカスを替わった先へ移す。座席を押したときは動かさない。
+    const backRef = useRef(null);
+    const openedFromListRef = useRef(false);
+    const leftMemberRef = useRef(null);
+    const handleOpenFromList = useCallback(
+        (memberId) => {
+            openedFromListRef.current = true;
+            onSelectMember(memberId);
+        },
+        [onSelectMember],
+    );
+    const handleBackToList = useCallback(() => {
+        leftMemberRef.current = selectedMember;
+        onSelectMember(null);
+    }, [onSelectMember, selectedMember]);
+    useEffect(() => {
+        // 一覧は、出たときに 1 回だけ読む。残すと、タブを切りかえて出し直したときにもフォーカスを取る。
+        leftMemberRef.current = null;
+        if (!selectedMember) return;
+        if (openedFromListRef.current && backRef.current) backRef.current.focus();
+        openedFromListRef.current = false;
+    }, [selectedMember]);
+    const backButton = showWorkList ? (
+        <button
+            className={styles.memberDetailBack}
+            data-testid="classroom-member-detail-back"
+            ref={backRef}
+            type="button"
+            onClick={handleBackToList}
+        >
+            <FormattedMessage
+                defaultMessage="◀ List"
+                description="Member detail: back to the list of the submitted works (#5722)"
+                id="gui.classroom.workList.back"
+            />
+        </button>
+    ) : null;
+
     const handleReturnClick = useCallback(() => {
         if (submissionId) onReturnSubmission(submissionId, commentText, resubmit);
     }, [submissionId, commentText, resubmit, onReturnSubmission]);
@@ -219,6 +261,7 @@ const TeacherMemberDetail = ({
         return (
             <div className={styles.memberDetailPanel} data-testid="classroom-member-detail">
                 <div className={styles.memberDetailHeader}>
+                    {backButton}
                     <span className={styles.memberDetailSeat} data-testid="classroom-member-detail-seat">
                         <FormattedMessage
                             defaultMessage="Seat {number}"
@@ -412,6 +455,15 @@ const TeacherMemberDetail = ({
                             hasNewSubmissionNote && hasPreviousComment && styles.memberDetailBodyTight,
                         )}
                     >
+                        {selectedMemberData.projectName && (
+                            <TruncatedText
+                                as="h4"
+                                className={styles.submissionProjectName}
+                                data-testid="classroom-member-detail-project-name"
+                            >
+                                {selectedMemberData.projectName}
+                            </TruncatedText>
+                        )}
                         {/* Image carousel */}
                         {selectedMemberData.allImages.length > 0 && (
                             <div className={styles.imageCarousel}>
@@ -448,14 +500,6 @@ const TeacherMemberDetail = ({
                                     }
                                 />
                             </div>
-                        )}
-                        {selectedMemberData.projectName && (
-                            <TruncatedText
-                                className={styles.submissionProjectName}
-                                data-testid="classroom-member-detail-project-name"
-                            >
-                                {selectedMemberData.projectName}
-                            </TruncatedText>
                         )}
                         <div className={styles.memberDetailWorkActions}>
                             {selectedMemberData.projectUrl && (
@@ -678,6 +722,7 @@ const TeacherMemberDetail = ({
         return (
             <div className={styles.memberDetailPanel} data-testid="classroom-member-detail">
                 <div className={styles.memberDetailHeader}>
+                    {backButton}
                     <span className={styles.memberDetailSeat} data-testid="classroom-member-detail-seat">
                         <FormattedMessage
                             defaultMessage="Seat {number}"
@@ -703,6 +748,17 @@ const TeacherMemberDetail = ({
         );
     }
 
+    if (showWorkList) {
+        return (
+            <TeacherWorkList
+                assignmentName={assignmentName}
+                focusMemberId={leftMemberRef.current}
+                members={members}
+                onSelect={handleOpenFromList}
+            />
+        );
+    }
+
     return (
         <div className={styles.memberDetailEmpty}>
             <FormattedMessage
@@ -715,6 +771,12 @@ const TeacherMemberDetail = ({
 };
 
 TeacherMemberDetail.propTypes = {
+    /** The name of the assignment now, for the list of the submitted works. */
+    assignmentName: PropTypes.string,
+    /** (memberId or null) → opens the seat, or goes back to the list. Needed with showWorkList. */
+    onSelectMember: PropTypes.func,
+    /** While no seat is chosen, the names of the submitted works are listed (#5722). */
+    showWorkList: PropTypes.bool,
     /** memberId → comment typed, kept by the container (#1990). Used with onChangeCommentDraft. */
     commentDrafts: PropTypes.objectOf(PropTypes.string),
     /** (memberId, text) → keeps the typed comment in the container (#1990). */

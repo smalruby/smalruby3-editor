@@ -379,8 +379,8 @@ const useTeacherSubmissions = ({
 
                 const seatLabel = m.memberId.replace('seat-', '');
                 const name = m.displayName || '';
-                const folder = zip.folder(name ? `${seatLabel}_${name}` : seatLabel);
-                await addWork(folder, m, `${m.projectName || 'project'}.sb3`, isWanted);
+                const folder = zip.folder(sanitizeEntryName(name ? `${seatLabel}_${name}` : seatLabel));
+                await addWork(folder, m, `${sanitizeEntryName(m.projectName || 'project')}.sb3`, isWanted);
                 if (!isWanted()) return;
             }
 

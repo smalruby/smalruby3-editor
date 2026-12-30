@@ -1242,6 +1242,12 @@ export default {
     'gui.classroom.codeDisplay.copyLink': '招待リンクをコピー',
     'gui.classroom.codeDisplay.copied': 'コピーしました',
     'gui.classroom.teacherDetail.selectMember': '出席番号をクリックして生徒の詳細を見る',
+    'gui.classroom.workList.back': '◀ 一覧',
+    'gui.classroom.workList.empty':
+        '提出された作品は、まだありません。出席番号をクリックすると、生徒の詳細が見られます。',
+    'gui.classroom.workList.hint': '押すと、作品とコメントの欄が開きます。',
+    'gui.classroom.workList.noName': '名前はそのまま',
+    'gui.classroom.workList.title': '出した作品（{count}）',
     'gui.classroom.joinCode.fullscreen': '全画面表示',
     'gui.classroom.joinCode.shareToGcShort': 'に共有',
     'gui.classroom.joinCode.openInGcShort': 'で開く',
