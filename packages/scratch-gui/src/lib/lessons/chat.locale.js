@@ -456,7 +456,7 @@ export const ja = {
     [`${C}chat-l4-group.step10`]: 'その右の穴に、「（ ）と（ ）」をもう 1 つ入れよう。',
     [`${C}chat-l4-group.step11`]: '中の「と」の左に「：」と書いて、右に水色の丸い「答え」を入れよう。',
     [`${C}chat-l4-group.step12`]:
-        '左の「と」の字をつかんで、できたかたまりを「メッセージを (答え) にする」の白いところに入れよう。\n外れた「答え」は、ブロックパレットへもどすと消えるよ。',
+        '左の「と」の字をつかんで、できたかたまりを「メッセージを (答え) にする」の「答え」に重ねて入れよう。\n外れた「答え」は、ブロックパレットへもどすと消えるよ。',
     [`${C}chat-l4-group.step13`]:
         'ほかの人のメッセージを見よう。\nひとり: パネルの「ミミとして送る」を押す。シマネコが「ミミ：」で始まる言葉を言えば OK。\nグループ: 全員がここまで作ったら、次へ。',
     [`${C}chat-l4-group.step14`]:
@@ -1166,7 +1166,7 @@ export const jaHira = {
     [`${C}chat-l4-group.step11`]:
         'なかの「と」の ひだりに「：」と かいて、みぎに みずいろの まるい「こたえ」を いれよう。',
     [`${C}chat-l4-group.step12`]:
-        'ひだりの「と」の じを つかんで、できた かたまりを「メッセージを (こたえ) にする」の しろいところに いれよう。\nはずれた「こたえ」は、ブロックパレットへ もどすと きえるよ。',
+        'ひだりの「と」の じを つかんで、できた かたまりを「メッセージを (こたえ) にする」の「こたえ」に かさねて いれよう。\nはずれた「こたえ」は、ブロックパレットへ もどすと きえるよ。',
     [`${C}chat-l4-group.step13`]:
         'ほかの ひとの メッセージを みよう。\nひとり: パネルの「ミミとして おくる」を おす。シマネコが「ミミ：」で はじまる ことばを いえば OK。\nグループ: ぜんいんが ここまで つくったら、つぎへ。',
     [`${C}chat-l4-group.step14`]:
@@ -1868,7 +1868,7 @@ export const en = {
     [`${C}chat-l4-group.step11`]:
         'Type ": " on the left of the inner "join", and put the light blue round "answer" on its right.',
     [`${C}chat-l4-group.step12`]:
-        'Hold the first word "join" and put the group you made into the white part of "set message to (answer)".\nThe "answer" that came off disappears when you move it back to the Block Palette.',
+        'Hold the first word "join" and drop the group you made onto "answer" of "set message to (answer)".\nThe "answer" that came off disappears when you move it back to the Block Palette.',
     [`${C}chat-l4-group.step13`]:
         'Look at the message of another person.\nOn your own: click "Send as Mimi" on the panel. If Shimacat says words that start with "Mimi:", it works.\nIn a group: go on when everyone has come this far.',
     [`${C}chat-l4-group.step14`]:
