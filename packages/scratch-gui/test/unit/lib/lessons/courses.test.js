@@ -2000,6 +2000,10 @@ describe('chat course: how to connect over the mesh, in and outside a class', ()
             expect(step.target).toBe('green-flag');
             expect(LOCALES[locale][step.title.id].toLowerCase()).toContain(word);
             expect(LOCALES[locale][step.title.id].toLowerCase()).toContain(received);
+            // 窓は「状態」のタブで開くので、行の出る「履歴」のタブも書く
+            expect(LOCALES[locale][step.title.id]).toContain(
+                { ja: '「履歴」', 'ja-Hira': '「りれき」', en: '"History"' }[locale],
+            );
         });
     });
 
@@ -2142,6 +2146,17 @@ describe('chat course: one thing to do on one hint page (#5661, #5662)', () => {
             new RegExp(`\\nちがう なまえが でていたら、▼ で「${name}」を えらぼう。$`),
         ),
     );
+
+    // 「と」の入れ子は、ヒント（右の中に入れる）と答えのプログラム（左の中に入れる）で違うので、どちらで作っても合う書き方にする
+    test.each([
+        ['ja', '「：」の左に変数「なまえ」', '「なまえ」と「答え」のあいだに「：」'],
+        ['ja-Hira', '「：」の ひだりに へんすう「なまえ」', '「なまえ」と「こたえ」の あいだに「：」'],
+        ['en', 'the variable "name" is on the left of ": "', '": " is between "name" and "answer"'],
+    ])('the debug tips of 4-4 fit the program made by the hints (%s)', (locale, name, colon) => {
+        const [nameTip, colonTip] = findChallenge('chat-l4-group').challenge.debug.map((d) => LOCALES[locale][d.id]);
+        expect(nameTip).toContain(name);
+        expect(colonTip).toContain(colon);
+    });
 
     // 「できた！」には、シマネコを押すこと（読んだことを知らせる）も要る
     test('5-1 has a page to click Shimacat before trying "Read"', () => {
