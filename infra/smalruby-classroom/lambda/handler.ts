@@ -3217,11 +3217,11 @@ function seatNumberOfMemberId(memberId: unknown): number {
 /**
  * Classmates' submissions in the same assignment for peer view (#1239).
  * Only what a classmate may see is returned — seat number, submitted time,
- * and presigned image URLs with sprite names. The .sb3, the nickname and the
- * teacher's comment never leave this function, so a student cannot copy the
- * work or learn who made it beyond the seat. The caller has already matched
- * the session to `classroomId`, so other assignments' submissions are never
- * queried.
+ * and presigned image URLs with sprite names. The .sb3, the nickname, the
+ * project name (#5720) and the teacher's comment never leave this function, so
+ * a student cannot copy the work or learn who made it beyond the seat. The
+ * caller has already matched the session to `classroomId`, so other
+ * assignments' submissions are never queried.
  */
 async function handleListPeerSubmissions(
   classroomId: string, memberId: string,
@@ -4517,8 +4517,8 @@ function assignmentTakesWork(item: Record<string, unknown>): boolean {
 /**
  * 自分の提出のふりかえり（#3814）: 同じクラスの課題ごとに、自分の席の最新の提出の画像を返す。
  * 席の読み方は課題の一覧（handleListClassAssignments）と同じ。返すのは見るための画像
- * （サムネイル・プログラムの画像とスプライトの名前）と、返却した提出の先生のコメントだけで、
- * 作品ファイル（.sb3）・ニックネーム・ほかの席の提出は返さない。
+ * （サムネイル・プログラムの画像とスプライトの名前）・作品の名前（と、自分で書いたかの印 #5720）・
+ * 返却した提出の先生のコメントだけで、作品ファイル（.sb3）・ニックネーム・ほかの席の提出は返さない。
  * 席は名前と結びつかないので、その席に座った人が見られる（前回の作品から続けると同じ考え）。
  * @param sessionToken - 生徒のセッション
  * @param classroomId - パスの課題
