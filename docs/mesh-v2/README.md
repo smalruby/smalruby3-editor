@@ -49,6 +49,9 @@
 
 URL パラメータ `?force_polling=1` でクライアント側から強制 polling 化できる。
 
+接続が切れると「メッシュへの接続が失われました」の知らせを 1 つ出す。どこからつなぎ直しても、つながったら自動で消え、つなぎ直せなかったら残る（切れたあとにつなぐ画面を開くと、開いているあいだは画面にかぶらないように隠す。つなぐ画面を開いたまま切れたときは、画面の上に出す）
+（`packages/scratch-gui/src/lib/vm-listener-hoc.jsx`。ほかの、つないで使う拡張機能も同じ・`docs/adr/0014-close-connection-lost-alerts-when-connected.ja.md`）。
+
 WebSocket モードでの参加（ホストになる・グループに入る）の流れ:
 
 - 購読の準備の合図（AppSync の start_ack）が届くまで「接続中」のままにする（最大 `subscriptionReadyTimeoutMs` = 10 秒）。準備の前に「つながった」にすると、その間にほかの人が送ったメッセージを受け取れないため。
