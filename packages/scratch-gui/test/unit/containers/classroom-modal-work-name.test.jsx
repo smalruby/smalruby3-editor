@@ -102,15 +102,15 @@ const withStore = (node) =>
             </IntlProvider>
         </Provider>,
     );
-const open = () => {
-    unmount = withStore(<ClassroomModal />).unmount;
+const open = (props = {}) => {
+    unmount = withStore(<ClassroomModal {...props} />).unmount;
 };
 const close = () => act(() => unmount());
 /** メニューの［提出する］から、提出の確認の画面を開く。 */
-const openConfirm = async () => {
+const openConfirm = async (props) => {
     await act1(() => {
         store.dispatch(requestStudentSubmit('menu_bar'));
-        open();
+        open(props);
     });
     expect(mockProps.phase).toBe('student-submit-confirm');
 };
@@ -241,6 +241,17 @@ describe('the name of the work', () => {
             await openConfirm();
             write(WRITTEN);
             await act1(() => mockProps.onCancelSubmit());
+            close();
+            await openConfirm();
+            expect(mockProps.workName).toBe(WRITTEN);
+        });
+
+        test('Ruby のエラーで閉じても残る', async () => {
+            await openConfirm({ targetCodeToBlocks: async () => ({ result: false }) });
+            write(WRITTEN);
+            await act1(() => mockProps.onConfirmSubmit());
+            expect(gui().classroom.modalVisible).toBe(false);
+            expect(sent).toEqual([]);
             close();
             await openConfirm();
             expect(mockProps.workName).toBe(WRITTEN);

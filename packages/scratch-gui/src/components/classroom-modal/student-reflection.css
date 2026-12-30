@@ -452,6 +452,10 @@ $line: #dfe3ec;
         font-size: 0.95rem;
     }
 
+    .work-name {
+        font-size: 0.85rem;
+    }
+
     .comment {
         padding: 0.1rem 0.6rem;
     }
