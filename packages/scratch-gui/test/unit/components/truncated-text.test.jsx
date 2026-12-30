@@ -4,7 +4,9 @@
 import '@testing-library/jest-dom';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
+import { EscapeLayersContext } from '../../../src/components/classroom-modal/use-escape-layer.js';
 import TruncatedText, { tooltipPosition } from '../../../src/components/truncated-text/truncated-text.jsx';
+import { createEscapeLayers } from '../../../src/lib/classroom-escape-layers.js';
 
 const LONG_NAME = 'とても長い名前のスプライトとても長い名前のスプライト';
 
@@ -132,6 +134,20 @@ describe('TruncatedText', () => {
         // with nothing to hide, Escape goes on to the screen around (a modal closes)
         fireEvent.keyDown(name, { key: 'Escape' });
         expect(onKeyDown).toHaveBeenCalledTimes(1);
+    });
+
+    test('in class management, which takes every Escape first, it is on the list of what Escape closes (#5598)', () => {
+        const layers = createEscapeLayers();
+        render(
+            <EscapeLayersContext.Provider value={layers}>
+                <TruncatedText data-testid="name">{LONG_NAME}</TruncatedText>
+            </EscapeLayersContext.Provider>,
+        );
+        expect(layers.top()).toBeFalsy();
+        tap(screen.getByTestId('name'));
+        act(() => layers.top().close());
+        expect(tooltip()).toBeNull();
+        expect(layers.top()).toBeFalsy();
     });
 
     test('a screen reader reads the text once: all of it is in the text, not in the tooltip', () => {

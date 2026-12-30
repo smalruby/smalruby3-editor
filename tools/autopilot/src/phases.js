@@ -8,6 +8,7 @@
 const { matchesGlob } = require('path');
 const { questionListErrors } = require('./contract');
 const { questionEvaluationErrors, evaluationLines, MAX_EVALUATION_LINE } = require('./consultation');
+const { isWebpackServerProcess } = require('./dev-server');
 
 /**
  * 子 claude を起動する既定コマンド。
@@ -511,6 +512,18 @@ function worktreeIssueFromCwd(cwd, worktreeRoot) {
     if (!dir.startsWith(`${root}/`)) return null;
     const m = dir.slice(root.length + 1).match(/^issue-(\d+)(?:\/|$)/);
     return m ? Number(m[1]) : null;
+}
+
+/**
+ * 手元の dev server を動かしている Issue（純粋関数・#5567）。並列の計画で「重い」と数える。
+ * 本文からの見立てが軽くても、webpack は 1 つで 2〜3 GB を使うため、実際に動いているもので決める。
+ * @param {Array<{cwd: string, cmd: string}>|null} procs
+ * @param {string} worktreeRoot
+ * @returns {Set<number>}
+ */
+function devServerIssues(procs, worktreeRoot) {
+    return new Set((procs || []).filter((p) => isWebpackServerProcess(p.cmd))
+        .map((p) => worktreeIssueFromCwd(p.cwd, worktreeRoot)).filter((n) => n != null));
 }
 
 /**
@@ -6252,6 +6265,7 @@ module.exports = {
     isBrowserCommand,
     leftoverKind,
     worktreeIssueFromCwd,
+    devServerIssues,
     selectLeftoversToStop,
     baseFollowConflictBody,
     resolveConflictFailureBody,

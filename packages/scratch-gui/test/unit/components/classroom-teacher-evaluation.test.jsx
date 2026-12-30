@@ -251,6 +251,20 @@ describe('TeacherEvaluation export menu (V1)', () => {
         expect(handlers.onExportAuditCsv).toHaveBeenCalledTimes(1);
     });
 
+    test.each(['classroom-eval-export', 'classroom-eval-export-audit'])(
+        'choosing %s puts the focus back on the toggle (#5582)',
+        (testId) => {
+            const { getByTestId } = renderEvaluation({
+                seats: [1],
+                getCell: () => ({ submitted: true, grade: 'A' }),
+            });
+            fireEvent.click(getByTestId('classroom-eval-export-menu'));
+            getByTestId(testId).focus();
+            fireEvent.click(getByTestId(testId));
+            expect(getByTestId('classroom-eval-export-menu')).toHaveFocus();
+        },
+    );
+
     test('a click outside closes the menu', () => {
         const { getByTestId, queryByTestId } = renderEvaluation({
             seats: [1],
@@ -401,6 +415,25 @@ describe('レッスンの課題の採点の流れ (#1778)', () => {
         });
         expect(getByTestId('classroom-eval-run-grade')).toBeInTheDocument();
         expect(getByTestId('classroom-eval-lesson-scoring-lw')).toBeInTheDocument();
+    });
+
+    // 低い画面で点の説明の文をしまう印（しまうのは classroom-modal.css・#5609）。
+    test.each([
+        ['帯が無い', {}, 'false'],
+        ['処理中の帯', { evalProgress: { kind: 'load', assignmentName: '迷路', done: 1, total: 3 } }, 'true'],
+        ['結果の帯', { evalResult: { kind: 'grade', count: 3, inconsistent: 2 } }, 'true'],
+        ['作品を開いている帯', { openingWork: true }, 'true'],
+        ['レッスンの点を保存している帯', { scoringSavingId: 'lw' }, 'true'],
+    ])('レッスンの点の欄に、帯が出ているかの印を付ける: %s', (_name, props, expected) => {
+        const { getByTestId, queryByTestId } = renderEvaluation({
+            evalLessons: [withWork],
+            currentId: 'lw',
+            onChangeLessonScoring: jest.fn(),
+            ...props,
+        });
+        const band = queryByTestId('classroom-eval-progress') || queryByTestId('classroom-eval-result');
+        expect(String(Boolean(band))).toBe(expected);
+        expect(getByTestId('classroom-eval-lesson-scoring')).toHaveAttribute('data-status-shown', expected);
     });
 
     test('必須が無いときは、必須の点の欄を使わないと示す', () => {
@@ -846,6 +879,36 @@ describe('採点簿 (#2424)', () => {
         expect(getByTestId('classroom-eval-assignment-title')).toHaveTextContent('迷路');
     });
 
+    test('低い画面では課題名を「…」で縮める。帯の中では名前だけを縮め、全部の名前を title で読める（#5598）', () => {
+        const { getByTestId } = renderEvaluation({
+            onShowGradebook: jest.fn(),
+            evalProgress: { kind: 'load', assignmentName: '迷路', done: 3, total: 36 },
+        });
+        const text = getByTestId('classroom-eval-progress-text');
+        expect(text.textContent).toBe('Loading the submissions of 迷路 (3/36)');
+        // 名前だけを縮める。件数まで縮めない。
+        expect(text.querySelector('[title="迷路"]').textContent).toBe('迷路');
+    });
+
+    test('「…」で縮めた課題名は、タップすると全部の名前が出る（スマホの横では title が出ない・#5598）', () => {
+        const originals = ['scrollWidth', 'clientWidth'].map((key) => [
+            key,
+            Object.getOwnPropertyDescriptor(Element.prototype, key),
+        ]);
+        // jsdom は幅を測らないので、「…」で縮んでいる幅にする。
+        Object.defineProperty(Element.prototype, 'scrollWidth', { configurable: true, get: () => 300 });
+        Object.defineProperty(Element.prototype, 'clientWidth', { configurable: true, get: () => 100 });
+        try {
+            const { getByTestId } = renderEvaluation({ onShowGradebook: jest.fn() });
+            const title = getByTestId('classroom-eval-assignment-title');
+            expect(title.tagName).toBe('H3');
+            fireEvent.click(title);
+            expect(getByTestId('truncated-text-tooltip')).toHaveTextContent('迷路');
+        } finally {
+            originals.forEach(([key, descriptor]) => Object.defineProperty(Element.prototype, key, descriptor));
+        }
+    });
+
     test('［基準］のタブ: 説明と基準（無ければそう書く）', () => {
         const { getByTestId, rerender } = renderEvaluation({
             evalLessons: [{ classroomId: 'c1', assignmentName: '迷路', assignmentText: 'ゴールまで動かす' }],
@@ -1022,6 +1085,31 @@ describe('［形］のタブ（形の札でまとめて採点）', () => {
     test('without the handler there is no［形］tab', () => {
         const { queryByTestId } = renderEvaluation({ seats, getCell });
         expect(queryByTestId('classroom-eval-tab-shape')).toBeNull();
+    });
+});
+
+describe('低い画面で、右の枠ごとスクロールするとき (#5492)', () => {
+    // jsdom は並びを計算しないので、枠の上端を 100、タブの行を中身の先頭から 150px として置く。
+    const renderScrolled = (scrollTop) => {
+        const view = renderEvaluation();
+        const tabs = view.getByTestId('classroom-eval-tab-rubric').parentElement;
+        const pane = tabs.parentElement;
+        pane.scrollTop = scrollTop;
+        pane.getBoundingClientRect = () => ({ top: 100 });
+        tabs.getBoundingClientRect = () => ({ top: 250 - pane.scrollTop });
+        return { ...view, pane };
+    };
+
+    test('should show the opened tab from its top when the pane is scrolled past the tabs', () => {
+        const { getByTestId, pane } = renderScrolled(600);
+        fireEvent.click(getByTestId('classroom-eval-tab-student'));
+        expect(pane.scrollTop).toBe(150);
+    });
+
+    test('should not move the pane when the tabs are still in view', () => {
+        const { getByTestId, pane } = renderScrolled(40);
+        fireEvent.click(getByTestId('classroom-eval-tab-student'));
+        expect(pane.scrollTop).toBe(40);
     });
 });
 

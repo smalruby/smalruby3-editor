@@ -280,7 +280,11 @@ const TeacherClassDetail = ({
         [onSelectMember],
     );
 
+    // The focus is on ⋮ when its item runs (board-menu.jsx).［キャンセル］goes away with the
+    // question, so it gives the focus back there (#5482).
+    const deleteOpenerRef = useRef(null);
     const handleDeleteClick = useCallback(() => {
+        deleteOpenerRef.current = document.activeElement;
         setShowDeleteConfirm(true);
     }, []);
 
@@ -302,6 +306,7 @@ const TeacherClassDetail = ({
 
     const handleDeleteCancel = useCallback(() => {
         setShowDeleteConfirm(false);
+        if (deleteOpenerRef.current) deleteOpenerRef.current.focus();
     }, []);
 
     const handleAssignmentNameChange = useCallback(

@@ -1,0 +1,85 @@
+#!/usr/bin/env node
+// SPDX-License-Identifier: MIT
+'use strict';
+// 手元の dev server を、コンテナ全体で 1 つだけ・最長 15 分で動かす（#5567）。使い方は src/dev-server.js の USAGE。
+const fs = require('fs');
+const path = require('path');
+const { execFileSync, spawn } = require('child_process');
+const { setTimeout: sleep } = require('timers/promises');
+const { USAGE, parseDevServerArgs, planDevServerStart, describeHolder } = require('../src/dev-server');
+const { queryGuard, requestStop, runGuard } = require('../src/dev-server-io');
+
+/** 最初のビルドが終わって画面を返すまで待つ時間（ms） */
+const READY_TIMEOUT_MS = 6 * 60000;
+
+const worktree = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
+const logFile = path.join(worktree, 'tmp', 'dev-server.log');
+const out = (json) => process.stdout.write(`${JSON.stringify(json)}\n`);
+const refuse = (text) => { out({ ok: false, text }); process.exitCode = 3; };
+
+async function guard(port, minutes) {
+    const logFd = fs.openSync(logFile, 'w');
+    const g = await runGuard({
+        worktree, port, ms: minutes * 60000, cwd: path.join(worktree, 'packages', 'scratch-gui'),
+        command: ['npm', ['start']], env: { ...process.env, PORT: String(port) }, logFd,
+    });
+    for (const sig of ['SIGTERM', 'SIGINT', 'SIGHUP']) process.on(sig, () => g.stop());
+    fs.appendFileSync(logFile, `\n[dev-server] 終わり: ${await g.done}\n`);
+}
+
+async function waitReady(port) {
+    for (const end = Date.now() + READY_TIMEOUT_MS; Date.now() < end; await sleep(2000)) {
+        const holder = await queryGuard();
+        if (!holder || holder.worktree !== worktree) return false; // dev server が落ちた・ほかに先を越された
+        try {
+            const res = await fetch(`http://localhost:${port}/`, { signal: AbortSignal.timeout(60000) });
+            if (res.ok) return true;
+        } catch { /* まだビルドしている */ }
+    }
+    return false;
+}
+
+async function start({ port, minutes }) {
+    const { listProcesses, readResources } = require('../src/daemon');
+    const plan = planDevServerStart({
+        holder: await queryGuard(), procs: listProcesses(), worktree, now: Date.now(),
+        memAvailableMb: readResources().memAvailableMb,
+    });
+    if (plan.action === 'refuse') return refuse(plan.text);
+    if (plan.action === 'start') {
+        for (const pid of plan.stopPids) { try { process.kill(pid, 'SIGTERM'); } catch { /* もう終わっている */ } }
+        if (plan.stopPids.length) await sleep(2000);
+        fs.mkdirSync(path.dirname(logFile), { recursive: true });
+        spawn(process.execPath, [__filename, '--guard', String(port), String(minutes)], {
+            cwd: worktree, detached: true, stdio: 'ignore',
+        }).unref();
+        await sleep(1500);
+    }
+    const holder = await queryGuard();
+    if (holder && holder.worktree !== worktree) return refuse(describeHolder(holder, Date.now()));
+    const usePort = holder ? holder.port : port;
+    if (!holder || !(await waitReady(usePort))) {
+        await requestStop({ worktree }).catch(() => {});
+        throw new Error(`dev server が画面を返さなかった。記録: ${logFile}`);
+    }
+    return out({ ok: true, url: `http://localhost:${usePort}/`, text: describeHolder(holder, Date.now()), log: logFile });
+}
+
+async function main() {
+    const [first, ...rest] = process.argv.slice(2);
+    if (first === '--guard') return guard(Number(rest[0]), Number(rest[1]));
+    if (!first || first === '-h' || first === '--help') return process.stdout.write(USAGE);
+    const args = parseDevServerArgs([first, ...rest]);
+    if (args.command === 'start') return start(args);
+    const holder = await queryGuard();
+    if (!holder) return out({ ok: true, text: 'dev server は動いていない' });
+    if (args.command === 'status') return out({ ok: true, ...holder, text: describeHolder(holder, Date.now()) });
+    if (holder.worktree !== worktree) return refuse(`${describeHolder(holder, Date.now())}。ほかの作業場のものなので止めない。`);
+    await requestStop({ worktree });
+    return out({ ok: true, text: 'dev server を止めた' });
+}
+
+main().catch((e) => {
+    process.stderr.write(`dev-server: ${e.message}\n`);
+    process.exit(1);
+});
