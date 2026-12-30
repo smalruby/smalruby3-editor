@@ -14,7 +14,7 @@
   （新しいブランチは `-b <branch> [<base>]`、既存ブランチは `--branch <branch>`、ある commit を見るだけなら `--detach <ref>`）。
   node_modules・prepare の生成物・`.env` を main から用意するので、`npm install` なしで関係するテストを流せる。
   **素の `git worktree add` を使わない**（node_modules が無く、テストを先に流して落ちるのを確かめられない）。
-  消すときは `bin/autopilot-worktree remove --name <名前> [--delete-branch]`。使い方の正は `docs/autopilot/README.md` の「セッションの worktree」。
+  消すときは `bin/autopilot-worktree remove --name <名前> [--delete-branch]`。使い方の正は `docs/autopilot/worktree.md` の「セッションの worktree」。
 - 作るときに「共有の node_modules が lock と違う」と warn が出たら、そのままテストの結果を信用しない。
   ほかで install が走っていないことを確かめてから main で `npm ci` を 1 回流す（`bin/autopilot-worktree check-deps .` で確かめなおせる）。
 - サブエージェントに `isolation: "worktree"` を付けない。`EnterWorktree` も使わない。どちらも `.claude/worktrees/` に worktree を作る。

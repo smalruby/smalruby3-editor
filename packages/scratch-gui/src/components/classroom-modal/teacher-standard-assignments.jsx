@@ -37,6 +37,7 @@ import {
 import { loadStandardSchool, saveStandardSchool } from '../../lib/classroom-standard-school-storage.js';
 import { tabLockMessages } from '../../lib/classroom-tab-lock.js';
 import { COURSES } from '../../lib/lessons/courses.js';
+import { joinMeta } from '../../lib/text-separator.js';
 import ClassroomButton from './classroom-button.jsx';
 import ClassroomConfirmDialog from './classroom-confirm-dialog.jsx';
 import styles from './classroom-modal.css';
@@ -287,13 +288,14 @@ SeriesCheckbox.propTypes = {
 
 // 単元の題の下の行（「中学校・2026年度版・版 1.1.0」）。年度の無い古い目録では、年度を出さない。
 const seriesMeta = (intl, { schoolType, schoolYear, version }) =>
-    [
-        SCHOOL_MESSAGES[schoolType] ? intl.formatMessage(SCHOOL_MESSAGES[schoolType]) : schoolType,
-        schoolYear ? intl.formatMessage(standardMessages.schoolYear, { year: schoolYear }) : null,
-        intl.formatMessage(standardMessages.seriesVersion, { version }),
-    ]
-        .filter(Boolean)
-        .join(intl.formatMessage(standardMessages.metaSeparator));
+    joinMeta(
+        intl,
+        [
+            SCHOOL_MESSAGES[schoolType] ? intl.formatMessage(SCHOOL_MESSAGES[schoolType]) : schoolType,
+            schoolYear ? intl.formatMessage(standardMessages.schoolYear, { year: schoolYear }) : null,
+            intl.formatMessage(standardMessages.seriesVersion, { version }),
+        ].filter(Boolean),
+    );
 
 const TeacherStandardAssignments = ({ baseUrl, classrooms, fetchFn, isLoading, onCancel, onCreate }) => {
     const intl = useIntl();

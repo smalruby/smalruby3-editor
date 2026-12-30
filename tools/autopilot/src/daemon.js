@@ -163,7 +163,7 @@ const { isEpicBoardItem } = require('./epic-pr');
 const { epicTopicBranch } = require('./release-merge');
 // EPIC ごとの進み具合と現在地（#2388）。判断は epic-summary.js / current-status.js、I/O は current-status-job.js
 const { buildStatusMaterial, groupItemsByEpic } = require('./epic-summary');
-const { topicFastForwardPlan } = require('./epic-followup');
+const { topicFastForwardPlan, followUpEpicOf } = require('./epic-followup');
 const currentStatusJob = require('./current-status-job');
 const releaseAnswerJob = require('./release-answer-job');
 // モニターで答える（ui-policy §8 の U1・U2）。判断は phases.js、置き場・HTTP・GitHub のつなぎは monitor-answers.js
@@ -2994,10 +2994,12 @@ async function applyDecomposeSubIssueSetup(result, cfg, log, deps = {}) {
  * @param {object} cfg { owner, project, repo, projectId, fields, assignee }
  * @param {function} log
  * @param {object} [deps] テスト用の差し替え
+ * @returns {Promise<{failed:number[]}>} 入れられなかった番号
  */
 async function applyFollowUpEnroll(result, parent, cfg, log, deps = {}) {
     const followUps = normalizeFollowUps(result);
-    if (!followUps.length) return;
+    const failed = [];
+    if (!followUps.length) return { failed };
     const token = deps.token || await project.botToken();
     const readToken = deps.readToken || await project.readToken();
     const io = {
@@ -3031,7 +3033,7 @@ async function applyFollowUpEnroll(result, parent, cfg, log, deps = {}) {
             const meta = await io.getIssueMeta(cfg.repo, f.number, readToken);
             if (!meta || meta.state === 'CLOSED') { log(`#${result.issue}: follow-up #${f.number} は閉じているので入れない`); continue; }
             const plan = followUpEnrollPlan(f, {
-                parentIssue: result.issue, parentBase, defaultBase: DEFAULT_BASE_BRANCH, topicExists,
+                parentIssue: result.issue, originEpic: followUpEpicOf(meta), parentBase, defaultBase: DEFAULT_BASE_BRANCH, topicExists,
                 parentPrOpen: Boolean(parent.parentPrOpen), body: meta.body, labels: meta.labels,
                 assignees: meta.assignees, existing: byIssue.get(f.number) || {}, assignee: cfg.assignee || null,
             });
@@ -3050,13 +3052,20 @@ async function applyFollowUpEnroll(result, parent, cfg, log, deps = {}) {
             const itemId = await io.addIssue(cfg.owner, cfg.project, cfg.repo, f.number, token);
             const applied = plan.intents.length ? await io.applyIntents(ctx, itemId, plan.intents, token) : [];
             if (plan.addAssignees.length) await io.addAssignees(cfg.repo, f.number, plan.addAssignees, token);
+            for (const d of plan.display) {
+                // 人間に見せるだけの印。列や選択肢の名前を人間が変えていて書けなくても、取りこみは止めない
+                try { await io.applyIntents(ctx, itemId, [d], token); }
+                catch (e) { log(`#${result.issue}: follow-up #${f.number} — 列「${d.field}」を書けない: ${e.message}`); }
+            }
             log(`#${result.issue}: follow-up #${f.number} を autopilot に乗せた（${f.mode}`
                 + `${(applied || []).length ? `・${applied.join(', ')}` : ''}${plan.base ? `・base ${plan.base}` : ''}`
                 + `${plan.after ? `・after #${plan.after}` : ''}${plan.hitl ? '・🙋' : ''}）`);
         } catch (e) {
+            failed.push(f.number);
             log(`#${result.issue}: follow-up #${f.number} の取りこみに失敗: ${e.message}`);
         }
     }
+    return { failed };
 }
 
 /**

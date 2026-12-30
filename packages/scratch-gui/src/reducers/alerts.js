@@ -6,6 +6,9 @@ const SHOW_EXTENSION_ALERT = 'scratch-gui/alerts/SHOW_EXTENSION_ALERT';
 const CLOSE_ALERT = 'scratch-gui/alerts/CLOSE_ALERT';
 const CLOSE_ALERTS_WITH_ID = 'scratch-gui/alerts/CLOSE_ALERTS_WITH_ID';
 const CLOSE_ALERT_WITH_ID = 'scratch-gui/alerts/CLOSE_ALERT_WITH_ID';
+// === Smalruby: Start of close connection lost alerts ===
+const CLOSE_EXTENSION_ALERTS = 'scratch-gui/alerts/CLOSE_EXTENSION_ALERTS';
+// === Smalruby: End of close connection lost alerts ===
 
 /**
  * Initial state of alerts reducer
@@ -84,7 +87,10 @@ const reducer = function (state, action) {
         if (extensionId) {
             const extension = extensionData.find(ext => ext.extensionId === extensionId);
             if (extension) {
-                const newList = state.alertsList.slice();
+                // === Smalruby: Start of close connection lost alerts ===
+                // One alert at most for each extension (upstream adds one more each time).
+                const newList = state.alertsList.filter(curAlert => curAlert.extensionId !== extensionId);
+                // === Smalruby: End of close connection lost alerts ===
                 const newAlert = {
                     alertType: AlertTypes.EXTENSION,
                     closeButton: true,
@@ -122,6 +128,28 @@ const reducer = function (state, action) {
             ))
         });
     }
+    // === Smalruby: Start of close connection lost alerts ===
+    case CLOSE_EXTENSION_ALERTS: {
+        return Object.assign({}, state, {
+            alertsList: state.alertsList.filter(curAlert => (
+                curAlert.alertType !== AlertTypes.EXTENSION ||
+                !action.extensionIds.includes(curAlert.extensionId)
+            ))
+        });
+    }
+    case 'scratch-gui/modals/OPEN_MODAL': {
+        // Mark the alerts which are already shown, so that they do not cover the connection modal (containers/alert.jsx).
+        // An alert which comes later has no mark: the modal keeps saying "connected", so the alert has to be drawn.
+        if (action.modal !== 'connectionModal') return state;
+        return Object.assign({}, state, {
+            alertsList: state.alertsList.map(curAlert => (
+                curAlert.alertType === AlertTypes.EXTENSION ?
+                    Object.assign({}, curAlert, {behindConnectionModal: true}) :
+                    curAlert
+            ))
+        });
+    }
+    // === Smalruby: End of close connection lost alerts ===
     default:
         return state;
     }
@@ -162,6 +190,20 @@ const closeAlertWithId = function (alertId) {
         alertId
     };
 };
+
+// === Smalruby: Start of close connection lost alerts ===
+/**
+ * Action creator to close the "connection lost" alerts of the given extensions.
+ * @param {Array<string>} extensionIds - ids of the extensions which are connected now
+ * @returns {object} - an object to be passed to the reducer.
+ */
+const closeExtensionAlerts = function (extensionIds) {
+    return {
+        type: CLOSE_EXTENSION_ALERTS,
+        extensionIds
+    };
+};
+// === Smalruby: End of close connection lost alerts ===
 
 /**
  * Action creator to show an alert with the given alertId.
@@ -213,6 +255,7 @@ export {
     closeAlert,
     closeAlertWithId,
     closeAlertsWithId,
+    closeExtensionAlerts, // === Smalruby: close connection lost alerts ===
     filterInlineAlerts,
     filterPopupAlerts,
     showAlertWithTimeout,

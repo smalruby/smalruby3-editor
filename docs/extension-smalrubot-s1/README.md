@@ -255,7 +255,7 @@ studuino.sensor_value(:ir_a4)
 
 通常モード（つないで動かす）は、**いつも決まったポート（教科書のロボットカーの配線）** で動く。通常モードのファームウェアの
 ポートは決まっているので、入出力の設定（`extensionStorage.smalrubotS1` の `ports`）を変えると実機では動かなくなるため。
-入出力の設定は Studuino モードのときだけ使い（[`docs/studuino-mode/README.md`](../studuino-mode/README.md) の「保存の形」）、
+入出力の設定は Studuino モードのときだけ使い（[`docs/studuino-mode/ports.md`](../studuino-mode/ports.md) の「保存の形」）、
 通常モードのあいだも作品に残す。実装は VM の `getActiveStuduinoSettings`（通常モードでは `ports` を `DEFAULT_PORTS` にする）と `normal-layout.js`。
 
 | ブロックの役割 | ポート |
@@ -269,7 +269,7 @@ studuino.sensor_value(:ir_a4)
 - センサーのメニューの文言のポート（「光センサー (A6)」の A6）も決まったポートのまま。
 - 実機は、つないだときに決まったポートを初期化する。練習用の基板とパネルも決まったポートで描く。
 - 通常モードのパレットの部品のブロック（`studuino.`）も、決まったポートの部品だけを出す。つないでいないときは、この練習用の基板に写す
-  （[`docs/studuino-mode/README.md`](../studuino-mode/README.md) の「部品のブロックをつないで動かすとき」）。
+  （[`docs/studuino-mode/blocks.md`](../studuino-mode/blocks.md) の「部品のブロックをつないで動かすとき」）。
 
 ### 初期値
 
@@ -419,7 +419,7 @@ GUI は、イベントを聞いて表示し、センサーの値はこのメソ�
    - **「アーテックロボ（Studuino）が無い人はこちら」**（点線の枠のボタン・`smalrubot-s1-initial-practice`）: 接続の画面を閉じて、
      コードエリアの右上に出る **練習用の基板** で進める（実機が無い生徒が迷わないように）
    - **「ファームウェアを書きこむ（先生用）」**（下の段の小さなリンク・`smalrubot-s1-initial-flash-firmware`）: 先生が新しい
-     Studuino を準備するときと、Studuino モードで書きこんだあと（[`docs/studuino-mode/`](../studuino-mode/) の「ファームウェアに戻す」）に
+     Studuino を準備するときと、Studuino モードで書きこんだあと（[`docs/studuino-mode/write.md`](../studuino-mode/write.md) の「ファームウェアに戻す」）に
      行う操作なので、生徒用のボタンと同列にしない。説明は「新しい Studuino と、Studuino モードで書きこんだあとに行います。」
 
    ![Studuino 初期ステップ](screenshots/0101-initial-step-1280x800.png)

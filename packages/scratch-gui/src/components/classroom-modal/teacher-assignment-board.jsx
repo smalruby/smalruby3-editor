@@ -47,6 +47,7 @@ import {
 import { isPostedToGoogle, usesGoogleClassroom } from '../../lib/classroom-today-post.js';
 import isImeComposing from '../../lib/ime-composing.js';
 import { useHideStore, useKeptState } from '../../lib/kept-state.js';
+import { joinMeta } from '../../lib/text-separator.js';
 import ClassroomToast from '../classroom-toast/classroom-toast.jsx';
 import { LoadingStatus, Skeleton } from '../loading/loading.jsx';
 import BoardMenu, { BoardMenuItem } from './board-menu.jsx';
@@ -2643,17 +2644,23 @@ const TeacherAssignmentBoard = ({
                     >
                         <span className={styles.streamBandName}>{group.name}</span>
                         <span className={styles.streamBandLine}>
-                            {yearSectionLine(intl, group)}
-                            {typeof group.studentCount === 'number'
-                                ? `・${intl.formatMessage(
-                                      {
-                                          defaultMessage: '{count, plural, one {# student} other {# students}}',
-                                          description: 'Student count (seat numbers) on a class card',
-                                          id: 'gui.classroom.classList.studentCount',
-                                      },
-                                      { count: group.studentCount },
-                                  )}`
-                                : null}
+                            {joinMeta(
+                                intl,
+                                [
+                                    yearSectionLine(intl, group),
+                                    typeof group.studentCount === 'number'
+                                        ? intl.formatMessage(
+                                              {
+                                                  defaultMessage:
+                                                      '{count, plural, one {# student} other {# students}}',
+                                                  description: 'Student count (seat numbers) on a class card',
+                                                  id: 'gui.classroom.classList.studentCount',
+                                              },
+                                              { count: group.studentCount },
+                                          )
+                                        : null,
+                                ].filter(Boolean),
+                            )}
                         </span>
                     </div>
                     <TodayAssignmentCard

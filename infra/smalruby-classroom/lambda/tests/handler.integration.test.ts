@@ -954,7 +954,7 @@ describeIfToken('教師フロー — クラス CRUD', () => {
         const { status, data } = await request(
             'POST',
             `/classrooms/${classroomId}/submissions`,
-            { projectName: 'テストプロジェクト', screenshotCount: 1 },
+            { projectName: 'テストプロジェクト', projectNameWritten: true, screenshotCount: 1 },
             { Authorization: `Bearer ${sessionToken}` },
         );
         expect(status).toBe(201);
@@ -975,12 +975,14 @@ describeIfToken('教師フロー — クラス CRUD', () => {
         const submissions = data.submissions as Array<{
             memberId: string;
             projectName: string;
+            projectNameWritten: boolean | null;
             status: string;
         }>;
         expect(submissions.length).toBeGreaterThanOrEqual(1);
         const sub = submissions.find(s => s.memberId === 'seat-01');
         expect(sub).toBeDefined();
         expect(sub!.projectName).toBe('テストプロジェクト');
+        expect(sub!.projectNameWritten).toBe(true);
         expect(sub!.status).toBe('submitted');
     });
 

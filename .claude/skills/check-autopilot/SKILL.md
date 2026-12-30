@@ -61,7 +61,7 @@ for (const h of d.history.slice(0,10)) console.log(new Date(h.endedAt).toISOStri
   暴走が明らかなときのみ `POST /stop?issue=<N>` を提案）。
 
 **tick がなかなか終わらない（開始・答えの反映が遅い）**
-- `docs/autopilot/README.md` の「tick が遅いとき」のコマンドで、tick の長さを API 待ちとそれ以外に分けて測る。
+- `docs/autopilot/github-api.md` の「tick が遅いとき」のコマンドで、tick の長さを API 待ちとそれ以外に分けて測る。
 - それ以外が長ければ `time git status` と `git config core.checkStat`（`minimal` か）、一覧のページが多ければ終わった項目のたまり、
   どちらでもなければ `/proc/loadavg` を見る。対処は同じ節の表。
 

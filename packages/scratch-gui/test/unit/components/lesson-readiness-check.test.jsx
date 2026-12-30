@@ -323,6 +323,74 @@ describe('LessonReadinessCheck keeps the next button in sight', () => {
     });
 });
 
+// 0.55 倍より小さいと字が読めない（#5542。ヒントの吹き出しの #5304 と同じ）
+describe('LessonReadinessCheck keeps the question blocks readable', () => {
+    const AVAILABLE = 540;
+    let rect;
+
+    // 幅 width のブロックの絵を描く、にせの ScratchBlocks。inject のたびに workspace を足す
+    const makeScratchBlocks = (widths) => {
+        const workspaces = [];
+        return {
+            workspaces,
+            getMainWorkspace: () => null,
+            inject: () => {
+                const right = widths[workspaces.length];
+                const workspace = {
+                    scale: 0.8,
+                    getTopBlocks: () => [],
+                    getBlocksBoundingBox: () => ({ left: 0, top: 0, right, bottom: 50 }),
+                    setScale: (scale) => {
+                        workspace.scale = scale;
+                    },
+                    translate: jest.fn(),
+                    dispose: jest.fn(),
+                };
+                workspaces.push(workspace);
+                return workspace;
+            },
+            Events: { disable: jest.fn(), enable: jest.fn() },
+            utils: { xml: { textToDom: jest.fn() } },
+            Xml: { domToWorkspace: jest.fn() },
+            svgResize: jest.fn(),
+            Theme: function Theme() {},
+        };
+    };
+
+    beforeEach(() => {
+        // CSS と同じ決まり: 絵は使える幅まで（max-width: 100%）。min-width は max-width より強い
+        rect = jest.spyOn(window.HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function () {
+            const width = Math.max(
+                Math.min(parseFloat(this.style.width) || 0, AVAILABLE),
+                parseFloat(this.style.minWidth) || 0,
+            );
+            return { left: 0, top: 0, right: width, bottom: 0, width, height: 0 };
+        });
+    });
+
+    afterEach(() => rect.mockRestore());
+
+    test('blocks that are too wide are drawn at 0.55 times in a frame that scrolls sideways', () => {
+        const scratchBlocks = makeScratchBlocks([1165]);
+        const { getByTestId } = renderCheck({ blocksXmls: ['<xml></xml>'], scratchBlocks });
+        expect(scratchBlocks.workspaces[0].scale).toBeCloseTo(0.55, 2);
+        expect(scratchBlocks.workspaces[0].scale).toBeGreaterThanOrEqual(0.55);
+        // 1165×0.55 + 16 = 656.75px。右の端まで枠の中にある
+        expect(getByTestId('lesson-hint-blocks').style.minWidth).toBe('657px');
+        expect(getByTestId('lesson-hint-blocks-frame')).toContainElement(getByTestId('lesson-hint-blocks'));
+    });
+
+    test('blocks that fit are drawn as large as before', () => {
+        const scratchBlocks = makeScratchBlocks([500, 700]);
+        const { getAllByTestId } = renderCheck({ blocksXmls: ['<xml>1</xml>', '<xml>2</xml>'], scratchBlocks });
+        expect(scratchBlocks.workspaces[0].scale).toBe(0.8);
+        // (540 - 16) / 700
+        expect(scratchBlocks.workspaces[1].scale).toBeCloseTo(0.749, 2);
+        // 2 つのスクリプトは、別々の枠で動かす
+        expect(getAllByTestId('lesson-hint-blocks-frame')).toHaveLength(2);
+    });
+});
+
 describe('LessonReadinessOffer', () => {
     test('asks and calls yes / skip', () => {
         const onYes = jest.fn();

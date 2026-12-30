@@ -23,7 +23,7 @@ autopilot のモニター（`http://localhost:8787/`）を、1 つの欄につ�
 
 - 出るもの（文言・押すと何が起きるか・出る条件・data-testid）・画像・決まりと、その理由。
 - 色・密度・動きの決まりは [`../design-system.md`](../design-system.md) が正。ここからはリンクする。
-- API の口の一覧は [`../README.md`](../README.md) の「使い方」が正。
+- API の口の一覧は [`../daemon.md`](../daemon.md) の「監視（Web モニタ）」が正。
 
 画面を変えたら、その画面のファイルを同じ PR で直す。画像の一覧は [`../screenshots/README.md`](../screenshots/README.md)。
 `bin/screen-catalog` は、いまはクラス管理の画面だけを見る。

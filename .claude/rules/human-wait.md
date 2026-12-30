@@ -19,7 +19,7 @@ daemon は手をつけない。セッションも同じで、**人間に言わ�
 | ずっと先のもの | Icebox | なし | 人間が Status を戻す |
 
 担当（assignee）は、その Issue を進める daemon の担当（`AUTOPILOT_ASSIGNEE`。App の持ち主の daemon は `takaokouji`）にする。
-担当が違うと daemon は見ない（開発者ごとの daemon は `docs/autopilot/README.md` の「enroll モデル」）。
+担当が違うと daemon は見ない（開発者ごとの daemon は `docs/autopilot/scheduling.md` の「enroll モデル」）。
 
 ## EPIC を「段階」で見せる（人間の決め・2026-12-30）
 
@@ -33,9 +33,11 @@ daemon は手をつけない。セッションも同じで、**人間に言わ�
 | `⏸ まだ設計できない` | ほかの EPIC・結果・時期を待つもの。フォローアップは、元の EPIC が本番に出るまでここ | Backlog・🙋 |
 | `🔗 ほかの設計に入れる` | 別の EPIC と一緒に設計するもの（フォローアップなど） | Backlog・🙋 |
 | `💤 あとで` | 順番を決めずに置くもの。ラベル `💤 later` も付ける（モニターの一覧の分けに使う） | Backlog・🙋 |
+| `⏰ 日や返事を待つ` | **EPIC でない Issue も入れる。** 日が決まっているもの・外の返事や新しい版を待つもの・定期のタスク。列「次に見る日」に日付、「EPIC なに待ち」に「だれ: 何をする」を書く | Backlog / Icebox |
 
 - 列「EPIC なに待ち」に 1 行で補う: 待つ相手・一緒に設計する EPIC（`＋#5580 も一緒`・`→ #5545 の設計に入れる`）の番号。
-- **ビューは 3 つ**: [① 設計の順番](https://github.com/orgs/smalruby/projects/4/views/5)・[② 進み具合](https://github.com/orgs/smalruby/projects/4/views/7)・[③ 人間の番](https://github.com/orgs/smalruby/projects/4/views/6)。
+- **ビューは 4 つ**: [① 設計の順番](https://github.com/orgs/smalruby/projects/4/views/5)・[② 進み具合](https://github.com/orgs/smalruby/projects/4/views/7)・[③ 人間の番](https://github.com/orgs/smalruby/projects/4/views/6)・
+  [④ 日や返事を待つもの](https://github.com/orgs/smalruby/projects/4/views/8)（「次に見る日」の順）。
 - **設計の順番は、①の `✏️ 設計の順番を決める` の並びが正**。上から順に相談する。
   - 人間が並べかえる。AI は、次に相談する EPIC を決める前に**毎回読み直す**。会話・控え・メモリの順番と違えば、ビューに合わせる。順番を決めるためだけの artifact は作らない。
   - AI は、人間に頼まれないかぎり並べかえない。人間が変えた段階も戻さない。食い違いは、直さずに人間に伝える。
@@ -46,6 +48,10 @@ daemon は手をつけない。セッションも同じで、**人間に言わ�
   `✏️`（Backlog）に置き、受け入れ基準を合意してからリリース確認に進む。フォローアップの EPIC が In Progress に作られていたら、Backlog に移す。
 - **EPIC を作った・止めた・再開した・合意したセッション**は、その場で、段階・列・Status を一緒に直す。
 - 段階と列は、人間に見せるためのもの。autopilot は読まない。前に使っていたラベル（`▶️ いまやる`・`⏭️ つぎにやる`・`AIが作業中`・`待ち: …`）は使わない。
+- **EPIC でも EPIC の子でもない Issue も、どれかのビューに出す**（人間の決め・2026-12-30。Icebox に置いたまま、設計も着手もされないものがあった）。
+  設計が要るなら `✏️`、ほかの設計で決めるなら `🔗`、日や返事を待つなら `⏰`、そのまま直せるなら Sprint Backlog（②に出る）。
+  始めていない EPIC の子は Icebox に置く（Sprint Backlog に置くと、②に動いていないものが混ざる）。
+- `⏰` のものは、その日にしたら「次に見る日」を次の日に替える。外の新しい版を待つものには、本文に `autopilot-recheck:` も書く。
 - ③に出るのは、🙋 の付いた Issue だけ。Issue を持たない PR のレビュー待ちは出ないので、AI が報告で伝える。
 - **分解済みの EPIC（`🧭 tracking`）を Backlog に置くと、autopilot のリリース確認などは止まる。AI Status は消さない。
   再開するときは In Progress に戻す**（Sprint Backlog に置いても、autopilot は何も始めない）。止めた EPIC の子が、
