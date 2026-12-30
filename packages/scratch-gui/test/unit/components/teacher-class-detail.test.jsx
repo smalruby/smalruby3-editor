@@ -626,6 +626,19 @@ describe('TeacherClassDetail — 1 画面に収める (#1303)', () => {
         expect(onDeleteClassroom).toHaveBeenCalledWith('c1');
     });
 
+    test('アーカイブの確認で［キャンセル］を押すと、フォーカスが ⋮ へ戻る (#5482)', () => {
+        Element.prototype.scrollIntoView = jest.fn();
+        const onDeleteClassroom = jest.fn();
+        renderDetail({ onDeleteClassroom });
+        fireEvent.click(byTestId('classroom-detail-more-menu'));
+        fireEvent.click(byTestId('classroom-delete-classroom'));
+        byTestId('classroom-delete-cancel').focus();
+        fireEvent.click(byTestId('classroom-delete-cancel'));
+        expect(byTestId('classroom-delete-confirm')).not.toBeInTheDocument();
+        expect(onDeleteClassroom).not.toHaveBeenCalled();
+        expect(document.activeElement).toBe(byTestId('classroom-detail-more-menu'));
+    });
+
     test('アーカイブの確認は、伸びるアニメーションをしない外の枠を見せる (#3465)', () => {
         // The confirm box opens from scaleY(0.5): scrolling to the box itself right
         // after it appears stops half its height short, so its buttons stay under

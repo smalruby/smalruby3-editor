@@ -578,8 +578,8 @@ const CreateClassDialog = ({ error, errorTitle, isLoading, onCancel, onCreate })
     useEffect(() => {
         if (nameRef.current) nameRef.current.focus();
     }, []);
-    // Escape is［キャンセル］(#3484); the focus goes back to［クラスを作成］.
-    useEscapeLayer(true, onCancel);
+    // Escape is［キャンセル］(#3484); both give the focus back to［クラスを作成］(#5482).
+    const handleCancel = useEscapeLayer(true, onCancel);
 
     const handleNameChange = useCallback((e) => setName(e.target.value), []);
     const handleYearChange = useCallback((e) => setYear(e.target.value), []);
@@ -631,7 +631,7 @@ const CreateClassDialog = ({ error, errorTitle, isLoading, onCancel, onCreate })
                 />
                 <ErrorDisplay error={error} errorTitle={errorTitle} />
                 <div className={styles.createClassButtons}>
-                    <ClassroomButton dataTestId="classroom-class-create-cancel" onClick={onCancel}>
+                    <ClassroomButton dataTestId="classroom-class-create-cancel" onClick={handleCancel}>
                         <FormattedMessage
                             defaultMessage="Cancel"
                             description="Cancel button of the class creation form"

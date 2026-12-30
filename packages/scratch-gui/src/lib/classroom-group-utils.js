@@ -108,6 +108,21 @@ const compareLessonOrder = (kind, a, b) => {
 };
 
 /**
+ * 先生の課題を `compareLessonOrder` で比べるための鍵（［授業］と採点簿の列で同じものを使う・#5329）。
+ * 名前は、今日の課題の決め方（`currentAssignmentFor`）と同じ値（#4140）。
+ * @param {object} classroom - 課題（`{classroomId, assignmentName, className, sortDate, createdAt, lessonDateUndecided}`）
+ * @param {object} [numberOf] - classroomId → 標準課題の第何時（`standardTimeNumbers`）
+ * @returns {{date: string, number: number, name: string, made: string, id: string}} 比べる鍵
+ */
+const lessonOrderKeys = (classroom, numberOf = {}) => ({
+    date: String(lessonDateKey(classroom) || ''),
+    number: Number.isInteger(numberOf[classroom.classroomId]) ? numberOf[classroom.classroomId] : Infinity,
+    name: classroom.assignmentName || classroom.className || '',
+    made: String(classroom.sortDate || classroom.createdAt || ''),
+    id: String(classroom.classroomId || ''),
+});
+
+/**
  * Build the assignment board sections for one class (Google Classroom
  * style): assignments without a topic come first with no heading (topics
  * are opt-in — interview Q5), then one section per class topic. Topics that
@@ -148,17 +163,8 @@ const buildAssignmentSections = (
     const today = localDateKey(now);
     // いちばん上に置く課題: 今日の課題（生徒の一覧の帯に出る課題・#4364）。
     const topId = todayId || currentId;
-    const keyOf = (c) => String(c.sortDate || c.createdAt || '');
     const dateOf = (c) => String(lessonDateKey(c) || '');
-    const number = (c) => (Number.isInteger(numberOf[c.classroomId]) ? numberOf[c.classroomId] : Infinity);
-    // 名前は、今日の課題の決め方（`currentAssignmentFor`）と同じ値（#4140）。
-    const keysOf = (c) => ({
-        date: dateOf(c),
-        number: number(c),
-        name: c.assignmentName || c.className || '',
-        made: keyOf(c),
-        id: String(c.classroomId || ''),
-    });
+    const keysOf = (c) => lessonOrderKeys(c, numberOf);
     // 0 = 今日（📌 か授業日が今日）、1 = 過ぎた課題、2 = 先の日付、3 = 未定。
     // 保存期限の切れた課題は授業日が今日でも今日にしない（生徒の一覧に出ないため・#3875）。行には残す。
     const groupOf = (c) => {
@@ -211,4 +217,4 @@ const buildAssignmentSections = (
     return sections;
 };
 
-export { buildSidebarSections, buildAssignmentSections, compareLessonOrder };
+export { buildSidebarSections, buildAssignmentSections, compareLessonOrder, lessonOrderKeys };

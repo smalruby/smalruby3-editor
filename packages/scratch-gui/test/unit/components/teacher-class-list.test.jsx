@@ -80,6 +80,17 @@ describe('TeacherClassList', () => {
         expect(document.querySelector('[data-testid="classroom-class-card-g1"]')).toHaveTextContent('Co-managed');
     });
 
+    test('Cancel in the "Create a class" dialog gives the focus back to its button (#5482)', () => {
+        renderList();
+        const byTestId = (id) => document.querySelector(`[data-testid="${id}"]`);
+        byTestId('classroom-class-create').focus();
+        fireEvent.click(byTestId('classroom-class-create'));
+        byTestId('classroom-class-create-cancel').focus();
+        fireEvent.click(byTestId('classroom-class-create-cancel'));
+        expect(byTestId('classroom-class-create-dialog')).toBeNull();
+        expect(document.activeElement).toBe(byTestId('classroom-class-create'));
+    });
+
     test('opens a small "Create a class" dialog over the class list with labelled fields', () => {
         renderList();
         const byTestId = (id) => document.querySelector(`[data-testid="${id}"]`);

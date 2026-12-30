@@ -25,10 +25,14 @@ const TeacherAvatarMenu = ({ email, onLogout }) => {
     const intl = useIntl();
     const [open, setOpen] = useState(false);
     const wrapperRef = useRef(null);
+    const buttonRef = useRef(null);
 
     const toggle = useCallback(() => setOpen((o) => !o), []);
+    // 項目はメニューと一緒に消えるので、先にフォーカスを名前のボタンへ移す（BoardMenu と同じ）。
+    // ログアウトの前の確認は、開いたときのフォーカスを覚えて、閉じるとここへ戻す（#5582）。
     const handleLogout = useCallback(() => {
         setOpen(false);
+        if (buttonRef.current) buttonRef.current.focus();
         onLogout();
     }, [onLogout]);
 
@@ -43,6 +47,7 @@ const TeacherAvatarMenu = ({ email, onLogout }) => {
                 aria-label={intl.formatMessage(messages.buttonLabel)}
                 className={styles.avatarButton}
                 data-testid="classroom-avatar-button"
+                ref={buttonRef}
                 title={email || ''}
                 type="button"
                 onClick={toggle}
