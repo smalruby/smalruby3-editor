@@ -74,9 +74,10 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/components/gui/gui.jsx` | bug report modal | プログラム不具合報告モーダルの import、`legalLinks` の「不具合を報告」リンク、`<BugReportModal />` 配置、`handleBugReportClick` ハンドラ、`onOpenBugReportModal` prop/propType、props 伝播防止リスト |
 | `src/containers/gui.jsx` | bug report modal | `openBugReportModal` の import、`onOpenBugReportModal` を Redux `openBugReportModal()` にマップ |
 | `src/components/modal/modal.css` | default modal background | `.modal-content` (非フルスクリーン) に既定背景 `$ui-white` を付与し、本文背景の設定漏れでも青いオーバーレイが透けないようにする (案X)。`background-clip: padding-box` で枠（白 25%）の下は塗らず、枠は上流と同じ淡い青に見せる |
-| `src/components/gui/gui.jsx` | meshV2 classroom binding | クラス状態に応じて Mesh v2 ドメインを参加コードに固定する常時マウントの binding |
+| `src/components/gui/gui.jsx` | meshV2 classroom binding | クラス状態に応じて Mesh v2 ドメインを参加コードに固定する常時マウントの binding と、課題に入っているか・全画面かをメッシュに知らせる `MeshBoostContext`（`containers/mesh-boost-context.jsx`） |
 | `src/components/gui/gui.jsx` | mesh status popup | メッシュの「状態と履歴」ウィンドウ（`containers/mesh-status-popup.jsx`）の import と、エディターとプレイヤーのツリー（`StageWrapper` 内）への常時マウント（`docs/mesh-v2/README.md`） |
 | `src/components/stage-header/stage-header.jsx` | mesh status button | 緑の旗・停止（`Controls`）とメッシュのボタン（`MeshStatusButton`）を 1 つのまとまり（`controlsGroup`）に入れる。通常表示と全画面の 2 か所 + import |
+| `src/components/stage-header/stage-header.jsx` | mesh boost indicator | メッシュブーストのロケット（`MeshBoostIndicator`・`components/mesh-boost-indicator/`）を、**全画面のときだけ** `Controls` の次に置く（通常表示には置かない）+ import |
 | `src/components/stage-header/stage-header.jsx` | console button | コンソールのボタン（`SmalrubyConsoleButton`）をメッシュのボタンの後ろに置く。通常表示と全画面の 2 か所 + import。全画面をやめるボタンに `data-testid`（`stage-header-unfullscreen`。キーボードでコンソールを閉じたあとのフォーカスの行き先）を付ける 1 か所 |
 | `src/components/stage-header/stage-header.jsx` | koshien practice game button | 甲子園の練習ゲームのボタン（`KoshienPracticeGameButton`・`components/koshien-practice-game-button/`）を、通常表示の `>_` の右に置く（全画面には置かない）+ import |
 | `src/components/stage-header/stage-header.jsx` | studuino write button | Studuino モード（書きこんで動かす）のときだけ、旗・止めるの後ろに「Studuino に書きこむ」のボタン（`StuduinoWriteButton`）を置く。通常表示と全画面の 2 か所 + import |
@@ -360,6 +361,7 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/containers/blocks.jsx` | textbook layout | `selectHandyFeaturesShown`・`selectPaletteToggleShown` の import、`handyFeatures`・`paletteToggleShown` の分割代入・propType・`mapStateToProps`・`shouldComponentUpdate`（1 行のマーカー）・変わったら作業場を描きなおす `resize`。パレットをたたむ（`palette toggle`）は `paletteToggleShown`（PC は便利な機能のとき・スマホはいつも）、カメラ（`blocks screenshot`）は便利な機能のときだけ、それぞれのペアの中で出す |
 | `webpack.config.js` | class hours | ビルドの環境変数 `CLASS_HOURS`（授業の時間。`src/lib/class-hours.js`） |
 | `webpack.config.js` | Japanese tab lock | ビルドの環境変数 `JAPANESE_TAB_LOCK_MINUTES`（日本語のタブを押せなくする長さ。`src/lib/japanese-tab-lock.js`） |
+| `webpack.config.js` | mesh boost | ビルドの環境変数 `MESH_BOOST`（`off` でメッシュブーストモードを切る。scratch-vm の `src/extensions/scratch3_mesh_v2/boost.js`） |
 | `webpack.config.js` | next lesson days | ビルドの環境変数 `NEXT_LESSON_DAYS`（次の時間を提案するまでの日数。`src/lib/classroom-today-assignment.js`） |
 | `src/lib/alerts/index.jsx` | Google Drive alerts | Google ドライブの読み込み・保存・ログインの失敗の知らせ（`googleDrive*`・`googleAuth*`。注意・閉じるボタン・時間では消さない）。文と id は `src/lib/google-drive-alerts.js`・`src/lib/google-auth-error.js`（`docs/google-drive/README.md`） |
 | `src/lib/alerts/index.jsx` | mesh v1 migration alert | 読み込んだ作品のメッシュ v1 を v2 に置き換えたお知らせ `meshV1AutoMigrated`（青・閉じるボタン。`src/lib/project-loader-utils.js` の `meshV1MigrationAlert` が出す・次の作品の読み込みで閉じる） |

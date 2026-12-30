@@ -72,6 +72,7 @@ import {isBugReportConfigured} from '../../lib/bug-report-api.js';
 // === Smalruby: Start of meshV2 classroom binding ===
 import MeshV2ClassroomBinding from '../../lib/mesh-v2-classroom-binding.jsx';
 import ClassroomMeshConnectPrompt from '../../containers/classroom-mesh-connect-prompt.jsx';
+import MeshBoostContext from '../../containers/mesh-boost-context.jsx';
 // === Smalruby: End of meshV2 classroom binding ===
 
 // === Smalruby: Start of mesh status popup ===
@@ -682,6 +683,7 @@ const GUIComponent = props => {
                     {/* === Smalruby: Start of meshV2 classroom binding === */}
                     <MeshV2ClassroomBinding />
                     <ClassroomMeshConnectPrompt />
+                    <MeshBoostContext />
                     {/* === Smalruby: End of meshV2 classroom binding === */}
                     {/* === Smalruby: Start of mesh status popup === */}
                     <MeshStatusPopup />

@@ -134,8 +134,9 @@ AI 機能はクラス管理で先生が有効にしたクラスの生徒だけ�
   `URLSearchParams` を直接パースする実装を追加しない（新パラメータは url-params.js に足す）。
 - 現行パラメータ: `no_beforeunload` / `tab` / `ruby_version` / `rubyMode`（alias:
   DNCL=`dncl|dnclv2|ja|japanese`、furigana=`rubi|furigana`）/ `features` / `classcode`
-  （`clearClasscode()` で一回消費）/ `devlogin` / `welcome` / `force_polling` / `class_hours`
+  （`clearClasscode()` で一回消費）/ `devlogin` / `welcome` / `class_hours`
   （`lib/class-hours.js` が呼ぶたびに読む。その画面のあいだだけ）/ `assignments_date`（標準課題の並べ方の日付）。
+- メッシュの `mesh` / `force_polling` は scratch-vm の `scratch3_mesh_v2/utils.js` が読む（url-params.js には無い）。
 
 ### コンポーネント規約
 
