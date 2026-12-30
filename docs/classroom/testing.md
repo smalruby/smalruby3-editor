@@ -71,6 +71,8 @@ BASE=https://preview.smalruby.app/<slug>/ node verify-classroom-student-flow-e2e
 - 結果は `tmp/verify-classroom-student-flow-e2e/results.json`（手順ごとの PASS / FAIL と測った値）とスクショ。
 - docs のスクリーンショット（0301〜0346 と、クラスの課題を選ぶ 0367〜0372 の生徒の画面）は API をスタブするスクリプトで撮る: `DOCS_SHOTS=1 node verify-classroom-viewport.mjs`（番号選び・参加完了・課題パネル・おかえりなさい・課題の一覧）と `DOCS_SHOTS=1 node verify-classroom-menu-submit.mjs`（メニューバー・提出確認・提出できました・提出サムネイルの事前設定）。`BASE` にはプレビューの URL も使える。
 
+生徒の[ふりかえり](screens/student-reflection.md)は `verify-classroom-reflection.mjs` で確かめる（API はスタブ。`PART=flow`・`catchup`・`tabs`・`fits`・`phone` のように分けて流せる）。先生と生徒の本物の通しは、下の「振り返りと返却の通し」。
+
 別の Chromebook で始める流れ（席を待つ・先生が席を用意する）だけなら、`verify-classroom-seat-takeover.mjs` が受け入れ基準の番号つきで 2 分ほどで確かめます。
 
 #### 授業の開始の通し（stg・人間のログインは要らない）
@@ -91,6 +93,38 @@ BASE=https://preview.smalruby.app/<slug>/ node verify-classroom-lesson-start.mjs
 - 週の移りかわりは、課題の授業日を前の日にして作る。そのため、生徒の「参加した日」は今日のままで、続きの週の生徒の画面の札は「新しい課題」になる（本当の翌週は「前回のつづき」）。続きの週の人数を 0 から数えることは、ブラウザの時計を進める `verify-classroom-today.mjs` の `weekcount` が見る。
 - 1 つずつの細かい場面（2 つのタブ・共同の先生・ログアウト・つないでいないクラスなど）は `verify-classroom-today.mjs`。共通の準備と片づけは `classroom-lesson-kit.mjs`。
 - 作ったクラスと課題は、最後に片づける。
+
+#### 振り返りと返却の通し（stg・人間のログインは要らない）
+
+[授業を振り返るストーリー](stories/reflection.md)の受け入れ基準を、先生と生徒の 2 つのブラウザを同時に動かして確かめるのが `tools/playwright-verify/verify-classroom-reflection-e2e.mjs` です。基準の番号（R1〜）つきで PASS / FAIL を出します。生徒の操作はタップだけです。
+
+```bash
+cd tools/playwright-verify
+BASE=https://preview.smalruby.app/<slug>/ ONLY=lesson,stays,unit,overlap,devices,nextday node verify-classroom-reflection-e2e.mjs   # 3 分ほど（2 つずつ並べて流す）
+BASE=https://preview.smalruby.app/<slug>/ ONLY=halfyear node verify-classroom-reflection-e2e.mjs                              # 1 分ほど（速さを測るので単独で流す）
+```
+
+| 場面 | 見るもの |
+|---|---|
+| `lesson` | 参加 → 今日の回 → ここから出す（要求が届かない・届いたのに返事が来ない）→ 先生の画面に届く → 出し直す → 先生が今日の課題を替える |
+| `stays` | 回を移らずに出すあいだに、先生が今日の課題を替える（提出が届かない・届く）・アーカイブする。見ていた回のまま |
+| `unit` | 単元が 2 つ・トピックなし・未定・片づけた・レッスンだけの回の並びと札 → 先生がその場で返す → 「もう一度」の回と、出していない回を取り戻す → 一覧から返却済みの課題へ移る |
+| `overlap` | 先生が書いているあいだ・返したあとに直しているあいだ・送っている途中に、出し直しが重なる。まとめて返却 |
+| `devices` | 2 つのタブ・別の端末・共用のパソコン（読み込みの途中も見る）・別の端末で入り直す・先生が席を空ける |
+| `nextday` | きのうから開いたままのページで続きを始める |
+| `halfyear` | 20 回分を順に見る速さ（コンテナの回線と、下り 5Mbps・遅れ 100ms）と、1300×600 でタップだけの通し |
+
+- 「返却はまだ」と日をまたぐ動きは、生徒のブラウザの時計を 1 日進めて作る（提出した日はサーバーが付けるので、前の日の提出は作れない）。そのため `unit` では、いま出した作品にも「返却はまだ」が付く。
+- 保存期限が切れた課題は作れないので、サーバーの単体テスト（`handler-my-class-submissions.test.ts`）が見る。
+- 確認用の先生は stg にたくさんのクラスを持っていて、クラスの一覧を開くのに 15 秒以上かかることがある。`WAIT_MS` を短くしない。
+- 失敗すると、先生と生徒の画面を `tmp/verify-classroom-reflection-e2e/fail-*.png` に残す。
+
+速さの目安（2026-12-29・20 回・1 回の画像 185KB・コンテナの headless）:
+
+| 回線 | 開いてから最初の回 | 次の回へ（文字） | 次の回へ（画像） |
+|---|---|---|---|
+| コンテナの回線 | 0.6 秒 | 中央 0.06 秒・最大 0.8 秒 | 中央 0.1 秒・最大 0.9 秒 |
+| 下り 5Mbps・遅れ 100ms | 0.6 秒 | 中央 0.07 秒・最大 0.6 秒 | 中央 0.5 秒・最大 0.8 秒 |
 
 #### 提出・保存期限・期限切れを AI の回で確かめる（stg・devcontainer の中）
 

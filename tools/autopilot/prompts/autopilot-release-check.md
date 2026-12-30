@@ -666,9 +666,9 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
      フォローアップの EPIC を作るときは、題 `feat(<scope>): <元の題>（#N）のフォローアップ`・本文の印・担当（元の EPIC と同じ）と
      topic（develop から）も作る。**元の EPIC の sub-issue にはしない**（元の EPIC の完了を止めない）。
    - **Project のフィールド・🙋 は書かない**。結果の `followUps` に入れて daemon に任せる:
-     フォローアップの EPIC は `{"number":M,"mode":"epic"}`（Kind=EPIC・In Progress・EPIC Decomposed・🙋）、子は
-     `{"number":<num>,"mode":"autopilot"}`。**見た目を変える子**は `{"mode":"ask","questions":[...],"reason":"..."}`
-     （動くモックアップで人間と同意してから・`.claude/rules/ui-mockup-first.md`）。`createdSubIssues` には入れない（元の EPIC の子ではない）。
+     フォローアップの EPIC は `{"number":M,"mode":"epic"}`（Kind=EPIC・Backlog・EPIC Decomposed・🙋）、子は
+     `{"number":<num>,"mode":"deferred"}`（Icebox・🙋 なし。見た目を変える子も同じ）。いつ始めるかは人間が決め、始めるときに分け方をまとめて
+     合意するので、子を先に着手させない・1 件ずつ聞かない。`createdSubIssues` には入れない（元の EPIC の子ではない）。
    - 後回しだけなら、この EPIC は全部 OK として先へ進む（6. の「全部 OK」の扱い。後回しの子は元の EPIC のマージを止めない）。
      5. の結果のコメントに「後回し: #<子> を #<フォローアップの EPIC> に入れた」と書く。
 4. **topic → develop の PR のレビュー・コメント**（`plan.prFeedback`。人間の Request changes・レビューの本文・行コメント・

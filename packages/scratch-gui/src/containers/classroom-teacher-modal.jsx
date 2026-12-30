@@ -15,6 +15,8 @@ import {
     decideSessionResume,
     memberCommentDraftKey,
     memberDraftsForClassroom,
+    memberReturnDraftsForClassroom,
+    nextMemberDraft,
     unsavedMemberCommentDrafts,
 } from '../lib/classroom-teacher-work.js';
 import { useForgetIfMovedWhileHidden } from '../lib/kept-state.js';
@@ -266,27 +268,32 @@ const ClassroomTeacherModal = ({ visible = true }) => {
 
     // Comments typed on the members tab and not returned yet (#1990). They live here,
     // not in the screen, so opening a work (which hides this modal) keeps them.
-    // key (memberCommentDraftKey) → {text, base}; base is the returned comment when the
-    // typing started, used while another assignment is shown.
+    // key (memberCommentDraftKey) → {text, base, submissionId, resubmit} (nextMemberDraft); base is
+    // the returned comment when the typing started, used while another assignment is shown.
     const [memberDrafts, setMemberDrafts] = useState({});
     const selectedDetailId = teacher.selectedClassroom && teacher.selectedClassroom.classroomId;
-    const handleChangeMemberCommentDraft = useCallback(
-        (memberId, text) => {
+    const changeMemberDraft = useCallback(
+        (memberId, change) => {
             if (!selectedDetailId || !memberId) return;
             const key = memberCommentDraftKey(selectedDetailId, memberId);
             const member = (teacher.members || []).find((m) => m.memberId === memberId);
-            setMemberDrafts((prev) => ({
-                ...prev,
-                [key]: { text, base: prev[key] ? prev[key].base : (member && member.teacherComment) || '' },
-            }));
+            setMemberDrafts((prev) => ({ ...prev, [key]: nextMemberDraft(prev[key], member, change) }));
         },
         [selectedDetailId, teacher.members],
+    );
+    const handleChangeMemberCommentDraft = useCallback(
+        (memberId, text) => changeMemberDraft(memberId, { text }),
+        [changeMemberDraft],
+    );
+    const handleChangeMemberResubmit = useCallback(
+        (memberId, resubmit) => changeMemberDraft(memberId, { resubmit }),
+        [changeMemberDraft],
     );
     // Returned: the comment is saved, so its draft goes (#1990).
     const { handleReturnSubmission: returnSubmission } = teacher;
     const handleReturnSubmission = useCallback(
-        async (submissionId, comment) => {
-            const ok = await returnSubmission(submissionId, comment);
+        async (submissionId, comment, resubmit) => {
+            const ok = await returnSubmission(submissionId, comment, resubmit);
             const member = ok && (teacher.members || []).find((m) => m.submissionId === submissionId);
             if (member && selectedDetailId) {
                 const key = memberCommentDraftKey(selectedDetailId, member.memberId);
@@ -591,6 +598,9 @@ const ClassroomTeacherModal = ({ visible = true }) => {
         evaluation: teacher.evaluation,
         memberCommentDrafts: memberDraftsForClassroom(memberDrafts, selectedDetailId),
         onChangeMemberCommentDraft: handleChangeMemberCommentDraft,
+        memberReturnDrafts: memberReturnDraftsForClassroom(memberDrafts, selectedDetailId),
+        onChangeMemberResubmit: handleChangeMemberResubmit,
+        replacedSubmissionIds: teacher.replacedSubmissionIds,
         logoutConfirm: !!logoutConfirm,
         onConfirmLogout: handleConfirmLogout,
         onCancelLogout: handleCancelLogout,

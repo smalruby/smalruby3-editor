@@ -8,6 +8,7 @@
 // - バックパックに中身があるあいだは何もしない（利用者が作ったものを、設定の操作で消さない）。
 // 消すキーと決まりは docs/design-system/textbook-layout.md の「すべての設定と記録をリセット」。
 import { BACKPACK_STORAGE_KEY, readBackpackHasContents } from './backpack-local-storage.js';
+import { announceClassLeft } from './classroom-leave-signal.js';
 import { loadTeacherSession } from './classroom-teacher-session.js';
 import { OVERALL_GRADE_STORAGE_PREFIX } from './classroom-teacher-storage-keys.js';
 import { loadProgress } from './lessons/lesson-progress.js';
@@ -135,6 +136,8 @@ const resetAll = async ({ classroom, leaveClassroom, win = window, leaveTimeoutM
     }
     // Another tab may have put something in the backpack meanwhile.
     if (!clearDeviceRecords(win)) return false;
+    // The next student must not find this one's work in another tab.
+    if (classroom.sessionToken) announceClassLeft();
     // The screen that is closing can still write its old values.
     win.addEventListener('pagehide', () => clearDeviceRecords(win));
     // The dialog already asked; the browser must not ask again.
