@@ -326,6 +326,29 @@ describe('the name of the work', () => {
             expect(mockProps.workName).toBe('第5時');
         });
 
+        // 読み込みに失敗すると、前の作品を読み直して PROJECT_LOADED が出る（作品は差しかわっていない）
+        test('別のファイルを開くのに失敗して前の作品に戻ったら、書いた名前を残す', async () => {
+            writeInBar(WRITTEN);
+            const { loadProjectWithChecks } = jest.requireActual('../../../src/lib/project-loader-utils.js');
+            vm.toJSON = () => '{}';
+            vm.hasMeshV1Project = async () => false;
+            vm.loadProject = jest
+                .fn(async () => vm.runtime.emit('PROJECT_LOADED'))
+                .mockImplementationOnce(() => Promise.reject(new Error('broken')));
+            await act(async () => {
+                await expect(loadProjectWithChecks(vm, () => {}, 'broken')).rejects.toBeTruthy();
+            });
+            expect(vm.loadProject).toHaveBeenCalledTimes(2);
+            expect(gui().projectTitle).toBe(WRITTEN);
+            await openConfirm();
+            expect(mockProps.workName).toBe(WRITTEN);
+            // そのあとで別の作品を開いたら、いつもどおり消える
+            close();
+            newProject();
+            await openConfirm();
+            expect(mockProps.workName).toBe('第5時');
+        });
+
         const load = async (kind) => {
             await act1(() => {
                 open();

@@ -72,6 +72,7 @@ const PROJECT_FROM_OUTSIDE_ACTIONS = [
 const SET_PROJECT_CHANGED_ACTION = 'scratch-gui/project-changed/SET_PROJECT_CHANGED';
 
 // Another project took the place of the open one (reducers/save-target.js): the name written for the work goes.
+// `restored`: a load failed and the same work was read again, so its name stays.
 const PROJECT_LOADED_ACTION = 'scratch-gui/saveTarget/PROJECT_LOADED';
 
 const STORAGE_KEY = 'smalruby:classroom';
@@ -652,7 +653,7 @@ const reducer = (state, action) => {
             };
         }
         case PROJECT_LOADED_ACTION:
-            return state.studentWorkName ? { ...state, studentWorkName: null } : state;
+            return state.studentWorkName && !action.restored ? { ...state, studentWorkName: null } : state;
         case SET_REFLECTION_RETURN:
             return state.reflectionReturnId === action.classroomId
                 ? state
