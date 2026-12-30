@@ -2251,6 +2251,52 @@ describe('chat course: one thing to do on one hint page (#5661, #5662)', () => {
         expect(ja[steps('chat-l5-read-receipt')[11].title.id]).toMatch(/^シマネコを押して、/);
     });
 
+    // 目印の「ねむい」は 2 のキーの気分。「状態」には今の値だけが出るので、前のページで 2 のキーを後に押す（#5733）
+    test.each([
+        [
+            'ja',
+            '1 のキー、2 のキーの順',
+            ['「シマネコに届いた」', '「状態」の「シマラビのきぶん」'],
+            '「ねむい」',
+            /(ば|なら) OK。$/,
+        ],
+        [
+            'ja-Hira',
+            '1 の キー、2 の キーの じゅん',
+            ['「シマネコに とどいた」', '「じょうたい」の「シマラビのきぶん」'],
+            '「ねむい」',
+            /(ば|なら) OK。$/,
+        ],
+        [
+            'en',
+            'the 1 key, then the 2 key',
+            ['"Reached Shimacat"', '"shimaraby_mood" in "Status"'],
+            '"sleepy"',
+            /it works\.$/,
+        ],
+    ])('3-3 page 14 tells what is OK on your own and in a pair (%s)', (locale, order, places, value, ok) => {
+        const text = (page) => LOCALES[locale][steps('chat-l3-mesh-variable')[page - 1].title.id];
+        expect(text(13)).toContain(order);
+        const lines = text(14).split('\n').slice(1);
+        expect(lines).toHaveLength(2);
+        lines.forEach((line, i) => {
+            expect(line).toContain(places[i]);
+            expect(line).toContain(value);
+            expect(line).toMatch(ok);
+        });
+    });
+
+    // ▼ のあるブロックは 3 ページ先（12 ページ目）で置くので、「つぎのブロック」では分からない（#5733）
+    test.each([
+        ['ja', '「センサーの値」の ▼', 'つぎのブロック'],
+        ['ja-Hira', '「センサーのあたい」の ▼', 'つぎの ブロック'],
+        ['en', 'the ▼ of "sensor value"', 'next block'],
+    ])('3-3 page 9 names the block that is placed later (%s)', (locale, name, vague) => {
+        const text = LOCALES[locale][steps('chat-l3-mesh-variable')[8].title.id];
+        expect(text).toContain(name);
+        expect(text).not.toContain(vague);
+    });
+
     // 相手はもう 1 つの役で、名前を入れかえたプログラムを作る。相手の画面のスプライトは、自分の画面の同じ役目のスプライトと
     // 名前が逆になる（例: 自分の画面でスタンプを送るのはシマラビ、相手の画面ではシマネコ）
     test.each([
