@@ -65,8 +65,10 @@ class DnclRuntimeWarnings {
      * @param {string} run.japanese - The Japanese of the editor.
      * @param {Array<string>} [run.stopOn] - The ids of the checks that stop the program instead of
      *     letting it go on (a lesson with answers to write).
+     * @param {?string} [run.shown] - The text the editor shows, when it is not the Japanese that runs (a lesson: its
+     *     blanks are not filled, and the rules of the course are not on its top).
      */
-    startRun({ converter, code, sourceMap, japanese, stopOn = [] }) {
+    startRun({ converter, code, sourceMap, japanese, stopOn = [], shown = null }) {
         this._dropPending();
         this.clearMarkers();
         // The lines of another Ruby (the function definitions put in the written order) do not
@@ -81,6 +83,7 @@ class DnclRuntimeWarnings {
         const cache = new Map();
         this._run = {
             runLines: (map && map.jaLines) || japanese.split('\n'),
+            shown,
             indexBase: settingsOfSource(japanese).indexBase === 1 ? 1 : 0,
             lineOfBlock: (id) => {
                 if (!cache.has(id)) cache.set(id, lineOfBlock(id));
@@ -224,7 +227,14 @@ class DnclRuntimeWarnings {
      * @returns {?number} The 1-based line, or null when it is not found.
      */
     _lineInEditor(run, blockId, current = this._editorText(run)) {
-        return relocateLine(run.lineOfBlock(blockId), run.runLines, current.split('\n'));
+        const line = run.lineOfBlock(blockId);
+        const currentLines = current.split('\n');
+        if (line && current === run.shown) {
+            // A line with a blank has another code than it runs. Only the rules on the top move the lines.
+            const shownLine = line - (run.runLines.length - currentLines.length);
+            return shownLine > 0 ? shownLine : null;
+        }
+        return relocateLine(line, run.runLines, currentLines);
     }
 
     _setMarkers() {

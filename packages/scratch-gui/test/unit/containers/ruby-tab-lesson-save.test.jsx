@@ -386,3 +386,29 @@ test('nor does it when the lesson ends while its program is being made into bloc
     expect(startRun.mock.calls[0][0].stopOn).toBeUndefined();
     startRun.mockRestore();
 });
+
+// 空欄の問題では、エディタの本文（空欄のまま）と動かす本文（選んだものが入る）がちがう。行番号は、見せている本文のもの（#5808）
+test('the warnings of the lesson know the text the editor shows', async () => {
+    const startRun = jest.spyOn(DnclRuntimeWarnings.prototype, 'startRun').mockImplementation(() => {});
+    const tab = await setup();
+    await tab.publish(lessonOf('a = 2', { program: 'a = 【ア】' }));
+    await tab.settle(() => runLessonProgram());
+    expect(startRun.mock.calls[0][0]).toMatchObject({ japanese: 'a = 2', shown: 'a = 【ア】' });
+    startRun.mockRestore();
+});
+
+// 空欄を選んでも、エディタの本文は変わらない
+test('the wavy lines go away when a blank is chosen again or another problem opens, not when a line is followed', async () => {
+    const tab = await setup();
+    const program = 'a = 【ア】';
+    const chosen = lessonOf('a = 2', { program, values: { ア: '2' } });
+    await tab.publish(chosen);
+    const clear = jest.spyOn(DnclRuntimeWarnings.prototype, 'clearMarkers');
+    await tab.publish({ ...chosen, canRun: true, follow: { position: 1 } });
+    expect(clear).not.toHaveBeenCalled();
+    await tab.publish(lessonOf('a = 3', { program, values: { ア: '3' } }));
+    expect(clear).toHaveBeenCalledTimes(1);
+    await tab.publish(lessonOf('b = 1', { id: 'next' }));
+    expect(clear).toHaveBeenCalledTimes(2);
+    clear.mockRestore();
+});
