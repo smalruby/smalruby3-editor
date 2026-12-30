@@ -3,6 +3,8 @@ import { jaHira as activityDiagramMessages } from '../lib/lessons/activity-diagr
 import { jaHira as lessonsMessages } from '../lib/lessons/lessons.locale.js';
 
 export default {
+    'gui.textSeparator.list': '{left}・{right}',
+    'gui.textSeparator.meta': '{left}・{right}',
     'gui.computerFile.writeBlocked':
         'このコンピューターでは、ファイルにちょくせつほぞんできないため、ダウンロードでほぞんします。このブラウザでは、これからも「コンピューターにほぞんする」でダウンロードします。',
     'gui.computerFile.saveFailed': 'ファイルにほぞんできませんでした。さくひんはまだほぞんされていません。',
@@ -615,6 +617,7 @@ export default {
     'gui.koshienMockPanel.actionsLeft': 'のこりこうどう',
     'gui.koshienMockPanel.dynamite': 'ダイナマイト',
     'gui.koshienMockPanel.bomb': 'ばくだん',
+    'gui.koshienMockPanel.pawnLeft': '{actions} ・ {dynamite} ・ {bombs}',
     'gui.koshienMockPanel.inWater': 'すいちゅう！',
     'gui.koshienMockPanel.journal': 'ログ',
     'gui.koshienMockPanel.statusPlaying': 'プレイちゅう',

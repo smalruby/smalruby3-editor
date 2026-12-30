@@ -412,6 +412,7 @@ src/lib/*
 !src/lib/japanese-tab-lock.js
 !src/lib/japanese-tab-lock-guard.js
 !src/lib/release-button-focus.js
+!src/lib/text-separator.js
 !src/lib/use-full-screen-inert.js
 !src/lib/reset-display.js
 !src/lib/reset-all.js

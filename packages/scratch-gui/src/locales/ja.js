@@ -3,6 +3,8 @@ import { ja as activityDiagramMessages } from '../lib/lessons/activity-diagram/a
 import { ja as lessonsMessages } from '../lib/lessons/lessons.locale.js';
 
 export default {
+    'gui.textSeparator.list': '{left}・{right}',
+    'gui.textSeparator.meta': '{left}・{right}',
     'gui.computerFile.writeBlocked':
         'このコンピューターでは、ファイルに直接保存できないため、ダウンロードで保存します。このブラウザでは、これからも「コンピューターに保存する」でダウンロードします。',
     'gui.computerFile.saveFailed': 'ファイルに保存できませんでした。作品はまだ保存されていません。',
@@ -1402,7 +1404,6 @@ export default {
     'gui.classroom.standard.schoolJhs': '中学校',
     'gui.classroom.standard.schoolLabel': '学校の種類',
     'gui.classroom.standard.seriesVersion': '版 {version}',
-    'gui.classroom.standard.metaSeparator': '・',
     'gui.classroom.standard.starterLabel': 'スターター',
     'gui.classroom.standard.created': '{count, plural, =1 {✓ 作成済み} other {✓ 作成済み #}}',
     'gui.classroom.standard.detailCreated':
@@ -1578,7 +1579,6 @@ export default {
     'gui.classroom.lessonProgress.readinessReady': 'じゅんび ✓',
     'gui.classroom.lessonProgress.readinessMissing': 'じゅんび △ {names}',
     'gui.classroom.lessonProgress.noteMore': '{names} ほか {count}',
-    'gui.classroom.lessonProgress.noteSeparator': '・',
     'gui.classroom.lessonProgress.reviewing': 'おさらい中',
     'gui.classroom.lessonProgress.reviewingChallenge': 'おさらい中: {name}',
     'gui.classroom.assignmentEditor.errorLessonUnknownCourse':
@@ -1708,6 +1708,7 @@ export default {
     'gui.koshienMockPanel.actionsLeft': 'のこり行動',
     'gui.koshienMockPanel.dynamite': 'ダイナマイト',
     'gui.koshienMockPanel.bomb': 'ばくだん',
+    'gui.koshienMockPanel.pawnLeft': '{actions} ・ {dynamite} ・ {bombs}',
     'gui.koshienMockPanel.inWater': '水中！',
     'gui.koshienMockPanel.journal': 'ログ',
     'gui.koshienMockPanel.statusPlaying': 'プレイ中',

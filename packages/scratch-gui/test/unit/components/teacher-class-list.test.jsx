@@ -240,7 +240,7 @@ describe('TeacherClassList', () => {
         renderList({ groups: [group({ name: '技術', section: '2年1組' })] });
         const band = document.querySelector('[data-testid="classroom-class-band-g1"]');
         expect(band).toHaveTextContent('技術');
-        expect(band).toHaveTextContent('2026 school year・2年1組');
+        expect(band).toHaveTextContent('2026 school year · 2年1組');
         // The color comes from classColorFor (the class's place among the teacher's classes).
         expect(band).toHaveStyle({ backgroundColor: classColorFor('g1', [group()]), color: '#FFFFFF' });
         // The full label stays readable when the name is cut with「…」.
@@ -812,7 +812,7 @@ describe('TeacherClassList — 「確認が必要な課題」 band (#1959)', () 
             ],
             onOpenUngrouped,
         });
-        expect(byTestId('classroom-review-item-c1')).toHaveTextContent('2年1組・Cat');
+        expect(byTestId('classroom-review-item-c1')).toHaveTextContent('2年1組 · Cat');
         expect(byTestId('classroom-review-item-c1')).toHaveTextContent('Not returned 12');
         // An assignment whose submissions are all returned is left out.
         expect(byTestId('classroom-review-item-c2')).toBeNull();
