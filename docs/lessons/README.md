@@ -318,9 +318,25 @@ Ruby を書きはじめた子のための手がかり（全角の「、」「。
 - ほかのタブは、クリックでもキーでも移らず、お知らせ `lessonTabLocked` を出す。文（「いまは日本語タブだけ使えます。…」）は `tabs` から作るので、
   データを替えれば文も替わる。レッスンをおえると、お知らせも消える。
 - いまの 19 問は、どれも `tabs: ['japanese']`。命令一覧は書きかえだけ。
-- 日本語タブは、ふだんは日本語の表示のときだけだが、答えを書く問題のあいだは**どの表示の言語でも使える**（`gui.jsx` の `japaneseTabOffered`・
-  `ruby-tab.jsx` の `japaneseOffered`）。途中で英語に替えても、レッスンと書いた答えはそのまま続き、まわりの文だけが替わる。おえると、
-  日本語でない表示ではルビータブに移る。
+- 途中で表示の言語を替えても、レッスンと書いた答えはそのまま続き、まわりの文だけが替わる（下の「英語などの表示」）。
+
+#### 英語などの表示
+
+日本の学校で、英語などの表示を使う生徒も、同じコースを解き、おえたあとも日本語のプログラムを見られるようにする。
+
+- **コース**: 日本語でない表示では、日本語のコース（`LANGUAGES.DNCL`）を、レッスン表と、先生が課題のコースを選ぶ所に出さない（`library-filter.js` の
+  `coursesForLocale`）。ただし、次のコースは残す。
+  - レッスン表: 参加している課題のコース・URL（`?lesson=`）が指すコース・開いているチャレンジのコース・そのページで最後に開いた日本語のコース。
+  - コース選び: いま選んでいるコースと、保存してあるコース。
+- **日本語タブ**: 出すかどうかは `lib/lessons/japanese-tab-offered.js` の `isJapaneseTabOffered` だけで決める（タブを出す所・ルビータブへ戻す所・印のある
+  作品を開く所・スマホのサイドレールが、同じ関数を読む）。日本語でない表示では、次のどれかのときに出す。
+  - 日本語のコースが付いた課題に入っているあいだ。
+  - 日本語のコースを一度開いたページ。レッスンをおえても、ほかのコースを開いても消えない。Redux の `openedJapaneseCourseId` で覚え、端末には
+    残さないので、読み直すと忘れる。
+- **日本語タブが消えるとき**（コースを開かずにクラスから出た・日本語のコースの無い課題へ移った）: 日本語タブにいればルビータブへ移り、プログラムはルビーで残る。
+  ルビーかブロックにできない行があるあいだは失わないように、そのページでは日本語タブを残す（`isJapaneseTabKept`）。コードタブにいれば、
+  日本語で書けるものだけに絞ったブロックを、全部に戻す。表示を日本語からほかの言語に替えて消えるときも、読めない行があれば残す。
+- ふりがなは、これまでどおり日本語の表示だけ。
 
 #### 画面
 
@@ -3942,7 +3958,8 @@ GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム�
 | `packages/scratch-gui/src/lib/lessons/announcements.js` | お知らせのデータ（`ANNOUNCEMENTS`・`defineAnnouncement`・`validateAnnouncement`） |
 | `packages/scratch-gui/test/unit/lib/lessons/library-current.test.js` | いまやっているチャレンジ（`currentChallengeFocus`・`currentCardScrollTop`）とお知らせのデータの unit テスト |
 | `packages/scratch-gui/src/components/lesson-materials/` | 関連する教材の 1 行のカルーセル（レッスン表と「できた！」に置く。種類のアイコン `materialIcon`） |
-| `packages/scratch-gui/src/lib/lessons/library-filter.js` | レッスン表の検索（`filterCourseStatuses`）・出す言語（`libraryLanguages`）・ジャンルのリンク（`categoryNavItems` / `showCategoryNav` / `currentCategory`）・コースの並び（`sortCoursesByCategory`） |
+| `packages/scratch-gui/src/lib/lessons/japanese-tab-offered.js` | 日本語タブを出すか（`isJapaneseTabOffered`。上の「英語などの表示」） |
+| `packages/scratch-gui/src/lib/lessons/library-filter.js` | レッスン表の検索（`filterCourseStatuses`）・表示の言語で出すコース（`coursesForLocale`）・出す言語（`libraryLanguages`）・ジャンルのリンク（`categoryNavItems` / `showCategoryNav` / `currentCategory`）・コースの並び（`sortCoursesByCategory`） |
 | `packages/scratch-gui/test/unit/lib/lessons/library-filter.test.js` | 上の unit テスト |
 | `packages/scratch-gui/src/lib/lessons/library-fold.js` | レッスン表を開いたときのたたみ方（`initialFoldState`・いま進めているコース `currentCourseId`・閉じた行の丸 `lessonDots`・いまのカードのスクロールの位置 `currentCardScrollTop`・見せたいレッスンへのスクロールの位置 `focusedLessonScrollTop`。純粋関数） |
 | `packages/scratch-gui/test/unit/lib/lessons/library-fold.test.js` | 上の unit テスト（全部できた・いま・つぎ・後ろ、検索中、課題だけの表、`focusLessonId`、コースのたたみ、見せたいレッスンへのスクロールの位置） |

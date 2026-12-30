@@ -4,7 +4,7 @@
 // チャレンジを開く流れ（containers/lesson-mode.jsx が進める）:
 //   startChallenge(id) → pendingChallengeId に入る → 新しい作品（変更があれば確認）
 //   → setup を適用 → openChallenge(id) でレッスンモードに入る
-import { findChallenge, isAnswerHidden } from '../lib/lessons/courses';
+import { LANGUAGES, findChallenge, isAnswerHidden } from '../lib/lessons/courses';
 import {
     emptyProgress,
     isChallengeCompleted,
@@ -41,6 +41,7 @@ const MARK_CHALLENGE_COMPLETED = 'scratch-gui/lesson-mode/MARK_CHALLENGE_COMPLET
 const RELOAD_PROGRESS = 'scratch-gui/lesson-mode/RELOAD_PROGRESS';
 const CLEAR_PROGRESS = 'scratch-gui/lesson-mode/CLEAR_PROGRESS';
 const REQUEST_PROGRESS_SEND = 'scratch-gui/lesson-mode/REQUEST_PROGRESS_SEND';
+const KEEP_JAPANESE_TAB = 'scratch-gui/lesson-mode/KEEP_JAPANESE_TAB';
 const DISMISS_COMPLETED = 'scratch-gui/lesson-mode/DISMISS_COMPLETED';
 const HIDE_COMPLETED = 'scratch-gui/lesson-mode/HIDE_COMPLETED';
 const SHOW_COMPLETED = 'scratch-gui/lesson-mode/SHOW_COMPLETED';
@@ -159,6 +160,11 @@ const initialState = {
     libraryAssignmentOnly: false,
     // 最後に課題から開いた課題のチャレンジ id（#2300）。「おさらい」の「課題にもどる」の行き先。レッスンを閉じても消さない
     lastAssignmentChallengeId: null,
+    // このページで最後に開いた、日本語のコース。レッスンをおえても・ほかのコースを開いても消さない。日本語でない表示でも、
+    // 日本語タブを出し続けるため（lib/lessons/japanese-tab-offered.js）。端末には残さない
+    openedJapaneseCourseId: null,
+    // 日本語でない表示で日本語タブが消えるときに、ルビーにできない書きかけがあったか。あれば、このページでは出し続ける
+    isJapaneseTabKept: false,
     // クラスの課題へ進み具合を送ってほしい回数（クラスの画面を開いたとき・#1600）。
     // containers/lesson-progress-sync.jsx が、増えたら送る（取りこぼしの追いつき）
     progressSendRequest: 0,
@@ -274,6 +280,8 @@ const reducer = function (state, action) {
                 lastAssignmentChallengeId: fromAssignment
                     ? found.challenge.id
                     : state.lastAssignmentChallengeId || null,
+                openedJapaneseCourseId:
+                    found.course.language === LANGUAGES.DNCL ? found.course.id : state.openedJapaneseCourseId || null,
                 ...hintState,
                 hintSession: (state.hintSession || 0) + 1,
                 hintSpotlight,
@@ -476,6 +484,8 @@ const reducer = function (state, action) {
                 completedHidden: false,
             };
         }
+        case KEEP_JAPANESE_TAB:
+            return state.isJapaneseTabKept ? state : { ...state, isJapaneseTabKept: true };
         case REQUEST_PROGRESS_SEND:
             return { ...state, progressSendRequest: (state.progressSendRequest || 0) + 1 };
         case RELOAD_PROGRESS: {
@@ -513,6 +523,9 @@ const startChallenge = (
     role,
     roleSource,
 });
+
+/** 日本語でない表示でも、このページでは日本語タブを出し続ける（ルビーにできない書きかけを失わないため）。 */
+const keepJapaneseTab = () => ({ type: KEEP_JAPANESE_TAB });
 
 /** 「保存しますか」で取りやめたときなど、開こうとしていたチャレンジを取り消す。 */
 const cancelStartChallenge = () => ({ type: CANCEL_START_CHALLENGE });
@@ -796,6 +809,7 @@ export {
     CLEAR_PROGRESS,
     clearProgress,
     requestProgressSend,
+    keepJapaneseTab,
     dismissCompleted,
     hideCompleted,
     showCompleted,

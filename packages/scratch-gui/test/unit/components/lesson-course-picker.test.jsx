@@ -157,3 +157,31 @@ test('答えを書く問題のコースは、情報・高校 1 年生の行に�
         expect(defaultLessonDraft(findCourse(id)).challengeIds).toEqual(all);
     });
 });
+
+// 先生の画面が英語のとき（A33）
+describe('英語の表示では、日本語専用のコースを選ぶ所に出さない', () => {
+    const TRACE = 'classroom-lesson-course-trace-table';
+    const lessonOf = (id) => defaultLessonDraft(findCourse(id));
+    const field = (draft, saved) => (
+        <IntlProvider locale="en">
+            <LessonSettingsField draft={draft} saved={saved} onChange={jest.fn()} />
+        </IntlProvider>
+    );
+
+    test('新しい課題では出さない。ほかのコースは出す', () => {
+        const { getByTestId, queryByTestId } = render(field(null, null));
+        fireEvent.click(getByTestId('classroom-lesson-toggle'));
+        expect(queryByTestId(TRACE)).toBeNull();
+        expect(getByTestId('classroom-lesson-course-chat-wo-tsukurou')).toBeInTheDocument();
+    });
+
+    test('もう付けたコースは残す。ほかのコースを選んでも、保存するまでは戻せる', () => {
+        const saved = lessonOf('trace-table');
+        const { getByTestId, queryByTestId, rerender } = render(field(saved, saved));
+        fireEvent.click(getByTestId('classroom-lesson-toggle'));
+        expect(getByTestId(TRACE)).toHaveAttribute('aria-pressed', 'true');
+        expect(queryByTestId('classroom-lesson-course-array-index')).toBeNull();
+        rerender(field(lessonOf('chat-wo-tsukurou'), saved));
+        expect(getByTestId(TRACE)).toHaveAttribute('aria-pressed', 'false');
+    });
+});

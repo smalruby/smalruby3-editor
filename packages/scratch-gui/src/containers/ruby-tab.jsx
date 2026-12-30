@@ -96,6 +96,7 @@ import {
 import { promiseLineCount } from '../lib/lessons/answer-problems/program-lines';
 import { FURIGANA_SETTING_EVENT } from '../lib/lessons/apply-setup';
 import { emitRubyEditApplied } from '../lib/lessons/goal-monitor';
+import { isJapaneseTabOffered } from '../lib/lessons/japanese-tab-offered';
 import { isJapaneseLocale } from '../lib/locale-utils';
 import { loadMonacoLocale } from '../lib/monaco-i18n-helper';
 import { getPrism, loadPrism } from '../lib/prism-parser';
@@ -141,6 +142,7 @@ import {
     getLessonDnclModeAllowed,
     isAskingRubyLine,
     isLessonMode,
+    keepJapaneseTab,
 } from '../reducers/lesson-mode';
 import { closeFileMenu } from '../reducers/menus.js';
 import { setProjectChanged } from '../reducers/project-changed';
@@ -322,6 +324,9 @@ const RubyTab = (props) => {
         studuinoMode,
         handyFeatures,
         onClearExitDnclModeRequest,
+        japaneseOffered,
+        blocksOfJapanese,
+        onKeepJapaneseTab,
         onActivateTab,
         onShowSmalrubyConsole,
         onHideSmalrubyConsole,
@@ -358,19 +363,20 @@ const RubyTab = (props) => {
     // Whether the editor holds the program in Japanese. It follows the tab: true in the
     // Japanese tab, false in the Ruby tab (docs/dncl/design.md 1 章). On the other tabs it keeps
     // the language of the last text tab, and the Code tab narrows the blocks while it is true.
-    // Changing the display language makes the tab anew: a lesson with answers to write goes on in the Japanese tab, in
-    // every locale and whatever the URL asked for.
-    const [dnclMode, setDnclMode] = useState(
-        () =>
-            (getLessonProgram() !== null && activeTabIndex === JAPANESE_TAB_INDEX) ||
-            (isJapaneseLocale(locale) && getInitialDnclMode()),
-    );
+    // Changing the display language makes the tab anew: in the Japanese tab the program is still in Japanese, whatever
+    // the URL asked for when the page was opened.
     // The Japanese text with errors the tab had before it was made anew (the window changed
-    // between the PC and the phone layouts): the blocks do not hold it (issue #2774).
+    // between the PC and the phone layouts, or the display language): the blocks do not hold it (issue #2774), so it
+    // is shown again also in a locale without the Japanese tab, which then stays (`onKeepJapaneseTab`).
     const [restoredJapaneseDraft] = useState(() =>
-        dnclMode
+        activeTabIndex === JAPANESE_TAB_INDEX || (japaneseOffered && getInitialDnclMode())
             ? japaneseDraftFor({ targetId: rubyCode.target ? rubyCode.target.id : null, ruby: rubyCode.code })
             : null,
+    );
+    const [dnclMode, setDnclMode] = useState(
+        () =>
+            restoredJapaneseDraft !== null ||
+            (japaneseOffered && (activeTabIndex === JAPANESE_TAB_INDEX || getInitialDnclMode())),
     );
     // Separate DNCL display code to prevent editor from showing Ruby
     const [dnclDisplayCode, setDnclDisplayCode] = useState(() => restoredJapaneseDraft ?? '');
@@ -396,9 +402,8 @@ const RubyTab = (props) => {
     // would leave if it ended now is kept as the Ruby of the project (see "A lesson with answers to write" below).
     const lessonProgram = useLessonProgram();
     const lesson = dnclMode ? lessonProgram : null;
-    // The Japanese tab is offered in the Japanese locales, and in every locale during a lesson with answers to write:
-    // its program is in the Japanese tab, and the lesson goes on when the display language is changed
-    const japaneseOffered = isJapaneseLocale(locale) || lessonProgram !== null;
+    const japaneseOfferedRef = useRef(japaneseOffered);
+    japaneseOfferedRef.current = japaneseOffered;
     const lessonRef = useRef(lesson);
     lessonRef.current = lesson;
     // The Ruby of the project put by the lesson. A project opened later must not get it.
@@ -1699,6 +1704,9 @@ const RubyTab = (props) => {
         if (dnclModeRef.current && editorRef.current) {
             const errors = await checkJapaneseBlocks(editorRef.current.getModel().getValue());
             if (errors && errors.length > 0) {
+                // The Japanese tab is going away (the class was left): it stays for the lines to fix. Without it the
+                // two tabs would take turns forever.
+                if (!japaneseOfferedRef.current) onKeepJapaneseTab();
                 if (activeTabIndexRef.current === RUBY_TAB_INDEX) onActivateTab(JAPANESE_TAB_INDEX);
                 showJapaneseBlockErrors(errors, { focus: true });
                 return;
@@ -1707,7 +1715,7 @@ const RubyTab = (props) => {
         // The Japanese tab was chosen again while the program was being checked.
         if (activeTabIndexRef.current === JAPANESE_TAB_INDEX) return;
         switchLanguage(false);
-    }, [checkJapaneseBlocks, showJapaneseBlockErrors, switchLanguage, onActivateTab]);
+    }, [checkJapaneseBlocks, showJapaneseBlockErrors, switchLanguage, onActivateTab, onKeepJapaneseTab]);
 
     // The Japanese tab was left for a tab other than the Ruby tab without making anything: the usual
     // mode comes back, as if the student had never opened it (docs/design-system/textbook-layout.md).
@@ -2251,7 +2259,7 @@ const RubyTab = (props) => {
         loadMonacoLocale(locale);
     }, [locale]);
 
-    // Force Ruby mode when switching to a non-Japanese locale.
+    // The furigana follows the locale.
     // Skip the initial render — initial state is already set correctly by useState.
     const localeInitRef = useRef(false);
     useEffect(() => {
@@ -2263,25 +2271,29 @@ const RubyTab = (props) => {
             // Restore saved preferences when switching back to Japanese. The language follows
             // the tab, so the Japanese tab is chosen again by the user.
             setFuriganaEnabled(loadBool(FURIGANA_ENABLED_KEY, true));
-        } else {
-            // Non-Japanese locale: force Ruby without updating the furigana setting. The
-            // Japanese tab is hidden in these locales, so leave it for the Ruby tab.
-            if (furiganaEnabled) {
-                setFuriganaEnabled(false);
-            }
-            if (japaneseOffered) return;
-            if (activeTabIndexRef.current === JAPANESE_TAB_INDEX) {
-                onActivateTab(RUBY_TAB_INDEX);
-            } else if (dnclModeRef.current) {
-                switchLanguage(false);
-            }
+        } else if (furiganaEnabled) {
+            // Non-Japanese locale: no furigana, without updating its setting.
+            setFuriganaEnabled(false);
         }
     }, [locale]);
+
+    // Without the Japanese tab, the Code tab does not keep the blocks of Japanese: neither the ones of the last
+    // visit when the page is opened, nor when the tab goes away (the class was left). The editor follows when the
+    // Ruby tab is opened next, as with "use all blocks". In the Japanese tab, the effect below leaves it.
+    // The blocks can be those of Japanese while the editor is in Ruby (the Japanese failed coming from the Code tab).
+    useEffect(() => {
+        if (japaneseOffered || !blocksOfJapanese) return;
+        if (dnclModeRef.current && activeTabIndexRef.current === JAPANESE_TAB_INDEX) return;
+        externalDnclExitCountRef.current += 1;
+        noteStudentLeftJapaneseMode();
+        onSetDnclMode(false);
+    }, [japaneseOffered]);
 
     // Leaving Japanese from outside the editor (the notice of the Code tab, the extension
     // button, a lesson that does not allow Japanese): the Japanese tab gives way to the
     // Ruby tab. On the other tabs the editor follows when a text tab is opened next.
-    // The Japanese tab is not offered in the other locales either (`japaneseOffered`).
+    // The Japanese tab is not offered in the other locales either (`japaneseOffered`). A line which cannot be read has
+    // no Ruby, so the tab stays with it.
     // The Studuino mode (#3084) gives way to the Code tab instead, as if the student chose it: the
     // Japanese is made into blocks. It is done once: Japanese that cannot be made into blocks brings the
     // Japanese tab back with its errors, and it stays there until the student fixes it. Japanese text that
@@ -2289,6 +2301,16 @@ const RubyTab = (props) => {
     useEffect(() => {
         if (!studuinoMode) studuinoLeftJapaneseRef.current = false;
         const japaneseUnavailable = dnclModeLocked || !japaneseOffered;
+        if (
+            !japaneseOffered &&
+            !dnclModeLocked &&
+            !exitDnclModeExternallyRequested &&
+            activeTabIndex === JAPANESE_TAB_INDEX &&
+            dnclEditErrorRef.current
+        ) {
+            onKeepJapaneseTab();
+            return;
+        }
         if (!exitDnclModeExternallyRequested && !japaneseUnavailable) return;
         if (exitDnclModeExternallyRequested) {
             externalDnclExitCountRef.current += 1;
@@ -3388,6 +3410,10 @@ RubyTab.propTypes = {
     onSetCodeTabProblems: PropTypes.func,
     exitDnclModeExternallyRequested: PropTypes.bool,
     dnclModeLocked: PropTypes.bool,
+    japaneseOffered: PropTypes.bool,
+    // Whether the Code tab shows only the blocks that can be written in Japanese
+    blocksOfJapanese: PropTypes.bool,
+    onKeepJapaneseTab: PropTypes.func,
     lessonMode: PropTypes.bool,
     lessonAsksLine: PropTypes.bool,
     // A challenge is being started: the project is being made anew for it
@@ -3418,6 +3444,8 @@ const mapStateToProps = (state) => ({
     // A lesson that does not allow the Japanese mode (#1741), and the Studuino mode (#3084)
     dnclModeLocked: !getLessonDnclModeAllowed(state) || isStuduinoMode(state),
     studuinoMode: isStuduinoMode(state),
+    japaneseOffered: isJapaneseTabOffered(state),
+    blocksOfJapanese: Boolean(state.scratchGui.dnclMode.dnclMode),
     // The camera shows only with the handy features on, like the one above the blocks (textbook layout)
     handyFeatures: selectHandyFeaturesShown(state),
     // The command list of a lesson in the Ruby tab (#3041); the same reference while the challenge is open
@@ -3448,6 +3476,7 @@ const mapDispatchToProps = (dispatch) => ({
     onSetDnclMode: (dnclMode) => dispatch(setDnclModeAction(dnclMode)),
     onSetJapaneseEditError: (error) => dispatch(setJapaneseEditError(error)),
     onSetCodeTabProblems: (problems) => dispatch(setCodeTabProblems(problems)),
+    onKeepJapaneseTab: () => dispatch(keepJapaneseTab()),
     onClearExitDnclModeRequest: () => dispatch(clearExternalExitDnclModeRequest()),
     onActivateTab: (tab) => dispatch(activateTab(tab)),
     onShowSmalrubyConsole: () => showSmalrubyConsole(dispatch),
