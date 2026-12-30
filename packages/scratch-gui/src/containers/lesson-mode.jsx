@@ -396,7 +396,7 @@ const LessonMode = ({
     // そのレッスンの決まりにもどす。出しっぱなしのレッスンで消したあと「ガイド」を押すと、また出しっぱなしにする
     // 「どこでしょう？」のクイズ（#2134）のチャレンジでは、名前の札を出さない（答えが見えてしまう）。「ガイド」のボタンも出さない
     const partQuiz = current ? current.challenge.partQuiz : null;
-    // 答えを書く問題（#5620）は、エディタの上に画面を重ねる（containers/lesson-answer.jsx）ので、同じく出さない
+    // 答えを書く問題（#5620）は、右の列がレッスンの欄になる（containers/lesson-answer.jsx）ので、同じく出さない
     const answerProblem = current ? current.challenge.answerProblem : null;
     const hidesPartNames = Boolean(partQuiz || answerProblem);
     const lessonShowsPartNames = Boolean(current && current.lesson.showPartNames && !hidesPartNames);

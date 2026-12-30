@@ -1,11 +1,12 @@
-// 答えを書く問題（チャレンジの `answerProblem`）を開いているあいだだけ、エディタの上に答えを書く画面を出す。
-// gui.jsx の本体（.body-wrapper）の最初の子に置く。
+// 答えを書く問題（チャレンジの `answerProblem`）を開いているあいだだけ、右の列をレッスンの欄に差しかえる。
+// gui.jsx の右の列の、ステージの下に置く。`children`（コンソール・スプライトの一覧）は、隠すだけで描いたままにする。
 import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useMemo } from 'react';
 import { useIntl } from 'react-intl';
 import { connect } from 'react-redux';
 import { answerMessage } from '../components/lesson-answer/answer-messages';
 import LessonAnswerScreen from '../components/lesson-answer/lesson-answer.jsx';
+import { discardLessonProgram } from '../lib/lessons/answer-problems/lesson-program';
 import { nextAnswerChallenge } from '../lib/lessons/answer-problems/next-challenge';
 import { findChallenge } from '../lib/lessons/courses';
 import { sendFirstAnswerEvent } from '../lib/lessons/lesson-analytics';
@@ -19,6 +20,7 @@ const LessonAnswer = ({
     answers,
     assignmentLesson = null,
     challenge = null,
+    children = null,
     dispatch,
     fromAssignment = false,
     fromReview = false,
@@ -50,19 +52,21 @@ const LessonAnswer = ({
         else if (fromAssignment) openAssignmentLessonsLibrary(dispatch, id);
         else openLessonsLibraryAt(dispatch, id);
     }, [dispatch, fromAssignment, fromReview, id, lastAssignmentChallengeId, next]);
-    // ほかの作品を開いたら（ファイルから読みこむ・新しい作品・課題の作品など）、レッスンをおえる。重ねたままだと、開いた
-    // 作品がこの画面の下に隠れる。チャレンジを始めるときの新しい作品では閉じない
+    // ほかの作品を開いたら（ファイルから読みこむ・新しい作品・課題の作品など）、レッスンをおえる。レッスンの
+    // プログラムは、開いた作品に残さない。チャレンジを始めるときの新しい作品では閉じない
     const isShown = Boolean(challenge && challenge.answerProblem);
     useEffect(() => {
         if (!isShown || isStarting || !vm || !vm.runtime) return () => {};
-        const handleLoaded = () => dispatch(closeLesson());
+        const handleLoaded = () => {
+            discardLessonProgram();
+            dispatch(closeLesson());
+        };
         vm.runtime.on('PROJECT_LOADED', handleLoaded);
         return () => vm.runtime.removeListener('PROJECT_LOADED', handleLoaded);
     }, [dispatch, isShown, isStarting, vm]);
-    if (!isShown) return null;
     let nextLabel = 'library';
     if (next) nextLabel = next.isNewLesson ? 'nextLesson' : 'next';
-    return (
+    const screen = isShown && (
         <LessonAnswerScreen
             // チャレンジが変わったら、結果と「1 行ずつ見る」をはじめからにする。記録を消したとき（「自分の記録ではない」）も、
             // 前の人の結果を残さず、もう一度「できた」にできるようにする
@@ -81,6 +85,13 @@ const LessonAnswer = ({
             onSetAnswers={handleSetAnswers}
         />
     );
+    return (
+        <>
+            {screen}
+            {/* 描き直さないように、いつも同じ所に置く。ふだんは、この箱が無いのと同じ並びになる（contents） */}
+            <div style={{ display: isShown ? 'none' : 'contents' }}>{children}</div>
+        </>
+    );
 };
 
 LessonAnswer.propTypes = {
@@ -94,6 +105,8 @@ LessonAnswer.propTypes = {
         id: PropTypes.string.isRequired,
         number: PropTypes.number.isRequired,
     }),
+    // 右の列の、ふだんの中身
+    children: PropTypes.node,
     dispatch: PropTypes.func.isRequired,
     fromAssignment: PropTypes.bool,
     fromReview: PropTypes.bool,

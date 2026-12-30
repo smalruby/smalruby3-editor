@@ -1366,15 +1366,19 @@ describe('hint groups: the place to press decides the place to look at and the p
         const show = ({ lines, buttons, followed = true }) => {
             add('program-area', 9, 86, 536, 592);
             add('panel', 544, 86, 1016, 592);
-            add('line-1', 9, 178, 60, lines);
+            // エディタ（Monaco）の行
+            const row = document.createElement('div');
+            row.className = 'view-line';
+            row.getBoundingClientRect = () => rect(9, 178, 60, lines);
+            document.querySelector('[data-testid="lesson-answer-program-area"]').appendChild(row);
             add('reveal', 559, buttons - 30, 718, buttons);
-            if (followed) add('follow', 9, 532, 535, 591);
+            if (followed) add('foot', 9, 532, 535, 591);
         };
 
         test('stands at the bottom of the program, above the panel to follow line by line while it is shown', () => {
             show({ lines: 274, buttons: 424, followed: false });
             expect(place(214)).toEqual([179, 378]);
-            add('follow', 9, 532, 535, 591);
+            add('foot', 9, 532, 535, 591);
             expect(place(214)).toEqual([179, 318]);
         });
 

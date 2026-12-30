@@ -1,12 +1,14 @@
-// 答えを書く問題の画面。左にプログラムと「1 行ずつ見る」、右に答えを書く欄。課題バーの下のエディタの上に重ねる。
+// 答えを書く問題の、右の列のレッスンの欄（問い・答えを書く欄・答え合わせ・結果・表示の出力）。プログラムと「1 行ずつ見る」は、
+// いつもの日本語タブのエディタに出す（lib/lessons/answer-problems/lesson-program.js で渡す）。
 // 種類ごとのちがい（欄・答え合わせ・まちがいの文）は answer-kinds.jsx。問題のデータだけで動き、コースの名前は書かない。
 import { settingsSentences } from '@smalruby/ja-notation';
 import classNames from 'classnames';
 import PropTypes from 'prop-types';
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useIntl } from 'react-intl';
 import { ANSWER_RESULTS } from '../../lib/lessons/answer-problems/judge-answers';
-import { programOf } from '../../lib/lessons/answer-problems/problem-program';
+import { publishLessonProgram } from '../../lib/lessons/answer-problems/lesson-program';
+import { fillBlanks, programOf, sourceOf } from '../../lib/lessons/answer-problems/problem-program';
 import { formatValue } from '../../lib/lessons/answer-problems/read-answer';
 import KINDS from './answer-kinds.jsx';
 import { answerMessage } from './answer-messages';
@@ -15,29 +17,19 @@ import AnswerTable from './answer-table.jsx';
 import CompareTable from './compare-table.jsx';
 import styles from './lesson-answer.css';
 import { PROGRAM_KEY } from './program-kinds';
-import ProgramView from './program-view.jsx';
 
 /** 答えを見たときの結果（judge-answers.js の結果に足す）。 */
 const SEEN = 'seen';
 /** 動かす道具の側の失敗。答えたことにしない。 */
 const FAILED = 'failed';
 
+/** 右の列の幅（px）。ステージの「大」と同じ。レッスンのあいだだけこの幅にする。 */
+const COLUMN_WIDTH = 480;
+/** ステージの左右の枠の太さ（コンソールの場所と同じ。smalruby-console-slot.jsx）。 */
+const STAGE_BORDERS = '0.125rem';
+
 const scrollTo = (element) => {
     if (element && element.scrollIntoView) element.scrollIntoView({ block: 'nearest' });
-};
-
-/**
- * 重ねているあいだ、下のエディタとステージ（となりの要素）を、キーボードと読み上げから外す。
- * @param {object} ref - 重ねる要素の ref。
- */
-const useCoverSiblings = (ref) => {
-    useLayoutEffect(() => {
-        const covered = [...ref.current.parentElement.children].filter(
-            (element) => element !== ref.current && !element.hasAttribute('inert'),
-        );
-        covered.forEach((element) => element.setAttribute('inert', ''));
-        return () => covered.forEach((element) => element.removeAttribute('inert'));
-    }, [ref]);
 };
 
 const LessonAnswer = ({
@@ -91,12 +83,12 @@ const LessonAnswer = ({
         [],
     );
 
-    useCoverSiblings(screenRef);
     useEffect(() => screenRef.current.focus({ preventScroll: true }), []);
 
     const isSolved = Boolean(result) && [ANSWER_RESULTS.RIGHT, SEEN].includes(result.kind);
     const focusField = useCallback((key) => {
-        const input = screenRef.current.querySelector(`[data-field="${key}"]`);
+        // 空欄は、エディタの中にある
+        const input = document.querySelector(`[data-field="${key}"]`);
         if (input) input.focus();
     }, []);
 
@@ -237,129 +229,156 @@ const LessonAnswer = ({
     // エディタは keyup の既定の動きを止める（lib/vm-listener-hoc.jsx）。この画面のボタンは Space でも押せるように届けない
     const stopKeyUp = useCallback((e) => e.stopPropagation(), []);
 
+    // 日本語タブのエディタに見せるもの
+    const id = useId();
+    const canRun = Boolean(kind.isEditable || answer.answered || completed);
+    const shown = useMemo(() => {
+        const picks = Object.fromEntries(Object.entries(answer.values).filter(([, value]) => value));
+        return {
+            blanks: model.blanks || null,
+            canRun,
+            // おえたあとに、日本語タブに残す本文（約束の行・選んだもの・書いたものが入る）
+            finalSource: sourceOf(course, model.blanks ? fillBlanks(program, picks) : program),
+            firstProgram,
+            follow,
+            id,
+            isEditable: Boolean(kind.isEditable),
+            markedLine: step.probe ? step.probe.line : null,
+            onBlank: handleChange,
+            onMove: handleMove,
+            onRun: handleRun,
+            onWrite: handleWrite,
+            program,
+            promises,
+            runLocked: kind.runLocked || 'runLocked',
+            values: answer.values,
+        };
+    }, [
+        answer,
+        canRun,
+        course,
+        firstProgram,
+        follow,
+        handleChange,
+        handleMove,
+        handleRun,
+        handleWrite,
+        id,
+        kind,
+        model,
+        program,
+        promises,
+        step,
+    ]);
+    useLayoutEffect(() => publishLessonProgram(shown), [shown]);
+    useLayoutEffect(() => () => publishLessonProgram(null), []);
+
     const { Fields = null } = kind;
     const hasValues = model.fields.some(({ key }) => answer.values[key]);
     const compareTable = model.goal && <CompareTable goal={model.goal} rows={(result && result.rows) || null} />;
     return (
-        <div
+        <section
             // 開いたときにフォーカスを置くので、課題の 1 行を読み上げの名前にする
             aria-label={step.task}
-            className={styles.screen}
-            data-testid="lesson-answer-screen"
+            className={styles.panel}
+            data-testid="lesson-answer-panel"
             ref={screenRef}
-            role="region"
+            style={{ width: `calc(${COLUMN_WIDTH}px + ${STAGE_BORDERS})` }}
             tabIndex={-1}
             onKeyUp={stopKeyUp}
         >
-            <ProgramView
-                blanks={model.blanks}
-                canRun={kind.isEditable || answer.answered || completed}
-                firstProgram={firstProgram}
-                follow={follow}
-                markedLine={step.probe ? step.probe.line : null}
-                program={program}
-                promises={promises}
-                runLocked={kind.runLocked}
-                values={answer.values}
-                onBlank={handleChange}
-                onMove={handleMove}
-                onRun={handleRun}
-                onWrite={kind.isEditable ? handleWrite : null}
-            />
-            <section aria-label={t('panel')} className={styles.panel} data-testid="lesson-answer-panel">
-                {step.text.map((text, index) => (
-                    <p className={styles.text} key={index}>
-                        {text}
-                    </p>
-                ))}
-                {model.filledTable && (
-                    <div className={styles.filledTable}>
-                        <h2 className={styles.heading}>{t('filledTable')}</h2>
-                        <AnswerTable names={model.filledTable.names} rows={model.filledTable.rows} />
-                    </div>
+            {step.text.map((text, index) => (
+                <p className={styles.text} key={index}>
+                    {text}
+                </p>
+            ))}
+            {model.filledTable && (
+                <div className={styles.filledTable}>
+                    <h2 className={styles.heading}>{t('filledTable')}</h2>
+                    <AnswerTable names={model.filledTable.names} rows={model.filledTable.rows} />
+                </div>
+            )}
+            <div onKeyDown={handleKeyDown}>
+                {Fields && (
+                    <Fields model={model} values={answer.values} wrongKeys={wrongKeys} onChange={handleChange} />
                 )}
-                <div onKeyDown={handleKeyDown}>
-                    {Fields && (
-                        <Fields model={model} values={answer.values} wrongKeys={wrongKeys} onChange={handleChange} />
-                    )}
+                <button
+                    className={styles.primaryButton}
+                    data-check
+                    data-testid="lesson-answer-check"
+                    type="button"
+                    onClick={handleCheck}
+                >
+                    {t(kind.checkLabel || 'check')}
+                </button>
+            </div>
+            {/* 書きかえでは、動かす前から、めざす表示を見せる */}
+            {kind.isEditable && compareTable}
+            {result && (
+                <div
+                    className={classNames(styles.message, { [styles.messageOk]: isSolved })}
+                    data-testid="lesson-answer-message"
+                    ref={messageRef}
+                    role="status"
+                    tabIndex={-1}
+                >
+                    <strong>{result.title}</strong>
+                    {result.notes.map((note, index) => (
+                        <p key={index}>{note}</p>
+                    ))}
+                </div>
+            )}
+            {!kind.isEditable && result && result.rows && compareTable}
+            {consoleShown && (
+                <div
+                    aria-label={t('console')}
+                    className={styles.console}
+                    data-testid="lesson-answer-console"
+                    ref={consoleRef}
+                    role="group"
+                >
+                    {model.trace.out.join('\n') || t('consoleEmpty')}
+                </div>
+            )}
+            {answerProgramAsked > 0 && (
+                <AnswerProgram answer={model.answer} program={firstProgram} ref={answerProgramRef} />
+            )}
+            {!isSolved && answerProgramAsked === 0 && (
+                <p className={styles.lead}>{t(isFirst ? 'leadFirst' : 'lead')}</p>
+            )}
+            <div className={styles.foot} ref={footRef}>
+                {(!isSolved || model.answer) && (
                     <button
-                        className={styles.primaryButton}
-                        data-check
-                        data-testid="lesson-answer-check"
+                        className={styles.secondaryButton}
+                        data-testid="lesson-answer-reveal"
                         type="button"
-                        onClick={handleCheck}
+                        onClick={handleReveal}
                     >
-                        {t(kind.checkLabel || 'check')}
+                        {t('reveal')}
                     </button>
-                </div>
-                {/* 書きかえでは、動かす前から、めざす表示を見せる */}
-                {kind.isEditable && compareTable}
-                {result && (
-                    <div
-                        className={classNames(styles.message, { [styles.messageOk]: isSolved })}
-                        data-testid="lesson-answer-message"
-                        ref={messageRef}
-                        role="status"
-                        tabIndex={-1}
+                )}
+                {completed && (isSolved || hasValues) && model.fields.length > 0 && (
+                    <button
+                        className={styles.secondaryButton}
+                        data-testid="lesson-answer-again"
+                        type="button"
+                        onClick={handleAgain}
                     >
-                        <strong>{result.title}</strong>
-                        {result.notes.map((note, index) => (
-                            <p key={index}>{note}</p>
-                        ))}
-                    </div>
+                        {t('again')}
+                    </button>
                 )}
-                {!kind.isEditable && result && result.rows && compareTable}
-                {consoleShown && (
-                    <div
-                        aria-label={t('console')}
-                        className={styles.console}
-                        data-testid="lesson-answer-console"
-                        ref={consoleRef}
-                        role="group"
+                {completed && (
+                    <button
+                        className={isSolved ? styles.primaryButton : styles.secondaryButton}
+                        data-testid="lesson-answer-next"
+                        type="button"
+                        onClick={onNext}
                     >
-                        {model.trace.out.join('\n') || t('consoleEmpty')}
-                    </div>
+                        {nextLabel}
+                    </button>
                 )}
-                {answerProgramAsked > 0 && (
-                    <AnswerProgram answer={model.answer} program={firstProgram} ref={answerProgramRef} />
-                )}
-                {!isSolved && answerProgramAsked === 0 && (
-                    <p className={styles.lead}>{t(isFirst ? 'leadFirst' : 'lead')}</p>
-                )}
-                <div className={styles.foot} ref={footRef}>
-                    {(!isSolved || model.answer) && (
-                        <button
-                            className={styles.secondaryButton}
-                            data-testid="lesson-answer-reveal"
-                            type="button"
-                            onClick={handleReveal}
-                        >
-                            {t('reveal')}
-                        </button>
-                    )}
-                    {completed && (isSolved || hasValues) && model.fields.length > 0 && (
-                        <button
-                            className={styles.secondaryButton}
-                            data-testid="lesson-answer-again"
-                            type="button"
-                            onClick={handleAgain}
-                        >
-                            {t('again')}
-                        </button>
-                    )}
-                    {completed && (
-                        <button
-                            className={isSolved ? styles.primaryButton : styles.secondaryButton}
-                            data-testid="lesson-answer-next"
-                            type="button"
-                            onClick={onNext}
-                        >
-                            {nextLabel}
-                        </button>
-                    )}
-                </div>
-            </section>
-        </div>
+            </div>
+        </section>
     );
 };
 

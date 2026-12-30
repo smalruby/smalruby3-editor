@@ -221,8 +221,8 @@ export const defineChallenge = (def) =>
         // components/lesson-readiness-check/）。ふつうは readinessQuestion(checkId, baseChallengeId, answer, blocks) で書く。
         // 形は validateReadinessCheck
         readinessCheck: null,
-        // 答えを書く問題（任意）: {course, step}。動かす前に、表や回数の答えを書く。左にプログラム・右に答えを書く欄の
-        // 画面（components/lesson-answer/）を、エディタの上に出す。「できた」はこの画面が決めるので goal は無い。
+        // 答えを書く問題（任意）: {course, step}。動かす前に、表や回数の答えを書く。プログラムは日本語タブに、答えを書く
+        // 欄（components/lesson-answer/）は右の列に出す。「できた」はこの画面が決めるので goal は無い。
         // 問題のデータの形は lib/lessons/answer-problems/。ふつうは problemLessons で書く
         answerProblem: null,
         // チャレンジの形。null = ふつう、'readDiagram' = 読んで作る（説明とアクティビティ図だけで指示する。

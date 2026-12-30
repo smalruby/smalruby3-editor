@@ -1,241 +1,77 @@
 @import '../../css/smalruby-tokens.css';
 
 /*
-    答えを書く問題の画面。本体（gui.css の .body-wrapper。横に並ぶ flex）の最初の子にして、幅いっぱいを取ってから
-    同じだけ右の余白を引き、エディタとステージの上に重ねる（下の画面は、大きさも中身も変えない）。
+    答えを書く問題のあいだの、日本語タブのエディタの下の端と、右の列のレッスンの欄。プログラムはいつものエディタに出す
+    （エディタの中の印と空欄の色は、下の :global のクラス）。
 */
-.screen {
-    position: relative;
-    z-index: $z-index-lesson-answer;
-    display: grid;
-    flex: 0 0 100%;
-    grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
-    gap: $space-medium;
-    height: 100%;
-    margin-right: -100%;
-    padding: 0.375rem $space-medium $space-medium;
-    background-color: $color-background;
-    color: $color-text;
-    font-size: 0.9375rem;
-    line-height: 1.5;
-    outline: none;
-}
 
-/* ---- 左: プログラム ---- */
+/* ---- 左: 日本語タブのエディタに足すもの ---- */
 
-.program {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-    min-height: 0;
-}
-
-.tabs {
-    display: flex;
-    flex-shrink: 0;
-    height: 1.875rem;
-    overflow: hidden;
-}
-
-.tab {
-    display: flex;
-    align-items: center;
-    gap: $space-small;
-    padding: 0 0.875rem;
-    border: 1px solid $color-border;
-    border-bottom: none;
-    border-radius: 1rem 1rem 0 0;
-    background-color: $ui-tertiary;
-    color: $color-text-muted;
-    font-size: $font-size-small;
-    white-space: nowrap;
-}
-
-.tab img {
-    width: 1rem;
-    height: 1rem;
-    filter: grayscale(100%);
-    opacity: 0.5;
-}
-
-.current-tab {
-    background-color: $color-surface;
-    box-shadow: inset 0 $size-tab-indicator 0 $color-language-japanese;
-    color: $color-language-japanese;
-    font-weight: $font-weight-bold;
-}
-
-.current-tab img {
-    filter: none;
-    opacity: 1;
-}
-
-.editor {
-    display: flex;
-    flex: 1 1 0;
-    flex-direction: column;
-    min-height: 0;
-    border: 1px solid $color-border;
-    border-radius: 0 0 $radius-medium $radius-medium;
-    background-color: $color-japanese-paper;
-    overflow: hidden;
-}
-
-.toolbar {
-    display: flex;
-    flex-shrink: 0;
-    align-items: center;
-    gap: $space-medium;
-    min-height: 2.25rem;
-    padding: 0 $space-medium;
-    background-color: $color-surface;
-    font-size: $font-size-small;
-}
-
-.run-button {
-    display: flex;
-    flex-shrink: 0;
-    align-items: center;
-    justify-content: center;
-    width: 2rem;
-    height: 2rem;
-    padding: 0;
-    border: none;
-    border-radius: $radius-small;
-    background: none;
-    cursor: pointer;
-}
-
-.run-button img {
-    width: 1.25rem;
-    height: 1.25rem;
-}
-
-.run-button[aria-disabled='true'] {
-    cursor: not-allowed;
-}
-
-.run-button[aria-disabled='true'] img {
-    opacity: 0.3;
-}
-
-/* 日本語タブの帯と同じく、言葉の名前の右に「問題の約束」を並べる */
-.language-band {
-    display: flex;
-    flex-shrink: 0;
-    gap: $space-medium;
-    padding: 0.125rem $space-medium;
-    background-color: $color-language-japanese;
-    color: $ui-white;
-    font-size: $font-size-small;
-    font-weight: $font-weight-bold;
-    white-space: nowrap;
-    overflow: hidden;
-}
-
-.promise {
-    min-width: 0;
-    padding-left: $space-medium;
-    border-left: 1px solid $ui-white-dim;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.code {
-    flex: 1 1 0;
-    min-height: 0;
-    padding: $space-small 0;
-    font-family: Menlo, Consolas, 'Noto Sans Mono CJK JP', 'Courier New', monospace;
-    overflow: auto;
-}
-
-.line {
-    display: flex;
-    min-width: max-content;
-    padding-right: $space-medium;
-    line-height: 1.5rem;
-}
-
-/* 問題文で指す行と、「1 行ずつ見る」で次に動く行。同じ行なら、次に動く行の色を見せる */
-.line[data-marked='true'] {
-    background-color: $color-success-background;
-}
-
-.line[aria-current='step'] {
-    background-color: $color-highlight-background;
-}
-
-.line-number {
-    flex-shrink: 0;
-    width: 3.25rem;
-    padding: 0 $space-medium 0 0;
-    border: none;
-    background: none;
-    color: $color-language-japanese;
-    font: inherit;
-    text-align: right;
-}
-
-button.line-number {
-    cursor: pointer;
-    text-decoration: underline;
-    text-decoration-color: $color-border;
-    text-underline-offset: 0.25em;
-}
-
-.line-text {
-    white-space: pre;
-}
-
-/* 空欄。行の高さ（1.5rem）に収める */
+/* 空欄。1 行の高さに収める */
 .blank {
-    height: 1.375rem;
+    display: block;
+    width: 100%;
+    height: calc(100% - 2px);
+    margin-top: 1px;
     padding: 0;
     border: 1px solid $color-text-muted;
     border-radius: $radius-small;
     background-color: $color-surface;
     color: $color-text;
     font: inherit;
-    font-size: 0.875rem;
     cursor: pointer;
 }
 
-/* 書きかえる欄。縦は中身だけ伸ばして、行番号といっしょに送る */
-.program-editor {
+/* 空欄の下のプログラムの文字（【ア】と、幅を合わせる空白）は見せない */
+:global(.lesson-blank-text) {
+    color: transparent !important;
+}
+
+/* 問題文で指す行と、「1 行ずつ見る」で次に動く行 */
+:global(.lesson-marked-line) {
+    background-color: $color-success-background;
+}
+
+:global(.lesson-current-line) {
+    background-color: $color-highlight-background;
+}
+
+/* 押せる行番号（「1 行ずつ見る」のあいだ） */
+:global(.lesson-line-number) {
+    cursor: pointer !important;
+    text-decoration: underline;
+    text-decoration-color: $color-border;
+    text-underline-offset: 0.25em;
+}
+
+.program-foot {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
     display: flex;
-    min-height: 100%;
+    flex-direction: column;
+    max-height: 45%;
+    background-color: $color-surface;
+    color: $color-text;
+    font-size: 0.8125rem;
+    line-height: 1.5;
 }
 
-.gutter {
-    flex-shrink: 0;
-    user-select: none;
-}
-
-.gutter .line {
-    min-width: 0;
-    height: 1.5rem;
-    padding-right: 0;
-}
-
-.program-field {
-    flex: 1 1 0;
-    min-width: 0;
+.editor-help {
     margin: 0;
-    padding: 0 $space-medium 0 0;
-    border: none;
-    background: none;
-    color: inherit;
-    font: inherit;
-    line-height: 1.5rem;
-    white-space: pre;
-    resize: none;
-    overflow-x: auto;
-    overflow-y: hidden;
+    padding: 0.125rem $space-medium;
+    border-top: 1px solid $color-border;
+    font-size: $font-size-small;
+}
+
+/* 押せない旗（▶ と同じ薄さ） */
+.locked-flag {
+    opacity: 0.3;
 }
 
 .follow {
-    flex-shrink: 0;
-    max-height: 45%;
+    min-height: 0;
     padding: 0.375rem $space-medium;
     border-top: 1px solid $color-border;
     background-color: $color-surface;
@@ -301,12 +137,17 @@ button.line-number {
 /* ---- 右: 答えを書く欄 ---- */
 
 .panel {
-    min-width: 0;
+    flex: 1 1 0;
     min-height: 0;
+    margin-bottom: $space-medium;
     padding: 0.625rem 0.875rem;
     border: 1px solid $color-border;
     border-radius: $radius-medium;
     background-color: $color-surface;
+    color: $color-text;
+    font-size: 0.9375rem;
+    line-height: 1.5;
+    outline: none;
     overflow: auto;
 }
 
@@ -507,22 +348,11 @@ button.line-number {
 .primary-button:focus-visible,
 .secondary-button:focus-visible,
 .small-button:focus-visible,
-.run-button:focus-visible,
-.line-number:focus-visible,
 .message:focus-visible,
 .answer-program:focus-visible,
-.blank:focus-visible,
-.program-field:focus-visible,
-.code:focus-visible {
+.blank:focus-visible {
     outline: 2px solid $color-primary;
     outline-offset: 2px;
-}
-
-/* 枠の中いっぱいのもの・行の高さに収まるものは、輪が切れないように内側に引く */
-.line-number:focus-visible,
-.program-field:focus-visible,
-.code:focus-visible {
-    outline-offset: -2px;
 }
 
 .message {
@@ -572,11 +402,8 @@ button.line-number {
 
 /* 最低の大きさ（1024×600）でも、答え合わせの前は欄の中を送らずに全部見えるように、行間と余白を詰める */
 @media (max-height: 640px) {
-    .screen {
-        line-height: 1.4;
-    }
-
     .panel {
+        line-height: 1.4;
         padding-top: 0.375rem;
         padding-bottom: 0.375rem;
     }

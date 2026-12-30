@@ -2,15 +2,20 @@
 // 答えを書く問題の画面（表・回数・1 行ずつ見る・答えを見てまねる）。
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import React, { useState } from 'react';
+import React, { useLayoutEffect, useState } from 'react';
 import { IntlProvider } from 'react-intl';
 import LessonAnswer from '../../../src/components/lesson-answer/lesson-answer.jsx';
-import ProgramView from '../../../src/components/lesson-answer/program-view.jsx';
 import { ARRAY_INDEX } from '../../../src/lib/lessons/answer-problems/array-index';
+import { publishLessonProgram } from '../../../src/lib/lessons/answer-problems/lesson-program';
 import { lines } from '../../../src/lib/lessons/answer-problems/lines';
 import { traceProgram } from '../../../src/lib/lessons/answer-problems/trace-program';
 import { TRACE_TABLE } from '../../../src/lib/lessons/answer-problems/trace-table';
 import { ja } from '../../../src/lib/lessons/lessons.locale';
+import LessonProgramStub from '../../helpers/lesson-program-stub.jsx';
+
+// エディタに見せるもの（lesson-answer.jsx の `shown`）を、欄を描かずに渡すとき
+const SHOWN = { canRun: true, id: 'x', onMove: () => {}, promises: [], values: {} };
+afterEach(() => publishLessonProgram(null));
 
 const TABLE = TRACE_TABLE.lessons[0].steps[0];
 const COUNT = TRACE_TABLE.lessons[0].steps[1];
@@ -36,6 +41,7 @@ const Harness = ({ course = TRACE_TABLE, step = TABLE, done = false, start, ...s
                 onNext={spies.onNext || (() => {})}
                 onSetAnswers={(values) => setAnswer((a) => ({ ...a, values }))}
             />
+            <LessonProgramStub />
         </IntlProvider>
     );
 };
@@ -238,15 +244,10 @@ describe('follow line by line', () => {
         const program = lines('a = 0', 'a < 1 の間繰り返す:', '    b = 1', '表示する(a)');
         const trace = traceProgram(program);
         const position = trace.steps.length - 1;
+        publishLessonProgram({ ...SHOWN, follow: { position, trace }, program });
         render(
             <IntlProvider locale="ja" messages={ja}>
-                <ProgramView
-                    canRun
-                    follow={{ position, trace }}
-                    program={program}
-                    onMove={() => {}}
-                    onRun={() => {}}
-                />
+                <LessonProgramStub />
             </IntlProvider>,
         );
         const tell = (number) => {
@@ -312,15 +313,18 @@ describe('follow line by line', () => {
     const STOPPED = { out: [], steps: [1, 2, 3].map((number) => ({ line: number, out: 0, vars: {} })) };
     const Stopped = () => {
         const [position, setPosition] = useState(0);
+        const program = lines('a = 1', 'b = 2', 'c = a / 0');
+        useLayoutEffect(() =>
+            publishLessonProgram({
+                ...SHOWN,
+                follow: { position, trace: STOPPED },
+                onMove: setPosition,
+                program,
+            }),
+        );
         return (
             <IntlProvider locale="ja" messages={ja} onError={() => {}}>
-                <ProgramView
-                    canRun
-                    follow={{ position, trace: STOPPED }}
-                    program={lines('a = 1', 'b = 2', 'c = a / 0')}
-                    onMove={setPosition}
-                    onRun={() => {}}
-                />
+                <LessonProgramStub />
             </IntlProvider>
         );
     };

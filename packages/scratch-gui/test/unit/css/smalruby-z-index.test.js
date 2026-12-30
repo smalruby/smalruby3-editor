@@ -52,7 +52,6 @@ describe('smalruby-z-index.css', () => {
 
     test('the desktop layers go up in the documented order', () => {
         expectBottomToTop([
-            'lesson-answer',
             'lesson-quiz-shield',
             'lesson-hint-minimized',
             'lesson-task-bar-pinned',

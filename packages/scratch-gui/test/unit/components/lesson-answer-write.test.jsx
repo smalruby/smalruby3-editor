@@ -10,6 +10,7 @@ import { lines } from '../../../src/lib/lessons/answer-problems/lines';
 import { findStep, goalOf } from '../../../src/lib/lessons/answer-problems/problem-program';
 import { TRACE_TABLE } from '../../../src/lib/lessons/answer-problems/trace-table';
 import { ja } from '../../../src/lib/lessons/lessons.locale';
+import LessonProgramStub from '../../helpers/lesson-program-stub.jsx';
 
 if (typeof performance.mark !== 'function') performance.mark = () => {};
 if (typeof performance.measure !== 'function') performance.measure = () => {};
@@ -34,6 +35,7 @@ const Harness = ({ course, step, done = false, start, onCompleted = () => {} }) 
                 onNext={() => {}}
                 onSetAnswers={(values) => setAnswer((a) => ({ ...a, values }))}
             />
+            <LessonProgramStub />
         </IntlProvider>
     );
 };
@@ -235,22 +237,6 @@ describe('write the program', () => {
         write('a = 1');
         press('reset');
         expect(editor()).toHaveValue(step.src);
-    });
-
-    test('Tab indents; after Esc, Tab goes out of the field, and the screen says so', () => {
-        open('trace-table-l1-edit');
-        expect(editor()).toHaveAccessibleDescription(expect.stringMatching(/Esc のあと Tab/));
-        editor().focus();
-        editor().setSelectionRange(0, 0);
-        expect(fireEvent.keyDown(editor(), { key: 'Tab' })).toBe(false);
-        expect(editor().value).toMatch(/^ {4}goukei = 0/);
-        expect(fireEvent.keyDown(editor(), { key: 'Tab', shiftKey: true })).toBe(true);
-        fireEvent.keyDown(editor(), { key: 'Escape' });
-        expect(fireEvent.keyDown(editor(), { key: 'Tab' })).toBe(true);
-        // ほかのキーを押したら、また字下げになる
-        fireEvent.keyDown(editor(), { key: 'a' });
-        expect(fireEvent.keyDown(editor(), { key: 'Tab' })).toBe(false);
-        expect(fireEvent.keyDown(editor(), { key: 'Enter', isComposing: true })).toBe(true);
     });
 
     test('the lines are numbered from (01) after the rules of the problem', () => {

@@ -9,6 +9,7 @@ import { Provider } from 'react-redux';
 import { combineReducers, createStore } from 'redux';
 import LessonAnswer from '../../../src/containers/lesson-answer.jsx';
 import analytics from '../../../src/lib/analytics';
+import { getLessonProgram } from '../../../src/lib/lessons/answer-problems/lesson-program';
 import { findChallenge } from '../../../src/lib/lessons/courses';
 import { hintStepTitle } from '../../../src/lib/lessons/hint-text';
 import { ja } from '../../../src/lib/lessons/lessons.locale';
@@ -22,6 +23,7 @@ import lessonMode, {
     showHint,
     startChallenge,
 } from '../../../src/reducers/lesson-mode';
+import LessonProgramStub from '../../helpers/lesson-program-stub.jsx';
 
 jest.mock('../../../src/lib/analytics', () => ({ __esModule: true, default: { event: jest.fn() } }));
 
@@ -43,11 +45,10 @@ const setup = (challengeId, options, classroom = {}) => {
     const utils = render(
         <Provider store={store}>
             <IntlProvider locale="ja" messages={ja} onError={() => {}}>
-                <div>
-                    <LessonAnswer />
-                    <main data-testid="editor" />
-                    <aside data-testid="stage" />
-                </div>
+                <LessonAnswer>
+                    <aside data-testid="column" />
+                </LessonAnswer>
+                <LessonProgramStub />
             </IntlProvider>
         </Provider>,
     );
@@ -64,23 +65,24 @@ beforeEach(() => {
 if (typeof performance.mark !== 'function') performance.mark = () => {};
 if (typeof performance.measure !== 'function') performance.measure = () => {};
 
-test('covers the editor only while an answer problem is open', () => {
+test('takes the right column only while an answer problem is open, and tells the editor its program', () => {
     const { store } = setup('trace-table-l1-table');
-    expect(id('screen')).toHaveFocus();
-    expect(screen.getByTestId('editor')).toHaveAttribute('inert');
-    expect(screen.getByTestId('stage')).toHaveAttribute('inert');
+    expect(id('panel')).toHaveFocus();
+    expect(screen.getByTestId('column')).not.toBeVisible();
+    expect(getLessonProgram()).toMatchObject({ canRun: false, isEditable: false });
     act(() => {
         store.dispatch(closeLesson());
     });
-    expect(id('screen')).toBeNull();
-    expect(screen.getByTestId('editor')).not.toHaveAttribute('inert');
-    expect(screen.getByTestId('stage')).not.toHaveAttribute('inert');
+    expect(id('panel')).toBeNull();
+    expect(screen.getByTestId('column')).toBeVisible();
+    expect(getLessonProgram()).toBeNull();
 });
 
 test('is not shown for the other challenges', () => {
     setup('blocks-l1-click-say');
-    expect(id('screen')).toBeNull();
-    expect(screen.getByTestId('editor')).not.toHaveAttribute('inert');
+    expect(id('panel')).toBeNull();
+    expect(screen.getByTestId('column')).toBeVisible();
+    expect(getLessonProgram()).toBeNull();
 });
 
 test('seeing the answer records the challenge as done, and next starts the next challenge', () => {
@@ -134,14 +136,14 @@ test('opening another project ends the lesson, so the project is not hidden unde
     act(() => {
         vm.runtime.emit('PROJECT_LOADED');
     });
-    expect(id('screen')).toBeInTheDocument();
+    expect(id('panel')).toBeInTheDocument();
     act(() => {
         store.dispatch(openChallenge('trace-table-l1-count'));
     });
     act(() => {
         vm.runtime.emit('PROJECT_LOADED');
     });
-    expect(id('screen')).toBeNull();
+    expect(id('panel')).toBeNull();
     expect(state().lessonMode.challengeId).toBeNull();
 });
 

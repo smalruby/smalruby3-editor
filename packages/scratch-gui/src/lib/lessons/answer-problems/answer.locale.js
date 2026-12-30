@@ -100,6 +100,9 @@ export const ja = {
     'gui.lessons.answer.panel': '答えを書く欄',
     'gui.lessons.answer.program': 'プログラム',
     'gui.lessons.answer.readOnly': 'このプログラムは書きかえられません',
+    'gui.lessons.answer.blankOnly': '選ぶ所だけ変えられます',
+    'gui.lessons.answer.tabLocked':
+        'いまは日本語タブだけ使えます。「レッスンをおえる」を押すと、ほかのタブも使えます',
     'gui.lessons.answer.promise': '問題の約束: {text}',
     'gui.lessons.answer.run': '実行',
     'gui.lessons.answer.runLocked': '答えを書いて［答え合わせ］をすると、動かせます',
@@ -203,6 +206,9 @@ export const jaHira = {
     'gui.lessons.answer.panel': 'こたえをかくらん',
     'gui.lessons.answer.program': 'プログラム',
     'gui.lessons.answer.readOnly': 'このプログラムはかきかえられません',
+    'gui.lessons.answer.blankOnly': 'えらぶところだけかえられます',
+    'gui.lessons.answer.tabLocked':
+        'いまはにほんごタブだけつかえます。「レッスンをおえる」をおすと、ほかのタブもつかえます',
     'gui.lessons.answer.promise': 'もんだいのやくそく: {text}',
     'gui.lessons.answer.run': 'じっこう',
     'gui.lessons.answer.runLocked': 'こたえをかいて［こたえあわせ］をすると、うごかせます',
@@ -308,6 +314,8 @@ export const en = {
     'gui.lessons.answer.panel': 'Your answers',
     'gui.lessons.answer.program': 'Program',
     'gui.lessons.answer.readOnly': 'This program cannot be changed',
+    'gui.lessons.answer.blankOnly': 'Only the blanks can be changed',
+    'gui.lessons.answer.tabLocked': 'Only the Japanese tab can be used now. Press “End lesson” to use the other tabs',
     'gui.lessons.answer.promise': 'Rules of the problem: {text}',
     'gui.lessons.answer.run': 'Run',
     'gui.lessons.answer.runLocked': 'Write your answers and press “Check the answers” to run it',

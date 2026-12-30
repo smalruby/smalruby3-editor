@@ -32,6 +32,7 @@ import {getLessonDnclModeAllowed} from '../reducers/lesson-mode';
 // === Smalruby: End of Japanese tab ===
 // === Smalruby: Start of Japanese tab lock ===
 import {activateTabUnlessJapaneseLocked} from '../lib/japanese-tab-lock-guard.js';
+import {activateTabUnlessInLesson} from '../lib/lessons/answer-problems/lesson-tab-lock.js';
 // === Smalruby: End of Japanese tab lock ===
 
 import {
@@ -374,10 +375,13 @@ const mapDispatchToProps = dispatch => ({
     onActivateTab: (tab, currentTab) => activateTabUnlessJapaneseLocked(dispatch, tab, currentTab),
     // === Smalruby: End of Japanese tab lock ===
     onUpdateDynamicAssets: dynamicAssets => dispatch(setDynamicAssets(dynamicAssets)),
-    onActivateCostumesTab: () => dispatch(activateTab(COSTUMES_TAB_INDEX)),
-    onActivateSoundsTab: () => dispatch(activateTab(SOUNDS_TAB_INDEX)),
+    // === Smalruby: Start of lesson tab lock ===
+    // Upstream: dispatch(activateTab(...)). A lesson with answers to write uses only the Japanese tab
+    onActivateCostumesTab: () => activateTabUnlessInLesson(dispatch, COSTUMES_TAB_INDEX),
+    onActivateSoundsTab: () => activateTabUnlessInLesson(dispatch, SOUNDS_TAB_INDEX),
+    // === Smalruby: End of lesson tab lock ===
     // === Smalruby: Start of ruby tab ===
-    onActivateRubyTab: () => dispatch(activateTab(RUBY_TAB_INDEX)),
+    onActivateRubyTab: () => activateTabUnlessInLesson(dispatch, RUBY_TAB_INDEX),
     // === Smalruby: End of ruby tab ===
     // === Smalruby: Start of onSetPlatform prop rename ===
     onSetPlatform: platform => dispatch(setPlatform(platform)),

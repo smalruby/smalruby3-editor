@@ -24,6 +24,10 @@ import { maxFitLevel, nextFitLevel } from './toolbar-fit.js';
 const RubyToolbar = (props) => {
     const intl = useIntl();
     const [showMoreMenu, setShowMoreMenu] = useState(false);
+    // 答えを書く問題のあいだ（components/lesson-answer/）は、使える部品だけにする
+    const { lesson = null } = props;
+    const handleLessonReset = lesson && lesson.onReset;
+    const canEdit = !lesson || lesson.isEditable;
     const [keyboardVisible, setKeyboardVisible] = useState(false);
     const moreMenuRef = useRef(null);
     const moreMenuButtonRef = useRef(null);
@@ -54,6 +58,7 @@ const RubyToolbar = (props) => {
     const narrowSpaces = fitLevel >= 3;
     // Parts that change the width of the toolbar of the Ruby tab
     const hasCommandList = !!props.onToggleCommandList;
+    const lessonKind = lesson ? `${lesson.isEditable}` : '';
 
     const placeParts = useCallback((level) => {
         if (fitLevelRef.current === level) return;
@@ -82,7 +87,7 @@ const RubyToolbar = (props) => {
     useLayoutEffect(() => {
         fullWidthsRef.current = [];
         placeParts(0);
-    }, [dnclMode, problemSettingsPatternId, intl.locale, hasCommandList, placeParts]);
+    }, [dnclMode, problemSettingsPatternId, intl.locale, hasCommandList, lessonKind, placeParts]);
 
     // Before the paint, so that the toolbar is never seen too wide; again after the middle part has moved, and
     // when the letters change (the pattern is read from the editor text while the student writes, and the
@@ -91,7 +96,7 @@ const RubyToolbar = (props) => {
     useLayoutEffect(() => {
         renderedFitLevelRef.current = fitLevel;
         measureMiddle();
-    }, [dnclMode, fitLevel, problemSettingsPatternId, intl.locale, hasCommandList, measureMiddle]);
+    }, [dnclMode, fitLevel, problemSettingsPatternId, intl.locale, hasCommandList, lessonKind, measureMiddle]);
 
     useEffect(() => {
         const toolbar = toolbarRef.current;
@@ -428,17 +433,19 @@ const RubyToolbar = (props) => {
                 <button
                     className={styles.iconButton}
                     data-testid="ruby-toolbar-execute"
-                    onClick={handleExecuteLine}
+                    onClick={lesson ? lesson.onRun : handleExecuteLine}
                     disabled={!props.editorRef}
-                    aria-label={intl.formatMessage(executeMessage)}
-                    title={intl.formatMessage(executeMessage)}
+                    // 押せないあいだもフォーカスとツールチップが届くように、disabled ではなく aria-disabled にする
+                    aria-disabled={lesson ? !lesson.canRun : null}
+                    aria-label={lesson ? lesson.runTitle : intl.formatMessage(executeMessage)}
+                    title={lesson ? lesson.runTitle : intl.formatMessage(executeMessage)}
                 >
                     <img src={props.isRunning ? iconStop : iconPlay} alt="" />
                 </button>
             </div>
 
             {/* Edit Part */}
-            <div className={`${styles.toolbarPart} ${styles.modDashedBorder}`}>
+            <div className={`${styles.toolbarPart} ${styles.modDashedBorder}`} hidden={!canEdit}>
                 <div className={styles.buttonGroup}>
                     <button
                         className={styles.iconButton}
@@ -507,7 +514,7 @@ const RubyToolbar = (props) => {
 
             {/* Auto Correct Switch: the same switch as the line numbers and the rules, so that ON / OFF
                 can be seen (Issue #2605. docs/design-system/components/buttons.md の「スイッチ」) */}
-            {!autoCorrectOutOfToolbar && (
+            {!autoCorrectOutOfToolbar && canEdit && (
                 <div className={`${styles.toolbarPart} ${styles.modDashedBorder}`}>
                     <ToggleSwitch
                         checked={props.autoCorrectEnabled}
@@ -521,7 +528,23 @@ const RubyToolbar = (props) => {
 
             {/* Center: Navigation. The Japanese tab has no sprite selector (Issue #2453); it shows the rules
                 of the problem there instead, where 「変える」 gets the whole height of the toolbar (#1731 D104) */}
-            {!middleOutOfToolbar && (
+            {lesson && (
+                <div className={`${styles.toolbarPart} ${styles.modCenter}`}>
+                    {lesson.isEditable ? (
+                        <button
+                            className={styles.lessonReset}
+                            data-testid="lesson-answer-reset"
+                            type="button"
+                            onClick={handleLessonReset}
+                        >
+                            {lesson.resetLabel}
+                        </button>
+                    ) : (
+                        <span data-testid="lesson-answer-read-only">{lesson.note}</span>
+                    )}
+                </div>
+            )}
+            {!middleOutOfToolbar && !lesson && (
                 <div className={`${styles.toolbarPart} ${styles.modDashedBorder} ${styles.modCenter}`}>
                     {props.dnclMode ? (
                         props.onOpenProblemSettings && (
@@ -580,7 +603,7 @@ const RubyToolbar = (props) => {
             )}
             {/* The switch of the line numbers and the rules: the read mode / the write mode of
                 the Japanese tab (Issue #2380, #2453. docs/design-system/components/buttons.md の「スイッチ」) */}
-            {props.dnclMode && !rulesOutOfToolbar && (
+            {props.dnclMode && !rulesOutOfToolbar && !lesson && (
                 <div className={`${styles.toolbarPart} ${styles.modDashedBorder}`}>
                     <ToggleSwitch
                         checked={props.readMode}
@@ -595,7 +618,7 @@ const RubyToolbar = (props) => {
             {/* === Smalruby: End of mode toggle group === */}
 
             {/* More Menu Part */}
-            <div className={styles.toolbarPart}>
+            <div className={styles.toolbarPart} hidden={Boolean(lesson)}>
                 <div
                     className={styles.moreMenuWrapper}
                     ref={moreMenuRef}
@@ -751,6 +774,16 @@ RubyToolbar.propTypes = {
     onProblemSettingsPlaceChange: PropTypes.func,
     commandListOpen: PropTypes.bool,
     onToggleCommandList: PropTypes.func,
+    // 答えを書く問題のあいだの、▶ の動き・押せない理由・使える部品
+    lesson: PropTypes.shape({
+        canRun: PropTypes.bool.isRequired,
+        isEditable: PropTypes.bool.isRequired,
+        note: PropTypes.string.isRequired,
+        onReset: PropTypes.func.isRequired,
+        onRun: PropTypes.func.isRequired,
+        resetLabel: PropTypes.string.isRequired,
+        runTitle: PropTypes.string.isRequired,
+    }),
     locale: PropTypes.string,
 };
 

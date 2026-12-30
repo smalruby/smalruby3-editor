@@ -13,6 +13,9 @@ import MicIndicator from '../mic-indicator/mic-indicator.jsx';
 // === Smalruby: Start of console ===
 import SmalrubyConsole from '../smalruby-console/smalruby-console.jsx';
 // === Smalruby: End of console ===
+// === Smalruby: Start of lesson mode ===
+import {useIsLessonProgramShown} from '../../lib/lessons/answer-problems/lesson-program.js';
+// === Smalruby: End of lesson mode ===
 import {STAGE_DISPLAY_SIZES} from '../../lib/layout-constants.js';
 import {getStageDimensions} from '../../lib/screen-utils.js';
 import styles from './stage.css';
@@ -47,6 +50,9 @@ const StageComponent = props => {
     } = props;
 
     const stageDimensions = getStageDimensions(stageSize, isFullScreen);
+    // === Smalruby: Start of lesson mode ===
+    const answersInRightColumn = useIsLessonProgramShown();
+    // === Smalruby: End of lesson mode ===
 
     return (
         <React.Fragment>
@@ -64,8 +70,12 @@ const StageComponent = props => {
                     // === Smalruby: End of studuino practice board in the right column ===
                     // === Smalruby: Start of koshien practice game in the right column ===
                     // the practice game of the Smalruby Koshien fills the right column in place of the stage
-                    {[styles.hiddenForConsole]: koshienGameInColumn}
+                    {[styles.hiddenForConsole]: koshienGameInColumn},
                     // === Smalruby: End of koshien practice game in the right column ===
+                    // === Smalruby: Start of lesson mode ===
+                    // the answers of a lesson fill the right column in place of the stage
+                    {[styles.hiddenForConsole]: answersInRightColumn}
+                    // === Smalruby: End of lesson mode ===
                 )}
                 onDoubleClick={onDoubleClick}
             >

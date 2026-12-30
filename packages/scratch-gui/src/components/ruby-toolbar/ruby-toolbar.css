@@ -384,3 +384,27 @@
         min-height: $size-touch-target;
     }
 }
+
+/* 答えを書く問題のあいだの部品（docs/lessons/README.md の「答えを書く問題」） */
+.toolbarPart[hidden] {
+    display: none;
+}
+
+.iconButton[aria-disabled='true'] {
+    cursor: not-allowed;
+}
+
+.iconButton[aria-disabled='true'] img {
+    opacity: 0.3;
+}
+
+.lessonReset {
+    padding: 0.125rem 0.625rem;
+    border: 1px solid $color-border;
+    border-radius: $radius-small;
+    background-color: $color-surface;
+    color: $color-text;
+    font: inherit;
+    white-space: nowrap;
+    cursor: pointer;
+}

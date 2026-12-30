@@ -32,7 +32,7 @@ export const HINT_TARGETS = Object.freeze({
     // ルビータブのエディタとツールバー（Ruby のコース。行・▶・命令一覧のスイッチは `focus` で指す）
     RUBY_EDITOR: 'ruby-editor',
     RUBY_TOOLBAR: 'ruby-toolbar',
-    // 答えを書く問題の、左のプログラム（components/lesson-answer/）
+    // 答えを書く問題のあいだの、日本語タブのエディタ（containers/ruby-tab.jsx）
     ANSWER_PROGRAM: 'answer-program',
     KEYBOARD: 'keyboard',
 });
@@ -119,10 +119,10 @@ const HINT_GROUPS = [
         corner: HINT_CORNERS.CODE_AREA,
         area: HINT_TARGETS.ANSWER_PROGRAM,
         free: {
-            // 動かしたあとに左の下に出る「1 行ずつ見る」
-            above: '[data-testid="lesson-answer-follow"]',
+            // エディタの下の端（キーの説明と、動かしたあとに出る「1 行ずつ見る」）
+            above: '[data-testid="lesson-answer-foot"]',
             // プログラムの行
-            keep: ['[data-testid^="lesson-answer-line-"]'],
+            keep: ['[data-testid="lesson-answer-program-area"] .view-line'],
             panel: '[data-testid="lesson-answer-panel"]',
             // 右の欄のいちばん下のボタン
             keepInPanel: ['[data-testid="lesson-answer-reveal"]', '[data-testid="lesson-answer-next"]'],
