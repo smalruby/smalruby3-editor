@@ -87,7 +87,8 @@ const openFromLibrary = async (challengeId) => {
 const insertCode = async (hatOpcode) => {
     await openHint();
     await findByXpath(byTestId('lesson-hint'));
-    for (let i = 0; i < 10 && (await countByTestId('lesson-hint-insert-code')) === 0; i++) {
+    // いちばん長い「つかまえよう」は 14 ページ
+    for (let i = 0; i < 20 && (await countByTestId('lesson-hint-insert-code')) === 0; i++) {
         await clickByTestId('lesson-hint-next');
     }
     await confirmInsertCode();

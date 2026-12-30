@@ -293,10 +293,10 @@ describe('Smalruby Lessons: hint balloon', () => {
         await driver.manage().window().setRect({ width: 1300, height: 800 });
         await waitForLoadingFinished();
         await driver.executeScript(`window.localStorage.removeItem(${JSON.stringify(SPOTLIGHT_SEEN_KEY)})`);
-        // ヒント 6 が「緑の旗を押して、ネズミをにがそう」（旗を指し、照らすページ）
+        // ヒント 13 が「緑の旗を押して、マウスでネズミをにがそう」（旗を指し、照らすページ）
         await startChallenge(driver, 'blocks-l3-catch');
         await findByXpath(byTestId('lesson-hint'));
-        for (let i = 0; i < 5; i++) await clickByTestId(driver, 'lesson-hint-next');
+        for (let i = 0; i < 12; i++) await clickByTestId(driver, 'lesson-hint-next');
         expect(await attrByTestId(driver, 'lesson-hint', 'data-target')).toBe('green-flag');
         await findByXpath(byTestId('lesson-hint-press-ring'));
         await driver.sleep(500);

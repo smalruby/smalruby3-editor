@@ -93,7 +93,7 @@ test('a page to choose a sprite and use the palette is told so (#5085)', async (
     const { getByTestId } = renderContainer({
         ...baseProps(),
         current,
-        hint: hintFor(1, { step: current.challenge.steps[1] }),
+        hint: hintFor(1, { step: { ...current.challenge.steps[1], alsoTarget: 'palette' } }),
     });
     await flush();
     expect(getByTestId('lesson-hint').getAttribute('data-side')).toBe('code-area-bottom');

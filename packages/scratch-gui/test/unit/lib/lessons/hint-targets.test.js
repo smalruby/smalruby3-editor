@@ -80,7 +80,7 @@ describe('hint targets: data', () => {
     test('alsoTarget marks the pages that choose a sprite and then use a block of the palette (#5085)', () => {
         const pages = allSteps();
         const marked = pages.filter(({ step }) => step.alsoTarget);
-        expect(marked).toHaveLength(18);
+        expect(marked).toHaveLength(17);
         marked.forEach(({ step }) => {
             const places = [step.target, step.alsoTarget];
             expect(places).toContain(HINT_TARGETS.SPRITE_LIST);
@@ -109,7 +109,7 @@ describe('hint targets: data', () => {
         );
         expect(pages.map(({ step }) => [step.title.id, step.target, step.spotlight])).toEqual([
             ['gui.lessons.challenge.blocks-l2-chase.step5', HINT_TARGETS.STAGE, true],
-            ['gui.lessons.challenge.blocks-l1-if.step6', HINT_TARGETS.STAGE, true],
+            ['gui.lessons.challenge.blocks-l1-if.step8', HINT_TARGETS.STAGE, true],
         ]);
     });
 

@@ -627,9 +627,14 @@ describe('lesson courses', () => {
             expect(hints(c)).toEqual([
                 ['palette', 'when_flag_clicked do\nend\n', false],
                 ['palette', 'when_flag_clicked do\n  loop do\n  end\nend\n', false],
-                // 「ずっと」の中・「もし」の穴に入れた並び（#1582）
                 ['palette', 'loop do\n  if false\n  else\n  end\nend\n', false],
                 ['palette', 'if touching?("_mouse_")\nelse\nend\n', false],
+                ['palette', 'if touching?("_mouse_")\n  say("くすぐったい！")\nelse\nend\n', false],
+                [
+                    'palette',
+                    'if touching?("_mouse_")\n  say("くすぐったい！")\nelse\n  say("くすぐったい！")\nend\n',
+                    false,
+                ],
                 [
                     'code-area',
                     'if touching?("_mouse_")\n  say("くすぐったい！")\nelse\n  say("さわってみて")\nend\n',
@@ -639,11 +644,13 @@ describe('lesson courses', () => {
             ]);
             expect(c.steps.map((s) => jaText(s.title))).toEqual([
                 '黄色い「イベント」の「旗が押されたとき」をスクリプトエリアへドラッグしよう。',
-                '旗のブロックの下に「ずっと」をつなげよう。',
-                '「ずっと」の中に「もし〜なら でなければ」を入れよう。',
-                '水色の「調べる」から、六角形のブロックを「もし」の六角形の穴に入れよう。',
-                '上と下に「言う」を入れて、それぞれのセリフを書こう。',
-                '緑の旗を押して、マウスをネコに重ねたり、はなしたりしよう。止めるときは、赤い●の停止ボタンを押そう。',
+                'その下に、オレンジの「制御」の「ずっと」をくっつけよう。',
+                '「ずっと」の口の中に、オレンジの「制御」の「もし〜なら でなければ」を入れよう。\n口が 2 つあるほうだよ。',
+                '「もし」と「なら」のあいだに、水色の「調べる」の六角形の「マウスのポインターに触れた」を入れよう。',
+                '上の口の中に、紫の「見た目」の「くすぐったい！と言う」を入れよう。',
+                '「でなければ」の下の口の中に、「くすぐったい！と言う」をもう 1 つ入れよう。',
+                'いま入れた「言う」の「くすぐったい！」を、「さわってみて」に書きかえよう。',
+                '緑の旗を押して、マウスをネコに重ねたり、はなしたりしよう。言うことがかわれば OK。\n止めるときは、赤い●の停止ボタンを押そう。',
             ]);
             expect(c.debug.map(jaText)).toEqual([
                 'セリフがかわらないときは、「言う」が「もし」の中と「でなければ」の中に 1 つずつ入っているか見よう。',
@@ -677,22 +684,27 @@ describe('lesson courses', () => {
             });
             expect(hints(c)).toEqual([
                 ['palette', 'when_clicked do\nend\n', false],
-                // つなげる相手とつないだ並び（#1582）
-                ['palette', 'when_clicked do\n  ask("なまえは？")\nend\n', false],
-                ['palette', 'ask("なまえは？")\nsay(answer, 2)\n', false],
-                // 「聞いて待つ」の上に入れるので、その下に「聞いて待つ」をつないだ絵（#1580）
+                ['palette', 'when_clicked do\n  timer.reset\nend\n', false],
                 ['palette', 'timer.reset\nask("なまえは？")\n', false],
-                // 「と」1 つだけを描く（`.to_s` を付けると「(タイマー) と ()」が入れ子になる）
-                ['palette', 'say(answer, 2)\nsay(timer.value + "秒でした", 2)\n', false],
+                ['palette', 'ask("なまえは？")\nsay("こんにちは！", 2)\n', false],
+                ['palette', 'say("" + "", 2)\n', false],
+                ['palette', 'say(timer.value + "", 2)\n', false],
+                ['code-area', 'say(timer.value + "秒でした", 2)\n', false],
+                ['palette', 'say(timer.value + "秒でした", 2)\nsay("こんにちは！", 2)\n', false],
+                ['palette', 'say(timer.value + "秒でした", 2)\nsay(answer, 2)\n', false],
                 ['stage', null, false],
             ]);
             expect(c.steps.map((s) => jaText(s.title))).toEqual([
                 '黄色い「イベント」の「このスプライトが押されたとき」をスクリプトエリアへドラッグしよう。',
-                '水色の「調べる」の「聞いて待つ」をつなげよう。「なまえは？」と聞くよ。',
-                '「言う」をつなげて、白いところに、丸い「答え」のブロックを入れよう。',
-                '「聞いて待つ」の上に「タイマーをリセット」を入れよう。タイマーは 0 から数えはじめるよ。',
-                '「言う」をもう 1 つつなげて、緑の「演算」の「と」で、丸い「タイマー」と「秒でした」をつないで入れよう。',
-                'ネコを押して、下に出る入力らんに名前を書いて ✓ を押そう。',
+                '水色の「調べる」の「タイマーをリセット」を、下にくっつけよう。タイマーは 0 から数えはじめるよ。',
+                'その下に、水色の「聞いて待つ」をくっつけよう。「なまえは？」と聞くよ。',
+                'その下に、紫の「見た目」の「2 秒言う」をくっつけよう。',
+                '緑の「演算」の「（ ）と（ ）」を、「2 秒言う」の言葉の白いところに入れよう。',
+                '「と」の左に、水色の丸い「タイマー」を入れよう。',
+                '「と」の右に、「秒でした」と書こう。',
+                '「2 秒言う」をもう 1 つ、いちばん下にくっつけよう。',
+                '水色の丸い「答え」を、いま置いた「2 秒言う」の言葉の白いところに入れよう。',
+                'ネコを押して、出てきたらんに名前を書いて ✓ を押そう。ネコが秒数と名前を言えば OK。',
             ]);
             expect(c.debug.map(jaText)).toEqual([
                 '「答え」という文字を言ってしまうときは、文字を書いたのではなく、丸い「答え」のブロックを入れたか見よう。',
@@ -715,8 +727,8 @@ describe('lesson courses', () => {
                 { type: 'said', equalsAnswer: true },
             ]);
             expect(localizeCode(c.code, 'ja')).toBe(
-                'when_clicked do\n  timer.reset\n  ask("なまえは？")\n  say(answer, 2)\n' +
-                    '  say(timer.value + "秒でした", 2)\nend\n',
+                'when_clicked do\n  timer.reset\n  ask("なまえは？")\n  say(timer.value + "秒でした", 2)\n' +
+                    '  say(answer, 2)\nend\n',
             );
         });
 
@@ -736,24 +748,25 @@ describe('lesson courses', () => {
             });
             expect(hints(c)).toEqual([
                 ['palette', 'when_clicked do\nend\n', false],
-                // つなげる相手・入れる相手とつないだ並び（#1582）
                 ['palette', 'when_clicked do\n  ask("4+3=?")\nend\n', false],
-                [
-                    'palette',
-                    'ask("4+3=?")\nif false\n  say("正解です", 2)\nelse\n  say("ちがいます", 2)\nend\n',
-                    false,
-                ],
+                ['palette', 'ask("4+3=?")\nif false\nelse\nend\n', false],
+                ['palette', 'if false\n  say("正解です", 2)\nelse\nend\n', false],
+                ['palette', 'if false\n  say("正解です", 2)\nelse\n  say("正解です", 2)\nend\n', false],
+                ['code-area', 'if false\n  say("正解です", 2)\nelse\n  say("ちがいます", 2)\nend\n', false],
                 ['palette', 'if "" == 7\n  say("正解です", 2)\nelse\n  say("ちがいます", 2)\nend\n', false],
-                ['code-area', 'answer == 7\n', false],
+                ['palette', 'if answer == 7\n  say("正解です", 2)\nelse\n  say("ちがいます", 2)\nend\n', false],
                 ['stage', null, false],
             ]);
             expect(c.steps.map((s) => jaText(s.title))).toEqual([
                 '黄色い「イベント」の「このスプライトが押されたとき」をスクリプトエリアへドラッグしよう。',
-                '「聞いて待つ」をつなげて、問題を出そう。',
-                'オレンジの「制御」の「もし〜なら でなければ」をつなげて、上と下に「言う」を入れよう。上は「正解です」、下は「ちがいます」にしよう。',
-                '緑の「演算」の「=」を、「もし」の穴に入れよう。',
-                '「=」の左に「答え」を入れよう。右は 7 のままでいいよ。',
-                '7 と、7 じゃない数の両方をためそう。',
+                'その下に、水色の「調べる」の「4+3=? と聞いて待つ」をくっつけよう。',
+                'その下に、オレンジの「制御」の「もし〜なら でなければ」をくっつけよう。\n口が 2 つあるほうだよ。',
+                '上の口の中に、紫の「見た目」の「正解ですと 2 秒言う」を入れよう。',
+                '「でなければ」の下の口の中に、「正解ですと 2 秒言う」をもう 1 つ入れよう。',
+                'いま入れた「2 秒言う」の「正解です」を、「ちがいます」に書きかえよう。',
+                '「もし」と「なら」のあいだに、緑の「演算」の六角形の「=」を入れよう。右は 7 のままでいいよ。',
+                '「=」の左の白いところに、水色の丸い「答え」を入れよう。',
+                'ネコを押して、出てきたらんに 7 と書いて ✓ を押そう。ネコが「正解です」と言えば OK。\nもう 1 回押して、7 じゃない数も試そう。「ちがいます」と言えば OK。',
             ]);
             expect(c.debug.map(jaText)).toEqual([
                 'いつも「ちがいます」になるときは、「=」の左に「答え」、右に 7 が入っているか見よう。数は半角の 7 で入れよう。',
@@ -779,15 +792,23 @@ describe('lesson courses', () => {
             });
             expect(hints(c)).toEqual([
                 ['palette', null, false],
+                ['palette', 'when_flag_clicked do\nend\n', false],
                 ['palette', 'when_flag_clicked do\n  $回数 = 0\nend\n', false],
-                ['palette', 'when_clicked do\n  $回数 += 1\n  say($回数)\nend\n', false],
+                ['palette', 'when_clicked do\nend\n', false],
+                ['palette', 'when_clicked do\n  $回数 += 1\nend\n', false],
+                ['palette', '$回数 += 1\nsay("こんにちは！")\n', false],
+                ['palette', '$回数 += 1\nsay($回数)\n', false],
                 ['stage', null, false],
             ]);
             expect(c.steps.map((s) => jaText(s.title))).toEqual([
-                'オレンジの「変数」で「変数を作る」を押して、「回数」という変数を作ろう。',
-                '1 つめのプログラム: 緑の旗を押したら「回数」を 0 にもどそう。',
-                '2 つめのプログラムを、緑の旗のプログラムとはべつに作ろう。黄色い「イベント」の「このスプライトが押されたとき」を新しく置いて、その下で 1 ふやして、その数を言おう。',
-                '緑の旗を押してから、ネコを 3 回押そう。ステージの左上にも数が出るよ。',
+                'オレンジの「変数」の「変数を作る」を押して、「回数」という名前で作ろう。ステージの左上に出たら OK。',
+                '黄色い「イベント」の「旗が押されたとき」をスクリプトエリアへドラッグしよう。',
+                'その下に、「変数」の「回数を 0 にする」をくっつけよう。旗を押すたびに、0 にもどるよ。',
+                '2 つめのプログラムを作ろう。黄色い「このスプライトが押されたとき」を、はなれた場所に置こう。',
+                'その下に、「変数」の「回数を 1 ずつ変える」をくっつけよう。',
+                'その下に、紫の「見た目」の「言う」をくっつけよう。',
+                'オレンジの丸い「回数」を、「言う」の白いところに入れよう。',
+                '緑の旗を押してから、ネコを 3 回押そう。ネコが「3」と言えば OK。',
             ]);
             expect(c.debug.map(jaText)).toEqual([
                 '押すたびに 1 にもどるときは、「0 にする」が「押されたとき」のほうに入っていないか見よう。',
@@ -826,17 +847,23 @@ describe('lesson courses', () => {
             expect(c.setup).toBeNull();
             expect(hints(c)).toEqual([
                 ['sprite-list', null, true],
-                ['sprite-list', 'when_clicked do\n  broadcast("あいさつ")\nend\n', false],
                 ['sprite-list', null, false],
+                ['palette', 'when_clicked do\nend\n', false],
+                ['palette', 'when_clicked do\n  broadcast("あいさつ")\nend\n', false],
+                ['sprite-list', null, false],
+                ['palette', 'when_receive("あいさつ") do\nend\n', false],
                 ['palette', 'when_receive("あいさつ") do\n  say("やあ！", 2)\nend\n', false],
                 ['stage', null, false],
             ]);
             expect(c.steps.map((s) => jaText(s.title))).toEqual([
-                'スプライトペインの「スプライトを選ぶ」から、ペンギンを足そう。ペンギンは「Penguin」という名前のスプライトだよ。',
-                'ネコをえらんで、「押されたとき」と「送る」をつなげよう。▼の「新しいメッセージ」で「あいさつ」を作ろう。',
-                'ペンギンをえらぶと、スクリプトエリアが空になるよ。プログラムはスプライトごとにあるんだ。',
-                'ペンギンに「受け取ったとき」と「言う」をつなげよう。',
-                'ネコを押してみよう。',
+                '右下のスプライトペインの「スプライトを選ぶ」を押して、「Penguin」という名前のペンギンをえらぼう。\nスプライトペインに、ペンギンがふえたら OK。',
+                'スプライトペインで**ネコをえらぼう**。はじめに、ネコのプログラムを作るよ。',
+                '黄色い「イベント」の「このスプライトが押されたとき」をスクリプトエリアへドラッグしよう。',
+                'その下に、黄色い「（ ）を送る」をくっつけよう。\n**▼ の「新しいメッセージ」**を押して、「あいさつ」を作ろう。',
+                'スプライトペインで**ペンギンをえらぼう**。スクリプトエリアが空になるよ。\nプログラムは、スプライトごとにあるんだ。',
+                '黄色い「（ ）を受け取ったとき」をスクリプトエリアへドラッグしよう。\n▼ が「あいさつ」になっていれば OK。ちがうときは、▼ でえらぼう。',
+                'その下に、紫の「見た目」の「やあ！と 2 秒言う」をくっつけよう。',
+                'ステージのネコを押そう。ペンギンが「やあ！」と言えば OK。\nネコがかくれているときは、ペンギンをドラッグして動かそう。',
             ]);
             expect(c.debug.map(jaText)).toEqual([
                 'ペンギンが言わないときは、「送る」と「受け取ったとき」のメッセージの名前が同じか見よう。',
@@ -872,13 +899,15 @@ describe('lesson courses', () => {
             expect(c.setup).toBeNull();
             expect(hints(c)).toEqual([
                 ['extension-button', null, true],
+                ['palette', 'when_clicked do\nend\n', false],
                 ['palette', 'when_clicked do\n  text2speech.speak("ボタンが押されました")\nend\n', false],
                 ['stage', null, false],
             ]);
             expect(c.steps.map((s) => jaText(s.title))).toEqual([
-                '左下のボタンから「音声合成」をえらぼう。ブロックパレットに新しいなかまがふえるよ。',
-                '「押されたとき」に「しゃべる」をつなげよう。ことばは「ボタンが押されました」になっているよ。',
-                'ネコを押してみよう。',
+                '左下の拡張機能のボタンを押して、「音声合成」をえらぼう。\nブロックパレットに「音声合成」のなかまがふえたら OK。',
+                '黄色い「イベント」の「このスプライトが押されたとき」をスクリプトエリアへドラッグしよう。',
+                'その下に、緑の「音声合成」の「ボタンが押されましたとしゃべる」をくっつけよう。',
+                'ステージのネコを押そう。「ボタンが押されました」と声が聞こえれば OK。',
             ]);
             expect(c.debug.map(jaText)).toEqual([
                 '声が出ないときは、パソコンの音量を見よう。音声合成はインターネットにつながっていないと使えないよ。',
@@ -909,15 +938,23 @@ describe('lesson courses', () => {
             });
             expect(hints(c)).toEqual([
                 ['palette', null, false],
+                ['palette', 'when_flag_clicked do\nend\n', false],
                 ['palette', 'when_flag_clicked do\n  $トーク.clear\nend\n', false],
-                ['palette', 'when_clicked do\n  ask("メッセージは？")\n  $トーク.push(answer)\nend\n', false],
+                ['palette', 'when_clicked do\nend\n', false],
+                ['palette', 'when_clicked do\n  ask("メッセージは？")\nend\n', false],
+                ['palette', 'ask("メッセージは？")\n$トーク.push("なにか")\n', false],
+                ['palette', 'ask("メッセージは？")\n$トーク.push(answer)\n', false],
                 ['stage', null, false],
             ]);
             expect(c.steps.map((s) => jaText(s.title))).toEqual([
-                '「変数」の下の「リストを作る」を押して、「トーク」というリストを作ろう。ステージに空の箱が出るよ。',
-                '1 つめのプログラム: 緑の旗を押したら「トーク」を空にしよう。',
-                '2 つめのプログラムを、緑の旗のプログラムとはべつに作ろう。黄色い「イベント」の「このスプライトが押されたとき」を新しく置いて、その下で「メッセージは？」と聞いて、答えを「トーク」に追加しよう。',
-                '緑の旗を押してから、ネコを 3 回押して、メッセージを書こう。ステージの箱に、書いた順にたまっていくよ。',
+                'オレンジの「変数」の「リストを作る」を押して、「トーク」という名前で作ろう。ステージに空の箱が出たら OK。',
+                '黄色い「イベント」の「旗が押されたとき」をスクリプトエリアへドラッグしよう。',
+                'その下に、「変数」の「トークのすべてを削除する」をくっつけよう。旗を押すたびに、箱が空になるよ。',
+                '2 つめのプログラムを作ろう。黄色い「このスプライトが押されたとき」を、はなれた場所に置こう。',
+                'その下に、水色の「調べる」の「メッセージは？と聞いて待つ」をくっつけよう。',
+                'その下に、「変数」の「（ ）をトークに追加する」をくっつけよう。',
+                '水色の丸い「答え」を、いま置いたブロックの白いところに入れよう。',
+                '緑の旗を押してから、ネコを 3 回押して、メッセージを書こう。ステージの箱に 3 つならべば OK。',
             ]);
             expect(c.debug.map(jaText)).toEqual([
                 '1 つしかたまらないときは、「すべてを削除する」が「押されたとき」のほうに入っていないか見よう。',
@@ -1315,8 +1352,12 @@ describe('lesson courses', () => {
             );
             expect(enHints('blocks-l1-count')).toEqual([
                 null,
+                'when_flag_clicked do\nend\n',
                 'when_flag_clicked do\n  $count = 0\nend\n',
-                'when_clicked do\n  $count += 1\n  say($count)\nend\n',
+                'when_clicked do\nend\n',
+                'when_clicked do\n  $count += 1\nend\n',
+                '$count += 1\nsay("Hello!")\n',
+                '$count += 1\nsay($count)\n',
                 null,
             ]);
             expect(enText(challenge('blocks-l1-count').steps[0].title)).toContain('"count"');
@@ -1327,19 +1368,23 @@ describe('lesson courses', () => {
             });
             expect(enHints('blocks-l1-broadcast')).toEqual([
                 null,
+                null,
+                'when_clicked do\nend\n',
                 'when_clicked do\n  broadcast("hello")\nend\n',
                 null,
+                'when_receive("hello") do\nend\n',
                 'when_receive("hello") do\n  say("Hi!", 2)\nend\n',
                 null,
             ]);
             expect(enText(challenge('blocks-l1-broadcast').task)).toContain('"Hi!"');
-            expect(enText(challenge('blocks-l1-broadcast').steps[1].title)).toContain('"hello"');
+            expect(enText(challenge('blocks-l1-broadcast').steps[3].title)).toContain('"hello"');
 
             expect(enCode('blocks-l1-speak').code).toBe(
                 'when_clicked do\n  text2speech.speak("The button was clicked")\nend\n',
             );
             expect(enHints('blocks-l1-speak')).toEqual([
                 null,
+                'when_clicked do\nend\n',
                 'when_clicked do\n  text2speech.speak("The button was clicked")\nend\n',
                 null,
             ]);
@@ -1351,8 +1396,12 @@ describe('lesson courses', () => {
             );
             expect(enHints('blocks-l1-message-list')).toEqual([
                 null,
+                'when_flag_clicked do\nend\n',
                 'when_flag_clicked do\n  $talk.clear\nend\n',
-                'when_clicked do\n  ask("Message?")\n  $talk.push(answer)\nend\n',
+                'when_clicked do\nend\n',
+                'when_clicked do\n  ask("Message?")\nend\n',
+                'ask("Message?")\n$talk.push("thing")\n',
+                'ask("Message?")\n$talk.push(answer)\n',
                 null,
             ]);
             expect(enText(challenge('blocks-l1-message-list').task)).toContain('"talk"');
@@ -2792,6 +2841,20 @@ describe('kyou-kara-programmer: what chapter 1 of the book teaches (#2805)', () 
             control: ['control_forever'],
             motion: ['motion_pointtowards', 'motion_movesteps'],
         });
+        expect(c.steps.map((s) => [s.target, localizeCode(s.blocks, 'ja'), s.spotlight])).toEqual([
+            ['palette', 'when_flag_clicked do\nend\n', false],
+            ['palette', 'when_flag_clicked do\n  loop do\n  end\nend\n', false],
+            ['palette', 'loop do\n  point_towards("_mouse_")\nend\n', false],
+            ['palette', 'loop do\n  point_towards("_mouse_")\n  move(10)\nend\n', false],
+            ['stage', null, true],
+        ]);
+        expect(c.steps.map((s) => ja[s.title.id])).toEqual([
+            '黄色い「イベント」の「旗が押されたとき」をスクリプトエリアへドラッグしよう。',
+            'その下に、オレンジの「制御」の「ずっと」をくっつけよう。',
+            '「ずっと」の口の中に、青い「動き」の「マウスのポインターへ向ける」を入れよう。\nネコがマウスのほうを向くよ。',
+            '「マウスのポインターへ向ける」の下に、青い「10 歩動かす」をくっつけよう。\n向いて進むのをずっとくり返すから、追いかけるよ。',
+            '緑の旗を押して、マウスをステージの上で動かそう。ネコがマウスを追いかければ OK。\n止めるときは、赤い●の停止ボタンを押そう。',
+        ]);
         expect(c.goal).toEqual([
             {
                 type: 'uses',
@@ -2814,6 +2877,46 @@ describe('kyou-kara-programmer: what chapter 1 of the book teaches (#2805)', () 
     test('つかまえよう follows the message in lesson 3: the cat chases the mouse and says when it touches it', () => {
         const { lesson, challenge: c } = findChallenge('blocks-l3-catch');
         expect([lesson.id, c.number]).toEqual(['blocks-l3', 3]);
+        expect(c.steps.map((s) => [s.target, localizeCode(s.blocks, 'ja'), s.spotlight])).toEqual([
+            ['sprite-list', null, true],
+            ['palette', 'when_flag_clicked do\nend\n', false],
+            ['palette', 'when_flag_clicked do\n  loop do\n  end\nend\n', false],
+            ['palette', 'loop do\n  go_to("_mouse_")\nend\n', false],
+            ['sprite-list', null, false],
+            ['palette', 'when_flag_clicked do\nend\n', false],
+            ['palette', 'when_flag_clicked do\n  loop do\n  end\nend\n', false],
+            ['palette', 'loop do\n  point_towards("Mouse1")\nend\n', false],
+            ['palette', 'loop do\n  point_towards("Mouse1")\n  move(10)\nend\n', false],
+            ['palette', 'loop do\n  point_towards("Mouse1")\n  move(10)\n  if false\n  end\nend\n', false],
+            [
+                'palette',
+                'loop do\n  point_towards("Mouse1")\n  move(10)\n  if touching?("Mouse1")\n  end\nend\n',
+                false,
+            ],
+            [
+                'palette',
+                'loop do\n  point_towards("Mouse1")\n  move(10)\n  if touching?("Mouse1")\n    say("つかまえた！")\n  end\nend\n',
+                false,
+            ],
+            ['green-flag', null, true],
+        ]);
+        expect(c.steps.map((s) => ja[s.title.id])).toEqual([
+            '右下のスプライトペインの「スプライトを選ぶ」を押して、「Mouse1」という名前のネズミをえらぼう。\nスプライトペインに、ネズミがふえたら OK。',
+            'はじめに、ネズミのプログラムを作ろう。スプライトペインで「Mouse1」がえらばれていれば OK。\n黄色い「イベント」の「旗が押されたとき」をスクリプトエリアへドラッグしよう。',
+            'その下に、オレンジの「制御」の「ずっと」をくっつけよう。',
+            '「ずっと」の口の中に、青い「動き」の「（ ）へ行く」を入れよう。\n▼ で「マウスのポインター」をえらぼう。',
+            'スプライトペインで**ネコをえらぼう**。スクリプトエリアが空になるよ。\nネコのプログラムは、ネコをえらんでから作るよ。',
+            '黄色い「イベント」の「旗が押されたとき」をスクリプトエリアへドラッグしよう。',
+            'その下に、オレンジの「制御」の「ずっと」をくっつけよう。',
+            '「ずっと」の口の中に、青い「動き」の「（ ）へ向ける」を入れよう。\n▼ で「Mouse1」をえらぼう。',
+            '「Mouse1 へ向ける」の下に、青い「10 歩動かす」をくっつけよう。',
+            '「10 歩動かす」の下に、オレンジの「制御」の「もし〜なら」をくっつけよう。\n「ずっと」の口の中に入っていれば OK。',
+            '「もし」と「なら」のあいだに、水色の「調べる」の六角形の「（ ）に触れた」を入れよう。\n▼ で「Mouse1」をえらぼう。',
+            '「もし」の口の中に、紫の「見た目」の「つかまえた！と言う」を入れよう。',
+            '緑の旗を押して、マウスでネズミをにがそう。ネコがつかまえて「つかまえた！」と言えば OK。\nできたら、ファイルメニューの「コンピューターに保存する」で、名前を付けて保存しよう。',
+        ]);
+        // 「うまく動かないとき」のページも、ヒント 11 とブロックの表示と同じ書き方で言う
+        expect(ja['gui.lessons.challenge.blocks-l3-catch.debug1']).toContain('「に触れた」');
         expect(c.goal).toEqual([
             { type: 'sprites', min: 2 },
             {

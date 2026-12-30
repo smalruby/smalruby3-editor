@@ -359,7 +359,7 @@ Ruby プログラミング』の第 1 章で学ぶ「ネコがマウスを追い
 | 4 | `blocks-l1-repeat` | 1 のキーを押したら、「Canyon」という名前の背景と「Arctic」という名前の背景に 3 回かわる（**ステージのプログラム**） | `event_whenkeypressed` / `control_repeat` / `control_wait` / `looks_switchbackdropto` | ステージの 1 のキーのスクリプトで `control_repeat` が動き、`looks_switchbackdropto` が 6 回動いた |
 | 2-1 | `blocks-l2-chase` | 緑の旗を押したら、ネコがマウスのポインターをずっと追いかける（追いかける = 向ける + 進む を「ずっと」） | `event_whenflagclicked` / `control_forever` / `motion_pointtowards` / `motion_movesteps` | 旗のスクリプトで `TOWARDS` がマウスのポインターの `motion_pointtowards` と `motion_movesteps` が動き、ネコの位置が変わった（`moved`） |
 | 5 | `blocks-l1-if` | マウスでネコにさわったら「くすぐったい！」、さわっていないときは「さわってみて」と言う | `event_whenflagclicked` / `control_forever` / `control_if` / `control_if_else` / `sensing_touchingobject` / `looks_say` | 旗のスクリプトで `sensing_touchingobject` が動き、ちがうセリフ（`MESSAGE`）の `looks_say` が 2 種類動いた |
-| 6 | `blocks-l1-ask-answer` | ネコを押したら名前を聞いて、答えた名前と、答えるまでにかかった秒数を言う | `event_whenthisspriteclicked` / `sensing_resettimer` / `sensing_askandwait` / `sensing_answer` / `sensing_timer` / `operator_join` / `looks_sayforsecs` | スプライトを押したスクリプトで `sensing_resettimer` → `sensing_askandwait` の順に動き、`sensing_answer`・`sensing_timer`・`looks_sayforsecs` 2 回が動いた。答えと同じことばを言った |
+| 6 | `blocks-l1-ask-answer` | ネコを押したら名前を聞いて、答えるまでにかかった秒数と、答えた名前を言う | `event_whenthisspriteclicked` / `sensing_resettimer` / `sensing_askandwait` / `sensing_answer` / `sensing_timer` / `operator_join` / `looks_sayforsecs` | スプライトを押したスクリプトで `sensing_resettimer` → `sensing_askandwait` の順に動き、`sensing_answer`・`sensing_timer`・`looks_sayforsecs` 2 回が動いた。答えと同じことばを言った |
 | 7 | `blocks-l1-quiz` | ネコを押したら「4＋3＝？」と聞いて、7 なら「正解です」、ちがえば「ちがいます」と言う | `event_whenthisspriteclicked` / `sensing_askandwait` / `sensing_answer` / `control_if` / `control_if_else` / `operator_equals` / `looks_sayforsecs` | 答えが 7 のときに「正解です」（ja-Hira の「せいかいです」、en の "Correct" も可）、7 でないときに「ちがいます」（en の "Wrong" も可）を言った（両方） |
 | 8 | `blocks-l1-count` | ネコを押した回数を数えて、その数を言う。3 回押す | `event_whenflagclicked` / `event_whenthisspriteclicked` / `data_setvariableto` / `data_changevariableby` / `data_variable` / `looks_say` | 変数「回数」（ja-Hira の「かいすう」、en の `count` も可）が 3 以上になり、その値を言った |
 | 9 | `blocks-l1-broadcast` | ペンギンを足して、ネコを押したらペンギンが「やあ！」と言う（**2 つのスプライト**。『Penguin』という名前のスプライトだという説明はヒント 1 に書き、課題バーは短くする） | `event_whenthisspriteclicked` / `event_broadcast` / `event_whenbroadcastreceived` / `looks_sayforsecs` | スプライト 2 つ以上・押されたときで送る・**別のスプライト**が受け取ったときに言う（`sentBy: 'other'`） |
@@ -450,23 +450,20 @@ with its partner`）が、文言の言い方（正規表現 `NAMES_A_PARTNER`）
   「プログラムを入れる」がステージをえらんで（`vm.setEditingTarget`）Ruby タブの相手（`rubyCode.target`）も
   ステージにしてから入れるので、スプライトを編集中に押してもステージに入る。
 - **5 もし〜なら**: パレットには「もし <> なら」と「もし <> なら でなければ」の両方を出す（ヒント 3 は
-  「でなければ」のほう）。ヒント 2（「旗のブロックの下に『ずっと』をつなげよう」）の吹き出しは
-  `when_flag_clicked do\n  loop do\n  end\nend` で、旗のブロックとつないだ「ずっと」を描く（「ずっと」だけだと、
-  旗とつなげることが伝わらない）。ヒント 3 の吹き出しは `loop do\n  if false\n  else\n  end\nend` で、「ずっと」に
-  入れた空の穴の「もし <  > なら でなければ」を描く（Ruby → ブロックの変換は中身の無い `else` も「でなければ」として
-  残す）。ヒント 4 は「調べる」の六角形を穴に入れた「もし〜なら でなければ」。
-  チャレンジ 7 のヒント 3 も `if false` で、「聞いて待つ」の下につないで、中に「言う」2 つを入れた
-  「もし <  > なら でなければ」を描く。ヒント 4 はその穴に「=」を入れたもの。
+  「でなければ」のほう。文に「口が 2 つあるほうだよ」と書く）。ヒント 3 の吹き出しは `loop do\n  if false\n  else\n  end\nend` で、
+  「ずっと」に入れた空の穴の「もし <  > なら でなければ」を描く（Ruby → ブロックの変換は中身の無い `else` も「でなければ」として
+  残す）。「言う」は 1 つずつ入れる。パレットの「言う」は「くすぐったい！」だけなので、下の口に入れたあとで「さわってみて」に
+  書きかえるページを分けている（ヒント 6・7）。チャレンジ 7 の「正解です」→「ちがいます」（ヒント 5・6）も同じ。
 - **ヒントの絵は本番のビルドでも同じブロックになること**を `hint-pictures.test.js` が確かめる。本番のビルドは
   @ruby/prism のノードのクラス名を縮めるので、`constructor.name` でノードの種類を見る変換は、開発のビルドと
   本番のビルドで絵が変わる（中身の無い `else` が消えて「もし〜なら」になっていた）。テストはクラス名を縮めた
   状態でも全ヒントの絵の opcode が同じこと、Ruby の `else` の数だけ「もし〜なら でなければ」があることを見る。
-- **6 聞いて答えよう**: ヒント 4（「『聞いて待つ』の上に『タイマーをリセット』を入れよう」）の吹き出しは
-  `timer.reset` の下に `ask("なまえは？")`（en は "What's your name?"）をつないだ 2 つで描き、「聞いて待つ」の
-  上に置くことを見せる。`code` とヒント 5 の吹き出しは `timer.value + "秒でした"`（ヒントは「言う」に入れた形の `say(timer.value + "秒でした", 2)`）（「(タイマー) と (秒でした)」の
+- **6 聞いて答えよう**: **秒数を先に、名前をあとに言う**（`code` もヒントも同じ順）。名前を先に言うと、言っている 2 秒が
+  秒数に入り、答えるまでの時間より約 2 秒多くなるため。判定は言う順を見ないので、名前を先に言う作品も「できた！」になる
+  （`challenge-goals-per-locale-blocks.test.js` が確かめる）。`code` の秒数は `timer.value + "秒でした"`（「(タイマー) と (秒でした)」の
   「と」1 つ。子どもが作ったブロックから生成される Ruby も同じ形）。仕様の `timer.value.to_s + "秒でした"` は、
   `.to_s` も「(タイマー) と ()」の「と」になるので、入れると「と」2 つの入れ子になり子どもが作るものと見た目が
-  ちがう。秒数は 3.217 のような小数のまま言う（四捨五入は入れない）。
+  ちがう。ヒント 5・6 の絵は、「と」のまだ入れていない穴を空で描く。秒数は 3.217 のような小数のまま言う（四捨五入は入れない）。
 - **7 クイズを作ろう**: 比べ方は Scratch と同じなので、全角の「７」は 7 と等しくない（「ちがいます」になる）。
   ヒントの「うまく動かないときは」で半角の 7 を案内し、判定は `answer: {eq: 7}` と `{ne: 7}` の両方を見る。
 - **8 数えよう**: Ruby の `$回数` はステージの変数（ブロックの「すべてのスプライト用」）で、「変数を作る」の
@@ -621,6 +618,7 @@ with its partner`）が、文言の言い方（正規表現 `NAMES_A_PARTNER`）
   1 ページ目に書く（「五角形」「へこんだ箱」は分かりにくいので使わない。`courses.test.js` が確かめる）。どちらの端がとがる・くぼむかは
   相手のいる側で変わる（送信は相手の側がとがり、受信は送り手の側がくぼむ・両側にいれば両端）ので、そのチャレンジの図に合わせて
   「右端」「左端」「両端」を書く。
+- **ヒントの空の穴「（ ）」「( )」**: 中で行が折れないように、`splitEmphasis` が折れない空白に替えて出す。文言にはふつうの空白で書く。
 - **ヒントの強調（`**…**`）**: 文言の `**…**` は、吹き出しで淡い注意の地に濃い朱色の太字で出る（`$color-emphasis` /
   `$color-emphasis-background`・`lib/lessons/hint-text.js` の `splitEmphasis`。文字として出すので HTML にはならない）。スプライトを
   足すとえらばれているスプライトが変わり、えらびなおし忘れが多いので、別のスプライトをえらぶ手順の「〜をえらんで」「〜をえらびなおして」に
@@ -2737,7 +2735,7 @@ partner: {
     暗くならない: マウスを乗せて出したものは幕（481）より上の 491。タップで開いたままのもの（470）は、開くとヒントが小さくなって
     幕も消えるので、幕と一緒には出ない。
   - 旗を押してから、ステージのスプライトを押す・マウスを重ねるページには、旗を指すもの（`green-flag`。
-    `blocks-l3-catch` ヒント 6 など）と、ステージを指すもの（`stage`。`blocks-l1-if` ヒント 6 など）がある。吹き出しの場所は
+    `blocks-l3-catch` ヒント 13 など）と、ステージを指すもの（`stage`。`blocks-l1-if` ヒント 8 など）がある。吹き出しの場所は
     どちらも同じで、照らしたときの輪の場所だけが違う（指す場所に付く）。
   - スマホ（MobileGui）では、ステージが画面の外にあるので、ステージを指すページの吹き出しは画面の真ん中に出て、周りを暗くしない
     （旗を指すページは、サイドレールの再生ボタンを指して照らす）。
@@ -3418,17 +3416,17 @@ partner: {
 | `screenshots/0506-challenge6-ask-answer-hint1-1300x600.png` | チャレンジ 6「聞いて答えよう」のヒント 1（帽子のブロック「このスプライトが押されたとき」を描く） |
 | `screenshots/0507-challenge7-quiz-hint1-1300x600.png` | チャレンジ 7「クイズを作ろう」のヒント 1（帽子のブロック「このスプライトが押されたとき」を描く） |
 | `screenshots/0508-challenge8-count-hint1-1300x600.png` | チャレンジ 8「数えよう」のヒント 1（「変数を作る」） |
-| `screenshots/0512-challenge8-count-variables-1300x600.png` | チャレンジ 8 のパレット（「変数」カテゴリに「変数を作る」と許可した変数のブロックだけ。「ブロック定義」は無い） |
+| `screenshots/0512-challenge8-count-variables-1300x600.png` | チャレンジ 8 のヒント 3 のときのパレット（変数「回数」を作ったあと。「変数」カテゴリに「変数を作る」と許可した変数のブロックだけ。「ブロック定義」は無い） |
 | `screenshots/0513-challenge4-no-variables-1300x600.png` | チャレンジ 4 のパレット（変数を使わないので「変数」「ブロック定義」が無い） |
 | `screenshots/0514-challenge4-repeat-hint3-1300x600.png` | チャレンジ 4 のヒント 3（帽子のブロック「1 キーが押されたとき」を置く） |
 | `screenshots/0515-challenge4-repeat-hint5-1300x600.png` | チャレンジ 4 のヒント 5（「繰り返す」の中に入れる 4 つを、入れる並びのまま描く） |
-| `screenshots/0516-challenge7-quiz-hint3-1300x600.png` | チャレンジ 7 のヒント 3（「もし〜なら でなければ」と、その中の「言う」2 つ） |
-| `screenshots/0517-challenge9-broadcast-hint4-1300x600.png` | チャレンジ 9 のヒント 4（ペンギンの「あいさつを受け取ったとき」と「やあ！と 2 秒言う」） |
+| `screenshots/0516-challenge7-quiz-hint6-1300x600.png` | チャレンジ 7 のヒント 6（「もし〜なら でなければ」の下の口の「言う」を「ちがいます」に書きかえる） |
+| `screenshots/0517-challenge9-broadcast-hint7-1300x600.png` | チャレンジ 9 のヒント 7（ペンギンの「あいさつを受け取ったとき」と「やあ！と 2 秒言う」） |
 | `screenshots/0518-challenge3-click-say-hint5-1300x600.png` | チャレンジ 3 のヒント 5（ブロックの消し方。コードエリアを照らす。押して試すページより前） |
 | `screenshots/0519-challenge3-click-say-hint6-1300x600.png` | チャレンジ 3 のヒント 6（最後のヒント「ステージのスプライトをクリックしてみよう。」。ステージを照らす） |
 | `screenshots/0520-challenge5-if-hint2-1300x600.png` | チャレンジ 5 のヒント 2（旗のブロックとつないだ「ずっと」） |
 | `screenshots/0521-challenge5-if-hint3-1300x600.png` | チャレンジ 5 のヒント 3（空の穴の「もし <  > なら でなければ」） |
-| `screenshots/0522-challenge6-ask-answer-hint4-1300x600.png` | チャレンジ 6 のヒント 4（「タイマーをリセット」の下に「なまえは？と聞いて待つ」） |
+| `screenshots/0522-challenge6-ask-answer-hint3-1300x600.png` | チャレンジ 6 のヒント 3（「タイマーをリセット」の下に「なまえは？と聞いて待つ」） |
 
 ### チャレンジ 9〜11 のメモ
 
@@ -3452,7 +3450,7 @@ partner: {
 
 | ファイル | 説明 |
 |---------|------|
-| `screenshots/1112-hint-run-group-1300x600.png` | 旗を押すページを照らしたところ（`blocks-l3-catch` のヒント 6。旗に輪・ステージが明るい・吹き出しは画面の左下・1300×600） |
+| `screenshots/1112-hint-run-group-1300x600.png` | 旗を押すページを照らしたところ（`blocks-l3-catch` のヒント 13。旗に輪・ステージが明るい・吹き出しは画面の左下・1300×600） |
 | `screenshots/1113-hint-ruby-editor-group-1300x600.png` | ルビーのエディタを指すページ（吹き出しは画面の右下・指す行に黄色の輪・1300×600） |
 | `screenshots/1114-hint-sprite-palette-group-1300x600.png` | スプライトとパレットの両方を使うページ（吹き出しはスクリプトエリアの右下・1300×600） |
 | `screenshots/1115-hint-line-quiz-1300x600.png` | 「何行目でしょう？」の問いの札が出ているあいだのヒント（`ruby1-l1-read` の 1 ページ目。吹き出しはエディタの右下で、問いの札と行の番号が見える・1300×600） |
