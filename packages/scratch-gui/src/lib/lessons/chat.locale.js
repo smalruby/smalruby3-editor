@@ -1461,7 +1461,7 @@ export const en = {
         'When the Green Flag is clicked, make Shimaraby ask "Enter a message", put what was typed into the variable "shimaraby_message", and say that variable for 2 seconds.\nCompare it with the diagram: it runs one step at a time from the top.',
     [`${C}chat-l1-sequence.step1`]:
         'Look at the diagram. It asks, puts the answer into the variable, and says it, one by one from the top.',
-    [`${C}chat-l1-sequence.step2`]: 'Drag "when flag clicked" from the yellow "Events" to the Script Area.',
+    [`${C}chat-l1-sequence.step2`]: 'Drag "when flag clicked" from the yellow "Events" to the Code Area.',
     [`${C}chat-l1-sequence.step3`]: 'Snap "ask Enter a message and wait" from the light blue "Sensing" under it.',
     [`${C}chat-l1-sequence.step4`]:
         'Make "shimaraby_message" with "Make a Variable" in the orange "Variables".\nIf it appears at the top left of the stage, it works.',
@@ -1490,7 +1490,7 @@ export const en = {
         'When the Green Flag is clicked, ask "Enter a message". Then forever repeat "set the variable shimaraby_message to (answer), and ask (shimaraby_message) and wait".\nWhen you put the variable in the question of "ask and wait", the last message shows in the speech bubble while it waits. This is how a chat keeps waiting for input that can come at any time.',
     [`${C}chat-l1-repeat.step1`]:
         'Look at the diagram. The line from the bottom back up to the diamond is the "forever" loop.',
-    [`${C}chat-l1-repeat.step2`]: 'Drag "when flag clicked" from the yellow "Events" to the Script Area.',
+    [`${C}chat-l1-repeat.step2`]: 'Drag "when flag clicked" from the yellow "Events" to the Code Area.',
     [`${C}chat-l1-repeat.step3`]: 'Snap "ask Enter a message and wait" from the light blue "Sensing" under it.',
     [`${C}chat-l1-repeat.step4`]: 'Snap "forever" from the orange "Control" under it.',
     [`${C}chat-l1-repeat.step5`]:
@@ -1519,7 +1519,7 @@ export const en = {
         'When the Green Flag is clicked, ask "Enter a message". If nothing was typed, say "Write something"; otherwise put it into the variable "shimaraby_message" and say it for 2 seconds.',
     [`${C}chat-l1-branch.step1`]:
         'Look at the diagram. The flow splits in 2 at the top diamond and becomes 1 again at the bottom diamond.\nIt is the same as the block "if ... then ... else".',
-    [`${C}chat-l1-branch.step2`]: 'Drag "when flag clicked" from the yellow "Events" to the Script Area.',
+    [`${C}chat-l1-branch.step2`]: 'Drag "when flag clicked" from the yellow "Events" to the Code Area.',
     [`${C}chat-l1-branch.step3`]: 'Snap "ask Enter a message and wait" from the light blue "Sensing" under it.',
     [`${C}chat-l1-branch.step4`]: 'Snap "if ... then ... else" from the orange "Control" under it.',
     [`${C}chat-l1-branch.step5`]: 'Put the hexagon "=" from the green "Operators" between "if" and "then".',
@@ -1569,7 +1569,7 @@ export const en = {
         'When Shimaraby is clicked, put a random number from 1 to 3 into the variable "fortune". If fortune is 1, say "Great luck" for 2 seconds; otherwise say "Small luck" for 2 seconds.\nClick it a few times and get both Great luck and Small luck.',
     [`${C}chat-l2-omikuji.step1`]:
         'Look at the diagram. The flow splits in 2 at the diamond.\nOn [fortune = 1] it says "Great luck", and on [else] it says "Small luck".',
-    [`${C}chat-l2-omikuji.step2`]: 'Drag "when this sprite clicked" from the yellow "Events" to the Script Area.',
+    [`${C}chat-l2-omikuji.step2`]: 'Drag "when this sprite clicked" from the yellow "Events" to the Code Area.',
     [`${C}chat-l2-omikuji.step3`]:
         'Make "fortune" with "Make a Variable" in the orange "Variables".\nIf it appears at the top left of the stage, it works.',
     [`${C}chat-l2-omikuji.step4`]: 'Snap "set fortune to 0" from "Variables" under "when this sprite clicked".',
@@ -1600,7 +1600,7 @@ export const en = {
         'When the Green Flag is clicked, reset the timer, wait until the timer is greater than 10, then say "10 seconds passed".\nThis is the base of a feature that tells you that you have used it too long. A real one would use 600 seconds (10 minutes), but use 10 seconds so you can try it easily.',
     [`${C}chat-l2-timer.step1`]:
         'Look at the diagram. It waits until the timer is greater than 10, and then says it.',
-    [`${C}chat-l2-timer.step2`]: 'Drag "when flag clicked" from the yellow "Events" to the Script Area.',
+    [`${C}chat-l2-timer.step2`]: 'Drag "when flag clicked" from the yellow "Events" to the Code Area.',
     [`${C}chat-l2-timer.step3`]:
         'Snap "reset timer" from the light blue "Sensing" under it. The timer starts counting from 0.',
     [`${C}chat-l2-timer.step4`]: 'Snap "wait until" from the orange "Control" under it.',
@@ -1625,7 +1625,7 @@ export const en = {
         'When Shimaraby is clicked, ask "0:rock 1:scissors 2:paper". Pick the computer\'s hand with a random number from 0 to 2 and put it into the variable "hand". If the answer and hand are the same, say "Tie" for 2 seconds; if not, say "No tie" for 2 seconds.',
     [`${C}chat-l2-janken.step1`]:
         'Look at the diagram. The flow splits in 2 at the diamond.\nOn [answer = hand] it says "Tie", and on [else] it says "No tie".',
-    [`${C}chat-l2-janken.step2`]: 'Drag "when this sprite clicked" from the yellow "Events" to the Script Area.',
+    [`${C}chat-l2-janken.step2`]: 'Drag "when this sprite clicked" from the yellow "Events" to the Code Area.',
     [`${C}chat-l2-janken.step3`]:
         'Snap "ask 0:rock 1:scissors 2:paper and wait" from the light blue "Sensing" under it.',
     [`${C}chat-l2-janken.step4`]:

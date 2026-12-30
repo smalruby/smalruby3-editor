@@ -194,6 +194,13 @@ describe('the hints of all courses', () => {
         expect(hints.filter(({ id }) => hasKanji(jaHira[id])).map(({ id }) => id)).toEqual([]);
     });
 
+    // 部分の名前は docs/lessons/design.md の「部分の名前は Scratch Wiki の名前」。画面の名前の札とクイズも Code Area
+    test('the en texts of the lessons call the place to put blocks Code Area, not Script Area', () => {
+        const lessonIds = Object.keys(en).filter((id) => id.startsWith('gui.lessons.'));
+        expect(lessonIds.length).toBeGreaterThan(0);
+        expect(lessonIds.filter((id) => /scripts? area/i.test(en[id]))).toEqual([]);
+    });
+
     test('ja, ja-Hira and en have the same hints', () => {
         const missing = hints
             .map(({ id }) => ({ id, missing: missingLanguages(id, TABLES) }))
