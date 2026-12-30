@@ -2012,24 +2012,71 @@ describe('chat course: how to connect over the mesh, in and outside a class', ()
         expect(connectPages.sort()).toEqual(ALL_CONNECT.map(([id, number]) => `${id}:${number}`).sort());
     });
 
-    test.each(Object.keys(LOCALES))('4-1 and 4-2 tell a pair to check the mesh status and history (%s)', (locale) => {
-        const word = { ja: '状態と履歴', 'ja-Hira': 'じょうたいとりれき', en: 'status and history' }[locale];
+    // 「メッシュの状態と履歴」の字は、ボタンにマウスを重ねたときだけ出る。タップで使う生徒には見えないので、
+    // 名前ではなく、ボタンの場所と見た目で書く（#5747）
+    const MESH_BUTTON = {
+        ja: '相手の画面で、停止ボタンの右のメッシュのボタンを押そう。',
+        'ja-Hira': 'あいての がめんで、ていしボタンの みぎの メッシュの ボタンを おそう。',
+        en: "on your partner's screen, click the mesh button to the right of the stop sign.",
+    };
+
+    test.each(Object.keys(LOCALES))('4-1 and 4-2 tell a pair where to see that it arrived (%s)', (locale) => {
         // 相手の画面の「受け取った」の行を見る（自分の「送った」では相手に届いたかわからない）
-        const received = { ja: '「受け取った」', 'ja-Hira': '「うけとった」', en: '"received"' }[locale];
+        const received = { ja: '「受け取った」', 'ja-Hira': '「うけとった」', en: '"Received"' }[locale];
         [
             ['chat-l4-send-once', 11],
             ['chat-l4-send-repeat', 8],
         ].forEach(([id, number]) => {
             const step = challenge(id).steps[number - 1];
+            const pairLine = LOCALES[locale][step.title.id].split('\n').at(-1);
             expect(step.target).toBe('green-flag');
-            expect(LOCALES[locale][step.title.id].toLowerCase()).toContain(word);
-            expect(LOCALES[locale][step.title.id].toLowerCase()).toContain(received);
+            expect(pairLine).toContain(MESH_BUTTON[locale]);
+            expect(pairLine).toContain(received);
             // 窓は「状態」のタブで開くので、行の出る「履歴」のタブも書く
-            expect(LOCALES[locale][step.title.id]).toContain(
-                { ja: '「履歴」', 'ja-Hira': '「りれき」', en: '"History"' }[locale],
-            );
+            expect(pairLine).toContain({ ja: '「履歴」', 'ja-Hira': '「りれき」', en: '"History"' }[locale]);
         });
     });
+
+    test.each(Object.keys(LOCALES))(
+        'no lesson text names the button by the words shown only on hover (%s)',
+        (locale) => {
+            const hoverOnly = /状態と履歴|じょうたいと\s*りれき|status and history/i;
+            const found = Object.entries(LOCALES[locale])
+                .filter(([key, text]) => key.startsWith('gui.lessons.') && hoverOnly.test(text))
+                .map(([key]) => key);
+            expect(found).toEqual([]);
+        },
+    );
+
+    // 自分が送ったものは、つながっていなくても自分の画面のシマネコが言う。相手の画面で届いたかを見る（#5747）
+    test.each([
+        ['ja', 'ペア: 相手の画面のシマネコも', 'グループ: ほかの人の画面のシマネコも', / OK。$/],
+        ['ja-Hira', 'ペア: あいての がめんの シマネコも', 'グループ: ほかの ひとの がめんの シマネコも', / OK。$/],
+        [
+            'en',
+            "In a pair: if Shimacat on your partner's screen also",
+            "In a group: if Shimacat on the others' screens also",
+            /it works\.$/,
+        ],
+    ])('3-2 and 4-4 end by looking at the screen of the others (%s)', (locale, pair, group, ok) => {
+        [
+            ['chat-l3-mesh-signal', pair],
+            ['chat-l4-group', group],
+        ].forEach(([id, start]) => {
+            const line = LOCALES[locale][challenge(id).steps.at(-1).title.id].split('\n').at(-1);
+            expect(line.startsWith(start)).toBe(true);
+            expect(line).toMatch(ok);
+        });
+    });
+
+    // 相手の画面のシマネコが言うのは、相手も受け取る側を作り終えたあと
+    test.each([
+        ['ja', 'ペア: 2 人ともここまで作ったら、次へ。'],
+        ['ja-Hira', 'ペア: 2 にんとも ここまで つくったら、つぎへ。'],
+        ['en', 'In a pair: go on when both of you have come this far.'],
+    ])('3-2 page 9 tells a pair to wait for each other (%s)', (locale, line) =>
+        expect(LOCALES[locale][challenge('chat-l3-mesh-signal').steps[8].title.id].split('\n').at(-1)).toBe(line),
+    );
 
     test.each(Object.keys(LOCALES))('the shared connect page for a pair is short (%s)', (locale) => {
         // 役を決めるのは次のページ（roleStep）なので、ここには書かない
@@ -2039,11 +2086,10 @@ describe('chat course: how to connect over the mesh, in and outside a class', ()
     });
 
     test.each(Object.keys(LOCALES))(
-        '3-3 tells a pair to look at the status window on the partner screen (%s)',
+        '3-3 tells a pair where to open the status window on the partner screen (%s)',
         (locale) => {
-            const word = { ja: '状態と履歴', 'ja-Hira': 'じょうたいとりれき', en: 'status and history' }[locale];
             const step = challenge('chat-l3-mesh-variable').steps[13];
-            expect(LOCALES[locale][step.title.id].toLowerCase()).toContain(word);
+            expect(LOCALES[locale][step.title.id].split('\n').at(-1)).toContain(MESH_BUTTON[locale]);
         },
     );
 
