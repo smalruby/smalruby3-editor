@@ -189,10 +189,11 @@ const curriculumLabel = (curriculum) =>
 
 // The notes of a unit (site.json notes): page-only guidance such as where to rent the robots. They are not
 // part of the unit's versioned contents, so they live in site.json, not in unit.json.
+// unit is one unit name, or a list when the editions of a unit share the same note.
 // A note has one link, or a table of textbooks (textbooks: one row for each publisher, all in the same form).
 // The table has no link: the pages behind the QR codes of a textbook are only for the students who use it.
 const unitNotes = (site, u) =>
-    (site.notes || []).filter((n) => n.unit === u.name);
+    (site.notes || []).filter((n) => [n.unit].flat().includes(u.name));
 const renderTextbooks = (n) =>
     `<div class="textbooks" data-note="${esc(n.id)}"><b>${esc(n.title)}</b><p>${esc(n.text)}</p><table>
 <thead><tr><th scope="col">教科書</th><th scope="col">章</th><th scope="col">ページ</th></tr></thead>
