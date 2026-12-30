@@ -181,6 +181,24 @@ const notFound = () => Object.assign(new Error('GraphQL error: Group not found')
     );
 
     test(
+        `${mode}: a message not sent yet when leaving is not sent to the next group`,
+        inWorld({ useWebSocket }, async (t, world) => {
+            const kind = useWebSocket ? 'events' : 'record';
+            const a = world.join('a');
+            const b = world.join('b');
+            a.fireEvent('old', '1');
+            await world.clock.advance(500);
+            t.equal(world.count(kind), 0, 'it is still waiting to be sent');
+            a.cleanup();
+            world.enter(a);
+            a.fireEvent('new', '2');
+            await world.clock.advance(5000);
+            t.same(names(b), ['new'], 'only the message of the next group arrives');
+            t.equal(world.count(kind), 1);
+        }),
+    );
+
+    test(
         `${mode}: a late answer does not hide a variable from the next group`,
         inWorld({ useWebSocket, latency: () => 400 }, async (t, world) => {
             const a = world.join('a');

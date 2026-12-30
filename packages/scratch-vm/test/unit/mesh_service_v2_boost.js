@@ -600,6 +600,24 @@ test(
     });
 });
 
+[true, false].forEach((useWebSocket) => {
+    test(
+        `${useWebSocket ? 'WebSocket' : 'polling'}: a boosted message not sent yet is not sent to the next group`,
+        inWorld({ useWebSocket }, async (t, world) => {
+            const kind = useWebSocket ? 'events' : 'record';
+            const a = world.join('a');
+            await boost(world, a);
+            t.equal(stateOf(a), 'boosting');
+            const before = world.count(kind);
+            a.fireEvent('old', '1');
+            a.cleanup();
+            world.enter(a);
+            await world.clock.advance(3000);
+            t.equal(world.count(kind), before, 'nothing is sent');
+        }),
+    );
+});
+
 test(
     'an answer of the previous group does not hide a variable from the new one',
     inWorld({ latency: () => 400 }, async (t, world) => {
