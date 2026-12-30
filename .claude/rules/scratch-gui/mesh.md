@@ -54,6 +54,7 @@ WebSocket / Polling の判定は `testWebSocket()` で行い、`useWebSocket: fa
 | `index.js` | ~620 | scratch 拡張ブロック定義、UI 連携、`new MeshV2Service` |
 | `mesh-service.js` | ~320 | ファサード。constructor / cleanup / listGroups / Object.assign で mixin 集約 |
 | `mesh-client.js` | ~40 | Apollo Client, GraphQL endpoint URL |
+| `subscription-socket.js` | ~40 | 購読のライブラリが使う WebSocket。自分で閉じた接続の遅れた `close` を、新しい購読に届かせない |
 | `gql-operations.js` | ~290 | GraphQL queries / mutations / subscription の定義 |
 | `network-filter.js` | ~170 | エラー分類, 503 検出, testWebSocket |
 | `periodic-sync.js` | ~70 | WebSocket モード時の 15 秒 fallback (`fetchAllNodesData`) |
@@ -139,6 +140,7 @@ mesh のリグレッション確認には `tools/playwright-verify/` の **ス�
 | スクリプト | 検証対象 |
 |-----------|---------|
 | `verify-mesh-v2-boost.mjs` | **下の Step 3・4 とメッシュブースト**。1 つの画面に 2 人分を作り、WebSocket とポーリングを同時に確かめる（1 分ほど。ブランチのプレビューの URL を `BASE_URL` に渡す） |
+| `verify-mesh-v2-reconnect.mjs` | **抜けてすぐつなぎ直しても、メッセージが全部届くこと**（WebSocket の購読・接続を変えたとき。5 回で 5 分ほど） |
 | `verify-mesh-boost-screen.mjs` | **メッシュブーストの画面**（全画面のロケット）。サーバーには送らない（30 秒ほど） |
 | `verify-mesh-boost-group.mjs` | **メッシュブーストの速さ・入る条件・終わり**。3 人のグループを本物の画面と作品で通し、通信の回数を数える（ブーストか送りの間隔を変えたとき。場面ごとに 1 分半〜4 分） |
 | `mesh-v2-classroom-binding.mjs` | **mesh v2 ↔ クラス管理ドメイン連動の本命リグレッション**。teacher/student 2 タブで参加コード→ `state.scratchGui.meshV2.domain` 一致、接続モーダル入力欄 disabled、解除時の復元 |
