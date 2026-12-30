@@ -67,7 +67,7 @@ bin/autopilot-ask <issue> tmp/questions-<issue>.json   # --repo owner/name / --p
 
 - 中身の形は worker の結果の `questions` と同じ（`autonomous-contract.md` §2.3 の「worker 以外が質問を出す」）。検証も同じ
   （`contract.js` の `questionListErrors` → `phases.js` の `normalizeAskInput`）。加えて、質問ごとに相談の評価 `evaluation` が要る
-  （[`../README.md` の「相談の評価」](../README.md#確認の進め方と相談の決まり)）。無ければ、何も書かずに理由を出して止まる（終了コード 1）。
+  （[`../consultation.md` の「相談の評価」](../consultation.md#相談の評価)）。無ければ、何も書かずに理由を出して止まる（終了コード 1）。
 - 質問のコメントは worker と同じ道（`monitor-answers.js` の `writeQuestionsComment`）で **Bot 名義**で書く。同じ中身は書かず、
   新しい質問は round を続ける。Bot のトークンが取れなければ何も書かずに止まる（個人のトークンで書かない）。
 - 書いたあと、daemon の `POST /questions`（合言葉 `X-Autopilot-Token` が要る。`ask.js` が合言葉のファイルを読む）で置き場に載せる。

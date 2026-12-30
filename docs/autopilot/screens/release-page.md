@@ -4,7 +4,7 @@ EPIC の最後の確認で、人間が見て答えるページ（artifact）と�
 
 - **部品**: `templates/release-check/template.html`・`src/release-page.js`・`src/release-check-http.js`・`src/human-action.js`（`tools/autopilot/`）
 - **見た目の決まり**: [`design-system.md`](../design-system.md) の「リリース確認の確認ページ（artifact）」
-- **確認の流れ・相談の決まり**: [`../README.md` の「リリース確認」](../README.md#リリース確認分解済み-epic-の最後の確認)（何回確かめるか・何を人間に相談するか・マージの確かめ）
+- **確認の流れ・相談の決まり**: [`../release-check.md`](../release-check.md)（何回確かめるか・マージの確かめ）と [`../consultation.md`](../consultation.md)（何を人間に相談するか）
 
 EPIC の最後の確認を 1 枚で済ませるページ（#2474）。決まり（`.claude/rules/topic-branches.md`）の「決定ページ」にあたる。
 
