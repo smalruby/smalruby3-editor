@@ -385,6 +385,17 @@ const edit = async () => {
     check('旗でも判定する。正解', (await message()).includes('正解です') && (await consoleLines()).length === 5, await message());
     await shot('edit-right');
 
+    // 読めない行の印（ふだんの日本語タブと同じ）
+    const marked = () => page.evaluate(() => window.monaco.editor.getModelMarkers({}).filter(({ resource }) => resource.toString() === window.monacoEditor.getModel().uri.toString()).map(({ startLineNumber, message }) => `${startLineNumber} ${message}`));
+    await write(`${first}\nb = @`);
+    await page.waitForTimeout(1200);
+    const marks = await marked();
+    check('読めない行に、印が付く', marks.length > 0 && marks.every((mark) => mark.startsWith('5 ')), marks);
+    await shot('edit-marker');
+    await write(first);
+    await page.waitForTimeout(1200);
+    check('直すと、印が消える', (await marked()).length === 0, await marked());
+
     // 答えの直書き・行を消す・正しい別の書き方・自動置換
     await write('i を 1 から 5 まで 1 ずつ増やしながら繰り返す:\n    a = 0\n表示する("合計10円")\n表示する("合計30円")\n表示する("合計60円")\n表示する("合計100円")\n表示する("合計150円")');
     await page.click(id('check'));
@@ -778,6 +789,8 @@ const sizes = async () => {
     await open(PROBLEMS[0]);
     for (const problem of PROBLEMS) {
         if (problem !== PROBLEMS[0]) await go(problem);
+        const marks = await page.evaluate(() => window.monaco.editor.getModelMarkers({}).map(({ message }) => message));
+        if (marks.length > 0) check(`${problem}: 初めのプログラムに、誤りの印が無い`, false, marks);
         const line = [];
         for (const [width, height] of [[1366, 650], [1300, 600], [1024, 600]]) {
             await page.setViewportSize({ width, height });

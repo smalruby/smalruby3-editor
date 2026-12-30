@@ -13,13 +13,23 @@
     width: 100%;
     height: calc(100% - 2px);
     margin-top: 1px;
-    padding: 0;
+    padding: 0 1.125em 0 0.25em;
     border: 1px solid $color-text-muted;
     border-radius: $radius-small;
     background-color: $color-surface;
+    /* ブラウザの矢印を使うと行の高さを決められず、字の下が欠けるので、矢印は自分で描く */
+    background-image:
+        linear-gradient(45deg, transparent 50%, $color-text 50%),
+        linear-gradient(-45deg, transparent 50%, $color-text 50%);
+    background-position:
+        right 0.625em center,
+        right 0.3125em center;
+    background-repeat: no-repeat;
+    background-size: 0.3125em 0.3125em;
     color: $color-text;
     font: inherit;
-    line-height: normal;
+    line-height: 1.2;
+    appearance: none;
     cursor: pointer;
 }
 

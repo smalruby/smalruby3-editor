@@ -2630,8 +2630,10 @@ const RubyTab = (props) => {
     // use their own owner so clearing conversion errors keeps them (Issue #1357).
     useEffect(() => {
         if (!editorRef.current || !monacoRef.current) return;
-        const lines = dnclMode ? dnclDisplayCode.split('\n') : [];
-        const hints = dnclMode ? findArrayIndexHints(dnclDisplayCode) : [];
+        // In a lesson with answers to write, the indices follow the rules of the course, and running tells the line
+        const isTold = dnclMode && !lessonRef.current;
+        const lines = isTold ? dnclDisplayCode.split('\n') : [];
+        const hints = isTold ? findArrayIndexHints(dnclDisplayCode) : [];
         const markers = hints
             .filter((hint) => hint.line <= lines.length)
             .map((hint) => {
@@ -2654,7 +2656,10 @@ const RubyTab = (props) => {
                 };
             });
         monacoRef.current.editor.setModelMarkers(editorRef.current.getModel(), DNCL_INDEX_HINT_OWNER, markers);
-    }, [dnclMode, dnclDisplayCode, editorMounted, intl]);
+    }, [dnclMode, dnclDisplayCode, editorMounted, showsLesson, intl]);
+
+    // The Japanese whose lines are told below: what the student writes in a lesson with answers to write too
+    const writtenJapanese = lesson ? (lesson.isEditable && lesson.program) || '' : dnclDisplayCode;
 
     // `//` is the quotient in Smalruby DNCL, so a 共通テスト style `//` comment
     // (`a = 1 // 生徒番号`) converts without an error, into a different program.
@@ -2663,7 +2668,7 @@ const RubyTab = (props) => {
     // (Issue #1192, #1711).
     useEffect(() => {
         if (!editorRef.current || !monacoRef.current) return;
-        const lines = dnclMode ? dnclDisplayCode.split('\n') : [];
+        const lines = dnclMode ? writtenJapanese.split('\n') : [];
         const rows = dnclMode ? slashCommentRows(lines) : [];
         const message = intl.formatMessage({
             id: 'gui.rubyTab.dnclDoubleSlashHint',
@@ -2678,7 +2683,7 @@ const RubyTab = (props) => {
             severity: monacoRef.current.MarkerSeverity.Warning,
         }));
         monacoRef.current.editor.setModelMarkers(editorRef.current.getModel(), DNCL_SLASH_COMMENT_OWNER, markers);
-    }, [dnclMode, dnclDisplayCode, editorMounted, intl]);
+    }, [dnclMode, writtenJapanese, editorMounted, intl]);
 
     // `+` with a string and `-` / `*` / `/` are worked out from the left, so in
     // `"残り" + a - 1` the `- 1` is taken from a string and only a number is shown.
@@ -2688,7 +2693,7 @@ const RubyTab = (props) => {
     // (Issue #1465).
     useEffect(() => {
         if (!editorRef.current || !monacoRef.current) return;
-        const lines = dnclMode ? dnclDisplayCode.split('\n') : [];
+        const lines = dnclMode ? writtenJapanese.split('\n') : [];
         const rows = dnclMode ? stringArithmeticRows(lines) : [];
         const message = intl.formatMessage({
             id: 'gui.rubyTab.dnclStringArithmeticHint',
@@ -2704,7 +2709,7 @@ const RubyTab = (props) => {
             severity: monacoRef.current.MarkerSeverity.Warning,
         }));
         monacoRef.current.editor.setModelMarkers(editorRef.current.getModel(), DNCL_STRING_ARITHMETIC_OWNER, markers);
-    }, [dnclMode, dnclDisplayCode, editorMounted, intl]);
+    }, [dnclMode, writtenJapanese, editorMounted, intl]);
 
     // DNCL that makes no Ruby is told on its lines, whether it was typed or
     // shown from blocks: the post-test loop (Issue #1626), the Ruby commands
@@ -2713,8 +2718,8 @@ const RubyTab = (props) => {
     // so clearing conversion errors keeps them.
     useEffect(() => {
         if (!editorRef.current || !monacoRef.current) return;
-        const errors = dnclMode ? dnclToRuby(dnclDisplayCode).errors : [];
-        const lines = dnclDisplayCode.split('\n');
+        const errors = dnclMode ? dnclToRuby(writtenJapanese).errors : [];
+        const lines = writtenJapanese.split('\n');
         const translated = (err) =>
             err.id === POST_TEST_LOOP_ERROR_ID ||
             err.id === BLANK_ERROR_ID ||
@@ -2752,7 +2757,7 @@ const RubyTab = (props) => {
                 };
             });
         monacoRef.current.editor.setModelMarkers(editorRef.current.getModel(), DNCL_UNSUPPORTED_OWNER, markers);
-    }, [dnclMode, dnclDisplayCode, editorMounted, dnclErrorText, intl]);
+    }, [dnclMode, writtenJapanese, editorMounted, dnclErrorText, intl]);
 
     // Japanese that makes Ruby with no blocks (`a, b = b, a`, `"a" + 1`, a change of an argument)
     // is told on its lines while the student writes, a moment after the last key (Issue #2547).
@@ -2765,12 +2770,12 @@ const RubyTab = (props) => {
             return;
         }
         const timer = setTimeout(async () => {
-            const errors = await checkJapaneseBlocks(dnclDisplayCode);
+            const errors = await checkJapaneseBlocks(writtenJapanese);
             if (check !== japaneseBlocksCheckRef.current || !dnclModeRef.current) return;
             showJapaneseBlockErrors(errors || []);
         }, JAPANESE_BLOCKS_CHECK_DELAY_MS);
         return () => clearTimeout(timer);
-    }, [dnclMode, dnclDisplayCode, editorMounted, rubyCode.target, rubyVersion]);
+    }, [dnclMode, writtenJapanese, editorMounted, rubyCode.target, rubyVersion]);
 
     // componentDidUpdate equivalent
     const prevPropsRef = useRef(null);
