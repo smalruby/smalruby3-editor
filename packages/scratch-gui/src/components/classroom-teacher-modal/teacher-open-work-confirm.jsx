@@ -16,8 +16,8 @@ import useEscapeLayer from '../classroom-modal/use-escape-layer.js';
 import styles from './classroom-teacher-modal.css';
 
 const TeacherOpenWorkConfirm = ({ kind, onCancel, onConfirm }) => {
-    // Esc は［キャンセル］と同じ（#3484）。
-    useEscapeLayer(true, onCancel);
+    // Esc は［キャンセル］と同じ（#3484）。どちらも、開いたボタンへフォーカスを戻す（#5482）。
+    const handleCancel = useEscapeLayer(true, onCancel);
     return (
         <div
             className={classNames(modalStyles.confirmNote, styles.logoutConfirm)}
@@ -44,7 +44,7 @@ const TeacherOpenWorkConfirm = ({ kind, onCancel, onConfirm }) => {
                 )}
             </p>
             <div className={modalStyles.buttonRow}>
-                <ClassroomButton autoFocus dataTestId="classroom-teacher-open-work-cancel" onClick={onCancel}>
+                <ClassroomButton autoFocus dataTestId="classroom-teacher-open-work-cancel" onClick={handleCancel}>
                     <FormattedMessage
                         defaultMessage="Cancel"
                         description="Class management: closes the question and keeps the work in the editor (#1983)"

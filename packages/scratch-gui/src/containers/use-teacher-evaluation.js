@@ -168,10 +168,17 @@ const useTeacherEvaluation = ({
     openSubmission,
 }) => {
     const [evalGroup, setEvalGroup] = useState(null);
-    // 目録（index.json）: 授業日が未定の課題の列を第何時の順に並べるのに使う（#3541）。
+    // 目録（index.json）: 採点簿の列を第何時の順に並べるのに使う（#3541・#5329）。
     const standardIndex = useStandardIndex((classrooms || []).some((c) => c && c.standardSource));
-    // Every assignment of the class, the newest first and the undecided ones last (the gradebook's columns).
-    const [evalLessons, setEvalLessons] = useState([]);
+    // Every assignment of the class, in the order of the assignment list.
+    const [unorderedLessons, setEvalLessons] = useState([]);
+    // The gradebook's columns: the newest first and the undecided ones last. 同じ日の課題は［授業］の過ぎた課題と
+    // 同じ順（#5329）、授業日が未定の課題はいちばん右に第何時の順（#3541）。目録は採点簿を開いたあとに届くことも
+    // あるので、開いたときに 1 回だけ並べず、届いたら並べ直す（［授業］の一覧と同じ）。
+    const evalLessons = useMemo(
+        () => gradebookColumns(unorderedLessons, { numberOf: standardTimeNumbers(unorderedLessons, standardIndex) }),
+        [unorderedLessons, standardIndex],
+    );
     // 'book' (the gradebook) | 'assignment' (one assignment's grading) | 'overall' (#2426)
     const [view, setView] = useState('book');
     // The assignment open in view 'assignment'.
@@ -388,19 +395,20 @@ const useTeacherEvaluation = ({
     const handleShowEvaluation = useCallback(
         (group) => {
             clearError();
-            const groupClassrooms = (classrooms || []).filter((c) => c.groupId === group.groupId);
-            // 授業日が未定の課題はいちばん右に、第何時の順に並べる（#3541。目録が読めるまでは作った順）。
-            const lessons = gradebookColumns(
-                groupClassrooms.map((c) => ({
+            const lessons = (classrooms || [])
+                .filter((c) => c.groupId === group.groupId)
+                .map((c) => ({
                     classroomId: c.classroomId,
                     assignmentName: c.assignmentName || '',
+                    // 名前の無い課題を［授業］と同じ値で並べるため。
+                    className: c.className || '',
                     hasLesson: !!c.hasLesson,
                     sortDate: c.sortDate || null,
                     createdAt: c.createdAt || null,
                     lessonDateUndecided: c.lessonDateUndecided === true,
-                })),
-                { numberOf: standardTimeNumbers(groupClassrooms, standardIndex) },
-            );
+                    // 第何時を目録で引くため。
+                    standardSource: c.standardSource || null,
+                }));
             flushAllSaves();
             shownGroupRef.current = group.groupId;
             stopRuns();
@@ -456,7 +464,7 @@ const useTeacherEvaluation = ({
                 if (unauthorized) handleTeacher401();
             });
         },
-        [classrooms, standardIndex, clearError, setPhase, stopRuns, startRun, flushAllSaves, handleTeacher401],
+        [classrooms, clearError, setPhase, stopRuns, startRun, flushAllSaves, handleTeacher401],
     );
 
     const handleBackFromEvaluation = useCallback(() => {

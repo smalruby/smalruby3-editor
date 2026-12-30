@@ -74,7 +74,12 @@ import TodayPostStatus, {
 } from './teacher-today-post.jsx';
 import { TeacherScreen, TeacherSubView } from './teacher-view-layout.jsx';
 import useEscapeLayer from './use-escape-layer.js';
+import useReturnFocus from './use-return-focus.js';
 import useRevealOnExpand from './use-reveal-on-expand.js';
+
+// The buttons that open the board's screens: they get the focus back on［キャンセル］(#5482).
+const CREATE_MENU_TEST_ID = 'classroom-board-create-menu';
+const rowMenuTestId = (classroomId) => `classroom-board-row-menu-${classroomId}`;
 
 /**
  * The heading of 「これからの課題（N）」 in a topic section of the board (#3809): the
@@ -287,8 +292,8 @@ const TopicAddDialog = ({ isLoading, onAdd, onCancel }) => {
     const intl = useIntl();
     const [name, setName] = useState('');
     const handleChange = useCallback((e) => setName(e.target.value), []);
-    // Escape is［キャンセル］(#3484).
-    useEscapeLayer(true, onCancel);
+    // Escape is［キャンセル］(#3484); both give the focus back to［＋ 作成 ▾］(#5482).
+    const handleCancel = useEscapeLayer(true, onCancel);
     const handleSubmit = useCallback(
         (e) => {
             e.preventDefault();
@@ -337,7 +342,7 @@ const TopicAddDialog = ({ isLoading, onAdd, onCancel }) => {
                     onChange={handleChange}
                 />
                 <div className={styles.boardDialogFooter}>
-                    <ClassroomButton dataTestId="classroom-topic-add-cancel" onClick={onCancel}>
+                    <ClassroomButton dataTestId="classroom-topic-add-cancel" onClick={handleCancel}>
                         <FormattedMessage
                             defaultMessage="Cancel"
                             description="Cancel button of the assignment create screen"
@@ -816,7 +821,7 @@ const AssignmentRow = ({
                     buttonClassName={styles.boardKebab}
                     disabled={isLoading}
                     label="⋮"
-                    testId={`classroom-board-row-menu-${id}`}
+                    testId={rowMenuTestId(id)}
                 >
                     {(close) => (
                         <div className={styles.boardRowMenuBody}>
@@ -2296,6 +2301,33 @@ const TeacherAssignmentBoard = ({
                 : shared && shared.showCatalog
                   ? 'catalog'
                   : null;
+    // ［キャンセル］・✕ で閉じたら、開いたメニューのボタンへフォーカスを戻す（#5482）。
+    // 決める方のボタン（作成・取り込みなど）とパンくずでは動かさない。
+    const returnFocusTo = useReturnFocus(!!subView);
+    const handleCancelInlineCreate = useCallback(() => {
+        returnFocusTo(CREATE_MENU_TEST_ID);
+        handleToggleInlineCreate();
+    }, [returnFocusTo, handleToggleInlineCreate]);
+    const handleCancelReuse = useCallback(() => {
+        returnFocusTo(CREATE_MENU_TEST_ID);
+        handleToggleReuse();
+    }, [returnFocusTo, handleToggleReuse]);
+    const handleCancelStandard = useCallback(() => {
+        returnFocusTo(CREATE_MENU_TEST_ID);
+        handleCloseStandard();
+    }, [returnFocusTo, handleCloseStandard]);
+    const handleCancelShare = useCallback(() => {
+        returnFocusTo(rowMenuTestId(shared.shareTarget.classroomId));
+        shared.handleCloseShareForm();
+    }, [returnFocusTo, shared]);
+    const handleCancelPasscodeImport = useCallback(() => {
+        returnFocusTo(CREATE_MENU_TEST_ID);
+        shared.handleClosePasscodeImport();
+    }, [returnFocusTo, shared]);
+    const handleCancelCatalog = useCallback(() => {
+        returnFocusTo(CREATE_MENU_TEST_ID);
+        shared.handleCloseCatalog();
+    }, [returnFocusTo, shared]);
     // 各 id の descriptor は元の使用箇所と一致させる（react-intl は同一 id で
     // defaultMessage/description の不一致を許さない）。
     const subViewMessages = {
@@ -2450,7 +2482,7 @@ const TeacherAssignmentBoard = ({
                                         id="gui.classroom.board.createMenu"
                                     />
                                 }
-                                testId="classroom-board-create-menu"
+                                testId={CREATE_MENU_TEST_ID}
                             >
                                 {(close) => (
                                     <React.Fragment>
@@ -2802,7 +2834,7 @@ const TeacherAssignmentBoard = ({
                     isLoading={isLoading}
                     lastShared={shared.lastShared}
                     previousProfile={shared.ownAuthorProfile}
-                    onCancel={shared.handleCloseShareForm}
+                    onCancel={handleCancelShare}
                     onShare={shared.handleShareAssignment}
                 />
             ) : shared && shared.showPasscodeImport ? (
@@ -2811,18 +2843,23 @@ const TeacherAssignmentBoard = ({
                     group={group}
                     isLoading={isLoading}
                     lookup={shared.passcodeLookup}
-                    onCancel={shared.handleClosePasscodeImport}
+                    onCancel={handleCancelPasscodeImport}
                     onImport={shared.handleImportByPasscode}
                     onLookup={shared.handleLookupPasscode}
                     screenMemory={screenMemory}
                 />
             ) : shared && shared.showCatalog ? (
-                <SharedAssignmentCatalog group={group} isLoading={isLoading} shared={shared} />
+                <SharedAssignmentCatalog
+                    group={group}
+                    isLoading={isLoading}
+                    shared={shared}
+                    onClose={handleCancelCatalog}
+                />
             ) : showStandard ? (
                 <TeacherStandardAssignments
                     classrooms={classrooms}
                     isLoading={isLoading}
-                    onCancel={handleCloseStandard}
+                    onCancel={handleCancelStandard}
                     onCreate={handleCreateFromStandard}
                 />
             ) : showInlineCreate ? (
@@ -2833,7 +2870,7 @@ const TeacherAssignmentBoard = ({
                         <>
                             <ClassroomButton
                                 dataTestId="classroom-board-create-cancel"
-                                onClick={handleToggleInlineCreate}
+                                onClick={handleCancelInlineCreate}
                             >
                                 <FormattedMessage
                                     defaultMessage="Cancel"
@@ -2872,7 +2909,7 @@ const TeacherAssignmentBoard = ({
                             />
                         )
                     }
-                    onClose={handleToggleInlineCreate}
+                    onClose={handleCancelInlineCreate}
                     onSubmit={handleSubmitInlineCreate}
                 >
                     <div className={styles.formGroup}>
@@ -2905,7 +2942,7 @@ const TeacherAssignmentBoard = ({
                 <TeacherSubView
                     footer={
                         <>
-                            <ClassroomButton dataTestId="classroom-board-reuse-cancel" onClick={handleToggleReuse}>
+                            <ClassroomButton dataTestId="classroom-board-reuse-cancel" onClick={handleCancelReuse}>
                                 <FormattedMessage
                                     defaultMessage="Cancel"
                                     description="Close the reuse picker without copying"
@@ -2931,7 +2968,7 @@ const TeacherAssignmentBoard = ({
                             id="gui.classroom.board.reuse"
                         />
                     }
-                    onClose={handleToggleReuse}
+                    onClose={handleCancelReuse}
                 >
                     <div className={styles.formGroup}>
                         <select

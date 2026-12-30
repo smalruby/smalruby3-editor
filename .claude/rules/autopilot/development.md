@@ -15,6 +15,7 @@ paths:
 ここから逸脱するコードはレビューで指摘する。
 
 > **docs との役割分担**: 機能の全体像・運用手順は `docs/autopilot/README.md`、
+> モニターの画面は、欄ごとの `docs/autopilot/screens/`（画面を変えたら、その欄のファイルを直す）、
 > 状態遷移の正準表は `docs/autopilot/state-machine.md`、プロンプト⇔Runner の契約は
 > `docs/autopilot/autonomous-contract.md`。**本 rules は「コードを書く/レビューするときの
 > 規約と不変条件」に限定**し、docs の内容を繰り返さない。
@@ -31,6 +32,8 @@ paths:
 | `src/project.js` | GitHub（Projects v2 / Issue / PR / ラベル / sticky）への **gh CLI ラッパ**。GitHub I/O はここに集約 | 判断ロジックを書かない（純粋な選別・整形は phases.js へ） |
 | `src/daemon.js` | 常駐 tick のオーケストレーション（poll → dispatch → `apply*` ステップ群 → face sync）と HTTP 制御 | 判定は phases.js の純粋関数を呼ぶ。直接 GitHub を叩かず project.js を使う |
 | `src/runner.js` | worker（子 claude）の起動・キー送信・watchdog ループ。blocked は `blocked-handler.js` に任せる | 判断は `phases.js` の `evaluate` / `shouldResend` / `shouldSignalCheckpoint`（純粋）と `blocked.js` に委ねる。tmux / herdr のコマンドを直接書かない |
+| `src/dev-server.js` / `src/dev-server-io.js` | 手元の dev server をコンテナで 1 つまでにする判断の**純粋関数**（引数・始めてよいか・持ち主の文） / 番人の I/O（鍵のポート・期限・プロセスグループの停止）。CLI は `bin/dev-server`（#5567） | 純粋関数の側に I/O・時計を持ち込まない（`now` と空きメモリは引数）。ほかの作業場・人間の dev server を止める判断を足さない |
+| `src/shared-browser.js` / `src/shared-browser-io.js` / `src/shared-browser-hook.js` | 画面の確かめのブラウザを使い回す判断の**純粋関数**（使い回せる起動か・人数と枚数の上限と順番） / 番人と頼み方の I/O / `chromium.launch` を替える仕込み（#5575） | 仕込みは worker の**すべての node** が読む。playwright が読まれるまで何もせず、失敗したら必ず元の動きに戻す。重い `require` を頭に足さない |
 | `src/terminal.js` | 端末の backend（herdr / tmux）。`launch` / `snapshot` / `sendLine` / `sendKeys` / `killSession` / `listSessions` / `shutdown` を同じ形で持つ | 判断を書かない。新しい端末操作は両方の backend に足す |
 | `src/blocked.js` | blocked の画面の判定・AI 判定の読み取り・人間の答えの確認・端末設定の解釈（**純粋関数**） | I/O・時計を持ち込まない |
 | `src/blocked-handler.js` / `src/blocked-hub.js` / `src/blocked-panel.js` | 1 worker の blocked の扱い（答える・一時停止・待った時間）/ 止まっている worker の置き場と `/blocked` の HTTP / モニターの欄 | daemon・monitor への差分は呼び出しだけにする |
