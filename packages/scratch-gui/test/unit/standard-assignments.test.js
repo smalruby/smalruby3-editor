@@ -1869,7 +1869,7 @@ print(json.dumps(out))
         const worksheets = COURSES.flatMap((c) => c.materials).filter((m) => m.kind === MATERIAL_KINDS.WORKSHEET);
         expect(worksheets.length).toBeGreaterThan(0);
         worksheets.forEach((m) => {
-            expect(m.url.startsWith(ASSIGNMENTS_URL)).toBe(true);
+            expect(m.url.slice(0, ASSIGNMENTS_URL.length)).toBe(ASSIGNMENTS_URL);
             expect(m.url.slice(ASSIGNMENTS_URL.length)).toMatch(/^[a-z0-9-]+\/$/);
             const unitName = m.url.slice(ASSIGNMENTS_URL.length, -1);
             expect(units.map((u) => u.name)).toContain(unitName);
