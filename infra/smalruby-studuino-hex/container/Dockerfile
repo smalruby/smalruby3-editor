@@ -4,7 +4,7 @@
 # ここに直接書かない（版を変えるのは third-party.json だけにする）。
 # x86_64 で作る（avr-gcc のツールチェーンと GitHub Actions のランナーに合わせる。arm64 にすると
 # ランナーでエミュレーションになりビルドが遅い）。
-FROM public.ecr.aws/lambda/nodejs:22
+FROM public.ecr.aws/lambda/nodejs:24
 
 ARG ARDUINO_CLI_URL
 ARG ARDUINO_CLI_SHA256
