@@ -191,16 +191,32 @@ describe('hint pictures', () => {
     });
 
     describe('聞いて答えよう (blocks-l1-ask-answer)', () => {
-        test('the step 4 picture is "reset timer" above "ask and wait" (#1580)', () => {
+        test('the step 3 picture is "ask and wait" under "reset timer" (#1580)', () => {
             const question = { ja: 'なまえは？', 'ja-Hira': 'なまえは？', en: "What's your name?" };
             [drawn, drawnInProduction].forEach((all) => {
                 LOCALES.forEach((locale) => {
-                    const { xml, opcodes } = hintOf(all, 'blocks-l1-ask-answer', 4, locale);
+                    const { xml, opcodes } = hintOf(all, 'blocks-l1-ask-answer', 3, locale);
                     expect(opcodes).toEqual(['sensing_resettimer', 'sensing_askandwait']);
                     expect(xml).toMatch(
                         /type="sensing_resettimer"><next><block id="[^"]*" type="sensing_askandwait">/,
                     );
                     expect(xml).toContain(`<field name="TEXT">${question[locale].replace(/'/g, '&apos;')}</field>`);
+                });
+            });
+        });
+
+        // 「と」の穴は、言うブロックの影を残さずに空の白いところで描く（埋めるのは次のページ）
+        test('the step 5 to 7 pictures fill the holes of "join" in "say" one by one', () => {
+            [drawn, drawnInProduction].forEach((all) => {
+                LOCALES.forEach((locale) => {
+                    const opcodes = [5, 6, 7].map(
+                        (step) => hintOf(all, 'blocks-l1-ask-answer', step, locale).opcodes,
+                    );
+                    expect(opcodes).toEqual([
+                        ['looks_sayforsecs', 'operator_join'],
+                        ['looks_sayforsecs', 'operator_join', 'sensing_timer'],
+                        ['looks_sayforsecs', 'operator_join', 'sensing_timer'],
+                    ]);
                 });
             });
         });
