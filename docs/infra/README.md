@@ -21,7 +21,7 @@ Smalruby のバックエンドは **AWS CDK** で管理される独立したプ�
 |---|---|
 | リージョン | `ap-northeast-1` (東京) |
 | CDK バージョン | `aws-cdk-lib` 2.275.0 / CLI `aws-cdk` 2.1147.0（全プロジェクト同一） |
-| Lambda ランタイム | Node.js 22.x（mesh-v2 のみ Ruby も使用） |
+| Lambda ランタイム | Node.js 24.x（mesh-v2 のみ Ruby も使用） |
 | DynamoDB 課金 | `PAY_PER_REQUEST` (オンデマンド) |
 | TTL 属性 | 全テーブル `ttl` フィールドで自動削除 |
 | ログ保持 | prod: 1 ヶ月 / stg: 1 週間 |
@@ -147,7 +147,7 @@ ln -sf .env.<stage> .env
 Rubytee の統合ドキュメントは [`docs/rubytee/`](../rubytee/) を参照。インフラ実装の詳細は `.claude/rules/infra/smalruby-rubytee-relay.md` を参照。
 
 主要構成:
-- Lambda (Node.js 22, `lambda/handler.ts`) が Anthropic Claude API を中継
+- Lambda (Node.js 24, `lambda/handler.ts`) が Anthropic Claude API を中継
 - DynamoDB (`RubyteeRelayRateLimit`) で IP ベースのレート制限 (デフォルト 35 分窓 40 リクエスト)
 - Prompt caching (`cache_control: ephemeral`) でコスト削減
 - 子供向けの安全策 (年齢チェック、メッセージ長制限、CORS)
@@ -157,7 +157,7 @@ Rubytee の統合ドキュメントは [`docs/rubytee/`](../rubytee/) を参照�
 クラスルーム機能の統合ドキュメントは [`docs/classroom/architecture.md`](../classroom/architecture.md) を参照。
 
 主要構成:
-- Lambda (Node.js 22, `lambda/handler.ts`) で 13+ エンドポイント
+- Lambda (Node.js 24, `lambda/handler.ts`) で 13+ エンドポイント
 - 3 テーブル: `Classrooms`, `ClassroomMemberships`, `ClassroomSubmissions`
 - S3 (`smalruby-classroom-submissions`) で `.sb3` 提出物保管 (presigned URL)
 - Google Classroom 連携 (Course / Assignment import)
