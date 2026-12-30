@@ -41,7 +41,8 @@ const CONSOLE = `${id('panel')} ${byId('smalruby-console-lines')}`;
 const browser = await chromium.launch();
 const context = await browser.newContext({ viewport: { width: 1366, height: 650 }, locale: 'ja-JP' });
 const page = await context.newPage();
-page.setDefaultTimeout(15000);
+// 混んでいるコンテナでは TIMEOUT（ms）で延ばす
+page.setDefaultTimeout(Number(process.env.TIMEOUT) || 15000);
 
 let failures = 0;
 const check = (name, ok, more = '') => {
