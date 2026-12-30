@@ -1037,8 +1037,9 @@ const CATCH_MOUSE_CODE = 'when_flag_clicked do\n  loop do\n    go_to("_mouse_")\
 // 「にふれた」の相手はスプライト（マウスのポインターでも端でもない）
 const TOUCHING_SPRITE = /^(?!_mouse_$|_edge_$)/;
 const CATCH_SAY = { ja: 'つかまえた！', 'ja-Hira': 'つかまえた！', en: 'Caught you!' };
-const catchCode = (make) =>
-    Object.fromEntries(Object.entries(CATCH_SAY).map(([locale, said]) => [locale, make(said)]));
+// locale ごとの言葉の表から、locale ごとの Ruby を作る
+const perLocale = (words, make) => Object.fromEntries(Object.entries(words).map(([locale, w]) => [locale, make(w)]));
+const catchCode = (make) => perLocale(CATCH_SAY, make);
 const CATCH_CAT_LOOP = (said) =>
     `loop do\n  point_towards("${CATCH_MOUSE}")\n  move(10)\n  if touching?("${CATCH_MOUSE}")\n    say("${said}")\n  end\nend\n`;
 // ネコのプログラム（旗で、ずっとネズミへ向けて動き、ふれたら言う）。Ruby のコース R1 のレッスン 4 も同じものを使う
@@ -1047,8 +1048,6 @@ const catchCatCode = (said) =>
     `    if touching?("${CATCH_MOUSE}")\n      say("${said}")\n    end\n  end\nend\n`;
 const CATCH_CODE = catchCode(catchCatCode);
 
-// locale ごとの言葉の表から、locale ごとの Ruby を作る
-const perLocale = (words, make) => Object.fromEntries(Object.entries(words).map(([locale, w]) => [locale, make(w)]));
 // レッスン 2・3 のヒントの絵で使う、locale で変わる言葉（セリフ・質問・子どもが作る名前）。答えのプログラム（code）と同じ言葉
 const IF_WORDS = {
     ja: { tickles: 'くすぐったい！', touch: 'さわってみて' },
@@ -1124,7 +1123,7 @@ const blocksLesson2 = defineLesson({
             id: 'blocks-l1-if',
             card: { category: CATEGORIES.CONTROL, main: CATEGORIES.CONTROL },
             task: challengeMessage('blocks-l1-if', 'task'),
-            // パレットは仕様の「もし <> なら」と、ヒント 2 の「もし〜なら でなければ」の両方を出す
+            // パレットは仕様の「もし <> なら」と、ヒント 3 の「もし〜なら でなければ」の両方を出す
             allowedBlocks: {
                 event: ['event_whenflagclicked'],
                 control: ['control_forever', 'control_if', 'control_if_else'],
@@ -5603,8 +5602,7 @@ const CATCH_WORDS = Object.freeze({
     'ja-Hira': Object.freeze({ say: 'キャッチ！', score: 'とくてん' }),
     en: Object.freeze({ say: 'Caught!', score: 'score' }),
 });
-const catchLocalized = (make) =>
-    Object.fromEntries(Object.entries(CATCH_WORDS).map(([locale, words]) => [locale, make(words)]));
+const catchLocalized = (make) => perLocale(CATCH_WORDS, make);
 const CATCH_SCORE_VARIABLE = Object.values(CATCH_WORDS).map((w) => w.score);
 const CATCH_SAID = /^(キャッチ|caught)/i;
 // ボウルを下に置く（始めから入れておく）と、左右の矢印キーで動かす（1 の答え）

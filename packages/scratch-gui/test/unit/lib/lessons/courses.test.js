@@ -2915,6 +2915,8 @@ describe('kyou-kara-programmer: what chapter 1 of the book teaches (#2805)', () 
             '「もし」の口の中に、紫の「見た目」の「つかまえた！と言う」を入れよう。',
             '緑の旗を押して、マウスでネズミをにがそう。ネコがつかまえて「つかまえた！」と言えば OK。\nできたら、ファイルメニューの「コンピューターに保存する」で、名前を付けて保存しよう。',
         ]);
+        // 「うまく動かないとき」のページも、ヒント 11 とブロックの表示と同じ書き方で言う
+        expect(ja['gui.lessons.challenge.blocks-l3-catch.debug1']).toContain('「に触れた」');
         expect(c.goal).toEqual([
             { type: 'sprites', min: 2 },
             {

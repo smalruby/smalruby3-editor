@@ -349,7 +349,7 @@ export const ja = {
     'gui.lessons.challenge.blocks-l3-catch.step13':
         '緑の旗を押して、マウスでネズミをにがそう。ネコがつかまえて「つかまえた！」と言えば OK。\nできたら、ファイルメニューの「コンピューターに保存する」で、名前を付けて保存しよう。',
     'gui.lessons.challenge.blocks-l3-catch.debug1':
-        'ネコがマウスのほうへ行くときは、「へ向ける」と「にふれた」の ▼ が「Mouse1」になっているか見よう。',
+        'ネコがマウスのほうへ行くときは、「へ向ける」と「に触れた」の ▼ が「Mouse1」になっているか見よう。',
     'gui.lessons.challenge.blocks-l3-catch.debug2':
         'ネズミのプログラムを、ネコに書いていないかも見よう。言う文字は、ちがう文字でもいいよ。',
     'gui.lessons.challenge.blocks-l1-speak.task':

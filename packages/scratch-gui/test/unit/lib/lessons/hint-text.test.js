@@ -38,6 +38,13 @@ describe('splitEmphasis', () => {
         ]);
     });
 
+    test('an empty hole ( ) of the English text does not break across lines', () => {
+        expect(splitEmphasis('Put "join ( ) ( )" under **"broadcast ( )"**')).toEqual([
+            { text: 'Put "join (\u00a0) (\u00a0)" under ', strong: false },
+            { text: '"broadcast (\u00a0)"', strong: true },
+        ]);
+    });
+
     test('empty or not a string gives no parts', () => {
         expect(splitEmphasis('')).toEqual([]);
         expect(splitEmphasis(null)).toEqual([]);

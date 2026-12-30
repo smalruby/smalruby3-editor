@@ -10,18 +10,18 @@ import { computeBoundSeat } from '../mesh-v2-classroom-binding.jsx';
 
 const EMPHASIS = /\*\*([^*]+)\*\*/g;
 
-// 空の穴を表す「（ ）」。ふつうの空白だと、かっこの中で行が折れて読めなくなる。
-const EMPTY_HOLE = /（ ）/g;
+// 空の穴を表す「（ ）」（英語の文は「( )」）。ふつうの空白だと、かっこの中で行が折れて読めなくなる。
+const EMPTY_HOLE = /([（(]) ([）)])/g;
 
 /**
  * 文言を、強調するところとしないところに分ける。閉じていない `**` はそのまま文字として残す。
- * 空の穴の「（ ）」は、中で行が折れないように、折れない空白にする。
+ * 空の穴の「（ ）」「( )」は、中で行が折れないように、折れない空白にする。
  * @param {string} text - 文言。
  * @returns {Array<{text: string, strong: boolean}>} 分けたもの（空の部分は入れない）。
  */
 export const splitEmphasis = (text) => {
     if (typeof text !== 'string' || text === '') return [];
-    const source = text.replace(EMPTY_HOLE, '（\u00a0）');
+    const source = text.replace(EMPTY_HOLE, '$1\u00a0$2');
     const parts = [];
     let last = 0;
     for (const match of source.matchAll(EMPHASIS)) {
