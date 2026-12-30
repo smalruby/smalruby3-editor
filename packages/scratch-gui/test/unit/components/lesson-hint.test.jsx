@@ -11,7 +11,7 @@ import { HINT_FOCUS, HINT_TARGETS } from '../../../src/lib/lessons/hint-targets'
 import en from '../../../src/locales/en';
 import ja from '../../../src/locales/ja';
 
-const title = { id: 'gui.lessons.challenge.blocks-l1-click-say.step2', defaultMessage: 'ドラッグしよう' };
+const title = { id: 'gui.lessons.challenge.blocks-l1-click-say.step4', defaultMessage: 'ドラッグしよう' };
 const debug = [
     { id: 'gui.lessons.challenge.blocks-l1-click-say.debug1', defaultMessage: 'd1' },
     { id: 'gui.lessons.challenge.blocks-l1-click-say.debug2', defaultMessage: 'd2' },
@@ -102,7 +102,7 @@ describe('LessonHint', () => {
         const balloon = getByTestId('lesson-hint');
         expect(balloon.parentElement).toBe(document.body);
         expect(getByTestId('lesson-hint-title')).toHaveTextContent(
-            'Go back to the Code tab and drag the "when this sprite clicked" block into the Code Area.',
+            'Drag "when this sprite clicked" from the yellow "Events" to the Code Area.',
         );
         expect(getByTestId('lesson-hint-position')).toHaveTextContent('Hint 2 of 7');
         expect(getByTestId('lesson-hint-prev')).not.toBeDisabled();

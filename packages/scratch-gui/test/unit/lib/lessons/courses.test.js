@@ -993,7 +993,7 @@ describe('lesson courses', () => {
     });
 
     describe('lesson 1 challenges 1-4 (the spec of the sub-issue)', () => {
-        const { PALETTE, CODE_AREA, STAGE, SPRITE_LIST, COSTUMES_TAB, BACKDROP, KEYBOARD } = HINT_TARGETS;
+        const { PALETTE, CODE_AREA, STAGE, COSTUMES_TAB, CODE_TAB, BACKDROP, KEYBOARD } = HINT_TARGETS;
         const challenge = (id) => findChallenge(id).challenge;
         const hints = (c) => c.steps.map((s) => [s.target, localizeCode(s.blocks, 'ja'), s.spotlight]);
 
@@ -1033,6 +1033,9 @@ describe('lesson courses', () => {
             expect(hints(c)).toEqual([
                 [PALETTE, 'when_key_pressed("up arrow") do\nend\n', false],
                 [PALETTE, 'when_key_pressed("up arrow") do\n  self.y += 10\nend\n', false],
+                // 複製したかたまり → ▼ を変えたあと → 数を変えたあと
+                [CODE_AREA, 'when_key_pressed("up arrow") do\n  self.y += 10\nend\n', false],
+                [CODE_AREA, 'when_key_pressed("down arrow") do\n  self.y += 10\nend\n', false],
                 [CODE_AREA, 'when_key_pressed("down arrow") do\n  self.y += -10\nend\n', false],
                 [STAGE, null, false],
             ]);
@@ -1065,11 +1068,19 @@ describe('lesson courses', () => {
             });
             expect(hints(c)).toEqual([
                 [COSTUMES_TAB, null, false],
+                [COSTUMES_TAB, null, false],
+                [CODE_TAB, null, false],
                 [PALETTE, 'when_clicked do\nend\n', true],
                 [PALETTE, 'when_clicked do\n  say("こんにちは！", 2)\nend\n', true],
                 [PALETTE, 'say("こんにちは！", 2)\nnext_costume\n', false],
                 [CODE_AREA, null, true],
                 [STAGE, null, true],
+            ]);
+            // ヒント 2 は、押すボタン（コスチュームを選ぶ）を指す
+            expect(c.steps.map((s) => s.focus && s.focus.kind)).toEqual([
+                null,
+                HINT_FOCUS.COSTUME_ADD,
+                ...Array(6).fill(null),
             ]);
             expect(c.debug).toHaveLength(2);
             expect(c.goal).toEqual([
@@ -1097,17 +1108,30 @@ describe('lesson courses', () => {
             });
             expect(hints(c)).toEqual([
                 [BACKDROP, null, false],
-                [SPRITE_LIST, null, false],
+                [BACKDROP, null, false],
+                [BACKDROP, null, false],
                 // 帽子のブロックを置く手順（#1564）
                 [PALETTE, 'when_key_pressed("1") do\nend\n', false],
                 [PALETTE, 'when_key_pressed("1") do\n  3.times\nend\n', false],
-                // 「繰り返す」の中に入れる 4 つを、「繰り返す」に入れた並びのまま描く（#1582）
+                // 「繰り返す」の中に入れるものを、「繰り返す」に入れた並びのまま描く（#1582）
+                [PALETTE, '3.times do\n  switch_backdrop("Canyon")\n  sleep(1)\nend\n', false],
+                [
+                    PALETTE,
+                    '3.times do\n  switch_backdrop("Canyon")\n  sleep(1)\n  switch_backdrop("Canyon")\n  sleep(1)\nend\n',
+                    false,
+                ],
                 [
                     CODE_AREA,
                     '3.times do\n  switch_backdrop("Canyon")\n  sleep(1)\n  switch_backdrop("Arctic")\n  sleep(1)\nend\n',
                     false,
                 ],
                 [KEYBOARD, null, false],
+            ]);
+            // 背景を足す 2 ページは、押すボタン（背景を選ぶ）を指す。「ステージ」のページはステージの札の全体
+            expect(c.steps.map((s) => s.focus && s.focus.kind)).toEqual([
+                HINT_FOCUS.BACKDROP_ADD,
+                HINT_FOCUS.BACKDROP_ADD,
+                ...Array(7).fill(null),
             ]);
             expect(c.debug).toHaveLength(2);
             expect(c.goal).toEqual([
@@ -1141,9 +1165,9 @@ describe('lesson courses', () => {
             };
             expectJa('blocks-l1-key-sound', {
                 steps: [
-                    '黄色い「イベント」のブロックを、ブロックパレットからスクリプトエリアへドラッグしよう。',
-                    'この「音」のブロックを、下にくっつけよう。カチッとはまれば OK。',
-                    'スペースキーを押してみよう。',
+                    '黄色い「イベント」の「スペースキーが押されたとき」をスクリプトエリアへドラッグしよう。',
+                    'その下に、ピンクの「音」の「終わるまでニャーの音を鳴らす」をくっつけよう。カチッとはまれば OK。',
+                    'ステージを 1 回押してから、スペースキーを押そう。ネコが「ニャー」と鳴けば OK。',
                 ],
                 debug: [
                     '鳴らないときは、パソコンの音量を見よう。',
@@ -1152,10 +1176,12 @@ describe('lesson courses', () => {
             });
             expectJa('blocks-l1-arrow-move', {
                 steps: [
-                    '黄色い「イベント」の「上向き矢印キーが押されたとき」をスクリプトエリアへドラッグしよう。▼が「上向き矢印」になっているか見よう。',
-                    'その下に、青い「動き」の「y座標を 10 ずつ変える」をくっつけよう。上下は y、左右は x。',
-                    'できたかたまりを右クリックして「複製」。もう 1 つできたら、「下向き矢印」と「-10」に変えよう。',
-                    '矢印キーで、ネコが上と下に動くか見よう。',
+                    '黄色い「イベント」の「上向き矢印キーが押されたとき」をスクリプトエリアへドラッグしよう。\n▼ が「上向き矢印」になっていれば OK。',
+                    'その下に、青い「動き」の「y座標を 10 ずつ変える」をくっつけよう。\ny は上下、x は左右のことだよ。',
+                    '「上向き矢印キーが押されたとき」を右クリックして、「複製」をえらぼう。\n同じかたまりが 2 つになれば OK。',
+                    '2 つめのかたまりの ▼ を押して、「下向き矢印」をえらぼう。',
+                    '2 つめのかたまりの「10」を押して、「-10」に書きかえよう。\n「-」（マイナス）を付けると、下へ動くよ。',
+                    'ステージを 1 回押してから、上向き矢印キーと下向き矢印キーを押そう。\nネコが上と下に動けば OK。',
                 ],
                 debug: [
                     '動かないときは、ステージを 1 回クリックしてからキーを押そう。',
@@ -1164,12 +1190,14 @@ describe('lesson courses', () => {
             });
             expectJa('blocks-l1-click-say', {
                 steps: [
-                    'コスチュームタブを開いて、左下のボタンから好きなコスチュームを足そう。えらんでも、筆で描いてもいいよ。',
-                    'コードタブにもどって、「押されたとき」のブロックをスクリプトエリアへドラッグしよう。',
-                    '紫の「見た目」のブロックをくっつけよう。白いところは「こんにちは！」になっているよ。',
-                    'その下に、これもくっつけよう。',
+                    '左上の「コスチューム」タブを押そう。',
+                    '左下のボタンを押して、好きなコスチュームを 1 つえらぼう。左の絵が 1 つふえたら OK。',
+                    '左上の「コード」タブを押して、もどろう。',
+                    '黄色い「イベント」の「このスプライトが押されたとき」をスクリプトエリアへドラッグしよう。',
+                    'その下に、紫の「見た目」の「こんにちは！と 2 秒言う」をくっつけよう。',
+                    'その下に、紫の「見た目」の「次のコスチュームにする」をくっつけよう。',
                     'まちがえて置いたブロックは、ブロックパレットへドラッグしてもどすと消えるよ。',
-                    'ステージのスプライトをクリックしてみよう。',
+                    'ステージのスプライトを押そう。話して、見た目がかわれば OK。',
                 ],
                 debug: [
                     '何も起きないときは、ステージのスプライトそのものを押しているか見よう。',
@@ -1178,18 +1206,60 @@ describe('lesson courses', () => {
             });
             expectJa('blocks-l1-repeat', {
                 steps: [
-                    '背景の「背景を選ぶ」から、「Canyon」という名前の背景と「Arctic」という名前の背景を足そう。',
-                    'スプライトペインの右の「ステージ」をえらぼう。ステージにもプログラムを書けるよ。',
-                    '黄色い「イベント」の「1 キーが押されたとき」をスクリプトエリアへドラッグしよう。▼が「1」になっているか見よう。',
-                    'その下に、オレンジの「制御」の「繰り返す」をつなげよう。',
-                    '中に「背景を…にする」「1 秒待つ」を 2 組入れよう。',
-                    '1 のキーを押してみよう。',
+                    'いちばん右下の、背景を選ぶボタンを押して、「Canyon」をえらぼう。',
+                    '同じボタンで、「Arctic」も足そう。',
+                    '右下の「背景」と書いてあるところ（ステージ）を押そう。\n背景を変えるプログラムは、ステージに書くよ。',
+                    '黄色い「イベント」の「1 キーが押されたとき」を置こう。▼ が「1」になっていれば OK。',
+                    'その下に、オレンジの「制御」の「繰り返す」をくっつけよう。数が 3 になっていれば OK。',
+                    '「繰り返す」の口の中に、紫の「背景を Canyon にする」と、オレンジの「1 秒待つ」を入れよう。',
+                    '同じ 2 つを、「繰り返す」の口の中の、いちばん下にもう 1 組入れよう。',
+                    'いま入れた「背景を Canyon にする」の ▼ で、「Arctic」をえらぼう。',
+                    'ステージを 1 回押してから、1 のキーを押そう。2 つの背景が、3 回くり返してかわれば OK。',
                 ],
                 debug: [
                     '1 回しかかわらないときは、ブロックが「繰り返す」の口の中に入っているか見よう。',
                     'すぐ終わるときは「1 秒待つ」が入っているか見よう。',
                 ],
             });
+        });
+
+        // 「進める」を押すとフォーカスがボタンに残り、キーがステージに届かない（vm-listener-hoc.jsx）。先にステージを押させる
+        test('the hints of lesson 1 to press a key say to click the stage first', () => {
+            const pages = findLesson('blocks-l1')
+                .challenges.flatMap((c) => c.steps)
+                .filter((step) => /キー(と[^「」]*キー)?を押そう/.test(ja[step.title.id]));
+            expect(pages).toHaveLength(3);
+            pages.forEach(({ title: { id } }) => {
+                expect(ja[id]).toContain('ステージを 1 回押してから');
+                expect(jaHira[id]).toContain('ステージを 1 かいおしてから');
+                expect(en[id]).toContain('Click the stage once, then');
+            });
+        });
+
+        // 既定の中サイズのステージでは、右下のステージの列に見出し「ステージ」が出ない（docs/stage/README.md）。画面に無い字ではなく、
+        // いつも出ている「背景」の字で場所を言う
+        test('a hint to select the stage names the word on the screen ("背景"), not the hidden heading', () => {
+            const ids = COURSES.flatMap(courseLessons)
+                .flatMap((l) => l.challenges)
+                .flatMap((c) => c.steps)
+                .map((step) => step.title.id);
+            const naming = (table, word) => ids.filter((id) => table[id].includes(word));
+            expect(naming(ja, '「ステージ」')).toEqual([]);
+            expect(naming(jaHira, '「ステージ」')).toEqual([]);
+            expect(naming(en, '"Stage"')).toEqual([]);
+            ['blocks-l1-repeat.step3', 'chat-l5-ng-word.step5'].forEach((page) => {
+                const id = `gui.lessons.challenge.${page}`;
+                expect(ja[id]).toContain('「背景」と書いてあるところ（ステージ）');
+                expect(jaHira[id].replace(/ /g, '')).toContain('「はいけい」とかいてあるところ（ステージ）');
+                expect(en[id]).toContain('the word "Backdrops" at the bottom right (the stage)');
+            });
+        });
+
+        // 「はなして」は「（ボタンを）放して」とも読める。課題の文と同じ「といって」で書く
+        test('the ja-Hira hint to click the sprite does not say "はなして"', () => {
+            const text = jaHira['gui.lessons.challenge.blocks-l1-click-say.step8'];
+            expect(text).toContain('「こんにちは！」といって、みためがかわれば OK');
+            expect(text).not.toContain('はなして');
         });
 
         // 「できた」になる操作（キーを押す・ステージのスプライトを押す・旗を押す・答えを入れる）を促すヒントを
@@ -2730,6 +2800,13 @@ describe('lesson 0 "スモウルビーをたんけんしよう" (#2134)', () => 
     const course = findCourse('kyou-kara-programmer');
     const lesson0 = findLesson('blocks-l0');
 
+    // 試すページの「できた目印」の書き方（言語ごと）
+    const LOCALES_OF_L0 = [
+        [ja, /OK/],
+        [jaHira, /OK/],
+        [en, /it works/],
+    ];
+
     test('is the warmup lesson at the start of the course, outside the 13 of the course', () => {
         expect(lesson0.warmup).toBe(true);
         expect(course.warmupLessons).toEqual([lesson0]);
@@ -2823,13 +2900,16 @@ describe('lesson 0 "スモウルビーをたんけんしよう" (#2134)', () => 
         const kinds = pages.filter((s) => s.focus).map((s) => s.focus.kind);
         // ルビータブの中のもの（行・▶・命令一覧のスイッチ）は Ruby のコースで使う
         const rubyKinds = [HINT_FOCUS.RUBY_LINE, HINT_FOCUS.RUBY_RUN, HINT_FOCUS.RUBY_COMMAND_LIST];
-        expect(new Set(kinds)).toEqual(new Set(Object.values(HINT_FOCUS).filter((k) => !rubyKinds.includes(k))));
-        // ボタン 1 つの場所（タブ・旗・止める）は場所そのものを指す
+        // コスチュームを足すボタンはレッスン 1 の「押したら話そう」で使う
+        const others = [...rubyKinds, HINT_FOCUS.COSTUME_ADD];
+        expect(new Set(kinds)).toEqual(new Set(Object.values(HINT_FOCUS).filter((k) => !others.includes(k))));
+        // ボタン 1 つの場所（タブ・旗・止める）と、ブロックの消し方（スクリプトエリア）は場所そのものを指す
         const buttons = pages.filter((s) => !s.focus).map((s) => s.target);
         expect(new Set(buttons)).toEqual(
             new Set([
                 HINT_TARGETS.STOP_BUTTON,
                 HINT_TARGETS.GREEN_FLAG,
+                HINT_TARGETS.CODE_AREA,
                 HINT_TARGETS.COSTUMES_TAB,
                 HINT_TARGETS.SOUNDS_TAB,
                 HINT_TARGETS.CODE_TAB,
@@ -2859,6 +2939,37 @@ describe('lesson 0 "スモウルビーをたんけんしよう" (#2134)', () => 
         ]);
         // 止めるボタンのページは押さなくてもよいので「次へ」で進む
         expect(advance('blocks-l0-flag')[1]).toBeNull();
+        // ブロックの消し方のページも、消さなくてよいので「次へ」で進む
+        expect(advance('blocks-l0-change-number')).toEqual([
+            { field: { opcode: 'motion_turnright', input: 'DEGREES', ne: 15 } },
+            { field: { opcode: 'motion_goto', input: 'TO', ne: '_mouse_' } },
+            null,
+            null,
+        ]);
+    });
+
+    test('a hint asks for one thing, and the page to try says what to see when it works', () => {
+        const texts = (id) => findChallenge(id).challenge.steps.map((step) => ja[step.title.id]);
+        // 旗の「見つからないときは」・消し方・ルビータブの説明を、行かページで分ける
+        expect(texts('blocks-l0-flag')).toEqual([
+            '黄色い「イベント」の「旗が押されたとき」を、「10 歩動かす」に重ねてはなそう。\nいちばん上にくっつけば OK。\n見つからないときは、左の黄色い「イベント」を押そう。',
+            '動いているプログラムを止めるときは、停止ボタン（赤い ●）を押すよ。\nいまは、押さなくていいよ。',
+            'ステージの上の緑の旗を押そう。ネコが動けば OK。',
+        ]);
+        expect(texts('blocks-l0-change-number')).toEqual([
+            '「15 度回す」の白いところの「15」を押して、「90」に書きかえよう。',
+            '「マウスのポインターへ行く」の ▼ を押して、「どこかの場所」をえらぼう。',
+            'いらないブロックは、ブロックパレットへドラッグしてもどすと消えるよ。\nいまは、消さなくていいよ。',
+            '緑の旗を押そう。ネコが大きく回って、ちがう場所へ動けば OK。',
+        ]);
+        // 「15 度回す」は右まわりと左まわりの 2 つがある（「できた！」になるのは右まわり）
+        expect(texts('blocks-l0-snap')[1]).toContain('矢印が右まわりのほう');
+        lesson0.challenges.forEach((c) => {
+            LOCALES_OF_L0.forEach(([table, mark]) => {
+                const last = table[c.steps[c.steps.length - 1].title.id];
+                expect({ id: c.id, last }).toEqual({ id: c.id, last: expect.stringMatching(mark) });
+            });
+        });
     });
 
     test('clicking "move 10 steps" in the code area in 0-3 shows a tip at once', () => {
@@ -3066,7 +3177,8 @@ describe('kyou-kara-programmer: what chapter 1 of the book teaches (#2805)', () 
     });
 
     test('the hints add how to take off and delete a block, and how to type Japanese', () => {
-        expect(ja['gui.lessons.challenge.blocks-l0-snap.step3']).toContain('下のブロックをドラッグすると外れる');
+        // くっつけるページ（まちがえてくっつけたときは、自分では次へ進まないので、このページが出ている）
+        expect(ja['gui.lessons.challenge.blocks-l0-snap.step2']).toContain('下のブロックをドラッグすると外れる');
         expect(findChallenge('blocks-l0-change-number').challenge.debug.map((tip) => ja[tip.id])[1]).toContain(
             '右クリックして「ブロックを削除」',
         );

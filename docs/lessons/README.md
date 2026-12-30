@@ -219,7 +219,7 @@ Ruby を書きはじめた子のための手がかり（全角の「、」「。
 |------|----|------|------|
 | `title` | message \| null | null | 吹き出しの文言 |
 | `target` | string \| null | null | 指す場所（`lib/lessons/hint-targets.js` の `HINT_TARGETS`）: `palette`（ブロックパレット）・`code-area`（スクリプトエリア）・`stage`（ステージ）・`sprite-list`（スプライトペイン）・`sounds-tab`（音タブ）・`costumes-tab`（コスチュームタブ）・`backdrop`（背景を選ぶ）・`extension-button`（拡張機能のボタン）・`green-flag`（緑の旗）・`stop-button`（停止ボタン）・`code-tab`（コードタブ）・`ruby-tab`（ルビータブ）・`task-bar`（課題バー）・`hint-button`（課題バーの「ヒント」）・`practice-partner`（メッシュの練習相手のパネル。閉じているときは小さな「練習相手」のボタン）・`practice-game`（スモウルビー甲子園の右の列の練習ゲーム。出しているあいだステージは隠れるので、ステージの代わりに指す）・`role-picker`（課題バーの役のボタン。役のあるチャレンジの「役を決めよう」のページ）・`ruby-editor`（ルビータブのエディタ）・`ruby-toolbar`（ルビータブのツールバー）・`keyboard`（場所の無いもの。画面の左下に出す。スマホでは真ん中）。ルビータブの 2 つは、周りを暗くせずに黄色の輪で指す（下の「ヒントの吹き出し」） |
-| `focus` | object \| null | null | `target` の場所の中の、**押すもの 1 つ**（`lib/lessons/hint-targets.js` の `HINT_FOCUS`）。見つかればそれを指して照らし、見つからなければ `target` の場所を指す（何も指さない・落ちる、はしない）。`{kind: 'paletteBlock', opcode, category}`（ブロックパレットのブロック。パレットの見えている範囲に無ければ、左のなかまのボタン `category` を指す）・`{kind: 'codeBlock', opcode}`（スクリプトエリアのブロック 1 つ。下につながったブロックは入れない）・`{kind: 'codeField', opcode, shadow}`（そのブロックの白いところ・▼。`shadow` は入れてある影のブロックの opcode。数は `math_number`、▼ は `motion_goto_menu` など）・`{kind: 'stageSprite'}`（ステージのいま選んでいるスプライト。DOM が無いので描画の位置から求める）・`{kind: 'costume', number}`（コスチュームタブの一覧の n 番目の絵）・`{kind: 'soundPlay'}`（音タブの再生ボタン）・`{kind: 'spriteAdd'}` / `{kind: 'backdropAdd'}`（スプライトを選ぶボタン・背景を選ぶボタン）・`{kind: 'rubyLine', line}`（ルビータブのエディタの `line` 行目〈1 から〉の文の部分。字下げのあとから行の終わりまで。見えていない行ならエディタを指す。DOM の要素ではないので `advanceOn` の `focusClicked` には使えない）・`{kind: 'rubyRun'}`（ルビータブのツールバーの ▶）・`{kind: 'rubyCommandList'}`（ルビータブのツールバーの「命令一覧」のスイッチ。スイッチは命令一覧のあるタブにだけ出る。ルビータブに命令一覧が入るまでは見つからず、`target` を指す） |
+| `focus` | object \| null | null | `target` の場所の中の、**押すもの 1 つ**（`lib/lessons/hint-targets.js` の `HINT_FOCUS`）。見つかればそれを指して照らし、見つからなければ `target` の場所を指す（何も指さない・落ちる、はしない）。`{kind: 'paletteBlock', opcode, category}`（ブロックパレットのブロック。パレットの見えている範囲に無ければ、左のなかまのボタン `category` を指す）・`{kind: 'codeBlock', opcode}`（スクリプトエリアのブロック 1 つ。下につながったブロックは入れない）・`{kind: 'codeField', opcode, shadow}`（そのブロックの白いところ・▼。`shadow` は入れてある影のブロックの opcode。数は `math_number`、▼ は `motion_goto_menu` など）・`{kind: 'stageSprite'}`（ステージのいま選んでいるスプライト。DOM が無いので描画の位置から求める）・`{kind: 'costume', number}`（コスチュームタブの一覧の n 番目の絵）・`{kind: 'soundPlay'}`（音タブの再生ボタン）・`{kind: 'costumeAdd'}`（コスチュームタブの左下の、コスチュームを選ぶボタン）・`{kind: 'spriteAdd'}` / `{kind: 'backdropAdd'}`（スプライトを選ぶボタン・背景を選ぶボタン）・`{kind: 'rubyLine', line}`（ルビータブのエディタの `line` 行目〈1 から〉の文の部分。字下げのあとから行の終わりまで。見えていない行ならエディタを指す。DOM の要素ではないので `advanceOn` の `focusClicked` には使えない）・`{kind: 'rubyRun'}`（ルビータブのツールバーの ▶）・`{kind: 'rubyCommandList'}`（ルビータブのツールバーの「命令一覧」のスイッチ。スイッチは命令一覧のあるタブにだけ出る。ルビータブに命令一覧が入るまでは見つからず、`target` を指す） |
 | `blocks` | string \| `{ja, 'ja-Hira', en}` \| null | null | 吹き出しに描くブロック（Ruby。`code` と同じ変換でブロックにする）。`code` と同じく locale ごとにも書ける |
 | `ruby` | string \| `{ja, 'ja-Hira', en}` \| null | null | 吹き出しで、ブロックの絵の右に並べて見せる Ruby の文（Ruby のコース。ブロックと Ruby を見比べる）。字下げを残して 1 行ずつ出す。`blocks` が無いページでは Ruby だけを出す。`code` と同じく locale ごとにも書ける |
 | `spotlight` | boolean | false | はじめて開いたチャレンジだけ（レッスン 0 は開くたびに）、周りを暗くして `target`（`focus` が見つかればそれ）を照らす |
@@ -428,16 +428,25 @@ with its partner`）が、文言の言い方（正規表現 `NAMES_A_PARTNER`）
 - 中身の無い「繰り返す」を描くときは **`3.times`**（ブロック無し）と書く（帽子のブロックの下なら
   `when_key_pressed("1") do\n  3.times\nend\n`）。`3.times do ... end` は中身が無いと変換できない。帽子のブロックだけを描くときは `when_key_pressed("1") do\nend\n` のように中身の無い
   `do ... end` でよい（帽子のブロックは中身が無くても変換できる）。
-- チャレンジ 4 のヒント 5 は、「繰り返す」の中に入れる 4 つ（`switch_backdrop("Canyon")` / `sleep(1)` /
-  `switch_backdrop("Arctic")` / `sleep(1)`）を、「繰り返す」に入れた 1 つのかたまり（`3.times do ... end`）として描く。
+- チャレンジ 4 のヒント 6〜8 は、「繰り返す」の中に 1 組め → 2 組めを入れ、2 組めの背景の ▼ を「Arctic」に変える。パレットの
+  「背景を…にする」は「Canyon」だけなので、入れるページ（ヒント 7）と変えるページ（ヒント 8）を分けている。どのページも、
+  「繰り返す」に入れた 1 つのかたまり（`3.times do ... end`）として描く。
+- チャレンジ 2 は、上向き矢印のかたまりを「複製」し（ヒント 3）、2 つめの ▼（ヒント 4）と数（ヒント 5）を変える。
 - `self.y += -10` は「y座標を -10 ずつ変える」になる（チャレンジ 2 の下向き矢印）。
+- **キーを押して試すヒント**（チャレンジ 1・2・4）は、「ステージを 1 回押してから」と書く。「進める」を押したあとはフォーカスが
+  ボタンに残り、キーがステージに届かないため（`vm-listener-hoc` は、ボタンや入力らんへのキーを VM に送らない）。
+- **帽子のブロックを、もう置いてあるブロックの上につなぐヒント**（0-5 のヒント 1）は、「重ねてはなそう」と書く。scratch-blocks は、
+  帽子のブロックをすぐ上に置いただけではつながず、下のブロックに重ねてはなしたときにつなぐため。
+- **ステージを選ぶヒント**（チャレンジ 4 のヒント 3・チャットの 5-2 のヒント 5）は、「右下の「背景」と書いてあるところ（ステージ）」と
+  書く。既定の中サイズのステージでは、右下のステージの列に見出し「ステージ」が出ないため（[`docs/stage/README.md`](../stage/README.md)）。
+- チャレンジ 3 の最後のヒントは「ネコ」ではなく「スプライト」と書く（好きなコスチュームを足すと、ステージの絵がネコではなくなる）。
 - **チャレンジ 1 は音タブを使わない**。はじめての操作を少なくするため（[`design.md`](design.md) の「はじめの一歩」）、
   音を足す手順は無く、ネコの音だけを鳴らす。ヒントは、イベントのブロックを置く → 音のブロックをくっつける →
   キーを押す、の 3 ページ（と「うまく動かないときは」）。
 - チャレンジ 1 の `code` とヒント 2 のネコの音は locale ごとに書く（ja は「ニャー」、en / ja-Hira は "Meow"。上の
   「英語の UI でも使う」）。`goal` は音の名前を見ない。
 - ライブラリの背景「Canyon」「Arctic」・スプライト「Penguin」の表示名は日本語でも英語のまま（ライブラリの名前は
-  翻訳されない）。英語の名前だけでは何のことか分からないので、課題とヒントの文言は「『Canyon』という名前の背景」
+  翻訳されない）。英語の名前だけでは何のことか分からないので、課題（とチャレンジ 9 のヒント）の文言は「『Canyon』という名前の背景」
   「『Penguin』という名前のスプライト」のように、何の名前かを書く（ja-Hira も「『Meow』というなまえのおと」）。
   ただしチャレンジ 9 の課題は「ペンギン」だけにして課題バーを短く保ち、『Penguin』という名前のスプライトだという説明は
   ヒント 1 に書く。
@@ -2700,8 +2709,8 @@ partner: {
   （入っていなければツールボックスのなかまのボタン `.blocklyToolboxCategory#<なかまの id>` を指す。押すとパレットがそこへ動き、
   次に測るとブロックを指す）。スクリプトエリアのブロックは、その形（`:scope > path.blocklyPath`）だけ、白いところ・▼ は
   子の影のブロックの `g`。ステージのスプライトは `renderer.getBounds` をステージの canvas の上の矩形にする
-  （`stageBoundsToRect`）。絵・再生ボタン・スプライトを選ぶ / 背景を選ぶボタンは CSS Modules の接頭辞
-  （`selector_list-item_`・`sound-editor_round-button_`・`sprite-selector_add-button_` / `stage-selector_add-button_` の中の
+  （`stageBoundsToRect`）。絵・再生ボタン・コスチュームを選ぶ / スプライトを選ぶ / 背景を選ぶボタンは CSS Modules の接頭辞
+  （`selector_list-item_`・`sound-editor_round-button_`・`selector_new-buttons_` / `sprite-selector_add-button_` / `stage-selector_add-button_` の中の
   `action-menu_main-button_`）。パレットのブロックを指すときは、スクリプトエリアに置いたスクリプトにも吹き出しを
   かぶせない（パレットからドラッグして置いたブロックが吹き出しに隠れて押せなかった）。
 - **ブロックの絵と Ruby を並べる（`ruby`・Ruby のコース）**: ヒントに `ruby` があれば、吹き出しの中で、ブロックの絵（左）の
@@ -3373,13 +3382,13 @@ partner: {
 | `screenshots/0411-lesson-hint-read-diagram-page1-1300x600.png` | 読んで作るチャレンジのヒント 1 ページ目（自動で開く。図・説明・答えは最後のページ）。見本は 0210 と同じ |
 | `screenshots/0412-lesson-hint-read-diagram-page2-1300x600.png` | 同じチャレンジの 2 ページ目（試す） |
 | `screenshots/0413-lesson-hint-read-diagram-answer-1300x600.png` | 同じチャレンジの 3 ページ目（答えのプログラム全体をブロックで描く。置き換えのボタンは無い・おわり） |
-| `screenshots/0401-lesson-hint-1300x600.png` | ヒント 2（パレットを指す・はじめてなのでスポットライト・本物のブロック）を 1300×600 で開いたところ |
+| `screenshots/0401-lesson-hint-1300x600.png` | ヒント 4（パレットを指す・はじめてなのでスポットライト・本物のブロック）を 1300×600 で開いたところ |
 | `screenshots/0402-lesson-hint-667x375.png` | 同じヒントを SP 横（667×375）で開いたところ（パレットの右に収まる） |
 | `screenshots/0403-lesson-hint-375x667.png` | 同じヒントを SP 縦（375×667。縦持ちゲートを閉じたあと）で開いたところ（収まらないのでパレットの中） |
 | `screenshots/0404-lesson-hint-last-resort-1300x600.png` | 最後の手段のページ（うまく動かないときは・正解のプログラムを確認する・おわり） |
 | `screenshots/0405-lesson-hint-check-answer-confirm-1300x600.png` | 「正解のプログラムを確認する」を押したあとの確認（やめる・正解のプログラムにする） |
 | `screenshots/0406-lesson-hint-auto-open-1300x600.png` | チャレンジを始めたら自動で開いたヒントの 1 ページ目（1300×600） |
-| `screenshots/0414-lesson-hint-minimized-1300x600.png` | ヒントを「－」で小さくしたところ（1300×600。課題バーの下・コードエリアの右上に「ヒント 2/7」と見出しの札。ステージの列にはかからない） |
+| `screenshots/0414-lesson-hint-minimized-1300x600.png` | ヒントを「－」で小さくしたところ（1300×600。課題バーの下・コードエリアの右上に「ヒント 4/9」と見出しの札。ステージの列にはかからない） |
 | `screenshots/0415-lesson-hint-minimized-844x390.png` | 同じところを SP 横（844×390）で（札はパレットの右） |
 | `screenshots/0416-lesson-hint-nudge-1300x600.png` | 2 分変化が無く、「ヒント」と札を光らせ、「ヒントを見てみよう」を出したところ（1300×600） |
 | `screenshots/0417-lesson-hint-nudge-reduced-motion-1300x600.png` | 動きを減らす設定のとき（光らせず文字だけ・ヒントを閉じたあとなので札も無い。1300×600） |
@@ -3427,12 +3436,12 @@ partner: {
 | `screenshots/0508-challenge8-count-hint1-1300x600.png` | チャレンジ 8「数えよう」のヒント 1（「変数を作る」） |
 | `screenshots/0512-challenge8-count-variables-1300x600.png` | チャレンジ 8 のヒント 3 のときのパレット（変数「回数」を作ったあと。「変数」カテゴリに「変数を作る」と許可した変数のブロックだけ。「ブロック定義」は無い） |
 | `screenshots/0513-challenge4-no-variables-1300x600.png` | チャレンジ 4 のパレット（変数を使わないので「変数」「ブロック定義」が無い） |
-| `screenshots/0514-challenge4-repeat-hint3-1300x600.png` | チャレンジ 4 のヒント 3（帽子のブロック「1 キーが押されたとき」を置く） |
-| `screenshots/0515-challenge4-repeat-hint5-1300x600.png` | チャレンジ 4 のヒント 5（「繰り返す」の中に入れる 4 つを、入れる並びのまま描く） |
+| `screenshots/0514-challenge4-repeat-hint4-1300x600.png` | チャレンジ 4 のヒント 4（帽子のブロック「1 キーが押されたとき」を置く） |
+| `screenshots/0515-challenge4-repeat-hint8-1300x600.png` | チャレンジ 4 のヒント 8（「繰り返す」の中の 2 組めの ▼ を「Arctic」に変える。できあがりの並びで描く） |
 | `screenshots/0516-challenge7-quiz-hint6-1300x600.png` | チャレンジ 7 のヒント 6（「もし〜なら でなければ」の下の口の「言う」を「ちがいます」に書きかえる） |
 | `screenshots/0517-challenge9-broadcast-hint7-1300x600.png` | チャレンジ 9 のヒント 7（ペンギンの「あいさつを受け取ったとき」と「やあ！と 2 秒言う」） |
-| `screenshots/0518-challenge3-click-say-hint5-1300x600.png` | チャレンジ 3 のヒント 5（ブロックの消し方。コードエリアを照らす。押して試すページより前） |
-| `screenshots/0519-challenge3-click-say-hint6-1300x600.png` | チャレンジ 3 のヒント 6（最後のヒント「ステージのスプライトをクリックしてみよう。」。ステージを照らす） |
+| `screenshots/0518-challenge3-click-say-hint7-1300x600.png` | チャレンジ 3 のヒント 7（ブロックの消し方。コードエリアを照らす。押して試すページより前） |
+| `screenshots/0519-challenge3-click-say-hint8-1300x600.png` | チャレンジ 3 のヒント 8（最後のヒント「ステージのスプライトを押そう。話して、見た目がかわれば OK。」。ステージを照らす） |
 | `screenshots/0520-challenge5-if-hint2-1300x600.png` | チャレンジ 5 のヒント 2（旗のブロックとつないだ「ずっと」） |
 | `screenshots/0521-challenge5-if-hint3-1300x600.png` | チャレンジ 5 のヒント 3（空の穴の「もし <  > なら でなければ」） |
 | `screenshots/0522-challenge6-ask-answer-hint3-1300x600.png` | チャレンジ 6 のヒント 3（「タイマーをリセット」の下に「なまえは？と聞いて待つ」） |
