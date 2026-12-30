@@ -408,7 +408,7 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `test/unit/util/vm-listener-hoc.test.jsx` | checkboxes by Space | 上の振る舞いのテスト（1 ペア） |
 | `src/lib/vm-listener-hoc.jsx` | close connection lost alerts | `PERIPHERAL_CONNECTED` が来たら、つながっている拡張機能の「接続が失われました」の知らせを閉じる（購読・解除・`handlePeripheralConnected`・mapDispatchToProps の 4 ペアと、import・bindAll・render の分割代入・propType の 1 行のマーカー 4 つ。`docs/adr/0014-close-connection-lost-alerts-when-connected.ja.md`） |
 | `src/reducers/alerts.js` | close connection lost alerts | 同じ拡張機能の知らせを 1 つだけにする所と、`closeExtensionAlerts`（定数・`SHOW_EXTENSION_ALERT`・reducer・action creator の 4 ペアと、export の 1 行のマーカー） |
-| `src/containers/alert.jsx` | close connection lost alerts | ［再接続］を押しただけでは知らせを閉じない（upstream は閉じる。1 ペア） |
+| `src/containers/alert.jsx` | close connection lost alerts | ［再接続］を押しただけでは知らせを閉じない（upstream は閉じる）。その拡張機能をつなぐ画面が開いているあいだは描かない（`isConnectionModalOpen`。`handleOnReconnect`・render・mapStateToProps の 3 ペアと、propType の 1 行のマーカー） |
 | `test/unit/util/vm-listener-hoc.test.jsx`・`test/unit/reducers/alerts-reducer.test.js` | close connection lost alerts | 上の振る舞いのテスト |
 | `src/components/extension-button/extension-button.jsx` | extension button test id | `data-testid="extension-button"` |
 

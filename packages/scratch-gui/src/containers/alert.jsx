@@ -65,6 +65,11 @@ class Alert extends React.Component {
             showSaveNow,
             showSwitchToJapanese // === Smalruby: Japanese tab lock ===
         } = this.props;
+        // === Smalruby: Start of close connection lost alerts ===
+        // Alerts are drawn above modals. Do not cover the modal which is connecting this extension;
+        // the alert comes back when the modal is closed without connecting.
+        if (this.props.isConnectionModalOpen) return null;
+        // === Smalruby: End of close connection lost alerts ===
         // === Smalruby: Start of classroom session expired ===
         // The teacher's login-expired alert is part of the teacher screen: shown in ja even when the
         // editor is ja-Hira, like the other teacher screens (ClassroomTeacherIntl, #3750).
@@ -108,7 +113,13 @@ class Alert extends React.Component {
     }
 }
 
-const mapStateToProps = () => ({});
+// === Smalruby: Start of close connection lost alerts ===
+const mapStateToProps = (state, {extensionId}) => ({
+    isConnectionModalOpen: Boolean(extensionId) &&
+        state.scratchGui.modals.connectionModal &&
+        state.scratchGui.connectionModal.extensionId === extensionId
+});
+// === Smalruby: End of close connection lost alerts ===
 
 const mapDispatchToProps = dispatch => ({
     onOpenConnectionModal: id => {
@@ -144,6 +155,7 @@ Alert.propTypes = {
     iconURL: PropTypes.string,
     inTeacherIntl: PropTypes.bool, // === Smalruby: classroom session expired === (already in ClassroomTeacherIntl)
     index: PropTypes.number,
+    isConnectionModalOpen: PropTypes.bool, // === Smalruby: close connection lost alerts ===
     level: PropTypes.string.isRequired,
     message: PropTypes.string,
     onCloseAlert: PropTypes.func.isRequired,
