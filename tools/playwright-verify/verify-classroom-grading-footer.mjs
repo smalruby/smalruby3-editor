@@ -17,14 +17,16 @@
  * 札［確定］が切れずに見えるか・「…」で縮めた課題名の全部をタップで読めるかも見る。
  * レッスンの課題（「○○ のレッスンの点」の行がある・#5609）は、短い課題名（lesson）と長い課題名（lesson-49字）、必須の点を使わない
  * 理由の文が出る形（lesson-必須だけ・lesson-必須だけ-49字・lesson-必須なし）で、低い画面
- * （932×430・844×390・812×375・740×360）の読む前・点の保存の失敗・処理中・読んだあと・AI の採点中と結果（要確認あり。帯が消えない）・確定のあと・失敗を見る。
+ * （932×430・844×390・812×375・740×360・667×320）の読む前・点の保存の失敗・処理中・読んだあと・AI の採点中と結果（要確認あり。帯が消えない）・確定のあと・失敗を見る。
  * 高さ 500px 以下で帯が出ているあいだだけ点の説明の文と理由の文が消え、点の欄は残ることと、見出しの課題名と前後の文の高さがそろうことも見る。
- * 667×320 では、帯が無くてもこの行のぶん 2 行目が切れる（#5607）ので、判定せずに、切れている高さだけを INFO で出す。
+ * まとめて返却で、出し直した席に返せなかったとき (#5680) は、知らせの文が次の操作まで残って帯が高くなる。1 席・途中で失敗・12 席で、
+ * 低い画面と 1300×600・1024×768・1024×600 を、画面を送る前と下まで送ったあとの両方で見る。知らせを最後の行まで読めるかも見る。
  * PASS / FAIL を出す。1 つでも外れたら exit 1。［① 読み込む］は、いちばん低い画面で押して採点を始める。
  *
  * classroom API は page.route のスタブ (dev server だけが前提)。スクショは tmp/classroom-grading-footer-*.png。
  *
  *   node tools/playwright-verify/verify-classroom-grading-footer.mjs
+ *   PARTS=replaced LOCALES=ja node tools/playwright-verify/verify-classroom-grading-footer.mjs（場面・言語・課題名（NAMES）を絞る）
  *   BASE=http://localhost:8624 LABEL=before node tools/playwright-verify/verify-classroom-grading-footer.mjs
  */
 import { createRequire } from 'node:module';
@@ -48,8 +50,6 @@ const SIZES = [
 const LOWEST = SIZES[SIZES.length - 1];
 // 課題名が長いときに見る大きさ。どれも、課題名を 1 行に縮める高さ（500px 以下・classroom-modal.css）。
 const LONG_SIZES = [[932, 430], [844, 390], [812, 375], [740, 360], [667, 320]];
-// レッスンの課題で見る大きさ (#5609)。
-const LESSON_SIZES = [[932, 430], [844, 390], [812, 375], [740, 360]];
 const SHORT_NAME = '04_モーター';
 const LONG_NAMES = {
     '22字': '05_双方向性のあるコンテンツをつくる（前）',
@@ -83,6 +83,9 @@ const lessonOf = (nameKey) => {
 const NAMES = (
     process.env.NAMES || ['short', ...Object.keys(LONG_NAMES), ...Object.keys(LESSON_NAMES)].join(',')
 ).split(',');
+// 流す場面を絞る。steps = 読み込みから失敗まで、replaced = まとめて返却で返せなかった席の知らせ (#5680)。
+const PARTS = (process.env.PARTS || 'steps,replaced').split(',');
+const REPLACED_NAMES = ['short', '49字', 'lesson', 'lesson-49字', 'lesson-必須だけ'];
 const SEATS = 40;
 const tid = (id) => `[data-testid="${id}"]`;
 const seats = Array.from({ length: SEATS }, (_, i) => i + 1);
@@ -134,7 +137,7 @@ const grading = {
     confirmedAt: null,
 };
 
-const stub = async (page, holdProjects, assignmentName, lesson = null) => {
+const stub = async (page, holdProjects, assignmentName, lesson = null, returning = null) => {
     const classroom = classroomOf(assignmentName, Boolean(lesson));
     const json = (pattern, body) => page.route(pattern, (route) => route.fulfill({ json: body }));
     await json('**/notifications', { notifications: [], unreadCount: 0 });
@@ -179,6 +182,15 @@ const stub = async (page, holdProjects, assignmentName, lesson = null) => {
                 })),
             },
         });
+    });
+    // まとめて返却。returning.replaced の席は出し直していて返せず（409）、returning.broken の席で失敗する（500）。
+    await page.route('**/classrooms/c1/submissions/*', (route) => {
+        const seat = Number(route.request().url().split('/').pop().slice(1));
+        if (returning?.replaced.includes(seat)) {
+            return route.fulfill({ status: 409, json: { error: 'stub', reason: 'submissionReplaced' } });
+        }
+        if (returning?.broken === seat) return route.fulfill({ status: 500, json: { error: 'stub' } });
+        return route.fulfill({ json: { submissionId: `s${seat}`, status: 'returned' } });
     });
     // 作品の取得で止める。件数の棒が出て、処理中の帯がいちばん高い状態になる。
     await page.route('https://example.invalid/**', async (route) => {
@@ -229,7 +241,21 @@ const measure = (page) =>
             if (!hit) covered.push(name);
         });
         const rowTop = Math.min(...rects.map((r) => r.top));
-        const overlapped = ['classroom-eval-counts', 'classroom-eval-distribution', 'classroom-eval-tab-rubric'].filter(
+        // 下に留めた行は、後ろを通る中身を地の色で隠す。そのときは四角の重なりでなく、行の上にほかのものが見えないかで見る。
+        const row = steps.parentElement;
+        const rowStyle = getComputedStyle(row);
+        const pinned = rowStyle.position === 'sticky' && !/^rgba\(.*, 0(\.\d+)?\)$|^transparent$/.test(rowStyle.backgroundColor);
+        const rowBox = row.getBoundingClientRect();
+        const through = [];
+        for (let y = rowBox.top + 1; pinned && y < Math.min(rowBox.bottom, vh); y += 6) {
+            for (let x = rowBox.left + 1; x < rowBox.right; x += 12) {
+                const hit = document.elementFromPoint(x, y);
+                if (hit && !row.contains(hit)) through.push(hit.dataset.testid || hit.tagName);
+            }
+        }
+        const overlapped = pinned ? [...new Set(through)] : [
+            'classroom-eval-counts', 'classroom-eval-distribution', 'classroom-eval-tab-rubric',
+        ].filter(
             (id) => {
                 // レッスンだけの課題には、分布とタブが無い。
                 const v = get(id) && visible(get(id));
@@ -251,6 +277,7 @@ const measure = (page) =>
             outside,
             covered,
             overlapped,
+            pinned,
             titleOneLine: Math.abs(middle(titleBox) - middle(back)) < 2 && titleBox.height < fontSize * 2,
             titleBox: `${Math.round(titleBox.width)}x${Math.round(titleBox.height)}`,
             badge: badge && {
@@ -302,9 +329,12 @@ const judgeLessonScoring = async (page, name, height, hasReason) => {
             hint: shown(get('classroom-lesson-scoring-each')),
             reason: shown(get('classroom-lesson-scoring-required-unused')),
             // 枠の中身は送り方で見え方が変わるので、枠そのものの下の端で比べる。
+            // 下に留めた行は地の色で後ろを隠すので、重なりは measure の overlapped で見る。
             overlap:
-                get('classroom-eval-counts').parentElement.getBoundingClientRect().bottom -
-                get('classroom-eval-steps').getBoundingClientRect().top,
+                getComputedStyle(get('classroom-eval-steps').parentElement).position === 'sticky'
+                    ? 0
+                    : get('classroom-eval-counts').parentElement.getBoundingClientRect().bottom -
+                      get('classroom-eval-steps').getBoundingClientRect().top,
             inputs: ['total', 'required'].every((id) => shown(get(`classroom-lesson-scoring-${id}`))),
             tops,
         };
@@ -319,16 +349,6 @@ const judgeLessonScoring = async (page, name, height, hasReason) => {
     record(m.inputs, `${name}: 満点・必須の点の欄が見える`);
     const gap = Math.max(...m.tops) - Math.min(...m.tops);
     record(m.tops.length > 1 && gap < 0.5, `${name}: 見出しの課題名と前後の文の高さがそろう`, `ずれ ${gap.toFixed(1)}px`);
-};
-
-/** 判定しない大きさで、手順の行の下が何 px 切れているか（前と後で比べる）。 */
-const reportCut = async (page, name) => {
-    const cut = await page.evaluate(() => {
-        const steps = document.querySelector('[data-testid="classroom-eval-steps"]').getBoundingClientRect();
-        const root = document.querySelector('[data-testid="classroom-phase-teacher-evaluation"]').getBoundingClientRect();
-        return Math.round((steps.bottom - Math.min(root.bottom, window.innerHeight)) * 10) / 10;
-    });
-    console.log(`INFO ${name}: 手順の行の下が画面から ${Math.max(0, cut)}px 切れている`);
 };
 
 const judge = async (page, locale, [width, height], state, long) => {
@@ -350,7 +370,7 @@ const judge = async (page, locale, [width, height], state, long) => {
     if (LESSON_NAMES[long]) await judgeLessonScoring(page, name, height, long.includes('必須'));
     if (width === 1300) record(m.lines === 1, `${name}: 手順は 1 行のまま`, m.boxes.join(' | '));
     // 長い課題名は組み合わせが多いので、画像はいちばん低い画面だけ残す。
-    if (long && height > (LESSON_NAMES[long] ? LESSON_SIZES.at(-1)[1] : LOWEST[1])) return;
+    if (long && height > LOWEST[1]) return;
     await page.screenshot({
         path: `${SHOTS}classroom-grading-footer-${LABEL}${locale}-${long ? `${long}-` : ''}${width}x${height}-${state}.png`,
     });
@@ -416,11 +436,118 @@ const openGrading = async (page, locale) => {
     await page.waitForSelector(tid('classroom-eval-steps'));
 };
 
+/** 結果の帯の知らせの文が、画面を送れば最後の行まで読めるか（手順の行に隠れたままの行が無いか）。 */
+const judgeNoteReadable = async (page, name) => {
+    const unread = await page.evaluate(() => {
+        const root = document.querySelector('[data-testid="classroom-phase-teacher-evaluation"]');
+        const note = document.querySelector('[data-testid="classroom-eval-result-note"]');
+        const range = document.createRange();
+        range.selectNodeContents(note);
+        const count = range.getClientRects().length;
+        const left = new Set(Array.from({ length: count }, (_, i) => i));
+        for (let top = 0; top <= root.scrollHeight - root.clientHeight + 4; top += 4) {
+            root.scrollTop = top;
+            [...range.getClientRects()].forEach((r, i) => {
+                const whole = [r.top + 1, r.bottom - 1].every((y) => {
+                    const hit = document.elementFromPoint(r.right - 2, y);
+                    return hit && note.contains(hit);
+                });
+                if (whole) left.delete(i);
+            });
+        }
+        root.scrollTop = 0;
+        return { count, left: left.size };
+    });
+    record(unread.count > 0 && !unread.left, `${name}: 知らせの文を最後の行まで読める`, `${unread.count} 行のうち読めない行 ${unread.left}`);
+};
+
+/**
+ * まとめて返却で、出し直した席に返せなかったとき (#5680)。知らせの文は次の操作まで残り、帯が高くなる。
+ * 1 席・途中で失敗（赤いエラーの文も出る）・12 席の順に見る。
+ */
+const runReplaced = async (browser, locale, nameKey) => {
+    const long = nameKey === 'short' ? '' : nameKey;
+    const isLesson = Boolean(LESSON_NAMES[long]);
+    const label = `${locale}${long ? ` ${long}` : ''}`;
+    // 広い画面では課題名を縮めないので、長い課題名は低い画面だけで見る。短い名前は全部の大きさで見る。
+    const wide = long.includes('49字') ? [] : [[1300, 600], [1024, 768], [1024, 600]];
+    const context = await browser.newContext({
+        viewport: { width: 1300, height: 600 },
+        locale: 'ja-JP',
+        reducedMotion: 'reduce',
+    });
+    const page = await context.newPage();
+    const returning = { replaced: [1], broken: null };
+    await stub(
+        page,
+        Promise.resolve(),
+        LESSON_NAMES[long] || LONG_NAMES[long] || SHORT_NAME,
+        isLesson ? lessonOf(long) : null,
+        returning,
+    );
+    await openGrading(page, locale);
+    await page.locator(tid('classroom-eval-load')).click();
+    await page.locator(tid('classroom-eval-result')).waitFor();
+    const write = async (from, to) => {
+        for (let seat = from; seat <= to; seat += 1) {
+            await page.locator(tid(`classroom-eval-cell-button-${seat}-c1`)).click();
+            await page.locator(tid(`classroom-eval-comment-${seat}-c1`)).fill('よくできました');
+        }
+    };
+    const scrollTo = (end) =>
+        page.evaluate((toEnd) => {
+            const root = document.querySelector('[data-testid="classroom-phase-teacher-evaluation"]');
+            root.scrollTop = toEnd ? root.scrollHeight : 0;
+        }, end);
+    const check = async (state, isFailed) => {
+        await page.setViewportSize({ width: 1300, height: 600 });
+        await page.locator(tid('classroom-eval-return-comments')).click();
+        await page.locator(tid('classroom-eval-return-comments-running')).waitFor({ state: 'detached' });
+        await page.locator(tid('classroom-eval-result-note')).waitFor();
+        const errorShown = await page.locator(tid('classroom-error')).isVisible();
+        record(errorShown === isFailed, `${label} ${state}: エラーの文が${isFailed ? '出ている' : '出ていない'}`);
+        for (const [width, height] of [...wide, ...LONG_SIZES]) {
+            await page.setViewportSize({ width, height });
+            await page.waitForTimeout(100);
+            const name = `${label} ${width}x${height} ${state}`;
+            await scrollTo(false);
+            await judge(page, locale, [width, height], state, long);
+            await judgeNoteReadable(page, name);
+            await scrollTo(true);
+            await judge(page, locale, [width, height], `${state}-end`, long);
+            await scrollTo(false);
+            // 帯が高くても、タブの中身に届くか（高さが 0 に縮んでいないか）。スマホの横の右の枠の低さは #5527。
+            if (height > 500) await judgePane(page, `${label} ${state}`, [width, height]);
+        }
+        record(await page.locator(tid('classroom-eval-result-note')).isVisible(), `${label} ${state}: 知らせが出ているあいだに測った`);
+        // いちばん低い画面で、［書き出し ▾］の中の項目が手順の行や枠に隠れないか。
+        const menu = page.locator(tid('classroom-eval-export-menu'));
+        await menu.click();
+        const reachable = await page.evaluate(() =>
+            [...document.querySelectorAll('[role="menuitem"]')].every((el) => {
+                const r = el.getBoundingClientRect();
+                return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+            }),
+        );
+        await menu.click();
+        record(reachable, `${label} ${LOWEST.join('x')} ${state}: ［書き出し ▾］を開いて、中の項目を押せる`);
+    };
+    await write(1, 2);
+    await check('replaced-1', false);
+    returning.broken = 2;
+    await check('replaced-failed', true);
+    returning.broken = null;
+    returning.replaced = seats.slice(0, 12);
+    await page.setViewportSize({ width: 1300, height: 600 });
+    await write(3, 13);
+    await check('replaced-12', false);
+    await context.close();
+};
+
 const run = async (browser, locale, nameKey) => {
     const long = nameKey === 'short' ? '' : nameKey;
     const isLesson = Boolean(LESSON_NAMES[long]);
-    const longSizes = isLesson ? LESSON_SIZES : LONG_SIZES;
-    const sizes = long ? longSizes : SIZES;
+    const sizes = long ? LONG_SIZES : SIZES;
     const lowest = sizes.at(-1);
     const assignmentName = LESSON_NAMES[long] || LONG_NAMES[long] || SHORT_NAME;
     const label = `${locale}${long ? ` ${long}` : ''}`;
@@ -435,14 +562,7 @@ const run = async (browser, locale, nameKey) => {
     await stub(page, new Promise((resolve) => { release = resolve; }), assignmentName, isLesson ? lessonOf(long) : null);
     await openGrading(page, locale);
     if (isLesson) await page.waitForSelector(tid('classroom-eval-lesson-scoring'));
-    const cutAtLowest = async (state) => {
-        if (!isLesson) return;
-        await page.setViewportSize({ width: LOWEST[0], height: LOWEST[1] });
-        await page.waitForTimeout(100);
-        await reportCut(page, `${label} ${LOWEST.join('x')} ${state}`);
-    };
     const each = async (state, extra) => {
-        await cutAtLowest(state);
         for (const [width, height] of sizes) {
             await page.setViewportSize({ width, height });
             await page.waitForTimeout(long ? 150 : 400);
@@ -492,13 +612,12 @@ const run = async (browser, locale, nameKey) => {
         const band = page.locator(tid('classroom-eval-result'));
         await band.waitFor();
         // 帯は数秒で消えるので、いちばん低い画面から先に測る。
-        for (const [width, height] of long ? [...longSizes].reverse() : [LOWEST]) {
+        for (const [width, height] of long ? [...LONG_SIZES].reverse() : [LOWEST]) {
             await page.setViewportSize({ width, height });
             await page.waitForTimeout(50);
             await judge(page, locale, [width, height], state, long);
             record(await band.isVisible(), `${label} ${width}x${height} ${state}: 結果の帯が出ているあいだに測った`);
         }
-        await cutAtLowest(state);
         await page.setViewportSize({ width: lowest[0], height: lowest[1] });
     };
     // うまくいった結果の帯は 6 秒で消える。消えたあと（説明の文が戻る）を測るため、レッスンの課題では待つ。
@@ -568,7 +687,10 @@ try {
     // ロケールごとに別の context なので、並べて流す。課題名は 1 つずつ。
     await Promise.all(
         LOCALES.map(async (locale) => {
-            for (const name of NAMES) await run(browser, locale, name);
+            for (const name of NAMES) {
+                if (PARTS.includes('steps')) await run(browser, locale, name);
+                if (PARTS.includes('replaced') && REPLACED_NAMES.includes(name)) await runReplaced(browser, locale, name);
+            }
         }),
     );
 } catch (error) {
