@@ -24,6 +24,7 @@ smalruby.app の静的なページ（標準課題・学校で導入する・使�
 | `/assignments/hs/` | 標準課題（高校） | 情報I プログラミング 授業、共通テスト用プログラム表記 練習、DNCL 授業 | high school informatics programming | 情報科の先生 |
 | `/assignments/kyou-kara-programmer/teacher/` | きょうからプログラマー（先生用） | 小学校 プログラミング はじめて 授業 | — | 単元の名前・題材で探した先生 |
 | `/assignments/chat/teacher/` | 双方向性のあるコンテンツ（チャット・先生用） | 双方向性のあるコンテンツ チャット 授業、技術科 ネットワーク プログラミング 教材 | — | D(2) の題材で探した先生 |
+| `/assignments/chat-2027/teacher/` | 双方向性のあるコンテンツ（だれかのためのチャット・2027年度版・先生用） | 双方向性のあるコンテンツ 問題の発見 チャット 授業、技術科 ネットワーク プログラミング 10時間 教材 | — | D(2) の題材で探した先生 |
 | `/assignments/sensor-control/teacher/` | 計測・制御（先生用） | 計測・制御 プログラミング 授業、技術科 センサー モーター 教材 | — | D(3) の題材で探した先生 |
 | `/assignments/koshien/teacher/` | スモウルビー甲子園にちょうせん（先生用） | スモウルビー甲子園 授業、情報I プログラミング ワークシート、高校 プログラミング 特別授業 | — | 高校の特別授業の題材で探した先生 |
 | `/school/` | 学校で導入する | プログラミング ソフト 学校 導入 設定、スモウルビー フィルタリング 許可、Chromebook プログラミング 設定 | — | 導入の準備をしている先生・管理業者 |
@@ -61,7 +62,7 @@ smalruby.jp（`smalruby/smalruby.github.com`・GitHub Pages）の作業は**ホ�
 |---|---|
 | `<title>` | `<ページの名前> \| <サイトの名前>`。標準課題は `… \| スモウルビー標準課題`、ほかは `… \| スモウルビー`。狙う語のいちばん大事なものを前に置く。例外: エディター（`/`・`/en/`）は下の「エディターの日本語と英語のページ」の題名、`/about.html` はサイトの名前を前に置く |
 | `meta description` | 120 字くらいまで。「誰の・何のページか」と「何ができるか」を 1〜2 文で。検索の結果の説明に出る |
-| `link rel="canonical"` | `https://smalruby.app<URL>` の絶対の URL。ブランチのプレビュー（`preview.smalruby.app/<slug>/`）でも本番の URL を指す（プレビューが検索に載らないように） |
+| `link rel="canonical"` | `https://smalruby.app<URL>` の絶対の URL。ブランチのプレビュー（`preview.smalruby.app/<slug>/`）でも本番の URL を指す（プレビューが検索に載らないように）。標準課題の年度を付けた別名（`/assignments/chat-2026/` など）も、年度の無い元の URL を指す。別名は sitemap に入れない |
 | OGP | `og:title`・`og:description`・`og:type`（`website` か `article`）・`og:url`（canonical と同じ）・`og:image`・`og:site_name`（`スモウルビー`）・`og:locale`（`ja_JP`）。`twitter:card` は `summary` |
 | `meta robots` | 載せるページには `noindex` を付けない |
 | GTM | `<head>` の先頭に GTM の置き場（`<!--__SMALRUBY_GTM__-->`）を置く。ビルドのコピーがビルドの GTM に置きかえる（下の「GA4 で確かめる」） |

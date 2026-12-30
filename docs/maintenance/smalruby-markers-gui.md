@@ -70,7 +70,7 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/components/menu-bar/menu-bar.jsx` | smalrubot firmware menu | アーテックロボのメニュー（`menu-smalrubot-s1`）のレンダリング（拡張機能を読みこんだときだけ出す）と、開く・閉じるの Redux 接続（`onClickSmalrubotS1` / `onRequestCloseSmalrubotS1`）。ファームウェアの書きこみはメニューに置かない（接続の画面の「先生用」と失敗の画面から行う） |
 | `src/components/menu-bar/menu-bar.jsx` | studuino mode menu | アーテックロボのメニューの中身（`StuduinoModeMenuItems`: 「つないで動かす／書きこんで動かす」の 2 択と「入出力の設定」）・メニューバーの名前の横の札（`StuduinoModeChip`）と、`handleChooseStuduinoMode`（いまと同じ使い方を選んだら閉じるだけ。入った直後に入出力の設定を開く）・`handleOpenStuduinoPortSettings`・`studuinoMode` / `onOpenStuduinoPortSettings` の propType と Redux 接続。切り替える前に使えないブロックを確かめ、あれば切り替えずにダイアログを開く（`checkModeSwitch`・`onOpenStuduinoSwitchDialog`・`studuinoSettings`）。メニューは Web Serial が無くても出す（`docs/studuino-mode/README.md`） |
 | `src/components/gui/gui.jsx` | smalrubot firmware modal | SmalrubotS1 ファームウェアモーダルの import と配置 |
-| `src/components/gui/gui.jsx` | classroom modal | クラスルームモーダルの import と配置（モーダル非表示中は退室依頼の見張り `ClassroomKickRequestWatcher` を代わりにマウント）。先生のクラス管理は `ClassroomTeacherModalHost` で置く（いちど開いたらログイン中は隠して残す）。先生の部品（`ClassroomTeacherKickAlerts`・`ClassroomTeacherPanel`・`ClassroomTeacherModalHost`）は `ClassroomTeacherIntl` で包む（`ja-Hira` でも漢字で出す。`docs/classroom/README.md`）。`teacherWorkBarVisible` の destructure・propType |
+| `src/components/gui/gui.jsx` | classroom modal | クラスルームモーダルの import と配置（モーダル非表示中は退室依頼の見張り `ClassroomKickRequestWatcher` と、読み直したあとに「おかえりなさい」を自動で出す `ClassroomWelcomeBackAutoOpen` を代わりにマウント）。先生のクラス管理は `ClassroomTeacherModalHost` で置く（いちど開いたらログイン中は隠して残す。`ResponsiveGui` の入口では `<GUI>` の外の `ClassroomTeacherModalAboveGui` が置き、ここは何も描かない）。先生の部品（`ClassroomTeacherKickAlerts`・`ClassroomTeacherPanel`・`ClassroomTeacherModalHost`）は `ClassroomTeacherIntl` で包む（`ja-Hira` でも漢字で出す。`docs/classroom/README.md`）。`teacherWorkBarVisible` の destructure・propType |
 | `src/components/gui/gui.jsx` | bug report modal | プログラム不具合報告モーダルの import、`legalLinks` の「不具合を報告」リンク、`<BugReportModal />` 配置、`handleBugReportClick` ハンドラ、`onOpenBugReportModal` prop/propType、props 伝播防止リスト |
 | `src/containers/gui.jsx` | bug report modal | `openBugReportModal` の import、`onOpenBugReportModal` を Redux `openBugReportModal()` にマップ |
 | `src/components/modal/modal.css` | default modal background | `.modal-content` (非フルスクリーン) に既定背景 `$ui-white` を付与し、本文背景の設定漏れでも青いオーバーレイが透けないようにする (案X)。`background-clip: padding-box` で枠（白 25%）の下は塗らず、枠は上流と同じ淡い青に見せる |
@@ -93,6 +93,8 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/containers/stage.jsx` | studuino practice board in the right column | `studuinoBoardInColumn` を `isStuduinoBoardInColumn(state)`（`reducers/studuino-mode.js`）にマップ・`shouldComponentUpdate` の比較・propTypes・import |
 | `src/components/gui/gui.jsx` | koshien practice game in the right column | スプライトと背景の一覧を `KoshienRightColumn`（`components/koshien-right-column/`）で包む（`StuduinoRightColumn` の内側）。甲子園の拡張機能を入れたら、練習ゲームを右の列の高さいっぱいに出し、一覧を下の札の後ろに隠す（`docs/design-system/code-tab.md` の「甲子園の練習ゲームの右の列」）。import と配置 |
 | `src/components/gui/gui.jsx` | release button focus | 右の列（`stageAndTargetWrapper` の `<aside>`）の `onClick` に `releaseButtonFocus`（`lib/release-button-focus.js`）を付け、マウスか指で押したボタンのフォーカスを外す（続けて押した `Space` をゲームに届けるため。import と合わせて 2 ペア。`docs/adr/0012-let-space-switch-checkboxes.ja.md`） |
+| `src/components/stage-wrapper/stage-wrapper.jsx` | full screen tab order | 全画面のあいだ、裏の部品へ `Tab` で行かないようにする `useFullScreenInert`（`lib/use-full-screen-inert.js`）の import・呼び出し・`componentRef`（3 ペア。`docs/adr/0013-keep-tab-inside-the-full-screen.ja.md`） |
+| `src/components/stage/stage.jsx` | full screen tab order | 全画面のコンソールを出しているあいだ、その下のモニター（スライダー・リスト）を `inert` にする（同じ ADR） |
 | `src/components/stage/stage.jsx` | koshien practice game in the right column | 練習ゲームを右の列に出しているあいだ（`koshienGameInColumn`）、ステージを `.hidden-for-console` で隠す（大きさは保つ）。分割代入・class・propTypes |
 | `src/containers/stage.jsx` | koshien practice game in the right column | `koshienGameInColumn` を `isKoshienGameInColumn(state)`（`reducers/koshien-mock-panel.js`）にマップ・`shouldComponentUpdate` の比較・propTypes・import |
 | `src/components/menu-bar/menu-bar.jsx` | mesh status popup | メッシュのメニューの「状態と履歴を見る」（`menu-bar-mesh-status`）と、`openMeshV2StatusPopup` の import・`onOpenMeshV2StatusPopup` の dispatch と propType |
@@ -113,7 +115,7 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/components/gui/gui.jsx` | lesson mode | レッスンモードのコンテナ `LessonMode`（課題バー + チャレンジを開く流れ）と GA 計測のコンテナ `LessonAnalytics`（描画しない）、クラスの課題へ進み具合を送るコンテナ `LessonProgressSync`（本人の確認のダイアログだけ描画する）の import と、メニューバーと本体（`flexWrapper`）のあいだへの常時マウント（課題バーを画面の幅いっぱいに出す）。`lessonTaskBarVisible` の destructure・propType と、本体に `bodyWrapperWithLessonTaskBar` を付ける classNames（`docs/lessons/README.md`） |
 | `src/containers/gui.jsx` | lesson mode | `getCurrentChallenge` の import と、`lessonTaskBarVisible`（チャレンジを開いているか）の state マッピング |
 | `src/components/gui/gui.css` | lesson mode | `.body-wrapper-with-lesson-task-bar`: 課題バー（2.5rem）が出ているあいだ本体の高さをその分縮める（narrow-height・メニューバーなしの組み合わせも）。`--lesson-task-bar-height` は、iPad の縦で新しい版の知らせを課題バーの上へよける高さ（`update-notification.css` が読む） |
-| `src/components/gui/gui.jsx` | classroom teacher work bar | 先生がクラス管理から作品を開いている間の「戻る帯」`ClassroomTeacherWorkBar` の import（classroom modal の import の中）と、レッスンの課題バーの下への常時マウント（`ClassroomTeacherIntl` で包む）。本体に `bodyWrapperWithTeacherWorkBar` を付ける classNames（`docs/classroom/ui-ux.md`） |
+| `src/components/gui/gui.jsx` | classroom teacher work bar | 先生がクラス管理から作品を開いている間の「戻る帯」`ClassroomTeacherWorkBar` の import（classroom modal の import の中）と、レッスンの課題バーの下への常時マウント（`ClassroomTeacherIntl` で包む）。本体に `bodyWrapperWithTeacherWorkBar` を付ける classNames（`docs/classroom/screens/README.md`） |
 | `src/containers/gui.jsx` | classroom teacher work bar | `isTeacherWorkBarVisible` の import と、classroom modal のマッピングの中の `teacherWorkBarVisible` |
 | `src/components/gui/gui.css` | classroom teacher work bar | `.body-wrapper-with-teacher-work-bar`: 戻る帯（2.25rem）が出ているあいだ本体の高さをその分縮める（課題バー・narrow-height・メニューバーなしの組み合わせも） |
 | `src/components/gui/gui.jsx` | lessons library | レッスン表のコンテナ `LessonsLibrary` の import と、他のモーダルと並ぶ場所（`WelcomeModalHOC` の次）への常時マウント（`docs/lessons/README.md`） |
@@ -159,7 +161,7 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `webpack.config.js` | lazy tutorial images | 上流のチュートリアルの画像（`src/lib/libraries/decks/` の png・gif・jpg）を `gui.js` に埋めこまず `static/assets/decks/` にファイルで出す規則（最初の訪問で読まず、チュートリアルを開いたときだけ読む） |
 | `src/lib/tutorial-from-url.js` | unknown tutorial url analytics | `?tutorial=` の値に合うチュートリアルが無いとき、`lib/tutorial-url-analytics.js` で GA に送る（import と呼び出しの 2 ペア。`docs/analytics/README.md`） |
 | `webpack.config.js` | copy-webpack-plugin 14 (#1320) | dist の `libraries/*.json` コピーで、copy-webpack-plugin 7 で廃止された `flatten: true` の代わりに `to: 'libraries/[name][ext]'` を使う |
-| `webpack.config.js` | standard assignments | リポジトリの `assignments/`（標準課題・CC0）を `assignments/` へコピーする CopyWebpackPlugin パターン。HTML には、コピーするときにビルドの GTM（`GTM_ID`・`GTM_ENV_AUTH`）を差しこむ（`school/src/gtm.cjs`。検索から来た人を GA4 で数える・`docs/seo/README.md`） |
+| `webpack.config.js` | standard assignments | リポジトリの `assignments/`（標準課題・CC0）を `assignments/` へコピーする CopyWebpackPlugin パターン。名前に年度の無い単元は、年度を付けた別名（`assignments/chat-2026/` など）へもコピーする（`assignments/src/editions.cjs`）。HTML には、コピーするときにビルドの GTM（`GTM_ID`・`GTM_ENV_AUTH`）を差しこむ（`school/src/gtm.cjs`。検索から来た人を GA4 で数える・`docs/seo/README.md`） |
 | `webpack.config.js` | GTM in static pages | `pages/` のコピー（`about.html`・`mesh-self-sensor.html` など）で、HTML の GTM の置き場をビルドの GTM に置きかえる（`school/src/gtm.cjs`・`docs/seo/README.md`） |
 | `webpack.config.js` | school pages | リポジトリの `school/`（学校の導入のページ・メッシュの説明。`school/src/build.mjs` が作る）を `school/` へコピーする CopyWebpackPlugin パターン（`school/src/` は出さない）。HTML には、コピーするときにビルドの OAuth のクライアント ID（`GOOGLE_CLIENT_ID`・`MICROSOFT_CLIENT_ID`）を差しこみ（`school/src/client-ids.cjs`）、GTM（`GTM_ID`・`GTM_ENV_AUTH`）を差しこむ（`school/src/gtm.cjs`） |
 | `webpack.config.js` | guide pages | リポジトリの `guide/`（先生と学習者向けの使い方のページ。`guide/src/build.mjs` が `docs/` の Markdown から作る）を `guide/` へコピーする CopyWebpackPlugin パターン（`guide/src/` は出さない）。HTML には、コピーするときに GTM（`GTM_ID`・`GTM_ENV_AUTH`）を差しこむ（`school/src/gtm.cjs`・`docs/docs-site/README.md`） |
@@ -219,6 +221,7 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/lib/project-saver-hoc.jsx` | classroom beforeunload guard | クラス管理（教師）/生徒参加モーダル表示中はリロード/タブ閉じで beforeunload 確認ダイアログを出す。`mapStateToProps` の `classroomModalOpen` 導出（`teacherModalVisible \|\| modalVisible`、classroom reducer 不在でも安全）、`leavePageConfirm` の OR 条件、propType、props 伝播防止 (issue #1030) |
 | `src/lib/project-fetcher-hoc.jsx` | URL params for Playwright | URL パラメーター import |
 | `src/lib/project-fetcher-hoc.jsx` | initial tab from URL param | 初期タブ URL パラメーター |
+| `src/lib/titled-hoc.jsx` | keep project title on remount | PC とスマホの画面の入れかえ・言葉の切りかえで GUI が作り直されても、利用者が付けた作品の名前を既定の名前で上書きしない（判断は独自ファイル `src/lib/user-project-title.js`。5 ペア） |
 | `src/reducers/editor-tab.js` | initial tab from URL param | 初期タブ URL パラメーター |
 | `src/reducers/editor-tab.js` | Japanese tab | 日本語タブ `JAPANESE_TAB_INDEX`（4）と、Ruby タブか日本語タブかを見る `isTextTabIndex`（`docs/dncl/README.md`） |
 | `src/reducers/project-state.js` | restore project state after URL load failure (#972) | Scratch URL 読み込み失敗時に、直前プロジェクトの id + 表示状態へアトミックに復帰する `RESTORE_PROJECT_STATE` アクション/reducer case/`restoreProjectState` action creator（VM 復元内容と redux の projectId 不整合・ERROR 化を防ぐ。4 ペア） |
@@ -263,7 +266,9 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/lib/alerts/index.jsx` | Smalrubot S1 renamed alert | 移行期間の前の名前のカード（スモウルボットS1）を選んだときの、名前が変わったことの知らせ（`smalrubotS1Renamed`。2027-11-30 の期限のあとに消す） |
 | `src/lib/alerts/index.jsx` | studuino mode japanese alert | Studuino モード（書きこんで動かす）と日本語モードが重なったときの知らせ（`studuinoJapaneseUnavailable`。`containers/studuino-japanese-guard.jsx` が出す・`docs/studuino-mode/README.md`） |
 | `src/lib/alerts/index.jsx` | computer file alerts | パソコンのファイルの保存の知らせ（自動保存を止めた・書きこみを止めた端末でダウンロードにした・書けなかった。`computerFile*`。注意・閉じるボタン・時間では消さない）。`computerFileMessages` の import と、置きかえ合う id の一覧（`containers/computer-file-auto-save.jsx`・`containers/computer-file-prompts.jsx` が出す・`docs/computer-file/README.md`） |
+| `src/lib/alerts/index.jsx` | google drive save alerts | Google ドライブへの保存中・保存済みの知らせ（`googleDriveSaving`・`googleDriveSaved`。文はメニューバーと同じ id。スマホの画面のドロワー `components/mobile-drawer` が出す・`docs/mobile-ui/ui-ux.md`） |
 | `src/components/alerts/alert.jsx` | classroom session expired | セッション失効アラートの表示側 |
+| `src/components/alerts/alert.css` | classroom session expired | 「参加しなおす」のボタンを、ひらがなでも 1 行に収める（幅を文字に合わせて広げる） |
 | `src/containers/alert.jsx` | classroom session expired | セッション失効アラートのコンテナ側（4 ペア）。先生のログイン切れの帯（`showRejoin` が `teacher`）は `ClassroomTeacherIntl` で包む（`ja-Hira` でも漢字で出す。`inTeacherIntl` で二重に包まない） |
 | `src/lib/libraries/extensions/index.jsx` | TM2Scratch extension / AkaDako extension / Ruby String extension / Console extension | 拡張機能ライブラリへの Smalruby 拡張エントリ（各 2 ペア。取り外し可能拡張の分離マーカーと同名系列） |
 | `src/components/connection-modal/connection-modal.css` | meshV2 name search / network filter detection feature | mesh v2 グループ名検索 UI とネットワークフィルター検出表示のスタイル |
@@ -305,6 +310,7 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/lib/screen-utils.js` | middle stage size | `resolveStageSize` が「中」を返す |
 | `src/reducers/stage-size.js` | middle stage size | ステージの大きさの既定を「中」にする（上流は「大」） |
 | `src/components/stage-header/stage-header.jsx` | middle stage size | 「中」のボタンのアイコン・文言・`onSetStageMiddle`（分割代入と propType）・3 つのボタンを `.stage-size-toggle-group` で包む |
+| `src/containers/stage-header.jsx` | stage full screen analytics | 全画面のボタンを押した数を GA4 に送る（`lib/stage-full-screen-analytics.js`）。`handleSetStageFull` で送ってから `onSetStageFull` を呼ぶ。`teacherLoggedIn` を map（部品には渡さない） |
 | `src/containers/stage-header.jsx` | middle stage size | `onSetStageMiddle` を `setStageSize(STAGE_SIZE_MODES.middle)` にマップ |
 | `src/components/stage-header/stage-header.jsx` | Hatti logo | ステージのヘッダーのロゴをハッチにする |
 | `src/components/menu-bar/menu-bar.jsx` | google drive / google drive save status / google drive and scratch url loading | Google ドライブの読み込み・保存（HOC・保存ダイアログ・保存中の表示・「直接保存」）と「Scratch から読み込む」のメニュー項目 |
@@ -355,6 +361,7 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/containers/blocks.jsx` | textbook layout | `selectHandyFeaturesShown`・`selectPaletteToggleShown` の import、`handyFeatures`・`paletteToggleShown` の分割代入・propType・`mapStateToProps`・`shouldComponentUpdate`（1 行のマーカー）・変わったら作業場を描きなおす `resize`。パレットをたたむ（`palette toggle`）は `paletteToggleShown`（PC は便利な機能のとき・スマホはいつも）、カメラ（`blocks screenshot`）は便利な機能のときだけ、それぞれのペアの中で出す |
 | `webpack.config.js` | class hours | ビルドの環境変数 `CLASS_HOURS`（授業の時間。`src/lib/class-hours.js`） |
 | `webpack.config.js` | Japanese tab lock | ビルドの環境変数 `JAPANESE_TAB_LOCK_MINUTES`（日本語のタブを押せなくする長さ。`src/lib/japanese-tab-lock.js`） |
+| `webpack.config.js` | next lesson days | ビルドの環境変数 `NEXT_LESSON_DAYS`（次の時間を提案するまでの日数。`src/lib/classroom-today-assignment.js`） |
 | `src/lib/alerts/index.jsx` | Google Drive alerts | Google ドライブの読み込み・保存・ログインの失敗の知らせ（`googleDrive*`・`googleAuth*`。注意・閉じるボタン・時間では消さない）。文と id は `src/lib/google-drive-alerts.js`・`src/lib/google-auth-error.js`（`docs/google-drive/README.md`） |
 | `src/lib/alerts/index.jsx` | mesh v1 migration alert | 読み込んだ作品のメッシュ v1 を v2 に置き換えたお知らせ `meshV1AutoMigrated`（青・閉じるボタン。`src/lib/project-loader-utils.js` の `meshV1MigrationAlert` が出す・次の作品の読み込みで閉じる） |
 | `src/lib/alerts/index.jsx` | Japanese tab lock alert | 日本語のタブを押せないときのお知らせ `japaneseTabLocked`（青・10 秒・閉じるボタン・「それでも使う」） |
@@ -394,7 +401,7 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/lib/project-saver-hoc.jsx` | react 18 lifecycle rename | `componentWillMount` → `UNSAFE_componentWillMount` |
 | `src/lib/project-saver-hoc.jsx` | reject with error | アセットの保存の失敗を `new Error(response.code)` で reject する（upstream は文字列） |
 | `src/lib/sb-file-uploader-hoc.jsx` | load project with checks | 読み込みを `loadProjectWithChecks`（`project-loader-utils`）に通す（import・呼び出し・`hasMeshV1Project` の propType・メッシュ v1 のお知らせを出す `onMeshV1Checked` の propType と分割代入と mapDispatchToProps）。upstream の形を注記 |
-| `src/lib/sb-file-uploader-hoc.jsx` | open computer file | 「コンピューターから読み込む」を、使える環境では `showOpenFilePicker` で開き（`lib/open-computer-file.js`）、`.sb3` なら書きこみの許可を画面を出さずに確かめ（許可は「直ちに保存」を押したときに聞く）、読み込みを名乗って（`claimLoad`）、読み込みのあとにそのファイルにつなぐ（`connectLoadedComputerFile`）。import・`handleStartSelectingFileUpload` の分かれ道・`handlePickedComputerFile`・`onload` の名乗りとつなぎ・`removeFileObjects` の後片付け（`docs/computer-file/README.md`・ADR 0009） |
+| `src/lib/sb-file-uploader-hoc.jsx` | open computer file | 「コンピューターから読み込む」を、使える環境では `showOpenFilePicker` で開き（`lib/open-computer-file.js`）、`.sb3` なら書きこみの許可を画面を出さずに確かめ（許可は「直ちに保存」を押したときに聞く）、読み込みを名乗って（`claimLoad`）、読み込みのあとにそのファイルにつなぐ（`connectLoadedComputerFile`）。import・`handleStartSelectingFileUpload` の分かれ道・`handlePickedComputerFile`・`onload` の名乗りとつなぎ・`removeFileObjects` の後片付け・選ぶ画面が止められた・失敗したあとに押しなおしてもらう知らせ（`onAskToOpenAgain` の propType・mapDispatchToProps・render の分割代入）（`docs/computer-file/README.md`・ADR 0009） |
 | `src/lib/sb-file-uploader-hoc.jsx` | shared file upload owner | 小さい画面の引き出し（`mobile-drawer.jsx`）と `<GUI>` の両方に HOC があるので、読み込みを頼んだ HOC だけがファイルの読み込みの状態を扱い、ほかは取り消さない（モジュールの変数・`handleChange` で持ち主にする所・`handleFinishedLoadingUpload` で持ち主でなければ何もしない所・`removeFileObjects` で外す所の 4 ペア。`handleChange` の所は字下げが 2 段深い） |
 | `src/lib/sb-file-uploader-hoc.jsx` | skip file dialog in test mode | テストのときはファイルの選択画面を開かない（`isTest` の分岐・propType・mapStateToProps） |
 | `src/lib/sb-file-uploader-hoc.jsx` | studuino lesson load guard | 計測と制御のコース（通常モード専用）の途中に Studuino モードの作品を選んだら、置きかえる前に確かめる（#3111。import・bindAll・`handleChange` の「作品を置きかえますか」のあとの読みこみを `uploadUnlessStuduinoGuarded` で包む所（2 ペア）と、そのメソッド・propType・mapStateToProps・mapDispatchToProps・render の分割代入の 9 ペア）。包む所の中の `clear Google Drive state on file upload` と upstream の `requestProjectUpload` は字下げが 1 段深い |

@@ -58,6 +58,10 @@ $color-suggestion-background: $color-info-background;
    上流の朱色（$red-tertiary・#E64D00）は淡い地に 3.5:1 で足りないので濃くしたもの（地に 5.9:1・白に 6.5:1） */
 $color-emphasis: #a33d00;
 $color-emphasis-background: $ui-alert-orange;
+/* レッスンのヒントで照らすとき（押す場所・見る場所・吹き出しの 3 つを残して暗くする・#4975）: 残りを暗くする黒と、
+   押す場所を囲む黄色の輪。暗くしても画面の中身が読める濃さ（人間がモックアップで 50% に決めた） */
+$color-hint-dim: hsla(0, 0%, 0%, 0.5);
+$color-hint-press: #f2b500;
 /* 文の中のマーカー（課題のページの `*ことば*`）。黄色の蛍光ペンの地。本文の文字（$color-text）は地に 5.6:1 */
 $color-highlight-background: #fff59d;
 /* メッシュブーストのロケット（全画面のステージの上）: ブースト中の札の地と文字（11:1）・休み中のボタンのホバーの地。
@@ -78,6 +82,12 @@ $color-error: #c62828;
 $color-error-background: #fff1f2;
 $color-error-border: #f2a7ac;
 $color-error-strong: #a1121b;
+/* 保存期限の切れた課題の札（クラス管理の［授業］の行・#3903）。もう対処できないので赤にせず、灰色の地に沈める（R4）。
+   文字は地に 5.2:1・白に 6.1:1 */
+$color-expired-background: #eceef3;
+$color-expired-text: #5c6275;
+/* 保存期限の切れた行の地（名前・日付・札を薄くした行の後ろ） */
+$color-expired-row-background: #fafbfc;
 /* 白い文字を載せるオレンジの塗り（退室依頼の［承認］）。上流の $error-primary（#FF8C1A）は
    白に 2.3:1 で読めないので、同じ色相の濃いほう（#B35900・白に 4.8:1） */
 $color-attention-action: #b35900;
@@ -205,6 +215,9 @@ $size-stepper-marker: 1.625rem;
 $size-stepper-line: 2px;
 /* タブの最小の幅 80px（クラス管理のタブ。「形」のような 1 文字のタブも押しやすい幅にそろえる） */
 $size-tab-min-width: 5rem;
+/* レッスンのヒントで、押す場所を囲む輪の太さ 4px と角の丸み 6px（#4975） */
+$size-hint-press-ring: 4px;
+$radius-hint-press: 6px;
 /* AI を使うボタンの虹色の枠の太さ（#2518） */
 $size-ai-border: 2px;
 /* 命令一覧（エディタの左。docs/design-system/components/command-list.md）: 一覧の幅 240px・行の上下の余白 4px・

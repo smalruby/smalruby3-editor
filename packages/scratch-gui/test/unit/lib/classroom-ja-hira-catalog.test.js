@@ -134,3 +134,22 @@ describe('ja-Hira teacher entry in the settings menu (#4212)', () => {
         expect(others.filter((k) => jaHira[k] === ja[k] && /[一-鿿]/.test(ja[k]))).toEqual([]);
     });
 });
+
+// 訳を消しまちがえると、日本語の画面に英語（defaultMessage）が出る（#5374 で、状況のパネルに出た）。
+describe('ja のカタログ', () => {
+    test('クラス管理の画面が使う文は、どれも ja に訳がある', () => {
+        const filesIn = (dir) =>
+            fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+                const file = path.join(dir, entry.name);
+                if (entry.isDirectory()) return entry.name === 'locales' ? [] : filesIn(file);
+                return CODE_RE.test(file) ? [file] : [];
+            });
+        const used = filesIn(SRC).flatMap((file) =>
+            [...fs.readFileSync(file, 'utf8').matchAll(/\bid[=:]\s*['"](gui\.classroom[\w.-]+)['"]/g)].map(
+                (m) => m[1],
+            ),
+        );
+        expect(used.length).toBeGreaterThan(500);
+        expect([...new Set(used)].filter((key) => !ja[key])).toEqual([]);
+    });
+});

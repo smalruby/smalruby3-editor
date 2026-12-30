@@ -13,6 +13,14 @@
     background-color: white;
 }
 
+/* エディタの外に置いたクラス管理が落ちたとき（#3878）、再読み込みの画面でページ全体をおおう。
+   <GUI> の中で落ちたときに <GUI> の代わりに出る画面と同じ見た目にする。 */
+.above-gui-crash {
+    position: fixed;
+    inset: 0;
+    z-index: $z-index-classroom-crash;
+}
+
 /* The shared Modal's header ("戻る" on the left, title in the middle) is replaced by
    .header below, so the upstream Modal is not changed (#1956 Q2). */
 .modal-header-hidden {
@@ -363,34 +371,6 @@
     text-align: right;
 }
 
-/* 基本ポリシーのフッター（#1108）: キャンセル左 / プライマリー右。 */
-.main-footer-split {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-    margin-top: 1rem;
-}
-
-.secondary-footer-button {
-    padding: 0.6rem 1.2rem;
-    border: 1px solid #d9d9d9;
-    border-radius: 4px;
-    background-color: white;
-    color: #575e75;
-    font-size: 0.9rem;
-    cursor: pointer;
-}
-
-.secondary-footer-button:hover:not(:disabled) {
-    background-color: #f2f2f2;
-}
-
-.secondary-footer-button:disabled {
-    opacity: 0.5;
-    cursor: default;
-}
-
 .auth-hint-overlay {
     position: absolute;
     top: 0;
@@ -409,12 +389,6 @@
     max-width: 600px;
     margin: 0 auto;
     padding: 1rem;
-}
-
-.course-list-loading {
-    display: flex;
-    justify-content: center;
-    padding: 2rem 0;
 }
 
 .auth-hint-figure {
@@ -550,6 +524,11 @@
 
 .avatar-popup-item:hover {
     background-color: #f0f6ff;
+}
+
+/* ベルとお知らせのパネルをまとめる枠（外側を押したかの判定用）。ヘッダーの並びは変えない。 */
+.notifications-wrapper {
+    display: contents;
 }
 
 /* お知らせ (notification center #1111) bell button — 白一色。アバターの左。 */
@@ -814,18 +793,6 @@
 
 .notifications-back-button:hover {
     background: #f0f6ff;
-}
-
-.google-courses-view {
-    padding: 1.25rem 2rem;
-    max-width: 60rem;
-    overflow-y: auto;
-}
-
-.google-courses-title {
-    margin: 0.25rem 0 1rem;
-    font-size: 1.3rem;
-    color: #575e75;
 }
 
 /* ログアウトの前の確認（返却していないコメントがあるとき・#1990）。紫のヘッダーの下、

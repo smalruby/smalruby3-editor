@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useRef } from 'react';
+import React, { useCallback, useContext, useEffect, useRef } from 'react';
 import { nextEscapeOrder } from '../../lib/classroom-escape-layers.js';
 
 /**
@@ -20,15 +20,27 @@ const resolveOpener = (opener) => {
 };
 
 /**
+ * Whether the focus can go back to this element: it is still in the page.
+ * @param {?Element} element - the element
+ * @returns {boolean} whether it can take the focus
+ */
+const canReturnTo = (element) =>
+    !!element && element !== document.body && element.isConnected && typeof element.focus === 'function';
+
+/**
  * Lets Escape close this part while it is open, in the teacher's class
  * management (#3484). Escape closes only the part opened last, then puts the
  * focus back on what opened it: `options.opener` (a ref or a function that
  * returns the element), or else the element focused when the part opened.
- * Outside the teacher's screen it does nothing.
+ * Outside the teacher's screen the key does nothing.
+ * The returned function is for the part's［キャンセル］: it closes the part the same way as
+ * Escape, with the focus going back (the pressed button goes away with the part; #5482).
  * @param {boolean} open - whether the part is open
  * @param {Function} onClose - closes it (the same as its［キャンセル］or ✕)
  * @param {object} [options] - options
  * @param {?(object|Function)} [options.opener] - what opened it, for the focus
+ * @param {?(object|Function)} [options.fallback] - where the focus goes when what opened it is gone (#5582)
+ * @returns {Function} closes the part and gives the focus back
  */
 const useEscapeLayer = (open, onClose, options = {}) => {
     const layers = useContext(EscapeLayersContext);
@@ -36,6 +48,8 @@ const useEscapeLayer = (open, onClose, options = {}) => {
     onCloseRef.current = onClose;
     const openerRef = useRef(options.opener);
     openerRef.current = options.opener;
+    const fallbackRef = useRef(options.fallback);
+    fallbackRef.current = options.fallback;
     // Taken while rendering, when the part opens: before a field in it takes the
     // focus (autoFocus), and parents before children (see nextEscapeOrder).
     const openedRef = useRef(null);
@@ -47,8 +61,9 @@ const useEscapeLayer = (open, onClose, options = {}) => {
     } else if (!open && openedRef.current) {
         openedRef.current = null;
     }
+    const layerRef = useRef(null);
     useEffect(() => {
-        if (!layers || !open || !openedRef.current) return () => {};
+        if (!open || !openedRef.current) return () => {};
         const opened = openedRef.current;
         const layer = {
             order: opened.order,
@@ -58,15 +73,20 @@ const useEscapeLayer = (open, onClose, options = {}) => {
                 onCloseRef.current();
             },
         };
-        const remove = layers.add(layer);
+        layerRef.current = layer;
+        const remove = layers ? layers.add(layer) : null;
         return () => {
-            remove();
+            layerRef.current = null;
+            if (remove) remove();
             if (!layer.escaped) return;
             const target = resolveOpener(openerRef.current) || opened.focused;
-            if (!target || target === document.body || !target.isConnected) return;
-            if (typeof target.focus === 'function') target.focus();
+            const returnTo = canReturnTo(target) ? target : resolveOpener(fallbackRef.current);
+            if (canReturnTo(returnTo)) returnTo.focus();
         };
     }, [layers, open]);
+    return useCallback(() => {
+        if (layerRef.current) layerRef.current.close();
+    }, []);
 };
 
 export { EscapeLayersContext };

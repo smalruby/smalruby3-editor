@@ -585,6 +585,34 @@ test('protectedPaths: Bot 権限外パス（workflows/actions）を抽出する'
     assert.deepEqual(protectedPaths(null), []);
 });
 
+test('sanitizeForSurface: utm_ だけのクエリは残す（「今週のスモウルビー」の文案のリンク）', () => {
+    const link = 'https://smalruby.app/?utm_source=x&utm_medium=social&utm_campaign=weekly';
+    assert.equal(sanitizeForSurface(link), link);
+    assert.equal(sanitizeForSurface(`${link}\n#スモウルビー`), `${link}\n#スモウルビー`);
+    // Markdown のリンク・コード・文の終わりに続くとき
+    for (const text of [`[リンク](${link})`, `\`${link}\``, `${link}。`]) assert.equal(sanitizeForSurface(text), text);
+    // 二重に通しても変わらない
+    assert.equal(sanitizeForSurface(sanitizeForSurface(link)), link);
+});
+
+test('sanitizeForSurface: utm_ のほかが混ざる・値が短い英小文字でないクエリは、まるごと伏せる', () => {
+    const base = 'https://example.com/a';
+    for (const query of [
+        'utm_source=x&sig=abc',
+        'sig=abc&utm_source=x',
+        'utm_source=x)&sig=abc',
+        'utm_source=x#sig=abc',
+        'utm_source=x;sig=abc',
+        'utm_sig=abc',
+        'utm_source=AbC123',
+        `utm_source=${'a1'.repeat(20)}`,
+        'utm_source=%61bc',
+        'utm_source=',
+    ]) {
+        assert.equal(sanitizeForSurface(`${base}?${query}`), `${base}?[REDACTED]`, query);
+    }
+});
+
 test('sanitizeForSurface: 長文は切り詰め、空入力は空文字', () => {
     assert.equal(sanitizeForSurface(''), '');
     assert.equal(sanitizeForSurface(null), '');

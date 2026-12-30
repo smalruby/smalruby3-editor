@@ -248,3 +248,17 @@ test('project.getEpicPrFacts / createDraftPr: GraphQL 1 回・REST で draft', a
     assert.equal(n, 2480);
     assert.ok(calls[1].includes('draft=true'));
 });
+
+test('shouldWaitPreview: CI が作っているあいだは待ち、できた・落ちた・競合は待たない（#5567）', () => {
+    const { shouldWaitPreview } = require('../src/epic-pr');
+    const min = 60000;
+    for (const state of ['no-ci', 'building']) assert.equal(shouldWaitPreview(state, 5 * min, 20 * min), true);
+    for (const state of ['ready', 'failed', 'conflict', 'no-pr']) assert.equal(shouldWaitPreview(state, 0, 20 * min), false);
+    // 期限を過ぎたら待たない
+    assert.equal(shouldWaitPreview('building', 20 * min, 20 * min), false);
+    // CI の成功と version.json・URL が見えるまでのずれの分だけ待つ（[skip preview] の stale は待っても変わらない）
+    for (const state of ['stale', 'missing']) {
+        assert.equal(shouldWaitPreview(state, 0, 20 * min, 1 * min), true);
+        assert.equal(shouldWaitPreview(state, 0, 20 * min, 3 * min), false);
+    }
+});

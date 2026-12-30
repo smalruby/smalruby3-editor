@@ -44,11 +44,19 @@ export const TeacherScreen = ({
     tabs,
     testId,
     title,
+    titleEnd,
 }) => (
     <div className={className || styles.teacherView} data-testid={testId}>
         {breadcrumbs ? <TeacherBreadcrumbs items={breadcrumbs} /> : null}
         {tabs}
-        {title ? <h2 className={styles.teacherViewTitle}>{title}</h2> : null}
+        {title && titleEnd ? (
+            <div className={styles.teacherViewTitleRow}>
+                <h2 className={styles.teacherViewTitle}>{title}</h2>
+                {titleEnd}
+            </div>
+        ) : title ? (
+            <h2 className={styles.teacherViewTitle}>{title}</h2>
+        ) : null}
         {hint ? <p className={styles.teacherViewHint}>{hint}</p> : null}
         <ErrorDisplay error={error} errorTitle={errorTitle} />
         {children}
@@ -69,6 +77,8 @@ TeacherScreen.propTypes = {
     tabs: PropTypes.node,
     testId: PropTypes.string,
     title: PropTypes.node,
+    /** 見出しのすぐ右に置くもの（文字のリンクなど）。 */
+    titleEnd: PropTypes.node,
 };
 
 /* パネル内サブ画面。`as="form"` にすると `<form>` として描画し `onSubmit` を通す。

@@ -128,6 +128,7 @@ PC・iPad の画面（デスクトップの GUI）。上流の層のあいだに
 | （ツールボックス）〜 `$z-index-stage-question` | `40`〜`49` | ブロックの画面・ステージの部品 | 上流の層（下の「上流の層」） |
 | `$z-index-lesson-quiz-shield` | `459` | レッスンのクイズのあいだの受け皿 | 下の画面を押せなくし、上のヒント・課題バーは押せるようにする |
 | `$z-index-lesson-hint-minimized` | `460` | 小さくしたヒントの札・「ヒントを見てみよう」 | 受け皿の上、課題バーの全文の下（全文を隠さない） |
+| `$z-index-lesson-task-bar-over-quiz` | `460`（`$z-index-lesson-hint-minimized` の別名） | レッスンのクイズのあいだの課題バー | 受け皿の上（「ヒント」「レッスンをおえる」などを押せるように） |
 | `$z-index-lesson-task-bar-pinned` | `470` | 課題バーの全文のパネル（開いたまま） | 小さくしたヒントの札の上 |
 | `$z-index-lesson-readiness-check` | `471` | じゅんびチェックのパネル | 課題バーの全文の上、ツールバーの開くメニューの下（問いを出したままメニューを開いても、項目が隠れない） |
 | `$z-index-ruby-toolbar-popup` | `479` | Ruby タブ・日本語タブのツールバーの開くメニュー（スプライトの候補・`⋯`） | エディタ（Monaco）と、開いたままの課題バーの全文・じゅんびチェックのパネルの上（出したままキーボードでメニューを開いても、項目が隠れない）。「できた！」の下 |
@@ -135,11 +136,13 @@ PC・iPad の画面（デスクトップの GUI）。上流の層のあいだに
 | `$z-index-tooltip-overlay` | `481` | 吹き出しの幕（上流） | |
 | `$z-index-floating-panel` | `485` | 動かせるパネルの幕（先生のパネル・アクティビティ図） | メニューバーのメニューとモーダルの下。マウスの操作は後ろへ通す |
 | `$z-index-lesson-part-names` | `489` | 部分の名前の札の幕 | 吹き出しを読みながら操作するので、吹き出しと課題バーの下 |
+| `$z-index-lesson-task-bar-pinned-over-names` | `490`（`$z-index-tooltip` の別名） | 名前の札が出ているあいだの、課題バーの全文のパネル（開いたまま） | 札が課題の文を隠さないように札の上 |
 | `$z-index-tooltip` | `490` | 吹き出し・ヒントの吹き出し（上流） | |
 | `$z-index-menu-bar` | `491` | メニューバー・課題バー（上流） | |
 | `$z-index-lesson-readiness-offer` | `495` | 「先にじゅんびチェックをする？」 | 自動で出るヒントに隠れないよう吹き出しと課題バーの上、モーダルの下 |
 | `$z-index-menu-bar-balloon` | `500`（= `$z-index-loader`） | メニューバーから出す吹き出し（ウェルカム・「提出しよう」）と、iPad の縦での新しい版の知らせ | メニューバーの上、モーダルの下 |
 | `$z-index-modal-overlay` / `$z-index-modal` | `501` / `510` | モーダルの幕・モーダル（上流） | デバッグのモーダルの幕も 510（上流の直書き） |
+| `$z-index-truncated-text` | `511` | 「…」で省略した文字の全体（[`components/truncated-text.md`](components/truncated-text.md)） | モーダルの中の文字にも使うので、モーダルの上、アラートの下 |
 | `$z-index-alerts` | `520` | アラート（スモウルビーで 490 から上げた） | セッション切れをモーダルの上に出す |
 | `$z-index-toast` | `600` | トースト（操作の結果の知らせ・先生の退室依頼） | モーダルとアラートの上 |
 | `$z-index-drag-layer` | `1000` | ドラッグの層（上流） | |
@@ -147,6 +150,7 @@ PC・iPad の画面（デスクトップの GUI）。上流の層のあいだに
 | `$z-index-stage-header` など | `1010`〜`5000` | ドラッグ中・色を選ぶ・全画面のステージ（上流） | |
 | `$z-index-context-menu` | `10000` | 右クリックのメニュー（上流） | いつも一番上 |
 | `$z-index-classroom-projection` | `10000`（= `$z-index-context-menu`） | クラス管理の［⛶ 映す］の画面 | 画面全体をおおう |
+| `$z-index-classroom-crash` | `10000`（= `$z-index-context-menu`） | エディタの外に置いたクラス管理が落ちたときの再読み込みの画面 | 画面全体をおおう。全画面のステージ・スマホのバー・サイドレール・ドロワーの上 |
 
 モーダルの中だけの重なり（全体ではモーダルの 510 の中に収まる）:
 
@@ -158,7 +162,7 @@ PC・iPad の画面（デスクトップの GUI）。上流の層のあいだに
 
 ### スマホの画面の層（下から上）
 
-スマホの画面（`body.smalruby-mobile-mode`。MobileGui。横長で使う）。上のバー・サイドレールなどを、タブの中身と PC の層（モーダルの 510・トーストの 600 も含む）の上に置く。
+スマホの画面（`body.smalruby-mobile-mode`。MobileGui。横長で使う）。上のバー・サイドレールなどを、タブの中身と PC の層（モーダルの 510・トーストの 600 も含む）の上に置く。モーダルの幕を 10000 に上げるので、PC でモーダルの上に出すアラートとトーストも、スマホのときだけ幕の上に上げる。
 
 | トークン | 値 | 何を出すか | なぜその順か |
 |---|---|---|---|
@@ -167,12 +171,15 @@ PC・iPad の画面（デスクトップの GUI）。上流の層のあいだに
 | `$z-index-mobile-backpack` | `200` | 画面の下に開くバックパック | スプライトの一覧の上（落とす先として見える）、ツールバーの開くメニュー（`$z-index-ruby-toolbar-popup` の 479）とドラッグの層（1000）の下 |
 | `$z-index-mobile-bar` | `9000` | 上のバー・下のタブ | タブの中身・エディタ・Monaco の上 |
 | `$z-index-mobile-side-rail` | `9200` | 左のサイドレール | バーの上 |
+| `$z-index-lesson-quiz-reveal-on-rail` | `9210` | レッスンのクイズで、サイドレールの中の正しい場所を光らせる枠 | サイドレールの上・案内の下 |
 | `$z-index-mobile-notice` | `9300` | スマホの使い方の案内 | サイドレールの上、ドロワーの下（操作を塞がない） |
 | `$z-index-mobile-drawer-backdrop` / `$z-index-mobile-drawer` | `9500` / `9501` | ドロワー（メニュー）の幕とドロワー | 下の層をすべて隠す |
 | `$z-index-mobile-react-modal-overlay` | `9999` | react-modal の幕（スマホのときだけ上流の 510 から上げる） | ドロワーの上 |
 | `$z-index-mobile-modal-overlay` | `10000` | 共有の Modal の幕・ウェルカム | モーダルのあいだはサイドレールを押せない |
-| `$z-index-mobile-alerts` | `10050` | アラート（スマホのときだけ上流の 520 から上げる） | PC と同じく、モーダルの上に出す。Google Picker の下 |
+| `$z-index-mobile-truncated-text` | `10001` | 「…」で省略した文字の全体（スマホのときだけ 511 から上げる） | モーダルの幕の上、アラートの下 |
 | `$z-index-mobile-orientation-gate` | `10000`（= `$z-index-mobile-modal-overlay`） | 横向きにしてもらう画面 | 横向きにするまで先へ進めない |
+| `$z-index-mobile-alerts` | `10050` | アラート（スマホのときだけ PC の 520 から上げる。`mobile-gui.css`） | PC と同じく、10000 に上げたモーダルの幕の上に出す（セッション切れの知らせ・保存の失敗など）。Google Picker の下 |
+| `$z-index-mobile-toast` | `10060` | トースト（スマホのときだけ PC の 600 から上げる。`mobile-gui.css`） | PC と同じく、モーダルとアラートの上 |
 | `$z-index-google-picker-backdrop` / `$z-index-google-picker` | `10100` / `10101` | Google Picker の幕と Picker（スマホのときだけ） | モーダルから開くので、モーダルの幕の上 |
 
 ### 外のライブラリの層
@@ -263,12 +270,14 @@ PC・iPad の画面（デスクトップの GUI）。上流の層のあいだに
 | `$color-info` / `$color-info-background` | `$motion-primary` / `$ui-primary` | お知らせ（`alert.css` の `.info-blue`） |
 | `$color-suggestion` / `$color-suggestion-background` | `$color-info` / `$color-info-background`（枠 `$motion-primary`・地 `#E5F0FF`） | 提案・お知らせの帯（クラス管理の「提案の帯」。[`components/alerts.md`](components/alerts.md)）。**色は 1 色 1 意味**: 提案・お知らせは青。緑（`$color-success*`）は済んだ知らせと推薦の札だけ。赤は入力の誤りだけ。提案を緑で出すと、済んだ知らせと見分けられず、そこにその色で出す理由が分からなくなる |
 | `$color-emphasis` / `$color-emphasis-background` | `#a33d00` / `$ui-alert-orange` | 文言の中の強調（レッスンのヒントの `**…**`）。上流の `$red-tertiary`（`#E64D00`）は淡い地に 3.5:1 で足りないので濃くした値を持つ（地に 5.9:1・白に 6.5:1） |
+| `$color-hint-dim` / `$color-hint-press` | `hsla(0, 0%, 0%, 0.5)` / `#f2b500` | レッスンのヒントで照らすときの、残りを暗くする黒と、押す場所を囲む黄色の輪（[`components/lesson-hint.md`](components/lesson-hint.md)）。暗くしても画面の中身が読める濃さ |
 | `$color-highlight-background` | `#fff59d` | 文の中のマーカー（クラス管理の課題のページの `*ことば*`。`classroom-modal.css` の `.assignment-text-highlight`）。黄色の蛍光ペンの地に本文の文字（`$color-text`）で 5.6:1 |
 | `$color-boost-background` / `$color-boost-text` / `$color-boost-hover` | `#ffd9b3` / `#4d2600` / `#ffeedd` | メッシュブーストのロケット（[`code-tab.md`](code-tab.md) の「メッシュブーストのロケット」）。ブースト中の札の地と文字（11:1）・休み中のボタンのホバーの地。絵のオレンジにそろえた淡いオレンジ |
 | `$color-confirm-background` / `$color-confirm-text` | `hsla(35, 90%, 55%, 0.12)`（白の上で `#FEF3E5`）/ `hsla(30, 60%, 30%, 1)`（`#7A4D1F`） | クラス管理の、フォームの中で聞く確認のオレンジの枠（アーカイブ・退室させる・採点を離れる。`classroom-modal.css` の `.confirm-note`）、押せる注意書き（`.class-settings-save-hint`）、AI の設定の「まだ確認されていません」の注意と「未保存」の印（`class-ai-settings.css` の `.unconfirmed` / `.unsaved`）の文字。ダイアログとの使い分けは [`components/confirm.md`](components/confirm.md) の「クラス管理の確認」）。赤は使わない（クラス管理の R4）。文字は地に 6.5:1 |
 | `$color-dialog-backdrop` | `hsla(215, 30%, 20%, 0.35)` | クラス管理の確認のダイアログ（とクラスを作成のダイアログ）の後ろのおおい。画面を暗くしすぎない灰色の青（[`components/confirm.md`](components/confirm.md) の「クラス管理の確認」） |
 | `$color-error` | `#c62828` | **入力の誤り**（バリデーションのエラー）の赤: 欄の下のエラーの文と、誤りのある入力欄の枠（[`components/inputs.md`](components/inputs.md) の「入力の誤り」）。操作が失敗して対処が要るときの 1 行のエラーの文（クラス管理の `.error-text`・`.assignment-name-save-error`・`.kick-request-dialog-error`）にも使う。白に 5.6:1・エラーの囲みの地に 5.1:1。入力の誤りは確定できない（いま直す必要がある）ので赤でよい（クラス管理の R4） |
 | `$color-error-background` / `$color-error-border` / `$color-error-strong` | `#fff1f2` / `#f2a7ac` / `#a1121b` | エラーの囲み（クラス管理の `classroom-modal.css` の `.error-box`。参加できなかったときなど）の地・枠・見出しの文字。見出しは地に 7.3:1・白に 8.0:1。枠は飾りなので文字のコントラストの対象にしない |
+| `$color-expired-background` / `$color-expired-text` / `$color-expired-row-background` | `#eceef3` / `#5c6275` / `#fafbfc` | クラス管理の［授業］の行の、保存期限の切れた課題の灰色の札（砂時計の印）と、その行の地。期限の切れた課題の［全作品ダウンロード］（ボードの開いた中と課題詳細）の hover の地にも `$color-expired-background` を使う（白に約 1.16:1。`$color-expired-row-background` は白に約 1.04:1 で hover に使わない）（[クラス管理の画面カタログ](../classroom/screens/teacher-classwork.md) の「保存期限」）。もう対処できないので赤にしない（R4）。点線の枠は使わない（[`README.md`](README.md) の「点線の使いどころ」）。文字は地に 5.2:1・白に 6.1:1 |
 | `$color-attention-action` | `#b35900` | 白い文字を載せるオレンジの塗り（退室依頼の［承認］: トースト・状況のパネル・メンバー詳細）。上流の `$error-primary`（`#FF8C1A`）は白に 2.3:1 で白い文字が読めないので、同じ色相で白に 4.8:1 の濃さをここで持つ |
 | `$color-language-ruby` / `$color-language-japanese` | `#cc342d` / `#0a7d5c` | 言葉の色: ルビータブ（赤）と日本語タブ（緑）の選ばれたタブの文字と上の線、日本語タブのエディタの上の帯の地。どちらも白に 5.1:1。ルビーは Ruby のロゴの赤 |
 | `$color-japanese-paper` | `#fbf7ec` | 日本語タブのエディタの地（淡い紙の色）。Monaco のテーマは JS で色を持つので、`containers/ruby-tab/constants.js` の `JAPANESE_PAPER_COLOR` と同じ値にする（unit テストで確かめる） |
@@ -284,7 +293,7 @@ PC・iPad の画面（デスクトップの GUI）。上流の層のあいだに
 | `$color-step-now` / `$color-step-done` / `$color-step-todo` | `$color-action` / `$color-seat-submitted` / `$color-border` | 縦のステッパーの番号の丸と枠（[`components/inner-stepper.md`](components/inner-stepper.md)）。いまの小手順と枠は操作の青、済んだ小手順は提出済みの緑（白い ✓ が 5.1:1）、まだの小手順は枠線の色 |
 | `$color-grade-s` / `$color-grade-a` / `$color-grade-b` / `$color-grade-c` | `#1e4a8c` / `$color-action` / `#9dbce8` / `#dbe6f6` | 評価 S/A/B/C のグラフの色（総合評価の積み上げ帯と点）。S → C の順の評価なので、操作の青の 1 色の濃さで並べる（赤は使わない） |
 | `$color-grade-on-dark` / `$color-grade-on-light` | `#ffffff` / `#1a2a4a` | 評価の色の上の文字。S・A の地には白（8.7:1 / 4.7:1）、B・C の地には濃い紺（7.3:1 / 11:1） |
-| （クラスの色） | JS の `CLASS_COLORS`（`src/lib/classroom-class-color.js`） | クラス管理のクラスの色の帯。その先生のクラスの一覧から画面の側で選ぶので CSS のトークンにはしない。8 色・どれも白に 4.5:1 以上。決め方は [`../classroom/ui-ux.md`](../classroom/ui-ux.md) の「共通: クラスの色」 |
+| （クラスの色） | JS の `CLASS_COLORS`（`src/lib/classroom-class-color.js`） | クラス管理のクラスの色の帯。その先生のクラスの一覧から画面の側で選ぶので CSS のトークンにはしない。8 色・どれも白に 4.5:1 以上。決め方は [クラス管理の画面カタログ](../classroom/screens/common-teacher.md) の「クラスの色」 |
 | `$space-small` / `$space-medium` / `$space-large` | `calc($space / 2)` / `$space` / `calc($space * 2)` | 余白 0.25rem / 0.5rem / 1rem |
 | `$space-dialog` | `1.25rem 1.5rem` | クラス管理の確認のダイアログの内側の余白（上下・左右） |
 | `$radius-small` | `$form-radius` | ボタン・入力欄 |
@@ -300,6 +309,7 @@ PC・iPad の画面（デスクトップの GUI）。上流の層のあいだに
 | `$space-toast-edge` / `$size-toast-width` | `1.5rem`（24px）/ `24rem` | クラス管理のトースト（操作の結果の知らせ）の画面の端（左・下）からの余白と幅（[`components/alerts.md`](components/alerts.md) の「知らせの使い分け」） |
 | `$duration-toast-enter` | `0.2s` | トーストが出るときの動きの時間（トーストの重なり順 `$z-index-toast` は上の「重なり順（z-index）」） |
 | `$color-skeleton` / `$color-skeleton-highlight` | `rgba(87, 94, 117, 0.13)` / `rgba(255, 255, 255, 0.7)` | 読みこみ中の灰色の棒・板の地と、その上を流れる光（[`components/loading.md`](components/loading.md)） |
+| `$size-hint-press-ring` / `$radius-hint-press` | `4px` / `6px` | レッスンのヒントで、押す場所を囲む輪の太さと角の丸み |
 | `$size-skeleton-text` / `$size-loading-ring` / `$size-loading-ring-line` | `0.8em` / `1.75rem`（28px）/ `3px` | 一部の文字の棒の高さ、全体の形の輪の大きさと線の太さ |
 | `$duration-skeleton` / `$delay-loading-show` | `1.4s` / `0.2s` | 光が 1 回流れる時間と、読みこみ中の形を出すまでの待ち（すぐ終わる読みこみでちらつかない） |
 | `$size-touch-target` | `2.75rem`（44px） | 指で押す所の最小の大きさ（スマホ・引き出しの行とボタン。WCAG 2.5.5） |

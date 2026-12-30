@@ -61,7 +61,7 @@ const fakeSend = (cmd: { constructor: { name: string }; input: Row }) => {
       items = items.filter(r => r.classroomId === values[':cid'] && r.memberId === values[':mid']);
     } else if (values[':cid'] !== undefined) items = items.filter(r => r.classroomId === values[':cid']);
     else items = [];
-    return Promise.resolve({ Items: items.map(r => ({ ...r })) });
+    return Promise.resolve({ Items: items.map(r => ({ ...r })), Count: items.length });
   }
   return Promise.resolve({});
 };
@@ -144,6 +144,7 @@ describe('GET /classrooms/{id}/my-class-submissions', () => {
       {
         classroomId: 'c1', name: '課題 c1', topic: 'A', sortDate: '2026-10-01', lessonDateUndecided: false,
         status: 'returned', description: null,
+        taught: false, standardSource: null, hasLesson: false, submitWork: true, archived: false,
         submission: {
           submittedAt: '2026-10-03T00:00:00.000Z',
           thumbnailUrl: 'https://signed.example/c1/new/thumbnail.png',
@@ -153,15 +154,19 @@ describe('GET /classrooms/{id}/my-class-submissions', () => {
           ],
           screenshotLabels: ['ねこ', 'いぬ'],
           teacherComment: 'よくできました',
+          resubmitRequested: false,
+          previousTeacherComment: null,
         },
       },
       {
         classroomId: 'c2', name: '課題 c2', topic: 'A', sortDate: '2026-10-08', lessonDateUndecided: false,
         status: 'inProgress', description: null, submission: null,
+        taught: true, standardSource: null, hasLesson: false, submitWork: true, archived: false,
       },
       {
         classroomId: 'c3', name: '課題 c3', topic: 'B', sortDate: '2026-11-01', lessonDateUndecided: false,
         status: 'submitted', description: null,
+        taught: false, standardSource: null, hasLesson: false, submitWork: true, archived: false,
         submission: {
           submittedAt: '2026-10-02T00:00:00.000Z',
           thumbnailUrl: 'https://signed.example/c3/s3/thumbnail.png',
@@ -172,9 +177,13 @@ describe('GET /classrooms/{id}/my-class-submissions', () => {
           screenshotLabels: null,
           // 返却していない提出の先生のコメントは返さない
           teacherComment: null,
+          resubmitRequested: false,
+          previousTeacherComment: null,
         },
       },
     ]);
+    expect(res.body.todayAssignmentId).toBeNull();
+    expect(res.body.currentExpired).toBe(false);
   });
 
   test('課題ごとに説明（生徒が課題の画面で読む、最初の空でないページの文）を返す（#4438）', async () => {
@@ -190,16 +199,21 @@ describe('GET /classrooms/{id}/my-class-submissions', () => {
     expect(byId).toEqual({ c1: 'ねこを動かそう\n2 行目', c2: 'くり返しを使おう', c3: null });
   });
 
-  test('説明のほかに課題の項目（先生だけの標準課題の元・画像やスターターのキー・レッスンの設定）を含めない（#4438）', async () => {
+  test('説明のほかに課題の項目（画像やスターターのキー・レッスンの設定の中身）を含めない（#4438）。標準課題の元は class-assignments と同じ {id, version} だけ（#5513）', async () => {
     const c1 = tables.Classrooms.find(c => c.classroomId === 'c1')!;
     c1.assignment = { pages: [{ text: 'ねこを動かそう', imageKey: 'c1/assignment/secret-image.png' }], starterKey: 'c1/assignment/starter.sb3' };
-    c1.standardSource = { id: 'std-1', version: 3 };
-    c1.lesson = { enabled: true, scoring: 'teacher-only-note' };
-    const text = JSON.stringify((await list()).body);
+    c1.standardSource = { id: 'std-1', version: '1.0.0', note: 'teacher-only-source' };
+    c1.lesson = { courseId: 'jhs-intro', challengeIds: ['ch-1'], scoring: 'teacher-only-note' };
+    c1.joinCode = 'secret';
+    const { body } = await list();
+    expect(body.assignments[0].standardSource).toEqual({ id: 'std-1', version: '1.0.0' });
+    const text = JSON.stringify(body);
     expect(text).toContain('ねこを動かそう');
     expect(text).not.toContain('secret-image');
     expect(text).not.toContain('starter.sb3');
-    expect(text).not.toContain('std-1');
+    expect(text).not.toContain('teacher-only-source');
+    expect(text).not.toContain('jhs-intro');
+    expect(text).not.toContain('secret');
     expect(text).not.toContain('teacher-only-note');
   });
 
@@ -257,11 +271,77 @@ describe('GET /classrooms/{id}/my-class-submissions', () => {
     tables.ClassroomMemberships.push(member('solo', 2));
     const res = await list('solo', 'tok-solo-2');
     expect(res.status).toBe(200);
-    expect(res.body).toMatchObject({ groupId: null, assignments: [] });
+    expect(res.body).toMatchObject({ groupId: null, assignments: [], todayAssignmentId: null, currentExpired: false });
   });
 
-  test('課題が非 active なら 404', async () => {
+  test('もう一度の印は返却済みのときだけ、前のコメントはあれば返す（#5513）', async () => {
+    tables.ClassroomSubmissions.push(
+      submission('c1', 'a', 5, { status: 'returned', teacherComment: '直そう', resubmitRequested: true }),
+      submission('c3', 'b', 5, { resubmitRequested: true, previousTeacherComment: '前のコメント' }),
+    );
+    const byId = Object.fromEntries((await list()).body.assignments.map((a: Row) => [a.classroomId, a.submission]));
+    expect(byId.c1).toMatchObject({ teacherComment: '直そう', resubmitRequested: true, previousTeacherComment: null });
+    expect(byId.c3).toMatchObject({
+      teacherComment: null, resubmitRequested: false, previousTeacherComment: '前のコメント',
+    });
+  });
+
+  test('今日の課題・授業をしたか・レッスンの有無と作品を出す課題かを返す（#5513）', async () => {
+    const find = (id: string) => tables.Classrooms.find(c => c.classroomId === id)!;
+    tables.ClassroomGroups[0].todayAssignmentId = 'c3';
+    tables.ClassroomMemberships.push(member('c1', 7));
+    find('c1').lesson = { courseId: 'jhs-intro', challengeIds: ['ch-1'], submitWork: false };
+    find('c3').lesson = { courseId: 'jhs-intro', challengeIds: ['ch-1'], submitWork: true };
+    const { body } = await list();
+    expect(body.todayAssignmentId).toBe('c3');
+    expect(body.assignments.map((a: Row) => [a.classroomId, a.taught, a.hasLesson, a.submitWork])).toEqual([
+      ['c1', true, true, false], ['c2', true, false, true], ['c3', false, true, true],
+    ]);
+  });
+
+  test('いまの課題の保存期限が切れていても、残りの回を返す（#5513）', async () => {
+    tables.Classrooms.find(c => c.classroomId === 'c2')!.ttl = Math.floor(Date.now() / 1000) - 60;
+    const res = await list();
+    expect(res.status).toBe(200);
+    expect(res.body.currentExpired).toBe(true);
+    expect(res.body.assignments.map((a: Row) => a.classroomId)).toEqual(['c1', 'c3']);
+  });
+
+  test('いまの課題がアーカイブされていても、残りの回とその回を返す。ほかのアーカイブは返さない（#5513）', async () => {
     tables.Classrooms.find(c => c.classroomId === 'c2')!.status = 'archived';
+    tables.ClassroomGroups[0].todayAssignmentId = 'c2';
+    tables.ClassroomSubmissions.push(submission('c2', 'mine', 5), submission('c4', 'hidden', 5));
+    const res = await list();
+    expect(res.status).toBe(200);
+    expect(res.body.assignments.map((a: Row) => [a.classroomId, a.archived])).toEqual([
+      ['c1', false], ['c2', true], ['c3', false],
+    ]);
+    expect(res.body.assignments[1].submission.thumbnailUrl).toContain('c2/mine/');
+    // アーカイブした課題は、もう「今日の課題」ではない（class-assignments と同じ）
+    expect(res.body.todayAssignmentId).toBeNull();
+    expect(res.body.currentExpired).toBe(false);
+  });
+
+  test('アーカイブされて保存期限も切れた課題は、その回を返さず、残りの回だけを返す（#5513）', async () => {
+    Object.assign(tables.Classrooms.find(c => c.classroomId === 'c2')!, {
+      status: 'archived', ttl: Math.floor(Date.now() / 1000) - 60,
+    });
+    const res = await list();
+    expect(res.status).toBe(200);
+    expect(res.body.currentExpired).toBe(true);
+    expect(res.body.assignments.map((a: Row) => a.classroomId)).toEqual(['c1', 'c3']);
+  });
+
+  test('アーカイブでも active でもない課題は 404。class-assignments はアーカイブで 404 のまま（#5513）', async () => {
+    const c2 = tables.Classrooms.find(c => c.classroomId === 'c2')!;
+    c2.status = 'deleted';
     expect((await list()).status).toBe(404);
+    c2.status = 'archived';
+    const res = await handler({
+      requestContext: { http: { method: 'GET', path: '/classrooms/c2/class-assignments', sourceIp: '10.0.3.1' } },
+      headers: { origin: 'http://localhost:8601', authorization: `Bearer ${STUDENT}` },
+      pathParameters: { classroomId: 'c2' },
+    });
+    expect(res.statusCode).toBe(404);
   });
 });

@@ -11,6 +11,11 @@ export const standardMessages = defineMessages({
         description: 'Title of the screen that creates assignments from the standard assignments (#3036)',
         id: 'gui.classroom.standard.title',
     },
+    loadFailed: {
+        defaultMessage: 'Could not load the standard assignments. Check the network and try again.',
+        description: 'The standard assignments (index.json / assignment.json) could not be loaded',
+        id: 'gui.classroom.standard.loadFailed',
+    },
     crumb: {
         defaultMessage: 'Standard assignments',
         description: 'Breadcrumb and create-menu item of the standard assignments (#3036)',
@@ -35,6 +40,26 @@ export const standardMessages = defineMessages({
         defaultMessage: 'High school',
         description: 'School type of a standard assignment: high school',
         id: 'gui.classroom.standard.schoolHs',
+    },
+    schoolYear: {
+        defaultMessage: '{year} edition',
+        description: 'The school year of a standard assignment, to tell its editions apart (#5550)',
+        id: 'gui.classroom.standard.schoolYear',
+    },
+    seriesVersion: {
+        defaultMessage: 'version {version}',
+        description: 'The version of a standard assignment series',
+        id: 'gui.classroom.standard.seriesVersion',
+    },
+    metaSeparator: {
+        defaultMessage: ' · ',
+        description: 'Between the school type, the school year and the version of a standard assignment',
+        id: 'gui.classroom.standard.metaSeparator',
+    },
+    previousEditions: {
+        defaultMessage: 'Previous editions',
+        description: 'Group of the standard assignments that a newer school year edition replaced (#5550)',
+        id: 'gui.classroom.standard.previousEditions',
     },
     goal: {
         defaultMessage: 'Goal',
