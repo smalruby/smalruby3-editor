@@ -123,6 +123,68 @@
         "title": "/actions/runs/49037764967",
         "uniques": 1
       }
+    ],
+    "2026-12-30": [
+      {
+        "count": 29,
+        "path": "/smalruby/smalruby3-editor/pulls",
+        "title": "/pulls",
+        "uniques": 1
+      },
+      {
+        "count": 23,
+        "path": "/smalruby/smalruby3-editor/actions/workflows/deploy-infra-stg.yml",
+        "title": "/actions/workflows/deploy-infra-stg.yml",
+        "uniques": 1
+      },
+      {
+        "count": 18,
+        "path": "/smalruby/smalruby3-editor/actions",
+        "title": "/actions",
+        "uniques": 1
+      },
+      {
+        "count": 14,
+        "path": "/smalruby/smalruby3-editor",
+        "title": "Overview",
+        "uniques": 11
+      },
+      {
+        "count": 11,
+        "path": "/smalruby/smalruby3-editor/blob/develop/docs/smalruby-language-spec.ja.md",
+        "title": "/blob/develop/docs/smalruby-language-spec.ja.md",
+        "uniques": 10
+      },
+      {
+        "count": 10,
+        "path": "/smalruby/smalruby3-editor/issues/5083",
+        "title": "/issues/5083",
+        "uniques": 1
+      },
+      {
+        "count": 7,
+        "path": "/smalruby/smalruby3-editor/issues",
+        "title": "/issues",
+        "uniques": 1
+      },
+      {
+        "count": 6,
+        "path": "/smalruby/smalruby3-editor/blob/develop/docs/ruby-editor/README.md",
+        "title": "/blob/develop/docs/ruby-editor/README.md",
+        "uniques": 6
+      },
+      {
+        "count": 5,
+        "path": "/smalruby/smalruby3-editor/discussions",
+        "title": "/discussions",
+        "uniques": 1
+      },
+      {
+        "count": 5,
+        "path": "/smalruby/smalruby3-editor/pull/4951",
+        "title": "/pull/4951",
+        "uniques": 1
+      }
     ]
   },
   "referrers": {
@@ -152,6 +214,38 @@
       {
         "count": 1,
         "referrer": "smalruby.jp",
+        "uniques": 1
+      },
+      {
+        "count": 1,
+        "referrer": "t.co",
+        "uniques": 1
+      }
+    ],
+    "2026-12-30": [
+      {
+        "count": 56,
+        "referrer": "github.com",
+        "uniques": 53
+      },
+      {
+        "count": 14,
+        "referrer": "Google",
+        "uniques": 12
+      },
+      {
+        "count": 2,
+        "referrer": "github-wiki-see.page",
+        "uniques": 1
+      },
+      {
+        "count": 2,
+        "referrer": "smalruby.jp",
+        "uniques": 1
+      },
+      {
+        "count": 1,
+        "referrer": "smalruby.app",
         "uniques": 1
       },
       {
@@ -218,6 +312,11 @@
       "watchers": 0
     },
     "2026-12-29": {
+      "forks": 2,
+      "stars": 53,
+      "watchers": 0
+    },
+    "2026-12-30": {
       "forks": 2,
       "stars": 53,
       "watchers": 0
@@ -381,12 +480,18 @@
       "viewsUniques": 49
     },
     "2026-12-28": {
+      "clones": 3789,
+      "clonesUniques": 294,
+      "views": 55,
+      "viewsUniques": 29
+    },
+    "2026-12-29": {
       "clones": 0,
       "clonesUniques": 0,
       "views": 0,
       "viewsUniques": 0
     },
-    "2026-12-29": {
+    "2026-12-30": {
       "clones": 0,
       "clonesUniques": 0,
       "views": 0,
