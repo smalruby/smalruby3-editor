@@ -80,7 +80,7 @@ describe('hint targets: data', () => {
     test('alsoTarget marks the pages that choose a sprite and then use a block of the palette (#5085)', () => {
         const pages = allSteps();
         const marked = pages.filter(({ step }) => step.alsoTarget);
-        expect(marked).toHaveLength(18);
+        expect(marked).toHaveLength(17);
         marked.forEach(({ step }) => {
             const places = [step.target, step.alsoTarget];
             expect(places).toContain(HINT_TARGETS.SPRITE_LIST);
@@ -91,14 +91,14 @@ describe('hint targets: data', () => {
             ({ step }) =>
                 [HINT_TARGETS.PALETTE, HINT_TARGETS.CODE_AREA].includes(step.target) &&
                 !step.alsoTarget &&
-                /\*\*[^*]+をえら(んで|びなおして)\*\*/.test(ja[step.title.id]),
+                /\*\*[^*]+をえら(んで|びなおして|ぼう|びなおそう)\*\*/.test(ja[step.title.id]),
         );
         expect(forgotten.map(({ where }) => where)).toEqual([]);
-        // スプライトエリアを指すページで絵のあるものは、置くブロックの絵（最初から入っているものの説明の 1 ページを除く）
+        // スプライトエリアを指すページで絵のあるものは、置くブロックの絵
         const withBlocks = pages.filter(
             ({ step }) => step.target === HINT_TARGETS.SPRITE_LIST && step.blocks && !step.alsoTarget,
         );
-        expect(withBlocks.map(({ where }) => where)).toEqual(['chat-l5-ng-word 5']);
+        expect(withBlocks.map(({ where }) => where)).toEqual([]);
     });
 
     test('a page that asks to move the mouse over the stage points at the stage, not at the flag (#4927)', () => {

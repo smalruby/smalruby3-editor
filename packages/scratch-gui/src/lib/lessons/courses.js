@@ -2114,6 +2114,9 @@ const CHAT_L3_WORDS = {
         happy: 'うれしい',
         sleepy: 'ねむい',
         partner: 'シマネコ',
+        // パレットの初期値（置いたばかりのブロックの絵）
+        hello: 'こんにちは!',
+        newMessage: 'メッセージ1',
     },
     'ja-Hira': {
         v: '$シマラビのメッセージ',
@@ -2127,6 +2130,9 @@ const CHAT_L3_WORDS = {
         happy: 'うれしい',
         sleepy: 'ねむい',
         partner: 'シマネコ',
+        // パレットの初期値（置いたばかりのブロックの絵）
+        hello: 'こんにちは!',
+        newMessage: 'メッセージ1',
     },
     en: {
         v: '$shimaraby_message',
@@ -2140,6 +2146,9 @@ const CHAT_L3_WORDS = {
         happy: 'happy',
         sleepy: 'sleepy',
         partner: 'Shimacat',
+        // パレットの初期値（置いたばかりのブロックの絵）
+        hello: 'Hello!',
+        newMessage: 'message1',
     },
 };
 const chatL3Code = (make) =>
@@ -2202,15 +2211,34 @@ const chatLesson3 = defineLesson({
                 {
                     target: HINT_TARGETS.PALETTE,
                     alsoTarget: HINT_TARGETS.SPRITE_LIST,
-                    blocks: chatL3Code((w) => `when_flag_clicked do\n  ask("${w.ask}")\n  ${w.v} = answer\nend\n`),
+                    blocks: 'when_flag_clicked do\nend\n',
                 },
                 {
                     target: HINT_TARGETS.PALETTE,
+                    blocks: chatL3Code((w) => `when_flag_clicked do\n  ask("${w.ask}")\nend\n`),
+                },
+                { target: HINT_TARGETS.PALETTE },
+                { target: HINT_TARGETS.PALETTE, blocks: chatL3Code((w) => `ask("${w.ask}")\n${w.v} = 0\n`) },
+                { target: HINT_TARGETS.PALETTE, blocks: chatL3Code((w) => `${w.v} = answer\n`) },
+                {
+                    target: HINT_TARGETS.PALETTE,
+                    blocks: chatL3Code((w) => `${w.v} = answer\nbroadcast("${w.newMessage}")\n`),
+                },
+                {
+                    target: HINT_TARGETS.CODE_AREA,
                     blocks: chatL3Code((w) => `${w.v} = answer\nbroadcast("${w.message}")\n`),
                 },
                 {
                     target: HINT_TARGETS.SPRITE_LIST,
                     alsoTarget: HINT_TARGETS.PALETTE,
+                    blocks: chatL3Code((w) => `when_receive("${w.message}") do\nend\n`),
+                },
+                {
+                    target: HINT_TARGETS.PALETTE,
+                    blocks: chatL3Code((w) => `when_receive("${w.message}") do\n  say("${w.hello}", 3)\nend\n`),
+                },
+                {
+                    target: HINT_TARGETS.PALETTE,
                     blocks: chatL3Code((w) => `when_receive("${w.message}") do\n  say(${w.v}, 3)\nend\n`),
                 },
                 { target: HINT_TARGETS.GREEN_FLAG },
@@ -2276,16 +2304,27 @@ const chatLesson3 = defineLesson({
             },
             steps: withDiagramFirst('chat-l3-mesh-signal', [
                 { target: HINT_TARGETS.EXTENSION_BUTTON, spotlight: true },
-                // つなぎ方はクラスの中と外で違う（クラスの中は出席番号でつながる）
-                { kind: CONNECT_STEP_KIND, target: HINT_TARGETS.PRACTICE_PARTNER, classroom: true },
+                connectStep(),
                 {
                     target: HINT_TARGETS.PALETTE,
                     alsoTarget: HINT_TARGETS.SPRITE_LIST,
+                    blocks: 'when_key_pressed("space") do\nend\n',
+                },
+                {
+                    target: HINT_TARGETS.PALETTE,
+                    blocks: chatL3Code((w) => `when_key_pressed("space") do\n  broadcast("${w.newMessage}")\nend\n`),
+                },
+                {
+                    target: HINT_TARGETS.CODE_AREA,
                     blocks: chatL3Code((w) => `when_key_pressed("space") do\n  broadcast("${w.wave}")\nend\n`),
                 },
                 {
                     target: HINT_TARGETS.SPRITE_LIST,
                     alsoTarget: HINT_TARGETS.PALETTE,
+                    blocks: chatL3Code((w) => `when_receive("${w.wave}") do\nend\n`),
+                },
+                {
+                    target: HINT_TARGETS.PALETTE,
                     blocks: chatL3Code((w) => `when_receive("${w.wave}") do\n  say("${w.hi}", 2)\nend\n`),
                 },
                 { target: HINT_TARGETS.KEYBOARD },
@@ -2357,10 +2396,12 @@ const chatLesson3 = defineLesson({
                 connectStep(),
                 roleStep(),
                 { target: HINT_TARGETS.PALETTE, alsoTarget: HINT_TARGETS.SPRITE_LIST },
+                { target: HINT_TARGETS.PALETTE, blocks: 'when_key_pressed("1") do\nend\n' },
                 {
                     target: HINT_TARGETS.PALETTE,
                     blocks: chatL3Code((w) => `when_key_pressed("1") do\n  ${w.myMood} = "${w.happy}"\nend\n`),
                 },
+                { target: HINT_TARGETS.PALETTE, blocks: 'when_key_pressed("2") do\nend\n' },
                 {
                     target: HINT_TARGETS.PALETTE,
                     blocks: chatL3Code((w) => `when_key_pressed("2") do\n  ${w.myMood} = "${w.sleepy}"\nend\n`),
@@ -2369,10 +2410,20 @@ const chatLesson3 = defineLesson({
                 {
                     target: HINT_TARGETS.SPRITE_LIST,
                     alsoTarget: HINT_TARGETS.PALETTE,
+                    blocks: 'when_clicked do\nend\n',
+                },
+                {
+                    target: HINT_TARGETS.PALETTE,
+                    blocks: chatL3Code((w) => `when_clicked do\n  say("${w.hello}", 2)\nend\n`),
+                },
+                {
+                    target: HINT_TARGETS.PALETTE,
                     blocks: chatL3Code(
                         (w) => `when_clicked do\n  say(mesh.sensor_value("${w.partnerMood}"), 2)\nend\n`,
                     ),
                 },
+                { target: HINT_TARGETS.STAGE },
+                { target: HINT_TARGETS.PRACTICE_PARTNER },
                 { target: HINT_TARGETS.STAGE },
             ]),
             debug: debugTips('chat-l3-mesh-variable', 3),
@@ -2953,6 +3004,8 @@ const CHAT_L5_WORDS = {
         myStamp: 'シマラビのスタンプ',
         partnerStamp: 'シマネコのスタンプ',
         sendStamp: 'スタンプを送る',
+        // 「〜が含まれる」のパレットの初期値（置いたばかりのブロックの絵）
+        thing: 'なにか',
     },
     'ja-Hira': {
         ...CHAT_L4_WORDS['ja-Hira'],
@@ -2973,6 +3026,8 @@ const CHAT_L5_WORDS = {
         myStamp: 'シマラビのスタンプ',
         partnerStamp: 'シマネコのスタンプ',
         sendStamp: 'スタンプを おくる',
+        // 「〜が含まれる」のパレットの初期値（置いたばかりのブロックの絵）
+        thing: 'なにか',
     },
     en: {
         ...CHAT_L4_WORDS.en,
@@ -2993,6 +3048,8 @@ const CHAT_L5_WORDS = {
         myStamp: 'shimaraby_stamp',
         partnerStamp: 'shimacat_stamp',
         sendStamp: 'Send a stamp',
+        // 「〜が含まれる」のパレットの初期値（置いたばかりのブロックの絵）
+        thing: 'thing',
     },
 };
 const chatL5Code = (make) =>
@@ -3039,11 +3096,6 @@ const chatL5ReadReceive = chatL5Code(
 );
 const chatL5ReadSay = chatL5Code((w) => `when_receive("${w.partnerRead}") do\n  say("${w.read}", 2)\nend\n`);
 // 5-2 の答え（シマラビの「ずっと」の中を、もし〜なら でなければ にする）
-const chatL5NgLoop = chatL5Code(
-    (w) =>
-        `loop do\n  if ${w.ng}.include?(answer)\n    say("${w.cannotSend}", 2)\n  else\n    ${w.v} = answer\n` +
-        `    broadcast("${w.message}")\n  end\n  ask(${w.v})\nend\n`,
-);
 const chatL5Ng = chatL5Code(
     (w) =>
         `when_flag_clicked do\n  ask("${w.ask}")\n  loop do\n    if ${w.ng}.include?(answer)\n` +
@@ -3122,23 +3174,34 @@ const chatLesson5 = defineLesson({
             steps: withDiagramFirst('chat-l5-read-receipt', [
                 connectStep(),
                 roleStep(),
+                { target: HINT_TARGETS.SPRITE_LIST },
                 {
-                    target: HINT_TARGETS.SPRITE_LIST,
-                    alsoTarget: HINT_TARGETS.PALETTE,
+                    target: HINT_TARGETS.PALETTE,
                     blocks: chatL5Code(
                         (w) =>
-                            `when_receive("${w.partnerMessage}") do\n  say(mesh.sensor_value("${w.partnerMessage}"))\n` +
-                            `  play("${w.meow}")\nend\n`,
+                            `when_receive("${w.partnerMessage}") do\n  say(mesh.sensor_value("${w.partnerMessage}"))\n  play("${w.meow}")\nend\n`,
                     ),
                 },
+                { target: HINT_TARGETS.PALETTE, blocks: 'when_clicked do\nend\n' },
                 {
                     target: HINT_TARGETS.PALETTE,
                     blocks: chatL5Code((w) => `when_clicked do\n  broadcast("${w.myRead}")\nend\n`),
                 },
-                { target: HINT_TARGETS.SPRITE_LIST, alsoTarget: HINT_TARGETS.PALETTE, blocks: chatL5ReadSay },
+                // 置いたときの ▼ は、もうある「シマネコのメッセージ」（名前は次のページで作る）
+                {
+                    target: HINT_TARGETS.SPRITE_LIST,
+                    alsoTarget: HINT_TARGETS.PALETTE,
+                    blocks: chatL5Code((w) => `when_receive("${w.partnerMessage}") do\nend\n`),
+                },
+                {
+                    target: HINT_TARGETS.CODE_AREA,
+                    blocks: chatL5Code((w) => `when_receive("${w.partnerRead}") do\nend\n`),
+                },
+                { target: HINT_TARGETS.PALETTE, blocks: chatL5ReadSay },
                 { target: HINT_TARGETS.PRACTICE_PARTNER },
-                // 送る側（シマラビ）のプログラムは 4-3 の答えのまま
-                { target: HINT_TARGETS.GREEN_FLAG, blocks: chatL4SendRepeat },
+                // 押したことも判定（goal）に要るので、「既読」の前に 1 ページにする
+                { target: HINT_TARGETS.STAGE },
+                { target: HINT_TARGETS.PRACTICE_PARTNER },
             ]),
             debug: debugTips('chat-l5-read-receipt', 2),
             // 相手のメッセージを受け取ったスクリプトで音を鳴らした ＋ 押したスクリプトで既読の合図を送った ＋ 相手から届いた
@@ -3197,16 +3260,47 @@ const chatLesson5 = defineLesson({
                 // 最初から入っている 4-3 の答え（シマラビが聞いて送り、シマネコが相手のメッセージを言う）。2 つの
                 // スプライトのプログラムの話なので、絵は描かずに文で書く（1 つの吹き出しに 2 つは収まらない）
                 { target: HINT_TARGETS.SPRITE_LIST },
-                { target: HINT_TARGETS.SPRITE_LIST, blocks: chatL5NgStage },
+                { target: HINT_TARGETS.BACKDROP, blocks: chatL5NgStage },
+                // 「ずっと」の中のいちばん上に入れると、下の 3 つが「もし」の口に入る。次の 2 ページで、できあがりの形に動かす。
+                // 条件の `false` は空の穴として描く
                 {
                     target: HINT_TARGETS.PALETTE,
                     alsoTarget: HINT_TARGETS.SPRITE_LIST,
                     blocks: chatL5Code(
+                        (w) =>
+                            `loop do\n  if false\n    ${w.v} = answer\n    broadcast("${w.message}")\n    ask(${w.v})\n  else\n  end\nend\n`,
+                    ),
+                },
+                {
+                    target: HINT_TARGETS.CODE_AREA,
+                    blocks: chatL5Code(
+                        (w) =>
+                            `loop do\n  if false\n  else\n    ${w.v} = answer\n    broadcast("${w.message}")\n    ask(${w.v})\n  end\nend\n`,
+                    ),
+                },
+                {
+                    target: HINT_TARGETS.CODE_AREA,
+                    blocks: chatL5Code(
+                        (w) =>
+                            `loop do\n  if false\n  else\n    ${w.v} = answer\n    broadcast("${w.message}")\n  end\n  ask(${w.v})\nend\n`,
+                    ),
+                },
+                {
+                    target: HINT_TARGETS.PALETTE,
+                    blocks: chatL5Code((w) => `if ${w.ng}.include?("${w.thing}")\nelse\nend\n`),
+                },
+                {
+                    target: HINT_TARGETS.PALETTE,
+                    blocks: chatL5Code((w) => `if ${w.ng}.include?(answer)\nelse\nend\n`),
+                },
+                {
+                    target: HINT_TARGETS.PALETTE,
+                    blocks: chatL5Code(
                         (w) => `if ${w.ng}.include?(answer)\n  say("${w.cannotSend}", 2)\nelse\nend\n`,
                     ),
                 },
-                { target: HINT_TARGETS.CODE_AREA, blocks: chatL5NgLoop },
                 { target: HINT_TARGETS.GREEN_FLAG },
+                { target: HINT_TARGETS.STAGE },
             ]),
             debug: debugTips('chat-l5-ng-word', 2),
             // 旗のスクリプトで「(NGワード) に (答え) が含まれる」「もし〜なら でなければ」「送る」が動いた ＋ NG ワードを入力
@@ -3262,19 +3356,37 @@ const chatLesson5 = defineLesson({
                 // スプライトのプログラムの話なので、絵は描かずに文で書く（1 つの吹き出しに 2 つは収まらない）
                 { target: HINT_TARGETS.SPRITE_LIST },
                 {
-                    target: HINT_TARGETS.PALETTE,
-                    alsoTarget: HINT_TARGETS.SPRITE_LIST,
+                    target: HINT_TARGETS.SPRITE_LIST,
+                    alsoTarget: HINT_TARGETS.PALETTE,
                     blocks: chatL5Code((w) => `when_receive("${w.partnerMessage}") do\nend\n`),
                 },
                 {
                     target: HINT_TARGETS.PALETTE,
+                    blocks: chatL5Code((w) => `when_receive("${w.partnerMessage}") do\n  if false\n  end\nend\n`),
+                },
+                { target: HINT_TARGETS.PALETTE, blocks: 'if "" > 21\nend\n' },
+                { target: HINT_TARGETS.PALETTE, blocks: 'if Time.now.hour > 21\nend\n' },
+                {
+                    target: HINT_TARGETS.PALETTE,
+                    blocks: chatL5Code((w) => `if Time.now.hour > 21\n  ${w.v} = "${w.autoReply}"\nend\n`),
+                },
+                // 置いたときの ▼ は「シマネコのメッセージ」。次のページで自分のメッセージをえらぶ
+                {
+                    target: HINT_TARGETS.PALETTE,
                     blocks: chatL5Code(
-                        (w) => `when_receive("${w.partnerMessage}") do\n  if Time.now.hour > 21\n  end\nend\n`,
+                        (w) =>
+                            `if Time.now.hour > 21\n  ${w.v} = "${w.autoReply}"\n  broadcast("${w.partnerMessage}")\nend\n`,
                     ),
                 },
-                { target: HINT_TARGETS.CODE_AREA, blocks: chatL5AutoReply },
+                {
+                    target: HINT_TARGETS.CODE_AREA,
+                    blocks: chatL5Code(
+                        (w) =>
+                            `if Time.now.hour > 21\n  ${w.v} = "${w.autoReply}"\n  broadcast("${w.message}")\nend\n`,
+                    ),
+                },
+                { target: HINT_TARGETS.CODE_AREA, blocks: 'if Time.now.hour > 0\nend\n' },
                 { target: HINT_TARGETS.PRACTICE_PARTNER },
-                { target: HINT_TARGETS.GREEN_FLAG, blocks: chatL4SendRepeat },
             ]),
             debug: debugTips('chat-l5-auto-reply', 2),
             // 相手から届いたメッセージを受け取ったスクリプトで、もし・「現在の時」・比べる が動き、もしの中で自分のメッセージの
@@ -3323,7 +3435,22 @@ const chatLesson5 = defineLesson({
                 {
                     target: HINT_TARGETS.PALETTE,
                     alsoTarget: HINT_TARGETS.SPRITE_LIST,
-                    blocks: chatL5Code((w) => `when_flag_clicked do\n  ask("${w.askPassword}")\nend\n`),
+                    blocks: chatL5Code(
+                        (w) => `when_flag_clicked do\n  ask("${w.askPassword}")\n  ask("${w.ask}")\nend\n`,
+                    ),
+                },
+                // すぐ下に入れると、下の 2 つが「もし」の口に入る。条件の `false` は空の穴として描く
+                {
+                    target: HINT_TARGETS.PALETTE,
+                    blocks: chatL5Code(
+                        (w) =>
+                            `ask("${w.askPassword}")\nif false\n  ask("${w.ask}")\n  loop do\n    ${w.v} = answer\n    broadcast("${w.message}")\n    ask(${w.v})\n  end\nelse\nend\n`,
+                    ),
+                },
+                { target: HINT_TARGETS.PALETTE, blocks: chatL5Code((w) => `if "" == "${w.password}"\nelse\nend\n`) },
+                {
+                    target: HINT_TARGETS.PALETTE,
+                    blocks: chatL5Code((w) => `if answer == "${w.password}"\nelse\nend\n`),
                 },
                 {
                     target: HINT_TARGETS.PALETTE,
@@ -3331,8 +3458,9 @@ const chatLesson5 = defineLesson({
                         (w) => `if answer == "${w.password}"\nelse\n  say("${w.wrongPassword}", 2)\nend\n`,
                     ),
                 },
-                { target: HINT_TARGETS.CODE_AREA, blocks: chatL5Password },
                 { target: HINT_TARGETS.GREEN_FLAG },
+                { target: HINT_TARGETS.GREEN_FLAG },
+                { target: HINT_TARGETS.STAGE },
             ]),
             debug: debugTips('chat-l5-password', 2),
             // 旗のスクリプトで =・もし〜なら でなければ・送る が動いた ＋ 合言葉でない答えのときに旗のスクリプトで「ちがいます」
@@ -3395,13 +3523,34 @@ const chatLesson5 = defineLesson({
             steps: withDiagramFirst('chat-l5-stamp', [
                 connectStep(),
                 roleStep(),
-                // 最初から入っている 4-3 の答え（シマラビが聞いて送り、シマネコが相手のメッセージを言う）。2 つの
-                // スプライトのプログラムの話なので、絵は描かずに文で書く（1 つの吹き出しに 2 つは収まらない）
-                { target: HINT_TARGETS.SPRITE_LIST },
-                { target: HINT_TARGETS.PALETTE, alsoTarget: HINT_TARGETS.SPRITE_LIST, blocks: chatL5StampSend },
-                { target: HINT_TARGETS.SPRITE_LIST, alsoTarget: HINT_TARGETS.PALETTE, blocks: chatL5StampReceive },
-                { target: HINT_TARGETS.PRACTICE_PARTNER },
-                { target: HINT_TARGETS.GREEN_FLAG, blocks: chatL4SendRepeat },
+                {
+                    target: HINT_TARGETS.PALETTE,
+                    alsoTarget: HINT_TARGETS.SPRITE_LIST,
+                    blocks: 'when_clicked do\nend\n',
+                },
+                { target: HINT_TARGETS.PALETTE, blocks: chatL5StampSend },
+                // 置いたときの ▼ は、もうある「シマネコのメッセージ」（名前は次のページで作る）
+                {
+                    target: HINT_TARGETS.SPRITE_LIST,
+                    alsoTarget: HINT_TARGETS.PALETTE,
+                    blocks: chatL5Code((w) => `when_receive("${w.partnerMessage}") do\nend\n`),
+                },
+                {
+                    target: HINT_TARGETS.CODE_AREA,
+                    blocks: chatL5Code((w) => `when_receive("${w.partnerStamp}") do\nend\n`),
+                },
+                {
+                    target: HINT_TARGETS.PALETTE,
+                    blocks: chatL5Code(
+                        (w) => `when_receive("${w.partnerStamp}") do\n  switch_costume("shimacat-b")\nend\n`,
+                    ),
+                },
+                { target: HINT_TARGETS.PALETTE, blocks: 'switch_costume("shimacat-b")\nsleep(2)\n' },
+                {
+                    target: HINT_TARGETS.PALETTE,
+                    blocks: 'switch_costume("shimacat-b")\nsleep(2)\nswitch_costume("shimacat-a")\n',
+                },
+                { target: HINT_TARGETS.STAGE },
             ]),
             debug: debugTips('chat-l5-stamp', 2),
             // 押したスクリプトでスタンプのメッセージを送った ＋ 相手から届いたスタンプのメッセージを受け取ったスクリプトで、
