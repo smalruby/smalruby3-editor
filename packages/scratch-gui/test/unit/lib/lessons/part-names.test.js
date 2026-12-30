@@ -225,6 +225,51 @@ describe('computePartNameLayout', () => {
     });
 });
 
+// 課題バーの文とメニューバーには札をかけない（#5305）。1300×600 の「タブをめぐろう」のヒント 1 で測った場所
+describe('computePartNameLayout with rects to keep clear (#5305)', () => {
+    const TASK_TEXT = rect(63, 52, 858, 68);
+    const MENU_BAR = rect(0, 0, 1300, 40);
+    // タブのすぐ下に出るヒントの吹き出し。下にも横にも、重ならない置き場所が無い
+    const BALLOON = rect(4, 122, 500, 400);
+    const TABS = PARTS_1300.filter((p) => ['codeTab', 'costumesTab', 'soundsTab', 'rubyTab'].includes(p.label));
+    const args = { parts: PARTS_1300, sizes: SIZES, viewport: VIEWPORT };
+    const keepClear = [TASK_TEXT, MENU_BAR];
+    const hits = (labels, r) => labels.filter((l) => overlapsRect(l, r)).map((l) => l.label);
+
+    test('a label that can only sit on the challenge text or the menu bar is left out', () => {
+        const before = computePartNameLayout({ ...args, avoid: [BALLOON] });
+        expect(hits(before, TASK_TEXT).length).toBeGreaterThan(0);
+        const after = computePartNameLayout({ ...args, avoid: [BALLOON], keepClear });
+        expect(hits(after, TASK_TEXT)).toEqual([]);
+        expect(hits(after, MENU_BAR)).toEqual([]);
+        expect(after.length).toBeLessThan(before.length);
+        // 残った札は、吹き出しにもタブにもかからない所にある
+        after
+            .filter((l) => TABS.some((t) => t.label === l.label))
+            .forEach((l) => expect(overlapsRect(l, BALLOON)).toBe(false));
+    });
+
+    test('a label moves to a free place when there is one', () => {
+        // 旗の下は文でふさがり、左が空いている
+        const [placed] = computePartNameLayout({
+            parts: [{ label: 'greenFlag', rect: rect(600, 300, 632, 332), sides: ['below', 'left'], small: true }],
+            sizes: { greenFlag: { width: 60, height: 22 } },
+            viewport: VIEWPORT,
+            keepClear: [rect(0, 336, 1300, 380)],
+        });
+        expect(placed.left + placed.width).toBe(590);
+        expect(placed.arrow.side).toBe('right');
+    });
+
+    test('labels away from the text stay where they were, even one that overlaps something else', () => {
+        // 吹き出しがスプライトペインをふさぐ（ほかのチャレンジのヒント）。札は今までどおり重なりのいちばん小さい所に出す
+        const avoid = [rect(700, 480, 1300, 600)];
+        const before = computePartNameLayout({ ...args, avoid });
+        expect(hits(before, avoid[0])).toEqual(['spriteList', 'backdrop']);
+        expect(computePartNameLayout({ ...args, avoid, keepClear })).toEqual(before);
+    });
+});
+
 describe('computePartNameLayout on a phone (#4936)', () => {
     // 375×667 の縦向き。左の 56px はサイドレール（札より上の層）で、タブと旗はその中のボタン
     const RAIL = 56;
