@@ -327,7 +327,7 @@ export const ja = {
     'gui.lessons.challenge.blocks-l3-catch.step1':
         '右下のスプライトペインの「スプライトを選ぶ」を押して、「Mouse1」という名前のネズミをえらぼう。\nスプライトペインに、ネズミがふえたら OK。',
     'gui.lessons.challenge.blocks-l3-catch.step2':
-        'はじめに、ネズミのプログラムを作ろう。\n黄色い「イベント」の「旗が押されたとき」をスクリプトエリアへドラッグしよう。',
+        'はじめに、ネズミのプログラムを作ろう。スプライトペインで「Mouse1」がえらばれていれば OK。\n黄色い「イベント」の「旗が押されたとき」をスクリプトエリアへドラッグしよう。',
     'gui.lessons.challenge.blocks-l3-catch.step3': 'その下に、オレンジの「制御」の「ずっと」をくっつけよう。',
     'gui.lessons.challenge.blocks-l3-catch.step4':
         '「ずっと」の口の中に、青い「動き」の「（ ）へ行く」を入れよう。\n▼ で「マウスのポインター」をえらぼう。',
@@ -346,7 +346,7 @@ export const ja = {
     'gui.lessons.challenge.blocks-l3-catch.step12':
         '「もし」の口の中に、紫の「見た目」の「つかまえた！と言う」を入れよう。',
     'gui.lessons.challenge.blocks-l3-catch.step13':
-        '緑の旗を押して、ネズミをにがそう。ネコがつかまえて「つかまえた！」と言えば OK。\nできたら、ファイルメニューの「コンピューターに保存する」で、名前を付けて保存しよう。',
+        '緑の旗を押して、マウスでネズミをにがそう。ネコがつかまえて「つかまえた！」と言えば OK。\nできたら、ファイルメニューの「コンピューターに保存する」で、名前を付けて保存しよう。',
     'gui.lessons.challenge.blocks-l3-catch.debug1':
         'ネコがマウスのほうへ行くときは、「へ向ける」と「にふれた」の ▼ が「Mouse1」になっているか見よう。',
     'gui.lessons.challenge.blocks-l3-catch.debug2':
@@ -863,7 +863,7 @@ export const jaHira = {
     'gui.lessons.challenge.blocks-l3-catch.step1':
         'みぎしたのスプライトペインの「スプライトをえらぶ」をおして、「Mouse1」というなまえのネズミをえらぼう。\nスプライトペインに、ネズミがふえたら OK。',
     'gui.lessons.challenge.blocks-l3-catch.step2':
-        'はじめに、ネズミのプログラムをつくろう。\nきいろい「イベント」の「はたがおされたとき」をスクリプトエリアへドラッグしよう。',
+        'はじめに、ネズミのプログラムをつくろう。スプライトペインで「Mouse1」がえらばれていれば OK。\nきいろい「イベント」の「はたがおされたとき」をスクリプトエリアへドラッグしよう。',
     'gui.lessons.challenge.blocks-l3-catch.step3': 'そのしたに、オレンジの「せいぎょ」の「ずっと」をくっつけよう。',
     'gui.lessons.challenge.blocks-l3-catch.step4':
         '「ずっと」のくちのなかに、あおい「うごき」の「（ ）へいく」をいれよう。\n▼ で「マウスのポインター」をえらぼう。',
@@ -883,7 +883,7 @@ export const jaHira = {
     'gui.lessons.challenge.blocks-l3-catch.step12':
         '「もし」のくちのなかに、むらさきの「みため」の「つかまえた！という」をいれよう。',
     'gui.lessons.challenge.blocks-l3-catch.step13':
-        'みどりのはたをおして、ネズミをにがそう。ネコがつかまえて「つかまえた！」といえば OK。\nできたら、ファイルメニューの「コンピューターにほぞんする」で、なまえをつけてほぞんしよう。',
+        'みどりのはたをおして、マウスでネズミをにがそう。ネコがつかまえて「つかまえた！」といえば OK。\nできたら、ファイルメニューの「コンピューターにほぞんする」で、なまえをつけてほぞんしよう。',
     'gui.lessons.challenge.blocks-l3-catch.debug1':
         'ネコがマウスのほうへいくときは、「へむける」と「にふれた」の ▼ が「Mouse1」になっているかみよう。',
     'gui.lessons.challenge.blocks-l3-catch.debug2':
@@ -1388,7 +1388,7 @@ export const en = {
     'gui.lessons.challenge.blocks-l3-catch.step1':
         'Click "Choose a Sprite" in the Sprite Pane at the bottom right, and choose the mouse named "Mouse1".\nIf the mouse joins the Sprite Pane, it works.',
     'gui.lessons.challenge.blocks-l3-catch.step2':
-        'Make the mouse\'s program first.\nDrag "when green flag clicked" from the yellow "Events" to the Code Area.',
+        'Make the mouse\'s program first. If "Mouse1" is selected in the Sprite Pane, it works.\nDrag "when green flag clicked" from the yellow "Events" to the Code Area.',
     'gui.lessons.challenge.blocks-l3-catch.step3': 'Snap "forever" from the orange "Control" under it.',
     'gui.lessons.challenge.blocks-l3-catch.step4':
         'Put "go to ( )" from the blue "Motion" inside "forever".\nChoose "mouse-pointer" from its ▼.',
@@ -1406,7 +1406,7 @@ export const en = {
         'Put the hexagon "touching ( )?" from the light blue "Sensing" between "if" and "then".\nChoose "Mouse1" from its ▼.',
     'gui.lessons.challenge.blocks-l3-catch.step12': 'Put "say Caught you!" from the purple "Looks" inside "if".',
     'gui.lessons.challenge.blocks-l3-catch.step13':
-        'Click the green flag and let the mouse run. If the cat catches it and says "Caught you!", it works.\nThen save it with a name with "Save to your computer" in the File menu.',
+        'Click the green flag, and move the mouse pointer to let the mouse run. If the cat catches it and says "Caught you!", it works.\nThen save it with a name with "Save to your computer" in the File menu.',
     'gui.lessons.challenge.blocks-l3-catch.debug1':
         'If the cat goes to the mouse pointer, check that the ▼ of "point towards" and "touching?" is "Mouse1".',
     'gui.lessons.challenge.blocks-l3-catch.debug2':
