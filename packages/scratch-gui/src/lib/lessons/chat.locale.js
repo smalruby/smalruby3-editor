@@ -400,7 +400,7 @@ export const ja = {
     [`${C}chat-l4-send-repeat.step7`]:
         'オレンジの丸い「シマラビのメッセージ」を、いま置いたブロックの「メッセージを入力」の白いところに入れよう。',
     [`${C}chat-l4-send-repeat.step8`]:
-        '緑の旗を押して、メッセージを 2 回書こう。書くたびに ✓ を押すよ。\nひとり: パネルの「シマネコに届いた」が 2 回かわれば OK。\nペア: 相手の画面で、停止ボタンの右のメッシュのボタンを押そう。「履歴」に「受け取った」の行が 2 つふえれば OK。',
+        '緑の旗を押して、メッセージを 2 回書こう。書くたびに ✓ を押すよ。\nひとり: パネルの「シマネコに届いた」が 2 回かわれば OK。\nペア: 相手の画面で、停止ボタンの右のメッシュのボタンを押そう。「履歴」に「受け取った」の行が 2 つふえれば OK。\nペアで「受け取った」が 2 つ見えないときは、「もっと見る」を押そう。',
     [`${C}chat-l4-send-repeat.debug1`]:
         '1 回しか送れないときは、「〜にする」と「送る」が「ずっと」の中にあるか見よう。',
     [`${C}chat-l4-send-repeat.debug2`]:
@@ -1111,7 +1111,7 @@ export const jaHira = {
     [`${C}chat-l4-send-repeat.step7`]:
         'オレンジの まるい「シマラビのメッセージ」を、いま おいた ブロックの「メッセージを にゅうりょく」の しろいところに いれよう。',
     [`${C}chat-l4-send-repeat.step8`]:
-        'みどりのはたを おして、メッセージを 2 かい かこう。かく たびに ✓ を おすよ。\nひとり: パネルの「シマネコに とどいた」が 2 かい かわれば OK。\nペア: あいての がめんで、ていしボタンの みぎの メッシュの ボタンを おそう。「りれき」に「うけとった」の ぎょうが 2 つ ふえれば OK。',
+        'みどりのはたを おして、メッセージを 2 かい かこう。かく たびに ✓ を おすよ。\nひとり: パネルの「シマネコに とどいた」が 2 かい かわれば OK。\nペア: あいての がめんで、ていしボタンの みぎの メッシュの ボタンを おそう。「りれき」に「うけとった」の ぎょうが 2 つ ふえれば OK。\nペアで「うけとった」が 2 つ みえないときは、「もっとみる」を おそう。',
     [`${C}chat-l4-send-repeat.debug1`]:
         '1 かいしか おくれないときは、「〜にする」と「おくる」が「ずっと」の なかに あるか みよう。',
     [`${C}chat-l4-send-repeat.debug2`]:
@@ -1818,7 +1818,7 @@ export const en = {
     [`${C}chat-l4-send-repeat.step7`]:
         'Put the orange round "shimaraby_message" into the white part with "Enter a message" of the block you just put.',
     [`${C}chat-l4-send-repeat.step8`]:
-        'Click the Green Flag and type a message 2 times. Click ✓ each time.\nOn your own: if "Reached Shimacat" on the panel changes 2 times, it works.\nIn a pair: on your partner\'s screen, click the mesh button to the right of the Stop Button. If 2 "Received" lines are added to "History", it works.',
+        'Click the Green Flag and type a message 2 times. Click ✓ each time.\nOn your own: if "Reached Shimacat" on the panel changes 2 times, it works.\nIn a pair: on your partner\'s screen, click the mesh button to the right of the Stop Button. If 2 "Received" lines are added to "History", it works.\nIn a pair, if you cannot see 2 "Received" lines, click "Show more".',
     [`${C}chat-l4-send-repeat.debug1`]:
         'If it sends only once, check that "set" and "broadcast" are inside "forever".',
     [`${C}chat-l4-send-repeat.debug2`]:
