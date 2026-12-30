@@ -102,6 +102,25 @@ describe('standardLessonsText', () => {
     });
 });
 
+describe('the separator of the lesson numbers (#5194)', () => {
+    const chat = findCourse('chat-wo-tsukurou');
+    const lessons = [{ course: 'chat-wo-tsukurou', lessons: ['chat-l2', 'chat-l3'] }];
+    const numbers = ['chat-l2', 'chat-l3'].map((id) =>
+        lessonNumberOf(
+            chat,
+            chat.lessons.find((l) => l.id === id),
+        ),
+    );
+
+    test('en: a comma', () => {
+        expect(standardLessonsText(intlOf('en', en), lessons)).toMatch(new RegExp(`lesson ${numbers.join(', ')}$`));
+    });
+
+    test('ja: 「・」', () => {
+        expect(standardLessonsText(jaIntl, lessons)).toContain(numbers.join('・'));
+    });
+});
+
 describe('gui.classroom.board.standardCreated', () => {
     // 板はいつも skipped（作成済みで外した数）も渡す（#3432）。
     const created = (locale, messages, count, skipped = 0) =>
