@@ -79,14 +79,22 @@ for (const useWebSocket of [true, false]) {
             const off = world.join('off', 'off');
             makeReady(on);
             makeBusy(on);
+            makeReady(off);
+            makeBusy(off);
             await world.clock.advance(15000);
             t.equal(stateOf(on), 'boosting');
             t.equal(stateOf(off), 'idle');
             const from = world.clock.now();
             await world.clock.advance(10000);
             t.equal(world.count('poll', off, from), useWebSocket ? 0 : 5, 'reads every 2 seconds');
+            const messages = useWebSocket ? 'events' : 'record';
+            // 1 second from the answer (180 ms) for the variables, every second for the messages
+            t.ok(world.count('data', off, from) <= 9, `variables: ${world.count('data', off, from)}`);
+            t.ok(world.count(messages, off, from) <= 10, `messages: ${world.count(messages, off, from)}`);
+            t.ok(world.count('data', on, from) >= 40, 'the other one is about 5 times faster');
 
             on.script = null;
+            off.script = null;
             await world.clock.advance(3000);
             on.sendData([{ key: 'score', value: '1' }]);
             on.fireEvent('fromOn', 'v1');

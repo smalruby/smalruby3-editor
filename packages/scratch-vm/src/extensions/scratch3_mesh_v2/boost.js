@@ -92,8 +92,8 @@ const BoostMixin = {
 
     /** Forget what belongs to the group. */
     _forgetBoostGroup() {
-        // このグループで一度でもブーストがあったか（自分は切でも、合図を受けたら真）。あるまでは、追いこしへの備え（変数・WebSocket の
-        // メッセージ）を働かせない。
+        // このグループで一度でもブーストがあったか（自分は切でも、合図を受けたら真）。
+        // あるまでは、追いこしへの備え（変数・WebSocket のメッセージ）を働かせない。
         this._boostUsed = false;
         this._boostEndsAt = 0;
         this._boostSignal = null; // 自分が始めたブースト: { id, kind, nextAt, repeats }
