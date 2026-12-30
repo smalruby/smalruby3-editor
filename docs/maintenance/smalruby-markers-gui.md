@@ -361,6 +361,7 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/containers/blocks.jsx` | textbook layout | `selectHandyFeaturesShown`・`selectPaletteToggleShown` の import、`handyFeatures`・`paletteToggleShown` の分割代入・propType・`mapStateToProps`・`shouldComponentUpdate`（1 行のマーカー）・変わったら作業場を描きなおす `resize`。パレットをたたむ（`palette toggle`）は `paletteToggleShown`（PC は便利な機能のとき・スマホはいつも）、カメラ（`blocks screenshot`）は便利な機能のときだけ、それぞれのペアの中で出す |
 | `webpack.config.js` | class hours | ビルドの環境変数 `CLASS_HOURS`（授業の時間。`src/lib/class-hours.js`） |
 | `webpack.config.js` | Japanese tab lock | ビルドの環境変数 `JAPANESE_TAB_LOCK_MINUTES`（日本語のタブを押せなくする長さ。`src/lib/japanese-tab-lock.js`） |
+| `webpack.config.js` | mesh boost | ビルドの環境変数 `MESH_BOOST`（`off` でメッシュブーストモードを切る。scratch-vm の `src/extensions/scratch3_mesh_v2/boost.js`） |
 | `webpack.config.js` | next lesson days | ビルドの環境変数 `NEXT_LESSON_DAYS`（次の時間を提案するまでの日数。`src/lib/classroom-today-assignment.js`） |
 | `src/lib/alerts/index.jsx` | Google Drive alerts | Google ドライブの読み込み・保存・ログインの失敗の知らせ（`googleDrive*`・`googleAuth*`。注意・閉じるボタン・時間では消さない）。文と id は `src/lib/google-drive-alerts.js`・`src/lib/google-auth-error.js`（`docs/google-drive/README.md`） |
 | `src/lib/alerts/index.jsx` | mesh v1 migration alert | 読み込んだ作品のメッシュ v1 を v2 に置き換えたお知らせ `meshV1AutoMigrated`（青・閉じるボタン。`src/lib/project-loader-utils.js` の `meshV1MigrationAlert` が出す・次の作品の読み込みで閉じる） |

@@ -860,6 +860,7 @@ test/unit/components/*
 !test/unit/components/lesson-progress-confirm.test.jsx
 !test/unit/components/mesh-status-popup.test.jsx
 !test/unit/components/mesh-boost-indicator.test.jsx
+!test/unit/components/mesh-boost-setting.test.jsx
 !test/unit/components/mesh-status-button.test.jsx
 !test/unit/components/stage-header-mesh-boost.test.jsx
 !test/unit/components/smalruby-console.test.jsx

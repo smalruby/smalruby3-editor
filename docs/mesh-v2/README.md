@@ -301,6 +301,30 @@ WebSocket を使えない学校の通信では、2 秒に 1 回、前に読ん�
 
 end-to-end 動作確認: [`verify-mesh-v2-boost.mjs`](../../tools/playwright-verify/README.md)（サーバーを通した送りと合図）・[`verify-mesh-boost-screen.mjs`](../../tools/playwright-verify/README.md)（全画面のロケット。サーバーには送らない）・[`verify-mesh-boost-group.mjs`](../../tools/playwright-verify/README.md)（3 人のグループで、本物の画面と作品とサーバーを通す）。
 
+#### ブーストを切る
+
+費用が思ったより多いときなどに、プログラムを直さずに、GitHub の設定（Variables）の `MESH_BOOST` でブーストを切れる。
+
+| `MESH_BOOST` | ブースト |
+|---|---|
+| `off`（小文字） | 切 |
+| 設定なし・空・ほかの値 | 入 |
+
+**切ったとき**:
+
+- 自動でも、絵を押しても、ほかの人の合図でも、速くならない。ロケットは出ず、合図も送らない。通信の回数は、ブーストの無いときと同じ。
+- ほかの送りの間隔（`MESH_DATA_UPDATE_INTERVAL_MS` など）は変わらない。
+- 出し直す前に開いた画面は、読み直すまで入のまま。切の版と入の版が同じグループにいるときは、入の版の人だけが速くなる。切の版は合図を作品に流さず、「追いこしへの備え」のうち受け取る側（古い値・古いメッセージを捨てる）だけを働かせる。
+
+**本番に効くまでの手順**（ビルドのときに埋めこむ値なので、変えただけでは効かない）:
+
+1. GitHub の Settings → Secrets and variables → Actions → **Variables** で、`MESH_BOOST` を `off` にする（無ければ足す）。
+2. Actions の `CI/CD` を、`develop` で **Run workflow** から動かす。`preview_only` は外す。授業の時間（`CLASS_HOURS`）に出すときは `deploy_during_class_hours` も付ける。付けないと本番へは出ず、あとの定期実行でも出ない（定期実行は commit が変わったときだけ出すので、Variables だけの変更には気づかない）。
+3. 終わったら、新しく開いた画面（開いていた画面は読み直す）から効く。
+4. 元に戻すときは、`MESH_BOOST` を消して、同じように出し直す。
+
+プレビュー（`preview.smalruby.app`）で試すときは、Environment `stg` の Variables に入れて、そのブランチのビルドを流し直す。値を読むのは `boost.js` の 1 か所だけ。
+
 #### 3 人のグループで測った値（stg）
 
 3 人が同じ作品を動かし続けたとき、ブラウザが実際に出した通信の回数（1 人 1 秒あたり）。
@@ -459,6 +483,7 @@ Mesh 拡張機能のブロックは「メッセージ送信」「他ノードの
 - `MESH_GRAPHQL_ENDPOINT` — AppSync GraphQL エンドポイント
 - `MESH_API_KEY` — API キー
 - `MESH_AWS_REGION` — リージョン (`ap-northeast-1`)
+- `MESH_BOOST` — `off` でメッシュブーストモードを切る。設定なし・空・ほかの値は入（「[ブーストを切る](#ブーストを切る)」）
 
 ### localStorage
 

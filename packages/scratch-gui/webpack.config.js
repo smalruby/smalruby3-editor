@@ -160,6 +160,11 @@ const baseConfig = new ScratchWebpackConfigBuilder(
         // (src/lib/japanese-tab-lock.js). Empty uses the default, 35 minutes.
         'process.env.JAPANESE_TAB_LOCK_MINUTES': `"${process.env.JAPANESE_TAB_LOCK_MINUTES || ''}"`,
         // === Smalruby: End of Japanese tab lock ===
+        // === Smalruby: Start of mesh boost ===
+        // `off` turns the mesh boost mode off (scratch-vm/src/extensions/scratch3_mesh_v2/boost.js).
+        // Empty or any other value leaves it on.
+        'process.env.MESH_BOOST': `"${process.env.MESH_BOOST || ''}"`,
+        // === Smalruby: End of mesh boost ===
         // === Smalruby: Start of next lesson days ===
         // How many days after its lesson the next lesson is offered on the teacher's stream
         // (src/lib/classroom-today-assignment.js). Empty uses the default, 5 days.
