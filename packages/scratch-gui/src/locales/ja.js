@@ -962,6 +962,8 @@ export default {
     'gui.classroom.classList.archivedBadge': 'アーカイブ済み',
     'gui.classroom.classList.evaluate': '採点',
     'gui.classroom.classList.empty': 'まだクラスがありません。「クラスを作成」から始めましょう。',
+    'gui.classroom.classList.loadFailed': 'クラスを読み込めませんでした。',
+    'gui.classroom.classList.reload': 'もう一度読み込む',
     'gui.classroom.classList.back': '‹ クラス一覧',
     'gui.classroom.groups.title': 'クラスの設定',
     'gui.classroom.groups.hint':

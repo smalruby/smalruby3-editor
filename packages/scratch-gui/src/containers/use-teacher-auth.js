@@ -208,17 +208,22 @@ const useTeacherAuth = ({ mode, clearError, setPhase, showSessionExpiredError })
      * renew or end the login of the next one (EPIC #5413 S1).
      */
     const reauthInProgressRef = useRef(null);
+    // The silent re-auth that goes on now: `{login, answer}`, `answer` as attemptSilentReauth.
+    const renewalRef = useRef(null);
     const handleTeacher401 = useCallback(async () => {
         if (!isCurrentLogin(login) || reauthInProgressRef.current === login) return null;
         reauthInProgressRef.current = login;
+        const renewal = { login, answer: handleSilentReauth() };
+        renewalRef.current = renewal;
         try {
-            const newToken = await handleSilentReauth();
+            const newToken = await renewal.answer;
             if (!isCurrentLogin(login)) return null;
             if (newToken) {
                 setIdToken(newToken);
                 return newToken;
             }
         } finally {
+            if (renewalRef.current === renewal) renewalRef.current = null;
             setTimeout(() => {
                 if (reauthInProgressRef.current === login) reauthInProgressRef.current = null;
             }, 5000);
@@ -231,6 +236,16 @@ const useTeacherAuth = ({ mode, clearError, setPhase, showSessionExpiredError })
         showSessionExpiredError();
         return null;
     }, [authProvider, handleSilentReauth, isCurrentLogin, login, showSessionExpiredError]);
+
+    /**
+     * Wait for the renewal of this login that goes on now, whichever call got the 401 (#5483).
+     * @returns {Promise<?string>} the token it brought, or null (right away when no renewal goes on)
+     */
+    const waitForRenewal = useCallback(() => {
+        const renewal = renewalRef.current;
+        if (!renewal || renewal.login !== login) return Promise.resolve(null);
+        return renewal.answer.catch(() => null);
+    }, [login]);
 
     // Debug: expose forceTeacher401 for manual testing
     useEffect(() => {
@@ -260,6 +275,7 @@ const useTeacherAuth = ({ mode, clearError, setPhase, showSessionExpiredError })
         handleMicrosoftLogin,
         logoutAuth,
         handleTeacher401,
+        waitForRenewal,
     };
 };
 
