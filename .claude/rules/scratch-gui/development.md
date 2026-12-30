@@ -135,7 +135,7 @@ AI 機能はクラス管理で先生が有効にしたクラスの生徒だけ�
 - 現行パラメータ: `no_beforeunload` / `tab` / `ruby_version` / `rubyMode`（alias:
   DNCL=`dncl|dnclv2|ja|japanese`、furigana=`rubi|furigana`）/ `features` / `classcode`
   （`clearClasscode()` で一回消費）/ `devlogin` / `welcome` / `force_polling` / `class_hours`
-  （`lib/class-hours.js` が呼ぶたびに読む。その画面のあいだだけ）。
+  （`lib/class-hours.js` が呼ぶたびに読む。その画面のあいだだけ）/ `assignments_date`（標準課題の並べ方の日付）。
 
 ### コンポーネント規約
 

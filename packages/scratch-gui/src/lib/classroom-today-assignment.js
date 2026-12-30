@@ -156,17 +156,20 @@ const previousLessonDate = (today, now) =>
  * 続きの週に提案する次の時間（EPIC #5480 の A6）。今日の課題の授業日から `nextLessonDays()` 日たつまでは null。
  * 次の時間は、今日の課題と同じ単元（トピック）で、授業日が未定か、今日かこれからの、いちばん前の課題。
  * 授業日が過ぎた課題は飛ばす。単元に残っていなければトピックなしの課題（あとから足したもの）を選び、
- * ほかの単元へは進まない。今日の課題にトピックが無ければ、トピックなし → ほかの単元の順に選ぶ。
+ * ほかの単元へは進まない。今日の課題にトピックが無ければ、トピックなし → ほかの単元の順に選ぶ。ただし今日の課題が
+ * 標準課題なら、その前に同じ標準課題の単元の中（トピックなし → トピックあり）から選ぶ（時間を 1 つずつ選んで作った
+ * クラスに、同じ題材の別の年度版があっても混ざらないように・#5550）。
  * @param {?object} group - クラス（`topics`）
  * @param {Array<object>} classrooms - そのクラスの課題の一覧
  * @param {?{classroom: object, date: string}} today - 今日の課題（`streamTodayAssignment`）
  * @param {number} now - いまの時刻（ms epoch）
  * @param {object} [options] - options
  * @param {object} [options.numberOf] - classroomId → 標準課題の第何時（`standardTimeNumbers`）
+ * @param {object} [options.unitOf] - classroomId → 標準課題の単元の名前（`standardUnitNames`）
  * @returns {?{classroom: ?object, hasOthers: boolean}} 提案する課題。単元の最後なら `classroom` が null で、
  *   `hasOthers` は、ほかの単元にこれからの課題があるか。何も出さないときは null
  */
-const nextLessonFrom = (group, classrooms, today, now, { numberOf = {} } = {}) => {
+const nextLessonFrom = (group, classrooms, today, now, { numberOf = {}, unitOf = {} } = {}) => {
     if (!today || !today.date) return null;
     const todayKey = localDateKey(now);
     if (dayNumber(todayKey) - dayNumber(today.date) < nextLessonDays()) return null;
@@ -175,7 +178,10 @@ const nextLessonFrom = (group, classrooms, today, now, { numberOf = {} } = {}) =
         const date = lessonDateKey(c);
         return c.classroomId !== classroomId && (!date || date >= todayKey);
     });
-    const sameUnit = coming.find((c) => (c.topic || null) === (topic || null));
+    const unit = !topic && unitOf[classroomId];
+    const ofUnit = unit ? coming.filter((c) => unitOf[c.classroomId] === unit) : [];
+    const sameUnit =
+        ofUnit.find((c) => !c.topic) || ofUnit[0] || coming.find((c) => (c.topic || null) === (topic || null));
     const next = sameUnit || coming.find((c) => !topic || !c.topic) || null;
     if (!next && !topic) return null;
     return { classroom: next, hasOthers: !next && coming.length > 0 };

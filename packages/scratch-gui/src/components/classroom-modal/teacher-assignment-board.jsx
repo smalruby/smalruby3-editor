@@ -32,6 +32,7 @@ import {
     isStandardTopicSection,
     standardMarkNumbers,
     standardTimeNumbers,
+    standardUnitNames,
 } from '../../lib/classroom-standard-assignments.js';
 import { buildStreamEvents, retentionSummary } from '../../lib/classroom-stream.js';
 import {
@@ -2115,7 +2116,10 @@ const TeacherAssignmentBoard = ({
     // 続きの週（授業日から 5 日以上）: 次の時間へ 1 回で進める（EPIC #5480 の A6・A7）。
     const next =
         current && today.onMakeToday
-            ? nextLessonFrom(group, classrooms, current, Date.now(), { numberOf: timeNumbers })
+            ? nextLessonFrom(group, classrooms, current, Date.now(), {
+                  numberOf: timeNumbers,
+                  unitOf: standardUnitNames(classrooms, standardIndex),
+              })
             : null;
     const cardId = suggested ? suggested.classroomId : currentId;
     // Left open until another day (the PC sleeps until the next lesson): coming back to the page draws the board

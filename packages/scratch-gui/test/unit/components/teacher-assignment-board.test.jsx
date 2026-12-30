@@ -1940,6 +1940,36 @@ describe('TeacherAssignmentBoard — 標準課題 (#3036)', () => {
         expect(byTestId('classroom-standard-view')).not.toBeInTheDocument();
     });
 
+    test('the previous editions are open for the assignments in the class, not for the archived ones (#5550)', async () => {
+        const [CHAT] = INDEX.units;
+        const next = {
+            ...CHAT,
+            name: 'chat-2027',
+            times: [{ ...CHAT.times[0], id: 'chat-2027-intro' }],
+            replaces: { unit: 'chat', from: '2000-01-01' },
+        };
+        global.fetch = jest.fn((url) =>
+            Promise.resolve({
+                ok: true,
+                json: () =>
+                    Promise.resolve(url.endsWith('index.json') ? { units: [CHAT, next] } : ASSIGNMENT(CHAT.times[0])),
+            }),
+        );
+        const made = { standardSource: { id: 'chat-intro', version: '0.1.1' } };
+        const openStandard = async (props) => {
+            const { unmount } = renderBoard({ onCreateFromStandard: jest.fn(), ...props });
+            openCreateMenu();
+            fireEvent.click(byTestId('classroom-board-create-standard'));
+            await waitFor(() => expect(byTestId('classroom-standard-previous')).toBeInTheDocument());
+            const isOpen = byTestId('classroom-standard-previous').open;
+            unmount();
+            return isOpen;
+        };
+        const archived = classroom({ classroomId: 'c9', status: 'archived', ...made });
+        expect(await openStandard({ classrooms: [classroom()], archivedClassrooms: [archived] })).toBe(false);
+        expect(await openStandard({ classrooms: [classroom(made)] })).toBe(true);
+    });
+
     test('a created hour is marked and left out of the unit, and the alert says so (#3432)', async () => {
         const onCreateFromStandard = jest.fn(() => Promise.resolve({ made: 1, found: 0 }));
         renderBoard({
