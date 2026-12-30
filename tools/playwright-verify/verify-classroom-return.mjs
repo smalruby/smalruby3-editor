@@ -3,6 +3,7 @@
 //   - 出し直しと重なったら（409 submissionReplaced）「新しい提出があります」。書いたコメントは残り、「もう一度」は外れる。
 //   - 前のコメントが、メンバーの詳細と採点の画面に出る。知らせと両方出ても、どちらの 1 行目も隠れない（#5603）。
 //   - 採点のまとめて返却は、出し直した席を飛ばして残りに返し、その席を知らせる（#5535）。
+//   - 作品も提出したレッスンの課題で、作品の画像がチャレンジの一覧に重ならない（#5613）。
 //   - アーカイブの確認に「生徒の振り返りからも消えます」と出る。
 // classroom API は page.route で、出し直し・返却の状態を持つ小さなサーバーに差しかえる（dev server だけが前提）。
 //
@@ -71,6 +72,18 @@ const image = (color, label) =>
     )}`;
 const rows = new Map();
 const gone = new Set();
+// レッスンの課題にした（#5613）。チャレンジは 11 個で、一覧は枠の中だけスクロールする
+let lessonOn = false;
+const CHALLENGES = ['key-sound', 'arrow-move', 'click-say', 'repeat', 'if', 'ask-answer', 'quiz', 'count', 'broadcast', 'speak', 'message-list']
+    .map((name) => `blocks-l1-${name}`);
+const lesson = {
+    courseId: 'kyou-kara-programmer',
+    challengeIds: CHALLENGES,
+    requiredChallengeIds: ['blocks-l1-click-say', 'blocks-l1-ask-answer'],
+    completion: { type: 'count', count: 8 },
+    submitWork: true,
+    scoring: null,
+};
 const patches = [];
 let serial = 0;
 const submit = (seat, color, label) => {
@@ -104,8 +117,22 @@ await page.route(/\/\/[^/]*classroom\.api\.smalruby\.app\//, (r) => r.abort());
 await page.route('**/notifications', (r) => r.fulfill({ json: { notifications: [], unreadCount: 0 } }));
 await page.route('**/classroom-groups', (r) => r.fulfill({ json: { groups: [group] } }));
 await page.route('**/classroom-groups/migrate', (r) => r.fulfill({ json: { migrated: 0 } }));
-await page.route(/\/classrooms(\?.*)?$/, (r) => r.fulfill({ json: { classrooms: [classroom] } }));
-await page.route('**/classrooms/c1', (r) => r.fulfill({ json: classroom }));
+await page.route(/\/classrooms(\?.*)?$/, (r) => r.fulfill({ json: { classrooms: [{ ...classroom, hasLesson: lessonOn }] } }));
+await page.route('**/classrooms/c1', (r) => r.fulfill({ json: { ...classroom, hasLesson: lessonOn } }));
+await page.route('**/classrooms/c1/lesson-progress', (r) =>
+    r.fulfill({
+        json: {
+            lesson,
+            progress: [5, 7, 9].map((n) => ({
+                memberId: seatId(n),
+                seatNumber: n,
+                challenges: Object.fromEntries(CHALLENGES.slice(0, 3).map((id) => [id, { completedAt: new Date().toISOString(), before: false }])),
+                current: null,
+                updatedAt: new Date().toISOString(),
+            })),
+        },
+    }),
+);
 await page.route('**/classrooms/c1/members', (r) =>
     r.fulfill({
         json: {
@@ -121,7 +148,7 @@ await page.route('**/classrooms/c1/members', (r) =>
 );
 await page.route('**/classrooms/c1/kick-requests', (r) => r.fulfill({ json: { requests: [] } }));
 await page.route('**/classrooms/c1/assignment', (r) =>
-    r.fulfill({ json: { assignment: { pages: [{ text: '迷路を作ろう' }] }, pages: [], starterUrl: null } }),
+    r.fulfill({ json: { assignment: { pages: [{ text: '迷路を作ろう' }] }, pages: [], starterUrl: null, ...(lessonOn ? { lesson } : {}) } }),
 );
 await page.route('**/classrooms/c1/grading', (r) =>
     r.fulfill({
@@ -247,12 +274,15 @@ const openManagement = async () => {
     await page.click(tid('settings-menu'));
     await page.click(tid('settings-classroom-management'));
 };
-await openManagement();
-await page.click(tid('classroom-class-open-g1'));
-await page.click(tid('classroom-board-tab-classwork'));
-await page.click(tid('classroom-board-row-toggle-c1'));
-await page.click(tid('classroom-board-open-c1'));
-await page.click(tid('classroom-tab-members'));
+const openMembers = async () => {
+    await openManagement();
+    await page.click(tid('classroom-class-open-g1'));
+    await page.click(tid('classroom-board-tab-classwork'));
+    await page.click(tid('classroom-board-row-toggle-c1'));
+    await page.click(tid('classroom-board-open-c1'));
+    await page.click(tid('classroom-tab-members'));
+};
+await openMembers();
 
 // --- 選んで返す ---
 await openSeat(7);
@@ -396,6 +426,63 @@ check('アーカイブの確認に、振り返りからも消えると出る',
         LOCALE === 'en' ? "from the students' look-back" : '生徒の振り返りからも消えます',
     ));
 await page.click(tid('classroom-delete-cancel'));
+
+// --- 作品も提出したレッスンの課題（#5613） ---
+// チャレンジの一覧と、その下の作品（名前・「1 / 2」・画像）が重ならず、一覧の行が読めるか
+const readLesson = () =>
+    page.evaluate(() => {
+        const q = (id) => document.querySelector(`[data-testid="classroom-member-${id}"]`);
+        const list = q('lesson-detail-list');
+        const box = list.getBoundingClientRect();
+        const below = ['detail-project-name', 'detail-image-index', 'detail-thumbnail'].map((id) => q(id)?.getBoundingClientRect().top ?? Infinity);
+        const rows = [...list.children].filter((row) => {
+            const r = row.getBoundingClientRect();
+            if (r.top < box.top - 1 || r.bottom > box.bottom + 1) return false;
+            return [r.top + 2, r.bottom - 2].every((y) => row.contains(document.elementFromPoint(r.left + 12, y)));
+        });
+        const open = q('detail-open');
+        const hit = open.getBoundingClientRect();
+        // ［スモウルビーで開く］が、下に留めたコメントの欄に隠れていないか
+        const opens = open.contains(document.elementFromPoint(hit.left + 10, hit.bottom - 3));
+        return { opens, listBottom: Math.round(box.bottom), below: Math.round(Math.min(...below)), height: Math.round(box.height), rows: rows.length };
+    });
+const measureLesson = async (name) => {
+    const m = await readLesson();
+    check(`${SIZE}: レッスンの課題・${name}: 作品がチャレンジの一覧に重ならず、2 行以上読めて、作品も開ける`,
+        m.below >= m.listBottom && m.rows >= 2 && m.opens, JSON.stringify(m));
+    await measure(`レッスンの課題・${name}`);
+    // 窓を高くしても重ならない（高さで見た目を切りかえる境目の前後）
+    const heights = [];
+    for (const h of [600, 650, 700, 701, 730, 800, 950]) {
+        await page.setViewportSize({ width, height: h });
+        await page.waitForTimeout(300);
+        heights.push({ h, image: Math.round(await imageHeight()), ...(await readLesson()) });
+    }
+    await page.setViewportSize(VIEWPORT);
+    await page.waitForTimeout(300);
+    check(`幅 ${width}: レッスンの課題・${name}: 窓を高くしても重ならず、作品も開ける`,
+        heights.every((s) => s.below >= s.listBottom && s.rows >= 2 && s.opens),
+        heights.map((s) => `${s.h}px: 一覧 ${s.rows} 行・画像 ${s.image}${s.opens ? '' : '・開くが隠れる'}`).join(' / '));
+};
+lessonOn = true;
+rows.get(5).projectName = 'ねこ迷路ゲーム';
+rows.get(5).previousTeacherComment = 'ゴールの判定がとても上手です。次は音を鳴らしてみましょう。';
+await openMembers();
+await openSeat(9);
+await page.waitForSelector(tid('classroom-member-lesson-detail-list'));
+await measureLesson('知らせも前のコメントも無い席');
+await shoot('lesson', '0421-teacher-member-lesson-work.png');
+await openSeat(7);
+await measureLesson('前のコメントがある席');
+await shoot('lesson-previous');
+await openSeat(5);
+await comment.fill('音が鳴るようになりました。');
+submit(5, '#ff6680', 'めいろ 6');
+await page.click(tid('classroom-refresh'));
+await notice.waitFor();
+await measureLesson('前のコメントと知らせの両方がある席');
+await shoot('lesson-previous-and-new');
+lessonOn = false;
 
 // --- 採点のまとめて返却 ---
 await openManagement();

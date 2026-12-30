@@ -300,7 +300,7 @@ const useStudentAssignment = ({
             // submission of this seat in this assignment (submitted on another PC
             // or before re-joining) is already in the answer above, so the menu
             // bar shows 「提出済み ✓」 without another request (#1795). Whether it
-            // was returned is read by the next verify-session.
+            // was returned is read by verify-session right after this (refreshEnteredStatus).
             if (options && options.current) {
                 dispatch(setSubmissionStatus('submitted', options.current.submittedAt || null));
             }

@@ -62,6 +62,31 @@ describe('what the student can do at a round (EPIC #5514)', () => {
         expect(screen.getByTestId('reflection-submit')).toBeEnabled();
     });
 
+    // #5586: プログラムはあるのに、見るだけでは撮れなかった（選んでいるスプライトにブロックが無いなど）
+    const noProgram = { thumbnailUrl: 'now.png', screenshotUrls: [], screenshotLabels: [] };
+    test('a program that could not be captured is not called missing', () => {
+        setup('submit', {}, { openWorkImages: { ...noProgram, programMissed: true } });
+        expect(slideText()).toContain('提出すると、全部のスプライトのプログラムが見られます');
+        expect(slideText()).not.toContain('画像がありません');
+    });
+
+    test('a work without any program still says there is no image', () => {
+        setup('submit', {}, { openWorkImages: { ...noProgram, programMissed: false } });
+        expect(slideText()).toContain('画像がありません');
+        expect(slideText()).not.toContain('提出すると、全部の');
+    });
+
+    test('just submitted, until the images are read again: neither missing nor 「提出すると」', () => {
+        setup(null, { submission: { ...submission, ...noProgram, imagesAt: 0 } });
+        expect(slideText()).not.toContain('画像がありません');
+        expect(slideText()).not.toContain('提出すると、全部の');
+    });
+
+    test('once read again, a submission without a program says there is no image', () => {
+        setup(null, { submission: { ...submission, ...noProgram, imagesAt: 1 } });
+        expect(slideText()).toContain('画像がありません');
+    });
+
     test('O2a: nothing made yet', () => {
         setup('notMade');
         expect(screen.getByTestId('reflection-no-submission')).toHaveTextContent('まだ作っていません');

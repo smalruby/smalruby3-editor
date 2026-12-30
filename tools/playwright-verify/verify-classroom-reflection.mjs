@@ -1,7 +1,7 @@
 // 生徒の「ふりかえり」（EPIC #5514・#5555）を確かめる。
 //   - 課題の一覧の［▶ ふりかえり］→ 今日の回 → 順に送る → ［はじめから見る］。札・コメント・画像・「画像がありません」。
 //   - 回を移ると、先生がそのあいだに返した内容が読める。通信が切れたら知らせと［もう一度］。
-//   - 課題の一覧から返却済みの課題へ移ると、返却と先生のコメントが読める（#5302）。
+//   - 課題の一覧から返却済みの課題へ移ると、返却と先生のコメントが読める（#5302）。番号を選んで参加した直後も同じ（#5593）。
 //   - 片方のタブで「クラスから出る」と、もう片方のふりかえりも閉じ、作品は残る。
 //   - いまの作品を出す・出したあとに変えて出し直す・出していない回と「もう一度出そう」の回を取り戻して、その回へ戻る（#5556）。
 //     通信は「要求が届かない」「届いたのに返事が来ない」の両方で切る。
@@ -111,6 +111,13 @@ const makeServer = () => {
             const json = (body, status = 200) => route.fulfill({ json: body, status });
             const found = server.find(id);
             const head = { groupId: 'g1', className: '技術 2年1組', classYear: 2026, topics: UNIT, todayAssignmentId: 'b7', currentExpired: false };
+            if (/\/lookup$/.test(url)) return json({ groupId: 'g1', className: '技術 2年1組', assignmentName: server.find('b7').name, studentCount: 40, takenSeats: [], activeKickRequestIds: [] });
+            if (/\/join$/.test(url)) {
+                return json({
+                    classroomId: 'b7', className: '技術 2年1組', classYear: 2026, assignmentName: server.find('b7').name, seatNumber: 7, memberId: 'seat-07',
+                    sessionToken: 'tok-b7', hasAssignment: false, previousComment: { assignmentName: server.find('b2').name, teacherComment: LONG, submittedAt: null },
+                });
+            }
             if (/verify-session$/.test(url)) {
                 const s = found && found.submission;
                 return json({ valid: true, hasAssignment: false, joinCode: 'abc234', submission: s && { ...s, status: found.status } });
@@ -160,7 +167,7 @@ const openPage = async (ctx, locale = 'ja') => {
     await page.waitForFunction(() => window.smalruby && window.smalruby.vm, null, { timeout: 60000 });
     return page;
 };
-const newContext = async (viewport, server) => {
+const newContext = async (viewport, server, stored = session) => {
     const ctx = await browser.newContext({ viewport, hasTouch: true });
     await server.route(ctx);
     await ctx.addInitScript((s) => {
@@ -168,8 +175,8 @@ const newContext = async (viewport, server) => {
         window.localStorage.setItem('seeded', '1');
         window.localStorage.setItem('smalruby:classroomUsed', 'true');
         window.localStorage.setItem('smalruby:classHours', 'sun-sat 00:00-24:00');
-        window.localStorage.setItem('smalruby:classroom', JSON.stringify(s));
-    }, session);
+        if (s) window.localStorage.setItem('smalruby:classroom', JSON.stringify(s));
+    }, stored);
     return ctx;
 };
 const openList = async (page) => {
@@ -352,6 +359,22 @@ const catchup = async () => {
     check('いま作っている作品と［ここまでを提出する］が出る（R2）',
         (await actionKind(page)) === 'submit' && (await page.locator(tid('reflection-stage-image')).count()) === 1);
     await shot(page, 'submit', '0415-student-reflection-submit.png');
+    // ブロックの無いスプライト（ステージ）を選んでいると、見るだけでは撮れない（#5586）
+    await closeModal(page);
+    const edit = (pick) => page.evaluate((stage) => {
+        const { vm } = window.smalruby;
+        vm.setEditingTarget(vm.runtime.targets.find((t) => t.isStage === stage && t.isOriginal).id);
+    }, pick);
+    await edit(true);
+    await openReflection(page);
+    await page.getByText('提出すると、全部のスプライトのプログラムが見られます').waitFor();
+    check('撮れなかっただけなら「画像がありません」と言わない（#5586）', (await page.getByText('画像がありません').count()) === 0);
+    check('その文が出ても、本文がスクロールしない', (await measure(page)).scroll <= 0 && (await measure(page)).over <= 1);
+    await shot(page, 'program-missed', '0422-student-reflection-program-missed.png');
+    await closeModal(page);
+    await edit(false);
+    await openReflection(page);
+    await page.locator(tid('reflection-program-image')).waitFor();
 
     server.complete = 'unreached';
     await submitHere(page);
@@ -375,6 +398,8 @@ const catchup = async () => {
     await goTo(page, 'b3');
     await page.locator(tid('reflection-work')).tap();
     await page.locator(tid('class-assignment-switch-confirm')).waitFor();
+    check('移るだけで閉じるとは言わない（#5624）',
+        (await textOf(page, 'class-assignment-switch-confirm-body'))[0].endsWith('移った先で別の作品を開くと、いまの作品は閉じます。'));
     await page.locator(tid('class-assignment-switch-cancel')).tap();
     check('作りかけなら移る前に確かめ、やめると見ていた回のまま（R9）', (await name()).startsWith('分岐'));
     await goTo(page, 'b7');
@@ -511,8 +536,35 @@ const fits = async (width, height, locale) => {
     await ctx.close();
 };
 
+/** 番号を選んで参加した直後に、返却と先生のコメントが読める（#5593）。前回の課題のコメントもある、いちばん高い形で測る。 */
+const joinReturned = async () => {
+    for (const [width, height, locale] of [[1300, 600, 'ja'], [1300, 600, 'ja-Hira'], [844, 390, 'ja']]) {
+        const server = makeServer();
+        Object.assign(server.find('b7'), { status: 'returned', submission: submission('#cf63cf', 'ゲーム', { teacherComment: 'ゴールの音がとてもいいです。', previousTeacherComment: null }) });
+        server.sb3 = Buffer.from('x');
+        const ctx = await newContext({ width, height }, server, null);
+        const page = await ctx.newPage();
+        page.setDefaultTimeout(15000);
+        await page.goto(`${BASE}/?no_beforeunload=1&locale=${locale}&classcode=abc234`, { waitUntil: 'load', timeout: 60000 });
+        await page.locator(tid('classroom-seat-7')).tap();
+        await page.locator(tid('classroom-confirm-seat')).tap();
+        await page.locator(tid('classroom-returned-note')).waitFor();
+        const name = `${width}×${height} ${locale}`;
+        const text = (await textOf(page, 'classroom-returned-note'))[0];
+        check(`${name}: 参加した直後に、返却の札と先生のコメントが出る（#5593）`, text.includes('ゴールの音') && /返却|へんきゃく/.test(text), text);
+        const m = await page.evaluate(() => {
+            const body = document.querySelector('[data-testid="classroom-modal"]');
+            return { scroll: body.scrollHeight - body.clientHeight, main: Math.round(document.querySelector('[data-testid="classroom-start-main"]').getBoundingClientRect().bottom) };
+        });
+        check(`${name}: 始め方のボタンがスクロールせずに見える`, m.main <= height && (height < 400 || m.scroll <= 0), JSON.stringify(m));
+        await shot(page, `joined-returned-${width}-${locale}`, width === 1300 && locale === 'ja' ? '0423-student-joined-returned.png' : null);
+        await ctx.close();
+    }
+};
+
 const PARTS = {
     flow,
+    join: joinReturned,
     catchup,
     tabs: otherTab,
     fits: async () => {
@@ -521,7 +573,7 @@ const PARTS = {
     },
     phone: () => Promise.all([fits(844, 390, 'ja'), fits(667, 320, 'ja')]),
 };
-for (const part of (process.env.PART || 'flow,catchup,tabs,fits,phone').split(',')) await PARTS[part]();
+for (const part of (process.env.PART || 'flow,join,catchup,tabs,fits,phone').split(',')) await PARTS[part]();
 await browser.close();
 const failed = results.filter((ok) => !ok).length;
 console.log(`${results.length - failed}/${results.length} PASS`);

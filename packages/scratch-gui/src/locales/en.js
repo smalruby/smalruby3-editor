@@ -2965,13 +2965,13 @@ export default {
     'gui.classroom.classAssignments.noTopic': 'No topic',
     'gui.classroom.classAssignments.confirm.title': 'Move to “{name}”?',
     'gui.classroom.classAssignments.confirm.body':
-        'You have not submitted your work for “{name}”. If you move, your current work will be closed.',
+        'You have not submitted your work for “{name}”. Your current work will be closed if you open another one after you move.',
     'gui.classroom.classAssignments.confirm.bodySubmitted':
-        'The changes to your work for “{name}” since you submitted it are not submitted yet. If you move, your current work will be closed.',
+        'The changes to your work for “{name}” since you submitted it are not submitted yet. Your current work will be closed if you open another one after you move.',
     'gui.classroom.classAssignments.confirm.bodyExpired':
-        'The work for “{name}” cannot be submitted because its storage period has ended. To keep it, save it with [File] → [Save to your computer] before you move. If you move, your current work will be closed.',
+        'The work for “{name}” cannot be submitted because its storage period has ended. To keep it, save it with [File] → [Save to your computer] before you move. Your current work will be closed if you open another one after you move.',
     'gui.classroom.classAssignments.confirm.bodyExpiredMobile':
-        'The work for “{name}” cannot be submitted because its storage period has ended. To keep it, save it with [File] → [Save As...] before you move. If you move, your current work will be closed.',
+        'The work for “{name}” cannot be submitted because its storage period has ended. To keep it, save it with [File] → [Save As...] before you move. Your current work will be closed if you open another one after you move.',
     'gui.classroom.classAssignments.confirm.move': 'Move',
     'gui.classroom.classAssignments.currentExpired':
         'The storage period of your current assignment “{name}” has ended. Choose another assignment.',
@@ -3013,6 +3013,7 @@ export default {
     'gui.classroom.reflection.stageAlt': 'Stage of “{name}”',
     'gui.classroom.reflection.programAlt': 'Program of {sprite}',
     'gui.classroom.reflection.noImage': 'No image',
+    'gui.classroom.reflection.programMissed': 'Submit your project to see the programs of all the sprites',
     'gui.classroom.reflection.teacherComment': "Teacher's comment",
     'gui.classroom.reflection.previousComment': 'Previous comment (before you submitted again)',
     'gui.classroom.reflection.closed': 'This assignment cannot be submitted now.',
