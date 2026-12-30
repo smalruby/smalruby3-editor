@@ -1989,7 +1989,7 @@ describe('chat course: one thing to do on one hint page (#5661, #5662)', () => {
         ['chat-l4-send-once', 11],
         ['chat-l4-send-repeat', 8],
         ['chat-l4-both-ways', 9],
-        ['chat-l4-group', 13],
+        ['chat-l4-group', 14],
         ['chat-l4-dm', 15],
         ['chat-l5-read-receipt', 13],
         ['chat-l5-ng-word', 14],

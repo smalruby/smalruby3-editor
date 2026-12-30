@@ -3020,6 +3020,8 @@ const chatLesson4 = defineLesson({
                     target: HINT_TARGETS.CODE_AREA,
                     blocks: chatL4Code((w) => `${w.gv} = "#{${w.nv}}${w.colon}#{answer}"\n`),
                 },
+                // 「できた！」が出るとパネルが隠れるので、パネルで試すページを先にする
+                { target: HINT_TARGETS.PRACTICE_PARTNER },
                 { target: HINT_TARGETS.GREEN_FLAG },
             ]),
             debug: debugTips('chat-l4-group', 2),
