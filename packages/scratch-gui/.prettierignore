@@ -1037,6 +1037,7 @@ test/unit/containers/*
 !test/unit/containers/use-teacher-assignment-standard.test.js
 !test/unit/components/teacher-assignment-editor-standard.test.jsx
 !test/unit/components/teacher-standard-assignments.test.jsx
+!test/unit/components/teacher-legacy-import.test.jsx
 !test/unit/containers/use-teacher-notifications.test.js
 !test/unit/containers/use-teacher-classroom-notifications.test.js
 !test/unit/containers/use-teacher-classroom-notification-link.test.js

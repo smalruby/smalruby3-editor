@@ -215,6 +215,18 @@ describe('TeacherClassList', () => {
         expect(summary).not.toHaveTextContent('1 students');
     });
 
+    test.each([
+        ['en', {}, '2 assignments · 8 students'],
+        ['ja', jaMessages, '課題 2 件・生徒 8 人'],
+    ])('the separator of the summary is in the text, not in the CSS (%s, #5194)', (locale, messages, expected) => {
+        render(
+            <IntlProvider locale={locale} messages={messages}>
+                <TeacherClassList {...defaultProps()} groups={[group({ studentCount: 8 })]} />
+            </IntlProvider>,
+        );
+        expect(document.querySelector('[data-testid="classroom-class-summary-g1"]').textContent).toBe(expected);
+    });
+
     test('leaves the generative AI out of the summary when it is not used', () => {
         renderList({ groups: [group({ studentCount: 8, genai: { enabled: false } })] });
         const summary = document.querySelector('[data-testid="classroom-class-summary-g1"]');

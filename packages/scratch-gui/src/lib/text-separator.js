@@ -16,6 +16,11 @@ const separatorMessages = defineMessages({
         description: 'Between the facts on one line (class · seat number · assignment)',
         id: 'gui.textSeparator.meta',
     },
+    names: {
+        defaultMessage: '{left}, {right}',
+        description: 'Between names that a person typed (assignment names); in Japanese they may have 「・」 in them',
+        id: 'gui.textSeparator.names',
+    },
 });
 
 const NO_WORDS = { left: '', right: '' };
@@ -51,6 +56,15 @@ const joinList = (intl, items) => items.join(listSeparator(intl));
 const joinMeta = (intl, items) => items.join(metaSeparator(intl));
 
 /**
+ * Join names that a person typed: "Cat, Dog" / 「ねこ、いぬ」. In Japanese such a name may have
+ * 「・」 in it, so 「、」 keeps the names apart.
+ * @param {object} intl - react-intl object
+ * @param {Array<string>} names - the names
+ * @returns {string} the joined text
+ */
+const joinNames = (intl, names) => names.join(intl.formatMessage(separatorMessages.names, NO_WORDS));
+
+/**
  * Show a text that was already joined with 「・」 with the separator of the language. For the names
  * the grading saves and compares (the shape tags, the groups of works): the saved value stays as it
  * is, only the shown text changes. Text in 「」 comes from the work and is kept.
@@ -61,4 +75,4 @@ const joinMeta = (intl, items) => items.join(metaSeparator(intl));
 const localizeSeparators = (intl, text) =>
     String(text || '').replace(/「[^」]*」|・/g, (found) => (found === '・' ? listSeparator(intl) : found));
 
-export { joinList, joinMeta, localizeSeparators, metaSeparator };
+export { joinList, joinMeta, joinNames, localizeSeparators, metaSeparator };

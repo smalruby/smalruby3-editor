@@ -5,6 +5,7 @@ import { jaHira as lessonsMessages } from '../lib/lessons/lessons.locale.js';
 export default {
     'gui.textSeparator.list': '{left}・{right}',
     'gui.textSeparator.meta': '{left}・{right}',
+    'gui.textSeparator.names': '{left}、{right}',
     'gui.computerFile.writeBlocked':
         'このコンピューターでは、ファイルにちょくせつほぞんできないため、ダウンロードでほぞんします。このブラウザでは、これからも「コンピューターにほぞんする」でダウンロードします。',
     'gui.computerFile.saveFailed': 'ファイルにほぞんできませんでした。さくひんはまだほぞんされていません。',

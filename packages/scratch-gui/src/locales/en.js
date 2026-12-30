@@ -5,6 +5,7 @@ import { en as lessonsMessages } from '../lib/lessons/lessons.locale.js';
 export default {
     'gui.textSeparator.list': '{left}, {right}',
     'gui.textSeparator.meta': '{left} · {right}',
+    'gui.textSeparator.names': '{left}, {right}',
     'gui.computerFile.writeBlocked':
         'This computer does not allow saving directly to files, so the project will be downloaded instead. From now on, "Save to your computer" downloads the project in this browser.',
     'gui.computerFile.saveFailed': 'Could not save the project to the file. Your project has not been saved yet.',

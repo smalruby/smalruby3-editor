@@ -154,28 +154,29 @@ ArchiveClassDialog.propTypes = {
 const ClassCardSummary = ({ assignmentCount, id, intl, nextLessonLine = null, nextLine, studentCount }) => (
     <React.Fragment>
         <span className={styles.classCardMeta} data-testid={`classroom-class-summary-${id}`}>
-            <span>
-                {intl.formatMessage(
-                    {
-                        defaultMessage: '{count, plural, one {# assignment} other {# assignments}}',
-                        description: 'Assignment count on a class card',
-                        id: 'gui.classroom.classList.assignmentCount',
-                    },
-                    { count: assignmentCount },
-                )}
-            </span>
-            {typeof studentCount === 'number' ? (
-                <span>
-                    {intl.formatMessage(
+            {joinMeta(
+                intl,
+                [
+                    intl.formatMessage(
                         {
-                            defaultMessage: '{count, plural, one {# student} other {# students}}',
-                            description: 'Student count (seat numbers) on a class card',
-                            id: 'gui.classroom.classList.studentCount',
+                            defaultMessage: '{count, plural, one {# assignment} other {# assignments}}',
+                            description: 'Assignment count on a class card',
+                            id: 'gui.classroom.classList.assignmentCount',
                         },
-                        { count: studentCount },
-                    )}
-                </span>
-            ) : null}
+                        { count: assignmentCount },
+                    ),
+                    typeof studentCount === 'number'
+                        ? intl.formatMessage(
+                              {
+                                  defaultMessage: '{count, plural, one {# student} other {# students}}',
+                                  description: 'Student count (seat numbers) on a class card',
+                                  id: 'gui.classroom.classList.studentCount',
+                              },
+                              { count: studentCount },
+                          )
+                        : null,
+                ].filter(Boolean),
+            )}
         </span>
         <span
             className={styles.classCardNext}

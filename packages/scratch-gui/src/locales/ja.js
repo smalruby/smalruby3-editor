@@ -5,6 +5,7 @@ import { ja as lessonsMessages } from '../lib/lessons/lessons.locale.js';
 export default {
     'gui.textSeparator.list': '{left}・{right}',
     'gui.textSeparator.meta': '{left}・{right}',
+    'gui.textSeparator.names': '{left}、{right}',
     'gui.computerFile.writeBlocked':
         'このコンピューターでは、ファイルに直接保存できないため、ダウンロードで保存します。このブラウザでは、これからも「コンピューターに保存する」でダウンロードします。',
     'gui.computerFile.saveFailed': 'ファイルに保存できませんでした。作品はまだ保存されていません。',
