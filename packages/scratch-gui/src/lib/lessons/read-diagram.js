@@ -28,7 +28,7 @@ export const readDiagramMessages = Object.freeze({
     try: {
         id: `${P}try`,
         defaultMessage:
-            'When you have made it, run it and try it. Does it work like the diagram? If not, read the diagram again and fix it. You can see the answer on the next page.',
+            'When you have made it, run it and try it. If it runs like the diagram, it works.\nIf not, read the diagram again and fix it. You can see the answer on the next page.',
     },
     answerOf: {
         id: `${P}answerOf`,
@@ -36,7 +36,7 @@ export const readDiagramMessages = Object.freeze({
     },
     answer: {
         id: `${P}answer`,
-        defaultMessage: 'This is the answer. Compare it with your program. Your program stays as it is.',
+        defaultMessage: 'Look at the answer program and compare it with yours.\nYour program stays as it is.',
     },
 });
 

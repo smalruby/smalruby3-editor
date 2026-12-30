@@ -837,7 +837,7 @@ describe('LessonHint container', () => {
                 expect.anything(),
                 expect.objectContaining({ version: '2' }),
             );
-            expect(getByTestId('lesson-hint-title')).toHaveTextContent('This is the answer');
+            expect(getByTestId('lesson-hint-title')).toHaveTextContent('Look at the answer program');
             expect(queryByTestId('lesson-hint-activity-diagram')).toBeNull();
             expect(queryByTestId('lesson-hint-insert-code')).toBeNull();
             expect(queryByTestId('lesson-hint-debug')).toBeNull();

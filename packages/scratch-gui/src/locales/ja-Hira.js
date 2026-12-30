@@ -1659,10 +1659,10 @@ export default {
     'gui.lessonHint.readDiagram.answerAtEnd':
         'ずとせつめいをよんで、じぶんでプログラムをつくろう。こたえはヒントのさいごのページにあるよ。',
     'gui.lessonHint.readDiagram.try':
-        'できたら、うごかしてためそう。ずのとおりにうごくかな？ ちがったら、ずをもういちどよんでなおそう。こたえはつぎのページでみられるよ。',
+        'できたら、うごかしてためそう。ずのとおりにうごけば OK。\nちがったら、ずをもういちどよんでなおそう。こたえはつぎのページでみられるよ。',
     'gui.lessonHint.readDiagram.answerOf': '{name}のプログラム',
     'gui.lessonHint.readDiagram.answer':
-        'これがこたえのプログラムだよ。じぶんのプログラムとみくらべよう。あなたのプログラムはそのままだよ。',
+        'こたえのプログラムをみて、じぶんのプログラムとみくらべよう。\nあなたのプログラムは、そのままのこるよ。',
     'gui.menuBar.lessons': 'レッスン',
     'gui.lessonsLibrary.categoryNav': 'ジャンル',
     'gui.lessonsLibrary.title': 'レッスンをえらぶ',
