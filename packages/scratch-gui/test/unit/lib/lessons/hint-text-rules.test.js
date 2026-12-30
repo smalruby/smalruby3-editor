@@ -49,6 +49,9 @@ describe('the rules', () => {
         'これまでのレッスンで作ったよ。',
         'これからプログラムを作ろう。',
         'それでも動かないときは、答えを見よう。',
+        'それでは、旗を押そう。',
+        'それなら、答えを見よう。',
+        '右へ進むかな。それとも左かな。',
     ])('does not point with only これ / それ: %s', (text) => {
         expect(pointsVaguely(text)).toBe(false);
     });
@@ -117,7 +120,20 @@ describe('checkAgainstExceptions', () => {
     });
 
     test('a listed text that got worse fails', () => {
-        expect(check({ notRevised: { long: 70, grew: 80 } })).toEqual(['grew: 90 > 80 (listed)']);
+        expect(check({ notRevised: { long: 70, grew: 80 } })).toEqual(['grew: 90, but 80 is listed']);
+    });
+
+    test('a listed text that was revised but is still over the limit fails (it needs a reason in allowed)', () => {
+        expect(check({ notRevised: { long: 70, grew: 160 } })).toEqual(['grew: 90, but 160 is listed']);
+        expect(check({ notRevised: { long: 70 }, allowed: { grew: { value: 160, reason: '見本の文' } } })).toEqual([
+            'grew: 90, but 160 is listed',
+        ]);
+    });
+
+    test('an allowed text without its value fails', () => {
+        expect(check({ notRevised: { long: 70 }, allowed: { grew: { reason: '見本の文' } } })).toEqual([
+            'grew: 90, but undefined is listed',
+        ]);
     });
 
     test('a listed text that is fixed, or is gone, must leave the list', () => {
@@ -151,11 +167,8 @@ describe('the hints of all courses', () => {
 
     test('every course has hints to look at', () => {
         COURSES.forEach((course) => {
-            expect({ id: course.id, hints: hints.filter((h) => h.courses.includes(course.id)).length }).toEqual({
-                id: course.id,
-                hints: expect.any(Number),
-            });
-            expect(hints.some((h) => h.courses.includes(course.id))).toBe(true);
+            const hasHints = hints.some((h) => h.courses.includes(course.id));
+            expect({ id: course.id, hasHints }).toEqual({ id: course.id, hasHints: true });
         });
     });
 

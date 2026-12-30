@@ -6,7 +6,7 @@
 //
 //   {
 //     "notRevised": {                          まだ直していない文（いまの状態）。直したら、その行を消す
-//       "tooLong": { "<文言の id>": 85 },       85 = いまの、いちばん長い行の字数。これより長くすると落ちる
+//       "tooLong": { "<文言の id>": 85 },       85 = いまの、いちばん長い行の字数。変えると落ちる
 //       "pointsVaguely": { "<文言の id>": 2 }   2 = 「これ」「それ」だけで指している言語の数（ja と ja-Hira）
 //     },
 //     "allowed": {                             決まりに合わせて直したうえで、理由があって残す文
@@ -15,6 +15,7 @@
 //   }
 import fs from 'fs';
 import path from 'path';
+import { splitEmphasis } from '../../src/lib/lessons/hint-text';
 
 /** ヒントの 1 行（改行で分けた行ごと）の字数の上限。 */
 export const HINT_LINE_LIMIT = 60;
@@ -34,18 +35,20 @@ const STEP_ID = /^gui\.lessons\.challenge\..+\.step\d+(\.|$)/;
  */
 export const longestLineLength = (text) =>
     Math.max(
-        ...text
-            .replace(/\*\*([^*]+)\*\*/g, '$1')
+        ...splitEmphasis(text)
+            .map((part) => part.text)
+            .join('')
             .split('\n')
             .map((line) => [...line].length),
     );
 
 /**
- * 「これ」「それ」だけで物を指しているか。「それぞれ」「それから」「これまで」のような、物を指さない言葉は除く。
+ * 「これ」「それ」だけで物を指しているか。「それぞれ」「それから」「これまで」「それとも」のような、物を指さない言葉は除く。
  * @param {string} text - ヒントの文（ja / ja-Hira）。
  * @returns {boolean} 指していれば true。
  */
-export const pointsVaguely = (text) => /これ(?!から|まで)|それ(?!ぞれ|から|まで|以外|いがい|でも|で、)/.test(text);
+export const pointsVaguely = (text) =>
+    /これ(?!から|まで)|それ(?!ぞれ|から|まで|以外|いがい|でも|では|で、|とも|なら)/.test(text);
 
 /**
  * 漢字があるか。
@@ -124,7 +127,8 @@ export const readExceptionFiles = () =>
 
 /**
  * 1 つの決まりについて、文の値を上限と例外の一覧に照らす。一覧が古くならないように、直した文・無くなった文が
- * 一覧に残っているときも誤りにする。
+ * 一覧に残っているときも誤りにする。上限を超えたまま短くなったときも誤りにする（直した文が、理由を書かずに
+ * notRevised に残らないように）。
  * @param {object} args - 引数。
  * @param {object} args.values - 文言の id → 値（字数など。大きいほど悪い）。
  * @param {number} args.limit - 上限。
@@ -141,8 +145,7 @@ export const checkAgainstExceptions = ({ values, limit, notRevised = {}, allowed
     Object.entries(values).forEach(([id, value]) => {
         if (value <= limit) return;
         if (!(id in listed)) errors.push(`${id}: ${value} > ${limit}`);
-        // 値の書き忘れ（undefined）も落とす
-        else if (!(value <= listed[id])) errors.push(`${id}: ${value} > ${listed[id]} (listed)`);
+        else if (value !== listed[id]) errors.push(`${id}: ${value}, but ${listed[id]} is listed`);
     });
     Object.keys(listed).forEach((id) => {
         if (!(id in values)) errors.push(`${id}: no such hint, remove it from the list`);
