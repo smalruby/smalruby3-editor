@@ -4,7 +4,7 @@ worker が許可や確認の画面で止まり、AI が自動で答えないと�
 
 - **部品**: `src/blocked-panel.js`・`src/blocked-hub.js`（`tools/autopilot/`）
 - **見た目の決まり**: [`design-system.md`](../design-system.md)
-- **自動で答えるもの・人間を待つもの**: [`../README.md` の「blocked のとき」](../README.md#blocked-のとき止めずに続ける)
+- **自動で答えるもの・人間を待つもの**: [`../worker.md` の「blocked のとき」](../worker.md#blocked-のとき止めずに続ける)
 
 ## 出るもの
 

@@ -4,6 +4,7 @@
  */
 import { defineMessages } from 'react-intl';
 import { COURSES, courseLessons, lessonNumberOf } from './lessons/courses.js';
+import { joinList } from './text-separator.js';
 
 export const standardMessages = defineMessages({
     title: {
@@ -50,11 +51,6 @@ export const standardMessages = defineMessages({
         defaultMessage: 'version {version}',
         description: 'The version of a standard assignment series',
         id: 'gui.classroom.standard.seriesVersion',
-    },
-    metaSeparator: {
-        defaultMessage: ' · ',
-        description: 'Between the school type, the school year and the version of a standard assignment',
-        id: 'gui.classroom.standard.metaSeparator',
     },
     previousEditions: {
         defaultMessage: 'Previous editions',
@@ -196,14 +192,17 @@ const lessonEntryText = (intl, entry, courses) => {
         if (narrowed.length === 0 || narrowed.length === ids.length) {
             parts.push(number);
         } else {
-            const numbers = narrowed.map((id) => ids.indexOf(id) + 1).join('・');
+            const numbers = joinList(
+                intl,
+                narrowed.map((id) => ids.indexOf(id) + 1),
+            );
             parts.push(intl.formatMessage(standardMessages.lessonChallenges, { lesson: number, numbers }));
         }
     }
     const unknown = [...lessonIds, ...challengeIds].filter((id) => !known.has(id));
     return intl.formatMessage(standardMessages.lessonLine, {
         course: intl.formatMessage(course.name),
-        numbers: [...parts, ...unknown].join('・'),
+        numbers: joinList(intl, [...parts, ...unknown]),
     });
 };
 

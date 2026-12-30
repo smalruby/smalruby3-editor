@@ -11,14 +11,21 @@ export const PART_NAMES_DURATION_MS = 6000;
 // 押すと部分を押したことにする（札だけを見て押しても、何も起きないことが無いように）。広い部分は中の左上に置く。
 // label は locale の `gui.lessonPartNames.<label>`。名前は Scratch Wiki「Scratchユーザーインターフェース (3.0)」に
 // 合わせる（Wiki に無い課題バー・ヒント・ルビータブ・背景はスモウルビー独自。docs/lessons/design.md）。
-// inBar は課題バーの中のボタン（スマホではバーを横に動かすと、画面の外やサイドレールの下に出ることがある）
+// inBar は課題バーの中のボタン（スマホではバーを横に動かすと、画面の外やサイドレールの下に出ることがある）。
+// mustPoint は、しっぽが自分の部分を指せないなら札を出さない部分。タブはとなり合うので、ずれた札は、となりのタブの名前に見える（#5538）
 export const PART_NAMES = Object.freeze([
     { target: HINT_TARGETS.TASK_BAR, label: 'taskBar', sides: ['below-center'] },
     { target: HINT_TARGETS.HINT_BUTTON, label: 'hint', sides: ['below', 'left'], small: true, inBar: true },
-    { target: HINT_TARGETS.CODE_TAB, label: 'codeTab', sides: ['below', 'right'], small: true },
-    { target: HINT_TARGETS.COSTUMES_TAB, label: 'costumesTab', sides: ['below', 'right'], small: true },
-    { target: HINT_TARGETS.SOUNDS_TAB, label: 'soundsTab', sides: ['below', 'right'], small: true },
-    { target: HINT_TARGETS.RUBY_TAB, label: 'rubyTab', sides: ['below', 'right'], small: true },
+    { target: HINT_TARGETS.CODE_TAB, label: 'codeTab', sides: ['below', 'right'], small: true, mustPoint: true },
+    {
+        target: HINT_TARGETS.COSTUMES_TAB,
+        label: 'costumesTab',
+        sides: ['below', 'right'],
+        small: true,
+        mustPoint: true,
+    },
+    { target: HINT_TARGETS.SOUNDS_TAB, label: 'soundsTab', sides: ['below', 'right'], small: true, mustPoint: true },
+    { target: HINT_TARGETS.RUBY_TAB, label: 'rubyTab', sides: ['below', 'right'], small: true, mustPoint: true },
     { target: HINT_TARGETS.GREEN_FLAG, label: 'greenFlag', sides: ['below', 'left'], small: true },
     { target: HINT_TARGETS.STOP_BUTTON, label: 'stop', sides: ['below', 'right'], small: true },
     { target: HINT_TARGETS.PALETTE, label: 'palette', sides: ['inside'] },
@@ -112,6 +119,14 @@ const arrowFor = (box, rect, side, edge) => {
     return { side: arrowSide, offset };
 };
 
+// しっぽの先が、部分の幅（横の辺から出るときは高さ）の外にあるか
+const arrowMisses = (box, rect, arrow) => {
+    if (!arrow) return false;
+    const vertical = arrow.side === 'top' || arrow.side === 'bottom';
+    const tip = (vertical ? box.left : box.top) + arrow.offset;
+    return vertical ? tip < rect.left || tip > rect.right : tip < rect.top || tip > rect.bottom;
+};
+
 // 置く側ごとの、札の左上の候補（最初のものほど部分に近い）。札どうしが重なるときのために、
 // 部分の外に置くものは横に、中に置くものは下にずらした候補も作る
 const candidatesFor = (side, rect, size, gap) => {
@@ -152,8 +167,9 @@ const candidatesFor = (side, rect, size, gap) => {
  * 部分の札は先に、真横にだけ置いてしっぽで指す（縦にずらすと、しっぽが隣のボタンを指す）。せまくて重ならない置き場所が無い札は出さない（#4936）。
  * `keepClear`（課題バーの文・メニューバー）には、どの画面でも札をかけない。かかる札は、ほかの重ならない場所に置き、
  * 場所が無ければ出さない（課題の文が読めない・文を押すとタブが開くため・#5305）。かからない札の置き場所は変えない。
+ * `mustPoint` の部分（タブ）の札は、よけた先でしっぽが自分の部分を指せなければ出さない（#5538）。
  * @param {object} args - 引数。
- * @param {Array<{label: string, rect: object, sides: Array<string>, small: ?boolean}>} args.parts - 部分
+ * @param {Array<{label: string, rect: object, sides: Array<string>, small: ?boolean, mustPoint: ?boolean}>} args.parts - 部分
  *   （`findPartNameRects`）。先に書いたものから置く。
  * @param {{[label: string]: {width: number, height: number}}} args.sizes - 札の大きさ（label ごと。無い札は置かない）。
  * @param {{left: ?number, width: number, height: number}} args.viewport - 画面の大きさ（`left` はサイドレールの幅。
@@ -226,6 +242,7 @@ export const computePartNameLayout = ({
         if ((onPhone || covers) && best.score > 0) return;
         const small = Boolean(part.small);
         const arrow = small || onRail ? arrowFor(best.box, part.rect, best.side, arrowEdge) : null;
+        if (part.mustPoint && arrowMisses(best.box, part.rect, arrow)) return;
         placed.push({ ...best.box, label: part.label, small, arrow });
     });
     return placed.map((box) => ({

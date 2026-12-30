@@ -521,7 +521,7 @@ describe('SharedAssignmentCatalog (issue #1070)', () => {
     test('the attributes are one quiet line and tags read "#tag" (#2789 A10/A11)', () => {
         renderCatalog(sharedState());
         const card = byTestId('shared-catalog-item-s1');
-        expect(card.textContent).toContain('Junior high school・技術・家庭（技術分野）・Grade 1・2');
+        expect(card.textContent).toContain('Junior high school · 技術・家庭（技術分野） · Grade 1, 2');
         expect(card.textContent).toContain('#甲子園');
     });
 

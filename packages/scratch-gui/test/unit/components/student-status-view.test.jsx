@@ -11,6 +11,8 @@ import { Provider } from 'react-redux';
 import { combineReducers, createStore } from 'redux';
 import StudentStatusView from '../../../src/components/classroom-modal/student-status-view.jsx';
 import { resetClassroomStudentViews } from '../../../src/lib/classroom-student-analytics.js';
+import jaHira from '../../../src/locales/ja-Hira.js';
+import ja from '../../../src/locales/ja.js';
 import classroomReducer, { openClassroomModal, setStudentPeerView } from '../../../src/reducers/classroom.js';
 
 const baseState = (extra = {}) => ({
@@ -23,7 +25,7 @@ const baseState = (extra = {}) => ({
     ...extra,
 });
 
-const renderView = (props = {}, { peerView = 'always' } = {}) => {
+const renderView = (props = {}, { peerView = 'always', locale = 'en', messages = {} } = {}) => {
     const store = createStore(combineReducers({ scratchGui: combineReducers({ classroom: classroomReducer }) }));
     store.dispatch(openClassroomModal());
     if (peerView) store.dispatch(setStudentPeerView(peerView));
@@ -39,7 +41,7 @@ const renderView = (props = {}, { peerView = 'always' } = {}) => {
     };
     render(
         <Provider store={store}>
-            <IntlProvider locale="en">
+            <IntlProvider locale={locale} messages={messages}>
                 <StudentStatusView classroomState={baseState()} hasAssignment {...handlers} {...props} />
             </IntlProvider>
         </Provider>,
@@ -62,6 +64,23 @@ const LESSON_STATUS = {
     cleared: false,
     unknownCount: 0,
 };
+
+describe('StudentStatusView: the separators of the line of information (#5194)', () => {
+    test('English has no full-width separator', () => {
+        renderView();
+        const line = screen.getByTestId('classroom-status-info');
+        expect(line).not.toHaveTextContent('・');
+        expect(line.textContent).toContain('1年1組 · ');
+    });
+
+    test.each([
+        ['ja', ja],
+        ['ja-Hira', jaHira],
+    ])('%s keeps 「・」', (locale, messages) => {
+        renderView({}, { locale: 'ja', messages });
+        expect(screen.getByTestId('classroom-status-info').textContent).toContain('1年1組・');
+    });
+});
 
 describe('StudentStatusView: the class stream’s places (#3864)', () => {
     test('the badge in the heading, the previous line above the link row, 「課題の一覧」 first, 「クラスから出る」 last', () => {

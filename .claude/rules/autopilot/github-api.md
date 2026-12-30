@@ -134,4 +134,4 @@ daemon は常駐で GitHub をポーリングするため、**API レート予�
 - daemon は interval ごとに認証ヘルスチェックし、bot トークン取得不能で
   **auto-pause**（`pausedBy: "auth"`）、回復で auto-resume。**人間が押した pause を
   auth 系の自動 resume で上書きしない**こと（`pausedBy` の区別を保つ）。
-- 運用手順（Bot のトークンが取れないとき・auto-pause と回復）は `docs/autopilot/README.md` の「認証の無人運用」。
+- 運用手順（Bot のトークンが取れないとき・auto-pause と回復）は `docs/autopilot/daemon.md` の「認証の無人運用」。

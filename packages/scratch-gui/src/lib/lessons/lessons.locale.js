@@ -23,6 +23,8 @@ export const ja = {
     'gui.lessons.materials.prev': '前の教材',
     'gui.lessons.materials.next': '次の教材',
     'gui.lessons.materials.count': '{index} / {total}',
+    'gui.lessons.materials.note': '・ {note}',
+    'gui.lessons.materials.titleAndNote': '{title} ・ {note}',
     'gui.lessons.materials.openLink': '新しいタブで開く',
     // レッスン表のいちばん下の「お知らせ」のカード（lib/lessons/announcements.js）。#3386
     'gui.lessons.announcement.kirakira-ruby.title': '『小学生から楽しむ きらきら Ruby プログラミング』',
@@ -484,6 +486,8 @@ export const jaHira = {
     'gui.lessons.materials.prev': 'まえの きょうざい',
     'gui.lessons.materials.next': 'つぎの きょうざい',
     'gui.lessons.materials.count': '{index} / {total}',
+    'gui.lessons.materials.note': '・ {note}',
+    'gui.lessons.materials.titleAndNote': '{title} ・ {note}',
     'gui.lessons.materials.openLink': 'あたらしい タブで ひらく',
     // レッスン表のいちばん下の「お知らせ」のカード（lib/lessons/announcements.js）。#3386
     'gui.lessons.announcement.kirakira-ruby.title': '『しょうがくせいから たのしむ きらきら Ruby プログラミング』',
@@ -967,6 +971,8 @@ export const en = {
     'gui.lessons.materials.prev': 'Previous material',
     'gui.lessons.materials.next': 'Next material',
     'gui.lessons.materials.count': '{index} / {total}',
+    'gui.lessons.materials.note': '· {note}',
+    'gui.lessons.materials.titleAndNote': '{title} · {note}',
     'gui.lessons.materials.openLink': 'Open in a new tab',
     // レッスン表のいちばん下の「お知らせ」のカード（lib/lessons/announcements.js）。#3386
     'gui.lessons.announcement.kirakira-ruby.title': 'The book "Kirakira Ruby Programming"',

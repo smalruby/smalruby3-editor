@@ -143,7 +143,7 @@ Issue 本文のディレクティブは **行頭のみ**で発火する（`phase
   （箇条書き `- \`autopilot-after: ...\`` やインラインコードにする）。行頭に生で書くと
   実際に発火する。
 - 新ディレクティブを追加するときも「行頭のみ・HTML コメント許容・純粋関数 + テスト」の
-  同じ形式に従い、`docs/autopilot/README.md` の表へ追記する。
+  同じ形式に従い、`docs/autopilot/scheduling.md` の「本文ディレクティブ」の表へ追記する。
 
 ## worktree・ブランチ規約
 
@@ -246,4 +246,4 @@ daemon 側: 🧱 infra の Issue は、PR の merge で Project は Close に進
 - scratch-gui の画面は **CI のプレビュー**で確かめる（`preview-status --pr <PR> --wait 9`）。プロンプトに `npm start` を書かない。
   手元の dev server は例外で、`bin/dev-server start` / `stop` だけで動かす（コンテナで 1 つ・最長 15 分・#5567）。
 - 音 / autoplay 依存の確認は headless では信用できない → daemon の DoD headful 引き継ぎ
-  （`applyDodHandoffs`）で人間/ホスト Claude に渡す（`docs/autopilot/README.md`）。
+  （`applyDodHandoffs`）で人間/ホスト Claude に渡す（`docs/autopilot/review.md`）。

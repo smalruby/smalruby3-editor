@@ -8,7 +8,8 @@ import styles from './lesson-hint.css';
 
 // エディタ（BLOCKS_DEFAULT_SCALE = 0.675）より大きく描く
 const HINT_BLOCKS_SCALE = 0.8;
-// 字が読める大きさの下限（エディタの 0.675 倍より少し小さい）。ヒントでは、入らなくてもこれより小さくしない（#5304）
+// 字が読める大きさの下限（エディタの 0.675 倍より少し小さい）。ヒントとじゅんびチェックの問いでは、入らなくても
+// これより小さくしない（#5304・#5542）
 const HINT_BLOCKS_READABLE_SCALE = 0.55;
 // Blockly の縮小の下限（既定は 0.3）。keepReadable でないとき、幅の広いかたまりがここで止まって右が切れないように
 // 下げておく
