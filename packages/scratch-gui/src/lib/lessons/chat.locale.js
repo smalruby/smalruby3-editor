@@ -244,7 +244,7 @@ export const ja = {
     [`${C}chat-l3-mesh-signal.step1`]:
         '図を見よう。とがった図形は「送る」、くぼんだ図形は「受け取ったとき」。矢印は、メッセージが届く先だよ。',
     [`${C}chat-l3-mesh-signal.step2`]:
-        '左下の拡張機能のボタンから「メッシュ」をえらぼう。ブロックパレットに「メッシュ」がふえたら OK。',
+        '左下の拡張機能のボタンから「メッシュ」をえらぼう。ブロックパレットに「メッシュ」がふえたら OK。\n「メッシュ」の窓が開いたら、右上の × で閉じよう。つなぐのは、つぎのヒントだよ。',
     [`${C}chat-l3-mesh-signal.step4`]: '右下で**シマラビをえらぼう**。黄色い「スペースキーが押されたとき」を置こう。',
     [`${C}chat-l3-mesh-signal.step5`]: 'その下に、黄色い「（ ）を送る」をくっつけよう。',
     [`${C}chat-l3-mesh-signal.step6`]: '「送る」の**▼ の「新しいメッセージ」**を押して、「てをふる」を作ろう。',
@@ -278,7 +278,7 @@ export const ja = {
     [`${C}chat-l3-mesh-variable.step8`]:
         'その下に、「シマラビのきぶんを うれしい にする」をくっつけよう。「うれしい」を「ねむい」に書きかえよう。',
     [`${C}chat-l3-mesh-variable.step9`]:
-        '相手の気分を 1 回もらおう。\nひとり: 練習相手のパネルの「うれしい」を押す。\nペア: 2 人とも 1 のキーを押す。\nもらうと、つぎのブロックの ▼ に「シマネコのきぶん」が出るよ。',
+        '相手の気分を 1 回もらおう。\nひとり: 練習相手のパネルの「うれしい」を押す。\nペア: 2 人とも、ステージを 1 回押してから 1 のキーを押す。\nもらうと、つぎのブロックの ▼ に「シマネコのきぶん」が出るよ。',
     [`${C}chat-l3-mesh-variable.step10`]:
         '右下で**シマネコをえらぼう**。黄色い「このスプライトが押されたとき」を置こう。',
     [`${C}chat-l3-mesh-variable.step11`]: 'その下に、紫の「（ ）と 2 秒言う」をくっつけよう。',
@@ -478,7 +478,7 @@ export const ja = {
     [`${C}chat-l5-ng-word.step7`]:
         '「シマラビのメッセージを (答え) にする」を、「でなければ」の下の口の中へ動かそう。\n下の 2 つのブロックも、いっしょに動くよ。',
     [`${C}chat-l5-ng-word.step8`]:
-        '「(シマラビのメッセージ) と聞いて待つ」だけを、「もし〜なら でなければ」のすぐ下へ動かそう。\n「ずっと」の口の中に残っていれば OK。',
+        '「(シマラビのメッセージ) と聞いて待つ」だけを、「もし〜なら でなければ」の 2 つの口の外、すぐ下へ動かそう。\n絵と同じ並びになれば OK。',
     [`${C}chat-l5-ng-word.step9`]:
         '「もし」と「なら」のあいだに、オレンジの「変数」の「NGワードに（ ）が含まれる」を入れよう。',
     [`${C}chat-l5-ng-word.step10`]: '水色の丸い「答え」を、「含まれる」の白いところに入れよう。',
@@ -847,7 +847,7 @@ export const jaHira = {
     [`${C}chat-l3-mesh-signal.step1`]:
         'ずを みよう。とがった ずけいは「おくる」、くぼんだ ずけいは「うけとったとき」。やじるしは、メッセージが とどく さきだよ。',
     [`${C}chat-l3-mesh-signal.step2`]:
-        'ひだりしたの かくちょうきのうの ボタンから「メッシュ」を えらぼう。ブロックパレットに「メッシュ」が ふえたら OK。',
+        'ひだりしたの かくちょうきのうの ボタンから「メッシュ」を えらぼう。ブロックパレットに「メッシュ」が ふえたら OK。\n「メッシュ」の まどが ひらいたら、みぎうえの × で とじよう。つなぐのは、つぎの ヒントだよ。',
     [`${C}chat-l3-mesh-signal.step4`]:
         'みぎしたで **シマラビを えらぼう**。きいろい「スペースキーがおされたとき」を おこう。',
     [`${C}chat-l3-mesh-signal.step5`]: 'その したに、きいろい「（ ）をおくる」を くっつけよう。',
@@ -885,7 +885,7 @@ export const jaHira = {
     [`${C}chat-l3-mesh-variable.step8`]:
         'その したに、「シマラビのきぶんを うれしい にする」を くっつけよう。「うれしい」を「ねむい」に かきかえよう。',
     [`${C}chat-l3-mesh-variable.step9`]:
-        'あいての きぶんを 1 かい もらおう。\nひとり: れんしゅうあいての パネルの「うれしい」を おす。\nペア: 2 にんとも 1 の キーを おす。\nもらうと、つぎの ブロックの ▼ に「シマネコのきぶん」が でるよ。',
+        'あいての きぶんを 1 かい もらおう。\nひとり: れんしゅうあいての パネルの「うれしい」を おす。\nペア: 2 にんとも、ステージを 1 かい おしてから 1 の キーを おす。\nもらうと、つぎの ブロックの ▼ に「シマネコのきぶん」が でるよ。',
     [`${C}chat-l3-mesh-variable.step10`]:
         'みぎしたで **シマネコを えらぼう**。きいろい「このスプライトがおされたとき」を おこう。',
     [`${C}chat-l3-mesh-variable.step11`]: 'その したに、むらさきの「（ ）と 2 びょういう」を くっつけよう。',
@@ -1086,7 +1086,7 @@ export const jaHira = {
     [`${C}chat-l5-ng-word.step7`]:
         '「シマラビのメッセージを (こたえ) にする」を、「でなければ」の したの くちの なかへ うごかそう。\nしたの 2 つの ブロックも、いっしょに うごくよ。',
     [`${C}chat-l5-ng-word.step8`]:
-        '「(シマラビのメッセージ) ときいてまつ」だけを、「もし〜なら でなければ」の すぐ したへ うごかそう。\n「ずっと」の くちの なかに のこっていれば OK。',
+        '「(シマラビのメッセージ) ときいてまつ」だけを、「もし〜なら でなければ」の 2 つの くちの そと、すぐ したへ うごかそう。\nえと おなじ ならびに なれば OK。',
     [`${C}chat-l5-ng-word.step9`]:
         '「もし」と「なら」の あいだに、オレンジの「へんすう」の「NGワードに（ ）がふくまれる」を いれよう。',
     [`${C}chat-l5-ng-word.step10`]: 'みずいろの まるい「こたえ」を、「ふくまれる」の しろいところに いれよう。',
@@ -1452,7 +1452,7 @@ export const en = {
     [`${C}chat-l3-mesh-signal.step1`]:
         'Look at the diagram. A pointed shape is "broadcast", and a notched shape is "when I receive". The arrow shows where the message goes.',
     [`${C}chat-l3-mesh-signal.step2`]:
-        'Choose "Mesh" with the extension button at the bottom left. If "Mesh" joins the Block Palette, it works.',
+        'Choose "Mesh" with the extension button at the bottom left. If "Mesh" joins the Block Palette, it works.\nWhen the "Mesh" window opens, close it with × at its top right. You connect on the next hint.',
     [`${C}chat-l3-mesh-signal.step4`]:
         '**Select Shimaraby** at the bottom right. Place the yellow "when space key pressed".',
     [`${C}chat-l3-mesh-signal.step5`]: 'Snap the yellow "broadcast ( )" under it.',
@@ -1487,7 +1487,7 @@ export const en = {
         'Place another "when 1 key pressed" in a separate place. Choose "2" from its ▼.',
     [`${C}chat-l3-mesh-variable.step8`]: 'Snap "set shimaraby_mood to happy" under it. Change "happy" to "sleepy".',
     [`${C}chat-l3-mesh-variable.step9`]:
-        'Get the mood of the other side once.\nOn your own: click "happy" on the practice partner panel.\nIn a pair: both press the 1 key.\nThen "shimacat_mood" appears in the ▼ of the next block.',
+        'Get the mood of the other side once.\nOn your own: click "happy" on the practice partner panel.\nIn a pair: both click the stage once, then press the 1 key.\nThen "shimacat_mood" appears in the ▼ of the next block.',
     [`${C}chat-l3-mesh-variable.step10`]:
         '**Select Shimacat** at the bottom right. Place the yellow "when this sprite clicked".',
     [`${C}chat-l3-mesh-variable.step11`]: 'Snap the purple "say ( ) for 2 seconds" under it.',
@@ -1689,7 +1689,7 @@ export const en = {
     [`${C}chat-l5-ng-word.step7`]:
         'Move "set shimaraby_message to (answer)" into the mouth under "else".\nThe 2 blocks below move with it.',
     [`${C}chat-l5-ng-word.step8`]:
-        'Move only "ask (shimaraby_message) and wait" right under "if ... then ... else".\nIf it is still inside "forever", it works.',
+        'Move only "ask (shimaraby_message) and wait" out of the 2 mouths, right under "if ... then ... else".\nIf it looks like the picture, it works.',
     [`${C}chat-l5-ng-word.step9`]:
         'Put "ng_words contains ( )?" from the orange "Variables" between "if" and "then".',
     [`${C}chat-l5-ng-word.step10`]: 'Put the light blue round "answer" into the white part of "contains".',
