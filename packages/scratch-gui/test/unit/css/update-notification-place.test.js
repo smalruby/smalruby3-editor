@@ -61,4 +61,15 @@ describe('the place of the notice of a new version', () => {
             });
         expect(margins).toEqual(['calc(-1.125rem - var(--lesson-task-bar-height, 0rem))']);
     });
+
+    // iPad portrait: the notice is over the menu bar, so it covered the first item of an opened menu (#5521)
+    test('the notice is hidden while a menu is open only where it is above the tabs', () => {
+        const found = [];
+        postcss
+            .parse(read('components/update-notification/update-notification.css'))
+            .walkRules('.label.menu-open', (rule) => {
+                rule.walkDecls((decl) => found.push([rule.parent.params, decl.prop, decl.value]));
+            });
+        expect(found).toEqual([['(max-width: 1023px)', 'visibility', 'hidden']]);
+    });
 });

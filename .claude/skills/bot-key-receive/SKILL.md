@@ -168,6 +168,6 @@ rm -f ~/.cache/smalruby-bot/token.json && bin/bot-token --whoami
 
 - 管理者に「受け取って、`bin/bot-token --whoami` が通った」と伝える（替えるときは、管理者がここで古い鍵を消す）。
 - autopilot は、自分の login を担当にして始める（コンテナで `/autopilot`。担当を聞かれたら自分の login）。
-  autopilot に任せる Issue は、自分を担当にする（`docs/autopilot/README.md` の「enroll モデル」）。
+  autopilot に任せる Issue は、自分を担当にする（`docs/autopilot/scheduling.md` の「enroll モデル」）。
 
 AI は最後に、済んだことと、残っている【人間】の手順を短くまとめる。

@@ -215,6 +215,18 @@ describe('TeacherClassList', () => {
         expect(summary).not.toHaveTextContent('1 students');
     });
 
+    test.each([
+        ['en', {}, '2 assignments · 8 students'],
+        ['ja', jaMessages, '課題 2 件・生徒 8 人'],
+    ])('the separator of the summary is in the text, not in the CSS (%s, #5194)', (locale, messages, expected) => {
+        render(
+            <IntlProvider locale={locale} messages={messages}>
+                <TeacherClassList {...defaultProps()} groups={[group({ studentCount: 8 })]} />
+            </IntlProvider>,
+        );
+        expect(document.querySelector('[data-testid="classroom-class-summary-g1"]').textContent).toBe(expected);
+    });
+
     test('leaves the generative AI out of the summary when it is not used', () => {
         renderList({ groups: [group({ studentCount: 8, genai: { enabled: false } })] });
         const summary = document.querySelector('[data-testid="classroom-class-summary-g1"]');
@@ -240,7 +252,7 @@ describe('TeacherClassList', () => {
         renderList({ groups: [group({ name: '技術', section: '2年1組' })] });
         const band = document.querySelector('[data-testid="classroom-class-band-g1"]');
         expect(band).toHaveTextContent('技術');
-        expect(band).toHaveTextContent('2026 school year・2年1組');
+        expect(band).toHaveTextContent('2026 school year · 2年1組');
         // The color comes from classColorFor (the class's place among the teacher's classes).
         expect(band).toHaveStyle({ backgroundColor: classColorFor('g1', [group()]), color: '#FFFFFF' });
         // The full label stays readable when the name is cut with「…」.
@@ -812,7 +824,7 @@ describe('TeacherClassList — 「確認が必要な課題」 band (#1959)', () 
             ],
             onOpenUngrouped,
         });
-        expect(byTestId('classroom-review-item-c1')).toHaveTextContent('2年1組・Cat');
+        expect(byTestId('classroom-review-item-c1')).toHaveTextContent('2年1組 · Cat');
         expect(byTestId('classroom-review-item-c1')).toHaveTextContent('Not returned 12');
         // An assignment whose submissions are all returned is left out.
         expect(byTestId('classroom-review-item-c2')).toBeNull();

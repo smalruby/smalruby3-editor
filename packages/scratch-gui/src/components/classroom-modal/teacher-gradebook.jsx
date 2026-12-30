@@ -20,6 +20,7 @@ import {
     gradebookCell,
     gradebookSeats,
 } from '../../lib/classroom-evaluation/gradebook.js';
+import { joinMeta } from '../../lib/text-separator.js';
 import styles from './classroom-modal.css';
 
 export const gradebookMessages = defineMessages({
@@ -162,7 +163,7 @@ const ColumnHead = ({ grading, lesson, loading, onOpen }) => {
             draft: () => intl.formatMessage(gradebookMessages.stateDraft, { drafts: status.drafts }),
             confirmed: () => intl.formatMessage(gradebookMessages.stateConfirmed, { graded: status.graded }),
         }[status.kind]();
-        if (status.hasRubric) state = `${intl.formatMessage(gradebookMessages.stateRubric)}・${state}`;
+        if (status.hasRubric) state = joinMeta(intl, [intl.formatMessage(gradebookMessages.stateRubric), state]);
     }
     return (
         <th

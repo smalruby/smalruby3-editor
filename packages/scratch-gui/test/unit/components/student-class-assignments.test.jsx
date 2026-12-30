@@ -5,6 +5,8 @@ import React from 'react';
 import { IntlProvider } from 'react-intl';
 import StudentClassAssignments from '../../../src/components/classroom-modal/student-class-assignments.jsx';
 import { resetStandardIndexCache } from '../../../src/containers/use-standard-source.js';
+import jaHira from '../../../src/locales/ja-Hira.js';
+import ja from '../../../src/locales/ja.js';
 
 const data = {
     groupId: 'g1',
@@ -19,9 +21,9 @@ const data = {
 };
 
 const noop = () => {};
-const renderScreen = (props = {}) =>
+const renderScreen = (props = {}, { locale = 'en', messages = {} } = {}) =>
     render(
-        <IntlProvider locale="en">
+        <IntlProvider locale={locale} messages={messages}>
             <StudentClassAssignments
                 classAssignments={data}
                 currentClassroomId="a1"
@@ -54,6 +56,16 @@ describe('StudentClassAssignments (EPIC #2704)', () => {
         expect(screen.getByTestId('class-assignments-legend')).toBeInTheDocument();
         fireEvent.click(toggle);
         expect(screen.queryAllByTestId(/^class-assignment-row-/)).toHaveLength(0);
+    });
+
+    test.each([
+        ['en', {}, '6年1組·Seat No.'],
+        ['ja', ja, '6年1組・出席番号'],
+        ['ja-Hira', jaHira, '6年1組・'],
+    ])('the separator before the seat number (%s, #5194)', (locale, messages, expected) => {
+        renderScreen({}, { locale: locale === 'en' ? 'en' : 'ja', messages });
+        const line = screen.getByTestId('student-class-assignments').firstChild.textContent.replace(/ · /g, '·');
+        expect(line).toContain(expected);
     });
 
     test('shows the pinned assignment above the list and moves to it', () => {

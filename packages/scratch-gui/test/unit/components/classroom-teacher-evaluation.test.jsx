@@ -819,7 +819,7 @@ describe('採点簿 (#2424)', () => {
             'classroom-gradebook-col-none',
         ]);
         expect(getByTestId('classroom-gradebook-col-new')).toHaveTextContent('1 AI draft, not confirmed');
-        expect(getByTestId('classroom-gradebook-col-old')).toHaveTextContent('Rubric・Confirmed 2');
+        expect(getByTestId('classroom-gradebook-col-old')).toHaveTextContent('Rubric · Confirmed 2');
         expect(getByTestId('classroom-gradebook-col-none')).toHaveTextContent('Not graded');
         expect(getByTestId('classroom-gradebook-counts-new')).toHaveTextContent('S1 A0 B1 C0');
         expect(getByTestId('classroom-gradebook-counts-none')).toHaveTextContent('—');
@@ -1025,6 +1025,33 @@ describe('［生徒］のスターターから足した台本 (#2424)', () => {
     });
 });
 
+describe('英語の画面の、形の札とまとまりの名前の区切り（#5194）', () => {
+    const tag = '明るさで LED・モーターを切りかえ';
+    const cells = {
+        '1:c1': {
+            submitted: true,
+            grade: 'A',
+            added: ['LED を点ける'],
+            groupName: 'LED だけ（LED を消す・LED を点ける）',
+            shape: { tags: [tag], key: tag },
+        },
+    };
+    const renderStudent = () =>
+        renderEvaluation({
+            seats: [1],
+            getCell: (seat, id) => cells[`${seat}:${id}`] || null,
+            innerTab: 'student',
+            onSetInnerTab: jest.fn(),
+            onSetSeatsGrade: jest.fn(),
+        });
+
+    test('「・」を「, 」にして出す', () => {
+        const { getByTestId } = renderStudent();
+        expect(getByTestId('classroom-eval-shape-tags')).toHaveTextContent('明るさで LED, モーターを切りかえ');
+        expect(getByTestId('classroom-eval-group')).toHaveTextContent('LED だけ（LED を消す, LED を点ける）');
+    });
+});
+
 describe('［形］のタブ（形の札でまとめて採点）', () => {
     const SWITCH = { tags: ['明るさで LED を切りかえ', 'しきい値 300'], key: '明るさで LED を切りかえ' };
     const SWITCH2 = { tags: ['明るさで LED を切りかえ', 'しきい値 415'], key: '明るさで LED を切りかえ' };
@@ -1054,9 +1081,11 @@ describe('［形］のタブ（形の札でまとめて採点）', () => {
         expect(first).toHaveTextContent('明るさで LED を切りかえ');
         // 開くと作品ごとの札（数を含む）が出るので、見出しの行だけを見る
         expect(first.firstChild).not.toHaveTextContent('しきい値');
-        expect(first).toHaveTextContent('2 works (01・02)');
+        expect(first).toHaveTextContent('2 works (01, 02)');
         expect(getByTestId('classroom-eval-shape-mixed-0')).toBeInTheDocument();
         expect(queryByTestId('classroom-eval-shape-mixed-1')).toBeNull();
+        // 英語の画面に全角の区切りを出さない（#5194）
+        expect(first.firstChild.textContent).not.toContain('・');
         // 評価が分かれているときは、選ぶまで押せない
         expect(getByTestId('classroom-eval-shape-apply-0')).toBeDisabled();
     });

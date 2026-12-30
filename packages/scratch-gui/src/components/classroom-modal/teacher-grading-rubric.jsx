@@ -34,6 +34,7 @@ import {
     hasRubricLevels,
     rubricStepStates,
 } from '../../lib/classroom-evaluation/grading-ai.js';
+import { localizeSeparators } from '../../lib/text-separator.js';
 import AskAi from '../ask-ai/ask-ai.jsx';
 import InnerStepper from '../inner-stepper/inner-stepper.jsx';
 import Spinner from '../spinner/spinner.jsx';
@@ -612,7 +613,7 @@ const RepresentativeRow = ({
                 onClick={handleToggle}
             >
                 <span aria-hidden="true">{open ? '▾' : '▸'}</span>
-                <span className={styles.repName}>{rep.name}</span>
+                <span className={styles.repName}>{localizeSeparators(intl, rep.name)}</span>
                 <span className={styles.meta}>{intl.formatMessage(messages.repMeta, { size: rep.size, seat })}</span>
                 <span className={styles.meta}>
                     {intl.formatMessage(messages.ai)} <Pill grade={aiGrade} />

@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
 import MeshV2ScanningStep from '../../../src/components/connection-modal/mesh-v2-scanning-step.jsx';
+import en from '../../../src/locales/en.js';
 import ja from '../../../src/locales/ja.js';
 
 const renderJa = (ui) =>
@@ -57,6 +58,15 @@ describe('MeshV2ScanningStep seat numbers', () => {
         expect(screen.getByText('7番がホストのグループ（るかみね）')).toBeInTheDocument();
         expect(screen.getByText('先生のグループ（せんせい）')).toBeInTheDocument();
         expect(screen.getByText('【ふるいの】')).toBeInTheDocument();
+    });
+
+    test('separates the seat numbers with commas in English (#5194)', () => {
+        render(
+            <IntlProvider locale="en" messages={en}>
+                <MeshV2ScanningStep {...props({ mySeat: { seat: 7, teacher: false } })} />
+            </IntlProvider>,
+        );
+        expect(screen.getByText('Group for seats 3, 7, 12 (ほしくま)')).toBeInTheDocument();
     });
 
     test('keeps the plain names outside a classroom', () => {

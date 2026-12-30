@@ -104,6 +104,13 @@ describe('Lessons: opening a challenge from the lesson URL (#3615)', () => {
                 30000,
                 `question ${index + 1} has no picture of its blocks`,
             );
+            // The second question is too wide for the panel. It is not drawn too small to read (#5542)
+            const scale = await driver.executeScript(
+                `const canvas = document.querySelector(arguments[0]);
+                return Number(/scale\\(([\\d.]+)/.exec(canvas.getAttribute('transform'))[1]);`,
+                `${panel} [data-testid="lesson-hint-blocks"] .blocklyBlockCanvas`,
+            );
+            expect({ index, readable: scale >= 0.549 }).toEqual({ index, readable: true });
             await driver.executeScript(
                 'document.querySelector(arguments[0]).click();',
                 `${panel} [data-testid="lesson-quiz-choice"]`,
