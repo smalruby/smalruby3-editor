@@ -219,7 +219,7 @@ Ruby を書きはじめた子のための手がかり（全角の「、」「。
 |------|----|------|------|
 | `title` | message \| null | null | 吹き出しの文言 |
 | `target` | string \| null | null | 指す場所（`lib/lessons/hint-targets.js` の `HINT_TARGETS`）: `palette`（ブロックパレット）・`code-area`（スクリプトエリア）・`stage`（ステージ）・`sprite-list`（スプライトペイン）・`sounds-tab`（音タブ）・`costumes-tab`（コスチュームタブ）・`backdrop`（背景を選ぶ）・`extension-button`（拡張機能のボタン）・`green-flag`（緑の旗）・`stop-button`（停止ボタン）・`code-tab`（コードタブ）・`ruby-tab`（ルビータブ）・`task-bar`（課題バー）・`hint-button`（課題バーの「ヒント」）・`practice-partner`（メッシュの練習相手のパネル。閉じているときは小さな「練習相手」のボタン）・`practice-game`（スモウルビー甲子園の右の列の練習ゲーム。出しているあいだステージは隠れるので、ステージの代わりに指す）・`role-picker`（課題バーの役のボタン。役のあるチャレンジの「役を決めよう」のページ）・`ruby-editor`（ルビータブのエディタ）・`ruby-toolbar`（ルビータブのツールバー）・`keyboard`（場所の無いもの。画面の左下に出す。スマホでは真ん中）。ルビータブの 2 つは、周りを暗くせずに黄色の輪で指す（下の「ヒントの吹き出し」） |
-| `focus` | object \| null | null | `target` の場所の中の、**押すもの 1 つ**（`lib/lessons/hint-targets.js` の `HINT_FOCUS`）。見つかればそれを指して照らし、見つからなければ `target` の場所を指す（何も指さない・落ちる、はしない）。`{kind: 'paletteBlock', opcode, category}`（ブロックパレットのブロック。パレットの見えている範囲に無ければ、左のなかまのボタン `category` を指す）・`{kind: 'codeBlock', opcode}`（スクリプトエリアのブロック 1 つ。下につながったブロックは入れない）・`{kind: 'codeField', opcode, shadow}`（そのブロックの白いところ・▼。`shadow` は入れてある影のブロックの opcode。数は `math_number`、▼ は `motion_goto_menu` など）・`{kind: 'stageSprite'}`（ステージのいま選んでいるスプライト。DOM が無いので描画の位置から求める）・`{kind: 'costume', number}`（コスチュームタブの一覧の n 番目の絵）・`{kind: 'soundPlay'}`（音タブの再生ボタン）・`{kind: 'spriteAdd'}` / `{kind: 'backdropAdd'}`（スプライトを選ぶボタン・背景を選ぶボタン）・`{kind: 'rubyLine', line}`（ルビータブのエディタの `line` 行目〈1 から〉の文の部分。字下げのあとから行の終わりまで。見えていない行ならエディタを指す。DOM の要素ではないので `advanceOn` の `focusClicked` には使えない）・`{kind: 'rubyRun'}`（ルビータブのツールバーの ▶）・`{kind: 'rubyCommandList'}`（ルビータブのツールバーの「命令一覧」のスイッチ。スイッチは命令一覧のあるタブにだけ出る。ルビータブに命令一覧が入るまでは見つからず、`target` を指す） |
+| `focus` | object \| null | null | `target` の場所の中の、**押すもの 1 つ**（`lib/lessons/hint-targets.js` の `HINT_FOCUS`）。見つかればそれを指して照らし、見つからなければ `target` の場所を指す（何も指さない・落ちる、はしない）。`{kind: 'paletteBlock', opcode, category}`（ブロックパレットのブロック。パレットの見えている範囲に無ければ、左のなかまのボタン `category` を指す）・`{kind: 'codeBlock', opcode}`（スクリプトエリアのブロック 1 つ。下につながったブロックは入れない）・`{kind: 'codeField', opcode, shadow}`（そのブロックの白いところ・▼。`shadow` は入れてある影のブロックの opcode。数は `math_number`、▼ は `motion_goto_menu` など）・`{kind: 'stageSprite'}`（ステージのいま選んでいるスプライト。DOM が無いので描画の位置から求める）・`{kind: 'costume', number}`（コスチュームタブの一覧の n 番目の絵）・`{kind: 'soundPlay'}`（音タブの再生ボタン）・`{kind: 'costumeAdd'}`（コスチュームタブの左下の、コスチュームを選ぶボタン）・`{kind: 'spriteAdd'}` / `{kind: 'backdropAdd'}`（スプライトを選ぶボタン・背景を選ぶボタン）・`{kind: 'rubyLine', line}`（ルビータブのエディタの `line` 行目〈1 から〉の文の部分。字下げのあとから行の終わりまで。見えていない行ならエディタを指す。DOM の要素ではないので `advanceOn` の `focusClicked` には使えない）・`{kind: 'rubyRun'}`（ルビータブのツールバーの ▶）・`{kind: 'rubyCommandList'}`（ルビータブのツールバーの「命令一覧」のスイッチ。スイッチは命令一覧のあるタブにだけ出る。ルビータブに命令一覧が入るまでは見つからず、`target` を指す） |
 | `blocks` | string \| `{ja, 'ja-Hira', en}` \| null | null | 吹き出しに描くブロック（Ruby。`code` と同じ変換でブロックにする）。`code` と同じく locale ごとにも書ける |
 | `ruby` | string \| `{ja, 'ja-Hira', en}` \| null | null | 吹き出しで、ブロックの絵の右に並べて見せる Ruby の文（Ruby のコース。ブロックと Ruby を見比べる）。字下げを残して 1 行ずつ出す。`blocks` が無いページでは Ruby だけを出す。`code` と同じく locale ごとにも書ける |
 | `spotlight` | boolean | false | はじめて開いたチャレンジだけ（レッスン 0 は開くたびに）、周りを暗くして `target`（`focus` が見つかればそれ）を照らす |
@@ -428,8 +428,10 @@ with its partner`）が、文言の言い方（正規表現 `NAMES_A_PARTNER`）
 - 中身の無い「繰り返す」を描くときは **`3.times`**（ブロック無し）と書く（帽子のブロックの下なら
   `when_key_pressed("1") do\n  3.times\nend\n`）。`3.times do ... end` は中身が無いと変換できない。帽子のブロックだけを描くときは `when_key_pressed("1") do\nend\n` のように中身の無い
   `do ... end` でよい（帽子のブロックは中身が無くても変換できる）。
-- チャレンジ 4 のヒント 5 は、「繰り返す」の中に入れる 4 つ（`switch_backdrop("Canyon")` / `sleep(1)` /
-  `switch_backdrop("Arctic")` / `sleep(1)`）を、「繰り返す」に入れた 1 つのかたまり（`3.times do ... end`）として描く。
+- チャレンジ 4 のヒント 6〜8 は、「繰り返す」の中に 1 組め → 2 組めを入れ、2 組めの背景の ▼ を「Arctic」に変える。パレットの
+  「背景を…にする」は「Canyon」だけなので、入れるページ（ヒント 7）と変えるページ（ヒント 8）を分けている。どのページも、
+  「繰り返す」に入れた 1 つのかたまり（`3.times do ... end`）として描く。
+- チャレンジ 2 は、上向き矢印のかたまりを「複製」し（ヒント 3）、2 つめの ▼（ヒント 4）と数（ヒント 5）を変える。
 - `self.y += -10` は「y座標を -10 ずつ変える」になる（チャレンジ 2 の下向き矢印）。
 - **チャレンジ 1 は音タブを使わない**。はじめての操作を少なくするため（[`design.md`](design.md) の「はじめの一歩」）、
   音を足す手順は無く、ネコの音だけを鳴らす。ヒントは、イベントのブロックを置く → 音のブロックをくっつける →
@@ -437,7 +439,7 @@ with its partner`）が、文言の言い方（正規表現 `NAMES_A_PARTNER`）
 - チャレンジ 1 の `code` とヒント 2 のネコの音は locale ごとに書く（ja は「ニャー」、en / ja-Hira は "Meow"。上の
   「英語の UI でも使う」）。`goal` は音の名前を見ない。
 - ライブラリの背景「Canyon」「Arctic」・スプライト「Penguin」の表示名は日本語でも英語のまま（ライブラリの名前は
-  翻訳されない）。英語の名前だけでは何のことか分からないので、課題とヒントの文言は「『Canyon』という名前の背景」
+  翻訳されない）。英語の名前だけでは何のことか分からないので、課題（とチャレンジ 9 のヒント）の文言は「『Canyon』という名前の背景」
   「『Penguin』という名前のスプライト」のように、何の名前かを書く（ja-Hira も「『Meow』というなまえのおと」）。
   ただしチャレンジ 9 の課題は「ペンギン」だけにして課題バーを短く保ち、『Penguin』という名前のスプライトだという説明は
   ヒント 1 に書く。
@@ -2691,8 +2693,8 @@ partner: {
   （入っていなければツールボックスのなかまのボタン `.blocklyToolboxCategory#<なかまの id>` を指す。押すとパレットがそこへ動き、
   次に測るとブロックを指す）。スクリプトエリアのブロックは、その形（`:scope > path.blocklyPath`）だけ、白いところ・▼ は
   子の影のブロックの `g`。ステージのスプライトは `renderer.getBounds` をステージの canvas の上の矩形にする
-  （`stageBoundsToRect`）。絵・再生ボタン・スプライトを選ぶ / 背景を選ぶボタンは CSS Modules の接頭辞
-  （`selector_list-item_`・`sound-editor_round-button_`・`sprite-selector_add-button_` / `stage-selector_add-button_` の中の
+  （`stageBoundsToRect`）。絵・再生ボタン・コスチュームを選ぶ / スプライトを選ぶ / 背景を選ぶボタンは CSS Modules の接頭辞
+  （`selector_list-item_`・`sound-editor_round-button_`・`selector_new-buttons_` / `sprite-selector_add-button_` / `stage-selector_add-button_` の中の
   `action-menu_main-button_`）。パレットのブロックを指すときは、スクリプトエリアに置いたスクリプトにも吹き出しを
   かぶせない（パレットからドラッグして置いたブロックが吹き出しに隠れて押せなかった）。
 - **ブロックの絵と Ruby を並べる（`ruby`・Ruby のコース）**: ヒントに `ruby` があれば、吹き出しの中で、ブロックの絵（左）の

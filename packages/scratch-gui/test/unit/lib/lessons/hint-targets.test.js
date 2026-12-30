@@ -61,6 +61,9 @@ describe('hint targets: data', () => {
         expect(marked.map(({ where }) => where).sort()).toEqual(
             [
                 'blocks-l1-arrow-move 3',
+                'blocks-l1-arrow-move 4',
+                'blocks-l1-arrow-move 5',
+                'blocks-l1-repeat 8',
                 'catch-l1-bowl 1',
                 'ctrl-l5-doorbell 3',
                 'ctrl-l5-slow-car 2',
@@ -374,6 +377,7 @@ describe('findHintFocusRect / findHintFocusElement (one thing to press)', () => 
             </div>
             <div class="selector_wrapper_x">
                 <div class="selector_list-item_x" id="c1"></div><div class="selector_list-item_x" id="c2"></div>
+                <div class="selector_new-buttons_x"><button class="action-menu_main-button_x" id="cadd"></button></div>
             </div>
             <div class="sprite-selector_add-button_x"><button class="action-menu_main-button_x" id="sadd"></button></div>
             <div class="stage-selector_add-button_x"><button class="action-menu_main-button_x" id="badd"></button></div>
@@ -394,6 +398,7 @@ describe('findHintFocusRect / findHintFocusElement (one thing to press)', () => 
         setRect('#num', rect(543, 345, 578, 375));
         setRect('#c1', rect(36, 125, 116, 205));
         setRect('#c2', rect(36, 221, 116, 301));
+        setRect('#cadd', rect(30, 540, 74, 584));
         setRect('#sadd', rect(1151, 544, 1195, 588));
         setRect('#badd', rect(1234, 544, 1278, 588));
         setRect('#play', rect(168, 456, 216, 504));
@@ -427,12 +432,13 @@ describe('findHintFocusRect / findHintFocusElement (one thing to press)', () => 
         ).toBeNull();
     });
 
-    test('the nth costume, the play button, the choose-a-sprite and choose-a-backdrop buttons', () => {
+    test('the nth costume, the play button, the choose-a-costume, choose-a-sprite and choose-a-backdrop buttons', () => {
         expect(findHintFocusRect({ kind: HINT_FOCUS.COSTUME, number: 2 }, document)).toEqual(rect(36, 221, 116, 301));
         expect(findHintFocusRect({ kind: HINT_FOCUS.COSTUME, number: 3 }, document)).toBeNull();
         expect(findHintFocusRect({ kind: HINT_FOCUS.SOUND_PLAY }, document)).toEqual(rect(168, 456, 216, 504));
         expect(findHintFocusRect({ kind: HINT_FOCUS.SPRITE_ADD }, document)).toEqual(rect(1151, 544, 1195, 588));
         expect(findHintFocusRect({ kind: HINT_FOCUS.BACKDROP_ADD }, document)).toEqual(rect(1234, 544, 1278, 588));
+        expect(findHintFocusRect({ kind: HINT_FOCUS.COSTUME_ADD }, document)).toEqual(rect(30, 540, 74, 584));
     });
 
     test('the sprite on the stage, from the bounds the renderer gives', () => {
@@ -513,6 +519,7 @@ describe('hint targets: CSS Modules class names of upstream components', () => {
         'green-flag_green-flag_': ['green-flag/green-flag.css', 'green-flag'],
         'stop-all_stop-all_': ['stop-all/stop-all.css', 'stop-all'],
         selector_wrapper_: ['asset-panel/selector.css', 'wrapper'],
+        'selector_new-buttons_': ['asset-panel/selector.css', 'new-buttons'],
         'selector_list-item_': ['asset-panel/selector.css', 'list-item'],
         'sound-editor_round-button_': ['sound-editor/sound-editor.css', 'round-button'],
         'sprite-selector_add-button_': ['sprite-selector/sprite-selector.css', 'add-button'],

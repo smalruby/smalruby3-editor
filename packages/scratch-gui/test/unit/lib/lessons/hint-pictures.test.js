@@ -139,14 +139,14 @@ describe('hint pictures', () => {
     });
 
     describe('くり返そう (blocks-l1-repeat)', () => {
-        test('the step 4 picture is "repeat" under the hat and the step 5 picture has the 4 blocks in "repeat"', () => {
+        test('the step 5 picture is "repeat" under the hat and the step 8 picture has the 4 blocks in "repeat"', () => {
             [drawn, drawnInProduction].forEach((all) => {
                 LOCALES.forEach((locale) => {
-                    expect(hintOf(all, 'blocks-l1-repeat', 4, locale).opcodes).toEqual([
+                    expect(hintOf(all, 'blocks-l1-repeat', 5, locale).opcodes).toEqual([
                         'event_whenkeypressed',
                         'control_repeat',
                     ]);
-                    const { xml, opcodes } = hintOf(all, 'blocks-l1-repeat', 5, locale);
+                    const { xml, opcodes } = hintOf(all, 'blocks-l1-repeat', 8, locale);
                     expect(opcodes).toEqual([
                         'control_repeat',
                         'looks_switchbackdropto',

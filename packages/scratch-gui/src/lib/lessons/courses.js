@@ -768,6 +768,8 @@ const blocksLesson0 = defineLesson({
                     spotlight: true,
                     advanceOn: { field: { opcode: 'motion_goto', input: 'TO', ne: '_mouse_' } },
                 },
+                // 知っておくとよいことで、いま消さなくてよいので、自分では進まない（「次へ」）
+                { target: HINT_TARGETS.CODE_AREA, spotlight: true },
                 { target: HINT_TARGETS.GREEN_FLAG, spotlight: true },
             ]),
             debug: debugTips('blocks-l0-change-number', 2),
@@ -914,7 +916,17 @@ const blocksLesson1 = defineLesson({
                 // 帽子のブロックを置いてから、その下にくっつける（docs/lessons/design.md の「ヒント」）
                 { target: HINT_TARGETS.PALETTE, blocks: 'when_key_pressed("up arrow") do\nend\n' },
                 { target: HINT_TARGETS.PALETTE, blocks: 'when_key_pressed("up arrow") do\n  self.y += 10\nend\n' },
-                // 複製して変えたあとの、下向き矢印のかたまり
+                // 複製してできた 2 つめのかたまり → ▼ を変えたあと → 数を変えたあと
+                {
+                    target: HINT_TARGETS.CODE_AREA,
+                    noPalette: true,
+                    blocks: 'when_key_pressed("up arrow") do\n  self.y += 10\nend\n',
+                },
+                {
+                    target: HINT_TARGETS.CODE_AREA,
+                    noPalette: true,
+                    blocks: 'when_key_pressed("down arrow") do\n  self.y += 10\nend\n',
+                },
                 {
                     target: HINT_TARGETS.CODE_AREA,
                     noPalette: true,
@@ -948,6 +960,8 @@ const blocksLesson1 = defineLesson({
             },
             steps: withTitles('blocks-l1-click-say', [
                 { target: HINT_TARGETS.COSTUMES_TAB },
+                { target: HINT_TARGETS.COSTUMES_TAB, focus: { kind: HINT_FOCUS.COSTUME_ADD } },
+                { target: HINT_TARGETS.CODE_TAB },
                 { target: HINT_TARGETS.PALETTE, blocks: 'when_clicked do\nend\n', spotlight: true },
                 // つなげる相手（その上のブロック）とつないだ並びで描く（#1582）
                 {
@@ -999,14 +1013,26 @@ const blocksLesson1 = defineLesson({
                 looks: [{ opcode: 'looks_switchbackdropto', inputs: { BACKDROP: 'Canyon' } }],
             },
             steps: withTitles('blocks-l1-repeat', [
+                { target: HINT_TARGETS.BACKDROP, focus: { kind: HINT_FOCUS.BACKDROP_ADD } },
+                { target: HINT_TARGETS.BACKDROP, focus: { kind: HINT_FOCUS.BACKDROP_ADD } },
+                // 「ステージ」の札（スプライトペインの右）
                 { target: HINT_TARGETS.BACKDROP },
-                { target: HINT_TARGETS.SPRITE_LIST },
                 { target: HINT_TARGETS.PALETTE, blocks: 'when_key_pressed("1") do\nend\n' },
                 // 帽子のブロックの下につないだ、中身の無い「繰り返す」（`3.times`。do...end は中身が無いと変換できない）
                 { target: HINT_TARGETS.PALETTE, blocks: 'when_key_pressed("1") do\n  3.times\nend\n' },
-                // 「繰り返す」の中に入れる 4 つを、「繰り返す」に入れた並びのまま描く（「2 組」と「中に」が見てわかるように）
+                // 「繰り返す」の中に入れるものを、「繰り返す」に入れた並びのまま描く（「2 組」と「中に」が見てわかるように）
+                {
+                    target: HINT_TARGETS.PALETTE,
+                    blocks: '3.times do\n  switch_backdrop("Canyon")\n  sleep(1)\nend\n',
+                },
+                {
+                    target: HINT_TARGETS.PALETTE,
+                    blocks: '3.times do\n  switch_backdrop("Canyon")\n  sleep(1)\n  switch_backdrop("Canyon")\n  sleep(1)\nend\n',
+                },
+                // 置いてあるブロックの ▼ を変えるだけ
                 {
                     target: HINT_TARGETS.CODE_AREA,
+                    noPalette: true,
                     blocks: '3.times do\n  switch_backdrop("Canyon")\n  sleep(1)\n  switch_backdrop("Arctic")\n  sleep(1)\nend\n',
                 },
                 { target: HINT_TARGETS.KEYBOARD },
