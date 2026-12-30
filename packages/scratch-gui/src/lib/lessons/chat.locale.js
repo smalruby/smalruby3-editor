@@ -327,16 +327,16 @@ export const ja = {
     [`${C}chat-l3-mesh-variable.step8`]:
         'その下に、「シマラビのきぶんを うれしい にする」をくっつけよう。「うれしい」を「ねむい」に書きかえよう。',
     [`${C}chat-l3-mesh-variable.step9`]:
-        '相手の気分を 1 回もらおう。\nひとり: 練習相手のパネルの「うれしい」を押す。\nペア: 2 人とも、ステージを 1 回押してから 1 のキーを押す。\nもらうと、つぎのブロックの ▼ に「シマネコのきぶん」が出るよ。',
+        '相手の気分を 1 回もらおう。\nひとり: 練習相手のパネルの「うれしい」を押す。\nペア: 2 人とも、ステージを 1 回押してから 1 のキーを押す。\nもらうと、あとで置く「センサーの値」の ▼ に「シマネコのきぶん」が出るよ。',
     [`${C}chat-l3-mesh-variable.step10`]:
         '右下で**シマネコをえらぼう**。黄色い「このスプライトが押されたとき」を置こう。',
     [`${C}chat-l3-mesh-variable.step11`]: 'その下に、紫の「（ ）と 2 秒言う」をくっつけよう。',
     [`${C}chat-l3-mesh-variable.step12`]:
         '「メッシュ」の「（ ）センサーの値」を、「言う」の白いところに入れよう。▼ で「シマネコのきぶん」をえらぼう。',
     [`${C}chat-l3-mesh-variable.step13`]:
-        'ステージを 1 回押してから、1 のキーと 2 のキーを押してみよう。\nステージの左上の「シマラビのきぶん」がかわれば OK。',
+        'ステージを 1 回押してから、1 のキー、2 のキーの順に押してみよう。\nステージの左上の「シマラビのきぶん」がかわれば OK。',
     [`${C}chat-l3-mesh-variable.step14`]:
-        '届いたか見よう。\nひとり: 練習相手のパネルの「シマネコに届いた」\nペア: 相手の画面の「メッシュの状態と履歴」',
+        '届いたか見よう。\nひとり: 練習相手のパネルの「シマネコに届いた」に「ねむい」が出れば OK。\nペア: 相手の画面で「メッシュの状態と履歴」を開き、「状態」の「シマラビのきぶん」が「ねむい」なら OK。',
     [`${C}chat-l3-mesh-variable.step15`]: 'シマネコを押そう。相手の気分を言えば OK。',
     [`${C}chat-l3-mesh-variable.debug1`]:
         '▼ に「シマネコのきぶん」が無いときは、先に練習相手の「うれしい」を押そう（ペアなら、相手に 1 のキーか 2 のキーを押してもらおう）。',
@@ -1031,16 +1031,16 @@ export const jaHira = {
     [`${C}chat-l3-mesh-variable.step8`]:
         'その したに、「シマラビのきぶんを うれしい にする」を くっつけよう。「うれしい」を「ねむい」に かきかえよう。\nちがう なまえが でていたら、▼ で「シマラビのきぶん」を えらぼう。',
     [`${C}chat-l3-mesh-variable.step9`]:
-        'あいての きぶんを 1 かい もらおう。\nひとり: れんしゅうあいての パネルの「うれしい」を おす。\nペア: 2 にんとも、ステージを 1 かい おしてから 1 の キーを おす。\nもらうと、つぎの ブロックの ▼ に「シマネコのきぶん」が でるよ。',
+        'あいての きぶんを 1 かい もらおう。\nひとり: れんしゅうあいての パネルの「うれしい」を おす。\nペア: 2 にんとも、ステージを 1 かい おしてから 1 の キーを おす。\nもらうと、あとで おく「センサーのあたい」の ▼ に「シマネコのきぶん」が でるよ。',
     [`${C}chat-l3-mesh-variable.step10`]:
         'みぎしたで **シマネコを えらぼう**。きいろい「このスプライトがおされたとき」を おこう。',
     [`${C}chat-l3-mesh-variable.step11`]: 'その したに、むらさきの「（ ）と 2 びょういう」を くっつけよう。',
     [`${C}chat-l3-mesh-variable.step12`]:
         '「メッシュ」の「（ ）センサーのあたい」を、「いう」の しろいところに いれよう。▼ で「シマネコのきぶん」を えらぼう。',
     [`${C}chat-l3-mesh-variable.step13`]:
-        'ステージを 1 かい おしてから、1 の キーと 2 の キーを おしてみよう。\nステージの ひだりうえの「シマラビのきぶん」が かわれば OK。',
+        'ステージを 1 かい おしてから、1 の キー、2 の キーの じゅんに おしてみよう。\nステージの ひだりうえの「シマラビのきぶん」が かわれば OK。',
     [`${C}chat-l3-mesh-variable.step14`]:
-        'とどいたか みよう。\nひとり: れんしゅうあいての パネルの「シマネコに とどいた」\nペア: あいての がめんの「メッシュのじょうたいとりれき」',
+        'とどいたか みよう。\nひとり: れんしゅうあいての パネルの「シマネコに とどいた」に「ねむい」が でれば OK。\nペア: あいての がめんで「メッシュのじょうたいとりれき」を ひらき、「じょうたい」の「シマラビのきぶん」が「ねむい」なら OK。',
     [`${C}chat-l3-mesh-variable.step15`]: 'シマネコを おそう。あいての きぶんを いえば OK。',
     [`${C}chat-l3-mesh-variable.debug1`]:
         '▼ に「シマネコのきぶん」が ないときは、さきに れんしゅうあいての「うれしい」を おそう（ペアなら、あいてに 1 のキーか 2 のキーを おしてもらおう）。',
@@ -1736,16 +1736,16 @@ export const en = {
     [`${C}chat-l3-mesh-variable.step8`]:
         'Snap "set shimaraby_mood to happy" under it. Change "happy" to "sleepy".\nIf it shows another variable, choose "shimaraby_mood" from its ▼.',
     [`${C}chat-l3-mesh-variable.step9`]:
-        'Get the mood of the other side once.\nOn your own: click "happy" on the practice partner panel.\nIn a pair: both click the stage once, then press the 1 key.\nThen "shimacat_mood" appears in the ▼ of the next block.',
+        'Get the mood of the other side once.\nOn your own: click "happy" on the practice partner panel.\nIn a pair: both click the stage once, then press the 1 key.\nThen "shimacat_mood" appears in the ▼ of "sensor value", which you place later.',
     [`${C}chat-l3-mesh-variable.step10`]:
         '**Select Shimacat** at the bottom right. Place the yellow "when this sprite clicked".',
     [`${C}chat-l3-mesh-variable.step11`]: 'Snap the purple "say ( ) for 2 seconds" under it.',
     [`${C}chat-l3-mesh-variable.step12`]:
         'Put "( ) sensor value" from "Mesh" into the white part of "say". Choose "shimacat_mood" from its ▼.',
     [`${C}chat-l3-mesh-variable.step13`]:
-        'Click the stage once, then press the 1 key and the 2 key.\nIf "shimaraby_mood" at the top left of the stage changes, it works.',
+        'Click the stage once. Press the 1 key, then the 2 key.\nIf "shimaraby_mood" at the top left of the stage changes, it works.',
     [`${C}chat-l3-mesh-variable.step14`]:
-        'See if it arrived.\nOn your own: "Reached Shimacat" on the practice partner panel\nIn a pair: "Mesh status and history" on your partner\'s screen',
+        'See if it arrived.\nOn your own: if "sleepy" appears in "Reached Shimacat" on the practice partner panel, it works.\nIn a pair: open "Mesh status and history" on your partner\'s screen. If "shimaraby_mood" in "Status" is "sleepy", it works.',
     [`${C}chat-l3-mesh-variable.step15`]: 'Click Shimacat. If it says the mood of the other side, it works.',
     [`${C}chat-l3-mesh-variable.debug1`]:
         'If "shimacat_mood" is not in the ▼, first click "happy" on the practice partner panel (in a pair, ask your pair to press the 1 key or the 2 key).',
