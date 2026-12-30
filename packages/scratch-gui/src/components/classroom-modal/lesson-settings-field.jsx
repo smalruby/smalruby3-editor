@@ -377,6 +377,7 @@ const LessonSettingsField = ({ autoOpen, disabled, draft, saved, onAutoOpened, o
                                 </span>
                             }
                             noneLabel={intl.formatMessage(lessonMessages.summaryNone)}
+                            savedId={saved ? saved.courseId : null}
                             selectedId={draft ? draft.courseId : null}
                             unknownLabel={intl.formatMessage(lessonMessages.unknownCourse)}
                             onSelect={handleCourseSelect}

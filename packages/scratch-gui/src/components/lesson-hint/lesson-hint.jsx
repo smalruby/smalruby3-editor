@@ -31,6 +31,7 @@ import {
     computeHintPlacement,
     findHintAvoidRects,
     findHintClearance,
+    findHintCornerArea,
     findHintFocusRect,
     findHintLookRects,
     findHintTargetRect,
@@ -203,18 +204,25 @@ const useHintPlacement = (target, focus, alsoTarget, noPalette, reading, vm, bal
         const lookRects = group ? findHintLookRects(group, document) : null;
         const alsoRect = group && alsoTarget ? findHintTargetRect(alsoTarget, document) : null;
         const maxWidth = hintGroupMaxWidth(group, document);
-        const args = group
-            ? { corner: group.corner, viewport, codeArea: findHintTargetRect(group.area, document) }
-            : {
-                  target: targetRect,
-                  viewport,
-                  sides: focusRect ? focusSides(focus) : preferredSides(target),
-                  avoid: findHintAvoidRects(document, target, focusRect ? focus : null),
-                  clearance: findHintClearance(document, target, focusRect ? focus : null, noPalette),
-              };
-        const compute = group ? computeHintCornerPlacement : computeHintPlacement;
-        const place = (width = balloon.width, height = balloon.height) =>
-            compute({ ...args, balloon: { ...balloon, width, height } });
+        const place = (width = balloon.width, height = balloon.height) => {
+            const sized = { ...balloon, width, height };
+            if (group) {
+                return computeHintCornerPlacement({
+                    corner: group.corner,
+                    balloon: sized,
+                    viewport,
+                    ...findHintCornerArea(group, document, sized, viewport),
+                });
+            }
+            return computeHintPlacement({
+                target: targetRect,
+                balloon: sized,
+                viewport,
+                sides: focusRect ? focusSides(focus) : preferredSides(target),
+                avoid: findHintAvoidRects(document, target, focusRect ? focus : null),
+                clearance: findHintClearance(document, target, focusRect ? focus : null, noPalette),
+            });
+        };
         return { targetRect, alsoRect, lookRects, maxWidth, place };
     }, [target, focus, alsoTarget, noPalette, reading, vm, balloonRef]);
     const measure = useCallback(() => {
@@ -963,7 +971,7 @@ LessonHint.propTypes = {
     // まちがった場所での操作にすぐ出す一言（message descriptor。チャレンジの wrongPlaceTip）
     tip: PropTypes.object,
     // 吹き出しの文言（message descriptor）
-    title: PropTypes.object,
+    title: PropTypes.oneOfType([PropTypes.object, PropTypes.string]),
     // VM（ステージのスプライトを指すときに位置を求める）
     vm: PropTypes.object,
 };

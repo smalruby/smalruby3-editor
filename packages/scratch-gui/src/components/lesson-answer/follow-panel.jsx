@@ -1,0 +1,111 @@
+// 「1 行ずつ見る」。日本語タブのエディタの下の端に出す（lesson-editor.jsx）。
+import PropTypes from 'prop-types';
+import React, { useCallback, useEffect, useState } from 'react';
+import { useIntl } from 'react-intl';
+import { changedNames, isCutOff, nextStepAtLine } from '../../lib/lessons/answer-problems/follow-steps';
+import { formatValue } from '../../lib/lessons/answer-problems/read-answer';
+import { answerMessage, lineLabel } from './answer-messages';
+import styles from './lesson-answer.css';
+import ValueButton from './value-button.jsx';
+
+/**
+ * 行番号を押したとき・ボタンを押したときの動き。
+ * @param {?{position: number, trace: object}} follow - 記録と、見ている時点。
+ * @param {function(number): void} onMove - 見る時点を替える。
+ * @returns {{currentLine: ?number, goToLine: function(number): void, lastLine: ?number, move: function(number): void}}
+ *   次に動く行・行番号を押したとき・進む先が無かった行・ボタンを押したとき。
+ */
+export const useFollow = (follow, onMove) => {
+    const { position, trace } = follow || { position: null, trace: null };
+    const [lastLine, setLastLine] = useState(null);
+    useEffect(() => setLastLine(null), [position, trace]);
+    const move = useCallback(
+        (to) => {
+            setLastLine(null);
+            onMove(to);
+        },
+        [onMove],
+    );
+    const goToLine = useCallback(
+        (line) => {
+            if (!trace) return;
+            const to = nextStepAtLine(trace.steps, position, line);
+            if (to === null) setLastLine(line);
+            else onMove(to);
+        },
+        [onMove, position, trace],
+    );
+    return { currentLine: trace ? trace.steps[position].line : null, goToLine, lastLine, move };
+};
+
+// 行番号を押しても進む先が無いときの文（文言のキー）
+const noteOf = (trace, position, line) => {
+    if (isCutOff(trace, line)) return 'goesOn';
+    return trace.steps[position].line === line ? 'lastTime' : 'noMore';
+};
+
+const FollowPanel = ({ lastLine = null, onMove, position, trace }) => {
+    const intl = useIntl();
+    const t = (key, params) => intl.formatMessage(answerMessage(key), params);
+    const last = trace.steps.length - 1;
+    const { line, out, vars } = trace.steps[position];
+    const changed = changedNames(trace.steps, position);
+    const place = { now: position + 1, total: last + 1, line: line === null ? '' : lineLabel(line) };
+    const note = lastLine === null ? null : t(noteOf(trace, position, lastLine), { line: lineLabel(lastLine) });
+    const moves = [
+        ['first', 'followFirst', 0],
+        ['back', 'followBack', Math.max(0, position - 1)],
+        ['forward', 'followForward', Math.min(last, position + 1)],
+        ['last', 'followLast', last],
+    ];
+    const names = Object.keys(vars);
+    return (
+        <section aria-label={t('followTitle')} className={styles.follow} data-testid="lesson-answer-follow">
+            <div className={styles.followBar}>
+                <strong>{t('followTitle')}</strong>
+                {moves.map(([name, label, to]) => (
+                    <ValueButton
+                        className={styles.smallButton}
+                        data-testid={`lesson-answer-follow-${name}`}
+                        isLocked={to === position}
+                        key={name}
+                        value={to}
+                        onPress={onMove}
+                    >
+                        <span>{t(label)}</span>
+                    </ValueButton>
+                ))}
+                <span className={styles.followPosition} data-testid="lesson-answer-follow-position" role="status">
+                    {t(line === null ? 'finished' : 'position', place)}
+                </span>
+            </div>
+            {/* 読み上げに届くように、文が無いあいだも置いておく */}
+            <div className={styles.followNote} data-testid="lesson-answer-follow-note" role="status">
+                {note}
+            </div>
+            <div className={styles.variables} data-testid="lesson-answer-follow-variables">
+                {names.length === 0 && t('noVariables')}
+                {names.map((name) => (
+                    <span className={styles.variable} data-changed={changed.includes(name)} key={name}>
+                        {`${name} = ${formatValue(vars[name])}`}
+                    </span>
+                ))}
+                {out > 0 && (
+                    <span className={styles.variable}>
+                        {t('printed', { text: trace.out.slice(0, out).join(' / ') })}
+                    </span>
+                )}
+            </div>
+        </section>
+    );
+};
+
+FollowPanel.propTypes = {
+    // 行番号を押したが、進む先が無い行
+    lastLine: PropTypes.number,
+    onMove: PropTypes.func.isRequired,
+    position: PropTypes.number.isRequired,
+    trace: PropTypes.shape({ out: PropTypes.array.isRequired, steps: PropTypes.array.isRequired }).isRequired,
+};
+
+export default FollowPanel;

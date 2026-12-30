@@ -537,6 +537,25 @@ const alerts = [
         showSwitchToJapanese: true
     },
     // === Smalruby: End of Japanese tab lock alert ===
+    // === Smalruby: Start of lesson tab lock alert ===
+    {
+        // 答えを書く問題のあいだは、日本語タブだけ使える（lib/lessons/answer-problems/lesson-tab-lock.js）
+        alertId: 'lessonTabLocked',
+        clearList: ['lessonTabLocked'],
+        closeButton: true,
+        content: (
+            <span data-testid="lesson-tab-locked-alert">
+                <FormattedMessage
+                    defaultMessage="Only the Japanese tab can be used now. Press “End lesson” to use the other tabs"
+                    description="Notice when another tab is pressed during a lesson with answers to write"
+                    id="gui.lessons.answer.tabLocked"
+                />
+            </span>
+        ),
+        level: AlertLevels.INFO_BLUE,
+        maxDisplaySecs: 10
+    },
+    // === Smalruby: End of lesson tab lock alert ===
     // === Smalruby: Start of Google Drive alerts ===
     ...Object.values(GOOGLE_DRIVE_ALERT).map(alertId => googleDriveAlert(alertId, googleDriveAlertMessages[alertId])),
     ...Object.entries(GOOGLE_AUTH_ALERT).map(([kind, alertId]) =>

@@ -3,7 +3,7 @@
  * 課題のレッスン: コースの一覧と絞り込み・既定の必須（A）と発展（S）（#2794）。
  */
 import '@testing-library/jest-dom';
-import { fireEvent, render, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, within } from '@testing-library/react';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
 import LessonSettingsField from '../../../src/components/classroom-modal/lesson-settings-field.jsx';
@@ -12,10 +12,10 @@ import { defaultLessonDraft, setChallengeRequired } from '../../../src/lib/class
 import { COURSES, findCourse } from '../../../src/lib/lessons/courses.js';
 import ja from '../../../src/locales/ja.js';
 
-const renderField = (draft, onChange = jest.fn()) => {
+const renderField = (draft, onChange = jest.fn(), locale = 'ja', saved = null) => {
     const utils = render(
-        <IntlProvider locale="ja" messages={ja}>
-            <LessonSettingsField draft={draft} saved={null} onChange={onChange} />
+        <IntlProvider locale={locale} messages={ja}>
+            <LessonSettingsField draft={draft} saved={saved} onChange={onChange} />
         </IntlProvider>,
     );
     fireEvent.click(utils.getByTestId('classroom-lesson-toggle'));
@@ -143,5 +143,32 @@ describe('コースの一覧（#2794）', () => {
             courseId: 'gone',
         });
         expect(getByTestId('classroom-lesson-course-unknown')).toHaveTextContent('見つからないコース');
+    });
+});
+
+describe('日本語で書くコース（日本語タブの無い表示では選べない）', () => {
+    test('日本語の表示では並び、英語の表示では並ばない', () => {
+        expect(rowIds(renderField(null).getByTestId)).toEqual(expect.arrayContaining(['trace-table', 'array-index']));
+        cleanup();
+        const ids = rowIds(renderField(null, jest.fn(), 'en').getByTestId);
+        expect(ids).toContain('kyou-kara-programmer');
+        expect(ids).not.toContain('trace-table');
+        expect(ids).not.toContain('array-index');
+    });
+
+    test('英語の表示でも、すでに選んであるコースは、選んだものとして出す', () => {
+        const draft = defaultLessonDraft(findCourse('trace-table'));
+        const { getByTestId, queryByTestId } = renderField(draft, jest.fn(), 'en');
+        expect(getByTestId('classroom-lesson-course-trace-table')).toHaveAttribute('aria-pressed', 'true');
+        expect(queryByTestId('classroom-lesson-course-unknown')).toBeNull();
+        expect(rowIds(getByTestId)).not.toContain('array-index');
+    });
+
+    test('英語の表示でも、保存してあるコースは、ほかのコースを選んだあとに選び直せる', () => {
+        const saved = defaultLessonDraft(findCourse('trace-table'));
+        const { getByTestId, onChange } = renderField(defaultLessonDraft(COURSES[0]), jest.fn(), 'en', saved);
+        fireEvent.click(getByTestId('classroom-lesson-course-trace-table'));
+        expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ courseId: 'trace-table' }));
+        expect(rowIds(getByTestId)).not.toContain('array-index');
     });
 });

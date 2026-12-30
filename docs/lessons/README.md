@@ -178,8 +178,23 @@ Ruby を書きはじめた子のための手がかり（全角の「、」「。
     `allowDnclMode: true` にする**。不可のままだと、日本語モードで始まったあとにふりがな・Ruby へ切りかえると
     日本語に戻れなくなる。`test/unit/lib/lessons/courses.test.js` が、チャレンジの setup が日本語モードになる
     レッスンはすべて `allowDnclMode: true` かを確かめる。
-- 将来の日本語のレッスン（DNCL のコース）は `allowDnclMode: true` にし、パレットの絞り込みは日本語モードの
+- 日本語のレッスン（DNCL のコース）は `allowDnclMode: true` にし、パレットの絞り込みは日本語モードの
   絞り込みと重ねても使うブロックが残るように `allowedBlocks` を決める。
+
+#### 日本語のコースを出す表示
+
+日本語のコース（`language: 'dncl'`）は日本語のプログラムを読み書きするので、日本語タブの無い表示（英語など）では、コースの一覧に出さない。
+`ja-Hira` では出す。一覧を作る所は、どれも `library-filter.js` の `coursesForLocale(COURSES, locale, keepIds)` を通す。
+
+| コースを読む所 | 日本語タブの無い表示 |
+|---|---|
+| レッスン表（言語のボタン・ジャンルのリンク・検索もここから作る） | 出さない。ただし、URL・「次のチャレンジ」・参加中の課題が指すコースと、いま開いている・最後に開いたチャレンジのコース（ページを開いているあいだ）は出す |
+| 課題のコース選び（クラス管理） | 出さない。ただし、その課題でいま選んでいるコースと、保存してあるコースは出す（ほかのコースを押したあとも、選び直せる） |
+| `?lesson=` の URL・課題の「はじめる」・進み具合・評価・標準課題（id からコースを探す） | どの表示でも同じ。開ける |
+| ウェルカムの案内・「レッスンを始める」・新しいレッスンの課題のはじめの形 | 先頭のコースだけを使うので、関係しない |
+
+指されたコースを出すのは、先生が配った課題や URL を英語の表示で開いた生徒を、行き止まりにしないため。画面の文言は英語になり、問題文と
+プログラムは日本語のまま。チャレンジをおえると、日本語タブが無いのでルビータブに移る。
 
 ### チャレンジ
 
@@ -254,6 +269,170 @@ Ruby を書きはじめた子のための手がかり（全角の「、」「。
 
 `defineCourse` / `defineLesson` / `defineChallenge` は export してあるので、コースやレッスンが増えて
 ファイルを分けるときも同じ形で定義できる。
+
+### 答えを書く問題（`answer-problems/`）
+
+プログラムを読み、動かす前に答えを書く問題（表・回数・空欄・書きかえ）の土台。`packages/scratch-gui/src/lib/lessons/answer-problems/` に、
+問題のデータと純粋関数を置き、画面は `components/lesson-answer/`。どれも問題のデータだけで動く。コースの名前は部品の中に書かない。
+いまは 2 つのコース（「表で追う」`trace-table.js`・「配列と番号」`array-index.js`。6 レッスン 19 問）がある。
+
+| ファイル | 中身 |
+|---|---|
+| `trace-program.js` | 日本語のプログラムを 1 行ずつ追う実行器（`traceProgram`） |
+| `program-lines.js` | エディタの行と、問題文の行番号 (01) の対応（`toProgramLine` / `toEditorLine`） |
+| `problem-program.js` | 問題のプログラム・表・回数の答え・めざす表示を取り出す |
+| `edit-judge.js` | 書きかえの判定（`planEdit` → 動かす → `judgeEdit`）と、表示の比べ（`compareOutput`） |
+| `problem-kinds.js` / `problem-shape.js` | 問題の種類の名前 / データの形の検査（`validateProblemCourse`） |
+| `problem-lessons.js` | 問題のコースを `COURSES` のレッスンの形にする（チャレンジの `answerProblem: {course, step}`） |
+| `read-answer.js` | 書いた答えの読み方（全角・空白・いろいろなマイナス・「30円」・「1,000」を同じ数にする）と、値の書き方 |
+| `judge-answers.js` | 表と回数の答え合わせ。結果に正しい値を入れない |
+| `judge-blanks.js` | 空欄の判定（ちがう数・思いちがいの理由・表示の比べ） |
+| `run-program.js` | 書いたプログラムを本物の VM で動かす（`runProgram`）・判定に要る分だけ順に動かす（`runEditPlan`） |
+| `edit-keys.js` | プログラムを書く欄の Tab・Enter・Backspace |
+| `follow-steps.js` | 「1 行ずつ見る」の動き（変わった変数・次にその行が動く時点） |
+| `next-challenge.js` | ［次のチャレンジ］の行き先（課題から開いたときは、課題のチャレンジだけ） |
+| `answer.locale.js` | レッスン表の名前と、画面の文言（3 つの locale）。問題文・プログラム・一言は、日本語のデータのまま |
+
+#### 問題のデータの形
+
+コースは `{id, title, about, settings, lessons: [{id, title, steps}]}`。`settings` は「問題の約束」（`{indexBase: 1}` なら配列の添字は 1 から。
+省くと既定）。**答え（表の値・回数・めざす表示）はデータに書かない**。プログラムを追って求める。
+
+| 項目 | 種類 | 中身 |
+|---|---|---|
+| `id` `title` `task` `text` `note` | 全部 | id・題・課題の 1 行・問題文（段落の配列）・できたときの一言 |
+| `kind` | 全部 | `table`（表）/ `count`（回数）/ `blank`（空欄）/ `edit`（書きかえ） |
+| `src` | 全部 | プログラム。約束の行は書かない。`srcOf` で、ほかの問題のプログラムを使える |
+| `showTable` | 表のほか | いっしょに見せる、埋まった表の問題の id。回数の問題と、文（ヒントと一言も）に「表」がある問題では必ず要る |
+| `probe` | 表 | `{line, cols}`。`line` の行が終わるたびに、`cols` の式の値が表の 1 行になる。「もし」の行を指すと、「そうでなければ」までの全部 |
+| `names` `given` | 表 | 列の見出し（省くと `cols`）・はじめから埋めておく欄（1）と生徒が書く欄（0） |
+| `questions` | 回数 | `{text, of, line}`。`of` は `count`（実行した回数）か `checks`（条件を調べた回数） |
+| `blanks` `key` `why` | 空欄 | 記号ごとの選択肢・正解・思いちがいの選択肢の理由 |
+| `answer` `hints` | 書きかえ | 答えのプログラム・3 段階のヒント（1 つめに「書きかえる問題」と書く） |
+| `alt` | 書きかえ | 裏で数を変える組 `[元の書き方, 替えたあと]`。ありそうなまちがいを全部断れるまで足す |
+| `traps` | 書きかえ | 正解にしてはいけないまちがいの例 `[元の書き方, まちがい]`（テストで使う） |
+
+問題を足したら、`test/unit/lib/lessons/answer-problems/problems.test.js` の `COURSES` に入れる。形・答えが 1 つに決まること・
+空欄の総当たり・`traps`・答えの直書き・VM との一致を確かめる。
+
+#### 答えを書く画面（`components/lesson-answer/`）
+
+![表を埋める](screenshots/1201-answer-table-1366x650.png)
+
+`answerProblem` のあるチャレンジのあいだだけ、課題バーの下に出す。左にプログラムと「1 行ずつ見る」、右に答えを書く欄。
+空欄はプログラムの中で選び、書きかえは左のプログラムに書く。
+
+- **下の画面は変えない**: `containers/lesson-answer.jsx` を本体（`gui.jsx` の `flexWrapper`）の最初の子に置き、エディタとステージの上に重ねる。
+  重ねているあいだ、下の画面は `inert` にして、キーボードと読み上げから外す。おえる・ほかのチャレンジへ移ると、外れて元の画面にもどる。
+  ほかの作品を開いたとき（ファイルから読みこむ・新しい作品・課題の作品）も、レッスンをおえて、開いた作品を見せる。
+- 左の上のタブは絵で、押せない（ほかのタブへ移る入り口にしない）。課題バーの「ガイド」と、ヒントの無い問題の「ヒント」は出さない。
+- **動かす前に答える**: ▶ は、1 回答えるか答えを見るまで押せない（`aria-disabled` とツールチップ）。空いた欄・数でない欄は、知らせてそこへ
+  移り、答えた回数に数えない。
+- **▶ と確かめるボタンは同じ判定**: 空欄と書きかえでは、▶ でも［動かして確かめる］［動かす］と同じように確かめる。書きかえの ▶ は、初めから押せる。
+  選び直す・書きかえると、前の結果と「1 行ずつ見る」は消える。動かしているあいだに書きかえたときも、その結果は出さない。
+- **終わったと分かるようにする**: 「1 行ずつ見る」の始まりでは［はじめ］［戻る］、終わりでは［進む］［さいご］を押せない見た目にする
+  （`aria-disabled`。フォーカスは残る）。何も表示しないプログラムで ▶ を押すと、コンソールに「（このプログラムは、何も表示しません）」と出す。
+  行番号を押しても進む先が無いときは、いまの場所の文（「3 / 14　次に動くのは (03)」）を残したまま、その下に 1 行足す。
+  次に動く行なら「(03) が動くのは、ここが最後です」、もう動かない行なら「この先、(03) は動きません」。動くと消える。
+  終わらないくり返しで止まったときは、記録が途中で切れているだけなので、くり返しの中の行では「くり返しが終わらないので、(03) はこの先も動きます」。
+  解けたあとの ▶ では、コンソールの下の［次のチャレンジ］が見える所まで送る。
+- **まちがえたとき**: 表は、上から見て初めてずれた 1 か所だけに印を付け、「1 行ずつ見る」をその行の始まりから見せる。回数は、どの問いかを知らせる。
+  正しい値は出さない。空欄は、ちがう数と、思いちがいの理由（`why`）。書きかえは、止まった行と理由・元の行が消えたこと・ほかの数では合わないこと
+  （合わなかった 1 組を、「変えた所・いまの表示・めざす表示」で見せる）。
+- **表示の比べ**（`compare-table.jsx`）: 空欄と書きかえでは、「いまの表示」と「めざす表示」を行ごとに並べ、「ちがう」か ✓ を文字で付ける。書きかえでは、
+  動かす前から「めざす表示」が見える。めざす表示より多い行は 8 行まで見せ、残りは数で知らせる。
+- **書く欄のキー**: Tab は字下げ（選んだ行はまとめて）、Enter は前の行と同じ字下げ（「:」のあとはもう 1 段）、Esc のあとの Tab と Shift + Tab は欄の外へ出る。
+- **ヒント**: 書きかえの `hints` を、いまのヒントの吹き出しで 1 つずつ出す（`steps[].text`。訳さない文）。ほかのチャレンジとちがって自動では開かない
+  （先に自分で考える）。吹き出しは左のプログラムの右下（「1 行ずつ見る」が出ていれば、その上。
+  プログラムの行にかかるときは、右の欄の下の空き）、小さくした札は右の欄の左（タブの絵の上）に置き、問題文を隠さない。
+  1024×600 では、動かしたあとの空きが低い。左右のどちらにも入らないときは、ヒントの文を短くする（`trace-table-l2-edit`・
+  `array-index-l2-edit`・`trace-table-l3-edit` の 1 つめは 2 行まで、`trace-table-l3-edit` の 2 つめと 3 つめは 1 行。1 行は全角 20 字）。
+  `verify-lesson-answer.mjs` が、行やボタンを隠さないかを見る。
+  「ほかの数では合わない」の文が出て右の欄が長いときは、左に置く。最後のほうの行は隠れることがあるが、書きかえる行は読める
+  （書き足す `trace-table-l3-edit` では、1 つめで水を抜く (08)、2 つめからは書き足した (09) も）。
+  「1 行ずつ見る」が高くなると、吹き出しも上がって行を隠す。ひらがなでは、いまの場所の文を「3 / 14　つぎは (03)」と短くし、
+  漢字と同じくボタンの右の 1 行に収める。回数をまちがえたときの文（`followCount`）は、この言葉を「」で指すので、変えるときはいっしょに直す。
+- **［答えを見て、まねる］** は初めから押せ、答えを欄に入れて「できた」にする。書きかえだけは、答えのプログラムを右に出し（変わる行に色と ●）、
+  まねて書いて動かすと「できた」になる。［もう一度、自分で解く］で空にもどる（✓ は消えない）。
+- **「できた！」は重ねない**: 結果と［次のチャレンジ］は画面の中に出す。課題クリアになったときだけ「課題クリア！」を出す。
+- 書いた答えは `reducers/answer-problem.js` に、ページを開いているあいだだけ持つ（localStorage にもサーバーにも残さない）。
+  レッスンの記録を消す（「自分の記録ではない」）と、いっしょに消える。
+- 1024×600 と 1366×650 で、答え合わせの前は中を送らずに全部見える。文や表の行を増やすときは
+  `tools/playwright-verify/verify-lesson-answer.mjs` で確かめる（19 問を、マウスとキーボードだけの両方で最後まで解く。
+  ひらがなの表示では、書きかえがほかの数で合わないときのヒントを見る）。
+
+**種類を足すとき**は、`answer-kinds.jsx`（左のプログラムに書くものは `program-kinds.js`）に 1 つ足し、`answer.locale.js` の課題の 1 行（`STEP_TASKS_*`）に入れる。
+チャレンジに新しい日本語の名前（問題のデータの `title`）を付けるときは、同じファイルの `STEP_NAMES_HIRA`・`STEP_NAMES_EN` に足す。
+同じ種類でも名前がちがう（書きかえる・直す・書き足す）ので、名前は種類ではなく日本語の名前で引く。
+種類の形は `answer-kinds.jsx` の頭のコメント。
+
+| まちがえたとき | 正解のとき |
+|---|---|
+| ![表のまちがい](screenshots/1202-answer-table-wrong-1366x650.png) | ![表の正解](screenshots/1203-answer-table-right-1366x650.png) |
+
+| 回数を数える | 列の多い表（1024×600） |
+|---|---|
+| ![回数を数える](screenshots/1204-answer-count-1366x650.png) | ![列の多い表](screenshots/1205-answer-table-wide-1024x600.png) |
+
+| 空欄のまちがい | 書きかえ（動かす前） |
+|---|---|
+| ![空欄のまちがい](screenshots/1206-answer-blank-wrong-1366x650.png) | ![書きかえの、動かす前](screenshots/1207-answer-edit-1366x650.png) |
+
+| 書きかえのまちがい | 答えを見て、まねる |
+|---|---|
+| ![書きかえのまちがい](screenshots/1208-answer-edit-wrong-1366x650.png) | ![答えのプログラム](screenshots/1209-answer-edit-reveal-1366x650.png) |
+
+| 書きかえのヒント | ほかの数で合わない書きかえ |
+|---|---|
+| ![書きかえのヒント](screenshots/1210-answer-edit-hint-1366x650.png) | ![ほかの数で合わない書きかえ](screenshots/1212-answer-edit-other-numbers-1366x650.png) |
+
+#### 実行器で使える書き方
+
+- 代入（`a = 0, b = 1` も）・`+=` `-=` `*=` `/=` `%=`（変数だけ）・`表示する`・`もし`・`の間繰り返す`・`増やしながら / 減らしながら繰り返す`・コメント
+- 数・文字列・`真` / `偽`・配列と要素・`+ - * / ÷ %`・くらべる記号・`and` `or` `not`・`要素数`
+
+ほかの書き方（関数・入力・乱数など）は、黙って飛ばさず `error.kind: 'unsupported'` で止まる。式と文の意味は VM と同じ
+（例: `i を 1 から 5 まで` のくり返しのあとの i は 6。`-7 ÷ 2` は -4）。**次の 4 つは VM とちがい、その行で止まる**。
+まちがいに気づけるようにするため。
+
+| 書いたもの | VM | 実行器 |
+|---|---|---|
+| 配列の番号の外れ | 空の値で続ける | 使える番号を伝えて止まる |
+| まだ何も入っていない変数 | 0 で続ける | 変数の名前を伝えて止まる |
+| 0 での割り算 | `Infinity` などで続ける | 止まる |
+| 数の形の文字（`"3"`）の計算と大小 | 数として続ける | 止まる |
+
+そのため、**空欄は実行器で判定する**（`traceProgram` の `error` が無く、表示が `goalOf` と同じなら正解）。VM の表示だけを見ると、
+`array-index-l1-blank` では、番号の外れるまちがいの組が正解と同じ表示になる。
+
+記録の `steps` は「次に動く行と、その直前の変数」。くり返しの行（`i を 1 から …`）は、i に入れるときと、増やすたびに 1 回ずつ並ぶ。
+
+#### 行番号
+
+日本語タブの本文では、冒頭の「問題の約束」のコメントも 1 行に数えられる（約束が 1 行あると、プログラムの 1 行めがエディタの 2 行め）。
+問題文の (01) は約束の次の行なので、エディタの行番号・強調・誤りの行は `toProgramLine` / `toEditorLine` を通す。
+実行器の行は、はじめから問題文の番号。`a = 0, b = 1` のような 1 行は、`steps` に 2 回並ぶが、回数と表では 1 行として数える。プログラムを日本語タブに入れる・動かすときは、いつも `sourceOf` を通す（約束の行が付く。
+生徒が約束の行を消しても、上に行を足しても、問題文の番号は変わらない）。
+
+#### 書きかえの判定
+
+正解は、めざす表示になり、`alt` のどの数に替えても合うもの。書き方は問わない。空白と全角・半角のちがい・行の終わりの空白のちがいは見ない。
+`planEdit` が動かす本文を並べ、結果を `judgeEdit` に渡す。画面は VM で動かし（`run-program.js`）、`judgeEditByTrace` は実行器で動かす。
+正解でない理由は `error`（止まった）/ `output`（表示がちがう）/ `missing-line`（元の数の行が無い）/ `other-numbers`（ほかの数にすると合わない）。
+
+`other-numbers` のときは、`alt` の順に見て初めて合わなかった 1 組を `counterexample` で返し、画面が文にする
+（例:「たとえば「i を 1 から 3 まで」にすると、いまは「700円」、めざすのは「800円」です。」）。変えた所は、生徒が書いた行の頭から、替えた数まで。
+元の数が何か所にも書いてあるときは全部を替えるので、「同じ数を 2 か所とも替えると」と、替えた数を書く。
+表示が何行もあるときは、初めてちがう 1 行だけを、何行めかといっしょに見せる。途中で止まったときは、止まった行と理由を書く。
+答えのプログラムや、直す行は出さない。問題を足したら、文の期待値を `test/unit/components/lesson-answer-edit-words.test.js` に足す。
+
+**動かすのは、画面の VM とは別の、本物の VM**（`lib/lessons/isolated-vm.js` の `createIsolatedVm`）。数を変えて何回も動かすので、画面の VM で動かすと、
+生徒の作品・ステージ・コンソールが途中で変わる。`new VM()` をそのまま使わない: VM は拡張機能の登録先（scratch-vm の `central-dispatch`）をページに 1 つしか
+持たず、2 つめの VM が登録を替えると、そのあと画面で足した拡張機能が、捨てた VM のほうに入る。拡張機能を読み直す処理（`refreshBlocks`）も
+登録先を通って画面の VM に届くので、別の VM では止めてある。
+
+VM が黙って続けるまちがい（上の「実行器で使える書き方」の表の 4 つ）と終わらないくり返しは、先に実行器で見つけて、行と理由を伝える。実行器で追えない書き方（関数など）は VM だけで
+動かして判定し、「1 行ずつ見る」は出さない。入力を待つ命令は、答えを打つ所が無いので、使えないことをすぐに伝える。
 
 ### 英語の UI でも使う（locale ごとの `code`）
 
@@ -1314,6 +1493,44 @@ Ruby のコース R5（言語は Ruby・EPIC #2806）。ブロックのコース
     言わないと、ゴールしたのに「できた！」が出ない理由が画面から分からない。
   - 配列は 0 番目から数える（ブロックの「1 番目」は `[0]`）。`length`・`delete_at`・`push`（レッスン 5）、`each do |item|`（レッスン 7）。
 
+### コース「表で追う」のチャレンジ
+
+高校の「情報Ⅰ」のプログラムの問題を、動かす前に自分で追って読めるようにするコース（情報・高校 1 年生・きほん）。プログラムは
+共通テスト用プログラム表記の日本語で書く。問題はすべて自作で、しくみは上の「答えを書く問題」。コース id は `trace-table`。
+
+![レッスン表の日本語のコース](screenshots/1211-lessons-library-japanese-1366x650.png)
+
+| レッスン | チャレンジ | id | 課題の 1 行 |
+|---|---|---|---|
+| 1 貯金箱の合計（`trace-table-l1`） | 1 表を埋める | `trace-table-l1-table` | 動かす前に、変数の表を埋めましょう |
+| | 2 回数を数える | `trace-table-l1-count` | 表を見ながら、実行される回数を答えましょう |
+| | 3 書きかえる | `trace-table-l1-edit` | 毎日の合計を、1 日ずつ表示するように書きかえましょう |
+| 2 駐車場の料金（`trace-table-l2`） | 1 表を埋める | `trace-table-l2-table` | 動かす前に、変数の表を埋めましょう |
+| | 2 回数を数える | `trace-table-l2-count` | 表を見ながら、実行される回数を答えましょう |
+| | 3 空欄を埋める | `trace-table-l2-blank` | 空欄を選んで、1 日の上限をつけましょう |
+| | 4 直す | `trace-table-l2-edit` | 条件を調べる順番のまちがいを、直しましょう |
+| 3 水そうがいっぱいになるまで（`trace-table-l3`） | 1 表を埋める | `trace-table-l3-table` | 動かす前に、変数の表を埋めましょう |
+| | 2 回数を数える | `trace-table-l3-count` | 表を見ながら、実行される回数を答えましょう |
+| | 3 書き足す | `trace-table-l3-edit` | 水を抜いた回数も表示しましょう |
+
+### コース「配列と番号」のチャレンジ
+
+「何番めか」を入れた変数を使って、配列から値を取り出すコース（情報・高校 1 年生・きほん）。「表で追う」の続きで、コース id は `array-index`。
+
+| レッスン | チャレンジ | id | 課題の 1 行 |
+|---|---|---|---|
+| 1 いちばん暑い日（`array-index-l1`） | 1 表を埋める | `array-index-l1-table` | 動かす前に、変数の表を埋めましょう |
+| | 2 空欄を埋める | `array-index-l1-blank` | 空欄を選んで、いちばん寒い日の気温を表示しましょう |
+| | 3 書きかえる | `array-index-l1-edit` | 同じ気温なら、あとの日を選ぶように書きかえましょう |
+| 2 前の日とくらべる（`array-index-l2`） | 1 表を埋める | `array-index-l2-table` | 動かす前に、変数の表を埋めましょう |
+| | 2 空欄を埋める | `array-index-l2-blank` | 空欄を選んで、いちばん大きく増えた日を表示しましょう |
+| | 3 直す | `array-index-l2-edit` | 途中で止まるプログラムを、直しましょう |
+| 3 食堂でいちばん売れたもの（`array-index-l3`） | 1 表を埋める | `array-index-l3-table` | 動かす前に、変数の表を埋めましょう |
+| | 2 空欄を埋める | `array-index-l3-blank` | 空欄を選んで、いちばん売れたものを表示しましょう |
+| | 3 書き足す | `array-index-l3-edit` | 売り上げの合計も表示しましょう |
+
+どちらのコースも発展は無く、19 問とも必須。できた印・クラスの課題・先生の進み具合は、ほかのコースと同じしくみで動く。
+
 ### 小学生向けのコースの標準課題（指導案）
 
 小学生向けのコース（書籍『小学生から楽しむ きらきら Ruby プログラミング』の各章への入り口）の標準課題は、
@@ -2081,7 +2298,8 @@ partner: {
 
 - **上の帯**: 紫のヘッダー（← 戻る ／ 「レッスンを選ぶ」）、その下の薄い紫の帯に**検索ボックス** ＋ 区切り ＋
   **言語のボタン**（選んでいるものはオレンジ・`aria-pressed`）。言語のボタンは**コースがある言語だけ**出す
-  （いまは「ブロック」と「Ruby」。日本語のコースができたら自然に出る。`libraryLanguages`）。
+  （「ブロック」「Ruby」「日本語」。`libraryLanguages`）。**日本語のコースは、日本語タブのある表示（ja / ja-Hira）でだけ一覧に出す**
+  （下の「日本語のコースを出す表示」）。
   帯は 1 行に収め、はみ出すボタンは横にスクロールする（SP）。
 - **ジャンルへのリンク（2 段目）**: 1 ページに縦に並べ、帯の 2 段目に**ジャンル（カテゴリ）へのリンク**を出す
   （色の点＋名前。押すとそのジャンルの見出しまでスクロール）。コースごとのボタンは出さない（コースが増えると 1 行に
@@ -2528,6 +2746,7 @@ partner: {
   （`hideHint` は閉じずに小さくする。下の「ヒントの吹き出し」の「小さくする」）。
   吹き出し（下の「ヒントの吹き出し」）は `containers/lesson-mode.jsx` の `<LessonTaskBar>` の次に置いた
   `containers/lesson-hint.jsx` が出す。ヒントが無いチャレンジでは自動で開かず、ボタンも無効。
+  答えを書く問題（`answerProblem`）だけは、ヒントがあっても自動で開かない（先に自分で考えるため）。
   自動で開くのはレッスンモードに入ったあとなので、「保存しますか」の確認・レッスン表とは重ならない。
   ウェルカムバルーンはレッスンモードのあいだ出さず、SP の「スマホ用の画面です」の案内は
   閉じる（上の「はじめての人向けの表示と重ねない」）。SP 縦の「横向きにしてください」は吹き出しより上に出て、
@@ -2597,6 +2816,7 @@ partner: {
   | `sprite-list`・`backdrop` | スクリプトエリア | 画面の左下（左端から 8px） |
   | `palette`・`extension-button`・`code-area` | スクリプトエリア | 画面の右下（右端から 8px） |
   | `ruby-editor` | ルビーのエディタ | 画面の右下（右端から 8px） |
+  | `answer-program`（答えを書く問題の、左のプログラム） | 左のプログラム | 左のプログラムの右下（その右端から 5px。「1 行ずつ見る」が出ていれば、その上）。プログラムの行にかかるときは、空いていれば右の欄の右下 |
   | スプライトとパレットの両方（`alsoTarget` のあるページ） | スクリプトエリア | スクリプトエリアの右下（その右端から 5px） |
   | 甲子園の練習ゲームが右の列に出ているときの、`palette`・`extension-button`・`code-area`・`ruby-editor` | 上のグループのまま | スクリプトエリア（ルビータブではエディタ）の右下（その右端から 5px） |
   | 「何行目でしょう？」の問いの札が出ているときの、上のどのページも | 上のグループのまま | ルビーのエディタの右下（その右端から 5px） |
@@ -3549,8 +3769,14 @@ GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム�
 | `lesson_skip` | レッスン 0 の「どこでしょう？」を 1 回もまちがえずに答え、「できた！」の「レッスン n へ進む」を押した（飛ばした回数を見て、レッスン 0 が要らない子の割合を知る） | チャレンジ id（押したときの「どこでしょう？」） | 上の 4 つ |
 | `material_open` | レッスン表・「できた！」の関連する教材のリンクを押した（上の「関連する教材」） | 教材の id（コースのデータにあるものだけ） | `course_id`（そのコース）。ほかの 5 つは `undefined` |
 | `url_open` | `?lesson=` の URL で開いた（上の「レッスンを URL で開く」。ページを開いたときに 1 回） | `exact`（書いてあった id のまま見つかった）／`alias`（対応表でつないで見つかった）／`fallback`（チャレンジかレッスンが無く、その上を開いた）／`not_found`（どれも無く、コースの一覧を開いた）。URL の値そのものは送らない | `course_id`・`lesson_id`・`challenge_id`（開いたもの。開かなかった段は `undefined`）。ほかの 3 つは `undefined` |
+| `first_answer_ok`／`first_answer_ng` | 答えを書く問題で、初めの答えが合った／ちがった（下の「初めの答え」） | チャレンジ id | 上の 4 つ。書いた答えは送らない |
+| `course_mostly_done` | コースの数えるチャレンジ（レッスン表のバーと同じ数）の 7 割（切り上げ。10 個なら 7 個、9 個でも 7 個）を終えた。どのコースでも送る。**同じ端末では、1 つのコースに 1 回だけ**（記録を消してやり直しても送らない）。この計測が入る前に 7 割を終えていたコースは送らない | コースの id | `course_id`。ほかの 5 つは `undefined` |
 | `activity_diagram_open` | ブロックを右クリック →「アクティビティ図」でパネルを開いた（下の「アクティビティ図（ブロックを右クリックして描く）」。**レッスンモードの外でも送る**。メニューから開くたびに 1 回送る（開いたまま別のブロックで開き直したときも送る）） | `sprite`／`stage`（図にしたスクリプトがスプライトのものかステージのものか） | レッスンモードの中なら上の 4 つ（いまのチャレンジ）、外なら 4 つとも `undefined`（レッスン中かどうかは `challenge_id` があるかで見る） |
 
+- **初めの答え**（`first_answer_ok` / `first_answer_ng`）: 1 つのチャレンジで 1 回だけ、初めに［答え合わせ］［動かして確かめる］［動かす］（▶ も同じ）を
+  押したときの結果を送る。ページを開き直しても、もう送らない。空・数でないものと、書きかえのプログラムをもとのまま動かしたときは、答えに数えない。
+  ［答えを見て、まねる］を先に押したチャレンジでは送らない。レッスンの記録を消したあとは別の人なので、あらためて数える。
+  もう送ったかは `smalruby:lessonSentOnce` に持つ（`sent-once.js`。イベントの名前と id だけで、答えも合ったかも持たない）。
 - **ヒントの滞在時間**（`hint_view` の `seconds`）: ページごとに、**そのページを出してから、次のページ・前のページへ
   移る・吹き出しを閉じる（×・「おわり」）・「できた！」になる・チャレンジを閉じる／ほかのチャレンジを開く**までの秒
   （整数に丸める）。1 ページを見おわるたびに 1 回送る（ページを出したときには送らない）。同じページを閉じて開き直すと、
@@ -3594,6 +3820,11 @@ GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム�
 | ファイル | 説明 |
 |---------|------|
 | `packages/scratch-gui/src/lib/lessons/images/` | チャレンジの `image` に使う画像（`courses.js` で import する） |
+| `packages/scratch-gui/src/lib/lessons/answer-problems/` | 答えを書く問題のデータと、実行器・判定・検査（上の「答えを書く問題」） |
+| `packages/scratch-gui/src/lib/lessons/isolated-vm.js` | 画面の VM に触らない、別の VM を作る（書きかえの［動かす］） |
+| `packages/scratch-gui/src/components/lesson-answer/` / `src/containers/lesson-answer.jsx` / `src/reducers/answer-problem.js` | 答えを書く問題の画面・つなぐコンテナ・書いた答え |
+| `tools/playwright-verify/verify-lesson-answer.mjs` | 答えを書く問題を、2 つの大きさで最後まで解いて確かめる・画像を撮る |
+| `packages/scratch-gui/test/unit/lib/lessons/answer-problems/` / `test/helpers/trace-ja-on-vm.js` / `test/helpers/to-match-vm.js` | そのテストと、本物の VM で動かして行ごとの記録を取りくらべる補助 |
 | `packages/scratch-gui/src/lib/lessons/card-color.js` | レッスン表のカードの色の決め方（ブロックをなかまごとに数える・いちばん多いなかま、同数ならメイン） |
 | `packages/scratch-gui/src/lib/lessons/courses.js` | コース・レッスン・チャレンジのデータと検索。locale ごとの Ruby を選ぶ `localizeCode` / `challengeCodeFor` / `challengeCodeCandidates`。ふりかえりのクイズを作る `challengeQuiz` と形を確かめる `validateQuiz` |
 | `packages/scratch-gui/src/lib/lessons/lessons.locale.js` | 文言（en / ja / ja-Hira。`src/locales/*.js` に spread） |
@@ -3650,6 +3881,7 @@ GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム�
 | `packages/scratch-gui/src/lib/lessons/insert-sprite-code.js` | 「プログラムを入れる」で `spriteCodes` をそれぞれのスプライトに入れる（いなければライブラリから足す） |
 | `packages/scratch-gui/src/lib/lessons/sprite-names.js` | コースのキャラクター（Shimaraby / Shimacat）の言語ごとの名前（足すときの名前・どの言語の名前でも探す・「スプライトを選ぶ」の一覧。`containers/sprite-library.jsx` がマーカー付きで使う） |
 | `packages/scratch-gui/src/lib/lessons/lesson-analytics.js` | GA の計測の判断（`stepLessonAnalytics`。前の状態・今の状態・時刻から送るイベントを決める純粋関数）と、ボタンで決まるイベントを送る `sendLessonEvent`（上の「GA の計測」） |
+| `packages/scratch-gui/src/lib/lessons/sent-once.js` | この端末で 1 回だけ送る計測の、もう送ったものの控え（`claimOnce`） |
 | `packages/scratch-gui/src/containers/lesson-analytics.jsx` | GA の計測のコンテナ（描画しない。state を渡して `analytics.event` に送る）。`gui.jsx` のマーカー `lesson mode` の中に常時マウント |
 | `packages/scratch-gui/test/unit/lib/lessons/lesson-analytics.test.js` / `test/unit/containers/lesson-analytics.test.jsx` | GA の計測の unit テスト（イベントの名前・項目・ヒントの滞在時間・送らない項目） |
 | `packages/scratch-gui/src/lib/lessons/lesson-progress-sync.js` | クラスの課題へ進み具合を送るときの決まり（送る中身・本人の確認を出すか・「前」・送らなくてよいか・失敗の扱い）の純粋関数と、本人の確認の答えの保存（design.md の「本人の確認」「進み具合の送り方」） |
@@ -3683,7 +3915,7 @@ GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム�
 | `packages/scratch-gui/src/lib/lessons/announcements.js` | お知らせのデータ（`ANNOUNCEMENTS`・`defineAnnouncement`・`validateAnnouncement`） |
 | `packages/scratch-gui/test/unit/lib/lessons/library-current.test.js` | いまやっているチャレンジ（`currentChallengeFocus`・`currentCardScrollTop`）とお知らせのデータの unit テスト |
 | `packages/scratch-gui/src/components/lesson-materials/` | 関連する教材の 1 行のカルーセル（レッスン表と「できた！」に置く。種類のアイコン `materialIcon`） |
-| `packages/scratch-gui/src/lib/lessons/library-filter.js` | レッスン表の検索（`filterCourseStatuses`）・出す言語（`libraryLanguages`）・ジャンルのリンク（`categoryNavItems` / `showCategoryNav` / `currentCategory`）・コースの並び（`sortCoursesByCategory`） |
+| `packages/scratch-gui/src/lib/lessons/library-filter.js` | レッスン表の検索（`filterCourseStatuses`）・いまの表示の言葉で一覧に出すコース（`coursesForLocale`）・出す言語（`libraryLanguages`）・ジャンルのリンク（`categoryNavItems` / `showCategoryNav` / `currentCategory`）・コースの並び（`sortCoursesByCategory`） |
 | `packages/scratch-gui/test/unit/lib/lessons/library-filter.test.js` | 上の unit テスト |
 | `packages/scratch-gui/src/lib/lessons/library-fold.js` | レッスン表を開いたときのたたみ方（`initialFoldState`・いま進めているコース `currentCourseId`・閉じた行の丸 `lessonDots`・いまのカードのスクロールの位置 `currentCardScrollTop`・見せたいレッスンへのスクロールの位置 `focusedLessonScrollTop`。純粋関数） |
 | `packages/scratch-gui/test/unit/lib/lessons/library-fold.test.js` | 上の unit テスト（全部できた・いま・つぎ・後ろ、検索中、課題だけの表、`focusLessonId`、コースのたたみ、見せたいレッスンへのスクロールの位置） |
@@ -3733,6 +3965,7 @@ GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム�
 |------|------|------|
 | URL パラメータ | `lesson` | `<コース id>/<レッスン id>/<チャレンジ id>`（後ろは省いてよい）。そのチャレンジを始める・レッスン表を開く（上の「レッスンを URL で開く」） |
 | localStorage | `smalruby:lessonProgress` | チャレンジ ID → できた日時（とコース・レッスン） |
+| localStorage | `smalruby:lessonSentOnce` | この端末で 1 回だけ送る計測の、もう送ったものの名前（`course_mostly_done <コース id>`・`first_answer <チャレンジ id> <記録を消した日時>`）。上の「GA の計測」 |
 | localStorage | `smalruby:lessonReadiness` | じゅんびチェックの記録（コース → 土台のチャレンジ → `{correct, answeredAt, clearedAt?}`）と、「先にじゅんびチェックをする？」を聞いた日時（コース → 日時）、記録を消した日時（`clearedAt?`）。下の「じゅんびチェック」 |
 | localStorage | `smalruby:lessonAssignmentConsent` | 本人の確認の答え（課題 × 席 × 席に入った人（参加した時刻、無ければトークンの短いハッシュ）→ `{answer: mine\|cleared\|none, beforeIds, decidedAt}`。新しいものから 50 件） |
 | localStorage | `smalruby:lessonRole` | ペアのチャレンジで生徒が前回**選んだ**役と、そのときの出席番号のペアの印（`{role: 'shimaraby'\|'shimacat', pair: '3-7'\|null}`）。既定の役・出席番号で決まった役は書かない |

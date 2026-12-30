@@ -80,11 +80,11 @@ const hintPageCount = (found) => found.challenge.steps.length + (hasLastResort(f
 /**
  * チャレンジを始めたら、ヒントの 1 ページ目を自動で開くか。ヒントのあるチャレンジは全部開く（ヒントを表示した
  * まま操作することに気づかない子が多いため・#2129 の Q1）。読むときに邪魔なら「－」で小さくする。
- * ヒントの無いチャレンジは開かない。
+ * ヒントの無いチャレンジは開かない。答えを書く問題も開かない（先に自分で考える。困ったら、課題バーの「ヒント」で開く）。
  * @param {{lesson: object, challenge: object}} found - findChallenge の結果。
  * @returns {boolean} 自動で開くか。
  */
-const autoOpensHint = (found) => hintPageCount(found) > 0;
+const autoOpensHint = (found) => hintPageCount(found) > 0 && !found.challenge.answerProblem;
 
 const closedState = {
     courseId: null,
@@ -159,6 +159,8 @@ const initialState = {
     libraryAssignmentOnly: false,
     // 最後に課題から開いた課題のチャレンジ id（#2300）。「おさらい」の「課題にもどる」の行き先。レッスンを閉じても消さない
     lastAssignmentChallengeId: null,
+    // 最後に開いたチャレンジのコース。レッスンを閉じても消さない（日本語タブの無い表示でも、開いたコースをレッスン表に残す）
+    lastCourseId: null,
     // クラスの課題へ進み具合を送ってほしい回数（クラスの画面を開いたとき・#1600）。
     // containers/lesson-progress-sync.jsx が、増えたら送る（取りこぼしの追いつき）
     progressSendRequest: 0,
@@ -260,6 +262,7 @@ const reducer = function (state, action) {
             return {
                 ...state,
                 courseId: found.course.id,
+                lastCourseId: found.course.id,
                 lessonId: found.lesson.id,
                 challengeId: found.challenge.id,
                 pendingChallengeId: null,
@@ -793,6 +796,7 @@ export {
     prevHint,
     markChallengeCompleted,
     reloadProgress,
+    CLEAR_PROGRESS,
     clearProgress,
     requestProgressSend,
     dismissCompleted,

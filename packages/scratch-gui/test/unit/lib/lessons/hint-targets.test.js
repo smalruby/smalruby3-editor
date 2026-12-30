@@ -15,6 +15,7 @@ import {
     findHintFocusElement,
     findHintFocusRect,
     findHintClearance,
+    findHintCornerArea,
     findHintLookRects,
     findHintTargetRect,
     findRubyLineAtPoint,
@@ -1335,6 +1336,77 @@ describe('hint groups: the place to press decides the place to look at and the p
         expect(hintGroup(HINT_TARGETS.RUBY_EDITOR, document)).toMatchObject({
             look: HINT_TARGETS.RUBY_EDITOR,
             corner: HINT_CORNERS.RIGHT,
+        });
+    });
+
+    test('the program of an answer problem is not hidden by the balloon from its line numbers, nor is the goal', () => {
+        expect(hintGroup(HINT_TARGETS.ANSWER_PROGRAM, document)).toMatchObject({
+            look: HINT_TARGETS.ANSWER_PROGRAM,
+            corner: HINT_CORNERS.CODE_AREA,
+            area: HINT_TARGETS.ANSWER_PROGRAM,
+        });
+    });
+
+    describe('the balloon of an answer problem (1024x600)', () => {
+        const group = () => hintGroup(HINT_TARGETS.ANSWER_PROGRAM, document);
+        const add = (testId, ...box) => {
+            const element = document.createElement('div');
+            element.dataset.testid = `lesson-answer-${testId}`;
+            element.getBoundingClientRect = () => rect(...box);
+            document.body.appendChild(element);
+        };
+        const place = (height) => {
+            const balloon = { width: 352, height };
+            const viewport = { width: 1024, height: 600 };
+            const area = findHintCornerArea(group(), document, balloon, viewport);
+            const { left, top } = computeHintCornerPlacement({ corner: group().corner, balloon, viewport, ...area });
+            return [left, top];
+        };
+        // 左のプログラムの最後の行と、右の欄のボタンの下の端
+        const show = ({ lines, buttons, followed = true }) => {
+            add('program-area', 9, 86, 536, 592);
+            add('panel', 544, 86, 1016, 592);
+            // エディタ（Monaco）の行
+            const row = document.createElement('div');
+            row.className = 'view-line';
+            row.getBoundingClientRect = () => rect(9, 178, 60, lines);
+            document.querySelector('[data-testid="lesson-answer-program-area"]').appendChild(row);
+            add('reveal', 559, buttons - 30, 718, buttons);
+            if (followed) add('foot', 9, 532, 535, 591);
+        };
+
+        test('stands at the bottom of the program, above the panel to follow line by line while it is shown', () => {
+            show({ lines: 274, buttons: 424, followed: false });
+            expect(place(214)).toEqual([179, 378]);
+            add('foot', 9, 532, 535, 591);
+            expect(place(214)).toEqual([179, 318]);
+        });
+
+        test('goes to the free place on the right when it would hide lines of the program', () => {
+            show({ lines: 418, buttons: 403 });
+            expect(place(190)).toEqual([659, 402]);
+        });
+
+        test('a balloon of two lines hides neither the program nor the buttons after a run', () => {
+            // trace-table-l2-edit（9 行）は右の欄の下、array-index-l2-edit（7 行）は左
+            show({ lines: 394, buttons: 404 });
+            expect(place(166)).toEqual([659, 426]);
+        });
+
+        test('a balloon of two lines stays on the left under a shorter program', () => {
+            show({ lines: 346, buttons: 426 });
+            expect(place(166)).toEqual([179, 366]);
+        });
+
+        test('leaves the lines to change readable while the panel tells the other numbers', () => {
+            show({ lines: 394, buttons: 494 });
+            // (06) の下の端は 322
+            expect(place(166)).toEqual([179, 366]);
+        });
+
+        test('stays on the left when it would hide the buttons on the right too', () => {
+            show({ lines: 394, buttons: 404 });
+            expect(place(214)).toEqual([179, 318]);
         });
     });
 
