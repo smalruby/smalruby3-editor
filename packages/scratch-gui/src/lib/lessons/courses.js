@@ -1,6 +1,7 @@
 // === Smalruby: This file is Smalruby-specific (lesson courses data) ===
 // コース › レッスン › チャレンジのデータ。形の説明は docs/lessons/README.md。
 // 文言は lessons.locale.js（message descriptor の id で引く）。
+import { CONNECT_STEP_KIND } from './hint-pages';
 import { HINT_FOCUS, HINT_TARGETS } from './hint-targets';
 import arrowKeysImage from './images/arrow-keys.svg';
 import turnAngleImage from './images/turn-angle.svg';
@@ -2224,10 +2225,11 @@ const CHAT_HAPPY = /^(うれしい|happy)$/i;
 const CHAT_SLEEPY = /^(ねむい|sleepy)$/i;
 const CHAT_MOOD = /^(うれしい|ねむい|happy|sleepy)$/i;
 
-// ペア・グループでやるチャレンジの 2 ページ目「メッシュにつなごう」（#2060）。チャレンジを始めると作品を読み込み
-// 直すので、前のチャレンジからつながったままかは生徒にはわからない。つながっていれば次のページへ進めばよいと書く。
+// ペア・グループでやるチャレンジの 2 ページ目「メッシュにつなごう」（#2060）。つながっていれば、このページは
+// 出さない（hint-pages.js。前のチャレンジからつながったままのことが多い）。
 // 文はどのチャレンジでも同じなので共通の文言（クラスの中は出席番号でつながる）。kind = 'pair'（2 人）/ 'group'（3 人以上）
 const connectStep = (kind = 'pair') => ({
+    kind: CONNECT_STEP_KIND,
     target: HINT_TARGETS.PRACTICE_PARTNER,
     title: message(`gui.lessons.chat.connect.${kind}`),
     classroomTitle: message(`gui.lessons.chat.connect.${kind}.inClass`),
@@ -2235,7 +2237,7 @@ const connectStep = (kind = 'pair') => ({
 
 // 役のあるチャレンジの「役を決めよう」のページ（つなぐページの次）。役を決めるのがどの操作かわかるよう、つなぐページから
 // 分け、吹き出しで課題バーの役のボタンを指す。文はどのチャレンジでも同じ共通の文言（シマネコの役でも入れかえない
-// `.asShimacat`）。役を選ぶと、このページに「〜の役を選んだよ」が出る（lesson-role.js の roleStepNote）
+// `.asShimacat`）。つながっていない（ひとりの）ときは出さない（hint-pages.js）。役を選ぶと、このページに「〜の役を選んだよ」が出る（lesson-role.js の roleStepNote）
 const roleStep = () => ({
     kind: ROLE_STEP_KIND,
     target: HINT_TARGETS.ROLE_PICKER,
@@ -2340,7 +2342,7 @@ const chatLesson3 = defineLesson({
             steps: withDiagramFirst('chat-l3-mesh-signal', [
                 { target: HINT_TARGETS.EXTENSION_BUTTON, spotlight: true },
                 // つなぎ方はクラスの中と外で違う（クラスの中は出席番号でつながる）
-                { target: HINT_TARGETS.PRACTICE_PARTNER, classroom: true },
+                { kind: CONNECT_STEP_KIND, target: HINT_TARGETS.PRACTICE_PARTNER, classroom: true },
                 {
                     target: HINT_TARGETS.PALETTE,
                     alsoTarget: HINT_TARGETS.SPRITE_LIST,
@@ -2684,7 +2686,7 @@ const chatLesson4 = defineLesson({
                     blocks: chatL4Code((w) => `${w.v} = answer\nbroadcast("${w.message}")\n`),
                 },
                 // つなぎ方はクラスの中と外で違う（クラスの中は出席番号でつながる）
-                { target: HINT_TARGETS.PRACTICE_PARTNER, classroom: true },
+                { kind: CONNECT_STEP_KIND, target: HINT_TARGETS.PRACTICE_PARTNER, classroom: true },
                 roleStep(),
                 { target: HINT_TARGETS.GREEN_FLAG },
             ]),

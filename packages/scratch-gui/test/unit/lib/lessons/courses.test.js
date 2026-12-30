@@ -41,6 +41,7 @@ import {
 } from '../../../../src/lib/lessons/courses';
 import { validateGoal } from '../../../../src/lib/lessons/goal';
 import { rubyToBlocksXml } from '../../../../src/lib/lessons/hint-blocks';
+import { CONNECT_STEP_KIND } from '../../../../src/lib/lessons/hint-pages';
 import { HINT_FOCUS, HINT_TARGETS } from '../../../../src/lib/lessons/hint-targets';
 import { ROLE_STEP_KIND } from '../../../../src/lib/lessons/lesson-role';
 import { validatePartQuiz } from '../../../../src/lib/lessons/part-quiz';
@@ -1874,16 +1875,36 @@ describe('chat course: how to connect over the mesh, in and outside a class', ()
         expect(step.target).toBe('practice-partner');
     });
 
-    test.each(Object.keys(LOCALES))('the shared connect page says to go on if already connected (%s)', (locale) => {
-        const next = {
-            ja: 'つながっていれば次へ',
-            'ja-Hira': 'つながっていれば つぎへ',
-            en: 'if already connected, go on',
-        }[locale];
-        ['pair', 'group'].forEach((kind) => {
-            expect(LOCALES[locale][`gui.lessons.chat.connect.${kind}`]).toContain(next);
-            expect(LOCALES[locale][`gui.lessons.chat.connect.${kind}.inClass`]).toContain(next);
-        });
+    // つながっていればこのページを出さない（lib/lessons/hint-pages.js）ので、「もうつながっていれば次へ」は書かない
+    test.each(Object.keys(LOCALES))(
+        'the shared pages have a line for one person and one for a pair (%s)',
+        (locale) => {
+            const [alone, pair, group] = {
+                ja: ['ひとり: ', 'ペア: ', 'グループ: '],
+                'ja-Hira': ['ひとり: ', 'ペア: ', 'グループ: '],
+                en: ['On your own: ', 'In a pair: ', 'In a group: '],
+            }[locale];
+            [
+                ['connect.pair', pair],
+                ['connect.pair.inClass', pair],
+                ['connect.group', group],
+                ['connect.group.inClass', group],
+                ['role', pair],
+                ['role.asShimacat', pair],
+            ].forEach(([key, together]) => {
+                const lines = LOCALES[locale][`gui.lessons.chat.${key}`].split('\n');
+                expect(lines).toHaveLength(3);
+                expect(lines[1].startsWith(alone)).toBe(true);
+                expect(lines[2].startsWith(together)).toBe(true);
+            });
+        },
+    );
+
+    test('every page that tells how to connect, and only those, can be passed over once connected', () => {
+        const connectPages = allChallenges().flatMap((c) =>
+            c.steps.map((s, i) => (s.kind === CONNECT_STEP_KIND ? `${c.id}:${i + 1}` : null)).filter(Boolean),
+        );
+        expect(connectPages.sort()).toEqual(ALL_CONNECT.map(([id, number]) => `${id}:${number}`).sort());
     });
 
     test.each(Object.keys(LOCALES))('4-1 and 4-2 tell a pair to check the mesh status and history (%s)', (locale) => {
@@ -2000,8 +2021,8 @@ describe('chat course: deciding the roles on a page of its own', () => {
 
     test.each(Object.keys(LOCALES))('the role page tells the buttons, and what to do alone (%s)', (locale) => {
         const words = {
-            ja: ['課題バー', '「シマラビの役」', '「シマネコの役」', 'ひとりなら'],
-            'ja-Hira': ['かだいバー', '「シマラビの やく」', '「シマネコの やく」', 'ひとりなら'],
+            ja: ['課題バー', '「シマラビの役」', '「シマネコの役」', 'ひとり: '],
+            'ja-Hira': ['かだいバー', '「シマラビの やく」', '「シマネコの やく」', 'ひとり: '],
             en: ['task bar', '"Shimaraby"', '"Shimacat"', 'On your own'],
         }[locale];
         const text = LOCALES[locale]['gui.lessons.chat.role'];

@@ -43,8 +43,9 @@ export const useHintAutoAdvance = ({ vm, current, hint, activeTab, onNext, onSho
     const hasWrongPlaceTip = Boolean(wrongPlaceTip);
     const autoAdvance = Boolean(lesson && lesson.autoAdvanceHints);
     const session = hint ? hint.session : null;
-    const index = hint ? hint.index : null;
-    const pageKey = `${session}:${index}`;
+    // 画面に出す番号（index）は、前のページが飛ばされると変わるので使わない
+    const stepIndex = hint ? hint.stepIndex : null;
+    const pageKey = `${session}:${stepIndex}`;
 
     // 押したもの（チャレンジを開き直したら数え直す）
     const paletteClicksRef = useRef([]);
@@ -125,7 +126,7 @@ export const useHintAutoAdvance = ({ vm, current, hint, activeTab, onNext, onSho
             }
         }, CHECK_INTERVAL_MS);
         return () => window.clearInterval(timer);
-        // ページ（session と index）ごとに様子を取り直す（ほかの値は latest から読む）
+        // ページ（session と stepIndex）ごとに様子を取り直す（ほかの値は latest から読む）
     }, [autoAdvance, vm, pageKey]);
 
     return tip;

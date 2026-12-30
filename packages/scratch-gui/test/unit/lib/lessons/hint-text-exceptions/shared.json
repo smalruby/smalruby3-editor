@@ -2,10 +2,6 @@
     "notRevised": {
         "pointsVaguely": {
             "gui.lessonHint.readDiagram.answer": 2
-        },
-        "tooLong": {
-            "gui.lessons.chat.connect.pair": 98,
-            "gui.lessons.chat.connect.pair.inClass": 94
         }
     }
 }

@@ -98,10 +98,10 @@ const LessonHintContainer = ({
     const [rendered, setRendered] = useState({ blocks: null, xml: null, error: false });
     // 「プログラムを入れる」を試して失敗したときのわけ（変換のエラーの文言）。ページが変わったら・開き直したら消す
     const [insertErrors, setInsertErrors] = useState([]);
-    const hintIndex = hint ? hint.index : null;
+    const hintStepIndex = hint ? hint.stepIndex : null;
     const hintVisible = Boolean(hint && hint.visible);
     const hintSession = hint ? hint.session : null;
-    useEffect(() => setInsertErrors([]), [hintIndex, hintVisible, hintSession]);
+    useEffect(() => setInsertErrors([]), [hintStepIndex, hintVisible, hintSession]);
 
     useEffect(() => {
         if (!blocks) return () => {};
@@ -259,6 +259,8 @@ const LessonHintContainer = ({
             note={step ? roleStepNote(step, role ? { role, source: roleSource } : null) || step.note || null : null}
             onNext={onNextHint}
             onPrev={onPrevHint}
+            // ページを見分ける番号。つながった・切れたときに番号（index）だけが変わっても、同じページのままにする
+            page={hint.stepIndex}
             // 図を読むページ（「図を理解しよう」の 1 ページ目と、読んで作るチャレンジの全部のページ）
             reading={isReadDiagram(current.challenge) || Boolean(step && step.kind === UNDERSTAND_STEP_KIND)}
             ruby={step ? localizeCode(step.ruby, intl.locale) : null}
@@ -291,7 +293,9 @@ LessonHintContainer.propTypes = {
         visible: PropTypes.bool.isRequired,
         // 小さくして札だけを残しているか
         minimized: PropTypes.bool,
+        // 画面に出す番号（飛ばしたページは数えない）と、`steps` の番号（同じページなら変わらない）
         index: PropTypes.number.isRequired,
+        stepIndex: PropTypes.number.isRequired,
         count: PropTypes.number.isRequired,
         step: PropTypes.object,
         spotlight: PropTypes.bool.isRequired,
