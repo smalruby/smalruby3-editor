@@ -119,6 +119,7 @@ const ClassroomTeacherModal = ({
         onDeleteMember,
         onRefreshDetail,
         onSelectMember,
+        messagesByLocale,
         onOpenSubmission,
         onReturnSubmission,
         onSetHiddenFromPeers,
@@ -627,6 +628,7 @@ const ClassroomTeacherModal = ({
                         kickRequestsBySeat={kickRequestsBySeat}
                         lessonProgress={lessonProgress}
                         members={members}
+                        messagesByLocale={messagesByLocale}
                         noBackButton
                         selectedClassroom={selectedClassroom}
                         selectedMember={selectedMember}

@@ -7,6 +7,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import React, { useState } from 'react';
 import { IntlProvider } from 'react-intl';
 import TeacherClassDetail from '../../../src/components/classroom-modal/teacher-class-detail.jsx';
+import en from '../../../src/locales/en.js';
 import ja from '../../../src/locales/ja.js';
 
 const work = (seat, over = {}) => ({
@@ -85,6 +86,18 @@ describe('出した作品の一覧（A5）', () => {
     test('名前を書いていない作品は「名前はそのまま」', () => {
         show([work(5, { projectName: '前の課題名', projectNameWritten: false })]);
         expect(nameIn(rows()[0])).toBe('名前はそのまま');
+    });
+
+    test('印の無い古い提出の、はじめの題名は、先生の画面がほかの言語でも名前とみなさない', () => {
+        render(
+            <IntlProvider locale="en" messages={en}>
+                <Detail
+                    members={[work(5, { projectName: 'スモウルビーのプロジェクト', projectNameWritten: null })]}
+                    messagesByLocale={{ en, ja }}
+                />
+            </IntlProvider>,
+        );
+        expect(nameIn(rows()[0])).toBe('Name not changed');
     });
 
     test('退室した生徒の提出も出し、返却した作品は印で分かる', () => {

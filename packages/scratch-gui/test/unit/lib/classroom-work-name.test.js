@@ -71,8 +71,8 @@ describe('rejoinedWorkName', () => {
 });
 
 describe('submittedWorkName — 先生の一覧に出す名前（A5）', () => {
-    const shown = (projectName, projectNameWritten, messages = ja) =>
-        submittedWorkName({ projectName, projectNameWritten }, '05 チャット', messages);
+    const shown = (projectName, projectNameWritten) =>
+        submittedWorkName({ projectName, projectNameWritten }, '05 チャット', { en, ja });
 
     test('自分で書いた印があれば、その名前', () => {
         expect(shown('転校生のためのチャット', true)).toBe('転校生のためのチャット');
@@ -96,6 +96,8 @@ describe('submittedWorkName — 先生の一覧に出す名前（A5）', () => {
 
     test('100 字で切られた課題名も、課題名とみなす', () => {
         const long = 'あ'.repeat(120);
-        expect(submittedWorkName({ projectName: 'あ'.repeat(100), projectNameWritten: null }, long, ja)).toBeNull();
+        expect(
+            submittedWorkName({ projectName: 'あ'.repeat(100), projectNameWritten: null }, long, { ja }),
+        ).toBeNull();
     });
 });

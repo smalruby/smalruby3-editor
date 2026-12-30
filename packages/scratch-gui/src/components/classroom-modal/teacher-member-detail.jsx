@@ -9,7 +9,7 @@ import ClassroomButton from './classroom-button.jsx';
 import styles from './classroom-modal.css';
 import ClassroomStatusIcon from './classroom-status-icon.jsx';
 import LessonMemberDetail from './lesson-member-detail.jsx';
-import TeacherWorkList from './teacher-work-list.jsx';
+import TeacherWorkList, { seatNumberOf } from './teacher-work-list.jsx';
 
 // 提出時刻は日付つきで書く（別の日の提出と見分けるため）。値が無い・読めないときは何も出さない
 // （そのまま Date にすると「Invalid Date」や 1970 年の時刻が出てしまう）。
@@ -23,12 +23,6 @@ const formatSubmittedAt = (iso, locale) => {
         hour: '2-digit',
         minute: '2-digit',
     });
-};
-
-// 「seat-04」→ 4（確認の文で「出席番号 4」と読む）。
-const seatNumberOf = (memberId) => {
-    const n = parseInt(String(memberId || '').replace('seat-', ''), 10);
-    return Number.isNaN(n) ? memberId : n;
 };
 
 const TeacherMemberDetail = ({
@@ -53,6 +47,7 @@ const TeacherMemberDetail = ({
     replacedSubmissionIds = null,
     onShowNewSubmission = null,
     assignmentName = '',
+    messagesByLocale,
     onSelectMember = null,
     showWorkList = false,
 }) => {
@@ -754,6 +749,7 @@ const TeacherMemberDetail = ({
                 assignmentName={assignmentName}
                 focusMemberId={leftMemberRef.current}
                 members={members}
+                messagesByLocale={messagesByLocale}
                 onSelect={handleOpenFromList}
             />
         );
@@ -773,6 +769,8 @@ const TeacherMemberDetail = ({
 TeacherMemberDetail.propTypes = {
     /** The name of the assignment now, for the list of the submitted works. */
     assignmentName: PropTypes.string,
+    /** The messages of every language, for the list of the submitted works. */
+    messagesByLocale: PropTypes.objectOf(PropTypes.object),
     /** (memberId or null) → opens the seat, or goes back to the list. Needed with showWorkList. */
     onSelectMember: PropTypes.func,
     /** While no seat is chosen, the names of the submitted works are listed (#5722). */

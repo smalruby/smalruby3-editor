@@ -48,14 +48,15 @@ const workNameOf = ({ written, assignmentName, defaultName, messagesByLocale = {
  * @param {?string} submission.projectName - 提出の名前
  * @param {?boolean} submission.projectNameWritten - 「自分で書いた」印。無い古い提出は null
  * @param {string} assignmentName - いまの課題名。印の無い古い提出は、これと違う名前なら書いたものとみなす
- * @param {object} [messages] - いまの言語の訳（はじめの題名を名前とみなさないため）
+ * @param {object} [messagesByLocale] - 言語ごとの訳（はじめの題名は、全部の言語で見くらべる）
  * @returns {?string} 名前。書いていなければ null
  */
-const submittedWorkName = ({ projectName, projectNameWritten }, assignmentName, messages = {}) => {
+const submittedWorkName = ({ projectName, projectNameWritten }, assignmentName, messagesByLocale = {}) => {
     const name = cut(projectName);
     if (!name || projectNameWritten === false) return null;
     if (projectNameWritten === true) return name;
-    const isWritten = name !== cut(assignmentName) && isUserProjectTitle(name, DEFAULT_TITLE_MESSAGE, { messages });
+    const isWritten =
+        name !== cut(assignmentName) && isUserProjectTitle(name, DEFAULT_TITLE_MESSAGE, messagesByLocale);
     return isWritten ? name : null;
 };
 

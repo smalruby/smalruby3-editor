@@ -123,6 +123,7 @@ const isAssignmentPreviewEmpty = (pages) =>
 const TeacherClassDetail = ({
     selectedClassroom,
     members,
+    messagesByLocale,
     selectedMember,
     isLoading,
     error,
@@ -1536,6 +1537,7 @@ const TeacherClassDetail = ({
                             commentDrafts={memberCommentDrafts}
                             memberMap={memberMap}
                             members={members}
+                            messagesByLocale={messagesByLocale}
                             selectedMember={selectedMember}
                             showSubmission={!lessonCtx || submitsWork}
                             showWorkList={activeTab === 'members' && collectsWork}
@@ -1570,6 +1572,7 @@ TeacherClassDetail.propTypes = {
     errorTitle: PropTypes.string,
     isLoading: PropTypes.bool,
     members: PropTypes.arrayOf(PropTypes.object).isRequired,
+    messagesByLocale: PropTypes.objectOf(PropTypes.object),
     noBackButton: PropTypes.bool,
     onBack: PropTypes.func,
     onCopyInviteLink: PropTypes.func.isRequired,
