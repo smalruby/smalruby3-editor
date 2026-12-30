@@ -52,7 +52,7 @@ const makeEditor = (text) => {
     };
 };
 
-const setup = ({ japanese = PROGRAM, active = true } = {}) => {
+const setup = ({ japanese = PROGRAM, active = true, unnumbered = 0 } = {}) => {
     const runtime = new EventEmitter();
     runtime._primitives = { operator_letter_of: () => '' };
     runtime.targets = [];
@@ -71,6 +71,7 @@ const setup = ({ japanese = PROGRAM, active = true } = {}) => {
         getMonaco: () => monaco,
         getIntl: () => createIntl({ locale: 'ja', messages: ja }),
         isActive: () => active,
+        getUnnumberedLineCount: () => unnumbered,
     });
     const { ruby, sourceMap } = dnclToRuby(japanese);
     const sayLine = ruby.split('\n').findIndex((line) => line.includes('console.puts')) + 1;
@@ -240,6 +241,66 @@ describe('DnclRuntimeWarnings', () => {
         violate(0);
         expect(lastMarkers(monaco)).toEqual([expect.objectContaining({ startLineNumber: 5 })]);
         warnings.dispose();
+    });
+
+    // A lesson runs the program with the choices in its blanks and the rules of the course on its top; the editor keeps
+    // showing the blanks (#5808)
+    describe('a lesson which shows another text than it runs', () => {
+        const RULE = '# すべての配列の添字は 0 から始まる。';
+        const FILLED = '    表示する(言う内容[回数 - 1])';
+        const runBlanks = (after = []) => {
+            const rows = [...PROGRAM.split('\n'), ...after];
+            const shown = rows.map((row, i) => (i === 3 ? '    表示する(【ア】)' : row)).join('\n');
+            const japanese = [RULE, ...rows].join('\n');
+            const lesson = setup({ japanese });
+            lesson.editor.setValue(shown);
+            const { converter, ruby, sourceMap, warnings } = lesson;
+            warnings.startRun({ converter, code: ruby, sourceMap, japanese, shown });
+            return { ...lesson, japanese };
+        };
+
+        test.each([
+            ['stops', true],
+            ['goes on', false],
+        ])('tells the line of a blank when the program %s', (_name, stopped) => {
+            const { monaco, told, violate, warnings } = runBlanks();
+            violate(0, 'letter', stopped);
+            warnings.flush();
+            expect(told).toEqual([expect.objectContaining({ key: 'C1:line:4', line: 4, label: '(04)' })]);
+            expect(lastMarkers(monaco)).toEqual([expect.objectContaining({ startLineNumber: 4 })]);
+            warnings.dispose();
+        });
+
+        test('does not take another line with the same code as the choice', () => {
+            const { told, violate, warnings } = runBlanks([FILLED]);
+            violate(0);
+            warnings.flush();
+            expect(told).toEqual([expect.objectContaining({ line: 4 })]);
+            warnings.dispose();
+        });
+
+        // The editor gives no number to the rules the student pasted on the top: (01) is the line after them
+        test('tells the number the editor shows, and marks the line under the rules', () => {
+            const japanese = `${RULE}\n${PROGRAM}`;
+            const { converter, monaco, ruby, sourceMap, told, violate, warnings } = setup({
+                japanese,
+                unnumbered: 1,
+            });
+            warnings.startRun({ converter, code: ruby, sourceMap, japanese, shown: japanese });
+            violate(0);
+            warnings.flush();
+            expect(told).toEqual([expect.objectContaining({ line: 5, label: '(04)' })]);
+            expect(lastMarkers(monaco)).toEqual([expect.objectContaining({ startLineNumber: 5 })]);
+            warnings.dispose();
+        });
+
+        test('finds the line by its code once the lesson ended and the editor has the choices', () => {
+            const { editor, japanese, monaco, violate, warnings } = runBlanks();
+            editor.setValue(japanese);
+            violate(0);
+            expect(lastMarkers(monaco)).toEqual([expect.objectContaining({ startLineNumber: 5 })]);
+            warnings.dispose();
+        });
     });
 
     test('moves the editor to the line pressed in the console', () => {

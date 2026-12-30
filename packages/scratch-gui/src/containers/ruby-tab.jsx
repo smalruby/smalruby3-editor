@@ -2060,6 +2060,7 @@ const RubyTab = (props) => {
                             code,
                             sourceMap: runSourceMap,
                             japanese: runJapanese,
+                            shown: lessonToRun ? lessonToRun.program : null,
                         };
                         // The green flag on the other tabs finds the lines through this run (Issue #2858).
                         lastJapaneseRunRef.current = { targetId: vm.editingTarget.id, ...warningsRun };
@@ -2189,6 +2190,11 @@ const RubyTab = (props) => {
             getMonaco: () => monacoRef.current,
             getIntl: () => intlRef.current,
             isActive: () => dnclModeRef.current,
+            // The same count as `lessonLineNumbers`, for the numbers of the console
+            getUnnumberedLineCount: () => {
+                const shownLesson = getLessonProgram();
+                return shownLesson ? promiseLineCount(shownLesson.program) : 0;
+            },
         });
 
         window.smalruby = window.smalruby || {};
@@ -2428,6 +2434,12 @@ const RubyTab = (props) => {
     useEffect(() => {
         if (!showsLesson && runtimeWarningsRef.current) runtimeWarningsRef.current.goOn();
     }, [showsLesson]);
+    // A choice in a blank does not change the text of the editor, and the next problem is not an edit: take the wavy
+    // lines of the last run off here
+    const lessonValues = lessonProgram ? lessonProgram.values : null;
+    useEffect(() => {
+        if (runtimeWarningsRef.current) runtimeWarningsRef.current.clearMarkers();
+    }, [lessonProgramId, lessonValues]);
     // The lesson ended: the program the student wrote or chose becomes the program of the project, as if it had been
     // written in the Japanese tab.
     useKeptLessonProgram(
@@ -2540,6 +2552,8 @@ const RubyTab = (props) => {
         readOnly: lessonIsLocked,
         readOnlyMessage: { value: lessonNote || '' },
         renderLineHighlight: lessonIsLocked ? 'none' : 'line',
+        // A program which is only read shows the wavy lines of its run too (Monaco hides them by default)
+        renderValidationDecorations: lesson ? 'on' : 'editable',
         scrollBeyondLastLine: !lesson,
     };
 

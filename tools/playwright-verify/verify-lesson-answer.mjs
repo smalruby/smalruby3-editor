@@ -259,6 +259,15 @@ const compareRows = () =>
     page.locator(`${id('compare')} tbody tr`).evaluateAll((rows) => rows.map((row) => [...row.cells].map((cell) => cell.textContent)));
 const leftovers = () => page.locator(`${id('message')}, ${id('follow')}, ${id('panel')} tr[data-same], ${id('console')}`).count();
 
+// 動かしているあいだの知らせの波線が付いた行
+const runtimeMarks = () =>
+    page.evaluate(() =>
+        window.monaco.editor
+            .getModelMarkers({ owner: 'smalruby-dncl-runtime-warning' })
+            .map(({ startLineNumber }) => startLineNumber));
+// 画面に描かれている波線の数（印があっても、エディタの設定で描かれないことがある）
+const drawnWaves = () => page.locator('.monaco-editor .squiggly-warning').count();
+
 // 「(NN) 行目で止まりました」の文・「いまの表示」・コンソールが同じか（コンソールの知らせは「ここで止まりました」の 1 つだけ）
 const checkStopped = async (name, line, shown) => {
     await page.waitForSelector(id('message'));
@@ -271,6 +280,14 @@ const checkStopped = async (name, line, shown) => {
         said.includes(`(${line}) 行目で止まりました`) && now.join() === shown.join() && lines.join() === shown.join() &&
             warnings.length === 1 && warnings[0].includes('ここで止まりました') && !warnings[0].includes('続けます'),
         { said, now, lines, warnings });
+    const marks = await runtimeMarks();
+    const drawn = await drawnWaves();
+    check(`${name}: コンソールの行番号と波線が、文と同じ行`,
+        warnings.length === 1 && warnings[0].includes(`(${line})`) && marks.join() === String(Number(line)) && drawn > 0, { warnings, marks, drawn });
+    await page.evaluate(() => window.monacoEditor.setPosition({ lineNumber: 1, column: 1 }));
+    await page.locator(`${CONSOLE} ${byId('smalruby-console-warning-line')}`).click();
+    const at = await page.evaluate(() => window.monacoEditor.getPosition().lineNumber);
+    check(`${name}: コンソールの行番号を押すと、その行へ移る`, at === Number(line), at);
     const rest = await page.evaluate(() => window.smalruby.vm.runtime.threads.length);
     const label = await page.getAttribute(RUN, 'aria-label');
     check(`${name}: 止まったあと、動いているものが残らず、▶ がまた押せる`,
@@ -372,6 +389,24 @@ const blank = async () => {
     await page.click(id('check'));
     await checkStopped('空欄', '06', []);
     await shot('blank-stopped');
+    for (const [name, button] of [['▶', RUN], ['旗', id('flag')]]) {
+        await blankOf('ア').first().selectOption('s');
+        await page.waitForTimeout(300);
+        check(`${name} の前: 選び直すと、波線が消える`, (await runtimeMarks()).length === 0 && (await drawnWaves()) === 0, await runtimeMarks());
+        await blankOf('ア').first().selectOption('i');
+        await page.click(button);
+        await checkStopped(`空欄（${name}）`, '06', []);
+    }
+    await page.click(id('check'));
+    await checkStopped('空欄（そのまま、もう一度）', '06', []);
+    await go('array-index-l1-blank');
+    check('ほかの問題へ移ると、波線が消える', (await runtimeMarks()).length === 0 && (await drawnWaves()) === 0, await runtimeMarks());
+    await go('array-index-l3-blank');
+    await page.click(id('check'));
+    await checkStopped('空欄（もどって、もう一度）', '06', []);
+    await page.click(byId('lesson-task-bar-end'));
+    await page.waitForTimeout(1000);
+    check('レッスンをおえると、波線が消える', (await runtimeMarks()).length === 0 && (await drawnWaves()) === 0, await runtimeMarks());
 };
 
 const edit = async () => {
@@ -430,6 +465,13 @@ const edit = async () => {
     await write(first);
     await page.waitForTimeout(1200);
     check('直すと、印が消える', (await marked()).length === 0, await marked());
+
+    // 冒頭に約束の行を貼っても、コンソールの番号は、文・余白の番号と同じ（約束の行は数えない）
+    await write(`# すべての配列の添字は 1 から始まる。\n${first}\n表示する(1 / 0)`);
+    await page.click(id('check'));
+    await page.waitForSelector(byId('smalruby-console-warning-line'));
+    const numbered = [await message(), await page.locator(byId('smalruby-console-warning-line')).allTextContents(), await runtimeMarks()];
+    check('約束の行を貼っても、コンソールの番号が文と同じ', numbered[0].includes('(05) 行目で止まりました') && numbered[1].join() === '(05)' && numbered[2].join() === '6', numbered);
 
     // 答えの直書き・行を消す・正しい別の書き方・自動置換
     await write('i を 1 から 5 まで 1 ずつ増やしながら繰り返す:\n    a = 0\n表示する("合計10円")\n表示する("合計30円")\n表示する("合計60円")\n表示する("合計100円")\n表示する("合計150円")');
