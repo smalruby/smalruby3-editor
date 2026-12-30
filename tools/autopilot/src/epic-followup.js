@@ -102,6 +102,7 @@ function renderFollowUpEpicBody({ epic, title }) {
         `- 子は #${epic} の topic のコードの上で直すものなので、**#${epic} が develop に入ってから**着手する`
             + `（子の本文の \`autopilot-after: #${epic}\`）。`,
         '- 見た目を変える子は、実装の前に動くモックアップで人間と同意する（`.claude/rules/ui-mockup-first.md`）。それまでは 🙋 のまま。',
+        `- 先生と生徒のストーリーは #${epic} のものを引き継ぐ（\`docs/autopilot/epic-story.md\`）。`,
         `- この EPIC は #${epic} の sub-issue にしない（#${epic} の完了を止めない）。`,
         '',
         CHILDREN_HEADING,

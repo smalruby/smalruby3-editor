@@ -10,7 +10,7 @@
 //   node capture-classroom-login-carousel.mjs
 //     # only cuts from the docs screenshots that are there now
 //
-// 0220 (the "Current assignment status" panel) has no script that takes it, so it is
+// 0220 (the "Assignment status" panel) has no script that takes it, so it is
 // always cut from the docs screenshot as it is.
 //
 // The images go to packages/scratch-gui/src/components/classroom-teacher-modal/.
@@ -43,7 +43,7 @@ const SLIDES = [
         clip: { x: 28, y: 56, width: 660, height: 384 },
     },
     {
-        // Slide 3: the "Current assignment status" panel on the editor.
+        // Slide 3: the "Assignment status" panel on the editor.
         out: 'carousel-3-status-panel.png',
         source: '0220-teacher-status-panel.png',
         script: null,

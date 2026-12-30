@@ -20,7 +20,7 @@ import {
 import { useForgetIfMovedWhileHidden } from '../lib/kept-state.js';
 import { lacksVerifiedMicrosoftEmail } from '../lib/microsoft-verified-email.js';
 import { getUrlParams } from '../lib/url-params.js';
-import { showAlertWithTimeout } from '../reducers/alerts.js';
+import { closeAlertsWithId, showAlertWithTimeout } from '../reducers/alerts.js';
 import {
     closeTeacherModal,
     clearClassroomSession,
@@ -128,9 +128,8 @@ const ClassroomTeacherModal = ({ visible = true }) => {
     // below must not re-run (and dispatch again) on every render.
     const resetForAnotherTeacherRef = useRef(null);
     resetForAnotherTeacherRef.current = () => {
-        teacher.setClassrooms([]);
-        teacher.setSelectedClassroom(null);
-        teacher.setMembers([]);
+        teacher.forgetTeacher();
+        setMemberDrafts({});
         dispatch(clearTeacherSelection());
     };
 
@@ -190,6 +189,9 @@ const ClassroomTeacherModal = ({ visible = true }) => {
         if (teacherIdToken) {
             dispatch(setTeacherLoggedIn(true));
             saveTeacherLogin(teacherAuthProvider);
+            // Logged in from the login screen without pressing the notice's 「ログインしなおす」 (#3863):
+            // the 「login expired」 notice is answered, so it goes away instead of staying over the screen.
+            if (!prevToken) dispatch(closeAlertsWithId('classroomTeacherSessionExpired'));
             // Logged in again after the login expired (#1990).
             const resume = sessionResumeRef.current;
             sessionResumeRef.current = null;
@@ -232,7 +234,7 @@ const ClassroomTeacherModal = ({ visible = true }) => {
         if (teacherIdToken) dispatch(setTeacherUnreadCount(unreadCount));
     }, [dispatch, teacherIdToken, unreadCount]);
 
-    // Remember the assignment being worked on for "いまの課題を開く".
+    // Remember the assignment being worked on for "前に開いた課題を開く".
     const selectedClassroomId = teacher.selectedClassroom && teacher.selectedClassroom.classroomId;
     const selectedClassroomGroupId =
         (teacher.selectedClassroom && teacher.selectedClassroom.groupId) ||
@@ -483,7 +485,9 @@ const ClassroomTeacherModal = ({ visible = true }) => {
         googleCourseAccess: teacher.googleCourseAccess,
         isVerifyingGoogleCourseAccess: teacher.isVerifyingGoogleCourseAccess,
         onVerifyGoogleCourseAccess: teacher.handleVerifyGoogleCourseAccess,
-        selectedGoogleCourse: teacher.selectedGoogleCourse,
+        today: teacher.today,
+        googleCoursesStatus: teacher.googleCoursesStatus,
+        googleImport: teacher.googleImport,
         googleSignInRef: teacher.googleSignInRef,
         googleButtonShown: teacher.googleButtonShown,
         onGoogleLogin: teacher.handleGoogleLogin,
@@ -509,8 +513,22 @@ const ClassroomTeacherModal = ({ visible = true }) => {
         onPostAssignment: teacher.handlePostAssignment,
         onShowGoogleCourses: teacher.handleShowGoogleCourses,
         onLoadGoogleCourses: teacher.handleLoadGoogleCourses,
-        onSelectGoogleCourse: teacher.handleSelectGoogleCourse,
-        onConfirmGoogleImport: teacher.handleConfirmGoogleImport,
+        onChooseGoogleAccount: teacher.handleChooseGoogleAccount,
+        onGoOnImport: teacher.handleGoOnImport,
+        onImportCourses: teacher.handleImportCourses,
+        onLeaveImport: teacher.handleLeaveImport,
+        onRetryImport: teacher.handleRetryImport,
+        standardAssign: teacher.standardAssign,
+        standardIndex: teacher.standardIndex,
+        standardLeft: teacher.standardLeft,
+        unassignedGroups: teacher.unassignedGroups,
+        onAssignUnassigned: teacher.handleAssignUnassigned,
+        onContinueStandard: teacher.handleContinueStandard,
+        onAddStandardUnit: teacher.handleAddUnit,
+        onAssignStandard: teacher.handleAssign,
+        onChooseStandardUnit: teacher.handleChooseUnit,
+        onLeaveStandardAssign: teacher.handleLeaveStandardAssign,
+        onLoadStandardIndex: teacher.handleLoadStandardIndex,
         onUpdateAssignmentName: teacher.handleUpdateAssignmentName,
         kickRequestsBySeat: teacher.kickRequestsBySeat,
         lessonProgress: teacher.lessonProgress,
@@ -550,7 +568,9 @@ const ClassroomTeacherModal = ({ visible = true }) => {
         onAssignmentCancelDescribeFromStarter: teacher.handleAssignmentCancelDescribeFromStarter,
         onAssignmentSave: teacher.handleAssignmentSave,
         groups: teacher.groups,
+        groupsKnown: teacher.groupsKnown,
         groupsLoaded: teacher.groupsLoaded,
+        idToken: teacher.idToken,
         teacherEmail: teacherEmailFromToken(teacher.idToken),
         selectedGroup: teacher.selectedGroup,
         onSelectGroup: teacher.handleSelectGroup,

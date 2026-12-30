@@ -96,14 +96,27 @@ footer{max-width:1200px;margin:0 auto;padding:0 48px 24px;font-size:12px}
 .use dl{margin:0;display:grid;grid-template-columns:max-content 1fr;gap:6px 16px;max-width:60em}.use dt{font-weight:700}.use dd{margin:0}
 .about p{max-width:52em;margin:0 0 6px}.about .facts{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px;padding:0;list-style:none}
 @media (max-width:620px){.use dl{grid-template-columns:1fr}.use dd{margin-bottom:6px}}
+.cos p{margin:0 0 8px;max-width:52em}.cos table{font-size:14px}.cos .part{display:inline-block;margin-left:6px;font-size:12px;font-weight:700}
+.cos .scroll{margin:0 0 12px}.cos h3{font-size:14px;margin:16px 0 4px}.cos summary{cursor:pointer;color:var(--action);font-weight:700;min-height:36px;display:flex;align-items:center}
+.cos summary::before{content:"▶";font-size:10px;margin-right:6px}.cos details[open] summary::before{content:"▼"}
+.cos .kokuji{margin:0 0 10px;padding:10px 16px;border:1px solid var(--border);border-radius:.5rem;max-width:60em;display:grid;grid-template-columns:max-content 1fr;gap:6px 14px}.cos .kokuji dt{font-weight:700}.cos .kokuji dd{margin:0}
+.cos .ext,.info .ext{display:inline;white-space:normal}
+@media (max-width:620px){.cos table,.cos tbody,.cos tr,.cos td{display:block}.cos tr:first-child{display:none}.cos tr{padding:8px 10px;border-bottom:1px solid rgba(0,0,0,.08)}.cos tr:last-child{border-bottom:0}
+.cos td{padding:0;border:0}.cos td:first-child{font-size:12px;font-weight:700}.cos td:last-child{font-size:13px}.cos .kokuji{grid-template-columns:1fr;gap:2px}.cos .kokuji dd{margin-bottom:6px}}
+[hidden]{display:none!important}
+.band .year{align-self:flex-start;margin-bottom:4px;padding:1px 8px;border-radius:999px;background:#fff;color:var(--action-dark);font-weight:700}
+.previous{border:1px solid var(--border);border-radius:.5rem;margin:16px 0;padding:0 16px}.previous summary{cursor:pointer;color:var(--action);font-weight:700;min-height:44px;display:flex;align-items:center}
+.previous summary::-webkit-details-marker{display:none}.previous summary::before{content:"▶";font-size:10px;margin-right:6px}.previous[open] summary::before{content:"▼"}
+.previous p{margin:0}.edition{background:#E9F1FC;border-color:#9DBDEA}.edition a{font-weight:700}
+.edition[data-newer]{margin-top:0}.title .lbl .pill{padding:0 8px;line-height:1.4}
 </style>
 </head>
 <body>
 <header class="head"><a class="back" href="../../../">← スモウルビーに戻る</a><span class="sep" aria-hidden="true"></span><nav class="crumb" aria-label="パンくずリスト"><a href="../../">標準課題</a> › <a href="../../es/">小学校</a> › <b>きょうからプログラマー（小学校）</b></nav></header>
 <main>
-<div class="title"><div><h1>きょうからプログラマー（小学校）</h1><p class="lbl" style="margin:2px 0 0">小4・教科を問わない（総合的な学習の時間・算数・理科などのプログラミング）・総則 第3の1(3)イ・1時間・版 1.0.0</p><p class="way"><b>授業での使い方</b> <span>① 最初の5分の台本を読んで、先生が試す</span> <span>② <a href="#times">スモウルビーの地図</a>を映すか、印刷する</span> <span>③ 授業で［<a href="#share">生徒に配る</a>］のURLを見せる</span></p></div><div class="actions"><div class="lesson"><span class="cap">先生が試すとき</span><a class="btn secondary" href="../../../?lesson=kyou-kara-programmer" data-lesson="kyou-kara-programmer">レッスンを開く</a><span class="lbl">パソコンかタブレットで開くと、レッスンが始まります。</span></div><div class="lesson"><span class="cap">スモウルビーで課題を配り、提出を集めるとき</span><a class="btn primary" href="../../../">＋ クラス管理でこの単元を課題にする</a><span class="lbl">エディタを開き、設定の「クラス管理」から課題を作ります。</span></div></div></div>
+<div class="title"><div><h1>きょうからプログラマー（小学校）</h1><p class="lbl" style="margin:2px 0 0">小4・教科を問わない（総合的な学習の時間・算数・理科などのプログラミング）・<a href="#course-of-study" data-to-tab>学習指導要領 総則 第3の1(3)イ</a>・1時間・<b class="pill">2026年度版</b>・版 1.0.0</p><p class="way"><b>授業での使い方</b> <span>① 最初の5分の台本を読んで、先生が試す</span> <span>② <a href="#times">スモウルビーの地図</a>を映すか、印刷する</span> <span>③ 授業で［<a href="#share">生徒に配る</a>］のURLを見せる</span></p></div><div class="actions"><div class="lesson"><span class="cap">先生が試すとき</span><a class="btn secondary" href="../../../?lesson=kyou-kara-programmer" data-lesson="kyou-kara-programmer">レッスンを開く</a><span class="lbl">パソコンかタブレットで開くと、レッスンが始まります。</span></div><div class="lesson"><span class="cap">スモウルビーで課題を配り、提出を集めるとき</span><a class="btn primary" href="../../../">＋ クラス管理でこの単元を課題にする</a><span class="lbl">エディタを開き、設定の「クラス管理」から課題を作ります。</span></div></div></div>
 <p class="lead"><b>学ぶこと:</b> スモウルビーのレッスン「きょうからプログラマー」と合わせて使う、小学 4〜6 年のプログラミングの時間。最初の時間は、プロジェクターで「スモウルビーの地図」を見せて画面の部分の名前を覚え、ヒントを見ながら進めるレッスンの進め方をやって見せてから、レッスン 0「スモウルビーをたんけんしよう」に進む。1 時間が 1 つの課題。</p>
-<div class="tab-row"><h2>授業で使う資料</h2><div class="tabs" role="tablist"><a class="tab" role="tab" href="#times" aria-controls="times" aria-selected="true">時間ごとの資料</a><a class="tab" role="tab" href="#rubric" aria-controls="rubric" aria-selected="false">評価規準</a><a class="tab" role="tab" href="#share" aria-controls="share" aria-selected="false">生徒に配る</a></div></div>
+<div class="tab-row"><h2>授業で使う資料</h2><div class="tabs" role="tablist"><a class="tab" role="tab" href="#times" aria-controls="times" aria-selected="true">時間ごとの資料</a><a class="tab" role="tab" href="#rubric" aria-controls="rubric" aria-selected="false">評価規準</a><a class="tab" role="tab" href="#share" aria-controls="share" aria-selected="false">生徒に配る</a><a class="tab" role="tab" href="#course-of-study" aria-controls="course-of-study" aria-selected="false">学習指導要領</a></div></div>
 <section class="panel" id="times" role="tabpanel"><h2 class="vh">時間ごとの資料</h2>
 <div class="scroll"><table>
 <tr><th scope="col">時間</th><th scope="col">題</th><th scope="col">生徒用<span class="use-for">（映すか、印刷して配る）</span></th><th scope="col">先生用</th></tr>
@@ -118,6 +131,23 @@ footer{max-width:1200px;margin:0 auto;padding:0 48px 24px;font-size:12px}
 <p class="url"><a href="../" data-student-entrance>https://smalruby.app/assignments/kyou-kara-programmer/</a></p>
 <p class="lbl">その日の時間を開かせるときは、URLの後ろに <code>#時間の名前</code> を付けます（例: <code>https://smalruby.app/assignments/kyou-kara-programmer/#first-step</code>）。</p></div>
 <div class="qr"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 41 41" width="160" height="160" shape-rendering="crispEdges" role="img" aria-label="https://smalruby.app/assignments/kyou-kara-programmer/ のQRコード"><rect width="41" height="41" fill="#fff"/><path fill="#000" d="M4 4h7v1h-7zM12 4h4v1h-4zM18 4h3v1h-3zM22 4h1v1h-1zM26 4h2v1h-2zM30 4h7v1h-7zM4 5h1v1h-1zM10 5h1v1h-1zM15 5h2v1h-2zM20 5h4v1h-4zM25 5h1v1h-1zM28 5h1v1h-1zM30 5h1v1h-1zM36 5h1v1h-1zM4 6h1v1h-1zM6 6h3v1h-3zM10 6h1v1h-1zM13 6h1v1h-1zM15 6h1v1h-1zM17 6h1v1h-1zM19 6h1v1h-1zM21 6h1v1h-1zM23 6h4v1h-4zM30 6h1v1h-1zM32 6h3v1h-3zM36 6h1v1h-1zM4 7h1v1h-1zM6 7h3v1h-3zM10 7h1v1h-1zM12 7h1v1h-1zM14 7h1v1h-1zM16 7h1v1h-1zM18 7h2v1h-2zM23 7h2v1h-2zM27 7h2v1h-2zM30 7h1v1h-1zM32 7h3v1h-3zM36 7h1v1h-1zM4 8h1v1h-1zM6 8h3v1h-3zM10 8h1v1h-1zM12 8h5v1h-5zM18 8h1v1h-1zM22 8h1v1h-1zM27 8h1v1h-1zM30 8h1v1h-1zM32 8h3v1h-3zM36 8h1v1h-1zM4 9h1v1h-1zM10 9h1v1h-1zM12 9h1v1h-1zM14 9h3v1h-3zM20 9h1v1h-1zM22 9h2v1h-2zM26 9h1v1h-1zM28 9h1v1h-1zM30 9h1v1h-1zM36 9h1v1h-1zM4 10h7v1h-7zM12 10h1v1h-1zM14 10h1v1h-1zM16 10h1v1h-1zM18 10h1v1h-1zM20 10h1v1h-1zM22 10h1v1h-1zM24 10h1v1h-1zM26 10h1v1h-1zM28 10h1v1h-1zM30 10h7v1h-7zM12 11h1v1h-1zM14 11h1v1h-1zM16 11h1v1h-1zM19 11h4v1h-4zM24 11h2v1h-2zM27 11h1v1h-1zM4 12h1v1h-1zM8 12h1v1h-1zM10 12h4v1h-4zM15 12h2v1h-2zM21 12h1v1h-1zM23 12h4v1h-4zM29 12h5v1h-5zM36 12h1v1h-1zM4 13h2v1h-2zM7 13h1v1h-1zM11 13h1v1h-1zM13 13h2v1h-2zM17 13h1v1h-1zM19 13h3v1h-3zM24 13h2v1h-2zM27 13h1v1h-1zM29 13h1v1h-1zM33 13h3v1h-3zM7 14h1v1h-1zM10 14h1v1h-1zM16 14h1v1h-1zM19 14h1v1h-1zM22 14h1v1h-1zM27 14h1v1h-1zM30 14h1v1h-1zM33 14h1v1h-1zM35 14h1v1h-1zM4 15h4v1h-4zM11 15h1v1h-1zM13 15h1v1h-1zM16 15h1v1h-1zM18 15h2v1h-2zM21 15h2v1h-2zM25 15h1v1h-1zM27 15h4v1h-4zM35 15h2v1h-2zM4 16h4v1h-4zM9 16h2v1h-2zM13 16h1v1h-1zM15 16h5v1h-5zM22 16h6v1h-6zM30 16h1v1h-1zM32 16h2v1h-2zM4 17h1v1h-1zM6 17h2v1h-2zM9 17h1v1h-1zM12 17h1v1h-1zM14 17h2v1h-2zM20 17h1v1h-1zM22 17h1v1h-1zM27 17h1v1h-1zM29 17h1v1h-1zM31 17h1v1h-1zM4 18h3v1h-3zM10 18h1v1h-1zM16 18h1v1h-1zM20 18h1v1h-1zM24 18h1v1h-1zM26 18h5v1h-5zM32 18h1v1h-1zM34 18h2v1h-2zM7 19h1v1h-1zM13 19h1v1h-1zM15 19h4v1h-4zM21 19h2v1h-2zM24 19h7v1h-7zM7 20h4v1h-4zM12 20h2v1h-2zM17 20h3v1h-3zM21 20h1v1h-1zM25 20h4v1h-4zM30 20h1v1h-1zM32 20h2v1h-2zM35 20h1v1h-1zM5 21h2v1h-2zM9 21h1v1h-1zM12 21h1v1h-1zM14 21h1v1h-1zM16 21h1v1h-1zM18 21h4v1h-4zM26 21h2v1h-2zM33 21h3v1h-3zM5 22h1v1h-1zM7 22h1v1h-1zM9 22h6v1h-6zM16 22h5v1h-5zM22 22h1v1h-1zM27 22h2v1h-2zM31 22h1v1h-1zM33 22h1v1h-1zM4 23h1v1h-1zM7 23h1v1h-1zM14 23h1v1h-1zM16 23h1v1h-1zM18 23h1v1h-1zM25 23h1v1h-1zM27 23h1v1h-1zM29 23h1v1h-1zM31 23h1v1h-1zM35 23h2v1h-2zM4 24h1v1h-1zM7 24h1v1h-1zM9 24h2v1h-2zM12 24h1v1h-1zM17 24h4v1h-4zM23 24h4v1h-4zM28 24h1v1h-1zM30 24h1v1h-1zM32 24h2v1h-2zM35 24h2v1h-2zM4 25h2v1h-2zM7 25h1v1h-1zM11 25h1v1h-1zM14 25h1v1h-1zM18 25h1v1h-1zM22 25h1v1h-1zM25 25h4v1h-4zM35 25h1v1h-1zM7 26h1v1h-1zM10 26h1v1h-1zM13 26h5v1h-5zM19 26h1v1h-1zM24 26h5v1h-5zM32 26h1v1h-1zM35 26h1v1h-1zM7 27h2v1h-2zM12 27h3v1h-3zM16 27h2v1h-2zM19 27h4v1h-4zM24 27h2v1h-2zM27 27h1v1h-1zM29 27h2v1h-2zM32 27h1v1h-1zM36 27h1v1h-1zM4 28h3v1h-3zM8 28h4v1h-4zM13 28h4v1h-4zM18 28h1v1h-1zM21 28h1v1h-1zM25 28h1v1h-1zM28 28h5v1h-5zM36 28h1v1h-1zM12 29h1v1h-1zM17 29h4v1h-4zM22 29h1v1h-1zM28 29h1v1h-1zM32 29h1v1h-1zM34 29h1v1h-1zM4 30h7v1h-7zM12 30h1v1h-1zM14 30h1v1h-1zM17 30h3v1h-3zM21 30h1v1h-1zM24 30h1v1h-1zM26 30h1v1h-1zM28 30h1v1h-1zM30 30h1v1h-1zM32 30h2v1h-2zM35 30h1v1h-1zM4 31h1v1h-1zM10 31h1v1h-1zM15 31h4v1h-4zM21 31h2v1h-2zM25 31h2v1h-2zM28 31h1v1h-1zM32 31h1v1h-1zM4 32h1v1h-1zM6 32h3v1h-3zM10 32h1v1h-1zM12 32h1v1h-1zM16 32h1v1h-1zM22 32h5v1h-5zM28 32h6v1h-6zM36 32h1v1h-1zM4 33h1v1h-1zM6 33h3v1h-3zM10 33h1v1h-1zM13 33h2v1h-2zM16 33h2v1h-2zM20 33h2v1h-2zM25 33h1v1h-1zM27 33h2v1h-2zM30 33h4v1h-4zM4 34h1v1h-1zM6 34h3v1h-3zM10 34h1v1h-1zM13 34h1v1h-1zM15 34h2v1h-2zM18 34h1v1h-1zM20 34h2v1h-2zM24 34h1v1h-1zM28 34h1v1h-1zM30 34h3v1h-3zM34 34h1v1h-1zM4 35h1v1h-1zM10 35h1v1h-1zM13 35h1v1h-1zM15 35h4v1h-4zM21 35h2v1h-2zM25 35h4v1h-4zM4 36h7v1h-7zM12 36h5v1h-5zM18 36h2v1h-2zM21 36h1v1h-1zM23 36h7v1h-7zM33 36h1v1h-1zM36 36h1v1h-1z"/></svg></div></div>
+</section>
+<section class="panel cos" id="course-of-study" role="tabpanel"><h2>学習指導要領とのつながり</h2>
+<p>小学校学習指導要領（平成29年告示） 総則 第3の1(3)イ にあたる単元です。プログラミングは教科ではなく、各教科等の学習の中で行います。</p>
+<div class="scroll"><table>
+<tr><th scope="col">項目</th><th scope="col">学ぶこと</th><th scope="col">この単元で学ぶ時間</th></tr>
+<tr><td>総則 イ</td><td>プログラミングを体験しながら、論理的に考える力を身に付ける</td><td>第1時と、続きのレッスン</td></tr>
+</table></div>
+<p><b>補ってほしいこと:</b> 先生用の資料は、最初の1時間分だけです。どの学年・教科で行うかは、学校の計画で決めてください。</p>
+<details><summary>告示の文を見る</summary><dl class="kokuji"><dt>総則 イ</dt><dd>児童がプログラミングを体験しながら、コンピュータに意図した処理を行わせるために必要な論理的思考力を身に付けるための学習活動</dd></dl></details>
+<h3>次の学習指導要領（2026年12月の答申）では</h3>
+<p class="lbl">答申にある学習の例と見くらべました。告示で変わることがあります。</p>
+<div class="scroll"><table>
+<tr><th scope="col">学年・科目</th><th scope="col">学ぶこと</th><th scope="col">この単元</th></tr>
+<tr><td>小3</td><td>命令の順番</td><td>レッスンがある</td></tr>
+<tr><td>小5</td><td>条件・くり返し</td><td>レッスンがある</td></tr>
+</table></div>
+<p><a href="https://smalruby.jp/teachers/course-of-study/#es-now" target="_blank" rel="noopener">小学校のほかの項目と、足りないところを見る（smalruby.jp）<span class="ext" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" focusable="false"><path d="M12.5 9v3.5a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1H7"/><path d="M10 2.5h3.5V6"/><path d="M13.5 2.5 7.5 8.5"/></svg></span><span class="vh">（新しいタブで開きます）</span></a></p>
 </section>
 <p class="refs">ここから下は参考です。授業の前に読まなくても使えます。</p>
 <section class="use" id="use"><h2>この資料の使い方</h2>
@@ -149,7 +179,7 @@ footer{max-width:1200px;margin:0 auto;padding:0 48px 24px;font-size:12px}
     window.addEventListener('hashchange', show);
     show();
     // 題名の下の案内のリンク: 隠れていたタブへは、ブラウザがスクロールしないので、タブの行まで動かす
-    Array.prototype.forEach.call(document.querySelectorAll('.way a'), function (a) {
+    Array.prototype.forEach.call(document.querySelectorAll('.way a, [data-to-tab]'), function (a) {
         a.addEventListener('click', function () {
             setTimeout(function () { document.querySelector('.tab-row').scrollIntoView(); }, 0);
         });

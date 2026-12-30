@@ -75,7 +75,7 @@ const keepOnScreen = (position, size) => {
 };
 
 /**
- * Teacher's floating "いまの課題の状況" panel (#1203), opened from the teacher
+ * Teacher's floating "課題の状況" panel (#1203), opened from the teacher
  * menu. Mounted once for the whole GUI; renders nothing while closed or
  * logged out. Members / submissions are polled only while it is open
  * (use-teacher-panel-polling.js); kick requests come from the #1200 poller.

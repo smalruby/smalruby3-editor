@@ -34,7 +34,7 @@ Issue #616 時点で、リポジトリ root に **130 枚の未追跡 PNG** が�
 | `images/12-student-submitted.png` | `screenshots/0305-student-submitted.png` |
 | `images/11-student-submit-confirm.png` | `screenshots/0306-student-submit-confirm.png` |
 
-`docs/classroom/README.md` および `docs/classroom/ui-ux.md` の参照もすべて更新済み。`docs/classroom/images/` ディレクトリは空になったので削除。
+`docs/classroom/README.md` および `docs/classroom/screens/README.md` の参照もすべて更新済み。`docs/classroom/images/` ディレクトリは空になったので削除。
 
 ### B. 機能 docs に転用 (13 件)
 

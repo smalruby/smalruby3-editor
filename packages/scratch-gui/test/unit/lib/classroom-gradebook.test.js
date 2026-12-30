@@ -17,9 +17,10 @@ import {
     sameGrades,
     withSavedGrade,
 } from '../../../src/lib/classroom-evaluation/gradebook.js';
+import { buildAssignmentSections } from '../../../src/lib/classroom-group-utils.js';
 
 describe('gradebookColumns: 新しい課題が左', () => {
-    test('sortDate（無ければ createdAt）の新しい順。同じ日は元の順', () => {
+    test('sortDate（無ければ createdAt）の新しい順。同じ日で名前も同じなら classroomId の大きい順', () => {
         const list = [
             { classroomId: 'a', createdAt: '2026-10-01' },
             { classroomId: 'b', sortDate: '2026-11-01', createdAt: '2026-09-01' },
@@ -27,7 +28,7 @@ describe('gradebookColumns: 新しい課題が左', () => {
             { classroomId: 'd', createdAt: '2026-10-15' },
             { classroomId: 'e' },
         ];
-        expect(gradebookColumns(list).map((x) => x.classroomId)).toEqual(['b', 'c', 'd', 'a', 'e']);
+        expect(gradebookColumns(list).map((x) => x.classroomId)).toEqual(['b', 'd', 'c', 'a', 'e']);
     });
 
     test('授業日が未定の課題（#3541）はいちばん右。未定どうしは第何時の順、番号が無ければ作った順', () => {
@@ -52,6 +53,45 @@ describe('gradebookColumns: 新しい課題が左', () => {
             { classroomId: 'b', sortDate: '2026-12-20' },
         ];
         expect(gradebookColumns(list, { numberOf: { a: 1, b: 2 } }).map((x) => x.classroomId)).toEqual(['b', 'a']);
+    });
+
+    describe('同じ日の課題は［授業］の過ぎた課題と同じ順（#5329）', () => {
+        const idsOf = (list) => list.map((x) => x.classroomId);
+        // 時刻は、第何時・名前の順と食い違わせてある（同じ日の中では時刻で並べない）。
+        const list = [
+            { classroomId: 'old', assignmentName: 'お', sortDate: '2026-12-09T03:00:00Z' },
+            { classroomId: 'first', assignmentName: 'う', sortDate: '2026-12-10T03:00:03Z' },
+            { classroomId: 'second', assignmentName: 'い', sortDate: '2026-12-10T03:00:01Z' },
+            { classroomId: 'plainA', assignmentName: 'あ', sortDate: '2026-12-10T03:00:04Z' },
+            { classroomId: 'plainB', assignmentName: 'か', sortDate: '2026-12-10T03:00:02Z' },
+            { classroomId: 'new', assignmentName: 'え', sortDate: '2026-12-11T03:00:00Z' },
+        ];
+        const numberOf = { first: 1, second: 2 };
+
+        test('同じ日は第何時の大きい順、番号の無い課題はその前に名前の逆の順', () => {
+            expect(idsOf(gradebookColumns(list, { numberOf }))).toEqual([
+                'new',
+                'plainB',
+                'plainA',
+                'second',
+                'first',
+                'old',
+            ]);
+        });
+
+        test('渡す順が違っても、［授業］の過ぎた課題と同じ順になる', () => {
+            const [section] = buildAssignmentSections(list, [], { numberOf, now: Date.parse('2026-12-20T03:00:00Z') });
+            expect(idsOf(gradebookColumns(list, { numberOf }))).toEqual(idsOf(section.classrooms));
+            expect(idsOf(gradebookColumns(list.slice().reverse(), { numberOf }))).toEqual(idsOf(section.classrooms));
+        });
+
+        test('名前の無い課題は、［授業］と同じくクラスの名前で比べる', () => {
+            const unnamed = [
+                { classroomId: 'z', assignmentName: '', className: 'あ', sortDate: '2026-12-10T03:00:00Z' },
+                { classroomId: 'a', assignmentName: 'い', className: 'あ', sortDate: '2026-12-10T03:00:00Z' },
+            ];
+            expect(idsOf(gradebookColumns(unnamed))).toEqual(['a', 'z']);
+        });
     });
 
     test('元の配列は変えない', () => {

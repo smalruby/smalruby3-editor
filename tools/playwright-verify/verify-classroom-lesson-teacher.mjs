@@ -1,7 +1,7 @@
 // The lesson parts of the teacher's other screens (EPIC #1592 / #1603) at the
 // lesson PC size (1300x600): the class screen row (「レッスン」 mark and
 // 「課題クリア N」), the seat detail on the right (per-challenge rows), the
-// 「いまの課題の状況」 floating panel (40 seats, cleared / stuck counts,
+// 「課題の状況」 floating panel (40 seats, cleared / stuck counts,
 // per-challenge bars) and the grading screen (「レッスン」 column).
 // The classroom API is stubbed with page.route, so no login or stg data is
 // needed — only the dev server.
@@ -129,6 +129,11 @@ const browser = await chromium.launch({
 const ctx = await browser.newContext({ viewport: VIEWPORT, locale: "ja-JP" });
 const page = await ctx.newPage();
 page.on("pageerror", (e) => console.log("[pageerror]", e.message));
+// Anything not stubbed below. Otherwise it goes to the real API with the stub token, whose 401 logs the teacher out.
+await page.route(
+    (url) => /classroom/.test(url.host),
+    (r) => r.fulfill({ json: {} }),
+);
 await page.route("**/notifications", (r) =>
     r.fulfill({ json: { notifications: [], unreadCount: 0 } }),
 );
@@ -175,6 +180,7 @@ await page.route(/\/classrooms\/c\d\/members$/, (r) =>
 await page.route(/\/classrooms\/c\d\/submissions$/, (r) =>
     r.fulfill({ json: { submissions } }),
 );
+await page.route(/\/presence$/, (r) => r.fulfill({ json: { presence: [] } }));
 let progressGets = 0;
 await page.route(/\/classrooms\/c\d\/lesson-progress$/, (r) => {
     progressGets += 1;
@@ -229,7 +235,7 @@ try {
             "#webpack-dev-server-client-overlay { display: none !important; }",
     });
 
-    // 1. The「いまの課題の状況」panel: 40 seats + 11 challenges in 600px.
+    // 1. The「課題の状況」panel: 40 seats + 11 challenges in 600px.
     await page.click(tid("classroom-teacher-menu-button"));
     await page.click(tid("classroom-teacher-menu-status-panel"));
     await page.waitForSelector(tid("classroom-teacher-panel"));
@@ -291,7 +297,7 @@ try {
     await page.locator(tid("classroom-class-open-g1")).click();
     await page.waitForSelector(tid("classroom-board"), { timeout: 20000 });
     await page.locator(tid("classroom-board-tab-classwork")).click();
-    await page.waitForTimeout(500);
+    await page.waitForSelector(tid("classroom-board-lesson-mark-c1"));
     record(
         "board: lesson mark on the closed row",
         (await text("classroom-board-lesson-mark-c1")) === "レッスン",
@@ -359,25 +365,21 @@ try {
     );
     await shot("member-detail", "0250-detail-lesson-member-detail.png");
 
-    // 4. Grading: the「レッスン」column next to the work.
+    // 4. Grading: the gradebook → the assignment. The lesson points are in the seat list.
     await page.locator(tid("classroom-breadcrumb-class-list")).click();
-    await page.waitForTimeout(500);
     await page.locator(tid("classroom-class-evaluate-g1")).click();
-    await page.waitForSelector(tid("classroom-eval-load"), { timeout: 10000 });
+    await page.locator(tid("classroom-gradebook-open-c1")).click();
+    await page.waitForSelector(`${tid("classroom-eval-load")}:enabled`);
     await page.locator(tid("classroom-eval-load")).click();
-    await page.waitForSelector(tid("classroom-eval-lesson-head-c1"), {
-        timeout: 20000,
-    });
-    await page.waitForTimeout(400);
+    await page.waitForSelector(`${tid("classroom-eval-rubric")}:enabled`);
     record(
-        "grading: lesson column",
-        (await text("classroom-eval-lesson-head-c1")) === "レッスン（自動）",
+        "grading: the seat list says the lesson points are automatic",
+        (await text("classroom-phase-teacher-evaluation")).includes(
+            "レッスン（自動）",
+        ),
     );
-    record(
-        "grading: score of seat 11 (all done)",
-        (await text("classroom-eval-lesson-score-11-c1")) === "100",
-        await text("classroom-eval-lesson-score-11-c1"),
-    );
+    const row = await text("classroom-eval-cell-button-11-c1");
+    record("grading: lesson points of seat 11 (all done)", /100/.test(row), row);
     const step = await box(tid("classroom-eval-run-grade"));
     record(
         "grading: R6 (step button visible, page does not scroll)",

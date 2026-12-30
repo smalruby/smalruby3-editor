@@ -1,0 +1,68 @@
+{
+    "schemaVersion": 2,
+    "id": "chat-2027-mesh-connect",
+    "unit": "chat-2027",
+    "name": "mesh-connect",
+    "version": "1.0.0",
+    "number": 4,
+    "title": "メッシュで別のコンピューターとつながる",
+    "goal": "メッシュ拡張機能を使って、別のコンピューターとつながり、合図と文字を届ける。",
+    "schoolType": "jhs",
+    "grade": 2,
+    "subject": "技術・家庭科〈技術分野〉",
+    "curriculum": [
+        {
+            "edition": "2017",
+            "item": "D(2)",
+            "title": "双方向性のあるコンテンツのプログラミングによる問題解決"
+        }
+    ],
+    "hours": 1,
+    "starter": null,
+    "license": "CC0-1.0",
+    "worksheetPages": [
+        6
+    ],
+    "lessons": [
+        {
+            "course": "chat-wo-tsukurou",
+            "lessons": [
+                "chat-l3",
+                "chat-l4"
+            ],
+            "challenges": [
+                "chat-l3-mesh-signal",
+                "chat-l3-mesh-variable",
+                "chat-l4-send-once"
+            ]
+        }
+    ],
+    "submit": {
+        "project": null,
+        "worksheet": false
+    },
+    "files": [
+        {
+            "file": "student/worksheet.pdf",
+            "kind": "worksheet",
+            "audience": "student",
+            "alternates": [
+                {
+                    "file": "student/worksheet.pptx",
+                    "format": "pptx"
+                }
+            ]
+        },
+        {
+            "file": "teacher/worksheet.pdf",
+            "kind": "worksheet",
+            "audience": "teacher",
+            "alternates": [
+                {
+                    "file": "teacher/worksheet.pptx",
+                    "format": "pptx"
+                }
+            ]
+        }
+    ]
+}

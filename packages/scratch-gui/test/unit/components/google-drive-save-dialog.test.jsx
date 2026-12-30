@@ -12,6 +12,8 @@ import { Provider } from 'react-redux';
 import configureStore from 'redux-mock-store';
 import GoogleDriveSaveDialog from '../../../src/components/google-drive-save-dialog/google-drive-save-dialog.jsx';
 import googleDriveAPI from '../../../src/lib/google-drive-api';
+import ja from '../../../src/locales/ja';
+import jaHira from '../../../src/locales/ja-Hira';
 
 jest.mock('../../../src/lib/google-drive-api', () => ({
     __esModule: true,
@@ -23,7 +25,12 @@ jest.mock('../../../src/lib/google-drive-api', () => ({
 
 // The real container needs the redux store and pushes history; the dialog's own behavior is what matters here.
 jest.mock('../../../src/containers/modal.jsx', () => {
-    const MockModal = ({ children }) => <div data-testid="modal">{children}</div>;
+    const MockModal = ({ children, contentLabel, headerTitle }) => (
+        <div aria-label={contentLabel} data-testid="modal">
+            <div data-testid="modal-title">{headerTitle}</div>
+            {children}
+        </div>
+    );
     return MockModal;
 });
 
@@ -149,5 +156,23 @@ describe('GoogleDriveSaveDialog: failures are shown as editor alerts (#3120)', (
         const { closedAlertIds, unmount } = renderDialog();
         unmount();
         expect(closedAlertIds()).toEqual(['googleDriveFilenameRequired', 'googleDriveOpenFailed']);
+    });
+});
+
+describe('GoogleDriveSaveDialog: the title', () => {
+    // On a narrow screen, the title wraps at the marks (U+200B) before the close button
+    test.each([
+        ['ja', ja, ['Googleドライブに', 'コピーを', '保存']],
+        ['ja-Hira', jaHira, ['Googleドライブに', 'コピーを', 'ほぞん']],
+    ])('wraps at the phrases in %s, and its name has no marks', (locale, messages, phrases) => {
+        const { getByTestId } = render(
+            <Provider store={configureStore()({})}>
+                <IntlProvider locale="ja" messages={messages}>
+                    <GoogleDriveSaveDialog isVisible locale={locale} onCancel={jest.fn()} onSave={jest.fn()} />
+                </IntlProvider>
+            </Provider>,
+        );
+        expect(getByTestId('modal-title').textContent.split('\u200B')).toEqual(phrases);
+        expect(getByTestId('modal')).toHaveAttribute('aria-label', phrases.join(''));
     });
 });

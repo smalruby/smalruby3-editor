@@ -67,6 +67,8 @@ const DEFAULT_SETTINGS = {
         'release-check': { model: 'opus' },
         // 現在地の artifact を作る job（#2388。Issue に属さない・モニタのボタンからだけ起動）
         'current-status': { model: 'opus' },
+        // 確認ページの答えをファイルに写すだけの job（#5614。Issue のフェーズではない）
+        'release-answer': { model: 'sonnet' },
         // 学びを PR にする前の見直し（#4488。Issue のフェーズではない・モニタのボタンからだけ起動）。全体像を読んで考え直すので opus
         'learnings-review': { model: 'opus' },
     },

@@ -114,6 +114,9 @@ echo "  stop:    curl -X POST -H \"X-Autopilot-Token: \$(cat /tmp/autopilot-http
 
 `<LOGIN>`（未指定なら `--assignee` ごと省略）/`<SEC>`/`<PORT>` はインタビュー結果で埋める。
 
+既に `tmp/autopilot_up.sh` があって作り直すときは、起動コマンドの頭の env（`AUTOPILOT_ARCHIVE_AFTER_DAYS=1` など）を写して残す
+（`docs/autopilot/README.md` の「tick が遅いとき」）。
+
 ### A-4. 起動（Claude が実行してよい）
 
 **Claude が自分で起動する。** `bash tmp/autopilot_up.sh` を実行し（`docker compose` 等で
@@ -163,9 +166,11 @@ booting を確認する:
    🙋 が外れて実装が始まる。🙋 を付けたうえで、案を質問の JSON（形は `docs/autopilot/autonomous-contract.md`
    §2.3 の「worker 以外が質問を出す」）に書き、道具で出す:
    ```bash
-   # tmp/questions-<N>.json は Write ツールで書く（選択肢・一行の説明・recommended を必ず入れる）
+   # tmp/questions-<N>.json は Write ツールで書く（選択肢・一行の説明・recommended・相談の評価 evaluation を必ず入れる）
+   tools/autopilot/bin/consult-check --questions tmp/questions-<N>.json   # 評価が足りなければ理由が出る
    bin/autopilot-ask <N> tmp/questions-<N>.json
    ```
+   評価の欄は `docs/autopilot/consultation.md` の「相談の評価」。AI が決めてよいものは、質問にせず AI が決める。
    終了コード 2 は「コメントは書けたが daemon に届かなかった」。daemon を起こしてからもう一度流す（二重には書かない）。
    案がその場で状態を書き換えるもの（移る・切りかえる・行に印を足す）なら、出す前に影響の範囲を調べ、本文に表を、
    選択肢の `desc` に要約を入れる（`.claude/rules/state-change-impact.md`）。
@@ -183,6 +188,8 @@ GUI をプレビューで確認できない:
   本文に「`infra/**` だけ・**後方互換な変更だけ**」「PR は `Refs #N`（prod デプロイ後に workflow が閉じる）」。
 - それ以外の sub-issue: 本文の行頭に `autopilot-after: #<infra の sub-issue>` と `autopilot-base: <topic>`
   （topic は `tools/autopilot/bin/epic-topic ensure <EPIC>` で決める・無ければ作る）。
+- EPIC の本文には「## ストーリー」（先生と生徒）を、子の本文には `ストーリー: #<EPIC> S1 — …` の行を書く
+  （`docs/autopilot/epic-story.md`。`tools/autopilot/bin/epic-story` で書く・確かめる。無いと `epic-topic ensure` が止まる）。
 - EPIC の子を手で作ったら、`tools/autopilot/bin/epic-topic check <EPIC>` で全部が topic 宛てかを確かめる
   （🧱 infra・🚀 after-release は除かれる）。EPIC 自身の本文には `autopilot-base:` を書かない
   （書くと分解案の承認を待たなくなる）。
@@ -217,7 +224,8 @@ EPIC は topic をマージする直前まで AI のおすすめで進み、人�
 
 1. **集める**: EPIC の Issue の「決定待ち」まとめコメント（マーカー `<!-- autopilot-epic-decisions count=N -->`・
    daemon だけが書く）を読む。表は人間向けで、機械用の配列は同じコメントの
-   `<!-- autopilot-epic-decisions-data:<base64> -->` にある（`epic-flow.js` の `parseEpicDecisionsData` で読む）:
+   `<!-- autopilot-epic-decisions-data:<データ> -->` にある（長いと縮めてあるので、`epic-flow.js` の `parseEpicDecisionsData` で読む）。
+   まとめに書けなかった分のコメント（マーカー `<!-- autopilot-decisions-unsaved -->`）があれば、それも拾う:
 
    ```bash
    bin/bot-gh api "repos/smalruby/smalruby3-editor/issues/<EPIC>/comments" --paginate \

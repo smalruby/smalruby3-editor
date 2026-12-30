@@ -3,9 +3,8 @@ import '@testing-library/jest-dom';
 import { act, fireEvent, render } from '@testing-library/react';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
-import MobileOrientationGate, {
-    DISMISS_STORAGE_KEY,
-} from '../../../src/components/mobile-orientation-gate/mobile-orientation-gate.jsx';
+import MobileOrientationGate from '../../../src/components/mobile-orientation-gate/mobile-orientation-gate.jsx';
+import { DISMISS_STORAGE_KEY } from '../../../src/lib/mobile-orientation-gate-state.js';
 
 /**
  * `(orientation: portrait)` の `matchMedia` をテスト用に差し替えるヘルパ。

@@ -133,7 +133,7 @@ bin/bot-gh pr edit <PR> --repo smalruby/smalruby3-editor --remove-label "🙋 HI
   スマホは横長 844×390 で見る。
 - 【人間】ログイン（Google・Microsoft など）は人間がする。AI はログインの画面で止まって頼む。
 - ホストの Chrome がほかのセッションで使われているときは、コンテナの headless chromium と dev server で代わりに確かめてよい
-  （`tools/autopilot/bin/pw-check`。dev server は `tools/autopilot/prompts/autopilot-verify.md` の「dev server の起動と停止」の形）。
+  （`tools/autopilot/bin/pw-check`。dev server は `tools/autopilot/bin/dev-server start` / `stop`）。
   終わったら `tools/autopilot/bin/cleanup-leftovers` で自分のものを止める。
 
 ### 7. 敵対的レビューと直し【AI】

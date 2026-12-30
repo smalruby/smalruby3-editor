@@ -27,8 +27,6 @@ const { isArtifactUrl } = require('./current-status');
 const L = require('./learnings');
 const C = require('./credentials');
 const credentialsIo = require('./credentials-io');
-const J = require('./judgment-ledger');
-const judgmentIo = require('./judgment-ledger-io');
 const SEO = require('./seo-monthly');
 const R = require('./recheck');
 const TI = require('./task-issues');
@@ -277,7 +275,7 @@ async function startLearningsPr(cfg, state, log, deps = {}) {
     const key = `learnings-${stamp}`;
     const ids = review ? review.ids : entries.map((e) => e.id);
     const work = review
-        ? L.renderAgreedLearningsWorkFile(review.agreed || [], { issue: review.issue, url: review.url, repo: cfg.repo, entries })
+        ? L.renderAgreedLearningsWorkFile(review.agreed || [], { issue: review.issue, url: review.url, repo: cfg.repo, entries, rejected: review.rejected || [] })
         : L.renderLearningsWorkFile(entries);
     const run = (async () => {
         try {
@@ -297,8 +295,15 @@ async function startLearningsPr(cfg, state, log, deps = {}) {
             if (r.result.signal !== 'done' || !Number.isInteger(n) || n <= 0) {
                 throw new Error(r.result.error || r.result.reason || 'worker did not report a PR number');
             }
-            writeJson(prRecordPath(root), { number: n, ids, key, review: review ? review.issue : null, createdAt: new Date(cfg.now()).toISOString() });
+            const rec = { number: n, ids, key, review: review ? review.issue : null, createdAt: new Date(cfg.now()).toISOString() };
+            if (review) {
+                rec.handedOff = false;
+                rec.reasonRequest = L.renderLearningReasonRequest(
+                    L.learningsAdrItems(review.agreed || [], review.rejected || [], entries), { issue: review.issue });
+            }
+            writeJson(prRecordPath(root), rec);
             log(`learnings: PR #${n} を作りました（${ids.length} 件）`);
+            await handOffLearningsPr(cfg, s, log, rec, deps);
         } catch (e) {
             s.lastLearningsError = sanitizeForSurface(e.message || String(e), 300);
             log(`learnings: PR の作成に失敗: ${s.lastLearningsError}`);
@@ -311,11 +316,41 @@ async function startLearningsPr(cfg, state, log, deps = {}) {
 }
 
 /**
+ * 見直しから作った学びの PR を、人間のレビュー待ち（Review・🙋）に渡す（#5055）。人間が理由をコメントして 🙋 を外すと、
+ * ふつうの PR と同じく address-review が動く（見直しの Issue は Backlog のままだと、🙋 を外しても何も起きない）。
+ * - PR を作った worktree を先に片づける（同じブランチを 2 つの worktree で取り出せず、address-review が始まらないため。ブランチは残す）
+ * - 🙋 は Issue と PR の両方に、Status を動かす前に付ける（片方でも無いとゲートが開いているとみなされる）
+ * - 理由を頼むコメントは、Bot の目印があれば書かない（1 回だけ）
+ * 途中で失敗したら `handedOff: false` のまま残し、「PR を開く」を押したときに続きをする。どの段も 2 度行ってよい。
+ */
+async function handOffLearningsPr(cfg, s, log, rec, deps = {}) {
+    const root = rootOf(cfg);
+    const io = { ...project, ...(deps.io || {}) };
+    if (rec.handedOff !== false) return; // 見直しを通らない PR・渡し終えた PR
+    try {
+        await (deps.execFileP || execFileP)(path.join(root, 'bin', 'autopilot-worktree'), ['remove', rec.key], { cwd: root });
+        const token = await io.botToken();
+        await io.editLabels(cfg.repo, rec.review, 'issue', { add: [HITL_LABEL] }, token);
+        await io.editLabels(cfg.repo, rec.number, 'pr', { add: [HITL_LABEL] }, token);
+        if (rec.reasonRequest && !L.findLearningReasonRequest(await io.listIssueComments(cfg.repo, rec.number, await io.readToken()))) {
+            await io.postIssueComment(cfg.repo, rec.number, rec.reasonRequest, token);
+        }
+        const itemId = await io.addIssue(cfg.owner, cfg.project, cfg.repo, rec.review, token);
+        await io.applyIntents({ projectId: cfg.projectId, fields: cfg.fields }, itemId,
+            [{ field: 'Status', value: 'Review' }, { field: 'AI Status', value: null }], token);
+        writeJson(prRecordPath(root), { ...rec, handedOff: true });
+    } catch (e) {
+        s.lastLearningsError = `学びの PR #${rec.number} をレビュー待ちに渡せませんでした（「PR を開く」を押すとやり直します）: ${sanitizeForSurface(e.message || String(e), 200)}`;
+        log(`learnings: ${s.lastLearningsError}`);
+    }
+}
+
+/**
  * 学びの PR を確かめる（モニターのボタン・`POST /learnings/check`・#3259）。develop は人間の Approve が必須なので、
  * Bot はマージしない。モニターが PR を開き、人間が GitHub で Approve してマージする。
  * - マージされていたら、PR に入れた学びと記録を消す（学びの worktree も片づける）
  * - 閉じられていたら記録だけ消す（学びは残る＝次に PR にし直せる）
- * - 開いていれば、マージしてよいか（CI・変えたファイル）を返す。読むだけで何も書かない
+ * - 開いていれば、マージしてよいか（CI・変えたファイル）を返す。書くのは、作ったときに失敗した引き渡しの続きだけ（{@link handOffLearningsPr}）
  */
 async function checkLearningsPr(cfg, state, log, deps = {}) {
     const s = lt(state);
@@ -353,6 +388,10 @@ async function checkLearningsPr(cfg, state, log, deps = {}) {
                 merged: Boolean(info.merged), cleared: true, pr: rec.number, url,
                 reason: info.merged ? `PR #${rec.number} はマージされました。学びを片づけました` : `PR #${rec.number} は閉じられていました（学びは残します）`,
             };
+        }
+        if (rec.handedOff === false) {
+            s.lastLearningsError = null;
+            await handOffLearningsPr(cfg, s, log, rec, deps);
         }
         const verdict = L.canMergeLearningsPr({ ...info, checks: L.summarizeChecks(info.checkRuns) });
         return {
@@ -419,16 +458,6 @@ async function runLearningsReviewRound(cfg, state, log, rec, mode, deps = {}) {
     }
     if (!outcome) return null;
     if (outcome.action === 'pr') await startLearningsPr(cfg, state, log, { ...deps, await: true, review: outcome.rec });
-    if (outcome.action === 'close') {
-        // 全部「捨てる」・「書かない」だった: 書くものが無いので、学びを片づけて Issue を閉じる
-        removeLearnings(root, rec.ids);
-        writeReviewRecord(root, null);
-        try {
-            const token = await io.botToken();
-            await io.postIssueComment(cfg.repo, rec.issue, '見直しの答えでは、書く学びがありませんでした（全部「捨てる」か「書かない」）。ためた学びを片づけて閉じます。', token);
-            await io.closeIssue(cfg.repo, rec.issue, token);
-        } catch (e) { log(`learnings-review #${rec.issue}: 閉じられませんでした: ${sanitizeForSurface(e.message, 200)}`); }
-    }
     return outcome;
 }
 
@@ -552,7 +581,6 @@ async function alignToDevelop(cwd, name, log, deps = {}) {
  */
 async function runBuiltinTask(name, cfg, state, log, deps = {}) {
     if (name === 'credential-expiry') return runCredentialExpiryCheck(cfg, log, deps);
-    if (name === 'judgment-check') return runJudgmentCheck(cfg, log, deps);
     if (name === 'seo-monthly') return runSeoMonthly(cfg, log, deps);
     if (name === 'recheck') return runRecheck(cfg, state, log, deps);
     return { signal: 'error', summary: `unknown builtin: ${name}` };
@@ -632,62 +660,6 @@ async function runCredentialExpiryCheck(cfg, log, deps = {}) {
     }
     const summary = C.credentialSummary(report, plan);
     return { signal: 'done', summary };
-}
-
-/**
- * AI の迷った判断・見送りの台帳（main checkout の `tmp/autopilot-judgments.jsonl`）がたまったら、確かめの Issue を作り、
- * 鍵ごとの質問をモニターの「答える」に出す（#4281）。判断は judgment-ledger.js の `judgmentCheckPlan`。
- * Issue を作る・Project に入れる・🙋 を付けるのは daemon（単一ライター）。前の確かめの Issue は Bot の目印から見つけ直し、
- * 開いているあいだは次を出さない（人間に同じことを重ねて聞かない）。聞いた判断は台帳に印（`asked`）を足して数えない。
- * 人間が答えて 🙋 を外すと、worker が答えを手本の文書（`JUDGMENT_PERSONA_DOC`）に書いて PR にする（Issue の本文の手順）。
- * @param {object} cfg { repo, owner, project, projectId, fields, assignee, now, repoRoot }
- * @param {function} log
- * @param {object} [deps] テスト用（io / recordQuestions）。daemonState は task-issues-io.js が渡す daemon の状態（質問の置き場）
- */
-async function runJudgmentCheck(cfg, log, deps = {}) {
-    const io = { ...project, ...(deps.io || {}) };
-    const root = rootOf(cfg);
-    const entries = judgmentIo.readJudgments(root);
-    const opts = { assignee: cfg.assignee };
-    let plan = J.judgmentCheckPlan(entries, opts);
-    if (plan.action === 'create') {
-        const candidates = await findCandidates(io, cfg,
-            { name: 'judgment-check', phrase: J.JUDGMENT_CHECK_SEARCH_PHRASE, assignee: cfg.assignee || undefined }, log);
-        // 平日は毎日動くので、探せないときは聞かずに次の回へ（二重に聞かない側に倒す）
-        if (!candidates) return { signal: 'error', summary: '前の確かめの Issue を探せなかったので、聞かずに次の回に回す' };
-        plan = J.judgmentCheckPlan(entries, { ...opts, openIssue: J.pickJudgmentCheckIssue(candidates, cfg.assignee) });
-    }
-    if (plan.action === 'wait') return { signal: 'done', summary: `確かめの #${plan.issue} の答え待ち（まだ聞いていない判断 ${plan.pending} 件）` };
-    if (plan.action === 'none') return { signal: 'done', summary: `まだ聞くほどたまっていない（まだ聞いていない判断 ${plan.pending} 件）` };
-    const token = await io.botToken();
-    const number = await io.createIssue(cfg.repo, {
-        title: plan.title, body: plan.body, labels: [HITL_LABEL], assignees: cfg.assignee ? [cfg.assignee] : [],
-    }, token);
-    // 聞いた印は Issue を作れたらすぐ足す（質問の書き込みに失敗しても、Issue の本文に具体例があるので同じことを二重に聞かない）
-    judgmentIo.appendAsked(root, plan.asked.map((a) => ({ ...a, issue: number })), cfg.now());
-    try {
-        const itemId = await io.addIssue(cfg.owner, cfg.project, cfg.repo, number, token);
-        await io.applyIntents({ projectId: cfg.projectId, fields: cfg.fields }, itemId, J.judgmentCheckIntents(), token);
-    } catch (e) {
-        log(`task judgment-check: #${number} を Project に入れられませんでした: ${sanitizeForSurface(e.message, 200)}`);
-    }
-    // learnOrigin（#4512）: 人間が「合っている」以外を選んだ答えを、出どころ judgment-check の下書きの学びにする
-    const result = {
-        signal: 'hitl', phase: 'session', reason: 'AI の迷った判断がたまったので、人間の判断を確かめたい', questions: plan.questions,
-        learnOrigin: 'judgment-check',
-    };
-    try {
-        const record = deps.recordQuestions || ((n, r) => {
-            const store = deps.daemonState && deps.daemonState.answerStore;
-            if (!store) return null;
-            return require('./monitor-answers').recordHitlQuestions(n, r, { cfg, store, log });
-        });
-        await record(number, result);
-    } catch (e) {
-        log(`task judgment-check: #${number} に質問を出せませんでした: ${sanitizeForSurface(e.message, 200)}`);
-    }
-    log(`task judgment-check: 確かめの Issue #${number} を作りました（${plan.keys.join(', ')}）`);
-    return { signal: 'done', summary: `確かめの Issue #${number} を作った（${plan.keys.join('・')}）` };
 }
 
 /**

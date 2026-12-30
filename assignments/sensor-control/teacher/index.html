@@ -96,15 +96,28 @@ footer{max-width:1200px;margin:0 auto;padding:0 48px 24px;font-size:12px}
 .use dl{margin:0;display:grid;grid-template-columns:max-content 1fr;gap:6px 16px;max-width:60em}.use dt{font-weight:700}.use dd{margin:0}
 .about p{max-width:52em;margin:0 0 6px}.about .facts{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px;padding:0;list-style:none}
 @media (max-width:620px){.use dl{grid-template-columns:1fr}.use dd{margin-bottom:6px}}
+.cos p{margin:0 0 8px;max-width:52em}.cos table{font-size:14px}.cos .part{display:inline-block;margin-left:6px;font-size:12px;font-weight:700}
+.cos .scroll{margin:0 0 12px}.cos h3{font-size:14px;margin:16px 0 4px}.cos summary{cursor:pointer;color:var(--action);font-weight:700;min-height:36px;display:flex;align-items:center}
+.cos summary::before{content:"▶";font-size:10px;margin-right:6px}.cos details[open] summary::before{content:"▼"}
+.cos .kokuji{margin:0 0 10px;padding:10px 16px;border:1px solid var(--border);border-radius:.5rem;max-width:60em;display:grid;grid-template-columns:max-content 1fr;gap:6px 14px}.cos .kokuji dt{font-weight:700}.cos .kokuji dd{margin:0}
+.cos .ext,.info .ext{display:inline;white-space:normal}
+@media (max-width:620px){.cos table,.cos tbody,.cos tr,.cos td{display:block}.cos tr:first-child{display:none}.cos tr{padding:8px 10px;border-bottom:1px solid rgba(0,0,0,.08)}.cos tr:last-child{border-bottom:0}
+.cos td{padding:0;border:0}.cos td:first-child{font-size:12px;font-weight:700}.cos td:last-child{font-size:13px}.cos .kokuji{grid-template-columns:1fr;gap:2px}.cos .kokuji dd{margin-bottom:6px}}
+[hidden]{display:none!important}
+.band .year{align-self:flex-start;margin-bottom:4px;padding:1px 8px;border-radius:999px;background:#fff;color:var(--action-dark);font-weight:700}
+.previous{border:1px solid var(--border);border-radius:.5rem;margin:16px 0;padding:0 16px}.previous summary{cursor:pointer;color:var(--action);font-weight:700;min-height:44px;display:flex;align-items:center}
+.previous summary::-webkit-details-marker{display:none}.previous summary::before{content:"▶";font-size:10px;margin-right:6px}.previous[open] summary::before{content:"▼"}
+.previous p{margin:0}.edition{background:#E9F1FC;border-color:#9DBDEA}.edition a{font-weight:700}
+.edition[data-newer]{margin-top:0}.title .lbl .pill{padding:0 8px;line-height:1.4}
 </style>
 </head>
 <body>
 <header class="head"><a class="back" href="../../../">← スモウルビーに戻る</a><span class="sep" aria-hidden="true"></span><nav class="crumb" aria-label="パンくずリスト"><a href="../../">標準課題</a> › <a href="../../jhs/">中学校</a> › <b>計測・制御のプログラミングによる問題解決（自動でセンサーとモーターでうごかそう）</b></nav></header>
 <main>
-<div class="title"><div><h1>計測・制御のプログラミングによる問題解決（自動でセンサーとモーターでうごかそう）</h1><p class="lbl" style="margin:2px 0 0">中3・技術・家庭科〈技術分野〉・D(3)・10時間・版 1.1.0</p><p class="way"><b>授業での使い方</b> <span>① 記入例を見ながら、先生が試す</span> <span>② <a href="#times">ワークシート</a>を印刷する</span> <span>③ 授業で［<a href="#share">生徒に配る</a>］のURLを見せる</span></p></div><div class="actions"><div class="lesson"><span class="cap">先生が試すとき</span><a class="btn secondary" href="../../../?lesson=jidou-sensor-motor" data-lesson="jidou-sensor-motor">レッスンを開く</a><span class="lbl">パソコンかタブレットで開くと、レッスンが始まります。</span></div><div class="lesson"><span class="cap">スモウルビーで課題を配り、提出を集めるとき</span><a class="btn primary" href="../../../">＋ クラス管理でこの単元を課題にする</a><span class="lbl">エディタを開き、設定の「クラス管理」から課題を作ります。</span></div></div></div>
+<div class="title"><div><h1>計測・制御のプログラミングによる問題解決（自動でセンサーとモーターでうごかそう）</h1><p class="lbl" style="margin:2px 0 0">中3・技術・家庭科〈技術分野〉・<a href="#course-of-study" data-to-tab>学習指導要領 D(3)</a>・10時間・<b class="pill">2026年度版</b>・版 1.1.0</p><p class="way"><b>授業での使い方</b> <span>① 記入例を見ながら、先生が試す</span> <span>② <a href="#times">ワークシート</a>を印刷する</span> <span>③ 授業で［<a href="#share">生徒に配る</a>］のURLを見せる</span></p></div><div class="actions"><div class="lesson"><span class="cap">先生が試すとき</span><a class="btn secondary" href="../../../?lesson=jidou-sensor-motor" data-lesson="jidou-sensor-motor">レッスンを開く</a><span class="lbl">パソコンかタブレットで開くと、レッスンが始まります。</span></div><div class="lesson"><span class="cap">スモウルビーで課題を配り、提出を集めるとき</span><a class="btn primary" href="../../../">＋ クラス管理でこの単元を課題にする</a><span class="lbl">エディタを開き、設定の「クラス管理」から課題を作ります。</span></div></div></div>
 <p class="lead"><b>学ぶこと:</b> 中学校 技術・家庭科〈技術分野〉D(3) の 10 時間の単元。アーテックロボの Studuino 基板で、センサーの計測と LED・モーターの制御、ネットワーク（メッシュ）でつなぐ IoT を学び、問題の発見・構想・制作・評価・改善を一巡する。第 1〜5 時は 1 時間が 1 つの課題、問題解決の第 6〜10 時（ワークシート 8〜12 ページ）は 1 つの課題（5 時間）。</p>
-<div class="info" data-note="robot-rental"><b>ロボットが学校に無いとき</b><span>この単元で使うアーテックロボ（Studuino 基板・センサー・モーター）は、学校向けのレンタルがあります。授業の期間だけ借りて、この単元を進められます。費用の目安は、「基本実践パッケージ」で生徒1人あたり1,000円〜（税込）です（4人で1台のコースを3か月借りる場合。アーテック社のカタログによる2026年12月時点の価格）。 <a href="https://www.artec-kk.co.jp/special/school_programming/02juniorhigh.php" target="_blank" rel="noopener">アーテックロボの学校向けのレンタル（アーテック社）<span class="ext" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" focusable="false"><path d="M12.5 9v3.5a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1H7"/><path d="M10 2.5h3.5V6"/><path d="M13.5 2.5 7.5 8.5"/></svg></span><span class="vh">（新しいタブで開きます）</span></a></span></div>
-<div class="tab-row"><h2>授業で使う資料</h2><div class="tabs" role="tablist"><a class="tab" role="tab" href="#times" aria-controls="times" aria-selected="true">時間ごとの資料</a><a class="tab" role="tab" href="#rubric" aria-controls="rubric" aria-selected="false">評価規準</a><a class="tab" role="tab" href="#share" aria-controls="share" aria-selected="false">生徒に配る</a></div></div>
+<div class="info" data-note="robot-rental"><b>ロボットが学校に無いとき</b><span>この単元で使うアーテックロボ（Studuino 基板・センサー・モーター）は、学校向けのレンタルがあります。授業の期間だけ借りて、この単元を進められます。費用の目安は、「基本実践パッケージ」で生徒1人あたり約1,000円〜（税込）です（4人で1台を3か月借りる場合。アーテック社の案内による2027年1月時点の価格）。先生が授業の前に試せる、1か月の無料レンタルもあります。案内にはアーテック社のソフトが載っていますが、この単元ではスモウルビーを使います。 <a href="https://www.artec-kk.co.jp/special/school_programming/pdf/artecrobo1.pdf" target="_blank" rel="noopener">アーテックロボのレンタルの案内（PDF・アーテック社）<span class="ext" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" focusable="false"><path d="M12.5 9v3.5a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1H7"/><path d="M10 2.5h3.5V6"/><path d="M13.5 2.5 7.5 8.5"/></svg></span><span class="vh">（新しいタブで開きます）</span></a></span></div>
+<div class="tab-row"><h2>授業で使う資料</h2><div class="tabs" role="tablist"><a class="tab" role="tab" href="#times" aria-controls="times" aria-selected="true">時間ごとの資料</a><a class="tab" role="tab" href="#rubric" aria-controls="rubric" aria-selected="false">評価規準</a><a class="tab" role="tab" href="#share" aria-controls="share" aria-selected="false">生徒に配る</a><a class="tab" role="tab" href="#course-of-study" aria-controls="course-of-study" aria-selected="false">学習指導要領</a></div></div>
 <section class="panel" id="times" role="tabpanel"><h2 class="vh">時間ごとの資料</h2>
 <div class="scroll"><table>
 <tr><th scope="col">時間</th><th scope="col">題</th><th scope="col">生徒用<span class="use-for">（印刷して配る）</span></th><th scope="col">先生用<span class="use-for">（答えの見本）</span></th></tr>
@@ -126,6 +139,29 @@ footer{max-width:1200px;margin:0 auto;padding:0 48px 24px;font-size:12px}
 <p class="lbl">その日の時間を開かせるときは、URLの後ろに <code>#時間の名前</code> を付けます（例: <code>https://smalruby.app/assignments/sensor-control/#sensor-led</code>）。</p></div>
 <div class="qr"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 41 41" width="160" height="160" shape-rendering="crispEdges" role="img" aria-label="https://smalruby.app/assignments/sensor-control/ のQRコード"><rect width="41" height="41" fill="#fff"/><path fill="#000" d="M4 4h7v1h-7zM14 4h1v1h-1zM17 4h1v1h-1zM20 4h8v1h-8zM30 4h7v1h-7zM4 5h1v1h-1zM10 5h1v1h-1zM13 5h1v1h-1zM16 5h6v1h-6zM24 5h1v1h-1zM28 5h1v1h-1zM30 5h1v1h-1zM36 5h1v1h-1zM4 6h1v1h-1zM6 6h3v1h-3zM10 6h1v1h-1zM12 6h1v1h-1zM14 6h1v1h-1zM16 6h2v1h-2zM19 6h7v1h-7zM27 6h2v1h-2zM30 6h1v1h-1zM32 6h3v1h-3zM36 6h1v1h-1zM4 7h1v1h-1zM6 7h3v1h-3zM10 7h1v1h-1zM12 7h4v1h-4zM18 7h3v1h-3zM23 7h2v1h-2zM26 7h1v1h-1zM30 7h1v1h-1zM32 7h3v1h-3zM36 7h1v1h-1zM4 8h1v1h-1zM6 8h3v1h-3zM10 8h1v1h-1zM12 8h1v1h-1zM16 8h2v1h-2zM19 8h1v1h-1zM22 8h1v1h-1zM25 8h1v1h-1zM27 8h1v1h-1zM30 8h1v1h-1zM32 8h3v1h-3zM36 8h1v1h-1zM4 9h1v1h-1zM10 9h1v1h-1zM12 9h1v1h-1zM17 9h4v1h-4zM22 9h1v1h-1zM24 9h3v1h-3zM28 9h1v1h-1zM30 9h1v1h-1zM36 9h1v1h-1zM4 10h7v1h-7zM12 10h1v1h-1zM14 10h1v1h-1zM16 10h1v1h-1zM18 10h1v1h-1zM20 10h1v1h-1zM22 10h1v1h-1zM24 10h1v1h-1zM26 10h1v1h-1zM28 10h1v1h-1zM30 10h7v1h-7zM12 11h2v1h-2zM16 11h1v1h-1zM19 11h1v1h-1zM25 11h2v1h-2zM4 12h1v1h-1zM6 12h5v1h-5zM13 12h2v1h-2zM17 12h3v1h-3zM21 12h1v1h-1zM26 12h1v1h-1zM30 12h5v1h-5zM4 13h3v1h-3zM14 13h1v1h-1zM18 13h1v1h-1zM20 13h1v1h-1zM23 13h1v1h-1zM27 13h1v1h-1zM30 13h2v1h-2zM33 13h4v1h-4zM5 14h1v1h-1zM7 14h4v1h-4zM12 14h4v1h-4zM19 14h2v1h-2zM22 14h1v1h-1zM26 14h1v1h-1zM28 14h1v1h-1zM32 14h1v1h-1zM34 14h2v1h-2zM5 15h1v1h-1zM7 15h1v1h-1zM12 15h2v1h-2zM18 15h3v1h-3zM25 15h2v1h-2zM30 15h1v1h-1zM32 15h5v1h-5zM5 16h3v1h-3zM9 16h2v1h-2zM13 16h1v1h-1zM16 16h1v1h-1zM22 16h1v1h-1zM26 16h2v1h-2zM32 16h2v1h-2zM35 16h2v1h-2zM5 17h2v1h-2zM8 17h1v1h-1zM15 17h1v1h-1zM17 17h4v1h-4zM24 17h2v1h-2zM27 17h1v1h-1zM30 17h1v1h-1zM34 17h3v1h-3zM5 18h2v1h-2zM9 18h2v1h-2zM12 18h3v1h-3zM16 18h3v1h-3zM21 18h3v1h-3zM28 18h3v1h-3zM32 18h2v1h-2zM35 18h1v1h-1zM4 19h1v1h-1zM7 19h3v1h-3zM12 19h2v1h-2zM16 19h3v1h-3zM20 19h1v1h-1zM23 19h3v1h-3zM27 19h1v1h-1zM29 19h2v1h-2zM32 19h3v1h-3zM8 20h1v1h-1zM10 20h1v1h-1zM12 20h4v1h-4zM18 20h1v1h-1zM21 20h1v1h-1zM23 20h2v1h-2zM26 20h4v1h-4zM31 20h2v1h-2zM36 20h1v1h-1zM8 21h1v1h-1zM11 21h1v1h-1zM13 21h2v1h-2zM20 21h2v1h-2zM23 21h2v1h-2zM26 21h2v1h-2zM29 21h3v1h-3zM33 21h2v1h-2zM36 21h1v1h-1zM8 22h6v1h-6zM16 22h2v1h-2zM19 22h1v1h-1zM21 22h1v1h-1zM25 22h2v1h-2zM29 22h4v1h-4zM34 22h1v1h-1zM4 23h1v1h-1zM6 23h2v1h-2zM14 23h2v1h-2zM17 23h2v1h-2zM20 23h3v1h-3zM25 23h1v1h-1zM28 23h2v1h-2zM31 23h6v1h-6zM5 24h2v1h-2zM8 24h1v1h-1zM10 24h7v1h-7zM18 24h1v1h-1zM20 24h1v1h-1zM24 24h1v1h-1zM28 24h2v1h-2zM31 24h3v1h-3zM4 25h5v1h-5zM11 25h2v1h-2zM15 25h1v1h-1zM17 25h1v1h-1zM19 25h1v1h-1zM22 25h1v1h-1zM27 25h1v1h-1zM30 25h1v1h-1zM33 25h2v1h-2zM36 25h1v1h-1zM4 26h1v1h-1zM8 26h3v1h-3zM12 26h2v1h-2zM16 26h1v1h-1zM19 26h4v1h-4zM24 26h2v1h-2zM32 26h4v1h-4zM4 27h1v1h-1zM6 27h1v1h-1zM9 27h1v1h-1zM13 27h2v1h-2zM16 27h4v1h-4zM25 27h3v1h-3zM29 27h3v1h-3zM33 27h2v1h-2zM4 28h1v1h-1zM6 28h8v1h-8zM18 28h2v1h-2zM21 28h1v1h-1zM24 28h1v1h-1zM27 28h6v1h-6zM12 29h3v1h-3zM17 29h1v1h-1zM20 29h1v1h-1zM22 29h3v1h-3zM28 29h1v1h-1zM32 29h1v1h-1zM34 29h3v1h-3zM4 30h7v1h-7zM16 30h2v1h-2zM19 30h2v1h-2zM22 30h1v1h-1zM24 30h1v1h-1zM26 30h3v1h-3zM30 30h1v1h-1zM32 30h1v1h-1zM34 30h2v1h-2zM4 31h1v1h-1zM10 31h1v1h-1zM12 31h1v1h-1zM15 31h2v1h-2zM18 31h1v1h-1zM20 31h1v1h-1zM25 31h4v1h-4zM32 31h3v1h-3zM4 32h1v1h-1zM6 32h3v1h-3zM10 32h1v1h-1zM12 32h3v1h-3zM16 32h2v1h-2zM19 32h1v1h-1zM22 32h1v1h-1zM25 32h1v1h-1zM28 32h6v1h-6zM35 32h1v1h-1zM4 33h1v1h-1zM6 33h3v1h-3zM10 33h1v1h-1zM12 33h1v1h-1zM14 33h1v1h-1zM16 33h6v1h-6zM24 33h1v1h-1zM27 33h3v1h-3zM32 33h2v1h-2zM35 33h2v1h-2zM4 34h1v1h-1zM6 34h3v1h-3zM10 34h1v1h-1zM12 34h1v1h-1zM14 34h3v1h-3zM22 34h2v1h-2zM26 34h2v1h-2zM30 34h2v1h-2zM4 35h1v1h-1zM10 35h1v1h-1zM14 35h1v1h-1zM18 35h1v1h-1zM20 35h1v1h-1zM23 35h3v1h-3zM32 35h3v1h-3zM4 36h7v1h-7zM12 36h1v1h-1zM16 36h1v1h-1zM18 36h1v1h-1zM21 36h1v1h-1zM23 36h1v1h-1zM26 36h6v1h-6zM33 36h1v1h-1zM35 36h1v1h-1z"/></svg></div></div>
 </section>
+<section class="panel cos" id="course-of-study" role="tabpanel"><h2>学習指導要領とのつながり</h2>
+<p>中学校学習指導要領（平成29年告示） 技術・家庭〈技術分野〉「D 情報の技術」の (3) にあたる単元です。</p>
+<div class="scroll"><table>
+<tr><th scope="col">項目</th><th scope="col">学ぶこと</th><th scope="col">この単元で学ぶ時間</th></tr>
+<tr><td>D(3) ア</td><td>計測・制御システムの仕組みを理解する</td><td>第1・2時</td></tr>
+<tr><td>D(3) ア</td><td>安全・適切なプログラムを作り、動かして確かめ、直す</td><td>第2〜5・8・9時</td></tr>
+<tr><td>D(3) イ</td><td>問題を見つけて課題を決め、データの流れからシステムと手順を考える</td><td>第6・7時</td></tr>
+<tr><td>D(3) イ</td><td>できたものを評価し、直し方を考える</td><td>第10時</td></tr>
+<tr><td>D(1)</td><td>アナログからデジタルへの変換を知る</td><td>第1時<b class="part">一部だけ</b></td></tr>
+<tr><td>D(4)</td><td>社会・安全・環境・経済の目で、技術を見直す</td><td>第10時<b class="part">一部だけ</b></td></tr>
+</table></div>
+<p><b>補ってほしいこと:</b> D(1) の情報の量・通信の仕組み・知的財産は、教科書で補ってください。D(4) の、これからの技術の在り方を話し合う時間は、別に要ります。</p>
+<details><summary>告示の文を見る</summary><dl class="kokuji"><dt>D(3)</dt><dd>生活や社会における問題を、計測・制御のプログラミングによって解決する活動を通して、次の事項を身に付けることができるよう指導する。</dd><dt>ア</dt><dd>計測・制御システムの仕組みを理解し、安全・適切なプログラムの制作、動作の確認及びデバッグ等ができること。</dd><dt>イ</dt><dd>問題を見いだして課題を設定し、入出力されるデータの流れを元に計測・制御システムを構想して情報処理の手順を具体化するとともに、制作の過程や結果の評価、改善及び修正について考えること。</dd></dl></details>
+<h3>次の学習指導要領（2026年12月の答申）では</h3>
+<p class="lbl">答申にある学習の例と見くらべました。告示で変わることがあります。</p>
+<div class="scroll"><table>
+<tr><th scope="col">学年・科目</th><th scope="col">学ぶこと</th><th scope="col">この単元</th></tr>
+<tr><td>中2</td><td>計測・制御。センサーの値で動くロボット</td><td>資料とレッスンがある（いまは中3向け）</td></tr>
+<tr><td>中3</td><td>ネットワークでつながる IoT を作る</td><td>一部だけ（第5時）</td></tr>
+<tr><td>中3</td><td>技術の統合</td><td>一部だけ（第6〜10時）</td></tr>
+</table></div>
+<p><a href="https://smalruby.jp/teachers/course-of-study/#jhs-now" target="_blank" rel="noopener">中学校のほかの項目と、足りないところを見る（smalruby.jp）<span class="ext" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" focusable="false"><path d="M12.5 9v3.5a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1H7"/><path d="M10 2.5h3.5V6"/><path d="M13.5 2.5 7.5 8.5"/></svg></span><span class="vh">（新しいタブで開きます）</span></a></p>
+</section>
 <p class="refs">ここから下は参考です。授業の前に読まなくても使えます。</p>
 <section class="use" id="use"><h2>この資料の使い方</h2>
 <dl><dt>自由に使えます</dt><dd>ワークシート・記入例・評価規準は、無料で自由に使えます（CC0 1.0）。印刷して配る、学校や生徒に合わせて作り変える、研修で使う、のどれにも届け出や許可は要りません。</dd>
@@ -133,9 +169,13 @@ footer{max-width:1200px;margin:0 auto;padding:0 48px 24px;font-size:12px}
 <dt>生徒に見せるもの</dt><dd>生徒には「生徒に配る」の URL を見せてください。生徒の入口には、記入例と評価規準は出ません。</dd></dl>
 </section>
 <section id="other-units"><h2>中学校のほかの単元</h2>
-<div class="cards">
-<div class="card" data-unit="chat"><div class="band" style="background:#3373CC"><b>双方向性のあるコンテンツ（チャットを作ろう）</b><span>中2・技術・家庭科〈技術分野〉・8時間</span></div><div class="card-body"><p>中学校 技術・家庭科〈技術分野〉D(2) の 8 時間の単元。チャットを題材に、入力と応答・メッセージ・ネットワーク（メッシュ）を学び、問題の発見・設計・制作・評価・改善を一巡する。1 時間が 1 つの課題。</p><p class="lbl">学習指導要領: D(2)</p><p class="lbl" data-note="chat-textbooks">この単元の題材がある教科書を、単元のページで紹介しています。</p></div><div class="card-foot"><a class="btn text" href="../../chat/teacher/">単元のページ</a><a class="btn text" href="../../chat/teacher/#share">生徒に配るURL</a><div class="lesson"><a class="btn text" href="../../../?lesson=chat-wo-tsukurou">レッスンを開く</a><span class="lbl">パソコンかタブレットで開くと、レッスンが始まります。</span></div></div></div>
+<div data-editions><div class="cards">
+<div class="card" data-unit="chat"><div class="band" style="background:#3373CC"><span class="year">2026年度版</span><b>双方向性のあるコンテンツ（チャットを作ろう）</b><span>中2・技術・家庭科〈技術分野〉・8時間</span></div><div class="card-body"><p>中学校 技術・家庭科〈技術分野〉D(2) の 8 時間の単元。チャットを題材に、入力と応答・メッセージ・ネットワーク（メッシュ）を学び、問題の発見・設計・制作・評価・改善を一巡する。1 時間が 1 つの課題。</p><p class="lbl">学習指導要領: D(2) ネットワークを利用した双方向性のあるコンテンツ</p><p class="lbl" data-note="chat-textbooks">この単元の題材がある教科書を、単元のページで紹介しています。</p></div><div class="card-foot"><a class="btn text" href="../../chat/teacher/">単元のページ</a><a class="btn text" href="../../chat/teacher/#share">生徒に配るURL</a><div class="lesson"><a class="btn text" href="../../../?lesson=chat-wo-tsukurou">レッスンを開く</a><span class="lbl">パソコンかタブレットで開くと、レッスンが始まります。</span></div></div></div>
+<div class="card" data-unit="chat-2027"><div class="band" style="background:#3373CC"><span class="year">2027年度版</span><b>双方向性のあるコンテンツ（だれかのためのチャット・2027年度版）</b><span>中2・技術・家庭科〈技術分野〉・10時間</span></div><div class="card-body"><p>中学校 技術・家庭科〈技術分野〉D(2) の 10 時間の単元。メッセージアプリで困っている人を見つけるところから始め、入力と応答・メッセージ・ネットワーク（メッシュ）を学んで、その人のためのチャットを設計・制作し、使ってもらって直す。1 時間が 1 つの課題。</p><p class="lbl">学習指導要領: D(2) ネットワークを利用した双方向性のあるコンテンツ</p></div><div class="card-foot"><a class="btn text" href="../../chat-2027/teacher/">単元のページ</a><a class="btn text" href="../../chat-2027/teacher/#share">生徒に配るURL</a><div class="lesson"><a class="btn text" href="../../../?lesson=chat-wo-tsukurou">レッスンを開く</a><span class="lbl">パソコンかタブレットで開くと、レッスンが始まります。</span></div></div></div>
 </div>
+<details class="previous" data-previous hidden><summary>前の年度版（<span data-count></span>）</summary>
+<p>前の年度の教材です。このまま使えて、課題も作れます。</p>
+<div class="cards"></div></details></div>
 <p><a class="btn text" href="../../jhs/">中学校の標準課題をすべて見る →</a></p>
 </section>
 <section class="about" id="about"><h2>スモウルビーについて</h2>
@@ -147,6 +187,88 @@ footer{max-width:1200px;margin:0 auto;padding:0 48px 24px;font-size:12px}
 </section>
 </main>
 <footer>標準課題の資料は CC0 1.0 で公開しています。作っているのは NPO 法人 Rubyプログラミング少年団（<a href="https://smalruby.jp/">smalruby.jp</a>）です。</footer>
+<script>
+(function () {
+const JST_OFFSET_MS = 9 * 60 * 60 * 1000;
+const DATE_PARAM = 'assignments_date';
+const MAX_EDITION_HOPS = 20;
+const unitsOf = (index) => (index && Array.isArray(index.units) ? index.units : []);
+const findUnit = (index, name) => unitsOf(index).find((u) => u.name === name) || null;
+const isDate = (text) => {
+    if (typeof text !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(text)) return false;
+    const time = Date.parse(`${text}T00:00:00Z`);
+    return !Number.isNaN(time) && new Date(time).toISOString().slice(0, 10) === text;
+};
+const jstDate = (now) => new Date(Number(now) + JST_OFFSET_MS).toISOString().slice(0, 10);
+const assignmentsDateParam = (search) => {
+    const text = (new URLSearchParams(search).get(DATE_PARAM) || '').trim();
+    return isDate(text) ? text : null;
+};
+const assignmentsDate = (search, now = Date.now()) => assignmentsDateParam(search) || jstDate(now);
+const successorOf = (index, name) =>
+    unitsOf(index).find((u) => u.replaces && u.replaces.unit === name && u.name !== name) || null;
+const startedSuccessorOf = (index, name, date) => {
+    const next = successorOf(index, name);
+    return next && date >= next.replaces.from ? next : null;
+};
+const arrangeUnits = (index, date) => {
+    const units = unitsOf(index);
+    const ordered = new Set();
+    const put = (unit) => {
+        for (let u = unit; u && !ordered.has(u); u = successorOf(index, u.name)) ordered.add(u);
+    };
+    units.filter((u) => !u.replaces || !findUnit(index, u.replaces.unit)).forEach(put);
+    units.forEach(put);
+    const isPrevious = (u) => !!startedSuccessorOf(index, u.name, date);
+    const all = [...ordered];
+    return {
+        front: all.filter((u) => !isPrevious(u)),
+        previous: all.filter(isPrevious).sort((a, b) => (b.schoolYear || 0) - (a.schoolYear || 0)),
+    };
+};
+const currentUnitName = (index, name, date) => {
+    let current = name;
+    for (let hop = 0; hop < MAX_EDITION_HOPS; hop++) {
+        const next = startedSuccessorOf(index, current, date);
+        if (!next) break;
+        current = next.name;
+    }
+    return current;
+};
+const editionLinks = (index, name, date) => {
+    const current = currentUnitName(index, name, date);
+    const unit = findUnit(index, name);
+    const previous = unit && unit.replaces ? findUnit(index, unit.replaces.unit) : null;
+    return { newer: current === name ? null : current, older: previous ? previous.name : null };
+};
+var index = {"units":[{"name":"chat","schoolYear":2026},{"name":"chat-2027","schoolYear":2027,"replaces":{"unit":"chat","from":"2027-04-01"}},{"name":"sensor-control","schoolYear":2026}]};
+var date = assignmentsDate(location.search);
+var arranged = arrangeUnits(index, date);
+document.querySelectorAll('[data-editions]').forEach(function (box) {
+    var previous = box.querySelector('[data-previous]');
+    var put = function (units, cards) {
+        units.forEach(function (u) {
+            var card = box.querySelector("[data-unit='" + u.name + "']");
+            if (card) cards.appendChild(card);
+        });
+        return cards.children.length;
+    };
+    var count = put(arranged.previous, previous.querySelector('.cards'));
+    put(arranged.front, box.querySelector('.cards'));
+    previous.querySelector('[data-count]').textContent = count;
+    previous.hidden = count === 0;
+});
+var guide = document.querySelector('[data-newer]');
+var newer = guide && editionLinks(index, guide.getAttribute('data-newer'), date).newer;
+if (newer) {
+    var unit = index.units.find(function (u) { return u.name === newer; });
+    var link = guide.querySelector('a');
+    link.href = '../../' + unit.name + '/teacher/';
+    link.textContent = unit.schoolYear + '年度版のページを見る';
+    guide.hidden = false;
+}
+})();
+</script>
 <script>
 (function () {
     var tabs = Array.prototype.slice.call(document.querySelectorAll('[role="tab"]'));
@@ -162,7 +284,7 @@ footer{max-width:1200px;margin:0 auto;padding:0 48px 24px;font-size:12px}
     window.addEventListener('hashchange', show);
     show();
     // 題名の下の案内のリンク: 隠れていたタブへは、ブラウザがスクロールしないので、タブの行まで動かす
-    Array.prototype.forEach.call(document.querySelectorAll('.way a'), function (a) {
+    Array.prototype.forEach.call(document.querySelectorAll('.way a, [data-to-tab]'), function (a) {
         a.addEventListener('click', function () {
             setTimeout(function () { document.querySelector('.tab-row').scrollIntoView(); }, 0);
         });

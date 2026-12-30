@@ -1,0 +1,44 @@
+#!/usr/bin/env node
+// SPDX-License-Identifier: MIT
+'use strict';
+// 画面の確かめのブラウザを、コンテナで 1 つだけ動かす番人（#5575）。ふだんは手で呼ばない（要るときに自動で起動し、
+// 使われなくなると 3 分で終わる）。
+//   tools/autopilot/bin/shared-browser status   だれが使っているか・開いている画面の数
+//   tools/autopilot/bin/shared-browser serve    番人になる（すでにいれば、すぐ終わる）
+const { serve, queryStatus } = require('../src/shared-browser-io');
+const { proxyLaunchOptions } = require('../src/pw-check');
+
+async function launch() {
+    const { chromium } = require('playwright');
+    const server = await chromium.launchServer({
+        ...proxyLaunchOptions(process.env), headless: true, host: '127.0.0.1', args: ['--enable-unsafe-swiftshader', '--mute-audio'],
+    });
+    const b = { ws: server.wsEndpoint(), onClose: null, close: () => server.close() };
+    server.on('close', () => { if (b.onClose) b.onClose(); });
+    return b;
+}
+
+async function main() {
+    const [command] = process.argv.slice(2);
+    if (command === 'status') {
+        const s = await queryStatus();
+        process.stdout.write(`${JSON.stringify(s || { browser: false, text: '使い回しのブラウザは動いていない' })}\n`);
+        return;
+    }
+    if (command !== 'serve') throw new Error('status か serve を指定する');
+    let guard;
+    try {
+        guard = await serve({ launch });
+    } catch (e) {
+        if (e.code === 'EADDRINUSE') return; // ほかの人が先に立てた
+        throw e;
+    }
+    for (const sig of ['SIGTERM', 'SIGINT', 'SIGHUP']) process.on(sig, () => guard.stop());
+    await guard.done;
+    process.exit(0);
+}
+
+main().catch((e) => {
+    process.stderr.write(`shared-browser: ${e.message}\n`);
+    process.exit(1);
+});
