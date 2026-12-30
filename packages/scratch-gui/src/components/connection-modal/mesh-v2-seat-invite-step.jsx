@@ -4,9 +4,9 @@
 import classNames from 'classnames';
 import PropTypes from 'prop-types';
 import React from 'react';
-import { defineMessages, FormattedMessage } from 'react-intl';
+import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 import { SEAT_STATUS } from '../../lib/mesh-v2-seat-connect.js';
-import { SEAT_SEPARATOR } from '../../lib/mesh-v2-seat-label.js';
+import { joinList } from '../../lib/text-separator.js';
 import Box from '../box/box.jsx';
 import styles from './mesh-v2-seat-connect.css';
 
@@ -84,52 +84,60 @@ const statusMessage = (entry) => {
     return messages.waiting;
 };
 
-const MeshV2SeatInviteStep = ({ hostSeat, mySeat, statuses, onJoin, onSkip }) => (
-    <Box className={styles.body} data-testid="meshV2-seat-invite">
-        <div className={styles.title}>
-            <FormattedMessage {...messages.title} values={{ host: hostSeat }} />
-        </div>
-        <div className={styles.sub}>
-            <FormattedMessage {...messages.description} values={{ seat: mySeat }} />
-        </div>
-        <div className={styles.inviteGroup}>
-            <FormattedMessage
-                {...messages.group}
-                values={{ seats: statuses.map((entry) => entry.seat).join(SEAT_SEPARATOR) }}
-            />
-        </div>
-        <div className={styles.memberList}>
-            {statuses.map((entry) => (
-                <div
-                    key={entry.seat}
-                    className={classNames(styles.member, styles[`member-${entry.status}`], {
-                        [styles.memberInvited]: entry.status === SEAT_STATUS.ME,
-                    })}
-                    data-status={entry.status}
-                    data-testid={`meshV2-seat-invite-status-${entry.seat}`}
-                >
-                    <span className={styles.memberMark}>{entry.host ? '★' : STATUS_MARK[entry.status]}</span>
-                    <span className={styles.memberSeat}>{entry.seat}</span>
-                    <span>
-                        <FormattedMessage {...statusMessage(entry)} />
-                    </span>
-                </div>
-            ))}
-        </div>
-        <button
-            className={classNames(styles.primary, styles.inviteJoin)}
-            data-testid="meshV2-seat-invite-join"
-            onClick={onJoin}
-        >
-            <FormattedMessage {...messages.join} />
-        </button>
-        <div className={styles.inviteSkipRow}>
-            <button className={styles.inviteSkip} data-testid="meshV2-seat-invite-skip" onClick={onSkip}>
-                <FormattedMessage {...messages.skip} />
+const MeshV2SeatInviteStep = ({ hostSeat, mySeat, statuses, onJoin, onSkip }) => {
+    const intl = useIntl();
+    return (
+        <Box className={styles.body} data-testid="meshV2-seat-invite">
+            <div className={styles.title}>
+                <FormattedMessage {...messages.title} values={{ host: hostSeat }} />
+            </div>
+            <div className={styles.sub}>
+                <FormattedMessage {...messages.description} values={{ seat: mySeat }} />
+            </div>
+            <div className={styles.inviteGroup}>
+                <FormattedMessage
+                    {...messages.group}
+                    values={{
+                        seats: joinList(
+                            intl,
+                            statuses.map((entry) => entry.seat),
+                        ),
+                    }}
+                />
+            </div>
+            <div className={styles.memberList}>
+                {statuses.map((entry) => (
+                    <div
+                        key={entry.seat}
+                        className={classNames(styles.member, styles[`member-${entry.status}`], {
+                            [styles.memberInvited]: entry.status === SEAT_STATUS.ME,
+                        })}
+                        data-status={entry.status}
+                        data-testid={`meshV2-seat-invite-status-${entry.seat}`}
+                    >
+                        <span className={styles.memberMark}>{entry.host ? '★' : STATUS_MARK[entry.status]}</span>
+                        <span className={styles.memberSeat}>{entry.seat}</span>
+                        <span>
+                            <FormattedMessage {...statusMessage(entry)} />
+                        </span>
+                    </div>
+                ))}
+            </div>
+            <button
+                className={classNames(styles.primary, styles.inviteJoin)}
+                data-testid="meshV2-seat-invite-join"
+                onClick={onJoin}
+            >
+                <FormattedMessage {...messages.join} />
             </button>
-        </div>
-    </Box>
-);
+            <div className={styles.inviteSkipRow}>
+                <button className={styles.inviteSkip} data-testid="meshV2-seat-invite-skip" onClick={onSkip}>
+                    <FormattedMessage {...messages.skip} />
+                </button>
+            </div>
+        </Box>
+    );
+};
 
 MeshV2SeatInviteStep.propTypes = {
     hostSeat: PropTypes.number.isRequired,

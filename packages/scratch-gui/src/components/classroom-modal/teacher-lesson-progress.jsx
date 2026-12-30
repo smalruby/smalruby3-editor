@@ -14,6 +14,7 @@ import {
 } from '../../lib/classroom-lesson-progress.js';
 import { courseReadinessCheck } from '../../lib/lessons/courses.js';
 import { DEFAULT_MODE, getColorsForMode } from '../../lib/settings/color-mode';
+import { joinList } from '../../lib/text-separator.js';
 import styles from './classroom-modal.css';
 import { lessonSeatMessages } from './lesson-seat-tile.jsx';
 
@@ -171,11 +172,6 @@ const messages = defineMessages({
         description: 'Lesson progress table note: the first names and how many more (「ほか N」)',
         id: 'gui.classroom.lessonProgress.noteMore',
     },
-    noteSeparator: {
-        defaultMessage: ', ',
-        description: 'Lesson progress table note: the separator between challenge names',
-        id: 'gui.classroom.lessonProgress.noteSeparator',
-    },
     reviewing: {
         defaultMessage: 'Reviewing',
         description: 'Lesson progress table note: the student is on a review challenge outside the assignment',
@@ -272,7 +268,6 @@ const noteTexts = (intl, note) => {
             : intl.formatMessage(messages.reviewing);
         texts.push({ key: 'review', text, title: text });
     }
-    const separator = intl.formatMessage(messages.noteSeparator);
     if (note.readiness && note.readiness.ready) {
         const text = intl.formatMessage(messages.readinessReady);
         texts.push({ key: 'readiness', text, title: text });
@@ -281,12 +276,12 @@ const noteTexts = (intl, note) => {
         const { names, more } = noteNames(all, note.readiness.unknownCount);
         const shown =
             more > 0
-                ? intl.formatMessage(messages.noteMore, { names: names.join(separator), count: more })
-                : names.join(separator);
+                ? intl.formatMessage(messages.noteMore, { names: joinList(intl, names), count: more })
+                : joinList(intl, names);
         texts.push({
             key: 'readiness',
             text: intl.formatMessage(messages.readinessMissing, { names: shown }),
-            title: intl.formatMessage(messages.readinessMissing, { names: all.join(separator) || shown }),
+            title: intl.formatMessage(messages.readinessMissing, { names: joinList(intl, all) || shown }),
         });
     }
     return texts;

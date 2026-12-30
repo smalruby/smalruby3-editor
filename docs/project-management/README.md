@@ -77,7 +77,7 @@ URL Loader の読み込みの流れ（「ファイル」→「Scratchから読�
 
 #### URL パラメータ (Smalruby 独自追加)
 
-- `packages/scratch-gui/src/lib/url-params.js` — `tab`, `rubyMode`, `ruby_version`, `no_beforeunload`, `project_url`, `classcode`, `force_polling`, `mesh_debug` などの統一パーサ
+- `packages/scratch-gui/src/lib/url-params.js` — `tab`, `rubyMode`, `ruby_version`, `no_beforeunload`, `classcode` などの統一パーサ（メッシュの `force_polling` などは scratch-vm の `scratch3_mesh_v2/utils.js` が読む）
 
 #### Project Loader Utils
 

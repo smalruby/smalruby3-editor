@@ -30,7 +30,8 @@ const LINE_HEIGHT = 15;
 const SMALL_LINE_HEIGHT = 14;
 
 // 行の並びを、cy を真ん中にして縦に並べる。text（折り返す前の文）があれば、折り返しで落とした空白を
-// 行の終わりに戻す（行の文字をつなげて読んだときに英語の語がくっつかないように・#3620）
+// 行の終わりに戻す（行の文字をつなげて読んだときに英語の語がくっつかないように・#3620）。
+// 戻した空白は字の大きさを 0 にする（幅を取ると、真ん中寄せ・右寄せの行がその分だけ左へずれる）
 const Lines = ({ lines, text = null, x, cy, anchor = 'middle', small = false }) => {
     const lineHeight = small ? SMALL_LINE_HEIGHT : LINE_HEIGHT;
     const size = small ? SMALL_FONT_SIZE : FONT_SIZE;
@@ -39,7 +40,8 @@ const Lines = ({ lines, text = null, x, cy, anchor = 'middle', small = false }) 
         <text className={small ? styles.smallText : styles.text} textAnchor={anchor}>
             {linesWithBreakSpaces(text, lines).map((line, i) => (
                 <tspan key={i} x={x} y={top + lineHeight * i + (lineHeight + size) / 2 - 2}>
-                    {line}
+                    {line.trimEnd()}
+                    {line.endsWith(' ') && <tspan fontSize="0"> </tspan>}
                 </tspan>
             ))}
         </text>

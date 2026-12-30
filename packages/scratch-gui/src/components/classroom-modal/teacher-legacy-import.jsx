@@ -11,6 +11,7 @@ import {
     parseLegacyGradingCsv,
     planLegacyImport,
 } from '../../lib/classroom-evaluation/legacy-csv-import.js';
+import { joinNames } from '../../lib/text-separator.js';
 import ClassroomButton from './classroom-button.jsx';
 import importStyles from './teacher-legacy-import.css';
 
@@ -171,7 +172,7 @@ const TeacherLegacyImport = ({ lessons, gradings, onImportGrading }) => {
                 <p className={importStyles.result} data-testid="classroom-legacy-import-result" role="status">
                     {intl.formatMessage(messages.done, { count: result.count })}
                     {result.failed.length > 0 &&
-                        ` ${intl.formatMessage(messages.failed, { names: result.failed.join('、') })}`}
+                        ` ${intl.formatMessage(messages.failed, { names: joinNames(intl, result.failed) })}`}
                 </p>
             )}
             {preview && (
@@ -200,7 +201,9 @@ const TeacherLegacyImport = ({ lessons, gradings, onImportGrading }) => {
                             )}
                             {plan.unmatched.length > 0 && (
                                 <p className={importStyles.note}>
-                                    {intl.formatMessage(messages.unmatched, { names: plan.unmatched.join('、') })}
+                                    {intl.formatMessage(messages.unmatched, {
+                                        names: joinNames(intl, plan.unmatched),
+                                    })}
                                 </p>
                             )}
                         </>

@@ -2666,6 +2666,19 @@ export function validateProjectName(name: unknown): string {
   return trimmed;
 }
 
+/**
+ * Validate the optional `projectNameWritten` (#5720): whether the student wrote
+ * the project name themselves. undefined means an older client that does not
+ * send it; the row then has no mark.
+ */
+export function validateProjectNameWritten(written: unknown): boolean | undefined {
+  if (written === undefined) return undefined;
+  if (typeof written !== 'boolean') {
+    throw new ValidationError('projectNameWritten must be a boolean');
+  }
+  return written;
+}
+
 export function validateScreenshotCount(count: unknown): number {
   const n = typeof count === 'number' ? count : parseInt(String(count), 10);
   if (isNaN(n) || n < 0) return 0;
@@ -2716,6 +2729,7 @@ async function handleCreateSubmission(
   classroomId: string, memberId: string, body: Record<string, unknown>
 ): Promise<APIGatewayProxyStructuredResultV2> {
   const projectName = validateProjectName(body.projectName);
+  const projectNameWritten = validateProjectNameWritten(body.projectNameWritten);
   const screenshotCount = validateScreenshotCount(body.screenshotCount);
   const screenshotLabels = validateScreenshotLabels(body.screenshotLabels, screenshotCount);
 
@@ -2795,6 +2809,7 @@ async function handleCreateSubmission(
       submissionId,
       memberId,
       projectName,
+      ...(projectNameWritten === undefined ? {} : { projectNameWritten }),
       s3Key: s3KeyProject,
       thumbnailS3Key: s3KeyThumbnail,
       screenshotCount,
@@ -3101,6 +3116,7 @@ async function toContinuableSubmission(
     classroomId: classroom.classroomId,
     assignmentName: classroom.assignmentName || null,
     projectName: sub.projectName || null,
+    projectNameWritten: projectNameWrittenOf(sub),
     submittedAt: sub.submittedAt || null,
     projectUrl,
   };
@@ -3187,6 +3203,11 @@ function screenshotLabelsOf(item: Record<string, unknown>): string[] | null {
   return Array.isArray(item.screenshotLabels) ? item.screenshotLabels as string[] : null;
 }
 
+/** Whether the student wrote the project name (#5720); null for submissions made before the mark was sent. */
+function projectNameWrittenOf(item: Record<string, unknown>): boolean | null {
+  return typeof item.projectNameWritten === 'boolean' ? item.projectNameWritten : null;
+}
+
 /** Seat number from the seat-based memberId (`seat-03` → 3). */
 function seatNumberOfMemberId(memberId: unknown): number {
   const match = /^seat-(\d+)$/.exec(String(memberId));
@@ -3196,11 +3217,11 @@ function seatNumberOfMemberId(memberId: unknown): number {
 /**
  * Classmates' submissions in the same assignment for peer view (#1239).
  * Only what a classmate may see is returned — seat number, submitted time,
- * and presigned image URLs with sprite names. The .sb3, the nickname and the
- * teacher's comment never leave this function, so a student cannot copy the
- * work or learn who made it beyond the seat. The caller has already matched
- * the session to `classroomId`, so other assignments' submissions are never
- * queried.
+ * and presigned image URLs with sprite names. The .sb3, the nickname, the
+ * project name (#5720) and the teacher's comment never leave this function, so
+ * a student cannot copy the work or learn who made it beyond the seat. The
+ * caller has already matched the session to `classroomId`, so other
+ * assignments' submissions are never queried.
  */
 async function handleListPeerSubmissions(
   classroomId: string, memberId: string,
@@ -3293,6 +3314,7 @@ async function handleListSubmissions(
         submissionId: item.submissionId,
         memberId: item.memberId,
         projectName: item.projectName,
+        projectNameWritten: projectNameWrittenOf(item),
         status: item.status,
         submittedAt: item.submittedAt,
         teacherComment: item.teacherComment || null,
@@ -4495,8 +4517,8 @@ function assignmentTakesWork(item: Record<string, unknown>): boolean {
 /**
  * 自分の提出のふりかえり（#3814）: 同じクラスの課題ごとに、自分の席の最新の提出の画像を返す。
  * 席の読み方は課題の一覧（handleListClassAssignments）と同じ。返すのは見るための画像
- * （サムネイル・プログラムの画像とスプライトの名前）と、返却した提出の先生のコメントだけで、
- * 作品ファイル（.sb3）・ニックネーム・ほかの席の提出は返さない。
+ * （サムネイル・プログラムの画像とスプライトの名前）・作品の名前（と、自分で書いたかの印 #5720）・
+ * 返却した提出の先生のコメントだけで、作品ファイル（.sb3）・ニックネーム・ほかの席の提出は返さない。
  * 席は名前と結びつかないので、その席に座った人が見られる（前回の作品から続けると同じ考え）。
  * @param sessionToken - 生徒のセッション
  * @param classroomId - パスの課題
@@ -4533,6 +4555,8 @@ async function handleListMyClassSubmissions(
     submission: latest
       ? {
         submittedAt: latest.submittedAt || null,
+        projectName: latest.projectName || null,
+        projectNameWritten: projectNameWrittenOf(latest),
         thumbnailUrl: await thumbnailUrlOf(latest),
         screenshotUrls: await screenshotUrlsOf(latest),
         screenshotLabels: screenshotLabelsOf(latest),

@@ -213,6 +213,17 @@ describe('GET /classrooms/{id}/peer-submissions (issue #1239)', () => {
     expect(raw).not.toContain('submissionId');
   });
 
+  test('作品の名前も「名前を自分で書いた」印も含まない（#5720）', async () => {
+    useData(classroom({ peerView: 'always' }), peers().map(s => ({ ...s, projectNameWritten: true })));
+    const { status, body } = await call('GET', '/classrooms/c1/peer-submissions', SESSION);
+    expect(status).toBe(200);
+    expect(body.submissions).toHaveLength(2);
+    for (const s of body.submissions) {
+      expect(Object.keys(s).sort()).toEqual(['screenshotLabels', 'screenshotUrls', 'seatNumber', 'submittedAt', 'thumbnailUrl']);
+    }
+    expect(JSON.stringify(body)).not.toContain('の作品');
+  });
+
   test('しない（既定）は 403 peer-view-off', async () => {
     useData(classroom(), peers());
     const { status, body } = await call('GET', '/classrooms/c1/peer-submissions', SESSION);

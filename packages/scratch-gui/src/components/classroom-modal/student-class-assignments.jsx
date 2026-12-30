@@ -13,6 +13,7 @@ import {
     formatStudentClassName,
 } from '../../lib/classroom-class-label.js';
 import { standardTimeNumbers } from '../../lib/classroom-standard-assignments.js';
+import { metaSeparator } from '../../lib/text-separator.js';
 import useIsMobileGui from '../../lib/use-is-mobile-gui.js';
 import styles from './student-class-assignments.css';
 import partStyles from './student-screen-parts.css';
@@ -295,7 +296,7 @@ const StudentClassAssignments = ({
                         intl,
                     )}
                 </span>
-                <span className={partStyles.welcomeInfoSeparator}>・</span>
+                <span className={partStyles.welcomeInfoSeparator}>{metaSeparator(intl)}</span>
                 <span className={partStyles.welcomeInfoFixed}>
                     <FormattedMessage
                         defaultMessage="Seat No.{seat}"

@@ -41,6 +41,7 @@ import {
 import { stackedSegments } from '../../lib/classroom-evaluation/overall-chart.js';
 import { buildLessonPayload, lessonDraftFromSaved } from '../../lib/classroom-lesson-settings.js';
 import { findCourse } from '../../lib/lessons/courses.js';
+import { joinList, localizeSeparators } from '../../lib/text-separator.js';
 import { AskAiButton } from '../ask-ai/ask-ai.jsx';
 import Spinner from '../spinner/spinner.jsx';
 import TruncatedText from '../truncated-text/truncated-text.jsx';
@@ -756,7 +757,7 @@ const SeatRow = ({
     const name = states.length
         ? intl.formatMessage(evalMessages.cellNameWithState, {
               ...nameValues,
-              state: states.join(/^ja/.test(intl.locale || '') ? '・' : ', '),
+              state: joinList(intl, states),
           })
         : intl.formatMessage(evalMessages.cellName, nameValues);
     return (
@@ -1590,7 +1591,9 @@ const TeacherEvaluation = ({
                             {intl.formatMessage(assignmentMessages.addedScripts)}
                             {detailInfo.groupName && (
                                 <span className={styles.evalGroupName} data-testid="classroom-eval-group">
-                                    {intl.formatMessage(assignmentMessages.groupOf, { name: detailInfo.groupName })}
+                                    {intl.formatMessage(assignmentMessages.groupOf, {
+                                        name: localizeSeparators(intl, detailInfo.groupName),
+                                    })}
                                 </span>
                             )}
                         </div>

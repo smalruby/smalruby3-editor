@@ -14,6 +14,7 @@ import { FormattedMessage, defineMessages, useIntl } from 'react-intl';
 import isImeComposing from '../../lib/ime-composing.js';
 import { SCHOOL_LEVELS, SUBJECTS_BY_LEVEL } from '../../lib/shared-assignment-taxonomy.js';
 import { isRecommendLater, rememberRecommendLater } from '../../lib/shared-recommend-later-storage.js';
+import { joinList, joinMeta } from '../../lib/text-separator.js';
 import ClassroomToast from '../classroom-toast/classroom-toast.jsx';
 import ExternalLinkIcon from '../external-link-icon/external-link-icon.jsx';
 import AssignmentPageText from './assignment-page-text.jsx';
@@ -120,17 +121,18 @@ const messages = defineMessages({
  * @returns {string} the attribute line
  */
 const attributeLine = (intl, item) =>
-    [
-        // A limited post need not have a school level (#3021): leave it out rather than reading
-        // "Other", which looks as if the teacher chose it. A level we do not know is still "Other".
-        item.schoolLevel ? intl.formatMessage(levelMessages[item.schoolLevel] || levelMessages.other) : null,
-        item.subject,
-        (item.grades || []).length > 0
-            ? intl.formatMessage(messages.gradesBadge, { grades: (item.grades || []).join('・') })
-            : null,
-    ]
-        .filter(Boolean)
-        .join('・');
+    joinMeta(
+        intl,
+        [
+            // A limited post need not have a school level (#3021): leave it out rather than reading
+            // "Other", which looks as if the teacher chose it. A level we do not know is still "Other".
+            item.schoolLevel ? intl.formatMessage(levelMessages[item.schoolLevel] || levelMessages.other) : null,
+            item.subject,
+            (item.grades || []).length > 0
+                ? intl.formatMessage(messages.gradesBadge, { grades: joinList(intl, item.grades) })
+                : null,
+        ].filter(Boolean),
+    );
 
 /**
  * 「© 表示名（所属） / CC BY 4.0」. Only a public post has the CC BY consent, so a limited post

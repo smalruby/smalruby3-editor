@@ -102,6 +102,11 @@ const messages = defineMessages({
         defaultMessage: 'Bombs',
         description: 'Label for the remaining bombs',
     },
+    pawnLeft: {
+        id: 'gui.koshienMockPanel.pawnLeft',
+        defaultMessage: '{actions} · {dynamite} · {bombs}',
+        description: 'What the player has left, on one line (each part is a label and a number)',
+    },
     inWater: {
         id: 'gui.koshienMockPanel.inWater',
         defaultMessage: 'In water!',
