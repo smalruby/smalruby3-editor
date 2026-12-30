@@ -5,7 +5,8 @@
 // submit: 課題のレッスンの途中での提出（API は代わりのもの）/ open: 途中でほかの作品を開いたとき /
 // sizes: 19 問 × 3 つの大きさ / start: 作品があるときの始め方・おえたとき・もとの幅。
 // languages: 表示の言語を替えたとき・英語の表示で始めたとき。
-// english [library|lesson|leave]: 英語の表示で、コースの出し分け / 課題から始める・おえる・タブを移る・読み直す / コースを開かずにクラスから出る。
+// english [library|lesson|leave|switch]: 英語の表示で、コースの出し分け / 課題から始める・おえる・タブを移る・読み直す / コースを開かずにクラスから出る /
+//   コースを開かずに日本語から英語へ替える。
 // studuino: 途中で「書きこんで動かす」に替えようとしたとき・その作品を開いたとき。
 // end [table|count|blank|edit]: 途中とできたあとに、レッスンをおえる / phone: スマホで始めない / counts: 計測 / task: 課題のレッスンのできた印。
 // baseline: くらべる元にする、ほかのコースとふだんの日本語タブの画面を撮るだけ。
@@ -1138,15 +1139,17 @@ const task = async () => {
     check('読み直しても、できた印が残る', marked.join() === '1,1,0', marked);
 };
 
+// 設定のメニューで、表示の言語を替える
+const choose = async (name) => {
+    const menu = page.locator(byId('settings-menu'));
+    await menu.locator('[class*="dropdown-label"]').click();
+    await menu.locator('[class*="submenu-label"]').first().click();
+    await menu.locator('[class*="language-menu-item"]', { hasText: name }).first().click();
+    await page.waitForTimeout(2500);
+};
+
 // 途中で表示の言語を替えても、続きから解ける。英語の表示のまま始めてもよい
 const languages = async () => {
-    const choose = async (name) => {
-        const menu = page.locator(byId('settings-menu'));
-        await menu.locator('[class*="dropdown-label"]').click();
-        await menu.locator('[class*="submenu-label"]').first().click();
-        await menu.locator('[class*="language-menu-item"]', { hasText: name }).first().click();
-        await page.waitForTimeout(2500);
-    };
     // 言語を替えると画面の全部が描き直される。URL の `tab=ruby` があっても、日本語タブの問題のまま続く
     await goto(`tab=ruby&lesson=${pathOf('trace-table-l1-table')}`);
     await ready();
@@ -1270,6 +1273,32 @@ const english = async () => {
         await page.waitForTimeout(3000);
         check('読み直すと、日本語タブは無く、ブロックも絞られない', !(await hasJapanese()) && (await page.locator(byId('dncl-mode-notice-exit-button')).count()) === 0);
 
+    }
+    if (!part || part === 'switch') {
+        const openJapanese = async (query) => {
+            await page.goto(`${BASE}/version.json`);
+            await page.evaluate(() => window.localStorage.clear());
+            await page.goto(`${BASE}/?no_beforeunload=1&locale=ja&${query}`, { waitUntil: 'domcontentloaded' });
+            await page.waitForSelector('[role="tab"]', { timeout: 60000 });
+            await page.waitForTimeout(3000);
+        };
+        const narrowed = () => page.locator(byId('dncl-mode-notice-exit-button')).count();
+        await openJapanese('tab=ruby');
+        await goTab('japanese');
+        await writeUsual('a = 5\n表示する(a)\n');
+        await goTab('code');
+        check('日本語の表示: コードタブのブロックは絞られる', (await narrowed()) === 1);
+        await choose('English');
+        check('英語に替えると、日本語タブが消え、絞ったブロックも全部に戻る', !(await hasJapanese()) && (await narrowed()) === 0, await narrowed());
+        await goTab('ruby');
+        check('書いたプログラムはルビータブに残る', (await program()).includes('5') && !(await program()).includes('表示する'), await program());
+        await openJapanese('tab=japanese');
+        await writeUsual('もし 1 ならば\n');
+        await choose('English');
+        check('読めない行があれば、英語に替えても日本語タブに残る', (await selectedTab()) === 'Japanese' && (await program()) === 'もし 1 ならば\n', [await selectedTab(), await program()]);
+        await shot('english-switch-kept');
+        await choose('日本語');
+        check('日本語に戻しても残る', (await selectedTab()) === '日本語' && (await program()) === 'もし 1 ならば\n', [await selectedTab(), await program()]);
     }
     if (part && part !== 'leave') return;
     // コースを開かずに、日本語タブで書いて、クラスから出る

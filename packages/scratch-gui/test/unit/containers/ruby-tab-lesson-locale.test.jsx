@@ -210,6 +210,26 @@ describe('an assignment with a Japanese course, in English', () => {
     });
 });
 
+// 日本語にできずにコードタブへ戻ったときや、URL の `tab=ruby` で開いたページでは、端末の記録と、いまの絞り込みがちがう
+test('leaving the class in the Code tab gives all the blocks back, whatever the browser remembers', async () => {
+    window.localStorage.setItem('smalruby:dnclMode', 'false');
+    const tab = await setup('en', { activeTabIndex: BLOCKS_TAB_INDEX, classroom: ASSIGNMENT });
+    expect(tab.dnclMode().dnclMode).toBe(true);
+    await tab.dispatch({ type: LEAVE_CLASS });
+    expect(tab.dnclMode().dnclMode).toBe(false);
+});
+
+// 表示の言語を替えると、タブは作り直される
+test('the Japanese tab made anew in English stays while a line in it cannot be read', async () => {
+    keepJapaneseDraft({ targetId: 'target-1', ruby: '', text: 'a = @' });
+    const tab = await setup('en');
+    expect(tab.activeTab()).toBe(JAPANESE_TAB_INDEX);
+    expect(tab.dnclMode().japaneseEditError).toBe(true);
+    await tab.setLocale('ja');
+    expect(tab.activeTab()).toBe(JAPANESE_TAB_INDEX);
+    expect(tab.dnclMode().japaneseEditError).toBe(true);
+});
+
 test('a page opened without the Japanese tab does not keep the blocks of the Japanese of the last visit', async () => {
     const tab = await setup('en', { activeTabIndex: BLOCKS_TAB_INDEX });
     expect(tab.dnclMode().dnclMode).toBe(false);

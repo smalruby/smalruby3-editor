@@ -325,6 +325,7 @@ const RubyTab = (props) => {
         handyFeatures,
         onClearExitDnclModeRequest,
         japaneseOffered,
+        blocksOfJapanese,
         onKeepJapaneseTab,
         onActivateTab,
         onShowSmalrubyConsole,
@@ -364,15 +365,18 @@ const RubyTab = (props) => {
     // the language of the last text tab, and the Code tab narrows the blocks while it is true.
     // Changing the display language makes the tab anew: in the Japanese tab the program is still in Japanese, whatever
     // the URL asked for when the page was opened.
-    const [dnclMode, setDnclMode] = useState(
-        () => japaneseOffered && (activeTabIndex === JAPANESE_TAB_INDEX || getInitialDnclMode()),
-    );
     // The Japanese text with errors the tab had before it was made anew (the window changed
-    // between the PC and the phone layouts): the blocks do not hold it (issue #2774).
+    // between the PC and the phone layouts, or the display language): the blocks do not hold it (issue #2774), so it
+    // is shown again also in a locale without the Japanese tab, which then stays (`onKeepJapaneseTab`).
     const [restoredJapaneseDraft] = useState(() =>
-        dnclMode
+        activeTabIndex === JAPANESE_TAB_INDEX || (japaneseOffered && getInitialDnclMode())
             ? japaneseDraftFor({ targetId: rubyCode.target ? rubyCode.target.id : null, ruby: rubyCode.code })
             : null,
+    );
+    const [dnclMode, setDnclMode] = useState(
+        () =>
+            restoredJapaneseDraft !== null ||
+            (japaneseOffered && (activeTabIndex === JAPANESE_TAB_INDEX || getInitialDnclMode())),
     );
     // Separate DNCL display code to prevent editor from showing Ruby
     const [dnclDisplayCode, setDnclDisplayCode] = useState(() => restoredJapaneseDraft ?? '');
@@ -2276,9 +2280,10 @@ const RubyTab = (props) => {
     // Without the Japanese tab, the Code tab does not keep the blocks of Japanese: neither the ones of the last
     // visit when the page is opened, nor when the tab goes away (the class was left). The editor follows when the
     // Ruby tab is opened next, as with "use all blocks". In the Japanese tab, the effect below leaves it.
+    // The blocks can be those of Japanese while the editor is in Ruby (the Japanese failed coming from the Code tab).
     useEffect(() => {
-        if (japaneseOffered) return;
-        if (dnclModeRef.current ? activeTabIndexRef.current === JAPANESE_TAB_INDEX : !getInitialDnclMode()) return;
+        if (japaneseOffered || !blocksOfJapanese) return;
+        if (dnclModeRef.current && activeTabIndexRef.current === JAPANESE_TAB_INDEX) return;
         externalDnclExitCountRef.current += 1;
         noteStudentLeftJapaneseMode();
         onSetDnclMode(false);
@@ -3406,6 +3411,8 @@ RubyTab.propTypes = {
     exitDnclModeExternallyRequested: PropTypes.bool,
     dnclModeLocked: PropTypes.bool,
     japaneseOffered: PropTypes.bool,
+    // Whether the Code tab shows only the blocks that can be written in Japanese
+    blocksOfJapanese: PropTypes.bool,
     onKeepJapaneseTab: PropTypes.func,
     lessonMode: PropTypes.bool,
     lessonAsksLine: PropTypes.bool,
@@ -3438,6 +3445,7 @@ const mapStateToProps = (state) => ({
     dnclModeLocked: !getLessonDnclModeAllowed(state) || isStuduinoMode(state),
     studuinoMode: isStuduinoMode(state),
     japaneseOffered: isJapaneseTabOffered(state),
+    blocksOfJapanese: Boolean(state.scratchGui.dnclMode.dnclMode),
     // The camera shows only with the handy features on, like the one above the blocks (textbook layout)
     handyFeatures: selectHandyFeaturesShown(state),
     // The command list of a lesson in the Ruby tab (#3041); the same reference while the challenge is open

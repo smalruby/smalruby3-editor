@@ -193,7 +193,7 @@ const MobileSideRailComponent = ({
                 />
             ),
         },
-        // 日本語タブ（docs/dncl/design.md 1 章）。PC と同じくルビーの次。日本語の表示のときだけ出す
+        // 日本語タブ（docs/dncl/design.md 1 章）。PC と同じくルビーの次。出す条件も同じ
         ...(japaneseTabAvailable
             ? [
                   {
