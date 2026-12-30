@@ -140,7 +140,22 @@ describe('LessonActivityDiagram', () => {
         const text = container.querySelector('[data-shape="action"] text');
         expect(text.textContent).toBe(label);
         // 画面の行は、これまでどおり空白で始まらない
-        Array.from(text.querySelectorAll('tspan')).forEach((tspan) => expect(tspan.textContent).not.toMatch(/^ /));
+        Array.from(text.querySelectorAll('tspan[x]')).forEach((tspan) => expect(tspan.textContent).not.toMatch(/^ /));
+    });
+
+    test('the space kept at a line break takes no width, so that the lines stay aligned (#5521)', () => {
+        const label = 'store terrain and items within range (center player of position range 5)';
+        const layout = layoutActivityDiagram(
+            model([lane(null, [{ start: 'when flag clicked', body: [{ kind: NODE_KINDS.ACTION, label }] }])]),
+        );
+        const { container } = renderDiagram(layout);
+        const lines = Array.from(container.querySelectorAll('[data-shape="action"] tspan[x]'));
+        expect(lines.length).toBeGreaterThan(1);
+        lines.slice(0, -1).forEach((line) => {
+            expect(line.firstChild.textContent).not.toMatch(/ $/);
+            expect(line.lastChild.textContent).toBe(' ');
+            expect(line.lastChild.getAttribute('font-size')).toBe('0');
+        });
     });
 });
 
