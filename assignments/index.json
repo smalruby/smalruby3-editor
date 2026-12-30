@@ -328,7 +328,7 @@
         },
         {
             "name": "chat-2027",
-            "version": "1.0.0",
+            "version": "1.0.1",
             "title": "双方向性のあるコンテンツ（だれかのためのチャット・2027年度版）",
             "schoolYear": 2027,
             "replaces": {
@@ -577,7 +577,7 @@
                             ]
                         }
                     ],
-                    "contentVersion": "1.0.0"
+                    "contentVersion": "1.0.1"
                 },
                 {
                     "id": "chat-2027-debug",
@@ -609,7 +609,7 @@
                             ]
                         }
                     ],
-                    "contentVersion": "1.0.0"
+                    "contentVersion": "1.0.1"
                 },
                 {
                     "id": "chat-2027-evaluate",
@@ -641,7 +641,7 @@
                             ]
                         }
                     ],
-                    "contentVersion": "1.0.0"
+                    "contentVersion": "1.0.1"
                 },
                 {
                     "id": "chat-2027-improve",
@@ -673,7 +673,7 @@
                             ]
                         }
                     ],
-                    "contentVersion": "1.0.0"
+                    "contentVersion": "1.0.1"
                 }
             ]
         },
