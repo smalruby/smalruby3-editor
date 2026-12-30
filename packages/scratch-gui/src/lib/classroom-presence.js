@@ -2,7 +2,7 @@
  * Student presence ("seated") for the classroom feature (issue #1197).
  *
  * `lastActiveAt` is refreshed only by join and verify-session (when the student
- * opens the page or the classroom modal) — there is deliberately no periodic heartbeat, to
+ * opens the page or the classroom modal, or shows the page again on another day) — there is deliberately no periodic heartbeat, to
  * keep API traffic down. "Seated" is therefore a rough hint: before approving a
  * seat-release (kick) request the teacher confirms in the classroom anyway.
  * The threshold lives here so every teacher view uses the same rule.
@@ -11,6 +11,13 @@ import { localDateKey } from './classroom-class-list-summary.js';
 
 /** The day of a lesson is the day in Japan, like the lesson date the server sets. */
 const LESSON_TIME_ZONE = 'Asia/Tokyo';
+
+/**
+ * The day of a lesson a time falls on. The student's page uses it too, to tell that the day has changed.
+ * @param {number} ms - time in ms epoch
+ * @returns {string} the day in Japan (`YYYY-MM-DD`)
+ */
+const lessonDayKey = (ms) => localDateKey(ms, LESSON_TIME_ZONE);
 
 /** How long after the last activity a member still counts as seated. */
 const SEATED_THRESHOLD_MS = 60 * 60 * 1000;
@@ -45,13 +52,13 @@ const isMemberSeated = (member, now = Date.now()) => {
  */
 const isEnteredToday = (member, now = Date.now()) => {
     if (!member || member.left) return false;
-    const today = localDateKey(now, LESSON_TIME_ZONE);
+    const today = lessonDayKey(now);
     const isToday = (iso) => {
         const ms = Date.parse(iso || '');
-        return !Number.isNaN(ms) && localDateKey(ms, LESSON_TIME_ZONE) === today;
+        return !Number.isNaN(ms) && lessonDayKey(ms) === today;
     };
     if (isToday(member.joinedAt)) return true;
     return isToday(member.lastActiveAt) && (!member.movedAt || isToday(member.movedAt));
 };
 
-export { SEATED_THRESHOLD_MS, isEnteredToday, isMemberSeated };
+export { SEATED_THRESHOLD_MS, isEnteredToday, isMemberSeated, lessonDayKey };

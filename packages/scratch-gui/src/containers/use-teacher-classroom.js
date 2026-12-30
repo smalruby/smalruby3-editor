@@ -492,6 +492,7 @@ const useTeacherClassroom = ({
         handleCancelOpenWork: submissions.handleCancelOpenWork,
         handleCopyInviteLink: submissions.handleCopyInviteLink,
         handleReturnSubmission: submissions.handleReturnSubmission,
+        replacedSubmissionIds: submissions.replacedSubmissionIds,
         handleSetHiddenFromPeers: submissions.handleSetHiddenFromPeers,
         handleDownloadAll: submissions.handleDownloadAll,
         handleDownloadClassAll: submissions.handleDownloadClassAll,

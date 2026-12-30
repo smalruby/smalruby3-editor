@@ -3,7 +3,7 @@
 いまの作品を提出する画面。上の帯は「⑤ 提出」。
 
 - **前の画面**: メニューバーの「提出する」/「提出済み ✓」/「返却済み ✓」（`classroom-menu-submit`）。提出済み・返却済みからは、再提出の文言になる
-- **次の画面**: 提出できました
+- **次の画面**: 提出できました。[ふりかえり](student-reflection.md)から移った課題では、提出できましたを出さずに、ふりかえりのその回へ戻る
 - **部品**: `student-submit-confirm.jsx`・`student-submit-done.jsx`（`packages/scratch-gui/src/components/classroom-modal/`）
 - **画像の撮り直し**: `DOCS_SHOTS=1 node tools/playwright-verify/verify-classroom-menu-submit.mjs`（サムネイルの事前設定もふくむ）
 

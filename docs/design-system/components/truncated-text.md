@@ -46,4 +46,5 @@
 
 - 甲子園の練習ゲームの下の札の名前（`koshien-right-column/`）
 - コンソールの下の札の「〈名前〉のプログラム」（`japanese-right-column/`）
+- クラス管理のメンバーの詳細の作品名（`classroom-modal/teacher-member-detail.jsx`。省略するのは、低い画面で知らせか前のコメントがあるときだけ）
 - 先生の課題の採点の課題名（`classroom-modal/teacher-evaluation.jsx`。高さが 500px 以下の画面で縮む）

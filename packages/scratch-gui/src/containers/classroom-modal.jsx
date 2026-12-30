@@ -1,7 +1,7 @@
 import PropTypes from 'prop-types';
 import React, { useCallback, useMemo, useRef, useState, useEffect } from 'react';
 import { useIntl } from 'react-intl';
-import { useDispatch, useSelector } from 'react-redux';
+import { useDispatch, useSelector, useStore } from 'react-redux';
 import ClassroomModalComponent from '../components/classroom-modal/classroom-modal.jsx';
 import analytics from '../lib/analytics';
 import classroomAPI from '../lib/classroom-api.js';
@@ -21,7 +21,15 @@ import {
     clearPendingKickRequest,
 } from '../lib/classroom-kick-request-storage.js';
 import { clearLastSeat, loadLastSeat, saveLastSeat } from '../lib/classroom-last-seats-storage.js';
-import { submissionFromVerify } from '../lib/classroom-menu-submit.js';
+import { announceClassLeft } from '../lib/classroom-leave-signal.js';
+import { menuSubmitKind, submissionFromVerify } from '../lib/classroom-menu-submit.js';
+import {
+    isPendingSubmission,
+    madeForOf,
+    openWorkOf,
+    reflectionActionOf,
+    workMarkOf,
+} from '../lib/classroom-open-work.js';
 import {
     KICK_REQUEST_POLL_INTERVAL_MS,
     evaluateKickRequestPoll,
@@ -45,6 +53,7 @@ import {
     shouldOfferStarter,
     verifiedJoinCodeFrom,
 } from '../lib/classroom-welcome-back.js';
+import { captureWorkImages } from '../lib/classroom-work-images.js';
 import { loadHistory, addToHistory } from '../lib/join-code-history.js';
 import { assignmentProgress } from '../lib/lessons/assignment-progress.js';
 import { activeNow, installVisibilityTracking } from '../lib/lessons/lesson-analytics.js';
@@ -58,7 +67,10 @@ import {
     closeClassroomModal,
     openTeacherModal,
     setClassroomSession,
+    setReflectionReturn,
     setStudentGenai,
+    setStudentWork,
+    setSubmittedWorkMark,
     clearClassroomSession,
     setSubmissionStatus,
     setRubyteeEnabled,
@@ -89,6 +101,7 @@ import {
 import useKickRequestPolling from './use-kick-request-polling.js';
 import { useStandardIndex } from './use-standard-source.js';
 import useStudentAssignment from './use-student-assignment.js';
+import useStudentReflection from './use-student-reflection.js';
 import useStudentSubmit from './use-student-submit.js';
 import useSwitchKickRequestPolling from './use-switch-kick-request-polling.js';
 
@@ -113,6 +126,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
     // The lesson assignment's progress (#1599), built from the device's lesson records.
     const lessonRecords = useSelector((state) => state.scratchGui.lessonMode.progress);
     const projectChanged = useSelector((state) => state.scratchGui.projectChanged);
+    const rubyModified = useSelector((state) => !!state.scratchGui.rubyCode?.modified);
     const studentLesson = classroomState.studentLesson || null;
     const lessonStatus = useMemo(
         () => assignmentProgress(studentLesson, lessonRecords),
@@ -179,6 +193,31 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
     const returnToSeatsRef = useRef(null);
     const stableReturnToSeats = useCallback((joinCode) => returnToSeatsRef.current(joinCode), []);
 
+    // The look back screen (EPIC #5514) is set up further down; the submit and the move go back to it.
+    const reflectionRef = useRef(null);
+    // The assignment to move to once the submission of 「提出してから移る」 is done.
+    const switchAfterSubmitRef = useRef(null);
+    // Moved here from the look back screen (EPIC #5514): show the way to start at once, not today's card.
+    const [directStart, setDirectStart] = useState(false);
+    const [movingFromReflection, setMovingFromReflection] = useState(false);
+
+    // Show a round of the look back screen: come back from another screen, or stay when it is on.
+    const showReflectionAt = useCallback((classroomId) => {
+        if (reflectionRef.current.isOpen) return;
+        setClassAssignmentsBackPhase('student-status');
+        setPhase('student-class-assignments');
+        reflectionRef.current.open(classroomId);
+    }, []);
+
+    // Submitted from the menu bar in an assignment moved to from the look back screen: back to that round.
+    const handleSubmitted = useCallback(() => {
+        const { classroomId, reflectionReturnId } = classroomState;
+        if (switchAfterSubmitRef.current || !reflectionReturnId || reflectionReturnId !== classroomId) return false;
+        dispatch(setReflectionReturn(null));
+        showReflectionAt(classroomId);
+        return true;
+    }, [classroomState, dispatch, showReflectionAt]);
+
     // Student submit hook
     const submit = useStudentSubmit({
         classroomState,
@@ -194,6 +233,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
         setIsLoading,
         setPhase,
         targetCodeToBlocks,
+        onSubmitted: handleSubmitted,
         track,
     });
 
@@ -588,8 +628,6 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
         const pending = loadPendingKickRequest();
         return pending && pending.toClassroomId ? pending : null;
     });
-    // 「提出してから移る」: the assignment to move to once the submission is done.
-    const switchAfterSubmitRef = useRef(null);
     // The screen the move was asked from (the list or the class stream): 「やめる」 of the
     // submission started by 「提出してから移る」 goes back there (#3848).
     const switchFromPhaseRef = useRef('student-class-assignments');
@@ -698,6 +736,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                 seatNumber,
                 reason: null,
                 createdAt: new Date().toISOString(),
+                ...(to.reflection ? { reflection: to.reflection } : {}),
             };
             savePendingKickRequest(record);
             setSwitchKickPending(record);
@@ -705,16 +744,49 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
         [classroomState, switchKickPending, dropSwitchKickRequest],
     );
 
+    // The teacher's comment, with the session it was read for: after a move (or for the next student)
+    // the comment of the assignment before is never shown.
+    const [studentTeacherComment, setStudentTeacherComment] = useState(null);
+
+    // Read the submission of the assignment just moved to (#5302): the move forgets the status, and the
+    // teacher may have returned the work meanwhile. Not waited for: a slow or failed answer never stops the
+    // move. `joined` (the start of the assignment moved to, which writes 'submitted' for any submission there,
+    // also a returned one) is let through first, so that it does not hide the return. An answer older than what
+    // is known by now (moved again, submitted meanwhile, read as returned) is dropped.
+    const store = useStore();
+    const refreshMovedStatus = useCallback(
+        async (token, joined) => {
+            try {
+                const submission = submissionFromVerify(await classroomAPI.verifySession(token));
+                await joined.catch(() => {});
+                const { sessionToken, submissionStatus, lastSubmittedAt } = store.getState().scratchGui.classroom;
+                if (!submission || sessionToken !== token) return;
+                const newer = Date.parse(submission.submittedAt) - Date.parse(lastSubmittedAt);
+                if (lastSubmittedAt && !(newer >= 0)) return;
+                // The same submission, already read as returned (the reflection asks by itself).
+                if (newer === 0 && submissionStatus === 'returned' && submission.status !== 'returned') return;
+                dispatch(setSubmissionStatus(submission.status, submission.submittedAt));
+                setStudentTeacherComment({ token, text: submission.teacherComment });
+            } catch (err) {
+                log.warn('[classroom] the state of the assignment moved to could not be read', err);
+            }
+        },
+        [dispatch, store],
+    );
+
     // Move to another assignment of the class with the same seat (POST /classrooms/{id}/switch).
     // `confirmed`: the student already agreed that the open work is closed (the confirmation
     // before moving), so the start screen does not ask about replacing it again.
+    // `to.reflection`: moved from the look back screen (EPIC #5514); 'start' shows the way to start at once,
+    // 'fix' opens the work submitted there.
     const switchTo = useCallback(
         async (to, { confirmed = false } = {}) => {
-            const { sessionToken, classroomId, groupId, seatNumber } = classroomState;
+            const { sessionToken, classroomId, groupId, seatNumber, studentWorkBase } = classroomState;
             if (!sessionToken || !classroomId || !to) return;
             clearError();
             setClassAssignmentsNotice(null);
             setIsLoading(true);
+            setMovingFromReflection(!!to.reflection);
             let switched = false;
             const urlFallback =
                 urlSwitchFallbackRef.current && urlSwitchFallbackRef.current.toClassroomId === to.classroomId
@@ -765,18 +837,41 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                     // lesson's URL opened with last week's session) (#3847).
                     previousComment: urlFallback ? data.previousComment || null : null,
                 });
+                // The open project came along: it is not something made for this assignment.
+                dispatch(
+                    setStudentWork({
+                        mark: workMarkOf(vm),
+                        madeFor: madeForOf({ vm, base: studentWorkBase, classroomId }),
+                    }),
+                );
+                dispatch(setReflectionReturn(to.reflection ? data.classroomId : null));
+                setDirectStart(!!to.reflection);
                 setSwitchConfirm(null);
                 setAssignmentReopened(false);
-                const nextPhase = await studentAssignment.handleJoined(
+                const joined = studentAssignment.handleJoined(
                     data.sessionToken,
                     data.classroomId,
                     !!data.hasAssignment,
                     { overwriteConfirmed: confirmed },
                 );
+                refreshMovedStatus(data.sessionToken, joined);
+                const nextPhase = await joined;
                 // The stream of the assignment moved to (its status and today's card change).
                 if (groupId) await refreshClassStream(data.sessionToken, data.classroomId);
+                // When it cannot be opened, the way to start says why, and offers it again.
+                if (to.reflection === 'fix') await studentAssignment.openCurrentSubmission(data);
                 setPhase(nextPhase || 'student-joined');
             } catch (err) {
+                // The list shows the notice of a seat in use or missing; other failures stay at the round.
+                const showOutcome = () => {
+                    if (!to.reflection) {
+                        showSwitchOutcomeInList();
+                        return;
+                    }
+                    reflectionRef.current.close();
+                    setPhase('student-class-assignments');
+                    loadClassAssignments();
+                };
                 if (switched) {
                     showError(translateStudentError(intl, err));
                 } else if (urlFallback && isSessionDeadError(err)) {
@@ -794,7 +889,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                     } catch (requestErr) {
                         showError(translateStudentError(intl, requestErr));
                     }
-                    showSwitchOutcomeInList();
+                    showOutcome();
                 } else if (err.status === 400) {
                     setSwitchConfirm(null);
                     setClassAssignmentsNotice(
@@ -808,13 +903,15 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                             { seat: String(seatNumber).padStart(2, '0') },
                         ),
                     );
-                    showSwitchOutcomeInList();
+                    showOutcome();
                 } else {
                     setSwitchConfirm(null);
                     showError(translateStudentError(intl, err));
-                    showSwitchOutcomeInList();
+                    if (to.reflection) showReflectionAt(to.classroomId);
+                    else showSwitchOutcomeInList();
                 }
             } finally {
+                setMovingFromReflection(false);
                 setIsLoading(false);
             }
         },
@@ -827,8 +924,12 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
             showSeatSelection,
             studentAssignment,
             refreshClassStream,
+            refreshMovedStatus,
             showSwitchOutcomeInList,
             requestSwitchSeat,
+            loadClassAssignments,
+            showReflectionAt,
+            vm,
         ],
     );
 
@@ -860,6 +961,20 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                     // The current assignment is past its storage period (#3877): it cannot be submitted,
                     // so the confirmation does not offer 「提出してから移る」.
                     fromExpired: !!(classAssignments && classAssignments.currentExpired),
+                    // From the look back screen (EPIC #5514): a lesson whose condition is not met, or an
+                    // archived assignment, cannot be submitted either.
+                    ...(to.reflection
+                        ? {
+                              cannotSubmit:
+                                  reflectionRef.current.openIsClosed ||
+                                  !menuSubmitKind({
+                                      joined: true,
+                                      submissionStatus: classroomState.submissionStatus,
+                                      lesson: studentLesson,
+                                      lessonStatus,
+                                  }),
+                          }
+                        : {}),
                 });
                 if (phase === 'student-class-assignments') {
                     switchFromPhaseRef.current = phase;
@@ -878,6 +993,8 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
             classroomState.assignmentName,
             classroomState.submissionStatus,
             classAssignments,
+            studentLesson,
+            lessonStatus,
             needsSwitchConfirm,
             phase,
             assignmentReopened,
@@ -898,10 +1015,16 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
         if (!switchConfirm || switchConfirm.fromExpired || (classAssignments && classAssignments.currentExpired)) {
             return;
         }
-        switchAfterSubmitRef.current = switchConfirm.to;
+        if (switchConfirm.cannotSubmit) return;
+        const { to } = switchConfirm;
+        switchAfterSubmitRef.current = to;
         setSwitchConfirm(null);
-        if (startSubmitRef.current) startSubmitRef.current({ cancelTo: switchFromPhaseRef.current });
-    }, [switchConfirm, classAssignments]);
+        if (startSubmitRef.current) {
+            startSubmitRef.current({
+                cancelTo: to.reflection ? () => showReflectionAt(to.classroomId) : switchFromPhaseRef.current,
+            });
+        }
+    }, [switchConfirm, classAssignments, showReflectionAt]);
 
     // Without a session (left the class, kicked, expired) the request to move cannot be followed:
     // drop it, so that a later session does not keep watching it.
@@ -922,7 +1045,11 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
         // Taken back as well when approved: the seat may have been freed without an answer.
         dropSwitchKickRequest(outcome === 'approved' ? pending : null);
         if (outcome === 'approved') {
-            handleSelectClassAssignment({ classroomId: pending.toClassroomId, name: pending.toName || '' });
+            handleSelectClassAssignment({
+                classroomId: pending.toClassroomId,
+                name: pending.toName || '',
+                ...(pending.reflection ? { reflection: pending.reflection } : {}),
+            });
             if (needsSwitchConfirm()) loadClassAssignments();
             return;
         }
@@ -1045,6 +1172,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                 // is loaded until the student presses a choice; we jump straight
                 // to the assignment pages when there are any.
                 setAssignmentReopened(false);
+                setDirectStart(false);
                 const nextPhase = await studentAssignment.handleJoined(
                     data.sessionToken,
                     data.classroomId,
@@ -1104,7 +1232,6 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
 
     // --- Verify session + fetch submission status ---
 
-    const [studentTeacherComment, setStudentTeacherComment] = useState(null);
     // Whether the submission status is still being checked (#1795). A joined
     // student's modal starts at student-status, whose effect below verifies the
     // session right away; the confirmation opened from the menu bar waits for
@@ -1176,6 +1303,162 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
         [dispatch, track, handleJoinWithCode, returnToSeats, classroomState.joinCode, showSessionExpiredError, intl],
     );
 
+    // --- Reflection (EPIC #5514): opened from the list, closed when the list is left ---
+
+    const handleReflectionSessionDead = useCallback(
+        async (err) => {
+            logSessionCleared('the reflection answered', err);
+            setClassAssignments(null);
+            setIsLoading(true);
+            try {
+                await endDeadSession(err);
+            } finally {
+                setIsLoading(false);
+            }
+        },
+        [endDeadSession],
+    );
+    const {
+        reflection,
+        open: openReflection,
+        close: closeReflection,
+        retry: handleRetryReflection,
+        select: selectReflection,
+        refresh: refreshReflection,
+        noteSubmitted,
+    } = useStudentReflection({
+        sessionToken: classroomState.sessionToken,
+        classroomId: classroomState.classroomId,
+        active: phase === 'student-class-assignments',
+        onSessionDead: handleReflectionSessionDead,
+    });
+    const handleOpenReflection = useCallback(() => {
+        clearError();
+        // The student came back alone: nothing to go back to later.
+        dispatch(setReflectionReturn(null));
+        openReflection();
+    }, [clearError, dispatch, openReflection]);
+    // The list is read again, as when it opens: a work may have been returned meanwhile.
+    const handleCloseReflection = useCallback(() => {
+        clearError();
+        closeReflection();
+        loadClassAssignments();
+    }, [clearError, closeReflection, loadClassAssignments]);
+
+    // What the student can do at each round. The open work cannot change while this screen covers the editor.
+    const { studentWorkBase, studentWorkOrigin, studentPendingSubmission } = classroomState;
+    const openRound = reflection?.slides.find((s) => s.classroomId === classroomState.classroomId) || null;
+    const openSubmission = openRound?.submission || null;
+    const openWork = openRound
+        ? openWorkOf({
+              vm,
+              rubyModified,
+              base: studentWorkBase,
+              origin: studentWorkOrigin,
+              pending: studentPendingSubmission,
+              classroomId: classroomState.classroomId,
+              submission: openSubmission,
+          })
+        : 'none';
+    const roundActionOf = (slide) =>
+        reflectionActionOf(slide, {
+            isOpen: slide === openRound,
+            work: openWork,
+            lesson: studentLesson,
+            lessonStatus,
+        });
+    reflectionRef.current = {
+        isOpen: !!reflection,
+        openIsClosed: !!openRound?.closed,
+        open: openReflection,
+        close: closeReflection,
+    };
+
+    // The images of the work not submitted yet, taken once when its round can be submitted.
+    const [openWorkImages, setOpenWorkImages] = useState(null);
+    const showsOpenWork = !!openRound && roundActionOf(openRound)?.kind === 'submit';
+    useEffect(() => {
+        if (!showsOpenWork) return () => {};
+        let active = true;
+        captureWorkImages({
+            vm,
+            scratchBlocks,
+            rubyModified,
+            thumbnail: classroomState.submissionThumbnail,
+        }).then((images) => {
+            if (active) setOpenWorkImages(images);
+        });
+        return () => {
+            active = false;
+            setOpenWorkImages(null);
+        };
+    }, [showsOpenWork, classroomState.sessionToken]); // The work does not change while this screen is on
+
+    // What the server says about the open assignment (EPIC #5514). A submission whose answer did not arrive is
+    // known here: from now on it is a submission like the others, and its error no longer applies.
+    useEffect(() => {
+        if (!openSubmission) return;
+        const { submittedAt } = openSubmission;
+        const { classroomId } = classroomState;
+        if (openRound.status !== classroomState.submissionStatus || submittedAt !== classroomState.lastSubmittedAt) {
+            dispatch(setSubmissionStatus(openRound.status, submittedAt));
+        }
+        if (!isPendingSubmission(studentPendingSubmission, classroomId, openSubmission)) return;
+        const { mark, touched } = studentPendingSubmission;
+        // Changed since in a way only Redux knows: keep it as it is.
+        if (touched) return;
+        dispatch(setSubmittedWorkMark(mark));
+        dispatch(setStudentWork({ mark, classroomId, submittedAt }));
+        clearError();
+    }, [openSubmission?.submittedAt, openRound?.status]);
+
+    const handleReflectionSubmit = useCallback(
+        () =>
+            submit.submitHere({
+                onDone: ({ submittedAt, thumbnailUrl }) =>
+                    noteSubmitted(classroomState.classroomId, {
+                        screenshotUrls: [],
+                        screenshotLabels: [],
+                        ...openWorkImages,
+                        submittedAt,
+                        thumbnailUrl,
+                    }),
+                // It may have arrived although the answer did not.
+                onFailed: refreshReflection,
+            }),
+        [submit, noteSubmitted, classroomState.classroomId, openWorkImages, refreshReflection],
+    );
+
+    // ［この課題に取り組む］ and ［作品を開いて直す］
+    const { handleLoadSubmission } = studentAssignment;
+    const handleReflectionWork = useCallback(
+        (slide) => {
+            const { classroomId, name, status } = slide;
+            const isFix = slide.action.kind === 'fix';
+            clearError();
+            if (classroomId === classroomState.classroomId) {
+                dispatch(setReflectionReturn(classroomId));
+                handleLoadSubmission('current');
+                return;
+            }
+            handleSelectClassAssignment({ classroomId, name, status, reflection: isFix ? 'fix' : 'start' });
+        },
+        [clearError, classroomState.classroomId, dispatch, handleLoadSubmission, handleSelectClassAssignment],
+    );
+    const { handleCancelReplace } = studentAssignment;
+    const handleCancelReplaceHere = useCallback(() => {
+        if (reflectionRef.current.isOpen) dispatch(setReflectionReturn(null));
+        handleCancelReplace();
+    }, [dispatch, handleCancelReplace]);
+    const handleSelectReflection = useCallback(
+        (classroomId) => {
+            clearError();
+            if (studentAssignment.replaceQuestion) handleCancelReplaceHere();
+            selectReflection(classroomId);
+        },
+        [clearError, studentAssignment.replaceQuestion, handleCancelReplaceHere, selectReflection],
+    );
+
     // What was read before this screen was opened by itself (#4531): the first check uses it instead
     // of asking again, so the main button can be pressed at once. Used once (↻ asks the server).
     const precheckRef = useRef(classroomState.welcomeBackPrecheck || null);
@@ -1216,7 +1499,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
             const submission = submissionFromVerify(result);
             if (submission) {
                 dispatch(setSubmissionStatus(submission.status, submission.submittedAt));
-                setStudentTeacherComment(submission.teacherComment);
+                setStudentTeacherComment({ token, text: submission.teacherComment });
             }
             studentAssignment.setHasAssignment(!!result.hasAssignment);
             // Stay busy until the submissions and the assignment (its starter) answer too
@@ -1399,6 +1682,15 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
 
     // --- Leave classroom ---
 
+    // The seat was given up here: 「クラスから出る」, 「出席番号がちがう」 or another class's URL. The next student
+    // on a shared PC must not find this one's work in another tab (EPIC #5514).
+    const endLeftSession = useCallback(() => {
+        // Nor be offered the work left in the editor as their own on the look back screen.
+        dispatch(setStudentWork({ mark: workMarkOf(vm) }));
+        dispatch(clearClassroomSession());
+        announceClassLeft();
+    }, [dispatch, vm]);
+
     const handleLeaveClassroom = useCallback(async () => {
         if (classroomState.sessionToken && classroomState.classroomId) {
             try {
@@ -1407,9 +1699,9 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                 // Proceed even if server call fails
             }
         }
-        dispatch(clearClassroomSession());
+        endLeftSession();
         setPhase('student-join');
-    }, [classroomState.sessionToken, classroomState.classroomId, dispatch]);
+    }, [classroomState.sessionToken, classroomState.classroomId, endLeftSession]);
 
     // 「出席番号がちがう」 on the welcome back screen (#1794): a shared PC may
     // still hold the previous student's join. Go to the same assignment's
@@ -1474,7 +1766,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                     track(GA.SESSION_END, { reason: extractKickReason(err) ? 'kicked' : 'expired' });
                 }
             }
-            dispatch(clearClassroomSession());
+            endLeftSession();
             showSeatSelection(joinCode, data, { forgetSeat: seatNumber });
         };
         switchingSeatRef.current = true;
@@ -1490,7 +1782,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
         showError,
         intl,
         switchSeatTitle,
-        dispatch,
+        endLeftSession,
         showSeatSelection,
         endDeadSession,
         track,
@@ -1566,7 +1858,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
         classroomAPI.leaveClassroom(leaveSessionToken, leaveClassroomId).catch(() => {
             // Ignore — the new join takes precedence either way.
         });
-        dispatch(clearClassroomSession());
+        endLeftSession();
         if (lookupError) {
             showError(studentLookupError(intl, lookupError), joinErrorTitle());
         } else {
@@ -1699,10 +1991,24 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
             switchConfirm={switchConfirm}
             switchKickPending={switchKickPending}
             onStopSwitchWaiting={handleStopSwitchWaiting}
-            classStream={classStream}
+            classStream={directStart ? null : classStream}
             onBackFromClassAssignments={handleBackFromClassAssignments}
             onCancelSwitch={handleCancelSwitch}
             onOpenClassAssignments={handleOpenClassAssignments}
+            reflection={
+                reflection && {
+                    ...reflection,
+                    slides: reflection.slides.map((slide) => ({ ...slide, action: roundActionOf(slide) })),
+                    openWorkImages: showsOpenWork ? openWorkImages : null,
+                }
+            }
+            movingFromReflection={movingFromReflection}
+            onReflectionSubmit={handleReflectionSubmit}
+            onReflectionWork={handleReflectionWork}
+            onCloseReflection={handleCloseReflection}
+            onOpenReflection={handleOpenReflection}
+            onRetryReflection={handleRetryReflection}
+            onSelectReflection={handleSelectReflection}
             onSelectClassAssignment={handleSelectClassAssignment}
             onSubmitPrevious={handleSubmitPrevious}
             backToToday={backToToday}
@@ -1725,7 +2031,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
             onOpenAssignment={handleReopenAssignment}
             onChooseStarter={studentAssignment.handleChooseStarter}
             replaceQuestion={studentAssignment.replaceQuestion}
-            onCancelReplace={studentAssignment.handleCancelReplace}
+            onCancelReplace={handleCancelReplaceHere}
             onConfirmReplace={studentAssignment.handleConfirmReplace}
             errorActionHandler={errorActionHandler}
             errorActionLabel={errorActionLabel}
@@ -1749,7 +2055,9 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
             isSubmitting={submit.isSubmitting}
             submitStatusChecking={statusChecking}
             statusCheckedSeq={statusCheckedSeq}
-            teacherComment={studentTeacherComment}
+            teacherComment={
+                studentTeacherComment?.token === classroomState.sessionToken ? studentTeacherComment.text : null
+            }
             thumbnailDataUrl={submit.thumbnailDataUrl}
             onStopWaiting={handleStopWaiting}
             onCancelSubmit={submit.handleCancelSubmit}

@@ -64,6 +64,7 @@ import { diffFromStarter } from '../lib/classroom-evaluation/starter-diff.js';
 import { isSameLessonScoring } from '../lib/classroom-lesson-settings.js';
 import { lessonScoresBySeat } from '../lib/classroom-lesson-summary.js';
 import { standardTimeNumbers } from '../lib/classroom-standard-assignments.js';
+import { isSubmissionReplaced } from '../lib/classroom-teacher-work.js';
 import { findCourse } from '../lib/lessons/courses.js';
 import translateError from './classroom-error-utils.js';
 import useGradingRubric from './use-grading-rubric.js';
@@ -262,8 +263,9 @@ const useTeacherEvaluation = ({
     // A result that went well is short news: it goes away by itself so the table keeps its
     // height (1300×600). A failure stays until the next step (#2419).
     useEffect(() => {
-        // 「同じ形なのに評価が違う」 asks the teacher to look: it stays like a failure does.
-        if (!evalResult || evalResult.failed || evalResult.inconsistent > 0) return;
+        // 「同じ形なのに評価が違う」 and seats whose comment could not be returned (#5554) ask the
+        // teacher to do something: they stay like a failure does.
+        if (!evalResult || evalResult.failed || evalResult.inconsistent > 0 || evalResult.replacedSeats) return;
         const timer = setTimeout(() => setEvalResult(null), EVAL_RESULT_SHOWN_MS);
         return () => clearTimeout(timer);
     }, [evalResult]);
@@ -628,6 +630,8 @@ const useTeacherEvaluation = ({
                         // The comment the student got: a draft equal to it is not lost (#1923 C4).
                         returnedComment:
                             submission.status === 'returned' ? (submission.teacherComment || '').trim() : null,
+                        // Returned on the work before the student submitted again (#5554).
+                        previousTeacherComment: submission.previousTeacherComment || null,
                         signals: null,
                         pseudocode: '',
                         grade: null,
@@ -1188,7 +1192,14 @@ const useTeacherEvaluation = ({
         downloadText(`${fileBase}_検証用.csv`, buildAuditCsv([currentLesson], seats, getCell));
     }, [currentLesson, fileBase, seats, getCell]);
 
-    /** Return every non-empty comment draft of the open assignment to its student. */
+    /**
+     * Return every non-empty comment draft of the open assignment to its student as 「見ました」, except
+     * that a submission now returned as 「もう一度」 stays so (#5566). A return without the mark clears it.
+     * The mark is read just before returning: the teacher may have chosen again (members' tab, another
+     * browser tab) since the table was loaded. If it cannot be read, nothing is returned.
+     * A student who submitted again since the table was loaded is skipped, not a reason to stop: the
+     * others get theirs, and the result names the seats left (#5535). Their drafts stay.
+     */
     const handleReturnComments = useCallback(async () => {
         // Returning does not replace the table, so it does not stop the others.
         const current = startRun(false);
@@ -1211,19 +1222,38 @@ const useTeacherEvaluation = ({
             }
         }
         let done = 0;
+        const replacedSeats = [];
+        const left = () => (replacedSeats.length > 0 ? { replacedSeats } : {});
         try {
+            const askedAgain = new Set();
+            if (targets.length > 0) {
+                setEvalProgress({ kind: 'return', done: 0, total: targets.length });
+                const data = await classroomAPI.listSubmissions(idTokenRef.current, currentLesson.classroomId);
+                for (const submission of data.submissions || []) {
+                    if (submission.status === 'returned' && submission.resubmitRequested === true) {
+                        askedAgain.add(submission.submissionId);
+                    }
+                }
+            }
             for (const target of targets) {
                 if (!current()) return;
-                setEvalProgress({ kind: 'return', done, total: targets.length });
-                await classroomAPI.updateSubmission(
-                    idTokenRef.current,
-                    target.lesson.classroomId,
-                    target.submissionId,
-                    {
-                        status: 'returned',
-                        teacherComment: target.comment,
-                    },
-                );
+                setEvalProgress({ kind: 'return', done: done + replacedSeats.length, total: targets.length });
+                try {
+                    await classroomAPI.updateSubmission(
+                        idTokenRef.current,
+                        target.lesson.classroomId,
+                        target.submissionId,
+                        {
+                            status: 'returned',
+                            teacherComment: target.comment,
+                            ...(askedAgain.has(target.submissionId) ? { resubmitRequested: true } : {}),
+                        },
+                    );
+                } catch (err) {
+                    if (!isSubmissionReplaced(err)) throw err;
+                    replacedSeats.push(target.seatNumber);
+                    continue;
+                }
                 if (!current()) return;
                 setMatrix((prev) => ({
                     ...prev,
@@ -1231,7 +1261,7 @@ const useTeacherEvaluation = ({
                 }));
                 done++;
             }
-            if (current()) setEvalResult({ kind: 'return', count: done });
+            if (current()) setEvalResult({ kind: 'return', count: done, ...left() });
         } catch (err) {
             if (!current()) return;
             if (err.status === 401) {
@@ -1239,7 +1269,7 @@ const useTeacherEvaluation = ({
                 return;
             }
             showError(translateError(intl, err));
-            setEvalResult({ kind: 'return', failed: true, done, total: targets.length });
+            setEvalResult({ kind: 'return', failed: true, done, total: targets.length, ...left() });
         } finally {
             if (current()) setEvalProgress(null);
         }

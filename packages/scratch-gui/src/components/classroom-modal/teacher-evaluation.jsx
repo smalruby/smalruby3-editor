@@ -300,6 +300,11 @@ const EvalStatus = ({ evalProgress, evalResult, openingWork, savingName }) => {
             role="status"
         >
             {intl.formatMessage(result.message, result.values)}
+            {result.note && (
+                <div data-testid="classroom-eval-result-note">
+                    {intl.formatMessage(result.note.message, result.note.values)}
+                </div>
+            )}
         </div>
     );
 };

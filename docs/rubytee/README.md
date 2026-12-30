@@ -49,7 +49,7 @@ API キーをクライアントに直接持たせず、AWS Lambda の専用リ�
 
 - **出さない（押せない理由を出さない）理由**: 生徒の画面にはクラス外・無効のときに使えない機能を見せる必要がなく、押しても使えないボタンは「壊れている」と誤解されやすい。使う・使わないは先生がクラスで決めるもので、生徒が自分で有効にする手段も無い。
 - **先生に出さない理由**: ルビティーのリクエストは席ごとに数える（下記）が、先生には出席番号が無い。生徒に見える画面を確かめたいときは、先生も参加コードで生徒として参加する。
-- 判定は redux の `scratchGui.classroom`（`role === 'student'` + セッションあり + `rubyteeEnabled`）の `selectRubyteeAvailable`。`rubyteeEnabled` は参加（`/classrooms/join`）とセッション検証（`/classrooms/verify-session`）の応答の `rubytee.enabled` から取り込み、生徒のセッションと一緒に localStorage（`smalruby:classroom`）に保存する。セッション検証はページを開いたとき（`src/containers/use-student-class-settings-refresh.js`）とクラスの画面を開いたときに行うので、先生が設定を変えると、生徒がページを再読み込みするかクラスの画面を開いたときに追従する。
+- 判定は redux の `scratchGui.classroom`（`role === 'student'` + セッションあり + `rubyteeEnabled`）の `selectRubyteeAvailable`。`rubyteeEnabled` は参加（`/classrooms/join`）とセッション検証（`/classrooms/verify-session`）の応答の `rubytee.enabled` から取り込み、生徒のセッションと一緒に localStorage（`smalruby:classroom`）に保存する。セッション検証はページを開いたとき・日をまたいでページに戻ったとき（`src/containers/use-student-class-settings-refresh.js`）とクラスの画面を開いたときに行うので、先生が設定を変えると、生徒がページを再読み込みするかクラスの画面を開いたときに追従する。
 
 ## ルビティーにまかせる
 

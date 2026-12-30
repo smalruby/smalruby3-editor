@@ -16,6 +16,7 @@ import {
 import { lessonProgressContext } from '../lib/classroom-lesson-progress.js';
 import { mergedChallengeColumns, submissionCsvRows } from '../lib/classroom-lesson-summary.js';
 import { teacherLoginsEnded } from '../lib/classroom-teacher-session.js';
+import { isSubmissionReplaced } from '../lib/classroom-teacher-work.js';
 import { markLoadedProjectUnchanged } from '../lib/classroom-unsent-changes.js';
 import { findCourse } from '../lib/lessons/courses.js';
 import { closeClassroomModal, closeTeacherModal, setTeacherOpenedWork } from '../reducers/classroom.js';
@@ -271,9 +272,17 @@ const useTeacherSubmissions = ({
 
     // --- Return submission ---
 
+    // Submissions the student replaced before the teacher's change reached them (#5554). The
+    // screen says that there is a new submission as long as it shows one of these.
+    const [replacedSubmissionIds, setReplacedSubmissionIds] = useState([]);
+    const noteReplaced = useCallback((submissionId) => {
+        setReplacedSubmissionIds((prev) => (prev.includes(submissionId) ? prev : [...prev, submissionId]));
+    }, []);
+
     // Resolves true when the comment was returned (the container then drops its draft, #1990).
+    // Also changes the comment or the choice of a submission already returned.
     const handleReturnSubmission = useCallback(
-        async (submissionId, teacherComment) => {
+        async (submissionId, teacherComment, resubmitRequested = false) => {
             if (!idToken || !selectedClassroom) return false;
             clearError();
             setIsLoading(true);
@@ -281,12 +290,15 @@ const useTeacherSubmissions = ({
                 await classroomAPI.updateSubmission(idToken, selectedClassroom.classroomId, submissionId, {
                     status: 'returned',
                     teacherComment,
+                    resubmitRequested,
                 });
                 await loadClassroomDetail(selectedClassroom.classroomId);
                 return true;
             } catch (err) {
                 if (err.status === 401) {
                     await handleTeacher401();
+                } else if (isSubmissionReplaced(err)) {
+                    noteReplaced(submissionId);
                 } else {
                     showError(translateError(intl, err));
                 }
@@ -304,6 +316,7 @@ const useTeacherSubmissions = ({
             intl,
             loadClassroomDetail,
             setIsLoading,
+            noteReplaced,
         ],
     );
 
@@ -322,6 +335,8 @@ const useTeacherSubmissions = ({
             } catch (err) {
                 if (err.status === 401) {
                     await handleTeacher401();
+                } else if (isSubmissionReplaced(err)) {
+                    noteReplaced(submissionId);
                 } else {
                     showError(translateError(intl, err));
                 }
@@ -338,6 +353,7 @@ const useTeacherSubmissions = ({
             intl,
             loadClassroomDetail,
             setIsLoading,
+            noteReplaced,
         ],
     );
 
@@ -489,6 +505,7 @@ const useTeacherSubmissions = ({
         handleCancelOpenWork,
         handleCopyInviteLink,
         handleReturnSubmission,
+        replacedSubmissionIds,
         handleSetHiddenFromPeers,
         handleDownloadAll,
         handleDownloadClassAll,
