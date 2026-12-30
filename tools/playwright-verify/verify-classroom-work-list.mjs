@@ -186,6 +186,7 @@ await close();
 
 // --- 0 件・40 件・作品を出さない課題 ---
 await open('none');
+await list.waitFor();
 check('0 件なら、まだ無いと出る', await page.locator(tid('classroom-work-list-empty')).isVisible());
 await shoot('none');
 await close();

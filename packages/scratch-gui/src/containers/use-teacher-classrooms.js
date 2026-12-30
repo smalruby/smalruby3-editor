@@ -437,12 +437,11 @@ const useTeacherClassrooms = ({
                     freshlyCreatedIds: freshlyCreatedIdsRef.current,
                 });
                 freshlyCreatedIdsRef.current.delete(classroomId);
-                if (Number.isInteger(options.seatNumber)) {
-                    // メンバーの一覧には seatNumber が無く、席は memberId（seat-NN）で分かる (#3581)。
-                    const memberId = seatMemberId(options.seatNumber);
-                    const member = loadedMembersRef.current.find((m) => m.memberId === memberId);
-                    setSelectedMember(member ? memberId : null);
-                }
+                // 前に開いた課題で選んだ席は残さない（残すと、出した作品の一覧が出ない・#5722）。
+                // メンバーの一覧には seatNumber が無く、席は memberId（seat-NN）で分かる (#3581)。
+                const memberId = Number.isInteger(options.seatNumber) ? seatMemberId(options.seatNumber) : null;
+                const member = loadedMembersRef.current.find((m) => m.memberId === memberId);
+                setSelectedMember(member ? memberId : null);
                 setDetailEntry((prev) => ({ tab, project: Boolean(options.project), seq: prev.seq + 1 }));
                 setDetailTab(tab);
                 setPhase('teacher-class-detail');
