@@ -276,6 +276,20 @@ describe('LessonHint', () => {
         expect(queryByTestId('lesson-hint-insert-code-confirm')).not.toBeInTheDocument();
     });
 
+    test('the confirmation stays when only the number of the page changes (a page before it came or went)', () => {
+        const props = { count: 7, lastResort: true, debug, hasCode: true, page: 7, title: null, target: null };
+        const hint = (index) => (
+            <IntlProvider locale="en" messages={en}>
+                <LessonHint {...props} index={index} />
+            </IntlProvider>
+        );
+        const { getByTestId, queryByTestId, rerender } = render(hint(6));
+        fireEvent.click(getByTestId('lesson-hint-insert-code'));
+        rerender(hint(5));
+        expect(getByTestId('lesson-hint-position')).toHaveTextContent('Hint 6 of 7');
+        expect(queryByTestId('lesson-hint-insert-code-confirm')).toBeInTheDocument();
+    });
+
     test('the confirmation is in Japanese', () => {
         const { getByTestId } = renderHint(
             { index: 6, lastResort: true, debug, hasCode: true, title: null, target: null },
