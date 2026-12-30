@@ -60,6 +60,14 @@ class FakeWebSocket {
 }
 Object.assign(FakeWebSocket, { CONNECTING: 0, OPEN: 1, CLOSING: 2, CLOSED: 3 });
 
+// ライブラリは、つながったあとも 15 秒の時間切れのタイマーを残す。テストの終わりを待たせない
+const LIBRARY_TIMEOUT_MS = 15000;
+const originalSetTimeout = global.setTimeout;
+global.setTimeout = (fn, ms, ...args) => {
+    const timer = originalSetTimeout(fn, ms, ...args);
+    return ms >= LIBRARY_TIMEOUT_MS ? timer.unref() : timer;
+};
+
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // サーバーは、いま開いている購読にだけメッセージを届ける
