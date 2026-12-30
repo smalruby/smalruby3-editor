@@ -136,7 +136,7 @@ const resetAll = async ({ classroom, leaveClassroom, win = window, leaveTimeoutM
     if (classroom.sessionToken && classroom.classroomId) {
         await leave(leaveClassroom, classroom, leaveTimeoutMs);
     }
-    // The seat is free now: never stop here, even if another tab filled the backpack meanwhile.
+    // The class was left (or could not be reached): never stop here, even if another tab filled the backpack meanwhile.
     clearDeviceRecords(win);
     // The next student must not find this one's work in another tab.
     if (classroom.sessionToken) announceClassLeft();
