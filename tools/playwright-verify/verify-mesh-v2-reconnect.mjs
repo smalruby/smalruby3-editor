@@ -1,12 +1,14 @@
 // メッシュを抜けてすぐつなぎ直しても、メッセージが全部届くことを、本物のサーバー（stg）で確かめる（#5543）。
 // 送る人と受け取る人を別々のページで動かす（同じページだと、1 つの WebSocket を分け合うので起きない）。
 // 使い方: BASE_URL=https://preview.smalruby.app/<slug>/ node verify-mesh-v2-reconnect.mjs
-//   RUNS（回数・既定 5）、COUNT（1 回に送る数・既定 45）、GAP_MS（抜けてからつなぎ直すまで・既定 700）。1 回に 1 分ほど
+// 受け取る人を RECEIVERS 人（既定 3）同時に動かし、ROUNDS 回（既定 2）くり返す。既定で 6 回分を 1 分半ほどで測る。
+//   COUNT（1 回に送る数・既定 25。直す前は、つないで 16 秒後まで欠けた）、GAP_MS（抜けてからつなぎ直すまで・既定 700）
 import { chromium } from 'playwright';
 
 const BASE_URL = process.env.BASE_URL || 'http://localhost:8601/';
-const RUNS = Number(process.env.RUNS || 5);
-const COUNT = Number(process.env.COUNT || 45);
+const RECEIVERS = Number(process.env.RECEIVERS || 3);
+const ROUNDS = Number(process.env.ROUNDS || 2);
+const COUNT = Number(process.env.COUNT || 25);
 const GAP_MS = Number(process.env.GAP_MS || 700);
 const url = new URL(BASE_URL);
 url.search = '?no_beforeunload=1&tab=ruby&ruby_version=2';
@@ -54,64 +56,69 @@ const openPage = async (role) => {
     return page;
 };
 
-const sender = await openPage('sender');
-const receiver = await openPage('receiver');
+const names = Array.from({ length: COUNT }, (_, i) => `m${i + 1}`);
+const [sender, ...receivers] = await Promise.all(
+    ['sender', ...Array.from({ length: RECEIVERS }, (_, i) => `receiver${i + 1}`)].map(openPage),
+);
 
-// 受け取る人の購読の開き直しを数える（つながるかを見るだけの接続は、購読しないので数えない）
-let frames = [];
-receiver.on('websocket', (socket) => {
-    socket.on('framesent', ({ payload }) => {
-        const text = String(payload);
-        if (text.includes('"type":"start"')) frames.push('start');
-        if (text.includes('"type":"stop"')) frames.push('stop');
-    });
-});
+// 購読の開き直しを数える（つながるかを見るだけの接続は、購読しないので数えない）
+const frames = new Map(receivers.map((page) => [page, []]));
+receivers.forEach((page) =>
+    page.on('websocket', (socket) => {
+        socket.on('framesent', ({ payload }) => {
+            const type = /"type":"(start|stop)"/.exec(String(payload));
+            if (type) frames.get(page).push(type[1]);
+        });
+    }),
+);
 
 let failed = 0;
-for (let run = 1; run <= RUNS; run++) {
-    const domain = `reconnect-${Date.now()}`;
-    const group = await sender.evaluate(async (d) => {
-        window.service = window.makeService(d);
+for (let round = 1; round <= ROUNDS; round++) {
+    const group = await sender.evaluate(async (domain) => {
+        window.service = window.makeService(domain);
         await window.service.createGroup('reconnect');
         return { id: window.service.groupId, domain: window.service.domain };
-    }, domain);
-    frames = [];
-    await receiver.evaluate(
-        async ({ id, domain: d, gap }) => {
-            const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-            window.service = window.makeService(d);
-            await window.service.joinGroup(id, d, 'reconnect');
-            await wait(3000);
-            await window.service.leaveGroup();
-            await wait(gap);
-            await window.service.joinGroup(id, d, 'reconnect');
-        },
-        { ...group, gap: GAP_MS },
-    );
-    const afterJoin = frames.length;
-    await sender.evaluate(async (count) => {
-        for (let i = 1; i <= count; i++) {
-            window.service.fireEvent(`m${i}`);
+    }, `reconnect-${Date.now()}`);
+    const connect = (page) =>
+        page.evaluate(
+            async ({ id, domain, gap }) => {
+                const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+                window.service = window.makeService(domain);
+                await window.service.joinGroup(id, domain, 'reconnect');
+                await wait(3000);
+                await window.service.leaveGroup();
+                await wait(gap);
+                await window.service.joinGroup(id, domain, 'reconnect');
+            },
+            { ...group, gap: GAP_MS },
+        );
+    await Promise.all(receivers.map(connect));
+    const joined = receivers.map((page) => frames.get(page).length);
+    await sender.evaluate(async (all) => {
+        for (const name of all) {
+            window.service.fireEvent(name);
             await new Promise((resolve) => setTimeout(resolve, 1000));
         }
-    }, COUNT);
-    await receiver.waitForTimeout(4000);
-    const played = await receiver.evaluate(() => window.service.played);
-    const again = frames.slice(afterJoin);
-    const missing = Array.from({ length: COUNT }, (_, i) => `m${i + 1}`).filter((name) => !played.includes(name));
-    const ok = missing.length === 0 && played.length === COUNT && again.length === 0;
-    if (!ok) failed++;
-    console.log(
-        `${ok ? '✓' : '✗'} ${run} 回目: ${COUNT - missing.length}/${COUNT} 届いた` +
-            `（届かない: ${missing.join() || 'なし'}・つないだあとの購読のやり直し: ${again.join() || 'なし'}）`,
-    );
-    for (const page of [receiver, sender]) {
+    }, names);
+    await sender.waitForTimeout(4000);
+    for (const [i, page] of receivers.entries()) {
+        const played = await page.evaluate(() => window.service.played);
+        const again = frames.get(page).slice(joined[i]);
+        const missing = names.filter((name) => !played.includes(name));
+        const ok = missing.length === 0 && played.length === COUNT && again.length === 0;
+        if (!ok) failed++;
+        console.log(
+            `${ok ? '✓' : '✗'} ${round} 回目の ${i + 1} 人目: ${COUNT - missing.length}/${COUNT} 届いた` +
+                `（届かない: ${missing.join() || 'なし'}・つないだあとの購読のやり直し: ${again.join() || 'なし'}）`,
+        );
+    }
+    for (const page of [...receivers, sender]) {
         await page.evaluate(async () => {
             clearInterval(window.service.frames);
             await window.service.leaveGroup();
         });
     }
-    await receiver.waitForTimeout(5000); // 前の回の接続が閉じきってから、次の回を始める
+    if (round < ROUNDS) await sender.waitForTimeout(5000); // 前の回の接続が閉じきってから、次の回を始める
 }
 
 await browser.close();
