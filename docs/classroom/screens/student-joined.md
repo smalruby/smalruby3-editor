@@ -9,7 +9,7 @@
 - **部品**: `student-joined-confirmation.jsx`・`student-start-method.jsx`・`student-replace-confirm.jsx`（`packages/scratch-gui/src/components/classroom-modal/`）。始め方を決めるのは `lib/classroom-continue-options.js`
 - **画像の撮り直し**: `DOCS_SHOTS=1 node tools/playwright-verify/verify-classroom-viewport.mjs`
 
-参加すると、メニューバーにも参加中であることが出て、プロジェクト名が課題名に自動で変わる。画面全体の data-testid は `classroom-phase-student-joined`。
+参加すると、メニューバーにも参加中であることが出て、プロジェクト名が課題名に自動で変わる（例外は[作品の名前](student-submit.md#作品の名前)）。画面全体の data-testid は `classroom-phase-student-joined`。
 
 ## 出るもの
 

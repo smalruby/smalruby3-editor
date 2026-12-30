@@ -89,6 +89,8 @@ class SaveTargetController {
         // 読み込みの直後の待ちが終わる時刻（Date.now）。0 なら待っていない
         this.settleUntil = 0;
         this.inputTarget = null;
+        // 読み込みに失敗して、前の作品を読み直しているあいだ true
+        this.reloadingPrevious = false;
         this.handleProjectLoaded = this.handleProjectLoaded.bind(this);
         this.handleProjectChanged = this.handleProjectChanged.bind(this);
         this.handleStoreChange = this.handleStoreChange.bind(this);
@@ -145,7 +147,7 @@ class SaveTargetController {
         if (ticket && ticket.loadedGeneration === null) ticket.loadedGeneration = this.generation;
         const googleDriveFile = this.getState().scratchGui.googleDriveFile;
         if (googleDriveFile && googleDriveFile.isGoogleDriveFile) this.dispatch(clearGoogleDriveFile());
-        this.dispatch(saveTargetProjectLoaded(this.generation));
+        this.dispatch(saveTargetProjectLoaded(this.generation, { restored: this.reloadingPrevious }));
     }
 
     /**
@@ -329,6 +331,21 @@ class SaveTargetController {
         this.disconnect();
         const googleDriveFile = this.getState().scratchGui.googleDriveFile;
         if (googleDriveFile && googleDriveFile.isGoogleDriveFile) this.dispatch(clearGoogleDriveFile());
+    }
+
+    /**
+     * 読み込みに失敗して、前の作品を読み直す。そのあいだの PROJECT_LOADED には「前の作品に戻した」印を付ける
+     * （開いている作品は同じなので、作品に付くもの〔生徒が書いた名前〕を消さない・reducers/classroom.js）。
+     * @param {function(): Promise} reload - 読み直す関数。
+     * @returns {Promise} reload の戻り値。
+     */
+    async reloadPrevious(reload) {
+        this.reloadingPrevious = true;
+        try {
+            return await reload();
+        } finally {
+            this.reloadingPrevious = false;
+        }
     }
 
     /**

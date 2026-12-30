@@ -82,6 +82,8 @@ const messages = defineMessages({
  * @param {string} [params.phase] - current UI phase (a waiting question is dropped when it changes)
  * @param {Function} [params.onStarted] - called once a project chosen in the
  *     choice row has loaded: the choice starts the work (closes the modal)
+ * @param {Function} [params.onProjectLoaded] - called with the name the student wrote for the loaded project (null when
+ *     there is none) and the name of the open assignment (EPIC #5545)
  * @returns {object} student assignment state and handlers
  */
 const useStudentAssignment = ({
@@ -94,6 +96,7 @@ const useStudentAssignment = ({
     setPhase,
     phase,
     onStarted,
+    onProjectLoaded,
 }) => {
     const projectChanged = useSelector((state) => state.scratchGui.projectChanged);
     // The course that must not overlap the Studuino mode (#3123). A string, so lesson changes do not re-render
@@ -170,11 +173,11 @@ const useStudentAssignment = ({
      * @param {string} source - which choice is loaded ('starter' | 'previous' | 'current')
      * @param {?object} [submission] - the submission loaded (this assignment's is remembered
      *   in this tab so the welcome back screen does not offer it again, #1825)
-     * @param {?string} [classroomId] - the assignment the submission is of
+     * @param {object} [session] - the assignment open now ({classroomId, assignmentName})
      * @returns {Promise<boolean>} true when the project was loaded (false when the student kept the lesson)
      */
     const loadProjectFromUrl = useCallback(
-        async (url, source, submission = null, classroomId = null) => {
+        async (url, source, submission = null, session = {}) => {
             const response = await fetch(url);
             if (!response.ok) {
                 throw new Error(`Project download failed: ${response.status}`);
@@ -194,16 +197,21 @@ const useStudentAssignment = ({
                 setStudentWork({
                     mark: workMarkOf(vm),
                     ...(source === 'current' && submission
-                        ? { classroomId, submittedAt: submission.submittedAt }
+                        ? { classroomId: session.classroomId, submittedAt: submission.submittedAt }
                         : {}),
                 }),
             );
+            if (onProjectLoaded) {
+                // A name that is not marked as written is the name of an assignment: it is not carried on.
+                const written = submission && submission.projectNameWritten === true;
+                onProjectLoaded(written ? submission.projectName : null, session.assignmentName || null);
+            }
             dispatch(markStudentProjectLoaded(source === 'current' ? submissionKey(submission) : null));
             const prompt = shouldPromptMeshConnect({ source, ...readMeshState(vm) });
             dispatch(prompt ? requestMeshConnect() : clearMeshConnectRequest());
             return true;
         },
-        [studuinoLessonCourseId, vm, dispatch],
+        [studuinoLessonCourseId, vm, dispatch, onProjectLoaded],
     );
 
     /**
@@ -214,11 +222,11 @@ const useStudentAssignment = ({
     const loadStarter = useCallback(
         async (assignmentData) => {
             if (!assignmentData?.starterUrl) return false;
-            const loaded = await loadProjectFromUrl(assignmentData.starterUrl, 'starter');
+            const loaded = await loadProjectFromUrl(assignmentData.starterUrl, 'starter', null, classroomState);
             if (loaded) setLoadedChoice('starter');
             return loaded;
         },
-        [loadProjectFromUrl],
+        [loadProjectFromUrl, classroomState],
     );
 
     /**
@@ -362,7 +370,7 @@ const useStudentAssignment = ({
                     showError(intl.formatMessage(messages.submissionGone));
                     return;
                 }
-                if (await loadProjectFromUrl(target.projectUrl, kind, target, classroomId)) {
+                if (await loadProjectFromUrl(target.projectUrl, kind, target, session)) {
                     setLoadedChoice(kind);
                     if (onStarted) onStarted();
                 }

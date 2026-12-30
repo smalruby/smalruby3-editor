@@ -45,6 +45,7 @@ const MARK_STUDENT_PROJECT_LOADED = 'scratch-gui/classroom/MARK_STUDENT_PROJECT_
 const SET_SUBMITTED_WORK_MARK = 'scratch-gui/classroom/SET_SUBMITTED_WORK_MARK';
 const SET_STUDENT_WORK = 'scratch-gui/classroom/SET_STUDENT_WORK';
 const SET_PENDING_SUBMISSION = 'scratch-gui/classroom/SET_PENDING_SUBMISSION';
+const SET_STUDENT_WORK_NAME = 'scratch-gui/classroom/SET_STUDENT_WORK_NAME';
 const SET_REFLECTION_RETURN = 'scratch-gui/classroom/SET_REFLECTION_RETURN';
 const SET_SUBMIT_REMINDER_VISIBLE = 'scratch-gui/classroom/SET_SUBMIT_REMINDER_VISIBLE';
 const DISMISS_SUBMIT_REMINDER = 'scratch-gui/classroom/DISMISS_SUBMIT_REMINDER';
@@ -69,6 +70,10 @@ const PROJECT_FROM_OUTSIDE_ACTIONS = [
 // The project changed (reducers/project-changed.js). Some changes are told only by this action, not by
 // the VM (the blocks to show), so it also drops the mark of the submitted work (#5301).
 const SET_PROJECT_CHANGED_ACTION = 'scratch-gui/project-changed/SET_PROJECT_CHANGED';
+
+// Another project took the place of the open one (reducers/save-target.js): the name written for the work goes.
+// `restored`: a load failed and the same work was read again, so its name stays.
+const PROJECT_LOADED_ACTION = 'scratch-gui/saveTarget/PROJECT_LOADED';
 
 const STORAGE_KEY = 'smalruby:classroom';
 
@@ -148,6 +153,8 @@ const saveSession = (session) => {
         delete persistable.studentWorkOrigin;
         delete persistable.studentPendingSubmission;
         delete persistable.reflectionReturnId;
+        // The next student on a shared PC must not find it (EPIC #5545).
+        delete persistable.studentWorkName;
         // The answers of the checks (#4531) hold download URLs and the teacher's comment.
         delete persistable.welcomeBackPrecheck;
         // Marks of this page only: whether the welcome back screen is still to be shown by itself (#4531).
@@ -308,6 +315,10 @@ const initialState = {
     studentWorkOrigin: null,
     // {mark, touched, classroomId, from, to}: sent, but the answer did not arrive (server times in ms).
     studentPendingSubmission: null,
+    // The name the student wrote for the open project (EPIC #5545, lib/classroom-work-name.js), or null: {name, seat}.
+    // `seat` ({classroomId, seatNumber}) is set when the seat was lost while submitting: joining the same seat again
+    // keeps the name. Memory only.
+    studentWorkName: null,
     // The assignment moved to (or reopened) from a round of the look back screen: once its work is submitted,
     // the student goes back to that round. Memory only.
     reflectionReturnId: null,
@@ -328,6 +339,13 @@ const initialState = {
     // ClassroomSubmitReminder records the time; the reason is for #1831's GA.
     submitReminderDismissCount: 0,
     submitReminderDismissReason: null,
+};
+
+// The name written for the work goes with the session, except when the seat was lost while submitting. Clearing again
+// without a session (「参加しなおす」 of the alert) changes nothing.
+const workNameAfterSession = ({ studentWorkName, sessionToken, classroomId, seatNumber }, { keepWorkName }) => {
+    if (!studentWorkName || !sessionToken) return studentWorkName;
+    return keepWorkName ? { ...studentWorkName, seat: { classroomId, seatNumber } } : null;
 };
 
 const NO_STUDENT_DRAFTS = { studentJoinCodeDraft: '', studentSeatDraft: null };
@@ -438,6 +456,7 @@ const reducer = (state, action) => {
                 submittedWorkMark: null,
                 studentWorkOrigin: null,
                 studentPendingSubmission: null,
+                studentWorkName: workNameAfterSession(state, action),
                 reflectionReturnId: null,
                 welcomeBackPending: false,
                 welcomeBackPrecheck: null,
@@ -624,6 +643,17 @@ const reducer = (state, action) => {
         }
         case SET_PENDING_SUBMISSION:
             return { ...state, studentPendingSubmission: { ...action.pending, touched: false } };
+        case SET_STUDENT_WORK_NAME: {
+            const name = action.name || '';
+            // The assignment's own name is not a written one, also after moving to another assignment.
+            const written = name.trim() && name.trim() !== (state.assignmentName || '').trim();
+            return {
+                ...state,
+                studentWorkName: written ? { name, seat: state.studentWorkName?.seat || null } : null,
+            };
+        }
+        case PROJECT_LOADED_ACTION:
+            return state.studentWorkName && !action.restored ? { ...state, studentWorkName: null } : state;
         case SET_REFLECTION_RETURN:
             return state.reflectionReturnId === action.classroomId
                 ? state
@@ -729,7 +759,23 @@ const setPendingSubmission = (pending) => ({ type: SET_PENDING_SUBMISSION, pendi
  */
 const setReflectionReturn = (classroomId) => ({ type: SET_REFLECTION_RETURN, classroomId: classroomId || null });
 
-const clearClassroomSession = () => ({ type: CLEAR_SESSION });
+/**
+ * The name the student wrote for the open project (EPIC #5545), or null when it has none.
+ * @param {?string} name - the name
+ * @returns {object} action
+ */
+const setStudentWorkName = (name) => ({ type: SET_STUDENT_WORK_NAME, name });
+
+/**
+ * @param {object} [options] - options
+ * @param {boolean} [options.keepWorkName] - the seat was lost while submitting: keep the name written for the work
+ *   until the student joins again (EPIC #5545)
+ * @returns {object} action
+ */
+const clearClassroomSession = ({ keepWorkName = false } = {}) => ({
+    type: CLEAR_SESSION,
+    ...(keepWorkName ? { keepWorkName } : {}),
+});
 const requestRelogin = () => ({ type: REQUEST_RELOGIN });
 
 const setSubmissionStatus = (submissionStatus, lastSubmittedAt) => ({
@@ -950,6 +996,7 @@ export {
     markStudentProjectLoaded,
     setSubmittedWorkMark,
     setStudentWork,
+    setStudentWorkName,
     setPendingSubmission,
     setReflectionReturn,
     setStudentGenai,

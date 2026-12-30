@@ -51,6 +51,7 @@ const submission = (color, text, over = {}) => ({
     ...over,
 });
 const LONG = '動きがなめらかで、とてもよいです。ゴールの判定も上手にできています。次は、音を鳴らして、もっと楽しくしてみましょう。'.repeat(6);
+const LONG_NAME = 'はじめてプログラミングをする小学生のための、動物の名前と鳴き声を覚えるアニメーション'.repeat(3).slice(0, 100);
 const UNIT = ['プログラミングの基本（順次・反復・分岐）', '双方向性のあるコンテンツ'];
 
 /** 生徒 1 人の作品を持つ小さなサーバー。`rounds` を書き換えると、次に読んだときに変わる。 */
@@ -70,18 +71,18 @@ const makeServer = () => {
                 round(`a${i + 1}`, `前の単元の課題 ${i + 1}`, UNIT[0], -120 + i * 7, { submission: submission('#7c8aa5', `${i + 1}`), status: 'returned' })),
             round('b1', '順次：ねこに自己紹介をさせよう', UNIT[1], -42, {
                 status: 'returned',
-                submission: submission('#4c97ff', 'じこしょうかい', { resubmitRequested: true, teacherComment: 'せりふが速くて読めません。待つ時間を足して、もう一度出してください。', previousTeacherComment: LONG }),
+                submission: submission('#4c97ff', 'じこしょうかい', { projectName: 'はじめて会う人のための自己紹介', projectNameWritten: true, resubmitRequested: true, teacherComment: 'せりふが速くて読めません。待つ時間を足して、もう一度出してください。', previousTeacherComment: LONG }),
             }),
             round('b2', '反復：ずっと動き回るアニメーションを作ろう', UNIT[1], -35, {
                 status: 'returned',
-                submission: submission('#9966ff', 'アニメ', { teacherComment: LONG, previousTeacherComment: LONG }),
+                submission: submission('#9966ff', 'アニメ', { projectName: LONG_NAME, projectNameWritten: true, teacherComment: LONG, previousTeacherComment: LONG }),
             }),
             round('b3', '分岐：キーで向きを変えて歩かせよう', UNIT[1], -28),
             round('b4', 'レッスン：もしものとき', UNIT[1], -21, { hasLesson: true, submitWork: false }),
             round('b5', 'ねこがりんごを集めるゲームを作ろう（得点とタイマーを付けて、友だちと遊べるようにする）', UNIT[1], -14, {
                 submission: submission('#ff8c1a', 'てんすう', { thumbnailUrl: null, previousTeacherComment: '色を足そう。' }),
             }),
-            round('b6', 'タイマーを付けよう', UNIT[1], -7, { submission: submission('#0fbd8c', '30') }),
+            round('b6', 'タイマーを付けよう', UNIT[1], -7, { submission: submission('#0fbd8c', '30', { projectName: '先生が直す前の課題名', projectNameWritten: null }) }),
             round('b7', 'ゲームを完成させよう', UNIT[1], 0),
             round('b8', '友だちと遊んで改良しよう', UNIT[1], 7),
         ],
@@ -236,7 +237,17 @@ const flow = async () => {
     check('「もう一度出そう」とコメント（R7・R6）',
         (await textOf(page, 'reflection-chip')).join() === 'もう一度出そう' &&
         (await textOf(page, 'reflection-teacher-comment'))[0].includes('待つ時間'));
+    check('課題名の横に、自分で書いた作品の名前が出る（EPIC #5545 の A7）',
+        (await textOf(page, 'reflection-work-name')).join() === '作品の名前: はじめて会う人のための自己紹介');
     await shot(page, 'again', '0409-student-reflection-again.png');
+    await goTo(page, 'b2');
+    const long = await measure(page);
+    check('長い名前でも 1 行で、本文がスクロールしない', long.scroll <= 0 && long.over <= 1 &&
+        (await page.locator(tid('reflection-work-name')).boundingBox()).height < 30, JSON.stringify(long));
+    await shot(page, 'long-name');
+    await goTo(page, 'b6');
+    check('印の無い古い提出では、名前を出さない（A7）', (await page.locator(tid('reflection-work-name')).count()) === 0);
+    await goTo(page, 'b1');
     const chips = [];
     for (let i = 0; i < 6; i++) {
         await page.locator(tid('reflection-next')).tap();

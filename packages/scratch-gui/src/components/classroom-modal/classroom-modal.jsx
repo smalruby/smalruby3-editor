@@ -100,6 +100,9 @@ const ClassroomModal = ({
     teacherComment,
     onRefreshStudentStatus,
     thumbnailDataUrl,
+    workName,
+    onChangeWorkName,
+    onLeaveWorkName,
     classroomState,
     assignment,
     assignmentPageIndex,
@@ -649,6 +652,9 @@ const ClassroomModal = ({
                             classroomState?.submissionStatus === 'returned' ? teacherComment || null : null
                         }
                         thumbnailDataUrl={thumbnailDataUrl}
+                        workName={workName}
+                        onChangeWorkName={onChangeWorkName}
+                        onLeaveWorkName={onLeaveWorkName}
                         onCancelSubmit={onCancelSubmit}
                         onConfirmSubmit={onConfirmSubmit}
                     />
@@ -794,6 +800,9 @@ ClassroomModal.propTypes = {
     }),
     teacherComment: PropTypes.string,
     thumbnailDataUrl: PropTypes.string,
+    workName: PropTypes.string,
+    onChangeWorkName: PropTypes.func,
+    onLeaveWorkName: PropTypes.func,
 };
 
 ClassroomModal.defaultProps = {

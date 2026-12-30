@@ -61,12 +61,13 @@ const loadProjectWithChecks = (vm, onMeshV1Checked, projectData) => {
     // 失敗して前の作品に戻すときは、保存先も前に戻す（読み直しの PROJECT_LOADED で外れるため・#3510）
     const saveTarget = getSaveTargetController(vm);
     const previousSaveTarget = saveTarget ? saveTarget.snapshot() : null;
+    const reloadPrevious = () => restorePreviousProject(vm, previousProjectJSON);
 
     return vm.hasMeshV1Project(projectData).then((hasMeshV1) =>
         vm.loadProject(projectData, { migrateMeshV1ToV2: hasMeshV1 }).then(
             () => onMeshV1Checked(hasMeshV1),
             (error) =>
-                restorePreviousProject(vm, previousProjectJSON).then((restored) => {
+                (saveTarget ? saveTarget.reloadPrevious(reloadPrevious) : reloadPrevious()).then((restored) => {
                     if (saveTarget) {
                         // 前の作品に戻せなかったときは、画面の作品が前のファイルの中身とちがうかもしれないので外す
                         if (restored) saveTarget.restore(previousSaveTarget);

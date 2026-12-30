@@ -416,6 +416,7 @@ class ClassroomAPI {
      * @param {object} [options] - Options
      * @param {boolean} [options.confirm] - Create it as `uploading`; it becomes
      *     submitted only through `completeSubmission` after the upload (#2855)
+     * @param {boolean} [options.projectNameWritten] - Whether the student wrote the project name (#5720)
      * @returns {Promise<object>} Submission data with upload URLs
      */
     async createSubmission(
@@ -424,11 +425,12 @@ class ClassroomAPI {
         projectName,
         screenshotCount = 0,
         screenshotLabels,
-        { confirm = false } = {},
+        { confirm = false, projectNameWritten } = {},
     ) {
         const body = { projectName, screenshotCount };
         if (Array.isArray(screenshotLabels)) body.screenshotLabels = screenshotLabels;
         if (confirm) body.confirm = true;
+        if (typeof projectNameWritten === 'boolean') body.projectNameWritten = projectNameWritten;
         return this._request('POST', `/classrooms/${classroomId}/submissions`, body, sessionToken);
     }
 

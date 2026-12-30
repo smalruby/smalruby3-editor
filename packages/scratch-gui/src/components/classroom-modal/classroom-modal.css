@@ -2146,25 +2146,6 @@ $seat-tile-min: 36px;
     outline-offset: 2px;
 }
 
-.thumbnail-preview {
-    text-align: center;
-    margin: 0.5rem 0;
-}
-
-.thumbnail-image {
-    max-width: 240px;
-    max-height: 180px;
-    border: 1px solid #d9d9d9;
-    border-radius: 4px;
-}
-
-/* もう一度の提出の確認で先生のコメントを出すとき（#3864）: 主ボタンの下に導線の行（やめる）を置くぶん、
-   作品の画像を小さくして 1300×600 に収める。 */
-.thumbnail-image-compact {
-    max-width: 200px;
-    max-height: 150px;
-}
-
 .members-header {
     display: flex;
     justify-content: space-between;

@@ -318,6 +318,12 @@ describe('ClassroomAPI submissions that confirm after uploading (#2855)', () => 
         });
     });
 
+    test('createSubmission sends whether the student wrote the name (#5721)', async () => {
+        await classroomAPI.createSubmission('session-token', 'c1', 'ねこ', 0, [], { projectNameWritten: false });
+        const [, opts] = global.fetch.mock.calls[0];
+        expect(JSON.parse(opts.body)).toMatchObject({ projectName: 'ねこ', projectNameWritten: false });
+    });
+
     test('createSubmission leaves confirm out by default', async () => {
         await classroomAPI.createSubmission('session-token', 'c1', 'ねこ');
         const [, opts] = global.fetch.mock.calls[0];

@@ -3,6 +3,7 @@ import React, { useCallback, useId, useState } from 'react';
 import { FormattedMessage, defineMessages, useIntl } from 'react-intl';
 import { reflectionProgramImages } from '../../lib/classroom-reflection.js';
 import ConfirmNotice from '../confirm-notice/confirm-notice.jsx';
+import TruncatedText from '../truncated-text/truncated-text.jsx';
 import StudentReflectionProgram from './student-reflection-program.jsx';
 import styles from './student-reflection.css';
 import partStyles from './student-screen-parts.css';
@@ -430,8 +431,21 @@ const StudentReflectionSlide = ({
                     <Chip kind={slide.kind} />
                     {slide.waiting && <Chip kind="waiting" />}
                 </div>
-                <div className={styles.name} data-testid="reflection-name">
-                    {slide.name}
+                <div className={styles.names}>
+                    <div className={styles.name} data-testid="reflection-name">
+                        {slide.name}
+                    </div>
+                    {/* 印の無い古い提出の名前は、そのときの課題名のことがあるので出さない（EPIC #5545 の A7） */}
+                    {slide.submission?.projectNameWritten === true && (
+                        <TruncatedText className={styles.workName} data-testid="reflection-work-name">
+                            <FormattedMessage
+                                defaultMessage="Project name: {name}"
+                                description="Look back: the name the student wrote for the submitted project, next to the assignment"
+                                id="gui.classroom.reflection.workName"
+                                values={{ name: <b key="name">{slide.submission.projectName}</b> }}
+                            />
+                        </TruncatedText>
+                    )}
                 </div>
             </div>
             {slide.submission || showsOpenWork ? (
