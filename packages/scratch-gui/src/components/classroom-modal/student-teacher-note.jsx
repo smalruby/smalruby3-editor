@@ -5,6 +5,7 @@
  * 以前は黄色い枠に「先生からのコメント」とだけ書いた箱で、事務的で警告にも見えた。先生のアイコンと
  * 吹き出しにして、「先生から」届いたことが一目で分かるようにする（黄色・アラートの形は使わない）。
  */
+import classNames from 'classnames';
 import PropTypes from 'prop-types';
 import React, { useId } from 'react';
 import { FormattedMessage } from 'react-intl';
@@ -30,11 +31,12 @@ const TeacherIcon = () => (
  * @param {boolean} [props.compact] - 本文を 3 行半で止める（作品の画像と並ぶ、もう一度の提出の確認）
  * @param {React.ReactNode} [props.context] - 「先生から」の右に添える小さな字（前回の課題名など）
  * @param {string} props.dataTestId - 外枠の data-testid
+ * @param {boolean} [props.short] - 本文を 1 行半で止める（いまの課題のコメントと並ぶ、前回のコメント）
  * @param {string} props.text - 先生のコメント
  * @param {string} [props.textTestId] - コメントの本文の data-testid
  * @returns {React.ReactElement} the note
  */
-const StudentTeacherNote = ({ compact = false, context = null, dataTestId, text, textTestId }) => {
+const StudentTeacherNote = ({ compact = false, context = null, dataTestId, short = false, text, textTestId }) => {
     const fromId = useId();
     return (
         <div className={styles.teacherNote} data-testid={dataTestId}>
@@ -56,11 +58,10 @@ const StudentTeacherNote = ({ compact = false, context = null, dataTestId, text,
                     reached with the keyboard too. */}
                 <div
                     aria-labelledby={fromId}
-                    className={
-                        compact
-                            ? `${styles.teacherNoteText} ${styles.teacherNoteTextCompact}`
-                            : styles.teacherNoteText
-                    }
+                    className={classNames(styles.teacherNoteText, {
+                        [styles.teacherNoteTextCompact]: compact,
+                        [styles.teacherNoteTextShort]: short,
+                    })}
                     data-testid={textTestId}
                     role="region"
                     tabIndex={0}
@@ -76,6 +77,7 @@ StudentTeacherNote.propTypes = {
     compact: PropTypes.bool,
     context: PropTypes.node,
     dataTestId: PropTypes.string.isRequired,
+    short: PropTypes.bool,
     text: PropTypes.string.isRequired,
     textTestId: PropTypes.string,
 };

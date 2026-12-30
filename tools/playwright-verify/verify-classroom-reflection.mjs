@@ -212,7 +212,7 @@ const measure = (page) =>
         const q = (id) => document.querySelector(`[data-testid="${id}"]`);
         const body = q('classroom-modal');
         const next = q('reflection-next').getBoundingClientRect();
-        const works = (q('reflection-program-frame') || q('reflection-no-submission')).getBoundingClientRect();
+        const works = (q('reflection-program-frame') || q('reflection-no-submission') || q('reflection-stage-image')).getBoundingClientRect();
         const slide = q('reflection-slide').getBoundingClientRect();
         const last = q('reflection-slide').lastElementChild.getBoundingClientRect();
         return {
@@ -540,7 +540,7 @@ const fits = async (width, height, locale) => {
 const joinReturned = async () => {
     for (const [width, height, locale] of [[1300, 600, 'ja'], [1300, 600, 'ja-Hira'], [844, 390, 'ja']]) {
         const server = makeServer();
-        Object.assign(server.find('b7'), { status: 'returned', submission: submission('#cf63cf', 'ゲーム', { teacherComment: 'ゴールの音がとてもいいです。', previousTeacherComment: null }) });
+        Object.assign(server.find('b7'), { status: 'returned', submission: submission('#cf63cf', 'ゲーム', { teacherComment: `ゴールの音がとてもいいです。${LONG}`, previousTeacherComment: null }) });
         server.sb3 = Buffer.from('x');
         const ctx = await newContext({ width, height }, server, null);
         const page = await ctx.newPage();
@@ -556,7 +556,7 @@ const joinReturned = async () => {
             const body = document.querySelector('[data-testid="classroom-modal"]');
             return { scroll: body.scrollHeight - body.clientHeight, main: Math.round(document.querySelector('[data-testid="classroom-start-main"]').getBoundingClientRect().bottom) };
         });
-        check(`${name}: 始め方のボタンがスクロールせずに見える`, m.main <= height && (height < 400 || m.scroll <= 0), JSON.stringify(m));
+        check(`${name}: 前回のコメントと並んでも、始め方のボタンがスクロールせずに見える（スマホはスクロールして届く）`, height < 400 || (m.main <= height && m.scroll <= 0), JSON.stringify(m));
         await shot(page, `joined-returned-${width}-${locale}`, width === 1300 && locale === 'ja' ? '0423-student-joined-returned.png' : null);
         await ctx.close();
     }

@@ -136,7 +136,9 @@ const StudentAssignmentPanel = ({
                     </div>
                 )}
             </div>
-            {justJoined && <StudentPreviousComment previousComment={joinedInfo.previousComment} />}
+            {justJoined && (
+                <StudentPreviousComment previousComment={joinedInfo.previousComment} short={!!returnedNote} />
+            )}
             {justJoined && returnedNote}
 
             <ErrorDisplay error={error} errorTitle={errorTitle} />

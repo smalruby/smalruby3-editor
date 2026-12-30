@@ -68,7 +68,7 @@ const StudentJoinedConfirmation = ({
                     <StudentAssignmentGoal dataTestId="classroom-joined-goal" lesson={studentLesson} />
                 </div>
             )}
-            <StudentPreviousComment previousComment={joinedInfo.previousComment} />
+            <StudentPreviousComment previousComment={joinedInfo.previousComment} short={!!returnedNote} />
             {returnedNote}
             <ErrorDisplay error={error} errorTitle={errorTitle} />
             {/* One main button: the way to start decided by decideStartMethod (#1793).

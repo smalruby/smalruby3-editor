@@ -51,6 +51,17 @@ describe('StudentJoinedConfirmation', () => {
         expect(getByTestId('classroom-returned-note')).toHaveTextContent(/^Returned$/);
     });
 
+    test('返却のコメントと並ぶときだけ、前回の課題のコメントを短く止める（#5593）', () => {
+        const joinedInfo = { seatNumber: 3, previousComment: { assignmentName: '第1回', teacherComment: '前回' } };
+        const alone = renderJoined({ joinedInfo });
+        const classOf = (r) => r.getByTestId('classroom-previous-comment-text').className;
+        expect(classOf(alone)).not.toMatch(/short/i);
+        alone.unmount();
+        const both = renderJoined({ joinedInfo, returnedNote: <StudentReturnedNote teacherComment="よい" /> });
+        expect(both.getByTestId('classroom-previous-comment-text')).toHaveTextContent('前回');
+        expect(classOf(both)).toMatch(/short/i);
+    });
+
     test('使えるものが無ければ「はじめる」だけで、押すとモーダルを閉じる', () => {
         const onClose = jest.fn();
         const { getAllByRole, getByTestId, queryByTestId } = renderJoined({ onClose });

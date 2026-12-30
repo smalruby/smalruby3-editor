@@ -12,7 +12,13 @@ import React from 'react';
 import { FormattedMessage } from 'react-intl';
 import StudentTeacherNote from './student-teacher-note.jsx';
 
-const StudentPreviousComment = ({ previousComment }) => {
+/**
+ * @param {object} props - component props
+ * @param {?object} props.previousComment - {assignmentName, teacherComment} of the earlier assignment
+ * @param {boolean} [props.short] - shown together with the comment on this assignment (#5593): 1.5 lines, the rest scrolls
+ * @returns {?React.ReactElement} the note
+ */
+const StudentPreviousComment = ({ previousComment, short = false }) => {
     if (!previousComment || !previousComment.teacherComment) return null;
     const context = previousComment.assignmentName ? (
         <FormattedMessage
@@ -32,6 +38,7 @@ const StudentPreviousComment = ({ previousComment }) => {
         <StudentTeacherNote
             context={context}
             dataTestId="classroom-previous-comment"
+            short={short}
             text={previousComment.teacherComment}
             textTestId="classroom-previous-comment-text"
         />
@@ -43,6 +50,7 @@ StudentPreviousComment.propTypes = {
         assignmentName: PropTypes.string,
         teacherComment: PropTypes.string,
     }),
+    short: PropTypes.bool,
 };
 
 export default StudentPreviousComment;

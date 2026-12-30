@@ -694,6 +694,11 @@
     max-height: calc(1.5em * 3.5);
 }
 
+/* いまの課題の返却のコメントと並ぶ、前回の課題のコメント（#5593）。2 つでも始め方が 1300x600 に収まるように */
+.teacher-note-text.teacher-note-text-short {
+    max-height: calc(1.5em * 1.5);
+}
+
 .teacher-note-text:focus-visible {
     outline: 2px solid $color-action;
     outline-offset: 2px;
