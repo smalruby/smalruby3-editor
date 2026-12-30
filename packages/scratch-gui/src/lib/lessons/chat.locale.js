@@ -474,19 +474,21 @@ export const ja = {
     [`${C}chat-l5-ng-word.step5`]:
         '右下の「ステージ」を押して、ステージのプログラムを見よう。\n旗を押すと、リスト「NGワード」に「ばか」と「きらい」を入れるよ。',
     [`${C}chat-l5-ng-word.step6`]:
-        '右下で**シマラビをえらびなおそう**。\n「ずっと」の口の中のいちばん上に、オレンジの「制御」の「もし〜なら でなければ」を入れよう。\n下のブロックが、「もし」の口の中に入るよ。',
+        '右下で**シマラビをえらびなおそう**。\n「旗が押されたとき」のプログラムが出れば OK。',
     [`${C}chat-l5-ng-word.step7`]:
-        '「シマラビのメッセージを (答え) にする」を、「でなければ」の下の口の中へ動かそう。\n下の 2 つのブロックも、いっしょに動くよ。',
+        '「ずっと」の口の中のいちばん上に、オレンジの「制御」の「もし〜なら でなければ」を入れよう。\n下のブロックが、「もし」の口の中に入るよ。',
     [`${C}chat-l5-ng-word.step8`]:
-        '「(シマラビのメッセージ) と聞いて待つ」だけを、「もし〜なら でなければ」の 2 つの口の外、すぐ下へ動かそう。\n絵と同じ並びになれば OK。',
+        '「シマラビのメッセージを (答え) にする」を、「でなければ」の下の口の中へ動かそう。\n下の 2 つのブロックも、いっしょに動くよ。',
     [`${C}chat-l5-ng-word.step9`]:
+        '「(シマラビのメッセージ) と聞いて待つ」だけを、「もし〜なら でなければ」の 2 つの口の外、すぐ下へ動かそう。\n絵と同じ並びになれば OK。',
+    [`${C}chat-l5-ng-word.step10`]:
         '「もし」と「なら」のあいだに、オレンジの「変数」の「NGワードに（ ）が含まれる」を入れよう。',
-    [`${C}chat-l5-ng-word.step10`]: '水色の丸い「答え」を、「含まれる」の白いところに入れよう。',
-    [`${C}chat-l5-ng-word.step11`]:
-        '「もし」のすぐ下の口の中に、紫の「見た目」の「その言葉は送れません と 2 秒言う」を入れよう。',
+    [`${C}chat-l5-ng-word.step11`]: '水色の丸い「答え」を、「含まれる」の白いところに入れよう。',
     [`${C}chat-l5-ng-word.step12`]:
-        '緑の旗を押して、出てきたらんに「ばか」と書いて ✓ を押そう。\nシマラビが「その言葉は送れません」と言えば OK。',
+        '「もし」のすぐ下の口の中に、紫の「見た目」の「その言葉は送れません と 2 秒言う」を入れよう。',
     [`${C}chat-l5-ng-word.step13`]:
+        '緑の旗を押して、出てきたらんに「ばか」と書いて ✓ を押そう。\nシマラビが「その言葉は送れません」と言えば OK。',
+    [`${C}chat-l5-ng-word.step14`]:
         'つづけて、「おはよう」のような、ふつうの言葉を書いて ✓ を押そう。\nひとり: パネルの「シマネコに届いた」に出れば OK。\nペア: 相手のシマネコが言えば OK。',
     [`${C}chat-l5-ng-word.debug1`]:
         '「ばか」も送られてしまうときは、「送る」が「でなければ」の中にあるか見よう。「もし」の外にあると、注意したあとに送ってしまう。',
@@ -541,19 +543,21 @@ export const ja = {
     [`${C}chat-l5-password.step4`]:
         '最初から入っている 4-3 のチャットを見よう。\nシマラビは、聞いて送るよ。シマネコは、相手のメッセージを言うよ。',
     [`${C}chat-l5-password.step5`]:
-        '右下で**シマラビをえらびなおそう**。\n「旗が押されたとき」のすぐ下に、水色の「調べる」の「合言葉は？と聞いて待つ」を入れよう。',
+        '右下で**シマラビをえらびなおそう**。\n「旗が押されたとき」のプログラムが出れば OK。',
     [`${C}chat-l5-password.step6`]:
-        'いま置いたブロックのすぐ下に、オレンジの「制御」の「もし〜なら でなければ」を入れよう。\n「メッセージを入力と聞いて待つ」と「ずっと」が、「もし」の口の中に入れば OK。',
+        '「旗が押されたとき」のすぐ下に、水色の「調べる」の「合言葉は？と聞いて待つ」を入れよう。',
     [`${C}chat-l5-password.step7`]:
+        'いま置いたブロックのすぐ下に、オレンジの「制御」の「もし〜なら でなければ」を入れよう。\n「メッセージを入力と聞いて待つ」と「ずっと」が、「もし」の口の中に入れば OK。',
+    [`${C}chat-l5-password.step8`]:
         '「もし」と「なら」のあいだに、緑の「演算」の六角形の「=」を入れよう。右は「もみじ」のままでいいよ。',
-    [`${C}chat-l5-password.step8`]: '「=」の左の白いところに、水色の丸い「答え」を入れよう。',
-    [`${C}chat-l5-password.step9`]:
-        '「でなければ」の下の口の中に、紫の「見た目」の「合言葉がちがいます と 2 秒言う」を入れよう。',
+    [`${C}chat-l5-password.step9`]: '「=」の左の白いところに、水色の丸い「答え」を入れよう。',
     [`${C}chat-l5-password.step10`]:
-        '緑の旗を押して、「さくら」のような、ちがう言葉を書いて ✓ を押そう。\nシマラビが「合言葉がちがいます」と言えば OK。',
+        '「でなければ」の下の口の中に、紫の「見た目」の「合言葉がちがいます と 2 秒言う」を入れよう。',
     [`${C}chat-l5-password.step11`]:
-        'もう 1 回緑の旗を押して、「もみじ」と書いて ✓ を押そう。\n「メッセージを入力」と聞かれたら OK。',
+        '緑の旗を押して、「さくら」のような、ちがう言葉を書いて ✓ を押そう。\nシマラビが「合言葉がちがいます」と言えば OK。',
     [`${C}chat-l5-password.step12`]:
+        'もう 1 回緑の旗を押して、「もみじ」と書いて ✓ を押そう。\n「メッセージを入力」と聞かれたら OK。',
+    [`${C}chat-l5-password.step13`]:
         'メッセージを書いて ✓ を押そう。\nひとり: パネルの「シマネコに届いた」に出れば OK。\nペア: 相手のシマネコが言えば OK。',
     [`${C}chat-l5-password.debug1`]:
         '「もみじ」でも入れないときは、= の右が「もみじ」か（空白が入っていないか）見よう。',
@@ -1082,19 +1086,21 @@ export const jaHira = {
     [`${C}chat-l5-ng-word.step5`]:
         'みぎしたの「ステージ」を おして、ステージの プログラムを みよう。\nはたを おすと、リスト「NGワード」に「ばか」と「きらい」を いれるよ。',
     [`${C}chat-l5-ng-word.step6`]:
-        'みぎしたで **シマラビを えらびなおそう**。\n「ずっと」の くちの なかの いちばん うえに、オレンジの「せいぎょ」の「もし〜なら でなければ」を いれよう。\nしたの ブロックが、「もし」の くちの なかに はいるよ。',
+        'みぎしたで **シマラビを えらびなおそう**。\n「はたがおされたとき」の プログラムが でれば OK。',
     [`${C}chat-l5-ng-word.step7`]:
-        '「シマラビのメッセージを (こたえ) にする」を、「でなければ」の したの くちの なかへ うごかそう。\nしたの 2 つの ブロックも、いっしょに うごくよ。',
+        '「ずっと」の くちの なかの いちばん うえに、オレンジの「せいぎょ」の「もし〜なら でなければ」を いれよう。\nしたの ブロックが、「もし」の くちの なかに はいるよ。',
     [`${C}chat-l5-ng-word.step8`]:
-        '「(シマラビのメッセージ) ときいてまつ」だけを、「もし〜なら でなければ」の 2 つの くちの そと、すぐ したへ うごかそう。\nえと おなじ ならびに なれば OK。',
+        '「シマラビのメッセージを (こたえ) にする」を、「でなければ」の したの くちの なかへ うごかそう。\nしたの 2 つの ブロックも、いっしょに うごくよ。',
     [`${C}chat-l5-ng-word.step9`]:
+        '「(シマラビのメッセージ) ときいてまつ」だけを、「もし〜なら でなければ」の 2 つの くちの そと、すぐ したへ うごかそう。\nえと おなじ ならびに なれば OK。',
+    [`${C}chat-l5-ng-word.step10`]:
         '「もし」と「なら」の あいだに、オレンジの「へんすう」の「NGワードに（ ）がふくまれる」を いれよう。',
-    [`${C}chat-l5-ng-word.step10`]: 'みずいろの まるい「こたえ」を、「ふくまれる」の しろいところに いれよう。',
-    [`${C}chat-l5-ng-word.step11`]:
-        '「もし」の すぐ したの くちの なかに、むらさきの「みため」の「その ことばは おくれません と 2 びょういう」を いれよう。',
+    [`${C}chat-l5-ng-word.step11`]: 'みずいろの まるい「こたえ」を、「ふくまれる」の しろいところに いれよう。',
     [`${C}chat-l5-ng-word.step12`]:
-        'みどりのはたを おして、でてきた らんに「ばか」と かいて ✓ を おそう。\nシマラビが「その ことばは おくれません」と いえば OK。',
+        '「もし」の すぐ したの くちの なかに、むらさきの「みため」の「その ことばは おくれません と 2 びょういう」を いれよう。',
     [`${C}chat-l5-ng-word.step13`]:
+        'みどりのはたを おして、でてきた らんに「ばか」と かいて ✓ を おそう。\nシマラビが「その ことばは おくれません」と いえば OK。',
+    [`${C}chat-l5-ng-word.step14`]:
         'つづけて、「おはよう」のような、ふつうの ことばを かいて ✓ を おそう。\nひとり: パネルの「シマネコに とどいた」に でれば OK。\nペア: あいての シマネコが いえば OK。',
     [`${C}chat-l5-ng-word.debug1`]:
         '「ばか」も おくられてしまう ときは、「おくる」が「でなければ」の なかに あるか みよう。「もし」の そとに あると、ちゅういした あとに おくってしまう。',
@@ -1151,19 +1157,21 @@ export const jaHira = {
     [`${C}chat-l5-password.step4`]:
         'さいしょから はいっている 4-3 の チャットを みよう。\nシマラビは、きいて おくるよ。シマネコは、あいての メッセージを いうよ。',
     [`${C}chat-l5-password.step5`]:
-        'みぎしたで **シマラビを えらびなおそう**。\n「はたがおされたとき」の すぐ したに、みずいろの「しらべる」の「あいことばは？ときいてまつ」を いれよう。',
+        'みぎしたで **シマラビを えらびなおそう**。\n「はたがおされたとき」の プログラムが でれば OK。',
     [`${C}chat-l5-password.step6`]:
-        'いま おいた ブロックの すぐ したに、オレンジの「せいぎょ」の「もし〜なら でなければ」を いれよう。\n「メッセージを にゅうりょく ときいてまつ」と「ずっと」が、「もし」の くちの なかに はいれば OK。',
+        '「はたがおされたとき」の すぐ したに、みずいろの「しらべる」の「あいことばは？ときいてまつ」を いれよう。',
     [`${C}chat-l5-password.step7`]:
+        'いま おいた ブロックの すぐ したに、オレンジの「せいぎょ」の「もし〜なら でなければ」を いれよう。\n「メッセージを にゅうりょく ときいてまつ」と「ずっと」が、「もし」の くちの なかに はいれば OK。',
+    [`${C}chat-l5-password.step8`]:
         '「もし」と「なら」の あいだに、みどりの「えんざん」の ろっかくけいの「=」を いれよう。みぎは「もみじ」の ままで いいよ。',
-    [`${C}chat-l5-password.step8`]: '「=」の ひだりの しろいところに、みずいろの まるい「こたえ」を いれよう。',
-    [`${C}chat-l5-password.step9`]:
-        '「でなければ」の したの くちの なかに、むらさきの「みため」の「あいことばが ちがいます と 2 びょういう」を いれよう。',
+    [`${C}chat-l5-password.step9`]: '「=」の ひだりの しろいところに、みずいろの まるい「こたえ」を いれよう。',
     [`${C}chat-l5-password.step10`]:
-        'みどりのはたを おして、「さくら」のような、ちがう ことばを かいて ✓ を おそう。\nシマラビが「あいことばが ちがいます」と いえば OK。',
+        '「でなければ」の したの くちの なかに、むらさきの「みため」の「あいことばが ちがいます と 2 びょういう」を いれよう。',
     [`${C}chat-l5-password.step11`]:
-        'もう 1 かい みどりのはたを おして、「もみじ」と かいて ✓ を おそう。\n「メッセージを にゅうりょく」と きかれたら OK。',
+        'みどりのはたを おして、「さくら」のような、ちがう ことばを かいて ✓ を おそう。\nシマラビが「あいことばが ちがいます」と いえば OK。',
     [`${C}chat-l5-password.step12`]:
+        'もう 1 かい みどりのはたを おして、「もみじ」と かいて ✓ を おそう。\n「メッセージを にゅうりょく」と きかれたら OK。',
+    [`${C}chat-l5-password.step13`]:
         'メッセージを かいて ✓ を おそう。\nひとり: パネルの「シマネコに とどいた」に でれば OK。\nペア: あいての シマネコが いえば OK。',
     [`${C}chat-l5-password.debug1`]:
         '「もみじ」でも はいれない ときは、= の みぎが「もみじ」か（くうはくが はいっていないか）みよう。',
@@ -1685,19 +1693,21 @@ export const en = {
     [`${C}chat-l5-ng-word.step5`]:
         'Click "Stage" at the bottom right and look at the program of the stage.\nWhen the flag is clicked, it puts "stupid" and "idiot" into the list "ng_words".',
     [`${C}chat-l5-ng-word.step6`]:
-        '**Select Shimaraby again** at the bottom right.\nPut "if ... then ... else" from the orange "Control" at the very top inside "forever".\nThe blocks below go into the mouth of "if".',
+        '**Select Shimaraby again** at the bottom right.\nIf the program of "when flag clicked" appears, it works.',
     [`${C}chat-l5-ng-word.step7`]:
-        'Move "set shimaraby_message to (answer)" into the mouth under "else".\nThe 2 blocks below move with it.',
+        'Put "if ... then ... else" from the orange "Control" at the very top inside "forever".\nThe blocks below go into the mouth of "if".',
     [`${C}chat-l5-ng-word.step8`]:
-        'Move only "ask (shimaraby_message) and wait" out of the 2 mouths, right under "if ... then ... else".\nIf it looks like the picture, it works.',
+        'Move "set shimaraby_message to (answer)" into the mouth under "else".\nThe 2 blocks below move with it.',
     [`${C}chat-l5-ng-word.step9`]:
+        'Move only "ask (shimaraby_message) and wait" out of the 2 mouths, right under "if ... then ... else".\nIf it looks like the picture, it works.',
+    [`${C}chat-l5-ng-word.step10`]:
         'Put "ng_words contains ( )?" from the orange "Variables" between "if" and "then".',
-    [`${C}chat-l5-ng-word.step10`]: 'Put the light blue round "answer" into the white part of "contains".',
-    [`${C}chat-l5-ng-word.step11`]:
-        'Put "say You can\'t send that word for 2 seconds" from the purple "Looks" in the mouth right under "if".',
+    [`${C}chat-l5-ng-word.step11`]: 'Put the light blue round "answer" into the white part of "contains".',
     [`${C}chat-l5-ng-word.step12`]:
-        'Click the Green Flag, type "stupid" in the box that appears, and click ✓.\nIf Shimaraby says "You can\'t send that word", it works.',
+        'Put "say You can\'t send that word for 2 seconds" from the purple "Looks" in the mouth right under "if".',
     [`${C}chat-l5-ng-word.step13`]:
+        'Click the Green Flag, type "stupid" in the box that appears, and click ✓.\nIf Shimaraby says "You can\'t send that word", it works.',
+    [`${C}chat-l5-ng-word.step14`]:
         'Next, type an ordinary word like "Good morning" and click ✓.\nOn your own: if it appears in "Reached Shimacat" on the panel, it works.\nIn a pair: if Shimacat on your partner\'s screen says it, it works.',
     [`${C}chat-l5-ng-word.debug1`]:
         'If "stupid" is sent too, check that "broadcast" is inside "else". Outside "if", it sends after the warning.',
@@ -1753,19 +1763,21 @@ export const en = {
     [`${C}chat-l5-password.step4`]:
         'Look at the chat of 4-3 that is already there.\nShimaraby asks and sends. Shimacat says the message of the other side.',
     [`${C}chat-l5-password.step5`]:
-        '**Select Shimaraby again** at the bottom right.\nPut "ask Password? and wait" from the light blue "Sensing" right under "when flag clicked".',
+        '**Select Shimaraby again** at the bottom right.\nIf the program of "when flag clicked" appears, it works.',
     [`${C}chat-l5-password.step6`]:
-        'Put "if ... then ... else" from the orange "Control" right under the block you just put.\nIf "ask Enter a message and wait" and "forever" go into the mouth of "if", it works.',
+        'Put "ask Password? and wait" from the light blue "Sensing" right under "when flag clicked".',
     [`${C}chat-l5-password.step7`]:
+        'Put "if ... then ... else" from the orange "Control" right under the block you just put.\nIf "ask Enter a message and wait" and "forever" go into the mouth of "if", it works.',
+    [`${C}chat-l5-password.step8`]:
         'Put the hexagon "=" from the green "Operators" between "if" and "then". Keep "maple" on the right.',
-    [`${C}chat-l5-password.step8`]: 'Put the light blue round "answer" into the white part on the left of "=".',
-    [`${C}chat-l5-password.step9`]:
-        'Put "say Wrong password for 2 seconds" from the purple "Looks" in the mouth under "else".',
+    [`${C}chat-l5-password.step9`]: 'Put the light blue round "answer" into the white part on the left of "=".',
     [`${C}chat-l5-password.step10`]:
-        'Click the Green Flag, type a wrong word like "cherry", and click ✓.\nIf Shimaraby says "Wrong password", it works.',
+        'Put "say Wrong password for 2 seconds" from the purple "Looks" in the mouth under "else".',
     [`${C}chat-l5-password.step11`]:
-        'Click the Green Flag again, type "maple", and click ✓.\nIf it asks "Enter a message", it works.',
+        'Click the Green Flag, type a wrong word like "cherry", and click ✓.\nIf Shimaraby says "Wrong password", it works.',
     [`${C}chat-l5-password.step12`]:
+        'Click the Green Flag again, type "maple", and click ✓.\nIf it asks "Enter a message", it works.',
+    [`${C}chat-l5-password.step13`]:
         'Type a message and click ✓.\nOn your own: if it appears in "Reached Shimacat" on the panel, it works.\nIn a pair: if Shimacat on your partner\'s screen says it, it works.',
     [`${C}chat-l5-password.debug1`]:
         'If "maple" does not let you in, check that the right side of = is "maple" (with no spaces).',

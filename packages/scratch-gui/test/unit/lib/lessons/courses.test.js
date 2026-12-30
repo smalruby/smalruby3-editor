@@ -1940,9 +1940,9 @@ describe('chat course lessons 3 and 5: one thing to do on one hint page (#5661)'
         ['chat-l3-mesh-signal', 9],
         ['chat-l3-mesh-variable', 15],
         ['chat-l5-read-receipt', 13],
-        ['chat-l5-ng-word', 13],
+        ['chat-l5-ng-word', 14],
         ['chat-l5-auto-reply', 13],
-        ['chat-l5-password', 12],
+        ['chat-l5-password', 13],
         ['chat-l5-stamp', 11],
     ];
 

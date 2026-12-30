@@ -3261,11 +3261,12 @@ const chatLesson5 = defineLesson({
                 // スプライトのプログラムの話なので、絵は描かずに文で書く（1 つの吹き出しに 2 つは収まらない）
                 { target: HINT_TARGETS.SPRITE_LIST },
                 { target: HINT_TARGETS.BACKDROP, blocks: chatL5NgStage },
+                // 置く先のプログラムを大きな吹き出しが隠さないよう、えらぶことと置くことを分ける
+                { target: HINT_TARGETS.SPRITE_LIST },
                 // 「ずっと」の中のいちばん上に入れると、下の 3 つが「もし」の口に入る。次の 2 ページで、できあがりの形に動かす。
                 // 条件の `false` は空の穴として描く
                 {
                     target: HINT_TARGETS.PALETTE,
-                    alsoTarget: HINT_TARGETS.SPRITE_LIST,
                     blocks: chatL5Code(
                         (w) =>
                             `loop do\n  if false\n    ${w.v} = answer\n    broadcast("${w.message}")\n    ask(${w.v})\n  else\n  end\nend\n`,
@@ -3432,9 +3433,10 @@ const chatLesson5 = defineLesson({
                 // 最初から入っている 4-3 の答え（シマラビが聞いて送り、シマネコが相手のメッセージを言う）。2 つの
                 // スプライトのプログラムの話なので、絵は描かずに文で書く（1 つの吹き出しに 2 つは収まらない）
                 { target: HINT_TARGETS.SPRITE_LIST },
+                // 置く先のプログラムを大きな吹き出しが隠さないよう、えらぶことと置くことを分ける
+                { target: HINT_TARGETS.SPRITE_LIST },
                 {
                     target: HINT_TARGETS.PALETTE,
-                    alsoTarget: HINT_TARGETS.SPRITE_LIST,
                     blocks: chatL5Code(
                         (w) => `when_flag_clicked do\n  ask("${w.askPassword}")\n  ask("${w.ask}")\nend\n`,
                     ),

@@ -80,7 +80,7 @@ describe('hint targets: data', () => {
     test('alsoTarget marks the pages that choose a sprite and then use a block of the palette (#5085)', () => {
         const pages = allSteps();
         const marked = pages.filter(({ step }) => step.alsoTarget);
-        expect(marked).toHaveLength(17);
+        expect(marked).toHaveLength(15);
         marked.forEach(({ step }) => {
             const places = [step.target, step.alsoTarget];
             expect(places).toContain(HINT_TARGETS.SPRITE_LIST);
