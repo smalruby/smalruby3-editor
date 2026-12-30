@@ -181,7 +181,7 @@ describe('Smalruby Lessons in the English UI', () => {
         await clickButton('OK');
         await driver.sleep(500);
 
-        await insertProgramFromHints(5);
+        await insertProgramFromHints(9);
         await waitForSpriteOpcode('Sprite1', 'data_changevariableby');
         await driver.sleep(500);
 
@@ -205,7 +205,7 @@ describe('Smalruby Lessons in the English UI', () => {
         await loadEnglishEditor();
         await openChallenge('blocks-l1-broadcast');
 
-        await insertProgramFromHints(6);
+        await insertProgramFromHints(9);
         await waitForSpriteOpcode('Sprite1', 'event_broadcast');
         expect(await spriteOpcodes()).toEqual({
             Sprite1: ['event_broadcast', 'event_whenthisspriteclicked'],

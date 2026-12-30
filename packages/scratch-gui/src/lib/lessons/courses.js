@@ -1037,8 +1037,9 @@ const CATCH_MOUSE_CODE = 'when_flag_clicked do\n  loop do\n    go_to("_mouse_")\
 // 「にふれた」の相手はスプライト（マウスのポインターでも端でもない）
 const TOUCHING_SPRITE = /^(?!_mouse_$|_edge_$)/;
 const CATCH_SAY = { ja: 'つかまえた！', 'ja-Hira': 'つかまえた！', en: 'Caught you!' };
-const catchCode = (make) =>
-    Object.fromEntries(Object.entries(CATCH_SAY).map(([locale, said]) => [locale, make(said)]));
+// locale ごとの言葉の表から、locale ごとの Ruby を作る
+const perLocale = (words, make) => Object.fromEntries(Object.entries(words).map(([locale, w]) => [locale, make(w)]));
+const catchCode = (make) => perLocale(CATCH_SAY, make);
 const CATCH_CAT_LOOP = (said) =>
     `loop do\n  point_towards("${CATCH_MOUSE}")\n  move(10)\n  if touching?("${CATCH_MOUSE}")\n    say("${said}")\n  end\nend\n`;
 // ネコのプログラム（旗で、ずっとネズミへ向けて動き、ふれたら言う）。Ruby のコース R1 のレッスン 4 も同じものを使う
@@ -1046,6 +1047,43 @@ const catchCatCode = (said) =>
     `when_flag_clicked do\n  loop do\n    point_towards("${CATCH_MOUSE}")\n    move(10)\n` +
     `    if touching?("${CATCH_MOUSE}")\n      say("${said}")\n    end\n  end\nend\n`;
 const CATCH_CODE = catchCode(catchCatCode);
+
+// レッスン 2・3 のヒントの絵で使う、locale で変わる言葉（セリフ・質問・子どもが作る名前）。答えのプログラム（code）と同じ言葉
+const IF_WORDS = {
+    ja: { tickles: 'くすぐったい！', touch: 'さわってみて' },
+    'ja-Hira': { tickles: 'くすぐったい！', touch: 'さわってみて' },
+    en: { tickles: 'That tickles!', touch: 'Touch me' },
+};
+const ASK_WORDS = {
+    ja: { ask: 'なまえは？', hello: 'こんにちは！', seconds: '秒でした' },
+    'ja-Hira': { ask: 'なまえは？', hello: 'こんにちは！', seconds: 'びょうでした' },
+    en: { ask: "What's your name?", hello: 'Hello!', seconds: ' seconds' },
+};
+const QUIZ_WORDS = {
+    ja: { correct: '正解です', wrong: 'ちがいます' },
+    'ja-Hira': { correct: 'せいかいです', wrong: 'ちがいます' },
+    en: { correct: 'Correct', wrong: 'Wrong' },
+};
+const COUNT_WORDS = {
+    ja: { count: '回数', hello: 'こんにちは！' },
+    'ja-Hira': { count: 'かいすう', hello: 'こんにちは！' },
+    en: { count: 'count', hello: 'Hello!' },
+};
+const BROADCAST_WORDS = {
+    ja: { message: 'あいさつ', hi: 'やあ！' },
+    'ja-Hira': { message: 'あいさつ', hi: 'やあ！' },
+    en: { message: 'hello', hi: 'Hi!' },
+};
+const SPEAK_WORDS = {
+    ja: { words: 'ボタンが押されました' },
+    'ja-Hira': { words: 'ボタンがおされました' },
+    en: { words: 'The button was clicked' },
+};
+const TALK_WORDS = {
+    ja: { list: 'トーク', ask: 'メッセージは？', item: 'なにか' },
+    'ja-Hira': { list: 'トーク', ask: 'メッセージは？', item: 'なにか' },
+    en: { list: 'talk', ask: 'Message?', item: 'thing' },
+};
 
 const blocksLesson2 = defineLesson({
     id: 'blocks-l2',
@@ -1085,7 +1123,7 @@ const blocksLesson2 = defineLesson({
             id: 'blocks-l1-if',
             card: { category: CATEGORIES.CONTROL, main: CATEGORIES.CONTROL },
             task: challengeMessage('blocks-l1-if', 'task'),
-            // パレットは仕様の「もし <> なら」と、ヒント 2 の「もし〜なら でなければ」の両方を出す
+            // パレットは仕様の「もし <> なら」と、ヒント 3 の「もし〜なら でなければ」の両方を出す
             allowedBlocks: {
                 event: ['event_whenflagclicked'],
                 control: ['control_forever', 'control_if', 'control_if_else'],
@@ -1101,22 +1139,28 @@ const blocksLesson2 = defineLesson({
             },
             steps: withTitles('blocks-l1-if', [
                 { target: HINT_TARGETS.PALETTE, blocks: 'when_flag_clicked do\nend\n' },
-                // 「旗のブロックの下に」つなげるので、旗のブロックとつないだ「ずっと」を描く（#1578）
                 { target: HINT_TARGETS.PALETTE, blocks: 'when_flag_clicked do\n  loop do\n  end\nend\n' },
                 // 「ずっと」の中に入れた並びで描く（#1582）。`false` は空の穴として描く（Ruby → ブロック変換が
                 // 条件の穴の `false` を空の穴にする）。中身の無い `else` も「でなければ」のまま描く（変換は空の `else` を残す）
                 { target: HINT_TARGETS.PALETTE, blocks: 'loop do\n  if false\n  else\n  end\nend\n' },
-                // 「もし」の穴に入れた並びで描く（#1582）
                 { target: HINT_TARGETS.PALETTE, blocks: 'if touching?("_mouse_")\nelse\nend\n' },
-                // 「言う」2 つを、入れる場所（「もし」の中と「でなければ」の中）のまま描く
+                {
+                    target: HINT_TARGETS.PALETTE,
+                    blocks: perLocale(IF_WORDS, (w) => `if touching?("_mouse_")\n  say("${w.tickles}")\nelse\nend\n`),
+                },
+                {
+                    target: HINT_TARGETS.PALETTE,
+                    blocks: perLocale(
+                        IF_WORDS,
+                        (w) => `if touching?("_mouse_")\n  say("${w.tickles}")\nelse\n  say("${w.tickles}")\nend\n`,
+                    ),
+                },
                 {
                     target: HINT_TARGETS.CODE_AREA,
-                    blocks: {
-                        ja: 'if touching?("_mouse_")\n  say("くすぐったい！")\nelse\n  say("さわってみて")\nend\n',
-                        'ja-Hira':
-                            'if touching?("_mouse_")\n  say("くすぐったい！")\nelse\n  say("さわってみて")\nend\n',
-                        en: 'if touching?("_mouse_")\n  say("That tickles!")\nelse\n  say("Touch me")\nend\n',
-                    },
+                    blocks: perLocale(
+                        IF_WORDS,
+                        (w) => `if touching?("_mouse_")\n  say("${w.tickles}")\nelse\n  say("${w.touch}")\nend\n`,
+                    ),
                 },
                 // マウスをネコに重ねるので、ネコをふさがないようにステージを指す（旗を指すと、吹き出しがネコにかかる・#4927）
                 { target: HINT_TARGETS.STAGE, spotlight: true },
@@ -1143,7 +1187,7 @@ const blocksLesson2 = defineLesson({
                     '    else\n      say("Touch me")\n    end\n  end\nend\n',
             },
         },
-        // 6 聞いて答えよう（調べる）: 名前を聞いて、答えと、かかった秒数を言う
+        // 6 聞いて答えよう（調べる）: 名前を聞いて、かかった秒数と、答えを言う
         {
             id: 'blocks-l1-ask-answer',
             card: { category: CATEGORIES.SENSING, main: CATEGORIES.SENSING },
@@ -1164,42 +1208,33 @@ const blocksLesson2 = defineLesson({
             },
             steps: withTitles('blocks-l1-ask-answer', [
                 { target: HINT_TARGETS.PALETTE, blocks: 'when_clicked do\nend\n' },
+                { target: HINT_TARGETS.PALETTE, blocks: 'when_clicked do\n  timer.reset\nend\n' },
                 // つなげる相手（その上のブロック）とつないだ並びで描く（#1582）
                 {
                     target: HINT_TARGETS.PALETTE,
-                    blocks: {
-                        ja: 'when_clicked do\n  ask("なまえは？")\nend\n',
-                        'ja-Hira': 'when_clicked do\n  ask("なまえは？")\nend\n',
-                        en: 'when_clicked do\n  ask("What\'s your name?")\nend\n',
-                    },
+                    blocks: perLocale(ASK_WORDS, (w) => `timer.reset\nask("${w.ask}")\n`),
                 },
-                // 「聞いて待つ」の下につないだ「言う」の白いところに「答え」を入れたところ
                 {
                     target: HINT_TARGETS.PALETTE,
-                    blocks: {
-                        ja: 'ask("なまえは？")\nsay(answer, 2)\n',
-                        'ja-Hira': 'ask("なまえは？")\nsay(answer, 2)\n',
-                        en: 'ask("What\'s your name?")\nsay(answer, 2)\n',
-                    },
+                    blocks: perLocale(ASK_WORDS, (w) => `ask("${w.ask}")\nsay("${w.hello}", 2)\n`),
                 },
-                // 「聞いて待つ」の上に入れるので、その下に「聞いて待つ」をつないだ絵にする（#1580）
+                // 「と」の穴は、まだ何も入れていないので空で描く（パレットの初期値の言葉は、次の 2 ページで置きかわる）
+                { target: HINT_TARGETS.PALETTE, blocks: 'say("" + "", 2)\n' },
+                { target: HINT_TARGETS.PALETTE, blocks: 'say(timer.value + "", 2)\n' },
+                {
+                    target: HINT_TARGETS.CODE_AREA,
+                    blocks: perLocale(ASK_WORDS, (w) => `say(timer.value + "${w.seconds}", 2)\n`),
+                },
                 {
                     target: HINT_TARGETS.PALETTE,
-                    blocks: {
-                        ja: 'timer.reset\nask("なまえは？")\n',
-                        'ja-Hira': 'timer.reset\nask("なまえは？")\n',
-                        en: 'timer.reset\nask("What\'s your name?")\n',
-                    },
+                    blocks: perLocale(
+                        ASK_WORDS,
+                        (w) => `say(timer.value + "${w.seconds}", 2)\nsay("${w.hello}", 2)\n`,
+                    ),
                 },
-                // 「(タイマー) と (秒でした)」の「と」1 つを入れた「言う」（code と同じ書き方）を、1 つめの
-                // 「言う」の下につないだ並びで描く（#1582）
                 {
                     target: HINT_TARGETS.PALETTE,
-                    blocks: {
-                        ja: 'say(answer, 2)\nsay(timer.value + "秒でした", 2)\n',
-                        'ja-Hira': 'say(answer, 2)\nsay(timer.value + "びょうでした", 2)\n',
-                        en: 'say(answer, 2)\nsay(timer.value + " seconds", 2)\n',
-                    },
+                    blocks: perLocale(ASK_WORDS, (w) => `say(timer.value + "${w.seconds}", 2)\nsay(answer, 2)\n`),
                 },
                 { target: HINT_TARGETS.STAGE },
             ]),
@@ -1221,20 +1256,16 @@ const blocksLesson2 = defineLesson({
                 { type: 'said', equalsAnswer: true },
             ],
             quiz: challengeQuiz('blocks-l1-ask-answer', 0),
+            // 秒数を先に、名前をあとに言う。名前を言う 2 秒が、答えるまでの秒数に入らないようにするため
             // 仕様の Ruby は `timer.value.to_s + "秒でした"` だが、`.to_s` も「(タイマー) と ()」の「と」に
             // なり、入れると子どもが作るのとちがう入れ子の「と」2 つになる。子どもが作ったブロックから
             // 生成される Ruby と同じ `timer.value + "秒でした"`（「と」1 つ）にする
-            code: {
-                ja:
-                    'when_clicked do\n  timer.reset\n  ask("なまえは？")\n  say(answer, 2)\n' +
-                    '  say(timer.value + "秒でした", 2)\nend\n',
-                'ja-Hira':
-                    'when_clicked do\n  timer.reset\n  ask("なまえは？")\n  say(answer, 2)\n' +
-                    '  say(timer.value + "びょうでした", 2)\nend\n',
-                en:
-                    'when_clicked do\n  timer.reset\n  ask("What\'s your name?")\n  say(answer, 2)\n' +
-                    '  say(timer.value + " seconds", 2)\nend\n',
-            },
+            code: perLocale(
+                ASK_WORDS,
+                (w) =>
+                    `when_clicked do\n  timer.reset\n  ask("${w.ask}")\n` +
+                    `  say(timer.value + "${w.seconds}", 2)\n  say(answer, 2)\nend\n`,
+            ),
         },
         // 7 クイズを作ろう（演算）: 答えが 7 なら「正解です」、ちがえば「ちがいます」
         {
@@ -1257,26 +1288,39 @@ const blocksLesson2 = defineLesson({
                 { target: HINT_TARGETS.PALETTE, blocks: 'when_clicked do\nend\n' },
                 // つなげる相手（その上のブロック）とつないだ並びで描く（#1582）
                 { target: HINT_TARGETS.PALETTE, blocks: 'when_clicked do\n  ask("4+3=?")\nend\n' },
-                // 「聞いて待つ」の下につないだ「もし〜なら でなければ」と、その中の「言う」2 つ（条件の穴はまだ空）
+                { target: HINT_TARGETS.PALETTE, blocks: 'ask("4+3=?")\nif false\nelse\nend\n' },
                 {
                     target: HINT_TARGETS.PALETTE,
-                    blocks: {
-                        ja: 'ask("4+3=?")\nif false\n  say("正解です", 2)\nelse\n  say("ちがいます", 2)\nend\n',
-                        'ja-Hira':
-                            'ask("4+3=?")\nif false\n  say("せいかいです", 2)\nelse\n  say("ちがいます", 2)\nend\n',
-                        en: 'ask("4+3=?")\nif false\n  say("Correct", 2)\nelse\n  say("Wrong", 2)\nend\n',
-                    },
+                    blocks: perLocale(QUIZ_WORDS, (w) => `if false\n  say("${w.correct}", 2)\nelse\nend\n`),
                 },
-                // 「=」を「もし」の穴に入れた並び（中の「言う」2 つは前のヒントで入れたまま）
                 {
                     target: HINT_TARGETS.PALETTE,
-                    blocks: {
-                        ja: 'if "" == 7\n  say("正解です", 2)\nelse\n  say("ちがいます", 2)\nend\n',
-                        'ja-Hira': 'if "" == 7\n  say("せいかいです", 2)\nelse\n  say("ちがいます", 2)\nend\n',
-                        en: 'if "" == 7\n  say("Correct", 2)\nelse\n  say("Wrong", 2)\nend\n',
-                    },
+                    blocks: perLocale(
+                        QUIZ_WORDS,
+                        (w) => `if false\n  say("${w.correct}", 2)\nelse\n  say("${w.correct}", 2)\nend\n`,
+                    ),
                 },
-                { target: HINT_TARGETS.CODE_AREA, blocks: 'answer == 7\n' },
+                {
+                    target: HINT_TARGETS.CODE_AREA,
+                    blocks: perLocale(
+                        QUIZ_WORDS,
+                        (w) => `if false\n  say("${w.correct}", 2)\nelse\n  say("${w.wrong}", 2)\nend\n`,
+                    ),
+                },
+                {
+                    target: HINT_TARGETS.PALETTE,
+                    blocks: perLocale(
+                        QUIZ_WORDS,
+                        (w) => `if "" == 7\n  say("${w.correct}", 2)\nelse\n  say("${w.wrong}", 2)\nend\n`,
+                    ),
+                },
+                {
+                    target: HINT_TARGETS.PALETTE,
+                    blocks: perLocale(
+                        QUIZ_WORDS,
+                        (w) => `if answer == 7\n  say("${w.correct}", 2)\nelse\n  say("${w.wrong}", 2)\nend\n`,
+                    ),
+                },
                 { target: HINT_TARGETS.STAGE },
             ]),
             debug: debugTips('blocks-l1-quiz', 1),
@@ -1318,23 +1362,24 @@ const blocksLesson3 = defineLesson({
             },
             steps: withTitles('blocks-l1-count', [
                 { target: HINT_TARGETS.PALETTE },
-                // en の文言は「count」という変数を作ろうと書く（#1514）
-                // 「〜のプログラムを作ろう」のヒントは、帽子のブロックからのかたまりで描く
+                { target: HINT_TARGETS.PALETTE, blocks: 'when_flag_clicked do\nend\n' },
                 {
                     target: HINT_TARGETS.PALETTE,
-                    blocks: {
-                        ja: 'when_flag_clicked do\n  $回数 = 0\nend\n',
-                        'ja-Hira': 'when_flag_clicked do\n  $かいすう = 0\nend\n',
-                        en: 'when_flag_clicked do\n  $count = 0\nend\n',
-                    },
+                    blocks: perLocale(COUNT_WORDS, (w) => `when_flag_clicked do\n  $${w.count} = 0\nend\n`),
+                },
+                // 2 つめのプログラムの帽子のブロック
+                { target: HINT_TARGETS.PALETTE, blocks: 'when_clicked do\nend\n' },
+                {
+                    target: HINT_TARGETS.PALETTE,
+                    blocks: perLocale(COUNT_WORDS, (w) => `when_clicked do\n  $${w.count} += 1\nend\n`),
                 },
                 {
                     target: HINT_TARGETS.PALETTE,
-                    blocks: {
-                        ja: 'when_clicked do\n  $回数 += 1\n  say($回数)\nend\n',
-                        'ja-Hira': 'when_clicked do\n  $かいすう += 1\n  say($かいすう)\nend\n',
-                        en: 'when_clicked do\n  $count += 1\n  say($count)\nend\n',
-                    },
+                    blocks: perLocale(COUNT_WORDS, (w) => `$${w.count} += 1\nsay("${w.hello}")\n`),
+                },
+                {
+                    target: HINT_TARGETS.PALETTE,
+                    blocks: perLocale(COUNT_WORDS, (w) => `$${w.count} += 1\nsay($${w.count})\n`),
                 },
                 { target: HINT_TARGETS.STAGE },
             ]),
@@ -1362,27 +1407,28 @@ const blocksLesson3 = defineLesson({
             allowedBlocks: {
                 // メッセージの ▼（あいさつ）は、子どもが「新しいメッセージ」で作るのでツールボックスの初期値のまま
                 event: ['event_whenthisspriteclicked', 'event_broadcast', 'event_whenbroadcastreceived'],
-                looks: [{ opcode: 'looks_sayforsecs', inputs: { MESSAGE: 'やあ！' } }],
+                looks: [{ opcode: 'looks_sayforsecs', inputs: { MESSAGE: perLocale(BROADCAST_WORDS, (w) => w.hi) } }],
             },
             steps: withTitles('blocks-l1-broadcast', [
                 { target: HINT_TARGETS.SPRITE_LIST, spotlight: true },
+                { target: HINT_TARGETS.SPRITE_LIST },
+                { target: HINT_TARGETS.PALETTE, blocks: 'when_clicked do\nend\n' },
+                // パレットのメッセージは初期値なので、▼ で「あいさつ」を作ったあとの形で描く
                 {
-                    target: HINT_TARGETS.SPRITE_LIST,
-                    alsoTarget: HINT_TARGETS.PALETTE,
-                    blocks: {
-                        ja: 'when_clicked do\n  broadcast("あいさつ")\nend\n',
-                        'ja-Hira': 'when_clicked do\n  broadcast("あいさつ")\nend\n',
-                        en: 'when_clicked do\n  broadcast("hello")\nend\n',
-                    },
+                    target: HINT_TARGETS.PALETTE,
+                    blocks: perLocale(BROADCAST_WORDS, (w) => `when_clicked do\n  broadcast("${w.message}")\nend\n`),
                 },
                 { target: HINT_TARGETS.SPRITE_LIST },
                 {
                     target: HINT_TARGETS.PALETTE,
-                    blocks: {
-                        ja: 'when_receive("あいさつ") do\n  say("やあ！", 2)\nend\n',
-                        'ja-Hira': 'when_receive("あいさつ") do\n  say("やあ！", 2)\nend\n',
-                        en: 'when_receive("hello") do\n  say("Hi!", 2)\nend\n',
-                    },
+                    blocks: perLocale(BROADCAST_WORDS, (w) => `when_receive("${w.message}") do\nend\n`),
+                },
+                {
+                    target: HINT_TARGETS.PALETTE,
+                    blocks: perLocale(
+                        BROADCAST_WORDS,
+                        (w) => `when_receive("${w.message}") do\n  say("${w.hi}", 2)\nend\n`,
+                    ),
                 },
                 { target: HINT_TARGETS.STAGE },
             ]),
@@ -1431,13 +1477,27 @@ const blocksLesson3 = defineLesson({
             },
             steps: withTitles('blocks-l3-catch', [
                 { target: HINT_TARGETS.SPRITE_LIST, spotlight: true },
-                { target: HINT_TARGETS.PALETTE, blocks: CATCH_MOUSE_CODE },
+                // 足したばかりのネズミがえらばれているので、そのままネズミのプログラムを作る
+                { target: HINT_TARGETS.PALETTE, blocks: 'when_flag_clicked do\nend\n' },
+                { target: HINT_TARGETS.PALETTE, blocks: 'when_flag_clicked do\n  loop do\n  end\nend\n' },
+                { target: HINT_TARGETS.PALETTE, blocks: 'loop do\n  go_to("_mouse_")\nend\n' },
                 { target: HINT_TARGETS.SPRITE_LIST },
+                { target: HINT_TARGETS.PALETTE, blocks: 'when_flag_clicked do\nend\n' },
+                { target: HINT_TARGETS.PALETTE, blocks: 'when_flag_clicked do\n  loop do\n  end\nend\n' },
+                { target: HINT_TARGETS.PALETTE, blocks: `loop do\n  point_towards("${CATCH_MOUSE}")\nend\n` },
                 {
                     target: HINT_TARGETS.PALETTE,
-                    blocks: `when_flag_clicked do\n  loop do\n    point_towards("${CATCH_MOUSE}")\n    move(10)\n  end\nend\n`,
+                    blocks: `loop do\n  point_towards("${CATCH_MOUSE}")\n  move(10)\nend\n`,
                 },
-                // 「ずっと」の中の「もし」と、その中の「言う」を、入れる場所のまま描く（#1582）
+                // 「もし」の口と穴はまだ空（`false` は空の穴として描く）
+                {
+                    target: HINT_TARGETS.PALETTE,
+                    blocks: `loop do\n  point_towards("${CATCH_MOUSE}")\n  move(10)\n  if false\n  end\nend\n`,
+                },
+                {
+                    target: HINT_TARGETS.PALETTE,
+                    blocks: `loop do\n  point_towards("${CATCH_MOUSE}")\n  move(10)\n  if touching?("${CATCH_MOUSE}")\n  end\nend\n`,
+                },
                 { target: HINT_TARGETS.PALETTE, blocks: catchCode(CATCH_CAT_LOOP) },
                 { target: HINT_TARGETS.GREEN_FLAG, spotlight: true },
             ]),
@@ -1483,14 +1543,13 @@ const blocksLesson3 = defineLesson({
             },
             steps: withTitles('blocks-l1-speak', [
                 { target: HINT_TARGETS.EXTENSION_BUTTON, spotlight: true },
-                // en の課題は "The button was clicked" としゃべると書く（#1514）
+                { target: HINT_TARGETS.PALETTE, blocks: 'when_clicked do\nend\n' },
                 {
                     target: HINT_TARGETS.PALETTE,
-                    blocks: {
-                        ja: 'when_clicked do\n  text2speech.speak("ボタンが押されました")\nend\n',
-                        'ja-Hira': 'when_clicked do\n  text2speech.speak("ボタンがおされました")\nend\n',
-                        en: 'when_clicked do\n  text2speech.speak("The button was clicked")\nend\n',
-                    },
+                    blocks: perLocale(
+                        SPEAK_WORDS,
+                        (w) => `when_clicked do\n  text2speech.speak("${w.words}")\nend\n`,
+                    ),
                 },
                 { target: HINT_TARGETS.STAGE },
             ]),
@@ -1521,25 +1580,30 @@ const blocksLesson3 = defineLesson({
             allowedBlocks: {
                 event: ['event_whenflagclicked', 'event_whenthisspriteclicked'],
                 data: ['data_deletealloflist', 'data_addtolist'],
-                sensing: [{ opcode: 'sensing_askandwait', inputs: { QUESTION: 'メッセージは？' } }, 'sensing_answer'],
+                sensing: [
+                    { opcode: 'sensing_askandwait', inputs: { QUESTION: perLocale(TALK_WORDS, (w) => w.ask) } },
+                    'sensing_answer',
+                ],
             },
             steps: withTitles('blocks-l1-message-list', [
                 { target: HINT_TARGETS.PALETTE },
+                { target: HINT_TARGETS.PALETTE, blocks: 'when_flag_clicked do\nend\n' },
                 {
                     target: HINT_TARGETS.PALETTE,
-                    blocks: {
-                        ja: 'when_flag_clicked do\n  $トーク.clear\nend\n',
-                        'ja-Hira': 'when_flag_clicked do\n  $トーク.clear\nend\n',
-                        en: 'when_flag_clicked do\n  $talk.clear\nend\n',
-                    },
+                    blocks: perLocale(TALK_WORDS, (w) => `when_flag_clicked do\n  $${w.list}.clear\nend\n`),
+                },
+                { target: HINT_TARGETS.PALETTE, blocks: 'when_clicked do\nend\n' },
+                {
+                    target: HINT_TARGETS.PALETTE,
+                    blocks: perLocale(TALK_WORDS, (w) => `when_clicked do\n  ask("${w.ask}")\nend\n`),
                 },
                 {
                     target: HINT_TARGETS.PALETTE,
-                    blocks: {
-                        ja: 'when_clicked do\n  ask("メッセージは？")\n  $トーク.push(answer)\nend\n',
-                        'ja-Hira': 'when_clicked do\n  ask("メッセージは？")\n  $トーク.push(answer)\nend\n',
-                        en: 'when_clicked do\n  ask("Message?")\n  $talk.push(answer)\nend\n',
-                    },
+                    blocks: perLocale(TALK_WORDS, (w) => `ask("${w.ask}")\n$${w.list}.push("${w.item}")\n`),
+                },
+                {
+                    target: HINT_TARGETS.PALETTE,
+                    blocks: perLocale(TALK_WORDS, (w) => `ask("${w.ask}")\n$${w.list}.push(answer)\n`),
                 },
                 { target: HINT_TARGETS.STAGE },
             ]),
@@ -5689,8 +5753,7 @@ const CATCH_WORDS = Object.freeze({
     'ja-Hira': Object.freeze({ say: 'キャッチ！', score: 'とくてん' }),
     en: Object.freeze({ say: 'Caught!', score: 'score' }),
 });
-const catchLocalized = (make) =>
-    Object.fromEntries(Object.entries(CATCH_WORDS).map(([locale, words]) => [locale, make(words)]));
+const catchLocalized = (make) => perLocale(CATCH_WORDS, make);
 const CATCH_SCORE_VARIABLE = Object.values(CATCH_WORDS).map((w) => w.score);
 const CATCH_SAID = /^(キャッチ|caught)/i;
 // ボウルを下に置く（始めから入れておく）と、左右の矢印キーで動かす（1 の答え）
