@@ -490,11 +490,12 @@ export const ja = {
     [`${C}chat-l4-dm.step10`]: '「もし」と「なら」のあいだに、緑の「演算」の六角形の「=」を入れよう。',
     [`${C}chat-l4-dm.step11`]:
         '「=」の左の白いところに、緑の「メッシュ」の「（ ）センサーの値」を入れよう。\n▼ で「あてさき」をえらぼう。',
-    [`${C}chat-l4-dm.step12`]: '「=」の右の白いところに、オレンジの丸い「なまえ」を入れよう。',
+    [`${C}chat-l4-dm.step12`]:
+        '「=」の右の白いところに、オレンジの丸い「なまえ」を入れよう。\n右がかくれていたら、先にプログラムを左へ動かそう。',
     [`${C}chat-l4-dm.step13`]:
         '緑の旗を押して、自分の名前を書いて ✓ を押そう。つぎに、メッセージを書いて ✓ を押そう。\n「だれに送る？」と聞かれたら OK。',
     [`${C}chat-l4-dm.step14`]:
-        'つづけて、「ミミ」と書いて ✓ を押そう。自分ではない人に送るよ。\nシマネコが何も言わなければ OK。',
+        'つづけて、「ミミ」と書いて ✓ を押そう。自分ではない人に送るよ。\nシマネコが何も言わなければ OK。出ている吹き出しは、シマラビのだよ。',
     [`${C}chat-l4-dm.step15`]:
         '自分あてのメッセージをもらおう。シマネコが言えば OK。\nひとり: パネルの「あなたに DM」を押す。\nグループ: ほかの人に、自分の名前あてに送ってもらう。',
     [`${C}chat-l4-dm.debug1`]:
@@ -1204,11 +1205,12 @@ export const jaHira = {
         '「もし」と「なら」の あいだに、みどりの「えんざん」の ろっかくけいの「=」を いれよう。',
     [`${C}chat-l4-dm.step11`]:
         '「=」の ひだりの しろいところに、みどりの「メッシュ」の「（ ）センサーのあたい」を いれよう。\n▼ で「あてさき」を えらぼう。',
-    [`${C}chat-l4-dm.step12`]: '「=」の みぎの しろいところに、オレンジの まるい「なまえ」を いれよう。',
+    [`${C}chat-l4-dm.step12`]:
+        '「=」の みぎの しろいところに、オレンジの まるい「なまえ」を いれよう。\nみぎが かくれていたら、さきに プログラムを ひだりへ うごかそう。',
     [`${C}chat-l4-dm.step13`]:
         'みどりのはたを おして、じぶんの なまえを かいて ✓ を おそう。つぎに、メッセージを かいて ✓ を おそう。\n「だれに おくる？」と きかれたら OK。',
     [`${C}chat-l4-dm.step14`]:
-        'つづけて、「ミミ」と かいて ✓ を おそう。じぶんでは ない ひとに おくるよ。\nシマネコが なにも いわなければ OK。',
+        'つづけて、「ミミ」と かいて ✓ を おそう。じぶんでは ない ひとに おくるよ。\nシマネコが なにも いわなければ OK。でている ふきだしは、シマラビのだよ。',
     [`${C}chat-l4-dm.step15`]:
         'じぶん あての メッセージを もらおう。シマネコが いえば OK。\nひとり: パネルの「あなたに DM」を おす。\nグループ: ほかの ひとに、じぶんの なまえ あてに おくってもらう。',
     [`${C}chat-l4-dm.debug1`]:
@@ -1904,11 +1906,12 @@ export const en = {
     [`${C}chat-l4-dm.step10`]: 'Put the hexagon "=" from the green "Operators" between "if" and "then".',
     [`${C}chat-l4-dm.step11`]:
         'Put "( ) sensor value" from the green "Mesh" into the white part on the left of "=".\nChoose "to" from its ▼.',
-    [`${C}chat-l4-dm.step12`]: 'Put the orange round "name" into the white part on the right of "=".',
+    [`${C}chat-l4-dm.step12`]:
+        'Put the orange round "name" into the white part on the right of "=".\nIf the right is hidden, move the program to the left first.',
     [`${C}chat-l4-dm.step13`]:
         'Click the Green Flag, type your name, and click ✓. Next, type a message and click ✓.\nIf it asks "Send to whom?", it works.',
     [`${C}chat-l4-dm.step14`]:
-        'Next, type "Mimi" and click ✓. It sends to someone who is not you.\nIf Shimacat says nothing, it works.',
+        'Next, type "Mimi" and click ✓. It sends to someone who is not you.\nIf Shimacat says nothing, it works. The speech bubble you see is that of Shimaraby.',
     [`${C}chat-l4-dm.step15`]:
         'Get a message for you. If Shimacat says it, it works.\nOn your own: click "DM to you" on the panel.\nIn a group: ask another person to send to your name.',
     [`${C}chat-l4-dm.debug1`]:
