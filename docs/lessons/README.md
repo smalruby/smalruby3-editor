@@ -3371,13 +3371,13 @@ partner: {
 | `screenshots/0411-lesson-hint-read-diagram-page1-1300x600.png` | 読んで作るチャレンジのヒント 1 ページ目（自動で開く。図・説明・答えは最後のページ）。見本は 0210 と同じ |
 | `screenshots/0412-lesson-hint-read-diagram-page2-1300x600.png` | 同じチャレンジの 2 ページ目（試す） |
 | `screenshots/0413-lesson-hint-read-diagram-answer-1300x600.png` | 同じチャレンジの 3 ページ目（答えのプログラム全体をブロックで描く。置き換えのボタンは無い・おわり） |
-| `screenshots/0401-lesson-hint-1300x600.png` | ヒント 2（パレットを指す・はじめてなのでスポットライト・本物のブロック）を 1300×600 で開いたところ |
+| `screenshots/0401-lesson-hint-1300x600.png` | ヒント 4（パレットを指す・はじめてなのでスポットライト・本物のブロック）を 1300×600 で開いたところ |
 | `screenshots/0402-lesson-hint-667x375.png` | 同じヒントを SP 横（667×375）で開いたところ（パレットの右に収まる） |
 | `screenshots/0403-lesson-hint-375x667.png` | 同じヒントを SP 縦（375×667。縦持ちゲートを閉じたあと）で開いたところ（収まらないのでパレットの中） |
 | `screenshots/0404-lesson-hint-last-resort-1300x600.png` | 最後の手段のページ（うまく動かないときは・正解のプログラムを確認する・おわり） |
 | `screenshots/0405-lesson-hint-check-answer-confirm-1300x600.png` | 「正解のプログラムを確認する」を押したあとの確認（やめる・正解のプログラムにする） |
 | `screenshots/0406-lesson-hint-auto-open-1300x600.png` | チャレンジを始めたら自動で開いたヒントの 1 ページ目（1300×600） |
-| `screenshots/0414-lesson-hint-minimized-1300x600.png` | ヒントを「－」で小さくしたところ（1300×600。課題バーの下・コードエリアの右上に「ヒント 2/7」と見出しの札。ステージの列にはかからない） |
+| `screenshots/0414-lesson-hint-minimized-1300x600.png` | ヒントを「－」で小さくしたところ（1300×600。課題バーの下・コードエリアの右上に「ヒント 4/9」と見出しの札。ステージの列にはかからない） |
 | `screenshots/0415-lesson-hint-minimized-844x390.png` | 同じところを SP 横（844×390）で（札はパレットの右） |
 | `screenshots/0416-lesson-hint-nudge-1300x600.png` | 2 分変化が無く、「ヒント」と札を光らせ、「ヒントを見てみよう」を出したところ（1300×600） |
 | `screenshots/0417-lesson-hint-nudge-reduced-motion-1300x600.png` | 動きを減らす設定のとき（光らせず文字だけ・ヒントを閉じたあとなので札も無い。1300×600） |
@@ -3425,12 +3425,12 @@ partner: {
 | `screenshots/0508-challenge8-count-hint1-1300x600.png` | チャレンジ 8「数えよう」のヒント 1（「変数を作る」） |
 | `screenshots/0512-challenge8-count-variables-1300x600.png` | チャレンジ 8 のヒント 3 のときのパレット（変数「回数」を作ったあと。「変数」カテゴリに「変数を作る」と許可した変数のブロックだけ。「ブロック定義」は無い） |
 | `screenshots/0513-challenge4-no-variables-1300x600.png` | チャレンジ 4 のパレット（変数を使わないので「変数」「ブロック定義」が無い） |
-| `screenshots/0514-challenge4-repeat-hint3-1300x600.png` | チャレンジ 4 のヒント 3（帽子のブロック「1 キーが押されたとき」を置く） |
-| `screenshots/0515-challenge4-repeat-hint5-1300x600.png` | チャレンジ 4 のヒント 5（「繰り返す」の中に入れる 4 つを、入れる並びのまま描く） |
+| `screenshots/0514-challenge4-repeat-hint4-1300x600.png` | チャレンジ 4 のヒント 4（帽子のブロック「1 キーが押されたとき」を置く） |
+| `screenshots/0515-challenge4-repeat-hint8-1300x600.png` | チャレンジ 4 のヒント 8（「繰り返す」の中の 2 組めの ▼ を「Arctic」に変える。できあがりの並びで描く） |
 | `screenshots/0516-challenge7-quiz-hint6-1300x600.png` | チャレンジ 7 のヒント 6（「もし〜なら でなければ」の下の口の「言う」を「ちがいます」に書きかえる） |
 | `screenshots/0517-challenge9-broadcast-hint7-1300x600.png` | チャレンジ 9 のヒント 7（ペンギンの「あいさつを受け取ったとき」と「やあ！と 2 秒言う」） |
-| `screenshots/0518-challenge3-click-say-hint5-1300x600.png` | チャレンジ 3 のヒント 5（ブロックの消し方。コードエリアを照らす。押して試すページより前） |
-| `screenshots/0519-challenge3-click-say-hint6-1300x600.png` | チャレンジ 3 のヒント 6（最後のヒント「ステージのスプライトをクリックしてみよう。」。ステージを照らす） |
+| `screenshots/0518-challenge3-click-say-hint7-1300x600.png` | チャレンジ 3 のヒント 7（ブロックの消し方。コードエリアを照らす。押して試すページより前） |
+| `screenshots/0519-challenge3-click-say-hint8-1300x600.png` | チャレンジ 3 のヒント 8（最後のヒント「ステージのスプライトを押そう。話して、見た目がかわれば OK。」。ステージを照らす） |
 | `screenshots/0520-challenge5-if-hint2-1300x600.png` | チャレンジ 5 のヒント 2（旗のブロックとつないだ「ずっと」） |
 | `screenshots/0521-challenge5-if-hint3-1300x600.png` | チャレンジ 5 のヒント 3（空の穴の「もし <  > なら でなければ」） |
 | `screenshots/0522-challenge6-ask-answer-hint3-1300x600.png` | チャレンジ 6 のヒント 3（「タイマーをリセット」の下に「なまえは？と聞いて待つ」） |
