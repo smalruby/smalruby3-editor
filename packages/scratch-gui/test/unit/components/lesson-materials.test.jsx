@@ -96,6 +96,19 @@ describe('LessonMaterials (#2795)', () => {
         expect(link.textContent).not.toContain('↗');
     });
 
+    // jsdom は配置を測れないので、CSS を確かめる（幅は integration の smalruby-lessons-library.test.js で測る）
+    test('the title is the base of the screen reader text, so that the omitted title clips it', () => {
+        const css = fs.readFileSync(
+            path.join(__dirname, '../../../src/components/lesson-materials/lesson-materials.css'),
+            'utf8',
+        );
+        const rule = css.match(/\n\.title\s*\{([^}]*)\}/);
+        expect(rule).not.toBeNull();
+        expect(rule[1]).toMatch(/position:\s*relative/);
+        const { getByTestId } = renderMaterials(chat);
+        expect(getByTestId('lesson-materials-link')).toHaveTextContent(/\(opens in a new tab\)$/);
+    });
+
     test('the book links to the page of the publisher', () => {
         const { getByTestId } = renderMaterials(book);
         expect(getByTestId('lesson-materials-link')).toHaveAttribute(
