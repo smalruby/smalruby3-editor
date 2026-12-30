@@ -797,7 +797,8 @@ function subIssueSetupIntents(size, existing = {}) {
  * - `ask`: 仕様・方針の選択や画面のモックアップが要る。Sprint Backlog + 🙋 + 質問（モニターで答えると着手）
  * - `human-task`: 人間しかできない作業。Backlog + 🙋（human-wait.md の「人間がする作業」）
  * - `epic`: 「<EPIC> のフォローアップ」の EPIC そのもの（`tools/autopilot/bin/epic-followup` が作る・#3905）。
- *   Kind=EPIC・In Progress・AI Status=EPIC Decomposed・🙋（human-wait.md の「分解済みの EPIC」）
+ *   Kind=EPIC・Backlog・AI Status=EPIC Decomposed・🙋（human-wait.md の「止めた分解済みの EPIC」）。いつ始めるかは
+ *   人間が決める（人間の決め・2026-12-30）。始めるときに人間が In Progress へ動かす
  * どれも Project #4 には入れる（入れずにたまって誰も見なくなった・#3785）。
  */
 const FOLLOW_UP_MODES = Object.freeze(['autopilot', 'ask', 'human-task', 'epic', 'deferred']);
@@ -845,15 +846,17 @@ function normalizeFollowUps(result) {
  *   `human-task` は人間がする作業なので書かない。
  * - 本文に既にディレクティブがあれば足さない（worker が書いたもの・2 回目の取りこみ）。`autopilot-after:` は、親でない
  *   番号でも 1 つあれば足さない（フォローアップの EPIC の子は元の EPIC を待つ・#3905）。
- * - `epic`（フォローアップの EPIC そのもの）: In Progress・Kind=EPIC・AI Status=EPIC Decomposed・🙋。base / after は書かない。
+ * - `epic`（フォローアップの EPIC そのもの）: Backlog・Kind=EPIC・AI Status=EPIC Decomposed・🙋。base / after は書かない。
+ *   はじめて入れるときだけ、待ちのラベルと列（`display`。人間に見せるだけ）も書く。
  * - `deferred`（レビューから後続の EPIC へ出したもの・#5391）: Icebox・🙋 なし。後続の EPIC を始めるときにまとめて合意する
  *   （1 件ずつ 🙋 にすると、人間の確認が後続の側に移るだけになる）。
  * - 🙋: `ask` と `human-task` だけ。🤖 autopilot はいつも付ける。担当は誰も付いていなければ daemon の担当。
  * @param {object} followUp {@link normalizeFollowUps} の 1 件
- * @param {object} ctx { parentIssue, parentBase, defaultBase, topicExists (true|false|null=分からない),
+ * @param {object} ctx { parentIssue, originEpic (epic のときの元の EPIC), parentBase, defaultBase, topicExists (true|false|null=分からない),
  *   parentPrOpen, body, labels, assignees, existing: {status, kind, size}, assignee }
  * @returns {{intents:Array, addLabels:string[], addAssignees:string[], bodyPrefix:(string|null),
- *   base:(string|null), after:(number|null), hitl:boolean, questions:(Array|null), reason:(string|null)}}
+ *   base:(string|null), after:(number|null), hitl:boolean, questions:(Array|null), reason:(string|null),
+ *   display:({label:string, field:string, value:string}|null)}}
  */
 function followUpEnrollPlan(followUp, ctx = {}) {
     const mode = FOLLOW_UP_MODES.includes(followUp.mode) ? followUp.mode : 'autopilot';
@@ -865,8 +868,9 @@ function followUpEnrollPlan(followUp, ctx = {}) {
 
     const intents = [];
     if (mode === 'epic') {
-        // フォローアップの EPIC（#3905）。子は道具が sub-issue にするので、分解済みの EPIC の形で入れる
-        if (!existing.status) intents.push({ field: 'Status', value: 'In Progress' });
+        // フォローアップの EPIC（#3905）。子は道具が sub-issue にするので、分解済みの EPIC の形で入れる。
+        // 着手の時期は決まっていないので Backlog（In Progress は人間との相談が済んだ EPIC だけ）
+        if (!existing.status) intents.push({ field: 'Status', value: 'Backlog' });
         if (!existing.kind) intents.push({ field: 'Kind', value: 'EPIC' });
         if (!existing.status && !existing.aiStatus) intents.push({ field: 'AI Status', value: 'EPIC Decomposed' });
     } else {
@@ -914,6 +918,11 @@ function followUpEnrollPlan(followUp, ctx = {}) {
         hitl,
         questions: mode === 'ask' ? (followUp.questions || null) : null,
         reason: followUp.reason || null,
+        display: mode === 'epic' && !existing.status ? {
+            label: EPIC_WAIT_PRIOR_LABEL,
+            field: EPIC_WAIT_FIELD,
+            value: `${ctx.originEpic ? `#${ctx.originEpic} ` : '元の EPIC '}が本番に出るのを待つ。そのあと、分け方を人間と相談する`,
+        } : null,
     };
 }
 
@@ -4958,6 +4967,12 @@ const DEFAULT_WATCHDOG = {
 
 /** 「あとでやる」一覧へ分離する印のラベル（人間が付与・autopilot の処理は変えない） */
 const LATER_LABEL = '💤 later';
+/**
+ * EPIC が何を待っているかを人間に見せるラベルと Project の列（`.claude/rules/human-wait.md`）。フォローアップの EPIC を
+ * 作るときに 1 回だけ書き、そのあとは読まない・直さない（人間とセッションのもの）。名前はここ 1 か所だけで決める。
+ */
+const EPIC_WAIT_PRIOR_LABEL = '待ち: 先のEPIC';
+const EPIC_WAIT_FIELD = 'EPIC なに待ち';
 
 /**
  * item に 💤 later が付いているか（純粋関数）。
@@ -6388,6 +6403,8 @@ module.exports = {
     renderHumanWaitsHtml,
     INFRA_LABEL,
     LATER_LABEL,
+    EPIC_WAIT_PRIOR_LABEL,
+    EPIC_WAIT_FIELD,
     EXISTING_BUG_LABEL,
     SPEC_CHANGE_LABEL,
     PRIVACY_LABEL,

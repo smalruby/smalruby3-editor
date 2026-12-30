@@ -5,7 +5,7 @@ const assert = require('node:assert');
 
 const { validateResult } = require('../src/contract');
 const {
-    followUpEnrollPlan, normalizeFollowUps, directiveIssuesToForget,
+    EPIC_WAIT_PRIOR_LABEL, EPIC_WAIT_FIELD, followUpEnrollPlan, normalizeFollowUps, directiveIssuesToForget,
     AUTOPILOT_LABEL, HITL_LABEL, INFRA_LABEL, FOLLOW_UP_MODES,
 } = require('../src/phases');
 const daemon = require('../src/daemon');
@@ -255,4 +255,36 @@ test('applyFollowUpEnroll: followUps が無ければ何もしない', async () =
     const { deps, calls } = fakeDeps();
     await daemon.applyFollowUpEnroll(base, { parentBase: 'develop', parentPrOpen: true }, cfg, () => {}, deps);
     assert.deepStrictEqual(calls.add, []);
+});
+
+test('applyFollowUpEnroll: フォローアップの EPIC は Backlog に入れ、待ちのラベルと元の EPIC の番号を付ける', async () => {
+    const metas = { 80: { body: '<!-- autopilot-followup-epic of=#5 -->', labels: [], assignees: [], state: 'OPEN' } };
+    const { deps, calls } = fakeDeps({ metas });
+    const r = await daemon.applyFollowUpEnroll({ ...base, followUps: [{ number: 80, mode: 'epic' }] }, {}, cfg, () => {}, deps);
+    assert.deepStrictEqual(calls.intents[0][1].map((i) => i.value), ['Backlog', 'EPIC', 'EPIC Decomposed']);
+    assert.deepStrictEqual(calls.labels.at(-1), [80, 'issue', { add: [EPIC_WAIT_PRIOR_LABEL] }]);
+    assert.strictEqual(calls.intents[1][1][0].field, EPIC_WAIT_FIELD);
+    assert.match(calls.intents[1][1][0].value, /^#5 /); // レビューした子（#10）ではなく、元の EPIC
+    assert.deepStrictEqual(r, { failed: [] });
+});
+
+test('applyFollowUpEnroll: 待ちのラベル・列の名前が変わっていても、Project には入れる', async () => {
+    const metas = { 80: { body: '<!-- autopilot-followup-epic of=#5 -->', labels: [], assignees: [], state: 'OPEN' } };
+    const { deps, calls } = fakeDeps({ metas });
+    const { editLabels, applyIntents } = deps;
+    deps.editLabels = async (r, n, t, d) => { if (d.add.includes(EPIC_WAIT_PRIOR_LABEL)) throw new Error('no label'); return editLabels(r, n, t, d); };
+    deps.applyIntents = async (c, id, i) => { if (i[0].field === EPIC_WAIT_FIELD) throw new Error('unknown field'); return applyIntents(c, id, i); };
+    const logs = [];
+    const r = await daemon.applyFollowUpEnroll({ ...base, followUps: [{ number: 80, mode: 'epic' }] }, {}, cfg, (m) => logs.push(m), deps);
+    assert.strictEqual(calls.intents[0][1][0].value, 'Backlog');
+    assert.deepStrictEqual(calls.assignees, [[80, ['takaokouji']]]);
+    assert.strictEqual(logs.filter((m) => /no label|unknown field/.test(m)).length, 2);
+    assert.deepStrictEqual(r, { failed: [] });
+});
+
+test('applyFollowUpEnroll: 入れられなかった番号を返す', async () => {
+    const { deps } = fakeDeps();
+    deps.addIssue = async () => { throw new Error('x'); };
+    const r = await daemon.applyFollowUpEnroll({ ...base, followUps: [{ number: 11 }] }, {}, cfg, () => {}, deps);
+    assert.deepStrictEqual(r, { failed: [11] });
 });
