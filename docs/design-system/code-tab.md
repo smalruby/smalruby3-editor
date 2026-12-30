@@ -103,7 +103,7 @@
 
 ### メッシュブーストのロケット（`mesh-boost-indicator/`）
 
-スモウルビーの追加。**全画面のときだけ**、旗・止めるの次に出す（ふだんの画面・スマホの画面には出さない）。いつ出るかの正は [`../mesh-v2/README.md`](../mesh-v2/README.md) の「メッシュブーストモード」。
+スモウルビーの追加。**全画面のときだけ**、旗・止めるの次に出す（ふだんの画面・スマホの画面には出さない）。いつ出るかの正は [`../mesh-v2/boost.md`](../mesh-v2/boost.md)。
 
 見本: [`0208-boost-boosting-1280x800.png`](../mesh-v2/screenshots/0208-boost-boosting-1280x800.png)・[`0209-boost-resting-1280x800.png`](../mesh-v2/screenshots/0209-boost-resting-1280x800.png)
 
