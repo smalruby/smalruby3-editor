@@ -1015,7 +1015,7 @@ const blocksLesson1 = defineLesson({
             steps: withTitles('blocks-l1-repeat', [
                 { target: HINT_TARGETS.BACKDROP, focus: { kind: HINT_FOCUS.BACKDROP_ADD } },
                 { target: HINT_TARGETS.BACKDROP, focus: { kind: HINT_FOCUS.BACKDROP_ADD } },
-                // 「ステージ」の札（スプライトペインの右）
+                // ステージの列（スプライトペインの右）。中サイズのステージでは見出し「ステージ」が無いので、文は「背景」の字で言う
                 { target: HINT_TARGETS.BACKDROP },
                 { target: HINT_TARGETS.PALETTE, blocks: 'when_key_pressed("1") do\nend\n' },
                 // 帽子のブロックの下につないだ、中身の無い「繰り返す」（`3.times`。do...end は中身が無いと変換できない）

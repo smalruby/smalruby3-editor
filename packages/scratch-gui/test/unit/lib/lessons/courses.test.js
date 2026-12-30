@@ -1208,7 +1208,7 @@ describe('lesson courses', () => {
                 steps: [
                     'いちばん右下の、背景を選ぶボタンを押して、「Canyon」をえらぼう。',
                     '同じボタンで、「Arctic」も足そう。',
-                    '右下の「ステージ」を押そう。背景を変えるプログラムは、ステージに書くよ。',
+                    '右下の「背景」と書いてあるところ（ステージ）を押そう。\n背景を変えるプログラムは、ステージに書くよ。',
                     '黄色い「イベント」の「1 キーが押されたとき」を置こう。▼ が「1」になっていれば OK。',
                     'その下に、オレンジの「制御」の「繰り返す」をくっつけよう。数が 3 になっていれば OK。',
                     '「繰り返す」の口の中に、紫の「背景を Canyon にする」と、オレンジの「1 秒待つ」を入れよう。',
@@ -1234,6 +1234,32 @@ describe('lesson courses', () => {
                 expect(jaHira[id]).toContain('ステージを 1 かいおしてから');
                 expect(en[id]).toContain('Click the stage once, then');
             });
+        });
+
+        // 既定の中サイズのステージでは、右下のステージの列に見出し「ステージ」が出ない（docs/stage/README.md）。画面に無い字ではなく、
+        // いつも出ている「背景」の字で場所を言う
+        test('a hint to select the stage names the word on the screen ("背景"), not the hidden heading', () => {
+            const ids = COURSES.flatMap(courseLessons)
+                .flatMap((l) => l.challenges)
+                .flatMap((c) => c.steps)
+                .map((step) => step.title.id);
+            const naming = (table, word) => ids.filter((id) => table[id].includes(word));
+            expect(naming(ja, '「ステージ」')).toEqual([]);
+            expect(naming(jaHira, '「ステージ」')).toEqual([]);
+            expect(naming(en, '"Stage"')).toEqual([]);
+            ['blocks-l1-repeat.step3', 'chat-l5-ng-word.step5'].forEach((page) => {
+                const id = `gui.lessons.challenge.${page}`;
+                expect(ja[id]).toContain('「背景」と書いてあるところ（ステージ）');
+                expect(jaHira[id].replace(/ /g, '')).toContain('「はいけい」とかいてあるところ（ステージ）');
+                expect(en[id]).toContain('the word "Backdrops" at the bottom right (the stage)');
+            });
+        });
+
+        // 「はなして」は「（ボタンを）放して」とも読める。課題の文と同じ「といって」で書く
+        test('the ja-Hira hint to click the sprite does not say "はなして"', () => {
+            const text = jaHira['gui.lessons.challenge.blocks-l1-click-say.step8'];
+            expect(text).toContain('「こんにちは！」といって、みためがかわれば OK');
+            expect(text).not.toContain('はなして');
         });
 
         // 「できた」になる操作（キーを押す・ステージのスプライトを押す・旗を押す・答えを入れる）を促すヒントを

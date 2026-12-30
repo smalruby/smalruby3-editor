@@ -488,6 +488,9 @@ const findCodeBlock = (doc, opcode) => {
     );
 };
 
+// 音タブの左の一覧とボタンは、コスチュームタブと同じ部品（asset-panel/selector）なので、開いているタブで見分ける
+const isSoundsTabOpen = (doc) => Boolean(doc.querySelector('[class*="gui_tab_"]:nth-child(3)[aria-selected="true"]'));
+
 /**
  * 指す 1 つのもの（`focus`）の DOM の要素を探す。DOM を読むだけ（Blockly のメソッドは呼ばない）。
  * ステージのスプライトは DOM が無いので null（`findHintFocusRect` が VM から求める）。
@@ -523,6 +526,7 @@ export const findHintFocusElement = (focus, doc) => {
             return block && shadow ? block.querySelector(`:scope > g.${shadow}`) : null;
         }
         case HINT_FOCUS.COSTUME: {
+            if (isSoundsTabOpen(doc)) return null;
             const items = Array.from(
                 doc.querySelectorAll('[class*="selector_wrapper_"] [class*="selector_list-item_"]'),
             ).filter((el) => isVisibleRect(el.getBoundingClientRect()));
@@ -532,6 +536,7 @@ export const findHintFocusElement = (focus, doc) => {
             // 再生ボタン（鳴っているあいだは同じ場所の止めるボタンになる）
             return firstVisible(doc, '[class*="sound-editor_round-button_"]');
         case HINT_FOCUS.COSTUME_ADD:
+            if (isSoundsTabOpen(doc)) return null;
             return firstVisible(doc, '[class*="selector_new-buttons_"] [class*="action-menu_main-button_"]');
         case HINT_FOCUS.SPRITE_ADD:
             return firstVisible(doc, '[class*="sprite-selector_add-button_"] [class*="action-menu_main-button_"]');

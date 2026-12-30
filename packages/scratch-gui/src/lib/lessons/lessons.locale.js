@@ -198,7 +198,7 @@ export const ja = {
         'いちばん右下の、背景を選ぶボタンを押して、「Canyon」をえらぼう。',
     'gui.lessons.challenge.blocks-l1-repeat.step2': '同じボタンで、「Arctic」も足そう。',
     'gui.lessons.challenge.blocks-l1-repeat.step3':
-        '右下の「ステージ」を押そう。背景を変えるプログラムは、ステージに書くよ。',
+        '右下の「背景」と書いてあるところ（ステージ）を押そう。\n背景を変えるプログラムは、ステージに書くよ。',
     'gui.lessons.challenge.blocks-l1-repeat.step4':
         '黄色い「イベント」の「1 キーが押されたとき」を置こう。▼ が「1」になっていれば OK。',
     'gui.lessons.challenge.blocks-l1-repeat.step5':
@@ -735,7 +735,7 @@ export const jaHira = {
     'gui.lessons.challenge.blocks-l1-click-say.step7':
         'まちがえておいたブロックは、ブロックパレットへドラッグしてもどすときえるよ。',
     'gui.lessons.challenge.blocks-l1-click-say.step8':
-        'ステージのスプライトをおそう。はなして、みためがかわれば OK。',
+        'ステージのスプライトをおそう。「こんにちは！」といって、みためがかわれば OK。',
     'gui.lessons.challenge.blocks-l1-click-say.debug1':
         'なにもおきないときは、ステージのスプライトそのものをおしているかみよう。',
     'gui.lessons.challenge.blocks-l1-click-say.debug2':
@@ -747,7 +747,7 @@ export const jaHira = {
         'いちばんみぎしたの、はいけいをえらぶボタンをおして、「Canyon」をえらぼう。',
     'gui.lessons.challenge.blocks-l1-repeat.step2': 'おなじボタンで、「Arctic」もたそう。',
     'gui.lessons.challenge.blocks-l1-repeat.step3':
-        'みぎしたの「ステージ」をおそう。はいけいをかえるプログラムは、ステージにかくよ。',
+        'みぎしたの「はいけい」とかいてあるところ（ステージ）をおそう。\nはいけいをかえるプログラムは、ステージにかくよ。',
     'gui.lessons.challenge.blocks-l1-repeat.step4':
         'きいろい「イベント」の「1 キーがおされたとき」をおこう。▼ が「1」になっていれば OK。',
     'gui.lessons.challenge.blocks-l1-repeat.step5':
@@ -1299,7 +1299,7 @@ export const en = {
         'Click the Choose a Backdrop button at the very bottom right and choose "Canyon".',
     'gui.lessons.challenge.blocks-l1-repeat.step2': 'Add "Arctic" with the same button.',
     'gui.lessons.challenge.blocks-l1-repeat.step3':
-        'Click "Stage" at the bottom right. The program that changes the backdrop goes in the stage.',
+        'Click the word "Backdrops" at the bottom right (the stage).\nThe program that changes the backdrop goes in the stage.',
     'gui.lessons.challenge.blocks-l1-repeat.step4':
         'Drag "when 1 key pressed" from the yellow "Events" to the Code Area. Check that the ▼ shows "1".',
     'gui.lessons.challenge.blocks-l1-repeat.step5':

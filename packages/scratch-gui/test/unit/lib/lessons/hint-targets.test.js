@@ -441,6 +441,20 @@ describe('findHintFocusRect / findHintFocusElement (one thing to press)', () => 
         expect(findHintFocusRect({ kind: HINT_FOCUS.COSTUME_ADD }, document)).toEqual(rect(30, 540, 74, 584));
     });
 
+    // 音タブの左の一覧とボタンは、コスチュームタブと同じ部品（asset-panel/selector）。まちがえて音タブを開いた生徒に、
+    // 音を足すボタンを指さない（null なら、コスチュームタブを指す）
+    test('the costume list and its button are not found while the Sounds tab is open', () => {
+        const tabs = document.createElement('ul');
+        tabs.innerHTML = ['false', 'false', 'true']
+            .map((selected) => `<li class="gui_tab_x" aria-selected="${selected}"></li>`)
+            .join('');
+        document.body.appendChild(tabs);
+        expect(findHintFocusRect({ kind: HINT_FOCUS.COSTUME_ADD }, document)).toBeNull();
+        expect(findHintFocusRect({ kind: HINT_FOCUS.COSTUME, number: 2 }, document)).toBeNull();
+        tabs.children[2].setAttribute('aria-selected', 'false');
+        expect(findHintFocusRect({ kind: HINT_FOCUS.COSTUME_ADD }, document)).toEqual(rect(30, 540, 74, 584));
+    });
+
     test('the sprite on the stage, from the bounds the renderer gives', () => {
         const sprite = { isStage: false, isOriginal: true, drawableID: 3, visible: true };
         const vm = {
