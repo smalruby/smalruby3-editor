@@ -20,6 +20,8 @@ beforeAll(() => loadPrism());
 
 const OUTSIDE = '「ゲームに接続する」の外にある命令は日本語では書けません。「ゲームに接続する」の下に入れてください';
 const PLACE = '「ゲームに接続する」は、プログラムの 1 行目に 1 回だけ書いてください';
+const NO_LIST = '結果を入れるリストが選ばれていません。コードタブのブロックでリストを選んでください。';
+const NO_MAP = 'マップ情報を読み込む変数が選ばれていません。コードタブのブロックで変数を選んでください。';
 
 describe('Ruby → Japanese: the koshien commands (#2733)', () => {
     test.each([
@@ -162,8 +164,6 @@ describe('Ruby → Japanese: the koshien commands (#2733)', () => {
     test.each([
         // A coordinate of the menu of the target block (not written by the Japanese).
         ['@a = koshien.player_x', 'player_x'],
-        // A list that is not chosen.
-        ['koshien.calc_route(result: nil)', 'calc_route'],
         // A value of the menu of the objects that is not one.
         ['@a = koshien.object("foo")', 'object'],
         // A command that puts its result into a list, in an expression.
@@ -171,6 +171,63 @@ describe('Ruby → Japanese: the koshien commands (#2733)', () => {
     ])('%s has no Japanese', (ruby, name) => {
         const { errors } = rubyToDncl(ruby);
         expect(errors.map((e) => e.name)).toContain(name);
+    });
+
+    // Issue #5025: the Japanese has these commands, so the list that is not chosen is the only reason.
+    test.each([
+        ['koshien.calc_route(result: nil)', [28]],
+        ['koshien.calc_route(result: nil, src: "0:0", dst: "3:5", except_cells: nil)', [28]],
+        ['koshien.locate_objects(result: nil, sq_size: 5, cent: "0:0", objects: "ab")', [32]],
+    ])('a list that is not chosen is told, not the command: %s', (ruby, columns) => {
+        expect(rubyToDncl(ruby)).toEqual({
+            dncl: ruby,
+            errors: columns.map((column) => ({ line: 1, column, id: 'badArguments', message: NO_LIST })),
+        });
+    });
+
+    test('another reason in the arguments is told with the list that is not chosen', () => {
+        const ruby = 'koshien.calc_route(result: nil, src: $a, dst: "3:5", except_cells: nil)';
+        expect(rubyToDncl(ruby).errors.map((e) => e.id)).toEqual(['badArguments', 'stageVariable']);
+    });
+
+    test('each command with no list in the HAT is told on its line', () => {
+        const ruby = dedent`
+            koshien.when_connect_game(name: "player1") do
+              koshien.calc_route(result: nil)
+              koshien.locate_objects(result: nil, sq_size: 5, cent: "0:0", objects: "ab")
+            end
+        `;
+        expect(rubyToDncl(ruby).errors.map(({ line, message }) => [line, message])).toEqual([
+            [2, NO_LIST],
+            [3, NO_LIST],
+        ]);
+    });
+
+    // Issue #5051: a value block, so the command itself must not be told in an expression either.
+    test.each([
+        ['koshien.map_from("0:0", nil)', 1, 25],
+        ['@a = koshien.map_from("0:0", nil)', 1, 30],
+        ['if koshien.map_from("0:0", nil) == koshien.object("wall")\n  koshien.turn_over\nend', 1, 28],
+        ['koshien.move_to(koshien.map_from("0:0", nil))', 1, 41],
+        ['koshien.when_connect_game(name: "a") do\n  @a = koshien.map_from(koshien.player, nil)\nend', 2, 41],
+    ])('a map variable that is not chosen is told, not the command or nil: %s', (ruby, line, column) => {
+        expect(rubyToDncl(ruby).errors).toEqual([{ line, column, id: 'badArguments', message: NO_MAP }]);
+    });
+
+    test('another reason in the arguments is told with the map variable that is not chosen', () => {
+        const { errors } = rubyToDncl('@a = koshien.map_from($a, nil)');
+        expect(errors.map((e) => e.id)).toEqual(['stageVariable', 'badArguments']);
+    });
+
+    test('a map variable of the stage is told as a variable of the stage', () => {
+        const { errors } = rubyToDncl('@a = koshien.map_from("0:0", $地図)');
+        expect(errors.map((e) => e.id)).toEqual(['stageVariable']);
+    });
+
+    test('map_from of another receiver is a command with no Japanese', () => {
+        const { errors } = rubyToDncl('@a = foo.map_from("0:0", nil)');
+        expect(errors.map((e) => e.name)).toContain('map_from');
+        expect(errors.map((e) => e.message)).not.toContain(NO_MAP);
     });
 
     test('a list of the stage is told as a variable of the stage', () => {
@@ -263,6 +320,30 @@ describe('Japanese → blocks → Japanese with the koshien blocks (#2733)', () 
                     経路 = ゴールまでの最短経路()
                 移動する(経路[1])
                 ターンを終了する()
+        `);
+    });
+
+    test('an AI with the "forever" block (#4982)', async () => {
+        await expectSame(dedent`
+            ゲームに接続する("player1")
+            1 == 1 の間繰り返す:
+                マップ情報を取得する(自分の座標())
+                経路 = ゴールまでの最短経路()
+                移動する(経路[1])
+                ターンを終了する()
+        `);
+        const sprite = vm.runtime.targets.find((t) => t.isOriginal && !t.isStage);
+        const opcodes = Object.values(sprite.blocks._blocks).map((b) => b.opcode);
+        expect(opcodes).toContain('control_forever');
+        expect(opcodes).not.toContain('control_repeat_until');
+    });
+
+    test('the commands below an endless loop in the HAT are not lost (#4982)', async () => {
+        await expectSame(dedent`
+            ゲームに接続する("player1")
+            1 == 1 の間繰り返す:
+                ターンを終了する()
+            メッセージを出す("おわり")
         `);
     });
 

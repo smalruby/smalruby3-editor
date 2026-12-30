@@ -10,6 +10,9 @@ import {connect} from 'react-redux';
 
 import StageHeaderComponent from '../components/stage-header/stage-header.jsx';
 import {showAlertWithTimeout, showStandardAlert} from '../reducers/alerts.js';
+// === Smalruby: Start of stage full screen analytics ===
+import {trackStageFullScreen} from '../lib/stage-full-screen-analytics';
+// === Smalruby: End of stage full screen analytics ===
 // === Smalruby: Start of classroom submission thumbnail ===
 import {setSubmissionThumbnail} from '../reducers/classroom.js';
 
@@ -45,6 +48,9 @@ class StageHeader extends React.Component {
     constructor (props) {
         super(props);
         bindAll(this, [
+            // === Smalruby: Start of stage full screen analytics ===
+            'handleSetStageFull',
+            // === Smalruby: End of stage full screen analytics ===
             'handleKeyPress'
         ]);
     }
@@ -59,14 +65,30 @@ class StageHeader extends React.Component {
             this.props.onSetStageUnFull(false);
         }
     }
+    // === Smalruby: Start of stage full screen analytics ===
+    handleSetStageFull () {
+        trackStageFullScreen({
+            vm: this.props.vm,
+            inAssignment: this.props.userOwnsProject,
+            teacherLoggedIn: this.props.teacherLoggedIn
+        });
+        this.props.onSetStageFull();
+    }
+    // === Smalruby: End of stage full screen analytics ===
     render () {
         const {
+            // === Smalruby: Start of stage full screen analytics ===
+            teacherLoggedIn,
+            // === Smalruby: End of stage full screen analytics ===
             ...props
         } = this.props;
         return (
             <StageHeaderComponent
                 {...props}
                 onKeyPress={this.handleKeyPress}
+                // === Smalruby: Start of stage full screen analytics ===
+                onSetStageFull={this.handleSetStageFull}
+                // === Smalruby: End of stage full screen analytics ===
             />
         );
     }
@@ -75,9 +97,16 @@ class StageHeader extends React.Component {
 StageHeader.propTypes = {
     isFullScreen: PropTypes.bool,
     isPlayerOnly: PropTypes.bool,
+    // === Smalruby: Start of stage full screen analytics ===
+    onSetStageFull: PropTypes.func.isRequired,
+    // === Smalruby: End of stage full screen analytics ===
     onSetStageUnFull: PropTypes.func.isRequired,
     showBranding: PropTypes.bool,
     stageSizeMode: PropTypes.oneOf(Object.keys(STAGE_SIZE_MODES)),
+    // === Smalruby: Start of stage full screen analytics ===
+    teacherLoggedIn: PropTypes.bool,
+    userOwnsProject: PropTypes.bool,
+    // === Smalruby: End of stage full screen analytics ===
     vm: PropTypes.instanceOf(VM).isRequired
 };
 
@@ -101,6 +130,9 @@ const mapStateToProps = state => {
         manuallySaveThumbnails: joined,
         userOwnsProject: joined,
         // === Smalruby: End of classroom submission thumbnail ===
+        // === Smalruby: Start of stage full screen analytics ===
+        teacherLoggedIn: !!(state.scratchGui.classroom && state.scratchGui.classroom.teacherLoggedIn),
+        // === Smalruby: End of stage full screen analytics ===
         // === Smalruby: Start of right column top ===
         asHighAsTabs: isHeaderAsHighAsTabs(state)
         // === Smalruby: End of right column top ===

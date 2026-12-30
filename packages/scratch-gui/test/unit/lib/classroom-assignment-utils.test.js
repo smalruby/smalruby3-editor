@@ -184,8 +184,25 @@ describe('summarizeAssignmentRow (#1301: counts of an opened board row)', () => 
         expect(summarizeAssignmentRow({ members, studentCount: 30, assignment: null })).toEqual({
             submitted: 1,
             joined: 2,
+            joinedToday: 0,
             capacity: 30,
             descriptionLine: '',
+        });
+    });
+
+    test('joinedToday counts only those who entered today; joined and submitted stay for the whole unit (#5489)', () => {
+        const now = Date.parse('2026-11-21T01:00:00.000Z');
+        const lastWeek = '2026-11-14T01:00:00.000Z';
+        const today = '2026-11-21T00:50:00.000Z';
+        const members = [
+            { memberId: 'seat-01', joinedAt: lastWeek, lastActiveAt: lastWeek, hasSubmission: true },
+            { memberId: 'seat-02', joinedAt: lastWeek, lastActiveAt: today, hasSubmission: true },
+            { memberId: 'seat-03', joinedAt: today, lastActiveAt: today },
+        ];
+        expect(summarizeAssignmentRow({ members, studentCount: 30, now })).toMatchObject({
+            joined: 3,
+            joinedToday: 2,
+            submitted: 2,
         });
     });
 
@@ -204,7 +221,13 @@ describe('summarizeAssignmentRow (#1301: counts of an opened board row)', () => 
     });
 
     test('missing data gives zeros and an empty description', () => {
-        expect(summarizeAssignmentRow({})).toEqual({ submitted: 0, joined: 0, capacity: 0, descriptionLine: '' });
+        expect(summarizeAssignmentRow({})).toEqual({
+            submitted: 0,
+            joined: 0,
+            joinedToday: 0,
+            capacity: 0,
+            descriptionLine: '',
+        });
     });
 });
 

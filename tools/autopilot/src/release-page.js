@@ -19,10 +19,11 @@
 
 const {
     releaseCheckView, isPersonaRound, parsePersonaQuestions, PERSONA_ASPECTS, parseCarryOver, isValidCarryOver,
-    isResolvedCarryOver, isHumanReleaseRound, previousHumanAnswers, normalizeDecisionTitle,
+    isResolvedCarryOver, isHumanReleaseRound, normalizeAspects, previousHumanAnswers, normalizeDecisionTitle,
 } = require('./release-check');
 const { findEpicDecisionsComment, parseEpicDecisionsData, DECISION_KIND_LABELS } = require('./epic-flow');
 const { isArtifactUrl, embedTemplateData } = require('./current-status');
+const { decisionEvaluationList, decisionEvaluationProblems } = require('./consultation');
 
 /** テンプレートの中で、データの JSON に置きかえる印。 */
 const RELEASE_PAGE_TOKEN = '/*__RELEASE_CHECK_DATA__*/null';
@@ -35,7 +36,10 @@ const RELEASE_PAGE_TOKEN = '/*__RELEASE_CHECK_DATA__*/null';
 //    人間が「解決済み・次から聞かない」にした観点（points[].resolved・prefill.results[].resolved）を足した（#4564）
 // 8: 本文の Issue / PR の番号をリンクにする先のリポジトリ（repoUrl）を足した（#4485）。ページが送る答えに、
 //    その回に出ていた決定待ちの題（shownDecisions）も入れる（ページのデータの形は変えない・#4569）
-const RELEASE_PAGE_SCHEMA = 8;
+// 9: 決定待ちに相談の評価（decisions[].evaluation = [{key, label, text}]・evaluationRequired）を足した（#5331）
+// 10: 人間の回（humanRound）は 3 つの観点を判定させず（personaRound は false）、AI の結果（shots/round-N の points[].aspects）を
+//    1 行で見せる。本物のアカウントなどが要る観点（points[].needsReal）は「今回は確かめない」を選べる
+const RELEASE_PAGE_SCHEMA = 10;
 
 /**
  * 「モニターで開く」の URL の形（#2687）。ページの URL はふつう `https://` だけを通すが、モニターは手元の daemon なので
@@ -45,7 +49,7 @@ const RELEASE_PAGE_SCHEMA = 8;
 const MONITOR_URL_RE = /^http:\/\/(?:localhost|127\.0\.0\.1):\d{1,5}\/(?:#\d+)?$/;
 
 /**
- * 決定待ちの群（答える順）。`now` = 先に答えてほしい（送るのに要る）、`soon` = できれば見てほしい、`any` = おまかせでよい。
+ * 決定待ちの群（答える順）。`now` = 先に答えてほしい（送るのに要る）、`soon` = できれば見てほしい、`any` = 記録（人間の判断は要らない）。
  * 人間が「設問が多すぎる」と言ったので、送るのに要るものを先に分けて見せる（モックアップで同意・#2474 の続き）。
  */
 const DECISION_TIERS = ['now', 'soon', 'any'];
@@ -78,7 +82,8 @@ const SHOT_NOTE_MAX = 600;
 
 /**
  * セッションの AI が db に書く前に、スクリーンショットの文書の形を確かめる（ページも同じ決まりで読む）。
- * 形: `{schema:1, round, points:{R1:{shots:[{asset, caption}], aiNote}}, updatedAt}`。
+ * 形: `{schema:1, round, points:{R1:{shots:[{asset, caption}], aiNote, aspects?}}, updatedAt}`。`aspects` は AI が確かめた
+ * 3 つの観点の結果（`{function|safety|usability: 'ok'|'ng'|'na'}`）。確かめていないものは入れない（ページは OK と書かない）。
  * @param {*} doc
  * @param {number} round
  * @returns {{ok:true, doc:object}|{ok:false, error:string}}
@@ -102,7 +107,9 @@ function normalizeReleaseShots(doc, round) {
         }
         const aiNote = typeof (v && v.aiNote) === 'string' ? v.aiNote : '';
         if (aiNote.length > SHOT_NOTE_MAX) return { ok: false, error: `note-too-long:${id}` };
-        points[id] = { shots: out, aiNote };
+        const aspects = normalizeAspects(v && v.aspects, null);
+        if (aspects.error) return { ok: false, error: `bad-aspects:${id}` };
+        points[id] = aspects.value ? { shots: out, aiNote, aspects: aspects.value } : { shots: out, aiNote };
     }
     return { ok: true, doc: { schema: 1, round, points, updatedAt: doc.updatedAt || null } };
 }
@@ -125,22 +132,29 @@ function releaseMonitorUrl(port, epic) {
     return `http://localhost:${port}/${Number.isInteger(epic) && epic > 0 ? `#${epic}` : ''}`;
 }
 
+/** 本物のアカウントなど、AI では確かめられないものが要る観点の行（`- 本物が要る: <何が要るか>`） */
+const NEEDS_REAL_RE = /^\s*[-*]\s*本物が要る\s*[:：]\s*(.+)$/;
+/** 行が無くても、題にこう書いてあれば同じに読む（行を足す前の観点のコメント） */
+const NEEDS_REAL_TITLE_RE = /AI では確かめられない/;
+
 /**
  * 観点の本文から「開く / する / OK / 出どころ」とペルソナの問い（#3418）を取り出す。ほかの行は `rest` に残す。
  * 引き継ぎの行（`- 引き継ぎ: round N で OK`・#3888）は `carriedFrom` に読む（round の正しさは {@link draftReleasePageData} が見る）。
  * @param {string} body
  * 解決済みの印（`carryOverLine(R, {resolved:true})`・#4564）は `resolved` に読む。
- * @returns {{open:string, do:string, ok:string, source:string, rest:string, carriedFrom:(number|null), resolved:boolean,
+ * @returns {{open:string, do:string, ok:string, source:string, rest:string, carriedFrom:(number|null), resolved:boolean, needsReal:string,
  *   questions:Array<{who:string, aspect:string, label:string, text:string}>}}
  */
 function splitPointBody(body) {
-    const out = { open: '', do: '', ok: '', source: '', rest: '', carriedFrom: null, resolved: false, questions: [] };
+    const out = { open: '', do: '', ok: '', source: '', rest: '', carriedFrom: null, resolved: false, needsReal: '', questions: [] };
     const rest = [];
     for (const line of String(body || '').split('\n')) {
         const q = parsePersonaQuestions(line);
         if (q.length) { out.questions.push(q[0]); continue; }
         const carried = parseCarryOver(line);
         if (carried != null) { out.carriedFrom = carried; out.resolved = isResolvedCarryOver(line); continue; }
+        const real = line.match(NEEDS_REAL_RE);
+        if (real) { out.needsReal = real[1].trim(); continue; }
         const hit = POINT_FIELDS.find(([, ja]) => new RegExp(`^\\s*[-*]\\s*${ja}\\s*[:：]\\s*`).test(line));
         if (hit) out[hit[0]] = line.replace(new RegExp(`^\\s*[-*]\\s*${hit[1]}\\s*[:：]\\s*`), '').trim();
         else rest.push(line);
@@ -162,7 +176,7 @@ function decisionIdsInPoints(points) {
 
 /**
  * 決定待ちの群。AI が決めて入れたもの（ai-decision）は、観点で聞いていなければページに出さない（`draftReleasePageData`・#4281）。
- * AI が決めきれなかったもの（diverge / question）と観点で聞いているものは `now`、
+ * 案が割れて止めたもの（diverge）と観点で聞いているものは `now`（question は、レビューの相談を無くしたので記録・#5391）、
  * それ以外（AI が決めて入れたもの・採用しなかった指摘）は `any`（はじめから閉じて数だけを出す・記録として残す）。
  * 採用しなかった指摘（大きめの FYI の見送り）は人間に確かめてもらわない（人間の判断・#3911 の P6）。同じような見送りが
  * くり返したものは、見送りの台帳（`fyi-skips.js`）で数え、worker が観点（`now`）にして人間に聞く。
@@ -172,7 +186,7 @@ function decisionIdsInPoints(points) {
  * @returns {'now'|'soon'|'any'}
  */
 function decisionTier(d, askedInPoints) {
-    if (d.kind === 'diverge' || d.kind === 'question' || (askedInPoints && askedInPoints.has(d.id))) return 'now';
+    if (d.kind === 'diverge' || (askedInPoints && askedInPoints.has(d.id))) return 'now';
     return 'any';
 }
 
@@ -194,19 +208,16 @@ function isHiddenAiDecision(d) {
 
 /**
  * 引き継いだ観点の、初めから埋める答え（#3888）。人間はそのまま送れて、変えたいときだけ変える。
- * 3 つの観点で判定する回（2 回目から）は、3 つとも OK にする（テンプレートの verdictFromAspects が OK になる形）。
  * 形は db の答えの results の 1 件と同じ（release-check.js の normalizeReleaseReviewBody が通す形）。
  * 人間が解決済みにした観点（`resolved`・#4564）は、解決済みの印も初めから付ける（次の round でも聞かない）。
  * @param {Array<{id:string, carriedFrom:(number|null), resolved?:boolean}>} points
- * @param {boolean} personaRound
- * @returns {Object<string, {verdict:'ok', note:string, aspects?:object, resolved?:true}>}
+ * @returns {Object<string, {verdict:'ok', note:string, resolved?:true}>}
  */
-function carriedOverAnswers(points, personaRound) {
+function carriedOverAnswers(points) {
     const out = {};
     for (const p of points || []) {
         if (!Number.isInteger(p.carriedFrom)) continue;
         const a = { verdict: 'ok', note: `round ${p.carriedFrom} で OK・引き継ぎ` };
-        if (personaRound) a.aspects = Object.fromEntries(PERSONA_ASPECTS.map((x) => [x.key, 'ok']));
         if (p.resolved) a.resolved = true;
         out[p.id] = a;
     }
@@ -243,7 +254,8 @@ function applyPreviousDecisionAnswers(decisions, prev) {
  * トラッカーのコメントからページのデータの下書きを作る。観点はいちばん新しい round の観点のコメント、決定待ちは
  * EPIC の「決定待ち」まとめコメント（採用しなかった指摘もここに入る）から取る。
  * @param {{epic:number, title?:string, repo?:string, comments:object[], prNumber?:(number|null), prUrl?:(string|null),
- *   generatedAt?:(string|null), monitorUrl?:(string|null)}} p comments はトラッカーの会話コメント（REST の形）
+ *   generatedAt?:(string|null), monitorUrl?:(string|null), evaluations?:Object<string, object>}} p comments はトラッカーの
+ *   会話コメント（REST の形）。evaluations は決定待ちの番号ごとに補う評価（`{"D3": {teacher, student, basis}}`・#5331）
  * @returns {object} テンプレートのデータ（schema = RELEASE_PAGE_SCHEMA）
  */
 function draftReleasePageData(p) {
@@ -266,25 +278,30 @@ function draftReleasePageData(p) {
         recommendation: d.recommendation || '',
         alternatives: d.alternatives || [],
         adopted: d.adopted || '',
+        evaluation: decisionEvaluationList({ ...d.evaluation, ...(p.evaluations || {})[`D${i + 1}`] }),
+        evaluationRequired: d.evaluationRequired === true,
     }));
     const round = check ? check.round : null;
     const points = check ? check.points.map((pt) => ({ id: pt.id, title: pt.title, ...splitPointBody(pt.body) })) : [];
+    for (const pt of points) if (!pt.needsReal && NEEDS_REAL_TITLE_RE.test(pt.title)) pt.needsReal = '本物のアカウント';
     // 引き継げるのは、人間の回で、それより前の人間の回の OK だけ（AI の回は全部を確かめ直す・#3888）
     for (const pt of points) {
         if (!isValidCarryOver(pt.carriedFrom, round, view.aiEndRound, view.aiStartRound)) { pt.carriedFrom = null; pt.resolved = false; }
     }
     const asked = decisionIdsInPoints(points);
-    // 2 回目からは、人間が観点ごとに 3 つの観点（機能性・安全性・操作性）で判定する（#3418・docs/personas/README.md）
-    const personaRound = isPersonaRound(round);
+    // 機能性・安全性・操作性を確かめるのは AI の役目なので、人間の回では判定させない（人間の決め・2026-12-28）。
+    // 人間は画面を見て、観点ごとに OK か「気になる」の 1 つだけを答える
+    const humanRound = Boolean(round) && isHumanReleaseRound(round, view.aiEndRound, view.aiStartRound);
+    const personaRound = isPersonaRound(round) && !humanRound;
     for (const d of decisions) d.tier = decisionTier(d, asked);
-    // AI が決めて入れたもの（ai-decision）は確認ページに出さない（人間の決め・#4281）。記録は PR と EPIC のまとめコメントに残り、
-    // AI が迷ったものは判断の台帳（judgment-ledger.js）で数えて、たまったら人間に確かめる。観点で聞いているものと、
+    // AI が決めて入れたもの（ai-decision）は確認ページに出さない（人間の決め・#4281）。記録は PR と EPIC のまとめコメントに残る。
+    // 観点で聞いているものと、
     // verify の「headful の確認が要る」は残す（isHiddenAiDecision）。
     // 番号（D<n>）は外す前の並びで振ったままにする（観点の本文と答えが番号で指すため）。
     const shown = decisions.filter((d) => !isHiddenAiDecision(d));
     const hiddenAiDecisions = decisions.length - shown.length;
     // 前の人間の回で答えた決定待ちは、その答えを初めの値にする（人間の回だけ。AI の回は人間の答えを使わない・#4564）
-    const prev = round && isHumanReleaseRound(round, view.aiEndRound, view.aiStartRound)
+    const prev = humanRound
         ? previousHumanAnswers(p.comments || [], round) : null;
     const prefillDecisions = applyPreviousDecisionAnswers(shown, prev);
     return {
@@ -303,14 +320,28 @@ function draftReleasePageData(p) {
         checkUrl: check && check.id != null && trackerUrl ? `${trackerUrl}#issuecomment-${check.id}` : trackerUrl,
         answerDoc: round ? answerDocPath(round) : null,
         shotsDoc: round ? shotsDocPath(round) : null,
+        humanRound,
         personaRound,
         aspects: personaRound ? PERSONA_ASPECTS.map((a) => ({ ...a })) : null,
         points,
         decisions: shown,
         hiddenAiDecisions,
         previousRound: prev ? prev.lastRound : null,
-        prefill: { results: carriedOverAnswers(points, personaRound), decisions: prefillDecisions },
+        prefill: { results: carriedOverAnswers(points), decisions: prefillDecisions },
     };
+}
+
+/**
+ * 確認ページに出す決定待ちに、評価がそろっているかの検査（純粋関数・#5331）。評価が要る印（epic-flow.js の decisionsFromResult）の
+ * 付いたものだけを見る。印の無い古い記録と、前の人間の回で答え済みのものは止めない。
+ * 番号はまとめコメントに出ない（並びも違う）ので、別の決定待ちの評価を書かないように、題を添える。
+ * @param {{decisions:object[]}} data {@link draftReleasePageData} の結果
+ * @returns {string[]} `D3（<題>）: <足りないこと>`。空なら出してよい
+ */
+function pageDecisionProblems(data) {
+    return decisionEvaluationProblems(data.decisions
+        .filter((d) => d.evaluationRequired && !Number.isInteger(d.answeredRound))
+        .map((d) => ({ id: `${d.id}（${d.title}）`, kind: d.kind, evaluation: Object.fromEntries(d.evaluation.map((e) => [e.key, e.text])) })));
 }
 
 /**
@@ -392,6 +423,7 @@ module.exports = {
     carriedOverAnswers,
     applyPreviousDecisionAnswers,
     draftReleasePageData,
+    pageDecisionProblems,
     renderReleasePageHtml,
     answerToReviewBody,
     planReleasePageState,

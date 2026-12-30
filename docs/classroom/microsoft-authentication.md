@@ -72,7 +72,7 @@ Google の `sub`（数値文字列）と Microsoft の `oid`（UUID）は自然�
 
 `window.smalruby.forceTeacher401()` — キャッシュされたトークンを壊して次の API コールで 401 を発生させる。モーダルを閉じて再度開くと silent reauth がトリガーされる。Google / Microsoft 共通。モーダルを開いている間だけ使える。
 
-`window.smalruby.forceTeacherPanel401()` — 「いまの課題の状況」パネルを開いている間に使える。キャッシュのトークンを壊し、パネルの次の取得（30 秒ごと・↻）を 401 にして、有効期限切れの文言と「再認証する」リンクを出す。
+`window.smalruby.forceTeacherPanel401()` — 「課題の状況」パネルを開いている間に使える。キャッシュのトークンを壊し、パネルの次の取得（30 秒ごと・↻）を 401 にして、有効期限切れの文言と「再認証する」リンクを出す。
 
 ## ファイル構成
 
@@ -93,9 +93,7 @@ Google の `sub`（数値文字列）と Microsoft の `oid`（UUID）は自然�
 
 | URI | 用途 |
 |-----|------|
-| `http://localhost:8601/auth-redirect.html` | ローカル開発 |
 | `https://smalruby.app/auth-redirect.html` | 本番 |
-| `https://smalruby.jp/smalruby3-editor/auth-redirect.html` | GitHub Pages の旧ブランチプレビュー（prod の API）。出力を止めたので新しいビルドは出ない。`smalruby.jp/smalruby3-editor/` の入口は `https://smalruby.app/` へ転送するので、使うのは残っている旧プレビューのログインだけ |
 | `https://preview.smalruby.app/auth-redirect.html` | S3 + CloudFront のブランチプレビュー（stg の API）。全ブランチで共有し、develop のデプロイがバケットのルートに置く |
 
 ### アプリケーション設定
@@ -105,3 +103,4 @@ Google の `sub`（数値文字列）と Microsoft の `oid`（UUID）は自然�
 | Application ID | `0cf0f36a-2ee8-4904-a31e-68e956197775` |
 | サポートされるアカウント | 任意の組織 + 個人 |
 | プラットフォーム | SPA |
+| ID トークンの省略可能なクレーム | `email`・`xms_edov`（共同の先生の照合に使う。外すと Microsoft の先生は共同の先生として入れない） |

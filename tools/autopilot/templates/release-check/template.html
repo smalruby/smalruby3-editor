@@ -155,6 +155,9 @@ footer { font-size: var(--ap-font-xs); color: var(--ap-muted); border-top: 1px s
 .viewer-nav { display: flex; gap: var(--ap-space-3); justify-content: center; }
 body.noscroll { overflow: hidden; }
 .shots figcaption { padding: var(--ap-space-2) var(--ap-space-3); font-size: var(--ap-font-sm); color: var(--ap-muted); }
+.ailine { padding: var(--ap-space-3) var(--ap-space-4); border-radius: var(--ap-radius-md); background: var(--ap-done-wash); color: var(--ap-done); font-size: var(--ap-font-md); font-weight: 700; }
+.ailine.warn { background: var(--ap-notice-wash); color: var(--ap-notice); }
+details.fold > * + * { margin-top: var(--ap-space-3); }
 .ainote { border-left: 3px solid var(--ap-human); padding-left: var(--ap-space-3); font-size: var(--ap-font-md); white-space: pre-wrap; }
 @media (max-width: 520px) { .aspect { grid-template-columns: 1fr; } }
 @media (max-width: 520px) { dl { grid-template-columns: 1fr; } dt { margin-top: var(--ap-space-2); } .row { grid-template-columns: auto 1fr; } .row .acts { grid-column: 1 / -1; } .next { margin-left: 0; } }
@@ -193,7 +196,7 @@ let lastSavedAt = 0;
 const TIERS = {
   now: { name: '先に答えてほしい', color: 'var(--ap-stop)', why: 'AI が決めきれなかったもの・観点で人間の判断を聞いているもの。観点とここに答えれば送れます。' },
   soon: { name: 'できれば見てほしい', color: 'var(--ap-notice)', why: 'AI がレビューの指摘を採らなかったもの。推奨でよければ触らなくて構いません（送ると推奨のまま扱います）。' },
-  any: { name: 'おまかせでよい', color: 'var(--ap-idle)', why: 'AI が見送った指摘などの記録（AI が決めて入れたことは、headful の確認のほかは出していません）。答えなくても送れます。気になるものだけ開いてください。' },
+  any: { name: '記録（人間の判断は要りません）', color: 'var(--ap-idle)', why: '後続の EPIC へ出したもの・直すものが無かった指摘などの記録（AI が決めて入れたことは、headful の確認のほかは出していません）。答えなくても送れます。気になるものだけ開いてください。' },
 };
 const TIER_KEYS = ['now', 'soon', 'any'];
 const askedInPoints = new Set();
@@ -234,9 +237,11 @@ function payload(status) {
     .map((p) => ({ id: p.id, verdict: ans.results[p.id].verdict || null, note: ans.results[p.id].note || '' }));
   const decs = decisions().filter((x) => choiceOf(x))
     .map((x) => { const a = ans.decisions[x.id]; return { id: x.id, title: x.title || '', choice: a.choice, alternative: a.choice === 'alternative' ? (a.alternative || '') : '', note: a.note || '' }; });
-  for (const r of results) { const as = ans.results[r.id].aspects; if (as && Object.keys(as).length) r.aspects = Object.assign({}, as); }
+  if (personaRound()) for (const r of results) { const as = ans.results[r.id].aspects; if (as && Object.keys(as).length) r.aspects = Object.assign({}, as); }
   // 「解決済み・次から聞かない」は OK の観点だけ（#4564）
   for (const r of results) if (ans.results[r.id].resolved && r.verdict === 'ok') r.resolved = true;
+  // 「今回は確かめない」は OK と分けて記録する印（verdict は ok のまま）
+  for (const r of results) if (ans.results[r.id].unverified && r.verdict === 'ok') { r.unverified = true; delete r.resolved; }
   // この回に出ていた決定待ちの題（答えていないものも）。次の round で「🆕 新しい」を、ここに無かったものだけに付ける（#4569）
   const shownDecisions = decisions().map((x) => x.title || '').filter(Boolean);
   return { schema: 1, round: d.round, status, results, decisions: decs, shownDecisions, comment: ans.comment || '', updatedAt: Date.now() };
@@ -408,7 +413,7 @@ function renderPoint(p) {
   const a = ans.results[p.id] || {};
   const c = el('div', 'card'); c.dataset.testid = 'release-page-point'; c.dataset.id = p.id;
   const h = el('div', 'head'); h.append(el('span', 'id', p.id), linked('h3', null, p.title || ''));
-  if (a.verdict) h.append(el('span', 'chip ' + (a.verdict === 'ok' ? 'ans' : 'ng'), a.verdict === 'ok' ? '✅ OK' : '❌ NG'));
+  if (a.verdict) h.append(a.unverified ? el('span', 'chip', '⏭️ 今回は確かめない') : el('span', 'chip ' + (a.verdict === 'ok' ? 'ans' : 'ng'), a.verdict === 'ok' ? '✅ OK' : humanRound() ? '💬 気になる' : '❌ NG'));
   if (/人間の判断/.test(p.rest || '')) h.append(el('span', 'chip ask', '判断あり'));
   if (Number.isInteger(p.carriedFrom)) h.append(el('span', 'chip', '↩ round ' + p.carriedFrom + ' から引き継ぎ'));
   if (a.verdict === 'ok' && a.resolved) h.append(el('span', 'chip ans', '🗂 解決済み'));
@@ -418,12 +423,8 @@ function renderPoint(p) {
     c.append(button('開く', 'linkish', null, () => toggle(p.id)));
     return c;
   }
-  const dl = el('dl');
-  for (const [k, label] of [['open', '開く'], ['do', 'する'], ['ok', 'OK'], ['source', '出どころ']]) {
-    if (!p[k]) continue; dl.append(el('dt', null, label), linked('dd', null, p[k]));
-  }
-  if (dl.childNodes.length) c.append(dl);
-  if (p.rest) c.append(linked('div', 'rest', p.rest));
+  if (humanRound()) return renderHumanPoint(p, a, c);
+  renderDetail(p, c);
   renderQuestions(p, c);
   renderShots(p, c);
   if (personaRound()) return renderPersonaPoint(p, a, c);
@@ -434,6 +435,59 @@ function renderPoint(p) {
   resolvedToggle(p, a, c);
   if (a.verdict) c.append(button('たたむ', 'linkish', null, () => toggle(p.id)));
   return c;
+}
+// 観点の手順（開く・する・OK・出どころ）と、本文の残り
+function renderDetail(p, c) {
+  const dl = el('dl');
+  for (const [k, label] of [['open', '開く'], ['do', 'する'], ['ok', 'OK'], ['source', '出どころ']]) {
+    if (!p[k]) continue; dl.append(el('dt', null, label), linked('dd', null, p[k]));
+  }
+  if (dl.childNodes.length) c.append(dl);
+  if (p.rest) c.append(linked('div', 'rest', p.rest));
+}
+// 人間の回: 画面 → AI の結果の 1 行 → くわしく（畳む）→ OK か「気になる」の 1 つだけ。機能性・安全性・操作性は AI が確かめるので、
+// 人間には押させない（人間の決め・2026-12-28）
+function humanRound() { return Boolean(DATA && DATA.humanRound); }
+function renderHumanPoint(p, a, c) {
+  const x = shots[p.id] || { shots: [], aiNote: '', aspects: null };
+  // 相談（人間の判断）のある観点と、画面も AI の結果も無い観点は、読まないと答えられないので畳まない
+  const asks = /人間の判断|\bD\d+\b/.test(p.rest || '');
+  const compact = !asks && Boolean(x.shots.length || x.aiNote || x.aspects || p.needsReal);
+  renderShotImages(p, x, c);
+  const line = aiLine(p, x.aspects);
+  if (line) { const b = el('p', 'ailine' + (line.warn ? ' warn' : ''), line.text); b.dataset.testid = 'release-page-ai-line'; c.append(b); }
+  let body = c;
+  if (compact) { body = el('details', 'fold'); body.dataset.testid = 'release-page-detail';
+    // 判定を押すとカードを作り直すので、開いていたかを覚える
+    const key = 'detail:' + p.id; const d = body; d.open = open.has(key); d.ontoggle = () => { if (d.open) open.add(key); else open.delete(key); };
+    body.append(el('summary', null, 'くわしく（手順と AI の見立て）')); c.append(body); }
+  if (x.aiNote) body.append(linked('div', 'ainote', x.aiNote));
+  renderDetail(p, body); renderQuestions(p, body);
+  if (!a.unverified) resolvedToggle(p, a, body);
+  // 選び直すと、前の形で書いた 3 つの判定・解決済み・「確かめない」の印を外す
+  const set = (v, skip) => {
+    const same = a.verdict === v && Boolean(a.unverified) === Boolean(skip);
+    ans.results[p.id] = { note: (ans.results[p.id] || {}).note || '', verdict: same ? null : v };
+    if (!same && skip) ans.results[p.id].unverified = true;
+    open.add(p.id); scheduleSave(); render();
+  };
+  const seg = el('div', 'seg');
+  seg.append(segButton('✅ OK', 'ok', a.verdict === 'ok' && !a.unverified, () => set('ok')), segButton('💬 気になる', 'ng', a.verdict === 'ng', () => set('ng')));
+  if (p.needsReal) seg.append(segButton('⏭️ 今回は確かめない', 'pick', Boolean(a.unverified), () => set('ok', true)));
+  c.append(seg);
+  if (a.unverified) c.append(el('p', 'small muted', '「本物では確かめていない」と、OK と分けて記録します。リリースは止めません。'));
+  if (a.verdict === 'ng' || a.note) c.append(noteBox(a.note, 'どこが、どう気になるか', (v) => { ans.results[p.id] = Object.assign({}, ans.results[p.id], { note: v }); }));
+  if (a.verdict) c.append(button('たたむ', 'linkish', null, () => toggle(p.id)));
+  return c;
+}
+// AI が確かめた結果の 1 行。結果が無いときは何も書かない（確かめていないものを OK と書かない）
+function aiLine(p, as) {
+  const names = { function: '機能性', safety: '安全性', usability: '操作性' };
+  const of = (v) => Object.keys(names).filter((k) => as && as[k] === v).map((k) => names[k]);
+  const ng = of('ng'); const ok = of('ok');
+  if (ng.length) return { warn: true, text: 'AI の確かめ: ' + ng.join('・') + 'に気になる点があります' };
+  if (p.needsReal) return { warn: true, text: '本物が要るため、AI では最後まで確かめていません（' + p.needsReal + '）' };
+  return ok.length ? { warn: false, text: 'AI の確かめ: ' + ok.join('・') + (ok.length > 1 ? 'とも' : 'は') + ' OK' } : null;
 }
 // OK の観点を「解決済み・次から聞かない」にする（#4564）。次の round の worker は、この観点を引き継ぎ（OK）として扱い、
 // 確認ページでは「引き継ぎ・解決済み」の欄に畳む。NG にすると外れる（payload が OK のときだけ送る）
@@ -452,13 +506,19 @@ function readShots(v) {
     if (!SHOT_POINT_RE.test(id) || !x || typeof x !== 'object') continue;
     const list = (Array.isArray(x.shots) ? x.shots : []).filter((s) => s && SHOT_ID_RE.test(String(s.asset || ''))).slice(0, SHOT_MAX_PER_POINT)
       .map((s) => ({ asset: String(s.asset), caption: typeof s.caption === 'string' ? s.caption.slice(0, 200) : '' }));
-    out[id] = { shots: list, aiNote: typeof x.aiNote === 'string' ? x.aiNote.slice(0, 600) : '' };
+    const as = {};
+    for (const k of ['function', 'safety', 'usability']) if (x.aspects && ['ok', 'ng', 'na'].includes(x.aspects[k])) as[k] = x.aspects[k];
+    out[id] = { shots: list, aiNote: typeof x.aiNote === 'string' ? x.aiNote.slice(0, 600) : '', aspects: Object.keys(as).length ? as : null };
   }
   return out;
 }
 function renderShots(p, c) {
   const x = shots[p.id];
   if (!x || (!x.shots.length && !x.aiNote)) return;
+  renderShotImages(p, x, c);
+  if (x.aiNote) { c.append(el('p', 'small muted', 'AI の見立て')); c.append(linked('div', 'ainote', x.aiNote)); }
+}
+function renderShotImages(p, x, c) {
   if (x.shots.length) {
     c.append(el('p', 'small muted', '画面（AI が確かめたときに撮ったもの。押すと大きく出します）'));
     const g = el('div', 'shots'); g.dataset.testid = 'release-page-shots';
@@ -471,7 +531,6 @@ function renderShots(p, c) {
     });
     c.append(g);
   }
-  if (x.aiNote) { c.append(el('p', 'small muted', 'AI の見立て')); c.append(linked('div', 'ainote', x.aiNote)); }
 }
 // 画面の URL は /_blob/<id> だけ（id は決まった文字だけを通す）
 function shotUrl(asset) { const id = String(asset || ''); return SHOT_ID_RE.test(id) ? '/_blob/' + encodeURIComponent(id) : null; }
@@ -597,6 +656,8 @@ function prevChips(x) {
   else if (x.isNew) { const c = el('span', 'chip new', '🆕 新しい'); c.dataset.testid = 'release-page-new'; out.push(c); }
   return out;
 }
+// AI の評価（先生と生徒への影響・根拠・#5331）。古いデータには無い
+function appendEvaluation(x, box, cls) { for (const e of x.evaluation || []) box.append(linked('p', cls, e.label + ': ' + e.text)); }
 // 先に答えてほしいもの: 1 件 1 枚のカード
 function renderDecisionCard(x) {
   const a = ans.decisions[x.id] || {};
@@ -614,6 +675,7 @@ function renderDecisionCard(x) {
   if (x.recommendation) { const r = el('div', 'rec'); r.append(el('div', 'small muted', 'AI の推奨'), linked('p', null, x.recommendation)); c.append(r); }
   if (x.adopted && x.adopted !== x.recommendation) c.append(linked('p', 'small muted', '入れたもの: ' + x.adopted));
   if ((x.alternatives || []).length) c.append(linked('p', 'small muted', 'ほかの案: ' + x.alternatives.join(' / ')));
+  appendEvaluation(x, c, 'small muted');
   const seg = el('div', 'seg');
   seg.append(segButton('👍 推奨でよい', 'pick', a.choice === 'recommended', () => pick(x, 'recommended')),
     segButton('🔀 別の案', 'pick', a.choice === 'alternative', () => pick(x, 'alternative')),
@@ -647,6 +709,7 @@ function renderDecisionRow(x) {
       const hd = el('div', 'head'); if (x.kindLabel) hd.append(el('span', 'chip', x.kindLabel)); hd.append(refs(x)); m.append(hd);
       if (x.adopted && x.adopted !== x.recommendation) m.append(linked('p', 'muted', '入れたもの: ' + x.adopted));
       if ((x.alternatives || []).length) m.append(linked('p', 'muted', 'ほかの案: ' + x.alternatives.join(' / ')));
+      appendEvaluation(x, m, 'muted');
     }
     if (a.choice === 'alternative') m.append(alternativeInput(x, a));
     if (talking) m.append(decisionNote(x, a));
@@ -726,14 +789,16 @@ function render() {
   if (d.prNumber || d.prUrl) links.append(link(d.prUrl, 'topic → develop の PR' + (d.prNumber ? ' #' + d.prNumber : '')));
   if (d.trackerUrl) links.append(link(d.checkUrl || d.trackerUrl, 'トラッカー #' + d.epic));
   head.append(links);
-  head.append(linked('p', null, d.lead || 'プレビューを開いて、観点ごとに OK / NG を選び、「先に答えてほしい」決定待ちに答えてから「答えを送る」を押してください。ほかの決定待ちは、答えなければ推奨のまま扱います。送るまでは下書きです。'));
+  head.append(linked('p', null, d.lead || (humanRound() ? '画面を見て、観点ごとに 1 つ選び、「答えを送る」を押してください。「先に答えてほしい」決定待ちがあれば、それにも答えてください。送るまでは下書きです。' : 'プレビューを開いて、観点ごとに OK / NG を選び、「先に答えてほしい」決定待ちに答えてから「答えを送る」を押してください。ほかの決定待ちは、答えなければ推奨のまま扱います。送るまでは下書きです。')));
   app.append(head);
 
   const s = stats();
   const pts = el('section', 'section'); pts.id = 'sec-points';
   const ph = el('div', 'ghead'); ph.style.setProperty('--g', 'var(--ap-human)');
   ph.append(el('h2', null, '確認の観点'), el('span', 'count', s.pt.n + ' 件・のこり ' + (s.pt.n - s.pt.done)));
-  ph.append(el('p', 'why', personaRound()
+  ph.append(el('p', 'why', humanRound()
+    ? '画面を見て、観点ごとに OK か「気になる」を 1 つ選びます。機能性・安全性・操作性は AI が確かめています。気になるものは、直すか次の EPIC へ出すかを AI が決めた約束で進めます。'
+    : personaRound()
     ? 'プレビューで触り、ペルソナ（先生・生徒）の目で、観点ごとに機能性・安全性・操作性の 3 つを判定します。どれかが NG なら NG、全部に答えて NG が無ければ OK になります。答えたあとも開いたままです（メモを足せます）。「たたむ」で 1 行にたためます。'
     : 'プレビューで触って OK / NG を選びます。必ず答えてください。答えたあとも開いたままです（メモを足せます）。「たたむ」で 1 行にたためます。'));
   pts.append(ph);
@@ -805,7 +870,7 @@ function applyDoc(v) {
   // 下書きは、打っている最中（保存の前）でなく、このページが最後に保存したものより古くないときだけ読み込む
   // （打った文字・押した判定を、古いスナップショットで上書きしない・#3625）
   if (!dirty && !(Number(v.updatedAt) < lastSavedAt)) {
-    ans.results = {}; for (const r of v.results || []) if (r && r.id) ans.results[r.id] = { verdict: r.verdict, note: r.note || '', aspects: r.aspects && typeof r.aspects === 'object' ? Object.assign({}, r.aspects) : undefined, resolved: r.resolved === true ? true : undefined };
+    ans.results = {}; for (const r of v.results || []) if (r && r.id) ans.results[r.id] = { verdict: r.verdict, note: r.note || '', aspects: r.aspects && typeof r.aspects === 'object' ? Object.assign({}, r.aspects) : undefined, resolved: r.resolved === true ? true : undefined, unverified: r.unverified === true ? true : undefined };
     ans.decisions = {}; for (const x of v.decisions || []) if (x && x.id) ans.decisions[x.id] = { choice: x.choice, alternative: x.alternative || '', note: x.note || '' };
     ans.comment = typeof v.comment === 'string' ? v.comment : '';
   }

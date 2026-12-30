@@ -14,6 +14,7 @@ import { FormattedMessage, defineMessages, useIntl } from 'react-intl';
 import isImeComposing from '../../lib/ime-composing.js';
 import { SCHOOL_LEVELS, SUBJECTS_BY_LEVEL } from '../../lib/shared-assignment-taxonomy.js';
 import { isRecommendLater, rememberRecommendLater } from '../../lib/shared-recommend-later-storage.js';
+import { joinList, joinMeta } from '../../lib/text-separator.js';
 import ClassroomToast from '../classroom-toast/classroom-toast.jsx';
 import ExternalLinkIcon from '../external-link-icon/external-link-icon.jsx';
 import AssignmentPageText from './assignment-page-text.jsx';
@@ -27,9 +28,12 @@ import SharedAssignmentForm from './shared-assignment-form.jsx';
 import SuggestionBanner from './suggestion-banner.jsx';
 import { closeRowMessages } from './teacher-close-row.jsx';
 import { TeacherSubView } from './teacher-view-layout.jsx';
+import useReturnFocus from './use-return-focus.js';
 
 /** The tag filter applies once typing pauses for this long (Enter applies at once). */
 export const TAG_FILTER_DELAY_MS = 500;
+
+const DETAIL_MENU_TEST_ID = 'shared-detail-more-menu';
 
 // Static message map so the level label can be resolved at runtime from the
 // taxonomy value (React Intl requires statically evaluate-able messages).
@@ -117,17 +121,18 @@ const messages = defineMessages({
  * @returns {string} the attribute line
  */
 const attributeLine = (intl, item) =>
-    [
-        // A limited post need not have a school level (#3021): leave it out rather than reading
-        // "Other", which looks as if the teacher chose it. A level we do not know is still "Other".
-        item.schoolLevel ? intl.formatMessage(levelMessages[item.schoolLevel] || levelMessages.other) : null,
-        item.subject,
-        (item.grades || []).length > 0
-            ? intl.formatMessage(messages.gradesBadge, { grades: (item.grades || []).join('・') })
-            : null,
-    ]
-        .filter(Boolean)
-        .join('・');
+    joinMeta(
+        intl,
+        [
+            // A limited post need not have a school level (#3021): leave it out rather than reading
+            // "Other", which looks as if the teacher chose it. A level we do not know is still "Other".
+            item.schoolLevel ? intl.formatMessage(levelMessages[item.schoolLevel] || levelMessages.other) : null,
+            item.subject,
+            (item.grades || []).length > 0
+                ? intl.formatMessage(messages.gradesBadge, { grades: joinList(intl, item.grades) })
+                : null,
+        ].filter(Boolean),
+    );
 
 /**
  * 「© 表示名（所属） / CC BY 4.0」. Only a public post has the CC BY consent, so a limited post
@@ -211,7 +216,8 @@ const CatalogCard = ({ item, onOpenDetail }) => {
                     {item.authorName
                         ? intl.formatMessage(
                               {
-                                  defaultMessage: 'by {author} — imported {count} times',
+                                  defaultMessage:
+                                      'by {author} — imported {count, plural, one {# time} other {# times}}',
                                   description: 'Author + reuse count line on a catalog card',
                                   id: 'gui.classroom.shared.cardMeta',
                               },
@@ -219,7 +225,7 @@ const CatalogCard = ({ item, onOpenDetail }) => {
                           )
                         : intl.formatMessage(
                               {
-                                  defaultMessage: 'imported {count} times',
+                                  defaultMessage: 'imported {count, plural, one {# time} other {# times}}',
                                   description:
                                       'Reuse count line on a catalog card whose post has no author name (a limited post, #3021)',
                                   id: 'gui.classroom.shared.cardMetaNoAuthor',
@@ -457,7 +463,7 @@ const SharedAssignmentDetail = ({
             buttonClassName={styles.boardKebab}
             disabled={isLoading}
             label="⋮"
-            testId="shared-detail-more-menu"
+            testId={DETAIL_MENU_TEST_ID}
         >
             {(close) => (
                 <React.Fragment>
@@ -715,7 +721,7 @@ const buildFilters = ({ schoolLevel, subject, grade, tag }) => {
     return filters;
 };
 
-const SharedAssignmentCatalog = ({ group, isLoading, shared }) => {
+const SharedAssignmentCatalog = ({ group, isLoading, shared, onClose }) => {
     const intl = useIntl();
     const [schoolLevel, setSchoolLevel] = useState('');
     const [subject, setSubject] = useState('');
@@ -831,6 +837,13 @@ const SharedAssignmentCatalog = ({ group, isLoading, shared }) => {
     const subjects = SUBJECTS_BY_LEVEL[schoolLevel] || [];
     const busy = isLoading || shared.catalogLoading;
 
+    // ［キャンセル］of the publish form gives the focus back to the item's ⋮ (#5482).
+    const returnFocusTo = useReturnFocus(!!shared.broadenTarget);
+    const handleCancelBroaden = useCallback(() => {
+        returnFocusTo(DETAIL_MENU_TEST_ID);
+        shared.handleCloseBroaden();
+    }, [returnFocusTo, shared]);
+
     if (shared.broadenTarget) {
         // 限定公開 → 全体公開に広げる (#1110): 共有フォームを編集モード
         // (既存メタデータが初期値・classroomId なし) で出す。全体公開に
@@ -856,7 +869,7 @@ const SharedAssignmentCatalog = ({ group, isLoading, shared }) => {
                             id="gui.classroom.shared.broadenSubmit"
                         />
                     }
-                    onCancel={shared.handleCloseBroaden}
+                    onCancel={handleCancelBroaden}
                     onShare={shared.handleBroadenShared}
                 />
             </div>
@@ -895,7 +908,7 @@ const SharedAssignmentCatalog = ({ group, isLoading, shared }) => {
             }
             testId="shared-catalog"
             title={intl.formatMessage(messages.title)}
-            onClose={shared.handleCloseCatalog}
+            onClose={onClose || shared.handleCloseCatalog}
         >
             <div className={styles.tabList} role="tablist">
                 <ClassroomTab
@@ -1114,6 +1127,8 @@ SharedAssignmentCatalog.propTypes = {
     group: PropTypes.object.isRequired,
     isLoading: PropTypes.bool,
     shared: PropTypes.object.isRequired,
+    /** ✕ of the list (default: `shared.handleCloseCatalog`). */
+    onClose: PropTypes.func,
 };
 
 export default SharedAssignmentCatalog;

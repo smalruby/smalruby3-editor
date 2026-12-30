@@ -131,9 +131,9 @@ test('renderReviewFindingsComment: サマリ先頭・分類見出し・ID・場�
     const lines = body.split('\n');
     assert.equal(lines[0], '<!-- autopilot-review-findings round=2 -->');
     assert.match(lines[1], /指摘 3 件（Must 1 \/ Question 1 \/ FYI 1）/);
-    assert.match(body, /- \*\*\[M1\]\*\* `src\/a\.js:10` null 未処理 — 修正済み（abc1234）/);
-    assert.match(body, /- \*\*\[Q3\]\*\* `src\/b\.js:3` 命名/);
-    assert.match(body, /- \*\*\[FYI1\]\*\* 整理の余地/);
+    assert.match(body, /^- ✅ 修正済み \*\*\[M1\]\*\* `src\/a\.js:10` null 未処理 — abc1234$/m);
+    assert.match(body, /^- ⚠️ 要確認 \*\*\[Q3\]\*\* `src\/b\.js:3` 命名$/m);
+    assert.match(body, /^- ⚠️ 要確認 \*\*\[FYI1\]\*\* 整理の余地$/m);
     assert.ok(body.indexOf('### Must') < body.indexOf('### Question'));
     assert.ok(body.indexOf('### Question') < body.indexOf('### FYI'));
     // 自分自身を解析すると同じ件数・ID になる（往復）
@@ -234,4 +234,55 @@ test('planAddressReview: 存在しない ID への言及は無視し、旧形式
     const plan = planAddressReview(comments, ['Q9 直して', 'q1 直して']);
     assert.deepEqual(plan.map(p => [p.id, p.action, p.source]), [['Q1', 'fix', 'human']]);
     assert.deepEqual(planAddressReview([], []), []);
+});
+
+const FLAG_CASES = [
+    ['修正済み（abc1234）', '- ✅ 修正済み **[M1]** t — abc1234'],
+    ['修正済み（abc1234）。ログアウトで止める', '- ✅ 修正済み **[M1]** t — abc1234。ログアウトで止める'],
+    ['修正済み', '- ✅ 修正済み **[M1]** t'],
+    ['見送り: 振る舞いが変わる', '- ⏭️ 見送り **[M1]** t — 振る舞いが変わる'],
+    ['見送り：重い。#12 で対応', '- ⏭️ 見送り **[M1]** t — 重い。#12 で対応'],
+    ['見送り: 情報共有のみ', '- 💬 情報共有 **[M1]** t'],
+    ['見送り: 情報共有のみ（いまは起きない）', '- 💬 情報共有 **[M1]** t — （いまは起きない）'],
+    ['後続へ: 席の断りの行', '- 📤 後続へ **[M1]** t — 席の断りの行'],
+    ['合意のとおり: P11', '- 👌 合意のとおり **[M1]** t — P11'],
+    ['人間の判断に委ねる: どちらを残すか', '- 🙋 人間の判断 **[M1]** t — どちらを残すか'],
+    ['一部だけ直した', '- ⚠️ 要確認 **[M1]** t — 一部だけ直した'],
+    ['', '- ⚠️ 要確認 **[M1]** t'],
+];
+
+test('renderReviewFindingsComment: 扱いを、箇条書きの頭に絵文字つきで出す。知らない書き方は要確認にして文を残す', () => {
+    for (const [handling, line] of FLAG_CASES) {
+        const body = renderReviewFindingsComment({ round: 1, findings: [{ category: 'Must', text: 't', handling }] });
+        assert.equal(body.split('\n').find((l) => l.startsWith('- ')), line);
+        assert.deepEqual(parseReviewFindings(body).map((f) => f.id), ['M1']);
+    }
+});
+
+test('renderReviewFindingsComment: 2 行目に扱いごとの数を出し、修正済みのほかは ID も並べる', () => {
+    const f = (category, handling) => ({ category, text: 't', handling });
+    const body = renderReviewFindingsComment({ round: 1, findings: [
+        f('Must', '修正済み（a1b2c3d）'), f('Question', '修正済み（a1b2c3d）'), f('Question', '合意のとおり: P11'),
+        f('FYI', '見送り: 設定値が増える'), f('FYI', '見送り: 情報共有のみ'), f('FYI', '見送り: 振る舞いが変わる'),
+    ] });
+    assert.equal(body.split('\n')[1], '🤖 敵対的レビュー（round 1）: 指摘 6 件（Must 1 / Question 2 / FYI 3）');
+    assert.equal(body.split('\n')[3], '⏭️ 見送り 2 件（FYI1・FYI3） / 💬 情報共有 1 件（FYI2） / 👌 合意のとおり 1 件（Q2） / ✅ 修正済み 2 件');
+    // まとめの行の ID は指摘として数えない
+    assert.deepEqual(parseReviewFindings(body).map((x) => x.id), ['M1', 'Q1', 'Q2', 'FYI1', 'FYI2', 'FYI3']);
+});
+
+test('parseFindingReferences: まとめコメントの行を貼り付けても、頭の「修正済み」を指示と読まない', () => {
+    const at = (text) => parseFindingReferences(text).map((r) => [r.id, r.instruction]);
+    for (const [handling] of FLAG_CASES) {
+        const body = renderReviewFindingsComment({ round: 1, findings: [{ category: 'Must', text: '修正の漏れ、Q9 と同じ', handling }] });
+        const line = body.split('\n').find((l) => l.startsWith('- '));
+        for (const pasted of [line, line.replace(/\*\*/g, ''), line.replace(/^- /, '').replace(/\*\*/g, '')]) {
+            assert.deepEqual(at(pasted), [['M1', 'other']], pasted);
+            assert.deepEqual(at(`${pasted}\nこれは直して`), [['M1', 'fix']], pasted);
+            assert.deepEqual(at(`${pasted}\nこのままでOK`), [['M1', 'ok']], pasted);
+        }
+    }
+    // 人間が自分で書いた形は今までどおり
+    assert.deepEqual(at('- [Q1] は直して'), [['Q1', 'fix']]);
+    assert.deepEqual(at('見送りの Q1 は直して'), [['Q1', 'fix']]);
 });

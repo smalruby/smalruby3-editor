@@ -2,7 +2,7 @@
 // 場所の名前はチャレンジのデータ（courses.js）が使い、DOM の探し方と置き方は吹き出しの部品
 // （components/lesson-hint/）が使う。置き方は純粋関数にして unit テストで確かめる。
 
-/** 指す場所の名前。`keyboard` は場所の無いもの（画面の真ん中に出す）。 */
+/** 指す場所の名前。`keyboard` は場所の無いもの（画面の左下に出す。スマホでは真ん中）。 */
 export const HINT_TARGETS = Object.freeze({
     PALETTE: 'palette',
     CODE_AREA: 'code-area',
@@ -35,18 +35,20 @@ export const HINT_TARGETS = Object.freeze({
     KEYBOARD: 'keyboard',
 });
 
-// 吹き出しをかぶせない部品（出ているときだけ）。練習相手のパネルはボタンを押しながらヒントを読むので、
-// 吹き出しで隠さない（#1643）。練習用の基板のパネルも、スライダーを動かしながらヒントを読むので隠さない（#2170）。コスチュームタブ・音タブの左の一覧（components/asset-panel/selector.jsx）も、
-// ヒントを読みながら絵や音をえらぶので隠さない（タブの下に置くと一覧にかぶり、2 つめの絵が見えなかった・#2146）
-const AVOID_SELECTORS = [
+// 開いている練習用のパネル（練習相手・基板・甲子園の練習ゲーム）
+const PRACTICE_PANELS = [
     '[data-testid="lesson-practice-partner"]',
     '[data-testid="studuino-practice-board"]',
     // Studuino モードの練習用の基板（右の列・components/studuino-practice-board/studuino-mode-practice-board.jsx）
     '[data-testid="studuino-mode-practice-board"]',
     // スモウルビー甲子園の練習ゲーム（右の列）。旗を押したあとに見る盤面を、旗を指す吹き出しが隠していた（#4979）
     '[data-testid="koshien-practice-game"]',
-    '[class*="selector_wrapper_"]',
 ];
+
+// 吹き出しをかぶせない部品（出ているときだけ）。練習相手のパネルはボタンを押しながらヒントを読むので、
+// 吹き出しで隠さない（#1643）。練習用の基板のパネルも、スライダーを動かしながらヒントを読むので隠さない（#2170）。コスチュームタブ・音タブの左の一覧（components/asset-panel/selector.jsx）も、
+// ヒントを読みながら絵や音をえらぶので隠さない（タブの下に置くと一覧にかぶり、2 つめの絵が見えなかった・#2146）
+const AVOID_SELECTORS = [...PRACTICE_PANELS, '[class*="selector_wrapper_"]'];
 
 /** 吹き出しを置く側。`inside` は指す場所の中、`center` は画面の真ん中（矢印なし）。 */
 export const HINT_SIDES = Object.freeze({
@@ -56,6 +58,79 @@ export const HINT_SIDES = Object.freeze({
     TOP: 'top',
     INSIDE: 'inside',
     CENTER: 'center',
+});
+
+/**
+ * グループで決めた吹き出しの置き場所（画面の下）。`left-bottom` はパレットの側の角、`right-bottom` はステージの側の角、
+ * `code-area-bottom` はスクリプトエリア（ルビータブではエディタ）の右下（パレットもスプライトエリアも隠さない）。
+ */
+export const HINT_CORNERS = Object.freeze({
+    LEFT: 'left-bottom',
+    RIGHT: 'right-bottom',
+    CODE_AREA: 'code-area-bottom',
+});
+
+const STAGE_WRAPPER = '[class*="stage_stage-wrapper_"]';
+
+// 押す場所のグループ → 押した結果を見る場所と、吹き出しの置き場所（#4975・#5085）。押す場所と見る場所のどちらも隠れない所を、
+// グループごとに 1 つに決めておく（ページごとに空きを探すと、見る場所を隠す・ページで場所が変わる、が起きた）。
+// 表に無い場所（タブ・課題バーなど）と、図を読むページ（lesson-hint.jsx の reading）は、指す場所のそばに置く（computeHintPlacement）
+const HINT_GROUPS = [
+    {
+        // 動かして見る: 旗（と、となりの停止ボタン・ルビータブの ▶）・ステージ・キーボード・練習用のパネルを使い、
+        // ステージとパネルを見る
+        press: [
+            HINT_TARGETS.GREEN_FLAG,
+            HINT_TARGETS.STOP_BUTTON,
+            HINT_TARGETS.RUBY_TOOLBAR,
+            HINT_TARGETS.STAGE,
+            HINT_TARGETS.KEYBOARD,
+            HINT_TARGETS.PRACTICE_PARTNER,
+            HINT_TARGETS.PRACTICE_BOARD,
+            HINT_TARGETS.PRACTICE_GAME,
+        ],
+        look: HINT_TARGETS.STAGE,
+        lookPanels: true,
+        corner: HINT_CORNERS.LEFT,
+    },
+    {
+        // スプライト・ステージをえらぶ: えらんだもののプログラムが出るスクリプトエリアを見る
+        press: [HINT_TARGETS.SPRITE_LIST, HINT_TARGETS.BACKDROP],
+        look: HINT_TARGETS.CODE_AREA,
+        corner: HINT_CORNERS.LEFT,
+    },
+    {
+        // 組み立てる: パレット（カテゴリ・下の拡張機能のボタンも）のブロックを、スクリプトエリアに置く
+        press: [HINT_TARGETS.PALETTE, HINT_TARGETS.EXTENSION_BUTTON, HINT_TARGETS.CODE_AREA],
+        look: HINT_TARGETS.CODE_AREA,
+        corner: HINT_CORNERS.RIGHT,
+    },
+    {
+        press: [HINT_TARGETS.RUBY_EDITOR],
+        look: HINT_TARGETS.RUBY_EDITOR,
+        corner: HINT_CORNERS.RIGHT,
+    },
+];
+
+// スプライトエリアでえらんでから、パレットのブロックを置くページ（`steps[].alsoTarget`）。左右のどちらの角に置いても
+// 押す場所が隠れるので、スクリプトエリアの右下に置く
+const TWO_PLACES_GROUP = {
+    look: HINT_TARGETS.CODE_AREA,
+    corner: HINT_CORNERS.CODE_AREA,
+    area: HINT_TARGETS.CODE_AREA,
+};
+
+// 「何行目でしょう？」の問いの札が右の列の下に出ているあいだの、ルビータブのページ（#5207）。画面の右下に置くと問いの札が、
+// 左下に置くとエディタの行の番号が隠れて答えられないので、どのグループもエディタの右下に置く。番号にかからない幅にする
+// （hintGroupMaxWidth）。見る場所はグループのまま
+const LINE_QUIZ_PLACE = { corner: HINT_CORNERS.CODE_AREA, area: HINT_TARGETS.RUBY_EDITOR, keepLineNumbers: true };
+
+// 甲子園の練習ゲームが右の列に出ているあいだの、組み立てるページ（ルビーのエディタも）。画面の右下に置くと練習ゲームが隠れ、
+// マスやターンを確かめながら書けない（#5209）。スクリプトエリア（エディタ）の右側が隠れるのは、人間が認めた
+const practiceGamePlace = (group) => ({
+    corner: HINT_CORNERS.CODE_AREA,
+    area: group.look,
+    keepLineNumbers: group.look === HINT_TARGETS.RUBY_EDITOR,
 });
 
 // Blockly のワークスペースは吹き出しの中にもあるので、コードタブの Blocks の中に限る
@@ -94,12 +169,19 @@ const TARGET_SPECS = {
         sides: [HINT_SIDES.LEFT, HINT_SIDES.INSIDE],
     },
     [HINT_TARGETS.STAGE]: {
-        selectors: ['[class*="stage_stage-wrapper_"]'],
+        selectors: [STAGE_WRAPPER],
+        shownOnly: true,
         sides: [HINT_SIDES.LEFT, HINT_SIDES.BOTTOM, HINT_SIDES.INSIDE],
     },
     [HINT_TARGETS.SPRITE_LIST]: {
-        selectors: ['[data-testid="mobile-sprite-panel"]', '[class*="sprite-selector_sprite-selector_"]'],
-        sides: [HINT_SIDES.LEFT, HINT_SIDES.TOP, HINT_SIDES.INSIDE],
+        // SP では一覧をサイドレールの「スプライト」で開く。閉じているあいだは、そのボタンを指す
+        selectors: [
+            '[data-testid="mobile-sprite-panel"]',
+            '[data-testid="mobile-side-rail-sprite"]',
+            '[class*="sprite-selector_sprite-selector_"]',
+        ],
+        // 右に置くのはサイドレールのボタンを指すときだけ（PC の一覧と SP の開いた一覧は画面の右の端まであって、収まらない）
+        sides: [HINT_SIDES.LEFT, HINT_SIDES.RIGHT, HINT_SIDES.TOP, HINT_SIDES.INSIDE],
     },
     [HINT_TARGETS.SOUNDS_TAB]: {
         selectors: ['[data-testid="mobile-side-rail-sound"]', '[class*="gui_tab_"]:nth-child(3)'],
@@ -254,7 +336,13 @@ const FOCUS_SIDES = {
 
 const toRect = (r) => ({ left: r.left, top: r.top, right: r.right, bottom: r.bottom });
 const isVisibleRect = (r) => r.right - r.left > 0 && r.bottom - r.top > 0;
-const union = (a, b) =>
+/**
+ * 2 つの矩形を合わせた矩形。
+ * @param {?{left: number, top: number, right: number, bottom: number}} a - 矩形。null なら b だけ。
+ * @param {{left: number, top: number, right: number, bottom: number}} b - 矩形。
+ * @returns {{left: number, top: number, right: number, bottom: number}} 合わせた矩形。
+ */
+export const unionRect = (a, b) =>
     a === null
         ? b
         : {
@@ -264,11 +352,51 @@ const union = (a, b) =>
               bottom: Math.max(a.bottom, b.bottom),
           };
 
-const visibleRects = (doc, selectors) =>
+// 練習ゲームなどを右の列に出しているあいだ、ステージは大きさを持ったまま画面の左上に隠れている（visibility: hidden）。
+// `shownOnly` なら、それを除く（隠れた所を指す・照らさないように）
+const isShown = (el) => el.ownerDocument.defaultView.getComputedStyle(el).visibility !== 'hidden';
+const visibleRects = (doc, selectors, shownOnly = false) =>
     selectors
         .flatMap((selector) => Array.from(doc.querySelectorAll(selector)))
+        .filter((el) => !shownOnly || isShown(el))
         .map((el) => toRect(el.getBoundingClientRect()))
         .filter(isVisibleRect);
+
+/**
+ * スマホの画面（MobileGui。サイドレールがある）か。
+ * @param {Document} doc - 探す document。
+ * @returns {boolean} スマホの画面なら true。
+ */
+export const isMobileLayout = (doc) => visibleRects(doc, ['[data-testid="mobile-side-rail"]']).length > 0;
+
+/**
+ * 押す場所のグループ。スマホ（MobileGui。サイドレールがある）はステージが画面の外にあり、置き場所の決まりが合わないので、
+ * グループを使わない（指す場所のそばに置く）。
+ * @param {?string} target - 指す場所（`HINT_TARGETS`）。
+ * @param {Document} doc - 探す document。
+ * @param {?string} [alsoTarget] - 同じページでもう 1 つ押す場所。
+ * @param {?object} [focus] - 指す 1 つのもの。命令一覧を見せるページは、一覧がルビータブの左にあって左の角に置くと隠れるので、
+ *   グループを使わない。
+ * @returns {?{look: string, lookPanels: ?boolean, corner: string, area: ?string, keepLineNumbers: ?boolean}} グループ。
+ *   `area` は `HINT_CORNERS.CODE_AREA` のときに、右下に置く場所。無ければ null。
+ */
+export const hintGroup = (target, doc, alsoTarget = null, focus = null) => {
+    if (focus && focus.kind === HINT_FOCUS.RUBY_COMMAND_LIST) return null;
+    if (isMobileLayout(doc)) return null;
+    if (alsoTarget) return TWO_PLACES_GROUP;
+    const group = HINT_GROUPS.find(({ press }) => press.includes(target)) || null;
+    if (!group) return null;
+    // 問いの札はレッスン 0 の「どこでしょう？」でも出るので、ルビーのエディタが出ているときだけ。右の列が無い・狭くて
+    // 札が入らないとき（part-quiz.js の partQuizPanelPlace）は、札がエディタの下に出る。エディタの右下に置くと札が隠れるので使わない
+    const panel = findHintTargetRect(HINT_TARGETS.PART_QUIZ, doc);
+    const editor = findHintTargetRect(HINT_TARGETS.RUBY_EDITOR, doc);
+    const besideEditor = panel && editor && panel.left >= editor.right;
+    if (besideEditor) return { ...group, ...LINE_QUIZ_PLACE };
+    const besideGame =
+        group.corner === HINT_CORNERS.RIGHT &&
+        visibleRects(doc, TARGET_SPECS[HINT_TARGETS.PRACTICE_GAME].selectors, true).length > 0;
+    return besideGame ? { ...group, ...practiceGamePlace(group) } : group;
+};
 
 /**
  * 指す場所の矩形（viewport 座標）を DOM から探す。
@@ -283,11 +411,11 @@ export const findHintTargetRect = (target, doc) => {
     let rect = null;
     if (spec.union) {
         visibleRects(doc, spec.selectors).forEach((r) => {
-            rect = union(rect, r);
+            rect = unionRect(rect, r);
         });
     } else {
         for (const selector of spec.selectors) {
-            const found = visibleRects(doc, [selector]);
+            const found = visibleRects(doc, [selector], spec.shownOnly);
             if (found.length > 0) {
                 rect = found[0];
                 break;
@@ -300,6 +428,18 @@ export const findHintTargetRect = (target, doc) => {
         });
     }
     return rect && isVisibleRect(rect) ? rect : null;
+};
+
+/**
+ * 押した結果を見る場所の矩形（viewport 座標。出ているものだけ）。照らすときに、押す場所と一緒に明るく残す。
+ * @param {?{look: string, lookPanels: ?boolean}} group - グループ（`hintGroup`）。
+ * @param {Document} doc - 探す document。
+ * @returns {Array<{left: number, top: number, right: number, bottom: number}>} 矩形。
+ */
+export const findHintLookRects = (group, doc) => {
+    if (!group) return [];
+    const look = findHintTargetRect(group.look, doc);
+    return [...(look ? [look] : []), ...(group.lookPanels ? findPracticePanelRects(doc) : [])];
 };
 
 const firstVisible = (doc, selector) =>
@@ -577,20 +717,36 @@ export const scrollRubyEditorBy = (doc, deltaY) => {
     }
 };
 
+// 2 つの矩形が重なるか
+export const rectsOverlap = (a, b) =>
+    Boolean(a && b) && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+
 /**
  * ルビータブのエディタの、何行目かをエディタの真ん中に出す（クイズでまちがえたとき、正しい行が見えていない・問いの札に
- * 隠れているときに、光らせる前に見せる・#3046）。
+ * 隠れているときに、光らせる前に見せる・#3046）。真ん中が `avoid`（問いの札）に隠れるときは、エディタの札に
+ * 隠れていない所（札の上か下の、広いほう）の真ん中に出す。スマホの横向きでは、札がエディタの真ん中まで届く（#4944）。
  * @param {Document} doc - 探す document。
  * @param {number} line - 行（1 から）。
+ * @param {?{left: number, top: number, right: number, bottom: number}} [avoid] - 隠れてはいけない矩形。
  * @returns {boolean} 動かしたら true。エディタが無い・行が無ければ false。
  */
-export const revealRubyLine = (doc, line) => {
+export const revealRubyLine = (doc, line, avoid = null) => {
     try {
         const editor = doc && findRubyEditor(doc);
         const model = editor && editor.getModel();
         if (!model || !Number.isInteger(line) || line < 1 || line > model.getLineCount()) return false;
         // 1 = monaco.editor.ScrollType.Immediate（すぐに動かす。光らせる場所をすぐ求めるため）
         editor.revealLineInCenter(line, 1);
+        const row = rubyLineHitRow(editor, line);
+        if (rectsOverlap(row, avoid)) {
+            const box = editor.getDomNode().getBoundingClientRect();
+            const free =
+                avoid.top - box.top >= box.bottom - avoid.bottom
+                    ? { top: box.top, bottom: avoid.top }
+                    : { top: avoid.bottom, bottom: box.bottom };
+            const wanted = Math.max(free.top, (free.top + free.bottom - (row.bottom - row.top)) / 2);
+            editor.setScrollTop(Math.max(0, editor.getScrollTop() + row.top - wanted));
+        }
         return true;
     } catch (e) {
         return false;
@@ -646,6 +802,47 @@ export const findHintAvoidRects = (doc, target, focus = null) => {
 };
 
 /**
+ * 開いている練習用のパネル（練習相手・基板・甲子園の練習ゲーム）の矩形。ヒントを読みながら操作するので、吹き出しを広げるときに
+ * かぶせない（`hintWideWidth`）。
+ * @param {Document} doc - 探す document。
+ * @returns {Array<{left: number, top: number, right: number, bottom: number}>} 矩形（viewport 座標。出ているものだけ）。
+ */
+export const findPracticePanelRects = (doc) => visibleRects(doc, PRACTICE_PANELS, true);
+
+// ステージと、その上の旗・停止ボタン
+const STAGE_PARTS = [
+    '[class*="stage_stage-wrapper_"]',
+    '[class*="green-flag_green-flag_"]',
+    '[class*="stop-all_stop-all_"]',
+];
+
+/**
+ * スクリプトエリアを指すヒントで、スクリプトのほかに、できるだけふさがないもの。グループの置き場所を使わないスマホで見る
+ * （`hintGroup`）。ページの印（`steps[].noPalette`）で分ける。
+ * - 印の無いページ（パレットのブロックを使うかもしれない）: パレット。使うブロックが吹き出しに隠れないようにする（#4896）。
+ * - 印のあるページ（入れてあるスクリプトを読む・直すだけ）: ステージ（旗・停止ボタンも）。チャレンジを始めて自動で開く
+ *   ヒントがステージのロボットをふさぐと、押すことも見ることもできない（#4756）。パレットの上には出してよい。
+ * ほかの場所を指すヒント（旗の下に出すとステージにかかる）と、ブロック 1 つを指すヒントは、指すもののそばに
+ * 出すほうが大事なので見ない。
+ * @param {Document} doc - 探す document。
+ * @param {?string} target - 指す場所。
+ * @param {?object} [focus] - 指す 1 つのもの（見つかったとき）。
+ * @param {boolean} [noPalette] - パレットを使わないページか。
+ * @returns {?object} 印の無いページは `{palette}`、印のあるページは `{stage, scripts, panels}`（ステージ・置いてある
+ *   スクリプト・かぶせないパネル）。どれも viewport 座標の矩形。見ないときは null。
+ */
+export const findHintClearance = (doc, target, focus = null, noPalette = false) => {
+    if (!doc || target !== HINT_TARGETS.CODE_AREA || focus) return null;
+    if (!noPalette) {
+        const palette = findHintTargetRect(HINT_TARGETS.PALETTE, doc);
+        return palette && { palette };
+    }
+    const stage = visibleRects(doc, STAGE_PARTS).reduce(unionRect, null);
+    if (!stage) return null;
+    return { stage, scripts: visibleRects(doc, [CODE_SCRIPTS]), panels: visibleRects(doc, AVOID_SELECTORS) };
+};
+
+/**
  * 指す場所ごとの、吹き出しを置く側の候補（先に書いたものを優先）。
  * @param {string} target - 指す場所。
  * @returns {Array<string>} 候補（`HINT_SIDES`）。
@@ -693,6 +890,170 @@ export const hintViewport = (doc, win) => {
     return { left, top, width: win.innerWidth, height: win.innerHeight };
 };
 
+// スクリプトエリア（エディタ）の右下に置くとき、その右の端から空ける幅（px。人間がモックアップで決めた値）
+const CODE_AREA_GAP = 5;
+// 行の番号にかからないように狭めるときの、いちばん狭い幅（px。スマホの吹き出しの幅の 16rem と同じ）
+const NARROWEST_BALLOON = 256;
+
+/**
+ * 吹き出しの幅の上限。エディタの行の番号を残すグループ（`keepLineNumbers`）で、番号の右からエディタの右の端までの幅。
+ * 授業の画面（1300×600）では吹き出しの幅（最大 500px）より広く、1024×768 のようにエディタが狭いときに効く。
+ * @param {?{area: ?string, keepLineNumbers: ?boolean}} group - グループ（`hintGroup`）。
+ * @param {Document} doc - 探す document。
+ * @returns {?number} 幅の上限（px）。決めないときは null。
+ */
+export const hintGroupMaxWidth = (group, doc) => {
+    if (!group || !group.keepLineNumbers) return null;
+    const area = findHintTargetRect(group.area, doc);
+    const numbers = visibleRects(doc, ['[data-testid="ruby-editor"] .line-numbers']);
+    if (!area || numbers.length === 0) return null;
+    const numbersRight = Math.max(...numbers.map((r) => r.right));
+    return Math.max(area.right - CODE_AREA_GAP - numbersRight - CODE_AREA_GAP, NARROWEST_BALLOON);
+};
+
+/**
+ * グループで決めた置き場所（画面の下）に置く。下の端は画面の下から margin にそろえ、高い吹き出しでも課題バーに
+ * かからない（`hintViewport` の top の下）。指す場所から離れるので、しっぽは出さない。
+ * @param {object} args - 引数。
+ * @param {string} args.corner - 置き場所（`HINT_CORNERS`）。
+ * @param {{width: number, height: number}} args.balloon - 吹き出しの大きさ。
+ * @param {{width: number, height: number, left: ?number, top: ?number}} args.viewport - 画面の大きさ（`hintViewport`）。
+ * @param {?{right: number}} [args.codeArea] - `HINT_CORNERS.CODE_AREA` のときの、スクリプトエリアかエディタ（グループの
+ *   `area`）。出ていなければ右の角。
+ * @param {number} [args.margin] - 画面の端から空ける幅。
+ * @returns {{left: number, top: number, side: string, arrow: null}} 置き方。
+ */
+export const computeHintCornerPlacement = ({ corner, balloon, viewport, codeArea = null, margin = 8 }) => {
+    let left = corner === HINT_CORNERS.LEFT ? 0 : viewport.width;
+    if (corner === HINT_CORNERS.CODE_AREA && codeArea) left = codeArea.right - CODE_AREA_GAP - balloon.width;
+    return {
+        ...clampHintPosition({ left, top: viewport.height }, balloon, viewport, margin),
+        side: corner,
+        arrow: null,
+    };
+};
+
+// 2 つの矩形が重なる広さ（px²）
+const overlapArea = (a, b) =>
+    Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) *
+    Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+
+// 吹き出しをその幅と高さで置いたときの、パネルごとの隠れる所（隠れなければ null）
+const coveredRects = (place, panels, width, height) => {
+    const { left, top } = place(width, height);
+    return panels.map((panel) => {
+        const covered = {
+            left: Math.max(left, panel.left),
+            top: Math.max(top, panel.top),
+            right: Math.min(left + width, panel.right),
+            bottom: Math.min(top + height, panel.bottom),
+        };
+        return covered.right > covered.left && covered.bottom > covered.top ? covered : null;
+    });
+};
+
+const isInside = (inner, outer) =>
+    inner.left >= outer.left && inner.top >= outer.top && inner.right <= outer.right && inner.bottom <= outer.bottom;
+
+/**
+ * 吹き出しが、絵を縮めていたとき（#5304 の前）のふつうの幅と高さで置いたときには見えていた所を、練習用のパネルで隠すか（#5600）。
+ * 広さで比べると、低く広い吹き出しが、広さは減らしながら、前は触れた部品（センサーのスライダーなど）を新しく隠すことがある。
+ * @param {object} args - 引数。
+ * @param {Function} args.place - 吹き出しの幅と高さ（px）を渡すと、置き方 `{left, top}` を返す関数。
+ * @param {Array<object>} args.panels - 開いている練習用のパネルの矩形（`findPracticePanelRects`）。
+ * @param {number} args.width - いまの幅（px）。
+ * @param {number} args.height - いまの高さ（px）。
+ * @param {number} args.normal - ふつうの幅（px）。
+ * @param {number} args.normalHeight - 絵を縮めていたときの、ふつうの幅での高さ（px）。
+ * @returns {boolean} どれかのパネルで、前は見えていた所を隠すか。
+ */
+export const hintCoversMore = ({ place, panels, width, height, normal, normalHeight }) => {
+    if (panels.length === 0) return false;
+    const before = coveredRects(place, panels, normal, normalHeight);
+    return coveredRects(place, panels, width, height).some(
+        (covered, i) => covered && !(before[i] && isInside(covered, before[i])),
+    );
+};
+
+/**
+ * 置いた吹き出しが、練習用のパネルに重なる広さ。
+ * @param {{left: number, top: number}} position - 吹き出しの左上。
+ * @param {{width: number, height: number}} balloon - 吹き出しの大きさ。
+ * @param {Array<object>} panels - 開いている練習用のパネルの矩形（`findPracticePanelRects`）。
+ * @returns {number} 重なりの広さの合計（px²。かからなければ 0）。
+ */
+export const coveredPanelArea = ({ left, top }, balloon, panels) => {
+    const box = { left, top, right: left + balloon.width, bottom: top + balloon.height };
+    return panels.reduce((sum, panel) => sum + overlapArea(box, panel), 0);
+};
+
+/**
+ * 生徒が動かした吹き出しを、いまの大きさで描く場所（#5616）。ふだんは動かした場所の左上から、画面の内側に収める。
+ * パネルをたたんで広がっているあいだに動かし、開いて狭くなったときは、左の端を保つと、空いたのが右になって開いたパネルを隠す。
+ * そのときだけ右の端を保つ。生徒がパネルの上に置いた（`clear` が false）ときは、そのままにする。
+ * @param {{left: number, top: number, width: number, clear: boolean}} chosen - 動かした場所・そのときの幅・パネルに
+ *   かかっていなかったか。
+ * @param {{width: number, height: number}} balloon - いまの吹き出しの大きさ。
+ * @param {object} viewport - 置いてよい画面の範囲（`hintViewport`）。
+ * @param {Array<object>} panels - 開いている練習用のパネルの矩形（`findPracticePanelRects`）。
+ * @returns {{left: number, top: number}} 描く場所。
+ */
+export const settleDraggedHint = (chosen, balloon, viewport, panels) => {
+    const byLeft = clampHintPosition(chosen, balloon, viewport);
+    const narrowed = chosen.width - balloon.width;
+    if (!chosen.clear || narrowed <= 0) return byLeft;
+    const byRight = clampHintPosition({ left: chosen.left + narrowed, top: chosen.top }, balloon, viewport);
+    return coveredPanelArea(byRight, balloon, panels) < coveredPanelArea(byLeft, balloon, panels) ? byRight : byLeft;
+};
+
+// 広げる幅を決めるときに、少しずつ狭める幅（px）
+const WIDEN_STEP = 4;
+
+/**
+ * 字が読める大きさで入らない絵のために吹き出しを広げるときの幅（#5304）。吹き出しは右の端をそろえて置くことが多く、広げた分は
+ * 左へ伸びる。これから使うブロックのあるパレットを隠さないよう、パレットにかからない所までにする。ヒントを読みながら操作する
+ * 練習用のパネルも、広げないときに見えていた所を隠さない幅までにする（#5564・#5600）。広げると絵が大きく描かれて吹き出しが高くなるので、
+ * パネルとの重なりは、その幅での高さで求める。
+ * @param {object} args - 引数。
+ * @param {Function} args.place - 吹き出しの幅と高さ（px。高さを省くと、いまの高さ）を渡すと、置き方 `{left, top, side}` を返す関数。
+ * @param {?{right: number}} args.palette - パレットの矩形（出ていなければ null）。
+ * @param {Array<object>} [args.panels] - 開いている練習用のパネルの矩形（`findPracticePanelRects`）。
+ * @param {Function} [args.heightAt] - 吹き出しの幅（px）を渡すと、その幅での高さ（px）を返す関数。`panels` があれば要る。
+ * @param {number} [args.normalHeight] - 広げないときの重なりを求める高さ（px）。絵を縮めていたときの高さを渡すと、そのとき
+ *   見えていた所を隠さない（#5600）。省くと `heightAt(normal)`。
+ * @param {number} args.normal - 広げないときの幅の上限（px）。これより狭くはしない。
+ * @param {number} args.wide - 広げるときの幅の上限（px）。
+ * @param {number} [args.rightLimit] - 広げた吹き出しの右の端が、こえてはいけない所（px）。生徒が動かした吹き出しは、左の端を保って
+ *   右へ伸びるので、その先のステージを隠さないように渡す（#5636）。
+ * @returns {number} 幅の上限（px）。
+ */
+export const hintWideWidth = ({
+    place,
+    palette,
+    panels = [],
+    heightAt,
+    normalHeight = null,
+    normal,
+    wide,
+    rightLimit = Infinity,
+}) => {
+    const base = panels.length > 0 && normalHeight === null ? heightAt(normal) : normalHeight;
+    const coversMore = (width) =>
+        panels.length > 0 &&
+        hintCoversMore({ place, panels, width, height: heightAt(width), normal, normalHeight: base });
+    for (let width = wide; width > normal; width -= WIDEN_STEP) {
+        const placement = place(width);
+        // 左下の角は、決まりでパレットの上に置く（パレットを使わないページ）
+        const offPalette = !palette || placement.side === HINT_CORNERS.LEFT || placement.left >= palette.right;
+        if (offPalette && placement.left + width <= rightLimit && !coversMore(width)) return width;
+    }
+    return normal;
+};
+
+// ステージをふさがないために、吹き出しがスクリプトの左の端にかかってよい幅（px）。横に長いスクリプトがあると、
+// スクリプトの左は吹き出しの幅（352px）に少し足りないことがある
+const SCRIPT_EDGE = 40;
+
 /**
  * 吹き出しの置き方を決める。指す場所の横（右 → 左）に収まらないときは下（→ 上）に、
  * それも収まらないときは指す場所の中に置く。場所が無ければ画面の真ん中。
@@ -708,13 +1069,25 @@ export const hintViewport = (doc, win) => {
  *   縦（横に置くとき）・横（縦に置くとき）にずらし、それでもかぶれば指す場所から離す方向にずらす。指す場所に
  *   かからない置き方を先に選び、無ければ指す場所にかかる面積がいちばん小さいもの、それも無ければ、かぶせない
  *   ことはあきらめて今までどおりに置く。指す場所が無い（真ん中に置く）ときも、かぶれば横・縦にずらす。
+ * @param {?object} [args.clearance] - できるだけふさがないパレットかステージ（`findHintClearance`）。指す場所の中に
+ *   置くときに、`avoid` をよけた置き方のうち、それにかからないものを先に選ぶ。無ければ、ステージのときだけ、スクリプトの
+ *   左の端に少しだけ（`SCRIPT_EDGE` まで）かけて画面の左の端に置く。それもできなければ、かかっても `avoid` をよける。
  * @param {number} [args.gap] - 指す場所と吹き出しのすき間。
  * @param {number} [args.margin] - 画面の端から空ける幅。
  * @returns {{left: number, top: number, side: string, arrow: ?{x: number, y: number}}}
  *   吹き出しの左上（viewport 座標）・置いた側・矢印の位置（吹き出しの左上からの相対。無ければ null。ずらした結果、
  *   指す場所の真ん中が吹き出しの辺の外になったときも null — 角に寄せたしっぽは何も指さないため）。
  */
-export const computeHintPlacement = ({ target, balloon, viewport, sides, avoid = [], gap = 12, margin = 8 }) => {
+export const computeHintPlacement = ({
+    target,
+    balloon,
+    viewport,
+    sides,
+    avoid = [],
+    clearance = null,
+    gap = 12,
+    margin = 8,
+}) => {
     const minLeft = (viewport.left || 0) + margin;
     const minTop = (viewport.top || 0) + margin;
     const maxLeft = Math.max(minLeft, viewport.width - balloon.width - margin);
@@ -755,10 +1128,14 @@ export const computeHintPlacement = ({ target, balloon, viewport, sides, avoid =
         right: p.left + balloon.width,
         bottom: p.top + balloon.height,
     });
-    const overlapArea = (a, b) =>
-        Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) *
-        Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
-    const clearOfAvoid = (p) => avoid.every((a) => overlapArea(boxOf(p), a) === 0);
+    const clearOf = (p, rects) => rects.every((a) => overlapArea(boxOf(p), a) === 0);
+    const clearOfAvoid = (p) => clearOf(p, avoid);
+    const clearOfKept = (p) => !clearance || clearOf(p, [clearance.stage || clearance.palette]);
+    // スクリプトにかかっても、左の端だけか（スクリプトの始まりが吹き出しの右の端の近くにある）
+    const onlyScriptEdges = (p) =>
+        clearance.scripts.every(
+            (s) => overlapArea(boxOf(p), s) === 0 || p.left + balloon.width - s.left <= SCRIPT_EDGE,
+        );
     // かぶせない部品をよける置き方の候補（ずらす向きの順。`vertical` なら縦を先に）
     const shifts = (base, vertical) => {
         const tries = [base];
@@ -824,6 +1201,8 @@ export const computeHintPlacement = ({ target, balloon, viewport, sides, avoid =
     if (avoid.length > 0) {
         // かぶせない部品があるとき: 候補ごとに、そのままの置き方とずらした置き方を試す
         let best = null;
+        // 指す場所の中に置く候補（どれも同じ点）のうち、パレット（ステージ）にかからない最初のもの
+        let insideOffKept = null;
         for (const side of order) {
             const make = candidates[side];
             if (!make) continue;
@@ -836,6 +1215,16 @@ export const computeHintPlacement = ({ target, balloon, viewport, sides, avoid =
                 const cost = side === HINT_SIDES.INSIDE ? Infinity : overlapArea(boxOf(p), target);
                 if (cost === 0) return p;
                 if (!best || cost < best.cost) best = { cost, p };
+                if (cost === Infinity && !insideOffKept && clearOfKept(p)) insideOffKept = p;
+            }
+        }
+        // 指す場所の外に置けるなら（cost が有限）そちらが先。中に置くしかないとき・よけられる所が 1 つも無いとき（1024×768 の
+        // 横に長いスクリプト）だけ、パレット（ステージ）をよける
+        if (clearance && (!best || best.cost === Infinity)) {
+            if (insideOffKept) return insideOffKept;
+            if (clearance.stage) {
+                const edge = settle(minLeft, target.top + gap, HINT_SIDES.INSIDE, null);
+                if (clearOfKept(edge) && clearOf(edge, clearance.panels) && onlyScriptEdges(edge)) return edge;
             }
         }
         if (best) return best.p;

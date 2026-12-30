@@ -9,6 +9,7 @@ import MeshV2SeatWaitStep from '../../../src/components/connection-modal/mesh-v2
 import { MeshV2SeatConnect } from '../../../src/containers/mesh-v2-seat-connect.jsx';
 import classroomAPI from '../../../src/lib/classroom-api.js';
 import { seatPickerState } from '../../../src/lib/mesh-v2-seat-connect.js';
+import en from '../../../src/locales/en.js';
 import ja from '../../../src/locales/ja.js';
 
 jest.mock('../../../src/lib/classroom-api.js', () => ({
@@ -19,6 +20,13 @@ jest.mock('../../../src/lib/classroom-api.js', () => ({
 const renderJa = (ui) =>
     render(
         <IntlProvider locale="ja" messages={ja}>
+            {ui}
+        </IntlProvider>,
+    );
+
+const renderEn = (ui) =>
+    render(
+        <IntlProvider locale="en" messages={en}>
             {ui}
         </IntlProvider>,
     );
@@ -63,6 +71,11 @@ describe('MeshV2SeatPickStep', () => {
     test('the summary separates the chosen seats with ・ like the other screens', () => {
         renderJa(<MeshV2SeatPickStep {...pickProps({ chosenSeats: [3, 7, 12] })} />);
         expect(screen.getByTestId('meshV2-seat-summary')).toHaveTextContent('選んだ人: 3・7・12 ／ ホスト: 3番');
+    });
+
+    test('the summary in English has no full-width separator (#5194)', () => {
+        renderEn(<MeshV2SeatPickStep {...pickProps({ chosenSeats: [3, 7, 12] })} />);
+        expect(screen.getByTestId('meshV2-seat-summary')).toHaveTextContent('Chosen: 3, 7, 12 / Host: No. 3');
     });
 
     test('pressing a free seat toggles it', () => {
@@ -130,6 +143,12 @@ describe('MeshV2SeatWaitStep', () => {
         expect(screen.getByTestId('meshV2-seat-wait-note')).toHaveTextContent('ホストの 3番さんを待っています');
         expect(screen.getByTestId('meshV2-seat-status-20')).toHaveTextContent('欠席のため待ちません');
         expect(screen.getByTestId('meshV2-seat-status-7')).toHaveTextContent('あなた');
+    });
+
+    test('the seats in English have no full-width separator (#5194)', () => {
+        renderEn(<MeshV2SeatWaitStep {...waitProps()} />);
+        expect(screen.getByText(/Group of No\. 3, 7, 12, 20/)).toBeInTheDocument();
+        expect(screen.getByTestId('meshV2-seat-elsewhere-warning')).toHaveTextContent('group of No. 12, 15');
     });
 
     test('the warning offers remove / choose again / keep waiting', () => {
@@ -337,6 +356,11 @@ describe('MeshV2InitialStep invitation from a seat group', () => {
             takenSeats: [3, 7, 12],
             meshGroupLimit: 6,
         });
+    });
+
+    test('the invitation in English has no full-width separator (#5194)', async () => {
+        renderEn(<MeshV2InitialStep {...inviteProps([seatGroup('g3', [3, 7, 12], 3, [3, 12])])} />);
+        expect(await screen.findByTestId('meshV2-seat-invite')).toHaveTextContent('Group of No. 3, 7, 12');
     });
 
     test('a late student sees the group that waits for them and can join it', async () => {

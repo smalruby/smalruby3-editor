@@ -1,13 +1,13 @@
-// 先生の「いまの課題の状況」パネルのログイン期限切れ（#1250）を 1300×600 で確かめる。
+// 先生の「課題の状況」パネルのログイン期限切れ（#1250）を 1300×600 で確かめる。
 // classroom API はスタブ（page.route）。トークンが 'expired.token.stub' のとき 401 を返す。
 // - window.smalruby.forceTeacherPanel401() → 期限切れの文言と「再認証する」リンクが出て、
 //   401 を撃ち続けない（ポーリング停止）
 // - 再認証に失敗（?devlogin= はプロバイダの再認証が無い）→ クラス管理が開く
 // - クラス管理を閉じる → 有効なトークンで取り直し、エラーが消える
 // 成功する経路（プロバイダの再認証）は headless では通らないので unit テストで確かめる。
-// 前提: dev server（BASE_URL、既定 localhost:8601）・リポジトリ直下の .env に CLASSROOM_API_ENDPOINT。
+// 前提: dev server（BASE_URL、既定 localhost:8601）。classroom API の宛先はどこでもよい（全部スタブが答える）。
 import { chromium } from 'playwright';
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -18,10 +18,6 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(__dirname, '..', '..');
 const SHOT_DIR = resolve(process.env.SHOT_DIR || resolve(REPO_ROOT, 'tmp', 'verify-teacher-panel-reauth'));
 mkdirSync(SHOT_DIR, { recursive: true });
-
-const envText = readFileSync(resolve(REPO_ROOT, '.env'), 'utf8');
-const API = (envText.match(/^CLASSROOM_API_ENDPOINT=(.+)$/m) || [])[1]?.trim().replace(/^"|"$/g, '').replace(/\/$/, '');
-if (!API) throw new Error('CLASSROOM_API_ENDPOINT missing in .env');
 
 const BASE = process.env.BASE_URL || 'http://localhost:8601/';
 const HEADLESS = process.env.HEADLESS !== 'false';
@@ -47,9 +43,9 @@ const browser = await chromium.launch({ headless: HEADLESS });
 const ctx = await browser.newContext({ viewport: VIEWPORT, locale: 'ja-JP' });
 const page = await ctx.newPage();
 page.on('pageerror', (e) => console.log('[page:err]', e.message));
-await page.route(`${API}/**`, async (route) => {
+await page.route((url) => /classroom/.test(url.host), async (route) => {
     const req = route.request();
-    const path = req.url().slice(API.length).split('?')[0];
+    const path = new URL(req.url()).pathname;
     const method = req.method();
     const cors = { 'Access-Control-Allow-Origin': '*' };
     if (method === 'OPTIONS') {
@@ -124,12 +120,8 @@ log('OK class management opened after a failed re-auth');
 await shot('02-fallback-modal');
 
 // クラス管理を閉じる → パネルが取り直す
-await page.keyboard.press('Escape');
-await sleep(500);
-if (await page.$('[data-testid="classroom-teacher-modal"]')) {
-    await page.click('#classroomTeacherModal [class*="close-button"], [class*="modal_close-button"]');
-}
-await page.waitForSelector('[data-testid="classroom-teacher-modal"]', { state: 'detached', timeout: 10000 });
+await page.click('[data-testid="classroom-teacher-back-to-editor"]');
+await page.waitForSelector('[data-testid="classroom-teacher-modal"]', { state: 'hidden', timeout: 10000 });
 await page.waitForSelector('[data-testid="classroom-teacher-panel-error"]', { state: 'detached', timeout: 10000 });
 log('OK panel reloaded after class management closed (error cleared)');
 await page.waitForSelector('[data-testid="classroom-teacher-panel-seat-40"]', { timeout: 5000 });

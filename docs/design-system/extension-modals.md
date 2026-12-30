@@ -156,7 +156,7 @@
 ## 入出力の設定（アーテックロボの Studuino モード）
 
 スモウルビーだけの画面（`studuino-port-settings-modal/`）。ふつうのモーダルの形で、授業 PC（1300×600）に収めるための値を決めた。
-動きと data-testid は [`../studuino-mode/README.md`](../studuino-mode/README.md) の「入出力の設定のモーダル（実装）」。
+動きと data-testid は [`../studuino-mode/ports.md`](../studuino-mode/ports.md) の「入出力の設定のモーダル（実装）」。
 
 | 部分 | 値 | 理由 |
 |---|---|---|
@@ -177,8 +177,8 @@
 ## 書きこみと切り替えの確認（アーテックロボの Studuino モード）
 
 スモウルビーだけの画面（`studuino-write-modal/`・`studuino-mode-switch-dialog/`）。どちらもふつうのモーダルの形で、
-機器との接続の画面の部品を使う。動きと data-testid は [`../studuino-mode/README.md`](../studuino-mode/README.md) の
-「書きこむ」「モード切替の条件と確認のダイアログ」。
+機器との接続の画面の部品を使う。動きと data-testid は [`../studuino-mode/write.md`](../studuino-mode/write.md) の「書きこむ」と、
+[`../studuino-mode/mode.md`](../studuino-mode/mode.md) の「モード切替の条件と確認のダイアログ」。
 
 | 部分 | 値 | 理由 |
 |---|---|---|

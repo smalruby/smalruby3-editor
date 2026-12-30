@@ -170,6 +170,77 @@ describe('admin endpoints — non-admin is forbidden', () => {
   });
 });
 
+describe('admin endpoints — administrators sign in with Google', () => {
+  const ADMIN = 'admin@example.com';
+  const adminRoutes: Array<[string, string, Record<string, string>, unknown]> = [
+    ['GET', '/admin/bug-reports', {}, undefined],
+    ['GET', '/admin/bug-reports/r1', { reportId: 'r1' }, undefined],
+    ['PATCH', '/admin/bug-reports/r1', { reportId: 'r1' }, { status: 'resolved' }],
+    ['GET', '/admin/admins', {}, undefined],
+    ['POST', '/admin/admins', {}, { email: 'x@example.com' }],
+    ['DELETE', '/admin/admins/x@example.com', { email: 'x@example.com' }, undefined],
+  ];
+  const msToken = [{ alg: 'RS256' }, { iss: 'https://login.microsoftonline.com/common/v2.0' }]
+    .map(part => Buffer.from(JSON.stringify(part)).toString('base64url')).concat('sig').join('.');
+
+  const loadWithMicrosoftUser = () => {
+    const handler = loadHandler();
+    require('jose').jwtVerify.mockResolvedValue({
+      payload: {
+        iss: 'https://login.microsoftonline.com/common/v2.0', oid: 'ms-oid', email: ADMIN, xms_edov: true,
+      },
+    });
+    return handler;
+  };
+
+  beforeEach(() => {
+    process.env.STAGE = 'prod';
+    process.env.MICROSOFT_CLIENT_ID = 'ms-client';
+    process.env.CORS_ALLOWED_ORIGINS = 'http://localhost:8601';
+    mockSend.mockReset();
+  });
+
+  afterEach(() => {
+    jest.dontMock('google-auth-library');
+    delete process.env.MICROSOFT_CLIENT_ID;
+  });
+
+  test.each(adminRoutes)('%s %s is 403 for a Microsoft login, even with a bootstrap email', async (method, path, params, body) => {
+    process.env.BOOTSTRAP_ADMIN_EMAILS = ADMIN;
+    const res = await loadWithMicrosoftUser()(makeEvent(method, path, params, body, msToken));
+    expect(res.statusCode).toBe(403);
+    expect(mockSend).not.toHaveBeenCalled();
+  });
+
+  test('is 403 for a Microsoft login even with an Admins-table row', async () => {
+    process.env.BOOTSTRAP_ADMIN_EMAILS = '';
+    mockSend.mockResolvedValue({ Item: { email: ADMIN }, Items: [] });
+    const res = await loadWithMicrosoftUser()(makeEvent('GET', '/admin/bug-reports', {}, undefined, msToken));
+    expect(res.statusCode).toBe(403);
+  });
+
+  test('a Microsoft user can still list their own reports', async () => {
+    process.env.BOOTSTRAP_ADMIN_EMAILS = '';
+    mockSend.mockResolvedValue({ Items: [] });
+    const res = await loadWithMicrosoftUser()(makeEvent('GET', '/bug-reports', {}, undefined, msToken));
+    expect(res.statusCode).toBe(200);
+  });
+
+  test('a Google login with an admin email is allowed', async () => {
+    process.env.BOOTSTRAP_ADMIN_EMAILS = ADMIN;
+    jest.doMock('google-auth-library', () => ({
+      OAuth2Client: jest.fn(() => ({
+        verifyIdToken: async () => ({ getPayload: () => ({ sub: 'g-sub', email: ADMIN, email_verified: true }) }),
+      })),
+    }));
+    mockSend.mockResolvedValue({ Items: [] });
+    const googleToken = ['{}', '{"iss":"https://accounts.google.com"}']
+      .map(part => Buffer.from(part).toString('base64url')).concat('sig').join('.');
+    const res = await loadHandler()(makeEvent('GET', '/admin/bug-reports', {}, undefined, googleToken));
+    expect(res.statusCode).toBe(200);
+  });
+});
+
 describe('admin endpoints — bootstrap admin is allowed', () => {
   beforeEach(() => {
     process.env.DEV_BYPASS_TOKEN = DEV_TOKEN;

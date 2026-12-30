@@ -36,10 +36,10 @@ unit テスト全体を 4 ワーカーで流し（約 4.3 GB）、同時に別�
 | ルートの `npm run lint` | 秘密の検査・hosting のテスト・scratch-vm と scratch-gui の**全ファイル**の eslint と prettier | `bin/lint-changed`（変えたファイルだけ）。無いあいだは、変えたパッケージのディレクトリで `npx eslint --max-warnings 0 <files>` と `npx prettier --check --ignore-unknown <files>`。全体は CI |
 | jest のまとまった実行 | 4 ワーカーで約 4.3 GB。ファイルを指定しても 1 回で 1.8 GB ほど | ファイルを指定して `--runInBand`。ディレクトリ・全体は CI |
 | integration テスト（Selenium） | chromedriver と chromium。途中で止めると親を失って何日も残る | 関係するファイルだけ。終わったら下の「後片付け」で残りを確かめる |
-| webpack（dev server・`build:dev`） | 約 0.9 GB。`npx` のラッパーだけを止めると webpack の子が残る | 同時に 2 つ立てない。止めるときは webpack のプロセスそのものを止める |
+| webpack（dev server・`build:dev`） | dev server は 1 つで 2〜3 GB。`npx` のラッパーだけを止めると webpack の子が残る | **画面は CI のブランチのプレビューで確かめる**（`tools/autopilot/bin/preview-status --pr <PR> --wait 9` で待つ。確かめのスクリプトは `tools/playwright-verify/on-preview.mjs --pr <PR> <script>`）。手元で要るときだけ `tools/autopilot/bin/dev-server start`（コンテナで 1 つ・最長 15 分）。使えないと言われたら、待たずにプレビューで |
 | scratch-vm の tap の全体 | 全ファイルを流すと長く重い | ファイルを指定し、`--disable-coverage` を付ける |
 | `npm install` を 2 か所で同時に | node_modules は named volume で共有しているので、壊れることがある | 同時に走らせない |
-| Playwright（headless の確認） | ブラウザ 1 つで数百 MB。止め忘れが残る | 1 つずつ。終わったら閉じる |
+| Playwright（headless の確認） | 開いているエディタ 1 枚で約 400 MB と、何もしなくても 0.2〜0.4 コア | **ブラウザはコンテナで 1 つを使い回す**（worker と `on-preview.mjs` では自動。同時にスクリプト 3 本（1 つの作業で 2 本）・画面 5 枚まで）。確かめることを 1 本にまとめ、画面 1 枚を使い回す（幅は `setViewportSize`、やり直しは `reload`）。スクリプトを `&` で並べない。使い終わった画面はすぐ閉じる |
 
 ## develop を取りこむとき（コンフリクトを解くとき）
 
@@ -62,8 +62,8 @@ unit テスト全体を 4 ワーカーで流し（約 4.3 GB）、同時に別�
   （`pkill -f` のような広い一致は使わない）。autopilot の worker は `tools/autopilot/bin/cleanup-leftovers` で
   まとめて確かめて止める。
 - webpack は自分のコマンド行を `webpack` に書き換えるので、`pgrep -f 'webpack serve'` では見つからない。
-  dev server は `setsid -f` で起動して PGID を記録し、プロセスグループごと止める
-  （手順の正は `tools/autopilot/prompts/autopilot-verify.md` の「dev server の起動と停止」）。
+  AI（セッション・worker）の dev server は `tools/autopilot/bin/dev-server start` / `stop` で動かし、`npm start` を直接使わない
+  （人間が `/app` で動かすのは、これまでどおり `npm start` でよい）。
 - 「終わるまで待つ」ループに `pgrep -f <パターン>` を使わない。ループ自身のコマンド行に一致して
   永久に終わらないことがある。待つときは、バックグラウンド実行の通知か `gh pr checks --watch` を使う。
 

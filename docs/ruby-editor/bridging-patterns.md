@@ -331,7 +331,7 @@ say(@h.length)
   - attr_accessor（`attr_reader` / `attr_writer`）の変数は、initialize に書かなくても変数ができるので、生成器はふだん initialize に書かない。initialize で値を入れた attr_accessor の変数だけ、名前を `@ruby:initialize:attr=hp+mp` に残し、生成器はその変数を initialize に書く。
   - 注釈の部分は、かっこの外の `,` で区切って読む（`super=(foo(1)),attr=hp` の `super(foo(1))` もそのまま戻る）。
 - **class の中の順**: 生成器は class の中を `set_xxx`・`def initialize`・`include`・`attr_accessor`・スクリプトの順に書く。変換器は書いた順を持たないので、ほかの順に書いたコード（`attr_accessor` を `def initialize` より先に書くなど）は、往復するとこの順になる。この順に書いたコードは同じコードに戻る。
-- **module**: module のメソッドは、include したスプライトの定義ブロックとして作り、`@ruby:module_source:<module 名>` を付ける。生成器はこの注釈の定義ブロックを `module ... end` にまとめて書く。ほかのスプライトの同じ module は `module-sync.js` が同じ内容にそろえる。module の前の `#` コメントは、スプライトのコメントに `\n@ruby:module:<module 名>` を付けて残す。
+- **module**: module のメソッドは、include したスプライトの定義ブロックとして作り、`@ruby:module_source:<module 名>` を付ける。生成器はこの注釈の定義ブロックを `module ... end` にまとめて書く。ほかのスプライトの同じ module は `module-sync.js` が同じ内容にそろえる（v2）。そろえるのは、編集した Ruby をブロックへ変える HOC（`ruby-to-blocks-converter-hoc.jsx`）が apply したあと。Ruby タブを離れるときだけでなく、保存・緑の旗など HOC を通る変換のどれでもそろう。module の前の `#` コメントは、スプライトのコメントに `\n@ruby:module:<module 名>` を付けて残す。
 - **super**: スプライトのメソッドが module の同じ名前のメソッドを `super` で呼ぶとき、module 側の定義を `_super_<メソッド>_<番号>_` に名前を変えて作り、`@ruby:module_source:<module 名>:super_of:<元の名前>` を付ける。`super` はその定義の呼び出しブロックになり、`@ruby:super`（引数あり）か `@ruby:super:forwarding`（引数なし）を付ける。値として使う `super` は `,@ruby:return:<名前>` も付く（→ P2）。
 - **Ruby v1 に戻せない**: `@ruby:class` / `@ruby:module_source` があるプロジェクトは、設定で Ruby v1 に切りかえられない（`settings-menu.jsx` / `mobile-drawer.jsx`）。
 
@@ -822,7 +822,7 @@ _1_文字えらぶ(1)
 
 **Ruby で書きたいこと**: Studuino モードの作品の、ポートにつないだ部品（入出力の設定）と、その部品を動かす・読むこと。例: `studuino do` の中の `light_sensor :A6` と、`studuino.light_sensor`・`studuino.dc_motor(:M1).speed = 80`。
 
-**Scratch での表し方**: ポートの設定はブロックではなく、作品の `extensionStorage.smalrubotS1`（`docs/studuino-mode/README.md` の「保存の形」）。部品はポートのメニューを持つ部品のブロック（`smalrubotS1_studuino*`）。
+**Scratch での表し方**: ポートの設定はブロックではなく、作品の `extensionStorage.smalrubotS1`（`docs/studuino-mode/ports.md` の「保存の形」）。部品はポートのメニューを持つ部品のブロック（`smalrubotS1_studuino*`）。
 
 - **宣言**: 生成器は、Studuino モードのときだけ、ステージのコードの先頭に `studuino do ... end` を設定から書く（`ruby-generator/smalrubot_s1.js` の `studuinoDeclaration_` を `code-finisher.js` が呼ぶ）。変換器は、変換の前（分析の段）にステージの一番外の `studuino do` を読み（`studuino-mode.js` の `_analyzeStuduino`）、ブロックは作らず、ブロックを書きこむときに設定を置きかえて Studuino モードにする（`target-applier.js` から `_applyStuduinoSettings`）。`visitCallNode` の先頭で `studuino do` を飛ばす（`_visitStuduinoDeclaration`）。注釈は使わない（設定は `extensionStorage` にあるので）。
 - **部品の呼び出し**: `studuino.<部品の内部の名前>`、同じ種類の部品が 2 つ以上なら `studuino.<部品の内部の名前>(:<ポート>)`。メソッドの名前にポートを入れない（gem で部品の種類ごとに 1 つのメソッドにするため）。生成器は、その種類の部品がちょうど 1 つつながっていて、それがブロックのポートのときだけポートを省く（`studuino-ruby.js` の `partCallCode`）。部品・メソッド・opcode・引数の表は `src/lib/studuino-ruby/studuino-ruby.js` の 1 か所にあり、生成器・変換器・ふりがなが使う。`studuino.led(:A0)` はいったん `ruby_expression`（文字は `studuino.led(:A0)`）になり、続く `.on` の変換器が部品のブロックに変える。通常モードの命令（`studuino.turn_led_on(:left)` など）とは名前が違うのでぶつからない。古い `studuino.led("left", true)`（引数 2 つ）も、引数の数で部品の呼び出しと分かれる。

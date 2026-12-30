@@ -158,10 +158,44 @@ describe('Lesson 0 (#2134)', () => {
             driver.executeScript(`return document.querySelector('[data-testid="lesson-hint-position"]').textContent`);
         const waitForPage = (n) =>
             driver.wait(async () => new RegExp(`\\b${n}\\D+7\\b`).test(await page()), 5000, `hint page ${n}`);
+        // どのページでも、名前の札は課題バーの文にかからない（#5305）
+        const labelsOnTask = async () => {
+            await driver.sleep(700); // 札の置き直しは 0.5 秒ごと
+            return driver.executeScript(
+                `const t = document.querySelector('[data-testid="lesson-task-bar-task"]').getBoundingClientRect();
+                return Array.from(document.querySelectorAll('[data-part-names-label][data-placed="true"]'))
+                    .filter((el) => {
+                        const r = el.getBoundingClientRect();
+                        return r.left < t.right && t.left < r.right && r.top < t.bottom && t.top < r.bottom;
+                    })
+                    .map((el) => el.getAttribute('data-part-names-label'));`,
+            );
+        };
+        // 出ているタブの札のしっぽは、自分のタブの幅（横から指すときは高さ）の中を指す（#5538）
+        const tabLabelsOffTheirTab = () =>
+            driver.executeScript(
+                `return ['codeTab', 'costumesTab', 'soundsTab', 'rubyTab'].filter((name) => {
+                    const part = (kind) => document.querySelector('[data-testid="lesson-part-names-' + kind + '-' + name + '"]');
+                    const arrow = part('arrow');
+                    if (!arrow) return false;
+                    const label = part('label').getBoundingClientRect();
+                    const tab = part('frame').getBoundingClientRect();
+                    return arrow.style.left
+                        ? label.left + parseFloat(arrow.style.left) < tab.left || label.left + parseFloat(arrow.style.left) > tab.right
+                        : label.top + parseFloat(arrow.style.top) < tab.top || label.top + parseFloat(arrow.style.top) > tab.bottom;
+                });`,
+            );
         await waitForPage(1);
+        expect(await labelsOnTask()).toEqual([]);
+        expect(await tabLabelsOffTheirTab()).toEqual([]);
+        // 指せない札は出さないが、囲む枠は残る
+        expect(await attrByTestId('lesson-part-names-label-rubyTab', 'data-placed')).toBe('false');
+        expect(await countByTestId('lesson-part-names-frame-rubyTab')).toBe(1);
         expect(await attrByTestId('lesson-hint', 'data-target')).toBe('costumes-tab');
         await clickAt(await centerOf('[class*="gui_tab_"]:nth-child(2)'));
         await waitForPage(2);
+        expect(await labelsOnTask()).toEqual([]);
+        expect(await tabLabelsOffTheirTab()).toEqual([]);
         // 2 つめの絵（一覧の 2 つめ）を押すと、音タブのページへ
         const second = await driver.executeScript(
             `const r = document.querySelectorAll('[class*="selector_list-item_"]')[1].getBoundingClientRect();
@@ -169,8 +203,19 @@ describe('Lesson 0 (#2134)', () => {
         );
         await clickAt(second);
         await waitForPage(3);
+        expect(await labelsOnTask()).toEqual([]);
+        expect(await tabLabelsOffTheirTab()).toEqual([]);
         await clickAt(await centerOf('[class*="gui_tab_"]:nth-child(3)'));
         await waitForPage(4);
+        expect(await labelsOnTask()).toEqual([]);
+        expect(await tabLabelsOffTheirTab()).toEqual([]);
+        // 札が重なっていた所にマウスを乗せると、課題の全文が出る
+        const task = await driver.executeScript(
+            `const r = document.querySelector('[data-testid="lesson-task-bar-task"]').getBoundingClientRect();
+            return { x: Math.round(r.left + 90), y: Math.round((r.top + r.bottom) / 2) };`,
+        );
+        await driver.actions().move({ origin: 'viewport', x: task.x, y: task.y }).perform();
+        await findByXpath(byTestId('lesson-task-bar-full-text'));
         expect(await getLogs()).toEqual([]);
     });
 

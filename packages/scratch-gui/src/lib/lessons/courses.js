@@ -240,6 +240,10 @@ export const defineChallenge = (def) =>
         // ruby = ブロックの絵の右に並べて見せる Ruby の文（Ruby のコース。blocks と同じく locale ごとにも書ける）、
         // spotlight = はじめて開いたチャレンジだけ周りを暗くして指す場所を照らす、
         // advanceOn = できたら自分で次のページへ進む操作（`autoAdvanceHints` のレッスンだけ・hint-advance.js）
+        // alsoTarget = 同じページでもう 1 つ押す場所（スプライトをえらんでから、パレットのブロックを置くページ。吹き出しを
+        // どちらも隠さない所に置く・hint-targets.js の hintGroup）、
+        // noPalette = パレットを使わないページ（入れてあるスクリプトを読む・直すだけ）。スマホで、スクリプトエリアを指す
+        // 吹き出しを、ステージをふさがないようパレットの上に出してよい（hint-targets.js の findHintClearance）
         steps: (def.steps || []).map((step) => ({
             title: null,
             target: null,
@@ -248,6 +252,8 @@ export const defineChallenge = (def) =>
             ruby: null,
             spotlight: false,
             advanceOn: null,
+            alsoTarget: null,
+            noPalette: false,
             ...step,
         })),
     });
@@ -312,9 +318,10 @@ export const defineLesson = ({
  * @param {Array<string>} [def.baseChallenges] - コースの土台のチャレンジ id（じゅんびチェックで聞く・#2299）。
  * @param {string} [def.category] - カテゴリ（`COURSE_CATEGORIES`・#2792）。
  * @param {{grades: Array<number>, subject: string}} [def.audience] - 対象の学年の範囲（通しの数）と教科（`SUBJECTS`）。
- * @param {Array<{id: string, kind: string, url: ?string}>} [def.materials] - 関連する教材（#2795）。題名と一言は
- *   `gui.lessons.material.<id>.title` / `.note`。「できた！」で使う短い題名と短い一言は `.shortTitle` / `.shortNote`
- *   （任意・#3292）。`url` が無ければリンクなしで出す。
+ * @param {Array<{id: string, kind: string, url: ?string, editions: ?Array<{from: string, url: string}>}>} [def.materials] -
+ *   関連する教材（#2795）。題名と一言は `gui.lessons.material.<id>.title` / `.note`。「できた！」で使う短い題名と短い一言は
+ *   `.shortTitle` / `.shortNote`（任意・#3292）。`url` が無ければリンクなしで出す。`editions`（任意・#5551）は標準課題の新しい
+ *   年度版で、`from` の 0 時（日本時間）から `url` の代わりに開く（古い日から並べる。`material-url.js`）。
  * @param {object} [def.setup] - コースのどのチャレンジにも当てる setup（`lib/lessons/challenge-setup.js`。言語の既定を
  *   上書きし、チャレンジの setup に上書きされる）。小学生向けの Ruby のコースのふりがなモード（`{rubyMode: 'furigana'}`・#3045）。
  * @param {boolean} [def.hideAnswer] - 答えを見せないコースか（#4437）。true なら、ヒントの最後の手段に「正解のプログラムを
@@ -355,10 +362,11 @@ export const defineCourse = ({
     // チャレンジでもよい）。じゅんびチェック（レッスン 0 の `readinessCheck`）は、この 1 つに 1 問ずつ聞く
     baseChallenges: [...baseChallenges],
     // 関連する教材（#2795）: レッスン表のコース名の下と「できた！」の 1 行のカルーセルで紹介する
-    materials: materials.map(({ id: materialId, kind, url = null }) => ({
+    materials: materials.map(({ id: materialId, kind, url = null, editions = null }) => ({
         id: materialId,
         kind,
         url,
+        ...(editions ? { editions } : {}),
         title: message(`gui.lessons.material.${materialId}.title`),
         note: message(`gui.lessons.material.${materialId}.note`),
         // 短い題名と短い一言（#3292）: 幅の狭い「できた！」の画面で、省かずに出すため。無い教材は null（長い文言を使う）
@@ -367,10 +375,20 @@ export const defineCourse = ({
     })),
 });
 
+const isHttpsUrl = (url) => typeof url === 'string' && url.startsWith('https://');
+
+// 教材の年度版: 日付（YYYY-MM-DD）と https の URL。古い日から並べる
+const areEditionsValid = (editions) =>
+    editions.every(
+        ({ from, url }, i) =>
+            /^\d{4}-\d{2}-\d{2}$/.test(from) && isHttpsUrl(url) && (i === 0 || from > editions[i - 1].from),
+    );
+
 // 教材のリンクは https だけ（新しいタブで開く外のページ）。無ければ null（リンクなしで書名だけを出す）
 const isMaterialValid = (material) =>
     Object.values(MATERIAL_KINDS).includes(material.kind) &&
-    (material.url === null || (typeof material.url === 'string' && material.url.startsWith('https://')));
+    (material.url === null || isHttpsUrl(material.url)) &&
+    areEditionsValid(material.editions || []);
 
 const isGrade = (value) => Number.isInteger(value) && value >= GRADE_MIN && value <= GRADE_MAX;
 
@@ -910,6 +928,7 @@ const blocksLesson1 = defineLesson({
                 // 複製して変えたあとの、下向き矢印のかたまり
                 {
                     target: HINT_TARGETS.CODE_AREA,
+                    noPalette: true,
                     blocks: 'when_key_pressed("down arrow") do\n  self.y += -10\nend\n',
                 },
                 { target: HINT_TARGETS.STAGE },
@@ -1058,7 +1077,8 @@ const blocksLesson2 = defineLesson({
                 // 「ずっと」の中に入れた並びで描く（#1582）
                 { target: HINT_TARGETS.PALETTE, blocks: 'loop do\n  point_towards("_mouse_")\nend\n' },
                 { target: HINT_TARGETS.PALETTE, blocks: 'loop do\n  point_towards("_mouse_")\n  move(10)\nend\n' },
-                { target: HINT_TARGETS.GREEN_FLAG, spotlight: true },
+                // マウスをステージの上で動かすので、ネコをふさがないようにステージを指す（旗を指すと、吹き出しがネコにかかる・#4927）
+                { target: HINT_TARGETS.STAGE, spotlight: true },
             ]),
             debug: debugTips('blocks-l2-chase', 2),
             goal: [
@@ -1109,7 +1129,8 @@ const blocksLesson2 = defineLesson({
                         en: 'if touching?("_mouse_")\n  say("That tickles!")\nelse\n  say("Touch me")\nend\n',
                     },
                 },
-                { target: HINT_TARGETS.GREEN_FLAG, spotlight: true },
+                // マウスをネコに重ねるので、ネコをふさがないようにステージを指す（旗を指すと、吹き出しがネコにかかる・#4927）
+                { target: HINT_TARGETS.STAGE, spotlight: true },
             ]),
             debug: debugTips('blocks-l1-if', 3),
             // then と else の両方の「言う」が動いた = ちがうセリフを 2 種類言った
@@ -1358,6 +1379,7 @@ const blocksLesson3 = defineLesson({
                 { target: HINT_TARGETS.SPRITE_LIST, spotlight: true },
                 {
                     target: HINT_TARGETS.SPRITE_LIST,
+                    alsoTarget: HINT_TARGETS.PALETTE,
                     blocks: {
                         ja: 'when_clicked do\n  broadcast("あいさつ")\nend\n',
                         'ja-Hira': 'when_clicked do\n  broadcast("あいさつ")\nend\n',
@@ -2189,6 +2211,7 @@ const chatLesson3 = defineLesson({
                 { target: HINT_TARGETS.SPRITE_LIST, spotlight: true },
                 {
                     target: HINT_TARGETS.PALETTE,
+                    alsoTarget: HINT_TARGETS.SPRITE_LIST,
                     blocks: chatL3Code((w) => `when_flag_clicked do\n  ask("${w.ask}")\n  ${w.v} = answer\nend\n`),
                 },
                 {
@@ -2197,6 +2220,7 @@ const chatLesson3 = defineLesson({
                 },
                 {
                     target: HINT_TARGETS.SPRITE_LIST,
+                    alsoTarget: HINT_TARGETS.PALETTE,
                     blocks: chatL3Code((w) => `when_receive("${w.message}") do\n  say(${w.v}, 3)\nend\n`),
                 },
                 { target: HINT_TARGETS.GREEN_FLAG },
@@ -2266,10 +2290,12 @@ const chatLesson3 = defineLesson({
                 { target: HINT_TARGETS.PRACTICE_PARTNER, classroom: true },
                 {
                     target: HINT_TARGETS.PALETTE,
+                    alsoTarget: HINT_TARGETS.SPRITE_LIST,
                     blocks: chatL3Code((w) => `when_key_pressed("space") do\n  broadcast("${w.wave}")\nend\n`),
                 },
                 {
                     target: HINT_TARGETS.SPRITE_LIST,
+                    alsoTarget: HINT_TARGETS.PALETTE,
                     blocks: chatL3Code((w) => `when_receive("${w.wave}") do\n  say("${w.hi}", 2)\nend\n`),
                 },
                 { target: HINT_TARGETS.KEYBOARD },
@@ -2340,7 +2366,7 @@ const chatLesson3 = defineLesson({
             steps: withDiagramFirst('chat-l3-mesh-variable', [
                 connectStep(),
                 roleStep(),
-                { target: HINT_TARGETS.PALETTE },
+                { target: HINT_TARGETS.PALETTE, alsoTarget: HINT_TARGETS.SPRITE_LIST },
                 {
                     target: HINT_TARGETS.PALETTE,
                     blocks: chatL3Code((w) => `when_key_pressed("1") do\n  ${w.myMood} = "${w.happy}"\nend\n`),
@@ -2352,6 +2378,7 @@ const chatLesson3 = defineLesson({
                 { target: HINT_TARGETS.PRACTICE_PARTNER },
                 {
                     target: HINT_TARGETS.SPRITE_LIST,
+                    alsoTarget: HINT_TARGETS.PALETTE,
                     blocks: chatL3Code(
                         (w) => `when_clicked do\n  say(mesh.sensor_value("${w.partnerMood}"), 2)\nend\n`,
                     ),
@@ -2596,6 +2623,7 @@ const chatLesson4 = defineLesson({
             steps: withDiagramFirst('chat-l4-send-once', [
                 {
                     target: HINT_TARGETS.PALETTE,
+                    alsoTarget: HINT_TARGETS.SPRITE_LIST,
                     blocks: chatL4Code((w) => `when_flag_clicked do\n  ask("${w.ask}")\n  ${w.v} = answer\nend\n`),
                 },
                 {
@@ -2766,6 +2794,7 @@ const chatLesson4 = defineLesson({
                 { target: HINT_TARGETS.SPRITE_LIST },
                 {
                     target: HINT_TARGETS.PALETTE,
+                    alsoTarget: HINT_TARGETS.SPRITE_LIST,
                     blocks: chatL4Code(
                         (w) =>
                             `when_flag_clicked do\n  ask("${w.askName}")\n  ${w.nv} = answer\n  ask("${w.ask}")\nend\n`,
@@ -2863,8 +2892,8 @@ const chatLesson4 = defineLesson({
             },
             steps: withDiagramFirst('chat-l4-dm', [
                 connectStep('group'),
-                { target: HINT_TARGETS.CODE_AREA, blocks: chatL4Dm },
-                { target: HINT_TARGETS.SPRITE_LIST, blocks: chatL4DmReceive },
+                { target: HINT_TARGETS.CODE_AREA, alsoTarget: HINT_TARGETS.SPRITE_LIST, blocks: chatL4Dm },
+                { target: HINT_TARGETS.SPRITE_LIST, alsoTarget: HINT_TARGETS.PALETTE, blocks: chatL4DmReceive },
                 { target: HINT_TARGETS.PRACTICE_PARTNER },
                 { target: HINT_TARGETS.GREEN_FLAG },
             ]),
@@ -3105,6 +3134,7 @@ const chatLesson5 = defineLesson({
                 roleStep(),
                 {
                     target: HINT_TARGETS.SPRITE_LIST,
+                    alsoTarget: HINT_TARGETS.PALETTE,
                     blocks: chatL5Code(
                         (w) =>
                             `when_receive("${w.partnerMessage}") do\n  say(mesh.sensor_value("${w.partnerMessage}"))\n` +
@@ -3115,7 +3145,7 @@ const chatLesson5 = defineLesson({
                     target: HINT_TARGETS.PALETTE,
                     blocks: chatL5Code((w) => `when_clicked do\n  broadcast("${w.myRead}")\nend\n`),
                 },
-                { target: HINT_TARGETS.SPRITE_LIST, blocks: chatL5ReadSay },
+                { target: HINT_TARGETS.SPRITE_LIST, alsoTarget: HINT_TARGETS.PALETTE, blocks: chatL5ReadSay },
                 { target: HINT_TARGETS.PRACTICE_PARTNER },
                 // 送る側（シマラビ）のプログラムは 4-3 の答えのまま
                 { target: HINT_TARGETS.GREEN_FLAG, blocks: chatL4SendRepeat },
@@ -3180,6 +3210,7 @@ const chatLesson5 = defineLesson({
                 { target: HINT_TARGETS.SPRITE_LIST, blocks: chatL5NgStage },
                 {
                     target: HINT_TARGETS.PALETTE,
+                    alsoTarget: HINT_TARGETS.SPRITE_LIST,
                     blocks: chatL5Code(
                         (w) => `if ${w.ng}.include?(answer)\n  say("${w.cannotSend}", 2)\nelse\nend\n`,
                     ),
@@ -3242,6 +3273,7 @@ const chatLesson5 = defineLesson({
                 { target: HINT_TARGETS.SPRITE_LIST },
                 {
                     target: HINT_TARGETS.PALETTE,
+                    alsoTarget: HINT_TARGETS.SPRITE_LIST,
                     blocks: chatL5Code((w) => `when_receive("${w.partnerMessage}") do\nend\n`),
                 },
                 {
@@ -3300,6 +3332,7 @@ const chatLesson5 = defineLesson({
                 { target: HINT_TARGETS.SPRITE_LIST },
                 {
                     target: HINT_TARGETS.PALETTE,
+                    alsoTarget: HINT_TARGETS.SPRITE_LIST,
                     blocks: chatL5Code((w) => `when_flag_clicked do\n  ask("${w.askPassword}")\nend\n`),
                 },
                 {
@@ -3375,8 +3408,8 @@ const chatLesson5 = defineLesson({
                 // 最初から入っている 4-3 の答え（シマラビが聞いて送り、シマネコが相手のメッセージを言う）。2 つの
                 // スプライトのプログラムの話なので、絵は描かずに文で書く（1 つの吹き出しに 2 つは収まらない）
                 { target: HINT_TARGETS.SPRITE_LIST },
-                { target: HINT_TARGETS.PALETTE, blocks: chatL5StampSend },
-                { target: HINT_TARGETS.SPRITE_LIST, blocks: chatL5StampReceive },
+                { target: HINT_TARGETS.PALETTE, alsoTarget: HINT_TARGETS.SPRITE_LIST, blocks: chatL5StampSend },
+                { target: HINT_TARGETS.SPRITE_LIST, alsoTarget: HINT_TARGETS.PALETTE, blocks: chatL5StampReceive },
                 { target: HINT_TARGETS.PRACTICE_PARTNER },
                 { target: HINT_TARGETS.GREEN_FLAG, blocks: chatL4SendRepeat },
             ]),
@@ -4441,7 +4474,7 @@ const ctrlLesson5 = defineLesson({
             },
             steps: withDiagramFirst('ctrl-l5-slow-car', [
                 // 最初から入っているプログラム（土台）をそのまま描く（帽子のブロックをどこかのヒントに描く決まり）
-                { target: HINT_TARGETS.CODE_AREA, blocks: CTRL_L5_CAR_BASE },
+                { target: HINT_TARGETS.CODE_AREA, noPalette: true, blocks: CTRL_L5_CAR_BASE },
                 {
                     target: HINT_TARGETS.PALETTE,
                     blocks: 'if studuino.sensor_value(:ir_a4) > 300\nelse\nend\nstuduino.action(:forward)\n',
@@ -4492,7 +4525,7 @@ const ctrlLesson5 = defineLesson({
             steps: withDiagramFirst('ctrl-l5-doorbell', [
                 connectStep(),
                 // 最初から入っている受け取る側のプログラム（帽子のブロックをどこかのヒントに描く決まり）
-                { target: HINT_TARGETS.CODE_AREA, blocks: ctrlL5Code(ctrlL5Receiver) },
+                { target: HINT_TARGETS.CODE_AREA, noPalette: true, blocks: ctrlL5Code(ctrlL5Receiver) },
                 {
                     target: HINT_TARGETS.PALETTE,
                     blocks: ctrlL5Code(ctrlL5Sender),
@@ -4581,7 +4614,7 @@ const polygonLesson1 = defineLesson({
                 { target: HINT_TARGETS.PALETTE, blocks: 'when_flag_clicked do\nend\n', spotlight: true },
                 { target: HINT_TARGETS.PALETTE, blocks: POLYGON_PEN.concat('end\n') },
                 { target: HINT_TARGETS.PALETTE, blocks: POLYGON_TRIANGLE_60 },
-                { target: HINT_TARGETS.CODE_AREA, blocks: POLYGON_TRIANGLE },
+                { target: HINT_TARGETS.CODE_AREA, noPalette: true, blocks: POLYGON_TRIANGLE },
                 { target: HINT_TARGETS.GREEN_FLAG },
             ]),
             debug: debugTips('polygon-l1-triangle', 2),
@@ -4671,7 +4704,7 @@ const polygonLesson1 = defineLesson({
             allowedBlocks: { ...POLYGON_EVENT, ...POLYGON_REPEAT, ...POLYGON_PEN_BLOCKS, ...polygonMotion(72) },
             steps: withTitles('polygon-l1-star', [
                 { target: HINT_TARGETS.PALETTE, blocks: POLYGON_PENTAGON, spotlight: true },
-                { target: HINT_TARGETS.CODE_AREA, blocks: POLYGON_STAR },
+                { target: HINT_TARGETS.CODE_AREA, noPalette: true, blocks: POLYGON_STAR },
                 { target: HINT_TARGETS.GREEN_FLAG },
             ]),
             debug: debugTips('polygon-l1-star', 2),
@@ -4698,7 +4731,7 @@ const polygonLesson1 = defineLesson({
                     blocks: polygonCode(polygonRepeat(12, 30, polygonAngle(12))),
                     spotlight: true,
                 },
-                { target: HINT_TARGETS.CODE_AREA, blocks: POLYGON_CIRCLE },
+                { target: HINT_TARGETS.CODE_AREA, noPalette: true, blocks: POLYGON_CIRCLE },
                 { target: HINT_TARGETS.GREEN_FLAG },
             ]),
             debug: debugTips('polygon-l1-circle', 2),
@@ -4792,7 +4825,7 @@ const mbitLesson1 = defineLesson({
             allowedBlocks: { event: ['event_whenflagclicked'], [MBIT_EXTENSION]: [MBIT_MATRIX] },
             steps: withTitles('mbit-l1-draw', [
                 { target: HINT_TARGETS.PALETTE, blocks: MBIT_HEART_CODE, spotlight: true },
-                { target: HINT_TARGETS.CODE_AREA, blocks: MBIT_SMILE_CODE },
+                { target: HINT_TARGETS.CODE_AREA, noPalette: true, blocks: MBIT_SMILE_CODE },
                 { target: HINT_TARGETS.GREEN_FLAG },
             ]),
             debug: debugTips('mbit-l1-draw', 2),
@@ -5585,7 +5618,7 @@ const catchLesson1 = defineLesson({
                 motion: ['motion_gotoxy', { opcode: 'motion_changexby', inputs: { DX: 10 } }],
             },
             steps: withTitles('catch-l1-bowl', [
-                { target: HINT_TARGETS.CODE_AREA, blocks: CATCH_BOWL_START, spotlight: true },
+                { target: HINT_TARGETS.CODE_AREA, noPalette: true, blocks: CATCH_BOWL_START, spotlight: true },
                 { target: HINT_TARGETS.PALETTE, blocks: 'when_key_pressed("right arrow") do\nend\n' },
                 { target: HINT_TARGETS.PALETTE, blocks: CATCH_BOWL_RIGHT },
                 {
@@ -8688,7 +8721,13 @@ export const COURSES = [
                 kind: MATERIAL_KINDS.TEXTBOOK,
                 url: 'https://www.kairyudo.co.jp/contents/02_chu/gijutsu/r7/twowayweb/',
             },
-            { id: 'worksheet-d2-chat', kind: MATERIAL_KINDS.WORKSHEET, url: `${ASSIGNMENTS_URL}chat/` },
+            {
+                id: 'worksheet-d2-chat',
+                kind: MATERIAL_KINDS.WORKSHEET,
+                url: `${ASSIGNMENTS_URL}chat/`,
+                // 新しい年度版（assignments/index.json の replaces と同じ日。ずれるとテストが落ちる・#5551）
+                editions: [{ from: '2027-04-01', url: `${ASSIGNMENTS_URL}chat-2027/` }],
+            },
         ],
         // じゅんびチェックで聞く土台: どこでしょう？・聞いて答えよう（2-2）・数えよう（3-1）・なかまに合図しよう（3-2）
         baseChallenges: ['blocks-l0-where', 'blocks-l1-ask-answer', 'blocks-l1-count', 'blocks-l1-broadcast'],

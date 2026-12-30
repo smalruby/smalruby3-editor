@@ -245,6 +245,17 @@ const GroupLifecycleMixin = {
     },
 
     /**
+     * Requests may still be on their way when the node leaves the group. Their
+     * answers, and their failures, must not touch the next group (issue #5237).
+     * @param {number} connectionSeq - `_connectionSeq` when the request was sent.
+     * @returns {boolean} true when the answer has to be ignored.
+     * @private
+     */
+    _isAnswerOfLeftGroup(connectionSeq) {
+        return this._connectionSeq !== connectionSeq;
+    },
+
+    /**
      * Leave (member) or dissolve (host) the current group.
      * @param {string} reason - Disconnect reason passed to the disconnect callback.
      * @returns {Promise<void>} Resolves after the leave/dissolve request.

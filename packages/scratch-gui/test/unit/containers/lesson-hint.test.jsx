@@ -7,12 +7,21 @@ import { LessonHint } from '../../../src/containers/lesson-hint.jsx';
 import analytics from '../../../src/lib/analytics';
 import { challengeCodeFor, defineChallenge, findChallenge, localizeCode } from '../../../src/lib/lessons/courses';
 import { rubyToBlocksXml } from '../../../src/lib/lessons/hint-blocks';
+import { findHintClearance } from '../../../src/lib/lessons/hint-targets';
 import { targetCodeToBlocks } from '../../../src/lib/ruby-to-blocks-converter';
 
 jest.mock('../../../src/lib/analytics', () => ({ event: jest.fn() }));
 jest.mock('../../../src/lib/lessons/hint-blocks', () => ({
     rubyToBlocksXml: jest.fn(() => Promise.resolve({ xml: '<xml><block type="x"></block></xml>', errors: [] })),
 }));
+
+jest.mock('../../../src/lib/lessons/hint-targets', () => {
+    const actual = jest.requireActual('../../../src/lib/lessons/hint-targets');
+    return {
+        ...actual,
+        findHintClearance: jest.fn(actual.findHintClearance),
+    };
+});
 
 const applied = [];
 jest.mock('../../../src/lib/ruby-to-blocks-converter', () => ({
@@ -77,6 +86,59 @@ const renderContainer = (props, locale = 'en') =>
     );
 
 const flush = () => act(() => Promise.resolve());
+
+test('a page to choose a sprite and use the palette is told so (#5085)', async () => {
+    const current = findChallenge('blocks-l1-broadcast');
+    const { getByTestId } = renderContainer({
+        ...baseProps(),
+        current,
+        hint: hintFor(1, { step: current.challenge.steps[1] }),
+    });
+    await flush();
+    expect(getByTestId('lesson-hint').getAttribute('data-side')).toBe('code-area-bottom');
+});
+
+// 図を読むページは、パレットを隠さないためにステージを指して右に寄せているだけで、ステージを押すページではない
+describe('a page to read the diagram points at the stage but is not a page to run (#4975)', () => {
+    test.each([
+        ['the first page of a challenge with a diagram', 'chat-l1-sequence', 0, false],
+        ['the first page of a read-and-build challenge', 'chat-l1-read-diagram', 0, false],
+        ['the page to try of a read-and-build challenge', 'chat-l1-read-diagram', 1, false],
+        ['the answer of a read-and-build challenge', 'chat-l1-read-diagram', 2, false],
+        ['a page to click the stage', CHALLENGE_ID, 5, true],
+    ])('%s', async (name, id, index, corner) => {
+        const current = findChallenge(id);
+        const step = current.challenge.steps[index];
+        expect(step.target).toBe('stage');
+        const { getByTestId } = renderContainer({ ...baseProps(), current, hint: hintFor(index, { step }) });
+        await flush();
+        expect(getByTestId('lesson-hint').getAttribute('data-side') === 'left-bottom').toBe(corner);
+    });
+});
+
+// スマホ（サイドレールがある画面）だけが見る印
+describe('the mark of a hint page that does not use the palette (#4896)', () => {
+    let rail;
+    beforeEach(() => {
+        rail = document.createElement('div');
+        rail.dataset.testid = 'mobile-side-rail';
+        rail.getBoundingClientRect = () => ({ left: 0, top: 0, right: 60, bottom: 390, width: 60, height: 390 });
+        document.body.appendChild(rail);
+    });
+    afterEach(() => rail.remove());
+
+    test.each([
+        ['with the mark', 3, true],
+        ['without the mark', 2, false],
+    ])('%s, the placement is told so', async (name, index, noPalette) => {
+        const current = findChallenge('polygon-l1-triangle');
+        findHintClearance.mockClear();
+        renderContainer({ ...baseProps(), current, hint: hintFor(index, { step: current.challenge.steps[index] }) });
+        await flush();
+        expect(findHintClearance.mock.calls.length).toBeGreaterThan(0);
+        findHintClearance.mock.calls.forEach((args) => expect(args[3]).toBe(noPalette));
+    });
+});
 
 // 「正解のプログラムを確認する」→ 確認の「はい」（いまの「プログラムを入れる」と同じ動き）
 const insertWithConfirm = (getByTestId) => {
@@ -624,6 +686,37 @@ describe('LessonHint container', () => {
         expect(getByTestId('lesson-hint-minimized-heading').textContent).not.toContain('**');
         fireEvent.click(getByTestId('lesson-hint-minimized'));
         expect(props.onShowHint).toHaveBeenCalledTimes(1);
+    });
+
+    describe('the small tag during a question on the lines of the program (#4944)', () => {
+        const { matchMedia } = window;
+        const setPhone = (matches) => {
+            window.matchMedia = () => ({ matches, addEventListener: () => {}, removeEventListener: () => {} });
+        };
+        afterEach(() => {
+            window.matchMedia = matchMedia;
+        });
+        const props = () => ({
+            ...baseProps(),
+            askingLine: true,
+            hint: hintFor(1, { visible: false, minimized: true }),
+        });
+
+        test('is only the page number on a phone, and its name keeps the heading', () => {
+            setPhone(true);
+            const { getByTestId, queryByTestId } = renderContainer(props());
+            expect(getByTestId('lesson-hint-minimized-position')).toHaveTextContent('Hint 2/');
+            expect(queryByTestId('lesson-hint-minimized-heading')).toBeNull();
+            expect(getByTestId('lesson-hint-minimized').getAttribute('aria-label').length).toBeGreaterThan(
+                'Show the hint again Hint 2/9 '.length,
+            );
+        });
+
+        test('keeps the heading on a PC', () => {
+            setPhone(false);
+            const { getByTestId } = renderContainer(props());
+            expect(getByTestId('lesson-hint-minimized-heading')).toBeInTheDocument();
+        });
     });
 
     test('the small tag glows while the student seems stuck (#2132)', () => {

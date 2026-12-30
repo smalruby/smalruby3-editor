@@ -7,8 +7,9 @@
  */
 import PropTypes from 'prop-types';
 import React, { useCallback } from 'react';
-import { FormattedMessage } from 'react-intl';
+import { FormattedMessage, useIntl } from 'react-intl';
 import { reviewItems } from '../../lib/classroom-class-list-summary.js';
+import { joinMeta, metaSeparator } from '../../lib/text-separator.js';
 import ClassroomButton from './classroom-button.jsx';
 import styles from './classroom-modal.css';
 
@@ -26,14 +27,15 @@ const MAX_SHOWN = 3;
  * @returns {React.ReactElement} the item
  */
 const ReviewItem = ({ classroom, count, group, isLoading, onOpen }) => {
+    const intl = useIntl();
     const id = classroom.classroomId;
     const handleOpen = useCallback(() => onOpen(id), [onOpen, id]);
     const assignmentName = classroom.assignmentName || classroom.className || '';
     return (
         <li className={styles.reviewBandItem} data-testid={`classroom-review-item-${id}`}>
-            <span className={styles.reviewBandName} title={`${group.name}・${assignmentName}`}>
+            <span className={styles.reviewBandName} title={joinMeta(intl, [group.name, assignmentName])}>
                 <b>{group.name}</b>
-                {'・'}
+                {metaSeparator(intl)}
                 {assignmentName}
             </span>
             <span className={styles.reviewBandCount}>

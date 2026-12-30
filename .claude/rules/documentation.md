@@ -95,6 +95,11 @@ UI に視覚的な変更があった場合、`docs/<feature>/screenshots/` を�
 
 撮影手順は `docs/_screenshot-guidelines.md` 参照。
 
+**クラス管理の画面は、画面ごとに 1 ファイルのカタログ（`docs/classroom/screens/`）にある。** 直すのは、変えた画面のファイル 1 つ
+（文言・押したときの動き・data-testid・画像）。`bin/screen-catalog check` がずれを知らせ、`bin/screen-catalog shots <画面>` が
+変わった画像だけを撮り直す。共通の部品の変更で多くの画面が少しずつ変わるときは、その PR では撮り直さず、あとでまとめて 1 回にする
+（書き方は `docs/classroom/screens/README.md`）。
+
 ### PR チェックリスト（自分で確認）
 
 ```

@@ -9,7 +9,7 @@ const rc = require('../src/release-check');
 const rm = require('../src/release-merge');
 const { humanAction, forYouModel } = require('../src/human-action');
 const {
-    releaseMergeCheckOnce, applyReleaseMergedEpics, rememberReleaseMerge, releaseMergeOf, handleReleaseCheckHttp,
+    releaseMergeCheckOnce, applyReleaseMergedEpics, rememberReleaseMerge, readyReleasePr, releaseMergeOf, handleReleaseCheckHttp,
     rememberEpicTopicPr, loadEpicTopicPrs, epicTopicPrsPath,
 } = require('../src/release-check-http');
 const { TRACKING_LABEL, HITL_LABEL } = require('../src/phases');
@@ -581,4 +581,28 @@ test('モニター: 確かめが通った行の注意は mergeNotesHtml で並�
     assert.ok(MONITOR_HTML.includes('mergeNotesHtml(mc.notes, esc)'));
     assert.ok(!MONITOR_HTML.includes("'<br>⚠️ ' + esc(n.text)"));
     assert.ok(MONITOR_HTML.includes('function mergeNoteIcon('), '埋め込まれている');
+});
+
+test('readyReleasePr: 人間の回が全部 OK なら、確かめた版の draft の PR だけを Ready にする', async () => {
+    const head = 'a'.repeat(40);
+    const ok = { signal: 'done', hitl: true, allOk: true, round: 5, pr: 7, headSha: head };
+    const run = async (result, facts) => {
+        const calls = [];
+        const deps = {
+            readToken: async () => 'r', botToken: async () => 'b',
+            getEpicMergeFacts: async () => { if (facts instanceof Error) throw facts; return facts; },
+            setPrDraft: async (...a) => { calls.push(a); },
+        };
+        return { done: await readyReleasePr(10, result, { repo: 'o/r' }, () => {}, deps), calls };
+    };
+    const pr = { state: 'OPEN', isDraft: true, baseRefName: 'develop', headRefOid: head };
+    assert.deepEqual(await run(ok, pr), { done: true, calls: [['o/r', 7, 'ready', 'b']] });
+    for (const [why, result, facts] of [
+        ['AI の回（allOk が無い）', { ...ok, allOk: undefined }, pr],
+        ['もう Ready', ok, { ...pr, isDraft: false }],
+        ['確かめたあとに版が変わった', ok, { ...pr, headRefOid: 'b'.repeat(40) }],
+        ['develop 宛てでない', ok, { ...pr, baseRefName: 'topic/x' }],
+        ['マージ済み', ok, { ...pr, state: 'MERGED' }],
+        ['読めない', ok, new Error('boom')],
+    ]) assert.deepEqual(await run(result, facts), { done: false, calls: [] }, why);
 });

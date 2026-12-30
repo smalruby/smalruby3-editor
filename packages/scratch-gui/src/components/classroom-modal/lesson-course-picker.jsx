@@ -18,6 +18,7 @@ import {
     pickerCourses,
 } from '../../lib/classroom-course-picker.js';
 import { COURSES, courseAudienceLabel, courseCategoryMessage } from '../../lib/lessons/courses.js';
+import { joinMeta } from '../../lib/text-separator.js';
 import styles from './classroom-modal.css';
 
 const messages = defineMessages({
@@ -52,12 +53,13 @@ const messages = defineMessages({
         id: 'gui.classroom.lessonCourses.juniorHigh',
     },
     challenges: {
-        defaultMessage: '{total} challenges',
+        defaultMessage: '{total, plural, one {# challenge} other {# challenges}}',
         description: 'Assignment editor: number of challenges of a course in the course list',
         id: 'gui.classroom.lessonCourses.challenges',
     },
     challengesAdvanced: {
-        defaultMessage: '{total} challenges ({required} required · {advanced} advanced)',
+        defaultMessage:
+            '{total, plural, one {# challenge} other {# challenges}} ({required} required · {advanced} advanced)',
         description: 'Assignment editor: number of challenges of a course with required and advanced ones',
         id: 'gui.classroom.lessonCourses.challengesAdvanced',
     },
@@ -125,12 +127,13 @@ const LessonCoursePicker = ({ disabled, label, noneLabel, selectedId, unknownLab
             : intl.formatMessage(messages.challenges, counts);
     };
     const metaText = (course) =>
-        [
-            courseAudienceLabel(course, intl),
-            ...courseEquipment(course).map((key) => intl.formatMessage(messages[key])),
-        ]
-            .filter(Boolean)
-            .join('・');
+        joinMeta(
+            intl,
+            [
+                courseAudienceLabel(course, intl),
+                ...courseEquipment(course).map((key) => intl.formatMessage(messages[key])),
+            ].filter(Boolean),
+        );
 
     return (
         <div className={styles.lessonCoursePicker} data-testid="classroom-lesson-course">

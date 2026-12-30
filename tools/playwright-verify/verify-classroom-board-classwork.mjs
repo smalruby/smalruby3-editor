@@ -4,7 +4,7 @@
 //
 // Measures (R6): the bottom of the main button ［＋ 作成 ▾］ and that the page
 // does not scroll; on the stream that only the stream frame scrolls and that the
-// main button of the stream (［⛶ 全画面で映す］ on the「いまの課題」card, #1960) is
+// main button of the stream (［⛶ 全画面で映す］ on the「今日の課題」card, #1960) is
 // visible. Takes the docs screenshots with DOCS_SHOTS=1.
 //
 //   node verify-classroom-board-classwork.mjs                 # headless, asserts
@@ -51,7 +51,7 @@ const assignment = (over) => ({
     ...over,
 });
 const classrooms = [
-    // c1 has the nearest lesson date, so it is the stream's「いまの課題」(#1960).
+    // c1 has the nearest lesson date, so it is the stream's「今日の課題」(#1960).
     assignment({ classroomId: 'c1', assignmentName: C1_NAME, joinCode: 'abc234', sortDate: iso(now - 2 * DAY), unreturnedCount: 3 }),
     assignment({
         classroomId: 'c2',
@@ -77,7 +77,8 @@ const archived = [
         expiresAt: iso(now + 50 * DAY),
     }),
 ];
-const members = Array.from({ length: 24 }, (_, i) => ({ memberId: `seat-${String(i + 1).padStart(2, '0')}` }));
+// 今日入った生徒（今日の課題の「参加」は、その日に入った生徒を数える）。
+const members = Array.from({ length: 24 }, (_, i) => ({ memberId: `seat-${String(i + 1).padStart(2, '0')}`, joinedAt: iso(now) }));
 const submissions = members.filter((_, i) => i % 2 === 0).map((m, i) => ({ submissionId: `s${i}`, memberId: m.memberId, status: 'submitted', submittedAt: iso(now) }));
 
 const results = [];
@@ -90,6 +91,8 @@ const browser = await chromium.launch({ headless: process.env.HEADLESS !== 'fals
 const ctx = await browser.newContext({ viewport: VIEWPORT, locale: 'ja-JP' });
 const page = await ctx.newPage();
 page.on('pageerror', (e) => console.log('[pageerror]', e.message));
+// ここに用意の無い口は空で答える（stg を向いた dev server では、にせのトークンが 401 になってログアウトするため）。
+await page.route((url) => /classroom/.test(url.host), (r) => r.fulfill({ json: {} }));
 await page.route('**/notifications', (r) => r.fulfill({ json: { notifications: [], unreadCount: 0 } }));
 await page.route('**/kick-requests/pending', (r) => r.fulfill({ json: { requests: [] } }));
 await page.route('**/classroom-groups', (r) =>

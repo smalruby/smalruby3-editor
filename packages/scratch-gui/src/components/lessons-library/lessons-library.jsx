@@ -926,6 +926,7 @@ const LessonsLibrary = ({
     progress,
     colorMode = DEFAULT_MODE,
     currentChallengeId = null,
+    inClass = false,
     initialLanguage = LANGUAGES.BLOCKS,
     focusCourseId = null,
     focusLessonId = null,
@@ -944,6 +945,19 @@ const LessonsLibrary = ({
     );
     const [query, setQuery] = useState('');
     const contentRef = useRef(null);
+    // お知らせのメッセージの窓を開いているあいだだけ、その窓を閉じる関数が入る（#5183）。共有のモーダルは、重ねて
+    // 開いていてもそれぞれがブラウザの「戻る」で閉じようとするので、窓があるときは窓だけを閉じ、レッスン表は残す
+    const closeMessageRef = useRef(null);
+    const handleRequestClose = useCallback(
+        (...args) => {
+            if (closeMessageRef.current) {
+                closeMessageRef.current();
+                return;
+            }
+            onRequestClose(...args);
+        },
+        [onRequestClose],
+    );
 
     // カテゴリの見出しの順、ジャンルの中は学年の低い順に並べる（はじめに開くコースも、見出しで区切った表と同じ順に・
     // #2792・#3286）
@@ -1104,7 +1118,7 @@ const LessonsLibrary = ({
             className={styles.modal}
             contentLabel={intl.formatMessage(messages.title)}
             id="lessonsLibrary"
-            onRequestClose={onRequestClose}
+            onRequestClose={handleRequestClose}
         >
             <div className={styles.body} data-testid="lessons-library">
                 <div className={styles.filterBar}>
@@ -1213,7 +1227,13 @@ const LessonsLibrary = ({
                         />
                     ) : null}
                     {/* お知らせ（#3386）。課題のチャレンジだけの表では、課題に集中できるよう出さない */}
-                    {assignmentChallengeIds ? null : <LessonsLibraryAnnouncements announcements={announcements} />}
+                    {assignmentChallengeIds ? null : (
+                        <LessonsLibraryAnnouncements
+                            announcements={announcements}
+                            closeMessageRef={closeMessageRef}
+                            inClass={inClass}
+                        />
+                    )}
                     {/* 表の高さの半分の余白（#3386）。いちばん下のチャレンジも上から 1/3 あたりまで上げられるように */}
                     <div
                         className={styles.bottomSpace}
@@ -1229,6 +1249,8 @@ const LessonsLibrary = ({
 LessonsLibrary.propTypes = {
     // いちばん下のお知らせ（lib/lessons/announcements.js の ANNOUNCEMENTS・テストで差しかえる）
     announcements: PropTypes.arrayOf(PropTypes.object),
+    // 生徒としてクラスに参加中か（お知らせの出す相手を絞る・#5150）
+    inClass: PropTypes.bool,
     // クラスの課題の帯（components/lesson-assignment-band）。検索の帯の下に出す。課題に参加していなければ null
     assignmentBand: PropTypes.node,
     // 課題のチャレンジだけを出すときの id（「はじめる」で開いたとき）。null ならコース全体

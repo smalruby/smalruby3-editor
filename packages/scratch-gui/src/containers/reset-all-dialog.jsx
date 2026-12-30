@@ -32,7 +32,7 @@ const OpenResetAllDialog = ({ downloadProject, saved }) => {
     const handleConfirm = useCallback(async () => {
         setBusy(true);
         const done = await resetAll({ classroom: store.getState().scratchGui.classroom, leaveClassroom });
-        // ほかのタブでバックパックに入れた: 何も消さずに閉じる（メニューの項目が押せない形になり、理由が出る）
+        // 押す前に、ほかのタブでバックパックに入れていた: クラスから出ず、何も消さずに閉じる（メニューの項目が押せない形になり、理由が出る）
         if (!done) dispatch(closeResetAllDialog());
     }, [dispatch, store]);
 

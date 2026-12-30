@@ -140,6 +140,10 @@ export const orderStandardSelection = (index, ids) => {
  * 標準課題の `lessons` を課題のレッスンの設定（API の `lesson`）にする。最初のコースだけを使い
  * （課題のレッスンは 1 コース）、挙げたレッスンのチャレンジを全部、全部クリアで課題クリアにする。
  * `challenges` にあるチャレンジのレッスンは、挙げたチャレンジだけにする。
+ * `required` があれば、それだけを必須（★）にし、必須が全部できたら課題クリアにする（残りは早く終わった人向け。
+ * 全部クリアのままだと、早い人向けのものまでやらないと作品を提出できない）。
+ * 並びは、生徒の「次はこれ！」（assignment-progress.js の assignmentLibraryFocus）が進む順: 必須が先で、その中は
+ * `lessons` に挙げたレッスンの順（コースの順と違ってよい。例: レッスン 4 の続き → 1-4）、レッスンの中はコースの順。
  * はじめのレッスン（レッスン 0）はクラスの課題で選べないので入れない。
  * @param {?Array<object>} lessons - assignment.json の `lessons`
  * @param {object} options - options
@@ -154,20 +158,29 @@ export const standardLessonSetting = (lessons, { submitProject } = {}, courses =
     if (!course) return null;
     const lessonIds = new Set(entry.lessons || []);
     const picked = new Set(entry.challenges || []);
-    const challengeIds = [];
-    for (const lesson of course.lessons) {
+    const listed = [];
+    const position = (lesson) => {
+        const at = (entry.lessons || []).indexOf(lesson.id);
+        return at === -1 ? course.lessons.length : at;
+    };
+    for (const lesson of [...course.lessons].sort((a, b) => position(a) - position(b))) {
         const ids = lesson.challenges.map((c) => c.id);
         const narrowed = ids.filter((id) => picked.has(id));
         // `challenges` にそのレッスンのチャレンジがあれば、それだけ（例: 第 3 時はメッシュの前まで）。
-        if (narrowed.length > 0) challengeIds.push(...narrowed);
-        else if (lessonIds.has(lesson.id)) challengeIds.push(...ids);
+        if (narrowed.length > 0) listed.push(...narrowed);
+        else if (lessonIds.has(lesson.id)) listed.push(...ids);
     }
-    if (challengeIds.length === 0) return null;
+    if (listed.length === 0) return null;
+    const requiredChallengeIds = listed.filter((id) => (entry.required || []).includes(id));
+    const challengeIds = [...requiredChallengeIds, ...listed.filter((id) => !requiredChallengeIds.includes(id))];
     return {
         courseId: course.id,
         challengeIds,
-        requiredChallengeIds: [],
-        completion: { type: 'all', count: null },
+        requiredChallengeIds,
+        completion:
+            requiredChallengeIds.length > 0
+                ? { type: 'count', count: requiredChallengeIds.length }
+                : { type: 'all', count: null },
         submitWork: !!submitProject,
         scoring: null,
     };
@@ -289,6 +302,22 @@ export const standardTimeNumbers = (classrooms, index) => {
 };
 
 /**
+ * 標準課題から作った課題の、単元の名前（#5550。同じ題材の年度版 `chat` と `chat-2027` を混ぜないため）。
+ * 目録に無いものは入れない。
+ * @param {?Array<object>} classrooms - 課題（`classroomId` と `standardSource`）
+ * @param {?object} index - index.json
+ * @returns {{[classroomId: string]: string}} classroomId → 単元の名前
+ */
+export const standardUnitNames = (classrooms, index) => {
+    const names = {};
+    for (const classroom of classrooms || []) {
+        const found = standardTimeOf(classroom, index);
+        if (found) names[classroom.classroomId] = found.unit.name;
+    }
+    return names;
+};
+
+/**
  * 課題の行に「📘 第 N 時」の札を付けるもの（#3424）。同じクラスの中で、同じ単元から作った課題の
  * 番号が 2 種類以上あるときだけ、その単元の課題に付ける。1 時間だけの単元や、同じ時間の課題だけなら、
  * 続く時間が無いので付けない。単元と番号は、`standardSource.id` を目録（index.json）で引いて決める
@@ -319,7 +348,8 @@ export const standardMarkNumbers = (classrooms, index) => {
  * このクラスで、標準課題のどの時間から課題を作ったか（#3432）。`standardSource.id` を目録で引き
  * （`moved` もたどる）、目録の時間の id ごとに数える。目録に無い id は数えない。
  * 数えるのは渡した課題（授業の一覧に見えている課題。アーカイブしたものは渡さない）。
- * @param {?Array<object>} classrooms - 課題（`standardSource`）
+ * 途中で切れて中身が空のまま残った課題は、まだ作れていないので数えない（作るときに中身を入れる・#5416）。
+ * @param {?Array<object>} classrooms - 課題（`standardSource`・`hasAssignment`・`hasLesson`）
  * @param {?object} index - index.json
  * @returns {{[timeId: string]: number}} 時間の id → 作った数
  */
@@ -328,7 +358,7 @@ export const standardCreatedCounts = (classrooms, index) => {
     for (const classroom of classrooms || []) {
         const source = classroom && classroom.standardSource;
         const found = source && typeof source.id === 'string' ? findStandardTime(index, source.id) : null;
-        if (!found) continue;
+        if (!found || (classroom.hasAssignment === false && !classroom.hasLesson)) continue;
         counts[found.time.id] = (counts[found.time.id] || 0) + 1;
     }
     return counts;

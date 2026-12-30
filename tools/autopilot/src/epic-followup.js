@@ -97,11 +97,14 @@ function renderFollowUpEpicBody({ epic, title }) {
         '',
         '## 進め方',
         '',
+        '- いつ始めるかは人間が決める。それまで Backlog に置く。始めるときは、分け方を人間と 1 回で合意し'
+            + '（`/epic-design` の「後続の EPIC」）、進める子を Sprint Backlog に、この EPIC の Status を In Progress に動かす。',
         '- 子の PR は、この EPIC の topic ブランチに **AI がマージ**する（`.claude/rules/topic-branches.md`）。',
         '- 人間の確認は、topic → develop の前に **リリース確認で 1 回にまとめる**。',
         `- 子は #${epic} の topic のコードの上で直すものなので、**#${epic} が develop に入ってから**着手する`
             + `（子の本文の \`autopilot-after: #${epic}\`）。`,
         '- 見た目を変える子は、実装の前に動くモックアップで人間と同意する（`.claude/rules/ui-mockup-first.md`）。それまでは 🙋 のまま。',
+        `- 先生と生徒のストーリーは #${epic} のものを引き継ぐ（\`docs/autopilot/epic-story.md\`）。`,
         `- この EPIC は #${epic} の sub-issue にしない（#${epic} の完了を止めない）。`,
         '',
         CHILDREN_HEADING,

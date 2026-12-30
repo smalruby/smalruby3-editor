@@ -4,6 +4,7 @@
  * と、記録（localStorage）に合わせた「できた」と進み具合の表示。
  */
 import path from 'path';
+import { Key } from 'selenium-webdriver';
 import SeleniumHelper from '../helpers/selenium-helper';
 
 const { findByXpath, getDriver, getLogs, loadUri, waitForLoadingFinished } = new SeleniumHelper();
@@ -230,6 +231,99 @@ describe('Smalruby Lessons Library', () => {
         await driver.manage().window().setRect({ width: 1300, height: 600 });
     });
 
+    test('the browser back button closes only the message window, then the library (#5183)', async () => {
+        await loadUri(`${uri}?no_beforeunload=1`);
+        await waitForLoadingFinished();
+        await findByXpath(byTestId('menu-bar-lessons'));
+        await clickByTestId(driver, 'menu-bar-lessons');
+        await findByXpath(byTestId('lessons-library-announcement'));
+
+        // 窓のカードまでスクロールして、本物のクリックで開く
+        const card = await driver.findElement({ css: '[data-testid="lessons-library-announcement"] button' });
+        await driver.executeScript(`arguments[0].scrollIntoView({ block: 'center' })`, card);
+        const cardTop = () => driver.executeScript(`return arguments[0].getBoundingClientRect().top`, card);
+        const topBefore = await cardTop();
+        const openMessage = async () => {
+            await card.click();
+            await findByXpath(byTestId('lessons-library-message'));
+        };
+        const goBack = async () => {
+            await driver.executeScript('window.history.back()');
+            await driver.sleep(500);
+        };
+
+        await openMessage();
+        await goBack();
+        expect(await countByTestId(driver, 'lessons-library-message')).toBe(0);
+        expect(await countByTestId(driver, 'lessons-library')).toBe(1);
+        expect(await cardTop()).toBeCloseTo(topBefore, 0);
+        expect(await driver.executeScript(`return document.activeElement === arguments[0]`, card)).toBe(true);
+
+        await goBack();
+        expect(await countByTestId(driver, 'lessons-library')).toBe(0);
+        // エディターのページに残っている
+        expect(await countByTestId(driver, 'menu-bar-lessons')).toBe(1);
+    });
+
+    // Safari の UA のとき、react-modal は自分でフォーカスを動かす（headless の既定の UA も Safari と見なされる）
+    test.each([
+        [
+            'Chrome',
+            'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36',
+        ],
+        [
+            'Safari',
+            'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) ' +
+                'Version/18.0 Safari/605.1.15',
+        ],
+    ])('the message window can be used with the keyboard only (%s, #5186)', async (_name, userAgent) => {
+        const originalUserAgent = await driver.executeScript('return navigator.userAgent');
+        await driver.sendDevToolsCommand('Network.setUserAgentOverride', { userAgent });
+        try {
+            await loadUri(`${uri}?no_beforeunload=1`);
+            await waitForLoadingFinished();
+            await findByXpath(byTestId('menu-bar-lessons'));
+            await clickByTestId(driver, 'menu-bar-lessons');
+            await findByXpath(byTestId('lessons-library-announcement'));
+            expect(await driver.executeScript('return navigator.userAgent')).toBe(userAgent);
+
+            const card = await driver.findElement({ css: '[data-testid="lessons-library-announcement"] button' });
+            const press = (...keys) =>
+                driver
+                    .actions()
+                    .sendKeys(...keys)
+                    .perform();
+            const pressShiftTab = () =>
+                driver.actions().keyDown(Key.SHIFT).sendKeys(Key.TAB).keyUp(Key.SHIFT).perform();
+            const focusIsInWindow = () =>
+                driver.executeScript(
+                    `return document.querySelector('[data-testid="lessons-library-message"]')
+                        .closest('.scratch-editor-modal').contains(document.activeElement);`,
+                );
+
+            for (const closeKey of [Key.ENTER, Key.SPACE]) {
+                await driver.executeScript(`arguments[0].focus()`, card);
+                await press(Key.ENTER);
+                await findByXpath(byTestId('lessons-library-message'));
+                for (const pressKey of [() => press(Key.TAB), pressShiftTab, () => press(Key.TAB, Key.TAB)]) {
+                    await pressKey();
+                    expect(await focusIsInWindow()).toBe(true);
+                }
+                expect(await driver.executeScript(`return document.activeElement.getAttribute('aria-label')`)).toBe(
+                    'Close',
+                );
+                await press(closeKey);
+                await driver.sleep(300);
+                // 窓だけが閉じ、同じキーでカードをもう一度押さない
+                expect(await countByTestId(driver, 'lessons-library-message')).toBe(0);
+                expect(await countByTestId(driver, 'lessons-library')).toBe(1);
+                expect(await driver.executeScript(`return document.activeElement === arguments[0]`, card)).toBe(true);
+            }
+        } finally {
+            await driver.sendDevToolsCommand('Network.setUserAgentOverride', { userAgent: originalUserAgent });
+        }
+    });
+
     test('?locale=ja-Hira opens the library in hiragana', async () => {
         await loadUri(`${uri}?no_beforeunload=1&locale=ja-Hira`);
         await waitForLoadingFinished();
@@ -246,4 +340,54 @@ describe('Smalruby Lessons Library', () => {
         ).toBe('けんさく');
         expect(await textByTestId(driver, 'lessons-library-lesson-blocks-l2')).toContain('えらんで たずねよう');
     });
+
+    // 省略（…）された「関連する教材」の題の中の読み上げの文字が、レッスン表の中身を横に広げない。
+    // ブラウザのウィンドウは 500px より狭くできないので、画面の大きさは DevTools で決める
+    test.each(['ja', 'ja-Hira', 'en'])(
+        'the library does not move sideways at the widths of phones (%s)',
+        async (locale) => {
+            const setPhone = (width, height) =>
+                driver.sendDevToolsCommand('Emulation.setDeviceMetricsOverride', {
+                    width,
+                    height,
+                    deviceScaleFactor: 1,
+                    mobile: true,
+                });
+            try {
+                await setPhone(375, 667);
+                await loadUri(`${uri}?no_beforeunload=1&locale=${locale}`);
+                await findByXpath(byTestId('mobile-side-rail-menu'));
+                await waitForLoadingFinished();
+                await clickByTestId(driver, 'mobile-side-rail-menu');
+                await findByXpath(byTestId('mobile-drawer-lessons'));
+                await clickByTestId(driver, 'mobile-drawer-lessons');
+                await findByXpath(byTestId('lessons-library-content'));
+                // たたんだコースも開いて、全部のコースの「関連する教材」を出す
+                await driver.executeScript(
+                    `document.querySelectorAll('[data-testid^="lessons-library-course-toggle-"][aria-expanded="false"]')
+                        .forEach((el) => el.click());`,
+                );
+                for (const [width, height] of [
+                    [375, 667],
+                    [360, 640],
+                ]) {
+                    await setPhone(width, height);
+                    await driver.sleep(500);
+                    const layout = await driver.executeScript(
+                        `const content = document.querySelector('[data-testid="lessons-library-content"]');
+                        const texts = Array.from(content.querySelectorAll('[data-testid="lesson-materials-text"]'));
+                        return {
+                            innerWidth: window.innerWidth,
+                            overflow: content.scrollWidth - content.clientWidth,
+                            hasOmittedMaterial: texts.some((el) => el.scrollWidth > el.clientWidth),
+                        };`,
+                    );
+                    expect(layout).toEqual({ innerWidth: width, overflow: 0, hasOmittedMaterial: true });
+                }
+            } finally {
+                await driver.sendDevToolsCommand('Emulation.clearDeviceMetricsOverride', {});
+            }
+        },
+        60000,
+    );
 });

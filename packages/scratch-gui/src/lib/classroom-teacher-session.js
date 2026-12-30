@@ -17,7 +17,12 @@
  *
  * When neither works the records are dropped and the teacher is simply logged
  * out.
+ *
+ * Whatever ends the login ends here (`clearTeacherSession`), and what tells who the teacher is
+ * goes with it from a shared PC (#5461): docs/security/data-placement.md.
  */
+import { TEACHER_NOTIFICATIONS_STORAGE_KEY } from './classroom-teacher-storage-keys.js';
+import { SHARED_AUTHOR_PROFILE_STORAGE_KEY } from './shared-author-profile.js';
 
 const STORAGE_KEY = 'smalruby:classroomTeacher';
 const TOKEN_STORAGE_KEY = 'smalruby:classroomTeacherToken';
@@ -90,7 +95,7 @@ const saveTeacherLogin = (provider) => {
 };
 
 /**
- * Remember the class / assignment the teacher last opened ("いまの課題を開く").
+ * Remember the class / assignment the teacher last opened ("前に開いた課題を開く").
  * No-op when no login is persisted.
  * @param {object} selection - last selection
  * @param {string|null} selection.classroomId - assignment id
@@ -173,9 +178,25 @@ const loadTeacherToken = (provider, now) => {
     }
 };
 
+// Names, mail addresses, notices: not for the next one who uses this PC.
+const PERSONAL_KEYS = [TEACHER_NOTIFICATIONS_STORAGE_KEY, SHARED_AUTHOR_PROFILE_STORAGE_KEY];
+
+let loginsEnded = 0;
+
+/**
+ * How many times a login has ended on this page. An answer asked for before the number changed is of a teacher
+ * who has left: it must not be written to this PC. Known at once, before the screen is drawn again.
+ * @returns {number} the number
+ */
+const teacherLoginsEnded = () => loginsEnded;
+
+/** The login has ended (logout, or expired): forget it, and what tells who the teacher is. */
 const clearTeacherSession = () => {
+    loginsEnded += 1;
     try {
-        if (hasLocalStorage()) window.localStorage.removeItem(STORAGE_KEY);
+        if (hasLocalStorage()) {
+            for (const key of [STORAGE_KEY, ...PERSONAL_KEYS]) window.localStorage.removeItem(key);
+        }
         if (hasSessionStorage()) window.sessionStorage.removeItem(TOKEN_STORAGE_KEY);
     } catch {
         // ignore
@@ -258,6 +279,7 @@ export {
     saveTeacherToken,
     loadTeacherToken,
     clearTeacherSession,
+    teacherLoginsEnded,
     decideTeacherRestore,
     teacherMenuItems,
     resolveTeacherNavigation,

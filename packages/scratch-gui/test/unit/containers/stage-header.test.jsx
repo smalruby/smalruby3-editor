@@ -1,5 +1,19 @@
-import { isHeaderAsHighAsTabs, isStudentJoined } from '../../../src/containers/stage-header.jsx';
+import { act, render } from '@testing-library/react';
+import React from 'react';
+import { Provider } from 'react-redux';
+import { createStore } from 'redux';
+import StageHeader, { isHeaderAsHighAsTabs, isStudentJoined } from '../../../src/containers/stage-header.jsx';
+import analytics from '../../../src/lib/analytics';
 import reducer, { setStuduinoModeSettings, setStuduinoStageShown } from '../../../src/reducers/studuino-mode';
+
+jest.mock('../../../src/lib/analytics', () => ({ __esModule: true, default: { event: jest.fn() } }));
+
+// Only the props that the container gives to the component matter here.
+const mockComponent = jest.fn(() => null);
+jest.mock('../../../src/components/stage-header/stage-header.jsx', () => ({
+    __esModule: true,
+    default: (props) => mockComponent(props),
+}));
 
 describe('stage-header classroom gating (isStudentJoined)', () => {
     test('returns false when classroom state is missing', () => {
@@ -68,5 +82,58 @@ describe('stage-header as high as the tabs (isHeaderAsHighAsTabs)', () => {
     test('not in the full screen and in the player', () => {
         expect(isHeaderAsHighAsTabs(stateOf(board, { isFullScreen: true }))).toBe(false);
         expect(isHeaderAsHighAsTabs(stateOf(normal, { consoleVisible: true, isPlayerOnly: true }))).toBe(false);
+    });
+});
+
+describe('stage-header counts the full screen button (menu_item)', () => {
+    const press = (classroom) => {
+        const actions = [];
+        const store = createStore(
+            (state, action) => {
+                actions.push(action);
+                return state;
+            },
+            {
+                scratchGui: {
+                    projectState: { projectId: '0' },
+                    stageSize: { stageSize: 'large' },
+                    mode: { isFullScreen: false, isPlayerOnly: false, showBranding: false },
+                    classroom,
+                },
+            },
+        );
+        const vm = { getPeripheralIsConnected: () => true };
+        const { unmount } = render(
+            <Provider store={store}>
+                <StageHeader vm={vm} />
+            </Provider>,
+        );
+        const props = mockComponent.mock.calls[mockComponent.mock.calls.length - 1][0];
+        act(() => {
+            props.onSetStageFull();
+        });
+        unmount();
+        return actions;
+    };
+
+    beforeEach(() => {
+        analytics.event.mockClear();
+    });
+
+    test('sends one event and still opens the full screen', () => {
+        const actions = press({ role: 'student', classroomId: 'class-1', sessionToken: 'tok' });
+        expect(analytics.event).toHaveBeenCalledTimes(1);
+        expect(analytics.event).toHaveBeenCalledWith({
+            category: 'menu_item',
+            action: 'stage_full_screen_class_mesh',
+            label: 'stage',
+        });
+        expect(actions).toContainEqual(expect.objectContaining({ isFullScreen: true }));
+    });
+
+    test('sends nothing while a teacher is logged in, and still opens the full screen', () => {
+        const actions = press({ teacherLoggedIn: true });
+        expect(analytics.event).not.toHaveBeenCalled();
+        expect(actions).toContainEqual(expect.objectContaining({ isFullScreen: true }));
     });
 });

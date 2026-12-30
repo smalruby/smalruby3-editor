@@ -7,9 +7,17 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import classroomAPI from '../lib/classroom-api.js';
-import { DEFAULT_MESH_GROUP_LIMIT } from '../lib/classroom-assignment-utils.js';
+import {
+    createdStandardRow,
+    createStandardClassroom,
+    fillStandardClassroom,
+} from '../lib/classroom-standard-create.js';
+import { loadStandardPlans, saveStandardPlan } from '../lib/classroom-standard-plan-storage.js';
+import { planCreations } from '../lib/classroom-standard-plan.js';
+import { isBusyInAnotherTab, withTabLock } from '../lib/classroom-tab-lock.js';
 import log from '../lib/log.js';
 import translateError from './classroom-error-utils.js';
+import useTeacherLogin from './use-teacher-login.js';
 
 /**
  * Local-state mirror of the server's ensureGroupTopic-on-duplicate: when a
@@ -28,11 +36,15 @@ export const appendReusedTopic = (group, topic) => {
     return { ...group, topics: [...topics, topic] };
 };
 
+const noop = () => {};
+
 /**
  * @param {object} params - hook dependencies
  * @param {string} params.idToken - teacher ID token
  * @param {Function} params.handleTeacher401 - 401 handler (session expiry)
  * @param {Function} params.setClassrooms - classrooms list setter
+ * @param {Function} [params.setAssignedClassrooms] - the same setter, for changes that a list asked for earlier
+ *   must not take back
  * @param {Function} params.setSelectedClassroom - selected classroom setter
  * @param {Function} params.loadClassrooms - reload the assignments list (post-migration counts)
  * @param {Function} params.clearError - clear error helper
@@ -42,12 +54,15 @@ export const appendReusedTopic = (group, topic) => {
  * @param {Function} params.setPhase - phase setter
  * @param {Function} [params.markClassroomCreated] - remember a new assignment
  *   so its first open shows the description tab
+ * @param {Function} [params.onLeaveClass] - close what was left open over the screen of the class (#5447).
+ *   Called when a class opens too: not every way out of a class goes through the class list
  * @returns {object} groups state and handlers
  */
 const useTeacherGroups = ({
     idToken,
     handleTeacher401,
     setClassrooms,
+    setAssignedClassrooms = setClassrooms,
     setSelectedClassroom,
     loadClassrooms,
     clearError,
@@ -56,22 +71,52 @@ const useTeacherGroups = ({
     setIsLoading,
     setPhase,
     markClassroomCreated = () => {},
+    onLeaveClass = noop,
 }) => {
+    const { login, isCurrentLogin, isCurrentToken } = useTeacherLogin(idToken);
     const [groups, setGroups] = useState([]);
     // The class the teacher opened from the class list. Scopes the sidebar
     // (and the assignment views) to a single class, Google Classroom style.
     const [selectedGroup, setSelectedGroup] = useState(null);
     const migratedForToken = useRef(null);
-    // The token whose class list request has settled (success or failure).
+    // The login and the token whose class list request has settled (success or failure). The token: when it has
+    // expired, the list is read again with the renewed one. The login: the teacher may come back with the same token.
     // An empty `groups` is ambiguous — "not loaded yet" vs "no classes" — and
-    // the menu bar's「いまの課題を開く」waits on the former only (#1199).
+    // the menu bar's「前に開いた課題を開く」waits on the former only (#1199).
+    // One string, not an object: the same mark must not draw the screen again.
+    const loginAndToken = `${login} ${idToken}`;
     const [groupsLoadedFor, setGroupsLoadedFor] = useState(null);
+    // The login whose class list was read. Without it, no classes in `groups` may only mean a failure (#5414).
+    const [groupsKnownFor, setGroupsKnownFor] = useState(null);
 
+    // Counts the changes made from outside (the import of Google Classroom classes). An answer that was
+    // asked for before such a change is older than the list on the screen: it would take the new classes
+    // away again (#5414).
+    const changesRef = useRef(0);
+    const changeGroups = useCallback((next) => {
+        changesRef.current += 1;
+        setGroups(next);
+    }, []);
+
+    /** Show what the server answered about one class (today's assignment), in the list and the opened class. */
+    const patchGroup = useCallback(
+        (groupId, changes) => {
+            const patch = (group) => (group && group.groupId === groupId ? { ...group, ...changes } : group);
+            changeGroups((prev) => prev.map(patch));
+            setSelectedGroup(patch);
+        },
+        [changeGroups],
+    );
+
+    /** Read the class list. The answer to a teacher who is not logged in any more is dropped: resolves to []. */
     const loadGroups = useCallback(async () => {
         if (!idToken) return [];
+        const changes = changesRef.current;
         try {
             const data = await classroomAPI.listGroups(idToken);
-            setGroups(data.groups || []);
+            if (!isCurrentLogin(login)) return [];
+            if (changes === changesRef.current) setGroups(data.groups || []);
+            setGroupsKnownFor(login);
             return data.groups || [];
         } catch (err) {
             if (err.status === 401) {
@@ -83,9 +128,16 @@ const useTeacherGroups = ({
             log.error('Failed to load groups:', err);
             return [];
         } finally {
-            setGroupsLoadedFor(idToken);
+            if (isCurrentLogin(login) && isCurrentToken(idToken)) setGroupsLoadedFor(loginAndToken);
         }
-    }, [idToken, handleTeacher401]);
+    }, [idToken, login, loginAndToken, isCurrentLogin, isCurrentToken, handleTeacher401]);
+
+    /** Forget the classes: the next teacher must not see them, even when the list cannot be read. */
+    const resetGroups = useCallback(() => {
+        setGroups([]);
+        setGroupsLoadedFor(null);
+        setSelectedGroup(null);
+    }, []);
 
     // Once per login: run the idempotent v1→v2 migration, but only when the
     // loaded classes still show v1 signals (no classes at all, or a class
@@ -97,6 +149,7 @@ const useTeacherGroups = ({
         if (!idToken) return;
         (async () => {
             const loaded = await loadGroups();
+            if (!isCurrentLogin(login)) return;
             const showsV1 = loaded.length === 0 || loaded.some((g) => (g.schemaVersion || 1) < 2);
             if (migratedForToken.current !== idToken && showsV1) {
                 migratedForToken.current = idToken;
@@ -113,7 +166,7 @@ const useTeacherGroups = ({
                 }
             }
         })();
-    }, [idToken, loadClassrooms, loadGroups]);
+    }, [idToken, login, isCurrentLogin, loadClassrooms, loadGroups]);
 
     /**
      * Save the class's settings, then reload the classes.
@@ -215,20 +268,22 @@ const useTeacherGroups = ({
     const handleSelectGroup = useCallback(
         (group) => {
             clearError();
+            onLeaveClass();
             setSelectedGroup(group);
             setSelectedClassroom(null);
             setPhase('teacher-dashboard');
         },
-        [clearError, setSelectedClassroom, setPhase],
+        [clearError, onLeaveClass, setSelectedClassroom, setPhase],
     );
 
     /** Back to the class list (the post-login landing view). */
     const handleShowClassList = useCallback(() => {
         clearError();
+        onLeaveClass();
         setSelectedGroup(null);
         setSelectedClassroom(null);
         setPhase('teacher-class-list');
-    }, [clearError, setSelectedClassroom, setPhase]);
+    }, [clearError, onLeaveClass, setSelectedClassroom, setPhase]);
 
     /**
      * Inline assignment creation inside a class (E-3): only the assignment
@@ -275,91 +330,102 @@ const useTeacherGroups = ({
      * when several are made. Stops at the first error; the ones made stay. Each one is
      * put in the list as soon as the server creates it, so one whose content failed is
      * still shown (it exists on the server).
+     * The assignments of the server are read first (#5416): one that is there without the teacher knowing it (its
+     * answer was lost) is not made again, and one left without its content is filled in.
+     * While another tab is making assignments, nothing is made (classroom-tab-lock.js).
+     * After a logout in the middle, no more are made (#5446); making them again later makes only what is left.
      * @param {object} group - the class
      * @param {Array<object>} creations - buildStandardCreations
-     * @returns {Promise<number>} how many assignments were made
+     * @param {object} [options] - options
+     * @param {Array<string>} [options.again] - the sessions the teacher asked to make again
+     * @param {?object} [options.index] - index.json
+     * @returns {Promise<{made: number, found: number, busy: (boolean|undefined)}>} `made`: how many assignments
+     *   were made or filled in. `found`: how many were there already, so not made (0 when it stopped at an error).
+     *   `busy`: nothing was done, because another tab is making them (not an error; the screen tells it)
      */
     const handleCreateFromStandard = useCallback(
-        async (group, creations) => {
+        async (group, creations, { again = [], index = null } = {}) => {
+            const { groupId } = group;
             clearError();
             setIsLoading(true);
             let made = 0;
-            try {
-                for (const creation of creations) {
-                    const created = await classroomAPI.createClassroom(
-                        idToken,
-                        group.name,
-                        creation.assignmentName,
-                        null, // inherit studentCount from the class
-                        null,
-                        group.groupId,
-                        {
-                            meshGroupLimit: DEFAULT_MESH_GROUP_LIMIT,
-                            ...(creation.topic ? { topic: creation.topic } : {}),
-                            sortDate: creation.sortDate,
-                            standardSource: creation.standardSource,
-                            // 標準課題から作った課題の授業日は未定（#3470）。授業をする日に課題の画面で決める。
-                            ...(creation.lessonDateUndecided ? { lessonDateUndecided: true } : {}),
-                        },
+            let found = 0;
+            const createRow = async (creation) => {
+                const created = await createStandardClassroom(idToken, group, creation);
+                if (!isCurrentLogin(login)) return null;
+                // Show it in the list right away: if filling in its content fails afterwards, the
+                // assignment exists on the server anyway, and the teacher must see it (not make it twice).
+                markClassroomCreated(created.classroomId);
+                setAssignedClassrooms((prev) => [...prev, createdStandardRow(created, creation)]);
+                if (created.topic) {
+                    setGroups((prev) =>
+                        prev.map((g) => (g.groupId === groupId ? appendReusedTopic(g, created.topic) : g)),
                     );
-                    // Show it in the list right away: if filling in its content fails below, the
-                    // assignment exists on the server anyway, and the teacher must see it (not make it twice).
-                    markClassroomCreated(created.classroomId);
-                    setClassrooms((prev) => [
-                        ...prev,
-                        {
-                            ...created,
-                            hasAssignment: false,
-                            hasLesson: false,
-                            standardSource: creation.standardSource,
-                            role: 'owner',
-                            coTeacherEmails: [],
-                        },
-                    ]);
-                    if (created.topic) {
-                        setGroups((prev) =>
-                            prev.map((g) => (g.groupId === group.groupId ? appendReusedTopic(g, created.topic) : g)),
-                        );
-                        setSelectedGroup((prev) =>
-                            prev && prev.groupId === group.groupId ? appendReusedTopic(prev, created.topic) : prev,
-                        );
-                    }
-                    const result = await classroomAPI.setAssignment(idToken, created.classroomId, {
-                        pages: creation.pages,
-                        lesson: creation.lesson,
-                        standardSource: creation.standardSource,
-                        ...(creation.starterUrl ? { newStarter: true } : {}),
-                    });
-                    setClassrooms((prev) =>
-                        prev.map((c) =>
-                            c.classroomId === created.classroomId
-                                ? { ...c, hasAssignment: true, hasLesson: !!creation.lesson }
-                                : c,
-                        ),
+                    setSelectedGroup((prev) =>
+                        prev && prev.groupId === groupId ? appendReusedTopic(prev, created.topic) : prev,
                     );
-                    if (creation.starterUrl && result && result.starterUploadUrl) {
-                        const response = await fetch(creation.starterUrl);
-                        if (!response.ok) throw new Error(`Failed to load ${creation.starterUrl}`);
-                        await classroomAPI.uploadToPresignedUrl(
-                            result.starterUploadUrl,
-                            await response.arrayBuffer(),
-                            'application/octet-stream',
-                        );
-                    }
-                    made++;
                 }
+                return created.classroomId;
+            };
+            try {
+                await withTabLock(idToken, 'assignment', async () => {
+                    const { classrooms = [] } = await classroomAPI.listClassrooms(idToken);
+                    if (!isCurrentLogin(login)) return;
+                    setAssignedClassrooms(classrooms);
+                    const plan = loadStandardPlans(idToken)[groupId] || { units: [], unsent: [] };
+                    const planned = planCreations({
+                        ...plan,
+                        index,
+                        creations,
+                        again,
+                        classrooms: classrooms.filter((c) => c.groupId === groupId),
+                        now: Date.now(),
+                    });
+                    for (const { creation, classroomId: emptyId } of planned.work) {
+                        const classroomId = emptyId || (await createRow(creation));
+                        if (!classroomId) return;
+                        await fillStandardClassroom(idToken, classroomId, creation, () =>
+                            setAssignedClassrooms((prev) =>
+                                prev.map((c) =>
+                                    c.classroomId === classroomId
+                                        ? { ...c, hasAssignment: true, hasLesson: !!creation.lesson }
+                                        : c,
+                                ),
+                            ),
+                        );
+                        if (!isCurrentLogin(login)) return;
+                        made++;
+                    }
+                    found = planned.found;
+                    if (planned.finished.length > 0) {
+                        const units = plan.units.filter((name) => !planned.finished.includes(name));
+                        saveStandardPlan(idToken, groupId, { ...plan, units });
+                    }
+                });
             } catch (err) {
                 if (err.status === 401) {
                     handleTeacher401();
-                    return made;
+                    return { made, found };
                 }
+                if (isBusyInAnotherTab(err)) return { made, found, busy: true };
                 showError(translateError(intl, err));
             } finally {
                 setIsLoading(false);
             }
-            return made;
+            return { made, found };
         },
-        [idToken, setClassrooms, clearError, showError, intl, setIsLoading, handleTeacher401, markClassroomCreated],
+        [
+            idToken,
+            login,
+            isCurrentLogin,
+            setAssignedClassrooms,
+            clearError,
+            showError,
+            intl,
+            setIsLoading,
+            handleTeacher401,
+            markClassroomCreated,
+        ],
     );
 
     /**
@@ -414,57 +480,6 @@ const useTeacherGroups = ({
     );
 
     /**
-     * v2 GC integration: importing a Google Classroom course creates a
-     * class (not an assignment) — the course name, student count and the
-     * course link land on the class, so every assignment inside it can post
-     * coursework without its own link.
-     */
-    const handleCreateClassFromCourse = useCallback(
-        async (course) => {
-            if (!course) return;
-            clearError();
-            setIsLoading(true);
-            try {
-                const now = new Date();
-                const year = now.getMonth() + 1 >= 4 ? now.getFullYear() : now.getFullYear() - 1;
-                const options = { googleClassroomCourseId: course.courseId };
-                if (typeof course.studentCount === 'number' && course.studentCount > 0) {
-                    options.studentCount = Math.min(course.studentCount, 50);
-                }
-                const group = await classroomAPI.createGroup(
-                    idToken,
-                    String(course.name || '').slice(0, 50),
-                    year,
-                    options,
-                );
-                await loadGroups();
-                setSelectedGroup(group);
-                setSelectedClassroom(null);
-                setPhase('teacher-dashboard');
-            } catch (err) {
-                if (err.status === 401) {
-                    handleTeacher401();
-                    return;
-                }
-                showError(translateError(intl, err));
-            } finally {
-                setIsLoading(false);
-            }
-        },
-        [
-            idToken,
-            loadGroups,
-            setSelectedClassroom,
-            setPhase,
-            clearError,
-            showError,
-            intl,
-            setIsLoading,
-            handleTeacher401,
-        ],
-    );
-
-    /**
      * Combined creation (teacher interview Q2): one form creates the class
      * and its first assignment, then lands inside the new class.
      */
@@ -492,6 +507,8 @@ const useTeacherGroups = ({
                     setClassrooms((prev) => [...prev, { ...created, role: 'owner', coTeacherEmails: [] }]);
                 }
                 await loadGroups();
+                if (!isCurrentLogin(login)) return;
+                onLeaveClass();
                 setSelectedGroup(group);
                 setSelectedClassroom(null);
                 setPhase('teacher-dashboard');
@@ -507,7 +524,10 @@ const useTeacherGroups = ({
         },
         [
             idToken,
+            login,
+            isCurrentLogin,
             loadGroups,
+            onLeaveClass,
             setClassrooms,
             setSelectedClassroom,
             setPhase,
@@ -522,8 +542,12 @@ const useTeacherGroups = ({
 
     return {
         groups,
-        groupsLoaded: !!idToken && groupsLoadedFor === idToken,
+        groupsLoaded: !!idToken && (groupsLoadedFor === loginAndToken || groupsKnownFor === login),
+        groupsKnown: !!idToken && groupsKnownFor === login,
         loadGroups,
+        resetGroups,
+        setGroups: changeGroups,
+        patchGroup,
         selectedGroup,
         handleSelectGroup,
         handleShowClassList,
@@ -532,7 +556,6 @@ const useTeacherGroups = ({
         handleCreateAssignmentInClass,
         handleCreateFromStandard,
         handleReuseAssignment,
-        handleCreateClassFromCourse,
         handleUpdateGroup,
         loadGroupPresence,
     };

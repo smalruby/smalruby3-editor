@@ -20,6 +20,7 @@ import {
     gradebookCell,
     gradebookSeats,
 } from '../../lib/classroom-evaluation/gradebook.js';
+import { joinMeta } from '../../lib/text-separator.js';
 import styles from './classroom-modal.css';
 
 export const gradebookMessages = defineMessages({
@@ -54,7 +55,7 @@ export const gradebookMessages = defineMessages({
         id: 'gui.classroom.gradebook.stateNone',
     },
     stateDraft: {
-        defaultMessage: '{drafts} AI drafts, not confirmed',
+        defaultMessage: '{drafts, plural, one {# AI draft} other {# AI drafts}}, not confirmed',
         description: 'Gradebook: state of an assignment graded but not confirmed (#2424)',
         id: 'gui.classroom.gradebook.stateDraft',
     },
@@ -162,7 +163,7 @@ const ColumnHead = ({ grading, lesson, loading, onOpen }) => {
             draft: () => intl.formatMessage(gradebookMessages.stateDraft, { drafts: status.drafts }),
             confirmed: () => intl.formatMessage(gradebookMessages.stateConfirmed, { graded: status.graded }),
         }[status.kind]();
-        if (status.hasRubric) state = `${intl.formatMessage(gradebookMessages.stateRubric)}・${state}`;
+        if (status.hasRubric) state = joinMeta(intl, [intl.formatMessage(gradebookMessages.stateRubric), state]);
     }
     return (
         <th

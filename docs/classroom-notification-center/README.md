@@ -2,13 +2,13 @@
 
 > **🆕 Smalruby 独自** — topic ブランチ `topic/classroom-notification-center` で実装した 3 つの EPIC を横断的にまとめた紹介ページ。各機能の一次ドキュメントは下記のとおり別にあり、ここは**全体像とスクリーンショットの集約**です。
 
-運営（Admin）が良い課題を見つけ → 作成した先生に届け → 先生が「みんなの課題」へ公開する、という一連の流れを支える 3 機能：
+運営（Admin）が良い課題を見つけ → 先生に届け（みんなの課題の推薦は投稿者本人、ほかは課題を管理する先生の全員） → 先生が「みんなの課題」へ公開する、という一連の流れを支える 3 機能：
 
 | EPIC | 機能 | 一次ドキュメント |
 |------|------|-----------------|
-| #1111 | お知らせ通知センター（通知の共通土台） | [`docs/classroom/`](../classroom/ui-ux.md) ・ [`docs/admin/`](../admin/README.md) |
+| #1111 | お知らせ通知センター（通知の共通土台） | [`docs/classroom/`](../classroom/screens/README.md) ・ [`docs/admin/`](../admin/README.md) |
 | #1110 | Admin による課題推薦（限定公開 → みんなの課題への発展） | [`docs/assignment-sharing/`](../assignment-sharing/README.md) ・ [`docs/admin/`](../admin/README.md) |
-| #1106 | 有益な課題を先生に「みんなの課題へ共有」促す | [`docs/classroom/`](../classroom/ui-ux.md) ・ [`docs/admin/`](../admin/README.md) |
+| #1106 | 有益な課題を先生に「みんなの課題へ共有」促す | [`docs/classroom/`](../classroom/screens/README.md) ・ [`docs/admin/`](../admin/README.md) |
 
 ## パイプライン
 

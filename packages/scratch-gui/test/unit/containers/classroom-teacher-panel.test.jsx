@@ -1,6 +1,6 @@
 /* eslint-env jest */
 /**
- * 先生の「いまの課題の状況」パネルのログイン期限切れ (#1250)。401 で期限切れの文言と
+ * 先生の「課題の状況」パネルのログイン期限切れ (#1250)。401 で期限切れの文言と
  * 「再認証する」リンクを出し、ポーリングを止める。リンクで再認証に成功したら取り直し、
  * 失敗したらクラス管理画面を開く。401 以外は従来の文言のまま。
  */
@@ -338,7 +338,7 @@ describe('ClassroomTeacherPanel の座席の色 (#1926)', () => {
         await flush();
         await flush();
         const tag = screen.getByTestId('classroom-teacher-panel-kick-count');
-        expect(tag.textContent).toBe('Kick requests 2');
+        expect(tag.textContent).toBe('Waiting for a seat 2');
         expect(tag.parentElement).toBe(screen.getByTestId('classroom-teacher-panel-seated').parentElement);
     });
 

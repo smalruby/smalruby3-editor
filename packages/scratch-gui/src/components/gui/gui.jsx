@@ -55,6 +55,8 @@ import SmalrubotFirmwareModal from '../../containers/smalrubot-firmware-modal.js
 // === Smalruby: Start of classroom modal ===
 import ClassroomModal from '../../containers/classroom-modal.jsx';
 import ClassroomKickRequestWatcher from '../../containers/classroom-kick-request-watcher.jsx';
+import ClassroomLeaveWatcher from '../../containers/classroom-leave-watcher.jsx';
+import ClassroomWelcomeBackAutoOpen from '../../containers/classroom-welcome-back-auto-open.jsx';
 import ClassroomTeacherKickAlerts from '../../containers/classroom-teacher-kick-alerts.jsx';
 import ClassroomTeacherPanel from '../../containers/classroom-teacher-panel.jsx';
 import ClassroomPeerPanel from '../../containers/classroom-peer-panel.jsx';
@@ -70,6 +72,7 @@ import {isBugReportConfigured} from '../../lib/bug-report-api.js';
 // === Smalruby: Start of meshV2 classroom binding ===
 import MeshV2ClassroomBinding from '../../lib/mesh-v2-classroom-binding.jsx';
 import ClassroomMeshConnectPrompt from '../../containers/classroom-mesh-connect-prompt.jsx';
+import MeshBoostContext from '../../containers/mesh-boost-context.jsx';
 // === Smalruby: End of meshV2 classroom binding ===
 
 // === Smalruby: Start of mesh status popup ===
@@ -164,6 +167,9 @@ import StuduinoRightColumn from '../studuino-right-column/studuino-right-column.
 // === Smalruby: Start of koshien practice game in the right column ===
 import KoshienRightColumn from '../koshien-right-column/koshien-right-column.jsx';
 // === Smalruby: End of koshien practice game in the right column ===
+// === Smalruby: Start of release button focus ===
+import {releaseButtonFocus} from '../../lib/release-button-focus.js';
+// === Smalruby: End of release button focus ===
 // === Smalruby: Start of feedback link confirm ===
 import {openFeedbackFormAfterConfirm} from '../../lib/feedback-confirm.js';
 // === Smalruby: End of feedback link confirm ===
@@ -652,7 +658,12 @@ const GUIComponent = props => {
                         <SmalrubotFirmwareModal />
                     ) : null}
                     {/* === Smalruby: Start of classroom modal === */}
-                    {classroomModalVisible ? <ClassroomModal /> : <ClassroomKickRequestWatcher />}
+                    {classroomModalVisible ? <ClassroomModal /> : (
+                        <>
+                            <ClassroomKickRequestWatcher />
+                            <ClassroomWelcomeBackAutoOpen />
+                        </>
+                    )}
                     {/* 先生の画面は ja-Hira でも漢字で出す（ClassroomTeacherIntl）。生徒の画面は包まない */}
                     <ClassroomTeacherIntl>
                         <ClassroomTeacherKickAlerts />
@@ -660,6 +671,7 @@ const GUIComponent = props => {
                     </ClassroomTeacherIntl>
                     <ClassroomPeerPanel />
                     <ClassroomSubmitReminder />
+                    <ClassroomLeaveWatcher />
                     {/* 開いたあとは隠して残す（作品を開いて戻ったとき、元の画面と採点の下書きを残す） */}
                     <ClassroomTeacherIntl>
                         <ClassroomTeacherModalHost />
@@ -671,6 +683,7 @@ const GUIComponent = props => {
                     {/* === Smalruby: Start of meshV2 classroom binding === */}
                     <MeshV2ClassroomBinding />
                     <ClassroomMeshConnectPrompt />
+                    <MeshBoostContext />
                     {/* === Smalruby: End of meshV2 classroom binding === */}
                     {/* === Smalruby: Start of mesh status popup === */}
                     <MeshStatusPopup />
@@ -1119,6 +1132,9 @@ const GUIComponent = props => {
                             aria-label={intl.formatMessage(ariaMessages.stageAndTarget)}
                             className={classNames(styles.stageAndTargetWrapper, styles[stageSize])}
                             element="aside"
+                            // === Smalruby: Start of release button focus ===
+                            onClick={releaseButtonFocus}
+                            // === Smalruby: End of release button focus ===
                         >
                             <StageWrapper
                                 isFullScreen={isFullScreen}

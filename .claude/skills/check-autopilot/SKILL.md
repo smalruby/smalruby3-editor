@@ -60,6 +60,11 @@ for (const h of d.history.slice(0,10)) console.log(new Date(h.endedAt).toISOStri
 - `curl -s 'localhost:8787/log?issue=<N>'` で pane ログを確認（watchdog が面倒を見るのが原則。
   暴走が明らかなときのみ `POST /stop?issue=<N>` を提案）。
 
+**tick がなかなか終わらない（開始・答えの反映が遅い）**
+- `docs/autopilot/github-api.md` の「tick が遅いとき」のコマンドで、tick の長さを API 待ちとそれ以外に分けて測る。
+- それ以外が長ければ `time git status` と `git config core.checkStat`（`minimal` か）、一覧のページが多ければ終わった項目のたまり、
+  どちらでもなければ `/proc/loadavg` を見る。対処は同じ節の表。
+
 ### 3. 報告
 
 - 状態の要約（RUNNING/PAUSED、実行中、Blocked 件数、認証状態）

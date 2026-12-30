@@ -25,7 +25,7 @@ the main checkout's image and `node_modules` named volume — no rebuild needed.
 で `.autopilot-worktrees/<名前>` に作る（`-b <branch> [<base>]` / `--branch <branch>` / `--detach <ref>`。消すのは
 `remove --name <名前> [--delete-branch]`）。node_modules を main から symlink するので、数秒で作れて、関係する単体テストを
 そのまま流せる。素の `git worktree add` は使わない（node_modules が無く、テストを流せない）。共有の node_modules が lock と
-ずれていると warn が出る。手順の正は `.claude/rules/working-practices.md` と `docs/autopilot/README.md` の「セッションの worktree」。
+ずれていると warn が出る。手順の正は `.claude/rules/working-practices.md` と `docs/autopilot/worktree.md` の「セッションの worktree」。
 
 以下は、ホストから docker compose で動かす旧ワークフローの手順。
 

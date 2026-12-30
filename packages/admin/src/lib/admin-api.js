@@ -204,9 +204,10 @@ const executeRestore = classroomId =>
     request('POST', `/admin/classrooms/${classroomId}/restore`);
 
 /**
- * お知らせ送信 (notification center #1111): notify the teacher who owns the
- * classroom. The recipient is resolved server-side from the classroomId —
- * teacher subs never reach the SPA. Audited server-side.
+ * お知らせ送信 (notification center #1111): notify every teacher who manages
+ * the assignment (its owner and co-teachers, plus the owner and co-teachers of the
+ * class it belongs to). Recipients are resolved server-side from the classroomId —
+ * teacher subs and co-teacher emails never reach the SPA. Audited server-side.
  * @param {string} classroomId - classroom id
  * @param {object} payload - notice content
  * @param {string} payload.title - short heading (max 100 chars)
@@ -218,8 +219,9 @@ const sendNotification = (classroomId, {title, message}) =>
 
 /**
  * 共有推奨 (#1106): flag / unflag an assignment as "worth sharing to
- * みんなの課題". Flagging notifies the owning teacher (#1111) and lights the
- * banner in their editing view; withdrawal is silent. Audited server-side.
+ * みんなの課題". Flagging notifies every teacher who manages the assignment
+ * (same recipients as `sendNotification`) and lights the banner in their editing
+ * view; withdrawal is silent. Audited server-side.
  * @param {string} classroomId - classroom id
  * @param {boolean} recommended - true = flag, false = withdraw
  * @returns {Promise<object>} updated classroom summary

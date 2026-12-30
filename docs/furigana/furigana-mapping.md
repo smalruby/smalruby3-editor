@@ -632,7 +632,7 @@ TryRuby 対応で追加された Ruby メソッドのふりがな。
 
 センサーの選択肢は、ほかに `ir_a5`（赤外線センサー（フォトリフレクタ）(A5)）・`touch`（タッチセンサー (A2)）・`sound`（音センサー (A7)）・`right`（右のセンサー (A5)）。
 
-Studuino モードの部品の呼び出し（`docs/studuino-mode/README.md` の「Ruby」）は、書いたとおりに部品の名前を付ける。
+Studuino モードの部品の呼び出し（`docs/studuino-mode/ruby.md` の「Ruby」）は、書いたとおりに部品の名前を付ける。
 ポートを省いたときは部品の名前だけ、ポートを書いたときは `部品の名前(ポート)`。
 
 | Ruby | ふりがな | Scratchブロック |
