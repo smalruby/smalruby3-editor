@@ -2063,13 +2063,13 @@ export default {
     'gui.smalrubyConsole.warningCount': '（{count} かい）',
     'gui.smalrubyConsole.goToLine': '{label} のぎょうへ うつる',
     'gui.dnclRuntimeWarning.indexOutOfRange':
-        '{expression}: そえじ {index} は はんいの そとです。{kind, select, string {{name} は {length} もじなので、} other {{name} は ようそが {length} こなので、}}{empty, select, yes {つかえる そえじは ありません。} other {そえじは {first} から {last} までです。}}{operation, select, read {{kind, select, string {からの もじ} other {からの あたい}}として つづけます。} other {なにも せずに つづけます。}}',
+        '{expression}: そえじ {index} は はんいの そとです。{kind, select, string {{name} は {length} もじなので、} other {{name} は ようそが {length} こなので、}}{empty, select, yes {つかえる そえじは ありません。} other {そえじは {first} から {last} までです。}}{operation, select, stopped {ここで とまりました。} read {{kind, select, string {からの もじ} other {からの あたい}}として つづけます。} other {なにも せずに つづけます。}}',
     'gui.dnclRuntimeWarning.indexNotInteger':
         '{expression}: そえじ {index} は {reason, select, notNumber {かずでは ありません。0 として よみ、} other {せいすうでは ありません。しょうすうてんより したを きりすてて、}}そえじ {used} として つづけます。',
     'gui.dnclRuntimeWarning.listLimit':
         '{expression}: はいれつの ようそは {limit} こまでです。{name} は もう {length} こなので、{result, select, add {ついか せずに つづけます。} item {そうにゅう せずに つづけます。} other {そうにゅうして、さいごの ようそを けして つづけます。}}',
     'gui.dnclRuntimeWarning.divisionByZero':
-        '{expression}: {operation, select, mod {0 で わった あまりは もとめられません。} other {0 で わる ことは できません。}}けっかを {result} として つづけます。',
+        '{expression}: {operation, select, mod {0 で わった あまりは もとめられません。} other {0 で わる ことは できません。}}{stopped, select, yes {ここで とまりました。} other {けっかを {result} として つづけます。}}',
     'gui.dnclRuntimeWarning.textInCalculation':
         '{expression}: {count, select, two {{first} と {second} は} other {{first} は}} かずでは ありません。0 として けいさんして つづけます。',
     'gui.dnclRuntimeWarning.textToInteger':

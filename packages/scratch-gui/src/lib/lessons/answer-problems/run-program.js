@@ -6,11 +6,12 @@
 // 生徒の作品・ステージ・コンソールが途中で変わり、動いているプログラムも止まるため。
 //
 // 配列の番号の外れと 0 での割り算は、VM はそのまま続けるが、日本語タブの見張り（scratch-vm の runtime-checks）で見つけて、
-// その行で止める（まちがいに気づけるように）。何も入っていない変数は、ふだんのエディタと同じく 0 として続く。
+// その行で止める（まちがいに気づけるように。レッスンの画面で動かすときも同じ・stopping-checks.js）。何も入っていない変数は、
+// ふだんのエディタと同じく 0 として続く。
 import { parse, settingsOfSource } from '@smalruby/ja-notation';
 import RuntimeChecks from '@smalruby/scratch-vm/src/smalruby/runtime-checks';
 import { japaneseScriptsToRun } from '../../../containers/ruby-tab/dncl-green-flag';
-import { japaneseName, shownIndex } from '../../dncl/dncl-runtime-warnings';
+import { japaneseName } from '../../dncl/dncl-runtime-warnings';
 import { dnclToRuby } from '../../dncl/dncl-to-ruby';
 import { targetCodeToBlocks } from '../../ruby-to-blocks-converter';
 import { SMALRUBY_CONSOLE_EXTENSION_ID } from '../../smalruby-console-loaded';
@@ -18,6 +19,7 @@ import { createIsolatedVm } from '../isolated-vm';
 import { hookOpcodeExecution } from '../vm-execution-hook';
 import { toEditorLine, toProgramLine } from './program-lines';
 import { statementsOf } from './statement-lines';
+import { stopMessageOf } from './stopping-checks';
 
 /** 記録する行の数の上限。超えたら、終わらないとみなす。 */
 export const STEP_LIMIT = 3000;
@@ -83,17 +85,6 @@ const valueOf = (value) => {
 };
 
 const nextTurn = () => new Promise((resolve) => setTimeout(resolve, 0));
-
-const CHECK_MESSAGES = {
-    C1: ({ kind, index, length, name }, indexBase) => {
-        const what = kind === 'string' ? '文字列' : `配列「${japaneseName(name)}」`;
-        if (length === 0) return `${what}は空なので、値を取り出せません。`;
-        const last = length - 1 + indexBase;
-        const shown = shownIndex(index, indexBase);
-        return `${what}の番号が ${shown} になりました。使える番号は ${indexBase} から ${last} までです。`;
-    },
-    C3: () => '0 で割ることはできません。',
-};
 
 // 表の値を取るために足す行の変数。記録には出さない
 const PROBE_NAME = 'lesson_probe_';
@@ -246,7 +237,7 @@ class Recorder {
 
     // 見張りが、まちがいを知らせた（知らせは、文のブロックが動く前に出る）。
     violate({ checkId, blockId, values }) {
-        const message = CHECK_MESSAGES[checkId];
+        const message = stopMessageOf(checkId, values, this.indexBase);
         if (this.isStopped || !message) return;
         let id = blockId;
         while (id && !this.statements.has(id)) id = this.target.blocks.getBlock(id).parent;
@@ -254,7 +245,7 @@ class Recorder {
         // 値のブロックで止まったときは、文がまだ動きはじめていないので、止まった行として記録する
         const isInValue = id !== blockId;
         if (statement && isInValue && !statement.isProbe && statement.first === id) this.begin(statement);
-        this.stop(RUN_ERRORS.RUNTIME, statement ? statement.line : null, message(values, this.indexBase));
+        this.stop(RUN_ERRORS.RUNTIME, statement ? statement.line : null, message);
     }
 }
 

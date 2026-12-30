@@ -77,7 +77,7 @@ const setup = ({ japanese = PROGRAM, active = true } = {}) => {
     const converter = { getLineForBlockId: (id) => (id === 'say' ? sayLine : null) };
     const told = [];
     runtime.on(WARNING_EVENT, (warning) => told.push(warning));
-    const violate = (index = 0, blockId = 'letter') =>
+    const violate = (index = 0, blockId = 'letter', stopped = false) =>
         runtime.emit(RuntimeChecks.RUNTIME_CHECK_VIOLATION, {
             checkId: 'C1',
             message: 'indexOutOfRange',
@@ -85,6 +85,7 @@ const setup = ({ japanese = PROGRAM, active = true } = {}) => {
             blockId,
             targetId: 'sprite',
             values: { kind: 'string', operation: 'read', index, length: 3 },
+            stopped,
         });
     return { converter, editor, monaco, ruby, runtime, sourceMap, told, violate, warnings };
 };
@@ -188,6 +189,30 @@ describe('DnclRuntimeWarnings', () => {
         notRun.warnings.flush();
         expect(notRun.told).toEqual([]);
         notRun.warnings.dispose();
+    });
+
+    // The blocks run without `startRun` after a lesson ended: a script pressed in the code tab
+    test('goOn: the checks no longer stop the program, and the same block is told in the usual words', () => {
+        const { converter, monaco, ruby, runtime, sourceMap, told, violate, warnings } = setup();
+        const setStopOn = jest.spyOn(RuntimeChecks.of(runtime), 'setStopOn');
+        warnings.goOn();
+        expect(setStopOn).not.toHaveBeenCalled();
+        warnings.startRun({ converter, code: ruby, sourceMap, japanese: PROGRAM, stopOn: ['C1'] });
+        expect(setStopOn).toHaveBeenLastCalledWith(['C1']);
+        violate(0, 'letter', true);
+        warnings.flush();
+        warnings.goOn();
+        expect(setStopOn).toHaveBeenLastCalledWith([]);
+        expect(RuntimeChecks.of(runtime).enabled).toBe(true);
+        expect(lastMarkers(monaco)).toEqual([]);
+        violate(0);
+        warnings.flush();
+        expect(told.map(({ text }) => text)).toEqual([
+            expect.stringMatching(/ここで止まりました。$/),
+            expect.stringMatching(/続けます。$/),
+        ]);
+        expect(lastMarkers(monaco)).toEqual([expect.objectContaining({ message: told[1].text })]);
+        warnings.dispose();
     });
 
     test('takes the wavy lines off when cleared and draws them again on the next violation', () => {

@@ -5,12 +5,15 @@ import { IntlProvider } from 'react-intl';
 import { Provider } from 'react-redux';
 import { combineReducers, createStore } from 'redux';
 import ConnectedRubyTab from '../../../src/containers/ruby-tab.jsx';
+import { DnclRuntimeWarnings } from '../../../src/containers/ruby-tab/dncl-runtime-warnings';
 import { legacyConfig } from '../../../src/legacy-config';
 import {
     discardLessonProgram,
     publishLessonProgram,
     putLessonProgramInProject,
+    runLessonProgram,
 } from '../../../src/lib/lessons/answer-problems/lesson-program';
+import { STOPPING_CHECKS } from '../../../src/lib/lessons/answer-problems/stopping-checks';
 import { targetCodeToBlocks } from '../../../src/lib/ruby-to-blocks-converter';
 import RubyToBlocksConverterHOC from '../../../src/lib/ruby-to-blocks-converter-hoc.jsx';
 import dnclModeReducer from '../../../src/reducers/dncl-mode';
@@ -21,7 +24,14 @@ import rubyCodeReducer from '../../../src/reducers/ruby-code';
 
 jest.mock('@monaco-editor/react', () => ({ __esModule: true, default: () => null }));
 jest.mock('../../../src/containers/genai-concierge.jsx', () => () => null);
-jest.mock('../../../src/components/ruby-toolbar/ruby-toolbar.jsx', () => ({ __esModule: true, default: () => null }));
+let mockExecuteLine = null;
+jest.mock('../../../src/components/ruby-toolbar/ruby-toolbar.jsx', () => ({
+    __esModule: true,
+    default: ({ onExecuteLine }) => {
+        mockExecuteLine = onExecuteLine;
+        return null;
+    },
+}));
 jest.mock('../../../src/containers/ruby-downloader.jsx', () => ({ __esModule: true, default: () => null }));
 jest.mock('../../../src/containers/ruby-tab/debug-globals', () => jest.fn());
 jest.mock('../../../src/lib/module-sync', () => ({ syncModules: jest.fn(() => Promise.resolve()) }));
@@ -73,7 +83,11 @@ let applied = [];
 const constant = (value) => () => value;
 
 const setup = async () => {
-    const target = { id: 'target-1', isStage: false };
+    const target = {
+        id: 'target-1',
+        isStage: false,
+        blocks: { getScripts: () => ['top'], getBlock: () => ({}), getOpcode: () => 'data_setvariableto' },
+    };
     const vm = {
         runtime: {
             targets: [],
@@ -83,6 +97,10 @@ const setup = async () => {
             on: jest.fn(),
             off: jest.fn(),
             removeListener: jest.fn(),
+            emit: jest.fn(),
+            threads: [],
+            toggleScript: jest.fn(),
+            stopForTarget: jest.fn(),
         },
         editingTarget: target,
         on: jest.fn(),
@@ -319,4 +337,52 @@ describe('the end of the lesson', () => {
         });
         expect(tab.gui().alerts.alertsList).toEqual([]);
     });
+});
+
+// 判定の記録と同じく、番号の外れと 0 での割り算では、その行で止める。ふだんの日本語タブは、知らせて続ける
+test('only the program of a lesson stops at the mistakes which stop the record', async () => {
+    const startRun = jest.spyOn(DnclRuntimeWarnings.prototype, 'startRun').mockImplementation(() => {});
+    const tab = await setup();
+    await tab.settle(() => runLessonProgram());
+    expect(startRun).toHaveBeenCalledTimes(1);
+    expect(startRun.mock.calls[0][0].stopOn).toEqual(STOPPING_CHECKS);
+    await tab.publish(null);
+    // 動いているあいだの ▶ は、止めるボタン
+    await tab.settle(() => mockExecuteLine(1));
+    await tab.settle(() => mockExecuteLine(1));
+    expect(startRun).toHaveBeenCalledTimes(2);
+    expect(startRun.mock.calls[1][0].stopOn).toBeUndefined();
+    startRun.mockRestore();
+});
+
+// おえたあとにコードタブで押したブロックは startRun を通らないので、おえたときに、止める指定を消す
+test.each([
+    ['ends', () => publishLessonProgram(null)],
+    [
+        'ends with another project',
+        () => {
+            discardLessonProgram();
+            publishLessonProgram(null);
+        },
+    ],
+])('the program no longer stops at the mistakes once the lesson %s', async (_name, end) => {
+    const tab = await setup();
+    const goOn = jest.spyOn(DnclRuntimeWarnings.prototype, 'goOn');
+    await tab.publish(lessonOf('a = 2'));
+    expect(goOn).not.toHaveBeenCalled();
+    await tab.settle(end);
+    expect(goOn).toHaveBeenCalledTimes(1);
+    goOn.mockRestore();
+});
+
+test('nor does it when the lesson ends while its program is being made into blocks', async () => {
+    const startRun = jest.spyOn(DnclRuntimeWarnings.prototype, 'startRun').mockImplementation(() => {});
+    const tab = await setup();
+    await tab.settle(() => {
+        runLessonProgram();
+        publishLessonProgram(null);
+    });
+    expect(startRun).toHaveBeenCalledTimes(1);
+    expect(startRun.mock.calls[0][0].stopOn).toBeUndefined();
+    startRun.mockRestore();
 });
