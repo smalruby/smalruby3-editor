@@ -62,9 +62,9 @@
 - **ルビータブを開くと**: いつも Ruby で見える（日本語タブで書いたプログラムは Ruby になる）。ふりがなは、ルビータブの設定（`smalruby:furiganaEnabled`）のまま。
 - **日本語タブを開いて何もせずに戻ったら**（開いたときの文を一度も書きかえず、実行もしていない）、ルビー・コード・コスチューム・音のどのタブへ移っても、ふつうのモードに戻す。コードタブのパレットは、日本語タブを開く前のカテゴリとスクロールの位置に戻り、右の列はコンソールを隠してステージに戻る。足されたコンソール拡張機能は残る。ページを日本語タブで開いたとき（`?tab=japanese`）とレッスンのあいだは、何もしなくても日本語のまま（決まりの正は [`../design-system/textbook-layout.md`](../design-system/textbook-layout.md) の「何もせずに戻ったら日本語モードを抜ける」）。
 - **日本語タブで書きかえた・実行したあと、コード・コスチューム・音のタブに移っても**、日本語で書いている続きとして扱い、コードタブのブロックは日本語で書けるものだけに絞る（下の「ブロック制限の通知」）。ルビータブを開くか、コードタブの通知の「すべてのブロックを使う」を押すと戻る。日本語タブを開くと、また絞る。日本語タブを開くとプログラムを日本語に直せるかを確かめるが、確かめ終わる前にコードタブへ移っても日本語で書いている続きとして扱う（通知と絞り込みは消えない。直せなかったときだけ外す）。日本語タブの `表示する` / `入力する` でコンソール拡張機能が足されても、通知と絞り込みはそのまま。
-- 日本語タブは**日本語の表示（`ja` / `ja-Hira`）のときだけ**出す。ほかの言葉の表示では隠し、日本語タブにいたらルビータブに移る。
+- 日本語タブは**日本語の表示（`ja` / `ja-Hira`）のとき**に出す。ほかの言葉の表示では隠し、日本語タブにいたらルビータブに移る。ただし、日本語のコースが付いた課題に入っているあいだと、日本語のコースを一度開いたページでは、どの表示の言語でも出す（[`docs/lessons/README.md`](../lessons/README.md) の「英語などの表示」）。
 - **レッスン**: レッスンの `allowDnclMode`（既定 false）が false のあいだは、日本語タブを押せない（薄く出し、ツールチップで「このレッスンでは日本語タブを使えません」）。日本語タブにいるときにそういうレッスンが始まったら、ルビータブに移る。DNCL のコースのチャレンジは日本語タブで始まる（`setupForChallenge` の既定が `tab: 'japanese'`。前の形の setup `tab: 'ruby', rubyMode: 'dncl'` も日本語タブを開く）。
-- **スマホ（MobileGui）**: 左のサイドレールのルビーの次に「日本語」を出す（日本語の表示のときだけ。レッスンで使えないときは押せない）。中身は PC と同じ。
+- **スマホ（MobileGui）**: 左のサイドレールのルビーの次に「日本語」を出す（出す条件は PC と同じ。レッスンで使えないときは押せない）。中身は PC と同じ。
 - 日本語タブとふりがなは別もの（日本語タブではふりがなを描かない）。
 
 ### 読むモードと書くモード（行番号と罫線）
@@ -502,7 +502,7 @@ ja-notation が読めて Ruby になっても、その Ruby がブロックに�
 
 #### UI / 状態管理
 
-- `packages/scratch-gui/src/components/gui/gui.jsx` / `src/containers/gui.jsx` — 日本語タブ（`gui-tab-japanese`）。ルビータブのパネルを共有し、日本語タブのパネルは空で隠す。日本語の表示のときだけ出し（答えを書く問題のあいだは、どの表示の言語でも出す・`docs/lessons/README.md`）、日本語を使わないレッスンでは押せない（upstream ファイル、Smalruby マーカー付き）
+- `packages/scratch-gui/src/components/gui/gui.jsx` / `src/containers/gui.jsx` — 日本語タブ（`gui-tab-japanese`）。ルビータブのパネルを共有し、日本語タブのパネルは空で隠す。出すかは `src/lib/lessons/japanese-tab-offered.js` で決め、日本語を使わないレッスンでは押せない（upstream ファイル、Smalruby マーカー付き）
 - `packages/scratch-gui/src/components/gui/language-tabs.css` / `icon--japanese.svg` — タブの言葉の色（ルビーは赤・日本語は緑）と日本語タブのアイコン（アイコンはほかのタブと同じ紫 `#855CD6`。緑は言葉の色だけに使う）
 - `packages/scratch-gui/src/reducers/editor-tab.js` — `JAPANESE_TAB_INDEX`（4）と `isTextTabIndex`（ルビータブか日本語タブか）
 - `packages/scratch-gui/src/components/ruby-toolbar/ruby-toolbar.jsx` — ルビータブのふりがな・Ruby の切替（日本語タブでは出さない）
@@ -511,7 +511,7 @@ ja-notation が読めて Ruby になっても、その Ruby がブロックに�
 - `packages/scratch-gui/src/components/mobile-side-rail/mobile-side-rail.jsx` — スマホのサイドレールの「日本語」
 - `packages/scratch-gui/src/reducers/dncl-mode.js` — 日本語で書いているかの Redux state（`dnclMode` + `exitDnclModeExternallyRequested` シグナル）と、始めの値（`getInitialDnclMode`）、コードタブで示す日本語にできないブロック（`codeTabProblems`）
 - `packages/scratch-gui/src/lib/dncl/dncl-project-mark.js` / `src/containers/dncl-project-mode-sync.jsx` — 日本語モードで作った作品の印（下の「作品の印」）。印を読み書きする純粋関数と、印を日本語で書いているかに合わせて書き、印のある作品を開いたら日本語のタブへ移すコンテナ（`gui.jsx` に Smalruby マーカー付きで置く）
-- `packages/scratch-gui/src/lib/locale-utils.js` — `isJapaneseLocale` (DNCL は日本語ロケール限定)
+- `packages/scratch-gui/src/lib/locale-utils.js` — `isJapaneseLocale`（日本語タブを出すかは `src/lib/lessons/japanese-tab-offered.js`）
 - `packages/scratch-gui/src/lib/dncl/dncl-japanese-visit.js` — 日本語タブを開いてから何かしたか（書きかえ・実行）の記録と、離れるときに日本語モードを抜けるかの判定
 - `packages/scratch-gui/src/lib/dncl/dncl-palette-restore.js` — 日本語タブを開く前のパレットの場所（カテゴリと、その中のスクロール）を覚えて戻す計算（`containers/blocks.jsx` が使う）
 - `packages/scratch-gui/src/components/dncl-mode-notice/` — コードタブの「日本語タブで書いています：ブロックが制限されています」通知バナーと、「すべてのブロックを使う」の確認の吹き出し（下に日本語にできないブロックの段を続ける）

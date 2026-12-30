@@ -1,10 +1,11 @@
 // 答えを書く問題（docs/lessons/README.md の「答えを書く問題」）の画面の確かめ: 表・回数・空欄・書きかえ。
-//   node tools/playwright-verify/on-preview.mjs --pr <PR> tools/playwright-verify/verify-lesson-answer.mjs [basic|blank|edit|keyboard|save|submit|open|run|sizes|start|languages|studuino|end|phone|counts|task|baseline]
+//   node tools/playwright-verify/on-preview.mjs --pr <PR> tools/playwright-verify/verify-lesson-answer.mjs [basic|blank|edit|keyboard|save|submit|open|run|sizes|start|languages|english|studuino|end|phone|counts|task|baseline]
 // 画面の画像は SHOTS（既定 tmp/lesson-answer）に出す。basic: 答える前・タブ・読むだけ・答え合わせ / run: ▶ と旗・コンソール・止める /
 // blank・edit: 空欄を選ぶ・書きかえる / keyboard: キーボードだけで 19 問 / save: 途中の保存と自動保存（4 種類 × 3 つの時点）/
 // submit: 課題のレッスンの途中での提出（API は代わりのもの）/ open: 途中でほかの作品を開いたとき /
 // sizes: 19 問 × 3 つの大きさ / start: 作品があるときの始め方・おえたとき・もとの幅。
 // languages: 表示の言語を替えたとき・英語の表示で始めたとき。
+// english [library|lesson|leave]: 英語の表示で、コースの出し分け / 課題から始める・おえる・タブを移る・読み直す / コースを開かずにクラスから出る。
 // studuino: 途中で「書きこんで動かす」に替えようとしたとき・その作品を開いたとき。
 // end [table|count|blank|edit]: 途中とできたあとに、レッスンをおえる / phone: スマホで始めない / counts: 計測 / task: 課題のレッスンのできた印。
 // baseline: くらべる元にする、ほかのコースとふだんの日本語タブの画面を撮るだけ。
@@ -1137,7 +1138,7 @@ const task = async () => {
     check('読み直しても、できた印が残る', marked.join() === '1,1,0', marked);
 };
 
-// 途中で表示の言語を替えても、続きから解ける。英語の表示のまま始めてもよい（日本語タブは、日本語の表示のときだけのもの）
+// 途中で表示の言語を替えても、続きから解ける。英語の表示のまま始めてもよい
 const languages = async () => {
     const choose = async (name) => {
         const menu = page.locator(byId('settings-menu'));
@@ -1164,13 +1165,132 @@ const languages = async () => {
     check('英語の表示でも、答え合わせと表示の出力が動く', (await consoleLines()).join() === '合計150円', await consoleLines());
     await page.click(byId('lesson-task-bar-end'));
     await page.waitForTimeout(2000);
-    check('英語の表示でおえると、同じプログラムがルビータブに残る',
-        (await selectedTab()) === 'Ruby' && (await program()).includes('goukei') && !(await program()).includes('繰り返す'), await program());
+    check('英語の表示でおえても、日本語タブに同じプログラムが残る',
+        (await selectedTab()) === 'Japanese' && (await program()).includes('繰り返す'), await program());
+    await choose('日本語');
+    check('日本語の表示に戻しても、日本語タブのまま残る', (await selectedTab()) === '日本語' && (await program()).includes('繰り返す'), await program());
+    await choose('English');
+    check('もう一度英語にしても、日本語タブのまま残る', (await selectedTab()) === 'Japanese' && (await program()).includes('繰り返す'), await program());
     await page.goto(`${BASE}/?no_beforeunload=1&locale=en&lesson=${pathOf('trace-table-l1-count')}`, { waitUntil: 'domcontentloaded' });
     await ready();
     await page.waitForTimeout(1500);
     check('英語の表示で始めても、日本語タブに問題のプログラムが出る', (await selectedTab()) === 'Japanese' && (await program()) === source, await program());
     await shot('language-start-en');
+};
+
+// 英語の表示の生徒（A33）。クラスの API は、ここで返す代わりのもの
+const english = async () => {
+    const json = (route, body) => route.fulfill({ json: body });
+    const lessonOf = (courseId, ...challengeIds) => ({ courseId, challengeIds, requiredChallengeIds: [], completion: { type: 'all' }, submitWork: false, scoring: null });
+    const japanese = lessonOf('trace-table', 'trace-table-l1-table', 'trace-table-l1-edit');
+    let lesson = japanese;
+    await page.route('**/classrooms/verify-session', (route) => json(route, { valid: true, hasAssignment: true, submission: null }));
+    await page.route('**/continuable-submissions', (route) => json(route, {}));
+    await page.route('**/classrooms/c1/assignment', (route) => json(route, { assignment: null, lesson }));
+    await page.route('**/lesson-progress', (route) => json(route, { challenges: {}, current: null, updatedAt: null }));
+    await page.route('**/classrooms/c1/members/**', (route) => json(route, {}));
+    const tab = (name) => page.locator('[role="tab"]').nth({ code: 0, ruby: 3, japanese: 4 }[name]);
+    const hasJapanese = async () => (await tab('japanese').isVisible()) && (await tab('japanese').getAttribute('aria-disabled')) !== 'true';
+    // 前の表示の跡を消し、課題に入った（null なら入っていない）英語の画面を開く
+    const openEnglish = async (query, joined) => {
+        await page.goto(`${BASE}/version.json`);
+        lesson = joined;
+        await page.evaluate((stored) => {
+            window.localStorage.clear();
+            if (stored) window.localStorage.setItem('smalruby:classroom', JSON.stringify(stored));
+        }, joined && { role: 'student', classroomId: 'c1', className: 'Class 1', assignmentName: 'Trace', joinCode: 'abc234', seatNumber: 7, memberId: 'seat-07', sessionToken: 'stub', joinedAt: new Date().toISOString(), submissionStatus: null, lastSubmittedAt: null, studentLesson: joined });
+        await page.goto(`${BASE}/?no_beforeunload=1&locale=en&${query}`, { waitUntil: 'domcontentloaded' });
+        await page.waitForSelector('[role="tab"]', { timeout: 60000 });
+        await page.waitForTimeout(3000);
+    };
+    const goTab = async (name) => {
+        await tab(name).click();
+        await page.waitForTimeout(1500);
+    };
+    const dnclCourses = () => page.locator(byId('lessons-library-tab-dncl')).count();
+    const leaveClass = async () => {
+        await page.click(byId('classroom-menu-button'));
+        await page.locator(byId('classroom-leave')).click();
+        await page.locator(byId('classroom-leave-confirm')).click();
+        await page.waitForTimeout(2500);
+        await page.keyboard.press('Escape');
+        await page.waitForTimeout(500);
+    };
+    const writeUsual = async (text) => {
+        await page.evaluate((value) => {
+            const editor = window.monacoEditor;
+            editor.executeEdits('test', [{ range: editor.getModel().getFullModelRange(), text: value }]);
+        }, text);
+        await page.waitForTimeout(800);
+    };
+
+    const part = process.argv[3];
+    if (!part || part === 'library') {
+        await openEnglish('lesson=kyou-kara-programmer', null);
+        check('課題に入っていない英語の画面: 日本語タブも、日本語のコースも無い', !(await hasJapanese()) && (await dnclCourses()) === 0);
+        await shot('english-library-none');
+        await openEnglish('tab=japanese', null);
+        check('課題に入っていない英語の画面: URL で日本語タブを開いても、ルビータブに移る', (await selectedTab()) === 'Ruby', await selectedTab());
+        await openEnglish('lesson=chat-wo-tsukurou', lessonOf('chat-wo-tsukurou', 'chat-l1-ask-answer'));
+        check('日本語のコースの無い課題: 日本語タブも、日本語のコースも無い', !(await hasJapanese()) && (await dnclCourses()) === 0);
+
+        await openEnglish('lesson=kyou-kara-programmer', japanese);
+        check('日本語のコースの課題: 日本語タブと、その課題のコースが出る', (await hasJapanese()) && (await dnclCourses()) === 1);
+        await page.click(byId('lessons-library-tab-dncl'));
+        check('課題に付いていない日本語のコースは出ない', (await page.locator(byId('lessons-library-course-array-index')).count()) === 0);
+        await shot('english-library');
+    }
+    if (!part || part === 'lesson') {
+        await openEnglish('lesson=trace-table', japanese);
+        await page.click(byId('lessons-library-challenge-trace-table-l1-edit'));
+        await ready();
+        await page.waitForTimeout(1000);
+        const mine = (await program()).replace('i * 10', 'i * 20');
+        await write(mine);
+        await shot('english-lesson');
+        await page.click(byId('lesson-task-bar-end'));
+        await page.waitForTimeout(1500);
+        const left = await program();
+        check('途中でおえても、書いたプログラムが日本語タブに残る', (await selectedTab()) === 'Japanese' && left.includes('i * 20'), left);
+        await goTab('ruby');
+        check('ルビータブで見られる', (await program()).includes('i * 20') && !(await program()).includes('繰り返す'), await program());
+        await goTab('japanese');
+        check('日本語タブに戻れる', (await program()) === left, await program());
+        await goTab('code');
+        check('コードタブで見られる', (await selectedTab()) === 'Code' && (await page.locator('.blocklyDraggable').count()) > 0, await selectedTab());
+        await shot('english-code');
+        await goTab('japanese');
+        check('コードタブからも戻れる', (await program()) === left, await program());
+        await leaveClass();
+        check('クラスから出ても、開いたページでは日本語タブに残る', (await selectedTab()) === 'Japanese' && (await program()) === left, [await selectedTab(), await program()]);
+        await goTab('code');
+        await page.reload({ waitUntil: 'domcontentloaded' });
+        await page.waitForSelector('[role="tab"]', { timeout: 60000 });
+        await page.waitForTimeout(3000);
+        check('読み直すと、日本語タブは無く、ブロックも絞られない', !(await hasJapanese()) && (await page.locator(byId('dncl-mode-notice-exit-button')).count()) === 0);
+
+    }
+    if (part && part !== 'leave') return;
+    // コースを開かずに、日本語タブで書いて、クラスから出る
+    for (const [name, text, expected] of [
+        ['書いたプログラム', 'a = 5\n表示する(a)\n', 'Ruby'],
+        ['読めない行', 'もし 1 ならば\n', 'Japanese'],
+        ['ブロックにできない行', 'x = "a" + 1\n', 'Japanese'],
+    ]) {
+        await openEnglish('tab=japanese', japanese);
+        check(`${name}: 課題に入っていれば、日本語タブで始まる`, (await selectedTab()) === 'Japanese', await selectedTab());
+        await writeUsual(text);
+        await leaveClass();
+        const settled = [];
+        for (let i = 0; i < 5; i++) {
+            settled.push(await selectedTab());
+            await page.waitForTimeout(200);
+        }
+        await shot(`english-left-${expected}-${text.length}`);
+        const kept = await program();
+        check(`${name}: クラスから出ると ${expected} のタブに落ち着き、失わない`,
+            settled.every((label) => label === expected) && (expected === 'Ruby' ? /a = 5/.test(kept) : kept === text), [settled, kept]);
+    }
 };
 
 // アーテックロボを足したあとのレッスンで、「書きこんで動かす」（日本語タブを使えないモード）に替えようとしたとき・その作品を開いたとき
@@ -1232,7 +1352,7 @@ const baseline = async () => {
     }
 };
 
-await { baseline, basic, blank, counts, edit, end, keyboard, languages, open: openAnother, phone, run, save, sizes, start, studuino, submit, task }[PART]();
+await { baseline, basic, blank, counts, edit, end, english, keyboard, languages, open: openAnother, phone, run, save, sizes, start, studuino, submit, task }[PART]();
 await browser.close();
 console.log(failures === 0 ? 'すべて OK' : `NG ${failures} 件`);
 process.exit(failures === 0 ? 0 : 1);

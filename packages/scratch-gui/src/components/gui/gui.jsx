@@ -456,10 +456,6 @@ const GUIComponent = props => {
         vm,
         ...componentProps
     } = omit(props, 'dispatch', 'setPlatform');
-    // === Smalruby: Start of lesson mode ===
-    // The program of a lesson with answers is in the Japanese tab, whatever the display language is
-    const japaneseTabOffered = japaneseTabAvailable || answersInRightColumn;
-    // === Smalruby: End of lesson mode ===
     if (children) {
         return <Box {...componentProps}>{children}</Box>;
     }
@@ -981,11 +977,11 @@ const GUIComponent = props => {
                                         <Tab
                                             className={classNames(tabClassNames.tab, languageTabStyles.japaneseTab, {
                                                 [languageTabStyles.japaneseTabSelected]: japaneseTabActive,
-                                                [languageTabStyles.japaneseTabHidden]: !japaneseTabOffered,
+                                                [languageTabStyles.japaneseTabHidden]: !japaneseTabAvailable,
                                                 [languageTabStyles.japaneseTabLocked]: japaneseTabLocked
                                             })}
                                             data-testid="gui-tab-japanese"
-                                            disabled={!japaneseTabOffered || japaneseTabLocked}
+                                            disabled={!japaneseTabAvailable || japaneseTabLocked}
                                             role="tab"
                                             tabIndex="0"
                                             title={japaneseTabLocked ?

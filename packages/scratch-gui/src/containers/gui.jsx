@@ -27,7 +27,7 @@ import {
     // === Smalruby: End of ruby tab ===
 } from '../reducers/editor-tab';
 // === Smalruby: Start of Japanese tab ===
-import {isJapaneseLocale} from '../lib/locale-utils';
+import {isJapaneseTabOffered} from '../lib/lessons/japanese-tab-offered';
 import {getLessonDnclModeAllowed} from '../reducers/lesson-mode';
 // === Smalruby: End of Japanese tab ===
 // === Smalruby: Start of Japanese tab lock ===
@@ -321,9 +321,9 @@ const mapStateToProps = (state, ownProps) => {
         // The Japanese tab shows the same editor as the Ruby tab (docs/dncl/design.md 1 章)
         rubyTabVisible: isTextTabIndex(state.scratchGui.editorTab.activeTabIndex),
         japaneseTabActive: state.scratchGui.editorTab.activeTabIndex === JAPANESE_TAB_INDEX,
-        // Japanese is offered in the Japanese locales only, and not in a lesson that does not allow it
-        // nor in the Studuino mode (#3084)
-        japaneseTabAvailable: isJapaneseLocale(state.locales.locale),
+        // Japanese is offered in the Japanese locales and with the Japanese courses, and not in a lesson that does
+        // not allow it nor in the Studuino mode (#3084)
+        japaneseTabAvailable: isJapaneseTabOffered(state),
         japaneseTabLocked: !getLessonDnclModeAllowed(state) || isStuduinoMode(state),
         // === Smalruby: End of ruby tab ===
         targetIsStage: (
