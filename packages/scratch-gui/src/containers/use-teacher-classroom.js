@@ -131,6 +131,7 @@ const useTeacherClassroom = ({
     const groups = useTeacherGroups({
         idToken: auth.idToken,
         handleTeacher401: auth.handleTeacher401,
+        waitForRenewal: auth.waitForRenewal,
         setClassrooms: setClassroomsOfLogin,
         setAssignedClassrooms: setAssignedClassroomsOfLogin,
         setSelectedClassroom: setSelectedClassroomOfLogin,

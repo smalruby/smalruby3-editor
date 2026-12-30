@@ -37,11 +37,14 @@ export const appendReusedTopic = (group, topic) => {
 };
 
 const noop = () => {};
+const noRenewal = () => Promise.resolve(null);
 
 /**
  * @param {object} params - hook dependencies
  * @param {string} params.idToken - teacher ID token
  * @param {Function} params.handleTeacher401 - 401 handler (session expiry)
+ * @param {Function} [params.waitForRenewal] - waits for the renewal of the login that goes on: resolves to the
+ *   token it brought, or null
  * @param {Function} params.setClassrooms - classrooms list setter
  * @param {Function} [params.setAssignedClassrooms] - the same setter, for changes that a list asked for earlier
  *   must not take back
@@ -61,6 +64,7 @@ const noop = () => {};
 const useTeacherGroups = ({
     idToken,
     handleTeacher401,
+    waitForRenewal = noRenewal,
     setClassrooms,
     setAssignedClassrooms = setClassrooms,
     setSelectedClassroom,
@@ -159,6 +163,10 @@ const useTeacherGroups = ({
         // After a failure the list is read once more below, so it still counts as loading until then:
         // the screen must not say "could not load" and show the classes a moment later (#5483).
         const loaded = await readGroups();
+        // The login is being renewed: a new token reads the list again by itself, so this is not a failure either.
+        // The provider may give the same token back: then nothing reads it again, and it goes on here.
+        const renewed = loaded ? null : await waitForRenewal();
+        if (renewed && renewed !== idToken) return;
         if (!isCurrentLogin(login)) return;
         const showsV1 = !loaded || loaded.length === 0 || loaded.some((g) => (g.schemaVersion || 1) < 2);
         if (migratedForToken.current !== idToken && showsV1) {
@@ -176,7 +184,7 @@ const useTeacherGroups = ({
             }
         }
         markGroupsLoaded();
-    }, [idToken, login, isCurrentLogin, loadClassrooms, loadGroups, markGroupsLoaded, readGroups]);
+    }, [idToken, login, isCurrentLogin, loadClassrooms, loadGroups, markGroupsLoaded, readGroups, waitForRenewal]);
     useEffect(() => {
         openGroups();
     }, [openGroups]);
@@ -526,8 +534,16 @@ const useTeacherGroups = ({
                     markClassroomCreated(created && created.classroomId);
                     setClassrooms((prev) => [...prev, { ...created, role: 'owner', coTeacherEmails: [] }]);
                 }
-                await loadGroups();
+                const loaded = await loadGroups();
                 if (!isCurrentLogin(login)) return;
+                // The class exists even when the list could not be read: without its card, the teacher
+                // would make it again (#5483).
+                if (!loaded.some((g) => g.groupId === group.groupId)) {
+                    changeGroups((prev) => [
+                        ...prev.filter((g) => g.groupId !== group.groupId),
+                        { ...group, role: 'owner' },
+                    ]);
+                }
                 onLeaveClass();
                 setSelectedGroup(group);
                 setSelectedClassroom(null);
@@ -547,6 +563,7 @@ const useTeacherGroups = ({
             login,
             isCurrentLogin,
             loadGroups,
+            changeGroups,
             onLeaveClass,
             setClassrooms,
             setSelectedClassroom,

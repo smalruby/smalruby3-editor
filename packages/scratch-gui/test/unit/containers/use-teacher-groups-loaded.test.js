@@ -6,11 +6,13 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import useTeacherGroups from '../../../src/containers/use-teacher-groups.js';
 
+const mockCreateGroup = jest.fn();
 const mockListGroups = jest.fn();
 const mockMigrateGroups = jest.fn();
 jest.mock('../../../src/lib/classroom-api.js', () => ({
     __esModule: true,
     default: {
+        createGroup: (...args) => mockCreateGroup(...args),
         listGroups: (...args) => mockListGroups(...args),
         migrateGroups: (...args) => mockMigrateGroups(...args),
     },
@@ -178,6 +180,57 @@ describe('useTeacherGroups groupsLoaded (#1199)', () => {
         });
         expect(result.current.groupsLoaded).toBe(true);
         expect(result.current.groupsKnown).toBe(false);
+    });
+
+    test('keeps loading while the login is being renewed, then shows the classes (#5483)', async () => {
+        mockListGroups.mockRejectedValueOnce(Object.assign(new Error('x'), { status: 401 }));
+        let renew;
+        const waitForRenewal = () =>
+            new Promise((resolve) => {
+                renew = resolve;
+            });
+        const props = { ...baseProps, waitForRenewal };
+        const { result, rerender } = renderHook((p) => useTeacherGroups(p), {
+            initialProps: { ...props, idToken: token(1) },
+        });
+        await act(async () => {});
+        expect(result.current.groupsLoaded).toBe(false);
+        mockListGroups.mockResolvedValue({ groups: [{ groupId: 'g1', schemaVersion: 2 }] });
+        await act(async () => {
+            renew(token(2));
+            rerender({ ...props, idToken: token(2) });
+        });
+        expect(result.current.groupsKnown).toBe(true);
+        expect(mockMigrateGroups).not.toHaveBeenCalled();
+    });
+
+    test.each([
+        ['the login could not be renewed', async () => null],
+        ['the renewal gave the same token back', async () => 'tok'],
+    ])('ends the loading when %s (#5483)', async (_name, waitForRenewal) => {
+        mockListGroups.mockRejectedValue(Object.assign(new Error('x'), { status: 401 }));
+        const { result } = renderHook((p) => useTeacherGroups(p), {
+            initialProps: { ...baseProps, waitForRenewal, idToken: 'tok' },
+        });
+        await waitFor(() => expect(result.current.groupsLoaded).toBe(true));
+        expect(result.current.groupsKnown).toBe(false);
+    });
+
+    test('a class made while the list cannot be read is on the list (#5483)', async () => {
+        mockListGroups.mockRejectedValue(new Error('network'));
+        const made = { groupId: 'new', name: '1組', schemaVersion: 2 };
+        mockCreateGroup.mockResolvedValue(made);
+        const { result } = renderGroups('tok');
+        await waitFor(() => expect(result.current.groupsLoaded).toBe(true));
+        await act(() =>
+            result.current.handleCreateClassWithAssignment({ name: '1組', year: 2026, studentCount: 40 }),
+        );
+        expect(result.current.groups).toEqual([{ ...made, role: 'owner' }]);
+        expect(result.current.groupsKnown).toBe(false);
+        // Reading it again does not show the class twice.
+        mockListGroups.mockResolvedValue({ groups: [{ ...made, role: 'owner' }] });
+        await act(() => result.current.retryGroups());
+        expect(result.current.groups).toHaveLength(1);
     });
 
     // A mark of the old request would take the place of the current one: "loading" would never end.
