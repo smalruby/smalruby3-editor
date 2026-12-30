@@ -87,7 +87,8 @@ $announcement-tag-ink: #4a5066;
     background-color: $ui-white;
 }
 
-/* 書影・写真・イラスト。縦横の比はそのまま、小さな枠に収める */
+/* 書影・写真・イラスト。縦横の比はそのまま、小さな枠に収める
+   （データに imageFocus があるものは、枠いっぱいに出す） */
 .image {
     width: 100%;
     height: 100%;

@@ -2431,6 +2431,7 @@ export default {
     'gui.lessonsLibrary.announcements.label.message': 'Message',
     'gui.lessonsLibrary.announcements.label.ad': 'Ad',
     'gui.lessonsLibrary.announcements.opens.site': 'Opens another site',
+    'gui.lessonsLibrary.announcements.opens.worksheet': 'Opens the worksheets',
     'gui.lessonsLibrary.announcements.opens.page': 'Opens a page about the book',
     'gui.lessonsLibrary.announcements.opens.window': 'Read it right here',
     'gui.lessonsLibrary.announcements.year': '{year}',

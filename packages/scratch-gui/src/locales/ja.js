@@ -2756,6 +2756,7 @@ export default {
     'gui.lessonsLibrary.announcements.label.message': 'メッセージ',
     'gui.lessonsLibrary.announcements.label.ad': '広告',
     'gui.lessonsLibrary.announcements.opens.site': 'ほかのサイトが開くよ',
+    'gui.lessonsLibrary.announcements.opens.worksheet': 'ワークシートが開くよ',
     'gui.lessonsLibrary.announcements.opens.page': '本の紹介ページが開くよ',
     'gui.lessonsLibrary.announcements.opens.window': 'この画面で読めるよ',
     'gui.lessonsLibrary.announcements.year': '{year}年',
