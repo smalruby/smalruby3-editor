@@ -84,6 +84,7 @@ import {
   isPlayShareAllowed,
   isPlayShareId,
   isPlayShareOpenable,
+  nextPlayShareSetting,
   normalizePlayCode,
   playShareObjectKey,
   playShareOwnerKeyOfSeat,
@@ -5517,13 +5518,13 @@ function studentClassSettingsOf(group: Record<string, unknown> | undefined) {
   return { ...studentAiSettingsOf(group), playShare: playShareSettingOf(group) };
 }
 
-/** 「作品をスマホで見せる」の設定（#5778）の形を確かめる。 */
-function validatePlayShareSetting(value: unknown): { enabled: boolean } {
+/** 「作品をスマホで見せる」の設定（#5778）の形を確かめて、入か切かを返す。 */
+function validatePlayShareEnabled(value: unknown): boolean {
   const enabled = value && typeof value === 'object' ? (value as Record<string, unknown>).enabled : undefined;
   if (typeof enabled !== 'boolean') {
     throw new ValidationError('playShare.enabled must be a boolean');
   }
-  return { enabled };
+  return enabled;
 }
 
 function mapGroupSummary(item: Record<string, unknown>, identity?: TeacherIdentity) {
@@ -5688,7 +5689,7 @@ async function handleUpdateGroup(identity: TeacherIdentity, groupId: string, bod
     updates.rubytee = validateRubyteeSetting(body.rubytee, group);
   }
   if (body.playShare !== undefined) {
-    updates.playShare = validatePlayShareSetting(body.playShare);
+    updates.playShare = nextPlayShareSetting(group, validatePlayShareEnabled(body.playShare), Date.now());
   }
   if (body.todayAssignmentId !== undefined) {
     updates.todayAssignmentId = await validateTodayAssignmentId(body.todayAssignmentId, groupId);
@@ -9218,6 +9219,7 @@ async function handleCreatePlayShare(
       projectName,
       status,
       seconds,
+      issuedAt: Date.now(),
       confirmBefore: Date.now() + PLAY_SHARE_CONFIRM_SECONDS * 1000,
       ttl,
     },

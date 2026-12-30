@@ -3,6 +3,7 @@ import {
   createRateLimiter,
   isPlayShareId,
   isPlayShareOpenable,
+  nextPlayShareSetting,
   normalizePlayCode,
   playShareOwnerKeyOfSeat,
   playShareSeconds,
@@ -41,6 +42,13 @@ test('設定は、無い・形がちがうときは切', () => {
     { playShare: { enabled: 'true' } }]) {
     expect(playShareSettingOf(group as Record<string, unknown> | undefined)).toEqual({ enabled: false });
   }
+});
+
+test('切から入にした時刻だけを残し、入のままなら変えない', () => {
+  expect(nextPlayShareSetting({}, true, 5)).toEqual({ enabled: true, enabledAt: 5 });
+  expect(nextPlayShareSetting({ playShare: { enabled: true, enabledAt: 5 } }, true, 9)).toEqual({ enabled: true, enabledAt: 5 });
+  expect(nextPlayShareSetting({ playShare: { enabled: true, enabledAt: 5 } }, false, 9)).toEqual({ enabled: false });
+  expect(nextPlayShareSetting({ playShare: { enabled: false } }, true, 12)).toEqual({ enabled: true, enabledAt: 12 });
 });
 
 test('期限は分で受け取り、無い・おかしい値は 60 分、作品が消える 1 日を超えない', () => {
@@ -100,6 +108,8 @@ describe('開けるか', () => {
     ['クラスが終わった', a => { a.group!.status = 'archived'; }],
     ['クラスの保存期限が切れた', a => { a.group!.ttl = sec - 1; }],
     ['設定が切', a => { a.group!.playShare = { enabled: false }; }],
+    ['出したあとに、設定を切にして入に戻した', a => { a.group!.playShare = { enabled: true, enabledAt: now }; a.share.issuedAt = now - 1; }],
+    ['印の無い席に、課題を移って印が付いた', a => { delete a.share.classSeatId; }],
     ['席の行が無い', a => { a.membership = undefined; }],
     ['席を空けられた', a => { a.membership!.kicked = true; }],
     ['入り直した', a => { a.membership!.joinedAt = 'j2'; }],

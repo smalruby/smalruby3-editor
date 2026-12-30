@@ -52,6 +52,28 @@ export function playShareSettingOf(group: Row | undefined): { enabled: boolean }
   return { enabled: (raw as Row).enabled === true };
 }
 
+/** 設定を入にした時刻（ミリ秒）。無ければ 0。 */
+const playShareEnabledAt = (group: Row | undefined): number => {
+  const at = (group?.playShare as Row | undefined)?.enabledAt;
+  return typeof at === 'number' ? at : 0;
+};
+
+/**
+ * 先生が設定を変えたときに、クラスの行に書く値。
+ * 切から入にした時刻を残し、それより前に出したものを開かせない。切は先生が見せるのを止める手段なので、
+ * ほかの生徒のために入に戻しても、止めたものが開くようにはしない。
+ * @param group - いまのクラス
+ * @param enabled - 先生が選んだ値
+ * @param nowMs - いまの時刻
+ * @returns クラスの `playShare` に書く値
+ */
+export function nextPlayShareSetting(
+  group: Row, enabled: boolean, nowMs: number,
+): { enabled: boolean; enabledAt?: number } {
+  if (!enabled) return { enabled };
+  return { enabled, enabledAt: playShareSettingOf(group).enabled ? playShareEnabledAt(group) : nowMs };
+}
+
 /**
  * 環境変数の期限（分）を秒で読む。無い・数でない・0 以下なら既定の 60 分。
  * @param minutes - `PLAY_SHARE_MINUTES` の値
@@ -98,8 +120,9 @@ export const playShareOwnerKeyOfTeacher = (teacherSub: string): string => `teach
 export function isSameSeatOccupancy(share: Row, row: Row | undefined): boolean {
   return !!row && row.kicked !== true
     && typeof row.joinedAt === 'string' && row.joinedAt === share.joinedAt
-    // 印の無かった行には、課題を移ったときに印が付く。そのときは joinedAt だけで見る。
-    && (share.classSeatId === undefined || row.classSeatId === share.classSeatId);
+    // 印の無い古い行には、課題を移ったときに印が付く。移った先で出たことを、印の無い記録からは
+    // たどれないので、移った時点で止める（どちらも無ければ同じ席）。
+    && row.classSeatId === share.classSeatId;
 }
 
 const isLive = (item: Row | undefined, nowMs: number): boolean =>
@@ -130,6 +153,7 @@ export function isPlayShareOpenable(args: OpenableArgs): boolean {
     && typeof share.expiresAt === 'number' && nowMs < share.expiresAt
     && isLive(classroom, nowMs) && classroom!.status === 'active'
     && isPlayShareAllowed(group, nowMs)
+    && (typeof share.issuedAt === 'number' ? share.issuedAt : 0) >= playShareEnabledAt(group)
     && (share.role === 'teacher' || isSameSeatOccupancy(share, membership));
 }
 

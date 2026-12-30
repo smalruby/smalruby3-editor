@@ -619,12 +619,14 @@ tombstone は席（`seat-NN`）がキーなので、退室依頼を承認した�
 判断は `lambda/play-share-lib.ts`、読み書きは `lambda/handler.ts` の「作品をスマホで見せる」。
 
 **設定**: クラス（`ClassroomGroups`）の `playShare.enabled`。はじめは切。無い・形がちがうときも切。
+切から入にした時刻を `playShare.enabledAt`（ミリ秒）に残し、それより前に出したものは開かせない。先生が見せるのを止めるために切にしたあと、
+ほかの生徒のために入に戻しても、止めたものは開けない。`enabledAt` は API の返事に入れない。
 
 **記録**: 主キーは `shareKey` だけで、3 種類の行がある。
 
 | `shareKey` | 中身 |
 |---|---|
-| `seat:<classSeatId>` / `teacher:<sub>` | 本体: `shareId`・`code`・`role`・`classroomId`・`memberId`・`classSeatId`・`joinedAt`・`projectName`・`status`（`uploading` / `ready`）・`seconds`・`confirmBefore`・`expiresAt`（ミリ秒）・`etag`・`size`・`ttl` |
+| `seat:<classSeatId>` / `teacher:<sub>` | 本体: `shareId`・`code`・`role`・`classroomId`・`memberId`・`classSeatId`・`joinedAt`・`projectName`・`status`（`uploading` / `ready`）・`seconds`・`issuedAt`（出した時刻・ミリ秒）・`confirmBefore`・`expiresAt`（ミリ秒）・`etag`・`size`・`ttl` |
 | `id:<shareId>` | QR の値から本体を引く（`ownerKey`・`shareId`・`ttl`） |
 | `code:<合言葉>` | 合言葉から本体を引く（同上） |
 
@@ -639,12 +641,13 @@ tombstone は席（`seat-NN`）がキーなので、退室依頼を承認した�
 |---|---|
 | 期限がすぎた | `expiresAt` |
 | やめた・出し直した | 本体が無い・`shareId` がちがう（作品のファイルもすぐ消す） |
-| 先生が設定を切にした・クラスが終わった | クラスの `playShare`・`status`・`ttl` |
+| 先生が設定を切にした・クラスが終わった | クラスの `playShare`・`status`・`ttl`。切にしたあと入に戻しても、`enabledAt` より前に出したものは開けない |
 | 課題が終わった | 課題の `status`・`ttl` |
 | 生徒がクラスから出た・先生が席を空けた・別の端末が席を引き継いだ | 参加の行の `joinedAt`・`classSeatId`・`kicked`。先生が出したものでは見ない |
 
 - **セッションでは比べない。** 課題を移って戻ると、同じ生徒でも `sessionToken` が新しくなる。`joinedAt` は、移って戻ったときだけ引き継がれ、出た・席を空けた・引き継がれたあとの参加では新しくなる。そのため、入り直しても前のものは開けない。
 - **課題を移ったあとに出た・席を空けられたとき**は、前の課題の行が残っていて、開くときには分からない。そのため、出る・席を空ける処理が、その生徒の共有を消す。この消す処理が失敗したときは、期限まで開ける（ログに残す。出る・席を空けることは止めない）。
+- **席の印（`classSeatId`）が無い古い参加の行**で出したものは、課題を移った時点で開けなくなる。移ると行に印が付いて鍵が変わり、移った先で出たときに消せないため。出し直せば、移った先でも開ける。
 - どの理由でも、返事は同じ 404 + `reason: 'unavailable'`。開けない理由、参加コード・クラス名・出席番号・席の印は返さない。
 - もう開いてある画面は、閉じるまで動く。受け取りの URL は 2 分で切れる。
 
@@ -912,7 +915,7 @@ erDiagram
         string_array coTeacherEmails "クラス単位の共同管理者 (任意)"
         map genai "生成AI {enabled, service, url, confirmed} (#1275, 任意。未設定は無効)"
         map rubytee "ルビティー {enabled, confirmed} (#1275, 任意。未設定は無効)"
-        map playShare "作品をスマホで見せる {enabled} (任意。未設定は切)"
+        map playShare "作品をスマホで見せる {enabled, enabledAt} (任意。未設定は切)"
         string section "セクション (任意, 例: 2年1組)"
         string todayAssignmentId "今日の課題 (任意)"
         map todayLessonChange "［今日の授業にする］で変えた授業日の控え (任意)。同じ日の決め直しで戻すのに使う"

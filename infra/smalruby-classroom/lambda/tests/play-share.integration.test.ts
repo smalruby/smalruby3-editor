@@ -162,6 +162,7 @@ const SIZE = 1000;
             await setting(false);
             await expectClosed(share);
             await setting(true);
+            await expectClosed(share);
         });
 
         test('課題が終わる・クラスが終わる', async () => {

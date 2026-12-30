@@ -305,6 +305,26 @@ describe('A8: 条件が外れたら、すぐ開けない（生徒）', () => {
     await expectClosed(share);
   });
 
+  test('切にしてから入に戻しても、前に出したものは開けない。入のまま送りなおしただけなら開ける', async () => {
+    const token = await join();
+    const setting = async (enabled: boolean) => {
+      const res = await call('PATCH', '/classroom-groups/g1', TEACHER, { playShare: { enabled } });
+      expect([res.status, res.body.playShare]).toEqual([200, { enabled }]);
+    };
+    const share = await issue(token);
+    jest.setSystemTime(NOW + MINUTE);
+    await setting(true);
+    await expectOpen(share);
+    await setting(false);
+    jest.setSystemTime(NOW + 2 * MINUTE);
+    await setting(true);
+    await expectClosed(share);
+    const again = await issue(token);
+    jest.setSystemTime(NOW + 3 * MINUTE);
+    await setting(true);
+    await expectOpen(again);
+  });
+
   test('課題が終わる・クラスが終わる', async () => {
     const share = await issue(await join());
     tables.Classrooms[0].status = 'archived';
@@ -387,6 +407,16 @@ describe('課題を移る', () => {
       await expectClosed(share);
       tables.ClassroomMemberships = [];
     }
+  });
+
+  test('席の印が無い古い参加の行でも、移った先でクラスから出たあとは開けない', async () => {
+    const token = await join();
+    delete tables.ClassroomMemberships[0].classSeatId;
+    const share = await issue(token);
+    await expectOpen(share);
+    const token2 = await switchTo(token, 'c1', 'c2');
+    expect((await leave(token2, 'c2')).status).toBe(204);
+    await expectClosed(share);
   });
 
   test('移る前の課題に残った席を空けても、移った先で出したものは開ける', async () => {
