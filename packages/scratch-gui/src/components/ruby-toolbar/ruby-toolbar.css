@@ -408,3 +408,8 @@
     white-space: nowrap;
     cursor: pointer;
 }
+
+.lessonNote {
+    color: $color-text;
+    font-size: $font-size-small;
+}

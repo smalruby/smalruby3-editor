@@ -14,6 +14,7 @@ import { findChallenge } from '../../../src/lib/lessons/courses';
 import { hintStepTitle } from '../../../src/lib/lessons/hint-text';
 import { ja } from '../../../src/lib/lessons/lessons.locale';
 import answerProblem from '../../../src/reducers/answer-problem';
+import editorTab, { BLOCKS_TAB_INDEX, JAPANESE_TAB_INDEX, activateTab } from '../../../src/reducers/editor-tab';
 import lessonMode, {
     clearProgress,
     closeLesson,
@@ -33,6 +34,7 @@ const setup = (challengeId, options, classroom = {}) => {
         combineReducers({
             scratchGui: combineReducers({
                 answerProblem,
+                editorTab,
                 lessonMode,
                 classroom: (s = classroom) => s,
                 modals: (s = {}) => s,
@@ -76,6 +78,22 @@ test('takes the right column only while an answer problem is open, and tells the
     expect(id('panel')).toBeNull();
     expect(screen.getByTestId('column')).toBeVisible();
     expect(getLessonProgram()).toBeNull();
+});
+
+test('keeps the Japanese tab open, also when another tab is asked for after it starts', () => {
+    const { state, store } = setup('trace-table-l1-table');
+    expect(state().editorTab.activeTabIndex).toBe(JAPANESE_TAB_INDEX);
+    act(() => {
+        store.dispatch(activateTab(BLOCKS_TAB_INDEX));
+    });
+    expect(state().editorTab.activeTabIndex).toBe(JAPANESE_TAB_INDEX);
+    act(() => {
+        store.dispatch(closeLesson());
+    });
+    act(() => {
+        store.dispatch(activateTab(BLOCKS_TAB_INDEX));
+    });
+    expect(state().editorTab.activeTabIndex).toBe(BLOCKS_TAB_INDEX);
 });
 
 test('is not shown for the other challenges', () => {

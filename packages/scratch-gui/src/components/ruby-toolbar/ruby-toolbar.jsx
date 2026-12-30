@@ -540,7 +540,9 @@ const RubyToolbar = (props) => {
                             {lesson.resetLabel}
                         </button>
                     ) : (
-                        <span data-testid="lesson-answer-read-only">{lesson.note}</span>
+                        <span className={styles.lessonNote} data-testid="lesson-answer-read-only">
+                            {lesson.note}
+                        </span>
                     )}
                 </div>
             )}

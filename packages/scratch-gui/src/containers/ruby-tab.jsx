@@ -385,6 +385,7 @@ const RubyTab = (props) => {
     const [lessonFootHeight, setLessonFootHeight] = useState(0);
     // The editor and the monaco of the lesson: made anew when the locale changes
     const [mounted, setMounted] = useState(null);
+    const leaveJapaneseModeUntouchedRef = useRef(null);
     // Whether the editor shows the read mode (line numbers and rules as in the
     // questions) of the Japanese mode (Issue #1755, #2380).
     const [problemFormShown, setProblemFormShown] = useState(false);
@@ -1664,6 +1665,12 @@ const RubyTab = (props) => {
     // Ruby with no blocks stays in the Japanese tab with its errors on its lines, as going to the
     // Code tab does: in the Ruby tab it could not come back to the Japanese tab (Issue #2547).
     const leaveJapaneseTab = useCallback(async () => {
+        // The editor shows the program of a lesson, not of the project (the next challenge starts from the usual mode):
+        // nothing to write in Ruby
+        if (lessonRef.current) {
+            leaveJapaneseModeUntouchedRef.current();
+            return;
+        }
         if (dnclModeRef.current && editorRef.current) {
             const errors = await checkJapaneseBlocks(editorRef.current.getModel().getValue());
             if (errors && errors.length > 0) {
@@ -1708,6 +1715,8 @@ const RubyTab = (props) => {
         onSetDnclMode(false);
         onHideSmalrubyConsole?.({ koshienGame });
     }, [onSetDnclMode, onHideSmalrubyConsole, koshienGame]);
+
+    leaveJapaneseModeUntouchedRef.current = leaveJapaneseModeUntouched;
 
     const handleToggleFurigana = useCallback(() => {
         setFuriganaEnabled((prev) => {

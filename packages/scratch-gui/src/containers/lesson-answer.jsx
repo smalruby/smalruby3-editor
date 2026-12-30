@@ -14,9 +14,11 @@ import { isChallengeCompleted } from '../lib/lessons/lesson-progress';
 import { openAssignmentLessonsLibrary, openLessonsLibraryAt } from '../lib/lessons/open-lessons-library';
 import { EMPTY_ANSWER, markAnswered, setAnswer, setAnswers } from '../reducers/answer-problem';
 import { selectStudentLesson } from '../reducers/classroom';
+import { JAPANESE_TAB_INDEX, activateTab } from '../reducers/editor-tab';
 import { closeLesson, getCurrentChallenge, markChallengeCompleted, startChallenge } from '../reducers/lesson-mode';
 
 const LessonAnswer = ({
+    activeTabIndex,
     answers,
     assignmentLesson = null,
     challenge = null,
@@ -64,6 +66,12 @@ const LessonAnswer = ({
         vm.runtime.on('PROJECT_LOADED', handleLoaded);
         return () => vm.runtime.removeListener('PROJECT_LOADED', handleLoaded);
     }, [dispatch, isShown, isStarting, vm]);
+    // レッスンのあいだは、いつも日本語タブに置く。始める前の作品を片づける途中の「コードタブへもどる」（ruby-tab.jsx の、
+    // 書きかけのプログラムをブロックに変えてから移る動き）や URL の `tab=` が、始めたあとに届くことがある
+    useEffect(() => {
+        if (isShown && !isStarting && activeTabIndex !== JAPANESE_TAB_INDEX)
+            dispatch(activateTab(JAPANESE_TAB_INDEX));
+    }, [activeTabIndex, dispatch, isShown, isStarting]);
     let nextLabel = 'library';
     if (next) nextLabel = next.isNewLesson ? 'nextLesson' : 'next';
     const screen = isShown && (
@@ -95,6 +103,7 @@ const LessonAnswer = ({
 };
 
 LessonAnswer.propTypes = {
+    activeTabIndex: PropTypes.number.isRequired,
     // reducers/answer-problem.js（チャレンジ id → 書いた答え）
     answers: PropTypes.objectOf(PropTypes.object).isRequired,
     // 参加している課題のレッスンの設定（assignment-progress.js）。無ければ null
@@ -120,9 +129,10 @@ LessonAnswer.propTypes = {
 };
 
 const mapStateToProps = (state) => {
-    const { answerProblem, classroom, lessonMode, vm } = state.scratchGui;
+    const { answerProblem, classroom, editorTab, lessonMode, vm } = state.scratchGui;
     const current = getCurrentChallenge(state);
     return {
+        activeTabIndex: editorTab.activeTabIndex,
         answers: answerProblem,
         assignmentLesson: selectStudentLesson(state),
         challenge: current ? current.challenge : null,
