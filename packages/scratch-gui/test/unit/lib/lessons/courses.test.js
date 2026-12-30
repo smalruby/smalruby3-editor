@@ -813,7 +813,7 @@ describe('lesson courses', () => {
                 '緑の旗を押してから、ネコを 3 回押そう。ネコが「3」と言えば OK。',
             ]);
             expect(c.debug.map(jaText)).toEqual([
-                '押すたびに 1 にもどるときは、「0 にする」が「押されたとき」のほうに入っていないか見よう。',
+                '押すたびに 1 にもどるときは、「0 にする」が「このスプライトが押されたとき」のほうに入っていないか見よう。',
             ]);
             expect(c.goal).toEqual([
                 { type: 'variable', name: ['回数', 'かいすう', 'count'], value: { gte: 3 } },
@@ -959,7 +959,8 @@ describe('lesson courses', () => {
                 '緑の旗を 1 回押そう。\nネコを押して、出てきたらんにメッセージを書いて ✓ を押そう。\nネコを押すところから 3 回くり返して、ステージの箱に 3 つならべば OK。',
             ]);
             expect(c.debug.map(jaText)).toEqual([
-                '1 つしかたまらないときは、メッセージを書いて ✓ を押してから、もう 1 回ネコを押そう。「すべてを削除する」が「このスプライトが押されたとき」のほうに入っていないかも見よう。',
+                '1 つしかたまらないときは、メッセージを書いて ✓ を押してから、もう 1 回ネコを押そう。',
+                'それでも 1 つのときは、「すべてを削除する」が「このスプライトが押されたとき」のほうに入っていないか見よう。',
                 '「答え」という文字がたまるときは、丸い「答え」のブロックを入れたか見よう。',
             ]);
             expect(c.goal).toEqual([
@@ -979,6 +980,19 @@ describe('lesson courses', () => {
             expect(lines.map((line) => line.includes('✓'))).toEqual([false, true, false]);
             expect(lines.map((line) => line.includes('3'))).toEqual([false, false, true]);
             expect(LOCALES[locale][c.debug[0].id]).toContain('✓');
+        });
+
+        // 「押されたとき」だけでは「旗が押されたとき」とも読める
+        test.each([
+            ['ja', '「押されたとき」'],
+            ['ja-Hira', '「おされたとき」'],
+        ])('the debug tips name the hat block in full (%s)', (locale, shortName) => {
+            const vague = COURSES.flatMap((course) => [...course.warmupLessons, ...course.lessons])
+                .flatMap((lesson) => lesson.challenges)
+                .flatMap((c) => c.debug)
+                .filter((tip) => LOCALES[locale][tip.id].includes(shortName))
+                .map((tip) => tip.id);
+            expect(vague).toEqual([]);
         });
 
         test('the goals of 9-11 pass validateGoal', () => {

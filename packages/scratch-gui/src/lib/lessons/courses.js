@@ -1629,7 +1629,7 @@ const blocksLesson3 = defineLesson({
                 },
                 { target: HINT_TARGETS.STAGE },
             ]),
-            debug: debugTips('blocks-l1-message-list', 2),
+            debug: debugTips('blocks-l1-message-list', 3),
             // `$トーク` はステージのリスト =「リストを作る」の既定（すべてのスプライト用）と同じ。
             // en の課題はリスト "talk"・質問 "Message?" と書く（#1514）。判定はどちらのリストの名前でもよい
             goal: [{ type: 'list', name: ['トーク', 'talk'], length: { gte: 3 }, itemsFromAnswers: true }],

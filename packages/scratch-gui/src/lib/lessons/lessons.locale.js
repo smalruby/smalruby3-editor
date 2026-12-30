@@ -315,7 +315,7 @@ export const ja = {
     'gui.lessons.challenge.blocks-l1-count.step7': 'オレンジの丸い「回数」を、「言う」の白いところに入れよう。',
     'gui.lessons.challenge.blocks-l1-count.step8': '緑の旗を押してから、ネコを 3 回押そう。ネコが「3」と言えば OK。',
     'gui.lessons.challenge.blocks-l1-count.debug1':
-        '押すたびに 1 にもどるときは、「0 にする」が「押されたとき」のほうに入っていないか見よう。',
+        '押すたびに 1 にもどるときは、「0 にする」が「このスプライトが押されたとき」のほうに入っていないか見よう。',
     'gui.lessons.challenge.blocks-l1-broadcast.name': 'なかまに合図しよう',
     'gui.lessons.challenge.blocks-l1-speak.name': 'しゃべらせよう',
     'gui.lessons.challenge.blocks-l1-message-list.name': 'メッセージをためよう',
@@ -402,8 +402,10 @@ export const ja = {
     'gui.lessons.challenge.blocks-l1-message-list.step8':
         '緑の旗を 1 回押そう。\nネコを押して、出てきたらんにメッセージを書いて ✓ を押そう。\nネコを押すところから 3 回くり返して、ステージの箱に 3 つならべば OK。',
     'gui.lessons.challenge.blocks-l1-message-list.debug1':
-        '1 つしかたまらないときは、メッセージを書いて ✓ を押してから、もう 1 回ネコを押そう。「すべてを削除する」が「このスプライトが押されたとき」のほうに入っていないかも見よう。',
+        '1 つしかたまらないときは、メッセージを書いて ✓ を押してから、もう 1 回ネコを押そう。',
     'gui.lessons.challenge.blocks-l1-message-list.debug2':
+        'それでも 1 つのときは、「すべてを削除する」が「このスプライトが押されたとき」のほうに入っていないか見よう。',
+    'gui.lessons.challenge.blocks-l1-message-list.debug3':
         '「答え」という文字がたまるときは、丸い「答え」のブロックを入れたか見よう。',
     // ふりかえりのクイズ（「できた！」の中に出す。courses.js の challengeQuiz）
     'gui.lessons.challenge.blocks-l0-flag.quiz.question':
@@ -872,7 +874,7 @@ export const jaHira = {
     'gui.lessons.challenge.blocks-l1-count.step8':
         'みどりのはたをおしてから、ネコを 3 かいおそう。ネコが「3」といえば OK。',
     'gui.lessons.challenge.blocks-l1-count.debug1':
-        'おすたびに 1 にもどるときは、「0 にする」が「おされたとき」のほうにはいっていないかみよう。',
+        'おすたびに 1 にもどるときは、「0 にする」が「このスプライトがおされたとき」のほうにはいっていないかみよう。',
     'gui.lessons.challenge.blocks-l1-broadcast.name': 'なかまにあいずしよう',
     'gui.lessons.challenge.blocks-l1-speak.name': 'しゃべらせよう',
     'gui.lessons.challenge.blocks-l1-message-list.name': 'メッセージをためよう',
@@ -960,8 +962,10 @@ export const jaHira = {
     'gui.lessons.challenge.blocks-l1-message-list.step8':
         'みどりのはたを 1 かいおそう。\nネコをおして、でてきたらんにメッセージをかいて ✓ をおそう。\nネコをおすところから 3 かいくりかえして、ステージのはこに 3 つならべば OK。',
     'gui.lessons.challenge.blocks-l1-message-list.debug1':
-        '1 つしかたまらないときは、メッセージをかいて ✓ をおしてから、もう 1 かいネコをおそう。「すべてをさくじょする」が「このスプライトがおされたとき」のほうにはいっていないかもみよう。',
+        '1 つしかたまらないときは、メッセージをかいて ✓ をおしてから、もう 1 かいネコをおそう。',
     'gui.lessons.challenge.blocks-l1-message-list.debug2':
+        'それでも 1 つのときは、「すべてをさくじょする」が「このスプライトがおされたとき」のほうにはいっていないかみよう。',
+    'gui.lessons.challenge.blocks-l1-message-list.debug3':
         '「こたえ」というもじがたまるときは、まるい「こたえ」のブロックをいれたかみよう。',
     // ふりかえりのクイズ（「できた！」の中に出す。courses.js の challengeQuiz）
     'gui.lessons.challenge.blocks-l0-flag.quiz.question':
@@ -1502,8 +1506,10 @@ export const en = {
     'gui.lessons.challenge.blocks-l1-message-list.step8':
         'Click the green flag once.\nClick the cat, type a message in the box that appears, and click ✓.\nRepeat from clicking the cat, 3 times in all. If 3 messages line up in the box on the stage, it works.',
     'gui.lessons.challenge.blocks-l1-message-list.debug1':
-        'If only one is kept, type a message and click ✓ before you click the cat again. Also check that "delete all of" is not under "when this sprite clicked".',
+        'If only one is kept, type a message and click ✓ before you click the cat again.',
     'gui.lessons.challenge.blocks-l1-message-list.debug2':
+        'If there is still only one, check that "delete all of" is not under "when this sprite clicked".',
+    'gui.lessons.challenge.blocks-l1-message-list.debug3':
         'If the word "answer" is kept, check that you put in the round "answer" block.',
     // ふりかえりのクイズ（「できた！」の中に出す。courses.js の challengeQuiz）
     'gui.lessons.challenge.blocks-l0-flag.quiz.question':
