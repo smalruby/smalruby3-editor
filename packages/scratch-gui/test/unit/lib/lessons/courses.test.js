@@ -2054,6 +2054,25 @@ describe('chat course: one thing to do on one hint page (#5661, #5662)', () => {
         ),
     );
 
+    // ひらがなの表示では、はじめからある変数の名前が「my variable」で、作った変数より先に出る
+    test.each([
+        ['chat-l1-sequence', 5, 'シマラビのメッセージ'],
+        ['chat-l1-repeat', 6, 'シマラビのメッセージ'],
+        ['chat-l1-branch', 9, 'シマラビのメッセージ'],
+        ['chat-l2-omikuji', 4, 'くじ'],
+        ['chat-l3-local-message', 6, 'シマラビのメッセージ'],
+        ['chat-l3-mesh-variable', 6, 'シマラビのきぶん'],
+        ['chat-l3-mesh-variable', 8, 'シマラビのきぶん'],
+        ['chat-l4-send-once', 7, 'シマラビのメッセージ'],
+        ['chat-l4-group', 7, 'なまえ'],
+        ['chat-l4-dm', 7, 'あてさき'],
+        ['chat-l5-auto-reply', 9, 'シマラビのメッセージ'],
+    ])('in ja-Hira %s page %d tells to choose the name when the palette shows another', (id, page, name) =>
+        expect(jaHira[steps(id)[page - 1].title.id]).toMatch(
+            new RegExp(`\\nちがう なまえが でていたら、▼ で「${name}」を えらぼう。$`),
+        ),
+    );
+
     // 「できた！」には、シマネコを押すこと（読んだことを知らせる）も要る
     test('5-1 has a page to click Shimacat before trying "Read"', () => {
         expect(
