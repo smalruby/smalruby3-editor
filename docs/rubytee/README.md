@@ -55,13 +55,13 @@ API キーをクライアントに直接持たせず、AWS Lambda の専用リ�
 
 コードタブの「生成AI に相談」（`docs/genai-consult/`）で、生成AI の答えが 2 回ブロックにできなかったとき、
 ルビティーが有効なクラスの生徒には［ルビティーにまかせる］が出る。操作の流れと画面は
-[`docs/genai-consult/`](../genai-consult/) の「ルビティーにまかせる」を参照。
+[`docs/genai-consult/takeover.md`](../genai-consult/takeover.md) を参照。
 
 ［ルビティーにまかせる］を押すと、同意画面を出さずにすぐ始まる（先生がクラスで有効にしたことが条件の確認になる）。
 
 Ruby タブ（Ruby・ふりがなモード）でも同じ条件で出す。違うのはルビティーに渡す文だけで、今のスプライトだけを
 直すこと・エディタにいま出ている Ruby・参考のほかのスプライトを渡し、ふりがなモードでは説明をやさしくしてもらう
-（`buildRubyTabTakeoverMessage`。詳細は [`docs/genai-consult/`](../genai-consult/) の「Ruby タブ」）。
+（`buildRubyTabTakeoverMessage`。詳細は [`docs/genai-consult/ruby-tab.md`](../genai-consult/ruby-tab.md)）。
 relay は同じ `purpose: "genai-takeover"` のまま（relay のシステムプロンプトの「変えるスプライトだけを
 `# 「名前」` から書く」という答えの形にそのまま合う）。日本語 (DNCL) モードでは出さない。
 

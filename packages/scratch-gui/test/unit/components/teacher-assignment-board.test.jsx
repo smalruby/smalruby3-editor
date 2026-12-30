@@ -1201,6 +1201,8 @@ describe('TeacherAssignmentBoard — the stream cards (#1960・Q8)', () => {
         expect(band.textContent).toContain('2026');
         expect(band.textContent).toContain('2年1組');
         expect(band.textContent).toContain('40 students');
+        // 英語の画面に全角の区切りを出さない（#5194）
+        expect(band.textContent).toContain(' · 2年1組 · 40 students');
         expect(band.style.backgroundColor).not.toBe('');
     });
 

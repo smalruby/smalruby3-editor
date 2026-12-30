@@ -3,6 +3,7 @@ import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { defineMessages, useIntl } from 'react-intl';
 import rivalMessages from '../../lib/koshien-rival-messages.js';
+import { joinList } from '../../lib/text-separator.js';
 import {
     drawGame,
     getSprites,
@@ -396,7 +397,7 @@ const KoshienPracticeGame = ({ snapshot = null }) => {
                         ? `${cell} ${intl.formatMessage(panelMessages[item.message])} ${points}`
                         : intl.formatMessage(panelMessages.tipNone)
                 }`,
-                who.length > 0 ? who.join('・') : '-',
+                who.length > 0 ? joinList(intl, who) : '-',
             ],
         };
     }
@@ -505,12 +506,11 @@ const KoshienPracticeGame = ({ snapshot = null }) => {
                                         {`${intl.formatMessage(panelMessages.score)} ${me.score} / (${me.x}:${me.y})`}
                                     </div>
                                     <div>
-                                        {`${intl.formatMessage(panelMessages.actionsLeft)} ${Math.max(
-                                            0,
-                                            me.actionsLimit - me.actionsUsed,
-                                        )} ・ ${intl.formatMessage(panelMessages.dynamite)} ${me.dynamiteLeft} ・ ${intl.formatMessage(
-                                            panelMessages.bomb,
-                                        )} ${me.bombLeft}`}
+                                        {intl.formatMessage(panelMessages.pawnLeft, {
+                                            actions: `${intl.formatMessage(panelMessages.actionsLeft)} ${Math.max(0, me.actionsLimit - me.actionsUsed)}`,
+                                            dynamite: `${intl.formatMessage(panelMessages.dynamite)} ${me.dynamiteLeft}`,
+                                            bombs: `${intl.formatMessage(panelMessages.bomb)} ${me.bombLeft}`,
+                                        })}
                                         {me.inWater ? (
                                             <span className={styles.inWater}>
                                                 {` ${intl.formatMessage(panelMessages.inWater)}`}

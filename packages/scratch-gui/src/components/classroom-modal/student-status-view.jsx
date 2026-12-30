@@ -22,6 +22,7 @@ import {
 } from '../../lib/classroom-student-analytics.js';
 import { canSubmitAssignment } from '../../lib/lessons/assignment-progress.js';
 import { activeNow } from '../../lib/lessons/lesson-analytics.js';
+import { metaSeparator } from '../../lib/text-separator.js';
 import {
     AssignmentDoneCount,
     AssignmentDots,
@@ -150,11 +151,14 @@ SubmissionStatus.propTypes = {
     classroomState: PropTypes.object.isRequired,
 };
 
-const Separator = () => (
-    <span aria-hidden="true" className={partStyles.welcomeInfoSeparator}>
-        {'・'}
-    </span>
-);
+const Separator = () => {
+    const intl = useIntl();
+    return (
+        <span aria-hidden="true" className={partStyles.welcomeInfoSeparator}>
+            {metaSeparator(intl)}
+        </span>
+    );
+};
 
 /**
  * 1 行の情報: 「クラス ・ 出席番号03 ・ 課題 ・ 未提出 ↻」。長いクラス名・課題名は「…」で切る

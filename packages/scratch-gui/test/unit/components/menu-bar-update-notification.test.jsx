@@ -16,6 +16,13 @@ import { tutorialOnboardingInitialState } from '../../../src/reducers/tutorial-o
 
 jest.mock('../../../src/lib/confirm-dialog', () => ({ askConfirm: jest.fn() }));
 
+// The class names of CSS modules are empty in jest
+jest.mock('../../../src/components/update-notification/update-notification.css', () => ({
+    label: 'label',
+    menuOpen: 'menuOpen',
+    slot: 'slot',
+}));
+
 jest.mock('../../../src/lib/classroom-api', () => ({
     __esModule: true,
     default: {},
@@ -48,11 +55,11 @@ jest.mock('../../../src/lib/class-hours.js', () => ({
     isClassHours: () => mockIsClassHours(),
 }));
 
-const buildStore = ({ classroom = {}, projectChanged = false } = {}) =>
+const buildStore = ({ classroom = {}, menus = {}, projectChanged = false } = {}) =>
     configureStore()({
         locales: { isRtl: false, locale: 'en-US' },
         scratchGui: {
-            menus: menuInitialState,
+            menus: { ...menuInitialState, ...menus },
             projectState: { loadingState: LoadingState.NOT_LOADED },
             settings: { colorMode: DEFAULT_MODE },
             timeTravel: { year: 'NOW' },
@@ -60,6 +67,8 @@ const buildStore = ({ classroom = {}, projectChanged = false } = {}) =>
             platform: { platform: PLATFORM.WEB },
             targets: { editingTarget: 'target-id' },
             rubyCode: { target: null, code: '', modified: false, errors: [], markers: [], fontSize: 16 },
+            restoreDeletion: { deletedItem: '', restoreFun: null },
+            vmStatus: { turbo: false },
             koshienFile: { extensionLoadCounter: 0, aiSaveStatus: {} },
             googleDriveFile: { isGoogleDriveFile: false },
             meshV2: { domain: null },
@@ -114,6 +123,21 @@ describe('MenuBar version update notification in a class or while a teacher is l
         const { queryByText } = render(ui(buildStore()));
         findUpdate();
         expect(queryByText(UPDATE_TEXT)).toBeTruthy();
+    });
+
+    test.each(['editMenu', 'fileMenu', 'settingsMenu'])(
+        'marks the notification while the %s is open, so that it does not cover the menu (#5521)',
+        (menu) => {
+            const { getByTestId } = render(ui(buildStore({ menus: { [menu]: true } })));
+            findUpdate();
+            expect(getByTestId('update-notification').className).toMatch(/menuOpen/);
+        },
+    );
+
+    test('does not mark the notification while no menu is open (#5521)', () => {
+        const { getByTestId } = render(ui(buildStore()));
+        findUpdate();
+        expect(getByTestId('update-notification').className).not.toMatch(/menuOpen/);
     });
 
     test('does not show the notification while a student is in a class', () => {

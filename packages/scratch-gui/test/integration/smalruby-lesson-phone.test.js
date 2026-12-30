@@ -197,14 +197,20 @@ const measureInside = (testId) =>
     );
 const INSIDE = { left: true, right: true, top: true, bottom: true };
 
-// 問いのブロックの絵のうち、右が切れているものの数
-const countCutBlocks = () =>
+// 問いのブロックの絵のうち、右の端まで読めないもの（枠を右の端まで動かしても切れている）か、字が読める大きさ（0.55 倍）
+// より小さいものの数
+const countUnreadableBlocks = () =>
     driver.executeScript(
         `const area = document.querySelector('[data-testid="lesson-readiness-check-blocks"]');
-        return Array.from(area.querySelectorAll('[data-testid="lesson-hint-blocks"]')).filter((el) => {
-            const drawn = el.querySelector('.blocklyBlockCanvas').getBoundingClientRect();
-            const right = Math.min(el.getBoundingClientRect().right, area.getBoundingClientRect().right);
-            return drawn.right > right + 1;
+        const areaRight = area.getBoundingClientRect().right;
+        return Array.from(area.querySelectorAll('[data-testid="lesson-hint-blocks-frame"]')).filter((frame) => {
+            const canvas = frame.querySelector('.blocklyBlockCanvas');
+            const scale = Number(/scale\\(([\\d.]+)/.exec(canvas.getAttribute('transform'))[1]);
+            frame.scrollLeft = frame.scrollWidth;
+            const cut = canvas.getBoundingClientRect().right >
+                Math.min(frame.getBoundingClientRect().right, areaRight) + 1;
+            frame.scrollLeft = 0;
+            return cut || scale < 0.549;
         }).length;`,
     );
 
@@ -310,7 +316,11 @@ describe('a challenge on a phone (#4936)', () => {
             for (let index = 0; index < 4; index++) {
                 await findByXpath(`//*[@data-testid="lesson-readiness-check"][@data-index="${index}"]`);
                 await driver.sleep(300);
-                expect({ screen, index, cut: await countCutBlocks() }).toEqual({ screen, index, cut: 0 });
+                expect({ screen, index, unreadable: await countUnreadableBlocks() }).toEqual({
+                    screen,
+                    index,
+                    unreadable: 0,
+                });
                 await tap('lesson-quiz-choice');
                 await findByXpath(byTestId('lesson-readiness-check-next'));
                 expect({ screen, index, ...(await measureInside('lesson-readiness-check')) }).toEqual({
