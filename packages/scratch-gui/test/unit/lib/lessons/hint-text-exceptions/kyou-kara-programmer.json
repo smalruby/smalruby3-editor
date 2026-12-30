@@ -1,0 +1,19 @@
+{
+    "notRevised": {
+        "tooLong": {
+            "gui.lessons.challenge.blocks-l0-flag.step1": 66,
+            "gui.lessons.challenge.blocks-l0-change-number.step2": 67,
+            "gui.lessons.challenge.blocks-l0-tabs.step6": 130,
+            "gui.lessons.challenge.blocks-l1-arrow-move.step1": 64,
+            "gui.lessons.challenge.blocks-l1-quiz.step3": 66,
+            "gui.lessons.challenge.blocks-l1-count.step3": 84,
+            "gui.lessons.challenge.blocks-l3-catch.step4": 68,
+            "gui.lessons.challenge.blocks-l3-catch.step5": 72,
+            "gui.lessons.challenge.blocks-l1-message-list.step3": 97
+        },
+        "pointsVaguely": {
+            "gui.lessons.challenge.blocks-l1-click-say.step4": 2,
+            "gui.lessons.challenge.blocks-l2-chase.step4": 2
+        }
+    }
+}
