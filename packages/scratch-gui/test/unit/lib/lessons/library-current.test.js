@@ -1,15 +1,12 @@
 // レッスン表を開き直したときの「いまやっている」チャレンジ（#3386）
 import { ANNOUNCEMENTS, validateAnnouncement } from '../../../../src/lib/lessons/announcements';
-import {
-    ASSIGNMENTS_URL,
-    defineCourse,
-    defineLesson,
-    KIRAKIRA_RUBY_URL,
-    LANGUAGES,
-} from '../../../../src/lib/lessons/courses';
+import { ASSIGNMENTS_URL, defineCourse, defineLesson, LANGUAGES } from '../../../../src/lib/lessons/courses';
 import { currentChallengeFocus } from '../../../../src/lib/lessons/lesson-progress';
 import { en, ja, jaHira } from '../../../../src/lib/lessons/lessons.locale';
 import { CURRENT_CARD_POSITION, currentCardScrollTop } from '../../../../src/lib/lessons/library-fold';
+
+// 画像の import は、テストでは決まった文字に置きかわる。webpack が返す形（同じサイトの相対の URL）にそろえる
+jest.mock('../../../../src/lib/lessons/images/announcement-takao.png', () => '/static/assets/announcement-takao.png');
 
 const COURSES = [
     defineCourse({
@@ -64,7 +61,7 @@ describe('currentCardScrollTop (#3386)', () => {
 describe('ANNOUNCEMENTS (#3386)', () => {
     test('starts with the book and the standard worksheets', () => {
         const byId = Object.fromEntries(ANNOUNCEMENTS.map((a) => [a.id, a]));
-        expect(byId['kirakira-ruby'].url).toBe(KIRAKIRA_RUBY_URL);
+        expect(byId['kirakira-ruby'].url).toBe('https://smalruby.app/guide/kirakira-ruby/');
         expect(byId['standard-assignments'].url).toBe(ASSIGNMENTS_URL);
     });
 
@@ -72,6 +69,7 @@ describe('ANNOUNCEMENTS (#3386)', () => {
         ANNOUNCEMENTS.forEach((announcement) => {
             expect(validateAnnouncement(announcement)).toEqual([]);
             const ids = [announcement.title.id, announcement.note.id];
+            if (announcement.body) ids.push(announcement.body.id);
             if (announcement.from) ids.push(announcement.from.id);
             ids.forEach((id) => {
                 expect(typeof ja[id]).toBe('string');

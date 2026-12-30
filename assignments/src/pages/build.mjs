@@ -80,8 +80,8 @@ export const STYLE = `
 body{margin:0;background:#fff;color:var(--text);font:14px/1.6 "Helvetica Neue",Helvetica,Arial,"Hiragino Kaku Gothic ProN","Noto Sans JP",Meiryo,sans-serif;overflow-wrap:anywhere}
 a{color:var(--action)}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.ext{display:inline-flex;white-space:nowrap}.ext::before{content:"\\2060"}
-.ext svg{width:1em;height:1em;margin-left:.25em;vertical-align:-.125em}
+.ext{display:inline-flex;align-items:center;white-space:nowrap}.ext::before{content:"\\2060"}
+.ext svg{width:1em;height:1em;margin-left:.25em}
 .head{min-height:50px;background:#855CD6;color:#fff;display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;padding:8px 20px}
 .head a{color:#fff;text-decoration:none}.head a:hover{text-decoration:underline}
 .head .back{white-space:nowrap}.head .sep{width:1px;height:22px;background:rgba(255,255,255,.45)}
