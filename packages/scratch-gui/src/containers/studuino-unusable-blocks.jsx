@@ -103,8 +103,8 @@ const StuduinoUnusableBlocks = ({ normalModeMarks, settings, studuinoMode, vm, o
                 <div className={styles.close} data-testid="studuino-unusable-blocks-banner-close">
                     {/* 知らせの閉じるボタンと同じ .large.orange（docs/design-system/components/buttons.md）。
                         .small は紫の小さな丸で、注意の色の組と合わない。
-                        上流の CloseButton は div role="button" で Enter・Space で押せないので、上流は変えずに
-                        同じ見た目の <button> をここで描く */}
+                        名前を翻訳し、本物の <button> にするため、上流の CloseButton（div role="button"）を使わずに
+                        同じ見た目をここで描く */}
                     <button
                         aria-label={intl.formatMessage(messages.close)}
                         className={classNames(

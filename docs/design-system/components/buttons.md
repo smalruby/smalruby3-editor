@@ -100,6 +100,8 @@ OFF のトラックの枠とつまみ（`$text-primary-transparent`）は白の�
 | ホバー（`.large`） | `transform: scale(1.1, 1.1)`・輪が 4px に | | 一致（輪 4px・`matrix(1.1, 0, 0, 1.1, 0, 0)`） |
 | 押した・選ばれた・押せない・フォーカス | — | | |
 
+キーボードでは `Enter` と `Space` で押せる（上流は `div role="button"` でキーを受けないので、マーカー `close button keyboard` で足している）。
+
 ## クラス管理のボタン（`classroom-modal/classroom-button.jsx`）
 
 スモウルビー独自。クラス管理（先生）と生徒の「クラス」のボタンは、どれも同じクラス（`classroom-modal.css` の `.primary-button` / `.secondary-button` / `.text-button` / `.danger-button`）を使う。新しく書くときは、このクラスを選ぶ `ClassroomButton` の `variant` で書く。形は上の「主ボタン・副ボタン」（Scratch のダイアログのボタン）にそろえ、主の色だけクラス管理の操作の青（`$color-action`）にする。
@@ -149,6 +151,7 @@ OFF のトラックの枠とつまみ（`$text-primary-transparent`）は白の�
 | 色 | 文字の色を引き継ぐ（`currentColor`）。主ボタンの上では白、文字リンクの上では `$color-action` になる |
 | 読み上げ | 絵は `aria-hidden`。かわりに見えない文字「（新しいタブで開きます）」を添える（`gui.externalLink.newTab`） |
 | 折り返し | アイコンだけが次の行に落ちない。アイコンの直前に改行しないつなぎ（U+2060 WORD JOINER）を CSS の `::before` で置き、つなぎとアイコンを 1 つの span で包む。つなぎは DOM の文字にしないので、リンクの文字と読み上げは変わらない。親が flex（`gap` あり）でも子は 1 つのまま |
+| 省略する文の中 | 「…」で省略する文（`text-overflow: ellipsis`）の中に置くときは、リンクの要素に `position: relative` を付ける。見えない文字は `position: absolute` なので、付けないと省略で切られずに先の位置に残り、狭い幅で画面が横に動く |
 
 - 「↗」の文字は使わない（記号だけでは外部リンクだと伝わりにくく、フォントで形も変わる）。
 - 文言に「（別タブ）」「（新しいタブ）」と書かない。アイコンと読み上げの文字で伝える。
