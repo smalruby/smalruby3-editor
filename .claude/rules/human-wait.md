@@ -19,7 +19,7 @@ daemon は手をつけない。セッションも同じで、**人間に言わ�
 | ずっと先のもの | Icebox | なし | 人間が Status を戻す |
 
 担当（assignee）は、その Issue を進める daemon の担当（`AUTOPILOT_ASSIGNEE`。App の持ち主の daemon は `takaokouji`）にする。
-担当が違うと daemon は見ない（開発者ごとの daemon は `docs/autopilot/README.md` の「enroll モデル」）。
+担当が違うと daemon は見ない（開発者ごとの daemon は `docs/autopilot/scheduling.md` の「enroll モデル」）。
 
 ## EPIC の進み具合を、ラベルで見えるようにする（人間の決め・2026-12-29）
 
