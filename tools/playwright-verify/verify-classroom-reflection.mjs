@@ -66,6 +66,7 @@ const makeServer = () => {
         complete: 'ok', // ok / unreached（要求が届かない）/ lost（届いたのに返事が来ない）
         submitted: [],
         sb3: null,
+        content: { assignment: null, lesson: null }, // 課題のページとレッスン
         rounds: [
             ...[...Array(8)].map((_, i) =>
                 round(`a${i + 1}`, `前の単元の課題 ${i + 1}`, UNIT[0], -120 + i * 7, { submission: submission('#7c8aa5', `${i + 1}`), status: 'returned' })),
@@ -115,7 +116,7 @@ const makeServer = () => {
             if (/\/join$/.test(url)) {
                 return json({
                     classroomId: 'b7', className: '技術 2年1組', classYear: 2026, assignmentName: server.find('b7').name, seatNumber: 7, memberId: 'seat-07',
-                    sessionToken: 'tok-b7', hasAssignment: false, previousComment: { assignmentName: server.find('b2').name, teacherComment: LONG, submittedAt: null },
+                    sessionToken: 'tok-b7', hasAssignment: !!server.content.assignment, previousComment: { assignmentName: server.find('b2').name, teacherComment: LONG, submittedAt: null },
                 });
             }
             if (/verify-session$/.test(url)) {
@@ -145,7 +146,7 @@ const makeServer = () => {
                 const s = server.sb3 && found && found.submission;
                 return json({ current: s ? { classroomId: id, submittedAt: s.submittedAt, projectUrl: `${BASE}/mock-s3/project.sb3` } : null, previous: null });
             }
-            if (/\/assignment$/.test(url)) return json({ assignment: null, lesson: null, peerView: 'none' });
+            if (/\/assignment$/.test(url)) return json({ ...server.content, peerView: 'none' });
             return json({});
         });
     };
@@ -536,11 +537,32 @@ const fits = async (width, height, locale) => {
     await ctx.close();
 };
 
-/** 番号を選んで参加した直後に、返却と先生のコメントが読める（#5593）。前回の課題のコメントもある、いちばん高い形で測る。 */
+const PAGE = 'ねこを矢印キーで動かして、迷路の壁に当たったらはじめの場所にもどるようにしよう。'.repeat(6);
+const pages = [{ text: PAGE, imageUrl: stage('#99bbdd', 'ページ') }];
+const CHALLENGES = ['key-sound', 'arrow-move', 'click-say', 'repeat', 'if', 'ask-answer', 'quiz', 'count', 'broadcast', 'speak', 'message-list'].map((n) => `blocks-l1-${n}`);
+const lesson = { courseId: 'kyou-kara-programmer', challengeIds: CHALLENGES, requiredChallengeIds: CHALLENGES.slice(0, 4), completion: { type: 'count', count: 8 }, submitWork: true, scoring: null };
+/**
+ * 番号を選んで参加した直後に、返却と先生のコメントが読める（#5593）。前回の課題のコメントもある、いちばん高い形で測る。
+ * 課題のページ・レッスンのある課題、コメントの無い返却（札だけ）でも、主ボタンが 1300×600 に収まるか。
+ */
 const joinReturned = async () => {
-    for (const [width, height, locale] of [[1300, 600, 'ja'], [1300, 600, 'ja-Hira'], [844, 390, 'ja']]) {
+    const plain = { assignment: null, lesson: null };
+    const scenes = [
+        { size: [1300, 600], name: '参加の完了', content: plain, docs: '0423-student-joined-returned.png' },
+        { size: [1300, 600], name: '参加の完了・札だけ', content: plain, comment: null },
+        { size: [1300, 600], name: '参加の完了', content: plain, locale: 'ja-Hira' },
+        { size: [844, 390], name: '参加の完了', content: plain },
+        { size: [1300, 600], name: 'レッスン', content: { assignment: null, lesson } },
+        ...['ja', 'ja-Hira', 'en'].flatMap((locale) => [LONG, null].flatMap((comment) => [
+            { size: [1300, 600], name: '課題パネル', content: { assignment: { pages, starterUrl: 'https://example.invalid/s.sb3' }, lesson: null }, locale, comment },
+            { size: [1300, 600], name: '課題パネル・レッスン', content: { assignment: { pages, starterUrl: 'https://example.invalid/s.sb3' }, lesson }, locale, comment },
+        ])),
+    ];
+    const run = async ({ size: [width, height], name: scene, content, locale = 'ja', comment = LONG, docs = null }) => {
         const server = makeServer();
-        Object.assign(server.find('b7'), { status: 'returned', submission: submission('#cf63cf', 'ゲーム', { teacherComment: `ゴールの音がとてもいいです。${LONG}`, previousTeacherComment: null }) });
+        server.content = content;
+        const teacherComment = comment && `ゴールの音がとてもいいです。${comment}`;
+        Object.assign(server.find('b7'), { status: 'returned', submission: submission('#cf63cf', 'ゲーム', { teacherComment, previousTeacherComment: null }) });
         server.sb3 = Buffer.from('x');
         const ctx = await newContext({ width, height }, server, null);
         const page = await ctx.newPage();
@@ -549,17 +571,25 @@ const joinReturned = async () => {
         await page.locator(tid('classroom-seat-7')).tap();
         await page.locator(tid('classroom-confirm-seat')).tap();
         await page.locator(tid('classroom-returned-note')).waitFor();
-        const name = `${width}×${height} ${locale}`;
+        const name = `${width}×${height} ${locale} ${scene}${comment ? '' : '（コメント無し）'}`;
         const text = (await textOf(page, 'classroom-returned-note'))[0];
-        check(`${name}: 参加した直後に、返却の札と先生のコメントが出る（#5593）`, text.includes('ゴールの音') && /返却|へんきゃく/.test(text), text);
+        check(`${name}: 参加した直後に、返却の札と先生のコメントが出る（#5593）`,
+            text.includes('ゴールの音') === !!comment && /返却|へんきゃく|Returned/.test(text), text);
+        await page.waitForTimeout(400);
+        if (docs) await shot(page, 'joined-returned', docs);
+        const others = page.locator(tid('classroom-start-others-toggle'));
+        if (await others.count()) await others.tap();
         const m = await page.evaluate(() => {
             const body = document.querySelector('[data-testid="classroom-modal"]');
             return { scroll: body.scrollHeight - body.clientHeight, main: Math.round(document.querySelector('[data-testid="classroom-start-main"]').getBoundingClientRect().bottom) };
         });
         check(`${name}: 前回のコメントと並んでも、始め方のボタンがスクロールせずに見える（スマホはスクロールして届く）`, height < 400 || (m.main <= height && m.scroll <= 0), JSON.stringify(m));
-        await shot(page, `joined-returned-${width}-${locale}`, width === 1300 && locale === 'ja' ? '0423-student-joined-returned.png' : null);
         await ctx.close();
-    }
+    };
+    // 画面は 4 枚まで並べる
+    await Promise.all([...Array(4)].map(async () => {
+        while (scenes.length) await run(scenes.shift());
+    }));
 };
 
 const PARTS = {

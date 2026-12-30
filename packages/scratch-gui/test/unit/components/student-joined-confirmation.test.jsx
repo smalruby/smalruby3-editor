@@ -51,15 +51,19 @@ describe('StudentJoinedConfirmation', () => {
         expect(getByTestId('classroom-returned-note')).toHaveTextContent(/^Returned$/);
     });
 
-    test('返却のコメントと並ぶときだけ、前回の課題のコメントを短く止める（#5593）', () => {
+    test('前回の課題のコメントは、この課題の返却と同じ行に入れ、そのときだけ 3 行半で止める（#5593）', () => {
         const joinedInfo = { seatNumber: 3, previousComment: { assignmentName: '第1回', teacherComment: '前回' } };
         const alone = renderJoined({ joinedInfo });
-        const textOf = (r) => r.getByTestId('classroom-previous-comment-text');
-        expect(textOf(alone)).toHaveAttribute('data-short', 'false');
+        expect(alone.getByTestId('classroom-previous-comment-text')).toHaveAttribute('data-compact', 'false');
         alone.unmount();
-        const both = renderJoined({ joinedInfo, returnedNote: <StudentReturnedNote teacherComment="よい" /> });
-        expect(textOf(both)).toHaveTextContent('前回');
-        expect(textOf(both)).toHaveAttribute('data-short', 'true');
+        const { getByTestId } = renderJoined({
+            joinedInfo,
+            returnedNote: <StudentReturnedNote teacherComment="よい" />,
+        });
+        expect(getByTestId('classroom-previous-comment-text')).toHaveAttribute('data-compact', 'true');
+        const notes = getByTestId('classroom-joined-notes');
+        expect(notes).toContainElement(getByTestId('classroom-previous-comment'));
+        expect(notes).toContainElement(getByTestId('classroom-returned-note'));
     });
 
     test('使えるものが無ければ「はじめる」だけで、押すとモーダルを閉じる', () => {

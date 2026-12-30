@@ -3782,6 +3782,23 @@ $seat-tile-min: 36px;
     max-height: 11rem;
 }
 
+/* 参加した直後に返却のコメントも出るとき（#5593）。コメントの分だけ低くして、主ボタンを 1300x600 に収める */
+.assignment-view-page[data-low='true'] {
+    max-height: 10rem;
+}
+
+.assignment-view-page-short[data-low='true'] {
+    max-height: 8.5rem;
+}
+
+.assignment-view-page[data-low='true'] .assignment-view-image {
+    max-height: 8.5rem;
+}
+
+.assignment-view-page-short[data-low='true'] .assignment-view-image {
+    max-height: 7rem;
+}
+
 /* The one main button under the page (「つぎのページ」 / 「とじる」, #1793). */
 .assignment-main {
     margin-top: 0.6rem;

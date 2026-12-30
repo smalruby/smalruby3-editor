@@ -6,7 +6,7 @@ import { READ_WAIT_GOAL_CHARS, readWaitSeconds } from '../../lib/classroom-read-
 import styles from './classroom-modal.css';
 import ErrorDisplay from './error-display.jsx';
 import StudentAssignmentGoal from './student-assignment-goal.jsx';
-import StudentPreviousComment from './student-previous-comment.jsx';
+import StudentJoinedNotes from './student-joined-notes.jsx';
 import StudentStartMethod from './student-start-method.jsx';
 import useReadCountdown from './use-read-countdown.js';
 
@@ -68,8 +68,7 @@ const StudentJoinedConfirmation = ({
                     <StudentAssignmentGoal dataTestId="classroom-joined-goal" lesson={studentLesson} />
                 </div>
             )}
-            <StudentPreviousComment previousComment={joinedInfo.previousComment} short={!!returnedNote} />
-            {returnedNote}
+            <StudentJoinedNotes previousComment={joinedInfo.previousComment} returnedNote={returnedNote} />
             <ErrorDisplay error={error} errorTitle={errorTitle} />
             {/* One main button: the way to start decided by decideStartMethod (#1793).
             The other ways sit under 「ほかの始め方」. Nothing is loaded until the

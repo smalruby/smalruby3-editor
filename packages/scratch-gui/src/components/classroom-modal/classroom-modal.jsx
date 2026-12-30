@@ -544,6 +544,7 @@ const ClassroomModal = ({
                         pageIndex={assignmentPageIndex}
                         replaceConfirm={replaceConfirm}
                         returnedNote={returnedNote}
+                        hasReturnedComment={!!teacherComment}
                         startMethod={startMethod}
                         onChooseStarter={onChooseStarter}
                         onClose={onClose}

@@ -15,10 +15,10 @@ import StudentTeacherNote from './student-teacher-note.jsx';
 /**
  * @param {object} props - component props
  * @param {?object} props.previousComment - {assignmentName, teacherComment} of the earlier assignment
- * @param {boolean} [props.short] - shown together with the comment on this assignment (#5593): 1.5 lines, the rest scrolls
+ * @param {boolean} [props.compact] - shown together with the return of this assignment (#5593): 3.5 lines, the rest scrolls
  * @returns {?React.ReactElement} the note
  */
-const StudentPreviousComment = ({ previousComment, short = false }) => {
+const StudentPreviousComment = ({ compact = false, previousComment }) => {
     if (!previousComment || !previousComment.teacherComment) return null;
     const context = previousComment.assignmentName ? (
         <FormattedMessage
@@ -36,9 +36,9 @@ const StudentPreviousComment = ({ previousComment, short = false }) => {
     );
     return (
         <StudentTeacherNote
+            compact={compact}
             context={context}
             dataTestId="classroom-previous-comment"
-            short={short}
             text={previousComment.teacherComment}
             textTestId="classroom-previous-comment-text"
         />
@@ -46,11 +46,11 @@ const StudentPreviousComment = ({ previousComment, short = false }) => {
 };
 
 StudentPreviousComment.propTypes = {
+    compact: PropTypes.bool,
     previousComment: PropTypes.shape({
         assignmentName: PropTypes.string,
         teacherComment: PropTypes.string,
     }),
-    short: PropTypes.bool,
 };
 
 export default StudentPreviousComment;
