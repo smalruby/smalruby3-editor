@@ -2,6 +2,7 @@
 #
 # 版とハッシュは third-party.json で固定し、CDK（lib/studuino-hex-stack.ts）が build args で渡す。
 # ここに直接書かない（版を変えるのは third-party.json だけにする）。
+# 土台のイメージの版だけは下の FROM に書き、lib/studuino-hex-stack.ts の HANDLER_BUNDLE_TARGET とそろえる。
 # x86_64 で作る（avr-gcc のツールチェーンと GitHub Actions のランナーに合わせる。arm64 にすると
 # ランナーでエミュレーションになりビルドが遅い）。
 FROM public.ecr.aws/lambda/nodejs:24

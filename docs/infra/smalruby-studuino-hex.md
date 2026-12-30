@@ -238,3 +238,13 @@ curl -sS -o /dev/null -w '%{http_code}\n' -X POST "$EP/compile" -H 'Origin: http
 prod は develop へのマージ）。`.env` は Secrets の `INFRA_STG_DOTENV_SMALRUBY_STUDUINO_HEX` /
 `INFRA_PROD_DOTENV_SMALRUBY_STUDUINO_HEX`（秘密は無く、`STAGE=<stage>` だけでよい）。
 コンテナのイメージは CDK のアセットとして、ブートストラップの ECR リポジトリに上がる。
+
+**イメージが変わるデプロイのあとは、1 回コンパイルを呼んでおく。** デプロイの直後の最初の 1 回だけ、
+25 秒の打ち切りで `504 timeout` になったことがある（stg。続けて呼んだものは、コールドスタートも含めて通った）。
+新しいイメージの読みこみが遅いためと見ているが、原因は確かめていない。先に 1 回呼んでおけば、利用者は当たりにくい。
+
+```bash
+# prod。stg は https://stg.api.smalruby.app/studuino にする。504 なら、200 になるまでもう 1 回呼ぶ
+curl -sS -o /dev/null -w '%{http_code} %{time_total}s\n' -X POST https://api.smalruby.app/studuino/compile \
+  -H 'Origin: https://smalruby.app' -H 'Content-Type: application/json' -d '{"sample":"studuino-led"}'
+```
