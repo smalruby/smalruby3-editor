@@ -795,6 +795,7 @@ test/unit/components/*
 !test/unit/components/board-menu.test.jsx
 !test/unit/components/teacher-assignment-board-row-marks.test.jsx
 !test/unit/components/use-escape-to-close.test.jsx
+!test/unit/components/close-button-keys.test.jsx
 !test/unit/components/action-menu.test.jsx
 !test/unit/components/ask-ai.test.jsx
 !test/unit/components/teacher-assignment-editor-starter-describe.test.jsx
@@ -844,6 +845,7 @@ test/unit/components/*
 !test/unit/containers/studuino-write-modal.test.jsx
 !test/unit/components/balloon.test.jsx
 !test/unit/components/classroom-tutorial.test.jsx
+!test/unit/components/lessons-library-announcements.test.jsx
 !test/unit/components/lessons-library.test.jsx
 !test/unit/components/lesson-activity-diagram.test.jsx
 !test/unit/components/genai-answer-steps-index-hints.test.jsx
