@@ -86,6 +86,7 @@ import { makeRubyTabAdapterFactory } from '../lib/genai-ruby-adapter.js';
 import { wrapCurrentCodeWithClass } from '../lib/insert-class';
 import intlShape from '../lib/intlShape.js';
 import { markJapaneseUsable, noteJapaneseProjectLoaded } from '../lib/japanese-tab-lock.js';
+import { clearVariables } from '../lib/lessons/answer-problems/fresh-variables';
 import {
     getLessonProgram,
     setLessonPutter,
@@ -2084,6 +2085,10 @@ const RubyTab = (props) => {
                         stopJapaneseRun();
                         if (restartKoshien) vm.runtime.emit('KOSHIEN_RESTART_GAME');
                         const target = vm.editingTarget;
+                        // The record the message of a lesson is made from starts with no values: so does the run
+                        // here, or the values of the last run stay (Issue #5815). Not once the lesson has ended,
+                        // nor in another project opened meanwhile
+                        if (lessonToRun && getLessonProgram() && target === codeTarget) clearVariables(vm);
                         japaneseRunRef.current = runScriptsInOrder(vm.runtime, allTopBlocks, (topBlockId) =>
                             vm.runtime.toggleScript(topBlockId, { target, stackClick: true }),
                         );

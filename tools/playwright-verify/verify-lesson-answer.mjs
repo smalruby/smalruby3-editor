@@ -296,6 +296,17 @@ const checkStopped = async (name, line, shown) => {
 let runLabel = null;
 const noWarnings = async () => (await page.locator(`${CONSOLE} ${byId('smalruby-console-warning')}`).count()) === 0;
 
+// つづけて動かしても、文・「いまの表示」・コンソールが同じか（前に動かしたときの変数の値が残らない）
+const checkShown = async (name, shown) => {
+    await page.waitForSelector(id('message'));
+    await page.waitForTimeout(1000);
+    const now = (await compareRows()).map(([text]) => text.replace(/ちがう|✓|（なし）/g, '').trim()).filter(Boolean);
+    const lines = await consoleLines();
+    check(`${name}: 最後まで動き、いまの表示とコンソールが同じ`,
+        !(await message()).includes('止まりました') && now.join() === shown.join() && lines.join() === shown.join() && (await noWarnings()),
+        { said: await message(), now, lines });
+};
+
 const blank = async () => {
     await open('array-index-l3-blank');
     await shot('blank');
@@ -404,6 +415,37 @@ const blank = async () => {
     await go('array-index-l3-blank');
     await page.click(id('check'));
     await checkStopped('空欄（もどって、もう一度）', '06', []);
+
+    // 値を入れる前に使う変数が、2 回めも 0 から始まる（#5815）
+    await open('array-index-l3-blank');
+    for (const [name, value] of Object.entries({ ア: 'ichiban', イ: 'Kazu[ichiban]', ウ: 'Namae[ichiban]' })) {
+        await blankOf(name).first().selectOption(value);
+    }
+    await page.click(id('check'));
+    await checkStopped('値の無い変数（1 回め）', '06', []);
+    await blankOf('ア').first().selectOption('s');
+    await page.click(id('check'));
+    await checkShown('値の無い変数（正しい組）', ['1位はうどん']);
+    for (const [name, button] of [['［動かして確かめる］', id('check')], ['▶', RUN], ['旗', id('flag')]]) {
+        await blankOf('ア').first().selectOption('ichiban');
+        await page.click(button);
+        await checkStopped(`値の無い変数（正しい組のあと、${name}）`, '06', []);
+        await blankOf('ア').first().selectOption('s');
+        await page.click(button);
+        await checkShown(`値の無い変数（また正しい組、${name}）`, ['1位はうどん']);
+    }
+    await go('array-index-l1-blank');
+    await go('array-index-l3-blank');
+    await blankOf('ア').first().selectOption('ichiban');
+    await page.click(id('check'));
+    await checkStopped('値の無い変数（ほかの問題から戻って）', '06', []);
+    await page.click(id('reveal'));
+    await checkShown('値の無い変数（答えを見たあと）', ['1位はうどん']);
+    await page.click(RUN);
+    await checkShown('値の無い変数（答えを見て、▶）', ['1位はうどん']);
+    await blankOf('ア').first().selectOption('i');
+    await page.click(id('check'));
+    await checkStopped('おえる前', '06', []);
     await page.click(byId('lesson-task-bar-end'));
     await page.waitForTimeout(1000);
     check('レッスンをおえると、波線が消える', (await runtimeMarks()).length === 0 && (await drawnWaves()) === 0, await runtimeMarks());
@@ -534,6 +576,34 @@ const edit = async () => {
     await page.waitForSelector(id('next'));
     await page.waitForTimeout(900);
     check('直して動かすと正解になり、止まった知らせが消える', (await message()).includes('正解です') && (await noWarnings()) && (await consoleLines()).length === 5, await message());
+
+    // はじめの値を入れる行が無くても、配列に足すだけでも、何回動かしても同じ（#5815）
+    const sums = ['合計10円', '合計30円', '合計60円', '合計100円', '合計150円'];
+    await open('trace-table-l1-edit');
+    const noStart = 'i を 1 から 5 まで 1 ずつ増やしながら繰り返す:\n    goukei = goukei + i * 10\n    表示する("合計", goukei, "円")';
+    await write(noStart);
+    for (const [name, button] of [['［動かす］', id('check')], ['［動かす］をもう一度', id('check')], ['▶', RUN], ['旗', id('flag')]]) {
+        await page.click(button);
+        await checkShown(`はじめの値が無い（${name}）`, sums);
+    }
+    await write('A に 5 を追加する\n表示する(要素数(A))');
+    for (const count of ['1 回め', '2 回め', '3 回め']) {
+        await page.click(RUN);
+        await checkShown(`配列に足すだけ（${count}）`, ['1']);
+    }
+    // おえたあとは、ふだんの日本語タブと同じく、値が残る
+    await write(noStart);
+    await page.click(RUN);
+    await checkShown('はじめの値が無い（おえる前）', sums);
+    await page.click(byId('lesson-task-bar-end'));
+    await page.waitForTimeout(1000);
+    for (const [name, last] of [['1 回め', '合計300円'], ['2 回め', '合計450円']]) {
+        await page.click(RUN);
+        await page.waitForTimeout(1500);
+        const usual = await page.locator(byId('smalruby-console-line')).allTextContents();
+        check(`おえたあとは、前の値から続ける（${name}）`, usual.length === 5 && usual.at(-1) === last, usual);
+    }
+    await open('trace-table-l1-edit');
 
     // おえたあとは、ふだんの日本語タブ。知らせて続ける
     await write(divided);
