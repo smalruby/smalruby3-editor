@@ -573,3 +573,63 @@ describe('席と提出の行の期限を、課題の期限にそろえる (issue
     expect(subs.get(created.submissionId)!.ttl).toBe(classroomTtl);
   });
 });
+
+describe('「名前を自分で書いた」印 projectNameWritten (issue #5720)', () => {
+  test.each([true, false])('%s を提出の行に残し、確定のあとも先生の一覧に返す', async projectNameWritten => {
+    const { subs } = useTables();
+    const c = await createClassroom();
+    const s1 = await join(c.joinCode, 1);
+    const created = await create(c.classroomId, s1, { projectName: 'p', projectNameWritten, confirm: true });
+    expect(subs.get(created.submissionId)!.projectNameWritten).toBe(projectNameWritten);
+
+    upload(c.classroomId, created.submissionId);
+    expect((await complete(c.classroomId, created.submissionId, s1)).status).toBe(200);
+    expect(subs.get(created.submissionId)!.projectNameWritten).toBe(projectNameWritten);
+    expect((await teacherList(c.classroomId))[0]).toMatchObject({ projectName: 'p', projectNameWritten });
+  });
+
+  test('先生が返却しても残る', async () => {
+    useTables();
+    const c = await createClassroom();
+    const created = await create(c.classroomId, await join(c.joinCode, 1), { projectName: 'p', projectNameWritten: true });
+    await giveBack(c.classroomId, created.submissionId);
+    expect((await teacherList(c.classroomId))[0]).toMatchObject({ status: 'returned', projectNameWritten: true });
+  });
+
+  test('送らない古い画面の提出には書かず、先生の一覧は null', async () => {
+    const { subs } = useTables();
+    const c = await createClassroom();
+    const created = await create(c.classroomId, await join(c.joinCode, 1), { projectName: 'p' });
+    expect(subs.get(created.submissionId)).not.toHaveProperty('projectNameWritten');
+    expect((await teacherList(c.classroomId))[0].projectNameWritten).toBeNull();
+  });
+
+  test.each(['true', 1, null])('真偽値でない %p は 400 で、行を作らない', async projectNameWritten => {
+    const { subs } = useTables();
+    const c = await createClassroom();
+    const res = await call('POST', `/classrooms/${c.classroomId}/submissions`, {
+      token: await join(c.joinCode, 1),
+      pathParameters: { classroomId: c.classroomId },
+      body: { projectName: 'p', projectNameWritten },
+    });
+    expect(res.status).toBe(400);
+    expect(subs.size).toBe(0);
+  });
+
+  test.each([
+    ['書かない提出に替わる', { projectNameWritten: false }, false],
+    ['印を送らない提出に替わる（前の印は引きつがない）', {}, null],
+  ])('出し直すと、%s', async (_name, second, expected) => {
+    useTables();
+    const c = await createClassroom();
+    const s1 = await join(c.joinCode, 1);
+    for (const mark of [{ projectNameWritten: true }, second]) {
+      const created = await create(c.classroomId, s1, { projectName: 'p', confirm: true, ...mark });
+      upload(c.classroomId, created.submissionId);
+      expect((await complete(c.classroomId, created.submissionId, s1)).status).toBe(200);
+    }
+    const list = await teacherList(c.classroomId);
+    expect(list).toHaveLength(1);
+    expect(list[0].projectNameWritten).toBe(expected);
+  });
+});

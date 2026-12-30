@@ -2666,6 +2666,19 @@ export function validateProjectName(name: unknown): string {
   return trimmed;
 }
 
+/**
+ * Validate the optional `projectNameWritten` (#5720): whether the student wrote
+ * the project name themselves. undefined means an older client that does not
+ * send it; the row then has no mark.
+ */
+export function validateProjectNameWritten(written: unknown): boolean | undefined {
+  if (written === undefined) return undefined;
+  if (typeof written !== 'boolean') {
+    throw new ValidationError('projectNameWritten must be a boolean');
+  }
+  return written;
+}
+
 export function validateScreenshotCount(count: unknown): number {
   const n = typeof count === 'number' ? count : parseInt(String(count), 10);
   if (isNaN(n) || n < 0) return 0;
@@ -2716,6 +2729,7 @@ async function handleCreateSubmission(
   classroomId: string, memberId: string, body: Record<string, unknown>
 ): Promise<APIGatewayProxyStructuredResultV2> {
   const projectName = validateProjectName(body.projectName);
+  const projectNameWritten = validateProjectNameWritten(body.projectNameWritten);
   const screenshotCount = validateScreenshotCount(body.screenshotCount);
   const screenshotLabels = validateScreenshotLabels(body.screenshotLabels, screenshotCount);
 
@@ -2795,6 +2809,7 @@ async function handleCreateSubmission(
       submissionId,
       memberId,
       projectName,
+      ...(projectNameWritten === undefined ? {} : { projectNameWritten }),
       s3Key: s3KeyProject,
       thumbnailS3Key: s3KeyThumbnail,
       screenshotCount,
@@ -3101,6 +3116,7 @@ async function toContinuableSubmission(
     classroomId: classroom.classroomId,
     assignmentName: classroom.assignmentName || null,
     projectName: sub.projectName || null,
+    projectNameWritten: projectNameWrittenOf(sub),
     submittedAt: sub.submittedAt || null,
     projectUrl,
   };
@@ -3185,6 +3201,11 @@ async function screenshotUrlsOf(item: Record<string, unknown>): Promise<string[]
 /** Sprite names of the screenshots (#1239); null for submissions made before names were sent. */
 function screenshotLabelsOf(item: Record<string, unknown>): string[] | null {
   return Array.isArray(item.screenshotLabels) ? item.screenshotLabels as string[] : null;
+}
+
+/** Whether the student wrote the project name (#5720); null for submissions made before the mark was sent. */
+function projectNameWrittenOf(item: Record<string, unknown>): boolean | null {
+  return typeof item.projectNameWritten === 'boolean' ? item.projectNameWritten : null;
 }
 
 /** Seat number from the seat-based memberId (`seat-03` → 3). */
@@ -3293,6 +3314,7 @@ async function handleListSubmissions(
         submissionId: item.submissionId,
         memberId: item.memberId,
         projectName: item.projectName,
+        projectNameWritten: projectNameWrittenOf(item),
         status: item.status,
         submittedAt: item.submittedAt,
         teacherComment: item.teacherComment || null,
@@ -4533,6 +4555,8 @@ async function handleListMyClassSubmissions(
     submission: latest
       ? {
         submittedAt: latest.submittedAt || null,
+        projectName: latest.projectName || null,
+        projectNameWritten: projectNameWrittenOf(latest),
         thumbnailUrl: await thumbnailUrlOf(latest),
         screenshotUrls: await screenshotUrlsOf(latest),
         screenshotLabels: screenshotLabelsOf(latest),
