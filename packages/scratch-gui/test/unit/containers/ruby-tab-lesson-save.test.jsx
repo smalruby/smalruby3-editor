@@ -394,6 +394,35 @@ test('only the program of a lesson starts with the variables cleared, each time 
     startRun.mockRestore();
 });
 
+// ブロックに変換しているあいだに、ほかの作品が開いた・レッスンがおわったときは、利用者の作品の値なので消さない（#5815）
+test.each([
+    // 本物の VM では、作品が先に替わり、レッスンのおわりはあとから届く
+    ['another project is opened', (vm, opened) => Object.assign(vm, { editingTarget: opened })],
+    ['the lesson ends', () => publishLessonProgram(null)],
+])('the values stay when %s while the program is made into blocks', async (_name, happen) => {
+    const startRun = jest.spyOn(DnclRuntimeWarnings.prototype, 'startRun').mockImplementation(() => {});
+    const tab = await setup();
+    const { editingTarget } = tab.vm;
+    editingTarget.variables = { count: { name: 'goukei', type: '', value: 150 } };
+    const opened = { ...editingTarget, id: 'target-2', variables: { score: { name: 'score', type: '', value: 7 } } };
+    targetCodeToBlocks.mockImplementation(() =>
+        Promise.resolve({
+            result: true,
+            errors: [],
+            blocks: {},
+            apply: () => {
+                happen(tab.vm, opened);
+                return Promise.resolve();
+            },
+        }),
+    );
+    await tab.settle(() => runLessonProgram());
+    expect(startRun).toHaveBeenCalledTimes(1);
+    expect(editingTarget.variables.count.value).toBe(150);
+    expect(opened.variables.score.value).toBe(7);
+    startRun.mockRestore();
+});
+
 // おえたあとにコードタブで押したブロックは startRun を通らないので、おえたときに、止める指定を消す
 test.each([
     ['ends', () => publishLessonProgram(null)],
