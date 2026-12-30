@@ -258,6 +258,26 @@ const compareRows = () =>
     page.locator(`${id('compare')} tbody tr`).evaluateAll((rows) => rows.map((row) => [...row.cells].map((cell) => cell.textContent)));
 const leftovers = () => page.locator(`${id('message')}, ${id('follow')}, ${id('panel')} tr[data-same], ${id('console')}`).count();
 
+// 「(NN) 行目で止まりました」の文・「いまの表示」・コンソールが同じか（コンソールの知らせは「ここで止まりました」の 1 つだけ）
+const checkStopped = async (name, line, shown) => {
+    await page.waitForSelector(id('message'));
+    await page.waitForTimeout(1000);
+    const said = await message();
+    const now = (await compareRows()).map(([text]) => text.replace(/ちがう|✓|（なし）/g, '').trim()).filter(Boolean);
+    const lines = await consoleLines();
+    const warnings = await page.locator(`${CONSOLE} ${byId('smalruby-console-warning')}`).allTextContents();
+    check(`${name}: 文・いまの表示・コンソールが同じ所で止まる`,
+        said.includes(`(${line}) 行目で止まりました`) && now.join() === shown.join() && lines.join() === shown.join() &&
+            warnings.length === 1 && warnings[0].includes('ここで止まりました') && !warnings[0].includes('続けます'),
+        { said, now, lines, warnings });
+    const rest = await page.evaluate(() => window.smalruby.vm.runtime.threads.length);
+    const label = await page.getAttribute(RUN, 'aria-label');
+    check(`${name}: 止まったあと、動いているものが残らず、▶ がまた押せる`,
+        rest === 0 && (await locked()).join() === 'false,false' && label === runLabel, { rest, label });
+};
+let runLabel = null;
+const noWarnings = async () => (await page.locator(`${CONSOLE} ${byId('smalruby-console-warning')}`).count()) === 0;
+
 const blank = async () => {
     await open('array-index-l3-blank');
     await shot('blank');
@@ -331,6 +351,7 @@ const blank = async () => {
     check('番号の外れる組は正解にならず、止まった行を知らせる', !(await message()).includes('正解です') && (await message()).includes('行目で止まりました'), await message());
     await blankOf('イ').selectOption('i');
     await blankOf('ウ').selectOption('Kion[ichiban]');
+    runLabel = await page.getAttribute(RUN, 'aria-label');
     await page.click(RUN);
     await page.waitForSelector(id('next'));
     await page.waitForTimeout(800);
@@ -341,6 +362,15 @@ const blank = async () => {
     await page.click(id('reveal'));
     await page.waitForTimeout(800);
     check('答えを見ると、プログラムの中に入る', (await blankOf('イ').inputValue()) === 'i' && (await message()).includes('答えを見ました'));
+
+    // 食堂でいちばん売れたもの: 番号の外れで止まる
+    await open('array-index-l3-blank');
+    for (const [name, value] of Object.entries({ ア: 'i', イ: 'Kazu[ichiban]', ウ: 'Namae[ichiban]' })) {
+        await blankOf(name).first().selectOption(value);
+    }
+    await page.click(id('check'));
+    await checkStopped('空欄', '06', []);
+    await shot('blank-stopped');
 };
 
 const edit = async () => {
@@ -441,6 +471,41 @@ const edit = async () => {
     await shot('edit-hint');
     const hintText = await page.textContent(hint);
     check('ヒントは 1 つずつ出て、1 つめに「書きかえる問題」とある', hintText.includes('書きかえる問題') && !hintText.includes('Tab キー'), hintText);
+
+    // 動かすと止まるまちがい（0 での割り算・番号の外れ）。どこから動かしても同じ
+    await open('trace-table-l1-edit');
+    runLabel = await page.getAttribute(RUN, 'aria-label');
+    const divided = first.replace(/表示する\(.*\)/, '    表示する("合計", goukei / (i - 3), "円")');
+    for (const [name, button] of [['［動かす］', id('check')], ['▶', RUN], ['旗', id('flag')]]) {
+        await write(divided);
+        await page.click(button);
+        await checkStopped(`0 での割り算（${name}）`, '04', ['合計-5円', '合計-30円']);
+        await write(first);
+    }
+    await write(divided);
+    await page.click(RUN);
+    await page.waitForSelector(id('message'));
+    await shot('edit-stopped');
+    await write('sum = 0\ni を 1 から 5 まで 1 ずつ増やしながら繰り返す:\n    sum = i * 10 + sum\n    表示する("合計", sum, "円")');
+    await page.click(RUN);
+    await page.waitForSelector(id('next'));
+    await page.waitForTimeout(900);
+    check('直して動かすと正解になり、止まった知らせが消える', (await message()).includes('正解です') && (await noWarnings()) && (await consoleLines()).length === 5, await message());
+
+    // おえたあとは、ふだんの日本語タブ。知らせて続ける
+    await write(divided);
+    await page.click(byId('lesson-task-bar-end'));
+    await page.waitForTimeout(1000);
+    await page.click(RUN);
+    await page.waitForTimeout(1500);
+    const told = await page.locator(byId('smalruby-console-warning')).allTextContents();
+    const after = await page.locator(byId('smalruby-console-line')).allTextContents();
+    check('おえたあとは、いままでどおり知らせて続ける', told.length === 1 && told[0].includes('続けます') && after.length === 5, { told, after });
+
+    await open('array-index-l2-edit');
+    runLabel = await page.getAttribute(RUN, 'aria-label');
+    await page.click(RUN);
+    await checkStopped('番号の外れ（そのまま ▶）', '04', []);
 };
 
 // マウスを使わずに、19 問を最後まで（答えは［答えを見て、まねる］で知り、［もう一度］で自分で書く）

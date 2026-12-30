@@ -63,8 +63,10 @@ class DnclRuntimeWarnings {
      * @param {string} run.code - The Ruby the blocks were made from.
      * @param {?object} run.sourceMap - The `DnclSourceMap` of the Japanese of the editor.
      * @param {string} run.japanese - The Japanese of the editor.
+     * @param {Array<string>} [run.stopOn] - The ids of the checks that stop the program instead of
+     *     letting it go on (a lesson with answers to write).
      */
-    startRun({ converter, code, sourceMap, japanese }) {
+    startRun({ converter, code, sourceMap, japanese, stopOn = [] }) {
         this._dropPending();
         this.clearMarkers();
         // The lines of another Ruby (the function definitions put in the written order) do not
@@ -89,7 +91,9 @@ class DnclRuntimeWarnings {
             // key of a row -> {key, text, line, label}.
             warnings: new Map(),
         };
-        RuntimeChecks.of(this.vm.runtime).enable();
+        const checks = RuntimeChecks.of(this.vm.runtime);
+        checks.enable();
+        checks.setStopOn(stopOn);
     }
 
     /**

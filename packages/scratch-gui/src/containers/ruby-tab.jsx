@@ -94,6 +94,7 @@ import {
     useLessonProgram,
 } from '../lib/lessons/answer-problems/lesson-program';
 import { promiseLineCount } from '../lib/lessons/answer-problems/program-lines';
+import { STOPPING_CHECKS } from '../lib/lessons/answer-problems/stopping-checks';
 import { FURIGANA_SETTING_EVENT } from '../lib/lessons/apply-setup';
 import { emitRubyEditApplied } from '../lib/lessons/goal-monitor';
 import { isJapaneseTabOffered } from '../lib/lessons/japanese-tab-offered';
@@ -2062,7 +2063,12 @@ const RubyTab = (props) => {
                         };
                         // The green flag on the other tabs finds the lines through this run (Issue #2858).
                         lastJapaneseRunRef.current = { targetId: vm.editingTarget.id, ...warningsRun };
-                        if (runtimeWarningsRef.current) runtimeWarningsRef.current.startRun(warningsRun);
+                        if (runtimeWarningsRef.current) {
+                            // A lesson stops where the record its message is made from stops
+                            runtimeWarningsRef.current.startRun(
+                                lessonToRun ? { ...warningsRun, stopOn: STOPPING_CHECKS } : warningsRun,
+                            );
+                        }
 
                         // Running the whole program starts it over, as the green flag
                         // does: the lines of the last run are cleared (Issue #2557, B17-4).
