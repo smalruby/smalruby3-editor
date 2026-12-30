@@ -1,13 +1,3 @@
 {
-    "notRevised": {
-        "tooLong": {
-            "gui.lessons.challenge.blocks-l0-flag.step1": 66,
-            "gui.lessons.challenge.blocks-l0-change-number.step2": 67,
-            "gui.lessons.challenge.blocks-l0-tabs.step6": 130,
-            "gui.lessons.challenge.blocks-l1-arrow-move.step1": 64
-        },
-        "pointsVaguely": {
-            "gui.lessons.challenge.blocks-l1-click-say.step4": 2
-        }
-    }
+    "notRevised": {}
 }

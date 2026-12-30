@@ -552,7 +552,7 @@ export const ja = {
     [`${C}chat-l5-ng-word.step4`]:
         '最初から入っている 4-3 のチャットを見よう。\nシマラビは、聞いて送るよ。シマネコは、相手のメッセージを言うよ。',
     [`${C}chat-l5-ng-word.step5`]:
-        '右下の「ステージ」を押して、ステージのプログラムを見よう。\n旗を押すと、リスト「NGワード」に「ばか」と「きらい」を入れるよ。',
+        '右下の「背景」と書いてあるところ（ステージ）を押して、ステージのプログラムを見よう。\n旗を押すと、リスト「NGワード」に「ばか」と「きらい」を入れるよ。',
     [`${C}chat-l5-ng-word.step6`]:
         '右下で**シマラビをえらびなおそう**。\n「旗が押されたとき」のプログラムが出れば OK。',
     [`${C}chat-l5-ng-word.step7`]:
@@ -1268,7 +1268,7 @@ export const jaHira = {
     [`${C}chat-l5-ng-word.step4`]:
         'さいしょから はいっている 4-3 の チャットを みよう。\nシマラビは、きいて おくるよ。シマネコは、あいての メッセージを いうよ。',
     [`${C}chat-l5-ng-word.step5`]:
-        'みぎしたの「ステージ」を おして、ステージの プログラムを みよう。\nはたを おすと、リスト「NGワード」に「ばか」と「きらい」を いれるよ。',
+        'みぎしたの「はいけい」と かいてある ところ（ステージ）を おして、ステージの プログラムを みよう。\nはたを おすと、リスト「NGワード」に「ばか」と「きらい」を いれるよ。',
     [`${C}chat-l5-ng-word.step6`]:
         'みぎしたで **シマラビを えらびなおそう**。\n「はたがおされたとき」の プログラムが でれば OK。',
     [`${C}chat-l5-ng-word.step7`]:
@@ -1970,7 +1970,7 @@ export const en = {
     [`${C}chat-l5-ng-word.step4`]:
         'Look at the chat of 4-3 that is already there.\nShimaraby asks and sends. Shimacat says the message of the other side.',
     [`${C}chat-l5-ng-word.step5`]:
-        'Click "Stage" at the bottom right and look at the program of the stage.\nWhen the flag is clicked, it puts "stupid" and "idiot" into the list "ng_words".',
+        'Click the word "Backdrops" at the bottom right (the stage) and look at the program of the stage.\nWhen the flag is clicked, it puts "stupid" and "idiot" into the list "ng_words".',
     [`${C}chat-l5-ng-word.step6`]:
         '**Select Shimaraby again** at the bottom right.\nIf the program of "when flag clicked" appears, it works.',
     [`${C}chat-l5-ng-word.step7`]:
