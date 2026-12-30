@@ -291,8 +291,9 @@ const LessonAnswer = ({
         return {
             blanks,
             canRun,
-            // おえたあとに、日本語タブに残す本文（約束の行・選んだもの・書いたものが入る）
-            finalSource: sourceOf(course, blanks ? fillBlanks(program, picks) : program),
+            // おえたあとに、日本語タブに残す本文（約束の行・選んだもの・書いたものが入る。選んでいない空欄は正しい答え）。
+            // 途中で保存・提出した作品にも、これが入る
+            finalSource: sourceOf(course, blanks ? fillBlanks(program, { ...step.key, ...picks }) : program),
             firstProgram,
             follow,
             id,
@@ -460,6 +461,8 @@ LessonAnswer.propTypes = {
     onSetAnswers: PropTypes.func.isRequired,
     step: PropTypes.shape({
         blanks: PropTypes.objectOf(PropTypes.arrayOf(PropTypes.string)),
+        // 空欄の正しい答え
+        key: PropTypes.objectOf(PropTypes.string),
         kind: PropTypes.string.isRequired,
         note: PropTypes.string.isRequired,
         probe: PropTypes.shape({ line: PropTypes.number.isRequired }),

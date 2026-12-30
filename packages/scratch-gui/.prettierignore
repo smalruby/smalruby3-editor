@@ -972,6 +972,7 @@ test/unit/containers/*
 !test/unit/containers/lesson-analytics.test.jsx
 !test/unit/containers/lesson-answer.test.jsx
 !test/unit/containers/ruby-tab-lesson-locale.test.jsx
+!test/unit/containers/ruby-tab-lesson-save.test.jsx
 !test/unit/containers/dncl-code-tab-problem.test.jsx
 !test/unit/containers/prompt-default-scope.test.jsx
 !test/unit/containers/lesson-progress-sync.test.jsx

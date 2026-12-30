@@ -133,6 +133,22 @@ test('the marked line and the next line are counted after the rules of the probl
     expect(onOpen).toHaveBeenCalledTimes(1);
 });
 
+test('the same as pressing a line number can be done with the keyboard: choose a line and go', async () => {
+    const program = lines(RULE, 'a = 1', 'b = 2', '表示する(a)');
+    const record = await runProgram(program);
+    const onMove = jest.fn();
+    open({ follow: { position: 0, record }, onMove, program });
+    const select = screen.getByTestId('lesson-answer-follow-line');
+    expect([...select.options].map(({ textContent }) => textContent)).toEqual(['(01)', '(02)', '(03)']);
+    fireEvent.change(select, { target: { value: '3' } });
+    expect(onMove).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId('lesson-answer-follow-go'));
+    expect(onMove).toHaveBeenCalledWith(2);
+    fireEvent.change(select, { target: { value: '1' } });
+    fireEvent.click(screen.getByTestId('lesson-answer-follow-go'));
+    expect(screen.getByTestId('lesson-answer-follow-note')).toHaveTextContent('(01) が動くのは、ここが最後です');
+});
+
 test('writing: after Esc, Tab is not given to the editor, and the screen says so', () => {
     const { input } = open({ isEditable: true, program: 'a = 1' });
     expect(screen.getByText(/Esc のあと Tab/)).toBeInTheDocument();

@@ -116,6 +116,31 @@
     white-space: pre-wrap;
 }
 
+/* キーボードで行を選んで進む所。マウスでは行番号を押せるので、フォーカスが来るまで見せない */
+.follow-jump {
+    display: inline-flex;
+    align-items: center;
+    gap: $space-small;
+}
+
+.follow-jump:not(:focus-within) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.follow-jump select {
+    padding: 0.125rem;
+    border: 1px solid $color-border;
+    border-radius: $radius-small;
+    background-color: $color-surface;
+    color: $color-text;
+    font: inherit;
+}
+
 /* 行番号を押しても進む先が無いとき。いまの場所の文は消さずに、その下の行に出す */
 .follow-note:not(:empty) {
     margin-top: $space-small;
@@ -349,6 +374,7 @@
 .primary-button:focus-visible,
 .secondary-button:focus-visible,
 .small-button:focus-visible,
+.follow-jump select:focus-visible,
 .message:focus-visible,
 .answer-program:focus-visible,
 .blank:focus-visible {

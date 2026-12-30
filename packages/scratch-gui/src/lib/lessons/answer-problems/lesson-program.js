@@ -46,6 +46,28 @@ export const runLessonProgram = () => {
     if (runner) runner();
 };
 
+// 見せているプログラムを作品に入れる関数（containers/ruby-tab.jsx が入れる）
+let putter = null;
+
+/**
+ * 作品に入れる関数を入れる。
+ * @param {function(): Promise<boolean>} put - ふだんの日本語タブと同じ変換で、作品に入れる。
+ * @returns {function(): void} 外す関数。
+ */
+export const setLessonPutter = (put) => {
+    putter = put;
+    return () => {
+        if (putter === put) putter = null;
+    };
+};
+
+/**
+ * 答えを書く問題のあいだなら、いまおえたら残るプログラムを作品に入れる。ふだんは変換しないで保存する所（不具合の報告・
+ * 先生のひな形）で、保存の前に呼ぶ。ほかの保存と提出は、自分で変換する（lib/ruby-to-blocks-converter-hoc.jsx）ので要らない。
+ * @returns {Promise<boolean>} 保存してよいか。書いたものを変換できなかったときだけ false。
+ */
+export const putLessonProgramInProject = () => (shown && putter ? putter() : Promise.resolve(true));
+
 /** おわっても、日本語タブにプログラムを残さない（ほかの作品を開いたとき）。 */
 export const discardLessonProgram = () => {
     isDiscarded = true;
@@ -63,12 +85,15 @@ export const useIsLessonProgramShown = () => useSyncExternalStore(subscribe, isS
  * レッスンがおわったときに、残すプログラムを 1 回だけ渡す。
  * @param {?object} program - 見せているプログラム。
  * @param {function(string): void} onKeep - 残す本文を受け取る。
+ * @param {function(): void} onDiscard - 残さずにおわった（ほかの作品を開いたとき）。
  */
-export const useKeptLessonProgram = (program, onKeep) => {
+export const useKeptLessonProgram = (program, onKeep, onDiscard) => {
     const lastRef = useRef(null);
     useEffect(() => {
         const last = lastRef.current;
         lastRef.current = program;
-        if (!program && last && !isDiscarded) onKeep(last.finalSource);
+        if (program || !last) return;
+        if (isDiscarded) onDiscard();
+        else onKeep(last.finalSource);
     });
 };

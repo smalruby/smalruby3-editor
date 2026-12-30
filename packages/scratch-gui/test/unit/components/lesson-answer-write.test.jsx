@@ -6,6 +6,7 @@ import React, { useState } from 'react';
 import { IntlProvider } from 'react-intl';
 import LessonAnswer from '../../../src/components/lesson-answer/lesson-answer.jsx';
 import { ARRAY_INDEX } from '../../../src/lib/lessons/answer-problems/array-index';
+import { getLessonProgram } from '../../../src/lib/lessons/answer-problems/lesson-program';
 import { lines } from '../../../src/lib/lessons/answer-problems/lines';
 import { findStep, goalOf } from '../../../src/lib/lessons/answer-problems/problem-program';
 import { TRACE_TABLE } from '../../../src/lib/lessons/answer-problems/trace-table';
@@ -72,6 +73,25 @@ describe('fill in the blanks', () => {
         // 前のチャレンジで埋めた表も、いっしょに見える（A5）
         expect(within(id('table')).queryAllByRole('textbox')).toHaveLength(0);
         expect(id('table')).toHaveTextContent('Kazu[4]');
+    });
+
+    // おえたとき・途中で保存したときに残るもの（A27）
+    test('what is kept has the chosen ones and the right answers of the others, which are not shown', async () => {
+        const { key } = findStep(ARRAY_INDEX, 'array-index-l3-blank');
+        await open('array-index-l3-blank', ARRAY_INDEX);
+        choose('ア', 's');
+        const { finalSource, program } = getLessonProgram();
+        expect(finalSource).not.toContain('【');
+        expect(finalSource).toContain(
+            program
+                .split('\n')
+                .at(-1)
+                .replaceAll('【ア】', 's')
+                .replaceAll('【イ】', key['イ'])
+                .replaceAll('【ウ】', key['ウ']),
+        );
+        expect(selects('イ')[0]).toHaveValue('');
+        expect(document.body).not.toHaveTextContent('答えを見ました');
     });
 
     test('run is locked until it is answered once; an unchosen blank is told and gets the focus', async () => {

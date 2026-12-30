@@ -88,6 +88,7 @@ import intlShape from '../lib/intlShape.js';
 import { markJapaneseUsable, noteJapaneseProjectLoaded } from '../lib/japanese-tab-lock.js';
 import {
     getLessonProgram,
+    setLessonPutter,
     setLessonRunner,
     useKeptLessonProgram,
     useLessonProgram,
@@ -144,6 +145,7 @@ import {
 import { closeFileMenu } from '../reducers/menus.js';
 import { setProjectChanged } from '../reducers/project-changed';
 import {
+    convertedRubyCode,
     rubyCodeShape,
     updateRubyCode,
     updateRubyCodeErrors,
@@ -292,6 +294,8 @@ const RubyTab = (props) => {
         editingTarget,
         blocksTabVisible,
         onChange,
+        onConvertedRubyCode,
+        onOpenLessonProgram,
         updateRubyCodeErrorsState,
         updateRubyCodeTargetState,
         targetCodeToBlocks: targetCodeToBlocksHOC,
@@ -387,8 +391,8 @@ const RubyTab = (props) => {
         };
     }, []);
     // A lesson with answers to write (lib/lessons/answer-problems/lesson-program.js): the editor shows its program
-    // instead of the program of the project, which is empty then. What the student writes goes to the lesson, not
-    // to the project; the program goes to the project when the lesson ends (keepLessonProgram).
+    // instead of the program of the project. What the student writes goes to the lesson, and the program the lesson
+    // would leave if it ended now is kept as the Ruby of the project (see "A lesson with answers to write" below).
     const lessonProgram = useLessonProgram();
     const lesson = dnclMode ? lessonProgram : null;
     // The Japanese tab is offered in the Japanese locales, and in every locale during a lesson with answers to write:
@@ -396,6 +400,8 @@ const RubyTab = (props) => {
     const japaneseOffered = isJapaneseLocale(locale) || lessonProgram !== null;
     const lessonRef = useRef(lesson);
     lessonRef.current = lesson;
+    // The Ruby of the project put by the lesson. A project opened later must not get it.
+    const lessonRubyRef = useRef(null);
     const [lessonFootHeight, setLessonFootHeight] = useState(0);
     // The editor and the monaco of the lesson: made anew when the locale changes
     const [mounted, setMounted] = useState(null);
@@ -807,6 +813,7 @@ const RubyTab = (props) => {
             lessonRef.current.onWrite(code);
             return;
         }
+        lessonRubyRef.current = null;
         if (dnclModeRef.current) {
             setDnclDisplayCode(code);
             const result = dnclToRuby(code);
@@ -1968,6 +1975,9 @@ const RubyTab = (props) => {
                 .then(() => {
                     if (isStartedOver()) return;
                     if (editedRuby) emitRubyEditApplied(vm);
+                    // The blocks are the program of the lesson now: saving does not make them again, which would
+                    // stop the program while it runs
+                    if (lessonRuby && lessonRuby.ruby === rubyCodeCodeRef.current) onConvertedRubyCode();
                     // Regenerate Ruby code from blocks so that auto-imported
                     // modules are reflected in the editor immediately.
                     // Using direct editor setValue because Redux prop-driven
@@ -2381,12 +2391,57 @@ const RubyTab = (props) => {
         isModeSwitchRef.current = false;
     }, [showsLesson]);
     // The lesson ended: the program the student wrote or chose becomes the program of the project, as if it had been
-    // written in the Japanese tab. A blank left unchosen is a line with an error, told as usual.
-    useKeptLessonProgram(lessonProgram, (text) => {
-        if (!dnclModeRef.current || !editorRef.current) return;
-        replaceQuietly(text);
-        dispatchCode(text);
-    });
+    // written in the Japanese tab.
+    useKeptLessonProgram(
+        lessonProgram,
+        (text) => {
+            if (!dnclModeRef.current || !editorRef.current) return;
+            replaceQuietly(text);
+            dispatchCode(text);
+        },
+        // Another project was opened: the lines with an error went away with the lesson
+        () => setDnclEditError(false),
+    );
+    // During the lesson, the program it would leave if it ended now is the Ruby of the project, as if it had been written
+    // in the Japanese tab: saving and submitting make it into blocks the usual way (lib/ruby-to-blocks-converter-hoc.jsx).
+    // Put again when the project is made anew for the next challenge, once the tab has its sprite.
+    const lessonSource = lesson && lesson.finalSource;
+    const lessonId = lesson && lesson.id;
+    const openedLessonRef = useRef({ id: null, source: null });
+    useEffect(() => {
+        if (!lesson) return;
+        if (openedLessonRef.current.id !== lessonId) openedLessonRef.current = { id: lessonId, source: lessonSource };
+        const { target } = rubyCode;
+        if (!target || !vm.editingTarget || target.id !== vm.editingTarget.id) return;
+        const { errors, ruby, sourceMap } = dnclToRuby(lessonSource);
+        setDnclEditError(errors.length > 0);
+        if (errors.length > 0) return;
+        // The editor has no lines of the rules of the course, which are over the program in the project
+        const addedLines = lessonSource.split('\n').length - lesson.program.split('\n').length;
+        dnclSourceMapRef.current = Object.assign(Object.create(sourceMap), {
+            rubyErrorsToDncl: (found) =>
+                sourceMap
+                    .rubyErrorsToDncl(found)
+                    .map((error) => ({ ...error, row: Math.max(0, error.row - addedLines) })),
+        });
+        lessonRubyRef.current = ruby;
+        if (rubyCode.code === ruby) return;
+        // Opening a problem is not a change of the student
+        if (openedLessonRef.current.source === lessonSource) onOpenLessonProgram(ruby);
+        else onChange(ruby);
+    }, [lessonId, lessonSource, rubyCode.code, rubyCode.target, editingTarget]);
+    // For the places which save the project without converting (putLessonProgramInProject)
+    const convertForLessonRef = useRef(null);
+    convertForLessonRef.current = () => targetCodeToBlocksHOC(intl, { silent: true });
+    useEffect(
+        () =>
+            setLessonPutter(async () => {
+                const converter = await convertForLessonRef.current();
+                if (converter.result) await converter.apply();
+                return Boolean(converter.result);
+            }),
+        [],
+    );
     // The rules of the problem over the program are not numbered: (01) is the first line of the program, as in the text
     const lessonPromises = lesson ? promiseLineCount(lesson.program) : 0;
     const lessonLineNumbers = useCallback(
@@ -2877,9 +2932,15 @@ const RubyTab = (props) => {
 
         // Modified → convert to blocks
         let modified = rubyCode.modified;
+        const targetId = rubyCode.target ? rubyCode.target.id : null;
+        const changedTarget = vm.editingTarget && rubyCode.target && vm.editingTarget.id !== targetId;
+        // A lesson with answers to write has no list of the sprites: the project was made anew (the next challenge)
+        // or another one was opened. The program of the lesson went away with the project before.
+        if (modified && changedTarget && lessonRubyRef.current === rubyCode.code) {
+            lessonRubyRef.current = null;
+            modified = false;
+        }
         if (modified) {
-            const targetId = rubyCode.target ? rubyCode.target.id : null;
-            const changedTarget = vm.editingTarget && rubyCode.target && vm.editingTarget.id !== targetId;
             if (changedTarget || blocksTabVisible || pendingDestinationTabRef.current !== null) {
                 if (String(rubyVersion) === '2' && !v1PromptDismissed && containsV1Code(rubyCode.code)) {
                     askingV1Ref.current = true;
@@ -3271,6 +3332,8 @@ RubyTab.propTypes = {
     intl: intlShape.isRequired,
     isVisible: PropTypes.bool,
     onChange: PropTypes.func,
+    onConvertedRubyCode: PropTypes.func,
+    onOpenLessonProgram: PropTypes.func,
     onRequestCloseFile: PropTypes.func,
     onProjectTelemetryEvent: PropTypes.func,
     onSetAiSaveStatus: PropTypes.func,
@@ -3337,6 +3400,8 @@ const mapDispatchToProps = (dispatch) => ({
         dispatch(updateRubyCode(code));
         dispatch(setProjectChanged());
     },
+    onConvertedRubyCode: () => dispatch(convertedRubyCode()),
+    onOpenLessonProgram: (code) => dispatch(updateRubyCode(code)),
     updateRubyCodeErrorsState: (errors) => dispatch(updateRubyCodeErrors(errors)),
     updateRubyCodeTargetState: (target, version, code) => dispatch(updateRubyCodeTarget(target, version, code)),
     onRevertRubyVersion: (version) => dispatch(setRubyVersion(version)),

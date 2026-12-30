@@ -1,0 +1,257 @@
+// 答えを書く問題のレッスンの途中で保存・提出したときに、作品に入るもの。ふだんの日本語タブと同じ道（rubyCode と変換の HOC）を通る。
+import { act, render } from '@testing-library/react';
+import React from 'react';
+import { IntlProvider } from 'react-intl';
+import { Provider } from 'react-redux';
+import { combineReducers, createStore } from 'redux';
+import ConnectedRubyTab from '../../../src/containers/ruby-tab.jsx';
+import { legacyConfig } from '../../../src/legacy-config';
+import {
+    discardLessonProgram,
+    publishLessonProgram,
+    putLessonProgramInProject,
+} from '../../../src/lib/lessons/answer-problems/lesson-program';
+import { targetCodeToBlocks } from '../../../src/lib/ruby-to-blocks-converter';
+import RubyToBlocksConverterHOC from '../../../src/lib/ruby-to-blocks-converter-hoc.jsx';
+import dnclModeReducer from '../../../src/reducers/dncl-mode';
+import editorTabReducer, { JAPANESE_TAB_INDEX } from '../../../src/reducers/editor-tab';
+import { lessonModeInitialState } from '../../../src/reducers/lesson-mode';
+import projectChangedReducer from '../../../src/reducers/project-changed';
+import rubyCodeReducer from '../../../src/reducers/ruby-code';
+
+jest.mock('@monaco-editor/react', () => ({ __esModule: true, default: () => null }));
+jest.mock('../../../src/containers/genai-concierge.jsx', () => () => null);
+jest.mock('../../../src/components/ruby-toolbar/ruby-toolbar.jsx', () => ({ __esModule: true, default: () => null }));
+jest.mock('../../../src/containers/ruby-downloader.jsx', () => ({ __esModule: true, default: () => null }));
+jest.mock('../../../src/containers/ruby-tab/debug-globals', () => jest.fn());
+jest.mock('../../../src/lib/module-sync', () => ({ syncModules: jest.fn(() => Promise.resolve()) }));
+jest.mock('../../../src/lib/ruby-to-blocks-converter', () => ({
+    ...jest.requireActual('../../../src/lib/ruby-to-blocks-converter'),
+    targetCodeToBlocks: jest.fn(),
+}));
+jest.mock('../../../src/lib/smalruby-console-loaded', () => ({
+    ...jest.requireActual('../../../src/lib/smalruby-console-loaded'),
+    loadSmalrubyConsoleExtension: jest.fn(() => Promise.resolve()),
+}));
+jest.mock('../../../src/lib/prism-parser', () => ({
+    getPrism: jest.fn(),
+    loadPrism: jest.fn(() => Promise.resolve()),
+}));
+jest.mock('../../../src/lib/monaco-i18n-helper', () => ({ loadMonacoLocale: jest.fn(() => Promise.resolve()) }));
+jest.mock('../../../src/lib/ruby-generator', () => ({
+    __esModule: true,
+    default: { targetToCode: jest.fn(() => ''), targetsToCode: jest.fn(() => '') },
+}));
+
+const lessonOf = (finalSource, changes = {}) => ({
+    blanks: null,
+    canRun: false,
+    finalSource,
+    firstProgram: 'a = 1',
+    follow: null,
+    id: 'lesson',
+    isEditable: true,
+    limits: { tabs: ['japanese'], commandList: false },
+    markedLine: null,
+    onWrite: () => {},
+    program: finalSource,
+    promises: [],
+    runLocked: 'runLocked',
+    values: {},
+    ...changes,
+});
+
+// 保存する所（sb3-downloader など）の代わり
+let convert = null;
+const Saver = RubyToBlocksConverterHOC(({ targetCodeToBlocks: toBlocks }) => {
+    convert = toBlocks;
+    return null;
+});
+
+// 作品に入った Ruby（変換して入れたもの）
+let applied = [];
+const constant = (value) => () => value;
+
+const setup = async () => {
+    const target = { id: 'target-1', isStage: false };
+    const vm = {
+        runtime: {
+            targets: [],
+            // 前の作品のスプライトは、もう無い
+            getTargetById: (id) => (vm.editingTarget.id === id ? vm.editingTarget : null),
+            getTargetForStage: () => null,
+            on: jest.fn(),
+            off: jest.fn(),
+            removeListener: jest.fn(),
+        },
+        editingTarget: target,
+        on: jest.fn(),
+        off: jest.fn(),
+        addListener: jest.fn(),
+        removeListener: jest.fn(),
+        setEditingTarget: jest.fn(),
+    };
+    const store = createStore(
+        combineReducers({
+            scratchGui: combineReducers({
+                config: constant(legacyConfig),
+                projectChanged: projectChangedReducer,
+                editorTab: editorTabReducer,
+                targets: (state = { editingTarget: 'target-1' }, action) =>
+                    action.type === 'test/TARGET' ? { editingTarget: action.id } : state,
+                rubyCode: rubyCodeReducer,
+                settings: constant({ rubyVersion: '2', v1PromptDismissed: false }),
+                vm: constant(vm),
+                projectTitle: constant('Test Project'),
+                menus: constant({}),
+                alerts: (state = { visible: true, alertsList: [] }, action) =>
+                    action.type === 'scratch-gui/alerts/SHOW_ALERT'
+                        ? { ...state, alertsList: [...state.alertsList, action.alertId] }
+                        : state,
+                tutorialOnboarding: constant({ rubyTabUsed: true }),
+                koshienFile: constant({ aiSaveStatus: null }),
+                dnclMode: dnclModeReducer,
+                lessonMode: constant(lessonModeInitialState),
+            }),
+            locales: constant({ locale: 'ja' }),
+        }),
+        {
+            scratchGui: {
+                editorTab: { activeTabIndex: JAPANESE_TAB_INDEX },
+                dnclMode: { dnclMode: true, exitDnclModeExternallyRequested: false, japaneseEditError: false },
+                rubyCode: { target, code: '', modified: false, errors: [], markers: [], fontSize: 16 },
+            },
+        },
+    );
+    const settle = (run) =>
+        act(async () => {
+            const result = await run();
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            return result;
+        });
+    window.localStorage.setItem('smalruby:dnclMode', 'true');
+    publishLessonProgram(lessonOf('a = 1'));
+    render(
+        <Provider store={store}>
+            <IntlProvider locale="ja" onError={() => {}}>
+                <ConnectedRubyTab isVisible />
+                <Saver />
+            </IntlProvider>
+        </Provider>,
+    );
+    await settle(() => {});
+    const gui = () => store.getState().scratchGui;
+    return {
+        gui,
+        publish: (program) => settle(() => publishLessonProgram(program)),
+        // 作品が新しくなった（編集するスプライトが変わる）
+        replaceProject: (id) =>
+            settle(() => {
+                vm.editingTarget = { id, isStage: false };
+                store.dispatch({ type: 'test/TARGET', id });
+            }),
+        save: (options) =>
+            settle(async () => {
+                const converter = await convert({}, options);
+                if (converter.result) await converter.apply();
+            }),
+        settle,
+    };
+};
+
+beforeEach(() => {
+    applied = [];
+    targetCodeToBlocks.mockImplementation((_vm, target, code) =>
+        Promise.resolve({
+            result: true,
+            errors: [],
+            blocks: {},
+            apply: () => {
+                applied.push([target.id, code]);
+                return Promise.resolve();
+            },
+        }),
+    );
+});
+afterEach(() => act(async () => publishLessonProgram(null)));
+
+test('saving right after the start puts the program of the problem in the project, not an empty one', async () => {
+    const tab = await setup();
+    await tab.save();
+    expect(applied).toEqual([['target-1', expect.stringContaining('a = 1')]]);
+});
+
+test('opening a problem is not a change of the student, writing is one', async () => {
+    const tab = await setup();
+    expect(tab.gui().projectChanged).toBe(false);
+    await tab.publish(lessonOf('a = 2'));
+    expect(tab.gui().projectChanged).toBe(true);
+});
+
+test('saving puts what is written now, once', async () => {
+    const tab = await setup();
+    await tab.publish(lessonOf('a = 2'));
+    await tab.save({ silent: true });
+    await tab.save({ silent: true });
+    expect(applied).toEqual([['target-1', expect.stringContaining('a = 2')]]);
+    expect(tab.gui().rubyCode.modified).toBe(false);
+});
+
+test('a line which cannot be read stops the save and tells it, as usual; the next right line saves', async () => {
+    const tab = await setup();
+    await tab.publish(lessonOf('a = @'));
+    await tab.save();
+    expect(applied).toEqual([]);
+    expect(tab.gui().alerts.alertsList).toContain('convertJapaneseError');
+    await tab.publish(lessonOf('a = 3'));
+    await tab.save();
+    expect(applied).toEqual([['target-1', expect.stringContaining('a = 3')]]);
+});
+
+test('the next challenge: the program of the last one does not go to a project, nor is its error told', async () => {
+    const tab = await setup();
+    await tab.publish(lessonOf('a = 2'));
+    await tab.publish(lessonOf('a = @'));
+    await tab.replaceProject('target-2');
+    expect(applied).toEqual([]);
+    expect(tab.gui().alerts.alertsList).not.toContain('convertJapaneseError');
+    await tab.publish(lessonOf('b = 1', { id: 'next' }));
+    await tab.save();
+    expect(applied).toEqual([['target-2', expect.stringContaining('b = 1')]]);
+});
+
+test('another project opened during the lesson does not get the program of the lesson', async () => {
+    const tab = await setup();
+    await tab.publish(lessonOf('a = @'));
+    await tab.settle(() => {
+        discardLessonProgram();
+        publishLessonProgram(null);
+    });
+    await tab.replaceProject('target-2');
+    await tab.save();
+    expect(applied).toEqual([]);
+    expect(tab.gui().dnclMode.japaneseEditError).toBe(false);
+});
+
+// ふだんは変換しないで保存する所（不具合の報告・先生のひな形）
+test('the places which save without converting can ask for the program of the lesson', async () => {
+    const tab = await setup();
+    let isReady = null;
+    await tab.settle(async () => {
+        isReady = await putLessonProgramInProject();
+    });
+    expect(isReady).toBe(true);
+    expect(applied).toEqual([['target-1', expect.stringContaining('a = 1')]]);
+    await tab.publish(lessonOf('a = @'));
+    await tab.settle(async () => {
+        isReady = await putLessonProgramInProject();
+    });
+    expect(isReady).toBe(false);
+    expect(tab.gui().alerts.alertsList).toEqual([]);
+});
+
+test('outside a lesson they save as they are', async () => {
+    publishLessonProgram(null);
+    expect(await putLessonProgramInProject()).toBe(true);
+    expect(applied).toEqual([]);
+});
