@@ -1972,6 +1972,19 @@ describe('chat course lessons 3 and 5: one thing to do on one hint page (#5661)'
         expect(ja[steps(id)[page - 1].title.id]).toContain(text),
     );
 
+    // パレットの変数・メッセージの名前は並び順で決まり、en では「my variable」「message1」が先に出る（ja は作った名前）
+    test.each([
+        ['chat-l3-local-message', 6, 'shimaraby_message'],
+        ['chat-l3-mesh-signal', 7, 'wave'],
+        ['chat-l3-mesh-variable', 6, 'shimaraby_mood'],
+        ['chat-l3-mesh-variable', 8, 'shimaraby_mood'],
+        ['chat-l5-auto-reply', 9, 'shimaraby_message'],
+    ])('in English %s page %d tells to choose the name when the palette shows another', (id, page, name) =>
+        expect(en[steps(id)[page - 1].title.id]).toMatch(
+            new RegExp(`\\nIf it shows another (variable|message), choose "${name}" from its ▼\\.$`),
+        ),
+    );
+
     // 「できた！」には、シマネコを押すこと（読んだことを知らせる）も要る
     test('5-1 has a page to click Shimacat before trying "Read"', () => {
         expect(

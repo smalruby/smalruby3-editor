@@ -1430,7 +1430,8 @@ export const en = {
         'Snap "ask Enter a message and wait" from the light blue "Sensing" under it.',
     [`${C}chat-l3-local-message.step5`]:
         'Make "shimaraby_message" with "Make a Variable" in the orange "Variables".\nIf you choose "For all sprites", Shimacat can use it too.',
-    [`${C}chat-l3-local-message.step6`]: 'Snap "set shimaraby_message to 0" from "Variables" under "ask and wait".',
+    [`${C}chat-l3-local-message.step6`]:
+        'Snap "set shimaraby_message to 0" from "Variables" under "ask and wait".\nIf it shows another variable, choose "shimaraby_message" from its ▼.',
     [`${C}chat-l3-local-message.step7`]:
         'Put the light blue round "answer" into the white part with "0" of the block you just put.',
     [`${C}chat-l3-local-message.step8`]: 'Snap the yellow "broadcast ( )" under "set shimaraby_message to (answer)".',
@@ -1466,7 +1467,7 @@ export const en = {
     [`${C}chat-l3-mesh-signal.step5`]: 'Snap the yellow "broadcast ( )" under it.',
     [`${C}chat-l3-mesh-signal.step6`]: 'Click **"New message" in the ▼** of "broadcast", and make "wave".',
     [`${C}chat-l3-mesh-signal.step7`]:
-        '**Select Shimacat** at the bottom right. Place the yellow "when I receive wave".',
+        '**Select Shimacat** at the bottom right. Place the yellow "when I receive wave".\nIf it shows another message, choose "wave" from its ▼.',
     [`${C}chat-l3-mesh-signal.step8`]: 'Snap the purple "say Hi! for 2 seconds" under it.',
     [`${C}chat-l3-mesh-signal.step9`]:
         'Click the stage once, then press the space key. If Shimacat says "Hi!", it works.\nOn your own: click "wave" on the panel too. If it says "Hi!" again, it works.',
@@ -1490,10 +1491,12 @@ export const en = {
     [`${C}chat-l3-mesh-variable.step4`]:
         '**Select Shimaraby** at the bottom right. Make "shimaraby_mood" with "Make a Variable" in the orange "Variables".\nIf you choose "For all sprites", it is shared with the other side.',
     [`${C}chat-l3-mesh-variable.step5`]: 'Place the yellow "when 1 key pressed".',
-    [`${C}chat-l3-mesh-variable.step6`]: 'Snap the orange "set shimaraby_mood to happy" under it.',
+    [`${C}chat-l3-mesh-variable.step6`]:
+        'Snap the orange "set shimaraby_mood to happy" under it.\nIf it shows another variable, choose "shimaraby_mood" from its ▼.',
     [`${C}chat-l3-mesh-variable.step7`]:
         'Place another "when 1 key pressed" in a separate place. Choose "2" from its ▼.',
-    [`${C}chat-l3-mesh-variable.step8`]: 'Snap "set shimaraby_mood to happy" under it. Change "happy" to "sleepy".',
+    [`${C}chat-l3-mesh-variable.step8`]:
+        'Snap "set shimaraby_mood to happy" under it. Change "happy" to "sleepy".\nIf it shows another variable, choose "shimaraby_mood" from its ▼.',
     [`${C}chat-l3-mesh-variable.step9`]:
         'Get the mood of the other side once.\nOn your own: click "happy" on the practice partner panel.\nIn a pair: both click the stage once, then press the 1 key.\nThen "shimacat_mood" appears in the ▼ of the next block.',
     [`${C}chat-l3-mesh-variable.step10`]:
@@ -1736,7 +1739,7 @@ export const en = {
     [`${C}chat-l5-auto-reply.step8`]:
         'Put "current hour" from the light blue "Sensing" into the white part on the left of ">".',
     [`${C}chat-l5-auto-reply.step9`]:
-        'Put "set shimaraby_message to I am sleeping now. ..." from the orange "Variables" inside "if".',
+        'Put "set shimaraby_message to I am sleeping now. ..." from the orange "Variables" inside "if".\nIf it shows another variable, choose "shimaraby_message" from its ▼.',
     [`${C}chat-l5-auto-reply.step10`]: 'Snap the yellow "broadcast ( )" under it. If it is inside "if", it works.',
     [`${C}chat-l5-auto-reply.step11`]: 'Choose "shimaraby_message" from the ▼ of the "broadcast" you just put.',
     [`${C}chat-l5-auto-reply.step12`]:
