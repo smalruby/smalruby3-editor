@@ -70,7 +70,7 @@ autopilot の worker も、セッションの AI が手で作るときも同じ�
   子を足すをまとめて行う（人間・セッションの AI・autopilot の worker のどれも同じ道具を使う。手で作らない）。
   - 題 `feat(<範囲>): <元の題>（#N）のフォローアップ`、本文の印 `<!-- autopilot-followup-epic of=#N -->`。
     元の EPIC の sub-issue にはしない（元の EPIC の完了を止めない）。
-  - Kind=EPIC・Status=In Progress・AI Status=EPIC Decomposed・🙋・担当は元の EPIC と同じ（worker は結果の `followUps` の `mode:"epic"` で
+  - Kind=EPIC・Status=Backlog・AI Status=EPIC Decomposed・🙋・列「段階」は `⏸ まだ設計できない`・担当は元の EPIC と同じ（worker は結果の `followUps` の `mode:"epic"` で
     daemon に入れさせる。セッションは `.claude/rules/human-wait.md` の表に合わせて入れる）。
   - 子の本文の行頭は `autopilot-base: <フォローアップの topic>` と `autopilot-after: #<元の EPIC>`。元の EPIC が develop に入ってから着手する
     （確認の途中に topic へマージされて、確認中の topic とぶつかる・変わるのを防ぐ）。見た目を変える子は 🙋 のまま（モックアップで同意してから）。

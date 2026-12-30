@@ -199,9 +199,9 @@ autopilot が EPIC を Release Check にし、観点のコメント（`<!-- auto
     （人間が 1 つずつマージすることになり、確認もまとめられない）。
   - 決定待ち・コメントで「後で」とされたものも、後回し（(a)）と同じにする。
   - 題名は日本語（`.claude/rules/communication.md`）。担当・Project #4（Status・Kind・Size）・🙋 は `.claude/rules/human-wait.md` の表に合わせる
-    （NG の直しと、見た目を変えない後回しの子は Sprint Backlog・🙋 なし。見た目を変える後回しの子は 🙋 あり＝モックアップで同意してから）。
+    （NG の直しは Sprint Backlog・🙋 なし。後回しの子は Icebox。フォローアップの EPIC を始めるときに動かす）。
     道具が**フォローアップの EPIC を作ったとき**（出力の `created` が true）は、その EPIC も Project #4 に入れ、
-    Kind=EPIC・Status=In Progress・AI Status=EPIC Decomposed・🙋・担当は元の EPIC と同じにする（「分解済みの EPIC」の形）。
+    Kind=EPIC・Status=Backlog・AI Status=EPIC Decomposed・🙋・列「段階」は `⏸ まだ設計できない`・担当は元の EPIC と同じにする（「分解済みの EPIC」の形）。
     **Project #4 には必ず入れる**（入れないと誰も見ずにたまる・#3785）。人間の判断が要るものは 🙋 を付けて、評価 `evaluation` を付けた質問を `bin/autopilot-ask` で出す（`.claude/rules/human-wait.md`）。
   - 本文の小さな直し（docs の例など）は、人間が「この topic で」と言えば、AI が topic 宛ての PR を作り、CI のあとマージしてよい（`.claude/rules/topic-branches.md`）。
 - 答えを **確認ページの db に下書きで書く**（`answers/round-N`・`status: "draft"`・下の形）。progress.json も更新する。
