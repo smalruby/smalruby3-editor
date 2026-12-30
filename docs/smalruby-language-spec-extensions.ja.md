@@ -194,7 +194,7 @@
 
 Studuino モード（Studuino に書きこんで動かす）では、ステージのスクリプトの先頭の `studuino do ... end` に、ポートにつないだ部品を
 `<部品> :<ポート>` で宣言し、部品を `studuino.<部品>` で呼びます。同じ種類の部品が 2 つ以上あるときだけ、
-`studuino.<部品>(:<ポート>)` とポートを書きます。詳しくは [`docs/studuino-mode/README.md`](studuino-mode/README.md) の「Ruby」。
+`studuino.<部品>(:<ポート>)` とポートを書きます。詳しくは [`docs/studuino-mode/ruby.md`](studuino-mode/ruby.md) の「Ruby」。
 
 ```ruby
 studuino do
