@@ -94,7 +94,7 @@ const StudentJoinedConfirmation = ({
 StudentJoinedConfirmation.propTypes = {
     // 作品を置きかえる前の確認。あるあいだはボタンの並びの代わりに出す（#4659）
     replaceConfirm: PropTypes.node,
-    // この課題の返却（一覧から移った先が返却済みのとき・#5302）
+    // この課題の返却（移った先・番号を選んで入った課題が返却済みのとき・#5302・#5593）
     returnedNote: PropTypes.node,
     continueOptions: PropTypes.object,
     error: PropTypes.string,

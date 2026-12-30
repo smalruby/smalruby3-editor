@@ -298,7 +298,7 @@ const ClassroomModal = ({
         currentStatus !== 'submitted' &&
         currentStatus !== 'returned' &&
         (!currentLesson || (!!currentLesson.submitWork && !currentLessonMain));
-    // 移った先の課題が返却済みなら、返却と先生のコメントを、移った直後の画面でも読めるようにする（#5302）
+    // 移った先・番号を選んで入った課題が返却済みなら、返却と先生のコメントを、直後の画面でも読めるようにする（#5302・#5593）
     const returnedNote =
         classroomState?.submissionStatus === 'returned' ? (
             <StudentReturnedNote badge={!streamFull} teacherComment={teacherComment} />

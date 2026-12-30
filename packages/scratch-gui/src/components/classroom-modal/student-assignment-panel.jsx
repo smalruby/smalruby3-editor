@@ -245,7 +245,7 @@ StudentAssignmentPanel.propTypes = {
         previousComment: PropTypes.object,
     }),
     pageIndex: PropTypes.number.isRequired,
-    // この課題の返却（一覧から移った先が返却済みのとき・#5302）
+    // この課題の返却（移った先・番号を選んで入った課題が返却済みのとき・#5302・#5593）
     returnedNote: PropTypes.node,
     // 返却に先生のコメントが付いている
     hasReturnedComment: PropTypes.bool,
