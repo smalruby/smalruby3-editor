@@ -956,10 +956,10 @@ describe('lesson courses', () => {
                 'その下に、水色の「調べる」の「メッセージは？と聞いて待つ」をくっつけよう。',
                 'その下に、「変数」の「（ ）をトークに追加する」をくっつけよう。',
                 '水色の丸い「答え」を、いま置いたブロックの白いところに入れよう。',
-                '緑の旗を押してから、ネコを 3 回押して、メッセージを書こう。ステージの箱に 3 つならべば OK。',
+                '緑の旗を 1 回押そう。\nネコを押して、出てきたらんにメッセージを書いて ✓ を押そう。\nネコを押すところから 3 回くり返して、ステージの箱に 3 つならべば OK。',
             ]);
             expect(c.debug.map(jaText)).toEqual([
-                '1 つしかたまらないときは、「すべてを削除する」が「押されたとき」のほうに入っていないか見よう。',
+                '1 つしかたまらないときは、メッセージを書いて ✓ を押してから、もう 1 回ネコを押そう。「すべてを削除する」が「このスプライトが押されたとき」のほうに入っていないかも見よう。',
                 '「答え」という文字がたまるときは、丸い「答え」のブロックを入れたか見よう。',
             ]);
             expect(c.goal).toEqual([
@@ -969,6 +969,16 @@ describe('lesson courses', () => {
                 'when_flag_clicked do\n  $トーク.clear\nend\n\nwhen_clicked do\n  ask("メッセージは？")\n' +
                     '  $トーク.push(answer)\nend\n',
             );
+        });
+
+        // 答える前にもう 1 回ネコを押すと、前の「聞いて待つ」がやり直しになり、答えが 1 つしか残らない
+        test.each(Object.keys(LOCALES))('11 tells to answer each question before the next click (%s)', (locale) => {
+            const c = challenge('blocks-l1-message-list');
+            const lines = LOCALES[locale][c.steps[7].title.id].split('\n');
+            expect(lines).toHaveLength(3);
+            expect(lines.map((line) => line.includes('✓'))).toEqual([false, true, false]);
+            expect(lines.map((line) => line.includes('3'))).toEqual([false, false, true]);
+            expect(LOCALES[locale][c.debug[0].id]).toContain('✓');
         });
 
         test('the goals of 9-11 pass validateGoal', () => {
