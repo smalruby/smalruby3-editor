@@ -4,7 +4,7 @@
 // blank・edit: 空欄を選ぶ・書きかえる / keyboard: キーボードだけで 19 問 / save: 途中の保存と自動保存（4 種類 × 3 つの時点）/
 // submit: 課題のレッスンの途中での提出（API は代わりのもの）/ open: 途中でほかの作品を開いたとき /
 // sizes: 19 問 × 3 つの大きさ / start: 作品があるときの始め方・おえたとき・もとの幅。
-// languages: 表示の言語を替えたとき・英語の表示で始めたとき。
+// languages: 表示の言語を替えたとき・英語の表示で始めたとき・止まった理由の文（英語・にほんご）。
 // english [library|lesson|leave|switch]: 英語の表示で、コースの出し分け / 課題から始める・おえる・タブを移る・読み直す / コースを開かずにクラスから出る /
 //   コースを開かずに日本語から英語へ替える。
 // studuino: 途中で「書きこんで動かす」に替えようとしたとき・その作品を開いたとき。
@@ -1276,6 +1276,45 @@ const choose = async (name) => {
     await page.waitForTimeout(2500);
 };
 
+// 止まった理由の文が、表示の言葉で出る。[プログラム, 英語, にほんご]
+const STOPS = [
+    ['表示する(1 / 0)', 'It cannot divide by 0.', '0 でわることはできません。'],
+    ['L = [1, 2]\n表示する(L[5])', 'The index 5 of the array “L” is out of range. The index goes from 0 to 1.', 'はいれつ「L」のばんごうが 5 になりました。つかえるばんごうは 0 から 1 までです。'],
+    ['L = []\n表示する(L[0])', 'No value can be taken out of the array “L”', 'はいれつ「L」はからなので、'],
+    ['s = "abc"\n表示する(s[9])', 'The index 9 of the string is out of range.', 'もじれつのばんごうが 9 になりました。'],
+    ['x = "あ" * 3', 'It is written in a way which cannot be used in this problem.', 'このもんだいではつかえないかきかたです。'],
+    // 次の 2 つは、画面のプログラムが動き続けるので、最後に、開き直してから動かす
+    ['x = 0\nx < 1 の間繰り返す:\n    y = 1', 'The loop does not end.', 'くりかえしがおわりません。'],
+    ['x = 【外部からの入力】', 'Commands which wait for an input cannot be used in this problem.', 'にゅうりょくをまつめいれいはつかえません。'],
+];
+const stopWords = async () => {
+    const openIn = async (locale, problem) => {
+        await page.goto(`${BASE}/?no_beforeunload=1&locale=${locale}&lesson=${pathOf(problem)}`, { waitUntil: 'domcontentloaded' });
+        await ready();
+        await page.waitForFunction(() => window.monacoEditor && window.monacoEditor.getValue().length > 0);
+        await page.waitForTimeout(500);
+    };
+    for (const [locale, at, other] of [['en', 1, /[\p{Script=Han}ぁ-ヶ]/u], ['ja-Hira', 2, /\p{Script=Han}/u]]) {
+        await openIn(locale, 'trace-table-l1-edit');
+        for (const [index, stop] of STOPS.entries()) {
+            if (index >= STOPS.length - 2) await openIn(locale, 'trace-table-l1-edit');
+            await write(stop[0]);
+            await page.click(id('check'));
+            await page.waitForSelector(id('message'));
+            const told = await message();
+            check(`${locale}: 止まった理由が、その言葉で出る（${stop[at]}）`, told.includes(stop[at]) && !other.test(told), told);
+            if (index === 1) await shot(`language-stop-${locale}`);
+        }
+        await openIn(locale, 'array-index-l1-blank');
+        for (const [name, value] of [['ア', 'Kion[ichiban]'], ['イ', 'Kion[i]'], ['ウ', 'ichiban']]) await blankOf(name).first().selectOption(value);
+        await page.click(id('check'));
+        await page.waitForSelector(id('message'));
+        const told = await message();
+        const words = { en: 'of the array “Kion” is out of range. The index goes from 1 to 5.', 'ja-Hira': 'つかえるばんごうは 1 から 5 までです。' }[locale];
+        check(`${locale}: 空欄の問題でも、止まった理由がその言葉で出る`, told.includes(words), told);
+    }
+};
+
 // 途中で表示の言語を替えても、続きから解ける。英語の表示のまま始めてもよい
 const languages = async () => {
     // 言語を替えると画面の全部が描き直される。URL の `tab=ruby` があっても、日本語タブの問題のまま続く
@@ -1307,6 +1346,7 @@ const languages = async () => {
     await page.waitForTimeout(1500);
     check('英語の表示で始めても、日本語タブに問題のプログラムが出る', (await selectedTab()) === 'Japanese' && (await program()) === source, await program());
     await shot('language-start-en');
+    await stopWords();
 };
 
 // 英語の表示の生徒（A33）。クラスの API は、ここで返す代わりのもの
