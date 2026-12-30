@@ -7,6 +7,7 @@
 import { closeAlertsWithId, showAlertWithTimeout } from '../reducers/alerts';
 import { activateTab, JAPANESE_TAB_INDEX } from '../reducers/editor-tab';
 import { isJapaneseTabLockedNow, markJapaneseUsable } from './japanese-tab-lock.js';
+import { stopTabInLesson } from './lessons/answer-problems/lesson-tab-lock.js';
 
 const JAPANESE_TAB_LOCKED_ALERT_ID = 'japaneseTabLocked';
 
@@ -19,6 +20,7 @@ const JAPANESE_TAB_LOCKED_ALERT_ID = 'japaneseTabLocked';
  * @returns {boolean} 切りかえたら true。
  */
 const activateTabUnlessJapaneseLocked = (dispatch, tabIndex, currentTabIndex, now = Date.now()) => {
+    if (stopTabInLesson(dispatch, tabIndex)) return false;
     if (tabIndex === JAPANESE_TAB_INDEX && currentTabIndex !== JAPANESE_TAB_INDEX && isJapaneseTabLockedNow(now)) {
         showAlertWithTimeout(dispatch, JAPANESE_TAB_LOCKED_ALERT_ID);
         return false;

@@ -34,10 +34,11 @@ export const splitEmphasis = (text) => {
  * @param {?object} step - ヒントの手順。
  * @param {object} [context] - いまの状態。
  * @param {boolean} [context.inClassroom] - クラスに参加中の生徒（出席番号がある）か。
- * @returns {?object} 文言（message descriptor）。無ければ null。
+ * @returns {?(object|string)} 文言（message descriptor）。手順に `text`（訳さない文）があれば、その文字。無ければ null。
  */
 export const hintStepTitle = (step, { inClassroom = false } = {}) => {
     if (!step) return null;
+    if (step.text) return step.text;
     if (inClassroom && step.classroomTitle) return step.classroomTitle;
     return step.title || null;
 };

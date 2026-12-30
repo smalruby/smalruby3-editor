@@ -35,6 +35,8 @@ import TipsLibrary from '../../containers/tips-library.jsx';
 import Cards from '../../containers/cards.jsx';
 // === Smalruby: Start of lesson mode ===
 import LessonMode from '../../containers/lesson-mode.jsx';
+import LessonAnswer from '../../containers/lesson-answer.jsx';
+import {useIsLessonProgramShown} from '../../lib/lessons/answer-problems/lesson-program.js';
 import LessonAnalytics from '../../containers/lesson-analytics.jsx';
 import LessonProgressSync from '../../containers/lesson-progress-sync.jsx';
 import LessonUrlOpener from '../../containers/lesson-url-opener.jsx';
@@ -289,6 +291,9 @@ let isRendererSupported = null;
 
 const GUIComponent = props => {
     const intl = useIntl();
+    // === Smalruby: Start of lesson mode ===
+    const answersInRightColumn = useIsLessonProgramShown();
+    // === Smalruby: End of lesson mode ===
     const {
         accountMenuOptions,
         accountNavOpen,
@@ -853,7 +858,11 @@ const GUIComponent = props => {
                         <Box
                             role="main"
                             aria-label={intl.formatMessage(ariaMessages.editor)}
-                            className={styles.editorWrapper}
+                            // === Smalruby: Start of lesson mode ===
+                            className={classNames(styles.editorWrapper, {
+                                [styles.editorBesideAnswers]: answersInRightColumn
+                            })}
+                            // === Smalruby: End of lesson mode ===
                             element="main"
                         >
                             <Tabs
@@ -1152,6 +1161,10 @@ const GUIComponent = props => {
                                 username={username}
                                 onUpdateProjectThumbnail={onUpdateProjectThumbnail}
                             />
+                            {/* === Smalruby: Start of lesson mode === */}
+                            {/* 答えを書く問題のあいだだけ、右の列をレッスンの欄に差しかえる */}
+                            <LessonAnswer>
+                            {/* === Smalruby: End of lesson mode === */}
                             {/* === Smalruby: Start of Japanese right column === */}
                             <JapaneseRightColumn
                                 active={activeTabIndex === JAPANESE_TAB_INDEX}
@@ -1186,6 +1199,9 @@ const GUIComponent = props => {
                                 {/* === Smalruby: Start of Japanese right column === */}
                             </JapaneseRightColumn>
                             {/* === Smalruby: End of Japanese right column === */}
+                            {/* === Smalruby: Start of lesson mode === */}
+                            </LessonAnswer>
+                            {/* === Smalruby: End of lesson mode === */}
                         </Box>
                     </Box>
                     <DragLayer />

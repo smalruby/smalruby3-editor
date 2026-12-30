@@ -113,10 +113,12 @@ const READ_MODE_IDLE_MS = 5000;
  * @param {function(): boolean} isDnclMode - Whether the Japanese mode is on.
  * @param {function(boolean): void} onChange - Called when the read mode is
  *   shown or hidden.
+ * @param {function(): boolean} [isReadOnly] - Whether the program cannot be written now (a lesson with
+ *   answers to write): the read mode is shown whatever is asked for.
  * @returns {{sync: Function, textChanged: Function, showReadMode: Function, showWriteMode: Function,
  *   toggle: Function, isShown: function(): boolean, dispose: Function}} The view.
  */
-const createProblemFormView = (editor, monaco, isDnclMode, onChange) => {
+const createProblemFormView = (editor, monaco, isDnclMode, onChange, isReadOnly = () => false) => {
     const collection = editor.createDecorationsCollection([]);
     let shown = false;
     // The mode asked for; it is shown only in the Japanese mode.
@@ -141,6 +143,7 @@ const createProblemFormView = (editor, monaco, isDnclMode, onChange) => {
         // Coming into the Japanese mode the mode follows the focus.
         if (dncl && !wasDnclMode) readMode = !editor.hasTextFocus();
         wasDnclMode = dncl;
+        if (isReadOnly()) readMode = true;
         if (dncl && readMode) {
             collection.set(problemFormDecorations(editor.getValue(), monaco.Range));
             setShown(true);
