@@ -6,6 +6,7 @@
  * normalized fields, every message id resolves in en / ja / ja-Hira) and the spec of
  * the challenges whose contents are in (task / palette / hints / goal / code).
  */
+import { createIntl } from 'react-intl';
 import { allowedBlockOpcode } from '../../../../src/lib/lessons/block-defaults';
 import { setupForChallenge } from '../../../../src/lib/lessons/challenge-setup';
 import {
@@ -47,6 +48,7 @@ import { ROLE_STEP_KIND } from '../../../../src/lib/lessons/lesson-role';
 import { validatePartQuiz } from '../../../../src/lib/lessons/part-quiz';
 import { normalizePartner } from '../../../../src/lib/lessons/practice-partner';
 import { hasAnswerProgram, isReadDiagram } from '../../../../src/lib/lessons/read-diagram';
+import { challengeForRole, formatRoleMessage, swapRoleText } from '../../../../src/lib/lessons/role-swap';
 import en from '../../../../src/locales/en';
 import ja from '../../../../src/locales/ja';
 import jaHira from '../../../../src/locales/ja-Hira';
@@ -1204,7 +1206,19 @@ describe('lesson courses', () => {
                 HINT_TARGETS.RUBY_TOOLBAR,
             ];
             // 甲子園の練習ゲームは、見方のページでも指す。手で 1 つずつ動かすレッスンでは、見ながら試す最後のページで指す
-            const lastTargets = [...tryTargets, HINT_TARGETS.PRACTICE_GAME];
+            // チャットは、最後に練習相手のパネルを押して試すものがある（5-1・5-3）
+            const lastTargets = [...tryTargets, HINT_TARGETS.PRACTICE_GAME, HINT_TARGETS.PRACTICE_PARTNER];
+            // 試すことが 2 つ以上あり、1 つずつページに分けたチャレンジ（#5661）。最後のページの前では「できた！」にならない
+            const earlierTries = {
+                // 自分の気分を変える → シマネコを押す
+                'chat-l3-mesh-variable': [HINT_TARGETS.STAGE],
+                // シマネコを押す → 既読を受け取る
+                'chat-l5-read-receipt': [HINT_TARGETS.STAGE],
+                // NG ワード → ふつうの言葉
+                'chat-l5-ng-word': [HINT_TARGETS.GREEN_FLAG],
+                // ちがう合言葉 → 合言葉 → メッセージ
+                'chat-l5-password': [HINT_TARGETS.GREEN_FLAG, HINT_TARGETS.GREEN_FLAG],
+            };
             // 読んで作るチャレンジのヒントは決まった 3 ページ（どれもステージの左に出す・read-diagram.js）なので除く
             countedChallenges()
                 .filter((c) => !isReadDiagram(c))
@@ -1218,7 +1232,7 @@ describe('lesson courses', () => {
                     });
                     expect({ id: c.id, before: targets.slice(0, -1).filter((t) => tryTargets.includes(t)) }).toEqual({
                         id: c.id,
-                        before: [],
+                        before: earlierTries[c.id] || [],
                     });
                 });
         });
@@ -1843,13 +1857,11 @@ describe('chat course lesson 3 "メッシュでつながろう" (#1643)', () => 
 
 describe('chat course: how to connect over the mesh, in and outside a class', () => {
     const challenge = (id) => findChallenge(id).challenge;
-    const CONNECT_STEPS = [
-        ['chat-l3-mesh-signal', 3],
-        ['chat-l4-send-once', 4],
-    ];
+    const CONNECT_STEPS = [['chat-l4-send-once', 4]];
 
-    // 「メッシュにつなごう」を 2 ページ目に足したチャレンジ（#2060。文はどれも同じ共通の文言）
+    // 共通の文の「メッシュにつなごう」があるチャレンジ（#2060）。2 ページ目。3-2 だけは、拡張機能を足したあとの 3 ページ目
     const SHARED_CONNECT = [
+        ['chat-l3-mesh-signal', 'pair', 3],
         ['chat-l3-mesh-variable', 'pair'],
         ['chat-l4-send-repeat', 'pair'],
         ['chat-l4-both-ways', 'pair'],
@@ -1866,10 +1878,10 @@ describe('chat course: how to connect over the mesh, in and outside a class', ()
         ['ctrl-l4-signal-motor', 'pair'],
         ['ctrl-l5-doorbell', 'pair'],
     ];
-    const ALL_CONNECT = [...CONNECT_STEPS, ...SHARED_CONNECT.map(([id]) => [id, 2])];
+    const ALL_CONNECT = [...CONNECT_STEPS, ...SHARED_CONNECT.map(([id, , page = 2]) => [id, page])];
 
-    test.each(SHARED_CONNECT)('%s has "connect to the mesh" on page 2 (%s)', (id, kind) => {
-        const step = challenge(id).steps[1];
+    test.each(SHARED_CONNECT)('%s has the shared page "connect to the mesh" (%s)', (id, kind, page = 2) => {
+        const step = challenge(id).steps[page - 1];
         expect(step.title.id).toBe(`gui.lessons.chat.connect.${kind}`);
         expect(step.classroomTitle.id).toBe(`gui.lessons.chat.connect.${kind}.inClass`);
         expect(step.target).toBe('practice-partner');
@@ -1933,7 +1945,7 @@ describe('chat course: how to connect over the mesh, in and outside a class', ()
         '3-3 tells a pair to look at the status window on the partner screen (%s)',
         (locale) => {
             const word = { ja: '状態と履歴', 'ja-Hira': 'じょうたいとりれき', en: 'status and history' }[locale];
-            const step = challenge('chat-l3-mesh-variable').steps[8];
+            const step = challenge('chat-l3-mesh-variable').steps[13];
             expect(LOCALES[locale][step.title.id].toLowerCase()).toContain(word);
         },
     );
@@ -1967,6 +1979,107 @@ describe('chat course: how to connect over the mesh, in and outside a class', ()
             c.steps.map((s, i) => (s.classroomTitle ? `${c.id}:${i + 1}` : null)).filter(Boolean),
         );
         expect(withClassroom.sort()).toEqual(ALL_CONNECT.map(([id, number]) => `${id}:${number}`).sort());
+    });
+});
+
+describe('chat course lessons 3 and 5: one thing to do on one hint page (#5661)', () => {
+    const steps = (id) => findChallenge(id).challenge.steps;
+    const PAGES = [
+        ['chat-l3-local-message', 13],
+        ['chat-l3-mesh-signal', 9],
+        ['chat-l3-mesh-variable', 15],
+        ['chat-l5-read-receipt', 13],
+        ['chat-l5-ng-word', 14],
+        ['chat-l5-auto-reply', 13],
+        ['chat-l5-password', 13],
+        ['chat-l5-stamp', 11],
+    ];
+
+    test.each(PAGES)('%s has %d pages', (id, count) => expect(steps(id)).toHaveLength(count));
+
+    test.each(PAGES)('the last page of %s is to try it, and tells what is OK', (id) => {
+        const { title, target, blocks } = steps(id).at(-1);
+        expect(ja[title.id]).toMatch(/(ば|たら) OK。/);
+        expect(jaHira[title.id]).toMatch(/(ば|たら) OK。/);
+        expect(en[title.id]).toContain('it works.');
+        expect([
+            HINT_TARGETS.GREEN_FLAG,
+            HINT_TARGETS.KEYBOARD,
+            HINT_TARGETS.STAGE,
+            HINT_TARGETS.PRACTICE_PARTNER,
+        ]).toContain(target);
+        expect(blocks).toBeNull();
+    });
+
+    // パレットに 1 種類しか無いブロックは、置いたあとに ▼ や文字を変えることを書く
+    test.each([
+        ['chat-l3-mesh-variable', 7, '▼ で「2」をえらぼう'],
+        ['chat-l3-mesh-variable', 8, '「うれしい」を「ねむい」に書きかえよう'],
+        ['chat-l5-auto-reply', 11, '▼ で、「シマラビのメッセージ」をえらぼう'],
+        ['chat-l5-stamp', 10, '▼ で「shimacat-a」をえらぼう'],
+    ])('%s page %d tells how to change the block taken from the palette', (id, page, text) =>
+        expect(ja[steps(id)[page - 1].title.id]).toContain(text),
+    );
+
+    // パレットの変数・メッセージの名前は並び順で決まり、en では「my variable」「message1」が先に出る（ja は作った名前）
+    test.each([
+        ['chat-l3-local-message', 6, 'shimaraby_message'],
+        ['chat-l3-mesh-signal', 7, 'wave'],
+        ['chat-l3-mesh-variable', 6, 'shimaraby_mood'],
+        ['chat-l3-mesh-variable', 8, 'shimaraby_mood'],
+        ['chat-l5-auto-reply', 9, 'shimaraby_message'],
+    ])('in English %s page %d tells to choose the name when the palette shows another', (id, page, name) =>
+        expect(en[steps(id)[page - 1].title.id]).toMatch(
+            new RegExp(`\\nIf it shows another (variable|message), choose "${name}" from its ▼\\.$`),
+        ),
+    );
+
+    // 「できた！」には、シマネコを押すこと（読んだことを知らせる）も要る
+    test('5-1 has a page to click Shimacat before trying "Read"', () => {
+        expect(
+            steps('chat-l5-read-receipt')
+                .map(({ target }) => target)
+                .slice(-3),
+        ).toEqual([HINT_TARGETS.PRACTICE_PARTNER, HINT_TARGETS.STAGE, HINT_TARGETS.PRACTICE_PARTNER]);
+        expect(ja[steps('chat-l5-read-receipt')[11].title.id]).toMatch(/^シマネコを押して、/);
+    });
+
+    // 相手はもう 1 つの役で、名前を入れかえたプログラムを作る。相手の画面のスプライトは、自分の画面の同じ役目のスプライトと
+    // 名前が逆になる（例: 自分の画面でスタンプを送るのはシマラビ、相手の画面ではシマネコ）
+    test.each([
+        ['chat-l5-read-receipt', 12, 'シマネコ', 'Shimacat'],
+        ['chat-l5-read-receipt', 13, 'シマラビ', 'Shimaraby'],
+        ['chat-l5-ng-word', 14, 'シマラビ', 'Shimaraby'],
+        ['chat-l5-password', 13, 'シマラビ', 'Shimaraby'],
+        ['chat-l5-stamp', 11, 'シマネコ', 'Shimacat'],
+    ])('%s page %d names the sprite of the screen of the pair', (id, page, name, enName) => {
+        const key = steps(id)[page - 1].title.id;
+        const pairLine = (messages) => messages[key].split('\n').at(-1);
+        expect(pairLine(ja)).toMatch(new RegExp(`^ペア: 相手の画面(で、|の)${name}[がを]`));
+        expect(pairLine(jaHira)).toMatch(new RegExp(`^ペア: あいての がめん(で、|の )${name}[がを]`));
+        expect(pairLine(en)).toMatch(new RegExp(`^In a pair: .*\\b${enName} on your partner's screen`));
+    });
+
+    // 21 のままの人は 2 人のどちらでもよいので、スプライトの名前では書かない
+    test('5-3 tells where the reply of the pair appears without the name of a sprite', () => {
+        const key = steps('chat-l5-auto-reply')[12].title.id;
+        const pairLine = (messages) => messages[key].split('\n').at(-1);
+        expect(pairLine(ja)).not.toMatch(/シマラビ|シマネコ/);
+        expect(pairLine(jaHira)).not.toMatch(/シマラビ|シマネコ/);
+        expect(pairLine(en)).not.toMatch(/Shimaraby|Shimacat/);
+    });
+
+    test('in the role of Shimacat the pages are as many, with the names swapped', () => {
+        const intl = createIntl({ locale: 'ja', messages: ja });
+        PAGES.filter(([id]) => findChallenge(id).challenge.roles).forEach(([id, count]) => {
+            const swapped = challengeForRole(findChallenge(id).challenge, 'shimacat').steps;
+            expect(swapped).toHaveLength(count);
+            swapped.forEach((step, i) => {
+                const original = ja[steps(id)[i].title.id];
+                const text = formatRoleMessage(intl, step.title);
+                expect(text).toBe(step.kind === ROLE_STEP_KIND ? original : swapRoleText(original));
+            });
+        });
     });
 });
 
@@ -2045,10 +2158,11 @@ describe('chat course: deciding the roles on a page of its own', () => {
 });
 
 describe('chat course: hints that make a new message and get ready to receive', () => {
+    // ▼ とメニューの項目の名前を、1 つの強調の中に入れる
     const NEW_MESSAGE = {
-        ja: '**▼ の「新しいメッセージ」で**',
-        'ja-Hira': '**▼ の「あたらしいメッセージ」で**',
-        en: '**with "New message" in its ▼**',
+        ja: /\*\*▼ の「新しいメッセージ」(で)?\*\*/,
+        'ja-Hira': /\*\*▼ の「あたらしいメッセージ」(で)?\*\*/,
+        en: /\*\*(with )?"New message" in (its|the) ▼\*\*/,
     };
     const RAW_NEW_MESSAGE = {
         ja: '「新しいメッセージ」',
@@ -2067,7 +2181,7 @@ describe('chat course: hints that make a new message and get ready to receive', 
         making.forEach((id) =>
             expect({ id, text: LOCALES[locale][id] }).toEqual({
                 id,
-                text: expect.stringContaining(NEW_MESSAGE[locale]),
+                text: expect.stringMatching(NEW_MESSAGE[locale]),
             }),
         );
     });
@@ -2076,10 +2190,7 @@ describe('chat course: hints that make a new message and get ready to receive', 
         'the pages that only make the partner send say they are a preparation (%s)',
         (locale) => {
             const ready = { ja: '準備をしよう', 'ja-Hira': 'じゅんびを しよう', en: 'Get ready' }[locale];
-            [
-                'gui.lessons.challenge.chat-l3-mesh-variable.step7',
-                'gui.lessons.challenge.chat-l4-both-ways.step6',
-            ].forEach((id) => expect(LOCALES[locale][id]).toContain(ready));
+            expect(LOCALES[locale]['gui.lessons.challenge.chat-l4-both-ways.step6']).toContain(ready);
             expect(LOCALES.ja['gui.lessons.challenge.chat-l4-both-ways.step6']).toBe(
                 'メッセージを受け取る準備をしよう。ひとりなら、練習相手のパネルの「こんにちは」を押そう（ペアなら、相手に送ってもらう）。' +
                     '相手のメッセージが届くと、「メッシュ」の「(　) センサーの値」の ▼ に「シマネコのメッセージ」が出る。',
@@ -2102,9 +2213,11 @@ describe('the emphasis marks (**) in the hints', () => {
 
     test('the chat hints that make you select the other sprite are emphasized', () => {
         expect(ja['gui.lessons.challenge.chat-l3-local-message.step3']).toMatch(
-            /^\*\*シマラビをえらびなおして\*\*、/,
+            /^右下で\*\*シマラビをえらびなおそう\*\*。/,
         );
-        expect(ja['gui.lessons.challenge.chat-l3-local-message.step5']).toMatch(/^\*\*シマネコをえらんで\*\*、/);
+        expect(ja['gui.lessons.challenge.chat-l3-local-message.step10']).toMatch(
+            /^右下で\*\*シマネコをえらぼう\*\*。/,
+        );
     });
 
     test('the activity diagram hints describe the shapes, not pentagons or boxes', () => {
@@ -2529,13 +2642,17 @@ describe('chat course lesson 5 "チャットを改良しよう" (#1645)', () => 
     });
 });
 
-// ヒントの形（コース「チャットをつくろう」全体）: 1 ページ目は「課題の説明と、アクティビティ図を理解しよう」で、
-// 図はこのページだけに出す（lesson-hint.jsx は index 0 だけに図を描く）。手順は 2 ページ目から。
-// ヒント・つまずき・課題の文に色の言葉を書かない（ブロックの絵が付くので、色は絵に任せる。カテゴリ名だけで書く）。
+// ヒントの形（コース「チャットをつくろう」全体）: 1 ページ目は図のページで、図はこのページだけに出す
+// （lesson-hint.jsx は index 0 だけに図を描く）。手順は 2 ページ目から。
+// つまずき・課題の文に色の言葉を書かない。ヒントの文は「書き方の決まり」（docs/lessons/design.md）で、ブロックを色・なかま・
+// 名前で書き、図のページは「図を見よう。」と図の見どころを書く。まだ直していないレッスン（1・2・4）のヒントは、前の形のまま
 // 「緑の旗」は画面の部分の名前（Scratch Wiki の名前・#2142）で、ブロックの色ではないので数えない
 const PART_NAMES_WITH_COLOR = /緑の旗|みどりのはた|\bGreen Flag\b/g;
-describe('chat course hints: the diagram page first and no color words', () => {
+describe('chat course hints: the diagram page first, and where color words are not used', () => {
     const chatChallenges = () => findCourse('chat-wo-tsukurou').lessons.flatMap((l) => l.challenges);
+    // ヒントの文を「書き方の決まり」に合わせて直したレッスン
+    const isRevised = (c) => /^chat-l[35]-/.test(c.id);
+    const FIRST_REVISED = { ja: '図を見よう。', 'ja-Hira': 'ずを みよう。', en: 'Look at the diagram.' };
     const FIRST = {
         ja: '課題の説明と、アクティビティ図を理解しよう。',
         'ja-Hira': 'かだいの せつめいと、アクティビティずを りかいしよう。',
@@ -2557,7 +2674,7 @@ describe('chat course hints: the diagram page first and no color words', () => {
                     target: HINT_TARGETS.STAGE,
                     blocks: null,
                 });
-                Object.entries(FIRST).forEach(([locale, text]) =>
+                Object.entries(isRevised(c) ? FIRST_REVISED : FIRST).forEach(([locale, text]) =>
                     expect({ id: c.id, locale, first: LOCALES[locale][first.title.id].startsWith(text) }).toEqual({
                         id: c.id,
                         locale,
@@ -2579,9 +2696,10 @@ describe('chat course hints: the diagram page first and no color words', () => {
             .forEach((c) => expect(c.steps[0].kind).toBe('read'));
     });
 
-    test('the hints, the debug tips and the task of every challenge have no color words (en / ja / ja-Hira)', () => {
+    test('the tasks, the debug tips and the hints not revised yet have no color words (en / ja / ja-Hira)', () => {
         chatChallenges().forEach((c) => {
-            const ids = [c.task, ...c.steps.map((s) => s.title), ...c.debug].filter(Boolean).map((d) => d.id);
+            const hints = isRevised(c) ? [] : c.steps.map((s) => s.title);
+            const ids = [c.task, ...hints, ...c.debug].filter(Boolean).map((d) => d.id);
             Object.entries(LOCALES).forEach(([locale, messages]) =>
                 ids
                     .filter((id) => messages[id])
