@@ -1,0 +1,13 @@
+{
+    "notRevised": {
+        "tooLong": {
+            "gui.lessons.challenge.rhythm-l1-beat.step2": 113,
+            "gui.lessons.challenge.rhythm-l1-ending.step3": 77,
+            "gui.lessons.challenge.rhythm-l1-together.step2": 77,
+            "gui.lessons.challenge.rhythm-l1-melody.step1": 62
+        },
+        "pointsVaguely": {
+            "gui.lessons.challenge.rhythm-l1-ending.step2": 2
+        }
+    }
+}
