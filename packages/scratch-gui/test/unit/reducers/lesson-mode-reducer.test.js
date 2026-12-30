@@ -1231,7 +1231,7 @@ describe('the pages to connect and to choose a role are shown only when they are
         'ctrl-l4-signal-motor',
         'ctrl-l5-doorbell',
     ])('%s leaves out its page to connect once connected', (id) => {
-        const isConnect = (title) => /connect\.(pair|group)$|mesh-signal\.step3$|send-once\.step4$/.test(title);
+        const isConnect = (title) => /connect\.(pair|group)$|mesh-signal\.step3$/.test(title);
         expect(walk(open(id)).filter(isConnect)).toHaveLength(1);
         expect(walk(open(id, true)).filter(isConnect)).toEqual([]);
     });

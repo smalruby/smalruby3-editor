@@ -696,7 +696,7 @@ with its partner`）が、文言の言い方（正規表現 `NAMES_A_PARTNER`）
 
 ![チャットをつくろう 4-1 のヒントの 1 ページ目（「あなた」と相手のスイムレーン）と練習相手のパネル（1300×600）](screenshots/0716-chat-l4-send-once-hint1-1300x600.png)
 
-![チャットをつくろう 4-3 のヒント 7 ページ目（練習相手のパネルを指し、パネルにはかからない・1300×600）](screenshots/0717-chat-l4-both-ways-hint3-partner-1300x600.png)
+![チャットをつくろう 4-3 のヒント 7 ページ目（ひとりのときは「役を決めよう」を飛ばすので表示は 6。練習相手のパネルを指し、パネルにはかからない・1300×600）](screenshots/0717-chat-l4-both-ways-hint3-partner-1300x600.png)
 
 ![チャットをつくろう 4-4 のヒント 12 ページ目（つないだかたまりを入れたところ・1300×600）](screenshots/0718-chat-l4-group-hint3-1300x600.png)
 
