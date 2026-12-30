@@ -1,7 +1,9 @@
-// 答えを書く問題（docs/lessons/README.md の「答えを書く問題」）の画面の確かめ: 表・回数。
-//   node tools/playwright-verify/on-preview.mjs --pr <PR> tools/playwright-verify/verify-lesson-answer.mjs [basic|run|sizes|start|languages|studuino|baseline]
+// 答えを書く問題（docs/lessons/README.md の「答えを書く問題」）の画面の確かめ: 表・回数・空欄・書きかえ。
+//   node tools/playwright-verify/on-preview.mjs --pr <PR> tools/playwright-verify/verify-lesson-answer.mjs [basic|blank|edit|keyboard|save|submit|open|run|sizes|start|languages|studuino|baseline]
 // 画面の画像は SHOTS（既定 tmp/lesson-answer）に出す。basic: 答える前・タブ・読むだけ・答え合わせ / run: ▶ と旗・コンソール・止める /
-// sizes: 表と回数の 9 問 × 3 つの大きさ / start: 作品があるときの始め方・おえたとき・もとの幅。
+// blank・edit: 空欄を選ぶ・書きかえる / keyboard: キーボードだけで 19 問 / save: 途中の保存と自動保存（4 種類 × 3 つの時点）/
+// submit: 課題のレッスンの途中での提出（API は代わりのもの）/ open: 途中でほかの作品を開いたとき /
+// sizes: 19 問 × 3 つの大きさ / start: 作品があるときの始め方・おえたとき・もとの幅。
 // languages: 表示の言語を替えたとき・英語の表示で始めたとき。
 // studuino: 途中で「書きこんで動かす」に替えようとしたとき・その作品を開いたとき。
 // baseline: くらべる元にする、ほかのコースとふだんの日本語タブの画面を撮るだけ。
@@ -16,7 +18,12 @@ mkdirSync(SHOTS, { recursive: true });
 const RULE = 'いまは日本語タブだけ使えます。「レッスンをおえる」を押すと、ほかのタブも使えます';
 const TABLES = ['trace-table-l1', 'trace-table-l2', 'trace-table-l3', 'array-index-l1', 'array-index-l2', 'array-index-l3'];
 const COUNTS = ['trace-table-l1', 'trace-table-l2', 'trace-table-l3'];
-const PROBLEMS = [...TABLES.map((lesson) => `${lesson}-table`), ...COUNTS.map((lesson) => `${lesson}-count`)];
+const PROBLEMS = TABLES.flatMap((lesson) => [
+    `${lesson}-table`,
+    ...(COUNTS.includes(lesson) ? [`${lesson}-count`] : []),
+    ...(['trace-table-l1', 'trace-table-l3'].includes(lesson) ? [] : [`${lesson}-blank`]),
+    `${lesson}-edit`,
+]);
 const pathOf = (problem) => {
     const lesson = problem.replace(/-[a-z]+$/, '');
     return `${lesson.replace(/-l\d$/, '')}/${lesson}/${problem}`;
@@ -219,10 +226,554 @@ const run = async () => {
     check('止めるボタンで止まる', (await threads()) === 0, await threads());
 };
 
+// --- 空欄・書きかえ ---
+
+// 開いているページのまま、ほかの問題へ移る（毎回ページを開きなおすより速い）
+const go = async (problem) => {
+    await page.evaluate((challenge) => {
+        window.smalruby.startChallenge(challenge);
+    }, problem);
+    await page.waitForTimeout(1300);
+    await ready();
+    await page.waitForTimeout(300);
+};
+const write = async (text) => {
+    await page.evaluate((value) => {
+        const { monacoEditor: editor } = window;
+        editor.pushUndoStop();
+        editor.executeEdits('test', [{ range: editor.getModel().getFullModelRange(), text: value }]);
+        editor.pushUndoStop();
+    }, text);
+    await page.waitForTimeout(400);
+};
+// 右に出た答えのプログラム（印と行番号を外す）
+const answerProgram = async () =>
+    (await page.locator(id('answer-line')).allTextContents()).map((text) => text.replace(/^[^(]*\(\d+\) /, '')).join('\n');
+const blankOf = (name) => page.locator(id(`blank-${name}`));
+const compareRows = () =>
+    page.locator(`${id('compare')} tbody tr`).evaluateAll((rows) => rows.map((row) => [...row.cells].map((cell) => cell.textContent)));
+const leftovers = () => page.locator(`${id('message')}, ${id('follow')}, ${id('panel')} tr[data-same], ${id('console')}`).count();
+
+const blank = async () => {
+    await open('array-index-l3-blank');
+    await shot('blank');
+    const source = await program();
+    const a = blankOf('ア');
+    check('空欄は、プログラムの中のドロップダウン（4 つから選ぶ）', (await a.count()) === 2 && (await a.first().locator('option').count()) === 5);
+    await a.first().selectOption('i');
+    check('埋めた表が、問いといっしょに見える', await page.locator(id('table')).isVisible());
+    check('同じ記号は一度に変わる', (await a.nth(1).inputValue()) === 'i' && (await blankOf('イ').inputValue()) === '');
+    await a.nth(1).selectOption('s');
+    check('もう片方から選んでも同じ', (await a.first().inputValue()) === 's');
+    await page.locator('.monaco-editor .view-line').first().click();
+    for (const key of ['x', 'Backspace', 'Delete', 'Enter', 'Control+x', 'Control+v', 'Control+Shift+K', 'Control+z', 'Control+y']) await page.keyboard.press(key);
+    await page.evaluate(() => window.monacoEditor.trigger('keyboard', 'paste', { text: 'xx' }));
+    const reason = (await page.locator('.monaco-editor-overlaymessage').allTextContents()).join();
+    check('ほかの所は変えられず、理由が出る', (await program()) === source && (await a.first().inputValue()) === 's' && reason.includes('選ぶ所だけ'), reason);
+    // 空欄が、いつも自分の行の、プログラムの文字と重ならない所にある
+    const placed = () =>
+        page.evaluate(() => {
+            const { monacoEditor: editor } = window;
+            const top = editor.getDomNode().getBoundingClientRect();
+            const wrong = [];
+            editor.getModel().getLinesContent().forEach((text, index) => {
+                for (const match of text.matchAll(/【(.)】/g)) {
+                    const at = editor.getScrolledVisiblePosition({ lineNumber: index + 1, column: match.index + 1 });
+                    const after = editor.getScrolledVisiblePosition({ lineNumber: index + 1, column: match.index + 4 });
+                    const boxes = [...document.querySelectorAll(`[data-testid="lesson-answer-blank-${match[1]}"]`)].map((select) => select.getBoundingClientRect());
+                    const found = boxes.find((box) => at && Math.abs(box.left - top.left - at.left) < 3 && Math.abs(box.top - top.top - at.top) < 4);
+                    if (at && at.top >= 0 && at.top < editor.getLayoutInfo().height - at.height && !found) wrong.push([match[1], index + 1, at, boxes.map(({ left, top: y }) => [left - top.left, y - top.top])]);
+                    if (found && after && after.left > 0 && found.right - top.left > after.left + 400) wrong.push(['wide', match[1]]);
+                }
+            });
+            return wrong;
+        });
+    check('空欄は、自分の行にある', (await placed()).length === 0, await placed());
+    for (const width of [1024, 1366]) {
+        await page.setViewportSize({ width, height: 650 });
+        await page.waitForTimeout(400);
+        await page.evaluate(() => window.monacoEditor.setScrollTop(60));
+        await page.waitForTimeout(200);
+        check(`幅 ${width} にして送っても、空欄が行に付いてくる。選んだものは残る`, (await placed()).length === 0 && (await a.first().inputValue()) === 's', await placed());
+        if (width === 1024) await shot('blank-1024');
+        await page.evaluate(() => window.monacoEditor.setScrollTop(0));
+    }
+    await page.click(id('check'));
+    check('選んでいない空欄を知らせ、そこへ移る。▶ は押せないまま',
+        (await page.evaluate(() => document.activeElement.dataset.field)) === 'イ' && (await locked()).join() === 'true,true', await message());
+
+    // 思いちがいの組
+    await open('array-index-l1-blank');
+    await blankOf('ア').selectOption('Kion[i - 1]');
+    await blankOf('イ').selectOption('i');
+    await blankOf('ウ').selectOption('Kion[ichiban]');
+    await page.click(id('check'));
+    await page.waitForSelector(id('message'));
+    await page.waitForTimeout(800);
+    const said = await message();
+    const table = await compareRows();
+    await shot('blank-wrong');
+    check('ちがう数と、思いちがいの理由が出る。正しいものは名指ししない', said.includes('1') && said.length > 20 && !said.includes('Kion[ichiban]'), said);
+    check('いまの表示とめざす表示が並び、印が文字で付く', table.length > 0 && table.every(([now]) => /ちがう|✓/.test(now)), table);
+    await blankOf('ア').selectOption('Kion[1]');
+    await page.waitForTimeout(300);
+    check('選び直すと、前の結果・比べ・行の光りが消える', (await leftovers()) === 0 && (await page.locator('.lesson-current-line').count()) === 0, await leftovers());
+    // 番号の外れる組は、表示が正解と同じでも正解にしない（A14）
+    await blankOf('ア').selectOption('Kion[ichiban]');
+    await blankOf('イ').selectOption('Kion[i]');
+    await blankOf('ウ').selectOption('ichiban');
+    await page.click(id('check'));
+    await page.waitForSelector(id('message'));
+    check('番号の外れる組は正解にならず、止まった行を知らせる', !(await message()).includes('正解です') && (await message()).includes('行目で止まりました'), await message());
+    await blankOf('イ').selectOption('i');
+    await blankOf('ウ').selectOption('Kion[ichiban]');
+    await page.click(RUN);
+    await page.waitForSelector(id('next'));
+    await page.waitForTimeout(800);
+    check('▶ でも確かめる。正解', (await message()).includes('正解です') && (await consoleLines()).length > 0, await message());
+    await shot('blank-right');
+    await page.click(id('again'));
+    check('もう一度は空から。答えのボタンも残る', (await blankOf('ア').inputValue()) === '' && (await page.locator(id('reveal')).count()) === 1);
+    await page.click(id('reveal'));
+    await page.waitForTimeout(800);
+    check('答えを見ると、プログラムの中に入る', (await blankOf('イ').inputValue()) === 'i' && (await message()).includes('答えを見ました'));
+};
+
+const edit = async () => {
+    await open('trace-table-l1-edit');
+    await shot('edit');
+    const first = await program();
+    check('動かす前から、めざす表示が見え、▶ も押せる', (await compareRows()).length === 5 && (await locked()).join() === 'false,false');
+    const list = byId('command-list');
+    const listShown = () => page.locator(list).isVisible().catch(() => false);
+    check('命令一覧は、初めは閉じている', !(await listShown()));
+    await page.click(byId('ruby-toolbar-command-list'));
+    await page.waitForTimeout(500);
+    check('命令一覧を開ける', await listShown());
+    await shot('edit-command-list');
+    await page.click(byId('ruby-toolbar-command-list'));
+    await page.click(byId('ruby-toolbar-search'));
+    await page.waitForTimeout(400);
+    check('検索が使える', (await page.locator('.find-widget.visible').count()) === 1);
+    await page.keyboard.press('Escape');
+    await page.click(RUN);
+    await page.waitForSelector(id('message'));
+    await page.waitForTimeout(900);
+    const rows = await compareRows();
+    check('まず動かすと、行ごとに「ちがう」と ✓ が付く', rows.length === 5 && rows[0][0].includes('合計150円') && rows[0][0].includes('ちがう') && rows[4][0].includes('ちがう'), rows);
+    check('画面の VM で動いて、コンソールに出る', (await consoleLines()).join() === '合計150円', await consoleLines());
+    await shot('edit-wrong');
+
+    // ヒントの 3 つめのとおりに、ほんもののキーで書く
+    await page.evaluate(() => window.monacoEditor.setPosition({ lineNumber: 4, column: 1 }));
+    await page.evaluate(() => window.monacoEditor.focus());
+    await page.keyboard.press('Tab');
+    await page.waitForTimeout(300);
+    check('Tab で字下げが入る', (await program()).split('\n')[3] === '    表示する("合計", goukei, "円")', await program());
+    check('書きかえると、前の結果・比べ・行の光りが消える', (await leftovers()) === 0 && (await page.locator('.lesson-current-line').count()) === 0, await leftovers());
+    await page.keyboard.press('Control+z');
+    await page.waitForTimeout(300);
+    check('元に戻す', (await program()) === first, await program());
+    await page.click(RUN);
+    await page.waitForSelector(id('message'));
+    await page.click(byId('ruby-toolbar-redo'));
+    await page.waitForTimeout(300);
+    check('やり直すでも、前の結果が消える', (await leftovers()) === 0);
+    await page.click(id('flag'));
+    await page.waitForSelector(id('next'));
+    await page.waitForTimeout(900);
+    check('旗でも判定する。正解', (await message()).includes('正解です') && (await consoleLines()).length === 5, await message());
+    await shot('edit-right');
+
+    // 答えの直書き・行を消す・正しい別の書き方・自動置換
+    await write('i を 1 から 5 まで 1 ずつ増やしながら繰り返す:\n    a = 0\n表示する("合計10円")\n表示する("合計30円")\n表示する("合計60円")\n表示する("合計100円")\n表示する("合計150円")');
+    await page.click(id('check'));
+    await page.waitForSelector(id('message'));
+    check('答えの直書きは、正解にならず理由が出る', !(await message()).includes('正解です') && (await message()).length > 20, await message());
+    await write('表示する("合計10円")\n表示する("合計30円")\n表示する("合計60円")\n表示する("合計100円")\n表示する("合計150円")');
+    await page.click(id('check'));
+    await page.waitForSelector(id('message'));
+    check('元の数の行を消すと、正解にならず理由が出る', !(await message()).includes('正解です') && (await message()).includes('から 5 まで'), await message());
+    await write('sum = 0\n\ni を 1 から 5 まで 1 ずつ増やしながら繰り返す:\n    sum = i * 10 + sum\n    # 表示\n    表示する("合計", sum, "円")  ');
+    await page.click(id('check'));
+    await page.waitForSelector(id('next'));
+    await page.waitForTimeout(300);
+    check('正しい別の書き方は正解', (await message()).includes('正解です'), await message());
+    await write('');
+    await page.evaluate(() => window.monacoEditor.focus());
+    await page.keyboard.type('ａ = １', { delay: 30 });
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(500);
+    check('自動置換が働く', (await program()).startsWith('a = 1'), await program());
+    await page.click(id('reset'));
+    await page.waitForTimeout(300);
+    check('はじめのプログラムに戻せる', (await program()) === first, await program());
+
+    // 答えのプログラム
+    await page.click(id('reveal'));
+    await page.waitForTimeout(400);
+    await shot('edit-answer');
+    check('答えのプログラムが右に出て、変わる行に印。左は変わらない',
+        (await page.locator(`${id('answer-line')}[data-changed="true"]`).count()) === 1 && (await program()) === first);
+    await page.click(RUN);
+    await page.waitForTimeout(900);
+    check('▶ のあとも、答えのボタンが残る', (await page.locator(id('reveal')).count()) === 1);
+
+    // ヒント
+    const hint = byId('lesson-hint');
+    if (!(await page.locator(hint).isVisible().catch(() => false))) await page.click(byId('lesson-task-bar-hint'));
+    await page.waitForTimeout(700);
+    await shot('edit-hint');
+    const hintText = await page.textContent(hint);
+    check('ヒントは 1 つずつ出て、1 つめに「書きかえる問題」とある', hintText.includes('書きかえる問題') && !hintText.includes('Tab キー'), hintText);
+};
+
+// マウスを使わずに、19 問を最後まで（答えは［答えを見て、まねる］で知り、［もう一度］で自分で書く）
+const keyboard = async () => {
+    await open(PROBLEMS[0]);
+    const active = () => page.evaluate(() => document.activeElement.dataset.testid || document.activeElement.dataset.field || document.activeElement.className);
+    // エディタの、文字を打つ所にいるか（空欄は入れない）
+    const isWriting = () => page.evaluate(() => Boolean(document.activeElement.closest('.monaco-editor')) && document.activeElement.tagName !== 'SELECT');
+    // フォーカスが見えるか（枠の線・影・枠の色のどれかがある）
+    const visible = () =>
+        page.evaluate(() => {
+            const style = getComputedStyle(document.activeElement);
+            return (style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) > 0) || style.boxShadow !== 'none';
+        });
+    const tabTo = async (name, { back = false, escape = false } = {}) => {
+        for (let i = 0; i < 60; i++) {
+            if ((await active()) === `lesson-answer-${name}`) return;
+            if (escape) await page.keyboard.press('Escape');
+            await page.keyboard.press(back ? 'Shift+Tab' : 'Tab');
+        }
+        throw new Error(`${name} へ Tab で行けない（いま ${await active()}）`);
+    };
+    const jumps = [];
+    for (const [index, problem] of PROBLEMS.entries()) {
+        const kind = problem.split('-').at(-1);
+        const notes = [];
+        try {
+            await page.waitForFunction((label) => document.querySelector('[data-testid="lesson-answer-panel"]')?.getAttribute('aria-label') !== label, jumps.last || null);
+            await ready();
+            await page.waitForTimeout(500);
+            jumps.last = await page.getAttribute(id('panel'), 'aria-label');
+            if (kind === 'edit') {
+                await tabTo('reveal', { escape: true });
+                await page.keyboard.press('Enter');
+                await page.waitForTimeout(300);
+                const answer = await answerProgram();
+                // エディタへ戻る（Shift + Tab）
+                for (let i = 0; i < 60 && !(await isWriting()); i++) await page.keyboard.press('Shift+Tab');
+                await page.keyboard.press('Control+a');
+                await page.evaluate((text) => window.monacoEditor.trigger('keyboard', 'type', { text }), 'x');
+                await page.keyboard.press('Backspace');
+                // 打つと字下げが自動で足されるので、写して貼るのと同じに入れる（貼っても正解・M23）
+                await page.evaluate((text) => window.monacoEditor.trigger('keyboard', 'paste', { text }), answer);
+                await page.waitForTimeout(300);
+                await page.keyboard.press('Tab');
+                if (!(await isWriting())) notes.push('Tab で字下げが入らずに外へ出た');
+                await page.keyboard.press('Backspace');
+                await page.keyboard.press('Escape');
+                await page.keyboard.press('Tab');
+                if (await isWriting()) notes.push('Esc のあと Tab で外へ出られない');
+                await tabTo('check', { escape: true });
+                await page.keyboard.press('Enter');
+            } else {
+                await tabTo('reveal');
+                if (!(await visible())) notes.push('フォーカスが見えない');
+                await page.keyboard.press('Space');
+                await page.waitForSelector(id('again'));
+                await page.waitForTimeout(500);
+                const fields = page.locator(kind === 'blank' ? '.monaco-editor select[data-field]' : `${id('panel')} input[data-field]`);
+                const values = Object.fromEntries(await fields.evaluateAll((elements) => elements.map((element) => [element.dataset.field, element.value])));
+                await tabTo('again');
+                await page.keyboard.press('Enter');
+                await page.waitForTimeout(300);
+                const field = () => page.evaluate(() => document.activeElement.dataset.field);
+                if (kind === 'blank') {
+                    const done = new Set();
+                    for (let i = 0; i < 60 && done.size < Object.keys(values).length; i++) {
+                        const name = await field();
+                        if (name && !done.has(name)) {
+                            if (!(await visible())) notes.push('空欄のフォーカスが見えない');
+                            for (let j = 0; j < 5 && (await page.evaluate(() => document.activeElement.value)) !== values[name]; j++) await page.keyboard.press('ArrowDown');
+                            done.add(name);
+                        }
+                        await page.keyboard.press('Tab');
+                    }
+                    await tabTo('check');
+                } else {
+                    for (let i = 0; i < Object.keys(values).length; i++) {
+                        await page.keyboard.type(values[await field()]);
+                        await page.keyboard.press('Enter');
+                    }
+                    if ((await active()) !== 'lesson-answer-check') notes.push(`最後の欄から［答え合わせ］へ移らない（${await active()}）`);
+                }
+                await page.keyboard.press('Enter');
+            }
+            await page.waitForSelector(id('message'));
+            await page.waitForTimeout(700);
+            if (!(await message()).includes('正解です')) notes.push(await message());
+            // 「1 行ずつ見る」で、行を選んで進む
+            await tabTo('follow-line', { back: true, escape: kind === 'edit' });
+            if (index === 0) await shot('keyboard-jump');
+            await page.keyboard.press('ArrowDown');
+            await page.keyboard.press('Tab');
+            await page.keyboard.press('Enter');
+            const position = await page.textContent(id('follow-position'));
+            if (!position.includes('(02)')) notes.push(`(02) へ進まない: ${position}`);
+            await tabTo('next', { escape: kind === 'edit' });
+            if (!(await visible())) notes.push('［次］のフォーカスが見えない');
+            await page.keyboard.press('Enter');
+        } catch (error) {
+            notes.push(error.message.split('\n')[0]);
+        }
+        check(`${problem}: キーボードだけで解いて、次へ進む`, notes.length === 0, notes);
+        if (notes.length > 0 && index < PROBLEMS.length - 1) {
+            jumps.last = null;
+            await go(PROBLEMS[index + 1]);
+        }
+    }
+    await page.waitForTimeout(1000);
+    check('最後の問題のあとは、レッスン表が開く', (await page.locator('[class*="lessons-library"]').count()) > 0);
+};
+
+// --- 途中の保存 ---
+
+// 「コンピューターに保存」の、保存するファイルの代わり。書いた中身を window.savedFiles に残す
+const fakeFile = () =>
+    page.addInitScript(() => {
+        // 自動操作のブラウザでは、ファイルへの保存を使わない（lib/computer-file.js）
+        Object.defineProperty(navigator, 'webdriver', { get: () => false });
+        window.savedFiles = [];
+        let parts = [];
+        let bytes = new Uint8Array();
+        let lastModified = 1;
+        const handle = {
+            kind: 'file',
+            name: 'lesson.sb3',
+            isSameEntry: () => Promise.resolve(true),
+            queryPermission: () => Promise.resolve('granted'),
+            requestPermission: () => Promise.resolve('granted'),
+            getFile: () => Promise.resolve(new File([bytes], 'lesson.sb3', { lastModified })),
+            createWritable: () => {
+                parts = [];
+                return Promise.resolve({
+                    write: (data) => Promise.resolve(parts.push(data)),
+                    abort: () => Promise.resolve(),
+                    close: async () => {
+                        bytes = new Uint8Array(await new Blob(parts).arrayBuffer());
+                        lastModified += 1000;
+                        window.savedFiles.push(bytes);
+                    },
+                });
+            },
+        };
+        window.showSaveFilePicker = () => Promise.resolve(handle);
+        window.showOpenFilePicker = () => Promise.resolve([handle]);
+    });
+const savedCount = () => page.evaluate(() => window.savedFiles.length);
+const lastSaved = () => page.evaluate(() => [...window.savedFiles.at(-1)]);
+const waitSaved = (count) => page.waitForFunction((n) => window.savedFiles.length >= n, count, { timeout: 15000 });
+
+// 保存した作品を、別のページで開いて、日本語タブで読む
+const reader = { page: null };
+const readSaved = async (bytes) => {
+    if (!reader.page) {
+        reader.page = await context.newPage();
+        await reader.page.goto(`${BASE}/?no_beforeunload=1&locale=ja&tab=code`, { waitUntil: 'domcontentloaded' });
+        await reader.page.waitForFunction(() => window.smalruby && window.smalruby.startChallenge && document.querySelectorAll('[role="tab"]').length === 5, null, { timeout: 60000 });
+        await reader.page.locator('[role="tab"]').nth(4).click();
+        await reader.page.waitForFunction(() => window.monacoEditor && window.smalruby.vm);
+        await reader.page.waitForTimeout(800);
+    }
+    await reader.page.bringToFront();
+    await reader.page.locator('[role="tab"]').nth(0).click();
+    await reader.page.evaluate((data) => window.smalruby.vm.loadProject(new Uint8Array(data).buffer), bytes);
+    await reader.page.waitForTimeout(1200);
+    await reader.page.locator('[role="tab"]').nth(4).click();
+    await reader.page.waitForTimeout(1500);
+    const text = await reader.page.evaluate(() => window.monacoEditor.getValue());
+    await page.bringToFront();
+    return text;
+};
+// 作品から日本語にもどすと、余りの % は全角になる（ふだんの日本語タブも同じ）
+const plain = (text) => text.replaceAll('％', '%').split('\n').filter((row) => !/^\s*(#|$)/.test(row)).map((row) => row.trimEnd()).join('\n');
+
+const save = async () => {
+    await fakeFile();
+    const press = async () => {
+        const before = await savedCount();
+        await page.keyboard.press('Control+s');
+        await waitSaved(before + 1);
+        await page.waitForTimeout(500);
+    };
+    const look = async () => ({
+        program: await program(),
+        values: await page.locator('[data-field]').evaluateAll((fields) => fields.map((field) => field.value)),
+        message: await page.locator(id('message')).allTextContents(),
+        console: await consoleLines(),
+        follow: await page.locator(id('follow-position')).allTextContents(),
+        compare: await compareRows(),
+        locked: await locked(),
+        tab: await selectedTab(),
+    });
+    const verify = async (name, expected) => {
+        const before = await look();
+        await press();
+        const after = await look();
+        check(`${name}: 保存しても、レッスンの画面は変わらない`, JSON.stringify(before) === JSON.stringify(after), { before, after });
+        const text = await readSaved(await lastSaved());
+        check(`${name}: 見えているプログラムが作品に入る`, plain(text) === plain(expected), { text, expected });
+    };
+    await open('trace-table-l1-table');
+    await page.click('body', { position: { x: 5, y: 640 } });
+    const source = await program();
+    await inputs().first().fill('30');
+    await verify('表・動かす前', source);
+    await page.click(id('reveal'));
+    await page.waitForTimeout(900);
+    await verify('表・動かしたあと', source);
+    await go('trace-table-l1-count');
+    await verify('回数・動かす前', source);
+    await page.click(id('reveal'));
+    await page.waitForTimeout(900);
+    await verify('回数・動かしたあと', source);
+
+    await go('array-index-l1-blank');
+    const withBlanks = await program();
+    const fill = (picks) => withBlanks.replace(/【(.)】/g, (_, name) => picks[name]);
+    const right = { ア: 'Kion[ichiban]', イ: 'i', ウ: 'Kion[ichiban]' };
+    await verify('空欄・動かす前（残りは正しい答え）', fill(right));
+    await blankOf('ア').selectOption('Kion[1]');
+    await verify('空欄・1 つだけ選んだ', fill({ ...right, ア: 'Kion[1]' }));
+    check('正しい答えは、画面に出ない', (await blankOf('イ').inputValue()) === '');
+    await blankOf('イ').selectOption('ichiban');
+    await blankOf('ウ').selectOption('i');
+    await page.click(id('check'));
+    await page.waitForSelector(id('message'));
+    await page.waitForTimeout(900);
+    await verify('空欄・動かしたあと', fill({ ア: 'Kion[1]', イ: 'ichiban', ウ: 'i' }));
+
+    await go('trace-table-l3-edit');
+    const first = await program();
+    await verify('書きかえ・動かす前', first);
+    const mine = first.replace('    mizu = mizu + 12', '    mizu = mizu + 13');
+    await write(mine);
+    await verify('書きかえ・書いて動かしていない', mine);
+    await page.click(RUN);
+    await page.waitForSelector(id('message'));
+    await page.waitForTimeout(900);
+    await verify('書きかえ・動かしたあと', mine);
+    // 自動保存（タブが隠れたとき）
+    const later = mine.replace('+ 13', '+ 14');
+    await write(later);
+    const count = await savedCount();
+    await page.evaluate(() => {
+        Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+        Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+        document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await waitSaved(count + 1);
+    await page.evaluate(() => {
+        delete document.visibilityState;
+        delete document.hidden;
+        document.dispatchEvent(new Event('visibilitychange'));
+    });
+    check('自動保存にも、書いたものが入る', plain(await readSaved(await lastSaved())) === plain(later));
+    check('自動保存のあとも、レッスンが続く', (await program()) === later && (await page.locator(id('panel')).isVisible()));
+    // 動いているあいだの保存で、止まらない
+    await write('a = 0\na < 1 の間繰り返す:\n    b = 1\n表示する(a)');
+    await page.click(RUN);
+    await page.waitForSelector(id('message'), { timeout: 20000 });
+    await page.waitForTimeout(600);
+    await press();
+    check('動いているあいだに保存しても、止まらない', (await page.evaluate(() => window.smalruby.vm.runtime.threads.length)) > 0);
+    // 読めない行
+    await write('a = @');
+    const kept = await savedCount();
+    await page.keyboard.press('Control+s');
+    await page.waitForTimeout(1500);
+    await shot('save-error');
+    const alerts = (await page.locator('[class*="alert_alert-message"]').allTextContents()).join();
+    check('読めない行があると、保存せずに知らせる（ふだんと同じ）', (await savedCount()) === kept && alerts.length > 0, alerts);
+    await page.click(id('reset'));
+    // 次の問題へ移っても、書いたものも誤りの知らせも持ちこまない
+    await write('a = @');
+    await go('array-index-l1-edit');
+    const kion = await program();
+    check('次の問題へ移っても、誤りの知らせが増えない', !(await page.locator('[class*="alert_alert-message"]').allTextContents()).join().includes('ブロック'), await page.locator('[class*="alert_alert-message"]').allTextContents());
+    await verify('次の問題', kion);
+    // おえたあとに残るものと同じ
+    await page.click(byId('lesson-task-bar-end'));
+    await page.waitForTimeout(1200);
+    check('おえると、同じものが残る', plain(await program()) === plain(kion), await program());
+    await press();
+    check('おえたあとの保存', plain(await readSaved(await lastSaved())) === plain(kion));
+};
+
+// レッスンの課題の途中で提出する（クラスの API は、ここで返す代わりのもの）
+const submit = async () => {
+    const lesson = { courseId: 'trace-table', challengeIds: ['trace-table-l1-table', 'trace-table-l1-count', 'trace-table-l1-edit'], requiredChallengeIds: [], completion: { type: 'all', count: 1 }, submitWork: true, scoring: null };
+    let uploaded = null;
+    const json = (route, body) => route.fulfill({ json: body });
+    await page.route('**/classrooms/verify-session', (route) => json(route, { valid: true, hasAssignment: true, submission: null }));
+    await page.route('**/continuable-submissions', (route) => json(route, {}));
+    await page.route('**/classrooms/c1/assignment', (route) => json(route, { assignment: null, lesson }));
+    await page.route('**/lesson-progress', (route) => json(route, { challenges: {}, current: null, updatedAt: null }));
+    await page.route('**/classrooms/c1/submissions', (route) =>
+        json(route, { uploadUrl: 'https://upload.invalid/project', thumbnailUploadUrl: 'https://upload.invalid/thumb', screenshotUploadUrls: Array.from({ length: 10 }, (_, i) => `https://upload.invalid/shot${i}`), submissionId: 'sub-1', submittedAt: new Date().toISOString() }));
+    await page.route('**/classrooms/c1/submissions/*/complete', (route) => json(route, { submissionId: 'sub-1', status: 'submitted', submittedAt: new Date().toISOString() }));
+    await page.route('https://upload.invalid/**', (route) => {
+        if (route.request().url().endsWith('/project')) uploaded = [...route.request().postDataBuffer()];
+        return route.fulfill({ status: 200, body: '', headers: { 'access-control-allow-origin': '*' } });
+    });
+    await page.addInitScript((stored) => {
+        if (window.location.protocol !== 'https:' && window.location.protocol !== 'http:') return;
+        window.localStorage.setItem('smalruby:classroom', JSON.stringify(stored));
+    }, { role: 'student', classroomId: 'c1', className: '1 年 1 組', assignmentName: '表で追う', joinCode: 'abc234', seatNumber: 7, memberId: 'seat-07', sessionToken: 'stub', joinedAt: new Date().toISOString(), submissionStatus: null, lastSubmittedAt: null, studentLesson: lesson });
+    await open('trace-table-l1-edit');
+    const mine = (await program()).replace('i * 10', 'i * 20');
+    await write(mine);
+    await shot('submit-before');
+    await page.locator(byId('classroom-menu-submit')).click();
+    await page.locator(byId('classroom-submit-confirm')).click();
+    await page.locator(byId('classroom-phase-submit-done')).waitFor({ timeout: 60000 });
+    await shot('submitted');
+    check('提出した作品に、書いたものが入る', uploaded !== null && plain(await readSaved(uploaded)) === plain(mine), uploaded && (await readSaved(uploaded)));
+    await page.locator(byId('classroom-submit-done-continue')).click();
+    await page.waitForTimeout(500);
+    check('提出しても、書いたものはそのまま', (await program()) === mine, await program());
+};
+
+// 途中で、ほかの作品を開く
+const openAnother = async () => {
+    await goto('tab=japanese');
+    await page.waitForFunction(() => window.monacoEditor && window.smalruby && window.smalruby.vm, null, { timeout: 60000 });
+    await page.waitForTimeout(800);
+    await page.evaluate(() => window.monacoEditor.setValue('mae = 5\n表示する(mae)'));
+    await page.waitForTimeout(500);
+    await page.click(RUN);
+    await page.waitForTimeout(900);
+    const bytes = await page.evaluate(async () => [...new Uint8Array(await (await window.smalruby.vm.saveProjectSb3()).arrayBuffer())]);
+    for (const text of [null, 'a = 9', 'a = @']) {
+        await open('trace-table-l1-edit');
+        if (text) await write(text);
+        await page.evaluate((data) => window.smalruby.vm.loadProject(new Uint8Array(data).buffer), bytes);
+        await page.waitForTimeout(2000);
+        const alerts = (await page.locator('[class*="alert_alert-message"]').allTextContents()).join();
+        if ((await selectedTab()) !== '日本語') await page.locator('[role="tab"]').nth(4).click();
+        await page.waitForTimeout(1500);
+        await shot(`open-${text === null ? 'first' : text.length}`);
+        check(`${text === null ? '開いただけ' : text} で、ほかの作品を開くと、その作品になる`,
+            (await page.locator(id('panel')).count()) === 0 && plain(await program()) === 'mae = 5\n表示する(mae)' && alerts === '', [await program(), alerts]);
+    }
+};
+
 const sizes = async () => {
     await open(PROBLEMS[0]);
     for (const problem of PROBLEMS) {
-        if (problem !== PROBLEMS[0]) await open(problem);
+        if (problem !== PROBLEMS[0]) await go(problem);
         const line = [];
         for (const [width, height] of [[1366, 650], [1300, 600], [1024, 600]]) {
             await page.setViewportSize({ width, height });
@@ -239,13 +790,27 @@ const sizes = async () => {
         }
         check(`${problem}: 答える前、横にはみ出さず、［答え合わせ］まで見える`, line.length === 0, line);
         const after = [];
-        await page.click(id('reveal'));
+        const isEdit = problem.endsWith('-edit');
+        const solve = async () => {
+            if (isEdit) {
+                await page.click(id('check'));
+                return;
+            }
+            await page.click(id('reveal'));
+        };
+        if (isEdit) {
+            await page.click(id('reveal'));
+            const answer = await answerProgram();
+            await write(answer);
+        }
+        await solve();
+        await page.waitForSelector(id('next'));
         await page.waitForTimeout(900);
         for (const [width, height] of [[1024, 600], [1300, 600], [1366, 650]]) {
             await page.setViewportSize({ width, height });
             if (width !== 1024) {
-                await page.click(id('again'));
-                await page.click(id('reveal'));
+                if (!isEdit) await page.click(id('again'));
+                await solve();
             }
             await page.waitForTimeout(800);
             const seen = await page.evaluate(() => {
@@ -404,7 +969,7 @@ const baseline = async () => {
     }
 };
 
-await { baseline, basic, languages, run, sizes, start, studuino }[PART]();
+await { baseline, basic, blank, edit, keyboard, languages, open: openAnother, run, save, sizes, start, studuino, submit }[PART]();
 await browser.close();
 console.log(failures === 0 ? 'すべて OK' : `NG ${failures} 件`);
 process.exit(failures === 0 ? 0 : 1);

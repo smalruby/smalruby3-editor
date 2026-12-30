@@ -402,6 +402,8 @@ const RubyTab = (props) => {
     lessonRef.current = lesson;
     // The Ruby of the project put by the lesson. A project opened later must not get it.
     const lessonRubyRef = useRef(null);
+    // The number of the lessons that ended because another project was opened
+    const [discardedLessons, setDiscardedLessons] = useState(0);
     const [lessonFootHeight, setLessonFootHeight] = useState(0);
     // The editor and the monaco of the lesson: made anew when the locale changes
     const [mounted, setMounted] = useState(null);
@@ -2399,8 +2401,13 @@ const RubyTab = (props) => {
             replaceQuietly(text);
             dispatchCode(text);
         },
-        // Another project was opened: the lines with an error went away with the lesson
-        () => setDnclEditError(false),
+        // Another project was opened. The lines with an error went away with the lesson, and the program of the
+        // project, which may have come while the editor still showed the lesson, is written in Japanese now.
+        () => {
+            setDnclEditError(false);
+            dnclShownTargetIdRef.current = null;
+            setDiscardedLessons((count) => count + 1);
+        },
     );
     // During the lesson, the program it would leave if it ended now is the Ruby of the project, as if it had been written
     // in the Japanese tab: saving and submitting make it into blocks the usual way (lib/ruby-to-blocks-converter-hoc.jsx).
@@ -2522,7 +2529,7 @@ const RubyTab = (props) => {
             setDnclEditError(false);
             setDnclDisplayCode(text);
         }
-    }, [rubyCodeStr, rubyCodeTargetId, dnclMode, prismReady, editorMounted, rubyVersion]);
+    }, [rubyCodeStr, rubyCodeTargetId, dnclMode, prismReady, editorMounted, rubyVersion, discardedLessons]);
 
     // The read mode is drawn only in the Japanese mode.
     useEffect(() => {
