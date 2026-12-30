@@ -82,6 +82,17 @@ const classAssignmentsClassNameOf = (classAssignments, fallbackName) => {
     return fallbackName || '';
 };
 
+const claimsOf = (idToken) => {
+    if (typeof idToken !== 'string') return {};
+    const parts = idToken.split('.');
+    if (parts.length !== 3) return {};
+    try {
+        return JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/'))) || {};
+    } catch (_e) {
+        return {};
+    }
+};
+
 /**
  * Best-effort teacher email from an OIDC ID token (Google/Microsoft JWT).
  * Dev-bypass tokens are opaque strings — returns null, callers hide the
@@ -90,15 +101,18 @@ const classAssignmentsClassNameOf = (classAssignments, fallbackName) => {
  * @returns {string|null} email claim or null
  */
 const teacherEmailFromToken = (idToken) => {
-    if (typeof idToken !== 'string') return null;
-    const parts = idToken.split('.');
-    if (parts.length !== 3) return null;
-    try {
-        const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
-        return typeof payload.email === 'string' ? payload.email : null;
-    } catch (_e) {
-        return null;
-    }
+    const { email } = claimsOf(idToken);
+    return typeof email === 'string' ? email : null;
+};
+
+/**
+ * The teacher's opaque account id in an OIDC ID token: tells apart what each teacher left on a shared PC.
+ * @param {string} idToken - raw ID token
+ * @returns {string|null} sub claim, or null for a dev-bypass token
+ */
+const teacherIdFromToken = (idToken) => {
+    const { sub } = claimsOf(idToken);
+    return typeof sub === 'string' ? sub : null;
 };
 
 export {
@@ -109,4 +123,5 @@ export {
     formatStudentClassName,
     studentClassYearOf,
     teacherEmailFromToken,
+    teacherIdFromToken,
 };

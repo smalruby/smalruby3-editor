@@ -1,0 +1,30 @@
+#!/usr/bin/env node
+// SPDX-License-Identifier: MIT
+'use strict';
+// 同じ topic にもう入った子の PR のレビューから、Must だけを並べる。実装・直し・レビューの前に読み、同じ原因の問題をくり返さない。
+//   tools/autopilot/bin/sibling-musts <topic/...> [--repo owner/name] [--limit 20]
+// 終了コード: 0 = 出した（無いときもその旨を出す）/ 1 = 道具の失敗 / 64 = 使い方の誤り。gh は Bot のトークンで読む
+const { execFile } = require('child_process');
+const path = require('path');
+const { promisify } = require('util');
+const { mustLines, renderSiblingMusts } = require('../src/sibling-musts');
+
+const BOT_GH = path.resolve(__dirname, '..', '..', '..', 'bin', 'bot-gh');
+const gh = async (args) => JSON.parse((await promisify(execFile)(BOT_GH, args, { maxBuffer: 32 * 1024 * 1024 })).stdout);
+const arg = (name, fallback) => { const i = process.argv.indexOf(name); return i >= 0 ? process.argv[i + 1] : fallback; };
+
+const topic = process.argv[2];
+const repo = arg('--repo', process.env.AUTOPILOT_REPO || 'smalruby/smalruby3-editor');
+const limit = Number(arg('--limit', '20'));
+if (!/^topic\/[\w./-]+$/.test(topic || '') || !(limit > 0)) {
+    console.error('usage: sibling-musts <topic/...> [--repo owner/name] [--limit 20]');
+    process.exit(64);
+}
+(async () => {
+    const prs = await gh(['pr', 'list', '--repo', repo, '--base', topic, '--state', 'merged', '--limit', String(limit), '--json', 'number,title']);
+    console.log(renderSiblingMusts(await Promise.all(prs.map(async (p) => ({ ...p,
+        musts: mustLines(await gh(['api', `repos/${repo}/issues/${p.number}/comments?per_page=100`])) })))));
+})().catch((e) => {
+    console.error(`前の子の Must を読めません: ${String(e.message).split('\n')[0]}`);
+    process.exit(1);
+});

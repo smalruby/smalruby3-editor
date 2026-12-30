@@ -318,9 +318,10 @@ export const defineLesson = ({
  * @param {Array<string>} [def.baseChallenges] - コースの土台のチャレンジ id（じゅんびチェックで聞く・#2299）。
  * @param {string} [def.category] - カテゴリ（`COURSE_CATEGORIES`・#2792）。
  * @param {{grades: Array<number>, subject: string}} [def.audience] - 対象の学年の範囲（通しの数）と教科（`SUBJECTS`）。
- * @param {Array<{id: string, kind: string, url: ?string}>} [def.materials] - 関連する教材（#2795）。題名と一言は
- *   `gui.lessons.material.<id>.title` / `.note`。「できた！」で使う短い題名と短い一言は `.shortTitle` / `.shortNote`
- *   （任意・#3292）。`url` が無ければリンクなしで出す。
+ * @param {Array<{id: string, kind: string, url: ?string, editions: ?Array<{from: string, url: string}>}>} [def.materials] -
+ *   関連する教材（#2795）。題名と一言は `gui.lessons.material.<id>.title` / `.note`。「できた！」で使う短い題名と短い一言は
+ *   `.shortTitle` / `.shortNote`（任意・#3292）。`url` が無ければリンクなしで出す。`editions`（任意・#5551）は標準課題の新しい
+ *   年度版で、`from` の 0 時（日本時間）から `url` の代わりに開く（古い日から並べる。`material-url.js`）。
  * @param {object} [def.setup] - コースのどのチャレンジにも当てる setup（`lib/lessons/challenge-setup.js`。言語の既定を
  *   上書きし、チャレンジの setup に上書きされる）。小学生向けの Ruby のコースのふりがなモード（`{rubyMode: 'furigana'}`・#3045）。
  * @param {boolean} [def.hideAnswer] - 答えを見せないコースか（#4437）。true なら、ヒントの最後の手段に「正解のプログラムを
@@ -361,10 +362,11 @@ export const defineCourse = ({
     // チャレンジでもよい）。じゅんびチェック（レッスン 0 の `readinessCheck`）は、この 1 つに 1 問ずつ聞く
     baseChallenges: [...baseChallenges],
     // 関連する教材（#2795）: レッスン表のコース名の下と「できた！」の 1 行のカルーセルで紹介する
-    materials: materials.map(({ id: materialId, kind, url = null }) => ({
+    materials: materials.map(({ id: materialId, kind, url = null, editions = null }) => ({
         id: materialId,
         kind,
         url,
+        ...(editions ? { editions } : {}),
         title: message(`gui.lessons.material.${materialId}.title`),
         note: message(`gui.lessons.material.${materialId}.note`),
         // 短い題名と短い一言（#3292）: 幅の狭い「できた！」の画面で、省かずに出すため。無い教材は null（長い文言を使う）
@@ -373,10 +375,20 @@ export const defineCourse = ({
     })),
 });
 
+const isHttpsUrl = (url) => typeof url === 'string' && url.startsWith('https://');
+
+// 教材の年度版: 日付（YYYY-MM-DD）と https の URL。古い日から並べる
+const areEditionsValid = (editions) =>
+    editions.every(
+        ({ from, url }, i) =>
+            /^\d{4}-\d{2}-\d{2}$/.test(from) && isHttpsUrl(url) && (i === 0 || from > editions[i - 1].from),
+    );
+
 // 教材のリンクは https だけ（新しいタブで開く外のページ）。無ければ null（リンクなしで書名だけを出す）
 const isMaterialValid = (material) =>
     Object.values(MATERIAL_KINDS).includes(material.kind) &&
-    (material.url === null || (typeof material.url === 'string' && material.url.startsWith('https://')));
+    (material.url === null || isHttpsUrl(material.url)) &&
+    areEditionsValid(material.editions || []);
 
 const isGrade = (value) => Number.isInteger(value) && value >= GRADE_MIN && value <= GRADE_MAX;
 
@@ -10630,7 +10642,13 @@ export const COURSES = [
                 kind: MATERIAL_KINDS.TEXTBOOK,
                 url: 'https://www.kairyudo.co.jp/contents/02_chu/gijutsu/r7/twowayweb/',
             },
-            { id: 'worksheet-d2-chat', kind: MATERIAL_KINDS.WORKSHEET, url: `${ASSIGNMENTS_URL}chat/` },
+            {
+                id: 'worksheet-d2-chat',
+                kind: MATERIAL_KINDS.WORKSHEET,
+                url: `${ASSIGNMENTS_URL}chat/`,
+                // 新しい年度版（assignments/index.json の replaces と同じ日。ずれるとテストが落ちる・#5551）
+                editions: [{ from: '2027-04-01', url: `${ASSIGNMENTS_URL}chat-2027/` }],
+            },
         ],
         // じゅんびチェックで聞く土台: どこでしょう？・聞いて答えよう（2-2）・数えよう（3-1）・なかまに合図しよう（3-2）
         baseChallenges: ['blocks-l0-where', 'blocks-l1-ask-answer', 'blocks-l1-count', 'blocks-l1-broadcast'],

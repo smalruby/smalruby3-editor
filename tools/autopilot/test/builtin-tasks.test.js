@@ -19,7 +19,6 @@ test('組みこみの一覧: BUILTIN_TASKS の全部があり、予定は古い 
     assert.deepEqual(B.BUILTIN_CATALOG.map((b) => b.name).sort(), [...BUILTIN_TASKS].sort());
     assert.deepEqual(Object.fromEntries(B.BUILTIN_CATALOG.map((b) => [b.name, [b.cron, b.scope]])), {
         'credential-expiry': ['30 8 * * 1', 'assignee'],
-        'judgment-check': ['30 16 * * 1-5', 'assignee'],
         'seo-monthly': ['0 9 1 * *', 'repo'],
         recheck: ['20 * * * *', 'assignee'],
     });
@@ -66,10 +65,6 @@ test('手で行う手順: seo-monthly は、書いてあるコマンドだけで
     assert.equal(out, `${title}\n\n${body}\n`);
 });
 
-test('手で行う手順: judgment-check は、再開のあとにもう一度聞かれることがあると伝える', () => {
-    assert.match(manualOf('judgment-check'), /再開.*もう一度聞/);
-});
-
 test('手で行う手順: 途中で終わったときも書き、書く先は作った Issue ではなくこのタスクの Issue だと分かる（どれも）', () => {
     for (const b of B.BUILTIN_CATALOG) {
         const last = (manualOf(b.name).match(/^\d+\. .*$/gm) || []).pop();
@@ -93,7 +88,7 @@ test('pickBuiltinTaskIssue: 人間が作った、同じ組みこみのもの。�
     assert.deepEqual(B.pickBuiltinTaskIssue(issues, 'recheck', 'alice'), { number: 1, open: false });
     assert.equal(B.pickBuiltinTaskIssue([...issues, { number: 5, firstLine: line('recheck', 'alice'), byHuman: true, state: 'open' }], 'recheck', 'alice').number, 5);
     assert.deepEqual(B.pickBuiltinTaskIssue(issues, 'seo-monthly', 'alice'), { number: 4, open: true });
-    assert.equal(B.pickBuiltinTaskIssue(issues, 'judgment-check', 'alice'), null);
+    assert.equal(B.pickBuiltinTaskIssue(issues, 'credential-expiry', 'alice'), null);
 });
 
 const plan = (o = {}) => B.taskMigrationPlan({ assignee: 'alice', issues: [], local: [], taskState: {}, nowMs: NOW, ...o });
@@ -102,12 +97,12 @@ test('taskMigrationPlan: 組みこみを全部作る。手元で止めたもの�
     assert.deepEqual(plan().map((s) => [s.id, s.action]), B.BUILTIN_CATALOG.map((b) => [b.legacyId, 'create']));
     const steps = plan({ local: [
         { id: 'recheck', enabled: false },
-        { id: 'judgment-check', schedule: { type: 'cron', cron: '0 17 * * 1-5' } },
+        { id: 'credential-expiry-check', schedule: { type: 'cron', cron: '0 17 * * 1-5' } },
         { id: 'seo-monthly', schedule: { type: 'cron', cron: '0 9 1 * *', tz: '+00:00' } },
     ] });
     const by = Object.fromEntries(steps.map((s) => [s.id, s]));
     assert.equal(by.recheck.action, 'skip');
-    assert.match(by['judgment-check'].body, /^autopilot-task-cron: 0 17 \* \* 1-5$/m);
+    assert.match(by['credential-expiry-check'].body, /^autopilot-task-cron: 0 17 \* \* 1-5$/m);
     assert.equal(by['seo-monthly'].action, 'manual'); // JST でない予定は黙ってずらさない
 });
 
@@ -119,11 +114,11 @@ test('taskMigrationPlan: もうあるものは作らない。閉じてあるも�
 });
 
 test('taskMigrationPlan: もうある Issue と手元の定義が食い違うときは、手元の定義を残し、直し方を出す', () => {
-    const issue = (state, cron, name = 'judgment-check') => {
+    const issue = (state, cron, name = 'credential-expiry') => {
         const { body } = B.renderBuiltinTaskIssue(name, { assignee: 'alice', cron });
         return { number: 7, state, byHuman: true, firstLine: body.split('\n')[0], body };
     };
-    const step = (i, def, id = 'judgment-check') => plan({ issues: [i], local: [{ id, ...def }] }).find((s) => s.id === id);
+    const step = (i, def, id = 'credential-expiry-check') => plan({ issues: [i], local: [{ id, ...def }] }).find((s) => s.id === id);
     const at = (cron, tz) => ({ schedule: { type: 'cron', cron, ...(tz ? { tz } : {}) } });
 
     const off = step(issue('open'), { enabled: false });

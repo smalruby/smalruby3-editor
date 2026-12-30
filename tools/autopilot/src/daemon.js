@@ -39,6 +39,7 @@ const {
     shouldCloseIssueOnMerge,
     shouldCleanupWorktree,
     selectLeftoversToStop,
+    devServerIssues,
     TERMINAL_STATUSES,
     selectClosedAnswerIssues,
     selectUnlistedAnswerIssues,
@@ -158,11 +159,13 @@ const {
     applyEpicRunSideEffects, applyEpicHumanReleases, epicFixBaseRound, epicDeferRuns, applyEpicAutoMerge, applyEpicTopicPrs, bootEpicTopicPrs,
     topicSyncTarget, applyEpicTopicSync, runTopicSync, runTopicSyncFix, resolveEpicTopicConflict, applyEpicTopicConflictWatch,
 } = require('./epic-merge');
+const { isEpicBoardItem } = require('./epic-pr');
 const { epicTopicBranch } = require('./release-merge');
 // EPIC ごとの進み具合と現在地（#2388）。判断は epic-summary.js / current-status.js、I/O は current-status-job.js
 const { buildStatusMaterial, groupItemsByEpic } = require('./epic-summary');
-const { topicFastForwardPlan } = require('./epic-followup');
+const { topicFastForwardPlan, followUpEpicOf } = require('./epic-followup');
 const currentStatusJob = require('./current-status-job');
+const releaseAnswerJob = require('./release-answer-job');
 // モニターで答える（ui-policy §8 の U1・U2）。判断は phases.js、置き場・HTTP・GitHub のつなぎは monitor-answers.js
 const monitorAnswers = require('./monitor-answers');
 const releaseCheckHttp = require('./release-check-http');
@@ -660,18 +663,23 @@ function readResources(deps = {}) {
 /**
  * 並列の計画に数える「実行中の worker」。Issue のフェーズの worker に、そうでない worker
  * （タスク・学びの PR・現在地の job）を足す。どれも同じ claude を動かすので全体の上限に数える。
+ * 手元の dev server を動かしている作業は、見立てによらず重いと数える（#5567）。その Issue は
+ * `state.devServerIssues` に置き、モニターの重さの表示も同じものを使う。
  * @returns {{issue: (number|string), weight: string}[]}
  */
-function runningWorkersForPlan(state) {
+function runningWorkersForPlan(state, deps = {}) {
     if (!state.weights) state.weights = new Map();
+    state.devServerIssues = devServerIssues((deps.listProcesses || listProcesses)(), WORKTREE_ROOT);
     const issues = [...state.running.entries()].map(([issue, r]) => ({
         issue,
         // 解消中は、前のフェーズで覚えた重さ（軽い review など）を使わない（#5086）
-        weight: (r && r.phase !== 'resolve-conflict' && state.weights.get(issue))
+        weight: (state.devServerIssues.has(issue) && 'heavy')
+            || (r && r.phase !== 'resolve-conflict' && state.weights.get(issue))
             || scheduler.estimateWeight({ phase: r && r.phase }).weight,
     }));
     const extra = learnTasks.runningWorkers(state);
     if (state.currentStatusJob) extra.push({ issue: 'current-status', weight: 'light' });
+    for (const n of state.releaseAnswerJobs || []) extra.push({ issue: `release-answer-${n}`, weight: 'light' });
     return [...issues, ...extra];
 }
 
@@ -683,7 +691,7 @@ function runningWorkersForPlan(state) {
 function planExtraSlots(cands, cfg, state, deps = {}) {
     const limits = currentSchedulerLimits(cfg, state);
     const resources = (deps.readResources || readResources)();
-    return scheduler.planSlots({ candidates: cands, running: runningWorkersForPlan(state), limits, resources }).picked;
+    return scheduler.planSlots({ candidates: cands, running: runningWorkersForPlan(state, deps), limits, resources }).picked;
 }
 
 /**
@@ -702,7 +710,7 @@ function conflictCapacity(cfg, state, key, deps = {}) {
         const resources = (deps.readResources || readResources)();
         if (typeof resources.memAvailableMb === 'number') resources.memAvailableMb -= started * limits.heavyMemMb;
         const ok = scheduler.planSlots({
-            candidates: [{ issue: 'resolve-conflict', weight: 'heavy' }], running: runningWorkersForPlan(state), limits, resources,
+            candidates: [{ issue: 'resolve-conflict', weight: 'heavy' }], running: runningWorkersForPlan(state, deps), limits, resources,
         }).picked.length > 0;
         if (ok) started += 1;
         else state.conflictWait[key] = true;
@@ -729,18 +737,23 @@ function conflictCapacity(cfg, state, key, deps = {}) {
 function planDispatch(eligible, directivesByIssue, items, limits, cfg, state, log, deps = {}) {
     const priorityByIssue = new Map((items || []).map((it) => [it.issue, it.priority || null]));
     const parentByIssue = state.parents || new Map();
-    const ordered = scheduler.orderByPriority(eligible, { priorityByIssue, parentByIssue });
+    // 人間が答えを渡したリリース確認は、読むだけなので軽く数え、同じ優先度の中で先に始める（#5614）
+    const handedOver = (c) => c.phase === 'release-check' && Boolean(state.releaseHandovers && state.releaseHandovers[c.issue]);
+    const ordered = scheduler.orderByPriority(eligible
+        // 答えを読んで Issue に書いているあいだは、続きを始めない（同じ答えを 2 か所で書かない）
+        .filter((c) => !(handedOver(c) && releaseAnswerJob.isReadingAnswer(state, c.issue))).map((c) => ({ ...c, handedOver: handedOver(c) })), { priorityByIssue, parentByIssue });
     if (!state.weights) state.weights = new Map();
     for (const k of [...state.weights.keys()]) if (!state.running.has(k)) state.weights.delete(k);
     const withWeight = ordered.map((item) => {
         const d = directivesByIssue.get(item.issue) || {};
         const est = scheduler.estimateWeight({
             phase: item.phase,
+            handedOver: item.handedOver,
             content: scheduler.analyzeContent(item.title, d.body || ''),
         });
         return { ...item, weight: est.weight, weightSource: est.source, weightReasons: est.reasons };
     });
-    const running = runningWorkersForPlan(state);
+    const running = runningWorkersForPlan(state, deps);
     const resources = (deps.readResources || readResources)();
     // 待っているコンフリクトの解消のために、重い枠を 1 つ残す（conflictCapacity・#5086）
     const conflictWaiting = Object.values(state.conflictWait || {}).some(Boolean);
@@ -925,7 +938,7 @@ async function resolveProjectInfo(cfg) {
 
 /**
  * 人間の pause を残すファイル（#2384）。monitor-answers.json と同じ置き場（`AUTOPILOT_STATE_DIR`、
- * 既定 `~/.config/autopilot/`）。ポートごとに分け、同じ人の別の daemon の pause を巻き込まない。
+ * 既定 `tmp/autopilot-state/`）。ポートごとに分け、同じ人の別の daemon の pause を巻き込まない。
  * @param {object} cfg port を見る
  * @returns {string}
  */
@@ -2040,11 +2053,14 @@ async function dispatchInScope(item, cfg, state, log) {
         learnTasks.recordResultDrafts(cfg.repoRoot, item.issue, parsed.result, cfg.now(), log);
         // リリース確認（#2430）のプレビューの URL をモニターの行に出す
         if (phase === 'release-check') {
+            releaseCheckHttp.setReleaseHandover(state, item.issue, null, log);
             releaseCheckHttp.rememberPreview(state, item.issue, parsed.result.previewUrl);
             // 確認ページ（#2474）の URL を覚え、次の round と「作業机」のボタンに使う
             releaseCheckHttp.rememberReleasePage(state, item.issue, parsed.result, cfg.now(), log);
             // 全部 OK（#2544）なら「GitHub で Approve してマージする」を出す材料を覚える（ほかの結果なら消す）
             releaseCheckHttp.rememberReleaseMerge(state, item.issue, parsed.result, log);
+            // 人間の回が全部 OK なら、topic → develop の PR の draft を外す（マージは人間）
+            await releaseCheckHttp.readyReleasePr(item.issue, parsed.result, cfg, log);
         }
         // signal=error は Blocked で surface する（churn を止める）。理由はサニタイズ済みの
         // 要約だけを GitHub に出し、生ログ（機密を含みうる）はローカル参照に誘導する。
@@ -2978,10 +2994,12 @@ async function applyDecomposeSubIssueSetup(result, cfg, log, deps = {}) {
  * @param {object} cfg { owner, project, repo, projectId, fields, assignee }
  * @param {function} log
  * @param {object} [deps] テスト用の差し替え
+ * @returns {Promise<{failed:number[]}>} 入れられなかった番号
  */
 async function applyFollowUpEnroll(result, parent, cfg, log, deps = {}) {
     const followUps = normalizeFollowUps(result);
-    if (!followUps.length) return;
+    const failed = [];
+    if (!followUps.length) return { failed };
     const token = deps.token || await project.botToken();
     const readToken = deps.readToken || await project.readToken();
     const io = {
@@ -3015,7 +3033,7 @@ async function applyFollowUpEnroll(result, parent, cfg, log, deps = {}) {
             const meta = await io.getIssueMeta(cfg.repo, f.number, readToken);
             if (!meta || meta.state === 'CLOSED') { log(`#${result.issue}: follow-up #${f.number} は閉じているので入れない`); continue; }
             const plan = followUpEnrollPlan(f, {
-                parentIssue: result.issue, parentBase, defaultBase: DEFAULT_BASE_BRANCH, topicExists,
+                parentIssue: result.issue, originEpic: followUpEpicOf(meta), parentBase, defaultBase: DEFAULT_BASE_BRANCH, topicExists,
                 parentPrOpen: Boolean(parent.parentPrOpen), body: meta.body, labels: meta.labels,
                 assignees: meta.assignees, existing: byIssue.get(f.number) || {}, assignee: cfg.assignee || null,
             });
@@ -3034,13 +3052,20 @@ async function applyFollowUpEnroll(result, parent, cfg, log, deps = {}) {
             const itemId = await io.addIssue(cfg.owner, cfg.project, cfg.repo, f.number, token);
             const applied = plan.intents.length ? await io.applyIntents(ctx, itemId, plan.intents, token) : [];
             if (plan.addAssignees.length) await io.addAssignees(cfg.repo, f.number, plan.addAssignees, token);
+            for (const d of plan.display) {
+                // 人間に見せるだけの印。列や選択肢の名前を人間が変えていて書けなくても、取りこみは止めない
+                try { await io.applyIntents(ctx, itemId, [d], token); }
+                catch (e) { log(`#${result.issue}: follow-up #${f.number} — 列「${d.field}」を書けない: ${e.message}`); }
+            }
             log(`#${result.issue}: follow-up #${f.number} を autopilot に乗せた（${f.mode}`
                 + `${(applied || []).length ? `・${applied.join(', ')}` : ''}${plan.base ? `・base ${plan.base}` : ''}`
                 + `${plan.after ? `・after #${plan.after}` : ''}${plan.hitl ? '・🙋' : ''}）`);
         } catch (e) {
+            failed.push(f.number);
             log(`#${result.issue}: follow-up #${f.number} の取りこみに失敗: ${e.message}`);
         }
     }
+    return { failed };
 }
 
 /**
@@ -3702,6 +3727,8 @@ async function refreshBoard(cfg, state, log, deps = {}) {
                 releasePageUrl: releasePageUrl(state.releasePages, it.issue),
                 // 全部 OK でマージを待っている EPIC（#2544）。「作業机」の主ボタンを「GitHub で Approve してマージする」にする（#3259）
                 releaseMerge: releaseCheckHttp.releaseMergeOf(state, it),
+                // 人間が渡した答えを AI が読むのを待っている EPIC（#5614）。「作業机」の「AI に渡した」に出す
+                releaseHandover: releaseCheckHttp.releaseHandoverOf(state, it),
                 // topic → develop の PR は merged なのに開いたままの EPIC（#2544 の予備の口）。主ボタンを「EPIC を閉じる」にする
                 epicCloseOffer: releaseCheckHttp.epicCloseOfferOf(state, it),
             });
@@ -3842,6 +3869,7 @@ async function runTickOnce(cfg, state, log, deps = {}) {
     if (state.ticking) return { ran: false, busy: true };
     state.ticking = true;
     try {
+        startAnswerReads(cfg, state, log);
         const summary = await tickFn(cfg, state, log);
         return { ran: true, ...summary, running: [...state.running.keys()] };
     } catch (e) {
@@ -3896,7 +3924,9 @@ function boardResponse(cfg, state) {
         boardRefreshing: !!state.boardRefreshing,
         intervalMs: cfg.intervalMs || null,
         running: [...state.running.entries()].map(([issue, v]) => ({
-            issue, phase: v.phase, since: v.since, weight: (state.weights && state.weights.get(issue)) || null,
+            issue, phase: v.phase, since: v.since,
+            weight: (state.devServerIssues && state.devServerIssues.has(issue) && 'heavy')
+                || (state.weights && state.weights.get(issue)) || null,
         })),
         // 並列の計画と理由・いまの上限（EPIC #2384）
         schedule: state.schedulePlan || null,
@@ -4037,6 +4067,15 @@ function answerHttpContext(cfg, state, log) {
     };
 }
 
+/** 渡された確認ページの答えを読み始め、読み終わったら続きを始める（#5614） */
+function startAnswerReads(cfg, state, log) {
+    releaseAnswerJob.startPendingAnswerReads(cfg, state, log, {
+        onDone: () => {
+            if (!state.paused) runTickOnce(cfg, state, log).catch((e) => log(`tick after release answer error: ${e.message}`));
+        },
+    });
+}
+
 /**
  * `POST /delegate` に渡す ctx（monitor-answers.js の handleDelegateHttp・#2404）。/answer と同じく、通ったら
  * pause 中でなければすぐ 1 tick 回す（pause 中は 🙋 を外して覚えるだけ。再開後の tick で進む）。
@@ -4047,6 +4086,7 @@ function delegateHttpContext(cfg, state, log) {
         cfg, state, log, now: cfg.now,
         afterRelease: () => {
             if (state.paused) return;
+            startAnswerReads(cfg, state, log);
             runTickOnce(cfg, state, log).catch((e) => log(`tick after delegate error: ${e.message}`));
         },
     };
@@ -4324,12 +4364,15 @@ function startHttp(cfg, state, log, hooks = {}) {
             if (!issue) return send(400, { error: 'issue required' });
             if (state.running.has(issue)) return send(409, { error: 'already running', issue, notNow: true });
             const it = state.board && Array.isArray(state.board.items) ? state.board.items.find((x) => x && x.issue === issue) : null;
-            if (it && prConflictState(it.prs) === null) return send(409, { error: 'no open PR', issue });
+            // EPIC のまとめの PR は板に載らないことがある（本文が Refs）。resolveEpicTopicConflict が PR を探してから決める
+            const noPr = !!it && prConflictState(it.prs) === null;
+            if (noPr && !isEpicBoardItem(it)) return send(409, { error: 'no open PR', issue });
             // EPIC の topic → develop の PR は、develop を topic に取り込む PR を作って解く（#2536）。それ以外は従来どおり
             // 取り込みが走っている・取り込む PR を待っているときは、何を待っているかを応答で返す（モニターが見せる・#3308）
             log(`resolve-conflict requested #${issue}`);
             resolveEpicTopicConflict(it, cfg, state, log, { startSync: topicSyncDeps(cfg, state, log, state.board && state.board.items).startSync })
                 .then((t) => {
+                    if (!t && noPr) return send(409, { error: 'no open PR', issue });
                     if (!t) dispatch({ issue, phase: 'resolve-conflict', itemId: it && it.itemId }, cfg, state, log);
                     send(202, { resolving: issue, ...(t && t.already ? { already: true, message: t.message || '' } : {}) });
                 })
@@ -4499,6 +4542,11 @@ async function main(opts = {}) {
         cfg.snapshotDir = null;
         cfg.promptDir = undefined;
     }
+    // 状態を読む前に、前の置き場（コンテナの作り直しで消える）の記録を写す
+    try {
+        const moved = currentStatusJob.migrateStateDir({ env: process.env });
+        if (moved.length) log(`state: ${moved.length} 件の記録を ${currentStatusJob.stateDir()} に写した`);
+    } catch (e) { log(`state: 前の置き場から写せなかった: ${e.message}`); }
     const state = {
         // booting は最初の Project 情報の取得が終わるまで true（その間の /tick 等を断る・#1510）
         paused: false, pausedBy: null, pausedAt: null, authError: null, booting: true, bootWait: null,
@@ -4530,6 +4578,8 @@ async function main(opts = {}) {
     // 現在地の artifact の URL・最終更新（#2388）は再起動をまたいで残す
     state.currentStatusState = currentStatusJob.loadCurrentStatusState(cfg);
     state.releasePages = releaseCheckHttp.loadReleasePages();
+    state.releaseHandovers = releaseCheckHttp.loadReleaseHandovers();
+    state.persistReleaseHandovers = true;
     state.releaseMerges = releaseCheckHttp.loadReleaseMerges();
     // daemon が作った topic → develop の PR（子が全部閉じたあとでもマージに気づくため・#3449）
     state.epicTopicPrs = releaseCheckHttp.loadEpicTopicPrs();
@@ -4625,7 +4675,7 @@ module.exports = {
     currentSchedulerLimits, readResources, conflictCapacity, planDispatch, setItemPriority, setSchedulerOverrides,
     main, tick, runTickOnce, dispatch, checkIssueTrust, checkPendingQuestions, resolveAutopilotBotIdentity, applyMergeProgression, applyClosedReconcile, isIssueClosedAfterRun, applyPrProjection,
     cleanupIssueWorktree,
-    listProcesses, stopWorktreeLeftovers, applyLeftoverSweep,
+    WORKTREE_ROOT, listProcesses, stopWorktreeLeftovers, applyLeftoverSweep,
     applyDodHandoffs, applyAutoArchive, detectStuck, recoverOrphanedWorkers, recoverStalledInFlightWorkers, rememberHandOff,
     markBlocked, getDirectives, forgetDirectives, populateAssigneeDirectives,
     applyLabelHealing, applyAfterWaitLabels, collectHitlAfterWaits, collectStaleWaits, checkClosedStates, unresolvedAfterFor,

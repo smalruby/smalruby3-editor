@@ -17,7 +17,7 @@
  */
 import classNames from 'classnames';
 import PropTypes from 'prop-types';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { FormattedMessage, defineMessages, useIntl } from 'react-intl';
 import { formatClassLabel } from '../../lib/classroom-class-label.js';
 import {
@@ -43,6 +43,7 @@ import { buildLessonPayload, lessonDraftFromSaved } from '../../lib/classroom-le
 import { findCourse } from '../../lib/lessons/courses.js';
 import { AskAiButton } from '../ask-ai/ask-ai.jsx';
 import Spinner from '../spinner/spinner.jsx';
+import TruncatedText from '../truncated-text/truncated-text.jsx';
 import ClassroomButton from './classroom-button.jsx';
 import styles from './classroom-modal.css';
 import LessonScoringField from './lesson-scoring-field.jsx';
@@ -54,6 +55,7 @@ import TeacherGradingShapes, { ShapeDots, ShapeTags, shapeMessages, shapedCells 
 import TeacherLegacyImport from './teacher-legacy-import.jsx';
 import TeacherOverallGrade from './teacher-overall-grade.jsx';
 import { TeacherScreen } from './teacher-view-layout.jsx';
+import { pageConfirmProps } from './use-dismiss-menu.js';
 import useEscapeLayer from './use-escape-layer.js';
 import useRevealOnExpand from './use-reveal-on-expand.js';
 
@@ -248,6 +250,14 @@ StepButton.propTypes = {
     onClick: PropTypes.func.isRequired,
 };
 
+/* An assignment name inside a sentence (in `evalNameLine`). On a low screen only the name is cut,
+   so the words and the count around it stay in sight (#5598). */
+const cuttableName = (name) => (
+    <span className={styles.evalNameLineName} key="name" title={name}>
+        {name}
+    </span>
+);
+
 /* What is being done now (spinner, words and a thin bar when the count is known), or the
    short result once it ends (#2419). `role="status"` reads it out. */
 const EvalStatus = ({ evalProgress, evalResult, openingWork, savingName }) => {
@@ -255,12 +265,14 @@ const EvalStatus = ({ evalProgress, evalResult, openingWork, savingName }) => {
     const running = describeEvalRunning({ progress: evalProgress, openingWork, savingName });
     if (running) {
         const percent = running.ratio === null ? null : Math.round(running.ratio * 100);
+        const { name } = running.values;
+        const values = name ? { ...running.values, name: cuttableName(name) } : running.values;
         return (
             <div aria-busy="true" className={styles.evalProgress} data-testid="classroom-eval-progress" role="status">
                 <div className={styles.evalProgressLine}>
                     <Spinner small className={styles.evalSpinner} level="info-blue" />
-                    <span data-testid="classroom-eval-progress-text">
-                        {intl.formatMessage(running.message, running.values)}
+                    <span className={styles.evalNameLine} data-testid="classroom-eval-progress-text">
+                        {intl.formatMessage(running.message, values)}
                     </span>
                 </div>
                 {percent !== null && (
@@ -288,6 +300,11 @@ const EvalStatus = ({ evalProgress, evalResult, openingWork, savingName }) => {
             role="status"
         >
             {intl.formatMessage(result.message, result.values)}
+            {result.note && (
+                <div data-testid="classroom-eval-result-note">
+                    {intl.formatMessage(result.note.message, result.note.values)}
+                </div>
+            )}
         </div>
     );
 };
@@ -297,6 +314,35 @@ EvalStatus.propTypes = {
     evalResult: PropTypes.object,
     openingWork: PropTypes.bool,
     savingName: PropTypes.string,
+};
+
+/* The leave question in the footer (#1923 C4). It is not a dialog, so it is marked for the
+   dropdowns open over it, and [Keep grading] puts the focus back on what asked (a
+   notification, a tab) while that is still in the same dialog (#5481). Mounted anew for each
+   request, so the element focused at the first render is the one that asked. */
+const LeaveQuestion = ({ children, stayLabel, onStay }) => {
+    const [opener] = useState(() => document.activeElement);
+    const ref = useRef(null);
+    const handleStay = useCallback(() => {
+        const dialog = ref.current && ref.current.closest('[aria-modal="true"]');
+        // Not something behind class management, such as the menu bar.
+        if (dialog && dialog.contains(opener)) opener.focus();
+        if (onStay) onStay();
+    }, [opener, onStay]);
+    return (
+        <div className={styles.evalLeave} data-testid="classroom-eval-leave" ref={ref} {...pageConfirmProps}>
+            <ClassroomButton autoFocus dataTestId="classroom-eval-leave-cancel" onClick={handleStay}>
+                {stayLabel}
+            </ClassroomButton>
+            {children}
+        </div>
+    );
+};
+
+LeaveQuestion.propTypes = {
+    children: PropTypes.node,
+    onStay: PropTypes.func,
+    stayLabel: PropTypes.node,
 };
 
 /* 「書き出し ▾」: the two CSV exports. Opens upward (it lives in the footer). */
@@ -325,14 +371,20 @@ const ExportMenu = ({ disabled, onExportAuditCsv, onExportEvaluationCsv }) => {
         [],
     );
     useEscapeLayer(open, handleClose, { opener: findToggle });
+    // An item goes away with the list, so the focus moves to the toggle (as in BoardMenu; #5582).
+    const closeFromItem = useCallback(() => {
+        setOpen(false);
+        const toggle = findToggle();
+        if (toggle) toggle.focus();
+    }, [findToggle]);
     const handleEvaluation = useCallback(() => {
-        setOpen(false);
+        closeFromItem();
         onExportEvaluationCsv();
-    }, [onExportEvaluationCsv]);
+    }, [closeFromItem, onExportEvaluationCsv]);
     const handleAudit = useCallback(() => {
-        setOpen(false);
+        closeFromItem();
         onExportAuditCsv();
-    }, [onExportAuditCsv]);
+    }, [closeFromItem, onExportAuditCsv]);
 
     return (
         <div className={styles.evalExportMenu} ref={rootRef}>
@@ -452,7 +504,13 @@ const LessonScoringPanel = ({ disabled, lesson, saving, onChangeLessonScoring })
             <LessonScoringField
                 savesRightAway
                 className={styles.evalScoringField}
-                title={intl.formatMessage(evalMessages.lessonScoringOf, { name: lesson.assignmentName })}
+                title={
+                    <span className={styles.evalNameLine}>
+                        {intl.formatMessage(evalMessages.lessonScoringOf, {
+                            name: cuttableName(lesson.assignmentName),
+                        })}
+                    </span>
+                }
                 disabled={disabled || saving}
                 draft={draft}
                 onChange={handleChange}
@@ -987,6 +1045,17 @@ const TeacherEvaluation = ({
     const [ownInnerTab, setOwnInnerTab] = useState('rubric');
     const innerTab = onSetInnerTab ? innerTabProp || 'rubric' : ownInnerTab;
     const setInnerTab = onSetInnerTab || setOwnInnerTab;
+    // On a low screen (a phone on its side) the whole pane scrolls, not only the tab's contents
+    // (#5492), so the pane goes back to the tabs: an opened tab is seen from its top there too.
+    const paneRef = useRef(null);
+    const innerTabsRef = useRef(null);
+    useLayoutEffect(() => {
+        const pane = paneRef.current;
+        const innerTabs = innerTabsRef.current;
+        if (!pane || !innerTabs) return;
+        const past = pane.getBoundingClientRect().top - innerTabs.getBoundingClientRect().top;
+        if (past > 0) pane.scrollTop -= past;
+    }, [innerTab]);
     const workIds = lesson && !lessonOnly ? [lesson.classroomId] : [];
     // 押した席が一覧にあればその席（出していない席でも）、無ければ最初の提出。
     const detailCell =
@@ -1111,11 +1180,17 @@ const TeacherEvaluation = ({
     ].filter(Boolean);
     // Japanese sentences follow each other without a space.
     const sentenceGap = /^ja/.test(intl.locale || '') ? '' : ' ';
+    // Another way out pressed while asking is a new question (a new key).
+    const leaveCountRef = useRef({ request: null, count: 0 });
+    if (leaveRequest && leaveCountRef.current.request !== leaveRequest) {
+        leaveCountRef.current = { request: leaveRequest, count: leaveCountRef.current.count + 1 };
+    }
     const leaveFooter = leaveRequest ? (
-        <>
-            <ClassroomButton autoFocus dataTestId="classroom-eval-leave-cancel" onClick={onCancelLeave}>
-                {intl.formatMessage(evalMessages.leaveStay)}
-            </ClassroomButton>
+        <LeaveQuestion
+            key={leaveCountRef.current.count}
+            stayLabel={intl.formatMessage(evalMessages.leaveStay)}
+            onStay={onCancelLeave}
+        >
             <p
                 className={classNames(styles.confirmNote, styles.evalLeaveConfirm)}
                 data-kind={leaveKind}
@@ -1143,7 +1218,7 @@ const TeacherEvaluation = ({
                     }[leaveKind] || evalMessages.leaveYesBack,
                 )}
             </ClassroomButton>
-        </>
+        </LeaveQuestion>
     ) : null;
 
     const arrow = (
@@ -1333,13 +1408,17 @@ const TeacherEvaluation = ({
         ) : null;
     const tabsWithHint = React.isValidElement(tabs) ? React.cloneElement(tabs, { end: hintLine }) : tabs;
 
+    const savingName = savingLesson ? savingLesson.assignmentName : null;
     const status = (
         <EvalStatus
             evalProgress={evalProgress}
             evalResult={evalResult}
             openingWork={openingWork}
-            savingName={savingLesson ? savingLesson.assignmentName : null}
+            savingName={savingName}
         />
+    );
+    const statusShown = Boolean(
+        describeEvalRunning({ progress: evalProgress, openingWork, savingName }) || describeEvalResult(evalResult),
     );
 
     let body;
@@ -1538,9 +1617,14 @@ const TeacherEvaluation = ({
                             {intl.formatMessage(assignmentMessages.backToBook)}
                         </ClassroomButton>
                     )}
-                    <h3 className={styles.evalAssignmentTitle} data-testid="classroom-eval-assignment-title">
+                    {/* Cut with「…」on a low screen: a tap shows the whole name too (a phone has no hover). */}
+                    <TruncatedText
+                        as="h3"
+                        className={styles.evalAssignmentTitle}
+                        data-testid="classroom-eval-assignment-title"
+                    >
                         {lesson.assignmentName}
-                    </h3>
+                    </TruncatedText>
                     {confirmed && (
                         <span className={styles.evalReturnedBadge} data-testid="classroom-eval-confirmed">
                             {intl.formatMessage(assignmentMessages.confirmedBadge)}
@@ -1568,9 +1652,15 @@ const TeacherEvaluation = ({
                     )}
                     <AiQuota quota={aiQuota} />
                 </div>
-                {/* レッスンの点（#1778）。変えるとすぐ保存し、表の点も変わる。 */}
+                {/* レッスンの点（#1778）。変えるとすぐ保存し、表の点も変わる。低い画面では、帯が出ているあいだ
+                    点の説明の文をしまう（classroom-modal.css・#5609）。 */}
                 {scoringLessons.length > 0 && (
-                    <div data-testid="classroom-eval-lesson-scoring" ref={scoringRef}>
+                    <div
+                        className={styles.evalScoring}
+                        data-status-shown={statusShown}
+                        data-testid="classroom-eval-lesson-scoring"
+                        ref={scoringRef}
+                    >
                         {scoringLessons.map((l) => (
                             <LessonScoringPanel
                                 disabled={busy}
@@ -1616,11 +1706,11 @@ const TeacherEvaluation = ({
                             ))}
                         </ul>
                     </div>
-                    <div className={styles.evalPane}>
+                    <div className={styles.evalPane} ref={paneRef}>
                         <Counts counts={counts} />
                         {lessonOnly ? null : <Distribution distribution={distribution} />}
                         {lessonOnly ? null : (
-                            <div className={styles.evalInnerTabs} role="tablist">
+                            <div className={styles.evalInnerTabs} ref={innerTabsRef} role="tablist">
                                 <button
                                     aria-selected={innerTab === 'rubric'}
                                     className={classNames(styles.evalInnerTab, {

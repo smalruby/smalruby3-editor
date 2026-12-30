@@ -1,6 +1,6 @@
 # カルーセル（自動で送るページ送り）
 
-上流（Scratch）にカルーセルは無い。独自の画面で、いくつかの紹介を順に見せるときに使う。使っている画面は、クラス管理の先生のログインの画面の右（[`../../classroom/ui-ux.md`](../../classroom/ui-ux.md) の「先生ログイン」。見本 [`0201-teacher-login.png`](../../classroom/screenshots/0201-teacher-login.png)）。
+上流（Scratch）にカルーセルは無い。独自の画面で、いくつかの紹介を順に見せるときに使う。使っている画面は、クラス管理の先生のログインの画面の右（[クラス管理の画面カタログ](../../classroom/screens/teacher-login.md) の「先生ログイン」。見本 [`0201-teacher-login.png`](../../classroom/screenshots/0201-teacher-login.png)）。
 
 部品は `packages/scratch-gui/src/components/carousel/`（`carousel.jsx`・`carousel.css`）。
 
@@ -49,7 +49,7 @@ import Carousel from '../carousel/carousel.jsx';
 
 - `interval`（ミリ秒）で間隔を変えられるが、既定の 7 秒を使う。
 - 画像は、本物の画面から伝えたい所だけを切り出す（画面全体を小さくしない）。クラス管理のログインの画像は `tools/playwright-verify/capture-classroom-login-carousel.mjs` が作る。
-- 新しく使う画面では、`data-testid` をその画面の一覧に足す（クラス管理は [`../../classroom/testing.md`](../../classroom/testing.md)）。
+- 新しく使う画面では、`data-testid` をその画面の一覧に足す（クラス管理は [画面カタログ](../../classroom/screens/README.md)）。
 
 ## 1 行の小さなカルーセル（関連する教材）
 

@@ -61,7 +61,7 @@ bin/bot-gh issue view "$AUTOPILOT_ISSUE" --repo "${AUTOPILOT_REPO:-smalruby/smal
 # コメントは信用する書き手（書きこみの権限がある人と autopilot の Bot）のものだけを読む（外部の人の文を読まない・#2900）
 bin/bot-gh api "repos/${AUTOPILOT_REPO:-smalruby/smalruby3-editor}/issues/$AUTOPILOT_ISSUE/comments" --paginate \
   | jq -s 'add // []' > tmp/issue-comments-$AUTOPILOT_ISSUE.json
-tools/autopilot/bin/author-permissions --filter "${AUTOPILOT_REPO:-smalruby/smalruby3-editor}" tmp/issue-comments-$AUTOPILOT_ISSUE.json
+"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/author-permissions --filter "${AUTOPILOT_REPO:-smalruby/smalruby3-editor}" tmp/issue-comments-$AUTOPILOT_ISSUE.json
 ```
 
 これまでの提案コメント（`🤖 autopilot` の方針提案）と、その後の人間の返信をすべて読み、
@@ -73,11 +73,11 @@ EPIC の方針を相談しているときは、案を返す前に、本文の「
 形の正は `docs/autopilot/epic-story.md`）を確かめる:
 
 ```bash
-tools/autopilot/bin/epic-story check "$AUTOPILOT_ISSUE" --repo "$AUTOPILOT_REPO"   # 終了コード 2 = 足りない（problems に理由）
+"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/epic-story check "$AUTOPILOT_ISSUE" --repo "$AUTOPILOT_REPO"   # 終了コード 2 = 足りない（problems に理由）
 ```
 
 - 足りなければ、`docs/personas/README.md` と `docs/autopilot/learned/` の学びを読み、**AI が先に案を書いて**本文に入れる:
-  `tools/autopilot/bin/epic-story write "$AUTOPILOT_ISSUE" <節のファイル> --repo "$AUTOPILOT_REPO"`。
+  `"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/epic-story write "$AUTOPILOT_ISSUE" <節のファイル> --repo "$AUTOPILOT_REPO"`。
 - 人間の返信でストーリーが変わったら、本文の節も同じ道具で直す（コメントだけに残さない。分解は本文を読む）。
 - 改訂方針には、どのストーリーがどう良くなるかを書く。人間に聞くのは、文書と学びから決められないことだけにし、
   AI の案とおすすめを付ける。
@@ -152,6 +152,7 @@ echo AUTOPILOT_ERROR
   形は `docs/autopilot/autonomous-contract.md` §2.3。新しい signal は作らない。
 - **質問には 1 つごとに相談の評価 `evaluation` を書く**（人間にしかできない作業の頼みなら、かわりに `request`）。どちらも無いと結果が
   受け付けられず、済んだ仕事ごと Blocked になる（#5331）。欄と決まりは `docs/autopilot/README.md` の「相談の評価」。
+  **聞く前に前の決めを探し、`evaluation.earlier` に書く**（探す所は同じ README の「前の決め」。develop の docs だけでは足りない）。
   結果のファイルができた時点で worker は止められるので、**先に下書きに書いて確かめ、通ってから置く**（理由が出たら直して流し直す）。
   道具と README は**共有の checkout（`$MAIN`）のもの**を使う（develop を取りこんでいない topic の worktree には無い・検査が古い）:
 
@@ -167,7 +168,7 @@ echo AUTOPILOT_ERROR
   人間が選ぶと、daemon が本文に `autopilot-recheck:` の日と `autopilot-recheck-what:` を書き、Status を Icebox にし、🙋 を外す。
   その日から AI が確かめ直し、進められれば Sprint Backlog に戻す。`what` は**読むだけの操作で確かめられる**条件にする
   （例: 「tap 22 以上がリリースから 3 日以上たって npm に出ているか」）。`days` は 1〜90。待たずに進める案も選択肢に並べる。
-- **頼む前に、AI のおすすめで進められる部分は先に進める**（#3821）。人間にしかできない短い操作（コンソールの設定・ログイン・実機・
+- **頼む前に、AI のおすすめで進められる部分は先に進める**（#3821）。人間にしかできない短い操作（コンソールの設定・ログイン・
   権限の付与）や、セッションの AI と一緒に片づけるほうが早いこと（調べもの・人間のログインを借りた確認・方針の相談）が残るときは、
   質問ではなく**頼み**で返す: `"hitlKind":"assist"` と `"assist":{"kind":"human"|"session"|"host","what":"<何を頼むか 1 行>",
   "steps":["<してほしいこと>"],"verify":"<確かめ方>","doneSay":"<済んだら何をするか>","estimateMin":<分>,

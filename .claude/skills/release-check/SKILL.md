@@ -7,7 +7,7 @@ description: EPIC のリリース確認の人間の回（AI の回は autopilot 
 
 autopilot が EPIC を Release Check にし、観点のコメント（`<!-- autopilot-release-check round=N -->`）と
 確認ページ（artifact）を作ったあとの、**人間の確認の段**を AI が手伝うスキル。
-仕組み（観点・確認ページ・答えを渡したあと）の正は `docs/autopilot/README.md` の「リリース確認」。
+仕組み（観点・確認ページ・答えを渡したあと）の正は `docs/autopilot/release-check.md`。
 
 人間への文は、漢字かな交じりの日本語で書く（`.claude/rules/communication.md`）。
 
@@ -25,13 +25,13 @@ autopilot が EPIC を Release Check にし、観点のコメント（`<!-- auto
 
 | 回 | 誰が・どう進めるか | 観点 | 主に見るもの |
 |---|---|---|---|
-| **AI の回**（round 1 から、AI の NG が 0 になるまで。上限 4 回） | **autopilot が人間を待たずに**行う。release-check の worker が観点をまとめ、headless でプレビューを確かめ、NG と気になる点を**すべて** topic の直しの sub-issue にする（後回しを作らない）。相談するものも sub-issue にして、評価を付けた質問で聞き（結果の `followUps`）、ほかの直しは止めない | 1 回目は通しの観点。2 回目からは前の観点を全部と、直したところとその周りの状態（状態の表の組み合わせを全部） | 1 回目は機能性。2 回目からはペルソナの目での機能性・安全性・操作性 |
+| **AI の回**（round 1 から、AI の NG が 0 になるまで。上限 4 回） | **autopilot が人間を待たずに**行う。release-check の worker が観点をまとめ、headless でプレビューを確かめ、NG と気になる点を topic の直しの sub-issue にする（後回しを作らない）。線引きで後続へ出すものは、人間に聞かずに後続の EPIC に入れる。合意したストーリーが成り立たないものだけ、評価を付けた質問で聞き（結果の `followUps`）、ほかの直しは止めない | 1 回目は通しの観点。2 回目からは前の観点を全部と、直したところとその周りの状態（状態の表の組み合わせを全部） | 1 回目は機能性。2 回目からはペルソナの目での機能性・安全性・操作性 |
 | **人間の回**（AI の回が終わった次の round から） | **人間とセッションの AI が組ごとに**進める（このスキルの「1.」〜「3.」）。AI がホストの Chrome（headful）で画面を動かして人間に見せながら、**観点ごとに画面を撮って確認ページに載せる**。人間は確認ページで、画面を見ながら観点を判定する | **相談するもの・AI では確かめられないもの・最後の通しの確認**の 3 つだけ。AI が直して確かめたものは仕様として扱い、載せない。上限に届いて終わったときは、残っている NG を冒頭に書く | 人間の目での最終の確認 |
 
 - 「回」は autopilot の round（観点のコメントの `round=N`）と同じ数。AI の回かどうかは `release-check.js` の `isAiReleaseRound`
   （`aiReleaseEndRound` が、AI の結果の NG が 0 の round か上限の round を返す。AI の回からやり直したときは、目印の round から数える・#3944）。
-  仕組みの正は `tools/autopilot/prompts/autopilot-release-check.md` の「1.5 AI が確かめる」と `docs/autopilot/README.md` の「回ごとの進め方」。
-  相談するか AI のおすすめで進めるかの線引きの正は `docs/autopilot/README.md` の「リリース確認の線引き」。
+  仕組みの正は `tools/autopilot/prompts/autopilot-release-check.md` の「1.5 AI が確かめる」と `docs/autopilot/release-check.md` の「回ごとの進め方」。
+  相談するか AI のおすすめで進めるかの線引きの正は `docs/autopilot/consultation.md` の「リリース確認の線引き」。
 - 人間の回の 2 回目より後（人間の回で NG が出て直したあと）は、同じ形で進める。ただし、前の回で人間が OK と答え、そのあとの直しが
   画面に触れていない観点は、worker が OK を引き継いでいる（観点の本文の `- 引き継ぎ: round R で OK`・確認ページのカードの
   「↩ round R から引き継ぎ」。答えは初めから OK で埋めてある・#3888）。**引き継いだ観点は組に入れず、確かめ直さない・画面も撮らない**。
@@ -81,13 +81,16 @@ autopilot が EPIC を Release Check にし、観点のコメント（`<!-- auto
 - 画面は**ホストの Chrome（`mcp__playwright-host__*`・headful）**で動かし、人間がホストの画面で操作を見られるようにする。
 - **観点ごとに、人間が観点を判定できる画面を撮る**（下の「画面を撮って確認ページに載せる」）。1 つの観点に何枚でもよい
   （操作の前と後、先生と生徒の画面、PC とスマホの幅 など）。組を終えるたびに確認ページに載せ、結果の報告に「確認ページに載せた」と書く。
-- 判定は人間が確認ページで行う（観点ごとの機能性・安全性・操作性）。AI は答えの文書（`answers/round-N`）を書かない。
-  AI の見立ては `aiNote` に書く。人間がチャットで答えたときだけ、AI がその答えを下書きに写す。
-- 人間が確認ページで「答えを送る」を押したら、AI が 3. の 4（`POST /delegate`）から続ける。
+- 人間は確認ページで、画面を見て**観点ごとに OK か「気になる」の 1 つ**を選ぶ（人間の決め・2026-12-28）。機能性・安全性・操作性を
+  確かめるのは AI の役目なので、人間に押させない・聞かない。AI の結果を `shots/round-N` の `aspects` に書く（ページは 1 行で見せ、
+  くわしい中身は畳む）。**確かめていないものは入れない**。本物のアカウントなどが要る観点では「今回は確かめない」も選べる
+  （OK と分けて記録し、リリースは止めない）。AI は答えの文書（`answers/round-N`）を書かない。AI の見立ては `aiNote` に書く。人間がチャットで答えたときだけ、AI がその答えを下書きに写す。
+- 人間が「答えた」と言ったら、**セッションの AI がすぐ** 3. の 4（`POST /delegate`）から続け、マージのお願い（3. の 5）まで止まらずに進める
+  （人間の決め・2026-12-28。別のセッションに受け渡しを頼んで 25 分空いた）。
 
 ### 相談を出す前に、セッションの AI が自分で評価する（#5319）
 
-決まりと欄の正は `docs/autopilot/README.md` の「相談の評価」。
+決まりと欄の正は `docs/autopilot/consultation.md` の「相談の評価」。
 
 - **前の AI のおすすめを、そのまま人間に渡さない。** 観点のコメントに書いてある影響・案の評価・根拠を、自分で画面と
   `docs/personas/README.md`・`docs/autopilot/learned/`・関係する `.claude/rules/` に当てて確かめてから出す。違っていたら、
@@ -126,7 +129,7 @@ autopilot が EPIC を Release Check にし、観点のコメント（`<!-- auto
 
 人間に、次の形で 1 回だけ伝える:
 
-- **概要は 3 行ほど**: 何の EPIC か・何を確かめるか・人間の手が要るところ（ログイン・実機など）。
+- **概要は 3 行ほど**: 何の EPIC か・何を確かめるか・人間の手が要るところ（ログインなど）。
 - **まとまりの一覧**: 観点を **3〜5 件ずつ**のまとまり（第 1 組・第 2 組…）に分ける。各組は題と Rn の番号だけ。
   - 並べ方は R1 からの順でなくてよい。**準備が同じもの**（同じモード・同じ作品・同じログイン）を同じ組にし、
     **人間の手が要るもの**は同じ組に寄せて、人間を呼ぶ回数を減らす。docs を読むだけのものは最後の組にする。
@@ -141,7 +144,7 @@ autopilot が EPIC を Release Check にし、観点のコメント（`<!-- auto
 予告は、**それだけの返事**にして出し、**人間の「進めて」を待ってから**画面を動かす。中身は次のとおり:
 
 - その組の Rn ごとに **1〜2 行**: 何をして、どうなれば OK か。
-- 人間の手が要るもの（ログイン・実機・感じ方の判断）。
+- 人間の手が要るもの（ログイン・感じ方の判断。iPad・スマホの実機での確認は頼まない）。
 - 副作用（stg のデータを変える・戻す、通報やメールが送られうる など）と、AI がどう元に戻すか。
 - その組で一緒に答えてもらう**決定待ち**（`D1` など）の一覧。人間の判断が要るものを先に書く。
 - その組の**相談**は、1 つごとに、先生と生徒への影響・案ごとの評価・おすすめと根拠・人間にしか決められない理由を書く。
@@ -161,7 +164,7 @@ autopilot が EPIC を Release Check にし、観点のコメント（`<!-- auto
 - 要所でスクリーンショットを撮り、OK の条件に当たる値（文言・状態・ダウンロードの中身など）は画面か `page.evaluate` で確かめる。
 - 観点の中の手順がまちがっている（docs の例がそのままでは動かない など）ときは、そのまま押し通さずに、見つけたこととして残す。
 - **人間に頼むこと**（AI ではできない・してはいけない操作）は、はっきり止まって頼む:
-  ログイン（Microsoft / Google）・実機への書きこみや電池での動作・音や見た目の感じ方の判断。
+  ログイン（Microsoft / Google）・マイコンのボードへの書きこみや電池での動作・音や見た目の感じ方の判断。
   頼むときは、何をして、終わったら何と言えばよいか（「済んだ」など）を書く。
 - 秘密の値（`DEV_BYPASS_TOKEN` など）は、会話と画面には出してよいが、GitHub・コミット・確認ページには書かない。
 
@@ -196,9 +199,9 @@ autopilot が EPIC を Release Check にし、観点のコメント（`<!-- auto
     （人間が 1 つずつマージすることになり、確認もまとめられない）。
   - 決定待ち・コメントで「後で」とされたものも、後回し（(a)）と同じにする。
   - 題名は日本語（`.claude/rules/communication.md`）。担当・Project #4（Status・Kind・Size）・🙋 は `.claude/rules/human-wait.md` の表に合わせる
-    （NG の直しと、見た目を変えない後回しの子は Sprint Backlog・🙋 なし。見た目を変える後回しの子は 🙋 あり＝モックアップで同意してから）。
+    （NG の直しは Sprint Backlog・🙋 なし。後回しの子は Icebox。フォローアップの EPIC を始めるときに動かす）。
     道具が**フォローアップの EPIC を作ったとき**（出力の `created` が true）は、その EPIC も Project #4 に入れ、
-    Kind=EPIC・Status=In Progress・AI Status=EPIC Decomposed・🙋・担当は元の EPIC と同じにする（「分解済みの EPIC」の形）。
+    Kind=EPIC・Status=Backlog・AI Status=EPIC Decomposed・🙋・列「段階」は `⏸ まだ設計できない`・担当は元の EPIC と同じにする（「分解済みの EPIC」の形）。
     **Project #4 には必ず入れる**（入れないと誰も見ずにたまる・#3785）。人間の判断が要るものは 🙋 を付けて、評価 `evaluation` を付けた質問を `bin/autopilot-ask` で出す（`.claude/rules/human-wait.md`）。
   - 本文の小さな直し（docs の例など）は、人間が「この topic で」と言えば、AI が topic 宛ての PR を作り、CI のあとマージしてよい（`.claude/rules/topic-branches.md`）。
 - 答えを **確認ページの db に下書きで書く**（`answers/round-N`・`status: "draft"`・下の形）。progress.json も更新する。
@@ -226,7 +229,8 @@ autopilot が EPIC を Release Check にし、観点のコメント（`<!-- auto
      これまでどおり人間に頼む: 「#<EPIC> の行の『答えを AI に渡す』（主ボタン『確認ページを開く』の右）を押してください」。
      断られた理由（`error` の文）を添える。
 5. 人間に報告する。渡せたときは「答えを AI に渡しました」と書き、次の人間の操作を添える:
-   全部 OK なら、release-check の worker が確かめたあと、topic → develop の PR を人間が GitHub で Approve してマージする
+   全部 OK なら、release-check の worker が確かめ、daemon が topic → develop の PR の draft を外す。AI は結果のコメント
+   （`autopilot-release-result` の `allOk=1`）と、PR が draft でないことを確かめてから、人間に GitHub での Approve とマージを頼む
    （マージの時間は問わない。本番へ出す時間はデプロイの側が守る。頼むときはリリースの分類を添える・
    `.claude/rules/merge-and-release.md` の「リリースの分類」）。NG があれば、worker が直しの sub-issue を作るのを待つ。
    Issue の番号・短い題名・PR の番号・GitHub の URL をそろえる（`.claude/rules/communication.md`）。
@@ -251,7 +255,8 @@ autopilot が EPIC を Release Check にし、観点のコメント（`<!-- auto
 ```json
 {"schema":1,"round":3,"updatedAt":1796688371442,
  "points":{"R1":{"shots":[{"asset":"600085e4…","caption":"保存したあと。単元1 の課題が先に並ぶ"}],
-                  "aiNote":"先生: 見出しの「単元」で迷わない。生徒: 名前の欄が無い"}}}
+                  "aiNote":"先生: 見出しの「単元」で迷わない。生徒: 名前の欄が無い",
+                  "aspects":{"function":"ok","safety":"ok","usability":"ok"}}}}
 ```
 
 - 1 つの観点に 12 枚まで。`caption`（200 字まで）は、その画面で何を見ればよいか（「保存したあと。〜が出る」）を書く。
@@ -266,7 +271,8 @@ autopilot が EPIC を Release Check にし、観点のコメント（`<!-- auto
  "decisions":[],"comment":"...","updatedAt":1796688371442}
 ```
 
-- `verdict` は `ok` / `ng`。まだ決まっていない Rn は `results` に入れない。
+- `verdict` は `ok` / `ng`（ページの「気になる」は `ng`）。まだ決まっていない Rn は `results` に入れない。
+- 「今回は確かめない」は `"verdict":"ok","unverified":true`。OK と書きかえない。
 - 確認ページが書いた下書きには、判定がまだ決まっていない Rn（`verdict: null`。メモと途中の `aspects` だけ）も入る。
   続きから始めるときは読んでよいが、送る前に外す（`normalizeReleaseReviewBody` が断る）。
 - 下書きを書くときは `updatedAt` をいまの時刻にする。ページは、自分が最後に保存したものより古い `updatedAt` の下書きを読み込まない。

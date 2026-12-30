@@ -18,6 +18,7 @@ const ROUND10 = fs.readFileSync(path.join(__dirname, 'fixtures', 'release-check-
 const BIN = path.join(__dirname, '..', 'bin');
 
 const EVALUATION = {
+    earlier: '生徒の帯は、先生が映した課題と同じ順にする（2026-12-10・#3141）',
     teacher: '授業の始まりに全画面で映すとき、映した課題と生徒の帯が違うと、口での指示が通らない',
     student: '授業の始まりに「今日の課題」を押すと、先生が映したものと違う課題に入ってしまう',
     options: { a: 'どの画面でも同じ課題になり、指示が 1 回で通る', b: '先生が選び直すまで食い違いが残る' },
@@ -36,7 +37,7 @@ const errorsOf = (q) => normalizeAskInput({ questions: Array.isArray(q) ? q : [q
 test('質問: 評価のそろった相談は通る。評価が無い・欄が欠けた相談は、足りない欄を言って止まる', () => {
     assert.equal(errorsOf(question()), '');
     assert.match(errorsOf(question({ evaluation: undefined })), /questions\[0\]\.evaluation/);
-    for (const [key, name] of [['teacher', '先生への影響'], ['student', '生徒への影響'], ['basis', 'おすすめの根拠'],
+    for (const [key, name] of [['earlier', '前の決め'], ['teacher', '先生への影響'], ['student', '生徒への影響'], ['basis', 'おすすめの根拠'],
         ['learned', '当たる学びと決まり'], ['humanOnly', '人間にしか決められない理由']]) {
         assert.match(errorsOf(question({}, { [key]: ' ' })), new RegExp(name), key);
     }
@@ -50,6 +51,22 @@ test('質問: 影響は「無い」だけでは通らない。学びは文書の
     assert.equal(errorsOf(question({}, { student: '影響は無い（autopilot の中だけの変更で、生徒の画面は変わらない）' })), '');
     assert.equal(errorsOf(question({}, { learned: '無い' })), '');
     assert.match(errorsOf(question({}, { learned: 'たぶん当たるものがある' })), /当たる学びと決まり/);
+});
+
+test('質問: 前の決めは、日付と番号のある中身か、探した言葉のある「無かった」だけを受ける', () => {
+    for (const earlier of ['無かった（探した言葉: nil・不定・値が無い）', '前の決め: nil は不定とする（12/10・#3141）',
+        '日本語タブだけの言葉は使わない（2026-12-25・docs/dncl/README.md）']) {
+        assert.equal(errorsOf(question({}, { earlier })), '', earlier);
+    }
+    for (const earlier of ['無かった', '無かった（探した言葉: ）', 'nil は不定とする', 'nil は不定とする（#3141）', 'nil は不定とする（2026-12-10）', 'たぶん無い']) {
+        assert.match(errorsOf(question({}, { earlier })), /前の決め/, earlier);
+    }
+});
+
+test('質問: 前の決めは、質問のコメントのいちばん上の評価に出る', () => {
+    const body = renderMonitorQuestionsComment(1, 1, [question()]);
+    assert.ok(body.includes(`- 前の決め: ${EVALUATION.earlier}`));
+    assert.ok(body.indexOf('- 前の決め:') < body.indexOf('- 先生への影響:'));
 });
 
 test('質問: 作る側の都合だけの根拠は通らない。先生と生徒への影響から評価し直せば通る', () => {
@@ -116,6 +133,7 @@ test('質問のコメント: 人間が評価を読める。評価の無い古い
 const CONSULT = [
     '### R1. 相談: 2 つのカードのまとめ方',
     '- 開く: 先生のストリーム',
+    `- 前の決め: ${EVALUATION.earlier}`,
     '- 選んでほしいこと: (a)（おすすめ）1 つにまとめる。(b) このまま',
     `- 先生への影響: ${EVALUATION.teacher}`,
     `- 生徒への影響: ${EVALUATION.student}`,
@@ -130,7 +148,7 @@ const problems = (lines) => rc.consultationProblems(rc.parseReleaseCheckPoints(c
 test('観点: 評価のそろった相談と、相談でない観点は通る。欄が欠けると、観点の番号と欄の名前を言う', () => {
     assert.deepEqual(problems(CONSULT), []);
     assert.deepEqual(problems(['### R1. 保存できる', '- する: 「クラスを選んでください」と出たら選ぶ', '- OK: 保存される']), []);
-    for (const name of ['先生への影響', '生徒への影響', '案の評価', 'おすすめの根拠', '当たる学びと決まり', '人間にしか決められない理由']) {
+    for (const name of ['前の決め', '先生への影響', '生徒への影響', '案の評価', 'おすすめの根拠', '当たる学びと決まり', '人間にしか決められない理由']) {
         const got = problems(CONSULT.filter((l) => !l.startsWith(`- ${name}`)));
         assert.equal(got.length, 1, name);
         assert.match(got[0], new RegExp(`^R1: .*${name}`));

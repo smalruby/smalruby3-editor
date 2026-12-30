@@ -15,7 +15,8 @@ export {};
  *   docker compose run --rm -w /app/infra/smalruby-classroom infra npm run test:integration
  *   （.env に CLASSROOM_API_ENDPOINT が設定されている必要があります）
  *
- *   教師フローのテストには GOOGLE_ID_TOKEN が必要です:
+ *   教師フローのテストは、.env の DEV_BYPASS_TOKEN（stg のみ有効）で動きます。どちらのトークンも無いと skip されます。
+ *   本物の先生のトークンで流すときは GOOGLE_ID_TOKEN を渡します（こちらを優先）:
  *   GOOGLE_ID_TOKEN=eyJ... npm run test:integration
  *   （ブラウザの開発者ツールで取得: Smalruby でクラスモーダルを開き、教師ログイン後に
  *     コンソールで window._classroomIdToken を参照）
@@ -26,9 +27,10 @@ export {};
 export {};
 
 const ENDPOINT = process.env.CLASSROOM_API_ENDPOINT || '';
-const GOOGLE_ID_TOKEN = process.env.GOOGLE_ID_TOKEN || '';
 // 教師フローの自動テスト用バイパストークン（stg のみ有効。.env.stg の DEV_BYPASS_TOKEN）
 const DEV_BYPASS_TOKEN = process.env.DEV_BYPASS_TOKEN || '';
+// 教師フローのトークン。無ければバイパストークンで流す（skip されたまま、古くなったテストに気づけないのを防ぐ）
+const GOOGLE_ID_TOKEN = process.env.GOOGLE_ID_TOKEN || DEV_BYPASS_TOKEN;
 
 /** HTTP リクエストヘルパー */
 async function request(
@@ -808,7 +810,7 @@ describe('存在しないルート', () => {
 });
 
 // ---------------------------------------------------------------------------
-// 教師フロー（GOOGLE_ID_TOKEN が設定されている場合のみ実行）
+// 教師フロー（GOOGLE_ID_TOKEN か DEV_BYPASS_TOKEN が設定されている場合のみ実行）
 // ---------------------------------------------------------------------------
 const describeIfToken = GOOGLE_ID_TOKEN ? describe : describe.skip;
 const teacherHeaders = { Authorization: `Bearer ${GOOGLE_ID_TOKEN}` };
@@ -912,14 +914,14 @@ describeIfToken('教師フロー — クラス CRUD', () => {
     // --- 生徒参加 → 提出 → 返却 の E2E フロー ---
     let sessionToken: string;
 
-    test('POST /classrooms/lookup — 参加コードで検索（className/assignmentName は含まない）', async () => {
+    test('POST /classrooms/lookup — 参加コードで検索（className/assignmentName を含む）', async () => {
         const { status, data } = await request('POST', '/classrooms/lookup', {
             joinCode,
         });
         expect(status).toBe(200);
         expect(data.classroomId).toBe(classroomId);
-        expect(data.className).toBeUndefined();
-        expect(data.assignmentName).toBeUndefined();
+        expect(data.className).toEqual(expect.any(String));
+        expect(data.assignmentName).toBe('更新後の課題名');
         expect(data.studentCount).toBeDefined();
         expect(data.takenSeats).toEqual([]);
     });
@@ -952,7 +954,7 @@ describeIfToken('教師フロー — クラス CRUD', () => {
         const { status, data } = await request(
             'POST',
             `/classrooms/${classroomId}/submissions`,
-            { projectName: 'テストプロジェクト', screenshotCount: 1 },
+            { projectName: 'テストプロジェクト', projectNameWritten: true, screenshotCount: 1 },
             { Authorization: `Bearer ${sessionToken}` },
         );
         expect(status).toBe(201);
@@ -973,12 +975,14 @@ describeIfToken('教師フロー — クラス CRUD', () => {
         const submissions = data.submissions as Array<{
             memberId: string;
             projectName: string;
+            projectNameWritten: boolean | null;
             status: string;
         }>;
         expect(submissions.length).toBeGreaterThanOrEqual(1);
         const sub = submissions.find(s => s.memberId === 'seat-01');
         expect(sub).toBeDefined();
         expect(sub!.projectName).toBe('テストプロジェクト');
+        expect(sub!.projectNameWritten).toBe(true);
         expect(sub!.status).toBe('submitted');
     });
 
@@ -1019,6 +1023,48 @@ describeIfToken('教師フロー — クラス CRUD', () => {
         expect(submission).toBeDefined();
         expect(submission!.status).toBe('returned');
         expect(submission!.teacherComment).toBe('よくできました');
+    });
+
+    test('出し直すと前のコメントが残り、消えた提出の返却は 409 submissionReplaced (#5513)', async () => {
+        const student = { Authorization: `Bearer ${sessionToken}` };
+        const list = async () => {
+            const res = await request('GET', `/classrooms/${classroomId}/submissions`, null, teacherHeaders);
+            return (res.data.submissions as Array<Record<string, unknown>>).filter(s => s.memberId === 'seat-01');
+        };
+        const [first] = await list();
+        const patch = (id: unknown, body: Record<string, unknown>) =>
+            request('PATCH', `/classrooms/${classroomId}/submissions/${id as string}`, body, teacherHeaders);
+
+        // 返却したあとでも印を付けられる
+        expect((await patch(first.submissionId, { resubmitRequested: true })).status).toBe(200);
+        expect((await list())[0].resubmitRequested).toBe(true);
+
+        const again = await request(
+            'POST', `/classrooms/${classroomId}/submissions`, { projectName: '出し直し' }, student,
+        );
+        expect(again.status).toBe(201);
+        expect(await list()).toEqual([expect.objectContaining({
+            submissionId: again.data.submissionId,
+            status: 'submitted',
+            teacherComment: null,
+            previousTeacherComment: 'よくできました',
+            resubmitRequested: false,
+        })]);
+
+        const late = await patch(first.submissionId, { status: 'returned', teacherComment: '届かない' });
+        expect(late.status).toBe(409);
+        expect(late.data.reason).toBe('submissionReplaced');
+        expect(await list()).toHaveLength(1);
+
+        const mark = await patch(again.data.submissionId, { resubmitRequested: true });
+        expect(mark.status).toBe(400);
+        const verify = await request('POST', '/classrooms/verify-session', null, student);
+        expect(verify.data.submission).toMatchObject({
+            status: 'submitted', previousTeacherComment: 'よくできました', resubmitRequested: false,
+        });
+        const mine = await request('GET', `/classrooms/${classroomId}/my-class-submissions`, null, student);
+        expect(mine.status).toBe(200);
+        expect(mine.data.currentExpired).toBe(false);
     });
 
     test('DELETE /classrooms/{id}/members/me — 生徒退出', async () => {
@@ -1134,11 +1180,12 @@ describeIfToken('教師フロー — 強制退室 (kick) と verify-session の 
         expect(data.sessionToken).not.toBe(sessionTokenA);
     });
 
-    test('上書き後、元の sessionToken (A) は 401 になる (tombstone は B の join で消滅)', async () => {
-        const { status } = await request('POST', '/classrooms/verify-session', null, {
+    test('上書き後も、元の sessionToken (A) は 410 reason=kicked のまま (kick の印が別の行に残る・#1821)', async () => {
+        const { status, data } = await request('POST', '/classrooms/verify-session', null, {
             Authorization: `Bearer ${sessionTokenA}`,
         });
-        expect(status).toBe(401);
+        expect(status).toBe(410);
+        expect(data.reason).toBe('kicked');
     });
 
     // Cleanup

@@ -24,6 +24,8 @@
 - 目録（index.json）の、その単元の項目を書きかえる（ほかの単元・upcoming・moved はそのまま）。
   時間ごとに、中身が最後に変わった単元の版（contentVersion）を書く。版のフォルダを古いほうへたどり、中身（assignment.json の
   版を除いたものと資料のファイル）が同じあいだの最も古い版にする（クラス管理が「新しい版」の知らせを出すかに使う）。
+- 年度（UNIT の schoolYear。必ず書く）と、どの単元の代わりにいつから前に出るか（replaces。新しい年度版だけ）は、
+  目録にだけ書く。unit.json・assignment.json には書かない（公開した版のフォルダを変えないため）。
 - 生徒向けの単元の入口（<単元>/index.html。最新だけに置く）を、目録から作り直す（unit-page.mjs）。
 - 最後に、先生向けのページ（入口・学校の種類・<単元>/teacher/）を目録から作り直す（pages/build.mjs）。
 """
@@ -43,6 +45,12 @@ VERSION_DIR_RE = re.compile(r'^v\d')
 def check_name(name):
     if not NAME_RE.match(name) or name in RESERVED or VERSION_DIR_RE.match(name):
         raise SystemExit(f'cannot use the name: {name}')
+
+
+def check_school_year(unit):
+    year = unit.get('schoolYear')
+    if not isinstance(year, int) or isinstance(year, bool):
+        raise SystemExit(f"write schoolYear (such as 2026) in UNIT: {unit['name']}")
 
 
 def write_json(path, data):
@@ -282,10 +290,14 @@ def carry_unit_files(vdir, new_vdir, unit_name, renamed):
 def index_entry(unit, version, content=None):
     meta = unit_meta(unit, version)
     content = content or {}
+    edition = {'schoolYear': unit['schoolYear']}
+    if unit.get('replaces'):
+        edition['replaces'] = unit['replaces']
     return {
         'name': meta['name'],
         'version': version,
         'title': meta['title'],
+        **edition,
         'schoolType': meta['schoolType'],
         'grade': meta['grade'],
         'subject': meta['subject'],
@@ -314,7 +326,8 @@ def update_index(dest_root, unit, version):
     content = content_versions(os.path.join(dest_root, unit['name']), unit, version)
     units = [u for u in index.get('units', []) if u['name'] != unit['name']]
     units.append(index_entry(unit, version, content))
-    units.sort(key=lambda u: (SCHOOL_TYPES.index(u['schoolType']), u['order']))
+    # 年度版どうしは order が同じ。どちらを後に公開しても、古い年度から並べる
+    units.sort(key=lambda u: (SCHOOL_TYPES.index(u['schoolType']), u['order'], u.get('schoolYear', 0)))
     write_json(path, {
         'schemaVersion': SCHEMA_VERSION,
         'license': LICENSE,
@@ -360,6 +373,7 @@ def publish(dest_root, unit, version, out_dir, replace_unreleased=False):
     if not VERSION_RE.match(version):
         raise SystemExit(f'version must be x.y.z: {version}')
     check_name(unit['name'])
+    check_school_year(unit)
     for t in unit['times']:
         check_name(t['name'])
     # 名前を変えた時間の古い版を写せるかは、何も置く前に確かめる

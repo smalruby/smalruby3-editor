@@ -50,6 +50,19 @@ const _initialize = () => {
 };
 
 /**
+ * Clear the cached Microsoft session (MSAL token cache in sessionStorage).
+ */
+export const clearMicrosoftAuth = () => {
+    // Clear all MSAL-related entries from sessionStorage
+    const msalKeys = Object.keys(sessionStorage).filter((k) => k.startsWith('msal.'));
+    msalKeys.forEach((k) => sessionStorage.removeItem(k));
+
+    // Reset the MSAL instance so a fresh one is created on next login
+    _msalInstance = null;
+    _initPromise = null;
+};
+
+/**
  * Request a Microsoft ID token via popup login.
  * Tries silent acquisition from cache first; falls back to interactive popup.
  * @returns {Promise<string>} The ID token string.
@@ -109,6 +122,14 @@ export const refreshMicrosoftIdToken = async () => {
         forceRefresh: true,
     });
 
+    // Logged out meanwhile: MSAL has just written the account to sessionStorage again (#5461).
+    if (_msalInstance !== msalInstance) {
+        // Another login may be going on: take back only this account, not the state of that login.
+        if (_initPromise) await msalInstance.clearCache({ account: accounts[0] });
+        else clearMicrosoftAuth();
+        throw new Error('Logged out during the Microsoft silent refresh');
+    }
+
     if (!result.idToken) {
         throw new Error('Microsoft silent refresh failed');
     }
@@ -121,16 +142,3 @@ export const refreshMicrosoftIdToken = async () => {
  * @returns {boolean} True if MICROSOFT_CLIENT_ID is set.
  */
 export const isMicrosoftAuthAvailable = () => Boolean(MICROSOFT_CLIENT_ID);
-
-/**
- * Clear the cached Microsoft session (MSAL token cache in sessionStorage).
- */
-export const clearMicrosoftAuth = () => {
-    // Clear all MSAL-related entries from sessionStorage
-    const msalKeys = Object.keys(sessionStorage).filter((k) => k.startsWith('msal.'));
-    msalKeys.forEach((k) => sessionStorage.removeItem(k));
-
-    // Reset the MSAL instance so a fresh one is created on next login
-    _msalInstance = null;
-    _initPromise = null;
-};

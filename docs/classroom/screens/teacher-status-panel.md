@@ -1,13 +1,13 @@
-# 先生: いまの課題の状況（フローティングパネル）
+# 先生: 課題の状況（フローティングパネル）
 
 - **部品**: `classroom-teacher-panel.jsx`
-- **前の画面**: [メニューバーの「クラス管理」](teacher-menu.md) →「いまの課題の状況」
+- **前の画面**: [メニューバーの「クラス管理」](teacher-menu.md) →「課題の状況」
 - **画像の撮り直し**: 撮るスクリプトが無い（手で撮る）。動きは `tools/playwright-verify/verify-teacher-status-panel.mjs` が確かめる
   （40 席・退室依頼 3 件が 1300×600 に収まる・出したままブロックをドラッグできる・位置の記憶・最小化・承認）
 
-クラス管理はフルスクリーンなので、開いている間はスモウルビーを操作できません。先生メニューの「いまの課題の状況」は、**着席・提出状況を出したまま操作を続けられる**ドラッグ可能なパネルです。オーバーレイはクリックを素通しするので、パネルの外ではステージ・ブロック・メニューバーをそのまま使えます。
+クラス管理はフルスクリーンなので、開いている間はスモウルビーを操作できません。先生メニューの「課題の状況」は、**着席・提出状況を出したまま操作を続けられる**ドラッグ可能なパネルです。オーバーレイはクリックを素通しするので、パネルの外ではステージ・ブロック・メニューバーをそのまま使えます。
 
-![いまの課題の状況（1300×600・40 席・退室依頼 3 件）](../screenshots/0220-teacher-status-panel.png)
+![課題の状況（1300×600・40 席・退室依頼 3 件）](../screenshots/0220-teacher-status-panel.png)
 
 ![最小化した状態](../screenshots/0221-teacher-status-panel-minimized.png)
 
@@ -17,9 +17,9 @@
 |------|------|-------------|
 | ヘッダー | ドラッグで移動。位置は localStorage `smalruby:classroomTeacherPanelPosition` に記憶し、画面外にはみ出す位置は画面内に戻す | `classroom-teacher-panel-header` |
 | 更新 / 最小化 / 閉じる | 手動更新（メンバー・提出と課題の一覧を取り直す）。↻ の名前とツールチップは「読み込み直す」（クラス管理の ↻ はどこでも同じ名前）。最小化するとヘッダーだけになり、`着席/定員 · 提出/参加` と退室依頼の有無をヘッダーに出す | `classroom-teacher-panel-refresh` / `classroom-teacher-panel-minimize` / `classroom-teacher-panel-close` |
-| 課題 | 最近の課題（アーカイブを除く・新しい順に 8 件）から切り替える。選んだ課題は「いまの課題を開く」と同じ「いまの課題」になる。入力欄の形（白地・1px の枠・角丸 4px・高さ 30px）で、左にいつも見えるラベル「課題」（R1） | `classroom-teacher-panel-assignment` |
-| 数の札 | 丸い小さな札を 1 行に並べる（［授業］の行の札と同じ色）。「着席（目安） N / 定員」（淡い青）・「提出 N / 参加数」（緑）・退室依頼があるときだけ「席を待っている N」（淡いオレンジ）。着席は `isMemberSeated()`（直近 1 時間にクラスの画面を開いた）の目安で、tooltip でそう説明する | `classroom-teacher-panel-seated` / `classroom-teacher-panel-submitted` / `classroom-teacher-panel-kick-count` |
-| 座席ミニグリッド | 8 列。#1196 の状態アイコン（着席・提出・退室依頼）と、メンバータブと同じ[座席の色](../ui-ux.md#座席の色)（小さな座席なので空席の点線は 1px）。セルを押すと、クラス管理でその課題のメンバー詳細を開く（パネルは最小化） | `classroom-teacher-panel-seat-<N>` |
+| 課題 | 最近の課題（アーカイブを除く・新しい順に 8 件）から切り替える。選んだ課題は「前に開いた課題を開く」と同じ「前に開いた課題」になる。入力欄の形（白地・1px の枠・角丸 4px・高さ 30px）で、左にいつも見えるラベル「課題」（R1） | `classroom-teacher-panel-assignment` |
+| 数の札 | 丸い小さな札を 1 行に並べる（［授業］の行の札と同じ色）。「着席（目安） N / 定員」（淡い青）・「提出 N / 参加数」（緑）・退室依頼があるときだけ「席を待っている N」（淡いオレンジ）。着席は `isMemberSeated()`（直近 1 時間にクラスの画面を開いた。別の課題へ移った生徒は数えない）の目安で、tooltip でそう説明する | `classroom-teacher-panel-seated` / `classroom-teacher-panel-submitted` / `classroom-teacher-panel-kick-count` |
+| 座席ミニグリッド | 8 列。#1196 の状態アイコン（着席・提出・退室依頼）と、メンバータブと同じ[座席の色](common.md#座席の色)（小さな座席なので空席の点線は 1px）。セルを押すと、クラス管理でその課題のメンバー詳細を開く（パネルは最小化） | `classroom-teacher-panel-seat-<N>` |
 | 座席の色の凡例 | 座席のすぐ下に「▢ 空席 ■ 参加済み ■✓ 提出済み ■↩ 返却済み」を 1 行で（メンバータブ・映す画面と同じ言葉。レッスンの課題では「▢ 空席 ■ まだ ■ とちゅう ■★ 課題クリア ! 10 分以上」） | `classroom-teacher-panel-seat-color-legend` / `classroom-teacher-panel-seat-legend` |
 | 席を待っている生徒 | この課題で席を待っている生徒。席番号・いまの席の人のニックネームと［席を用意する］/［ことわる］。ボタンはクラス管理のボタンと同じ Scratch の形（角丸 4px・太字）で、小さなパネルなので高さ 30px。［席を用意する］は濃いオレンジの塗り、［ことわる］は副ボタンと同じ白地に青の文字 | `classroom-teacher-panel-kick-request` / `classroom-teacher-panel-kick-approve` / `classroom-teacher-panel-kick-reject` |
 

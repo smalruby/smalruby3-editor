@@ -117,14 +117,14 @@ Runner はこの短語を pane で検出してから `AUTOPILOT_RESULT_FILE` を
 | `number` | number（必須） | 作った Issue の番号 |
 | `size` | `"small"`\|`"middle"`\|`"large"` \| 省略 | worker の見立て。無ければ small |
 | `sameCode` | boolean \| 省略 | 親の PR と同じコードに触るか（既定 true）。true で親の PR が開いていれば、daemon が本文に `autopilot-after: #<親>` を足す |
-| `mode` | `"autopilot"` \| `"ask"` \| `"human-task"` \| `"epic"` \| `"deferred"` \| 省略 | 既定 `autopilot`（Sprint Backlog・🙋 なし）。`ask` は仕様・方針の選択やモックアップが要るもの（Sprint Backlog + 🙋 + 質問）。`human-task` は人間しかできない作業（Backlog + 🙋）。`epic` は `tools/autopilot/bin/epic-followup` が作った「<EPIC> のフォローアップ」の EPIC（Kind=EPIC・In Progress・AI Status=EPIC Decomposed・🙋。base / after は書かない・#3905）。`deferred` はレビューから後続の EPIC へ出したもの（Icebox・🙋 なし。daemon が作るので worker は書かない・#5391） |
+| `mode` | `"autopilot"` \| `"ask"` \| `"human-task"` \| `"epic"` \| `"deferred"` \| 省略 | 既定 `autopilot`（Sprint Backlog・🙋 なし）。`ask` は仕様・方針の選択やモックアップが要るもの（Sprint Backlog + 🙋 + 質問）。`human-task` は人間しかできない作業（Backlog + 🙋）。`epic` は `tools/autopilot/bin/epic-followup` が作った「<EPIC> のフォローアップ」の EPIC（Kind=EPIC・Backlog・AI Status=EPIC Decomposed・🙋。base / after は書かない・#3905）。`deferred` はレビューから後続の EPIC へ出したもの（Icebox・🙋 なし。daemon が作るので worker は書かない・#5391） |
 | `questions` | object[] | `mode:"ask"` のときだけ・必須。`questions[]` と同じ形で、質問ごとに `evaluation`（相談の評価）も必須。無いと結果は不正になる（#5319）。daemon が follow-up の Issue とモニターに出す |
 | `reason` | string \| 省略 | 何を判断してほしいか（質問のコメントの「理由」に出る） |
 
 daemon がすること（既に値があるものは上書きしない・閉じた Issue は入れない）:
 
 - Project に入れて Status（`human-task` は Backlog、ほかは Sprint Backlog）・Kind=Issue・Size を書く
-  （`epic` は Status=In Progress・Kind=EPIC・AI Status=EPIC Decomposed）。
+  （`epic` は Status=Backlog・Kind=EPIC・AI Status=EPIC Decomposed）。
 - 本文に `autopilot-after:` が既にあれば（親でない番号でも）足さない（フォローアップの EPIC の子は元の EPIC を待つ）。
 - `🤖 autopilot` を付け、担当がいなければ daemon の担当（`AUTOPILOT_ASSIGNEE`）を付ける。`ask` / `human-task` は 🙋 も付ける。
 - 本文の行頭に、無ければ `autopilot-base: <topic>`（親の base が `topic/...` で、その topic がまだあるとき。🧱 infra は除く）と
@@ -156,7 +156,7 @@ Bot のトークンが取れない（鍵のファイルが無い）など、環�
 | `text` | string（必須） | 何を選んでほしいか |
 | `options` | object[]（1 件以上） | 選択肢 `{key, label, desc?, recheck?}`。`key` は英数字・`_`・`-`（16 字まで）、`label` は短い名前、`desc` は一行の説明。`recheck` は任意の `{days: 1〜90 の整数, what?: 1 行（500 字まで）}`（#4299）: 人間がこの選択肢を選ぶと、daemon が本文に `autopilot-recheck:`（JST の今日から days 日後）と `autopilot-recheck-what:`（what）を書き、Status を Icebox にして 🙋 を外す（README の「外のものを待つ Issue の確かめ直し」）。1 問に 1 つまで |
 | `recommended` | string \| 省略 | AI の推奨（`options` の `key` のどれか） |
-| `evaluation` | object（`request` を書くときのほかは**必須**。無いと結果は不正になる・#5331） | 相談の評価 `{teacher, student, options:{<key>: 文}, basis, learned, humanOnly, reviewed?}`（`consultation.js`・#5319）。欄の意味と決まりは README の「相談の評価」。`recommended` と 2 つ以上の選択肢も必須になる |
+| `evaluation` | object（`request` を書くときのほかは**必須**。無いと結果は不正になる・#5331） | 相談の評価 `{earlier, teacher, student, options:{<key>: 文}, basis, learned, humanOnly, reviewed?}`（`consultation.js`・#5319）。欄の意味と決まりは [`consultation.md`](consultation.md) の「相談の評価」。`recommended` と 2 つ以上の選択肢も必須になる |
 | `request` | string \| 省略 | 人間にしかできない作業の頼みのとき、`evaluation` のかわりに書く理由。`options` の `key` は `done` / `cannot` だけ |
 
 worker は、結果を先に `$AUTOPILOT_RESULT_FILE.draft` に書き、`tools/autopilot/bin/consult-check --result` を通してから `mv` で置く
@@ -182,7 +182,8 @@ worker は、結果を先に `$AUTOPILOT_RESULT_FILE.draft` に書き、`tools/a
  "questions":[{"id":"q1","text":"緑の旗をどう扱いますか",
    "options":[{"key":"a","label":"旗を残す","desc":"いまの見た目のまま"},{"key":"b","label":"旗を消す"}],
    "recommended":"a",
-   "evaluation":{"teacher":"「緑の旗を押して」と口で指示するので、消えると授業の始まりの案内を教え直すことになる",
+   "evaluation":{"earlier":"無かった（探した言葉: 緑の旗・始め方・スタート）",
+     "teacher":"「緑の旗を押して」と口で指示するので、消えると授業の始まりの案内を教え直すことになる",
      "student":"作品を動かすときに旗を探す。消えると、2〜3 週あいたあとに始め方が分からず止まる",
      "options":{"a":"いまの指示のまま動かせる","b":"見た目は減るが、別の始め方を教え直す"},
      "basis":"先生の口での指示と、生徒が覚えた始め方が変わらないため",
@@ -211,7 +212,7 @@ worker の結果の `questions` も同じ（`evaluation` も必須。次の例�
 `replace: true`（`bin/autopilot-ask --replace`）は、答え済みでまだ worker に渡していない質問も置き換えてよいと明示する
 （既定は 409 `answers not yet delivered`。worker が来ない Issue でだけ使う。README の「モニターで答える」）。
 
-**人間に作業を頼むとき**（ログを置いてほしい・実機で確かめてほしい など・#2719）も、コメントで頼むだけにせず、
+**人間に作業を頼むとき**（ログを置いてほしい・本物のアカウントで確かめてほしい など・#2719）も、コメントで頼むだけにせず、
 決まった形の質問にする。worker は結果の `questions` に書く（daemon が `bin/autopilot-ask` と同じ質問のコメントを書き、
 モニターの「答える」に出す）。セッションの AI は `bin/autopilot-ask` を使う。どちらも、相談ではないので、
 `evaluation` のかわりに `"request":"<人間にしかできない理由>"` を書く。こうすると、人間がモニターで答えたときに
@@ -228,7 +229,7 @@ worker の結果の `questions` も同じ（`evaluation` も必須。次の例�
 
 #### 2.3.1 人間のサポート・セッションでの共同作業を頼む（`hitlKind:"assist"`・#3821）
 
-質問に答えるだけでは片づかないもの（Google Cloud のコンソールの操作・ログイン・実機・権限の付与、セッションの AI と
+質問に答えるだけでは片づかないもの（Google Cloud のコンソールの操作・ログイン・権限の付与、セッションの AI と
 一緒に調べる・人間のログインを借りて確かめる）は、ただ止まらずに**頼み**として返す。状態は増やさない
 （Status は今と同じ Blocked + 🙋・新しい AI Status は無い）。
 
@@ -384,7 +385,7 @@ PR の base が `topic/...` の Issue（EPIC の sub-issue）では、daemon が
 |---|---|---|
 | `mustCount` | number（0 以上の整数） | **review**: このレビューで直しきれず残った Must の数。daemon が次を決める（0 → topic へ自動マージ待ち / あり → address-review が直す / 3 回直しても残る → その sub-issue だけ Blocked + 🙋） |
 | `round` | number（1 以上の整数） | **review**: まとめコメントの round。直した回数 = round − 1 |
-| `hitlKind` | `"diverge"`\|`"must-exhausted"`\|`"environment"`\|`"design"`\|`"assist"`\|`"behavior"`\|`"story"`\|`"security"` | `signal=hitl` の理由。`assist` は頼み（§2.3.1）。`story` は合意したストーリーが成り立たないとき。`design` は EPIC そのものの設計の承認。**EPIC の子の review と自動の address-review では、`story` / `security` / `environment` / `assist` 以外の 🙋 を daemon が受け取らない**: 後続の EPIC の Issue にして、もう一度 review を起動する（同じ PR で 3 回まで・`deferral.js`・[決め方の約束](decision-promises.md)）。triage / discuss / decompose で決まった理由以外の 🙋 は「想定外の確認」として決定待ちに載せる（🙋 は残す） |
+| `hitlKind` | `"diverge"`\|`"must-exhausted"`\|`"environment"`\|`"design"`\|`"assist"`\|`"behavior"`\|`"story"`\|`"security"` | `signal=hitl` の理由。`assist` は頼み（§2.3.1）。`story` は合意したストーリーが成り立たないとき（`questions` を付ける。無ければ本体が既定の質問を付けてモニターに載せる・`withStoryQuestion`）。`design` は EPIC そのものの設計の承認。**EPIC の子の review と自動の address-review では、`story` / `security` / `environment` / `assist` 以外の 🙋 を daemon が受け取らない**: 後続の EPIC の Issue にして、もう一度 review を起動する（同じ PR で 3 回まで・`deferral.js`・[決め方の約束](decision-promises.md)）。triage / discuss / decompose で決まった理由以外の 🙋 は「想定外の確認」として決定待ちに載せる（🙋 は残す） |
 | `decisions` | object[] | EPIC の「決定待ち」に載せるもの。daemon が EPIC の Issue のまとめコメント（`<!-- autopilot-epic-decisions count=N -->`・1 つ）に書き足す。**worker はそのコメントを書かない** |
 
 `decisions[]` の 1 件:
@@ -394,12 +395,14 @@ PR の base が `topic/...` の Issue（EPIC の sub-issue）では、daemon が
 | `kind` | `"follow-up"`\|`"as-agreed"`\|`"not-adopted"`\|`"ai-decision"`\|`"two-way"`\|`"diverge"` | 入れずに後続の EPIC へ出す（daemon が Issue を作る）/ 合意のとおりで直すものが無い / 採用しなかった FYI / AI が決めた / 2 案（別ブランチあり）/ 3 案以上（止める）。review の古い形の `question` と、`ref` が `Q<n>` の `not-adopted` は `follow-up` として扱う。daemon 自身は `must-exhausted` / `unexpected-hitl` も書く |
 | `title` | string（必須） | 何を |
 | `basis` | string \| null | `as-agreed` の根拠（受け入れ基準の番号・ストーリーの番号・同意したモックアップなど）。無ければ後続へ出す |
+| `bugBasis` | string \| null | `follow-up` が既存の不具合のときの根拠（どこに何と書いてあり、いまどう違うか）。あれば後続の Issue に `🐞 既存の不具合`、無ければ `📐 仕様の変更` のラベルを付ける |
+| `privacy` | string \| null | `follow-up` が個人情報に関わるときの中身（だれの何が、だれに見える・どこに残るか）。あれば後続の Issue に `🔒 個人情報` のラベルも付ける |
 | `followUp` | number \| null | 後続の Issue の番号（daemon が書く） |
 | `ref` | string \| null | review の指摘 ID（`Q1` など） |
 | `recommendation` | string \| null | AI の案 |
 | `alternatives` | string[] | ほかの案。文字列 1 つや `{title, desc}` の並びで書かれたときは、daemon が文字列の配列に寄せる（不正にはしない） |
 | `adopted` | string \| null | 入れたのはどちらか |
-| `evaluation` | object | 相談の評価 `{teacher, student, basis}`（各 300 字まで・#5331）。`kind` が `two-way` / `diverge` のときに書く。無くても結果は不正にしないが、`consult-check --result` と確認ページの下書きが止まる（README の「相談の評価」） |
+| `evaluation` | object | 相談の評価 `{teacher, student, basis}`（各 300 字まで・#5331）。`kind` が `two-way` / `diverge` のときに書く。無くても結果は不正にしないが、`consult-check --result` と確認ページの下書きが止まる（[`consultation.md`](consultation.md) の「相談の評価」） |
 | `pr` / `altPr` | number \| null | PR（省略時は daemon が補う）/ 別案の draft PR |
 | `preview` / `altPreview` | string \| null | プレビューの URL |
 
@@ -441,7 +444,10 @@ PR の base が `topic/...` の Issue（EPIC の sub-issue）では、daemon が
   含まれると **push しない**（`route=refused`・終了コード 3）。worker は PR を作らずに止まり、
   変えたい差分を Issue にコメントして `signal:"hitl"` で人間に返す（`autopilot-implement.md` の 3.5）。
   個人のトークンで代わりに push・PR 作成をしない（脅威 T11・#2902）。
-- **プレビューの費用**: 次に読むのが AI のレビューだけの push（implement・AI のレビューに答える address-review）は、
+- **画面の確かめは CI のプレビューで行う**（#5567）: 画面を変えた push には `[skip preview]` を付けず、
+  `tools/autopilot/bin/preview-status --pr <PR> --wait 9` で待ってから確かめる。手元の dev server は例外で、
+  `tools/autopilot/bin/dev-server` だけで動かす（コンテナで 1 つ・最長 15 分）。
+- **プレビューの費用**: 画面の確かめが要らず、次に読むのが AI のレビューだけの push（implement・AI のレビューに答える address-review）は、
   最後の commit の本文に `[skip preview]` だけの行を足し（`-m "[skip preview]"`）、CI にブランチのプレビューを作らせない（テストは流れる）。
   人間のレビューに戻る push・resolve-conflict の merge には付けない。プレビューで確かめる verify は、
   `tools/autopilot/bin/preview-status --pr <PR>` が `stale` なら空の commit を印なしで push して作らせる。
@@ -477,6 +483,7 @@ PR の base が `topic/...` の Issue（EPIC の sub-issue）では、daemon が
 | `AUTOPILOT_PHASE` | 実行フェーズ名 |
 | `AUTOPILOT_RESULT_FILE` | 結果 JSON の書き込み先パス |
 | （起動メッセージのプロンプトパス） | daemon 経由の run は**起動時スナップショット**の絶対パスのプロンプトを Read する（checkout のブランチ切り替えに非依存）。worker の model/effort/追加ディレクトリは `tools/autopilot/src/settings.js` 参照 |
+| `AUTOPILOT_TOOLS` | daemon が動いている checkout の `tools/autopilot` の絶対パス（どのフェーズにも入る）。プロンプトは道具（`bin/`・`src/`）を worktree からではなくここから呼ぶ。worktree が develop を取りこんでいない topic でも、プロンプトと道具の版がそろう。無ければ worktree の `tools/autopilot` |
 | `AUTOPILOT_PROJECT` | Project 番号（参照のみ。書き込みは daemon） |
 | `AUTOPILOT_REPO` | `smalruby/smalruby3-editor` |
 | `AUTOPILOT_BASE_BRANCH` | PR 先・worktree 分岐元のベースブランチ（既定 `develop`）。Issue 本文の `autopilot-base:` ディレクティブや「ベースブランチ」宣言があれば daemon が渡す（EPIC サブ Issue を親 epic ブランチに積む用）。implement は `bin/bot-gh pr create --base` にこれを使う |
@@ -530,8 +537,8 @@ worker（verify / review フェーズ）は **`playwright` パッケージの bu
   開くか、`MONITOR_HTML` 等を静的 serve して確認（ヘルパー `tools/autopilot/bin/pw-check`）。
   **daemon を起動しない**（8787 は動いている daemon と取り合いになる。別のポートでも同じ Project を動かし、
   終わるときに herdr の session ごと worker を止める）。daemon の動きは unit テスト（`startHttp` を port 0 で）で確かめる。
-- **scratch-gui の UI**: dev server（`localhost:8601`）が必要。起動は重いので **プレビュー URL があれば優先**、
-  無ければ dev server を起動して待機してから確認。
+- **scratch-gui の UI**: **CI のプレビュー**で確かめる（`preview-status --pr <PR> --wait 9`）。手元の dev server は例外で、
+  `bin/dev-server start` / `stop` だけで動かす（§5）。
 - **音 / autoplay 依存**: headless chromium では信用できない（`e2e-test.md` の既知事項）→ 実 Chrome が
   要るため **ホスト/人間へ引き継ぐ**（下記 `applyDodHandoffs` の headful 引き継ぎ）。
 

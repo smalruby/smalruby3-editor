@@ -1,7 +1,7 @@
 # 先生: メニューバーの「クラス管理」と、席を待っている生徒のお知らせ
 
 - **部品**: `classroom-teacher-menu.jsx`・`classroom-teacher-kick-toast.jsx`・`classroom-teacher-kick-alerts.jsx`
-- **次の画面**: [いまの課題の状況](teacher-status-panel.md)・クラス一覧・課題の詳細
+- **次の画面**: [課題の状況](teacher-status-panel.md)・クラス一覧・課題の詳細
 - **画像の撮り直し**: 撮るスクリプトが無い（手で撮る）
 
 ## 「クラス管理」のメニュー
@@ -18,11 +18,11 @@
 | 未読バッジ「!」 | 未読のお知らせ、または未処理の退室依頼あり | — | `classroom-teacher-menu-badge` |
 | クラス管理に戻る | 「← エディタに戻る」・［作品を開く］で隠したクラス管理がある（先頭に表示。まだ開いていない・ログアウトのあとは出さない） | 隠した画面をそのまま出し（クラスのタブも隠す前のまま）、隠す前にフォーカスがあったところ（無くなっていれば画面の本文）へフォーカスを戻す | `classroom-teacher-menu-resume` |
 | 席を待っている生徒（N件） | 席を待っている生徒がいる（「クラス管理に戻る」の次に表示・バッジ付き） | 画面下部に一覧を開く（モーダルは開かない） | `classroom-teacher-menu-kick-requests` |
-| いまの課題を開く | 最後に開いた課題がある | クラス管理モーダルでその課題の詳細を開く | `classroom-teacher-menu-current-assignment` |
-| いまの課題の状況 | 常に | 着席・提出状況のフローティングパネルを開く（モーダルは開かない） | `classroom-teacher-menu-status-panel` |
+| 前に開いた課題を開く | 最後に開いた課題がある | クラス管理モーダルでその課題の詳細を開く | `classroom-teacher-menu-current-assignment` |
+| 課題の状況 | 常に | 着席・提出状況のフローティングパネルを開く（モーダルは開かない） | `classroom-teacher-menu-status-panel` |
 | クラス一覧を開く | 常に | クラス一覧（ダッシュボード）を開く | `classroom-teacher-menu-class-list` |
 | お知らせ | 常に（未読時はバッジ `classroom-teacher-menu-notifications-badge`） | お知らせセンターを開く | `classroom-teacher-menu-notifications` |
-| ログアウト | 常に | 先生をログアウトし、保存したログイン記録も消す | `classroom-teacher-menu-logout` |
+| ログアウト | 常に | 先生をログアウトし、保存したログイン記録と、[端末に残した、人が分かるもの](common.md#先生が入れかわったとき共用の-pc)も消す | `classroom-teacher-menu-logout` |
 
 | data-testid | 要素 | 説明 |
 |---|---|---|
@@ -41,7 +41,7 @@
 | 見出し | 「席を待っている生徒がいます」 | `classroom-teacher-kick-toast` |
 | 生徒 | 「出席番号 08 の生徒が、別の Chromebook で待っています。」・組 / 課題名 | `classroom-teacher-kick-toast-request` |
 | ［席を用意する］/［ことわる］ | ［席を用意する］= 前の端末を退室させて席を空ける（待っている生徒が自動で入る）。［ことわる］= 前の端末はそのまま、待っている生徒に先生へ声をかけるよう伝える。承認・却下の API | `classroom-teacher-kick-toast-approve` / `classroom-teacher-kick-toast-reject` |
-| 課題を開く | 「いまの課題を開く」と同じ導線でその課題を開く | `classroom-teacher-kick-toast-open` |
+| 課題を開く | 「前に開いた課題を開く」と同じ導線でその課題を開く | `classroom-teacher-kick-toast-open` |
 | ほかN件 | 複数あるときは重ねず 1 件だけ出し、ここから全件の一覧に切り替える | `classroom-teacher-kick-toast-show-all` |
 | あとで | トーストを閉じる。件数はメニューに残る | `classroom-teacher-kick-toast-later` |
 

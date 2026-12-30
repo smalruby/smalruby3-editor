@@ -3,6 +3,7 @@
  * grading screen (#1778): 満点 and 必須を全部こなしたときの点. The points of one
  * challenge are derived and shown below (docs/classroom/ui-ux.md「採点」).
  */
+import classNames from 'classnames';
 import PropTypes from 'prop-types';
 import React, { useCallback } from 'react';
 import { FormattedMessage, defineMessages, useIntl } from 'react-intl';
@@ -113,7 +114,7 @@ const LessonScoringField = ({ className, disabled, draft, savesRightAway, title,
                     onCommit={handleTotalCommit}
                 />
             </label>
-            <label className={styles.lessonRadio}>
+            <label className={classNames(styles.lessonRadio, { [styles.lessonScoringUnused]: unusedReason })}>
                 <span>
                     <FormattedMessage
                         defaultMessage="Points for doing all required (★)"

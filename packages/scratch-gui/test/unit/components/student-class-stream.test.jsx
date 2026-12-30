@@ -236,6 +236,26 @@ describe('ClassroomModal with the class stream', () => {
         },
     );
 
+    // 一覧から移った先が返却済み（#5302）。札は課題の行にあるので、コメントだけを足す
+    test.each([
+        ['いまの課題の行', { previous: previous(), current: current() }],
+        ['前回の行', { previous: previous({ isCurrent: true }), current: null }],
+    ])('a returned work: the teacher’s comment once, under the line (%s)', (_name, lines) => {
+        const props = {
+            phase: 'student-joined',
+            classStream: { today: today(), ...lines },
+            teacherComment: 'よい',
+        };
+        const classroomState = { classroomId: 'c1', groupId: 'g1', className: '6年1組', seatNumber: 12 };
+        renderModal({ ...props, classroomState: { ...classroomState, submissionStatus: 'returned' } });
+        expect(screen.getAllByTestId('classroom-returned-note')).toHaveLength(1);
+        expect(screen.getByTestId('classroom-returned-note')).toHaveTextContent('よい');
+        expect(screen.getByTestId('classroom-returned-note')).not.toHaveTextContent('Returned');
+        cleanup();
+        renderModal({ ...props, classroomState: { ...classroomState, submissionStatus: 'submitted' } });
+        expect(screen.queryByTestId('classroom-returned-note')).toBeNull();
+    });
+
     describe('the school year follows the class assignment list (#3915)', () => {
         const classroomState = {
             classroomId: 'c1',

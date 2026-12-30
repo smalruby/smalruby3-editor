@@ -4,7 +4,7 @@
 // /assignments/, for the 「第何時」 of the standard assignments).
 //
 // The nearest lesson date is in the past and has two standard assignments (第 1 時・第 2 時).
-// Checks that the teacher's［授業］ puts 第 1 時 at the top with the「いまの課題」mark and
+// Checks that the teacher's［授業］ puts 第 1 時 at the top with the「今日の課題」mark and
 // 第 2 時 right under it, and that the student's class assignment list shows 第 1 時 on the
 // band with its lesson date and 第 2 時 at the top of the rows (so「上から 2 つ目」is the same
 // assignment for both). Takes the docs screenshots with DOCS_SHOTS=1 (ja only).
@@ -222,6 +222,10 @@ try {
         await page.locator(tid('classroom-open-class-assignments')).click();
         await page.locator(tid('class-assignments-today')).waitFor({ timeout: 10000 });
         await page.waitForTimeout(1500);
+        // The assignments already taught start folded; the order is checked (and shown in the docs) opened.
+        const folded = await page.locator('[data-testid^="class-assignment-row-"]').count();
+        await page.locator(tid('class-assignments-past-toggle')).click();
+        await page.locator(tid('class-assignment-row-c2')).waitFor();
         const list = await page.evaluate(() => ({
             band: document.querySelector('[data-testid="class-assignments-today"]')?.textContent,
             date: document.querySelector('[data-testid="class-assignments-today-date"]')?.textContent,
@@ -230,8 +234,8 @@ try {
             ),
         }));
         record(
-            'student list: 第 1 時 on the band with its lesson date, 第 2 時 first in the rows',
-            /双方向性のあるコンテンツとスモウルビー/.test(list.band || '') && /授業日/.test(list.date || '') && list.rows[0] === 'c2',
+            'student list: 第 1 時 on the band with its lesson date, 第 2 時 first in the folded past rows',
+            /双方向性のあるコンテンツとスモウルビー/.test(list.band || '') && /授業日/.test(list.date || '') && list.rows[0] === 'c2' && folded === 0,
             `band=${list.band} date=${list.date} rows=${list.rows.join(',')}`,
         );
         await page.screenshot({ path: resolve(SHOT_DIR, 'issue-4629-student-list-past-date.png') });

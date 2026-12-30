@@ -190,6 +190,8 @@ const SubscriptionManagerMixin = {
         // timestamps). A one-time UI notice informs users whose project has a
         // global variable name colliding with a sensor value lookup.
         if (!nodeStatus) return;
+        // Issue #5221: with a boost, a delivery or an answer may pass another one.
+        if (this._boostUsed) nodeStatus = this._withoutStaleData(nodeStatus);
 
         const nodeId = nodeStatus.nodeId;
         if (!this.remoteData[nodeId]) {
@@ -249,9 +251,9 @@ const SubscriptionManagerMixin = {
     handleBatchEvent(batchEvent) {
         if (!batchEvent || batchEvent.firedByNodeId === this.meshId) return;
 
-        const events = batchEvent.events
-            ? batchEvent.events.filter((event) => event.firedByNodeId !== this.meshId)
-            : [];
+        const events = this._takeBoostSignals(
+            batchEvent.events ? batchEvent.events.filter((event) => event.firedByNodeId !== this.meshId) : [],
+        );
         if (events.length === 0) return;
 
         debug(() => `Mesh V2: Received ${events.length} events from ${batchEvent.firedByNodeId}`);

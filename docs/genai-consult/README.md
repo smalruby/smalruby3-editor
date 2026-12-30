@@ -188,12 +188,12 @@ relay の呼び方: `POST /generate` に `purpose: "genai-takeover"` と、ク�
 
 クラスの設定（`genai.enabled` / `service` / `url`）は、参加（`/classrooms/join`）とセッション確認
 （`/classrooms/verify-session`）の応答で受け取り、Redux（`state.scratchGui.classroom.studentGenai`）に
-入れる。セッション確認は **ページを開いたとき**（`src/containers/use-student-class-settings-refresh.js`。
+入れる。セッション確認は **ページを開いたとき・日をまたいでページに戻ったとき**（`src/containers/use-student-class-settings-refresh.js`。
 ルビティーの設定もあわせて読み直す）と、クラスのモーダルを開いたときに行う。そのため先生が授業中に
 「使わない」に変えると、生徒がページを再読み込みするかクラスの画面を開いたときに顔が消える（定期的な
 問い合わせはしない）。セッションが無効（401 / 410）なら顔を消す。通信できないときは localStorage に
 残した前の設定のまま出す。別のクラスに移る・退室すると消える。https 以外の URL は「使わない」と
-同じ扱いにする。先生側の設定画面は `docs/classroom/ui-ux.md` の「生成AI・ルビティー（クラス単位）」。
+同じ扱いにする。先生側の設定画面は `docs/classroom/screens/teacher-class-settings.md` の「このクラスで使う AI」。
 
 ### 生成AI の種類と URL
 
@@ -447,7 +447,7 @@ Ruby タブの **Ruby モード・ふりがなモード・日本語 (DNCL) モ�
 | ファイル | 役割 |
 |---------|------|
 | `packages/scratch-gui/src/containers/genai-concierge.jsx` | 顔・パネル・声かけ・コピーと生成AI のタブ（表示条件は Redux から）。タブごとに違うところはアダプタ（`createAdapter`、既定はコードタブ用）に任せる |
-| `packages/scratch-gui/src/containers/use-student-class-settings-refresh.js` | ページを開いたときにクラスの AI 設定（生成AI・ルビティー）を verify-session で読み直す |
+| `packages/scratch-gui/src/containers/use-student-class-settings-refresh.js` | ページを開いたとき・日をまたいで戻ったときにクラスの AI 設定（生成AI・ルビティー）を verify-session で読み直す |
 | `packages/scratch-gui/src/components/genai-concierge/genai-face.jsx` | 顔と「AI に相談」の吹き出し（両方のタブで同じ） |
 | `packages/scratch-gui/src/components/genai-concierge/genai-nudge.jsx` | 声かけの吹き出し |
 | `packages/scratch-gui/src/components/genai-concierge/genai-stepper.jsx` | 進み具合の表示 |

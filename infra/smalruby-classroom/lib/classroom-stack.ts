@@ -542,7 +542,9 @@ export class ClassroomStack extends cdk.Stack {
       entry: path.join(__dirname, '../lambda/handler.ts'),
       handler: 'handler',
       timeout: cdk.Duration.seconds(30),
-      memorySize: 256,
+      // For the CPU, which comes with the memory (the handler itself uses about 180 MB). With 256,
+      // GET /classrooms of a teacher with 1,100 classes took 15 to 20 seconds, up to the timeout.
+      memorySize: 1024,
       logGroup,
       environment: {
         CLASSROOMS_TABLE_NAME: this.classroomsTable.tableName,

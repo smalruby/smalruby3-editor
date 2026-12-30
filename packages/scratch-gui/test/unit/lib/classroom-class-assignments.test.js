@@ -212,8 +212,8 @@ describe('classAssignmentGroups', () => {
         });
 
         test('no lesson today: the band and the rows keep the same order as the teacher board (#4364)', () => {
-            // 今日の授業日の課題が無い日。いちばん近い 12/10 の第 1 時がいまの課題（生徒の帯）。先生の［授業］も
-            // いまの課題をいちばん上に置くので、同じ日の第 1 時と第 2 時の上下が先生と生徒で同じになる。
+            // 今日の授業日の課題が無い日。いちばん近い 12/10 の第 1 時が今日の課題（生徒の帯）。先生の［授業］も
+            // 今日の課題をいちばん上に置くので、同じ日の第 1 時と第 2 時の上下が先生と生徒で同じになる。
             const noon = Date.UTC(2026, 11, 14, 12, 0);
             const assignments = [
                 item('s2', '2026-12-10'),
@@ -326,7 +326,7 @@ describe('classAssignmentGroups', () => {
             const student = classAssignmentGroups({ ...base(assignments), todayAssignmentId: null }, noon, tz, {
                 numberOf: {},
             });
-            // 今日の課題は名前の順（いまの課題の決め方と同じ）、過ぎた日は名前の逆の順、名前も同じなら classroomId の逆の順。
+            // 今日の課題は名前の順（先生の側の決め方と同じ）、過ぎた日は名前の逆の順、名前も同じなら classroomId の逆の順。
             expect(board.current.map((c) => c.classroomId)).toEqual([
                 'c2',
                 'c3',
@@ -338,7 +338,7 @@ describe('classAssignmentGroups', () => {
                 'q2',
                 'q1',
             ]);
-            // 先生の［授業］の今日のまとまりの先頭は、いまの課題（生徒の帯）と同じ。
+            // 先生の［授業］の今日のまとまりの先頭は、今日の課題（生徒の帯）と同じ。
             expect(teacherToday.classroom.classroomId).toBe('c2');
             expect(student.today.assignment.classroomId).toBe('c2');
             expect(ids(student.past)).toEqual([
@@ -458,7 +458,7 @@ describe('todayAssignmentOf', () => {
     });
 
     test('an assignment whose lesson date is undecided is not chosen (#3604)', () => {
-        // 未定の課題の sortDate は作った時刻（今日）で、名前の順でも先。先生の「いまの課題」と同じく外す。
+        // 未定の課題の sortDate は作った時刻（今日）で、名前の順でも先。先生の「今日の課題」と同じく外す。
         const withUndecided = {
             ...list,
             assignments: [

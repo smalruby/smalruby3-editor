@@ -14,13 +14,11 @@ Smalruby Classroom は、日本の学校の授業で Smalruby を使うための
 | [システム構成](architecture.md) | AWS / GCP / Azure サービス、API ルート、データモデル |
 | **[授業のストーリー](stories/README.md)** | 人間と AI が合意した、教室で起きること。**変える前と確かめるときに通す** |
 | [ユーザーストーリー](user-stories.md) | 先生・生徒それぞれの利用フロー |
-| **[画面カタログ](screens/README.md)** | 画面ごとの画像・ふるまい・data-testid（移した画面から順に） |
-| [UI/UX](ui-ux.md) | 画面遷移、各フェーズの説明 |
+| **[画面カタログ](screens/README.md)** | 画面ごとに 1 ファイル。画像・ふるまい・data-testid |
 | [先生向けの手引き](teacher-guide.md) | クラス管理のどこで何をするか（先生に配る短い手引き） |
 | [Google Classroom の画面（参考）](google-classroom-reference.md) | お手本にしている Google Classroom（先生の画面）の構成・言葉・操作の置き場所・見た目の値 |
 | [費用見積もり](cost-estimate.md) | AWS / GCP の想定費用 |
-| [ソースコード](source-code.md) | 関連ファイル一覧 |
-| [テスト](testing.md) | data-testid 一覧、Playwright / 結合テスト |
+| [テスト](testing.md) | Playwright / 結合テストの手順 |
 | [Microsoft 認証](microsoft-authentication.md) | MSAL.js 統合、サイレント再認証、Azure Portal 設定 |
 | [運用手順書](operations.md) | 「消えた課題を復旧してほしい」問い合わせ対応（アーカイブ復元の案内 / 期限切れ復元スクリプト） |
 | [みんなの課題](../assignment-sharing/README.md) | 全国の先生と課題を共有・再利用する機能（別 feature ディレクトリ） |
@@ -35,7 +33,7 @@ Smalruby Classroom は、日本の学校の授業で Smalruby を使うための
 ```
 
 - 既存データは初回のクラス一覧表示時に冪等 migration で v2 へ移行（詳細: [architecture.md](architecture.md) の「データモデル v2」）
-- Google Classroom 連携の紐づけ（courseId）はクラス（学級）単位で持ち、課題配信はその courseId を使う。コースを取り込むと、クラスだけを作る（課題は作らない・[取り込みの画面](screens/teacher-google-courses.md)）
+- Google Classroom 連携の紐づけ（courseId）はクラス（学級）単位で持ち、課題配信はその courseId を使う。コースを取り込むと、クラスだけを作る（[取り込みの画面](screens/teacher-google-courses.md)）。課題は、続けて出る[標準課題を割り当てる画面](screens/teacher-standard-assign.md)で選んだものだけを作る
 
 **用語の正**: クラス（学級）= `ClassroomGroups` / `groupId`、課題（1 授業）= `Classrooms` / `classroomId`。**このディレクトリの文書はすべてこの表記に従う**（生徒が参加コードで参加する単位は「課題」であって「クラス」ではない）。「組」「学級」「クラスルーム」といった揺れの扱いと、改名しない識別子（`/admin/classrooms` 等）の対応表は [管理 SPA の用語辞典](../admin/README.md#用語辞典クラス--課題) にまとめてある。
 
@@ -59,6 +57,7 @@ Smalruby Classroom は、日本の学校の授業で Smalruby を使うための
 3. 「生徒」→ 参加コード入力 → 席番号ボタンを押す → 確認して［参加する］
 4. 課題が設定されていれば、参加した瞬間に課題ページが表示され、「スターターから始める」でスタータープロジェクトを開ける
 5. プロジェクトを作成し「提出」ボタンで提出
+6. 課題の一覧の［▶ ふりかえり］で、自分の作品と先生のコメントを第 1 時から順に見る（[ふりかえり](screens/student-reflection.md)）
 
 ## 強制退室通知と退室リクエスト (Issue #692)
 

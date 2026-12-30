@@ -6,7 +6,7 @@
 
 1. 現在地を作る worker は、テンプレートで足りないこと・分かりにくかったことを結果ファイルの
    `templateNotes`（文字列の配列）に書く。
-2. daemon はそれを `~/.config/autopilot/current-status-notes.jsonl`（`AUTOPILOT_STATE_DIR` で場所を変えられる）に
+2. daemon はそれを `tmp/autopilot-state/current-status-notes.jsonl`（`AUTOPILOT_STATE_DIR` で場所を変えられる）に
    1 行 1 件でためる。モニタの現在地の欄に、たまった数が出る。
 3. ある程度たまったら、人間か指揮役の Claude が読んで、採るものをこのファイルの「採ったもの」に移し、
    `template.html` と `src/current-status.js` の `draftDataFromMaterial`（データの形）を同じ PR で直す。

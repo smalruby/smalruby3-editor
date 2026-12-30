@@ -8,7 +8,7 @@ docs に定義された仕様（ユーザーストーリー、画面遷移、API
 
 ### Step 1: ドキュメントからチェックリストを生成
 
-`docs/<feature>/user-stories.md` と `docs/<feature>/ui-ux.md` を読み込み、以下のチェックリストを自動生成する:
+`docs/<feature>/user-stories.md` と `docs/<feature>/ui-ux.md`（クラス管理は `docs/classroom/screens/` の、変えた画面のファイル）を読み込み、以下のチェックリストを自動生成する:
 
 1. **ユーザーストーリーごとのフロー確認項目**
    - 各 sequence diagram のステップを確認項目に変換

@@ -6,6 +6,7 @@
             "name": "kyou-kara-programmer",
             "version": "1.0.0",
             "title": "きょうからプログラマー（小学校）",
+            "schoolYear": 2026,
             "schoolType": "es",
             "grade": 4,
             "subject": "教科を問わない（総合的な学習の時間・算数・理科などのプログラミング）",
@@ -46,6 +47,7 @@
             "name": "chat",
             "version": "1.1.0",
             "title": "双方向性のあるコンテンツ（チャットを作ろう）",
+            "schoolYear": 2026,
             "schoolType": "jhs",
             "grade": 2,
             "subject": "技術・家庭科〈技術分野〉",
@@ -325,9 +327,361 @@
             ]
         },
         {
+            "name": "chat-2027",
+            "version": "1.0.0",
+            "title": "双方向性のあるコンテンツ（だれかのためのチャット・2027年度版）",
+            "schoolYear": 2027,
+            "replaces": {
+                "unit": "chat",
+                "from": "2027-04-01"
+            },
+            "schoolType": "jhs",
+            "grade": 2,
+            "subject": "技術・家庭科〈技術分野〉",
+            "curriculum": [
+                {
+                    "edition": "2017",
+                    "item": "D(2)",
+                    "title": "双方向性のあるコンテンツのプログラミングによる問題解決"
+                }
+            ],
+            "order": 1,
+            "hours": 10,
+            "files": [
+                {
+                    "file": "teacher/rubric.pdf",
+                    "kind": "rubric",
+                    "audience": "teacher"
+                }
+            ],
+            "times": [
+                {
+                    "id": "chat-2027-find-someone",
+                    "name": "find-someone",
+                    "number": 1,
+                    "title": "困っている人を見つけよう",
+                    "hours": 1,
+                    "files": [
+                        {
+                            "file": "student/worksheet.pdf",
+                            "kind": "worksheet",
+                            "audience": "student",
+                            "alternates": [
+                                {
+                                    "file": "student/worksheet.pptx",
+                                    "format": "pptx"
+                                }
+                            ]
+                        },
+                        {
+                            "file": "teacher/worksheet.pdf",
+                            "kind": "worksheet",
+                            "audience": "teacher",
+                            "alternates": [
+                                {
+                                    "file": "teacher/worksheet.pptx",
+                                    "format": "pptx"
+                                }
+                            ]
+                        }
+                    ],
+                    "contentVersion": "1.0.0"
+                },
+                {
+                    "id": "chat-2027-first-lessons",
+                    "name": "first-lessons",
+                    "number": 2,
+                    "title": "スモウルビーで、できることを増やそう",
+                    "hours": 1,
+                    "files": [
+                        {
+                            "file": "student/worksheet.pdf",
+                            "kind": "worksheet",
+                            "audience": "student",
+                            "alternates": [
+                                {
+                                    "file": "student/worksheet.pptx",
+                                    "format": "pptx"
+                                }
+                            ]
+                        },
+                        {
+                            "file": "teacher/worksheet.pdf",
+                            "kind": "worksheet",
+                            "audience": "teacher",
+                            "alternates": [
+                                {
+                                    "file": "teacher/worksheet.pptx",
+                                    "format": "pptx"
+                                }
+                            ]
+                        }
+                    ],
+                    "contentVersion": "1.0.0"
+                },
+                {
+                    "id": "chat-2027-input-message",
+                    "name": "input-message",
+                    "number": 3,
+                    "title": "働きかけと応答／メッセージでやりとりする",
+                    "hours": 1,
+                    "files": [
+                        {
+                            "file": "student/worksheet.pdf",
+                            "kind": "worksheet",
+                            "audience": "student",
+                            "alternates": [
+                                {
+                                    "file": "student/worksheet.pptx",
+                                    "format": "pptx"
+                                }
+                            ]
+                        },
+                        {
+                            "file": "teacher/worksheet.pdf",
+                            "kind": "worksheet",
+                            "audience": "teacher",
+                            "alternates": [
+                                {
+                                    "file": "teacher/worksheet.pptx",
+                                    "format": "pptx"
+                                }
+                            ]
+                        }
+                    ],
+                    "contentVersion": "1.0.0"
+                },
+                {
+                    "id": "chat-2027-mesh-connect",
+                    "name": "mesh-connect",
+                    "number": 4,
+                    "title": "メッシュで別のコンピューターとつながる",
+                    "hours": 1,
+                    "files": [
+                        {
+                            "file": "student/worksheet.pdf",
+                            "kind": "worksheet",
+                            "audience": "student",
+                            "alternates": [
+                                {
+                                    "file": "student/worksheet.pptx",
+                                    "format": "pptx"
+                                }
+                            ]
+                        },
+                        {
+                            "file": "teacher/worksheet.pdf",
+                            "kind": "worksheet",
+                            "audience": "teacher",
+                            "alternates": [
+                                {
+                                    "file": "teacher/worksheet.pptx",
+                                    "format": "pptx"
+                                }
+                            ]
+                        }
+                    ],
+                    "contentVersion": "1.0.0"
+                },
+                {
+                    "id": "chat-2027-mesh-chat",
+                    "name": "mesh-chat",
+                    "number": 5,
+                    "title": "おたがいに送れるチャットを作る／用語と図",
+                    "hours": 1,
+                    "files": [
+                        {
+                            "file": "student/worksheet.pdf",
+                            "kind": "worksheet",
+                            "audience": "student",
+                            "alternates": [
+                                {
+                                    "file": "student/worksheet.pptx",
+                                    "format": "pptx"
+                                }
+                            ]
+                        },
+                        {
+                            "file": "teacher/worksheet.pdf",
+                            "kind": "worksheet",
+                            "audience": "teacher",
+                            "alternates": [
+                                {
+                                    "file": "teacher/worksheet.pptx",
+                                    "format": "pptx"
+                                }
+                            ]
+                        }
+                    ],
+                    "contentVersion": "1.0.0"
+                },
+                {
+                    "id": "chat-2027-design",
+                    "name": "design",
+                    "number": 6,
+                    "title": "課題を設定して、チャットを設計しよう",
+                    "hours": 1,
+                    "files": [
+                        {
+                            "file": "student/worksheet.pdf",
+                            "kind": "worksheet",
+                            "audience": "student",
+                            "alternates": [
+                                {
+                                    "file": "student/worksheet.pptx",
+                                    "format": "pptx"
+                                }
+                            ]
+                        },
+                        {
+                            "file": "teacher/worksheet.pdf",
+                            "kind": "worksheet",
+                            "audience": "teacher",
+                            "alternates": [
+                                {
+                                    "file": "teacher/worksheet.pptx",
+                                    "format": "pptx"
+                                }
+                            ]
+                        }
+                    ],
+                    "contentVersion": "1.0.0"
+                },
+                {
+                    "id": "chat-2027-build",
+                    "name": "build",
+                    "number": 7,
+                    "title": "チャットを作ろう（小さく作る）",
+                    "hours": 1,
+                    "files": [
+                        {
+                            "file": "student/worksheet.pdf",
+                            "kind": "worksheet",
+                            "audience": "student",
+                            "alternates": [
+                                {
+                                    "file": "student/worksheet.pptx",
+                                    "format": "pptx"
+                                }
+                            ]
+                        },
+                        {
+                            "file": "teacher/worksheet.pdf",
+                            "kind": "worksheet",
+                            "audience": "teacher",
+                            "alternates": [
+                                {
+                                    "file": "teacher/worksheet.pptx",
+                                    "format": "pptx"
+                                }
+                            ]
+                        }
+                    ],
+                    "contentVersion": "1.0.0"
+                },
+                {
+                    "id": "chat-2027-debug",
+                    "name": "debug",
+                    "number": 8,
+                    "title": "隣の人に使ってもらい、直そう（デバッグ）",
+                    "hours": 1,
+                    "files": [
+                        {
+                            "file": "student/worksheet.pdf",
+                            "kind": "worksheet",
+                            "audience": "student",
+                            "alternates": [
+                                {
+                                    "file": "student/worksheet.pptx",
+                                    "format": "pptx"
+                                }
+                            ]
+                        },
+                        {
+                            "file": "teacher/worksheet.pdf",
+                            "kind": "worksheet",
+                            "audience": "teacher",
+                            "alternates": [
+                                {
+                                    "file": "teacher/worksheet.pptx",
+                                    "format": "pptx"
+                                }
+                            ]
+                        }
+                    ],
+                    "contentVersion": "1.0.0"
+                },
+                {
+                    "id": "chat-2027-evaluate",
+                    "name": "evaluate",
+                    "number": 9,
+                    "title": "困っている人の役になって評価しよう",
+                    "hours": 1,
+                    "files": [
+                        {
+                            "file": "student/worksheet.pdf",
+                            "kind": "worksheet",
+                            "audience": "student",
+                            "alternates": [
+                                {
+                                    "file": "student/worksheet.pptx",
+                                    "format": "pptx"
+                                }
+                            ]
+                        },
+                        {
+                            "file": "teacher/worksheet.pdf",
+                            "kind": "worksheet",
+                            "audience": "teacher",
+                            "alternates": [
+                                {
+                                    "file": "teacher/worksheet.pptx",
+                                    "format": "pptx"
+                                }
+                            ]
+                        }
+                    ],
+                    "contentVersion": "1.0.0"
+                },
+                {
+                    "id": "chat-2027-improve",
+                    "name": "improve",
+                    "number": 10,
+                    "title": "改善・修正して発表しよう／まとめ",
+                    "hours": 1,
+                    "files": [
+                        {
+                            "file": "student/worksheet.pdf",
+                            "kind": "worksheet",
+                            "audience": "student",
+                            "alternates": [
+                                {
+                                    "file": "student/worksheet.pptx",
+                                    "format": "pptx"
+                                }
+                            ]
+                        },
+                        {
+                            "file": "teacher/worksheet.pdf",
+                            "kind": "worksheet",
+                            "audience": "teacher",
+                            "alternates": [
+                                {
+                                    "file": "teacher/worksheet.pptx",
+                                    "format": "pptx"
+                                }
+                            ]
+                        }
+                    ],
+                    "contentVersion": "1.0.0"
+                }
+            ]
+        },
+        {
             "name": "sensor-control",
             "version": "1.1.0",
             "title": "計測・制御のプログラミングによる問題解決（自動でセンサーとモーターでうごかそう）",
+            "schoolYear": 2026,
             "schoolType": "jhs",
             "grade": 3,
             "subject": "技術・家庭科〈技術分野〉",
@@ -546,6 +900,7 @@
             "name": "koshien",
             "version": "1.0.0",
             "title": "スモウルビー甲子園にちょうせん（高校 2 時間の特別授業）",
+            "schoolYear": 2026,
             "schoolType": "hs",
             "grade": 1,
             "subject": "特別授業（プログラミング）",

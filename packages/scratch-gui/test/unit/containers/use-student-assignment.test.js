@@ -64,6 +64,12 @@ const setup = (vm = {}, initialProps = {}) => {
     return { deps, hook };
 };
 
+// 作品を読み込んだあとの「変更なし」は、次のタスク（setTimeout）で dispatch される（classroom-unsent-changes.js）。
+// 待たずに終わるテストのぶんを流しきる。残すと、次のテストの「dispatch が呼ばれない」の確かめに混ざって、ときどき落ちる。
+afterEach(async () => {
+    await new Promise((resolve) => setTimeout(resolve));
+});
+
 describe('useStudentAssignment — 続きから始める (#1201)', () => {
     beforeEach(() => {
         mockGetAssignment.mockReset();

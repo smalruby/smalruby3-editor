@@ -151,3 +151,15 @@ test('止まっている worker の欄: onclick の中の key は JSON にして
     const key = 'a&quot;);alert(1);//';
     assert.strictEqual(JSON.parse(unescape(esc(JSON.stringify(key)))), key);
 });
+
+test('questionCard: 前の決めを質問の下に出し、HTML として描かない', () => {
+    const stub = 'const qPick = {}, qNote = {}; const seedAnswers = (e) => { qPick[e.issue] = {}; qNote[e.issue] = {}; };\n'
+        + 'const findItem = () => null, tipTitle = () => "", ilink = () => "", goBtn = () => "", optionMark = () => "A";\n'
+        + 'const recommendedAnswers = () => ({ ok: false }), chosenAnswers = () => ({ ok: false, answers: [], missing: [] }), recommendedSummary = () => "";';
+    const { questionCard } = client(['questionCard'], stub);
+    const card = (evaluation) => questionCard({ issue: 1, questions: [{ id: 'q1', text: 't', options: [{ key: 'a', label: 'A' }], evaluation }] }, true);
+    const html = card({ earlier: `前の決め: nil は不定とする（2026-12-10・#3141）${EVIL}` });
+    assert.match(html, /data-testid="inbox-question-earlier">前の決め: nil は不定とする（2026-12-10・#3141）&lt;img/);
+    assertInert(html, 'earlier');
+    assert.ok(!card(undefined).includes('inbox-question-earlier')); // 前に出した質問には欄が無い
+});

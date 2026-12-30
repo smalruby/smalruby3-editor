@@ -3,7 +3,7 @@
 // needed — only the dev server (which also serves the repository's assignments/ at /assignments/).
 //
 // Checks: ［授業］ shows the hint and［📘 標準課題から作る］(a secondary button) under the empty
-// text; ［ストリーム］ shows them in the empty list (not in「いまの課題」); both open the screen
+// text; ［ストリーム］ shows them in the empty list (not in「今日の課題」); both open the screen
 // 「標準課題から作成」, and closing it from the stream comes back to［授業］. Measures R6 (the
 // button's bottom, no page / main scroll). Takes the docs screenshots with DOCS_SHOTS=1.
 //
@@ -35,6 +35,8 @@ const browser = await chromium.launch({ headless: process.env.HEADLESS !== 'fals
 const ctx = await browser.newContext({ viewport: VIEWPORT, locale: 'ja-JP' });
 const page = await ctx.newPage();
 page.on('pageerror', (e) => console.log('[pageerror]', e.message));
+// ここに用意の無い口は空で答える（stg を向いた dev server では、にせのトークンが 401 になってログアウトするため）。
+await page.route((url) => /classroom/.test(url.host), (r) => r.fulfill({ json: {} }));
 await page.route('**/notifications', (r) => r.fulfill({ json: { notifications: [], unreadCount: 0 } }));
 await page.route('**/kick-requests/pending', (r) => r.fulfill({ json: { requests: [] } }));
 await page.route('**/classroom-groups', (r) =>
@@ -87,7 +89,7 @@ try {
     await page.locator(tid('classroom-class-open-g1')).click();
     await page.waitForSelector(tid('classroom-board'), { timeout: 20000 });
 
-    // ［ストリーム］ (a class opens on it): the way is in the empty list, not in「いまの課題」.
+    // ［ストリーム］ (a class opens on it): the way is in the empty list, not in「今日の課題」.
     await page.waitForSelector(tid('classroom-board-stream-empty-standard-open'), { timeout: 20000 });
     await page.waitForTimeout(300);
     let m = await measure('classroom-board-stream-empty-standard-open');
