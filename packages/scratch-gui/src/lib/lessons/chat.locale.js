@@ -300,9 +300,9 @@ export const ja = {
     [`${C}chat-l3-mesh-signal.step7`]: '右下で**シマネコをえらぼう**。黄色い「てをふるを受け取ったとき」を置こう。',
     [`${C}chat-l3-mesh-signal.step8`]: 'その下に、紫の「やあ！と 2 秒言う」をくっつけよう。',
     [`${C}chat-l3-mesh-signal.step9`]:
-        '相手の「てをふる」を受け取ろう。\nひとり: パネルの「てをふる」を押す。シマネコが「やあ！」と言えば OK。\nペア: そのまま次へ。',
+        '相手の「てをふる」を受け取ろう。\nひとり: パネルの「てをふる」を押す。シマネコが「やあ！」と言えば OK。\nペア: 2 人ともここまで作ったら、次へ。',
     [`${C}chat-l3-mesh-signal.step10`]:
-        'ステージを 1 回押してから、スペースキーを押そう。\nシマネコが「やあ！」と言えば OK。',
+        'ステージを 1 回押してから、スペースキーを押そう。\nひとり: シマネコが「やあ！」と言えば OK。\nペア: 相手の画面のシマネコも「やあ！」と言えば OK。',
     [`${C}chat-l3-mesh-signal.debug1`]:
         'スペースキーを押しても何も起きないときは、ステージを一度押してから、もう一度スペースキーを押そう。',
     [`${C}chat-l3-mesh-signal.debug2`]:
@@ -338,7 +338,7 @@ export const ja = {
     [`${C}chat-l3-mesh-variable.step13`]:
         'ステージを 1 回押してから、1 のキー、2 のキーの順に押してみよう。\nステージの左上の「シマラビのきぶん」がかわれば OK。',
     [`${C}chat-l3-mesh-variable.step14`]:
-        '届いたか見よう。\nひとり: 練習相手のパネルの「シマネコに届いた」に「ねむい」が出れば OK。\nペア: 相手の画面で「メッシュの状態と履歴」を開き、「状態」の「シマラビのきぶん」が「ねむい」なら OK。',
+        '届いたか見よう。\nひとり: 練習相手のパネルの「シマネコに届いた」に「ねむい」が出れば OK。\nペア: 相手の画面で、停止ボタンの右のメッシュのボタンを押そう。「状態」の「シマラビのきぶん」が「ねむい」なら OK。',
     [`${C}chat-l3-mesh-variable.step15`]: 'シマネコを押そう。相手の気分を言えば OK。',
     [`${C}chat-l3-mesh-variable.debug1`]:
         '▼ に「シマネコのきぶん」が無いときは、先に練習相手の「うれしい」を押そう（ペアなら、相手に 1 のキーか 2 のキーを押してもらおう）。',
@@ -374,7 +374,7 @@ export const ja = {
     [`${C}chat-l4-send-once.step10`]:
         'いま置いた「送る」の**▼ の「新しいメッセージ」**を押して、「シマラビのメッセージ」を作ろう。',
     [`${C}chat-l4-send-once.step11`]:
-        '緑の旗を押して、出てきたらんにメッセージを書いて ✓ を押そう。\nひとり: パネルの「シマネコに届いた」に出れば OK。\nペア: 相手の画面で「メッシュの状態と履歴」を開き、「履歴」に「受け取った」の行が出れば OK。',
+        '緑の旗を押して、出てきたらんにメッセージを書いて ✓ を押そう。\nひとり: パネルの「シマネコに届いた」に出れば OK。\nペア: 相手の画面で、停止ボタンの右のメッシュのボタンを押そう。「履歴」に「受け取った」の行が出れば OK。',
     [`${C}chat-l4-send-once.debug1`]:
         '「シマネコに届いた」に何も出ないときは、変数「シマラビのメッセージ」を「すべてのスプライト用」で作ったか見よう。',
     [`${C}chat-l4-send-once.debug2`]:
@@ -400,7 +400,7 @@ export const ja = {
     [`${C}chat-l4-send-repeat.step7`]:
         'オレンジの丸い「シマラビのメッセージ」を、いま置いたブロックの「メッセージを入力」の白いところに入れよう。',
     [`${C}chat-l4-send-repeat.step8`]:
-        '緑の旗を押して、メッセージを 2 回書こう。書くたびに ✓ を押すよ。\nひとり: パネルの「シマネコに届いた」が 2 回かわれば OK。\nペア: 相手の画面で「メッシュの状態と履歴」を開き、「履歴」に「受け取った」の行が 2 つふえれば OK。',
+        '緑の旗を押して、メッセージを 2 回書こう。書くたびに ✓ を押すよ。\nひとり: パネルの「シマネコに届いた」が 2 回かわれば OK。\nペア: 相手の画面で、停止ボタンの右のメッシュのボタンを押そう。「履歴」に「受け取った」の行が 2 つふえれば OK。',
     [`${C}chat-l4-send-repeat.debug1`]:
         '1 回しか送れないときは、「〜にする」と「送る」が「ずっと」の中にあるか見よう。',
     [`${C}chat-l4-send-repeat.debug2`]:
@@ -462,10 +462,12 @@ export const ja = {
     [`${C}chat-l4-group.step13`]:
         'ほかの人のメッセージを見よう。\nひとり: パネルの「ミミとして送る」を押す。シマネコが「ミミ：」で始まる言葉を言えば OK。\nグループ: 全員がここまで作ったら、次へ。',
     [`${C}chat-l4-group.step14`]:
-        '緑の旗を押して、名前とメッセージを入力しよう。\nシマネコが「なまえ：メッセージ」と言えば OK。',
+        '緑の旗を押して、名前とメッセージを入力しよう。\nシマネコが「なまえ：メッセージ」と言えば OK。\nグループ: ほかの人の画面のシマネコも、同じ言葉を言えば OK。',
     [`${C}chat-l4-group.debug1`]:
         '名前が出ないときは、「：」の左に変数「なまえ」を入れたか、「なまえを (答え) にする」が「名前は？と聞いて待つ」のすぐ下にあるか見よう。',
     [`${C}chat-l4-group.debug2`]: '「：」が出ないときは、「なまえ」と「答え」のあいだに「：」があるか見よう。',
+    [`${C}chat-l4-group.debug3`]:
+        'グループでほかの人に届かないときは、全員が同じグループに入っているか見て、もう一度送ってみよう。',
     [`${C}chat-l4-group.quiz.question`]: 'グループで、人ごとに変数を作るやり方だと困るのは？',
     [`${C}chat-l4-group.quiz.choice1`]: '文字が送れなくなる',
     [`${C}chat-l4-group.quiz.choice2`]: '人が増えるたびに、変数と受け取るプログラムを足すことになる',
@@ -1005,9 +1007,9 @@ export const jaHira = {
         'みぎしたで **シマネコを えらぼう**。きいろい「てをふるをうけとったとき」を おこう。',
     [`${C}chat-l3-mesh-signal.step8`]: 'その したに、むらさきの「やあ！と 2 びょういう」を くっつけよう。',
     [`${C}chat-l3-mesh-signal.step9`]:
-        'あいての「てをふる」を うけとろう。\nひとり: パネルの「てをふる」を おす。シマネコが「やあ！」と いえば OK。\nペア: そのまま つぎへ。',
+        'あいての「てをふる」を うけとろう。\nひとり: パネルの「てをふる」を おす。シマネコが「やあ！」と いえば OK。\nペア: 2 にんとも ここまで つくったら、つぎへ。',
     [`${C}chat-l3-mesh-signal.step10`]:
-        'ステージを 1 かい おしてから、スペースキーを おそう。\nシマネコが「やあ！」と いえば OK。',
+        'ステージを 1 かい おしてから、スペースキーを おそう。\nひとり: シマネコが「やあ！」と いえば OK。\nペア: あいての がめんの シマネコも「やあ！」と いえば OK。',
     [`${C}chat-l3-mesh-signal.debug1`]:
         'スペースキーを おしても なにも おきないときは、ステージを いちど おしてから、もういちど スペースキーを おそう。',
     [`${C}chat-l3-mesh-signal.debug2`]:
@@ -1044,7 +1046,7 @@ export const jaHira = {
     [`${C}chat-l3-mesh-variable.step13`]:
         'ステージを 1 かい おしてから、1 の キー、2 の キーの じゅんに おしてみよう。\nステージの ひだりうえの「シマラビのきぶん」が かわれば OK。',
     [`${C}chat-l3-mesh-variable.step14`]:
-        'とどいたか みよう。\nひとり: れんしゅうあいての パネルの「シマネコに とどいた」に「ねむい」が でれば OK。\nペア: あいての がめんで「メッシュのじょうたいとりれき」を ひらき、「じょうたい」の「シマラビのきぶん」が「ねむい」なら OK。',
+        'とどいたか みよう。\nひとり: れんしゅうあいての パネルの「シマネコに とどいた」に「ねむい」が でれば OK。\nペア: あいての がめんで、ていしボタンの みぎの メッシュの ボタンを おそう。「じょうたい」の「シマラビのきぶん」が「ねむい」なら OK。',
     [`${C}chat-l3-mesh-variable.step15`]: 'シマネコを おそう。あいての きぶんを いえば OK。',
     [`${C}chat-l3-mesh-variable.debug1`]:
         '▼ に「シマネコのきぶん」が ないときは、さきに れんしゅうあいての「うれしい」を おそう（ペアなら、あいてに 1 のキーか 2 のキーを おしてもらおう）。',
@@ -1082,7 +1084,7 @@ export const jaHira = {
     [`${C}chat-l4-send-once.step10`]:
         'いま おいた「おくる」の **▼ の「あたらしいメッセージ」**を おして、「シマラビのメッセージ」を つくろう。',
     [`${C}chat-l4-send-once.step11`]:
-        'みどりのはたを おして、でてきた らんに メッセージを かいて ✓ を おそう。\nひとり: パネルの「シマネコに とどいた」に でれば OK。\nペア: あいての がめんで「メッシュのじょうたいとりれき」を ひらき、「りれき」に「うけとった」の ぎょうが でれば OK。',
+        'みどりのはたを おして、でてきた らんに メッセージを かいて ✓ を おそう。\nひとり: パネルの「シマネコに とどいた」に でれば OK。\nペア: あいての がめんで、ていしボタンの みぎの メッシュの ボタンを おそう。「りれき」に「うけとった」の ぎょうが でれば OK。',
     [`${C}chat-l4-send-once.debug1`]:
         '「シマネコに とどいた」に なにも でないときは、へんすう「シマラビのメッセージ」を「すべてのスプライトよう」で つくったか みよう。',
     [`${C}chat-l4-send-once.debug2`]:
@@ -1109,7 +1111,7 @@ export const jaHira = {
     [`${C}chat-l4-send-repeat.step7`]:
         'オレンジの まるい「シマラビのメッセージ」を、いま おいた ブロックの「メッセージを にゅうりょく」の しろいところに いれよう。',
     [`${C}chat-l4-send-repeat.step8`]:
-        'みどりのはたを おして、メッセージを 2 かい かこう。かく たびに ✓ を おすよ。\nひとり: パネルの「シマネコに とどいた」が 2 かい かわれば OK。\nペア: あいての がめんで「メッシュのじょうたいとりれき」を ひらき、「りれき」に「うけとった」の ぎょうが 2 つ ふえれば OK。',
+        'みどりのはたを おして、メッセージを 2 かい かこう。かく たびに ✓ を おすよ。\nひとり: パネルの「シマネコに とどいた」が 2 かい かわれば OK。\nペア: あいての がめんで、ていしボタンの みぎの メッシュの ボタンを おそう。「りれき」に「うけとった」の ぎょうが 2 つ ふえれば OK。',
     [`${C}chat-l4-send-repeat.debug1`]:
         '1 かいしか おくれないときは、「〜にする」と「おくる」が「ずっと」の なかに あるか みよう。',
     [`${C}chat-l4-send-repeat.debug2`]:
@@ -1175,10 +1177,12 @@ export const jaHira = {
     [`${C}chat-l4-group.step13`]:
         'ほかの ひとの メッセージを みよう。\nひとり: パネルの「ミミとして おくる」を おす。シマネコが「ミミ：」で はじまる ことばを いえば OK。\nグループ: ぜんいんが ここまで つくったら、つぎへ。',
     [`${C}chat-l4-group.step14`]:
-        'みどりのはたを おして、なまえと メッセージを にゅうりょくしよう。\nシマネコが「なまえ：メッセージ」と いえば OK。',
+        'みどりのはたを おして、なまえと メッセージを にゅうりょくしよう。\nシマネコが「なまえ：メッセージ」と いえば OK。\nグループ: ほかの ひとの がめんの シマネコも、おなじ ことばを いえば OK。',
     [`${C}chat-l4-group.debug1`]:
         'なまえが でないときは、「：」の ひだりに へんすう「なまえ」を いれたか、「なまえを (こたえ) にする」が「なまえは？ ときいてまつ」の すぐしたに あるか みよう。',
     [`${C}chat-l4-group.debug2`]: '「：」が でないときは、「なまえ」と「こたえ」の あいだに「：」が あるか みよう。',
+    [`${C}chat-l4-group.debug3`]:
+        'グループで ほかの ひとに とどかないときは、ぜんいんが おなじ グループに はいっているか みて、もういちど おくってみよう。',
     [`${C}chat-l4-group.quiz.question`]: 'グループで、ひとごとに へんすうを つくる やりかただと こまるのは？',
     [`${C}chat-l4-group.quiz.choice1`]: 'もじが おくれなくなる',
     [`${C}chat-l4-group.quiz.choice2`]: 'ひとが ふえる たびに、へんすうと うけとる プログラムを たすことになる',
@@ -1712,9 +1716,9 @@ export const en = {
         '**Select Shimacat** at the bottom right. Place the yellow "when I receive wave".\nIf it shows another message, choose "wave" from its ▼.',
     [`${C}chat-l3-mesh-signal.step8`]: 'Snap the purple "say Hi! for 2 seconds" under it.',
     [`${C}chat-l3-mesh-signal.step9`]:
-        'Receive "wave" from your partner.\nOn your own: click "wave" on the panel. If Shimacat says "Hi!", it works.\nIn a pair: just go on.',
+        'Receive "wave" from your partner.\nOn your own: click "wave" on the panel. If Shimacat says "Hi!", it works.\nIn a pair: go on when both of you have come this far.',
     [`${C}chat-l3-mesh-signal.step10`]:
-        'Click the stage once, then press the space key.\nIf Shimacat says "Hi!", it works.',
+        'Click the stage once, then press the space key.\nOn your own: if Shimacat says "Hi!", it works.\nIn a pair: if Shimacat on your partner\'s screen also says "Hi!", it works.',
     [`${C}chat-l3-mesh-signal.debug1`]:
         'If nothing happens when you press the space key, click the stage once and press the space key again.',
     [`${C}chat-l3-mesh-signal.debug2`]:
@@ -1751,7 +1755,7 @@ export const en = {
     [`${C}chat-l3-mesh-variable.step13`]:
         'Click the stage once. Press the 1 key, then the 2 key.\nIf "shimaraby_mood" at the top left of the stage changes, it works.',
     [`${C}chat-l3-mesh-variable.step14`]:
-        'See if it arrived.\nOn your own: if "sleepy" appears in "Reached Shimacat" on the practice partner panel, it works.\nIn a pair: open "Mesh status and history" on your partner\'s screen. If "shimaraby_mood" in "Status" is "sleepy", it works.',
+        'See if it arrived.\nOn your own: if "sleepy" appears in "Reached Shimacat" on the practice partner panel, it works.\nIn a pair: on your partner\'s screen, click the mesh button to the right of the Stop Button. If "shimaraby_mood" in "Status" is "sleepy", it works.',
     [`${C}chat-l3-mesh-variable.step15`]: 'Click Shimacat. If it says the mood of the other side, it works.',
     [`${C}chat-l3-mesh-variable.debug1`]:
         'If "shimacat_mood" is not in the ▼, first click "happy" on the practice partner panel (in a pair, ask your pair to press the 1 key or the 2 key).',
@@ -1787,7 +1791,7 @@ export const en = {
     [`${C}chat-l4-send-once.step10`]:
         'Click **"New message" in the ▼** of the "broadcast" you just put, and make "shimaraby_message".',
     [`${C}chat-l4-send-once.step11`]:
-        'Click the Green Flag, type a message in the box that appears, and click ✓.\nOn your own: if it appears in "Reached Shimacat" on the panel, it works.\nIn a pair: open "Mesh status and history" on your partner\'s screen. If a "Received" line appears in "History", it works.',
+        'Click the Green Flag, type a message in the box that appears, and click ✓.\nOn your own: if it appears in "Reached Shimacat" on the panel, it works.\nIn a pair: on your partner\'s screen, click the mesh button to the right of the Stop Button. If a "Received" line appears in "History", it works.',
     [`${C}chat-l4-send-once.debug1`]:
         'If nothing appears in "Reached Shimacat", check that you made the variable "shimaraby_message" "For all sprites".',
     [`${C}chat-l4-send-once.debug2`]:
@@ -1814,7 +1818,7 @@ export const en = {
     [`${C}chat-l4-send-repeat.step7`]:
         'Put the orange round "shimaraby_message" into the white part with "Enter a message" of the block you just put.',
     [`${C}chat-l4-send-repeat.step8`]:
-        'Click the Green Flag and type a message 2 times. Click ✓ each time.\nOn your own: if "Reached Shimacat" on the panel changes 2 times, it works.\nIn a pair: open "Mesh status and history" on your partner\'s screen. If 2 "Received" lines are added to "History", it works.',
+        'Click the Green Flag and type a message 2 times. Click ✓ each time.\nOn your own: if "Reached Shimacat" on the panel changes 2 times, it works.\nIn a pair: on your partner\'s screen, click the mesh button to the right of the Stop Button. If 2 "Received" lines are added to "History", it works.',
     [`${C}chat-l4-send-repeat.debug1`]:
         'If it sends only once, check that "set" and "broadcast" are inside "forever".',
     [`${C}chat-l4-send-repeat.debug2`]:
@@ -1880,10 +1884,12 @@ export const en = {
     [`${C}chat-l4-group.step13`]:
         'Look at the message of another person.\nOn your own: click "Send as Mimi" on the panel. If Shimacat says words that start with "Mimi:", it works.\nIn a group: go on when everyone has come this far.',
     [`${C}chat-l4-group.step14`]:
-        'Click the Green Flag and type your name and a message.\nIf Shimacat says "name: message", it works.',
+        'Click the Green Flag and type your name and a message.\nIf Shimacat says "name: message", it works.\nIn a group: if Shimacat on the others\' screens also says the same words, it works.',
     [`${C}chat-l4-group.debug1`]:
         'If the name does not appear, check that the variable "name" is on the left of ": ", and that "set name to (answer)" is right under "ask What is your name? and wait".',
     [`${C}chat-l4-group.debug2`]: 'If ": " does not appear, check that ": " is between "name" and "answer".',
+    [`${C}chat-l4-group.debug3`]:
+        'If it does not reach the others in a group, check that everyone is in the same group, then send again.',
     [`${C}chat-l4-group.quiz.question`]: 'In a group, what is the problem with making a variable for each person?',
     [`${C}chat-l4-group.quiz.choice1`]: 'You cannot send text any more',
     [`${C}chat-l4-group.quiz.choice2`]: 'Each time someone joins, you add a variable and a receiving program',
