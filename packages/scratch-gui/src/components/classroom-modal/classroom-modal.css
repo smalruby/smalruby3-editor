@@ -8146,12 +8146,15 @@ $seat-tile-min: 36px;
 
 /* 低い画面（スマホの横）: 右の枠が低いので、タブの中だけでなく、右の枠ごとスクロールさせる（#5492）。
    まとめて返却で返せなかった席の知らせのように、上の帯が高くなると、手順の行が画面の下へ押し出される。手順の行を
-   画面の下に留め、上の残りを送って読む形にする。帯が低くて送る所が無いときの見え方は変わらない（#5680）。 */
+   画面の下に留め、上の残りを送って読む形にする。帯が低くて送る所が無いときの見え方は変わらない。
+   画面の下の余白（0.75rem）まで行の地の色で覆う。覆わないと、後ろを通る帯が行の下に見える（#5680）。 */
 @media (max-height: 500px) {
     .teacher-view.evaluation-screen > .eval-workspace ~ .button-row {
         position: sticky;
-        bottom: 0;
+        bottom: -0.75rem;
         z-index: 1;
+        margin-bottom: -0.75rem;
+        padding-bottom: 0.75rem;
         background-color: $color-surface;
     }
 

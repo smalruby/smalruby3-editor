@@ -241,16 +241,18 @@ const measure = (page) =>
             if (!hit) covered.push(name);
         });
         const rowTop = Math.min(...rects.map((r) => r.top));
-        // 下に留めた行は、後ろを通る中身を地の色で隠す。そのときは四角の重なりでなく、行の上にほかのものが見えないかで見る。
+        // 下に留めた行は、後ろを通る中身を地の色で隠す。そのときは四角の重なりでなく、行の上と、
+        // 行の下から画面の枠の下の端まで（枠の余白）に、ほかのものが見えないかで見る。
         const row = steps.parentElement;
         const rowStyle = getComputedStyle(row);
         const pinned = rowStyle.position === 'sticky' && !/^rgba\(.*, 0(\.\d+)?\)$|^transparent$/.test(rowStyle.backgroundColor);
         const rowBox = row.getBoundingClientRect();
+        const root = get('classroom-phase-teacher-evaluation');
         const through = [];
-        for (let y = rowBox.top + 1; pinned && y < Math.min(rowBox.bottom, vh); y += 6) {
+        for (let y = rowBox.top + 1; pinned && y < Math.min(root.getBoundingClientRect().bottom, vh); y += 3) {
             for (let x = rowBox.left + 1; x < rowBox.right; x += 12) {
                 const hit = document.elementFromPoint(x, y);
-                if (hit && !row.contains(hit)) through.push(hit.dataset.testid || hit.tagName);
+                if (hit && hit !== root && !row.contains(hit)) through.push(hit.dataset.testid || hit.tagName);
             }
         }
         const overlapped = pinned ? [...new Set(through)] : [
@@ -271,7 +273,6 @@ const measure = (page) =>
         const badge = get('classroom-eval-confirmed');
         const badgeBox = badge && badge.getBoundingClientRect();
         const progressText = get('classroom-eval-progress-text');
-        const root = get('classroom-phase-teacher-evaluation');
         const page_ = document.scrollingElement;
         return {
             outside,
