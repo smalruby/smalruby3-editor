@@ -3052,7 +3052,7 @@ const chatLesson4 = defineLesson({
                 { target: HINT_TARGETS.PRACTICE_PARTNER },
                 { target: HINT_TARGETS.GREEN_FLAG },
             ]),
-            debug: debugTips('chat-l4-group', 2),
+            debug: debugTips('chat-l4-group', 3),
             // 旗のスクリプトで、変数「なまえ」に入れ、つなぐが 2 回動き、メッセージ「メッセージ」を送った ＋ 「なまえ」に
             // 入力した答えが入っている ＋ 変数「メッセージ」（すべてのスプライト用）が「：」を含み、「なまえ」の値を含む。
             // 名前を聞かずに決まった名前をつなぐ・「：」を入れないプログラムは通らない

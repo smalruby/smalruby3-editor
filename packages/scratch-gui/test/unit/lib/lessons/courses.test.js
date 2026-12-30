@@ -2017,7 +2017,7 @@ describe('chat course: how to connect over the mesh, in and outside a class', ()
     const MESH_BUTTON = {
         ja: '相手の画面で、停止ボタンの右のメッシュのボタンを押そう。',
         'ja-Hira': 'あいての がめんで、ていしボタンの みぎの メッシュの ボタンを おそう。',
-        en: "on your partner's screen, click the mesh button to the right of the stop sign.",
+        en: "on your partner's screen, click the mesh button to the right of the Stop Button.",
     };
 
     test.each(Object.keys(LOCALES))('4-1 and 4-2 tell a pair where to see that it arrived (%s)', (locale) => {
@@ -2254,6 +2254,19 @@ describe('chat course: one thing to do on one hint page (#5661, #5662)', () => {
         const [nameTip, colonTip] = findChallenge('chat-l4-group').challenge.debug.map((d) => LOCALES[locale][d.id]);
         expect(nameTip).toContain(name);
         expect(colonTip).toContain(colon);
+    });
+
+    // 最後のページで、グループの人にほかの人の画面を見てもらう。届いていなかったときに、次にすることを書く
+    // （メッセージが変数より先に届いて、前の言葉を言うこともあるので、もう一度送るところまで書く）
+    test.each([
+        ['ja', 'グループでほかの人に届かないときは、', '同じグループ', 'もう一度送って'],
+        ['ja-Hira', 'グループで ほかの ひとに とどかないときは、', 'おなじ グループ', 'もういちど おくって'],
+        ['en', 'If it does not reach the others in a group, ', 'the same group', 'send again'],
+    ])('4-4 tells a group what to do when it does not reach the others (%s)', (locale, start, group, again) => {
+        const tip = LOCALES[locale][findChallenge('chat-l4-group').challenge.debug.at(-1).id];
+        expect(tip.startsWith(start)).toBe(true);
+        expect(tip).toContain(group);
+        expect(tip).toContain(again);
     });
 
     // 同じことは「きょうからプログラマー」の「数えよう」でも起きる（変数のブロックを 2 種類置く）

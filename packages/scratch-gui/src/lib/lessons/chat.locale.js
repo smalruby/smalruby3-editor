@@ -466,6 +466,8 @@ export const ja = {
     [`${C}chat-l4-group.debug1`]:
         '名前が出ないときは、「：」の左に変数「なまえ」を入れたか、「なまえを (答え) にする」が「名前は？と聞いて待つ」のすぐ下にあるか見よう。',
     [`${C}chat-l4-group.debug2`]: '「：」が出ないときは、「なまえ」と「答え」のあいだに「：」があるか見よう。',
+    [`${C}chat-l4-group.debug3`]:
+        'グループでほかの人に届かないときは、全員が同じグループに入っているか見て、もう一度送ってみよう。',
     [`${C}chat-l4-group.quiz.question`]: 'グループで、人ごとに変数を作るやり方だと困るのは？',
     [`${C}chat-l4-group.quiz.choice1`]: '文字が送れなくなる',
     [`${C}chat-l4-group.quiz.choice2`]: '人が増えるたびに、変数と受け取るプログラムを足すことになる',
@@ -1179,6 +1181,8 @@ export const jaHira = {
     [`${C}chat-l4-group.debug1`]:
         'なまえが でないときは、「：」の ひだりに へんすう「なまえ」を いれたか、「なまえを (こたえ) にする」が「なまえは？ ときいてまつ」の すぐしたに あるか みよう。',
     [`${C}chat-l4-group.debug2`]: '「：」が でないときは、「なまえ」と「こたえ」の あいだに「：」が あるか みよう。',
+    [`${C}chat-l4-group.debug3`]:
+        'グループで ほかの ひとに とどかないときは、ぜんいんが おなじ グループに はいっているか みて、もういちど おくってみよう。',
     [`${C}chat-l4-group.quiz.question`]: 'グループで、ひとごとに へんすうを つくる やりかただと こまるのは？',
     [`${C}chat-l4-group.quiz.choice1`]: 'もじが おくれなくなる',
     [`${C}chat-l4-group.quiz.choice2`]: 'ひとが ふえる たびに、へんすうと うけとる プログラムを たすことになる',
@@ -1751,7 +1755,7 @@ export const en = {
     [`${C}chat-l3-mesh-variable.step13`]:
         'Click the stage once. Press the 1 key, then the 2 key.\nIf "shimaraby_mood" at the top left of the stage changes, it works.',
     [`${C}chat-l3-mesh-variable.step14`]:
-        'See if it arrived.\nOn your own: if "sleepy" appears in "Reached Shimacat" on the practice partner panel, it works.\nIn a pair: on your partner\'s screen, click the mesh button to the right of the stop sign. If "shimaraby_mood" in "Status" is "sleepy", it works.',
+        'See if it arrived.\nOn your own: if "sleepy" appears in "Reached Shimacat" on the practice partner panel, it works.\nIn a pair: on your partner\'s screen, click the mesh button to the right of the Stop Button. If "shimaraby_mood" in "Status" is "sleepy", it works.',
     [`${C}chat-l3-mesh-variable.step15`]: 'Click Shimacat. If it says the mood of the other side, it works.',
     [`${C}chat-l3-mesh-variable.debug1`]:
         'If "shimacat_mood" is not in the ▼, first click "happy" on the practice partner panel (in a pair, ask your pair to press the 1 key or the 2 key).',
@@ -1787,7 +1791,7 @@ export const en = {
     [`${C}chat-l4-send-once.step10`]:
         'Click **"New message" in the ▼** of the "broadcast" you just put, and make "shimaraby_message".',
     [`${C}chat-l4-send-once.step11`]:
-        'Click the Green Flag, type a message in the box that appears, and click ✓.\nOn your own: if it appears in "Reached Shimacat" on the panel, it works.\nIn a pair: on your partner\'s screen, click the mesh button to the right of the stop sign. If a "Received" line appears in "History", it works.',
+        'Click the Green Flag, type a message in the box that appears, and click ✓.\nOn your own: if it appears in "Reached Shimacat" on the panel, it works.\nIn a pair: on your partner\'s screen, click the mesh button to the right of the Stop Button. If a "Received" line appears in "History", it works.',
     [`${C}chat-l4-send-once.debug1`]:
         'If nothing appears in "Reached Shimacat", check that you made the variable "shimaraby_message" "For all sprites".',
     [`${C}chat-l4-send-once.debug2`]:
@@ -1814,7 +1818,7 @@ export const en = {
     [`${C}chat-l4-send-repeat.step7`]:
         'Put the orange round "shimaraby_message" into the white part with "Enter a message" of the block you just put.',
     [`${C}chat-l4-send-repeat.step8`]:
-        'Click the Green Flag and type a message 2 times. Click ✓ each time.\nOn your own: if "Reached Shimacat" on the panel changes 2 times, it works.\nIn a pair: on your partner\'s screen, click the mesh button to the right of the stop sign. If 2 "Received" lines are added to "History", it works.',
+        'Click the Green Flag and type a message 2 times. Click ✓ each time.\nOn your own: if "Reached Shimacat" on the panel changes 2 times, it works.\nIn a pair: on your partner\'s screen, click the mesh button to the right of the Stop Button. If 2 "Received" lines are added to "History", it works.',
     [`${C}chat-l4-send-repeat.debug1`]:
         'If it sends only once, check that "set" and "broadcast" are inside "forever".',
     [`${C}chat-l4-send-repeat.debug2`]:
@@ -1884,6 +1888,8 @@ export const en = {
     [`${C}chat-l4-group.debug1`]:
         'If the name does not appear, check that the variable "name" is on the left of ": ", and that "set name to (answer)" is right under "ask What is your name? and wait".',
     [`${C}chat-l4-group.debug2`]: 'If ": " does not appear, check that ": " is between "name" and "answer".',
+    [`${C}chat-l4-group.debug3`]:
+        'If it does not reach the others in a group, check that everyone is in the same group, then send again.',
     [`${C}chat-l4-group.quiz.question`]: 'In a group, what is the problem with making a variable for each person?',
     [`${C}chat-l4-group.quiz.choice1`]: 'You cannot send text any more',
     [`${C}chat-l4-group.quiz.choice2`]: 'Each time someone joins, you add a variable and a receiving program',
