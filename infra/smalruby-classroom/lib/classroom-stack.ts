@@ -538,7 +538,7 @@ export class ClassroomStack extends cdk.Stack {
 
     const handlerFn = new lambdaNodejs.NodejsFunction(this, 'ClassroomHandler', {
       functionName: `ClassroomHandler${stageSuffix}`,
-      runtime: lambda.Runtime.NODEJS_22_X,
+      runtime: lambda.Runtime.NODEJS_24_X,
       entry: path.join(__dirname, '../lambda/handler.ts'),
       handler: 'handler',
       timeout: cdk.Duration.seconds(30),
@@ -671,7 +671,7 @@ export class ClassroomStack extends cdk.Stack {
 
     const archiverFn = new lambdaNodejs.NodejsFunction(this, 'ClassroomArchiver', {
       functionName: `ClassroomArchiver${stageSuffix}`,
-      runtime: lambda.Runtime.NODEJS_22_X,
+      runtime: lambda.Runtime.NODEJS_24_X,
       entry: path.join(__dirname, '../lambda/archiver.ts'),
       handler: 'handler',
       // Marking a classroom's files copies each object (issue #3280); a

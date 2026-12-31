@@ -25,7 +25,7 @@ CDK project for the Classroom service (API Gateway + Lambda + DynamoDB + S3).
 - **API Gateway HTTP API v2**: 全ルートのエンドポイント（built-in CORS。許可ヘッダに
   `X-Google-Access-Token` を含む）。stage スロットリングに加え、`/classrooms/join` と
   `/classrooms/lookup` はルート個別に厳しめのスロットリングを設定
-- **Lambda (Node.js 22)**: 単一ハンドラー (`lambda/handler.ts`) に全ビジネスロジック
+- **Lambda (Node.js 24)**: 単一ハンドラー (`lambda/handler.ts`) に全ビジネスロジック
 - **DynamoDB (9 テーブル)**:
   - `Classrooms{suffix}` — GSI `joinCode-index` / `teacherSub-index` / `groupId-index`（クラスに属する課題。#1146 で `groupId IN (...)` の Scan を置換）
   - `ClassroomMemberships{suffix}` — GSI `sessionToken-index`

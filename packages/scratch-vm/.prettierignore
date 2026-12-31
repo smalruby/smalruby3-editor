@@ -146,6 +146,7 @@ test/unit/*
 !test/unit/mesh_service_v2_poll_group_data.js
 !test/unit/mesh_service_v2_polling.js
 !test/unit/mesh_service_v2_polling_lossless.js
+!test/unit/mesh_service_v2_reconnect.js
 !test/unit/mesh_service_v2_status_history.js
 !test/unit/mesh_service_v2_subscription.js
 !test/unit/mesh_service_v2_subscription_ready.js

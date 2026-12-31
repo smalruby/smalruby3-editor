@@ -333,7 +333,7 @@ test('I4: hitl 提案は Status を Icebox/Close へ動かさない（プロン�
     const fs = require('fs');
     const path = require('path');
     const dir = path.join(__dirname, '..', 'prompts');
-    for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.md'))) {
+    for (const f of fs.readdirSync(dir, { recursive: true }).filter((x) => x.endsWith('.md'))) {
         const body = fs.readFileSync(path.join(dir, f), 'utf8');
         assert.ok(
             !/"nextStatus"\s*:\s*"(Icebox|Close|Done)"/.test(body),

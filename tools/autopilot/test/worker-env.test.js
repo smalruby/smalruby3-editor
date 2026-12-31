@@ -123,7 +123,7 @@ test('bin/author-permissions: env の Bot の目印つきコメントだけを B
 test('プロンプト: 素の gh を使わない（bin/bot-gh だけ・#2908）', () => {
     const dir = path.join(__dirname, '..', 'prompts');
     const bad = [];
-    for (const f of fs.readdirSync(dir).filter((n) => n.endsWith('.md'))) {
+    for (const f of fs.readdirSync(dir, { recursive: true }).filter((n) => n.endsWith('.md'))) {
         fs.readFileSync(path.join(dir, f), 'utf8').split('\n').forEach((line, i) => {
             // `bin/bot-gh`・`gh auth` 以外の `gh <サブコマンド>` と、GH_TOKEN を渡す形を探す
             if (/(?<![-\w/])gh (?!auth\b)[a-z]/.test(line) || /GH_TOKEN=/.test(line)) bad.push(`${f}:${i + 1}: ${line.trim()}`);

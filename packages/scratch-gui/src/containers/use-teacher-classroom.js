@@ -5,7 +5,7 @@
  * {@link useTeacherSubmissions}, and {@link useGoogleClassroom} into
  * a single return object consumed by {@link ClassroomModal}.
  */
-import { useCallback, useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import useGoogleClassImport from './use-google-class-import.js';
 import useGoogleClassroom from './use-google-classroom.js';
 import useSharedAssignments from './use-shared-assignments.js';
@@ -131,6 +131,7 @@ const useTeacherClassroom = ({
     const groups = useTeacherGroups({
         idToken: auth.idToken,
         handleTeacher401: auth.handleTeacher401,
+        waitForRenewal: auth.waitForRenewal,
         setClassrooms: setClassroomsOfLogin,
         setAssignedClassrooms: setAssignedClassroomsOfLogin,
         setSelectedClassroom: setSelectedClassroomOfLogin,
@@ -320,6 +321,51 @@ const useTeacherClassroom = ({
         setPhase(mode === 'teacher' ? 'teacher-login' : 'student-join');
     }, [auth, forgetTeacher, mode, clearError, setPhase]);
 
+    // クラスの一覧を読めなかったときの［もう一度読み込む］。課題の一覧も読めていなければ、一緒に読む（#5483）。
+    const { retryGroups } = groups;
+    const { classroomsListed, loadClassrooms } = classrooms;
+    const handleReloadGroups = useCallback(async () => {
+        clearError();
+        await Promise.all([retryGroups(), classroomsListed ? null : loadClassrooms()]);
+    }, [clearError, retryGroups, classroomsListed, loadClassrooms]);
+
+    // みんなの課題の「自分の投稿」を開くよう頼まれ、クラスの一覧を待っているログイン（#5483）。
+    const [catalogWaitsFor, setCatalogWaitsFor] = useState(null);
+
+    /** Open「自分の投稿」of みんなの課題. The class list has to be read: the catalog is shown in a class. */
+    const openCatalogMine = useCallback(() => {
+        // カタログはボード内サブビューなので、課題詳細など別フェーズに
+        // いても必ず handleSelectGroup でボード (teacher-dashboard) へ
+        // 戻してから開く（レビュー指摘: phase を戻さないと無反応になる）。
+        const target = groups.selectedGroup || (groups.groups || []).find((g) => g.status !== 'archived');
+        if (target) {
+            groups.handleSelectGroup(target);
+            shared.handleOpenCatalogMine();
+        } else if (groups.groupsKnown) {
+            // クラスが 1 つも無いとカタログを載せる場所が無い。黙って
+            // 何も起きないのが最悪なので理由を表示する。
+            showError(
+                intl.formatMessage({
+                    defaultMessage: 'Create a class first to open みんなの課題.',
+                    description: 'Error when a notification link needs a class but the teacher has none (#1110)',
+                    id: 'gui.classroom.shared.noClassForCatalog',
+                }),
+            );
+        }
+        // Not read: the class list, where the teacher waited, says so with［もう一度読み込む］.
+    }, [groups, shared, showError, intl]);
+
+    useEffect(() => {
+        if (catalogWaitsFor === null) return;
+        if (catalogWaitsFor !== login || phase !== 'teacher-class-list') {
+            // The teacher went somewhere else meanwhile: do not take them away from there.
+            setCatalogWaitsFor(null);
+        } else if (groups.groupsLoaded) {
+            setCatalogWaitsFor(null);
+            openCatalogMine();
+        }
+    }, [catalogWaitsFor, login, phase, groups.groupsLoaded, openCatalogMine]);
+
     /**
      * Open the view an お知らせ links to. Kinds are a small whitelist the
      * admin side also enforces; unknown kinds just close the panel (a newer
@@ -329,6 +375,7 @@ const useTeacherClassroom = ({
     const handleOpenNotificationLink = useCallback(
         (link) => {
             notifications.handleCloseNotifications();
+            setCatalogWaitsFor(null);
             if (!link || !link.kind) return;
             if (link.kind === 'classroom') {
                 // Scope the board to the owning class first (breadcrumbs and
@@ -374,28 +421,18 @@ const useTeacherClassroom = ({
                 classrooms.handleSelectClassroom(link.classroomId);
             } else if (link.kind === 'shared-mine') {
                 // 推薦通知 (#1110) のジャンプ先: みんなの課題の「自分の投稿」。
-                // カタログはボード内サブビューなので、課題詳細など別フェーズに
-                // いても必ず handleSelectGroup でボード (teacher-dashboard) へ
-                // 戻してから開く（レビュー指摘: phase を戻さないと無反応になる）。
-                const target = groups.selectedGroup || (groups.groups || []).find((g) => g.status !== 'archived');
-                if (!target) {
-                    // クラスが 1 つも無いとカタログを載せる場所が無い。黙って
-                    // 何も起きないのが最悪なので理由を表示する。
-                    showError(
-                        intl.formatMessage({
-                            defaultMessage: 'Create a class first to open みんなの課題.',
-                            description:
-                                'Error when a notification link needs a class but the teacher has none (#1110)',
-                            id: 'gui.classroom.shared.noClassForCatalog',
-                        }),
-                    );
+                if (groups.selectedGroup || groups.groupsKnown) {
+                    openCatalogMine();
                     return;
                 }
-                groups.handleSelectGroup(target);
-                shared.handleOpenCatalogMine();
+                // クラスの一覧をまだ読めていない: クラスが無いとは言わず、クラスの一覧
+                // （読み込み中か、読めなかったことが出る）で待つ（#5483）。
+                groups.handleShowClassList();
+                setCatalogWaitsFor(login);
+                if (groups.groupsLoaded) handleReloadGroups();
             }
         },
-        [notifications, classrooms, groups, shared, showError, intl],
+        [notifications, classrooms, groups, openCatalogMine, handleReloadGroups, login, showError, intl],
     );
 
     // お知らせパネルの「すべて見る」→ 全件一覧ページ（#1111 レビュー）。
@@ -553,6 +590,7 @@ const useTeacherClassroom = ({
         groups: groups.groups,
         groupsKnown: groups.groupsKnown,
         groupsLoaded: groups.groupsLoaded,
+        handleReloadGroups,
         selectedGroup: groups.selectedGroup,
         handleSelectGroup: groups.handleSelectGroup,
         handleShowClassList: groups.handleShowClassList,

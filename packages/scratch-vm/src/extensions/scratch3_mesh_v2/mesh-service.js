@@ -358,6 +358,8 @@ class MeshV2Service {
 
         // キューをクリア
         this.pendingBroadcasts = [];
+        // まだ送っていないメッセージを、次のグループに送らない (#5257)
+        this.eventQueue = [];
         this.batchStartTime = null;
         this.lastBroadcastOffset = 0;
 

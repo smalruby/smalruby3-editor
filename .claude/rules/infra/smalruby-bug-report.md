@@ -21,7 +21,7 @@ CDK project for the **program bug report** service (API Gateway HTTP API v2 + La
 ## Architecture
 
 - **API Gateway HTTP API v2**: built-in CORS、全ルートのエンドポイント
-- **Lambda (Node.js 22)**: 単一ハンドラー (`lambda/handler.ts`)
+- **Lambda (Node.js 24)**: 単一ハンドラー (`lambda/handler.ts`)
 - **DynamoDB**:
   - `BugReports{suffix}` — PK `reportId`(UUID)、GSI `ownerSub-createdAt-index`
     (本人の報告一覧)、GSI `entityType-createdAt-index` (管理者の全報告一覧)。
