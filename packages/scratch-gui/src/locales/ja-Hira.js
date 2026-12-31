@@ -2253,4 +2253,20 @@ export default {
     'gui.dnclPasteReport.patternOther': 'そのほかのやくそく',
     'gui.dnclPasteReport.autoCorrectOn': 'じどうちかん：オン',
     'gui.dnclPasteReport.autoCorrectOff': 'じどうちかん：オフ',
+
+    // The phone page that plays a shared work (/play/, docs/play/README.md)
+    'gui.play.unavailable': 'いまは、ひらけません',
+    'gui.play.askAgain': 'つくったひとに、もういちど QR コードをだしてもらってください。',
+    'gui.play.code': 'あいことば',
+    'gui.play.open': 'ひらく',
+    'gui.play.codeUnavailable':
+        'いまは、ひらけません。あいことばをたしかめるか、もういちど QR コードをだしてもらってください。',
+    'gui.play.network': 'つながりませんでした。インターネットのせつぞくをたしかめてください。',
+    'gui.play.codeHelp': 'おしえてもらった 8 もじをいれてください。',
+    'gui.play.loading': 'よみこんでいます…',
+    'gui.play.restart': 'さいしょから',
+    'gui.play.madeByStudent': 'せいとがつくったさくひんです',
+    'gui.play.start': 'はじめる',
+    'gui.play.retry': 'もういちどためす',
+    'gui.play.turnSideways': 'スマホをよこにむけてください',
 };

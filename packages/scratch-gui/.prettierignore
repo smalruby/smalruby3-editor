@@ -27,6 +27,9 @@ scripts/*
 !scripts/check-z-index.mjs
 !scripts/check-z-index.test.mjs
 !scripts/editor-head.cjs
+!scripts/play-l10n-loader.cjs
+!scripts/play-size-limit.cjs
+!webpack.play.config.js
 
 # ============================================================
 # Level 1: src/*
@@ -37,6 +40,8 @@ src/*
 !src/css/
 !src/lib/
 !src/locales/
+!src/play/
+!src/play/**
 !src/reducers/
 
 # ============================================================
@@ -770,6 +775,8 @@ test/unit/*
 !test/unit/helpers/
 !test/unit/helpers/**
 !test/unit/lib/
+!test/unit/play/
+!test/unit/play/**
 !test/unit/playground/
 !test/unit/playground/**
 !test/unit/reducers/

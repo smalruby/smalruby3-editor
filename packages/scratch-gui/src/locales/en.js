@@ -3137,4 +3137,19 @@ export default {
     'gui.dnclPasteReport.patternOther': 'Other rules',
     'gui.dnclPasteReport.autoCorrectOn': 'Auto replace: on',
     'gui.dnclPasteReport.autoCorrectOff': 'Auto replace: off',
+
+    // The phone page that plays a shared work (/play/, docs/play/README.md)
+    'gui.play.unavailable': 'This cannot be opened now',
+    'gui.play.askAgain': 'Ask the person who made it to show the QR code again.',
+    'gui.play.code': 'Code',
+    'gui.play.open': 'Open',
+    'gui.play.codeUnavailable': 'This cannot be opened now. Check the code, or ask for the QR code again.',
+    'gui.play.network': 'Could not connect. Check the internet connection.',
+    'gui.play.codeHelp': 'Type the 8 letters you were told.',
+    'gui.play.loading': 'Loading…',
+    'gui.play.restart': 'Restart',
+    'gui.play.madeByStudent': 'A student made this',
+    'gui.play.start': 'Start',
+    'gui.play.retry': 'Try again',
+    'gui.play.turnSideways': 'Turn your phone sideways',
 };

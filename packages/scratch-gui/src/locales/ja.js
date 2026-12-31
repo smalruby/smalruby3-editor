@@ -3458,4 +3458,20 @@ export default {
     'gui.dnclPasteReport.patternOther': 'そのほかの約束',
     'gui.dnclPasteReport.autoCorrectOn': '自動置換：オン',
     'gui.dnclPasteReport.autoCorrectOff': '自動置換：オフ',
+
+    // The phone page that plays a shared work (/play/, docs/play/README.md)
+    'gui.play.unavailable': 'いまは、開けません',
+    'gui.play.askAgain': '作った人に、もう一度 QR コードを出してもらってください。',
+    'gui.play.code': '合言葉',
+    'gui.play.open': '開く',
+    'gui.play.codeUnavailable':
+        'いまは、開けません。合言葉をたしかめるか、もう一度 QR コードを出してもらってください。',
+    'gui.play.network': 'つながりませんでした。インターネットの接続をたしかめてください。',
+    'gui.play.codeHelp': '教えてもらった 8 文字を入れてください。',
+    'gui.play.loading': '読みこんでいます…',
+    'gui.play.restart': '最初から',
+    'gui.play.madeByStudent': '生徒が作った作品です',
+    'gui.play.start': 'はじめる',
+    'gui.play.retry': 'もう一度ためす',
+    'gui.play.turnSideways': 'スマホを横に向けてください',
 };
