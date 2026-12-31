@@ -19,6 +19,7 @@ const ALLOWED = {
 test('the texts and the cursor of the editor are changed only through editor-text.js', () => {
     const files = [
         'ruby-tab.jsx',
+        '../lib/genai-ruby-adapter.js',
         ...fs
             .readdirSync(path.join(CONTAINERS, 'ruby-tab'))
             .filter((name) => /\.jsx?$/.test(name))

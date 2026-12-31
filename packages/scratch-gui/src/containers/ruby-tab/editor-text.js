@@ -135,7 +135,7 @@ class EditorText {
     /** Remember where the person is, before the text goes away. */
     remember() {
         const position = this.editor.getPosition();
-        if (this.place === null || !position) return;
+        if (!position) return;
         this.places.delete(this.place);
         this.places.set(this.place, { text: this.editor.getValue(), position });
         if (this.places.size > PLACE_LIMIT) this.places.delete(this.places.keys().next().value);
