@@ -2006,6 +2006,8 @@ scratch-vm には「ブロックが動いた」を知らせるイベントが無
 | `lesson-completed-toast-remaining` | span | 「このレッスンは、あと n こ」（レッスンの途中だけ。必須だけを数える） |
 | `lesson-completed-toast-advanced` | div | 発展の行（発展のあるレッスンの必須が全部できたときだけ・課題クリアでは出さない）。`data-all-done` が `false` なら「☆ 発展の n こにも挑戦できます」、`true` なら「☆ 発展の n こもできました。すごい！」 |
 | `lesson-completed-toast-detail` | span | 2 行目「「レッスン名」の n こ、全部できました」／「「コース名」のレッスンは、これで全部です」（レッスンのチャレンジが全部できたときだけ） |
+| `lesson-completed-toast-high-school` | div | 高校の「情報」の行（中学生向けのコースが全部できたときだけ） |
+| `lesson-completed-toast-high-school-open` | button | その行の「見てみる」。「できた！」を閉じ、レッスン表をコース「表で追う」の所で開く |
 | `lesson-completed-toast-next` | button | 「次のチャレンジへ」／「次のレッスンへ」／「レッスン表へ」。`data-action` が `next` / `otherLessons` / `library`（`COMPLETED_ACTIONS`） |
 | `lesson-completed-toast-close` | button | 「もう少し見る」（閉じるだけ） |
 | `lesson-completed-toast-submit` | button | 「課題を提出する」（クラスの課題がはじめて課題クリアになり、作品も提出する課題のときだけ。主ボタン） |
@@ -2042,6 +2044,18 @@ scratch-vm には「ブロックが動いた」を知らせるイベントが無
 | `next`（レッスンの途中） | できた！ | 丸＋「このレッスンは、あと n こ」 | 次のチャレンジへ ／ もう少し見る | 青・🎉 |
 | `otherLessons`（レッスンが全部できた・まだ全部できていないレッスンがある） | レッスン n ぜんぶできた！ | 丸（全部塗り）＋「「レッスン名」の n こ、全部できました」 | 次のレッスンへ ／ もう少し見る | オレンジ・🏆 |
 | `library`（レッスンが全部できた・後ろに残っているレッスンが無い） | レッスン n ぜんぶできた！ | 丸（全部塗り）＋「「コース名」のレッスンは、これで全部です」（コースのチャレンジが全部できたとき。前のレッスンを飛ばしているときは「「レッスン名」の n こ、全部できました」） | レッスン表へ ／ もう少し見る | オレンジ・🏆 |
+
+**高校の「情報」の行**: 中学生向けのコースが全部できたときだけ、2 行目の下に「この続きは、高校の「情報」でも学べます。
+兄弟や先輩にも教えてあげよう。　見てみる」を出す。「見てみる」は、レッスン表をコース「表で追う」の所で開く
+（`openLessonsLibraryAtCourse`。`?lesson=<コース>` と同じ見せ方）。次を全部満たすときだけ出す
+（`lib/lessons/high-school-invite.js` の `showHighSchoolInvite`）:
+
+- 場面が `library` で、コースが全部できた（前のレッスンを飛ばしているときは出さない）。
+- コースの対象の学年に中学生（7〜9 年）を含む（小学生だけのコース・高校のコースでは出さない）。
+- クラスに参加していない（授業の流れを変えないため。課題クリアの場面でも出さない）。
+- 日本語の表示（`ja` / `ja-Hira`）。ほかの言葉では、日本語タブで解く高校のコースが一覧に無い。
+
+行は「できた！」の幅を広げず、中で折り返す（長い文でボタンの左右の場所が変わらないように）。
 
 見出しは、語のまとまりを区切る空白の所だけで折り返す（`word-break: keep-all`。「ぜんぶでき / た！」にしない）。
 日本語の見出しの文言は、まとまりを空白で区切って書く（例「レッスン {number} はってんまで ぜんぶできた！」）。
@@ -3746,7 +3760,7 @@ partner: {
 | `screenshots/0320-kirakira-ruby-page-1280x800.png` | きらきら Ruby 本の紹介ページ（PC・ページ全体） |
 | `screenshots/0321-kirakira-ruby-page-375x667.png` | 同じページ（スマホの幅・ページ全体） |
 | `screenshots/0101-completed-toast-1300x600.png` | 「できた！」（レッスンの途中。丸と「あと n こ」・次のチャレンジへ・もう少し見る） |
-| `screenshots/0102-completed-toast-last-1300x600.png` | 最後のレッスン（レッスン 3）のチャレンジが全部できたときの「レッスン 3 ぜんぶできた！」（コース名の行・レッスン表へ） |
+| `screenshots/0102-completed-toast-last-1300x600.png` | 最後のレッスン（レッスン 3）のチャレンジが全部できたときの「レッスン 3 ぜんぶできた！」（コース名の行・高校の「情報」の行・レッスン表へ） |
 | `screenshots/0103-completed-toast-lesson-1300x600.png` | レッスン 1 のチャレンジが全部できたときの「レッスン 1 ぜんぶできた！」（レッスン名の行・1-4 のクイズ（選ぶ前）・関連する教材・次のレッスンへ） |
 | `screenshots/0104-completed-toast-quiz-1300x600.png` | ふりかえりのクイズのある「できた！」（選ぶ前）。きょうからプログラマー 1-1「キーで音を鳴らそう」のクイズ |
 | `screenshots/0105-completed-toast-quiz-wrong-1300x600.png` | 同じクイズで、はずれを選んだところ（×・「はずれ。もう一度選んでみよう」・解説） |
@@ -3919,7 +3933,7 @@ GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム�
 
 | `action` | いつ | `label` | 項目 |
 |---|---|---|---|
-| `library_open` | レッスン表を開いた（メニュー・SP のドロワー・「ほかのチャレンジへ」・「できた！」の「次のチャレンジへ」・ウェルカムの「レッスンを始める」） | `menu`（ふつうに開いた。ウェルカムから開いたときもこれ）／`next`（「次のチャレンジへ」で、いまのレッスンを見せて開いた） | — |
+| `library_open` | レッスン表を開いた（メニュー・SP のドロワー・「ほかのチャレンジへ」・「できた！」の「次のチャレンジへ」・ウェルカムの「レッスンを始める」） | `menu`（ふつうに開いた。ウェルカムから開いたときもこれ）／`next`（「次のチャレンジへ」で、いまのレッスンを見せて開いた。高校の「情報」の行の「見てみる」もこれ） | — |
 | `challenge_open` | チャレンジを開いた（レッスンモードに入った。同じチャレンジを開き直しても送る） | チャレンジ id | `course_id`・`lesson_id`・`challenge_id`・`from_assignment` |
 | `challenge_complete` | 「できた！」になった（もう一度できたときも送る） | チャレンジ id | 上の 4 つ + `seconds`（チャレンジを開いてから「できた！」まで） |
 | `hint_view` | ヒントの 1 ページを見おわった（下の「ヒントの滞在時間」） | チャレンジ id | 上の 4 つ + `page`（1 から。最後の手段のページもふくむ。下の「ヒントのページの番号」）・`seconds` |
@@ -4023,6 +4037,7 @@ GA4 の数字を前と後で比べるときの、区切りの日（日本時間�
 | `packages/scratch-gui/src/lib/lessons/readiness-placement.js` | 「先にじゅんびチェックをする？」を置く場所（純粋関数。スマホではサイドレールの右に収める） |
 | `packages/scratch-gui/src/lib/lessons/use-measured-place.js` | 画面を測って決めた置き場所を持つフック（窓の大きさ・サイドレールの出入りで測り直す。「先にじゅんびチェックをする？」と「できた！」が使う） |
 | `packages/scratch-gui/src/containers/lesson-readiness-check.jsx` | 問いのパネルのコンテナ（問いのブロックを XML にし、選ぶ・進むを dispatch） |
+| `packages/scratch-gui/src/lib/lessons/high-school-invite.js` | 「できた！」に、高校の「情報」の行を出すか |
 | `packages/scratch-gui/src/lib/lessons/lesson-progress.js` | 端末への記録（いまの定義での読みかえ）・レッスン／コースの進み具合・「できた！」のボタンとレッスン表で見せるもの |
 | `packages/scratch-gui/src/lib/lessons/role-swap.js` | ペアの役の名前の入れかえ（`swapRoleText` / `swapChallengeRoles` / `challengeForRole` / `formatRoleMessage` / `roleOfChallenge`） |
 | `packages/scratch-gui/src/lib/lessons/lesson-role.js` | 役の決め方（`resolveChallengeRole`・出席番号のペア `seatRoleFor` / `connectedGroupSeats`）・前回の役の保存（`smalruby:lessonRole`）・役を変えたら始めなおすか（`roleChangeRestarts`） |

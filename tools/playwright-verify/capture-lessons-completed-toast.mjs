@@ -8,7 +8,7 @@
 //   ONLY=0101,0104 node capture-lessons-completed-toast.mjs   # only some of them
 //   BASE=http://localhost:8611 node capture-lessons-completed-toast.mjs
 import { chromium } from 'playwright';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -23,10 +23,27 @@ mkdirSync(SHOT_DIR, { recursive: true });
 
 const L1 = ['blocks-l1-key-sound', 'blocks-l1-arrow-move', 'blocks-l1-click-say', 'blocks-l1-repeat'];
 
+// Every challenge of a course (the record of the published courses).
+const PUBLISHED = JSON.parse(
+    readFileSync(resolve(REPO_ROOT, 'packages/scratch-gui/test/unit/lib/lessons/published-courses.json'), 'utf8'),
+);
+const courseChallenges = (courseId) =>
+    Object.values(PUBLISHED[courseId])
+        .flat()
+        .map((c) => (typeof c === 'string' ? c : c.id));
+
+// doneCourse: the course whose other challenges are all marked done before.
 // done: challenges marked done before; open: the challenge the toast is for; choose: the index of
 // the quiz choice to press, if any (key-sound's answer is 0, repeat's is 2: courses.js).
 const SHOTS = [
     { id: '0101', file: '0101-completed-toast-1300x600.png', open: 'blocks-l1-arrow-move' },
+    // The last lesson of the course: the course is all done, with the line about high school (doneCourse).
+    {
+        id: '0102',
+        file: '0102-completed-toast-last-1300x600.png',
+        doneCourse: 'kyou-kara-programmer',
+        open: 'blocks-l1-message-list',
+    },
     { id: '0103', file: '0103-completed-toast-lesson-1300x600.png', done: L1.slice(0, 3), open: 'blocks-l1-repeat' },
     { id: '0104', file: '0104-completed-toast-quiz-1300x600.png', open: 'blocks-l1-key-sound' },
     { id: '0105', file: '0105-completed-toast-quiz-wrong-1300x600.png', open: 'blocks-l1-key-sound', choose: 2 },
@@ -244,7 +261,13 @@ for (const shot of SHOTS) {
                 if (!library) window.smalruby.lessonGoal.openChallenge(open);
                 for (const id of done) window.smalruby.lessonGoal.markCompleted(id);
             },
-            { open: shot.open, done: shot.done || [], library: Boolean(shot.library) },
+            {
+                open: shot.open,
+                done: shot.doneCourse
+                    ? courseChallenges(shot.doneCourse).filter((id) => id !== shot.open)
+                    : shot.done || [],
+                library: Boolean(shot.library),
+            },
         );
         if (shot.library) {
             // Wait until the new project has loaded, or it replaces the sprites the setup put in.

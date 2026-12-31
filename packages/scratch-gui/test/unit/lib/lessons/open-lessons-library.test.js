@@ -1,9 +1,11 @@
 import {
     menuLessonsProps,
     mergeMenuLessonsProps,
+    openLessonsLibraryAtCourse,
     openMenuLessonsLibrary,
 } from '../../../../src/lib/lessons/open-lessons-library';
-import { lessonModeInitialState } from '../../../../src/reducers/lesson-mode';
+import { focusLessonsLibrary, lessonModeInitialState } from '../../../../src/reducers/lesson-mode';
+import { openLessonsLibrary } from '../../../../src/reducers/modals';
 
 const lesson = { courseId: 'kyou-kara-programmer', challengeIds: ['l1-c1', 'l1-c2'] };
 
@@ -113,5 +115,21 @@ describe('mergeMenuLessonsProps (#3311)', () => {
             { onOpenLessonsLibrary: own },
         );
         expect(merged.onOpenLessonsLibrary).toBe(own);
+    });
+});
+
+describe('openLessonsLibraryAtCourse', () => {
+    test('opens the library at the heading of the course', () => {
+        const dispatch = jest.fn();
+        openLessonsLibraryAtCourse(dispatch, 'trace-table');
+        const actions = dispatch.mock.calls.map(([action]) => action);
+        expect(actions[0]).toEqual(focusLessonsLibrary('trace-table-l1-table', 'course'));
+        expect(actions[1]).toEqual(openLessonsLibrary());
+    });
+
+    test('an unknown course just opens the library', () => {
+        const dispatch = jest.fn();
+        openLessonsLibraryAtCourse(dispatch, 'no-such-course');
+        expect(dispatch.mock.calls.map(([action]) => action)).toEqual([openLessonsLibrary()]);
     });
 });

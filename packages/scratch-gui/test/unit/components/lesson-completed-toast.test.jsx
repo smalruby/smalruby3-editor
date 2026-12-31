@@ -762,3 +762,54 @@ describe('LessonCompletedToast: the English lines agree with the number (#4757)'
         );
     });
 });
+
+describe('LessonCompletedToast: the invitation to the high school course', () => {
+    const props = {
+        action: 'library',
+        challenges: allDone,
+        challengeId: 'd',
+        courseCompleted: true,
+        lessonNumber: 3,
+    };
+
+    test('is not shown unless the container asks for it', () => {
+        const { queryByTestId } = renderToast(props, { locale: 'ja', messages: ja });
+        expect(queryByTestId('lesson-completed-toast-high-school')).toBeNull();
+    });
+
+    test('is one line between the second line and the buttons, and the buttons stay as they are', () => {
+        const onOpenHighSchool = jest.fn();
+        const { getByTestId } = renderToast({ ...props, onOpenHighSchool }, { locale: 'ja', messages: ja });
+        const line = getByTestId('lesson-completed-toast-high-school');
+        expect(line).toHaveTextContent(
+            'この続きは、高校の「情報」でも学べます。兄弟や先輩にも教えてあげよう。 見てみる',
+        );
+        const follows = Node.DOCUMENT_POSITION_FOLLOWING;
+        expect(getByTestId('lesson-completed-toast-detail').compareDocumentPosition(line) & follows).toBeTruthy();
+        const actions = getByTestId('lesson-completed-toast-actions');
+        expect(line.compareDocumentPosition(actions) & follows).toBeTruthy();
+        expect(Array.from(actions.children).map((b) => b.textContent)).toEqual(['レッスン表へ', 'もう少し見る']);
+        fireEvent.click(getByTestId('lesson-completed-toast-high-school-open'));
+        expect(onOpenHighSchool).toHaveBeenCalledTimes(1);
+    });
+
+    test('uses the hiragana strings', () => {
+        const { getByTestId } = renderToast(
+            { ...props, onOpenHighSchool: jest.fn() },
+            { locale: 'ja-Hira', messages: jaHira },
+        );
+        const text = getByTestId('lesson-completed-toast-high-school').textContent;
+        expect(text).toContain('こうこうの「じょうほう」');
+        expect(text).not.toMatch(/\p{Script=Han}/u);
+    });
+
+    test('does not widen the toast, so the buttons keep their horizontal place (CSS)', () => {
+        const css = fs.readFileSync(
+            path.resolve(__dirname, '../../../src/components/lesson-completed-toast/lesson-completed-toast.css'),
+            'utf8',
+        );
+        const rule = css.match(/\.high-school \{([^}]*)\}/)[1];
+        expect(rule).toMatch(/[^-]width: 0;/);
+        expect(rule).toMatch(/min-width: 100%;/);
+    });
+});

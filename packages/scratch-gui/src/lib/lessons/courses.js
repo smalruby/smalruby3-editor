@@ -90,8 +90,8 @@ export const KIRAKIRA_RUBY_URL = 'https://bookplus.nikkei.com/atcl/catalog/20/P6
 // 対象の学年は、小 1 = 1 〜 中 3 = 9 〜 高 3 = 12 の通しの数
 const GRADE_MIN = 1;
 const GRADE_MAX = 12;
-const ELEMENTARY_LAST_GRADE = 6;
-const JUNIOR_HIGH_LAST_GRADE = 9;
+export const ELEMENTARY_LAST_GRADE = 6;
+export const JUNIOR_HIGH_LAST_GRADE = 9;
 
 // defaultMessage は ja の文言（FormattedMessage が locale に無いときの表示）。
 const message = (id) => ({ id, defaultMessage: ja[id] });

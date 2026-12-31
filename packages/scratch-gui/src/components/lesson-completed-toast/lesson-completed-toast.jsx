@@ -77,6 +77,19 @@ const messages = defineMessages({
             'Second line of the completed toast when every challenge of the lesson is done and no lesson of ' +
             'the course is left. {course} is the course name',
     },
+    highSchool: {
+        id: 'gui.lessons.completed.highSchool',
+        defaultMessage:
+            'You can learn more of this in "Informatics" at high school. Tell your brothers, sisters and older friends too.',
+        description:
+            'Line of the completed toast when every lesson of a course for junior high school students is done. ' +
+            '"Informatics" is the high school subject',
+    },
+    highSchoolOpen: {
+        id: 'gui.lessons.completed.highSchoolOpen',
+        defaultMessage: 'Take a look',
+        description: 'Link after the line about high school; opens the lessons library at the high school course',
+    },
     next: {
         id: 'gui.lessons.completed.next',
         defaultMessage: 'Next challenge',
@@ -225,6 +238,8 @@ const BUTTON_MESSAGES = {
  * @param {Array<object>} props.materials - コースの関連する教材（#2795）。レッスンの必須が全部できたとき（課題クリアも）
  *   だけ 1 行のカルーセルで出す。
  * @param {?Function} props.onOpenMaterial - 関連する教材のリンクを押したとき（教材の id を渡す。GA の計測）。
+ * @param {?Function} props.onOpenHighSchool - 高校の「情報」の行の「見てみる」。渡したときだけ行を出す
+ *   （出すかは lib/lessons/high-school-invite.js が決める）。
  * @param {object} props.intl - react-intl。
  * @returns {React.ReactElement} toast。
  */
@@ -251,6 +266,7 @@ const LessonCompletedToast = ({
     placement = null,
     materials = [],
     onOpenMaterial = null,
+    onOpenHighSchool = null,
     intl,
 }) => {
     const handleOpenRecommended = useCallback(
@@ -378,6 +394,19 @@ const LessonCompletedToast = ({
                                       {intl.formatMessage(messages.remaining, { count: remaining })}
                                   </span>
                               )}
+                    </div>
+                )}
+                {celebrate && onOpenHighSchool && (
+                    <div className={styles.highSchool} data-testid="lesson-completed-toast-high-school">
+                        {intl.formatMessage(messages.highSchool)}{' '}
+                        <button
+                            type="button"
+                            className={styles.highSchoolOpen}
+                            onClick={onOpenHighSchool}
+                            data-testid="lesson-completed-toast-high-school-open"
+                        >
+                            {intl.formatMessage(messages.highSchoolOpen)}
+                        </button>
                     </div>
                 )}
                 {showAdvanced && (
@@ -587,6 +616,8 @@ LessonCompletedToast.propTypes = {
     // 関連する教材（courses.js の defineCourse の materials・#2795）
     materials: PropTypes.arrayOf(PropTypes.object),
     onOpenMaterial: PropTypes.func,
+    // 高校の「情報」の行の「見てみる」。渡したときだけ行を出す
+    onOpenHighSchool: PropTypes.func,
     // ふりかえりのクイズ（courses.js の challengeQuiz の形）。無ければ出さない
     quiz: PropTypes.shape({
         question: PropTypes.object.isRequired,

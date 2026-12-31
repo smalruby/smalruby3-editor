@@ -243,6 +243,35 @@ $celebrate-light: hsla(45, 100%, 98%, 1); /* #FFFDF6 */
     overflow-wrap: anywhere;
 }
 
+/* 高校の「情報」に続きがあることを知らせる行。長い文で帯の幅を広げない（ボタンの左右の場所を変えない）ように、
+   帯の幅の計算に入れず、決まった幅の中で折り返す */
+.high-school {
+    width: 0;
+    min-width: 100%;
+    margin-top: 6px;
+    font-size: 14px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+.high-school-open {
+    display: inline-block;
+    min-height: 24px;
+    padding: 0 4px;
+    border: none;
+    background: none;
+    color: var(--accent-ink);
+    font: inherit;
+    font-weight: bold;
+    text-decoration: underline;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.high-school-open:hover {
+    opacity: 0.85;
+}
+
 /* じゅんびチェックの結果（「じゅんび OK！」か「おすすめ」のチャレンジ） */
 .readiness {
     margin-top: 10px;

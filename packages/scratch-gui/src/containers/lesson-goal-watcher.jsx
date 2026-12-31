@@ -1,5 +1,6 @@
 import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useIntl } from 'react-intl';
 import { connect } from 'react-redux';
 import LessonCompletedToast from '../components/lesson-completed-toast/lesson-completed-toast.jsx';
 import {
@@ -10,6 +11,7 @@ import {
 import { findChallenge, lessonNumberOf } from '../lib/lessons/courses.js';
 import { attachGoalMonitor } from '../lib/lessons/goal-monitor.js';
 import { EDITOR_TABS, evaluateGoal, validateGoal } from '../lib/lessons/goal.js';
+import { HIGH_SCHOOL_COURSE_ID, showHighSchoolInvite } from '../lib/lessons/high-school-invite.js';
 import { LESSON_EVENTS, sendLessonEvent, sendMaterialOpenEvent } from '../lib/lessons/lesson-analytics.js';
 import {
     completedAction,
@@ -17,11 +19,15 @@ import {
     isChallengeCompleted,
     lessonSkipOffer,
 } from '../lib/lessons/lesson-progress.js';
-import { openAssignmentLessonsLibrary, openLessonsLibraryAt } from '../lib/lessons/open-lessons-library.js';
+import {
+    openAssignmentLessonsLibrary,
+    openLessonsLibraryAt,
+    openLessonsLibraryAtCourse,
+} from '../lib/lessons/open-lessons-library.js';
 import { challengeOpenContext, readinessResult, recommendedChallenges } from '../lib/lessons/readiness.js';
 import { measureToastPlacement } from '../lib/lessons/toast-placement.js';
 import { useMeasuredPlace } from '../lib/lessons/use-measured-place.js';
-import { requestStudentSubmit, selectStudentLesson } from '../reducers/classroom.js';
+import { requestStudentSubmit, selectIsStudentInClass, selectStudentLesson } from '../reducers/classroom.js';
 import {
     closeLesson,
     dismissCompleted,
@@ -44,6 +50,7 @@ const LessonGoalWatcher = ({
     completedHidden = false,
     fromAssignment = false,
     fromReview = false,
+    inClass = false,
     lastAssignmentChallengeId = null,
     justCompletedId,
     justCompletedNew = false,
@@ -52,6 +59,7 @@ const LessonGoalWatcher = ({
     onDismiss,
     onNextChallenge,
     onOpenChallenge,
+    onOpenHighSchool = null,
     onCloseLesson,
     onSkipLesson,
     onStartChallenge = null,
@@ -63,6 +71,7 @@ const LessonGoalWatcher = ({
     readinessAnswered = 0,
     teacherLoggedIn = false,
 }) => {
+    const { locale } = useIntl();
     const found = useMemo(() => (challengeId === null ? null : findChallenge(challengeId)), [challengeId]);
     const challenge = found ? found.challenge : null;
     const goal = challenge ? challenge.goal : null;
@@ -163,6 +172,12 @@ const LessonGoalWatcher = ({
         [found, teacherLoggedIn],
     );
 
+    // 高校の「情報」の「見てみる」: 「できた！」を閉じて、レッスン表を高校のコースの所で開く
+    const handleOpenHighSchool = useCallback(() => {
+        onDismiss();
+        onOpenHighSchool();
+    }, [onDismiss, onOpenHighSchool]);
+
     const handleSubmitAssignment = useCallback(() => {
         onDismiss();
         onSubmitAssignment();
@@ -198,9 +213,19 @@ const LessonGoalWatcher = ({
             })),
         };
     }
+    const action = completedAction(challenge.id, progress);
+    const courseCompleted = courseProgress(course, progress).allCompleted;
+    // 中学生向けのコースが全部できたときだけ。クラスに参加しているあいだ（課題）は、先生の授業の流れを変えないよう出さない
+    const highSchoolInvited = showHighSchoolInvite({
+        action,
+        course,
+        courseCompleted,
+        inAssignment: inClass || fromAssignment || fromReview,
+        locale,
+    });
     return (
         <LessonCompletedToast
-            action={completedAction(challenge.id, progress)}
+            action={action}
             {...(assignmentCleared
                 ? {
                       assignmentCleared: true,
@@ -215,7 +240,7 @@ const LessonGoalWatcher = ({
                 completed: isChallengeCompleted(progress, c.id),
                 advanced: c.advanced,
             }))}
-            courseCompleted={courseProgress(course, progress).allCompleted}
+            courseCompleted={courseCompleted}
             courseName={course.name}
             hidden={completedHidden}
             lessonName={found.lesson.name}
@@ -228,6 +253,7 @@ const LessonGoalWatcher = ({
             placement={toastPlace}
             materials={course.materials}
             onOpenMaterial={handleOpenMaterial}
+            onOpenHighSchool={highSchoolInvited && onOpenHighSchool ? handleOpenHighSchool : null}
             skipLesson={skipOffer}
             onSkipLesson={skipOffer && onSkipLesson ? handleSkipLesson : null}
         />
@@ -254,6 +280,8 @@ LessonGoalWatcher.propTypes = {
     fromAssignment: PropTypes.bool,
     // いまのチャレンジを課題の「おさらい（課題の外）」として開いたか（#2300）
     fromReview: PropTypes.bool,
+    // 生徒としてクラスに参加中か（そのあいだは高校の「情報」の行を出さない）
+    inClass: PropTypes.bool,
     // 最後に課題から開いた課題のチャレンジ id（おさらいの「次のチャレンジ」の起点）
     lastAssignmentChallengeId: PropTypes.string,
     justCompletedId: PropTypes.string,
@@ -269,6 +297,8 @@ LessonGoalWatcher.propTypes = {
     onDismiss: PropTypes.func.isRequired,
     onNextChallenge: PropTypes.func.isRequired,
     onOpenChallenge: PropTypes.func,
+    // 高校の「情報」の「見てみる」: レッスン表を高校のコースの所で開く
+    onOpenHighSchool: PropTypes.func,
     // 「レッスン n へ進む」: そのチャレンジを始める（(challengeId, fromAssignment)）
     onSkipLesson: PropTypes.func,
     // チャレンジを始める（(challengeId, {fromAssignment, fromReview})。じゅんびチェックの「おすすめ」）
@@ -292,6 +322,7 @@ const mapStateToProps = (state) => ({
     completedHidden: Boolean(state.scratchGui.lessonMode.completedHidden),
     fromAssignment: Boolean(state.scratchGui.lessonMode.fromAssignment),
     fromReview: Boolean(state.scratchGui.lessonMode.fromReview),
+    inClass: selectIsStudentInClass(state),
     lastAssignmentChallengeId: state.scratchGui.lessonMode.lastAssignmentChallengeId || null,
     justCompletedId: state.scratchGui.lessonMode.justCompletedId,
     justCompletedNew: Boolean(state.scratchGui.lessonMode.justCompletedNew),
@@ -308,6 +339,7 @@ const mapDispatchToProps = (dispatch) => ({
             ? openAssignmentLessonsLibrary(dispatch, challengeId)
             : openLessonsLibraryAt(dispatch, challengeId),
     onOpenChallenge: (challengeId) => dispatch(openChallenge(challengeId)),
+    onOpenHighSchool: () => openLessonsLibraryAtCourse(dispatch, HIGH_SCHOOL_COURSE_ID),
     onCloseLesson: () => dispatch(closeLesson()),
     onSkipLesson: (challengeId, fromAssignment) => dispatch(startChallenge(challengeId, { fromAssignment })),
     onStartChallenge: (challengeId, options) => dispatch(startChallenge(challengeId, options)),

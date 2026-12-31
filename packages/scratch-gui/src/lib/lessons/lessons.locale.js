@@ -483,6 +483,8 @@ export const ja = {
     'gui.lessons.completed.lessonTitleAdvanced': 'レッスン {number} 発展まで ぜんぶできた！',
     'gui.lessons.completed.advancedInvite': '☆ 発展の {count} こにも挑戦できます',
     'gui.lessons.completed.advancedDone': '☆ 発展の {count} こもできました。すごい！',
+    'gui.lessons.completed.highSchool': 'この続きは、高校の「情報」でも学べます。兄弟や先輩にも教えてあげよう。',
+    'gui.lessons.completed.highSchoolOpen': '見てみる',
     'gui.lessons.completed.next': '次のチャレンジへ',
     'gui.lessons.completed.nextLesson': '次のレッスンへ',
     'gui.lessons.completed.library': 'レッスン表へ',
@@ -1057,6 +1059,9 @@ export const jaHira = {
     'gui.lessons.completed.lessonTitleAdvanced': 'レッスン {number} はってんまで ぜんぶできた！',
     'gui.lessons.completed.advancedInvite': '☆ はってんの {count} こにも ちょうせんできます',
     'gui.lessons.completed.advancedDone': '☆ はってんの {count} こも できました。すごい！',
+    'gui.lessons.completed.highSchool':
+        'この つづきは、こうこうの「じょうほう」でも まなべます。きょうだいや せんぱいにも おしえてあげよう。',
+    'gui.lessons.completed.highSchoolOpen': 'みてみる',
     'gui.lessons.completed.next': 'つぎのチャレンジへ',
     'gui.lessons.completed.nextLesson': 'つぎのレッスンへ',
     'gui.lessons.completed.library': 'レッスンひょうへ',
@@ -1612,6 +1617,9 @@ export const en = {
         '☆ You can also try {count, plural, one {# advanced challenge} other {the # advanced challenges}}.',
     'gui.lessons.completed.advancedDone':
         '☆ You did the {count, plural, one {advanced challenge} other {# advanced challenges}} too. Amazing!',
+    'gui.lessons.completed.highSchool':
+        'You can learn more of this in "Informatics" at high school. Tell your brothers, sisters and older friends too.',
+    'gui.lessons.completed.highSchoolOpen': 'Take a look',
     'gui.lessons.completed.next': 'Next challenge',
     'gui.lessons.completed.nextLesson': 'Next lesson',
     'gui.lessons.completed.library': 'Go to the lessons',

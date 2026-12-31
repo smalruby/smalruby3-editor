@@ -60,6 +60,7 @@ jest.mock('../../../src/lib/lessons/courses.js', () => {
         id: 'c',
         language: 'blocks',
         name: { id: 'gui.lessons.course.c.name', defaultMessage: 'Starter course' },
+        audience: { grades: [7, 9], subject: 'general' },
         lessons: [lesson],
         warmupLessons: [warmup],
         baseChallenges: ['drag-challenge', 'test-challenge'],
@@ -76,6 +77,8 @@ jest.mock('../../../src/lib/lessons/courses.js', () => {
     };
     return {
         COURSES: [course],
+        ELEMENTARY_LAST_GRADE: 6,
+        JUNIOR_HIGH_LAST_GRADE: 9,
         courseLessons: (c) => [...(c.warmupLessons || []), ...c.lessons],
         lessonNumberOf: (c, l) => (l.warmup ? 0 : c.lessons.indexOf(l) + 1),
         findChallenge: (id) => {
@@ -107,9 +110,9 @@ const makeVm = () => {
 const noProgress = { version: 1, challenges: {} };
 const doneRecord = { completedAt: '2026-11-10T00:00:00.000Z', courseId: 'c', lessonId: 'l' };
 
-const renderWatcher = (props) =>
+const renderWatcher = (props, locale = 'en') =>
     render(
-        <IntlProvider locale="en">
+        <IntlProvider locale={locale} onError={() => {}}>
             <LessonGoalWatcher
                 onCompleted={jest.fn()}
                 onDismiss={jest.fn()}
@@ -313,6 +316,44 @@ describe('LessonGoalWatcher', () => {
             'That was every lesson in "Starter course".',
         );
         expect(getByTestId('lesson-completed-toast-next')).toHaveAttribute('data-action', 'library');
+    });
+
+    describe('the invitation to the high school course', () => {
+        const lineId = 'lesson-completed-toast-high-school';
+        const courseDone = {
+            challengeId: 'test-challenge',
+            justCompletedId: 'test-challenge',
+            justCompletedNew: true,
+            progress: { version: 1, challenges: { 'test-challenge': doneRecord, 'last-challenge': doneRecord } },
+        };
+
+        test('is shown when the course is all done; it closes the toast and opens the course', () => {
+            const onDismiss = jest.fn();
+            const onOpenHighSchool = jest.fn();
+            const { getByTestId } = renderWatcher({ vm: makeVm(), ...courseDone, onDismiss, onOpenHighSchool }, 'ja');
+            fireEvent.click(getByTestId(`${lineId}-open`));
+            expect(onDismiss).toHaveBeenCalledTimes(1);
+            expect(onOpenHighSchool).toHaveBeenCalledTimes(1);
+        });
+
+        test.each([
+            ['in another language', {}, 'en'],
+            ['while joined to a class', { inClass: true }, 'ja'],
+            ['for a challenge opened from an assignment', { fromAssignment: true }, 'ja'],
+            ['for a challenge opened as a review', { fromReview: true }, 'ja'],
+            [
+                'in the middle of the lesson',
+                { progress: { version: 1, challenges: { 'test-challenge': doneRecord } } },
+                'ja',
+            ],
+        ])('is not shown %s', (_name, change, locale) => {
+            const { getByTestId, queryByTestId } = renderWatcher(
+                { vm: makeVm(), ...courseDone, onOpenHighSchool: jest.fn(), ...change },
+                locale,
+            );
+            expect(getByTestId('lesson-completed-toast')).toBeInTheDocument();
+            expect(queryByTestId(lineId)).toBeNull();
+        });
     });
 
     test('the lesson done toast shows the related materials and sends material_open, but not for a teacher', () => {

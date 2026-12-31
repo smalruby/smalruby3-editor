@@ -4,6 +4,7 @@ import { selectStudentLesson } from '../../reducers/classroom';
 import { focusLessonsLibrary, focusLessonsLibraryStart, setLibraryAssignmentOnly } from '../../reducers/lesson-mode';
 import { openLessonsLibrary } from '../../reducers/modals';
 import { markTutorialSeen } from '../../reducers/tutorial-onboarding';
+import { courseLessons, findCourse } from './courses';
 
 /**
  * レッスン表を開き、`challengeId` のレッスンへスクロールして、次のまだできていない
@@ -13,6 +14,18 @@ import { markTutorialSeen } from '../../reducers/tutorial-onboarding';
  */
 export const openLessonsLibraryAt = (dispatch, challengeId) => {
     if (challengeId) dispatch(focusLessonsLibrary(challengeId));
+    dispatch(openLessonsLibrary());
+};
+
+/**
+ * レッスン表を、コースの見出しの所で開く（「できた！」の、高校の「情報」の「見てみる」）。URL の `?lesson=<コース>` と
+ * 同じ見せ方で、日本語のコースなら言語のボタンも日本語になる。
+ * @param {Function} dispatch - Redux の dispatch。
+ * @param {string} courseId - コース id。無いコースならふつうに開く。
+ */
+export const openLessonsLibraryAtCourse = (dispatch, courseId) => {
+    const course = findCourse(courseId);
+    if (course) dispatch(focusLessonsLibrary(courseLessons(course)[0].challenges[0].id, 'course'));
     dispatch(openLessonsLibrary());
 };
 
