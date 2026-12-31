@@ -53,6 +53,21 @@ describe('play page setup', () => {
         expect(win.location.reload).toHaveBeenCalled();
     });
 
+    // ブラウザは popstate を hashchange より先に送る。GTM も popstate で URL を読む
+    test('takes the value of another QR code before GTM can read it on popstate', () => {
+        const { win, listeners } = run('#first');
+        win.location.hash = '#second';
+        listeners.popstate();
+        expect(win.history.state).toEqual({ playShare: { id: 'second' } });
+        expect(win.location.reload).toHaveBeenCalledTimes(1);
+    });
+
+    test('takes the value of the QR code before GTM is read', () => {
+        const page = fs.readFileSync(path.resolve(__dirname, '../../../src/play/index.ejs'), 'utf8');
+        const scripts = page.match(/<script|htmlWebpackPlugin\.options\.\w+/g);
+        expect(scripts).toEqual(['<script', 'htmlWebpackPlugin.options.pageSetup', 'htmlWebpackPlugin.options.gtm']);
+    });
+
     test('never lets the page touch the localStorage of the editor', () => {
         const { win, real } = run('');
         win.localStorage.minilogSettings = 'true';

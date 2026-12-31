@@ -2,6 +2,7 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { IntlProvider } from 'react-intl';
 import log from '../lib/log.js';
+import { trackPlayShare } from '../lib/play-share-analytics.js';
 import { loadPlayMessages, playLocale } from './messages.js';
 import { PlayError, openPlayShare, startPlayShare } from './play-api.js';
 import PlayPage from './play-page.jsx';
@@ -45,6 +46,7 @@ messagesLoading.then((messages) => {
                 open={openPlayShare}
                 share={share}
                 start={startPlayShare}
+                track={trackPlayShare}
                 onShareChange={rememberShare}
             />
         </IntlProvider>,

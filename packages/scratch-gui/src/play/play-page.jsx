@@ -138,7 +138,7 @@ const failureOf = (error) => {
     return 'unavailable';
 };
 
-const PlayPage = ({ share: firstShare, loadPlayer, open, start, onShareChange }) => {
+const PlayPage = ({ share: firstShare, loadPlayer, open, start, track, onShareChange }) => {
     const [share, setShare] = useState(firstShare);
     // 'code' | 'opening' | 'ready' | 'starting' | 'playing' | 'unavailable' | 'network'
     const [phase, setPhase] = useState(firstShare ? 'opening' : 'code');
@@ -146,6 +146,14 @@ const PlayPage = ({ share: firstShare, loadPlayer, open, start, onShareChange })
     const [projectName, setProjectName] = useState('');
     const [notices, setNotices] = useState([]);
     const playerRef = useRef(null);
+
+    const countFailure = useCallback(
+        (error) => {
+            track('not_opened');
+            return failureOf(error);
+        },
+        [track],
+    );
 
     const openShare = useCallback(
         async (next) => {
@@ -163,8 +171,8 @@ const PlayPage = ({ share: firstShare, loadPlayer, open, start, onShareChange })
 
     const openFirstShare = useCallback(() => {
         setPhase('opening');
-        openShare(share).catch((error) => setPhase(failureOf(error)));
-    }, [openShare, share]);
+        openShare(share).catch((error) => setPhase(countFailure(error)));
+    }, [countFailure, openShare, share]);
 
     useEffect(() => {
         if (firstShare) openFirstShare();
@@ -179,11 +187,11 @@ const PlayPage = ({ share: firstShare, loadPlayer, open, start, onShareChange })
                 await openShare({ code });
                 onShareChange({ code });
             } catch (error) {
-                setCodeFailure(failureOf(error));
+                setCodeFailure(countFailure(error));
                 setPhase('code');
             }
         },
-        [onShareChange, openShare],
+        [countFailure, onShareChange, openShare],
     );
 
     const handleStart = useCallback(async () => {
@@ -193,10 +201,11 @@ const PlayPage = ({ share: firstShare, loadPlayer, open, start, onShareChange })
             await open(share);
             await playerRef.current.load();
             setPhase('playing');
+            track('opened');
         } catch (error) {
-            setPhase(failureOf(error));
+            setPhase(countFailure(error));
         }
-    }, [open, share]);
+    }, [countFailure, open, share, track]);
 
     const handleRestart = useCallback(() => playerRef.current.greenFlag(), []);
 
@@ -313,6 +322,7 @@ PlayPage.propTypes = {
     open: PropTypes.func.isRequired,
     share: PropTypes.shape({ id: PropTypes.string, code: PropTypes.string }),
     start: PropTypes.func.isRequired,
+    track: PropTypes.func.isRequired,
     onShareChange: PropTypes.func.isRequired,
 };
 
