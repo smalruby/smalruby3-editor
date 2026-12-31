@@ -4,7 +4,7 @@
  * 短い名前・長いクラス名・49 字の課題名で、クラスの画面・課題を作成・クラスの設定・課題詳細・採点を開き、
  * スマホの大きさで次を見る。1 つでも外れたら exit 1。
  *   - ベルと名前のボタンが画面の中にあり、押すとお知らせとログアウトが開く（重なりも見る: elementFromPoint）
- *   - 「クラス管理」が切れない。課題名は縮んでも 5rem は残り、組はふつうの長さなら切れない
+ *   - 「クラス管理」が切れない。課題名は縮んでも 5rem、クラス名は「…」が見える 2 文字分は残り、組はふつうの長さなら切れない
  * 1024×600・1300×600 では、いまいる所の左端・幅を出す（前の版と比べる）。
  *
  * 「課題名 › Google Classroom に共有」の 4 段は Google のログインが要るので、課題詳細のいまいる所に 1 段足して測る。
@@ -114,6 +114,7 @@ const run = async (locale) => {
             };
             const crumbs = $('classroom-breadcrumbs');
             const places = [...crumbs.children].filter((el) => !el.hasAttribute('aria-hidden')).map((el) => ({ text: el.textContent, ...box(el) }));
+            const className = crumbs.querySelector('[class*="breadcrumb-class-name"]');
             const detail = crumbs.querySelector('[class*="breadcrumb-class-detail"]');
             return {
                 bell: pressable('classroom-notifications-button'),
@@ -122,9 +123,13 @@ const run = async (locale) => {
                 fits: $('classroom-teacher-header').scrollWidth <= innerWidth,
                 pathCut: box(crumbs).cut || box(crumbs.parentElement).cut,
                 places,
+                className: className ? box(className) : null,
                 section: detail ? box(detail) : null,
             };
         });
+
+    // Too narrow for「…」: 「技術」 looks like a class named 「技」
+    const noDots = (m) => !!m.className?.cut && m.className.width < 29;
 
     // The size is drawn after two frames
     const settle = () => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
@@ -144,6 +149,7 @@ const run = async (locale) => {
             if (m.places[0].cut) ng.push('「クラス管理」 is cut');
             if (phone && m.pathCut) ng.push('the path is cut without「…」');
             if (phone && m.places.length > 2 && last.cut && last.width < 79) ng.push('the current place is too narrow');
+            if (phone && noDots(m)) ng.push('the class is cut without「…」');
             if (phone && !long && m.section?.cut) ng.push('the section is cut');
             console.log(
                 `${ng.length ? 'NG' : 'ok'}  ${where}: avatar ${Math.round(m.avatarRight)} | ` +
@@ -220,7 +226,7 @@ const run = async (locale) => {
             current.firstChild.data = 'Google Classroom に共有';
         });
         const m = await measure();
-        const ok = m.bell && m.avatar && !m.pathCut && !m.places[0].cut;
+        const ok = m.bell && m.avatar && !m.pathCut && !m.places[0].cut && !noDots(m);
         console.log(`${ok ? 'ok' : 'NG'}  ${locale} ${id} 4 places 667x320: ${m.places.map((p) => Math.round(p.width)).join(' › ')}`);
         if (!ok) failures.push(`${locale} ${id}: 4 places`);
         await page.screenshot({ path: resolve(SHOT_DIR, `header-narrow-${LABEL}-${locale}-${id}-4places-667x320.png`) });

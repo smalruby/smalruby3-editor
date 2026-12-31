@@ -61,4 +61,9 @@ describe('the path in the header under 1024px', () => {
         expect(shrink('.breadcrumb-class-name')).toBeGreaterThan(shrink('.breadcrumb-class-detail'));
         expect(shrink('.breadcrumb-class-detail')).toBeGreaterThan(0);
     });
+
+    test('leaves room for a character and「…」of the name of the class', () => {
+        // With 1em「技術」looks like「技」: the browser drops the「…」that does not fit
+        expect(narrow['.breadcrumb-class-name']['min-width']).toBe('2em');
+    });
 });

@@ -6284,7 +6284,8 @@ $seat-tile-min: 36px;
     outline-offset: 2px;
 }
 
-/* The class「技術 2年1組」: only the name is cut when it is long, so the section can always be read. */
+/* The class「技術 2年1組」: only the name is cut when it is long, so the section can always be read
+   (under 1024px a long section is cut too, below). */
 .breadcrumb-class {
     display: inline-flex;
     gap: 0.35rem;
@@ -6345,7 +6346,7 @@ $seat-tile-min: 36px;
 
     /* Below an assignment (4 places): the English words leave less room at 667px. */
     .breadcrumb-link ~ .breadcrumb-link ~ .breadcrumb-link ~ .breadcrumb-current {
-        min-width: 3.5rem;
+        min-width: 3rem;
     }
 
     .breadcrumb-link {
@@ -6356,8 +6357,10 @@ $seat-tile-min: 36px;
         flex-shrink: 1;
     }
 
+    /* Room for a character and「…」: with less,「技術」looks like a class named「技」. */
     .breadcrumb-class-name {
         flex-shrink: 10000;
+        min-width: 2em;
     }
 
     .breadcrumb-class-detail {
