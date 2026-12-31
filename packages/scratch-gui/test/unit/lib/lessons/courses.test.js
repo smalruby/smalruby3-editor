@@ -1273,6 +1273,8 @@ describe('lesson courses', () => {
             const ids = COURSES.flatMap(courseLessons)
                 .flatMap((l) => l.challenges)
                 .flatMap((c) => c.steps)
+                // 答えを書く問題のヒントは、文言の id ではなく日本語のデータ（text）を持つ
+                .filter((step) => step.title)
                 .map((step) => step.title.id);
             const naming = (table, word) => ids.filter((id) => table[id].includes(word));
             expect(naming(ja, '「ステージ」')).toEqual([]);
