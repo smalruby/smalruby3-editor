@@ -20,7 +20,9 @@ describe('the width of a form in class management (#5833)', () => {
     });
 
     test('importing by passcode keeps the width of its field', () => {
-        const { getByTestId } = wrap(<TeacherPasscodeImport group={{ groupId: 'g1' }} onCancel={jest.fn()} onLookup={jest.fn()} />);
+        const { getByTestId } = wrap(
+            <TeacherPasscodeImport group={{ groupId: 'g1' }} onCancel={jest.fn()} onLookup={jest.fn()} />,
+        );
         expect(getByTestId('classroom-phase-passcode-import')).toHaveClass('form-view');
     });
 });
