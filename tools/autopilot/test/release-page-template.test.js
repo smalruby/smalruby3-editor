@@ -57,6 +57,8 @@ function makeDocument() {
         createElement: (t) => new FakeNode(t, doc),
         createTextNode: (t) => { const n = new FakeNode('#text', doc); n._text = String(t); return n; },
         addEventListener: (type, fn) => { (listeners[type] = listeners[type] || []).push(fn); },
+        hidden: false,
+        dispatchVisibility(hidden) { doc.hidden = hidden; for (const fn of listeners.visibilitychange || []) fn({}); },
         dispatchKey(key) { for (const fn of listeners.keydown || []) fn({ key, preventDefault() {} }); },
         getElementById: (id) => { for (const n of doc.body.walk()) if (n.id === id) return n; return null; },
         querySelector: (sel) => {
@@ -89,11 +91,11 @@ function makeDb(initial = {}) {
 }
 const tick = () => new Promise((r) => setImmediate(r));
 
-async function openPage(data, db) {
+async function openPage(data, db, clock = Date) {
     const doc = makeDocument(); const timers = [];
     const window = { matchMedia: () => ({ matches: true }), claude: { use: async () => db.api } };
     const ctx = {
-        document: doc, window, console, Date, Promise, Object, Array, String, Number, Boolean, Set, Map, JSON, Math, RegExp, isNaN,
+        document: doc, window, console, Date: clock, Promise, Object, Array, String, Number, Boolean, Set, Map, JSON, Math, RegExp, isNaN,
         encodeURIComponent,
         setTimeout: (fn) => { timers.push(fn); return timers.length; }, clearTimeout: (id) => { if (id) timers[id - 1] = null; },
     };
@@ -517,4 +519,96 @@ test('テンプレート（人間の回）: 前の形で書いた下書きの 3 
     page.buttons(page.card('R1'), '✅ OK')[0].click();
     await page.flush();
     assert.deepEqual(db.store['answers/round-3'].results[0], { id: 'R1', verdict: 'ok', note: 'a' });
+});
+
+// ---- 人間の回: はじめる・待っててね・続ける（時刻は自動で残す） ----
+const MIN = 60000; const T0 = 1800000000000;
+function makeClock() {
+    const c = class extends Date { constructor(...a) { if (a.length) super(...a); else super(c.at); } static now() { return c.at; } };
+    c.at = T0; return c;
+}
+const timedData = () => ({ ...humanData(), timingDoc: 'timing/round-3' });
+async function openTimed(db, clock, data = timedData()) {
+    const page = await openPage(data, db, clock);
+    db.emit('answers/round-3'); db.emit('timing/round-3');
+    page.id = (testid) => [...page.doc.body.walk()].find((n) => n.dataset.testid === testid && !n.hidden);
+    page.barHidden = () => page.doc.getElementById('bar').hidden;
+    return page;
+}
+
+test('テンプレート（人間の回）: はじめに件数と一覧だけを出し、「はじめる」で観点が開く。めやすは記録があるときだけ', async () => {
+    const db = makeDb(); const clock = makeClock(); const page = await openTimed(db, clock);
+    assert.match(page.id('release-page-start').textContent, /確認をお願いしたいのは 3 件です/);
+    assert.doesNotMatch(page.id('release-page-start').textContent, /めやす/);
+    assert.equal(page.card('R1'), undefined); assert.equal(page.barHidden(), true);
+    page.id('release-page-start-button').click();
+    assert.ok(page.card('R1')); assert.equal(page.barHidden(), false); assert.ok(page.id('release-page-pause'));
+    assert.deepEqual(db.store['timing/round-3'].events, [{ type: 'start', at: T0 }]);
+    const est = await openTimed(makeDb(), clock, { ...timedData(), estimateMinutes: 12 });
+    assert.match(est.id('release-page-start').textContent, /めやすは 12 分ほど/);
+});
+
+test('テンプレート（人間の回）: 引き継いだ観点は、お願いする件数に入れない', async () => {
+    const d = timedData(); d.points[0].carriedFrom = 2; d.prefill = { results: { R1: { verdict: 'ok' } } };
+    const page = await openTimed(makeDb(), makeClock(), d);
+    assert.match(page.id('release-page-start').textContent, /2 件です/);
+    assert.equal(page.buttons(page.id('release-page-start'), 'はじめる（R2 を開く）').length, 1);
+});
+
+test('テンプレート（人間の回）: 待っててね → 開き直しても続きから。送る答えに時刻を写し、判断の時間から待ちを引ける', async () => {
+    const { buildTimingRecord } = require('../src/release-timing');
+    const db = makeDb(); const clock = makeClock(); let page = await openTimed(db, clock);
+    page.id('release-page-start-button').click();
+    clock.at += 2 * MIN; page.buttons(page.card('R1'), '✅ OK')[0].click();
+    clock.at += MIN; page.id('release-page-pause').click(); await tick();
+    assert.equal(db.store['answers/round-3'].results.length, 1, '待っててねで、すぐ保存する');
+    assert.match(page.id('release-page-paused').textContent, /ここまで保存しました.*3 件のうち 1 件が済みました。次は R2 です/);
+    const memo = page.doc.getElementById('memo'); memo.value = 'R2 は色を見る'; memo.oninput(); await page.flush();
+    clock.at += 60 * MIN; page = await openTimed(makeDb(db.store), clock);
+    assert.equal(page.card('R1'), undefined, '開き直しても、待っている画面のまま');
+    page.id('release-page-resume').click();
+    assert.match(page.id('release-page-back').textContent, /メモ: R2 は色を見る/);
+    clock.at += 3 * MIN; page.buttons(page.card('R2'), '✅ OK')[0].click(); page.buttons(page.card('R3'), '💬 気になる')[0].click();
+    page.buttons(page.doc.getElementById('app'), '答えを送る')[0].click();
+    page.buttons(page.doc.getElementById('app'), '送る（あとで変えられません）')[0].click(); await tick();
+    const sent = page.db.store['answers/round-3'];
+    assert.equal(sent.status, 'submitted'); assert.equal(sent.timing.items, 3); assert.equal(sent.timing.memo, undefined, 'メモは送らない');
+    assert.equal(page.id('release-page-pause'), undefined);
+    assert.equal(rc.normalizeReleaseReviewBody(rp.answerToReviewBody(sent, { issue: 10, round: 3 })).ok, true);
+    const r = buildTimingRecord({ epic: 10, round: 3, requestedAt: T0 - 10 * MIN, submittedAt: sent.submittedAt, timing: sent.timing, ng: 1 });
+    assert.deepEqual([r.firstAnswerAt - T0, r.pausedMs, r.pauses, r.awayMs, r.workMs], [2 * MIN, 60 * MIN, 1, 0, 6 * MIN]);
+});
+
+test('テンプレート（人間の回）: 押し忘れて 15 分以上離れたら、戻ったときに続きを案内する。短い離れは何もしない', async () => {
+    const db = makeDb(); const clock = makeClock(); const page = await openTimed(db, clock);
+    page.id('release-page-start-button').click();
+    page.doc.dispatchVisibility(true); clock.at += 14 * MIN; page.doc.dispatchVisibility(false);
+    assert.equal(page.id('release-page-back'), undefined);
+    page.doc.dispatchVisibility(true); clock.at += 30 * MIN; page.doc.dispatchVisibility(false);
+    assert.match(page.id('release-page-back').textContent, /おかえりなさい。3 件のうち 0 件/);
+    assert.deepEqual(db.store['timing/round-3'].events[1], { type: 'away', at: T0 + 44 * MIN, from: T0 + 14 * MIN });
+    page.buttons(page.id('release-page-back'), 'R1 から続ける')[0].click();
+    assert.equal(page.id('release-page-back'), undefined);
+    // タブを閉じて離れたときも、開き直すと分かる
+    page.doc.dispatchVisibility(true); await tick(); clock.at += 20 * MIN;
+    const again = await openTimed(makeDb(db.store), clock);
+    assert.ok(again.id('release-page-back')); assert.ok(again.card('R1'));
+});
+
+test('テンプレート（人間の回）: 保存先が使えない・時刻の文書が届かないときも、確認を止めない', async () => {
+    const none = await openPage(timedData(), { api: null });
+    assert.ok(none.card('R1'));
+    const db = makeDb(); const page = await openPage(timedData(), db);
+    db.emit('answers/round-3'); assert.equal(page.card('R1'), undefined);
+    await page.flush();
+    assert.ok([...page.doc.body.walk()].some((n) => n.dataset.testid === 'release-page-start'));
+});
+
+test('テンプレート（人間の回）: 待っててねで保存に失敗したら、保存したと言わない', async () => {
+    const db = makeDb(); const clock = makeClock(); const doc0 = db.api.doc;
+    db.api.doc = (n) => (n.startsWith('answers/') ? { ...doc0(n), set: async () => { throw new Error('x'); } } : doc0(n));
+    const page = await openTimed(db, clock);
+    page.id('release-page-start-button').click(); page.buttons(page.card('R1'), '✅ OK')[0].click();
+    page.id('release-page-pause').click(); await tick();
+    assert.match(page.doc.getElementById('paused-title').textContent, /保存できていません/);
 });

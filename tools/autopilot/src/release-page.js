@@ -23,6 +23,7 @@ const {
 } = require('./release-check');
 const { findEpicDecisionsComment, parseEpicDecisionsData, DECISION_KIND_LABELS } = require('./epic-flow');
 const { isArtifactUrl, embedTemplateData } = require('./current-status');
+const { estimateMinutes, askedItemCount } = require('./release-timing');
 const { decisionEvaluationList, decisionEvaluationProblems } = require('./consultation');
 
 /** テンプレートの中で、データの JSON に置きかえる印。 */
@@ -39,7 +40,9 @@ const RELEASE_PAGE_TOKEN = '/*__RELEASE_CHECK_DATA__*/null';
 // 9: 決定待ちに相談の評価（decisions[].evaluation = [{key, label, text}]・evaluationRequired）を足した（#5331）
 // 10: 人間の回（humanRound）は 3 つの観点を判定させず（personaRound は false）、AI の結果（shots/round-N の points[].aspects）を
 //    1 行で見せる。本物のアカウントなどが要る観点（points[].needsReal）は「今回は確かめない」を選べる
-const RELEASE_PAGE_SCHEMA = 10;
+// 11: 人間の回の時刻の文書（timingDoc。db の timing/round-N）と、はじめる前に出すめやす（estimateMinutes）を足した。
+//    ページが送る答えに、時刻の記録（timing）も入れる
+const RELEASE_PAGE_SCHEMA = 11;
 
 /**
  * 「モニターで開く」の URL の形（#2687）。ページの URL はふつう `https://` だけを通すが、モニターは手元の daemon なので
@@ -72,6 +75,14 @@ function answerDocPath(round) { return `answers/round-${round}`; }
  * @returns {string}
  */
 function shotsDocPath(round) { return `shots/round-${round}`; }
+
+/**
+ * round ごとの、確認の時刻（はじめる・待っててね・続ける・最初の答え）を入れる db の文書のパス。人間の回だけで使う。
+ * 答えの下書きは文書ごと書き直すので、別の文書にする。集計は release-timing.js。
+ * @param {number} round
+ * @returns {string}
+ */
+function timingDocPath(round) { return `timing/round-${round}`; }
 
 /** スクリーンショットの決まり（テンプレートの JS の SHOT_* と同じ値にする） */
 const SHOT_ID_RE = /^[A-Za-z0-9._~-]{1,200}$/;
@@ -254,8 +265,8 @@ function applyPreviousDecisionAnswers(decisions, prev) {
  * トラッカーのコメントからページのデータの下書きを作る。観点はいちばん新しい round の観点のコメント、決定待ちは
  * EPIC の「決定待ち」まとめコメント（採用しなかった指摘もここに入る）から取る。
  * @param {{epic:number, title?:string, repo?:string, comments:object[], prNumber?:(number|null), prUrl?:(string|null),
- *   generatedAt?:(string|null), monitorUrl?:(string|null), evaluations?:Object<string, object>}} p comments はトラッカーの
- *   会話コメント（REST の形）。evaluations は決定待ちの番号ごとに補う評価（`{"D3": {teacher, student, basis}}`・#5331）
+ *   generatedAt?:(string|null), monitorUrl?:(string|null), timingRecords?:object[], evaluations?:Object<string, object>}} p comments はトラッカーの
+ *   会話コメント（REST の形）。timingRecords は前の確認の記録（release-timing.js。めやすの時間に使う）。evaluations は決定待ちの番号ごとに補う評価（`{"D3": {teacher, student, basis}}`・#5331）
  * @returns {object} テンプレートのデータ（schema = RELEASE_PAGE_SCHEMA）
  */
 function draftReleasePageData(p) {
@@ -320,6 +331,8 @@ function draftReleasePageData(p) {
         checkUrl: check && check.id != null && trackerUrl ? `${trackerUrl}#issuecomment-${check.id}` : trackerUrl,
         answerDoc: round ? answerDocPath(round) : null,
         shotsDoc: round ? shotsDocPath(round) : null,
+        timingDoc: humanRound ? timingDocPath(round) : null,
+        estimateMinutes: humanRound ? estimateMinutes(p.timingRecords || [], askedItemCount({ points, decisions: shown })) : null,
         humanRound,
         personaRound,
         aspects: personaRound ? PERSONA_ASPECTS.map((a) => ({ ...a })) : null,
@@ -410,6 +423,7 @@ module.exports = {
     MONITOR_URL_RE,
     answerDocPath,
     shotsDocPath,
+    timingDocPath,
     normalizeReleaseShots,
     SHOT_ID_RE,
     SHOT_MAX_PER_POINT,

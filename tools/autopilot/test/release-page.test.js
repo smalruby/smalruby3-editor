@@ -359,6 +359,8 @@ function humanRoundsFixture() {
 
 test('draftReleasePageData: 前の人間の回で答えた決定待ちは、答え済みの値で埋め、新しいものと分ける（#4564）', () => {
     const d = rp.draftReleasePageData({ epic: 10, comments: humanRoundsFixture() });
+    assert.equal(d.timingDoc, `timing/round-${d.round}`, '人間の回だけ、時刻の文書を持つ');
+    assert.equal(d.estimateMinutes, null, '前の記録が無ければ、めやすを出さない');
     assert.equal(d.round, 3);
     assert.equal(d.previousRound, 2);
     const byId = Object.fromEntries(d.decisions.map((x) => [x.id, x]));

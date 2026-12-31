@@ -30,7 +30,10 @@ EPIC の最後の確認を 1 枚で済ませるページ（#2474）。決まり�
 
 | 出るもの | 押すと・出る条件 | data-testid |
 |---|---|---|
+| はじめる前の案内 | 人間の回。お願いする件数・一覧・めやす（前の記録が 3 回分あるとき）。［はじめる］で最初の観点が開く | `release-page-start`・`release-page-start-button` |
 | 上の帯 | 答えた数と、次の未回答へ飛ぶボタン | `release-page-bar` |
+| ⏸ 別の作業をするので、待っててね | 人間の回の上の帯。押すと保存し、済んだ数・次の観点・自分へのメモを出す。［続ける］で続きへ飛ぶ | `release-page-pause`・`release-page-paused`・`release-page-resume` |
+| おかえりなさい・メモ | 続けたとき（メモがあるとき）と、押さずに 15 分以上離れて戻ったとき。上の帯の中 | `release-page-back` |
 | 観点 | 手順・問いは「くわしく」に畳むことがある | `release-page-point`・`release-page-detail`・AI の結果の 1 行 `release-page-ai-line` |
 | 観点の画面 | 押すと大きく出す。左右で送る | `release-page-shots`・`release-page-shot`・`release-page-viewer`（`-prev` / `-next` / `-close`） |
 | 3 つの観点の判定 | AI の回 | `release-page-aspect`（`data-aspect`） |
@@ -161,9 +164,35 @@ AI が決めて入れたもの（`ai-decision`）は、PR と EPIC の「決定�
 - AI の迷った判断を台帳にためて人間に確かめるやりとりは、2026-12-29 に人間の決めでやめた（#4576）。答えは
   [`judgment-persona.md`](../judgment-persona.md)（人間の判断の手本）にまとめてあり、review・address-review は判断の前に読む。
 
+## はじめる・待っててね（確認にかかった時間を自動で残す）
+
+見たいのは、**依頼から最初の回答まで・人間の判断にかかった時間・確認の往復の数**の 3 つ。測るために人間に作業を頼まない。
+人間の回のページに、押すと得をするボタンを置き、押した時刻を残す（人間の決め・2026-12-31。同意した見本:
+https://claude.ai/artifact/K9J96zmrMJcyTq5LuDtTrA ）。
+
+| 値 | 取り方 |
+|---|---|
+| 依頼 → はじめる・最初の回答 | その round の観点のコメントを作った時刻から、［はじめる］・最初に答えた時刻まで |
+| 判断の時間 | ［はじめる］から「答えを送る」まで。「待っててね」と離れた時間を引く |
+| 離れた時間 | 押さずに、ページが 15 分以上かくれていた時間。プレビューを見ていただけかもしれないので、分けて出す |
+| 確認の往復 | 人間が答えを送った回数（round の数） |
+
+- 時刻は db の `timing/round-N`（`{schema, round, events:[{type, at, from?}], memo, leftAt, updatedAt}`）に置く。`type` は
+  `start`・`first-answer`・`pause`・`resume`・`away`・`submit`。答えの下書きは文書ごと書き直すので、別の文書にする。
+- 送る答えに `timing`（`{schema, items, events}`）として写す。自分へのメモは写さない。答えを受ける側（`recordReleaseTiming`）が
+  1 回ごとの記録にして、main checkout の `tmp/autopilot-state/release-timing.json` に足す（`src/release-timing.js`）。
+- **人間の作業の時刻は、公開の Issue・PR に書かない。** 見るときは `tools/autopilot/bin/release-timing.js [--epic N]`。
+- 保存先が使えない・届かないときは、はじめる前の案内で止めずに観点を出す。モニターの「確認の結果を書く」で送った回は、
+  往復には数え、判断の時間は空にする（推測で埋めない）。
+- チャットで答えた回は、セッションの AI が時刻を書く（`.claude/skills/release-check/SKILL.md`）。
+
+![はじめる前の案内](../screenshots/release-check-page-start-light.png)
+
+![「待っててね」を押したあと](../screenshots/release-check-page-paused-light.png)
+
 ## 答え
 
-ページの保存先（artifact の db）の `answers/round-N` に入る（`{schema, round, status, results, decisions, shownDecisions, comment, updatedAt}`）。押すまでは下書き（`status: "draft"`）で、送ると
+ページの保存先（artifact の db）の `answers/round-N` に入る（`{schema, round, status, results, decisions, shownDecisions, comment, updatedAt}`。人間の回で送ると `timing` も）。押すまでは下書き（`status: "draft"`）で、送ると
 `status: "submitted"` になり、ページは変えられない表示になる。下書きには、判定がまだ決まっていない観点のメモと途中の判定
 （`verdict: null`）も残し、送る答えには判定のある観点だけを入れる。ページは、打っている最中と、自分が最後に保存したものより
 古い `updatedAt` の下書きは読み込まない（古いスナップショットでメモを消さない）。それより新しい下書き（セッションの AI が

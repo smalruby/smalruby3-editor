@@ -14,7 +14,9 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { execFileSync } = require('child_process');
 const { draftReleasePageData, pageDecisionProblems, renderReleasePageHtml } = require('../src/release-page');
+const { loadTimingRecords } = require('../src/release-timing-io');
 const { consultationProblems, releaseCheckView } = require('../src/release-check');
 
 function arg(name) {
@@ -41,7 +43,14 @@ if (comments && draft) {
     const pointProblems = check ? consultationProblems(check.points) : [];
     const pr = arg('pr');
     const evaluations = arg('evaluations');
+    // めやすの時間は前の確認の記録から出す。読めなくても、めやすを出さないだけでページは作る
+    let timingRecords = [];
+    try {
+        const common = execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { encoding: 'utf8' }).trim();
+        timingRecords = loadTimingRecords(path.dirname(common));
+    } catch (e) { process.stderr.write(`release-page-render: no timing records: ${e.message}\n`); }
     const d = draftReleasePageData({
+        timingRecords,
         epic, title: arg('title') || '', repo: arg('repo') || process.env.AUTOPILOT_REPO || '',
         comments: commentList,
         prNumber: pr && /^\d+$/.test(pr) ? Number(pr) : null, prUrl: arg('pr-url'), generatedAt: new Date().toISOString(),
