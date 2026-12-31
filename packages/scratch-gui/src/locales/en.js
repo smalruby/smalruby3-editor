@@ -3163,7 +3163,11 @@ export default {
     'gui.playShare.error.disabled': 'This is turned off in the class settings now.',
     'gui.playShare.error.session': 'Join the class again, and then show it.',
     'gui.playShare.error.teacherSession':
-        'Your login has expired. Log in again from class management, and then show it.',
+        'Your login has expired. Log in again from class management, and then try again.',
+    'gui.playShare.error.replaced':
+        'Could not show the QR code. Check that you have not made a new one on another screen, and press it again.',
+    'gui.playShare.error.stillOpen':
+        'Could not stop showing it. This work can still be opened. Press “Stop showing it” below.',
     'gui.playShare.error.ended': 'This assignment has ended, so it cannot be shown.',
     'gui.playShare.error.failed': 'It did not work. Wait a moment and press it again.',
     'gui.classroom.classPlayShare.label': 'Show works on a phone',

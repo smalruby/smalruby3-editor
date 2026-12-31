@@ -80,7 +80,9 @@ const issuePlayShare = async ({ api, call, classroomId, projectName, project, si
     await api.uploadToPresignedUrl(uploadUrl, project, 'application/octet-stream', signal);
     if (signal.aborted) return null;
 
-    const completing = call((token) => api.completePlayShare(token, classroomId, shareId));
+    const completing = call((token) => api.completePlayShare(token, classroomId, shareId)).catch((error) => {
+        throw Object.assign(error, { isFromComplete: true });
+    });
     const cancelled = new Promise((resolve) => {
         signal.addEventListener('abort', () => resolve(null), { once: true });
     });
@@ -98,14 +100,16 @@ const issuePlayShare = async ({ api, call, classroomId, projectName, project, si
 /**
  * 出せなかった・やめられなかったわけ。文は窓の部品が決める。
  * @param {Error} error - 投げられたもの
- * @returns {string} `tooLarge`・`network`・`disabled`・`session`・`ended`・`failed` のどれか
+ * @returns {string} `stillOpen`・`tooLarge`・`network`・`disabled`・`session`・`replaced`・`ended`・`failed` のどれか
  */
 const playShareErrorKind = (error) => {
+    if (error.share) return 'stillOpen';
     if (error.isTooLarge) return 'tooLarge';
     if (error.isNetworkError) return 'network';
     if (error.body && error.body.reason === 'playShareDisabled') return 'disabled';
     if (error.status === 401 || error.status === 410) return 'session';
-    if (error.status === 404) return 'ended';
+    // 確定の 404 は、出しなおした・やめたときにも返る。課題が終わったのなら、もう一度押すと、置き場所をもらうときの 404 になる
+    if (error.status === 404) return error.isFromComplete ? 'replaced' : 'ended';
     return 'failed';
 };
 

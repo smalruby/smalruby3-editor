@@ -111,6 +111,11 @@ const PlayShareModal = ({ targetCodeToBlocks = null }) => {
         },
         [dispatch, role, store],
     );
+    // 出しなおした・席を空けられたなど、この画面が知らないうちに使えなくなっていないか。つながらないだけなら、そのまま見せる
+    const checkShare = (shareId) =>
+        openPlayShare({ id: shareId }).catch((err) => {
+            if (err.reason === 'unavailable') endShare(shareId);
+        });
 
     // 窓を開いたとき
     useEffect(() => {
@@ -119,12 +124,7 @@ const PlayShareModal = ({ targetCodeToBlocks = null }) => {
         setNotice(null);
         const current = selectPlaySource(store.getState())?.share;
         setReopened(Boolean(current));
-        if (current) {
-            // 出しなおした・席を空けられたなど、この画面が知らないうちに使えなくなっていないか。つながらないだけなら、そのまま見せる
-            openPlayShare({ id: current.shareId }).catch((err) => {
-                if (err.reason === 'unavailable') endShare(current.shareId);
-            });
-        }
+        if (current) checkShare(current.shareId);
         setStageImage(null);
         captureStage(vm).then((image) => {
             if (shown) setStageImage(image);
@@ -167,6 +167,8 @@ const PlayShareModal = ({ targetCodeToBlocks = null }) => {
             isTeacher
                 ? logins === teacherLoginsEnded()
                 : store.getState().scratchGui.classroom.sessionToken === sessionToken;
+        // 先生が、待っているあいだに別の生徒の作品を開いたら、その作品の窓には、わけも知らせも出さない
+        const isSameWork = () => selectPlaySource(store.getState())?.work === source.work;
         const show = (next) =>
             dispatch(setPlayShare(role, next && source.work ? { ...next, work: source.work } : next));
         const call = isTeacher
@@ -177,7 +179,7 @@ const PlayShareModal = ({ targetCodeToBlocks = null }) => {
             if (done && isStillHere()) {
                 show(next);
                 setReopened(false);
-                setNotice(doneNotice);
+                if (isSameWork()) setNotice(doneNotice);
             }
         } catch (err) {
             // やめたあとの失敗は、まだ開けるかもしれないときだけ知らせる
@@ -186,10 +188,12 @@ const PlayShareModal = ({ targetCodeToBlocks = null }) => {
             log.warn('[play-share] failed', { status: err.status, uploadStatus: err.uploadStatus });
             const kind = playShareErrorKind(err);
             if (!isStillHere()) return;
-            setError(kind === 'session' && isTeacher ? 'teacherSession' : kind);
+            if (isSameWork()) setError(kind === 'session' && isTeacher ? 'teacherSession' : kind);
             if (err.share) {
                 show(err.share);
                 setReopened(true);
+                // 取り消しは届いていて、返事だけが来なかったのかもしれない。閉じていれば、開きなおしたときに確かめる
+                if (store.getState().scratchGui.classroom.playShareModalOpen) checkShare(err.share.shareId);
             }
         } finally {
             setRunning(false);

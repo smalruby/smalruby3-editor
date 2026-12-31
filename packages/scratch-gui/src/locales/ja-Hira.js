@@ -2280,7 +2280,11 @@ export default {
     'gui.playShare.error.disabled': 'いまは、クラスのせっていできりになっています。',
     'gui.playShare.error.session': 'クラスにさんかしなおしてから、だしてください。',
     'gui.playShare.error.teacherSession':
-        'せんせいのログインがきれました。クラスかんりでログインしなおしてから、だしてください。',
+        'せんせいのログインがきれました。クラスかんりでログインしなおしてから、もういちどためしてください。',
+    'gui.playShare.error.replaced':
+        'QR コードをだせませんでした。ほかのがめんでだしなおしていないかたしかめて、もういちどおしてください。',
+    'gui.playShare.error.stillOpen':
+        'みせるのをやめられませんでした。このさくひんは、まだひらけます。したの［みせるのをやめる］をおしてください。',
     'gui.playShare.error.ended': 'このかだいはおわっているので、だせません。',
     'gui.playShare.error.failed': 'うまくいきませんでした。すこしまって、もういちどおしてください。',
     'gui.play.title': 'スモウルビーのさくひん',

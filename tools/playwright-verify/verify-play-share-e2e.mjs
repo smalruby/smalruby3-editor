@@ -1,6 +1,6 @@
 // 作品をスマホで見せる（docs/play/README.md の「見せる」）を、stg の API で通しで確かめる。人間のログインは要らない。1 分ほど。
 //   node tools/playwright-verify/on-preview.mjs --pr <PR> tools/playwright-verify/verify-play-share-e2e.mjs
-//   student  切 → 入 → 提出していない作品で、途中でやめる・出す → スマホのページで動く → 開きなおす → やめる → 失敗 → 切にする → クラスから出る
+//   student  切 → 入 → 提出していない作品で、途中でやめる・出す → スマホのページで動く → 開きなおす → やめる → 割りこまれる・取り消せない → 失敗 → 切にする → クラスから出る
 //   teacher  クラスの設定で入にする → メンバー・採点から開いた作品で出す → ほかの作品では出ない
 // 前提: .env に DEV_BYPASS_TOKEN（ログに出さない）。DOCS_SHOTS=1 で docs/play/screenshots/ の 03xx を撮り直す。
 import { fileURLToPath } from 'node:url';
@@ -34,9 +34,9 @@ const openWindow = async (page) => {
     await page.click(tid(ENTRY));
     await page.waitForSelector(tid('play-share-modal'));
 };
-const shoot = async (t, page, file) => {
+const shoot = async (t, page, file, forDocs = true) => {
     await sleep(500);
-    await page.screenshot({ path: process.env.DOCS_SHOTS ? `${DOCS}${file}` : t.shotPath(file) });
+    await page.screenshot({ path: process.env.DOCS_SHOTS && forDocs ? `${DOCS}${file}` : t.shotPath(file) });
 };
 const stateOf = async (id) => {
     const response = await fetch('https://stg.classroom.api.smalruby.app/play/open', {
@@ -92,6 +92,66 @@ const checkCancel = async (t, page) => {
         return route.fulfill({ response });
     });
     is('（やめる前は開けていた）', opened, 200);
+};
+/** 預けている途中に、同じ席のほかの画面で出しなおされた。課題が終わったとは言わず、もう一度押すと出せる。 */
+const checkReplaced = async (t, page, classroomId) => {
+    const pattern = /[?&]X-Amz-Signature=/;
+    let release;
+    const released = new Promise((resolve) => (release = resolve));
+    await page.route(pattern, async (route) => {
+        if (route.request().method() === 'PUT') await released;
+        await route.continue().catch(() => {});
+    });
+    const [created] = await Promise.all([
+        page.waitForResponse((r) => /\/play-share$/.test(r.url()) && r.request().method() === 'POST'),
+        page.click(tid('play-share-issue')),
+    ]);
+    const sessionToken = (await created.request().allHeaders()).authorization.replace(/^Bearer /, '');
+    await askAsStudent('POST', `/classrooms/${classroomId}/play-share`, { projectName: 'ほかの画面', size: 100 }, sessionToken);
+    release();
+    await page.waitForSelector(ALERT);
+    const text = await page.locator(ALERT).innerText();
+    t.check('A2 ほかの画面で出しなおされたら、そのわけが出る', text.includes('ほかの画面で出しなおしていないか'), text);
+    await shoot(t, page, 'replaced-1300x600.png', false);
+    await page.unroute(pattern);
+    const share = await issue(page);
+    t.check('A2 もう一度押すと、出せる', (await stateOf(share.shareId)) === 200);
+    t.check('A2 出せたら、わけは消える', (await page.locator(ALERT).count()) === 0);
+    await page.click(tid('play-share-stop'));
+    await page.waitForSelector(tid('play-share-issue'));
+};
+/** ［やめて、作品を直す］の取り消しだけが届かなかった。まだ開けることと、次に押すものが分かる。 */
+const checkStillOpen = async (t, page) => {
+    const complete = '**/play-share/*/complete';
+    let confirmed;
+    const waiting = new Promise((resolve) => (confirmed = resolve));
+    await page.route(complete, async (route) => {
+        if (route.request().method() !== 'POST') return route.continue();
+        const response = await route.fetch();
+        confirmed(await response.json());
+        await sleep(3000);
+        return route.fulfill({ response }).catch(() => {});
+    });
+    await page.route('**/play-share', (route) => (route.request().method() === 'DELETE' ? route.abort() : route.continue()));
+    await page.click(tid('play-share-issue'));
+    const { shareId } = await waiting;
+    await page.click(tid('play-share-cancel'));
+    await sleep(4000); // 確定の返事を遅らせた分がすぎるまで
+    await openWindow(page);
+    await page.waitForSelector(ALERT);
+    const text = await page.locator(ALERT).innerText();
+    t.check('A2 取り消せなかったら、まだ開けることと、押すものが出る', text.includes('まだ開けます') && text.includes('［見せるのをやめる］'), text);
+    t.check('A2 QR コードが見え、まだ開ける', await page.locator(tid('play-share-qr')).isVisible() && (await stateOf(shareId)) === 200);
+    const bottom = await fits(page, 'play-share-close');
+    t.check('A2 わけが出ていても、窓が 1300×600 に収まる', bottom <= 600, bottom);
+    console.log(`     わけが出ているときの［閉じる］の下端: ${bottom}px`);
+    await shoot(t, page, '0307-still-open-1300x600.png');
+    await page.unroute(complete);
+    await page.unroute('**/play-share');
+    await page.click(tid('play-share-stop'));
+    await page.waitForSelector(tid('play-share-issue'));
+    t.check('A8 ［見せるのをやめる］で開けなくなり、わけが消える',
+        (await stateOf(shareId)) === 404 && (await page.locator(ALERT).count()) === 0);
 };
 const newPage = async (t, options) => {
     const context = await browser.newContext({ locale: 'ja-JP', timezoneId: 'Asia/Tokyo', ...options });
@@ -187,6 +247,9 @@ const SCENES = {
         await page.click(tid('play-share-stop'));
         await page.waitForSelector(tid('play-share-issue'));
         is('A8 やめると開けない', await stateOf(share.shareId), 404);
+
+        await checkReplaced(t, page, c1);
+        await checkStillOpen(t, page);
 
         // やめたあと、その場で出しなおす。席の外で使えなくなったら、開きなおしたときに分かる
         const second = await issue(page);

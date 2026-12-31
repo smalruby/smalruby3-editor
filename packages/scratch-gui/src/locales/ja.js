@@ -3484,7 +3484,11 @@ export default {
     'gui.playShare.error.disabled': 'いまは、クラスの設定で切になっています。',
     'gui.playShare.error.session': 'クラスに参加しなおしてから、出してください。',
     'gui.playShare.error.teacherSession':
-        '先生のログインが切れました。クラス管理でログインし直してから、出してください。',
+        '先生のログインが切れました。クラス管理でログインし直してから、もう一度ためしてください。',
+    'gui.playShare.error.replaced':
+        'QR コードを出せませんでした。ほかの画面で出しなおしていないか確かめて、もう一度押してください。',
+    'gui.playShare.error.stillOpen':
+        '見せるのをやめられませんでした。この作品は、まだ開けます。下の［見せるのをやめる］を押してください。',
     'gui.playShare.error.ended': 'この課題は終わっているので、出せません。',
     'gui.playShare.error.failed': 'うまくいきませんでした。少し待って、もう一度押してください。',
     'gui.classroom.classPlayShare.label': '作品をスマホで見せる',
