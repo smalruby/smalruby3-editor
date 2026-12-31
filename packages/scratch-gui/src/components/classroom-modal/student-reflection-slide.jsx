@@ -3,6 +3,7 @@ import React, { useCallback, useId, useState } from 'react';
 import { FormattedMessage, defineMessages, useIntl } from 'react-intl';
 import { reflectionProgramImages } from '../../lib/classroom-reflection.js';
 import ConfirmNotice from '../confirm-notice/confirm-notice.jsx';
+import TruncatedText from '../truncated-text/truncated-text.jsx';
 import StudentReflectionProgram from './student-reflection-program.jsx';
 import styles from './student-reflection.css';
 import partStyles from './student-screen-parts.css';
@@ -141,15 +142,24 @@ const Chip = ({ kind }) => (
 );
 Chip.propTypes = { kind: PropTypes.oneOf(Object.keys(chipMessages)).isRequired };
 
-const NoImage = () => (
+const NoImage = ({ missed = false }) => (
     <div className={styles.noImage}>
-        <FormattedMessage
-            defaultMessage="No image"
-            description="Look back: shown where the stage or the program image of a submission is missing"
-            id="gui.classroom.reflection.noImage"
-        />
+        {missed ? (
+            <FormattedMessage
+                defaultMessage="Submit your project to see the programs of all the sprites"
+                description="Look back: shown in place of the program image of the project not submitted yet, when it has a program but its image could not be taken"
+                id="gui.classroom.reflection.programMissed"
+            />
+        ) : (
+            <FormattedMessage
+                defaultMessage="No image"
+                description="Look back: shown where the stage or the program image of a submission is missing"
+                id="gui.classroom.reflection.noImage"
+            />
+        )}
     </div>
 );
+NoImage.propTypes = { missed: PropTypes.bool };
 
 /**
  * コメントの欄。長いコメントは欄の中だけスクロールする。
@@ -201,6 +211,9 @@ const Works = ({ name, submission }) => {
     const shown = program.find((p) => p.key === spriteKey) || program[0] || null;
     const spriteName = (p) => p.name || intl.formatMessage(messages.sprite, { number: p.number });
     const readable = (src) => !!src && !failedSrcs.includes(src);
+    // いま出したばかりで、まだサーバーから読み直していない（`imagesAt` が 0）。プログラムの画像はあとから届くので、
+    // 「画像がありません」とも「提出すると…」とも言わず、枠だけを出す
+    const programPending = !shown && !!submission && submission.imagesAt === 0;
     return (
         <div className={styles.works}>
             <figure className={styles.work}>
@@ -245,7 +258,7 @@ const Works = ({ name, submission }) => {
                         </button>
                     ))}
                 </figcaption>
-                {!submission && <div className={styles.programFrame} />}
+                {(!submission || programPending) && <div className={styles.programFrame} />}
                 {shown && readable(shown.src) && (
                     <StudentReflectionProgram
                         alt={intl.formatMessage(messages.programAlt, { sprite: spriteName(shown) })}
@@ -255,7 +268,9 @@ const Works = ({ name, submission }) => {
                         onError={handleError}
                     />
                 )}
-                {submission && !(shown && readable(shown.src)) && <NoImage />}
+                {submission && !programPending && !(shown && readable(shown.src)) && (
+                    <NoImage missed={!shown && submission.programMissed === true} />
+                )}
             </figure>
         </div>
     );
@@ -430,8 +445,21 @@ const StudentReflectionSlide = ({
                     <Chip kind={slide.kind} />
                     {slide.waiting && <Chip kind="waiting" />}
                 </div>
-                <div className={styles.name} data-testid="reflection-name">
-                    {slide.name}
+                <div className={styles.names}>
+                    <div className={styles.name} data-testid="reflection-name">
+                        {slide.name}
+                    </div>
+                    {/* 印の無い古い提出の名前は、そのときの課題名のことがあるので出さない（EPIC #5545 の A7） */}
+                    {slide.submission?.projectNameWritten === true && (
+                        <TruncatedText className={styles.workName} data-testid="reflection-work-name">
+                            <FormattedMessage
+                                defaultMessage="Project name: {name}"
+                                description="Look back: the name the student wrote for the submitted project, next to the assignment"
+                                id="gui.classroom.reflection.workName"
+                                values={{ name: <b key="name">{slide.submission.projectName}</b> }}
+                            />
+                        </TruncatedText>
+                    )}
                 </div>
             </div>
             {slide.submission || showsOpenWork ? (

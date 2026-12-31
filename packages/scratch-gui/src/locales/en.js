@@ -459,6 +459,11 @@ export default {
     'gui.classroom.submitConfirm.resubmitMessage':
         'The project you submitted before will be replaced with your current project.',
     'gui.classroom.submitConfirm.resubmit': 'Submit again',
+    'gui.classroom.submitConfirm.workName': 'Project name',
+    'gui.classroom.submitConfirm.workNameHint':
+        'A name that says who and what it is for tells your teacher about your project.',
+    'gui.classroom.submitConfirm.workNameNote': "You can submit without changing it. Do not write anyone's name.",
+    'gui.classroom.reflection.workName': 'Project name: {name}',
     'gui.classroom.submitDone.title': 'Your project is submitted ✓',
     'gui.classroom.submitDone.continue': 'Continue',
     'gui.classroom.submitDone.backToToday': "Back to today's assignment",
@@ -1181,6 +1186,11 @@ export default {
     'gui.classroom.codeDisplay.copyLink': 'Copy invite link',
     'gui.classroom.codeDisplay.copied': 'Copied',
     'gui.classroom.teacherDetail.selectMember': 'Click a seat number to view student details',
+    'gui.classroom.workList.back': '◀ List',
+    'gui.classroom.workList.empty': 'No work has been submitted yet. Click a seat number to view student details.',
+    'gui.classroom.workList.hint': 'Click one to open the work and the comment field.',
+    'gui.classroom.workList.noName': 'Name not changed',
+    'gui.classroom.workList.title': 'Submitted work ({count})',
     'gui.classroom.joinCode.fullscreen': 'Show fullscreen',
     'gui.classroom.teacherDetail.selectClassroom': 'Choose a class from the class list',
     'gui.classroom.teacherDetail.goToClassList': 'Go to the class list',
@@ -2973,13 +2983,13 @@ export default {
     'gui.classroom.classAssignments.noTopic': 'No topic',
     'gui.classroom.classAssignments.confirm.title': 'Move to “{name}”?',
     'gui.classroom.classAssignments.confirm.body':
-        'You have not submitted your work for “{name}”. If you move, your current work will be closed.',
+        'You have not submitted your work for “{name}”. Your current work will be closed if you open another one after you move.',
     'gui.classroom.classAssignments.confirm.bodySubmitted':
-        'The changes to your work for “{name}” since you submitted it are not submitted yet. If you move, your current work will be closed.',
+        'The changes to your work for “{name}” since you submitted it are not submitted yet. Your current work will be closed if you open another one after you move.',
     'gui.classroom.classAssignments.confirm.bodyExpired':
-        'The work for “{name}” cannot be submitted because its storage period has ended. To keep it, save it with [File] → [Save to your computer] before you move. If you move, your current work will be closed.',
+        'The work for “{name}” cannot be submitted because its storage period has ended. To keep it, save it with [File] → [Save to your computer] before you move. Your current work will be closed if you open another one after you move.',
     'gui.classroom.classAssignments.confirm.bodyExpiredMobile':
-        'The work for “{name}” cannot be submitted because its storage period has ended. To keep it, save it with [File] → [Save As...] before you move. If you move, your current work will be closed.',
+        'The work for “{name}” cannot be submitted because its storage period has ended. To keep it, save it with [File] → [Save As...] before you move. Your current work will be closed if you open another one after you move.',
     'gui.classroom.classAssignments.confirm.move': 'Move',
     'gui.classroom.classAssignments.currentExpired':
         'The storage period of your current assignment “{name}” has ended. Choose another assignment.',
@@ -3021,6 +3031,7 @@ export default {
     'gui.classroom.reflection.stageAlt': 'Stage of “{name}”',
     'gui.classroom.reflection.programAlt': 'Program of {sprite}',
     'gui.classroom.reflection.noImage': 'No image',
+    'gui.classroom.reflection.programMissed': 'Submit your project to see the programs of all the sprites',
     'gui.classroom.reflection.teacherComment': "Teacher's comment",
     'gui.classroom.reflection.previousComment': 'Previous comment (before you submitted again)',
     'gui.classroom.reflection.closed': 'This assignment cannot be submitted now.',

@@ -27,7 +27,7 @@ const TeacherIcon = () => (
 
 /**
  * @param {object} props - component props
- * @param {boolean} [props.compact] - 本文を 3 行半で止める（作品の画像と並ぶ、もう一度の提出の確認）
+ * @param {boolean} [props.compact] - 本文を 3 行半で止める（作品の画像と並ぶ、もう一度の提出の確認・返却のコメントと並ぶ、前回のコメント）
  * @param {React.ReactNode} [props.context] - 「先生から」の右に添える小さな字（前回の課題名など）
  * @param {string} props.dataTestId - 外枠の data-testid
  * @param {string} props.text - 先生のコメント
@@ -56,11 +56,8 @@ const StudentTeacherNote = ({ compact = false, context = null, dataTestId, text,
                     reached with the keyboard too. */}
                 <div
                     aria-labelledby={fromId}
-                    className={
-                        compact
-                            ? `${styles.teacherNoteText} ${styles.teacherNoteTextCompact}`
-                            : styles.teacherNoteText
-                    }
+                    className={styles.teacherNoteText}
+                    data-compact={String(compact)}
                     data-testid={textTestId}
                     role="region"
                     tabIndex={0}

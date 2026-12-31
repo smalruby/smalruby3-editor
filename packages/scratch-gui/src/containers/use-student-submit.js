@@ -40,7 +40,8 @@ const noTrack = () => {};
  * @param {object} params.classroomState - Redux classroom state
  * @param {object} params.vm - Scratch VM instance
  * @param {object|null} params.scratchBlocks - scratchBlocks instance
- * @param {string} params.projectTitle - current project title
+ * @param {{name: string, written: boolean}} params.workName - the name of the work, and whether the student wrote it
+ *   (use-student-work-name.js)
  * @param {Function} params.dispatch - Redux dispatch
  * @param {Function} params.clearError - clear error helper
  * @param {Function} params.showError - error display helper
@@ -61,7 +62,7 @@ const useStudentSubmit = ({
     classroomState,
     vm,
     scratchBlocks,
-    projectTitle,
+    workName,
     dispatch,
     clearError,
     showError,
@@ -205,7 +206,6 @@ const useStudentSubmit = ({
                     await converter.apply();
                 }
 
-                const submitProjectTitle = projectTitle || 'Untitled';
                 const { blobs: screenshotBlobs, labels: screenshotLabels } = await captureBlockScreenshots();
 
                 // Save and check the size before the server has a record (#2855):
@@ -233,10 +233,10 @@ const useStudentSubmit = ({
                 const submissionData = await classroomAPI.createSubmission(
                     classroomState.sessionToken,
                     classroomState.classroomId,
-                    submitProjectTitle,
+                    workName.name,
                     screenshotBlobs.length,
                     screenshotLabels,
-                    { confirm: true },
+                    { confirm: true, projectNameWritten: workName.written },
                 );
 
                 const createdAt = Date.now();
@@ -292,7 +292,12 @@ const useStudentSubmit = ({
                 // The manually picked thumbnail is consumed by this submission. Clear it so a
                 // later submit auto-captures the then-current stage frame unless re-picked (#631).
                 dispatch(clearSubmissionThumbnail());
-                await onDone({ submittedAt, thumbnailUrl });
+                await onDone({
+                    submittedAt,
+                    thumbnailUrl,
+                    projectName: workName.name,
+                    projectNameWritten: workName.written,
+                });
                 trackResult('done');
                 try {
                     analytics.event({
@@ -321,7 +326,7 @@ const useStudentSubmit = ({
                 trackResult(sessionLost ? 'expired' : 'error');
                 if (sessionLost) {
                     logSessionCleared('the submit answered', err);
-                    dispatch(clearClassroomSession());
+                    dispatch(clearClassroomSession({ keepWorkName: true }));
                     // Another device may have taken the seat over (#5374): back to the seat numbers. The
                     // work stays open, so joining again and submitting it is all the student has to do.
                     if (!(await returnToSeats((kick && kick.joinCode) || classroomState.joinCode))) {
@@ -342,7 +347,8 @@ const useStudentSubmit = ({
         [
             classroomState,
             vm,
-            projectTitle,
+            workName.name,
+            workName.written,
             captureBlockScreenshots,
             targetCodeToBlocks,
             dispatch,

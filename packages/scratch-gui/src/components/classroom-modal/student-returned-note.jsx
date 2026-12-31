@@ -4,7 +4,7 @@ import { StatusBadge } from './student-class-assignments.jsx';
 import StudentTeacherNote from './student-teacher-note.jsx';
 
 /**
- * 移った先の課題が返却済みであることと、先生のコメント（#5302）。形はおかえりなさいの「先生から」と同じ。
+ * 移った先・番号を選んで入った課題が返却済みであることと、先生のコメント（#5302・#5593）。形はおかえりなさいの「先生から」と同じ。
  * @param {object} props - component props
  * @param {boolean} [props.badge] - 「返却」の札を付ける（ストリームの課題の行には、もう札がある）
  * @param {?string} props.teacherComment - 先生のコメント

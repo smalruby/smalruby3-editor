@@ -468,6 +468,10 @@ export default {
     'gui.classroom.submitConfirm.resubmitTitle': 'もう一度提出します',
     'gui.classroom.submitConfirm.resubmitMessage': '前に出した作品は、いまの作品に置きかわります。',
     'gui.classroom.submitConfirm.resubmit': 'もう一度提出する',
+    'gui.classroom.submitConfirm.workName': '作品の名前',
+    'gui.classroom.submitConfirm.workNameHint': 'だれの・何のための作品か分かる名前にすると、先生に伝わります。',
+    'gui.classroom.submitConfirm.workNameNote': '変えなくても提出できます。人の名前は書かないでください。',
+    'gui.classroom.reflection.workName': '作品の名前: {name}',
     'gui.classroom.submitDone.title': '提出できました ✓',
     'gui.classroom.submitDone.continue': 'つづける',
     'gui.classroom.submitDone.backToToday': '今日の課題にもどる',
@@ -1243,6 +1247,12 @@ export default {
     'gui.classroom.codeDisplay.copyLink': '招待リンクをコピー',
     'gui.classroom.codeDisplay.copied': 'コピーしました',
     'gui.classroom.teacherDetail.selectMember': '出席番号をクリックして生徒の詳細を見る',
+    'gui.classroom.workList.back': '◀ 一覧',
+    'gui.classroom.workList.empty':
+        '提出された作品は、まだありません。出席番号をクリックすると、生徒の詳細が見られます。',
+    'gui.classroom.workList.hint': '押すと、作品とコメントの欄が開きます。',
+    'gui.classroom.workList.noName': '名前はそのまま',
+    'gui.classroom.workList.title': '出した作品（{count}）',
     'gui.classroom.joinCode.fullscreen': '全画面表示',
     'gui.classroom.joinCode.shareToGcShort': 'に共有',
     'gui.classroom.joinCode.openInGcShort': 'で開く',
@@ -3332,13 +3342,13 @@ export default {
     'gui.classroom.classAssignments.noTopic': 'トピックなし',
     'gui.classroom.classAssignments.confirm.title': '「{name}」へ移りますか？',
     'gui.classroom.classAssignments.confirm.body':
-        '「{name}」の作品はまだ提出していません。移ると、いまの作品は閉じます。',
+        '「{name}」の作品はまだ提出していません。移った先で別の作品を開くと、いまの作品は閉じます。',
     'gui.classroom.classAssignments.confirm.bodySubmitted':
-        '「{name}」の作品は、提出したあとに変えたところをまだ提出していません。移ると、いまの作品は閉じます。',
+        '「{name}」の作品は、提出したあとに変えたところをまだ提出していません。移った先で別の作品を開くと、いまの作品は閉じます。',
     'gui.classroom.classAssignments.confirm.bodyExpired':
-        '「{name}」は保存期限が過ぎたので、提出できません。作品を残したいときは、移る前に［ファイル］→［コンピューターに保存する］で保存してください。移ると、いまの作品は閉じます。',
+        '「{name}」は保存期限が過ぎたので、提出できません。作品を残したいときは、移る前に［ファイル］→［コンピューターに保存する］で保存してください。移った先で別の作品を開くと、いまの作品は閉じます。',
     'gui.classroom.classAssignments.confirm.bodyExpiredMobile':
-        '「{name}」は保存期限が過ぎたので、提出できません。作品を残したいときは、移る前に［ファイル］→［名前をつけて保存...］で保存してください。移ると、いまの作品は閉じます。',
+        '「{name}」は保存期限が過ぎたので、提出できません。作品を残したいときは、移る前に［ファイル］→［名前をつけて保存...］で保存してください。移った先で別の作品を開くと、いまの作品は閉じます。',
     'gui.classroom.classAssignments.confirm.move': '移る',
     'gui.classroom.classAssignments.currentExpired':
         'いまの課題「{name}」は保存期限が過ぎました。ほかの課題を選んでください。',
@@ -3380,6 +3390,7 @@ export default {
     'gui.classroom.reflection.stageAlt': '「{name}」のステージ',
     'gui.classroom.reflection.programAlt': '{sprite} のプログラム',
     'gui.classroom.reflection.noImage': '画像がありません',
+    'gui.classroom.reflection.programMissed': '提出すると、全部のスプライトのプログラムが見られます',
     'gui.classroom.reflection.teacherComment': '先生のコメント',
     'gui.classroom.reflection.previousComment': '前のコメント（出し直す前）',
     'gui.classroom.reflection.closed': 'この課題は、いまは提出できません。',

@@ -38,13 +38,13 @@
     ```bash
     node assignments/src/d2-bidirectional-content-10h-2027/render-preview.mjs
     ```
-3. PDF・PowerPoint・`rubric.pdf` を作り、新しい版で置く:
+3. PDF・PowerPoint・`rubric.pdf` を作り、新しい版で置く。**2 つのコマンドの間に、紙面が変わっていない資料を前の版から写す**（写さないと、変わっていない時間にも「新しい版」が知らされる。[`../README.md`](../README.md) の「公開する（版を上げる）」）:
     ```bash
     node assignments/src/d2-bidirectional-content-10h-2027/render-assignments.mjs
     python3 assignments/src/d2-bidirectional-content-10h-2027/publish-assignments.py assignments <新しい版>
     ```
 
-- **先生用の 0 ページ**は、指導メモの分だけ A4 より 12px 高い。描画のときだけ [`fit-css.mjs`](fit-css.mjs) が表の行の余白を 0.1mm ずつ詰めて 1 枚に収める（原本は変えない）。
-  ブラウザで `worksheet.html` を開いて先生用を直接印刷すると、0 ページが次のページへあふれる。公開した PDF を使う。
+- **先生用の 0 ページと 9 ページ**は、指導メモの分だけ A4 より高い（0 ページは 12px、9 ページは 1.5px）。描画のときだけ [`fit-css.mjs`](fit-css.mjs) が表の行の余白を 0.1mm ずつ詰めて 1 枚に収める（原本は変えない）。
+  ブラウザで `worksheet.html` を開いて先生用を直接印刷すると、このページが次のページへあふれる。公開した PDF を使う。
 - この紙面だけの記入欄（困りごとの枠・なぜなぜ図・出た考え・課題の文・カード）は、`render-assignments.mjs` の `FIELDS` が PowerPoint の欄にする。
   書く所の形を足したら、ここにも足す。

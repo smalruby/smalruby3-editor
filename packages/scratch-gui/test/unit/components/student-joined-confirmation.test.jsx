@@ -51,6 +51,21 @@ describe('StudentJoinedConfirmation', () => {
         expect(getByTestId('classroom-returned-note')).toHaveTextContent(/^Returned$/);
     });
 
+    test('前回の課題のコメントは、この課題の返却と同じ行に入れ、そのときだけ 3 行半で止める（#5593）', () => {
+        const joinedInfo = { seatNumber: 3, previousComment: { assignmentName: '第1回', teacherComment: '前回' } };
+        const alone = renderJoined({ joinedInfo });
+        expect(alone.getByTestId('classroom-previous-comment-text')).toHaveAttribute('data-compact', 'false');
+        alone.unmount();
+        const { getByTestId } = renderJoined({
+            joinedInfo,
+            returnedNote: <StudentReturnedNote teacherComment="よい" />,
+        });
+        expect(getByTestId('classroom-previous-comment-text')).toHaveAttribute('data-compact', 'true');
+        const notes = getByTestId('classroom-joined-notes');
+        expect(notes).toContainElement(getByTestId('classroom-previous-comment'));
+        expect(notes).toContainElement(getByTestId('classroom-returned-note'));
+    });
+
     test('使えるものが無ければ「はじめる」だけで、押すとモーダルを閉じる', () => {
         const onClose = jest.fn();
         const { getAllByRole, getByTestId, queryByTestId } = renderJoined({ onClose });

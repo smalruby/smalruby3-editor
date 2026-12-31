@@ -100,6 +100,9 @@ const ClassroomModal = ({
     teacherComment,
     onRefreshStudentStatus,
     thumbnailDataUrl,
+    workName,
+    onChangeWorkName,
+    onLeaveWorkName,
     classroomState,
     assignment,
     assignmentPageIndex,
@@ -295,7 +298,7 @@ const ClassroomModal = ({
         currentStatus !== 'submitted' &&
         currentStatus !== 'returned' &&
         (!currentLesson || (!!currentLesson.submitWork && !currentLessonMain));
-    // 移った先の課題が返却済みなら、返却と先生のコメントを、移った直後の画面でも読めるようにする（#5302）
+    // 移った先・番号を選んで入った課題が返却済みなら、返却と先生のコメントを、直後の画面でも読めるようにする（#5302・#5593）
     const returnedNote =
         classroomState?.submissionStatus === 'returned' ? (
             <StudentReturnedNote badge={!streamFull} teacherComment={teacherComment} />
@@ -541,6 +544,7 @@ const ClassroomModal = ({
                         pageIndex={assignmentPageIndex}
                         replaceConfirm={replaceConfirm}
                         returnedNote={returnedNote}
+                        hasReturnedComment={!!teacherComment}
                         startMethod={startMethod}
                         onChooseStarter={onChooseStarter}
                         onClose={onClose}
@@ -649,6 +653,9 @@ const ClassroomModal = ({
                             classroomState?.submissionStatus === 'returned' ? teacherComment || null : null
                         }
                         thumbnailDataUrl={thumbnailDataUrl}
+                        workName={workName}
+                        onChangeWorkName={onChangeWorkName}
+                        onLeaveWorkName={onLeaveWorkName}
                         onCancelSubmit={onCancelSubmit}
                         onConfirmSubmit={onConfirmSubmit}
                     />
@@ -794,6 +801,9 @@ ClassroomModal.propTypes = {
     }),
     teacherComment: PropTypes.string,
     thumbnailDataUrl: PropTypes.string,
+    workName: PropTypes.string,
+    onChangeWorkName: PropTypes.func,
+    onLeaveWorkName: PropTypes.func,
 };
 
 ClassroomModal.defaultProps = {
