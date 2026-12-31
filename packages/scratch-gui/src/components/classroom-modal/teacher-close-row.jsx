@@ -89,7 +89,7 @@ const DiscardQuestion = ({ fallbackRef, testId, onCancel, onDiscard }) => {
     // Esc is［キャンセル］, like the other confirmations of class management.
     const handleCancel = useEscapeLayer(true, onCancel, { opener: findPressed, fallback: fallbackRef });
     return (
-        <div className={styles.closeRowEnd}>
+        <div className={classNames(styles.closeRowEnd, styles.closeRowQuestion)}>
             <p
                 className={classNames(styles.confirmNote, styles.closeRowConfirm)}
                 data-testid={`${testId}-discard-message`}
@@ -128,7 +128,10 @@ const TeacherCloseRow = ({
     const closeButtonRef = useRef(null);
     const { id: questionId, onCancel: handleCancel, onDiscard: handleDiscard } = discardQuestion || {};
     return (
-        <div className={styles.closeRow} data-testid={testId}>
+        <div
+            className={classNames(styles.closeRow, discardQuestion && styles.closeRowAsking)}
+            data-testid={testId}
+        >
             {onClose ? (
                 <button
                     ref={closeButtonRef}
