@@ -27,9 +27,6 @@ const PREFIX_RE = /^[\s｜|│⎿└]*/;
 /** The marks of the left of a line. */
 const MARKS_RE = /[｜|│⎿└]/g;
 
-/** The spaces after the last mark of a line. */
-const AFTER_MARKS_RE = /[^｜|│⎿└]*$/;
-
 /** The marks that close a block (the L shape). */
 const CLOSE_MARKS = new Set(['⎿', '└']);
 
@@ -167,8 +164,10 @@ const openBrackets = (tokens) =>
 
 /**
  * Split the source into logical lines: the line number and the marks are taken
- * off, and a numbered line whose brackets are still open goes on over the
- * unnumbered lines after it (as long statements are wrapped in the examples).
+ * off, and a line whose brackets are still open goes on over the unnumbered
+ * lines after it (as long statements are wrapped in the examples). A line
+ * without a number goes on only when its brackets are closed there: the lines
+ * after a forgotten `)` are read as lines of their own.
  * @param {string} source - The Japanese source.
  * @param {string} commentMarker - The comment mark of the settings.
  * @returns {Array<object>} `{line, endLine, tokens, comment, width, marks, closeCount, blank}`.
@@ -199,7 +198,7 @@ const readLines = (source, commentMarker) => {
         }
         const prefix = rest.match(PREFIX_RE)[0];
         const marks = prefix.match(MARKS_RE) || [];
-        const afterMarks = prefix.match(AFTER_MARKS_RE)[0];
+        const afterMarks = prefix.split(MARKS_RE).pop();
         const width = marks.length === 0 ? indentWidth(prefix) : marks.length * MARK_WIDTH + indentWidth(afterMarks);
         const tokens = tokenize(rest.substring(prefix.length), offset + prefix.length, commentMarker).map((t) => ({
             ...t,
@@ -208,10 +207,31 @@ const readLines = (source, commentMarker) => {
         return { tokens, width, marks: marks.length, closeCount: marks.filter((c) => CLOSE_MARKS.has(c)).length };
     };
 
+    const parts = raw.map(split);
+    /**
+     * For each line, whether the brackets it leaves open are closed on the unnumbered lines after it: the first line
+     * after it that comes down to the depth before it comes to just that depth. Read from the last line up, keeping
+     * the depths still waiting, so that a long source with a forgotten `(` on every line stays quick.
+     */
+    const depths = [];
+    parts.forEach(({ tokens }, n) => {
+        depths.push((n === 0 ? 0 : depths[n - 1]) + openBrackets(tokens));
+    });
+    const closesBelow = [];
+    let below = [];
+    for (let n = raw.length - 1; n >= 0; n--) {
+        const before = n === 0 ? 0 : depths[n - 1];
+        while (below.length > 0 && below[below.length - 1] > before) below.pop();
+        closesBelow[n] = below.length > 0 && below[below.length - 1] === before;
+        // A numbered line is a statement of its own: the lines above do not go on over it
+        if (labels[n]) below = [];
+        else below.push(depths[n]);
+    }
+
     const lines = [];
     let i = 0;
     while (i < raw.length) {
-        const first = split(raw[i], i);
+        const first = parts[i];
         const entry = { line: i + 1, endLine: i + 1, ...first, comment: null };
         const comments = [];
         const takeComment = (tokens) => {
@@ -223,10 +243,11 @@ const readLines = (source, commentMarker) => {
             return tokens;
         };
         entry.tokens = takeComment(entry.tokens);
-        let depth = labels[i] ? openBrackets(entry.tokens) : 0;
+        let depth = openBrackets(entry.tokens);
+        if (depth > 0 && !labels[i] && !closesBelow[i]) depth = 0;
         while (depth > 0 && i + 1 < raw.length && !labels[i + 1]) {
             i++;
-            const more = split(raw[i], i);
+            const more = parts[i];
             entry.closeCount += more.closeCount;
             const tokens = takeComment(more.tokens);
             entry.tokens = entry.tokens.concat(tokens);
@@ -258,6 +279,28 @@ const headerComments = (source) => {
         comments.push(text);
     }
     return comments;
+};
+
+/**
+ * What to say of a line whose words stuck to a name (`もしx>1`, `yならば`): they are read as one name with it.
+ * @param {Array<object>} tokens - The tokens of the line.
+ * @returns {?{message: string, column: number}} The message and where, or null when no word is stuck.
+ */
+const stuckWord = (tokens) => {
+    const names = tokens.filter((t) => t.type === 'name');
+    if (names.length === 0 || names[0] !== tokens[0]) return null;
+    const [first] = names;
+    const last = names[names.length - 1];
+    const told = (token, message) => ({ message: `${message}空白を入れてください`, column: token.column });
+    if (/^.+を.+から.+まで.*(?:増やし|減らし)ながら/.test(first.text)) {
+        return told(first, '「を」「から」「まで」の前と後ろに');
+    }
+    const opener = first.text.match(/^(?:そうでなく)?もし/);
+    if (!opener || !last.text.endsWith('ならば')) return null;
+    if (first.text !== opener[0]) return told(first, `「${opener[0]}」の後ろに`);
+    const joined = names.find((t) => /^(?:かつ|または)./.test(t.text) || /.(?:かつ|または)$/.test(t.text));
+    if (joined) return told(joined, `「${joined.text.includes('かつ') ? 'かつ' : 'または'}」の前と後ろに`);
+    return last.text === 'ならば' ? null : told(last, '「ならば」の前に');
 };
 
 /**
@@ -1141,7 +1184,8 @@ const parse = (source) => {
             if (!block) statements = readSimple(tokens, entry.line);
         } catch (e) {
             if (!(e instanceof LineError)) throw e;
-            errors.push(e.error);
+            const stuck = stuckWord(tokens);
+            errors.push(stuck ? makeError('syntax', stuck.message, e.error.line, stuck.column) : e.error);
             takeUnreadLine(entry, tokens);
             return;
         }
@@ -1341,4 +1385,15 @@ const parse = (source) => {
     return errors.length > 0 ? { program: null, errors } : { program, errors };
 };
 
-export { parse };
+/**
+ * The lines that go on from the line above, inside its brackets (`Data = [1,` / `2]`). They are one
+ * statement with it, so the questions give them no line number.
+ * @param {string} source - The Japanese source.
+ * @returns {Array<number>} The 1-based lines.
+ */
+const wrappedLines = (source) =>
+    readLines(source, readSettings(headerComments(source)).commentMarker).flatMap(({ line, endLine }) =>
+        Array.from({ length: endLine - line }, (_, i) => line + 1 + i),
+    );
+
+export { parse, wrappedLines };

@@ -9,6 +9,7 @@
  * without changing the text, so the line numbers never have to be numbered
  * again by hand.
  */
+import { wrappedLines } from '@smalruby/ja-notation';
 import { LEADING_INDENT_RE, indentWidth } from './dncl-indent';
 
 /** The rule on a line in a block that goes on below. */
@@ -32,16 +33,34 @@ const CLOSER_PATTERN = /^[ \t\u3000]*(?:を実行する|を繰り返す|と定�
 const COMMENT_PATTERN = /^[ \t\u3000]*#/;
 
 /**
- * The number of lines that get a line number: the empty line after the
- * last newline does not count, so the editor and the copy pad the numbers
- * to the same width.
+ * The number of lines without the empty line after the last newline.
+ * @param {Array<string>} lines - The lines.
+ * @returns {number} The number.
+ */
+const lineCountOf = (lines) => (lines.length > 1 && lines[lines.length - 1] === '' ? lines.length - 1 : lines.length);
+
+/**
+ * The number of each line, as the questions number them: a line that goes on
+ * from the line above inside its brackets has none. The editor, the copy and
+ * the warnings of a run all take the numbers from here.
+ * @param {string} code - The DNCL text.
+ * @returns {{numbers: Array<?number>, count: number}} The number of each line (null for none), and
+ *   the last number (the empty line after the last newline does not count), which the numbers are padded to.
+ */
+const problemLineNumbers = (code) => {
+    const lines = code.split(LINE_BREAK);
+    const wrapped = new Set(wrappedLines(code));
+    let last = 0;
+    const numbers = lines.map((_, i) => (wrapped.has(i + 1) ? null : ++last));
+    return { numbers, count: lineCountOf(lines) < lines.length ? last - 1 : last };
+};
+
+/**
+ * The number of lines that get a line number.
  * @param {string} code - The DNCL text.
  * @returns {number} The number of numbered lines.
  */
-const numberedLineCount = (code) => {
-    const lines = code.split(LINE_BREAK);
-    return lines.length > 1 && lines[lines.length - 1] === '' ? lines.length - 1 : lines.length;
-};
+const numberedLineCount = (code) => problemLineNumbers(code).count;
 
 /**
  * The label of a line number in the problem form: `(01)`. Newer questions
@@ -109,8 +128,8 @@ const blocksOfLines = (widths) => {
  *     itself ends the block, so the bar stops before it and the closing line
  *     has no rule of the block. An L there would end the block twice, and the
  *     copy read back would close one block too many.
- * A blank line or a line with only a comment gets the bars of the blocks
- * that go on across it.
+ * A blank line, a line with only a comment or a line that goes on from the
+ * line above gets the bars of the blocks that go on across it.
  * @param {string} code - The DNCL text in the editor.
  * @returns {Array<{lineNumber: number, label: string, indent: number,
  *   rules: Array<{column: number, kind: string}>}>} One entry per line;
@@ -118,8 +137,8 @@ const blocksOfLines = (widths) => {
  */
 const layoutProblemForm = (code) => {
     const lines = code.split(LINE_BREAK);
-    const lineCount = numberedLineCount(code);
-    const blocks = blocksOfLines(lines.map(blockIndentWidth));
+    const { numbers, count } = problemLineNumbers(code);
+    const blocks = blocksOfLines(lines.map((line, i) => (numbers[i] === null ? null : blockIndentWidth(line))));
     // The next line that takes part in the blocks, after each line.
     const nextLine = new Array(lines.length).fill(-1);
     for (let i = lines.length - 2; i >= 0; i--) {
@@ -151,7 +170,7 @@ const layoutProblemForm = (code) => {
         }
         return {
             lineNumber: i + 1,
-            label: problemFormLabel(i + 1, lineCount),
+            label: numbers[i] === null ? '' : problemFormLabel(numbers[i], count),
             indent: rules.length,
             rules,
         };
@@ -162,20 +181,23 @@ const layoutProblemForm = (code) => {
  * The problem form written as text, for copying: the label, a space and the
  * rules (each followed by a space) in front of the line without its indent
  * and without the spaces at its end. A blank line keeps its number and the
- * bars. A text that ends with a newline keeps it (the empty last line gets no
- * number); CRLF stays CRLF.
+ * bars; a line that goes on from the line above has spaces for the number. A
+ * text that ends with a newline keeps it (the empty last line gets no number);
+ * CRLF stays CRLF.
  * @param {string} code - The DNCL text in the editor.
  * @returns {string} The text of the problem form.
  */
 const problemFormText = (code) => {
     const eol = code.includes('\r\n') ? '\r\n' : '\n';
     const lines = code.split(LINE_BREAK);
-    const count = numberedLineCount(code);
+    const count = lineCountOf(lines);
     const body = lines.slice(0, count).join('\n');
     const text = layoutProblemForm(body)
         .map(({ label, rules }, i) => {
             const marks = rules.map((rule) => RULE_CHARS[rule.kind]);
             const rest = lines[i].replace(LEADING_INDENT_RE, '').replace(/[ \t\u3000]+$/, '');
+            // It goes on from the line above
+            if (label === '') return [' '.repeat(4), ...marks, '   ', rest].join(' ');
             return [label, ...marks, rest].filter((part) => part !== '').join(' ');
         })
         .join(eol);
@@ -191,4 +213,5 @@ export {
     numberedLineCount,
     problemFormLabel,
     problemFormText,
+    problemLineNumbers,
 };
