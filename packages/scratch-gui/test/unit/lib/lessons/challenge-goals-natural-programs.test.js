@@ -26,6 +26,8 @@ const type =
         }
     };
 const chatLoop = (before, body) => `${FLAG}${before}  loop do\n${body}  end\nend\n`;
+// 「ずっと」の中で聞き、答えを変数に入れる前に、送る（言う）。1 つ前の答えが届く
+const tooEarly = (step) => chatLoop('', `  ${ASK}  ${step}  ${SET}`);
 const receive = `when_receive("シマラビのメッセージ") do\n  say(${SM}, 3)\nend\n`;
 const local = (code) => ({ code, sprites: { Shimacat: receive } });
 const group = (before, name = '$なまえ = answer') =>
@@ -125,6 +127,13 @@ const SCENES = [
         },
     ],
     [
+        'chat-l1-sequence',
+        'くり返しの中で、変数に入れる前に言う（同じ言葉で 2 回）',
+        'その変数を 2 秒言う',
+        tooEarly(`  say(${SM}, 0.1)\n`),
+        type(['やあ', 'やあ'], 300),
+    ],
+    [
         'chat-l1-repeat',
         '始めに 0 にする',
         DONE,
@@ -152,6 +161,13 @@ const SCENES = [
         local(`${FLAG}${ZERO}${ASK}${SEND}${SET}end\n`),
         type(['やあ']),
     ],
+    [
+        'chat-l3-local-message',
+        'くり返しの中で、入れる前に送る',
+        'メッセージ「シマラビのメッセージ」を送る',
+        local(tooEarly(SEND)),
+        type(['あ', 'い']),
+    ],
     ['chat-l4-send-once', '始めに 0 にする', DONE, `${FLAG}${ZERO}${ASK}${SET}${SEND}end\n`, type(['やあ'])],
     [
         'chat-l4-send-once',
@@ -159,6 +175,13 @@ const SCENES = [
         'メッセージ「シマラビのメッセージ」を送る',
         `${FLAG}${ZERO}${SEND}${ASK}${SET}  broadcast("べつ")\nend\n`,
         type(['やあ']),
+    ],
+    [
+        'chat-l4-send-once',
+        'くり返しの中で、入れる前に送る',
+        'メッセージ「シマラビのメッセージ」を送る',
+        tooEarly(SEND),
+        type(['あ', 'い']),
     ],
     ['chat-l4-group', '始めに名前を空にする', DONE, group('  $なまえ = ""\n'), type(['たろう', 'やあ'])],
     [
@@ -242,6 +265,14 @@ const SCENES = [
     ],
     [
         'blocks-l1-if',
+        'もう 1 本は、「もし」の外で、少し待ってからいつも言う',
+        BOTH,
+        `${when(TOUCHING, 'くすぐったい！')}\n` +
+            script(`    if ${TOUCHING}\n    end\n    sleep(0.2)\n    say("さわってみて")\n`),
+        touchMouse,
+    ],
+    [
+        'blocks-l1-if',
         '2 本とも同じ言葉を言う',
         BOTH,
         `${when(TOUCHING, 'くすぐったい！')}\n${when(`!${TOUCHING}`, 'くすぐったい！')}`,
@@ -264,6 +295,14 @@ const SCENES = [
         '「もし」1 つで、ちがえば注意して止める',
         DONE,
         `${FLAG}${PASSWORD}  if !(answer == "もみじ")\n  ${WARN}    stop("this script")\n  end\n` +
+            `${ASK}  loop do\n  ${SET}  ${SEND}    ask(${SM})\n  end\nend\n`,
+        tryBoth,
+    ],
+    [
+        'chat-l5-password',
+        '「もし」1 つで、ちがえば注意して「すべてを止める」',
+        DONE,
+        `${FLAG}${PASSWORD}  if !(answer == "もみじ")\n  ${WARN}    stop("all")\n  end\n` +
             `${ASK}  loop do\n  ${SET}  ${SEND}    ask(${SM})\n  end\nend\n`,
         tryBoth,
     ],

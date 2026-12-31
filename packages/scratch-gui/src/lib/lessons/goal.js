@@ -243,7 +243,7 @@ export const startRun = (facts, info) => {
         startedAt: facts.step,
         // このスクリプトの「聞いて待つ」に、初めに入力した答え
         firstAnswer: null,
-        // 調べるブロックの opcode → いまの結果・出た結果・結果ごとに言った言葉（splitSaid 用）
+        // 調べるブロックの opcode → いまの結果・見終わった結果・結果ごとに言った言葉（splitSaid 用）
         checks: {},
         // 終わりまで動いた（止められたのではない）
         ended: false,
@@ -298,11 +298,14 @@ export const recordExecution = (facts, run, opcode, args) => {
  * @param {boolean} result - 結果。
  */
 export const recordCheck = (run, opcode, result) => {
-    if (!run.checks[opcode]) {
+    const check = run.checks[opcode];
+    if (!check) {
         run.checks[opcode] = { now: result, seen: new Set(), said: { true: new Set(), false: new Set() } };
+        return;
     }
-    run.checks[opcode].now = result;
-    run.checks[opcode].seen.add(result);
+    // 見終わった結果に入れるのは、次に調べたとき（調べてから少し待って言うスクリプトを、言う前に決めない）
+    check.seen.add(check.now);
+    check.now = result;
 };
 
 /**
@@ -518,9 +521,18 @@ const nextRunOf = (step, after, run) => {
     return Math.min(...found, Infinity);
 };
 
-// sequence の並びが、実行の中のどこかで初めてそろった順番（無ければ Infinity）。その前に動いた分は数えない
-// （始めに変数を 0 にしておく・先に「こんにちは」と言う、など）
-const sequenceEnd = (sequence, run) => sequence.reduce((at, step) => nextRunOf(step, at, run), -1);
+// sequence の並びが、実行の中のどこかで初めてそろった順番（end。無ければ Infinity）。その前に動いた分は数えない
+// （始めに変数を 0 にしておく・先に「こんにちは」と言う、など）。sequenceFrom があれば、その opcode が動くたびに区切って見る
+// （next = 次の区切り）。くり返しの 1 回めに変数に入れ、2 回めに聞いてから入れる前に送る、のような並びを通さない
+const sequenceRounds = ({ sequence, sequenceFrom }, run) => {
+    const starts = isUnset(sequenceFrom)
+        ? [-1]
+        : ((run.ops[sequenceFrom] && run.ops[sequenceFrom].ran) || []).map(({ seq }) => seq);
+    return starts.map((start, i) => ({
+        end: sequence.reduce((at, step) => nextRunOf(step, at, run), start),
+        next: i + 1 < starts.length ? starts[i + 1] : Infinity,
+    }));
+};
 
 // uses の、1 回の実行の全体を見る項目（きっかけに合う実行を、これでしぼる）
 const wholeRunMatches = (condition, run) => {
@@ -531,7 +543,7 @@ const wholeRunMatches = (condition, run) => {
     if ((condition.without || []).some((entry) => blockEntrySatisfiedByRun(normalizeBlockEntry(entry), run))) {
         return false;
     }
-    return !condition.sequence || sequenceEnd(condition.sequence, run) < Infinity;
+    return !condition.sequence || sequenceRounds(condition, run).some(({ end, next }) => end < next);
 };
 
 // 決めた runs（きっかけに合うスクリプトの実行）の中で、blocks と order を満たしたか
@@ -617,7 +629,12 @@ const evaluateSaid = (condition, facts) =>
         // after: 言ったスクリプトの中で、決めた opcode が動いたあとに言った（くり返しに入ってから言った、など）
         if (!isUnset(condition.after) && !(say.run && firstRunOf(condition.after, say.run) < say.seq)) return false;
         // sequence: 言ったスクリプトの中で、決めた並びがそろったあとに言った（答えを変数に入れてから言った、など）
-        if (condition.sequence && !(say.run && sequenceEnd(condition.sequence, say.run) < say.seq)) return false;
+        if (
+            condition.sequence &&
+            !(say.run && sequenceRounds(condition, say.run).some(({ end, next }) => end < say.seq && say.seq <= next))
+        ) {
+            return false;
+        }
         // ほかのノードから届いた値を言った（自分の変数のセンサーの値を読んだだけでは通さない・#1643）
         if (
             condition.remoteValue &&
@@ -1077,8 +1094,14 @@ const isEntryList = (list) =>
         return Boolean(entry) && isVariableName(entry.opcode) && Object.values(entry.args || {}).every(isMatcher);
     });
 
-const validateSequence = (sequence, at) =>
-    isUnset(sequence) || isEntryList(sequence) ? [] : [`${at}: sequence must be an array of blocks`];
+const validateSequence = ({ sequence, sequenceFrom }, at) => {
+    const errors = [];
+    if (!isUnset(sequence) && !isEntryList(sequence)) errors.push(`${at}: sequence must be an array of blocks`);
+    if (!isUnset(sequenceFrom) && (typeof sequenceFrom !== 'string' || isUnset(sequence))) {
+        errors.push(`${at}: sequenceFrom must be an opcode, with sequence`);
+    }
+    return errors;
+};
 
 // goal（条件の配列）の形を確かめる。`path` は問題の説明の頭（いちばん外は 'goal'、anyOf の中は 'goal[0].options[1]'）
 const validateConditions = (goal, path) => {
@@ -1149,7 +1172,7 @@ const validateConditions = (goal, path) => {
                 if (!isUnset(condition.order) && !Array.isArray(condition.order)) {
                     errors.push(`${at}: order must be an array of opcodes`);
                 }
-                errors.push(...validateSequence(condition.sequence, at));
+                errors.push(...validateSequence(condition, at));
                 if (!isUnset(condition.firstAnswer) && !isMatcher(condition.firstAnswer)) {
                     errors.push(`${at}: uses.firstAnswer must be a matcher`);
                 }
@@ -1194,7 +1217,7 @@ const validateConditions = (goal, path) => {
                 if (!isUnset(condition.after) && !isVariableName(condition.after)) {
                     errors.push(`${at}: said.after must be an opcode or an array of opcodes`);
                 }
-                errors.push(...validateSequence(condition.sequence, at));
+                errors.push(...validateSequence(condition, at));
                 if (!isUnset(condition.equalsVariable) && !isVariableName(condition.equalsVariable)) {
                     errors.push(`${at}: said.equalsVariable must be a variable name or an array of names`);
                 }

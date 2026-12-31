@@ -1964,6 +1964,26 @@ describe('sequence and the items about one whole run (#5922)', () => {
         expect(said('late')).toBe(true);
     });
 
+    test('sequenceFrom looks at each round, so what an earlier round did is not counted', () => {
+        const facts = createFacts();
+        const round = { sequence: ['set', 'send'], sequenceFrom: 'ask' };
+        // 入れる前に送る: 2 回めの「送る」の前に入れたのは、1 回めの分
+        play(facts, ['ask'], ['send'], ['set'], ['ask'], ['send'], ['set']);
+        expect(met({ blocks: ['set'], sequence: round.sequence }, facts)).toBe(true);
+        expect(met({ blocks: ['set'], ...round }, facts)).toBe(false);
+        play(facts, ['ask'], ['set'], ['send'], ['ask']);
+        expect(met({ blocks: ['set'], ...round }, facts)).toBe(true);
+
+        const said = (text) =>
+            evaluateGoal([{ type: 'said', text, sequence: ['set'], sequenceFrom: 'ask' }], facts, {}).satisfied;
+        const run = play(facts, ['ask'], ['set'], ['ask'], ['looks_say']);
+        recordSay(facts, { targetId: 'cat', text: 'early', run });
+        ['set', 'looks_say'].forEach((opcode) => recordExecution(facts, run, opcode));
+        recordSay(facts, { targetId: 'cat', text: 'late', run });
+        expect(said('early')).toBe(false);
+        expect(said('late')).toBe(true);
+    });
+
     test('splitSaid: two scripts that started together, one for each result', () => {
         const CHECK = 'sensing_touchingobject';
         const speak = (facts, script, results) => {
@@ -1973,7 +1993,7 @@ describe('sequence and the items about one whole run (#5922)', () => {
                 if (script[result]) recordSay(facts, { targetId: 'cat', text: script[result], run });
             });
         };
-        const split = (one, other, { results = [false, true], later = false } = {}) => {
+        const split = (one, other, { results = [false, true, false], later = false } = {}) => {
             const facts = createFacts();
             speak(facts, one, results);
             if (later) facts.step += 1;
@@ -1990,6 +2010,8 @@ describe('sequence and the items about one whole run (#5922)', () => {
         expect(split(yes, { false: 'a' })).toBe(false);
         expect(split(yes, { true: 'b', false: 'b' })).toBe(false);
         expect(split(yes, no, { results: [false] })).toBe(false);
+        // 「はい」のときを、まだ見終わっていない（このあと言うかもしれない）
+        expect(split(yes, no, { results: [false, true] })).toBe(false);
     });
 
     test('validateGoal checks the new items', () => {
@@ -1998,6 +2020,7 @@ describe('sequence and the items about one whole run (#5922)', () => {
             uses({ sequence: ['a', ['b', 'c'], { opcode: 'd', args: { X: 1 } }], without: ['b'], ended: true }),
         ).toEqual([]);
         expect(uses({ sequence: [] })).toEqual(['goal[0]: sequence must be an array of blocks']);
+        expect(uses({ sequenceFrom: 'a' })).toEqual(['goal[0]: sequenceFrom must be an opcode, with sequence']);
         expect(uses({ without: [{}] })).toEqual(['goal[0]: uses.without must be an array of blocks']);
         expect(uses({ ended: false })).toEqual(['goal[0]: uses.ended must be true']);
         expect(validateGoal([{ type: 'splitSaid' }])).toEqual(['goal[0]: splitSaid.check must be an opcode']);

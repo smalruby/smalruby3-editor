@@ -235,6 +235,12 @@ const isWaitingRecall = (opcode, util) =>
 // 答えも記録するブロック。「はい」は動いた記録にも入れる（「〜したら言う」が、したあとに言ったかを見る。goal.js の whenTrue）
 const CHECK_OPCODES = new Set(['sensing_touchingobject']);
 
+// 最後に動いたブロックが「すべてを止める」か
+const stopsAll = (run) => {
+    const last = run.ops.control_stop && run.ops.control_stop.ran.slice(-1)[0];
+    return Boolean(last) && last.seq === run.seq - 1 && last.args.STOP_OPTION === 'all';
+};
+
 // ブロックの「送る」メッセージの名前（▼ の影ブロックの BROADCAST_OPTION）。レポーターを入れているなど
 // 分からないときは null
 const blockMessageName = (container, block) => {
@@ -505,7 +511,8 @@ export const attachGoalMonitor = (
         listeners.forEach(([event, listener]) => runtime.removeListener(event, listener));
     };
 
-    // スクリプトが終わりまで動いたか。旗の押し直しや止めるボタンで止められたものは、終わりまで動いていない
+    // スクリプトが終わりまで動いたか。旗の押し直しや止めるボタンで止められたものは、終わりまで動いていない。
+    // 自分の「すべてを止める」で止まったものは、終わりまで動いた
     const followEnds = () => {
         facts.step += 1;
         unfinished.forEach((run, thread) => {
@@ -513,7 +520,7 @@ export const attachGoalMonitor = (
             const done = thread.status === 4;
             if (!done && (runtime.threads || []).includes(thread)) return;
             unfinished.delete(thread);
-            if (!done || thread.isKilled) return;
+            if (!stopsAll(run) && (!done || thread.isKilled)) return;
             run.ended = true;
             dirty = true;
         });

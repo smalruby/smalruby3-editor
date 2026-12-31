@@ -644,7 +644,7 @@ Ruby プログラミング』の第 1 章で学ぶ「ネコがマウスを追い
 | 3 | `blocks-l1-click-say` | コスチュームを足して、押したら「こんにちは！」と言って、見た目がかわる | `event_whenthisspriteclicked` / `looks_sayforsecs` / `looks_nextcostume` | コスチュームが始めより 1 つ以上増え、スプライトを押したスクリプトで「言う」（秒のあり・なしのどちらでもよい）と、`looks_nextcostume` か `looks_switchcostumeto` が動いた |
 | 4 | `blocks-l1-repeat` | 1 のキーを押したら、「Canyon」という名前の背景と「Arctic」という名前の背景に 3 回かわる（**ステージのプログラム**） | `event_whenkeypressed` / `control_repeat` / `control_wait` / `looks_switchbackdropto` | 1 のキーのスクリプトが動いた・その中で「Canyon」（`Canyon2` なども可）と「Arctic」の両方に変わり、背景が全部で 6 回変わった（`looks_switchbackdropto` / `looks_switchbackdroptoandwait`）。文に無いので、ネコに書いても、「繰り返す」を使わなくてもよい |
 | 2-1 | `blocks-l2-chase` | 緑の旗を押したら、ネコがマウスのポインターをずっと追いかける（追いかける = 向ける + 進む を「ずっと」） | `event_whenflagclicked` / `control_forever` / `motion_pointtowards` / `motion_movesteps` | 旗のスクリプトが動いた・`TOWARDS` がマウスのポインターの `motion_pointtowards` が動いた・それと `motion_movesteps` が 1 回の実行で 10 回以上動き、ネコの位置が変わった（`moved`）。「ずっと」はブロックの形ではなく、動き続けたことで見る |
-| 5 | `blocks-l1-if` | マウスでネコにさわったら「くすぐったい！」、さわっていないときは「さわってみて」と言う | `event_whenflagclicked` / `control_forever` / `control_if` / `control_if_else` / `sensing_touchingobject` / `looks_say` | `sensing_touchingobject` が動き、ちがうセリフ（`MESSAGE`）の「言う」（秒のあり・なしのどちらでもよい）が 2 種類動いた。何で始めるかは文に無いので、何で始めるかは文に無いので、きっかけは問わない。スクリプトを 2 本に分けて、さわったときと、さわっていないときに言い分けてもよい（`splitSaid`） |
+| 5 | `blocks-l1-if` | マウスでネコにさわったら「くすぐったい！」、さわっていないときは「さわってみて」と言う | `event_whenflagclicked` / `control_forever` / `control_if` / `control_if_else` / `sensing_touchingobject` / `looks_say` | `sensing_touchingobject` が動き、ちがうセリフ（`MESSAGE`）の「言う」（秒のあり・なしのどちらでもよい）が 2 種類動いた。何で始めるかは文に無いので、きっかけは問わない。スクリプトを 2 本に分けて、さわったときと、さわっていないときに言い分けてもよい（`splitSaid`） |
 | 6 | `blocks-l1-ask-answer` | ネコを押したら名前を聞いて、答えるまでにかかった秒数と、答えた名前を言う | `event_whenthisspriteclicked` / `sensing_resettimer` / `sensing_askandwait` / `sensing_answer` / `sensing_timer` / `operator_join` / `looks_sayforsecs` | スプライトを押したスクリプトが動いた・その中で `sensing_askandwait` が動いた・答え（空でない）を含むことばを言った（`includesAnswer`）・`sensing_resettimer` → `sensing_askandwait` → `sensing_timer` の順に動いて「言う」が動いた。名前と秒数を 1 つの「言う」でつないでもよい |
 | 7 | `blocks-l1-quiz` | ネコを押したら「4＋3＝？」と聞いて、7 なら「正解です」、ちがえば「ちがいます」と言う | `event_whenthisspriteclicked` / `sensing_askandwait` / `sensing_answer` / `control_if` / `control_if_else` / `operator_equals` / `looks_sayforsecs` | スプライトを押したスクリプトが動いた・その中で `sensing_askandwait` が動いた・スプライトを押したスクリプトで、答えが 7 のときに「正解です」（ja-Hira の「せいかいです」、en の "Correct" も可）、7 でないときに「ちがいます」（en の "Wrong" も可）を言った（両方） |
 | 8 | `blocks-l1-count` | ネコを押した回数を数えて、その数を言う。3 回押す | `event_whenflagclicked` / `event_whenthisspriteclicked` / `data_setvariableto` / `data_changevariableby` / `data_variable` / `looks_say` | スプライトを押したスクリプトで `data_changevariableby` か `data_setvariableto` が動いた・どれかの変数と同じ数（1 以上）を言った・同じく 3 以上の数を言った。変数の名前は問わない（`equalsAnyVariable`） |
@@ -1809,10 +1809,12 @@ Ruby のコース R5（言語は Ruby・EPIC #2806）。ブロックのコース
   **先に動いていると正しくない**ものだけに使う（例: タイマーをリセットしてから待つ）
 - `sequence`: 1 回のスクリプトの実行の中の**どこかで 1 度**、この順に動いた。その前に動いた分は、数えない（「まだ」にもしない）。要素は opcode・
   どれでもよい opcode の配列・`{opcode, args}`（例: `['sensing_answer', 'data_setvariableto']` = 答えを読んだあとに、変数に入れた）。
-  くり返しの中では、2 回めの分とも並んで見えるので、聞く前に変数に入れるまちがいを通さないように、`order` と一緒に書く
-  （courses.js の `afterAnswer`。答えを読むのは、聞いたあと）。`said` に書くと、並びがそろった**あとに**言ったことを見る
+  `said` に書くと、並びがそろった**あとに**言ったことを見る
+- `sequenceFrom`: opcode。`sequence` を、この opcode が動くたびに区切って見る。書かないと、くり返しの 1 回めと 2 回めにまたがった並びも合う
+  （例: 「聞く → 送る → 変数に入れる」のくり返しは、2 回めの「送る」が 1 回めの「入れる」のあとになる）。始めの「聞いて待つ」を忘れた形は
+  これでは分からないので、`order` と一緒に書く（courses.js の `afterAnswer`。答えを読むのは、聞いたあと）
 - `firstAnswer`（値の条件）・`without`（`blocks` と同じ形）・`ended: true`: 1 回の実行の全体を見る。初めに入力した答え・動いて**いない**ブロック・
-  終わりまで動いた（旗の押し直しや止めるボタンで止められていない）。例: 5-4 を「もし」1 つで作ったとき
+  終わりまで動いた（旗の押し直しや止めるボタンで止められていない。自分の「すべてを止める」で止まったものは、終わりまで動いたとみなす）。例: 5-4 を「もし」1 つで作ったとき
 - `whenTrue('sensing_touchingobject')`（goal.js）を `blocks`・`order` の opcode に書くと、「（ ）に触れた」が**「はい」になった**ことを見る
   （例: ふれたあとに言った）。「はい」を記録するブロックは `goal-monitor.js` の `CHECK_OPCODES`
 

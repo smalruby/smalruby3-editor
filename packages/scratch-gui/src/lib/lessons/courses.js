@@ -122,6 +122,8 @@ const afterAnswer = (trigger, ...then) => ({
     blocks: ['sensing_askandwait'],
     order: ['sensing_askandwait', 'sensing_answer'],
     sequence: ['sensing_answer', ...then],
+    // 聞くたびに見る（くり返しの中で、入れる前に送る・言うものは通さない）
+    sequenceFrom: 'sensing_askandwait',
     together: true,
 });
 // 聞いて、変数に入れて、then の順に動いた。それぞれが初めて動いた順か、始めの分を除いた順で見る
@@ -2379,6 +2381,7 @@ const chatLesson1 = defineLesson({
                                     ...SAYS_ANSWER_IN_VARIABLE,
                                     trigger: FLAG_TRIGGER,
                                     sequence: ['sensing_answer', 'data_setvariableto'],
+                                    sequenceFrom: 'sensing_askandwait',
                                 },
                             ],
                         ),
