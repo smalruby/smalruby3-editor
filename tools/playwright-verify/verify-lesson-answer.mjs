@@ -1,9 +1,10 @@
 // 答えを書く問題（docs/lessons/README.md の「答えを書く問題」）の画面の確かめ: 表・回数・空欄・書きかえ。
-//   node tools/playwright-verify/on-preview.mjs --pr <PR> tools/playwright-verify/verify-lesson-answer.mjs [basic|blank|edit|keyboard|save|submit|open|run|sizes|value|start|languages|english|studuino|end|phone|counts|task|baseline]
+//   node tools/playwright-verify/on-preview.mjs --pr <PR> tools/playwright-verify/verify-lesson-answer.mjs [basic|blank|edit|keyboard|save|submit|open|run|sizes|value|bands|start|languages|english|studuino|end|phone|counts|task|baseline]
 // 画面の画像は SHOTS（既定 tmp/lesson-answer）に出す。basic: 答える前・タブ・読むだけ・答え合わせ / run: ▶ と旗・コンソール・止める /
 // blank・edit: 空欄を選ぶ・書きかえる / keyboard: キーボードだけで全部の問題 / save: 途中の保存と自動保存（4 種類 × 3 つの時点）/
 // submit: 課題のレッスンの途中での提出（API は代わりのもの）/ open: 途中でほかの作品を開いたとき /
 // sizes: 全部の問題 × 3 つの大きさ / value: 「途中の値」の問い / start: 作品があるときの始め方・おえたとき・もとの幅。
+// bands: 時間の帯の図と、同意した絵（EPIC #5634 の screens/）と同じ場面の画像。
 // languages: 表示の言語を替えたとき・英語の表示で始めたとき・止まった理由の文（英語・にほんご）。
 // english [library|lesson|leave|switch]: 英語の表示で、コースの出し分け / 課題から始める・おえる・タブを移る・読み直す / コースを開かずにクラスから出る /
 //   コースを開かずに日本語から英語へ替える。
@@ -36,10 +37,10 @@ const LESSONS = {
     'time-model-l2': ['table', 'blank', 'edit'],
     'time-model-l3': ['table', 'count', 'edit'],
 };
-// COURSE=nested-loops,time-model のように、keyboard と sizes を流すコースをしぼれる
+// COURSE=nested-loops-l1,time-model のように、keyboard と sizes を流すコースかレッスンをしぼれる（分けて並べて流すため）
 const ONLY = (process.env.COURSE || '').split(',').filter(Boolean);
 const PROBLEMS = Object.entries(LESSONS)
-    .filter(([lesson]) => ONLY.length === 0 || ONLY.includes(lesson.replace(/-l\d$/, '')))
+    .filter(([lesson]) => ONLY.length === 0 || ONLY.includes(lesson) || ONLY.includes(lesson.replace(/-l\d$/, '')))
     .flatMap(([lesson, kinds]) => kinds.map((kind) => `${lesson}-${kind}`));
 const pathOf = (problem) => {
     const lesson = problem.replace(/-[a-z]+$/, '');
@@ -1030,14 +1031,15 @@ const sizes = async () => {
             const before = await page.evaluate(() => {
                 const panel = document.querySelector('[data-testid="lesson-answer-panel"]');
                 panel.scrollTop = 0;
-                const button = document.querySelector('[data-testid="lesson-answer-check"]').getBoundingClientRect();
                 const { bottom } = panel.getBoundingClientRect();
-                return { wide: panel.scrollWidth - panel.clientWidth, page: document.documentElement.scrollWidth - window.innerWidth, left: Math.round(bottom - button.bottom) };
+                // ［答え合わせ］と、その下の［答えを見て、まねる］の、欄の下の端までの余り
+                const buttons = ['check', 'reveal'].map((name) => document.querySelector(`[data-testid="lesson-answer-${name}"]`).getBoundingClientRect().bottom);
+                return { wide: panel.scrollWidth - panel.clientWidth, page: document.documentElement.scrollWidth - window.innerWidth, left: Math.round(bottom - Math.max(...buttons)) };
             });
             if (before.wide > 0 || before.page > 0 || before.left < 0) line.push({ width, height, ...before });
             if (width === 1024) await shot(`1024-${problem}`);
         }
-        check(`${problem}: 答える前、横にはみ出さず、［答え合わせ］まで見える`, line.length === 0, line);
+        check(`${problem}: 答える前、横にはみ出さず、［答え合わせ］と［答えを見て、まねる］まで見える`, line.length === 0, line);
         const after = [];
         const isEdit = problem.endsWith('-edit');
         const solve = async () => {
@@ -1111,6 +1113,64 @@ const value = async () => {
         check(`${problem}: 2 つともまちがえると両方を言い、1024×600 でも文が全部見える`, both.includes('回数を数え') && both.includes('値を読みましょう') && fits, [both, fits]);
         check(`${problem}: 正しい値で正解`, (await answer(...right)).includes('正解です'));
     }
+};
+
+// 帯・点線・時刻の場所（図の左の端から。px）と、図の外へのはみ出し
+const bandsNow = () =>
+    page.$eval(id('bands'), (figure) => {
+        const { left, right } = figure.getBoundingClientRect();
+        const parts = [...figure.querySelectorAll('[data-testid^="lesson-answer-band"] , [data-testid="lesson-answer-band"] > span')];
+        const boxes = parts.map((part) => part.getBoundingClientRect()).filter(({ width }) => width > 0);
+        return {
+            labels: [...figure.querySelectorAll('[data-testid="lesson-answer-band"]')].map((band) => band.textContent),
+            waits: figure.querySelectorAll('[data-testid="lesson-answer-band-wait"]').length,
+            inside: boxes.every((box) => box.left >= left - 1 && box.right <= right + 1),
+            row: Math.round(figure.children[1].getBoundingClientRect().height),
+            // 時刻の字が、帯の中に入り切っているか
+            cut: [...figure.querySelectorAll('[data-testid="lesson-answer-band"] > span')].filter((band) => band.scrollWidth > band.clientWidth + 1 && band.textContent).length,
+            name: figure.getAttribute('aria-label'),
+        };
+    });
+const bands = async () => {
+    const ALL = '0〜10,10〜15,15〜23,25〜31';
+    const cell = (key) => page.locator(id(`field-${key}`));
+    await open('time-model-l1-table');
+    await cell('1-2').fill('10');
+    await cell('1-3').fill('15');
+    await cell('2-2').fill('15');
+    await page.evaluate(() => document.activeElement.blur());
+    await shot('c4l1-1-band-1366x650');
+    const now = await bandsNow();
+    check('書いた行だけに帯が出て、待ちは点線。1 行は 18px', now.labels.join() === '0〜10,10〜15' && now.waits === 1 && now.inside && now.row === 18 && now.cut === 0, now);
+    for (const [name, from, to, labels] of [
+        ['narrow', '10', '11', '0〜10,10〜11'],
+        ['over', '100', '115', '0〜10,100〜115'],
+        ['long', '1', '99999999', '0〜10,1〜99999999'],
+        ['back', '15', '10', '0〜10'],
+        ['word', '10', 'あ', '0〜10'],
+    ]) {
+        await cell('1-2').fill(from);
+        await cell('1-3').fill(to);
+        await shot(`band-${name}`);
+        const drawn = await bandsNow();
+        check(`${from} から ${to}: 図の外へはみ出さず、字が切れない`, drawn.labels.join() === labels && drawn.inside && drawn.cut === 0, drawn);
+    }
+    await page.click(id('reveal'));
+    await page.waitForTimeout(600);
+    check('答えを見ると、全部の帯が出る', (await bandsNow()).labels.join() === ALL, await bandsNow());
+    await shot('band-seen');
+    await page.click(id('again'));
+    check('もう一度、自分で解くと、はじめの行だけに戻る', (await bandsNow()).labels.join() === '0〜10');
+    await go('time-model-l1-blank');
+    check('続きの問題では、埋まった表と同じ欄に、全部の帯が見える（A6）', (await bandsNow()).labels.join() === ALL);
+    await shot('band-blank');
+    await go('time-model-l1-edit');
+    check('別の日の 4 人の問題には、図が無い', (await page.locator(id('bands')).count()) === 0);
+    await go('nested-loops-l1-count');
+    await shot('c3l1-2-count-1366x650');
+    await page.setViewportSize({ width: 1024, height: 600 });
+    await go('nested-loops-l5-edit');
+    await shot('c3l5-3-edit-1024x600');
 };
 
 const start = async () => {
@@ -1669,7 +1729,7 @@ const baseline = async () => {
     }
 };
 
-await { baseline, basic, blank, counts, edit, end, english, keyboard, languages, open: openAnother, phone, run, save, sizes, start, studuino, submit, task, value }[PART]();
+await { bands, baseline, basic, blank, counts, edit, end, english, keyboard, languages, open: openAnother, phone, run, save, sizes, start, studuino, submit, task, value }[PART]();
 await browser.close();
 console.log(failures === 0 ? 'すべて OK' : `NG ${failures} 件`);
 process.exit(failures === 0 ? 0 : 1);

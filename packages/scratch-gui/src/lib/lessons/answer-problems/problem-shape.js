@@ -130,6 +130,16 @@ const checkLimits = (course, step, tell) => {
     if (typeof commandList !== 'boolean') tell('limits.commandList に、命令一覧を開けるか（true / false）が要ります');
 };
 
+// 時間の帯の図は、表のすぐ下に出て、表の列を使う
+const checkBands = ({ from, mark, markWord, name, to }, table, tell) => {
+    // 表や列の式が無いときも、止まらずに知らせる
+    const cols = table && table.probe && isTextList(table.probe.cols) ? table.probe.cols : [];
+    const isColumn = (col) => Number.isInteger(col) && col >= 0 && col < cols.length;
+    if (![name, mark, from, to].every(isColumn) || !isText(markWord)) {
+        tell('panels の timeBands に、いっしょに見せる表の列の番号（name・mark・from・to）と、markWord が要ります');
+    }
+};
+
 const CHECKS = {
     [PROBLEM_KINDS.TABLE]: checkTable,
     [PROBLEM_KINDS.COUNT]: checkCount,
@@ -171,6 +181,10 @@ export const validateProblemCourse = async (course) => {
                 tell('showTable がありません。文に「表」があるので、表をいっしょに見せます');
             }
             checkLimits(course, step, tell);
+            const panels = Array.isArray(step.panels) ? step.panels : [];
+            panels
+                .filter(({ kind }) => kind === 'timeBands')
+                .forEach((panel) => checkBands(panel, step.kind === PROBLEM_KINDS.TABLE ? step : shown, tell));
             if (step.panels && !(Array.isArray(step.panels) && step.panels.every(({ kind }) => isText(kind)))) {
                 tell('panels に、右の列に足すものの名前（kind）が要ります');
             }

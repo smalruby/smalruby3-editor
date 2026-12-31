@@ -3,6 +3,18 @@
 // 答え（表の値・回数・途中の値・めざす表示）は書かない。プログラムを VM で動かして求める（./problem-program.js）。
 import { lines } from './lines';
 
+// 「洗濯機の順番待ち」の表の、時間の帯の図
+const WASH_BANDS = {
+    kind: 'timeBands',
+    name: 0,
+    nameSuffix: ' 人め',
+    mark: 1,
+    markWord: '来た',
+    from: 2,
+    to: 3,
+    unit: ' 分',
+};
+
 export const TIME_MODEL = {
     id: 'time-model',
     title: '時間のモデル',
@@ -50,6 +62,7 @@ export const TIME_MODEL = {
                         [1, 1, 0, 0],
                         [1, 1, 0, 0],
                     ],
+                    panels: [WASH_BANDS],
                     note: '始まる時刻は、「前の人が終わる時刻」と「自分が来た時刻」のおそいほうです。終わりは、始まりに長さを足します。',
                 },
                 {
@@ -72,6 +85,7 @@ export const TIME_MODEL = {
                         '表示する("待ち時間の合計", machi, "分")',
                     ),
                     showTable: 'time-model-l1-table',
+                    panels: [WASH_BANDS],
                     blanks: {
                         ア: ['Nagasa[i]', 'hajime', 'Kita[i]', 'i'],
                         イ: ['hajime', 'hajime - Kita[i]', 'owari - hajime', 'Kita[i]'],
