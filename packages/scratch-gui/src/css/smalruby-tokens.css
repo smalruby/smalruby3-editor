@@ -142,6 +142,12 @@ $color-presence-5-text: #3f5208;
 $color-presence-6: #d2f0f2;
 $color-presence-6-text: #0d5660;
 
+/* 先生の画面の、メッシュにつながっている数と、まだの番号（濃い青緑の文字。文字は札の地に 6.7:1・枠の地に 7.2:1） */
+$color-mesh-background: #e4f4fb;
+$color-mesh-text: #0b5a7a;
+$color-mesh-surface: #f3fafd;
+$color-mesh-border: #9cc9de;
+
 /* 押せないボタンの地と文字（クラス管理のボタン）。押せない部品は WCAG 1.4.3 の対象外なので、
    はっきり淡くして「押せない」ことを示す */
 $color-disabled: #eceef3;
