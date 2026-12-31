@@ -283,9 +283,9 @@ const studentJoinedChecks = async (page, name, submitWork) => {
     record(
         `${name}: 参加完了にレッスンの課題の説明と「はじめる」`,
         (await exists(page, 'classroom-start-main')) &&
-            /レッスンの課題/.test(next || '') &&
-            (submitWork ? /作品を提出/.test(next) : /課題クリア/.test(next)),
-        `${(next || '').match(/この課題はレッスンの課題[^。]*。?[^。]*/)?.[0] || next} page=${m.page}`,
+            /ゴール/.test(next || '') &&
+            (submitWork ? /つくって提出しよう/.test(next) : /クリアしたら課題クリア/.test(next)),
+        `${(next || '').match(/ゴール.*/)?.[0] || next} page=${m.page}`,
     );
     record(`${name}: 参加完了 1300×600 でスクロールなし`, m.pageOk && m.clipped.length === 0, JSON.stringify(m));
     await shot(page, `${name}-joined`);
@@ -506,6 +506,12 @@ try {
     await closeStudentModal(sb);
 
     // === 生徒 C: 課題 2（作品も提出する）→ 課題クリア！ →［課題を提出する］ ===
+    // 今日の課題が課題 1 のままだと、先に今日の課題を選ぶ画面が出て「はじめる」の画面にならない
+    const madeToday = await fetch(`https://stg.classroom.api.smalruby.app/classrooms/${c2}/today-lesson`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${DEV_TOKEN}` },
+    });
+    if (!madeToday.ok) throw new Error(`today-lesson ${madeToday.status}`);
     const sc = await joinSeat('studentC', code2, 1);
     await studentJoinedChecks(sc, 'studentC', true);
     await answerConsent(sc, 'mine', 'studentC');
