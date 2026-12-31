@@ -163,7 +163,7 @@ describe('Smalruby Lessons: lesson 1 challenges 9-11', () => {
 
     test('9 なかまに合図しよう: a penguin from the library, then the cat broadcasts and the penguin says', async () => {
         await openChallengeAndInsertCode('blocks-l1-broadcast', {
-            hintCount: 6,
+            hintCount: 9,
             firstTarget: 'sprite-list',
             hatOpcode: 'event_whenthisspriteclicked',
             beforeInsert: addPenguinFromLibrary,
@@ -185,7 +185,7 @@ describe('Smalruby Lessons: lesson 1 challenges 9-11', () => {
 
     test('9 なかまに合図しよう: inserting the program without the penguin adds it from the library', async () => {
         await openChallengeAndInsertCode('blocks-l1-broadcast', {
-            hintCount: 6,
+            hintCount: 9,
             firstTarget: 'sprite-list',
             hatOpcode: 'event_whenthisspriteclicked',
         });
@@ -203,7 +203,7 @@ describe('Smalruby Lessons: lesson 1 challenges 9-11', () => {
     test('10 しゃべらせよう: the program loads Text to Speech and the speak block runs headless', async () => {
         // 拡張機能を足す前に「プログラムを入れる」を押しても、変換が音声合成を読み込む
         await openChallengeAndInsertCode('blocks-l1-speak', {
-            hintCount: 4,
+            hintCount: 5,
             firstTarget: 'extension-button',
             hatOpcode: 'event_whenthisspriteclicked',
         });
@@ -220,7 +220,7 @@ describe('Smalruby Lessons: lesson 1 challenges 9-11', () => {
 
     test('11 メッセージをためよう: a list made with "Make a List", the flag, and 3 answers', async () => {
         await openChallengeAndInsertCode('blocks-l1-message-list', {
-            hintCount: 5,
+            hintCount: 9,
             firstTarget: 'palette',
             hatOpcode: 'event_whenthisspriteclicked',
             // ヒント 1 のとおり「リストを作る」で「talk」を作る（en の名前。既定 = すべてのスプライト用）

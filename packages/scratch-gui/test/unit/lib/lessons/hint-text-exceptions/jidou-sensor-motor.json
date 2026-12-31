@@ -1,0 +1,52 @@
+{
+    "notRevised": {
+        "tooLong": {
+            "gui.lessons.challenge.ctrl-l1-measure.step1": 79,
+            "gui.lessons.challenge.ctrl-l1-measure.step2": 97,
+            "gui.lessons.challenge.ctrl-l1-measure.step4": 105,
+            "gui.lessons.challenge.ctrl-l1-measure.step6": 78,
+            "gui.lessons.challenge.ctrl-l1-blink.step5": 61,
+            "gui.lessons.challenge.ctrl-l1-touch-led.step4": 73,
+            "gui.lessons.challenge.ctrl-l1-touch-led.step6": 66,
+            "gui.lessons.challenge.ctrl-l1-threshold.step4": 84,
+            "gui.lessons.challenge.ctrl-l1-threshold.step6": 64,
+            "gui.lessons.challenge.ctrl-l2-auto-light.step1": 94,
+            "gui.lessons.challenge.ctrl-l2-auto-light.step2": 103,
+            "gui.lessons.challenge.ctrl-l2-auto-light.step3": 65,
+            "gui.lessons.challenge.ctrl-l2-auto-light.step5": 78,
+            "gui.lessons.challenge.ctrl-l2-near-light.step3": 69,
+            "gui.lessons.challenge.ctrl-l2-near-light.step5": 64,
+            "gui.lessons.challenge.ctrl-l3-dc-motor.step1": 70,
+            "gui.lessons.challenge.ctrl-l3-servo.step2": 65,
+            "gui.lessons.challenge.ctrl-l3-auto-switch.step3": 69,
+            "gui.lessons.challenge.ctrl-l3-auto-switch.step4": 61,
+            "gui.lessons.challenge.ctrl-l3-auto-switch.step5": 75,
+            "gui.lessons.challenge.ctrl-l3-bumper-car.step4": 77,
+            "gui.lessons.challenge.ctrl-l3-bumper-car.step5": 75,
+            "gui.lessons.challenge.ctrl-l4-send.step1": 90,
+            "gui.lessons.challenge.ctrl-l4-send.step3": 113,
+            "gui.lessons.challenge.ctrl-l4-send.step4": 69,
+            "gui.lessons.challenge.ctrl-l4-receive-led.step1": 77,
+            "gui.lessons.challenge.ctrl-l4-receive-led.step4": 113,
+            "gui.lessons.challenge.ctrl-l4-receive-led.step6": 61,
+            "gui.lessons.challenge.ctrl-l4-signal-motor.step1": 72,
+            "gui.lessons.challenge.ctrl-l4-signal-motor.step5": 67,
+            "gui.lessons.challenge.ctrl-l5-fridge.step2": 99,
+            "gui.lessons.challenge.ctrl-l5-fridge.step3": 75,
+            "gui.lessons.challenge.ctrl-l5-fridge.step4": 76,
+            "gui.lessons.challenge.ctrl-l5-trash-can.step2": 84,
+            "gui.lessons.challenge.ctrl-l5-trash-can.step4": 74,
+            "gui.lessons.challenge.ctrl-l5-slow-car.step1": 62,
+            "gui.lessons.challenge.ctrl-l5-slow-car.step2": 66,
+            "gui.lessons.challenge.ctrl-l5-slow-car.step3": 90,
+            "gui.lessons.challenge.ctrl-l5-slow-car.step4": 72,
+            "gui.lessons.challenge.ctrl-l5-slow-car.step5": 90,
+            "gui.lessons.challenge.ctrl-l5-doorbell.step1": 70,
+            "gui.lessons.challenge.ctrl-l5-doorbell.step4": 97,
+            "gui.lessons.challenge.ctrl-l5-doorbell.step5": 64
+        },
+        "pointsVaguely": {
+            "gui.lessons.challenge.ctrl-l2-auto-light.step1": 2
+        }
+    }
+}

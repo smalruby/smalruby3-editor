@@ -116,7 +116,7 @@ rm .env && ln -s .env.prod .env   # → prod
 旧 SAM スタックとの主な差分:
 
 1. **REST API v1 → HTTP API v2** へ変更。built-in CORS で OPTIONS Lambda 不要に
-2. **Ruby 3.3 → Node.js (TypeScript)** で他 infra プロジェクトと言語を統一（現在は全プロジェクト `NODEJS_22_X`）
+2. **Ruby 3.3 → Node.js (TypeScript)** で他 infra プロジェクトと言語を統一（現在は全プロジェクト `NODEJS_24_X`）
 3. **`scratch-api-proxy/projects/{projectId}` のステータスコード透過** — 旧実装は `Net::HTTP.get` でボディだけ取得 → 常に 200 を返していた (関連 Issue #573)
 4. **`mesh-zone-get` の secret key を環境変数化** — 旧実装はハードコード
 5. **stg 環境を新設** — 旧実装は prod のみ

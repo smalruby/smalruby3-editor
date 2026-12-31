@@ -75,15 +75,15 @@ describe('Smalruby Lessons: hint balloon', () => {
         await findByXpath(byTestId('lesson-hint'));
 
         // ヒント 1: コスチュームタブを指す（spotlight ではない）
-        expect(await textByTestId(driver, 'lesson-hint-position')).toBe('Hint 1 of 7');
+        expect(await textByTestId(driver, 'lesson-hint-position')).toBe('Hint 1 of 9');
         expect(await attrByTestId(driver, 'lesson-hint', 'data-target')).toBe('costumes-tab');
         expect(await attrByTestId(driver, 'lesson-hint', 'data-side')).toBe('bottom');
         expect(await countByTestId(driver, 'lesson-hint-spotlight')).toBe(0);
         expect(await countByTestId(driver, 'lesson-hint-blocks')).toBe(0);
 
-        // ヒント 2: パレットを指し、はじめてなのでスポットライト。本物のブロック（SVG）が描かれる
-        await clickByTestId(driver, 'lesson-hint-next');
-        expect(await textByTestId(driver, 'lesson-hint-position')).toBe('Hint 2 of 7');
+        // ヒント 4: パレットを指し、はじめてなのでスポットライト。本物のブロック（SVG）が描かれる
+        for (let i = 1; i < 4; i++) await clickByTestId(driver, 'lesson-hint-next');
+        expect(await textByTestId(driver, 'lesson-hint-position')).toBe('Hint 4 of 9');
         expect(await attrByTestId(driver, 'lesson-hint', 'data-target')).toBe('palette');
         // 押す場所（パレット）に輪が付き、見る場所（スクリプトエリア）と吹き出しも明るく残る
         expect(await countByTestId(driver, 'lesson-hint-dim')).toBe(1);
@@ -93,7 +93,7 @@ describe('Smalruby Lessons: hint balloon', () => {
         // パレットのグループの置き場所（画面の右下）
         expect(await attrByTestId(driver, 'lesson-hint', 'data-side')).toBe('right-bottom');
 
-        // ヒント 3: 「言う」ブロック（CI の en では、en の課題の文言どおり "Hello!" と言う）
+        // ヒント 5: 「言う」ブロック（CI の en では、en の課題の文言どおり "Hello!" と言う）
         await clickByTestId(driver, 'lesson-hint-next');
         await driver.wait(
             async () => (await hintBlockText(driver)).includes('Hello!'),
@@ -104,13 +104,13 @@ describe('Smalruby Lessons: hint balloon', () => {
 
         // もどる → 進める で同じヒントにもどれる
         await clickByTestId(driver, 'lesson-hint-prev');
-        expect(await textByTestId(driver, 'lesson-hint-position')).toBe('Hint 2 of 7');
+        expect(await textByTestId(driver, 'lesson-hint-position')).toBe('Hint 4 of 9');
         await clickByTestId(driver, 'lesson-hint-next');
-        expect(await textByTestId(driver, 'lesson-hint-position')).toBe('Hint 3 of 7');
+        expect(await textByTestId(driver, 'lesson-hint-position')).toBe('Hint 5 of 9');
 
         // 最後のページ: うまく動かないときは + 正解のプログラムを確認する
         for (let i = 0; i < 4; i++) await clickByTestId(driver, 'lesson-hint-next');
-        expect(await textByTestId(driver, 'lesson-hint-position')).toBe('Hint 7 of 7');
+        expect(await textByTestId(driver, 'lesson-hint-position')).toBe('Hint 9 of 9');
         expect(await countByTestId(driver, 'lesson-hint-debug-title')).toBe(1);
         expect(
             await driver.executeScript(
@@ -162,9 +162,9 @@ describe('Smalruby Lessons: hint balloon', () => {
         await findByXpath(byTestId('lesson-task-bar'));
         // 2 回目も 1 ページ目が自動で開く
         await findByXpath(byTestId('lesson-hint'));
-        expect(await textByTestId(driver, 'lesson-hint-position')).toBe('Hint 1 of 7');
-        await clickByTestId(driver, 'lesson-hint-next');
-        expect(await textByTestId(driver, 'lesson-hint-position')).toBe('Hint 2 of 7');
+        expect(await textByTestId(driver, 'lesson-hint-position')).toBe('Hint 1 of 9');
+        for (let i = 1; i < 4; i++) await clickByTestId(driver, 'lesson-hint-next');
+        expect(await textByTestId(driver, 'lesson-hint-position')).toBe('Hint 4 of 9');
         expect(await countByTestId(driver, 'lesson-hint-dim')).toBe(0);
         await waitForHintBlocks(driver);
 
@@ -172,7 +172,7 @@ describe('Smalruby Lessons: hint balloon', () => {
         await clickByTestId(driver, 'lesson-hint-close');
         expect(await countByTestId(driver, 'lesson-hint')).toBe(0);
         await findByXpath(byTestId('lesson-hint-minimized'));
-        expect(await textByTestId(driver, 'lesson-hint-minimized-position')).toBe('Hint 2/7');
+        expect(await textByTestId(driver, 'lesson-hint-minimized-position')).toBe('Hint 4/9');
         // 札は課題バーのすぐ下で、画面の中
         const tag = await driver.executeScript(`
             const t = document.querySelector('[data-testid="lesson-hint-minimized"]').getBoundingClientRect();
@@ -184,13 +184,13 @@ describe('Smalruby Lessons: hint balloon', () => {
         // 札を押すと同じページで元の大きさにもどる
         await clickByTestId(driver, 'lesson-hint-minimized');
         await findByXpath(byTestId('lesson-hint'));
-        expect(await textByTestId(driver, 'lesson-hint-position')).toBe('Hint 2 of 7');
+        expect(await textByTestId(driver, 'lesson-hint-position')).toBe('Hint 4 of 9');
         expect(await countByTestId(driver, 'lesson-hint-minimized')).toBe(0);
         // 課題バーの「ヒント」でも同じページで開き直せる（#1528）
         await clickByTestId(driver, 'lesson-hint-close');
         await clickByTestId(driver, 'lesson-task-bar-hint');
         await findByXpath(byTestId('lesson-hint'));
-        expect(await textByTestId(driver, 'lesson-hint-position')).toBe('Hint 2 of 7');
+        expect(await textByTestId(driver, 'lesson-hint-position')).toBe('Hint 4 of 9');
         await clickByTestId(driver, 'lesson-hint-close');
         expect(await countByTestId(driver, 'lesson-hint')).toBe(0);
         // やめると吹き出しの状態も、小さくした札も消える
@@ -281,7 +281,7 @@ describe('Smalruby Lessons: hint balloon', () => {
         await clickByTestId(driver, 'lesson-task-bar-hint');
         await findByXpath(byTestId('lesson-hint'));
         expect(await attrByTestId(driver, 'lesson-hint', 'data-dragged')).toBe('false');
-        expect(await textByTestId(driver, 'lesson-hint-position')).toBe('Hint 1 of 7');
+        expect(await textByTestId(driver, 'lesson-hint-position')).toBe('Hint 1 of 9');
         await clickByTestId(driver, 'lesson-task-bar-quit');
 
         // 既知の無害なログ (Google Drive の初期化失敗など) は getLogs() が除く
@@ -293,10 +293,10 @@ describe('Smalruby Lessons: hint balloon', () => {
         await driver.manage().window().setRect({ width: 1300, height: 800 });
         await waitForLoadingFinished();
         await driver.executeScript(`window.localStorage.removeItem(${JSON.stringify(SPOTLIGHT_SEEN_KEY)})`);
-        // ヒント 6 が「緑の旗を押して、ネズミをにがそう」（旗を指し、照らすページ）
+        // ヒント 13 が「緑の旗を押して、マウスでネズミをにがそう」（旗を指し、照らすページ）
         await startChallenge(driver, 'blocks-l3-catch');
         await findByXpath(byTestId('lesson-hint'));
-        for (let i = 0; i < 5; i++) await clickByTestId(driver, 'lesson-hint-next');
+        for (let i = 0; i < 12; i++) await clickByTestId(driver, 'lesson-hint-next');
         expect(await attrByTestId(driver, 'lesson-hint', 'data-target')).toBe('green-flag');
         await findByXpath(byTestId('lesson-hint-press-ring'));
         await driver.sleep(500);
@@ -583,7 +583,7 @@ describe('Smalruby Lessons: hint balloon', () => {
         await findByXpath(byTestId('lesson-task-bar'));
         await findByXpath(byTestId('lesson-hint'));
         await clickByTestId(driver, 'lesson-hint-next');
-        expect(await textByTestId(driver, 'lesson-hint-position')).toBe('Hint 2 of 7');
+        expect(await textByTestId(driver, 'lesson-hint-position')).toBe('Hint 2 of 9');
 
         await driver.executeScript(`window.smalruby.lessonGoal.markCompleted(${JSON.stringify(CHALLENGE_ID)})`);
         await findByXpath(byTestId('lesson-completed-toast'));
@@ -596,7 +596,7 @@ describe('Smalruby Lessons: hint balloon', () => {
         // 開き直すと、閉じたときのページ（×で閉じたときと同じ）
         await clickByTestId(driver, 'lesson-task-bar-hint');
         await findByXpath(byTestId('lesson-hint'));
-        expect(await textByTestId(driver, 'lesson-hint-position')).toBe('Hint 2 of 7');
+        expect(await textByTestId(driver, 'lesson-hint-position')).toBe('Hint 2 of 9');
         await clickByTestId(driver, 'lesson-task-bar-quit');
 
         // 既知の無害なログ (Google Drive の初期化失敗など) は getLogs() が除く

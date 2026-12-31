@@ -33,6 +33,7 @@ const makeHint = (steps, index = 0, extra = {}) => ({
     minimized: false,
     lastResort: false,
     index,
+    stepIndex: index,
     step: steps[index],
     session: 1,
     ...extra,
@@ -63,6 +64,20 @@ describe('useHintAutoAdvance', () => {
         act(() => jest.advanceTimersByTime(1000));
         expect(onNext).not.toHaveBeenCalled();
         blocks.a = { id: 'a', opcode: 'motion_movesteps', parent: null, inputs: {} };
+        act(() => jest.advanceTimersByTime(1000));
+        expect(onNext).toHaveBeenCalledTimes(1);
+    });
+
+    test('a new number for the same page does not start the page over (a page before it came or went)', () => {
+        const { vm, blocks } = makeVm();
+        const onNext = jest.fn();
+        const args = { vm, current: makeCurrent(steps), activeTab: 'code', onNext, onShow: jest.fn() };
+        const { rerender } = renderHook((hint) => useHintAutoAdvance({ ...args, hint }), {
+            initialProps: makeHint(steps),
+        });
+        // 置いてから次の確かめまでのあいだに番号が変わっても、置いたことを見のがさない
+        blocks.a = { id: 'a', opcode: 'motion_movesteps', parent: null, inputs: {} };
+        rerender(makeHint(steps, 0, { index: 1 }));
         act(() => jest.advanceTimersByTime(1000));
         expect(onNext).toHaveBeenCalledTimes(1);
     });

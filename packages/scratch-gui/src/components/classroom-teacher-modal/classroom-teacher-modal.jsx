@@ -205,6 +205,7 @@ const ClassroomTeacherModal = ({
         onProjectEntryUsed,
         onBackFromGroupManage,
         onCreateGroup,
+        onReloadGroups,
         onUpdateGroup,
         evaluation,
         shared,
@@ -488,6 +489,7 @@ const ClassroomTeacherModal = ({
                         onSelectGroup={onSelectGroup}
                         onShowEvaluation={evaluation ? handleShowGradingFromList : null}
                         onShowGoogleCourses={authProvider === 'google' ? onShowGoogleCourses : null}
+                        onReloadGroups={onReloadGroups}
                         onUpdateGroup={onUpdateGroup}
                         screenMemory={screenMemory}
                     />
