@@ -19,6 +19,7 @@ const os = require('os');
 const path = require('path');
 const { PROMPT_DIR, DEFAULT_USAGE_PAUSE_THRESHOLDS } = require('./phases');
 const { DEFAULT_SCHEDULER_LIMITS } = require('./scheduler');
+const { isolationSettings } = require('./worker-isolation');
 const { claudeMdExcludes, ruleGuideFile, writeRuleGuides } = require('./worker-rules');
 
 /**
@@ -210,7 +211,7 @@ function expandHome(p, homedir = os.homedir()) {
  * worker（子 claude）の起動コマンド文字列を組み立てる（純粋関数）。
  * @param {object} settings マージ済み設定
  * @param {string} phase フェーズ名（model/effort のフェーズ上書きを引く）
- * @param {object} [opts] { extraDirs: string[], homedir, usageStatusline, snapshotDir }（snapshotDir は決まりの案内の置き場。
+ * @param {object} [opts] { extraDirs: string[], homedir, repoRoot, usageStatusline, snapshotDir }（snapshotDir は決まりの案内の置き場。
  *   無ければ決まりを外さない）
  * @returns {string} tmux で起動するコマンド文字列
  */
@@ -235,11 +236,12 @@ function buildClaudeCommand(settings, phase, opts = {}) {
     const guide = context.rules === 'phase' ? ruleGuideFile(opts.snapshotDir, phase) : null;
     if (guide) parts.push('--append-system-prompt-file', guide);
     // worker の `--settings` を1オブジェクトに集約する（JSON は shellQuote でまとめて single-quote される）。
-    const settingsObj = {};
+    // メモリ・ほかのセッションから切り離す設定は、いつも入れる（設定では緩められない）。
+    const settingsObj = isolationSettings({ homedir, repoRoot: opts.repoRoot });
     // 許可プロンプトで停止しないための事前許可（Issue #893）。root では bypassPermissions が
     // 使えないため allowlist 方式で代替する。Workflow/Skill は含めない（トークン浪費防止）。
     if (allowlistApplies && Array.isArray(s.permissionAllow) && s.permissionAllow.length) {
-        settingsObj.permissions = { allow: [...s.permissionAllow] };
+        settingsObj.permissions.allow = [...s.permissionAllow];
     }
     // Claude 使用率の抽出（Issue #879）: worker の status line に usage-statusline.sh を仕込み、
     // rate_limits を usage ファイルへ書き出させる。script/file は **絶対パス**を渡すこと
@@ -250,9 +252,7 @@ function buildClaudeCommand(settings, phase, opts = {}) {
     }
     if (guide) settingsObj.claudeMdExcludes = claudeMdExcludes(phase);
     if (context.connectors === false) settingsObj.disableClaudeAiConnectors = true;
-    if (Object.keys(settingsObj).length) {
-        parts.push('--settings', JSON.stringify(settingsObj));
-    }
+    parts.push('--settings', JSON.stringify(settingsObj));
     parts.push(...(ph.args || []));
     return parts.map(shellQuote).join(' ');
 }

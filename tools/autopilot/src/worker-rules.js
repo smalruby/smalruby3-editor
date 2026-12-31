@@ -12,6 +12,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { ISOLATION_RULE } = require('./worker-isolation');
 
 /** 手順書（`prompts/autopilot-<名前>.md`）のあるフェーズと job */
 const WORKER_PHASES = Object.freeze([
@@ -131,6 +132,10 @@ function renderRuleGuide(phase) {
     if (!rules.length) return '';
     const musts = rules.map((r) => WORKER_RULES[r].must).filter(Boolean);
     return [
+        '# 触れてはいけないもの',
+        '',
+        ISOLATION_RULE,
+        '',
         '# 読み込んでいないプロジェクトの決まり',
         '',
         'トークンを減らすため、次の決まりは起動時に読み込んでいない。どれも有効な決まりで、「読むとき」に当てはまる作業を始める前に、必ず Read する。',

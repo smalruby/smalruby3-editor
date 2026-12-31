@@ -19,6 +19,22 @@ autopilot は公開リポジトリの文を読んで動くので、**動いて�
 タスクの Issue は、AI が下書きを見せ、人間が認めたものを、ホストの AI が人間の名義で作る（コンテナの AI は作らない）。
 動かす条件は [`learnings-and-tasks.md`](./learnings-and-tasks.md) の「人間の名義だけで動く」。
 
+## worker から切り離すもの
+
+worker の起動のたびに、次を切る（`src/worker-isolation.js`。開発者の `settings.json` では緩められない）。
+
+| 切るもの | なぜ | どう切るか |
+|---|---|---|
+| 人間のメモリ（`~/.claude/projects/*/memory/`） | 公開しない情報がある。書きかえられると、次に読む人間のセッションまで操られる | 目次を読み込まない（`autoMemoryEnabled: false`）・読み書きを拒否 |
+| 人間のセッションの会話の記録・セッションの口（`~/.claude/sessions/`） | 会話に公開しない情報がある。口の鍵で、動いているセッションに話しかけられる | 読み書きを拒否 |
+| ほかの Claude のセッション（ホストを含む）とのやりとり | コンテナの外の権限に届く | 道具（`SendMessage` など）を渡さない・Remote Control を切る |
+
+- worker に要る知識は、メモリではなく、手順書か docs に書く。
+- **これは足しの守りで、越えられる。** worker は root で動き、人間のセッションと同じコンテナにいる。`Read` や Bash の `cat`・`ls` は
+  止まるが、`node` で開くと読める（実測）。確かに止めるには、メモリをコンテナに置かないか、worker を別の利用者・別のコンテナで動かす。
+- 人間と対話するセッションは、人間の使いやすさのために、いまは Remote Control とほかのセッションとのやりとりを使える。
+  乗っ取られたコンテナのセッションからの頼みは、ホストの側で人間の承認とみなさないことで止める（`.claude/rules/host-handoff.md`）。
+
 ## 毎日の見張り
 
 GitHub Actions の `autopilot-watch`（`.github/workflows/autopilot-watch.yml`）が毎日 1 回（6:40 JST ごろ。GitHub が遅らせることがある）、
@@ -66,6 +82,7 @@ Bot のふだんと違う動きを探す。コンテナの外で、develop の�
 
 | ファイル | 中身 |
 |---|---|
+| `tools/autopilot/src/worker-isolation.js` | worker から切り離すものの起動設定 |
 | `.github/workflows/autopilot-watch.yml` | 毎日の起動・PR でのテストと試し流し |
 | `scripts/autopilot-watch/autopilot-watch.mjs` | 見張りの判断と GitHub の読み取り・知らせ |
 | `scripts/autopilot-watch/autopilot-watch.test.mjs` | 判断のテスト（`node --test`） |
