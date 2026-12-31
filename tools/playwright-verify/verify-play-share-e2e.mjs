@@ -147,6 +147,15 @@ const checkStillOpen = async (t, page) => {
     console.log(`     わけが出ているときの［閉じる］の下端: ${bottom}px`);
     await shoot(t, page, '0307-still-open-1300x600.png');
     await page.unroute(complete);
+    // ［見せるのをやめる］の失敗でも、同じ文が出る
+    await page.click(tid('play-share-close'));
+    await openWindow(page);
+    t.check('A8 閉じて開きなおすと、わけは消える', (await page.locator(ALERT).count()) === 0);
+    await page.click(tid('play-share-stop'));
+    await page.waitForSelector(ALERT);
+    const stopText = await page.locator(ALERT).innerText();
+    t.check('A8 ［見せるのをやめる］に失敗したら、まだ開けることと、押すものが出る',
+        stopText === text && (await stateOf(shareId)) === 200, stopText);
     await page.unroute('**/play-share');
     await page.click(tid('play-share-stop'));
     await page.waitForSelector(tid('play-share-issue'));

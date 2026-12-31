@@ -74,7 +74,7 @@ const errorMessages = defineMessages({
     },
     stillOpen: {
         defaultMessage: 'Could not stop showing it. This work can still be opened. Press “Stop showing it” below.',
-        description: 'Error above the QR code when it could not be cancelled and can still be used',
+        description: 'Error above the QR code when it could not be stopped or cancelled and can still be used',
         id: 'gui.playShare.error.stillOpen',
     },
     ended: {

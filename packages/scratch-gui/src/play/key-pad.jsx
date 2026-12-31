@@ -2,6 +2,7 @@ import classNames from 'classnames';
 import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
+import { usePortraitOrientation } from '../lib/mobile-orientation-gate-state.js';
 import styles from './controls.css';
 import { scratchKeyOf } from './key-presses.js';
 import { KEYBOARD_ROWS } from './project-keys.js';
@@ -47,11 +48,12 @@ const preventDefault = (e) => e.preventDefault();
  * 押しているあいだ、キーを押したままにするボタン。
  * @param {object} props - props。
  * @param {string} [props.className] - 置き方のクラス。
+ * @param {boolean} props.isPortrait - スマホが縦か（ボタンは隠れている）。
  * @param {string} props.keyName - VM のキーの名前。
  * @param {object} props.presses - 押したキーの記録（key-presses.js）。
  * @returns {React.ReactElement} ボタン。
  */
-const KeyButton = ({ className, keyName, presses }) => {
+const KeyButton = ({ className, isPortrait, keyName, presses }) => {
     const intl = useIntl();
     const fingers = useRef(new Set());
     const [down, setDown] = useState(false);
@@ -76,6 +78,12 @@ const KeyButton = ({ className, keyName, presses }) => {
         },
         [presses],
     );
+    // 縦にしたら `useKeyboardAndRelease` がキーを離すので、横に戻したときに、押した色を残さない
+    useEffect(() => {
+        if (!isPortrait) return;
+        fingers.current.clear();
+        setDown(false);
+    }, [isPortrait]);
     // 押しているあいだにボタンが消えると、離したことが届かない
     useEffect(() => () => fingers.current.forEach((finger) => presses.release(finger)), [presses]);
 
@@ -101,15 +109,21 @@ const KeyButton = ({ className, keyName, presses }) => {
 
 KeyButton.propTypes = {
     className: PropTypes.string,
+    isPortrait: PropTypes.bool.isRequired,
     keyName: PropTypes.string.isRequired,
     presses: PropTypes.shape({ press: PropTypes.func, release: PropTypes.func }).isRequired,
 };
 
 /**
- * 本物のキーボードのキーと、画面を隠したときに全部のキーを離すこと。
+ * 本物のキーボードのキーと、画面を隠したとき・縦にしたときに全部のキーを離すこと。
  * @param {object} presses - 押したキーの記録（key-presses.js）。
+ * @param {boolean} isPortrait - スマホが縦か。
  */
-const useKeyboardAndRelease = (presses) => {
+const useKeyboardAndRelease = (presses, isPortrait) => {
+    // 縦のあいだはボタンが見えない。指を動かすまで、離したことが届かないので、ここで離す
+    useEffect(() => {
+        if (isPortrait) presses.releaseAll();
+    }, [isPortrait, presses]);
     useEffect(() => {
         const handleKeyDown = (e) => {
             // 答える欄に打っている文字と、フォーカスのあるボタンを押すキーは、作品に渡さない
@@ -149,14 +163,15 @@ const KeyPad = ({ pad, presses, questionId = null }) => {
     const [keyboardOpen, setKeyboardOpen] = useState(false);
     const openKeyboard = useCallback(() => setKeyboardOpen(true), []);
     const closeKeyboard = useCallback(() => setKeyboardOpen(false), []);
-    useKeyboardAndRelease(presses);
+    const isPortrait = usePortraitOrientation();
+    useKeyboardAndRelease(presses, isPortrait);
     // 文字盤は、ステージの下の［おして こたえる］を隠すので、質問が来たら閉じる
     useEffect(() => {
         if (questionId !== null) setKeyboardOpen(false);
     }, [questionId]);
 
     const keyButton = (key, className) => (
-        <KeyButton className={className} key={key} keyName={key} presses={presses} />
+        <KeyButton className={className} isPortrait={isPortrait} key={key} keyName={key} presses={presses} />
     );
     const columnClass = (keys, extraRows = 0) => {
         const wide = keys.filter((key) => key.length > 1).length;
