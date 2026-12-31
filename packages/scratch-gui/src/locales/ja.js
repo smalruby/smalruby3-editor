@@ -3460,6 +3460,36 @@ export default {
     'gui.dnclPasteReport.autoCorrectOff': '自動置換：オフ',
 
     // The phone page that plays a shared work (/play/, docs/play/README.md)
+    'gui.menuBar.playShare': '作品をスマホで見せる…',
+    'gui.playShare.title': '作品をスマホで見せる',
+    'gui.playShare.stage': 'いまのステージ',
+    'gui.playShare.qr': 'QR コード',
+    'gui.playShare.question': '名前や顔の写真、{br}ほかの人の絵は、入っていませんか?',
+    'gui.playShare.explanation': 'QR コードを読んだ人は、だれでもこの作品を開けます。{br}開けるのは 1 時間だけです。',
+    'gui.playShare.issue': '入っていない。QR コードを出す',
+    'gui.playShare.preparing': '準備しています…',
+    'gui.playShare.cancel': 'やめて、作品を直す',
+    'gui.playShare.scan': 'スマホのカメラで読んでもらおう',
+    'gui.playShare.codeHelp': '読めないときは、スマホで {address} を開いて、この合言葉を入れます。',
+    'gui.playShare.until': '{time} まで使えます',
+    'gui.playShare.reopened':
+        '「{name}」を見せています。QR コードを出したあとに直した所は入っていません。直した作品は、見せるのをやめてから出しなおします。',
+    'gui.playShare.stop': '見せるのをやめる',
+    'gui.playShare.close': '閉じる',
+    'gui.playShare.stopped': '見せるのをやめました。',
+    'gui.playShare.ended': '前の QR コードは、使えなくなりました。',
+    'gui.playShare.error.tooLarge': '作品が大きすぎます（10MB まで）。コスチュームや音を減らしてください。',
+    'gui.playShare.error.network':
+        'つながりませんでした。インターネットにつながっているか確かめて、もう一度押してください。',
+    'gui.playShare.error.disabled': 'いまは、クラスの設定で切になっています。',
+    'gui.playShare.error.session': 'クラスに参加しなおしてから、出してください。',
+    'gui.playShare.error.teacherSession':
+        '先生のログインが切れました。クラス管理でログインし直してから、出してください。',
+    'gui.playShare.error.ended': 'この課題は終わっているので、出せません。',
+    'gui.playShare.error.failed': 'うまくいきませんでした。少し待って、もう一度押してください。',
+    'gui.classroom.classPlayShare.label': '作品をスマホで見せる',
+    'gui.classroom.classPlayShare.note':
+        '生徒が、作った作品を QR コードで家の人のスマホに見せられます。QR コードを持っている人は、だれでも 1 時間だけ開けます。切にすると、すぐに開けなくなります。',
     'gui.play.title': 'スモウルビーの作品',
     'gui.play.unavailable': 'いまは、開けません',
     'gui.play.askAgain': '作った人に、もう一度 QR コードを出してもらってください。',

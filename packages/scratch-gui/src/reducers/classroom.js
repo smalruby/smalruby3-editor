@@ -37,6 +37,12 @@ const REQUEST_MESH_CONNECT = 'scratch-gui/classroom/REQUEST_MESH_CONNECT';
 const CLEAR_MESH_CONNECT_REQUEST = 'scratch-gui/classroom/CLEAR_MESH_CONNECT_REQUEST';
 const SET_STUDENT_GENAI = 'scratch-gui/classroom/SET_STUDENT_GENAI';
 const SET_RUBYTEE_ENABLED = 'scratch-gui/classroom/SET_RUBYTEE_ENABLED';
+const SET_PLAY_SHARE_ENABLED = 'scratch-gui/classroom/SET_PLAY_SHARE_ENABLED';
+const SET_TEACHER_PLAY_SHARE_ENABLED = 'scratch-gui/classroom/SET_TEACHER_PLAY_SHARE_ENABLED';
+const CLEAR_TEACHER_PLAY_SOURCE = 'scratch-gui/classroom/CLEAR_TEACHER_PLAY_SOURCE';
+const SET_PLAY_SHARE = 'scratch-gui/classroom/SET_PLAY_SHARE';
+const OPEN_PLAY_SHARE_MODAL = 'scratch-gui/classroom/OPEN_PLAY_SHARE_MODAL';
+const CLOSE_PLAY_SHARE_MODAL = 'scratch-gui/classroom/CLOSE_PLAY_SHARE_MODAL';
 const SET_STUDENT_LESSON = 'scratch-gui/classroom/SET_STUDENT_LESSON';
 const REQUEST_STUDENT_SUBMIT = 'scratch-gui/classroom/REQUEST_STUDENT_SUBMIT';
 const CLEAR_STUDENT_SUBMIT_REQUEST = 'scratch-gui/classroom/CLEAR_STUDENT_SUBMIT_REQUEST';
@@ -160,6 +166,10 @@ const saveSession = (session) => {
         // Marks of this page only: whether the welcome back screen is still to be shown by itself (#4531).
         delete persistable.welcomeBackPending;
         delete persistable.modalOpenedAutomatically;
+        // What a teacher shows on a phone goes with the login, not with this student's session (EPIC #5707).
+        delete persistable.teacherPlaySource;
+        delete persistable.teacherPlayShare;
+        delete persistable.playShareModalOpen;
         window.localStorage.setItem(STORAGE_KEY, JSON.stringify(persistable));
     } catch {
         // Ignore storage errors
@@ -223,6 +233,16 @@ const initialState = {
     // join / verify-session response (`rubytee.enabled`). Persisted with the
     // session so a reload keeps the Ruby tab's AI button until the next verify.
     rubyteeEnabled: storedSession?.rubyteeEnabled === true,
+    // 「作品をスマホで見せる」 (EPIC #5707). The class's setting comes the same way as Rubytee's.
+    playShareEnabled: storedSession?.playShareEnabled === true,
+    // What this student is showing now ({shareId, code, projectName, expiresAt}). Kept with the session, so that a
+    // reload still offers to stop it, and leaving the class erases it from a shared PC.
+    studentPlayShare: storedSession?.studentPlayShare || null,
+    // The class of the student's work the teacher opened ({classroomId, groupId, projectName, assignmentName,
+    // enabled}), until another project is loaded, and what the teacher is showing. Memory only.
+    teacherPlaySource: null,
+    teacherPlayShare: null,
+    playShareModalOpen: false,
     // Data URI of the stage frame the student manually picked as their submission
     // thumbnail. Transient (not persisted); null falls back to auto-capture at submit.
     submissionThumbnail: null,
@@ -396,6 +416,11 @@ const reducer = (state, action) => {
                 studentGenai:
                     action.classroomId === state.classroomId ? state.studentGenai : normalizeStudentGenai(null),
                 rubyteeEnabled: action.rubyteeEnabled === true,
+                playShareEnabled: action.playShareEnabled === true,
+                // Moving to another assignment keeps what is shown; joining again starts with nothing (the server
+                // compares the seat's joinedAt in the same way).
+                studentPlayShare:
+                    action.moved || action.sessionToken === state.sessionToken ? state.studentPlayShare : null,
             };
             if (action.role === 'student' && action.sessionToken) {
                 saveSession({
@@ -442,6 +467,9 @@ const reducer = (state, action) => {
                 submissionStatus: null,
                 lastSubmittedAt: null,
                 rubyteeEnabled: false,
+                playShareEnabled: false,
+                studentPlayShare: null,
+                playShareModalOpen: false,
                 submissionThumbnail: null,
                 reloginRequested: false,
                 studentPeerView: null,
@@ -485,6 +513,32 @@ const reducer = (state, action) => {
             }
             return { ...state, ...updates };
         }
+        case SET_PLAY_SHARE_ENABLED: {
+            const enabled = action.enabled === true;
+            // Turned off: the server never opens what was shown before, even when it is turned on again.
+            const updates = { playShareEnabled: enabled, studentPlayShare: enabled ? state.studentPlayShare : null };
+            if (state.role === 'student' && state.sessionToken) {
+                saveSession({ ...state, ...updates });
+            }
+            return { ...state, ...updates };
+        }
+        case SET_TEACHER_PLAY_SHARE_ENABLED:
+            if (!state.teacherPlaySource || state.teacherPlaySource.enabled === action.enabled) return state;
+            return { ...state, teacherPlaySource: { ...state.teacherPlaySource, enabled: action.enabled } };
+        case CLEAR_TEACHER_PLAY_SOURCE:
+            return state.teacherPlaySource ? { ...state, teacherPlaySource: null } : state;
+        case SET_PLAY_SHARE: {
+            if (action.role === 'teacher') return { ...state, teacherPlayShare: action.share };
+            const updates = { studentPlayShare: action.share };
+            if (state.role === 'student' && state.sessionToken) {
+                saveSession({ ...state, ...updates });
+            }
+            return { ...state, ...updates };
+        }
+        case OPEN_PLAY_SHARE_MODAL:
+            return { ...state, playShareModalOpen: true };
+        case CLOSE_PLAY_SHARE_MODAL:
+            return { ...state, playShareModalOpen: false };
         case REQUEST_RELOGIN:
             return { ...state, reloginRequested: true };
         case SET_TEACHER_SELECTION: {
@@ -527,13 +581,15 @@ const reducer = (state, action) => {
         case CLEAR_TEACHER_NAVIGATION:
             return { ...state, teacherNavTarget: null, teacherNavMemberId: null };
         case SET_TEACHER_OPENED_WORK:
-            return { ...state, teacherOpenedWork: action.work };
+            return { ...state, teacherOpenedWork: action.work, teacherPlaySource: action.playSource };
         case TEACHER_LOGGED_OUT:
             // The work opened from class management and the hidden screen go with
             // the logout. An expired login (SET_TEACHER_LOGGED_IN false) keeps them.
             return {
                 ...state,
                 teacherOpenedWork: null,
+                teacherPlaySource: null,
+                teacherPlayShare: null,
                 teacherHasUnsavedWork: false,
                 teacherLogoutCount: state.teacherLogoutCount + 1,
                 // A hidden screen is dropped (ClassroomTeacherModalHost unmounts it); a shown one stays.
@@ -712,6 +768,8 @@ const setClassroomSession = ({
     joinedAt,
     startedBefore,
     rubyteeEnabled,
+    playShareEnabled,
+    moved = false,
 }) => ({
     type: SET_SESSION,
     role,
@@ -727,6 +785,8 @@ const setClassroomSession = ({
     joinedAt,
     startedBefore,
     rubyteeEnabled,
+    playShareEnabled,
+    moved,
 });
 
 /**
@@ -819,7 +879,9 @@ const clearTeacherNavigation = () => ({ type: CLEAR_TEACHER_NAVIGATION });
 /**
  * Remember the work the teacher opened from class management (#1990), for the
  * bar above the editor. Only the seat number and the assignment name are kept.
- * @param {{from: string, seatNumber: ?number, assignmentName: ?string}} work - the opened work
+ * `playSource` tells where to show it on a phone from (EPIC #5707); it stays after going back to class management.
+ * @param {{from: string, seatNumber: ?number, assignmentName: ?string, playSource: ?{classroomId: string,
+ *   groupId: ?string, projectName: ?string}}} work - the opened work
  * @returns {object} action
  */
 const setTeacherOpenedWork = (work) => ({
@@ -831,6 +893,16 @@ const setTeacherOpenedWork = (work) => ({
               assignmentName: work.assignmentName || null,
           }
         : null,
+    playSource:
+        work && work.playSource && work.playSource.classroomId
+            ? {
+                  classroomId: work.playSource.classroomId,
+                  groupId: work.playSource.groupId || null,
+                  projectName: work.playSource.projectName || null,
+                  assignmentName: work.assignmentName || null,
+                  enabled: false,
+              }
+            : null,
 });
 const clearTeacherOpenedWork = () => ({ type: CLEAR_TEACHER_OPENED_WORK });
 const setTeacherHasUnsavedWork = (unsaved) => ({ type: SET_TEACHER_HAS_UNSAVED_WORK, unsaved: !!unsaved });
@@ -886,6 +958,38 @@ const setStudentGenai = (genai) => ({ type: SET_STUDENT_GENAI, genai });
  * @returns {object} action
  */
 const setRubyteeEnabled = (enabled) => ({ type: SET_RUBYTEE_ENABLED, enabled: enabled === true });
+
+/**
+ * Follow the class's 「作品をスマホで見せる」 setting read from join / verify-session (EPIC #5707).
+ * @param {boolean} enabled - `playShare.enabled` of the student's class
+ * @returns {object} action
+ */
+const setPlayShareEnabled = (enabled) => ({ type: SET_PLAY_SHARE_ENABLED, enabled: enabled === true });
+
+/**
+ * The same setting, of the class of the work the teacher opened.
+ * @param {boolean} enabled - `playShare.enabled` of that class
+ * @returns {object} action
+ */
+const setTeacherPlayShareEnabled = (enabled) => ({
+    type: SET_TEACHER_PLAY_SHARE_ENABLED,
+    enabled: enabled === true,
+});
+/**
+ * Another project was loaded over the student's work the teacher opened.
+ * @returns {object} action
+ */
+const clearTeacherPlaySource = () => ({ type: CLEAR_TEACHER_PLAY_SOURCE });
+
+/**
+ * Remember what is shown on phones now, or that nothing is.
+ * @param {string} role - 'student' / 'teacher'
+ * @param {?{shareId: string, code: string, projectName: string, expiresAt: string}} share - what is shown
+ * @returns {object} action
+ */
+const setPlayShare = (role, share) => ({ type: SET_PLAY_SHARE, role, share: share || null });
+const openPlayShareModal = () => ({ type: OPEN_PLAY_SHARE_MODAL });
+const closePlayShareModal = () => ({ type: CLOSE_PLAY_SHARE_MODAL });
 
 /**
  * Remember the lesson tied to the joined assignment (EPIC #1592 / #1599).
@@ -944,6 +1048,33 @@ const setStudentSeatDraft = (draft) => ({ type: SET_STUDENT_SEAT_DRAFT, draft: d
 const selectRubyteeAvailable = (state) => {
     const classroom = state.scratchGui.classroom;
     return classroom.role === 'student' && !!classroom.sessionToken && classroom.rubyteeEnabled === true;
+};
+
+/**
+ * Who can show the open project on a phone, and from which assignment (EPIC #5707): a teacher with a student's
+ * work opened from class management, or a student, when the class's setting is on. While a student's work is
+ * open, it is never offered as a work of the seat joined in the same browser.
+ * @param {object} state - root redux state
+ * @returns {?{role: string, classroomId: string, projectName: ?string, assignmentName: ?string, share: ?object}}
+ *   null when it is not offered. `projectName` is the name the student wrote
+ */
+const selectPlaySource = (state) => {
+    const classroom = state.scratchGui.classroom;
+    if (!classroom) return null;
+    const opened = classroom.teacherPlaySource;
+    if (opened) {
+        if (!classroom.teacherLoggedIn || !opened.enabled) return null;
+        const { classroomId, projectName, assignmentName } = opened;
+        return { role: 'teacher', classroomId, projectName, assignmentName, share: classroom.teacherPlayShare };
+    }
+    if (classroom.role !== 'student' || !classroom.sessionToken || !classroom.playShareEnabled) return null;
+    return {
+        role: 'student',
+        classroomId: classroom.classroomId,
+        projectName: classroom.studentWorkName?.name || null,
+        assignmentName: classroom.assignmentName,
+        share: classroom.studentPlayShare,
+    };
 };
 
 /**
@@ -1010,6 +1141,13 @@ export {
     setReflectionReturn,
     setStudentGenai,
     setRubyteeEnabled,
+    setPlayShareEnabled,
+    setTeacherPlayShareEnabled,
+    clearTeacherPlaySource,
+    setPlayShare,
+    openPlayShareModal,
+    closePlayShareModal,
+    selectPlaySource,
     setStudentLesson,
     requestStudentSubmit,
     clearStudentSubmitRequest,

@@ -38,7 +38,7 @@ jest.mock('../../../src/lib/download-blob', () => ({
     default: jest.fn(),
 }));
 
-const buildStore = ({ menus = {}, teacherLoggedIn = false, classroomUsed = false } = {}) =>
+const buildStore = ({ menus = {}, teacherLoggedIn = false, classroomUsed = false, classroom = {} } = {}) =>
     configureStore()({
         locales: { isRtl: false, locale: 'en', messagesByLocale: {} },
         scratchGui: {
@@ -56,7 +56,7 @@ const buildStore = ({ menus = {}, teacherLoggedIn = false, classroomUsed = false
             cards: { visible: false, activeDeckId: null, step: 0 },
             tutorialOnboarding: tutorialOnboardingInitialState,
             lessonMode: lessonModeInitialState,
-            classroom: { className: null, seatNumber: null, teacherLoggedIn },
+            classroom: { className: null, seatNumber: null, teacherLoggedIn, ...classroom },
             alerts: { alertsList: [] },
             restoreDeletion: { deletedItem: '', restoreFun: null },
             vmStatus: { turbo: false },
@@ -174,6 +174,15 @@ const CLICK_CASES = [
     fileCase('file_load_from_google_drive', 'Load from Google Drive'),
     fileCase('file_save_directly_to_google_drive', 'Save directly to Google Drive'),
     fileCase('file_save_copy_to_google_drive', 'Save a copy to Google Drive...'),
+    {
+        action: 'file_show_on_phone',
+        render: () =>
+            renderMenuBar({
+                menus: { fileMenu: true },
+                classroom: { role: 'student', sessionToken: 't', classroomId: 'c1', playShareEnabled: true },
+            }),
+        find: byTestId('file-menu-play-share'),
+    },
     editCase('edit_restore', 'Restore'),
     editCase('edit_turbo_mode', 'Turn on Turbo Mode'),
     editCase('edit_generate_ruby_from_code', 'Generate Ruby from Code'),

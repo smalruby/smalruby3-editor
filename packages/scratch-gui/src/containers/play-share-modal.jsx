@@ -1,0 +1,249 @@
+import PropTypes from 'prop-types';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useIntl } from 'react-intl';
+import { useDispatch, useSelector, useStore } from 'react-redux';
+import PlayShareModalComponent from '../components/play-share-modal/play-share-modal.jsx';
+import classroomAPI from '../lib/classroom-api.js';
+import { reauthenticateTeacher } from '../lib/classroom-teacher-reauth.js';
+import { saveTeacherToken, teacherLoginsEnded } from '../lib/classroom-teacher-session.js';
+import { captureStage } from '../lib/classroom-work-images.js';
+import { DEFAULT_TITLE_MESSAGE, workNameOf } from '../lib/classroom-work-name.js';
+import log from '../lib/log.js';
+import {
+    formatPlayCode,
+    isPlayShareLive,
+    issuePlayShare,
+    playPageAddress,
+    playShareErrorKind,
+    playShareQr,
+} from '../lib/play-share.js';
+import RubyToBlocksConverterHOC from '../lib/ruby-to-blocks-converter-hoc.jsx';
+import { attemptSilentReauth } from '../lib/teacher-auth.js';
+import { getUrlParams } from '../lib/url-params.js';
+import { openPlayShare } from '../play/play-api.js';
+import {
+    clearTeacherPlaySource,
+    closePlayShareModal,
+    selectPlaySource,
+    setPlayShare,
+    setPlayShareEnabled,
+} from '../reducers/classroom.js';
+import teacherCaller from './classroom-teacher-caller.js';
+import {
+    getCachedTeacherAuthProvider,
+    getCachedTeacherIdToken,
+    setCachedTeacherIdToken,
+} from './use-teacher-auth.js';
+
+// 先生のログインが切れていたら、1 回だけ入り直す。
+const renewTeacherLogin = async () => {
+    const provider = getCachedTeacherAuthProvider();
+    const before = getCachedTeacherIdToken();
+    const token = await reauthenticateTeacher({
+        provider,
+        reauth: attemptSilentReauth,
+        devlogin: getUrlParams().devlogin || null,
+    });
+    // 待っているあいだにログアウトした・別の先生が入ったなら、そちらを残す
+    if (!token || getCachedTeacherIdToken() !== before) return null;
+    setCachedTeacherIdToken(token);
+    saveTeacherToken(provider, token);
+    return token;
+};
+
+/**
+ * 「作品をスマホで見せる」の窓（EPIC #5707）。「ファイル」メニューから開く。
+ *
+ * いつも置いておく（閉じているあいだは何も描かない）。預けている途中で窓を閉じても続き、開きなおすと QR コードが見える。
+ * @param {object} props - props
+ * @param {Function} [props.targetCodeToBlocks] - ルビーのタブで書いた所をブロックに直す（RubyToBlocksConverterHOC）
+ * @returns {?React.ReactElement} 窓
+ */
+const PlayShareModal = ({ targetCodeToBlocks = null }) => {
+    const dispatch = useDispatch();
+    const intl = useIntl();
+    const store = useStore();
+    const vm = useSelector((state) => state.scratchGui.vm);
+    // 埋めこみなど、classroom の reducer が無いこともある
+    const open = useSelector((state) => Boolean(state.scratchGui.classroom?.playShareModalOpen));
+    const classroom = useSelector((state) => state.scratchGui.classroom);
+    const source = selectPlaySource({ scratchGui: { classroom } });
+    const hasTeacherWork = Boolean(classroom?.teacherPlaySource);
+    const role = source && source.role;
+    const share = source && source.share;
+
+    const [busy, setBusy] = useState(false);
+    const busyRef = useRef(false);
+    const [error, setError] = useState(null);
+    const [notice, setNotice] = useState(null);
+    const [reopened, setReopened] = useState(false);
+    const [stageImage, setStageImage] = useState(null);
+
+    // 先生が開いた作品が、ほかの作品に替わった
+    useEffect(() => {
+        if (!hasTeacherWork || !vm || !vm.runtime) return () => {};
+        const handleLoaded = () => dispatch(clearTeacherPlaySource());
+        vm.runtime.on('PROJECT_LOADED', handleLoaded);
+        return () => vm.runtime.removeListener('PROJECT_LOADED', handleLoaded);
+    }, [hasTeacherWork, vm, dispatch]);
+
+    // クラスから出た・ログアウトした・設定が切になった
+    useEffect(() => {
+        if (open && !role) dispatch(closePlayShareModal());
+    }, [open, role, dispatch]);
+
+    // 期限が来た・サーバーで使えなくなっていたものを消す
+    const endShare = useCallback(
+        (shareId) => {
+            const now = selectPlaySource(store.getState());
+            if (!now || now.role !== role || !now.share || now.share.shareId !== shareId) return;
+            dispatch(setPlayShare(role, null));
+            setNotice('ended');
+        },
+        [dispatch, role, store],
+    );
+
+    // 窓を開いたとき
+    useEffect(() => {
+        if (!open) return () => {};
+        let shown = true;
+        setNotice(null);
+        if (!busyRef.current) setError(null);
+        const current = selectPlaySource(store.getState())?.share;
+        setReopened(Boolean(current));
+        if (current) {
+            // 出しなおした・席を空けられたなど、この画面が知らないうちに使えなくなっていないか。つながらないだけなら、そのまま見せる
+            openPlayShare({ id: current.shareId }).catch((err) => {
+                if (err.reason === 'unavailable') endShare(current.shareId);
+            });
+        }
+        setStageImage(null);
+        captureStage(vm).then((image) => {
+            if (shown) setStageImage(image);
+        });
+        return () => {
+            shown = false;
+        };
+        // 開いたときだけ
+    }, [open]);
+
+    useEffect(() => {
+        if (!open || !share) return () => {};
+        const timer = setTimeout(() => endShare(share.shareId), Date.parse(share.expiresAt) - Date.now());
+        return () => clearTimeout(timer);
+    }, [open, share, endShare]);
+
+    /**
+     * 1 つずつ行う。終わったときに、頼んだ人がもう居なければ、何も残さない。
+     * @param {Function} work - `(call) => Promise<{done: boolean, share: ?object}>`。call はトークンを渡して API を呼ぶ。
+     *   `done` なら、`share` を「見せているもの」にする
+     * @param {?string} doneNotice - できたときの知らせ
+     */
+    const run = async (work, doneNotice) => {
+        if (busyRef.current) return;
+        const setRunning = (running) => {
+            busyRef.current = running;
+            setBusy(running);
+        };
+        setRunning(true);
+        setError(null);
+        setNotice(null);
+        const isTeacher = role === 'teacher';
+        const { sessionToken } = classroom;
+        const logins = teacherLoginsEnded();
+        const isStillHere = () =>
+            isTeacher
+                ? logins === teacherLoginsEnded()
+                : store.getState().scratchGui.classroom.sessionToken === sessionToken;
+        const call = isTeacher
+            ? teacherCaller(getCachedTeacherIdToken(), renewTeacherLogin)
+            : (request) => request(sessionToken);
+        try {
+            const { done, share: next } = await work(call);
+            if (done && isStillHere()) {
+                dispatch(setPlayShare(role, next));
+                setReopened(false);
+                setNotice(doneNotice);
+            }
+        } catch (err) {
+            log.warn('[play-share] failed', { status: err.status, uploadStatus: err.uploadStatus });
+            const kind = playShareErrorKind(err);
+            if (isStillHere()) setError(kind === 'session' && isTeacher ? 'teacherSession' : kind);
+        } finally {
+            setRunning(false);
+        }
+    };
+
+    const issue = async (call) => {
+        // ルビーのタブで書いた所は、まだブロックになっていない。提出・保存と同じく、先に直す
+        const converter = targetCodeToBlocks ? await targetCodeToBlocks(intl) : null;
+        if (converter && !converter.result) {
+            // 誤りは、ルビーのタブに出ている
+            dispatch(closePlayShareModal());
+            return { done: false };
+        }
+        if (converter) await converter.apply();
+        const project = await vm.saveProjectSb3();
+        const { name } = workNameOf({
+            written: source.projectName,
+            assignmentName: source.assignmentName,
+            defaultName: intl.formatMessage(DEFAULT_TITLE_MESSAGE),
+            messagesByLocale: store.getState().locales.messagesByLocale,
+        });
+        const next = await call((token) =>
+            issuePlayShare({
+                api: classroomAPI,
+                token,
+                classroomId: source.classroomId,
+                projectName: name,
+                project,
+            }),
+        );
+        return { done: true, share: next };
+    };
+    const stop = async (call) => {
+        await call((token) => classroomAPI.stopPlayShare(token, source.classroomId));
+        return { done: true, share: null };
+    };
+    // 押したときの、いまの値で動く
+    const latestRef = useRef(null);
+    latestRef.current = { issue: () => run(issue, null), stop: () => run(stop, 'stopped') };
+    const handleIssue = useCallback(() => latestRef.current.issue(), []);
+    const handleStop = useCallback(() => latestRef.current.stop(), []);
+
+    const handleClose = useCallback(() => {
+        dispatch(closePlayShareModal());
+        if (error === 'disabled' && role === 'student') dispatch(setPlayShareEnabled(false));
+    }, [dispatch, error, role]);
+
+    if (!open || !source) return null;
+    const showing = isPlayShareLive(share, Date.now())
+        ? {
+              address: playPageAddress(document.baseURI),
+              code: formatPlayCode(share.code),
+              expiresAt: new Date(share.expiresAt),
+              projectName: share.projectName,
+              qrImage: playShareQr(share.shareId, document.baseURI),
+              reopened,
+          }
+        : null;
+    return (
+        <PlayShareModalComponent
+            busy={busy}
+            error={error}
+            notice={notice}
+            showing={showing}
+            stageImage={stageImage}
+            onClose={handleClose}
+            onIssue={handleIssue}
+            onStop={handleStop}
+        />
+    );
+};
+
+PlayShareModal.propTypes = {
+    targetCodeToBlocks: PropTypes.func,
+};
+
+export { PlayShareModal };
+export default RubyToBlocksConverterHOC(PlayShareModal);
