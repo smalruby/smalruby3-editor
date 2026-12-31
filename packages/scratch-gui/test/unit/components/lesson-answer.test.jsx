@@ -153,6 +153,50 @@ describe('fill in the table', () => {
         expect(field('2-1')).toHaveAttribute('aria-invalid', 'false');
     });
 
+    describe('after two or more wrong cells', () => {
+        const KEYS = ['1-1', '2-1', '3-1', '4-1'];
+        const marked = () => KEYS.filter((key) => field(key).getAttribute('aria-invalid') === 'true');
+        const openWrong = async () => {
+            await open(<Harness />);
+            writeAll({ '1-1': '30', '2-1': '61', '3-1': '7', '4-1': '8' });
+            press('check');
+            expect(marked()).toEqual(['2-1']);
+        };
+
+        test.each([
+            ['right', '60'],
+            ['still wrong', '62'],
+        ])(
+            'rewriting the marked cell (%s) marks no other cell and keeps the words and the follow',
+            async (_, value) => {
+                await openWrong();
+                const told = id('message').textContent;
+                write('2-1', value);
+                expect(marked()).toEqual([]);
+                expect(id('message').textContent).toBe(told);
+                expect(id('follow-variables')).toHaveTextContent('goukei = 30');
+                // 続けてほかの欄を書き直しても、次の答え合わせまで印は付かない
+                write('3-1', '9');
+                expect(marked()).toEqual([]);
+            },
+        );
+
+        test('the next check marks the first difference of that time, the same cell as the words', async () => {
+            await openWrong();
+            write('2-1', '60');
+            press('check');
+            expect(id('message')).toHaveTextContent('上から 4 行めの「goukei」で、初めてずれました');
+            expect(marked()).toEqual(['3-1']);
+        });
+
+        test('rewriting a cell without the mark does not move the mark', async () => {
+            await openWrong();
+            write('3-1', '100');
+            write('1-1', '5');
+            expect(marked()).toEqual(['2-1']);
+        });
+    });
+
     test('the right answers complete the challenge once, show the note, the console and the next button', async () => {
         const onCompleted = jest.fn();
         const onNext = jest.fn();
@@ -429,6 +473,17 @@ describe('count the runs', () => {
         write('1', '1');
         press('check');
         expect(id('message')).toHaveTextContent('正解です');
+    });
+
+    test('both wrong questions are marked, and rewriting one keeps the mark of the other', async () => {
+        await open(<Harness step={COUNT} />);
+        writeAll({ 0: '4', 1: '2' });
+        press('check');
+        expect(field('0')).toHaveAttribute('aria-invalid', 'true');
+        expect(field('1')).toHaveAttribute('aria-invalid', 'true');
+        write('0', '5');
+        expect(field('0')).toHaveAttribute('aria-invalid', 'false');
+        expect(field('1')).toHaveAttribute('aria-invalid', 'true');
     });
 
     test('an empty question is told by its number', async () => {
