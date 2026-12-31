@@ -7,6 +7,7 @@
 //   uses      決めたきっかけ（trigger）から始まったスクリプトで、決めたブロックが動いた（`not: true` なら、
 //             きっかけに合ういちばん新しい実行でそう動いていない）。`blocks: []` なら、きっかけだけを見る
 //   said      言った（考えた）文字
+//   splitSaid 2 本に分けたスクリプトが、調べた結果が「はい」のときと「いいえ」のときで、ちがう言葉を言い分けた（#5922）
 //   answered  「聞いて待つ」に、決めた文字を入力した
 //   variable  変数の値
 //   list      リストの中身（`wrongAnswers` で、まちがえた問題のものだけか）
@@ -35,6 +36,7 @@
 export const CONDITION_TYPES = Object.freeze([
     'uses',
     'said',
+    'splitSaid',
     'answered',
     'variable',
     'list',
@@ -72,6 +74,7 @@ const MAX_RUNS = 200;
 const MAX_SAYS = 500;
 const MAX_ANSWERS = 500;
 const MAX_ARGS_SEEN = 50;
+const MAX_RAN = 50;
 const MAX_BOARD_COMMANDS = 1000;
 const MAX_SENSOR_READS = 1000;
 
@@ -166,6 +169,10 @@ export const createFacts = () => ({
     answerLog: [],
     // 最後に動いた「聞いて待つ」の問いの文（次の答えと対にする）
     lastQuestion: null,
+    // 最後に「聞いて待つ」を動かした run（次の答えと対にする）
+    askingRun: null,
+    // VM の何番めの step か（同時に始まったスクリプトを見分ける。goal-monitor.js が進める）
+    step: 0,
     // メッセージ名（大文字）→ 最後に送ったターゲット id
     lastBroadcast: {},
     // 拡張機能（Studuino）が基板に出した命令。出した時点で最後に読んでいたセンサーの値を一緒に持つ（#2193）
@@ -210,10 +217,13 @@ const describeStart = (facts, info) => {
  * スクリプトが始まったことを記録する（ブロックがまだ 1 つも動いていなくてもよい）。
  * @param {object} facts - facts。
  * @param {object} info - startRun と同じ形。
+ * @returns {object} 記録した始まり（`broadcaster` = メッセージを送ったターゲット id。相手から届いたものは null）。
  */
 export const recordStart = (facts, info) => {
-    facts.starts.push(describeStart(facts, info));
+    const start = describeStart(facts, info);
+    facts.starts.push(start);
     if (facts.starts.length > MAX_RUNS) facts.starts.shift();
+    return start;
 };
 
 /**
@@ -225,7 +235,19 @@ export const recordStart = (facts, info) => {
  * @returns {object} run（recordExecution に渡す）。
  */
 export const startRun = (facts, info) => {
-    const run = { ...describeStart(facts, info), ops: {}, seq: 0 };
+    const run = {
+        ...describeStart(facts, info),
+        ops: {},
+        seq: 0,
+        // 始まった step（同時に始まったスクリプトは同じ）
+        startedAt: facts.step,
+        // このスクリプトの「聞いて待つ」に、初めに入力した答え
+        firstAnswer: null,
+        // 調べるブロックの opcode → いまの結果・出た結果・結果ごとに言った言葉（splitSaid 用）
+        checks: {},
+        // 終わりまで動いた（止められたのではない）
+        ended: false,
+    };
     run.afterRubyEdit = facts.rubyEdits > 0;
     if (run.afterRubyEdit) facts.ranAfterRubyEdit = true;
     facts.runs.push(run);
@@ -243,12 +265,17 @@ export const startRun = (facts, info) => {
 export const recordExecution = (facts, run, opcode, args) => {
     let op = run.ops[opcode];
     if (!op) {
-        op = { count: 0, first: run.seq, last: run.seq, argsSeen: new Map() };
+        op = { count: 0, first: run.seq, last: run.seq, argsSeen: new Map(), ran: [] };
         run.ops[opcode] = op;
     }
     op.count += 1;
     op.last = run.seq;
     run.seq += 1;
+    // 動いた順の記録（sequence 用）。上限のあとは、いちばん新しいものだけを入れかえる
+    const ran = { seq: op.last, args: args || {} };
+    if (op.ran.length < MAX_RAN) op.ran.push(ran);
+    else op.ran[MAX_RAN - 1] = ran;
+    if (ASK_OPCODES.has(opcode)) facts.askingRun = run;
     if (args) {
         const key = JSON.stringify(args);
         const seen = op.argsSeen.get(key);
@@ -262,6 +289,20 @@ export const recordExecution = (facts, run, opcode, args) => {
             facts.lastBroadcast[upper(args.BROADCAST_OPTION)] = run.targetId;
         }
     }
+};
+
+/**
+ * 調べるブロック（「（ ）に触れた」など）の結果を記録する。
+ * @param {object} run - startRun が返した run。
+ * @param {string} opcode - 調べるブロックの opcode。
+ * @param {boolean} result - 結果。
+ */
+export const recordCheck = (run, opcode, result) => {
+    if (!run.checks[opcode]) {
+        run.checks[opcode] = { now: result, seen: new Set(), said: { true: new Set(), false: new Set() } };
+    }
+    run.checks[opcode].now = result;
+    run.checks[opcode].seen.add(result);
 };
 
 /**
@@ -286,6 +327,9 @@ export const forgetSenders = (facts, stillSent = []) => {
 export const recordSay = (facts, say) => {
     const text = isUnset(say.text) ? '' : String(say.text);
     if (text === '') return;
+    Object.values((say.run && say.run.checks) || {}).forEach(({ now, said }) => {
+        if (said[now].size < MAX_ARGS_SEEN) said[now].add(text);
+    });
     facts.says.push({
         targetId: isUnset(say.targetId) ? null : say.targetId,
         isStage: Boolean(say.isStage),
@@ -321,6 +365,8 @@ export const recordAnswer = (facts, answer) => {
     facts.answerLog.push({ question: facts.lastQuestion, answer: String(answer) });
     if (facts.answerLog.length > MAX_ANSWERS) facts.answerLog.shift();
     facts.lastQuestion = null;
+    if (facts.askingRun && facts.askingRun.firstAnswer === null) facts.askingRun.firstAnswer = String(answer);
+    facts.askingRun = null;
 };
 
 /**
@@ -400,7 +446,7 @@ const triggerMatches = (trigger, run) => {
     }
     if (trigger.target === 'stage' && !run.isStage) return false;
     if (trigger.target === 'sprite' && run.isStage) return false;
-    if (trigger.addedSprite && !run.isAdded) return false;
+    if (!isUnset(trigger.addedSprite) && trigger.addedSprite !== run.isAdded) return false;
     if (trigger.sentBy === 'other' && !(run.broadcaster !== null && run.broadcaster !== run.targetId)) return false;
     // この作品のスクリプトが送っていない合図（メッシュでほかのノード・練習相手から届いた）。メッシュで届いた合図は
     // 「送る」のブロックを通らないので送り手が記録されない（broadcaster が null）。自分で一度でも送った名前は、
@@ -462,6 +508,32 @@ const orderSatisfiedByRun = (order, run) => {
     return true;
 };
 
+// sequence の要素（opcode・opcode の配列・`{opcode, args}`）が、決めた順番のあとで初めて動いた順番（無ければ Infinity）
+const nextRunOf = (step, after, run) => {
+    const entry = Array.isArray(step) ? { opcode: step } : normalizeBlockEntry(step);
+    const found = entryOpcodes(entry)
+        .flatMap((opcode) => (run.ops[opcode] ? run.ops[opcode].ran : []))
+        .filter(({ seq, args }) => seq > after && argsMatch(entry.args || {}, args))
+        .map(({ seq }) => seq);
+    return Math.min(...found, Infinity);
+};
+
+// sequence の並びが、実行の中のどこかで初めてそろった順番（無ければ Infinity）。その前に動いた分は数えない
+// （始めに変数を 0 にしておく・先に「こんにちは」と言う、など）
+const sequenceEnd = (sequence, run) => sequence.reduce((at, step) => nextRunOf(step, at, run), -1);
+
+// uses の、1 回の実行の全体を見る項目（きっかけに合う実行を、これでしぼる）
+const wholeRunMatches = (condition, run) => {
+    if (condition.ended && !run.ended) return false;
+    if (!isUnset(condition.firstAnswer)) {
+        if (run.firstAnswer === null || !matchValue(condition.firstAnswer, run.firstAnswer)) return false;
+    }
+    if ((condition.without || []).some((entry) => blockEntrySatisfiedByRun(normalizeBlockEntry(entry), run))) {
+        return false;
+    }
+    return !condition.sequence || sequenceEnd(condition.sequence, run) < Infinity;
+};
+
 // 決めた runs（きっかけに合うスクリプトの実行）の中で、blocks と order を満たしたか
 const usesSatisfiedByRuns = (condition, runs) => {
     if (runs.length === 0) return false;
@@ -507,7 +579,9 @@ const evaluateUses = (condition, facts) => {
             triggerMatches(condition.trigger, start),
         );
     }
-    const runs = facts.runs.filter((run) => triggerMatches(condition.trigger, run));
+    const runs = facts.runs.filter(
+        (run) => triggerMatches(condition.trigger, run) && wholeRunMatches(condition, run),
+    );
     if (!condition.not) return usesSatisfiedByRuns(condition, runs);
     const using = runs.filter((run) => runUsesAnyOpcode(condition, run));
     return using.length === 0 || !usesSatisfiedByRuns(condition, using.slice(-1));
@@ -542,6 +616,8 @@ const evaluateSaid = (condition, facts) =>
         if (!isUnset(condition.trigger) && !(say.run && triggerMatches(condition.trigger, say.run))) return false;
         // after: 言ったスクリプトの中で、決めた opcode が動いたあとに言った（くり返しに入ってから言った、など）
         if (!isUnset(condition.after) && !(say.run && firstRunOf(condition.after, say.run) < say.seq)) return false;
+        // sequence: 言ったスクリプトの中で、決めた並びがそろったあとに言った（答えを変数に入れてから言った、など）
+        if (condition.sequence && !(say.run && sequenceEnd(condition.sequence, say.run) < say.seq)) return false;
         // ほかのノードから届いた値を言った（自分の変数のセンサーの値を読んだだけでは通さない・#1643）
         if (
             condition.remoteValue &&
@@ -582,6 +658,34 @@ const evaluateSaid = (condition, facts) =>
         }
         return true;
     });
+
+// splitSaid: 同じスプライトの、同時に始まった 2 本のスクリプトで、片方は調べた結果が「はい」のときだけ、もう片方は「いいえ」の
+// ときだけ言い、言葉がちがう。どちらも両方の結果を見ていること（結果によらずいつも言うスクリプトを、「まだ『はい』を
+// 見ていない」うちに通さない）
+const evaluateSplitSaid = (condition, facts) => {
+    const speakers = (result) =>
+        facts.runs.filter((run) => {
+            const check = run.checks[condition.check];
+            return (
+                Boolean(check) &&
+                check.seen.size === 2 &&
+                check.said[result].size > 0 &&
+                check.said[!result].size === 0 &&
+                triggerMatches(condition.trigger, run)
+            );
+        });
+    const others = speakers(false);
+    return speakers(true).some((run) =>
+        others.some(
+            (other) =>
+                other.targetId === run.targetId &&
+                other.startedAt === run.startedAt &&
+                [...run.checks[condition.check].said.true].some((text) =>
+                    [...other.checks[condition.check].said.false].some((one) => one !== text),
+                ),
+        ),
+    );
+};
 
 // 名前ごとに、ステージ（すべてのスプライト用）の変数を先に探す。name は名前の配列でもよい
 // （locale ごとの名前。ja-Hira は「かいすう」、en は「count」と書く）。ja で作った作品を en で開いて
@@ -816,6 +920,8 @@ export const evaluateCondition = (condition, facts, snapshot) => {
             return evaluateUses(condition, facts);
         case 'said':
             return evaluateSaid(condition, facts);
+        case 'splitSaid':
+            return evaluateSplitSaid(condition, facts);
         case 'answered':
             return facts.answers.some((answer) => matchValue(condition.value, answer));
         case 'variable':
@@ -902,8 +1008,8 @@ const validateTrigger = (trigger, at) => {
     if (!isUnset(trigger.target) && !['stage', 'sprite'].includes(trigger.target)) {
         errors.push(`${at}: trigger.target must be 'stage' or 'sprite'`);
     }
-    if (!isUnset(trigger.addedSprite) && trigger.addedSprite !== true) {
-        errors.push(`${at}: trigger.addedSprite must be true`);
+    if (!isUnset(trigger.addedSprite) && typeof trigger.addedSprite !== 'boolean') {
+        errors.push(`${at}: trigger.addedSprite must be true or false`);
     }
     if (!isUnset(trigger.sentBy) && !['other', 'remote'].includes(trigger.sentBy)) {
         errors.push(`${at}: trigger.sentBy must be 'other' or 'remote'`);
@@ -962,6 +1068,18 @@ const validateKoshien = (condition, at) => {
     return errors;
 };
 
+// 動いたブロックの一覧（opcode・opcode の配列・`{opcode, args}`）の形か
+const isEntryList = (list) =>
+    Array.isArray(list) &&
+    list.length > 0 &&
+    list.every((step) => {
+        const entry = Array.isArray(step) ? { opcode: step } : normalizeBlockEntry(step);
+        return Boolean(entry) && isVariableName(entry.opcode) && Object.values(entry.args || {}).every(isMatcher);
+    });
+
+const validateSequence = (sequence, at) =>
+    isUnset(sequence) || isEntryList(sequence) ? [] : [`${at}: sequence must be an array of blocks`];
+
 // goal（条件の配列）の形を確かめる。`path` は問題の説明の頭（いちばん外は 'goal'、anyOf の中は 'goal[0].options[1]'）
 const validateConditions = (goal, path) => {
     const errors = [];
@@ -985,6 +1103,9 @@ const validateConditions = (goal, path) => {
                 if (Array.isArray(blocks) && blocks.length === 0 && hasHat) {
                     if (condition.not || condition.together || condition.order) {
                         errors.push(`${at}: uses without blocks cannot have not, together or order`);
+                    }
+                    if (['sequence', 'firstAnswer', 'without', 'ended'].some((name) => !isUnset(condition[name]))) {
+                        errors.push(`${at}: uses without blocks cannot have sequence, firstAnswer, without or ended`);
                     }
                     errors.push(...validateTrigger(condition.trigger, at));
                     break;
@@ -1028,6 +1149,16 @@ const validateConditions = (goal, path) => {
                 if (!isUnset(condition.order) && !Array.isArray(condition.order)) {
                     errors.push(`${at}: order must be an array of opcodes`);
                 }
+                errors.push(...validateSequence(condition.sequence, at));
+                if (!isUnset(condition.firstAnswer) && !isMatcher(condition.firstAnswer)) {
+                    errors.push(`${at}: uses.firstAnswer must be a matcher`);
+                }
+                if (!isUnset(condition.without) && !isEntryList(condition.without)) {
+                    errors.push(`${at}: uses.without must be an array of blocks`);
+                }
+                if (!isUnset(condition.ended) && condition.ended !== true) {
+                    errors.push(`${at}: uses.ended must be true`);
+                }
                 if (!isUnset(condition.not) && typeof condition.not !== 'boolean') {
                     errors.push(`${at}: uses.not must be true or false`);
                 }
@@ -1063,6 +1194,7 @@ const validateConditions = (goal, path) => {
                 if (!isUnset(condition.after) && !isVariableName(condition.after)) {
                     errors.push(`${at}: said.after must be an opcode or an array of opcodes`);
                 }
+                errors.push(...validateSequence(condition.sequence, at));
                 if (!isUnset(condition.equalsVariable) && !isVariableName(condition.equalsVariable)) {
                     errors.push(`${at}: said.equalsVariable must be a variable name or an array of names`);
                 }
@@ -1079,6 +1211,12 @@ const validateConditions = (goal, path) => {
                             errors.push(`${at}: said.variable.equalsAnswer must be true or false`);
                         }
                     }
+                }
+                break;
+            case 'splitSaid':
+                errors.push(...validateTrigger(condition.trigger, at));
+                if (typeof condition.check !== 'string' || condition.check === '') {
+                    errors.push(`${at}: splitSaid.check must be an opcode`);
                 }
                 break;
             case 'answered':

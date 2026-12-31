@@ -101,6 +101,7 @@ const SAY_OPCODES = ['looks_say', 'looks_sayforsecs'];
 const FLAG_TRIGGER = { hat: 'event_whenflagclicked' };
 const CLICK_TRIGGER = { hat: 'event_whenthisspriteclicked' };
 const SWITCH_BACKDROP_OPCODES = ['looks_switchbackdropto', 'looks_switchbackdroptoandwait'];
+const TURN_OPCODES = ['motion_turnright', 'motion_turnleft'];
 const IF_OPCODES = ['control_if', 'control_if_else'];
 const CHANGE_COSTUME_OPCODES = ['looks_switchcostumeto', 'looks_nextcostume'];
 // 2 つに分けて動かした: 「もし〜なら でなければ」か、「もし〜なら」を 2 つ（1 つだけだと、片方をいつも動かす作品も合う）
@@ -111,6 +112,35 @@ const branches = (trigger) => ({
         [{ type: 'uses', trigger, blocks: [{ opcode: 'control_if', count: 2 }] }],
     ],
 });
+// 作り方が何通りもあるとき（どれか 1 つの、条件の組を満たす）
+const eitherOf = (...options) => ({ type: 'anyOf', options });
+// 聞いたあとに (答え) を読み、そのあと then の順に動いた。その前に動いた分は数えない（始めに変数を 0 にしておいてよい・#5922）。
+// 聞く前に (答え) を読むプログラム（「ずっと」の中で、変数に入れてから聞く。聞くのを 1 つ忘れた形）は通さない
+const afterAnswer = (trigger, ...then) => ({
+    type: 'uses',
+    trigger,
+    blocks: ['sensing_askandwait'],
+    order: ['sensing_askandwait', 'sensing_answer'],
+    sequence: ['sensing_answer', ...then],
+    together: true,
+});
+// 聞いて、変数に入れて、then の順に動いた。それぞれが初めて動いた順か、始めの分を除いた順で見る
+const asksThenSets = (trigger, { blocks, set = 'data_setvariableto', then = [] }) =>
+    eitherOf(
+        [
+            {
+                type: 'uses',
+                trigger,
+                blocks,
+                order: [
+                    'sensing_askandwait',
+                    'data_setvariableto',
+                    ...then.map((step) => (Array.isArray(step) ? step : step.opcode)),
+                ],
+            },
+        ],
+        [afterAnswer(trigger, set, ...then)],
+    );
 // 「ずっと」は、ブロックの形ではなく、1 回の実行の中でこの回数より続けて動いたことで見る
 const KEEPS_RUNNING = 10;
 
@@ -765,7 +795,8 @@ const blocksLesson0 = defineLesson({
                 },
                 {
                     words: { ja: '「15 度回す」', 'ja-Hira': '「15 どまわす」', en: '"turn 15 degrees"' },
-                    goal: [{ type: 'uses', trigger: { click: 'codeArea' }, blocks: ['motion_turnright'] }],
+                    // 左回りの「15 度回す」でもよい（文に向きは無い）
+                    goal: [{ type: 'uses', trigger: { click: 'codeArea' }, blocks: [{ opcode: TURN_OPCODES }] }],
                 },
                 {
                     words: {
@@ -777,7 +808,7 @@ const blocksLesson0 = defineLesson({
                         {
                             type: 'uses',
                             trigger: { click: 'codeArea' },
-                            blocks: ['motion_movesteps', 'motion_turnright'],
+                            blocks: ['motion_movesteps', { opcode: TURN_OPCODES }],
                             together: true,
                         },
                     ],
@@ -1370,6 +1401,12 @@ const BROADCAST_WORDS = {
     'ja-Hira': { message: 'あいさつ', hi: 'やあ！' },
     en: { message: 'hello', hi: 'Hi!' },
 };
+// 3-2 の、押したら送る
+const CLICK_SENDS = {
+    type: 'uses',
+    trigger: CLICK_TRIGGER,
+    blocks: [{ opcode: ['event_broadcast', 'event_broadcastandwait'] }],
+};
 const SPEAK_WORDS = {
     ja: { words: 'ボタンが押されました' },
     'ja-Hira': { words: 'ボタンがおされました' },
@@ -1492,7 +1529,7 @@ const blocksLesson2 = defineLesson({
                 { target: HINT_TARGETS.STAGE, spotlight: true },
             ]),
             debug: debugTips('blocks-l1-if', 3),
-            // then と else の両方の「言う」が動いた = ちがうセリフを 2 種類言った
+            // then と else の両方の「言う」が動いた = ちがうセリフを 2 種類言った（分けたスクリプトなら、言い分けた）
             taskParts: [
                 {
                     words: {
@@ -1503,13 +1540,19 @@ const blocksLesson2 = defineLesson({
                     },
                     goal: [
                         // 何で始めるかは文に無いので、きっかけは問わない
-                        {
-                            type: 'uses',
-                            blocks: [
-                                'sensing_touchingobject',
-                                { opcode: SAY_OPCODES, distinct: 'MESSAGE', count: 2 },
+                        // スクリプトを 2 本に分けて、さわったときと、さわっていないときに言ってもよい
+                        eitherOf(
+                            [
+                                {
+                                    type: 'uses',
+                                    blocks: [
+                                        'sensing_touchingobject',
+                                        { opcode: SAY_OPCODES, distinct: 'MESSAGE', count: 2 },
+                                    ],
+                                },
                             ],
-                        },
+                            [{ type: 'splitSaid', check: 'sensing_touchingobject' }],
+                        ),
                     ],
                 },
             ],
@@ -1848,12 +1891,13 @@ const blocksLesson3 = defineLesson({
                 },
                 {
                     words: { ja: 'ネコを押したら', 'ja-Hira': 'ネコをおしたら', en: 'when the cat is clicked' },
+                    // 押して始まればよい。足したスプライト（ペンギン）を押しただけのものは数えない（ネコを足し直した
+                    // 作品もあるので、送っていれば、どのスプライトでもよい）
                     goal: [
-                        {
-                            type: 'uses',
-                            trigger: CLICK_TRIGGER,
-                            blocks: [{ opcode: ['event_broadcast', 'event_broadcastandwait'] }],
-                        },
+                        eitherOf(
+                            [{ type: 'uses', trigger: { ...CLICK_TRIGGER, addedSprite: false }, blocks: [] }],
+                            [CLICK_SENDS],
+                        ),
                     ],
                 },
                 {
@@ -1862,7 +1906,9 @@ const blocksLesson3 = defineLesson({
                         'ja-Hira': 'ペンギンが「やあ！」という',
                         en: 'make the penguin say "Hi!"',
                     },
+                    // 押したときに送ったことも、ここで見る（送り忘れは、ペンギンが言わないことで分かる）
                     goal: [
+                        CLICK_SENDS,
                         {
                             type: 'uses',
                             trigger: { hat: 'event_whenbroadcastreceived', sentBy: 'other' },
@@ -2146,12 +2192,7 @@ const CHAT_SET_WORDS = {
     en: 'puts the answer into the variable "shimaraby_message"',
 };
 // 旗のスクリプトで聞いた答えを変数に入れ、それを言った（taskParts の条件）。1 台の中で使う変数なので、名前は問わない
-const SETS_AFTER_ASKING = {
-    type: 'uses',
-    trigger: FLAG_TRIGGER,
-    blocks: ['data_setvariableto'],
-    order: ['sensing_askandwait', 'data_setvariableto'],
-};
+const SETS_AFTER_ASKING = asksThenSets(FLAG_TRIGGER, { blocks: ['data_setvariableto'] });
 const ANSWER_IN_VARIABLE = { type: 'variable', fromAnswer: true };
 const SAYS_ANSWER_IN_VARIABLE = { type: 'said', equalsAnswer: true, equalsAnyVariable: true };
 // 1-4 の終わりの言葉と、そのほかの言葉
@@ -2320,13 +2361,27 @@ const chatLesson1 = defineLesson({
                         en: 'say that variable for 2 seconds',
                     },
                     goal: [
-                        {
-                            type: 'uses',
-                            trigger: FLAG_TRIGGER,
-                            blocks: [{ opcode: SAY_OPCODES }],
-                            order: ['sensing_askandwait', 'data_setvariableto', SAY_OPCODES],
-                        },
-                        SAYS_ANSWER_IN_VARIABLE,
+                        // 始めに変数を 0 にしたり、先に「こんにちは」と言ったりしてもよい。そのときは、変数に入れた
+                        // あとに言ったことまで見る
+                        eitherOf(
+                            [
+                                {
+                                    type: 'uses',
+                                    trigger: FLAG_TRIGGER,
+                                    blocks: [{ opcode: SAY_OPCODES }],
+                                    order: ['sensing_askandwait', 'data_setvariableto', SAY_OPCODES],
+                                },
+                                SAYS_ANSWER_IN_VARIABLE,
+                            ],
+                            [
+                                afterAnswer(FLAG_TRIGGER, 'data_setvariableto', SAY_OPCODES),
+                                {
+                                    ...SAYS_ANSWER_IN_VARIABLE,
+                                    trigger: FLAG_TRIGGER,
+                                    sequence: ['sensing_answer', 'data_setvariableto'],
+                                },
+                            ],
+                        ),
                     ],
                 },
             ],
@@ -2643,6 +2698,9 @@ const chatL2Text = (key) =>
 // タイマーで知らせる秒数。本当に使いすぎを知らせるなら 600 秒（10 分）だが、授業で試せるように 10 秒にする
 const CHAT_TIMER_SECS = 10;
 
+// 2-2 の、時間がたったときの言葉
+const CHAT_TIME_UP = /^(10秒たったよ|10びょう たったよ|10 seconds)/i;
+
 const chatLesson2 = defineLesson({
     id: 'chat-l2',
     challenges: [
@@ -2714,7 +2772,7 @@ const chatLesson2 = defineLesson({
                             type: 'uses',
                             trigger: CLICK_TRIGGER,
                             blocks: [{ opcode: 'operator_random', args: { FROM: 1, TO: 3 } }, 'data_setvariableto'],
-                            order: ['operator_random', 'data_setvariableto'],
+                            sequence: ['operator_random', 'data_setvariableto'],
                         },
                     ],
                 },
@@ -2776,7 +2834,7 @@ const chatLesson2 = defineLesson({
             debug: debugTips('chat-l2-timer', 1),
             // リセット → 待つ → 言う の順に動き、待つの条件が「(タイマー) > 10」（本当の 600 でもよい）だった。
             // 同じスレッドの「言う」は待つが終わってから動くので、order で「待ったあとに言った」ことになる
-            // （order は、それぞれのブロックが最初に動いた順だけを見る）。「> 0」「> 1」のように早く終わる条件、
+            // （order は、それぞれのブロックが最初に動いた順だけを見る。先にほかのことを言ったときは sequence で見る）。「> 0」「> 1」のように早く終わる条件、
             // 待つ前に言うプログラムは通らない。右は数に限る（「10秒」のような文字だと Scratch は文字として比べ、
             // 2 秒ほどで成り立ってしまう）。左の値（タイマー）は毎回ちがい、記録する引数の種類に上限があるので
             // （goal.js の MAX_ARGS_SEEN）条件にしない
@@ -2826,13 +2884,31 @@ const chatLesson2 = defineLesson({
                         en: 'say "10 seconds passed"',
                     },
                     goal: [
-                        {
-                            type: 'uses',
-                            trigger: { hat: 'event_whenflagclicked' },
-                            blocks: [{ opcode: SAY_OPCODES }],
-                            order: ['sensing_resettimer', 'control_wait_until', SAY_OPCODES],
-                        },
-                        { type: 'said', text: /^(10秒たったよ|10びょう たったよ|10 seconds)/i },
+                        // 待つ前に「はじめるよ」などと言ってもよい。そのときは、待ったあとにこの言葉を言ったことまで見る
+                        eitherOf(
+                            [
+                                {
+                                    type: 'uses',
+                                    trigger: { hat: 'event_whenflagclicked' },
+                                    blocks: [{ opcode: SAY_OPCODES }],
+                                    order: ['sensing_resettimer', 'control_wait_until', SAY_OPCODES],
+                                },
+                                { type: 'said', text: CHAT_TIME_UP },
+                            ],
+                            [
+                                {
+                                    type: 'uses',
+                                    trigger: { hat: 'event_whenflagclicked' },
+                                    blocks: [{ opcode: SAY_OPCODES }],
+                                    order: ['sensing_resettimer', 'control_wait_until'],
+                                    sequence: [
+                                        'control_wait_until',
+                                        { opcode: SAY_OPCODES, args: { MESSAGE: CHAT_TIME_UP } },
+                                    ],
+                                    together: true,
+                                },
+                            ],
+                        ),
                     ],
                 },
             ],
@@ -2924,7 +3000,7 @@ const chatLesson2 = defineLesson({
                             type: 'uses',
                             trigger: CLICK_TRIGGER,
                             blocks: [{ opcode: 'operator_random', args: { FROM: 0, TO: 2 } }, 'data_setvariableto'],
-                            order: ['operator_random', 'data_setvariableto'],
+                            sequence: ['operator_random', 'data_setvariableto'],
                         },
                     ],
                 },
@@ -3133,15 +3209,7 @@ const chatLesson3 = defineLesson({
                 },
                 {
                     words: CHAT_SET_WORDS,
-                    goal: [
-                        {
-                            type: 'uses',
-                            trigger: { hat: 'event_whenflagclicked' },
-                            blocks: ['data_setvariableto'],
-                            order: ['sensing_askandwait', 'data_setvariableto'],
-                        },
-                        { type: 'variable', fromAnswer: true },
-                    ],
+                    goal: [SETS_AFTER_ASKING, { type: 'variable', fromAnswer: true }],
                 },
                 {
                     words: {
@@ -3150,12 +3218,10 @@ const chatLesson3 = defineLesson({
                         en: 'broadcasts the message "shimaraby_message"',
                     },
                     goal: [
-                        {
-                            type: 'uses',
-                            trigger: { hat: 'event_whenflagclicked' },
+                        asksThenSets(FLAG_TRIGGER, {
                             blocks: [{ opcode: CHAT_SEND_OPCODES }],
-                            order: ['sensing_askandwait', 'data_setvariableto', CHAT_SEND_OPCODES],
-                        },
+                            then: [CHAT_SEND_OPCODES],
+                        }),
                     ],
                 },
                 {
@@ -3757,12 +3823,7 @@ const chatLesson4 = defineLesson({
                 {
                     words: CHAT_SET_WORDS,
                     goal: [
-                        {
-                            type: 'uses',
-                            trigger: { hat: 'event_whenflagclicked' },
-                            blocks: [{ opcode: 'data_setvariableto', args: { VARIABLE: CHAT_PAIR_MESSAGE_NAME } }],
-                            order: ['sensing_askandwait', 'data_setvariableto'],
-                        },
+                        asksThenSets(FLAG_TRIGGER, { blocks: [chatL4SetBlock(1)], set: chatL4SetBlock(1) }),
                         CHAT_L4_SENT_ANSWER,
                     ],
                 },
@@ -3773,12 +3834,11 @@ const chatLesson4 = defineLesson({
                         en: 'broadcasts the message "shimaraby_message"',
                     },
                     goal: [
-                        {
-                            type: 'uses',
-                            trigger: { hat: 'event_whenflagclicked' },
+                        asksThenSets(FLAG_TRIGGER, {
                             blocks: ['sensing_askandwait', chatL4SetBlock(1), chatL4SendBlock(1)],
-                            order: ['sensing_askandwait', 'data_setvariableto', CHAT_SEND_OPCODES],
-                        },
+                            set: chatL4SetBlock(1),
+                            then: [chatL4SendBlock(1)],
+                        }),
                     ],
                 },
             ],
@@ -4027,15 +4087,7 @@ const chatLesson4 = defineLesson({
                         'ja-Hira': '「なまえは？」と きいて へんすう「なまえ」に いれ',
                         en: 'ask "What is your name?", put the answer into the variable "name"',
                     },
-                    goal: [
-                        {
-                            type: 'uses',
-                            trigger: FLAG_TRIGGER,
-                            blocks: ['data_setvariableto'],
-                            order: ['sensing_askandwait', 'data_setvariableto'],
-                        },
-                        { type: 'variable', fromAnswer: true, except: CHAT_GROUP_MESSAGE },
-                    ],
+                    goal: [SETS_AFTER_ASKING, { type: 'variable', fromAnswer: true, except: CHAT_GROUP_MESSAGE }],
                 },
                 {
                     words: {
@@ -4330,6 +4382,31 @@ const neverSets = (value) => ({
     trigger: { hat: 'event_whenflagclicked' },
     blocks: [{ opcode: 'data_setvariableto', args: { VARIABLE: CHAT_PAIR_MESSAGE_NAME, VALUE: value } }],
 });
+
+// 5-4 の、合言葉がちがうときの言葉
+const CHAT_WRONG_PASSWORD = /ちがいます|wrong/i;
+// 5-4 を「もし」1 つで作った（チャットの下に注意を置く・注意して止める）。1 つだけでは、確かめずに注意する作品と区別が
+// つかないので、両方の合言葉を試した結果で見る:
+// 正しい合言葉では、注意せずに送って次を聞いた ＋ ちがう合言葉では、注意して、送らずに終わった
+const ONE_IF_CHECKS_PASSWORD = [
+    {
+        type: 'uses',
+        trigger: FLAG_TRIGGER,
+        blocks: ['control_if'],
+        firstAnswer: oneOf(chatL5Values('password')),
+        sequence: [chatL4SendBlock(1), 'sensing_askandwait'],
+        without: [{ opcode: SAY_OPCODES, args: { MESSAGE: CHAT_WRONG_PASSWORD } }],
+    },
+    {
+        type: 'uses',
+        trigger: FLAG_TRIGGER,
+        blocks: ['control_if', { opcode: SAY_OPCODES, args: { MESSAGE: CHAT_WRONG_PASSWORD } }],
+        together: true,
+        firstAnswer: notOneOf(chatL5Values('password')),
+        without: [chatL4SendBlock(1)],
+        ended: true,
+    },
+];
 
 // 5-1 の答え（足す分）
 const chatL5ReadReceive = chatL5Code(
@@ -4838,7 +4915,7 @@ const chatLesson5 = defineLesson({
                 { target: HINT_TARGETS.STAGE },
             ]),
             debug: debugTips('chat-l5-password', 2),
-            // 旗のスクリプトで =・もし〜なら でなければ（か もし 2 つ）・送る が動いた ＋ 合言葉でない答えのときに旗のスクリプトで「ちがいます」
+            // 旗のスクリプトで =・もし〜なら でなければ（か もし 2 つ。もし 1 つなら、両方の合言葉を試した結果）・送る が動いた ＋ 合言葉でない答えのときに旗のスクリプトで「ちがいます」
             // と言った ＋ 自分のメッセージの変数（ステージの変数）に、合言葉のあとに入力したメッセージ（合言葉ではない）が入って
             // いる。合言葉を確かめないプログラム、合言葉をそのまま送ってしまうプログラムは通らない
             taskParts: [
@@ -4875,11 +4952,11 @@ const chatLesson5 = defineLesson({
                         en: 'If not, say "Wrong password"',
                     },
                     goal: [
-                        branches(FLAG_TRIGGER),
+                        eitherOf([branches(FLAG_TRIGGER)], ONE_IF_CHECKS_PASSWORD),
                         {
                             type: 'said',
                             trigger: FLAG_TRIGGER,
-                            text: /ちがいます|wrong/i,
+                            text: CHAT_WRONG_PASSWORD,
                             answer: notOneOf(chatL5Values('password')),
                         },
                     ],

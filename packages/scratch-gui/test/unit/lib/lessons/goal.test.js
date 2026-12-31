@@ -11,6 +11,7 @@ import {
     matchValue,
     recordAnswer,
     recordBoardEntry,
+    recordCheck,
     recordExecution,
     recordRubyEdit,
     recordSay,
@@ -814,7 +815,7 @@ describe('validateGoal', () => {
             { type: 'extension' },
         ]);
         expect(errors).toEqual([
-            'goal[0]: type must be one of uses, said, answered, variable, list, sprites, costumes, extension, moved, currentCostume, tab, partQuiz, readinessCheck, boardCommand, sensorRead, rubyEdited, koshien, anyOf',
+            'goal[0]: type must be one of uses, said, splitSaid, answered, variable, list, sprites, costumes, extension, moved, currentCostume, tab, partQuiz, readinessCheck, boardCommand, sensorRead, rubyEdited, koshien, anyOf',
             'goal[1]: uses.blocks must be a non-empty array',
             'goal[2].blocks[0]: opcode is required',
             "goal[2]: trigger.target must be 'stage' or 'sprite'",
@@ -994,7 +995,7 @@ describe('conditions that do not ask for a name (#5860)', () => {
         expect(satisfied(goal, facts)).toBe(true);
         expect(validateGoal(goal)).toEqual([]);
         expect(validateGoal([{ type: 'uses', trigger: { addedSprite: 'cat' }, blocks: ['motion_goto'] }])).toEqual([
-            'goal[0]: trigger.addedSprite must be true',
+            'goal[0]: trigger.addedSprite must be true or false',
         ]);
     });
 });
@@ -1903,5 +1904,105 @@ describe('the conditions added for the chat course (#5862)', () => {
         expect(passes(condition, facts)).toBe(false);
         recordStart(facts, { trigger: received('m'), targetId: 'cat' });
         expect(passes(condition, facts)).toBe(true);
+    });
+});
+
+describe('sequence and the items about one whole run (#5922)', () => {
+    const FLAG = { hat: 'event_whenflagclicked' };
+    const start = (facts) => startRun(facts, { trigger: { ...FLAG, fields: {} }, targetId: 'cat' });
+    const met = (condition, facts) =>
+        evaluateGoal([{ type: 'uses', trigger: FLAG, ...condition }], facts, {}).satisfied;
+    const play = (facts, ...ops) => {
+        const run = start(facts);
+        ops.forEach(([opcode, args]) => recordExecution(facts, run, opcode, args));
+        return run;
+    };
+
+    test('sequence ignores what ran before; order looks at the first executions only', () => {
+        const facts = createFacts();
+        play(facts, ['set', { VALUE: 0 }], ['ask'], ['set', { VALUE: 'a' }], ['send']);
+        expect(met({ blocks: ['set'], order: ['ask', 'set'] }, facts)).toBe(false);
+        expect(met({ blocks: ['set'], sequence: ['ask', 'set', ['send', 'sendAndWait']] }, facts)).toBe(true);
+        expect(met({ blocks: ['set'], sequence: ['ask', { opcode: 'set', args: { VALUE: 0 } }] }, facts)).toBe(false);
+        expect(met({ blocks: ['set'], sequence: ['send', 'set'] }, facts)).toBe(false);
+    });
+
+    test('sequence still sees the newest execution of a block that ran many times', () => {
+        const facts = createFacts();
+        play(facts, ...Array.from({ length: 500 }, () => ['set', { VALUE: 0 }]), ['ask'], ['set', { VALUE: 'a' }]);
+        expect(met({ blocks: ['set'], sequence: ['ask', { opcode: 'set', args: { VALUE: 'a' } }] }, facts)).toBe(
+            true,
+        );
+    });
+
+    test('firstAnswer, without and ended look at the run as a whole', () => {
+        const facts = createFacts();
+        const run = play(facts, ['sensing_askandwait', { QUESTION: '?' }]);
+        recordAnswer(facts, 'a');
+        recordExecution(facts, run, 'sensing_askandwait', { QUESTION: '?' });
+        recordAnswer(facts, 'b');
+        const blocks = ['sensing_askandwait'];
+        expect(met({ blocks, firstAnswer: 'a' }, facts)).toBe(true);
+        expect(met({ blocks, firstAnswer: 'b' }, facts)).toBe(false);
+        expect(met({ blocks, without: ['looks_say'] }, facts)).toBe(true);
+        recordExecution(facts, run, 'looks_say', { MESSAGE: 'x' });
+        expect(met({ blocks, without: [{ opcode: 'looks_say', args: { MESSAGE: 'y' } }] }, facts)).toBe(true);
+        expect(met({ blocks, without: ['looks_say'] }, facts)).toBe(false);
+        expect(met({ blocks, ended: true }, facts)).toBe(false);
+        run.ended = true;
+        expect(met({ blocks, ended: true }, facts)).toBe(true);
+    });
+
+    test('said.sequence takes only what was said after it', () => {
+        const facts = createFacts();
+        const said = (text) => evaluateGoal([{ type: 'said', text, sequence: ['ask', 'set'] }], facts, {}).satisfied;
+        const run = play(facts, ['set'], ['ask'], ['looks_say']);
+        recordSay(facts, { targetId: 'cat', text: 'early', run });
+        ['set', 'looks_say'].forEach((opcode) => recordExecution(facts, run, opcode));
+        recordSay(facts, { targetId: 'cat', text: 'late', run });
+        expect(said('early')).toBe(false);
+        expect(said('late')).toBe(true);
+    });
+
+    test('splitSaid: two scripts that started together, one for each result', () => {
+        const CHECK = 'sensing_touchingobject';
+        const speak = (facts, script, results) => {
+            const run = start(facts);
+            results.forEach((result) => {
+                recordCheck(run, CHECK, result);
+                if (script[result]) recordSay(facts, { targetId: 'cat', text: script[result], run });
+            });
+        };
+        const split = (one, other, { results = [false, true], later = false } = {}) => {
+            const facts = createFacts();
+            speak(facts, one, results);
+            if (later) facts.step += 1;
+            speak(facts, other, results);
+            return evaluateGoal([{ type: 'splitSaid', check: CHECK }], facts, {}).satisfied;
+        };
+        const yes = { true: 'a' };
+        const no = { false: 'b' };
+        expect(split(yes, no)).toBe(true);
+        expect(split(no, yes)).toBe(true);
+        // 片方だけを作り、言葉を書きかえてもう一度動かした
+        expect(split(yes, no, { later: true })).toBe(false);
+        expect(split(yes, { true: 'b' })).toBe(false);
+        expect(split(yes, { false: 'a' })).toBe(false);
+        expect(split(yes, { true: 'b', false: 'b' })).toBe(false);
+        expect(split(yes, no, { results: [false] })).toBe(false);
+    });
+
+    test('validateGoal checks the new items', () => {
+        const uses = (extra) => validateGoal([{ type: 'uses', blocks: ['a'], ...extra }]);
+        expect(
+            uses({ sequence: ['a', ['b', 'c'], { opcode: 'd', args: { X: 1 } }], without: ['b'], ended: true }),
+        ).toEqual([]);
+        expect(uses({ sequence: [] })).toEqual(['goal[0]: sequence must be an array of blocks']);
+        expect(uses({ without: [{}] })).toEqual(['goal[0]: uses.without must be an array of blocks']);
+        expect(uses({ ended: false })).toEqual(['goal[0]: uses.ended must be true']);
+        expect(validateGoal([{ type: 'splitSaid' }])).toEqual(['goal[0]: splitSaid.check must be an opcode']);
+        expect(validateGoal([{ type: 'uses', trigger: { hat: 'h' }, blocks: [], sequence: ['a'] }])).toEqual([
+            'goal[0]: uses without blocks cannot have sequence, firstAnswer, without or ended',
+        ]);
     });
 });

@@ -1794,7 +1794,9 @@ describe('chat course lesson 2 "データとイベント" (#1642)', () => {
         const [great, small] = said('chat-l2-omikuji');
         ['大吉', 'だいきち', 'Great luck'].forEach((text) => expect(great.text.test(text)).toBe(true));
         ['小吉', 'しょうきち', 'Small luck'].forEach((text) => expect(small.text.test(text)).toBe(true));
-        const timeUp = challenge('chat-l2-timer').goal.find((c) => c.type === 'said');
+        const timeUp = challenge('chat-l2-timer')
+            .goal.flatMap((c) => (c.type === 'anyOf' ? c.options.flat() : [c]))
+            .find((c) => c.type === 'said');
         ['10秒たったよ', '10びょう たったよ', '10 seconds passed'].forEach((text) =>
             expect(timeUp.text.test(text)).toBe(true),
         );
