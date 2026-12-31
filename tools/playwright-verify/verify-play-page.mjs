@@ -1,4 +1,4 @@
-// スマホのページ（`/play/`・docs/play/README.md）を確かめる。40 秒ほどで終わる。
+// スマホのページ（`/play/`・docs/play/README.md）を確かめる。1 分ほどで終わる。
 // 作品は、このスクリプトの中で作る。API は画面の中でまねる。
 // --stg を付けると、stg にクラスと課題を作り、生徒として作品を出して、本物の API で確かめる（終わったら片づける。
 // .env の DEV_BYPASS_TOKEN を使い、値は出さない）。
@@ -57,6 +57,23 @@ const context = await browser.newContext({
 });
 const mainPage = await context.newPage();
 const page = mainPage;
+// 許可の窓を出すものが 1 度も呼ばれないこと（A7）。ページの入り口より前に、ブラウザの側を見張る
+const permissionCalls = [];
+await context.exposeFunction('notePermission', (name) => permissionCalls.push(name));
+await context.addInitScript(() => {
+    const watch = (owner, name, path) => {
+        if (owner && owner[name]) {
+            owner[name] = () => {
+                window.notePermission(path);
+                return new Promise(() => {});
+            };
+        }
+    };
+    watch(navigator.mediaDevices, 'getUserMedia', 'getUserMedia');
+    watch(navigator, 'requestMIDIAccess', 'requestMIDIAccess');
+    watch(navigator.serial, 'requestPort', 'serial');
+    watch(navigator.bluetooth, 'requestDevice', 'bluetooth');
+});
 page.on('pageerror', (error) => check('画面のエラーが無い', false, error.message));
 const requests = [];
 page.on('request', (request) => requests.push(request.url()));
@@ -81,6 +98,58 @@ const extensionIds = [
     ...readFileSync(resolve(here, '../../packages/scratch-gui/src/play/extension-chunks.js'), 'utf8')
         .matchAll(/^ {4}(\w+): \{\n {8}folder:/gm),
 ].map(([, id]) => id);
+
+const variableMonitor = (name, y) => ({
+    id: name, mode: 'default', opcode: 'data_variable', params: { VARIABLE: name }, spriteName: null, value: 0,
+    width: 0, height: 0, x: 5, y, visible: true,
+});
+
+/**
+ * 1 つのスプライトのブロックだけを替えた作品。
+ * @param {object} blocks - ブロック（`opcode` と、要るものだけ）。
+ * @param {object} [options] - `extensions`・`variables`（名前。ステージに表示する）。
+ */
+const makeWork = async (blocks, { extensions = [], variables = [] } = {}) => {
+    const zip = await JSZip.loadAsync(await makeProject());
+    const project = JSON.parse(await zip.file('project.json').async('string'));
+    project.extensions = extensions;
+    project.monitors = variables.map((name, index) => variableMonitor(name, 5 + index * 30));
+    project.targets.find((target) => target.isStage).variables = Object.fromEntries(variables.map((name) => [name, [name, 0]]));
+    project.targets.find((target) => !target.isStage).blocks = Object.fromEntries(
+        Object.entries(blocks).map(([id, block]) => [id, {
+            next: null, parent: null, inputs: {}, fields: {}, shadow: false, topLevel: !block.parent, x: 0, y: 0, ...block,
+        }]),
+    );
+    zip.file('project.json', JSON.stringify(project));
+    return zip.generateAsync({ type: 'nodebuffer' });
+};
+
+/** キーとマウスの様子を、変数の表示で見せる作品。`keyInput` は「スペースキーが押された」のキー。 */
+const makeKeyWork = (keyInput = [1, 'menu']) => makeWork({
+    flag: { opcode: 'event_whenflagclicked', next: 'loop' },
+    loop: { opcode: 'control_forever', parent: 'flag', inputs: { SUBSTACK: [2, 'setKey'] } },
+    setKey: {
+        opcode: 'data_setvariableto', parent: 'loop', next: 'setMouse',
+        fields: { VARIABLE: ['key', 'key'] }, inputs: { VALUE: [3, 'pressed', [10, '']] },
+    },
+    pressed: { opcode: 'sensing_keypressed', parent: 'setKey', inputs: { KEY_OPTION: keyInput } },
+    menu: { opcode: 'sensing_keyoptions', parent: 'pressed', shadow: true, fields: { KEY_OPTION: ['space', null] } },
+    setMouse: {
+        opcode: 'data_setvariableto', parent: 'setKey', next: 'setDown',
+        fields: { VARIABLE: ['mouse', 'mouse'] }, inputs: { VALUE: [3, 'mousex', [10, '']] },
+    },
+    mousex: { opcode: 'sensing_mousex', parent: 'setMouse' },
+    setDown: {
+        opcode: 'data_setvariableto', parent: 'setMouse',
+        fields: { VARIABLE: ['down', 'down'] }, inputs: { VALUE: [3, 'mousedown', [10, '']] },
+    },
+    mousedown: { opcode: 'sensing_mousedown', parent: 'setDown' },
+    hat: { opcode: 'event_whenkeypressed', fields: { KEY_OPTION: ['left arrow', null] }, next: 'count' },
+    count: {
+        opcode: 'data_changevariableby', parent: 'hat',
+        fields: { VARIABLE: ['times', 'times'] }, inputs: { VALUE: [1, [4, '1']] },
+    },
+}, { variables: ['key', 'mouse', 'down', 'times'] });
 
 /** まねの API。QR の値・合言葉と、やめる・出し直す・片づける操作を返す。 */
 const mockShares = async (project, page = mainPage) => {
@@ -206,8 +275,8 @@ try {
     await start.tap();
     await restart.waitFor({ timeout: 30000 });
     check('使う拡張機能だけを読む', requests.filter((url) => /play-ext-/.test(url) && !/pen/.test(url)).length === 0);
-    const asked = await page.locator('main input').waitFor({ timeout: 10000 }).then(() => true, () => false);
-    check('作品が動き、質問の欄が出る', asked);
+    const asked = await page.getByTestId('play-answer-open').waitFor({ timeout: 10000 }).then(() => true, () => false);
+    check('作品が動き、質問のボタンが出る', asked);
     check('変数の表示が日本語', await page.getByText('x座標').isVisible());
     for (const [width, height] of [[667, 320], [844, 390], [1024, 768]]) {
         await page.setViewportSize({ width, height });
@@ -225,7 +294,31 @@ try {
         check(`${width}x${height} で送らずに見える`, !scrolls);
         await shot(`run-${width}`);
     }
+    // 質問に答える（A5）。文字盤が出た高さ（約 150px）に縮める
+    await page.setViewportSize({ width: 667, height: 320 });
+    await page.waitForTimeout(300);
+    const askButton = page.getByRole('button', { name: 'なにが たべたい? — おして こたえる' });
+    check('質問の文が、ボタンにも出る（ふきだしの質問）', await askButton.isVisible());
+    check('押すまで、文字盤を開かない', (await page.locator('input:focus').count()) === 0);
+    await askButton.tap();
+    const answerField = page.getByTestId('play-answer-input');
+    check('押すと、答える欄に入る', await answerField.evaluate((input) => input === document.activeElement));
+    await page.setViewportSize({ width: 667, height: 150 });
+    await page.waitForTimeout(300);
+    const fits = async (locator, height) => {
+        const box = await locator.boundingBox();
+        return Boolean(box) && box.y >= 0 && box.y + box.height <= height;
+    };
+    check('高さ 150px で、質問の文と答える欄の両方が見える',
+        (await fits(page.getByTestId('play-answer').getByText('なにが たべたい?'), 150)) && (await fits(answerField, 150)));
+    await answerField.fill('カレー');
+    await shot('answer-150');
+    await answerField.press('Enter');
+    check('答えると、欄が消える', !(await answerField.isVisible()) && !(await askButton.isVisible()));
+    await page.setViewportSize({ width: 667, height: 320 });
     await restart.tap();
+    await askButton.waitFor({ timeout: 5000 });
+    check('［最初から］で、もう一度聞かれる', true);
     await page.setViewportSize({ width: 320, height: 667 });
     await page.waitForTimeout(300);
     check('縦に持つと「横に向けて」が出る', await page.getByText('スマホを横に向けてください').isVisible());
@@ -261,13 +354,19 @@ try {
     // どの拡張機能の作品も開ける（本体の書き出し方が拡張機能ごとに違うので、全部を読んでみる）。3 画面ずつ並べる
     if (!onStg) {
         check('拡張機能の id を見つけた', extensionIds.length > 15, `${extensionIds.length} 個`);
+        const works = ['pen', 'music', 'text2speech', 'translate', 'makeymakey', 'smalrubyRuby', 'smalrubyConsole'];
         const waiting = [...extensionIds];
         const openNext = async () => {
             for (let id = waiting.shift(); id; id = waiting.shift()) {
                 const tab = await context.newPage();
                 await mockShares(await makeExtensionProject(id), tab);
                 await tab.goto(`${BASE_URL}/play/#${share.shareId}`);
-                await tab.getByTestId('play-start').tap({ timeout: 30000 });
+                await tab.getByTestId('play-start').waitFor({ timeout: 30000 });
+                const told = (await tab.getByTestId('play-notices').allInnerTexts()).join('');
+                const expected = { meshV2: 'つながりません' }[id] || (works.includes(id) ? '' : '動きません');
+                check(`${id} の作品の、始める前の知らせ`, expected ? told.includes(expected) : told === '', told);
+                if (id === 'videoSensing') await tab.screenshot({ path: resolve(SHOT_DIR, 'play-notice.png') });
+                await tab.getByTestId('play-start').tap();
                 const played = tab.getByTestId('play-restart');
                 await played.or(tab.getByText('いまは、開けません')).waitFor({ timeout: 30000 });
                 check(`${id} の作品が開ける`, await played.isVisible());
@@ -276,6 +375,144 @@ try {
         };
         await Promise.all([openNext(), openNext(), openNext()]);
     }
+
+    if (!onStg) {
+        const tab = await context.newPage();
+        const openWork = async (work) => {
+            await tab.unrouteAll();
+            await mockShares(work, tab);
+            await tab.goto(`${BASE_URL}/404.html`);
+            await tab.goto(`${BASE_URL}/play/#${share.shareId}`);
+            await tab.getByTestId('play-start').tap({ timeout: 30000 });
+            await tab.getByTestId('play-restart').waitFor({ timeout: 30000 });
+            await tab.waitForTimeout(500);
+        };
+        const tabShot = (name) => tab.screenshot({ path: resolve(SHOT_DIR, `play-${name}.png`) });
+        /** 変数の表示の値。 */
+        const valueOf = (name) => tab.evaluate((label) => {
+            const element = [...document.querySelectorAll('[class*="monitor_label"]')].find((e) => e.textContent === label);
+            return element?.nextElementSibling?.textContent;
+        }, name);
+        const wait = (ms) => tab.waitForTimeout(ms);
+
+        // キーのボタン（A6）。指は CDP で本物のタッチを送る
+        await openWork(await makeKeyWork());
+        const keysShown = await tab.locator('[data-testid^="play-key-"]').evaluateAll((all) => all.map((e) => e.dataset.testid));
+        check('使うキーだけが出る', keysShown.join() === 'play-key-left-arrow,play-key-space', keysShown.join());
+        const touchCdp = await context.newCDPSession(tab);
+        const touch = (type, ...points) => touchCdp.send('Input.dispatchTouchEvent', {
+            type, touchPoints: points.map(([id, x, y]) => ({ id, x, y })),
+        });
+        const center = async (testId) => {
+            const box = await tab.getByTestId(testId).boundingBox();
+            return [box.x + box.width / 2, box.y + box.height / 2];
+        };
+        const space = await center('play-key-space');
+        const left = await center('play-key-left-arrow');
+        const atStage = [440, 60];
+        await touch('touchStart', [0, ...space]);
+        await wait(200);
+        check('押しているあいだ、キーが押される', (await valueOf('key')) === 'true', await valueOf('key'));
+        await touch('touchStart', [0, ...space], [1, ...atStage]);
+        await touch('touchMove', [0, space[0] + 2, space[1]], [1, atStage[0] + 1, atStage[1]]);
+        await wait(200);
+        const mouse = Number(await valueOf('mouse'));
+        // ステージは 667 の画面で、中央が 333.5・1px が 1.125 歩
+        check('ボタンを先に押していても、ステージの指の場所がマウスになる', Math.abs(mouse - 120) <= 4, `x = ${mouse}`);
+        check('2 本の指で、キーとマウスの両方が押される',
+            (await valueOf('key')) === 'true' && (await valueOf('down')) === 'true');
+        // CDP では、動きに入れなかった指が離れる
+        await touch('touchMove', [1, atStage[0] + 1, atStage[1]]);
+        await wait(200);
+        check('ボタンの指を離しても、ステージの指は押したまま',
+            (await valueOf('key')) === 'false' && (await valueOf('down')) === 'true',
+            `${await valueOf('key')} ${await valueOf('down')}`);
+        await touch('touchEnd');
+        await wait(200);
+        check('ステージの指を離すと、マウスも離れる', (await valueOf('down')) === 'false');
+        await touch('touchStart', [0, ...space]);
+        await touch('touchMove', [0, space[0], space[1] - 90]);
+        await wait(200);
+        check('指がボタンの外へ出たら、離れる', (await valueOf('key')) === 'false');
+        await touch('touchEnd');
+        await touch('touchStart', [0, ...space]);
+        await touch('touchCancel');
+        await wait(200);
+        check('touchcancel で離れる', (await valueOf('key')) === 'false');
+        await touch('touchStart', [0, ...left]);
+        await wait(1000);
+        await touch('touchEnd');
+        const times = Number(await valueOf('times'));
+        check('押し続けると、くり返し動く', times > 3, `${times} 回`);
+        await tab.keyboard.down('Space');
+        await wait(200);
+        check('本物のキーボードでも動く', (await valueOf('key')) === 'true');
+        await tab.keyboard.up('Space');
+
+        await openWork(await makeKeyWork([3, [12, 'key', 'key'], 'menu']));
+        const unknownKeys = await tab.locator('[data-testid^="play-key-"]').count();
+        check('変数で決まるキーの作品では、矢印・スペース・文字盤が出る',
+            unknownKeys === 5 && (await tab.getByTestId('play-keyboard-open').isVisible()));
+        await tabShot('keys');
+        await tab.getByTestId('play-keyboard-open').tap();
+        const small = await tab.locator('[data-testid="play-keyboard"] button, main > button').evaluateAll((all) =>
+            all.map((e) => [e.textContent, e.getBoundingClientRect()])
+                .filter(([, box]) => box.width < 44 || box.height < 44 || box.right > innerWidth || box.bottom > innerHeight)
+                .map(([text]) => text));
+        check('文字盤のボタンは、44px より小さくなく、画面に収まる', small.length === 0, small.join());
+        await tabShot('keyboard');
+        await tab.getByTestId('play-keyboard-close').tap();
+
+        // 使うキーが多い作品
+        const manyKeys = [...'abcdefgh', 'space', 'up arrow'];
+        await openWork(await makeWork(Object.fromEntries(manyKeys.map((key) => [
+            key, { opcode: 'event_whenkeypressed', fields: { KEY_OPTION: [key, null] } },
+        ]))));
+        const overlaps = await tab.evaluate(() => {
+            const boxes = [...document.querySelectorAll('main button')].map((e) => e.getBoundingClientRect());
+            return boxes.some((a, i) => a.bottom > innerHeight || a.height < 44 || a.width < 44 || boxes.slice(i + 1).some((b) =>
+                a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom));
+        });
+        check('いちばん多いキーのボタンが、重ならずに収まる', !overlaps && (await tab.locator('[data-testid^="play-key-"]').count()) === 10);
+        await tabShot('many-keys');
+
+        // 質問の文が空・日本語モードのコンソール（A5）
+        await openWork(await makeWork({
+            a: { opcode: 'event_whenflagclicked', next: 'b' },
+            b: { opcode: 'sensing_askandwait', parent: 'a', inputs: { QUESTION: [1, [10, '']] } },
+        }));
+        check('質問が空でも答えられる', await tab.getByRole('button', { name: 'おして こたえる', exact: true }).isVisible());
+        await openWork(await makeWork({
+            a: { opcode: 'event_whenflagclicked', next: 'b' },
+            b: { opcode: 'smalrubyConsole_print', parent: 'a', next: 'c', inputs: { TEXT: [1, [10, '数を入れてください']] } },
+            c: { opcode: 'smalrubyConsole_print', parent: 'b', inputs: { TEXT: [3, 'd', [10, '']] } },
+            d: { opcode: 'smalrubyConsole_input', parent: 'c' },
+        }, { extensions: ['smalrubyConsole'] }));
+        const consoleLines = tab.getByTestId('smalruby-console-line');
+        const consoleAsk = tab.getByRole('button', { name: '数を入れてください — おして こたえる' });
+        check('コンソールの作品で、コンソールと質問のボタンが出る',
+            (await consoleLines.count()) === 1 && (await consoleAsk.isVisible()));
+        await tabShot('console');
+        await consoleAsk.tap();
+        await tab.setViewportSize({ width: 667, height: 150 });
+        await wait(300);
+        check('コンソールの作品でも、高さ 150px で両方が見える',
+            (await fits(tab.getByTestId('play-answer').getByText('数を入れてください'), 150)) &&
+            (await fits(tab.getByTestId('play-answer-input'), 150)));
+        await tab.getByTestId('play-answer-input').fill('12');
+        await tab.getByTestId('play-answer-submit').tap();
+        await wait(300);
+        const printed = await consoleLines.allInnerTexts();
+        check('答えが、コンソールの作品に届く', printed.join() === '数を入れてください,12,12', printed.join());
+        await tab.setViewportSize({ width: 667, height: 320 });
+
+        // 音量は、読みこんだあとにマイクを頼む
+        await openWork(await makeWork({
+            a: { opcode: 'event_whengreaterthan', fields: { WHENGREATERTHANMENU: ['LOUDNESS', null] }, inputs: { VALUE: [1, [4, '10']] } },
+        }));
+        await tab.close();
+    }
+    check('カメラなどの許可を、1 度も頼まない', permissionCalls.length === 0, permissionCalls.join());
 
     const after = await readStorage();
     check('localStorage が前後で同じ', before === after, before === after ? '' : `${before} → ${after}`);

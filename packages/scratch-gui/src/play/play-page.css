@@ -53,6 +53,28 @@
     color: $text-primary;
 }
 
+/* 始める前の知らせ。色は注意のアラート（docs/design-system/components/alerts.md）と同じ */
+.notices {
+    margin: 0;
+    padding: 8px 20px;
+    border: 1px solid $data-primary;
+    border-radius: 8px;
+    background: $ui-alert-orange;
+    font-size: 16px;
+    font-weight: bold;
+    line-height: 1.5;
+    list-style: none;
+}
+
+/* 知らせがあるときも、［はじめる］まで送らずに見える */
+.with-notices .heading {
+    -webkit-line-clamp: 2;
+}
+
+.with-notices .start-button {
+    margin-top: 0;
+}
+
 .start-button {
     margin-top: 10px;
     min-width: 224px;
@@ -131,17 +153,6 @@
     align-items: center;
     justify-content: center;
     height: 100%;
-}
-
-/* containers/stage.jsx の枠と角の丸みは、画面いっぱいのときは要らない */
-.stage [class*='stage_stage_'] {
-    border: none;
-    border-radius: 0;
-}
-
-.stage [class*='stage_stage-overlays_'] {
-    top: 0;
-    left: 0;
 }
 
 .restart-button {

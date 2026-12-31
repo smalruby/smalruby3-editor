@@ -1,7 +1,9 @@
+import classNames from 'classnames';
 import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { FormattedMessage } from 'react-intl';
 import log from '../lib/log.js';
+import { releaseButtonFocus } from '../lib/release-button-focus.js';
 import styles from './play-page.css';
 
 const Unavailable = () => (
@@ -102,6 +104,33 @@ CodeForm.propTypes = {
     onSubmit: PropTypes.func.isRequired,
 };
 
+const Notices = ({ notices }) => (
+    <ul className={styles.notices} data-testid="play-notices">
+        {notices.includes('unsupported') && (
+            <li>
+                <FormattedMessage
+                    defaultMessage="Some parts of this do not work on a phone"
+                    description="Shown before the start of a shared work that uses a camera, a micro:bit and so on"
+                    id="gui.play.partUnsupported"
+                />
+            </li>
+        )}
+        {notices.includes('mesh') && (
+            <li>
+                <FormattedMessage
+                    defaultMessage="The mesh does not connect yet"
+                    description="Shown before the start of a shared work that uses the mesh"
+                    id="gui.play.meshNotYet"
+                />
+            </li>
+        )}
+    </ul>
+);
+
+Notices.propTypes = {
+    notices: PropTypes.arrayOf(PropTypes.string).isRequired,
+};
+
 const failureOf = (error) => {
     if (error && error.reason) return error.reason;
     // 作品のファイルがこわれているなど。出し直してもらうほかない
@@ -115,17 +144,21 @@ const PlayPage = ({ share: firstShare, loadPlayer, open, start, onShareChange })
     const [phase, setPhase] = useState(firstShare ? 'opening' : 'code');
     const [codeFailure, setCodeFailure] = useState(null);
     const [projectName, setProjectName] = useState('');
+    const [notices, setNotices] = useState([]);
     const playerRef = useRef(null);
 
     const openShare = useCallback(
         async (next) => {
-            const [{ projectName: name }, player] = await Promise.all([open(next), loadPlayer()]);
+            // 動かない所を［はじめる］の前に知らせるため、作品も先に受け取る
+            const [{ projectName: name, projectUrl }, player] = await Promise.all([start(next), loadPlayer()]);
+            const { notices: found } = await player.read(projectUrl);
             playerRef.current = player;
             setProjectName(name);
+            setNotices(found);
             setShare(next);
             setPhase('ready');
         },
-        [loadPlayer, open],
+        [loadPlayer, start],
     );
 
     const openFirstShare = useCallback(() => {
@@ -156,13 +189,14 @@ const PlayPage = ({ share: firstShare, loadPlayer, open, start, onShareChange })
     const handleStart = useCallback(async () => {
         setPhase('starting');
         try {
-            const { projectUrl } = await start(share);
-            await playerRef.current.load(projectUrl);
+            // 受け取ったあとに期限が切れた・やめた作品は、始めない
+            await open(share);
+            await playerRef.current.load();
             setPhase('playing');
         } catch (error) {
             setPhase(failureOf(error));
         }
-    }, [share, start]);
+    }, [open, share]);
 
     const handleRestart = useCallback(() => playerRef.current.greenFlag(), []);
 
@@ -184,10 +218,8 @@ const PlayPage = ({ share: firstShare, loadPlayer, open, start, onShareChange })
     return (
         <div className={styles.page}>
             {phase === 'playing' ? (
-                <main className={styles.player}>
-                    <div className={styles.stage}>
-                        <Stage />
-                    </div>
+                <main className={styles.player} onClick={releaseButtonFocus}>
+                    <Stage />
                     <button
                         className={styles.restartButton}
                         data-testid="play-restart"
@@ -203,7 +235,7 @@ const PlayPage = ({ share: firstShare, loadPlayer, open, start, onShareChange })
                     </button>
                 </main>
             ) : (
-                <main className={styles.card}>
+                <main className={classNames(styles.card, { [styles.withNotices]: notices.length > 0 })}>
                     {(phase === 'code' || (phase === 'opening' && !share)) && (
                         <CodeForm busy={phase === 'opening'} failure={codeFailure} onSubmit={handleCode} />
                     )}
@@ -218,6 +250,7 @@ const PlayPage = ({ share: firstShare, loadPlayer, open, start, onShareChange })
                                 />
                             </p>
                             <h1 className={styles.heading}>{projectName}</h1>
+                            {notices.length > 0 && <Notices notices={notices} />}
                             {phase === 'starting' ? (
                                 loading
                             ) : (

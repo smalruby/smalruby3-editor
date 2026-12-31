@@ -1,0 +1,220 @@
+@import '../css/colors.css';
+
+/* 作品を動かしているあいだの、答える欄とキーのボタン（docs/play/README.md）。
+   ステージの左右の列は 120px（stage-size.js の SIDE_COLUMN_WIDTH） */
+
+.key {
+    box-sizing: border-box;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+    border: 2px solid $looks-secondary;
+    border-radius: 10px;
+    background: white;
+    color: $looks-secondary;
+    font: inherit;
+    font-size: 20px;
+    font-weight: bold;
+    white-space: nowrap;
+    cursor: pointer;
+
+    /* 指を少し動かしても、画面を送らせない（送り始めると、ブラウザが指を取り上げる） */
+    touch-action: none;
+    -webkit-touch-callout: none;
+}
+
+.key-down {
+    background: $looks-secondary;
+    color: white;
+}
+
+.arrows {
+    position: absolute;
+    bottom: 38px;
+    left: 5px;
+    display: grid;
+    grid-template-rows: repeat(3, 54px);
+    grid-template-columns: repeat(2, 54px);
+    gap: 4px 3px;
+}
+
+.arrows .key {
+    width: 54px;
+    height: 54px;
+    font-size: 26px;
+}
+
+.up {
+    grid-row: 1;
+    grid-column: 1 / 3;
+    justify-self: center;
+}
+
+.left {
+    grid-row: 2;
+    grid-column: 1;
+}
+
+.right {
+    grid-row: 2;
+    grid-column: 2;
+}
+
+.down {
+    grid-row: 3;
+    grid-column: 1 / 3;
+    justify-self: center;
+}
+
+/* 下から積む。上は［最初から］のボタン（下の端が 52px）まで */
+.column {
+    position: absolute;
+    top: 58px;
+    bottom: 6px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-auto-rows: minmax(44px, 54px);
+    align-content: end;
+    gap: 6px;
+    width: 104px;
+}
+
+.left-column {
+    left: 8px;
+}
+
+.right-column {
+    right: 8px;
+}
+
+.wide-key {
+    grid-column: 1 / 3;
+    font-size: 17px;
+}
+
+.keyboard {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 6px;
+    background: #dcd4f0;
+}
+
+.keyboard-row {
+    display: flex;
+    justify-content: center;
+    gap: 4px;
+}
+
+.keyboard .key {
+    flex: 0 1 10%;
+}
+
+.keyboard .keyboard-wide-key {
+    flex-basis: 15%;
+    font-size: 15px;
+}
+
+.close-key {
+    border-color: #c9c4dc;
+    color: $text-primary;
+}
+
+/* ステージの下に重ねるボタン */
+.open-answer {
+    position: absolute;
+    right: 15px;
+    bottom: 10px;
+    left: 15px;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 48px;
+    padding: 0 20px;
+    border: 2px solid $looks-secondary;
+    border-radius: 24px;
+    background: white;
+    color: $looks-secondary;
+    font: inherit;
+    font-size: 17px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.open-answer-question {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.open-answer-action {
+    flex-shrink: 0;
+    white-space: pre;
+}
+
+/* 文字盤が出て、画面の高さが 150px ほどになっても、質問の文と欄の両方が見える高さにする */
+.answer {
+    position: fixed;
+    top: 0;
+    right: 0;
+    left: 0;
+    z-index: 3;
+    box-sizing: border-box;
+    padding: 8px 16px;
+    background: white;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+}
+
+.answer-question {
+    max-height: 66px;
+    margin: 0 0 6px;
+    overflow-y: auto;
+    font-size: 17px;
+    font-weight: bold;
+    line-height: 22px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.answer-row {
+    display: flex;
+    gap: 8px;
+}
+
+.answer-input {
+    flex-grow: 1;
+    box-sizing: border-box;
+    min-width: 0;
+    height: 44px;
+    padding: 0 12px;
+    border: 2px solid $looks-secondary;
+    border-radius: 10px;
+    background: white;
+    color: inherit;
+    font: inherit;
+
+    /* 16px より小さいと、iOS が画面を拡大する */
+    font-size: 18px;
+    -webkit-user-select: text;
+    user-select: text;
+}
+
+.answer-submit {
+    flex-shrink: 0;
+    height: 44px;
+    padding: 0 20px;
+    border: none;
+    border-radius: 10px;
+    background: $looks-secondary;
+    color: white;
+    font: inherit;
+    font-size: 17px;
+    font-weight: bold;
+    cursor: pointer;
+}
