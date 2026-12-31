@@ -29,13 +29,16 @@ class DnclRuntimeWarnings {
      * @param {function(): ?object} options.getMonaco - The Monaco namespace.
      * @param {function(): object} options.getIntl - The intl object of react-intl.
      * @param {function(): boolean} options.isActive - Whether the Japanese tab shows the program.
+     * @param {function(): number} [options.getUnnumberedLineCount] - How many lines on the top the editor gives no
+     *     number now (the rules over the program of a lesson).
      */
-    constructor({ vm, getEditor, getMonaco, getIntl, isActive }) {
+    constructor({ vm, getEditor, getMonaco, getIntl, isActive, getUnnumberedLineCount = () => 0 }) {
         this.vm = vm;
         this.getEditor = getEditor;
         this.getMonaco = getMonaco;
         this.getIntl = getIntl;
         this.isActive = isActive;
+        this.getUnnumberedLineCount = getUnnumberedLineCount;
         this._run = null;
         // key -> {line, message}: the wavy lines in the editor.
         this._markers = new Map();
@@ -63,8 +66,12 @@ class DnclRuntimeWarnings {
      * @param {string} run.code - The Ruby the blocks were made from.
      * @param {?object} run.sourceMap - The `DnclSourceMap` of the Japanese of the editor.
      * @param {string} run.japanese - The Japanese of the editor.
+     * @param {Array<string>} [run.stopOn] - The ids of the checks that stop the program instead of
+     *     letting it go on (a lesson with answers to write).
+     * @param {?string} [run.shown] - The text the editor shows, when it is not the Japanese that runs (a lesson: its
+     *     blanks are not filled, and the rules of the course are not on its top).
      */
-    startRun({ converter, code, sourceMap, japanese }) {
+    startRun({ converter, code, sourceMap, japanese, stopOn = [], shown = null }) {
         this._dropPending();
         this.clearMarkers();
         // The lines of another Ruby (the function definitions put in the written order) do not
@@ -79,6 +86,7 @@ class DnclRuntimeWarnings {
         const cache = new Map();
         this._run = {
             runLines: (map && map.jaLines) || japanese.split('\n'),
+            shown,
             indexBase: settingsOfSource(japanese).indexBase === 1 ? 1 : 0,
             lineOfBlock: (id) => {
                 if (!cache.has(id)) cache.set(id, lineOfBlock(id));
@@ -89,7 +97,23 @@ class DnclRuntimeWarnings {
             // key of a row -> {key, text, line, label}.
             warnings: new Map(),
         };
-        RuntimeChecks.of(this.vm.runtime).enable();
+        const checks = RuntimeChecks.of(this.vm.runtime);
+        checks.enable();
+        checks.setStopOn(stopOn);
+    }
+
+    /**
+     * Let the program go on again at the checks of `stopOn` (the lesson ended). The blocks also run without
+     * `startRun`, such as a script pressed in the code tab. What was told in the lesson says that the program
+     * stopped, so the next violation is put in words again.
+     */
+    goOn() {
+        if (!this._run) return;
+        RuntimeChecks.of(this.vm.runtime).setStopOn([]);
+        this._dropPending();
+        this.clearMarkers();
+        this._run.keys.clear();
+        this._run.warnings.clear();
     }
 
     /**
@@ -186,7 +210,9 @@ class DnclRuntimeWarnings {
                 key,
                 text: runtimeWarningText(described, this.getIntl()),
                 line,
-                label: line ? problemFormLabel(line, numberedLineCount(current)) : null,
+                label: line
+                    ? problemFormLabel(line - this.getUnnumberedLineCount(), numberedLineCount(current))
+                    : null,
             });
         }
         return key;
@@ -206,7 +232,14 @@ class DnclRuntimeWarnings {
      * @returns {?number} The 1-based line, or null when it is not found.
      */
     _lineInEditor(run, blockId, current = this._editorText(run)) {
-        return relocateLine(run.lineOfBlock(blockId), run.runLines, current.split('\n'));
+        const line = run.lineOfBlock(blockId);
+        const currentLines = current.split('\n');
+        if (line && current === run.shown) {
+            // A line with a blank has another code than it runs. Only the rules on the top move the lines.
+            const shownLine = line - (run.runLines.length - currentLines.length);
+            return shownLine > 0 ? shownLine : null;
+        }
+        return relocateLine(line, run.runLines, currentLines);
     }
 
     _setMarkers() {

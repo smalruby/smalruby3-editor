@@ -8,6 +8,7 @@
 import { useCallback, useState } from 'react';
 import { renderBlocksToCanvas } from '../lib/blocks-screenshot.js';
 import bugReportAPI from '../lib/bug-report-api.js';
+import { putLessonProgramInProject } from '../lib/lessons/answer-problems/lesson-program.js';
 import { getProjectThumbnail } from '../lib/store-project-thumbnail.js';
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 MB
@@ -83,6 +84,8 @@ const useBugReportSubmit = ({ vm, scratchBlocks, projectTitle }) => {
     const submitReport = useCallback(
         async ({ idToken, description, appContext }) => {
             setSubmitProgressLabel('screenshots');
+            // 答えを書く問題のレッスンのあいだは、見えているプログラムを作品に入れてから。変換できなくても、報告は送る
+            await putLessonProgramInProject();
             const thumbnailDataUrl = await captureThumbnail();
             const screenshotBlobs = await captureBlockScreenshots();
 

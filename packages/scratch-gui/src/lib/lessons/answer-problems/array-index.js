@@ -1,0 +1,360 @@
+// === Smalruby: This file is Smalruby-specific (answer problems: arrays and their indexes) ===
+// 問題のデータ（すべて自作）。形の説明は docs/lessons/README.md の「答えを書く問題」。
+// 答え（表の値・回数・めざす表示）は書かない。プログラムを VM で動かして求める（./problem-program.js）。
+import { lines } from './lines';
+
+export const ARRAY_INDEX = {
+    id: 'array-index',
+    title: '配列と番号',
+    about: '「何番めか」を入れた変数を使って、配列から値を取り出す',
+    // いまは、どの問題も日本語タブだけで解く。命令一覧は、書きかえる問題だけで開ける
+    limits: { tabs: ['japanese'], commandList: false },
+    settings: {
+        indexBase: 1,
+    },
+    lessons: [
+        {
+            id: 'array-index-l1',
+            title: 'いちばん暑い日',
+            steps: [
+                {
+                    id: 'array-index-l1-table',
+                    kind: 'table',
+                    title: '表を埋める',
+                    task: '動かす前に、変数の表を埋めましょう',
+                    text: [
+                        '5 日間の気温です。配列の番号は 1 から始まり、Kion[2] は 2 日めの 27 です。ichiban には、いちばん暑い日の「番号」を入れます。',
+                        '(04)〜(05) 行目が終わったときの値を書きましょう。',
+                    ],
+                    src: lines(
+                        'Kion = [24, 27, 25, 26, 28]',
+                        'ichiban = 1',
+                        'i を 2 から 5 まで 1 ずつ増やしながら繰り返す:',
+                        '    もし Kion[i] > Kion[ichiban] ならば:',
+                        '        ichiban = i',
+                        '表示する(ichiban, "日めの", Kion[ichiban], "度")',
+                    ),
+                    probe: {
+                        line: 4,
+                        cols: ['i', 'Kion[i]', 'ichiban', 'Kion[ichiban]'],
+                    },
+                    given: [
+                        [1, 1, 1, 1],
+                        [1, 0, 0, 0],
+                        [1, 0, 0, 0],
+                        [1, 0, 0, 0],
+                    ],
+                    note: '4 日めの 26 度は、前の日の 25 度より高いですが、くらべる相手は「いままでの 1 番」の 27 度なので、ichiban は変わりません。5 日めで変わります。',
+                },
+                {
+                    id: 'array-index-l1-blank',
+                    kind: 'blank',
+                    title: '空欄を埋める',
+                    task: '空欄を選んで、いちばん寒い日の気温を表示しましょう',
+                    text: ['別の 5 日間の気温です。いちばん寒い日の気温を表示します。'],
+                    src: lines(
+                        'Kion = [24, 27, 22, 25, 23]',
+                        'ichiban = 1',
+                        'i を 2 から 5 まで 1 ずつ増やしながら繰り返す:',
+                        '    もし Kion[i] < 【ア】 ならば:',
+                        '        ichiban = 【イ】',
+                        '表示する("最低", 【ウ】, "度")',
+                    ),
+                    blanks: {
+                        ア: ['Kion[i - 1]', 'Kion[ichiban]', 'ichiban', 'Kion[1]'],
+                        イ: ['Kion[i]', 'i', 'ichiban', 'Kion[ichiban]'],
+                        ウ: ['ichiban', 'Kion[i]', 'Kion[ichiban]', 'i'],
+                    },
+                    key: {
+                        ア: 'Kion[ichiban]',
+                        イ: 'i',
+                        ウ: 'Kion[ichiban]',
+                    },
+                    why: {
+                        ア: {
+                            'Kion[i - 1]':
+                                'Kion[i - 1] は「前の日」の気温です。くらべたいのは「いままででいちばん寒い日」です。',
+                        },
+                    },
+                    note: 'Kion[i - 1] だと「前の日」とくらべてしまいます。「いままでの 1 番」は Kion[ichiban] です。',
+                },
+                {
+                    id: 'array-index-l1-edit',
+                    kind: 'edit',
+                    limits: { commandList: true },
+                    title: '書きかえる',
+                    task: '同じ気温なら、あとの日を選ぶように書きかえましょう',
+                    text: [
+                        '27 度の日が 2 日あります。いまは、先の日が選ばれます。',
+                        '「4日めの27度」と表示されれば完成です。',
+                    ],
+                    src: lines(
+                        'Kion = [24, 27, 25, 27, 23]',
+                        'ichiban = 1',
+                        'i を 2 から 5 まで 1 ずつ増やしながら繰り返す:',
+                        '    もし Kion[i] > Kion[ichiban] ならば:',
+                        '        ichiban = i',
+                        '表示する(ichiban, "日めの", Kion[ichiban], "度")',
+                    ),
+                    answer: lines(
+                        'Kion = [24, 27, 25, 27, 23]',
+                        'ichiban = 1',
+                        'i を 2 から 5 まで 1 ずつ増やしながら繰り返す:',
+                        '    もし Kion[i] >= Kion[ichiban] ならば:',
+                        '        ichiban = i',
+                        '表示する(ichiban, "日めの", Kion[ichiban], "度")',
+                    ),
+                    alt: [
+                        ['[24, 27, 25, 27, 23]', '[30, 21, 30, 22, 30]'],
+                        ['[24, 27, 25, 27, 23]', '[29, 24, 28, 29, 27]'],
+                        ['[24, 27, 25, 27, 23]', '[24, 27, 23, 25, 22]'],
+                        // 1 日めだけがいちばん暑い（1 日めを見ない書き方を断る）
+                        ['[24, 27, 25, 27, 23]', '[30, 21, 25, 22, 28]'],
+                    ],
+                    traps: [
+                        ['> Kion[ichiban]', '> Kion[i - 1]'],
+                        ['> Kion[ichiban]', '>= Kion[i - 1]'],
+                        ['> Kion[ichiban]', '>= Kion[1]'],
+                        ['> Kion[ichiban]', '>= Kion[2]'],
+                        ['> Kion[ichiban]', '> 25'],
+                        ['ichiban = 1', 'ichiban = 4'],
+                        ['> Kion[ichiban]', '== 27'],
+                        ['> Kion[ichiban]', '>= 27'],
+                    ],
+                    hints: [
+                        '左のプログラムを書きかえる問題です。変えるのは (04) 行目の条件だけです。4 日めが来たとき、(04) の条件は「27 > 27」です。合いますか。',
+                        '同じ値のときも選ぶには、条件の記号を変えます。',
+                        '「>」を「>=」（以上）に書きかえます。',
+                    ],
+                    note: '「>」なら先の日、「>=」ならあとの日が残ります。',
+                },
+            ],
+        },
+        {
+            id: 'array-index-l2',
+            title: '前の日とくらべる',
+            steps: [
+                {
+                    id: 'array-index-l2-table',
+                    kind: 'table',
+                    title: '表を埋める',
+                    task: '動かす前に、変数の表を埋めましょう',
+                    text: [
+                        '5 日間に歩いた歩数です（単位は千歩）。前の日との差を sa に、増えた回数を fueta に入れます。',
+                        '(05)〜(06) 行目が終わったときの値を書きましょう。減ったときの差は「-1」のように書きます。',
+                    ],
+                    src: lines(
+                        'Hosu = [3, 5, 4, 8, 6]',
+                        'fueta = 0',
+                        'i を 2 から 5 まで 1 ずつ増やしながら繰り返す:',
+                        '    sa = Hosu[i] - Hosu[i - 1]',
+                        '    もし sa > 0 ならば:',
+                        '        fueta = fueta + 1',
+                        '表示する(fueta, "回増えた")',
+                    ),
+                    probe: {
+                        line: 5,
+                        cols: ['i', 'Hosu[i]', 'Hosu[i - 1]', 'sa', 'fueta'],
+                    },
+                    given: [
+                        [1, 1, 1, 1, 1],
+                        [1, 0, 0, 0, 0],
+                        [1, 0, 0, 0, 0],
+                        [1, 0, 0, 0, 0],
+                    ],
+                    note: 'こんどは「前の日」とくらべるので、Hosu[i - 1] を使います。「いままでの 1 番」とくらべるときとは、番号がちがいます。',
+                },
+                {
+                    id: 'array-index-l2-blank',
+                    kind: 'blank',
+                    title: '空欄を埋める',
+                    task: '空欄を選んで、いちばん大きく増えた日を表示しましょう',
+                    text: ['別の 5 日間の歩数です。前の日からいちばん大きく増えた日と、増えた分を表示します。'],
+                    src: lines(
+                        'Hosu = [12, 4, 9, 11, 8]',
+                        'saidai = 0',
+                        'hi = 0',
+                        'i を 2 から 5 まで 1 ずつ増やしながら繰り返す:',
+                        '    もし Hosu[i] - 【ア】 > saidai ならば:',
+                        '        saidai = 【イ】',
+                        '        hi = 【ウ】',
+                        '表示する(hi, "日めに", saidai, "千歩増えた")',
+                    ),
+                    blanks: {
+                        ア: ['Hosu[1]', 'Hosu[i - 1]', 'saidai', 'i - 1'],
+                        イ: ['Hosu[i]', 'Hosu[i - 1]', 'i', 'Hosu[i] - Hosu[i - 1]'],
+                        ウ: ['i', 'i - 1', 'saidai', 'Hosu[i]'],
+                    },
+                    key: {
+                        ア: 'Hosu[i - 1]',
+                        イ: 'Hosu[i] - Hosu[i - 1]',
+                        ウ: 'i',
+                    },
+                    note: 'saidai には「増えた分」、hi には「何日めか」を入れます。値と番号を分けて考えます。',
+                },
+                {
+                    id: 'array-index-l2-edit',
+                    kind: 'edit',
+                    limits: { commandList: true },
+                    title: '直す',
+                    task: '途中で止まるプログラムを、直しましょう',
+                    text: [
+                        '増えた回数を数えるプログラムですが、動かすと (04) 行目で止まります。配列の番号は 1 から始まることを思い出して、くり返しの 1 回めを確かめましょう。',
+                        '「2回増えた」と表示されれば完成です。',
+                    ],
+                    src: lines(
+                        'Hosu = [3, 5, 4, 8, 6]',
+                        'fueta = 0',
+                        'i を 1 から 5 まで 1 ずつ増やしながら繰り返す:',
+                        '    sa = Hosu[i] - Hosu[i - 1]',
+                        '    もし sa > 0 ならば:',
+                        '        fueta = fueta + 1',
+                        '表示する(fueta, "回増えた")',
+                    ),
+                    answer: lines(
+                        'Hosu = [3, 5, 4, 8, 6]',
+                        'fueta = 0',
+                        'i を 2 から 5 まで 1 ずつ増やしながら繰り返す:',
+                        '    sa = Hosu[i] - Hosu[i - 1]',
+                        '    もし sa > 0 ならば:',
+                        '        fueta = fueta + 1',
+                        '表示する(fueta, "回増えた")',
+                    ),
+                    alt: [
+                        ['[3, 5, 4, 8, 6]', '[1, 2, 3, 4, 5]'],
+                        ['[3, 5, 4, 8, 6]', '[9, 8, 8, 3, 4]'],
+                    ],
+                    traps: [
+                        ['から 5 まで', 'から 4 まで'],
+                        ['2 から', '3 から'],
+                        ['Hosu[i - 1]', 'Hosu[1]'],
+                        ['> 0', '>= 0'],
+                    ],
+                    hints: [
+                        '左のプログラムを書きかえる問題です。変えるのは (03) 行目だけです。',
+                        '1 日めには、前の日がありません。くらべられるのは何日めからですか。',
+                        '「1 から 5 まで」を「2 から 5 まで」に直します。',
+                    ],
+                    note: '「1 つ前」を使うときは、2 番めから始めます。番号 0 は、この配列にはありません。',
+                },
+            ],
+        },
+        {
+            id: 'array-index-l3',
+            title: '食堂でいちばん売れたもの',
+            steps: [
+                {
+                    id: 'array-index-l3-table',
+                    kind: 'table',
+                    title: '表を埋める',
+                    task: '動かす前に、変数の表を埋めましょう',
+                    text: [
+                        '食堂の注文を、1: カレー、2: うどん、3: 定食、4: ラーメン の番号で記録しました。配列 Chumon の i 番目が、i 人目の注文です。配列の番号は 1 から始まります。',
+                        '(05) 行目が終わったときの値を書きましょう。',
+                    ],
+                    src: lines(
+                        'Chumon = [2, 4, 2, 3, 4, 2, 1]',
+                        'Kazu = [0, 0, 0, 0]',
+                        'i を 1 から 7 まで 1 ずつ増やしながら繰り返す:',
+                        '    s = Chumon[i]',
+                        '    Kazu[s] = Kazu[s] + 1',
+                    ),
+                    probe: {
+                        line: 5,
+                        cols: ['i', 's', 'Kazu[1]', 'Kazu[2]', 'Kazu[3]', 'Kazu[4]'],
+                    },
+                    given: [
+                        [1, 1, 1, 1, 1, 1],
+                        [1, 0, 0, 0, 0, 0],
+                        [1, 1, 1, 1, 1, 1],
+                        [1, 1, 1, 1, 1, 1],
+                        [1, 0, 0, 0, 0, 0],
+                        [1, 0, 0, 0, 0, 0],
+                        [1, 1, 1, 1, 1, 1],
+                    ],
+                    note: 'i は「何人目か」、s は「何の注文か」です。増えるのは、s 番目の Kazu だけです。',
+                },
+                {
+                    id: 'array-index-l3-blank',
+                    kind: 'blank',
+                    title: '空欄を埋める',
+                    task: '空欄を選んで、いちばん売れたものを表示しましょう',
+                    text: [
+                        'いちばん売れたものの名前を表示します。ichiban には、いちばん多いものの「番号」を入れます。',
+                    ],
+                    src: lines(
+                        'Chumon = [2, 4, 2, 3, 4, 2, 1]',
+                        'Namae = ["カレー", "うどん", "定食", "ラーメン"]',
+                        'Kazu = [0, 0, 0, 0]',
+                        'i を 1 から 7 まで 1 ずつ増やしながら繰り返す:',
+                        '    s = Chumon[i]',
+                        '    Kazu[【ア】] = Kazu[【ア】] + 1',
+                        'ichiban = 1',
+                        's を 2 から 4 まで 1 ずつ増やしながら繰り返す:',
+                        '    もし Kazu[s] > 【イ】 ならば:',
+                        '        ichiban = s',
+                        '表示する("1位は", 【ウ】)',
+                    ),
+                    showTable: 'array-index-l3-table',
+                    blanks: {
+                        ア: ['i', 's', 'Chumon[s]', 'ichiban'],
+                        イ: ['Kazu[1]', 'Kazu[ichiban]', 'Kazu[s - 1]', 'Chumon[s]'],
+                        ウ: ['ichiban', 'Kazu[ichiban]', 'Namae[ichiban]', 'Namae[s]'],
+                    },
+                    key: {
+                        ア: 's',
+                        イ: 'Kazu[ichiban]',
+                        ウ: 'Namae[ichiban]',
+                    },
+                    why: {
+                        イ: {
+                            'Kazu[s - 1]':
+                                'Kazu[s - 1] は「1 つ前の番号のもの」の数です。くらべたいのは「いままででいちばん多いもの」です。',
+                        },
+                    },
+                    note: 'ichiban は番号です。数をくらべるときは Kazu[ichiban]、名前を出すときは Namae[ichiban] と、番号を使って配列から取り出します。',
+                },
+                {
+                    id: 'array-index-l3-edit',
+                    kind: 'edit',
+                    limits: { commandList: true },
+                    title: '書き足す',
+                    task: '売り上げの合計も表示しましょう',
+                    text: [
+                        '売り上げの合計も表示します。Nedan は、カレー・うどん・定食・ラーメンの値段です。',
+                        '「売り上げ3000円」とだけ表示されれば完成です。',
+                    ],
+                    src: lines(
+                        'Chumon = [2, 4, 2, 3, 4, 2, 1]',
+                        'Nedan = [400, 300, 500, 600]',
+                        'uriage = 0',
+                        'i を 1 から 7 まで 1 ずつ増やしながら繰り返す:',
+                        '    s = Chumon[i]',
+                        '表示する("売り上げ", uriage, "円")',
+                    ),
+                    answer: lines(
+                        'Chumon = [2, 4, 2, 3, 4, 2, 1]',
+                        'Nedan = [400, 300, 500, 600]',
+                        'uriage = 0',
+                        'i を 1 から 7 まで 1 ずつ増やしながら繰り返す:',
+                        '    s = Chumon[i]',
+                        '    uriage = uriage + Nedan[s]',
+                        '表示する("売り上げ", uriage, "円")',
+                    ),
+                    alt: [['[2, 4, 2, 3, 4, 2, 1]', '[4, 4, 3, 1, 3, 4, 3]']],
+                    traps: [
+                        ['+ Nedan[s]', '+ Nedan[1]'],
+                        ['+ Nedan[s]', '+ s'],
+                        ['    uriage = uriage', 'uriage = uriage'],
+                    ],
+                    hints: [
+                        '左のプログラムを書きかえる問題です。足りない計算を 1 行足します。1 人ぶんの注文を見るたびに、その値段を uriage に足します。',
+                        '値段は Nedan から取り出します。番号に使うのは、i と s のどちらですか。',
+                        '「s = Chumon[i]」のすぐ下に、同じ字下げで「uriage = uriage + Nedan[s]」と書きます。',
+                    ],
+                    note: 'Nedan[i] と書くと、5 人目で「番号が 5 になりました」と止まります。Nedan は 4 つしか無いからです。',
+                },
+            ],
+        },
+    ],
+};

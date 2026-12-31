@@ -92,7 +92,11 @@ const LESSONS = [
 
 // レッスン 0（画面の部分を覚える warmup）の外のチャレンジ。「試すヒントが最後」「帽子のブロックを描く」「プログラムを入れる」の
 // 決まりは、ブロックを置いて作るチャレンジのもの（レッスン 0 はパレット・コードエリアで押して試す・タブを開く・クイズに答える）
-const countedChallenges = () => COURSES.flatMap((course) => course.lessons.flatMap((lesson) => lesson.challenges));
+// （答えを書く問題は、ブロックを置かずに答えを書くので除く）
+const countedChallenges = () =>
+    COURSES.flatMap((course) => course.lessons.flatMap((lesson) => lesson.challenges)).filter(
+        (c) => !c.answerProblem,
+    );
 // レッスン 0（warmup）もふくめた全部のチャレンジ
 const allChallenges = () => COURSES.flatMap((course) => courseLessons(course).flatMap((lesson) => lesson.challenges));
 
@@ -330,6 +334,8 @@ describe('the pictures of the question and hint blocks (#5054)', () => {
     const all = COURSES.flatMap((course) =>
         courseLessons(course)
             .flatMap((lesson) => lesson.challenges)
+            // 答えを書く問題には、ヒントのブロックも goal も無い
+            .filter((challenge) => !challenge.answerProblem)
             .map((challenge) => ({ id: challenge.id, course, challenge })),
     );
 
@@ -521,6 +527,7 @@ describe('lesson courses', () => {
             quiz: null,
             partQuiz: null,
             readinessCheck: null,
+            answerProblem: null,
             activityDiagram: false,
             partner: null,
             roles: false,
@@ -1266,6 +1273,8 @@ describe('lesson courses', () => {
             const ids = COURSES.flatMap(courseLessons)
                 .flatMap((l) => l.challenges)
                 .flatMap((c) => c.steps)
+                // 答えを書く問題のヒントは、文言の id ではなく日本語のデータ（text）を持つ
+                .filter((step) => step.title)
                 .map((step) => step.title.id);
             const naming = (table, word) => ids.filter((id) => table[id].includes(word));
             expect(naming(ja, '「ステージ」')).toEqual([]);

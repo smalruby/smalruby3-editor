@@ -3,6 +3,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 import { connect } from 'react-redux';
 import { STAGE_DISPLAY_SIZES } from '../../lib/layout-constants.js';
+import { useIsLessonProgramShown } from '../../lib/lessons/answer-problems/lesson-program.js';
 import { getStageDimensions } from '../../lib/screen-utils.js';
 import { useStripLinkFocus } from '../../lib/use-strip-link-focus.js';
 import { isKoshienColumnActive, isKoshienGameAvailable } from '../../reducers/koshien-mock-panel.js';
@@ -94,7 +95,9 @@ const JapaneseRightColumn = ({
         },
         [consoleVisible, notePress, onHideConsole],
     );
-    const column = japaneseColumn || consoleVisible;
+    // the answers of a lesson have the right column, and the place of the console is in them (containers/lesson-answer.jsx)
+    const answersShown = useIsLessonProgramShown();
+    const column = (japaneseColumn || consoleVisible) && !answersShown;
     const targetsShown = !consoleVisible && (!japaneseColumn || targetsOpen);
     const linkOpens = consoleVisible || !targetsOpen;
     const name = isStage ? intl.formatMessage(messages.stage) : targetName || '';
