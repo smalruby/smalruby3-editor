@@ -116,9 +116,14 @@ const KEEP_KEYS = new Set([
  */
 export const swapChallengeRoles = (challenge) => {
     const { roleSwapped, ...rest } = challenge;
-    // 課題の文の言葉（taskParts の words）は文と同じに入れかえ、条件（goal）は判定と同じくそのまま
+    // 課題の文の言葉（taskParts の words）は文と同じに入れかえ、条件（goal）は判定と同じくそのまま。役で印がちがう言葉だけは
+    // goalAsShimacat と取りかえる（全部の言葉ができたかは役で変わらないので、チャレンジの goal は変えない・#5934）
     if (rest.taskParts) {
-        rest.taskParts = rest.taskParts.map((part) => ({ ...part, words: swapValue(part.words) }));
+        rest.taskParts = rest.taskParts.map((part) => ({
+            ...part,
+            words: swapValue(part.words),
+            ...(part.goalAsShimacat && { goal: part.goalAsShimacat, goalAsShimacat: part.goal }),
+        }));
     }
     const swapped = Object.fromEntries(
         Object.entries(rest).map(([key, value]) => [key, KEEP_KEYS.has(key) ? value : swapValue(value)]),

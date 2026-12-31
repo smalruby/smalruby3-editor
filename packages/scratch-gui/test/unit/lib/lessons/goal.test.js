@@ -253,6 +253,42 @@ describe('uses', () => {
         expect(satisfied(goal, fromPartner)).toBe(true);
     });
 
+    test('notEchoed fails while this project receives the message and nobody else has sent it (#5934)', () => {
+        const goal = [{ type: 'notEchoed', message: ['Theirs'], from: ['Mine', 'Theirs'] }];
+        const receiving = (...receivedMessages) => snapshot({ receivedMessages });
+        const facts = createFacts();
+        expect(satisfied(goal, facts, receiving('Mine'))).toBe(true);
+        expect(satisfied(goal, facts, receiving('theirs'))).toBe(false);
+        // 自分で送った合図・ハットを押して動かしたものは、相手からの合図ではない
+        recordStart(facts, { trigger: { ...received('Theirs'), stackClick: true }, targetId: 'cat' });
+        run(facts, clicked, [['event_broadcast', { BROADCAST_OPTION: 'Theirs' }]]);
+        recordStart(facts, { trigger: received('Theirs'), targetId: 'cat' });
+        expect(satisfied(goal, facts, receiving('Theirs'))).toBe(false);
+        recordStart(facts, { trigger: received('Mine'), targetId: 'cat' });
+        expect(satisfied(goal, facts, receiving('Theirs'))).toBe(true);
+        expect(validateGoal(goal)).toEqual([]);
+        expect(validateGoal([{ type: 'notEchoed' }])).toEqual([
+            'goal[0]: notEchoed.message must be a message name or an array of names',
+        ]);
+    });
+
+    test('notEchoed with sending fails only while this project both sends and receives the message (#5934)', () => {
+        const goal = [
+            { type: 'notEchoed', message: ['Theirs', 'theirs_en'], from: ['Mine', 'Theirs'], sending: true },
+        ];
+        const project = (sentMessages, receivedMessages) => snapshot({ sentMessages, receivedMessages });
+        const facts = createFacts();
+        expect(satisfied(goal, facts, project(['Mine'], ['Theirs']))).toBe(true);
+        expect(satisfied(goal, facts, project(['theirs_en'], ['Theirs']))).toBe(true);
+        expect(satisfied(goal, facts, project(['Mine', 'theirs'], ['Theirs']))).toBe(false);
+        recordStart(facts, { trigger: received('Theirs'), targetId: 'cat' });
+        expect(satisfied(goal, facts, project(['Theirs'], ['Theirs']))).toBe(true);
+        expect(validateGoal(goal)).toEqual([]);
+        expect(validateGoal([{ ...goal[0], sending: 'yes' }])).toEqual([
+            'goal[0]: notEchoed.sending must be true or false',
+        ]);
+    });
+
     test('uses with not looks at the newest run of the trigger only (#1645)', () => {
         const goal = [
             {
@@ -815,7 +851,7 @@ describe('validateGoal', () => {
             { type: 'extension' },
         ]);
         expect(errors).toEqual([
-            'goal[0]: type must be one of uses, said, splitSaid, answered, variable, list, sprites, costumes, extension, moved, currentCostume, tab, partQuiz, readinessCheck, boardCommand, sensorRead, rubyEdited, koshien, anyOf',
+            'goal[0]: type must be one of uses, said, splitSaid, answered, variable, list, sprites, costumes, extension, moved, currentCostume, tab, partQuiz, readinessCheck, boardCommand, sensorRead, rubyEdited, koshien, notEchoed, anyOf',
             'goal[1]: uses.blocks must be a non-empty array',
             'goal[2].blocks[0]: opcode is required',
             "goal[2]: trigger.target must be 'stage' or 'sprite'",

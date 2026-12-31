@@ -28,6 +28,9 @@
 //   koshien   甲子園の練習ゲームの状態（自分のプレイヤー）。ゴールしたか・何ターンでゴールしたか・スコア・取ったアイテム・
 //             減点アイテムを取っていないか（snapshot.koshien。見張りを始めてから届いた状態だけ）。手で 1 つずつ押して動かしても、
 //             プログラムで動かしても同じに判定する
+//   notEchoed 相手から受け取る合図（message）を、自分の作品の中だけで回していない: その名前を受け取るスクリプトが
+//             無いか、相手からの合図（from。無ければ message）がもう届いた（trigger の sentBy: 'remote' と同じ見方）。▼ をまちがえて相手の名前で
+//             送ったことを見分ける（#5934）。`sending: true` なら、いまのプログラムがその名前を送りもするときだけ
 //   anyOf     `options`（goal の配列）のどれか 1 つを満たした（作り方が何通りもあるとき。例: 「ずっと」＋「もし」でも、
 //             傾いたときのハットでもよい・#2852）
 //
@@ -52,6 +55,7 @@ export const CONDITION_TYPES = Object.freeze([
     'sensorRead',
     'rubyEdited',
     'koshien',
+    'notEchoed',
     'anyOf',
 ]);
 
@@ -175,6 +179,8 @@ export const createFacts = () => ({
     step: 0,
     // メッセージ名（大文字）→ 最後に送ったターゲット id
     lastBroadcast: {},
+    // この作品のスクリプトが送ったのではない（相手から届いた）メッセージの名前（大文字）。始まりの記録は上限で消えるので分ける
+    fromOthers: new Set(),
     // 拡張機能（Studuino）が基板に出した命令。出した時点で最後に読んでいたセンサーの値を一緒に持つ（#2193）
     boardCommands: [],
     // 拡張機能（Studuino）が読んだセンサーの値
@@ -209,6 +215,10 @@ const describeStart = (facts, info) => {
     if (start.trigger.hat === 'event_whenbroadcastreceived' && !isUnset(fields.BROADCAST_OPTION)) {
         const sender = facts.lastBroadcast[upper(fields.BROADCAST_OPTION)];
         start.broadcaster = isUnset(sender) ? null : sender;
+        // ハットを押して動かしたものは、届いたのではない
+        if (start.broadcaster === null && !start.trigger.stackClick) {
+            facts.fromOthers.add(upper(fields.BROADCAST_OPTION));
+        }
     }
     return start;
 };
@@ -969,6 +979,16 @@ export const evaluateCondition = (condition, facts, snapshot) => {
             return Boolean(facts && facts.ranAfterRubyEdit);
         case 'koshien':
             return evaluateKoshien(condition, snapshot);
+        case 'notEchoed': {
+            const names = [].concat(condition.message).map(upper);
+            const inProgram = (key) => new Set(((snapshot && snapshot[key]) || []).map(upper));
+            const received = inProgram('receivedMessages');
+            const sent = condition.sending ? inProgram('sentMessages') : null;
+            return (
+                !names.some((name) => received.has(name) && (!sent || sent.has(name))) ||
+                [].concat(condition.from || condition.message).some((name) => facts.fromOthers.has(upper(name)))
+            );
+        }
         case 'anyOf':
             return condition.options.some((option) => evaluateGoal(option, facts, snapshot).satisfied);
         default:
@@ -1359,6 +1379,17 @@ const validateConditions = (goal, path) => {
                 break;
             case 'koshien':
                 errors.push(...validateKoshien(condition, at));
+                break;
+            case 'notEchoed':
+                if (!isVariableName(condition.message)) {
+                    errors.push(`${at}: notEchoed.message must be a message name or an array of names`);
+                }
+                if (!isUnset(condition.from) && !isVariableName(condition.from)) {
+                    errors.push(`${at}: notEchoed.from must be a message name or an array of names`);
+                }
+                if (!isUnset(condition.sending) && typeof condition.sending !== 'boolean') {
+                    errors.push(`${at}: notEchoed.sending must be true or false`);
+                }
                 break;
             case 'anyOf':
                 if (!Array.isArray(condition.options) || condition.options.length === 0) {

@@ -4,7 +4,8 @@
  * challenge-goals-per-locale-chat.test.js、細かい場面は challenge-task-parts-chat.test.js（VM を動かさない見立て）。
  */
 import { findChallenge, localizeCode } from '../../../../src/lib/lessons/courses';
-import { insert, prepareRun, quitVm, sleep, until } from '../../../helpers/lesson-goal-run';
+import { ROLES, challengeForRole, swapRoleText } from '../../../../src/lib/lessons/role-swap';
+import { LOCALES, insert, prepareRun, quitVm, sleep, until } from '../../../helpers/lesson-goal-run';
 
 const DONE = null;
 const SM = '$シマラビのメッセージ';
@@ -365,7 +366,7 @@ describe('the phrases of the course "chat-wo-tsukurou" on a real VM', () => {
         await ctx.partnerPress(1);
         await sleep(100);
         expect(ctx.isSatisfied()).toBe(false);
-        expect(firstNotDone(ctx, id)).toBe('「シマネコがよんだ」を受け取ったら');
+        expect(firstNotDone(ctx, id)).toBe('メッセージ「シマラビがよんだ」を送り');
 
         // まちがいを直さずに、ほかの所を変えただけでは進まない
         vm.runtime.emitProjectChanged();
@@ -377,6 +378,152 @@ describe('the phrases of the course "chat-wo-tsukurou" on a real VM', () => {
         await ctx.clickSprite('Shimacat');
         await ctx.partnerPress(1);
         expect(await until(ctx.isSatisfied, 3000)).toBe(true);
+    }, 20000);
+
+    // 送る ▼ を相手の名前にまちがえた（#5934）。5-1・5-5 とも、どちらの役でも、どの言語でも同じ
+    const PAIRS = [
+        ['chat-l5-read-receipt', 'メッセージ「シマラビがよんだ」を送り', '「シマネコがよんだ」を受け取ったら', 1],
+        ['chat-l5-stamp', 'メッセージ「シマラビのスタンプ」を送る', '「シマネコのスタンプ」を受け取ったら', 0],
+    ];
+    // 作品を用意する。change(コード, 自分の名前, 相手の名前) で、答えのプログラムを書きかえる
+    const preparePair = async (id, locale, role, change) => {
+        const button = PAIRS.find(([one]) => one === id)[3];
+        const challenge = challengeForRole(findChallenge(id).challenge, role);
+        const localized = (code) => localizeCode(code, locale);
+        const theirs = localized(challenge.partner.buttons[button].broadcast);
+        const mine = swapRoleText(theirs);
+        const edit = (code) => change(localized(code), mine, theirs);
+        const codes = {
+            code: edit(challenge.code),
+            sprites: Object.fromEntries(challenge.spriteCodes.map(({ sprite, code }) => [sprite, edit(code)])),
+        };
+        const { ctx } = await prepareRun(id, locale, codes, { role });
+        vm = ctx.vm;
+        const words = (ja) => (role === ROLES.SHIMACAT ? swapRoleText(ja) : ja);
+        const changeSent = (from, to) => {
+            vm.runtime.targets.forEach(({ blocks }) =>
+                Object.values(blocks._blocks)
+                    .filter((block) => block.opcode === 'event_broadcast_menu')
+                    .filter((block) => block.fields.BROADCAST_OPTION.value === from)
+                    .forEach((block) => {
+                        const variable = vm.runtime.getTargetForStage().lookupBroadcastByInputValue(to);
+                        block.fields.BROADCAST_OPTION.value = to;
+                        block.fields.BROADCAST_OPTION.id = variable ? variable.id : null;
+                        blocks.resetCache();
+                    }),
+            );
+            vm.runtime.emitProjectChanged();
+        };
+        return {
+            ctx,
+            isDone: (ja) => ctx.doneWords().includes(words(ja)),
+            click: () => (id === 'chat-l5-stamp' ? ctx.click() : ctx.clickSprite('Shimacat')),
+            fromPartner: async () => {
+                if (id === 'chat-l5-read-receipt') await ctx.partnerPress(0);
+                await ctx.partnerPress(button);
+                await sleep(100);
+            },
+            // 送る ▼ を直す・まちがえる
+            fix: () => changeSent(theirs, mine),
+            mistake: () => changeSent(mine, theirs),
+        };
+    };
+    const sendTheirs = (code, mine, theirs) => code.replaceAll(`broadcast("${mine}")`, `broadcast("${theirs}")`);
+    const EVERY = PAIRS.flatMap(([id, send, receive]) =>
+        Object.values(ROLES).flatMap((role) => LOCALES.map((locale) => [id, role, locale, send, receive])),
+    );
+
+    test.each(EVERY)(
+        '%s (%s, %s): sending the name of the other side is not done until it is fixed',
+        async (id, role, locale, send, receive) => {
+            const run = await preparePair(id, locale, role, sendTheirs);
+            await run.click();
+            await sleep(100);
+            expect(run.isDone(send)).toBe(false);
+            await run.fromPartner();
+            expect(run.isDone(send)).toBe(false);
+            expect(run.isDone(receive)).toBe(false);
+            expect(run.ctx.isSatisfied()).toBe(false);
+
+            run.fix();
+            await run.click();
+            await sleep(100);
+            expect(run.isDone(send)).toBe(true);
+            await run.fromPartner();
+            expect(await until(run.ctx.isSatisfied, 4000)).toBe(true);
+        },
+        20000,
+    );
+
+    // これまで「できた！」が出ていた作品は、これまでどおり出す
+    test.each(PAIRS)(
+        '%s: still passes when the message of the other side came first',
+        async (id, send) => {
+            const run = await preparePair(id, 'ja', ROLES.SHIMARABY, sendTheirs);
+            await run.fromPartner();
+            // 5-5 は、コスチュームをもどし終わるまで待つ（途中で受け取ると、はじめからやり直しになる）
+            if (id === 'chat-l5-stamp') await sleep(2300);
+            await run.click();
+            await sleep(100);
+            expect(run.isDone(send)).toBe(true);
+            expect(await until(run.ctx.isSatisfied, 4000)).toBe(true);
+        },
+        20000,
+    );
+
+    // 受け取る ▼ のほうをまちがえたときは、「送る」はできている
+    test.each(PAIRS)(
+        '%s: receiving my own name leaves the phrase of sending done',
+        async (id, send, receive) => {
+            const run = await preparePair(id, 'ja', ROLES.SHIMARABY, (code, mine, theirs) =>
+                code.replaceAll(`when_receive("${theirs}")`, `when_receive("${mine}")`),
+            );
+            await run.click();
+            await sleep(100);
+            expect(run.isDone(send)).toBe(true);
+            expect(run.isDone(receive)).toBe(false);
+        },
+        20000,
+    );
+
+    // 一度正しく送ったあとで ▼ をまちがえたときも、直すまで「まだ」（自分の画面で動くように見えるので、変えてしまいやすい）
+    test.each(PAIRS.flatMap(([id, send]) => Object.values(ROLES).map((role) => [id, role, send])))(
+        '%s (%s): the phrase of sending goes back when the right name is changed to the wrong one',
+        async (id, role, send) => {
+            const run = await preparePair(id, 'ja', role, (code) => code);
+            await run.click();
+            await sleep(100);
+            expect(run.isDone(send)).toBe(true);
+
+            run.mistake();
+            await run.click();
+            await run.fromPartner();
+            expect(run.isDone(send)).toBe(false);
+            expect(run.ctx.isSatisfied()).toBe(false);
+
+            run.fix();
+            await sleep(100);
+            expect(run.isDone(send)).toBe(true);
+            await run.fromPartner();
+            expect(await until(run.ctx.isSatisfied, 4000)).toBe(true);
+        },
+        20000,
+    );
+
+    // 受け取るスクリプトをまだ作っていないときに一度できても、作ったあとでまちがいが分かれば「まだ」に戻す
+    test('chat-l5-stamp: the phrase of sending goes back when the receiving script is added', async () => {
+        const [id, send] = PAIRS[1];
+        const run = await preparePair(id, 'ja', ROLES.SHIMARABY, (code, mine, theirs) =>
+            sendTheirs(code, mine, theirs).replaceAll(`when_receive("${theirs}")`, 'when_receive("メモ")'),
+        );
+        await run.click();
+        await sleep(100);
+        expect(run.isDone(send)).toBe(true);
+        const shimacat = vm.runtime.targets.find((t) => t.isOriginal && t.getName() === 'Shimacat');
+        await insert(vm, shimacat, 'when_receive("シマネコのスタンプ") do\n  switch_costume("shimacat-b")\nend\n');
+        vm.runtime.emitProjectChanged();
+        await sleep(100);
+        expect(run.isDone(send)).toBe(false);
     }, 20000);
 
     test('chat-l4-send-repeat: a saved project goes on after it is loaded', async () => {
