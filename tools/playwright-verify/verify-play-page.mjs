@@ -55,13 +55,35 @@ const makeProject = async () => {
 const context = await browser.newContext({
     viewport: { width: 667, height: 320 }, hasTouch: true, isMobile: true, locale: 'ja-JP',
 });
-const page = await context.newPage();
+const mainPage = await context.newPage();
+const page = mainPage;
 page.on('pageerror', (error) => check('画面のエラーが無い', false, error.message));
 const requests = [];
 page.on('request', (request) => requests.push(request.url()));
 
+/** 1 つの拡張機能のブロックだけがある作品。 */
+const makeExtensionProject = async (id) => {
+    const zip = await JSZip.loadAsync(await makeProject());
+    const project = JSON.parse(await zip.file('project.json').async('string'));
+    project.extensions = [id];
+    project.monitors = [];
+    project.targets.find((target) => !target.isStage).blocks = {
+        a: {
+            opcode: `${id}_check`, next: null, parent: null, inputs: {}, fields: {}, shadow: false, topLevel: true, x: 0, y: 0,
+        },
+    };
+    zip.file('project.json', JSON.stringify(project));
+    return zip.generateAsync({ type: 'nodebuffer' });
+};
+
+/** このページが知っている拡張機能の id。 */
+const extensionIds = [
+    ...readFileSync(resolve(here, '../../packages/scratch-gui/src/play/extension-chunks.js'), 'utf8')
+        .matchAll(/^ {4}(\w+): \{\n {8}folder:/gm),
+].map(([, id]) => id);
+
 /** まねの API。QR の値・合言葉と、やめる・出し直す・片づける操作を返す。 */
-const mockShares = async (project) => {
+const mockShares = async (project, page = mainPage) => {
     let available = true;
     const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
     const projectUrl = 'https://play.example.com/project.sb3';
@@ -78,7 +100,7 @@ const mockShares = async (project) => {
     });
     return {
         issue: async () => {
-            const again = await shares.issue();
+            available = true;
             return { shareId: 'share1', code: 'abcd2345' };
         },
         stop: async () => {
@@ -174,6 +196,7 @@ try {
     await cdp.send('Network.setCacheDisabled', { cacheDisabled: false });
     check('QR コードの値が URL に残らない', !page.url().includes('#'), page.url());
     check('使わない拡張機能を読まない', !requests.some((url) => url.includes('play-ext-')));
+    check('画面の題が日本語', (await page.title()) === 'スモウルビーの作品');
     await shot('start');
 
     await page.reload();
@@ -234,6 +257,26 @@ try {
 
     await page.goBack();
     check('ブラウザの戻るで、前のページに戻る', page.url().endsWith('/404.html'), page.url());
+
+    // どの拡張機能の作品も開ける（本体の書き出し方が拡張機能ごとに違うので、全部を読んでみる）。3 画面ずつ並べる
+    if (!onStg) {
+        check('拡張機能の id を見つけた', extensionIds.length > 15, `${extensionIds.length} 個`);
+        const waiting = [...extensionIds];
+        const openNext = async () => {
+            for (let id = waiting.shift(); id; id = waiting.shift()) {
+                const tab = await context.newPage();
+                await mockShares(await makeExtensionProject(id), tab);
+                await tab.goto(`${BASE_URL}/play/#${share.shareId}`);
+                await tab.getByTestId('play-start').tap({ timeout: 30000 });
+                const played = tab.getByTestId('play-restart');
+                await played.or(tab.getByText('いまは、開けません')).waitFor({ timeout: 30000 });
+                check(`${id} の作品が開ける`, await played.isVisible());
+                await tab.close();
+            }
+        };
+        await Promise.all([openNext(), openNext(), openNext()]);
+    }
+
     const after = await readStorage();
     check('localStorage が前後で同じ', before === after, before === after ? '' : `${before} → ${after}`);
 } finally {

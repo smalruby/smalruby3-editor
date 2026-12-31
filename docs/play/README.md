@@ -45,6 +45,7 @@
 - **エディタの `gui.js` を変えない。** `webpack.play.config.js` で別にビルドし、同じフォルダ（`build/`・`dist/`）に出す。`<base href="../">` で、JS と `static/` を一つ上のフォルダから読む。
 - **エディタの記録に触れない。** `page-setup.js` が、`localStorage` をこのページだけの入れ物に差しかえる。VM や storage の中のログの部品は、読みこんだだけで `localStorage` に書くため、書く所を 1 つずつ避けるのではなく、入り口で止める。
 - **カメラの許可の窓を出さない。** ステージより先に renderer をつなぐと、`containers/stage.jsx` は `VideoProvider` をつながない。
+  代わりに `no-camera.js` をつなぐ。何もつながないと、読みこんだだけでカメラを待つ拡張機能（顔認識）の作品が開けない。
 - **検索に出さない。** `noindex`（`scripts/seo/pages.json` の `exclude`）。
 
 ### 拡張機能
@@ -52,6 +53,7 @@
 VM は拡張機能を同期の `require` で読むので、そのままでは全部が最初の JS に入る。このページのビルドだけ、`require` の先を
 `extension-stub.js` に差しかえ、本体は `extension-chunks.js` が作品に合わせて取る。
 **VM に拡張機能を足したら `extension-chunks.js` にも足す**（足りないと `extension-chunks.test.js` が落ちる）。
+本当に開けるかは、下の画面の確かめが全部の拡張機能で見る。
 
 ### 大きさ
 
@@ -77,6 +79,7 @@ VM は拡張機能を同期の `require` で読むので、そのままでは全
 | `src/play/play-api.js` | 開く API |
 | `src/play/player.jsx`・`player-state.js`・`stage-size.js` | VM とステージをつなぐ・ステージが読む分だけの state・大きさ |
 | `src/play/extension-*.js` | 拡張機能を、使うときだけ読む |
+| `src/play/no-camera.js` | カメラの代わり |
 | `src/play/messages.js`・`scripts/play-l10n-loader.cjs` | 訳（scratch-l10n は日本語だけに縮める） |
 | `scripts/play-size-limit.cjs` | 大きさの見張り |
 

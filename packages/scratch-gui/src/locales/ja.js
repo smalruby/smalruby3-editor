@@ -3460,6 +3460,7 @@ export default {
     'gui.dnclPasteReport.autoCorrectOff': '自動置換：オフ',
 
     // The phone page that plays a shared work (/play/, docs/play/README.md)
+    'gui.play.title': 'スモウルビーの作品',
     'gui.play.unavailable': 'いまは、開けません',
     'gui.play.askAgain': '作った人に、もう一度 QR コードを出してもらってください。',
     'gui.play.code': '合言葉',

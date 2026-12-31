@@ -162,8 +162,9 @@ const loadExtensionChunks = (ids, chunks = EXTENSION_CHUNKS) =>
         ids.map(async (id) => {
             const { folder, load } = chunks[id];
             const module = await load();
-            // CommonJS の本体は、import() では `default` に入る
-            registry.register(folder, module.default || module);
+            // `require` が返すはずだった値にする。CommonJS の本体は、import() では `default` に入る。
+            // `blockClass` を書き出すもの（microbitMore・g2s）は、VM が `blockClass` を読むので、そのまま渡す。
+            registry.register(folder, module.blockClass ? module : module.default || module);
         }),
     );
 

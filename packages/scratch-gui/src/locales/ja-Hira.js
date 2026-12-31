@@ -2255,6 +2255,7 @@ export default {
     'gui.dnclPasteReport.autoCorrectOff': 'じどうちかん：オフ',
 
     // The phone page that plays a shared work (/play/, docs/play/README.md)
+    'gui.play.title': 'スモウルビーのさくひん',
     'gui.play.unavailable': 'いまは、ひらけません',
     'gui.play.askAgain': 'つくったひとに、もういちど QR コードをだしてもらってください。',
     'gui.play.code': 'あいことば',

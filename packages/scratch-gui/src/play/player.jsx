@@ -8,6 +8,7 @@ import AudioEngine from 'scratch-audio';
 import { ScratchStorage } from 'scratch-storage';
 import Stage from '../containers/stage.jsx';
 import { extensionIdsOf, loadExtensionChunks } from './extension-chunks.js';
+import noCamera from './no-camera.js';
 import { PlayError } from './play-api.js';
 import { createPlayerStore } from './player-state.js';
 import { applyStageScale, fitStageScale } from './stage-size.js';
@@ -61,6 +62,7 @@ const createPlayer = ({ locale, messages }) => {
     vm.attachAudioEngine(new AudioEngine());
     // ここで renderer をつなぐと、containers/stage.jsx は VideoProvider をつながない（カメラの許可の窓を出さない）。
     vm.attachRenderer(new Renderer(document.createElement('canvas')));
+    vm.setVideoProvider(noCamera);
     vm.renderer.draw();
     vm.setCompatibilityMode(true);
     vm.setLocale(locale, messages);

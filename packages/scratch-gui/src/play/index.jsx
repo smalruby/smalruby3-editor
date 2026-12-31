@@ -36,6 +36,8 @@ const share = (window.history.state && window.history.state.playShare) || null;
 const rememberShare = (playShare) => window.history.replaceState({ playShare }, '');
 
 messagesLoading.then((messages) => {
+    // index.ejs の題は日本語なので、英語の画面では替える
+    document.title = messages['gui.play.title'] || document.title;
     createRoot(document.getElementById('play')).render(
         <IntlProvider defaultLocale="en" locale={locale} messages={messages}>
             <PlayPage

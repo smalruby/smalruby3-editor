@@ -78,6 +78,20 @@ describe('PlayPage', () => {
         expect(await screen.findByText('2 回目')).toBeInTheDocument();
     });
 
+    test('does not show the empty code field again while it tries again after the start failed', async () => {
+        const open = jest
+            .fn()
+            .mockResolvedValueOnce({ projectName: '1 回目' })
+            .mockReturnValue(new Promise(() => {}));
+        show(makeProps({ share: null, open, start: jest.fn(() => Promise.reject(new PlayError('network'))) }));
+        fireEvent.change(screen.getByLabelText('合言葉'), { target: { value: 'abcd2345' } });
+        fireEvent.click(screen.getByRole('button', { name: '開く' }));
+        fireEvent.click(await screen.findByRole('button', { name: 'はじめる' }));
+        fireEvent.click(await screen.findByRole('button', { name: 'もう一度ためす' }));
+        expect(await screen.findByText('読みこんでいます…')).toBeInTheDocument();
+        expect(screen.queryByLabelText('合言葉')).not.toBeInTheDocument();
+    });
+
     test('asks for the code without a QR code, and opens the work with it', async () => {
         const props = makeProps({ share: null });
         show(props);

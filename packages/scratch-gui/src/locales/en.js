@@ -3139,6 +3139,7 @@ export default {
     'gui.dnclPasteReport.autoCorrectOff': 'Auto replace: off',
 
     // The phone page that plays a shared work (/play/, docs/play/README.md)
+    'gui.play.title': 'A work made with Smalruby',
     'gui.play.unavailable': 'This cannot be opened now',
     'gui.play.askAgain': 'Ask the person who made it to show the QR code again.',
     'gui.play.code': 'Code',

@@ -204,7 +204,7 @@ const PlayPage = ({ share: firstShare, loadPlayer, open, start, onShareChange })
                 </main>
             ) : (
                 <main className={styles.card}>
-                    {(phase === 'code' || (phase === 'opening' && !firstShare)) && (
+                    {(phase === 'code' || (phase === 'opening' && !share)) && (
                         <CodeForm busy={phase === 'opening'} failure={codeFailure} onSubmit={handleCode} />
                     )}
                     {phase === 'opening' && loading}

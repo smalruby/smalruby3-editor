@@ -56,4 +56,13 @@ describe('play extension chunks', () => {
         expect(registry.get('folder_a')).toBe(extension);
         expect(() => registry.get('folder_b')).toThrow('folder_b');
     });
+
+    // microbitMore と g2s。VM は `require(...).blockClass` を読む
+    test('keeps blockClass of the extensions that export both default and blockClass', async () => {
+        const extension = function () {};
+        await loadExtensionChunks(['c'], {
+            c: { folder: 'folder_c', load: () => Promise.resolve({ default: extension, blockClass: extension }) },
+        });
+        expect(registry.get('folder_c').blockClass).toBe(extension);
+    });
 });
