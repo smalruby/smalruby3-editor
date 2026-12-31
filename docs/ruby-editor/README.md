@@ -206,6 +206,23 @@ Ruby ↔ Blocks 変換は scratch-gui 側で完結する（VM 側の変更なし
 
 Ruby ランタイム実装は `ruby/smalruby3/` (smalruby3 gem, SDL2 ベースのデスクトップランタイム)。エディタからは独立だが、生成された Ruby コードはこの gem でも実行できる。
 
+## エディタの文を入れかえるとき
+
+ルビータブと日本語タブは同じエディタで、文は人が打つほかに、プログラムも入れかえる（ブロックが変わった・実行で書き方がそろった・タブやスプライトや言語が替わった）。
+**プログラムが文を入れるときは、いつも `containers/ruby-tab/editor-text.js` の `editorTextOf(editor).show(文)` を使う。** 次のものを守る。
+
+| 守るもの | どうする |
+|---|---|
+| カーソル | 同じ文の行の同じ字の所に残す（`cursorAfterRewrite`）。ほかのタブ・スプライトから戻ったとき、スマホの画面にして戻したときも、そのプログラムで最後にいた所に戻る（場所は `<言語>:<スプライト>` ごとに覚える） |
+| 元に戻す（Ctrl+Z） | 変わった所だけを 1 回の編集として入れる。言語が替わるときだけ `isNew: true` で始めからにする（日本語の文を Ruby のタブに戻さないため） |
+| 打っている途中の字 | React から戻ってきた 1 字前の文は入れない（`synced-editor.jsx`・`dncl-display-sync.js` の `createTypedRuby`）。実行の途中に打たれていたら、書き直した文を入れない。変換の途中に打たれた字は「変更あり」のまま残す（`convertedRubyCode(code)`） |
+| 空行 | 実行で空行だけが変わるときは、入れかえない（`isSameButBlankLines`） |
+
+- 人が押していない処理（自動保存・書きながらの検査）は、カーソル・タブ・フォーカスを動かさない。知らせるときは、お知らせか波線にする。
+- Monaco の `setValue`・`executeEdits`・`setPosition` をほかの所で直接呼ぶと、`test/unit/containers/ruby-tab/editor-text-only-way.test.js` が落ちる。
+- どちらかのタブで不具合を見つけたら、もう片方でも確かめる。総当たりは `tools/playwright-verify/verify-text-tab-keeps-writing.mjs`、
+  続けて打つ確かめは `verify-japanese-tab-typing.mjs`・`verify-text-tab-run-typing.mjs`（どれも `ruby` と `japanese` の両方で流す）。
+
 ## 関連ブロック
 
 Ruby エディタはすべてのブロックと連携する（変換可能）。**カテゴリごとの Ruby コード対応** は以下の generator/converter を参照：

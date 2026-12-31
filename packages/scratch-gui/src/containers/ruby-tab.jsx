@@ -177,7 +177,6 @@ import {
     DNCL_STRING_ARITHMETIC_OWNER,
     DNCL_BLOCKS_OWNER,
 } from './ruby-tab/constants';
-import { cursorAfterRun } from './ruby-tab/cursor-after-run';
 import updateDebugGlobals from './ruby-tab/debug-globals';
 import { createDnclAutoOutdent } from './ruby-tab/dncl-auto-outdent';
 import {
@@ -187,7 +186,7 @@ import {
     japaneseScriptsToStart,
     koshienGameToRestart,
 } from './ruby-tab/dncl-green-flag';
-import { offerDnclIndexSetting, replaceEditorText } from './ruby-tab/dncl-index-setting';
+import { offerDnclIndexSetting } from './ruby-tab/dncl-index-setting';
 import {
     createProblemFormView,
     problemFormLineNumbers,
@@ -202,6 +201,7 @@ import {
     setupPasteDuplicateHider,
     registerLanguageAndProviders,
 } from './ruby-tab/editor-setup';
+import { editorTextOf, isSameButBlankLines, placesOf, replaceEditorText } from './ruby-tab/editor-text';
 import { JAPANESE_PAPER_THEME, defineEditorThemes } from './ruby-tab/editor-themes';
 import {
     clearDecoration,
@@ -582,6 +582,8 @@ const RubyTab = (props) => {
     // The Ruby of the Japanese being typed (not to be written back over the next letters)
     const typedRubyRef = useRef(null);
     if (typedRubyRef.current === null) typedRubyRef.current = createTypedRuby();
+    // The program of the sprite in a language, for the cursor (./ruby-tab/editor-text.js)
+    const placeIn = (language) => `${language}:${rubyCodeTargetRef.current ? rubyCodeTargetRef.current.id : ''}`;
     // The last Ruby of the editor, kept when the DNCL cannot become Ruby (#1626).
     const rubyCodeCodeRef = useRef(rubyCode.code);
     rubyCodeCodeRef.current = rubyCode.code;
@@ -1167,14 +1169,7 @@ const RubyTab = (props) => {
         if (!target) return;
         const wrapped = wrapCurrentCodeWithClass(code, target);
         if (wrapped === null) return; // class already exists
-        const model = editorRef.current.getModel();
-        const fullRange = model.getFullModelRange();
-        editorRef.current.executeEdits('insertClass', [
-            {
-                range: fullRange,
-                text: wrapped,
-            },
-        ]);
+        editorTextOf(editorRef.current).show(wrapped);
     }, [vm]);
 
     const handleAISaveFinished = useCallback(() => {
@@ -1507,7 +1502,7 @@ const RubyTab = (props) => {
                         dnclSourceMapRef.current = dnclToRuby(dncl).sourceMap;
                     }
                     monacoRef.current.editor.setModelLanguage(model, 'dncl');
-                    model.setValue(dncl);
+                    editorTextOf(editorRef.current).show(dncl, { place: placeIn('dncl'), isNew: true });
                     setDnclEditError(false);
                     setDnclDisplayCode(dncl);
                 } else {
@@ -1516,7 +1511,7 @@ const RubyTab = (props) => {
                     const ruby = rubyForLeavingDncl(currentDncl, rubyCodeCodeRef.current, rubyCodeTargetRef.current);
                     dnclSourceMapRef.current = null;
                     monacoRef.current.editor.setModelLanguage(model, 'smalruby');
-                    model.setValue(ruby);
+                    editorTextOf(editorRef.current).show(ruby, { place: placeIn('smalruby'), isNew: true });
                     setDnclEditError(false);
                     setDnclDisplayCode('');
                     onChangeRef.current(ruby);
@@ -1746,7 +1741,10 @@ const RubyTab = (props) => {
             // Set the Ruby as switchLanguage does, which starts the undo history anew: left to the editor
             // prop, the Ruby is an edit that the undo of the Ruby tab takes back to the Japanese.
             isModeSwitchRef.current = true;
-            model.setValue(rubyCodeCodeRef.current || '');
+            editorTextOf(editorRef.current).show(rubyCodeCodeRef.current || '', {
+                place: placeIn('smalruby'),
+                isNew: true,
+            });
             isModeSwitchRef.current = false;
         }
         setDnclEditError(false);
@@ -1797,8 +1795,7 @@ const RubyTab = (props) => {
                     );
                     if (corrected !== value) {
                         isAutoCorrectUpdateRef.current = true;
-                        const model = editorRef.current.getModel();
-                        model.setValue(corrected);
+                        editorTextOf(editorRef.current).show(corrected);
                     }
                 }
             }
@@ -2012,17 +2009,18 @@ const RubyTab = (props) => {
                     // What was typed while the program was made into blocks is not in them: keep it
                     const typedMeanwhile = editorRef.current && editorRef.current.getValue() !== textToRun;
                     if (editorRef.current && regenerated !== null && !typedMeanwhile) {
-                        let text = regenerated;
-                        if (dnclModeRef.current) {
-                            // Convert regenerated Ruby back to DNCL for display
-                            text = rubyToDncl(regenerated, rubyCodeTargetRef.current).dncl;
-                            setDnclEditError(false);
-                            setDnclDisplayCode(text);
+                        // Convert regenerated Ruby back to DNCL for display
+                        const text = dnclModeRef.current
+                            ? rubyToDncl(regenerated, rubyCodeTargetRef.current).dncl
+                            : regenerated;
+                        // The blocks do not know the blank lines the person put to read the program easily
+                        if (!isSameButBlankLines(text, textToRun)) {
+                            if (dnclModeRef.current) {
+                                setDnclEditError(false);
+                                setDnclDisplayCode(text);
+                            }
+                            editorTextOf(editorRef.current).show(text);
                         }
-                        const cursor = cursorAfterRun(textToRun, editorRef.current.getPosition(), text);
-                        editorRef.current.setValue(text);
-                        editorRef.current.setPosition(cursor);
-                        editorRef.current.revealLineInCenterIfOutsideViewport(cursor.lineNumber);
                     }
 
                     if (isDncl) {
@@ -2409,10 +2407,9 @@ const RubyTab = (props) => {
 
     // Put a text in the editor as a new one: the undo does not bring back the text before it
     const replaceQuietly = useCallback((text) => {
-        const model = editorRef.current && editorRef.current.getModel();
-        if (!model) return;
+        if (!editorRef.current || !editorRef.current.getModel()) return;
         isModeSwitchRef.current = true;
-        model.setValue(text);
+        editorTextOf(editorRef.current).show(text, { isNew: true });
         isModeSwitchRef.current = false;
     }, []);
     // The program of the lesson comes and goes through the props of the editor, which tells it as a change: not an edit
@@ -3317,6 +3314,8 @@ const RubyTab = (props) => {
                         }}
                         theme={dnclMode ? JAPANESE_PAPER_THEME : 'vs'}
                         value={lesson ? lesson.program : dnclMode ? dnclDisplayCode : code}
+                        place={lesson ? `lesson:${lesson.id}` : placeIn(dnclMode ? 'dncl' : 'smalruby')}
+                        places={placesOf(vm)}
                         width="100%"
                     />
                     {/* Switching to or from DNCL starts the consultation again: the question, the
