@@ -1,15 +1,15 @@
 // 答えを書く問題（docs/lessons/README.md の「答えを書く問題」）の画面の確かめ: 表・回数・空欄・書きかえ。
-//   node tools/playwright-verify/on-preview.mjs --pr <PR> tools/playwright-verify/verify-lesson-answer.mjs [basic|blank|edit|keyboard|save|submit|open|run|sizes|value|bands|start|languages|english|studuino|end|phone|counts|task|baseline]
+//   node tools/playwright-verify/on-preview.mjs --pr <PR> tools/playwright-verify/verify-lesson-answer.mjs [basic|blank|edit|keyboard|save|submit|open|run|sizes|value|wrong|bands|start|languages|english|studuino|end|phone|counts|task|baseline]
 // 画面の画像は SHOTS（既定 tmp/lesson-answer）に出す。basic: 答える前・タブ・読むだけ・答え合わせ / run: ▶ と旗・コンソール・止める /
 // blank・edit: 空欄を選ぶ・書きかえる / keyboard: キーボードだけで全部の問題 / save: 途中の保存と自動保存（4 種類 × 3 つの時点）/
 // submit: 課題のレッスンの途中での提出（API は代わりのもの）/ open: 途中でほかの作品を開いたとき /
-// sizes: 全部の問題 × 3 つの大きさ / value: 「途中の値」の問い / start: 作品があるときの始め方・おえたとき・もとの幅。
+// sizes: 全部の問題 × 3 つの大きさ / value: 「途中の値」の問い / wrong: 全部の問題でまちがえる / start: 作品があるときの始め方・おえたとき・もとの幅。
 // bands: 時間の帯の図と、同意した絵（EPIC #5634 の screens/）と同じ場面の画像。
 // languages: 表示の言語を替えたとき・英語の表示で始めたとき・止まった理由の文（英語・にほんご）。
 // english [library|lesson|leave|switch]: 英語の表示で、コースの出し分け / 課題から始める・おえる・タブを移る・読み直す / コースを開かずにクラスから出る /
 //   コースを開かずに日本語から英語へ替える。
 // studuino: 途中で「書きこんで動かす」に替えようとしたとき・その作品を開いたとき。
-// end [table|count|blank|edit]: 途中とできたあとに、レッスンをおえる / phone: スマホで始めない / counts: 計測 / task: 課題のレッスンのできた印。
+// end [table|count|blank|edit]: 途中とできたあとに、レッスンをおえる（ルビーとブロックで動かした表示・くり返しの重なりも見る） / phone: スマホで始めない / counts: 計測 / task: 課題のレッスンのできた印。
 // baseline: くらべる元にする、ほかのコースとふだんの日本語タブの画面を撮るだけ。
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright';
@@ -37,7 +37,8 @@ const LESSONS = {
     'time-model-l2': ['table', 'blank', 'edit'],
     'time-model-l3': ['table', 'count', 'edit'],
 };
-// COURSE=nested-loops-l1,time-model のように、keyboard と sizes を流すコースかレッスンをしぼれる（分けて並べて流すため）
+// COURSE=nested-loops-l1,time-model のように、keyboard・sizes・wrong を流すコースかレッスンをしぼれる（分けて並べて流すため）。
+// end は COURSE=nested-loops-l5 のようにレッスン 1 つを、counts と phone は COURSE=time-model のようにコース 1 つを選べる（既定は「表で追う」）
 const ONLY = (process.env.COURSE || '').split(',').filter(Boolean);
 const PROBLEMS = Object.entries(LESSONS)
     .filter(([lesson]) => ONLY.length === 0 || ONLY.includes(lesson) || ONLY.includes(lesson.replace(/-l\d$/, '')))
@@ -1080,6 +1081,33 @@ const sizes = async () => {
     }
 };
 
+// 全部の問題でまちがえる。「正解」も［次のチャレンジ］も出ない
+const wrong = async () => {
+    await open(PROBLEMS[0]);
+    for (const [index, problem] of PROBLEMS.entries()) {
+        if (index > 0) await go(problem);
+        const kind = problem.split('-').at(-1);
+        if (kind === 'blank') {
+            // 初めの組は、全部 1 つめの選択肢。それで正解になる問題は無い（正解なら NG になる）
+            const names = await page.locator('.monaco-editor select[data-field]').evaluateAll((all) => [...new Set(all.map((element) => element.dataset.field))]);
+            for (const name of names) await page.locator(`.monaco-editor select[data-field="${name}"]`).first().selectOption({ index: 1 });
+        } else if (kind !== 'edit') {
+            await fillAll('987');
+        }
+        await page.click(id('check'));
+        await page.waitForSelector(id('message'));
+        await page.waitForTimeout(500);
+        const said = await message();
+        // 空欄と書きかえは、ちがう行の比べ（いまの表示・めざす表示）か、止まった所が理由になる
+        const isShown = ['blank', 'edit'].includes(kind)
+            ? said.includes('止まりました') || (await compareRows()).some((cells) => cells.join().includes('ちがう'))
+            : said.includes('ずれました') || said.includes('ちがいます');
+        check(`${problem}: まちがいは正解にならず、どこがちがうかが出る`, !said.includes('正解です') && isShown && (await page.locator(id('next')).count()) === 0, said);
+        await shot(`wrong-${problem}`);
+        console.log(`   ${said.slice(0, 120)}`);
+    }
+};
+
 // 「途中の値」を答える問い（回数の問題の中）
 const value = async () => {
     for (const [problem, right, last, unit, name] of [
@@ -1220,7 +1248,28 @@ const start = async () => {
 
 // レッスンをおえる（A27）: 4 種類の問題の、途中とできたあと。引数で種類を選ぶ（end table のように。2 本までなら並べて流してよい）
 const end = async () => {
-    const kinds = process.argv[3] ? [process.argv[3]] : ['table', 'count', 'blank', 'edit'];
+    const problems = ONLY.length > 0 ? PROBLEMS : ['trace-table-l1-table', 'trace-table-l1-count', 'trace-table-l2-blank', 'trace-table-l1-edit'];
+    const kindOf = (problem) => problem.split('-').at(-1);
+    // 書きかえの途中の形（元の書き方 → 書きかえたあと）
+    const HALFWAY = { 'trace-table-l1': ['i * 10', 'i * 20'], 'nested-loops-l5': ['bus = 4', 'bus = 5'], 'time-model-l1': ['aki = 0', 'aki = 1'] };
+    // 画面の VM を動かして、表示した文を返す
+    const outputBy = async (start) => {
+        await page.evaluate(() => {
+            const { runtime } = window.smalruby.vm;
+            if (!window.printed) runtime.on('SMALRUBY_CONSOLE_PRINT', (line) => window.printed.push(typeof line === 'object' ? String(line.text ?? JSON.stringify(line)) : String(line)));
+            window.printed = [];
+        });
+        await start();
+        await page.waitForTimeout(1000);
+        return page.evaluate(() => window.printed);
+    };
+    const pressRun = () => page.click(RUN);
+    // コードのタブで、かたまりを押したのと同じ（帽子のブロックは無いので、旗では動かない。ふだんの日本語タブと同じ）
+    const pressBlocks = () =>
+        page.evaluate(() => {
+            const { vm } = window.smalruby;
+            vm.runtime.toggleScript(vm.editingTarget.blocks._scripts[0], { target: vm.editingTarget, stackClick: true });
+        });
     const tabs = page.locator('[role="tab"]');
     const goTab = async (index) => {
         await tabs.nth(index).click();
@@ -1240,10 +1289,10 @@ const end = async () => {
     const list = () => attribute(byId('ruby-toolbar-command-list'), 'aria-checked');
     await page.click(byId('ruby-toolbar-command-list'));
     const usual = [await list(), await slotWidth()];
-    for (const kind of kinds) {
-        const problem = kind === 'blank' ? 'trace-table-l2-blank' : `trace-table-l1-${kind}`;
+    for (const problem of problems.filter((name) => !process.argv[3] || kindOf(name) === process.argv[3])) {
+        const kind = kindOf(problem);
         for (const isDone of [false, true]) {
-            const name = `${kind}（${isDone ? 'できたあと' : '途中'}）`;
+            const name = `${problem}（${isDone ? 'できたあと' : '途中'}）`;
             await page.evaluate((challenge) => {
                 window.smalruby.startChallenge(challenge);
             }, problem);
@@ -1253,22 +1302,32 @@ const end = async () => {
             await page.waitForTimeout(900);
             await ready();
             await page.waitForTimeout(400);
-            if (kind === 'edit') await write((await program()).replace('i * 10', 'i * 20'));
+            await tabs.nth(3).click();
+            await page.waitForTimeout(300);
+            const said = await page.locator(byId('lesson-tab-locked-alert')).allTextContents();
+            check(`${name}: ルビーのタブを押すと、日本語タブのままお知らせ`, said.join() === RULE && (await selectedTab()) === '日本語', said);
+            if (kind === 'edit' && isDone) {
+                await page.click(id('reveal'));
+                await write(await answerProgram());
+            } else if (kind === 'edit') {
+                await write((await program()).replace(...HALFWAY[problem.replace('-edit', '')]));
+            }
             // 途中では 1 つだけ選び、残りを空けておく
             const picked = kind === 'blank' && !isDone;
             if (picked) await blankOf('ア').first().selectOption({ index: 1 });
             const choice = picked && (await blankOf('ア').first().inputValue());
             if (isDone) {
                 await page.click(id(kind === 'edit' ? 'check' : 'reveal'));
-                await page.waitForSelector(id('message'));
+                await page.waitForSelector(id('next'));
                 await page.waitForTimeout(700);
+                if (kind === 'edit') check(`${name}: 正解になってから、おえる`, (await message()).includes('正解です'), await message());
             }
             const shown = await program();
             await page.click(byId('lesson-task-bar-end'));
             await page.waitForTimeout(900);
             const left = await program();
             const told = await page.locator(byId('lesson-notice-blanksFilled')).allTextContents();
-            await shot(`end-${kind}-${isDone ? 'done' : 'middle'}`);
+            await shot(`end-${problem}-${isDone ? 'done' : 'middle'}`);
             const same = kind === 'blank' ? !left.includes('【') && (!choice || left.includes(choice)) : plain(left) === plain(shown);
             check(`${name}: 書いた・選んだプログラムが、日本語タブに残る`, same && (await selectedTab()) === '日本語' && (await page.locator(id('panel')).count()) === 0, left);
             check(`${name}: 空欄に正しい答えを入れたときだけ知らせる`, told.join() === (picked ? '選んでいなかった空欄には、正しい答えを入れました' : ''), told);
@@ -1281,12 +1340,37 @@ const end = async () => {
                 };
             });
             check(`${name}: 行の光りと、読むだけの状態が残らない`, traces.marks === 0 && !traces.readOnly, traces);
+            const printed = await outputBy(pressRun);
             await goTab(3);
             const ruby = await program();
-            check(`${name}: ルビーのタブで開ける`, (await selectedTab()) === 'ルビー' && ruby.includes('goukei') === left.includes('goukei') && ruby.length > 20 && !ruby.includes('繰り返す'), ruby);
+            const variables = [...new Set([...left.matchAll(/^\s*([a-z]+) = /gm)].map(([, variable]) => variable))];
+            check(`${name}: ルビーのタブで開ける`, (await selectedTab()) === 'ルビー' && variables.length > 0 && variables.every((variable) => ruby.includes(variable)) && !ruby.includes('繰り返す'), ruby);
+            check(`${name}: ルビーのタブの ▶ でも、同じ表示`, (await outputBy(pressRun)).join() === printed.join(), printed);
             await goTab(0);
-            const blocks = await page.evaluate(() => Object.keys(window.smalruby.vm.editingTarget.blocks._blocks).length);
-            check(`${name}: コードのタブに、ブロックで出る`, (await selectedTab()) === 'コード' && blocks > 3, blocks);
+            // くり返しの深さ（二重のくり返しは 2 以上）を、日本語のプログラムの字下げとくらべる
+            const { blocks, depth } = await page.evaluate(() => {
+                const all = window.smalruby.vm.editingTarget.blocks._blocks;
+                const isLoop = ({ opcode }) => /repeat|forever|for_each|while/.test(opcode);
+                // くり返しの次につながるブロックは中ではないので、くり返しのブロックは「中（SUBSTACK）にいるか」で数える
+                const inside = (block) => {
+                    const parent = block && all[block.parent];
+                    if (!parent) return 0;
+                    return inside(parent) + (isLoop(parent) && parent.next !== block.id ? 1 : 0);
+                };
+                const loops = Object.values(all).filter(isLoop);
+                return { blocks: Object.keys(all).length, depth: Math.max(0, ...loops.map((block) => inside(block) + 1)) };
+            });
+            const loopStack = [];
+            let expectedDepth = 0;
+            for (const row of left.split('\n').filter((text) => text.trim())) {
+                const indent = row.search(/\S/);
+                while (loopStack.length > 0 && loopStack.at(-1) >= indent) loopStack.pop();
+                if (row.includes('繰り返す:')) loopStack.push(indent);
+                expectedDepth = Math.max(expectedDepth, loopStack.length);
+            }
+            check(`${name}: コードのタブに、ブロックで出る。くり返しの重なり（${expectedDepth}）も同じ`, (await selectedTab()) === 'コード' && blocks > 3 && depth === expectedDepth, { blocks, depth, expectedDepth });
+            const byBlocks = await outputBy(pressBlocks);
+            check(`${name}: ブロックを動かしても、同じ表示（${printed.join(' / ')}）`, byBlocks.join() === printed.join(), { byBlocks, printed });
             check(`${name}: ステージの大きさがもどる`, (await stageWidth()) === usualStage, [usualStage, await stageWidth()]);
             if (kind === 'blank' && !isDone) await shot('end-code');
             await goTab(1);
@@ -1297,6 +1381,7 @@ const end = async () => {
             check(`${name}: 日本語タブに戻っても、中身が同じ`, (await selectedTab()) === '日本語' && plain(await program()) === plain(left), [left, await program()]);
         }
     }
+    if (process.argv[3] && process.argv[3] !== 'table') return;
     // ほかのコースへ移ると、制限も、日本語のプログラムも残らない
     await page.evaluate(() => {
         window.smalruby.startChallenge('trace-table-l2-blank');
@@ -1320,14 +1405,16 @@ const phone = async () => {
     const notice = byId('lesson-notice-largerScreen');
     const projectText = () => page.evaluate(() => window.smalruby.vm.toJSON());
     const nothingStarted = async () => (await page.locator(`${id('panel')}, ${byId('lesson-task-bar')}`).count()) === 0;
+    const problem = PROBLEMS[0];
+    const course = problem.replace(/-l\d-.*$/, '');
     await page.setViewportSize({ width: 667, height: 320 });
-    await goto(`lesson=${pathOf('trace-table-l1-table')}`);
+    await goto(`lesson=${pathOf(problem)}`);
     await page.waitForSelector(notice, { timeout: 60000 });
     await shot('phone-url');
     check('URL から: 案内が出て、始まらない', (await page.textContent(notice)) === LARGER && (await nothingStarted()));
 
-    await goto('tab=ruby&lesson=trace-table');
-    const card = byId('lessons-library-challenge-trace-table-l1-table');
+    await goto(`tab=ruby&lesson=${course}`);
+    const card = byId(`lessons-library-challenge-${problem}`);
     await page.waitForSelector(card, { timeout: 60000 });
     await page.waitForFunction(() => window.smalruby && window.smalruby.vm);
     // いまの作品に印を付けて（変更あり）、消えないことを見る
@@ -1348,7 +1435,8 @@ const phone = async () => {
 
     // 途中で窓が小さくなったとき
     await page.setViewportSize({ width: 1366, height: 650 });
-    await open('trace-table-l1-table');
+    await open(problem);
+    const given = await program();
     await inputs().first().fill('30');
     await page.setViewportSize({ width: 667, height: 320 });
     const shrunk = byId('lesson-notice-screenShrunk');
@@ -1359,7 +1447,7 @@ const phone = async () => {
     await page.setViewportSize({ width: 1366, height: 650 });
     await ready();
     await page.waitForTimeout(1500);
-    check('もどすと続きから解ける', (await inputs().first().inputValue()) === '30' && (await selectedTab()) === '日本語' && (await program()).startsWith('goukei'), await program());
+    check('もどすと続きから解ける', (await inputs().first().inputValue()) === '30' && (await selectedTab()) === '日本語' && (await program()) === given, await program());
 };
 
 // 計測（A16）: dataLayer に入るもの
@@ -1367,18 +1455,28 @@ const counts = async () => {
     const sent = (...actions) =>
         page.evaluate((names) => (window.dataLayer || []).filter((e) => e.event === 'lessons' && names.includes(e.action)), actions);
     const first = () => sent('first_answer_ok', 'first_answer_ng');
-    const course1 = PROBLEMS.filter((problem) => problem.startsWith('trace-table'));
-    await open(course1[0]);
+    const course = PROBLEMS[0].replace(/-l\d-.*$/, '');
+    const problems = PROBLEMS.filter((problem) => problem.startsWith(`${course}-l`));
+    const goal = Math.ceil((problems.length * 7) / 10);
+    // 「途中の値」の問いがある問題は、自分で書いて正解にする
+    const RIGHT = { 'nested-loops-l1-count': ['6', '3'], 'time-model-l3-count': ['1', '8'] };
+    const solved = problems.filter((problem) => RIGHT[problem]);
+    await open(problems[0]);
     await page.click(id('check'));
     await fillAll('9');
     await page.click(id('check'));
     await page.click(id('reveal'));
     check('初めにまちがえると first_answer_ng が 1 回だけ', (await first()).map((e) => e.action).join() === 'first_answer_ng', await first());
     let doneAt = null;
-    for (const [index, problem] of course1.entries()) {
+    for (const [index, problem] of problems.entries()) {
         if (index > 0) {
             await go(problem);
-            await page.click(id('reveal'));
+            if (RIGHT[problem]) {
+                for (const [at, input] of (await inputs().all()).entries()) await input.fill(RIGHT[problem][at]);
+                await page.click(id('check'));
+            } else {
+                await page.click(id('reveal'));
+            }
             if (problem.endsWith('-edit')) {
                 await write(await answerProgram());
                 await page.click(id('check'));
@@ -1389,14 +1487,17 @@ const counts = async () => {
         if (doneAt === null && (await sent('course_mostly_done')).length > 0) doneAt = index + 1;
     }
     const done = await sent('course_mostly_done');
-    check('コース 1 の 7 問めで、course_mostly_done を 1 回だけ', doneAt === 7 && done.length === 1 && done[0].course_id === 'trace-table' && done[0].label === 'trace-table', [doneAt, done]);
-    check('答えを見た問題は、初めの答えに数えない', (await first()).length === 1, await first());
-    const keys = [...new Set([...(await first()), ...done].flatMap(Object.keys))].sort().join();
+    check(`${course} の ${goal} 問め（${problems.length} 問の 7 割）で、course_mostly_done を 1 回だけ`, doneAt === goal && done.length === 1 && done[0].course_id === course && done[0].label === course, [doneAt, done]);
+    check(`初めの答えに数えるのは、自分で答えた問題だけ（途中の値の問い: ${solved.join() || '無し'}）`,
+        (await first()).map((e) => `${e.action} ${e.challenge_id}`).join() === [`first_answer_ng ${problems[0]}`, ...solved.map((problem) => `first_answer_ok ${problem}`)].join(), await first());
+    const completed = (await sent('challenge_complete')).map((e) => e.challenge_id);
+    check('challenge_complete が、全部の問題で 1 回ずつ', completed.join() === problems.join(), completed);
+    const keys = [...new Set([...(await first()), ...done, ...(await sent('challenge_complete'))].flatMap(Object.keys))].sort().join();
     check('新しい項目を足していない', keys.split(',').filter((key) => !['action', 'challenge_id', 'course_id', 'event', 'from_assignment', 'gtm.uniqueEventId', 'label', 'lesson_id', 'page', 'seconds'].includes(key)).length === 0, keys);
     // 記録を消して、もう一度
     await page.evaluate(() => window.localStorage.removeItem('smalruby:lessonProgress'));
-    await open(course1[0]);
-    for (const problem of course1.filter((name) => !name.endsWith('-edit'))) {
+    await open(problems[0]);
+    for (const problem of problems.filter((name) => !name.endsWith('-edit'))) {
         await go(problem);
         await page.click(id('reveal'));
         await page.waitForTimeout(300);
@@ -1708,7 +1809,7 @@ const studuino = async () => {
 };
 const consoleLinesOf = (scope) => page.locator(`${scope} ${byId('smalruby-console-line')}`).allTextContents();
 
-// ほかのコース・ふだんの画面（あとで、この画像とくらべる）
+// ほかのコース・コース 1 と 2・ふだんの画面（あとで、この画像とくらべる）
 const baseline = async () => {
     for (const [name, query] of [
         ['code', 'tab=code'],
@@ -1718,6 +1819,8 @@ const baseline = async () => {
         ['lesson-blocks', 'lesson=kyou-kara-programmer/blocks-l1/blocks-l1-click-say'],
         ['lesson-ruby', 'lesson=kyou-kara-programmer-ruby/ruby1-l1/ruby1-l1-read'],
         ['lesson-koshien', 'lesson=koshien-ni-chousen/koshien-l1/koshien-l1-connect'],
+        ['lesson-chat', 'lesson=chat-wo-tsukurou/chat-l1/chat-l1-ask-answer'],
+        ...['trace-table-l1-table', 'trace-table-l2-blank', 'array-index-l1-table', 'array-index-l3-edit'].map((problem) => [problem, `lesson=${pathOf(problem)}`]),
     ]) {
         for (const [width, height] of [[1366, 650], [1024, 600]]) {
             await page.setViewportSize({ width, height });
@@ -1729,7 +1832,7 @@ const baseline = async () => {
     }
 };
 
-await { bands, baseline, basic, blank, counts, edit, end, english, keyboard, languages, open: openAnother, phone, run, save, sizes, start, studuino, submit, task, value }[PART]();
+await { bands, baseline, basic, blank, counts, edit, end, english, keyboard, languages, open: openAnother, phone, run, save, sizes, start, studuino, submit, task, value, wrong }[PART]();
 await browser.close();
 console.log(failures === 0 ? 'すべて OK' : `NG ${failures} 件`);
 process.exit(failures === 0 ? 0 : 1);
