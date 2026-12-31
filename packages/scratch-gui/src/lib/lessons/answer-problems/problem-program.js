@@ -46,6 +46,19 @@ export const sourceOf = (course, program) => {
 };
 
 /**
+ * エディタの上の帯に出す、問題の約束の文。配列の無いプログラムには、配列の約束を出さない（本文には入ったまま）。
+ * @param {object} course - 問題のコース。
+ * @param {object} step - 問題。
+ * @returns {Array<string>} 文（コメントの記号は付けない）。
+ */
+export const promisesOf = (course, step) => {
+    const usesArray = [programOf(course, step), step.answer].some((program) => /\[/.test(program || ''));
+    return settingsSentences(course.settings || {})
+        .filter((sentence) => usesArray || !sentence.includes('配列'))
+        .map((sentence) => sentence.replace(/^#\s*/, ''));
+};
+
+/**
  * 空欄（`【ア】`）に、選んだものを入れる。同じ記号の空欄には、全部に入る。
  * @param {string} program - 空欄のあるプログラム。
  * @param {object} picks - `{ア: 'i'}`。選んでいない空欄は、そのまま残る。

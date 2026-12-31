@@ -165,6 +165,9 @@ describe('validateProblemCourse tells what is wrong, with the id of the problem'
             { ...value, questions: [{ ...VALUE, time: 2 }] },
             'questions に、最後の値と同じ',
         ],
+        // 式では、最後の値と同じかを確かめられない
+        ['a value of an expression', { ...value, questions: [{ ...VALUE, col: 'Iro[1]' }] }, 'questions の col'],
+        ['a value of an array', { ...value, questions: [{ ...VALUE, col: 'Iro' }] }, 'questions の col'],
         ['a blank with no choices', { ...blank, blanks: {}, key: {} }, 'blanks'],
         ['a key that is not a choice', { ...blank, key: { ア: '3' } }, 'key'],
         ['the same choice twice', { ...blank, blanks: { ア: ['2', '2'] } }, 'blanks'],

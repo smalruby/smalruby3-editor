@@ -187,7 +187,7 @@ export const ja = {
     'gui.lessons.answer.followCount':
         '左の「1 行ずつ見る」で、{line} が「次に動く」になる回数を数えましょう。行番号を押すと、次にその行が動く所まで進みます。',
     'gui.lessons.answer.followValue':
-        '左の「1 行ずつ見る」で、聞かれている所まで進めて、{name} の値を読みましょう。行番号を押すと、次にその行が動く所まで進みます。',
+        '左の「1 行ずつ見る」で、聞かれている所まで進めて、{name} の値を読みましょう。行番号を押すと、その行が動く直前まで進みます。動いたあとの値は、［進む］で見ます。',
     'gui.lessons.answer.followTitle': '1 行ずつ見る',
     'gui.lessons.answer.followFirst': 'はじめ',
     'gui.lessons.answer.followBack': '戻る',
@@ -317,7 +317,7 @@ export const jaHira = {
     'gui.lessons.answer.followCount':
         'ひだりの「1 ぎょうずつみる」で、「つぎは {line}」になるかいすうをかぞえましょう。ぎょうばんごうをおすと、つぎにそのぎょうがうごくところまですすみます。',
     'gui.lessons.answer.followValue':
-        'ひだりの「1 ぎょうずつみる」で、きかれているところまですすめて、{name} のあたいをよみましょう。ぎょうばんごうをおすと、つぎにそのぎょうがうごくところまですすみます。',
+        'ひだりの「1 ぎょうずつみる」で、きかれているところまですすめて、{name} のあたいをよみましょう。ぎょうばんごうをおすと、そのぎょうがうごくちょくぜんまですすみます。うごいたあとのあたいは、［すすむ］でみます。',
     'gui.lessons.answer.followTitle': '1 ぎょうずつみる',
     'gui.lessons.answer.followFirst': 'はじめ',
     'gui.lessons.answer.followBack': 'もどる',
@@ -447,7 +447,7 @@ export const en = {
     'gui.lessons.answer.followCount':
         'With “Follow line by line” on the left, count how many times {line} is the next line to run. Press a line number to go on to the next time that line runs.',
     'gui.lessons.answer.followValue':
-        'With “Follow line by line” on the left, go on to the place the question asks about and read the value of {name}. Press a line number to go on to the next time that line runs.',
+        'With “Follow line by line” on the left, go on to the place the question asks about and read the value of {name}. Press a line number to stop just before that line runs, then press “Forward” to see the value after it.',
     'gui.lessons.answer.followTitle': 'Follow line by line',
     'gui.lessons.answer.followFirst': 'Start',
     'gui.lessons.answer.followBack': 'Back',

@@ -1088,6 +1088,8 @@ const value = async () => {
         await open(problem);
         const units = await inputs().evaluateAll((all) => all.map((input) => (input.nextSibling ? input.parentElement.lastChild.textContent.trim() : '')));
         check(`${problem}: 単位は「回」と「${unit}」`, units.join() === `回,${unit}`, units);
+        const usesArray = problem === 'time-model-l3-count';
+        check(`${problem}: 配列の約束の帯は、配列のあるプログラムだけに出る`, ((await page.locator(id('promise')).count()) > 0) === usesArray);
         const answer = async (...values) => {
             for (const [i, input] of (await inputs().all()).entries()) await input.fill(values[i]);
             await page.click(id('check'));

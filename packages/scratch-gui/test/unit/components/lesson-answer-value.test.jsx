@@ -5,6 +5,7 @@ import { render, screen } from '@testing-library/react';
 import React from 'react';
 import { IntlProvider, createIntl } from 'react-intl';
 import KINDS from '../../../src/components/lesson-answer/answer-kinds.jsx';
+import { nextStepAtLine } from '../../../src/lib/lessons/answer-problems/follow-steps';
 import { lines } from '../../../src/lib/lessons/answer-problems/lines';
 import { NESTED_LOOPS } from '../../../src/lib/lessons/answer-problems/nested-loops';
 import { TIME_MODEL } from '../../../src/lib/lessons/answer-problems/time-model';
@@ -66,21 +67,32 @@ test('the value just after the line is right; the last value and the value befor
     }
 });
 
+// 行番号を押した所では、その行はまだ動いていない。文のとおり［進む］を押すと、答えの値になる
+test('the value on the way is one step after the place a line number goes to', async () => {
+    const step = TIME_MODEL.lessons[2].steps[1];
+    const { fields, questions, record } = await prepare(TIME_MODEL, step);
+    const { line, time, col } = questions[1];
+    let position = 0;
+    for (let i = 0; i < time; i++) position = nextStepAtLine(record.steps, position, line);
+    expect(record.steps[position].vars[col]).not.toBe(fields[1].expected);
+    expect(record.steps[position + 1].vars[col]).toBe(fields[1].expected);
+});
+
 const COUNT_WORDS = '「次に動く」になる回数を数えましょう';
 test('a wrong value is told to go on to the place and to read the variable, not to count', async () => {
     const outcomes = await Promise.all(INTLS.map((intl) => checkIn(intl, { ...RIGHT, 1: '28' })));
     expect(outcomes.map(({ title, notes }) => [title, ...notes])).toEqual([
         [
             '2 番めがちがいます',
-            '左の「1 行ずつ見る」で、聞かれている所まで進めて、x の値を読みましょう。行番号を押すと、次にその行が動く所まで進みます。',
+            '左の「1 行ずつ見る」で、聞かれている所まで進めて、x の値を読みましょう。行番号を押すと、その行が動く直前まで進みます。動いたあとの値は、［進む］で見ます。',
         ],
         [
             '2 ばんめがちがいます',
-            'ひだりの「1 ぎょうずつみる」で、きかれているところまですすめて、x のあたいをよみましょう。ぎょうばんごうをおすと、つぎにそのぎょうがうごくところまですすみます。',
+            'ひだりの「1 ぎょうずつみる」で、きかれているところまですすめて、x のあたいをよみましょう。ぎょうばんごうをおすと、そのぎょうがうごくちょくぜんまですすみます。うごいたあとのあたいは、［すすむ］でみます。',
         ],
         [
             'Not right yet: question 2',
-            'With “Follow line by line” on the left, go on to the place the question asks about and read the value of x. Press a line number to go on to the next time that line runs.',
+            'With “Follow line by line” on the left, go on to the place the question asks about and read the value of x. Press a line number to stop just before that line runs, then press “Forward” to see the value after it.',
         ],
     ]);
     // 正しい値は出さない

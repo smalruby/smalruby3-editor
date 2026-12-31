@@ -74,6 +74,9 @@ const checkCount = async (course, step, tell) => {
                 if (answers[i] === 0) tell('questions に、一度も動かない行の問いがあります');
             } else if (answers[i] === null) {
                 tell('questions に、その時が来ないか、値を取れない問いがあります');
+            } else if (!(col in last) || Array.isArray(last[col])) {
+                // 式では、下の「最後の値と同じか」を確かめられない
+                tell('questions の col には、配列でない変数の名前を 1 つ書きます');
             } else if (answers[i] === last[col]) {
                 // 最後の値を書いても正解になり、途中を読めたかが分からない
                 tell('questions に、最後の値と同じ「途中の値」の問いがあります');
