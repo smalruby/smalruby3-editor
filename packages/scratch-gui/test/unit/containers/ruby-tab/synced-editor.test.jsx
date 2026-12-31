@@ -9,6 +9,8 @@ const mockSetText = (text) => {
     mockModel.text = text;
     mockModel.listener(text, {});
 };
+// Monaco は、入れかえた文の終わりにカーソルを送る
+const mockEnd = { lineNumber: 9, column: 9 };
 const mockEditor = {
     getValue: () => mockModel.text,
     getOption: () => mockModel.readOnly,
@@ -21,11 +23,14 @@ const mockEditor = {
     setPosition: (position) => {
         mockModel.cursor = position;
     },
+    onDidChangeCursorPosition: (listener) => {
+        mockModel.moved = listener;
+    },
     revealPositionInCenterIfOutsideViewport: jest.fn(),
     pushUndoStop: jest.fn(),
     // 1 行の文だけ
     executeEdits: jest.fn((source, [{ range, text }]) => {
-        mockModel.cursor = { lineNumber: 9, column: 9 };
+        mockModel.cursor = mockEnd;
         mockSetText(
             mockModel.text.slice(0, range.startColumn - 1) + text + mockModel.text.slice(range.endColumn - 1),
         );
@@ -55,8 +60,13 @@ jest.mock('@monaco-editor/react', () => {
 });
 
 const at = (column) => ({ lineNumber: 1, column });
+// 人がカーソルを置く
+const put = (column) => {
+    mockModel.cursor = at(column);
+    mockModel.moved({});
+};
 const type = (text) => {
-    mockModel.cursor = at(text.length + 1);
+    put(text.length + 1);
     mockSetText(text);
 };
 
@@ -101,7 +111,7 @@ describe('SyncedEditor', () => {
         type('a = 1');
         show('a = 1');
         onChange.mockClear();
-        mockModel.cursor = at(2);
+        put(2);
         show('b = 2');
         expect(mockModel.text).toBe('b = 2');
         expect(mockModel.cursor).toEqual(at(2));
@@ -117,10 +127,15 @@ describe('SyncedEditor', () => {
         expect(mockModel.text).toBe('a = 1');
     });
 
+    test('leaves the cursor at the end when nobody is writing', () => {
+        show('b = 2');
+        expect(mockModel.cursor).toEqual(at(6));
+    });
+
     test('comes back to the cursor of each sprite', () => {
         type('a = 1');
         show('a = 1');
-        mockModel.cursor = at(3);
+        put(3);
         show('b = 2', 'ruby:b');
         expect(mockModel.text).toBe('b = 2');
         show('a = 1', 'ruby:a');
@@ -137,7 +152,7 @@ describe('SyncedEditor', () => {
     test('comes back to the cursor when the editor is made anew (the screen of a phone)', () => {
         type('a = 1');
         show('a = 1');
-        mockModel.cursor = at(3);
+        put(3);
         remake('a = 1');
         expect(mockModel.cursor).toEqual(at(3));
     });

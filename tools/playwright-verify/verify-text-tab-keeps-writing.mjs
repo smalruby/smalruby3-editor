@@ -46,5 +46,7 @@ for (const [name, f] of Object.entries(T)) { try {
   const rewrites = 書き直し.has(name); const bad = []; if (s1.t !== s0.t && !rewrites) bad.push('文が変わる'); if (s1.line !== s0.line || s1.c !== s0.c) bad.push(`カーソル ${s0.l}:${s0.c}「${s0.line}」→${s1.l}:${s1.c}「${s1.line}」`); if (!/(\$x|x) = 178?2|= 1782/.test(s2.t) || !s2.t.includes('= 1782')) bad.push('続きの字が違う所'); if (!s3.t.includes('= 12\n') && !(TAB === 'japanese' && 言語が替わる.has(name)) && !作り直す.has(name)) bad.push('元に戻せない'); if (!s3.t.includes('# つぎ')) bad.push(`元に戻すで、ほかのプログラムになる ${JSON.stringify(s3.t.slice(0, 40))}`);
   if (bad.length) failed++;
   console.log(bad.length ? '×' : '○', TAB, name, bad.join(' / ')); if (bad.includes('文が変わる')) console.log('    ' + JSON.stringify(s1.t)); } catch (e) { failed++; console.log('！', TAB, name, e.message.split('\n')[0]); await p.keyboard.press('Escape').catch(() => 0); try { await myTab(); } catch { /* */ } } }
+if (HALF === 'c') { // 開いたばかりの作品（人がまだカーソルを置いていない）では、末尾にいる
+  await p.evaluate(t => window.monacoEditor.setValue(t), C.t); await w(1000); await p.evaluate(async () => { const { vm } = window.smalruby; await vm.loadProject(vm.toJSON()); }); await w(3500); const s = await st(); const n = s.t.split('\n').length; const ok = s.l === n && n > 3; if (!ok) failed++; console.log(ok ? '○' : '×', TAB, '作品を読み込んだあとは末尾にいる', ok ? '' : `${s.l}:${s.c} / ${n} 行`); }
 console.log('ページのエラー', errs.length, [...new Set(errs)].slice(0, 3)); await b.close();
 process.exit(failed || errs.length ? 1 : 0);

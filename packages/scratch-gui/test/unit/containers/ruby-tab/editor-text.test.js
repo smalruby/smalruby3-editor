@@ -54,6 +54,7 @@ describe('isSameButBlankLines', () => {
 const makeEditor = (text = '') => {
     let undo = [];
     let position = at(1, 1);
+    let moved = () => {};
     const offsetOf = (line, column) =>
         text
             .split('\n')
@@ -77,6 +78,10 @@ const makeEditor = (text = '') => {
         getPosition: () => position,
         setPosition: (next) => {
             position = next;
+            moved({});
+        },
+        onDidChangeCursorPosition: (listener) => {
+            moved = listener;
         },
         revealPositionInCenterIfOutsideViewport: () => {},
         pushUndoStop: () => {},
@@ -143,6 +148,13 @@ describe('editorTextOf', () => {
         expect(made.getPosition()).toEqual(at(2, 3));
         made.undoAll();
         expect(made.getValue()).toBe(A);
+    });
+
+    test('the program of a sprite nobody has written in starts at its end, as a project just opened does', () => {
+        text.show(B, { place: 'ruby:b' });
+        expect(editor.getPosition()).toEqual(at(3, 1));
+        text.show('x = 1\ny = 2\nz = 3', { place: 'ruby:b' });
+        expect(editor.getPosition()).toEqual(at(3, 6));
     });
 
     test('a program the person emptied is still taken back', () => {

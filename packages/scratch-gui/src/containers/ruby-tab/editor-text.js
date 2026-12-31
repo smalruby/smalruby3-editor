@@ -95,6 +95,16 @@ const replaceEditorText = (editor, after, source) => {
     return true;
 };
 
+/**
+ * The end of a text.
+ * @param {string} text - The text.
+ * @returns {{lineNumber: number, column: number}} The place after its last letter.
+ */
+const endOf = (text) => {
+    const lines = text.split('\n');
+    return { lineNumber: lines.length, column: lines[lines.length - 1].length + 1 };
+};
+
 const PLACE_LIMIT = 100;
 const placesByVm = new WeakMap();
 
@@ -120,6 +130,13 @@ class EditorText {
         this.places = new Map();
         // The text there was when the program of the place had not come yet
         this.waitingText = null;
+        // Whether the person has put the cursor in the program (any move not made here). Until then the cursor is at
+        // the end when a text is put, as it always was: a command put in a project just opened goes after the program.
+        this.isPlaced = false;
+        this.isMoving = false;
+        editor.onDidChangeCursorPosition(() => {
+            if (!this.isMoving) this.isPlaced = true;
+        });
     }
 
     /**
@@ -142,13 +159,14 @@ class EditorText {
         const text = this.editor.getValue();
         this.waitingText = text === '' ? text : null;
         const kept = places.get(place);
+        this.isPlaced = Boolean(kept);
         if (kept) this.moveTo(cursorAfterRewrite(kept.text, kept.position, text));
     }
 
-    /** Remember where the person is, before the text goes away. */
+    /** Remember where the person is, before the text goes away. Where nobody has put the cursor, nothing is. */
     remember() {
         const position = this.editor.getPosition();
-        if (!position || this.isWaiting()) return;
+        if (!position || !this.isPlaced || this.isWaiting()) return;
         this.places.delete(this.place);
         this.places.set(this.place, { text: this.editor.getValue(), position });
         if (this.places.size > PLACE_LIMIT) this.places.delete(this.places.keys().next().value);
@@ -159,7 +177,9 @@ class EditorText {
      * @param {{lineNumber: number, column: number}} position - Where.
      */
     moveTo(position) {
+        this.isMoving = true;
         this.editor.setPosition(position);
+        this.isMoving = false;
         this.editor.revealPositionInCenterIfOutsideViewport(position);
     }
 
@@ -175,16 +195,23 @@ class EditorText {
         const { editor, places } = this;
         const before = editor.getValue();
         this.remember();
-        const kept = places.get(place);
+        const found = places.get(place);
+        const kept = found && found.text !== '' ? found : null;
         const isOther = place !== this.place;
         const startsAnew = isNew || isOther || this.isWaiting();
         this.place = place;
+        if (isOther) this.isPlaced = Boolean(found);
         if (text === before && !isOther) return;
         this.waitingText = text === before ? text : null;
-        if (startsAnew) editor.getModel().setValue(text);
-        else replaceEditorText(editor, text, 'show');
-        // A program shown for the first time: Monaco puts the cursor
-        if (kept && kept.text !== '') this.moveTo(cursorAfterRewrite(kept.text, kept.position, text));
+        this.isMoving = true;
+        try {
+            if (startsAnew) editor.getModel().setValue(text);
+            else replaceEditorText(editor, text, 'show');
+            if (!kept && !isNew) editor.setPosition(endOf(text));
+        } finally {
+            this.isMoving = false;
+        }
+        if (kept) this.moveTo(cursorAfterRewrite(kept.text, kept.position, text));
     }
 }
 

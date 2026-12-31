@@ -39,8 +39,13 @@ const makeEditor = (value) => {
         pushUndoStop: () => {},
         position: { lineNumber: 1, column: 1 },
         getPosition: () => editor.position,
+        moved: () => {},
         setPosition: (position) => {
             editor.position = position;
+            editor.moved({});
+        },
+        onDidChangeCursorPosition: (listener) => {
+            editor.moved = listener;
         },
         revealPositionInCenterIfOutsideViewport: () => {},
         // The whole text replaced (as the editor does for a new value), or a part of it typed.
@@ -554,6 +559,7 @@ describe('the Ruby tab adapter', () => {
 
     test('keeps the cursor in the line the student was at when the answer goes in', async () => {
         const { adapter, editor } = setup({ editorValue: 'a\nb\nc\n' });
+        editorTextOf(editor);
         editor.setPosition({ lineNumber: 3, column: 2 });
         const result = await adapter.check(wrap('a\nB\nB\nc\n'));
         await adapter.apply(result.parts);

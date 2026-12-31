@@ -13,7 +13,7 @@ const ALLOWED = {
     'ruby-tab/command-list-monaco.js': 1, // 命令一覧から入れる
     'ruby-tab/dncl-auto-outdent.js': 1, // 打った「そうでなければ」の字下げ
     'ruby-tab/dncl-runtime-warnings.js': 1, // 知らせを押して、その行へ行く
-    'ruby-tab/editor-text.js': 3,
+    'ruby-tab/editor-text.js': 4,
 };
 
 test('the texts and the cursor of the editor are changed only through editor-text.js', () => {
