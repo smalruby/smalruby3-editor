@@ -184,6 +184,8 @@ const describeStart = (facts, info) => {
         },
         targetId: isUnset(info.targetId) ? null : info.targetId,
         isStage: Boolean(info.isStage),
+        // 見張りを始めたあとに足したスプライトか
+        isAdded: Boolean(info.isAdded),
         // メッセージを受け取ったスクリプトなら、送ったターゲット id（「別のスプライトから」の判定用）
         broadcaster: null,
     };
@@ -207,7 +209,7 @@ export const recordStart = (facts, info) => {
 /**
  * スクリプトの実行（スレッド）を 1 つ始める。
  * @param {object} facts - facts。
- * @param {object} info - `{trigger: {hat, fields, stackClick, palette}, targetId, isStage}`。
+ * @param {object} info - `{trigger: {hat, fields, stackClick, palette}, targetId, isStage, isAdded}`。
  *   `fields` はハットのフィールド名 → 値（例: `{KEY_OPTION: 'space'}`）。`palette` はパレット（ブロックを
  *   置かずに）でブロックを押して動かしたか（stackClick のときだけ意味がある）。
  * @returns {object} run（recordExecution に渡す）。
@@ -375,6 +377,7 @@ const triggerMatches = (trigger, run) => {
     }
     if (trigger.target === 'stage' && !run.isStage) return false;
     if (trigger.target === 'sprite' && run.isStage) return false;
+    if (trigger.addedSprite && !run.isAdded) return false;
     if (trigger.sentBy === 'other' && !(run.broadcaster !== null && run.broadcaster !== run.targetId)) return false;
     // この作品のスクリプトが送っていない合図（メッシュでほかのノード・練習相手から届いた）。メッシュで届いた合図は
     // 「送る」のブロックを通らないので送り手が記録されない（broadcaster が null）。自分で一度でも送った名前は、
@@ -505,6 +508,13 @@ const evaluateSaid = (condition, facts) =>
         if (condition.equalsAnswer && (isUnset(say.answer) || compareValues(say.text, say.answer) !== 0)) {
             return false;
         }
+        if (condition.includesAnswer && (!say.answer || !say.text.includes(say.answer))) return false;
+        if (
+            condition.equalsAnyVariable &&
+            !Object.values(say.variables).some((value) => compareValues(say.text, value) === 0)
+        ) {
+            return false;
+        }
         if (!isUnset(condition.equalsVariable)) {
             const names = variableNames(condition.equalsVariable).filter((name) =>
                 Object.prototype.hasOwnProperty.call(say.variables, name),
@@ -623,10 +633,12 @@ const listMatches = (condition, facts, variable, snapshot) => {
     return true;
 };
 
+// `name` を書かない（`itemsFromAnswers` のときだけ）なら、どの名前のリストでもよい
 const evaluateList = (condition, facts, snapshot) =>
-    findVariables(snapshot, condition.name, 'list').some((variable) =>
-        listMatches(condition, facts, variable, snapshot),
-    );
+    (isUnset(condition.name)
+        ? (snapshot.variables || []).filter((v) => v.type === 'list')
+        : findVariables(snapshot, condition.name, 'list')
+    ).some((variable) => listMatches(condition, facts, variable, snapshot));
 
 const evaluateSprites = (condition, snapshot) => (snapshot.spriteCount || 0) >= (condition.min || 1);
 
@@ -834,6 +846,9 @@ const validateTrigger = (trigger, at) => {
     if (!isUnset(trigger.target) && !['stage', 'sprite'].includes(trigger.target)) {
         errors.push(`${at}: trigger.target must be 'stage' or 'sprite'`);
     }
+    if (!isUnset(trigger.addedSprite) && trigger.addedSprite !== true) {
+        errors.push(`${at}: trigger.addedSprite must be true`);
+    }
     if (!isUnset(trigger.sentBy) && !['other', 'remote'].includes(trigger.sentBy)) {
         errors.push(`${at}: trigger.sentBy must be 'other' or 'remote'`);
     }
@@ -967,11 +982,15 @@ const validateConditions = (goal, path) => {
                 if (
                     isUnset(condition.text) &&
                     !condition.equalsAnswer &&
+                    !condition.includesAnswer &&
+                    !condition.equalsAnyVariable &&
                     isUnset(condition.equalsVariable) &&
                     isUnset(condition.answer) &&
                     isUnset(condition.variable)
                 ) {
-                    errors.push(`${at}: said needs text, equalsAnswer, equalsVariable, answer or variable`);
+                    errors.push(
+                        `${at}: said needs text, equalsAnswer, includesAnswer, equalsVariable, equalsAnyVariable, answer or variable`,
+                    );
                 }
                 if (!isUnset(condition.remoteValue) && typeof condition.remoteValue !== 'boolean') {
                     errors.push(`${at}: said.remoteValue must be true or false`);
@@ -1010,7 +1029,9 @@ const validateConditions = (goal, path) => {
                 }
                 break;
             case 'list':
-                if (!isVariableName(condition.name)) errors.push(`${at}: list.name is required`);
+                if (!isVariableName(condition.name) && !(isUnset(condition.name) && condition.itemsFromAnswers)) {
+                    errors.push(`${at}: list.name is required`);
+                }
                 if (!isMatcher(condition.length)) errors.push(`${at}: list.length must be a matcher`);
                 if (
                     !isUnset(condition.wrongAnswers) &&

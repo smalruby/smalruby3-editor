@@ -56,7 +56,7 @@ const emptySnapshot = (extra = {}) => ({
 });
 
 describe('the challenges with task parts', () => {
-    test('the four samples have them', () => {
+    test('the samples have them', () => {
         expect(withParts.map((c) => c.id)).toEqual(
             expect.arrayContaining([
                 'blocks-l1-click-say',
@@ -96,14 +96,24 @@ describe('the challenges with task parts', () => {
     test.each(withParts.map((c) => [c.id, c]))(
         '%s: one phrase is marked exactly while the goal is not satisfied',
         (id, challenge) => {
-            const conditions = challenge.goal;
+            // anyOf は、中の条件を 1 つずつ変える
+            const leavesOf = (condition) =>
+                condition.type === 'anyOf' ? condition.options.flat().flatMap(leavesOf) : [condition];
+            const conditions = challenge.goal.flatMap(leavesOf);
             expect(conditions.length).toBeLessThanOrEqual(12);
             const text = taskTextOf(challenge, 'ja');
             for (let mask = 0; mask < 2 ** conditions.length; mask += 1) {
                 const isMet = (condition) => Math.floor(mask / 2 ** conditions.indexOf(condition)) % 2 === 1;
+                const isSatisfied = (condition) =>
+                    condition.type === 'anyOf'
+                        ? condition.options.some((option) => option.every(isSatisfied))
+                        : isMet(condition);
                 const done = createTaskPartsTracker(challenge.taskParts, isMet).update(null, null);
                 const marked = firstUnfinishedPart(challenge.taskParts, done, text, 'ja');
-                expect({ mask, noMark: marked === null }).toEqual({ mask, noMark: conditions.every(isMet) });
+                expect({ mask, noMark: marked === null }).toEqual({
+                    mask,
+                    noMark: challenge.goal.every(isSatisfied),
+                });
                 if (marked !== null) expect(done[marked]).toBe(false);
             }
         },

@@ -639,19 +639,19 @@ Ruby プログラミング』の第 1 章で学ぶ「ネコがマウスを追い
 
 | # | id | 課題 | パレット（`allowedBlocks`） | できた の条件（`goal`） |
 |---|----|------|---------------------------|------------------------|
-| 1 | `blocks-l1-key-sound` | スペースキーを押したら、ネコが「ニャー」と鳴く（音タブを使わない。はじめての操作を少なくする） | `event_whenkeypressed` / `sound_playuntildone` | スペースキーのスクリプトで `sound_playuntildone` か `sound_play` が動いた（音の名前は見ない） |
+| 1 | `blocks-l1-key-sound` | スペースキーを押したら、ネコが「ニャー」と鳴く（音タブを使わない。はじめての操作を少なくする） | `event_whenkeypressed` / `sound_playuntildone` | スペースキーのスクリプトが動いた・その中で `sound_playuntildone` か `sound_play` が動いた（音の名前は見ない） |
 | 2 | `blocks-l1-arrow-move` | 上向き矢印キーで上へ、下向き矢印キーで下へ、ネコを動かす | `event_whenkeypressed` / `motion_changeyby` | 上向き矢印キーのスクリプトで `DY > 0`、下向き矢印キーのスクリプトで `DY < 0` の `motion_changeyby` が動いた |
 | 3 | `blocks-l1-click-say` | コスチュームを足して、押したら「こんにちは！」と言って、見た目がかわる | `event_whenthisspriteclicked` / `looks_sayforsecs` / `looks_nextcostume` | コスチュームが始めより 1 つ以上増え、スプライトを押したスクリプトで「言う」（秒のあり・なしのどちらでもよい）と、`looks_nextcostume` か `looks_switchcostumeto` が動いた |
-| 4 | `blocks-l1-repeat` | 1 のキーを押したら、「Canyon」という名前の背景と「Arctic」という名前の背景に 3 回かわる（**ステージのプログラム**） | `event_whenkeypressed` / `control_repeat` / `control_wait` / `looks_switchbackdropto` | ステージの 1 のキーのスクリプトで `control_repeat` が動き、`looks_switchbackdropto` が 6 回動いた |
-| 2-1 | `blocks-l2-chase` | 緑の旗を押したら、ネコがマウスのポインターをずっと追いかける（追いかける = 向ける + 進む を「ずっと」） | `event_whenflagclicked` / `control_forever` / `motion_pointtowards` / `motion_movesteps` | 旗のスクリプトで `TOWARDS` がマウスのポインターの `motion_pointtowards` と `motion_movesteps` が動き、ネコの位置が変わった（`moved`） |
-| 5 | `blocks-l1-if` | マウスでネコにさわったら「くすぐったい！」、さわっていないときは「さわってみて」と言う | `event_whenflagclicked` / `control_forever` / `control_if` / `control_if_else` / `sensing_touchingobject` / `looks_say` | 旗のスクリプトで `sensing_touchingobject` が動き、ちがうセリフ（`MESSAGE`）の `looks_say` が 2 種類動いた |
-| 6 | `blocks-l1-ask-answer` | ネコを押したら名前を聞いて、答えるまでにかかった秒数と、答えた名前を言う | `event_whenthisspriteclicked` / `sensing_resettimer` / `sensing_askandwait` / `sensing_answer` / `sensing_timer` / `operator_join` / `looks_sayforsecs` | スプライトを押したスクリプトで `sensing_resettimer` → `sensing_askandwait` の順に動き、`sensing_answer`・`sensing_timer`・`looks_sayforsecs` 2 回が動いた。答えと同じことばを言った |
-| 7 | `blocks-l1-quiz` | ネコを押したら「4＋3＝？」と聞いて、7 なら「正解です」、ちがえば「ちがいます」と言う | `event_whenthisspriteclicked` / `sensing_askandwait` / `sensing_answer` / `control_if` / `control_if_else` / `operator_equals` / `looks_sayforsecs` | 答えが 7 のときに「正解です」（ja-Hira の「せいかいです」、en の "Correct" も可）、7 でないときに「ちがいます」（en の "Wrong" も可）を言った（両方） |
-| 8 | `blocks-l1-count` | ネコを押した回数を数えて、その数を言う。3 回押す | `event_whenflagclicked` / `event_whenthisspriteclicked` / `data_setvariableto` / `data_changevariableby` / `data_variable` / `looks_say` | 変数「回数」（ja-Hira の「かいすう」、en の `count` も可）が 3 以上になり、その値を言った |
-| 9 | `blocks-l1-broadcast` | ペンギンを足して、ネコを押したらペンギンが「やあ！」と言う（**2 つのスプライト**。『Penguin』という名前のスプライトだという説明はヒント 1 に書き、課題バーは短くする） | `event_whenthisspriteclicked` / `event_broadcast` / `event_whenbroadcastreceived` / `looks_sayforsecs` | スプライト 2 つ以上・押されたときで送る・**別のスプライト**が受け取ったときに言う（`sentBy: 'other'`） |
-| 3-3 | `blocks-l3-catch` | ネズミ（`Mouse1`）を足して、ずっとマウスのポインターへ行かせる。ネコはずっとネズミへ向けて動き、ネズミにふれたら「つかまえた！」と言う（**2 つのスプライト**）。最後のヒントで、ファイルメニューの「コンピューターに保存する」で名前を付けて保存する | `event_whenflagclicked` / `control_forever` / `control_if` / `motion_goto` / `motion_pointtowards` / `motion_movesteps` / `sensing_touchingobject` / `looks_say` | スプライト 2 つ以上・旗のスクリプトで `TOWARDS` がマウスのポインターでない `motion_pointtowards` と、`TOUCHINGOBJECTMENU` がマウスのポインターでも端でもない（スプライトの）`sensing_touchingobject` が動いた・何か言った（`said` の `text: /\S/`。言う文字は何でもよい。ローマ字をまだ習っていない子のため） |
-| 10 | `blocks-l1-speak` | 拡張機能「音声合成」を足して、ネコを押したら「ボタンが押されました」としゃべる | `event_whenthisspriteclicked` / `text2speech_speakAndWait` | 拡張機能 `text2speech` が読み込まれている・押されたときで `text2speech_speakAndWait` |
-| 11 | `blocks-l1-message-list` | ネコを押したら「メッセージは？」と聞いて、答えをリスト「トーク」にためる。3 つためる | `event_whenflagclicked` / `event_whenthisspriteclicked` / `data_deletealloflist` / `data_addtolist` / `sensing_askandwait` / `sensing_answer` | リスト「トーク」（en の `talk` も可）の長さ 3 以上・中身が答えから（`itemsFromAnswers`） |
+| 4 | `blocks-l1-repeat` | 1 のキーを押したら、「Canyon」という名前の背景と「Arctic」という名前の背景に 3 回かわる（**ステージのプログラム**） | `event_whenkeypressed` / `control_repeat` / `control_wait` / `looks_switchbackdropto` | 1 のキーのスクリプトが動いた・その中で「Canyon」（`Canyon2` なども可）と「Arctic」の両方に変わり、背景が全部で 6 回変わった（`looks_switchbackdropto` / `looks_switchbackdroptoandwait`）。文に無いので、ネコに書いても、「繰り返す」を使わなくてもよい |
+| 2-1 | `blocks-l2-chase` | 緑の旗を押したら、ネコがマウスのポインターをずっと追いかける（追いかける = 向ける + 進む を「ずっと」） | `event_whenflagclicked` / `control_forever` / `motion_pointtowards` / `motion_movesteps` | 旗のスクリプトが動いた・`TOWARDS` がマウスのポインターの `motion_pointtowards` が動いた・それと `motion_movesteps` が 1 回の実行で 10 回以上動き、ネコの位置が変わった（`moved`）。「ずっと」はブロックの形ではなく、動き続けたことで見る |
+| 5 | `blocks-l1-if` | マウスでネコにさわったら「くすぐったい！」、さわっていないときは「さわってみて」と言う | `event_whenflagclicked` / `control_forever` / `control_if` / `control_if_else` / `sensing_touchingobject` / `looks_say` | `sensing_touchingobject` が動き、ちがうセリフ（`MESSAGE`）の「言う」（秒のあり・なしのどちらでもよい）が 2 種類動いた。何で始めるかは文に無いので、きっかけは問わない |
+| 6 | `blocks-l1-ask-answer` | ネコを押したら名前を聞いて、答えるまでにかかった秒数と、答えた名前を言う | `event_whenthisspriteclicked` / `sensing_resettimer` / `sensing_askandwait` / `sensing_answer` / `sensing_timer` / `operator_join` / `looks_sayforsecs` | スプライトを押したスクリプトが動いた・その中で `sensing_askandwait` が動いた・答え（空でない）を含むことばを言った（`includesAnswer`）・`sensing_resettimer` → `sensing_askandwait` → `sensing_timer` の順に動いて「言う」が動いた。名前と秒数を 1 つの「言う」でつないでもよい |
+| 7 | `blocks-l1-quiz` | ネコを押したら「4＋3＝？」と聞いて、7 なら「正解です」、ちがえば「ちがいます」と言う | `event_whenthisspriteclicked` / `sensing_askandwait` / `sensing_answer` / `control_if` / `control_if_else` / `operator_equals` / `looks_sayforsecs` | スプライトを押したスクリプトが動いた・その中で `sensing_askandwait` が動いた・スプライトを押したスクリプトで、答えが 7 のときに「正解です」（ja-Hira の「せいかいです」、en の "Correct" も可）、7 でないときに「ちがいます」（en の "Wrong" も可）を言った（両方） |
+| 8 | `blocks-l1-count` | ネコを押した回数を数えて、その数を言う。3 回押す | `event_whenflagclicked` / `event_whenthisspriteclicked` / `data_setvariableto` / `data_changevariableby` / `data_variable` / `looks_say` | スプライトを押したスクリプトで `data_changevariableby` か `data_setvariableto` が動いた・どれかの変数と同じ数（1 以上）を言った・同じく 3 以上の数を言った。変数の名前は問わない（`equalsAnyVariable`） |
+| 9 | `blocks-l1-broadcast` | ペンギンを足して、ネコを押したらペンギンが「やあ！」と言う（**2 つのスプライト**。『Penguin』という名前のスプライトだという説明はヒント 1 に書き、課題バーは短くする） | `event_whenthisspriteclicked` / `event_broadcast` / `event_whenbroadcastreceived` / `looks_sayforsecs` | スプライト 2 つ以上・押されたときで送る（「送る」「送って待つ」のどちらでもよい）・**別のスプライト**が受け取ったときに「言う」（秒のあり・なしのどちらでもよい。`sentBy: 'other'`） |
+| 3-3 | `blocks-l3-catch` | ネズミ（`Mouse1`）を足して、ずっとマウスのポインターへ行かせる。ネコはずっとネズミへ向けて動き、ネズミにふれたら「つかまえた！」と言う（**2 つのスプライト**）。最後のヒントで、ファイルメニューの「コンピューターに保存する」で名前を付けて保存する | `event_whenflagclicked` / `control_forever` / `control_if` / `motion_goto` / `motion_pointtowards` / `motion_movesteps` / `sensing_touchingobject` / `looks_say` | スプライト 2 つ以上・**足したスプライト**（`addedSprite`）が 1 回の実行で 10 回以上マウスのポインターについていった（`motion_goto`、`motion_pointtowards` と `motion_movesteps`、`motion_setx`・`motion_sety` とマウスの座標、のどれでもよい）・`TOWARDS` がマウスのポインターでない `motion_pointtowards` と `motion_movesteps` が動いた・`TOUCHINGOBJECTMENU` がスプライトの `sensing_touchingobject` のあとで何か言った（始めに別のことを言っていれば、2 種類めを言った）。言う文字は何でもよい（ローマ字をまだ習っていない子のため）。何で始めるかは文に無いので、きっかけは問わない |
+| 10 | `blocks-l1-speak` | 拡張機能「音声合成」を足して、ネコを押したら「ボタンが押されました」としゃべる | `event_whenthisspriteclicked` / `text2speech_speakAndWait` | 拡張機能 `text2speech` が読み込まれている・スプライトを押したスクリプトが動いた・その中で `text2speech_speakAndWait` が動いた |
+| 11 | `blocks-l1-message-list` | ネコを押したら「メッセージは？」と聞いて、答えをリスト「トーク」にためる。3 つためる | `event_whenflagclicked` / `event_whenthisspriteclicked` / `data_deletealloflist` / `data_addtolist` / `sensing_askandwait` / `sensing_answer` | スプライトを押したスクリプトが動いた・その中で `sensing_askandwait` が動いた・どれかのリストの中身が答えから（`itemsFromAnswers`）で長さ 1 以上・同じく 3 以上。リストの名前は問わない |
 
 #### レッスン 0 のチャレンジ
 
@@ -678,9 +678,9 @@ Stop Button / Sprite Pane など）で書く。
 | 0-1 | `blocks-l0-where` | 「ブロックパレットはどこ？」のように聞かれたら、画面のその場所をクリックして答える（5 問）。まちがえると答えの場所が光るので、答えながら名前を覚える | 画面の場所の名前（はじめに） | `partQuiz`（`count: 5`・`offerLessonSkip: true`。下の「どこでしょう？のクイズ」） |
 | 0-2 | `blocks-l0-drag-cat` | ステージのネコを、マウスでつかんで好きなところへ動かす | ステージ・スプライト | `moved`（ネコの位置がチャレンジを開いたときから変わった） |
 | 0-3 | `blocks-l0-click-block` | ブロックパレットの「10 歩動かす」を押す（置かずにブロックパレットで） | ブロックパレット | `uses`・`trigger: {click: 'palette'}`・`motion_movesteps`（ブロックパレットで押して動いた。スクリプトエリアで押したもの・つかんで動かしたものは数えない） |
-| 0-4 | `blocks-l0-snap` | 「10 歩動かす」と「15 度回す」をスクリプトエリアに置いて、くっつけて押す | スクリプトエリア・ドラッグ・くっつける | `uses`・`trigger: {click: 'codeArea'}`・`together: true`（スクリプトエリアで押した 1 回の実行で 2 つとも動いた = つながっている） |
-| 0-5 | `blocks-l0-flag` | 「旗が押されたとき」をいちばん上にくっつけて緑の旗を押す。止めるときは停止ボタン（赤い ●）。「できた！」で「プログラムとは」を聞く（ふりかえりのクイズ） | 緑の旗・停止ボタン・プログラム | `uses`・旗のスクリプトで「歩動かす」か「度回す」が動いた |
-| 0-6 | `blocks-l0-change-number` | 「15 度回す」の「15」を「90」に変え、「マウスのポインターへ行く」の ▼ で「どこかの場所」をえらぶ。いらないブロックはブロックパレットへもどすと消える | 白いところ・▼・消す | `uses`・`trigger: {click: 'any'}`・`DEGREES` が 15 でない「度回す」と、`TO` がマウスのポインターでない「へ行く」が動いた（旗でも押してでも・別々の実行でもよい） |
+| 0-4 | `blocks-l0-snap` | 「10 歩動かす」と「15 度回す」をスクリプトエリアに置いて、くっつけて押す | スクリプトエリア・ドラッグ・くっつける | `uses`・`trigger: {click: 'codeArea'}` で「歩動かす」・「度回す」が動いた・`together: true`（スクリプトエリアで押した 1 回の実行で 2 つとも動いた = つながっている） |
+| 0-5 | `blocks-l0-flag` | 「旗が押されたとき」をいちばん上にくっつけて緑の旗を押す。止めるときは停止ボタン（赤い ●）。「できた！」で「プログラムとは」を聞く（ふりかえりのクイズ） | 緑の旗・停止ボタン・プログラム | 旗のスクリプトで「歩動かす」か「度回す」が動いた。旗でなくスクリプトを押しただけのときは、「いちばん上にくっつけて」だけができたことになる |
+| 0-6 | `blocks-l0-change-number` | 「15 度回す」の「15」を「90」に変え、「マウスのポインターへ行く」の ▼ で「どこかの場所」をえらぶ。いらないブロックはブロックパレットへもどすと消える | 白いところ・▼・消す | `DEGREES` が 90 の「度回す」が動いた・`TO` がマウスのポインターでない「へ行く」が動いた（どちらも `trigger: {click: 'any'}`。押して動かしてもよい）・その 2 つが旗のスクリプトで動いた |
 | 0-7 | `blocks-l0-tabs` | シマラビ（絵が 2 つ）と、旗で動くブロック（ずっと 10 歩動かす・端で跳ね返る。左右だけ向きを変える。絵を変えるブロックは判定とぶつかるので入れない）で始め、コスチュームタブで 2 つめの絵をえらび、音タブで ▶ を押して「Chirp」という名前の音を聞き、コードタブにもどってから、さいごにルビータブを開く（コードタブのブロックが Ruby の文で書かれているのを見る。タブはコードのまま、ルビータブだけを**ふりがなモード**にして始める（`setup.rubyMode: 'furigana'`）。ヒントは 6 ページ: コスチュームタブ → 2 つめの絵 → 音タブ → 再生ボタン → コードタブ → ルビータブ） | タブ・ルビータブ | `currentCostume`（`number: 2`）・`tab`（`ruby`）。音の再生は判定しない。次のチャレンジはコースの既定でコードタブから始まる（`challenge-setup.js`）。ふりがなの設定（`smalruby:furiganaEnabled`）はチャレンジのあとも残る（ルビーのツールバーの切りかえと同じ設定。ルビーのコースは `rubyMode: 'ruby'` を当てなおす） |
 | 0-8 | `blocks-l0-sprite-backdrop` | スプライトを選ぶボタンからスプライトを 1 つ足し、背景を選ぶボタンで背景も 1 つえらぶ | スプライトペイン・背景 | `sprites`（`min: 2`）・`currentCostume`（`target: 'stage'`・`changed: true`） |
 
@@ -1716,7 +1716,7 @@ Ruby のコース R5（言語は Ruby・EPIC #2806）。ブロックのコース
 | `type` | 見るもの | 項目 |
 |--------|---------|------|
 | `uses` | 決めたきっかけ（`trigger`）から始まったスクリプトで、決めたブロックが動いた | `trigger`（省略可）, `blocks`（必須）, `order` |
-| `said` | 言った（考えた）文字 | `text`, `equalsAnswer`, `equalsVariable`, `answer`, `variable`, `target`, `trigger` |
+| `said` | 言った（考えた）文字 | `text`, `equalsAnswer`, `includesAnswer`, `equalsVariable`, `equalsAnyVariable`, `answer`, `variable`, `target`, `trigger` |
 | `variable` | 変数の値（ステージの変数を先に探す） | `name`, `value`, `target`（`'stage'` ならステージの変数 = すべてのスプライト用だけ、`'sprite'` ならスプライトの変数だけ）, `fromAnswer: true`（`name` を書かなければ、どの名前の変数でもよい。値が「聞いて待つ」に入力した答えのどれか。空は合わない。作っただけの変数（0）や決まった文字を入れた変数を通さない）, `includesVariable`（値が、その変数（名前か名前の配列）の空でない値を含む。例: 「なまえ：メッセージ」に「なまえ」を入れた） |
 | `list` | リストの中身 | `name`, `length`, `itemsFromAnswers`, `wrongAnswers` |
 | `sprites` | スプライトの数（クローンを除く） | `min` |
@@ -1757,7 +1757,7 @@ Ruby のコース R5（言語は Ruby・EPIC #2806）。ブロックのコース
 
 **`uses` の項目**
 
-- `trigger`: `{hat, key, message, target, sentBy}`。`hat` はハットの opcode（`event_whenkeypressed` /
+- `trigger`: `{hat, key, message, target, sentBy, addedSprite}`。`hat` はハットの opcode（`event_whenkeypressed` /
   `event_whenflagclicked` / `event_whenthisspriteclicked` / `event_whenbroadcastreceived` など）。
   `key` はキー（`space` / `up arrow` / `1` ...。「どれかのキー」のスクリプトも合格）、`message` はメッセージ名
   （名前の配列も書ける。どれか 1 つに合えばよい。ペアで役を入れかえると合図の名前も入れかわるので、両方の役と
@@ -1765,6 +1765,7 @@ Ruby のコース R5（言語は Ruby・EPIC #2806）。ブロックのコース
   `target` は `'stage'` / `'sprite'`、`sentBy: 'other'` は「メッセージを別のスプライト（ステージ）が送った」、`sentBy: 'remote'` は
   「この作品のスクリプトが送っていない合図（メッシュでほかのノード・練習相手から届いた）」（自分で一度でも送った名前は、あとで届いても
   合わない。メッシュの合図に `'other'` は使えない。`'remote'` はレッスン 5 で使う）。
+  `addedSprite: true` は、チャレンジを開いたあとに足したスプライト（とそのクローン）のスクリプトだけを見る。
   省くとどのハットから始まったスクリプトでもよい。コードエリアでスクリプトをクリックして動かしたものは
   数えない（きっかけが違う）。
   `fields` はハットのフィールドの条件（フィールド名 → 値の条件。例: `{DIRECTION: 'LEFT'}` = 「[左] に傾いたとき」）。そのフィールドの
@@ -1799,6 +1800,7 @@ Ruby のコース R5（言語は Ruby・EPIC #2806）。ブロックのコース
 （全角の「７」と 7 は等しくない）。
 
 **`said` の項目**: `text`（matcher）、`equalsAnswer: true`（最後に「聞いて待つ」で入力した答えと同じ文字を言った）、
+`includesAnswer: true`（言った文字に、最後の答え（空でない）が入っている）、`equalsAnyVariable: true`（言った時点の、どれかの変数の値と同じ）、
 `equalsVariable: '<変数名>'`（言った時点のその変数の値と同じ。名前の配列ならどれか 1 つ）、`answer`（言った時点の最後の答えの条件。
 例: `{eq: 7}` / `{ne: 7}`。まだ答えていなければ合わない）、`variable: {name, value, equalsAnswer}`（言った時点の変数の値の条件。
 `value` は matcher、`equalsAnswer: true` は変数が最後の答えと同じ・`false` はちがう（まだ答えていなければ合わない）。`value` か
@@ -1815,7 +1817,7 @@ Ruby のコース R5（言語は Ruby・EPIC #2806）。ブロックのコース
 書く（`count`）ので、`['回数', 'かいすう', 'count']` のように全部を書く。言う文字も同じで、ja-Hira の課題がひらがなで書く文字は
 RegExp で両方を許す（例: `/^(正解です|せいかいです|correct)$/i`。en の `code` が言う文字も許す）。
 
-**`list` の項目**: `length`（matcher。例: `{gte: 3}`）、`itemsFromAnswers: true`（中身が全部「聞いて待つ」に
+**`list` の項目**: `name`（`itemsFromAnswers` があれば省ける。どの名前のリストでもよい）、`length`（matcher。例: `{gte: 3}`）、`itemsFromAnswers: true`（中身が全部「聞いて待つ」に
 入力した答え）、`wrongAnswers: {questions, answers}`（中身が全部、まちがえた問題のもの。`questions` は問いのリスト、
 `answers` は正しい答えのリストの名前（配列でもよい）。項目を問いのリストで探し、答えのリストの同じ番目を正しい答えにして、
 その項目の名前を含む問い（文に問いのリストの名前がいくつも含まれるときは、いちばん長い名前の問い。「京都」と「東京都」など）への**いちばん新しい**答えが正しい答えとちがえば合う。比べ方は Scratch の「=」と同じ。
@@ -1914,12 +1916,14 @@ taskParts: [
 - 見張りは `attachGoalMonitor(vm, goal, onSatisfied, { parts, onPartsChange })`。`onPartsChange(done)` が、始めの判定のときと、変わったときに、
   `parts` の順の「できた」を知らせる。ブラウザでは `window.smalruby.lessonGoal.taskPartsDone()` で見られる。
 - **並べる順は、日本語の課題の文の順**にする。GA の `not_yet_view` の `page` は、この順の番号（どの言語でも同じ言葉が同じ番号になる）。
-- いま組があるのは、「きょうからプログラマー」1-3 と「チャットをつくろう」2-2・3-1・4-1。組を足すと、
+- いま組があるのは、「きょうからプログラマー」の 0-1・0-2・0-7・0-8 のほかの全部（この 4 つは、プログラムを動かす課題ではないか、
+  画面がその場で合否を教える）と、「チャットをつくろう」2-2・3-1・4-1。組を足すと、
   `test/unit/lib/lessons/task-parts.test.js` が、言葉（3 つの言語・2 つの役）と、印と「できた！」が食い違わないことを自動で見る。
 
-### レッスン 1 の 11 のチャレンジの `goal`（例）
+### `goal` の書き方の例
 
-1-g で courses.js に入れるときの形。「できた の条件」（各 Issue の仕様）をこの形で書いたもの。
+条件の書き方の見本。いまの条件そのものではない（コース「きょうからプログラマー」の条件は `courses.js` の `taskParts` と、
+上の「コース「きょうからプログラマー」のチャレンジ」の表）。
 
 ```js
 // 1 キーで音を鳴らそう: スペースキーで、2 つの音が順に鳴った

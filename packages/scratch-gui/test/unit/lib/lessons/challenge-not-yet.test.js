@@ -107,7 +107,7 @@ describe('when the student ran the program and "You did it!" did not come', () =
     }, 20000);
 
     test('a challenge without the phrases never tells', async () => {
-        const ctx = await prepare('blocks-l1-key-sound', 'move(1)\n');
+        const ctx = await prepare('blocks-l0-drag-cat', 'say("やあ")\n');
         vm.greenFlag();
         await ctx.press(' ');
         await ctx.click();

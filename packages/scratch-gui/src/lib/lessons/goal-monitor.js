@@ -319,10 +319,20 @@ export const attachGoalMonitor = (
     // 命令を出すと、ゴールした状態が届く）なので見ない。見張りを始めたときにゲームが無ければ、次に届くゲームは新しい
     let koshienFresh = !(runtime.koshienMockState && runtime.koshienMockState.game);
 
+    // スレッドの始まりと、見張りを始めたあとに足したスプライトのものか（クローンは、もとのスプライトで見る）
+    const describe = (thread) => {
+        const { target } = thread;
+        const original = target && target.sprite && target.sprite.clones ? target.sprite.clones[0] : target;
+        return {
+            ...describeThread(thread, runtime),
+            isAdded: Boolean(original) && !(original.id in baselineCostumes),
+        };
+    };
+
     const runFor = (thread) => {
         let run = runs.get(thread);
         if (!run) {
-            run = startRun(facts, describeThread(thread, runtime));
+            run = startRun(facts, describe(thread));
             runs.set(thread, run);
         }
         return run;
@@ -366,7 +376,7 @@ export const attachGoalMonitor = (
 
     const onStart = (thread) => {
         if (!thread || thread.updateMonitor) return;
-        const start = describeThread(thread, runtime);
+        const start = describe(thread);
         // 関数を持つハット（「音量 > 10 のとき」など）は、毎回スレッドを作ってから、動くかを自分で決める。まだ始まりではない
         if (typeof runtime.getOpcodeFunction(start.trigger.hat) === 'function') return;
         recordStart(facts, start);

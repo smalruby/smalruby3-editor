@@ -815,7 +815,7 @@ describe('validateGoal', () => {
             'goal[1]: uses.blocks must be a non-empty array',
             'goal[2].blocks[0]: opcode is required',
             "goal[2]: trigger.target must be 'stage' or 'sprite'",
-            'goal[3]: said needs text, equalsAnswer, equalsVariable, answer or variable',
+            'goal[3]: said needs text, equalsAnswer, includesAnswer, equalsVariable, equalsAnyVariable, answer or variable',
             'goal[4]: variable.name is required',
             'goal[5]: sprites.min must be a positive integer',
             'goal[6]: costumes.added must be a positive integer',
@@ -912,6 +912,53 @@ describe('the trigger alone, and order with alternatives (#5856)', () => {
 // The 11 challenges of lesson 1 ("ブロックのなかま"). The goals themselves go into
 // courses.js with the challenge contents; here we make sure every condition can be
 // written in this shape and is met by the intended program.
+describe('conditions that do not ask for a name (#5860)', () => {
+    const says = (text, { answer, variables = {} } = {}) => {
+        const facts = createFacts();
+        if (typeof answer !== 'undefined') recordAnswer(facts, answer);
+        recordSay(facts, { targetId: 'cat', text, variables });
+        return facts;
+    };
+
+    test('said.includesAnswer: the last answer is in the words, and it is not empty', () => {
+        const goal = [{ type: 'said', includesAnswer: true }];
+        expect(satisfied(goal, says('たろうは3秒', { answer: 'たろう' }))).toBe(true);
+        expect(satisfied(goal, says('答え', { answer: 'たろう' }))).toBe(false);
+        expect(satisfied(goal, says('たろう'))).toBe(false);
+        expect(satisfied(goal, says('3秒', { answer: '' }))).toBe(false);
+    });
+
+    test('said.equalsAnyVariable: the words are the value of some variable', () => {
+        const goal = [{ type: 'said', equalsAnyVariable: true }];
+        expect(satisfied(goal, says('3', { variables: { a: 0, b: 3 } }))).toBe(true);
+        expect(satisfied(goal, says('4', { variables: { a: 0, b: 3 } }))).toBe(false);
+        expect(satisfied(goal, says('4'))).toBe(false);
+    });
+
+    test('a list without a name is any list whose items are the answers', () => {
+        const goal = [{ type: 'list', length: { gte: 1 }, itemsFromAnswers: true }];
+        const list = (value, type = 'list') => snapshot({ variables: [{ name: 'x', type, value, isStage: true }] });
+        expect(satisfied(goal, says('a', { answer: 'a' }), list(['a']))).toBe(true);
+        expect(satisfied(goal, says('a', { answer: 'a' }), list(['b']))).toBe(false);
+        expect(satisfied(goal, says('a', { answer: 'a' }), list('a', ''))).toBe(false);
+        expect(validateGoal(goal)).toEqual([]);
+        expect(validateGoal([{ type: 'list', length: 3 }])).toEqual(['goal[0]: list.name is required']);
+    });
+
+    test('trigger.addedSprite: only a sprite that was added after the start', () => {
+        const goal = [{ type: 'uses', trigger: { addedSprite: true }, blocks: ['motion_goto'] }];
+        const facts = createFacts();
+        run(facts, flag, [['motion_goto']]);
+        expect(satisfied(goal, facts)).toBe(false);
+        run(facts, flag, [['motion_goto']], { targetId: 'mouse', isAdded: true });
+        expect(satisfied(goal, facts)).toBe(true);
+        expect(validateGoal(goal)).toEqual([]);
+        expect(validateGoal([{ type: 'uses', trigger: { addedSprite: 'cat' }, blocks: ['motion_goto'] }])).toEqual([
+            'goal[0]: trigger.addedSprite must be true',
+        ]);
+    });
+});
+
 describe('lesson 1 goals can be written in this shape', () => {
     const cat = { targetId: 'cat', isStage: false };
     const stage = { targetId: 'stage', isStage: true };

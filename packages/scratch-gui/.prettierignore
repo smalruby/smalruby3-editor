@@ -697,6 +697,7 @@ test/helpers/*
 !test/helpers/teacher-escape-scope.jsx
 !test/helpers/dynamic-category-opcodes.js
 !test/helpers/lesson-goal-run.js
+!test/helpers/lesson-task-parts-world.js
 !test/helpers/performance-marks.js
 !test/helpers/lesson-goal-operations.js
 !test/helpers/lesson-goal-partner.js
