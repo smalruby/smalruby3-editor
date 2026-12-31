@@ -19,7 +19,7 @@ const os = require('os');
 const path = require('path');
 const { PROMPT_DIR, DEFAULT_USAGE_PAUSE_THRESHOLDS } = require('./phases');
 const { DEFAULT_SCHEDULER_LIMITS } = require('./scheduler');
-const { isolationSettings } = require('./worker-isolation');
+const { memorySettings } = require('./worker-memory');
 const { claudeMdExcludes, ruleGuideFile, writeRuleGuides } = require('./worker-rules');
 
 /**
@@ -211,7 +211,7 @@ function expandHome(p, homedir = os.homedir()) {
  * worker（子 claude）の起動コマンド文字列を組み立てる（純粋関数）。
  * @param {object} settings マージ済み設定
  * @param {string} phase フェーズ名（model/effort のフェーズ上書きを引く）
- * @param {object} [opts] { extraDirs: string[], homedir, repoRoot, usageStatusline, snapshotDir }（snapshotDir は決まりの案内の置き場。
+ * @param {object} [opts] { extraDirs: string[], homedir, usageStatusline, snapshotDir }（snapshotDir は決まりの案内の置き場。
  *   無ければ決まりを外さない）
  * @returns {string} tmux で起動するコマンド文字列
  */
@@ -236,8 +236,8 @@ function buildClaudeCommand(settings, phase, opts = {}) {
     const guide = context.rules === 'phase' ? ruleGuideFile(opts.snapshotDir, phase) : null;
     if (guide) parts.push('--append-system-prompt-file', guide);
     // worker の `--settings` を1オブジェクトに集約する（JSON は shellQuote でまとめて single-quote される）。
-    // メモリ・ほかのセッションから切り離す設定は、いつも入れる（設定では緩められない）。
-    const settingsObj = isolationSettings({ homedir, repoRoot: opts.repoRoot });
+    // 人間のメモリに触れさせない設定は、いつも入れる（設定では緩められない）。
+    const settingsObj = memorySettings(homedir);
     // 許可プロンプトで停止しないための事前許可（Issue #893）。root では bypassPermissions が
     // 使えないため allowlist 方式で代替する。Workflow/Skill は含めない（トークン浪費防止）。
     if (allowlistApplies && Array.isArray(s.permissionAllow) && s.permissionAllow.length) {

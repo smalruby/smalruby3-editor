@@ -12,7 +12,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { ISOLATION_RULE } = require('./worker-isolation');
+const { MEMORY_RULE } = require('./worker-memory');
 
 /** 手順書（`prompts/autopilot-<名前>.md`）のあるフェーズと job */
 const WORKER_PHASES = Object.freeze([
@@ -134,7 +134,7 @@ function renderRuleGuide(phase) {
     return [
         '# 触れてはいけないもの',
         '',
-        ISOLATION_RULE,
+        MEMORY_RULE,
         '',
         '# 読み込んでいないプロジェクトの決まり',
         '',

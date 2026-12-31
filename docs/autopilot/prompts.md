@@ -19,7 +19,7 @@ AI に読ませる文がどこにあり、いつ読まれ、どれだけトー�
 - スキルの一覧と claude.ai のコネクター（Google Drive など）は、worker では切ってある（`src/settings.js` の `workerContext`）。
   手順書は Read で読むので、スキルは要らない。コネクターは、公開リポジトリの文を読んで動く worker を、人間の Drive などに届かせないためにも切る。
   artifact の道具（`mcp__claude-artifacts__*`）はコネクターではないので、切っても使える。
-- 人間のメモリの目次は読み込まない。worker に要る知識は、メモリではなく手順書か docs に書く（[`compromise.md`](compromise.md) の「worker から切り離すもの」）。
+- 人間のメモリの目次は読み込まない。worker に要る知識は、メモリではなく手順書か docs に書く（[`compromise.md`](compromise.md) の「worker を人間のメモリに触れさせない」）。
 - daemon は起動時に 2〜4 を写す（`snapshotRunAssets`）。**直したら、daemon を再起動するまで効かない。** 1 と 5 は worktree のブランチのものを読む。
 - 写しが作れなかったとき・CLI の単発の実行では、決まりを外さずに全部を読む。
 
