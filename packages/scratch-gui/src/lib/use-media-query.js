@@ -16,9 +16,9 @@ const useMediaQuery = (query) => {
     useEffect(() => {
         const mql = mediaQueryList(query);
         if (!mql) return;
-        const handleChange = () => setMatches(mql.matches);
+        const handleChange = (event) => setMatches(event.matches);
         // It may have changed between the first render and this effect.
-        handleChange();
+        setMatches(mql.matches);
         if (typeof mql.addEventListener === 'function') {
             mql.addEventListener('change', handleChange);
             return () => mql.removeEventListener('change', handleChange);
