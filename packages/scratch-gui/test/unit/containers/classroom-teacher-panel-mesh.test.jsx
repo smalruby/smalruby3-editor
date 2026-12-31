@@ -134,6 +134,24 @@ describe('課題の状況パネルのメッシュ (#5763)', () => {
         expect(numbers()).toEqual(range(14, 27));
     });
 
+    test('別の課題へ移った生徒だけがつながっていても「使った」とみなし、その生徒は数えない (A1・A4)', async () => {
+        const now = new Date().toISOString();
+        const row = (n, movedAt) => ({ memberId: seat(n), lastActiveAt: now, movedAt });
+        mockListMembers.mockResolvedValue({ members: [row(1, null), row(2, null), row(5, now)] });
+        mockFetchNodes.mockResolvedValue(nodes(5));
+        await renderPanel();
+        expect(tag().textContent).toBe('メッシュ 0 / 2');
+        expect(numbers()).toEqual([1, 2]);
+
+        // 戻ってきたら数える
+        mockListMembers.mockResolvedValue({ members: [row(1, null), row(2, null), row(5, null)] });
+        await nextRead();
+        expect(tag().textContent).toBe('メッシュ 1 / 3');
+        mockFetchNodes.mockResolvedValue([]);
+        await nextRead();
+        expect(tag().textContent).toBe('メッシュ 0 / 3');
+    });
+
     test('一度出たら、全員が切れても消えない (A2)', async () => {
         mockFetchNodes.mockResolvedValue(nodes(1));
         await renderPanel();

@@ -59,6 +59,19 @@ describe('summarizeMeshStatus', () => {
         expect(summarize(members, [node(5), node(9)])).toEqual({ connected: 0, total: 1, missing: [1] });
     });
 
+    test('does not count a student who moved to another assignment, connected or not, until they come back (A4)', () => {
+        const moved = { movedAt: ago(2) };
+        const others = [member(1), member(2)];
+        const expected = { connected: 1, total: 2, missing: [2] };
+        expect(summarize([...others, member(5, moved)], [node(1), node(5)])).toEqual(expected);
+        expect(summarize([...others, member(5, moved)], [node(1)])).toEqual(expected);
+        expect(summarize([...others, member(5, { movedAt: null })], [node(1), node(5)])).toEqual({
+            connected: 2,
+            total: 3,
+            missing: [2],
+        });
+    });
+
     test('everybody disconnected: 0 over the seated ones (A2)', () => {
         expect(summarize([member(1), member(2)], [])).toEqual({ connected: 0, total: 2, missing: [1, 2] });
     });

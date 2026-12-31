@@ -34,8 +34,9 @@ const useClassroomMeshStatus = ({ active, classroom, members }) => {
     const refresh = useCallback(() => meshReader.refresh(domain), [domain]);
 
     const now = Date.now();
-    const counts = summarizeMeshStatus({ members, nodes: nodesOfToday(snapshot, now), now });
-    const inUse = !!counts && counts.connected > 0;
+    const nodes = nodesOfToday(snapshot, now);
+    const counts = summarizeMeshStatus({ members, nodes, now });
+    const inUse = hasStudentOnMesh(nodes);
     // After every drawing, not only when `inUse` changes: the mark is for one day, and the day may change while
     // they stay connected. It writes only when there is no mark of today.
     useEffect(() => {
