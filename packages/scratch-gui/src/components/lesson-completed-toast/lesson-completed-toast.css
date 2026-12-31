@@ -287,6 +287,12 @@ $celebrate-light: hsla(45, 100%, 98%, 1); /* #FFFDF6 */
     padding-bottom: 2px;
 }
 
+/* 固定したボタンの行の地も同じだけ左へ広げる（送ったときに、広げた枠が行の左から見えないように）。ボタンの場所は変わらない */
+.with-quiz.with-high-school .actions {
+    margin-left: var(--quiz-margin-left, 0);
+    padding-left: calc(-1 * var(--quiz-margin-left, 0px));
+}
+
 .high-school-open {
     display: inline;
     padding: 0 4px;
