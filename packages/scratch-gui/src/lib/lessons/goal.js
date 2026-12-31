@@ -5,7 +5,7 @@
 //
 // goal は条件の配列で、全部を満たしたら「できた」。条件の `type`:
 //   uses      決めたきっかけ（trigger）から始まったスクリプトで、決めたブロックが動いた（`not: true` なら、
-//             きっかけに合ういちばん新しい実行でそう動いていない）
+//             きっかけに合ういちばん新しい実行でそう動いていない）。`blocks: []` なら、きっかけだけを見る
 //   said      言った（考えた）文字
 //   variable  変数の値
 //   list      リストの中身（`wrongAnswers` で、まちがえた問題のものだけか）
@@ -143,8 +143,11 @@ export const matchValue = (matcher, value) => {
  * @returns {object} facts。
  */
 export const createFacts = () => ({
-    // スクリプトの実行 1 回（スレッド 1 本）= run
+    // スクリプトの実行 1 回（スレッド 1 本）= run。ブロックが 1 つでも動いたもの
     runs: [],
+    // 始まったスクリプト。ハットだけで、ブロックが 1 つも動かなかったものも入る（`blocks: []` の uses 用・#5856）。
+    // runs に入れると、上限で古い run が早く消え、`rubyEdited` もハットだけで満たすので分ける
+    starts: [],
     // 言った文字（空は入れない）
     says: [],
     // 「聞いて待つ」に入力した答え
@@ -169,17 +172,10 @@ export const createFacts = () => ({
 
 const upper = (value) => String(value).toUpperCase();
 
-/**
- * スクリプトの実行（スレッド）を 1 つ始める。
- * @param {object} facts - facts。
- * @param {object} info - `{trigger: {hat, fields, stackClick, palette}, targetId, isStage}`。
- *   `fields` はハットのフィールド名 → 値（例: `{KEY_OPTION: 'space'}`）。`palette` はパレット（ブロックを
- *   置かずに）でブロックを押して動かしたか（stackClick のときだけ意味がある）。
- * @returns {object} run（recordExecution に渡す）。
- */
-export const startRun = (facts, info) => {
+// スクリプトのきっかけと、動かしたターゲット
+const describeStart = (facts, info) => {
     const fields = (info.trigger && info.trigger.fields) || {};
-    const run = {
+    const start = {
         trigger: {
             hat: (info.trigger && info.trigger.hat) || null,
             fields,
@@ -190,13 +186,34 @@ export const startRun = (facts, info) => {
         isStage: Boolean(info.isStage),
         // メッセージを受け取ったスクリプトなら、送ったターゲット id（「別のスプライトから」の判定用）
         broadcaster: null,
-        ops: {},
-        seq: 0,
     };
-    if (run.trigger.hat === 'event_whenbroadcastreceived' && !isUnset(fields.BROADCAST_OPTION)) {
+    if (start.trigger.hat === 'event_whenbroadcastreceived' && !isUnset(fields.BROADCAST_OPTION)) {
         const sender = facts.lastBroadcast[upper(fields.BROADCAST_OPTION)];
-        run.broadcaster = isUnset(sender) ? null : sender;
+        start.broadcaster = isUnset(sender) ? null : sender;
     }
+    return start;
+};
+
+/**
+ * スクリプトが始まったことを記録する（ブロックがまだ 1 つも動いていなくてもよい）。
+ * @param {object} facts - facts。
+ * @param {object} info - startRun と同じ形。
+ */
+export const recordStart = (facts, info) => {
+    facts.starts.push(describeStart(facts, info));
+    if (facts.starts.length > MAX_RUNS) facts.starts.shift();
+};
+
+/**
+ * スクリプトの実行（スレッド）を 1 つ始める。
+ * @param {object} facts - facts。
+ * @param {object} info - `{trigger: {hat, fields, stackClick, palette}, targetId, isStage}`。
+ *   `fields` はハットのフィールド名 → 値（例: `{KEY_OPTION: 'space'}`）。`palette` はパレット（ブロックを
+ *   置かずに）でブロックを押して動かしたか（stackClick のときだけ意味がある）。
+ * @returns {object} run（recordExecution に渡す）。
+ */
+export const startRun = (facts, info) => {
+    const run = { ...describeStart(facts, info), ops: {}, seq: 0 };
     run.afterRubyEdit = facts.rubyEdits > 0;
     if (run.afterRubyEdit) facts.ranAfterRubyEdit = true;
     facts.runs.push(run);
@@ -397,11 +414,18 @@ const blockEntrySatisfiedByRun = (entry, run) => {
     return ops.reduce((sum, op) => sum + op.count, 0) >= need;
 };
 
+// order の要素は opcode 1 つか、どれでもよい opcode の配列（その中でいちばん先に動いたものを見る）
+const firstRunOf = (opcodes, run) =>
+    Math.min(
+        ...(Array.isArray(opcodes) ? opcodes : [opcodes]).map((opcode) =>
+            run.ops[opcode] ? run.ops[opcode].first : Infinity,
+        ),
+    );
+
 const orderSatisfiedByRun = (order, run) => {
     for (let i = 0; i + 1 < order.length; i += 1) {
-        const before = run.ops[order[i]];
-        const after = run.ops[order[i + 1]];
-        if (!before || !after || !(before.first < after.first)) return false;
+        const after = firstRunOf(order[i + 1], run);
+        if (after === Infinity || !(firstRunOf(order[i], run) < after)) return false;
     }
     return true;
 };
@@ -434,6 +458,10 @@ const runUsesAnyOpcode = (condition, run) =>
 // 実行の記録は見ない）。その opcode の動かない同じきっかけのスクリプト（ステージの旗のリストの準備など）は、
 // いちばん新しいものにしない。そういう実行がまだ無ければ満たす
 const evaluateUses = (condition, facts) => {
+    // きっかけだけ（`blocks: []`）: ハットだけで止まった実行も合う
+    if (condition.blocks.length === 0) {
+        return [...facts.starts, ...facts.runs].some((start) => triggerMatches(condition.trigger, start));
+    }
     const runs = facts.runs.filter((run) => triggerMatches(condition.trigger, run));
     if (!condition.not) return usesSatisfiedByRuns(condition, runs);
     const using = runs.filter((run) => runUsesAnyOpcode(condition, run));
@@ -518,10 +546,14 @@ const includesVariableValue = (snapshot, names, value) =>
         (other) => String(other.value) !== '' && String(value).includes(String(other.value)),
     );
 
-// `fromAnswer`: 値が「聞いて待つ」に入力した答えのどれか（空でない）。作っただけの変数（0）や、決まった文字を
+// `name` を書かない（`fromAnswer` のときだけ）なら、どの名前の変数でもよい（1 台の中で使う変数は、名前がちがっても
+// 正しく動く・#5856）。`fromAnswer`: 値が「聞いて待つ」に入力した答えのどれか（空でない）。作っただけの変数（0）や、決まった文字を
 // 入れた変数では合わない（#1644）。`includesVariable`: 値がその変数の値を含む（名前の配列ならどれか 1 つ）
 const evaluateVariable = (condition, facts, snapshot) =>
-    findVariables(snapshot, condition.name, '', condition.target).some(
+    (isUnset(condition.name)
+        ? (snapshot.variables || []).filter((v) => (v.type || '') === '')
+        : findVariables(snapshot, condition.name, '', condition.target)
+    ).some(
         (variable) =>
             matchValue(condition.value, variable.value) &&
             (!condition.fromAnswer ||
@@ -874,6 +906,14 @@ const validateConditions = (goal, path) => {
         switch (condition.type) {
             case 'uses': {
                 const blocks = condition.blocks;
+                const hasHat = [].concat(condition.trigger || []).some((one) => one && one.hat);
+                if (Array.isArray(blocks) && blocks.length === 0 && hasHat) {
+                    if (condition.not || condition.together || condition.order) {
+                        errors.push(`${at}: uses without blocks cannot have not, together or order`);
+                    }
+                    errors.push(...validateTrigger(condition.trigger, at));
+                    break;
+                }
                 if (!Array.isArray(blocks) || blocks.length === 0) {
                     errors.push(`${at}: uses.blocks must be a non-empty array`);
                     break;
@@ -951,7 +991,9 @@ const validateConditions = (goal, path) => {
                 }
                 break;
             case 'variable':
-                if (!isVariableName(condition.name)) errors.push(`${at}: variable.name is required`);
+                if (!isVariableName(condition.name) && !(isUnset(condition.name) && condition.fromAnswer === true)) {
+                    errors.push(`${at}: variable.name is required`);
+                }
                 if (!isMatcher(condition.value)) errors.push(`${at}: variable.value must be a matcher`);
                 if (!isUnset(condition.target) && !['stage', 'sprite'].includes(condition.target)) {
                     errors.push(`${at}: variable.target must be 'stage' or 'sprite'`);

@@ -44,6 +44,7 @@ const LessonGoalWatcher = ({
     completedHidden = false,
     fromAssignment = false,
     fromReview = false,
+    hintSession = 0,
     lastAssignmentChallengeId = null,
     justCompletedId,
     justCompletedNew = false,
@@ -61,11 +62,13 @@ const LessonGoalWatcher = ({
     progress,
     readiness = null,
     readinessAnswered = 0,
+    role = null,
     teacherLoggedIn = false,
 }) => {
     const found = useMemo(() => (challengeId === null ? null : findChallenge(challengeId)), [challengeId]);
     const challenge = found ? found.challenge : null;
     const goal = challenge ? challenge.goal : null;
+    const taskParts = challenge ? challenge.taskParts || null : null;
 
     const onCompletedRef = useRef(onCompleted);
     onCompletedRef.current = onCompleted;
@@ -74,17 +77,25 @@ const LessonGoalWatcher = ({
     const uiRef = useRef({});
     uiRef.current = { activeTab: tabName(activeTabIndex), partQuizSolved, readinessAnswered };
     const monitorRef = useRef(null);
+    // 課題の文の言葉ごとの「できた」（taskParts の順。組の無いチャレンジ・始める前は null・#5856）
+    const partsDoneRef = useRef(null);
+    // 同じチャレンジを始めなおしたとき（hintSession が変わる）と、役を変えたときも、前の記録を捨てて付け直す
     useEffect(() => {
         if (!vm || !goal || challengeId === null) return () => {};
         const detach = attachGoalMonitor(vm, goal, () => onCompletedRef.current(challengeId), {
             getUi: () => uiRef.current,
+            parts: taskParts,
+            onPartsChange: (done) => {
+                partsDoneRef.current = done;
+            },
         });
         monitorRef.current = detach;
         return () => {
             monitorRef.current = null;
+            partsDoneRef.current = null;
             detach();
         };
-    }, [vm, goal, challengeId]);
+    }, [vm, goal, taskParts, challengeId, hintSession, role]);
     useEffect(() => {
         if (monitorRef.current && monitorRef.current.refresh) monitorRef.current.refresh();
     }, [activeTabIndex, partQuizSolved, readinessAnswered]);
@@ -104,6 +115,7 @@ const LessonGoalWatcher = ({
             attach: (testGoal, onSatisfied) => attachGoalMonitor(vm, testGoal, onSatisfied),
             evaluateGoal,
             validateGoal,
+            taskPartsDone: () => partsDoneRef.current,
             openChallenge: (id) => onOpenChallenge && onOpenChallenge(id),
             closeLesson: () => onCloseLesson && onCloseLesson(),
             markCompleted: (id) => onCompletedRef.current(id),
@@ -244,6 +256,8 @@ LessonGoalWatcher.propTypes = {
     // じゅんびチェックの記録（lib/lessons/readiness.js）と、答えて進んだ問いの数（goal の `readinessCheck` が見る）
     readiness: PropTypes.shape({ courses: PropTypes.object }),
     readinessAnswered: PropTypes.number,
+    // ペアの役（lib/lessons/role-swap.js の ROLES）。役の無いチャレンジは null
+    role: PropTypes.string,
     // 参加している課題の名前（「課題クリア！」の 2 行目）
     assignmentName: PropTypes.string,
     challengeId: PropTypes.string,
@@ -254,6 +268,8 @@ LessonGoalWatcher.propTypes = {
     fromAssignment: PropTypes.bool,
     // いまのチャレンジを課題の「おさらい（課題の外）」として開いたか（#2300）
     fromReview: PropTypes.bool,
+    // チャレンジを開いた回数（reducers/lesson-mode.js の hintSession）。同じチャレンジを始めなおしたことが分かる
+    hintSession: PropTypes.number,
     // 最後に課題から開いた課題のチャレンジ id（おさらいの「次のチャレンジ」の起点）
     lastAssignmentChallengeId: PropTypes.string,
     justCompletedId: PropTypes.string,
@@ -292,11 +308,13 @@ const mapStateToProps = (state) => ({
     completedHidden: Boolean(state.scratchGui.lessonMode.completedHidden),
     fromAssignment: Boolean(state.scratchGui.lessonMode.fromAssignment),
     fromReview: Boolean(state.scratchGui.lessonMode.fromReview),
+    hintSession: state.scratchGui.lessonMode.hintSession || 0,
     lastAssignmentChallengeId: state.scratchGui.lessonMode.lastAssignmentChallengeId || null,
     justCompletedId: state.scratchGui.lessonMode.justCompletedId,
     justCompletedNew: Boolean(state.scratchGui.lessonMode.justCompletedNew),
     lesson: selectStudentLesson(state),
     progress: state.scratchGui.lessonMode.progress,
+    role: state.scratchGui.lessonMode.role || null,
     teacherLoggedIn: Boolean(state.scratchGui.classroom && state.scratchGui.classroom.teacherLoggedIn),
 });
 

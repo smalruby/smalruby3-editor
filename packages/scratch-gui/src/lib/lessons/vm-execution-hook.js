@@ -17,7 +17,11 @@
 // - primitive の中から別の primitive を呼ぶもの（mesh v2 の broadcast など）は、外側だけを
 //   記録する（depth で二重記録を防ぐ）。
 
+// - ハットだけのスクリプトは primitive を 1 つも呼ばないので、上のしくみでは分からない。スクリプトの始まりは、
+//   runtime の `_pushThread` / `_restartThread`（スレッドを作って返す）を包んで知らせる（hookThreadStart・#5856）。
+
 const hooks = new WeakMap();
+const startHooks = new WeakMap();
 
 const notify = (hook, opcode, args, util) => {
     hook.listeners.forEach((listener) => {
@@ -71,6 +75,43 @@ export const hookOpcodeExecution = (runtime, listener) => {
     hook.listeners.add(listener);
     return () => {
         hook.listeners.delete(listener);
+    };
+};
+
+const installStartHook = (runtime) => {
+    const listeners = new Set();
+    ['_pushThread', '_restartThread'].forEach((name) => {
+        const original = runtime[name];
+        if (typeof original !== 'function') return;
+        runtime[name] = function lessonHookedThreadStart(...args) {
+            const thread = original.apply(this, args);
+            listeners.forEach((listener) => {
+                try {
+                    listener(thread);
+                } catch (error) {
+                    // 見張りの失敗でプログラムを止めない
+                    // eslint-disable-next-line no-console
+                    console.error('lesson goal: thread start listener failed', error);
+                }
+            });
+            return thread;
+        };
+    });
+    startHooks.set(runtime, listeners);
+    return listeners;
+};
+
+/**
+ * スクリプト（スレッド）が始まったことを listener に知らせる。ブロックが 1 つも動かないスクリプトも知らせる。
+ * @param {object} runtime - VM の runtime。
+ * @param {function(object): void} listener - `(thread)`。
+ * @returns {function(): void} listener を外す関数。
+ */
+export const hookThreadStart = (runtime, listener) => {
+    const listeners = startHooks.get(runtime) || installStartHook(runtime);
+    listeners.add(listener);
+    return () => {
+        listeners.delete(listener);
     };
 };
 

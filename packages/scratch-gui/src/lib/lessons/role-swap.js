@@ -100,6 +100,7 @@ const KEEP_KEYS = new Set([
     'name',
     'card',
     'goal',
+    'taskParts',
     'quiz',
     'mode',
     'codeTarget',
@@ -115,6 +116,10 @@ const KEEP_KEYS = new Set([
  */
 export const swapChallengeRoles = (challenge) => {
     const { roleSwapped, ...rest } = challenge;
+    // 課題の文の言葉（taskParts の words）は文と同じに入れかえ、条件（goal）は判定と同じくそのまま
+    if (rest.taskParts) {
+        rest.taskParts = rest.taskParts.map((part) => ({ ...part, words: swapValue(part.words) }));
+    }
     const swapped = Object.fromEntries(
         Object.entries(rest).map(([key, value]) => [key, KEEP_KEYS.has(key) ? value : swapValue(value)]),
     );

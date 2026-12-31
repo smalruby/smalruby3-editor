@@ -2,6 +2,7 @@
 // レッスンモードのあいだ VM を見張り、チャレンジの goal を満たしたら知らせる。
 // 判定そのものは goal.js（純粋関数）。ここは VM との接続だけ:
 //   - ブロックの実行: vm-execution-hook.js（opcode・引数・スレッド → run）
+//   - スクリプトの始まり: vm-execution-hook.js の hookThreadStart（ハットだけで止まったものも・#5856）
 //   - 言った文字:     runtime の 'SAY' イベント（looks_say / looks_sayforsecs / think）
 //   - 答え:           runtime の 'ANSWER' イベント（「聞いて待つ」に入力したとき）
 //   - 基板の命令・センサーの読み: Studuino の拡張機能の 'STUDUINO_COMMAND_LOG' イベント（実機でも練習用の基板でも
@@ -12,6 +13,7 @@
 //                     始まったゲームの状態だけを見る（前のゲームの「ゴールした」で、開いたとたんに「できた」にしない）
 //   - いまの状態:     takeSnapshot（変数・リスト・スプライト数・コスチューム・位置・拡張機能）と、エディタの画面の状態
 //                     （いまのタブ・クイズの答え。attachGoalMonitor の getUi・#2134）
+// チャレンジに課題の文の言葉と条件の組（taskParts）があれば、言葉ごとの「できた・まだ」も知らせる（task-parts.js）。
 // 判定は、何か記録があったあとの次の step（runtime の 'BEFORE_STEP'）で 1 回だけ行う。
 import {
     clearBoardSensors,
@@ -22,9 +24,11 @@ import {
     recordExecution,
     recordRubyEdit,
     recordSay,
+    recordStart,
     startRun,
 } from './goal';
-import { hookOpcodeExecution, resetExecuteCaches } from './vm-execution-hook';
+import { createTaskPartsTracker } from './task-parts';
+import { hookOpcodeExecution, hookThreadStart, resetExecuteCaches } from './vm-execution-hook';
 
 // scratch-vm の scratch3_smalrubot_s1/command-log.js のイベント名（#2193）
 export const STUDUINO_COMMAND_LOG_EVENT = 'STUDUINO_COMMAND_LOG';
@@ -102,6 +106,20 @@ export const takePositions = (runtime) => {
     });
     return positions;
 };
+
+// ターゲット id → 名前。ステージは 1 つだけなので、名前を見ない（null）
+const takeNames = (runtime) => {
+    const names = {};
+    originalTargets(runtime).forEach((target) => {
+        names[target.id] = target.isStage || typeof target.getName !== 'function' ? null : target.getName();
+    });
+    return names;
+};
+
+// 作品を読みこむとターゲットの id が変わるので、始めの id を、同じ名前のターゲットの新しい id に付けかえる。
+// 同じ名前が無いものは、そのまま残す（あとでまた読みこんだ作品にあるかもしれない）
+const renameKeys = (byId, newIds) =>
+    Object.fromEntries(Object.entries(byId).map(([id, value]) => [newIds[id] || id, value]));
 
 const variablesOf = (target) => Object.values(target.variables || {});
 
@@ -262,14 +280,28 @@ const copyArgs = (args) => {
  * @param {object} [options] - 任意。
  * @param {function(): object} [options.getUi] - エディタの画面の状態（`{activeTab, partQuizSolved, readinessAnswered}`）を返す。
  *   `tab` / `partQuiz` の条件が見る。画面の状態が変わったら、返す関数の `refresh()` で判定を予約する。
+ * @param {?Array<object>} [options.parts] - チャレンジの taskParts。あれば、全部の言葉ができたら満たしたことにする
+ *   （goal は同じ条件から作ってある。一度できた言葉を覚える分だけ、実行の記録が消えても戻らない）。
+ * @param {function(Array<boolean>): void} [options.onPartsChange] - 言葉ごとの「できた」（parts の順）。始めの判定のときと、
+ *   変わったときに呼ぶ（onSatisfied より前）。
  * @returns {function(): void} 見張りをやめる関数（`refresh()` で次の step に判定し直す）。
  */
-export const attachGoalMonitor = (vm, goal, onSatisfied, { getUi = null } = {}) => {
+export const attachGoalMonitor = (
+    vm,
+    goal,
+    onSatisfied,
+    { getUi = null, parts = null, onPartsChange = null } = {},
+) => {
     const runtime = vm.runtime;
     const facts = createFacts();
     const runs = new WeakMap();
-    const baselineCostumes = takeCostumeCounts(runtime);
-    const baselinePositions = takePositions(runtime);
+    const tracker = parts ? createTaskPartsTracker(parts) : null;
+    let partsDone = null;
+    let baselineCostumes = takeCostumeCounts(runtime);
+    let baselinePositions = takePositions(runtime);
+    let baselineNames = takeNames(runtime);
+    // 作品の読みこみで、前のターゲットが消えたか（新しいターゲットが入ったら、始めの数と位置を引きつぐ）
+    let disposed = false;
     let dirty = true;
     let detached = false;
     // 最後にブロックを動かした run。「言う」「聞いて待つ」は、見張りが呼ばれたすぐあとに同じブロックの中で
@@ -327,6 +359,42 @@ export const attachGoalMonitor = (vm, goal, onSatisfied, { getUi = null } = {}) 
         dirty = true;
     };
 
+    const onStart = (thread) => {
+        if (!thread || thread.updateMonitor) return;
+        const start = describeThread(thread, runtime);
+        // 関数を持つハット（「音量 > 10 のとき」など）は、毎回スレッドを作ってから、動くかを自分で決める。まだ始まりではない
+        if (typeof runtime.getOpcodeFunction(start.trigger.hat) === 'function') return;
+        recordStart(facts, start);
+        dirty = true;
+    };
+
+    const onDispose = () => {
+        disposed = true;
+        dirty = true;
+    };
+
+    // 始めにいたターゲットの、いまの名前を覚える（生徒が名前を変えてから保存しても、読みこんだあとに見つかるように）。
+    // 読みこんだあとは、同じ名前のターゲットに付けかえる。スプライトを消して同じ名前のものを足しただけでは引きつがない
+    const followTargets = () => {
+        const names = takeNames(runtime);
+        const ids = Object.keys(names);
+        if (ids.length === 0) return;
+        if (disposed) {
+            disposed = false;
+            const newIds = {};
+            Object.entries(baselineNames).forEach(([id, name]) => {
+                const same = ids.find((one) => names[one] === name);
+                if (same) newIds[id] = same;
+            });
+            baselineCostumes = renameKeys(baselineCostumes, newIds);
+            baselinePositions = renameKeys(baselinePositions, newIds);
+            baselineNames = renameKeys(baselineNames, newIds);
+        }
+        Object.keys(baselineNames).forEach((id) => {
+            if (id in names) baselineNames[id] = names[id];
+        });
+    };
+
     const onBoardEntry = (entry) => {
         recordBoardEntry(facts, entry);
         dirty = true;
@@ -354,6 +422,7 @@ export const attachGoalMonitor = (vm, goal, onSatisfied, { getUi = null } = {}) 
     };
 
     const unhook = hookOpcodeExecution(runtime, onExecute);
+    const unhookStart = hookThreadStart(runtime, onStart);
     resetExecuteCaches(runtime);
 
     // 実行とは関係なく変わるもの（スプライト・コスチューム・拡張機能）も判定を予約する
@@ -364,6 +433,7 @@ export const attachGoalMonitor = (vm, goal, onSatisfied, { getUi = null } = {}) 
         [STUDUINO_COMMAND_LOG_CLEAR_EVENT, onBoardClear],
         [RUBY_EDIT_APPLIED_EVENT, onRubyEdit],
         [KOSHIEN_MOCK_STATE_EVENT, onKoshienState],
+        ['RUNTIME_DISPOSED', onDispose],
         ['PROJECT_CHANGED', markDirty],
         ['EXTENSION_ADDED', markDirty],
         ['targetWasCreated', markDirty],
@@ -375,18 +445,27 @@ export const attachGoalMonitor = (vm, goal, onSatisfied, { getUi = null } = {}) 
         if (detached) return;
         detached = true;
         unhook();
+        unhookStart();
         listeners.forEach(([event, listener]) => runtime.removeListener(event, listener));
     };
 
     const check = () => {
-        if (detached || !dirty) return;
+        // 読みこみの途中は、新しいターゲットが入るまで毎 step 見る
+        if (detached || !(dirty || disposed)) return;
         dirty = false;
+        followTargets();
         const ui = getUi ? getUi() || {} : {};
-        if (
-            !evaluateGoal(goal, facts, takeSnapshot(vm, baselineCostumes, baselinePositions, ui, koshienState))
-                .satisfied
-        )
+        const snapshot = takeSnapshot(vm, baselineCostumes, baselinePositions, ui, koshienState);
+        if (tracker) {
+            const done = tracker.update(facts, snapshot);
+            if (!partsDone || done.some((one, i) => one !== partsDone[i])) {
+                partsDone = done;
+                if (onPartsChange) onPartsChange(done);
+            }
+            if (!done.every(Boolean)) return;
+        } else if (!evaluateGoal(goal, facts, snapshot).satisfied) {
             return;
+        }
         detach();
         onSatisfied();
     };
