@@ -85,6 +85,46 @@ describe('作品を預ける', () => {
         expect(api.createPlayShare).not.toHaveBeenCalled();
         await expect(issuePlayShare(input(api, 10 * 1024 * 1024))).resolves.toBeTruthy();
     });
+
+    const kindOf = (request) => request.then(() => null, playShareErrorKind);
+    const refusal = (fields) => Promise.reject(Object.assign(new Error('x'), fields));
+
+    test('置き場所をもらうときの 404 は「課題が終わった」、確定の 404 は「出しなおした・やめた」', async () => {
+        const ended = { ...makeApi(), createPlayShare: () => refusal({ status: 404 }) };
+        await expect(kindOf(issuePlayShare(input(ended)))).resolves.toBe('ended');
+        const replaced = { ...makeApi(), completePlayShare: () => refusal({ status: 404 }) };
+        await expect(kindOf(issuePlayShare(input(replaced)))).resolves.toBe('replaced');
+    });
+
+    test.each([
+        [{ status: 401 }, 'session'],
+        [{ status: 403, body: { reason: 'playShareDisabled' } }, 'disabled'],
+        [{ isNetworkError: true }, 'network'],
+        [{ status: 409 }, 'failed'],
+    ])('確定のほかの失敗は、置き場所をもらうときと同じわけ %#', async (fields, kind) => {
+        const api = { ...makeApi(), completePlayShare: () => refusal(fields) };
+        await expect(kindOf(issuePlayShare(input(api)))).resolves.toBe(kind);
+    });
+
+    test.each([
+        ['まだ開けるものが分かれば「まだ開ける」', () => Promise.resolve({ shareId: 's1' }), 'stillOpen'],
+        ['確定の返事も届かなければ、取り消しの失敗のわけ', () => refusal({ isNetworkError: true }), 'network'],
+    ])('取り消せなかったとき、%s', async (_name, complete, kind) => {
+        const canceller = new AbortController();
+        const api = {
+            ...makeApi(),
+            completePlayShare: async () => {
+                await Promise.resolve();
+                canceller.abort();
+                await new Promise((resolve) => setTimeout(resolve));
+                return complete();
+            },
+            stopPlayShare: jest.fn(() => refusal({ isNetworkError: true })),
+        };
+        const request = issuePlayShare({ ...input(api), signal: canceller.signal });
+        await expect(kindOf(request)).resolves.toBe(kind);
+        expect(api.stopPlayShare).toHaveBeenCalledTimes(1);
+    });
 });
 
 test.each([

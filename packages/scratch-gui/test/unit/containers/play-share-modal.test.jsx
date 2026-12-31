@@ -194,6 +194,18 @@ describe('生徒が出す', () => {
         expect(screen.getByTestId('play-share-issue')).toBeEnabled();
     });
 
+    test('確定で断られたら（ほかの画面で出しなおした・やめた）、課題が終わったとは言わず、もう一度出せる', async () => {
+        mockApi.completePlayShare.mockRejectedValueOnce(failure({ status: 404 }));
+        const { send } = setup();
+        send(openPlayShareModal());
+        await press('play-share-issue');
+        expect(screen.getByRole('alert')).toHaveTextContent(/ほかの画面で出しなおしていないか/);
+        expect(screen.getByRole('alert')).not.toHaveTextContent(/終わって/);
+        await press('play-share-issue');
+        expect(screen.queryByRole('alert')).toBeNull();
+        expect(screen.getByTestId('play-share-code')).toBeInTheDocument();
+    });
+
     test('切にされたと分かったら、窓を閉じたときにメニューからも消す', async () => {
         mockApi.createPlayShare.mockRejectedValue(failure({ status: 403, body: { reason: 'playShareDisabled' } }));
         const { send, state } = setup();
@@ -377,10 +389,11 @@ describe('預けている途中に［やめて、作品を直す］を押した�
         await press('play-share-cancel');
         await act(async () => completing.resolve(share()));
         await act(async () => send(openPlayShareModal()));
-        expect(screen.getByRole('alert')).toHaveTextContent(/つながりませんでした/);
+        expect(screen.getByRole('alert')).toHaveTextContent(/まだ開けます。下の［見せるのをやめる］を押して/);
         expect(screen.getByTestId('play-share-reopened')).toHaveTextContent('迷路');
         expect(mockTrack.mock.calls).toEqual([['issued']]);
         await press('play-share-stop');
+        expect(screen.queryByRole('alert')).toBeNull();
         expect(state().studentPlayShare).toBeNull();
         expect(screen.getByTestId('play-share-issue')).toBeEnabled();
     });
@@ -562,6 +575,36 @@ describe('先生が、開いた生徒の作品で出す', () => {
         expect(screen.queryByTestId('play-share-code')).toBeNull();
         await pressX();
         await act(async () => send(...openWork('evaluation')));
+        expect(screen.getByTestId('play-share-code')).toBeInTheDocument();
+    });
+
+    test('別の生徒の作品を開いてから取り消しに失敗しても、その作品の確かめには、わけを出さない', async () => {
+        const completing = pending(mockApi.completePlayShare);
+        const stopping = pending(mockApi.stopPlayShare);
+        const { send } = setup({ joined: false });
+        send(...openWork('evaluation'));
+        await press('play-share-issue');
+        await press('play-share-cancel');
+        await act(async () => send(...openWork('evaluation', 5)));
+        await act(async () => {
+            stopping.reject(failure({ isNetworkError: true }));
+            completing.resolve(share());
+        });
+        expect(screen.getByTestId('play-share-issue')).toBeEnabled();
+        expect(screen.queryByRole('alert')).toBeNull();
+        await pressX();
+        await act(async () => send(...openWork('evaluation')));
+        expect(screen.getByTestId('play-share-code')).toBeInTheDocument();
+    });
+
+    test('［見せるのをやめる］でログインが切れていたら、「出してください」とは言わない', async () => {
+        const { send } = setup({ joined: false });
+        send(...openWork('evaluation'));
+        await press('play-share-issue');
+        mockApi.stopPlayShare.mockRejectedValue(failure({ status: 401 }));
+        mockReauth.mockResolvedValue(null);
+        await press('play-share-stop');
+        expect(screen.getByRole('alert')).toHaveTextContent(/ログインし直してから、もう一度ためして/);
         expect(screen.getByTestId('play-share-code')).toBeInTheDocument();
     });
 

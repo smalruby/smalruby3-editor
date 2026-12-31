@@ -186,7 +186,10 @@ const PlayShareModal = ({ targetCodeToBlocks = null }) => {
             log.warn('[play-share] failed', { status: err.status, uploadStatus: err.uploadStatus });
             const kind = playShareErrorKind(err);
             if (!isStillHere()) return;
-            setError(kind === 'session' && isTeacher ? 'teacherSession' : kind);
+            // 先生が別の生徒の作品を開いていたら、その作品の窓には出さない
+            if (selectPlaySource(store.getState())?.work === source.work) {
+                setError(kind === 'session' && isTeacher ? 'teacherSession' : kind);
+            }
             if (err.share) {
                 show(err.share);
                 setReopened(true);

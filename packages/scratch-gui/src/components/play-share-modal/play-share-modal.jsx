@@ -62,9 +62,20 @@ const errorMessages = defineMessages({
         id: 'gui.playShare.error.session',
     },
     teacherSession: {
-        defaultMessage: 'Your login has expired. Log in again from class management, and then show it.',
+        defaultMessage: 'Your login has expired. Log in again from class management, and then try again.',
         description: 'Error when the login of the teacher has expired and could not be renewed',
         id: 'gui.playShare.error.teacherSession',
+    },
+    replaced: {
+        defaultMessage:
+            'Could not show the QR code. Check that you have not made a new one on another screen, and press it again.',
+        description: 'Error when the QR code was made again or stopped on another screen while it was getting ready',
+        id: 'gui.playShare.error.replaced',
+    },
+    stillOpen: {
+        defaultMessage: 'Could not stop showing it. This work can still be opened. Press “Stop showing it” below.',
+        description: 'Error above the QR code when it could not be cancelled and can still be used',
+        id: 'gui.playShare.error.stillOpen',
     },
     ended: {
         defaultMessage: 'This assignment has ended, so it cannot be shown.',
