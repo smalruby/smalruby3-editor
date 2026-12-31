@@ -15,6 +15,7 @@ import { diagramScaleFor } from '../../lib/lessons/activity-diagram/layout';
 import { isReadDiagram } from '../../lib/lessons/read-diagram';
 import { formatRoleMessage } from '../../lib/lessons/role-swap';
 import { firstUnfinishedPart, splitTaskText } from '../../lib/lessons/task-parts';
+import { releaseButtonFocus } from '../../lib/release-button-focus.js';
 import LessonActivityDiagram from '../lesson-activity-diagram/lesson-activity-diagram.jsx';
 import LessonRolePicker from './lesson-role-picker.jsx';
 import styles from './lesson-task-bar.css';
@@ -373,10 +374,15 @@ const LessonTaskBar = ({
         setShowsNotYet(true);
         setPinned(true);
     }, [clearHoverTimer, closeNotYet, markedPart, notYetOpen, onOpenNotYet]);
-    const handleNotYetHint = useCallback(() => {
-        closeNotYet();
-        onHint();
-    }, [closeNotYet, onHint]);
+    const handleNotYetHint = useCallback(
+        (e) => {
+            // マウス・タッチで押したときは、closeNotYet がボタンへフォーカスを戻す前に外し、次のキーを作品に届ける
+            releaseButtonFocus(e);
+            closeNotYet();
+            onHint();
+        },
+        [closeNotYet, onHint],
+    );
     useEffect(() => {
         if (!pinned) setShowsNotYet(false);
     }, [pinned]);
@@ -439,7 +445,8 @@ const LessonTaskBar = ({
     }, [pinned, onOpenFullText]);
 
     return (
-        <div className={styles.wrapper} ref={wrapperRef}>
+        // マウス・タッチで押したボタンにフォーカスを残さない（残ると、次のスペースキー・矢印キーが作品に届かない・#5921）
+        <div className={styles.wrapper} ref={wrapperRef} onClick={releaseButtonFocus}>
             <div
                 className={overQuiz ? styles.barOverQuiz : styles.bar}
                 ref={barRef}
