@@ -224,6 +224,10 @@ export const describeProblems = (courses, expected, saysGoal = {}) => {
                 (program) => program.replace(/^( *)(.*)$/gm, '\n$1# めも\n$1$2 # 1 を足す'),
             ],
             [
+                'there is a line break after every bracket and comma',
+                (program) => program.replace(/"[^"]*"|[[(,]/g, (part) => (part[0] === '"' ? part : `${part}\n  `)),
+            ],
+            [
                 'the numbers are full-width',
                 (program) =>
                     program.replace(/[0-9](?=[^"]*(?:"[^"]*"[^"]*)*$)/g, (n) =>

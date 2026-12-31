@@ -61,6 +61,31 @@ describe('replaceNumbers', () => {
     test('does not go over the end of a line', () => {
         expect(replaceNumbers('a 1\n2', ['1 2', '3'])).toBe('a 1\n2');
     });
+
+    // かっこの中の改行は、空白と同じ。止まった行の番号がずれないように、行の数は変えない
+    test.each([
+        ['one line break', 'A = [1,\n    2]\nx = 0', 'A = [\n5, 6]\nx = 0'],
+        ['a line break between all of them', 'A = [\n1\n,\n2\n]\nx = 0', 'A = [\n\n\n\n5, 6]\nx = 0'],
+        ['comments at the ends of the lines', 'A = [1, # いち\n\n # つぎ\n 2] # に', 'A = [\n\n\n5, 6] # に'],
+        ['full-width brackets', 'A = ［１，\n２］', 'A = [\n5, 6]'],
+    ])('a line break inside the brackets is as a space: %s', (_name, program, changed) => {
+        expect(replaceNumbers(program, ['[1, 2]', '[5, 6]'])).toBe(changed);
+    });
+
+    test('a line break inside the brackets the student put around', () => {
+        const alt = ['mizu < 70', 'mizu < 90'];
+        expect(replaceNumbers('もし (mizu <\n 70) ならば:', alt)).toBe('もし (\nmizu < 90) ならば:');
+        expect(replaceNumbers('もし mizu <\n 70 ならば:', alt)).toBe('もし mizu <\n 70 ならば:');
+    });
+
+    test.each([
+        ['which are never closed', 'A = [1,\n2'],
+        ['which start in a comment', 'A = [0, # [1,\n2]'],
+        ['which are in comments', '# A = [1,\n# 2]'],
+    ])('does not go over the end of a line in brackets %s', (_name, program) => {
+        const from = program.endsWith(']') ? '[1, 2]' : '[1, 2';
+        expect(replaceNumbers(program, [from, '[5, 6'])).toBe(program);
+    });
 });
 
 describe('judgeEdit', () => {
@@ -146,6 +171,7 @@ describe('judgeEdit', () => {
         test.each([
             ['as the student wrote it', '  A=[ 1,2 ] # 1, 2', 'A=[1, 3]'],
             ['not in a comment above', '# A = [1, 2] を使う\nA = [1, 2]', 'A = [1, 3]'],
+            ['in one line, when it is on many', 'x = 0\nA = [ # 1, 2\n  1,\n  2\n]', 'A = [1, 3]'],
             ['only the numbers, when they are left in a comment', 'A = [0] # [1, 2]', '[1, 3]'],
         ])('the place which was changed: %s', (_name, rows, change) => {
             expect(planEdit(course, twoLines, rows).runs[1].change).toBe(change);
@@ -154,6 +180,7 @@ describe('judgeEdit', () => {
         test.each([
             ['A = [1, 2]\nB = [1, 2]', 2],
             ['A = [1, 2] # [1, 2]\n# [1, 2]', 1],
+            ['A = [1,\n2]\nB = [1, 2]', 2],
             ['もし A == [1, 2] かつ B == [1, 2] ならば:', 2],
         ])('how many places were changed, without the comments: %s', (rows, places) => {
             expect(planEdit(course, twoLines, rows).runs[1].places).toBe(places);
@@ -165,6 +192,39 @@ describe('judgeEdit', () => {
             ok: false,
             reason: 'missing-line',
             missingLine: 'A = [1, 2]',
+        });
+    });
+
+    describe('the line of the numbers with line breaks inside its brackets', () => {
+        const SHAPES = [
+            ['one', 'A = [1,\n    2]'],
+            ['two', 'A = [\n    1, 2\n]'],
+            ['one by one, with comments', 'A = [ # はじめ\n    1, # いち\n    2 # に\n]'],
+        ];
+
+        test.each(SHAPES)('right: %s', async (_name, data) => {
+            expect(await judge(`${data}\n表示する(A[1] + A[2])`)).toMatchObject({ ok: true, missingLine: null });
+        });
+
+        test.each(SHAPES)('the goal written as it is is not right: %s', async (_name, data) => {
+            expect(await judge(`${data}\n表示する(3)`)).toMatchObject({
+                reason: 'other-numbers',
+                counterexample: { change: 'A = [5, 6]', places: 1, row: { now: '3', goal: '11' } },
+            });
+        });
+
+        test('numbers which were changed are not the line of before', async () => {
+            expect(await judge('A = [2,\n1]\n表示する(A[1] + A[2])')).toMatchObject({
+                reason: 'missing-line',
+                missingLine: 'A = [1, 2]',
+            });
+        });
+
+        test('a program which stops with the other numbers: the line as the student wrote it', async () => {
+            expect(await judge('A = [\n1,\n2]\nx = A[A[1]]\n表示する(A[1] + A[2])')).toMatchObject({
+                reason: 'other-numbers',
+                counterexample: { error: { line: 4 } },
+            });
         });
     });
 
