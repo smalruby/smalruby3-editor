@@ -971,6 +971,7 @@ Mesh V2 バックエンドは以下の GraphQL エラー型を返します。
 | `Unauthorized` | 認可されていないノードが操作を試みた（例：非ホストがグループのハートビートを更新しようとした） | **即座に切断** | `js/functions/renewHeartbeatFunction.js` |
 | `NodeNotFound` | 指定されたノード（クライアント）がグループに存在しない | **即座に切断** | `js/functions/updateNodeTTL.js` |
 | `ValidationError` | 提供されたパラメータが検証に失敗した（例：ドメイン文字列が長すぎる、ID・グループ名・イベントの payload が[入力の上限](#入力の上限)を外れた） | エラーをログに記録して続行（切断**しない**） | 各種リゾルバー / `js/shared/meshInputValidation.js` / `lambda/domain/mesh_input.rb` |
+| `TooManyItems` | ドメインの行が多く、`listConnectedNodesByDomain` が上限までに読み切れなかった | 前に読めた内容を残す（切断**しない**） | `js/resolvers/Query.listConnectedNodesByDomain.js` |
 
 ### クライアント実装の詳細
 

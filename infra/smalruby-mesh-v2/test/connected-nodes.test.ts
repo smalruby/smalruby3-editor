@@ -24,7 +24,7 @@ class EarlyReturn {
 
 const START = Date.parse('2026-12-31T00:00:00.000Z');
 const DOMAIN = 'abc123';
-const ENV = {
+const PROD_ENV: Record<string, string> = {
   MESH_HOST_HEARTBEAT_INTERVAL_SECONDS: '60',
   MESH_HOST_HEARTBEAT_TTL_SECONDS: '150',
   MESH_MEMBER_HEARTBEAT_INTERVAL_SECONDS: '120',
@@ -33,6 +33,7 @@ const ENV = {
 };
 const PAGE_BYTES = 1024 * 1024;
 
+let env = PROD_ENV;
 let nowMs = START;
 let ids = 0;
 let table: Map<string, Obj>;
@@ -92,7 +93,7 @@ function write(req: Obj): Obj | undefined {
 
 function mutate(file: string, args: Obj, stash: Obj = {}) {
   const fn = load(file);
-  const ctx: Obj = { args: { domain: DOMAIN, ...args }, env: ENV, stash };
+  const ctx: Obj = { args: { domain: DOMAIN, ...args }, env, stash };
   ctx.result = write(fn.request(ctx));
   return fn.response(ctx);
 }
@@ -167,7 +168,7 @@ beforeAll(() => {
 function list(domain: string | null = DOMAIN, runQuery: (req: Obj) => Obj = query): Obj[] {
   const resolver = load('resolvers/Query.listConnectedNodesByDomain.js');
   const fn = load('functions/fetchDomainNodes.js');
-  const ctx: Obj = { args: { domain }, env: ENV, stash: {}, prev: {} };
+  const ctx: Obj = { args: { domain }, env, stash: {}, prev: {} };
   resolver.request(ctx);
   for (let i = 0; i < pageFunctions; i += 1) {
     try {
@@ -187,6 +188,7 @@ function list(domain: string | null = DOMAIN, runQuery: (req: Obj) => Obj = quer
 const idsOf = (nodes: Obj[]) => nodes.map(n => n.id).sort();
 
 beforeEach(() => {
+  env = PROD_ENV;
   nowMs = START;
   ids = 0;
   table = new Map();
@@ -279,6 +281,46 @@ describe('listConnectedNodesByDomain', () => {
     memberHeartbeat(dead, 'member-1');
     createGroup('host-b');
     expect(idsOf(list())).toEqual(['host-b']);
+  });
+
+  test('stg の間隔（15 秒）でも、2.5 倍（37.5 秒）で切れたとする', () => {
+    env = {
+      ...PROD_ENV,
+      MESH_HOST_HEARTBEAT_INTERVAL_SECONDS: '15',
+      MESH_HOST_HEARTBEAT_TTL_SECONDS: '60',
+      MESH_MEMBER_HEARTBEAT_INTERVAL_SECONDS: '15',
+      MESH_MEMBER_HEARTBEAT_TTL_SECONDS: '60',
+    };
+    const groupId = createGroup('host-a');
+    join(groupId, 'member-1');
+    wait(37);
+    expect(idsOf(list())).toEqual(['host-a', 'member-1']);
+
+    wait(1);
+    hostHeartbeat(groupId, 'host-a');
+    expect(idsOf(list())).toEqual(['host-a']);
+  });
+
+  test('メンバーの TTL が間隔の 2.5 倍より短い設定では、TTL を過ぎたら返さない', () => {
+    env = { ...PROD_ENV, MESH_MEMBER_HEARTBEAT_TTL_SECONDS: '200' };
+    const groupId = createGroup('host-a');
+    join(groupId, 'member-1');
+    wait(200);
+    hostHeartbeat(groupId, 'host-a');
+    expect(idsOf(list())).toEqual(['host-a', 'member-1']);
+
+    wait(1);
+    expect(idsOf(list())).toEqual(['host-a']);
+  });
+
+  test('ホストの TTL が間隔の 2.5 倍より短い設定では、TTL を過ぎたら全員を返さない', () => {
+    env = { ...PROD_ENV, MESH_HOST_HEARTBEAT_TTL_SECONDS: '100' };
+    join(createGroup('host-a'), 'member-1');
+    wait(100);
+    expect(idsOf(list())).toEqual(['host-a', 'member-1']);
+
+    wait(1);
+    expect(list()).toEqual([]);
   });
 
   test('期限（expiresAt）を過ぎたグループは、heartbeat が続いていても返さない', () => {
