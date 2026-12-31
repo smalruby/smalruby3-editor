@@ -6343,6 +6343,11 @@ $seat-tile-min: 36px;
         min-width: 5rem;
     }
 
+    /* Below an assignment (4 places): the English words leave less room at 667px. */
+    .breadcrumb-link ~ .breadcrumb-link ~ .breadcrumb-link ~ .breadcrumb-current {
+        min-width: 3.5rem;
+    }
+
     .breadcrumb-link {
         flex-shrink: 100;
     }

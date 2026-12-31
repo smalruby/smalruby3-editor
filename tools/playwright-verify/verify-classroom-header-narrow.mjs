@@ -10,7 +10,7 @@
  * 「課題名 › Google Classroom に共有」の 4 段は Google のログインが要るので、課題詳細のいまいる所に 1 段足して測る。
  * classroom API は route interception でスタブする。プレビューで流す:
  *   node tools/playwright-verify/on-preview.mjs --pr <PR> tools/playwright-verify/verify-classroom-header-narrow.mjs
- *   LOCALES=ja,ja-Hira,en / LABEL=before（スクショの名前に付く） / CHECK=0（測るだけ）
+ *   LOCALES=ja,ja-Hira,en（3 つまで。同時に測る） / LABEL=before（スクショの名前に付く） / CHECK=0（測るだけ）
  */
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -69,114 +69,114 @@ const CLASSROOMS = CLASSES.map(({ id, name, assignment }) => ({
 }));
 
 const browser = await chromium.launch({ headless: process.env.HEADLESS !== 'false' });
-const ctx = await browser.newContext({ viewport: { width: 1300, height: 600 }, locale: 'ja-JP' });
-const page = await ctx.newPage();
-page.setDefaultTimeout(15000);
 const failures = [];
 const errors = [];
-page.on('pageerror', (e) => errors.push(String(e)));
 
-const json = (url, body) => page.route(url, (r) => r.fulfill({ json: body }));
-await json('**/notifications', { notifications: [], unreadCount: 0 });
-await json('**/kick-requests/pending**', { requests: [], activeAssignmentCount: 1 });
-await json('**/teacher/evaluation-quota', {});
-await json('**/classroom-groups', { groups: GROUPS });
-await json('**/classroom-groups/migrate', { migrated: 0 });
-await json('**/classroom-groups/*/presence', { seats: [] });
-await json('**/classrooms?**', { classrooms: CLASSROOMS });
-await json(/\/classrooms$/, { classrooms: CLASSROOMS });
-for (const c of CLASSROOMS) {
-    const url = `**/classrooms/${c.classroomId}`;
-    await json(url, c);
-    await json(`${url}/members`, { members: [] });
-    await json(`${url}/kick-requests`, { requests: [] });
-    await json(`${url}/grading`, { grading: null });
-    await json(`${url}/assignment`, { pages: [{ text: 'つくろう。', imageUrl: null }], starterUrl: null });
-    await json(`${url}/submissions`, { submissions: [] });
-}
+const run = async (locale) => {
+    const ctx = await browser.newContext({ viewport: { width: 1300, height: 600 }, locale: 'ja-JP' });
+    const page = await ctx.newPage();
+    page.setDefaultTimeout(15000);
+    page.on('pageerror', (e) => errors.push(String(e)));
 
-const click = (id) => page.locator(tid(id)).first().click();
-const see = (id) => page.locator(tid(id)).first().waitFor();
-const measure = () =>
-    page.evaluate(() => {
-        const $ = (id) => document.querySelector(`[data-testid="${id}"]`);
-        const box = (el) => {
-            const r = el.getBoundingClientRect();
-            return { left: r.left, right: r.right, width: r.width, cut: el.scrollWidth > el.clientWidth + 1 };
-        };
-        const pressable = (id) => {
-            const el = $(id);
-            const r = el.getBoundingClientRect();
-            const at = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
-            return r.left >= 0 && r.right <= innerWidth && !!at && el.contains(at);
-        };
-        const crumbs = $('classroom-breadcrumbs');
-        const places = [...crumbs.children].filter((el) => !el.hasAttribute('aria-hidden')).map((el) => ({ text: el.textContent, ...box(el) }));
-        const detail = crumbs.querySelector('[class*="breadcrumb-class-detail"]');
-        return {
-            bell: pressable('classroom-notifications-button'),
-            avatar: pressable('classroom-avatar-button'),
-            avatarRight: box($('classroom-avatar-button')).right,
-            fits: $('classroom-teacher-header').scrollWidth <= innerWidth,
-            pathCut: box(crumbs).cut || box(crumbs.parentElement).cut,
-            places,
-            section: detail ? box(detail) : null,
-        };
-    });
-
-// The size is drawn after two frames
-const settle = () => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
-
-let locale;
-const take = async (name, { long = false } = {}) => {
-    for (const [width, height] of [...PHONES, ...WIDE]) {
-        await page.setViewportSize({ width, height });
-        await settle();
-        const m = await measure();
-        const where = `${locale} ${name} ${width}x${height}`;
-        const phone = width < 1024;
-        const last = m.places[m.places.length - 1];
-        const ng = [];
-        if (!m.bell) ng.push('bell');
-        if (!m.avatar) ng.push('avatar');
-        if (!m.fits) ng.push('header is wider than the screen');
-        if (m.places[0].cut) ng.push('「クラス管理」 is cut');
-        if (phone && m.pathCut) ng.push('the path is cut without「…」');
-        if (phone && m.places.length > 2 && last.cut && last.width < 79) ng.push('the current place is too narrow');
-        if (phone && !long && m.section?.cut) ng.push('the section is cut');
-        console.log(
-            `${ng.length ? 'NG' : 'ok'}  ${where}: avatar ${Math.round(m.avatarRight)} | ` +
-                `${m.places.map((p) => `${Math.round(p.left)}+${Math.round(p.width)}${p.cut ? '…' : ''}`).join(' › ')}` +
-                `${m.section?.cut ? ' (section …)' : ''} ${ng.join(', ')}`,
-        );
-        if (ng.length) failures.push(`${where}: ${ng.join(', ')}`);
-        if (name.endsWith('-detail'))
-            await page.screenshot({ path: resolve(SHOT_DIR, `header-narrow-${LABEL}-${locale}-${name}-${width}x${height}.png`) });
+    const json = (url, body) => page.route(url, (r) => r.fulfill({ json: body }));
+    await json('**/notifications', { notifications: [], unreadCount: 0 });
+    await json('**/kick-requests/pending**', { requests: [], activeAssignmentCount: 1 });
+    await json('**/teacher/evaluation-quota', {});
+    await json('**/classroom-groups', { groups: GROUPS });
+    await json('**/classroom-groups/migrate', { migrated: 0 });
+    await json('**/classroom-groups/*/presence', { seats: [] });
+    await json('**/classrooms?**', { classrooms: CLASSROOMS });
+    await json(/\/classrooms$/, { classrooms: CLASSROOMS });
+    for (const c of CLASSROOMS) {
+        const url = `**/classrooms/${c.classroomId}`;
+        await json(url, c);
+        await json(`${url}/members`, { members: [] });
+        await json(`${url}/kick-requests`, { requests: [] });
+        await json(`${url}/grading`, { grading: null });
+        await json(`${url}/assignment`, { pages: [{ text: 'つくろう。', imageUrl: null }], starterUrl: null });
+        await json(`${url}/submissions`, { submissions: [] });
     }
-};
-/** Really press the bell and the avatar on every phone size. */
-const press = async (name) => {
-    for (const [width, height] of PHONES) {
-        await page.setViewportSize({ width, height });
-        let ok = true;
-        try {
-            await page.locator(tid('classroom-notifications-button')).click({ timeout: 3000 });
-            await page.locator(tid('classroom-notifications-panel')).waitFor({ timeout: 3000 });
-            await page.keyboard.press('Escape');
-            await page.locator(tid('classroom-avatar-button')).click({ timeout: 3000 });
-            const logout = await page.locator(tid('classroom-teacher-logout')).boundingBox({ timeout: 3000 });
-            ok = logout.x >= 0 && logout.x + logout.width <= width;
-            await page.keyboard.press('Escape');
-        } catch (_e) {
-            ok = false;
+
+    const click = (id) => page.locator(tid(id)).first().click();
+    const see = (id) => page.locator(tid(id)).first().waitFor();
+    const measure = () =>
+        page.evaluate(() => {
+            const $ = (id) => document.querySelector(`[data-testid="${id}"]`);
+            const box = (el) => {
+                const r = el.getBoundingClientRect();
+                return { left: r.left, right: r.right, width: r.width, cut: el.scrollWidth > el.clientWidth + 1 };
+            };
+            const pressable = (id) => {
+                const el = $(id);
+                const r = el.getBoundingClientRect();
+                const at = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+                return r.left >= 0 && r.right <= innerWidth && !!at && el.contains(at);
+            };
+            const crumbs = $('classroom-breadcrumbs');
+            const places = [...crumbs.children].filter((el) => !el.hasAttribute('aria-hidden')).map((el) => ({ text: el.textContent, ...box(el) }));
+            const detail = crumbs.querySelector('[class*="breadcrumb-class-detail"]');
+            return {
+                bell: pressable('classroom-notifications-button'),
+                avatar: pressable('classroom-avatar-button'),
+                avatarRight: box($('classroom-avatar-button')).right,
+                fits: $('classroom-teacher-header').scrollWidth <= innerWidth,
+                pathCut: box(crumbs).cut || box(crumbs.parentElement).cut,
+                places,
+                section: detail ? box(detail) : null,
+            };
+        });
+
+    // The size is drawn after two frames
+    const settle = () => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+
+    const take = async (name, { long = false } = {}) => {
+        for (const [width, height] of [...PHONES, ...WIDE]) {
+            await page.setViewportSize({ width, height });
+            await settle();
+            const m = await measure();
+            const where = `${locale} ${name} ${width}x${height}`;
+            const phone = width < 1024;
+            const last = m.places[m.places.length - 1];
+            const ng = [];
+            if (!m.bell) ng.push('bell');
+            if (!m.avatar) ng.push('avatar');
+            if (!m.fits) ng.push('header is wider than the screen');
+            if (m.places[0].cut) ng.push('「クラス管理」 is cut');
+            if (phone && m.pathCut) ng.push('the path is cut without「…」');
+            if (phone && m.places.length > 2 && last.cut && last.width < 79) ng.push('the current place is too narrow');
+            if (phone && !long && m.section?.cut) ng.push('the section is cut');
+            console.log(
+                `${ng.length ? 'NG' : 'ok'}  ${where}: avatar ${Math.round(m.avatarRight)} | ` +
+                    `${m.places.map((p) => `${Math.round(p.left)}+${Math.round(p.width)}${p.cut ? '…' : ''}`).join(' › ')}` +
+                    `${m.section?.cut ? ' (section …)' : ''} ${ng.join(', ')}`,
+            );
+            if (ng.length) failures.push(`${where}: ${ng.join(', ')}`);
+            if (name.endsWith('-detail'))
+                await page.screenshot({ path: resolve(SHOT_DIR, `header-narrow-${LABEL}-${locale}-${name}-${width}x${height}.png`) });
         }
-        console.log(`${ok ? 'ok' : 'NG'}  ${locale} ${name} ${width}x${height}: the bell and the avatar open`);
-        if (!ok) failures.push(`${locale} ${name} ${width}x${height}: press`);
-    }
-};
-const wide = () => page.setViewportSize({ width: 1300, height: 600 });
+    };
+    /** Really press the bell and the avatar on every phone size. */
+    const press = async (name) => {
+        for (const [width, height] of PHONES) {
+            await page.setViewportSize({ width, height });
+            let ok = true;
+            try {
+                await page.locator(tid('classroom-notifications-button')).click({ timeout: 3000 });
+                await page.locator(tid('classroom-notifications-panel')).waitFor({ timeout: 3000 });
+                await page.keyboard.press('Escape');
+                await page.locator(tid('classroom-avatar-button')).click({ timeout: 3000 });
+                const logout = await page.locator(tid('classroom-teacher-logout')).boundingBox({ timeout: 3000 });
+                ok = logout.x >= 0 && logout.x + logout.width <= width;
+                await page.keyboard.press('Escape');
+            } catch (_e) {
+                ok = false;
+            }
+            console.log(`${ok ? 'ok' : 'NG'}  ${locale} ${name} ${width}x${height}: the bell and the avatar open`);
+            if (!ok) failures.push(`${locale} ${name} ${width}x${height}: press`);
+        }
+    };
+    const wide = () => page.setViewportSize({ width: 1300, height: 600 });
 
-for (locale of LOCALES) {
     await wide();
     await page.goto(`${BASE}/?no_beforeunload=1&locale=${locale}&devlogin=stub-token`, { waitUntil: 'load' });
     await page.locator(tid('settings-menu')).click({ timeout: 40000 });
@@ -239,7 +239,11 @@ for (locale of LOCALES) {
         await click('classroom-breadcrumb-class-list');
         await see(`classroom-class-open-${id}`);
     }
-}
+    await ctx.close();
+};
+
+// The languages do not depend on each other: one screen each, at most three at the same time
+await Promise.all(LOCALES.slice(0, 3).map(run));
 if (errors.length) failures.push(`page errors: ${errors.join(' | ')}`);
 await browser.close();
 if (failures.length) console.log(`\nNG: ${failures.length}\n${failures.join('\n')}`);
