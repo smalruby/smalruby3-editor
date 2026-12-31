@@ -104,6 +104,14 @@ describe('useTeacherSubmissions — downloading and logging out', () => {
         click.mockRestore();
     });
 
+    test('one assignment: 「/」 in a name does not make another folder (#5722)', async () => {
+        const { result } = renderDownloads({
+            members: [{ ...member(1), displayName: 'A/B', projectName: '父/母のためのチャット' }],
+        });
+        await act(async () => one(result.current));
+        expect(mockFiles).toEqual(['01_A_B/父_母のためのチャット.sb3']);
+    });
+
     describe.each(endings)('%s', (_ending, end) => {
         test.each([
             ['one assignment', one],

@@ -416,6 +416,11 @@ export default {
     'gui.classroom.submitConfirm.resubmitTitle': 'もういちどていしゅつします',
     'gui.classroom.submitConfirm.resubmitMessage': 'まえにだしたさくひんは、いまのさくひんにおきかわります。',
     'gui.classroom.submitConfirm.resubmit': 'もういちどていしゅつする',
+    'gui.classroom.submitConfirm.workName': 'さくひんのなまえ',
+    'gui.classroom.submitConfirm.workNameHint':
+        'だれの・なんのためのさくひんかわかるなまえにすると、せんせいにつたわります。',
+    'gui.classroom.submitConfirm.workNameNote': 'かえなくてもていしゅつできます。ひとのなまえはかかないでください。',
+    'gui.classroom.reflection.workName': 'さくひんのなまえ: {name}',
     'gui.classroom.submitDone.title': 'ていしゅつできました ✓',
     'gui.classroom.submitDone.continue': 'つづける',
     'gui.classroom.submitDone.backToToday': 'きょうの かだいに もどる',
@@ -2129,13 +2134,13 @@ export default {
     'gui.classroom.classAssignments.noTopic': 'トピックなし',
     'gui.classroom.classAssignments.confirm.title': '「{name}」へ うつりますか？',
     'gui.classroom.classAssignments.confirm.body':
-        '「{name}」の さくひんは まだ ていしゅつしていません。うつると、いまの さくひんは とじます。',
+        '「{name}」の さくひんは まだ ていしゅつしていません。うつった さきで べつの さくひんを ひらくと、いまの さくひんは とじます。',
     'gui.classroom.classAssignments.confirm.bodySubmitted':
-        '「{name}」の さくひんは、ていしゅつしたあとに かえたところを まだ ていしゅつしていません。うつると、いまの さくひんは とじます。',
+        '「{name}」の さくひんは、ていしゅつしたあとに かえたところを まだ ていしゅつしていません。うつった さきで べつの さくひんを ひらくと、いまの さくひんは とじます。',
     'gui.classroom.classAssignments.confirm.bodyExpired':
-        '「{name}」は ほぞんきげんが すぎたので、ていしゅつできません。さくひんを のこしたいときは、うつるまえに［ファイル］→［コンピューターにほぞんする］で ほぞんしてください。うつると、いまの さくひんは とじます。',
+        '「{name}」は ほぞんきげんが すぎたので、ていしゅつできません。さくひんを のこしたいときは、うつるまえに［ファイル］→［コンピューターにほぞんする］で ほぞんしてください。うつった さきで べつの さくひんを ひらくと、いまの さくひんは とじます。',
     'gui.classroom.classAssignments.confirm.bodyExpiredMobile':
-        '「{name}」は ほぞんきげんが すぎたので、ていしゅつできません。さくひんを のこしたいときは、うつるまえに［ファイル］→［なまえをつけてほぞん...］で ほぞんしてください。うつると、いまの さくひんは とじます。',
+        '「{name}」は ほぞんきげんが すぎたので、ていしゅつできません。さくひんを のこしたいときは、うつるまえに［ファイル］→［なまえをつけてほぞん...］で ほぞんしてください。うつった さきで べつの さくひんを ひらくと、いまの さくひんは とじます。',
     'gui.classroom.classAssignments.confirm.move': 'うつる',
     'gui.classroom.classAssignments.currentExpired':
         'いまの かだい「{name}」は ほぞんきげんが すぎました。ほかの かだいを えらんでください。',
@@ -2177,6 +2182,7 @@ export default {
     'gui.classroom.reflection.stageAlt': '「{name}」の ステージ',
     'gui.classroom.reflection.programAlt': '{sprite} の プログラム',
     'gui.classroom.reflection.noImage': 'がぞうが ありません',
+    'gui.classroom.reflection.programMissed': 'ていしゅつすると、ぜんぶの スプライトの プログラムが みられます',
     'gui.classroom.reflection.teacherComment': 'せんせいの コメント',
     'gui.classroom.reflection.previousComment': 'まえの コメント（だしなおす まえ）',
     'gui.classroom.reflection.closed': 'この かだいは、いまは ていしゅつできません。',

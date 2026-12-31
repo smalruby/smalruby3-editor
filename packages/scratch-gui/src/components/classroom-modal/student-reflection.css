@@ -94,6 +94,24 @@ $line: #dfe3ec;
     overflow-wrap: anywhere;
 }
 
+/* 課題名と、生徒が書いた作品の名前。名前は 1 行に収め（全部は TruncatedText が出す）、作品の画像の高さを減らさない */
+.names {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+    min-width: 0;
+}
+
+.work-name {
+    flex: 1 1 0;
+    min-width: 40%;
+    overflow: hidden;
+    color: $color-text;
+    font-size: 0.95rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 .chip {
     flex: none;
     padding: 0.05rem 0.55rem;
@@ -215,6 +233,8 @@ $line: #dfe3ec;
 }
 
 .no-image {
+    padding: 0.25rem 0.75rem;
+    text-align: center;
     font-size: 0.85rem;
 }
 
@@ -432,6 +452,10 @@ $line: #dfe3ec;
 
     .name {
         font-size: 0.95rem;
+    }
+
+    .work-name {
+        font-size: 0.85rem;
     }
 
     .comment {

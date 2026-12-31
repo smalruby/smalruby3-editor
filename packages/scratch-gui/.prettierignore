@@ -295,6 +295,7 @@ src/containers/*
 !src/containers/classroom-kick-request-watcher.jsx
 !src/containers/classroom-leave-watcher.jsx
 !src/containers/use-student-reflection.js
+!src/containers/use-student-work-name.js
 !src/containers/classroom-mesh-connect-prompt.jsx
 !src/containers/classroom-submit-reminder.jsx
 !src/containers/classroom-welcome-back-auto-open.jsx
@@ -451,6 +452,7 @@ src/lib/*
 !src/lib/classroom-tab-lock.js
 !src/lib/classroom-reflection.js
 !src/lib/classroom-open-work.js
+!src/lib/classroom-work-name.js
 !src/lib/classroom-work-images.js
 !src/lib/classroom-leave-signal.js
 !src/lib/classroom-teacher-own-storage.js
@@ -812,6 +814,7 @@ test/unit/components/*
 !test/unit/components/koshien-practice-game-redraw.test.jsx
 !test/unit/components/studuino-right-column-layout.test.js
 !test/unit/components/teacher-member-detail.test.jsx
+!test/unit/components/teacher-work-list.test.jsx
 !test/unit/components/class-ai-settings.test.jsx
 !test/unit/components/classroom-use-reveal-on-expand.test.jsx
 !test/unit/components/classroom-confirm-dialog.test.jsx
@@ -1007,6 +1010,7 @@ test/unit/containers/*
 !test/unit/containers/classroom-leave-watcher.test.jsx
 !test/unit/containers/classroom-modal-reflection.test.jsx
 !test/unit/containers/classroom-modal-reflection-submit.test.jsx
+!test/unit/containers/classroom-modal-work-name.test.jsx
 !test/unit/containers/classroom-modal-precheck.test.jsx
 !test/unit/containers/classroom-welcome-back-auto-open.test.jsx
 !test/unit/containers/classroom-modal-class-assignments.test.jsx
@@ -1031,6 +1035,7 @@ test/unit/containers/*
 !test/unit/containers/use-teacher-classrooms-loaded.test.js
 !test/unit/containers/use-teacher-classrooms-rename.test.js
 !test/unit/containers/use-teacher-classrooms-project.test.js
+!test/unit/containers/use-teacher-classrooms-enrich.test.js
 !test/unit/containers/use-teacher-classrooms-seat.test.js
 !test/unit/containers/use-teacher-classrooms-lesson-progress.test.js
 !test/unit/containers/use-teacher-classrooms-student-count.test.js
@@ -1188,6 +1193,8 @@ test/unit/lib/lessons/published-courses.json
 !test/unit/lib/classroom-tab-lock.test.js
 !test/unit/lib/classroom-reflection.test.js
 !test/unit/lib/classroom-open-work.test.js
+!test/unit/lib/classroom-work-name.test.js
+!test/unit/lib/classroom-work-images.test.js
 !test/unit/lib/classroom-google-import-storage.test.js
 !test/unit/lib/classroom-google-share.test.js
 !test/unit/lib/google-script-loader.test.js

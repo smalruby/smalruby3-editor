@@ -12,6 +12,7 @@
  *
  *   node verify-classroom-menu-submit.mjs                     # コンテナ内 (headless)
  *   BASE=http://localhost:8631 node verify-classroom-menu-submit.mjs
+ *   PART=flow node verify-classroom-menu-submit.mjs           # 1. の収まりを省く
  *   DOCS_SHOTS=1 node verify-classroom-menu-submit.mjs        # docs/classroom/screenshots も撮り直す
  */
 import { chromium } from 'playwright';
@@ -23,6 +24,7 @@ const CHANNEL = process.env.CHANNEL || undefined;
 const BASE = process.env.BASE || 'http://localhost:8601';
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const SHOT_DIR = process.env.SHOT_DIR || resolve(REPO_ROOT, 'tmp');
+const PART = process.env.PART || ''; // flow（1. を省く）
 const DOCS_SHOTS = process.env.DOCS_SHOTS === '1';
 const DOCS_DIR = resolve(REPO_ROOT, 'docs', 'classroom', 'screenshots');
 
@@ -80,14 +82,17 @@ const session = (submissionStatus) => ({
  * @param {?object} [opts.lesson] - レッスンの課題の設定（null = ふつうの課題）
  * @param {number} [opts.verifyDelay] - verify-session を返すまでの ms（遅い Wi-Fi の再現）
  * @param {number} [opts.submitDelay] - 提出の API を返すまでの ms（送信中の操作の確認）
+ * @param {string} [opts.comment] - 返却の先生のコメント
+ * @param {boolean} [opts.submitFails] - 提出の API が失敗する
  * @returns {Promise<{ctx: object, page: import('playwright').Page, submits: Array}>} context と page
  */
-const studentPage = async ({ viewport, locale, status, lesson = null, verifyDelay = 0, submitDelay = 0 }) => {
+const studentPage = async ({ viewport, locale, status, lesson = null, verifyDelay = 0, submitDelay = 0, submitFails = false, comment = LONG_COMMENT }) => {
     const ctx = await browser.newContext({ viewport });
     const page = await ctx.newPage();
     const submits = [];
+    submits.bodies = [];
     const submission = status
-        ? { status, submittedAt: '2026-11-14T01:00:00.000Z', teacherComment: status === 'returned' ? LONG_COMMENT : null }
+        ? { status, submittedAt: '2026-11-14T01:00:00.000Z', teacherComment: status === 'returned' ? comment : null }
         : null;
     const later = (ms) => new Promise((done) => setTimeout(done, ms));
     await page.route('**/classrooms/verify-session', async (r) => {
@@ -99,6 +104,8 @@ const studentPage = async ({ viewport, locale, status, lesson = null, verifyDela
     await page.route('**/lesson-progress', (r) => r.fulfill({ json: { challenges: {}, current: null, updatedAt: null } }));
     await page.route('**/classrooms/c1/submissions', async (r) => {
         submits.push(r.request().method());
+        submits.bodies.push(JSON.parse(r.request().postData() || '{}'));
+        if (submitFails) return r.fulfill({ status: 500, json: { error: 'x' } });
         if (submitDelay) await later(submitDelay);
         return r.fulfill({
             json: {
@@ -184,7 +191,7 @@ const measureButton = (page) =>
     });
 
 // ---------- 1. 収まり ----------
-for (const vp of VIEWPORTS) {
+for (const vp of PART ? [] : VIEWPORTS) {
     for (const locale of LOCALES) {
         for (const { kind, status } of KINDS) {
             const { ctx, page } = await studentPage({ viewport: vp, locale, status });
@@ -267,11 +274,16 @@ const shotBoth = async (page, tmpName, docName) => {
     const confirmText = await page.locator('[data-testid="classroom-phase-submit-confirm"]').textContent();
     record(/作品を提出します/.test(confirmText), 'confirm: 「作品を提出します」', confirmText.slice(0, 40));
     await judgeModal(page, 'submit-confirm');
+    const nameField = page.locator('[data-testid="classroom-submit-work-name"]');
+    record((await nameField.inputValue()) === LONG_ASSIGNMENT, 'confirm: the name starts from the assignment', await nameField.inputValue());
+    await nameField.fill('だまされたくない人のためのチャット');
     await shotBoth(page, 'flow-confirm', '0306-student-submit-confirm.png');
     await page.locator('[data-testid="classroom-submit-confirm"]').click();
     await page.locator('[data-testid="classroom-phase-submit-done"]').waitFor({ timeout: 60000 });
     await page.waitForTimeout(500);
     record(submits.includes('POST'), 'done: submission POSTed');
+    const [{ projectName, projectNameWritten }] = submits.bodies;
+    record(projectName === 'だまされたくない人のためのチャット' && projectNameWritten === true, 'done: sent with the written name', projectName);
     const doneText = await page.locator('[data-testid="classroom-submit-done-title"]').textContent();
     record(/提出できました ✓/.test(doneText), 'done: 「提出できました ✓」', doneText);
     const band = await page.locator('[data-testid="classroom-step-band"]').getAttribute('data-complete');
@@ -363,6 +375,40 @@ for (const [status, docName] of [
     record(status === 'returned' ? comment === 1 : comment === 0, `${status}: teacher comment ${comment ? 'shown' : 'hidden'}`);
     await judgeModal(page, `${status}: resubmit confirm`);
     await shotBoth(page, `flow-resubmit-${status}`, docName);
+    await ctx.close();
+}
+
+// いちばん混む場面（返却済み・長いコメント・エラー）で、欄とボタンを使えるか（EPIC #5545 の A8）
+for (const [viewport, locale] of [
+    [PC, 'ja'], [PC, 'ja-Hira'], [PC, 'en'],
+    [{ width: 1024, height: 600 }, 'ja'],
+    [{ width: 667, height: 320, phone: true }, 'ja'], [{ width: 667, height: 320, phone: true }, 'ja-Hira'],
+]) {
+    const { ctx, page } = await studentPage({ viewport, locale, status: 'returned', submitFails: true, comment: LONG_COMMENT.repeat(6).slice(0, 500) });
+    const name = `busiest ${viewport.width}x${viewport.height} ${locale}`;
+    if (viewport.phone) {
+        await page.locator('[data-testid="mobile-side-rail-menu"]').click();
+        await page.locator('[data-testid="mobile-drawer"][data-state="open"]').waitFor({ timeout: 10000 });
+        await page.waitForTimeout(400);
+    }
+    await page.locator('[data-testid="classroom-menu-submit"]:visible').click();
+    const field = page.locator('[data-testid="classroom-submit-work-name"]');
+    const button = page.locator('[data-testid="classroom-submit-confirm"]');
+    await button.waitFor({ timeout: 10000 });
+    await page.waitForTimeout(1000);
+    await page.screenshot({ path: resolve(SHOT_DIR, `classroom-menu-submit-busy-before-${viewport.width}-${locale}.png`) });
+    await field.fill('だまされたくない人のためのチャット');
+    await button.click();
+    await page.locator('[data-testid="classroom-error"]').waitFor({ timeout: 60000 });
+    await page.waitForTimeout(600);
+    await page.screenshot({ path: resolve(SHOT_DIR, `classroom-menu-submit-busy-${viewport.width}-${locale}.png`) });
+    const b = await button.boundingBox();
+    const bottom = Math.round(b.y + b.height);
+    record(bottom <= viewport.height && b.y >= 0, `${name}: the submit button is on the screen with the error`, `bottom ${bottom}`);
+    record((await field.isEnabled()) && (await field.inputValue()) === 'だまされたくない人のためのチャット', `${name}: the name stays after the failure`);
+    await field.click();
+    const f = await field.boundingBox();
+    record(f.y >= 0 && f.y + f.height <= viewport.height && f.width > 200, `${name}: the field can be used`, `top ${Math.round(f.y)} width ${Math.round(f.width)}`);
     await ctx.close();
 }
 

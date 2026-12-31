@@ -27,6 +27,11 @@ describe('save-target reducer', () => {
         expect(next).toEqual({ ...saveTargetInitialState, generation: 3 });
     });
 
+    test('PROJECT_LOADED tells when the previous project was read again after a failed load', () => {
+        expect(saveTargetProjectLoaded(3).restored).toBeUndefined();
+        expect(saveTargetProjectLoaded(3, { restored: true })).toMatchObject({ generation: 3, restored: true });
+    });
+
     test('connecting to a computer file keeps the generation', () => {
         const state = { ...saveTargetInitialState, generation: 5, dirtyCount: 1 };
         expect(reducer(state, connectComputerSaveTarget('a.sb3'))).toEqual({

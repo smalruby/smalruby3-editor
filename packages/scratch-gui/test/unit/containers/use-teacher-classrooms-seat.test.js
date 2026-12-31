@@ -56,4 +56,13 @@ describe('useTeacherClassrooms — open a seat of［いまの様子］(#2989)', 
         });
         expect(hook.result.current.selectedMember).toBeNull();
     });
+
+    test('opening an assignment again drops the seat chosen before, so the list of the works shows (#5722)', async () => {
+        const hook = setup();
+        act(() => hook.result.current.handleSelectMember('seat-01'));
+        await act(async () => {
+            await hook.result.current.handleSelectClassroom('c1');
+        });
+        expect(hook.result.current.selectedMember).toBeNull();
+    });
 });

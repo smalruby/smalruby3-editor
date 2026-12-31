@@ -54,6 +54,7 @@ import {
     verifiedJoinCodeFrom,
 } from '../lib/classroom-welcome-back.js';
 import { captureWorkImages } from '../lib/classroom-work-images.js';
+import { rejoinedWorkName } from '../lib/classroom-work-name.js';
 import { loadHistory, addToHistory } from '../lib/join-code-history.js';
 import { assignmentProgress } from '../lib/lessons/assignment-progress.js';
 import { activeNow, installVisibilityTracking } from '../lib/lessons/lesson-analytics.js';
@@ -79,7 +80,6 @@ import {
     setStudentSeatDraft,
 } from '../reducers/classroom.js';
 import { reloadProgress, requestProgressSend } from '../reducers/lesson-mode.js';
-import { setProjectTitle } from '../reducers/project-title.js';
 import {
     decideClasscodeAction,
     decideUrlLookupAction,
@@ -103,6 +103,7 @@ import { useStandardIndex } from './use-standard-source.js';
 import useStudentAssignment from './use-student-assignment.js';
 import useStudentReflection from './use-student-reflection.js';
 import useStudentSubmit from './use-student-submit.js';
+import useStudentWorkName from './use-student-work-name.js';
 import useSwitchKickRequestPolling from './use-switch-kick-request-polling.js';
 
 /**
@@ -121,7 +122,6 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
     const intl = useIntl();
     const classroomState = useSelector((state) => state.scratchGui.classroom);
     const vm = useSelector((state) => state.scratchGui.vm);
-    const projectTitle = useSelector((state) => state.scratchGui.projectTitle);
     const scratchBlocks = useSelector((state) => state.scratchGui.blockDisplay?.scratchBlocks);
     // The lesson assignment's progress (#1599), built from the device's lesson records.
     const lessonRecords = useSelector((state) => state.scratchGui.lessonMode.progress);
@@ -218,12 +218,22 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
         return true;
     }, [classroomState, dispatch, showReflectionAt]);
 
+    // The name of the work to submit (EPIC #5545)
+    const {
+        workName,
+        fieldValue: workNameFieldValue,
+        handleChange: handleChangeWorkName,
+        handleLeave: handleLeaveWorkName,
+        showTitle: showWorkTitle,
+        startWork,
+    } = useStudentWorkName(classroomState);
+
     // Student submit hook
     const submit = useStudentSubmit({
         classroomState,
         vm,
         scratchBlocks,
-        projectTitle,
+        workName,
         dispatch,
         clearError,
         showError,
@@ -268,6 +278,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
         phase,
         // a chosen project starts the work right away (#1201)
         onStarted: handleClose,
+        onProjectLoaded: startWork,
     });
 
     // 「はじめる」 / 「レッスンを続ける」 of a lesson assignment (#1599): open the
@@ -748,13 +759,13 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
     // the comment of the assignment before is never shown.
     const [studentTeacherComment, setStudentTeacherComment] = useState(null);
 
-    // Read the submission of the assignment just moved to (#5302): the move forgets the status, and the
-    // teacher may have returned the work meanwhile. Not waited for: a slow or failed answer never stops the
-    // move. `joined` (the start of the assignment moved to, which writes 'submitted' for any submission there,
+    // Read the submission of the assignment just moved to (#5302) or joined with the seat number (#5593): both
+    // start without the status, and the teacher may have returned the work. Not waited for: a slow or failed answer
+    // never stops the student. `joined` (the start of that assignment, which writes 'submitted' for any submission there,
     // also a returned one) is let through first, so that it does not hide the return. An answer older than what
     // is known by now (moved again, submitted meanwhile, read as returned) is dropped.
     const store = useStore();
-    const refreshMovedStatus = useCallback(
+    const refreshEnteredStatus = useCallback(
         async (token, joined) => {
             try {
                 const submission = submissionFromVerify(await classroomAPI.verifySession(token));
@@ -768,7 +779,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                 dispatch(setSubmissionStatus(submission.status, submission.submittedAt));
                 setStudentTeacherComment({ token, text: submission.teacherComment });
             } catch (err) {
-                log.warn('[classroom] the state of the assignment moved to could not be read', err);
+                log.warn('[classroom] the state of the assignment entered could not be read', err);
             }
         },
         [dispatch, store],
@@ -824,7 +835,8 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                     }),
                 );
                 dispatch(setStudentGenai(data.genai));
-                if (data.assignmentName) dispatch(setProjectTitle(data.assignmentName));
+                // The open project comes along, with the name the student wrote for it (EPIC #5545).
+                showWorkTitle(store.getState().scratchGui.classroom.studentWorkName?.name, data.assignmentName);
                 setJoinedInfo({
                     className: data.className,
                     classYear: studentClassYearOf(data),
@@ -854,7 +866,7 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                     !!data.hasAssignment,
                     { overwriteConfirmed: confirmed },
                 );
-                refreshMovedStatus(data.sessionToken, joined);
+                refreshEnteredStatus(data.sessionToken, joined);
                 const nextPhase = await joined;
                 // The stream of the assignment moved to (its status and today's card change).
                 if (groupId) await refreshClassStream(data.sessionToken, data.classroomId);
@@ -924,11 +936,13 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
             showSeatSelection,
             studentAssignment,
             refreshClassStream,
-            refreshMovedStatus,
+            refreshEnteredStatus,
             showSwitchOutcomeInList,
             requestSwitchSeat,
             loadClassAssignments,
             showReflectionAt,
+            showWorkTitle,
+            store,
             vm,
         ],
     );
@@ -1146,9 +1160,11 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                 } catch (_e) {
                     // Swallow analytics failures so the editor never breaks.
                 }
-                if (data.assignmentName) {
-                    dispatch(setProjectTitle(data.assignmentName));
-                }
+                // Start from the assignment's name: the one before may be another student's (EPIC #5545).
+                startWork(
+                    rejoinedWorkName(store.getState().scratchGui.classroom.studentWorkName, data),
+                    data.assignmentName,
+                );
                 addToHistory({
                     joinCode: pendingJoinCode,
                     className: data.className,
@@ -1173,11 +1189,13 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                 // to the assignment pages when there are any.
                 setAssignmentReopened(false);
                 setDirectStart(false);
-                const nextPhase = await studentAssignment.handleJoined(
+                const started = studentAssignment.handleJoined(
                     data.sessionToken,
                     data.classroomId,
                     !!data.hasAssignment,
                 );
+                refreshEnteredStatus(data.sessionToken, started);
+                const nextPhase = await started;
                 // Read the stream before showing the joined screen, so that its main button is
                 // today's assignment from the start (#3810).
                 if (groupId) await refreshClassStream(data.sessionToken, data.classroomId);
@@ -1211,8 +1229,11 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
             studentAssignment,
             track,
             refreshClassStream,
+            refreshEnteredStatus,
             waitForSeat,
             dropKickRequest,
+            startWork,
+            store,
         ],
     );
 
@@ -1415,13 +1436,12 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
     const handleReflectionSubmit = useCallback(
         () =>
             submit.submitHere({
-                onDone: ({ submittedAt, thumbnailUrl }) =>
+                onDone: (submission) =>
                     noteSubmitted(classroomState.classroomId, {
                         screenshotUrls: [],
                         screenshotLabels: [],
                         ...openWorkImages,
-                        submittedAt,
-                        thumbnailUrl,
+                        ...submission,
                     }),
                 // It may have arrived although the answer did not.
                 onFailed: refreshReflection,
@@ -2059,6 +2079,9 @@ const ClassroomModal = ({ targetCodeToBlocks }) => {
                 studentTeacherComment?.token === classroomState.sessionToken ? studentTeacherComment.text : null
             }
             thumbnailDataUrl={submit.thumbnailDataUrl}
+            workName={workNameFieldValue}
+            onChangeWorkName={handleChangeWorkName}
+            onLeaveWorkName={handleLeaveWorkName}
             onStopWaiting={handleStopWaiting}
             onCancelSubmit={submit.handleCancelSubmit}
             onClose={handleClose}

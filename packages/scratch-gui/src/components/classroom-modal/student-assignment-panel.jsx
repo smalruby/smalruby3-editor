@@ -23,8 +23,8 @@ import styles from './classroom-modal.css';
 import ErrorDisplay from './error-display.jsx';
 import StudentAssignmentGoal from './student-assignment-goal.jsx';
 import { StudentClassListLink } from './student-class-stream.jsx';
+import StudentJoinedNotes from './student-joined-notes.jsx';
 import StudentMainButton from './student-main-button.jsx';
-import StudentPreviousComment from './student-previous-comment.jsx';
 import partStyles from './student-screen-parts.css';
 import StudentStartMethod from './student-start-method.jsx';
 import useReadCountdown from './use-read-countdown.js';
@@ -40,6 +40,7 @@ const StudentAssignmentPanel = ({
     pageIndex,
     replaceConfirm = null,
     returnedNote = null,
+    hasReturnedComment = false,
     startMethod,
     studentLesson = null,
     onChooseStarter,
@@ -71,6 +72,10 @@ const StudentAssignmentPanel = ({
           })
         : 0;
     const waitLeft = useReadCountdown(waitSeconds, showStart);
+    // A return with a comment (its own, or the one of the assignment before next to it) takes the height
+    // of the page, so that the main button stays in the 1300x600 screen (#5593).
+    const lowPage =
+        justJoined && !!returnedNote && (hasReturnedComment || !!joinedInfo.previousComment?.teacherComment);
 
     // 「課題の一覧」(#3846・#3864): 参加した直後・移った直後のクラスの課題で、主ボタンの下の導線の行の左に置く
     // （右上には置かない。最後のページでは「ほかの始め方」と同じ行に並べ、行を増やさない）。
@@ -136,8 +141,9 @@ const StudentAssignmentPanel = ({
                     </div>
                 )}
             </div>
-            {justJoined && <StudentPreviousComment previousComment={joinedInfo.previousComment} />}
-            {justJoined && returnedNote}
+            {justJoined && (
+                <StudentJoinedNotes previousComment={joinedInfo.previousComment} returnedNote={returnedNote} />
+            )}
 
             <ErrorDisplay error={error} errorTitle={errorTitle} />
 
@@ -148,6 +154,7 @@ const StudentAssignmentPanel = ({
                             ? `${styles.assignmentViewPage} ${styles.assignmentViewPageShort}`
                             : styles.assignmentViewPage
                     }
+                    data-low={String(lowPage)}
                     data-testid="classroom-assignment-view-page"
                 >
                     {page.imageUrl && (
@@ -238,8 +245,10 @@ StudentAssignmentPanel.propTypes = {
         previousComment: PropTypes.object,
     }),
     pageIndex: PropTypes.number.isRequired,
-    // この課題の返却（一覧から移った先が返却済みのとき・#5302）
+    // この課題の返却（移った先・番号を選んで入った課題が返却済みのとき・#5302・#5593）
     returnedNote: PropTypes.node,
+    // 返却に先生のコメントが付いている
+    hasReturnedComment: PropTypes.bool,
     // decideStartMethod の結果 (#1793)。参加した直後だけ使う
     startMethod: PropTypes.shape({
         main: PropTypes.string.isRequired,
