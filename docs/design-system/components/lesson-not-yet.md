@@ -19,11 +19,12 @@
 
 | 部分 | 値 | トークン |
 |---|---|---|
-| ［どこがまだ？］ | 高さ 33px ほど・枠 2px の白・角丸 1rem・13px の太字 | `$color-not-yet-button`・`$color-not-yet-button-text` |
+| ［どこがまだ？］ | 高さ 33px ほど・枠 2px の白・角丸 1rem・13px のふつうの太さ | `$color-not-yet-button`・`$color-not-yet-button-text` |
 | まだの言葉 | 下線 4px | `$color-not-yet`・`$color-not-yet-text`・`$color-not-yet-line` |
 | 「まだ」の札 | 文の 0.6 倍・白い文字・丸い地 | `$color-not-yet-tag` |
-| ✓ | 文の 0.75 倍 | `$color-done-mark` |
+| ✓ | 文の 0.65 倍 | `$color-done-mark` |
 | 文の行の高さ | 1.9（縦 400px 以下の画面では 1.65） | — |
+| パネルの最大の高さ | 60vh（縦 400px 以下の画面では、画面の下の 8px 上まで。長い課題でも［ヒントを見る］が見えるように） | — |
 | ［ヒントを見る］ | 青の地・白い文字・14px の太字 | `$motion-primary` |
 
 見本: [`0213`](../../lessons/screenshots/0213-lesson-not-yet-panel-1300x600.png)・[`0214`](../../lessons/screenshots/0214-lesson-not-yet-panel-667x320.png)（スマホ）。

@@ -7,6 +7,7 @@
 // タッチ（SP）では課題の文のタップで開き、もう一度のタップで閉じる。パネルは absolute なので、
 // エディタの列・ステージの列の幅も高さも変えない。
 // 動かしたのに「できた！」が出ないときは［どこがまだ？］を出し（#5858）、押すと同じパネルに、「まだ」の印を付けた課題の全文を出す。
+import classNames from 'classnames';
 import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { defineMessages, useIntl } from 'react-intl';
@@ -521,7 +522,9 @@ const LessonTaskBar = ({
             </div>
             {open && (
                 <div
-                    className={pinOpen ? pinnedStyle : styles.fullText}
+                    className={classNames(pinOpen ? pinnedStyle : styles.fullText, {
+                        [styles.notYetPanel]: notYetOpen,
+                    })}
                     data-testid="lesson-task-bar-full-text"
                     id={FULL_TEXT_ID}
                     ref={panelRef}

@@ -1,0 +1,489 @@
+// 課題バーの［どこがまだ？］（docs/lessons/README.md の「レッスンモード」）の画面の確かめ。
+//   node tools/playwright-verify/on-preview.mjs --pr <PR> tools/playwright-verify/verify-lesson-not-yet.mjs [flow|time|sizes]
+// flow: 出る・出ない / マウス・タッチ・キーボードでの開け閉め / ヒントに戻る / 「できた！」で消える / 計測。
+// time: 動き続ける作品（10 秒）・「聞いて待つ」（数えない）・チャット 2-2（15 秒）。
+// sizes: 3 つの大きさ × 3 つの言語のはみ出しと、課題バーの高さ。画像は SHOTS（既定 tmp/lesson-not-yet）に出す。
+import { mkdirSync } from "node:fs";
+import { chromium } from "playwright";
+
+const BASE = (process.env.BASE_URL || "http://localhost:8601").replace(
+    /\/$/,
+    "",
+);
+const SHOTS = process.env.SHOTS || "tmp/lesson-not-yet";
+const PARTS = process.argv[2] ? [process.argv[2]] : ["flow", "time", "sizes"];
+mkdirSync(SHOTS, { recursive: true });
+
+const byId = (name) => `[data-testid="${name}"]`;
+const BUTTON = byId("lesson-task-bar-not-yet");
+const PANEL = byId("lesson-task-bar-full-text");
+const MARK = byId("lesson-task-bar-not-yet-mark");
+const HINT = byId("lesson-hint");
+const SMALL_HINT = byId("lesson-hint-minimized");
+const TOAST = byId("lesson-completed-toast");
+const CLICK_SAY = "blocks-l1-click-say";
+const LOCAL_MESSAGE = "chat-l3-local-message";
+
+const browser = await chromium.launch();
+let failures = 0;
+const check = (name, ok, more = "") => {
+    if (!ok) failures++;
+    console.log(
+        `${ok ? "OK" : "NG"} ${name}${ok ? "" : ` → ${JSON.stringify(more)}`}`,
+    );
+};
+
+const newPage = async (options) => {
+    const context = await browser.newContext({ locale: "ja-JP", ...options });
+    const page = await context.newPage();
+    page.setDefaultTimeout(20000);
+    page.on("pageerror", (error) =>
+        check("ページの誤りが無い", false, error.message.slice(0, 300)),
+    );
+    return page;
+};
+const load = async (page, locale = "ja") => {
+    await page.goto(`${BASE}/?no_beforeunload=1&locale=${locale}`, {
+        waitUntil: "domcontentloaded",
+    });
+    await page.waitForFunction(
+        () => window.smalruby && window.smalruby.startChallenge,
+        null,
+        { timeout: 60000 },
+    );
+};
+const stageId = (page) =>
+    page.evaluate(
+        () => window.smalruby.vm.runtime.getTargetForStage()?.id || null,
+    );
+// チャレンジを始める。新しい作品になり（ステージの id が変わる）、見張りが付くまで待つ
+const start = async (page, id) => {
+    const old = await stageId(page);
+    await page.evaluate((one) => window.smalruby.startChallenge(one), id);
+    const confirm = byId("confirm-dialog-confirm");
+    const opened = ([before, selector]) =>
+        document.querySelector(selector)
+            ? "confirm"
+            : window.smalruby.vm.runtime.getTargetForStage()?.id !== before;
+    const state = await (
+        await page.waitForFunction(opened, [old, confirm])
+    ).jsonValue();
+    if (state === "confirm") {
+        await page.click(confirm);
+        await page.waitForFunction(opened, [old, confirm]);
+    }
+    await page.waitForSelector(byId("lesson-task-bar"));
+    await page.waitForTimeout(1500);
+};
+// 編集中のスプライトのプログラムを、この並びのスクリプト 1 本に入れかえる（[opcode, inputs, fields]。c = 中に入れる並び）
+const program = (page, list) =>
+    page.evaluate(async (blocks) => {
+        const { vm } = window.smalruby;
+        const target = vm.editingTarget;
+        Object.keys(target.blocks._blocks).forEach((id) =>
+            target.blocks.deleteBlock(id),
+        );
+        const out = [];
+        let n = 0;
+        const add = (items, parent) => {
+            let prev = parent;
+            const ids = items.map(() => `v${Date.now()}${(n += 1)}`);
+            items.forEach(({ opcode, text = {}, inner }, i) => {
+                const block = {
+                    id: ids[i],
+                    opcode,
+                    inputs: {},
+                    fields: {},
+                    next: ids[i + 1] || null,
+                    parent: prev,
+                    shadow: false,
+                    topLevel: prev === null,
+                    x: 40,
+                    y: 40,
+                };
+                out.push(block);
+                Object.entries(text).forEach(([name, value]) => {
+                    const id = `${ids[i]}${name}`;
+                    const isNumber = typeof value === "number";
+                    out.push({
+                        id,
+                        opcode: isNumber ? "math_number" : "text",
+                        inputs: {},
+                        fields: {
+                            [isNumber ? "NUM" : "TEXT"]: {
+                                name: isNumber ? "NUM" : "TEXT",
+                                value,
+                            },
+                        },
+                        next: null,
+                        parent: ids[i],
+                        shadow: true,
+                        topLevel: false,
+                    });
+                    block.inputs[name] = { name, block: id, shadow: id };
+                });
+                if (inner)
+                    block.inputs.SUBSTACK = {
+                        name: "SUBSTACK",
+                        block: add(inner, ids[i]),
+                        shadow: null,
+                    };
+                prev = ids[i];
+            });
+            return ids[0];
+        };
+        add(blocks, null);
+        await vm.shareBlocksToTarget(out, target.id);
+        vm.refreshWorkspace();
+    }, list);
+const addCostume = (page) =>
+    page.evaluate(() => {
+        const { vm } = window.smalruby;
+        return vm.duplicateCostume(0);
+    });
+const flag = (page) => page.evaluate(() => window.smalruby.vm.greenFlag());
+const clickCat = async (page) => {
+    const box = await page
+        .locator('[class*="stage_stage-wrapper_"] canvas')
+        .first()
+        .boundingBox();
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+};
+const count = (page, selector) => page.locator(selector).count();
+const appears = (page, selector, timeout = 5000) =>
+    page.waitForSelector(selector, { timeout }).then(
+        () => true,
+        () => false,
+    );
+const HAT = { opcode: "event_whenthisspriteclicked" };
+const FLAG_HAT = { opcode: "event_whenflagclicked" };
+const SAY = {
+    opcode: "looks_sayforsecs",
+    text: { MESSAGE: "こんにちは！", SECS: 1 },
+};
+
+const flow = async () => {
+    const page = await newPage({ viewport: { width: 1300, height: 600 } });
+    await load(page);
+    await start(page, CLICK_SAY);
+    check("動かす前は、ボタンが無い", (await count(page, BUTTON)) === 0);
+    const barHeight = () =>
+        page.locator(byId("lesson-task-bar")).evaluate((el) => el.offsetHeight);
+    const before = await barHeight();
+    await page.keyboard.press("Space");
+    await page.waitForTimeout(300);
+    check("使わないキーでは出ない", (await count(page, BUTTON)) === 0);
+    await clickCat(page);
+    check("ハットが無くても、ネコを押すと出る", await appears(page, BUTTON));
+    await start(page, CLICK_SAY);
+    check("始めなおすと消える", (await count(page, BUTTON)) === 0);
+    await flag(page);
+    check("ハットが無くても、旗を押すと出る", await appears(page, BUTTON));
+
+    await start(page, CLICK_SAY);
+    await program(page, [HAT, SAY, { opcode: "looks_nextcostume" }]);
+    // ヒントを 3 ページ目まで進めておく
+    for (let i = 0; i < 2; i++)
+        await page.evaluate(
+            (s) => document.querySelector(s)?.click(),
+            byId("lesson-hint-next"),
+        );
+    const hintTitle = () => page.locator(HINT).innerText();
+    const readPage = (await count(page, HINT)) ? await hintTitle() : null;
+    await clickCat(page);
+    await page.waitForTimeout(300);
+    check("動いているあいだは出ない", (await count(page, BUTTON)) === 0);
+    check("止まると出る", await appears(page, BUTTON));
+    check(
+        "課題バーの高さは変わらない",
+        (await barHeight()) === before,
+        await barHeight(),
+    );
+    await page.screenshot({ path: `${SHOTS}/pc1.png` });
+
+    // マウス
+    await page.click(BUTTON);
+    check("マウスで開く", await appears(page, MARK));
+    check(
+        "印は 1 か所",
+        (await page.locator(MARK).allInnerTexts()).join() ===
+            "好きなコスチュームを足して",
+    );
+    check(
+        "できた言葉に ✓",
+        (await count(page, byId("lesson-task-bar-done"))) === 3,
+    );
+    check(
+        "ヒントは小さくなる",
+        (await count(page, HINT)) === 0 &&
+            (await count(page, SMALL_HINT)) === 1,
+    );
+    await page.screenshot({ path: `${SHOTS}/pc2.png` });
+    await page.click(BUTTON);
+    await page.waitForTimeout(600);
+    check(
+        "もう一度押すと閉じる（マウスは乗ったまま）",
+        (await count(page, PANEL)) === 0,
+    );
+    await page.click(BUTTON);
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(600);
+    check("Esc で閉じる", (await count(page, PANEL)) === 0);
+    await page.click(BUTTON);
+    await page.mouse.click(700, 450);
+    await page.waitForTimeout(600);
+    check("コードエリアを押すと閉じる", (await count(page, PANEL)) === 0);
+    await page.hover(byId("lesson-task-bar-position"));
+    await appears(page, PANEL);
+    check(
+        "マウスを乗せて出す全文には印が無い",
+        (await count(page, PANEL)) === 1 && (await count(page, MARK)) === 0,
+    );
+    await page.mouse.move(700, 450);
+
+    // キーボード
+    await page.focus(BUTTON);
+    await page.keyboard.press("Enter");
+    check("キーボードで開く", await appears(page, MARK));
+    await page.focus(byId("lesson-task-bar-not-yet-hint"));
+    await page.keyboard.press("Escape");
+    check(
+        "Esc で閉じ、フォーカスはボタンに戻る",
+        (await count(page, PANEL)) === 0 &&
+            (await page.evaluate(
+                () => document.activeElement.dataset.testid,
+            )) === "lesson-task-bar-not-yet",
+    );
+    await page.keyboard.press("Enter");
+    await page.focus(byId("lesson-task-bar-not-yet-hint"));
+    await page.keyboard.press("Enter");
+    check(
+        "［ヒントを見る］でヒントが開き、パネルは閉じる",
+        (await appears(page, HINT)) && !(await count(page, PANEL)),
+    );
+    check(
+        "前に見ていたページから開く",
+        readPage === null || (await hintTitle()) === readPage,
+        [readPage, await hintTitle()],
+    );
+
+    // 直す
+    await page.click(BUTTON);
+    await addCostume(page);
+    await page.waitForTimeout(400);
+    check(
+        "コスチュームを足すと「できた！」（ほかはもうできている）",
+        await appears(page, TOAST),
+    );
+    check(
+        "「できた！」で、ボタンとパネルは消える",
+        !(await count(page, BUTTON)) && !(await count(page, PANEL)),
+    );
+    await page.screenshot({ path: `${SHOTS}/pc3.png` });
+    await page.evaluate(
+        (s) => document.querySelector(s)?.click(),
+        byId("lesson-completed-toast-close"),
+    );
+    await flag(page);
+    await page.waitForTimeout(500);
+    check("「できた！」のあとは出ない", (await count(page, BUTTON)) === 0);
+    const events = await page.evaluate(() =>
+        (window.dataLayer || [])
+            .filter((one) => JSON.stringify(one).includes("not_yet_view"))
+            .slice(0, 1),
+    );
+    console.log("計測:", JSON.stringify(events));
+
+    await start(page, "blocks-l1-key-sound");
+    await flag(page);
+    await clickCat(page);
+    await page.keyboard.press("Space");
+    await page.waitForTimeout(800);
+    check("組の無いチャレンジでは出ない", (await count(page, BUTTON)) === 0);
+    await page.context().close();
+};
+
+const time = async () => {
+    const page = await newPage({ viewport: { width: 1300, height: 600 } });
+    await load(page);
+    const FOREVER = {
+        opcode: "control_forever",
+        inner: [{ opcode: "motion_turnright", text: { DEGREES: 1 } }],
+    };
+    const secondsUntilShown = async (limit) => {
+        const from = Date.now();
+        await flag(page);
+        return (await appears(page, BUTTON, limit * 1000))
+            ? (Date.now() - from) / 1000
+            : null;
+    };
+    await start(page, CLICK_SAY);
+    await program(page, [FLAG_HAT, FOREVER]);
+    const ten = await secondsUntilShown(14);
+    check(
+        "動き続ける作品では、10 秒で出る",
+        ten !== null && ten > 9 && ten < 12.5,
+        ten,
+    );
+    await start(page, "chat-l4-send-once");
+    await program(page, [
+        FLAG_HAT,
+        {
+            opcode: "sensing_askandwait",
+            text: { QUESTION: "メッセージを入力" },
+        },
+    ]);
+    check(
+        "「聞いて待つ」で待つあいだは出ない（13 秒）",
+        (await secondsUntilShown(13)) === null,
+    );
+    await page.keyboard.press("Enter");
+    check("答えると出る", await appears(page, BUTTON));
+    await start(page, "chat-l2-timer");
+    await program(page, [FLAG_HAT, FOREVER]);
+    const fifteen = await secondsUntilShown(19);
+    check(
+        "チャット 2-2 は 15 秒で出る",
+        fifteen !== null && fifteen > 14 && fifteen < 17.5,
+        fifteen,
+    );
+    await page.context().close();
+};
+
+const measure = (page) =>
+    page.evaluate(
+        ([panelSelector, buttonSelector]) => {
+            const panel = document.querySelector(panelSelector);
+            const rect = panel.getBoundingClientRect();
+            const button = document
+                .querySelector(buttonSelector)
+                .getBoundingClientRect();
+            const bar = document
+                .querySelector('[data-testid="lesson-task-bar"]')
+                .getBoundingClientRect();
+            const hint = document
+                .querySelector('[data-testid="lesson-task-bar-not-yet-hint"]')
+                .getBoundingClientRect();
+            return {
+                bar: bar.height,
+                buttonInBar:
+                    button.left >= bar.left &&
+                    button.right <= bar.right &&
+                    button.bottom <= bar.bottom,
+                panelInWindow:
+                    rect.right <= innerWidth && rect.bottom <= innerHeight,
+                noScroll:
+                    panel.scrollHeight <= panel.clientHeight + 1 &&
+                    panel.scrollWidth <= panel.clientWidth + 1,
+                hintInPanel:
+                    hint.bottom <= rect.bottom && hint.right <= rect.right,
+                pageScroll: document.documentElement.scrollWidth > innerWidth,
+                task: document
+                    .querySelector('[data-testid="lesson-task-bar-task"]')
+                    .getBoundingClientRect().width,
+            };
+        },
+        [PANEL, BUTTON],
+    );
+const checkSize = async (page, name) => {
+    const m = await measure(page);
+    check(
+        `${name}: はみ出さない・課題バー 40px`,
+        m.bar === 40 &&
+            m.buttonInBar &&
+            m.panelInWindow &&
+            m.noScroll &&
+            m.hintInPanel &&
+            !m.pageScroll,
+        m,
+    );
+};
+
+const sizes = async () => {
+    const wide = { ja: "pc", "ja-Hira": "hira", en: "en" };
+    for (const phone of [false, true]) {
+        const page = await newPage(
+            phone
+                ? {
+                      viewport: { width: 667, height: 320 },
+                      hasTouch: true,
+                      isMobile: true,
+                  }
+                : { viewport: { width: 1300, height: 600 } },
+        );
+        for (const locale of Object.keys(wide)) {
+            await load(page, locale);
+            for (const [id, tag] of [
+                [CLICK_SAY, "2"],
+                [LOCAL_MESSAGE, "L"],
+                ["chat-l4-send-once", "R"],
+            ]) {
+                if (!phone)
+                    await page.setViewportSize({ width: 1300, height: 600 });
+                await start(page, id);
+                if (id === CLICK_SAY)
+                    await program(page, [
+                        HAT,
+                        { ...SAY, text: { ...SAY.text, SECS: 0.1 } },
+                    ]);
+                if (id === LOCAL_MESSAGE) {
+                    // スプライトを 2 つにし、聞いて終わるところまで作る（3 つめの言葉がまだ）
+                    await page.evaluate(() => {
+                        const { vm } = window.smalruby;
+                        return vm.duplicateSprite(vm.editingTarget.id);
+                    });
+                    await program(page, [
+                        FLAG_HAT,
+                        {
+                            opcode: "sensing_askandwait",
+                            text: { QUESTION: "メッセージを入力" },
+                        },
+                    ]);
+                }
+                await flag(page);
+                if (id === LOCAL_MESSAGE)
+                    await page
+                        .locator('[class*="question_question-input"] input')
+                        .press("Enter");
+                await appears(page, BUTTON);
+                if (phone) await page.tap(BUTTON);
+                else await page.click(BUTTON);
+                await appears(page, MARK);
+                const views = phone
+                    ? [["sp", null]]
+                    : [
+                          ["pc", null],
+                          ["tab", { width: 1024, height: 600 }],
+                      ];
+                for (const [view, size] of views) {
+                    if (size) await page.setViewportSize(size);
+                    await page.waitForTimeout(200);
+                    await checkSize(page, `${view} ${locale} ${id}`);
+                    await page.screenshot({
+                        path: `${SHOTS}/${view}${tag}-${locale}.png`,
+                    });
+                }
+                if (phone && id === CLICK_SAY) {
+                    await page.tap(BUTTON);
+                    check(
+                        `タッチで閉じる（${locale}）`,
+                        (await count(page, PANEL)) === 0,
+                    );
+                    await page.tap(BUTTON);
+                    await page.touchscreen.tap(600, 280);
+                    await page.waitForTimeout(200);
+                    check(
+                        `タッチで外を押すと閉じる（${locale}）`,
+                        (await count(page, PANEL)) === 0,
+                    );
+                }
+            }
+        }
+        await page.context().close();
+    }
+};
+
+for (const part of PARTS) await { flow, time, sizes }[part]();
+await browser.close();
+console.log(failures ? `NG ${failures} 件` : "すべて OK");
+process.exit(failures ? 1 : 0);
