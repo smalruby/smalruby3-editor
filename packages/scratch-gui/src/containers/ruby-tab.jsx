@@ -3324,6 +3324,9 @@ const RubyTab = (props) => {
                             fixedOverflowWidgets: true,
                             wordBasedSuggestions: 'off',
                             autoIndent: 'full',
+                            // The editor forgets the `]` it put after a line break inside the
+                            // brackets, and the `]` typed then became `]]` (issue #5897).
+                            autoClosingOvertype: 'always',
                             // Android Chrome でキーボード出現により親 div の高さが
                             // 縮んだとき、Monaco を ResizeObserver で自動再レイアウト
                             // させる。未設定だと内部キャッシュ寸法のままになり、
