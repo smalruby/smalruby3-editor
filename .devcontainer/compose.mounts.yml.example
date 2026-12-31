@@ -8,8 +8,9 @@
 #
 # devcontainer.json の mounts に書かないのは、devcontainer CLI（と VS Code）が compose の形で mounts の
 # readonly を黙って捨てるため（読むだけのはずのマウントがコンテナの root から書ける。T14）。
-# ここでは compose の read_only: true がそのまま効く。書けてよいのは Claude の memory（-app）だけ。
-# bin/devcontainer-verify-egress は、/app と /root/.claude/projects/-app のほかに書ける bind があれば NG にする。
+# ここでは compose の read_only: true がそのまま効く。どの行にも必ず付ける。
+# bin/devcontainer-verify-egress は、/app のほかに書ける bind があれば NG にする。
+# Claude Code のメモリはマウントしない（コンテナ専用の named volume。compose.yml の claude_project）。
 #
 # 中身を変えたら bin/devc up --rebuild で作り直す（既にあるコンテナには効かない。bin/devc up が知らせる）。
 services:
@@ -34,6 +35,3 @@ services:
       # - {type: bind, source: "${HOME}/.claude/skills", target: /root/.claude/skills, read_only: true}
       # - {type: bind, source: "${HOME}/.claude/plugins", target: /root/.claude/plugins, read_only: true}
       # - {type: bind, source: "${HOME}/.claude/statusline-command.sh", target: /root/.claude/statusline-command.sh, read_only: true}
-
-      # Claude Code の memory の共有（書ける。README の「Claude Code memory の共有メカニズム」）
-      # - {type: bind, source: "${HOME}/.claude/projects/-app", target: /root/.claude/projects/-app}

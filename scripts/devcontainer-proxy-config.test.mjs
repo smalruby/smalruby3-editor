@@ -501,17 +501,26 @@ test('statusline.sh colors the context use from 70% (yellow) and 85% (red)', () 
     assert.match(color(85), /\x1b\[31mctx:85%/);
 });
 
-test('compose.mounts.yml.example mounts every host file read-only except the Claude memory', () => {
+test('compose.mounts.yml.example mounts every host file read-only', () => {
     const text = read(path.join(ROOT, '.devcontainer', 'compose.mounts.yml.example'));
     const entries = text.split('\n').filter(line => /type: bind/.test(line));
-    assert.ok(entries.length >= 8);
+    assert.ok(entries.length >= 7);
     for (const line of entries) {
-        if (/target: \/root\/\.claude\/projects\/-app\}/.test(line)) {
-            assert.doesNotMatch(line, /read_only/);
-        } else {
-            assert.match(line, /read_only: true\}/, line);
-        }
+        assert.match(line, /read_only: true\}/, line);
     }
+    assert.doesNotMatch(text, /\.claude\/projects/, 'the host Claude memory is not mounted');
+});
+
+test('the Claude memory lives in a named volume of the compose project, and initialize.sh leaves the host alone', () => {
+    const app = composeBlock('services', 'app');
+    assert.match(app, /- type: volume\n\s+source: claude_project\n\s+target: \/root\/\.claude\/projects\/-app\n/);
+    // external・固定の名前にすると、ほかの workspace のコンテナと混ざる
+    const text = read(path.join(ROOT, '.devcontainer', 'compose.yml'));
+    const block = text.slice(text.search(/^volumes:/m)).match(/^ {2}claude_project:(.*)\n((?: {4}.*\n)*)/m);
+    assert.ok(block, 'claude_project is declared');
+    assert.doesNotMatch(block[0], /external|name:/);
+    // ホストで動くので、ホストの ~/.claude に触れない
+    assert.doesNotMatch(read(path.join(ROOT, '.devcontainer', 'initialize.sh')), /\.claude\/projects/);
 });
 
 test('shell scripts in .devcontainer brace a variable that is followed by a non-ASCII character', () => {

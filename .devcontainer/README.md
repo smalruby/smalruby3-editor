@@ -442,8 +442,7 @@ tools/host-playwright-mcp.sh
   ホストに `/app` が無いので失敗する。名前を付けなければ、置き場の中に `page-<時刻>.png` などの名前で書かれて届く。
 
 `--allowed-hosts` はポート込みカンマ区切り 1 引数など、ハマりどころは `tools/host-playwright-mcp.sh` の先頭コメントに集約してある。
-ホスト Chrome を直接操作する一般的な背景は `.claude/rules/scratch-gui/e2e-test.md`
-（→ memory `reference_host_playwright_mcp.md`）も参照。
+ホスト Chrome を直接操作する一般的な背景は `.claude/rules/scratch-gui/e2e-test.md` も参照。
 
 ## ホストでテストを流す（`bin/host-test`）
 
@@ -548,6 +547,7 @@ autopilot の daemon は古い値のままなので、新しいウィンドウ�
 | named volume `smalruby3-editor_smalruby3-editor_node_modules` | `/app/node_modules` | compose と共有（`compose.yml` に external で書く） |
 | named volume `smalruby3-editor_smalruby3-editor_root_npm` | `/root/.npm` | npm cache 共有（同上） |
 | named volume `smalruby3-editor_smalruby3-editor_root_cache` | `/root/.cache` | 各種 cache 共有（同上） |
+| named volume `<compose のプロジェクト>_claude_project` | `/root/.claude/projects/-app` | Claude Code のメモリと会話の記録。**コンテナ専用**（ホストと共有しない。下の「Claude Code のメモリはコンテナ専用」） |
 | `~/.config/smalruby-devcontainer/proxy/` | プロキシのコンテナの `/etc/squid/local` (ro) | 個人の許可の追加（`app` には渡さない） |
 
 ### 個人 (テンプレートにコメントアウトで含まれる)
@@ -561,7 +561,6 @@ autopilot の daemon は古い値のままなので、新しいウィンドウ�
 | `~/.claude/skills` | 同上 (ro) | 自作 skills |
 | `~/.claude/plugins` | 同上 (ro) | プラグイン |
 | `~/.claude/statusline-command.sh` | 同上 (ro) | カスタム statusline |
-| `~/.claude/projects/-app` | `/root/.claude/projects/-app` (rw) | このプロジェクト固有 memory (host と共有) |
 
 ### private の教材リポジトリ（education）はマウントしない
 
@@ -663,10 +662,19 @@ host の同じパスから **read-only** で bind マウントする (上記「�
 **daemon の全読み取りが admin 権限で走る**。使うのは `bin/gh-admin` 経由だけにする
 (このラッパは repo 設定の API 以外を実行前に拒否する)。
 
-### Claude Code memory の共有メカニズム
+### Claude Code のメモリはコンテナ専用
 
-このプロジェクトの memory (`~/.claude/projects/<host slug>/memory/`) はホスト側スラッグがユーザーのパスに依存するため、`initialize.sh` がホスト側に
-**`~/.claude/projects/-app` → `~/.claude/projects/<host slug>`** のシンボリックリンクを作成する。コンテナ内では workspace=`/app` のため slug=`-app` で固定され、リンク経由で同じ memory を読み書きできる。他のマシンや他の worktree に切り替えても、`initialize.sh` がそのときの host slug にリンクを張り直す。
+コンテナの `/root/.claude/projects/-app`（メモリと会話の記録）は、compose のプロジェクトごとの named volume（`compose.yml` の
+`claude_project`）に置く。**ホストの `~/.claude/projects/` とは共有しない。**
+
+- なぜ: コンテナは乗っ取られる前提で動かす。ホストのフォルダを書ける形で渡すと、コンテナの root（autopilot の worker を含む）が
+  書きかえた文を、次に読むホストの Claude が指示として受け取る。書ける bind は `/app` だけにし、ほかに 1 つでもあれば
+  `bin/devcontainer-verify-egress` が NG にする。
+- `bin/devc stop`・`bin/devc down`・`bin/devc up --rebuild` のあとも残る。消すのは、乗っ取りを疑ったとき
+  （`.claude/rules/host-handoff.md` の「取られたときの事後対応」）。
+- 公開しない内容（経営・学校・試験・採点など）は、コンテナのメモリに書かない。
+- 以前の設定から移るとき: ホストの `compose.mounts.yml` から `/root/.claude/projects/-app` の行を消し、`bin/devc up --rebuild` する。
+  行が残っていると、同じ場所の bind が volume に勝ち、起動のあとの確認が NG で止める。
 
 ## compose の app を Dockerfile の `base` の段で止める理由
 
