@@ -5,7 +5,7 @@
  *   - 本文 (<main>) の scrollHeight / clientHeight
  *   - ［保存］([data-testid="classroom-class-settings-save"]) の getBoundingClientRect().bottom
  * を一覧で出す。どれか 1 つでも本文がスクロールするか［保存］が画面の外なら exit 1。
- * ただし、下の「作品をスマホで見せる」（EPIC #5707）が入りきらない 2 つ（両方・その他 = `scrolls`）は、
+ * ただし、下の「作品をスマホで見せる」（EPIC #5707）が入りきらない 3 つ（両方・その他・前からルビティーが有効 = `scrolls`）は、
  * ［保存］と、そのスイッチが、送らずに見えればよい。
  * 確認のチェックは入れない (［保存］の左の案内が出て、一番長くなる状態)。
  *
@@ -47,6 +47,7 @@ const CASES = [
         rubytee: false,
         stored: { rubytee: { enabled: true } },
         docShot: '0243-class-ai-settings-rubytee-unconfirmed.png',
+        scrolls: true,
     },
 ];
 
