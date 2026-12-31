@@ -102,6 +102,14 @@ const press = async (testId) => {
         fireEvent.click(screen.getByTestId(testId));
     });
 };
+// 窓の右上の ×
+const pressX = () => act(async () => fireEvent.click(screen.getByLabelText('Close')));
+// 押して決着を付けるまで終わらない返事
+const pending = (mock) => {
+    const answer = {};
+    mock.mockReturnValueOnce(new Promise((resolve, reject) => Object.assign(answer, { resolve, reject })));
+    return answer;
+};
 
 beforeEach(() => {
     window.localStorage.clear();
@@ -214,7 +222,7 @@ describe('生徒が出す', () => {
         const { send } = setup();
         send(openPlayShareModal());
         await press('play-share-issue');
-        await press('play-share-cancel');
+        await pressX();
         send(openPlayShareModal());
         expect(screen.getByTestId('play-share-issue')).toBeDisabled();
         await act(async () => finish(share()));
@@ -227,7 +235,7 @@ describe('生徒が出す', () => {
         const { send } = setup();
         send(openPlayShareModal());
         await press('play-share-issue');
-        await press('play-share-cancel');
+        await pressX();
         await act(async () => fail(failure({ isNetworkError: true })));
         send(openPlayShareModal());
         expect(screen.getByRole('alert')).toHaveTextContent(/つながりませんでした/);
@@ -242,7 +250,7 @@ describe('生徒が出す', () => {
         const { send } = setup();
         send(openPlayShareModal());
         await press('play-share-issue');
-        await press('play-share-cancel');
+        await pressX();
         await act(async () => fail(failure({ isNetworkError: true })));
         send(clearClassroomSession());
         send(
@@ -259,6 +267,149 @@ describe('生徒が出す', () => {
         send(openPlayShareModal());
         expect(screen.getByTestId('play-share-confirm')).toBeInTheDocument();
         expect(screen.queryByRole('alert')).toBeNull();
+    });
+});
+
+describe('預けている途中に［やめて、作品を直す］を押したとき', () => {
+    const start = async (options) => {
+        const made = setup(options);
+        made.send(openPlayShareModal());
+        await press('play-share-issue');
+        return made;
+    };
+    const expectFreshConfirm = () => {
+        expect(screen.getByTestId('play-share-issue')).toBeEnabled();
+        expect(screen.queryByRole('alert')).toBeNull();
+        expect(screen.queryByTestId('play-share-code')).toBeNull();
+        expect(mockTrack).not.toHaveBeenCalled();
+    };
+
+    test('作品をファイルに直している途中なら、サーバーに頼まない', async () => {
+        const { send, vm } = setup();
+        const saving = pending(vm.saveProjectSb3);
+        send(openPlayShareModal());
+        await press('play-share-issue');
+        await press('play-share-cancel');
+        await act(async () => saving.resolve({ size: 100 }));
+        send(openPlayShareModal());
+        expect(mockApi.createPlayShare).not.toHaveBeenCalled();
+        expectFreshConfirm();
+    });
+
+    test('ルビーをブロックに直している途中なら、作品を変えず、開きなおした窓も閉じない', async () => {
+        const apply = jest.fn();
+        const converting = {};
+        const convert = () => new Promise((resolve) => (converting.resolve = resolve));
+        const { send, state } = await start({ convert });
+        await press('play-share-cancel');
+        send(openPlayShareModal());
+        await act(async () => converting.resolve({ result: true, apply }));
+        expect(apply).not.toHaveBeenCalled();
+        expect(state().playShareModalOpen).toBe(true);
+        expectFreshConfirm();
+    });
+
+    test('置き場所をもらっている途中なら、作品を置かない', async () => {
+        const creating = pending(mockApi.createPlayShare);
+        const { send } = await start();
+        await press('play-share-cancel');
+        await act(async () => creating.resolve({ shareId: 's1', uploadUrl: 'https://up.invalid/' }));
+        send(openPlayShareModal());
+        expect(mockApi.uploadToPresignedUrl).not.toHaveBeenCalled();
+        expectFreshConfirm();
+    });
+
+    test('作品を置いている途中なら、送るのを止めて、確定しない。もう一度出せる', async () => {
+        mockApi.uploadToPresignedUrl.mockImplementationOnce(
+            (_url, _data, _type, signal) =>
+                new Promise((_resolve, reject) => {
+                    if (signal) signal.addEventListener('abort', () => reject(failure({ name: 'AbortError' })));
+                }),
+        );
+        const { send, state } = await start();
+        await press('play-share-cancel');
+        expect(state().playShareModalOpen).toBe(false);
+        send(openPlayShareModal());
+        expect(mockApi.completePlayShare).not.toHaveBeenCalled();
+        expectFreshConfirm();
+        await press('play-share-issue');
+        expect(screen.getByTestId('play-share-code')).toBeInTheDocument();
+        expect(mockTrack.mock.calls).toEqual([['issued']]);
+    });
+
+    test('確定を待っている途中なら、返事を待たずに取り消す', async () => {
+        const completing = pending(mockApi.completePlayShare);
+        const { send, state } = await start();
+        await press('play-share-cancel');
+        expect(mockApi.stopPlayShare).toHaveBeenCalledWith('tok1', 'c1');
+        send(openPlayShareModal());
+        expectFreshConfirm();
+        await act(async () => completing.resolve(share()));
+        expect(state().studentPlayShare).toBeNull();
+        expectFreshConfirm();
+    });
+
+    test('× で閉じて開きなおしたあとでも、やめられる', async () => {
+        pending(mockApi.completePlayShare);
+        const { send } = await start();
+        await pressX();
+        expect(mockApi.stopPlayShare).not.toHaveBeenCalled();
+        send(openPlayShareModal());
+        await press('play-share-cancel');
+        expect(mockApi.stopPlayShare).toHaveBeenCalledTimes(1);
+    });
+
+    test('取り消しの返事が来るまでは、出しなおせない（あとの取り消しで、新しいものを消さない）', async () => {
+        pending(mockApi.completePlayShare);
+        const stopping = pending(mockApi.stopPlayShare);
+        const { send } = await start();
+        await press('play-share-cancel');
+        send(openPlayShareModal());
+        expect(screen.getByTestId('play-share-issue')).toBeDisabled();
+        await act(async () => stopping.resolve(null));
+        expectFreshConfirm();
+    });
+
+    test('取り消しに失敗したら、開きなおしたときに、まだ開ける QR コードとわけが見える', async () => {
+        const completing = pending(mockApi.completePlayShare);
+        mockApi.stopPlayShare.mockRejectedValueOnce(failure({ isNetworkError: true }));
+        const { send, state } = await start();
+        await press('play-share-cancel');
+        await act(async () => completing.resolve(share()));
+        await act(async () => send(openPlayShareModal()));
+        expect(screen.getByRole('alert')).toHaveTextContent(/つながりませんでした/);
+        expect(screen.getByTestId('play-share-reopened')).toHaveTextContent('迷路');
+        expect(mockTrack.mock.calls).toEqual([['issued']]);
+        await press('play-share-stop');
+        expect(state().studentPlayShare).toBeNull();
+        expect(screen.getByTestId('play-share-issue')).toBeEnabled();
+    });
+
+    test('取り消しの返事だけが届かなかったら、開きなおしたときに、もう使えないことだけを知らせる', async () => {
+        const completing = pending(mockApi.completePlayShare);
+        mockApi.stopPlayShare.mockRejectedValueOnce(failure({ isNetworkError: true }));
+        const { send, state } = await start();
+        await press('play-share-cancel');
+        await act(async () => completing.resolve(share()));
+        mockOpenShare.mockRejectedValueOnce(failure({ reason: 'unavailable' }));
+        await act(async () => send(openPlayShareModal()));
+        expect(state().studentPlayShare).toBeNull();
+        expect(screen.getByRole('status')).toHaveTextContent(/使えなくなりました/);
+        expect(screen.queryByRole('alert')).toBeNull();
+        expect(screen.getByTestId('play-share-issue')).toBeEnabled();
+    });
+
+    test('取り消しも確定も返事が無ければ、わけだけを見せて、出しなおせる', async () => {
+        const completing = pending(mockApi.completePlayShare);
+        mockApi.stopPlayShare.mockRejectedValueOnce(failure({ isNetworkError: true }));
+        const { send } = await start();
+        await press('play-share-cancel');
+        await act(async () => completing.reject(failure({ isNetworkError: true })));
+        expect(mockApi.stopPlayShare).toHaveBeenCalledTimes(1);
+        send(openPlayShareModal());
+        expect(screen.getByRole('alert')).toHaveTextContent(/つながりませんでした/);
+        expect(screen.getByTestId('play-share-issue')).toBeEnabled();
+        expect(mockTrack).not.toHaveBeenCalled();
     });
 });
 
@@ -369,6 +520,48 @@ describe('先生が、開いた生徒の作品で出す', () => {
         send(...openWork('evaluation'));
         await press('play-share-issue');
         expect(mockApi.completePlayShare).toHaveBeenCalledWith('new-token', 'c9', 's1');
+        expect(screen.getByTestId('play-share-code')).toBeInTheDocument();
+    });
+
+    test('確定を待っている途中に［やめて、作品を直す］を押したら、取り消す', async () => {
+        pending(mockApi.completePlayShare);
+        const { send, state } = setup({ joined: false });
+        send(...openWork('evaluation'));
+        await press('play-share-issue');
+        await press('play-share-cancel');
+        expect(mockApi.stopPlayShare).toHaveBeenCalledWith('teacher-token', 'c9');
+        send(openPlayShareModal());
+        expect(screen.getByTestId('play-share-issue')).toBeEnabled();
+        expect(state().teacherPlayShare).toBeNull();
+    });
+
+    test('取り消しのときにログインが切れていたら、入り直して取り消す', async () => {
+        pending(mockApi.completePlayShare);
+        mockApi.stopPlayShare.mockRejectedValueOnce(failure({ status: 401 }));
+        mockReauth.mockResolvedValue('new-token');
+        const { send } = setup({ joined: false });
+        send(...openWork('evaluation'));
+        await press('play-share-issue');
+        await press('play-share-cancel');
+        expect(mockApi.stopPlayShare).toHaveBeenLastCalledWith('new-token', 'c9');
+        send(openPlayShareModal());
+        expect(screen.queryByRole('alert')).toBeNull();
+        expect(mockApi.createPlayShare).toHaveBeenCalledTimes(1);
+    });
+
+    test('取り消しに失敗したものは、その生徒の作品のものとして残す', async () => {
+        const completing = pending(mockApi.completePlayShare);
+        mockApi.stopPlayShare.mockRejectedValueOnce(failure({ status: 500 }));
+        const { send } = setup({ joined: false });
+        send(...openWork('evaluation'));
+        await press('play-share-issue');
+        await press('play-share-cancel');
+        await act(async () => completing.resolve(share()));
+        expect(mockApi.stopPlayShare).toHaveBeenCalledTimes(1);
+        await act(async () => send(...openWork('evaluation', 5)));
+        expect(screen.queryByTestId('play-share-code')).toBeNull();
+        await pressX();
+        await act(async () => send(...openWork('evaluation')));
         expect(screen.getByTestId('play-share-code')).toBeInTheDocument();
     });
 

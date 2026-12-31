@@ -1,6 +1,6 @@
 // 作品をスマホで見せる（docs/play/README.md の「見せる」）を、stg の API で通しで確かめる。人間のログインは要らない。1 分ほど。
 //   node tools/playwright-verify/on-preview.mjs --pr <PR> tools/playwright-verify/verify-play-share-e2e.mjs
-//   student  切 → 入 → 提出していない作品で出す → スマホのページで動く → 開きなおす → やめる → 失敗 → 切にする → クラスから出る
+//   student  切 → 入 → 提出していない作品で、途中でやめる・出す → スマホのページで動く → 開きなおす → やめる → 失敗 → 切にする → クラスから出る
 //   teacher  クラスの設定で入にする → メンバー・採点から開いた作品で出す → ほかの作品では出ない
 // 前提: .env に DEV_BYPASS_TOKEN（ログに出さない）。DOCS_SHOTS=1 で docs/play/screenshots/ の 03xx を撮り直す。
 import { fileURLToPath } from 'node:url';
@@ -54,6 +54,45 @@ const issue = async (page) => {
     await page.waitForSelector(tid('play-share-code'));
     return share;
 };
+/** 預けている途中に［やめて、作品を直す］を押す。開けるものが残らず、開きなおすと確かめから始まる。 */
+const checkCancel = async (t, page) => {
+    const is = (what, actual, expected) => t.check(what, actual === expected, `${actual}`);
+    const cancelDuring = async (what, pattern, hold) => {
+        let reached;
+        const waiting = new Promise((resolve) => (reached = resolve));
+        await page.route(pattern, (route) => hold(route, reached).catch(() => {}));
+        const [created] = await Promise.all([
+            page.waitForResponse((r) => /\/play-share$/.test(r.url()) && r.request().method() === 'POST'),
+            page.click(tid('play-share-issue')),
+        ]);
+        const { shareId } = await created.json();
+        await waiting;
+        const before = await stateOf(shareId);
+        await page.click(tid('play-share-cancel'));
+        await page.waitForSelector(tid('play-share-modal'), { state: 'detached' });
+        await sleep(4000); // 遅らせた分がすぎるまで
+        is(`やめると開けない（${what}）`, await stateOf(shareId), 404);
+        await page.unroute(pattern);
+        await openWindow(page);
+        t.check(`開きなおすと確かめから始まる（${what}）`,
+            await page.locator(tid('play-share-issue')).isEnabled() && (await page.locator(ALERT).count()) === 0);
+        return before;
+    };
+    await cancelDuring('作品を置いている途中', /[?&]X-Amz-Signature=/, async (route, reached) => {
+        if (route.request().method() !== 'PUT') return route.continue();
+        reached();
+        await sleep(3000);
+        return route.continue();
+    });
+    const opened = await cancelDuring('サーバーで確定したあと、返事が届く前', '**/play-share/*/complete', async (route, reached) => {
+        if (route.request().method() !== 'POST') return route.continue();
+        const response = await route.fetch();
+        reached();
+        await sleep(3000);
+        return route.fulfill({ response });
+    });
+    is('（やめる前は開けていた）', opened, 200);
+};
 const newPage = async (t, options) => {
     const context = await browser.newContext({ locale: 'ja-JP', timezoneId: 'Asia/Tokyo', ...options });
     t.context.once('close', () => context.close().catch(() => {}));
@@ -105,6 +144,7 @@ const SCENES = {
         t.check('A2 つながらないと、わけが出る', (await page.locator(ALERT).innerText()).includes('つながりませんでした'));
         await page.unroute('**/play-share');
 
+        await checkCancel(t, page);
         const before = await api('GET', `/classrooms/${c1}/submissions`);
         const share = await issue(page);
         const counted = await page.evaluate(() => JSON.stringify(
@@ -220,6 +260,7 @@ const SCENES = {
         await t.click('classroom-member-detail-open');
         await t.see('classroom-teacher-work-bar');
         await openWindow(page);
+        await checkCancel(t, page);
         const first = await issue(page);
         is('A12 メンバーから開いた作品で出せる（題は生徒が書いた名前）', first.projectName, 'おみくじ');
         is('A12 開ける', await stateOf(first.shareId), 200);
