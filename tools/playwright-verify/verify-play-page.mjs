@@ -483,7 +483,7 @@ try {
         }, { variables: ['key'] }));
         check('つながっていないブロックのキーは出ない', (await tab.getByTestId('play-key-あ').count()) === 0);
         await tab.getByTestId('play-keyboard-open').tap();
-        await tab.getByTestId('play-key-0').tap({ delay: 200 });
+        await tab.getByTestId('play-key-0').click({ delay: 200 });
         const askWhileTyping = tab.getByRole('button', { name: 'なに? — おして こたえる' });
         await askWhileTyping.waitFor({ timeout: 5000 }).catch(() => {});
         check('質問が来たら文字盤が閉じ、答えるボタンが見える',
