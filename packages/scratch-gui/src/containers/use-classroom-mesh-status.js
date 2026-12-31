@@ -36,9 +36,11 @@ const useClassroomMeshStatus = ({ active, classroom, members }) => {
     const now = Date.now();
     const counts = summarizeMeshStatus({ members, nodes: nodesOfToday(snapshot, now), now });
     const inUse = !!counts && counts.connected > 0;
+    // After every drawing, not only when `inUse` changes: the mark is for one day, and the day may change while
+    // they stay connected. It writes only when there is no mark of today.
     useEffect(() => {
         if (active && inUse) markMeshSeen(classroomId, Date.now());
-    }, [active, inUse, classroomId]);
+    });
 
     const shown = !!domain && (inUse || isMeshSeen(classroomId, now));
     return { status: shown ? { counts, failed: snapshot.failed } : null, refresh };
@@ -76,10 +78,8 @@ const useClassroomsMesh = (classrooms) => {
         else if (!isMeshSeen(classroomId, now)) continue;
         meshById.set(classroomId, { nodes, failed: snapshot.failed });
     }
-    const inUseIds = inUse.join(' ');
-    useEffect(() => {
-        if (inUseIds) inUseIds.split(' ').forEach((classroomId) => markMeshSeen(classroomId, Date.now()));
-    }, [inUseIds]);
+    // After every drawing, as above.
+    useEffect(() => inUse.forEach((classroomId) => markMeshSeen(classroomId, Date.now())));
     return meshById;
 };
 

@@ -205,6 +205,17 @@ describe('［いまの様子］のメッシュ (#5764)', () => {
         expect(tagged()).toEqual([]);
     });
 
+    test('出したまま日が変わっても、そのあと全員が切れて消えない (A2)', async () => {
+        jest.setSystemTime(new Date('2026-12-07T14:59:45Z')); // 23:59:45 in Japan
+        meshOf({ abc234: [1] });
+        await renderTab(open(CHAT, 1, 2));
+        await pass(30000);
+        expect(count().textContent).toBe('メッシュ 1 / 2');
+        meshOf({});
+        await pass(30000);
+        expect(count().textContent).toBe('メッシュ 0 / 2');
+    });
+
     test('席に出ている課題だけを、30 秒に 1 回読む (A9)', async () => {
         meshOf({ abc234: [1] });
         const tab = await renderTab(open(CHAT, 1));
