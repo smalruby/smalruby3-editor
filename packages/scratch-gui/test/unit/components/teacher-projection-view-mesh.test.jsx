@@ -105,6 +105,26 @@ describe('映す画面の［メッシュの様子］(#5765)', () => {
         expect(box()).toBeNull();
     });
 
+    test('映したまま次の日になったら、その日は押すまで出さない (A6)', async () => {
+        const seats = membersOf([1, 2]);
+        connect([1]);
+        await show(seats);
+        fireEvent.click(button());
+        expect(box()).not.toBeNull();
+
+        connect([]);
+        await act(async () => {
+            jest.advanceTimersByTime(24 * 60 * 60 * 1000);
+        });
+        await flush();
+        await nextRead();
+        expect(button()).toBeNull();
+        connect([1]);
+        await nextRead();
+        expect(button().getAttribute('aria-pressed')).toBe('false');
+        expect(box()).toBeNull();
+    });
+
     test('メッシュを使わない授業では、ボタンも出さない (A1)', async () => {
         connect([]);
         await show(membersOf([1, 2]));

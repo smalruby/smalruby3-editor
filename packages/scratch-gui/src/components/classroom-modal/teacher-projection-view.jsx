@@ -127,6 +127,8 @@ const TeacherProjectionView = ({ classroom, group, lessonStatus, lessonTiles, me
     const { status: mesh } = useClassroomMeshStatus({ active: true, classroom, members });
     // Not kept: each time the screen opens, it starts without the box.
     const [meshShown, setMeshShown] = React.useState(false);
+    // Nothing to show (any more): left open until the next day, the box must not come back without a press.
+    if (!mesh && meshShown) setMeshShown(false);
     const handleMeshClick = React.useCallback(() => setMeshShown((shown) => !shown), []);
 
     // A seat is filled when its student enters today, also in a following week of the same assignment (#5489).
