@@ -163,7 +163,6 @@ const ClassroomTeacherModal = ({
         assignmentLessonDraft,
         assignmentSavedLesson,
         assignmentStandard,
-        assignmentHasUnsavedChanges,
         onAssignmentAddPage,
         onAssignmentRemovePage,
         onAssignmentMovePage,
@@ -222,7 +221,27 @@ const ClassroomTeacherModal = ({
         openWorkConfirm,
         onConfirmOpenWork,
         onCancelOpenWork,
+        leaveQuestionId = null,
+        onRequestLeave,
+        onCancelLeave,
+        onConfirmLeave,
     } = containerProps;
+
+    // Every way out of a screen that may hold changes not saved goes through the
+    // container's `guardLeave` (#5831): it asks when something would be lost, or goes at
+    // once. The screens only say where the button goes. (The grading screen's own ways
+    // out call `evaluation.handleRequestLeave`, which `guardLeave` uses there too.)
+    const requestLeave = useCallback(
+        (action) => (onRequestLeave ? onRequestLeave(action) : action()),
+        [onRequestLeave],
+    );
+    const handleLeaveToClass = useCallback(() => requestLeave(onBackToDashboard), [requestLeave, onBackToDashboard]);
+    const handleLeaveToClassList = useCallback(() => requestLeave(onShowClassList), [requestLeave, onShowClassList]);
+    // Coming back from this screen reads the assignment again, so it is a way out too.
+    const handleLeaveToPostAssignment = useCallback(
+        () => requestLeave(onShowPostAssignment),
+        [requestLeave, onShowPostAssignment],
+    );
 
     // 共有推奨バナー (#1106) の CTA: 共有ステップはボード内サブビュー
     // (= selectedGroup が必須) なので、必ずグループを選んでから開く。
@@ -233,9 +252,11 @@ const ClassroomTeacherModal = ({
         if (!selectedClassroom || !shared) return;
         const group = pickShareSuggestionGroup(selectedClassroom, selectedGroup, groups);
         if (!group) return; // クラスが無い = 共有ステップを出す場所が無い
-        onSelectGroup(group);
-        shared.handleOpenShareFor(selectedClassroom);
-    }, [selectedClassroom, selectedGroup, groups, shared, onSelectGroup]);
+        requestLeave(() => {
+            onSelectGroup(group);
+            shared.handleOpenShareFor(selectedClassroom);
+        });
+    }, [selectedClassroom, selectedGroup, groups, shared, onSelectGroup, requestLeave]);
 
     // ［自分でクラスを作成する］ of the import screen: the class list opens with the create dialog.
     const [openCreateForm, setOpenCreateForm] = useState(false);
@@ -269,6 +290,7 @@ const ClassroomTeacherModal = ({
         );
         onBackToDashboard();
     }, [selectedGroupId, selectedClassroomId, onBackToDashboard]);
+    const handleLeaveDetail = useCallback(() => requestLeave(handleCloseDetail), [requestLeave, handleCloseDetail]);
     const handleBoardOpenRowUsed = useCallback(() => setBoardTab((prev) => ({ ...prev, openId: null })), []);
     const handleBoardTabChange = useCallback(
         (tab) => setBoardTab({ groupId: selectedGroupId, tab, openId: null }),
@@ -299,7 +321,7 @@ const ClassroomTeacherModal = ({
     // The header path starts at 「クラス管理」, which always goes back to the class cards.
     const topCrumb = {
         label: intl.formatMessage(messages.title),
-        onClick: onShowClassList,
+        onClick: handleLeaveToClassList,
         testId: 'classroom-breadcrumb-class-list',
     };
 
@@ -352,7 +374,7 @@ const ClassroomTeacherModal = ({
     // The header's slot that the screens' paths are carried to (portal target).
     const [crumbSlot, setCrumbSlot] = useState(null);
 
-    // After a link in the header path or the［採点］tab moves to another screen, the
+    // After a link in the header path,［破棄］or the［採点］tab moves to another screen, the
     // pressed button is gone: put the focus on the new screen (main) instead of the
     // page (#1958 FYI1). When the button is still there (e.g. the grading screen asks
     // first), the focus stays where that screen put it.
@@ -362,7 +384,8 @@ const ClassroomTeacherModal = ({
         if (!button) return;
         const isPathLink = !!button.closest('[data-testid="classroom-breadcrumbs"]');
         const isGradingTab = button.getAttribute('data-tab') === 'grading';
-        if (!isPathLink && !isGradingTab) return;
+        const isDiscard = button.getAttribute('data-testid') === 'classroom-close-row-discard';
+        if (!isPathLink && !isGradingTab && !isDiscard) return;
         setTimeout(() => {
             if (button.isConnected && document.activeElement !== document.body) return;
             if (mainRef.current) mainRef.current.focus({ preventScroll: true });
@@ -575,7 +598,7 @@ const ClassroomTeacherModal = ({
                             topCrumb,
                             {
                                 label: classCrumbLabel,
-                                onClick: onBackToDashboard,
+                                onClick: handleLeaveToClass,
                                 testId: 'classroom-breadcrumb-assignments',
                             },
                             { label: assignmentCrumbLabel, testId: 'classroom-breadcrumb-assignment-name' },
@@ -623,7 +646,11 @@ const ClassroomTeacherModal = ({
                         errorTitle={errorTitle}
                         googleCourseAccess={googleCourseAccess}
                         group={selectedGroup}
-                        hasUnsavedChanges={Boolean(assignmentHasUnsavedChanges)}
+                        discardQuestion={
+                            leaveQuestionId === null
+                                ? null
+                                : { id: leaveQuestionId, onCancel: onCancelLeave, onDiscard: onConfirmLeave }
+                        }
                         isLoading={isLoading}
                         isVerifyingGoogleCourseAccess={isVerifyingGoogleCourseAccess}
                         today={today}
@@ -646,7 +673,7 @@ const ClassroomTeacherModal = ({
                         replacedSubmissionIds={replacedSubmissionIds}
                         onChangeMemberResubmit={onChangeMemberResubmit}
                         onBackToBoard={onBackToDashboard}
-                        onClose={handleCloseDetail}
+                        onClose={handleLeaveDetail}
                         onProjectEntryUsed={onProjectEntryUsed}
                         onDetailTabChange={onDetailTabChange}
                         onDownloadAll={onDownloadAll}
@@ -658,7 +685,7 @@ const ClassroomTeacherModal = ({
                         onSelectMember={onSelectMember}
                         shared={shared}
                         onOpenShareSuggestion={handleOpenShareSuggestion}
-                        onShowPostAssignment={authProvider === 'google' ? onShowPostAssignment : null}
+                        onShowPostAssignment={authProvider === 'google' ? handleLeaveToPostAssignment : null}
                         onVerifyGoogleCourseAccess={authProvider === 'google' ? onVerifyGoogleCourseAccess : null}
                         onUpdateAssignmentName={onUpdateAssignmentName}
                         onUpdateAssignmentMeta={onUpdateAssignmentMeta}

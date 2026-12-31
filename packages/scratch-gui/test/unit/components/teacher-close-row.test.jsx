@@ -27,32 +27,81 @@ describe('TeacherCloseRow', () => {
         expect(byTestId('classroom-close-row-discard-message')).not.toBeInTheDocument();
     });
 
-    test('with unsaved changes ✕ asks first; Cancel stays', () => {
-        const onClose = jest.fn();
+    const question = (over) => ({ id: 1, onCancel: jest.fn(), onDiscard: jest.fn(), ...over });
+
+    test('the question takes the place of the end of the row, with the focus on Cancel', () => {
+        const discardQuestion = question();
         inIntl(
-            <TeacherCloseRow unsaved closeLabel="Back" title="Task" onClose={onClose}>
+            <TeacherCloseRow closeLabel="Back" discardQuestion={discardQuestion} title="Task" onClose={jest.fn()}>
                 <button data-testid="end-button" type="button" />
             </TeacherCloseRow>,
         );
-        fireEvent.click(byTestId('classroom-close-row-close'));
-        expect(onClose).not.toHaveBeenCalled();
         expect(byTestId('classroom-close-row-discard-message').textContent).toBe(
             'Discard the changes? The changes you have not saved will be lost.',
         );
-        // The question takes the place of the row's end while it is asked.
         expect(byTestId('end-button')).not.toBeInTheDocument();
-        fireEvent.click(byTestId('classroom-close-row-discard-cancel'));
-        expect(onClose).not.toHaveBeenCalled();
-        expect(byTestId('classroom-close-row-discard-message')).not.toBeInTheDocument();
-        expect(byTestId('end-button')).toBeInTheDocument();
+        expect(byTestId('classroom-close-row-discard-cancel')).toHaveFocus();
+        fireEvent.click(byTestId('classroom-close-row-discard'));
+        expect(discardQuestion.onDiscard).toHaveBeenCalledTimes(1);
+        expect(discardQuestion.onCancel).not.toHaveBeenCalled();
     });
 
-    test('with unsaved changes, Discard goes back', () => {
-        const onClose = jest.fn();
-        inIntl(<TeacherCloseRow unsaved closeLabel="Back" title="Task" onClose={onClose} />);
-        fireEvent.click(byTestId('classroom-close-row-close'));
-        fireEvent.click(byTestId('classroom-close-row-discard'));
-        expect(onClose).toHaveBeenCalledTimes(1);
+    // The screen around the row: buttons elsewhere ask through the same question (#5831).
+    const Screen = () => {
+        const [id, setId] = React.useState(0);
+        const [panel, setPanel] = React.useState(true);
+        const ask = () => setId((n) => n + 1);
+        const askFromPanel = () => {
+            setPanel(false);
+            ask();
+        };
+        return (
+            <div>
+                <button data-testid="crumb" type="button" onClick={ask} />
+                <button data-testid="classroom-notifications-button" type="button" />
+                {panel ? (
+                    <div data-testid="classroom-notifications-panel">
+                        <button data-testid="in-panel" type="button" onClick={askFromPanel} />
+                    </div>
+                ) : null}
+                <TeacherCloseRow
+                    closeLabel="Back"
+                    discardQuestion={id ? { id, onCancel: () => setId(0), onDiscard: jest.fn() } : null}
+                    title="Task"
+                    onClose={ask}
+                >
+                    <button data-testid="in-row" type="button" onClick={ask} />
+                </TeacherCloseRow>
+            </div>
+        );
+    };
+    const press = (id) => {
+        byTestId(id).focus();
+        fireEvent.click(byTestId(id));
+    };
+
+    test.each([
+        ['✕', 'classroom-close-row-close', 'classroom-close-row-close'],
+        ['a button in the header', 'crumb', 'crumb'],
+        ['a button at the end of the row', 'in-row', 'in-row'],
+        ['the notifications panel (closed by now)', 'in-panel', 'classroom-notifications-button'],
+    ])('Cancel gives the focus back to what was pressed: %s', (_name, pressed, focused) => {
+        inIntl(<Screen />);
+        press(pressed);
+        expect(byTestId('classroom-close-row-discard-cancel')).toHaveFocus();
+        fireEvent.click(byTestId('classroom-close-row-discard-cancel'));
+        expect(byTestId('classroom-close-row-discard-message')).not.toBeInTheDocument();
+        expect(byTestId(focused)).toHaveFocus();
+    });
+
+    test('asked again from another place: the question takes the focus again, and gives it back there', () => {
+        inIntl(<Screen />);
+        press('classroom-close-row-close');
+        press('crumb');
+        expect(document.querySelectorAll('[data-testid="classroom-close-row-discard-message"]')).toHaveLength(1);
+        expect(byTestId('classroom-close-row-discard-cancel')).toHaveFocus();
+        fireEvent.click(byTestId('classroom-close-row-discard-cancel'));
+        expect(byTestId('crumb')).toHaveFocus();
     });
 
     test('without onClose there is no ✕', () => {
@@ -86,8 +135,8 @@ describe('TeacherClassDetail — ✕ の行 (#2089)', () => {
         onUseCurrentProject: jest.fn(),
         onUseFile: jest.fn(),
     };
-    const renderDetail = (props) =>
-        inIntl(
+    const detailNode = (props) => (
+        <IntlProvider locale="en">
             <TeacherClassDetail
                 isLoading={false}
                 members={[]}
@@ -102,8 +151,10 @@ describe('TeacherClassDetail — ✕ の行 (#2089)', () => {
                 onSelectMember={jest.fn()}
                 onUpdateAssignmentName={jest.fn()}
                 {...props}
-            />,
-        );
+            />
+        </IntlProvider>
+    );
+    const renderDetail = (props) => render(detailNode(props));
 
     test('the row holds ✕, the assignment name and the join code', () => {
         const onClose = jest.fn();
@@ -130,13 +181,19 @@ describe('TeacherClassDetail — ✕ の行 (#2089)', () => {
         expect(byTestId('classroom-assignment-save')).not.toBeInTheDocument();
     });
 
-    test('unsaved changes: ✕ asks, and Discard goes back', () => {
-        const onClose = jest.fn();
-        renderDetail({ hasUnsavedChanges: true, onClose });
-        fireEvent.click(byTestId('classroom-close-row-close'));
-        expect(onClose).not.toHaveBeenCalled();
+    test('the question about the changes is in the row, and not under the ⛶ screen', () => {
+        const props = { onClose: jest.fn() };
+        const question = { id: 1, onCancel: jest.fn(), onDiscard: jest.fn() };
+        const { rerender } = renderDetail(props);
+        fireEvent.click(byTestId('classroom-detail-expand-code'));
+        expect(byTestId('classroom-projection')).toBeInTheDocument();
+        rerender(detailNode({ ...props, discardQuestion: question }));
+        expect(byTestId('classroom-projection')).not.toBeInTheDocument();
         fireEvent.click(byTestId('classroom-close-row-discard'));
-        expect(onClose).toHaveBeenCalled();
+        expect(question.onDiscard).toHaveBeenCalled();
+        // Cancelled: the ⛶ screen is shown again.
+        rerender(detailNode(props));
+        expect(byTestId('classroom-projection')).toBeInTheDocument();
     });
 });
 

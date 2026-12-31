@@ -166,7 +166,7 @@ const TeacherClassDetail = ({
     isVerifyingGoogleCourseAccess,
     onVerifyGoogleCourseAccess,
     onClose,
-    hasUnsavedChanges,
+    discardQuestion = null,
     today = NO_TODAY,
 }) => {
     // Destructured with handle-prefixed names for the embedded editor
@@ -542,7 +542,8 @@ const TeacherClassDetail = ({
 
     return (
         <div className={styles.detailLayout} data-testid="classroom-phase-teacher-detail">
-            {projection ? (
+            {/* The ⛶ screen covers the ✕ row: step aside while the row asks about the changes. */}
+            {projection && !discardQuestion ? (
                 <TeacherProjectionView
                     classroom={selectedClassroom}
                     group={group}
@@ -627,7 +628,7 @@ const TeacherClassDetail = ({
                         )}
                     </div>
                 }
-                unsaved={Boolean(hasUnsavedChanges)}
+                discardQuestion={discardQuestion}
                 onClose={onClose}
             >
                 <div className={styles.joinCodeCard}>
@@ -1615,8 +1616,12 @@ TeacherClassDetail.propTypes = {
     onBackToBoard: PropTypes.func,
     /** ✕ of the「✕ ＋ 課題名」row (#2089): back to［授業］. Without it, no ✕. */
     onClose: PropTypes.func,
-    /** The description has changes that are not saved: ✕ asks before leaving. */
-    hasUnsavedChanges: PropTypes.bool,
+    /** Asked in the ✕ row before leaving with changes not saved (TeacherCloseRow). */
+    discardQuestion: PropTypes.shape({
+        id: PropTypes.number.isRequired,
+        onCancel: PropTypes.func.isRequired,
+        onDiscard: PropTypes.func.isRequired,
+    }),
     /** Called when `detailEntry.project` was used, so the container forgets it. */
     onProjectEntryUsed: PropTypes.func,
     onOpenShareSuggestion: PropTypes.func,

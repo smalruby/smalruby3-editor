@@ -251,9 +251,13 @@ const ClassroomTeacherModal = ({ visible = true }) => {
         saveTeacherLastSelection(selection);
     }, [dispatch, selectedClassroomId, selectedClassroomGroupId]);
 
-    // Leaving the grading screen (logout, the notifications, the menu bar)
-    // asks first when grades not exported or comments not returned would be
-    // lost (#1923 C4). The question is shown on the grading screen itself.
+    // `guardLeave` is the one place that asks before leaving a screen: every way out
+    // (✕, the header path, the tabs, the notifications, the menu bar) calls it with
+    // where to go, and it asks or goes at once.
+    // The grading screen asks when grades not exported or comments not returned would
+    // be lost (#1923 C4). The question is shown on the grading screen itself.
+    // The assignment screen asks when its description, image, starter, settings or
+    // lesson has changes not saved (#5831). The question is shown in its ✕ row.
     // Hiding class management (「← エディタに戻る」) does not ask: the
     // screen stays as it was (#3220). Escape does not hide it (#3484).
     const evaluation = teacher.evaluation;
@@ -263,10 +267,38 @@ const ClassroomTeacherModal = ({ visible = true }) => {
     const resumePhase = phase === 'teacher-login' && sessionResumeRef.current ? sessionResumeRef.current.phase : null;
     const evaluationWork =
         (onEvaluation || (resumePhase === 'teacher-evaluation' && !!evaluation)) && !!evaluation.hasUnsavedWork;
+    const detailWork = phase === 'teacher-class-detail' && !!teacher.assignmentHasUnsavedChanges;
+    // {id, action}: where to go after［破棄］. Pressing another way out while asked replaces
+    // it: the last one pressed wins, and the new id draws the question again.
+    const [leaveRequest, setLeaveRequest] = useState(null);
+    const leaveRequestIdRef = useRef(0);
+    const closeNotifications = teacher.notificationsCenter && teacher.notificationsCenter.handleCloseNotifications;
     const guardLeave = useCallback(
-        (action) => (onEvaluation ? evaluation.handleRequestLeave(action, 'leave') : action()),
-        [onEvaluation, evaluation],
+        (action) => {
+            if (onEvaluation) {
+                evaluation.handleRequestLeave(action, 'leave');
+            } else if (detailWork) {
+                leaveRequestIdRef.current += 1;
+                setLeaveRequest({ id: leaveRequestIdRef.current, action });
+                // The open panel would cover the question.
+                if (closeNotifications) closeNotifications();
+            } else {
+                action();
+            }
+        },
+        [onEvaluation, evaluation, detailWork, closeNotifications],
     );
+    const handleCancelLeave = useCallback(() => setLeaveRequest(null), []);
+    const handleConfirmLeave = useCallback(() => {
+        setLeaveRequest(null);
+        if (leaveRequest) leaveRequest.action();
+    }, [leaveRequest]);
+    // Nothing to lose any more (saved while asked, or the screen moved another way): the
+    // question is dropped, so it does not come back with the next change. Hiding class
+    // management (also with［作品を開く］) cancels it, like the other confirmations.
+    useEffect(() => {
+        if (!detailWork || !visible) setLeaveRequest(null);
+    }, [detailWork, visible]);
 
     // Comments typed on the members tab and not returned yet (#1990). They live here,
     // not in the screen, so opening a work (which hides this modal) keeps them.
@@ -448,6 +480,7 @@ const ClassroomTeacherModal = ({ visible = true }) => {
     const handleClose = useCallback(() => {
         const current = teacherForCloseRef.current;
         setLogoutConfirm(null);
+        setLeaveRequest(null);
         if (current.notificationsCenter && current.notificationsCenter.handleCloseNotifications) {
             current.notificationsCenter.handleCloseNotifications();
         }
@@ -555,7 +588,6 @@ const ClassroomTeacherModal = ({ visible = true }) => {
         assignmentLessonDraft: teacher.assignmentLessonDraft,
         assignmentSavedLesson: teacher.assignmentSavedLesson,
         assignmentStandard: teacher.assignmentStandard,
-        assignmentHasUnsavedChanges: teacher.assignmentHasUnsavedChanges,
         onAssignmentAddPage: teacher.handleAssignmentAddPage,
         onAssignmentRemovePage: teacher.handleAssignmentRemovePage,
         onAssignmentMovePage: teacher.handleAssignmentMovePage,
@@ -611,6 +643,10 @@ const ClassroomTeacherModal = ({ visible = true }) => {
         openWorkConfirm: teacher.openWorkConfirm,
         onConfirmOpenWork: teacher.handleConfirmOpenWork,
         onCancelOpenWork: teacher.handleCancelOpenWork,
+        leaveQuestionId: detailWork && leaveRequest ? leaveRequest.id : null,
+        onRequestLeave: guardLeave,
+        onCancelLeave: handleCancelLeave,
+        onConfirmLeave: handleConfirmLeave,
         shared: teacher.shared,
         notificationsCenter: guardedNotificationsCenter,
     };
