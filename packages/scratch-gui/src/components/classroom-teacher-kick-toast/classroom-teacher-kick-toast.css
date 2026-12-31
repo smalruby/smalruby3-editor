@@ -122,7 +122,7 @@
     cursor: pointer;
 }
 
-.link:hover:not(:disabled) {
+.link:hover {
     color: $color-action-dark;
 }
 
