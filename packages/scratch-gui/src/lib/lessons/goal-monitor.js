@@ -161,6 +161,7 @@ export const takeSnapshot = (vm, baselineCostumes, baselinePositions = {}, ui = 
         ui,
         koshien: readKoshienPlayer(koshienState),
         variables,
+        receivedMessages: receivedMessageNames(runtime),
         isExtensionLoaded: (id) =>
             Boolean(extensionManager && typeof extensionManager.isExtensionLoaded === 'function') &&
             extensionManager.isExtensionLoaded(id),
@@ -261,6 +262,15 @@ const sentMessageNames = (runtime) =>
                 const top = blocks.getBlock(blocks.getTopLevelScript(block.id));
                 return Boolean(top) && runtime.getIsHat(top.opcode);
             })
+            .map((block) => blockMessageName(blocks, block))
+            .filter((name) => name !== null),
+    );
+
+// いまのプログラムが受け取るメッセージの名前（「〜を受け取ったとき」のハット）
+const receivedMessageNames = (runtime) =>
+    originalTargets(runtime).flatMap(({ blocks }) =>
+        Object.values((blocks && blocks._blocks) || {})
+            .filter((block) => block.opcode === 'event_whenbroadcastreceived')
             .map((block) => blockMessageName(blocks, block))
             .filter((name) => name !== null),
     );

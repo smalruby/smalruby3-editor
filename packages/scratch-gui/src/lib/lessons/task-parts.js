@@ -7,6 +7,8 @@
 //   goal  = その言葉ができたといえる条件（goal.js の条件。全部を満たしたら、その言葉ができた）
 //   waitsForPartner（任意） = true なら、メッシュで相手（練習相手）から届くのを待つ言葉。「まだ」のとき、パネルに
 //           「相手から送ってもらおう」を出す（自分の作品が正しくても、相手が送らないと進まないため・#5862）
+//   goalAsShimacat（任意） = シマネコの役での条件（無ければ goal と同じ）。自分の名前と相手の名前を見分ける言葉だけに書く
+//           （role-swap.js が取りかえる）。全部の言葉ができたかは、どちらの役でも同じになるように書く（#5934）
 import { evaluateCondition, validateGoal } from './goal';
 
 /** 言葉を書く言語。 */
@@ -122,6 +124,9 @@ export const validateTaskParts = (parts) => {
                 (locale) => `${at}: words.${locale} is required`,
             ),
             ...validateGoal(part && part.goal).map((error) => `${at}: ${error}`),
+            ...(part && part.goalAsShimacat ? validateGoal(part.goalAsShimacat) : []).map(
+                (error) => `${at}.goalAsShimacat: ${error}`,
+            ),
         ];
     });
 };
