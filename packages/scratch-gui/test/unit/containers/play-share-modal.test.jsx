@@ -412,6 +412,24 @@ describe('預けている途中に［やめて、作品を直す］を押した�
         expect(screen.getByTestId('play-share-issue')).toBeEnabled();
     });
 
+    test('開きなおした窓を見ているあいだに、取り消しの返事だけが届かなかったと分かっても、もう使えないことを知らせる', async () => {
+        const completing = pending(mockApi.completePlayShare);
+        const stopping = pending(mockApi.stopPlayShare);
+        const { send, state } = await start();
+        await press('play-share-cancel');
+        await act(async () => send(openPlayShareModal()));
+        mockOpenShare.mockRejectedValueOnce(failure({ reason: 'unavailable' }));
+        await act(async () => {
+            stopping.reject(failure({ isNetworkError: true }));
+            completing.resolve(share());
+        });
+        expect(mockOpenShare).toHaveBeenCalledWith({ id: 's1' });
+        expect(state().studentPlayShare).toBeNull();
+        expect(screen.getByRole('status')).toHaveTextContent(/使えなくなりました/);
+        expect(screen.queryByRole('alert')).toBeNull();
+        expect(screen.getByTestId('play-share-issue')).toBeEnabled();
+    });
+
     test('取り消しも確定も返事が無ければ、わけだけを見せて、出しなおせる', async () => {
         const completing = pending(mockApi.completePlayShare);
         mockApi.stopPlayShare.mockRejectedValueOnce(failure({ isNetworkError: true }));
@@ -595,6 +613,20 @@ describe('先生が、開いた生徒の作品で出す', () => {
         await pressX();
         await act(async () => send(...openWork('evaluation')));
         expect(screen.getByTestId('play-share-code')).toBeInTheDocument();
+    });
+
+    test('やめる返事を待つあいだに別の生徒の作品を開いたら、その作品の確かめには「やめました」を出さない', async () => {
+        const stopping = pending(mockApi.stopPlayShare);
+        const { send, state } = setup({ joined: false });
+        send(...openWork('evaluation'));
+        await press('play-share-issue');
+        await press('play-share-stop');
+        await pressX();
+        await act(async () => send(...openWork('evaluation', 5)));
+        await act(async () => stopping.resolve(null));
+        expect(state().teacherPlayShare).toBeNull();
+        expect(screen.getByTestId('play-share-issue')).toBeEnabled();
+        expect(screen.queryByRole('status')).toBeNull();
     });
 
     test('［見せるのをやめる］でログインが切れていたら、「出してください」とは言わない', async () => {
