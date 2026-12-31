@@ -112,7 +112,7 @@ describe('rubyToDncl', () => {
 
     describe('nested same-name calls', () => {
         test('rand(rand(rand(1..10))) fully converts', () => {
-            expect(convert('console.puts(rand(rand(rand(1..10))))')).toBe('表示する(乱数(乱数(乱数(1..10))))');
+            expect(convert('console.puts(rand(rand(rand(1..10))))')).toBe('表示する(乱数(乱数(乱数(1, 10))))');
         });
 
         test('p does not match part of map(', () => {

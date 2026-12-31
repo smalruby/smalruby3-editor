@@ -26,7 +26,8 @@ const plain = (value) => JSON.parse(JSON.stringify(value));
 /**
  * The tables the data names. Each implementation makes them in its own language:
  * - `none`: no table (the names are local variables, there is no function).
- * - `plain`: `表示する` is `puts` and `整数(x)` is `x.to_i` (a function that needs its argument).
+ * - `plain`: `表示する` is `puts` `整数(x)` is `x.to_i` (a function that needs its argument) and
+ *   `乱数(a, b)` is `rand(a..b)`.
  * - `gets`: an input is `gets` by itself (`x = gets`, `x = gets.to_i` for `【整数を入力】`).
  * - `keywords`: functions whose Ruby takes keyword arguments: `記録する(x)` is
  *   `record(result: x)` and `置く(a, b, c)` is `place(a, at: b, size: c)`. Ruby → Japanese,
@@ -42,6 +43,7 @@ const TABLES = {
     plain: {
         functions: {
             表示する: { build: (args, ruby) => ruby.send(null, 'puts', args) },
+            乱数: { build: (args, ruby) => ruby.send(null, 'rand', [ruby.range(args[0], args[1])]) },
             整数: { build: (args, ruby) => (args.length === 1 ? ruby.send(args[0], 'to_i') : null) },
         },
     },

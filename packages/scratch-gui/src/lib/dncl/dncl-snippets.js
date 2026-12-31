@@ -87,8 +87,8 @@ const DNCL_SNIPPETS = [
     },
     {
         label: '乱数',
-        insertText: '乱数(${1:範囲})',
-        documentation: '乱数を生成する',
+        insertText: '乱数(${1:最小}, ${2:最大})',
+        documentation: '乱数を生成する。乱数(1, 6) は 1 以上 6 以下の整数',
     },
     {
         label: '四捨五入',
