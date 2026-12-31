@@ -5351,6 +5351,7 @@ $seat-tile-min: 36px;
 }
 
 .shared-catalog-filters {
+    max-width: $teacher-form-max-width;
     display: flex;
     flex-wrap: wrap;
     align-items: flex-end;

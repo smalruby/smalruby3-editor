@@ -302,8 +302,10 @@
 .main {
     flex: 1;
     overflow-y: auto;
-    /* The sides are .teacher-content (classroom-modal.css): one width for every screen (#5833). */
-    padding: 1rem 0;
+    /* The sides are .teacher-content (classroom-modal.css): one width for every screen (#5833). No "padding" here:
+       the order of the two files in the build decides which one wins. */
+    padding-top: 1rem;
+    padding-bottom: 1rem;
     min-height: 0;
 }
 

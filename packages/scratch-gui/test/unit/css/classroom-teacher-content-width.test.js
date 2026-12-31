@@ -53,8 +53,10 @@ describe('the width of the teacher screens (#5833)', () => {
     test('<main> keeps 1600px in the middle for the screens', () => {
         expect(valueOf(modal, '.teacher-content', 'padding-right')).toBe('max(1rem, calc((100% - 100rem) / 2))');
         expect(valueOf(modal, '.teacher-content', 'padding-left')).toBe('max(1rem, calc((100% - 100rem) / 2))');
-        // .main is in the other file: a padding of its own on the sides would win or lose by the order of the files.
-        expect(valueOf(teacherModal, '.main', 'padding')).toBe('1rem 0');
+        // .main is in the other file: a padding of its own on the sides wins or loses by the order of the files.
+        ['padding', 'padding-right', 'padding-left'].forEach((prop) => {
+            expect(valueOf(teacherModal, '.main', prop)).toBeUndefined();
+        });
     });
 
     test.each(SCREENS)('%s has no width of its own', (selector) => {
@@ -70,6 +72,7 @@ describe('the width of the teacher screens (#5833)', () => {
         expect(valueOf(modal, '.board-screen .form-group', 'max-width')).toBe('56rem');
         expect(valueOf(modal, '.class-settings-form', 'max-width')).toBe('56rem');
         expect(valueOf(modal, '.class-settings-layout', 'max-width')).toBe('74rem');
+        expect(valueOf(modal, '.shared-catalog-filters', 'max-width')).toBe('56rem');
         expect(valueOf(modal, '.presence-grid-frame', 'max-width')).toBe('56rem');
     });
 });
