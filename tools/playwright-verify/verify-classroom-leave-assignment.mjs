@@ -35,6 +35,7 @@ const classrooms = ['c1', 'c2'].map((classroomId, i) => ({
 const group = { groupId: 'g1', name: '技術', year: 2026, section: '2年1組', status: 'active', schemaVersion: 2, topics: [] };
 const notifications = [
     { notificationId: 'n1', title: 'お知らせ', body: '課題2', link: { kind: 'classroom', classroomId: 'c2' }, readAt: null, createdAt: iso(-1) },
+    { notificationId: 'n2', title: 'リンクの無いお知らせ', body: '', link: null, readAt: null, createdAt: iso(-2) },
 ];
 
 const only = process.argv[2];
@@ -53,7 +54,7 @@ await page.route((url) => /classroom/.test(url.host), (route) => {
     const path = new URL(route.request().url()).pathname;
     const id = (path.match(/\/classrooms\/(c\d)/) || [])[1];
     let json = {};
-    if (/\/notifications$/.test(path)) json = { notifications, unreadCount: 1 };
+    if (/\/notifications$/.test(path)) json = { notifications, unreadCount: 2 };
     else if (/\/kick-requests/.test(path)) json = { requests: [] };
     else if (/\/classroom-groups$/.test(path)) json = { groups: [group] };
     else if (/\/classrooms$/.test(path)) json = { classrooms };
@@ -212,6 +213,14 @@ try {
             await toBoard();
         }
 
+        // 押しても画面が移らないお知らせでは、書きかけがあっても聞かない。
+        await openDetail();
+        await click('classroom-notifications-button');
+        await click('classroom-notification-item-n2');
+        await gone('classroom-notifications-panel');
+        record('リンクの無いお知らせ: 聞かずに、書きかけが残る', !(await page.$(tid(QUESTION))) && (await page.inputValue(TEXT)) === '書きかけ');
+        await toBoard();
+
         // 聞いているあいだに別の所を押す: 確認は 1 つ・最後に押した所へ。
         await openDetail();
         await click('classroom-close-row-close');
@@ -263,7 +272,7 @@ try {
             await click('classroom-breadcrumb-assignments');
             await wait(QUESTION);
             await page.waitForTimeout(400); // 確認が開く動き（0.15 秒）のあとに撮る
-        await page.screenshot({ path: resolve(SHOT_DIR, `leave-assignment-en-${width}x${height}.png`) });
+            await page.screenshot({ path: resolve(SHOT_DIR, `leave-assignment-en-${width}x${height}.png`) });
             await click('classroom-close-row-discard');
             await wait('classroom-board');
         }
