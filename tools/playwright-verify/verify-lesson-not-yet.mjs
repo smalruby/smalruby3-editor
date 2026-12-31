@@ -1,6 +1,7 @@
 // 課題バーの［どこがまだ？］（docs/lessons/README.md の「レッスンモード」）の画面の確かめ。
 //   node tools/playwright-verify/on-preview.mjs --pr <PR> tools/playwright-verify/verify-lesson-not-yet.mjs [flow|keys|time|programmer|chat|sizes]
-// flow: 出る・出ない / マウス・タッチ・キーボードでの開け閉め / ヒントに戻る / 「できた！」で消える / 計測。
+// flow: 出る・出ない / マウス・タッチ・キーボードでの開け閉め / ヒントに戻る / 「できた！」で消える / 計測 /
+//   ブロックを直に押す課題（0-3〜0-5）。
 // keys: ［どこがまだ？］などをマウス・タッチ・キーボードで押したあと、スペースキー・矢印キーが作品に届くか。
 // time: 動き続ける作品（10 秒）・「聞いて待つ」（数えない）・チャット 2-2（15 秒）。
 // programmer: 「きょうからプログラマー」0-6・2-1・3-3 を、まちがいから直して「できた！」まで動かす。
@@ -187,6 +188,26 @@ const dragCat = async (page) => {
     await page.mouse.up();
     await page.waitForTimeout(500);
 };
+// ブロックの左はし（数の欄の外）を押す。place = "flyoutBlocks"（パレット）か "target"（スクリプトエリア）
+const clickBlock = async (page, place, opcode) => {
+    const id = await page.evaluate(
+        ([where, name]) => {
+            const { vm } = window.smalruby;
+            const { _blocks: blocks } =
+                where === "target" ? vm.editingTarget.blocks : vm.runtime[where];
+            return Object.values(blocks).find((one) => one.opcode === name).id;
+        },
+        [place, opcode],
+    );
+    const box = await page.evaluate((one) => {
+        const path = [...document.querySelectorAll("[data-id]")]
+            .find((el) => el.dataset.id === one)
+            .querySelector("path");
+        const { x, y, height } = path.getBoundingClientRect();
+        return { x, y, height };
+    }, id);
+    await page.mouse.click(box.x + 6, box.y + box.height / 2);
+};
 const count = (page, selector) => page.locator(selector).count();
 const appears = (page, selector, timeout = 5000) =>
     page.waitForSelector(selector, { timeout }).then(
@@ -334,6 +355,49 @@ const flow = async () => {
             .slice(0, 1),
     );
     console.log("計測:", JSON.stringify(events));
+
+    // ブロックを直に押して動かす課題（0-3 はパレット、0-4 と 0-5 はスクリプトエリア）
+    const direction = () =>
+        page.evaluate(() => window.smalruby.vm.editingTarget.direction);
+    await start(page, "blocks-l0-click-block");
+    check("0-3: 押す前は出ない", (await count(page, BUTTON)) === 0);
+    await clickBlock(page, "flyoutBlocks", "motion_turnright");
+    check("0-3: パレットのちがうブロックを押すと出る", await appears(page, BUTTON));
+    check("0-3: ネコは回った", (await direction()) === 105, await direction());
+    await page.screenshot({ path: `${SHOTS}/l0-3.png` });
+    await clickBlock(page, "flyoutBlocks", "motion_movesteps");
+    check("0-3: 「10 歩動かす」を押すと「できた！」", await appears(page, TOAST));
+    check("0-3: 「できた！」で消える", (await count(page, BUTTON)) === 0);
+
+    const MOVE = { opcode: "motion_movesteps", text: { STEPS: 10 } };
+    const TURN = { opcode: "motion_turnright", text: { DEGREES: 15 } };
+    await start(page, "blocks-l0-snap");
+    await program(page, [MOVE]);
+    await page.waitForTimeout(500);
+    check("0-4: 押す前は出ない", (await count(page, BUTTON)) === 0);
+    await clickBlock(page, "target", "motion_movesteps");
+    check("0-4: 1 つだけを押すと出る", await appears(page, BUTTON));
+    await page.click(BUTTON);
+    await appears(page, MARK);
+    const mark = (await page.locator(MARK).allInnerTexts()).join();
+    check("0-4: 足りない言葉に「まだ」", mark.includes("15 度回す"), mark);
+    await page.screenshot({ path: `${SHOTS}/l0-4.png` });
+    await page.keyboard.press("Escape");
+    await program(page, [MOVE, TURN]);
+    await page.waitForTimeout(500);
+    await clickBlock(page, "target", "motion_movesteps");
+    check("0-4: くっつけて押すと「できた！」", await appears(page, TOAST));
+
+    await start(page, "blocks-l0-flag");
+    await clickBlock(page, "target", "motion_movesteps");
+    check("0-5: 旗を付けずに押すと出る", await appears(page, BUTTON));
+
+    await start(page, "blocks-l1-click-say");
+    await program(page, [MOVE]);
+    await page.waitForTimeout(500);
+    await clickBlock(page, "target", "motion_movesteps");
+    await page.waitForTimeout(800);
+    check("1-1: ブロックを押しただけでは出ない", (await count(page, BUTTON)) === 0);
 
     await start(page, "blocks-l0-drag-cat");
     await flag(page);

@@ -810,6 +810,18 @@ describe('attachGoalMonitor with task parts (#5856)', () => {
         expect(seen[1]).toEqual([true, false]);
     });
 
+    test('a block without a hat clicked directly is not recorded as a start', () => {
+        blocks.say = { opcode: 'looks_say', fields: {} };
+        const { seen } = attach([
+            { words: words('any'), goal: [{ type: 'uses', trigger: { click: 'any' }, blocks: [] }] },
+        ]);
+        runtime._pushThread('say', cat, { stackClick: true });
+        runtime.emit('PROJECT_CHANGED');
+        runtime.emit('BEFORE_STEP');
+        expect(seen).toEqual([[false]]);
+        delete blocks.say;
+    });
+
     // 「音量 > 10 のとき」などは、動かないときもハットの関数が毎回呼ばれる
     test('a hat that decides by itself is the trigger only when a block under it has run', () => {
         const { seen } = attach([startAndSay[0]]);

@@ -184,7 +184,7 @@ describe('createTryWatch', () => {
         expect(told('palette', false)).toBe(false);
         expect(told('codeArea', false)).toBe(true);
         expect(told('any', false)).toBe(true);
-        expect(told('any', true)).toBe(false);
+        expect(told('any', true)).toBe(true);
     });
 });
 
