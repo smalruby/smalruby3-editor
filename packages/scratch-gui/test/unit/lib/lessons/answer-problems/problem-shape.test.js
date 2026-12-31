@@ -37,6 +37,8 @@ const count = {
     showTable: 'w-table',
     questions: [{ text: 'q', of: 'count', line: 4 }],
 };
+const VALUE = { text: 'q', of: 'value', line: 4, time: 1, col: 'ima', unit: '色' };
+const value = { ...count, id: 'w-value', questions: [VALUE] };
 const blank = {
     id: 'w-blank',
     kind: 'blank',
@@ -153,6 +155,19 @@ describe('validateProblemCourse tells what is wrong, with the id of the problem'
             { ...count, questions: [{ text: 'q', of: 'steps', line: 4 }] },
             'questions',
         ],
+        ['a value with no time', { ...value, questions: [without(VALUE, 'time')] }, 'questions'],
+        ['a value with no column', { ...value, questions: [without(VALUE, 'col')] }, 'questions'],
+        ['a value with no unit', { ...value, questions: [without(VALUE, 'unit')] }, 'questions'],
+        ['a value at a time that never comes', { ...value, questions: [{ ...VALUE, time: 3 }] }, 'questions'],
+        ['a value of a column that stops', { ...value, questions: [{ ...VALUE, col: 'Iro[9]' }] }, 'questions'],
+        [
+            'a value which is the same as the last one',
+            { ...value, questions: [{ ...VALUE, time: 2 }] },
+            'questions に、最後の値と同じ',
+        ],
+        // 式では、最後の値と同じかを確かめられない
+        ['a value of an expression', { ...value, questions: [{ ...VALUE, col: 'Iro[1]' }] }, 'questions の col'],
+        ['a value of an array', { ...value, questions: [{ ...VALUE, col: 'Iro' }] }, 'questions の col'],
         ['a blank with no choices', { ...blank, blanks: {}, key: {} }, 'blanks'],
         ['a key that is not a choice', { ...blank, key: { ア: '3' } }, 'key'],
         ['the same choice twice', { ...blank, blanks: { ア: ['2', '2'] } }, 'blanks'],
@@ -169,6 +184,13 @@ describe('validateProblemCourse tells what is wrong, with the id of the problem'
         const steps = step.id === table.id ? [step] : [table, step];
         const problems = await validateProblemCourse(courseOf(...steps));
         expect(problems.some((problem) => problem.startsWith(`${step.id}: ${field}`))).toBe(true);
+    });
+
+    test('a value on the way, which may be a text and may have no unit', async () => {
+        expect(await countAnswers(courseOf(table, value), value)).toEqual(['赤']);
+        const plain = { ...value, questions: [{ ...VALUE, unit: '' }, ...count.questions] };
+        expect(await validateProblemCourse(courseOf(table, plain))).toEqual([]);
+        expect(await countAnswers(courseOf(table, plain), plain)).toEqual(['赤', 2]);
     });
 
     test('表示 and 代表 are not a table', async () => {

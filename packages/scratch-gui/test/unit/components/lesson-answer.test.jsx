@@ -9,6 +9,7 @@ import LessonAnswer from '../../../src/components/lesson-answer/lesson-answer.js
 import { ARRAY_INDEX } from '../../../src/lib/lessons/answer-problems/array-index';
 import { publishLessonProgram, setLessonRunner } from '../../../src/lib/lessons/answer-problems/lesson-program';
 import { lines } from '../../../src/lib/lessons/answer-problems/lines';
+import { NESTED_LOOPS } from '../../../src/lib/lessons/answer-problems/nested-loops';
 import { runProgram } from '../../../src/lib/lessons/answer-problems/run-program';
 import { TRACE_TABLE } from '../../../src/lib/lessons/answer-problems/trace-table';
 import { ja } from '../../../src/lib/lessons/lessons.locale';
@@ -457,6 +458,18 @@ test('the rules of the problem are shown only when the course has them', async (
     await open(<Harness course={ARRAY_INDEX} step={ARRAY_INDEX.lessons[0].steps[0]} />);
     expect(id('promise')).toHaveTextContent('すべての配列の添字は 1 から始まる。');
     expect(line(1)).toHaveTextContent('Kion = [24, 27, 25, 26, 28]');
+});
+
+// 同意した絵のとおり、配列の無い「積み木の階段」には、配列の約束を出さない
+test('the rule about arrays is not shown over a program without arrays', async () => {
+    const [stairs, teams] = NESTED_LOOPS.lessons;
+    for (const step of stairs.steps) {
+        const { unmount } = await open(<Harness course={NESTED_LOOPS} step={step} />);
+        expect(query('promise')).toBeNull();
+        unmount();
+    }
+    await open(<Harness course={NESTED_LOOPS} step={teams.steps[0]} />);
+    expect(id('promise')).toHaveTextContent('すべての配列の添字は 1 から始まる。');
 });
 
 // 19 問に無い形（文字の値・真偽値・7 列）でも、データだけで動く（A19）

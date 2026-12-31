@@ -1,11 +1,13 @@
 // Locale strings of the answer problems (docs/lessons/README.md「答えを書く問題」): the names in the lessons library
 // and the words of the lesson beside the editor (components/lesson-answer/). Spread into ../lessons.locale.js.
-// The problems themselves (the text, the program, the note) are Japanese data (trace-table.js, array-index.js):
+// The problems themselves (the text, the program, the note) are Japanese data (trace-table.js and the others):
 // they are about programs written in Japanese. The ja names are made from the data.
 import { ARRAY_INDEX } from './array-index';
+import { NESTED_LOOPS } from './nested-loops';
+import { TIME_MODEL } from './time-model';
 import { TRACE_TABLE } from './trace-table';
 
-const COURSES = [TRACE_TABLE, ARRAY_INDEX];
+const COURSES = [TRACE_TABLE, ARRAY_INDEX, NESTED_LOOPS, TIME_MODEL];
 
 /**
  * 問題のコースから、コース・レッスン・チャレンジの文言のキーを作る。
@@ -31,6 +33,9 @@ const names = (nameOf, aboutOf, stepOf) => {
     return strings;
 };
 
+// 課題の 1 行を引く名前。「途中の値」も答える回数の問題は、ほかの回数の問題と分ける
+const taskKindOf = ({ kind, questions = [] }) => (questions.some(({ of }) => of === 'value') ? 'value' : kind);
+
 const NAMES_HIRA = {
     'trace-table': 'ひょうでおう',
     'trace-table-l1': 'ちょきんばこのごうけい',
@@ -40,26 +45,42 @@ const NAMES_HIRA = {
     'array-index-l1': 'いちばんあついひ',
     'array-index-l2': 'まえのひとくらべる',
     'array-index-l3': 'しょくどうでいちばんうれたもの',
+    'nested-loops': 'にじゅうのくりかえしとかいすう',
+    'nested-loops-l1': 'つみきのかいだん',
+    'nested-loops-l2': 'チームごとのごうけい',
+    'nested-loops-l3': 'もくひょうにとどいたらとめる',
+    'nested-loops-l4': 'バスのまちじかん',
+    'nested-loops-l5': 'バスのかんかくをきめる',
+    'time-model': 'じかんのモデル',
+    'time-model-l1': 'せんたくきのじゅんばんまち',
+    'time-model-l2': 'レジが 2 だい',
+    'time-model-l3': 'ロープウェイのれつ',
 };
 const ABOUT_HIRA = {
     'trace-table': 'にほんごでかかれたプログラムを、うごかすまえに、へんすうのひょうをかいてよむ',
     'array-index': '「なんばんめか」をいれたへんすうをつかって、はいれつからあたいをとりだす',
+    'nested-loops': 'くりかえしのなかのくりかえしをおい、かいすうをかぞえ、ぶんをおくばしょをきめる',
+    'time-model': 'はじまり・おわり・まちじかんをじゅんにけいさんし、あたいをかえてくらべる',
 };
 // 名前は、種類（kind）ではなく日本語の名前で引く。同じ種類でも名前がちがう（書きかえる・直す・書き足す）ので、
 // 先生が名前で言ったチャレンジを、どの表示でも見つけられるようにする。
 const STEP_NAMES_HIRA = {
     表を埋める: 'ひょうをうめる',
     回数を数える: 'かいすうをかぞえる',
+    回数と途中の値: 'かいすうととちゅうのあたい',
     空欄を埋める: 'くうらんをうめる',
     書きかえる: 'かきかえる',
     直す: 'なおす',
     書き足す: 'かきたす',
+    広げる: 'ひろげる',
+    '広げて、直す': 'ひろげて、なおす',
 };
 const STEP_TASKS_HIRA = {
     table: 'うごかすまえに、へんすうのひょうをうめましょう',
     count: 'ひょうをみながら、じっこうされるかいすうをこたえましょう',
     blank: 'くうらんをえらんで、めざすひょうじにしましょう',
     edit: 'プログラムをかきかえて、めざすひょうじにしましょう',
+    value: 'ひょうをみながら、かいすうととちゅうのあたいをこたえましょう',
 };
 
 const NAMES_EN = {
@@ -71,24 +92,40 @@ const NAMES_EN = {
     'array-index-l1': 'The hottest day',
     'array-index-l2': 'Compare with the day before',
     'array-index-l3': 'The best seller of the cafeteria',
+    'nested-loops': 'Loops in loops and counts',
+    'nested-loops-l1': 'Stairs of blocks',
+    'nested-loops-l2': 'The total of each team',
+    'nested-loops-l3': 'Stop when the goal is reached',
+    'nested-loops-l4': 'Waiting for the bus',
+    'nested-loops-l5': 'Choose how often the bus runs',
+    'time-model': 'Models of time',
+    'time-model-l1': 'Waiting for the washing machine',
+    'time-model-l2': 'Two cash registers',
+    'time-model-l3': 'The line for the ropeway',
 };
 const ABOUT_EN = {
     'trace-table': 'Read a program written in Japanese by filling in a table of its variables before running it',
     'array-index': 'Take values out of an array with a variable that holds a position',
+    'nested-loops': 'Follow a loop inside a loop, count the runs, and choose where a line goes',
+    'time-model': 'Work out the start, the end and the waiting time in order, and compare with other values',
 };
 const STEP_NAMES_EN = {
     表を埋める: 'Fill in the table',
     回数を数える: 'Count the runs',
+    回数と途中の値: 'Count the runs and read a value',
     空欄を埋める: 'Fill in the blanks',
     書きかえる: 'Change the program',
     直す: 'Fix the program',
     書き足す: 'Add to the program',
+    広げる: 'Extend the program',
+    '広げて、直す': 'Extend and fix the program',
 };
 const STEP_TASKS_EN = {
     table: 'Fill in the table of the variables before you run the program',
     count: 'Look at the table and answer how many times each line runs',
     blank: 'Choose what goes into the blanks to print the goal',
     edit: 'Change the program so that it prints the goal',
+    value: 'Look at the table and answer how many times a line runs and a value on the way',
 };
 
 export const ja = {
@@ -149,6 +186,8 @@ export const ja = {
     'gui.lessons.answer.and': 'と ',
     'gui.lessons.answer.followCount':
         '左の「1 行ずつ見る」で、{line} が「次に動く」になる回数を数えましょう。行番号を押すと、次にその行が動く所まで進みます。',
+    'gui.lessons.answer.followValue':
+        '左の「1 行ずつ見る」で、聞かれている所まで進めて、{name} の値を読みましょう。行番号を押すと、その行が動く直前まで進みます。動いたあとの値は、［進む］で見ます。',
     'gui.lessons.answer.followTitle': '1 行ずつ見る',
     'gui.lessons.answer.followFirst': 'はじめ',
     'gui.lessons.answer.followBack': '戻る',
@@ -220,7 +259,7 @@ export const jaHira = {
     ...names(
         ({ id }) => NAMES_HIRA[id],
         ({ id }) => ABOUT_HIRA[id],
-        ({ kind, title }) => ({ name: STEP_NAMES_HIRA[title], task: STEP_TASKS_HIRA[kind] }),
+        (step) => ({ name: STEP_NAMES_HIRA[step.title], task: STEP_TASKS_HIRA[taskKindOf(step)] }),
     ),
     'gui.lessons.answer.panel': 'こたえをかくらん',
     'gui.lessons.answer.program': 'プログラム',
@@ -277,6 +316,8 @@ export const jaHira = {
     'gui.lessons.answer.and': 'と ',
     'gui.lessons.answer.followCount':
         'ひだりの「1 ぎょうずつみる」で、「つぎは {line}」になるかいすうをかぞえましょう。ぎょうばんごうをおすと、つぎにそのぎょうがうごくところまですすみます。',
+    'gui.lessons.answer.followValue':
+        'ひだりの「1 ぎょうずつみる」で、きかれているところまですすめて、{name} のあたいをよみましょう。ぎょうばんごうをおすと、そのぎょうがうごくちょくぜんまですすみます。うごいたあとのあたいは、［すすむ］でみます。',
     'gui.lessons.answer.followTitle': '1 ぎょうずつみる',
     'gui.lessons.answer.followFirst': 'はじめ',
     'gui.lessons.answer.followBack': 'もどる',
@@ -349,7 +390,7 @@ export const en = {
     ...names(
         ({ id }) => NAMES_EN[id],
         ({ id }) => ABOUT_EN[id],
-        ({ kind, title }) => ({ name: STEP_NAMES_EN[title], task: STEP_TASKS_EN[kind] }),
+        (step) => ({ name: STEP_NAMES_EN[step.title], task: STEP_TASKS_EN[taskKindOf(step)] }),
     ),
     'gui.lessons.answer.panel': 'Your answers',
     'gui.lessons.answer.program': 'Program',
@@ -405,6 +446,8 @@ export const en = {
     'gui.lessons.answer.and': ' and ',
     'gui.lessons.answer.followCount':
         'With “Follow line by line” on the left, count how many times {line} is the next line to run. Press a line number to go on to the next time that line runs.',
+    'gui.lessons.answer.followValue':
+        'With “Follow line by line” on the left, go on to the place the question asks about and read the value of {name}. Press a line number to stop just before that line runs, then press “Forward” to see the value after it.',
     'gui.lessons.answer.followTitle': 'Follow line by line',
     'gui.lessons.answer.followFirst': 'Start',
     'gui.lessons.answer.followBack': 'Back',

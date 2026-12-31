@@ -37,8 +37,10 @@ const SLOW_TESTS = {
     'test/unit/lib/lessons/extension-menu-diagram.test.js': 21,
     'test/unit/lib/dncl/dncl-koshien-practice-game.test.js': 10,
     'test/unit/lib/lessons/koshien-ruby-play.test.js': 15,
-    // Estimated from a local run (about 7 s): it runs every answer, choice and trap of the 19 problems on a VM.
+    // Estimated from a local run (about 7 s): it runs every answer, choice and trap of the problems on a VM.
     'test/unit/lib/lessons/answer-problems/problems.test.js': 7,
+    'test/unit/lib/lessons/answer-problems/nested-loops.test.js': 8,
+    'test/unit/lib/lessons/answer-problems/time-model.test.js': 6,
     // Estimated from a local run: they run the answers and the traps of the programs on a VM.
     'test/unit/components/lesson-answer-write.test.jsx': 8,
     'test/unit/components/lesson-answer-edit-words.test.js': 8,
