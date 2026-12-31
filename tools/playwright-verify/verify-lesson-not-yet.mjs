@@ -404,7 +404,14 @@ const measure = (page) =>
             const hint = document
                 .querySelector('[data-testid="lesson-task-bar-not-yet-hint"]')
                 .getBoundingClientRect();
+            const mark = document
+                .querySelector('[data-testid="lesson-task-bar-not-yet-mark"]')
+                .getBoundingClientRect();
+            const help = document
+                .querySelector('[data-testid="lesson-task-bar-not-yet-hint"]')
+                .parentElement.getBoundingClientRect();
             return {
+                markInView: mark.top >= rect.top && mark.bottom <= help.top,
                 bar: bar.height,
                 buttonInBar:
                     button.left >= bar.left &&
@@ -425,14 +432,16 @@ const measure = (page) =>
         },
         [PANEL, BUTTON],
     );
-const checkSize = async (page, name) => {
+// 長い文（long）では、パネルの中がスクロールになってよい。印と［ヒントを見る］は、いつも見えている
+const checkSize = async (page, name, long) => {
     const m = await measure(page);
     check(
         `${name}: はみ出さない・課題バー 40px`,
         m.bar === 40 &&
             m.buttonInBar &&
             m.panelInWindow &&
-            m.noScroll &&
+            (m.noScroll || long) &&
+            m.markInView &&
             m.hintInPanel &&
             !m.pageScroll,
         m,
@@ -589,7 +598,13 @@ const chat = async () => {
     // 4-3: 相手を待つ所。始めの作品のまま送って止める
     const receive = (name) => ({
         opcode: "event_whenbroadcastreceived",
-        fields: { BROADCAST_OPTION: { id: "verify-m", value: name } },
+        fields: {
+            BROADCAST_OPTION: {
+                id: "verify-m",
+                value: name,
+                variableType: "broadcast_msg",
+            },
+        },
     });
     const sendAndStop = async () => {
         await flag(page);
@@ -639,6 +654,9 @@ const chat = async () => {
             (t) => !t.isStage && t.id !== vm.editingTarget.id,
         );
         vm.setEditingTarget(other.id);
+        vm.runtime
+            .getTargetForStage()
+            .createVariable("verify-m", "シマラビのメッセージ", "broadcast_msg");
     });
     await page.waitForTimeout(800);
     const NAME = "シマラビのメッセージ";
@@ -655,9 +673,9 @@ const chat = async () => {
         },
     ]);
     await page.waitForTimeout(500);
-    const send = page.locator(byId("lesson-practice-partner-send")).first();
-    if (!(await send.isVisible()))
-        await page.locator(byId("lesson-practice-partner-button")).click();
+    const send = page.locator(byId("lesson-practice-partner-button")).first();
+    if (!(await count(page, byId("lesson-practice-partner-button"))))
+        await page.click(byId("lesson-practice-partner-open"));
     await send.click();
     check(
         "4-3: 読みこんで続け、相手から届くと「できた！」",
@@ -667,6 +685,12 @@ const chat = async () => {
     await page.context().close();
 };
 
+// 文が長く、パネルの中がスクロールになることがあるもの
+const LONG = new Set([
+    "chat-l4-group",
+    "chat-l5-read-receipt",
+    "chat-l5-auto-reply",
+]);
 const sizes = async () => {
     const wide = { ja: "pc", "ja-Hira": "hira", en: "en" };
     for (const phone of [false, true]) {
@@ -691,6 +715,8 @@ const sizes = async () => {
                 // 相手を待つ 1 行の付くもの（いちばん長い文も）
                 ["chat-l5-read-receipt", "P"],
                 ["chat-l5-auto-reply", "A"],
+                // 印が文の終わりのほうに付くもの
+                ["chat-l4-group", "G"],
             ]) {
                 if (!phone)
                     await page.setViewportSize({ width: 1300, height: 600 });
@@ -737,7 +763,11 @@ const sizes = async () => {
                 for (const [view, size] of views) {
                     if (size) await page.setViewportSize(size);
                     await page.waitForTimeout(200);
-                    await checkSize(page, `${view} ${locale} ${id}`);
+                    await checkSize(
+                        page,
+                        `${view} ${locale} ${id}`,
+                        LONG.has(id),
+                    );
                     await page.screenshot({
                         path: `${SHOTS}/${view}${tag}-${locale}.png`,
                     });

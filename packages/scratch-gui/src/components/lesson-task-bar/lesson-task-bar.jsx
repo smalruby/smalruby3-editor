@@ -191,11 +191,16 @@ const NO_BREAK = '\u2060';
 // 課題の全文に、できた言葉の ✓ と、上から見て初めてまだの 1 か所の「まだ」を付けたもの。印（data-mark）を除くと元の文と同じ
 const MarkedTask = ({ done, marked, parts, task }) => {
     const intl = useIntl();
+    // 文が長くてパネルの中がスクロールになるときも、印の所を見せる
+    const markRef = useRef(null);
+    useEffect(() => {
+        if (markRef.current && markRef.current.scrollIntoView) markRef.current.scrollIntoView({ block: 'nearest' });
+    }, [marked]);
     return splitTaskText(parts, task, intl.locale).map(({ text, index }, i) => {
         if (index !== null && index === marked) {
             return (
                 <React.Fragment key={i}>
-                    <mark className={styles.notYetWords} data-testid="lesson-task-bar-not-yet-mark">
+                    <mark className={styles.notYetWords} data-testid="lesson-task-bar-not-yet-mark" ref={markRef}>
                         {text}
                     </mark>
                     <span data-mark="">
