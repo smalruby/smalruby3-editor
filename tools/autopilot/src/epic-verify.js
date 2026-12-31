@@ -105,7 +105,7 @@ function renderVerification(result, perCriterion) {
 
 /** 決めたことの節（見出しは EPIC によって違う）。中の「### 作り」は、答えを誘うので外す */
 function decisionSections(body) {
-    return normalize(body).split(/^(?=## )/m).filter((s) => /^## (人間が決めたこと|AI が決めたこと|検証で決めたこと|決めたこと|前からの決まり|共通の決まり|残る心配)/.test(s))
+    return normalize(body).split(/^(?=## )/m).filter((s) => /^## (人間が決めたこと|AI が決めたこと|検証で決めたこと|決めたこと|前からの決まり|共通の決まり|残る心配|.*(人間の決め|人間と同意|人間と合意|合意ずみ))/.test(s))
         .map((s) => s.split(/^(?=### )/m).filter((x, i) => !i || !/^### (作り|実装)/.test(x)).join('').trim());
 }
 

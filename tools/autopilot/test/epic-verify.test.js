@@ -63,9 +63,9 @@ test('省けるのは、人間が決めた日の書いてある行だけ', () =>
 });
 
 test('renderTesterSpec: 基準の文だけを渡し、いまの動き・確かめ方・作りの節を渡さない', () => {
-    const body = AGREED.replace('| A1 | 押すと数が 1 増える |', '| A1 | 押すと数が 1 増える | 動かない | 2 回押す |').concat('\n## 作り\n\nひみつ\n\n## 決めたこと（2026-12-30 に人間と同意）\n\n- 紫にする\n\n### 作り（コードを読んで決めた）\n\n- ないしょ\n');
+    const body = AGREED.replace('| A1 | 押すと数が 1 増える |', '| A1 | 押すと数が 1 増える | 動かない | 2 回押す |').concat('\n## 作り\n\nひみつ\n\n## 決めたこと（2026-12-30 に人間と同意）\n\n- 紫にする\n\n## 「求める」の線（人間の決め・2026-12-30）\n\n- 秒数は問わない\n\n### 作り（コードを読んで決めた）\n\n- ないしょ\n');
     const spec = v.renderTesterSpec(body, '- `w.press()`');
-    for (const x of ['押すと数が 1 増える', 'w.press()', 'だれのため', 'やらないこと', 'OPEN', '紫にする']) assert.ok(spec.includes(x), x);
+    for (const x of ['押すと数が 1 増える', 'w.press()', 'だれのため', 'やらないこと', 'OPEN', '紫にする', '秒数は問わない']) assert.ok(spec.includes(x), x);
     for (const x of ['動かない', '2 回押す', 'ひみつ', 'ないしょ', 'example.com']) assert.ok(!spec.includes(x), x);
     assert.throws(() => v.renderTesterSpec('本文', ''), /受け入れ基準/);
 });
