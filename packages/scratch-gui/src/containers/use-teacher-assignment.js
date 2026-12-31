@@ -302,9 +302,18 @@ const useTeacherAssignment = ({
 
     // The description tab is the detail view's default — keep the editor
     // in sync with the opened assignment.
+    // Until the opened assignment is read, the editor still holds the one before it: those
+    // changes were already given up, so they do not count as not saved (#5831).
+    const [isOpening, setIsOpening] = useState(false);
+    const openingRunRef = useRef(0);
     useEffect(() => {
         if (phase === 'teacher-class-detail' && selectedClassroom) {
-            loadAssignmentEditor();
+            openingRunRef.current += 1;
+            const run = openingRunRef.current;
+            setIsOpening(true);
+            loadAssignmentEditor().finally(() => {
+                if (openingRunRef.current === run) setIsOpening(false);
+            });
         }
         // loadAssignmentEditor identity changes with the classroom — the two
         // deps below are the actual triggers.
@@ -328,18 +337,20 @@ const useTeacherAssignment = ({
         [savedPeerView, storedMeshGroupLimit],
     );
 
-    const hasUnsavedChanges = hasUnsavedAssignmentChanges({
-        pages: editorPages,
-        savedPages,
-        starterMode,
-        savedStarterMode,
-        peerView,
-        savedPeerView,
-        meshGroupLimit,
-        savedMeshGroupLimit: storedMeshGroupLimit,
-        lessonChanged: lessonChanges(lessonDraft, savedLesson).any,
-        standardSourceChanged: !sameStandardSource(standardSource, savedStandardSource),
-    });
+    const hasUnsavedChanges =
+        !isOpening &&
+        hasUnsavedAssignmentChanges({
+            pages: editorPages,
+            savedPages,
+            starterMode,
+            savedStarterMode,
+            peerView,
+            savedPeerView,
+            meshGroupLimit,
+            savedMeshGroupLimit: storedMeshGroupLimit,
+            lessonChanged: lessonChanges(lessonDraft, savedLesson).any,
+            standardSourceChanged: !sameStandardSource(standardSource, savedStandardSource),
+        });
 
     const { newerVersion: standardNewerVersion, loadVersion: loadStandardVersion } = standardInfo;
 

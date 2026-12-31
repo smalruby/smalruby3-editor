@@ -505,7 +505,13 @@ const ClassroomTeacherModal = ({ visible = true }) => {
     const guardedNotificationsCenter = notificationsCenter && {
         ...notificationsCenter,
         handleShowAll: (...args) => guardLeave(() => notificationsCenter.handleShowAll(...args)),
-        handleOpenLink: (...args) => guardLeave(() => notificationsCenter.handleOpenLink(...args)),
+        handleOpenLink: (link) => {
+            const open = () => notificationsCenter.handleOpenLink(link);
+            // A notification that goes nowhere keeps the assignment screen and its changes.
+            const stays = detailWork && notificationsCenter.linkLeaves && !notificationsCenter.linkLeaves(link);
+            if (stays) open();
+            else guardLeave(open);
+        },
     };
 
     const teacherContainerProps = {

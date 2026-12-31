@@ -235,6 +235,16 @@ describe('ClassroomTeacherModal — leaving an assignment with changes not saved
         expect(mockTeacher.notificationsCenter[name]).toHaveBeenCalledWith(link);
     });
 
+    test('a notification that goes nowhere (no link, a deleted assignment) does not ask', () => {
+        openDetail();
+        const link = { kind: 'classroom', classroomId: 'gone' };
+        mockTeacher.notificationsCenter.linkLeaves = jest.fn(() => false);
+        act(() => props().notificationsCenter.handleOpenLink(link));
+        expect(mockTeacher.notificationsCenter.linkLeaves).toHaveBeenCalledWith(link);
+        expect(mockTeacher.notificationsCenter.handleOpenLink).toHaveBeenCalledWith(link);
+        expect(props().leaveQuestionId).toBeNull();
+    });
+
     test('the menu bar asks, and [Discard] makes the jump', async () => {
         const store = openDetail();
         act(() => store.dispatch(requestTeacherNavigation('class-list')));
