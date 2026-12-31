@@ -13,7 +13,8 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 import classroomAPI from '../lib/classroom-api.js';
-import { teacherEmailFromToken } from '../lib/classroom-class-label.js';
+import { teacherIdFromToken } from '../lib/classroom-class-label.js';
+import { teacherLoginsEnded } from '../lib/classroom-teacher-session.js';
 // localStorage: 日次取得ガード + キャッシュ（smalruby: プレフィックス規約）。
 import { TEACHER_NOTIFICATIONS_STORAGE_KEY as STORAGE_KEY } from '../lib/classroom-teacher-storage-keys.js';
 
@@ -42,33 +43,43 @@ const writeCache = (value) => {
     }
 };
 
+const removeCache = () => {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    try {
+        window.localStorage.removeItem(STORAGE_KEY);
+    } catch (e) {
+        // 使えないブラウザでは、残っているものも無い。
+    }
+};
+
 /**
  * その日のお知らせを返す。共有 PC 対策として、同じ日でも先生が違えば
- * キャッシュを使わず取り直す。今日すでに同じ先生で取得済みならキャッシュを読むだけで
+ * キャッシュを使わず、消して取り直す（メールアドレスで見分けていた前の形も同じ）。
+ * 返事が来る前にログアウトしたら、キャッシュに書かない。今日すでに同じ先生で取得済みならキャッシュを読むだけで
  * API を叩かず、はじめてなら 1 回だけ取得してキャッシュする。クラス管理モーダルと
  * メニューバーの先生メニュー（未読バッジ・#1199）の両方から使う。
  *
- * teacherKey が空（dev-bypass 等の非 JWT トークンで email を取れない）ときは
- * キャッシュを使わず毎回取得する。空キー同士だと共有 PC で別の先生の通知が
- * 混ざるため（レビュー指摘）。本番の Google/Microsoft ID トークンは email を
- * 持つのでキャッシュが効く。
+ * 先生はログインの ID（sub）で見分ける。端末にメールアドレスを残さないため。
+ * ID が無い（dev-bypass 等の非 JWT トークン）ときはキャッシュを使わず毎回取得する。
+ * ID の無い先生どうしだと、共有 PC で別の先生の通知が混ざるため（レビュー指摘）。
  * @param {string} idToken - teacher ID token
  * @returns {Promise<{notifications: Array<object>, unreadCount: number}>} the day's notices
  * @throws {Error} API errors (err.status === 401 on an expired session)
  */
 const loadDailyNotifications = async (idToken) => {
-    const teacherKey = teacherEmailFromToken(idToken) || '';
+    const teacherId = teacherIdFromToken(idToken);
     const today = todayStr();
-    const cache = teacherKey ? readCache() : null;
-    if (cache && cache.date === today && cache.teacher === teacherKey) {
+    const cache = readCache();
+    if (teacherId && cache && cache.date === today && cache.teacherId === teacherId) {
         return { notifications: cache.notifications || [], unreadCount: cache.unreadCount || 0 };
     }
+    removeCache();
+    const ended = teacherLoginsEnded();
     const data = await classroomAPI.listNotifications(idToken);
     const list = data.notifications || [];
     const unread = data.unreadCount || 0;
-    // 空キー（識別不能）はキャッシュしない（共有 PC での取り違え防止）。
-    if (teacherKey) {
-        writeCache({ date: today, teacher: teacherKey, notifications: list, unreadCount: unread });
+    if (teacherId && ended === teacherLoginsEnded()) {
+        writeCache({ date: today, teacherId, notifications: list, unreadCount: unread });
     }
     return { notifications: list, unreadCount: unread };
 };
@@ -130,8 +141,8 @@ const useTeacherNotifications = ({ idToken, handleTeacher401 }) => {
         }
     }, [idToken, unreadCount]);
 
-    // Reset in-memory state (logout / go-to-login). 日次キャッシュは残す
-    // （同じ先生が同じ日に入り直しても取得は 1 回に保つ）。
+    // Reset in-memory state (logout / go-to-login). 日次キャッシュは、ログインの終わりに
+    // clearTeacherSession が消す。
     const resetNotifications = useCallback(() => {
         setNotifications([]);
         setUnreadCount(0);

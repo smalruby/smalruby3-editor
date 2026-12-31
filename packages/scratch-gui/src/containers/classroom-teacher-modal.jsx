@@ -15,12 +15,14 @@ import {
     decideSessionResume,
     memberCommentDraftKey,
     memberDraftsForClassroom,
+    memberReturnDraftsForClassroom,
+    nextMemberDraft,
     unsavedMemberCommentDrafts,
 } from '../lib/classroom-teacher-work.js';
 import { useForgetIfMovedWhileHidden } from '../lib/kept-state.js';
 import { lacksVerifiedMicrosoftEmail } from '../lib/microsoft-verified-email.js';
 import { getUrlParams } from '../lib/url-params.js';
-import { showAlertWithTimeout } from '../reducers/alerts.js';
+import { closeAlertsWithId, showAlertWithTimeout } from '../reducers/alerts.js';
 import {
     closeTeacherModal,
     clearClassroomSession,
@@ -60,6 +62,8 @@ const ClassroomTeacherModal = ({ visible = true }) => {
     // The editor's own locale. With ja-Hira this screen is shown in ja (ClassroomTeacherIntl, #3750),
     // but what students read (the lesson description) stays in hiragana.
     const editorLocale = useSelector((state) => state.locales && state.locales.locale);
+    // Every language: the default title of an old submission is in the student's language (#5722).
+    const messagesByLocale = useSelector((state) => state.locales && state.locales.messagesByLocale);
 
     // Auto-login with dev bypass token from URL (e.g. ?devlogin=<secret>)
     const urlParams = getUrlParams();
@@ -128,9 +132,8 @@ const ClassroomTeacherModal = ({ visible = true }) => {
     // below must not re-run (and dispatch again) on every render.
     const resetForAnotherTeacherRef = useRef(null);
     resetForAnotherTeacherRef.current = () => {
-        teacher.setClassrooms([]);
-        teacher.setSelectedClassroom(null);
-        teacher.setMembers([]);
+        teacher.forgetTeacher();
+        setMemberDrafts({});
         dispatch(clearTeacherSelection());
     };
 
@@ -190,6 +193,9 @@ const ClassroomTeacherModal = ({ visible = true }) => {
         if (teacherIdToken) {
             dispatch(setTeacherLoggedIn(true));
             saveTeacherLogin(teacherAuthProvider);
+            // Logged in from the login screen without pressing the notice's 「ログインしなおす」 (#3863):
+            // the 「login expired」 notice is answered, so it goes away instead of staying over the screen.
+            if (!prevToken) dispatch(closeAlertsWithId('classroomTeacherSessionExpired'));
             // Logged in again after the login expired (#1990).
             const resume = sessionResumeRef.current;
             sessionResumeRef.current = null;
@@ -232,7 +238,7 @@ const ClassroomTeacherModal = ({ visible = true }) => {
         if (teacherIdToken) dispatch(setTeacherUnreadCount(unreadCount));
     }, [dispatch, teacherIdToken, unreadCount]);
 
-    // Remember the assignment being worked on for "いまの課題を開く".
+    // Remember the assignment being worked on for "前に開いた課題を開く".
     const selectedClassroomId = teacher.selectedClassroom && teacher.selectedClassroom.classroomId;
     const selectedClassroomGroupId =
         (teacher.selectedClassroom && teacher.selectedClassroom.groupId) ||
@@ -264,27 +270,32 @@ const ClassroomTeacherModal = ({ visible = true }) => {
 
     // Comments typed on the members tab and not returned yet (#1990). They live here,
     // not in the screen, so opening a work (which hides this modal) keeps them.
-    // key (memberCommentDraftKey) → {text, base}; base is the returned comment when the
-    // typing started, used while another assignment is shown.
+    // key (memberCommentDraftKey) → {text, base, submissionId, resubmit} (nextMemberDraft); base is
+    // the returned comment when the typing started, used while another assignment is shown.
     const [memberDrafts, setMemberDrafts] = useState({});
     const selectedDetailId = teacher.selectedClassroom && teacher.selectedClassroom.classroomId;
-    const handleChangeMemberCommentDraft = useCallback(
-        (memberId, text) => {
+    const changeMemberDraft = useCallback(
+        (memberId, change) => {
             if (!selectedDetailId || !memberId) return;
             const key = memberCommentDraftKey(selectedDetailId, memberId);
             const member = (teacher.members || []).find((m) => m.memberId === memberId);
-            setMemberDrafts((prev) => ({
-                ...prev,
-                [key]: { text, base: prev[key] ? prev[key].base : (member && member.teacherComment) || '' },
-            }));
+            setMemberDrafts((prev) => ({ ...prev, [key]: nextMemberDraft(prev[key], member, change) }));
         },
         [selectedDetailId, teacher.members],
+    );
+    const handleChangeMemberCommentDraft = useCallback(
+        (memberId, text) => changeMemberDraft(memberId, { text }),
+        [changeMemberDraft],
+    );
+    const handleChangeMemberResubmit = useCallback(
+        (memberId, resubmit) => changeMemberDraft(memberId, { resubmit }),
+        [changeMemberDraft],
     );
     // Returned: the comment is saved, so its draft goes (#1990).
     const { handleReturnSubmission: returnSubmission } = teacher;
     const handleReturnSubmission = useCallback(
-        async (submissionId, comment) => {
-            const ok = await returnSubmission(submissionId, comment);
+        async (submissionId, comment, resubmit) => {
+            const ok = await returnSubmission(submissionId, comment, resubmit);
             const member = ok && (teacher.members || []).find((m) => m.submissionId === submissionId);
             if (member && selectedDetailId) {
                 const key = memberCommentDraftKey(selectedDetailId, member.memberId);
@@ -483,7 +494,9 @@ const ClassroomTeacherModal = ({ visible = true }) => {
         googleCourseAccess: teacher.googleCourseAccess,
         isVerifyingGoogleCourseAccess: teacher.isVerifyingGoogleCourseAccess,
         onVerifyGoogleCourseAccess: teacher.handleVerifyGoogleCourseAccess,
-        selectedGoogleCourse: teacher.selectedGoogleCourse,
+        today: teacher.today,
+        googleCoursesStatus: teacher.googleCoursesStatus,
+        googleImport: teacher.googleImport,
         googleSignInRef: teacher.googleSignInRef,
         googleButtonShown: teacher.googleButtonShown,
         onGoogleLogin: teacher.handleGoogleLogin,
@@ -498,6 +511,7 @@ const ClassroomTeacherModal = ({ visible = true }) => {
         onDeleteMember: teacher.handleDeleteMember,
         onRefreshDetail: teacher.handleRefreshDetail,
         onSelectMember: teacher.handleSelectMember,
+        messagesByLocale,
         onOpenSubmission: teacher.handleOpenSubmission,
         onReturnSubmission: handleReturnSubmission,
         onSetHiddenFromPeers: teacher.handleSetHiddenFromPeers,
@@ -509,8 +523,22 @@ const ClassroomTeacherModal = ({ visible = true }) => {
         onPostAssignment: teacher.handlePostAssignment,
         onShowGoogleCourses: teacher.handleShowGoogleCourses,
         onLoadGoogleCourses: teacher.handleLoadGoogleCourses,
-        onSelectGoogleCourse: teacher.handleSelectGoogleCourse,
-        onConfirmGoogleImport: teacher.handleConfirmGoogleImport,
+        onChooseGoogleAccount: teacher.handleChooseGoogleAccount,
+        onGoOnImport: teacher.handleGoOnImport,
+        onImportCourses: teacher.handleImportCourses,
+        onLeaveImport: teacher.handleLeaveImport,
+        onRetryImport: teacher.handleRetryImport,
+        standardAssign: teacher.standardAssign,
+        standardIndex: teacher.standardIndex,
+        standardLeft: teacher.standardLeft,
+        unassignedGroups: teacher.unassignedGroups,
+        onAssignUnassigned: teacher.handleAssignUnassigned,
+        onContinueStandard: teacher.handleContinueStandard,
+        onAddStandardUnit: teacher.handleAddUnit,
+        onAssignStandard: teacher.handleAssign,
+        onChooseStandardUnit: teacher.handleChooseUnit,
+        onLeaveStandardAssign: teacher.handleLeaveStandardAssign,
+        onLoadStandardIndex: teacher.handleLoadStandardIndex,
         onUpdateAssignmentName: teacher.handleUpdateAssignmentName,
         kickRequestsBySeat: teacher.kickRequestsBySeat,
         lessonProgress: teacher.lessonProgress,
@@ -550,7 +578,9 @@ const ClassroomTeacherModal = ({ visible = true }) => {
         onAssignmentCancelDescribeFromStarter: teacher.handleAssignmentCancelDescribeFromStarter,
         onAssignmentSave: teacher.handleAssignmentSave,
         groups: teacher.groups,
+        groupsKnown: teacher.groupsKnown,
         groupsLoaded: teacher.groupsLoaded,
+        idToken: teacher.idToken,
         teacherEmail: teacherEmailFromToken(teacher.idToken),
         selectedGroup: teacher.selectedGroup,
         onSelectGroup: teacher.handleSelectGroup,
@@ -567,10 +597,14 @@ const ClassroomTeacherModal = ({ visible = true }) => {
         onProjectEntryUsed: teacher.consumeDetailProject,
         onReuseAssignment: teacher.handleReuseAssignment,
         onCreateFromStandard: teacher.handleCreateFromStandard,
+        onReloadGroups: teacher.handleReloadGroups,
         onUpdateGroup: teacher.handleUpdateGroup,
         evaluation: teacher.evaluation,
         memberCommentDrafts: memberDraftsForClassroom(memberDrafts, selectedDetailId),
         onChangeMemberCommentDraft: handleChangeMemberCommentDraft,
+        memberReturnDrafts: memberReturnDraftsForClassroom(memberDrafts, selectedDetailId),
+        onChangeMemberResubmit: handleChangeMemberResubmit,
+        replacedSubmissionIds: teacher.replacedSubmissionIds,
         logoutConfirm: !!logoutConfirm,
         onConfirmLogout: handleConfirmLogout,
         onCancelLogout: handleCancelLogout,

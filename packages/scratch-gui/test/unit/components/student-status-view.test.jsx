@@ -11,6 +11,8 @@ import { Provider } from 'react-redux';
 import { combineReducers, createStore } from 'redux';
 import StudentStatusView from '../../../src/components/classroom-modal/student-status-view.jsx';
 import { resetClassroomStudentViews } from '../../../src/lib/classroom-student-analytics.js';
+import jaHira from '../../../src/locales/ja-Hira.js';
+import ja from '../../../src/locales/ja.js';
 import classroomReducer, { openClassroomModal, setStudentPeerView } from '../../../src/reducers/classroom.js';
 
 const baseState = (extra = {}) => ({
@@ -23,7 +25,7 @@ const baseState = (extra = {}) => ({
     ...extra,
 });
 
-const renderView = (props = {}, { peerView = 'always' } = {}) => {
+const renderView = (props = {}, { peerView = 'always', locale = 'en', messages = {} } = {}) => {
     const store = createStore(combineReducers({ scratchGui: combineReducers({ classroom: classroomReducer }) }));
     store.dispatch(openClassroomModal());
     if (peerView) store.dispatch(setStudentPeerView(peerView));
@@ -39,7 +41,7 @@ const renderView = (props = {}, { peerView = 'always' } = {}) => {
     };
     render(
         <Provider store={store}>
-            <IntlProvider locale="en">
+            <IntlProvider locale={locale} messages={messages}>
                 <StudentStatusView classroomState={baseState()} hasAssignment {...handlers} {...props} />
             </IntlProvider>
         </Provider>,
@@ -62,6 +64,23 @@ const LESSON_STATUS = {
     cleared: false,
     unknownCount: 0,
 };
+
+describe('StudentStatusView: the separators of the line of information (#5194)', () => {
+    test('English has no full-width separator', () => {
+        renderView();
+        const line = screen.getByTestId('classroom-status-info');
+        expect(line).not.toHaveTextContent('・');
+        expect(line.textContent).toContain('1年1組 · ');
+    });
+
+    test.each([
+        ['ja', ja],
+        ['ja-Hira', jaHira],
+    ])('%s keeps 「・」', (locale, messages) => {
+        renderView({}, { locale: 'ja', messages });
+        expect(screen.getByTestId('classroom-status-info').textContent).toContain('1年1組・');
+    });
+});
 
 describe('StudentStatusView: the class stream’s places (#3864)', () => {
     test('the badge in the heading, the previous line above the link row, 「課題の一覧」 first, 「クラスから出る」 last', () => {
@@ -96,6 +115,34 @@ describe('StudentStatusView: おかえりなさい (#1794)', () => {
         expect(screen.getByTestId('classroom-status-assignment')).toHaveTextContent('チャットアプリを作ろう');
         expect(screen.getByTestId('classroom-submit-status')).toHaveTextContent('Not submitted');
         expect(screen.getByTestId('classroom-student-refresh')).toBeInTheDocument();
+    });
+
+    test('the class name shows the given school year over the one from joining (#3915)', () => {
+        renderView({ classroomState: baseState({ classYear: 2026 }), classYear: 2027 });
+        expect(screen.getByTestId('classroom-status-class-name')).toHaveTextContent('1年1組 2027 school year');
+    });
+
+    test('the class name shows the given name over the one from joining (#4142)', () => {
+        renderView({
+            classroomState: baseState({ classYear: 2026 }),
+            classDisplayName: '1年1組 改',
+            classYear: 2027,
+        });
+        expect(screen.getByTestId('classroom-status-class-name')).toHaveTextContent('1年1組 改 2027 school year');
+        expect(screen.getByTestId('classroom-status-class-name')).toHaveAttribute(
+            'title',
+            '1年1組 改 2027 school year',
+        );
+    });
+
+    test('without a given name, the class name keeps the one from joining (#4142)', () => {
+        renderView({ classroomState: baseState({ classYear: 2026 }) });
+        expect(screen.getByTestId('classroom-status-class-name')).toHaveTextContent('1年1組 2026 school year');
+    });
+
+    test('without a given school year, the class name keeps the one from joining (#3915)', () => {
+        renderView({ classroomState: baseState({ classYear: 2026 }) });
+        expect(screen.getByTestId('classroom-status-class-name')).toHaveTextContent('1年1組 2026 school year');
     });
 
     test('the one main button is 「つづける」 and closes without loading anything', () => {
@@ -392,7 +439,7 @@ describe('StudentStatusView の GA (#1831)', () => {
         // 確かめが終わっても、成功していなければ（セッションが切れていたなど）送らない
         expect(onTrack).not.toHaveBeenCalled();
         rerender({ statusCheckedSeq: 1 });
-        expect(onTrack).toHaveBeenCalledWith('welcome_view', { main: 'continue' });
+        expect(onTrack).toHaveBeenCalledWith('welcome_view', { main: 'continue', via: 'menu' });
         rerender({ statusCheckedSeq: 2 });
         expect(onTrack.mock.calls.filter(([a]) => a === 'welcome_view')).toHaveLength(1);
     });
@@ -403,7 +450,7 @@ describe('StudentStatusView の GA (#1831)', () => {
         rerender({ statusCheckedSeq: 1, isLoading: true });
         expect(onTrack).not.toHaveBeenCalled();
         rerender({ statusCheckedSeq: 1, isLoading: false });
-        expect(onTrack).toHaveBeenCalledWith('welcome_view', { main: 'continue' });
+        expect(onTrack).toHaveBeenCalledWith('welcome_view', { main: 'continue', via: 'menu' });
     });
 
     test('マウントし直しても（PC とスマホの切りかえ）もう一度は送らない', () => {
@@ -432,7 +479,7 @@ describe('StudentStatusView の GA (#1831)', () => {
         const onTrack = jest.fn();
         const onLoadStarter = jest.fn();
         renderWithTrack({ onTrack, onLoadStarter, hasStarter: true, offerStarter: true, now: () => 0 });
-        expect(onTrack).toHaveBeenCalledWith('welcome_view', { main: 'starter' });
+        expect(onTrack).toHaveBeenCalledWith('welcome_view', { main: 'starter', via: 'menu' });
         fireEvent.click(screen.getByTestId('classroom-status-start-starter'));
         expect(onTrack).toHaveBeenLastCalledWith(
             'welcome_action',
@@ -447,6 +494,39 @@ describe('StudentStatusView の GA (#1831)', () => {
         fireEvent.click(screen.getByTestId('classroom-status-wrong-seat'));
         expect(onTrack).toHaveBeenLastCalledWith('welcome_action', expect.objectContaining({ button: 'wrong_seat' }));
         expect(onWrongSeat).toHaveBeenCalled();
+    });
+
+    // ストリームでないおかえりなさいの「前回の作品を出す」「課題の一覧」(#3933): ClassroomModal は、計測の関数を
+    // 受け取って要素を返す関数を渡す。おかえりなさいの main と、出してからの秒で送る。
+    test.each([
+        ['otherAssignments', 'submit_previous'],
+        ['classLinks', 'class_list'],
+    ])('%s を関数で渡すと、押したときに welcome_action（button=%s）', (prop, button) => {
+        const onTrack = jest.fn();
+        const onPress = jest.fn();
+        let t = 1000;
+        renderWithTrack({
+            onTrack,
+            now: () => t,
+            [prop]: (track) => (
+                <button
+                    data-testid="t-slot"
+                    onClick={() => {
+                        track(button);
+                        onPress();
+                    }}
+                />
+            ),
+        });
+        t = 4000;
+        fireEvent.click(screen.getByTestId('t-slot'));
+        expect(onTrack).toHaveBeenLastCalledWith('welcome_action', {
+            button,
+            kind: undefined, // eslint-disable-line no-undefined
+            main: 'continue',
+            seconds: 3,
+        });
+        expect(onPress).toHaveBeenCalled();
     });
 
     test('クラスから出る: leave → leave_class cancel / confirm', () => {

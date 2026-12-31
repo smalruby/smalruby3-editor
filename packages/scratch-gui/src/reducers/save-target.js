@@ -87,9 +87,15 @@ const reducer = function (state, action) {
 /**
  * 作品が差しかわった（VM の PROJECT_LOADED）。
  * @param {number} generation - 新しい世代。
+ * @param {object} [options] - options
+ * @param {boolean} [options.restored] - 読み込みに失敗して、前の作品を読み直した（開いている作品は同じ）。
  * @returns {object} action
  */
-const saveTargetProjectLoaded = (generation) => ({ type: PROJECT_LOADED, generation });
+const saveTargetProjectLoaded = (generation, { restored = false } = {}) => ({
+    type: PROJECT_LOADED,
+    generation,
+    ...(restored ? { restored } : {}),
+});
 
 /**
  * パソコンのファイルにつながった。

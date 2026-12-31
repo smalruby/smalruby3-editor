@@ -27,6 +27,7 @@ jest.mock('../../../src/lib/classroom-api.js', () => ({
         joinClassroom: (...args) => mockJoinClassroom(...args),
         verifySession: (...args) => mockVerifySession(...args),
         createKickRequest: (...args) => mockCreateKickRequest(...args),
+        cancelKickRequest: () => Promise.resolve(null),
         leaveClassroom: (...args) => mockLeaveClassroom(...args),
     },
 }));
@@ -194,7 +195,6 @@ describe('ClassroomModal GA of the student flow (#1831)', () => {
                 via: 'grid',
                 seconds: 12,
                 is_previous: true,
-                after_guide: false,
             }),
         ]);
         // the existing classroom / join event stays as it is
@@ -202,22 +202,6 @@ describe('ClassroomModal GA of the student flow (#1831)', () => {
             expect.objectContaining({ category: 'classroom', action: 'join' }),
         );
         expectNoIdentifiers();
-    });
-
-    test('30 秒の案内のあとに決めたら after_guide', async () => {
-        mockLookupClassroom.mockResolvedValue(lookup());
-        mockJoinClassroom.mockResolvedValue(joined(6));
-        renderModal();
-        await act(async () => {
-            await mockProps.onJoinWithCode('ABC123');
-        });
-        act(() => mockProps.onSeatIdleGuide());
-        expect(eventsOf('seat_idle_guide')).toHaveLength(1);
-        act(() => mockProps.onSelectSeat(6));
-        await act(async () => {
-            await mockProps.onConfirmJoin();
-        });
-        expect(eventsOf('seat_select')[0]).toMatchObject({ after_guide: true, is_previous: false });
     });
 
     test('使用中だった番号は result=taken', async () => {
@@ -282,9 +266,10 @@ describe('ClassroomModal GA of the student flow (#1831)', () => {
             });
         };
         const sendRequest = async () => {
-            act(() => mockProps.onRequestKick(3));
+            mockJoinClassroom.mockRejectedValueOnce({ status: 409 });
+            act(() => mockProps.onSelectSeat(3));
             await act(async () => {
-                await mockProps.onConfirmKickRequest('');
+                await mockProps.onConfirmJoin();
             });
         };
 
@@ -311,15 +296,16 @@ describe('ClassroomModal GA of the student flow (#1831)', () => {
             });
             expect(eventsOf('kick_request')[1]).toMatchObject({ result: 'approved', seconds: 8 });
             expect(eventsOf('seat_select')).toEqual([
+                expect.objectContaining({ result: 'taken', via: 'grid' }),
                 expect.objectContaining({ result: 'ok', via: 'kick_approved', is_previous: false }),
             ]);
         });
 
-        test('送れなかったら error、ダイアログの「やめる」は canceled', async () => {
+        test('送れなかったら error、待つのをやめたら canceled', async () => {
             await openSeat();
             mockCreateKickRequest.mockRejectedValue({ status: 500 });
             await sendRequest();
-            act(() => mockProps.onCancelKickRequest());
+            act(() => mockProps.onStopWaiting());
             expect(eventsOf('kick_request').map((e) => e.result)).toEqual(['error', 'canceled']);
         });
 
@@ -463,7 +449,14 @@ describe('ClassroomModal GA of the student flow (#1831)', () => {
             mockVerifySession.mockResolvedValue({ valid: true, hasAssignment: false, submission: null });
             renderModal(SESSION);
             await settle();
-            expect(eventsOf('welcome_view')).toEqual([expect.objectContaining({ main: 'continue' })]);
+            expect(eventsOf('welcome_view')).toEqual([expect.objectContaining({ main: 'continue', via: 'menu' })]);
+        });
+
+        test('読み直したあとに自動で出したものは via=auto（#4531）', async () => {
+            mockVerifySession.mockResolvedValue({ valid: true, hasAssignment: false, submission: null });
+            renderModal({ ...SESSION, modalOpenedAutomatically: true });
+            await settle();
+            expect(eventsOf('welcome_view')).toEqual([expect.objectContaining({ via: 'auto' })]);
         });
 
         test('退室させられていたら送らない（session_end kicked だけ）', async () => {
@@ -504,6 +497,79 @@ describe('ClassroomModal GA of the student flow (#1831)', () => {
             renderModal(SESSION);
             await settle();
             expect(eventsOf('welcome_view')).toHaveLength(1);
+        });
+    });
+
+    // #4146: 「出席番号がちがう」で 410 kicked が返ったら、セッションが参加コードを持っていても
+    // （leave の道）いなくても（verify の道）、同じ session_end kicked を 1 回送る。
+    describe('「出席番号がちがう」で退室させられていたとき（#4146）', () => {
+        const SESSION = {
+            role: 'student',
+            sessionToken: 'tok',
+            classroomId: 'c1',
+            joinCode: 'ABC123',
+            seatNumber: 3,
+        };
+        const KICKED = {
+            status: 410,
+            body: { reason: 'kicked', joinCode: 'ABC123', className: '1年1組', seatNumber: 3 },
+        };
+        const settle = async () => {
+            for (let i = 0; i < 8; i++) await Promise.resolve();
+        };
+
+        test.each([
+            ['leave の道（参加コードを持つ）', SESSION],
+            ['verify の道（参加コードを持たない）', { ...SESSION, joinCode: null }],
+        ])('%s: session_end kicked を送る', async (_name, session) => {
+            mockVerifySession.mockResolvedValue({
+                valid: true,
+                hasAssignment: false,
+                submission: null,
+                joinCode: 'ABC123',
+            });
+            mockLookupClassroom.mockResolvedValue(lookup());
+            renderModal(session);
+            await act(settle);
+            mockEvent.mockClear();
+            if (session.joinCode) {
+                mockLeaveClassroom.mockRejectedValueOnce(KICKED);
+            } else {
+                mockVerifySession.mockRejectedValueOnce(KICKED);
+            }
+            await act(async () => {
+                await mockProps.onWrongSeat();
+                await settle();
+            });
+            expect(mockProps.phase).toBe('student-seat');
+            expect(eventsOf('session_end')).toEqual([expect.objectContaining({ reason: 'kicked' })]);
+        });
+
+        // 401（セッションが切れていた）も、どちらの道でも session_end expired を 1 回送る。
+        test.each([
+            ['leave の道（参加コードを持つ）', SESSION],
+            ['verify の道（参加コードを持たない）', { ...SESSION, joinCode: null }],
+        ])('%s: 401 なら session_end expired を送る', async (_name, session) => {
+            mockVerifySession.mockResolvedValue({
+                valid: true,
+                hasAssignment: false,
+                submission: null,
+                joinCode: 'ABC123',
+            });
+            mockLookupClassroom.mockResolvedValue(lookup());
+            renderModal(session);
+            await act(settle);
+            mockEvent.mockClear();
+            if (session.joinCode) {
+                mockLeaveClassroom.mockRejectedValueOnce({ status: 401, body: {} });
+            } else {
+                mockVerifySession.mockRejectedValueOnce({ status: 401, body: {} });
+            }
+            await act(async () => {
+                await mockProps.onWrongSeat();
+                await settle();
+            });
+            expect(eventsOf('session_end')).toEqual([expect.objectContaining({ reason: 'expired' })]);
         });
     });
 });

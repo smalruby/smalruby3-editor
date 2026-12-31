@@ -22,6 +22,8 @@
 $z-index-lesson-quiz-shield: 459;
 /* 小さくしたヒントの札と「ヒントを見てみよう」。受け皿の上、課題バーの全文のパネルの下 */
 $z-index-lesson-hint-minimized: 460;
+/* クイズのあいだの課題バー。受け皿の上（ボタンを押せるように）。小さくしたヒントの札と同じ層 */
+$z-index-lesson-task-bar-over-quiz: $z-index-lesson-hint-minimized;
 /* 課題バーの全文のパネル（タップで開いたまま）。小さくしたヒントの札の上 */
 $z-index-lesson-task-bar-pinned: 470;
 /* じゅんびチェックのパネル。課題バーの全文の上、ツールバーの開くメニューの下 */
@@ -33,8 +35,11 @@ $z-index-ruby-toolbar-popup: 479;
 /* 動かせるパネルの幕（先生のパネル・アクティビティ図）。マウスの操作は後ろへ通す。
    吹き出しの幕（$z-index-tooltip-overlay 481）の上、メニューバー（$z-index-menu-bar 491）とモーダルの下 */
 $z-index-floating-panel: 485;
-/* レッスンの部分の名前の札の幕。動かせるパネルの上、吹き出し（$z-index-tooltip 490）と課題バーの下 */
+/* レッスンの部分の名前の札の幕。動かせるパネルの上、吹き出し（$z-index-tooltip 490）と課題バーの全文のパネルの下 */
 $z-index-lesson-part-names: 489;
+/* 名前の札が出ているあいだの、課題バーの全文のパネル（タップで開いたまま）。札が文を隠さないよう札の上。
+   ヒントの吹き出しとは同時に出さないので、吹き出しと同じ層 */
+$z-index-lesson-task-bar-pinned-over-names: $z-index-tooltip;
 /* 「先にじゅんびチェックをする？」。吹き出しと課題バー（491）の上、モーダル（$z-index-modal-overlay 501）の下 */
 $z-index-lesson-readiness-offer: 495;
 /* メニューバーから出す吹き出し（ウェルカム・「提出しよう」）と、iPad の縦での新しい版の知らせ。メニューバーの上、モーダルの下。
@@ -58,6 +63,9 @@ $z-index-teacher-notifications-panel: 1001;
 $z-index-teacher-notifications-popup: 1002;
 /* ［⛶ 映す］の画面（教室の前に映す）。画面全体をおおう。上流のコンテキストメニューと同じ層 */
 $z-index-classroom-projection: $z-index-context-menu;
+/* エディタの外に置いたクラス管理が落ちたときの再読み込みの画面（#3878）。画面全体をおおう。
+   全画面のステージ（5000）・スマホのバー・サイドレール・ドロワー（9000 台）の上 */
+$z-index-classroom-crash: $z-index-context-menu;
 
 /* ---- スマホの画面（body.smalruby-mobile-mode。横長の 844×390 など） ---- */
 
@@ -72,6 +80,8 @@ $z-index-mobile-backpack: 200;
 $z-index-mobile-bar: 9000;
 /* 左のサイドレール。上のバー・下のタブの上 */
 $z-index-mobile-side-rail: 9200;
+/* レッスンのクイズでまちがえたとき、サイドレールの中の正しい場所を光らせる枠。サイドレールの上、案内の下 */
+$z-index-lesson-quiz-reveal-on-rail: 9210;
 /* スマホの使い方の案内。サイドレールの上、ドロワーの下（操作を塞がない） */
 $z-index-mobile-notice: 9300;
 /* ドロワー（メニュー）の幕。案内の上。下の層をすべて隠す */
@@ -86,10 +96,13 @@ $z-index-mobile-react-modal-overlay: 9999;
 $z-index-mobile-modal-overlay: 10000;
 /* 「…」で省略した文字の全体（truncated-text）。スマホで上げたモーダルの幕の上、アラートの下 */
 $z-index-mobile-truncated-text: 10001;
-/* アラート。スマホではモーダルの幕が 10000 なので、PC と同じくモーダルの上に出るように上げる */
-$z-index-mobile-alerts: 10050;
 /* 横向きにしてもらう画面。モーダルの幕と同じ層（横向きにするまで先へ進めない） */
 $z-index-mobile-orientation-gate: $z-index-mobile-modal-overlay;
+/* アラート（セッション切れの知らせ・保存の失敗など）。PC と同じく、モーダルの幕の上。PC の $z-index-alerts（520）のままでは、
+   10000 に上げたモーダルの幕の下に隠れる（#4143） */
+$z-index-mobile-alerts: 10050;
+/* トースト（操作の結果の知らせ）。PC と同じく、アラートの上 */
+$z-index-mobile-toast: 10060;
 
 /* ---- 外のライブラリをスマホのモーダルの上に出す層 ---- */
 

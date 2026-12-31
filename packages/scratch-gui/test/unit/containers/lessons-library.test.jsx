@@ -5,7 +5,10 @@ import React from 'react';
 import { IntlProvider } from 'react-intl';
 import { Provider } from 'react-redux';
 import configureStore from 'redux-mock-store';
-import ConnectedLessonsLibrary, { LessonsLibrary } from '../../../src/containers/lessons-library.jsx';
+import ConnectedLessonsLibrary, {
+    LessonsLibrary,
+    mapStateToProps,
+} from '../../../src/containers/lessons-library.jsx';
 import { normalizeAssignmentLesson } from '../../../src/lib/lessons/assignment-progress';
 import { emptyProgress } from '../../../src/lib/lessons/lesson-progress';
 import { clearLessonsLibraryFocus, reloadProgress, startChallenge } from '../../../src/reducers/lesson-mode';
@@ -94,6 +97,17 @@ describe('LessonsLibrary container', () => {
         fireEvent.click(getByTestId(`lessons-library-challenge-${CHALLENGE_ID}`));
         expect(store.getActions()).toContainEqual(startChallenge(CHALLENGE_ID));
         expect(store.getActions()).toContainEqual(closeLessonsLibrary());
+    });
+
+    // お知らせの出す相手（#5150）: 生徒としてクラスに参加しているときだけ「参加中」
+    test.each([
+        [{ role: 'student', sessionToken: 'token' }, true],
+        [{ role: 'teacher', sessionToken: 'token' }, false],
+        [{ role: null, sessionToken: null }, false],
+    ])('connected: tells whether the student is in a class (%j)', (classroom, expected) => {
+        const state = buildStore({ visible: false }).getState();
+        const store = configureStore()({ ...state, scratchGui: { ...state.scratchGui, classroom } });
+        expect(mapStateToProps(store.getState()).inClass).toBe(expected);
     });
 
     test('with a focus, shows the lesson of that challenge and marks the next one', () => {
@@ -329,5 +343,40 @@ describe('LessonsLibrary container: reopened during a challenge (#3386)', () => 
         });
         expect(getByTestId('lessons-library-lesson-blocks-l1')).toHaveAttribute('data-focused', 'true');
         expect(getByTestId(`lessons-library-challenge-${CHALLENGE_ID}`)).toHaveAttribute('data-current', 'true');
+    });
+});
+
+// 日本語専用のコース（A33）。renderUnconnected の表示は英語
+describe('LessonsLibrary container: the Japanese courses in English', () => {
+    const TAB = 'lessons-library-tab-dncl';
+    const TRACE = 'lessons-library-course-trace-table';
+    const lessonOf = (courseId, challengeId) => normalizeAssignmentLesson({ courseId, challengeIds: [challengeId] });
+
+    test('are not in the library, nor with an assignment of another course', () => {
+        expect(renderUnconnected().queryByTestId(TAB)).toBeNull();
+        const lesson = lessonOf('chat-wo-tsukurou', 'chat-l1-ask-answer');
+        expect(renderUnconnected({ lesson }).queryByTestId(TAB)).toBeNull();
+    });
+
+    test('the course of the assignment is, and the other Japanese course is not', () => {
+        const lesson = lessonOf('trace-table', 'trace-table-l1-table');
+        const { getByTestId, queryByTestId } = renderUnconnected({ lesson });
+        fireEvent.click(getByTestId(TAB));
+        expect(getByTestId(TRACE)).toBeInTheDocument();
+        expect(queryByTestId('lessons-library-course-array-index')).toBeNull();
+    });
+
+    test('so is the course of the URL, of the open challenge and the one opened before', () => {
+        const challenge = 'trace-table-l1-table';
+        [
+            { focusChallengeId: challenge, focusTarget: 'lesson' },
+            { currentChallengeId: challenge },
+            { openedJapaneseCourseId: 'trace-table' },
+        ].forEach((props) => {
+            const { getByTestId, unmount } = renderUnconnected(props);
+            fireEvent.click(getByTestId(TAB));
+            expect(getByTestId(TRACE)).toBeInTheDocument();
+            unmount();
+        });
     });
 });

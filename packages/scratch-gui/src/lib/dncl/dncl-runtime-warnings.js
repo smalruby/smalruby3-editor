@@ -13,7 +13,7 @@ const messages = defineMessages({
     indexOutOfRange: {
         id: 'gui.dnclRuntimeWarning.indexOutOfRange',
         defaultMessage:
-            '{expression}: the index {index} is out of range. {kind, select, string {{name} has {length} characters,} other {{name} has {length} items,}} {empty, select, yes {so no index can be used.} other {so the index goes from {first} to {last}.}} {operation, select, read {It goes on with {kind, select, string {an empty character} other {an empty value}}.} other {It goes on without doing anything.}}',
+            '{expression}: the index {index} is out of range. {kind, select, string {{name} has {length, plural, one {{length} character} other {{length} characters}},} other {{name} has {length, plural, one {{length} item} other {{length} items}},}} {empty, select, yes {so no index can be used.} other {so the index goes from {first} to {last}.}} {operation, select, stopped {It stopped here.} read {It goes on with {kind, select, string {an empty character} other {an empty value}}.} other {It goes on without doing anything.}}',
         description: 'A warning in the console when the index of a string or an array is out of range (check C1)',
     },
     indexNotInteger: {
@@ -26,14 +26,14 @@ const messages = defineMessages({
     listLimit: {
         id: 'gui.dnclRuntimeWarning.listLimit',
         defaultMessage:
-            '{expression}: an array can have up to {limit} items. {name} already has {length} items, so {result, select, add {it goes on without adding.} item {it goes on without inserting.} other {it inserts and removes the last item.}}',
+            '{expression}: an array can have up to {limit} items. {name} already has {length, plural, one {{length} item} other {{length} items}}, so {result, select, add {it goes on without adding.} item {it goes on without inserting.} other {it inserts and removes the last item.}}',
         description:
             'A warning in the console when an item is added to or inserted into an array that already has the most items (check C8)',
     },
     divisionByZero: {
         id: 'gui.dnclRuntimeWarning.divisionByZero',
         defaultMessage:
-            '{expression}: {operation, select, mod {the remainder of dividing by 0 cannot be found.} other {it cannot divide by 0.}} It goes on with {result} as the result.',
+            '{expression}: {operation, select, mod {the remainder of dividing by 0 cannot be found.} other {it cannot divide by 0.}} {stopped, select, yes {It stopped here.} other {It goes on with {result} as the result.}}',
         description: 'A warning in the console when a program divides by 0 with /, ÷ or ％ (check C3)',
     },
     textInCalculation: {
@@ -121,6 +121,16 @@ const stringOfLetterBlock = (blocks, blockId) => {
     return null;
 };
 
+/**
+ * What the program does after an index out of range.
+ * @param {object} event - The violation event.
+ * @returns {string} `stopped`, `read` (goes on with an empty value) or `other` (goes on doing nothing).
+ */
+const outcomeOf = (event) => {
+    if (event.stopped) return 'stopped';
+    return event.values.operation === 'read' ? 'read' : 'other';
+};
+
 DESCRIBERS.indexOutOfRange = (event, { indexBase, blocks }) => {
     const { kind, operation, index, length } = event.values;
     const isString = kind === 'string';
@@ -132,7 +142,7 @@ DESCRIBERS.indexOutOfRange = (event, { indexBase, blocks }) => {
         message: messages.indexOutOfRange,
         values: {
             kind: isString ? 'string' : 'list',
-            operation: operation === 'read' ? 'read' : 'other',
+            operation: outcomeOf(event),
             index: shown,
             length: String(length),
             empty: count > 0 ? 'no' : 'yes',
@@ -216,7 +226,11 @@ const calculationText = ({ operation, left, right }) =>
 
 DESCRIBERS.divisionByZero = (event) => ({
     message: messages.divisionByZero,
-    values: { operation: event.values.operation === 'mod' ? 'mod' : 'divide', result: String(event.values.result) },
+    values: {
+        operation: event.values.operation === 'mod' ? 'mod' : 'divide',
+        result: String(event.values.result),
+        stopped: event.stopped ? 'yes' : 'no',
+    },
     expression: calculationText(event.values),
 });
 

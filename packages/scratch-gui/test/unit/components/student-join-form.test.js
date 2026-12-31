@@ -152,3 +152,46 @@ describe('StudentJoinForm', () => {
         });
     });
 });
+
+describe('StudentJoinForm draft kept outside the form (#4144)', () => {
+    test('starts from initialCode', () => {
+        const { container } = renderForm({ initialCode: 'ab3' });
+        expect(getInput(container).value).toBe('ab3');
+    });
+
+    test('tells every change (normalized) to onCodeChange', () => {
+        const onCodeChange = jest.fn();
+        const { container } = renderForm({ onCodeChange });
+        fireEvent.change(getInput(container), { target: { value: 'AB３' } });
+        expect(onCodeChange).toHaveBeenLastCalledWith('ab3');
+    });
+
+    test('a code picked from the history is told to onCodeChange', () => {
+        const onCodeChange = jest.fn();
+        const { container } = renderForm({
+            onCodeChange,
+            joinCodeHistory: [{ joinCode: 'xyz789', className: '1年1組' }],
+        });
+        fireEvent.change(container.querySelector('[data-testid="classroom-join-history"]'), {
+            target: { value: 'xyz789' },
+        });
+        expect(onCodeChange).toHaveBeenLastCalledWith('xyz789');
+    });
+});
+
+// The form made again with the code typed so far (#4365): the student goes on typing where they
+// stopped. The input is centered, so a click in its middle would put the next letter in the middle.
+describe('StudentJoinForm made again with a code typed so far (#4365)', () => {
+    test('puts the focus on the input with the caret at the end', () => {
+        const { container } = renderForm({ initialCode: 'ab3' });
+        const input = getInput(container);
+        expect(document.activeElement).toBe(input);
+        expect(input.selectionStart).toBe(3);
+        expect(input.selectionEnd).toBe(3);
+    });
+
+    test('does not take the focus when nothing was typed', () => {
+        const { container } = renderForm();
+        expect(document.activeElement).not.toBe(getInput(container));
+    });
+});

@@ -96,4 +96,9 @@
         margin-top: calc(-1.125rem - var(--lesson-task-bar-height, 0rem));
         white-space: nowrap;
     }
+
+    /* The notice is over the menu bar here, so it would cover the first item of an opened menu */
+    .label.menu-open {
+        visibility: hidden;
+    }
 }

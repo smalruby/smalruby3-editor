@@ -12,8 +12,9 @@ smalruby3-editor の機能ドキュメントは **ユーザーストーリー単
 
 - [ブロックと Ruby の対応](ruby-editor/blocks-and-ruby.ja.md) — ブロックと Ruby の行き来のしかたと、よく使うブロックの Ruby の書き方（公開: `https://smalruby.app/guide/blocks-and-ruby/`）
 - [アーテックロボの使い方](extension-smalrubot-s1/guide.ja.md) — Studuino を準備して、ブロックや Ruby で動かす（公開: `https://smalruby.app/guide/artec-robo/`）
+- [小学生から楽しむ きらきら Ruby プログラミング](lessons/kirakira-ruby.ja.md) — 本の紹介。いまの画面とちがうところと、レッスンのつづきを学べる本の章（公開: `https://smalruby.app/guide/kirakira-ruby/`）
 
-この 2 つは smalruby.app の「使い方」（`/guide/`）として公開している。作り方と決まりは [`docs-site/`](docs-site/README.md)。
+この 3 つは smalruby.app の「使い方」（`/guide/`）として公開している。作り方と決まりは [`docs-site/`](docs-site/README.md)。
 - [Smalruby 言語仕様](smalruby-language-spec.ja.md) / [拡張機能](smalruby-language-spec-extensions.ja.md) — 使える Ruby の書き方と、すべての命令の一覧
 
 ## 機能ドキュメント一覧
@@ -117,6 +118,7 @@ smalruby3-editor の機能ドキュメントは **ユーザーストーリー単
 - [`ads/`](ads/) — Google 検索広告を出すかの検討の材料（Ad Grants の条件・狙う語・広告の文・飛び先と計測・費用と効果の見込み・設定の手順）
 - [`docs-site/`](docs-site/) — `docs/` の先生と学習者向けのページを smalruby.app の「使い方」（`/guide/`）として公開するしくみ（ビルド・URL・リンクの付けかえ）
 - [`school-setup/`](school-setup/) — 学校で導入するときの設定（通信を許可する宛先・Google の管理コンソール・Chrome のポリシー・Microsoft Entra ID）。学校の管理者に伝える表
+- [`security/data-placement.md`](security/data-placement.md) — データの置き場の方針（一時的な状態はブラウザ・一人ひとりの情報をサーバーに持たない）
 - [`architecture-overview.md`](architecture-overview.md) — モノレポ全体のアーキテクチャ概要 (パッケージ・インフラ・gem の関係 1 枚図)
 - [`adr/`](adr/) — Architecture Decision Records (Smalruby 独自の ADR)
 - [`maintenance/ci-runners.md`](maintenance/ci-runners.md) — GitHub Actions の runner の版固定（`ubuntu-latest` を使わない）

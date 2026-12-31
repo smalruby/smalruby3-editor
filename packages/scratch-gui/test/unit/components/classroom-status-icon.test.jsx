@@ -56,7 +56,7 @@ describe('ClassroomStatusIcon (#1196)', () => {
         submitted: 'Submitted',
         notSubmitted: 'Not submitted',
         returned: 'Returned',
-        kickRequested: 'Leave request',
+        kickRequested: 'Waiting for a seat',
         occupied: 'In use',
     };
 

@@ -138,9 +138,10 @@ const itemLine = (item, tail) =>
 // className はサーバーが未設定を '' に正規化して返しうる。
 const classTitle = className => `クラス: ${className || '(名称なし)'}`;
 
-// お知らせ送信 (notification center #1111): この課題を作った先生の
+// お知らせ送信 (notification center #1111): この課題を管理する先生の全員
+// （課題の持ち主・共同の先生と、課題が入っているクラスの持ち主・共同の先生）の
 // クラス管理画面右上「お知らせ」に届く。宛先はサーバー側で classroomId
-// から解決される（teacherSub は SPA に出さない）。
+// から解決される（teacherSub・メールは SPA に出さない）。
 const NotificationSendPanel = ({classroomId}) => {
     const [title, setTitle] = useState('運営からのお知らせ');
     const [message, setMessage] = useState('');
@@ -179,7 +180,8 @@ const NotificationSendPanel = ({classroomId}) => {
         >
             <h4>{'先生へのお知らせ'}</h4>
             <p className="admin-meta">
-                {'この課題を作成した先生のクラス管理画面（右上「お知らせ」）に届きます。'}
+                {'この課題を作成した先生と共同の先生の全員の、クラス管理画面（右上「お知らせ」）に届きます。'}
+                {'課題が入っているクラスを管理する先生も含みます。'}
             </p>
             <input
                 data-testid="classroom-admin-notify-title"
@@ -402,7 +404,7 @@ const ClassroomDetail = ({classroomId, onBack, onChanged}) => {
                         >
                             {detail.recommendedForSharing ?
                                 '共有推奨を取り消しますか？（先生には通知されません）' :
-                                'この課題の共有を推奨しますか？（作成した先生にお知らせが届き、課題にバナーが出ます）'}
+                                'この課題の共有を推奨しますか？（作成した先生と共同の先生の全員にお知らせが届き、課題にバナーが出ます）'}
                             <button
                                 data-testid="classroom-admin-recommend-confirm-yes"
                                 disabled={busy}

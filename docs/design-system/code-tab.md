@@ -101,6 +101,25 @@
 | 全画面の時の段（`.stage-header-wrapper-overlay`） | 地 `rgb(232, 237, 241)`（直書き。ペイントエディターの `$ui-background-blue` と同じ値）・`z-index: $z-index-stage-header` | | （撮っていない） |
 | 全画面のボタンのホバー、旗・止める・全画面のボタンのフォーカス | — | | |
 
+### メッシュブーストのロケット（`mesh-boost-indicator/`）
+
+スモウルビーの追加。**全画面のときだけ**、旗・止めるの次に出す（ふだんの画面・スマホの画面には出さない）。いつ出るかの正は [`../mesh-v2/boost.md`](../mesh-v2/boost.md)。
+
+見本: [`0208-boost-boosting-1280x800.png`](../mesh-v2/screenshots/0208-boost-boosting-1280x800.png)・[`0209-boost-resting-1280x800.png`](../mesh-v2/screenshots/0209-boost-resting-1280x800.png)
+
+| 状態 | 値 | トークン |
+|---|---|---|
+| 共通 | 高さ 2.25rem・左に `$space-small`・余白 `0 9px 0 5px`・ロケットの絵 26px・絵と文字の間 3px・文字 1.125rem の太字 | `$space-small`・`$font-weight-bold` |
+| ブースト中（**押せない表示**） | 枠の無い丸い札（角丸 1.125rem）。地は淡いオレンジ・文字は濃い茶。色の付いたロケットと「3分」（「分」は小さく） | `$color-boost-background`・`$color-boost-text`・`$font-size-small` |
+| 休み中（**押せる**） | 枠のあるボタン（角丸 6px）。灰色の眠っているロケットと「zz」 | `$color-text-muted`・`$color-surface`・`$color-text`・`$font-size-medium` |
+| 休み中のホバー | 地 | `$color-boost-hover` |
+| 休み中のフォーカス | `:focus-visible` で `outline: 2px solid`・`outline-offset: 2px` | `$color-primary` |
+
+- **押せる・押せないは、形で見分ける**: 押せない表示は枠の無い丸い札、押せるものは枠と小さい角丸。表示のほうは `role="img"` で、ボタンにしない。
+- **休み中の絵に一時停止の印を使わない**: 停止ボタンの隣に置くので、作品を一時停止するボタンと間違えられる。ロケットの形を残し、「眠っている」で伝える。
+- 残り時間は、数字だけにせず「分」を付ける（何の数字か分かるように）。
+- 始まった・終わったときに、アラートやモーダルを出さない。
+
 ## ステージ（`stage/stage.css`・`stage-wrapper/stage-wrapper.css`）
 
 ### ステージの大きさ（`lib/layout-constants.js`・`lib/screen-utils.js`）

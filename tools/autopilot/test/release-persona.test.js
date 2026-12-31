@@ -159,3 +159,24 @@ test('PERSONA_QUESTIONS は docs/personas/README.md の「3 つの観点」の�
     }
     assert.deepEqual(rc.PERSONA_QUESTIONS.map((q) => [q.label, q.who, q.text]), fromDocs);
 });
+
+test('normalizeReleaseReviewBody: 「今回は確かめない」（unverified）は OK の観点だけに付き、解決済みとは一緒にできない', () => {
+    const n = (r) => rc.normalizeReleaseReviewBody({ issue: 10, round: 5, source: 'page', results: [{ id: 'R1', ...r }] });
+    assert.deepEqual(n({ verdict: 'ok', unverified: true }).results, [{ id: 'R1', verdict: 'ok', note: '', unverified: true }]);
+    assert.equal('unverified' in n({ verdict: 'ok' }).results[0], false, '無いときは今までと同じ形');
+    assert.equal(n({ verdict: 'ng', unverified: true }).ok, false);
+    assert.equal(n({ verdict: 'ok', unverified: true, resolved: true }).ok, false);
+    assert.equal(n({ verdict: 'ok', unverified: 'yes' }).ok, false);
+});
+
+test('「今回は確かめない」は結果のコメントで OK と分けて数え、リリースを止めず、後回しにもしない', () => {
+    const results = [{ id: 'R1', verdict: 'ok', note: '' }, { id: 'R2', verdict: 'ok', note: '実機は見ない', unverified: true }];
+    const body = rc.renderReleaseReviewComment({ round: 5, results, comment: '', source: 'page' });
+    assert.match(body, /OK \*\*1\*\* \/ NG \*\*0\*\* \/ 確かめていない \*\*1\*\*/);
+    assert.match(body, /\*\*R2\*\*: ⏭️ 今回は確かめない/);
+    assert.deepEqual(rc.parseReleaseReview(body).results, results, '読み戻しても印が残る');
+    const plan = rc.planReleaseResult({ epic: 10, round: 5, review: { results, comment: '', source: 'page' }, points: [], existingBodies: [] });
+    assert.equal(plan.allOk, true);
+    assert.deepEqual(plan.later, [], 'メモがあっても、後で直すものとして扱わない');
+    assert.deepEqual(plan.unverified, [{ point: 'R2', title: 'R2', note: '実機は見ない' }]);
+});

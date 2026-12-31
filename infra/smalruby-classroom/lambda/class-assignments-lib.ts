@@ -16,6 +16,32 @@ export type ClassAssignmentStatus = 'todo' | 'inProgress' | 'submitted' | 'retur
 /** ［いまの様子］で「いま開いている」とみなす時間（ミリ秒）。 */
 export const PRESENCE_WINDOW_MS = 60 * 60 * 1000;
 
+/**
+ * 席を引き継げるまでの時間（#5375）。前の端末がこの時間使われていなければ、別の端末が同じ出席番号に
+ * 待たずに入れる。夜寝る前まで使った Chromebook を、朝忘れた生徒が、1 時間目に借りた端末で入れる長さ。
+ */
+export const SEAT_TAKEOVER_MS = 8 * 60 * 60 * 1000;
+
+/**
+ * 引き継げる席の、最後に使った時刻の境目。席の行の `lastActiveAt` がこれ以前なら引き継げる。
+ * `lastActiveAt` は ISO 8601（UTC）なので、文字のまま比べられる（条件付きの書きこみにもそのまま使う）。
+ * @param nowMs - いまの時刻
+ * @returns 境目の時刻（ISO 8601）
+ */
+export function seatTakeoverCutoff(nowMs: number): string {
+  return new Date(nowMs - SEAT_TAKEOVER_MS).toISOString();
+}
+
+/**
+ * その席を別の端末が引き継げるか。`lastActiveAt` の無い行は、いつ使ったか分からないので引き継げない。
+ * @param row - 席の行（ClassroomMemberships）
+ * @param nowMs - いまの時刻
+ * @returns 引き継げるなら true
+ */
+export function isSeatTakeoverable(row: Record<string, unknown>, nowMs: number): boolean {
+  return typeof row.lastActiveAt === 'string' && row.lastActiveAt <= seatTakeoverCutoff(nowMs);
+}
+
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**

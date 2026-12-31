@@ -88,6 +88,17 @@ test('applyEpicTopicSync: CI が落ちたら直す worker を始め、空きが�
     assert.deepEqual([b.calls.fixes.length, s2.topicSyncs[3138].syncPr, !!s2.topicSyncs[3138].running], [0, 5070, false]);
 });
 
+test('applyEpicTopicSync: 1 つ落ちてもほかのチェックが走っているあいだは、人間に渡さずに待ち、そろったら直し始める', async () => {
+    let facts = { ...failing, statusCheckRollup: [check('lint', 'FAILURE'), running('unit')] };
+    const a = applyDeps({ getPrMergeFacts: async () => facts });
+    const s = tracked();
+    await em.applyEpicTopicSync([], cfg, s, quiet, a.deps);
+    assert.deepEqual([a.calls.fixes.length, a.calls.posts.length, !!s.topicSyncs[3138].handedOff], [0, 0, false]);
+    facts = failing;
+    await em.applyEpicTopicSync([], cfg, s, quiet, a.deps);
+    assert.deepEqual([a.calls.fixes.length, a.calls.posts.length], [1, 0]);
+});
+
 test('applyEpicTopicSync: 再起動しても回数を PR の目印から数え、2 回済みなら分かったことを添えて渡す', async () => {
     const a = applyDeps({ listIssueComments: async (r, n) => (n === 5070
         ? [1, 2].map((k) => ({ body: ep.topicSyncFixMarker(5070, k), user: BOT })) : []) });

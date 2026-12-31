@@ -152,15 +152,19 @@ const LessonReadinessCheck = ({
         >
             {/* 問いのブロックの絵（スクリプトが 2 つなら左と右に並べる。変換できなかったときは文だけ） */}
             <div className={styles.blocks} data-testid="lesson-readiness-check-blocks">
-                {scratchBlocks
+                {scratchBlocks && place
                     ? blocksXmls.map((xml, i) => (
                           <div
-                              // スクリプトの並びは問いごとに決まっている
-                              key={i}
+                              // スクリプトの並びは問いごとに決まっている。絵は描いたときの幅に合わせて縮めるので、
+                              // 札の幅が変わったら（スマホの向き）描き直す。幅を測る前には描かない（2 回描かないように）
+                              key={`${i}-${place.width}`}
                               className={styles.script}
                           >
+                              {/* ヒントと同じく、字が読める大きさ（0.55 倍）より小さくしない。入らない分は枠の中を
+                                  横にスクロールする（#5542） */}
                               <LessonHintBlocks
                                   colorMode={colorMode}
+                                  keepReadable
                                   mediaPath={mediaPath}
                                   scratchBlocks={scratchBlocks}
                                   xml={xml}

@@ -118,6 +118,20 @@ function humanAction(it, ctx) {
             'AI が develop を topic ブランチに取り込む PR を作り、コンフリクトを解消する。CI が通れば topic にマージする。🙋 と Status はそのまま（済んだら最後の確認へ）',
             askedNote + 'PR #' + openPr.number + ' が develop とコンフリクトしている。確かめる前に解消が要る', 'resolve', prUrl, [it.issue]))
         : null);
+    // 答えを渡して、AI が続きを始めるのを待っている（#5614）。届いたことと待っている理由を見せ、始める前なら取り消せる
+    if (ai === 'Release Check' && !it.hitl && it.releaseHandover) {
+        const at = new Date(it.releaseHandover.at).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' });
+        const h = it.releaseHandover;
+        const wait = 'AI が続きを始める順番を待っています' + (c.waitWhy ? '（' + c.waitWhy + '）' : '');
+        const now = h.read === 'pending' ? '確認ページの答えを読んで、Issue に書いています'
+            : h.read === 'done' ? '答えは Issue に書きました。' + wait
+                : h.read === 'failed' ? '⚠️ 答えを Issue に書けませんでした（' + (h.readError || '理由が分かりません') + '）。続きの作業がもう一度読みます。すぐ試すときは、取り消してから押し直してください。' + wait
+                    : wait;
+        return phase('final-check', r('handed', '渡すのを取り消す',
+            '🙋 を付け直し、「答えを AI に渡す」を押す前に戻す。確認ページで送った答えは残る。答えを変えるときは、戻したあと ⋯ の「確認の結果を書く」を使う',
+            '答えを受け取りました（' + at + '）。' + now,
+            'undo-handover', null, [it.issue]));
+    }
     if (ai === 'Release Check' && it.hitl) {
         const conflicted = conflictRow();
         if (conflicted) return conflicted;
@@ -165,6 +179,11 @@ function humanAction(it, ctx) {
         return phase('final-check', r('go', '続きを始めてもらう', '🙋 を外す。AI がリリース確認を続きから進める',
             'リリース確認を時間切れで区切った。続けてよいかのゴーサイン待ち',
             delegateOk ? 'delegate' : 'open', delegateOk ? null : issueUrl, delegateOk ? [it.issue] : []));
+    }
+    // Backlog に置いた分解済みの EPIC（フォローアップの EPIC・止めた EPIC）は、始める時期を人間が決める。
+    // 「AI が進めています」とも、子をまとめて任せる行とも出さない
+    if (decomposed && s === 'Backlog') {
+        return r('idle', null, null, 'まだ始めていない EPIC（Backlog）。始めるときは、分け方を相談してから Status を In Progress に動かす');
     }
     if (decomposed) {
         const go = kids.filter(goKid).sort((a, b) => a.issue - b.issue);
@@ -349,6 +368,8 @@ function forYouModel(board, opts) {
     for (const g of Array.isArray(d.epicGroups) ? d.epicGroups : []) if (g && g.epic != null) decisionsOf[g.epic] = g.pendingDecisions || 0;
     const rank = (p) => ({ P0: 0, P1: 1, P2: 2, P3: 3 }[p] == null ? 4 : { P0: 0, P1: 1, P2: 2, P3: 3 }[p]);
     const prio = (it) => (it.effectivePriority && it.effectivePriority.priority) || it.priority || null;
+    const whyOf = {};
+    for (const w of (d.schedule && d.schedule.waiting) || []) if (w) whyOf[w.issue] = w.why;
     const rows = [];
     const toRow = (it, a) => Object.assign({
             issue: it.issue, title: it.title || '', url: it.url || null, priority: prio(it),
@@ -366,6 +387,12 @@ function forYouModel(board, opts) {
         });
         if (!a) continue;
         rows.push(toRow(it, a));
+    }
+    // 渡した答えを AI が読むのを待っている EPIC（#5614）。人間の番ではないので数えない
+    for (const it of items) {
+        if (!it.releaseHandover || it.hitl || running.indexOf(it.issue) >= 0 || rows.some((w) => w.issue === it.issue)) continue;
+        const a = humanAction(it, { kids: kidsOf[it.issue] || [], running, questions: asked, repoUrl: o.repoUrl, now: o.now, waitWhy: whyOf[it.issue] });
+        if (a && a.kind === 'handed') rows.push(toRow(it, a));
     }
     // 🙋 なしの Backlog の Issue（#3167）: 人間の番ではない（humanWait に無い）が、始めてよければ AI に渡せる。
     // たたんだ「AI に始めてもらえる」の欄に出し、件数には入れない
@@ -390,6 +417,7 @@ function forYouModel(board, opts) {
         { kind: 'go', verb: 'ゴーサインを出す', why: '作業の中身は決まっている。始めてよいかだけを決める' },
         { kind: 'decompose', verb: '分解を始めるか決める', why: 'まだ分けていない EPIC。始めると AI が sub-issue に分ける' },
         { kind: 'hand', verb: '人間の作業', why: 'AI にはできない作業。済んだら閉じる' },
+        { kind: 'handed', verb: 'AI に渡した', why: '答えは届いている。AI が続きを始めるまでは取り消せる' },
     ];
     const sections = SECTIONS.map((s) => Object.assign({}, s, { rows: shown.filter((w) => w.kind === s.kind).sort(order) }))
         .filter((s) => s.rows.length);

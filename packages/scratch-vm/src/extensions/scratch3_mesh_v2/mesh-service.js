@@ -18,6 +18,7 @@ const { BroadcastReceiverMixin } = require('./broadcast-receiver');
 const { EventSenderMixin } = require('./event-sender');
 const { GroupLifecycleMixin } = require('./group-lifecycle');
 const { StatusHistoryMixin } = require('./status-history');
+const { BoostMixin } = require('./boost');
 
 /**
  * Parses an environment variable as an integer with validation.
@@ -70,6 +71,8 @@ class MeshV2Service {
         this.dataSyncTimer = null;
         this.joinDataSyncTimers = [];
         this.pollingTimer = null;
+        this._pollsInFlight = 0;
+        this._forgetPolledEvents();
 
         // Last data send promise to track completion of the most recent data transmission
         this.lastDataSendPromise = Promise.resolve();
@@ -172,6 +175,9 @@ class MeshV2Service {
          * @private
          */
         this._reportDataBound = this._reportData.bind(this);
+
+        // メッシュブーストモード (#5221)
+        this._initBoost();
 
         this.disconnectCallback = null;
 
@@ -352,6 +358,8 @@ class MeshV2Service {
 
         // キューをクリア
         this.pendingBroadcasts = [];
+        // まだ送っていないメッセージを、次のグループに送らない (#5257)
+        this.eventQueue = [];
         this.batchStartTime = null;
         this.lastBroadcastOffset = 0;
 
@@ -373,6 +381,9 @@ class MeshV2Service {
         this.forgetGroupNodes();
         this.lastSentData = {};
         this.latestQueuedData = {};
+        // 次のグループのメッセージが、前のグループの変数の返事を待たないようにする (#5237)
+        this.lastDataSendPromise = Promise.resolve();
+        this._resetBoost();
     }
 }
 
@@ -389,5 +400,6 @@ Object.assign(MeshV2Service.prototype, BroadcastReceiverMixin);
 Object.assign(MeshV2Service.prototype, EventSenderMixin);
 Object.assign(MeshV2Service.prototype, GroupLifecycleMixin);
 Object.assign(MeshV2Service.prototype, StatusHistoryMixin);
+Object.assign(MeshV2Service.prototype, BoostMixin);
 
 module.exports = MeshV2Service;

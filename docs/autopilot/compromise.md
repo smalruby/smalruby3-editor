@@ -19,6 +19,15 @@ autopilot は公開リポジトリの文を読んで動くので、**動いて�
 タスクの Issue は、AI が下書きを見せ、人間が認めたものを、ホストの AI が人間の名義で作る（コンテナの AI は作らない）。
 動かす条件は [`learnings-and-tasks.md`](./learnings-and-tasks.md) の「人間の名義だけで動く」。
 
+## worker を人間のメモリに触れさせない
+
+人間のメモリ（`~/.claude/projects/*/memory/`）には公開しない情報があり、書きかえられると、次に読む人間のセッションまで操られる。
+worker の起動のたびに、目次を読み込まず（`autoMemoryEnabled: false`）、読み書きを拒否する（`src/worker-memory.js`。開発者の
+`settings.json` では緩められない）。worker に要る知識は、メモリではなく、手順書か docs に書く。
+
+**これは足しの守りで、越えられる。** worker は root で動き、人間のセッションと同じコンテナにいる。`Read` や Bash の `cat`・`ls` は
+止まるが、`node` で開くと読める（実測）。確かに止めるには、メモリをコンテナに置かないか、worker を別の利用者・別のコンテナで動かす。
+
 ## 毎日の見張り
 
 GitHub Actions の `autopilot-watch`（`.github/workflows/autopilot-watch.yml`）が毎日 1 回（6:40 JST ごろ。GitHub が遅らせることがある）、
@@ -66,6 +75,7 @@ Bot のふだんと違う動きを探す。コンテナの外で、develop の�
 
 | ファイル | 中身 |
 |---|---|
+| `tools/autopilot/src/worker-memory.js` | worker を人間のメモリに触れさせない起動設定 |
 | `.github/workflows/autopilot-watch.yml` | 毎日の起動・PR でのテストと試し流し |
 | `scripts/autopilot-watch/autopilot-watch.mjs` | 見張りの判断と GitHub の読み取り・知らせ |
 | `scripts/autopilot-watch/autopilot-watch.test.mjs` | 判断のテスト（`node --test`） |

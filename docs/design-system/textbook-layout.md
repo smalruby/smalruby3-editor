@@ -78,11 +78,14 @@ reducer が React の hooks や UI の部品を読みこまないように、hoo
 | `smalruby:classroom:lastSeats`（前に座った席） | localStorage | 生徒 | 抜けても残る | `lib/classroom-last-seats-storage.js` |
 | `smalruby:lessonAssignmentConsent`（課題のレッスン） | localStorage | 生徒 | 残る（上限 50） | `lib/lessons/lesson-progress-sync.js` |
 | `smalruby:classroomTeacher`（先生のログインの記録） | localStorage | 先生 | ログアウト・復元の失敗で消える | `lib/classroom-teacher-session.js` |
-| `smalruby:classroomTeacherToken` | sessionStorage | 先生 | タブを閉じると消える | `lib/classroom-teacher-session.js` |
+| `smalruby:classroomTeacherToken` | sessionStorage | 先生 | ログアウト・ログイン切れ・タブを閉じると消える | `lib/classroom-teacher-session.js` |
 | `smalruby:classroomTeacherPanelPosition` | localStorage | 先生 | 残る | `lib/classroom-teacher-storage-keys.js` |
-| `smalruby:classroomNotifications` | localStorage | 先生 | 残る | `lib/classroom-teacher-storage-keys.js` |
-| `smalruby:sharedAuthorProfile` | localStorage | 先生 | 残る | `lib/shared-author-profile.js` |
+| `smalruby:classroomNotifications` | localStorage | 先生 | ログアウト・ログイン切れで消える | `lib/classroom-teacher-storage-keys.js` |
+| `smalruby:sharedAuthorProfile` | localStorage | 先生 | ログアウト・ログイン切れで消える | `lib/shared-author-profile.js` |
 | `smalruby:classroom:standardSchool`（標準課題の学校の種類） | localStorage | 先生 | 残る | `lib/classroom-standard-school-storage.js` |
+| `smalruby:classroomStandardPlans`（割り当ての途中の標準課題） | localStorage | 先生 | 残る | `lib/classroom-standard-plan-storage.js` |
+| `smalruby:classroomStandardNotes`（割り当てで「なにもしない」と決めた印・席の数を変えた理由） | localStorage | 先生 | 残る | `lib/classroom-standard-note-storage.js` |
+| `smalruby:classroom:googleImportSearch`（Google Classroom から取り込む画面で探した言葉。先生ごと） | localStorage | 先生 | 残る | `lib/classroom-google-import-storage.js` |
 | `smalruby:classroom:sharedRecommendLater`（推薦の［あとで］） | localStorage | 先生 | 残る | `lib/shared-recommend-later-storage.js` |
 | `smalruby:classroomOverallGrade:<クラス>`（総合の評価の設定） | localStorage | 先生 | 残る | `lib/classroom-teacher-storage-keys.js` |
 | URL の `?classcode=` | URL | 生徒 | 参加で消費 | — |
@@ -133,7 +136,7 @@ URL の `?features=handy` で開いたときは、上の表より優先して入
 |---|---|---|
 | `reducers/textbook-layout.js`（始めの状態・`SET_HANDY_FEATURES`・`SET_BACKPACK_HAS_CONTENTS`） | 読む・書く | 読む |
 | `lib/reset-display.js`（表示の設定をリセット） | 書く（`false`。中身が無いときだけ） | 読む |
-| `lib/reset-all.js`（すべての設定と記録をリセット） | 消す（中身が無いときだけ） | 読む・消す（中身が無いときだけ） |
+| `lib/reset-all.js`（すべての設定と記録をリセット） | 消す（始めるのは中身が無いときだけ） | 読む・消す（中身が無いときだけ） |
 | `containers/backpack-contents-watcher.jsx` | — | 読む |
 | `lib/backpack-api.js`（入れる・出す・一覧） | — | 読む・書く（入れる・出すで知らせる） |
 | `lib/backpack-mesh-v1-migration.js` | — | 読む・書く（中身の数は変えないので知らせない） |
@@ -185,6 +188,8 @@ URL の `?features=handy` で開いたときは、上の表より優先して入
 - **残すもの**: パソコンや Google ドライブに保存した作品・クラスに提出した作品・同じ場所のほかのアプリのキー。
 - **クラスに参加しているとき**は、先にクラスから出て席を空ける（端末の記録だけを消すと、先生の画面で席が使用中のまま残る）。
   通信できないときも、5 秒で待つのをやめて端末の記録は消す。
+  待っているあいだに別のタブでバックパックに物を入れても、止めずに、**バックパックだけを残して**ほかを全部消す
+  （席は空いたので、前の人のクラスの名前・出席番号を端末に残さない）。中身があれば便利な機能は入で始まるので、バックパックは見えるまま。
 - **先生の端末**では、ログインの記録と、総合の評価の設定（この端末にだけある）を、名前を出してから消す。
 - **消したあと**は、URL のクエリとハッシュを外して読み込み直す（クエリに残ったタブ・クラス・作品の指定で始まらないように）。
   閉じていく画面が古い値を書き戻すことがあるので、`pagehide` でもう一度消す。
@@ -264,7 +269,7 @@ URL の `?features=handy` で開いたときは、上の表より優先して入
 | 使えない時刻 | 日本語モードで使えない拡張機能を足した。使えないブロックを置いた・クリックして実行した。ルビーのタブで使えない命令を書いてブロックになった。そのようなブロックの入った作品を開いた（印のある作品は除く） |
 
 - 甲子園とコンソールは、使えない拡張機能に数えない（`DNCL_EXTENSIONS` と同じ一覧）。アーテックロボは数える（通常モードで足しても押せなくなる）。
-- Studuino モード（書きこんで動かす）の間は、この時刻と関係なく日本語のタブを押せない（「それでも切り替える」も出さない。`docs/studuino-mode/README.md` の「日本語モードとは同時に使わない」）。
+- Studuino モード（書きこんで動かす）の間は、この時刻と関係なく日本語のタブを押せない（「それでも切り替える」も出さない。`docs/studuino-mode/mode.md` の「日本語モードとは同時に使わない」）。
 - 判定: 使える時刻から `JAPANESE_TAB_LOCK_MINUTES` 分のあいだは押せる（使えない時刻より優先する）。そうでなく、
   使えない時刻から `JAPANESE_TAB_LOCK_MINUTES` 分のあいだは押せず、知らせを出す。
 - `JAPANESE_TAB_LOCK_MINUTES` はビルドの値（repo の Variables）。既定は 35（50 分の授業で生徒が触る時間の最大）。最後の操作から数えるので、90 分の授業でも困らない。

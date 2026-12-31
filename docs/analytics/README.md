@@ -31,7 +31,7 @@ GA4（プロパティ smalruby.app / 測定 ID G-94VC8N0J4K）
 - **エディタのほかの静的なページ**（学校の導入のページ `school/`・標準課題 `assignments/`・`pages/` の `about.html` などの検索に載せるページ）は、html-webpack-plugin を通らないので、ページの `<head>` の先頭に置き場（`<!--__SMALRUBY_GTM__-->`）を書き、webpack のコピーが同じ GTM のスニペットに置きかえる（`school/src/gtm.cjs`。`GTM_ID` が無ければ何も入れない）。学校の導入のページのスクリプトは `window.dataLayer` に直接 push する（`analytics.js` は通らない）。標準課題と `pages/` のページはイベントを送らず、GA4 の設定のタグのページの表示だけが数えられる（検索から来た人を数えるため・[`seo/README.md`](../seo/README.md)）。
 - **GTM が読み込まれるのは本番（develop のビルド）だけ**。`GTM_ID` は `.github/workflows/ci-cd.yml` で develop のときだけ渡す。ブランチのプレビュー（`preview.smalruby.app`）と開発サーバーには GTM が無いので、GA4 には送られない（`docs/infra/stg-prod-differences.md`）。
 - 追加の項目は、`label` に詰めずに dataLayer の項目として同じ push に入れる。GTM の data layer は前の push の値を上書きされるまで覚えているため、`analytics.js` は前のイベントで入れた項目を、それを入れないあとのイベントで `undefined` に戻す。
-- category ごとに「いつも同じ項目を全部入れ、使わない項目は `undefined` にする」決まりにしている（`lessons` は 6 個、`classroom_student` は 18 個）。同じ category の中で前の値が残らないようにするため。
+- category ごとに「いつも同じ項目を全部入れ、使わない項目は `undefined` にする」決まりにしている（`lessons` は 6 個、`classroom_student` は 17 個）。同じ category の中で前の値が残らないようにするため。
 
 ## いまの設定
 
@@ -74,15 +74,31 @@ GA4（プロパティ smalruby.app / 測定 ID G-94VC8N0J4K）
 | `ruby_tab` | `containers/ruby-tab.jsx` | [`ruby-editor/`](../ruby-editor/) | ✅ |
 | `rubytee` | （いまのコードには無い） | [`rubytee/`](../rubytee/) | ✅ |
 | `classroom` | `containers/classroom-modal.jsx`（`join` / `submit`） | [`classroom/`](../classroom/) | ✅ |
-| `classroom_student` | `lib/classroom-student-analytics.js` | [`classroom/ui-ux.md`](../classroom/ui-ux.md) の「GA の計測（生徒の参加〜提出）」 | ✅ |
+| `classroom_student` | `lib/classroom-student-analytics.js` | [クラス管理の画面カタログ](../classroom/screens/student-analytics.md) の「GA の計測（生徒の参加〜提出）」 | ✅ |
 | `google_drive` | `containers/google-drive-saver-hoc.jsx` | [`google-drive/`](../google-drive/) | ✅ |
 | `mesh_v2` / `smalrubot_s1` | `containers/connection-modal.jsx` | [`mesh-v2/`](../mesh-v2/)・[`extension-smalrubot-s1/`](../extension-smalrubot-s1/) | ✅ |
-| `lessons` | `lib/lessons/lesson-analytics.js`（右クリックのアクティビティ図 `activity_diagram_open` は `containers/block-activity-diagram.jsx` から、関連する教材の `material_open` は `containers/lessons-library.jsx`・`containers/lesson-goal-watcher.jsx` から、`?lesson=` の URL で開いた `url_open` は `lib/lessons/lesson-url.js` から） | [`lessons/README.md`](../lessons/README.md) の「GA の計測」 | ✅ |
+| `lessons` | `lib/lessons/lesson-analytics.js`（右クリックのアクティビティ図 `activity_diagram_open` は `containers/block-activity-diagram.jsx` から、関連する教材の `material_open` は `containers/lessons-library.jsx`・`containers/lesson-goal-watcher.jsx` から、`?lesson=` の URL で開いた `url_open` は `lib/lessons/lesson-url.js` から、答えを書く問題の初めの答え `first_answer_ok` / `first_answer_ng` は `containers/lesson-answer.jsx` から） | [`lessons/README.md`](../lessons/README.md) の「GA の計測」 | ✅ |
 | `welcome` | `components/welcome-tooltip/`・`containers/welcome-modal-hoc.jsx` | [`welcome/README.md`](../welcome/README.md) の「GA4 イベント」 | ✅ |
 | `menu_item` | `lib/menu-item-analytics.js`（`components/menu/menu.jsx` の `MenuItem` の `analyticsId`・`components/menu-bar/menu-bar.jsx` の「レッスン」「クラス」のボタンから） | [`menu-bar/README.md`](../menu-bar/README.md) の「GA の計測」 | ✅ |
+| `menu_item`（`label` が `stage`） | `lib/stage-full-screen-analytics.js`（`containers/stage-header.jsx` から） | 下の「全画面のボタン」 | ✅（`menu_item` と同じ。設定は足していない） |
 | `tutorial_url` | `lib/tutorial-url-analytics.js`（`lib/tutorial-from-url.js` から） | [`tutorial/README.md`](../tutorial/README.md) の「GA の計測」 | ✅ |
 | `school_setup` | `school/src/build.mjs`（静的なページ `smalruby.app/school/`・`/school/mesh/` の中のスクリプト。GTM はビルドのコピーで入れる・`school/src/gtm.cjs`） | [`school-setup/README.md`](../school-setup/README.md) の「GA の計測」 | ✅（専用のタグ「GA4 - school_setup」とトリガー「CE - school_setup」。共通のタグは 25 個で上限のため、共通のトリガーの正規表現には**足さない**） |
 | `extensions` / `library` / `open_debug_modal` / `close_debug_modal` / `change_topic_debug_modal` | upstream のコード | — | ❌（upstream のイベント。数えていない） |
+
+#### 全画面のボタン（`menu_item`・`label` = `stage`）
+
+ステージの右上の「全画面」のボタンを押した数。どんなときに押されるかを、`action` の名前で分ける。
+
+| `action` | 課題に入っている | メッシュにつながっている |
+|---|---|---|
+| `stage_full_screen` | — | — |
+| `stage_full_screen_class` | ✅ | — |
+| `stage_full_screen_mesh` | — | ✅ |
+| `stage_full_screen_class_mesh` | ✅ | ✅ |
+
+- 全画面から戻したこと・全画面にしていた時間は数えない。先生がクラス管理にログインしているあいだは送らない。
+- スマホの画面の再生（押すと全画面になる）は、このボタンではないので数えない。
+- 押した数の合計は、`label` が `stage` のものを足す。メニューの項目の数を見るときは、`label` が `stage` のものを除く。
 
 ### 項目の一覧（データレイヤー変数 = タグのパラメータ = GA4 のカスタム定義）
 
@@ -95,7 +111,7 @@ GA4（プロパティ smalruby.app / 測定 ID G-94VC8N0J4K）
 | `minutes` | `classroom_student` | **指標**（分） |
 | `school_page` / `depth` / `feature` / `checked` / `features` | `school_setup`（専用のタグ「GA4 - school_setup」だけに入れる） | ディメンション |
 | `from` / `result` | `classroom_student`・`school_setup`（同じ意味で共有する） | ディメンション |
-| `previous_seat` / `previous_taken` / `is_previous` / `after_guide` / `main` / `others_count` / `kind` / `via` / `others_opened` / `button` / `state` / `reason` / `step` / `first` | `classroom_student` | ディメンション |
+| `previous_seat` / `previous_taken` / `is_previous` / `main` / `others_count` / `kind` / `via` / `others_opened` / `button` / `state` / `reason` / `step` / `first` | `classroom_student` | ディメンション |
 
 - 同じ名前の項目は category をまたいで 1 つの変数・1 つのカスタム定義を共有する（`seconds` など）。意味が同じものだけを同じ名前にする。
 - 種類の少ない数（`page`・`others_count`）は、内訳に使えるようにディメンションにした。時間（`seconds`・`minutes`）は種類が多いので指標にした。
@@ -105,7 +121,7 @@ GA4（プロパティ smalruby.app / 測定 ID G-94VC8N0J4K）
 | 探索 | タブ | ステップ（どれもイベント名 `classroom_student`） |
 |---|---|---|
 | 生徒の参加〜提出（classroom_student） | 参加〜提出 | `join_code`（`result=ok`）→ `seat_view` → `seat_select`（`result=ok`）→ `start_view` → `start_choose` → `submit_open` → `submit_result`（`result=done`） |
-| 同上 | おかえりなさい | `welcome_view` → `welcome_action` → `submit_open` → `submit_result`（`result=done`） |
+| 同上 | おかえりなさい | `welcome_view` → `welcome_action` → `submit_open` → `submit_result`（`result=done`）。クラスのストリームに置きかわったおかえりなさいもふくむ（`main=today` で見分ける）。リロードしたあとに自動で出した回は `welcome_view` の `via=auto`、自分で開いた回などは `via=menu` |
 
 - どちらもオープンファネル（途中のステップから入った人も数える）で、経過時間を出す。内訳は「デバイス カテゴリ」。
 - ステップの条件は「イベント名」AND「カスタム ディメンション `action` が完全一致」（必要なら AND `result`）。
@@ -199,3 +215,4 @@ PR の本文の「人間の作業」に、次のうち要るものを書く。GT
 | `packages/scratch-gui/src/lib/lessons/lesson-analytics.js` | `lessons` のイベント |
 | `packages/scratch-gui/src/lib/classroom-student-analytics.js` | `classroom_student` のイベント |
 | `packages/scratch-gui/src/lib/menu-item-analytics.js` | `menu_item` のイベント |
+| `packages/scratch-gui/src/lib/stage-full-screen-analytics.js` | `menu_item` のうち、全画面のボタンのイベント |

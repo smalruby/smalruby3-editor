@@ -713,7 +713,7 @@
     "blocks": "data_deletealloflist(LIST = @_array_Kaisuu_) #\"サイコロを振って出た目を数える（乱数）\\n@ruby:array:literal:6\"\ndata_addtolist(LIST = @_array_Kaisuu_, ITEM: \"0\") #\"@ruby:array:literal:element\"\ndata_addtolist(LIST = @_array_Kaisuu_, ITEM: \"0\") #\"@ruby:array:literal:element\"\ndata_addtolist(LIST = @_array_Kaisuu_, ITEM: \"0\") #\"@ruby:array:literal:element\"\ndata_addtolist(LIST = @_array_Kaisuu_, ITEM: \"0\") #\"@ruby:array:literal:element\"\ndata_addtolist(LIST = @_array_Kaisuu_, ITEM: \"0\") #\"@ruby:array:literal:element\"\ndata_addtolist(LIST = @_array_Kaisuu_, ITEM: \"0\") #\"@ruby:array:literal:element\"\ndata_setvariableto(VARIABLE = @i, VALUE: \"1\")\ncontrol_repeat_until(CONDITION: operator_not(OPERAND: operator_or(OPERAND1: operator_lt(OPERAND1: @i, OPERAND2: \"60\") #\"@ruby:operator:<=:1\", OPERAND2: operator_equals(OPERAND1: @i, OPERAND2: \"60\") #\"@ruby:operator:<=:1\") #\"@ruby:operator:<=:1\")) {\n  data_setvariableto(VARIABLE = @me, VALUE: operator_random(FROM: 1, TO: 6))\n  data_replaceitemoflist(LIST = @_array_Kaisuu_, INDEX: @me, ITEM: operator_add(NUM1: data_itemoflist(LIST = @_array_Kaisuu_, INDEX: @me), NUM2: 1))\n  data_changevariableby(VARIABLE = @i, VALUE: 1)\n} #\"@ruby:syntax:while\"\nsmalrubyConsole_print(TEXT: data_listcontents(LIST = @_array_Kaisuu_))",
     "shown": {
       "ruby": "# サイコロを振って出た目を数える（乱数）\n@_array_Kaisuu_ = [0, 0, 0, 0, 0, 0]\n@i = 1\nwhile @i <= 60\n  @me = rand(1..6)\n  @_array_Kaisuu_[@me - 1] = @_array_Kaisuu_[@me - 1] + 1\n  @i += 1\nend\nconsole.puts(@_array_Kaisuu_)",
-      "ja": "# サイコロを振って出た目を数える（乱数）\nKaisuu = [0, 0, 0, 0, 0, 0]\ni を 1 から 60 まで 1 ずつ増やしながら繰り返す:\n    me = 乱数(1..6)\n    Kaisuu[me - 1] = Kaisuu[me - 1] + 1\n表示する(Kaisuu)",
+      "ja": "# サイコロを振って出た目を数える（乱数）\nKaisuu = [0, 0, 0, 0, 0, 0]\ni を 1 から 60 まで 1 ずつ増やしながら繰り返す:\n    me = 乱数(1, 6)\n    Kaisuu[me - 1] = Kaisuu[me - 1] + 1\n表示する(Kaisuu)",
       "errors": []
     }
   },
@@ -1289,7 +1289,7 @@
     "blocks": "data_setvariableto(VARIABLE = @b, VALUE: operator_subtract(NUM1: 0, NUM2: operator_random(FROM: 1, TO: 10)) #\"@ruby:unary_minus\")",
     "shown": {
       "ruby": "@b = -rand(1..10)",
-      "ja": "b = -乱数(1..10)",
+      "ja": "b = -乱数(1, 10)",
       "errors": []
     }
   },
@@ -1513,7 +1513,7 @@
     "blocks": "data_setvariableto(VARIABLE = @b, VALUE: operator_mathop(OPERATOR = \"floor\", NUM: operator_random(FROM: 1, TO: 10)) #\"@ruby:method:to_i\")",
     "shown": {
       "ruby": "@b = rand(1..10).to_i",
-      "ja": "b = 整数(乱数(1..10))",
+      "ja": "b = 整数(乱数(1, 10))",
       "errors": []
     }
   },
@@ -1695,7 +1695,7 @@
     "blocks": "data_setvariableto(VARIABLE = @b, VALUE: operator_mathop(OPERATOR = \"floor\", NUM: operator_multiply(NUM1: operator_random(FROM: 1, TO: 10), NUM2: 2)) #\"@ruby:method:to_i\")",
     "shown": {
       "ruby": "@b = (rand(1..10) * 2).to_i",
-      "ja": "b = 整数(乱数(1..10) * 2)",
+      "ja": "b = 整数(乱数(1, 10) * 2)",
       "errors": []
     }
   },
@@ -2677,7 +2677,7 @@
     "blocks": "smalrubyConsole_print(TEXT: operator_join(STRING1: operator_join(STRING1: operator_random(FROM: 1, TO: 10), STRING2: \"\") #\"@ruby:method:to_s\", STRING2: \"個\"))",
     "shown": {
       "ruby": "console.puts(rand(1..10).to_s + \"個\")",
-      "ja": "表示する(乱数(1..10), \"個\")",
+      "ja": "表示する(乱数(1, 10), \"個\")",
       "errors": []
     }
   },
@@ -6479,7 +6479,7 @@
     "blocks": "smalrubyConsole_print(TEXT: operator_random(FROM: 0, TO: operator_subtract(NUM1: operator_random(FROM: 1, TO: 10), NUM2: 1)) #\"@ruby:rand:n\")",
     "shown": {
       "ruby": "console.puts(rand(rand(1..10)))",
-      "ja": "表示する(乱数(乱数(1..10)))",
+      "ja": "表示する(乱数(乱数(1, 10)))",
       "errors": []
     }
   },
@@ -6503,7 +6503,7 @@
     "blocks": "data_setvariableto(VARIABLE = @a, VALUE: data_listcontainsitem(LIST = @s, ITEM: operator_random(FROM: 1, TO: 10)))",
     "shown": {
       "ruby": "@a = @s.include?(rand(1..10))",
-      "ja": "a = 含む(s, 乱数(1..10))",
+      "ja": "a = 含む(s, 乱数(1, 10))",
       "errors": []
     }
   },
@@ -6517,7 +6517,7 @@
     "blocks": "smalrubyConsole_print(TEXT: operator_add(NUM1: operator_random(FROM: 1, TO: 10), NUM2: 5))",
     "shown": {
       "ruby": "console.puts(rand(1..10) + 5)",
-      "ja": "表示する(乱数(1..10) + 5)",
+      "ja": "表示する(乱数(1, 10) + 5)",
       "errors": []
     }
   },
@@ -6531,7 +6531,7 @@
     "blocks": "smalrubyConsole_print(TEXT: operator_random(FROM: 1, TO: 10))",
     "shown": {
       "ruby": "console.puts(rand(1..10))",
-      "ja": "表示する(乱数(1..10))",
+      "ja": "表示する(乱数(1, 10))",
       "errors": []
     }
   },
@@ -9503,7 +9503,7 @@
     "blocks": "data_setvariableto(VARIABLE = @me, VALUE: operator_random(FROM: 1, TO: 6))",
     "shown": {
       "ruby": "@me = rand(1..6)",
-      "ja": "me = 乱数(1..6)",
+      "ja": "me = 乱数(1, 6)",
       "errors": []
     }
   },
@@ -10294,6 +10294,54 @@
         "type": "error",
         "text": "\"A[0], A[1] = A[1], A[0]\" is the wrong instruction.\nCheck the spelling or use a supported block.",
         "source": null
+      }
+    ]
+  },
+  "ja-7e00021d65": {
+    "ruby": "@x = rand(1..6)",
+    "errors": [],
+    "rubyLines": [
+      1
+    ],
+    "converterErrors": [],
+    "blocks": "data_setvariableto(VARIABLE = @x, VALUE: operator_random(FROM: 1, TO: 6))",
+    "shown": {
+      "ruby": "@x = rand(1..6)",
+      "ja": "x = 乱数(1, 6)",
+      "errors": []
+    }
+  },
+  "ja-e375029655": {
+    "ruby": "@x = rand(@y + 1..@_array_Data_.length - 1)",
+    "errors": [],
+    "rubyLines": [
+      1
+    ],
+    "converterErrors": [],
+    "blocks": "data_setvariableto(VARIABLE = @x, VALUE: operator_random(FROM: operator_add(NUM1: @y, NUM2: 1), TO: operator_subtract(NUM1: data_lengthoflist(LIST = @_array_Data_), NUM2: 1)))",
+    "shown": {
+      "ruby": "@x = rand(@y + 1..@_array_Data_.length - 1)",
+      "ja": "x = 乱数(y + 1, 要素数(Data) - 1)",
+      "errors": []
+    }
+  },
+  "ja-a0142fbcdd": {
+    "ruby": null,
+    "errors": [
+      {
+        "line": 1,
+        "column": 5,
+        "message": "「乱数」の引数の数が違います"
+      }
+    ]
+  },
+  "ja-c11923398e": {
+    "ruby": null,
+    "errors": [
+      {
+        "line": 1,
+        "column": 5,
+        "message": "「乱数」と「(」の間の空白を消してください。「乱数(…)」と書きます"
       }
     ]
   }

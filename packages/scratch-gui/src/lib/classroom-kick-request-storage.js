@@ -62,6 +62,8 @@ const savePendingKickRequest = (request) => {
         ...(request.joinCode
             ? { joinCode: request.joinCode }
             : { toClassroomId: request.toClassroomId, toName: request.toName || null }),
+        // Asked from the look back screen (EPIC #5514): how to go on once the seat is free.
+        ...(request.reflection ? { reflection: request.reflection } : {}),
         seatNumber: request.seatNumber,
         reason: request.reason || null,
         createdAt: request.createdAt || new Date().toISOString(),

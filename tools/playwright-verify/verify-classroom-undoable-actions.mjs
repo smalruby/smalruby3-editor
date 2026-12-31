@@ -130,7 +130,7 @@ const judge = async (page, { name, button, body, color, bodyMayScroll = false })
     );
 };
 
-const browser = await chromium.launch({ headless: process.env.HEADLESS !== 'false', args: ['--disable-dev-shm-usage'] });
+const browser = await chromium.launch({ headless: process.env.HEADLESS !== 'false', channel: process.env.CHANNEL || undefined, args: ['--disable-dev-shm-usage'] });
 try {
     for (const locale of LOCALES) {
         const shot = async (page, name, doc) => {
@@ -141,6 +141,8 @@ try {
         const page = await ctx.newPage();
         page.on('pageerror', (e) => console.log('[pageerror]', e.message));
         const deletes = [];
+        // 下で差しかえていない API は届かせない（本物の stg は偽のログインに 401 を返し、画面がログインに戻る）
+        await page.route(/\/\/[^/]*classroom\.api\.smalruby\.app\//, (r) => r.abort());
         await page.route('**/notifications', (r) => r.fulfill({ json: { notifications: [], unreadCount: 0 } }));
         await page.route(/\/kick-requests\/pending/, (r) => r.fulfill({ json: { requests: [], activeAssignmentCount: 1 } }));
         await page.route('**/classroom-groups', (r) => r.fulfill({ json: { groups: [group] } }));

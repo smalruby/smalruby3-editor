@@ -16,6 +16,10 @@ const {
 const { runPhase } = require('../src/runner');
 const { resolveTerminalSettings } = require('../src/blocked');
 
+const TOOLS = path.join(__dirname, '..');
+// 画面の確かめのブラウザを使い回す仕込み（#5575）
+const HOOK = [process.env.NODE_OPTIONS, `--require ${TOOLS}/src/shared-browser-hook.js`].filter(Boolean).join(' ');
+
 test('PERSONAL_TOKEN_ENV_KEYS: 個人のトークンの 3 つの名前を持つ', () => {
     assert.deepStrictEqual([...PERSONAL_TOKEN_ENV_KEYS].sort(), ['AUTOPILOT_READ_TOKEN', 'GH_TOKEN', 'GITHUB_TOKEN']);
 });
@@ -66,7 +70,7 @@ test('runPhase: 端末へ渡す環境とコマンドに個人のトークンが�
     });
     assert.ok(launches.length >= 1);
     for (const l of launches) {
-        assert.deepStrictEqual(l.env, { ...autopilotBotEnv(), AUTOPILOT_ISSUE: '1' });
+        assert.deepStrictEqual(l.env, { ...autopilotBotEnv(), AUTOPILOT_TOOLS: TOOLS, NODE_OPTIONS: HOOK, AUTOPILOT_ISSUE: '1' });
         assert.match(l.command, /^env -u GH_TOKEN -u GITHUB_TOKEN -u AUTOPILOT_READ_TOKEN claude$/);
     }
 });
@@ -79,7 +83,7 @@ test('runner の launch（外に出している口）も個人のトークンを
     });
     launch('s', '/w', { AUTOPILOT_ISSUE: '2', GITHUB_TOKEN: 'personal' }, 'claude');
     assert.deepStrictEqual(launches, [{
-        env: { ...autopilotBotEnv(), AUTOPILOT_ISSUE: '2' }, command: 'env -u GH_TOKEN -u GITHUB_TOKEN -u AUTOPILOT_READ_TOKEN claude',
+        env: { ...autopilotBotEnv(), AUTOPILOT_TOOLS: TOOLS, NODE_OPTIONS: HOOK, AUTOPILOT_ISSUE: '2' }, command: 'env -u GH_TOKEN -u GITHUB_TOKEN -u AUTOPILOT_READ_TOKEN claude',
     }]);
 });
 
@@ -96,7 +100,9 @@ test('runner の launch: daemon が決めた Bot を worker の env に入れる
     } finally {
         setAutopilotBot(prev);
     }
-    assert.deepStrictEqual(launches, [{ AUTOPILOT_BOT_LOGIN: 'other-app[bot]', AUTOPILOT_BOT_ID: '4242', AUTOPILOT_ISSUE: '3' }]);
+    assert.deepStrictEqual(launches, [{
+        AUTOPILOT_BOT_LOGIN: 'other-app[bot]', AUTOPILOT_BOT_ID: '4242', AUTOPILOT_TOOLS: TOOLS, NODE_OPTIONS: HOOK, AUTOPILOT_ISSUE: '3',
+    }]);
 });
 
 test('bin/author-permissions: env の Bot の目印つきコメントだけを Bot として残す（#2911）', () => {
@@ -117,7 +123,7 @@ test('bin/author-permissions: env の Bot の目印つきコメントだけを B
 test('プロンプト: 素の gh を使わない（bin/bot-gh だけ・#2908）', () => {
     const dir = path.join(__dirname, '..', 'prompts');
     const bad = [];
-    for (const f of fs.readdirSync(dir).filter((n) => n.endsWith('.md'))) {
+    for (const f of fs.readdirSync(dir, { recursive: true }).filter((n) => n.endsWith('.md'))) {
         fs.readFileSync(path.join(dir, f), 'utf8').split('\n').forEach((line, i) => {
             // `bin/bot-gh`・`gh auth` 以外の `gh <サブコマンド>` と、GH_TOKEN を渡す形を探す
             if (/(?<![-\w/])gh (?!auth\b)[a-z]/.test(line) || /GH_TOKEN=/.test(line)) bad.push(`${f}:${i + 1}: ${line.trim()}`);

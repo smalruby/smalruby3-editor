@@ -16,7 +16,8 @@
  *   - {kind: 'gradebook', done, total}: the saved gradings of the class's assignments (#2424)
  *   - {kind: 'confirm', assignmentName}: the grades of an assignment are being confirmed (#2424)
  * A result (`evalResult`) is {kind: 'load'|'grade'|'comment'|'return'|'confirm', count, lessons, failed, done,
- * total, inconsistent} (inconsistent: works of the same shape with different grades after grading everyone).
+ * total, inconsistent, replacedSeats} (inconsistent: works of the same shape with different grades after grading
+ * everyone; replacedSeats: seats whose comment could not be returned because the student submitted again).
  */
 import { defineMessages } from 'react-intl';
 
@@ -63,7 +64,7 @@ const evalStatusMessages = defineMessages({
         id: 'gui.classroom.evaluation.status.confirm',
     },
     confirmDone: {
-        defaultMessage: 'Confirmed {count} grades.',
+        defaultMessage: 'Confirmed {count, plural, one {# grade} other {# grades}}.',
         description: 'Grading screen: result after confirming the grades of an assignment (#2424)',
         id: 'gui.classroom.evaluation.status.confirmDone',
     },
@@ -83,27 +84,27 @@ const evalStatusMessages = defineMessages({
         id: 'gui.classroom.evaluation.status.saveScoring',
     },
     loadDone: {
-        defaultMessage: 'Loaded {count} submissions.',
+        defaultMessage: 'Loaded {count, plural, one {# submission} other {# submissions}}.',
         description: 'Grading screen: result after reading the submissions (#2419)',
         id: 'gui.classroom.evaluation.status.loadDone',
     },
     loadProgressDone: {
-        defaultMessage: 'Loaded the progress of {lessons} assignments.',
+        defaultMessage: 'Loaded the progress of {lessons, plural, one {# assignment} other {# assignments}}.',
         description: 'Grading screen: result after reading only lesson progress (no work is submitted, #2419)',
         id: 'gui.classroom.evaluation.status.loadProgressDone',
     },
     gradeDone: {
-        defaultMessage: 'The AI graded {count} submissions.',
+        defaultMessage: 'The AI graded {count, plural, one {# submission} other {# submissions}}.',
         description: 'Grading screen: result after the AI grading (#2419)',
         id: 'gui.classroom.evaluation.status.gradeDone',
     },
     commentDone: {
-        defaultMessage: 'The AI drafted {count} comments.',
+        defaultMessage: 'The AI drafted {count, plural, one {# comment} other {# comments}}.',
         description: 'Grading screen: result after the AI comment drafts (#2419)',
         id: 'gui.classroom.evaluation.status.commentDone',
     },
     returnDone: {
-        defaultMessage: 'Returned {count} comments.',
+        defaultMessage: 'Returned {count, plural, one {# comment} other {# comments}}.',
         description: 'Grading screen: result after returning the comments (#2419)',
         id: 'gui.classroom.evaluation.status.returnDone',
     },
@@ -114,8 +115,7 @@ const evalStatusMessages = defineMessages({
     },
     gradeDoneInconsistent: {
         defaultMessage:
-            'The AI graded {count} submissions. {inconsistent} works have the same shape but different grades ' +
-            '(check them).',
+            'The AI graded {count, plural, one {# submission} other {# submissions}}. {inconsistent, plural, one {# work has the same shape as another but a different grade (check it).} other {# works have the same shape but different grades (check them).}}',
         description:
             'Grading screen: result after the AI grading when works of the same shape (the same added scripts) ' +
             'got different grades; they are marked to check',
@@ -135,6 +135,14 @@ const evalStatusMessages = defineMessages({
         defaultMessage: 'Returning the comments stopped on the way ({done} of {total} returned).',
         description: 'Grading screen: result when returning the comments failed part way (#2419)',
         id: 'gui.classroom.evaluation.status.returnFailed',
+    },
+    returnReplaced: {
+        defaultMessage:
+            'Not returned to seat {seats}: there is a new submission. The comment is still here. ' +
+            'Press "Load Submissions" to load it, look at the new work, then return it.',
+        description:
+            'Grading screen: after returning the comments, the seats whose student submitted again meanwhile (#5535)',
+        id: 'gui.classroom.evaluation.status.returnReplaced',
     },
 });
 
@@ -244,13 +252,19 @@ const describeEvalRunning = ({ progress, openingWork = false, savingName = null 
 /**
  * The short result after a step ends (or fails).
  * @param {?object} result - `evalResult` of the hook
- * @returns {?{message: object, values: object, failed: boolean}} null when there is nothing to say
+ * @returns {?{message: object, values: object, failed: boolean, note: ?{message: object, values: object}}}
+ *   null when there is nothing to say; `note` is a second sentence (seats whose comment was not returned)
  */
 const describeEvalResult = (result) => {
     if (!result || !RUNNING_STEP_OF_KIND[result.kind]) return null;
+    const replacedSeats = result.replacedSeats || [];
+    const note =
+        replacedSeats.length > 0
+            ? { note: { message: evalStatusMessages.returnReplaced, values: { seats: replacedSeats.join(', ') } } }
+            : {};
     if (result.failed) {
         const message = evalStatusMessages[`${RUNNING_STEP_OF_KIND[result.kind]}Failed`];
-        return { message, values: { done: result.done || 0, total: result.total || 0 }, failed: true };
+        return { message, values: { done: result.done || 0, total: result.total || 0 }, failed: true, ...note };
     }
     if (result.kind === 'load' && !result.count && result.lessons > 0) {
         return { message: evalStatusMessages.loadProgressDone, values: { lessons: result.lessons }, failed: false };
@@ -263,7 +277,7 @@ const describeEvalResult = (result) => {
         };
     }
     const message = evalStatusMessages[`${RUNNING_STEP_OF_KIND[result.kind]}Done`];
-    return { message, values: { count: result.count || 0 }, failed: false };
+    return { message, values: { count: result.count || 0 }, failed: false, ...note };
 };
 
 /**

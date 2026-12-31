@@ -13,7 +13,6 @@
  *
  *   node verify-classroom-viewport.mjs                     # コンテナ内 (headless)
  *   BASE=http://localhost:8621 node verify-classroom-viewport.mjs
- *   SKIP_IDLE=1 node verify-classroom-viewport.mjs          # 30 秒待ちの強調表示を省く
  *   HEADLESS=false CHANNEL=chrome node verify-classroom-viewport.mjs
  *   DOCS_SHOTS=1 node verify-classroom-viewport.mjs        # docs/classroom/screenshots の生徒画面も撮り直す
  *   LOCALE=ja-Hira node verify-classroom-viewport.mjs       # ひらがなで測る (既定は ja。先生の画面も)
@@ -27,7 +26,6 @@ const CHANNEL = process.env.CHANNEL || undefined;
 const BASE = process.env.BASE || 'http://localhost:8601';
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const SHOT_DIR = process.env.SHOT_DIR || resolve(REPO_ROOT, 'tmp');
-const SKIP_IDLE = process.env.SKIP_IDLE === '1';
 // VIEWPORT=WxH で別サイズ (iPad / スマホ) の見た目確認にも使える。判定は 1300x600 向け。
 const [VW, VH] = (process.env.VIEWPORT || '1300x600').split('x').map(Number);
 const VIEWPORT = { width: VW, height: VH };
@@ -40,8 +38,7 @@ const DOC_SHOT_NAMES = {
     'student-seat-confirm': ['0315-student-seat-confirm.png'],
     'student-seat-pending': ['0308-student-kick-request-pending.png'],
     'student-seat-rejected': ['0307-student-kicked-banner.png', '0309-student-kick-request-rejected.png'],
-    'student-seat-previous-taken': ['0327-student-seat-previous-taken.png'],
-    'student-kick-dialog': ['0328-student-kick-request-dialog.png'],
+    'student-seat-waiting-call': ['0327-student-seat-waiting-call.png'],
     'student-joined': ['0303-student-joined.png'],
     'student-joined-others': ['0329-student-joined-other-ways.png'],
     'student-joined-lesson': ['0319-student-joined-lesson.png'],
@@ -66,7 +63,6 @@ const DOC_SHOT_NAMES = {
     'student-class-assignments-upcoming': ['0377-student-class-assignments-upcoming.png'],
     'student-joined-stream': ['0368-student-joined-stream.png'],
     'student-class-assignment-switch-confirm': ['0369-student-class-assignment-switch-confirm.png'],
-    'student-class-assignment-switch-kick': ['0370-student-class-assignment-switch-kick.png'],
     'student-class-assignments-kick-pending': ['0371-student-class-assignments-kick-pending.png'],
     'student-class-assignments-expired': ['0385-student-class-assignments-expired.png'],
     'student-class-assignment-switch-confirm-expired': ['0386-student-class-assignment-switch-confirm-expired.png'],
@@ -184,7 +180,6 @@ const judge = async (page, { who, name, body = '[data-testid="classroom-modal"]'
     await page.screenshot({ path: resolve(SHOT_DIR, `classroom-viewport-${process.env.VIEWPORT ? `${process.env.VIEWPORT}-` : ''}${shot}.png`) });
     if (DOCS_SHOTS) {
         const names = [...(DOC_SHOT_NAMES[shot] || [])];
-        if (shot === 'student-seat-rejected' && !SKIP_IDLE) names.push('0317-student-seat-guide-idle.png');
         for (const n of names) {
             await page.screenshot({ path: resolve(REPO_ROOT, 'docs', 'classroom', 'screenshots', n) });
         }
@@ -239,6 +234,8 @@ const studentPage = async ({ storage = {}, routes, locale = LOCALE } = {}) => {
     await page.addInitScript((s) => {
         if (window.sessionStorage.getItem('__seeded')) return;
         window.sessionStorage.setItem('__seeded', '1');
+        // メニューバーの「クラス」は、クラスを使ったことのある端末にだけ出る。
+        window.localStorage.setItem('smalruby:classroomUsed', 'true');
         for (const [k, v] of Object.entries(s)) window.localStorage.setItem(k, JSON.stringify(v));
         // 「クラス」のメニューは、クラスを使ったことのある端末にだけ出る（docs/design-system/textbook-layout.md）
     }, { 'smalruby:classroomUsed': true, ...storage });
@@ -252,6 +249,11 @@ const studentPage = async ({ storage = {}, routes, locale = LOCALE } = {}) => {
 };
 
 const openModal = async (page) => {
+    // 読み直したあとの「おかえりなさい」は、条件がそろうと自動で出る。出ていたら、もう開かない。
+    if (await page.locator('[data-testid="classroom-modal"]').isVisible()) {
+        await page.waitForTimeout(600);
+        return;
+    }
     // 狭い幅ではメニューバーの他の項目が重なるので DOM から直接押す。
     if (await page.locator('[data-testid="classroom-menu-button"]').isVisible()) {
         await page.$eval('[data-testid="classroom-menu-button"]', (el) => el.click());
@@ -287,6 +289,12 @@ const addBlock = async (page) => {
             y: 0,
         });
     });
+    // ブロックを置く前に「おかえりなさい」が自動で出ていたら、閉じてから開き直す（置いたあとは自動で出ない）。
+    await page.waitForTimeout(1500);
+    if (await page.locator('[data-testid="classroom-modal"]').isVisible()) {
+        await page.keyboard.press('Escape');
+        await page.locator('[data-testid="classroom-modal"]').waitFor({ state: 'hidden', timeout: 10000 });
+    }
 };
 
 const history = Array.from({ length: 5 }, (_, i) => ({
@@ -347,7 +355,7 @@ const history = Array.from({ length: 5 }, (_, i) => ({
     await ctx.close();
 }
 
-// ---------- student-seat: kicked + 退室依頼待ち + 選択中 + エラー ----------
+// ---------- student-seat: 退室させられた・席を待つ・ことわられた ----------
 const kickedRoutes = (activeIds) => async (p) => {
     await p.route('**/classrooms/verify-session', (r) =>
         r.fulfill({
@@ -359,125 +367,71 @@ const kickedRoutes = (activeIds) => async (p) => {
     // 参加の失敗は一番長いエラー文 (ネットワーク到達不可・API のホスト名入り) で測る。
     await p.route('**/classrooms/join', (r) => r.abort('failed'));
 };
+const waitingRequest = (secondsAgo = 0, requestId = 'kr1') => ({
+    requestId,
+    joinCode: 'abc234',
+    seatNumber: 12,
+    reason: null,
+    createdAt: new Date(Date.now() - secondsAgo * 1000).toISOString(),
+});
+const NUMBER_ERROR = '99';
+// 番号の確認 + 通信のエラー（一番長い文）
 {
-    const { ctx, page } = await studentPage({
-        storage: {
-            'smalruby:classroom': session(),
-            'smalruby:classroom:kickRequest': {
-                requestId: 'kr1',
-                joinCode: 'abc234',
-                seatNumber: 12,
-                reason: '席を間違えました',
-                createdAt: new Date().toISOString(),
-            },
-        },
-        routes: kickedRoutes(['kr1']),
-    });
+    const { ctx, page } = await studentPage({ storage: { 'smalruby:classroom': session() }, routes: kickedRoutes([]) });
     await openModal(page);
-    await page.locator('[data-testid="classroom-seat-grid"]').waitFor({ state: 'visible', timeout: 10000 });
     await page.locator('[data-testid="classroom-seat-3"]').click();
     await page.locator('[data-testid="classroom-confirm-seat"]').click();
-    await page.waitForTimeout(800);
+    await page.locator('[data-testid="classroom-error"]').waitFor({ timeout: 10000 });
     await judge(page, {
         who: 'student',
-        name: 'student-seat (kicked + pending + selected + error)',
-        shot: 'student-seat-pending',
+        name: 'student-seat (kicked + confirm + error)',
+        shot: 'student-seat-confirm-error',
         primary: '[data-testid="classroom-confirm-seat"]',
     });
     await ctx.close();
 }
-
-// ---------- student-seat: kicked + 却下バナー + 30 秒後の強調 + 番号エラー ----------
-{
+// 席を待つ画面（はじめ・1 分たったあと。ひらがなは文が一番長い）
+for (const [locale, secondsAgo, shot] of [
+    ['ja', 0, 'student-seat-pending'],
+    ['ja', 61, 'student-seat-waiting-call'],
+    ['ja-Hira', 0, 'student-seat-pending-ja-hira'],
+]) {
     const { ctx, page } = await studentPage({
-        storage: {
-            'smalruby:classroom': session(),
-            'smalruby:classroom:kickRequest': {
-                requestId: 'kr-old',
-                joinCode: 'abc234',
-                seatNumber: 12,
-                reason: null,
-                createdAt: new Date().toISOString(),
-            },
-        },
-        routes: kickedRoutes([]),
+        locale,
+        storage: { 'smalruby:classroom:kickRequest': waitingRequest(secondsAgo) },
+        // 席 12 は使われていて、先生はまだ答えていない
+        routes: (p) => p.route('**/classrooms/lookup', (r) => r.fulfill({ json: { ...lookup(['kr1']), takenSeats: [12] } })),
     });
     await openModal(page);
-    await page.locator('[data-testid="classroom-seat-grid"]').waitFor({ state: 'visible', timeout: 10000 });
+    // 開き直すと、参加コードを聞かずに待つ画面へ戻る
+    await page
+        .locator(`[data-testid="classroom-seat-waiting-message"][data-call="${secondsAgo > 60 ? 1 : 0}"]`)
+        .waitFor({ state: 'visible', timeout: 10000 });
+    await page.waitForTimeout(300);
+    await judge(page, {
+        who: 'student',
+        name: `student-seat (waiting, ${locale}, ${secondsAgo}s)`,
+        shot,
+        primary: '[data-testid="classroom-seat-waiting-stop"]',
+    });
+    await ctx.close();
+}
+// 退室させられたお知らせ + 席を用意しなかったお知らせ + 番号のエラー
+{
+    const { ctx, page } = await studentPage({
+        storage: { 'smalruby:classroom': session(), 'smalruby:classroom:kickRequest': waitingRequest(0, 'kr-old') },
+        routes: async (p) => {
+            await kickedRoutes([])(p);
+            await p.route('**/classrooms/lookup', (r) => r.fulfill({ json: { ...lookup([]), takenSeats: [12] } }));
+        },
+    });
+    await openModal(page);
+    await page.locator('[data-testid="kick-request-rejected-banner"]').waitFor({ state: 'visible', timeout: 10000 });
     await page.locator('[data-testid="classroom-seat-number-toggle"]').click();
-    await page.locator('[data-testid="classroom-seat-number-input"]').fill('99');
+    await page.locator('[data-testid="classroom-seat-number-input"]').fill(NUMBER_ERROR);
     await page.locator('[data-testid="classroom-seat-number-submit"]').click();
-    if (!SKIP_IDLE) {
-        await page.locator('[data-testid="classroom-seat-idle-guide"][data-variant="idle"]').waitFor({ timeout: 40000 });
-    }
-    await page.waitForTimeout(500);
-    await judge(page, { who: 'student', name: 'student-seat (kicked + rejected + idle + input error)', shot: 'student-seat-rejected' });
-    await ctx.close();
-}
-
-// ---------- student-seat: 前回の番号が使用中 (すぐ出る案内の枠) + kicked + 退室依頼の待機中 (#1796) ----------
-{
-    const { ctx, page } = await studentPage({
-        storage: {
-            'smalruby:classroom': session(),
-            'smalruby:classroom:lastSeats': { 'group:g1': 9 },
-        },
-        routes: kickedRoutes([]),
-    });
-    await openModal(page);
-    await page.locator('[data-testid="classroom-seat-grid"]').waitFor({ state: 'visible', timeout: 10000 });
-    await page.locator('[data-testid="classroom-seat-idle-guide"][data-variant="previousTaken"]').waitFor({ timeout: 10000 });
     await page.waitForTimeout(300);
-    await judge(page, { who: 'student', name: 'student-seat (previous seat in use + kicked)', shot: 'student-seat-previous-taken' });
-    await ctx.close();
-}
-
-// ---------- student-seat (ひらがな): 「しようちゅう」が席のボタンに収まるか (#1796) ----------
-{
-    const { ctx, page } = await studentPage({
-        locale: 'ja-Hira',
-        storage: { 'smalruby:classroom:lastSeats': { 'group:g1': 9 } },
-    });
-    await openModal(page);
-    await page.locator('[data-testid="classroom-join-code-input"]').fill('abc234');
-    await page.locator('[data-testid="classroom-join-submit"]').click();
-    await page.locator('[data-testid="classroom-seat-grid"]').waitFor({ state: 'visible', timeout: 10000 });
-    await page.waitForTimeout(300);
-    // 使用中の字がボタンの外にはみ出した席の番号。
-    const overflowing = await page.evaluate(() =>
-        [...document.querySelectorAll('[data-testid^="classroom-seat-"][data-occupied="1"]')]
-            .filter((b) => {
-                const r = b.getBoundingClientRect();
-                return [...b.querySelectorAll('span')].some((el) => {
-                    const e = el.getBoundingClientRect();
-                    return e.left < r.left || e.right > r.right || e.top < r.top || e.bottom > r.bottom;
-                });
-            })
-            .map((b) => b.dataset.seat),
-    );
-    if (overflowing.length > 0) {
-        record({ who: 'student', name: 'student-seat (ja-Hira) label overflow', ok: false, modal: '-', body: '-', page: '-', note: `seats ${overflowing.join(',')}` });
-    }
-    await judge(page, { who: 'student', name: 'student-seat (ja-Hira, 40 seats, previous seat in use)', shot: 'student-seat-ja-hira' });
-    await ctx.close();
-}
-
-// ---------- 退室依頼ダイアログ (エラー付き) ----------
-{
-    const { ctx, page } = await studentPage({
-        routes: (p) =>
-            p.route('**/classrooms/lookup/kick-request', (r) => r.fulfill({ status: 500, json: { error: 'Internal error' } })),
-    });
-    await openModal(page);
-    await page.locator('[data-testid="classroom-join-code-input"]').fill('abc234');
-    await page.locator('[data-testid="classroom-join-submit"]').click();
-    await page.locator('[data-testid="classroom-seat-1"]').click();
-    // ダイアログが出なければ座席画面を測って誤って PASS しないよう、ここで失敗させる。
-    await page.locator('[data-testid="kick-request-confirm-dialog"]').waitFor({ state: 'visible', timeout: 10000 });
-    await page.locator('[data-testid="kick-request-reason-input"]').fill('きのうと同じ席にすわっています。番号をまちがえたかもしれません。');
-    await page.locator('[data-testid="kick-request-submit"]').click();
-    await page.waitForTimeout(600);
-    await judge(page, { who: 'student', name: 'kick-request dialog (+ error)', shot: 'student-kick-dialog' });
+    await judge(page, { who: 'student', name: 'student-seat (kicked + rejected + input error)', shot: 'student-seat-rejected' });
     await ctx.close();
 }
 
@@ -1333,8 +1287,8 @@ const courseCount = (page) =>
 // 一番長い状態: 長い課題名の課題 10 個 (トピックなし・トピック 3 つ・📌 あり・状態 4 種)。
 // 課題の一覧は本文・ページともスクロールせず、一覧の枠 ([data-testid="class-assignments-list"]) の中だけが
 // スクロールすること、今日の課題の帯・凡例・［もどる］が見えることを測る。
-// 並びは「今日の課題」の帯 → 過ぎた課題の新しい順 → 閉じた「これからの課題（4）」(#3808)。いちばん長いのは
-// 「これからの課題」を開いたときなので、枠の中のスクロールは開いてから測る。
+// 並びは「今日の課題」の帯 → 閉じた「これまでの課題（5）」→ 閉じた「これからの課題（4）」。いちばん長いのは
+// 両方を開いたときなので、枠の中のスクロールは開いてから測る。
 const DAY = 24 * 60 * 60 * 1000;
 const lessonDay = (offset) => new Date(Date.now() + offset * DAY).toISOString();
 const CLASS_TOPICS = ['プログラミングの基本（順次・反復・分岐）', 'ゲームを作ろう（センサーと条件分岐）', '計測と制御'];
@@ -1505,10 +1459,12 @@ const measureClassAssignments = (page) =>
     await page.waitForTimeout(500);
     await judge(page, {
         who: 'student',
-        name: 'student-class-assignments (10 assignments, 3 topics + no topic, 📌, long names, upcoming folded)',
+        name: 'student-class-assignments (📌, long names, past and upcoming folded)',
         shot: 'student-class-assignments',
         primary: '[data-testid="class-assignments-back"]',
     });
+    // いちばん長いのは、これまでの課題とこれからの課題の両方を開いたとき
+    await page.locator('[data-testid="class-assignments-past-toggle"]').click();
     await page.locator('[data-testid="class-assignments-later-toggle"]').click();
     await page.locator('[data-testid="class-assignment-row-c9"]').waitFor({ timeout: 10000 });
     await page.locator('[data-testid="class-assignments-list"]').evaluate((el) => {
@@ -1550,17 +1506,6 @@ const measureClassAssignments = (page) =>
     });
 
     await page.locator('[data-testid="class-assignment-switch-without-submit"]').click();
-    await page.locator('[data-testid="kick-request-confirm-dialog"]').waitFor({ state: 'visible', timeout: 10000 });
-    await page.locator('[data-testid="kick-request-reason-input"]').fill('前の時間に別の人がこの番号で入ったかもしれません。');
-    await page.waitForTimeout(300);
-    await judge(page, {
-        who: 'student',
-        name: 'student-class-assignments (kick request to the assignment to move to)',
-        shot: 'student-class-assignment-switch-kick',
-        primary: '[data-testid="kick-request-submit"]',
-    });
-
-    await page.locator('[data-testid="kick-request-submit"]').click();
     await page.locator('[data-testid="class-assignments-kick-pending"]').waitFor({ timeout: 10000 });
     await page.waitForTimeout(500);
     await judge(page, {
@@ -1618,6 +1563,7 @@ const measureClassAssignments = (page) =>
         shot: 'student-class-assignments-expired',
         primary: '[data-testid="class-assignments-back"]',
     });
+    await page.locator('[data-testid="class-assignments-past-toggle"]').click();
     await page.locator('[data-testid="class-assignment-row-c2"]').click();
     await page.locator('[data-testid="class-assignment-switch-move"]').waitFor({ timeout: 10000 });
     await page.waitForTimeout(300);

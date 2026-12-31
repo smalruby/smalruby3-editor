@@ -15,9 +15,14 @@ paths:
 ここから逸脱するコードはレビューで指摘する。
 
 > **docs との役割分担**: 機能の全体像・運用手順は `docs/autopilot/README.md`、
+> モニターの画面は、欄ごとの `docs/autopilot/screens/`（画面を変えたら、その欄のファイルを直す）、
 > 状態遷移の正準表は `docs/autopilot/state-machine.md`、プロンプト⇔Runner の契約は
 > `docs/autopilot/autonomous-contract.md`。**本 rules は「コードを書く/レビューするときの
 > 規約と不変条件」に限定**し、docs の内容を繰り返さない。
+
+> **ほかの 3 つを読むきっかけ**（合うファイルを触ると読み込まれる。差分だけを読むとき・新しいファイルを足すときは自分で Read する）:
+> GitHub への問い合わせ・書き込みを足すなら `github-api.md`、手順書・ディレクティブ・worktree・push を変えるなら `prompts.md`、
+> 状態・ラベル・bot コメントの目印を変えるなら `state-and-labels.md`。
 
 ## レイヤリング不変条件（最重要）
 
@@ -31,15 +36,21 @@ paths:
 | `src/project.js` | GitHub（Projects v2 / Issue / PR / ラベル / sticky）への **gh CLI ラッパ**。GitHub I/O はここに集約 | 判断ロジックを書かない（純粋な選別・整形は phases.js へ） |
 | `src/daemon.js` | 常駐 tick のオーケストレーション（poll → dispatch → `apply*` ステップ群 → face sync）と HTTP 制御 | 判定は phases.js の純粋関数を呼ぶ。直接 GitHub を叩かず project.js を使う |
 | `src/runner.js` | worker（子 claude）の起動・キー送信・watchdog ループ。blocked は `blocked-handler.js` に任せる | 判断は `phases.js` の `evaluate` / `shouldResend` / `shouldSignalCheckpoint`（純粋）と `blocked.js` に委ねる。tmux / herdr のコマンドを直接書かない |
+| `src/dev-server.js` / `src/dev-server-io.js` | 手元の dev server をコンテナで 1 つまでにする判断の**純粋関数**（引数・始めてよいか・持ち主の文） / 番人の I/O（鍵のポート・期限・プロセスグループの停止）。CLI は `bin/dev-server`（#5567） | 純粋関数の側に I/O・時計を持ち込まない（`now` と空きメモリは引数）。ほかの作業場・人間の dev server を止める判断を足さない |
+| `src/shared-browser.js` / `src/shared-browser-io.js` / `src/shared-browser-hook.js` | 画面の確かめのブラウザを使い回す判断の**純粋関数**（使い回せる起動か・人数と枚数の上限と順番） / 番人と頼み方の I/O / `chromium.launch` を替える仕込み（#5575） | 仕込みは worker の**すべての node** が読む。playwright が読まれるまで何もせず、失敗したら必ず元の動きに戻す。重い `require` を頭に足さない |
 | `src/terminal.js` | 端末の backend（herdr / tmux）。`launch` / `snapshot` / `sendLine` / `sendKeys` / `killSession` / `listSessions` / `shutdown` を同じ形で持つ | 判断を書かない。新しい端末操作は両方の backend に足す |
 | `src/blocked.js` | blocked の画面の判定・AI 判定の読み取り・人間の答えの確認・端末設定の解釈（**純粋関数**） | I/O・時計を持ち込まない |
 | `src/blocked-handler.js` / `src/blocked-hub.js` / `src/blocked-panel.js` | 1 worker の blocked の扱い（答える・一時停止・待った時間）/ 止まっている worker の置き場と `/blocked` の HTTP / モニターの欄 | daemon・monitor への差分は呼び出しだけにする |
 | `src/http-guard.js` | HTTP の受け付けの守り（Host / Origin の許可・合言葉の照合）の**純粋関数** | 合言葉の生成・ファイル書き出しを持ち込まない（daemon が行う）。守りは startHttp のルーティングの手前の 1 か所だけで呼ぶ |
 | `src/settings.js` | worker 起動設定のロード・マージ・コマンド組み立て・run 資産スナップショット | — |
+| `src/worker-rules.js` | フェーズごとに読み込む `.claude/rules` の表（`WORKER_RULES`）と、外した決まりの案内を作る**純粋関数** + 案内の書き出し | 判断を settings.js に書かない。`paths:` の無い決まりを足したら、この表にも足す（`worker-rules.test.js` が見張る） |
 | `src/monitor.js` | Web モニタ（**自己完結 HTML**。外部 CDN / 外部リソース参照は devcontainer の egress allowlist で死ぬので不可） | — |
 | `src/epic-summary.js` / `src/current-status.js` | EPIC ごとのまとめ・見込み・現在地の材料とテンプレートの描画の**純粋関数**。`renderEpicGroupsHtml` はモニタへ `fn.toString()` で埋め込むので**モジュールの外を参照しない** | I/O・`Date.now()` を持ち込まない（`now` を引数で受ける） |
+| `src/epic-story.js` | EPIC の本文の「## ストーリー」の検査・節の置きかえと、子からストーリーをたどる行の**純粋関数**（#5318）。I/O は `bin/epic-story`、分解を止めるのは `bin/epic-topic ensure` | I/O を持ち込まない。項目（`STORY_ITEMS`）・形を変えたら `docs/autopilot/epic-story.md` と対で直す |
+| `src/deferral.js` | sub-issue のレビューの相談と見送りを、人間に出さずに後続の EPIC の Issue にする判断の**純粋関数**と、その手順 `applyDeferrals`（I/O は `deps`・#5391）。呼ぶのは epic-flow.js（判断）と epic-merge.js（実行） | epic-flow.js を require しない（循環する）。決め方を変えたら `docs/autopilot/decision-promises.md` と対で直す |
 | `src/release-page.js` | リリース確認の確認ページ（artifact）のデータの下書き・描画・答えの読み取り・URL の状態の**純粋関数** | I/O・`Date.now()` を持ち込まない（URL の状態ファイルと答えの書き込みは `release-check-http.js`） |
 | `src/ask.js` | `bin/autopilot-ask` の I/O（入力の JSON・Bot での質問のコメント・daemon の `POST /questions`） | 判断を書かない（形の検証は `phases.js` の `normalizeAskInput`、コメントは `monitor-answers.js` の `writeQuestionsComment`）。Bot のトークンが取れなければ書かない |
+| `src/release-timing.js` / `src/release-timing-io.js` | リリース確認の人間の回にかかった時間の記録・めやす・表の**純粋関数** / 記録のファイルの読み書き | 純粋関数の側に I/O・時計を持ち込まない。人間の作業の時刻を、公開の Issue・PR に書かない。測るために人間の操作を増やさない |
 | `src/monitor-actions.js` | モニターの操作（POST）の失敗の記録と、`?async=1` の時間のかかる操作を 202 で先に返して後ろで続ける仕組み（#2873）。startHttp の守りのあとの 1 か所（`trackHttpAction`）で応答を写す。失敗は直近 50 件を状態の置き場へ書き出して再起動しても残し、daemon のログの該当の行を添える（#2875）。後ろの処理はメモリだけ | 各口のコードに記録を書き足さない（あとから足す POST にも自動でかかる形を保つ）。記録の失敗で応答を止めない。文は `sanitizeForSurface` を通す |
 | `src/monitor-failures.js` | 失敗の一覧と「AI に調べてもらう」の依頼文の**純粋関数**（#2875）。`FAILURE_CLIENT_FNS` はモニターへ `fn.toString()` で埋め込むので**モジュールの外を参照しない**（一緒に埋める `sanitizeForSurface` は呼んでよい） | 依頼文を `sanitizeForSurface` を通さずに作らない |
 | `src/monitor-ops.js` | モニターの操作の一覧（`MONITOR_OPERATIONS`）と、操作の部品（monitor.js の `runOp`）の判断の**純粋関数**（#2874）。`OPS_CLIENT_FNS` はモニターへ `fn.toString()` で埋め込むので**モジュールの外を参照しない** | モニターの POST を `runOp` の外で送らない（`opPost` の 1 か所だけ）。操作を足したら一覧も足す（`test/monitor-ops.test.js`） |
@@ -52,8 +63,8 @@ paths:
 | `src/deps-drift.js` | 共有の node_modules と develop の lock のずれの判断（比べ直しの鍵・モニターの札と直し方）の**純粋関数**（#4088）。比べ方は `lockfile.js` を使う | I/O・時計を持ち込まない（lock の読み取りと時刻は daemon の `checkDepsDrift` が渡す）。`npm ci` を自動で流す判断を足さない |
 | `src/usage.js` / `src/version.js` / `src/pw-check.js` | usage ファイル読取 / 稼働バージョン・更新検知 / headless UI 確認ヘルパー | — |
 | `src/learnings.js` / `src/tasks.js` | 学び（M6/R1）の判断・タスクの予定（cron）の計算の**純粋関数** | phases.js と同じ（I/O・時計・乱数なし） |
-| `src/fyi-skips.js` / `src/fyi-skips-io.js` | 見送った FYI の台帳（鍵 `<分野>/<種類>`・くり返しの数え方）の**純粋関数** / 置き場（main checkout の `tmp/autopilot-fyi-skips.jsonl`）の読み書き（#3911） | 純粋関数の側に I/O・時計を持ち込まない。鍵の種類を足したら `docs/autopilot/README.md` の「見送った FYI の台帳」も直す |
-| `src/judgment-ledger.js` / `src/judgment-ledger-io.js` | AI が迷った判断・見送りの判断の台帳（鍵 `<分野>/<種類>`・しきい値・確かめの質問と Issue の計画）の**純粋関数** / 置き場（main checkout の `tmp/autopilot-judgments.jsonl`）の読み書き（#4281）。人間に聞くのは daemon の組みこみのタスク `judgment-check`（`learn-tasks.js`） | 純粋関数の側に I/O・時計を持ち込まない。種類・しきい値を変えたら `docs/autopilot/README.md` の「迷った判断の台帳」も直す |
+| `src/fyi-skips.js` / `src/fyi-skips-io.js` | 見送った FYI の台帳（鍵 `<分野>/<種類>`・くり返しの数え方）の**純粋関数** / 置き場（main checkout の `tmp/autopilot-fyi-skips.jsonl`）の読み書き（#3911） | 純粋関数の側に I/O・時計を持ち込まない。鍵の種類を足したら `docs/autopilot/release-check.md` の「見送った FYI の台帳」も直す |
+| `src/consultation.js` | 人間に出す相談の評価（先生と生徒への影響・根拠・学びとの照らし合わせ など）がそろっているかの検査の**純粋関数**（#5319）。モニターの質問・結果の `questions`・`followUps` の `mode:"ask"`・リリース確認の観点・確認ページの決定待ち（#5331）の 5 つの出口が同じものを呼ぶ | I/O・時計を持ち込まない。`contract.js` / `phases.js` / `release-check.js` を読み込まない（循環する）。欄を変えたら `docs/autopilot/consultation.md` の「相談の評価」と `autonomous-contract.md` §2.3 も直す |
 | `src/credentials.js` | Bot の鍵と読むだけの PAT の期限の見張りの判断の**純粋関数**（応答の頭・日付の読み取り・知らせの段・Issue の文・`credentialAlertPlan`・#3355） | phases.js と同じ（I/O・時計・乱数なし）。トークンや鍵の中身を入力にしない |
 | `src/seo-monthly.js` | 「SEO の月次」の人間待ちの Issue の判断の**純粋関数**（JST の月・その月の Issue の見分け・本文・`seoMonthlyPlan`・#4238）。実行は `learn-tasks.js` の `runSeoMonthly` | phases.js と同じ（I/O・時計・乱数なし） |
 | `src/recheck.js` | 外のものを待つ Issue の確かめ直しの判断の**純粋関数**（本文の `autopilot-recheck:`・Bot の目印・次の日と間隔・選び方・結果ごとの計画・#4287）。実行は `learn-tasks.js` の `runRecheck` | phases.js と同じ（I/O・時計・乱数なし）。次の日・回数を daemon の状態ファイルに持たない（Bot の目印が正） |
@@ -127,6 +138,8 @@ unit テストを付ける → ③ daemon/runner から呼ぶ。逆順（daemon 
   effort レベルを変えるときはこの JSON を編集する（`DEFAULT_SETTINGS` ではなく repo settings が
   真実）。`--effort` 非対応の Claude Code を使う開発者は `~/.config/autopilot/settings.json`
   で phase の effort を null に戻して無効化できる。
+- **起動時に読み込むものを増やさない**（`workerContext`）: 決まりはフェーズに要るものだけ・スキルとコネクターは切る。
+  起動時の文は要求のたびに送られるので、1 回の作業で 10〜20 倍に効く。一覧・測り方・直し方は `docs/autopilot/prompts.md`。
 - env `AUTOPILOT_CLAUDE_CMD` は settings より**最優先**（固定コマンド起動）。
 - 壊れた settings JSON は **warn してスキップ**し既定で動き続ける（無人運用優先。
   ロード失敗で daemon を落とさない）。

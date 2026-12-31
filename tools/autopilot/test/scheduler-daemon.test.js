@@ -103,3 +103,18 @@ test('setSchedulerOverrides: 数だけ受け付け・null で外す', () => {
     assert.deepEqual(setSchedulerOverrides(state, { maxTotal: 4, maxHeavy: 'x', foo: 1 }), { maxTotal: 4 });
     assert.deepEqual(setSchedulerOverrides(state, { maxTotal: null, maxHeavy: 1 }), { maxHeavy: 1 });
 });
+
+test('planDispatch: 手元の dev server を動かしている作業は、軽い見立てでも重いと数える（#5567）', () => {
+    const { WORKTREE_ROOT } = require('../src/daemon');
+    const state = { running: new Map([[90, { phase: 'implement' }]]), weights: new Map([[90, 'light']]), parents: new Map() };
+    const eligible = [{ issue: 13, phase: 'implement', title: 'b' }];
+    const limits = { ...currentSchedulerLimits(cfg(), {}), maxHeavy: 1 };
+    const run = (procs) => planDispatch(eligible, new Map(), [], limits, cfg(), state, () => {}, {
+        readResources: () => ({ memAvailableMb: 8000, load1: 0.5, cpus: 5 }), listProcesses: () => procs,
+    }).map((p) => p.issue);
+    assert.deepEqual(run([{ pid: 1, cwd: `${WORKTREE_ROOT}/issue-90/packages/scratch-gui`, cmd: 'webpack' }]), []);
+    assert.equal(state.devServerIssues.has(90), true);
+    // 止まれば元の見立てに戻る
+    assert.deepEqual(run([]), [13]);
+    assert.equal(state.weights.get(90), 'light');
+});

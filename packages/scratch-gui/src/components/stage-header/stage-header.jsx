@@ -11,6 +11,9 @@ import Controls from '../../containers/controls.jsx';
 import MeshStatusButton from '../mesh-status-button/mesh-status-button.jsx';
 import meshStatusButtonStyles from '../mesh-status-button/mesh-status-button.css';
 // === Smalruby: End of mesh status button ===
+// === Smalruby: Start of mesh boost indicator ===
+import MeshBoostIndicator from '../mesh-boost-indicator/mesh-boost-indicator.jsx';
+// === Smalruby: End of mesh boost indicator ===
 // === Smalruby: Start of console button ===
 import SmalrubyConsoleButton from '../smalruby-console/smalruby-console-button.jsx';
 // === Smalruby: End of console button ===
@@ -20,6 +23,10 @@ import KoshienPracticeGameButton from '../koshien-practice-game-button/koshien-p
 // === Smalruby: Start of studuino write button ===
 import StuduinoWriteButton from '../studuino-write-button/studuino-write-button.jsx';
 // === Smalruby: End of studuino write button ===
+// === Smalruby: Start of lesson mode ===
+import LessonControls from '../lesson-answer/lesson-controls.jsx';
+import {useLessonProgram} from '../../lib/lessons/answer-problems/lesson-program.js';
+// === Smalruby: End of lesson mode ===
 import {getStageDimensions} from '../../lib/screen-utils';
 import {STAGE_SIZE_MODES} from '../../lib/layout-constants';
 
@@ -136,6 +143,9 @@ const StageHeaderComponent = function (props) {
         onShowThumbnailError
     } = props;
     const intl = useIntl();
+    // === Smalruby: Start of lesson mode ===
+    const lessonProgram = useLessonProgram();
+    // === Smalruby: End of lesson mode ===
 
     let header = null;
 
@@ -263,6 +273,9 @@ const StageHeaderComponent = function (props) {
                     {/* === Smalruby: Start of mesh status button === */}
                     <div className={meshStatusButtonStyles.controlsGroup}>
                         <Controls vm={vm} />
+                        {/* === Smalruby: Start of mesh boost indicator === */}
+                        <MeshBoostIndicator vm={vm} />
+                        {/* === Smalruby: End of mesh boost indicator === */}
                         {/* === Smalruby: Start of studuino write button === */}
                         <StuduinoWriteButton />
                         {/* === Smalruby: End of studuino write button === */}
@@ -276,6 +289,17 @@ const StageHeaderComponent = function (props) {
                 </Box>
             </Box>
         );
+    // === Smalruby: Start of lesson mode ===
+    // The answers of a lesson are in the right column: only the flag and the stop button
+    } else if (lessonProgram) {
+        header = (
+            <Box className={styles.stageHeaderWrapper}>
+                <Box className={classNames(styles.stageMenuWrapper, {[styles.asHighAsTabs]: asHighAsTabs})}>
+                    <LessonControls lesson={lessonProgram} vm={vm} />
+                </Box>
+            </Box>
+        );
+    // === Smalruby: End of lesson mode ===
     } else {
         const stageControls =
             isPlayerOnly ? (

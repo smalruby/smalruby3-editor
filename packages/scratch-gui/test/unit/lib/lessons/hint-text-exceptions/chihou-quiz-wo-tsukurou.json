@@ -1,0 +1,14 @@
+{
+    "notRevised": {
+        "tooLong": {
+            "gui.lessons.challenge.region-l1-ask.step2": 76,
+            "gui.lessons.challenge.region-l1-score.step2": 96,
+            "gui.lessons.challenge.region-l1-score.step3": 69,
+            "gui.lessons.challenge.region-l1-list.step2": 90,
+            "gui.lessons.challenge.region-l1-list.step3": 89,
+            "gui.lessons.challenge.region-l1-list.step4": 75,
+            "gui.lessons.challenge.region-l1-weak.step3": 72,
+            "gui.lessons.challenge.region-l1-intro.step2": 89
+        }
+    }
+}

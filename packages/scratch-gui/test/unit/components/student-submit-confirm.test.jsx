@@ -16,10 +16,50 @@ const props = (extra = {}) => ({
     onCancelSubmit: jest.fn(),
     onConfirmSubmit: jest.fn(),
     thumbnailDataUrl: 'data:image/png;base64,x',
+    workName: '第5時',
+    onChangeWorkName: jest.fn(),
+    onLeaveWorkName: jest.fn(),
     ...extra,
 });
 
 describe('StudentSubmitConfirm', () => {
+    test('提出の失敗の文が出たら、その文を見える所へ寄せる (#4630)', () => {
+        const scrollIntoView = jest.fn();
+        const original = window.HTMLElement.prototype.scrollIntoView;
+        window.HTMLElement.prototype.scrollIntoView = scrollIntoView;
+        try {
+            const { rerender, getByTestId } = withIntl(<StudentSubmitConfirm {...props()} />);
+            expect(scrollIntoView).not.toHaveBeenCalled();
+            rerender(
+                <IntlProvider locale="en">
+                    <StudentSubmitConfirm {...props({ error: 'Could not send your project.' })} />
+                </IntlProvider>,
+            );
+            expect(getByTestId('classroom-error')).toHaveTextContent('Could not send your project.');
+            expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
+        } finally {
+            window.HTMLElement.prototype.scrollIntoView = original;
+        }
+    });
+
+    test('確かめ中に出たエラーも、確かめが終わって文が出たら見える所へ寄せる (#4630)', () => {
+        const scrollIntoView = jest.fn();
+        const original = window.HTMLElement.prototype.scrollIntoView;
+        window.HTMLElement.prototype.scrollIntoView = scrollIntoView;
+        try {
+            const { rerender } = withIntl(<StudentSubmitConfirm {...props({ checking: true, error: 'Oops.' })} />);
+            expect(scrollIntoView).not.toHaveBeenCalled();
+            rerender(
+                <IntlProvider locale="en">
+                    <StudentSubmitConfirm {...props({ checking: false, error: 'Oops.' })} />
+                </IntlProvider>,
+            );
+            expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
+        } finally {
+            window.HTMLElement.prototype.scrollIntoView = original;
+        }
+    });
+
     test('はじめての提出は「作品を提出します」と主ボタン「提出する」', () => {
         const p = props();
         const { getByTestId } = withIntl(<StudentSubmitConfirm {...p} />);
@@ -62,6 +102,35 @@ describe('StudentSubmitConfirm', () => {
         const { getByTestId } = withIntl(<StudentSubmitConfirm {...props({ isSubmitting: true })} />);
         expect(getByTestId('classroom-submit-confirm')).toBeDisabled();
         expect(getByTestId('classroom-submit-confirm')).toHaveTextContent('Submitting...');
+    });
+});
+
+// EPIC #5545 の A1・A4
+describe('StudentSubmitConfirm — 作品の名前', () => {
+    test('見えるラベルの付いた欄に名前が入り、書き方と「人の名前は書かない」が欄に結びつく', () => {
+        const p = props();
+        const { getByLabelText } = withIntl(<StudentSubmitConfirm {...p} />);
+        const input = getByLabelText('Project name');
+        expect(input).toHaveValue('第5時');
+        expect(input).toHaveAttribute('maxlength', '100');
+        expect(input).toHaveAccessibleDescription(/do not write/i);
+        fireEvent.change(input, { target: { value: 'ねこの絵本' } });
+        expect(p.onChangeWorkName).toHaveBeenCalledWith('ねこの絵本');
+        expect(p.onLeaveWorkName).not.toHaveBeenCalled();
+        fireEvent.blur(input);
+        expect(p.onLeaveWorkName).toHaveBeenCalledTimes(1);
+    });
+
+    test('Esc などで欄のまま画面が閉じても、欄を離れたことにする', () => {
+        const p = props();
+        const { unmount } = withIntl(<StudentSubmitConfirm {...p} />);
+        unmount();
+        expect(p.onLeaveWorkName).toHaveBeenCalledTimes(1);
+    });
+
+    test('送っているあいだ、欄は押せない', () => {
+        const { getByTestId } = withIntl(<StudentSubmitConfirm {...props({ isSubmitting: true })} />);
+        expect(getByTestId('classroom-submit-work-name')).toBeDisabled();
     });
 });
 

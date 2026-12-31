@@ -56,7 +56,10 @@ $materials-dot: hsla(206, 12%, 53%, 1); /* #798996 */
     white-space: nowrap;
 }
 
+/* position: リンクの中の読み上げ用の文字（ExternalLinkIcon。position: absolute）を、ここを基準に置く。無いと .text の
+   overflow で切られず、省略された題の先の位置に残って、狭い幅でレッスン表が横に動く */
 .title {
+    position: relative;
     font-weight: bold;
 }
 
@@ -128,6 +131,16 @@ $materials-dot: hsla(206, 12%, 53%, 1); /* #798996 */
     text-overflow: clip;
     white-space: normal;
     overflow-wrap: anywhere;
+}
+
+/* スマホの「できた！」では 1 行に並ばないので、札・教材・◀ 点 ▶ を行に分ける。並べたままだと教材の字が 1 文字ずつの
+   縦長になり、◀ ▶ が枠の外へ出る（#4943）。10rem は題名が読める幅で、広い画面では 1 行のまま */
+.compact {
+    flex-wrap: wrap;
+}
+
+.compact .item {
+    flex-basis: 10rem;
 }
 
 /* 題名と一言（「・」から後ろ）を、それぞれ 1 つのまとまりにする。2 つが 1 行に収まらなければ、一言をまとまりごと

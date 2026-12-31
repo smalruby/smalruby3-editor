@@ -10,6 +10,7 @@ import LessonSettingsField from '../../../src/components/classroom-modal/lesson-
 import { assignableCourses } from '../../../src/lib/classroom-course-picker.js';
 import { defaultLessonDraft, setChallengeRequired } from '../../../src/lib/classroom-lesson-settings.js';
 import { COURSES, findCourse } from '../../../src/lib/lessons/courses.js';
+import en from '../../../src/locales/en.js';
 import ja from '../../../src/locales/ja.js';
 
 const renderField = (draft, onChange = jest.fn()) => {
@@ -37,6 +38,17 @@ describe('コースの一覧（#2794）', () => {
         expect(robot).toHaveTextContent('技術');
         expect(robot).toHaveTextContent(/\d+ チャレンジ/);
         expect(getByTestId('classroom-lesson-course-kyou-kara-programmer')).not.toHaveTextContent('が要る');
+    });
+
+    test('英語の画面では、教科と機材の区切りに「・」を使わない（#5194）', () => {
+        const { getByTestId } = render(
+            <IntlProvider locale="en" messages={en}>
+                <LessonSettingsField draft={null} saved={null} onChange={jest.fn()} />
+            </IntlProvider>,
+        );
+        fireEvent.click(getByTestId('classroom-lesson-toggle'));
+        expect(getByTestId('classroom-lesson-course-list')).not.toHaveTextContent('・');
+        expect(getByTestId('classroom-lesson-course-jidou-sensor-motor')).toHaveTextContent(' · ');
     });
 
     test('対象とカテゴリのチップで絞る', () => {
@@ -143,5 +155,45 @@ describe('コースの一覧（#2794）', () => {
             courseId: 'gone',
         });
         expect(getByTestId('classroom-lesson-course-unknown')).toHaveTextContent('見つからないコース');
+    });
+});
+
+// 高校の「情報Ⅰ」の、答えを書く問題のコースも、ほかのコースと同じに課題へ入れられる
+test('答えを書く問題のコースは、情報・高校 1 年生の行に並び、チャレンジの全部を選べる', () => {
+    const { getByTestId } = renderField(null);
+    ['trace-table', 'array-index'].forEach((id) => {
+        const row = getByTestId(`classroom-lesson-course-${id}`);
+        expect(row).toHaveTextContent('情報');
+        expect(row).toHaveTextContent('高校 1 年生');
+        const all = findCourse(id).lessons.flatMap(({ challenges }) => challenges.map((c) => c.id));
+        expect(defaultLessonDraft(findCourse(id)).challengeIds).toEqual(all);
+    });
+});
+
+// 先生の画面が英語のとき（A33）
+describe('英語の表示では、日本語専用のコースを選ぶ所に出さない', () => {
+    const TRACE = 'classroom-lesson-course-trace-table';
+    const lessonOf = (id) => defaultLessonDraft(findCourse(id));
+    const field = (draft, saved) => (
+        <IntlProvider locale="en">
+            <LessonSettingsField draft={draft} saved={saved} onChange={jest.fn()} />
+        </IntlProvider>
+    );
+
+    test('新しい課題では出さない。ほかのコースは出す', () => {
+        const { getByTestId, queryByTestId } = render(field(null, null));
+        fireEvent.click(getByTestId('classroom-lesson-toggle'));
+        expect(queryByTestId(TRACE)).toBeNull();
+        expect(getByTestId('classroom-lesson-course-chat-wo-tsukurou')).toBeInTheDocument();
+    });
+
+    test('もう付けたコースは残す。ほかのコースを選んでも、保存するまでは戻せる', () => {
+        const saved = lessonOf('trace-table');
+        const { getByTestId, queryByTestId, rerender } = render(field(saved, saved));
+        fireEvent.click(getByTestId('classroom-lesson-toggle'));
+        expect(getByTestId(TRACE)).toHaveAttribute('aria-pressed', 'true');
+        expect(queryByTestId('classroom-lesson-course-array-index')).toBeNull();
+        rerender(field(lessonOf('chat-wo-tsukurou'), saved));
+        expect(getByTestId(TRACE)).toHaveAttribute('aria-pressed', 'false');
     });
 });

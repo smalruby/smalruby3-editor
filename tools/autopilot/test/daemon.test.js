@@ -5,7 +5,7 @@ const assert = require('node:assert');
 // このテストの置き場は使い捨ての tmpdir にする。
 process.env.AUTOPILOT_STATE_DIR = require('fs').mkdtempSync(require('path').join(require('os').tmpdir(), 'ap-daemon-test-'));
 const {
-    applyMergeProgression, applyClosedReconcile, isIssueClosedAfterRun, applyPrProjection, applyDodHandoffs, runTickOnce,
+    applyMergeProgression, applyClosedReconcile, isIssueClosedAfterRun, triageParentItem, applyPrProjection, applyDodHandoffs, runTickOnce,
     detectStuck, recoverOrphanedWorkers, recoverStalledInFlightWorkers, rememberHandOff, markBlocked, getDirectives, forgetDirectives, populateAssigneeDirectives,
     applyLabelHealing, applyAfterWaitLabels, collectGateContexts, collectHitlAfterWaits, collectStaleWaits,
     applyDecomposeSubIssueSetup,
@@ -208,6 +208,27 @@ test('applyMergeProgression: a failing gh close does not abort the loop (#843)',
         syncFaces: () => {},
     });
     assert.deepEqual(applied, ['i1', 'i2']);
+});
+
+test('triageParentItem: 要るときだけ親を読み、Project の項目を返す。失敗しても run を止めない', async () => {
+    const result = { phase: 'triage', signal: 'done', nextStatus: 'Backlog', nextAiStatus: null, kind: 'Issue' };
+    const calls = [];
+    const deps = (parent) => ({
+        readToken: () => 't',
+        getParentIssueNumber: (repo, n) => { calls.push(n); return parent; },
+        listItems: () => [{ issue: 5706, status: 'In Progress', kind: 'EPIC' }],
+    });
+    const item = { issue: 5762, status: null };
+    assert.equal((await triageParentItem(item, result, makeCfg(), () => {}, deps(5706))).issue, 5706);
+    assert.equal(await triageParentItem(item, result, makeCfg(), () => {}, deps(null)), null);
+    assert.equal(await triageParentItem(item, result, makeCfg(), () => {}, deps(1)), null);
+    calls.length = 0;
+    assert.equal(await triageParentItem(item, { ...result, phase: 'implement' }, makeCfg(), () => {}, deps(5706)), null);
+    assert.deepEqual(calls, []);
+    const logs = [];
+    const failing = { ...deps(5706), getParentIssueNumber: () => { throw new Error('boom'); } };
+    assert.equal(await triageParentItem(item, result, makeCfg(), (m) => logs.push(m), failing), null);
+    assert.match(logs[0], /boom/);
 });
 
 test('isIssueClosedAfterRun: done run on a closed issue -> true; open / non-done / failure -> false (#2540)', async () => {
@@ -3748,5 +3769,36 @@ test('startHttp POST /inject: 俯瞰ボードがまだ無い・古いときも�
         } finally {
             await new Promise((r) => server.close(r));
         }
+    }
+});
+
+test('startHttp POST /resolve-conflict: まとめの PR が板に載っていない EPIC は断らずに PR を探し、無ければ 409', async () => {
+    const project = require('../src/project');
+    const { epicPrMarker } = require('../src/epic-pr');
+    const saved = { listOpenTopicPrs: project.listOpenTopicPrs, getEpicMergeFacts: project.getEpicMergeFacts, readToken: project.readToken };
+    const topic = 'topic/ruby-warnings-2859';
+    let prs = [{ number: 2928, headRefName: topic, mergeable: 'CONFLICTING', body: epicPrMarker(2859) }];
+    project.readToken = async () => 'r';
+    project.listOpenTopicPrs = async () => prs;
+    project.getEpicMergeFacts = async (repo, n) => ({ number: n, state: 'OPEN', headRefName: topic, baseRefName: 'develop', mergeable: 'CONFLICTING' });
+    const items = [
+        { issue: 2859, kind: 'EPIC', tracker: true, status: 'In Progress', aiStatus: 'EPIC Decomposed', prs: [] },
+        { issue: 7, kind: 'Issue', status: 'Review', prs: [] },
+    ];
+    // 取りこみがもう走っていることにして、worker を起動させずに、EPIC の道に入ったことだけを見る
+    const state = { paused: false, running: new Map(), claudeUsage: null, board: { items },
+        topicSyncs: { 2859: { topic, base: 'develop', running: true } } };
+    const { server, port } = await startTestHttp({ ...makeCfg(), port: 0, repo: 'o/r', now: () => 1 }, state);
+    const post = (n) => httpRequestJson(port, 'POST', `/resolve-conflict?issue=${n}`);
+    try {
+        const epic = await post(2859);
+        assert.strictEqual(epic.status, 202);
+        assert.strictEqual(epic.body.already, true);
+        prs = [];
+        assert.strictEqual((await post(2859)).status, 409);
+        assert.strictEqual((await post(7)).status, 409);
+    } finally {
+        await new Promise((r) => server.close(r));
+        Object.assign(project, saved);
     }
 });

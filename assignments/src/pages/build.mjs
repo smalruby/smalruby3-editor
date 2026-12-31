@@ -27,6 +27,7 @@ import {
     schoolText,
     teacherText,
 } from "../search.mjs";
+import editions from "../editions.cjs";
 import gtm from "../../../school/src/gtm.cjs";
 
 // GTM の置き場。ビルドのコピー（webpack.config.js のマーカー `standard assignments`）が GTM のスニペットに置きかえる
@@ -79,8 +80,8 @@ export const STYLE = `
 body{margin:0;background:#fff;color:var(--text);font:14px/1.6 "Helvetica Neue",Helvetica,Arial,"Hiragino Kaku Gothic ProN","Noto Sans JP",Meiryo,sans-serif;overflow-wrap:anywhere}
 a{color:var(--action)}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.ext{display:inline-flex;white-space:nowrap}.ext::before{content:"\\2060"}
-.ext svg{width:1em;height:1em;margin-left:.25em;vertical-align:-.125em}
+.ext{display:inline-flex;align-items:center;white-space:nowrap}.ext::before{content:"\\2060"}
+.ext svg{width:1em;height:1em;margin-left:.25em}
 .head{min-height:50px;background:#855CD6;color:#fff;display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;padding:8px 20px}
 .head a{color:#fff;text-decoration:none}.head a:hover{text-decoration:underline}
 .head .back{white-space:nowrap}.head .sep{width:1px;height:22px;background:rgba(255,255,255,.45)}
@@ -188,10 +189,11 @@ const curriculumLabel = (curriculum) =>
 
 // The notes of a unit (site.json notes): page-only guidance such as where to rent the robots. They are not
 // part of the unit's versioned contents, so they live in site.json, not in unit.json.
+// unit is one unit name, or a list when the editions of a unit share the same note.
 // A note has one link, or a table of textbooks (textbooks: one row for each publisher, all in the same form).
 // The table has no link: the pages behind the QR codes of a textbook are only for the students who use it.
 const unitNotes = (site, u) =>
-    (site.notes || []).filter((n) => n.unit === u.name);
+    (site.notes || []).filter((n) => [n.unit].flat().includes(u.name));
 const renderTextbooks = (n) =>
     `<div class="textbooks" data-note="${esc(n.id)}"><b>${esc(n.title)}</b><p>${esc(n.text)}</p><table>
 <thead><tr><th scope="col">教科書</th><th scope="col">章</th><th scope="col">ページ</th></tr></thead>
@@ -217,6 +219,23 @@ const renderShortNote = (n) =>
     `<p class="lbl" data-note="${esc(n.id)}">${esc(n.short)}${
         n.link ? ` ${extLink(n.link.href, n.link.text)}` : ""
     }</p>`;
+
+// ---- the plan of a unit (site.json plans) ----
+
+// How to run each hour (flows: time name → one line) and what to do when stuck (tips). Page-only guidance for
+// teachers, not part of the unit's versioned contents (the same reason as the notes). A unit may have none: its
+// teacher worksheets hold the notes of each page.
+const unitPlan = (site, u) =>
+    (site.plans || []).find((p) => p.unit === u.name) || {
+        flows: {},
+        tips: [],
+    };
+const renderTips = ({ tips }) =>
+    tips.length
+        ? `<div class="use"><h3>授業の進め方で困ったとき</h3><dl>${tips
+              .map((t) => `<dt>${esc(t.title)}</dt><dd>${esc(t.text)}</dd>`)
+              .join("")}</dl></div>\n`
+        : "";
 
 // ---- the ties to the course of study (course-of-study.json) ----
 
@@ -345,10 +364,111 @@ const renderEditor = (site) =>
         .join("")}</div>
 </section>`;
 
+// ---- the school year editions (docs/standard-assignments/README.md "年度版") ----
+
+// One page is used on every day: the script in the page arranges the units on the day it is opened (in Japan),
+// with the same rules as the classroom (../editions.cjs puts them into the page). Without the script every unit
+// is in the list and only the guide to the previous edition is shown.
+const { editionLinks } = editions.loadEditions(["editionLinks"]);
+const LAST_DAY = "9999-12-31";
+const yearLabel = (u) => `${u.schoolYear}年度版`;
+
+// Not in STYLE, which the use guide and the school setup pages share
+const EDITION_STYLE = `[hidden]{display:none!important}
+.band .year{align-self:flex-start;margin-bottom:4px;padding:1px 8px;border-radius:999px;background:#fff;color:var(--action-dark);font-weight:700}
+.previous{border:1px solid var(--border);border-radius:.5rem;margin:16px 0;padding:0 16px}.previous summary{cursor:pointer;color:var(--action);font-weight:700;min-height:44px;display:flex;align-items:center}
+.previous summary::-webkit-details-marker{display:none}.previous summary::before{content:"▶";font-size:10px;margin-right:6px}.previous[open] summary::before{content:"▼"}
+.previous p{margin:0}.edition{background:#E9F1FC;border-color:#9DBDEA}.edition a{font-weight:700}
+.edition[data-newer]{margin-top:0}.title .lbl .pill{padding:0 8px;line-height:1.4}
+`;
+
+// The units of a page: the ones in front, and the closed "前の年度版" that the script fills on the day.
+// The empty accordion is only on the pages of a school type with a newer edition.
+const hasEditions = (catalog, school) =>
+    catalog.units.some((u) => u.schoolType === school.type && u.replaces);
+const renderUnits = (catalog, school, units, up) =>
+    `<div data-editions><div class="cards">
+${units.map((u) => renderUnitCard(catalog, school, u, up)).join("\n")}
+</div>${
+        hasEditions(catalog, school)
+            ? `
+<details class="previous" data-previous hidden><summary>前の年度版（<span data-count></span>）</summary>
+<p>前の年度の教材です。このまま使えて、課題も作れます。</p>
+<div class="cards"></div></details>`
+            : ""
+    }</div>`;
+
+// The guides between the editions on a unit page. older: always (the edition this unit replaces).
+// newer: hidden until the day a newer edition is in front; the script fills the link with the newest one.
+const renderOlder = ({ index, units }, u) => {
+    const { older } = editionLinks(index, u.name, LAST_DAY);
+    if (!older) return "";
+    const o = units.find((unit) => unit.name === older);
+    return `<div class="info edition" data-older><span>${o.hours}時間の${esc(
+        yearLabel(o),
+    )}は、こちらにあります。</span><a href="../../${o.name}/teacher/">${esc(yearLabel(o))}のページを見る</a></div>\n`;
+};
+const renderNewer = ({ index }, u) =>
+    editionLinks(index, u.name, LAST_DAY).newer
+        ? `<div class="info edition" data-newer="${u.name}" hidden><span>これは${esc(
+              yearLabel(u),
+          )}です。</span><a href=""></a></div>\n`
+        : "";
+
+// At the end of the body, before the first paint, so that the cards do not move while the teacher looks
+// The address of the guide is made from the unit in the catalog, not from the text of data-newer: CodeQL reports
+// an attribute that flows into href ("DOM text reinterpreted as HTML").
+const editionScript = (catalog, school) => {
+    if (!hasEditions(catalog, school)) return "";
+    const index = {
+        units: catalog.index.units
+            .filter((u) => u.schoolType === school.type)
+            .map(({ name, schoolYear, replaces }) => ({
+                name,
+                schoolYear,
+                replaces,
+            })),
+    };
+    return `<script>
+(function () {
+${editions.editionsSource(["assignmentsDate", "arrangeUnits", "editionLinks"])}
+var index = ${JSON.stringify(index).replace(/</g, "\\u003c")};
+var date = assignmentsDate(location.search);
+var arranged = arrangeUnits(index, date);
+document.querySelectorAll('[data-editions]').forEach(function (box) {
+    var previous = box.querySelector('[data-previous]');
+    var put = function (units, cards) {
+        units.forEach(function (u) {
+            var card = box.querySelector("[data-unit='" + u.name + "']");
+            if (card) cards.appendChild(card);
+        });
+        return cards.children.length;
+    };
+    var count = put(arranged.previous, previous.querySelector('.cards'));
+    put(arranged.front, box.querySelector('.cards'));
+    previous.querySelector('[data-count]').textContent = count;
+    previous.hidden = count === 0;
+});
+var guide = document.querySelector('[data-newer]');
+var newer = guide && editionLinks(index, guide.getAttribute('data-newer'), date).newer;
+if (newer) {
+    var unit = index.units.find(function (u) { return u.name === newer; });
+    var link = guide.querySelector('a');
+    link.href = '../../' + unit.name + '/teacher/';
+    link.textContent = unit.schoolYear + '年度版のページを見る';
+    guide.hidden = false;
+}
+})();
+</script>
+`;
+};
+
 // The card of a unit. The school type pages and the unit pages ("ほかの単元") show the same card.
 // up is the path from the page to assignments/ ("../" from a school type page, "../../" from a unit page).
 const renderUnitCard = ({ site, courseOfStudy }, school, u, up) =>
-    `<div class="card" data-unit="${u.name}"><div class="band" style="background:${school.color}"><b>${esc(
+    `<div class="card" data-unit="${u.name}"><div class="band" style="background:${school.color}"><span class="year">${esc(
+        yearLabel(u),
+    )}</span><b>${esc(
         u.title,
     )}</b><span>${esc(gradeLabel(school, u.grade))}・${esc(u.subject)}・${
         u.hours
@@ -485,7 +605,7 @@ ${sources}
 // frame wraps on a phone width.
 const WRAP_EXT = "display:inline;white-space:normal";
 const SCHOOL_STYLE = `.info .ext{${WRAP_EXT}}
-`;
+${EDITION_STYLE}`;
 
 const renderSchool = (catalog, school) => {
     const { index, site, others, courseOfStudy, units } = catalog;
@@ -494,9 +614,6 @@ const renderSchool = (catalog, school) => {
     const upcoming = index.upcoming
         .filter((u) => u.schoolType === school.type)
         .sort((a, b) => a.grade - b.grade || a.order - b.order);
-    const cards = own
-        .map((u) => renderUnitCard(catalog, school, u, "../"))
-        .join("\n");
     const soon = upcoming.length
         ? `<div class="info" data-upcoming><b>準備中</b>${upcoming
               .map(
@@ -515,7 +632,7 @@ const renderSchool = (catalog, school) => {
 <p class="lead">${esc(school.lead)}</p>
 <p class="lbl">${esc(school.courseOfStudy)} ${esc(school.subjects)}</p>
 ${renderCourseOfStudyInfo(courseOfStudy, school)}
-${own.length ? `<div class="cards">\n${cards}\n</div>` : "<p>資料のある単元は、まだありません。</p>"}
+${own.length ? renderUnits(catalog, school, own, "../") : "<p>資料のある単元は、まだありません。</p>"}
 ${soon}
 ${courses.length ? renderCourses(site, school, courses) : renderEditor(site)}
 ${renderComparison(others, school.type)}`;
@@ -525,6 +642,7 @@ ${renderComparison(others, school.type)}`;
         canonical: `${site.baseUrl}${school.type}/`,
         crumbs: [{ text: "標準課題", href: "../" }, { text: school.name }],
         body,
+        script: editionScript(catalog, school),
         style: SCHOOL_STYLE,
     });
 };
@@ -623,9 +741,7 @@ const renderOtherUnits = (catalog, school, u) => {
     );
     return others.length
         ? `<section id="other-units"><h2>${esc(school.name)}のほかの単元</h2>
-<div class="cards">
-${others.map((o) => renderUnitCard(catalog, school, o, "../../")).join("\n")}
-</div>
+${renderUnits(catalog, school, others, "../../")}
 <p><a class="btn text" href="../../${school.type}/">${esc(school.name)}の標準課題をすべて見る →</a></p>
 </section>
 `
@@ -646,6 +762,7 @@ const renderAbout = ({ about }) =>
 
 const renderTeacher = (catalog, school, u) => {
     const { site, courseOfStudy } = catalog;
+    const plan = unitPlan(site, u);
     let hour = 1;
     const rows = u.times
         .map((t) => {
@@ -667,8 +784,11 @@ const renderTeacher = (catalog, school, u) => {
                         ].join(" "),
                     )
                     .join(" ") || "—";
-            const flow = t.schedule
-                ? `<div class="flow">${t.schedule.map((s) => esc(s.title)).join(" → ")}</div>`
+            const flowText = t.schedule
+                ? t.schedule.map((s) => s.title).join(" → ")
+                : plan.flows[t.name];
+            const flow = flowText
+                ? `<div class="flow">${esc(flowText)}</div>`
                 : "";
             return `<tr data-time="${t.id}"><td class="nowrap">${label}</td><td>${esc(t.title)}${flow}</td><td>${links(
                 "student",
@@ -710,17 +830,17 @@ const renderTeacher = (catalog, school, u) => {
         );
     const studentFile = firstFile("student");
     const teacherFile = firstFile("teacher");
-    const body = `<div class="title"><div><h1>${esc(u.title)}</h1><p class="lbl" style="margin:2px 0 0">${esc(
+    const body = `${renderNewer(catalog, u)}<div class="title"><div><h1>${esc(u.title)}</h1><p class="lbl" style="margin:2px 0 0">${esc(
         gradeLabel(school, u.grade),
     )}・${esc(u.subject)}・<a href="#course-of-study" data-to-tab>学習指導要領 ${esc(
         curriculumLabel(u.curriculum),
-    )}</a>・${u.hours}時間・版 ${esc(
+    )}</a>・${u.hours}時間・<b class="pill">${esc(yearLabel(u))}</b>・版 ${esc(
         u.version,
     )}</p>${renderWay(studentFile, teacherFile)}</div><div class="actions">${lessonLink}<div class="lesson"><span class="cap">スモウルビーで課題を配り、提出を集めるとき</span><a class="btn primary" href="../../../">＋ クラス管理でこの単元を課題にする</a><span class="lbl">${esc(
         site.assignNote,
     )}</span></div></div></div>
 <p class="lead"><b>学ぶこと:</b> ${esc(u.description)}</p>
-${unitNotes(site, u)
+${renderOlder(catalog, u)}${unitNotes(site, u)
     .map((n) => `${renderNote(n)}\n`)
     .join(
         "",
@@ -736,7 +856,7 @@ ${unitNotes(site, u)
     }</th></tr>
 ${rows}
 </table></div>
-${slidesHowTo}</section>
+${renderTips(plan)}${slidesHowTo}</section>
 <section class="panel" id="rubric" role="tabpanel"><h2>評価規準</h2>
 ${rubricBody}
 </section>
@@ -765,8 +885,8 @@ ${renderOtherUnits(catalog, school, u)}${renderAbout(site)}`;
             { text: u.title },
         ],
         body,
-        script: TAB_SCRIPT,
-        style: TEACHER_STYLE,
+        script: `${editionScript(catalog, school)}${TAB_SCRIPT}`,
+        style: `${TEACHER_STYLE}${EDITION_STYLE}`,
     });
 };
 

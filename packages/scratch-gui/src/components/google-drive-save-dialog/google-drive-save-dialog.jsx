@@ -22,6 +22,11 @@ const messages = defineMessages({
         defaultMessage: 'Select a folder in Google Drive',
         description: 'Title for Google Drive folder picker dialog.',
     },
+    title: {
+        id: 'gui.googleDriveSaveDialog.title',
+        defaultMessage: 'Save a copy to Google Drive',
+        description: 'Title for save a copy to Google Drive dialog.',
+    },
 });
 
 class GoogleDriveSaveDialog extends React.Component {
@@ -176,11 +181,13 @@ class GoogleDriveSaveDialog extends React.Component {
         return (
             <Modal
                 className={styles.modalContent}
-                contentLabel={this.props.intl.formatMessage({
-                    id: 'gui.googleDriveSaveDialog.title',
-                    defaultMessage: 'Save a copy to Google Drive',
-                    description: 'Title for save a copy to Google Drive dialog.',
-                })}
+                // The marks to wrap at (U+200B) are for the header only, not for the name of the dialog
+                contentLabel={this.props.intl.formatMessage(messages.title).replace(/\u200B/g, '')}
+                headerTitle={
+                    <span className={styles.title}>
+                        <FormattedMessage {...messages.title} />
+                    </span>
+                }
                 id="google-drive-save-dialog"
                 onRequestClose={this.handleCancel}
             >

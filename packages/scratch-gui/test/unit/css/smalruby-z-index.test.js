@@ -73,6 +73,10 @@ describe('smalruby-z-index.css', () => {
         ]);
     });
 
+    test('the full text of the task covers the name labels while they are out, below the menu bar (#4936)', () => {
+        expectBottomToTop(['lesson-part-names', 'lesson-task-bar-pinned-over-names', 'menu-bar']);
+    });
+
     test('the phone layers go up in the documented order', () => {
         expectBottomToTop([
             'mobile-sprite-panel',
@@ -80,6 +84,7 @@ describe('smalruby-z-index.css', () => {
             'drag-layer',
             'mobile-bar',
             'mobile-side-rail',
+            'lesson-quiz-reveal-on-rail',
             'mobile-notice',
             'mobile-drawer-backdrop',
             'mobile-drawer',
@@ -87,9 +92,15 @@ describe('smalruby-z-index.css', () => {
             'mobile-modal-overlay',
             'mobile-truncated-text',
             'mobile-alerts',
+            'mobile-toast',
             'google-picker-backdrop',
             'google-picker',
         ]);
+    });
+
+    test('the crash page of class management above the editor covers the editor on a PC and a phone (#3878)', () => {
+        expect(z('classroom-crash')).toBeGreaterThan(z('stage-wrapper-overlay'));
+        expect(z('classroom-crash')).toBeGreaterThan(z('mobile-drawer'));
     });
 
     test('the orientation gate is on the layer of the modal overlay', () => {
@@ -135,13 +146,6 @@ describe('mobile-gui.css: Google Picker above the modal overlay (#3779)', () => 
         });
     });
 
-    test('the alerts are above the modal overlay on a phone (#3120)', () => {
-        expect(zIndexOf(root, "body.smalruby-mobile-mode [class*='gui_alerts-container']")).toEqual({
-            value: z('mobile-alerts'),
-            important: true,
-        });
-    });
-
     test('the Picker and its background use the Picker layers on a phone', () => {
         expect(zIndexOf(root, 'body.smalruby-mobile-mode .picker-dialog-bg')).toEqual({
             value: z('google-picker-backdrop'),
@@ -149,6 +153,17 @@ describe('mobile-gui.css: Google Picker above the modal overlay (#3779)', () => 
         });
         expect(zIndexOf(root, 'body.smalruby-mobile-mode .picker-dialog)')).toEqual({
             value: z('google-picker'),
+            important: true,
+        });
+    });
+
+    test('the alerts and the toasts are above the modal overlay on a phone (#3120, #4143)', () => {
+        expect(zIndexOf(root, "body.smalruby-mobile-mode [class*='gui_alerts-container']")).toEqual({
+            value: z('mobile-alerts'),
+            important: true,
+        });
+        expect(zIndexOf(root, "body.smalruby-mobile-mode [class*='classroom-toast_region']")).toEqual({
+            value: z('mobile-toast'),
             important: true,
         });
     });

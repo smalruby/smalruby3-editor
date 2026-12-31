@@ -30,6 +30,21 @@ describe('splitEmphasis', () => {
         expect(splitEmphasis('**<b>x</b>**')).toEqual([{ text: '<b>x</b>', strong: true }]);
     });
 
+    test('an empty hole （ ） does not break across lines', () => {
+        expect(splitEmphasis('青い「（ ）へ行く」を**「（ ）を送る」**の下に')).toEqual([
+            { text: '青い「（\u00a0）へ行く」を', strong: false },
+            { text: '「（\u00a0）を送る」', strong: true },
+            { text: 'の下に', strong: false },
+        ]);
+    });
+
+    test('an empty hole ( ) of the English text does not break across lines', () => {
+        expect(splitEmphasis('Put "join ( ) ( )" under **"broadcast ( )"**')).toEqual([
+            { text: 'Put "join (\u00a0) (\u00a0)" under ', strong: false },
+            { text: '"broadcast (\u00a0)"', strong: true },
+        ]);
+    });
+
     test('empty or not a string gives no parts', () => {
         expect(splitEmphasis('')).toEqual([]);
         expect(splitEmphasis(null)).toEqual([]);
@@ -48,6 +63,12 @@ describe('hintStepTitle', () => {
         expect(hintStepTitle({ title, classroomTitle }, { inClassroom: false })).toBe(title);
         expect(hintStepTitle({ title, classroomTitle })).toBe(title);
         expect(hintStepTitle({ title }, { inClassroom: true })).toBe(title);
+    });
+
+    test('a text which is not translated is given as it is', () => {
+        expect(hintStepTitle({ text: '(04) 行目を見ます。', title: null }, { inClassroom: true })).toBe(
+            '(04) 行目を見ます。',
+        );
     });
 
     test('no step or no title gives null', () => {

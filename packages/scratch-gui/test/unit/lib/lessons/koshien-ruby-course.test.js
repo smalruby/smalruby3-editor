@@ -263,6 +263,13 @@ describe('course "スモウルビー甲子園にちょうせん（Ruby）" (#332
         expect(steps.filter((s) => s.ruby && /\n\n/.test(s.ruby))).toEqual([]);
     });
 
+    test('the task of the by-hand challenge goes on like its hints: one command, then one turn at a time (#5521)', () => {
+        const key = 'gui.lessons.challenge.koshien-ruby-l2-by-hand.task';
+        expect(ja[key]).toMatch(/1 つずつ.*慣れたら、1 ターンずつ/);
+        expect(jaHira[key]).toMatch(/1 つずつ.*なれたら、1 ターンずつ/);
+        expect(en[key]).toMatch(/one at a time.*one turn at a time/);
+    });
+
     test('every name, task, hint and debug tip of the course has a message in en / ja / ja-Hira', () => {
         const ids = [course().name.id, course().description.id];
         courseLessons(course()).forEach((lesson) => {

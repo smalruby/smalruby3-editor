@@ -5,6 +5,13 @@
  */
 import { act, renderHook } from '@testing-library/react';
 import useStudentSubmit from '../../../src/containers/use-student-submit.js';
+import { setSubmittedWorkMark } from '../../../src/reducers/classroom.js';
+import { setProjectUnchanged } from '../../../src/reducers/project-changed.js';
+
+const mockWorkMark = jest.fn();
+jest.mock('../../../src/lib/classroom-unsent-changes.js', () => ({
+    submittedWorkMarkOf: (...args) => mockWorkMark(...args),
+}));
 
 const mockCreateSubmission = jest.fn();
 const mockUpload = jest.fn();
@@ -23,6 +30,11 @@ jest.mock('../../../src/lib/blocks-screenshot.js', () => ({
     renderBlocksToCanvas: (...args) => mockRender(...args),
 }));
 jest.mock('../../../src/lib/analytics', () => ({ __esModule: true, default: { event: jest.fn() } }));
+const mockLogWarn = jest.fn();
+jest.mock('../../../src/lib/log.js', () => ({
+    __esModule: true,
+    default: { warn: (...args) => mockLogWarn(...args) },
+}));
 
 const target = (id, name) => ({
     id,
@@ -47,11 +59,12 @@ const setup = (targets, extra = {}) => {
         classroomState: { sessionToken: 's', classroomId: 'c1', submissionThumbnail: null },
         vm,
         scratchBlocks: { getMainWorkspace: () => ({}) },
-        projectTitle: 'ねこ',
+        workName: { name: 'ねこ', written: true },
         dispatch: jest.fn(),
         clearError: jest.fn(),
         showError: jest.fn(),
         showSessionExpiredError: jest.fn(),
+        returnToSeats: jest.fn().mockResolvedValue(false),
         intl: { formatMessage: (m) => m.defaultMessage },
         setIsLoading: jest.fn(),
         setPhase: jest.fn(),
@@ -95,6 +108,7 @@ describe('useStudentSubmit — screenshotLabels (#1208)', () => {
         await submit(hook);
         expect(mockCreateSubmission).toHaveBeenCalledWith('s', 'c1', 'ねこ', 2, ['Stage', 'いぬ'], {
             confirm: true,
+            projectNameWritten: true,
         });
     });
 
@@ -305,6 +319,24 @@ describe('useStudentSubmit — GA の submit_result (#1831)', () => {
         expect(track).toHaveBeenCalledWith('submit_result', expect.objectContaining({ result: 'error' }));
     });
 
+    // セッションを消すときは、理由をコンソールに残す (#3907)。
+    test('401 なら expired で、セッションを消し、理由をコンソールに残す', async () => {
+        mockCreateSubmission.mockRejectedValue({ status: 401, body: {} });
+        mockLogWarn.mockClear();
+        const track = jest.fn();
+        const hook = setup([target('t0', 'ねこ')], { track });
+        act(() => hook.result.current.handleStartSubmit());
+        await confirm(hook);
+        expect(track).toHaveBeenCalledWith('submit_result', expect.objectContaining({ result: 'expired' }));
+        expect(hookDeps.dispatch).toHaveBeenCalledWith(
+            expect.objectContaining({ type: 'scratch-gui/classroom/CLEAR_SESSION' }),
+        );
+        expect(mockLogWarn).toHaveBeenCalledWith(
+            expect.stringContaining('classroom session cleared'),
+            expect.objectContaining({ status: 401 }),
+        );
+    });
+
     test('「やめる」は cancel', () => {
         const track = jest.fn();
         const hook = setup([target('t0', 'ねこ')], { track });
@@ -367,6 +399,7 @@ describe('useStudentSubmit — アップロードのあとで確定する (#2855
         mockCreateSubmission.mockReset();
         mockUpload.mockReset();
         mockRender.mockReset();
+        mockWorkMark.mockReset();
         mockCompleteSubmission.mockReset();
         mockCreateSubmission.mockResolvedValue(SUBMISSION);
         mockUpload.mockResolvedValue();
@@ -423,6 +456,79 @@ describe('useStudentSubmit — アップロードのあとで確定する (#2855
         expect(hookDeps.showError).toHaveBeenCalled();
     });
 
+    test('S3 のアップロードの失敗では英語の文を出さず、提出の失敗の訳の文を出す (#4366)', async () => {
+        mockUpload.mockRejectedValueOnce(
+            Object.assign(new Error('Upload failed: 503'), { isUploadError: true, uploadStatus: 503 }),
+        );
+        const hook = setup([target('t0', 'ねこ')]);
+        await submit(hook);
+        expect(hookDeps.showError).toHaveBeenCalledTimes(1);
+        const [message] = hookDeps.showError.mock.calls[0];
+        expect(message).not.toContain('Upload failed');
+        expect(message).toContain('[File] → [Save to your computer]');
+        expect(hookDeps.setPhase).not.toHaveBeenCalledWith('student-submit-done');
+    });
+
+    describe('どちらの画面のメニューで案内するかは、表示モードの設定にも従う (#4630)', () => {
+        const originalMatchMedia = window.matchMedia;
+        const narrow = (matches) => {
+            window.matchMedia = jest.fn().mockImplementation((query) => ({ matches, media: query }));
+        };
+        const uploadFails = () =>
+            mockUpload.mockRejectedValueOnce(
+                Object.assign(new Error('Upload failed: 503'), { isUploadError: true, uploadStatus: 503 }),
+            );
+        const message = async () => {
+            const hook = setup([target('t0', 'ねこ')]);
+            await submit(hook);
+            return hookDeps.showError.mock.calls[0][0];
+        };
+        afterEach(() => {
+            window.localStorage.clear();
+            window.matchMedia = originalMatchMedia;
+        });
+
+        test('自動: 狭い画面ならスマホの画面のメニュー', async () => {
+            narrow(true);
+            uploadFails();
+            expect(await message()).toContain('[File] → [Save As...]');
+        });
+
+        test('PC モードに固定: 狭い画面でも PC の画面のメニュー', async () => {
+            window.localStorage.setItem('smalruby:displayMode', 'desktop');
+            narrow(true);
+            uploadFails();
+            expect(await message()).toContain('[File] → [Save to your computer]');
+        });
+
+        test('スマホモードに固定: 広い画面でもスマホの画面のメニュー', async () => {
+            window.localStorage.setItem('smalruby:displayMode', 'mobile');
+            narrow(false);
+            uploadFails();
+            expect(await message()).toContain('[File] → [Save As...]');
+        });
+    });
+
+    test('提出し終えたときの作品の印を覚え、「変更あり」は消さない (#5301)', async () => {
+        const mark = { generation: 3, changeCount: 5 };
+        mockWorkMark.mockReturnValue(mark);
+        const hook = setup([target('t0', 'ねこ')]);
+        await submit(hook);
+        expect(hookDeps.dispatch).toHaveBeenCalledWith(setSubmittedWorkMark(mark));
+        expect(hookDeps.dispatch).not.toHaveBeenCalledWith(setProjectUnchanged());
+        // 画像を撮るあいだの描きなおしを変更に数えないよう、確定のあとに取る
+        expect(mockWorkMark.mock.invocationCallOrder[0]).toBeGreaterThan(
+            mockCompleteSubmission.mock.invocationCallOrder[0],
+        );
+    });
+
+    test('提出に失敗したら作品の印を覚えない (#5301)', async () => {
+        mockCompleteSubmission.mockRejectedValue(new Error('failed'));
+        const hook = setup([target('t0', 'ねこ')]);
+        await submit(hook);
+        expect(mockWorkMark).not.toHaveBeenCalled();
+    });
+
     test('確定に失敗したらエラーにし、「提出済み」にしない', async () => {
         const err = new Error('The project file has not been uploaded');
         err.status = 409;
@@ -443,5 +549,54 @@ describe('useStudentSubmit — アップロードのあとで確定する (#2855
         expect(mockCompleteSubmission).not.toHaveBeenCalled();
         expect(submittedActions()).toEqual([]);
         expect(hookDeps.showError).toHaveBeenCalledWith(expect.stringContaining('10'));
+    });
+});
+
+// 別の端末が席を引き継いだあとの、前の端末からの提出（#5374）。
+describe('useStudentSubmit — the session is gone (#5374)', () => {
+    const submit = async (returned, joinCode = 'ABC123') => {
+        const hook = setup([target('t0', 'ねこ')], {
+            classroomState: { sessionToken: 's', classroomId: 'c1', joinCode, submissionThumbnail: null },
+            returnToSeats: jest.fn().mockResolvedValue(returned),
+        });
+        await act(async () => {
+            const done = hook.result.current.handleConfirmSubmit();
+            for (let i = 0; i < 10; i++) {
+                jest.runAllTimers();
+                await Promise.resolve();
+            }
+            await done;
+        });
+    };
+    beforeEach(() => {
+        jest.useFakeTimers();
+        global.requestAnimationFrame = (cb) => cb();
+        mockRender.mockReset();
+        mockRender.mockResolvedValue(canvas);
+        mockCreateSubmission.mockReset();
+        mockCreateSubmission.mockRejectedValue(Object.assign(new Error('gone'), { status: 401 }));
+    });
+    afterEach(() => {
+        jest.useRealTimers();
+    });
+
+    test('goes back to the seat numbers instead of the alert', async () => {
+        await submit(true);
+        expect(hookDeps.returnToSeats).toHaveBeenCalledWith('ABC123');
+        expect(hookDeps.showSessionExpiredError).not.toHaveBeenCalled();
+    });
+
+    test('the teacher freed the seat while the confirmation was open: the same', async () => {
+        const body = { reason: 'kicked', joinCode: 'XYZ789', cause: 'seat-request' };
+        mockCreateSubmission.mockRejectedValue(Object.assign(new Error('gone'), { status: 410, body }));
+        await submit(true, null);
+        expect(hookDeps.returnToSeats).toHaveBeenCalledWith('XYZ789');
+        expect(hookDeps.showError).not.toHaveBeenCalled();
+    });
+
+    test('shows the alert when there are no seats to go back to', async () => {
+        await submit(false);
+        expect(hookDeps.showSessionExpiredError).toHaveBeenCalledTimes(1);
+        expect(hookDeps.setPhase).toHaveBeenLastCalledWith('student-join');
     });
 });

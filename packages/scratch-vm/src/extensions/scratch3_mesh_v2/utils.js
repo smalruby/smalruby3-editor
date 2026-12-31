@@ -58,8 +58,11 @@ const getForcePollingFromUrl = () => {
     /* istanbul ignore next */
     if (typeof window === 'undefined') return false;
     const urlParams = new URLSearchParams(window.location.search);
-    const polling = urlParams.get('mesh_polling');
-    return !!polling && polling !== '0' && polling !== 'false';
+    // force_polling is the documented name; mesh_polling is the old one.
+    return ['force_polling', 'mesh_polling'].some((name) => {
+        const polling = urlParams.get(name);
+        return !!polling && polling !== '0' && polling !== 'false';
+    });
 };
 
 module.exports = {

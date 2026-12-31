@@ -3,18 +3,16 @@
 // The name format lives only in the VM; this file just decides how to show it.
 import { TEACHER_HOST } from '@smalruby/scratch-vm/src/extensions/scratch3_mesh_v2/seat-naming';
 
-const SEAT_SEPARATOR = '・';
-
 /**
  * Describe how a group with seat information should be labelled.
  * @param {?{seats: Array<number>, host: (number|string|null)}} seatInfo - parsed group name.
- * @returns {?{kind: string, seats?: string, host?: number}} `seats` (a group for some seats),
+ * @returns {?{kind: string, seats?: Array<number>, host?: number}} `seats` (a group for some seats),
  *   `teacher` (hosted by the teacher) or `host` (hosted by a seat); null without seat info.
  */
 const describeSeatGroup = (seatInfo) => {
     if (!seatInfo) return null;
     if (Array.isArray(seatInfo.seats) && seatInfo.seats.length > 0) {
-        return { kind: 'seats', seats: seatInfo.seats.join(SEAT_SEPARATOR) };
+        return { kind: 'seats', seats: seatInfo.seats };
     }
     if (seatInfo.host === TEACHER_HOST) return { kind: 'teacher' };
     if (Number.isInteger(seatInfo.host)) return { kind: 'host', host: seatInfo.host };
@@ -34,4 +32,4 @@ const needsSeatJoinConfirm = (seatInfo, mySeat) => {
     return !seatInfo.seats.includes(mySeat.seat) && seatInfo.host !== mySeat.seat;
 };
 
-export { describeSeatGroup, needsSeatJoinConfirm, SEAT_SEPARATOR };
+export { describeSeatGroup, needsSeatJoinConfirm };

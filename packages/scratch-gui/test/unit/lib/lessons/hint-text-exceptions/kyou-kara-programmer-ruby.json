@@ -1,0 +1,22 @@
+{
+    "notRevised": {
+        "tooLong": {
+            "gui.lessons.challenge.ruby1-l0-open.step2": 92,
+            "gui.lessons.challenge.ruby1-l0-edit.step1": 82,
+            "gui.lessons.challenge.ruby1-l0-command-list.step1": 97,
+            "gui.lessons.challenge.ruby1-l0-command-list.step2": 92,
+            "gui.lessons.challenge.ruby1-l1-read.step1": 69,
+            "gui.lessons.challenge.ruby1-l1-edit-say.step1": 66,
+            "gui.lessons.challenge.ruby1-l1-edit-key.step1": 76,
+            "gui.lessons.challenge.ruby1-l2-read.step1": 83,
+            "gui.lessons.challenge.ruby1-l2-edit-if.step1": 71,
+            "gui.lessons.challenge.ruby1-l3-read.step1": 67,
+            "gui.lessons.challenge.ruby1-l3-read.step2": 69,
+            "gui.lessons.challenge.ruby1-l3-edit-count.step1": 61,
+            "gui.lessons.challenge.ruby1-l4-read.step1": 97,
+            "gui.lessons.challenge.ruby1-l4-edit-speed.step1": 69,
+            "gui.lessons.challenge.ruby1-l4-edit-say.step1": 69,
+            "gui.lessons.challenge.ruby1-l4-write.step2": 65
+        }
+    }
+}

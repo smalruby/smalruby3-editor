@@ -83,7 +83,7 @@ describe('Ruby course R1 "きょうからプログラマー（Ruby）" (#3045)',
         expect(validateCourse(course)).toEqual([]);
         // ブロックのコースのあとに置く（レッスン表の言語の帯は、コースのある言語のボタンだけを出す）
         expect(COURSES.indexOf(course)).toBeGreaterThan(COURSES.indexOf(findCourse('kyou-kara-programmer')));
-        expect(libraryLanguages(COURSES)).toEqual([LANGUAGES.BLOCKS, LANGUAGES.RUBY]);
+        expect(libraryLanguages(COURSES)).toEqual([LANGUAGES.BLOCKS, LANGUAGES.RUBY, LANGUAGES.DNCL]);
     });
 
     test('has the chapter 1 of the book as the related material, like the blocks course (#3349)', () => {

@@ -1,0 +1,10 @@
+query ListConnectedNodesByDomain($domain: String!) {
+  listConnectedNodesByDomain(domain: $domain) {
+    id
+    groupId
+    domain
+    isHost
+    secondsSinceHeartbeat
+    heartbeatIntervalSeconds
+  }
+}

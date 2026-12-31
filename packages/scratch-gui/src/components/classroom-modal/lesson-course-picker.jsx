@@ -18,6 +18,8 @@ import {
     pickerCourses,
 } from '../../lib/classroom-course-picker.js';
 import { COURSES, courseAudienceLabel, courseCategoryMessage } from '../../lib/lessons/courses.js';
+import { coursesForLocale } from '../../lib/lessons/library-filter.js';
+import { joinMeta } from '../../lib/text-separator.js';
 import styles from './classroom-modal.css';
 
 const messages = defineMessages({
@@ -52,12 +54,13 @@ const messages = defineMessages({
         id: 'gui.classroom.lessonCourses.juniorHigh',
     },
     challenges: {
-        defaultMessage: '{total} challenges',
+        defaultMessage: '{total, plural, one {# challenge} other {# challenges}}',
         description: 'Assignment editor: number of challenges of a course in the course list',
         id: 'gui.classroom.lessonCourses.challenges',
     },
     challengesAdvanced: {
-        defaultMessage: '{total} challenges ({required} required · {advanced} advanced)',
+        defaultMessage:
+            '{total, plural, one {# challenge} other {# challenges}} ({required} required · {advanced} advanced)',
         description: 'Assignment editor: number of challenges of a course with required and advanced ones',
         id: 'gui.classroom.lessonCourses.challengesAdvanced',
     },
@@ -103,7 +106,7 @@ Chip.propTypes = {
 
 const ALL = 'all';
 
-const LessonCoursePicker = ({ disabled, label, noneLabel, selectedId, unknownLabel, onSelect }) => {
+const LessonCoursePicker = ({ disabled, label, noneLabel, savedId, selectedId, unknownLabel, onSelect }) => {
     const intl = useIntl();
     const [audience, setAudience] = useState(ALL);
     const [category, setCategory] = useState(null);
@@ -115,7 +118,8 @@ const LessonCoursePicker = ({ disabled, label, noneLabel, selectedId, unknownLab
     const handleSelect = useCallback((e) => onSelect(e.currentTarget.value), [onSelect]);
     const handleNone = useCallback(() => onSelect(null), [onSelect]);
 
-    const rows = pickerCourses(assignableCourses(COURSES), { audience, category }, selectedId);
+    const courses = assignableCourses(coursesForLocale(COURSES, intl.locale, [selectedId, savedId]));
+    const rows = pickerCourses(courses, { audience, category }, selectedId);
     const unknown = selectedId && !COURSES.some((c) => c.id === selectedId);
 
     const countText = (course) => {
@@ -125,12 +129,13 @@ const LessonCoursePicker = ({ disabled, label, noneLabel, selectedId, unknownLab
             : intl.formatMessage(messages.challenges, counts);
     };
     const metaText = (course) =>
-        [
-            courseAudienceLabel(course, intl),
-            ...courseEquipment(course).map((key) => intl.formatMessage(messages[key])),
-        ]
-            .filter(Boolean)
-            .join('・');
+        joinMeta(
+            intl,
+            [
+                courseAudienceLabel(course, intl),
+                ...courseEquipment(course).map((key) => intl.formatMessage(messages[key])),
+            ].filter(Boolean),
+        );
 
     return (
         <div className={styles.lessonCoursePicker} data-testid="classroom-lesson-course">
@@ -220,6 +225,8 @@ LessonCoursePicker.propTypes = {
     label: PropTypes.node,
     // 「レッスンを使わない」
     noneLabel: PropTypes.string.isRequired,
+    // The stored course id: it stays in the list, so the teacher can go back to it after trying another course.
+    savedId: PropTypes.string,
     // The draft's course id (null = no lesson).
     selectedId: PropTypes.string,
     // The name shown for a course this version does not have.

@@ -35,6 +35,8 @@ import TipsLibrary from '../../containers/tips-library.jsx';
 import Cards from '../../containers/cards.jsx';
 // === Smalruby: Start of lesson mode ===
 import LessonMode from '../../containers/lesson-mode.jsx';
+import LessonAnswer from '../../containers/lesson-answer.jsx';
+import {useIsLessonProgramShown} from '../../lib/lessons/answer-problems/lesson-program.js';
 import LessonAnalytics from '../../containers/lesson-analytics.jsx';
 import LessonProgressSync from '../../containers/lesson-progress-sync.jsx';
 import LessonUrlOpener from '../../containers/lesson-url-opener.jsx';
@@ -55,6 +57,8 @@ import SmalrubotFirmwareModal from '../../containers/smalrubot-firmware-modal.js
 // === Smalruby: Start of classroom modal ===
 import ClassroomModal from '../../containers/classroom-modal.jsx';
 import ClassroomKickRequestWatcher from '../../containers/classroom-kick-request-watcher.jsx';
+import ClassroomLeaveWatcher from '../../containers/classroom-leave-watcher.jsx';
+import ClassroomWelcomeBackAutoOpen from '../../containers/classroom-welcome-back-auto-open.jsx';
 import ClassroomTeacherKickAlerts from '../../containers/classroom-teacher-kick-alerts.jsx';
 import ClassroomTeacherPanel from '../../containers/classroom-teacher-panel.jsx';
 import ClassroomPeerPanel from '../../containers/classroom-peer-panel.jsx';
@@ -70,6 +74,7 @@ import {isBugReportConfigured} from '../../lib/bug-report-api.js';
 // === Smalruby: Start of meshV2 classroom binding ===
 import MeshV2ClassroomBinding from '../../lib/mesh-v2-classroom-binding.jsx';
 import ClassroomMeshConnectPrompt from '../../containers/classroom-mesh-connect-prompt.jsx';
+import MeshBoostContext from '../../containers/mesh-boost-context.jsx';
 // === Smalruby: End of meshV2 classroom binding ===
 
 // === Smalruby: Start of mesh status popup ===
@@ -287,6 +292,9 @@ let isRendererSupported = null;
 
 const GUIComponent = props => {
     const intl = useIntl();
+    // === Smalruby: Start of lesson mode ===
+    const answersInRightColumn = useIsLessonProgramShown();
+    // === Smalruby: End of lesson mode ===
     const {
         accountMenuOptions,
         accountNavOpen,
@@ -655,7 +663,12 @@ const GUIComponent = props => {
                         <SmalrubotFirmwareModal />
                     ) : null}
                     {/* === Smalruby: Start of classroom modal === */}
-                    {classroomModalVisible ? <ClassroomModal /> : <ClassroomKickRequestWatcher />}
+                    {classroomModalVisible ? <ClassroomModal /> : (
+                        <>
+                            <ClassroomKickRequestWatcher />
+                            <ClassroomWelcomeBackAutoOpen />
+                        </>
+                    )}
                     {/* 先生の画面は ja-Hira でも漢字で出す（ClassroomTeacherIntl）。生徒の画面は包まない */}
                     <ClassroomTeacherIntl>
                         <ClassroomTeacherKickAlerts />
@@ -663,6 +676,7 @@ const GUIComponent = props => {
                     </ClassroomTeacherIntl>
                     <ClassroomPeerPanel />
                     <ClassroomSubmitReminder />
+                    <ClassroomLeaveWatcher />
                     {/* 開いたあとは隠して残す（作品を開いて戻ったとき、元の画面と採点の下書きを残す） */}
                     <ClassroomTeacherIntl>
                         <ClassroomTeacherModalHost />
@@ -674,6 +688,7 @@ const GUIComponent = props => {
                     {/* === Smalruby: Start of meshV2 classroom binding === */}
                     <MeshV2ClassroomBinding />
                     <ClassroomMeshConnectPrompt />
+                    <MeshBoostContext />
                     {/* === Smalruby: End of meshV2 classroom binding === */}
                     {/* === Smalruby: Start of mesh status popup === */}
                     <MeshStatusPopup />
@@ -845,7 +860,11 @@ const GUIComponent = props => {
                         <Box
                             role="main"
                             aria-label={intl.formatMessage(ariaMessages.editor)}
-                            className={styles.editorWrapper}
+                            // === Smalruby: Start of lesson mode ===
+                            className={classNames(styles.editorWrapper, {
+                                [styles.editorBesideAnswers]: answersInRightColumn
+                            })}
+                            // === Smalruby: End of lesson mode ===
                             element="main"
                         >
                             <Tabs
@@ -1144,6 +1163,10 @@ const GUIComponent = props => {
                                 username={username}
                                 onUpdateProjectThumbnail={onUpdateProjectThumbnail}
                             />
+                            {/* === Smalruby: Start of lesson mode === */}
+                            {/* 答えを書く問題のあいだだけ、右の列をレッスンの欄に差しかえる */}
+                            <LessonAnswer>
+                            {/* === Smalruby: End of lesson mode === */}
                             {/* === Smalruby: Start of Japanese right column === */}
                             <JapaneseRightColumn
                                 active={activeTabIndex === JAPANESE_TAB_INDEX}
@@ -1178,6 +1201,9 @@ const GUIComponent = props => {
                                 {/* === Smalruby: Start of Japanese right column === */}
                             </JapaneseRightColumn>
                             {/* === Smalruby: End of Japanese right column === */}
+                            {/* === Smalruby: Start of lesson mode === */}
+                            </LessonAnswer>
+                            {/* === Smalruby: End of lesson mode === */}
                         </Box>
                     </Box>
                     <DragLayer />

@@ -37,6 +37,11 @@ const SLOW_TESTS = {
     'test/unit/lib/lessons/extension-menu-diagram.test.js': 21,
     'test/unit/lib/dncl/dncl-koshien-practice-game.test.js': 10,
     'test/unit/lib/lessons/koshien-ruby-play.test.js': 15,
+    // Estimated from a local run (about 7 s): it runs every answer, choice and trap of the 19 problems on a VM.
+    'test/unit/lib/lessons/answer-problems/problems.test.js': 7,
+    // Estimated from a local run: they run the answers and the traps of the programs on a VM.
+    'test/unit/components/lesson-answer-write.test.jsx': 8,
+    'test/unit/components/lesson-answer-edit-words.test.js': 8,
     // Estimated from a local run (about 6 s): it runs every row of assignments/src/hs-ja-python/table.json on a VM.
     'test/unit/lib/dncl/dncl-python-table.test.js': 6,
     // Estimated from a local run (about 5 s): it runs every problem of assignments/src/hs-kyotsu-practice/ on a VM.
@@ -58,6 +63,8 @@ const SLOW_TESTS = {
     'test/integration/dncl-code-tab-script-order.test.js': 81,
     // Estimated: 80 s for 26 tests, and 4 more of about the same length were added (#5078).
     'test/integration/dncl-mode-validation.test.js': 92,
+    // Estimated from a local run (about 41 s; it was 17 s for the tests measured as 36 s on CI).
+    'test/integration/smalruby-lessons-library.test.js': 75,
     'test/integration/studuino-mode.test.js': 69,
     'test/integration/menu-bar.test.js': 66,
     'test/integration/ruby-module.test.js': 59,
@@ -74,7 +81,6 @@ const SLOW_TESTS = {
     'test/integration/backdrops.test.js': 37,
     'test/integration/smalruby-lessons-hint.test.js': 37,
     'test/integration/ruby-tab.test.js': 36,
-    'test/integration/smalruby-lessons-library.test.js': 36,
     'test/integration/ruby-tab-completion-and-indent.test.js': 34,
     'test/integration/lesson-goal.test.js': 33,
     'test/integration/v1-detection-prompt.test.js': 33,
@@ -94,6 +100,13 @@ const SLOW_TESTS = {
     'test/integration/dncl-problem-form.test.js': 21,
     'test/integration/dncl-typing-indent.test.js': 21,
     'test/integration/smalrubot-s1-connection-flow.test.js': 20,
+    // Estimated from local runs (about 230 s): it checks seven phone screens in three locales, twice (the lesson and the readiness check).
+    'test/integration/smalruby-lesson-phone.test.js': 150,
+    // Estimated from a local run (about 25 s for each of the three locales, 20 s for the tablets):
+    // it answers the quiz on six phone screens and four wider ones.
+    'test/integration/smalruby-lesson-phone-line-quiz.test.js': 105,
+    // Estimated from a local run (about 35 s): it loads the editor twice in each of the seven tests.
+    'test/integration/mobile-portrait.test.js': 35,
 };
 
 // A new lesson goal test that is not in SLOW_TESTS yet: these run the VM for every locale and are slow.

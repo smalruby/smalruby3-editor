@@ -89,6 +89,15 @@ describe('TeacherGradingRubric (#2425)', () => {
         expect(tools.handleUseDescription).toHaveBeenLastCalledWith('LED', false);
     });
 
+    test('英語の画面では、代表の形の名前の区切りに「・」を使わない（#5194）', () => {
+        const [first, ...others] = makeTools().representatives;
+        const name = '明るさで LED・モーターを切りかえ / サーボ';
+        renderTab(makeTools({ representatives: [{ ...first, name }, ...others] }), described);
+        expect(screen.getByTestId('grading-rubric-rep-1')).toHaveTextContent(
+            '明るさで LED, モーターを切りかえ / サーボ',
+        );
+    });
+
     test('代表は押した行だけ開き、正解を付けられる', () => {
         const tools = makeTools();
         renderTab(tools, described);

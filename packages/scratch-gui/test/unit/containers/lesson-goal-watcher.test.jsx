@@ -46,6 +46,14 @@ jest.mock('../../../src/lib/lessons/courses.js', () => {
                 goal: [{ type: 'readinessCheck', count: 2 }],
                 number: 3,
             },
+            // 答えを書く問題（goal は無く、画面が「できた」を決める）
+            {
+                id: 'answer-challenge',
+                name: { id: 'gui.lessons.challenge.answer-challenge.name', defaultMessage: 'Answer' },
+                answerProblem: { course: {}, step: {} },
+                goal: null,
+                number: 4,
+            },
         ],
     };
     const course = {
@@ -222,6 +230,39 @@ describe('LessonGoalWatcher', () => {
             });
             expect(toast.style.left).toBe('');
         } finally {
+            window.innerWidth = width;
+        }
+    });
+
+    test('keeps the toast right of the side rail of the phone, also when the rail comes and goes (#4943)', async () => {
+        const width = window.innerWidth;
+        window.innerWidth = 375;
+        // サイドレールは document.body の直下に portal で描かれる
+        const rail = document.createElement('nav');
+        rail.setAttribute('data-testid', 'mobile-side-rail');
+        rail.getBoundingClientRect = () => ({ left: 0, right: 56, top: 0, bottom: 667 });
+        document.body.appendChild(rail);
+        try {
+            const { getByTestId } = renderWatcher({
+                vm: makeVm(),
+                challengeId: 'test-challenge',
+                justCompletedId: 'test-challenge',
+            });
+            const toast = getByTestId('lesson-completed-toast');
+            expect(toast.style.left).toBe('215.5px');
+            expect(toast.style.maxWidth).toBe('303px');
+            // 向きを変えたとき
+            window.innerWidth = 667;
+            fireEvent(window, new Event('resize'));
+            expect(toast.style.left).toBe('361.5px');
+            expect(toast.style.maxWidth).toBe('560px');
+            await act(async () => {
+                rail.remove();
+                await Promise.resolve();
+            });
+            expect(toast.style.left).toBe('');
+        } finally {
+            rail.remove();
             window.innerWidth = width;
         }
     });
@@ -569,6 +610,42 @@ describe('LessonGoalWatcher', () => {
                 },
             });
             expect(required.queryByTestId('lesson-completed-toast-skip')).toBeNull();
+        });
+    });
+
+    describe('answer problems (#5620)', () => {
+        const answerWatcher = (props) =>
+            renderWatcher({
+                vm: makeVm(),
+                challengeId: 'answer-challenge',
+                justCompletedId: 'answer-challenge',
+                justCompletedNew: true,
+                progress: { version: 1, challenges: { 'answer-challenge': doneRecord } },
+                ...props,
+            });
+
+        test('the answer screen tells the result, so the toast is not shown and is dismissed', () => {
+            const onDismiss = jest.fn();
+            const { queryByTestId } = answerWatcher({ onDismiss });
+            expect(queryByTestId('lesson-completed-toast')).toBeNull();
+            expect(onDismiss).toHaveBeenCalledTimes(1);
+        });
+
+        test('"Assignment cleared!" is still shown', () => {
+            const onDismiss = jest.fn();
+            const { getByTestId } = answerWatcher({
+                onDismiss,
+                lesson: {
+                    courseId: 'c',
+                    challengeIds: ['answer-challenge'],
+                    requiredChallengeIds: [],
+                    completion: { type: 'all' },
+                    submitWork: false,
+                    scoring: null,
+                },
+            });
+            expect(getByTestId('lesson-completed-toast')).toHaveAttribute('data-assignment-cleared', 'true');
+            expect(onDismiss).not.toHaveBeenCalled();
         });
     });
 });

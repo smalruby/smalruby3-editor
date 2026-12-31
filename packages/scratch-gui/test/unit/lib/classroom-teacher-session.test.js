@@ -9,6 +9,7 @@ import {
     saveTeacherLogin,
     saveTeacherLastSelection,
     clearTeacherSession,
+    teacherLoginsEnded,
     decideTeacherRestore,
     teacherMenuItems,
     resolveTeacherNavigation,
@@ -294,5 +295,25 @@ describe('classroom-teacher-session token kept for the reload (teacher review)',
         clearTeacherSession();
         expect(window.sessionStorage.getItem(TOKEN_STORAGE_KEY)).toBeNull();
         expect(window.localStorage.getItem(STORAGE_KEY)).toBeNull();
+    });
+
+    test('clearTeacherSession forgets what tells who the teacher is, and keeps the rest (#5461)', () => {
+        const kept = {
+            'smalruby:classroom': '{"role":"student"}',
+            'smalruby:classroomOverallGrade:g1': '{}',
+            'smalruby:classroomStandardPlans': '{"sub-1":{}}',
+            'smalruby:classroomStandardNotes': '{"sub-1":{}}',
+            'smalruby:classroomTeacherPanelPosition': '{"x":1,"y":1}',
+            'smalruby:classroom:googleImportSearch': '{"sub-1":"1"}',
+            'smalruby:classroom:sharedRecommendLater': '["s1"]',
+            'smalruby:classroom:standardSchool': 'jhs',
+        };
+        for (const [key, value] of Object.entries(kept)) window.localStorage.setItem(key, value);
+        window.localStorage.setItem('smalruby:classroomNotifications', '{"teacher":"t@example.com"}');
+        window.localStorage.setItem('smalruby:sharedAuthorProfile', '{"authorName":"T"}');
+        const ended = teacherLoginsEnded();
+        clearTeacherSession();
+        expect({ ...window.localStorage }).toEqual(kept);
+        expect(teacherLoginsEnded()).not.toBe(ended);
     });
 });

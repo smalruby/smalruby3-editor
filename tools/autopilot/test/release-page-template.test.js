@@ -57,6 +57,8 @@ function makeDocument() {
         createElement: (t) => new FakeNode(t, doc),
         createTextNode: (t) => { const n = new FakeNode('#text', doc); n._text = String(t); return n; },
         addEventListener: (type, fn) => { (listeners[type] = listeners[type] || []).push(fn); },
+        hidden: false,
+        dispatchVisibility(hidden) { doc.hidden = hidden; for (const fn of listeners.visibilitychange || []) fn({}); },
         dispatchKey(key) { for (const fn of listeners.keydown || []) fn({ key, preventDefault() {} }); },
         getElementById: (id) => { for (const n of doc.body.walk()) if (n.id === id) return n; return null; },
         querySelector: (sel) => {
@@ -89,11 +91,11 @@ function makeDb(initial = {}) {
 }
 const tick = () => new Promise((r) => setImmediate(r));
 
-async function openPage(data, db) {
+async function openPage(data, db, clock = Date) {
     const doc = makeDocument(); const timers = [];
     const window = { matchMedia: () => ({ matches: true }), claude: { use: async () => db.api } };
     const ctx = {
-        document: doc, window, console, Date, Promise, Object, Array, String, Number, Boolean, Set, Map, JSON, Math, RegExp, isNaN,
+        document: doc, window, console, Date: clock, Promise, Object, Array, String, Number, Boolean, Set, Map, JSON, Math, RegExp, isNaN,
         encodeURIComponent,
         setTimeout: (fn) => { timers.push(fn); return timers.length; }, clearTimeout: (id) => { if (id) timers[id - 1] = null; },
     };
@@ -353,6 +355,20 @@ test('テンプレート: 観点・決定待ちの本文の #N と PR #N を Git
     assert.ok(!links.some((l) => l[0].includes('#fff')));
 });
 
+test('テンプレート: 決定待ちに、先生と生徒への影響と根拠を出す。評価の無い古いデータでも崩れない（#5331）', async () => {
+    const evaluation = [{ key: 'teacher', label: '先生への影響', text: '口での指示が通らない' }, { key: 'basis', label: 'おすすめの根拠', text: '授業が止まらない' }];
+    const page = await openPage(decisionData([
+        { id: 'D1', kind: 'question', title: 'x', recommendation: 'r', tier: 'now', evaluation },
+        { id: 'D2', kind: 'two-way', title: 'y', recommendation: 'r', tier: 'any', evaluation },
+        { id: 'D3', kind: 'question', title: 'z', recommendation: 'r', tier: 'now' },
+    ]), makeDb());
+    assert.match(decisionNode(page, 'D1').textContent, /先生への影響: 口での指示が通らない.*おすすめの根拠: 授業が止まらない/s);
+    assert.doesNotMatch(decisionNode(page, 'D2').textContent, /先生への影響/, '1 行の群では、開くまで出さない');
+    page.find(decisionNode(page, 'D2'), (n) => n.title === 'くわしく').click();
+    assert.match(decisionNode(page, 'D2').textContent, /先生への影響: 口での指示が通らない/);
+    assert.doesNotMatch(decisionNode(page, 'D3').textContent, /への影響/);
+});
+
 // ---- 前の人間の回の答えを引き継ぐ・解決済みの観点を分ける（#4564） ----
 function carriedData() {
     return {
@@ -440,4 +456,159 @@ test('テンプレート: OK の観点は「解決済み・次から聞かない
     const sent = db.writes.find((w) => w.status === 'submitted');
     assert.deepEqual(sent.results, [{ id: 'R1', verdict: 'ok', note: '', resolved: true }, { id: 'R2', verdict: 'ng', note: '' }]);
     assert.equal(rc.normalizeReleaseReviewBody(rp.answerToReviewBody(sent, { issue: 10, round: 1 })).ok, true);
+});
+
+function humanData() {
+    return {
+        ...personaData(), humanRound: true, personaRound: false, aspects: null,
+        points: [{ id: 'R1', title: '通し', do: '画面を開く', rest: '確かめた結果: OK' }, { id: 'R2', title: '選び直し', needsReal: 'Google のアカウント', do: '選び直す' },
+            { id: 'R3', title: '相談', rest: '- 人間の判断: どちらにするか' }],
+    };
+}
+const HUMAN_SHOTS = { round: 3, points: { R1: { shots: [{ asset: 'a1', caption: '一覧' }], aiNote: '先生は迷わない', aspects: { function: 'ok', safety: 'ok', usability: 'ok' } } } };
+const labels = (page, id) => page.buttons2(id);
+
+async function openHuman(db) {
+    const page = await openPage(humanData(), db);
+    page.buttons2 = (id) => [...page.card(id).walk()].filter((n) => n.tagName === 'BUTTON' && n.attrs['aria-pressed'] != null).map((n) => n.textContent);
+    db.emit('answers/round-3'); db.emit('shots/round-3', HUMAN_SHOTS);
+    return page;
+}
+
+test('テンプレート（人間の回）: 観点ごとに OK か「気になる」の 1 つだけ。本物が要る観点だけ「今回は確かめない」を選べる', async () => {
+    const page = await openHuman(makeDb());
+    assert.deepEqual(labels(page, 'R1'), ['✅ OK', '💬 気になる']);
+    assert.deepEqual(labels(page, 'R2'), ['✅ OK', '💬 気になる', '⏭️ 今回は確かめない']);
+    assert.equal(page.find(page.card('R1'), (n) => n.dataset.testid === 'release-page-aspect'), undefined);
+    assert.equal(page.textarea('R1'), undefined, 'メモは「気になる」を選んだときだけ');
+    page.buttons(page.card('R1'), '💬 気になる')[0].click();
+    assert.ok(page.textarea('R1'));
+});
+
+test('テンプレート（人間の回）: AI の結果は 1 行で出し、くわしい中身は畳む。相談のある観点は畳まない', async () => {
+    const page = await openHuman(makeDb());
+    const line = (id) => page.find(page.card(id), (n) => n.dataset.testid === 'release-page-ai-line');
+    const fold = (id) => page.find(page.card(id), (n) => n.dataset.testid === 'release-page-detail');
+    assert.equal(line('R1').textContent, 'AI の確かめ: 機能性・安全性・操作性とも OK');
+    for (const t of ['画面を開く', '先生は迷わない']) assert.ok(fold('R1').textContent.includes(t), t);
+    assert.match(line('R2').textContent, /本物が要るため、AI では最後まで確かめていません（Google のアカウント）/);
+    assert.equal(line('R3'), undefined, '結果が無い観点に OK と書かない');
+    assert.equal(fold('R3'), undefined);
+    assert.match(page.card('R3').textContent, /どちらにするか/);
+});
+
+test('テンプレート（人間の回）: 「今回は確かめない」の答えは検証を通り、OK や「気になる」に変えると印が外れる', async () => {
+    const db = makeDb(); const page = await openHuman(db);
+    page.buttons(page.card('R2'), '⏭️ 今回は確かめない')[0].click();
+    await page.flush();
+    const r = () => db.store['answers/round-3'].results.find((x) => x.id === 'R2');
+    assert.deepEqual(r(), { id: 'R2', verdict: 'ok', note: '', unverified: true });
+    assert.equal(rc.normalizeReleaseReviewBody({ issue: 10, round: 3, results: [r()], source: 'page' }).ok, true);
+    page.buttons(page.card('R2'), '✅ OK')[0].click();
+    await page.flush();
+    assert.deepEqual(r(), { id: 'R2', verdict: 'ok', note: '' });
+    page.buttons(page.card('R2'), '⏭️ 今回は確かめない')[0].click();
+    page.buttons(page.card('R2'), '💬 気になる')[0].click();
+    await page.flush();
+    assert.deepEqual(r(), { id: 'R2', verdict: 'ng', note: '' });
+});
+
+test('テンプレート（人間の回）: 前の形で書いた下書きの 3 つの判定は、選び直すと送らない（検証で断られない）', async () => {
+    const db = makeDb(); const page = await openHuman(db);
+    db.emit('answers/round-3', { schema: 1, round: 3, status: 'draft', updatedAt: Date.now() + 1000, results: [{ id: 'R1', verdict: 'ng', note: 'a', aspects: { safety: 'ng' } }], decisions: [], comment: '' });
+    page.buttons(page.card('R1'), '✅ OK')[0].click();
+    await page.flush();
+    assert.deepEqual(db.store['answers/round-3'].results[0], { id: 'R1', verdict: 'ok', note: 'a' });
+});
+
+// ---- 人間の回: はじめる・待っててね・続ける（時刻は自動で残す） ----
+const MIN = 60000; const T0 = 1800000000000;
+function makeClock() {
+    const c = class extends Date { constructor(...a) { if (a.length) super(...a); else super(c.at); } static now() { return c.at; } };
+    c.at = T0; return c;
+}
+const timedData = () => ({ ...humanData(), timingDoc: 'timing/round-3' });
+async function openTimed(db, clock, data = timedData()) {
+    const page = await openPage(data, db, clock);
+    db.emit('answers/round-3'); db.emit('timing/round-3');
+    page.id = (testid) => [...page.doc.body.walk()].find((n) => n.dataset.testid === testid && !n.hidden);
+    page.barHidden = () => page.doc.getElementById('bar').hidden;
+    return page;
+}
+
+test('テンプレート（人間の回）: はじめに件数と一覧だけを出し、「はじめる」で観点が開く。めやすは記録があるときだけ', async () => {
+    const db = makeDb(); const clock = makeClock(); const page = await openTimed(db, clock);
+    assert.match(page.id('release-page-start').textContent, /確認をお願いしたいのは 3 件です/);
+    assert.doesNotMatch(page.id('release-page-start').textContent, /めやす/);
+    assert.equal(page.card('R1'), undefined); assert.equal(page.barHidden(), true);
+    page.id('release-page-start-button').click();
+    assert.ok(page.card('R1')); assert.equal(page.barHidden(), false); assert.ok(page.id('release-page-pause'));
+    assert.deepEqual(db.store['timing/round-3'].events, [{ type: 'start', at: T0 }]);
+    const est = await openTimed(makeDb(), clock, { ...timedData(), estimateMinutes: 12 });
+    assert.match(est.id('release-page-start').textContent, /めやすは 12 分ほど/);
+});
+
+test('テンプレート（人間の回）: 引き継いだ観点は、お願いする件数に入れない', async () => {
+    const d = timedData(); d.points[0].carriedFrom = 2; d.prefill = { results: { R1: { verdict: 'ok' } } };
+    const page = await openTimed(makeDb(), makeClock(), d);
+    assert.match(page.id('release-page-start').textContent, /2 件です/);
+    assert.equal(page.buttons(page.id('release-page-start'), 'はじめる（R2 を開く）').length, 1);
+});
+
+test('テンプレート（人間の回）: 待っててね → 開き直しても続きから。送る答えに時刻を写し、判断の時間から待ちを引ける', async () => {
+    const { buildTimingRecord } = require('../src/release-timing');
+    const db = makeDb(); const clock = makeClock(); let page = await openTimed(db, clock);
+    page.id('release-page-start-button').click();
+    clock.at += 2 * MIN; page.buttons(page.card('R1'), '✅ OK')[0].click();
+    clock.at += MIN; page.id('release-page-pause').click(); await tick();
+    assert.equal(db.store['answers/round-3'].results.length, 1, '待っててねで、すぐ保存する');
+    assert.match(page.id('release-page-paused').textContent, /ここまで保存しました.*3 件のうち 1 件が済みました。次は R2 です/);
+    const memo = page.doc.getElementById('memo'); memo.value = 'R2 は色を見る'; memo.oninput(); await page.flush();
+    clock.at += 60 * MIN; page = await openTimed(makeDb(db.store), clock);
+    assert.equal(page.card('R1'), undefined, '開き直しても、待っている画面のまま');
+    page.id('release-page-resume').click();
+    assert.match(page.id('release-page-back').textContent, /メモ: R2 は色を見る/);
+    clock.at += 3 * MIN; page.buttons(page.card('R2'), '✅ OK')[0].click(); page.buttons(page.card('R3'), '💬 気になる')[0].click();
+    page.buttons(page.doc.getElementById('app'), '答えを送る')[0].click();
+    page.buttons(page.doc.getElementById('app'), '送る（あとで変えられません）')[0].click(); await tick();
+    const sent = page.db.store['answers/round-3'];
+    assert.equal(sent.status, 'submitted'); assert.equal(sent.timing.items, 3); assert.equal(sent.timing.memo, undefined, 'メモは送らない');
+    assert.equal(page.id('release-page-pause'), undefined);
+    assert.equal(rc.normalizeReleaseReviewBody(rp.answerToReviewBody(sent, { issue: 10, round: 3 })).ok, true);
+    const r = buildTimingRecord({ epic: 10, round: 3, requestedAt: T0 - 10 * MIN, submittedAt: sent.submittedAt, timing: sent.timing, ng: 1 });
+    assert.deepEqual([r.firstAnswerAt - T0, r.pausedMs, r.pauses, r.awayMs, r.workMs], [2 * MIN, 60 * MIN, 1, 0, 6 * MIN]);
+});
+
+test('テンプレート（人間の回）: 押し忘れて 15 分以上離れたら、戻ったときに続きを案内する。短い離れは何もしない', async () => {
+    const db = makeDb(); const clock = makeClock(); const page = await openTimed(db, clock);
+    page.id('release-page-start-button').click();
+    page.doc.dispatchVisibility(true); clock.at += 14 * MIN; page.doc.dispatchVisibility(false);
+    assert.equal(page.id('release-page-back'), undefined);
+    page.doc.dispatchVisibility(true); clock.at += 30 * MIN; page.doc.dispatchVisibility(false);
+    assert.match(page.id('release-page-back').textContent, /おかえりなさい。3 件のうち 0 件/);
+    assert.deepEqual(db.store['timing/round-3'].events[1], { type: 'away', at: T0 + 44 * MIN, from: T0 + 14 * MIN });
+    page.buttons(page.id('release-page-back'), 'R1 から続ける')[0].click();
+    assert.equal(page.id('release-page-back'), undefined);
+    // タブを閉じて離れたときも、開き直すと分かる
+    page.doc.dispatchVisibility(true); await tick(); clock.at += 20 * MIN;
+    const again = await openTimed(makeDb(db.store), clock);
+    assert.ok(again.id('release-page-back')); assert.ok(again.card('R1'));
+});
+
+test('テンプレート（人間の回）: 保存先が使えない・時刻の文書が届かないときも、確認を止めない', async () => {
+    const none = await openPage(timedData(), { api: null });
+    assert.ok(none.card('R1'));
+    const db = makeDb(); const page = await openPage(timedData(), db);
+    db.emit('answers/round-3'); assert.equal(page.card('R1'), undefined);
+    await page.flush();
+    assert.ok([...page.doc.body.walk()].some((n) => n.dataset.testid === 'release-page-start'));
+});
+
+test('テンプレート（人間の回）: 待っててねで保存に失敗したら、保存したと言わない', async () => {
+    const db = makeDb(); const clock = makeClock(); const doc0 = db.api.doc;
+    db.api.doc = (n) => (n.startsWith('answers/') ? { ...doc0(n), set: async () => { throw new Error('x'); } } : doc0(n));
+    const page = await openTimed(db, clock);
+    page.id('release-page-start-button').click(); page.buttons(page.card('R1'), '✅ OK')[0].click();
+    page.id('release-page-pause').click(); await tick();
+    assert.match(page.doc.getElementById('paused-title').textContent, /保存できていません/);
 });

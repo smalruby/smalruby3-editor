@@ -7,12 +7,21 @@ import { LessonHint } from '../../../src/containers/lesson-hint.jsx';
 import analytics from '../../../src/lib/analytics';
 import { challengeCodeFor, defineChallenge, findChallenge, localizeCode } from '../../../src/lib/lessons/courses';
 import { rubyToBlocksXml } from '../../../src/lib/lessons/hint-blocks';
+import { findHintClearance } from '../../../src/lib/lessons/hint-targets';
 import { targetCodeToBlocks } from '../../../src/lib/ruby-to-blocks-converter';
 
 jest.mock('../../../src/lib/analytics', () => ({ event: jest.fn() }));
 jest.mock('../../../src/lib/lessons/hint-blocks', () => ({
     rubyToBlocksXml: jest.fn(() => Promise.resolve({ xml: '<xml><block type="x"></block></xml>', errors: [] })),
 }));
+
+jest.mock('../../../src/lib/lessons/hint-targets', () => {
+    const actual = jest.requireActual('../../../src/lib/lessons/hint-targets');
+    return {
+        ...actual,
+        findHintClearance: jest.fn(actual.findHintClearance),
+    };
+});
 
 const applied = [];
 jest.mock('../../../src/lib/ruby-to-blocks-converter', () => ({
@@ -37,6 +46,9 @@ jest.mock('../../../src/lib/lessons/activity-diagram/use-challenge-activity-diag
 }));
 
 const CHALLENGE_ID = 'blocks-l1-click-say';
+// 絵（帽子のブロック）のあるページと、手順のあとの「うまく動かないときは」のページ（0 から）
+const HAT_PAGE = 3;
+const LAST_PAGE = findChallenge(CHALLENGE_ID).challenge.steps.length;
 
 const hintFor = (index, overrides = {}) => {
     const { challenge } = findChallenge(CHALLENGE_ID);
@@ -44,6 +56,7 @@ const hintFor = (index, overrides = {}) => {
     return {
         visible: true,
         index,
+        stepIndex: index,
         count: challenge.steps.length + 1,
         step,
         spotlight: false,
@@ -57,7 +70,7 @@ const hintFor = (index, overrides = {}) => {
 const baseProps = () => ({
     colorMode: 'default',
     current: findChallenge(CHALLENGE_ID),
-    hint: hintFor(1),
+    hint: hintFor(HAT_PAGE),
     onFinishHint: jest.fn(),
     onHideHint: jest.fn(),
     onInsertCode: jest.fn(),
@@ -77,6 +90,59 @@ const renderContainer = (props, locale = 'en') =>
     );
 
 const flush = () => act(() => Promise.resolve());
+
+test('a page to choose a sprite and use the palette is told so (#5085)', async () => {
+    const current = findChallenge('blocks-l1-broadcast');
+    const { getByTestId } = renderContainer({
+        ...baseProps(),
+        current,
+        hint: hintFor(1, { step: { ...current.challenge.steps[1], alsoTarget: 'palette' } }),
+    });
+    await flush();
+    expect(getByTestId('lesson-hint').getAttribute('data-side')).toBe('code-area-bottom');
+});
+
+// 図を読むページは、パレットを隠さないためにステージを指して右に寄せているだけで、ステージを押すページではない
+describe('a page to read the diagram points at the stage but is not a page to run (#4975)', () => {
+    test.each([
+        ['the first page of a challenge with a diagram', 'chat-l1-sequence', 0, false],
+        ['the first page of a read-and-build challenge', 'chat-l1-read-diagram', 0, false],
+        ['the page to try of a read-and-build challenge', 'chat-l1-read-diagram', 1, false],
+        ['the answer of a read-and-build challenge', 'chat-l1-read-diagram', 2, false],
+        ['a page to click the stage', CHALLENGE_ID, LAST_PAGE - 1, true],
+    ])('%s', async (name, id, index, corner) => {
+        const current = findChallenge(id);
+        const step = current.challenge.steps[index];
+        expect(step.target).toBe('stage');
+        const { getByTestId } = renderContainer({ ...baseProps(), current, hint: hintFor(index, { step }) });
+        await flush();
+        expect(getByTestId('lesson-hint').getAttribute('data-side') === 'left-bottom').toBe(corner);
+    });
+});
+
+// スマホ（サイドレールがある画面）だけが見る印
+describe('the mark of a hint page that does not use the palette (#4896)', () => {
+    let rail;
+    beforeEach(() => {
+        rail = document.createElement('div');
+        rail.dataset.testid = 'mobile-side-rail';
+        rail.getBoundingClientRect = () => ({ left: 0, top: 0, right: 60, bottom: 390, width: 60, height: 390 });
+        document.body.appendChild(rail);
+    });
+    afterEach(() => rail.remove());
+
+    test.each([
+        ['with the mark', 3, true],
+        ['without the mark', 2, false],
+    ])('%s, the placement is told so', async (name, index, noPalette) => {
+        const current = findChallenge('polygon-l1-triangle');
+        findHintClearance.mockClear();
+        renderContainer({ ...baseProps(), current, hint: hintFor(index, { step: current.challenge.steps[index] }) });
+        await flush();
+        expect(findHintClearance.mock.calls.length).toBeGreaterThan(0);
+        findHintClearance.mock.calls.forEach((args) => expect(args[3]).toBe(noPalette));
+    });
+});
 
 // 「正解のプログラムを確認する」→ 確認の「はい」（いまの「プログラムを入れる」と同じ動き）
 const insertWithConfirm = (getByTestId) => {
@@ -160,7 +226,7 @@ describe('LessonHint container', () => {
 
     test('opening the challenge again drops what was going on in the balloon (the confirmation)', async () => {
         const props = baseProps();
-        const last = hintFor(6, { session: 1 });
+        const last = hintFor(LAST_PAGE, { session: 1 });
         const { getByTestId, queryByTestId, rerender } = renderContainer({ ...props, hint: last });
         await flush();
         fireEvent.click(getByTestId('lesson-hint-insert-code'));
@@ -179,7 +245,7 @@ describe('LessonHint container', () => {
     test('converts the Ruby of the step into blocks with the editing target and shows them', async () => {
         const props = baseProps();
         const { getByTestId } = renderContainer(props);
-        expect(getByTestId('lesson-hint-position')).toHaveTextContent('Hint 2 of 7');
+        expect(getByTestId('lesson-hint-position')).toHaveTextContent('Hint 4 of 9');
         await flush();
         expect(rubyToBlocksXml).toHaveBeenCalledTimes(1);
         expect(rubyToBlocksXml.mock.calls[0].slice(0, 3)).toEqual([
@@ -203,7 +269,7 @@ describe('LessonHint container', () => {
         await flush();
         rerender(
             <IntlProvider locale="en">
-                <LessonHint {...props} hint={hintFor(1)} />
+                <LessonHint {...props} hint={hintFor(HAT_PAGE)} />
             </IntlProvider>,
         );
         await flush();
@@ -221,7 +287,7 @@ describe('LessonHint container', () => {
     });
 
     test('the last page inserts the challenge code for the course language', async () => {
-        const props = { ...baseProps(), hint: hintFor(6) };
+        const props = { ...baseProps(), hint: hintFor(LAST_PAGE) };
         const { getByTestId, queryByTestId } = renderContainer(props);
         expect(getByTestId('lesson-hint-debug').querySelectorAll('li')).toHaveLength(2);
         insertWithConfirm(getByTestId);
@@ -240,7 +306,7 @@ describe('LessonHint container', () => {
 
     test('sends answer_view to GA only when the answer program is inserted', async () => {
         analytics.event.mockClear();
-        const props = { ...baseProps(), hint: hintFor(6) };
+        const props = { ...baseProps(), hint: hintFor(LAST_PAGE) };
         const { getByTestId } = renderContainer(props);
         // 「いいえ」では送らない
         fireEvent.click(getByTestId('lesson-hint-insert-code'));
@@ -415,7 +481,7 @@ describe('LessonHint container', () => {
     });
 
     test('shows the Ruby of the step (steps[].ruby) of the UI locale beside the blocks', async () => {
-        const base = hintFor(1);
+        const base = hintFor(HAT_PAGE);
         const ruby = { en: 'say("Hello!")\n', ja: 'say("こんにちは！")\n' };
         const hint = { ...base, step: { ...base.step, ruby } };
         const en = renderContainer({ ...baseProps(), hint }, 'en');
@@ -626,6 +692,37 @@ describe('LessonHint container', () => {
         expect(props.onShowHint).toHaveBeenCalledTimes(1);
     });
 
+    describe('the small tag during a question on the lines of the program (#4944)', () => {
+        const { matchMedia } = window;
+        const setPhone = (matches) => {
+            window.matchMedia = () => ({ matches, addEventListener: () => {}, removeEventListener: () => {} });
+        };
+        afterEach(() => {
+            window.matchMedia = matchMedia;
+        });
+        const props = () => ({
+            ...baseProps(),
+            askingLine: true,
+            hint: hintFor(1, { visible: false, minimized: true }),
+        });
+
+        test('is only the page number on a phone, and its name keeps the heading', () => {
+            setPhone(true);
+            const { getByTestId, queryByTestId } = renderContainer(props());
+            expect(getByTestId('lesson-hint-minimized-position')).toHaveTextContent('Hint 2/');
+            expect(queryByTestId('lesson-hint-minimized-heading')).toBeNull();
+            expect(getByTestId('lesson-hint-minimized').getAttribute('aria-label').length).toBeGreaterThan(
+                'Show the hint again Hint 2/9 '.length,
+            );
+        });
+
+        test('keeps the heading on a PC', () => {
+            setPhone(false);
+            const { getByTestId } = renderContainer(props());
+            expect(getByTestId('lesson-hint-minimized-heading')).toBeInTheDocument();
+        });
+    });
+
     test('the small tag glows while the student seems stuck (#2132)', () => {
         const props = { ...baseProps(), nudge: true, hint: hintFor(1, { visible: false, minimized: true }) };
         const { getByTestId } = renderContainer(props);
@@ -740,7 +837,7 @@ describe('LessonHint container', () => {
                 expect.anything(),
                 expect.objectContaining({ version: '2' }),
             );
-            expect(getByTestId('lesson-hint-title')).toHaveTextContent('This is the answer');
+            expect(getByTestId('lesson-hint-title')).toHaveTextContent('Look at the answer program');
             expect(queryByTestId('lesson-hint-activity-diagram')).toBeNull();
             expect(queryByTestId('lesson-hint-insert-code')).toBeNull();
             expect(queryByTestId('lesson-hint-debug')).toBeNull();

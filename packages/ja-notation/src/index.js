@@ -6,7 +6,7 @@
 // and the functions and names of a Ruby system are given by the caller.
 import { buildRuby, RUBY } from './build-ruby.js';
 import { isName, isNameChar, isNameHead, NAME_HEAD_RE, NAME_TAIL_RE } from './lexer.js';
-import { parse } from './parse.js';
+import { parse, wrappedLines } from './parse.js';
 import { readRuby } from './read-ruby.js';
 import {
     DEFAULT_SETTINGS,
@@ -70,6 +70,7 @@ export {
     settingsOfSource,
     settingsSentences,
     withSettings,
+    wrappedLines,
     writeJa,
     writeRuby,
 };

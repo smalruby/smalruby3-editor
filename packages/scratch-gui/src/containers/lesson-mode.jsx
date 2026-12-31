@@ -17,6 +17,12 @@ import LessonReadinessOffer from '../components/lesson-readiness-check/lesson-re
 import LessonTaskBar from '../components/lesson-task-bar/lesson-task-bar.jsx';
 import { askConfirm } from '../lib/confirm-dialog';
 import { useChallengeActivityDiagram } from '../lib/lessons/activity-diagram/use-challenge-activity-diagram';
+import {
+    LARGER_SCREEN_ALERT_ID,
+    SCREEN_SHRUNK_ALERT_ID,
+    isTooSmallForAnswers,
+    useIsTooSmallForAnswers,
+} from '../lib/lessons/answer-problems/larger-screen';
 import { applySetup, normalizeRubyVersion } from '../lib/lessons/apply-setup';
 import { assignmentProgress, isAssignmentChallenge } from '../lib/lessons/assignment-progress';
 import { setupForChallenge } from '../lib/lessons/challenge-setup';
@@ -40,7 +46,10 @@ import { challengeForRole } from '../lib/lessons/role-swap';
 import { useIdleNudge } from '../lib/lessons/use-idle-nudge';
 import { computeBoundSeat } from '../lib/mesh-v2-classroom-binding.jsx';
 import { targetCodeToBlocks } from '../lib/ruby-to-blocks-converter';
+import { saveBeforeReplace } from '../lib/save-before-replace';
 import { startChallengeGuard } from '../lib/studuino-lesson-guard';
+import { useMeshV2Presence } from '../lib/use-mesh-v2-presence';
+import { showAlertWithTimeout } from '../reducers/alerts';
 import { closeCards } from '../reducers/cards';
 import { selectStudentLesson } from '../reducers/classroom';
 import { requestExternalExitDnclMode, setDnclMode } from '../reducers/dncl-mode';
@@ -58,6 +67,7 @@ import {
     missPartQuiz,
     openChallenge,
     setLessonRole,
+    setMeshConnected,
     showCompleted,
     showHint,
     solvePartQuiz,
@@ -97,6 +107,7 @@ const replaceMessages = defineMessages({
 });
 
 const LessonMode = ({
+    answerText = '',
     assignmentLesson = null,
     completedHidden = false,
     current,
@@ -124,11 +135,14 @@ const LessonMode = ({
     onOpenChallenge,
     onOpenStuduinoLessonGuard,
     onRequestNewProject,
+    onSetMeshConnected,
     onSetRole,
     onShowCompleted,
     onShowHint,
     onSolvePartQuiz,
     onStartChallenge,
+    onTellLargerScreen,
+    onTellScreenShrunk,
     partQuizSolved = 0,
     pendingChallengeId,
     pendingRole = null,
@@ -173,6 +187,14 @@ const LessonMode = ({
     // いま出している置きかえの問い（#3118）。答えを待つあいだに、始めるのが取り消された・別の問いに変わったら、
     // 前の問いの答えは使わない
     const replaceQuestionRef = useRef(null);
+    // 次のチャレンジへ移る前の保存を待っている印（#5854）。始めるのが取り消された・外されたら null にして、続きをしない
+    const savingBeforeStartRef = useRef(null);
+    useEffect(
+        () => () => {
+            savingBeforeStartRef.current = null;
+        },
+        [],
+    );
     // 答えたときのモードと関数を使う（待つあいだに変わることがある）
     const startRef = useRef(null);
     startRef.current = { dnclMode, onCancelStart, onExitDnclMode, onRequestNewProject };
@@ -181,6 +203,7 @@ const LessonMode = ({
         if (pendingChallengeId === null) {
             startedForRef.current = null;
             replaceQuestionRef.current = null;
+            savingBeforeStartRef.current = null;
             return;
         }
         if (!isShowingProject || startedForRef.current !== null) return;
@@ -188,6 +211,13 @@ const LessonMode = ({
         // 頼んだ作品ではないので、2. で setup を当てないよう消す（1. と 2. は同じ描画で続けて走り、1. が先）。
         // 確かめ（Studuino・置きかえ）で止まるときも当てない
         wasCreatingRef.current = false;
+        // 答えを書く問題は、スマホでは解けないので始めない。いまの作品・いまのレッスンはそのまま
+        const pending = findChallenge(pendingChallengeId);
+        if (pending && pending.challenge.answerProblem && isTooSmallForAnswers()) {
+            onTellLargerScreen();
+            onCancelStart();
+            return;
+        }
         // 計測と制御のコースは通常モード専用（#3094）。Studuino モードのままなら、先に通常モードへもどすよう促す。
         // もどせばここをもう一度通って始まり、やめれば確かめのダイアログ（containers/studuino-lesson-guard.jsx）が
         // 始めるのを取り消す
@@ -215,7 +245,19 @@ const LessonMode = ({
             startRef.current.onRequestNewProject();
         };
         if (!needsConfirm) {
-            start();
+            // 変更があるのに聞かないのは、前のチャレンジの作品だけ。ファイルにつながっていれば、残った変更を保存してから
+            // 移る（中身を取るあいだだけ待つ・#5854）
+            const saving = projectChanged ? saveBeforeReplace(vm) : null;
+            if (!saving) {
+                start();
+                return;
+            }
+            savingBeforeStartRef.current = saving;
+            saving.then(() => {
+                if (savingBeforeStartRef.current !== saving) return;
+                savingBeforeStartRef.current = null;
+                start();
+            });
             return;
         }
         const question = askConfirm(replaceMessages);
@@ -233,7 +275,9 @@ const LessonMode = ({
         openedChallengeId,
         studuinoMode,
         vm,
+        onCancelStart,
         onOpenStuduinoLessonGuard,
+        onTellLargerScreen,
     ]);
 
     // 2. 新しい作品ができたら setup を適用してレッスンモードに入る（titled-hoc と同じ
@@ -390,12 +434,28 @@ const LessonMode = ({
         return () => vm.runtime.removeListener('PERIPHERAL_CONNECTED', onConnected);
     }, [roleChallengeOpen, vm]);
 
+    // つながっているときは「メッシュにつなごう」、つながっていないときは「役を決めよう」のヒントを飛ばす
+    // （lib/lessons/hint-pages.js）。つながっているかは reducer が見るので、変わるたびに知らせる
+    const { connected: meshConnected } = useMeshV2Presence(vm);
+    useEffect(() => {
+        onSetMeshConnected(meshConnected);
+    }, [meshConnected, onSetMeshConnected]);
+
     // 画面の部分の名前の札（#2133）。`showPartNames` のレッスンはチャレンジを開いたときから出しっぱなしにし、
     // ほかは課題バーの「ガイド」で数秒だけ出す（どこかを押す・Esc でも消える）。チャレンジが変わったら、
     // そのレッスンの決まりにもどす。出しっぱなしのレッスンで消したあと「ガイド」を押すと、また出しっぱなしにする
     // 「どこでしょう？」のクイズ（#2134）のチャレンジでは、名前の札を出さない（答えが見えてしまう）。「ガイド」のボタンも出さない
     const partQuiz = current ? current.challenge.partQuiz : null;
-    const lessonShowsPartNames = Boolean(current && current.lesson.showPartNames && !partQuiz);
+    // 答えを書く問題（#5620）は、右の列がレッスンの欄になる（containers/lesson-answer.jsx）ので、同じく出さない
+    const answerProblem = current ? current.challenge.answerProblem : null;
+    // 途中で画面が小さくなったとき（窓を縮める・大きくズームする）。答える欄が見えなくなるので、わけと直し方を
+    // 知らせる（もうパソコンかタブレットで開いているので、始めるときとは別の文）。レッスンと書いた答えはそのままで、もどすと続きから解ける
+    const isTooSmall = useIsTooSmallForAnswers() && Boolean(answerProblem);
+    useEffect(() => {
+        if (isTooSmall) onTellScreenShrunk();
+    }, [isTooSmall, onTellScreenShrunk]);
+    const hidesPartNames = Boolean(partQuiz || answerProblem);
+    const lessonShowsPartNames = Boolean(current && current.lesson.showPartNames && !hidesPartNames);
     const [partNames, setPartNames] = useState({ visible: lessonShowsPartNames, timed: false });
     useEffect(() => {
         setPartNames({ visible: lessonShowsPartNames, timed: false });
@@ -489,7 +549,8 @@ const LessonMode = ({
         hintAvailable: Boolean(hint && hint.count > 0),
         hintVisible: Boolean(hint && hint.visible),
         blocked: Boolean(toastVisible),
-        resetKey: hint ? `${currentId}|${hint.index}|${hint.minimized ? 'small' : ''}` : '',
+        // 答えを書く問題では、書くことが操作（VM は変わらない）なので、書くたびに数え直す
+        resetKey: hint ? `${currentId}|${hint.stepIndex}|${hint.minimized ? 'small' : ''}|${answerText}` : '',
     });
 
     // タップで全文を開くときは、吹き出しと「できた！」に重ねない。クイズのある「できた！」は閉じずに
@@ -555,11 +616,13 @@ const LessonMode = ({
                 onEnd={handleEnd}
                 onCloseFullText={handleCloseFullText}
                 onChooseRole={handleChooseRole}
-                onHint={handleHint}
+                // 答えを書く問題のうち、ヒントの無いもの（表・回数）では、押せないボタンを出さない
+                onHint={answerProblem && !(hint && hint.count > 0) ? null : handleHint}
                 onOpenFullText={handleOpenFullText}
                 onQuit={handleQuit}
-                onTogglePartNames={partQuiz ? null : handleTogglePartNames}
-                partNamesVisible={partNames.visible && !partQuiz}
+                onTogglePartNames={hidesPartNames ? null : handleTogglePartNames}
+                partNamesVisible={partNames.visible && !hidesPartNames}
+                overQuiz={Boolean(partQuiz)}
                 role={role}
                 toastVisible={toastVisible}
             />
@@ -568,7 +631,7 @@ const LessonMode = ({
             {/* 手が止まったときの「ヒントを見てみよう」（これも document.body への portal） */}
             <LessonHintNudge visible={hintNudge} />
             {/* 画面の部分の名前の札（これも document.body への portal） */}
-            {partNames.visible && !partQuiz && (
+            {partNames.visible && !hidesPartNames && (
                 <LessonPartNames onClose={handleClosePartNames} timed={partNames.timed} />
             )}
             {/* 「どこでしょう？」のクイズ（これも document.body への portal。クイズのあいだ画面のクリックを受ける） */}
@@ -593,6 +656,8 @@ const LessonMode = ({
 };
 
 LessonMode.propTypes = {
+    // 答えを書く問題で、いま書いてある答え（変わったことを知るためだけに使う）
+    answerText: PropTypes.string,
     // 参加している課題のレッスンの設定（assignment-progress.js）。無ければ null
     assignmentLesson: PropTypes.shape({
         challengeIds: PropTypes.arrayOf(PropTypes.string).isRequired,
@@ -614,6 +679,7 @@ LessonMode.propTypes = {
         visible: PropTypes.bool.isRequired,
         minimized: PropTypes.bool,
         index: PropTypes.number.isRequired,
+        stepIndex: PropTypes.number,
         count: PropTypes.number.isRequired,
         step: PropTypes.object,
     }),
@@ -641,6 +707,8 @@ LessonMode.propTypes = {
     onOpenChallenge: PropTypes.func.isRequired,
     // 計測と制御のコースを Studuino モードのまま始めようとしたときの確かめを開く（#3094）
     onOpenStuduinoLessonGuard: PropTypes.func.isRequired,
+    // メッシュにつながった・切れたことを知らせる（ヒントの要らないページを飛ばす）
+    onSetMeshConnected: PropTypes.func.isRequired,
     // いまのチャレンジの役を選びなおす（始めなおさない役の変更・#2062）
     onSetRole: PropTypes.func.isRequired,
     onRequestNewProject: PropTypes.func.isRequired,
@@ -648,6 +716,10 @@ LessonMode.propTypes = {
     // 「どこでしょう？」のクイズの問いに正しく答えた（#2134）
     onSolvePartQuiz: PropTypes.func.isRequired,
     onStartChallenge: PropTypes.func.isRequired,
+    // 答えを書く問題は、パソコンかタブレットで開くよう知らせる
+    onTellLargerScreen: PropTypes.func.isRequired,
+    // 答えを書く問題の途中で画面が小さくなったので、もどすよう知らせる
+    onTellScreenShrunk: PropTypes.func.isRequired,
     // 「どこでしょう？」のクイズで正しく答えた数（reducers/lesson-mode.js の partQuizSolved）
     partQuizSolved: PropTypes.number,
     pendingChallengeId: PropTypes.string,
@@ -682,7 +754,9 @@ const seatOf = (classroom) => {
 
 const mapStateToProps = (state) => {
     const { loadingState } = state.scratchGui.projectState;
+    const written = (state.scratchGui.answerProblem || {})[state.scratchGui.lessonMode.challengeId];
     return {
+        answerText: written ? JSON.stringify(written.values) : '',
         assignmentLesson: selectStudentLesson(state),
         current: getCurrentChallenge(state),
         dnclMode: state.scratchGui.dnclMode.dnclMode,
@@ -754,6 +828,7 @@ const mapDispatchToProps = (dispatch) => ({
             ),
         ),
     onOpenStuduinoLessonGuard: (guard) => dispatch(openStuduinoLessonGuard(guard)),
+    onSetMeshConnected: (connected) => dispatch(setMeshConnected(connected)),
     onSetRole: (role, options) => dispatch(setLessonRole(role, options)),
     onRequestNewProject: () => {
         // メニューの「新規」と同じ: Google Drive のファイルとの結び付きも切る。
@@ -766,6 +841,8 @@ const mapDispatchToProps = (dispatch) => ({
     onShowHint: () => dispatch(showHint()),
     onSolvePartQuiz: (challengeId, index) => dispatch(solvePartQuiz(challengeId, index)),
     onStartChallenge: (challengeId, options) => dispatch(startChallenge(challengeId, options)),
+    onTellLargerScreen: () => showAlertWithTimeout(dispatch, LARGER_SCREEN_ALERT_ID),
+    onTellScreenShrunk: () => showAlertWithTimeout(dispatch, SCREEN_SHRUNK_ALERT_ID),
 });
 
 export { LessonMode };

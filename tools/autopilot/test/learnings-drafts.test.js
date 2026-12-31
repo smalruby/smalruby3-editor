@@ -138,24 +138,6 @@ test('draftsFromMonitorAnswer 3: おすすめと違う選択肢だけを下書�
     assert.ok(a.draft);
 });
 
-test('draftsFromMonitorAnswer 4: 判断の確かめで「合っている」以外は judgment-check の下書きにし、分野を鍵から取る', () => {
-    const entry = {
-        round: 1, origin: 'judgment-check',
-        questions: [
-            { id: 'j1', text: '「scratch-gui/fyi-skip」の AI の判断 3 件（迷ったもの・見送ったもの）。…', options: [{ key: 'a', label: 'AI の判断で合っている' }, { key: 'b', label: '人間なら別の案を選ぶ' }], recommended: 'a' },
-            { id: 'j2', text: '「autopilot/naming」の AI の判断 3 件', options: [{ key: 'a', label: 'AI の判断で合っている' }], recommended: 'a' },
-        ],
-    };
-    const inputs = L.draftsFromMonitorAnswer(90, entry, [
-        { q: 'j1', key: 'b', label: '人間なら別の案を選ぶ', note: 'その見送りはまちがい' },
-        { q: 'j2', key: 'a', label: 'AI の判断で合っている', note: null },
-    ]);
-    assert.strictEqual(inputs.length, 1);
-    assert.strictEqual(inputs[0].source.origin, 'judgment-check');
-    assert.deepStrictEqual(inputs[0].areas, ['scratch-gui']);
-    assert.strictEqual(inputs[0].source.ref, '#90/r1/j1');
-});
-
 test('draftsFromResult 5: 結果の learningDrafts を address-review の下書きにする', () => {
     const inputs = L.draftsFromResult(55, {
         phase: 'address-review',
@@ -248,19 +230,24 @@ const bot = { login: 'smalruby3-editor-bot[bot]', type: 'Bot' };
 
 test('postReleasePageAnswer: 人間の回の NG と決定待ちの別の案を下書きにため、AI の回はためない', async () => {
     const recorded = [];
+    const timings = [];
+    const posted = [];
     const deps = (round) => {
-        const comments = [{ id: 7, body: [rc.releaseCheckMarker(round), '### R1. 開ける', '開けば OK'].join('\n'), user: bot }];
+        const comments = [{ id: 7, created_at: '2027-01-01T00:00:00Z', body: [rc.releaseCheckMarker(round), '### R1. 開ける', '開けば OK'].join('\n'), user: bot }];
         return {
             readToken: async () => 'r', botToken: async () => 'b',
             listIssueComments: async () => comments,
-            postIssueComment: async (repo, n, body) => { comments.push({ id: 8, body, user: bot }); },
+            postIssueComment: async (repo, n, body) => { posted.push(body); comments.push({ id: 8, body, user: bot }); },
             recordReleaseAnswerDrafts: (root, p) => recorded.push({ root, p }),
+            saveTimingRecord: (root, r) => timings.push({ root, r }),
         };
     };
     const answer = (round) => ({
         status: 'submitted', round,
         results: [{ id: 'R1', verdict: 'ng', note: '開かない' }],
         decisions: [{ id: 'D1', title: '色', choice: 'alternative', alternative: '青' }],
+        submittedAt: Date.parse('2027-01-01T03:00:00Z'),
+        timing: { schema: 1, items: 2, events: [{ type: 'start', at: Date.parse('2027-01-01T02:00:00Z') }] },
     });
     const ctx = { cfg: { repo: 'o/r', repoRoot: '/repo', now: () => 1 }, log: () => {} };
     // round 5 は AI の回（上限 4 回）が終わったあとの人間の回
@@ -270,11 +257,17 @@ test('postReleasePageAnswer: 人間の回の NG と決定待ちの別の案を�
     const inputs = L.draftsFromReleaseAnswer(recorded[0].p);
     assert.deepStrictEqual(inputs.map((x) => x.source.ref), ['#10/r5/R1', '#10/r5/D1']);
     assert.match(inputs[0].text, /開ける/);
+    // 確認にかかった時間も同じ所で残す。公開のコメントには書かない
+    assert.strictEqual(timings.length, 1);
+    const t = timings[0].r;
+    assert.deepStrictEqual([timings[0].root, t.epic, t.round, t.startedAt - t.requestedAt, t.workMs, t.ng], ['/repo', 10, 5, 2 * 3600000, 3600000, 1]);
+    assert.ok(!posted.some((b) => b.includes('timing') || b.includes(String(t.startedAt))));
     // AI の回（round 1）・AI の答え（source=ai）・置き場が無いときはためない
     await postReleasePageAnswer(ctx, { issue: 10, answer: answer(1) }, deps(1));
     await postReleasePageAnswer(ctx, { issue: 10, answer: answer(5), source: 'ai' }, deps(5));
     await postReleasePageAnswer({ cfg: { repo: 'o/r' }, log: () => {} }, { issue: 10, answer: answer(5) }, deps(5));
     assert.strictEqual(recorded.length, 1);
+    assert.strictEqual(timings.length, 1);
 });
 
 test('recordReleaseDrafts: やり直しの AI の回（aiStartRound）の round はためない', () => {
@@ -291,30 +284,19 @@ test('recordReleaseDrafts: やり直しの AI の回（aiStartRound）の round 
 test('answerOnce: 答えを書けたら onAnswered に答えを渡す（失敗しても答えは通る）', async () => {
     const store = createAnswerStore();
     store.setQuestions(5, {
-        phase: 'session', round: 1, origin: 'judgment-check',
+        phase: 'session', round: 1,
         questions: [{ id: 'j1', text: '「autopilot/x」', options: [{ key: 'a', label: 'A' }, { key: 'b', label: 'B' }], recommended: 'a' }],
     });
-    assert.strictEqual(store.get(5).origin, 'judgment-check');
     const seen = [];
     const ctx = {
         store, now: () => 1,
         onProceed: async () => ({ status: 200, body: {} }),
-        onAnswered: (issue, entry, records) => { seen.push({ issue, origin: entry.origin, records }); throw new Error('boom'); },
+        onAnswered: (issue, entry, records) => { seen.push({ issue, round: entry.round, records }); throw new Error('boom'); },
     };
     const r = await answerOnce(ctx, { issue: 5, answers: [{ q: 'j1', key: 'b' }], proceed: true });
     assert.strictEqual(r.status, 200);
     assert.strictEqual(seen.length, 1);
-    assert.strictEqual(seen[0].origin, 'judgment-check');
+    assert.strictEqual(seen[0].round, 1);
     assert.strictEqual(seen[0].records[0].key, 'b');
 });
 
-test('recordHitlQuestions: 結果の learnOrigin を置き場の origin にする', async () => {
-    const store = createAnswerStore();
-    const ctx = { cfg: { repo: 'o/r' }, store, log: () => {} };
-    const deps = { botToken: async () => 'b', readToken: async () => 'r', applyCommentPlans: async () => {} };
-    await recordHitlQuestions(9, {
-        signal: 'hitl', phase: 'session', reason: 'x', learnOrigin: 'judgment-check',
-        questions: [{ id: 'j1', text: 't', options: [{ key: 'a', label: 'A' }], recommended: 'a' }],
-    }, ctx, deps);
-    assert.strictEqual(store.get(9).origin, 'judgment-check');
-});

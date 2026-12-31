@@ -7,7 +7,7 @@
 //   生徒 B: 端末に記録あり → 「ちがう」→ 2 つめの確認 → 「消す」→「はじめる」→ 1 つできた（フック）→ 1/2・★ あと 1
 //   生徒 C: 課題 2 → できた（フック）→ 課題クリア！ →［課題を提出する］→ 提出 → ✓ + 提出の印
 //   先生: 座席の色・「クリア N / 参加 N」・「進み具合」タブ・席の詳細・進み具合 CSV・提出状況.csv・
-//         いまの課題の状況パネル・［授業］の行・採点のレッスンの列
+//         課題の状況パネル・［授業］の行・採点のレッスンの列
 //   1300×600 で生徒の画面がスクロールしないこと・先生の画面（R6）を測り、ja-Hira / en でも撮る
 //   最後に作った課題とクラスをアーカイブする。
 //
@@ -283,14 +283,16 @@ const studentJoinedChecks = async (page, name, submitWork) => {
     record(
         `${name}: 参加完了にレッスンの課題の説明と「はじめる」`,
         (await exists(page, 'classroom-start-main')) &&
-            /レッスンの課題/.test(next || '') &&
-            (submitWork ? /作品を提出/.test(next) : /課題クリア/.test(next)),
-        `${(next || '').match(/この課題はレッスンの課題[^。]*。?[^。]*/)?.[0] || next} page=${m.page}`,
+            /ゴール/.test(next || '') &&
+            (submitWork ? /つくって提出しよう/.test(next) : /クリアしたら課題クリア/.test(next)),
+        `${(next || '').match(/ゴール.*/)?.[0] || next} page=${m.page}`,
     );
     record(`${name}: 参加完了 1300×600 でスクロールなし`, m.pageOk && m.clipped.length === 0, JSON.stringify(m));
     await shot(page, `${name}-joined`);
 };
 const startLesson = async (page, name, expected) => {
+    // はじめて開く課題は、説明を読む数秒のあいだ押せない（disabled への click は黙って無視される）
+    await page.waitForSelector(tid('classroom-start-wait'), { state: 'detached', timeout: 15000 });
     await clickTid(page, 'classroom-start-main');
     await page.waitForSelector(tid('lessons-library'), { timeout: 15000 });
     await sleep(800);
@@ -504,6 +506,12 @@ try {
     await closeStudentModal(sb);
 
     // === 生徒 C: 課題 2（作品も提出する）→ 課題クリア！ →［課題を提出する］ ===
+    // 今日の課題が課題 1 のままだと、先に今日の課題を選ぶ画面が出て「はじめる」の画面にならない
+    const madeToday = await fetch(`https://stg.classroom.api.smalruby.app/classrooms/${c2}/today-lesson`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${DEV_TOKEN}` },
+    });
+    if (!madeToday.ok) throw new Error(`today-lesson ${madeToday.status}`);
     const sc = await joinSeat('studentC', code2, 1);
     await studentJoinedChecks(sc, 'studentC', true);
     await answerConsent(sc, 'mine', 'studentC');
@@ -629,7 +637,7 @@ try {
         record('先生: 提出状況.csv にレッスンの列', false, e.message);
     }
 
-    // いまの課題の状況パネル
+    // 課題の状況パネル
     await closeTeacherModal(teacher);
     await sleep(800);
     await clickTid(teacher, 'classroom-teacher-menu-button');

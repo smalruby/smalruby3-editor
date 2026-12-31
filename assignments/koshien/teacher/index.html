@@ -24,8 +24,8 @@
 body{margin:0;background:#fff;color:var(--text);font:14px/1.6 "Helvetica Neue",Helvetica,Arial,"Hiragino Kaku Gothic ProN","Noto Sans JP",Meiryo,sans-serif;overflow-wrap:anywhere}
 a{color:var(--action)}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.ext{display:inline-flex;white-space:nowrap}.ext::before{content:"\2060"}
-.ext svg{width:1em;height:1em;margin-left:.25em;vertical-align:-.125em}
+.ext{display:inline-flex;align-items:center;white-space:nowrap}.ext::before{content:"\2060"}
+.ext svg{width:1em;height:1em;margin-left:.25em}
 .head{min-height:50px;background:#855CD6;color:#fff;display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;padding:8px 20px}
 .head a{color:#fff;text-decoration:none}.head a:hover{text-decoration:underline}
 .head .back{white-space:nowrap}.head .sep{width:1px;height:22px;background:rgba(255,255,255,.45)}
@@ -103,12 +103,18 @@ footer{max-width:1200px;margin:0 auto;padding:0 48px 24px;font-size:12px}
 .cos .ext,.info .ext{display:inline;white-space:normal}
 @media (max-width:620px){.cos table,.cos tbody,.cos tr,.cos td{display:block}.cos tr:first-child{display:none}.cos tr{padding:8px 10px;border-bottom:1px solid rgba(0,0,0,.08)}.cos tr:last-child{border-bottom:0}
 .cos td{padding:0;border:0}.cos td:first-child{font-size:12px;font-weight:700}.cos td:last-child{font-size:13px}.cos .kokuji{grid-template-columns:1fr;gap:2px}.cos .kokuji dd{margin-bottom:6px}}
+[hidden]{display:none!important}
+.band .year{align-self:flex-start;margin-bottom:4px;padding:1px 8px;border-radius:999px;background:#fff;color:var(--action-dark);font-weight:700}
+.previous{border:1px solid var(--border);border-radius:.5rem;margin:16px 0;padding:0 16px}.previous summary{cursor:pointer;color:var(--action);font-weight:700;min-height:44px;display:flex;align-items:center}
+.previous summary::-webkit-details-marker{display:none}.previous summary::before{content:"▶";font-size:10px;margin-right:6px}.previous[open] summary::before{content:"▼"}
+.previous p{margin:0}.edition{background:#E9F1FC;border-color:#9DBDEA}.edition a{font-weight:700}
+.edition[data-newer]{margin-top:0}.title .lbl .pill{padding:0 8px;line-height:1.4}
 </style>
 </head>
 <body>
 <header class="head"><a class="back" href="../../../">← スモウルビーに戻る</a><span class="sep" aria-hidden="true"></span><nav class="crumb" aria-label="パンくずリスト"><a href="../../">標準課題</a> › <a href="../../hs/">高校</a> › <b>スモウルビー甲子園にちょうせん（高校 2 時間の特別授業）</b></nav></header>
 <main>
-<div class="title"><div><h1>スモウルビー甲子園にちょうせん（高校 2 時間の特別授業）</h1><p class="lbl" style="margin:2px 0 0">高1・特別授業（プログラミング）・<a href="#course-of-study" data-to-tab>学習指導要領 情報I (3)</a>・2時間・版 1.0.0</p><p class="way"><b>授業での使い方</b> <span>① 記入例を見ながら、先生が試す</span> <span>② <a href="#times">ワークシート</a>を印刷する</span> <span>③ 授業で［<a href="#share">生徒に配る</a>］のURLを見せる</span></p></div><div class="actions"><div class="lesson"><span class="cap">先生が試すとき</span><a class="btn secondary" href="../../../?lesson=koshien-ni-chousen" data-lesson="koshien-ni-chousen">レッスンを開く</a><span class="lbl">パソコンかタブレットで開くと、レッスンが始まります。</span></div><div class="lesson"><span class="cap">スモウルビーで課題を配り、提出を集めるとき</span><a class="btn primary" href="../../../">＋ クラス管理でこの単元を課題にする</a><span class="lbl">エディタを開き、設定の「クラス管理」から課題を作ります。</span></div></div></div>
+<div class="title"><div><h1>スモウルビー甲子園にちょうせん（高校 2 時間の特別授業）</h1><p class="lbl" style="margin:2px 0 0">高1・特別授業（プログラミング）・<a href="#course-of-study" data-to-tab>学習指導要領 情報I (3)</a>・2時間・<b class="pill">2026年度版</b>・版 1.0.0</p><p class="way"><b>授業での使い方</b> <span>① 記入例を見ながら、先生が試す</span> <span>② <a href="#times">ワークシート</a>を印刷する</span> <span>③ 授業で［<a href="#share">生徒に配る</a>］のURLを見せる</span></p></div><div class="actions"><div class="lesson"><span class="cap">先生が試すとき</span><a class="btn secondary" href="../../../?lesson=koshien-ni-chousen" data-lesson="koshien-ni-chousen">レッスンを開く</a><span class="lbl">パソコンかタブレットで開くと、レッスンが始まります。</span></div><div class="lesson"><span class="cap">スモウルビーで課題を配り、提出を集めるとき</span><a class="btn primary" href="../../../">＋ クラス管理でこの単元を課題にする</a><span class="lbl">エディタを開き、設定の「クラス管理」から課題を作ります。</span></div></div></div>
 <p class="lead"><b>学ぶこと:</b> 高校生向けの 2 時間の特別授業。スモウルビー甲子園の AI を、練習ゲームで 1 ターンずつ確かめながら作り、作戦を立てて対戦する。1 時間が 1 つの課題。ワークシートは、画面と一緒に手もとで見るチートシート・座標の方眼・作戦シート・練習マップ集。</p>
 <div class="tab-row"><h2>授業で使う資料</h2><div class="tabs" role="tablist"><a class="tab" role="tab" href="#times" aria-controls="times" aria-selected="true">時間ごとの資料</a><a class="tab" role="tab" href="#rubric" aria-controls="rubric" aria-selected="false">評価規準</a><a class="tab" role="tab" href="#share" aria-controls="share" aria-selected="false">生徒に配る</a><a class="tab" role="tab" href="#course-of-study" aria-controls="course-of-study" aria-selected="false">学習指導要領</a></div></div>
 <section class="panel" id="times" role="tabpanel"><h2 class="vh">時間ごとの資料</h2>

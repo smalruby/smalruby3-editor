@@ -18,7 +18,7 @@ const ITEM_LABELS = {
     ),
     'kick-requests': (count) => (
         <FormattedMessage
-            defaultMessage="Kick requests ({count})"
+            defaultMessage="Students waiting for a seat ({count})"
             description="Teacher menu item: open the pending kick requests (#1200)"
             id="gui.classroomTeacherMenu.kickRequests"
             values={{ count }}
@@ -26,14 +26,14 @@ const ITEM_LABELS = {
     ),
     'current-assignment': (
         <FormattedMessage
-            defaultMessage="Open current assignment"
+            defaultMessage="Open the last assignment you opened"
             description="Teacher menu item: jump back to the assignment the teacher last opened (#1199)"
             id="gui.classroomTeacherMenu.currentAssignment"
         />
     ),
     'status-panel': (
         <FormattedMessage
-            defaultMessage="Current assignment status"
+            defaultMessage="Assignment status"
             description="Teacher menu item: open the floating seat / submission status panel (#1203)"
             id="gui.classroomTeacherMenu.statusPanel"
         />

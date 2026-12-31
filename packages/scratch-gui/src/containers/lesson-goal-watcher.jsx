@@ -1,5 +1,5 @@
 import PropTypes from 'prop-types';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { connect } from 'react-redux';
 import LessonCompletedToast from '../components/lesson-completed-toast/lesson-completed-toast.jsx';
 import {
@@ -20,6 +20,7 @@ import {
 import { openAssignmentLessonsLibrary, openLessonsLibraryAt } from '../lib/lessons/open-lessons-library.js';
 import { challengeOpenContext, readinessResult, recommendedChallenges } from '../lib/lessons/readiness.js';
 import { measureToastPlacement } from '../lib/lessons/toast-placement.js';
+import { useMeasuredPlace } from '../lib/lessons/use-measured-place.js';
 import { requestStudentSubmit, selectStudentLesson } from '../reducers/classroom.js';
 import {
     closeLesson,
@@ -88,30 +89,10 @@ const LessonGoalWatcher = ({
         if (monitorRef.current && monitorRef.current.refresh) monitorRef.current.refresh();
     }, [activeTabIndex, partQuizSolved, readinessAnswered]);
 
-    // 「できた！」を練習用の基板のパネルにかぶせない（#2672）。出すとき・窓の大きさが変わったとき・
-    // パネルが出る/消える/ひらく/たたむとき（document.body の直下に portal で描かれ、要素が入れ替わる）に測る
+    // 「できた！」を練習用の基板のパネル（#2672）と、スマホのサイドレール（#4943）にかぶせない。出すとき・窓の大きさが変わったとき・
+    // パネル・レールが出る/消える/ひらく/たたむとき（document.body の直下に portal で描かれ、要素が入れ替わる）に測る
     const toastShown = challengeId !== null && justCompletedId === challengeId;
-    const [toastPlace, setToastPlace] = useState(null);
-    useEffect(() => {
-        if (!toastShown || typeof window === 'undefined') {
-            setToastPlace(null);
-            return () => {};
-        }
-        const update = () => {
-            const next = measureToastPlacement();
-            setToastPlace((prev) =>
-                prev && next && prev.left === next.left && prev.maxWidth === next.maxWidth ? prev : next,
-            );
-        };
-        update();
-        window.addEventListener('resize', update);
-        const observer = typeof MutationObserver === 'function' ? new MutationObserver(update) : null;
-        if (observer) observer.observe(document.body, { childList: true });
-        return () => {
-            window.removeEventListener('resize', update);
-            if (observer) observer.disconnect();
-        };
-    }, [toastShown]);
+    const toastPlace = useMeasuredPlace(toastShown ? measureToastPlacement : null);
 
     // Debug / test hook (like window.smalruby.vm): attach a goal to the live VM without
     // opening a challenge, or open / complete a challenge without the lesson UI. Used by
@@ -187,11 +168,19 @@ const LessonGoalWatcher = ({
         onSubmitAssignment();
     }, [onDismiss, onSubmitAssignment]);
 
-    if (!challenge || justCompletedId !== challengeId) return null;
-    const { course } = found;
     // この「できた」ではじめて課題クリアになったときだけ「課題クリア！」（段 1 の「レッスン n ぜんぶできた！」
     // より優先・1 回だけ）。課題クリアのあとにできたものはふつうの「できた！」に戻る
-    const assignmentCleared = isAssignmentJustCleared(lesson, progress, challenge.id, justCompletedNew);
+    const assignmentCleared =
+        toastShown && Boolean(challenge) && isAssignmentJustCleared(lesson, progress, challenge.id, justCompletedNew);
+    // 答えを書く問題は、画面の中で結果と次の行き先を見せる（components/lesson-answer/）。「できた！」は重ねず、
+    // 課題クリアだけを知らせる
+    const toldByScreen = toastShown && Boolean(challenge && challenge.answerProblem) && !assignmentCleared;
+    useEffect(() => {
+        if (toldByScreen) onDismiss();
+    }, [toldByScreen, onDismiss]);
+
+    if (!challenge || !toastShown || toldByScreen) return null;
+    const { course } = found;
     // じゅんびチェックの結果（#2299）: 全部 1 回で正解なら「じゅんび OK！」、ほかは「おすすめ」のチャレンジ
     let readinessSummary = null;
     if (challenge.readinessCheck && readiness) {

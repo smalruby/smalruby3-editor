@@ -3,6 +3,7 @@
  * grading screen (#1778): 満点 and 必須を全部こなしたときの点. The points of one
  * challenge are derived and shown below (docs/classroom/ui-ux.md「採点」).
  */
+import classNames from 'classnames';
 import PropTypes from 'prop-types';
 import React, { useCallback } from 'react';
 import { FormattedMessage, defineMessages, useIntl } from 'react-intl';
@@ -64,7 +65,7 @@ const LessonScoringField = ({ className, disabled, draft, savesRightAway, title,
     if (points.required === null) {
         perChallenge = (
             <FormattedMessage
-                defaultMessage="Each challenge: {points} pts"
+                defaultMessage="Each challenge: {points, plural, one {{points} pt} other {{points} pts}}"
                 description="Assignment editor: lesson points of one challenge when none is required"
                 id="gui.classroom.lessonScoring.perChallenge"
                 values={{ points: formatPoints(points.optional || 0) }}
@@ -73,7 +74,7 @@ const LessonScoringField = ({ className, disabled, draft, savesRightAway, title,
     } else {
         perChallenge = (
             <FormattedMessage
-                defaultMessage="Required: {required} pts each · Others: {optional} pts each"
+                defaultMessage="Required: {required, plural, one {{required} pt} other {{required} pts}} each · Others: {optional, plural, one {{optional} pt} other {{optional} pts}} each"
                 description="Assignment editor: lesson points of one required and one other challenge"
                 id="gui.classroom.lessonScoring.perChallengeSplit"
                 values={{
@@ -113,7 +114,7 @@ const LessonScoringField = ({ className, disabled, draft, savesRightAway, title,
                     onCommit={handleTotalCommit}
                 />
             </label>
-            <label className={styles.lessonRadio}>
+            <label className={classNames(styles.lessonRadio, { [styles.lessonScoringUnused]: unusedReason })}>
                 <span>
                     <FormattedMessage
                         defaultMessage="Points for doing all required (★)"

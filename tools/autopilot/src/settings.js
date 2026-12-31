@@ -19,6 +19,8 @@ const os = require('os');
 const path = require('path');
 const { PROMPT_DIR, DEFAULT_USAGE_PAUSE_THRESHOLDS } = require('./phases');
 const { DEFAULT_SCHEDULER_LIMITS } = require('./scheduler');
+const { memorySettings } = require('./worker-memory');
+const { claudeMdExcludes, ruleGuideFile, writeRuleGuides } = require('./worker-rules');
 
 /**
  * 既定の worker 設定。model はフェーズの性質に合わせた推奨値
@@ -50,6 +52,14 @@ const DEFAULT_SETTINGS = {
      */
     addDirs: [],
     /**
+     * worker の起動時に読み込むもの（要求のたびに送るので、要らないものを外す。docs/autopilot/prompts.md）。
+     * - rules: 'phase' = フェーズに要る決まりだけ（worker-rules.js）、'all' = 全部
+     * - skills: スキルの一覧を読み込むか（手順書は Read で読むので、worker はスキルを使わない）
+     * - connectors: claude.ai のコネクター（Google Drive など）をつなぐか。worker は公開リポジトリの文を読んで動くので、
+     *   人間の Drive などに届かせない。artifact の道具はコネクターではないので、切っても使える
+     */
+    workerContext: { rules: 'phase', skills: false, connectors: false },
+    /**
      * フェーズごとの上書き。`default` は全フェーズの共通既定。
      * 各値: { model: string|null, effort: string|null, args: string[] }
      */
@@ -67,6 +77,8 @@ const DEFAULT_SETTINGS = {
         'release-check': { model: 'opus' },
         // 現在地の artifact を作る job（#2388。Issue に属さない・モニタのボタンからだけ起動）
         'current-status': { model: 'opus' },
+        // 確認ページの答えをファイルに写すだけの job（#5614。Issue のフェーズではない）
+        'release-answer': { model: 'sonnet' },
         // 学びを PR にする前の見直し（#4488。Issue のフェーズではない・モニタのボタンからだけ起動）。全体像を読んで考え直すので opus
         'learnings-review': { model: 'opus' },
     },
@@ -127,6 +139,9 @@ function mergeSettings(base, override) {
     out.phases = { ...(base.phases || {}) };
     for (const [phase, cfg] of Object.entries((override && override.phases) || {})) {
         out.phases[phase] = { ...(out.phases[phase] || {}), ...(cfg || {}) };
+    }
+    if (base.workerContext || (override && override.workerContext)) {
+        out.workerContext = { ...(base.workerContext || {}), ...((override && override.workerContext) || {}) };
     }
     if (base.watchdog || (override && override.watchdog)) {
         out.watchdog = { ...(base.watchdog || {}), ...((override && override.watchdog) || {}) };
@@ -196,7 +211,8 @@ function expandHome(p, homedir = os.homedir()) {
  * worker（子 claude）の起動コマンド文字列を組み立てる（純粋関数）。
  * @param {object} settings マージ済み設定
  * @param {string} phase フェーズ名（model/effort のフェーズ上書きを引く）
- * @param {object} [opts] { extraDirs: string[], homedir }
+ * @param {object} [opts] { extraDirs: string[], homedir, usageStatusline, snapshotDir }（snapshotDir は決まりの案内の置き場。
+ *   無ければ決まりを外さない）
  * @returns {string} tmux で起動するコマンド文字列
  */
 function buildClaudeCommand(settings, phase, opts = {}) {
@@ -215,12 +231,17 @@ function buildClaudeCommand(settings, phase, opts = {}) {
     }
     if (ph.model) parts.push('--model', ph.model);
     if (ph.effort) parts.push('--effort', ph.effort);
+    const context = s.workerContext || {};
+    if (context.skills === false) parts.push('--disable-slash-commands');
+    const guide = context.rules === 'phase' ? ruleGuideFile(opts.snapshotDir, phase) : null;
+    if (guide) parts.push('--append-system-prompt-file', guide);
     // worker の `--settings` を1オブジェクトに集約する（JSON は shellQuote でまとめて single-quote される）。
-    const settingsObj = {};
+    // 人間のメモリに触れさせない設定は、いつも入れる（設定では緩められない）。
+    const settingsObj = memorySettings(homedir);
     // 許可プロンプトで停止しないための事前許可（Issue #893）。root では bypassPermissions が
     // 使えないため allowlist 方式で代替する。Workflow/Skill は含めない（トークン浪費防止）。
     if (allowlistApplies && Array.isArray(s.permissionAllow) && s.permissionAllow.length) {
-        settingsObj.permissions = { allow: [...s.permissionAllow] };
+        settingsObj.permissions.allow = [...s.permissionAllow];
     }
     // Claude 使用率の抽出（Issue #879）: worker の status line に usage-statusline.sh を仕込み、
     // rate_limits を usage ファイルへ書き出させる。script/file は **絶対パス**を渡すこと
@@ -229,9 +250,9 @@ function buildClaudeCommand(settings, phase, opts = {}) {
         const { script, file } = opts.usageStatusline;
         settingsObj.statusLine = { type: 'command', command: `bash ${script} ${file}` };
     }
-    if (Object.keys(settingsObj).length) {
-        parts.push('--settings', JSON.stringify(settingsObj));
-    }
+    if (guide) settingsObj.claudeMdExcludes = claudeMdExcludes(phase);
+    if (context.connectors === false) settingsObj.disableClaudeAiConnectors = true;
+    parts.push('--settings', JSON.stringify(settingsObj));
     parts.push(...(ph.args || []));
     return parts.map(shellQuote).join(' ');
 }
@@ -263,6 +284,7 @@ function snapshotRunAssets(opts = {}) {
     const dir = fs.mkdtempSync(path.join(parent, 'autopilot-run-'));
     const promptDir = path.join(dir, 'prompts');
     fs.cpSync(path.join(repoRoot, PROMPT_DIR), promptDir, { recursive: true });
+    writeRuleGuides(dir);
     if (opts.settings) {
         fs.writeFileSync(path.join(dir, 'settings.resolved.json'), JSON.stringify(opts.settings, null, 2));
     }
