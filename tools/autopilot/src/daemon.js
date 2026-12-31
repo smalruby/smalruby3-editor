@@ -55,6 +55,8 @@ const {
     liveWorkerIssuesFromSessions,
     applyResult,
     subIssueSetupIntents,
+    startEpicChildIntents,
+    mayStartEpicChild,
     normalizeFollowUps,
     followUpEnrollPlan,
     hitlDesireFromResult,
@@ -2032,7 +2034,11 @@ async function dispatchInScope(item, cfg, state, log) {
         // フェーズが Issue を閉じていたら Close にそろえる（#2540。Status が空に戻ると New Item として
         // また triage が走る）。プロンプトの nextStatus に頼らず、GitHub の状態を見て決める
         closedByRun = await isIssueClosedAfterRun(item, parsed.result, cfg, log);
-        const intents = closedRunIntents(outcome.intents, { signal: parsed.result.signal, closed: closedByRun });
+        // 分解の途中で triage が先に走った EPIC の子を、Backlog で止めない
+        const startIntents = startEpicChildIntents(outcome.intents, parsed.result, {
+            priorStatus: item.status, parent: await triageParentItem(item, parsed.result, cfg, log),
+        });
+        const intents = closedRunIntents(startIntents, { signal: parsed.result.signal, closed: closedByRun });
         if (closedByRun) log(`#${item.issue}: ${phase} が Issue を閉じた → Status=Close`);
         const applied = await project.applyIntents(ctx, itemId, intents, await project.botToken());
         // ローカルで把握した状態変化を board キャッシュにも反映（#888）。GraphQL は増やさない。
@@ -2578,6 +2584,31 @@ async function applyMergeProgression(items, cfg, state, log, deps = {}) {
         }
         // 終わった Issue の worktree とローカルブランチを片付ける（#1362・🧱 infra も対象）
         await safeCleanup(cleanup, item, log);
+    }
+}
+
+/**
+ * triage の結果が Backlog の新しい Issue について、親の Project の項目を返す（親が無い・読めないときは null）。
+ * 対象でなければ GitHub を読まない（{@link mayStartEpicChild}）。失敗したら triage の結果のまま進める。
+ * @param {object} item 着手前の item
+ * @param {object} result 検証済み結果
+ * @param {object} cfg { owner, project, repo }
+ * @param {function} log
+ * @param {object} [deps] injection 用（readToken/getParentIssueNumber/listItems）
+ * @returns {Promise<object|null>}
+ */
+async function triageParentItem(item, result, cfg, log, deps = {}) {
+    if (!mayStartEpicChild(result, item.status)) return null;
+    const getParent = deps.getParentIssueNumber || project.getParentIssueNumber;
+    const listItems = deps.listItems || project.listItems;
+    try {
+        const token = await (deps.readToken || project.readToken)();
+        const parent = await getParent(cfg.repo, item.issue, token);
+        if (!parent) return null;
+        return (await listItems(cfg.owner, cfg.project, token)).find((it) => it.issue === parent) || null;
+    } catch (e) {
+        log(`#${item.issue}: parent EPIC check after triage failed: ${e.message}`);
+        return null;
     }
 }
 
@@ -4674,7 +4705,7 @@ async function main(opts = {}) {
 
 module.exports = {
     currentSchedulerLimits, readResources, conflictCapacity, planDispatch, setItemPriority, setSchedulerOverrides,
-    main, tick, runTickOnce, dispatch, checkIssueTrust, checkPendingQuestions, resolveAutopilotBotIdentity, applyMergeProgression, applyClosedReconcile, isIssueClosedAfterRun, applyPrProjection,
+    main, tick, runTickOnce, dispatch, checkIssueTrust, checkPendingQuestions, resolveAutopilotBotIdentity, applyMergeProgression, applyClosedReconcile, isIssueClosedAfterRun, triageParentItem, applyPrProjection,
     cleanupIssueWorktree,
     WORKTREE_ROOT, listProcesses, stopWorktreeLeftovers, applyLeftoverSweep,
     applyDodHandoffs, applyAutoArchive, detectStuck, recoverOrphanedWorkers, recoverStalledInFlightWorkers, rememberHandOff,
