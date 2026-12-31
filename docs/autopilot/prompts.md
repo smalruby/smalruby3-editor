@@ -88,6 +88,6 @@ tools/autopilot/bin/prompt-map --usage 3    # 直近 3 日の worker の記録�
 | 見張り | 何が落ちるか |
 |---|---|
 | `test/worker-rules.test.js` | 決まりが表に無い・外した決まりが案内に出ない・要点が消えた |
-| `test/prompt-parts.test.js` | 切れた参照・どこからも指されない parts・docs の見出しの名前がずれた |
+| `test/prompt-parts.test.js` | 切れた参照・どこからも指されない parts・docs の見出しの名前がずれた・絞った決まりが要るファイルで読み込まれない |
 | `test/consultation.test.js`・`prompt-*.test.js` など | 手順書に要る文が消えた（本体と parts をつないで見る） |
 | `npm run lint:rules` | `paths:` が合わない・起動時の決まりが大きすぎる |

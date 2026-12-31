@@ -42,3 +42,16 @@ test('手順書が見出しの名前で指す docs/autopilot の節は、その�
     }
     assert.deepStrictEqual(bad, []);
 });
+
+test('絞った autopilot の決まりが、要るファイルで読み込まれる（.claude/rules の paths）', () => {
+    const root = path.join(PROMPTS, '..', '..', '..');
+    const must = {
+        'github-api.md': ['src/project.js', 'src/project-rest.js', 'src/daemon.js', 'src/phases.js', 'src/ci-failures-io.js', 'bin/epic-topic'],
+        'prompts.md': ['prompts/autopilot-review.md', 'prompts/parts/ask-human.md', 'src/worker-rules.js', 'src/settings.js', 'src/runner.js', 'src/phases.js'],
+    };
+    for (const [rule, files] of Object.entries(must)) {
+        const front = fs.readFileSync(path.join(root, '.claude', 'rules', 'autopilot', rule), 'utf8').split('\n---\n')[0];
+        const globs = [...front.matchAll(/^ {2}- "([^"]+)"$/gm)].map((m) => m[1]);
+        for (const f of files) assert.ok(globs.some((g) => path.matchesGlob(`tools/autopilot/${f}`, g)), `${rule}: ${f}`);
+    }
+});
