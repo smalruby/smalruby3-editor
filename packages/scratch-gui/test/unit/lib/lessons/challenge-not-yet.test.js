@@ -1,0 +1,117 @@
+/**
+ * ［どこがまだ？］を出すときを、本物の VM で確かめる（#5858。docs/lessons/README.md の「どこがまだ？」）。
+ * 時間の細かい数え方は try-watch.test.js。
+ */
+import { prepareRun, quitVm, sleep, until } from '../../../helpers/lesson-goal-run';
+
+describe('when the student ran the program and "You did it!" did not come', () => {
+    let vm;
+
+    afterEach(() => {
+        quitVm(vm);
+        vm = null;
+    });
+
+    const prepare = async (id, code, options) => {
+        const { ctx } = await prepareRun(id, 'ja', code, options);
+        vm = ctx.vm;
+        await sleep(100);
+        expect(ctx.notYetCount()).toBe(0);
+        return ctx;
+    };
+
+    test('the hat is missing and the flag or the sprite is clicked', async () => {
+        const flag = await prepare('blocks-l1-click-say', 'say("やあ")\n');
+        vm.greenFlag();
+        expect(await until(() => flag.notYetCount() === 1, 1000)).toBe(true);
+        expect(flag.isSatisfied()).toBe(false);
+        quitVm(vm);
+
+        const sprite = await prepare('blocks-l1-click-say', 'say("やあ")\n');
+        await sprite.click();
+        expect(await until(() => sprite.notYetCount() === 1, 1000)).toBe(true);
+    }, 20000);
+
+    // エディタでは、引っぱるつもりでマウスを押しただけで、スプライトが押されたことになる（io/mouse.js）
+    test('dragging a sprite to another place does not count, but a slow press does', async () => {
+        const ctx = await prepare('chat-l3-local-message', 'say("やあ")\n');
+        const { cat } = ctx;
+        const mouse = (isDown, wasDragged) =>
+            vm.postIOData('mouse', { isDown, wasDragged, x: 240, y: 180, canvasWidth: 480, canvasHeight: 360 });
+        vm.runtime.ioDevices.mouse._pickTarget = () => cat;
+
+        mouse(true);
+        await sleep(200);
+        expect(ctx.notYetCount()).toBe(0);
+        cat.setXY(cat.x + 80, cat.y, true);
+        mouse(false, true);
+        await sleep(200);
+        expect(ctx.notYetCount()).toBe(0);
+
+        mouse(true);
+        await sleep(200);
+        expect(ctx.notYetCount()).toBe(0);
+        mouse(false, false);
+        expect(await until(() => ctx.notYetCount() === 1, 1000)).toBe(true);
+    }, 20000);
+
+    test('a key that is not used does not count', async () => {
+        const ctx = await prepare('blocks-l1-click-say', 'when_clicked do\n  say("やあ")\nend\n');
+        await ctx.press(' ');
+        await sleep(200);
+        expect(ctx.notYetCount()).toBe(0);
+        await ctx.click();
+        expect(await until(() => ctx.notYetCount() === 1, 1000)).toBe(true);
+    }, 20000);
+
+    test('a program that goes on: after the seconds of the challenge', async () => {
+        const ctx = await prepare('blocks-l1-click-say', 'when_clicked do\n  loop do\n    move(1)\n  end\nend\n', {
+            notYetSeconds: 0.6,
+        });
+        await ctx.click();
+        await sleep(200);
+        expect(ctx.notYetCount()).toBe(0);
+        expect(await until(() => ctx.notYetCount() === 1, 3000)).toBe(true);
+    }, 20000);
+
+    test('the time waiting for an answer is not counted', async () => {
+        const ctx = await prepare(
+            'chat-l4-send-once',
+            'when_flag_clicked do\n  ask("メッセージを入力")\n  sleep(0.2)\nend\n',
+            { notYetSeconds: 0.5 },
+        );
+        vm.greenFlag();
+        await sleep(1500);
+        expect(ctx.notYetCount()).toBe(0);
+        await ctx.answer('hello');
+        expect(await until(() => ctx.notYetCount() === 1, 2000)).toBe(true);
+    }, 20000);
+
+    test('a message from the partner alone does not count', async () => {
+        const ctx = await prepare('chat-l4-send-once', 'when_receive("x") do\n  say("やあ")\nend\n');
+        vm.runtime.startHats('event_whenbroadcastreceived', { BROADCAST_OPTION: 'x' });
+        await sleep(300);
+        expect(ctx.notYetCount()).toBe(0);
+    }, 20000);
+
+    test('the answer program gets "You did it!" and never the button', async () => {
+        const ctx = await prepare('chat-l4-send-once', null);
+        vm.greenFlag();
+        await sleep(100);
+        await ctx.answer('hello');
+        expect(await until(ctx.isSatisfied, 2000)).toBe(true);
+        await sleep(200);
+        vm.greenFlag();
+        await sleep(200);
+        expect(ctx.notYetCount()).toBe(0);
+    }, 20000);
+
+    test('a challenge without the phrases never tells', async () => {
+        const ctx = await prepare('blocks-l1-key-sound', 'move(1)\n');
+        vm.greenFlag();
+        await ctx.press(' ');
+        await ctx.click();
+        await sleep(200);
+        expect(ctx.notYetCount()).toBe(0);
+    }, 20000);
+});

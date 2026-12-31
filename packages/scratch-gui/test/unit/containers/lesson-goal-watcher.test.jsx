@@ -25,6 +25,9 @@ jest.mock('../../../src/lib/lessons/courses.js', () => {
         answer: 2,
         explanation: { id: 'test.quiz.explanation', defaultMessage: 'Because C.' },
     };
+    // 課題の文の言葉と条件の組があるチャレンジ（#5858）。レッスンの並びには入れない
+    const parts = makeChallenge('parts-challenge', 'Parts');
+    parts.taskParts = [{ words: { ja: 'a', 'ja-Hira': 'a', en: 'a' }, goal: parts.goal }];
     // レッスン 0（warmup）: 1 回もまちがえずに答えたらレッスンを飛ばせる「どこでしょう？」と、もう 1 つ
     const warmup = {
         id: 'w',
@@ -79,6 +82,7 @@ jest.mock('../../../src/lib/lessons/courses.js', () => {
         courseLessons: (c) => [...(c.warmupLessons || []), ...c.lessons],
         lessonNumberOf: (c, l) => (l.warmup ? 0 : c.lessons.indexOf(l) + 1),
         findChallenge: (id) => {
+            if (id === parts.id) return { course, lesson, challenge: parts };
             const owner = [warmup, lesson].find((l) => l.challenges.some((c) => c.id === id));
             return owner ? { course, lesson: owner, challenge: owner.challenges.find((c) => c.id === id) } : null;
         },
@@ -684,5 +688,29 @@ describe('LessonGoalWatcher', () => {
             expect(getByTestId('lesson-completed-toast')).toHaveAttribute('data-assignment-cleared', 'true');
             expect(onDismiss).not.toHaveBeenCalled();
         });
+    });
+
+    test('tells which phrases are done and that the student ran it in vain (#5858)', () => {
+        const vm = makeVm();
+        const onTaskPartsDone = jest.fn();
+        const onNotYet = jest.fn();
+        renderWatcher({ vm, challengeId: 'parts-challenge', justCompletedId: null, onTaskPartsDone, onNotYet });
+        vm.runtime.emit('BEFORE_STEP');
+        expect(onTaskPartsDone).toHaveBeenLastCalledWith('parts-challenge', [false]);
+        expect(onNotYet).not.toHaveBeenCalled();
+        // ハットが無く、旗を押しても何も始まらない
+        vm.runtime.emit('PROJECT_START');
+        vm.runtime.emit('BEFORE_STEP');
+        expect(onNotYet).toHaveBeenCalledTimes(1);
+        expect(onNotYet).toHaveBeenCalledWith('parts-challenge');
+    });
+
+    test('tells nothing for a challenge without the phrases', () => {
+        const vm = makeVm();
+        const onNotYet = jest.fn();
+        renderWatcher({ vm, challengeId: 'test-challenge', justCompletedId: null, onNotYet });
+        vm.runtime.emit('PROJECT_START');
+        vm.runtime.emit('BEFORE_STEP');
+        expect(onNotYet).not.toHaveBeenCalled();
     });
 });

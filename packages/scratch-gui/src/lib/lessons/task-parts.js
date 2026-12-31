@@ -66,6 +66,30 @@ export const locateTaskParts = (parts, text, locale) =>
         .sort((a, b) => a.start - b.start);
 
 /**
+ * 課題の文を、言葉の所で切り分ける（全部をつなぐと元の文になる）。
+ * @param {Array<object>} parts - taskParts。
+ * @param {string} text - 画面に出す課題の文。
+ * @param {string} locale - いまの言語。
+ * @returns {Array<{text: string, index: ?number}>} 文の順。`index` は parts の何番めか（言葉でない所は null）。
+ */
+export const splitTaskText = (parts, text, locale) => {
+    const pieces = [];
+    let at = 0;
+    const push = (end, index) => {
+        if (end > at) pieces.push({ text: text.slice(at, end), index });
+        at = Math.max(at, end);
+    };
+    locateTaskParts(parts, text, locale).forEach(({ index, start, words }) => {
+        // 前の言葉と重なるものは印を付けない（文の字を失わない）
+        if (start < at) return;
+        push(start, null);
+        push(start + words.length, index);
+    });
+    push(text.length, null);
+    return pieces;
+};
+
+/**
  * 課題の文の上から見て、初めてまだの言葉。
  * @param {Array<object>} parts - taskParts。
  * @param {Array<boolean>} done - 言葉ごとの「できた」（parts の順）。

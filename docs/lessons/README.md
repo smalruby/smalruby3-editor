@@ -196,6 +196,7 @@ Ruby を書きはじめた子のための手がかり（全角の「、」「。
 | `card` | `{category, main}` \| null | null | レッスン表のカード。`category` = 左の帯の色のなかま、`main` = そのチャレンジで覚えるメインのなかま（同じ数で並んだときの色）。どちらも `CATEGORIES` の値（`motion` / `looks` / `sound` / `events` / `control` / `sensing` / `operators` / `variables` / `lists` / `extensions`）。決め方は下の「カードの色」 |
 | `goal` | 条件[] \| null | null | できた の判定。条件の配列で、全部を満たしたら「できた」（下の「できた の判定」）。null なら判定しない |
 | `taskParts` | object[] \| null | null | 課題の文の言葉と、その条件の組（下の「課題の文の言葉ごとの、できた・まだ」）。あれば `goal` はこの条件から作るので、`goal` は書かない（両方を書くと `defineChallenge` がエラーにする） |
+| `notYetSeconds` | number \| null | null | 動き続けるプログラムで、課題バーに［どこがまだ？］を出すまでの秒（`taskParts` のあるチャレンジ）。null なら 10 秒。答えのプログラムがそれより長くかかるチャレンジだけに書く |
 | `allowedBlocks` | object \| null | null | パレットに出すブロック（deck と同じ形）。項目は opcode か、初期値を持つ `{opcode, fields, inputs}`（下の「パレットのブロックの初期値」） |
 | `setup` | object \| null | null | 始めるときの準備。deck と同じ項目（`tab` / `rubyMode` / `extensions` / `rubyVersion`。`lib/lessons/apply-setup.js`）と甲子園の練習設定（`koshien`）に、作品の準備（`sprites` / `code` / `spriteCodes` / `stageCode`。`lib/lessons/challenge-start.js`）を足せる。下の「レッスンモード」の **setup** |
 | `steps` | ヒント[] | [] | ヒント（下の表） |
@@ -1887,7 +1888,7 @@ RegExp で両方を許す（例: `/^(正解です|せいかいです|correct)$/i
 
 ### 課題の文の言葉ごとの、できた・まだ（`taskParts`）
 
-「できた！」が出ないとき、課題の文の**どこがまだか**を示すための土台（`lib/lessons/task-parts.js`）。画面にはまだ出していない。
+「できた！」が出ないとき、課題の文の**どこがまだか**を示すための土台（`lib/lessons/task-parts.js`）。画面では、課題バーの［どこがまだ？］（下の「レッスンモード」）が使う。
 
 ```js
 taskParts: [
@@ -1912,6 +1913,7 @@ taskParts: [
   名前は、ちがっても通す。メッシュで共有する変数とメッセージの名前は、相手に届かなくなるので求める。
 - 見張りは `attachGoalMonitor(vm, goal, onSatisfied, { parts, onPartsChange })`。`onPartsChange(done)` が、始めの判定のときと、変わったときに、
   `parts` の順の「できた」を知らせる。ブラウザでは `window.smalruby.lessonGoal.taskPartsDone()` で見られる。
+- **並べる順は、日本語の課題の文の順**にする。GA の `not_yet_view` の `page` は、この順の番号（どの言語でも同じ言葉が同じ番号になる）。
 - いま組があるのは、「きょうからプログラマー」1-3 と「チャットをつくろう」2-2・3-1・4-1。組を足すと、
   `test/unit/lib/lessons/task-parts.test.js` が、言葉（3 つの言語・2 つの役）と、印と「できた！」が食い違わないことを自動で見る。
 
@@ -2401,6 +2403,7 @@ partner: {
 | `hintVisible` / `hintIndex` | ヒントの吹き出しを出しているか・何番めのヒントか（`steps` の番号・0 から。飛ばすページも数えるので、同じページはいつも同じ番号。チャレンジを開く・閉じるたびに最初にもどる。開いたときは、ヒントがあれば出す） |
 | `meshConnected` | メッシュにつながっているか（ヒントの要らないページを飛ばす。`setMeshConnected`。レッスンを閉じても残す・保存しない） |
 | `hintMinimized` | ヒントを小さくして札だけを残しているか（`hideHint` で true、`showHint`・`finishHint`・できた・チャレンジを開く・閉じるで false） |
+| `taskPartsDone` / `notYetOffered` | 課題の文の言葉ごとの「できた」（`taskParts` の順。無ければ null）と、課題バーに［どこがまだ？］を出しているか。見張り（`lesson-goal-watcher.jsx`）が入れる。チャレンジを開く・閉じる・役を変えると最初にもどり、`notYetOffered` は「できた！」でも false |
 | `hintSession` | チャレンジを開いた回数（`openChallenge` のたびに増える。同じチャレンジを開き直しても増える）。吹き出しの `key` にして、開き直したらドラッグした位置・確認・入れられなかったわけを持ち越さない（吹き出しは開いたまま次のチャレンジに移ることがあり、そのときは作り直されないため） |
 | `hintSpotlight` | はじめて開いたチャレンジか（`spotlight` のヒントで周りを暗くする）。`openChallenge` で `smalruby:lessonSpotlightSeen` を見て決め、同時に「見た」と記録する。レッスン 0（`warmup`）は画面を知らない子のためのもので、やり直す子ほど迷っているので、開くたびに true |
 | `progress` | 記録の写し（起動時に localStorage から読む） |
@@ -2878,6 +2881,27 @@ partner: {
   ![課題の全文（1300×600）](screenshots/0203-lesson-task-full-text-1300x600.png)
 
   ![画像つきの課題の全文（1300×600）](screenshots/0205-lesson-task-full-text-image-1300x600.png)
+
+- **［どこがまだ？］**: 動かしたのに「できた！」が出ないとき、課題バーの「ガイド」の左に出す。押すと、課題の全文のパネルに
+  「まだ」の印を付けて見せる。`taskParts`（上の「課題の文の言葉ごとの、できた・まだ」）のあるチャレンジだけ。
+  - **出すとき**（`lib/lessons/try-watch.js`）: 「動かした」あとに、「できた！」が出ないまま**プログラムが止まった**とき。動き続ける
+    プログラムでは、**10 秒**（`TRY_SECONDS`。チャレンジの `notYetSeconds` で変えられる。チャット 2-2 は 10 秒待つ課題なので 15 秒）
+    たったとき。「聞いて待つ」の答えを待つあいだと、PC がスリープしていた時間は数えない。旗を押し直すと、時間は数え直す。
+  - **「動かした」に数えるもの**: 旗・スプライトを押した・その課題で使うキー（`goal` の `trigger.key`）を押した。ハットを置き忘れると
+    何も始まらないので、始まりではなく、押したことを数える。ほかのキーとステージは、押してスクリプトが始まったときだけ数える。
+    スプライトを引っぱって場所を変えただけ（押して始まるスクリプトが無いとき）は数えない。
+  - **数えないもの**: 相手（練習相手）の合図で動いただけ・ブロックを押しただけ（`trigger.click` のある、ブロックを押す課題のほか）。
+  - 一度出たら「できた！」が出るまで残す。「できた！」・チャレンジを開き直す・役を変えると消え、また動かすまで出ない。
+    できた印（✓）の付いたチャレンジを開き直したときも、ふつうに出す。
+  - **パネル**: 文の上から見て初めてまだの 1 か所だけに、地の色・下線・「まだ」の札。できた言葉には ✓。下に
+    「『まだ』の所を読もう。作ってあるなら、もう一度ためしてみよう。」と［ヒントを見る］（前に見ていたページから開く）。
+    答えのプログラムから描くアクティビティ図と、画像は出さない。開いたまま動かすと、印も動く。
+  - **閉じ方**: 外を押す・Esc・もう一度押す。開くと、ヒントの吹き出しは小さくなる（同じページに戻れる）。
+    マウスを乗せて出す全文・課題の文を押して開く全文には、印を付けない。
+
+  ![［どこがまだ？］が出たところ（1300×600）](screenshots/0212-lesson-not-yet-button-1300x600.png)
+
+  ![「まだ」の印の付いた全文（1300×600）](screenshots/0213-lesson-not-yet-panel-1300x600.png)
 - **チャレンジの画像**（`image`。任意）: `{src, alt}`。`src` は `src/lib/lessons/images/` に置いた画像を
   `courses.js` で import した URL（webpack の asset。バンドルに入るので file:// の integration テストでもそのまま
   読める）。`alt` は message descriptor（`gui.lessons.challenge.<id>.image`）。画像の文字は言語で変わるので、
@@ -3691,6 +3715,10 @@ partner: {
 | `lesson-task-bar-full-text-image` | img | パネルの画像（チャレンジに `image` があるときだけ） |
 | `lesson-task-bar-full-text-diagram` | div | パネルのアクティビティ図（チャレンジの `activityDiagram` が true のときだけ。文の下） |
 | `lesson-task-bar-full-text-diagram-note` | p | 図が大きくて全文に入らないときの「図はヒントの 1 ページ目で見られます」（図の代わり） |
+| `lesson-task-bar-not-yet` | button | ［どこがまだ？］（動かしたのに「できた！」が出ないときだけある。`aria-expanded`） |
+| `lesson-task-bar-not-yet-mark` / `lesson-task-bar-not-yet-tag` | mark / span | パネルの中の、初めてまだの言葉と、その後ろの「まだ」の札 |
+| `lesson-task-bar-done` | span | できた言葉の後ろの ✓（`data-words` = その言葉） |
+| `lesson-task-bar-not-yet-hint` | button | パネルの［ヒントを見る］ |
 | `lesson-activity-diagram` | svg | アクティビティ図の SVG（全文のパネルとヒントの 1 ページ目）。記号は `[data-shape]`（`start` / `end` / `action` / `decision` / `merge` / `loop` / `guard` / `lane` / `caption`）、矢印は `[data-edge]` |
 | `lesson-task-bar-role` | span | 役のボタンと、役をどう決めたかの一言（役のあるチャレンジだけ） |
 | `lesson-task-bar-role-buttons` | span | 役のボタンの並び（ヒントの「役を決めよう」の吹き出しが指す・`role-picker`） |
@@ -3753,6 +3781,9 @@ partner: {
 | `screenshots/0209-lesson-task-full-text-activity-diagram-too-tall-1300x600.png` | 図が大きくて全文に入らないときの案内の 1 行（テスト用の 8 ブロックの答えで撮影） |
 | `screenshots/0210-lesson-task-full-text-read-diagram-1300x600.png` | 読んで作るチャレンジの課題バー（「読んで作る」の印）と全文の図（撮影のため、「クイズを作ろう」を見本の読んで作るチャレンジに実行時に差し替えた。いまのコースに読んで作るチャレンジは無い） |
 | `screenshots/0211-editor-map-1300x600.png` | 標準課題「はじめの一歩」の「スモウルビーの地図」に使った画面（1300×600 でチャレンジ 2「矢印キーで動かそう」を開き、ヒントを「－」で小さくしたところ。地図はこの写真に 9 つの名前を書きこむ） |
+| `screenshots/0212-lesson-not-yet-button-1300x600.png` | 1300×600 で、1-3 の作品を動かしたのに「できた！」が出ず、［どこがまだ？］が出たところ |
+| `screenshots/0213-lesson-not-yet-panel-1300x600.png` | 同じところで［どこがまだ？］を押し、「まだ」と ✓ の付いた全文を出したところ |
+| `screenshots/0214-lesson-not-yet-panel-667x320.png` | SP 横（667×320）で、長い課題（チャット 3-1）のパネルを出したところ |
 | `screenshots/0410-lesson-hint-activity-diagram-scroll-1300x600.png` | 大きい図をヒントの 1 ページ目で出したところ（チャット 4-4「`chat-l4-group`」。下限の大きさで、図の枠の中を縦と横にスクロールできる） |
 | `screenshots/0411-lesson-hint-read-diagram-page1-1300x600.png` | 読んで作るチャレンジのヒント 1 ページ目（自動で開く。図・説明・答えは最後のページ）。見本は 0210 と同じ |
 | `screenshots/0412-lesson-hint-read-diagram-page2-1300x600.png` | 読んで作るチャレンジ（チャット 1-4「`chat-l1-read-diagram`」）の 2 ページ目（試す） |
@@ -3965,6 +3996,7 @@ GTM・GA4 の設定（トリガー・データレイヤー変数・カスタム�
 | `answer_view` | 「正解のプログラムを確認する」で、正解のプログラムを入れた（「正解のプログラムにする」で入れたとき。「やめる」・入れられなかったときは送らない） | チャレンジ id | 上の 4 つ |
 | `other_challenge` | 課題バーの「ほかのチャレンジへ」を押した | チャレンジ id | 上の 4 つ |
 | `lesson_end` | 課題バーの「レッスンをおえる」を押した | チャレンジ id | 上の 4 つ |
+| `not_yet_view` | 課題バーの［どこがまだ？］を押してパネルを開いた（開くたびに 1 回） | チャレンジ id | 上の 4 つ + `page`（「まだ」の印を付けた言葉の番号。`taskParts` の順で 1 から）。生徒の言葉や作品は送らない |
 | `lesson_skip` | レッスン 0 の「どこでしょう？」を 1 回もまちがえずに答え、「できた！」の「レッスン n へ進む」を押した（飛ばした回数を見て、レッスン 0 が要らない子の割合を知る） | チャレンジ id（押したときの「どこでしょう？」） | 上の 4 つ |
 | `first_answer_ok` / `first_answer_ng` | 答えを書く問題で、初めの答えが合った／ちがった。1 つのチャレンジで、この端末から 1 回だけ。空・数でない欄、書きかえをもとのまま動かしたものは答えに数えない。先に［答えを見て、まねる］を押したら、あとで解いても送らない | チャレンジ id | 上の 4 つ。書いた答えは送らない |
 | `course_mostly_done` | コースのチャレンジの 7 割（切り上げ。レッスン表のバーと同じ数え方。答えを見て付いた印も入る）を終えた。どのコースでも、この端末から 1 つのコースに 1 回だけ | コースの id | `course_id`。ほかの 5 つは `undefined` |
@@ -4117,6 +4149,7 @@ GA4 の数字を前と後で比べるときの、区切りの日（日本時間�
 | `packages/scratch-gui/src/containers/lesson-practice-partner.jsx` | 練習相手のコンテナ（開閉・本物のメッシュのつながりを見る・置き場所を測る）。`lesson-mode.jsx` からマウント |
 | `packages/scratch-gui/test/unit/lib/lessons/practice-partner.test.js` / `test/unit/containers/lesson-practice-partner.test.jsx` | 練習相手の unit テスト |
 | `packages/scratch-gui/src/lib/lessons/task-parts.js` | 課題の文の言葉ごとの「できた・まだ」（`taskParts` の形・できたことを覚える・初めてまだの 1 か所） |
+| `packages/scratch-gui/src/lib/lessons/try-watch.js` | 動かしたのに「できた！」が出ないことを見張る（［どこがまだ？］を出すとき） |
 | `packages/scratch-gui/src/lib/lessons/goal.js` | できた の判定（`goal` の形・事実の記録・判定の純粋関数・`validateGoal`） |
 | `packages/scratch-gui/src/lib/lessons/vm-execution-hook.js` | ブロックの実行をスレッドつきで取るフック（runtime の `getOpcodeFunction` を包む） |
 | `packages/scratch-gui/src/lib/ruby-input-gate.js` | ルビータブで書きかえた Ruby がまだブロックでないとき、キー・マウスを押した入力を止めて、Ruby をブロックに変えてから VM に渡す（`installRubyInputGate`。`containers/ruby-tab.jsx` がつなぐ）。変えられないときは押した入力を捨て、離した・動かした入力だけを渡す |

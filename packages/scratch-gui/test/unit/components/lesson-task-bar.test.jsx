@@ -566,3 +566,165 @@ describe('LessonTaskBar: the role of a pair challenge (#2062)', () => {
         expect(onChooseRole).toHaveBeenCalledWith(ROLES.SHIMARABY);
     });
 });
+
+describe('［どこがまだ？］（#5858）', () => {
+    const pointer = (el, type, pointerType = 'mouse', relatedTarget = null) => {
+        const event = new MouseEvent(type, { bubbles: true, cancelable: true, relatedTarget });
+        Object.defineProperty(event, 'pointerType', { value: pointerType });
+        act(() => {
+            el.dispatchEvent(event);
+        });
+    };
+    const JA = { locale: 'ja', messages: ja };
+    const PANEL = 'lesson-task-bar-full-text';
+    const BUTTON = 'lesson-task-bar-not-yet';
+    const DONE = [false, true, true, false];
+
+    beforeEach(() => {
+        jest.useFakeTimers();
+    });
+
+    afterEach(() => {
+        jest.useRealTimers();
+    });
+
+    test('there is no button until the parts are given', () => {
+        const { queryByTestId } = renderBar();
+        expect(queryByTestId(BUTTON)).not.toBeInTheDocument();
+    });
+
+    test('marks only the first phrase that is not done, and puts ✓ on the done ones', () => {
+        const onOpenNotYet = jest.fn();
+        const { getByTestId, getAllByTestId, queryByTestId } = renderBar({ notYetDone: DONE, onOpenNotYet }, JA);
+        const button = getByTestId(BUTTON);
+        expect(button).toHaveTextContent('どこがまだ？');
+        expect(button).toHaveAttribute('aria-expanded', 'false');
+        fireEvent.click(button);
+        expect(button).toHaveAttribute('aria-expanded', 'true');
+        expect(getByTestId('lesson-task-bar-not-yet-mark')).toHaveTextContent('好きなコスチュームを足して');
+        expect(getByTestId('lesson-task-bar-not-yet-tag')).toHaveTextContent('まだ');
+        expect(getAllByTestId('lesson-task-bar-done').map((el) => el.dataset.words)).toEqual([
+            '押したら',
+            '「こんにちは！」と言って',
+        ]);
+        expect(queryByTestId(PANEL)).toHaveTextContent('「まだ」の所を読もう。');
+        // 押した所は taskParts の番号（0 から）
+        expect(onOpenNotYet).toHaveBeenCalledWith(0);
+    });
+
+    test('the order is the place in the shown text (English has the trigger last)', () => {
+        const { getByTestId } = renderBar({ notYetDone: [true, false, true, false] });
+        fireEvent.click(getByTestId(BUTTON));
+        expect(getByTestId('lesson-task-bar-not-yet-mark')).toHaveTextContent('change its look');
+    });
+
+    test('the text of the task stays as it is, without the marks', () => {
+        const { challenge } = findChallenge('blocks-l1-click-say');
+        const { getByTestId } = renderBar({ notYetDone: DONE }, JA);
+        fireEvent.click(getByTestId(BUTTON));
+        const text = getByTestId('lesson-task-bar-full-text-text').cloneNode(true);
+        text.querySelectorAll('[data-mark]').forEach((el) => el.remove());
+        expect(text.textContent).toBe(ja[challenge.task.id]);
+    });
+
+    test('follows the program while it is open', () => {
+        const { challenge, lesson } = findChallenge('blocks-l1-click-say');
+        const bar = (done) => (
+            <IntlProvider {...JA}>
+                <LessonTaskBar
+                    challenge={challenge}
+                    challengeCount={lesson.challenges.length}
+                    notYetDone={done}
+                    onQuit={jest.fn()}
+                />
+            </IntlProvider>
+        );
+        const { getByTestId, queryByTestId, rerender } = render(bar(DONE));
+        fireEvent.click(getByTestId(BUTTON));
+        rerender(bar([true, true, true, false]));
+        expect(getByTestId('lesson-task-bar-not-yet-mark')).toHaveTextContent('見た目がかわる');
+        // 「できた！」・始めなおし
+        rerender(bar(null));
+        expect(queryByTestId(PANEL)).not.toBeInTheDocument();
+        rerender(bar(DONE));
+        expect(queryByTestId(PANEL)).not.toBeInTheDocument();
+    });
+
+    test.each([
+        ['the button again', (el) => fireEvent.click(el)],
+        ['Esc', () => fireEvent.keyDown(document, { key: 'Escape' })],
+        ['a press outside', () => fireEvent.pointerDown(document.body)],
+    ])('%s closes it, even with the mouse still on the bar', (_name, close) => {
+        const { getByTestId, queryByTestId } = renderBar({ notYetDone: DONE });
+        pointer(getByTestId('lesson-task-bar'), 'pointerover');
+        act(() => {
+            jest.advanceTimersByTime(HOVER_DELAY_MS);
+        });
+        expect(getByTestId(PANEL)).toBeInTheDocument();
+        expect(queryByTestId('lesson-task-bar-not-yet-mark')).not.toBeInTheDocument();
+        fireEvent.click(getByTestId(BUTTON));
+        expect(getByTestId('lesson-task-bar-not-yet-mark')).toBeInTheDocument();
+        close(getByTestId(BUTTON));
+        expect(queryByTestId(PANEL)).not.toBeInTheDocument();
+    });
+
+    test('a quick press does not bring the plain text back after it is closed', () => {
+        const { getByTestId, queryByTestId } = renderBar({ notYetDone: DONE });
+        pointer(getByTestId('lesson-task-bar'), 'pointerover');
+        fireEvent.click(getByTestId(BUTTON));
+        fireEvent.click(getByTestId(BUTTON));
+        act(() => {
+            jest.advanceTimersByTime(HOVER_DELAY_MS * 2);
+        });
+        expect(queryByTestId(PANEL)).not.toBeInTheDocument();
+    });
+
+    test('the full text opened by the task line has no marks', () => {
+        const { getByTestId, queryByTestId } = renderBar({ notYetDone: DONE });
+        fireEvent.click(getByTestId('lesson-task-bar-task'));
+        expect(getByTestId(PANEL)).toBeInTheDocument();
+        expect(queryByTestId('lesson-task-bar-not-yet-mark')).not.toBeInTheDocument();
+        // 開いたまま押すと、印の付いた全文に替わる
+        fireEvent.click(getByTestId(BUTTON));
+        expect(getByTestId('lesson-task-bar-not-yet-mark')).toBeInTheDocument();
+    });
+
+    test('［ヒントを見る］ asks for the hint, and Esc gives the focus back to the button', () => {
+        const { getByTestId, queryByTestId, onHint } = renderBar({ notYetDone: DONE });
+        fireEvent.click(getByTestId(BUTTON));
+        const hint = getByTestId('lesson-task-bar-not-yet-hint');
+        expect(hint).toHaveTextContent('See the hint');
+        act(() => hint.focus());
+        fireEvent.keyDown(document, { key: 'Escape' });
+        expect(getByTestId(BUTTON)).toHaveFocus();
+        fireEvent.click(getByTestId(BUTTON));
+        fireEvent.click(getByTestId('lesson-task-bar-not-yet-hint'));
+        expect(onHint).toHaveBeenCalledTimes(1);
+        expect(queryByTestId(PANEL)).not.toBeInTheDocument();
+    });
+
+    test('the diagram of the answer and the picture are not shown there', () => {
+        const { getByTestId, queryByTestId } = renderBar({
+            challengeId: 'chat-l4-send-once',
+            notYetDone: [true, false, false, false],
+            activityDiagram: { width: 10, height: 10, shapes: [], edges: [] },
+        });
+        fireEvent.click(getByTestId(BUTTON));
+        expect(getByTestId(PANEL)).toBeInTheDocument();
+        expect(queryByTestId('lesson-task-bar-full-text-diagram')).not.toBeInTheDocument();
+    });
+
+    test('works in the role of Shimacat', () => {
+        const { challenge } = findChallenge('chat-l4-send-once');
+        const { getByTestId } = renderBar(
+            {
+                challengeId: 'chat-l4-send-once',
+                challenge: challengeForRole(challenge, ROLES.SHIMACAT),
+                notYetDone: [true, false, false, false],
+            },
+            JA,
+        );
+        fireEvent.click(getByTestId(BUTTON));
+        expect(getByTestId('lesson-task-bar-not-yet-mark')).toHaveTextContent('シマネコが「メッセージを入力」と聞き');
+    });
+});
