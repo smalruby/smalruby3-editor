@@ -39,7 +39,17 @@ describe('the edit problems of both courses', () => {
         '%s: the first hint tells to change the program on the left, and where (A9)',
         (_id, _c, step) => {
             expect(step.hints[0]).toMatch(/^左のプログラムを書きかえる問題です。/);
-            expect(step.hints[0]).toMatch(/変えるのは(「|\s?\()|くり返しの中に、.+足します/);
+            expect(step.hints[0]).toMatch(/変えるのは(「|\s?\()|くり返しに足します/);
+        },
+    );
+
+    // 1024×600 で動かしたあと、3 行以上の吹き出しは、この 2 つでは書きかえる行を隠す。1 行は、全角 20 字（半角 40 字）
+    test.each(['nested-loops-l3-edit', 'time-model-l1-edit'])(
+        '%s: each hint is in two lines of the balloon',
+        (id) => {
+            const { hints } = edits.find(([name]) => name === id)[2];
+            const linesOf = (hint) => Math.ceil(hint.replace(/[^ -~]/g, '..').length / 40);
+            expect(hints.filter((hint) => linesOf(hint) > 2)).toEqual([]);
         },
     );
 });
