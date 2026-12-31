@@ -88,7 +88,14 @@ describe('isStepAdvanced', () => {
 
 describe('canAutoAdvance', () => {
     const lesson = { autoAdvanceHints: true };
-    const hint = { visible: true, minimized: false, lastResort: false, index: 0, step: { advanceOn: { tab: 'x' } } };
+    const hint = {
+        visible: true,
+        minimized: false,
+        lastResort: false,
+        index: 0,
+        stepIndex: 0,
+        step: { advanceOn: { tab: 'x' } },
+    };
 
     test('only in a lesson that opts in, on a step with advanceOn that is not the last step', () => {
         expect(canAutoAdvance({ lesson, hint, stepCount: 2 })).toBe(true);

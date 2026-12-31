@@ -2405,10 +2405,10 @@ export default {
     'gui.lessonHint.readDiagram.answerAtEnd':
         'Read the diagram and the explanation, and make the program yourself. The answer is on the last page of the hint.',
     'gui.lessonHint.readDiagram.try':
-        'When you have made it, run it and try it. Does it work like the diagram? If not, read the diagram again and fix it. You can see the answer on the next page.',
+        'When you have made it, run it and try it. If it runs like the diagram, it works.\nIf not, read the diagram again and fix it. You can see the answer on the next page.',
     'gui.lessonHint.readDiagram.answerOf': 'Program of {name}',
     'gui.lessonHint.readDiagram.answer':
-        'This is the answer. Compare it with your program. Your program stays as it is.',
+        'Look at the answer program and compare it with yours.\nYour program stays as it is.',
     'gui.menuBar.lessons': 'Lessons',
     'gui.lessonsLibrary.categoryNav': 'Genres',
     'gui.lessonsLibrary.title': 'Choose a Lesson',
