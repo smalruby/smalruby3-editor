@@ -8,7 +8,7 @@
 - **部品**: `teacher-evaluation.jsx`・`teacher-evaluation-detail.jsx`・`teacher-grading-shapes.jsx`（`packages/scratch-gui/src/components/classroom-modal/`）
 - **画像の撮り直し**: `DOCS_SHOTS=1 node tools/playwright-verify/verify-classroom-gradebook.mjs` と `verify-classroom-grading.mjs`（確定の取り消し・返却と失敗の表示も確かめる）・
   `verify-classroom-return.mjs`（0407。出し直しと重なったまとめて返却）。
-  タブを切りかえてもタブの行が上下に動かないことは `verify-classroom-tab-offsets.mjs` が測る
+  画面を移ってもタブの位置が動かないことは `verify-classroom-header-tabs.mjs` が測る
 
 ![課題の採点 — 読み込む前](../screenshots/0233-teacher-grading-load.png)
 
@@ -203,7 +203,7 @@ Google Classroom の「生徒の提出物」の形。ヘッダーは「クラス
 
 | data-testid | 要素 | 説明 |
 |---|---|---|
-| `classroom-eval-lesson-only-hint` | span | 作品を出さないレッスンの課題だけのときの説明（タブの行の右・「…自動で採点します。AI の採点は使いません」） |
+| `classroom-eval-lesson-only-hint` | span | 作品を出さないレッスンの課題だけのときの説明（いちばん上の行の右・「…自動で採点します。AI の採点は使いません」） |
 | `classroom-eval-lesson-scoring` | div | 採点の画面の「レッスンの点」の欄のまとまり（設定を読めたレッスンの課題だけ）。`data-status-shown="true"` は、処理中・結果の帯が出ているあいだ |
 | `classroom-eval-lesson-scoring-{classroomId}` | div | 課題ごとのレッスンの点の欄（課題名 + `classroom-lesson-scoring`。変えるとすぐ保存） |
 | `classroom-eval-check-points` | button | レッスンだけの課題の手順 2「点を確かめる」（レッスンの点の欄へ） |
@@ -223,14 +223,15 @@ Google Classroom の「生徒の提出物」の形。ヘッダーは「クラス
 
 ## 説明の 1 行
 
-- **説明は 1 行**（「AIの採点は下書きです。決めるのは先生です。」）で、**タブの行の右**に置く（表の枠を広げるため。幅が足りなければ 1 行で「…」にし、全文はマウスを乗せると出る）。「詳しく」で開く残りはタブの下に出す。手で数人採点すると AI が合わせること・期末の成績は生徒に見えないこと・返却されるのはポジティブなコメントだけであることは「詳しく」で開く（R3）。
+- **説明は 1 行**（「AIの採点は下書きです。決めるのは先生です。」）で、画面のいちばん上の低い 1 行に、右に寄せて置く（1023px 以下では**タブの行の右**。表の枠を広げるため。幅が足りなければ 1 行で「…」にし、全文はマウスを乗せると出る）。「詳しく」で開く残りはその下に出す。手で数人採点すると AI が合わせること・期末の成績は生徒に見えないこと・返却されるのはポジティブなコメントだけであることは「詳しく」で開く（R3）。
 - **採点の観点・厳しさは画面に出さない**。AI と作った基準の文との関係が分からない、という先生の意見から消した。基準があれば基準の文と正解の例だけで採点し、基準が無いときだけ決まった観点を裏で送る（`gradingCriteriaFor`）。
 
 ![説明の「詳しく」を開いたところ](../screenshots/0237-teacher-grading-hint-detail.png)
 
 | data-testid | 要素 | 説明 |
 |---|---|---|
-| `classroom-eval-hint-text` | span | 説明の 1 行（タブの行の右。長いときは「…」・全文は `title`） |
+| `classroom-eval-hint-row` | div | 説明の 1 行の行（1024px 以上のとき。1023px 以下ではタブの行の右に入る） |
+| `classroom-eval-hint-text` | span | 説明の 1 行（長いときは「…」・全文は `title`） |
 | `classroom-eval-hint-toggle` | button | 説明の「詳しく / 閉じる」（`aria-expanded`） |
 | `classroom-eval-hint-detail` | span | 「詳しく」で開く説明の残り |
 

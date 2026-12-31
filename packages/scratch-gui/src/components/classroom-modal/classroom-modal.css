@@ -1023,6 +1023,17 @@ $teacher-screen-padding-top: $space-small;
     outline-offset: 2px;
 }
 
+/* 採点の説明の 1 行（#5832）: タブが帯に入ったあとの場所に、前のタブの行より低い 1 行で置く。 */
+.eval-hint-row {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    min-width: 0;
+    color: $color-text-muted;
+    font-size: $font-size-medium;
+}
+
 .eval-hint-text {
     min-width: 0;
     overflow: hidden;
@@ -2931,6 +2942,114 @@ $seat-tile-min: 36px;
 .tab-selected {
     color: $color-action;
     border-bottom-color: $color-action;
+}
+
+/* --- 紫の帯の中のクラスのタブ（#5832）---
+   帯の高さいっぱいの、下に線のタブ。$color-action は紫の上で読めない（1:1）ので、文字も線も白にし、
+   選ばれたタブは地を少し暗くする。形の決まりは docs/design-system/components/tabs.md の「紫の帯の中のタブ」。 */
+
+.class-tabs-header {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    align-self: stretch;
+    gap: 0.875rem;
+    min-width: 0;
+}
+
+@media (min-width: 1200px) {
+    .class-tabs-header {
+        margin-left: 1rem;
+    }
+}
+
+.tab-list-on-primary {
+    display: flex;
+    flex: none;
+    align-self: stretch;
+}
+
+.tab-on-primary {
+    box-sizing: border-box;
+    padding: 0 1rem;
+    border: none;
+    /* The same line on top and below keeps the words in the middle of the header. */
+    border-top: $size-tab-indicator-on-primary solid transparent;
+    border-bottom: $size-tab-indicator-on-primary solid transparent;
+    background: transparent;
+    color: $color-surface;
+    font-family: inherit;
+    font-size: $font-size-medium;
+    font-weight: $font-weight-bold;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.tab-on-primary:hover:not(:disabled) {
+    background-color: $color-tab-on-primary-hover;
+}
+
+.tab-on-primary-selected,
+.tab-on-primary-selected:hover:not(:disabled) {
+    border-bottom-color: $color-surface;
+    background-color: $color-tab-on-primary-selected;
+    background-clip: border-box;
+}
+
+.tab-on-primary:focus-visible,
+.class-settings-on-primary:focus-visible {
+    outline: 2px solid $color-surface;
+    outline-offset: -4px;
+}
+
+.tab-on-primary:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+/* タブの右: 押せる「いまいる所」（Google Classroom への共有の {課題名}）。長い名前は切る。 */
+.class-tabs-after {
+    display: flex;
+    flex: 1 1 0;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+}
+
+.class-settings-on-primary {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    gap: 0.25rem;
+    min-width: 2rem;
+    min-height: 2rem;
+    padding: 0 0.5rem;
+    border: none;
+    background: transparent;
+    color: $color-surface;
+    font-family: inherit;
+    font-size: $font-size-medium;
+    font-weight: $font-weight-bold;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.class-settings-on-primary:hover {
+    text-decoration: underline;
+}
+
+/* 1024〜1199px: 組が切れないように、歯車だけにする（名前は title と読み上げに残る）。 */
+@media (max-width: 1199px) {
+    .class-settings-on-primary-text {
+        display: none;
+    }
+
+    .class-tabs-header {
+        gap: 0.5rem;
+    }
 }
 
 /* A tab row with buttons at its right end (［⚙ クラスの設定］): the line is drawn by the
@@ -5514,6 +5633,15 @@ $seat-tile-min: 36px;
     overflow-y: auto;
 }
 
+/* Low screens (a phone held sideways): a screen opened over the tab (create, the standard
+   assignments, …) keeps the height it has without the row of class tabs (55px), and <main>
+   scrolls by it. Otherwise its list is squeezed under its buttons (#5832). */
+@media (max-height: 500px) {
+    .board-screen-under-tabs {
+        height: calc(100% + 3.4375rem);
+    }
+}
+
 .board-list {
     flex: 1 1 auto;
     min-height: 0;
@@ -6134,6 +6262,42 @@ $seat-tile-min: 36px;
 .breadcrumb-link:focus-visible {
     outline: 2px solid $color-surface;
     outline-offset: 2px;
+}
+
+/* The class「技術 2年1組」: only the name is cut when it is long, so the section can always be read. */
+.breadcrumb-class {
+    display: inline-flex;
+    gap: 0.35rem;
+    max-width: 20rem;
+}
+
+.breadcrumb-class-name {
+    flex: 0 1 auto;
+    min-width: 1em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.breadcrumb-class-detail {
+    flex: 0 0 auto;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* Before the class tabs (#5832): the class is bold and has the same width on every screen
+   (a link or not), so the tabs do not move. */
+.breadcrumbs-before-tabs .breadcrumb-class {
+    flex: none;
+    min-width: 0;
+    max-width: 14rem;
+    font-weight: $font-weight-bold;
+}
+
+@media (min-width: 1400px) {
+    .breadcrumbs-before-tabs .breadcrumb-class {
+        max-width: 24rem;
+    }
 }
 
 .breadcrumb-separator {

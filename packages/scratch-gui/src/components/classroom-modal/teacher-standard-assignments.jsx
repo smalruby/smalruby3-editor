@@ -297,7 +297,15 @@ const seriesMeta = (intl, { schoolType, schoolYear, version }) =>
         ].filter(Boolean),
     );
 
-const TeacherStandardAssignments = ({ baseUrl, classrooms, fetchFn, isLoading, onCancel, onCreate }) => {
+const TeacherStandardAssignments = ({
+    baseUrl,
+    classrooms,
+    fetchFn,
+    isLoading,
+    onBusyChange,
+    onCancel,
+    onCreate,
+}) => {
     const intl = useIntl();
     const base = useMemo(() => baseUrl || defaultBaseUrl(), [baseUrl]);
     const doFetch = fetchFn || ((url) => fetch(url));
@@ -495,6 +503,11 @@ const TeacherStandardAssignments = ({ baseUrl, classrooms, fetchFn, isLoading, o
     }, [createChecked]);
 
     const busy = isLoading || preparing;
+    useEffect(() => {
+        if (!onBusyChange) return;
+        onBusyChange(busy);
+        return () => onBusyChange(false);
+    }, [busy, onBusyChange]);
     const count = checked.length;
     const footer = (
         <>
@@ -786,6 +799,8 @@ TeacherStandardAssignments.propTypes = {
     /** fetch（テスト用）。 */
     fetchFn: PropTypes.func,
     isLoading: PropTypes.bool,
+    /** 作っているあいだ（ファイルを読む・送る）は true で呼ぶ。 */
+    onBusyChange: PropTypes.func,
     onCancel: PropTypes.func.isRequired,
     /**
      * (creations, {skipped, again, index}) => Promise<{busy}>。buildStandardCreations の結果と、外した作成済みの数・
