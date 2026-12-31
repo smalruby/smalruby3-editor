@@ -477,18 +477,23 @@ const GoogleDriveSaverHOC = function (WrappedComponent, { forMobileGui = false }
 
         /**
          * Convert the Ruby (or the Japanese) being written to blocks for a save.
-         * The auto-save shows the lines that cannot be read only once for a
-         * project: it is tried again after the next change (#5854), and opening
-         * the tab with the alert each time would disturb the writing.
+         * The auto-save only tells that there are lines that cannot be read, once
+         * for a project (it is tried again after the next change, #5854): opening
+         * the tab and going to the line, as a save by the user does, would take
+         * the cursor away from the person who is writing.
          * @param {boolean} isUserInitiated - True if the user clicked the save button
          * @param {{mark: ?object}} decided - What decideSave returned
          * @returns {Promise<object>} The converter
          */
         async convertForSave(isUserInitiated, decided) {
-            const { intl, targetCodeToBlocks } = this.props;
+            const { intl, japanese, onShowConvertAlert, targetCodeToBlocks } = this.props;
+            if (isUserInitiated) return await targetCodeToBlocks(intl);
+            const converter = await targetCodeToBlocks(intl, { silent: true });
             const generation = decided.mark ? decided.mark.generation : null;
-            const told = !isUserInitiated && generation !== null && this.toldUnreadableOf === generation;
-            const converter = await (told ? targetCodeToBlocks(intl, { silent: true }) : targetCodeToBlocks(intl));
+            const isTold = generation !== null && this.toldUnreadableOf === generation;
+            if (!converter.result && !isTold && this.canStillWrite(decided)) {
+                onShowConvertAlert(japanese ? 'convertJapaneseError' : 'convertRubyToBlocksError');
+            }
             this.toldUnreadableOf = converter.result ? null : generation;
             return converter;
         }

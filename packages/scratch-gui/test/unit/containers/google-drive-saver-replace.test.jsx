@@ -254,11 +254,14 @@ describe('GoogleDriveSaverHOC: never writes another project (#5854)', () => {
             await edit();
             await wait(AUTO_SAVE_MS);
             expect(convert).toHaveBeenCalledTimes(1);
-            expect(convert.mock.calls[0][1]).toBeUndefined();
+            expect(convert.mock.calls[0][1]).toEqual({ silent: true });
+            expect(alertIds()).toEqual(['convertRubyToBlocksError']);
             await edit();
             await wait(AUTO_SAVE_MS);
             expect(convert).toHaveBeenCalledTimes(2);
             expect(convert.mock.calls[1][1]).toEqual({ silent: true });
+            // The one told before went away by itself, and it is not told again
+            expect(alertIds()).toEqual([]);
             expect(writes()).toEqual([]);
             convert.mockResolvedValue({ result: true, apply: async () => {} });
             await edit();
