@@ -47,6 +47,7 @@ paths:
 | `src/monitor.js` | Web モニタ（**自己完結 HTML**。外部 CDN / 外部リソース参照は devcontainer の egress allowlist で死ぬので不可） | — |
 | `src/epic-summary.js` / `src/current-status.js` | EPIC ごとのまとめ・見込み・現在地の材料とテンプレートの描画の**純粋関数**。`renderEpicGroupsHtml` はモニタへ `fn.toString()` で埋め込むので**モジュールの外を参照しない** | I/O・`Date.now()` を持ち込まない（`now` を引数で受ける） |
 | `src/epic-story.js` | EPIC の本文の「## ストーリー」の検査・節の置きかえと、子からストーリーをたどる行の**純粋関数**（#5318）。I/O は `bin/epic-story`、分解を止めるのは `bin/epic-topic ensure` | I/O を持ち込まない。項目（`STORY_ITEMS`）・形を変えたら `docs/autopilot/epic-story.md` と対で直す |
+| `src/epic-verify.js` | 合意した受け入れ基準の検証の結果の検査と、節の描画の**純粋関数**。I/O は `bin/epic-verify`、分解を止めるのは `bin/epic-topic ensure`（終了コード 4） | I/O を持ち込まない。形を変えたら `.claude/skills/epic-design/verify.md` と対で直す |
 | `src/deferral.js` | sub-issue のレビューの相談と見送りを、人間に出さずに後続の EPIC の Issue にする判断の**純粋関数**と、その手順 `applyDeferrals`（I/O は `deps`・#5391）。呼ぶのは epic-flow.js（判断）と epic-merge.js（実行） | epic-flow.js を require しない（循環する）。決め方を変えたら `docs/autopilot/decision-promises.md` と対で直す |
 | `src/release-page.js` | リリース確認の確認ページ（artifact）のデータの下書き・描画・答えの読み取り・URL の状態の**純粋関数** | I/O・`Date.now()` を持ち込まない（URL の状態ファイルと答えの書き込みは `release-check-http.js`） |
 | `src/ask.js` | `bin/autopilot-ask` の I/O（入力の JSON・Bot での質問のコメント・daemon の `POST /questions`） | 判断を書かない（形の検証は `phases.js` の `normalizeAskInput`、コメントは `monitor-answers.js` の `writeQuestionsComment`）。Bot のトークンが取れなければ書かない |
