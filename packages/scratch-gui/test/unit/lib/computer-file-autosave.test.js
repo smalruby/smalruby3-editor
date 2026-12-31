@@ -12,6 +12,8 @@ const makeController = () => {
         connected: true,
         currentProblem: null,
         dirty: 0,
+        loading: false,
+        isLoadingProject: () => controller.loading,
         hasComputerFile: () => controller.connected,
         problem: () => controller.currentProblem,
         dirtyCount: () => controller.dirty,
@@ -175,6 +177,15 @@ describe('computer file autosave (#3512)', () => {
         controller.change();
         saver.stop();
         expect(controller.listenerCount()).toBe(0);
+        jest.advanceTimersByTime(AUTO_SAVE_DELAY_MS);
+        doc.hide();
+        await Promise.resolve();
+        expect(save).not.toHaveBeenCalled();
+    });
+
+    test('#5854: nothing is written while another project is loading', async () => {
+        controller.change();
+        controller.loading = true;
         jest.advanceTimersByTime(AUTO_SAVE_DELAY_MS);
         doc.hide();
         await Promise.resolve();

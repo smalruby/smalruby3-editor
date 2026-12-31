@@ -36,19 +36,36 @@ const restorePreviousProject = (vm, previousProjectJSON) => {
 };
 
 /**
- * Load a project into the VM with Smalruby-specific checks (Mesh V1 auto-migration).
+ * Stop saving to the connected file (Google Drive, a file on the computer) while a project is
+ * loaded into the VM (#5854).
  *
- * If the new project fails to load, the previously-loaded project is restored
- * so the editor is never stranded on an empty initial screen, and the original
- * error is rethrown wrapped in `ProjectLoadError` so callers can show a clearer
- * "this project may not be supported" message (#972).
+ * `vm.loadProject()` empties the VM first, and the save target is disconnected only when the
+ * project was loaded. A save in between wrote the empty project to the file of the project
+ * before. Every load into the VM of the editor goes through this function.
  * @param {VirtualMachine} vm The VM instance.
- * @param {function(boolean): void} onMeshV1Checked Called after the project is loaded, with whether it
- *   was migrated from Mesh V1. Callers dispatch `meshV1MigrationAlert` with it.
- * @param {string | object} projectData The project data to load.
- * @returns {Promise} A promise that resolves when the project is loaded.
+ * @param {function(): Promise} load Loads the project (and gives the previous one back on a failure).
+ * @returns {Promise} The promise of `load`. Saving goes on again when it settles.
  */
-const loadProjectWithChecks = (vm, onMeshV1Checked, projectData) => {
+const holdSavingWhile = (vm, load) => {
+    const saveTarget = getSaveTargetController(vm);
+    if (!saveTarget) return load();
+    const endLoading = saveTarget.beginLoading();
+    let loading;
+    try {
+        loading = load();
+    } catch (error) {
+        endLoading();
+        throw error;
+    }
+    return loading.finally(endLoading);
+};
+
+/**
+ * Remember the project in the VM and its save target before another project is loaded.
+ * @param {VirtualMachine} vm The VM instance.
+ * @returns {function(): Promise<void>} Gives both back after a failed load. Never rejects.
+ */
+const rememberProject = (vm) => {
     // Snapshot the currently-loaded project *before* vm.loadProject() disposes
     // it, so we can restore it if the new project fails to load (#972).
     let previousProjectJSON = null;
@@ -63,20 +80,58 @@ const loadProjectWithChecks = (vm, onMeshV1Checked, projectData) => {
     const previousSaveTarget = saveTarget ? saveTarget.snapshot() : null;
     const reloadPrevious = () => restorePreviousProject(vm, previousProjectJSON);
 
-    return vm.hasMeshV1Project(projectData).then((hasMeshV1) =>
-        vm.loadProject(projectData, { migrateMeshV1ToV2: hasMeshV1 }).then(
-            () => onMeshV1Checked(hasMeshV1),
-            (error) =>
-                (saveTarget ? saveTarget.reloadPrevious(reloadPrevious) : reloadPrevious()).then((restored) => {
-                    if (saveTarget) {
-                        // 前の作品に戻せなかったときは、画面の作品が前のファイルの中身とちがうかもしれないので外す
-                        if (restored) saveTarget.restore(previousSaveTarget);
-                        else saveTarget.disconnectAll();
-                    }
-                    throw new ProjectLoadError(error);
-                }),
+    return () =>
+        (saveTarget ? saveTarget.reloadPrevious(reloadPrevious) : reloadPrevious()).then((restored) => {
+            if (!saveTarget) return;
+            // 前の作品に戻せなかったときは、画面の作品が前のファイルの中身とちがうかもしれないので外す
+            if (restored) saveTarget.restore(previousSaveTarget);
+            else saveTarget.disconnectAll();
+        });
+};
+
+/**
+ * Load a project into the VM, or give the previous project back when it fails to load.
+ * @param {VirtualMachine} vm The VM instance.
+ * @param {string | object} projectData The project data to load.
+ * @returns {Promise} Resolves when the project is loaded; rejects with the error of the load.
+ */
+const loadProjectOrRestore = (vm, projectData) => {
+    const restore = rememberProject(vm);
+    return holdSavingWhile(vm, () =>
+        vm.loadProject(projectData).catch((error) =>
+            restore().then(() => {
+                throw error;
+            }),
         ),
     );
 };
 
-export { loadProjectWithChecks, meshV1MigrationAlert };
+/**
+ * Load a project into the VM with Smalruby-specific checks (Mesh V1 auto-migration).
+ *
+ * If the new project fails to load, the previously-loaded project is restored
+ * so the editor is never stranded on an empty initial screen, and the original
+ * error is rethrown wrapped in `ProjectLoadError` so callers can show a clearer
+ * "this project may not be supported" message (#972).
+ * @param {VirtualMachine} vm The VM instance.
+ * @param {function(boolean): void} onMeshV1Checked Called after the project is loaded, with whether it
+ *   was migrated from Mesh V1. Callers dispatch `meshV1MigrationAlert` with it.
+ * @param {string | object} projectData The project data to load.
+ * @returns {Promise} A promise that resolves when the project is loaded.
+ */
+const loadProjectWithChecks = (vm, onMeshV1Checked, projectData) => {
+    const restore = rememberProject(vm);
+    return holdSavingWhile(vm, () =>
+        vm.hasMeshV1Project(projectData).then((hasMeshV1) =>
+            vm.loadProject(projectData, { migrateMeshV1ToV2: hasMeshV1 }).then(
+                () => onMeshV1Checked(hasMeshV1),
+                (error) =>
+                    restore().then(() => {
+                        throw new ProjectLoadError(error);
+                    }),
+            ),
+        ),
+    );
+};
+
+export { holdSavingWhile, loadProjectOrRestore, loadProjectWithChecks, meshV1MigrationAlert };
