@@ -131,3 +131,12 @@ describe('Ruby → Japanese of long programs (as long as prism can parse them)',
         sameText(rubyToJa(ruby.join('\n'), { parse: parseRuby }).ja, ja.join('\n'));
     });
 });
+
+describe('Long programs being written', () => {
+    // The check runs at every key: looking down the whole program from each open bracket took half a minute here
+    test('10000 lines with a forgotten closing bracket are read quickly', () => {
+        const started = performance.now();
+        assert.equal(parse('表示する(1\n'.repeat(10000)).program, null);
+        assert.ok(performance.now() - started < 5000);
+    });
+});

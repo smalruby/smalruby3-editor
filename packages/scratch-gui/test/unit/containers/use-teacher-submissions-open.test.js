@@ -113,6 +113,21 @@ describe('useTeacherSubmissions — 作品を開く', () => {
     });
 });
 
+describe('useTeacherSubmissions — 開けなかったとき (#5854)', () => {
+    test('先生の前の作品に戻し、エラーを知らせる', async () => {
+        global.fetch = jest.fn(() => Promise.resolve({ ok: true, arrayBuffer: () => Promise.resolve('broken') }));
+        const { hook, deps } = setup();
+        deps.vm.toJSON = () => 'mine';
+        deps.vm.loadProject.mockRejectedValueOnce(new Error('broken'));
+        await act(async () => {
+            await hook.result.current.handleOpenSubmission('https://example.invalid/1.sb3');
+        });
+        expect(deps.vm.loadProject.mock.calls).toEqual([['broken'], ['mine']]);
+        expect(deps.showError).toHaveBeenCalledTimes(1);
+        expect(deps.dispatch).not.toHaveBeenCalledWith(closeTeacherModal());
+    });
+});
+
 describe('useTeacherSubmissions — 保存していない変更があるとき (#1983)', () => {
     beforeEach(() => {
         global.fetch = jest.fn(() => Promise.resolve({ ok: true, arrayBuffer: () => Promise.resolve('sb3') }));

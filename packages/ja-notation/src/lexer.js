@@ -12,7 +12,8 @@
  * a string and a comment is read as the half-width one before (`ｘ１` is
  * `x1`; see `halfWidthAlphanumerics`), as the auto-correct of the Ruby mode does.
  */
-const NAME_HEAD_RE = /[A-Za-z_\p{L}\p{Nl}\u3040-\u309F\u30A0-\u30FF]/u;
+// `ー` does not start a name: it is what the Japanese input types for a minus sign (`x = ー1`).
+const NAME_HEAD_RE = /(?!ー)[A-Za-z_\p{L}\p{Nl}\u3040-\u309F\u30A0-\u30FF]/u;
 
 /**
  * A character after the first one of a name: the same, the digits (`\p{Nd}`)
@@ -76,6 +77,9 @@ const SAME_AS = {
     '－': '-',
     '−': '-',
     '–': '-',
+    '‐': '-',
+    ー: '-',
+    '！': '!',
     '×': '*',
     '＊': '*',
     '／': '/',
@@ -190,12 +194,19 @@ const numberEnd = (text, start) => {
 };
 
 /**
- * The operator of more than one character that starts at `text[i]`, or undefined.
+ * The operator of more than one character that starts at `text[i]`, or undefined. Each character may be the
+ * full-width one (`！=`, `＞＝`), except of a `//` when it is the comment mark.
  * @param {string} text - The line.
  * @param {number} i - The index.
+ * @param {string} commentMarker - The comment mark of the settings.
  * @returns {string|undefined} The operator.
  */
-const longOperatorAt = (text, i) => LONG_OPERATORS.find((op) => text.startsWith(op, i));
+const longOperatorAt = (text, i, commentMarker) => {
+    const same = Array.from(text.substring(i, i + 3), (ch) =>
+        ch !== '←' && SAME_AS[ch] && SAME_AS[ch].length === 1 ? SAME_AS[ch] : ch,
+    ).join('');
+    return LONG_OPERATORS.find((op) => same.startsWith(op) && !(op === '//' && commentMarker === '//'));
+};
 
 /**
  * Read one line of code into tokens. A token is `{type, text, column}` and,
@@ -310,7 +321,7 @@ const tokenize = (source, offset = 0, commentMarker = '#') => {
             }
             // A Ruby predicate or bang method keeps its `?` / `!` (`stop!`,
             // `touching?(...)`), so it is told as a command, not as a name.
-            if ((text[end] === '?' || text[end] === '!') && text[end + 1] !== '=') end++;
+            if ((text[end] === '?' || text[end] === '!') && !/[=＝]/.test(text[end + 1] || '')) end++;
             push('name', i, end);
             i = end;
             continue;
@@ -320,7 +331,7 @@ const tokenize = (source, offset = 0, commentMarker = '#') => {
             i++;
             continue;
         }
-        const long = longOperatorAt(text, i);
+        const long = longOperatorAt(text, i, commentMarker);
         if (long) {
             push('op', i, i + long.length, { value: long === '//' ? '÷' : long });
             i += long.length;
