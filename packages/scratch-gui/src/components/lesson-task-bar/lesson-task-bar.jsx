@@ -86,6 +86,13 @@ const notYetMessages = defineMessages({
         description: 'Under the task text with the "Not yet" mark: what to do next',
         defaultMessage: 'Read the part marked "Not yet". If you already made it, try it once more.',
     },
+    partner: {
+        id: 'gui.lessonTaskBar.notYetPartner',
+        description:
+            'Under the task text, when the part marked "Not yet" waits for a message from the other computer ' +
+            '(the pair, or the practice partner on the screen)',
+        defaultMessage: 'Have the other side (or the practice partner) send it.',
+    },
     hint: {
         id: 'gui.lessonTaskBar.notYetHint',
         description: 'Button under the task text with the "Not yet" mark that opens the hint at the page read last',
@@ -184,11 +191,16 @@ const NO_BREAK = '\u2060';
 // 課題の全文に、できた言葉の ✓ と、上から見て初めてまだの 1 か所の「まだ」を付けたもの。印（data-mark）を除くと元の文と同じ
 const MarkedTask = ({ done, marked, parts, task }) => {
     const intl = useIntl();
+    // 文が長くてパネルの中がスクロールになるときも、印の所を見せる
+    const markRef = useRef(null);
+    useEffect(() => {
+        if (markRef.current && markRef.current.scrollIntoView) markRef.current.scrollIntoView({ block: 'nearest' });
+    }, [marked]);
     return splitTaskText(parts, task, intl.locale).map(({ text, index }, i) => {
         if (index !== null && index === marked) {
             return (
                 <React.Fragment key={i}>
-                    <mark className={styles.notYetWords} data-testid="lesson-task-bar-not-yet-mark">
+                    <mark className={styles.notYetWords} data-testid="lesson-task-bar-not-yet-mark" ref={markRef}>
                         {text}
                     </mark>
                     <span data-mark="">
@@ -543,6 +555,11 @@ const LessonTaskBar = ({
                     {/* 図は答えのプログラムから描くので、［どこがまだ？］では出さない（答えを見せない） */}
                     {notYetOpen && (
                         <div className={styles.notYetHelp}>
+                            {markedPart !== null && parts[markedPart].waitsForPartner && (
+                                <span className={styles.notYetPartner} data-testid="lesson-task-bar-not-yet-partner">
+                                    {intl.formatMessage(notYetMessages.partner)}
+                                </span>
+                            )}
                             <span>{intl.formatMessage(notYetMessages.help)}</span>
                             {onHint && hintAvailable && (
                                 <button

@@ -224,12 +224,12 @@ export const OPERATIONS = {
         expect(isSatisfied()).toBe(false);
         await answer('again');
     },
-    // 練習相手のボタンを押しただけ（自分から送っていない）では「できた」にならない。送ると相手が「とどいたよ」を返す
-    'chat-l4-both-ways': async ({ vm, answer, partnerPress, isSatisfied }) => {
-        await partnerPress(0);
-        await sleep(100);
-        expect(isSatisfied()).toBe(false);
+    // 自分から送ると、相手が「とどいたよ」を返す
+    'chat-l4-both-ways': async ({ vm, answer, isSatisfied }) => {
         vm.greenFlag();
+        await sleep(100);
+        // 相手のメッセージがまだ届いていない
+        expect(isSatisfied()).toBe(false);
         await answer('hello');
     },
     'chat-l4-group': async ({ vm, answer }) => {

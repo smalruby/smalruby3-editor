@@ -20,6 +20,7 @@ import {
     clearBoardSensors,
     createFacts,
     evaluateGoal,
+    forgetSenders,
     recordAnswer,
     recordBoardEntry,
     recordExecution,
@@ -244,6 +245,19 @@ const blockMessageName = (container, block) => {
     return field ? field.value : null;
 };
 
+// いまのプログラム（ハットから始まるスクリプト）が送るメッセージの名前。置きっぱなしのブロックは動かないので入れない
+const sentMessageNames = (runtime) =>
+    originalTargets(runtime).flatMap(({ blocks }) =>
+        Object.values((blocks && blocks._blocks) || {})
+            .filter((block) => BROADCAST_OPCODES.has(block.opcode))
+            .filter((block) => {
+                const top = blocks.getBlock(blocks.getTopLevelScript(block.id));
+                return Boolean(top) && runtime.getIsHat(top.opcode);
+            })
+            .map((block) => blockMessageName(blocks, block))
+            .filter((name) => name !== null),
+    );
+
 // メッシュの拡張は、ほかのノードから届いた合図を「送る」の関数（つないだときに取った関数 = 見張りの包み）を直接
 // 呼んで流す（broadcast-receiver.js）。そのときの util は最後に使われたもので、スレッドは「送る」を動かしていない。
 // それを「このスレッドが送った」と記録すると、届いた合図の送り手がこの作品のスプライトになる（`sentBy: 'remote'`
@@ -377,10 +391,16 @@ export const attachGoalMonitor = (
 
     const onAnswer = (answer) => {
         recordAnswer(facts, answer);
+        if (tryWatch) tryWatch.answer();
         dirty = true;
     };
 
     const markDirty = () => {
+        dirty = true;
+    };
+
+    const onProjectChange = () => {
+        if (Object.keys(facts.lastBroadcast).length > 0) forgetSenders(facts, sentMessageNames(runtime));
         dirty = true;
     };
 
@@ -461,7 +481,7 @@ export const attachGoalMonitor = (
         [RUBY_EDIT_APPLIED_EVENT, onRubyEdit],
         [KOSHIEN_MOCK_STATE_EVENT, onKoshienState],
         ['RUNTIME_DISPOSED', onDispose],
-        ['PROJECT_CHANGED', markDirty],
+        ['PROJECT_CHANGED', onProjectChange],
         ['EXTENSION_ADDED', markDirty],
         ['targetWasCreated', markDirty],
         // コスチュームの切りかえ・スプライトの移動（コスチュームタブで選んだときは PROJECT_CHANGED が出ない）

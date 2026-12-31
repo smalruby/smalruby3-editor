@@ -7,6 +7,7 @@ import {
     compareValues,
     createFacts,
     evaluateGoal,
+    forgetSenders,
     matchValue,
     recordAnswer,
     recordBoardEntry,
@@ -445,8 +446,10 @@ describe('said', () => {
         expect(validateGoal([{ type: 'said', variable: { name: '手' } }])).toEqual([
             'goal[0]: said.variable needs value or equalsAnswer',
         ]);
-        expect(validateGoal([{ type: 'said', variable: { value: 1 } }])).toEqual([
-            'goal[0]: said.variable needs a variable name or an array of names',
+        // 名前を書かなければ、言ったスクリプトが値を入れた変数を見る
+        expect(validateGoal([{ type: 'said', variable: { value: 1 } }])).toEqual([]);
+        expect(validateGoal([{ type: 'said', variable: { name: 3, value: 1 } }])).toEqual([
+            'goal[0]: said.variable.name must be a variable name or an array of names',
         ]);
         expect(validateGoal([{ type: 'said', variable: { name: '手', value: [1], equalsAnswer: 'yes' } }])).toEqual([
             'goal[0]: said.variable.value must be a matcher',
@@ -811,7 +814,7 @@ describe('validateGoal', () => {
             { type: 'extension' },
         ]);
         expect(errors).toEqual([
-            'goal[0]: type must be one of uses, said, variable, list, sprites, costumes, extension, moved, currentCostume, tab, partQuiz, readinessCheck, boardCommand, sensorRead, rubyEdited, koshien, anyOf',
+            'goal[0]: type must be one of uses, said, answered, variable, list, sprites, costumes, extension, moved, currentCostume, tab, partQuiz, readinessCheck, boardCommand, sensorRead, rubyEdited, koshien, anyOf',
             'goal[1]: uses.blocks must be a non-empty array',
             'goal[2].blocks[0]: opcode is required',
             "goal[2]: trigger.target must be 'stage' or 'sprite'",
@@ -1251,7 +1254,7 @@ describe('variable.fromAnswer and variable.includesVariable (#1644)', () => {
             ]),
         ).toEqual([
             'goal[0]: variable.fromAnswer must be true or false',
-            'goal[1]: variable.includesVariable must be a variable name or an array of names',
+            'goal[1]: variable.includesVariable must be a variable name or an array of names, or true',
         ]);
         expect(validateGoal([{ type: 'variable', name: 'a', fromAnswer: true, includesVariable: ['b'] }])).toEqual(
             [],
@@ -1783,5 +1786,122 @@ describe('koshien（練習ゲームの状態）', () => {
         expect(validateGoal([{ type: 'koshien', items: [] }])).toEqual([
             'goal[0]: koshien.items must be an object of item marks to matchers',
         ]);
+    });
+});
+
+describe('the conditions added for the chat course (#5862)', () => {
+    const projectOf = (variables) => ({
+        variables: Object.entries(variables).map(([name, value]) => ({ name, type: '', value, isStage: true })),
+    });
+    const passes = (condition, facts, snapshot = {}) => {
+        expect(validateGoal([condition])).toEqual([]);
+        return evaluateGoal([condition], facts, snapshot).satisfied;
+    };
+
+    test('answered: one of the answers typed so far matches', () => {
+        const condition = { type: 'answered', value: /^(おわり|end)$/i };
+        const facts = createFacts();
+        expect(passes(condition, facts)).toBe(false);
+        recordAnswer(facts, 'またね');
+        expect(passes(condition, facts)).toBe(false);
+        recordAnswer(facts, 'おわり');
+        recordAnswer(facts, 'やあ');
+        expect(passes(condition, facts)).toBe(true);
+        expect(validateGoal([{ type: 'answered' }])).toEqual(['goal[0]: answered.value must be a matcher']);
+    });
+
+    test('said.variable without a name looks only at the variables the script itself has set', () => {
+        const condition = { type: 'said', text: '大吉', variable: { value: 1 } };
+        const say = (setName) => {
+            const facts = createFacts();
+            const run = startRun(facts, { trigger: clicked, targetId: 'cat' });
+            recordExecution(facts, run, 'data_setvariableto', { VARIABLE: setName, VALUE: 1 });
+            recordSay(facts, { targetId: 'cat', text: '大吉', variables: { 変数: 1, うらない: 2, くじ: 1 }, run });
+            return facts;
+        };
+        expect(passes(condition, say('くじ'))).toBe(true);
+        expect(passes(condition, say('うらない'))).toBe(false);
+        const noRun = createFacts();
+        recordSay(noRun, { targetId: 'cat', text: '大吉', variables: { 変数: 1 } });
+        expect(passes(condition, noRun)).toBe(false);
+    });
+
+    test('variable.except leaves out the shared variable, and includesVariable: true takes any other answer', () => {
+        const facts = createFacts();
+        recordAnswer(facts, 'たろう');
+        recordAnswer(facts, 'やあ');
+        const name = { type: 'variable', fromAnswer: true, except: ['メッセージ', 'message'] };
+        expect(passes(name, facts, projectOf({ メッセージ: 'やあ' }))).toBe(false);
+        expect(passes(name, facts, projectOf({ メッセージ: 'やあ', あだな: 'たろう' }))).toBe(true);
+        const joined = { type: 'variable', name: 'メッセージ', value: /[：:]/, includesVariable: true };
+        expect(passes(joined, facts, projectOf({ メッセージ: 'たろう：やあ', あだな: 'たろう' }))).toBe(true);
+        // 作っただけの変数（0）や、決まった名前では通さない
+        expect(passes(joined, facts, projectOf({ メッセージ: 'シマラビ：10', 変数: 0 }))).toBe(false);
+        expect(passes(joined, facts, projectOf({ メッセージ: 'シマラビ：やあ', あだな: 'たろう' }))).toBe(false);
+        expect(validateGoal([{ ...name, except: 1 }])).toEqual([
+            'goal[0]: variable.except must be a variable name or an array of names',
+        ]);
+    });
+
+    test('uses.lastAfter: the block ran again after the other one', () => {
+        const condition = {
+            type: 'uses',
+            blocks: [{ opcode: 'sensing_askandwait', lastAfter: ['looks_say', 'looks_sayforsecs'] }],
+        };
+        const facts = createFacts();
+        const run = startRun(facts, { trigger: flag, targetId: 'cat' });
+        recordExecution(facts, run, 'sensing_askandwait', { QUESTION: 'a' });
+        expect(passes(condition, facts)).toBe(false);
+        recordExecution(facts, run, 'looks_sayforsecs', { MESSAGE: 'no' });
+        expect(passes(condition, facts)).toBe(false);
+        recordExecution(facts, run, 'sensing_askandwait', { QUESTION: 'a' });
+        expect(passes(condition, facts)).toBe(true);
+        expect(validateGoal([{ type: 'uses', blocks: [{ opcode: 'a', lastAfter: 1 }] }])).toEqual([
+            'goal[0].blocks[0]: lastAfter must be an opcode or an array of opcodes',
+        ]);
+    });
+
+    test('said.after: said after the other block ran in the same script', () => {
+        const condition = { type: 'said', equalsAnswer: true, after: ['control_repeat_until', 'control_forever'] };
+        const facts = createFacts();
+        const run = startRun(facts, { trigger: flag, targetId: 'cat' });
+        const say = (text) => {
+            recordExecution(facts, run, 'looks_say', { MESSAGE: text });
+            recordSay(facts, { targetId: 'cat', text, run });
+        };
+        recordAnswer(facts, 'a');
+        say('a');
+        recordExecution(facts, run, 'control_repeat_until', {});
+        expect(passes(condition, facts)).toBe(false);
+        // 言ったスクリプトが分からないとき
+        recordSay(facts, { targetId: 'cat', text: 'a' });
+        expect(passes(condition, facts)).toBe(false);
+        say('a');
+        expect(passes(condition, facts)).toBe(true);
+        expect(validateGoal([{ type: 'said', text: 'a', after: 1 }])).toEqual([
+            'goal[0]: said.after must be an opcode or an array of opcodes',
+        ]);
+    });
+
+    test('forgetSenders: a name sent by mistake can come from the other side after the program is changed', () => {
+        const condition = {
+            type: 'uses',
+            trigger: { hat: 'event_whenbroadcastreceived', message: 'm', sentBy: 'remote' },
+            blocks: [],
+        };
+        const facts = createFacts();
+        recordExecution(facts, startRun(facts, { trigger: clicked, targetId: 'cat' }), 'event_broadcast', {
+            BROADCAST_OPTION: 'm',
+        });
+        recordStart(facts, { trigger: received('m'), targetId: 'cat' });
+        expect(passes(condition, facts)).toBe(false);
+        // まだ送るプログラムなら、記録を残す
+        forgetSenders(facts, ['M']);
+        recordStart(facts, { trigger: received('m'), targetId: 'cat' });
+        expect(passes(condition, facts)).toBe(false);
+        forgetSenders(facts, ['other']);
+        expect(passes(condition, facts)).toBe(false);
+        recordStart(facts, { trigger: received('m'), targetId: 'cat' });
+        expect(passes(condition, facts)).toBe(true);
     });
 });

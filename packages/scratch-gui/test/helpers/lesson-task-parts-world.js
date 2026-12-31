@@ -51,7 +51,7 @@ export class World {
      * スクリプトを 1 本始める。戻り値の関数を続けて呼んで、動いたブロックを書く。
      * @param {string} hat - ハットの opcode。
      * @param {object} [options] - `{fields, target, stage, added, click, palette}`。
-     * @returns {object} `{does, say, sayForSecs, ask, set}`。どれも自分を返す。
+     * @returns {object} `{does, say, sayForSecs, send, ask, set}`。どれも自分を返す。
      */
     run(hat, { fields = {}, target = 'cat', stage = false, added = false, click = false, palette = false } = {}) {
         // 本物の見張りと同じく、動くたびに判定して、できたことを覚える
@@ -70,17 +70,30 @@ export class World {
             for (let i = 0; i < times; i += 1) recordExecution(this.facts, run, opcode, args);
             return script;
         };
-        const speak = (opcode, text) => {
+        // remoteValues は、そのとき相手（練習相手）から届いていた変数の値
+        const bubble = (text, remoteValues) =>
+            recordSay(this.facts, {
+                targetId: target,
+                isStage: stage,
+                text,
+                variables: this.variables(),
+                run,
+                remoteValues,
+            });
+        const speak = (opcode, text, remoteValues) => {
             does(opcode, { MESSAGE: text });
-            recordSay(this.facts, { targetId: target, isStage: stage, text, variables: this.variables(), run });
+            bubble(text, remoteValues);
             return script;
         };
         const script = {
             does,
-            say: (text) => speak('looks_say', text),
-            sayForSecs: (text) => speak('looks_sayforsecs', text),
+            say: (text, remoteValues) => speak('looks_say', text, remoteValues),
+            sayForSecs: (text, remoteValues) => speak('looks_sayforsecs', text, remoteValues),
+            send: (name, opcode = 'event_broadcast') => does(opcode, { BROADCAST_OPTION: name }),
             ask: (question, answer) => {
                 does('sensing_askandwait', { QUESTION: question });
+                // 質問は、吹き出しに出る
+                bubble(question);
                 if (typeof answer !== 'undefined') recordAnswer(this.facts, answer);
                 return script;
             },

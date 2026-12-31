@@ -307,6 +307,11 @@
     line-height: 1.9;
 }
 
+/* 下の行（［ヒントを見る］）を下のふちに付ける分、パネルの下の余白は、その行に持たせる */
+.not-yet-panel {
+    padding-bottom: 0;
+}
+
 /*
     縦の短い画面（スマホの横）では、長い課題でも下のヒントのボタンまで入るように、行と余白を詰め、パネルを画面の下の近くまで
     伸ばせるようにする（60vh のままだと、667×320 で長い課題のヒントのボタンが隠れる）
@@ -315,7 +320,7 @@
     .not-yet-panel {
         gap: 0.375rem;
         max-height: calc(100vh - 3rem);
-        padding: 0.5rem 0.75rem;
+        padding: 0.5rem 0.75rem 0;
     }
 
     .full-text-text-marked {
@@ -325,6 +330,8 @@
 
 /* 初めてまだの 1 か所。色だけに頼らず、下線と「まだ」の字も付ける */
 .not-yet-words {
+    /* 下の行に隠れない所まで送る（パネルを開いたとき） */
+    scroll-margin: 0.5rem 0 6rem;
     padding: 0.125rem 0.125rem 0;
     border-radius: 0.1875rem 0.1875rem 0 0;
     border-bottom: 0.25rem solid $color-not-yet-line;
@@ -351,12 +358,24 @@
     font-size: 0.65em;
 }
 
+/* 文が長くてパネルの中がスクロールになっても、下にとどまる */
 .not-yet-help {
+    position: sticky;
+    bottom: 0;
+    align-self: stretch;
+    padding: 0.25rem 0 0.625rem;
+    background-color: $ui-white;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 0.5rem 1.25rem;
     font-size: clamp(0.8125rem, 1.4vw, 0.9375rem);
+}
+
+/* 相手を待つ所の 1 行。ほかの文とボタンの上に、1 行で出す */
+.not-yet-partner {
+    flex-basis: 100%;
+    font-weight: $font-weight-bold;
 }
 
 .not-yet-hint {

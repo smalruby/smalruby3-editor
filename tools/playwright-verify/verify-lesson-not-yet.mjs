@@ -1,8 +1,9 @@
 // 課題バーの［どこがまだ？］（docs/lessons/README.md の「レッスンモード」）の画面の確かめ。
-//   node tools/playwright-verify/on-preview.mjs --pr <PR> tools/playwright-verify/verify-lesson-not-yet.mjs [flow|time|programmer|sizes]
+//   node tools/playwright-verify/on-preview.mjs --pr <PR> tools/playwright-verify/verify-lesson-not-yet.mjs [flow|time|programmer|chat|sizes]
 // flow: 出る・出ない / マウス・タッチ・キーボードでの開け閉め / ヒントに戻る / 「できた！」で消える / 計測。
 // time: 動き続ける作品（10 秒）・「聞いて待つ」（数えない）・チャット 2-2（15 秒）。
 // programmer: 「きょうからプログラマー」0-6・2-1・3-3 を、まちがいから直して「できた！」まで動かす。
+// chat: 「チャットをつくろう」1-2（答え続ける作品）・4-3（相手を待つ 1 行・役の変更・保存して読みこんだあと）。
 // sizes: 3 つの大きさ × 3 つの言語のはみ出しと、課題バーの高さ。画像は SHOTS（既定 tmp/lesson-not-yet）に出す。
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
@@ -12,7 +13,7 @@ const BASE = (process.env.BASE_URL || "http://localhost:8601").replace(
     "",
 );
 const SHOTS = process.env.SHOTS || "tmp/lesson-not-yet";
-const PARTS = process.argv[2] ? [process.argv[2]] : ["flow", "time", "programmer", "sizes"];
+const PARTS = process.argv[2] ? [process.argv[2]] : ["flow", "time", "programmer", "chat", "sizes"];
 mkdirSync(SHOTS, { recursive: true });
 
 const byId = (name) => `[data-testid="${name}"]`;
@@ -76,7 +77,8 @@ const start = async (page, id) => {
     await page.waitForSelector(byId("lesson-task-bar"));
     await page.waitForTimeout(1500);
 };
-// 編集中のスプライトのプログラムを、この並びのスクリプト 1 本に入れかえる（[opcode, inputs, fields]。c = 中に入れる並び）
+// 編集中のスプライトのプログラムを、この並びのスクリプト 1 本に入れかえる（{opcode, text, fields, inner, condition}。
+// text = 入力（文字・数・値のブロック）、inner = 中に入れる並び）
 const program = (page, list) =>
     page.evaluate(async (blocks) => {
         const { vm } = window.smalruby;
@@ -89,12 +91,17 @@ const program = (page, list) =>
         const add = (items, parent) => {
             let prev = parent;
             const ids = items.map(() => `v${Date.now()}${(n += 1)}`);
-            items.forEach(({ opcode, text = {}, inner, condition }, i) => {
+            items.forEach(({ opcode, text = {}, fields = {}, inner, condition }, i) => {
                 const block = {
                     id: ids[i],
                     opcode,
                     inputs: {},
-                    fields: {},
+                    fields: Object.fromEntries(
+                        Object.entries(fields).map(([name, field]) => [
+                            name,
+                            { name, ...field },
+                        ]),
+                    ),
                     next: ids[i + 1] || null,
                     parent: prev,
                     shadow: false,
@@ -104,6 +111,16 @@ const program = (page, list) =>
                 };
                 out.push(block);
                 Object.entries(text).forEach(([name, value]) => {
+                    // 値のブロック（変数・答え・センサーの値）を入れる
+                    if (value && value.opcode) {
+                        const reporter = add([value], ids[i]);
+                        block.inputs[name] = {
+                            name,
+                            block: reporter,
+                            shadow: null,
+                        };
+                        return;
+                    }
                     const id = `${ids[i]}${name}`;
                     const isNumber = typeof value === "number";
                     out.push({
@@ -387,7 +404,14 @@ const measure = (page) =>
             const hint = document
                 .querySelector('[data-testid="lesson-task-bar-not-yet-hint"]')
                 .getBoundingClientRect();
+            const mark = document
+                .querySelector('[data-testid="lesson-task-bar-not-yet-mark"]')
+                .getBoundingClientRect();
+            const help = document
+                .querySelector('[data-testid="lesson-task-bar-not-yet-hint"]')
+                .parentElement.getBoundingClientRect();
             return {
+                markInView: mark.top >= rect.top && mark.bottom <= help.top,
                 bar: bar.height,
                 buttonInBar:
                     button.left >= bar.left &&
@@ -408,14 +432,16 @@ const measure = (page) =>
         },
         [PANEL, BUTTON],
     );
-const checkSize = async (page, name) => {
+// 長い文（long）では、パネルの中がスクロールになってよい。印と［ヒントを見る］は、いつも見えている
+const checkSize = async (page, name, long) => {
     const m = await measure(page);
     check(
         `${name}: はみ出さない・課題バー 40px`,
         m.bar === 40 &&
             m.buttonInBar &&
             m.panelInWindow &&
-            m.noScroll &&
+            (m.noScroll || long) &&
+            m.markInView &&
             m.hintInPanel &&
             !m.pageScroll,
         m,
@@ -503,6 +529,168 @@ const programmer = async () => {
     await page.context().close();
 };
 
+// 出ている質問に答える
+const answer = async (page, text) => {
+    const input = page.locator('[class*="question_question-input"] input');
+    await input.fill(text);
+    await input.press("Enter");
+    await page.waitForTimeout(300);
+};
+const stop = (page) => page.evaluate(() => window.smalruby.vm.stopAll());
+const markText = async (page) =>
+    (await appears(page, MARK)) ? page.locator(MARK).innerText() : null;
+
+const chat = async () => {
+    const page = await newPage({ viewport: { width: 1300, height: 600 } });
+    await load(page);
+    const PARTNER_LINE = byId("lesson-task-bar-not-yet-partner");
+
+    // 1-2: 止まらずに聞き続ける作品
+    await start(page, "chat-l1-repeat");
+    await page.evaluate(() =>
+        window.smalruby.vm.runtime
+            .getTargetForStage()
+            .createVariable("verify-v", "シマラビのメッセージ", ""),
+    );
+    const VARIABLE = { VARIABLE: { id: "verify-v", value: "シマラビのメッセージ" } };
+    const ask = (question) => ({
+        opcode: "sensing_askandwait",
+        text: { QUESTION: question },
+    });
+    const repeat = (question) => [
+        FLAG_HAT,
+        ask("メッセージを入力"),
+        {
+            opcode: "control_forever",
+            inner: [
+                {
+                    opcode: "data_setvariableto",
+                    fields: VARIABLE,
+                    text: { VALUE: { opcode: "sensing_answer" } },
+                },
+                ask(question),
+            ],
+        },
+    ];
+    await program(page, repeat("メッセージを入力"));
+    await flag(page);
+    await answer(page, "あ");
+    await answer(page, "い");
+    check("1-2: 2 回答えただけでは出ない", (await count(page, BUTTON)) === 0);
+    await answer(page, "う");
+    check("1-2: 3 回答えても聞くだけなら出る", await appears(page, BUTTON));
+    await page.click(BUTTON);
+    const asked = await markText(page);
+    check(
+        "1-2: 質問に変数を入れ忘れた所に印",
+        asked === "(シマラビのメッセージ) と聞いて待つ",
+        asked,
+    );
+    check("1-2: 相手を待つ 1 行は無い", (await count(page, PARTNER_LINE)) === 0);
+    await page.screenshot({ path: `${SHOTS}/chat-repeat.png` });
+    await page.keyboard.press("Escape");
+    await program(page, repeat({ opcode: "data_variable", fields: VARIABLE }));
+    await flag(page);
+    await answer(page, "あ");
+    await answer(page, "い");
+    check("1-2: 変数を入れると「できた！」", await appears(page, TOAST));
+
+    // 4-3: 相手を待つ所。始めの作品のまま送って止める
+    const receive = (name) => ({
+        opcode: "event_whenbroadcastreceived",
+        fields: {
+            BROADCAST_OPTION: {
+                id: "verify-m",
+                value: name,
+                variableType: "broadcast_msg",
+            },
+        },
+    });
+    const sendAndStop = async () => {
+        await flag(page);
+        await page.waitForTimeout(300);
+        await answer(page, "やあ");
+        await stop(page);
+        await appears(page, BUTTON);
+        await page.click(BUTTON);
+        return markText(page);
+    };
+    await start(page, "chat-l4-both-ways");
+    const waiting = await sendAndStop();
+    check(
+        "4-3: 受け取る所に印",
+        waiting === "メッセージ「シマネコのメッセージ」を受け取ったら",
+        waiting,
+    );
+    check(
+        "4-3: 相手から送ってもらう 1 行",
+        (await count(page, PARTNER_LINE)) === 1 &&
+            (await page.locator(PARTNER_LINE).innerText()) ===
+                "相手（練習相手）から送ってもらおう。",
+    );
+    await page.screenshot({ path: `${SHOTS}/chat-partner.png` });
+    await page.keyboard.press("Escape");
+
+    // 役を変えて始めなおす
+    await page.click(byId("lesson-task-bar-role-shimacat"));
+    await page.waitForTimeout(1500);
+    if (await count(page, byId("confirm-dialog-confirm")))
+        await page.click(byId("confirm-dialog-confirm"));
+    await page.waitForTimeout(1500);
+    check("4-3: 役を変えると、ボタンは消える", (await count(page, BUTTON)) === 0);
+    const swapped = await sendAndStop();
+    check(
+        "4-3: シマネコの役でも、同じ意味の所に印",
+        swapped === "メッセージ「シマラビのメッセージ」を受け取ったら",
+        swapped,
+    );
+    await page.keyboard.press("Escape");
+
+    // 保存した作品を読みこんで続ける（スプライトの id が変わる）
+    await page.evaluate(async () => {
+        const { vm } = window.smalruby;
+        await vm.loadProject(vm.toJSON());
+        const other = vm.runtime.targets.find(
+            (t) => !t.isStage && t.id !== vm.editingTarget.id,
+        );
+        vm.setEditingTarget(other.id);
+        vm.runtime
+            .getTargetForStage()
+            .createVariable("verify-m", "シマラビのメッセージ", "broadcast_msg");
+    });
+    await page.waitForTimeout(800);
+    const NAME = "シマラビのメッセージ";
+    await program(page, [
+        receive(NAME),
+        {
+            opcode: "looks_say",
+            text: {
+                MESSAGE: {
+                    opcode: "meshV2_getSensorValue",
+                    text: { NAME },
+                },
+            },
+        },
+    ]);
+    await page.waitForTimeout(500);
+    const send = page.locator(byId("lesson-practice-partner-button")).first();
+    if (!(await count(page, byId("lesson-practice-partner-button"))))
+        await page.click(byId("lesson-practice-partner-open"));
+    await send.click();
+    check(
+        "4-3: 読みこんで続け、相手から届くと「できた！」",
+        await appears(page, TOAST),
+    );
+    await page.screenshot({ path: `${SHOTS}/chat-done.png` });
+    await page.context().close();
+};
+
+// 文が長く、パネルの中がスクロールになることがあるもの
+const LONG = new Set([
+    "chat-l4-group",
+    "chat-l5-read-receipt",
+    "chat-l5-auto-reply",
+]);
 const sizes = async () => {
     const wide = { ja: "pc", "ja-Hira": "hira", en: "en" };
     for (const phone of [false, true]) {
@@ -524,6 +712,11 @@ const sizes = async () => {
                 ["blocks-l0-change-number", "N"],
                 ["blocks-l3-catch", "C"],
                 ["chat-l4-send-once", "R"],
+                // 相手を待つ 1 行の付くもの（いちばん長い文も）
+                ["chat-l5-read-receipt", "P"],
+                ["chat-l5-auto-reply", "A"],
+                // 印が文の終わりのほうに付くもの
+                ["chat-l4-group", "G"],
             ]) {
                 if (!phone)
                     await page.setViewportSize({ width: 1300, height: 600 });
@@ -552,6 +745,11 @@ const sizes = async () => {
                     await page
                         .locator('[class*="question_question-input"] input')
                         .press("Enter");
+                // 答えを待ち続ける作品は、止める
+                if (/^chat-l[45]/.test(id)) {
+                    await page.waitForTimeout(300);
+                    await stop(page);
+                }
                 await appears(page, BUTTON);
                 if (phone) await page.tap(BUTTON);
                 else await page.click(BUTTON);
@@ -565,7 +763,11 @@ const sizes = async () => {
                 for (const [view, size] of views) {
                     if (size) await page.setViewportSize(size);
                     await page.waitForTimeout(200);
-                    await checkSize(page, `${view} ${locale} ${id}`);
+                    await checkSize(
+                        page,
+                        `${view} ${locale} ${id}`,
+                        LONG.has(id),
+                    );
                     await page.screenshot({
                         path: `${SHOTS}/${view}${tag}-${locale}.png`,
                     });
@@ -590,7 +792,7 @@ const sizes = async () => {
     }
 };
 
-for (const part of PARTS) await { flow, time, programmer, sizes }[part]();
+for (const part of PARTS) await { flow, time, programmer, chat, sizes }[part]();
 await browser.close();
 console.log(failures ? `NG ${failures} 件` : "すべて OK");
 process.exit(failures ? 1 : 0);

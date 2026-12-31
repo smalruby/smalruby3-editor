@@ -1538,6 +1538,7 @@ export default {
     'gui.lessonTaskBar.notYetTag': 'まだ',
     'gui.lessonTaskBar.done': 'できた',
     'gui.lessonTaskBar.notYetHelp': '「まだ」の ところを よもう。つくってあるなら、もういちど ためしてみよう。',
+    'gui.lessonTaskBar.notYetPartner': 'あいて（れんしゅうあいて）から おくってもらおう。',
     'gui.lessonTaskBar.notYetHint': 'ヒントを みる',
     'gui.lessonPartNames.taskBar': 'かだいバー',
     'gui.lessonPartNames.hint': 'ヒント',

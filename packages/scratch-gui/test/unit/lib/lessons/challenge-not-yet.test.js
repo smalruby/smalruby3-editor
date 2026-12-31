@@ -114,4 +114,27 @@ describe('when the student ran the program and "You did it!" did not come', () =
         await sleep(200);
         expect(ctx.notYetCount()).toBe(0);
     }, 20000);
+
+    // チャットは止まらず、ずっと答えを待つ
+    test('a program that keeps asking tells after the third answer, and a right one is done before that', async () => {
+        const chat = (question) =>
+            'when_flag_clicked do\n  ask("メッセージを入力")\n  loop do\n    $シマラビのメッセージ = answer\n' +
+            `    ask(${question})\n  end\nend\n`;
+        const wrong = await prepare('chat-l1-repeat', chat('"メッセージを入力"'));
+        vm.greenFlag();
+        await wrong.answer('あ');
+        await wrong.answer('い');
+        await sleep(200);
+        expect(wrong.notYetCount()).toBe(0);
+        await wrong.answer('う');
+        expect(await until(() => wrong.notYetCount() === 1, 1000)).toBe(true);
+        quitVm(vm);
+
+        const right = await prepare('chat-l1-repeat', chat('$シマラビのメッセージ'));
+        vm.greenFlag();
+        await right.answer('あ');
+        await right.answer('い');
+        expect(await until(right.isSatisfied, 1000)).toBe(true);
+        expect(right.notYetCount()).toBe(0);
+    }, 20000);
 });

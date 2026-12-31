@@ -2287,6 +2287,7 @@ export default {
     'gui.lessonTaskBar.notYetTag': 'Not yet',
     'gui.lessonTaskBar.done': 'Done',
     'gui.lessonTaskBar.notYetHelp': 'Read the part marked "Not yet". If you already made it, try it once more.',
+    'gui.lessonTaskBar.notYetPartner': 'Have the other side (or the practice partner) send it.',
     'gui.lessonTaskBar.notYetHint': 'See the hint',
     'gui.lessonPartNames.taskBar': 'Task bar',
     'gui.lessonPartNames.hint': 'Hint',

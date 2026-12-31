@@ -2614,6 +2614,7 @@ export default {
     'gui.lessonTaskBar.notYetTag': 'まだ',
     'gui.lessonTaskBar.done': 'できた',
     'gui.lessonTaskBar.notYetHelp': '「まだ」の所を読もう。作ってあるなら、もう一度ためしてみよう。',
+    'gui.lessonTaskBar.notYetPartner': '相手（練習相手）から送ってもらおう。',
     'gui.lessonTaskBar.notYetHint': 'ヒントを見る',
     'gui.lessonPartNames.taskBar': '課題バー',
     'gui.lessonPartNames.hint': 'ヒント',
