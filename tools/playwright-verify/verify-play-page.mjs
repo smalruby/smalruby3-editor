@@ -162,7 +162,7 @@ const mockShares = async (project, page = mainPage) => {
         const request = route.request();
         if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
         const { code } = request.postDataJSON() || {};
-        if (!available || (code && code.replace(/\s/g, '').toLowerCase() !== 'abcd2345')) {
+        if (!available || (code && code !== 'ljkd2345')) {
             return route.fulfill({ status: 404, headers: cors, json: { reason: 'unavailable' } });
         }
         return route.fulfill({ headers: cors, json: { projectName: 'ばんごはんチャット', projectUrl } });
@@ -170,7 +170,7 @@ const mockShares = async (project, page = mainPage) => {
     return {
         issue: async () => {
             available = true;
-            return { shareId: 'share1', code: 'abcd2345' };
+            return { shareId: 'share1', code: 'ljkd2345' };
         },
         stop: async () => {
             available = false;
@@ -333,7 +333,10 @@ try {
     await page.getByText('いまは、開けません').waitFor({ timeout: 30000 });
     check('期限が切れると「いまは、開けません」', !(await start.isVisible()));
     await shot('unavailable');
-    const again = await shares.issue();
+    // 合言葉の l を、I や 1 と読みちがえても開けることを見るので、l が入るまで出しなおす（入る確率は約 22%。出せるのは 1 分に 20 回まで）
+    let again = await shares.issue();
+    for (let tries = 1; !again.code.includes('l') && tries < 18; tries++) again = await shares.issue();
+    check('l の入った合言葉が出た', again.code.includes('l'));
 
     await page.goto(`${BASE_URL}/404.html`);
     await page.goto(`${BASE_URL}/play/`);
@@ -347,6 +350,17 @@ try {
     await page.getByRole('button', { name: '開く' }).tap();
     await start.waitFor({ timeout: 30000 });
     check('合言葉で開ける', true);
+    for (const misread of ['I', '1', 'Ｉ']) {
+        await page.goto(`${BASE_URL}/404.html`);
+        await page.goto(`${BASE_URL}/play/`);
+        await field.fill(again.code.replaceAll('l', misread));
+        await page.getByRole('button', { name: '開く' }).tap();
+        await start.waitFor({ timeout: 30000 });
+        check(`l を ${misread} と打っても開ける`, await page.getByRole('heading', { name: 'ばんごはんチャット' }).isVisible());
+        await page.reload();
+        await start.waitFor({ timeout: 30000 });
+        check(`l を ${misread} と打って開いたあと、再読み込みでも開ける`, true);
+    }
 
     await page.goBack();
     check('ブラウザの戻るで、前のページに戻る', page.url().endsWith('/404.html'), page.url());
