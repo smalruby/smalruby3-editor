@@ -32,3 +32,20 @@
 | 押した・押せない | — | |
 
 キーボード: Tab で入るのは選ばれたタブだけ（ほかは `tabIndex=-1` のロービング）。左右の矢印で同じ並びのタブへフォーカスが動き（端で反対側へ回る）、Home・End で最初・最後へ。選ぶのは Enter / Space（手動で選ぶ方式。タブを選ぶとメンバーの取得などが始まる画面があるので、矢印だけでは選ばない）。並びの中のタブではないボタン（⋮ など）は矢印では飛ばす。
+
+### 紫の帯の中のタブ（`ClassroomTab` の `onPrimary`）
+
+クラスの中のタブ（［ストリーム］［授業］［いまの様子］［採点］・`classroom-modal/teacher-class-tabs.jsx` の `inHeader`）は、幅 1024px 以上のとき、クラス管理の紫のヘッダー（`$color-primary`）の中に、帯の高さいっぱいで置く。どの画面でも同じ場所にあるので、✕ で戻らずに移れる。`$color-action` は紫の上で 1:1 ほどになり読めないので、上の表の青は使わない。
+
+| 状態 | 値 | トークン |
+|---|---|---|
+| 並び（`.tab-list-on-primary`・`role="tablist"`） | 帯の高さいっぱい（50px）・タブの間は空けない・下の線は引かない | |
+| ふつう（`.tab-on-primary`） | 地なし・余白は左右 1rem・文字 14px の太字の白（帯の上で 4.7:1）。薄くしない（薄くすると 4.5:1 に足りない）。上と下に透明な 4px の線（文字を帯の真ん中に置くため） | `$color-surface`・`$size-tab-indicator-on-primary` |
+| ホバー | 地を少し暗く | `$color-tab-on-primary-hover` |
+| 選ばれた（`.tab-on-primary-selected`・`aria-selected="true"`） | 下に白い 4px の線・地を暗く（文字は 5.7:1） | `$color-surface`・`$color-tab-on-primary-selected` |
+| フォーカス | `:focus-visible` で `outline: 2px solid $color-surface; outline-offset: -4px`（帯からはみ出さないよう内側） | `$color-surface` |
+| 押せない（`disabled`） | 全体を 60% に薄く | |
+
+- キーボードは「クラス管理のタブ」と同じ。選ばれたタブが無い画面（クラスの設定）では、先頭のタブに Tab で入る（`focusable`）。
+- 画面を移ってもタブの左端が動かないように、タブより左の幅はクラス名だけで決める（右の空きで伸び縮みさせない）。
+- 1023px 以下では帯に入りきらないので、本文の上の行に「クラス管理のタブ」の形で出す。
