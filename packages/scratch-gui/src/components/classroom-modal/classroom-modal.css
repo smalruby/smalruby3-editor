@@ -7821,6 +7821,8 @@ $seat-tile-min: 36px;
 @media (max-width: 1023px) {
     .close-row-asking {
         flex-wrap: wrap;
+        /* 縦に並べた枠の中で縮むと、2 行目が下の欄の裏に回って押せない。 */
+        flex-shrink: 0;
     }
 
     .close-row-asking .close-row-heading {
