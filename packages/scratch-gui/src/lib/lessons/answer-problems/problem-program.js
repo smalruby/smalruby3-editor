@@ -70,22 +70,37 @@ export const tableOf = async (course, step) => {
     return { names: owner.names || owner.probe.cols, given: owner.given, rows: record.rows, record };
 };
 
+// 「途中の値」: `line` の行が `time` 回めに終わった直後の `col` の値。表と同じ記録（`probe`）から取る
+const valueOnTheWay = async (source, { line, time, col }) => {
+    const { rows, error } = await runProgram(source, { probe: { line, cols: [col] } });
+    return !error && rows[time - 1] ? rows[time - 1][0] : null;
+};
+
 /**
- * 記録から、問いごとの回数を取り出す。
- * @param {object} record - 動かした記録（`runProgram`）。
- * @param {Array<{of: string, line: number}>} questions - 回数の問い。
- * @returns {Array<number>} 問いごとの回数（一度も動かない行は 0）。
+ * 回数の問題の答えと、もとのプログラムを動かした記録。
+ * @param {object} course - 問題のコース。
+ * @param {object} step - 回数の問題。
+ * @returns {Promise<{answers: Array, record: object}>} 問いごとの答え（回数は、一度も動かない行なら 0。途中の値は、その時が
+ *   来なければ null）と、記録（`runProgram`）。
  */
-export const countsIn = (record, questions) => questions.map(({ of, line }) => record[of][line] || 0);
+export const answerQuestions = async (course, step) => {
+    const source = sourceOf(course, programOf(course, step));
+    const record = await runProgram(source);
+    const answers = [];
+    for (const question of step.questions) {
+        const { of, line } = question;
+        answers.push(of === 'value' ? await valueOnTheWay(source, question) : record[of][line] || 0);
+    }
+    return { answers, record };
+};
 
 /**
  * 回数の問題の答え。
  * @param {object} course - 問題のコース。
  * @param {object} step - 回数の問題。
- * @returns {Promise<Array<number>>} 問いごとの回数（一度も動かない行は 0）。
+ * @returns {Promise<Array>} 問いごとの答え（`answerQuestions`）。
  */
-export const countAnswers = async (course, step) =>
-    countsIn(await runProgram(sourceOf(course, programOf(course, step))), step.questions);
+export const countAnswers = async (course, step) => (await answerQuestions(course, step)).answers;
 
 /**
  * 正しいプログラム（空欄を正しく埋めたもの・書きかえの答え）。

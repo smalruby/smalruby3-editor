@@ -1,9 +1,9 @@
 // 答えを書く問題（docs/lessons/README.md の「答えを書く問題」）の画面の確かめ: 表・回数・空欄・書きかえ。
-//   node tools/playwright-verify/on-preview.mjs --pr <PR> tools/playwright-verify/verify-lesson-answer.mjs [basic|blank|edit|keyboard|save|submit|open|run|sizes|start|languages|english|studuino|end|phone|counts|task|baseline]
+//   node tools/playwright-verify/on-preview.mjs --pr <PR> tools/playwright-verify/verify-lesson-answer.mjs [basic|blank|edit|keyboard|save|submit|open|run|sizes|value|start|languages|english|studuino|end|phone|counts|task|baseline]
 // 画面の画像は SHOTS（既定 tmp/lesson-answer）に出す。basic: 答える前・タブ・読むだけ・答え合わせ / run: ▶ と旗・コンソール・止める /
-// blank・edit: 空欄を選ぶ・書きかえる / keyboard: キーボードだけで 19 問 / save: 途中の保存と自動保存（4 種類 × 3 つの時点）/
+// blank・edit: 空欄を選ぶ・書きかえる / keyboard: キーボードだけで全部の問題 / save: 途中の保存と自動保存（4 種類 × 3 つの時点）/
 // submit: 課題のレッスンの途中での提出（API は代わりのもの）/ open: 途中でほかの作品を開いたとき /
-// sizes: 19 問 × 3 つの大きさ / start: 作品があるときの始め方・おえたとき・もとの幅。
+// sizes: 全部の問題 × 3 つの大きさ / value: 「途中の値」の問い / start: 作品があるときの始め方・おえたとき・もとの幅。
 // languages: 表示の言語を替えたとき・英語の表示で始めたとき・止まった理由の文（英語・にほんご）。
 // english [library|lesson|leave|switch]: 英語の表示で、コースの出し分け / 課題から始める・おえる・タブを移る・読み直す / コースを開かずにクラスから出る /
 //   コースを開かずに日本語から英語へ替える。
@@ -19,14 +19,28 @@ const PART = process.argv[2] || 'basic';
 mkdirSync(SHOTS, { recursive: true });
 
 const RULE = 'いまは日本語タブだけ使えます。「レッスンをおえる」を押すと、ほかのタブも使えます';
-const TABLES = ['trace-table-l1', 'trace-table-l2', 'trace-table-l3', 'array-index-l1', 'array-index-l2', 'array-index-l3'];
-const COUNTS = ['trace-table-l1', 'trace-table-l2', 'trace-table-l3'];
-const PROBLEMS = TABLES.flatMap((lesson) => [
-    `${lesson}-table`,
-    ...(COUNTS.includes(lesson) ? [`${lesson}-count`] : []),
-    ...(['trace-table-l1', 'trace-table-l3'].includes(lesson) ? [] : [`${lesson}-blank`]),
-    `${lesson}-edit`,
-]);
+// レッスン → 問題の種類（並びの順）
+const LESSONS = {
+    'trace-table-l1': ['table', 'count', 'edit'],
+    'trace-table-l2': ['table', 'count', 'blank', 'edit'],
+    'trace-table-l3': ['table', 'count', 'edit'],
+    'array-index-l1': ['table', 'blank', 'edit'],
+    'array-index-l2': ['table', 'blank', 'edit'],
+    'array-index-l3': ['table', 'blank', 'edit'],
+    'nested-loops-l1': ['table', 'count', 'edit'],
+    'nested-loops-l2': ['table', 'blank', 'edit'],
+    'nested-loops-l3': ['table', 'count', 'edit'],
+    'nested-loops-l4': ['table', 'count', 'blank'],
+    'nested-loops-l5': ['table', 'count', 'edit'],
+    'time-model-l1': ['table', 'blank', 'edit'],
+    'time-model-l2': ['table', 'blank', 'edit'],
+    'time-model-l3': ['table', 'count', 'edit'],
+};
+// COURSE=nested-loops,time-model のように、keyboard と sizes を流すコースをしぼれる
+const ONLY = (process.env.COURSE || '').split(',').filter(Boolean);
+const PROBLEMS = Object.entries(LESSONS)
+    .filter(([lesson]) => ONLY.length === 0 || ONLY.includes(lesson.replace(/-l\d$/, '')))
+    .flatMap(([lesson, kinds]) => kinds.map((kind) => `${lesson}-${kind}`));
 const pathOf = (problem) => {
     const lesson = problem.replace(/-[a-z]+$/, '');
     return `${lesson.replace(/-l\d$/, '')}/${lesson}/${problem}`;
@@ -641,7 +655,7 @@ const edit = async () => {
     await checkStopped('番号の外れ（そのまま ▶）', '04', []);
 };
 
-// マウスを使わずに、19 問を最後まで（答えは［答えを見て、まねる］で知り、［もう一度］で自分で書く）
+// マウスを使わずに、全部の問題を最後まで（答えは［答えを見て、まねる］で知り、［もう一度］で自分で書く）
 const keyboard = async () => {
     await open(PROBLEMS[0]);
     const active = () => page.evaluate(() => document.activeElement.dataset.testid || document.activeElement.dataset.field || document.activeElement.className);
@@ -1061,6 +1075,39 @@ const sizes = async () => {
             if (width === 1024) await shot(`1024-${problem}-seen`);
         }
         check(`${problem}: 答えたあと、結果と［次のチャレンジ］が見える所まで送る`, after.length === 0, after);
+    }
+};
+
+// 「途中の値」を答える問い（回数の問題の中）
+const value = async () => {
+    for (const [problem, right, last, unit, name] of [
+        ['nested-loops-l1-count', ['6', '3'], '6', '', 'kosu'],
+        ['time-model-l3-count', ['1', '8'], '0', '人', 'retsu'],
+    ]) {
+        await page.setViewportSize({ width: 1024, height: 600 });
+        await open(problem);
+        const units = await inputs().evaluateAll((all) => all.map((input) => (input.nextSibling ? input.parentElement.lastChild.textContent.trim() : '')));
+        check(`${problem}: 単位は「回」と「${unit}」`, units.join() === `回,${unit}`, units);
+        const answer = async (...values) => {
+            for (const [i, input] of (await inputs().all()).entries()) await input.fill(values[i]);
+            await page.click(id('check'));
+            await page.waitForTimeout(500);
+            return message();
+        };
+        const wrong = await answer(right[0], last);
+        await shot(`value-${problem}-wrong`);
+        check(`${problem}: 最後の値はまちがい。数え方ではなく、値の読み方を言う`,
+            wrong.includes('2 番めがちがいます') && wrong.includes(`${name} の値を読みましょう`) && !wrong.includes('回数を数え'), wrong);
+        const both = await answer('99', '99');
+        await shot(`value-${problem}-both`);
+        const fits = await page.evaluate(() => {
+            const panel = document.querySelector('[data-testid="lesson-answer-panel"]');
+            const box = document.querySelector('[data-testid="lesson-answer-message"]').getBoundingClientRect();
+            const { top, bottom } = panel.getBoundingClientRect();
+            return box.top >= top - 1 && box.bottom <= bottom + 1 && panel.scrollWidth <= panel.clientWidth;
+        });
+        check(`${problem}: 2 つともまちがえると両方を言い、1024×600 でも文が全部見える`, both.includes('回数を数え') && both.includes('値を読みましょう') && fits, [both, fits]);
+        check(`${problem}: 正しい値で正解`, (await answer(...right)).includes('正解です'));
     }
 };
 
@@ -1620,7 +1667,7 @@ const baseline = async () => {
     }
 };
 
-await { baseline, basic, blank, counts, edit, end, english, keyboard, languages, open: openAnother, phone, run, save, sizes, start, studuino, submit, task }[PART]();
+await { baseline, basic, blank, counts, edit, end, english, keyboard, languages, open: openAnother, phone, run, save, sizes, start, studuino, submit, task, value }[PART]();
 await browser.close();
 console.log(failures === 0 ? 'すべて OK' : `NG ${failures} 件`);
 process.exit(failures === 0 ? 0 : 1);

@@ -693,6 +693,7 @@ test/helpers/*
 !test/helpers/cut-text.js
 !test/helpers/menu-xpaths.js
 !test/helpers/ruby-helper.js
+!test/helpers/answer-problem-checks.js
 !test/helpers/smalruby-mock-state.js
 !test/helpers/teacher-escape-scope.jsx
 !test/helpers/dynamic-category-opcodes.js
@@ -843,6 +844,7 @@ test/unit/components/*
 !test/unit/components/lesson-answer-write.test.jsx
 !test/unit/components/lesson-answer-edit-words.test.js
 !test/unit/components/lesson-answer-stop-words.test.js
+!test/unit/components/lesson-answer-value.test.jsx
 !test/unit/components/lesson-tab-locked-message.test.jsx
 !test/unit/components/lesson-editor.test.jsx
 !test/unit/components/lesson-task-bar.test.jsx

@@ -2,7 +2,7 @@
 // 問題のデータの形の検査。単体テストで流す。新しい問題を足したときに、画面を開く前にまちがいが分かる。
 import { TAB_NAMES, limitsOf } from './lesson-limits';
 import { PROBLEM_KINDS } from './problem-kinds';
-import { countAnswers, fillBlanks, findStep, programOf, sourceOf, tableOf } from './problem-program';
+import { answerQuestions, fillBlanks, findStep, programOf, sourceOf, tableOf } from './problem-program';
 import { runProgram } from './run-program';
 
 export { PROBLEM_KINDS };
@@ -50,15 +50,35 @@ const checkTable = async (course, step, tell) => {
     else if (!given.flat().includes(0)) tell('given に、生徒が書く欄（0）がありません');
 };
 
+const isQuestion = ({ text, of, time, col, unit }) => {
+    if (!isText(text)) return false;
+    // 単位は空でもよいが、書き忘れと分けるため、必ず書く
+    if (of === 'value') return Number.isInteger(time) && time > 0 && isText(col) && typeof unit === 'string';
+    return ['count', 'checks'].includes(of);
+};
+
 const checkCount = async (course, step, tell) => {
     if (!(await isRunnable(course, programOf(course, step)))) tell('src か srcOf が無いか、途中で止まります');
     if (!step.showTable) tell('showTable に、いっしょに見せる表の問題の id が要ります');
     const questions = Array.isArray(step.questions) ? step.questions : [];
     if (questions.length === 0) tell('questions がありません');
-    else if (!questions.every(({ text, of }) => isText(text) && ['count', 'checks'].includes(of))) {
-        tell('questions に、問いの文（text）と、count か checks（of）が要ります');
-    } else if (programOf(course, step) && (await countAnswers(course, step)).includes(0)) {
-        tell('questions に、一度も動かない行の問いがあります');
+    else if (!questions.every(isQuestion)) {
+        tell(
+            'questions に、問いの文（text）と、count・checks・value（of）が要ります。value には time・col・unit も要ります',
+        );
+    } else if (programOf(course, step)) {
+        const { answers, record } = await answerQuestions(course, step);
+        const last = record.steps.length > 0 ? record.steps[record.steps.length - 1].vars : {};
+        questions.forEach(({ of, col }, i) => {
+            if (of !== 'value') {
+                if (answers[i] === 0) tell('questions に、一度も動かない行の問いがあります');
+            } else if (answers[i] === null) {
+                tell('questions に、その時が来ないか、値を取れない問いがあります');
+            } else if (answers[i] === last[col]) {
+                // 最後の値を書いても正解になり、途中を読めたかが分からない
+                tell('questions に、最後の値と同じ「途中の値」の問いがあります');
+            }
+        });
     }
 };
 

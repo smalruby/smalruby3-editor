@@ -29,9 +29,8 @@ import {
     tableFields,
 } from '../../lib/lessons/answer-problems/judge-answers';
 import { PROBLEM_KINDS } from '../../lib/lessons/answer-problems/problem-kinds';
-import { countsIn, programOf, sourceOf, tableOf } from '../../lib/lessons/answer-problems/problem-program';
+import { answerQuestions, tableOf } from '../../lib/lessons/answer-problems/problem-program';
 import { formatValue } from '../../lib/lessons/answer-problems/read-answer';
-import { runProgram } from '../../lib/lessons/answer-problems/run-program';
 import AnswerInput from './answer-input.jsx';
 import { answerMessage, lineLabel } from './answer-messages';
 import AnswerTable from './answer-table.jsx';
@@ -80,24 +79,24 @@ const describeTable = (intl, { fields, table }, { kind, keys }, values) => {
     return { title: t('wrongCell', place), notes: [[...givens, wrote].join(''), t('followCell')] };
 };
 
-// --- 回数を数える ---
+// --- 回数を数える・途中の値を読む ---
 
 const CountFields = ({ model, onChange, values, wrongKeys }) => {
     const intl = useIntl();
-    return model.questions.map(({ text }, index) => {
-        const key = String(index);
+    return model.fields.map(({ key, expected }, index) => {
+        const { of, text, unit } = model.questions[index];
         return (
             <div className={styles.question} key={key}>
                 <p className={styles.questionText}>{text}</p>
                 <AnswerInput
                     fieldKey={key}
-                    isNumeric
+                    isNumeric={typeof expected === 'number'}
                     isWrong={wrongKeys.includes(key)}
                     label={text}
                     value={values[key]}
                     onChange={onChange}
                 />{' '}
-                {intl.formatMessage(answerMessage('times'))}
+                {of === 'value' ? unit : intl.formatMessage(answerMessage('times'))}
             </div>
         );
     });
@@ -113,8 +112,17 @@ const describeCount = (intl, { questions }, { kind, keys }, values) => {
         return { title: t('notNumberCount', { number }), notes: [t('notNumberNote', { value })] };
     }
     const numbers = keys.map((key) => t('number', { number: Number(key) + 1 })).join(t('and'));
-    const line = lineLabel(questions[keys[0]].line);
-    return { title: t('wrongCount', { numbers }), notes: [t('followCount', { line })] };
+    // 数え方と、値の読み方は、それぞれ初めの 1 問の分だけを出す
+    const wrong = keys.map((key) => questions[key]);
+    const count = wrong.find(({ of }) => of !== 'value');
+    const value = wrong.find(({ of }) => of === 'value');
+    return {
+        title: t('wrongCount', { numbers }),
+        notes: [
+            ...(count ? [t('followCount', { line: lineLabel(count.line) })] : []),
+            ...(value ? [t('followValue', { name: value.col })] : []),
+        ],
+    };
 };
 
 /**
@@ -148,13 +156,8 @@ const KINDS = {
     [PROBLEM_KINDS.COUNT]: {
         prepare: async (course, step) => {
             const filledTable = await tableOf(course, step);
-            const record = await runProgram(sourceOf(course, programOf(course, step)));
-            return {
-                fields: countFields(countsIn(record, step.questions)),
-                questions: step.questions,
-                filledTable,
-                record,
-            };
+            const { answers, record } = await answerQuestions(course, step);
+            return { fields: countFields(answers), questions: step.questions, filledTable, record };
         },
         Fields: CountFields,
         check: checkFields(describeCount, () => 0),
