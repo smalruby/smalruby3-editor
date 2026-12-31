@@ -13,6 +13,7 @@ import {
     recordExecution,
     recordRubyEdit,
     recordSay,
+    recordStart,
     startRun,
     validateGoal,
 } from '../../../../src/lib/lessons/goal';
@@ -820,6 +821,90 @@ describe('validateGoal', () => {
             'goal[6]: costumes.added must be a positive integer',
             "goal[6]: costumes.target must be 'stage' or 'sprite'",
             'goal[7]: extension.id is required',
+        ]);
+    });
+});
+
+describe('the trigger alone, and order with alternatives (#5856)', () => {
+    const triggerOnly = { type: 'uses', trigger: { hat: 'event_whenkeypressed', key: 'space' }, blocks: [] };
+
+    test('a script that stopped at its hat meets a uses without blocks', () => {
+        const facts = createFacts();
+        expect(evaluateGoal([triggerOnly], facts, snapshot()).satisfied).toBe(false);
+        recordStart(facts, { trigger: key('a'), targetId: 'cat' });
+        expect(evaluateGoal([triggerOnly], facts, snapshot()).satisfied).toBe(false);
+        recordStart(facts, { trigger: key('space', { stackClick: true }), targetId: 'cat' });
+        expect(evaluateGoal([triggerOnly], facts, snapshot()).satisfied).toBe(false);
+        recordStart(facts, { trigger: key('space'), targetId: 'cat' });
+        expect(evaluateGoal([triggerOnly], facts, snapshot()).satisfied).toBe(true);
+    });
+
+    test('a start knows who sent the message', () => {
+        const facts = createFacts();
+        const fromOther = {
+            type: 'uses',
+            trigger: { hat: 'event_whenbroadcastreceived', sentBy: 'other' },
+            blocks: [],
+        };
+        run(facts, flag, [['event_broadcast', { BROADCAST_OPTION: 'm' }]]);
+        recordStart(facts, { trigger: received('m'), targetId: 'cat' });
+        expect(evaluateGoal([fromOther], facts, snapshot()).satisfied).toBe(false);
+        recordStart(facts, { trigger: received('m'), targetId: 'dog' });
+        expect(evaluateGoal([fromOther], facts, snapshot()).satisfied).toBe(true);
+    });
+
+    test('starts do not push out the runs, are capped, and do not count as a run after a Ruby edit', () => {
+        const facts = createFacts();
+        run(facts, flag, [['looks_say']]);
+        recordRubyEdit(facts);
+        for (let i = 0; i < 300; i += 1) recordStart(facts, { trigger: flag, targetId: 'cat' });
+        expect(facts.runs).toHaveLength(1);
+        expect(facts.starts).toHaveLength(200);
+        expect(evaluateGoal([{ type: 'rubyEdited' }], facts, snapshot()).satisfied).toBe(false);
+    });
+
+    test('order takes any of the opcodes of an entry, by the one that ran first', () => {
+        const goal = [
+            {
+                type: 'uses',
+                trigger: flag,
+                blocks: ['control_wait_until'],
+                order: ['control_wait_until', ['looks_say', 'looks_sayforsecs']],
+            },
+        ];
+        const satisfied = (...ops) => {
+            const facts = createFacts();
+            run(
+                facts,
+                flag,
+                ops.map((op) => [op]),
+            );
+            return evaluateGoal(goal, facts, snapshot()).satisfied;
+        };
+        expect(satisfied('control_wait_until', 'looks_say')).toBe(true);
+        expect(satisfied('control_wait_until', 'looks_sayforsecs')).toBe(true);
+        expect(satisfied('looks_say', 'control_wait_until', 'looks_sayforsecs')).toBe(false);
+        expect(satisfied('control_wait_until')).toBe(false);
+    });
+
+    test('variable with fromAnswer and no name looks at every variable', () => {
+        const goal = [{ type: 'variable', fromAnswer: true }];
+        const facts = createFacts();
+        const withValue = (value) => snapshot({ variables: [{ name: 'メモ', type: '', value, isStage: true }] });
+        expect(evaluateGoal(goal, facts, withValue('hello')).satisfied).toBe(false);
+        recordAnswer(facts, 'hello');
+        expect(evaluateGoal(goal, facts, withValue('hello')).satisfied).toBe(true);
+        expect(evaluateGoal(goal, facts, withValue(0)).satisfied).toBe(false);
+    });
+
+    test('validateGoal', () => {
+        expect(validateGoal([triggerOnly])).toEqual([]);
+        expect(validateGoal([{ type: 'variable', fromAnswer: true }])).toEqual([]);
+        expect(validateGoal([{ ...triggerOnly, trigger: {} }])).toEqual([
+            'goal[0]: uses.blocks must be a non-empty array',
+        ]);
+        expect(validateGoal([{ ...triggerOnly, not: true }])).toEqual([
+            'goal[0]: uses without blocks cannot have not, together or order',
         ]);
     });
 });

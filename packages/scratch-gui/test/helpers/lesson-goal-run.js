@@ -230,9 +230,20 @@ export const prepareRun = async (id, locale, override = null, { role = ROLES.SHI
     const partner = normalizePartner(challenge.partner, locale);
     const loop = partner ? attachPracticeLoopback({ vm, partner }) : null;
     let satisfied = false;
-    attachGoalMonitor(vm, challenge.goal, () => {
-        satisfied = true;
-    });
+    let partsDone = null;
+    attachGoalMonitor(
+        vm,
+        challenge.goal,
+        () => {
+            satisfied = true;
+        },
+        {
+            parts: challenge.taskParts,
+            onPartsChange: (done) => {
+                partsDone = done;
+            },
+        },
+    );
     vm.start();
 
     const ctx = {
@@ -241,6 +252,8 @@ export const prepareRun = async (id, locale, override = null, { role = ROLES.SHI
         cat,
         stage,
         isSatisfied: () => satisfied,
+        // 課題の文の言葉のうち、できたもの（ja の言葉。taskParts のあるチャレンジ）
+        doneWords: () => challenge.taskParts.filter((_, i) => partsDone && partsDone[i]).map((p) => p.words.ja),
         // 拡張機能を足す（課題で生徒が足す）
         addExtension: (id) => loadExtension(vm, id),
         // 練習相手のパネルのボタンを押す（何番目か）

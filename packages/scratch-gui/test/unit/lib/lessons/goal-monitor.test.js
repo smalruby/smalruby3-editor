@@ -724,3 +724,155 @@ describe('練習ゲームの状態（甲子園）', () => {
         expect(takeSnapshot(vm, {}, {}, {}, mockState({ score: 7 })).koshien.score).toBe(7);
     });
 });
+
+describe('attachGoalMonitor with task parts (#5856)', () => {
+    const FLAG = { hat: 'event_whenflagclicked' };
+    const words = (text) => ({ ja: text, 'ja-Hira': text, en: text });
+    const blocks = { hat: { opcode: 'event_whenflagclicked', fields: {} } };
+    let cat;
+    let vm;
+    let runtime;
+
+    // scratch-vm の _pushThread / _restartThread と同じ形（スレッドを作って返す）
+    const makeCat = (id, name, costumes) => ({
+        ...makeTarget({ id, blocks, costumes }),
+        getName: () => name,
+        x: 0,
+        y: 0,
+    });
+
+    beforeEach(() => {
+        cat = makeCat('cat', 'ネコ', 2);
+        vm = makeVm([makeTarget({ id: 'stage', isStage: true }), cat]);
+        runtime = vm.runtime;
+        runtime._primitives.looks_say = jest.fn();
+        runtime._pushThread = (topBlock, target, opts = {}) => hatThread(target, topBlock, opts);
+        runtime._restartThread = (thread) => ({ ...thread });
+    });
+
+    const attach = (parts, onSatisfied = jest.fn()) => {
+        const seen = [];
+        const goal = parts.flatMap((part) => part.goal);
+        const detach = attachGoalMonitor(vm, goal, onSatisfied, { parts, onPartsChange: (done) => seen.push(done) });
+        return { detach, onSatisfied, seen };
+    };
+    const startAndSay = [
+        { words: words('start'), goal: [{ type: 'uses', trigger: FLAG, blocks: [] }] },
+        { words: words('say'), goal: [{ type: 'uses', trigger: FLAG, blocks: ['looks_say'] }] },
+    ];
+
+    test('tells which phrases are done, only when that changes', () => {
+        const { seen, onSatisfied } = attach(startAndSay);
+        runtime.emit('BEFORE_STEP');
+        expect(seen).toEqual([[false, false]]);
+        // ハットだけで、ブロックは 1 つも動かない
+        const thread = runtime._pushThread('hat', cat);
+        runtime.emit('BEFORE_STEP');
+        runtime.emit('PROJECT_CHANGED');
+        runtime.emit('BEFORE_STEP');
+        expect(seen).toEqual([
+            [false, false],
+            [true, false],
+        ]);
+        exec(runtime, thread, 'looks_say');
+        runtime.emit('BEFORE_STEP');
+        expect(seen[2]).toEqual([true, true]);
+        expect(onSatisfied).toHaveBeenCalledTimes(1);
+    });
+
+    test('a restarted script is a start too; monitors and hats that decide by themselves are not', () => {
+        const { seen } = attach(startAndSay);
+        runtime._pushThread('hat', cat, { updateMonitor: true });
+        runtime._primitives.event_whenflagclicked = () => false;
+        runtime._pushThread('hat', cat);
+        runtime.emit('BEFORE_STEP');
+        expect(seen).toEqual([[false, false]]);
+        delete runtime._primitives.event_whenflagclicked;
+        runtime._restartThread(hatThread(cat, 'hat'));
+        runtime.emit('BEFORE_STEP');
+        expect(seen[1]).toEqual([true, false]);
+    });
+
+    // 「音量 > 10 のとき」などは、動かないときもハットの関数が毎回呼ばれる
+    test('a hat that decides by itself is the trigger only when a block under it has run', () => {
+        const { seen } = attach([startAndSay[0]]);
+        runtime._primitives.event_whenflagclicked = () => false;
+        const thread = runtime._pushThread('hat', cat);
+        exec(runtime, thread, 'event_whenflagclicked');
+        runtime.emit('BEFORE_STEP');
+        expect(seen).toEqual([[false]]);
+        exec(runtime, thread, 'looks_say');
+        runtime.emit('BEFORE_STEP');
+        expect(seen[1]).toEqual([true]);
+    });
+
+    test('a phrase done once stays done after 200 more runs', () => {
+        const parts = [
+            startAndSay[1],
+            { words: words('hide'), goal: [{ type: 'uses', trigger: FLAG, blocks: ['looks_hide'] }] },
+        ];
+        runtime._primitives.looks_hide = jest.fn();
+        runtime._primitives.motion_movesteps = jest.fn();
+        const { seen, onSatisfied } = attach(parts);
+        exec(runtime, runtime._pushThread('hat', cat), 'looks_say');
+        runtime.emit('BEFORE_STEP');
+        for (let i = 0; i < 205; i += 1) {
+            exec(runtime, runtime._pushThread('hat', cat), 'motion_movesteps');
+            runtime.emit('BEFORE_STEP');
+        }
+        expect(seen[seen.length - 1]).toEqual([true, false]);
+        exec(runtime, runtime._pushThread('hat', cat), 'looks_hide');
+        runtime.emit('BEFORE_STEP');
+        expect(onSatisfied).toHaveBeenCalledTimes(1);
+    });
+
+    test('stops listening to the starts when detached', () => {
+        const { detach, seen } = attach(startAndSay);
+        detach();
+        runtime._pushThread('hat', cat);
+        runtime.emit('BEFORE_STEP');
+        expect(seen).toEqual([]);
+    });
+
+    describe('the baselines after another project is loaded', () => {
+        const added = { words: words('costume'), goal: [{ type: 'costumes', added: 1 }] };
+        const moved = { words: words('move'), goal: [{ type: 'moved' }] };
+        const load = (target) => {
+            runtime.targets = [];
+            runtime.emit('RUNTIME_DISPOSED');
+            runtime.emit('BEFORE_STEP');
+            runtime.targets = [makeTarget({ id: 'stage2', isStage: true }), target];
+            runtime.emit('BEFORE_STEP');
+        };
+
+        test('go to the sprite of the same name, whose id has changed', () => {
+            const { seen } = attach([added, moved]);
+            runtime.emit('BEFORE_STEP');
+            load(makeCat('cat2', 'ネコ', 3));
+            expect(seen[seen.length - 1]).toEqual([true, false]);
+            runtime.targets[1].x = 30;
+            runtime.emit('PROJECT_CHANGED');
+            runtime.emit('BEFORE_STEP');
+            expect(seen[seen.length - 1]).toEqual([true, true]);
+        });
+
+        test('follow the name the sprite was given, also over two loads', () => {
+            const { seen } = attach([added, moved]);
+            cat.getName = () => 'タマ';
+            runtime.emit('PROJECT_CHANGED');
+            runtime.emit('BEFORE_STEP');
+            load(makeCat('cat2', 'タマ', 2));
+            expect(seen[seen.length - 1]).toEqual([false, false]);
+            load(makeCat('cat3', 'タマ', 3));
+            expect(seen[seen.length - 1]).toEqual([true, false]);
+        });
+
+        test('do not go to a sprite added with the same name without loading', () => {
+            const { seen } = attach([added, moved]);
+            runtime.targets = [runtime.targets[0], { ...makeCat('new', 'ネコ', 9), x: 100 }];
+            runtime.emit('PROJECT_CHANGED');
+            runtime.emit('BEFORE_STEP');
+            expect(seen[seen.length - 1]).toEqual([false, false]);
+        });
+    });
+});

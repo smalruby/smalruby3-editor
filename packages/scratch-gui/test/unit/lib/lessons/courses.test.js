@@ -518,6 +518,7 @@ describe('lesson courses', () => {
             image: null,
             card: null,
             goal: null,
+            taskParts: null,
             spriteCodes: [],
             allowedBlocks: null,
             setup: null,
@@ -1116,10 +1117,16 @@ describe('lesson courses', () => {
             expect(c.debug).toHaveLength(2);
             expect(c.goal).toEqual([
                 { type: 'costumes', added: 1 },
+                { type: 'uses', trigger: { hat: 'event_whenthisspriteclicked' }, blocks: [] },
                 {
                     type: 'uses',
                     trigger: { hat: 'event_whenthisspriteclicked' },
-                    blocks: ['looks_sayforsecs', 'looks_nextcostume'],
+                    blocks: [{ opcode: ['looks_say', 'looks_sayforsecs'] }],
+                },
+                {
+                    type: 'uses',
+                    trigger: { hat: 'event_whenthisspriteclicked' },
+                    blocks: [{ opcode: ['looks_nextcostume', 'looks_switchcostumeto'] }],
                 },
             ]);
             expect(localizeCode(c.code, 'ja')).toBe(
@@ -1820,7 +1827,7 @@ describe('chat course lesson 2 "データとイベント" (#1642)', () => {
         ['大吉', 'だいきち', 'Great luck'].forEach((text) => expect(great.text.test(text)).toBe(true));
         ['小吉', 'しょうきち', 'Small luck'].forEach((text) => expect(small.text.test(text)).toBe(true));
         expect(great.variable.name).toEqual(['くじ', 'fortune']);
-        const timeUp = challenge('chat-l2-timer').goal[1];
+        const timeUp = challenge('chat-l2-timer').goal.find((c) => c.type === 'said');
         ['10秒たったよ', '10びょう たったよ', '10 seconds passed'].forEach((text) =>
             expect(timeUp.text.test(text)).toBe(true),
         );

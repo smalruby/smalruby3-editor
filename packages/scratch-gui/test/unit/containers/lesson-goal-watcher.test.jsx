@@ -185,6 +185,43 @@ describe('LessonGoalWatcher', () => {
         expect(onCompleted).not.toHaveBeenCalled();
     });
 
+    // 始めなおし（hintSession が変わる）と役の変更では、前の見張りの記録を持ちこさない（#5856）
+    test.each([
+        ['the same challenge is started again', { hintSession: 1 }, { hintSession: 2 }],
+        ['the role changes', { role: 'shimaraby' }, { role: 'shimacat' }],
+    ])('watches again from the start when %s', (name, before, after) => {
+        const vm = makeVm();
+        const onCompleted = jest.fn();
+        const watcher = (props) => (
+            <IntlProvider locale="en">
+                <LessonGoalWatcher
+                    vm={vm}
+                    challengeId="test-challenge"
+                    justCompletedId={null}
+                    onCompleted={onCompleted}
+                    onDismiss={jest.fn()}
+                    onNextChallenge={jest.fn()}
+                    onSubmitAssignment={jest.fn()}
+                    progress={noProgress}
+                    {...props}
+                />
+            </IntlProvider>
+        );
+        const { rerender } = render(watcher(before));
+        runFlagScript(vm);
+        expect(onCompleted).toHaveBeenCalledTimes(1);
+        // 「できた！」のあとは見張りが外れている
+        rerender(watcher(before));
+        runFlagScript(vm);
+        expect(onCompleted).toHaveBeenCalledTimes(1);
+        rerender(watcher(after));
+        vm.runtime.emit('BEFORE_STEP');
+        expect(onCompleted).toHaveBeenCalledTimes(1);
+        runFlagScript(vm);
+        expect(onCompleted).toHaveBeenCalledTimes(2);
+        expect(vm.runtime.listenerCount('BEFORE_STEP')).toBe(0);
+    });
+
     test('shows the toast for the just-completed challenge and dismisses it', () => {
         const vm = makeVm();
         const onDismiss = jest.fn();

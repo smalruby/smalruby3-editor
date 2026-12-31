@@ -195,6 +195,7 @@ Ruby を書きはじめた子のための手がかり（全角の「、」「。
 | `image` | `{src, alt}` \| null | null | 課題の全文といっしょに出す画像（任意）。`src` は import した画像の URL、`alt` は message |
 | `card` | `{category, main}` \| null | null | レッスン表のカード。`category` = 左の帯の色のなかま、`main` = そのチャレンジで覚えるメインのなかま（同じ数で並んだときの色）。どちらも `CATEGORIES` の値（`motion` / `looks` / `sound` / `events` / `control` / `sensing` / `operators` / `variables` / `lists` / `extensions`）。決め方は下の「カードの色」 |
 | `goal` | 条件[] \| null | null | できた の判定。条件の配列で、全部を満たしたら「できた」（下の「できた の判定」）。null なら判定しない |
+| `taskParts` | object[] \| null | null | 課題の文の言葉と、その条件の組（下の「課題の文の言葉ごとの、できた・まだ」）。あれば `goal` はこの条件から作るので、`goal` は書かない（両方を書くと `defineChallenge` がエラーにする） |
 | `allowedBlocks` | object \| null | null | パレットに出すブロック（deck と同じ形）。項目は opcode か、初期値を持つ `{opcode, fields, inputs}`（下の「パレットのブロックの初期値」） |
 | `setup` | object \| null | null | 始めるときの準備。deck と同じ項目（`tab` / `rubyMode` / `extensions` / `rubyVersion`。`lib/lessons/apply-setup.js`）と甲子園の練習設定（`koshien`）に、作品の準備（`sprites` / `code` / `spriteCodes` / `stageCode`。`lib/lessons/challenge-start.js`）を足せる。下の「レッスンモード」の **setup** |
 | `steps` | ヒント[] | [] | ヒント（下の表） |
@@ -639,7 +640,7 @@ Ruby プログラミング』の第 1 章で学ぶ「ネコがマウスを追い
 |---|----|------|---------------------------|------------------------|
 | 1 | `blocks-l1-key-sound` | スペースキーを押したら、ネコが「ニャー」と鳴く（音タブを使わない。はじめての操作を少なくする） | `event_whenkeypressed` / `sound_playuntildone` | スペースキーのスクリプトで `sound_playuntildone` か `sound_play` が動いた（音の名前は見ない） |
 | 2 | `blocks-l1-arrow-move` | 上向き矢印キーで上へ、下向き矢印キーで下へ、ネコを動かす | `event_whenkeypressed` / `motion_changeyby` | 上向き矢印キーのスクリプトで `DY > 0`、下向き矢印キーのスクリプトで `DY < 0` の `motion_changeyby` が動いた |
-| 3 | `blocks-l1-click-say` | コスチュームを足して、押したら「こんにちは！」と言って、見た目がかわる | `event_whenthisspriteclicked` / `looks_sayforsecs` / `looks_nextcostume` | コスチュームが始めより 1 つ以上増え、スプライトを押したスクリプトで `looks_sayforsecs` と `looks_nextcostume` が動いた |
+| 3 | `blocks-l1-click-say` | コスチュームを足して、押したら「こんにちは！」と言って、見た目がかわる | `event_whenthisspriteclicked` / `looks_sayforsecs` / `looks_nextcostume` | コスチュームが始めより 1 つ以上増え、スプライトを押したスクリプトで「言う」（秒のあり・なしのどちらでもよい）と、`looks_nextcostume` か `looks_switchcostumeto` が動いた |
 | 4 | `blocks-l1-repeat` | 1 のキーを押したら、「Canyon」という名前の背景と「Arctic」という名前の背景に 3 回かわる（**ステージのプログラム**） | `event_whenkeypressed` / `control_repeat` / `control_wait` / `looks_switchbackdropto` | ステージの 1 のキーのスクリプトで `control_repeat` が動き、`looks_switchbackdropto` が 6 回動いた |
 | 2-1 | `blocks-l2-chase` | 緑の旗を押したら、ネコがマウスのポインターをずっと追いかける（追いかける = 向ける + 進む を「ずっと」） | `event_whenflagclicked` / `control_forever` / `motion_pointtowards` / `motion_movesteps` | 旗のスクリプトで `TOWARDS` がマウスのポインターの `motion_pointtowards` と `motion_movesteps` が動き、ネコの位置が変わった（`moved`） |
 | 5 | `blocks-l1-if` | マウスでネコにさわったら「くすぐったい！」、さわっていないときは「さわってみて」と言う | `event_whenflagclicked` / `control_forever` / `control_if` / `control_if_else` / `sensing_touchingobject` / `looks_say` | 旗のスクリプトで `sensing_touchingobject` が動き、ちがうセリフ（`MESSAGE`）の `looks_say` が 2 種類動いた |
@@ -846,7 +847,7 @@ with its partner`）が、文言の言い方（正規表現 `NAMES_A_PARTNER`）
 | # | id | 課題 | 答え（ja） | できた の条件（`goal`） | クイズの正解 |
 |---|----|------|-----------|------------------------|-------------|
 | 1 | `chat-l2-omikuji` | シマラビを押したら 1〜3 の乱数を変数「くじ」に入れ、1 なら「大吉」、それ以外は「小吉」と 2 秒言う | `$くじ = rand(1..3)` → `if $くじ == 1` 〔`say("大吉", 2)`〕 `else` 〔`say("小吉", 2)`〕 | 押したときのスクリプトで `operator_random`（1 から 3）・`data_setvariableto`・`control_if_else` が動いた ＋ 「くじ」が 1 のときに「大吉」、1 でないときに「小吉」を言った（`said` の `variable`） | ①3 回に 1 回 |
-| 2 | `chat-l2-timer` | 旗でタイマーをリセットし、タイマーが 10 より大きくなるまで待ってから「10秒たったよ」と言う | `timer.reset` → `wait until timer.value > 10` → `say("10秒たったよ")` | 旗のスクリプトで `sensing_resettimer` → `control_wait_until` → `looks_say` の順に動き、`sensing_timer` と、右が 10 以上の `operator_gt` が動いた ＋ 「10秒たったよ」（ja-Hira「10びょう たったよ」、en "10 seconds passed"）を言った | ①使う時間を自分で制御できなくなる |
+| 2 | `chat-l2-timer` | 旗でタイマーをリセットし、タイマーが 10 より大きくなるまで待ってから「10秒たったよ」と言う | `timer.reset` → `wait until timer.value > 10` → `say("10秒たったよ")` | 旗のスクリプトで `sensing_resettimer` → `control_wait_until` → 「言う」（秒のあり・なしのどちらでもよい）の順に動き、`sensing_timer` と、右が 10 以上の `operator_gt` が動いた ＋ 「10秒たったよ」（ja-Hira「10びょう たったよ」、en "10 seconds passed"）を言った | ①使う時間を自分で制御できなくなる |
 | 3 | `chat-l2-janken` | 「0:グー 1:チョキ 2:パー」と聞き、0〜2 の乱数を変数「手」に入れ、答えと同じなら「あいこ」、ちがえば「勝負あり」と 2 秒言う | `ask` → `$手 = rand(0..2)` → `if answer == $手` 〔`say("あいこ", 2)`〕 `else` 〔`say("勝負あり", 2)`〕 | 押したときのスクリプトで `operator_random`（0 から 2）・`sensing_askandwait`・`data_setvariableto`・`control_if_else` が動いた ＋ 「手」と答えが同じときに「あいこ」、ちがうときに「勝負あり」を言った（`said` の `variable.equalsAnswer`） | ②値を入れておき、あとで比べるのに使う |
 
 - **変数の名前**: 「くじ」は ja / ja-Hira とも「くじ」、en が `fortune`。「手」は ja が「手」、ja-Hira が「て」、en が `hand`。
@@ -879,7 +880,7 @@ with its partner`）が、文言の言い方（正規表現 `NAMES_A_PARTNER`）
 
 | # | id | 課題 | 答え（ja） | できた の条件（`goal`） | クイズの正解 |
 |---|----|------|-----------|------------------------|-------------|
-| 1 | `chat-l3-local-message` | ライブラリからシマネコを足し、旗でシマラビが聞いた答えを変数「シマラビのメッセージ」に入れてメッセージ「シマラビのメッセージ」を送る。受け取ったシマネコがその変数を 3 秒言う（同じコンピューターの中） | シマラビ: `ask` → `$シマラビのメッセージ = answer` → `broadcast("シマラビのメッセージ")`、シマネコ: `when_receive("シマラビのメッセージ")` 〔`say($シマラビのメッセージ, 3)`〕 | スプライトが 2 つ以上 ＋ 旗のスクリプトで `sensing_askandwait` → `data_setvariableto` → `event_broadcast` の順に動いた ＋ ほかのスプライトから受け取ったスクリプトで `looks_sayforsecs` と、変数「シマラビのメッセージ」を読む `data_variable` が動いた ＋ **ほかのスプライトから受け取ったスクリプトで**、答えを入れた変数を言った（`said` の `trigger`） | ①「送ったよ」という知らせだけ |
+| 1 | `chat-l3-local-message` | ライブラリからシマネコを足し、旗でシマラビが聞いた答えを変数「シマラビのメッセージ」に入れてメッセージ「シマラビのメッセージ」を送る。受け取ったシマネコがその変数を 3 秒言う（同じコンピューターの中） | シマラビ: `ask` → `$シマラビのメッセージ = answer` → `broadcast("シマラビのメッセージ")`、シマネコ: `when_receive("シマラビのメッセージ")` 〔`say($シマラビのメッセージ, 3)`〕 | スプライトが 2 つ以上 ＋ 旗のスクリプトで `sensing_askandwait` → `data_setvariableto` → 送る（「送って待つ」でもよい）の順に動き、どれかの変数に入力した答えが入っている（変数の名前は見ない）＋ ほかのスプライトから受け取ったスクリプトで「言う」（秒のあり・なしのどちらでもよい）と `data_variable` が動いた ＋ **ほかのスプライトから受け取ったスクリプトで**、入力した答えを言った（`said` の `trigger`） | ①「送ったよ」という知らせだけ |
 | 2 | `chat-l3-mesh-signal` | 拡張機能「メッシュ」を足し、ペアならホストと参加（ひとりなら練習相手）。スペースキーでシマラビがメッセージ「てをふる」を送り、受け取ったシマネコが「やあ！」と 2 秒言う | シマラビ: `when_key_pressed("space")` 〔`broadcast("てをふる")`〕、シマネコ: `when_receive("てをふる")` 〔`say("やあ！", 2)`〕 | `meshV2` を読み込んだ ＋ スペースキーのスクリプトで「てをふる」を送った（「送る」「送って待つ」「値つきで送る」のどれでもよい。`blocks` の `opcode` の配列）＋ 「てをふる」を受け取ったスクリプトで `looks_sayforsecs` が動いた（自分の送ったメッセージも自分に届くので、ひとりでも「できた」になる） | ③プロトコル |
 | 3 | `chat-l3-mesh-variable` | 1 のキーで変数「シマラビのきぶん」を「うれしい」、2 のキーで「ねむい」にする。シマネコを押したら「シマネコのきぶん」のセンサーの値を 2 秒言う | シマラビ: `when_key_pressed("1")` 〔`$シマラビのきぶん = "うれしい"`〕・`when_key_pressed("2")` 〔`$シマラビのきぶん = "ねむい"`〕、シマネコ: `when_clicked` 〔`say(mesh.sensor_value("シマネコのきぶん"), 2)`〕 | 1 のキーのスクリプトで気分の変数を「うれしい」に、2 のキーのスクリプトで「ねむい」にした ＋ 気分の変数が**ステージの変数**（すべてのスプライト用。メッシュで共有されるのはこれだけ）で、いま「うれしい」か「ねむい」（`variable` の `target: 'stage'`）＋ 押したときのスクリプトで、気分の名前の `meshV2_getSensorValue` と `looks_sayforsecs` が動いた ＋ 押したときのスクリプトで「うれしい」か「ねむい」を言い、それが**ほかのノード（練習相手・ペアの相手）から届いた値**だった（`said` の `remoteValue`。センサーに値が届いていないと何も言わないので、相手が気分を変えてから押したことになる） | ②IP アドレス |
 
@@ -1715,7 +1716,7 @@ Ruby のコース R5（言語は Ruby・EPIC #2806）。ブロックのコース
 |--------|---------|------|
 | `uses` | 決めたきっかけ（`trigger`）から始まったスクリプトで、決めたブロックが動いた | `trigger`（省略可）, `blocks`（必須）, `order` |
 | `said` | 言った（考えた）文字 | `text`, `equalsAnswer`, `equalsVariable`, `answer`, `variable`, `target`, `trigger` |
-| `variable` | 変数の値（ステージの変数を先に探す） | `name`, `value`, `target`（`'stage'` ならステージの変数 = すべてのスプライト用だけ、`'sprite'` ならスプライトの変数だけ）, `fromAnswer: true`（値が「聞いて待つ」に入力した答えのどれか。空は合わない。作っただけの変数（0）や決まった文字を入れた変数を通さない）, `includesVariable`（値が、その変数（名前か名前の配列）の空でない値を含む。例: 「なまえ：メッセージ」に「なまえ」を入れた） |
+| `variable` | 変数の値（ステージの変数を先に探す） | `name`, `value`, `target`（`'stage'` ならステージの変数 = すべてのスプライト用だけ、`'sprite'` ならスプライトの変数だけ）, `fromAnswer: true`（`name` を書かなければ、どの名前の変数でもよい。値が「聞いて待つ」に入力した答えのどれか。空は合わない。作っただけの変数（0）や決まった文字を入れた変数を通さない）, `includesVariable`（値が、その変数（名前か名前の配列）の空でない値を含む。例: 「なまえ：メッセージ」に「なまえ」を入れた） |
 | `list` | リストの中身 | `name`, `length`, `itemsFromAnswers`, `wrongAnswers` |
 | `sprites` | スプライトの数（クローンを除く） | `min` |
 | `costumes` | コスチューム（`target: 'stage'` なら背景）の数が、チャレンジを開いたときより増えた。後から足したスプライトは数えない | `added`（既定 1）, `target` |
@@ -1780,13 +1781,17 @@ Ruby のコース R5（言語は Ruby・EPIC #2806）。ブロックのコース
     2 種類のセリフを言った）
   - 要素ごとに「きっかけに合うどれかのスクリプトの実行で満たした」を見るので、同じキーのスクリプトが 2 本に
     分かれていてもよい
+- `blocks: []`: **きっかけだけ**を見る。ハットだけで、下のブロックが 1 つも動かなかった実行も合う（例: 「押したら」はできているが、
+  「言う」がまだ）。`trigger` の `hat` が要り、`not`・`together`・`order` とは組めない。「音量 > 10 のとき」のように、動くかを自分で決める
+  ハットは、ハットだけでは動いたかどうかが分からないので、下のブロックが 1 つでも動いたときに合う
 - `not: true`: 「`trigger` に合う**いちばん新しい**スクリプトの実行で、`blocks` のとおりに動いていない」（例: 最後に旗を押した実行で、
   NG ワードを自分のメッセージの変数に入れていない）。前の実行は見ないので、直して旗を押し直せば満たす（チャレンジを開き直さなくてよい）。
   きっかけに合う実行がまだ無ければ満たす。ほかの条件と組み合わせて使う。`uses` 以外の条件には書けない（`validateGoal` が弾く）
 - `together: true`: `blocks` が全部、**1 回のスクリプトの実行（スレッド 1 本）の中で**動いた（= くっついている。別々に押して
   動かしたものは合わない）。書いていなければ、要素ごとに別の実行で満たしてよい
 - `order`: opcode の並び。1 回のスクリプトの実行の中で、それぞれの **最初の実行** がこの順だった
-  （例: `['sensing_resettimer', 'sensing_askandwait']`）
+  （例: `['sensing_resettimer', 'sensing_askandwait']`）。要素は、どれでもよい opcode の配列でもよい（その中でいちばん先に動いたものを見る。
+  例: `['control_wait_until', ['looks_say', 'looks_sayforsecs']]`）
 
 **値の条件（matcher）**: 値そのもの（等しい）・RegExp（`test`）・`{eq, ne, gt, gte, lt, lte, includes, matches}`。
 比べ方は Scratch と同じで、両方が数なら数として、そうでなければ文字（大文字小文字を区別しない）として比べる
@@ -1880,6 +1885,36 @@ RegExp で両方を許す（例: `/^(正解です|せいかいです|correct)$/i
 
 `validateGoal(goal)` が形を確かめる（courses.js に入れる前のテスト用）。
 
+### 課題の文の言葉ごとの、できた・まだ（`taskParts`）
+
+「できた！」が出ないとき、課題の文の**どこがまだか**を示すための土台（`lib/lessons/task-parts.js`）。画面にはまだ出していない。
+
+```js
+taskParts: [
+    {
+        words: { ja: '押したら', 'ja-Hira': 'おしたら', en: 'when it is clicked' },
+        goal: [{ type: 'uses', trigger: { hat: 'event_whenthisspriteclicked' }, blocks: [] }],
+    },
+    // ...
+],
+```
+
+- **判定は 1 つ**: 組のあるチャレンジの `goal` は、組の条件から作る（`goalFromTaskParts`）。全部の言葉ができたら「できた！」で、
+  「できた！」が出ていなければ、必ずどれかの言葉がまだ。組の無いチャレンジは、`goal` で判定する。
+- **`words`**: 課題の文の中の言葉。言語ごとに、その文に**ちょうど 1 回**あり、ほかの言葉と重ならないこと。シマネコの役では、文と同じように
+  名前を入れかえる（条件は入れかえない）。
+- **初めてまだの 1 か所**: `firstUnfinishedPart(parts, done, text, locale)`。配列の順ではなく、**画面に出ている文の中の位置**で決める
+  （語順は言語でちがう。1-3 の「押したら」は、日本語では 2 番め、英語ではいちばん後ろ）。
+- **できたことを覚える**: 動かした記録だけから決まる条件（`uses`・`said`・`boardCommand`・`sensorRead`・`rubyEdited`）は、一度できたら覚える
+  （記録は上限で古いものから消えるため）。`not: true` と、いまの作品や画面を見る条件（変数・リスト・数・コスチュームなど）は覚えず、
+  こわしたら「まだ」に戻る。`anyOf` は、中の条件ごとに同じ決まり。
+- **求めるもの**: 文に書いてあることだけ。きっかけ・動き・くり返し・足すものは求め、「言う」の秒数・使うブロックの選び方・1 台の中で使う変数の
+  名前は、ちがっても通す。メッシュで共有する変数とメッセージの名前は、相手に届かなくなるので求める。
+- 見張りは `attachGoalMonitor(vm, goal, onSatisfied, { parts, onPartsChange })`。`onPartsChange(done)` が、始めの判定のときと、変わったときに、
+  `parts` の順の「できた」を知らせる。ブラウザでは `window.smalruby.lessonGoal.taskPartsDone()` で見られる。
+- いま組があるのは、「きょうからプログラマー」1-3 と「チャットをつくろう」2-2・3-1・4-1。組を足すと、
+  `test/unit/lib/lessons/task-parts.test.js` が、言葉（3 つの言語・2 つの役）と、印と「できた！」が食い違わないことを自動で見る。
+
 ### レッスン 1 の 11 のチャレンジの `goal`（例）
 
 1-g で courses.js に入れるときの形。「できた の条件」（各 Issue の仕様）をこの形で書いたもの。
@@ -1894,10 +1929,12 @@ RegExp で両方を許す（例: `/^(正解です|せいかいです|correct)$/i
     { type: 'uses', trigger: { hat: 'event_whenkeypressed', key: 'down arrow' }, blocks: [{ opcode: 'motion_changeyby', args: { DY: { lt: 0 } } }] },
 ]
 
-// 3 押したら話そう: コスチュームを 1 つ以上足し、ネコを押して、セリフが出て、コスチュームがかわった
+// 3 押したら話そう: コスチュームを 1 つ以上足し、ネコを押して、セリフが出て、コスチュームがかわった（taskParts の条件から作る）
 [
     { type: 'costumes', added: 1 },
-    { type: 'uses', trigger: { hat: 'event_whenthisspriteclicked' }, blocks: ['looks_sayforsecs', 'looks_nextcostume'] },
+    { type: 'uses', trigger: { hat: 'event_whenthisspriteclicked' }, blocks: [] },
+    { type: 'uses', trigger: { hat: 'event_whenthisspriteclicked' }, blocks: [{ opcode: ['looks_say', 'looks_sayforsecs'] }] },
+    { type: 'uses', trigger: { hat: 'event_whenthisspriteclicked' }, blocks: [{ opcode: ['looks_nextcostume', 'looks_switchcostumeto'] }] },
 ]
 
 // 4 くり返そう: ステージの 1 のキーで、背景が 6 回かわった
@@ -1960,6 +1997,7 @@ scratch-vm には「ブロックが動いた」を知らせるイベントが無
 | 事実 | 取り方 |
 |------|--------|
 | ブロックの実行（opcode・引数・スレッド） | 上のフック。スレッドの最初の実行で run（1 回のスクリプトの実行）を作る。モニター用のスレッド（`thread.updateMonitor`）は除く |
+| スクリプトの始まり（ハットだけのものも） | runtime の `_pushThread` / `_restartThread` を同じファイルで包む（`hookThreadStart`）。ハットだけのスクリプトは primitive を呼ばないので、上のフックでは分からない。run とは別の一覧（`facts.starts`）に入れ、`blocks: []` の `uses` だけが見る |
 | きっかけ（ハット） | `thread.topBlock` のブロックの opcode とフィールド（`KEY_OPTION` / `BROADCAST_OPTION`） |
 | 誰がメッセージを送ったか | `event_broadcast` / `event_broadcastandwait` / `meshV2_broadcastWithValue`（メッシュの「といっしょに送る」）の実行を記録（メッセージ名 → ターゲット id）。受け取ったスクリプトの run に送り主を持つ |
 | 言った文字 | runtime の `SAY` イベント（`say` / `think` も。空の文字は吹き出しを消すだけなので記録しない）。言った時点の変数の値も一緒に持つ |
@@ -1967,7 +2005,7 @@ scratch-vm には「ブロックが動いた」を知らせるイベントが無
 | ルビータブの書きかえ | エディタが、書きかえた Ruby をブロックに変えたときに出す runtime のイベント `SMALRUBY_RUBY_EDIT_APPLIED`（`emitRubyEditApplied`。scratch-vm は出さない） |
 | Studuino の命令・センサーの読み | 拡張機能の runtime のイベント `STUDUINO_COMMAND_LOG`（1 件ずつ）。`STUDUINO_COMMAND_LOG_CLEAR`（緑の旗・作品の読みこみ）で「そのときのセンサーの値」を消す。この記録だけは scratch-vm の拡張機能が出す |
 | 甲子園の練習ゲームの状態 | 拡張機能の runtime のイベント `KOSHIEN_MOCK_STATE`（状態が変わるたびに全体）。見張りを始めたあとに始まったゲーム（`game: null` の状態のあとに届いたもの）のいちばん新しいものから、自分のプレイヤー（`isUser`）の `status` / `score` / `goalTurn` / `items` を `snapshot.koshien` に載せる（`readKoshienPlayer`）。`items`（取ったアイテムの記号 → 数）と `goalTurn`（ゴールしたターン）は練習ゲーム（`mock-game.js` の `snapshot()`）が出す |
-| 変数・リスト・スプライト数・コスチューム数・拡張機能 | 判定のたびに VM を読む（`takeSnapshot`）。コスチューム数は見張りを始めたときの数と比べる |
+| 変数・リスト・スプライト数・コスチューム数・拡張機能 | 判定のたびに VM を読む（`takeSnapshot`）。コスチューム数と位置は、見張りを始めたときと比べる。作品を読みこむとスプライトの id が変わるので、`RUNTIME_DISPOSED` のあとに、同じ名前のスプライトへ引きつぐ |
 
 注意:
 
@@ -1987,9 +2025,10 @@ scratch-vm には「ブロックが動いた」を知らせるイベントが無
 - 拍の数だけ待つ音楽のブロック（`music_playDrumForBeats` / `music_restForBeats` / `music_playNoteForBeats`）は、待つあいだ
   毎フレーム呼ばれる。スタックのタイマー（`util.stackFrame.timer`）がもうある呼び直しは記録しない（鳴らした回数で数える）。
   「待つ」など本体のブロックの数え方は変えない（呼ばれた回数のまま）。
-- 記録は上限つき（run 200 本・言った文字 500・答え 500・1 ブロックの引数の組み合わせ 50 種）。ずっと動く
+- 記録は上限つき（run 200 本・スクリプトの始まり 200 件・言った文字 500・答え 500・1 ブロックの引数の組み合わせ 50 種）。ずっと動く
   プログラムでも増え続けない。
 - 満たしたら見張りをやめる（1 チャレンジにつき「できた」は 1 回。同じチャレンジを開き直せばまた見張る）。
+  同じチャレンジを始めなおしたとき（`hintSession` が変わったとき）と、役を変えたときは、前の記録を捨てて付け直す。
 
 ### 「できた！」の表示
 
@@ -4077,6 +4116,7 @@ GA4 の数字を前と後で比べるときの、区切りの日（日本時間�
 | `packages/scratch-gui/src/components/lesson-practice-partner/` | 練習相手のパネル |
 | `packages/scratch-gui/src/containers/lesson-practice-partner.jsx` | 練習相手のコンテナ（開閉・本物のメッシュのつながりを見る・置き場所を測る）。`lesson-mode.jsx` からマウント |
 | `packages/scratch-gui/test/unit/lib/lessons/practice-partner.test.js` / `test/unit/containers/lesson-practice-partner.test.jsx` | 練習相手の unit テスト |
+| `packages/scratch-gui/src/lib/lessons/task-parts.js` | 課題の文の言葉ごとの「できた・まだ」（`taskParts` の形・できたことを覚える・初めてまだの 1 か所） |
 | `packages/scratch-gui/src/lib/lessons/goal.js` | できた の判定（`goal` の形・事実の記録・判定の純粋関数・`validateGoal`） |
 | `packages/scratch-gui/src/lib/lessons/vm-execution-hook.js` | ブロックの実行をスレッドつきで取るフック（runtime の `getOpcodeFunction` を包む） |
 | `packages/scratch-gui/src/lib/ruby-input-gate.js` | ルビータブで書きかえた Ruby がまだブロックでないとき、キー・マウスを押した入力を止めて、Ruby をブロックに変えてから VM に渡す（`installRubyInputGate`。`containers/ruby-tab.jsx` がつなぐ）。変えられないときは押した入力を捨て、離した・動かした入力だけを渡す |
