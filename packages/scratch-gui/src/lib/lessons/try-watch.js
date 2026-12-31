@@ -116,7 +116,8 @@ export const createTryWatch = (goal, { seconds = null, now = Date.now } = {}) =>
         start: ({ hat, stackClick, palette, fromPartner = false }) => {
             if (hat === 'event_whenbroadcastreceived' && fromPartner) awaiting = false;
             if (stackClick) {
-                if (palette ? clicks.has('palette') : clicks.has('codeArea') || clicks.has('any')) press();
+                // 'any' は、どちらで押してもよい（goal.js の clickMatches と同じ）
+                if (clicks.has('any') || clicks.has(palette ? 'palette' : 'codeArea')) press();
             } else if (PRESS_HATS.has(hat)) {
                 press();
             }

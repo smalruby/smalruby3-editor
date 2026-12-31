@@ -160,4 +160,100 @@ describe('when the student ran the program and "You did it!" did not come', () =
         await silent.click();
         expect(await until(() => silent.notYetCount() === 1, 300)).toBe(true);
     }, 20000);
+
+    // ブロックを直に押す（scratch-vm の blocks.js が、押されたときに呼ぶ形）
+    const pressBlock = (ctx, opcode) => {
+        const { _blocks: blocks } = ctx.cat.blocks;
+        const block = Object.values(blocks).find((one) => one.opcode === opcode);
+        vm.runtime.toggleScript(ctx.cat.blocks.getTopLevelScript(block.id), { stackClick: true });
+    };
+    // パレットのブロックは、スプライトのブロックではなく flyoutBlocks にある
+    const pressPalette = (opcode, input, value) => {
+        const { flyoutBlocks } = vm.runtime;
+        const shadow = { id: 'paletteNumber', opcode: 'math_number', shadow: true, parent: 'palette', next: null };
+        flyoutBlocks.createBlock({
+            ...shadow,
+            inputs: {},
+            fields: { NUM: { name: 'NUM', value } },
+            topLevel: false,
+        });
+        flyoutBlocks.createBlock({
+            id: 'palette',
+            opcode,
+            inputs: { [input]: { name: input, block: shadow.id, shadow: shadow.id } },
+            fields: {},
+            next: null,
+            parent: null,
+            shadow: false,
+            topLevel: true,
+        });
+        vm.runtime.toggleScript('palette', { stackClick: true });
+    };
+    const tells = (ctx) => until(() => ctx.notYetCount() === 1, 1000);
+
+    test('0-3: another block is pressed in the palette', async () => {
+        const ctx = await prepare('blocks-l0-click-block', 'move(10)\n');
+        // スクリプトエリアで押したものは、この課題の「動かした」ではない
+        pressBlock(ctx, 'motion_movesteps');
+        await sleep(200);
+        expect(ctx.notYetCount()).toBe(0);
+        pressPalette('motion_turnright', 'DEGREES', 15);
+        expect(await tells(ctx)).toBe(true);
+        expect(ctx.cat.direction).toBe(105);
+        expect(ctx.isSatisfied()).toBe(false);
+    }, 20000);
+
+    test('0-3: the right block in the palette gets "You did it!" and never the button', async () => {
+        const ctx = await prepare('blocks-l0-click-block', '');
+        pressPalette('motion_movesteps', 'STEPS', 10);
+        expect(await until(ctx.isSatisfied, 1000)).toBe(true);
+        await sleep(200);
+        expect(ctx.notYetCount()).toBe(0);
+    }, 20000);
+
+    test('0-4: only one block, or one of two that are not snapped together, is pressed', async () => {
+        const one = await prepare('blocks-l0-snap', 'move(10)\n');
+        pressBlock(one, 'motion_movesteps');
+        expect(await tells(one)).toBe(true);
+        expect(one.doneWords()).toEqual(['「10 歩動かす」']);
+        quitVm(vm);
+
+        const apart = await prepare('blocks-l0-snap', 'move(10)\n\nturn_right(15)\n');
+        const { blocks } = apart.cat;
+        const move = Object.values(blocks._blocks).find(({ opcode }) => opcode === 'motion_movesteps');
+        if (move.next) blocks.moveBlock({ id: move.next, oldParent: move.id, newCoordinate: { x: 300, y: 300 } });
+        pressBlock(apart, 'motion_turnright');
+        expect(await tells(apart)).toBe(true);
+        expect(apart.doneWords()).toEqual(['「15 度回す」']);
+    }, 20000);
+
+    test('0-4: the answer gets "You did it!" and never the button', async () => {
+        const ctx = await prepare('blocks-l0-snap', null);
+        pressBlock(ctx, 'motion_movesteps');
+        expect(await until(ctx.isSatisfied, 1000)).toBe(true);
+        await sleep(200);
+        expect(ctx.notYetCount()).toBe(0);
+    }, 20000);
+
+    test('0-5: the blocks are pressed without the flag block, in the code area or in the palette', async () => {
+        const program = 'move(10)\nturn_right(15)\n';
+        const area = await prepare('blocks-l0-flag', program);
+        pressBlock(area, 'motion_movesteps');
+        expect(await tells(area)).toBe(true);
+        quitVm(vm);
+
+        const palette = await prepare('blocks-l0-flag', program);
+        pressPalette('motion_movesteps', 'STEPS', 10);
+        expect(await tells(palette)).toBe(true);
+    }, 20000);
+
+    test('1-1: pressing a block does not count in the other challenges', async () => {
+        const ctx = await prepare('blocks-l1-click-say', 'move(10)\n');
+        pressBlock(ctx, 'motion_movesteps');
+        pressPalette('motion_turnright', 'DEGREES', 15);
+        await sleep(300);
+        expect(ctx.cat.x).not.toBe(0);
+        expect(ctx.cat.direction).toBe(105);
+        expect(ctx.notYetCount()).toBe(0);
+    }, 20000);
 });
