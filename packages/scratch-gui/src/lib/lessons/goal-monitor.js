@@ -420,11 +420,11 @@ export const attachGoalMonitor = (
     const onStart = (thread) => {
         if (!thread || thread.updateMonitor) return;
         const start = describe(thread);
-        const { hat } = start.trigger;
-        if (typeof runtime.getOpcodeFunction(hat) === 'function') {
+        if (typeof runtime.getOpcodeFunction(start.trigger.hat) === 'function') {
             // 関数を持つハット（「音量 > 10 のとき」など）は、毎回スレッドを作ってから、動くかを自分で決める。まだ始まりではない。
-            // ハットの無いブロックを直に押したときは、動かしたことだけを知らせる（facts.starts は、ハットの始まりの記録）
-            if (tryWatch && !runtime.getIsHat(hat)) tryWatch.start(start.trigger);
+            // ハットの無いブロックも関数を持つ。どちらも、直に押したときは、動かしたことだけを知らせる
+            // （facts.starts は、ハットの始まりの記録なので入れない）
+            if (tryWatch && start.trigger.stackClick) tryWatch.start(start.trigger);
             return;
         }
         const { broadcaster } = recordStart(facts, start);

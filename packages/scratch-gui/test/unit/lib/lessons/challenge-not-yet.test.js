@@ -235,6 +235,17 @@ describe('when the student ran the program and "You did it!" did not come', () =
         expect(ctx.notYetCount()).toBe(0);
     }, 20000);
 
+    // 「音量 > 10 のとき」は関数を持つハット。音が無くても、直に押せば下のブロックが動く
+    test('0-4: a script under a hat that decides by itself is pressed', async () => {
+        const ctx = await prepare('blocks-l0-snap', 'when_greater_than("LOUDNESS", 10) do\n  move(10)\nend\n');
+        // 毎回作られるスレッドは、押したことではない
+        await sleep(200);
+        expect(ctx.notYetCount()).toBe(0);
+        pressBlock(ctx, 'motion_movesteps');
+        expect(await tells(ctx)).toBe(true);
+        expect(ctx.cat.x).not.toBe(0);
+    }, 20000);
+
     test('0-5: the blocks are pressed without the flag block, in the code area or in the palette', async () => {
         const program = 'move(10)\nturn_right(15)\n';
         const area = await prepare('blocks-l0-flag', program);

@@ -36,7 +36,6 @@ const makeRuntime = (targets) => {
     runtime.getOpcodeFunction = function (opcode) {
         return this._primitives[opcode];
     };
-    runtime.getIsHat = (opcode) => String(opcode).startsWith('event_when');
     return runtime;
 };
 
