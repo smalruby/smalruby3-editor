@@ -63,6 +63,7 @@ describe('the challenges with task parts', () => {
                 'chat-l2-timer',
                 'chat-l3-local-message',
                 'chat-l4-send-once',
+                'chat-l5-stamp',
             ]),
         );
     });
@@ -102,6 +103,8 @@ describe('the challenges with task parts', () => {
             const conditions = challenge.goal.flatMap(leavesOf);
             expect(conditions.length).toBeLessThanOrEqual(12);
             const text = taskTextOf(challenge, 'ja');
+            // 組み合わせは 4000 を超えることがあるので、食い違ったものだけを集めて、最後に 1 回確かめる
+            const wrong = [];
             for (let mask = 0; mask < 2 ** conditions.length; mask += 1) {
                 const isMet = (condition) => Math.floor(mask / 2 ** conditions.indexOf(condition)) % 2 === 1;
                 const isSatisfied = (condition) =>
@@ -110,12 +113,10 @@ describe('the challenges with task parts', () => {
                         : isMet(condition);
                 const done = createTaskPartsTracker(challenge.taskParts, isMet).update(null, null);
                 const marked = firstUnfinishedPart(challenge.taskParts, done, text, 'ja');
-                expect({ mask, noMark: marked === null }).toEqual({
-                    mask,
-                    noMark: challenge.goal.every(isSatisfied),
-                });
-                if (marked !== null) expect(done[marked]).toBe(false);
+                if ((marked === null) !== challenge.goal.every(isSatisfied)) wrong.push({ mask, marked });
+                if (marked !== null && done[marked] !== false) wrong.push({ mask, marked, done });
             }
+            expect(wrong).toEqual([]);
         },
     );
 

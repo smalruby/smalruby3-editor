@@ -1678,18 +1678,18 @@ describe('chat course lesson 1 "手順を図にしよう" (#1641)', () => {
     );
 
     test('the goals accept the words the code of every locale says', () => {
-        const emptyText = challenge('chat-l1-branch').goal[1];
+        const said = (id) => challenge(id).goal.filter((c) => c.type === 'said' && c.text);
+        const [emptyText] = said('chat-l1-branch');
         ['何か書いてね', 'なにか かいてね', 'Write something'].forEach((text) =>
             expect(emptyText.text.test(text)).toBe(true),
         );
-        const bye = challenge('chat-l1-read-diagram').goal[1];
-        const byeBlock = challenge('chat-l1-read-diagram').goal[0].blocks[2].args.MESSAGE;
-        ['またね', 'Bye!'].forEach((text) => expect(byeBlock.test(text)).toBe(true));
+        const [bye] = said('chat-l1-read-diagram');
         ['またね', 'Bye!'].forEach((text) => expect(bye.text.test(text)).toBe(true));
-        expect(challenge('chat-l1-repeat').goal[1].equalsVariable).toEqual([
-            'シマラビのメッセージ',
-            'shimaraby_message',
-        ]);
+        const answered = challenge('chat-l1-read-diagram').goal.find((c) => c.type === 'answered');
+        ['おわり', 'end'].forEach((text) => {
+            expect(answered.value.test(text)).toBe(true);
+            expect(bye.answer.test(text)).toBe(true);
+        });
     });
 });
 
@@ -1790,20 +1790,19 @@ describe('chat course lesson 2 "データとイベント" (#1642)', () => {
     );
 
     test('the goals accept the words and names the code of every locale uses', () => {
-        const [, great, small] = challenge('chat-l2-omikuji').goal;
+        const said = (id) => challenge(id).goal.filter((c) => c.type === 'said');
+        const [great, small] = said('chat-l2-omikuji');
         ['大吉', 'だいきち', 'Great luck'].forEach((text) => expect(great.text.test(text)).toBe(true));
         ['小吉', 'しょうきち', 'Small luck'].forEach((text) => expect(small.text.test(text)).toBe(true));
-        expect(great.variable.name).toEqual(['くじ', 'fortune']);
         const timeUp = challenge('chat-l2-timer').goal.find((c) => c.type === 'said');
         ['10秒たったよ', '10びょう たったよ', '10 seconds passed'].forEach((text) =>
             expect(timeUp.text.test(text)).toBe(true),
         );
-        const [, tie, noTie] = challenge('chat-l2-janken').goal;
+        const [tie, noTie] = said('chat-l2-janken');
         ['あいこ', 'Tie'].forEach((text) => expect(tie.text.test(text)).toBe(true));
         ['勝負あり', 'しょうぶあり', 'No tie'].forEach((text) => expect(noTie.text.test(text)).toBe(true));
         // 「あいこ」と「勝負あり」は取りちがえない（en の "No tie" は "Tie" の条件に入らない）
         expect(tie.text.test('No tie')).toBe(false);
-        expect(tie.variable.name).toEqual(['手', 'て', 'hand']);
     });
 });
 

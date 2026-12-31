@@ -1,7 +1,7 @@
 /**
  * 「動かしたのに『できた！』が出ない」を決める部品（src/lib/lessons/try-watch.js・#5858）。
  */
-import { TRY_SECONDS, createTryWatch, isAsking } from '../../../../src/lib/lessons/try-watch';
+import { TRY_ANSWERS, TRY_SECONDS, createTryWatch, isAsking } from '../../../../src/lib/lessons/try-watch';
 
 const FLAG_GOAL = [{ type: 'uses', trigger: { hat: 'event_whenflagclicked' }, blocks: [] }];
 const RUNNING = { running: true, asking: false };
@@ -89,6 +89,30 @@ describe('createTryWatch', () => {
         secondsUntilTold(pressed, RUNNING, 8);
         pressed.sprite({ x: 0, y: 0 });
         expect(secondsUntilTold(pressed, RUNNING, 60)).toBe(2);
+    });
+
+    // チャットのように、ずっと「聞いて待つ」プログラムは、止まりも、待つほかに 10 秒動きもしない
+    test('tells a program that keeps asking after some answers, not by the time', () => {
+        expect(TRY_ANSWERS).toBe(3);
+        const watch = make();
+        watch.flag();
+        for (let i = 0; i < TRY_ANSWERS - 1; i++) {
+            watch.answer();
+            expect(secondsUntilTold(watch, ASKING, 60)).toBe(null);
+        }
+        watch.answer();
+        // 答えたあとの動きが終わり、また聞くまで待つ
+        expect(watch.step(RUNNING)).toBe(false);
+        expect(watch.step(ASKING)).toBe(true);
+    });
+
+    test('counts the answers again when the flag is clicked again', () => {
+        const watch = make();
+        watch.flag();
+        for (let i = 0; i < TRY_ANSWERS - 1; i++) watch.answer();
+        watch.flag();
+        watch.answer();
+        expect(watch.step(ASKING)).toBe(false);
     });
 
     test('counts only the keys of the challenge', () => {

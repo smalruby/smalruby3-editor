@@ -7,6 +7,7 @@
 //   uses      決めたきっかけ（trigger）から始まったスクリプトで、決めたブロックが動いた（`not: true` なら、
 //             きっかけに合ういちばん新しい実行でそう動いていない）。`blocks: []` なら、きっかけだけを見る
 //   said      言った（考えた）文字
+//   answered  「聞いて待つ」に、決めた文字を入力した
 //   variable  変数の値
 //   list      リストの中身（`wrongAnswers` で、まちがえた問題のものだけか）
 //   sprites   スプライトの数
@@ -34,6 +35,7 @@
 export const CONDITION_TYPES = Object.freeze([
     'uses',
     'said',
+    'answered',
     'variable',
     'list',
     'sprites',
@@ -263,6 +265,15 @@ export const recordExecution = (facts, run, opcode, args) => {
 };
 
 /**
+ * だれが送ったメッセージかの記録を消す（プログラムを変えたとき）。▼ をまちがえて相手のメッセージを自分で送ったあとでも、
+ * 直せば、次に届いたものを相手からのもの（`sentBy: 'remote'`）とみなす。
+ * @param {object} facts - facts。
+ */
+export const forgetSenders = (facts) => {
+    facts.lastBroadcast = {};
+};
+
+/**
  * 言った（考えた）文字を記録する。空の文字（吹き出しを消す）は記録しない。
  * @param {object} facts - facts。
  * @param {object} say - `{targetId, isStage, text, variables, run, remoteValues}`。`variables` は言った時点の
@@ -415,6 +426,10 @@ const blockEntrySatisfiedByRun = (entry, run) => {
         .map((opcode) => run.ops[opcode])
         .filter(Boolean);
     if (ops.length === 0) return false;
+    // lastAfter: 決めた opcode が動いたあとで、もう一度動いた（くり返しの中で、そこを通りすぎたか）
+    if (!isUnset(entry.lastAfter) && !(Math.max(...ops.map((op) => op.last)) > firstRunOf(entry.lastAfter, run))) {
+        return false;
+    }
     const need = entry.count || 1;
     if (entry.distinct) {
         const values = new Set();
@@ -510,6 +525,12 @@ const saidVariableMatches = (spec, value, answer) => {
     return (compareValues(value, answer) === 0) === spec.equalsAnswer;
 };
 
+// 実行の中で「（変数）を〜にする」で値を入れた変数の名前
+const variablesSetBy = (run) => {
+    const op = run && run.ops.data_setvariableto;
+    return op ? [...op.argsSeen.values()].map(({ args }) => args.VARIABLE) : [];
+};
+
 const evaluateSaid = (condition, facts) =>
     facts.says.some((say) => {
         if (condition.target === 'stage' && !say.isStage) return false;
@@ -544,9 +565,11 @@ const evaluateSaid = (condition, facts) =>
             if (isUnset(say.answer) || !matchValue(condition.answer, say.answer)) return false;
         }
         if (!isUnset(condition.variable)) {
-            const names = variableNames(condition.variable.name).filter((name) =>
-                Object.prototype.hasOwnProperty.call(say.variables, name),
-            );
+            // 名前を書かなければ、言ったスクリプトが値を入れた変数（1 台の中で使う変数は、名前がちがっても正しく動く）
+            const wanted = isUnset(condition.variable.name)
+                ? variablesSetBy(say.run)
+                : variableNames(condition.variable.name);
+            const names = wanted.filter((name) => Object.prototype.hasOwnProperty.call(say.variables, name));
             if (!names.some((name) => saidVariableMatches(condition.variable, say.variables[name], say.answer))) {
                 return false;
             }
@@ -573,27 +596,33 @@ const findVariables = (snapshot, name, type, target = null) =>
         })
         .filter((v) => v !== null);
 
-// 値がほかの変数の値（空でない）を含むか（「名前：メッセージ」に名前の変数を入れた、など・#1644）
-const includesVariableValue = (snapshot, names, value) =>
-    findVariables(snapshot, names, '').some(
-        (other) => String(other.value) !== '' && String(value).includes(String(other.value)),
-    );
+const isAnswer = (facts, value) => String(value) !== '' && ((facts && facts.answers) || []).includes(String(value));
+
+const scalarVariables = (snapshot) => (snapshot.variables || []).filter((v) => (v.type || '') === '');
+
+// 値がほかの変数の値（空でない）を含むか（「名前：メッセージ」に名前の変数を入れた、など・#1644）。names が true なら、
+// 入力した答えの入っている、ほかのどの変数でもよい
+const includesVariableValue = (facts, snapshot, names, variable) =>
+    (names === true
+        ? scalarVariables(snapshot).filter((other) => other !== variable && isAnswer(facts, other.value))
+        : findVariables(snapshot, names, '')
+    ).some((other) => String(other.value) !== '' && String(variable.value).includes(String(other.value)));
 
 // `name` を書かない（`fromAnswer` のときだけ）なら、どの名前の変数でもよい（1 台の中で使う変数は、名前がちがっても
 // 正しく動く・#5856）。`fromAnswer`: 値が「聞いて待つ」に入力した答えのどれか（空でない）。作っただけの変数（0）や、決まった文字を
-// 入れた変数では合わない（#1644）。`includesVariable`: 値がその変数の値を含む（名前の配列ならどれか 1 つ）
+// 入れた変数では合わない（#1644）。`except`: 数えない変数の名前。`includesVariable`: 値がその変数の値を含む（名前の配列なら
+// どれか 1 つ。true なら、答えの入っているほかの変数のどれか）
 const evaluateVariable = (condition, facts, snapshot) =>
     (isUnset(condition.name)
-        ? (snapshot.variables || []).filter((v) => (v.type || '') === '')
+        ? scalarVariables(snapshot)
         : findVariables(snapshot, condition.name, '', condition.target)
     ).some(
         (variable) =>
             matchValue(condition.value, variable.value) &&
-            (!condition.fromAnswer ||
-                (String(variable.value) !== '' &&
-                    ((facts && facts.answers) || []).includes(String(variable.value)))) &&
+            !(condition.except && variableNames(condition.except).includes(variable.name)) &&
+            (!condition.fromAnswer || isAnswer(facts, variable.value)) &&
             (isUnset(condition.includesVariable) ||
-                includesVariableValue(snapshot, condition.includesVariable, variable.value)),
+                includesVariableValue(facts, snapshot, condition.includesVariable, variable)),
     );
 
 // 名前（の配列）で見つかったリストの中身。無ければ null
@@ -781,6 +810,8 @@ export const evaluateCondition = (condition, facts, snapshot) => {
             return evaluateUses(condition, facts);
         case 'said':
             return evaluateSaid(condition, facts);
+        case 'answered':
+            return facts.answers.some((answer) => matchValue(condition.value, answer));
         case 'variable':
             return evaluateVariable(condition, facts, snapshot);
         case 'list':
@@ -981,6 +1012,9 @@ const validateConditions = (goal, path) => {
                     if (!isUnset(e.distinct) && typeof e.distinct !== 'string') {
                         errors.push(`${at}.blocks[${i}]: distinct must be an argument name`);
                     }
+                    if (!isUnset(e.lastAfter) && !isVariableName(e.lastAfter)) {
+                        errors.push(`${at}.blocks[${i}]: lastAfter must be an opcode or an array of opcodes`);
+                    }
                     if (!isUnset(e.after) && !(typeof e.after === 'string' && e.args)) {
                         errors.push(`${at}.blocks[${i}]: after must be an opcode, with args`);
                     }
@@ -1025,8 +1059,8 @@ const validateConditions = (goal, path) => {
                 }
                 if (!isUnset(condition.variable)) {
                     const spec = condition.variable;
-                    if (typeof spec !== 'object' || !isVariableName(spec.name)) {
-                        errors.push(`${at}: said.variable needs a variable name or an array of names`);
+                    if (typeof spec !== 'object' || !(isUnset(spec.name) || isVariableName(spec.name))) {
+                        errors.push(`${at}: said.variable.name must be a variable name or an array of names`);
                     } else {
                         if (isUnset(spec.value) && isUnset(spec.equalsAnswer)) {
                             errors.push(`${at}: said.variable needs value or equalsAnswer`);
@@ -1036,6 +1070,11 @@ const validateConditions = (goal, path) => {
                             errors.push(`${at}: said.variable.equalsAnswer must be true or false`);
                         }
                     }
+                }
+                break;
+            case 'answered':
+                if (isUnset(condition.value) || !isMatcher(condition.value)) {
+                    errors.push(`${at}: answered.value must be a matcher`);
                 }
                 break;
             case 'variable':
@@ -1049,8 +1088,17 @@ const validateConditions = (goal, path) => {
                 if (!isUnset(condition.fromAnswer) && typeof condition.fromAnswer !== 'boolean') {
                     errors.push(`${at}: variable.fromAnswer must be true or false`);
                 }
-                if (!isUnset(condition.includesVariable) && !isVariableName(condition.includesVariable)) {
-                    errors.push(`${at}: variable.includesVariable must be a variable name or an array of names`);
+                if (
+                    !isUnset(condition.includesVariable) &&
+                    condition.includesVariable !== true &&
+                    !isVariableName(condition.includesVariable)
+                ) {
+                    errors.push(
+                        `${at}: variable.includesVariable must be a variable name or an array of names, or true`,
+                    );
+                }
+                if (!isUnset(condition.except) && !isVariableName(condition.except)) {
+                    errors.push(`${at}: variable.except must be a variable name or an array of names`);
                 }
                 break;
             case 'list':

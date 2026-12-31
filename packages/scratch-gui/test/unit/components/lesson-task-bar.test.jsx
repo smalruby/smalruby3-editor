@@ -8,6 +8,7 @@ import { findChallenge } from '../../../src/lib/lessons/courses';
 import { ROLES, challengeForRole } from '../../../src/lib/lessons/role-swap';
 import en from '../../../src/locales/en';
 import ja from '../../../src/locales/ja';
+import jaHira from '../../../src/locales/ja-Hira';
 
 // defaultMessage は ja なので、英語の表示は en の messages を渡して確かめる
 const renderBar = (props = {}, { locale = 'en', messages = en } = {}) => {
@@ -712,6 +713,31 @@ describe('［どこがまだ？］（#5858）', () => {
         fireEvent.click(getByTestId(BUTTON));
         expect(getByTestId(PANEL)).toBeInTheDocument();
         expect(queryByTestId('lesson-task-bar-full-text-diagram')).not.toBeInTheDocument();
+    });
+
+    // メッシュで相手を待つ所は、自分の作品が正しくても、相手が送らないと進まない
+    test.each([
+        ['ja', ja, '相手（練習相手）から送ってもらおう。'],
+        ['ja-Hira', jaHira, 'あいて（れんしゅうあいて）から おくってもらおう。'],
+        ['en', en, 'Have the other side (or the practice partner) send it.'],
+    ])('says to have the other side send it only where the phrase waits for it (%s)', (locale, messages, line) => {
+        const id = 'chat-l4-both-ways';
+        const LINE = 'lesson-task-bar-not-yet-partner';
+        const { getByTestId, queryByTestId, unmount } = renderBar(
+            { challengeId: id, challenge: findChallenge(id).challenge, notYetDone: [false, false] },
+            { locale, messages },
+        );
+        expect(queryByTestId(LINE)).not.toBeInTheDocument();
+        fireEvent.click(getByTestId(BUTTON));
+        expect(getByTestId(LINE)).toHaveTextContent(line);
+        unmount();
+
+        const received = renderBar(
+            { challengeId: id, challenge: findChallenge(id).challenge, notYetDone: [true, false] },
+            { locale, messages },
+        );
+        fireEvent.click(received.getByTestId(BUTTON));
+        expect(received.queryByTestId(LINE)).not.toBeInTheDocument();
     });
 
     test('works in the role of Shimacat', () => {

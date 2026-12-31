@@ -359,6 +359,12 @@
     font-size: clamp(0.8125rem, 1.4vw, 0.9375rem);
 }
 
+/* 相手を待つ所の 1 行。ほかの文とボタンの上に、1 行で出す */
+.not-yet-partner {
+    flex-basis: 100%;
+    font-weight: $font-weight-bold;
+}
+
 .not-yet-hint {
     padding: 0.625rem 1.125rem;
     border: none;

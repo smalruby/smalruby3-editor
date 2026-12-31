@@ -7,10 +7,16 @@
 //   離すまで待ち、場所が変わっていれば数えない。
 // - 数えないもの: 相手（練習相手）の合図で動いただけ・ブロックを押しただけ（ブロックを押す課題のほか）。
 // - 出ない = 動かしたあと、プログラムが止まった。止まらないときは、決めた秒（TRY_SECONDS）がたった。質問の答えを待つ
-//   あいだは数えない（入力の遅い生徒に、答える前に出さない）。
+//   あいだは数えない（入力の遅い生徒に、答える前に出さない）。答えたのにまた聞くときは、答えた数（TRY_ANSWERS）で決める。
 
 /** 動き続けるプログラムで、「まだ」とみなすまでの秒。チャレンジの `notYetSeconds` で変えられる。 */
 export const TRY_SECONDS = 10;
+
+/**
+ * 答えても答えてもまた聞くプログラム（チャット）で、「まだ」とみなすまでの答えの数。止まることも、質問のほかに 10 秒動くことも
+ * 無いので、時間では決まらない（#5862）。課題の操作（2 回書く・名前とメッセージとあて先を入れる）が終わる数にする。
+ */
+export const TRY_ANSWERS = 3;
 
 // 1 回の step で進める時間の上限（ms）。PC のスリープなどで止まっていた時間を数えない
 const MAX_STEP_MS = 1000;
@@ -50,8 +56,8 @@ export const isAsking = (threads) =>
  * @param {?number} [options.seconds] - 動き続けるとき、何秒で知らせるか（無ければ TRY_SECONDS）。
  * @param {function(): number} [options.now] - 時計（ms。テスト用）。
  * @returns {{flag: function(): void, sprite: function(object): void, key: function(string): void,
- *   start: function(object): void, step: function(object): boolean}} 旗・スプライト・キーを押した（flag / sprite / key。
- *   sprite には、押したスプライト `{x, y}` を渡す）と、
+ *   answer: function(): void, start: function(object): void, step: function(object): boolean}} 旗・スプライト・キーを押した（flag / sprite / key。
+ *   sprite には、押したスプライト `{x, y}` を渡す）・「聞いて待つ」に答えた（answer）と、
  *   スクリプトが始まった（start。goal-monitor.js の describeThread の trigger）を知らせる。step は、「できた！」がまだの
  *   ときに毎 step 呼び（`{running, asking, pressing}` = 動いているか・答えを待っているか・マウス（指）を押しているか）、
  *   知らせるときに 1 回だけ true を返す。
@@ -65,6 +71,7 @@ export const createTryWatch = (goal, { seconds = null, now = Date.now } = {}) =>
     let told = false;
     let ranMs = 0;
     let last = 0;
+    let answers = 0;
     // 押したスプライトと、押したときの場所（離すまで）
     let held = null;
 
@@ -72,6 +79,7 @@ export const createTryWatch = (goal, { seconds = null, now = Date.now } = {}) =>
         trying = true;
         ranMs = 0;
         last = now();
+        answers = 0;
     };
     // 動いているあいだに押したものは、時間を数え直さない（押し続けるゲームで、いつまでも出なくなる）
     const press = () => {
@@ -86,6 +94,9 @@ export const createTryWatch = (goal, { seconds = null, now = Date.now } = {}) =>
         },
         key: (key) => {
             if (usedKeys.has(String(key).toLowerCase())) press();
+        },
+        answer: () => {
+            answers += 1;
         },
         start: ({ hat, stackClick, palette }) => {
             if (stackClick) {
@@ -104,7 +115,8 @@ export const createTryWatch = (goal, { seconds = null, now = Date.now } = {}) =>
             const time = now();
             if (!asking) ranMs += Math.min(time - last, MAX_STEP_MS);
             last = time;
-            if (running && ranMs < limitMs) return false;
+            const keepsAsking = asking && answers >= TRY_ANSWERS;
+            if (running && ranMs < limitMs && !keepsAsking) return false;
             told = true;
             return true;
         },

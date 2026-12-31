@@ -86,6 +86,13 @@ const notYetMessages = defineMessages({
         description: 'Under the task text with the "Not yet" mark: what to do next',
         defaultMessage: 'Read the part marked "Not yet". If you already made it, try it once more.',
     },
+    partner: {
+        id: 'gui.lessonTaskBar.notYetPartner',
+        description:
+            'Under the task text, when the part marked "Not yet" waits for a message from the other computer ' +
+            '(the pair, or the practice partner on the screen)',
+        defaultMessage: 'Have the other side (or the practice partner) send it.',
+    },
     hint: {
         id: 'gui.lessonTaskBar.notYetHint',
         description: 'Button under the task text with the "Not yet" mark that opens the hint at the page read last',
@@ -543,6 +550,11 @@ const LessonTaskBar = ({
                     {/* 図は答えのプログラムから描くので、［どこがまだ？］では出さない（答えを見せない） */}
                     {notYetOpen && (
                         <div className={styles.notYetHelp}>
+                            {markedPart !== null && parts[markedPart].waitsForPartner && (
+                                <span className={styles.notYetPartner} data-testid="lesson-task-bar-not-yet-partner">
+                                    {intl.formatMessage(notYetMessages.partner)}
+                                </span>
+                            )}
                             <span>{intl.formatMessage(notYetMessages.help)}</span>
                             {onHint && hintAvailable && (
                                 <button

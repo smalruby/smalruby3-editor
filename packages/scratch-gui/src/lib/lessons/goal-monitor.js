@@ -20,6 +20,7 @@ import {
     clearBoardSensors,
     createFacts,
     evaluateGoal,
+    forgetSenders,
     recordAnswer,
     recordBoardEntry,
     recordExecution,
@@ -377,10 +378,16 @@ export const attachGoalMonitor = (
 
     const onAnswer = (answer) => {
         recordAnswer(facts, answer);
+        if (tryWatch) tryWatch.answer();
         dirty = true;
     };
 
     const markDirty = () => {
+        dirty = true;
+    };
+
+    const onProjectChange = () => {
+        forgetSenders(facts);
         dirty = true;
     };
 
@@ -461,7 +468,7 @@ export const attachGoalMonitor = (
         [RUBY_EDIT_APPLIED_EVENT, onRubyEdit],
         [KOSHIEN_MOCK_STATE_EVENT, onKoshienState],
         ['RUNTIME_DISPOSED', onDispose],
-        ['PROJECT_CHANGED', markDirty],
+        ['PROJECT_CHANGED', onProjectChange],
         ['EXTENSION_ADDED', markDirty],
         ['targetWasCreated', markDirty],
         // コスチュームの切りかえ・スプライトの移動（コスチュームタブで選んだときは PROJECT_CHANGED が出ない）

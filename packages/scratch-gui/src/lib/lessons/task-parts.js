@@ -5,6 +5,8 @@
 // taskParts: [{words: {ja, 'ja-Hira', en}, goal: [条件]}]
 //   words = 課題の文の中の言葉（その言語の文に、ちょうど 1 回あること。test/unit/lib/lessons/task-parts.test.js が見張る）
 //   goal  = その言葉ができたといえる条件（goal.js の条件。全部を満たしたら、その言葉ができた）
+//   waitsForPartner（任意） = true なら、メッシュで相手（練習相手）から届くのを待つ言葉。「まだ」のとき、パネルに
+//           「相手から送ってもらおう」を出す（自分の作品が正しくても、相手が送らないと進まないため・#5862）
 import { evaluateCondition, validateGoal } from './goal';
 
 /** 言葉を書く言語。 */
@@ -19,7 +21,7 @@ export const goalFromTaskParts = (parts) => [...new Set(parts.flatMap((part) => 
 
 // 動かした記録だけから決まる条件。記録は上限で古いものから消えるので、一度できたら覚える。ほかの条件（変数・リスト・
 // 数・コスチュームなど、いまの作品や画面の状態を見るもの）と `not` は、あとでこわしたら「まだ」に戻す
-const RECORDED_TYPES = new Set(['uses', 'said', 'boardCommand', 'sensorRead', 'rubyEdited']);
+const RECORDED_TYPES = new Set(['uses', 'said', 'answered', 'boardCommand', 'sensorRead', 'rubyEdited']);
 const isRemembered = (condition) => RECORDED_TYPES.has(condition.type) && !condition.not;
 
 /**
