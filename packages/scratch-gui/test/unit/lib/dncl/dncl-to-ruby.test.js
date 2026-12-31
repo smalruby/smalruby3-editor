@@ -147,6 +147,30 @@ describe('dnclToRuby', () => {
             expect(convert('a = 文字列(x)')).toBe('@a = @x.to_s');
         });
 
+        // `foo (1)` could be the call or a value and a value in parentheses: a call is written `foo(1)`.
+        test.each([
+            ['a = 乱数 (1, 6)', 5, '乱数'],
+            ['a = 乱数\u3000(1, 6)', 5, '乱数'],
+            ['表示する ("a")', 1, '表示する'],
+            ['a = 整数(乱数 (6))', 8, '乱数'],
+            ['関数 bai(n):\n    n * 2 を返す\na = bai (3)', 5, 'bai'],
+        ])('a space before the ( of a call is an error: %s', (source, column, name) => {
+            const { ruby, errors } = dnclToRuby(source);
+            expect(ruby).toBeNull();
+            expect(errors).toEqual([
+                {
+                    line: source.split('\n').length,
+                    column,
+                    message: `「${name}」と「(」の間の空白を消してください。「${name}(…)」と書きます`,
+                },
+            ]);
+        });
+
+        test('a space before a ( that is not of a call is read', () => {
+            expect(dnclToRuby('もし (a > 1) and (b > 1) ならば:\n    c = 2 * (a + 1)').errors).toEqual([]);
+            expect(dnclToRuby('もし not (a > 1) ならば:\n    c = 1').errors).toEqual([]);
+        });
+
         test('乱数 (random)', () => {
             expect(convert('a = 乱数(10)')).toBe('@a = rand(10)');
         });

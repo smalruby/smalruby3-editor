@@ -4738,5 +4738,33 @@
       "test/unit/lib/ruby-roundtrip/multiple-assignment.test.js › Ruby to blocks: multiple assignment (issue #1814) DNCL the swap of elements `A[0], A[1] = A[1], A[0]` is Ruby, and the error of a wrong instruction (issue #2237)"
     ],
     "ja": "A = [1, 2]\nA[0], A[1] = A[1], A[0]"
+  },
+  {
+    "id": "ja-7e00021d65",
+    "from": [
+      "test/unit/lib/ruby-roundtrip/japanese-table.test.js › 乱数(x, y) is from x to y, both included"
+    ],
+    "ja": "x = 乱数(1, 6)"
+  },
+  {
+    "id": "ja-e375029655",
+    "from": [
+      "test/unit/lib/ruby-roundtrip/japanese-table.test.js › 乱数(x, y) takes expressions"
+    ],
+    "ja": "x = 乱数(y + 1, 要素数(Data) - 1)"
+  },
+  {
+    "id": "ja-a0142fbcdd",
+    "from": [
+      "test/unit/lib/ruby-roundtrip/rand-integer.test.js › tells the arguments are wrong"
+    ],
+    "ja": "a = 乱数(1, 2, 3)"
+  },
+  {
+    "id": "ja-c11923398e",
+    "from": [
+      "test/unit/lib/dncl/dncl-to-ruby.test.js › a space before the ( of a call is an error"
+    ],
+    "ja": "a = 乱数 (1, 6)"
   }
 ]

@@ -1924,6 +1924,18 @@
                     "block": "indent"
                 }
             ]
+        },
+        {
+            "title": "a space before the ( of a call is an error",
+            "ja": "x = 1\ny = 乱数 (1, 6)",
+            "errors": [
+                {
+                    "code": "syntax",
+                    "message": "「乱数」と「(」の間の空白を消してください。「乱数(…)」と書きます",
+                    "line": 2,
+                    "column": 4
+                }
+            ]
         }
     ]
 }

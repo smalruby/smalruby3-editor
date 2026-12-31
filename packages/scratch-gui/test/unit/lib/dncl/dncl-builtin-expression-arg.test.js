@@ -62,7 +62,7 @@ describe('DNCL built-in with an expression argument (Issue #1686)', () => {
             'b = 整数(x)',
             'b = 文字列(Data[1])',
             'b = 整数(a) + 1',
-            'b = 整数(乱数(1..10))',
+            'b = 整数(乱数(1, 10))',
             '表示する(文字列(a + 1))',
             'もし 整数(a + 1) > 3 ならば:\n    b = 1',
             // Built-ins in control-flow lines come back too.
