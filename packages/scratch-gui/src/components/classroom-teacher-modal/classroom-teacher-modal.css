@@ -733,8 +733,13 @@
     color: inherit;
 }
 
-.notification-item:hover {
+.notification-item:hover:not(:disabled) {
     background-color: #f0f6ff;
+}
+
+.notification-item:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
 }
 
 .notification-title {

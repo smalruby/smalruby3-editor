@@ -10,6 +10,7 @@ import { act, fireEvent, render } from '@testing-library/react';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
 import ClassroomTeacherModal from '../../../src/components/classroom-teacher-modal/classroom-teacher-modal.jsx';
+import useClassWork from '../../../src/containers/use-class-work.js';
 
 jest.mock('../../../src/containers/modal.jsx', () => ({
     __esModule: true,
@@ -76,6 +77,14 @@ const makeEvaluation = (over) => ({
     ...over,
 });
 
+// The container keeps the work of the class (use-class-work.js).
+const ModalWithClassWork = ({ containerProps }) => (
+    <ClassroomTeacherModal
+        containerProps={{ ...containerProps, classWork: useClassWork(group.groupId) }}
+        onClose={jest.fn()}
+    />
+);
+
 const renderModal = (initial) => {
     const props = {
         phase: 'teacher-dashboard',
@@ -103,7 +112,7 @@ const renderModal = (initial) => {
     };
     const view = (over) => (
         <IntlProvider locale="en">
-            <ClassroomTeacherModal containerProps={{ ...props, ...over }} onClose={jest.fn()} />
+            <ModalWithClassWork containerProps={{ ...props, ...over }} />
         </IntlProvider>
     );
     const result = render(view({}));
@@ -265,14 +274,8 @@ describe('the class tabs in the purple header (#5832)', () => {
         );
         renderModal({ onCreateFromStandard });
         openFromMenu('classroom-board-create-standard');
-        // Reading the files before anything is sent.
-        act(() => mockStandardProps.onBusyChange(true));
-        expect(tab('grading')).toBeDisabled();
-        act(() => mockStandardProps.onBusyChange(false));
-        expect(tab('grading')).not.toBeDisabled();
-        // Sending them.
         act(() => {
-            mockStandardProps.onCreate([]);
+            mockStandardProps.onRun(() => mockStandardProps.onCreate([]));
         });
         expect(tab('stream')).toBeDisabled();
         expect(tab('grading')).toBeDisabled();

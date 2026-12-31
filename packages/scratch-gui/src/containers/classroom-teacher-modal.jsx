@@ -34,11 +34,13 @@ import {
     setTeacherLastSelection,
     clearTeacherNavigation,
     setTeacherHasUnsavedWork,
+    setTeacherClassWorkRunning,
     teacherLoggedOut,
 } from '../reducers/classroom.js';
 import Alerts from './alerts.jsx';
 import { decideTeacherSelectionSync } from './classroom-classcode-utils.js';
 import useBeforeUnloadWhile from './use-before-unload-while.js';
+import useClassWork from './use-class-work.js';
 import { getCachedTeacherAuthProvider } from './use-teacher-auth.js';
 import useTeacherClassroom, { getCachedTeacherIdToken, setCachedTeacherIdToken } from './use-teacher-classroom.js';
 
@@ -120,6 +122,17 @@ const ClassroomTeacherModal = ({ visible = true }) => {
         editorLocale,
     });
 
+    // Making the standard assignments of the class, or archiving it (#5912): the one place that
+    // knows it goes on, because the screens unmount when class management is hidden.
+    const classWork = useClassWork(teacher.selectedGroup ? teacher.selectedGroup.groupId : null);
+    const { isRunning: isClassWorkRunning, forget: forgetClassWork, stop: stopClassWork } = classWork;
+    const classWorkRunning = !!classWork.running;
+    // The request to leave a seat, shown over every screen, has a way out too.
+    useEffect(() => {
+        dispatch(setTeacherClassWorkRunning(classWorkRunning));
+    }, [dispatch, classWorkRunning]);
+    useEffect(() => () => dispatch(setTeacherClassWorkRunning(false)), [dispatch]);
+
     // A logout on purpose (not an expired login) is marked here first, so the
     // token → none below does not keep the screen to come back to (#1990).
     const explicitLogoutRef = useRef(false);
@@ -135,6 +148,7 @@ const ClassroomTeacherModal = ({ visible = true }) => {
     const resetForAnotherTeacherRef = useRef(null);
     resetForAnotherTeacherRef.current = () => {
         teacher.forgetTeacher();
+        forgetClassWork();
         setMemberDrafts({});
         dispatch(clearTeacherSelection());
     };
@@ -210,7 +224,9 @@ const ClassroomTeacherModal = ({ visible = true }) => {
             if (explicitLogoutRef.current) {
                 explicitLogoutRef.current = false;
                 sessionResumeRef.current = null;
+                forgetClassWork();
             } else {
+                stopClassWork();
                 // The login expired (a 401 the silent re-login could not fix), maybe while
                 // hidden behind an opened work. Keep everything; ask to log in again here.
                 const was = phaseRef.current;
@@ -220,7 +236,7 @@ const ClassroomTeacherModal = ({ visible = true }) => {
                 setPhase('teacher-login');
             }
         }
-    }, [dispatch, teacherIdToken, teacherAuthProvider]);
+    }, [dispatch, teacherIdToken, teacherAuthProvider, forgetClassWork, stopClassWork]);
 
     // The background restore finished after this modal mounted on the login
     // screen: adopt the restored login instead of asking to log in again.
@@ -260,6 +276,8 @@ const ClassroomTeacherModal = ({ visible = true }) => {
     // be lost (#1923 C4). The question is shown on the grading screen itself.
     // The assignment screen asks when its description, image, starter, settings or
     // lesson has changes not saved (#5831). The question is shown in its ✕ row.
+    // While the standard assignments are made or the class is archived, there is no way out
+    // (#5912): the buttons are off, and a jump from the menu bar only shows the screen.
     // Hiding class management (「← エディタに戻る」) does not ask: the
     // screen stays as it was (#3220). Escape does not hide it (#3484).
     const evaluation = teacher.evaluation;
@@ -277,6 +295,7 @@ const ClassroomTeacherModal = ({ visible = true }) => {
     const closeNotifications = teacher.notificationsCenter && teacher.notificationsCenter.handleCloseNotifications;
     const guardLeave = useCallback(
         (action) => {
+            if (isClassWorkRunning()) return;
             if (onEvaluation) {
                 evaluation.handleRequestLeave(action, 'leave');
             } else if (detailWork) {
@@ -288,7 +307,7 @@ const ClassroomTeacherModal = ({ visible = true }) => {
                 action();
             }
         },
-        [onEvaluation, evaluation, detailWork, closeNotifications],
+        [isClassWorkRunning, onEvaluation, evaluation, detailWork, closeNotifications],
     );
     const handleCancelLeave = useCallback(() => setLeaveRequest(null), []);
     const handleConfirmLeave = useCallback(() => {
@@ -639,6 +658,7 @@ const ClassroomTeacherModal = ({ visible = true }) => {
         onCreateFromStandard: teacher.handleCreateFromStandard,
         onReloadGroups: teacher.handleReloadGroups,
         onUpdateGroup: teacher.handleUpdateGroup,
+        classWork,
         evaluation: teacher.evaluation,
         memberCommentDrafts: memberDraftsForClassroom(memberDrafts, selectedDetailId),
         onChangeMemberCommentDraft: handleChangeMemberCommentDraft,

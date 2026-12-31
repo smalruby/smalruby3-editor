@@ -334,6 +334,7 @@ src/containers/*
 !src/containers/use-teacher-groups.js
 !src/containers/use-teacher-login.js
 !src/containers/use-standard-source.js
+!src/containers/use-class-work.js
 !src/containers/use-teacher-notifications.js
 !src/containers/use-teacher-submissions.js
 !src/containers/extension-library.css

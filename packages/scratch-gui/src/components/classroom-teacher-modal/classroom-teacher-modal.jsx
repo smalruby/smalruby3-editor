@@ -9,6 +9,7 @@ import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { defineMessages, useIntl, FormattedMessage } from 'react-intl';
 import Modal from '../../containers/modal.jsx';
+import { NO_CLASS_WORK } from '../../containers/use-class-work.js';
 import { createEscapeLayers } from '../../lib/classroom-escape-layers.js';
 import {
     describeFocus,
@@ -245,6 +246,7 @@ const ClassroomTeacherModal = ({
         onCreateGroup,
         onReloadGroups,
         onUpdateGroup,
+        classWork = NO_CLASS_WORK,
         evaluation,
         shared,
         notificationsCenter,
@@ -330,8 +332,14 @@ const ClassroomTeacherModal = ({
     }, [selectedGroupId, selectedClassroomId, onBackToDashboard]);
     const handleLeaveDetail = useCallback(() => requestLeave(handleCloseDetail), [requestLeave, handleCloseDetail]);
     const handleBoardOpenRowUsed = useCallback(() => setBoardTab((prev) => ({ ...prev, openId: null })), []);
+    const selectedGroupIdRef = useRef(selectedGroupId);
+    selectedGroupIdRef.current = selectedGroupId;
     const handleBoardTabChange = useCallback(
-        (tab) => setBoardTab({ groupId: selectedGroupId, tab, openId: null }),
+        (tab) => {
+            // An answer that comes after the teacher moved to another class does not change its tab (#5912).
+            if (selectedGroupId !== selectedGroupIdRef.current) return;
+            setBoardTab({ groupId: selectedGroupId, tab, openId: null });
+        },
         [selectedGroupId],
     );
     // Leaving the class (the class list clears selectedGroup) forgets the tab.
@@ -412,7 +420,7 @@ const ClassroomTeacherModal = ({
     // The class tabs (#5832): drawn once, here, on every screen of a class.
     // `boardPlace`: the screen open over the board's tab, told by the board.
     const boardNavRef = useRef(null);
-    const [boardPlace, setBoardPlace] = useState({ busy: false, place: null });
+    const [boardPlace, setBoardPlace] = useState({ place: null });
     const classScreen = classScreenOf({ evaluation, phase, selectedClassroom });
     const tabsGroup = classScreen === 'grading' ? evalGroup : classScreen ? selectedGroup : null;
     let tabsPlace = { selected: 'classwork', atTop: false };
@@ -461,7 +469,7 @@ const ClassroomTeacherModal = ({
         <TeacherClassTabs
             {...tabsPlace}
             afterTabsRef={setAfterTabsSlot}
-            disabled={classScreen === 'board' && boardPlace.busy}
+            disabled={!!classWork.running}
             inHeader={!isNarrow}
             showGrading={!!evaluation}
             showNow={!!onLoadGroupPresence}
@@ -873,6 +881,7 @@ const ClassroomTeacherModal = ({
                         archivedClassrooms={scopedArchivedClassrooms}
                         classrooms={scopedClassrooms}
                         classroomsLoaded={classroomsLoaded !== false}
+                        classWork={classWork}
                         downloadProgress={downloadProgress}
                         error={error}
                         errorTitle={errorTitle}
@@ -966,6 +975,7 @@ const ClassroomTeacherModal = ({
                     >
                         {phase !== 'teacher-login' && notificationsCenter && (
                             <TeacherNotifications
+                                disabled={!!classWork.running}
                                 isOpen={notificationsCenter.isOpen}
                                 notifications={notificationsCenter.notifications}
                                 unreadCount={notificationsCenter.unreadCount}

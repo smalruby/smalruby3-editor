@@ -122,8 +122,13 @@
     cursor: pointer;
 }
 
-.link:hover {
+.link:hover:not(:disabled) {
     color: $color-action-dark;
+}
+
+.link:disabled {
+    color: $color-disabled-text;
+    cursor: not-allowed;
 }
 
 .error {

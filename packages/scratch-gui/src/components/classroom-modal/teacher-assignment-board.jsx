@@ -14,6 +14,7 @@ import classNames from 'classnames';
 import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
+import { NO_CLASS_WORK } from '../../containers/use-class-work.js';
 import useDocumentVisible from '../../containers/use-document-visible.js';
 import { useStandardIndex } from '../../containers/use-standard-source.js';
 import { DEFAULT_MESH_GROUP_LIMIT } from '../../lib/classroom-assignment-utils.js';
@@ -1756,6 +1757,7 @@ const TeacherAssignmentBoard = ({
     allGroups,
     archivedClassrooms,
     classrooms,
+    classWork = NO_CLASS_WORK,
     classroomsLoaded = true,
     downloadProgress,
     error,
@@ -1798,6 +1800,10 @@ const TeacherAssignmentBoard = ({
         },
         [onTabChange],
     );
+    // Making the standard assignments and archiving the class go on when class management is hidden: the
+    // container keeps that they go on, and what came of them (#5912, use-class-work.js).
+    const { clearLastStandard, lastStandard, runArchive, runStandard, isRunning: isClassWorkRunning } = classWork;
+    const classWorkRunning = !!classWork.running;
     const [showTopicDialog, setShowTopicDialog] = useState(false);
     // The open screen (create, reuse, settings) and what was typed in it come back after a
     // hide of class management, which unmounts the board (#3243). Another class starts anew.
@@ -1809,7 +1815,7 @@ const TeacherAssignmentBoard = ({
     const [newAssignmentName, setNewAssignmentName] = useKeptState(keptScreen, 'newAssignmentName', '');
     const [showReuse, setShowReuse] = useKeptState(keptScreen, 'showReuse', false);
     // ［＋ 作成 ▾］→「📘 標準課題」(#3036) と、作ったあとの成功の知らせ（作った数）。
-    const [showStandard, setShowStandard] = useState(false);
+    const [showStandard, setShowStandard] = useKeptState(keptScreen, 'showStandard', false);
     const [standardCreated, setStandardCreated] = useState(0);
     // 作らなかった作成済みの時間の数（#3432。作ったあとの知らせに出す）: 単元の見出しのチェックで外したものと、
     // 選んだあとで、もうあると分かったもの（#5416）。
@@ -1930,42 +1936,39 @@ const TeacherAssignmentBoard = ({
     }, [resetSubViewForms]);
     const handleOpenStandard = useCallback(() => {
         resetSubViewForms();
+        clearLastStandard();
         setShowInlineCreate(false);
         setShowReuse(false);
         setShowStandard(true);
-    }, [resetSubViewForms]);
+    }, [resetSubViewForms, clearLastStandard]);
     // From the empty stream (#3430): the standard assignments are a screen of［授業］, so closing
     // it comes back to［授業］, where the created assignments are listed.
     const handleOpenStandardFromStream = useCallback(() => {
         setTab('classwork');
         handleOpenStandard();
     }, [setTab, handleOpenStandard]);
-    // From［作成］until the answer: leaving would make the assignments behind another screen, then
-    // bring the teacher back here. `standardBusy` is told by the screen (it reads the files first).
-    const [standardBusy, setStandardBusy] = useState(false);
-    const [creatingStandard, setCreatingStandard] = useState(false);
     const handleCloseStandard = useCallback(() => setShowStandard(false), []);
+    const handleRunStandard = useCallback((job) => runStandard(group.groupId, job), [runStandard, group.groupId]);
     const handleCreateFromStandard = useCallback(
-        async (creations, { skipped = 0, ...options } = {}) => {
-            setCreatingStandard(true);
-            let result;
-            try {
-                result = await onCreateFromStandard(group, creations, options);
-            } finally {
-                setCreatingStandard(false);
-            }
-            const { made, found, busy } = result;
-            // 作れた・もうあったなら、授業の一覧に戻って知らせる。1 つも作れなければ画面とエラーを残す。
-            if (made + found > 0) {
-                setShowStandard(false);
-                setStandardCreated(made);
-                setStandardSkipped(made > 0 ? skipped + found : found);
-                setTab('classwork');
-            }
-            return { busy };
-        },
-        [onCreateFromStandard, group, setTab],
+        async (creations, { skipped = 0, ...options } = {}) => ({
+            ...(await onCreateFromStandard(group, creations, options)),
+            skipped,
+        }),
+        [onCreateFromStandard, group],
     );
+    // 作れた・もうあったなら、授業の一覧に戻って知らせる。1 つも作れなければ画面とエラーを残す。
+    // Also when it ended while hidden: before the paint, so the screen of the choices is not shown first.
+    useLayoutEffect(() => {
+        if (!lastStandard || lastStandard.groupId !== group.groupId) return;
+        const { made = 0, found = 0, late, skipped = 0 } = lastStandard;
+        if (made + found === 0) return;
+        clearLastStandard();
+        setStandardCreated(made);
+        setStandardSkipped(made > 0 ? skipped + found : found);
+        if (late) return;
+        setShowStandard(false);
+        setTab('classwork');
+    }, [lastStandard, group.groupId, clearLastStandard, setTab]);
     const handleReuseFilterChange = useCallback((e) => setReuseFilterGroupId(e.target.value), []);
     const handleReuseCopy = useCallback(
         (e) => {
@@ -2008,29 +2011,18 @@ const TeacherAssignmentBoard = ({
     const handleOpenSettings = useCallback(() => setShowSettings(true), []);
     // While an archive is on its way the settings stay open (their buttons are off while
     // loading), so nothing on the board can be pressed until the API answers (#1958 M1).
-    const [archiving, setArchiving] = useState(false);
-    const archivingRef = useRef(false);
     const handleCloseSettings = useCallback(() => {
-        if (!archivingRef.current) setShowSettings(false);
-    }, []);
+        if (!isClassWorkRunning()) setShowSettings(false);
+    }, [isClassWorkRunning]);
     // Archiving the class leaves it: back to the class list, where archived classes are
     // listed — only when it was saved. A failure keeps the settings and their error.
     const handleUpdateGroupInClass = useCallback(
-        async (groupId, updates) => {
-            if (!updates || updates.status !== 'archived') return onUpdateGroup(groupId, updates);
-            archivingRef.current = true;
-            setArchiving(true);
-            let saved = false;
-            try {
-                saved = await onUpdateGroup(groupId, updates);
-            } finally {
-                archivingRef.current = false;
-                setArchiving(false);
-            }
-            if (saved) onShowClassList();
-            return saved;
+        (groupId, updates) => {
+            const save = () => onUpdateGroup(groupId, updates);
+            if (!updates || updates.status !== 'archived') return save();
+            return runArchive(groupId, save, onShowClassList);
         },
-        [onUpdateGroup, onShowClassList],
+        [onUpdateGroup, onShowClassList, runArchive],
     );
 
     // Accordion (B7): one open row at a time. Its counts and description are
@@ -2397,10 +2389,9 @@ const TeacherAssignmentBoard = ({
     // which screen is open here, and moves with `navRef`.
     const settingsShown = showSettings && !!onUpdateGroup;
     const place = settingsShown ? 'settings' : subView;
-    const tabsBusy = archiving || standardBusy || creatingStandard;
     useLayoutEffect(() => {
-        if (onPlaceChange) onPlaceChange({ busy: tabsBusy, place });
-    }, [onPlaceChange, tabsBusy, place]);
+        if (onPlaceChange) onPlaceChange({ place });
+    }, [onPlaceChange, place]);
     useImperativeHandle(
         navRef,
         () => ({
@@ -2420,6 +2411,7 @@ const TeacherAssignmentBoard = ({
     // The header path (#1956 Q2): 「クラス管理 › クラス名」. In a sub view the class
     // name goes back to the board (the testid ...-assignments is kept from the old path).
     const topCrumb = {
+        disabled: classWorkRunning,
         label: intl.formatMessage(breadcrumbMessages.top),
         onClick: onShowClassList,
         testId: 'classroom-breadcrumb-class-list',
@@ -2427,6 +2419,7 @@ const TeacherAssignmentBoard = ({
     const classPlace = classCrumb(group, intl);
     const classCrumbLink = {
         ...classPlace,
+        disabled: classWorkRunning,
         onClick: showSettings ? handleCloseSettings : handleBoardHome,
         testId: 'classroom-breadcrumb-assignments',
     };
@@ -2442,13 +2435,14 @@ const TeacherAssignmentBoard = ({
                 testId="classroom-board-settings-view"
             >
                 <TeacherSubView
+                    closeDisabled={classWorkRunning}
                     closeLabel={intl.formatMessage(closeRowMessages.backToClass)}
                     title={intl.formatMessage(classTabMessages.settings)}
                     onClose={handleCloseSettings}
                 >
                     <ClassSettingsForm
                         group={group}
-                        isLoading={isLoading || archiving}
+                        isLoading={isLoading || classWorkRunning}
                         onCancel={handleCloseSettings}
                         onUpdateGroup={handleUpdateGroupInClass}
                         screenMemory={screenMemory}
@@ -2891,10 +2885,15 @@ const TeacherAssignmentBoard = ({
             ) : showStandard ? (
                 <TeacherStandardAssignments
                     classrooms={classrooms}
+                    groupId={group.groupId}
                     isLoading={isLoading}
-                    onBusyChange={setStandardBusy}
+                    isMaking={classWorkRunning}
+                    lastResult={lastStandard}
+                    screenMemory={screenMemory}
                     onCancel={handleCancelStandard}
+                    onClearLastResult={clearLastStandard}
                     onCreate={handleCreateFromStandard}
+                    onRun={handleRunStandard}
                 />
             ) : showInlineCreate ? (
                 // 課題を作る（#1108: popover → 画面遷移。フッター キャンセル左/作成右）
@@ -3223,6 +3222,15 @@ TeacherAssignmentBoard.propTypes = {
     /** The assignment list has arrived (#3572). Until then the loading shape, not 「まだ課題がありません」. */
     classroomsLoaded: PropTypes.bool,
     classrooms: PropTypes.arrayOf(PropTypes.object).isRequired,
+    /** Making the standard assignments / archiving the class (`useClassWork`), kept by the container. */
+    classWork: PropTypes.shape({
+        lastStandard: PropTypes.object,
+        running: PropTypes.oneOf(['archive', 'standard']),
+        clearLastStandard: PropTypes.func,
+        isRunning: PropTypes.func,
+        runArchive: PropTypes.func,
+        runStandard: PropTypes.func,
+    }),
     downloadProgress: PropTypes.shape({
         current: PropTypes.number,
         total: PropTypes.number,
@@ -3262,8 +3270,8 @@ TeacherAssignmentBoard.propTypes = {
     /** Called once the row of `initialOpenId` was opened. */
     onInitialOpenUsed: PropTypes.func,
     /**
-     * `({place, busy})`: the screen open over the tab ('settings', 'create', 'standard', …; null = the
-     * tab itself), and whether the tabs must wait (something is being made or archived).
+     * `({place})`: the screen open over the tab ('settings', 'create', 'standard', …; null = the
+     * tab itself).
      */
     onPlaceChange: PropTypes.func,
     onTabChange: PropTypes.func,

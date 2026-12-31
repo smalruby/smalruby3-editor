@@ -2,6 +2,7 @@ import PropTypes from 'prop-types';
 import React, { useCallback, useRef, useState } from 'react';
 import TeacherAssignmentBoard from '../../src/components/classroom-modal/teacher-assignment-board.jsx';
 import TeacherClassTabs from '../../src/components/classroom-modal/teacher-class-tabs.jsx';
+import useClassWork from '../../src/containers/use-class-work.js';
 
 /**
  * The board with the class tabs above it, joined as `ClassroomTeacherModal` does on a narrow
@@ -10,10 +11,11 @@ import TeacherClassTabs from '../../src/components/classroom-modal/teacher-class
  * @returns {React.ReactElement} the board with its tabs
  */
 const TeacherBoardWithTabs = (props) => {
-    const { initialTab, onLoadGroupPresence, onShowGrading, onTabChange, onUpdateGroup } = props;
+    const { group, initialTab, onLoadGroupPresence, onShowGrading, onTabChange, onUpdateGroup } = props;
     const navRef = useRef(null);
     const [tab, setTab] = useState(initialTab || 'stream');
-    const [{ busy, place }, setPlace] = useState({ busy: false, place: null });
+    const [{ place }, setPlace] = useState({ place: null });
+    const classWork = useClassWork(group.groupId);
     const handleTabChange = useCallback(
         (next) => {
             setTab(next);
@@ -27,11 +29,12 @@ const TeacherBoardWithTabs = (props) => {
     return (
         <TeacherAssignmentBoard
             {...props}
+            classWork={classWork}
             navRef={navRef}
             tabs={
                 <TeacherClassTabs
                     atTop={!place}
-                    disabled={busy}
+                    disabled={!!classWork.running}
                     selected={place === 'settings' ? null : selected}
                     showGrading={!!onShowGrading}
                     showNow={!!onLoadGroupPresence}
@@ -46,6 +49,7 @@ const TeacherBoardWithTabs = (props) => {
 };
 
 TeacherBoardWithTabs.propTypes = {
+    group: PropTypes.object.isRequired,
     initialTab: PropTypes.string,
     onLoadGroupPresence: PropTypes.func,
     onShowGrading: PropTypes.func,

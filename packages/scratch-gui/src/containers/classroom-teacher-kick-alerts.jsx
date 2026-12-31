@@ -40,6 +40,8 @@ const ClassroomTeacherKickAlerts = () => {
     const loggedIn = useSelector((state) => !!state.scratchGui.classroom?.teacherLoggedIn);
     const requests = useSelector((state) => state.scratchGui.classroom?.teacherKickRequests || []);
     const listOpen = useSelector((state) => !!state.scratchGui.classroom?.teacherKickListOpen);
+    // Class management cannot move to another screen now (#5912).
+    const classWorkRunning = useSelector((state) => !!state.scratchGui.classroom?.teacherClassWorkRunning);
     const [toastOpen, setToastOpen] = useState(false);
     const [busyIds, setBusyIds] = useState([]);
     const [error, setError] = useState(null);
@@ -132,6 +134,7 @@ const ClassroomTeacherKickAlerts = () => {
             busyIds={busyIds}
             error={error}
             expanded={listOpen}
+            openDisabled={classWorkRunning}
             requests={requests}
             onApprove={handleApprove}
             onLater={handleLater}
