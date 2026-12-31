@@ -282,6 +282,28 @@ const headerComments = (source) => {
 };
 
 /**
+ * What to say of a line whose words stuck to a name (`もしx>1`, `yならば`): they are read as one name with it.
+ * @param {Array<object>} tokens - The tokens of the line.
+ * @returns {?{message: string, column: number}} The message and where, or null when no word is stuck.
+ */
+const stuckWord = (tokens) => {
+    const names = tokens.filter((t) => t.type === 'name');
+    if (names.length === 0 || names[0] !== tokens[0]) return null;
+    const [first] = names;
+    const last = names[names.length - 1];
+    const told = (token, message) => ({ message: `${message}空白を入れてください`, column: token.column });
+    if (/^.+を.+から.+まで.*(?:増やし|減らし)ながら/.test(first.text)) {
+        return told(first, '「を」「から」「まで」の前と後ろに');
+    }
+    const opener = first.text.match(/^(?:そうでなく)?もし/);
+    if (!opener || !last.text.endsWith('ならば')) return null;
+    if (first.text !== opener[0]) return told(first, `「${opener[0]}」の後ろに`);
+    const joined = names.find((t) => /^(?:かつ|または)./.test(t.text) || /.(?:かつ|または)$/.test(t.text));
+    if (joined) return told(joined, `「${joined.text.includes('かつ') ? 'かつ' : 'または'}」の前と後ろに`);
+    return last.text === 'ならば' ? null : told(last, '「ならば」の前に');
+};
+
+/**
  * Reads an expression from tokens (recursive descent, lowest precedence first).
  * The readings are generators run by `run` (./run.js), so an expression nested
  * thousands deep (parentheses, signs, calls) does not run out of the call stack.
@@ -1162,7 +1184,8 @@ const parse = (source) => {
             if (!block) statements = readSimple(tokens, entry.line);
         } catch (e) {
             if (!(e instanceof LineError)) throw e;
-            errors.push(e.error);
+            const stuck = stuckWord(tokens);
+            errors.push(stuck ? makeError('syntax', stuck.message, e.error.line, stuck.column) : e.error);
             takeUnreadLine(entry, tokens);
             return;
         }
