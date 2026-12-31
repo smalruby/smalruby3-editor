@@ -3,6 +3,8 @@
 //
 // - 動かした = 旗・その課題で使うキー・スプライトを押した。ハットが無いとスレッドが 1 つも始まらないので、押したことを見る。
 //   ほかのキー・ステージは、押してスクリプトが始まったときだけ数える（ハットのキーを選びまちがえたとき）。
+//   エディタでは、スプライトを引っぱって場所を変えるときも「押した」になるので、押して何も始まらなかったときは、
+//   離すまで待ち、場所が変わっていれば数えない。
 // - 数えないもの: 相手（練習相手）の合図で動いただけ・ブロックを押しただけ（ブロックを押す課題のほか）。
 // - 出ない = 動かしたあと、プログラムが止まった。止まらないときは、決めた秒（TRY_SECONDS）がたった。質問の答えを待つ
 //   あいだは数えない（入力の遅い生徒に、答える前に出さない）。
@@ -13,8 +15,11 @@ export const TRY_SECONDS = 10;
 // 1 回の step で進める時間の上限（ms）。PC のスリープなどで止まっていた時間を数えない
 const MAX_STEP_MS = 1000;
 
-const KEY_HAT = 'event_whenkeypressed';
-const STAGE_HAT = 'event_whenstageclicked';
+// 押して始まったスクリプトのハット（キー・ステージ・スプライト）
+const PRESS_HATS = new Set(['event_whenkeypressed', 'event_whenstageclicked', 'event_whenthisspriteclicked']);
+
+// 引っぱったとみなす動き（ステージの座標）。離したときに位置を入れなおすので、計算の誤差は動きに入れない
+const MIN_DRAG = 1;
 
 // goal の中の trigger を全部（anyOf の中・trigger の配列もふくむ）
 const triggersOf = (conditions) =>
@@ -44,10 +49,12 @@ export const isAsking = (threads) =>
  * @param {object} [options] - 任意。
  * @param {?number} [options.seconds] - 動き続けるとき、何秒で知らせるか（無ければ TRY_SECONDS）。
  * @param {function(): number} [options.now] - 時計（ms。テスト用）。
- * @returns {{flag: function(): void, sprite: function(): void, key: function(string): void,
- *   start: function(object): void, step: function(object): boolean}} 旗・スプライト・キーを押した（flag / sprite / key）と、
+ * @returns {{flag: function(): void, sprite: function(object): void, key: function(string): void,
+ *   start: function(object): void, step: function(object): boolean}} 旗・スプライト・キーを押した（flag / sprite / key。
+ *   sprite には、押したスプライト `{x, y}` を渡す）と、
  *   スクリプトが始まった（start。goal-monitor.js の describeThread の trigger）を知らせる。step は、「できた！」がまだの
- *   ときに毎 step 呼び（`{running, asking}` = 動いているか・答えを待っているか）、知らせるときに 1 回だけ true を返す。
+ *   ときに毎 step 呼び（`{running, asking, pressing}` = 動いているか・答えを待っているか・マウス（指）を押しているか）、
+ *   知らせるときに 1 回だけ true を返す。
  */
 export const createTryWatch = (goal, { seconds = null, now = Date.now } = {}) => {
     const limitMs = (seconds || TRY_SECONDS) * 1000;
@@ -58,6 +65,8 @@ export const createTryWatch = (goal, { seconds = null, now = Date.now } = {}) =>
     let told = false;
     let ranMs = 0;
     let last = 0;
+    // 押したスプライトと、押したときの場所（離すまで）
+    let held = null;
 
     const begin = () => {
         trying = true;
@@ -72,18 +81,25 @@ export const createTryWatch = (goal, { seconds = null, now = Date.now } = {}) =>
     return {
         // 旗は、動いていたプログラムを止めて始めなおすので、時間も数え直す
         flag: begin,
-        sprite: press,
+        sprite: (target) => {
+            held = { target, x: target.x, y: target.y };
+        },
         key: (key) => {
             if (usedKeys.has(String(key).toLowerCase())) press();
         },
         start: ({ hat, stackClick, palette }) => {
             if (stackClick) {
                 if (palette ? clicks.has('palette') : clicks.has('codeArea') || clicks.has('any')) press();
-            } else if (hat === KEY_HAT || hat === STAGE_HAT) {
+            } else if (PRESS_HATS.has(hat)) {
                 press();
             }
         },
-        step: ({ running, asking }) => {
+        step: ({ running, asking, pressing = false }) => {
+            if (held && !pressing) {
+                const { target, x, y } = held;
+                held = null;
+                if (Math.hypot(target.x - x, target.y - y) < MIN_DRAG) press();
+            }
             if (!trying || told) return false;
             const time = now();
             if (!asking) ranMs += Math.min(time - last, MAX_STEP_MS);

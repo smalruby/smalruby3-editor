@@ -149,6 +149,19 @@ const clickCat = async (page) => {
         .boundingBox();
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
 };
+const dragCat = async (page) => {
+    const box = await page
+        .locator('[class*="stage_stage-wrapper_"] canvas')
+        .first()
+        .boundingBox();
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 60, y - 20, { steps: 10 });
+    await page.waitForTimeout(300);
+    await page.mouse.up();
+    await page.waitForTimeout(500);
+};
 const count = (page, selector) => page.locator(selector).count();
 const appears = (page, selector, timeout = 5000) =>
     page.waitForSelector(selector, { timeout }).then(
@@ -173,6 +186,9 @@ const flow = async () => {
     await page.keyboard.press("Space");
     await page.waitForTimeout(300);
     check("使わないキーでは出ない", (await count(page, BUTTON)) === 0);
+    await dragCat(page);
+    check("引っぱって場所を変えただけでは出ない", (await count(page, BUTTON)) === 0);
+    await start(page, CLICK_SAY);
     await clickCat(page);
     check("ハットが無くても、ネコを押すと出る", await appears(page, BUTTON));
     await start(page, CLICK_SAY);

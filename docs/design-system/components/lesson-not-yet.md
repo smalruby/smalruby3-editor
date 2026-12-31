@@ -19,7 +19,7 @@
 
 | 部分 | 値 | トークン |
 |---|---|---|
-| ［どこがまだ？］ | 高さ 33px ほど・枠 2px の白・角丸 1rem・13px のふつうの太さ | `$color-not-yet-button`・`$color-not-yet-button-text` |
+| ［どこがまだ？］ | 高さ 33px ほど・枠 2px の白・角丸 1rem・13px のふつうの太さ。乗せたとき・押したあとは地を濃くする（白にすると「ほかのチャレンジへ」と見分けられない） | `$color-not-yet-button`・`$color-not-yet-button-text`。濃い地は `$color-not-yet` |
 | まだの言葉 | 下線 4px | `$color-not-yet`・`$color-not-yet-text`・`$color-not-yet-line` |
 | 「まだ」の札 | 文の 0.6 倍・白い文字・丸い地 | `$color-not-yet-tag` |
 | ✓ | 文の 0.65 倍 | `$color-done-mark` |

@@ -482,7 +482,9 @@ export const attachGoalMonitor = (
     const checkNotYet = () => {
         if (detached || !tryWatch) return;
         const threads = (runtime.threads || []).filter((thread) => !thread.updateMonitor && !thread.isKilled);
-        if (tryWatch.step({ running: threads.length > 0, asking: isAsking(threads) })) onNotYet();
+        const { mouse } = runtime.ioDevices || {};
+        const pressing = Boolean(mouse && mouse.getIsDown());
+        if (tryWatch.step({ running: threads.length > 0, asking: isAsking(threads), pressing })) onNotYet();
     };
     listeners.push(['BEFORE_STEP', check], ['BEFORE_STEP', checkNotYet]);
 

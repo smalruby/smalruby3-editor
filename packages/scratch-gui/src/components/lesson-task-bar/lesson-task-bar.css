@@ -163,8 +163,9 @@
     line-height: 1.15;
 }
 
+/* 白にすると、押したあと（マウスは乗ったまま・タッチでも残る）「ほかのチャレンジへ」と見分けられないので、オレンジのまま濃くする */
 .button-not-yet:hover:not(:disabled) {
-    background-color: $ui-white;
+    background-color: $color-not-yet;
     color: $color-not-yet-button-text;
 }
 

@@ -124,7 +124,7 @@ const installClickHook = (runtime) => {
         runtime.startHats = function lessonHookedStartHats(opcode, fields, target, ...rest) {
             // io/mouse.js は、ステージを押したときも同じ opcode で呼ぶ
             if (opcode === 'event_whenthisspriteclicked' && target && !target.isStage) {
-                listeners.forEach((listener) => listener());
+                listeners.forEach((listener) => listener(target));
             }
             return original.call(this, opcode, fields, target, ...rest);
         };
@@ -136,7 +136,7 @@ const installClickHook = (runtime) => {
 /**
  * ステージの上のスプライトが押されたことを listener に知らせる。押されて始まるスクリプトが無くても知らせる。
  * @param {object} runtime - VM の runtime。
- * @param {function(): void} listener - 押されたときに呼ぶ。
+ * @param {function(object): void} listener - 押されたときに、押されたスプライト（ターゲット）で呼ぶ。
  * @returns {function(): void} listener を外す関数。
  */
 export const hookSpriteClick = (runtime, listener) => {

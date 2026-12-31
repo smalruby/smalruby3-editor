@@ -32,6 +32,29 @@ describe('when the student ran the program and "You did it!" did not come', () =
         expect(await until(() => sprite.notYetCount() === 1, 1000)).toBe(true);
     }, 20000);
 
+    // エディタでは、引っぱるつもりでマウスを押しただけで、スプライトが押されたことになる（io/mouse.js）
+    test('dragging a sprite to another place does not count, but a slow press does', async () => {
+        const ctx = await prepare('chat-l3-local-message', 'say("やあ")\n');
+        const { cat } = ctx;
+        const mouse = (isDown, wasDragged) =>
+            vm.postIOData('mouse', { isDown, wasDragged, x: 240, y: 180, canvasWidth: 480, canvasHeight: 360 });
+        vm.runtime.ioDevices.mouse._pickTarget = () => cat;
+
+        mouse(true);
+        await sleep(200);
+        expect(ctx.notYetCount()).toBe(0);
+        cat.setXY(cat.x + 80, cat.y, true);
+        mouse(false, true);
+        await sleep(200);
+        expect(ctx.notYetCount()).toBe(0);
+
+        mouse(true);
+        await sleep(200);
+        expect(ctx.notYetCount()).toBe(0);
+        mouse(false, false);
+        expect(await until(() => ctx.notYetCount() === 1, 1000)).toBe(true);
+    }, 20000);
+
     test('a key that is not used does not count', async () => {
         const ctx = await prepare('blocks-l1-click-say', 'when_clicked do\n  say("やあ")\nend\n');
         await ctx.press(' ');

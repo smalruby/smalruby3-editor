@@ -43,7 +43,7 @@ describe('createTryWatch', () => {
 
     test('waits for the program to stop', () => {
         const watch = make();
-        watch.sprite();
+        watch.sprite({ x: 0, y: 0 });
         expect(secondsUntilTold(watch, RUNNING, 3)).toBe(null);
         expect(watch.step(IDLE)).toBe(true);
     });
@@ -87,7 +87,7 @@ describe('createTryWatch', () => {
         const pressed = make();
         pressed.flag();
         secondsUntilTold(pressed, RUNNING, 8);
-        pressed.sprite();
+        pressed.sprite({ x: 0, y: 0 });
         expect(secondsUntilTold(pressed, RUNNING, 60)).toBe(2);
     });
 
@@ -120,6 +120,25 @@ describe('createTryWatch', () => {
         // 相手（練習相手）の合図・旗は、始まりでは数えない
         expect(told({ hat: 'event_whenbroadcastreceived' })).toBe(false);
         expect(told({ hat: null })).toBe(false);
+    });
+
+    test('a sprite that is only dragged to another place does not count', () => {
+        const PRESSING = { running: false, asking: false, pressing: true };
+        const play = (move, trigger = null) => {
+            const cat = { x: 0, y: 0 };
+            const watch = make();
+            watch.sprite(cat);
+            if (trigger) watch.start(trigger);
+            const early = watch.step(PRESSING);
+            cat.x += move;
+            return [early, watch.step(IDLE)];
+        };
+        // 押しているあいだは待ち、離したときに決める（ゆっくり押しただけなら数える）
+        expect(play(0)).toEqual([false, true]);
+        expect(play(80)).toEqual([false, false]);
+        // 押してスクリプトが始まったら、動かしている
+        const clicked = { hat: 'event_whenthisspriteclicked', stackClick: false, palette: false };
+        expect(play(80, clicked)).toEqual([true, false]);
     });
 
     test('pressing a block counts only when the challenge asks for it', () => {
