@@ -1,11 +1,12 @@
 // 課題バーの［どこがまだ？］（docs/lessons/README.md の「レッスンモード」）の画面の確かめ。
-//   node tools/playwright-verify/on-preview.mjs --pr <PR> tools/playwright-verify/verify-lesson-not-yet.mjs [flow|keys|time|programmer|chat|sizes]
+//   node tools/playwright-verify/on-preview.mjs --pr <PR> tools/playwright-verify/verify-lesson-not-yet.mjs [flow|keys|time|programmer|chat|names|sizes]
 // flow: 出る・出ない / マウス・タッチ・キーボードでの開け閉め / ヒントに戻る / 「できた！」で消える / 計測 /
 //   ブロックを直に押す課題（0-3〜0-5）。
 // keys: ［どこがまだ？］などをマウス・タッチ・キーボードで押したあと、スペースキー・矢印キーが作品に届くか。
 // time: 動き続ける作品（10 秒）・「聞いて待つ」（数えない）・チャット 2-2（15 秒）。
 // programmer: 「きょうからプログラマー」0-6・2-1・3-3 を、まちがいから直して「できた！」まで動かす。
-// chat: 「チャットをつくろう」1-2（答え続ける作品）・4-3（相手を待つ 1 行・役の変更・保存して読みこんだあと）。
+// chat: 「チャットをつくろう」1-2（答え続ける作品）・4-3（相手を待つ 1 行・役の変更・保存して読みこんだあと）・
+//   5-1・5-5（2 つの役で、送る名前・受け取る名前をまちがえる）。names だけでも流せる。
 // sizes: 3 つの大きさ × 3 つの言語のはみ出しと、課題バーの高さ。画像は SHOTS（既定 tmp/lesson-not-yet）に出す。
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
@@ -116,10 +117,14 @@ const program = (page, list) =>
                     // 値のブロック（変数・答え・センサーの値）を入れる
                     if (value && value.opcode) {
                         const reporter = add([value], ids[i]);
+                        // メッセージの ▼ は、もとからはまっている影ブロック
+                        const isMenu = value.opcode === "event_broadcast_menu";
+                        if (isMenu)
+                            out.find((one) => one.id === reporter).shadow = true;
                         block.inputs[name] = {
                             name,
                             block: reporter,
-                            shadow: null,
+                            shadow: isMenu ? reporter : null,
                         };
                         return;
                     }
@@ -856,6 +861,154 @@ const chat = async () => {
     );
     await page.screenshot({ path: `${SHOTS}/chat-done.png` });
     await page.context().close();
+    await chatNames();
+};
+
+// 5-1・5-5: 送る ▼・受け取る ▼ を、もう 1 人の名前にまちがえる（2 つの役で、同じ意味の言葉に印が付く）
+const chatNames = async () => {
+    const page = await newPage({ viewport: { width: 1300, height: 600 } });
+    await load(page);
+    const PARTNER_LINE = byId("lesson-task-bar-not-yet-partner");
+    // 送る（押したスクリプト）は編集中のスプライト、受け取るのはもう 1 つのスプライトに入れる
+    const field = async (name) => ({
+        BROADCAST_OPTION: {
+            id: await page.evaluate((value) => {
+                const stage = window.smalruby.vm.runtime.getTargetForStage();
+                const old = stage.lookupBroadcastByInputValue(value);
+                if (old) return old.id;
+                stage.createVariable(`verify-${value}`, value, "broadcast_msg");
+                return `verify-${value}`;
+            }, name),
+            value: name,
+            variableType: "broadcast_msg",
+        },
+    });
+    const sending = async (...names) => {
+        const list = [HAT];
+        for (const name of names)
+            list.push({
+                opcode: "event_broadcast",
+                text: {
+                    BROADCAST_INPUT: {
+                        opcode: "event_broadcast_menu",
+                        fields: await field(name),
+                    },
+                },
+            });
+        await program(page, list);
+        await page.waitForTimeout(300);
+    };
+    const otherSprite = async () => {
+        await page.evaluate(() => {
+            const { vm } = window.smalruby;
+            vm.setEditingTarget(
+                vm.runtime.targets.find(
+                    (t) => !t.isStage && t.id !== vm.editingTarget.id,
+                ).id,
+            );
+        });
+        await page.waitForTimeout(500);
+    };
+    const receiving = async (name) => {
+        await otherSprite();
+        await program(page, [
+            {
+                opcode: "event_whenbroadcastreceived",
+                fields: await field(name),
+            },
+            SAY,
+        ]);
+        await otherSprite();
+    };
+    // 編集中のスプライトをステージで押し、［どこがまだ？］を開いて、印と ✓ の言葉を読む
+    const run = async () => {
+        const { x, y } = await page.evaluate(() => {
+            const { editingTarget } = window.smalruby.vm;
+            editingTarget.goToFront();
+            return { x: editingTarget.x, y: editingTarget.y };
+        });
+        const box = await page
+            .locator('[class*="stage_stage-wrapper_"] canvas')
+            .first()
+            .boundingBox();
+        await page.mouse.click(
+            box.x + box.width * (0.5 + x / 480),
+            box.y + box.height * (0.5 - y / 360),
+        );
+        await page.waitForTimeout(500);
+        if (!(await appears(page, BUTTON))) return { mark: "ボタンが無い" };
+        await page.click(BUTTON);
+        const mark = await markText(page);
+        // ✓ の付いた言葉（data-words）
+        const done = await page
+            .locator(byId("lesson-task-bar-done"))
+            .evaluateAll((all) => all.map((el) => el.dataset.words));
+        const line = await count(page, PARTNER_LINE);
+        return { mark, done, line };
+    };
+    const close = async () => {
+        await page.keyboard.press("Escape");
+        await page.waitForTimeout(300);
+    };
+    for (const [id, tag, suffix, send, receive] of [
+        ["chat-l5-read-receipt", "5-1", "がよんだ", "を送り", "「@」を受け取ったら"],
+        ["chat-l5-stamp", "5-5", "のスタンプ", "を送る", "「@」を受け取ったら"],
+    ])
+        for (const [role, me, you] of [
+            ["shimaraby", "シマラビ", "シマネコ"],
+            ["shimacat", "シマネコ", "シマラビ"],
+        ]) {
+            const at = `${tag}（${me}の役）`;
+            const [mine, theirs] = [`${me}${suffix}`, `${you}${suffix}`];
+            const sendWord = `メッセージ「${mine}」${send}`;
+            const receiveWord = receive.replace("@", theirs);
+            await start(page, id);
+            await page.click(byId(`lesson-task-bar-role-${role}`));
+            await page.waitForTimeout(1500);
+            if (await count(page, byId("confirm-dialog-confirm")))
+                await page.click(byId("confirm-dialog-confirm"));
+            await page.waitForTimeout(1500);
+            const hasDone = ({ done = [] }) => done.includes(sendWord);
+            // 押したことは数えられていて、送るだけが「まだ」
+            const onlySendIsLeft = (one) =>
+                Boolean(one.done) && one.done.some((text) => text.includes("押したら")) && !hasDone(one);
+
+            await receiving(theirs);
+            await sending(theirs);
+            let now = await run();
+            // 5-1 は、課題の文の始め（相手のメッセージを言ったあと…）が先に「まだ」なので、送る言葉の ✓ で見る
+            check(
+                `${at}: 相手の名前を送ると、送るは「まだ」`,
+                onlySendIsLeft(now) &&
+                    (tag === "5-1" || (now.mark === sendWord && now.line === 0)),
+                now,
+            );
+            await page.screenshot({ path: `${SHOTS}/chat-send-${tag}-${role}.png` });
+            await close();
+
+            await sending(mine, theirs);
+            now = await run();
+            check(`${at}: 両方の名前を送っても「まだ」`, onlySendIsLeft(now), now);
+            await close();
+
+            await receiving(mine);
+            await sending(mine);
+            now = await run();
+            check(
+                `${at}: 受け取る ▼ だけのまちがいでは、送るは ✓`,
+                hasDone(now) && (tag === "5-1" || now.mark === receiveWord),
+                now,
+            );
+            await page.screenshot({ path: `${SHOTS}/chat-receive-${tag}-${role}.png` });
+            await close();
+
+            await receiving(theirs);
+            await sending(theirs);
+            now = await run();
+            check(`${at}: 正しく送ったあとで相手の名前に変えると「まだ」に戻る`, onlySendIsLeft(now), now);
+            await close();
+        }
+    await page.context().close();
 };
 
 // 文が長く、パネルの中がスクロールになることがあるもの
@@ -965,7 +1118,7 @@ const sizes = async () => {
     }
 };
 
-for (const part of PARTS) await { flow, keys, time, programmer, chat, sizes }[part]();
+for (const part of PARTS) await { flow, keys, time, programmer, chat, names: chatNames, sizes }[part]();
 await browser.close();
 console.log(failures ? `NG ${failures} 件` : "すべて OK");
 process.exit(failures ? 1 : 0);

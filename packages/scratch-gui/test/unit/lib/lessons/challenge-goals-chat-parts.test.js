@@ -472,10 +472,10 @@ describe('the phrases of the course "chat-wo-tsukurou" on a real VM', () => {
     );
 
     // 受け取る ▼ のほうをまちがえたときは、「送る」はできている
-    test.each(PAIRS)(
-        '%s: receiving my own name leaves the phrase of sending done',
-        async (id, send, receive) => {
-            const run = await preparePair(id, 'ja', ROLES.SHIMARABY, (code, mine, theirs) =>
+    test.each(PAIRS.flatMap(([id, send, receive]) => Object.values(ROLES).map((role) => [id, role, send, receive])))(
+        '%s (%s): receiving my own name leaves the phrase of sending done',
+        async (id, role, send, receive) => {
+            const run = await preparePair(id, 'ja', role, (code, mine, theirs) =>
                 code.replaceAll(`when_receive("${theirs}")`, `when_receive("${mine}")`),
             );
             await run.click();

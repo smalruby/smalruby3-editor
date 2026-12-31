@@ -19,6 +19,7 @@ import {
 } from '../lib/lessons/lesson-progress.js';
 import { openAssignmentLessonsLibrary, openLessonsLibraryAt } from '../lib/lessons/open-lessons-library.js';
 import { challengeOpenContext, readinessResult, recommendedChallenges } from '../lib/lessons/readiness.js';
+import { challengeForRole } from '../lib/lessons/role-swap.js';
 import { measureToastPlacement } from '../lib/lessons/toast-placement.js';
 import { useMeasuredPlace } from '../lib/lessons/use-measured-place.js';
 import { requestStudentSubmit, selectStudentLesson } from '../reducers/classroom.js';
@@ -72,7 +73,8 @@ const LessonGoalWatcher = ({
     const found = useMemo(() => (challengeId === null ? null : findChallenge(challengeId)), [challengeId]);
     const challenge = found ? found.challenge : null;
     const goal = challenge ? challenge.goal : null;
-    const taskParts = challenge ? challenge.taskParts || null : null;
+    // 言葉の条件は、役で入れかわる（送る名前を見分ける goalAsShimacat・#5947）。goal は役で変わらない
+    const taskParts = challenge ? challengeForRole(challenge, role).taskParts || null : null;
 
     const onCompletedRef = useRef(onCompleted);
     onCompletedRef.current = onCompleted;
