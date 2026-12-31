@@ -14,7 +14,12 @@ import { COMPUTER_FILE_ALERT_IDS, notifyComputerFile } from '../lib/computer-fil
 import intlShape from '../lib/intlShape.js';
 import log from '../lib/log';
 import RubyToBlocksConverterHOC from '../lib/ruby-to-blocks-converter-hoc.jsx';
-import { convertBeforeReplace, registerSaveBeforeReplace, showConvertAlert } from '../lib/save-before-replace';
+import {
+    captureContent,
+    convertBeforeReplace,
+    registerSaveBeforeReplace,
+    showConvertAlert,
+} from '../lib/save-before-replace';
 import { attachSaveTarget } from '../lib/save-target';
 import { showStandardAlert } from '../reducers/alerts';
 
@@ -72,8 +77,8 @@ const ComputerFileAutoSave = ({ intl, targetCodeToBlocks, vm }) => {
                     tellFailed();
                     return;
                 }
-                // 書き終わりは待たない（中身は saveProjectSb3 を呼んだときに決まる）
-                controller.saveCaptured(vm.saveProjectSb3()).then((result) => {
+                // 書き終わりは待たない（中身は captureContent を呼んだときに決まる）
+                controller.saveCaptured(captureContent(() => vm.saveProjectSb3())).then((result) => {
                     if (result.written) return;
                     log.warn('[ComputerFileAutoSave] save before the move failed:', result);
                     tellFailed();

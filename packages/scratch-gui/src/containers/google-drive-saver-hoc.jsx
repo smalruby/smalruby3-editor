@@ -11,7 +11,12 @@ import googleDriveAPI from '../lib/google-drive-api';
 import intlShape from '../lib/intlShape.js';
 import log from '../lib/log';
 import RubyToBlocksConverterHOC from '../lib/ruby-to-blocks-converter-hoc.jsx';
-import { convertBeforeReplace, registerSaveBeforeReplace, showConvertAlert } from '../lib/save-before-replace';
+import {
+    captureContent,
+    convertBeforeReplace,
+    registerSaveBeforeReplace,
+    showConvertAlert,
+} from '../lib/save-before-replace';
 import { getSaveTargetController } from '../lib/save-target';
 import { closeAlertsWithId, showAlertWithTimeout } from '../reducers/alerts';
 import { setGoogleDriveFile } from '../reducers/google-drive-file';
@@ -522,7 +527,7 @@ const GoogleDriveSaverHOC = function (WrappedComponent, { forMobileGui = false }
                 return;
             }
             // What is in the VM now is decided at this call; making the file goes on
-            const content = this.props.saveProjectSb3();
+            const content = captureContent(this.props.saveProjectSb3);
             // A save that has not been sent yet holds older data
             writes.moves += 1;
             this.sendCaptured({ content, copying, file, sending: writes.sending });

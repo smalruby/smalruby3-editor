@@ -354,6 +354,18 @@ describe('ComputerFileAutoSave', () => {
             expect(handle.contents).toEqual(['old', 'sb3']);
         });
 
+        test('tells when the project data cannot be made', async () => {
+            vm.saveProjectSb3.mockImplementationOnce(() => {
+                throw new Error('cannot serialize');
+            });
+            act(() => {
+                vm.emit('PROJECT_CHANGED');
+            });
+            await moveOn();
+            expect(handle.contents).toEqual([]);
+            expect(shownAlertIds(store)).toEqual(['computerFileSaveFailed']);
+        });
+
         test('tells when it could not be written, and the notice stays after the move', async () => {
             // 自動保存が止まっていた（ほかで変わった）ファイル
             handle.lastModified = 500;

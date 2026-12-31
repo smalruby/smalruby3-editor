@@ -70,10 +70,23 @@ const convertBeforeReplace = async ({ targetCodeToBlocks, intl, isCurrent, onSho
 };
 
 /**
+ * いまの作品の中身を取る。中身は、この関数を呼んだときに決まる（作るのは裏で続く）。
+ * 作るのに失敗したら（すぐに投げたときも）reject する Promise を返すので、送る・書く側が失敗を知らせる。
+ * @param {function(): Promise} saveProjectSb3 - VM の saveProjectSb3。
+ * @returns {Promise} 中身。
+ */
+const captureContent = (saveProjectSb3) => {
+    const content = new Promise((resolve) => resolve(saveProjectSb3()));
+    // 受けるのは、許可などを確かめたあと。それまでに失敗しても「だれも受けていない」エラーにしない
+    content.catch(() => {});
+    return content;
+};
+
+/**
  * convertBeforeReplace の onShowAlert に渡すもの。
  * @param {Function} dispatch - redux の dispatch。
  * @returns {function(string): void} アラートを出す関数。
  */
 const showConvertAlert = (dispatch) => (alertId) => showAlertWithTimeout(dispatch, alertId);
 
-export { convertBeforeReplace, registerSaveBeforeReplace, saveBeforeReplace, showConvertAlert };
+export { captureContent, convertBeforeReplace, registerSaveBeforeReplace, saveBeforeReplace, showConvertAlert };

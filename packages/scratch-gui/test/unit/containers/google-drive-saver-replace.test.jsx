@@ -319,6 +319,16 @@ describe('GoogleDriveSaverHOC: never writes another project (#5854)', () => {
             expect(googleDriveAPI.requestAccessToken).not.toHaveBeenCalled();
         });
 
+        test('tells when the project data cannot be made', async () => {
+            vm.saveProjectSb3.mockImplementation(() => {
+                throw new Error('cannot serialize');
+            });
+            await edit();
+            expect(await moveOn()).toBe(true);
+            expect(writes()).toEqual([]);
+            expect(alertIds()).toEqual(['googleDriveSaveFailed']);
+        });
+
         test('is sent after the save already on its way, so that the newest is left', async () => {
             const upload = deferred();
             googleDriveAPI.updateFile.mockReturnValueOnce(upload.promise);
