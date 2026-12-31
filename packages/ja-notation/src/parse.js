@@ -578,6 +578,10 @@ class ExpressionReader {
             if (t.text === '真' || t.text === '偽') return { type: 'Boolean', value: t.text === '真', ...at };
             if (t.text === NIL_WORD) return { type: 'Nil', ...at };
             if (this.isOp('(')) {
+                // `f (1)` is not a call: with the space it is not clear what the ( belongs to.
+                if (this.peek().column !== t.column + t.text.length) {
+                    this.fail(t, `「${t.text}」と「(」の間の空白を消してください。「${t.text}(…)」と書きます`);
+                }
                 this.pos++;
                 return { type: 'Call', name: t.text, args: yield this.readArguments(), ...at };
             }

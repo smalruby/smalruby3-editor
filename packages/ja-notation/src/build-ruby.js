@@ -100,6 +100,13 @@ const RUBY = {
      */
     constant: (name) => ({ type: 'ConstantReadNode', name }),
     /**
+     * A range with both ends in it (`1..6`).
+     * @param {object} from - The node it starts from.
+     * @param {object} to - The node it ends with.
+     * @returns {object} The RangeNode.
+     */
+    range: (from, to) => ({ type: 'RangeNode', left: from, right: to, exclusive: false }),
+    /**
      * Whether a node is a string literal.
      * @param {object} node - The node.
      * @returns {boolean} True if it is.
