@@ -141,6 +141,7 @@ mesh のリグレッション確認には `tools/playwright-verify/` の **ス�
 | `verify-mesh-v2-boost.mjs` | **下の Step 3・4 とメッシュブースト**。1 つの画面に 2 人分を作り、WebSocket とポーリングを同時に確かめる（1 分ほど。ブランチのプレビューの URL を `BASE_URL` に渡す） |
 | `verify-mesh-boost-screen.mjs` | **メッシュブーストの画面**（全画面のロケット）。サーバーには送らない（30 秒ほど） |
 | `verify-mesh-boost-group.mjs` | **メッシュブーストの速さ・入る条件・終わり**。3 人のグループを本物の画面と作品で通し、通信の回数を数える（ブーストか送りの間隔を変えたとき。場面ごとに 1 分半〜4 分） |
+| `mesh-host-chrome.js` | **人間に見せる確認**（下の節）。`node` では動かさず、Playwright MCP（ホストの Chrome）に渡す |
 | `mesh-v2-classroom-binding.mjs` | **mesh v2 ↔ クラス管理ドメイン連動の本命リグレッション**。teacher/student 2 タブで参加コード→ `state.scratchGui.meshV2.domain` 一致、接続モーダル入力欄 disabled、解除時の復元 |
 
 実行（dev server 起動 + `.env` の `DEV_BYPASS_TOKEN`/mesh/classroom エンドポイントが前提）:
@@ -153,6 +154,43 @@ HEADLESS=false CHANNEL=chrome node mesh-v2-classroom-binding.mjs   # ホスト: 
 
 - **コンテナ（devcontainer）は画面が無いので必ず headless で実行**。`xvfb-run` は使わない。headful で見たいときはホスト側で `HEADLESS=false CHANNEL=chrome`（`KEEP_OPEN=1` で終了後も開いたまま）。
 - mesh の**ユニット/インテグレーション**回帰は `bin/dx`/コンテナ内で: `npm exec tap -- test/unit/mesh_service_v2*.js test/unit/extension_mesh_v2*.js` と `test/integration/extensions/mesh-v2-*.test.js`。
+
+### 人間に見せる確認（ホストの Chrome・4 分割）
+
+メッシュの変更を**人間に確かめてもらうとき（リリース確認の人間の回など）は、いつもこの形**で行う（人間の決め・2026-12-31）。
+目視は人間、準備と操作は AI。道具は `tools/playwright-verify/mesh-host-chrome.js`。1 つの場面は 1〜2 分。
+
+- ホストの画面を 4 分割し、別々のブラウザの context のエディタを **0.5 倍に縮小して、俯瞰できる形**で並べる。
+- 作品は、1 秒ごとに「自分が送った数」をメッセージと変数で送り、届いた数をステージに出す。届いているか・止まっているかが数字で分かる。
+- どの窓がだれかを色の札で、いま何をしているかを画面の中の文で示す。押す前に、赤い枠で場所を見せる。
+
+| 場面 | 窓 | 見ること |
+|---|---|---|
+| グループを移る（`rc.openMove` → `rc.move`） | 1 番（移る生徒）・2 番と 3 番（ホスト）・右下は 3 人の数字の表（緑 = 動いている・灰色 = 止まっている） | 移った先とだけ届き合う。前のグループは止まる。戻るとまた届く |
+| いまの版と比べる（`rc.openCompare` → `rc.compare`） | 左が新しい版・右が develop。上が生徒・下がホスト | つなぐ・「状態と履歴」・ホストが抜けた知らせ・入り直しが、左右で同じ。文は道具も比べる（`text` の `same`） |
+
+手順:
+
+1. 人間がホスト用の clone で `tools/host-playwright-mcp.sh` を起動しているかと、プレビューの `version.json` が PR の先頭の版かを確かめる。
+2. `mcp__playwright-host__browser_run_code_unsafe` の `code` に、道具のファイルの中身をそのまま渡す（ホストからコンテナのファイルは読めず、`filename` では渡せない）。
+3. **先に AI だけで通し**（リハーサル）、動くことを確かめてから、何を見るかを伝えて人間の「進めて」を待ち、もう一度動かす。
+   リハーサルを人間が見ていて OK と言えば、もう一度は要らない。
+   ```javascript
+   async (page) => { const rc = page.context().browser().__rc; await rc.openMove('https://preview.smalruby.app/<slug>/'); return rc.move(); }
+   ```
+   次の場面へは `await rc.closeWindows()` のあと `rc.openCompare(...)` → `rc.compare()`。
+4. 返り値を見る: `bad`（stg でない送り先）と `errors` が空・`text` が全部 `same: true`・数が 1 秒に約 1 ずつ増えている。
+5. 画を残す: `await rc.show('<名前>')` で 4 枚を並べ、続けて `browser_take_screenshot`（`filename` なし）で撮る。名前は `Object.keys(rc.shots)`
+   （`joined`・`moved`・`returned`・`status`・`history`・`hostleft`・`rejoined`）。確認ページへの載せ方は `/release-check`。
+6. 終わったら `await rc.close()`（作品を止め、メッシュを切断し、開いた窓だけを閉じる。返り値が全部 `disconnected`）。
+
+はまった所（道具を直すとき）:
+
+- **Playwright の `page.screenshot` は、縮小（`Emulation.setDeviceMetricsOverride` の `scale`）を外す。** 人間の見ている窓が急に大きくなる。
+  エディタの窓は CDP の `Page.captureScreenshot` で撮る（道具の `rc.keep`）。外れたかは `rc.zoom()` で見る（`innerWidth` では分からない）。
+- 縮小した窓では、マウスの座標が縮小の分だけずれ（(200, 100) が画面の中の (400, 200) になる）、`locator.click` が当たらない。要素の `click()` を呼ぶ。
+- つながっているときの接続の画面は、パレットの右上の印の四角（`.blocklyTouchTargetBackground`）に `pointerup` を送ると開く
+  （scratch-blocks のソースは `mouseup` だが、Blockly が `pointerup` に読みかえる。`click`・`mouseup` では開かない）。
 
 ### 事前準備
 
