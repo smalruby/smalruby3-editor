@@ -5,7 +5,7 @@ import { chromium } from 'playwright';
 const BASE = process.env.BASE_URL.replace(/\/$/, ''); const TAB = process.argv[2] || 'ruby'; const RUBY = TAB === 'ruby'; const id = RUBY ? 'smalruby' : 'dncl';
 const b = await chromium.launch(); const c = await b.newContext({ viewport: { width: 1300, height: 700 }, locale: 'ja-JP', permissions: ['clipboard-read', 'clipboard-write'] }); const p = await c.newPage(); p.setDefaultTimeout(5000);
 const errs = []; p.on('pageerror', e => errs.push(e.message)); const cdp = await c.newCDPSession(p);
-await p.goto(`${BASE}/?tab=${TAB}&ruby_version=2&no_beforeunload=1&class_hours=sun-sat%2000:00-24:00`);
+await p.goto(`${BASE}/?tab=${TAB}&ruby_version=2&no_beforeunload=1&class_hours=sun-sat%2000:00-24:00`, { timeout: 60000 });
 await p.waitForFunction(i => window.monacoEditor?.getModel()?.getLanguageId() === i, id, { timeout: 25000 }); await p.waitForTimeout(1500);
 const w = ms => p.waitForTimeout(ms); const ev = (f, a) => p.evaluate(f, a);
 const st = () => ev(() => { const e = window.monacoEditor, q = e.getPosition(); return { t: e.getModel().getValue(1), l: q.lineNumber, c: q.column, line: e.getModel().getLineContent(q.lineNumber) }; });

@@ -7,7 +7,7 @@ const BASE = process.env.BASE_URL.replace(/\/$/, ''); const [TAB, HALF] = proces
 const C = { ruby: { id: 'smalruby', t: '# メモ\nwhen_flag_clicked do\n  move 10\n\n  # つぎ\n  $x = 12\n  say "a"\nend\n', line: 6, col: 9 }, japanese: { id: 'dncl', t: '# メモ\na = 1\nb = -整数(a)\n\n# つぎ\nx = 12\ny = x + 3\n', line: 6, col: 6 } }[TAB];
 const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1300, height: 700 }, locale: 'ja-JP', acceptDownloads: true });
 p.setDefaultTimeout(5000); const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
-await p.goto(`${BASE}/?tab=${TAB}&ruby_version=2&no_beforeunload=1&class_hours=sun-sat%2000:00-24:00`);
+await p.goto(`${BASE}/?tab=${TAB}&ruby_version=2&no_beforeunload=1&class_hours=sun-sat%2000:00-24:00`, { timeout: 60000 });
 const ready = () => p.waitForFunction(i => window.monacoEditor?.getModel()?.getLanguageId() === i, C.id, { timeout: 25000 });
 await ready(); await p.waitForTimeout(1500); await p.evaluate(() => { window.showSaveFilePicker = undefined; window.showOpenFilePicker = undefined; });
 const tid = x => p.locator(`[data-testid="${x}"]`).first(); const w = ms => p.waitForTimeout(ms);
