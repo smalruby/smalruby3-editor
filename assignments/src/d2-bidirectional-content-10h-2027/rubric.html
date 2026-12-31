@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>双方向性のあるコンテンツ 評価規準とルーブリック</title>
+<style>
+/* 標準課題（assignments/）で公開する評価規準・ルーブリック。このファイルが原本。
+   公開するので、テストの問題・学校の内部の資料への参照は入れない。 */
+@page { size: A4 portrait; margin: 0; }
+*{ box-sizing:border-box; }
+body{ margin:0; color:#1a1a1a;
+  font-family:"Hiragino Kaku Gothic ProN","Yu Gothic","Noto Sans JP",Meiryo,sans-serif;
+  font-size:9.4pt; line-height:1.45; }
+.sheet{ position:relative; width:210mm; min-height:297mm; padding:9mm 10mm 16mm;
+  page-break-after:always; break-after:page; }
+.sheet:last-child{ page-break-after:auto; break-after:auto; }
+.banner{ display:flex; justify-content:space-between; align-items:center;
+  border-bottom:2px solid #333; padding-bottom:1.5mm; margin-bottom:3mm; }
+.banner .unit{ background:#222; color:#fff; padding:0.6mm 2.5mm; font-size:8.5pt; }
+.banner .series{ font-weight:bold; font-size:9pt; }
+h1{ font-size:14pt; margin:1mm 0 2mm; }
+h2{ font-size:11pt; margin:4mm 0 1.5mm; border-left:4px solid #333; padding-left:2mm; }
+p{ margin:1mm 0; }
+table{ width:100%; border-collapse:collapse; margin:1mm 0 2mm; }
+th, td{ border:1px solid #555; padding:1.2mm 1.6mm; vertical-align:top; }
+th{ background:#eee; font-weight:bold; }
+td.g{ text-align:center; font-weight:bold; font-size:11pt; width:9mm; vertical-align:middle; }
+.note{ background:#f5f5f5; border:1px solid #bbb; padding:1.5mm 2.5mm; margin:1.5mm 0; font-size:8.8pt; }
+code{ font-size:8.6pt; }
+.foot{ position:absolute; left:10mm; right:10mm; bottom:6mm; border-top:1px solid #888;
+  padding-top:1mm; font-size:7.6pt; color:#444; }
+td,th{ padding-top:.7mm; padding-bottom:.7mm; line-height:1.42; }
+.note{ margin:1mm 0 1.6mm; padding-top:.8mm; padding-bottom:.8mm; }
+h2{ margin-top:2.6mm; margin-bottom:1.2mm; }
+</style>
+</head>
+<body>
+
+<section class="sheet">
+  <div class="banner"><span class="unit">双方向性のあるコンテンツ</span><span class="series">スモウルビー・オン・中学校</span></div>
+  <h1>評価規準とルーブリック（先生用）</h1>
+  <p>中学校 技術・家庭科〈技術分野〉D(2)「双方向性のあるコンテンツのプログラミングによる問題解決」（10 時間・チャットを題材にする）。
+    ワークシートの決まったページと提出された作品だけを見て、観点別に評価できるようにしています。
+    配点や評定への換算は、学校の方針に合わせて変えてください。</p>
+
+  <h2>1. 評価規準（3 観点）</h2>
+  <table>
+    <tr><th style="width:34mm">観点</th><th>評価規準</th></tr>
+    <tr><td><b>知識・技能</b></td><td>生活や社会で利用されている情報の技術についての科学的な原理・法則や基礎的な技術の仕組み及び、情報の技術と生活や社会、環境との関わりについて理解しているとともに、<b>安全・適切なプログラムの制作、動作の確認及びデバッグ等ができる技術</b>を身に付けている</td></tr>
+    <tr><td><b>思考・判断・表現</b></td><td>情報の技術に関わる問題を見いだして、生活や社会の中から<b>必要な機能をもつコンテンツのプログラムの設計・制作などの課題を設定</b>し、解決策を構想し、<b>実践を評価・改善し、表現する</b>などして課題を解決する力を身に付けている</td></tr>
+    <tr><td><b>主体的に学習に取り組む態度</b></td><td>よりよい生活の実現や持続可能な社会の構築に向けて、<b>自分なりの新しい考え方や捉え方により、課題の解決に主体的に取り組んだり、振り返って改善したり</b>して、情報の技術を工夫し創造しようとしている</td></tr>
+  </table>
+
+  <h2>2. 評価の材料（どこを見れば何を評価できるか）</h2>
+  <table>
+    <tr><th style="width:11mm">課題</th><th style="width:19mm">時間</th><th>内容</th><th style="width:38mm">見るもの</th><th style="width:33mm">観点</th><th style="width:11mm">目安</th></tr>
+    <tr><td>①</td><td>第 1 時</td><td>問題の発見（困っている人・なぜなぜ図・ブレスト）と、困りごとカード</td><td>1 ページ + カード</td><td>思判表</td><td>10</td></tr>
+    <tr><td>—</td><td>第 2 時</td><td>レッスン「きょうからプログラマー」の必ずやる 5 つ</td><td>クラスの課題の ✓</td><td>知技</td><td>3</td></tr>
+    <tr><td>②</td><td>第 3 時</td><td>名前を聞いてあいさつするプログラム（入力→出力）</td><td>作品 + 3 ページ</td><td>知技</td><td>3</td></tr>
+    <tr><td>③</td><td>第 3 時</td><td>まちがいのあるプログラムを予想して直し、応答を工夫する</td><td>3 ページ</td><td>知技</td><td>3</td></tr>
+    <tr><td>④</td><td>第 3 時</td><td>メッセージで 2 つのスプライトがやりとりする</td><td>作品 + 4 ページ</td><td>知技</td><td>4</td></tr>
+    <tr><td>⑤</td><td>第 4・5 時</td><td>メッシュで 2 台のチャット（2〜3 往復）と、用語・図</td><td>作品 + 5・6 ページ</td><td>知技</td><td>5</td></tr>
+    <tr><td>⑥</td><td>第 6 時</td><td>課題の設定（解決したい問題・考えを出して選ぶ・課題の文）</td><td>7 ページ</td><td>思判表</td><td>10</td></tr>
+    <tr><td>⑦</td><td>第 6 時</td><td>設計シート（制約条件・必要な機能・アクティビティ図・友達の意見）</td><td>8 ページ</td><td>思判表</td><td>10</td></tr>
+    <tr><td>⑧</td><td>第 7・8 時</td><td>作ったチャットとデバッグの記録</td><td>作品 + 9 ページ</td><td>知技 8・思判表 2</td><td>10</td></tr>
+    <tr><td>⑨</td><td>第 9・10 時</td><td>使った人の評価と、改善・修正（直す前と、直したあと）</td><td>作品 + 10・11 ページ</td><td>思判表 6・態度 4</td><td>10</td></tr>
+    <tr><td>—</td><td>毎時</td><td>ふりかえり（できた度 5 段階 + 記述）</td><td>各ページの下</td><td>態度</td><td>6</td></tr>
+    <tr><td>—</td><td>第 10 時</td><td>単元のまとめ（問題解決の流れ・自己評価・学んだこと）</td><td>12 ページ</td><td>態度</td><td>6</td></tr>
+  </table>
+  <p>観点別の重み（80 点のとき）: 知識・技能 26 ／ 思考・判断・表現 38 ／ 主体的に学習に取り組む態度 16。
+    ワークシートには成績の記録欄を置いていません。見取りの目安として使い、評定のしかたは学校で決めてください。</p>
+
+  <div class="foot">スモウルビー標準課題 chat-2027 ／ https://smalruby.app/assignments/chat-2027/ ／ この資料は <b>CC0 1.0（パブリックドメイン）</b>です。自由にコピー・改変・配布できます（出典表示は不要）</div>
+</section>
+
+<section class="sheet">
+  <div class="banner"><span class="unit">双方向性のあるコンテンツ</span><span class="series">スモウルビー・オン・中学校</span></div>
+  <h2>3. ルーブリック（Ａ・Ｓ）</h2>
+  <ul>
+    <li><b>Ａ</b>: この単元で、<b>全員が最低限できるようにすること</b>。Ａがこの単元のゴールです。</li>
+    <li><b>Ｓ</b>: Ａができた人が、さらに上を目指すための目標。「これができたらすごい」。</li>
+  </ul>
+
+  <p><b>知識・技能</b></p>
+  <table>
+    <tr><th></th><th>判断の目安</th><th style="width:34mm">主な材料</th></tr>
+    <tr><td class="g">Ａ</td><td>必ずやる 5 つのレッスンに ✓ が付き、課題②〜⑤が<b>見本のとおりに動く</b>。デバッグの記録に、直したことが 1 件以上書けている。用語の意味がおおむね書けている</td><td>✓ + 作品 + 6・9 ページ</td></tr>
+    <tr><td class="g">Ｓ</td><td>課題②〜⑤がすべて動き、<b>自分の作品に、見本に無い動きを加えている</b>。デバッグの記録に「症状・原因・直し方」が具体的に書けている。用語を、<b>自分のチャットのどこのことか</b>で説明できる</td><td>作品 + 3・6・9 ページ</td></tr>
+  </table>
+  <div class="note">作品は<b>動いたかどうか</b>で見ます。ブロックの数や見た目の派手さでは評価しません。</div>
+
+  <p><b>思考・判断・表現</b></p>
+  <table>
+    <tr><th></th><th>判断の目安</th><th style="width:34mm">主な材料</th></tr>
+    <tr><td class="g">Ａ</td><td><b>困っている人を 1 人</b>あげ、「だれが、どんなときに、何をできるようにするか」の文で<b>課題を設定</b>できている。手法の欄は、<b>どちらか</b>が書けている（1 ページは、なぜなぜ図かブレスト。7 ページは、ブレストか図）。設計シートの入力・処理・出力が埋まっている。<b>使った人（役の人でもよい）の反応をもとに、1 回以上直そうとした</b></td><td>1・7・8・11 ページ</td></tr>
+    <tr><td class="g">Ｓ</td><td>Ａに加えて、手法の欄が<b>どちらも</b>書けていて、<b>次のどれか 1 つ</b>ができている。<br>・<b>授業に出なかった「困っている人」</b>を見つけ、いつ・何に・なぜ困ったのかを具体的に書けている（宿題のカード）<br>・設定した課題と、設計の入力・処理・出力が<b>合っている</b>理由を言える<br>・使った人が<b>どう変わったか</b>を、直す前と、直したあとで具体的に書けている</td><td>カード + 1・7・8・10・11 ページ</td></tr>
+  </table>
+  <div class="note"><b>宿題のカードが無くても、ＡにもＳにもなれます。</b>うまく作れなかった場合も、9 ページの「できなかった場合、どうしたかったか」に説明が書けていれば、Ａにできます。</div>
+
+  <p><b>主体的に学習に取り組む態度</b></p>
+  <table>
+    <tr><th></th><th>判断の目安</th><th style="width:34mm">主な材料</th></tr>
+    <tr><td class="g">Ａ</td><td>ふりかえりを毎時記入している（できた度 + 1 行以上）。学んだことが書けている</td><td>各ページの下 + 12 ページ</td></tr>
+    <tr><td class="g">Ｓ</td><td>毎時のふりかえりに<b>次への見通し</b>（次はこうしたい／ここが分からないので調べたい）が書けている。単元のめあて（0 ページ）と学んだこと（12 ページ）が対応し、<b>自分の変化を言葉にできている</b></td><td>各ページの下 + 0・12 ページ</td></tr>
+  </table>
+  <div class="note">「態度」は提出物の量や熱心さの印象で決めず、ふりかえりに<b>自分で次の一歩を決めていること</b>が表れているかで見ます。</div>
+
+  <h2>4. 作品（.sb3）を手早く確かめる目印</h2>
+  <p>.sb3 は zip で、中の <code>project.json</code> にブロックが文字で入っています。「提出したか」「使うブロックがあるか」までは機械的に確かめられます（設計の質はワークシートを読んで評価します）。</p>
+  <table>
+    <tr><th style="width:30mm">課題</th><th>「動いた」と見てよい目印（ブロックの opcode）</th></tr>
+    <tr><td>② あいさつ</td><td><code>sensing_askandwait</code> + <code>sensing_answer</code> + <code>looks_say</code>（または <code>operator_join</code>）</td></tr>
+    <tr><td>④ メッセージ</td><td><code>event_broadcast</code> + <code>event_whenbroadcastreceived</code> + <code>data_setvariableto</code></td></tr>
+    <tr><td>⑤ メッシュ</td><td>上の 3 つ + <code>meshV2_getSensorValue</code>、かつ <code>extensions</code> に <code>meshV2</code></td></tr>
+    <tr><td>⑧ 制作</td><td>設定した課題によって違う。例：上に加えて <code>control_if_else</code> / <code>operator_contains</code> / <code>sound_play</code> / <code>control_repeat_until</code> のどれか</td></tr>
+  </table>
+
+  <div class="foot">スモウルビー標準課題 chat-2027 ／ https://smalruby.app/assignments/chat-2027/ ／ この資料は <b>CC0 1.0（パブリックドメイン）</b>です。自由にコピー・改変・配布できます（出典表示は不要）</div>
+</section>
+
+</body>
+</html>

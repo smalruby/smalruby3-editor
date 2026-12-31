@@ -123,6 +123,7 @@ describe('GET /classrooms/{id}/continuable-submissions (issue #1201)', () => {
       classroomId: 'c-now',
       assignmentName: '第2回',
       projectName: '今週',
+      projectNameWritten: null,
       submittedAt: '2026-10-08T10:00:00.000Z',
       projectUrl: 'https://signed.example/c-now/sub-c-now-seat-03/project.sb3',
     });
@@ -130,9 +131,24 @@ describe('GET /classrooms/{id}/continuable-submissions (issue #1201)', () => {
       classroomId: 'c-prev',
       assignmentName: '第1回',
       projectName: '先週',
+      projectNameWritten: null,
       submittedAt: '2026-10-01T10:00:00.000Z',
       projectUrl: 'https://signed.example/c-prev/sub-c-prev-seat-03/project.sb3',
     });
+  });
+
+  test('いまの課題と前回の課題の両方で「名前を自分で書いた」印を返す（#5720）', async () => {
+    useTables({
+      members: [member],
+      classrooms: [classroom('c-now', { createdAt: '2026-10-08T00:00:00.000Z' }), classroom('c-prev')],
+      submissions: [
+        submission('c-now', 'seat-03', { projectNameWritten: false }),
+        submission('c-prev', 'seat-03', { projectNameWritten: true }),
+      ],
+    });
+    const { body } = await call();
+    expect(body.current.projectNameWritten).toBe(false);
+    expect(body.previous.projectNameWritten).toBe(true);
   });
 
   test('別の席の提出物は返さない', async () => {

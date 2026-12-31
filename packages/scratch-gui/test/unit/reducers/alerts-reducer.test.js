@@ -5,8 +5,10 @@ import {AlertTypes, AlertLevels} from '../../../src/lib/alerts/index.jsx';
 import alertsReducer, {
     closeAlert,
     closeAlertWithId,
+    closeExtensionAlerts, // === Smalruby: close connection lost alerts ===
     filterInlineAlerts,
     filterPopupAlerts,
+    showExtensionAlert, // === Smalruby: close connection lost alerts ===
     showStandardAlert
 } from '../../../src/reducers/alerts';
 
@@ -206,3 +208,38 @@ test('filterPopupAlerts returns standard and extension type alerts', () => {
     expect(filtered[0].alertId).toEqual('extension');
     expect(filtered[1].alertId).toEqual('standard');
 });
+
+// === Smalruby: Start of close connection lost alerts ===
+describe('connection lost alerts of extensions', () => {
+    const reduce = (...actions) => actions.reduce(alertsReducer, {visible: true, alertsList: []});
+    const extensionIds = state => state.alertsList.map(a => a.extensionId);
+
+    test('the same extension has one alert at most', () => {
+        const state = reduce(
+            showExtensionAlert({extensionId: 'meshV2'}),
+            showExtensionAlert({extensionId: 'microbit'}),
+            showExtensionAlert({extensionId: 'meshV2'})
+        );
+        expect(extensionIds(state).sort()).toEqual(['meshV2', 'microbit']);
+    });
+
+    test('closes the alerts of the given extensions only', () => {
+        const state = reduce(
+            showStandardAlert('creating'),
+            showExtensionAlert({extensionId: 'meshV2'}),
+            showExtensionAlert({extensionId: 'microbit'}),
+            closeExtensionAlerts(['meshV2'])
+        );
+        expect(state.alertsList.map(a => a.alertId || a.extensionId)).toEqual(['creating', 'microbit']);
+    });
+
+    test('keeps every alert when no extension is given', () => {
+        const state = reduce(
+            showStandardAlert('creating'),
+            showExtensionAlert({extensionId: 'meshV2'}),
+            closeExtensionAlerts([])
+        );
+        expect(state.alertsList).toHaveLength(2);
+    });
+});
+// === Smalruby: End of close connection lost alerts ===

@@ -200,7 +200,14 @@ Project に入れる（`applyFollowUpEnroll`）。新しい状態は無く、次
 | `autopilot`（既定） | Sprint Backlog / — / 🙋 なし（Kind=Issue） | #7（`autopilot-after: #<親>` があれば親の完了まで待つ） |
 | `ask`（仕様・方針の選択・モックアップが要る） | Sprint Backlog / — / 🙋 あり + 質問 | #8（モニターで答えると 🙋 が外れて #7） |
 | `human-task`（人間しかできない作業） | Backlog / — / 🙋 あり | #5（人間が済ませて閉じる・「AI に始めてもらう」） |
-| `epic`（「<EPIC> のフォローアップ」の EPIC・#3905） | In Progress / EPIC Decomposed / 🙋 あり（Kind=EPIC） | 分解済みの EPIC と同じ（子が全部済むとリリース確認） |
+| `epic`（「<EPIC> のフォローアップ」の EPIC・#3905） | Backlog / EPIC Decomposed / 🙋 あり（Kind=EPIC・列「段階」「EPIC なに待ち」つき） | #16d（いつ始めるかは人間が決める） |
+| `deferred`（後続の EPIC の子） | Icebox / — / 🙋 なし（Kind=Issue） | #20（後続の EPIC を始めるときに、進めるものを Sprint Backlog へ動かす） |
+
+**分解の途中の triage**: decompose の worker は子を担当つきで作るので、daemon が Status を書く前の短いあいだに、
+子が New Item と見られて triage が走ることがある。そのとき分解の側は Status を書かず、triage の結果が残る。
+親が In Progress の EPIC なら、triage が Backlog を返しても daemon が Sprint Backlog にする（`startEpicChildIntents`）。
+develop 宛ての `🧱 infra` の子は EPIC の流れに入らず、Backlog・🙋 なしのまま止まって、待っている兄弟も始まらなかったため。
+始めていない・止めた EPIC（Backlog など）の子は、いままでどおり Backlog に置く。
 
 ## 状態遷移表
 
@@ -208,7 +215,7 @@ Project に入れる（`applyFollowUpEnroll`）。新しい状態は無く、次
 
 | # | 状態（Status / AI Status / HITL） | 意味 | 出口トリガー | 遷移先 |
 |---|---|---|---|---|
-| 1 | New Item / — / なし | 起票直後 | **A: triage** | Backlog（+提案で Discussing/HITL、質問で HITL） |
+| 1 | New Item / — / なし | 起票直後 | **A: triage** | Backlog（+提案で Discussing/HITL、質問で HITL）。**親が In Progress の EPIC なら Sprint Backlog**（#7。下の「分解の途中の triage」） |
 | 2 | In Progress / Triaging / **あり** | triage の質問・Icebox 提案待ち（Status は動かさない） | H: 解除 → **A: triage 再実行** / H: Status 移動 | 再トリアージ / 人間の決定 |
 | 3 | New Item・Backlog / **Discussing** / あり | 方針提案への返信待ち | H: 解除 → **A: discuss** | #4 |
 | 4 | New Item・Backlog / **Discussing** / なし(解除済み) | 人間が返信済み | **A: discuss** | 承認→ Sprint Backlog（implement へ直接ハンドオフ）/ 継続→ #3 / 見送り提案→ #3（Status は動かさない） |
@@ -227,6 +234,7 @@ Project に入れる（`applyFollowUpEnroll`）。新しい状態は無く、次
 | 16 | In Progress / EPIC Decomposed / —（トラッカー） | 子の実装を追跡 | **D: リリース確認に入れる**（子が全部済んだ、または残りがリリース後の作業（`🚀 after-release` か、親を `autopilot-after:` で待つ子）だけ。`releaseCheckReady` → AI Status=Release Check。🙋 の有無は問わず、付いていれば daemon が外す（AI の回は autopilot が確かめる・`releaseHitl`）→ #16b。外せなかったときは #16c）→ #16b / #16c / H: 子完了後に close（統合 PR の `Closes #epic` 等）→ **D: closed-reconcile** / H: topic → develop の PR を GitHub でマージ → D: 「EPIC を閉じる」を出す → H: 押す（`POST /release-check/close`・#2544）→ Close / H: Done へ移動（HITL 運用） （🙋 を外しても動かない。topic → develop の PR に書かれたレビューは #16b で受ける）| #16b / #16c / Close / Done |
 | 16b | In Progress / **Release Check** / なし（🧭 トラッカー） | リリース確認の段（#2430） | **A: release-check**（観点をまとめるか結果を受けるかは、トラッカーの目印付きコメントと、topic → develop の PR の人間のまだ受けていないレビュー・コメントから決める・`releaseCheckMode` / `selectPrFeedback`） | AI の回（`isAiReleaseRound`。AI の結果の NG が 0 になるまで・上限 4 回。`aiReleaseEndRound`・#3911）: 観点をまとめた → #16b（🙋 なし。次の run が `verify` で AI が確かめ、続けて結果を受ける）/ AI が確かめて全部 OK → AI の回はそこで終わり、次の round（人間の回）の観点をまとめる → #16c / プレビューが無い → #16c（`hitlKind: environment`）/ 人間の回（AI の回が終わった次の round から）: 観点をまとめた → #16c / 全部 OK → #16c（develop へのマージは人間）/ NG・PR のレビューから sub-issue を作った → In Progress + EPIC Decomposed（#16。作った子が全部済むと次の round の #16b）。AI の回からのやり直し（#3944）: 人間の回の #16c で、モニターの「AI の回からやり直す」か `bin/release-ai-redo` → daemon がトラッカーに `<!-- autopilot-release-ai-redo from=N -->` を書いて 🙋 を外す → #16b（round N から AI の回。判定は目印より後の結果だけ・`aiReleaseStartRound`） |
 | 16c | In Progress / **Release Check** / **あり**（🧭 トラッカー） | 人間がプレビューで確かめる | H: 🙋 を外す（トラッカーの 🙋 だけ。topic → develop の PR にレビューを書いてから外してもよい。モニターの「確認の結果を書く」は結果のコメントを書いてから外す。観点のコメントがまだ無ければ、ダイアログの「AI に観点をまとめてもらう」で外す）→ **A: release-check** / H: 全部 OK のあと、モニターの「GitHub で Approve してマージする」（`POST /release-check/merge-check`。daemon は確かめるだけで、Bot はマージしない・#2544・#3259。develop は人間の Approve が必須）→ 通れば PR を開き、H: GitHub で Approve して topic → develop の PR をマージ → **D: EPIC を終わらせる**（`applyReleaseMergedEpics`。Status=Close・AI Status 空・🙋 を外して Issue を閉じる）→ Close/ H: close → **D: closed-reconcile** | #16b / Close |
+| 16d | **Backlog** / EPIC Decomposed など / 任意（🧭 トラッカー） | 分解済みで、まだ始めていない・止めた EPIC（フォローアップの EPIC はここに入る） | H: 分け方を合意して、進める子を Sprint Backlog に、EPIC を **In Progress** に動かす（autopilot は Backlog の 🧭 を動かさない。Sprint Backlog に置いても、🙋 を外しても何も始まらない）/ H: 閉じる | #16 / Close |
 | 17 | PR 後の非終端（leaf・Status が In Progress / Blocked / Review / DoD）/ 任意 / 任意 | — | H: PR merge → **D: merge-progression**（🙋 の有無を問わない。🙋 は face sync が両面から外す） | Close（GitHub issue も close。**`🧱 infra` の Issue は閉じない**: prod デプロイ成功で `Deploy Infra` workflow が閉じる・`shouldCloseIssueOnMerge`） |
 | 18 | 任意の非終端 | — | H: Issue close → **D: closed-reconcile**。GitHub で閉じた Issue は、拾う判定（`selectActionable`・stalled 復帰）の前に外す（`excludeClosedItems`）。フェーズが Issue を閉じて done で終えたときは、daemon が GitHub の状態を見て Status=Close・AI Status 空にする（`closedRunIntents`。`nextStatus` が空でも New Item に戻らない） | Close |
 | 19 | In Progress / —（AI Status 空） / 任意 | 人間が手動で置いた作業中 | H: Status 移動（autopilot は所有しない） | 人間の決定 |

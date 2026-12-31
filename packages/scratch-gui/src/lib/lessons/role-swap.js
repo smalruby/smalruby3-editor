@@ -156,12 +156,14 @@ export const challengeForRole = (challenge, role) => {
  * 文言を文字にする。入れかえの印（`roleSwapped`）があれば、表示中の locale の表に `<id>.asShimacat`
  * （手で書いたシマネコの役の文）があればそれを、無ければ文字にしてから名前を入れかえる。
  * @param {object} intl - react-intl の intl。
- * @param {object} descriptor - message descriptor。
+ * @param {object|string} descriptor - message descriptor。訳さない文は、文字のまま。
  * @param {object} [values] - 文言に入れる値。
  * @returns {string} 文字。
  */
 export const formatRoleMessage = (intl, descriptor, values) => {
     if (!descriptor) return '';
+    // 訳さない文（ヒントの `text`）
+    if (typeof descriptor === 'string') return descriptor;
     const { roleSwapped, ...plain } = descriptor;
     if (!roleSwapped) return intl.formatMessage(plain, values);
     const overrideId = `${plain.id}${ROLE_OVERRIDE_SUFFIX}`;

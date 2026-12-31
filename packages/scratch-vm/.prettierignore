@@ -89,6 +89,11 @@ test/integration/extensions/*
 
 # Level 2: test/load-test/* — Smalruby-only (whole directory via `/**`)
 
+# Level 2: test/fixtures/*
+!test/fixtures/
+test/fixtures/*
+!test/fixtures/mesh-v2-boost-world.js
+
 # Level 2: test/unit/*
 test/unit/*
 !test/unit/extensions/
@@ -128,6 +133,9 @@ test/unit/*
 !test/unit/extension_smalruby_ruby_nested_block_params.js
 !test/unit/extension_smalruby_ruby_each.js
 !test/unit/extension_smalruby_console.js
+!test/unit/mesh_service_v2_boost.js
+!test/unit/mesh_service_v2_boost_off.js
+!test/unit/mesh_service_v2_boost_setting.js
 !test/unit/mesh_service_v2_changed_vars.js
 !test/unit/mesh_service_v2_cost.js
 !test/unit/mesh_service_v2_global_vars.js
@@ -138,6 +146,8 @@ test/unit/*
 !test/unit/mesh_service_v2_own_write_time.js
 !test/unit/mesh_service_v2_poll_group_data.js
 !test/unit/mesh_service_v2_polling.js
+!test/unit/mesh_service_v2_polling_lossless.js
+!test/unit/mesh_service_v2_reconnect.js
 !test/unit/mesh_service_v2_status_history.js
 !test/unit/mesh_service_v2_subscription.js
 !test/unit/mesh_service_v2_subscription_ready.js

@@ -33,7 +33,7 @@ for (const file of PR_PHASE_PROMPTS) {
 }
 
 test('どのプロンプトも PR を `Closes #$AUTOPILOT_ISSUE in:body` で引かない（#3491）', () => {
-    for (const file of fs.readdirSync(PROMPTS_DIR).filter((f) => f.endsWith('.md'))) {
+    for (const file of fs.readdirSync(PROMPTS_DIR, { recursive: true }).filter((f) => f.endsWith('.md'))) {
         const body = fs.readFileSync(path.join(PROMPTS_DIR, file), 'utf8');
         assert.doesNotMatch(body, /Closes #\$AUTOPILOT_ISSUE in:body/, file);
     }

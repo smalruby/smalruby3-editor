@@ -12,13 +12,13 @@ Smalruby Classroom は、日本の学校の授業で Smalruby を使うための
 | ドキュメント | 内容 |
 |-------------|------|
 | [システム構成](architecture.md) | AWS / GCP / Azure サービス、API ルート、データモデル |
+| **[授業のストーリー](stories/README.md)** | 人間と AI が合意した、教室で起きること。**変える前と確かめるときに通す** |
 | [ユーザーストーリー](user-stories.md) | 先生・生徒それぞれの利用フロー |
-| [UI/UX](ui-ux.md) | 画面遷移、各フェーズの説明 |
+| **[画面カタログ](screens/README.md)** | 画面ごとに 1 ファイル。画像・ふるまい・data-testid |
 | [先生向けの手引き](teacher-guide.md) | クラス管理のどこで何をするか（先生に配る短い手引き） |
 | [Google Classroom の画面（参考）](google-classroom-reference.md) | お手本にしている Google Classroom（先生の画面）の構成・言葉・操作の置き場所・見た目の値 |
 | [費用見積もり](cost-estimate.md) | AWS / GCP の想定費用 |
-| [ソースコード](source-code.md) | 関連ファイル一覧 |
-| [テスト](testing.md) | data-testid 一覧、Playwright / 結合テスト |
+| [テスト](testing.md) | Playwright / 結合テストの手順 |
 | [Microsoft 認証](microsoft-authentication.md) | MSAL.js 統合、サイレント再認証、Azure Portal 設定 |
 | [運用手順書](operations.md) | 「消えた課題を復旧してほしい」問い合わせ対応（アーカイブ復元の案内 / 期限切れ復元スクリプト） |
 | [みんなの課題](../assignment-sharing/README.md) | 全国の先生と課題を共有・再利用する機能（別 feature ディレクトリ） |
@@ -33,7 +33,7 @@ Smalruby Classroom は、日本の学校の授業で Smalruby を使うための
 ```
 
 - 既存データは初回のクラス一覧表示時に冪等 migration で v2 へ移行（詳細: [architecture.md](architecture.md) の「データモデル v2」）
-- Google Classroom 連携の紐づけ（courseId）はクラス（学級）単位で持ち、課題配信はその courseId を使う。ただし**コースのインポートは課題を 1 件作る**（`Classrooms` に書き込む。所属クラスは migration が後から割り当てる）
+- Google Classroom 連携の紐づけ（courseId）はクラス（学級）単位で持ち、課題配信はその courseId を使う。コースを取り込むと、クラスだけを作る（[取り込みの画面](screens/teacher-google-courses.md)）。課題は、続けて出る[標準課題を割り当てる画面](screens/teacher-standard-assign.md)で選んだものだけを作る
 
 **用語の正**: クラス（学級）= `ClassroomGroups` / `groupId`、課題（1 授業）= `Classrooms` / `classroomId`。**このディレクトリの文書はすべてこの表記に従う**（生徒が参加コードで参加する単位は「課題」であって「クラス」ではない）。「組」「学級」「クラスルーム」といった揺れの扱いと、改名しない識別子（`/admin/classrooms` 等）の対応表は [管理 SPA の用語辞典](../admin/README.md#用語辞典クラス--課題) にまとめてある。
 
@@ -57,13 +57,14 @@ Smalruby Classroom は、日本の学校の授業で Smalruby を使うための
 3. 「生徒」→ 参加コード入力 → 席番号ボタンを押す → 確認して［参加する］
 4. 課題が設定されていれば、参加した瞬間に課題ページが表示され、「スターターから始める」でスタータープロジェクトを開ける
 5. プロジェクトを作成し「提出」ボタンで提出
+6. 課題の一覧の［▶ ふりかえり］で、自分の作品と先生のコメントを第 1 時から順に見る（[ふりかえり](screens/student-reflection.md)）
 
 ## 強制退室通知と退室リクエスト (Issue #692)
 
 - 先生がメンバーを Remove すると、対象の生徒は次にクラスモーダルを開いたタイミングで「先生によって課題から退室させられました」と通知され、自動で出席番号選択画面に戻ります。同じ課題の席を即座に選び直して再参加できます。
 - 生徒は seat 選択画面で「使用中」の席をタップして、先生に退室を依頼できます。先生は課題詳細の座席バッジ + メンバー詳細パネルで「承認 (kick)」「却下」を選べます。
 - 生徒の課題への参加状態は localStorage に永続化されており、ブラウザ再起動・新タブ・classcode URL の再オープンでも保持されます (旧仕様: sessionStorage)。
-- 異なる classcode URL を開くと、古い席はサーバー側でも自動で leave されます。
+- 異なる classcode URL を開くと、古い席はサーバー側でも自動で leave されます。ただし URL の参加コードを照会できなかった（通信の失敗・サーバーのエラー）ときは、席を空けずにいまの課題のおかえりなさいに戻り、エラーを出します。
 
 ## 「にほんご」（ひらがな）の設定のときの言語
 
@@ -78,7 +79,7 @@ Smalruby Classroom は、日本の学校の授業で Smalruby を使うための
 | 標準課題の課題のページの見出し | `ja`（中身の題・めあてが漢字の文なので、そろえる） |
 | 先生の画面の「生徒に見える内容（プレビュー）」のゴールの欄（レッスンの課題・標準課題） | エディタの言語のまま（`ja-Hira` ならひらがな。生徒の画面のゴールと同じ文）。プレビューの先生向けの注記（「参加したとき: …」など）は `ja`（漢字） |
 
-- しくみ: 先生の部品を `ClassroomTeacherIntl`（`src/containers/classroom-teacher-intl.jsx`）で包む（先生のログイン切れの帯は、upstream のアラートのコンテナ `src/containers/alert.jsx` の中で包む）。`ja-Hira` のときだけ、locale `ja`・文言を `ja` にした `IntlProvider` で包み、ほかの言語ではそのまま出す。包むかの判断は `src/lib/classroom-teacher-intl.js` の `teacherIntlOverride`。
+- しくみ: 先生の部品を `ClassroomTeacherIntl`（`src/containers/classroom-teacher-intl.jsx`）で包む（先生のログイン切れの帯は、upstream のアラートのコンテナ `src/containers/alert.jsx` の中で包む。`<GUI>` の外の置き場 `ClassroomTeacherModalAboveGui` は、自分の中で包む）。`ja-Hira` のときだけ、locale `ja`・文言を `ja` にした `IntlProvider` で包み、ほかの言語ではそのまま出す。包むかの判断は `src/lib/classroom-teacher-intl.js` の `teacherIntlOverride`。
 - 包んだ中では `intl.locale` が `ja` になるので、生徒が読む文の言語（レッスンの説明）は `intl.locale` ではなく、エディタの本来の言語（Redux の `locales.locale`）で決める（`useTeacherAssignment` の `editorLocale`）。
 - 包んだ中の「生徒に見える部分」（プレビューのゴールの欄）は、`ClassroomStudentIntl`（`src/components/classroom-modal/classroom-student-intl.jsx`）で包みなおす。`ClassroomTeacherIntl` が包むときにエディタの本来の言語と文言を `EditorIntlContext` で渡し、`ClassroomStudentIntl` はその言語の `IntlProvider` で包む（包みなおしていないとき・ほかの言語ではそのまま出す）。
 - ⚙ 設定のメニューの「クラス管理...」（`gui.menuBar.classroomManagement`）は、生徒の画面と同じメニューにあるが、押すと先生のログインに入る先生の画面の入り口なので、右端の先生のメニューの「クラス管理」とそろえて漢字で出す。upstream のファイル `settings-menu.jsx` を変えずに済むよう、包まずに `ja-Hira.js` の訳を `ja.js` と同じ「クラス管理...」にしている。モバイルのドロワーの設定の「クラス管理...」（`src/components/mobile-drawer/mobile-drawer.jsx`）も同じキーを使うので、同じく漢字になる。ほかの `gui.menuBar.classroom*`（生徒の「クラス」など）は生徒の画面なので、ひらがなのまま（この項目だけが例外）。
@@ -88,11 +89,11 @@ Smalruby Classroom は、日本の学校の授業で Smalruby を使うための
 
 ## Mesh v2 ドメインの自動連動
 
-課題に参加中（生徒）または先生がクラス管理で課題を選択中の間、Mesh v2 のドメインは**その課題の参加コードに自動で固定**される。これにより同じ課題の先生・生徒が自動で同じ Mesh ドメインに集まる。詳細は [`docs/mesh-v2/README.md`](../mesh-v2/README.md#クラス管理との連動) を参照。
+課題に参加中（生徒）または先生がクラス管理で課題を選択中の間、Mesh v2 のドメインは**その課題の参加コードに自動で固定**される。これにより同じ課題の先生・生徒が自動で同じ Mesh ドメインに集まる。詳細は [`docs/mesh-v2/classroom.md`](../mesh-v2/classroom.md#クラス管理との連動) を参照。
 
-生徒がクラスの流れ（「スターターから始める」「スタータープロジェクトを開く」「前回 / 今回の提出物から続ける」）で読み込んだ作品が**メッシュのブロックを使っていて、まだ接続していなければ、メッシュの接続モーダルが自動で開く**（「ホストになる / メッシュに参加する」の画面。ドメインは参加コードに固定済み）。詳細は [`docs/mesh-v2/README.md`](../mesh-v2/README.md#クラスで読み込んだ作品の接続モーダル自動表示) を参照。
+生徒がクラスの流れ（「スターターから始める」「スタータープロジェクトを開く」「前回 / 今回の提出物から続ける」）で読み込んだ作品が**メッシュのブロックを使っていて、まだ接続していなければ、メッシュの接続モーダルが自動で開く**（「ホストになる / メッシュに参加する」の画面。ドメインは参加コードに固定済み）。詳細は [`docs/mesh-v2/classroom.md`](../mesh-v2/classroom.md#クラスで読み込んだ作品の接続モーダル自動表示) を参照。
 
-課題に参加中の生徒は、メッシュの接続モーダルの先頭の「**出席番号でつながる**」から、いっしょにつながる人の出席番号を選ぶだけでグループを作れる（従来の「ホストになる / メッシュに参加する」は「従来の方法でつなぐ」の中にたたまれる）（ホストは選んだ中で一番小さい番号の人。欠席の番号は待たない）。1 グループの人数の上限は課題の「メッシュのグループの人数」（6 人まで / 制限なし）に従う。制限なしの課題で先生が「ホストになる」と、生徒の画面に［先生のグループに入る］が出る。詳細は [`docs/mesh-v2/README.md`](../mesh-v2/README.md#出席番号でつながる) を参照。
+課題に参加中の生徒は、メッシュの接続モーダルの先頭の「**出席番号でつながる**」から、いっしょにつながる人の出席番号を選ぶだけでグループを作れる（従来の「ホストになる / メッシュに参加する」は「従来の方法でつなぐ」の中にたたまれる）（ホストは選んだ中で一番小さい番号の人。欠席の番号は待たない）。1 グループの人数の上限は課題の「メッシュのグループの人数」（6 人まで / 制限なし）に従う。制限なしの課題で先生が「ホストになる」と、生徒の画面に［先生のグループに入る］が出る。詳細は [`docs/mesh-v2/classroom.md`](../mesh-v2/classroom.md#出席番号でつながる) を参照。
 
 ## 前提条件
 

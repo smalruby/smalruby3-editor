@@ -160,8 +160,8 @@ describe('DNCL round-trip (DNCL → Ruby → DNCL)', () => {
     });
 
     describe('nested function calls', () => {
-        test('表示する(乱数(1..10)) round-trips', () => {
-            expectRoundtrip('表示する(乱数(1..10))', '表示する(乱数(1..10))');
+        test('表示する(乱数(1, 10)) round-trips', () => {
+            expectRoundtrip('表示する(乱数(1, 10))', '表示する(乱数(1, 10))');
         });
 
         test('表示する(整数(x)) round-trips', () => {
@@ -172,12 +172,12 @@ describe('DNCL round-trip (DNCL → Ruby → DNCL)', () => {
             expectRoundtrip('表示する(絶対値(x))', '表示する(絶対値(x))');
         });
 
-        test('表示する(乱数(1..10) + 5) round-trips', () => {
-            expectRoundtrip('表示する(乱数(1..10) + 5)', '表示する(乱数(1..10) + 5)');
+        test('表示する(乱数(1, 10) + 5) round-trips', () => {
+            expectRoundtrip('表示する(乱数(1, 10) + 5)', '表示する(乱数(1, 10) + 5)');
         });
 
-        test('a = 含む(s, 乱数(1..10)) round-trips', () => {
-            expectRoundtrip('a = 含む(s, 乱数(1..10))', 'a = 含む(s, 乱数(1..10))');
+        test('a = 含む(s, 乱数(1, 10)) round-trips', () => {
+            expectRoundtrip('a = 含む(s, 乱数(1, 10))', 'a = 含む(s, 乱数(1, 10))');
         });
     });
 

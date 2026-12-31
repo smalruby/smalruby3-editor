@@ -71,6 +71,34 @@ const byTestId = (id) => document.querySelector(`[data-testid="${id}"]`);
 
 const openMoreMenu = () => fireEvent.click(byTestId('shared-detail-more-menu'));
 
+describe('SharedAssignmentCatalog — the focus after cancelling the publish form (#5482)', () => {
+    test('it goes back to the ⋮ of the shared item', () => {
+        const mine = detail({ isMine: true, visibility: 'limited' });
+        const Stateful = () => {
+            const [broadenTarget, setBroadenTarget] = React.useState(null);
+            const shared = sharedState({
+                sharedDetail: mine,
+                broadenTarget,
+                handleOpenBroaden: () => setBroadenTarget(mine),
+                handleCloseBroaden: () => setBroadenTarget(null),
+            });
+            return (
+                <IntlProvider locale="en">
+                    <SharedAssignmentCatalog group={group} isLoading={false} shared={shared} />
+                </IntlProvider>
+            );
+        };
+        render(<Stateful />);
+        openMoreMenu();
+        fireEvent.click(byTestId('shared-detail-broaden'));
+        expect(byTestId('shared-detail-more-menu')).not.toBeInTheDocument();
+        const cancel = byTestId('shared-form-cancel');
+        cancel.focus();
+        fireEvent.click(cancel);
+        expect(document.activeElement).toBe(byTestId('shared-detail-more-menu'));
+    });
+});
+
 describe('SharedAssignmentCatalog (issue #1070)', () => {
     test('renders catalog cards with author and reuse count', () => {
         renderCatalog(sharedState());
@@ -493,7 +521,7 @@ describe('SharedAssignmentCatalog (issue #1070)', () => {
     test('the attributes are one quiet line and tags read "#tag" (#2789 A10/A11)', () => {
         renderCatalog(sharedState());
         const card = byTestId('shared-catalog-item-s1');
-        expect(card.textContent).toContain('Junior high school・技術・家庭（技術分野）・Grade 1・2');
+        expect(card.textContent).toContain('Junior high school · 技術・家庭（技術分野） · Grade 1, 2');
         expect(card.textContent).toContain('#甲子園');
     });
 

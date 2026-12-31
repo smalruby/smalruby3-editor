@@ -379,7 +379,8 @@ async function finishRun(job, cfg, state, log, deps) {
     try {
         const token = await io.botToken();
         // 失敗は、毎回は聞かないので 🙋 で人間に知らせて止める。組みこみの定期だけは、1 時間後にやり直す（nextRunAfterResult）
-        if (rec.state === 'asked' || (rec.state === 'failed' && (once || !f.task.builtin))) {
+        const stopped = rec.state === 'failed' && (once || !f.task.builtin);
+        if (rec.state === 'asked' || stopped) {
             await step('hitl', () => io.editLabels(cfg.repo, f.issue, 'issue', { add: [HITL_LABEL] }, token));
         }
         await step('comment', async () => {
@@ -390,7 +391,9 @@ async function finishRun(job, cfg, state, log, deps) {
                 ...(result ? { questions: result.questions, assist: result.assist } : {}),
             });
             await writeResult(job, comment, cfg, io, token);
-            remember({ ...f, last: T.parseTaskResult(comment), step: rec.state === 'asked' ? 'asked' : 'idle' }, rec, cfg, state);
+            // 次の tick の taskStepPlan と同じ答えにする（それまでモニターが「予定を待つ」と出さないように）。一度きりは、もう予定が無い
+            const next = rec.state === 'asked' ? 'asked' : stopped && !once ? 'paused' : 'idle';
+            remember({ ...f, last: T.parseTaskResult(comment), step: next }, rec, cfg, state);
         });
         if (once && rec.state === 'done') await step('close', () => io.closeIssue(cfg.repo, f.issue, token));
     } catch (e) {

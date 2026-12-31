@@ -4,6 +4,7 @@ import PropTypes from 'prop-types';
 import React from 'react';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 import { describeSeatGroup, needsSeatJoinConfirm } from '../../lib/mesh-v2-seat-label.js';
+import { joinList } from '../../lib/text-separator.js';
 import Box from '../box/box.jsx';
 import ConfirmNotice from '../confirm-notice/confirm-notice.jsx';
 import styles from './connection-modal.css';
@@ -56,7 +57,8 @@ const groupDisplayName = (intl, peripheral, mySeat) => {
     const seatGroup = mySeat ? describeSeatGroup(peripheral.seatInfo) : null;
     if (!seatGroup) return peripheral.name;
     const label = peripheral.meshIdLabel;
-    if (seatGroup.kind === 'seats') return intl.formatMessage(messages.seatsGroup, { seats: seatGroup.seats, label });
+    if (seatGroup.kind === 'seats')
+        return intl.formatMessage(messages.seatsGroup, { seats: joinList(intl, seatGroup.seats), label });
     if (seatGroup.kind === 'teacher') return intl.formatMessage(messages.teacherGroup, { label });
     return intl.formatMessage(messages.hostSeatGroup, { host: seatGroup.host, label });
 };
@@ -197,7 +199,7 @@ const MeshV2ScanningStep = (props) => {
                         onConfirm={handleAskedConfirm}
                     >
                         {intl.formatMessage(messages.notChosenConfirm, {
-                            seats: describeSeatGroup(asked.seatInfo).seats,
+                            seats: joinList(intl, describeSeatGroup(asked.seatInfo).seats),
                             mySeat: mySeat.seat,
                         })}
                     </ConfirmNotice>

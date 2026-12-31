@@ -65,6 +65,13 @@ const NARROW_SCREEN_QUERY = '(max-width: 743px), (max-width: 950px) and (max-hei
 - **MobileGui は別コンポーネントに分離**: desktop GUI の一部だけを CSS で隠すアプローチでは「右ペインも見えないのに React tree には残る → 余計なリスナーや HMR コスト」が累積するため、MobileGui を独立したコンポーネントにして一度差し替える方式にした。
 - **iPad は desktop GUI のまま**: iPad は横幅 768〜1024px 程度あり、MobileGui の縦タブ集約より desktop の従来 UI のほうが学習コストが低い。なので iPad は desktop GUI に CSS/レイアウト調整を当てる方針。
 
+### 画面が入れかわっても残すもの: 作品の名前
+
+PC の画面とスマホの画面が入れかわると、GUI の部品は作り直される。`lib/titled-hoc.jsx` は作り直しのときに、
+Redux の名前が利用者の付けた名前なら残し、空か既定の名前（「スモウルビーのプロジェクト」）なら、いまの言葉の既定の名前を入れる。
+言葉の切りかえでも GUI は作り直される。このときも、利用者の付けた名前は残し、既定の名前だけを新しい言葉の既定の名前に変える。
+そのため、既定の名前かどうかは、いまの言葉だけでなく全部の言葉の既定の名前と比べて決める（`lib/user-project-title.js`）。
+
 ### ユーザーによる表示モードの固定 (Issue #865)
 
 viewport 自動判定に加えて、**ユーザーが表示モードを明示指定して固定できる**。Chromebook のズーム等で意図せずスマホモードに入ってしまったユーザーが、自力で PC モードへ抜け出すための逃げ道。
@@ -80,8 +87,9 @@ viewport 自動判定に加えて、**ユーザーが表示モードを明示指
 - **切り替え口**:
   - スマホモード中: モバイルドロワー (☰) の目立つ「PCモードに切り替える」ボタン (`mobile-drawer-switch-to-desktop`)。
   - どちらのモードでも: 設定メニュー → 「表示モード」。テーマ / Ruby バージョンと同じ **`PreferenceMenu` サブメニュー**形式で、専用アイコン付き。クリックすると 自動 / PCモード / スマホモード のサブメニューが開き、現在値にチェックが付く。
-- **スマホモードの気付き**: スマホモードに入ると、一度きりの案内バー **`MobileModeNotice`** (`mobile-mode-notice`) が出て「いまはスマホ用の画面である / PC とは表示が違う / ここから PC モードへ切り替えられる」ことを伝える。閉じると localStorage (`smalruby:mobileModeNoticeDismissed`) に記録し、そのマシンでは以後出さない。レッスンモード（チャレンジを開いている）に入ったときも閉じて記録する（画面の上に `fixed` で出るので、課題バー・全文パネルに重なるため）。幅の狭い縦向き（600px 以下）では、1 行目を本文と閉じるボタン、2 行目をボタン 2 つにして、本文が縮まないようにする。案内バーが出ているあいだは body に `smalruby-mobile-notice-visible` を付け、バーの下端を CSS の変数 `--smalruby-mobile-notice-bottom` に入れる。画面の上のアラート（保存の知らせなど）はこれを見てバーの下に出る（重ならない）。§4「PC 表示が崩れている警告バナーを置かない」原則とは異なり、これは *スマホモード側で* 現在の状態と脱出口を知らせる中立的な案内であり、警告ではない。
-- 関連ファイル: `src/lib/settings/display-mode/`、`src/lib/use-display-mode.js`、`src/lib/responsive-gui.jsx`、`src/components/mobile-drawer/mobile-drawer.jsx`、`src/components/mobile-mode-notice/mobile-mode-notice.jsx`、`src/components/menu-bar/settings-menu.jsx`、`src/reducers/menus.js`。
+- **スマホモードの気付き**: スマホモードに入ると、一度きりの案内バー **`MobileModeNotice`** (`mobile-mode-notice`) が出て「いまはスマホ用の画面である / PC とは表示が違う / ここから PC モードへ切り替えられる」ことを伝える。閉じると localStorage (`smalruby:mobileModeNoticeDismissed`) に記録し、そのマシンでは以後出さない。レッスンモード（チャレンジを開いている）に入ったときも閉じて記録する（画面の上に `fixed` で出るので、課題バー・全文パネルに重なるため）。幅の狭い縦向き（500px 以下。横向きは低いので 1 段のまま）では、1 行目を本文と閉じるボタン、2 行目をボタン 2 つにして、本文が縮まないようにする。案内バーが出ているあいだは body に `smalruby-mobile-notice-visible` を付け、バーの下端を CSS の変数 `--smalruby-mobile-notice-bottom` に入れる。画面の上のアラート（保存の知らせなど）はこれを見てバーの下に出る（重ならない）。§4「PC 表示が崩れている警告バナーを置かない」原則とは異なり、これは *スマホモード側で* 現在の状態と脱出口を知らせる中立的な案内であり、警告ではない。
+- **スマホの画面かどうかの判定は `src/lib/use-is-mobile-gui.js` の 1 か所**（`isMobileGuiShown`）。`ResponsiveGui` も、画面のメニューの名前で案内する文（スマホの画面のメニューには［コンピューターに保存する］が無く、［名前をつけて保存...］で案内する）も、これを使う。幅の式（`NARROW_SCREEN_QUERY`）だけで判定すると、PC モード・スマホモードに固定したときに、出ている画面とメニューの名前が食い違う。
+- 関連ファイル: `src/lib/settings/display-mode/`、`src/lib/use-display-mode.js`、`src/lib/use-is-mobile-gui.js`、`src/lib/responsive-gui.jsx`、`src/components/mobile-drawer/mobile-drawer.jsx`、`src/components/mobile-mode-notice/mobile-mode-notice.jsx`、`src/components/menu-bar/settings-menu.jsx`、`src/reducers/menus.js`。
 
 > **設計原則との関係**: これは「URL オプトインフラグ」ではなく **UI から操作する永続ユーザー設定** であり、§4「オプトインフラグを増やさない」に反しない。既定はあくまで viewport 自動判定で、明示指定したユーザーだけが固定される。
 

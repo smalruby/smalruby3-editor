@@ -36,6 +36,15 @@ describe('enterStuduinoGuard（コースの途中で Studuino モードへ切り
         });
     });
 
+    test('答えを書く問題のコースでも止める（日本語タブで解く。Studuino モードでは日本語タブを使えない）', () => {
+        const guard = { kind: STUDUINO_LESSON_GUARD_KINDS.ENTER, courseId: 'trace-table' };
+        expect(enterStuduinoGuard({ courseId: 'trace-table', challengeId: 'trace-table-l1-table' })).toEqual(guard);
+        expect(enterStuduinoGuard({ courseId: null, pendingChallengeId: 'trace-table-l1-table' })).toEqual(guard);
+        // 始めるとき・作品を読みこむときは、作品が新しくなるか、レッスンがおわるので、聞かない
+        expect(startChallengeGuard({ studuinoMode: true, challengeId: 'trace-table-l1-table' })).toBeNull();
+        expect(loadProjectGuard({ courseId: 'trace-table', studuinoProject: true })).toBeNull();
+    });
+
     test('ほかのコース・レッスンの外では止めない', () => {
         expect(enterStuduinoGuard({ courseId: 'kyou-kara-programmer', challengeId: OTHER_CHALLENGE })).toBeNull();
         expect(enterStuduinoGuard({ courseId: null, challengeId: null, pendingChallengeId: null })).toBeNull();

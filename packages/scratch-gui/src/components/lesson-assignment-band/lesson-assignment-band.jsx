@@ -24,17 +24,17 @@ const messages = defineMessages({
     conditionAll: {
         id: 'gui.lessons.assignment.conditionAll',
         description: 'Completion condition of a lesson assignment: every chosen challenge',
-        defaultMessage: 'Goal: all {count}',
+        defaultMessage: 'Goal: {count, plural, one {# challenge} other {all #}}',
     },
     conditionCount: {
         id: 'gui.lessons.assignment.conditionCount',
         description: 'Completion condition of a lesson assignment: n challenges including the required (★) ones',
-        defaultMessage: 'Goal: {count}, including ★',
+        defaultMessage: 'Goal: {count, plural, one {# challenge (★)} other {#, including ★}}',
     },
     conditionCountNoRequired: {
         id: 'gui.lessons.assignment.conditionCountNoRequired',
         description: 'Completion condition of a lesson assignment: n challenges (no required ones)',
-        defaultMessage: 'Goal: {count}',
+        defaultMessage: 'Goal: {count, plural, one {# challenge} other {#}}',
     },
     remaining: {
         id: 'gui.lessons.assignment.remaining',

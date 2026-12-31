@@ -1,3 +1,4 @@
+import { studentClassYearOf } from '../lib/classroom-class-label.js';
 import { loadTeacherSession } from '../lib/classroom-teacher-session.js';
 import { normalizeStudentGenai } from '../lib/genai-concierge-state.js';
 import { normalizeAssignmentLesson } from '../lib/lessons/assignment-progress.js';
@@ -41,8 +42,17 @@ const REQUEST_STUDENT_SUBMIT = 'scratch-gui/classroom/REQUEST_STUDENT_SUBMIT';
 const CLEAR_STUDENT_SUBMIT_REQUEST = 'scratch-gui/classroom/CLEAR_STUDENT_SUBMIT_REQUEST';
 const SET_STUDENT_SUBMITTING = 'scratch-gui/classroom/SET_STUDENT_SUBMITTING';
 const MARK_STUDENT_PROJECT_LOADED = 'scratch-gui/classroom/MARK_STUDENT_PROJECT_LOADED';
+const SET_SUBMITTED_WORK_MARK = 'scratch-gui/classroom/SET_SUBMITTED_WORK_MARK';
+const SET_STUDENT_WORK = 'scratch-gui/classroom/SET_STUDENT_WORK';
+const SET_PENDING_SUBMISSION = 'scratch-gui/classroom/SET_PENDING_SUBMISSION';
+const SET_STUDENT_WORK_NAME = 'scratch-gui/classroom/SET_STUDENT_WORK_NAME';
+const SET_REFLECTION_RETURN = 'scratch-gui/classroom/SET_REFLECTION_RETURN';
 const SET_SUBMIT_REMINDER_VISIBLE = 'scratch-gui/classroom/SET_SUBMIT_REMINDER_VISIBLE';
 const DISMISS_SUBMIT_REMINDER = 'scratch-gui/classroom/DISMISS_SUBMIT_REMINDER';
+const SETTLE_WELCOME_BACK = 'scratch-gui/classroom/SETTLE_WELCOME_BACK';
+const CLEAR_WELCOME_BACK_PRECHECK = 'scratch-gui/classroom/CLEAR_WELCOME_BACK_PRECHECK';
+const SET_STUDENT_JOIN_CODE_DRAFT = 'scratch-gui/classroom/SET_STUDENT_JOIN_CODE_DRAFT';
+const SET_STUDENT_SEAT_DRAFT = 'scratch-gui/classroom/SET_STUDENT_SEAT_DRAFT';
 
 // Where the open project came from (#1825), read from actions of other reducers:
 // the new default project, or one opened from outside (a file, a URL, an id,
@@ -56,6 +66,14 @@ const PROJECT_FROM_OUTSIDE_ACTIONS = [
     'scratch-gui/project-state/DONE_LOADING_URL_PROJECT',
     'googleDriveFile/SET_GOOGLE_DRIVE_FILE',
 ];
+
+// The project changed (reducers/project-changed.js). Some changes are told only by this action, not by
+// the VM (the blocks to show), so it also drops the mark of the submitted work (#5301).
+const SET_PROJECT_CHANGED_ACTION = 'scratch-gui/project-changed/SET_PROJECT_CHANGED';
+
+// Another project took the place of the open one (reducers/save-target.js): the name written for the work goes.
+// `restored`: a load failed and the same work was read again, so its name stays.
+const PROJECT_LOADED_ACTION = 'scratch-gui/saveTarget/PROJECT_LOADED';
 
 const STORAGE_KEY = 'smalruby:classroom';
 
@@ -130,6 +148,18 @@ const saveSession = (session) => {
         // Kept in this tab only (#1825): a reload must forget them.
         delete persistable.studentLoadedSubmission;
         delete persistable.projectFromOutside;
+        delete persistable.submittedWorkMark;
+        delete persistable.studentWorkBase;
+        delete persistable.studentWorkOrigin;
+        delete persistable.studentPendingSubmission;
+        delete persistable.reflectionReturnId;
+        // The next student on a shared PC must not find it (EPIC #5545).
+        delete persistable.studentWorkName;
+        // The answers of the checks (#4531) hold download URLs and the teacher's comment.
+        delete persistable.welcomeBackPrecheck;
+        // Marks of this page only: whether the welcome back screen is still to be shown by itself (#4531).
+        delete persistable.welcomeBackPending;
+        delete persistable.modalOpenedAutomatically;
         window.localStorage.setItem(STORAGE_KEY, JSON.stringify(persistable));
     } catch {
         // Ignore storage errors
@@ -161,7 +191,7 @@ const storedSession = loadSession();
 
 // The teacher login itself (#1199) is restored by silent re-authentication
 // (classroom-teacher-menu.jsx); only the last opened assignment is read here
-// so the menu can offer "いまの課題を開く" once the login comes back.
+// so the menu can offer "前に開いた課題を開く" once the login comes back.
 const storedTeacherSession = loadTeacherSession();
 
 const initialState = {
@@ -174,7 +204,7 @@ const initialState = {
     role: storedSession ? 'student' : null,
     classroomId: storedSession?.classroomId || null,
     className: storedSession?.className || null,
-    classYear: typeof storedSession?.classYear === 'number' ? storedSession.classYear : null,
+    classYear: studentClassYearOf(storedSession),
     // The class (group) of the joined assignment (EPIC #2704): the student may open the
     // list of the class's assignments. Null outside a class (and for sessions from before).
     groupId: storedSession?.groupId || null,
@@ -215,7 +245,7 @@ const initialState = {
     // logged in (#1200), and whether the list opened from the menu is shown.
     teacherKickRequests: [],
     teacherKickListOpen: false,
-    // Floating "いまの課題の状況" panel (#1203).
+    // Floating "課題の状況" panel (#1203).
     teacherPanelOpen: false,
     // A work the teacher opened from class management (#1990), for the bar above
     // the editor that goes back: {from: 'evaluation'|'assignment', seatNumber,
@@ -223,6 +253,12 @@ const initialState = {
     // student's name. Cleared when class management opens again, another project
     // is loaded or the teacher logs out. Memory only.
     teacherOpenedWork: null,
+    // What the student was entering on the join screen (#4144): the join code typed so far, and
+    // the seat selection on the way ({joinCode, selectedSeat}). The student modal sits in <GUI>,
+    // which is made again when the window width switches PC <-> mobile, so its own state would be
+    // lost; kept here, outside <GUI>, until the modal closes or the student joins. Memory only.
+    studentJoinCodeDraft: '',
+    studentSeatDraft: null,
     // Class management (hidden or shown) holds work that a logout would drop: grades
     // not exported / comments not returned / the AI running on the grading screen, or
     // comments not returned on the members tab (#1990). Mirrored by the teacher modal
@@ -264,6 +300,37 @@ const initialState = {
     // The open project was opened from outside instead of being the new
     // default project (#1825). Memory only.
     projectFromOutside: false,
+    // The mark of the changes when the open project was last submitted (#5301,
+    // lib/classroom-unsent-changes.js): moving to another assignment does not ask while nothing changed
+    // since. Kept on a move (the open project is still the one submitted), dropped on leaving the class;
+    // a load of another project makes it stale. Memory only: a reload also drops the project.
+    submittedWorkMark: null,
+    // What the open project is, for the look back screen (EPIC #5514, lib/classroom-open-work.js). Memory only.
+    // `touched`: changed in a way told only to Redux (SET_PROJECT_CHANGED), which the mark does not show.
+    // {mark, touched, madeFor}: unchanged since this mark, it is not something new made for the open assignment,
+    // unless that is `madeFor` (moved away with the work, and came back).
+    // Kept on leaving the class: the next student on a shared PC is not offered it as an own work.
+    studentWorkBase: null,
+    // {mark, touched, classroomId, submittedAt}: at this mark, it is the work submitted there.
+    studentWorkOrigin: null,
+    // {mark, touched, classroomId, from, to}: sent, but the answer did not arrive (server times in ms).
+    studentPendingSubmission: null,
+    // The name the student wrote for the open project (EPIC #5545, lib/classroom-work-name.js), or null: {name, seat}.
+    // `seat` ({classroomId, seatNumber}) is set when the seat was lost while submitting: joining the same seat again
+    // keeps the name. Memory only.
+    studentWorkName: null,
+    // The assignment moved to (or reopened) from a round of the look back screen: once its work is submitted,
+    // the student goes back to that round. Memory only.
+    reflectionReturnId: null,
+    // The page opened with a held session, and whether to show the welcome back screen by itself is
+    // not decided yet (#4531, ClassroomWelcomeBackAutoOpen). Once per page: decided, or the student
+    // opened the classroom screen first, it never comes back until a reload. Memory only.
+    welcomeBackPending: !!storedSession,
+    // The student modal shown now was opened by itself (GA: welcome_view `via`). Memory only.
+    modalOpenedAutomatically: false,
+    // What was read before opening it, so the modal does not ask again and its main button can be
+    // pressed at once ({sessionToken, session, continuable, assignment, classAssignments}). Used once.
+    welcomeBackPrecheck: null,
     // The 「提出しよう」 balloon under the menu bar's submit button is due (#1835).
     // Decided by ClassroomSubmitReminder (lib/classroom-submit-reminder.js);
     // the balloon, the drawer and the dot on ☰ only read it. Memory only.
@@ -274,13 +341,38 @@ const initialState = {
     submitReminderDismissReason: null,
 };
 
+// The name written for the work goes with the session, except when the seat was lost while submitting. Clearing again
+// without a session (「参加しなおす」 of the alert) changes nothing.
+const workNameAfterSession = ({ studentWorkName, sessionToken, classroomId, seatNumber }, { keepWorkName }) => {
+    if (!studentWorkName || !sessionToken) return studentWorkName;
+    return keepWorkName ? { ...studentWorkName, seat: { classroomId, seatNumber } } : null;
+};
+
+const NO_STUDENT_DRAFTS = { studentJoinCodeDraft: '', studentSeatDraft: null };
+
 const reducer = (state, action) => {
     if (typeof state === 'undefined') state = initialState;
     switch (action.type) {
         case OPEN_MODAL:
-            return { ...state, modalVisible: true };
+            return {
+                ...state,
+                modalVisible: true,
+                welcomeBackPending: false,
+                modalOpenedAutomatically: !!action.automatic,
+                welcomeBackPrecheck: action.precheck || null,
+            };
         case CLOSE_MODAL:
-            return { ...state, modalVisible: false };
+            return {
+                ...state,
+                modalVisible: false,
+                modalOpenedAutomatically: false,
+                welcomeBackPrecheck: null,
+                ...NO_STUDENT_DRAFTS,
+            };
+        case SETTLE_WELCOME_BACK:
+            return state.welcomeBackPending ? { ...state, welcomeBackPending: false } : state;
+        case CLEAR_WELCOME_BACK_PRECHECK:
+            return state.welcomeBackPrecheck ? { ...state, welcomeBackPrecheck: null } : state;
         case OPEN_TEACHER_MODAL:
             // Back in class management: the bar to go back has done its job (#1990).
             return { ...state, teacherModalVisible: true, teacherModalOpened: true, teacherOpenedWork: null };
@@ -291,7 +383,7 @@ const reducer = (state, action) => {
                 role: action.role,
                 classroomId: action.classroomId,
                 className: action.className,
-                classYear: typeof action.classYear === 'number' ? action.classYear : null,
+                classYear: studentClassYearOf(action),
                 groupId: action.groupId || null,
                 assignmentName: action.assignmentName,
                 joinCode: action.joinCode,
@@ -324,9 +416,12 @@ const reducer = (state, action) => {
                     submissionStatus: null,
                     lastSubmittedAt: null,
                     studentLoadedSubmission: null,
+                    reflectionReturnId: null,
+                    ...NO_STUDENT_DRAFTS,
                 };
             }
-            return { ...state, ...session };
+            // Joined (or the session was told again): nothing is being entered any more (#4144).
+            return { ...state, ...session, ...NO_STUDENT_DRAFTS };
         }
         case CLEAR_SESSION:
             clearStoredSession();
@@ -358,6 +453,13 @@ const reducer = (state, action) => {
                 studentSubmitFrom: null,
                 studentSubmitting: false,
                 studentLoadedSubmission: null,
+                submittedWorkMark: null,
+                studentWorkOrigin: null,
+                studentPendingSubmission: null,
+                studentWorkName: workNameAfterSession(state, action),
+                reflectionReturnId: null,
+                welcomeBackPending: false,
+                welcomeBackPrecheck: null,
                 submitReminderVisible: false,
             };
         case SET_SUBMISSION_THUMBNAIL:
@@ -493,6 +595,7 @@ const reducer = (state, action) => {
             return {
                 ...state,
                 modalVisible: true,
+                welcomeBackPending: false,
                 studentSubmitRequested: true,
                 studentSubmitFrom: action.from || null,
             };
@@ -506,6 +609,11 @@ const reducer = (state, action) => {
             return state.submitReminderVisible === !!action.visible
                 ? state
                 : { ...state, submitReminderVisible: !!action.visible };
+        case SET_STUDENT_JOIN_CODE_DRAFT:
+            if (state.studentJoinCodeDraft === action.code) return state;
+            return { ...state, studentJoinCodeDraft: action.code };
+        case SET_STUDENT_SEAT_DRAFT:
+            return { ...state, studentSeatDraft: action.draft };
         case DISMISS_SUBMIT_REMINDER:
             if (!state.submitReminderVisible) return state;
             return {
@@ -520,6 +628,47 @@ const reducer = (state, action) => {
                 projectFromOutside: true,
                 studentLoadedSubmission: action.submissionKey || state.studentLoadedSubmission,
             };
+        case SET_SUBMITTED_WORK_MARK:
+            return { ...state, submittedWorkMark: action.mark || null };
+        case SET_STUDENT_WORK: {
+            const { mark, classroomId, submittedAt, madeFor } = action;
+            const work = { mark, touched: false };
+            if (!classroomId) return { ...state, studentWorkBase: madeFor ? { ...work, madeFor } : work };
+            return {
+                ...state,
+                studentWorkBase: work,
+                studentWorkOrigin: { ...work, classroomId, submittedAt },
+                studentPendingSubmission: null,
+            };
+        }
+        case SET_PENDING_SUBMISSION:
+            return { ...state, studentPendingSubmission: { ...action.pending, touched: false } };
+        case SET_STUDENT_WORK_NAME: {
+            const name = action.name || '';
+            // The assignment's own name is not a written one, also after moving to another assignment.
+            const written = name.trim() && name.trim() !== (state.assignmentName || '').trim();
+            return {
+                ...state,
+                studentWorkName: written ? { name, seat: state.studentWorkName?.seat || null } : null,
+            };
+        }
+        case PROJECT_LOADED_ACTION:
+            return state.studentWorkName && !action.restored ? { ...state, studentWorkName: null } : state;
+        case SET_REFLECTION_RETURN:
+            return state.reflectionReturnId === action.classroomId
+                ? state
+                : { ...state, reflectionReturnId: action.classroomId };
+        case SET_PROJECT_CHANGED_ACTION: {
+            const touched = !!action.changed;
+            const touch = (work) => (work && work.touched !== touched ? { ...work, touched } : work);
+            const next = {
+                submittedWorkMark: touched ? null : state.submittedWorkMark,
+                studentWorkBase: touch(state.studentWorkBase),
+                studentWorkOrigin: touch(state.studentWorkOrigin),
+                studentPendingSubmission: touch(state.studentPendingSubmission),
+            };
+            return Object.keys(next).every((key) => next[key] === state[key]) ? state : { ...state, ...next };
+        }
         default:
             if (PROJECT_FROM_DEFAULT_ACTIONS.includes(action.type)) {
                 return state.projectFromOutside ? { ...state, projectFromOutside: false } : state;
@@ -533,6 +682,19 @@ const reducer = (state, action) => {
 
 const openClassroomModal = () => ({ type: OPEN_MODAL });
 const closeClassroomModal = () => ({ type: CLOSE_MODAL });
+/**
+ * Show the welcome back screen by itself after the page opened (#4531).
+ * @param {object} precheck - the answers read before opening ({sessionToken, session,
+ *   continuable, assignment, classAssignments})
+ * @returns {object} action
+ */
+const openWelcomeBackAutomatically = (precheck) => ({ type: OPEN_MODAL, automatic: true, precheck });
+/**
+ * Decided not to show the welcome back screen by itself (#4531): not again on this page.
+ * @returns {object} action
+ */
+const settleWelcomeBack = () => ({ type: SETTLE_WELCOME_BACK });
+const clearWelcomeBackPrecheck = () => ({ type: CLEAR_WELCOME_BACK_PRECHECK });
 const openTeacherModal = () => ({ type: OPEN_TEACHER_MODAL });
 const closeTeacherModal = () => ({ type: CLOSE_TEACHER_MODAL });
 
@@ -567,7 +729,53 @@ const setClassroomSession = ({
     rubyteeEnabled,
 });
 
-const clearClassroomSession = () => ({ type: CLEAR_SESSION });
+/**
+ * The open project is not something new from here on (EPIC #5514): loaded from the class, moved with to another
+ * assignment, or left behind. With `classroomId`, it is the work submitted there.
+ * @param {object} work - the work
+ * @param {?object} work.mark - workMarkOf of lib/classroom-open-work.js
+ * @param {?string} [work.classroomId] - the assignment it was submitted to
+ * @param {?string} [work.submittedAt] - when it was submitted (the server's time)
+ * @param {?string} [work.madeFor] - moved with: the assignment it was made for (madeForOf)
+ * @returns {object} action
+ */
+const setStudentWork = ({ mark, classroomId = null, submittedAt = null, madeFor = null }) => ({
+    type: SET_STUDENT_WORK,
+    mark,
+    classroomId,
+    submittedAt,
+    madeFor,
+});
+/**
+ * A submission was sent, but whether it arrived is not known (EPIC #5514).
+ * @param {{mark: ?object, classroomId: string, from: number, to: number}} pending - the submission
+ * @returns {object} action
+ */
+const setPendingSubmission = (pending) => ({ type: SET_PENDING_SUBMISSION, pending });
+/**
+ * The round of the look back screen to go back to after submitting (EPIC #5514).
+ * @param {?string} classroomId - the assignment of the round, or null to forget it
+ * @returns {object} action
+ */
+const setReflectionReturn = (classroomId) => ({ type: SET_REFLECTION_RETURN, classroomId: classroomId || null });
+
+/**
+ * The name the student wrote for the open project (EPIC #5545), or null when it has none.
+ * @param {?string} name - the name
+ * @returns {object} action
+ */
+const setStudentWorkName = (name) => ({ type: SET_STUDENT_WORK_NAME, name });
+
+/**
+ * @param {object} [options] - options
+ * @param {boolean} [options.keepWorkName] - the seat was lost while submitting: keep the name written for the work
+ *   until the student joins again (EPIC #5545)
+ * @returns {object} action
+ */
+const clearClassroomSession = ({ keepWorkName = false } = {}) => ({
+    type: CLEAR_SESSION,
+    ...(keepWorkName ? { keepWorkName } : {}),
+});
 const requestRelogin = () => ({ type: REQUEST_RELOGIN });
 
 const setSubmissionStatus = (submissionStatus, lastSubmittedAt) => ({
@@ -659,6 +867,12 @@ const requestMeshConnect = () => ({ type: REQUEST_MESH_CONNECT });
  * @returns {object} action
  */
 const markStudentProjectLoaded = (submissionKey = null) => ({ type: MARK_STUDENT_PROJECT_LOADED, submissionKey });
+/**
+ * The open project was submitted (#5301).
+ * @param {?object} mark - submittedWorkMarkOf (lib/classroom-unsent-changes.js)
+ * @returns {object} action
+ */
+const setSubmittedWorkMark = (mark) => ({ type: SET_SUBMITTED_WORK_MARK, mark });
 const clearMeshConnectRequest = () => ({ type: CLEAR_MESH_CONNECT_REQUEST });
 /**
  * @param {?object} genai - `genai` of the join / verify-session response (#1275)
@@ -706,6 +920,18 @@ const setSubmitReminderVisible = (visible) => ({ type: SET_SUBMIT_REMINDER_VISIB
  * @returns {object} action
  */
 const dismissSubmitReminder = (reason) => ({ type: DISMISS_SUBMIT_REMINDER, reason });
+/**
+ * The join code the student has typed so far on the join screen (#4144).
+ * @param {string} code - the code typed so far
+ * @returns {object} the action
+ */
+const setStudentJoinCodeDraft = (code) => ({ type: SET_STUDENT_JOIN_CODE_DRAFT, code: code || '' });
+/**
+ * The seat selection the student is on (#4144), or null when not on it.
+ * @param {?{joinCode: string, selectedSeat: ?number}} draft - the looked-up code and the picked seat
+ * @returns {object} the action
+ */
+const setStudentSeatDraft = (draft) => ({ type: SET_STUDENT_SEAT_DRAFT, draft: draft || null });
 
 /**
  * Rubytee is offered only to a student who has joined a class whose teacher
@@ -721,15 +947,24 @@ const selectRubyteeAvailable = (state) => {
 };
 
 /**
+ * Whether the user has joined a class as a student.
+ * @param {object} state - root redux state
+ * @returns {boolean} true while joined as a student
+ */
+const selectIsStudentInClass = (state) => {
+    const classroom = state.scratchGui.classroom;
+    return Boolean(classroom && classroom.role === 'student' && classroom.sessionToken);
+};
+
+/**
  * The lesson of the assignment the student has joined (#1599); null when not
  * joined as a student or the assignment has no lesson.
  * @param {object} state - root redux state
  * @returns {?object} normalized lesson setting (lib/lessons/assignment-progress.js)
  */
 const selectStudentLesson = (state) => {
-    const classroom = state.scratchGui.classroom;
-    if (!classroom || classroom.role !== 'student' || !classroom.sessionToken) return null;
-    return classroom.studentLesson || null;
+    if (!selectIsStudentInClass(state)) return null;
+    return state.scratchGui.classroom.studentLesson || null;
 };
 
 export default reducer;
@@ -768,6 +1003,11 @@ export {
     requestMeshConnect,
     clearMeshConnectRequest,
     markStudentProjectLoaded,
+    setSubmittedWorkMark,
+    setStudentWork,
+    setStudentWorkName,
+    setPendingSubmission,
+    setReflectionReturn,
     setStudentGenai,
     setRubyteeEnabled,
     setStudentLesson,
@@ -776,7 +1016,13 @@ export {
     setStudentSubmitting,
     setSubmitReminderVisible,
     dismissSubmitReminder,
+    setStudentJoinCodeDraft,
+    setStudentSeatDraft,
+    openWelcomeBackAutomatically,
+    settleWelcomeBack,
+    clearWelcomeBackPrecheck,
     selectRubyteeAvailable,
+    selectIsStudentInClass,
     selectStudentLesson,
     STORAGE_KEY as CLASSROOM_SESSION_STORAGE_KEY,
     SET_SESSION as CLASSROOM_SET_SESSION,

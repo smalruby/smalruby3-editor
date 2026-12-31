@@ -17,6 +17,7 @@ import React, { useCallback, useState } from 'react';
 import { defineMessages, useIntl } from 'react-intl';
 import { GRADES } from '../../lib/classroom-evaluation/gradebook.js';
 import { groupByShape, tagKind } from '../../lib/classroom-evaluation/shape-tags.js';
+import { joinList, localizeSeparators } from '../../lib/text-separator.js';
 import ClassroomButton from './classroom-button.jsx';
 import modalStyles from './classroom-modal.css';
 import styles from './teacher-grading-shapes.css';
@@ -50,7 +51,7 @@ const messages = defineMessages({
         id: 'gui.classroom.gradingShapes.arrivedUngraded',
     },
     count: {
-        defaultMessage: '{count} works ({seats})',
+        defaultMessage: '{count, plural, one {# work} other {# works}} ({seats})',
         description: 'Shape tab: how many works have this shape, and their seat numbers',
         id: 'gui.classroom.gradingShapes.count',
     },
@@ -75,7 +76,7 @@ const messages = defineMessages({
         id: 'gui.classroom.gradingShapes.choose',
     },
     apply: {
-        defaultMessage: 'Give to {count} works',
+        defaultMessage: 'Give to {count, plural, one {# work} other {# works}}',
         description: 'Shape tab: button to give the chosen grade to every work of the shape',
         id: 'gui.classroom.gradingShapes.apply',
     },
@@ -115,15 +116,18 @@ const pad = (n) => String(n).padStart(2, '0');
 const KIND_STYLE = { good: 'tagGood', note: 'tagNote', part: 'tagPart', number: 'tagNumber' };
 
 /* The tags of a work (or of a shape), colored by kind. */
-const ShapeTags = ({ tags, small = false }) => (
-    <span className={classNames(styles.tags, { [styles.tagsSmall]: small })}>
-        {tags.map((tag) => (
-            <span className={classNames(styles.tag, styles[KIND_STYLE[tagKind(tag)]])} key={tag}>
-                {tag}
-            </span>
-        ))}
-    </span>
-);
+const ShapeTags = ({ tags, small = false }) => {
+    const intl = useIntl();
+    return (
+        <span className={classNames(styles.tags, { [styles.tagsSmall]: small })}>
+            {tags.map((tag) => (
+                <span className={classNames(styles.tag, styles[KIND_STYLE[tagKind(tag)]])} key={tag}>
+                    {localizeSeparators(intl, tag)}
+                </span>
+            ))}
+        </span>
+    );
+};
 
 ShapeTags.propTypes = {
     small: PropTypes.bool,
@@ -185,13 +189,16 @@ const ShapeGroup = ({ classroomId, group, index, cells, onSelectSeat, onSetSeats
                         <span>
                             {intl.formatMessage(messages.count, {
                                 count: group.seatNumbers.length,
-                                seats: group.seatNumbers.map(pad).join('・'),
+                                seats: joinList(intl, group.seatNumbers.map(pad)),
                             })}
                         </span>
                         {counts.length > 0 && (
                             <span>
                                 {intl.formatMessage(messages.now, {
-                                    grades: counts.map(([g, n]) => `${g} ${n}`).join('・'),
+                                    grades: joinList(
+                                        intl,
+                                        counts.map(([g, n]) => `${g} ${n}`),
+                                    ),
                                 })}
                             </span>
                         )}

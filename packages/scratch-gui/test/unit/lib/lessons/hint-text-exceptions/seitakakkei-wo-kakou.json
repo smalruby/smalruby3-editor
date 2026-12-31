@@ -1,0 +1,18 @@
+{
+    "notRevised": {
+        "tooLong": {
+            "gui.lessons.challenge.polygon-l1-triangle.step2": 61,
+            "gui.lessons.challenge.polygon-l1-triangle.step3": 67,
+            "gui.lessons.challenge.polygon-l1-triangle.step4": 80,
+            "gui.lessons.challenge.polygon-l1-repeat.step2": 103,
+            "gui.lessons.challenge.polygon-l1-repeat.step3": 116,
+            "gui.lessons.challenge.polygon-l1-heptagon.step1": 66,
+            "gui.lessons.challenge.polygon-l1-heptagon.step2": 103,
+            "gui.lessons.challenge.polygon-l1-heptagon.step3": 71,
+            "gui.lessons.challenge.polygon-l1-star.step1": 77
+        },
+        "pointsVaguely": {
+            "gui.lessons.challenge.polygon-l1-star.step1": 2
+        }
+    }
+}

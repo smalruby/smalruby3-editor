@@ -1,0 +1,17 @@
+{
+    "notRevised": {
+        "tooLong": {
+            "gui.lessons.challenge.catch-l1-fall.step2": 64,
+            "gui.lessons.challenge.catch-l1-fall.step3": 69,
+            "gui.lessons.challenge.catch-l1-catch.step1": 87,
+            "gui.lessons.challenge.catch-l1-score.step1": 85,
+            "gui.lessons.challenge.catch-l1-score.step2": 71,
+            "gui.lessons.challenge.catch-l1-score.step3": 61,
+            "gui.lessons.challenge.catch-l1-clone.step1": 62,
+            "gui.lessons.challenge.catch-l1-clone.step2": 69
+        },
+        "pointsVaguely": {
+            "gui.lessons.challenge.catch-l1-catch.step2": 2
+        }
+    }
+}

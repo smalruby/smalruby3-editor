@@ -361,7 +361,7 @@ test('プロンプト: 見直しは履歴と ADR を読み、PR の worker は A
     assert.match(review, /の 6 件で/);
     assert.match(review, /"rejected"/);
     assert.ok(read('autopilot-learnings').includes(L.LEARNINGS_ADR_HEADING));
-    assert.match(read('autopilot-address-review'), /selectLearningReasonAnswers/);
+    assert.match(require('./helpers/prompts').readPromptWithParts('autopilot-address-review.md'), /selectLearningReasonAnswers/);
 });
 
 test('プロンプト: 変えた学びは書く先と ADR の両方に書き、ADR に login を書かず、Blocked からの再開でも理由の答えを拾う（#5055）', () => {

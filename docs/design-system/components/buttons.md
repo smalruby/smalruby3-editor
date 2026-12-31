@@ -100,6 +100,8 @@ OFF のトラックの枠とつまみ（`$text-primary-transparent`）は白の�
 | ホバー（`.large`） | `transform: scale(1.1, 1.1)`・輪が 4px に | | 一致（輪 4px・`matrix(1.1, 0, 0, 1.1, 0, 0)`） |
 | 押した・選ばれた・押せない・フォーカス | — | | |
 
+キーボードでは `Enter` と `Space` で押せる（上流は `div role="button"` でキーを受けないので、マーカー `close button keyboard` で足している）。
+
 ## クラス管理のボタン（`classroom-modal/classroom-button.jsx`）
 
 スモウルビー独自。クラス管理（先生）と生徒の「クラス」のボタンは、どれも同じクラス（`classroom-modal.css` の `.primary-button` / `.secondary-button` / `.text-button` / `.danger-button`）を使う。新しく書くときは、このクラスを選ぶ `ClassroomButton` の `variant` で書く。形は上の「主ボタン・副ボタン」（Scratch のダイアログのボタン）にそろえ、主の色だけクラス管理の操作の青（`$color-action`）にする。
@@ -116,7 +118,7 @@ OFF のトラックの枠とつまみ（`$text-primary-transparent`）は白の�
 - 副ボタンの文字は、上の「独自の画面で使う形」（`$color-text`）と違って青にする。作り替えの設計で人間が「この案でよい」と答えたモックの副ボタン（白地・枠・青の文字）に合わせたもので、主ボタンと同じ色の文字で「押せるもの」とひと目で分かるようにするため。
 - 主ボタンは 1 画面に 1 つ（クラス管理の R2）。カードの下の「採点」「⚙ 設定」のような軽い操作はテキストボタンにする。
 - `variant="danger"`（採点を離れる確認の［戻る］だけ）は形だけ同じにしてあり、色は画面ごとの Issue で R4 に合わせて見直す。
-- 並べ方（副が左・主が右）は `TeacherScreen` / `TeacherSubView` の `footer` が持つ（[`../../classroom/source-code.md`](../../classroom/source-code.md)）。
+- 並べ方（副が左・主が右）は `TeacherScreen` / `TeacherSubView` の `footer` が持つ（`teacher-view-layout.jsx`。決まりは `.claude/rules/scratch-gui/classroom-ui.md`）。
 
 ## 生徒の「クラス」の主ボタンと導線の行（`classroom-modal/student-main-button.jsx`・`student-text-link.jsx`）
 
@@ -124,7 +126,7 @@ OFF のトラックの枠とつまみ（`$text-primary-transparent`）は白の�
 **主ボタン 1 つを横幅いっぱい**（`StudentMainButton`・地 `$color-action`・高さはふつうの主ボタンより大きい 1.05rem の太字）にし、
 ほかの操作は**主ボタンの下の 1 行の文字リンク**（`StudentTextLink`・`$color-action`・0.8rem・下線）にまとめる。
 置き場の決まり（縦の順・導線の行の並び・右上は × だけ・確認の 2 つの形）の正は
-[`../../classroom/ui-ux.md`](../../classroom/ui-ux.md) の「生徒の画面の決まり」の「4. 置き場をそろえる」。
+[生徒の画面の決まり](../../classroom/screens/common-student.md)の「4. 置き場をそろえる」。
 
 | 部品 | 値 | トークン |
 |---|---|---|
@@ -149,6 +151,7 @@ OFF のトラックの枠とつまみ（`$text-primary-transparent`）は白の�
 | 色 | 文字の色を引き継ぐ（`currentColor`）。主ボタンの上では白、文字リンクの上では `$color-action` になる |
 | 読み上げ | 絵は `aria-hidden`。かわりに見えない文字「（新しいタブで開きます）」を添える（`gui.externalLink.newTab`） |
 | 折り返し | アイコンだけが次の行に落ちない。アイコンの直前に改行しないつなぎ（U+2060 WORD JOINER）を CSS の `::before` で置き、つなぎとアイコンを 1 つの span で包む。つなぎは DOM の文字にしないので、リンクの文字と読み上げは変わらない。親が flex（`gap` あり）でも子は 1 つのまま |
+| 省略する文の中 | 「…」で省略する文（`text-overflow: ellipsis`）の中に置くときは、リンクの要素に `position: relative` を付ける。見えない文字は `position: absolute` なので、付けないと省略で切られずに先の位置に残り、狭い幅で画面が横に動く |
 
 - 「↗」の文字は使わない（記号だけでは外部リンクだと伝わりにくく、フォントで形も変わる）。
 - 文言に「（別タブ）」「（新しいタブ）」と書かない。アイコンと読み上げの文字で伝える。

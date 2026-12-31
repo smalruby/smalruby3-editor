@@ -151,7 +151,7 @@ describe('Smalruby Lessons: lesson 1 challenges 5-8', () => {
 
     test('5 もし〜なら: the line changes when the mouse touches the cat and leaves it', async () => {
         await openChallengeAndInsertCode('blocks-l1-if', {
-            hintCount: 7,
+            hintCount: 9,
             firstTarget: 'palette',
             hatOpcode: 'event_whenflagclicked',
         });
@@ -178,7 +178,7 @@ describe('Smalruby Lessons: lesson 1 challenges 5-8', () => {
 
     test('6 聞いて答えよう: clicking the cat, typing a name, and the answer and the seconds are said', async () => {
         await openChallengeAndInsertCode('blocks-l1-ask-answer', {
-            hintCount: 7,
+            hintCount: 11,
             firstTarget: 'palette',
             hatOpcode: 'event_whenthisspriteclicked',
         });
@@ -197,18 +197,18 @@ describe('Smalruby Lessons: lesson 1 challenges 5-8', () => {
             window.smalruby.vm.runtime.on('SAY', (target, type, text) => { if (text) window.__lessonSays.push(String(text)); });`);
         await clickCat();
         await answerQuestion('たろう');
-        // 答え（2 秒）→ 秒数（2 秒）を言ったら「できた」
+        // 秒数（2 秒）→ 答え（2 秒）を言ったら「できた」
         expect(await waitForCompletedToast()).toBe('blocks-l1-ask-answer');
-        // 言った文字（スプライトの「聞いて待つ」は質問も吹き出しで言う）: 質問・名前・「<小数の秒数> seconds」。
+        // 言った文字（スプライトの「聞いて待つ」は質問も吹き出しで言う）: 質問・「<小数の秒数> seconds」・名前。
         // UI は en なので、code も en の課題の文言（"What's your name?" / " seconds"）。秒数は四捨五入しない
         const says = await driver.executeScript('return window.__lessonSays;');
-        expect(says.slice(0, 2)).toEqual(["What's your name?", 'たろう']);
-        expect(says[2]).toMatch(/^\d+(\.\d+)? seconds$/);
+        expect([says[0], says[2]]).toEqual(["What's your name?", 'たろう']);
+        expect(says[1]).toMatch(/^\d+(\.\d+)? seconds$/);
     });
 
     test('7 クイズを作ろう: 7 says Correct, another number says Wrong (the en code), then it is done', async () => {
         await openChallengeAndInsertCode('blocks-l1-quiz', {
-            hintCount: 7,
+            hintCount: 10,
             firstTarget: 'palette',
             hatOpcode: 'event_whenthisspriteclicked',
         });
@@ -226,7 +226,7 @@ describe('Smalruby Lessons: lesson 1 challenges 5-8', () => {
 
     test('8 数えよう: a variable made with "Make a Variable", the flag, and 3 clicks on the cat', async () => {
         await openChallengeAndInsertCode('blocks-l1-count', {
-            hintCount: 5,
+            hintCount: 9,
             firstTarget: 'palette',
             hatOpcode: 'event_whenthisspriteclicked',
             // ヒント 1 のとおり「変数を作る」で「count」を作る（en の名前。既定 = すべてのスプライト用）

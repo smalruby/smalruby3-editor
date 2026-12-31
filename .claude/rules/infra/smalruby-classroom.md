@@ -18,16 +18,15 @@ CDK project for the Classroom service (API Gateway + Lambda + DynamoDB + S3).
 |-------------|-------------|
 | `docs/classroom/architecture.md` | **API ルート、データモデル、認証フロー、CORS、レート制限** |
 | `docs/classroom/cost-estimate.md` | AWS/GCP 費用見積もり |
-| `docs/classroom/source-code.md` | Lambda ハンドラーの関数一覧、CDK コマンド |
 | `docs/classroom/testing.md` | 結合テストの実行方法 |
 
 ## Architecture
 
 - **API Gateway HTTP API v2**: 全ルートのエンドポイント（built-in CORS。許可ヘッダに
   `X-Google-Access-Token` を含む）。stage スロットリングに加え、`/classrooms/join` と
-  `/classrooms/lookup` はルート個別に厳しめのスロットリングを設定
-- **Lambda (Node.js 22)**: 単一ハンドラー (`lambda/handler.ts`) に全ビジネスロジック
-- **DynamoDB (9 テーブル)**:
+  `/classrooms/lookup`、参加もログインも要らない `/play/*` はルート個別に厳しめのスロットリングを設定
+- **Lambda (Node.js 24)**: 単一ハンドラー (`lambda/handler.ts`) に全ビジネスロジック
+- **DynamoDB (11 テーブル)**:
   - `Classrooms{suffix}` — GSI `joinCode-index` / `teacherSub-index` / `groupId-index`（クラスに属する課題。#1146 で `groupId IN (...)` の Scan を置換）
   - `ClassroomMemberships{suffix}` — GSI `sessionToken-index`
   - `ClassroomSubmissions{suffix}` — GSI `classroomId-memberId-index`
@@ -37,6 +36,8 @@ CDK project for the Classroom service (API Gateway + Lambda + DynamoDB + S3).
   - `SharedAssignmentReports{suffix}` — 通報（TTL 90日）
   - `ClassroomCoTeacherIndex{suffix}` — 共同管理者の逆引き索引 #1146（PK `coTeacherEmail` / SK `resourceKey` = `assignment#<id>` \| `group#<id>`）。`coTeacherEmails` はリスト属性で GSI にできないため別テーブル。**認可はこの索引を見ない**（真実は item 上のリスト）。既存データは `bin/backfill-coteacher-index.ts` で流し込む
   - `ClassroomNotifications{suffix}` — お知らせ #1111（PK teacherSub / SK notificationId。**書き手は admin スタックのみ**・この Lambda は Query/UpdateItem だけ grant）
+  - `ClassroomLessonProgress{suffix}` — レッスンの進み具合（PK `classroomId` / SK `memberId`）
+  - `ClassroomPlayShares{suffix}` — 作品をスマホで見せる共有の記録（PK `shareKey`。約 1 時間半の TTL・ストリームなし。`docs/classroom/architecture.md`）
   - 上記注記のないものは TTL `ttl`・**RemovalPolicy: DESTROY**
 - **S3** `smalruby-classroom-submissions{suffix}`: 提出ファイル (project.sb3, thumbnail.png,
   screenshots) と `ddb-archive/`。lifecycle は、すべてのファイルの上限 `ARCHIVE_RETENTION_DAYS`（置いた日から）と、
@@ -111,5 +112,6 @@ See `.env.stg` / `.env.prod` for stage-specific configuration. Key variables:
 - `ROUTE53_MANAGE_VALIDATION_RECORD` — `false` で検証 CNAME をスタックで持たない（新しく立てるスタックだけ。既定: 持つ）
 - `MAX_STUDENT_COUNT`（既定 50）/ `SESSION_ACTIVE_TTL_SECONDS`（既定 3600）
 - `PRESIGNED_URL_UPLOAD_EXPIRY`（既定 900）/ `PRESIGNED_URL_DOWNLOAD_EXPIRY`（既定 3600）
-- `JOIN_RATE_LIMIT_WINDOW_SECONDS`（既定 60）/ `JOIN_RATE_LIMIT_MAX_ATTEMPTS`（既定 50）
+- `JOIN_RATE_LIMIT_WINDOW_SECONDS`（既定 60）/ `JOIN_RATE_LIMIT_MAX_ATTEMPTS`（既定 200）
+- `PLAY_SHARE_MINUTES` — 作品をスマホで見せる時間（分。既定 60・上限 1 日）
 - `CLASSROOM_API_ENDPOINT` — For integration tests

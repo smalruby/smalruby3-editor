@@ -62,9 +62,9 @@
 - **ルビータブを開くと**: いつも Ruby で見える（日本語タブで書いたプログラムは Ruby になる）。ふりがなは、ルビータブの設定（`smalruby:furiganaEnabled`）のまま。
 - **日本語タブを開いて何もせずに戻ったら**（開いたときの文を一度も書きかえず、実行もしていない）、ルビー・コード・コスチューム・音のどのタブへ移っても、ふつうのモードに戻す。コードタブのパレットは、日本語タブを開く前のカテゴリとスクロールの位置に戻り、右の列はコンソールを隠してステージに戻る。足されたコンソール拡張機能は残る。ページを日本語タブで開いたとき（`?tab=japanese`）とレッスンのあいだは、何もしなくても日本語のまま（決まりの正は [`../design-system/textbook-layout.md`](../design-system/textbook-layout.md) の「何もせずに戻ったら日本語モードを抜ける」）。
 - **日本語タブで書きかえた・実行したあと、コード・コスチューム・音のタブに移っても**、日本語で書いている続きとして扱い、コードタブのブロックは日本語で書けるものだけに絞る（下の「ブロック制限の通知」）。ルビータブを開くか、コードタブの通知の「すべてのブロックを使う」を押すと戻る。日本語タブを開くと、また絞る。日本語タブを開くとプログラムを日本語に直せるかを確かめるが、確かめ終わる前にコードタブへ移っても日本語で書いている続きとして扱う（通知と絞り込みは消えない。直せなかったときだけ外す）。日本語タブの `表示する` / `入力する` でコンソール拡張機能が足されても、通知と絞り込みはそのまま。
-- 日本語タブは**日本語の表示（`ja` / `ja-Hira`）のときだけ**出す。ほかの言葉の表示では隠し、日本語タブにいたらルビータブに移る。
+- 日本語タブは**日本語の表示（`ja` / `ja-Hira`）のとき**に出す。ほかの言葉の表示では隠し、日本語タブにいたらルビータブに移る。ただし、日本語のコースが付いた課題に入っているあいだと、日本語のコースを一度開いたページでは、どの表示の言語でも出す（[`docs/lessons/README.md`](../lessons/README.md) の「英語などの表示」）。
 - **レッスン**: レッスンの `allowDnclMode`（既定 false）が false のあいだは、日本語タブを押せない（薄く出し、ツールチップで「このレッスンでは日本語タブを使えません」）。日本語タブにいるときにそういうレッスンが始まったら、ルビータブに移る。DNCL のコースのチャレンジは日本語タブで始まる（`setupForChallenge` の既定が `tab: 'japanese'`。前の形の setup `tab: 'ruby', rubyMode: 'dncl'` も日本語タブを開く）。
-- **スマホ（MobileGui）**: 左のサイドレールのルビーの次に「日本語」を出す（日本語の表示のときだけ。レッスンで使えないときは押せない）。中身は PC と同じ。
+- **スマホ（MobileGui）**: 左のサイドレールのルビーの次に「日本語」を出す（出す条件は PC と同じ。レッスンで使えないときは押せない）。中身は PC と同じ。
 - 日本語タブとふりがなは別もの（日本語タブではふりがなを描かない）。
 
 ### 読むモードと書くモード（行番号と罫線）
@@ -247,8 +247,7 @@ Escape（`⋯` か項目にフォーカスがあるとき）でもメニュー�
 相談できる。質問文はエディタの日本語のまま作り、答えは**標準の形**（字下げと行末の `:`、`=`、`and` / `or` / `not`、
 `表示する(…)`・`【外部からの入力】` はコンソール。添字は冒頭の説明文が無ければ 0 から）でもらう。行番号・罫線の付いた
 答えや DNCL 風の形の答えも読む。貼り戻した答えは、エディタと同じ変換（ja-notation）で Ruby に直してから確かめ、
-エラーはソースマップで日本語の行に戻して見せる。詳しくは [`docs/genai-consult/README.md`](../genai-consult/README.md) の
-「日本語 (DNCL) モード」。
+エラーはソースマップで日本語の行に戻して見せる。詳しくは [`docs/genai-consult/japanese-mode.md`](../genai-consult/japanese-mode.md)。
 
 ## 主要ファイル
 
@@ -404,6 +403,7 @@ ja-notation の誤りは `ja-notation-errors.js` が、生徒に見えている�
 | （ja-notation は読める。スモウルビーの検査）`==` / `!=` の片側と `不定 を返す` 以外の `不定` | 「「不定」は「==」か「!=」で比べるときと「不定 を返す」だけに書けます」（`nilPlacement`。`dncl-nil-placement.js`。`不定` の位置に出す） |
 | （ja-notation は読める。スモウルビーの検査）`==` / `!=` の片側と `return nil` 以外の Ruby の `nil`（`@a = nil`・`[1, nil]` など） | 「「nil」は日本語タブでは「==」か「!=」で比べるときと「return nil」（不定 を返す）だけに書けます」（`nilPlacement`。Ruby → 日本語だけ。`nil` の位置に出す。日本語は `a = 不定` と書くが、黙って通さない） |
 | `unclosed` / `empty-block` / `block`（閉じのことば・`そうでなければ`） | 下の「閉じ忘れのエラー」の文 |
+| `syntax`（呼び出しの名前と `(` の間の空白。`乱数 (1, 6)`） | 「「乱数」と「(」の間の空白を消してください。「乱数(…)」と書きます」（ja-notation の文のまま） |
 | そのほか（読めない字句・式が要る など） | ja-notation の文のまま（「「//」が読めません」など） |
 
 - ことばの誤り（上の表の上 4 つ）があれば、それだけを出す（ブロックの誤りは出さない。切りかえる前と同じ）。
@@ -473,6 +473,10 @@ ja-notation が読めて Ruby になっても、その Ruby がブロックに�
   どれも日本語タブ（と書いていたスプライト）に戻して同じ警告を出す。保存や提出をすると誤りのある行の無い作品になり、バージョンを切りかえるとブロックから書き直して行が消えるため。
   エディタの誤りの有無は Redux の `dnclMode.japaneseEditError`（`setJapaneseEditError`）に出し、保存・提出・旗が通る `ruby-to-blocks-converter-hoc.jsx` の
   `targetCodeToBlocks` がそれを見て止める。ツールバーの［実行］は `ruby-tab.jsx` の `handleExecuteLine` が止め、バージョンの切りかえは `handleRubyVersionChange` が前のバージョンに戻す。
+- **打っているあいだに、前の文でエディタを入れかえない**。打った文は React が描いたあとでエディタに戻ってくるので、遅いパソコンでは次の字のほうが先になる。
+  戻ってきた文・Ruby が自分の打ったものなら入れない（文は `ruby-tab/synced-editor.jsx`、ルビータブも同じ。Ruby は `dncl-display-sync.js` の `createTypedRuby`）。
+  入れると、打った字が消え、カーソルがプログラムの末尾へ飛ぶ。エディタに文を渡すときは `@monaco-editor/react` を直接使わず `SyncedEditor` を使う。
+  確かめは `tools/playwright-verify/verify-japanese-tab-typing.mjs`（CPU を遅くして打つ）
 - ほかのスプライト・ステージを選ぶと、日本語タブはそのターゲットのプログラムを出す。プログラムの無いターゲットなら、ルビータブと同じく**エディタを空にする**
   （`dncl-display-sync.js` の `japaneseTextForRuby`）。コードタブでブロックを全部消したときも、ルビータブと同じくエディタを空にする
   （エディタの日本語から作った Ruby に、空行・コメント以外の行があるとき）。設定の行・コメントだけの日本語と、誤りがあって Ruby に
@@ -502,7 +506,7 @@ ja-notation が読めて Ruby になっても、その Ruby がブロックに�
 
 #### UI / 状態管理
 
-- `packages/scratch-gui/src/components/gui/gui.jsx` / `src/containers/gui.jsx` — 日本語タブ（`gui-tab-japanese`）。ルビータブのパネルを共有し、日本語タブのパネルは空で隠す。日本語の表示のときだけ出し、日本語を使わないレッスンでは押せない（upstream ファイル、Smalruby マーカー付き）
+- `packages/scratch-gui/src/components/gui/gui.jsx` / `src/containers/gui.jsx` — 日本語タブ（`gui-tab-japanese`）。ルビータブのパネルを共有し、日本語タブのパネルは空で隠す。出すかは `src/lib/lessons/japanese-tab-offered.js` で決め、日本語を使わないレッスンでは押せない（upstream ファイル、Smalruby マーカー付き）
 - `packages/scratch-gui/src/components/gui/language-tabs.css` / `icon--japanese.svg` — タブの言葉の色（ルビーは赤・日本語は緑）と日本語タブのアイコン（アイコンはほかのタブと同じ紫 `#855CD6`。緑は言葉の色だけに使う）
 - `packages/scratch-gui/src/reducers/editor-tab.js` — `JAPANESE_TAB_INDEX`（4）と `isTextTabIndex`（ルビータブか日本語タブか）
 - `packages/scratch-gui/src/components/ruby-toolbar/ruby-toolbar.jsx` — ルビータブのふりがな・Ruby の切替（日本語タブでは出さない）
@@ -511,7 +515,7 @@ ja-notation が読めて Ruby になっても、その Ruby がブロックに�
 - `packages/scratch-gui/src/components/mobile-side-rail/mobile-side-rail.jsx` — スマホのサイドレールの「日本語」
 - `packages/scratch-gui/src/reducers/dncl-mode.js` — 日本語で書いているかの Redux state（`dnclMode` + `exitDnclModeExternallyRequested` シグナル）と、始めの値（`getInitialDnclMode`）、コードタブで示す日本語にできないブロック（`codeTabProblems`）
 - `packages/scratch-gui/src/lib/dncl/dncl-project-mark.js` / `src/containers/dncl-project-mode-sync.jsx` — 日本語モードで作った作品の印（下の「作品の印」）。印を読み書きする純粋関数と、印を日本語で書いているかに合わせて書き、印のある作品を開いたら日本語のタブへ移すコンテナ（`gui.jsx` に Smalruby マーカー付きで置く）
-- `packages/scratch-gui/src/lib/locale-utils.js` — `isJapaneseLocale` (DNCL は日本語ロケール限定)
+- `packages/scratch-gui/src/lib/locale-utils.js` — `isJapaneseLocale`（日本語タブを出すかは `src/lib/lessons/japanese-tab-offered.js`）
 - `packages/scratch-gui/src/lib/dncl/dncl-japanese-visit.js` — 日本語タブを開いてから何かしたか（書きかえ・実行）の記録と、離れるときに日本語モードを抜けるかの判定
 - `packages/scratch-gui/src/lib/dncl/dncl-palette-restore.js` — 日本語タブを開く前のパレットの場所（カテゴリと、その中のスクロール）を覚えて戻す計算（`containers/blocks.jsx` が使う）
 - `packages/scratch-gui/src/components/dncl-mode-notice/` — コードタブの「日本語タブで書いています：ブロックが制限されています」通知バナーと、「すべてのブロックを使う」の確認の吹き出し（下に日本語にできないブロックの段を続ける）
@@ -536,12 +540,18 @@ VM 側の境界チェック（下の「実行時の境界チェック（VM 側�
   その対応が無いか、そのあとで足したブロックで行が見つからなければ、行番号なしで出す。
   違反 → ブロック → Ruby の行（変換器の `getLineForBlockId`。`nodeToBlockMap` から。値のブロックに行が無ければ親をたどる）→
   日本語の行（実行したときの `DnclSourceMap`）→ いまのエディタの行（実行でプログラムが書きなおされて行が動いても、
-  同じコードの行を探す）。ソースマップが実行した Ruby のものでない（関数の定義を書いた順に並べ直した）ときは、行番号なしで出す。
+  同じコードの行を探す）。答えを書く問題のレッスンでは、エディタの本文（空欄のまま・コースの約束の行なし）と実行した本文がちがうので、
+  `startRun` に見せている本文（`shown`）も渡す。エディタがその本文のままなら、行を探さずに、上に足した約束の行の数だけ引く。
+  コンソールの番号は、エディタの余白の番号と同じにする（レッスンでは、生徒が冒頭に貼った約束の行を数えない。`getUnnumberedLineCount`）。ソースマップが実行した Ruby のものでない（関数の定義を書いた順に並べ直した）ときは、行番号なしで出す。
 - **まとめ（D3）**: 鍵は「チェック + 行」（行が無ければ「チェック + ブロック」）。日本語タブは 50 ms ごとに
   回数をまとめてコンソールへ知らせ（`SMALRUBY_CONSOLE_WARNING`）、コンソールが鍵ごとに 1 行にして回数を足す。
   コンソールの行は実行の始めに消える。
+- **止めるとき**: 答えを書く問題のレッスンのプログラムだけは、`startRun` に `stopOn`（チェックの id）を渡し、その違反で止める
+  （[`docs/lessons/README.md`](../lessons/README.md) の表）。文の終わりは「…続けます。」の代わりに「ここで止まりました。」になる
+  （C1 と C3 だけ。ほかのチェックを止めるようにするときは、その文も足す）。レッスンをおえたら `goOn` で
+  止める指定を消す（コードタブで押したブロックは、`startRun` を通らずに動くため）。
 - **波線（D5）**: Monaco の marker（owner `smalruby-dncl-runtime-warning`、Warning）を、その行のコードの範囲に付ける。
-  エディタを書きかえる（`handleEditorChange`）か、もう一度実行すると消える。コンソールの行番号を押すと
+  エディタを書きかえる（`handleEditorChange`）か、もう一度実行すると消える。レッスンでは、空欄を選び直す・ほかの問題へ移る・おえるときにも消える。コンソールの行番号を押すと
   `SMALRUBY_CONSOLE_GO_TO_LINE` で、エディタのその行へ移る。
 - **添字の番号（D8）**: VM の添字（1 から）を、プログラムの数え方に直して出す（`VM の添字 - 1 + 添字の始まり`）。
   添字の始まりは日本語の冒頭の説明文（`settingsOfSource`）で決まり、配列も文字列も同じ。
@@ -578,7 +588,7 @@ VM 側の境界チェック（下の「実行時の境界チェック（VM 側�
   スプライトを覚えておき、そこに知らせる（ブロックの部品 `util` は待つあいだにほかのブロックのものになるため）。
   ブロックの動きは変えない（範囲の外は、いままでどおり空の値・何もしない）。
 - **イベント** `SMALRUBY_RUNTIME_CHECK_VIOLATION`（`RuntimeChecks.RUNTIME_CHECK_VIOLATION`）:
-  `{checkId, message, opcode, blockId, targetId, values}`。`blockId` は、値のブロック（「〜番目」など）でもそのブロックの id
+  `{checkId, message, opcode, blockId, targetId, values, stopped}`。`stopped` は、ここで止めるか（下の `setStopOn`）。`blockId` は、値のブロック（「〜番目」など）でもそのブロックの id
   （見つからないときは、それを含む文のブロックの id）。
   `values.index` はブロックが受け取った **VM の添字（1 から始まる）** のまま。添字の始まりが 0 の設定では、
   `L[i]` は `i + 1` のブロックになるので、人に見せるときは GUI が添字の始まりに合わせて直す。
@@ -589,6 +599,9 @@ VM 側の境界チェック（下の「実行時の境界チェック（VM 側�
   ゴールに着くと最短経路は今いるマスの 1 個だけになるので、うまくいったのにまちがえたように見えるため。
   対戦中の C1、生徒が自分で作ったリスト（命令が書きこんだリストを空にして作り直したものも）・文字列の C1、ほかのチェックは、
   終わったあとも出す。次のゲームが始まれば、また出る。
+- **止める**（`setStopOn(チェックの id の配列)`）: 渡したチェックの違反では、知らせたあと `runtime.stopAll()` で全部止める。
+  値のブロックで見つけたときも、それを使う文は動かない（終わらない Promise を返して、続きのブロックへ値を渡さない）。同じブロックの
+  ほかの違反は知らせない。`setMute` で出さない違反では止めない。切る（`disable`）と忘れる。既定では何も止めない。
 - **新しいチェックの足し方**: 表に 1 行（`facts` と `judge`）を足し、`test/unit/smalruby_runtime_checks.js` に判定のテストを足す。
 
 | id | チェック | 見張るブロック | `values` |
@@ -896,7 +909,7 @@ Smalruby は **共通テスト用プログラム表記の形のプログラム�
 | 行番号 | `(1) Data = [1, 2, 3]` / `(00-1) Data = [1]` | `Data = [1, 2, 3]` / `Data = [1]` |
 | 末尾コロン（半角 `:` / 全角 `：`） | `もし a > 0 ならば:` | `もし a > 0 ならば` |
 | 条件の括弧がキーワードに密着 | `もし( a < b ) and ( c == 0 )ならば:` | `もし ( a < b ) かつ ( c == 0 ) ならば` |
-| 行番号の無い継続行 | `(10) 表示する(i, "人目",`<br>`      ⎿ x, "分間")` | `表示する(i, "人目", x, "分間")`（行番号付きの行の続きのみ。継続行の `⎿` も end として数える。各行の `# コメント` は連結した行の末尾にまとめ、コメントの中の括弧は数えない） |
+| 行番号の無い継続行 | `(10) 表示する(i, "人目",`<br>`      ⎿ x, "分間")` | `表示する(i, "人目", x, "分間")`（行番号の無いプログラムでも、かっこが後ろの行で閉じるときは続きとして読む。閉じないときは、その行だけの誤りにし、後ろの行はふつうに読む。エディタの行番号と罫線は続きの行に付けない（`wrappedLines`）。継続行の `⎿` も end として数える。各行の `# コメント` は連結した行の末尾にまとめ、コメントの中の括弧は数えない） |
 | `/` / `÷` | `a = 合計 / 個数` / `aida = (hidari + migi) ÷ 2` | 共通テスト用プログラム表記と同じ。`/` はふつうの割り算（`@a = @合計 / @個数`）、`÷` は商の整数値（`(... / 2).to_i`） |
 | `//` | `a = 合計 // 個数` | 常に整数除算（`÷` と同じ。行番号付きの行でも）。スモウルビーでは `//` はコメントではない。行番号付きで貼り付けた共通テストの `//` コメントは、下の「貼り付け時の整形」で `#` に直す |
 | 配列の初期化 | `配列変数 Hirabun を初期化する` | `Hirabun = []` |
@@ -910,6 +923,9 @@ Smalruby は **共通テスト用プログラム表記の形のプログラム�
 | 要素の追加 | `Data に 3 を追加する` | `@_array_Data_.push(3)`（ブロックは「(3) を (Data) に追加する」。Ruby の `<<` も `を追加する` に戻す） |
 | 余り（全角） | `a ％ 3` | `a % 3` |
 | 全角英字・全角数字 | `ａ = １２` | `@a = 12`（見た目だけの揺れとして半角で読む。名前の中も `ｘ１` → `x1`。文字列とコメントの中は変えない） |
+| 全角の混ざった 2 文字の記号 | `もし x！＝1 ならば:` / `y ＋= 1` / `7 ／／ 2` | `!=` / `+=` / `÷` と同じ（1 文字ずつ、どちらの幅でもよい。`//` をコメントにしたときの `／／` は読まない） |
+| マイナスのつもりの長音・ハイフン | `x = ー1` / `a ー 1` | `-1` / `a - 1`（`ー` で始まる名前は無い。`データー1` のように名前の中の `ー` はそのまま） |
+| 空白が無くて、ことばが名前とくっついた行 | `もしx>1ならば:` / `iを0から9まで…` | 読まない。「「もし」の後ろに空白を入れてください」のように、空白を入れる所を伝える（`stuckWord`） |
 | インデントマーカー (`｜`) | `  ｜ a = 1` | `  a = 1`（2 スペース/marker）。`|` `│` も同じ |
 | 暗黙の `end` (`⎿`) | `  ⎿ a = 1` (1 marker) | `  a = 1` + 自動で `を実行する` 追加。`└` も同じ（英字の `L` は貼り付けで `⎿` に直す） |
 | 同一行複数 `⎿` | `  ⎿  ⎿ a = 1` | 2 個の `end` を一度に追加 |
@@ -1066,7 +1082,7 @@ Smalruby は **共通テスト用プログラム表記の形のプログラム�
   - `dncl-do-block.test.js` — 日本語にしない `xxx do ... end` が `を実行する` で閉じ、外側の `〜の間` / `もし` / `関数` の閉じのことばがずれないこと（入れ子・`until x do`・後判定の中・文字列やコメントの中の `do`）
   - `dncl-roundtrip.test.js` — DNCL ↔ Ruby round-trip 安定性
   - `dncl-script-order.test.js` — ブロックを通っても書いた順に戻ること（関数をプログラムの後ろに定義した形・先に定義した形）と、ルビータブの Ruby は関数の定義を先に出すこと
-  - `dncl-display-sync.test.js` — ターゲットが変わって Ruby が空ならエディタを空にすること、ブロックを全部消したら空にすること、設定・コメントだけの日本語と誤りのある日本語は空の Ruby で消さないこと
+  - `dncl-display-sync.test.js` — ターゲットが変わって Ruby が空ならエディタを空にすること、ブロックを全部消したら空にすること、設定・コメントだけの日本語と誤りのある日本語は空の Ruby で消さないこと、打った日本語の Ruby を外からの変更とまちがえないこと
 - エディタ側の単体テスト: `packages/scratch-gui/test/unit/containers/ruby-tab/dncl-index-setting.test.js`（注釈なし・設定済みでは聞かない・「いいえ」で何も変えない・「はい」で冒頭に 1 回の編集、違うところだけの書きかえ）、`test/unit/components/problem-settings-modal.test.jsx`（「問題の約束」のポップアップ: はじめに選ばれるカード・先頭に入る文・決定で選んだパターン・キャンセルで変えない・「そのほか」では決定できない。ツールバーのいまの約束と「変える」。`ruby-toolbar-japanese-tab.test.jsx` も、日本語タブのツールバーに出ること）、`dncl-problem-form-view.test.js`（罫線のデコレーションの位置・タブの字下げ・空の行の縦線・行番号の桁と欄の幅・読むモードと書くモードの切りかえ: フォーカス・クリック・入力・5 秒の待ち・貼り付け・ボタン・日本語モードの出入り）、`test/unit/components/ruby-toolbar-auto-correct-switch.test.jsx`（自動置換のスイッチ: 両方のタブで `role="switch"`・`aria-checked`・押すと切りかわる）、`test/unit/components/ruby-toolbar-rules-switch.test.jsx`（日本語タブにスプライトを選ぶ部品が無い・スイッチは日本語タブだけ・`role="switch"` と `aria-checked`・フォーカスを動かさない・その他メニューの項目と並び・.txt の保存）、`test/unit/lib/dncl/dncl-download.test.js`（.txt のファイル名と UTF-8）。`marker-navigation.test.js`（誤りの表示を閉じるときにフォーカスを動かさない）。統合テスト `test/integration/dncl-problem-form.test.js`（スイッチ・入力・5 秒の待ち・クリック・貼り付け・緑の旗での切りかえ、読み込み直した直後の 1 回目の実行ボタン、Ruby に戻すと行番号と空白の点が戻ること）
 - 補完と色分けの単体テスト: `packages/scratch-gui/test/unit/lib/dncl/dncl-snippets.test.js`（スニペットが標準の形（`:` と字下げ 4 つ・閉じのことばの行なし・`繰り返す:`）で、場所を埋めて入れたものがそのまま Ruby とブロックになり、Ruby から同じ日本語に戻ること）、`packages/scratch-gui/test/unit/containers/ruby-tab/dncl-mode.test.js`（開始の行の後の字下げ・`and` / `or` / `not`・`繰り返す` の付いたことば・`を返す`・全角の `％` の色分け）
 - Round-trip テスト (左結合演算子の括弧除去): `packages/scratch-gui/test/unit/lib/ruby-roundtrip-puts-concat.test.js`

@@ -15,11 +15,15 @@ import {
 } from '../lib/classroom-download-utils.js';
 import { lessonProgressContext } from '../lib/classroom-lesson-progress.js';
 import { mergedChallengeColumns, submissionCsvRows } from '../lib/classroom-lesson-summary.js';
+import { teacherLoginsEnded } from '../lib/classroom-teacher-session.js';
+import { isSubmissionReplaced } from '../lib/classroom-teacher-work.js';
+import { markLoadedProjectUnchanged } from '../lib/classroom-unsent-changes.js';
 import { findCourse } from '../lib/lessons/courses.js';
+import { loadProjectOrRestore } from '../lib/project-loader-utils.js';
 import { closeClassroomModal, closeTeacherModal, setTeacherOpenedWork } from '../reducers/classroom.js';
-import { setProjectUnchanged } from '../reducers/project-changed.js';
 import translateError from './classroom-error-utils.js';
 import { enrichMembers } from './use-teacher-classrooms.js';
+import useTeacherLogin from './use-teacher-login.js';
 
 /**
  * The lesson progress of an assignment for the 提出状況.csv columns (#1603).
@@ -52,6 +56,51 @@ const csvChallengeColumns = (contexts, anyLesson, intl) =>
         : null;
 
 /**
+ * Put a student's work (project, thumbnail, screenshots) in a folder of the ZIP. A file that fails is skipped.
+ * @param {object} folder - JSZip folder
+ * @param {object} member - the student's row
+ * @param {string} projectFileName - file name of the project
+ * @param {Function} isWanted - whether the teacher who asked is still logged in; once not, nothing more is read
+ */
+const addWork = async (folder, member, projectFileName, isWanted) => {
+    const files = [
+        [projectFileName, member.projectUrl],
+        ['thumbnail.png', member.thumbnailUrl],
+        ...(member.screenshotUrls || []).map((url, i) => [`screenshot-${i}.png`, url]),
+    ];
+    for (const [name, url] of files) {
+        if (!url) continue;
+        if (!isWanted()) return;
+        try {
+            const res = await fetch(url);
+            const data = res.ok && (await res.blob());
+            if (data && isWanted()) folder.file(name, data);
+        } catch {
+            // Skip failed downloads
+        }
+    }
+};
+
+/**
+ * Make the ZIP and save it, unless the teacher logs out before it is made.
+ * @param {JSZip} zip - the ZIP
+ * @param {string} fileName - file name to save as
+ * @param {Function} isWanted - whether the teacher who asked is still logged in
+ */
+const saveZip = async (zip, fileName, isWanted) => {
+    const blob = await zip.generateAsync({ type: 'blob' });
+    if (!isWanted()) return;
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+};
+
+/**
  * @param {object} params - hook dependencies
  * @param {string} params.idToken - teacher ID token
  * @param {object|null} params.selectedClassroom - currently selected classroom
@@ -82,7 +131,30 @@ const useTeacherSubmissions = ({
     dispatch,
     projectChanged = false,
 }) => {
-    const [downloadProgress, setDownloadProgress] = useState(null);
+    const { login, isCurrentLogin } = useTeacherLogin(idToken);
+    // {login, current, total}: shown only to the teacher who asked for the download.
+    const [download, setDownload] = useState(null);
+    const downloadProgress = download && download.login === login ? download : null;
+    // A download goes on when the token is renewed in the middle.
+    const idTokenRef = useRef(idToken);
+    idTokenRef.current = idToken;
+
+    /**
+     * A download of this login. A logout ends it: no more works are read, no ZIP is saved, and it touches nothing on
+     * the screen of the next teacher (#5461). Hiding class management does not end it.
+     * @returns {{isWanted: Function, setProgress: Function}} `isWanted()`: whether to go on;
+     *   `setProgress(progress)`: show {current, total}, or null at the end
+     */
+    const startDownload = useCallback(() => {
+        const ended = teacherLoginsEnded();
+        const isWanted = () => isCurrentLogin(login) && ended === teacherLoginsEnded();
+        return {
+            isWanted,
+            setProgress: (progress) => {
+                if (isWanted()) setDownload(progress && { login, ...progress });
+            },
+        };
+    }, [login, isCurrentLogin]);
 
     // --- Open student submission ---
 
@@ -91,6 +163,9 @@ const useTeacherSubmissions = ({
     // after it (a file, a new project, a lesson…) emits PROJECT_LOADED and ends it;
     // our own load emits it before the promise resolves, so it is set after that.
     const openedWorkInEditorRef = useRef(false);
+    const markOpenedWork = useCallback((opened) => {
+        openedWorkInEditorRef.current = opened;
+    }, []);
     useEffect(() => {
         const runtime = vm && vm.runtime;
         if (!runtime || !runtime.on) return () => {};
@@ -121,12 +196,21 @@ const useTeacherSubmissions = ({
                     throw new Error(`Download failed: ${response.status}`);
                 }
                 const projectData = await response.arrayBuffer();
-                await vm.loadProject(projectData);
-                openedWorkInEditorRef.current = true;
+                // Logged out meanwhile: the work must not replace what is in the editor of the next teacher.
+                if (!isCurrentLogin(login)) return;
+                const openedWorkBefore = openedWorkInEditorRef.current;
+                try {
+                    await loadProjectOrRestore(vm, projectData);
+                } catch (loadError) {
+                    // The editor holds the project shown before again (#5854).
+                    markOpenedWork(openedWorkBefore);
+                    if (!projectChanged) markLoadedProjectUnchanged(vm, dispatch);
+                    throw loadError;
+                }
+                markOpenedWork(true);
                 // Like a project loaded from a file (vm-manager-hoc): what changes from
-                // here are the teacher's edits on this work (#1983). In a timeout as the
-                // renderer's skin loading can still mark it changed.
-                setTimeout(() => dispatch(setProjectUnchanged()));
+                // here are the teacher's edits on this work (#1983).
+                markLoadedProjectUnchanged(vm, dispatch);
                 // The teacher screens live in their own modal now: close it too,
                 // or the work opens behind it (#1980).
                 dispatch(closeTeacherModal());
@@ -148,7 +232,19 @@ const useTeacherSubmissions = ({
                 setIsLoading(false);
             }
         },
-        [vm, dispatch, clearError, showError, intl, setIsLoading, selectedClassroom],
+        [
+            login,
+            isCurrentLogin,
+            vm,
+            dispatch,
+            clearError,
+            showError,
+            intl,
+            setIsLoading,
+            selectedClassroom,
+            projectChanged,
+            markOpenedWork,
+        ],
     );
 
     /**
@@ -200,9 +296,17 @@ const useTeacherSubmissions = ({
 
     // --- Return submission ---
 
+    // Submissions the student replaced before the teacher's change reached them (#5554). The
+    // screen says that there is a new submission as long as it shows one of these.
+    const [replacedSubmissionIds, setReplacedSubmissionIds] = useState([]);
+    const noteReplaced = useCallback((submissionId) => {
+        setReplacedSubmissionIds((prev) => (prev.includes(submissionId) ? prev : [...prev, submissionId]));
+    }, []);
+
     // Resolves true when the comment was returned (the container then drops its draft, #1990).
+    // Also changes the comment or the choice of a submission already returned.
     const handleReturnSubmission = useCallback(
-        async (submissionId, teacherComment) => {
+        async (submissionId, teacherComment, resubmitRequested = false) => {
             if (!idToken || !selectedClassroom) return false;
             clearError();
             setIsLoading(true);
@@ -210,12 +314,15 @@ const useTeacherSubmissions = ({
                 await classroomAPI.updateSubmission(idToken, selectedClassroom.classroomId, submissionId, {
                     status: 'returned',
                     teacherComment,
+                    resubmitRequested,
                 });
                 await loadClassroomDetail(selectedClassroom.classroomId);
                 return true;
             } catch (err) {
                 if (err.status === 401) {
                     await handleTeacher401();
+                } else if (isSubmissionReplaced(err)) {
+                    noteReplaced(submissionId);
                 } else {
                     showError(translateError(intl, err));
                 }
@@ -233,6 +340,7 @@ const useTeacherSubmissions = ({
             intl,
             loadClassroomDetail,
             setIsLoading,
+            noteReplaced,
         ],
     );
 
@@ -251,6 +359,8 @@ const useTeacherSubmissions = ({
             } catch (err) {
                 if (err.status === 401) {
                     await handleTeacher401();
+                } else if (isSubmissionReplaced(err)) {
+                    noteReplaced(submissionId);
                 } else {
                     showError(translateError(intl, err));
                 }
@@ -267,6 +377,7 @@ const useTeacherSubmissions = ({
             intl,
             loadClassroomDetail,
             setIsLoading,
+            noteReplaced,
         ],
     );
 
@@ -279,7 +390,8 @@ const useTeacherSubmissions = ({
         if (!plan) return;
         clearError();
 
-        setDownloadProgress({ current: 0, total: Math.max(1, submittedMembers.length) });
+        const { isWanted, setProgress } = startDownload();
+        setProgress({ current: 0, total: Math.max(1, submittedMembers.length) });
 
         try {
             const zip = new JSZip();
@@ -287,48 +399,19 @@ const useTeacherSubmissions = ({
 
             for (let i = 0; i < submittedMembers.length; i++) {
                 const m = submittedMembers[i];
-                setDownloadProgress({
-                    current: i + 1,
-                    total: submittedMembers.length,
-                });
+                setProgress({ current: i + 1, total: submittedMembers.length });
 
                 const seatLabel = m.memberId.replace('seat-', '');
                 const name = m.displayName || '';
-                const folderName = name ? `${seatLabel}_${name}` : seatLabel;
-                const folder = zip.folder(folderName);
-
-                // Download project .sb3
-                try {
-                    const res = await fetch(m.projectUrl);
-                    if (res.ok) folder.file(`${m.projectName || 'project'}.sb3`, await res.blob());
-                } catch {
-                    // Skip failed downloads
-                }
-
-                // Download thumbnail
-                if (m.thumbnailUrl) {
-                    try {
-                        const res = await fetch(m.thumbnailUrl);
-                        if (res.ok) folder.file('thumbnail.png', await res.blob());
-                    } catch {
-                        // Skip
-                    }
-                }
-
-                // Download screenshots
-                for (let si = 0; si < (m.screenshotUrls || []).length; si++) {
-                    try {
-                        const res = await fetch(m.screenshotUrls[si]);
-                        if (res.ok) folder.file(`screenshot-${si}.png`, await res.blob());
-                    } catch {
-                        // Skip
-                    }
-                }
+                const folder = zip.folder(sanitizeEntryName(name ? `${seatLabel}_${name}` : seatLabel));
+                await addWork(folder, m, `${sanitizeEntryName(m.projectName || 'project')}.sb3`, isWanted);
+                if (!isWanted()) return;
             }
 
             // Lesson assignments only (#1603): 提出状況.csv with the lesson columns.
             if (plan.statusCsv) {
-                const { progressData, ctx } = await loadLessonForCsv(idToken, selectedClassroom);
+                const { progressData, ctx } = await loadLessonForCsv(idTokenRef.current, selectedClassroom);
+                if (!isWanted()) return;
                 const csvRows = submissionCsvRows({
                     assignmentName: selectedClassroom.assignmentName || selectedClassroom.className,
                     members: members || [],
@@ -339,22 +422,13 @@ const useTeacherSubmissions = ({
                 zip.file('提出状況.csv', buildSubmissionsCsv(csvRows, csvChallengeColumns([ctx], true, intl)));
             }
 
-            // Generate and download ZIP
-            const blob = await zip.generateAsync({ type: 'blob' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `${className}.zip`;
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            URL.revokeObjectURL(url);
+            await saveZip(zip, `${className}.zip`, isWanted);
         } catch (err) {
-            showError(translateError(intl, err));
+            if (isWanted()) showError(translateError(intl, err));
         } finally {
-            setDownloadProgress(null);
+            setProgress(null);
         }
-    }, [idToken, selectedClassroom, members, clearError, showError, intl]);
+    }, [selectedClassroom, members, startDownload, clearError, showError, intl]);
 
     // --- Download the whole class (every assignment) as one ZIP ---
 
@@ -371,7 +445,8 @@ const useTeacherSubmissions = ({
         async (group, assignments) => {
             if (!group || !assignments || assignments.length === 0) return;
             clearError();
-            setDownloadProgress({ current: 0, total: assignments.length });
+            const { isWanted, setProgress } = startDownload();
+            setProgress({ current: 0, total: assignments.length });
 
             try {
                 const folderNames = assignmentFolderNames(assignments);
@@ -381,16 +456,17 @@ const useTeacherSubmissions = ({
 
                 for (let ai = 0; ai < assignments.length; ai++) {
                     const assignment = assignments[ai];
-                    setDownloadProgress({ current: ai + 1, total: assignments.length });
+                    setProgress({ current: ai + 1, total: assignments.length });
 
                     let enriched;
                     try {
                         const [membersData, submissionsData] = await Promise.all([
-                            classroomAPI.listMembers(idToken, assignment.classroomId),
-                            classroomAPI.listSubmissions(idToken, assignment.classroomId),
+                            classroomAPI.listMembers(idTokenRef.current, assignment.classroomId),
+                            classroomAPI.listSubmissions(idTokenRef.current, assignment.classroomId),
                         ]);
                         enriched = enrichMembers(membersData, submissionsData);
                     } catch (err) {
+                        if (!isWanted()) return;
                         if (err.status === 401) {
                             await handleTeacher401();
                             return;
@@ -400,7 +476,9 @@ const useTeacherSubmissions = ({
                         continue;
                     }
 
-                    const { progressData, ctx } = await loadLessonForCsv(idToken, assignment);
+                    if (!isWanted()) return;
+                    const { progressData, ctx } = await loadLessonForCsv(idTokenRef.current, assignment);
+                    if (!isWanted()) return;
                     lessonContexts.push(ctx);
                     csvRows.push(
                         ...submissionCsvRows({
@@ -422,30 +500,8 @@ const useTeacherSubmissions = ({
                             `${assignmentFolder}/${sanitizeEntryName(name ? `${seatLabel}_${name}` : seatLabel)}`,
                         );
 
-                        try {
-                            const res = await fetch(m.projectUrl);
-                            if (res.ok) {
-                                folder.file(`${sanitizeEntryName(m.projectName || 'project')}.sb3`, await res.blob());
-                            }
-                        } catch {
-                            // Skip failed downloads
-                        }
-                        if (m.thumbnailUrl) {
-                            try {
-                                const res = await fetch(m.thumbnailUrl);
-                                if (res.ok) folder.file('thumbnail.png', await res.blob());
-                            } catch {
-                                // Skip
-                            }
-                        }
-                        for (let si = 0; si < (m.screenshotUrls || []).length; si++) {
-                            try {
-                                const res = await fetch(m.screenshotUrls[si]);
-                                if (res.ok) folder.file(`screenshot-${si}.png`, await res.blob());
-                            } catch {
-                                // Skip
-                            }
-                        }
+                        await addWork(folder, m, `${sanitizeEntryName(m.projectName || 'project')}.sb3`, isWanted);
+                        if (!isWanted()) return;
                     }
                 }
 
@@ -455,22 +511,14 @@ const useTeacherSubmissions = ({
                     buildSubmissionsCsv(csvRows, csvChallengeColumns(lessonContexts, anyLesson, intl)),
                 );
 
-                const blob = await zip.generateAsync({ type: 'blob' });
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement('a');
-                a.href = url;
-                a.download = `${sanitizeEntryName(group.name || 'class')}_全課題.zip`;
-                document.body.appendChild(a);
-                a.click();
-                document.body.removeChild(a);
-                URL.revokeObjectURL(url);
+                await saveZip(zip, `${sanitizeEntryName(group.name || 'class')}_全課題.zip`, isWanted);
             } catch (err) {
-                showError(translateError(intl, err));
+                if (isWanted()) showError(translateError(intl, err));
             } finally {
-                setDownloadProgress(null);
+                setProgress(null);
             }
         },
-        [idToken, clearError, showError, handleTeacher401, intl],
+        [startDownload, clearError, showError, handleTeacher401, intl],
     );
 
     return {
@@ -481,6 +529,7 @@ const useTeacherSubmissions = ({
         handleCancelOpenWork,
         handleCopyInviteLink,
         handleReturnSubmission,
+        replacedSubmissionIds,
         handleSetHiddenFromPeers,
         handleDownloadAll,
         handleDownloadClassAll,

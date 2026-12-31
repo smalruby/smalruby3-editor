@@ -1,0 +1,83 @@
+{
+    "schemaVersion": 2,
+    "id": "chat-2027-first-lessons",
+    "unit": "chat-2027",
+    "name": "first-lessons",
+    "version": "1.0.0",
+    "number": 2,
+    "title": "スモウルビーで、できることを増やそう",
+    "goal": "スモウルビーの画面の名前を知り、レッスンの「必ずやる 5 つ」（★）で、できることを増やす。早く終わったら、好きなものをやる。",
+    "schoolType": "jhs",
+    "grade": 2,
+    "subject": "技術・家庭科〈技術分野〉",
+    "curriculum": [
+        {
+            "edition": "2017",
+            "item": "D(2)",
+            "title": "双方向性のあるコンテンツのプログラミングによる問題解決"
+        }
+    ],
+    "hours": 1,
+    "starter": null,
+    "license": "CC0-1.0",
+    "worksheetPages": [
+        3
+    ],
+    "lessons": [
+        {
+            "course": "kyou-kara-programmer",
+            "lessons": [
+                "blocks-l1",
+                "blocks-l2",
+                "blocks-l3"
+            ],
+            "challenges": [
+                "blocks-l1-click-say",
+                "blocks-l1-repeat",
+                "blocks-l1-if",
+                "blocks-l1-ask-answer",
+                "blocks-l1-quiz",
+                "blocks-l1-count",
+                "blocks-l1-broadcast",
+                "blocks-l3-catch",
+                "blocks-l1-speak",
+                "blocks-l1-message-list"
+            ],
+            "required": [
+                "blocks-l1-click-say",
+                "blocks-l1-if",
+                "blocks-l1-ask-answer",
+                "blocks-l1-count",
+                "blocks-l1-broadcast"
+            ]
+        }
+    ],
+    "submit": {
+        "project": null,
+        "worksheet": false
+    },
+    "files": [
+        {
+            "file": "student/worksheet.pdf",
+            "kind": "worksheet",
+            "audience": "student",
+            "alternates": [
+                {
+                    "file": "student/worksheet.pptx",
+                    "format": "pptx"
+                }
+            ]
+        },
+        {
+            "file": "teacher/worksheet.pdf",
+            "kind": "worksheet",
+            "audience": "teacher",
+            "alternates": [
+                {
+                    "file": "teacher/worksheet.pptx",
+                    "format": "pptx"
+                }
+            ]
+        }
+    ]
+}

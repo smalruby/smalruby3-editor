@@ -1,0 +1,1489 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>双方向性のあるコンテンツのプログラミングによる問題解決 標準ワークシート（案）</title>
+<style>
+/* ============================================================
+   中学校 技術・家庭科「双方向性のあるコンテンツ」標準ワークシート（案）
+   2015 年版「計測と制御」標準ワークシートの紙面フォーマットを踏襲:
+   1ページ=1トピック / ページ全体を枠で囲む / 右上シリーズバナー /
+   記名欄 / フッタに出典と CC 表記
+   ============================================================ */
+@page { size: A4 portrait; margin: 0; }
+
+:root{
+  --ink:#1a1a1a; --line:#333; --thin:#888;
+  --in:#e3f2d9;      /* 入力 = 緑 */
+  --proc:#dce8f6;    /* 処理 = 青 */
+  --out:#fdebd2;     /* 出力 = 橙 */
+  --hl:#fff59d;      /* 具体例のハイライト = 黄 */
+  --ask:#e8f4fb;     /* 問いかけ枠 */
+  --teach:#eef7ee;   /* 教員用メモ */
+}
+
+*{ box-sizing:border-box; }
+html{ background:#e9e9ec; }
+body{
+  margin:0; color:var(--ink);
+  font-family:"Hiragino Kaku Gothic ProN","Yu Gothic","Noto Sans JP",Meiryo,sans-serif;
+  font-size:9.6pt; line-height:1.4;
+}
+
+/* ---------- 1 枚のワークシート ---------- */
+.sheet{
+  position:relative;
+  width:210mm; min-height:297mm;
+  margin:8mm auto; padding:7mm 7mm 14mm;
+  background:#fff; border:1px solid #bbb;
+  box-shadow:0 2px 10px rgba(0,0,0,.18);
+  page-break-after:always; break-after:page;
+}
+.sheet::before{ /* ページ全体を囲む細枠（2015 年版の型） */
+  content:""; position:absolute; inset:4mm; border:1.2pt solid var(--line);
+  pointer-events:none;
+}
+.sheet > *{ position:relative; }
+.sheet-inner{ padding:2mm 3mm 0; }
+.sheet.dense{ font-size:8.9pt; }
+
+/* ---------- ヘッダ ---------- */
+.banner{
+  display:flex; align-items:center; justify-content:space-between;
+  font-size:8.4pt; font-weight:700; letter-spacing:.02em; line-height:1.1;
+  padding:.6mm 2mm 0;
+}
+/* 単元名のチップ。2 つの単元のワークシートを印刷したとき、
+   どちらのものか**左上**でひと目で分かるようにする */
+.banner .unit{
+  background:var(--line); color:#fff;
+  padding:.4mm 2.4mm; border-radius:1mm;
+  font-size:8.8pt; letter-spacing:.06em;
+}
+.head{ display:flex; align-items:flex-end; gap:3mm; margin:1mm 0 0; }
+.num{
+  flex:0 0 auto; width:9.5mm; height:9.5mm; border:1.6pt solid var(--line);
+  border-radius:50%; display:flex; align-items:center; justify-content:center;
+  font-size:13pt; font-weight:700; line-height:1;
+}
+.title{ flex:1 1 auto; font-size:13.5pt; font-weight:700; letter-spacing:.01em;
+  border-bottom:2.2pt solid var(--line); padding-bottom:.5mm; }
+.hour{ font-size:9pt; font-weight:400; margin-left:2mm; white-space:nowrap; }
+.name-line{ text-align:right; font-size:10pt; margin:1.5mm 0 1.2mm; line-height:1; }
+/* 記入欄は自筆できる高さを確保する（下線の上に書くスペースを取る） */
+.name-line span{ display:inline-block; border-bottom:1pt solid var(--line);
+  min-width:12mm; height:7mm; margin:0 1mm; vertical-align:bottom; }
+.name-line .nm{ min-width:40mm; }
+/* 参加コードは 6 文字の半角英数字。授業中にスライドから転記するので氏名と同程度の幅を取る */
+.name-line .cd{ min-width:36mm; }
+
+/* ---------- 見出し ---------- */
+h2.sec{ font-size:10.6pt; margin:2.4mm 0 1mm; font-weight:700; }
+h3.sub{ font-size:10.5pt; margin:2.5mm 0 1mm; font-weight:700; }
+.lead{ margin:0 0 1.4mm; }
+
+/* ---------- 記入欄 ---------- */
+.write{ border:1pt solid var(--line); min-height:16mm; padding:1.2mm 2mm; }
+.write.sm{ min-height:12mm; }
+.write.lg{ min-height:28mm; }
+.write.xl{ min-height:45mm; }
+.rules{ margin:1mm 0 0; }
+/* 自筆できる行の高さ（1 行 8.4mm ≒ 従来の 1.5 倍） */
+.rules div{ border-bottom:1pt dotted var(--thin); height:8.4mm; }
+.blank{ display:inline-block; border-bottom:1pt solid var(--line); min-width:22mm;
+  height:6.6mm; vertical-align:bottom; text-align:center; }
+.blank.w1{ min-width:15mm; } .blank.w3{ min-width:44mm; } .blank.w4{ min-width:60mm; }
+/* 空欄を含む行は行送りを広げる（下線の上に書けるように） */
+.terms .t{ line-height:2.0; }
+
+/* 「★ やってみよう」枠（2015 年版の水色角丸） */
+.ask{ border:1.2pt solid #4d9fd0; border-radius:2.5mm; background:var(--ask);
+  padding:1.4mm 2.5mm; margin:1.2mm 0 1.8mm; }
+.ask .q{ font-weight:700; }
+.ask .rules div{ border-bottom:1pt dotted #7ab; }
+
+/* ---------- 課題 + 先生のチェック欄 ---------- */
+.task{ display:flex; align-items:center; gap:2mm; border:1.2pt solid var(--line);
+  background:#f7f7f7; padding:1mm 2mm; margin:1.8mm 0 1.2mm; }
+.task .tno{ font-weight:700; white-space:nowrap; }
+.task .tbody{ flex:1 1 auto; }
+
+/* ---------- 3 段対応表（動作の言語化 → 図 → プログラム） ---------- */
+table{ border-collapse:collapse; width:100%; }
+th,td{ border:1pt solid var(--line); padding:1mm 1.6mm; vertical-align:top; }
+th{ background:#f0f0f0; font-size:8.8pt; text-align:center; }
+.three th{ width:33.33%; }
+.three td{ height:auto; }
+.three .cap{ font-size:8.4pt; }
+
+
+/* ---------- 設計シート（7 ページ） ---------- */
+.sekkei th{ text-align:left; background:#dce8f6; width:34mm; font-weight:700; }
+.sekkei .sn{ display:inline-block; width:4.2mm; height:4.2mm; line-height:4.2mm; border-radius:50%;
+  background:#333; color:#fff; text-align:center; font-size:7.5pt; margin-right:1mm; }
+.sekkei .io th{ text-align:center; width:auto; }
+.sekkei .io th.i{ background:var(--in); } .sekkei .io th.p{ background:var(--proc); }
+.sekkei .io th.o{ background:var(--out); }
+.sekkei td.free{ height:12mm; }
+.sekkei td.cond{ line-height:1.7; }
+.sekkei .design th, .sekkei .friends th{ background:#dce8f6; text-align:center; width:auto; }
+.sekkei .friends th{ background:#f0f0f0; }
+.sekkei .design td{ height:52mm; }
+.sekkei .friends td{ height:15mm; }
+/* ---------- 問題解決の流れの帯（7・8 ページ） ---------- */
+.steps{ display:flex; flex-wrap:wrap; align-items:center; gap:.6mm 0; margin:1mm 0 1.2mm; font-size:8.4pt; }
+.steps .st{ border:1pt solid #999; border-radius:1.5mm; padding:.5mm 1.6mm; color:#666; background:#fff; }
+.steps .st b{ margin-right:.8mm; }
+.steps .st.now{ border-color:#222; background:var(--hl); color:#111; font-weight:700; }
+.steps .ar{ margin:0 1mm; color:#888; }
+.steps .loop{ flex-basis:100%; font-size:7.6pt; color:#555; }
+/* ---------- 図・画像 ---------- */
+figure{ margin:0; }
+figure img{ display:block; max-width:100%; height:auto; border:1pt solid #ccc; }
+.annot img{ max-height:50mm; width:auto; }
+.blocks img, .two img, .two3 img{ max-height:34mm; width:auto; }
+.two img.big{ max-height:38mm; }
+/* 6 ページ: 改良の例 Ａ・Ｂ のプログラム。高さ上限で縛ると印刷で判読できないので、
+   列の中で上限幅を決めて中央に置く（元画像は高解像度なので拡大にはならない） */
+.two.progpair img{ width:100%; max-width:50mm; max-height:none; margin:0 auto; }
+.two.compact img{ max-height:19mm; }
+/* スプライトの絵つきの説明ブロック（4 ページ ①欄） */
+.who{ display:flex; gap:2mm; align-items:flex-start; margin-bottom:2.5mm; }
+.who img{ flex:0 0 auto; width:11mm; height:auto; border:0; }
+.who > div{ flex:1 1 auto; }
+figcaption{ font-size:8pt; margin-top:.6mm; color:#333; }
+.blocks img{ border:1pt solid #ccc; background:#fafafa; }
+/* 画面図への番号ふきだし */
+.annot{ position:relative; display:inline-block; line-height:0; }
+.names td{ height:8.5mm; }
+.flow td{ line-height:1.9; }
+.names img.ico{ display:inline-block; vertical-align:-1.2mm; height:4.6mm; width:auto;
+  border:1pt solid #ddd; margin-right:1.2mm; }
+.annot .mk.sm{ width:4.2mm; height:4.2mm; font-size:7pt; }
+.names td:nth-child(1), .names td:nth-child(4){ text-align:center; font-weight:700; }
+.names td:nth-child(2), .names td:nth-child(5){ background:#fbfbfb; }
+.annot .mk{
+  position:absolute; width:5.4mm; height:5.4mm; border-radius:50%;
+  background:#d32f2f; color:#fff; font-size:8.2pt; font-weight:700;
+  display:flex; align-items:center; justify-content:center;
+  border:.8pt solid #fff; box-shadow:0 0 0 .5pt #d32f2f;
+}
+.two{ display:grid; grid-template-columns:1fr 1fr; gap:2.5mm; }
+/* 5 ページ: 端末 2 台 × プログラム 2 本 = 実質 4 列。
+   印刷しても読める大きさにするため、画像は max-height で縛らず列幅いっぱいに広げる
+   （2 列 × 縦 2 段だと 1 本あたり 31mm 幅にしかならず、印刷で判読できなかった） */
+.terminals{ display:grid; grid-template-columns:1fr 1fr; gap:3mm; margin:1.2mm 0 0; }
+.terminals > div{ border:1pt solid var(--line); padding:0 1.5mm 1.5mm; }
+.terminals .cap{ text-align:center; background:#f0f0f0; margin:0 -1.5mm 1.5mm;
+  padding:.9mm 1mm; font-size:9pt; border-bottom:1pt solid var(--line); }
+.terminals .pair{ display:grid; grid-template-columns:1fr 1fr; gap:2mm; align-items:start; }
+.terminals .pair img{ width:100%; height:auto; max-height:none; }
+.terminals figcaption{ text-align:center; }
+.two3{ display:grid; grid-template-columns:1fr 1fr 1fr; gap:2.5mm; }
+pre.ruby{ background:#f6f6f4; border:1pt solid #ccc; padding:1.2mm 1.8mm; margin:.8mm 0 0;
+  font-family:"SFMono-Regular",Consolas,"Courier New",monospace; font-size:7.9pt;
+  line-height:1.3; white-space:pre; overflow-x:auto; }
+
+/* ---------- 用語・具体例 ---------- */
+.kw{ background:var(--hl); padding:0 .6mm; font-weight:700; }
+.terms{ display:grid; grid-template-columns:1fr 1fr; gap:1.2mm 2.5mm; margin:1.2mm 0; }
+.terms .t{ border:1pt solid var(--line); padding:1mm 1.6mm; }
+/* 見出しになるのは先頭の <b> だけ。全部の <b> をブロックにすると
+   文中の強調まで改行され、句点だけが行頭に落ちる */
+.terms .t > b:first-child{ display:block; font-size:9pt; }
+.note{ font-size:8.2pt; color:#444; }
+.warn{ border-left:3pt solid #d9534f; background:#fdf1f0; padding:1.2mm 2.2mm; margin:1.4mm 0; font-size:9pt; }
+
+/* ---------- めあて / ふりかえり ---------- */
+.goal, .reflect{ border:1.2pt solid var(--line); padding:1.2mm 2.2mm; margin:1.8mm 0 0; }
+.goal{ background:#f4f8fc; }
+.goal .lbl, .reflect .lbl{ font-weight:700; font-size:9pt; }
+.stars{ font-size:9pt; white-space:nowrap; }
+
+/* ---------- スモウルビーのレッスン（#1646。ワークシート → レッスンの片方向） ---------- */
+.lesson{ display:flex; align-items:center; gap:2mm; border:1.2pt dashed #6a3fb5; background:#f6f1fd;
+  padding:0.8mm 2.2mm; margin:1.2mm 0 0; font-size:8.8pt; line-height:1.45; }
+.lesson .lbl{ font-weight:700; color:#5a2ea6; white-space:nowrap; }
+.lesson .lbody{ flex:1 1 auto; }
+.lesson .chk{ white-space:nowrap; font-size:8.5pt; }
+.lesson .path{ font-size:8pt; color:#444; }
+/* 先生用だけ「終わった □」に赤の ✓ を重ねる（.ans なので生徒用では出ない） */
+.chk-box{ position:relative; }
+.lesson .chk-box{ display:inline-block; }
+.chk-tick{ position:absolute; left:0.1em; top:-0.25em; font-size:1.3em; line-height:1; }
+.p3-row{ display:flex; gap:2.5mm; align-items:stretch; }
+.p3-row pre.ruby{ flex:0 0 70mm; margin:0; }
+.p3-extra{ flex:1 1 auto; border:1pt solid var(--line); padding:1mm 1.6mm; font-size:8.4pt; line-height:1.4; }
+.p3-extra .imgs{ display:flex; align-items:center; gap:3mm; margin-top:0.8mm; }
+.p3-extra img{ height:9mm; }
+.p3-extra img.tall{ height:14mm; }
+.foot-eval{ display:flex; gap:2mm; align-items:stretch; margin-top:1.8mm; }
+.foot-eval .reflect{ flex:1 1 auto; margin:0; }
+.foot-eval .teacher{ flex:0 0 30mm; border:1.2pt solid var(--line); text-align:center;
+  font-size:8.5pt; padding:1.5mm 1mm; }
+.foot-eval .teacher b{ display:block; font-size:8.5pt; }
+.foot-eval .teacher .sp{ height:11mm; }
+
+/* ---------- 教員用メモ（画面のみ・印刷しない） ---------- */
+.teacher-note{
+  background:var(--teach); border:1pt dashed #4c8c4a; border-left:3pt solid #4c8c4a;
+  padding:1.2mm 2.2mm; margin:1.4mm 0 0; font-size:7.7pt; line-height:1.3;
+}
+.teacher-note b{ color:#2f6b2d; }
+/* 既定は生徒用。先生用に切り替えるとふりかえり枠と入れ替わり、答えが赤字で出る */
+.teacher-note{ display:none; }
+body.teacher .teacher-note{ display:block; }
+body.teacher .foot-eval{ display:none; }
+/* 括弧の中の記入欄（先生用では答えが赤字で入る） */
+.ans-in{ display:inline-block; min-width:16mm; height:6.6mm; vertical-align:bottom;
+  text-align:center; border-bottom:1pt dotted var(--thin); }
+.ans{ display:none; }
+body.teacher .ans{ display:inline; color:#d32f2f; font-weight:700; }
+body.teacher .ans.s{ font-size:7.6pt; line-height:1.35; font-weight:600; }
+/* 記入欄の記入例（先生用だけ。罫線の代わりに赤字の例を出す） */
+.ex{ margin:0; }
+body.teacher .ex{ margin:0.4mm 0 0.6mm; line-height:1.35; }
+body.teacher .ex + .rules{ display:none; }
+/* 丸を付ける選択肢（先生用だけ赤で囲む） */
+body.teacher .pick{ color:#d32f2f; font-weight:700; border:1.2pt solid #d32f2f; border-radius:3mm; padding:0 1mm; }
+/* 先生用は「読む紙」なので、生徒の記入スペースは詰めて指導メモの場所を作る */
+body.teacher .rules div{ height:5.2mm; }
+body.teacher .write{ min-height:10mm; }
+body.teacher .write.sm{ min-height:8mm; }
+body.teacher .write.lg{ min-height:12mm; }
+body.teacher .write.xl{ min-height:16mm; }
+body.teacher .names td{ height:7mm; }
+/* 先生用は読む紙なので、記入用の空セルも詰める */
+body.teacher table td[style*="height"]{ height:auto !important; }
+body.hide-notes .teacher-note{ display:none; }
+
+/* ---------- フッタ（出典・ライセンス） ---------- */
+.foot{
+  position:absolute; left:8mm; right:8mm; bottom:5.5mm;
+  text-align:center; font-size:7.4pt; line-height:1.35; color:#333;
+}
+
+/* ---------- 画面操作（印刷しない） ---------- */
+.toolbar{
+  position:fixed; top:0; left:0; right:0; z-index:50;
+  background:#22303c; color:#fff; padding:6px 12px; font-size:13px;
+  display:flex; gap:14px; align-items:center; flex-wrap:wrap;
+}
+.toolbar b{ font-size:13px; }
+.toolbar label{ cursor:pointer; }
+.toolbar .sp{ flex:1 1 auto; }
+.toolbar a{ color:#8ecbff; }
+body{ padding-top:38px; }
+@media print{ .toolbar{ display:none; } body{ padding-top:0; }
+  html{ background:#fff; }
+  .sheet{ margin:0; border:0; box-shadow:none; width:auto; min-height:auto; }
+}
+.w4{ min-width:60mm; }
+/* 空欄を含む行は行送りを広げる（下線の上に書けるように） */
+.terms .t{ line-height:2.0; }
+
+/* 「★ やってみよう」枠（2015 年版の水色角丸） */
+.ask{ border:1.2pt solid #4d9fd0; border-radius:2.5mm; background:var(--ask);
+  padding:1.4mm 2.5mm; margin:1.2mm 0 1.8mm; }
+.ask .q{ font-weight:700; }
+.ask .rules div{ border-bottom:1pt dotted #7ab; }
+
+/* ---------- 課題 + 先生のチェック欄 ---------- */
+.task{ display:flex; align-items:center; gap:2mm; border:1.2pt solid var(--line);
+  background:#f7f7f7; padding:1mm 2mm; margin:1.8mm 0 1.2mm; }
+.task .tno{ font-weight:700; white-space:nowrap; }
+.task .tbody{ flex:1 1 auto; }
+
+/* ---------- 3 段対応表（動作の言語化 → 図 → プログラム） ---------- */
+table{ border-collapse:collapse; width:100%; }
+th,td{ border:1pt solid var(--line); padding:1mm 1.6mm; vertical-align:top; }
+th{ background:#f0f0f0; font-size:8.8pt; text-align:center; }
+.three th{ width:33.33%; }
+.three td{ height:auto; }
+.three .cap{ font-size:8.4pt; }
+
+
+/* ---------- 設計シート（7 ページ） ---------- */
+.sekkei th{ text-align:left; background:#dce8f6; width:34mm; font-weight:700; }
+.sekkei .sn{ display:inline-block; width:4.2mm; height:4.2mm; line-height:4.2mm; border-radius:50%;
+  background:#333; color:#fff; text-align:center; font-size:7.5pt; margin-right:1mm; }
+.sekkei .io th{ text-align:center; width:auto; }
+.sekkei .io th.i{ background:var(--in); } .sekkei .io th.p{ background:var(--proc); }
+.sekkei .io th.o{ background:var(--out); }
+.sekkei td.free{ height:12mm; }
+.sekkei td.cond{ line-height:1.7; }
+.sekkei .design th, .sekkei .friends th{ background:#dce8f6; text-align:center; width:auto; }
+.sekkei .friends th{ background:#f0f0f0; }
+.sekkei .design td{ height:52mm; }
+.sekkei .friends td{ height:15mm; }
+/* ---------- 問題解決の流れの帯（7・8 ページ） ---------- */
+.steps{ display:flex; flex-wrap:wrap; align-items:center; gap:.6mm 0; margin:1mm 0 1.2mm; font-size:8.4pt; }
+.steps .st{ border:1pt solid #999; border-radius:1.5mm; padding:.5mm 1.6mm; color:#666; background:#fff; }
+.steps .st b{ margin-right:.8mm; }
+.steps .st.now{ border-color:#222; background:var(--hl); color:#111; font-weight:700; }
+.steps .ar{ margin:0 1mm; color:#888; }
+.steps .loop{ flex-basis:100%; font-size:7.6pt; color:#555; }
+/* ---------- 図・画像 ---------- */
+figure{ margin:0; }
+figure img{ display:block; max-width:100%; height:auto; border:1pt solid #ccc; }
+.annot img{ max-height:50mm; width:auto; }
+.blocks img, .two img, .two3 img{ max-height:34mm; width:auto; }
+.two img.big{ max-height:38mm; }
+/* 6 ページ: 改良の例 Ａ・Ｂ のプログラム。高さ上限で縛ると印刷で判読できないので、
+   列の中で上限幅を決めて中央に置く（元画像は高解像度なので拡大にはならない） */
+.two.progpair img{ width:100%; max-width:50mm; max-height:none; margin:0 auto; }
+.two.compact img{ max-height:19mm; }
+/* スプライトの絵つきの説明ブロック（4 ページ ①欄） */
+.who{ display:flex; gap:2mm; align-items:flex-start; margin-bottom:2.5mm; }
+.who img{ flex:0 0 auto; width:11mm; height:auto; border:0; }
+.who > div{ flex:1 1 auto; }
+figcaption{ font-size:8pt; margin-top:.6mm; color:#333; }
+.blocks img{ border:1pt solid #ccc; background:#fafafa; }
+/* 画面図への番号ふきだし */
+.annot{ position:relative; display:inline-block; line-height:0; }
+.names td{ height:8.5mm; }
+.flow td{ line-height:1.9; }
+.names img.ico{ display:inline-block; vertical-align:-1.2mm; height:4.6mm; width:auto;
+  border:1pt solid #ddd; margin-right:1.2mm; }
+.annot .mk.sm{ width:4.2mm; height:4.2mm; font-size:7pt; }
+.names td:nth-child(1), .names td:nth-child(4){ text-align:center; font-weight:700; }
+.names td:nth-child(2), .names td:nth-child(5){ background:#fbfbfb; }
+.annot .mk{
+  position:absolute; width:5.4mm; height:5.4mm; border-radius:50%;
+  background:#d32f2f; color:#fff; font-size:8.2pt; font-weight:700;
+  display:flex; align-items:center; justify-content:center;
+  border:.8pt solid #fff; box-shadow:0 0 0 .5pt #d32f2f;
+}
+.two{ display:grid; grid-template-columns:1fr 1fr; gap:2.5mm; }
+/* 5 ページ: 端末 2 台 × プログラム 2 本 = 実質 4 列。
+   印刷しても読める大きさにするため、画像は max-height で縛らず列幅いっぱいに広げる
+   （2 列 × 縦 2 段だと 1 本あたり 31mm 幅にしかならず、印刷で判読できなかった） */
+.terminals{ display:grid; grid-template-columns:1fr 1fr; gap:3mm; margin:1.2mm 0 0; }
+.terminals > div{ border:1pt solid var(--line); padding:0 1.5mm 1.5mm; }
+.terminals .cap{ text-align:center; background:#f0f0f0; margin:0 -1.5mm 1.5mm;
+  padding:.9mm 1mm; font-size:9pt; border-bottom:1pt solid var(--line); }
+.terminals .pair{ display:grid; grid-template-columns:1fr 1fr; gap:2mm; align-items:start; }
+.terminals .pair img{ width:100%; height:auto; max-height:none; }
+.terminals figcaption{ text-align:center; }
+.two3{ display:grid; grid-template-columns:1fr 1fr 1fr; gap:2.5mm; }
+pre.ruby{ background:#f6f6f4; border:1pt solid #ccc; padding:1.2mm 1.8mm; margin:.8mm 0 0;
+  font-family:"SFMono-Regular",Consolas,"Courier New",monospace; font-size:7.9pt;
+  line-height:1.3; white-space:pre; overflow-x:auto; }
+
+/* ---------- 用語・具体例 ---------- */
+.kw{ background:var(--hl); padding:0 .6mm; font-weight:700; }
+.terms{ display:grid; grid-template-columns:1fr 1fr; gap:1.2mm 2.5mm; margin:1.2mm 0; }
+.terms .t{ border:1pt solid var(--line); padding:1mm 1.6mm; }
+/* 見出しになるのは先頭の <b> だけ。全部の <b> をブロックにすると
+   文中の強調まで改行され、句点だけが行頭に落ちる */
+.terms .t > b:first-child{ display:block; font-size:9pt; }
+.note{ font-size:8.2pt; color:#444; }
+.warn{ border-left:3pt solid #d9534f; background:#fdf1f0; padding:1.2mm 2.2mm; margin:1.4mm 0; font-size:9pt; }
+
+/* ---------- めあて / ふりかえり ---------- */
+.goal, .reflect{ border:1.2pt solid var(--line); padding:1.2mm 2.2mm; margin:1.8mm 0 0; }
+.goal{ background:#f4f8fc; }
+.goal .lbl, .reflect .lbl{ font-weight:700; font-size:9pt; }
+.stars{ font-size:9pt; white-space:nowrap; }
+
+/* ---------- スモウルビーのレッスン（#1646。ワークシート → レッスンの片方向） ---------- */
+.lesson{ display:flex; align-items:center; gap:2mm; border:1.2pt dashed #6a3fb5; background:#f6f1fd;
+  padding:0.8mm 2.2mm; margin:1.2mm 0 0; font-size:8.8pt; line-height:1.45; }
+.lesson .lbl{ font-weight:700; color:#5a2ea6; white-space:nowrap; }
+.lesson .lbody{ flex:1 1 auto; }
+.lesson .chk{ white-space:nowrap; font-size:8.5pt; }
+.lesson .path{ font-size:8pt; color:#444; }
+/* 先生用だけ「終わった □」に赤の ✓ を重ねる（.ans なので生徒用では出ない） */
+.chk-box{ position:relative; }
+.lesson .chk-box{ display:inline-block; }
+.chk-tick{ position:absolute; left:0.1em; top:-0.25em; font-size:1.3em; line-height:1; }
+.p3-row{ display:flex; gap:2.5mm; align-items:stretch; }
+.p3-row pre.ruby{ flex:0 0 70mm; margin:0; }
+.p3-extra{ flex:1 1 auto; border:1pt solid var(--line); padding:1mm 1.6mm; font-size:8.4pt; line-height:1.4; }
+.p3-extra .imgs{ display:flex; align-items:center; gap:3mm; margin-top:0.8mm; }
+.p3-extra img{ height:9mm; }
+.p3-extra img.tall{ height:14mm; }
+.foot-eval{ display:flex; gap:2mm; align-items:stretch; margin-top:1.8mm; }
+.foot-eval .reflect{ flex:1 1 auto; margin:0; }
+.foot-eval .teacher{ flex:0 0 30mm; border:1.2pt solid var(--line); text-align:center;
+  font-size:8.5pt; padding:1.5mm 1mm; }
+.foot-eval .teacher b{ display:block; font-size:8.5pt; }
+.foot-eval .teacher .sp{ height:11mm; }
+
+/* ---------- 教員用メモ（画面のみ・印刷しない） ---------- */
+.teacher-note{
+  background:var(--teach); border:1pt dashed #4c8c4a; border-left:3pt solid #4c8c4a;
+  padding:1.2mm 2.2mm; margin:1.4mm 0 0; font-size:7.7pt; line-height:1.3;
+}
+.teacher-note b{ color:#2f6b2d; }
+/* 既定は生徒用。先生用に切り替えるとふりかえり枠と入れ替わり、答えが赤字で出る */
+.teacher-note{ display:none; }
+body.teacher .teacher-note{ display:block; }
+body.teacher .foot-eval{ display:none; }
+/* 括弧の中の記入欄（先生用では答えが赤字で入る） */
+.ans-in{ display:inline-block; min-width:16mm; height:6.6mm; vertical-align:bottom;
+  text-align:center; border-bottom:1pt dotted var(--thin); }
+.ans{ display:none; }
+body.teacher .ans{ display:inline; color:#d32f2f; font-weight:700; }
+body.teacher .ans.s{ font-size:7.6pt; line-height:1.35; font-weight:600; }
+/* 記入欄の記入例（先生用だけ。罫線の代わりに赤字の例を出す） */
+.ex{ margin:0; }
+body.teacher .ex{ margin:0.4mm 0 0.6mm; line-height:1.35; }
+body.teacher .ex + .rules{ display:none; }
+/* 丸を付ける選択肢（先生用だけ赤で囲む） */
+body.teacher .pick{ color:#d32f2f; font-weight:700; border:1.2pt solid #d32f2f; border-radius:3mm; padding:0 1mm; }
+/* 先生用は「読む紙」なので、生徒の記入スペースは詰めて指導メモの場所を作る */
+body.teacher .rules div{ height:5.2mm; }
+body.teacher .write{ min-height:10mm; }
+body.teacher .write.sm{ min-height:8mm; }
+body.teacher .write.lg{ min-height:12mm; }
+body.teacher .write.xl{ min-height:16mm; }
+body.teacher .names td{ height:7mm; }
+/* 先生用は読む紙なので、記入用の空セルも詰める */
+body.teacher table td[style*="height"]{ height:auto !important; }
+body.hide-notes .teacher-note{ display:none; }
+
+/* ---------- フッタ（出典・ライセンス） ---------- */
+.foot{
+  position:absolute; left:8mm; right:8mm; bottom:5.5mm;
+  text-align:center; font-size:7.4pt; line-height:1.35; color:#333;
+}
+
+/* ---------- 画面操作（印刷しない） ---------- */
+.toolbar{
+  position:fixed; top:0; left:0; right:0; z-index:50;
+  background:#22303c; color:#fff; padding:6px 12px; font-size:13px;
+  display:flex; gap:14px; align-items:center; flex-wrap:wrap;
+}
+.toolbar b{ font-size:13px; }
+.toolbar label{ cursor:pointer; }
+.toolbar .sp{ flex:1 1 auto; }
+.toolbar a{ color:#8ecbff; }
+body{ padding-top:38px; }
+@media print{ .toolbar{ display:none; } body{ padding-top:0; }
+  html{ background:#fff; }
+  .sheet{ margin:0; border:0; box-shadow:none; width:auto; min-height:auto; }
+}
+
+body.teacher .p1 td[style]{height:12.5mm!important}
+
+.w4{display:grid;grid-template-columns:1fr 1fr;gap:0}.w4>div{border:1pt solid var(--line);margin:-.5pt;padding:1mm 2mm;height:22mm}.w4 b{font-size:8.8pt}
+.why{display:grid;grid-template-columns:1fr 9mm 1fr 9mm 1fr;align-items:center;margin-top:1.2mm}.why .bx{border:1.2pt solid var(--line);border-radius:2mm;height:31mm;padding:1mm 1.8mm}.why .bx b{font-size:8.6pt}.why .ar{text-align:center;font-weight:700;font-size:8.4pt;line-height:1.15}
+.rule{border:1.2pt solid #4d9fd0;border-radius:2.5mm;background:var(--ask);padding:1mm 2.5mm;margin:1mm 0 1.4mm;font-size:8.8pt;line-height:1.55}
+.card{border:1.4pt solid var(--line);border-radius:2mm;padding:2.5mm 3.5mm 3mm;margin:0 0 5mm}.card table th{text-align:left;width:41mm;background:#eef2ef;font-size:9.2pt}.card td{height:20.5mm}.card .ct{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:1.5mm}.card .ct b{font-size:12.5pt}
+body.teacher .card table td[style],body.teacher .card td{height:20.5mm!important}
+.cut{border-top:1pt dashed #777;text-align:center;font-size:8pt;color:#555;margin:0 0 4mm;line-height:1}
+.idea{display:grid;grid-template-columns:1fr 78mm;gap:2.5mm}.idea .wbox{border:1pt solid var(--line);padding:1mm 2mm;height:53mm}.idea svg{width:100%;height:53mm;display:block}
+.kadai{border:1.8pt solid var(--line);border-radius:2mm;padding:1mm 3mm 2mm;background:#fffdf0}.kadai .ln{display:flex;align-items:flex-end;gap:1.5mm;height:11mm;font-size:10pt;white-space:nowrap}.kadai .ln i{flex:1;border-bottom:1pt solid var(--line);height:8.5mm;font-style:normal;padding:0 1mm;white-space:normal;line-height:1.2;display:flex;align-items:flex-end}
+
+.err{display:flex;flex-direction:column;align-items:flex-start;gap:0;margin:1mm 0}.err span{color:#fff;font-weight:700;font-size:8.6pt;padding:1.5mm 2.5mm;border-radius:1mm;margin-bottom:.4mm;print-color-adjust:exact;-webkit-print-color-adjust:exact}.err i{font-style:normal;background:#fff;color:#333;border-radius:3mm;padding:.3mm 2mm}
+.scr{display:grid;grid-template-columns:70mm 1fr;gap:3mm;align-items:center}.scr figure{margin:0}.scr .names td{height:6.4mm;padding:.4mm 1.5mm}.ls td,.ls th{padding:.7mm 1.8mm;font-size:9.2pt}.ox td{height:7mm;font-size:9.2pt}.ox .m{width:12mm;text-align:center}
+.fix{display:grid;grid-template-columns:66mm 1fr;gap:3mm;align-items:center}.fix th{text-align:left}
+</style>
+</head>
+<body>
+
+<div class="toolbar">
+  <b>双方向性のあるコンテンツ 標準ワークシート（案）</b>
+  <label><input type="checkbox" id="tg"> <b>先生用</b>（答え・指導メモを表示／ふりかえり枠と入れ替え）</label>
+  <span class="sp"></span>
+  <span>A4 縦・全 14 ページ／印刷は「背景のグラフィック」を ON。<b>チェックを外した状態が生徒用</b></span>
+  <a href="#" onclick="window.print();return false;">印刷</a>
+</div>
+<script>
+document.getElementById('tg').addEventListener('change', function(){
+  document.body.classList.toggle('teacher', this.checked);
+});
+</script>
+
+
+<!-- ===== 0 ページ: この単元でやること ===== -->
+<section class="sheet dense">
+  <div class="banner"><span class="unit">双方向コンテンツ</span>スモウルビー・オン・中学校</div>
+  <div class="head">
+    <div class="num">0</div>
+    <div class="title">この単元でやること<span class="hour">（第 1 時）</span></div>
+  </div>
+  <div class="name-line"><span></span> 年 <span></span> 組 <span></span> 番　氏名 <span class="nm"></span>　参加コード <span class="cd"></span></div>
+
+  <div class="sheet-inner">
+    <p class="lead">この単元では、<b>インターネットを使って、おたがいにやりとりできるプログラム（＝チャット）を自分たちで作ります。</b>
+    メッセージアプリを使っていて<b>困っている人の問題を発見し、その人のために作り、使ってもらって直します。</b>全部で 10 時間です。</p>
+
+    <h2 class="sec">1. 10 時間の流れ</h2>
+    <table>
+      <tr><th style="width:14mm">時間</th><th>やること</th><th style="width:76mm">できるようになること</th><th style="width:16mm">終わった<br>チェック</th></tr><tr><td style="text-align:center">1</td><td><b>問題の発見</b>：メッセージアプリで困っている人を見つける</td><td>なぜ困ったのかを、しくみから考えられる</td><td style="text-align:center"><span class="ans">✓</span></td></tr><tr><td style="text-align:center">2</td><td>スモウルビーを開き、<b>レッスンでできることを増やす</b></td><td>プログラミングとは何かを、自分の言葉で言える</td><td style="text-align:center"><span class="ans">✓</span></td></tr><tr><td style="text-align:center">3</td><td><b>働きかけ（入力）と応答（出力）</b>／<b>メッセージ</b>でやりとりする</td><td>入力と出力、合図と中身（変数）のちがいが分かる</td><td style="text-align:center"><span class="ans">✓</span></td></tr><tr><td style="text-align:center">4</td><td><b>メッシュ</b>を使って、別のコンピューターとつながる</td><td>ネットワーク越しに文字を送れる</td><td style="text-align:center"><span class="ans">✓</span></td></tr><tr><td style="text-align:center">5</td><td>おたがいに送れるチャットを作る／用語と図</td><td>用語と図を、自分のチャットで説明できる</td><td style="text-align:center"><span class="ans">✓</span></td></tr><tr><td style="text-align:center">6</td><td><b>課題の設定</b>と<b>設計・計画</b></td><td>だれの、何のための作品かを言える</td><td style="text-align:center"><span class="ans">✓</span></td></tr><tr><td style="text-align:center">7</td><td>チャットを<b>制作</b>する（小さく作る）</td><td>少し作って、動かして確かめられる</td><td style="text-align:center"><span class="ans">✓</span></td></tr><tr><td style="text-align:center">8</td><td>隣の人に使ってもらい、直す（デバッグ）</td><td>思ったとおりに動かない原因を探せる</td><td style="text-align:center"><span class="ans">✓</span></td></tr><tr><td style="text-align:center">9</td><td>困っている人の役で使って<b>評価</b>し、<b>改善・修正</b>する</td><td>使った人の反応から、直すところを決められる</td><td style="text-align:center"><span class="ans">✓</span></td></tr><tr><td style="text-align:center">10</td><td>だれが、どう変わったかを発表する／まとめ</td><td>学んだことを、自分の作品で説明できる</td><td style="text-align:center"><span class="ans">✓</span></td></tr></table>
+    <p class="note" style="margin:0.8mm 0 0">第 2 時は「きょうからプログラマー」、第 3〜5 時は「チャットをつくろう」のレッスンで練習してから課題をやる。<b>第 6 時までに、各ページに書いてあるレッスンを終える。</b>レッスン 5 は、課題を設定したあとに参考にする。</p>
+
+    <h2 class="sec">2. この単元で使うもの</h2>
+    <div class="terms">
+      <div class="t"><b>スモウルビー</b>https://smalruby.app <span class="note">（ブラウザで開く。インストールしない）</span></div>
+      <div class="t"><b>コンピューター 1 人 1 台</b><span class="note">教室のネットワークにつながっていること</span></div>
+    </div>
+
+    <h2 class="sec">3. 自分のめあて（この単元が終わったとき、どうなっていたいか）</h2>
+    <p class="lead"><b>だれのために作る？</b>（第 6 時に書く）<span class="blank" style="min-width:112mm"><span class="ans s">60 代の人が、知り合いのふりをした人にだまされないように</span></span></p><div class="write"><div class="ex"><span class="ans s">例：ネットワークで文字がどう届くかが分かり、使う人が安全に気持ちよくやりとりできるチャットを、自分たちで考えて作れるようになりたい。</span></div><div class="rules"><div></div><div></div></div></div>
+
+    <h2 class="sec">4. 提出するもの（先生が見て評価します）</h2>
+    <table>
+      <tr><th style="width:16mm">課題</th><th>内容</th><th style="width:40mm">提出のしかた</th></tr>
+      <tr><td style="text-align:center">①</td><td>問題の発見（1 ページと、困りごとカード。宿題のカードも）</td><td>ワークシート</td></tr><tr><td style="text-align:center">レッスン</td><td>「きょうからプログラマー」の必ずやる 5 つ（2 ページ）</td><td>クラスの課題</td></tr><tr><td style="text-align:center">②〜⑤</td><td>各時間のプログラム（スモウルビーの作品）</td><td>クラスの課題から提出</td></tr>
+      <tr><td style="text-align:center">⑥</td><td>課題の設定（7 ページ）</td><td>ワークシート</td></tr>
+      <tr><td style="text-align:center">⑦</td><td>設計シート（8 ページ）</td><td>ワークシート</td></tr>
+      <tr><td style="text-align:center">⑧</td><td>作ったチャットとデバッグの記録（9 ページ）</td><td>作品 + ワークシート</td></tr>
+      <tr><td style="text-align:center">⑨</td><td>評価と、改善・修正の記録（10・11 ページ）</td><td>ワークシート</td></tr>
+    </table>
+
+    <div class="teacher-note">
+      <b>教員用メモ｜0 ページの使い方</b><br>
+      ・第 1 時の最初に配り、<b>「3. 自分のめあて」だけ記入させる</b>（3 分）。あとは見通しの提示に使う。<br>
+      ・準備は <b>スモウルビーを開くこと</b>だけ（追加の機器・アカウント登録は不要）。<b>プログラミングの経験も不要</b>。<br>
+      ・事前に一度だけ、<b>先生の端末 2 台（または先生＋生徒 1 名）でメッシュがつながるか</b>確認しておくと安心（5 ページ参照）。<b>第 1 時はコンピューターを使わない</b>。
+    </div>
+  </div>
+
+  <div class="foot">
+    中学校 技術・家庭科〈技術分野〉「双方向性のあるコンテンツのプログラミングによる問題解決」ワークシート<b>（案）</b>　スモウルビー・オン・中学校<br>
+    https://smalruby.app ／ この教材は <b>CC0 1.0（パブリックドメイン）</b>です。自由にコピー・改変・配布できます（出典表示は不要）
+  </div>
+</section>
+
+
+<!-- ===== 1 ページ: 問題の発見（元の 6 ページの前半） ===== -->
+<section class="sheet dense p1"><div class="banner"><span class="unit">双方向コンテンツ</span>スモウルビー・オン・中学校</div>
+<div class="head"><div class="num">1</div><div class="title">困っている人を見つけよう<span class="hour">（第 1 時）</span></div></div>
+<div class="name-line"><span></span> 年 <span></span> 組 <span></span> 番　氏名 <span class="nm"></span>　参加コード <span class="cd"></span></div>
+<div class="sheet-inner"><div class="goal"><span class="lbl">今日のめあて</span> 自分ではない<b>だれかの困りごと</b>から問題を発見し、<b>なぜ困ったのか</b>を考える。</div><div class="steps"><span class="st now"><b>1</b>問題の発見</span><span class="ar">→</span><span class="st"><b>2</b>課題の設定</span><span class="ar">→</span><span class="st"><b>3</b>設計・計画</span><span class="ar">→</span><span class="st"><b>4</b>制作</span><span class="ar">→</span><span class="st"><b>5</b>評価、改善・修正</span></div>
+<h2 class="sec">1. メッセージアプリを使っていて、困っている人のことを書こう</h2>
+<div class="w4"><div><b>困っている人</b>（年や立場。名前は書かない）<br><span class="ans s">60 代の男の人</span></div><div><b>いつ・どんなとき</b><br><span class="ans s">昔の会社の社長から、10 年ぶりにメッセージが来たとき</span></div><div><b>願いや困りごと</b><br><span class="ans s">本人だと思って返事をしたら、電子マネーを買うように言われた</span></div><div><b>どんな気持ちだった</b><br><span class="ans s">なつかしい。急がないと悪い。あとから、はずかしい</span></div></div>
+<h2 class="sec">2. 「なぜ？」を 2 回くり返そう（なぜなぜ図）</h2>
+<p class="lead">「その人が悪いから」で止めない。<b>しくみ</b>や<b>まわりのようす</b>に目を向ける。</p>
+<div class="why"><div class="bx"><b>困ったこと</b><br><span class="ans s">にせものだと気づけなかった</span></div><div class="ar">なぜ？<br>→</div><div class="bx"><b>それは</b><br><span class="ans s">名前と写真が本物と同じだった</span></div><div class="ar">なぜ？<br>→</div><div class="bx"><b>それは</b><br><span class="ans s">だれでも好きな名前を付けられて、本人か確かめる方法が無い</span></div></div>
+<h2 class="sec">3. 班で、ほかの困っている人をたくさん出そう</h2><div class="rule"><b>ブレインストーミング（ブレスト）のやくそく</b>　① 反対しない　② 数をたくさん出す　③ 変わった考えも歓迎　④ 足してよい</div>
+<table><tr><th style="width:36mm">見方・考え方</th><th>だれが、何に困る？</th></tr>
+<tr><td><b>社会からの要求</b><br><span class="note">使いやすさ</span></td><td style="height:15mm"><span class="ans s">例：祖父母くらいの人が、届いたメッセージに気づかない</span></td></tr>
+<tr><td><b>安全性・セキュリティ</b><br><span class="note">なりすまし・詐欺</span></td><td style="height:15mm"><span class="ans s">例：一人ぐらしの人が、にせの警察からの連絡を信じてしまう</span></td></tr>
+<tr><td><b>情報の倫理（モラル）</b><br><span class="note">悪口・うその情報・使いすぎ</span></td><td style="height:15mm"><span class="ans s">例：小学生が、うその話を友達に広めてしまう</span></td></tr>
+<tr><td><b>システム・経済性</b><br><span class="note">速さ・むだ</span></td><td style="height:15mm"><span class="ans s">例：部活の連絡をする人が、同じことを何人にも送っている</span></td></tr></table>
+<div class="task"><div class="tno">課題①</div><div class="tbody">この中から 1 人を選んで<b>「困りごとカード」</b>に書く。<b>宿題：授業に出なかった「困っている人」を探し、もう 1 枚書く</b>（第 6 時まで）。</div></div><div class="foot-eval"><div class="reflect"><span class="lbl">ふりかえり</span><span class="stars">（できた度：５ ４ ３ ２ １ に○）</span><div class="rules"><div></div></div></div><div class="teacher"><b>先生の確認</b><div class="sp"></div></div></div><div class="teacher-note"><b>教員用メモ｜1 ページ（評価の中心：思考・判断・表現）</b><br>・<b>時間のめやす（35 分）</b>：困りごとと出会う 8 分 → 1 を書く 6 分 → 2 を書く 6 分 → 3 を班で 8 分 → カード 5 分 → まとめ 2 分。<br>
+・<b>困りごととの出会い方は、先生が選ぶ</b>：困っている人に会って聞く／先生や身近な人の話／教科書の例／公開されている動画（メッセージの誤解・うその情報・なりすまし）。どれでも、<b>困った場面で止め、解決のしかたは言わない</b>。<br>・「その人が悪い」で止まったら、「気をつけていても起きないかな？」と聞く。<br>・<b>作るものの例は、ここでは言わない</b>。「直すアプリ」の話が出たら「第 6 時に考えよう」と返す。<br>・宿題は、授業に出なかった人を具体的に書けていれば高く評価する。家で聞けない生徒は、学校の人に聞いてもよい。<br>・<b>見取り</b>：2（なぜなぜ図）と 3（ブレスト）の<b>どちらかが書けていればＡ、どちらも書けていればＳ</b>。</div></div><div class="foot">
+    中学校 技術・家庭科〈技術分野〉「双方向性のあるコンテンツのプログラミングによる問題解決」ワークシート<b>（案）</b>　スモウルビー・オン・中学校<br>
+    https://smalruby.app ／ この教材は <b>CC0 1.0（パブリックドメイン）</b>です。自由にコピー・改変・配布できます（出典表示は不要）
+  </div></section>
+
+
+<!-- ===== 困りごとカード（第 1 時と宿題） ===== -->
+<section class="sheet dense p0"><div class="banner"><span class="unit">双方向コンテンツ</span>スモウルビー・オン・中学校</div>
+<div class="head"><div class="num">＋</div><div class="title">困りごとカード<span class="hour">（第 1 時と宿題）</span></div></div>
+
+<div class="sheet-inner"><div class="card"><div class="ct"><b>困りごとカード　① 授業で見つけた人</b><span>　　年　　組　　番　氏名　　　　　　　　　　　　</span></div><p class="lead">授業で見つけた人を 1 人選ぶ。　　<b>どこで見つけた？</b>　□ 動画・事例集　　□ 人に聞いた　　□ 自分の経験 <span class="ans s">　→ 動画</span></p><table><tr><th>困っている人<br><span class="note">年や立場。名前は書かない</span></th><td><span class="ans s">60 代の男の人</span></td></tr><tr><th>いつ・何に困った？</th><td><span class="ans s">昔の社長から連絡が来て、電子マネーを買うように言われた</span></td></tr><tr><th>その人の言葉・<br>心に残った場面</th><td><span class="ans s">「仕事の話かなと思った」</span></td></tr><tr><th>なぜ、そうなった？<br><span class="note">「その人が悪い」で止めない</span></th><td><span class="ans s">本人か確かめる方法が無かった。急がされて、考える時間も無かった</span></td></tr></table></div><div class="cut">✂　切りはなして、第 6 時に黒板へはってもよい</div><div class="card"><div class="ct"><b>困りごとカード　② 宿題で見つけた人</b><span>　　年　　組　　番　氏名　　　　　　　　　　　　</span></div><p class="lead">授業に出なかった人を探す。　　<b>どこで見つけた？</b>　□ 動画・事例集　　□ 人に聞いた　　□ 自分の経験 <span class="ans s">　→ 人に聞いた</span></p><table><tr><th>困っている人<br><span class="note">年や立場。名前は書かない</span></th><td><span class="ans s">部活の連絡をする 2 年生</span></td></tr><tr><th>いつ・何に困った？</th><td><span class="ans s">急な中止を伝えたのに、見ていない人が 3 人来てしまった</span></td></tr><tr><th>その人の言葉・<br>心に残った場面</th><td><span class="ans s">「読んだかどうか分からなくて、こわい」</span></td></tr><tr><th>なぜ、そうなった？<br><span class="note">「その人が悪い」で止めない</span></th><td><span class="ans s">読んだ人と読んでいない人の区別が、送った人に見えない</span></td></tr></table></div><div class="warn"><b>書かないこと</b>：名前、学校名、電話番号、アカウント、家の事情。人に聞くときは「授業で使います。名前は書きません」と伝える。<b>自分がいま困っているときは、カードに書かずに、先生や大人に相談する。</b></div><div class="teacher-note"><b>教員用メモ｜困りごとカード</b><br>・②は宿題。<b>「授業に出なかった人か」「いつ・何に・なぜが具体的か」</b>で見る。出さなくても減点しない。</div></div><div class="foot">
+    中学校 技術・家庭科〈技術分野〉「双方向性のあるコンテンツのプログラミングによる問題解決」ワークシート<b>（案）</b>　スモウルビー・オン・中学校<br>
+    https://smalruby.app ／ この教材は <b>CC0 1.0（パブリックドメイン）</b>です。自由にコピー・改変・配布できます（出典表示は不要）
+  </div></section>
+
+
+<!-- ===== 2 ページ: スモウルビーの画面 ===== -->
+<section class="sheet dense">
+  <div class="banner"><span class="unit">双方向コンテンツ</span>スモウルビー・オン・中学校</div>
+  <div class="head">
+    <div class="num">2</div>
+    <div class="title">スモウルビーを立ち上げてみよう<span class="hour">（第 2 時）</span></div>
+  </div>
+  <div class="name-line"><span></span> 年 <span></span> 組 <span></span> 番　氏名 <span class="nm"></span>　参加コード <span class="cd"></span></div>
+
+  <div class="sheet-inner">
+    <p class="lead"><b>https://smalruby.app</b> をブラウザで開きます。ブロックを組み合わせて、ネットワークを使った双方向性のあるコンテンツを作れます。</p>
+    <h2 class="sec">1. 画面の名前を確かめよう</h2>
+    <div class="scr"><figure><div class="annot">
+        <img src="images/editor-overview.png" alt="スモウルビーの画面全体">
+        <span class="mk" style="left:0.5%;  top:30%">1</span>
+        <span class="mk" style="left:16%;   top:30%">2</span>
+        <span class="mk" style="left:50%;   top:50%">3</span>
+        <span class="mk sm" style="left:71.4%; top:3.6%">4</span>
+        <span class="mk sm" style="left:81.2%; top:3.6%">5</span>
+        <span class="mk" style="left:91%;   top:22%">6</span>
+        <span class="mk" style="left:90.5%; top:36%">7</span>
+        <span class="mk" style="left:82%;   top:51%">8</span>
+        <span class="mk" style="left:4.5%;  top:88.5%">9</span>
+      </div></figure><div><table class="names"><tr><td style="width:7mm">①</td><td><span class="ans">カテゴリ</span></td><td style="width:7mm">⑥</td><td><span class="ans">ステージ</span></td></tr><tr><td style="width:7mm">②</td><td><span class="ans">ブロックパレット</span></td><td style="width:7mm">⑦</td><td><span class="ans">スプライトの情報</span></td></tr><tr><td style="width:7mm">③</td><td><span class="ans">スクリプトエリア</span></td><td style="width:7mm">⑧</td><td><span class="ans">スプライトの一覧</span></td></tr><tr><td style="width:7mm">④</td><td><span class="ans">スタートボタン</span></td><td style="width:7mm">⑨</td><td><span class="ans">拡張機能</span></td></tr><tr><td style="width:7mm">⑤</td><td><span class="ans">ストップボタン</span></td><td colspan="2" style="background:#f7f7f7"></td></tr></table><p class="note" style="margin:.8mm 0 0;line-height:1.45">語群：カテゴリ／ブロックパレット／スクリプトエリア／スタートボタン／ストップボタン／ステージ／スプライトの情報／スプライトの一覧／拡張機能</p></div></div>
+    <h2 class="sec">2. レッスンで、できることを増やそう</h2>
+    <p class="lead">先生が配信した課題から、<b>「きょうからプログラマー」</b>を開く。1 つ 5 分くらい。できると ✓ がつく。</p>
+    <table class="ls"><tr><th style="width:52mm">必ずやる 5 つ</th><th>できるようになること</th><th style="width:17mm">できた</th></tr><tr><td><b>1-3</b>　押したら話そう</td><td>押すと、何かが起きる</td><td style="text-align:center"><span class="chk-box">□<span class="ans chk-tick">✓</span></span></td></tr><tr><td><b>2-2</b>　もし〜なら</td><td>条件で、することを変える</td><td style="text-align:center"><span class="chk-box">□<span class="ans chk-tick">✓</span></span></td></tr><tr><td><b>2-3</b>　聞いて答えよう</td><td>聞いて、答えを使う</td><td style="text-align:center"><span class="chk-box">□<span class="ans chk-tick">✓</span></span></td></tr><tr><td><b>3-1</b>　数えよう</td><td>変数で、数や言葉をおぼえる</td><td style="text-align:center"><span class="chk-box">□<span class="ans chk-tick">✓</span></span></td></tr><tr><td><b>3-2</b>　なかまに合図しよう</td><td>メッセージで、ほかのスプライトを動かす</td><td style="text-align:center"><span class="chk-box">□<span class="ans chk-tick">✓</span></span></td></tr></table>
+    <table class="ls" style="margin-top:1.6mm"><tr><th style="width:52mm">早く終わったら、好きなものを</th><th>できるようになること</th><th style="width:17mm">できた</th></tr><tr><td><b>1-4</b>　くり返そう</td><td>同じことを、何回もさせる</td><td style="text-align:center">□</td></tr><tr><td><b>2-4</b>　クイズを作ろう</td><td>答えが合っているか調べる</td><td style="text-align:center">□</td></tr><tr><td><b>3-3</b>　つかまえよう</td><td>2 つのスプライトで遊ぶ（ゲーム）</td><td style="text-align:center">□</td></tr><tr><td><b>3-4</b>　しゃべらせよう</td><td>文字を、声で読み上げる</td><td style="text-align:center">□</td></tr><tr><td><b>3-5</b>　メッセージをためよう</td><td>リストに、いくつもためる</td><td style="text-align:center">□</td></tr></table>
+    <h2 class="sec">3. プログラミングって、何だろう</h2>
+    <p class="lead">レッスンをやってみて、合っていると思うものに ○、ちがうと思うものに × を付けよう。</p>
+    <table class="ox"><tr><td>してほしいことを、順番に分けて伝える</td><td class="m"><span class="ans s">○</span></td><td>コンピューターが、気持ちを分かってくれる</td><td class="m"><span class="ans s">×</span></td></tr><tr><td>1 回で、まちがえずに作る</td><td class="m"><span class="ans s">×</span></td><td>動かして、ちがったら直す</td><td class="m"><span class="ans s">○</span></td></tr><tr><td>だれかのために、新しいものを作れる</td><td class="m"><span class="ans s">○</span></td><td>ブロックの名前を、全部おぼえる</td><td class="m"><span class="ans s">×</span></td></tr></table>
+    <div class="write">今日おぼえたことを使って、作れそうなもの：<span class="ans s">例：押すと声で読み上げる、祖母のためのメモ</span></div>
+    <div class="foot-eval">
+      <div class="reflect">
+        <span class="lbl">ふりかえり</span>
+        <span class="stars">（できた度：５ ４ ３ ２ １ に○）</span>
+        <div class="rules"><div></div></div>
+      </div>
+      <div class="teacher"><b>先生の確認</b><div class="sp"></div></div>
+    </div>
+
+    <div class="teacher-note">
+      <b>教員用メモ｜2 ページ</b><br>
+      ・名前の答え：①カテゴリ ②ブロックパレット ③スクリプトエリア ④スタートボタン ⑤ストップボタン
+      ⑥ステージ ⑦スプライトの情報 ⑧スプライトの一覧 ⑨拡張機能<br>
+      ・<b>時間のめやす（35 分）</b>：1 を画面を映しながら 4 分 → 2 を 26 分 → 3 を 5 分。<br>
+      ・<b>「必ずやる 5 つ」を、クラスの課題として配信しておく</b>。終わらなかった分は、次の時間までにやればよい。<br>
+      ・ここで多くのことを知っておくと、第 6 時に出る考えと、作れるものが増える。<b>できることを広げる時間</b>なので、1 つを完ぺきにさせない。<br>
+      ・3 の ○ は「順番に分けて伝える」「ちがったら直す」「だれかのために作れる」の 3 つ。<b>「なぜそう思った？」</b>を、レッスンでうまくいかなかったことと結びつけて話す。
+    </div>
+  </div>
+
+  <div class="foot">
+    中学校 技術・家庭科〈技術分野〉「双方向性のあるコンテンツのプログラミングによる問題解決」ワークシート<b>（案）</b>　スモウルビー・オン・中学校<br>
+    https://smalruby.app ／ この教材は <b>CC0 1.0（パブリックドメイン）</b>です。自由にコピー・改変・配布できます（出典表示は不要）
+  </div>
+</section>
+
+
+<!-- ===== 3 ページ: 入力と応答 ===== -->
+<section class="sheet dense">
+  <div class="banner"><span class="unit">双方向コンテンツ</span>スモウルビー・オン・中学校</div>
+  <div class="head">
+    <div class="num">3</div>
+    <div class="title">使用者の働きかけと応答<span class="hour">（第 3 時 前半）</span></div>
+  </div>
+  <div class="name-line"><span></span> 年 <span></span> 組 <span></span> 番　氏名 <span class="nm"></span>　参加コード <span class="cd"></span></div>
+
+  <div class="sheet-inner">
+    <div class="goal"><span class="lbl">今日のめあて</span>
+      使用者の <b>働きかけ（入力）</b> を受け取って、<b>応答（出力）</b> を返すプログラムを作る。</div>
+
+    <div class="lesson"><span class="lbl">▶ レッスンで練習しよう</span>
+      <div class="lbody">「チャットをつくろう」の <b>レッスン 1</b>「手順を図にしよう」の 1-1　<span class="path">（早く終わったら 1-2・1-3）</span></div>
+      <span class="chk">終わった <span class="chk-box">□<span class="ans chk-tick">✓</span></span></span></div>
+
+    <h2 class="sec">1. 入力と出力のブロック</h2>
+    <table>
+      <tr><th style="width:34mm" class="">はたらき</th><th>ブロック</th><th>説明</th></tr>
+      <tr style="background:var(--in)"><td><b>入力</b>（働きかけ）</td><td>「◯◯」と聞いて待つ</td><td>画面に入力らんを出して、使用者が書くのを<b>待つ</b></td></tr>
+      <tr style="background:var(--in)"><td><b>入力</b>（働きかけ）</td><td>答え</td><td>使用者が入力した<b>文字が入っている</b></td></tr>
+      <tr style="background:var(--proc)"><td><b>処理</b></td><td>変数「◯◯」を（答え）にする</td><td>入力された文字に<b>名前をつけて覚えておく</b></td></tr>
+      <tr style="background:var(--out)"><td><b>出力</b>（応答）</td><td>「◯◯」と言う</td><td>ふきだしで<b>画面に表示する</b></td></tr>
+    </table>
+
+    <h2 class="sec">2. 課題②：名前を聞いてあいさつするプログラム</h2>
+    <table class="three">
+      <tr><th>① 実際の動きから</th><th>② アクティビティ図</th><th>③ スモウルビーのプログラム</th></tr>
+      <tr>
+        <td>
+          <b>ア</b> スタートボタンが押される<br><br>
+          <b>イ</b> 「なまえは なんですか？」と<br>　　聞いて待つ<br><br>
+          <b>ウ</b> 「こんにちは、」と（答え）を<br>　　つなげて言う
+          <div class="cap" style="margin-top:3mm">→ <b>入力</b>は <span style="background:var(--in)">イ</span>、
+          <b>出力</b>は <span style="background:var(--out)">ウ</span> の部分。</div>
+        </td>
+        <td>
+          <svg viewBox="0 0 130 130" width="100%" height="104" aria-label="課題2のアクティビティ図">
+            <circle cx="65" cy="10" r="6" fill="#222"/>
+            <line x1="65" y1="16" x2="65" y2="28" stroke="#222" stroke-width="1.4"/>
+            <rect x="8" y="28" width="114" height="22" rx="11" fill="#e3f2d9" stroke="#222" stroke-width="1.2"/>
+            <text x="65" y="42" font-size="9.5" text-anchor="middle">名前を聞いて待つ</text>
+            <line x1="65" y1="50" x2="65" y2="62" stroke="#222" stroke-width="1.4"/>
+            <rect x="8" y="62" width="114" height="22" rx="11" fill="#fdebd2" stroke="#222" stroke-width="1.2"/>
+            <text x="65" y="76" font-size="9.5" text-anchor="middle">あいさつを言う</text>
+            <line x1="65" y1="84" x2="65" y2="98" stroke="#222" stroke-width="1.4"/>
+            <circle cx="65" cy="106" r="7" fill="none" stroke="#222" stroke-width="1.4"/>
+            <circle cx="65" cy="106" r="4" fill="#222"/>
+          </svg>
+          <div class="cap">緑＝入力、橙＝出力で色分けした。</div>
+        </td>
+        <td class="blocks">
+          <figure>
+            <img src="images/p1-ask-shimaraby.png" alt="課題2のブロックプログラム">
+            <figcaption>このとおりに組み立てよう。</figcaption>
+          </figure>
+        </td>
+      </tr>
+    </table>
+
+    <div class="task">
+      <div class="tno">課題②</div>
+      <div class="tbody">上のプログラムを作って動かす。作品名を <b>02_あいさつ</b> にして保存する。</div>
+    </div>
+
+    <h2 class="sec">3. 課題③：まちがいのあるプログラムを直そう</h2>
+    <div class="fix"><div><div class="err"><span style="background:#ffbf00;color:#222"><img src="images/icon-flag.png" alt="緑の旗" style="width:4mm;height:4mm;vertical-align:-0.8mm"> が押されたとき</span><span style="background:#5cb1d6">「なまえは なんですか？」と聞いて待つ</span><span style="background:#9966ff">「<i>こんにちは、答え</i>」と言う</span></div><div class="note" style="text-align:center">まちがいのあるプログラム</div></div>
+    <table><tr><th style="width:42mm">動かす前の<b>予想</b><br><span class="note">「さくら」と入力したら？</span></th><td style="height:17mm"><span class="ans s">「こんにちは、さくら」と言う</span></td></tr><tr><th>動かしたら？</th><td style="height:17mm"><span class="ans s">「こんにちは、答え」と言った</span></td></tr><tr><th>なぜ？ どう直す？</th><td style="height:17mm"><span class="ans s">「答え」を文字で打っていた。丸い「答え」のブロックを中に入れる</span></td></tr></table></div>
+    <div class="task"><div class="tno">課題③</div><div class="tbody">左のプログラムを作って、予想し、動かし、直す。直したら、<b>「言う」の内容を自分で 1 つ工夫する</b>。</div></div>
+
+    <div class="foot-eval">
+      <div class="reflect">
+        <span class="lbl">ふりかえり</span>
+        <span class="stars">（できた度：５ ４ ３ ２ １ に○）</span>
+        <div class="rules"><div></div><div></div></div>
+      </div>
+      <div class="teacher"><b>先生の確認</b><div class="sp"></div></div>
+    </div>
+
+    <div class="teacher-note">
+      <b>教員用メモ｜3 ページ</b><br>
+      ・3・4 ページで 1 時間。入力・変数・メッセージは、前の時間のレッスンで一度やっているので、<b>「チャットのどこで使うか」</b>を見つける時間にする。<br>
+      ・つまずきの定番は <b>「答え」を使わず入力らんの文字をそのまま打ってしまう</b>こと。
+      「答え」は<b>丸い形のブロック</b>で、他のブロックの<b>中に入れる</b>と説明する。<br>
+            ・課題③のまちがいは、授業でいちばん多いもの。<b>一発で動かないのがふつう</b>だと、ここで体験させる。先に答えを言わない。
+    </div>
+  </div>
+
+  <div class="foot">
+    中学校 技術・家庭科〈技術分野〉「双方向性のあるコンテンツのプログラミングによる問題解決」ワークシート<b>（案）</b>　スモウルビー・オン・中学校<br>
+    https://smalruby.app ／ この教材は <b>CC0 1.0（パブリックドメイン）</b>です。自由にコピー・改変・配布できます（出典表示は不要）
+  </div>
+</section>
+
+
+<!-- ===== 4 ページ: メッセージ ===== -->
+<section class="sheet dense">
+  <div class="banner"><span class="unit">双方向コンテンツ</span>スモウルビー・オン・中学校</div>
+  <div class="head">
+    <div class="num">4</div>
+    <div class="title">メッセージで 2 人がやりとりする<span class="hour">（第 3 時 後半）</span></div>
+  </div>
+  <div class="name-line"><span></span> 年 <span></span> 組 <span></span> 番　氏名 <span class="nm"></span>　参加コード <span class="cd"></span></div>
+
+  <div class="sheet-inner">
+    <div class="goal"><span class="lbl">今日のめあて</span>
+      <b>メッセージ</b>を使って、2 つのスプライトがやりとりするプログラムを作る。</div>
+
+    <div class="lesson"><span class="lbl">▶ レッスンで練習しよう</span>
+      <div class="lbody">「チャットをつくろう」の <b>レッスン 3「メッシュでつながろう」3-1</b>（メッセージと変数を分けて送ろう）</div>
+      <span class="chk">終わった <span class="chk-box">□<span class="ans chk-tick">✓</span></span></span></div>
+
+    <h2 class="sec">1. メッセージ＝スプライトどうしの「合図」</h2>
+    <table>
+      <tr><th style="width:44mm">ブロック</th><th>はたらき</th></tr>
+      <tr><td>「◯◯」を送る</td><td>すべてのスプライトに<b>合図をばらまく</b></td></tr>
+      <tr><td>「◯◯」を受け取ったとき</td><td>その合図が来たら、下のプログラムが<b>動き出す</b></td></tr>
+    </table>
+    <div class="warn"><b>大事：合図と中身は別</b>——メッセージは「話したよ」という<b>合図だけ</b>を送ります。
+    <b>話した文字そのもの</b>は、<b>変数</b>に入れておいて、受け取った側がその変数を見ます。</div>
+
+    <h2 class="sec">2. 課題④：シマラビが言ったことをシマネコが話す</h2>
+    <table class="three">
+      <tr><th>① 実際の動きから</th><th>② アクティビティ図</th><th>③ スモウルビーのプログラム</th></tr>
+      <tr>
+        <td style="height:76mm">
+          <div class="who"><img src="images/shimaraby-sprite.png" alt="シマラビ">
+            <div><b>シマラビ（送る側）</b><br>
+            ア スタートボタンが押される<br>
+            イ メッセージを聞いて待つ<br>
+            ウ 変数「シマラビのメッセージ」を答えにする<br>
+            エ 「シマラビのメッセージ」を送る</div>
+          </div>
+          <div class="who"><img src="images/shimaneko-sprite.png" alt="シマネコ">
+            <div><b>シマネコ（受ける側）</b><br>
+            オ 「シマラビのメッセージ」を受け取る<br>
+            カ 変数「シマラビのメッセージ」を 3 秒言う</div>
+          </div>
+        </td>
+        <td>
+          <svg viewBox="0 0 150 165" width="100%" height="128" aria-label="課題4のアクティビティ図">
+            <line x1="75" y1="4" x2="75" y2="161" stroke="#888" stroke-width="1" stroke-dasharray="4 3"/>
+            <text x="34" y="11" font-size="9" text-anchor="middle" font-weight="bold">シマラビ</text>
+            <text x="116" y="11" font-size="9" text-anchor="middle" font-weight="bold">シマネコ</text>
+            <circle cx="34" cy="24" r="5.5" fill="#222"/>
+            <line x1="34" y1="30" x2="34" y2="40" stroke="#222" stroke-width="1.3"/>
+            <rect x="4" y="40" width="60" height="18" rx="9" fill="#e3f2d9" stroke="#222" stroke-width="1.1"/>
+            <text x="34" y="52" font-size="8" text-anchor="middle">聞いて待つ</text>
+            <line x1="34" y1="58" x2="34" y2="68" stroke="#222" stroke-width="1.3"/>
+            <rect x="4" y="68" width="60" height="18" rx="9" fill="#dce8f6" stroke="#222" stroke-width="1.1"/>
+            <text x="34" y="80" font-size="8" text-anchor="middle">変数に入れる</text>
+            <line x1="34" y1="86" x2="34" y2="96" stroke="#222" stroke-width="1.3"/>
+            <polygon points="4,96 56,96 64,105 56,114 4,114" fill="#fff" stroke="#222" stroke-width="1.1"/>
+            <text x="32" y="108" font-size="8" text-anchor="middle">合図を送る</text>
+            <line x1="64" y1="105" x2="86" y2="105" stroke="#222" stroke-width="1.1"/>
+            <polygon points="86,105 82,101 82,109" fill="#222"/>
+            <polygon points="86,96 146,96 146,114 86,114 94,105" fill="#fff" stroke="#222" stroke-width="1.1"/>
+            <text x="119" y="108" font-size="8" text-anchor="middle">合図を受け取る</text>
+            <line x1="116" y1="114" x2="116" y2="124" stroke="#222" stroke-width="1.3"/>
+            <rect x="86" y="124" width="60" height="18" rx="9" fill="#fdebd2" stroke="#222" stroke-width="1.1"/>
+            <text x="116" y="136" font-size="8" text-anchor="middle">変数を言う</text>
+            <line x1="116" y1="142" x2="116" y2="150" stroke="#222" stroke-width="1.3"/>
+            <circle cx="116" cy="156" r="6" fill="none" stroke="#222" stroke-width="1.3"/>
+            <circle cx="116" cy="156" r="3.2" fill="#222"/>
+            <line x1="34" y1="114" x2="34" y2="122" stroke="#222" stroke-width="1.3"/>
+            <circle cx="34" cy="128" r="6" fill="none" stroke="#222" stroke-width="1.3"/>
+            <circle cx="34" cy="128" r="3.2" fill="#222"/>
+          </svg>
+          <div class="cap">たての点線で<b>だれの仕事か</b>を分ける（スイムレーン）。</div>
+        </td>
+        <td class="blocks">
+          <figure style="margin-bottom:2mm">
+            <img src="images/p2-broadcast-shimaraby.png" alt="シマラビのプログラム">
+            <figcaption>シマラビ（送る側）</figcaption>
+          </figure>
+          <figure>
+            <img src="images/p2-broadcast-shimaneko.png" alt="シマネコのプログラム">
+            <figcaption>シマネコ（受ける側）</figcaption>
+          </figure>
+        </td>
+      </tr>
+    </table>
+
+    <div class="task">
+      <div class="tno">課題④</div>
+      <div class="tbody">上のプログラムを作って動かす。スプライトを 2 つにするのを忘れずに。作品名 <b>03_メッセージ</b>。</div>
+    </div>
+
+    <h2 class="sec">3. 動かす前に予想しよう</h2>
+    <div class="ask"><div class="q">★ シマラビのプログラムから「変数を（答え）にする」を外して、メッセージだけを送ると、シマネコは何と言うだろう？</div>
+    <table style="background:#fff;margin-top:1mm"><tr><th style="width:26mm">予想</th><td style="height:9mm"><span class="ans s">何も言わない</span></td></tr><tr><th>動かしたら？</th><td style="height:9mm"><span class="ans s">前に入れた文字を言った（はじめてのときは 0 と言った）</span></td></tr><tr><th>わかったこと</th><td style="height:10mm"><span class="ans s">メッセージは「送ったよ」の合図だけ。中身は変数が運んでいる</span></td></tr></table></div>
+    <p class="note">確かめたら、もとのプログラムにもどす。</p>
+
+    <div class="foot-eval">
+      <div class="reflect">
+        <span class="lbl">ふりかえり</span>
+        <span class="stars">（できた度：５ ４ ３ ２ １ に○）</span>
+        <div class="rules"><div></div><div></div></div>
+      </div>
+      <div class="teacher"><b>先生の確認</b><div class="sp"></div></div>
+    </div>
+
+    <div class="teacher-note">
+      <b>教員用メモ｜4 ページ</b><br>
+      ・ここは<b>次のページ（メッシュ）の準備</b>。同じ構造のまま「相手が別のコンピューターになる」だけ、と説明できる。<br>
+      ・<b>変数は「すべてのスプライト用」で作らせる</b>（ステージに作られる）。「このスプライトのみ」で作ると次ページで動かない。<br>
+      ・3 の予想は、<b>班で理由を言い合ってから</b>動かす。外れたところが、いちばんよい話し合いになる。<br>
+      ・<b>変数とメッセージは同じ名前</b>（「シマラビのメッセージ」）にする。レッスン「チャットをつくろう」と同じ形。<br>
+      ・メッセージは<b>自分自身にも届く</b>。あとで既読を作るときに「既読」1 つにすると自分の画面だけで既読になるので、「シマラビがよんだ」「シマネコがよんだ」のように<b>だれが読んだかで分ける</b>。
+    </div>
+  </div>
+
+  <div class="foot">
+    中学校 技術・家庭科〈技術分野〉「双方向性のあるコンテンツのプログラミングによる問題解決」ワークシート<b>（案）</b>　スモウルビー・オン・中学校<br>
+    https://smalruby.app ／ この教材は <b>CC0 1.0（パブリックドメイン）</b>です。自由にコピー・改変・配布できます（出典表示は不要）
+  </div>
+</section>
+
+
+<!-- ===== 5 ページ: メッシュ ===== -->
+<section class="sheet dense">
+  <div class="banner"><span class="unit">双方向コンテンツ</span>スモウルビー・オン・中学校</div>
+  <div class="head">
+    <div class="num">5</div>
+    <div class="title">ネットワークを利用したプログラム（メッシュ）<span class="hour">（第 4・5 時）</span></div>
+  </div>
+  <div class="name-line"><span></span> 年 <span></span> 組 <span></span> 番　氏名 <span class="nm"></span>　参加コード <span class="cd"></span></div>
+
+  <div class="sheet-inner">
+    <div class="goal"><span class="lbl">今日のめあて</span>
+      <b>メッシュ</b>拡張機能を使って、<b>別のコンピューター</b>と文字をやりとりする。</div>
+
+    <div class="lesson"><span class="lbl">▶ レッスンで練習しよう</span>
+      <div class="lbody">「チャットをつくろう」の 第 4 時 <b>3-2・3-3・4-1</b> → 第 5 時 <b>4-2・4-3</b>（ペアで。ひとりなら練習相手）</div>
+      <span class="chk">終わった <span class="chk-box">□<span class="ans chk-tick">✓</span></span></span></div>
+
+    <h2 class="sec">1. メッシュでできること</h2>
+    <p class="lead">① <b>メッセージを全員に送れる</b>——「◯◯を送る」が<b>同じグループの全部のコンピューター</b>に届く。<br>
+    ② <b>変数を共有できる</b>——自分の変数の中身を、相手が <b>「◯◯ センサーの値」</b> で読める。</p>
+
+    <h2 class="sec">2. つなぎ方（ペアでやります）</h2>
+    <table>
+      <tr><th style="width:44mm">どちらか</th><th>手順</th><th style="width:15mm">できた</th></tr>
+      <tr><td><b>クラスに参加しているとき</b><br>（2 人とも）</td><td>「拡張機能を追加」→ <b>メッシュ</b> → <b>「出席番号でつながる」</b> → 相手の出席番号を選んで <b>つなぐ</b></td><td style="text-align:center"><span class="ans">✓</span></td></tr>
+      <tr><td><b>クラスに参加していないとき</b></td><td>1 人が「メッシュの<b>ホストになる</b>」→ もう 1 人が「メッシュに<b>参加する</b>」で、相手のグループを選ぶ</td><td style="text-align:center"><span class="ans">✓</span></td></tr>
+    </table>
+    <div class="warn"><b>困ったら、まずこれ</b>：「メッシュ」の横のボタンを押して、<b>もう一度つなぐ</b>。<b>何回押しても、作品は消えない。</b>それでもだめなら、手をあげて先生を呼ぶ（2 人とも同じことになっているはず）。</div>
+
+    <h2 class="sec">3. 課題⑤：2 台のコンピューターでチャット</h2>
+    <p class="lead"><b>送る側と受ける側で、プログラムが少しちがいます。</b>ペアで役わりを決めて作りましょう。</p>
+    <div class="terminals">
+      <div>
+        <div class="cap"><b>シマラビの役の人の端末</b>（シマラビが自分、シマネコが相手）</div>
+        <div class="pair">
+          <figure><img src="images/p3-chat-a-shimaraby.png" alt="シマラビの役 シマラビのプログラム">
+            <figcaption>シマラビ＝<b>自分のメッセージを送る</b></figcaption></figure>
+          <figure><img src="images/p3-chat-a-shimaneko.png" alt="シマラビの役 シマネコのプログラム">
+            <figcaption>シマネコ＝<b>相手のメッセージを表示する</b></figcaption></figure>
+        </div>
+      </div>
+      <div>
+        <div class="cap"><b>シマネコの役の人の端末</b>（シマネコが自分、シマラビが相手）</div>
+        <div class="pair">
+          <figure><img src="images/p3-chat-b-shimaneko.png" alt="シマネコの役 シマネコのプログラム">
+            <figcaption>シマネコ＝<b>自分のメッセージを送る</b></figcaption></figure>
+          <figure><img src="images/p3-chat-b-shimaraby.png" alt="シマネコの役 シマラビのプログラム">
+            <figcaption>シマラビ＝<b>相手のメッセージを表示する</b></figcaption></figure>
+        </div>
+      </div>
+    </div>
+
+    <div class="task">
+      <div class="tno">課題⑤</div>
+      <div class="tbody">ペアでメッシュにつなぎ、<b>2〜3 往復</b>やりとりする。作品名 <b>04_チャット基本</b>。　ペアの相手：<span class="blank"><span class="ans s">例：山田 さくら</span></span></div>
+    </div>
+
+    <div class="ask">
+      <div class="q">★ 4 ページ（同じコンピューターの中）と、このページ（別のコンピューター）で、プログラムはどこが変わりましたか。</div>
+      <div class="ex"><span class="ans s">例：相手のメッセージを表示するところが、「変数を言う」から「◯◯ センサーの値を言う」に変わった。相手のコンピューターの変数を読んでいる</span></div>
+      <div class="rules"><div></div><div></div></div>
+    </div>
+
+    <div class="ask"><div class="q">★ 1 ページで見つけた困りごとは、いま作ったチャットでも起きる？ 試して、気づいたことを書こう。（第 6 時に使う）</div><div class="ex"><span class="ans s">例：名前を自由に名乗れるので、ほかの人のふりができてしまう</span></div><div class="rules"><div></div><div></div></div></div>
+
+    <div class="foot-eval">
+      <div class="reflect">
+        <span class="lbl">ふりかえり</span>
+        <span class="stars">（できた度：５ ４ ３ ２ １ に○）</span>
+        <div class="rules"><div></div><div></div></div>
+      </div>
+      <div class="teacher"><b>先生の確認</b><div class="sp"></div></div>
+    </div>
+
+    <div class="teacher-note">
+      <b>教員用メモ｜5 ページ（ここが最重要・事前確認を推奨）</b><br>
+      ・変わったのは <b>「変数を言う」→「センサーの値を言う」</b> の 1 か所だけ。ここを板書で強調すると、
+      ネットワークが「遠くの変数を読むこと」だと理解しやすい。<br>
+      ・<b>グループには接続の期限（数十分）がある</b>。切れたら作り直せばよい。授業のはじめに作らせるとよい。<br>
+      ・<b>第 4 時は「つながって、合図が届く」まで</b>。やりとりは第 5 時に作る。レッスン 4 は前の段のプログラムが入った状態で始まるので、見本を配らなくてよい。<br>
+      ・<b>つながらなくても、言いに来ない生徒が多い</b>。つながった人に手をあげさせ、あがらない席を先に回る。<br>
+      ・トラブル時の最短の逃げ道：<b>ペアを先生の端末に変える</b>／<b>3 人グループにする</b>。
+    </div>
+  </div>
+
+  <div class="foot">
+    中学校 技術・家庭科〈技術分野〉「双方向性のあるコンテンツのプログラミングによる問題解決」ワークシート<b>（案）</b>　スモウルビー・オン・中学校<br>
+    https://smalruby.app ／ この教材は <b>CC0 1.0（パブリックドメイン）</b>です。自由にコピー・改変・配布できます（出典表示は不要）
+  </div>
+</section>
+
+
+<!-- ===== 6 ページ: 用語と図（元の 1 ページ） ===== -->
+<section class="sheet dense">
+  <div class="banner"><span class="unit">双方向コンテンツ</span>スモウルビー・オン・中学校</div>
+  <div class="head">
+    <div class="num">6</div>
+    <div class="title">双方向性のあるコンテンツについて<span class="hour">（第 5 時 後半）</span></div>
+  </div>
+  <div class="name-line"><span></span> 年 <span></span> 組 <span></span> 番　氏名 <span class="nm"></span>　参加コード <span class="cd"></span></div>
+
+  <div class="sheet-inner">
+    <div class="lesson"><span class="lbl">▶ レッスンで練習しよう</span><div class="lbody">「チャットをつくろう」の <b>1-4</b>（図を読んで作ろう）</div><span class="chk">終わった <span class="chk-box">□<span class="ans chk-tick">✓</span></span></span></div>
+    <h2 class="sec">1. 4 つの言葉（自分のチャットを思い出しながら）</h2>
+    <div class="terms">
+      <div class="t"><b>① 情報通信ネットワーク</b>コンピューターどうしを <span class="blank w1"><span class="ans">つなぐ</span></span> しくみ。<br>
+        <span class="note">無線の例：Wi-Fi、Bluetooth／有線の例：<span class="blank w1"><span class="ans">LAN</span></span> ケーブル</span></div>
+      <div class="t"><b>② コンテンツ</b>文字・音声・静止画・動画などを組み合わせて作られた <span class="blank w1"><span class="ans">作品</span></span> 。</div>
+      <div class="t"><b>③ 双方向性</b>使用者の <span class="blank w1"><span class="ans">働きかけ</span></span>（入力）に対して、<span class="blank w1"><span class="ans">応答</span></span>（出力）を返すこと。</div>
+      <div class="t"><b>④ ネットワークを利用したプログラム</b>ネットワークを通じて、はなれたコンピューターとデータをやりとりするプログラム。</div>
+    </div>
+
+    <div class="ask">
+      <div class="q">★ さっき作ったチャットでは、どこのこと？</div>
+      <div class="ex"><span class="ans s">例：入力＝「聞いて待つ」に打った文字／出力＝シマネコが言うところ／ネットワークを通るもの＝メッセージと変数の中身</span></div>
+      <div class="rules"><div></div></div>
+      <div class="note">働きかけ（入力）は？　応答（出力）は？　ネットワークを通って相手に届くものは？</div>
+    </div>
+
+    <h2 class="sec">2. チャットのしくみを図で表そう</h2>
+    <p class="lead">プログラムの流れの表し方を <span class="kw">アクティビティ図</span> といいます。基本の形は 3 つです。
+    左が形、右がチャットでの<b>具体例</b>です。</p>
+
+    <table class="three">
+      <tr><th>Ａ 順次（じゅんじ）</th><th>Ｂ 反復（はんぷく）＝くり返し</th><th>Ｃ 分岐（ぶんき）＝条件で分かれる</th></tr>
+      <tr>
+        <td style="height:62mm">
+          <svg viewBox="0 0 150 150" width="100%" height="205" aria-label="順次処理のアクティビティ図">
+            <circle cx="75" cy="12" r="6" fill="#222"/>
+            <line x1="75" y1="18" x2="75" y2="30" stroke="#222" stroke-width="1.4"/>
+            <rect x="20" y="30" width="110" height="20" rx="10" fill="#fff" stroke="#222" stroke-width="1.2"/>
+            <text x="75" y="44" font-size="10" text-anchor="middle">メッセージを入力する</text>
+            <line x1="75" y1="50" x2="75" y2="62" stroke="#222" stroke-width="1.4"/>
+            <rect x="20" y="62" width="110" height="20" rx="10" fill="#fff" stroke="#222" stroke-width="1.2"/>
+            <text x="75" y="76" font-size="10" text-anchor="middle">相手に送る</text>
+            <line x1="75" y1="82" x2="75" y2="94" stroke="#222" stroke-width="1.4"/>
+            <rect x="20" y="94" width="110" height="20" rx="10" fill="#fff" stroke="#222" stroke-width="1.2"/>
+            <text x="75" y="108" font-size="10" text-anchor="middle">画面に表示する</text>
+            <line x1="75" y1="114" x2="75" y2="126" stroke="#222" stroke-width="1.4"/>
+            <circle cx="75" cy="133" r="7" fill="none" stroke="#222" stroke-width="1.4"/>
+            <circle cx="75" cy="133" r="4" fill="#222"/>
+          </svg>
+          <div class="cap">上から順に 1 つずつ実行する。</div>
+        </td>
+        <td>
+          <svg viewBox="0 0 150 150" width="100%" height="205" aria-label="反復処理のアクティビティ図">
+            <circle cx="75" cy="12" r="6" fill="#222"/>
+            <line x1="75" y1="18" x2="75" y2="28" stroke="#222" stroke-width="1.4"/>
+            <polygon points="75,28 87,38 75,48 63,38" fill="#fff" stroke="#222" stroke-width="1.2"/>
+            <line x1="75" y1="48" x2="75" y2="58" stroke="#222" stroke-width="1.4"/>
+            <rect x="24" y="58" width="102" height="18" rx="9" fill="#fff" stroke="#222" stroke-width="1.2"/>
+            <text x="75" y="71" font-size="9.5" text-anchor="middle">メッセージを待つ</text>
+            <line x1="75" y1="76" x2="75" y2="86" stroke="#222" stroke-width="1.4"/>
+            <rect x="24" y="86" width="102" height="18" rx="9" fill="#fff" stroke="#222" stroke-width="1.2"/>
+            <text x="75" y="99" font-size="9.5" text-anchor="middle">受け取って表示</text>
+            <polyline points="75,104 75,116 14,116 14,38 58,38" fill="none" stroke="#222" stroke-width="1.2"/>
+            <polygon points="63,38 57,35 57,41" fill="#222"/>
+            <text x="18" y="130" font-size="8.5">下からひし形へもどる線＝ずっと</text>
+          </svg>
+          <div class="cap">同じ処理を何度もくり返す。<br>チャットは「ずっと待ち続ける」（おわりが無い）。</div>
+        </td>
+        <td>
+          <svg viewBox="0 0 150 150" width="100%" height="205" aria-label="分岐処理のアクティビティ図">
+            <circle cx="75" cy="10" r="6" fill="#222"/>
+            <line x1="75" y1="16" x2="75" y2="26" stroke="#222" stroke-width="1.4"/>
+            <polygon points="75,26 87,36 75,46 63,36" fill="#fff" stroke="#222" stroke-width="1.2"/>
+            <polyline points="63,36 33,36 33,84" fill="none" stroke="#222" stroke-width="1.2"/>
+            <polyline points="87,36 117,36 117,84" fill="none" stroke="#222" stroke-width="1.2"/>
+            <text x="36" y="56" font-size="8">[わるい言葉が</text>
+            <text x="36" y="66" font-size="8">入っている]</text>
+            <text x="120" y="60" font-size="8" text-anchor="start">[それ</text>
+            <text x="120" y="70" font-size="8" text-anchor="start">以外]</text>
+            <rect x="2" y="84" width="62" height="20" rx="10" fill="#fff" stroke="#222" stroke-width="1.2"/>
+            <text x="33" y="97" font-size="8.5" text-anchor="middle">送らせない</text>
+            <rect x="86" y="84" width="62" height="20" rx="10" fill="#fff" stroke="#222" stroke-width="1.2"/>
+            <text x="117" y="97" font-size="8.5" text-anchor="middle">相手に送る</text>
+            <polyline points="33,104 33,118 63,118" fill="none" stroke="#222" stroke-width="1.2"/>
+            <polyline points="117,104 117,118 87,118" fill="none" stroke="#222" stroke-width="1.2"/>
+            <polygon points="75,108 87,118 75,128 63,118" fill="#fff" stroke="#222" stroke-width="1.2"/>
+            <line x1="75" y1="128" x2="75" y2="134" stroke="#222" stroke-width="1.4"/>
+            <circle cx="75" cy="141" r="7" fill="none" stroke="#222" stroke-width="1.4"/>
+            <circle cx="75" cy="141" r="4" fill="#222"/>
+          </svg>
+          <div class="cap">条件によって、やることを変える。</div>
+        </td>
+      </tr>
+    </table>
+
+    <h2 class="sec">3. 記号のいみ</h2>
+    <table>
+      <tr>
+        <th style="width:16mm">記号</th><th>いみ</th>
+        <th style="width:16mm">記号</th><th>いみ</th>
+      </tr>
+      <tr>
+        <td style="text-align:center"><svg width="16" height="16"><circle cx="8" cy="8" r="5" fill="#222"/></svg></td>
+        <td>プログラムの<b>はじまり</b></td>
+        <td style="text-align:center"><svg width="46" height="16"><rect x="1" y="2" width="44" height="12" rx="6" fill="#fff" stroke="#222"/></svg></td>
+        <td><b>動き・仕事・処理</b></td>
+      </tr>
+      <tr>
+        <td style="text-align:center"><svg width="16" height="16"><circle cx="8" cy="8" r="6.5" fill="none" stroke="#222"/><circle cx="8" cy="8" r="3.5" fill="#222"/></svg></td>
+        <td>プログラムの<b>おわり</b></td>
+        <td style="text-align:center"><svg width="46" height="16"><polygon points="23,2 44,8 23,14 2,8" fill="#fff" stroke="#222"/></svg></td>
+        <td><b>分かれ道・合流</b>（分かれる線に [条件] を書く）</td>
+      </tr>
+      <tr>
+        <td style="text-align:center"><svg width="46" height="16"><polygon points="2,2 38,2 45,8 38,14 2,14" fill="#fff" stroke="#222"/></svg></td>
+        <td>合図（メッセージ）の<b>送信</b></td>
+        <td style="text-align:center"><svg width="46" height="16"><polygon points="2,2 45,2 45,14 2,14 9,8" fill="#fff" stroke="#222"/></svg></td>
+        <td>合図（メッセージ）の<b>受信</b></td>
+      </tr>
+    </table>
+
+    <div class="foot-eval">
+      <div class="reflect">
+        <span class="lbl">ふりかえり</span>
+        <span class="stars">（できた度：５ ４ ３ ２ １ に○）</span>
+        <div class="rules"><div></div><div></div></div>
+      </div>
+      <div class="teacher"><b>先生の確認</b><div class="sp"></div></div>
+    </div>
+
+    <div class="teacher-note">
+      <b>教員用メモ｜6 ページの解答例</b><br>
+      ① つなぐ ／ LAN ケーブル　② 作品（情報）　③ 働きかけ・応答<br>
+      <b>意味が合っていれば正解</b>とする。用語の丸暗記は目的ではない。<br>
+      <b>作ったあとに名前を付ける</b>ページ。言葉だけで進めず、自分のチャットを動かしながら確かめる。「動画を見るだけ」は双方向ではない、という対比を板書すると理解が進む。<br>
+      ・図の記号は、スモウルビーのレッスン「チャットをつくろう」で出る図と同じ（教科書の記号にそろえてある）。くり返しは点線の枠ではなく、<b>ひし形へもどる線</b>で描く。<br>
+    </div>
+  </div>
+
+  <div class="foot">
+    中学校 技術・家庭科〈技術分野〉「双方向性のあるコンテンツのプログラミングによる問題解決」ワークシート<b>（案）</b>　スモウルビー・オン・中学校<br>
+    https://smalruby.app ／ この教材は <b>CC0 1.0（パブリックドメイン）</b>です。自由にコピー・改変・配布できます（出典表示は不要）
+  </div>
+</section>
+
+
+<!-- ===== 7 ページ: 課題の設定（元の 6 ページの後半） ===== -->
+<section class="sheet dense p7"><div class="banner"><span class="unit">双方向コンテンツ</span>スモウルビー・オン・中学校</div>
+<div class="head"><div class="num">7</div><div class="title">課題を設定しよう<span class="hour">（第 6 時）</span></div></div>
+<div class="name-line"><span></span> 年 <span></span> 組 <span></span> 番　氏名 <span class="nm"></span>　参加コード <span class="cd"></span></div>
+<div class="sheet-inner"><div class="goal"><span class="lbl">今日のめあて</span> 解決したい問題を決め、<b>「だれが、どんなときに、何をできるようにするか」</b>を考えて、課題を設定する。</div><div class="steps"><span class="st now"><b>1</b>問題の発見</span><span class="ar">→</span><span class="st now"><b>2</b>課題の設定</span><span class="ar">→</span><span class="st"><b>3</b>設計・計画</span><span class="ar">→</span><span class="st"><b>4</b>制作</span><span class="ar">→</span><span class="st"><b>5</b>評価、改善・修正</span></div>
+<h2 class="sec">1. 解決したい問題を 3 つならべよう</h2>
+<table><tr><th style="width:7mm">#</th><th style="width:48mm">困っている人<span class="note">（使用する人）</span></th><th>願いや困りごと</th><th style="width:38mm">どこで見つけた？</th></tr>
+<tr><td style="text-align:center">1</td><td style="height:9.5mm"><span class="ans s">60 代の人</span></td><td><span class="ans s">知り合いのふりをした人に、お金をたのまれた</span></td><td>授業・宿題・チャット</td></tr>
+<tr><td style="text-align:center">2</td><td style="height:9.5mm"><span class="ans s">部活の連絡をする人</span></td><td><span class="ans s">読んだかどうか分からない</span></td><td>授業・宿題・チャット</td></tr>
+<tr><td style="text-align:center">3</td><td style="height:9.5mm"><span class="ans s">小学生</span></td><td><span class="ans s">思ったまま送って、けんかになった</span></td><td>授業・宿題・チャット</td></tr></table>
+<p class="lead" style="margin-top:2mm"><b>クラスで決めた、解決したい問題：</b><span class="blank" style="min-width:120mm"><span class="ans s">60 代の人が、知り合いのふりをした人にだまされそうになる</span></span></p>
+<h2 class="sec">2. 「04_チャット基本」をどう育てたら、その問題を解決できる？</h2><div class="rule"><b>ブレインストーミング（ブレスト）のやくそく</b>　① 反対しない　② 数をたくさん出す　③ 変わった考えも歓迎　④ 足してよい</div>
+<div class="idea"><div class="wbox"><b>出た考え</b><span class="note">（Ａ、Ｂ、Ｃ…と記号を付ける。班で 5 つ以上）</span><br><span class="ans s">Ａ 始める前に、2 人だけの合言葉を聞く<br>Ｂ 「お金」「カード」が入っていたら、送る前に止める<br>Ｃ 声を送って本人か確かめる<br>Ｄ 知らない人の吹き出しの色を変える<br>Ｅ 家の人にも同じメッセージを送る</span></div><div><svg viewBox="0 0 312 224"><g fill="none" stroke="#333"><path d="M34 196V12M34 196H302" stroke-width="1.8"/><path d="M29 19l5-9 5 9M295 191l9 5-9 5" stroke-width="1.8"/><path d="M168 14V196M34 104H300" stroke="#999" stroke-dasharray="4 4"/></g><rect x="169" y="15" width="130" height="88" fill="#fff59d" opacity=".55"/><g font-size="11" fill="#222" text-anchor="middle"><text x="168" y="214">作りやすい →</text><text transform="translate(20 104) rotate(-90)">問題が解決する →</text><text x="234" y="30" font-weight="700">まず、ここから</text></g><g class="ans" font-size="11" fill="#d32f2f" font-weight="700"><text x="188" y="62">Ａ 合言葉を聞く</text><text x="188" y="86">Ｂ 送る前に止める</text><text x="48" y="54">Ｃ 声で確かめる</text><text x="190" y="150">Ｄ 色を変える</text></g></svg></div></div>
+<p class="lead" style="margin-top:1.2mm">右の図に記号を書きこみ、<b>「解決する」と「作りやすい」の両方</b>がそろったものを選ぶ。</p>
+<h2 class="sec">3. わたしが設定した課題</h2>
+<div class="kadai"><div class="ln"><i><span class="ans s">60 代の人</span></i> が、<i><span class="ans s">知り合いからお金の話が来たとき</span></i> に、</div><div class="ln"><i><span class="ans s">一度止まって、本人か確かめること</span></i> をできるようにする。</div></div>
+<table style="margin-top:1.6mm"><tr><th style="width:44mm;text-align:left">必要な機能<br><span class="note">まず、いちばん小さい形で</span></th><td style="height:11mm"><span class="ans s">チャットを始めるときに合言葉を聞き、ちがったら「電話で確かめて」と言う</span></td></tr><tr><th style="text-align:left">プログラムだけでは<br>解決できないところ</th><td style="height:11mm"><span class="ans s">合言葉を決めていない人には使えない。電話で確かめるのは本人</span></td></tr></table>
+<div class="task"><div class="tno">課題⑥</div><div class="tbody">3 の「設定した課題」を書き、班の人に読んでもらう。<b>「だれの、何のためか」</b>が伝わったら、次のページで設計する。</div></div><div class="foot-eval"><div class="reflect"><span class="lbl">ふりかえり</span><span class="stars">（できた度：５ ４ ３ ２ １ に○）</span><div class="rules"><div></div></div></div><div class="teacher"><b>先生の確認</b><div class="sp"></div></div></div><div class="teacher-note"><b>教員用メモ｜7 ページ（評価の中心：思考・判断・表現）</b><br>・<b>時間のめやす（35 分）</b>：1 を書く 6 分 → 宿題の発表とクラスで決める 8 分 → ブレスト 5 分 → 図 5 分 → 課題の文 8 分 → 小さい形 3 分。<br>・<b>宿題で見つけてきた生徒の話から始める</b>。カードを黒板にはると、似たものをまとめやすい。<br>・課題の文が書けたら、<b>「チャットをつくろう」レッスン 5</b> から近いものを参考にしてよい（読んだか不安→5-1、ひどい言葉→5-2、返事を待たせる→5-3、なりすまし→5-4、気持ちが伝わらない→5-5）。<br>・図の場所に正解は無い。<b>「なぜそこに置いた？」と理由を聞く</b>。<br>・作るものの例は、課題の文が書けるまで見せない。止まったら「その人は、次にどうすると思う？」と聞く。<br>・「だまされないアプリ」のように大きいときは、「どんなとき？」を細かくさせる。<br>・<b>見取り</b>：ブレストと図の<b>どちらかが書けていればＡ、どちらも書けていればＳ</b>。</div></div><div class="foot">
+    中学校 技術・家庭科〈技術分野〉「双方向性のあるコンテンツのプログラミングによる問題解決」ワークシート<b>（案）</b>　スモウルビー・オン・中学校<br>
+    https://smalruby.app ／ この教材は <b>CC0 1.0（パブリックドメイン）</b>です。自由にコピー・改変・配布できます（出典表示は不要）
+  </div></section>
+
+
+<!-- ===== 8 ページ: 設計シート（元の 7 ページ） ===== -->
+<section class="sheet dense">
+  <div class="banner"><span class="unit">双方向コンテンツ</span>スモウルビー・オン・中学校</div>
+  <div class="head">
+    <div class="num">8</div>
+    <div class="title">チャットを設計しよう<span class="hour">（第 6 時）</span></div>
+  </div>
+  <div class="name-line"><span></span> 年 <span></span> 組 <span></span> 番　氏名 <span class="nm"></span>　参加コード <span class="cd"></span></div>
+
+  <div class="sheet-inner">
+    <div class="goal"><span class="lbl">今日のめあて</span>
+      設定した課題を解決する方法を考えて、<b>手順を図にする（設計・計画）</b>。</div>
+
+    <div class="steps"><span class="st"><b>1</b>問題の発見</span><span class="ar">→</span><span class="st"><b>2</b>課題の設定</span><span class="ar">→</span><span class="st now"><b>3</b>設計・計画</span><span class="ar">→</span><span class="st"><b>4</b>制作</span><span class="ar">→</span><span class="st"><b>5</b>評価、改善・修正</span><span class="loop">5 で見つけた新しい問題は、1〜4 にもどして直す</span></div>
+
+    <h2 class="sec">設計シート　<span style="font-weight:400">だれの・何のための作品？</span> <span class="blank" style="min-width:74mm"><span class="ans s">60 代の人が、にせの連絡に気づくため</span></span>　班：<span class="blank w1"><span class="ans s">例：5</span></span></h2>
+    <table class="sekkei">
+      <tr><th><span class="sn">1</span>解決したい問題<br><span class="note">7 ページから写す</span></th><td colspan="3" class="free"><span class="ans s">Ａ 相手が読んだか分からない　Ｂ わるい言葉もそのまま送れてしまう　Ｃ だれでもほかの人になりすませる</span></td></tr>
+      <tr><th><span class="sn">2</span>設定した課題<br><span class="note">7 ページから写す</span></th><td colspan="3" class="free"><span class="ans s">Ａ 送った人が、相手が読んだことを知ることができるようにする<br>Ｂ 送る人が、わるい言葉を送る前に気づいて直せるようにする<br>Ｃ 受け取る人が、本当に友達からのメッセージか確かめられるようにする</span></td></tr>
+      <tr><th>制約条件<br><span class="note">必ず守ること</span></th><td colspan="3" class="cond"><span class="note">設計を書き終えたら、1 つずつ見直す。守れる設計なら □ に ✓</span><br>
+        <span class="chk-box">□<span class="ans chk-tick">✓</span></span> 第 7・8 時の 2 時間で作れる　<span class="chk-box">□<span class="ans chk-tick">✓</span></span> 相手や自分の情報を守れる　<span class="chk-box">□<span class="ans chk-tick">✓</span></span> 使う人がいやな気持ちにならない<br>
+        □ そのほか（<span class="blank w3"><span class="ans s">例：Ｃ 合言葉を画面に出さない</span></span>）</td></tr>
+      <tr class="io"><th rowspan="2" style="text-align:left;width:34mm"><span class="sn">3</span>必要な機能<br><span class="note">チャット全体で<br>何をどう動かすか</span></th>
+        <th class="i">入力（働きかけ）</th><th class="p">処理</th><th class="o">出力（応答）</th></tr>
+      <tr><td style="height:20mm;background:#f6fbf3"><span class="ans s">Ａ 受け取った人がスプライトを押す<br>Ｂ 送る人がメッセージを入力する<br>Ｃ 送る人が合言葉とメッセージを入力する</span></td><td style="background:#f6f9fd"><span class="ans s">Ａ 押されたら「既読」を送り返す<br>Ｂ NG ワードのリストに入っているか調べる<br>Ｃ 合言葉が合っているか調べる</span></td><td style="background:#fefaf4"><span class="ans s">Ａ 送った側に「既読」と出る<br>Ｂ 入っていれば送らずに注意、なければ送る<br>Ｃ 合えば相手に表示、ちがえば送らない</span></td></tr>
+      <tr><th>使用する<br>メディア</th><td colspan="3">
+        <span class="note">使うものに○ →</span>　<b><span class="pick">文字</span>　・　<span class="pick">音</span>　・　絵（静止画）　・　動き（アニメーション）</b><br>
+        <span class="note">組み合わせると、使う人にとって何がよくなるか：</span>
+        <div class="ex"><span class="ans s">例：文字だけだと画面を見ていないと気づかないが、音も鳴らすと届いたことにすぐ気づける</span></div>
+        <div class="rules"><div></div></div></td></tr>
+      <tr class="design"><th colspan="2">全体構成のイメージ（ステージの絵）</th><th colspan="2">アクティビティ図（送る側／受ける側。大事な所だけでよい）</th></tr>
+      <tr class="design"><td colspan="2"><span class="ans s">例：左にシマラビ、右にシマネコ。それぞれの吹き出しにメッセージ<br>Ａ 読んだら相手側に「既読」の文字　Ｂ 注意は赤い吹き出し　Ｃ 合言葉は「聞いて待つ」で入力</span></td><td colspan="2"><span class="ans s">送る側：入力 → ひし形 → 送る（メッセージを送る）／受ける側：受け取ったら表示<br>Ａ 受ける側：押された？ → はい：「既読」を送る　送る側：既読を受け取ったら「既読」と言う<br>Ｂ 送る側：NG ワードが入っている？ → はい：「その言葉はやめよう」／いいえ：送る<br>Ｃ 送る側：合言葉が合っている？ → はい：送る／いいえ：「合言葉がちがいます」</span></td></tr>
+      <tr class="friends"><th colspan="2">友達の意見</th><th colspan="2">意見を聞いて、設計で改善するところ</th></tr>
+      <tr class="friends"><td colspan="2"><span class="ans s">Ａ だれが読んだか分かるとよい　Ｂ 「ばかやろう」でも止まる？<br>Ｃ 合言葉が画面に見えたらこまる</span></td><td colspan="2"><span class="ans s">Ａ 「シマネコがよんだ」のように名前を付けて返す　Ｂ 長い言葉でも試す（第 9 時の改善へ）<br>Ｃ 合言葉は言わせず、合っているかだけ調べる</span></td></tr>
+    </table>
+
+    <div class="task">
+      <div class="tno">課題⑦</div>
+      <div class="tbody">設計シートを完成させ、<b>ほかの班の人に 1 つ意見をもらって</b>、直すところを書く。</div>
+    </div>
+
+    <div class="foot-eval">
+      <div class="reflect">
+        <span class="lbl">ふりかえり</span>
+        <span class="stars">（できた度：５ ４ ３ ２ １ に○）</span>
+        <div class="rules"><div></div></div>
+      </div>
+      <div class="teacher"><b>先生の確認</b><div class="sp"></div></div>
+    </div>
+
+    <div class="teacher-note">
+      <b>教員用メモ｜8 ページ（評価の中心：思考・判断・表現）</b><br>
+      ・上の帯は単元全体の<b>問題解決の流れ</b>（学習指導要領の解説にある技術分野の流れを、生徒の言葉にしたもの）。
+      7 ページが 2、このページが 3、9 ページが 4、10・11 ページが 5。<br>
+      ・記入の順は <b>上から下</b>。いちばん上の「だれの・何のための作品？」と 1・2 は、<b>7 ページから写すだけ</b>。ここで考え直さない。<br>
+      ・やりたいことが多い班は、<b>「制約条件」</b>で 1 つに絞らせる。<br>
+      ・入力・処理・出力が埋まらない班は作るものが決まっていない。手順の図は<b>送る側／受ける側の 2 レーン</b>（4・5 ページが手本）。<br>
+      ・画面の絵と図は、<b>全部描けなくてよい</b>。自分が足す所だけ描けていれば、制作に進める。赤字の例は Ａ・Ｂ・Ｃ の 3 通り。
+    </div>
+  </div>
+
+  <div class="foot">
+    中学校 技術・家庭科〈技術分野〉「双方向性のあるコンテンツのプログラミングによる問題解決」ワークシート<b>（案）</b>　スモウルビー・オン・中学校<br>
+    https://smalruby.app ／ この教材は <b>CC0 1.0（パブリックドメイン）</b>です。自由にコピー・改変・配布できます（出典表示は不要）
+  </div>
+</section>
+
+
+<!-- ===== 9 ページ: 制作とデバッグ（元の 8 ページ） ===== -->
+<section class="sheet dense">
+  <div class="banner"><span class="unit">双方向コンテンツ</span>スモウルビー・オン・中学校</div>
+  <div class="head">
+    <div class="num">9</div>
+    <div class="title">チャットを作ろう（制作とデバッグ）<span class="hour">（第 7・8 時）</span></div>
+  </div>
+  <div class="name-line"><span></span> 年 <span></span> 組 <span></span> 番　氏名 <span class="nm"></span>　参加コード <span class="cd"></span></div>
+
+  <div class="sheet-inner">
+    <div class="goal"><span class="lbl">今日のめあて</span>
+      設計シートのとおりに作り、<b>少し作るたびに動かして確かめ、思ったとおりに動かないところを直す（デバッグ）</b>。</div>
+
+    <div class="steps"><span class="st"><b>1</b>問題の発見</span><span class="ar">→</span><span class="st"><b>2</b>課題の設定</span><span class="ar">→</span><span class="st"><b>3</b>設計・計画</span><span class="ar">→</span><span class="st now"><b>4</b>制作</span><span class="ar">→</span><span class="st"><b>5</b>評価、改善・修正</span><span class="loop">5 で見つけた新しい問題は、1〜4 にもどして直す</span></div>
+
+    <h2 class="sec">1. 作るときのきまり</h2>
+    <table>
+      <tr><td style="width:50%">
+        ・<b>04_チャット基本</b>から、<b>いちばん小さい形</b>を自分で作る<br>
+        ・手が止まったら、<b>レッスン 5</b> から近いものを探して参考にしてよい<br>
+        ・ほかの班のワークシートや画面を<b>見てよい</b>
+      </td><td>
+        ・作品名は <b>05_◯◯チャット</b>（◯◯は、だれの・何のためが分かる名前）<br>
+        ・<b>第 8 時は、隣の人に使ってもらう</b>（説明しないで、だまって見る）<br>
+        ・動かなくても<b>とちゅうで提出する</b>（クラスの課題の「作品を提出」から）
+      </td></tr>
+    </table>
+
+    <h2 class="sec">2. 少しずつ作って確かめよう</h2>
+    <p class="lead"><b>ブロックを少し足す → 動かす → 設計シートのアクティビティ図と同じ動きか見る → ちがったら直す</b>、をくり返します。
+    送る側と受ける側の<b>両方</b>で確かめましょう。うまくいかなかったことと、直したことを書きます。</p>
+    <table>
+      <tr><th style="width:8mm">#</th><th>どうなってしまった？（症状・隣の人が止まった所）</th><th>なぜ？（原因）</th><th>どう直した？</th></tr>
+      <tr><td style="text-align:center">1</td><td style="height:13mm"><span class="ans s">例：相手の画面にメッセージが出ない</span></td><td><span class="ans s">変数を「このスプライトのみ」で作っていた</span></td><td><span class="ans s">「すべてのスプライト用」で作り直した</span></td></tr>
+      <tr><td style="text-align:center">2</td><td style="height:13mm"><span class="ans s">例：既読が返ってこない</span></td><td><span class="ans s">送るメッセージと受け取るメッセージの名前がちがっていた</span></td><td><span class="ans s">同じ名前の「シマネコがよんだ」にそろえた</span></td></tr>
+      <tr><td style="text-align:center">3<br><span class="note">隣</span></td><td style="height:13mm"><span class="ans s">例：隣の人が、合言葉をどこに入れるか分からず止まった</span></td><td><span class="ans s">「合言葉は？」と聞く前に、説明が無かった</span></td><td><span class="ans s">「2 人で決めた合言葉を入れてね」と言うようにした</span></td></tr>
+    </table>
+    <p class="note">デバッグでよくある原因：①変数を「このスプライトのみ」で作っている　②メッセージの名前がちがう
+    　③グループの接続が切れている　④送る側と受ける側のプログラムが同じになっている</p>
+
+    <h2 class="sec">3. 安全・適切に作れているか確かめよう</h2>
+    <table>
+      <tr><td><span class="chk-box">□<span class="ans chk-tick">✓</span></span> だれかの<b>個人の情報</b>を、許可なく入れたり送ったりしない</td>
+        <td><span class="chk-box">□<span class="ans chk-tick">✓</span></span> 相手がいやな気持ちになる言葉を<b>自動で送らない</b></td></tr>
+      <tr><td><span class="chk-box">□<span class="ans chk-tick">✓</span></span> 何回送っても、まちがった入力をしても、<b>止まったりこわれたりしない</b></td>
+        <td><span class="chk-box">□<span class="ans chk-tick">✓</span></span> 設計シートの<b>制約条件</b>を守れている</td></tr>
+    </table>
+
+    <h2 class="sec">4. できたところ・できなかったところ</h2>
+    <table>
+      <tr><th style="width:54mm">作ろうとした機能</th><th style="width:26mm">できた？</th><th>できなかった場合、どうしたかったか</th></tr>
+      <tr><td style="height:11mm"><span class="ans s">例：受け取ったら音を鳴らす</span></td><td style="text-align:center"><span class="pick">○</span> ・ △ ・ ×</td><td><span class="ans s">（できた）</span></td></tr>
+      <tr><td style="height:11mm"><span class="ans s">例：押したら「既読」を返す</span></td><td style="text-align:center"><span class="pick">○</span> ・ △ ・ ×</td><td><span class="ans s">（できた）</span></td></tr>
+      <tr><td style="height:11mm"><span class="ans s">例：NG ワードを入れたら送らない</span></td><td style="text-align:center">○ ・ <span class="pick">△</span> ・ ×</td><td><span class="ans s">「ばか」は止まるが「ばかやろう」は止まらない。長い言葉の中にあっても止めたかった</span></td></tr>
+    </table>
+
+    <div class="task">
+      <div class="tno">課題⑧</div>
+      <div class="tbody">作ったチャットを提出する（とちゅうでもよい）。作品名 <b>05_◯◯チャット</b>。</div>
+    </div>
+
+    <div class="foot-eval">
+      <div class="reflect">
+        <span class="lbl">ふりかえり</span>
+        <span class="stars">（できた度：５ ４ ３ ２ １ に○）</span>
+        <div class="rules"><div></div></div>
+      </div>
+      <div class="teacher"><b>先生の確認</b><div class="sp"></div></div>
+    </div>
+
+    <div class="teacher-note">
+      <b>教員用メモ｜9 ページ（評価の中心：知識・技能）</b><br>
+      ・問題解決の流れの <b>4（制作）</b>。一度に全部作ってから動かすと原因が分からなくなるので、
+      <b>少し足したら動かす</b>習慣をつけさせる。<br>
+      ・<b>「できなかった場合、どうしたかったか」の欄が評価上とても重要</b>。技能が届かなくても、
+      やりたかったことを言葉で説明できていれば「思考・判断・表現」で評価できる。<br>
+      ・先生が全部の不具合を直せる必要はない。<b>「症状・原因・直し方」を生徒が書けているか</b>を見ればよい。<br>
+      ・3 の確かめは、ネットワークを使うプログラムを<b>安全・適切に作る</b>ための観点。✓ が付かない項目は、次の時間の改善の候補にしてよい。<br>
+      ・<b>作品の名前に、個人情報を入れさせない。</b> 「だれの」は、名前ではなく年や立場で書く（例：60 代の人のためのチャット）。名前・学校・連絡先は書かない。アプリは止めてくれないので、出す前に声をかける。<br>
+      ・作品の名前は、先生の画面に一覧で出る。教室に映すときは、先に目を通す。<br>
+      ・「なぜ書かないのか」を生徒に言わせるとよい。生成 AI に個人情報を入れないのと同じ理由だと気づかせる。<br>
+      ・机の間を回るときは、<b>「これは、だれが、いつ使うの？」</b>と聞く。<b>第 8 時に隣の人に使ってもらう</b>と、自分では動いていたものにも直す所が見つかる。<br>
+      ・時間内に完成しない班が普通。<b>とちゅう提出を認める</b>と、次の時間の評価活動が成立する。
+    </div>
+  </div>
+
+  <div class="foot">
+    中学校 技術・家庭科〈技術分野〉「双方向性のあるコンテンツのプログラミングによる問題解決」ワークシート<b>（案）</b>　スモウルビー・オン・中学校<br>
+    https://smalruby.app ／ この教材は <b>CC0 1.0（パブリックドメイン）</b>です。自由にコピー・改変・配布できます（出典表示は不要）
+  </div>
+</section>
+
+
+<!-- ===== 10 ページ: 評価（元の 9 ページ） ===== -->
+<section class="sheet">
+  <div class="banner"><span class="unit">双方向コンテンツ</span>スモウルビー・オン・中学校</div>
+  <div class="head">
+    <div class="num">10</div>
+    <div class="title">困っている人の役になって評価しよう<span class="hour">（第 9 時 前半）</span></div>
+  </div>
+  <div class="name-line"><span></span> 年 <span></span> 組 <span></span> 番　氏名 <span class="nm"></span>　参加コード <span class="cd"></span></div>
+
+  <div class="sheet-inner">
+    <div class="goal"><span class="lbl">今日のめあて</span>
+      <b>困っている人の役</b>でほかの班のチャットを使い、困りごとが減ったかと、改善するところを見つける。</div>
+
+    <div class="steps"><span class="st"><b>1</b>問題の発見</span><span class="ar">→</span><span class="st"><b>2</b>課題の設定</span><span class="ar">→</span><span class="st"><b>3</b>設計・計画</span><span class="ar">→</span><span class="st"><b>4</b>制作</span><span class="ar">→</span><span class="st now"><b>5</b>評価、改善・修正</span><span class="loop">5 で見つけた新しい問題は、1〜4 にもどして直す</span></div>
+    <h2 class="sec">1. やり方</h2>
+    <table>
+      <tr><td>
+        ① 班の<b>半分の人</b>が、別の班へ移動する（先生の指示にしたがう）<br>
+        ② 移動した人は、まず<b>その班の人から説明を聞く</b>（1 分）<br>
+        ③ 移動した人は、<b>「困っている人」の役</b>になって使う。<b>思ったことを声に出す</b>（3 分）<br>
+        　 作った人は、使い始めたら<b>口を出さずに見る</b>。手が止まった所を 3 に書く<br>
+        ④ 使った人が下の表に<b>評価を書く</b>（3 分）<br>
+        ⑤ 役わりを入れ替えて、もう一度おこなう
+      </td></tr>
+    </table>
+    <div class="rule"><b>説明のこつ</b>　作り方ではなく、<b>使う人の話</b>をする。この 3 つだけでよい。<br>「これは、<b>（だれ）</b>が、<b>（どんなとき）</b>に使うチャットです。」→「まず、<b>ここを押して</b>ください。」→「では、使ってみてください。」</div>
+    <div class="warn"><b>書き方のきまり</b>：直すところは「ダメ」で終わらせず、<b>「◯◯を△△のようにしてほしい」</b>と、
+    どうしたいかまで書きます。</div>
+
+    <h2 class="sec">2. 使ってみた班の評価</h2>
+    <table>
+      <tr>
+        <th style="width:22mm">評価の観点</th>
+        <th style="width:52mm">よかったところ</th>
+        <th>直したほうがよいところ（◯◯を△△のようにしてほしい）</th>
+      </tr>
+      <tr style="background:#fffdf0"><td><b>問題の解決</b><br><span class="note">困りごとは減った？</span></td><td style="height:13mm"><span class="ans s">例：お金の話が来ても、合言葉で一度止まれたので安心した</span></td><td><span class="ans s">例：合言葉を忘れたとき、どうすればよいかを出してほしい</span></td></tr>
+      <tr><td><b>便利さ</b><br><span class="note">社会からの要求</span></td><td style="height:13mm"><span class="ans s">例：届いたときに音が鳴るので、すぐ気づける</span></td><td><span class="ans s">例：だれが読んだかを、名前で出してほしい</span></td></tr>
+      <tr><td><b>快適さ</b><br><span class="note">使いやすさ</span></td><td style="height:13mm"><span class="ans s">例：吹き出しが大きくて読みやすい</span></td><td><span class="ans s">例：前のメッセージも見られるように、リストで残してほしい</span></td></tr>
+      <tr><td><b>安全</b><br><span class="note">安全性・セキュリティ</span></td><td style="height:13mm"><span class="ans s">例：合言葉がないと送れないので安心</span></td><td><span class="ans s">例：合言葉を入力するとき、画面に見えないようにしてほしい</span></td></tr>
+      <tr><td><b>モラル</b><br><span class="note">情報の倫理</span></td><td style="height:13mm"><span class="ans s">例：わるい言葉を送ろうとすると注意してくれる</span></td><td><span class="ans s">例：「ばかやろう」のような長い言葉でも止めてほしい</span></td></tr>
+      <tr><td><b>そのほか</b></td><td style="height:11mm"><span class="ans s">例：キャラクターがかわいい</span></td><td><span class="ans s">例：連打しても 1 回だけ送るようにしてほしい</span></td></tr>
+    </table>
+    <p class="note">相手の班（　　　班／　　　　　　　　　　さん）　　自分が使ったチャットの名前（　　　　　　　　　　　　　）<br><span class="ans s">例：3 班／山田 さくら さん　　チャットの名前：本人かたしかめるチャット</span></p>
+
+    <h2 class="sec">3. 自分の班が言われたこと・使う人の手が止まった所（メモ）</h2>
+    <div class="write lg"><div class="ex"><span class="ans s">例：音で気づけるのはよい。だれが読んだか分からないので、名前を出してほしい。「ばかやろう」が送れてしまった。連打すると何回も届く</span></div><div class="rules"><div></div><div></div></div></div>
+
+    <div class="foot-eval">
+      <div class="reflect">
+        <span class="lbl">ふりかえり</span>
+        <span class="stars">（できた度：５ ４ ３ ２ １ に○）</span>
+        <div class="rules"><div></div></div>
+      </div>
+      <div class="teacher"><b>先生の確認</b><div class="sp"></div></div>
+    </div>
+
+    <div class="teacher-note">
+      <b>教員用メモ｜10 ページ</b><br>
+      ・ソフトウェアの説明は、だれもしたことがない。<b>始める前に、先生が 1 つ見本の説明をする</b>。「こう動くはず」まで話すと、使う人が迷う所が見えなくなるので、「使ってみてください」で止める。<br>
+      ・入れ替えの目的は <b>「作った本人以外が使うと、新しい問題が見える」</b>ことの体験。役は、先生がしてもよい。
+      班をシャッフルする時間が惜しい場合は、<b>隣の班と 2 班ペアで交換</b>するだけでもよい。<br>
+      ・「ダメ出しで終わらせない」ルールがないと人間関係のトラブルになりやすい。
+      <b>「◯◯を△△のようにしてほしい」の型を板書</b>しておく。<br>
+      ・<b>家の人などに使ってもらった生徒がいれば</b>、始めにその反応を話してもらう。クラスで本当にあったもめごとは演じない。やりたくない人は、見る役にする。<br>
+      ・評価の観点は 1 ページと同じ 4 つ。<b>単元を通して同じ観点を使い回す</b>のがポイント。
+    </div>
+  </div>
+
+  <div class="foot">
+    中学校 技術・家庭科〈技術分野〉「双方向性のあるコンテンツのプログラミングによる問題解決」ワークシート<b>（案）</b>　スモウルビー・オン・中学校<br>
+    https://smalruby.app ／ この教材は <b>CC0 1.0（パブリックドメイン）</b>です。自由にコピー・改変・配布できます（出典表示は不要）
+  </div>
+</section>
+
+
+<!-- ===== 11 ページ: 改善・修正（元の 10 ページ） ===== -->
+<section class="sheet">
+  <div class="banner"><span class="unit">双方向コンテンツ</span>スモウルビー・オン・中学校</div>
+  <div class="head">
+    <div class="num">11</div>
+    <div class="title">改善・修正しよう<span class="hour">（第 9 時 後半・第 10 時）</span></div>
+  </div>
+  <div class="name-line"><span></span> 年 <span></span> 組 <span></span> 番　氏名 <span class="nm"></span>　参加コード <span class="cd"></span></div>
+
+  <div class="sheet-inner">
+    <div class="goal"><span class="lbl">今日のめあて</span>
+      評価をもとに<b>改善・修正するところを決めて直し</b>、<b>だれが、どう変わったか</b>を伝える。</div>
+
+    <h2 class="sec">1. 改善・修正すること（1 つに決める）</h2>
+    <table>
+      <tr><th style="width:40mm">直すこと</th><td colspan="2" style="height:13mm"><span class="ans s">例：合言葉を 3 回までためせるようにする</span></td></tr>
+      <tr><th>なぜ直すのか<br><span class="note">（どの評価をうけて）</span></th><td colspan="2" style="height:13mm"><span class="ans s">例：困っている人の役の人が、合言葉を 1 回まちがえて使えなくなったから</span></td></tr>
+      <tr><th>そのために必要な<br><b>知識・技能</b><br><span class="note">プログラムで実現したいこと</span></th>
+        <td colspan="2" style="height:19mm"><span class="note">例：リストの中身を 1 つずつ調べるくり返しのしかた／時間をはかる方法／文字をつなげる方法</span><br><span class="ans s">例：合うまで聞き直す、くり返しのしかた。何回聞いたかを数える変数</span></td></tr>
+    </table>
+
+    <h2 class="sec">2. 直す前と、直したあと</h2>
+    <table><tr><th style="width:50%">直す前</th><th>直したあと</th></tr><tr><td style="height:36mm"><span class="ans s">合言葉が 1 回ちがうと「合言葉がちがいます」と言って終わった</span></td><td><span class="ans s">3 回まで聞き直し、それでもちがえば「電話で確かめて」と言う</span></td></tr></table>
+    <p class="lead" style="margin-top:1.4mm"><b>使った人は、どう変わった？</b> <span class="blank" style="min-width:128mm"><span class="ans s">あわてずに、もう一度入れられた</span></span></p>
+    <h2 class="sec">3. 世の中のメッセージアプリと比べよう<span class="note">（時間があれば）</span></h2>
+    <table>
+      <tr><th style="width:36mm">世の中のアプリの機能<br><span class="note">（LINE・Instagram など）</span></th>
+        <th style="width:30mm">自分たちのチャットに<br>ある？</th><th>なぜその機能があるのだろう（何の問題を解決している？）</th></tr>
+      <tr><td>既読の表示</td><td style="text-align:center"><span class="pick">ある</span> ・ ない</td><td style="height:11mm"><span class="ans s">例：送った人が、相手が読んだか分かって安心できるようにするため</span></td></tr>
+      <tr><td>通知</td><td style="text-align:center"><span class="pick">ある</span> ・ ない</td><td style="height:11mm"><span class="ans s">例：メッセージが届いたことに、画面を見ていなくても気づけるようにするため</span></td></tr>
+      <tr><td>グループ（3 人以上）</td><td style="text-align:center">ある ・ <span class="pick">ない</span></td><td style="height:11mm"><span class="ans s">例：クラスや部活など、何人かに 1 回で同じことを伝えられるようにするため</span></td></tr>
+      <tr><td style="height:11mm"><span class="ans s">例：スタンプ</span></td><td style="text-align:center">ある ・ <span class="pick">ない</span></td><td><span class="ans s">例：文字だけでは伝わりにくい気持ちを、絵ですぐ伝えられるようにするため</span></td></tr>
+    </table>
+
+    <div class="task">
+      <div class="tno">課題⑨</div>
+      <div class="tbody">改善したチャットを提出する。作品名 <b>06_◯◯チャット改良版</b>。発表では<b>「だれが、何に困り、何が変わったか」</b>を言う。</div>
+    </div>
+
+    <div class="foot-eval">
+      <div class="reflect">
+        <span class="lbl">ふりかえり</span>
+        <span class="stars">（できた度：５ ４ ３ ２ １ に○）</span>
+        <div class="rules"><div></div></div>
+      </div>
+      <div class="teacher"><b>先生の確認</b><div class="sp"></div></div>
+    </div>
+
+    <div class="teacher-note">
+      <b>教員用メモ｜11 ページ</b><br>
+      ・時間が足りない場合、<b>「3. 世の中のアプリと比べよう」は省いてよい</b>。1・2 だけで D(2)イの評価は成立する。<br>
+      ・<b>1 回以上直したこと</b>を評価する。うまく直らなくても、何を試したかが書けていればよい。<br>
+      ・「必要な知識・技能を言葉で書く」は、<b>実装できなくても評価できる</b>ようにするための欄。
+      要件「そのために必要な知識、技能を言葉で表す」に対応している。<br>
+      ・直し方で止まったら、<b>レッスン 5 の「さらに工夫するなら」</b>が手がかりになる。<br>
+      ・作品の名前を書き直すときも、個人情報を入れないことを、もう一度確かめる。
+    </div>
+  </div>
+
+  <div class="foot">
+    中学校 技術・家庭科〈技術分野〉「双方向性のあるコンテンツのプログラミングによる問題解決」ワークシート<b>（案）</b>　スモウルビー・オン・中学校<br>
+    https://smalruby.app ／ この教材は <b>CC0 1.0（パブリックドメイン）</b>です。自由にコピー・改変・配布できます（出典表示は不要）
+  </div>
+</section>
+
+
+<!-- ===== 12 ページ: まとめ（元の 11 ページ） ===== -->
+<section class="sheet" style="page-break-after:auto">
+  <div class="banner"><span class="unit">双方向コンテンツ</span>スモウルビー・オン・中学校</div>
+  <div class="head">
+    <div class="num">12</div>
+    <div class="title">単元のまとめ<span class="hour">（第 10 時 まとめ）</span></div>
+  </div>
+  <div class="name-line"><span></span> 年 <span></span> 組 <span></span> 番　氏名 <span class="nm"></span>　参加コード <span class="cd"></span></div>
+
+  <div class="sheet-inner">
+    <h2 class="sec">1. 問題解決の流れをまとめよう（空欄をうめる）</h2>
+    <table class="flow">
+      <tr><td>
+        <b>１　問題の（<span class="ans-in" style="min-width:16mm"><span class="ans">発見</span></span>）と課題の（<span class="ans-in" style="min-width:16mm"><span class="ans">設定</span></span>）</b><br>
+        　① 問題の（<span class="ans-in" style="min-width:16mm"><span class="ans">発見</span></span>）……だれかの困りごとを、なぜ起きたかまで考えて見つける<br>
+        　② 課題の（<span class="ans-in" style="min-width:16mm"><span class="ans">設定</span></span>）……だれが、どんなときに、何をできるようにするかを決める<br><br>
+        <b>２　設計・制作</b><br>
+        　① （<span class="ans-in" style="min-width:16mm"><span class="ans">設計</span></span>）……必要な機能を、<b>入力・処理・出力</b>で考える<br>
+        　② 詳細設計……１〜２①の流れを（<span class="ans-in" style="min-width:30mm"><span class="ans">アクティビティ図</span></span>）にまとめる<br>
+        　③ 設計シートをもとに制作する（作って確かめることをくり返す）<br><br>
+        <b>３　評価、改善・修正</b><br>
+        　① 使ってもらって、問題が解決できたか（<span class="ans-in" style="min-width:16mm"><span class="ans">評価</span></span>）する<br>
+        　② （<span class="ans-in" style="min-width:16mm"><span class="ans">改善</span></span>）する。新しい問題が見つかれば、１か２にもどる
+      </td></tr>
+      <tr><td class="note">語群：発見　設定　設計　検討　評価　改善　アクティビティ図</td></tr>
+    </table>
+
+    <h2 class="sec">2. 自己評価</h2>
+    <table>
+      <tr><th>　</th><th style="width:66mm">できたか</th></tr>
+      <tr><td>① 双方向性のあるコンテンツのしくみを説明できる</td><td style="text-align:center">よくできた・<span class="pick">できた</span>・あまり・全く</td></tr>
+      <tr><td>② 入力・処理・出力を考えて設計できた（アクティビティ図）</td><td style="text-align:center">よくできた・<span class="pick">できた</span>・あまり・全く</td></tr>
+      <tr><td>③ プログラムを作り、動かないところを直せた</td><td style="text-align:center">よくできた・<span class="pick">できた</span>・あまり・全く</td></tr>
+      <tr><td>④ 技術の見方・考え方を働かせて、課題を設定できた</td><td style="text-align:center">よくできた・<span class="pick">できた</span>・あまり・全く</td></tr>
+      <tr><td>⑤ 評価をもとに、改善するところを考えられた</td><td style="text-align:center">よくできた・<span class="pick">できた</span>・あまり・全く</td></tr>
+    </table>
+    <p class="note">※技術の見方・考え方……<b>社会からの要求、安全性、環境への負荷、経済性</b>の視点で最適化を考えること</p>
+
+    <h2 class="sec">3. この単元で学んだこと（だれが、どう変わった？ これからに活かしたいことは？）</h2>
+    <div class="write xl" style="min-height:52mm"><div class="ex"><span class="ans s">例：チャットは、入力した文字が変数に入り、ネットワークで相手のコンピューターに届いて表示されるしくみだと分かった。作った本人以外に使ってもらうと、なりすましやわるい言葉など、自分では気づかない問題が見つかった。これからメッセージアプリを使うときは、既読や通知がどんな問題を解決しているかを考え、相手がいやな気持ちにならない使い方をしたい。</span></div><div class="rules"><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div><div></div></div></div>
+
+    <div class="teacher-note">
+      <b>教員用メモ｜12 ページ</b><br>
+      ・1 の解答：発見／設定／発見／設定／設計／アクティビティ図／評価／改善<br>
+      ・<b>このワークシートに成績の記録欄は置いていない</b>（評定のしかたは学校で決める）。
+      参考としてワークシートから見取るなら、次のページだけ見れば足りる：<br>
+      　<b>知識・技能</b>＝3・4・5・6・9 ページ（課題②〜⑤の提出、用語の穴埋め、デバッグの記録）<br>
+      　<b>思考・判断・表現</b>＝1・7・8・10・11 ページと困りごとカード（問題の発見、課題の設定、設計シート、評価、改善・修正）<br>
+      　<b>主体的に学習に取り組む態度</b>＝各ページの「ふりかえり」と 0・12 ページ（めあてと学んだこと）<br>
+      ・評価規準とルーブリックは別紙（単元の先生用の資料 teacher/rubric.pdf）。
+    </div>
+  </div>
+
+  <div class="foot">
+    中学校 技術・家庭科〈技術分野〉「双方向性のあるコンテンツのプログラミングによる問題解決」ワークシート<b>（案）</b>　スモウルビー・オン・中学校<br>
+    https://smalruby.app ／ この教材は <b>CC0 1.0（パブリックドメイン）</b>です。自由にコピー・改変・配布できます（出典表示は不要）
+  </div>
+</section>
+
+</body>
+</html>

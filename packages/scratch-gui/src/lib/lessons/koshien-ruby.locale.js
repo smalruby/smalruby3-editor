@@ -81,7 +81,7 @@ export const ja = {
     'gui.lessons.lesson.koshien-ruby-l2.name': '手でゴールまで進めよう',
     [`${C}koshien-ruby-l2-by-hand.name`]: '手でゴールまで進めよう',
     [`${C}koshien-ruby-l2-by-hand.task`]:
-        'ルビータブのツールバーの ▶ で、命令を 1 つずつ動かしてゴールまで進もう。調べる → 移動の予約 → ターンを終了する、の順だよ',
+        'ルビータブのツールバーの ▶ で、命令を 1 つずつ動かして確かめよう。慣れたら、1 ターンずつ動かしてゴールまで進もう。調べる → 移動の予約 → ターンを終了する、の順だよ',
     [`${C}koshien-ruby-l2-by-hand.step1`]: '接続のプログラムが入っているよ。まず、ゲームにつなごう。',
     [`${C}koshien-ruby-l2-by-hand.step2`]:
         '接続のプログラムの行にカーソルを置いて、ツールバーの ▶ を押そう。▶ は、カーソルのある行のスクリプトを動かすよ。',
@@ -372,7 +372,7 @@ export const jaHira = {
     'gui.lessons.lesson.koshien-ruby-l2.name': 'てで ゴールまで すすめよう',
     [`${C}koshien-ruby-l2-by-hand.name`]: 'てで ゴールまで すすめよう',
     [`${C}koshien-ruby-l2-by-hand.task`]:
-        'ルビータブの ツールバーの ▶ で、めいれいを 1 つずつ うごかして ゴールまで すすもう。しらべる → いどうの よやく → ターンを しゅうりょうする、の じゅんだよ',
+        'ルビータブの ツールバーの ▶ で、めいれいを 1 つずつ うごかして たしかめよう。なれたら、1 ターンずつ うごかして ゴールまで すすもう。しらべる → いどうの よやく → ターンを しゅうりょうする、の じゅんだよ',
     [`${C}koshien-ruby-l2-by-hand.step1`]: 'せつぞくの プログラムが はいって いるよ。まず、ゲームに つなごう。',
     [`${C}koshien-ruby-l2-by-hand.step2`]:
         'せつぞくの プログラムの ぎょうに カーソルを おいて、ツールバーの ▶ を おそう。▶ は、カーソルの ある ぎょうの スクリプトを うごかすよ。',
@@ -659,7 +659,7 @@ export const en = {
     'gui.lessons.lesson.koshien-ruby-l2.name': 'Reach the goal by hand',
     [`${C}koshien-ruby-l2-by-hand.name`]: 'Reach the goal by hand',
     [`${C}koshien-ruby-l2-by-hand.task`]:
-        'Run the commands one at a time with ▶ in the toolbar of the Ruby tab and reach the goal. Look around, book a move, then end the turn',
+        'Run the commands one at a time with ▶ in the toolbar of the Ruby tab to see what each one does. Once you are used to it, run one turn at a time and reach the goal. Look around, book a move, then end the turn',
     [`${C}koshien-ruby-l2-by-hand.step1`]: 'The connect program is there. First, connect to the game.',
     [`${C}koshien-ruby-l2-by-hand.step2`]:
         'Put the cursor on the line of the connect program and click ▶ in the toolbar. ▶ runs the script on the line of the cursor.',
@@ -685,10 +685,11 @@ export const en = {
     [`${C}koshien-ruby-l3-join.step3`]:
         'koshien.player_x is a number. + cannot join a number and text, so make it text with to_s first. (koshien.player_x + 1).to_s adds, then makes text.',
     [`${C}koshien-ruby-l3-join.step4`]:
-        '"#{x}:#{y}" puts the values in #{ } into the text (interpolation): no to_s or + needed. Repeat 5 times with 5.times do ... end. Going down adds 1 to y.',
+        // { } は ICU の引数の印なので、' で囲んで文字にする（画面には ' は出ない）
+        "\"#'{x}':#'{y}'\" puts the values in #'{ }' into the text (interpolation): no to_s or + needed. Repeat 5 times with 5.times do ... end. Going down adds 1 to y.",
     [`${C}koshien-ruby-l3-join.step5`]: 'Run it with the green flag. Reach the goal and it is done!',
     [`${C}koshien-ruby-l3-join.debug1`]:
-        'Interpolation becomes the "join" blocks. Check that the text starts and ends with ", and that each #{ has its }.',
+        'Interpolation becomes the "join" blocks. Check that the text starts and ends with ", and that each #\'{ has its }\'.',
     [`${C}koshien-ruby-l3-join.debug2`]:
         'The log shows the position you tried to move to. If it is like "41:2", check that you add 1 before making it text.',
     [`${C}koshien-ruby-l3-split.name`]: 'Split a position',

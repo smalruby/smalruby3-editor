@@ -239,7 +239,7 @@ smalruby3-editor で、App の持ち主のほかの開発者も自分の autopil
 - autopilot を使う開発者には、smalruby3-editor の **write の権限**を付ける。autopilot は write 以上の人の書き込みだけを
   人間の指示として読み、develop のルールセットの Approve も write 以上の人でないと数えられない。
 - 各開発者の daemon は、**自分の GitHub の login を担当にして**動かす（`AUTOPILOT_ASSIGNEE`。
-  `docs/autopilot/README.md` の「enroll モデル」）。daemon は自分が担当の Issue だけを処理するので、同じ Project で取り合わない。
+  `docs/autopilot/scheduling.md` の「enroll モデル」）。daemon は自分が担当の Issue だけを処理するので、同じ Project で取り合わない。
 
 ### なぜ人ごとに別の鍵か
 

@@ -4,6 +4,10 @@ import {render} from '@testing-library/react';
 import VM from '@smalruby/scratch-vm';
 
 import vmListenerHOC from '../../../src/lib/vm-listener-hoc.jsx';
+// === Smalruby: Start of close connection lost alerts ===
+import {createStore} from 'redux';
+import alertsReducer, {showStandardAlert} from '../../../src/reducers/alerts';
+// === Smalruby: End of close connection lost alerts ===
 import '@testing-library/jest-dom';
 
 describe('VMListenerHOC', () => {
@@ -245,4 +249,64 @@ describe('VMListenerHOC', () => {
         });
     });
     // === Smalruby: End of checkboxes by Space ===
+
+    // === Smalruby: Start of close connection lost alerts ===
+    describe('connection lost alerts', () => {
+        let connected;
+        let realStore;
+        let view;
+
+        const shownIds = () => realStore.getState().scratchGui.alerts.alertsList.map(a => a.alertId || a.extensionId);
+
+        beforeEach(() => {
+            connected = {meshV2: false, microbit: false};
+            Object.keys(connected).forEach(id => {
+                vm.runtime.registerPeripheralExtension(id, {isConnected: () => connected[id]});
+            });
+            const scratchGui = {mode: {}, modals: {}, vm};
+            realStore = createStore((state, action) => ({
+                scratchGui: {...scratchGui, alerts: alertsReducer(state?.scratchGui.alerts, action)}
+            }));
+            const WrappedComponent = vmListenerHOC(() => (<div />));
+            view = render(
+                <WrappedComponent
+                    store={realStore}
+                    vm={vm}
+                />
+            );
+            realStore.dispatch(showStandardAlert('creating'));
+            vm.emit('PERIPHERAL_CONNECTION_LOST_ERROR', {extensionId: 'meshV2'});
+            vm.emit('PERIPHERAL_CONNECTION_LOST_ERROR', {extensionId: 'microbit'});
+        });
+
+        test('are closed when the extension is connected again, and the others stay', () => {
+            connected.meshV2 = true;
+            vm.emit('PERIPHERAL_CONNECTED');
+            expect(shownIds()).toEqual(['creating', 'microbit']);
+        });
+
+        test('do not pile up while losing and connecting again', () => {
+            for (let i = 0; i < 3; i++) {
+                connected.meshV2 = true;
+                vm.emit('PERIPHERAL_CONNECTED');
+                connected.meshV2 = false;
+                vm.emit('PERIPHERAL_CONNECTION_LOST_ERROR', {extensionId: 'meshV2'});
+            }
+            expect(shownIds().filter(id => id === 'meshV2')).toHaveLength(1);
+        });
+
+        test('stay when the extension could not be connected', () => {
+            vm.emit('PERIPHERAL_REQUEST_ERROR', {extensionId: 'meshV2'});
+            expect(shownIds()).toEqual(['creating', 'meshV2', 'microbit']);
+        });
+
+        test('are not handled after unmount', () => {
+            view.unmount();
+            connected.meshV2 = true;
+            vm.emit('PERIPHERAL_CONNECTED');
+            expect(shownIds()).toContain('meshV2');
+            expect(vm.listenerCount('PERIPHERAL_CONNECTED')).toBe(0);
+        });
+    });
+    // === Smalruby: End of close connection lost alerts ===
 });

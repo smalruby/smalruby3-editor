@@ -407,7 +407,7 @@ test('renderMiniMarkdown: headings, lists, bold, code, links; hides the marker c
         '🤖 敵対的レビュー（round 1）: 指摘 2 件',
         '',
         '### Must',
-        '- **[M1]** `src/a.js:3` 直す — 修正済み',
+        '- ✅ 修正済み **[M1]** `src/a.js:3` 直す — abc1234',
         '',
         '1. 一つ目',
         '2. [PR](https://github.com/o/r/pull/1)',
@@ -419,7 +419,7 @@ test('renderMiniMarkdown: headings, lists, bold, code, links; hides the marker c
     const h = renderMiniMarkdown(md);
     assert.ok(!h.includes('autopilot-review-findings'));
     assert.match(h, /<h6>Must<\/h6>/);
-    assert.match(h, /<ul><li><strong>\[M1\]<\/strong> <code>src\/a\.js:3<\/code> 直す — 修正済み<\/li><\/ul>/);
+    assert.match(h, /<ul><li>✅ 修正済み <strong>\[M1\]<\/strong> <code>src\/a\.js:3<\/code> 直す — abc1234<\/li><\/ul>/);
     assert.match(h, /<ol><li>一つ目<\/li><li><a href="https:\/\/github\.com\/o\/r\/pull\/1" target="_blank" rel="noopener noreferrer">PR<\/a><\/li><\/ol>/);
     assert.match(h, /<blockquote>引用<\/blockquote>/);
     assert.match(h, /<pre><code>const x = 1 &lt; 2;<\/code><\/pre>/);

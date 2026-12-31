@@ -8,8 +8,8 @@ description: autopilot daemon の状態確認と異常（Blocked / 認証失効 
 ユーザーが「check autopilot」（全体確認）または「check autopilot #123」（特定 Issue）と
 入力したときに実行する。Web モニタのアラート帯からコピーされるショートカットでもある。
 
-> autopilot の規約（`.claude/rules/autopilot/*.md`）は paths 付きで、`tools/autopilot/` などのファイルを読むまで読み込まれない。
-> このスキルで診断・操作を始める前に、`.claude/rules/autopilot/` の 4 ファイルを Read する。
+> autopilot の規約（`.claude/rules/autopilot/`）は、合うファイルを読むまで読み込まれない。要るものだけを Read する:
+> 状態・ラベルを変える操作と Blocked の復旧は `state-and-labels.md`、コードを直すときは `development.md`（ほかの 2 つを読むきっかけもそこにある）。
 
 ## 手順
 
@@ -59,6 +59,11 @@ for (const h of d.history.slice(0,10)) console.log(new Date(h.endedAt).toISOStri
 **実行中のまま長い（running の since が古い）**
 - `curl -s 'localhost:8787/log?issue=<N>'` で pane ログを確認（watchdog が面倒を見るのが原則。
   暴走が明らかなときのみ `POST /stop?issue=<N>` を提案）。
+
+**tick がなかなか終わらない（開始・答えの反映が遅い）**
+- `docs/autopilot/github-api.md` の「tick が遅いとき」のコマンドで、tick の長さを API 待ちとそれ以外に分けて測る。
+- それ以外が長ければ `time git status` と `git config core.checkStat`（`minimal` か）、一覧のページが多ければ終わった項目のたまり、
+  どちらでもなければ `/proc/loadavg` を見る。対処は同じ節の表。
 
 ### 3. 報告
 

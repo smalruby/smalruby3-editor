@@ -10,6 +10,7 @@ import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { defineMessages, useIntl } from 'react-intl';
+import { hintViewport } from '../../lib/lessons/hint-targets';
 import {
     PART_NAMES,
     PART_NAMES_DURATION_MS,
@@ -96,9 +97,19 @@ const AVOID_SELECTORS = [
     '[data-testid="lesson-hint-minimized"]',
     '[data-testid="lesson-practice-partner"]',
 ];
+// 札をかけるくらいなら、札を出さないもの（#5305）。課題の文は、隠れると読めず、押すと札の指すタブが開いてしまう。
+// メニューバーは札より上の層なので、かかった札は半分だけ見える
+const KEEP_CLEAR_SELECTORS = ['[data-testid="lesson-task-bar-task"]', '[class*="menu-bar_menu-bar_"]'];
 // 押しても札を消さない場所（「ガイド」のボタン。押すと出し入れが切りかわる）と、小さな部分の札（押すと部分を押してから消す）
 const TOGGLE_SELECTOR = '[data-testid="lesson-task-bar-part-names"]';
 const SMALL_LABEL_SELECTOR = '[data-part-names-small="true"]';
+
+const visibleRectsOf = (selectors) =>
+    selectors
+        .flatMap((s) => Array.from(document.querySelectorAll(s)))
+        .map((el) => el.getBoundingClientRect())
+        .filter((r) => r.width > 0 && r.height > 0)
+        .map((r) => ({ left: r.left, top: r.top, right: r.right, bottom: r.bottom }));
 
 const sameLayout = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -115,17 +126,14 @@ const LessonPartNames = ({ onClose, timed }) => {
             const el = labelRefs.current[part.label];
             if (el) sizes[part.label] = { width: el.offsetWidth, height: el.offsetHeight };
         });
-        const avoid = AVOID_SELECTORS.flatMap((s) => Array.from(document.querySelectorAll(s)))
-            .map((el) => el.getBoundingClientRect())
-            .filter((r) => r.width > 0 && r.height > 0)
-            .map((r) => ({ left: r.left, top: r.top, right: r.right, bottom: r.bottom }));
         const next = {
             frames: parts.map((part) => ({ label: part.label, rect: part.rect })),
             labels: computePartNameLayout({
                 parts,
                 sizes,
-                viewport: { width: window.innerWidth, height: window.innerHeight },
-                avoid,
+                viewport: hintViewport(document, window),
+                avoid: visibleRectsOf(AVOID_SELECTORS),
+                keepClear: visibleRectsOf(KEEP_CLEAR_SELECTORS),
             }),
         };
         setLayout((prev) => (sameLayout(prev, next) ? prev : next));

@@ -31,8 +31,33 @@ const ThrottledPropertyHOC = function (propName, throttleTime) {
                     return true; // Allow this update to go to render
                 }
 
+                // === Smalruby: Start of deliver the last throttled value ===
+                // Upstream drops this update. If it is the last one (e.g. the costume of a project that
+                // has just loaded), nothing renders it later, so render it when the throttle time is over.
+                if (nextProps[propName] !== this._lastRenderedValue) this._scheduleTrailingUpdate();
+                // === Smalruby: End of deliver the last throttled value ===
+
                 return false;
             }
+            // === Smalruby: Start of deliver the last throttled value ===
+            componentDidUpdate () {
+                this._cancelTrailingUpdate();
+            }
+            componentWillUnmount () {
+                this._cancelTrailingUpdate();
+            }
+            _scheduleTrailingUpdate () {
+                if (this._trailingUpdateTimer) return;
+                this._trailingUpdateTimer = setTimeout(() => {
+                    this._trailingUpdateTimer = null;
+                    if (this.props[propName] !== this._lastRenderedValue) this.forceUpdate();
+                }, throttleTime - (Date.now() - this._lastRenderTime));
+            }
+            _cancelTrailingUpdate () {
+                clearTimeout(this._trailingUpdateTimer);
+                this._trailingUpdateTimer = null;
+            }
+            // === Smalruby: End of deliver the last throttled value ===
             render () {
                 this._lastRenderTime = Date.now();
                 this._lastRenderedValue = this.props[propName];

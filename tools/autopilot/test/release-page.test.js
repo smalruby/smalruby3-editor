@@ -62,7 +62,7 @@ test('draftReleasePageData: いちばん新しい観点と決定待ちからペ�
     assert.equal(d.shotsDoc, 'shots/round-2');
     assert.deepEqual(d.points[0], {
         id: 'R1', title: '例題を動かせる', open: 'プレビューの Ruby タブ', do: '例題を選んで実行', ok: '出力が出る',
-        source: '#12 の DoD', rest: '補足の行', carriedFrom: null, resolved: false, questions: [],
+        source: '#12 の DoD', rest: '補足の行', carriedFrom: null, resolved: false, needsReal: '', questions: [],
     });
     assert.equal(d.points[1].ok, '行番号が残る');
     assert.deepEqual(d.decisions.map((x) => [x.id, x.kind, x.title, x.recommendation]), [
@@ -72,14 +72,14 @@ test('draftReleasePageData: いちばん新しい観点と決定待ちからペ�
     assert.equal(d.decisions[0].kindLabel, '採用しなかった指摘');
     assert.equal(d.decisions[0].prUrl, 'https://github.com/o/r/pull/34');
     assert.deepEqual(d.decisions[1].alternatives, ['1 から', '設定にする']);
-    assert.deepEqual(d.decisions.map((x) => x.tier), ['any', 'now'], '採らなかった指摘は記録だけ（閉じる）・質問は先に（#3911）');
+    assert.deepEqual(d.decisions.map((x) => x.tier), ['any', 'any'], '採らなかった指摘も、レビューの質問も記録だけ（閉じる・#5391）');
 });
 
 test('decisionTier: 決めきれなかったもの・観点で聞いているものを先に、採らなかった指摘と決めたものはおまかせ（#3911）', () => {
     const asked = rp.decisionIdsInPoints([{ rest: '人間の判断: D5 と D12 を見てください（D1x は番号でない）' }, { rest: '' }, {}]);
     assert.deepEqual([...asked].sort(), ['D12', 'D5']);
     assert.equal(rp.decisionTier({ id: 'D1', kind: 'diverge' }, asked), 'now');
-    assert.equal(rp.decisionTier({ id: 'D2', kind: 'question' }, asked), 'now');
+    for (const kind of ['question', 'follow-up', 'as-agreed']) assert.equal(rp.decisionTier({ id: 'D2', kind }, asked), 'any', kind);
     assert.equal(rp.decisionTier({ id: 'D5', kind: 'ai-decision' }, asked), 'now');
     assert.equal(rp.decisionTier({ id: 'D12', kind: 'not-adopted' }, asked), 'now');
     assert.equal(rp.decisionTier({ id: 'D3', kind: 'not-adopted' }, asked), 'any', '見送った指摘は確かめてもらわない（記録だけ）');
@@ -258,14 +258,13 @@ test('isValidCarryOver: 人間の回で、それより前の人間の回の OK �
     assert.equal(rc.isValidCarryOver(null, 5, 2), false);
 });
 
-test('draftReleasePageData: 引き継いだ観点は初めから OK で埋める（3 つの観点も OK・#3888）', () => {
+test('draftReleasePageData: 引き継いだ観点は初めから OK で埋める（#3888）', () => {
     const d = rp.draftReleasePageData({ epic: 10, comments: [...aiRounds([1, 0]), { id: 3, body: carriedCheck(5, 4), user: bot }] });
     assert.equal(d.round, 5);
     assert.equal(d.points[0].carriedFrom, 4);
     assert.equal(d.points[0].rest, '', '引き継ぎの行は本文の残りに出さない');
     assert.equal(d.points[1].carriedFrom, null);
-    const aspects = Object.fromEntries(rc.PERSONA_ASPECTS.map((a) => [a.key, 'ok']));
-    assert.deepEqual(d.prefill, { results: { R1: { verdict: 'ok', note: 'round 4 で OK・引き継ぎ', aspects } }, decisions: {} });
+    assert.deepEqual(d.prefill, { results: { R1: { verdict: 'ok', note: 'round 4 で OK・引き継ぎ' } }, decisions: {} });
     // 埋めた答えは、そのまま送っても検証を通る形
     const r = rc.normalizeReleaseReviewBody({ issue: 10, round: 5, results: [{ id: 'R1', ...d.prefill.results.R1 }], decisions: [], comment: '' });
     assert.equal(r.ok, true, JSON.stringify(r));
@@ -303,7 +302,7 @@ test('draftReleasePageData: AI が決めたこと（ai-decision）は確認ペ�
     assert.deepEqual(d.decisions.map((x) => [x.id, x.kind, x.tier]), [
         ['D2', 'not-adopted', 'any'],
         ['D3', 'ai-decision', 'now'],
-        ['D4', 'question', 'now'],
+        ['D4', 'question', 'any'],
     ]);
     assert.equal(d.hiddenAiDecisions, 1, '外した ai-decision の数をページに残す');
 });
@@ -360,6 +359,8 @@ function humanRoundsFixture() {
 
 test('draftReleasePageData: 前の人間の回で答えた決定待ちは、答え済みの値で埋め、新しいものと分ける（#4564）', () => {
     const d = rp.draftReleasePageData({ epic: 10, comments: humanRoundsFixture() });
+    assert.equal(d.timingDoc, `timing/round-${d.round}`, '人間の回だけ、時刻の文書を持つ');
+    assert.equal(d.estimateMinutes, null, '前の記録が無ければ、めやすを出さない');
     assert.equal(d.round, 3);
     assert.equal(d.previousRound, 2);
     const byId = Object.fromEntries(d.decisions.map((x) => [x.id, x]));
@@ -459,4 +460,25 @@ test('answerToReviewBody: 確認ページの答えの、出ていた決定待ち
     assert.equal(n.ok, true);
     assert.deepEqual(n.shownDecisions, ['添字の始まり']);
     assert.equal(rp.answerToReviewBody({ ...doc, shownDecisions: undefined }, { issue: 10, round: 2 }).shownDecisions, undefined);
+});
+
+test('draftReleasePageData: 人間の回は 3 つの観点を判定させず、本物が要る観点に印を付ける', () => {
+    const body = [rc.releaseCheckMarker(3), '### R1. 通し', '- OK: 進める', '',
+        '### R2. 選び直し', '- 本物が要る: Google のアカウント', '- OK: 選べる', '',
+        '### R3. ログイン（AI では確かめられない）', '- OK: 入れる'].join('\n');
+    const d = rp.draftReleasePageData({ epic: 10, comments: [...aiRounds([1, 0]), { id: 3, body, user: bot }] });
+    assert.equal(d.humanRound, true);
+    assert.equal(d.personaRound, false);
+    assert.equal(d.aspects, null);
+    assert.deepEqual(d.points.map((p) => p.needsReal), ['', 'Google のアカウント', '本物のアカウント']);
+    assert.doesNotMatch(d.points[1].rest, /本物が要る/);
+});
+
+test('normalizeReleaseShots: AI が確かめた 3 つの観点の結果（aspects）を検証する', () => {
+    const doc = (aspects) => ({ round: 3, points: { R1: { shots: [], aiNote: '', aspects } } });
+    assert.deepEqual(rp.normalizeReleaseShots(doc({ function: 'ok', safety: 'na' }), 3).doc.points.R1.aspects, { function: 'ok', safety: 'na' });
+    assert.equal('aspects' in rp.normalizeReleaseShots(doc(undefined), 3).doc.points.R1, false);
+    for (const bad of [{ other: 'ok' }, { function: 'maybe' }, ['ok'], 'ok']) {
+        assert.equal(rp.normalizeReleaseShots(doc(bad), 3).error, 'bad-aspects:R1');
+    }
 });

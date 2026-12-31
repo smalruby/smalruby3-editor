@@ -7,8 +7,9 @@
 //   - Studuino モードのときに、このコースを始めようとしたとき: 通常モードへもどすよう促す（やめれば始めない）
 //   - コースの途中に Studuino モードの作品をファイル・URL・クラスの課題から読みこもうとしたとき（#3111・#3123）: 読みこむ前に知らせ、
 //     レッスンをおえて開くか、読みこまないかを選ぶ（lib/studuino-load-guard.js）
+// 答えを書く問題のコース（日本語タブで解く）は、途中で切り替えようとしたときだけ、同じダイアログで止める。
 // ほかのコースは対象外（Studuino モードで始めてよいかは、いまのまま）。設計は docs/studuino-mode/README.md。
-import { findChallenge } from './lessons/courses';
+import { courseLessons, findChallenge, findCourse } from './lessons/courses';
 
 /** 通常モード専用のコースの id。 */
 const NORMAL_MODE_ONLY_COURSE_IDS = Object.freeze(['jidou-sensor-motor']);
@@ -42,15 +43,26 @@ const courseIdOfChallenge = (challengeId) => {
 };
 
 /**
+ * 答えを書く問題（日本語タブで解く）のコースか。Studuino モードでは日本語タブを使えない（#3084）ので、途中では切り替えさせない。
+ * 始めるときは作品が新しくなって通常モードにもどり、作品を開くとレッスンがおわるので、その 2 つでは止めない。
+ * @param {?string} courseId - コース id。
+ * @returns {boolean} 答えを書く問題のコースなら true。
+ */
+const isAnswerCourse = (courseId) => {
+    const course = courseId ? findCourse(courseId) : null;
+    return Boolean(course && courseLessons(course).some(({ challenges }) => challenges.some((c) => c.answerProblem)));
+};
+
+/**
  * Studuino モードへ切り替えようとしたときに止めるか。開いているコースか、始めようとしているチャレンジの
- * コースが通常モード専用なら止める。
+ * コースが、通常モード専用か、答えを書く問題のコースなら止める。
  * @param {?object} lessonMode - redux の lessonMode（courseId・pendingChallengeId を見る）。
  * @returns {?{kind: string, courseId: string}} 止めるならダイアログの中身、止めないなら null。
  */
 const enterStuduinoGuard = (lessonMode) => {
     if (!lessonMode) return null;
     const courseId = [lessonMode.courseId, courseIdOfChallenge(lessonMode.pendingChallengeId)].find(
-        isNormalModeOnlyCourse,
+        (id) => isNormalModeOnlyCourse(id) || isAnswerCourse(id),
     );
     return courseId ? { kind: STUDUINO_LESSON_GUARD_KINDS.ENTER, courseId } : null;
 };

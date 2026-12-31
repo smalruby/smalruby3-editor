@@ -56,11 +56,18 @@ import {
   unreturnedDeltaOnUpdate,
 } from './unreturned-count-lib';
 import {
+  type CarriedFeedback,
   SUBMISSION_STATUS_UPLOADING,
+  carriedFeedbackAttributes,
+  carriedFeedbackOf,
   isCommittedSubmission,
   latestCommittedSubmission,
+  previousTeacherCommentOf,
+  resubmitRequestedOf,
+  unchangedSinceReadCondition,
 } from './submission-lib';
 import { ttlWithinClassroom } from './retention-lib';
+import { googleClassroomMock, googleClassroomMockScenario } from './google-classroom-mock';
 import {
   BROADCAST_PARTITION,
   broadcastMarkTtl,
@@ -71,12 +78,31 @@ import {
 } from './broadcast-lib';
 import { inboxPartitions, mergeInboxes } from './inbox-lib';
 import {
+  MAX_PLAY_SHARE_BYTES,
+  PLAY_CODE_LENGTH,
+  createRateLimiter,
+  isPlayShareAllowed,
+  isPlayShareId,
+  isPlayShareOpenable,
+  nextPlayShareSetting,
+  normalizePlayCode,
+  playShareObjectKey,
+  playShareOwnerKeyOfSeat,
+  playShareOwnerKeyOfTeacher,
+  playShareSeconds,
+  playShareSettingOf,
+  requestedPlayShareSeconds,
+  type PlayShareStatus,
+} from './play-share-lib';
+import {
   classAssignmentStatus,
+  isSeatTakeoverable,
   isValidClassSeatId,
   latestPresenceBySeat,
   lessonDateUndecidedOf,
   resolveTodayAssignmentId,
   seatStartedBefore,
+  seatTakeoverCutoff,
   sortClassAssignments,
   todayLessonSortDate,
 } from './class-assignments-lib';
@@ -99,6 +125,8 @@ const SHARED_REPORTS_TABLE = process.env.SHARED_REPORTS_TABLE_NAME || 'SharedAss
 const NOTIFICATIONS_TABLE = process.env.NOTIFICATIONS_TABLE_NAME || 'ClassroomNotifications';
 // 席 × 課題のレッスンの進み具合（#1597）。
 const LESSON_PROGRESS_TABLE = process.env.LESSON_PROGRESS_TABLE_NAME || 'ClassroomLessonProgress';
+// 作品をスマホで見せる（#5778）の、短い時間だけの共有の記録。
+const PLAY_SHARES_TABLE = process.env.PLAY_SHARES_TABLE_NAME || 'ClassroomPlayShares';
 // rubytee relay の表（読み取りだけ・#1311）。未設定ならメンバー一覧の aiUsage は null
 const RUBYTEE_RATE_LIMIT_TABLE = process.env.RUBYTEE_RATE_LIMIT_TABLE_NAME || '';
 const RUBYTEE_USAGE_TABLE = process.env.RUBYTEE_USAGE_TABLE_NAME || '';
@@ -128,7 +156,9 @@ const SESSION_TTL_SECONDS = CLASSROOM_TTL_SECONDS;
 // No custom ID_TOKEN_MAX_AGE_SECONDS check needed.
 // Rate limiting for join endpoint (per IP)
 const JOIN_RATE_LIMIT_WINDOW_SECONDS = parseInt(process.env.JOIN_RATE_LIMIT_WINDOW_SECONDS || '60', 10);
-const JOIN_RATE_LIMIT_MAX_ATTEMPTS = parseInt(process.env.JOIN_RATE_LIMIT_MAX_ATTEMPTS || '50', 10);
+// A whole class shares one school IP: 40 students opening the assignment make 80 requests
+// (lookup + join), and each student waiting for a seat adds 12 lookups a minute (#5375).
+const JOIN_RATE_LIMIT_MAX_ATTEMPTS = parseInt(process.env.JOIN_RATE_LIMIT_MAX_ATTEMPTS || '200', 10);
 const JOIN_CODE_REGEX = new RegExp(`^[${JOIN_CODE_CHARS}]{${JOIN_CODE_LENGTH}}$`);
 // Session activity TTL — determines "seated" status for teachers (default 1 hour)
 const SESSION_ACTIVE_TTL_SECONDS = parseInt(process.env.SESSION_ACTIVE_TTL_SECONDS || '3600', 10);
@@ -231,6 +261,17 @@ const EVAL_RATE_LIMIT_MAX_REQUESTS = parseInt(process.env.EVAL_RATE_LIMIT_MAX_RE
 // and per-stage tuning.
 const EVAL_DAILY_LIMIT = parseInt(process.env.EVAL_DAILY_LIMIT || '200', 10);
 const EVAL_GRADES = ['S', 'A', 'B', 'C'];
+// 作品をスマホで見せる（#5778）。見せる時間は環境変数（分）で変えられる。
+const PLAY_SHARE_SECONDS = playShareSeconds(process.env.PLAY_SHARE_MINUTES);
+const PLAY_SHARE_UPLOAD_URL_SECONDS = 5 * 60;
+// 出してから確定するまでの上限。遅い回線で 10MB を送り終わるまで待つ。
+const PLAY_SHARE_CONFIRM_SECONDS = 30 * 60;
+const PLAY_SHARE_DOWNLOAD_URL_SECONDS = 2 * 60;
+// 回数の制限（Lambda のインスタンスごと）。学校は 1 つの IP なので QR は参加と同じくらい広く、
+// 総当たりされうる合言葉は狭くする。インスタンスをまたぐ上限は API Gateway のルートごとの制限。
+const allowPlayById = createRateLimiter({ windowMs: 60 * 1000, max: 200 });
+const allowPlayByCode = createRateLimiter({ windowMs: 60 * 1000, max: 30 });
+const allowPlayShareCreate = createRateLimiter({ windowMs: 60 * 1000, max: 20 });
 
 // --- DynamoDB Client ---
 
@@ -339,12 +380,16 @@ export function getCorsHeaders(origin?: string): Record<string, string> {
   };
 }
 
-export function generateJoinCode(): string {
+function generateCode(length: number): string {
   let code = '';
-  for (let i = 0; i < JOIN_CODE_LENGTH; i++) {
+  for (let i = 0; i < length; i++) {
     code += JOIN_CODE_CHARS[crypto.randomInt(JOIN_CODE_CHARS.length)];
   }
   return code;
+}
+
+export function generateJoinCode(): string {
+  return generateCode(JOIN_CODE_LENGTH);
 }
 
 export function generateSessionToken(): string {
@@ -465,6 +510,31 @@ class PeerViewForbiddenError extends Error {
   }
 }
 
+// The submission was deleted because the student resubmitted (#5513). The GUI
+// tells it apart by `reason`. The text stays the one the released GUI already
+// translates (classroom-error-messages.js); it shows an unknown one in English.
+class SubmissionReplacedError extends Error {
+  constructor() {
+    super('Submission not found');
+    this.name = 'SubmissionReplacedError';
+  }
+}
+
+/** クラスの「作品をスマホで見せる」が切（#5778）。 */
+class PlayShareDisabledError extends Error {
+  constructor() {
+    super('Showing projects on phones is turned off for this class');
+    this.name = 'PlayShareDisabledError';
+  }
+}
+
+class TooManyRequestsError extends Error {
+  constructor() {
+    super('Too many requests. Please try again later.');
+    this.name = 'TooManyRequestsError';
+  }
+}
+
 // Tombstone error: the member's row exists but is flagged kicked. Surface this
 // to the student so the UI can show a specific "you were removed by the
 // teacher" banner instead of the generic "session expired" alert.
@@ -472,12 +542,14 @@ class KickedError extends Error {
   joinCode: string;
   className: string;
   seatNumber: number;
-  constructor(joinCode: string, className: string, seatNumber: number) {
+  cause: string;
+  constructor(joinCode: string, className: string, seatNumber: number, cause: string) {
     super('You were removed from the classroom by the teacher');
     this.name = 'KickedError';
     this.joinCode = joinCode;
     this.className = className;
     this.seatNumber = seatNumber;
+    this.cause = cause;
   }
 }
 
@@ -613,7 +685,9 @@ async function callGoogleClassroomAPI(
   operation = '',
 ): Promise<unknown> {
   const url = `https://classroom.googleapis.com/v1/${path}`;
-  const response = await fetch(url, {
+  // stg の確認では、Google の代わりにモックが答える（本番では使わない）。
+  const mock = googleClassroomMockScenario(accessToken, { stage: STAGE, devBypassToken: DEV_BYPASS_TOKEN });
+  const response = mock ? googleClassroomMock(mock, method, path, body) : await fetch(url, {
     method,
     headers: {
       Authorization: `Bearer ${accessToken}`,
@@ -758,6 +832,15 @@ export async function verifyTeacherIdToken(idToken: string): Promise<TeacherIden
     return verifyMicrosoftIdToken(idToken);
   }
   return verifyGoogleIdToken(idToken);
+}
+
+/**
+ * 先生（ID トークン）と生徒（セッション）のどちらも使うルートで、先生のトークンかを見分ける。
+ * JWT は `.` を含み、セッション（UUID）は含まない。
+ */
+function isTeacherToken(rawToken: string): boolean {
+  const isDevBypass = DEV_BYPASS_TOKEN !== '' && rawToken === DEV_BYPASS_TOKEN && STAGE !== 'prod';
+  return isDevBypass || rawToken.includes('.');
 }
 
 /** Normalize an email for storage/comparison: trim + lowercase. */
@@ -1152,7 +1235,7 @@ async function listAssignmentsInGroups(groupIds: string[]): Promise<Record<strin
 
 /** Fetch the owning class (group) of an assignment, or undefined (pre-v2). */
 async function getOwningGroup(
-  classroom: Record<string, unknown>,
+  classroom: Record<string, unknown>, consistentRead = false,
 ): Promise<Record<string, unknown> | undefined> {
   if (typeof classroom.groupId !== 'string' || !classroom.groupId) {
     return undefined;
@@ -1160,6 +1243,7 @@ async function getOwningGroup(
   const result = await docClient.send(new GetCommand({
     TableName: GROUPS_TABLE,
     Key: { groupId: classroom.groupId },
+    ...(consistentRead ? { ConsistentRead: true } : {}),
   }));
   return result.Item;
 }
@@ -1706,7 +1790,7 @@ async function handleJoinClassroom(sourceIp: string, body: Record<string, unknow
   // Class seat mark (#2987): only for assignments in a class. The GUI sends
   // back the one it kept for this class when rejoining with the same seat
   // number; a malformed value is ignored. It never lets a join take an
-  // occupied seat — the condition below is unchanged.
+  // occupied seat — only an idle one (#5375), as the condition below says.
   const classSeatId = classroom.groupId && owningGroup
     ? (isValidClassSeatId(body.classSeatId) ? body.classSeatId.toLowerCase() : crypto.randomUUID())
     : undefined;
@@ -1718,6 +1802,10 @@ async function handleJoinClassroom(sourceIp: string, body: Record<string, unknow
   // student's old session token still resolves to the separate kick marker
   // (issue #1821, see kickMarkerKey), so their verify-session keeps returning
   // 410 reason='kicked' after the seat is reused.
+  // A seat nobody has used for SEAT_TAKEOVER_MS is taken over at once (#5375):
+  // a student who forgot their Chromebook joins from a borrowed one without
+  // waiting for the teacher. The single conditional write also decides between
+  // two devices — the first one refreshes lastActiveAt, so the second gets 409.
   let previousRow: Record<string, unknown> | undefined;
   try {
     const put = await docClient.send(new PutCommand({
@@ -1733,9 +1821,10 @@ async function handleJoinClassroom(sourceIp: string, body: Record<string, unknow
         ttl: ttlWithinClassroom(classroom, Math.floor(Date.now() / 1000), SESSION_TTL_SECONDS),
         ...(classSeatId ? { classSeatId } : {}),
       },
-      ConditionExpression: 'attribute_not_exists(memberId) OR kicked = :kicked',
-      ExpressionAttributeValues: { ':kicked': true },
-      // The kicked tombstone this join replaced, if any: tells startedBefore (#3844).
+      ConditionExpression: 'attribute_not_exists(memberId) OR kicked = :kicked OR lastActiveAt <= :staleBefore',
+      ExpressionAttributeValues: { ':kicked': true, ':staleBefore': seatTakeoverCutoff(Date.parse(now)) },
+      // The row this join replaced, if any (a kicked tombstone or an idle seat):
+      // tells startedBefore (#3844) and whether the seat was occupied.
       ReturnValues: 'ALL_OLD',
     }));
     previousRow = put?.Attributes;
@@ -1746,9 +1835,11 @@ async function handleJoinClassroom(sourceIp: string, body: Record<string, unknow
     throw err;
   }
 
-  // The put only succeeds on an empty (or kicked) seat, so the seat has just
-  // become occupied: a submission already on it counts again (#1972).
-  await adjustUnreturnedCountOnOccupancy(classroom.classroomId as string, memberId, false, true);
+  // An empty (or kicked) seat has just become occupied, so a submission already
+  // on it counts again (#1972). A seat taken over (#5375) was occupied all along:
+  // its submission is already counted.
+  const wasOccupied = !!previousRow && previousRow.kicked !== true;
+  await adjustUnreturnedCountOnOccupancy(classroom.classroomId as string, memberId, wasOccupied, true);
 
   // Joining another assignment of the class with the class seat mark the GUI
   // kept: mark this student's rows in the other assignments as moved (#4044),
@@ -1902,7 +1993,7 @@ async function buildJoinedResponse(
     memberId: seat.memberId,
     hasAssignment: hasAssignmentContent(classroom),
     meshGroupLimit: meshGroupLimitOf(classroom),
-    ...studentAiSettingsOf(owningGroup),
+    ...studentClassSettingsOf(owningGroup),
     previousComment,
     // Links this student's rows across the class's assignments (#2987).
     classSeatId: seat.classSeatId,
@@ -2083,15 +2174,17 @@ async function handleLookupClassroom(sourceIp: string, body: Record<string, unkn
 
   // Get taken seats. Exclude kicked tombstones so a freshly kicked seat
   // appears available immediately to a new student picking from the grid.
+  // Seats a join would take over (#5375) are not taken either.
   const membersResult = await docClient.send(new QueryCommand({
     TableName: MEMBERSHIPS_TABLE,
     KeyConditionExpression: 'classroomId = :cid',
     FilterExpression: 'attribute_not_exists(kicked) OR kicked <> :true',
     ExpressionAttributeValues: { ':cid': classroom.classroomId, ':true': true },
-    ProjectionExpression: 'memberId',
+    ProjectionExpression: 'memberId, lastActiveAt',
   }));
 
-  const takenSeats = (membersResult.Items || []).map(item => {
+  const nowMs = Date.now();
+  const takenSeats = (membersResult.Items || []).filter(item => !isSeatTakeoverable(item, nowMs)).map(item => {
     const match = (item.memberId as string).match(/^seat-(\d+)$/);
     return match ? parseInt(match[1], 10) : 0;
   }).filter(n => n > 0);
@@ -2127,12 +2220,19 @@ async function handleLookupClassroom(sourceIp: string, body: Record<string, unkn
       expiresAt: classroom.ttl ? new Date((classroom.ttl as number) * 1000).toISOString() : null,
       hasAssignment: hasAssignmentContent(classroom),
       meshGroupLimit: meshGroupLimitOf(classroom),
-      ...studentAiSettingsOf(lookupGroup),
+      ...studentClassSettingsOf(lookupGroup),
     }),
   };
 }
 
-async function handleDeleteMember(identity: TeacherIdentity, classroomId: string, memberId: string): Promise<APIGatewayProxyStructuredResultV2> {
+// Why the seat was emptied. 'seat-request': the teacher freed it for the student
+// waiting on another device (#5375) — the device that lost it did nothing wrong,
+// so the GUI must not tell its student that they were removed.
+type KickCause = 'teacher' | 'seat-request';
+
+async function handleDeleteMember(
+  identity: TeacherIdentity, classroomId: string, memberId: string, cause: KickCause = 'teacher',
+): Promise<APIGatewayProxyStructuredResultV2> {
   // Verify ownership
   const classroom = await docClient.send(new GetCommand({
     TableName: CLASSROOMS_TABLE,
@@ -2159,7 +2259,7 @@ async function handleDeleteMember(identity: TeacherIdentity, classroomId: string
       TableName: MEMBERSHIPS_TABLE,
       Key: { classroomId, memberId },
       UpdateExpression:
-        'SET kicked = :true, kickedAt = :now, kickJoinCode = :jc, kickClassName = :cn, kickSeatNumber = :sn, #ttl = :ttl',
+        'SET kicked = :true, kickedAt = :now, kickJoinCode = :jc, kickClassName = :cn, kickSeatNumber = :sn, kickCause = :cause, #ttl = :ttl',
       ConditionExpression: 'attribute_exists(memberId)',
       ExpressionAttributeNames: { '#ttl': 'ttl' },
       ExpressionAttributeValues: {
@@ -2168,6 +2268,7 @@ async function handleDeleteMember(identity: TeacherIdentity, classroomId: string
         ':jc': classroom.Item.joinCode,
         ':cn': classroom.Item.className,
         ':sn': seatNumber,
+        ':cause': cause,
         ':ttl': kickTtl,
       },
       // The kicked session's token is needed for the kick marker below, and
@@ -2191,6 +2292,7 @@ async function handleDeleteMember(identity: TeacherIdentity, classroomId: string
 
   // A kick empties the seat: its unreturned submission stops counting (#1972).
   await adjustUnreturnedCountOnOccupancy(classroomId, memberId, isSeatOccupied(kickedRow), false);
+  await revokePlayShareOfSeat(kickedRow);
 
   // Keep the kick on a marker that a new join on the seat cannot overwrite
   // (issue #1821). Best-effort: the seat tombstone already answers 410 until
@@ -2209,6 +2311,7 @@ async function handleDeleteMember(identity: TeacherIdentity, classroomId: string
           kickJoinCode: classroom.Item.joinCode,
           kickClassName: classroom.Item.className,
           kickSeatNumber: seatNumber,
+          kickCause: cause,
           ttl: kickTtl,
         },
       }));
@@ -2256,9 +2359,8 @@ async function findClassroomWithSeatOccupied(
   if (classroom.status !== 'active') {
     throw new NotFoundError('This classroom is no longer active');
   }
-  if (seatNumber < 1 || seatNumber > (classroom.studentCount as number)) {
-    throw new ValidationError(`Seat number must be between 1 and ${classroom.studentCount}`);
-  }
+  // The same count as join: the class may have grown since the assignment was made.
+  validateSeatNumber(seatNumber, seatCountFor(classroom, await getOwningGroup(classroom)));
   const memberId = `seat-${String(seatNumber).padStart(2, '0')}`;
   const memberResult = await docClient.send(new GetCommand({
     TableName: MEMBERSHIPS_TABLE,
@@ -2288,9 +2390,6 @@ async function handleCreateKickRequest(
   }
   const reason = validateKickRequestReason(body.reason);
   const classroom = await findClassroomWithSeatOccupied(joinCode, seatNumber);
-  if (seatNumber < 1 || seatNumber > (classroom.studentCount as number)) {
-    throw new ValidationError(`Seat number must be between 1 and ${classroom.studentCount}`);
-  }
 
   const requestId = crypto.randomUUID();
   const now = new Date().toISOString();
@@ -2315,6 +2414,41 @@ async function handleCreateKickRequest(
       seatNumber,
     }),
   };
+}
+
+/**
+ * The waiting student gives up (#5375): remove their own request, so the
+ * teacher is not asked to free a seat nobody waits for — approving it would
+ * throw out the device that is using it. The random requestId, known only to
+ * the device that asked, is the permission. Idempotent: a request that is
+ * already gone is fine.
+ * @param sourceIp - caller address, for the shared rate limit
+ * @param body - `{joinCode, requestId}`
+ */
+async function handleCancelKickRequest(
+  sourceIp: string,
+  body: Record<string, unknown>,
+): Promise<APIGatewayProxyStructuredResultV2> {
+  checkJoinRateLimit(sourceIp);
+  const joinCode = validateJoinCode(body.joinCode);
+  const requestId = body.requestId;
+  if (typeof requestId !== 'string' || !/^[0-9a-f-]{36}$/.test(requestId)) {
+    throw new ValidationError('requestId is required');
+  }
+  const classroomResult = await docClient.send(new QueryCommand({
+    TableName: CLASSROOMS_TABLE,
+    IndexName: 'joinCode-index',
+    KeyConditionExpression: 'joinCode = :jc',
+    ExpressionAttributeValues: { ':jc': joinCode },
+    Limit: 1,
+  }));
+  const classroom = classroomResult.Items?.[0];
+  if (!classroom) throw new NotFoundError('Invalid join code');
+  await docClient.send(new DeleteCommand({
+    TableName: KICK_REQUESTS_TABLE,
+    Key: { classroomId: classroom.classroomId, requestId },
+  }));
+  return { statusCode: 204, body: '' };
 }
 
 async function handleListKickRequests(
@@ -2354,10 +2488,17 @@ async function handleListKickRequests(
 // the 10-second teacher poll (#1200) cheap even for a teacher with many.
 const PENDING_KICK_MAX_ASSIGNMENTS = 50;
 
-/** Most recent of an assignment's timestamps, for picking the "recent" ones. */
+/**
+ * Most recent of an assignment's timestamps, for picking the "recent" ones.
+ * A lesson date still ahead does not count: a teacher who plans a term for
+ * several classes has more than 50 assignments ahead, and they would push out
+ * today's, whose waiting students the teacher would then never hear about
+ * (#5375). A day of margin keeps today's lesson in every time zone.
+ */
 function assignmentRecency(item: Record<string, unknown>): string {
+  const horizon = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
   return [item.updatedAt, item.sortDate, item.createdAt]
-    .filter((v): v is string => typeof v === 'string')
+    .filter((v): v is string => typeof v === 'string' && v <= horizon)
     .reduce((a, b) => (a > b ? a : b), '');
 }
 
@@ -2450,34 +2591,29 @@ async function handleApproveKickRequest(
   const seatNumber = reqResult.Item.seatNumber as number;
   const memberId = `seat-${String(seatNumber).padStart(2, '0')}`;
 
-  // Reuse the existing kick logic so kicked students get the same
-  // 410 reason='kicked' from verify-session that a direct DELETE
-  // /members/{memberId} would produce.
-  await handleDeleteMember(identity, classroomId, memberId);
-
-  // Delete all requests targeting this seat (including the approved one
-  // and any duplicates the same seat may have accumulated). Otherwise
-  // the teacher would see ghost rows asking to kick a seat that is now
-  // empty.
-  const siblings = await docClient.send(new QueryCommand({
-    TableName: KICK_REQUESTS_TABLE,
-    IndexName: 'classroomId-seatNumber-index',
-    KeyConditionExpression: 'classroomId = :cid AND seatNumber = :sn',
-    ExpressionAttributeValues: { ':cid': classroomId, ':sn': seatNumber },
-    ProjectionExpression: 'requestId',
+  // Someone who sat down after the request was made is not the device it is about: the
+  // seat was freed another way meanwhile, or another waiting device got it first.
+  // Throwing them out would take the seat from a student who has just started (#5375).
+  const occupant = await docClient.send(new GetCommand({
+    TableName: MEMBERSHIPS_TABLE,
+    Key: { classroomId, memberId },
+    ProjectionExpression: 'joinedAt',
   }));
-  if (siblings.Items && siblings.Items.length > 0) {
-    for (let i = 0; i < siblings.Items.length; i += 25) {
-      const batch = siblings.Items.slice(i, i + 25);
-      await docClient.send(new BatchWriteCommand({
-        RequestItems: {
-          [KICK_REQUESTS_TABLE]: batch.map(item => ({
-            DeleteRequest: { Key: { classroomId, requestId: item.requestId as string } },
-          })),
-        },
-      }));
-    }
+  const joinedAt = occupant.Item?.joinedAt;
+  const satDownLater = typeof joinedAt === 'string' && joinedAt > (reqResult.Item.createdAt as string);
+  if (!satDownLater) {
+    // Reuse the existing kick logic so kicked students get the same
+    // 410 reason='kicked' from verify-session that a direct DELETE
+    // /members/{memberId} would produce.
+    await handleDeleteMember(identity, classroomId, memberId, 'seat-request');
   }
+
+  // Only this request: another device waiting for the same number goes on waiting
+  // instead of being told that the teacher declined.
+  await docClient.send(new DeleteCommand({
+    TableName: KICK_REQUESTS_TABLE,
+    Key: { classroomId, requestId },
+  }));
 
   return { statusCode: 204, body: '' };
 }
@@ -2527,6 +2663,7 @@ export async function verifySessionToken(
       (item.kickJoinCode as string) || '',
       (item.kickClassName as string) || '',
       (item.kickSeatNumber as number) || 0,
+      item.kickCause === 'seat-request' ? 'seat-request' : 'teacher',
     );
   }
   return {
@@ -2589,6 +2726,19 @@ export function validateProjectName(name: unknown): string {
   return trimmed;
 }
 
+/**
+ * Validate the optional `projectNameWritten` (#5720): whether the student wrote
+ * the project name themselves. undefined means an older client that does not
+ * send it; the row then has no mark.
+ */
+export function validateProjectNameWritten(written: unknown): boolean | undefined {
+  if (written === undefined) return undefined;
+  if (typeof written !== 'boolean') {
+    throw new ValidationError('projectNameWritten must be a boolean');
+  }
+  return written;
+}
+
 export function validateScreenshotCount(count: unknown): number {
   const n = typeof count === 'number' ? count : parseInt(String(count), 10);
   if (isNaN(n) || n < 0) return 0;
@@ -2639,6 +2789,7 @@ async function handleCreateSubmission(
   classroomId: string, memberId: string, body: Record<string, unknown>
 ): Promise<APIGatewayProxyStructuredResultV2> {
   const projectName = validateProjectName(body.projectName);
+  const projectNameWritten = validateProjectNameWritten(body.projectNameWritten);
   const screenshotCount = validateScreenshotCount(body.screenshotCount);
   const screenshotLabels = validateScreenshotLabels(body.screenshotLabels, screenshotCount);
 
@@ -2663,10 +2814,10 @@ async function handleCreateSubmission(
   const confirm = body.confirm === true;
   const seatSubmissions = await querySeatSubmissions(classroomId, memberId);
   // A teacher's "hide from classmates" survives a resubmission (#1239): the
-  // student must not be able to lift it by submitting again.
-  const hiddenFromPeers = latestCommittedSubmission(seatSubmissions)?.hiddenFromPeers === true;
-  const replaced = seatSubmissions.filter(item => !confirm || !isCommittedSubmission(item));
-  const deletedPrevious = await deleteSubmissions(classroomId, replaced, confirm);
+  // student must not be able to lift it by submitting again. The previous
+  // comment (#5513) is carried only by the write that replaces the row.
+  const carried = carriedFeedbackOf(seatSubmissions);
+  if (confirm) await deleteUploadingLeftovers(classroomId, seatSubmissions);
 
   const submissionId = crypto.randomUUID();
   const now = new Date().toISOString();
@@ -2718,11 +2869,14 @@ async function handleCreateSubmission(
       submissionId,
       memberId,
       projectName,
+      ...(projectNameWritten === undefined ? {} : { projectNameWritten }),
       s3Key: s3KeyProject,
       thumbnailS3Key: s3KeyThumbnail,
       screenshotCount,
       ...(screenshotLabels ? { screenshotLabels } : {}),
-      ...(hiddenFromPeers ? { hiddenFromPeers } : {}),
+      ...(confirm
+        ? (carried.hiddenFromPeers ? { hiddenFromPeers: true } : {})
+        : carriedFeedbackAttributes(carried)),
       status: confirm ? SUBMISSION_STATUS_UPLOADING : 'submitted',
       submittedAt: now,
       updatedAt: now,
@@ -2734,6 +2888,7 @@ async function handleCreateSubmission(
   // submission counts, minus the replaced one if it was still unreturned.
   // A confirmed submission counts only once /complete makes it `submitted`.
   if (!confirm) {
+    const deletedPrevious = await replaceSubmissions(classroomId, submissionId, seatSubmissions, carried);
     await adjustUnreturnedCount(classroomId, unreturnedDeltaOnSubmit(deletedPrevious));
   }
 
@@ -2752,52 +2907,141 @@ async function handleCreateSubmission(
 }
 
 /**
- * Delete submissions of one seat: the row first, then its S3 objects
+ * Delete one submission row if `condition` still holds, then its S3 objects
  * (best-effort), so a failure in between never leaves a row whose files are gone.
  * @param classroomId - assignment
- * @param items - rows to delete
- * @param onlyUploading - delete a row only while it is still `uploading` (its
- *   files too). The rows come from an eventually consistent GSI read, so one
- *   that looks `uploading` may have been confirmed meanwhile (#2854).
- * @returns the newest committed row this request really removed (ALL_OLD), for
- *   unreturnedCount (#1972) — the GSI read is eventually consistent and may
- *   predate a return — or null when none was removed
+ * @param submissionId - row to delete
+ * @param condition - the DeleteItem condition
+ * @returns the deleted row (ALL_OLD), or null when the condition did not hold
+ *   (including when the row was already gone)
  */
-async function deleteSubmissions(
-  classroomId: string, items: Record<string, unknown>[], onlyUploading = false,
+async function deleteSubmissionIf(
+  classroomId: string, submissionId: string, condition: ReturnType<typeof unchangedSinceReadCondition>,
 ): Promise<Record<string, unknown> | null> {
+  let old: Record<string, unknown> | undefined;
+  try {
+    const deleted = await docClient.send(new DeleteCommand({
+      TableName: SUBMISSIONS_TABLE,
+      Key: { classroomId, submissionId },
+      ...condition,
+      ReturnValues: 'ALL_OLD',
+    }));
+    old = deleted?.Attributes;
+  } catch (err) {
+    if ((err as { name?: string })?.name === 'ConditionalCheckFailedException') return null;
+    throw err;
+  }
+  if (!old) return null;
+  const screenshots = (old.screenshotCount as number) || 0;
+  const deleteKeys = [
+    `${classroomId}/${submissionId}/project.sb3`,
+    `${classroomId}/${submissionId}/thumbnail.png`,
+    ...Array.from({ length: screenshots }, (_, i) => `${classroomId}/${submissionId}/screenshot-${i}.png`),
+  ];
+  await Promise.allSettled(
+    deleteKeys.map(key => s3Client.send(new DeleteObjectCommand({ Bucket: SUBMISSIONS_BUCKET, Key: key }))),
+  );
+  return old;
+}
+
+/**
+ * Delete the seat's unconfirmed `uploading` leftovers. The rows come from an
+ * eventually consistent GSI read, so one that looks `uploading` may have been
+ * confirmed meanwhile (#2854): it is deleted only while it still is.
+ * @param classroomId - assignment
+ * @param items - the seat's submissions
+ */
+async function deleteUploadingLeftovers(classroomId: string, items: Record<string, unknown>[]): Promise<void> {
+  for (const item of items.filter(i => !isCommittedSubmission(i))) {
+    await deleteSubmissionIf(classroomId, item.submissionId as string, {
+      ConditionExpression: '#st = :uploading',
+      ExpressionAttributeNames: { '#st': 'status' },
+      ExpressionAttributeValues: { ':uploading': SUBMISSION_STATUS_UPLOADING },
+    });
+  }
+}
+
+/** How many times a row that keeps changing is read again before it is left in place. */
+const MAX_REPLACE_ATTEMPTS = 5;
+
+/**
+ * Delete the submissions that a new one replaces, without losing the teacher's
+ * comment (#5513). The new row already carries what `earlier` held, but
+ * `earlier` comes from an eventually consistent GSI read and the teacher may be
+ * returning the work right now. So a row is deleted only while it still holds
+ * what the new row carries; when it has changed, it is read again, the new row
+ * is corrected first, and only then is the deletion retried. At every step the
+ * comment is in at least one of the two rows.
+ * @param classroomId - assignment
+ * @param submissionId - the new submission
+ * @param earlier - the rows it replaces
+ * @param carried - what the new row was written with
+ * @returns the newest committed row this request really removed (ALL_OLD), for
+ *   unreturnedCount (#1972), or null when none was removed
+ */
+async function replaceSubmissions(
+  classroomId: string, submissionId: string, earlier: Record<string, unknown>[], carried: CarriedFeedback,
+): Promise<Record<string, unknown> | null> {
+  const rows = [...earlier];
   const removed: Record<string, unknown>[] = [];
-  for (const item of items) {
-    const prevId = item.submissionId as string;
-    let old: Record<string, unknown> | undefined;
-    try {
-      const deleted = await docClient.send(new DeleteCommand({
+  let written = carried;
+  for (let i = 0; i < rows.length; i++) {
+    const earlierId = rows[i].submissionId as string;
+    for (let attempt = 1; ; attempt++) {
+      const old = await deleteSubmissionIf(classroomId, earlierId, unchangedSinceReadCondition(rows[i]));
+      if (old) {
+        removed.push(old);
+        break;
+      }
+      const fresh = await docClient.send(new GetCommand({
         TableName: SUBMISSIONS_TABLE,
-        Key: { classroomId, submissionId: prevId },
-        ...(onlyUploading ? {
-          ConditionExpression: '#st = :uploading',
-          ExpressionAttributeNames: { '#st': 'status' },
-          ExpressionAttributeValues: { ':uploading': SUBMISSION_STATUS_UPLOADING },
-        } : {}),
-        ReturnValues: 'ALL_OLD',
+        Key: { classroomId, submissionId: earlierId },
+        ConsistentRead: true,
       }));
-      old = deleted?.Attributes as Record<string, unknown> | undefined;
-    } catch (err) {
-      if (!onlyUploading || (err as { name?: string })?.name !== 'ConditionalCheckFailedException') throw err;
-      continue;
+      if (!fresh.Item) break; // Already deleted by another request.
+      if (attempt >= MAX_REPLACE_ATTEMPTS) {
+        // Almost every reader takes the seat's newest row, and the next submission deletes the leftover.
+        console.error('replaced submission kept changing; left in place:', { classroomId, submissionId: earlierId });
+        break;
+      }
+      rows[i] = fresh.Item;
+      const next = carriedFeedbackOf(rows);
+      if (JSON.stringify(next) !== JSON.stringify(written)) {
+        // The new row is gone: a newer submission replaced it, and deletes the earlier rows itself.
+        if (!(await rewriteCarriedFeedback(classroomId, submissionId, next))) return latestCommittedSubmission(removed);
+        written = next;
+      }
     }
-    if (old) removed.push(old);
-    const prevScreenshots = ((old || item).screenshotCount as number) || 0;
-    const deleteKeys = [
-      `${classroomId}/${prevId}/project.sb3`,
-      `${classroomId}/${prevId}/thumbnail.png`,
-      ...Array.from({ length: prevScreenshots }, (_, i) => `${classroomId}/${prevId}/screenshot-${i}.png`),
-    ];
-    await Promise.allSettled(
-      deleteKeys.map(key => s3Client.send(new DeleteObjectCommand({ Bucket: SUBMISSIONS_BUCKET, Key: key }))),
-    );
   }
   return latestCommittedSubmission(removed);
+}
+
+/**
+ * Correct what a new submission carries from the ones it replaces (#5513).
+ * `hiddenFromPeers` is only ever turned on here, never off (#1239).
+ * @param classroomId - assignment
+ * @param submissionId - the new submission
+ * @param carried - what it should carry
+ * @returns false when the submission no longer exists
+ */
+async function rewriteCarriedFeedback(
+  classroomId: string, submissionId: string, carried: CarriedFeedback,
+): Promise<boolean> {
+  const attributes = Object.entries(carriedFeedbackAttributes(carried));
+  try {
+    await docClient.send(new UpdateCommand({
+      TableName: SUBMISSIONS_TABLE,
+      Key: { classroomId, submissionId },
+      UpdateExpression: `SET ${attributes.map(([name], i) => `${name} = :c${i}`).join(', ')}${
+        carried.previousTeacherComment ? '' : ' REMOVE previousTeacherComment'}`,
+      ConditionExpression: 'attribute_exists(submissionId)',
+      ExpressionAttributeValues: Object.fromEntries(attributes.map(([, value], i) => [`:c${i}`, value])),
+    }));
+    return true;
+  } catch (err) {
+    if ((err as { name?: string })?.name === 'ConditionalCheckFailedException') return false;
+    throw err;
+  }
 }
 
 /** True when S3 reports the object as missing (HeadObject has no body, so only the status tells). */
@@ -2862,10 +3106,10 @@ async function handleCompleteSubmission(
   const earlier = seatSubmissions.filter(item =>
     item.submissionId !== submissionId
     && (isCommittedSubmission(item) || String(item.submittedAt || '') < createdAt));
-  // The teacher may have hidden the previous submission while this one was
-  // uploading; the hide must survive the replacement (#1239).
-  const hiddenFromPeers = row.hiddenFromPeers === true
-    || latestCommittedSubmission(earlier)?.hiddenFromPeers === true;
+  // The teacher may have returned or hidden the previous submission while this
+  // one was uploading; the comment (#5513) and the hide (#1239) must survive.
+  const carried = carriedFeedbackOf(earlier);
+  const carriedAttributes = Object.entries(carriedFeedbackAttributes(carried));
 
   const now = new Date().toISOString();
   let updated: Record<string, unknown>;
@@ -2873,14 +3117,15 @@ async function handleCompleteSubmission(
     const result = await docClient.send(new UpdateCommand({
       TableName: SUBMISSIONS_TABLE,
       Key: { classroomId, submissionId },
-      UpdateExpression: `SET #st = :st, submittedAt = :sa, updatedAt = :ua${hiddenFromPeers ? ', hiddenFromPeers = :hp' : ''}`,
+      UpdateExpression: `SET #st = :st, submittedAt = :sa, updatedAt = :ua${
+        carriedAttributes.map(([name], i) => `, ${name} = :c${i}`).join('')}`,
       // Only the request that moves it out of `uploading` deletes the
       // previous submission and counts it (a double click must not count twice).
       ConditionExpression: '#st = :uploading',
       ExpressionAttributeNames: { '#st': 'status' },
       ExpressionAttributeValues: {
         ':st': 'submitted', ':sa': now, ':ua': now, ':uploading': SUBMISSION_STATUS_UPLOADING,
-        ...(hiddenFromPeers ? { ':hp': true } : {}),
+        ...Object.fromEntries(carriedAttributes.map(([, value], i) => [`:c${i}`, value])),
       },
       ReturnValues: 'ALL_NEW',
     }));
@@ -2896,7 +3141,7 @@ async function handleCompleteSubmission(
     throw new NotFoundError('Submission not found');
   }
 
-  const deletedPrevious = await deleteSubmissions(classroomId, earlier);
+  const deletedPrevious = await replaceSubmissions(classroomId, submissionId, earlier, carried);
   await adjustUnreturnedCount(classroomId, unreturnedDeltaOnSubmit(deletedPrevious));
 
   return completed(updated);
@@ -2931,6 +3176,7 @@ async function toContinuableSubmission(
     classroomId: classroom.classroomId,
     assignmentName: classroom.assignmentName || null,
     projectName: sub.projectName || null,
+    projectNameWritten: projectNameWrittenOf(sub),
     submittedAt: sub.submittedAt || null,
     projectUrl,
   };
@@ -3017,6 +3263,11 @@ function screenshotLabelsOf(item: Record<string, unknown>): string[] | null {
   return Array.isArray(item.screenshotLabels) ? item.screenshotLabels as string[] : null;
 }
 
+/** Whether the student wrote the project name (#5720); null for submissions made before the mark was sent. */
+function projectNameWrittenOf(item: Record<string, unknown>): boolean | null {
+  return typeof item.projectNameWritten === 'boolean' ? item.projectNameWritten : null;
+}
+
 /** Seat number from the seat-based memberId (`seat-03` → 3). */
 function seatNumberOfMemberId(memberId: unknown): number {
   const match = /^seat-(\d+)$/.exec(String(memberId));
@@ -3026,11 +3277,11 @@ function seatNumberOfMemberId(memberId: unknown): number {
 /**
  * Classmates' submissions in the same assignment for peer view (#1239).
  * Only what a classmate may see is returned — seat number, submitted time,
- * and presigned image URLs with sprite names. The .sb3, the nickname and the
- * teacher's comment never leave this function, so a student cannot copy the
- * work or learn who made it beyond the seat. The caller has already matched
- * the session to `classroomId`, so other assignments' submissions are never
- * queried.
+ * and presigned image URLs with sprite names. The .sb3, the nickname, the
+ * project name (#5720) and the teacher's comment never leave this function, so
+ * a student cannot copy the work or learn who made it beyond the seat. The
+ * caller has already matched the session to `classroomId`, so other
+ * assignments' submissions are never queried.
  */
 async function handleListPeerSubmissions(
   classroomId: string, memberId: string,
@@ -3123,9 +3374,12 @@ async function handleListSubmissions(
         submissionId: item.submissionId,
         memberId: item.memberId,
         projectName: item.projectName,
+        projectNameWritten: projectNameWrittenOf(item),
         status: item.status,
         submittedAt: item.submittedAt,
         teacherComment: item.teacherComment || null,
+        resubmitRequested: resubmitRequestedOf(item),
+        previousTeacherComment: previousTeacherCommentOf(item),
         thumbnailUrl,
         projectUrl,
         screenshotUrls,
@@ -3141,6 +3395,25 @@ async function handleListSubmissions(
   };
 }
 
+/**
+ * Whether the student has replaced this submission with a new one (#5513).
+ * Read only when the row is missing. New rows remember the ids they replaced
+ * (`replacedSubmissionIds`), so this also tells for a teacher's page that was
+ * opened several submissions ago.
+ */
+async function wasSubmissionReplaced(classroomId: string, submissionId: string): Promise<boolean> {
+  const rows = await queryAll({
+    TableName: SUBMISSIONS_TABLE,
+    KeyConditionExpression: 'classroomId = :cid',
+    FilterExpression: 'contains(replacedSubmissionIds, :sid)',
+    ExpressionAttributeValues: { ':cid': classroomId, ':sid': submissionId },
+    ProjectionExpression: 'submissionId',
+    // The new row may have been written just now.
+    ConsistentRead: true,
+  });
+  return rows.length > 0;
+}
+
 async function handleUpdateSubmission(
   identity: TeacherIdentity, classroomId: string, submissionId: string, body: Record<string, unknown>
 ): Promise<APIGatewayProxyStructuredResultV2> {
@@ -3153,11 +3426,16 @@ async function handleUpdateSubmission(
     throw new AuthError('Not authorized to update submissions');
   }
 
-  // Verify submission exists
+  // Verify submission exists. Read consistently: the mark below depends on
+  // whether it has been returned, possibly just now.
   const submission = await docClient.send(new GetCommand({
     TableName: SUBMISSIONS_TABLE,
     Key: { classroomId, submissionId },
+    ConsistentRead: true,
   }));
+  if (!submission.Item && await wasSubmissionReplaced(classroomId, submissionId)) {
+    throw new SubmissionReplacedError();
+  }
   if (!submission.Item || !isCommittedSubmission(submission.Item)) {
     throw new ValidationError('Submission not found');
   }
@@ -3196,6 +3474,20 @@ async function handleUpdateSubmission(
     exprValues[':st'] = 'returned';
   }
 
+  if (body.resubmitRequested !== undefined && typeof body.resubmitRequested !== 'boolean') {
+    throw new ValidationError('resubmitRequested must be a boolean');
+  }
+  if (body.resubmitRequested !== undefined && updates.status !== 'returned' && submission.Item.status !== 'returned') {
+    throw new ValidationError('resubmitRequested can only be set on a returned submission');
+  }
+  if (body.resubmitRequested !== undefined || updates.status === 'returned') {
+    // "Fix it and submit again" (#5513). A return without it means "seen".
+    updates.resubmitRequested = body.resubmitRequested === true;
+    exprParts.push('#rr = :rr');
+    exprNames['#rr'] = 'resubmitRequested';
+    exprValues[':rr'] = updates.resubmitRequested;
+  }
+
   if (exprParts.length === 0) {
     throw new ValidationError('No fields to update');
   }
@@ -3204,22 +3496,29 @@ async function handleUpdateSubmission(
   exprNames['#ua'] = 'updatedAt';
   exprValues[':ua'] = updates.updatedAt;
 
-  const updated = await docClient.send(new UpdateCommand({
-    TableName: SUBMISSIONS_TABLE,
-    Key: { classroomId, submissionId },
-    UpdateExpression: `SET ${exprParts.join(', ')}`,
-    ExpressionAttributeNames: exprNames,
-    ExpressionAttributeValues: exprValues,
-    // The old status (atomic with this write) decides whether this request
-    // is the one that returned it — two clicks must not count twice (#1972).
-    ReturnValues: 'UPDATED_OLD',
-  }));
+  let updated;
+  try {
+    updated = await docClient.send(new UpdateCommand({
+      TableName: SUBMISSIONS_TABLE,
+      Key: { classroomId, submissionId },
+      UpdateExpression: `SET ${exprParts.join(', ')}`,
+      // If the student resubmitted between the GetItem above and this write, the
+      // row is gone. Without this the update would recreate it, and the teacher
+      // would believe that the comment had reached the student (#5513).
+      ConditionExpression: 'attribute_exists(submissionId)',
+      ExpressionAttributeNames: exprNames,
+      ExpressionAttributeValues: exprValues,
+      // The old status (atomic with this write) decides whether this request
+      // is the one that returned it — two clicks must not count twice (#1972).
+      ReturnValues: 'UPDATED_OLD',
+    }));
+  } catch (err) {
+    if ((err as { name?: string })?.name === 'ConditionalCheckFailedException') throw new SubmissionReplacedError();
+    throw err;
+  }
 
   if (updates.status === 'returned') {
-    // Only the value returned atomically by this write counts. If the student
-    // resubmitted between the GetItem above and this Update, the Update has
-    // just recreated the deleted row and UPDATED_OLD carries no status — the
-    // re-read status must not stand in for it, or the count drifts (#1972).
+    // Only the value returned atomically by this write counts, not the one read above (#1972).
     const oldStatus = updated?.Attributes?.status;
     if (oldStatus !== undefined && oldStatus !== 'returned') {
       try {
@@ -3373,40 +3672,67 @@ async function handleGetGoogleCourseAccess(
   return { statusCode: 200, body: JSON.stringify({ courseId, status, linkedByEmail, linkedByMe }) };
 }
 
-async function handleListGoogleCourses(accessToken: string): Promise<APIGatewayProxyStructuredResultV2> {
-  const data = await callGoogleClassroomAPI(accessToken, 'courses?teacherId=me&courseStates=ACTIVE&pageSize=100') as {
-    courses?: Array<{ id: string; name: string; section?: string }>;
+/** Google の一覧を続きまで読むときの、ページの上限（印が終わらないときに止まるため）。 */
+const GOOGLE_LIST_MAX_PAGES = 10;
+/** 名簿を同時に読むクラスの数。 */
+const GOOGLE_ROSTER_CONCURRENCY = 10;
+
+type GoogleClassroomGet = (path: string) => Promise<unknown>;
+
+/**
+ * Read every page of a Google Classroom list.
+ * Google cuts a page shorter than `pageSize` asks (students: 30 a page even
+ * with pageSize=100), so `nextPageToken` is the only sign that there is more.
+ */
+async function listAllGooglePages<T>(get: GoogleClassroomGet, path: string, key: string): Promise<T[]> {
+  const items: T[] = [];
+  let pageToken = '';
+  for (let pageNumber = 0; pageNumber < GOOGLE_LIST_MAX_PAGES; pageNumber++) {
+    const data = await get(pageToken ? `${path}&pageToken=${encodeURIComponent(pageToken)}` : path) as Record<string, unknown>;
+    items.push(...((data[key] as T[] | undefined) || []));
+    pageToken = typeof data.nextPageToken === 'string' ? data.nextPageToken : '';
+    if (!pageToken) break;
+  }
+  return items;
+}
+
+/** The number of students of a course. Throws when the roster cannot be read. */
+export async function countGoogleStudents(get: GoogleClassroomGet, courseId: string): Promise<number> {
+  return (await listAllGooglePages(get, `courses/${courseId}/students?pageSize=100`, 'students')).length;
+}
+
+/**
+ * The teacher's active courses with their student counts. A course whose roster
+ * cannot be read has the count 0 (the screen then uses its default).
+ */
+export async function listGoogleCourses(get: GoogleClassroomGet): Promise<{
+  courses: Array<{ courseId: string; name: string; section: string | null; studentCount: number; creationTime: string | null }>;
+}> {
+  const found = await listAllGooglePages<{ id: string; name: string; section?: string; creationTime?: string }>(
+    get, 'courses?teacherId=me&courseStates=ACTIVE&pageSize=100', 'courses');
+  const counts: number[] = new Array(found.length).fill(0);
+  let next = 0;
+  const worker = async () => {
+    while (next < found.length) {
+      const index = next++;
+      counts[index] = await countGoogleStudents(get, found[index].id).catch(() => 0);
+    }
   };
-  const courses = data.courses || [];
-
-  // Get student count for each course (in parallel, max 10 at a time)
-  const enriched = await Promise.all(
-    courses.map(async (course) => {
-      try {
-        const students = await callGoogleClassroomAPI(accessToken, `courses/${course.id}/students?pageSize=0`) as {
-          students?: unknown[];
-        };
-        return {
-          courseId: course.id,
-          name: course.name,
-          section: course.section || null,
-          studentCount: students.students?.length || 0,
-        };
-      } catch {
-        return {
-          courseId: course.id,
-          name: course.name,
-          section: course.section || null,
-          studentCount: 0,
-        };
-      }
-    }),
-  );
-
+  await Promise.all(Array.from({ length: Math.min(GOOGLE_ROSTER_CONCURRENCY, found.length) }, worker));
   return {
-    statusCode: 200,
-    body: JSON.stringify({ courses: enriched }),
+    courses: found.map((course, index) => ({
+      courseId: course.id,
+      name: course.name,
+      section: course.section || null,
+      studentCount: counts[index],
+      creationTime: course.creationTime || null,
+    })),
   };
+}
+
+async function handleListGoogleCourses(accessToken: string): Promise<APIGatewayProxyStructuredResultV2> {
+  const result = await listGoogleCourses(path => callGoogleClassroomAPI(accessToken, path));
+  return { statusCode: 200, body: JSON.stringify(result) };
 }
 
 async function handleImportGoogleClassroom(
@@ -3429,15 +3755,12 @@ async function handleImportGoogleClassroom(
   // Fetch student count
   let studentCount = 0;
   try {
-    const students = await callGoogleClassroomAPI(accessToken, `courses/${courseId}/students?pageSize=100`) as {
-      students?: unknown[];
-    };
-    studentCount = students.students?.length || 0;
+    studentCount = await countGoogleStudents(path => callGoogleClassroomAPI(accessToken, path), courseId);
   } catch {
     // If roster access fails, default to 0
   }
   if (studentCount === 0) {
-    studentCount = 35; // default class size
+    studentCount = 40; // default class size
   }
   studentCount = Math.min(studentCount, MAX_STUDENT_COUNT);
 
@@ -3558,6 +3881,92 @@ export function googlePostedOf(item: Record<string, unknown> | undefined): {
   };
 }
 
+/** 配信を始めてから、これより長く終わらなければ、途中で落ちたとみなす（Lambda の時間切れ 30 秒より長くする）。 */
+const GOOGLE_POST_LOCK_MS = 35_000;
+
+/** 配信の結果が分からない（課題ができたかもしれない）。画面は「確かめられません」と出し、もう一度押すと一覧から調べる。 */
+class GooglePostUnknownError extends Error {}
+/** ほかの操作が、同じ課題を配信している途中。 */
+class GooglePostInProgressError extends Error {}
+
+/**
+ * Google のコースの課題の一覧から、同じリンクの課題を探す。リンクの題は Google がページの題に替えるので、URL で見分ける。
+ * 探すのは、いま配信しようとした課題なので、新しいほうの 1 ページで足りる。
+ * @returns 見つけた課題。無ければ null
+ */
+async function findPostedCourseWork(
+  call: GoogleClassroomCall, courseId: string, link: string, operation: string,
+): Promise<{ id: string; alternateLink: string; topicId?: string } | null> {
+  const res = await call(`courses/${courseId}/courseWork?pageSize=100&orderBy=updateTime%20desc`, 'GET', undefined, operation) as {
+    courseWork?: Array<{ id: string; alternateLink: string; topicId?: string; materials?: Array<{ link?: { url?: string } }> }>;
+  };
+  return (res.courseWork ?? []).find(w => (w.materials ?? []).some(m => m.link?.url === link)) ?? null;
+}
+
+/**
+ * 課題を 1 回だけ配信する。Google は同じ中身を 2 回受けると課題を 2 つ作り、作ったのに返事だけが失われることもある。
+ *
+ * 課題の行の `googlePostStartedAt` に始めた時刻を書いてから送る（条件つきの書き込みなので、同時に押しても 1 つだけが進む）。
+ * - 断られた（4xx）: 課題はできていないので、印を消す。
+ * - 返事が無い・5xx: できたか分からない。一覧で同じリンクの課題を探し、あればそれを使う。
+ * - 前の配信の印が残っていた: 送る前に一覧を探す（ふつうの配信では一覧を読まない）。
+ * 結果が分からないまま終わるときは、印を 0 にする（すぐやり直せて、次は一覧から探す）。
+ */
+async function postCourseWorkOnce(
+  classroomId: string, link: string, find: () => ReturnType<typeof findPostedCourseWork>,
+  post: () => Promise<{ courseWork: { id: string; alternateLink: string }; topicApplied: boolean }>,
+): Promise<{ courseWork: { id: string; alternateLink: string }; topicApplied: boolean }> {
+  const now = Date.now();
+  const mark = (UpdateExpression: string, ExpressionAttributeValues?: Record<string, number>) => docClient.send(new UpdateCommand({
+    TableName: CLASSROOMS_TABLE, Key: { classroomId }, UpdateExpression, ExpressionAttributeValues,
+    ConditionExpression: 'attribute_exists(classroomId)',
+  }));
+  let before: Record<string, unknown> | undefined;
+  try {
+    const locked = await docClient.send(new UpdateCommand({
+      TableName: CLASSROOMS_TABLE,
+      Key: { classroomId },
+      UpdateExpression: 'SET googlePostStartedAt = :now',
+      ExpressionAttributeValues: { ':now': now, ':stale': now - GOOGLE_POST_LOCK_MS },
+      ConditionExpression: 'attribute_exists(classroomId) AND attribute_not_exists(googleClassroomCourseWorkId)'
+        + ' AND (attribute_not_exists(googlePostStartedAt) OR googlePostStartedAt < :stale)',
+      ReturnValues: 'ALL_OLD',
+    }));
+    before = locked.Attributes;
+  } catch (err) {
+    if ((err as { name?: string })?.name === 'ConditionalCheckFailedException') throw new GooglePostInProgressError();
+    throw err;
+  }
+  const posted = (w: { id: string; alternateLink: string; topicId?: string }) => (
+    { courseWork: { id: w.id, alternateLink: w.alternateLink }, topicApplied: Boolean(w.topicId) });
+  const unknown = async (err: unknown) => {
+    await mark('SET googlePostStartedAt = :zero', { ':zero': 0 });
+    // 許可が切れた・足りないで一覧を読めないなら、先生が直せるように、その理由を返す
+    if (err instanceof GoogleAPIError && err.statusCode < 500) throw err;
+    console.error('Google Classroom post result unknown', { classroomId, error: (err as Error)?.message });
+    throw new GooglePostUnknownError();
+  };
+  if (before?.googlePostStartedAt !== undefined) {
+    let found;
+    try { found = await find(); } catch (err) { return unknown(err); }
+    if (found) return posted(found);
+  }
+  try {
+    return await post();
+  } catch (err) {
+    if (err instanceof GoogleAPIError && err.statusCode < 500) {
+      await mark('REMOVE googlePostStartedAt');
+      throw err;
+    }
+    let found;
+    try { found = await find(); } catch (e) { return unknown(e); }
+    if (found) return posted(found);
+    // いまの一覧には無い。遅れて出てくるかもしれないので、次は一覧から探す
+    await mark('SET googlePostStartedAt = :zero', { ':zero': 0 });
+    throw err instanceof GoogleAPIError ? err : new GoogleAPIError(502, 'Google Classroom API unreachable');
+  }
+}
+
 async function handlePostAssignment(
   identity: TeacherIdentity,
   accessToken: string,
@@ -3616,9 +4025,31 @@ async function handlePostAssignment(
   const description = typeof body.description === 'string' ? body.description.trim() : '';
 
   const topicName = normalizeGoogleTopicName(body.topicName);
+  // A 404 means something different depending on who pressed the button: for
+  // anyone but the linker it is "you are not a teacher of that course", but
+  // the linker *is* one, so for them it means the course is gone or no longer
+  // reachable — telling them to ask the teacher who linked it would point
+  // them at themselves (issue #1184).
+  const operation = isGoogleClassroomLinker(identity, linkedByItem) ? 'postCourseWorkAsLinker' : 'postCourseWork';
 
-  const { courseWork, topicApplied } = await postCourseWorkWithTopic(
-    (path, method, reqBody, operation) => callGoogleClassroomAPI(accessToken, path, method, reqBody, operation),
+  // もう配信した課題は、もう一度送らない（返事が届かなかった先生が押し直しても、課題は 1 つ）
+  const already = googlePostedOf(result.Item);
+  if (already.googleClassroomCourseWorkId) {
+    return {
+      statusCode: 200,
+      body: JSON.stringify({
+        courseWorkId: already.googleClassroomCourseWorkId,
+        alternateLink: result.Item.googleClassroomAlternateLink || null,
+        googlePostedAt: already.googlePostedAt,
+        topicApplied: false,
+        alreadyPosted: true,
+      }),
+    };
+  }
+
+  const call: GoogleClassroomCall = (path, method, reqBody, operation) => callGoogleClassroomAPI(accessToken, path, method, reqBody, operation);
+  const post = () => postCourseWorkWithTopic(
+    call,
     courseId,
     {
       title: title.trim(),
@@ -3628,20 +4059,19 @@ async function handlePostAssignment(
       materials: [{ link: { url: link, title: 'スモウルビーで開く' } }],
     },
     topicName,
-    // A 404 means something different depending on who pressed the button: for
-    // anyone but the linker it is "you are not a teacher of that course", but
-    // the linker *is* one, so for them it means the course is gone or no longer
-    // reachable — telling them to ask the teacher who linked it would point
-    // them at themselves (issue #1184).
-    isGoogleClassroomLinker(identity, linkedByItem) ? 'postCourseWorkAsLinker' : 'postCourseWork',
+    operation,
   );
+  const { courseWork, topicApplied } = await postCourseWorkOnce(
+    classroomId, link, () => findPostedCourseWork(call, courseId, link, operation), post);
 
   // Persist courseWork info and the posted time to prevent duplicate posting
   const postedAt = new Date().toISOString();
+  const update = buildGooglePostedUpdate(courseWork, postedAt);
   await docClient.send(new UpdateCommand({
     TableName: CLASSROOMS_TABLE,
     Key: { classroomId },
-    ...buildGooglePostedUpdate(courseWork, postedAt),
+    ...update,
+    UpdateExpression: `${update.UpdateExpression} REMOVE googlePostStartedAt`,
   }));
 
   return {
@@ -3794,6 +4224,8 @@ async function handleVerifySession(sessionToken: string): Promise<APIGatewayProx
       status: item.status,
       submittedAt: item.submittedAt,
       teacherComment: item.teacherComment || null,
+      resubmitRequested: resubmitRequestedOf(item),
+      previousTeacherComment: previousTeacherCommentOf(item),
     };
   }
   const todayAssignmentId = await readTodayAssignmentId(owningGroup);
@@ -3806,7 +4238,7 @@ async function handleVerifySession(sessionToken: string): Promise<APIGatewayProx
       hasAssignment: hasAssignmentContent(classroomResult.Item),
       // The teacher may change the limit after the student joined (#1255).
       meshGroupLimit: meshGroupLimitOf(classroomResult.Item),
-      ...studentAiSettingsOf(owningGroup),
+      ...studentClassSettingsOf(owningGroup),
       // 先生が決めた「今日の課題」(#2987)。問い合わせの回数は増やさない。
       todayAssignmentId,
       // いまの課題の参加コード（#3882・足すだけ）。課題を移ったあとのセッションでも、GUI が番号選びに
@@ -3871,7 +4303,7 @@ const TAUGHT_QUERY_CONCURRENCY = 16;
  * @param classroomId - 課題
  * @returns 参加した生徒がいれば true
  */
-async function hasTaughtAssignment(classroomId: string): Promise<boolean> {
+async function hasTaughtAssignment(classroomId: string, onError = false): Promise<boolean> {
   try {
     let startKey: Record<string, unknown> | undefined;
     for (let page = 0; page < MAX_PAGES; page++) {
@@ -3891,7 +4323,7 @@ async function hasTaughtAssignment(classroomId: string): Promise<boolean> {
     return false;
   } catch (err) {
     console.error('taught lookup failed (ignored):', err);
-    return false;
+    return onError;
   }
 }
 
@@ -3985,12 +4417,14 @@ async function loadSwitchTarget(
  * @param classroomId - パスの課題（セッションの課題と同じでなければ 401）
  * @param options - 読み方
  * @param options.allowExpiredCurrent - いまの課題の保存期限（TTL）が切れていても読む（#3876）。
- *   課題の一覧だけが使い、生徒が同じクラスの期限内の課題へ移れるようにする。アーカイブは今までどおり 404
+ *   課題の一覧とふりかえりが使い、生徒が同じクラスの期限内の課題を見られるようにする
+ * @param options.allowArchivedCurrent - いまの課題がアーカイブされていても読み、その課題の行も返す（#5513）。
+ *   ふりかえりだけが使う（一覧は 404 のまま）。ほかのアーカイブした課題は返さない
  * @returns クラス・課題（生きているもの）・各課題の状態と最新の確定した提出・いまの課題の期限が切れたか。
  *   クラスに属さなければ group は null
  */
 async function loadSeatClassAssignments(
-  sessionToken: string, classroomId: string, options: { allowExpiredCurrent?: boolean } = {},
+  sessionToken: string, classroomId: string, options: { allowExpiredCurrent?: boolean; allowArchivedCurrent?: boolean } = {},
 ): Promise<{
   classroom: Record<string, unknown>;
   currentExpired: boolean;
@@ -4006,8 +4440,11 @@ async function loadSeatClassAssignments(
 }> {
   const { session, classroom } = await loadStudentClassContext(sessionToken, classroomId);
   const nowSec = Math.floor(Date.now() / 1000);
-  const currentExpired = classroom.status === 'active' && isTtlExpired(classroom, nowSec);
-  if (!isLiveAssignment(classroom, nowSec) && !(options.allowExpiredCurrent && currentExpired)) {
+  const currentExpired = isTtlExpired(classroom, nowSec);
+  const currentArchived = classroom.status === 'archived';
+  const allowed = (classroom.status === 'active' || (options.allowArchivedCurrent && currentArchived))
+    && (options.allowExpiredCurrent || !currentExpired);
+  if (!allowed) {
     throw new NotFoundError('This classroom is no longer active');
   }
   const group = await getOwningGroup(classroom);
@@ -4026,7 +4463,9 @@ async function loadSeatClassAssignments(
   const active = (await listAssignmentsInGroups([group.groupId as string]))
     .filter(item => isLiveAssignment(item, nowSec));
 
-  const rows = await Promise.all(active.map(async (item) => {
+  // active には足さない（アーカイブした課題は「今日の課題」にならない）。
+  const shown = currentArchived && !currentExpired ? [...active, classroom] : active;
+  const rows = await Promise.all(shown.map(async (item) => {
     const id = item.classroomId as string;
     const [submissions, membership, taught] = await Promise.all([
       // TTL が切れて消えるのを待っている提出は、もう無いものとして読む（peer-submissions・continuable-submissions と同じ）。
@@ -4127,10 +4566,19 @@ export function assignmentDescriptionOf(item: Record<string, unknown>): string |
 }
 
 /**
+ * 生徒が作品を出す課題か。レッスンの課題は、作品も出す設定（`submitWork`）のときだけ。
+ * @param item - 課題の行
+ */
+function assignmentTakesWork(item: Record<string, unknown>): boolean {
+  const lesson = lessonSettingOf(item);
+  return lesson === null || lesson.submitWork === true;
+}
+
+/**
  * 自分の提出のふりかえり（#3814）: 同じクラスの課題ごとに、自分の席の最新の提出の画像を返す。
  * 席の読み方は課題の一覧（handleListClassAssignments）と同じ。返すのは見るための画像
- * （サムネイル・プログラムの画像とスプライトの名前）と、返却した提出の先生のコメントだけで、
- * 作品ファイル（.sb3）・ニックネーム・ほかの席の提出は返さない。
+ * （サムネイル・プログラムの画像とスプライトの名前）・作品の名前（と、自分で書いたかの印 #5720）・
+ * 返却した提出の先生のコメントだけで、作品ファイル（.sb3）・ニックネーム・ほかの席の提出は返さない。
  * 席は名前と結びつかないので、その席に座った人が見られる（前回の作品から続けると同じ考え）。
  * @param sessionToken - 生徒のセッション
  * @param classroomId - パスの課題
@@ -4139,24 +4587,42 @@ export function assignmentDescriptionOf(item: Record<string, unknown>): string |
 async function handleListMyClassSubmissions(
   sessionToken: string, classroomId: string,
 ): Promise<APIGatewayProxyStructuredResultV2> {
-  const { classroom, group, topics, rows } = await loadSeatClassAssignments(sessionToken, classroomId);
+  // いまの課題が期限切れ・アーカイブでも、残りの回は見返せるようにする（#5513）。
+  const { classroom, currentExpired, group, topics, active, rows } = await loadSeatClassAssignments(
+    sessionToken, classroomId, { allowExpiredCurrent: true, allowArchivedCurrent: true },
+  );
   if (!group) {
     return {
       statusCode: 200,
-      body: JSON.stringify({ groupId: null, className: classroom.className || null, topics: [], assignments: [] }),
+      body: JSON.stringify({
+        groupId: null, className: classroom.className || null, topics: [], todayAssignmentId: null,
+        assignments: [], currentExpired,
+      }),
     };
   }
-  const assignments = await Promise.all(rows.map(async ({ item, status, latest }) => ({
+  const assignments = await Promise.all(rows.map(async ({ item, status, latest, taught }) => ({
     ...classAssignmentRowOf(item, status),
+    // taught・standardSource は課題の一覧と同じ値。ふりかえりのために 2 つの口を読まなくて済むように（#5513）。
+    taught,
+    standardSource: standardSourceOf(item),
+    // 「提出のない回」を見分けるため。どちらも生徒が GET /classrooms/{id}/assignment で読める（#5513）。
+    hasLesson: lessonSettingOf(item) !== null,
+    submitWork: assignmentTakesWork(item),
+    // いま開いている課題を先生がアーカイブした（もう提出できない）。
+    archived: item.status === 'archived',
     // description: ふりかえりの 1 枚に課題の説明の 1 行目を出すため（#4438・足すだけ）。
     description: assignmentDescriptionOf(item),
     submission: latest
       ? {
         submittedAt: latest.submittedAt || null,
+        projectName: latest.projectName || null,
+        projectNameWritten: projectNameWrittenOf(latest),
         thumbnailUrl: await thumbnailUrlOf(latest),
         screenshotUrls: await screenshotUrlsOf(latest),
         screenshotLabels: screenshotLabelsOf(latest),
         teacherComment: latest.status === 'returned' ? (latest.teacherComment || null) : null,
+        resubmitRequested: resubmitRequestedOf(latest),
+        previousTeacherComment: previousTeacherCommentOf(latest),
       }
       : null,
   })));
@@ -4166,7 +4632,9 @@ async function handleListMyClassSubmissions(
       groupId: group.groupId,
       className: group.name || classroom.className || null,
       topics,
+      todayAssignmentId: resolveTodayAssignmentId(group, active.map(item => item.classroomId as string)),
       assignments: sortClassAssignments(assignments, topics),
+      currentExpired,
     }),
   };
 }
@@ -4186,12 +4654,57 @@ async function sendOrNotFound(command: UpdateCommand): Promise<void> {
   }
 }
 
+/** ［今日の授業にする］で変えた授業日の控え（クラスの行の `todayLessonChange`）。同じ日の決め直しで戻すのに使う。 */
+interface TodayLessonChange {
+  classroomId: string;
+  /** 決めた日（日本時間の YYYY-MM-DD） */
+  on: string;
+  /** 書いた授業日。先生があとで変えていないかを見る */
+  written: string;
+  /** 決める前の授業日 */
+  sortDate: string | null;
+  lessonDateUndecided: boolean;
+}
+
+/**
+ * 同じ日に別の課題へ決め直したとき、前に決めた課題の授業日を、決める前に戻す。
+ * まちがえて決めた課題の授業日が今日のまま残ると、次の週に「次の時間」から外れるため。
+ * 生徒が参加した・先生が授業日を変えた・参加者を数えられないときは戻さない。失敗しても、決め直しは続ける。
+ * @returns 戻した課題。戻さなければ null
+ */
+async function restoreLessonDate(
+  change: TodayLessonChange | undefined, classroomId: string, today: string, now: string,
+): Promise<{ classroomId: string; sortDate: string | null; lessonDateUndecided: boolean } | null> {
+  if (!change || change.on !== today || change.classroomId === classroomId) return null;
+  if (await hasTaughtAssignment(change.classroomId, true)) return null;
+  const { sortDate, lessonDateUndecided } = change;
+  const set = ['#ua = :ua', ...(sortDate ? ['#sd = :sd'] : []), ...(lessonDateUndecided ? ['#ldu = :ldu'] : [])];
+  const remove = [...(sortDate ? [] : ['#sd']), ...(lessonDateUndecided ? [] : ['#ldu'])];
+  try {
+    await docClient.send(new UpdateCommand({
+      TableName: CLASSROOMS_TABLE,
+      Key: { classroomId: change.classroomId },
+      UpdateExpression: `SET ${set.join(', ')}${remove.length ? ` REMOVE ${remove.join(', ')}` : ''}`,
+      ExpressionAttributeNames: { '#ua': 'updatedAt', '#sd': 'sortDate', '#ldu': 'lessonDateUndecided' },
+      ExpressionAttributeValues: {
+        ':ua': now, ':written': change.written, ...(sortDate ? { ':sd': sortDate } : {}), ...(lessonDateUndecided ? { ':ldu': true } : {}),
+      },
+      ConditionExpression: 'attribute_exists(classroomId) AND #sd = :written',
+    }));
+    return { classroomId: change.classroomId, sortDate, lessonDateUndecided };
+  } catch (err) {
+    if ((err as { name?: string })?.name !== 'ConditionalCheckFailedException') console.error('lesson date restore failed (ignored):', err);
+    return null;
+  }
+}
+
 /**
  * ［今日の授業にする］（#3812）: 課題をクラスの「今日の課題」（📌）にし、授業日を今日（日本時間）にする。
  * 先生だけ（クラスを管理できる先生。📌 の口と同じ）。変える前の授業日を返す（画面が「12/15 → 今日」を出すため）。
  * いまの 📌 の口（PATCH /classroom-groups/{id}）と授業日の口（PATCH /classrooms/{id}）はそのまま残す。
  * 課題を先に書き、そのあとクラスの 📌 を書く（途中で落ちても、📌 だけが付いて授業日が古いままには
  * ならない。もう一度押せば両方そろう）。
+ * 同じ日に別の課題へ決め直したら、前に決めた課題の授業日を元に戻す（{@link restoreLessonDate}）。
  * @param identity - 先生
  * @param classroomId - 課題
  * @returns 書いたあとの値と、変える前の授業日
@@ -4230,6 +4743,15 @@ async function handleMakeTodayLesson(
   const sortDate = todayLessonSortDate(nowMs, item);
   const previousSortDate = (item.sortDate || item.createdAt || null) as string | null;
   const previousLessonDateUndecided = lessonDateUndecidedOf(item);
+  const today = jstDate(nowMs);
+  const lastChange = groupResult.Item!.todayLessonChange as TodayLessonChange | undefined;
+  // 同じ日に同じ課題をもう一度決めたときは、はじめの控えを残す（今日の授業日を「決める前」にしない）
+  const change: TodayLessonChange = lastChange && lastChange.on === today && lastChange.classroomId === classroomId
+    ? { ...lastChange, written: sortDate }
+    : {
+      classroomId, on: today, written: sortDate,
+      sortDate: typeof item.sortDate === 'string' ? item.sortDate : null, lessonDateUndecided: previousLessonDateUndecided,
+    };
 
   // 行が読んだあとに消えていたら、書いて作り直さない（UpdateItem は無い行を作るため）。
   await sendOrNotFound(new UpdateCommand({
@@ -4243,11 +4765,12 @@ async function handleMakeTodayLesson(
   await sendOrNotFound(new UpdateCommand({
     TableName: GROUPS_TABLE,
     Key: { groupId },
-    UpdateExpression: 'SET #today = :today, #ua = :ua',
-    ExpressionAttributeNames: { '#today': 'todayAssignmentId', '#ua': 'updatedAt' },
-    ExpressionAttributeValues: { ':today': classroomId, ':ua': now },
+    UpdateExpression: 'SET #today = :today, #ua = :ua, #tlc = :tlc',
+    ExpressionAttributeNames: { '#today': 'todayAssignmentId', '#ua': 'updatedAt', '#tlc': 'todayLessonChange' },
+    ExpressionAttributeValues: { ':today': classroomId, ':ua': now, ':tlc': change },
     ConditionExpression: 'attribute_exists(groupId)',
   }));
+  const restored = await restoreLessonDate(lastChange, classroomId, today, now);
 
   return {
     statusCode: 200,
@@ -4259,6 +4782,7 @@ async function handleMakeTodayLesson(
       lessonDateUndecided: false,
       previousSortDate,
       previousLessonDateUndecided,
+      ...(restored ? { restored } : {}),
     }),
   };
 }
@@ -4354,9 +4878,12 @@ async function handleSwitchClassroom(
         ttl: ttlWithinClassroom(target, Math.floor(Date.now() / 1000), SESSION_TTL_SECONDS),
         classSeatId,
       },
-      // join と同じ条件に「同じ印の行（自分の前の行）」を足す。
-      ConditionExpression: 'attribute_not_exists(memberId) OR kicked = :kicked OR classSeatId = :csid',
-      ExpressionAttributeValues: { ':kicked': true, ':csid': classSeatId },
+      // join と同じ条件（空席・退室した席・8 時間使われていない席）に「同じ印の行（自分の前の行）」を足す。
+      ConditionExpression: 'attribute_not_exists(memberId) OR kicked = :kicked OR classSeatId = :csid'
+        + ' OR lastActiveAt <= :staleBefore',
+      ExpressionAttributeValues: {
+        ':kicked': true, ':csid': classSeatId, ':staleBefore': seatTakeoverCutoff(Date.parse(now)),
+      },
       ReturnValues: 'ALL_OLD',
     }));
     old = put.Attributes;
@@ -4417,6 +4944,28 @@ async function handleCreateSwitchKickRequest(
   };
 }
 
+/**
+ * The student stopped waiting to move, or chose another assignment (#5375). Only a
+ * request for the student's own seat number can be taken back. Idempotent.
+ */
+async function handleCancelSwitchKickRequest(
+  sessionToken: string, classroomId: string, requestId: string, toClassroomId: unknown,
+): Promise<APIGatewayProxyStructuredResultV2> {
+  const { session, classroom } = await loadStudentClassContext(sessionToken, classroomId);
+  const target = await loadSwitchTarget(classroom, toClassroomId);
+  try {
+    await docClient.send(new DeleteCommand({
+      TableName: KICK_REQUESTS_TABLE,
+      Key: { classroomId: target.classroomId as string, requestId },
+      ConditionExpression: 'attribute_not_exists(requestId) OR seatNumber = :sn',
+      ExpressionAttributeValues: { ':sn': sessionSeatNumber(session.memberId) },
+    }));
+  } catch (err) {
+    if (!(err instanceof Error && err.name === 'ConditionalCheckFailedException')) throw err;
+  }
+  return { statusCode: 204, body: '' };
+}
+
 async function handleGetSwitchKickRequest(
   sessionToken: string, classroomId: string, requestId: string, toClassroomId: unknown,
 ): Promise<APIGatewayProxyStructuredResultV2> {
@@ -4427,7 +4976,7 @@ async function handleGetSwitchKickRequest(
     docClient.send(new GetCommand({
       TableName: MEMBERSHIPS_TABLE,
       Key: { classroomId: targetId, memberId: session.memberId },
-      ProjectionExpression: 'kicked',
+      ProjectionExpression: 'kicked, lastActiveAt',
     })),
     docClient.send(new GetCommand({
       TableName: KICK_REQUESTS_TABLE,
@@ -4442,7 +4991,7 @@ async function handleGetSwitchKickRequest(
   return {
     statusCode: 200,
     body: JSON.stringify({
-      seatFree: !seat.Item || seat.Item.kicked === true,
+      seatFree: !seat.Item || seat.Item.kicked === true || isSeatTakeoverable(seat.Item, Date.now()),
       requestActive,
     }),
   };
@@ -4964,6 +5513,20 @@ export function studentAiSettingsOf(group: Record<string, unknown> | undefined) 
   return { genai: { enabled, service, url }, rubytee: { enabled: rubyteeSettingOf(group).enabled } };
 }
 
+/** 課題が属するクラスの設定のうち、生徒に返すもの（lookup・join・verify-session）。 */
+function studentClassSettingsOf(group: Record<string, unknown> | undefined) {
+  return { ...studentAiSettingsOf(group), playShare: playShareSettingOf(group) };
+}
+
+/** 「作品をスマホで見せる」の設定（#5778）の形を確かめて、入か切かを返す。 */
+function validatePlayShareEnabled(value: unknown): boolean {
+  const enabled = value && typeof value === 'object' ? (value as Record<string, unknown>).enabled : undefined;
+  if (typeof enabled !== 'boolean') {
+    throw new ValidationError('playShare.enabled must be a boolean');
+  }
+  return enabled;
+}
+
 function mapGroupSummary(item: Record<string, unknown>, identity?: TeacherIdentity) {
   return {
     groupId: item.groupId,
@@ -4990,6 +5553,7 @@ function mapGroupSummary(item: Record<string, unknown>, identity?: TeacherIdenti
     coTeacherEmails: readCoTeacherEmails(item),
     genai: genaiSettingOf(item),
     rubytee: rubyteeSettingOf(item),
+    playShare: playShareSettingOf(item),
     // 先生が決めた「今日の課題」(#2987)。課題が消えたかは生徒側で読むときに確かめる。
     todayAssignmentId: typeof item.todayAssignmentId === 'string' ? item.todayAssignmentId : null,
     createdAt: item.createdAt,
@@ -5123,6 +5687,9 @@ async function handleUpdateGroup(identity: TeacherIdentity, groupId: string, bod
   }
   if (body.rubytee !== undefined) {
     updates.rubytee = validateRubyteeSetting(body.rubytee, group);
+  }
+  if (body.playShare !== undefined) {
+    updates.playShare = nextPlayShareSetting(group, validatePlayShareEnabled(body.playShare), Date.now());
   }
   if (body.todayAssignmentId !== undefined) {
     updates.todayAssignmentId = await validateTodayAssignmentId(body.todayAssignmentId, groupId);
@@ -5915,8 +6482,7 @@ async function handleGetAssignment(rawToken: string, classroomId: string): Promi
     throw new NotFoundError('Classroom not found');
   }
 
-  const isDevBypass = DEV_BYPASS_TOKEN !== '' && rawToken === DEV_BYPASS_TOKEN && STAGE !== 'prod';
-  const isTeacher = isDevBypass || rawToken.includes('.');
+  const isTeacher = isTeacherToken(rawToken);
   if (isTeacher) {
     const identity = await verifyTeacherIdToken(rawToken);
     if (!(await canManageViaGroup(classroomResult.Item, identity))) {
@@ -8459,6 +9025,331 @@ async function handleMarkBroadcasts(
   return { statusCode: 200, body: JSON.stringify({ updated: targets.length }) };
 }
 
+// --- 作品をスマホで見せる (EPIC #5707 / #5778) ---
+// 共有の表（ClassroomPlayShares）は、鍵 `shareKey` で 3 種類の行を持つ。
+//   seat:<classSeatId> / teacher:<sub> … 記録の本体。1 人に 1 行なので、出し直すと上書きされる
+//   id:<QR の値> / code:<合言葉>       … 本体を指すだけの行（ownerKey と shareId）
+// 開くときは、指す行の shareId が本体と同じかを見る。古い QR・合言葉は、行が残っていても開けない。
+
+/** どんな理由でも同じ返事（A9: 開けない理由を、開く人に教えない）。 */
+const playUnavailable = (): APIGatewayProxyStructuredResultV2 => ({
+  statusCode: 404,
+  body: JSON.stringify({ error: 'This project cannot be opened now', reason: 'unavailable' }),
+});
+
+/** 共有の表の 1 行を読む。消した・出し直した直後に古い行を読まないよう、強い整合性で読む。 */
+async function getPlayShareRow(shareKey: string): Promise<Record<string, unknown> | undefined> {
+  const result = await docClient.send(new GetCommand({
+    TableName: PLAY_SHARES_TABLE, Key: { shareKey }, ConsistentRead: true,
+  }));
+  return result?.Item;
+}
+
+/** 席の行を、強い整合性で読む。 */
+async function getSeatRow(classroomId: string, memberId: string): Promise<Record<string, unknown> | undefined> {
+  const result = await docClient.send(new GetCommand({
+    TableName: MEMBERSHIPS_TABLE, Key: { classroomId, memberId }, ConsistentRead: true,
+  }));
+  return result?.Item;
+}
+
+/** その共有のものであるときだけ、行を消す。消したら true。 */
+async function deletePlayShareRow(shareKey: string, shareId: string): Promise<boolean> {
+  try {
+    await docClient.send(new DeleteCommand({
+      TableName: PLAY_SHARES_TABLE,
+      Key: { shareKey },
+      ConditionExpression: 'shareId = :id',
+      ExpressionAttributeValues: { ':id': shareId },
+    }));
+    return true;
+  } catch (err) {
+    if ((err as { name?: string })?.name === 'ConditionalCheckFailedException') return false;
+    throw err;
+  }
+}
+
+/** 使えなくなった共有の、指す行と作品のファイルを消す。失敗しても開けないことは変わらない（TTL と lifecycle が消す）。 */
+async function cleanUpPlayShare(share: Record<string, unknown>): Promise<void> {
+  const shareId = share.shareId as string;
+  const results = await Promise.allSettled([
+    deletePlayShareRow(`id:${shareId}`, shareId),
+    deletePlayShareRow(`code:${share.code}`, shareId),
+    s3Client.send(new DeleteObjectCommand({ Bucket: SUBMISSIONS_BUCKET, Key: playShareObjectKey(shareId) })),
+  ]);
+  for (const result of results) {
+    if (result.status === 'rejected') console.error('play share clean-up failed (ignored):', result.reason);
+  }
+}
+
+/** 共有を止める: 先に本体を消して開けなくし、そのあとで残りを片づける。 */
+async function revokePlayShare(share: Record<string, unknown>): Promise<void> {
+  if (await deletePlayShareRow(share.shareKey as string, share.shareId as string)) {
+    await cleanUpPlayShare(share);
+  }
+}
+
+/**
+ * 生徒がクラスから出た・先生が席を空けたとき、その生徒の共有を止める。
+ * 出した課題の席なら、開くときの確かめでも止まる。ここが要るのは、課題を移ったあとで出たとき
+ * （前の課題の行は残るので、開くときには分からない）。移る前に残った行を片づけただけなら、
+ * 生徒はまだクラスにいるので、ほかの課題で出したものは止めない。
+ * 付随の書き込みなので、失敗しても、出る・席を空けることは成功させる。
+ * @param row - 消える前の席の行
+ */
+async function revokePlayShareOfSeat(row: Record<string, unknown> | undefined): Promise<void> {
+  if (!row || typeof row.memberId !== 'string') return;
+  try {
+    const share = await getPlayShareRow(playShareOwnerKeyOfSeat(row));
+    if (share && (share.classroomId === row.classroomId || typeof row.movedAt !== 'string')) {
+      await revokePlayShare(share);
+    }
+  } catch (err) {
+    console.error('play share revoke failed (ignored):', err);
+  }
+}
+
+/** 出す人（生徒か先生）を確かめる。 */
+async function identifyPlayShareOwner(rawToken: string, classroomId: string): Promise<
+  { role: 'teacher'; ownerKey: string; identity: TeacherIdentity }
+  | { role: 'student'; ownerKey: string; seat: Record<string, unknown> }
+> {
+  if (isTeacherToken(rawToken)) {
+    const identity = await verifyTeacherIdToken(rawToken);
+    return { role: 'teacher', ownerKey: playShareOwnerKeyOfTeacher(identity.sub), identity };
+  }
+  const session = await verifySessionToken(rawToken);
+  if (session.classroomId !== classroomId) {
+    throw new AuthError('Session does not match this classroom');
+  }
+  // verifySessionToken は遅れのある GSI を読むので、席の行そのもので確かめなおす。
+  const seat = await getSeatRow(classroomId, session.memberId);
+  if (!seat || !isOwnLiveSeatRow(seat, rawToken)) {
+    throw new AuthError('Invalid or expired session token');
+  }
+  return { role: 'student', ownerKey: playShareOwnerKeyOfSeat(seat), seat };
+}
+
+/** 出す・確定してよいかを確かめて、出す人を返す。 */
+async function authorizePlayShare(rawToken: string, classroomId: string) {
+  const owner = await identifyPlayShareOwner(rawToken, classroomId);
+  const { Item: classroom } = await docClient.send(new GetCommand({
+    TableName: CLASSROOMS_TABLE, Key: { classroomId },
+  }));
+  if (owner.role === 'teacher' && (!classroom || !(await canManageViaGroup(classroom, owner.identity)))) {
+    throw new AuthError('Not authorized to share from this classroom');
+  }
+  if (!classroom || !isLiveAssignment(classroom, Math.floor(Date.now() / 1000))) {
+    throw new NotFoundError('This classroom is no longer active');
+  }
+  if (!isPlayShareAllowed(await getOwningGroup(classroom), Date.now())) {
+    throw new PlayShareDisabledError();
+  }
+  return owner;
+}
+
+/** 使われていない合言葉を作って押さえる。期限の切れた行は、TTL が消す前でも使い直す。 */
+async function reservePlayCode(pointer: { ownerKey: string; shareId: string; ttl: number }): Promise<string> {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const code = generateCode(PLAY_CODE_LENGTH);
+    try {
+      await docClient.send(new PutCommand({
+        TableName: PLAY_SHARES_TABLE,
+        Item: { shareKey: `code:${code}`, ...pointer },
+        ConditionExpression: 'attribute_not_exists(shareKey) OR #ttl < :now',
+        ExpressionAttributeNames: { '#ttl': 'ttl' },
+        ExpressionAttributeValues: { ':now': Math.floor(Date.now() / 1000) },
+      }));
+      return code;
+    } catch (err) {
+      if ((err as { name?: string })?.name !== 'ConditionalCheckFailedException') throw err;
+    }
+  }
+  throw new Error('Could not reserve a play code');
+}
+
+/** POST /classrooms/{classroomId}/play-share — 出す。前に出したものは、この時点で開けなくなる。 */
+async function handleCreatePlayShare(
+  rawToken: string, classroomId: string, body: Record<string, unknown>,
+): Promise<APIGatewayProxyStructuredResultV2> {
+  const projectName = validateProjectName(body.projectName);
+  const { size } = body;
+  if (typeof size !== 'number' || !Number.isInteger(size) || size < 1 || size > MAX_PLAY_SHARE_BYTES) {
+    throw new ValidationError(`size must be between 1 and ${MAX_PLAY_SHARE_BYTES} bytes`);
+  }
+  const owner = await authorizePlayShare(rawToken, classroomId);
+  if (!allowPlayShareCreate(owner.ownerKey)) throw new TooManyRequestsError();
+
+  const shareId = crypto.randomBytes(16).toString('base64url');
+  const seconds = requestedPlayShareSeconds(STAGE, PLAY_SHARE_SECONDS, body.expiresInSeconds);
+  const nowSec = Math.floor(Date.now() / 1000);
+  const ttl = nowSec + PLAY_SHARE_CONFIRM_SECONDS + seconds + 60;
+  // 大きさを署名に入れるので、ちがう大きさのファイルは S3 が受け取らない。
+  const uploadUrl = await getSignedUrl(
+    s3Client,
+    new PutObjectCommand({
+      Bucket: SUBMISSIONS_BUCKET,
+      Key: playShareObjectKey(shareId),
+      ContentType: 'application/octet-stream',
+      ContentLength: size,
+    }),
+    { expiresIn: PLAY_SHARE_UPLOAD_URL_SECONDS },
+  );
+  const pointer = { ownerKey: owner.ownerKey, shareId, ttl };
+  const [code] = await Promise.all([
+    reservePlayCode(pointer),
+    docClient.send(new PutCommand({
+      TableName: PLAY_SHARES_TABLE, Item: { shareKey: `id:${shareId}`, ...pointer },
+    })),
+  ]);
+  const seat = owner.role === 'student' ? owner.seat : undefined;
+  const status: PlayShareStatus = 'uploading';
+  const put = await docClient.send(new PutCommand({
+    TableName: PLAY_SHARES_TABLE,
+    Item: {
+      shareKey: owner.ownerKey,
+      shareId,
+      code,
+      role: owner.role,
+      classroomId,
+      // 開くたびに、同じ生徒が座り続けているかを見るための写し。
+      memberId: seat?.memberId,
+      classSeatId: seat?.classSeatId,
+      joinedAt: seat?.joinedAt,
+      projectName,
+      status,
+      seconds,
+      issuedAt: Date.now(),
+      confirmBefore: Date.now() + PLAY_SHARE_CONFIRM_SECONDS * 1000,
+      ttl,
+    },
+    ReturnValues: 'ALL_OLD',
+  }));
+  if (put?.Attributes) await cleanUpPlayShare(put.Attributes);
+
+  return { statusCode: 201, body: JSON.stringify({ shareId, uploadUrl }) };
+}
+
+/** POST /classrooms/{classroomId}/play-share/{shareId}/complete — 置いた作品を確かめて、開けるようにする。 */
+async function handleCompletePlayShare(
+  rawToken: string, classroomId: string, shareId: string,
+): Promise<APIGatewayProxyStructuredResultV2> {
+  const { ownerKey } = await authorizePlayShare(rawToken, classroomId);
+  const issued = (item: Record<string, unknown>): APIGatewayProxyStructuredResultV2 => ({
+    statusCode: 200,
+    body: JSON.stringify({
+      shareId,
+      code: item.code,
+      projectName: item.projectName,
+      expiresAt: new Date(item.expiresAt as number).toISOString(),
+    }),
+  });
+  const usable = (item: Record<string, unknown> | undefined): item is Record<string, unknown> =>
+    !!item && item.shareId === shareId && item.classroomId === classroomId
+    && Date.now() < ((item.status === 'ready' ? item.expiresAt : item.confirmBefore) as number);
+
+  const share = await getPlayShareRow(ownerKey);
+  if (!usable(share)) throw new NotFoundError('Play share not found');
+  if (share.status === 'ready') return issued(share);
+
+  const object = await headPlayShareObject(shareId);
+  if (!object) throw new ConflictError('The project file has not been uploaded');
+  if (!object.ETag || !object.ContentLength || object.ContentLength > MAX_PLAY_SHARE_BYTES) {
+    await revokePlayShare(share);
+    throw new ValidationError(`The project file must be ${MAX_PLAY_SHARE_BYTES} bytes or less`);
+  }
+  const status: PlayShareStatus = 'ready';
+  const ready = {
+    status, etag: object.ETag, size: object.ContentLength, expiresAt: Date.now() + (share.seconds as number) * 1000,
+  };
+  try {
+    await docClient.send(new UpdateCommand({
+      TableName: PLAY_SHARES_TABLE,
+      Key: { shareKey: ownerKey },
+      UpdateExpression: 'SET #st = :ready, etag = :etag, #size = :size, expiresAt = :exp',
+      ConditionExpression: 'shareId = :id AND #st = :uploading',
+      ExpressionAttributeNames: { '#st': 'status', '#size': 'size' },
+      ExpressionAttributeValues: {
+        ':ready': ready.status, ':etag': ready.etag, ':size': ready.size, ':exp': ready.expiresAt,
+        ':id': shareId, ':uploading': 'uploading',
+      },
+    }));
+  } catch (err) {
+    if ((err as { name?: string })?.name !== 'ConditionalCheckFailedException') throw err;
+    // 同時に確定した（同じ返事をする）か、出し直した・やめた。
+    const again = await getPlayShareRow(ownerKey);
+    if (usable(again) && again.status === 'ready') return issued(again);
+    throw new NotFoundError('Play share not found');
+  }
+  return issued({ ...share, ...ready });
+}
+
+/** DELETE /classrooms/{classroomId}/play-share — 自分が見せているものをやめる（無くても 204）。 */
+async function handleStopPlayShare(rawToken: string, classroomId: string): Promise<APIGatewayProxyStructuredResultV2> {
+  // やめるのは、設定が切・課題が終わったあとでもできる（自分のものだけ）。
+  const { ownerKey } = await identifyPlayShareOwner(rawToken, classroomId);
+  const share = await getPlayShareRow(ownerKey);
+  if (share) await revokePlayShare(share);
+  return { statusCode: 204, body: '' };
+}
+
+async function headPlayShareObject(shareId: string) {
+  try {
+    return await s3Client.send(new HeadObjectCommand({
+      Bucket: SUBMISSIONS_BUCKET, Key: playShareObjectKey(shareId),
+    }));
+  } catch (err) {
+    if (isS3NotFound(err)) return null;
+    throw err;
+  }
+}
+
+/** QR の値か合言葉の行から、いま開ける共有を読む。開けなければ null。 */
+async function findOpenablePlayShare(pointerKey: string): Promise<Record<string, unknown> | null> {
+  const pointer = await getPlayShareRow(pointerKey);
+  if (!pointer) return null;
+  const shareId = pointer.shareId as string;
+  const share = await getPlayShareRow(pointer.ownerKey as string);
+  if (!share || share.shareId !== shareId) return null;
+  const [classroom, membership] = await Promise.all([
+    docClient.send(new GetCommand({
+      TableName: CLASSROOMS_TABLE, Key: { classroomId: share.classroomId }, ConsistentRead: true,
+    })).then(r => r.Item),
+    share.role === 'student'
+      ? getSeatRow(share.classroomId as string, share.memberId as string)
+      : Promise.resolve(undefined),
+  ]);
+  const group = classroom && await getOwningGroup(classroom, true);
+  if (!isPlayShareOpenable({ share, shareId, classroom, group, membership, nowMs: Date.now() })) return null;
+  // 確定のあとに置きかえられた作品は開かせない。
+  const object = await headPlayShareObject(shareId);
+  return object && object.ETag === share.etag ? share : null;
+}
+
+/**
+ * POST /play/open・/play/start（QR）と /play/code/open・/play/code/start（合言葉）。参加もログインも要らない。
+ * open は題と期限だけを返し、start（［はじめる］）は作品を受け取る URL も返す。
+ */
+async function handlePlay(
+  by: 'id' | 'code', start: boolean, sourceIp: string, body: Record<string, unknown>,
+): Promise<APIGatewayProxyStructuredResultV2> {
+  if (!(by === 'code' ? allowPlayByCode : allowPlayById)(sourceIp)) throw new TooManyRequestsError();
+  const value = by === 'code' ? normalizePlayCode(body.code) : (isPlayShareId(body.id) ? body.id : null);
+  const share = value && await findOpenablePlayShare(`${by}:${value}`);
+  if (!share) return playUnavailable();
+
+  const expiresAt = share.expiresAt as number;
+  const opened = { projectName: share.projectName, expiresAt: new Date(expiresAt).toISOString() };
+  if (!start) return { statusCode: 200, body: JSON.stringify(opened) };
+  const remaining = Math.max(1, Math.ceil((expiresAt - Date.now()) / 1000));
+  const projectUrl = await getSignedUrl(
+    s3Client,
+    new GetObjectCommand({ Bucket: SUBMISSIONS_BUCKET, Key: playShareObjectKey(share.shareId as string) }),
+    { expiresIn: Math.min(PLAY_SHARE_DOWNLOAD_URL_SECONDS, remaining) },
+  );
+  return { statusCode: 200, body: JSON.stringify({ ...opened, projectUrl }) };
+}
+
 // --- Main handler ---
 
 export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGatewayProxyStructuredResultV2> => {
@@ -8510,6 +9401,26 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
       const token = extractBearerToken(event.headers?.authorization);
       result = await handleVerifySession(token);
 
+    // --- 作品をスマホで見せる (#5778)。開く側は参加もログインも要らない ---
+    } else if (method === 'POST' && /^\/play\/(code\/)?(open|start)$/.test(path)) {
+      const sourceIp = event.requestContext.http.sourceIp || 'unknown';
+      result = await handlePlay(path.startsWith('/play/code/') ? 'code' : 'id', path.endsWith('/start'), sourceIp, body);
+
+    } else if (method === 'POST' && /^\/classrooms\/[^/]+\/play-share$/.test(path)) {
+      // Student (session token) or teacher (ID token).
+      const token = extractBearerToken(event.headers?.authorization);
+      result = await handleCreatePlayShare(token, event.pathParameters?.classroomId || '', body);
+
+    } else if (method === 'POST' && /^\/classrooms\/[^/]+\/play-share\/[^/]+\/complete$/.test(path)) {
+      const token = extractBearerToken(event.headers?.authorization);
+      result = await handleCompletePlayShare(
+        token, event.pathParameters?.classroomId || '', event.pathParameters?.shareId || '',
+      );
+
+    } else if (method === 'DELETE' && /^\/classrooms\/[^/]+\/play-share$/.test(path)) {
+      const token = extractBearerToken(event.headers?.authorization);
+      result = await handleStopPlayShare(token, event.pathParameters?.classroomId || '');
+
     // --- お知らせ (notification center #1111) routes (own root path) ---
     } else if (method === 'GET' && path === '/notifications') {
       const token = extractBearerToken(event.headers?.authorization);
@@ -8523,6 +9434,11 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
       result = await handleGetEvaluationQuota(identity);
 
     // --- Pending kick requests across the teacher's assignments (#1200) ---
+    } else if (method === 'DELETE' && path === '/classrooms/lookup/kick-request') {
+      // The waiting student gives up (#5375). No auth header, as above.
+      const sourceIp = event.requestContext.http.sourceIp || 'unknown';
+      const body = JSON.parse(event.body || '{}');
+      result = await handleCancelKickRequest(sourceIp, body);
     } else if (method === 'GET' && path === '/kick-requests/pending') {
       const token = extractBearerToken(event.headers?.authorization);
       const identity = await verifyTeacherIdToken(token);
@@ -8732,6 +9648,7 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
         await adjustUnreturnedCountOnOccupancy(
           classroomId, session.memberId, isSeatOccupied(left?.Attributes), false,
         );
+        await revokePlayShareOfSeat(left?.Attributes);
         result = { statusCode: 204 };
       } else {
         // Teacher removal via ID token
@@ -8844,6 +9761,16 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
         event.requestContext.http.sourceIp, token, event.pathParameters?.classroomId || '', body,
       );
 
+    } else if (method === 'DELETE' && /^\/classrooms\/[^/]+\/switch\/kick-request\/[^/]+$/.test(path)) {
+      // Student-only (session token): stop waiting to move (#5375).
+      const token = extractBearerToken(event.headers?.authorization);
+      result = await handleCancelSwitchKickRequest(
+        token,
+        event.pathParameters?.classroomId || '',
+        event.pathParameters?.requestId || '',
+        event.queryStringParameters?.toClassroomId,
+      );
+
     } else if (method === 'GET' && /^\/classrooms\/[^/]+\/switch\/kick-request\/[^/]+$/.test(path)) {
       // Student-only (session token): watch that request (#2987).
       const token = extractBearerToken(event.headers?.authorization);
@@ -8915,6 +9842,15 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
     if (err instanceof ConflictError) {
       return { statusCode: 409, headers: corsHeaders, body: JSON.stringify({ error: err.message }) };
     }
+    if (err instanceof SubmissionReplacedError) {
+      return { statusCode: 409, headers: corsHeaders, body: JSON.stringify({ error: err.message, reason: 'submissionReplaced' }) };
+    }
+    if (err instanceof PlayShareDisabledError) {
+      return { statusCode: 403, headers: corsHeaders, body: JSON.stringify({ error: err.message, reason: 'playShareDisabled' }) };
+    }
+    if (err instanceof TooManyRequestsError) {
+      return { statusCode: 429, headers: corsHeaders, body: JSON.stringify({ error: err.message, reason: 'tooManyRequests' }) };
+    }
     if (err instanceof PeerViewForbiddenError) {
       return { statusCode: 403, headers: corsHeaders, body: JSON.stringify({ error: err.message, reason: err.reason }) };
     }
@@ -8928,7 +9864,20 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
           joinCode: err.joinCode,
           className: err.className,
           seatNumber: err.seatNumber,
+          cause: err.cause,
         }),
+      };
+    }
+    if (err instanceof GooglePostInProgressError) {
+      return {
+        statusCode: 409, headers: corsHeaders,
+        body: JSON.stringify({ error: 'This assignment is being posted to Google Classroom.', reason: 'googlePostInProgress' }),
+      };
+    }
+    if (err instanceof GooglePostUnknownError) {
+      return {
+        statusCode: 502, headers: corsHeaders,
+        body: JSON.stringify({ error: 'Could not tell whether the assignment was posted to Google Classroom.', reason: 'googlePostUnknown' }),
       };
     }
     if (err instanceof GoogleAPIError) {

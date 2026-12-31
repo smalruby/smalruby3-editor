@@ -134,8 +134,9 @@ AI 機能はクラス管理で先生が有効にしたクラスの生徒だけ�
   `URLSearchParams` を直接パースする実装を追加しない（新パラメータは url-params.js に足す）。
 - 現行パラメータ: `no_beforeunload` / `tab` / `ruby_version` / `rubyMode`（alias:
   DNCL=`dncl|dnclv2|ja|japanese`、furigana=`rubi|furigana`）/ `features` / `classcode`
-  （`clearClasscode()` で一回消費）/ `devlogin` / `welcome` / `force_polling` / `class_hours`
-  （`lib/class-hours.js` が呼ぶたびに読む。その画面のあいだだけ）。
+  （`clearClasscode()` で一回消費）/ `devlogin` / `welcome` / `class_hours`
+  （`lib/class-hours.js` が呼ぶたびに読む。その画面のあいだだけ）/ `assignments_date`（標準課題の並べ方の日付）。
+- メッシュの `mesh` / `force_polling` は scratch-vm の `scratch3_mesh_v2/utils.js` が読む（url-params.js には無い）。
 
 ### コンポーネント規約
 
@@ -208,7 +209,7 @@ docker compose run --rm app bash -c "cd packages/scratch-gui && npm run format:c
 
 ## SP / iPad 対応のレビュー観点
 
-`gui.css` / `gui.jsx` / `menu-bar.css` / `playground/index.css` / `mobile-*` コンポーネント / `responsive-gui*` / `use-is-narrow-screen*` / `palette-toggle/` を変更した場合、または新しいモーダルやボタンを追加した場合は、SP (スマホ) と iPad のリグレッション確認が必要。
+`gui.css` / `gui.jsx` / `menu-bar.css` / `playground/index.css` / `mobile-*` コンポーネント / `responsive-gui*` / `use-is-narrow-screen*` / `use-is-mobile-gui*` / `mobile-orientation-gate-state*` / `palette-toggle/` を変更した場合、または新しいモーダルやボタンを追加した場合は、SP (スマホ) と iPad のリグレッション確認が必要。
 
 - 影響範囲とレビュー観点: [`.claude/rules/scratch-gui/mobile-ui.md`](mobile-ui.md)
 - Playwright での確認手順: [`docs/mobile-ui/playwright.md`](../../../docs/mobile-ui/playwright.md)

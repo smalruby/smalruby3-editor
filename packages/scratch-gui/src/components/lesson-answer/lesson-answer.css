@@ -1,0 +1,468 @@
+@import '../../css/smalruby-tokens.css';
+
+/*
+    答えを書く問題のあいだの、日本語タブのエディタの下の端と、右の列のレッスンの欄。プログラムはいつものエディタに出す
+    （エディタの中の印と空欄の色は、下の :global のクラス）。
+*/
+
+/* ---- 左: 日本語タブのエディタに足すもの ---- */
+
+/* 空欄。1 行の高さに収める */
+.blank {
+    display: block;
+    width: 100%;
+    height: calc(100% - 2px);
+    margin-top: 1px;
+    padding: 0 1.125em 0 0.25em;
+    border: 1px solid $color-text-muted;
+    border-radius: $radius-small;
+    background-color: $color-surface;
+    /* ブラウザの矢印を使うと行の高さを決められず、字の下が欠けるので、矢印は自分で描く */
+    background-image:
+        linear-gradient(45deg, transparent 50%, $color-text 50%),
+        linear-gradient(-45deg, transparent 50%, $color-text 50%);
+    background-position:
+        right 0.625em center,
+        right 0.3125em center;
+    background-repeat: no-repeat;
+    background-size: 0.3125em 0.3125em;
+    color: $color-text;
+    font: inherit;
+    line-height: 1.2;
+    appearance: none;
+    cursor: pointer;
+}
+
+/* 空欄の下のプログラムの文字（【ア】と、幅を合わせる空白）は見せない */
+:global(.lesson-blank-text) {
+    color: transparent !important;
+}
+
+/* 問題文で指す行と、「1 行ずつ見る」で次に動く行 */
+:global(.lesson-marked-line) {
+    background-color: $color-success-background;
+}
+
+:global(.lesson-current-line) {
+    background-color: $color-highlight-background;
+}
+
+/* 押せる行番号（「1 行ずつ見る」のあいだ） */
+:global(.lesson-line-number) {
+    cursor: pointer !important;
+    text-decoration: underline;
+    text-decoration-color: $color-border;
+    text-underline-offset: 0.25em;
+}
+
+.program-foot {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: flex;
+    flex-direction: column;
+    max-height: 45%;
+    background-color: $color-surface;
+    color: $color-text;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+}
+
+.editor-help {
+    margin: 0;
+    padding: 0.125rem $space-medium;
+    border-top: 1px solid $color-border;
+    font-size: $font-size-small;
+}
+
+/* 押せない旗（▶ と同じ薄さ） */
+.locked-flag {
+    opacity: 0.3;
+}
+
+.follow {
+    min-height: 0;
+    padding: 0.375rem $space-medium;
+    border-top: 1px solid $color-border;
+    background-color: $color-surface;
+    font-size: 0.8125rem;
+    overflow: auto;
+}
+
+.follow-bar,
+.variables {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: $space-small 0.375rem;
+}
+
+.variables {
+    margin-top: $space-small;
+}
+
+.small-button {
+    padding: 0.125rem 0.625rem;
+    border: 1px solid $color-border;
+    border-radius: $radius-small;
+    background-color: $color-surface;
+    color: $color-text;
+    font: inherit;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+/* 押せない ▶ と同じ薄さ。フォーカスの輪は薄くしないように、中の字だけを薄くする */
+.small-button[aria-disabled='true'] {
+    cursor: not-allowed;
+}
+
+.small-button[aria-disabled='true'] span {
+    opacity: 0.3;
+}
+
+.follow-position {
+    white-space: pre-wrap;
+}
+
+/* キーボードで行を選んで進む所。マウスでは行番号を押せるので、フォーカスが来るまで見せない */
+.follow-jump {
+    display: inline-flex;
+    align-items: center;
+    gap: $space-small;
+}
+
+.follow-jump:not(:focus-within) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.follow-jump select {
+    padding: 0.125rem;
+    border: 1px solid $color-border;
+    border-radius: $radius-small;
+    background-color: $color-surface;
+    color: $color-text;
+    font: inherit;
+}
+
+/* 行番号を押しても進む先が無いとき。いまの場所の文は消さずに、その下の行に出す */
+.follow-note:not(:empty) {
+    margin-top: $space-small;
+}
+
+.variable {
+    padding: 0 0.375rem;
+    border: 1px solid $color-border;
+    border-radius: $radius-small;
+    font-family: Menlo, Consolas, 'Noto Sans Mono CJK JP', 'Courier New', monospace;
+    overflow-wrap: anywhere;
+}
+
+/* 変わった変数は、色と太さで見せる（色だけにしない） */
+.variable[data-changed='true'] {
+    background-color: $color-highlight-background;
+    font-weight: $font-weight-bold;
+}
+
+/* ---- 右: 答えを書く欄 ---- */
+
+.panel {
+    flex: 1 1 0;
+    min-height: 0;
+    margin-bottom: $space-medium;
+    padding: 0.625rem 0.875rem;
+    border: 1px solid $color-border;
+    border-radius: $radius-medium;
+    background-color: $color-surface;
+    color: $color-text;
+    font-size: 0.9375rem;
+    line-height: 1.5;
+    outline: none;
+    overflow: auto;
+}
+
+.text {
+    margin: 0 0 0.375rem;
+    font-size: inherit;
+}
+
+.heading {
+    margin: 0;
+    font-size: $font-size-small;
+    font-weight: $font-weight-bold;
+}
+
+.filled-table {
+    border-bottom: 1px solid $color-border;
+}
+
+.table-area {
+    max-width: 100%;
+    margin: $space-small 0 $space-medium;
+    overflow-x: auto;
+}
+
+.table {
+    border-collapse: collapse;
+    font-family: Menlo, Consolas, 'Noto Sans Mono CJK JP', 'Courier New', monospace;
+    font-size: $font-size-medium;
+    line-height: 1.4;
+}
+
+.table th,
+.table td {
+    min-width: 3.625rem;
+    height: 1.75rem;
+    padding: 0.125rem $space-medium;
+    border: 1px solid $color-border;
+    text-align: center;
+}
+
+.table th {
+    background-color: $color-success-background;
+    font-size: $font-size-small;
+}
+
+.wide-table th,
+.wide-table td {
+    min-width: 0;
+    padding: 0.125rem $space-small;
+}
+
+.input {
+    width: 4.6em;
+    height: 1.625rem;
+    padding: 0 $space-small;
+    border: 1px solid $color-text-muted;
+    border-radius: $radius-small;
+    background-color: $color-japanese-paper;
+    color: $color-text;
+    font: inherit;
+    font-size: $font-size-base;
+    text-align: center;
+}
+
+.wide-table .input {
+    width: 3.2em;
+}
+
+.input:focus {
+    border-color: $color-primary;
+    box-shadow: 0 0 0 0.1875rem $color-primary-transparent;
+    outline: 2px solid transparent;
+}
+
+.input[aria-invalid='true'] {
+    border: 2px solid $color-warning;
+    background-color: $color-warning-background;
+}
+
+/* いまの表示と、めざす表示。ちがう行は、色のほかに「ちがう」の文字で伝える */
+.compare {
+    border-collapse: collapse;
+    font-family: Menlo, Consolas, 'Noto Sans Mono CJK JP', 'Courier New', monospace;
+    font-size: $font-size-medium;
+    line-height: 1.4;
+}
+
+.compare th,
+.compare td {
+    min-width: 9rem;
+    height: 1.5rem;
+    padding: 0.0625rem $space-medium;
+    border: 1px solid $color-border;
+    text-align: left;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.compare th {
+    background-color: $color-success-background;
+    font-size: $font-size-small;
+}
+
+.compare tr[data-same='false'] td:first-child {
+    background-color: $color-warning-background;
+}
+
+.compare-mark {
+    font-weight: $font-weight-bold;
+}
+
+.not-run {
+    color: $color-text-muted;
+}
+
+.more-rows {
+    margin: 0.125rem 0 0;
+    font-size: $font-size-small;
+}
+
+/* 書きかえの答え。変わる行に、色と ● を付ける */
+.answer-program {
+    margin: $space-medium 0;
+    padding: 0.375rem 0.75rem;
+    border: 1px solid $color-border;
+    border-radius: $radius-medium;
+    background-color: $color-japanese-paper;
+}
+
+.answer-program p {
+    margin: 0.125rem 0 $space-small;
+    font-size: inherit;
+}
+
+.answer-code {
+    font-family: Menlo, Consolas, 'Noto Sans Mono CJK JP', 'Courier New', monospace;
+    font-size: $font-size-medium;
+    line-height: 1.5;
+    white-space: pre;
+    overflow-x: auto;
+}
+
+.answer-code div {
+    min-width: max-content;
+}
+
+.answer-code div[data-changed='true'] {
+    background-color: $color-highlight-background;
+    font-weight: $font-weight-bold;
+}
+
+.answer-mark {
+    display: inline-block;
+    width: 1.25em;
+    color: $color-language-japanese;
+}
+
+.question {
+    margin-bottom: $space-medium;
+}
+
+.question-text {
+    margin: 0 0 0.125rem;
+    font-size: inherit;
+    font-weight: $font-weight-bold;
+}
+
+.primary-button,
+.secondary-button {
+    padding: 0.375rem $space-large;
+    border-radius: $radius-small;
+    font-size: $font-size-dialog;
+    font-weight: $font-weight-bold;
+    cursor: pointer;
+}
+
+.primary-button {
+    border: 1px solid $color-primary;
+    background-color: $color-primary;
+    color: $color-surface;
+}
+
+.primary-button:active {
+    border-color: $color-primary-dark;
+    background-color: $color-primary-dark;
+}
+
+.secondary-button {
+    border: 1px solid $color-border;
+    background-color: $color-surface;
+    color: $color-text;
+}
+
+.secondary-button:active {
+    background-color: $color-background;
+}
+
+.primary-button:focus-visible,
+.secondary-button:focus-visible,
+.small-button:focus-visible,
+.follow-jump select:focus-visible,
+.message:focus-visible,
+.answer-program:focus-visible,
+.blank:focus-visible {
+    outline: 2px solid $color-primary;
+    outline-offset: 2px;
+}
+
+.message {
+    margin: $space-medium 0;
+    padding: 0.375rem 0.75rem;
+    border: 1px solid $color-warning;
+    border-radius: $radius-medium;
+    background-color: $color-warning-background;
+    /* 生徒のプログラムの表示や行も入る。切れ目の無い長い文字でも、欄からはみ出さない */
+    overflow-wrap: anywhere;
+}
+
+.message-ok {
+    border-color: $color-success;
+    background-color: $color-success-background;
+}
+
+.message p {
+    margin: 0.125rem 0 0;
+    font-size: inherit;
+}
+
+/* いつものコンソール（components/smalruby-console/）の置き場。表示が多いときは、コンソールの中を送る */
+.console {
+    margin: $space-medium 0;
+}
+
+.console > div {
+    max-height: 9rem;
+}
+
+.lead {
+    margin: 0.375rem 0;
+    color: $color-text;
+    font-size: 0.8125rem;
+    line-height: 1.4;
+}
+
+.foot {
+    display: flex;
+    flex-wrap: wrap;
+    gap: $space-medium;
+}
+
+/* 最低の大きさ（1024×600）でも、答え合わせの前は欄の中を送らずに全部見えるように、行間と余白を詰める */
+@media (max-height: 640px) {
+    .panel {
+        line-height: 1.4;
+        padding-top: 0.375rem;
+        padding-bottom: 0.375rem;
+    }
+
+    .table th,
+    .table td {
+        height: 1.625rem;
+        padding-top: 1px;
+        padding-bottom: 1px;
+    }
+
+    .input {
+        height: 1.5rem;
+    }
+
+    .compare th,
+    .compare td {
+        height: 1.375rem;
+        padding-top: 0;
+        padding-bottom: 0;
+    }
+
+    .primary-button,
+    .secondary-button {
+        padding-top: $space-small;
+        padding-bottom: $space-small;
+    }
+}

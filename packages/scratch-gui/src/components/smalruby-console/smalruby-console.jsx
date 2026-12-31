@@ -63,7 +63,7 @@ const messages = defineMessages({
     },
     warningCount: {
         id: 'gui.smalrubyConsole.warningCount',
-        defaultMessage: ' ({count} times)',
+        defaultMessage: ' ({count, plural, one {{count} time} other {{count} times}})',
         description: 'How many times the same runtime warning happened in a run',
     },
     goToLine: {
@@ -165,6 +165,8 @@ WarningLine.propTypes = {
  * the other tabs the stage asks as usual while the console is hidden.
  * @param {object} props - The props.
  * @param {boolean} props.inColumn - Whether to fill the right column of the editor.
+ * @param {boolean} props.inLesson - Whether the answers of a lesson have the right column (components/lesson-answer/):
+ * the console is shown whenever they give it a place, and never without it, whatever the user chose with `>_`.
  * @param {Array<{text: string, kind: string}>} props.lines - The lines.
  * @param {?string} props.question - The question the program waits on (null when none).
  * @param {boolean} props.visible - Whether the console is shown.
@@ -179,9 +181,10 @@ WarningLine.propTypes = {
  */
 const SmalrubyConsole = ({
     inColumn,
+    inLesson,
     lines,
     question,
-    visible,
+    visible: visibleByUser,
     vm,
     onAddLine,
     onAddWarning,
@@ -193,6 +196,7 @@ const SmalrubyConsole = ({
     const intl = useIntl();
     const columnSlot = useSmalrubyConsoleSlot();
     const slot = inColumn ? columnSlot : null;
+    const visible = inLesson ? Boolean(slot) : visibleByUser;
     const [answer, setAnswer] = useState('');
     const linesRef = useRef(null);
     const inputRef = useRef(null);
@@ -320,6 +324,7 @@ const SmalrubyConsole = ({
 
 SmalrubyConsole.propTypes = {
     inColumn: PropTypes.bool,
+    inLesson: PropTypes.bool,
     lines: PropTypes.arrayOf(
         PropTypes.shape({
             count: PropTypes.number,
@@ -342,6 +347,7 @@ SmalrubyConsole.propTypes = {
 
 SmalrubyConsole.defaultProps = {
     inColumn: false,
+    inLesson: false,
     onAddWarning: () => {},
     onQuestionAnswered: () => {},
     onShow: () => {},

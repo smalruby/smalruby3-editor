@@ -138,9 +138,9 @@ Phase 1 の回答に基づいて、必要なコンテキストファイルを読
 対象機能のドキュメントも読み込む:
 - `docs/<feature>/README.md`
 - `docs/<feature>/user-stories.md`
-- `docs/<feature>/ui-ux.md`
+- `docs/<feature>/ui-ux.md`（クラス管理は `docs/classroom/screens/` の、変えた画面のファイル）
 - `docs/<feature>/architecture.md`
-- `docs/<feature>/source-code.md`
+- `docs/<feature>/source-code.md`（ある機能だけ）
 - `docs/<feature>/testing.md`
 - その他 `docs/<feature>/` 内のファイル
 

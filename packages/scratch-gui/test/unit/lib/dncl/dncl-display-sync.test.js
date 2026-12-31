@@ -1,6 +1,6 @@
 // Issue #2576: selecting a target without a program empties the Japanese tab, as the Ruby tab does.
 // Issue #2583: deleting all the blocks of the target empties it too.
-import { japaneseTextForRuby } from '../../../../src/lib/dncl/dncl-display-sync';
+import { createTypedRuby, japaneseTextForRuby } from '../../../../src/lib/dncl/dncl-display-sync';
 
 describe('japaneseTextForRuby', () => {
     const toJapanese = (ruby) => `JA(${ruby})`;
@@ -67,5 +67,30 @@ describe('japaneseTextForRuby', () => {
             japaneseTextForRuby({ editorRuby: 'x = 3\n', ruby: 'x = 3\n', targetChanged: true, toJapanese }),
         ).toBeNull();
         expect(japaneseTextForRuby({ editorRuby: '', ruby: '', targetChanged: true, toJapanese })).toBeNull();
+    });
+});
+
+describe('createTypedRuby', () => {
+    test('the Ruby typed is an echo, also when the next letter was already typed', () => {
+        const typed = createTypedRuby();
+        typed.note('temp = Z');
+        typed.note('temp = Za');
+        expect(typed.isEcho('temp = Z')).toBe(true);
+        expect(typed.isEcho('temp = Za')).toBe(true);
+    });
+
+    test('the Ruby changed outside is not an echo', () => {
+        const typed = createTypedRuby();
+        typed.note('a = 1');
+        expect(typed.isEcho('b = 2')).toBe(false);
+    });
+
+    test('the Ruby typed before is not an echo when it comes back from outside later', () => {
+        const typed = createTypedRuby();
+        typed.note('a = 1');
+        typed.isEcho('a = 1');
+        typed.note('a = 12');
+        typed.isEcho('a = 12');
+        expect(typed.isEcho('a = 1')).toBe(false);
     });
 });

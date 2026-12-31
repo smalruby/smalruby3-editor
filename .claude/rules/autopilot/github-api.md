@@ -1,11 +1,15 @@
 ---
 paths:
-  - "tools/autopilot/**"
-  - "bin/autopilot-*"
+  - "tools/autopilot/src/project*.js"
+  - "tools/autopilot/src/api-ledger*.js"
+  - "tools/autopilot/src/daemon.js"
+  - "tools/autopilot/src/phases.js"
+  - "tools/autopilot/src/*-io.js"
+  - "tools/autopilot/src/builtin-tasks.js"
+  - "tools/autopilot/src/learnings.js"
+  - "tools/autopilot/bin/**"
   - "bin/bot-*"
-  - "docs/autopilot/**"
-  - ".claude/skills/autopilot/**"
-  - ".claude/skills/check-autopilot/**"
+  - "docs/autopilot/github-api.md"
 ---
 
 # autopilot — GitHub API 予算・認証経路の規約
@@ -134,4 +138,4 @@ daemon は常駐で GitHub をポーリングするため、**API レート予�
 - daemon は interval ごとに認証ヘルスチェックし、bot トークン取得不能で
   **auto-pause**（`pausedBy: "auth"`）、回復で auto-resume。**人間が押した pause を
   auth 系の自動 resume で上書きしない**こと（`pausedBy` の区別を保つ）。
-- 運用手順（Bot のトークンが取れないとき・auto-pause と回復）は `docs/autopilot/README.md` の「認証の無人運用」。
+- 運用手順（Bot のトークンが取れないとき・auto-pause と回復）は `docs/autopilot/daemon.md` の「認証の無人運用」。

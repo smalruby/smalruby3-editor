@@ -7,6 +7,8 @@
 // 質問の形の検証は worker の結果と同じ 1 か所（contract.js）を使う（#2565・bin/autopilot-ask）
 const { matchesGlob } = require('path');
 const { questionListErrors } = require('./contract');
+const { questionEvaluationErrors, evaluationLines, MAX_EVALUATION_LINE } = require('./consultation');
+const { isWebpackServerProcess } = require('./dev-server');
 
 /**
  * 子 claude を起動する既定コマンド。
@@ -513,6 +515,18 @@ function worktreeIssueFromCwd(cwd, worktreeRoot) {
 }
 
 /**
+ * 手元の dev server を動かしている Issue（純粋関数・#5567）。並列の計画で「重い」と数える。
+ * 本文からの見立てが軽くても、webpack は 1 つで 2〜3 GB を使うため、実際に動いているもので決める。
+ * @param {Array<{cwd: string, cmd: string}>|null} procs
+ * @param {string} worktreeRoot
+ * @returns {Set<number>}
+ */
+function devServerIssues(procs, worktreeRoot) {
+    return new Set((procs || []).filter((p) => isWebpackServerProcess(p.cmd))
+        .map((p) => worktreeIssueFromCwd(p.cwd, worktreeRoot)).filter((n) => n != null));
+}
+
+/**
  * worker が残した dev server とブラウザから止めるものを選ぶ（純粋関数・#1381・#2463）。
  * プロセスの列挙と停止は daemon 側。種類は {@link leftoverKind}。
  *
@@ -717,6 +731,40 @@ function keepSprintBacklogIntents(intents, ctx = {}) {
 }
 
 /**
+ * 新しい Issue の triage が「やる（Backlog）」で終わり、EPIC の子なら Sprint Backlog へ進めるかを見る対象か
+ * （純粋関数）。親を読む前に絞るために使う（{@link startEpicChildIntents}）。
+ * 相談（Discussing）・EPIC と判定・Backlog 以外の提案・一度始めた Issue は対象外。
+ * @param {object} result 検証済み結果
+ * @param {string|null} priorStatus 着手前の Status（無ければ New Item）
+ * @returns {boolean}
+ */
+function mayStartEpicChild(result, priorStatus) {
+    return Boolean(result) && result.phase === 'triage' && result.signal === 'done'
+        && result.nextStatus === 'Backlog' && result.nextAiStatus == null && result.kind !== 'EPIC'
+        && (!priorStatus || priorStatus === 'New Item');
+}
+
+/**
+ * 走っている EPIC の子を、triage が Backlog に置いて止めるのを Sprint Backlog に進める（純粋関数）。
+ *
+ * decompose の worker は子を担当つきで作るので、daemon が Status を書く（{@link subIssueSetupIntents}）前の
+ * 短いあいだに、tick が子を New Item と見て triage を始めることがある。そうなると分解の側は Status を書かず、
+ * triage の結果が残る。topic 宛ての子は EPIC の流れとして triage が Sprint Backlog を返すが、develop 宛ての
+ * `🧱 infra` の子は返さず、Backlog・🙋 なし（だれの番でもない）で止まる。待っている兄弟も全部止まる。
+ * 親が In Progress の EPIC（分解の途中・分解済み）のときだけ進める。始めていない・止めた EPIC の子は進めない。
+ * @param {Array<{field:string, value:(string|null)}>} intents
+ * @param {object} result 検証済み結果
+ * @param {{priorStatus?:(string|null), parent?:({status:(string|null), kind:(string|null)}|null)}} ctx
+ * @returns {Array<{field:string, value:(string|null)}>}
+ */
+function startEpicChildIntents(intents, result, ctx = {}) {
+    if (!Array.isArray(intents) || !mayStartEpicChild(result, ctx.priorStatus)) return intents;
+    const parent = ctx.parent;
+    if (!parent || parent.kind !== 'EPIC' || parent.status !== 'In Progress') return intents;
+    return intents.map((i) => (i.field === 'Status' && i.value === 'Backlog' ? { field: 'Status', value: 'Sprint Backlog' } : i));
+}
+
+/**
  * 結果ペイロードを Project フィールドの設定意図に変換する。
  * 値が null のものは「クリア」を意味する。単一ライター原則: 実際の書き込みは
  * daemon/CLI が行う（スキルは書かない）。
@@ -783,10 +831,11 @@ function subIssueSetupIntents(size, existing = {}) {
  * - `ask`: 仕様・方針の選択や画面のモックアップが要る。Sprint Backlog + 🙋 + 質問（モニターで答えると着手）
  * - `human-task`: 人間しかできない作業。Backlog + 🙋（human-wait.md の「人間がする作業」）
  * - `epic`: 「<EPIC> のフォローアップ」の EPIC そのもの（`tools/autopilot/bin/epic-followup` が作る・#3905）。
- *   Kind=EPIC・In Progress・AI Status=EPIC Decomposed・🙋（human-wait.md の「分解済みの EPIC」）
+ *   Kind=EPIC・Backlog・AI Status=EPIC Decomposed・🙋（human-wait.md の「止めた分解済みの EPIC」）。いつ始めるかは
+ *   人間が決める（人間の決め・2026-12-30）。始めるときに人間が In Progress へ動かす
  * どれも Project #4 には入れる（入れずにたまって誰も見なくなった・#3785）。
  */
-const FOLLOW_UP_MODES = Object.freeze(['autopilot', 'ask', 'human-task', 'epic']);
+const FOLLOW_UP_MODES = Object.freeze(['autopilot', 'ask', 'human-task', 'epic', 'deferred']);
 /** follow-up の Size の既定（worker の見立てが無いとき） */
 const DEFAULT_FOLLOW_UP_SIZE = 'small';
 
@@ -831,13 +880,17 @@ function normalizeFollowUps(result) {
  *   `human-task` は人間がする作業なので書かない。
  * - 本文に既にディレクティブがあれば足さない（worker が書いたもの・2 回目の取りこみ）。`autopilot-after:` は、親でない
  *   番号でも 1 つあれば足さない（フォローアップの EPIC の子は元の EPIC を待つ・#3905）。
- * - `epic`（フォローアップの EPIC そのもの）: In Progress・Kind=EPIC・AI Status=EPIC Decomposed・🙋。base / after は書かない。
+ * - `epic`（フォローアップの EPIC そのもの）: Backlog・Kind=EPIC・AI Status=EPIC Decomposed・🙋。base / after は書かない。
+ *   はじめて入れるときだけ、列「段階」と「EPIC なに待ち」（`display`。人間に見せるだけ）も書く。
+ * - `deferred`（レビューから後続の EPIC へ出したもの・#5391）: Icebox・🙋 なし。後続の EPIC を始めるときにまとめて合意する
+ *   （1 件ずつ 🙋 にすると、人間の確認が後続の側に移るだけになる）。
  * - 🙋: `ask` と `human-task` だけ。🤖 autopilot はいつも付ける。担当は誰も付いていなければ daemon の担当。
  * @param {object} followUp {@link normalizeFollowUps} の 1 件
- * @param {object} ctx { parentIssue, parentBase, defaultBase, topicExists (true|false|null=分からない),
+ * @param {object} ctx { parentIssue, originEpic (epic のときの元の EPIC), parentBase, defaultBase, topicExists (true|false|null=分からない),
  *   parentPrOpen, body, labels, assignees, existing: {status, kind, size}, assignee }
  * @returns {{intents:Array, addLabels:string[], addAssignees:string[], bodyPrefix:(string|null),
- *   base:(string|null), after:(number|null), hitl:boolean, questions:(Array|null), reason:(string|null)}}
+ *   base:(string|null), after:(number|null), hitl:boolean, questions:(Array|null), reason:(string|null),
+ *   display:Array<{field:string, value:string}>}}
  */
 function followUpEnrollPlan(followUp, ctx = {}) {
     const mode = FOLLOW_UP_MODES.includes(followUp.mode) ? followUp.mode : 'autopilot';
@@ -849,17 +902,19 @@ function followUpEnrollPlan(followUp, ctx = {}) {
 
     const intents = [];
     if (mode === 'epic') {
-        // フォローアップの EPIC（#3905）。子は道具が sub-issue にするので、分解済みの EPIC の形で入れる
-        if (!existing.status) intents.push({ field: 'Status', value: 'In Progress' });
+        // フォローアップの EPIC（#3905）。子は道具が sub-issue にするので、分解済みの EPIC の形で入れる。
+        // 着手の時期は決まっていないので Backlog（In Progress は人間との相談が済んだ EPIC だけ）
+        if (!existing.status) intents.push({ field: 'Status', value: 'Backlog' });
         if (!existing.kind) intents.push({ field: 'Kind', value: 'EPIC' });
         if (!existing.status && !existing.aiStatus) intents.push({ field: 'AI Status', value: 'EPIC Decomposed' });
     } else {
-        if (!existing.status) intents.push({ field: 'Status', value: mode === 'human-task' ? 'Backlog' : 'Sprint Backlog' });
+        if (!existing.status) intents.push({ field: 'Status', value: { 'human-task': 'Backlog', deferred: 'Icebox' }[mode] || 'Sprint Backlog' });
         if (!existing.kind) intents.push({ field: 'Kind', value: 'Issue' });
         if (!existing.size) intents.push({ field: 'Size', value: followUp.size || DEFAULT_FOLLOW_UP_SIZE });
     }
 
-    const hitl = mode !== 'autopilot';
+    // 後続の EPIC は、Project にもう入っていれば 🙋 を付け直さない（始めるために人間が外した 🙋 を戻さない・#5391）
+    const hitl = mode !== 'autopilot' && mode !== 'deferred' && !(mode === 'epic' && existing.status);
     const addLabels = [];
     if (!labels.includes(AUTOPILOT_LABEL)) addLabels.push(AUTOPILOT_LABEL);
     if (hitl && !labels.includes(HITL_LABEL)) addLabels.push(HITL_LABEL);
@@ -897,6 +952,13 @@ function followUpEnrollPlan(followUp, ctx = {}) {
         hitl,
         questions: mode === 'ask' ? (followUp.questions || null) : null,
         reason: followUp.reason || null,
+        display: mode === 'epic' && !existing.status ? [
+            { field: EPIC_STAGE_FIELD, value: EPIC_STAGE_NOT_READY },
+            {
+                field: EPIC_WAIT_FIELD,
+                value: `${ctx.originEpic ? `#${ctx.originEpic} ` : '元の EPIC '}が本番に出るのを待つ。そのあと、分け方を人間と相談する`,
+            },
+        ] : [],
     };
 }
 
@@ -2254,6 +2316,11 @@ function selectActionable(items, opts = {}) {
 const AUTOPILOT_LABEL = '🤖 autopilot';
 /** 人間の対応待ちを示すラベル（Project HITL=Yes を投影） */
 const HITL_LABEL = '🙋 HITL';
+/** 後続の EPIC へ出したものの種類。書いてある動きと違う根拠があるものだけが「既存の不具合」（docs/autopilot/decision-promises.md） */
+const EXISTING_BUG_LABEL = '🐞 既存の不具合';
+const SPEC_CHANGE_LABEL = '📐 仕様の変更';
+/** 人が分かる情報が、見えてはいけない人に見える・端末に残るもの。種類とは別に付ける（後続を始めるとき、最初に分けて先に出す） */
+const PRIVACY_LABEL = '🔒 個人情報';
 /**
  * 本人以外の人間レビューを必須にする PR に人間が付けるラベル。
  * 以前は worker が Bot 権限外パス（workflows 等）を個人トークンで push した PR に付けていたが、
@@ -4022,8 +4089,38 @@ function assignReviewFindingIds(findings, start = {}) {
 }
 
 /**
+ * 指摘の扱い（worker が書く `handling` の頭の言葉）と、まとめコメントの行の頭に出す印。上から順に見て、はじめに合うものにする。
+ */
+const FINDING_FLAGS = [
+    { icon: '💬', label: '情報共有', re: /^見送り\s*[:：]?\s*情報共有(のみ)?/ },
+    { icon: '⏭️', label: '見送り', re: /^見送り/ },
+    { icon: '📤', label: '後続へ', re: /^後続へ/ },
+    { icon: '👌', label: '合意のとおり', re: /^合意のとおり/ },
+    { icon: '🙋', label: '人間の判断', re: /^人間の判断(に委ねる)?/ },
+    { icon: '✅', label: '修正済み', re: /^修正済み/ },
+];
+/** 扱いが書いていない・知らない書き方のもの。見落とさないよう目立つ印にする */
+const FINDING_FLAG_UNKNOWN = { icon: '⚠️', label: '要確認' };
+/** 扱いごとの数を出す順。人間が見たいものを先に、見なくてよい「修正済み」を最後にする */
+const FINDING_FLAG_ORDER = ['人間の判断', '要確認', '見送り', '情報共有', '後続へ', '合意のとおり', '修正済み'];
+
+/**
+ * 扱いの文を、印と残りの説明に分ける（純粋関数・内部用）。知らない書き方は「要確認」にして、文は全部残す。
+ * @param {string} handling
+ * @returns {{flag: {icon: string, label: string}, detail: string}}
+ */
+function splitFindingHandling(handling) {
+    const text = String(handling || '').trim();
+    const flag = FINDING_FLAGS.find(f => f.re.test(text));
+    if (!flag) return { flag: FINDING_FLAG_UNKNOWN, detail: text };
+    const detail = text.replace(flag.re, '').replace(/^\s*[:：]\s*/, '').replace(/^（([0-9a-f]{7,40})）/, '$1').trim();
+    return { flag, detail };
+}
+
+/**
  * 1 回のレビューの全指摘を 1 コメントにまとめた本文を作る（純粋関数・#1248）。
- * 先頭にマーカー、次の行に件数サマリ、以降に分類見出しごとの `- **[ID]** \`場所\` 内容 — 対応`。
+ * 先頭にマーカー、次の行に件数サマリ、扱いごとの数、以降に分類見出しごとの `- <印> <扱い> **[ID]** \`場所\` 内容 — 説明`。
+ * 扱いを行の頭に置くのは、人間が見送ったものだけを一目で拾えるようにするため。
  * @param {object} p
  * @param {number} p.round - {@link nextReviewFindingsRound} の値
  * @param {Array<{category: string, location?: string, text: string, handling?: string}>} p.findings
@@ -4031,21 +4128,28 @@ function assignReviewFindingIds(findings, start = {}) {
  * @returns {string}
  */
 function renderReviewFindingsComment({ round, findings, start }) {
-    const assigned = assignReviewFindingIds(findings, start);
+    const assigned = assignReviewFindingIds(findings, start).map(f => ({ ...f, ...splitFindingHandling(f.handling) }));
     const counts = { Must: 0, Question: 0, FYI: 0 };
     for (const f of assigned) counts[f.category] += 1;
     const lines = [
         reviewFindingsMarker(round),
         `🤖 敵対的レビュー（round ${round}）: ${renderReviewFindingsSummary(counts)}`,
     ];
+    const tally = FINDING_FLAG_ORDER.map((label) => {
+        const group = assigned.filter(f => f.flag.label === label);
+        if (group.length === 0) return null;
+        const ids = label === '修正済み' ? '' : `（${group.map(f => f.id).join('・')}）`;
+        return `${group[0].flag.icon} ${label} ${group.length} 件${ids}`;
+    }).filter(Boolean);
+    if (tally.length > 0) lines.push('', tally.join(' / '));
     for (const category of REVIEW_FINDING_CATEGORIES) {
         const group = assigned.filter(f => f.category === category);
         if (group.length === 0) continue;
         lines.push('', `### ${category}`);
         for (const f of group) {
             const loc = f.location ? `\`${f.location}\` ` : '';
-            const handling = f.handling ? ` — ${f.handling}` : '';
-            lines.push(`- **[${f.id}]** ${loc}${f.text}${handling}`);
+            const detail = f.detail ? ` — ${f.detail}` : '';
+            lines.push(`- ${f.flag.icon} ${f.flag.label} **[${f.id}]** ${loc}${f.text}${detail}`);
         }
     }
     if (assigned.length > 0) {
@@ -4081,13 +4185,21 @@ function classifyFindingInstruction(clause) {
 const REF_CLAUSE_SPLIT_RE = /[,、。\n;!?]|\.(?=\s|$)/;
 /** 引用行（GitHub の Quote reply）。bot の指摘本文の「修正」等を人間の指示と取り違えないため除く */
 const REF_QUOTE_LINE_RE = /^\s*>/;
+/**
+ * まとめコメントの行の貼り付け（`- ✅ 修正済み **[M1]** …`。画面からの貼り付けでは `- ` や `**` が落ちる）。bot の文なので、
+ * 中の「修正」や別の ID を指示と読まず、ID だけを残して次の行の指示を当てる。印の無い行（人間が書いた `- [Q1] は直して`）には合わない。
+ */
+const REF_PASTED_LINE_RE = new RegExp(
+    `^\\s*(?:[-*・]\\s+)?\\S{1,4}\\s*(?:${FINDING_FLAG_ORDER.join('|')})\\s+\\*{0,2}\\[((?:M|Q|FYI)\\d+)\\].*$`,
+);
 /** ID を除くと何も残らない節（「Q1, Q2は直して」の `Q1`）。指示は次の節から引き継ぐ */
 const REF_ID_ONLY_RE = /^[\s・/&+]*$/;
 
 /**
  * 人間の短い返信（例: 「Q1はOK, FYI1は修正して」）から、ID ごとの指示を抜き出す（純粋関数・#1248）。
  * 句読点・カンマ・改行で節に分け、節内の ID すべてにその節の指示を当てる。ID だけの節
- * （「Q1, Q2は直して」の `Q1`）は次に指示のある節の指示を引き継ぐ。引用行（`>`）は無視する。
+ * （「Q1, Q2は直して」の `Q1`）は次に指示のある節の指示を引き継ぐ。引用行（`>`）は無視し、
+ * まとめコメントの行の貼り付けは ID だけとして読む。
  * 同じ ID が複数回出たら後勝ち（言い直しを尊重）。順序は初出順。
  * - 'ok': OK / そのままで / 修正しなくていい → その指摘は変更しない
  * - 'fix': 修正して / 直して → 修正する（FYI でも人間の明示指示を優先）
@@ -4105,6 +4217,7 @@ function parseFindingReferences(text) {
         .normalize('NFKC')
         .split('\n')
         .filter(line => !REF_QUOTE_LINE_RE.test(line))
+        .map(line => line.replace(REF_PASTED_LINE_RE, '$1'))
         .join('\n');
     let pending = [];
     for (const clause of unquoted.split(REF_CLAUSE_SPLIT_RE)) {
@@ -4207,8 +4320,14 @@ function sanitizeForSurface(text, maxLen = 600) {
         /([A-Za-z0-9_]*(?:TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL|API_?KEY|PRIVATE_?KEY)[A-Za-z0-9_]*\s*[=:]\s*)("[^"]*"|'[^']*'|\S+)/gi,
         '$1[REDACTED]',
     );
-    // URL のクエリ文字列（presigned URL / トークン入り URL 対策）
-    s = s.replace(/(https?:\/\/[^\s?"'<>]+)\?[^\s"'<>]*/g, '$1?[REDACTED]');
+    // URL のクエリ文字列（presigned URL / トークン入り URL 対策）。
+    // 決まった utm_ だけで、値が短い英小文字・数字のときは残す（宣伝の文案のリンクを、そのままコピーできるように）。
+    // ほかの項目が 1 つでも混ざれば、まるごと伏せる。後ろに続いてよいのは、文や Markdown の閉じの記号だけ。
+    const utm = 'utm_(?:source|medium|campaign|term|content)=[a-z0-9_-]{1,30}';
+    const utmOnly = new RegExp(`^${utm}(?:&${utm})*[)\\]\\x60*.,、。」）]*$`);
+    s = s.replace(/(https?:\/\/[^\s?"'<>]+)\?([^\s"'<>]*)/g, (whole, base, query) =>
+        utmOnly.test(query) ? whole : `${base}?[REDACTED]`,
+    );
     if (s.length > maxLen) s = `${s.slice(0, maxLen)}…（切り詰め。全文はローカルログ参照）`;
     return s;
 }
@@ -4884,6 +5003,13 @@ const DEFAULT_WATCHDOG = {
 
 /** 「あとでやる」一覧へ分離する印のラベル（人間が付与・autopilot の処理は変えない） */
 const LATER_LABEL = '💤 later';
+/**
+ * EPIC の様子を人間に見せる Project の列（段階と、何を待つか）（`.claude/rules/human-wait.md`）。フォローアップの EPIC を
+ * 作るときに 1 回だけ書き、そのあとは読まない・直さない（人間とセッションのもの）。名前はここ 1 か所だけで決める。
+ */
+const EPIC_STAGE_FIELD = '段階';
+const EPIC_STAGE_NOT_READY = '⏸ まだ設計できない';
+const EPIC_WAIT_FIELD = 'EPIC なに待ち';
 
 /**
  * item に 💤 later が付いているか（純粋関数）。
@@ -5150,6 +5276,9 @@ function renderMonitorQuestionsComment(issue, round, questions, opts = {}) {
             const recheck = o.recheck && o.recheck.days ? `（🔁 選ぶと Icebox に置き、${Number(o.recheck.days)} 日後に AI が確かめ直す）` : '';
             lines.push(`- \`${o.key}\` ${sanitizeForSurface(o.label, 200)}${desc}${recheck}${rec}`);
         }
+        // AI の評価（#5319）。人間が根拠を見て決められるように、選択肢のすぐ下に出す
+        const evaluation = evaluationLines(q);
+        if (evaluation.length) lines.push('', '**AI の評価**', '', ...evaluation.map((l) => sanitizeForSurface(l, MAX_EVALUATION_LINE)));
     }
     return lines.join('\n');
 }
@@ -5364,6 +5493,7 @@ const MAX_ASK_REASON = 2000;
  * `bin/autopilot-ask` の入力（JSON ファイルの中身）を検証して形をそろえる（純粋関数・#2565）。
  * 形は worker の結果と同じ: `{questions:[{id, text, options:[{key, label, desc?}], recommended?}], reason?, phase?}`
  * （配列だけを渡したら questions とみなす）。質問の形の検証は contract.js の questionListErrors（worker と同じ 1 か所）。
+ * 質問ごとに相談の評価 `evaluation`（作業の頼みなら `request`）も要る（consultation.js・#5319）。
  * phase は質問のまとめコメントの見出しに出る名前（既定 `session` = セッションの AI か人間が書いた質問）。
  * @param {*} input
  * @returns {{ok:boolean, errors:string[], questions?:object[], reason?:string|null, phase?:string}}
@@ -5372,6 +5502,8 @@ function normalizeAskInput(input) {
     const obj = Array.isArray(input) ? { questions: input } : input;
     if (!obj || typeof obj !== 'object') return { ok: false, errors: ['input must be an object with questions'] };
     const errors = questionListErrors(obj.questions);
+    // 形が正しければ、相談の評価がそろっているかも見る（評価の無い相談を人間に出さない・#5319）
+    if (!errors.length) errors.push(...questionEvaluationErrors(obj.questions));
     if (obj.reason != null && (typeof obj.reason !== 'string' || obj.reason.length > MAX_ASK_REASON)) {
         errors.push(`reason must be a string (max ${MAX_ASK_REASON})`);
     }
@@ -6185,6 +6317,7 @@ module.exports = {
     isBrowserCommand,
     leftoverKind,
     worktreeIssueFromCwd,
+    devServerIssues,
     selectLeftoversToStop,
     baseFollowConflictBody,
     resolveConflictFailureBody,
@@ -6196,6 +6329,8 @@ module.exports = {
     applyResult,
     blockedResumePhase,
     keepSprintBacklogIntents,
+    startEpicChildIntents,
+    mayStartEpicChild,
     subIssueSetupIntents,
     FOLLOW_UP_MODES,
     DEFAULT_FOLLOW_UP_SIZE,
@@ -6307,6 +6442,12 @@ module.exports = {
     renderHumanWaitsHtml,
     INFRA_LABEL,
     LATER_LABEL,
+    EPIC_STAGE_FIELD,
+    EPIC_STAGE_NOT_READY,
+    EPIC_WAIT_FIELD,
+    EXISTING_BUG_LABEL,
+    SPEC_CHANGE_LABEL,
+    PRIVACY_LABEL,
     hasLaterLabel,
     laterLabelDiff,
     withLaterLabel,

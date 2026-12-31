@@ -4,6 +4,7 @@ import { act, fireEvent, render } from '@testing-library/react';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
 import StudentAssignmentPanel from '../../../src/components/classroom-modal/student-assignment-panel.jsx';
+import StudentReturnedNote from '../../../src/components/classroom-modal/student-returned-note.jsx';
 
 const defaultProps = () => ({
     assignment: {
@@ -62,6 +63,28 @@ describe('StudentAssignmentPanel', () => {
             'src',
             'https://example.com/page2.png',
         );
+    });
+
+    // 1300×600 で主ボタンが画面の外に出ないように、返却のコメントの分だけページの枠を低くする（#5593）
+    test.each([
+        ['with a comment', 'よい', null, 'true'],
+        ['without a comment, next to the comment of the assignment before', null, '前回', 'true'],
+        ['without any comment', null, null, 'false'],
+    ])('the page gets lower for a return %s', (_name, teacherComment, previous, low) => {
+        const { getByTestId } = renderPanel({
+            joinedInfo: { seatNumber: 3, previousComment: previous && { teacherComment: previous } },
+            returnedNote: <StudentReturnedNote teacherComment={teacherComment} />,
+            hasReturnedComment: !!teacherComment,
+        });
+        expect(getByTestId('classroom-assignment-view-page')).toHaveAttribute('data-low', low);
+        expect(getByTestId('classroom-joined-notes')).toContainElement(getByTestId('classroom-returned-note'));
+    });
+
+    test('the page keeps its height when nothing was returned', () => {
+        const { getByTestId } = renderPanel({
+            joinedInfo: { seatNumber: 3, previousComment: { teacherComment: '前回' } },
+        });
+        expect(getByTestId('classroom-assignment-view-page')).toHaveAttribute('data-low', 'false');
     });
 
     test('pager shows position and disables prev on the first page', () => {
@@ -324,6 +347,34 @@ describe('StudentAssignmentPanel', () => {
             startMethod: { main: 'starter', others: [] },
         });
         expect(getByTestId('classroom-assignment-close')).not.toBeDisabled();
+    });
+
+    test('もう読んだ課題（提出済みなど）は、参加した直後でも待たずに始められる', () => {
+        const onLoadSubmission = jest.fn();
+        const { getByTestId, queryByTestId } = renderPanel({
+            pageIndex: 1,
+            joinedInfo: { seatNumber: 3 },
+            continueOptions: { current: { submittedAt: null }, previous: null },
+            startMethod: { main: 'current', others: ['keep'] },
+            readBefore: true,
+            onLoadSubmission,
+        });
+        expect(queryByTestId('classroom-start-wait')).not.toBeInTheDocument();
+        fireEvent.click(getByTestId('classroom-start-main'));
+        expect(onLoadSubmission).toHaveBeenCalledWith('current');
+    });
+
+    test('待ち終わったときに 1 回だけ「読んだ」と知らせる（途中では知らせない）', () => {
+        const onRead = jest.fn();
+        renderPanel({
+            pageIndex: 1,
+            joinedInfo: { seatNumber: 3 },
+            startMethod: { main: 'keep', others: [] },
+            onRead,
+        });
+        expect(onRead).not.toHaveBeenCalled();
+        passReadWait();
+        expect(onRead).toHaveBeenCalledTimes(1);
     });
 
     test('とじたら（unmount）タイマーは残らない', () => {

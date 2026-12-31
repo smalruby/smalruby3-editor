@@ -3,7 +3,7 @@
 // into the same JaAST (data: ./data/parse.json).
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { parse } from '../src/index.js';
+import { parse, wrappedLines } from '../src/index.js';
 import { plain, readData, withoutPositions } from './helpers.js';
 
 const data = readData('parse.json');
@@ -39,5 +39,16 @@ describe('parse: errors', () => {
             assert.equal(result.program, null);
             assert.deepEqual(plain(result.errors), errors);
         });
+    });
+});
+
+describe('wrappedLines', () => {
+    test('the lines inside the brackets of the line above', () => {
+        assert.deepEqual(wrappedLines('A = [1,\n  2,\n  3]\nx = 1\n表示する(x,\n  2)'), [2, 3, 6]);
+    });
+
+    test('none for a bracket that is not closed, or one in a string or a comment', () => {
+        assert.deepEqual(wrappedLines('x = 乱数(1, 6\ny = 2'), []);
+        assert.deepEqual(wrappedLines('x = "("\ny = 2 # [\nz = ")"'), []);
     });
 });

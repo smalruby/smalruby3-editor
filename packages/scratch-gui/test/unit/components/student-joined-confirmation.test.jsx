@@ -7,6 +7,7 @@ import { act, fireEvent, render } from '@testing-library/react';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
 import StudentJoinedConfirmation from '../../../src/components/classroom-modal/student-joined-confirmation.jsx';
+import StudentReturnedNote from '../../../src/components/classroom-modal/student-returned-note.jsx';
 
 const JOINED = { className: '1組', classYear: 8, seatNumber: 3, assignmentName: 'ねこの迷路' };
 
@@ -39,6 +40,30 @@ describe('StudentJoinedConfirmation', () => {
         expect(queryByTestId('classroom-start-notice')).not.toBeInTheDocument();
         fireEvent.click(getByTestId('classroom-start-main'));
         expect(onLoadSubmission).toHaveBeenCalledWith('previous');
+    });
+
+    test('移った先が返却済みなら、「返却」の札と先生のコメントを出す（コメントなしなら札だけ・#5302）', () => {
+        const withComment = renderJoined({ returnedNote: <StudentReturnedNote teacherComment="よい" /> });
+        expect(withComment.getByTestId('classroom-returned-note')).toHaveTextContent('Returned');
+        expect(withComment.getByTestId('classroom-returned-note')).toHaveTextContent('よい');
+        withComment.unmount();
+        const { getByTestId } = renderJoined({ returnedNote: <StudentReturnedNote /> });
+        expect(getByTestId('classroom-returned-note')).toHaveTextContent(/^Returned$/);
+    });
+
+    test('前回の課題のコメントは、この課題の返却と同じ行に入れ、そのときだけ 3 行半で止める（#5593）', () => {
+        const joinedInfo = { seatNumber: 3, previousComment: { assignmentName: '第1回', teacherComment: '前回' } };
+        const alone = renderJoined({ joinedInfo });
+        expect(alone.getByTestId('classroom-previous-comment-text')).toHaveAttribute('data-compact', 'false');
+        alone.unmount();
+        const { getByTestId } = renderJoined({
+            joinedInfo,
+            returnedNote: <StudentReturnedNote teacherComment="よい" />,
+        });
+        expect(getByTestId('classroom-previous-comment-text')).toHaveAttribute('data-compact', 'true');
+        const notes = getByTestId('classroom-joined-notes');
+        expect(notes).toContainElement(getByTestId('classroom-previous-comment'));
+        expect(notes).toContainElement(getByTestId('classroom-returned-note'));
     });
 
     test('使えるものが無ければ「はじめる」だけで、押すとモーダルを閉じる', () => {
@@ -81,5 +106,24 @@ describe('StudentJoinedConfirmation', () => {
         fireEvent.click(getByTestId('classroom-start-main'));
         expect(onStartLesson).toHaveBeenCalledTimes(1);
         expect(onClose).not.toHaveBeenCalled();
+    });
+
+    test('もう読んだレッスンの課題（クリア済みなど）は、待たずに始められる', () => {
+        const onStartLesson = jest.fn();
+        const { getByTestId, queryByTestId } = renderJoined({
+            studentLesson: {
+                courseId: 'kyou-kara-programmer',
+                challengeIds: ['blocks-l1-click-say'],
+                requiredChallengeIds: ['blocks-l1-click-say'],
+                completion: { type: 'count', count: 1 },
+                submitWork: false,
+            },
+            startMethod: { main: 'lesson', others: [] },
+            readBefore: true,
+            onStartLesson,
+        });
+        expect(queryByTestId('classroom-start-wait')).not.toBeInTheDocument();
+        fireEvent.click(getByTestId('classroom-start-main'));
+        expect(onStartLesson).toHaveBeenCalledTimes(1);
     });
 });

@@ -11,6 +11,7 @@
         "blocks-l1": "うごかしてみよう",
         "chat-l1": "手順を図にしよう",
         "chat-l3": "メッシュでつながろう",
+        "chat-l4": "チャットを作ろう",
         "chat-l5": "チャットを改良しよう",
         "ctrl-l1": "センサーと LED をためそう",
         "ctrl-l2": "自動で動かそう",
@@ -21,8 +22,11 @@
         "koshien-l7": "近いアイテムを取りながら"
     },
     "challenges": {
+        "blocks-l1-click-say": "押したら話そう",
+        "chat-l1-sequence": "入力して表示しよう（順次処理）",
         "chat-l3-local-message": "メッセージと変数を分けて送ろう（同じコンピューターの中）",
         "chat-l3-mesh-signal": "メッシュでメッセージを送り合おう",
+        "chat-l4-send-repeat": "くり返し送ろう",
         "ctrl-l1-measure": "明るさをはかろう",
         "ctrl-l2-auto-light": "自動点灯 LED ライト",
         "ctrl-l3-dc-motor": "DC モーターを動かそう",

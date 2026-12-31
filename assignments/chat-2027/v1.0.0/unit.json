@@ -1,0 +1,39 @@
+{
+    "schemaVersion": 2,
+    "name": "chat-2027",
+    "version": "1.0.0",
+    "title": "双方向性のあるコンテンツ（だれかのためのチャット・2027年度版）",
+    "description": "中学校 技術・家庭科〈技術分野〉D(2) の 10 時間の単元。メッセージアプリで困っている人を見つけるところから始め、入力と応答・メッセージ・ネットワーク（メッシュ）を学んで、その人のためのチャットを設計・制作し、使ってもらって直す。1 時間が 1 つの課題。",
+    "schoolType": "jhs",
+    "grade": 2,
+    "subject": "技術・家庭科〈技術分野〉",
+    "curriculum": [
+        {
+            "edition": "2017",
+            "item": "D(2)",
+            "title": "双方向性のあるコンテンツのプログラミングによる問題解決"
+        }
+    ],
+    "order": 1,
+    "hours": 10,
+    "license": "CC0-1.0",
+    "times": [
+        "find-someone",
+        "first-lessons",
+        "input-message",
+        "mesh-connect",
+        "mesh-chat",
+        "design",
+        "build",
+        "debug",
+        "evaluate",
+        "improve"
+    ],
+    "files": [
+        {
+            "file": "teacher/rubric.pdf",
+            "kind": "rubric",
+            "audience": "teacher"
+        }
+    ]
+}

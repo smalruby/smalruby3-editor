@@ -38,6 +38,7 @@ This document details the per-operation AWS costs for the Mesh v2 infrastructure
 | `MESH_DATA_UPDATE_INTERVAL_MS` | 1000ms | Sensor data send interval (with merge) |
 | `MESH_EVENT_BATCH_INTERVAL_MS` | 1000ms | Event batch send interval |
 | `MESH_PERIODIC_DATA_SYNC_INTERVAL_MS` | 15000ms | Periodic data sync interval (HTTPS only) |
+| `MESH_BOOST` | (empty = on) | `off` turns the mesh boost mode off, so nothing is sent faster than the intervals above ([how to](README.md#ブーストを切る)) |
 
 ---
 
@@ -288,6 +289,16 @@ connection** at most.
 
 ---
 
+### Connected Nodes for the Teacher Screen (`listConnectedNodesByDomain`)
+
+Timing: Every **30 seconds** per teacher screen, only while a screen that shows the connection status is open. No writes.
+
+One request reads every row of the domain (groups, nodes and variables). A class of 40 with 30 variables each is about
+80KB = ~10 RRU: $0.000004 + 10 x $0.000000285 = **$0.00000685 per request**, about **$0.0008 per hour** for one screen.
+The upper limit is 5 pages of 1MB (640 RRU, $0.00019 per request); a larger domain returns an error.
+
+---
+
 ### Event Send (`fireEventsByNode` / `recordEventsByNode`)
 
 Timing: Batched every **1 second** (`eventBatchInterval`). Max 100 events per queue.
@@ -483,6 +494,7 @@ Same assumptions, but using HTTPS polling instead of WebSocket.
 | `listGroupsByDomain` | Query | Direct (JS) | 1 Query | No |
 | `listGroupStatuses` | Query | Direct (JS) | 1 Query | No |
 | `listNodesInGroup` | Query | Direct (JS) | 1 Query | No |
+| `listConnectedNodesByDomain` | Query | Pipeline (JS) | 1-5 Queries (1MB each) | No |
 | `searchGroupsByNamePrefix` | Query | Direct (JS) | 1 Query (GSI) | No |
 | `getEventsSince` | Query | Direct (JS) | 1 Query | No |
 | `getNodeStatus` | Query | Pipeline (JS) | 2 GetItems | No |

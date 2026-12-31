@@ -40,7 +40,7 @@ tools/autopilot/bin/ci-failures <PR> --out tmp/ci.md # ファイルに書く
   落ちた段のコマンドを手元で、変えたファイルに絞って流して再現する。それでも分からないときだけ、下の手順でログを頼む。
 - **CodeQL** は注釈の規則（例 `Bad HTML filtering regexp`）と場所に従って直す。テストの中の誤判定でも dismiss せず、書き方を変えて警告を消す
   （code-scanning の API は Bot では 403 なので、注釈が正）。
-- address-review の worker には、daemon が同じまとめを `AUTOPILOT_CI_FAILURES_FILE` で渡す（`docs/autopilot/README.md` の「CI の失敗を読む」）。
+- address-review の worker には、daemon が同じまとめを `AUTOPILOT_CI_FAILURES_FILE` で渡す（`docs/autopilot/epic.md` の「CI の失敗を読む」）。
 - 段の名前 → 手元のコマンドの対応は `tools/autopilot/src/ci-failures.js` の `STEP_REPRO_RULES`（workflow の段を足した・名前を変えたら直す）。
 
 ## 注釈を手で読む（どのジョブも）

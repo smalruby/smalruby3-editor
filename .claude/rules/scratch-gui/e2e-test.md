@@ -88,7 +88,7 @@ expect(await isActiveByTestId(driver, 'ruby-toolbar-mode-furigana')).toBe(true);
 | data-testid | 要素 | 説明 |
 |------------|------|------|
 | `gui-tab-ruby` | li | ルビータブ（いつも Ruby で開く） |
-| `gui-tab-japanese` | li | 日本語タブ（日本語の表示のときだけ。レッスンの `allowDnclMode` が false なら押せない） |
+| `gui-tab-japanese` | li | 日本語タブ（出す条件は `lib/lessons/japanese-tab-offered.js`。レッスンの `allowDnclMode` が false なら押せない） |
 | `ruby-tab-language-band` | div | 日本語タブのエディタの上の帯（言葉の名前） |
 | `ruby-tab-problem-settings` | span | 日本語タブのツールバーの「問題の約束: 添字は 0 から」（いまの約束） |
 | `ruby-tab-problem-settings-change` | button | ツールバーの「変える」。「問題の約束」のポップアップを開く |
@@ -156,7 +156,7 @@ expect(await isActiveByTestId(driver, 'ruby-toolbar-mode-furigana')).toBe(true);
 
 ### Classroom Modal (`classroom-modal.jsx` ほか)
 
-クラス管理（先生・生徒）の data-testid は **[`docs/classroom/testing.md`](../../../docs/classroom/testing.md) の「data-testid 一覧」だけ**に書く（ここや `docs/classroom/ui-ux.md` に重複させない）。先生フローの自動化（`?devlogin=<DEV_BYPASS_TOKEN>` でのログインバイパス等）も同ファイルを参照。
+クラス管理（先生・生徒）の data-testid は、**[画面カタログ](../../../docs/classroom/screens/README.md)のその画面のファイル**に書く。ここには重複させない。先生フローの自動化（`?devlogin=<DEV_BYPASS_TOKEN>` でのログインバイパス等）は [`docs/classroom/testing.md`](../../../docs/classroom/testing.md)。
 
 ## Playwright MCP での操作例
 
@@ -171,6 +171,14 @@ await page.evaluate(() => {
 // または Playwright のロケーターを使う
 await page.getByTestId('gui-tab-japanese').click();
 ```
+
+## 「押しても動かない」ときは、先に disabled を見る
+
+- `disabled` のボタンへの `element.click()`・`dispatchEvent('click')` は、エラーも出さずに無視される。不具合と決める前に
+  `el.disabled` を見る。合成の click で押すときは、押せるようになるまで待ってから押す（`locator.click()` は自分で待つ）。
+- **クラスに参加した直後の［はじめる］（`classroom-start-main`）は、はじめて開く課題では 1〜5 秒押せない仕様**。
+  `classroom-start-wait` が消えるのを待ってから押す（[`docs/classroom/testing.md`](../../../docs/classroom/testing.md) の
+  「参加した直後の［はじめる］は数秒押せない」）。
 
 ## 「コンピューターに保存 / から読み込む」はファイルの画面を切ってから確かめる
 
@@ -378,6 +386,8 @@ Playwright MCP で操作するときも同じ。`browser_evaluate` で `window.m
 integration テスト（Selenium = `chromedriver` + `/usr/lib/chromium/chromium`）や Playwright のスクリプトを途中で止めると、ブラウザが親を失って残り（PID 1 に付け替わる）、何日も動き続けてコンテナのメモリを食う。実際に `chromedriver` 8 組・chromium 約 80 プロセスが 1 日半残っていた。
 
 - テストやスクリプトが終わったら、残りが無いか確かめる: `pgrep -af 'chromedriver|chromium|headless_shell|webpack'`。
+- **`shared-browser serve`（`bin/shared-browser`）が親の `headless_shell` は止めない**。コンテナで 1 つを使い回すブラウザで、ほかの作業も使っている。
+  使われなくなると 3 分で自分で終わる（`tools/autopilot/bin/shared-browser status` で見る）。
 - 親が PID 1（`ps -o ppid= -p <pid>` が 1）の `chromedriver` / chromium、または `etime` が長く、どのテストも動いていないのに残っているものは止めてよい: `pkill -x chromedriver` → `pkill -f /usr/lib/chromium/chromium`。ほかの人のテストが動いていないか（`pgrep -af jest`）を先に見る。
 - dev server は `npm exec` / `npx` のラッパーだけを止めると webpack の子が残る。**webpack のプロセスそのもの**を PID で止める（`/proc/<pid>/cwd` で自分の worktree のものか確かめる）。
 - サブエージェントに UI の確認やテストを頼むときは、終わったら上のコマンドで後片付けし、報告に「残っているブラウザ・dev server は無い」と書くよう指示する。

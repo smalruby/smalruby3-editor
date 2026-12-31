@@ -102,6 +102,8 @@ const browser = await chromium.launch({ headless: process.env.HEADLESS !== 'fals
 const ctx = await browser.newContext({ viewport: VIEWPORT, locale: 'ja-JP' });
 const page = await ctx.newPage();
 page.on('pageerror', (e) => console.log('[pageerror]', e.message));
+// 下で用意していない API は空で返す（偽のログインのまま stg に届くと 401 になり、ログインの画面に戻る）
+await page.route(/classroom\.api\.smalruby\.app\//, (r) => r.fulfill({ json: {} }));
 await page.route('**/notifications', (r) => r.fulfill({ json: { notifications: [], unreadCount: 0 } }));
 await page.route(/\/kick-requests/, (r) => r.fulfill({ json: { requests: [] } }));
 await page.route('**/classroom-groups', (r) =>

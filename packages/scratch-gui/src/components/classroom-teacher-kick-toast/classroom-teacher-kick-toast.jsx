@@ -26,41 +26,20 @@ const KickRequestRow = ({ request, busy, onApprove, onReject, onOpenAssignment }
         >
             <div className={styles.title}>
                 <FormattedMessage
-                    defaultMessage="Seat {seatNumber}: a student asks you to free this seat"
+                    defaultMessage="Seat {seatNumber}: a student is waiting on another Chromebook"
                     description="Teacher kick-request toast: what is requested (#1200)"
                     id="gui.classroomTeacherKick.title"
-                    values={{ seatNumber: request.seatNumber }}
+                    values={{ seatNumber: String(request.seatNumber).padStart(2, '0') }}
                 />
             </div>
             <div className={styles.meta}>
                 {[request.className, request.assignmentName].filter(Boolean).join(' / ')}
             </div>
-            <div className={styles.meta}>
-                <FormattedMessage
-                    defaultMessage="Now in this seat: {name}"
-                    description="Teacher kick-request toast: nickname of the student currently in the seat (#1200)"
-                    id="gui.classroomTeacherKick.occupant"
-                    values={{ name: request.occupantName || '-' }}
-                />
-            </div>
-            <div className={styles.reason} data-testid="classroom-teacher-kick-toast-reason">
-                {request.reason ? (
-                    `「${request.reason}」`
-                ) : (
-                    <FormattedMessage
-                        defaultMessage="(no message)"
-                        description="Teacher kick-request toast: the student wrote no message (#1200)"
-                        id="gui.classroomTeacherKick.noReason"
-                    />
-                )}
-            </div>
-            <div className={styles.note}>
-                <FormattedMessage
-                    defaultMessage="Check with the students in person before approving."
-                    description="Teacher kick-request toast: confirm in the classroom before approving (#1200)"
-                    id="gui.classroomTeacherKick.confirmNote"
-                />
-            </div>
+            {request.reason ? (
+                <div className={styles.reason} data-testid="classroom-teacher-kick-toast-reason">
+                    {`「${request.reason}」`}
+                </div>
+            ) : null}
             <div className={styles.actions}>
                 <button
                     className={styles.approve}
@@ -69,7 +48,7 @@ const KickRequestRow = ({ request, busy, onApprove, onReject, onOpenAssignment }
                     onClick={handleApprove}
                 >
                     <FormattedMessage
-                        defaultMessage="Approve"
+                        defaultMessage="Get the seat ready"
                         description="Teacher kick-request toast: approve (removes the student in the seat) (#1200)"
                         id="gui.classroomTeacherKick.approve"
                     />
@@ -81,7 +60,7 @@ const KickRequestRow = ({ request, busy, onApprove, onReject, onOpenAssignment }
                     onClick={handleReject}
                 >
                     <FormattedMessage
-                        defaultMessage="Reject"
+                        defaultMessage="Decline"
                         description="Teacher kick-request toast: reject (#1200)"
                         id="gui.classroomTeacherKick.reject"
                     />
@@ -108,7 +87,6 @@ KickRequestRow.propTypes = {
         seatNumber: PropTypes.number,
         className: PropTypes.string,
         assignmentName: PropTypes.string,
-        occupantName: PropTypes.string,
         reason: PropTypes.string,
     }).isRequired,
 };
@@ -148,7 +126,7 @@ const ClassroomTeacherKickToast = ({
         <div aria-live="polite" className={styles.toast} data-testid="classroom-teacher-kick-toast" role="status">
             <div className={styles.header}>
                 <FormattedMessage
-                    defaultMessage="Kick requests ({count})"
+                    defaultMessage="{count, plural, one {A student is waiting for a seat} other {# students are waiting for seats}}"
                     description="Teacher kick-request toast header with the number of pending requests (#1200)"
                     id="gui.classroomTeacherKick.header"
                     values={{ count: requests.length }}

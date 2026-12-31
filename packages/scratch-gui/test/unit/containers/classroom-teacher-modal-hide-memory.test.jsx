@@ -57,9 +57,7 @@ const makeTeacher = () => ({
     notificationsCenter: { unreadCount: 0, handleShowAll: jest.fn(), handleOpenLink: jest.fn() },
     evaluation: null,
     handleTeacherLogout: jest.fn(),
-    setClassrooms: jest.fn(),
-    setSelectedClassroom: jest.fn(),
-    setMembers: jest.fn(),
+    forgetTeacher: jest.fn(),
 });
 
 const renderModal = () => {

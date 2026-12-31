@@ -3,25 +3,36 @@
  */
 import { COURSES } from '../../../../src/lib/lessons/courses';
 import {
+    HINT_CORNERS,
     HINT_FOCUS,
     HINT_SIDES,
     HINT_TARGETS,
     clampHintPosition,
+    settleDraggedHint,
+    computeHintCornerPlacement,
     computeHintPlacement,
     findHintAvoidRects,
     findHintFocusElement,
     findHintFocusRect,
+    findHintClearance,
+    findHintCornerArea,
+    findHintLookRects,
     findHintTargetRect,
     findRubyLineAtPoint,
     findRubyLineRowRect,
     focusSides,
+    hintCoversMore,
+    hintGroup,
+    hintGroupMaxWidth,
     hintRing,
     hintViewport,
+    hintWideWidth,
     preferredSides,
     revealRubyLine,
     scrollRubyEditorBy,
     stageBoundsToRect,
 } from '../../../../src/lib/lessons/hint-targets';
+import ja from '../../../../src/locales/ja';
 
 const rect = (left, top, right, bottom) => ({ left, top, right, bottom });
 
@@ -35,7 +46,77 @@ const addEl = (className, r, attrs = {}) => {
     return el;
 };
 
+// 全コースのヒントのページ（`where` は「チャレンジ id とページの番号」）
+const allSteps = () =>
+    COURSES.flatMap((course) =>
+        course.lessons.flatMap((lesson) =>
+            lesson.challenges.flatMap((challenge) =>
+                challenge.steps.map((step, i) => ({ step, courseId: course.id, where: `${challenge.id} ${i + 1}` })),
+            ),
+        ),
+    );
+
 describe('hint targets: data', () => {
+    test('noPalette marks the pages that explain or edit only the scripts already there (#4896)', () => {
+        const marked = allSteps().filter(({ step }) => step.noPalette);
+        expect(marked.map(({ where }) => where).sort()).toEqual(
+            [
+                'blocks-l1-arrow-move 3',
+                'blocks-l1-arrow-move 4',
+                'blocks-l1-arrow-move 5',
+                'blocks-l1-repeat 8',
+                'catch-l1-bowl 1',
+                'ctrl-l5-doorbell 3',
+                'ctrl-l5-slow-car 2',
+                'mbit-l1-draw 2',
+                'polygon-l1-circle 2',
+                'polygon-l1-star 2',
+                'polygon-l1-triangle 4',
+            ].sort(),
+        );
+        // 印を見るのは、スクリプトエリアの全体を指すページだけ（findHintClearance）
+        marked.forEach(({ step }) => {
+            expect(step.target).toBe(HINT_TARGETS.CODE_AREA);
+            expect(step.focus).toBeNull();
+        });
+    });
+
+    test('alsoTarget marks the pages that choose a sprite and then use a block of the palette (#5085)', () => {
+        const pages = allSteps();
+        const marked = pages.filter(({ step }) => step.alsoTarget);
+        expect(marked).toHaveLength(14);
+        marked.forEach(({ step }) => {
+            const places = [step.target, step.alsoTarget];
+            expect(places).toContain(HINT_TARGETS.SPRITE_LIST);
+            expect(places.some((p) => [HINT_TARGETS.PALETTE, HINT_TARGETS.CODE_AREA].includes(p))).toBe(true);
+        });
+        // 文言が「**〜をえらんで**」と、スプライトを先にえらばせるのに、ブロックの場所だけを指すページが無い
+        const forgotten = pages.filter(
+            ({ step }) =>
+                [HINT_TARGETS.PALETTE, HINT_TARGETS.CODE_AREA].includes(step.target) &&
+                !step.alsoTarget &&
+                /\*\*[^*]+をえら(んで|びなおして|ぼう|びなおそう)\*\*/.test(ja[step.title.id]),
+        );
+        expect(forgotten.map(({ where }) => where)).toEqual([]);
+        // スプライトエリアを指すページで絵のあるものは、置くブロックの絵
+        const withBlocks = pages.filter(
+            ({ step }) => step.target === HINT_TARGETS.SPRITE_LIST && step.blocks && !step.alsoTarget,
+        );
+        expect(withBlocks.map(({ where }) => where)).toEqual([]);
+    });
+
+    test('a page that asks to move the mouse over the stage points at the stage, not at the flag (#4927)', () => {
+        const pages = allSteps().filter(
+            ({ step, courseId }) =>
+                courseId === 'kyou-kara-programmer' &&
+                /緑の旗を押して、マウスを(ネコ|ステージ)/.test(ja[step.title.id]),
+        );
+        expect(pages.map(({ step }) => [step.title.id, step.target, step.spotlight])).toEqual([
+            ['gui.lessons.challenge.blocks-l2-chase.step5', HINT_TARGETS.STAGE, true],
+            ['gui.lessons.challenge.blocks-l1-if.step8', HINT_TARGETS.STAGE, true],
+        ]);
+    });
+
     test('every hint target in the courses is a known target', () => {
         COURSES.forEach((course) =>
             course.lessons.forEach((lesson) =>
@@ -112,6 +193,20 @@ describe('findHintTargetRect', () => {
         });
         document.body.appendChild(list);
         expect(findHintTargetRect(HINT_TARGETS.COSTUMES_TAB, document)).toEqual(rect(0, 100, 48, 148));
+    });
+
+    test('on SP the sprite list is the side rail button, and the balloon sits beside it with a tail (#4936)', () => {
+        addEl('x', rect(4, 318, 51, 359), { 'data-testid': 'mobile-side-rail-sprite' });
+        const target = findHintTargetRect(HINT_TARGETS.SPRITE_LIST, document);
+        expect(target).toEqual(rect(4, 318, 51, 359));
+        const placed = computeHintPlacement({
+            target,
+            balloon: { width: 256, height: 180, header: 38 },
+            viewport: { left: 56, top: 40, width: 375, height: 667 },
+            sides: preferredSides(HINT_TARGETS.SPRITE_LIST),
+        });
+        expect(placed.side).toBe(HINT_SIDES.RIGHT);
+        expect(placed.top + placed.arrow.y).toBe((318 + 359) / 2);
     });
 
     test('desktop tabs are picked by their order in the tab list', () => {
@@ -283,6 +378,7 @@ describe('findHintFocusRect / findHintFocusElement (one thing to press)', () => 
             </div>
             <div class="selector_wrapper_x">
                 <div class="selector_list-item_x" id="c1"></div><div class="selector_list-item_x" id="c2"></div>
+                <div class="selector_new-buttons_x"><button class="action-menu_main-button_x" id="cadd"></button></div>
             </div>
             <div class="sprite-selector_add-button_x"><button class="action-menu_main-button_x" id="sadd"></button></div>
             <div class="stage-selector_add-button_x"><button class="action-menu_main-button_x" id="badd"></button></div>
@@ -303,6 +399,7 @@ describe('findHintFocusRect / findHintFocusElement (one thing to press)', () => 
         setRect('#num', rect(543, 345, 578, 375));
         setRect('#c1', rect(36, 125, 116, 205));
         setRect('#c2', rect(36, 221, 116, 301));
+        setRect('#cadd', rect(30, 540, 74, 584));
         setRect('#sadd', rect(1151, 544, 1195, 588));
         setRect('#badd', rect(1234, 544, 1278, 588));
         setRect('#play', rect(168, 456, 216, 504));
@@ -336,12 +433,27 @@ describe('findHintFocusRect / findHintFocusElement (one thing to press)', () => 
         ).toBeNull();
     });
 
-    test('the nth costume, the play button, the choose-a-sprite and choose-a-backdrop buttons', () => {
+    test('the nth costume, the play button, the choose-a-costume, choose-a-sprite and choose-a-backdrop buttons', () => {
         expect(findHintFocusRect({ kind: HINT_FOCUS.COSTUME, number: 2 }, document)).toEqual(rect(36, 221, 116, 301));
         expect(findHintFocusRect({ kind: HINT_FOCUS.COSTUME, number: 3 }, document)).toBeNull();
         expect(findHintFocusRect({ kind: HINT_FOCUS.SOUND_PLAY }, document)).toEqual(rect(168, 456, 216, 504));
         expect(findHintFocusRect({ kind: HINT_FOCUS.SPRITE_ADD }, document)).toEqual(rect(1151, 544, 1195, 588));
         expect(findHintFocusRect({ kind: HINT_FOCUS.BACKDROP_ADD }, document)).toEqual(rect(1234, 544, 1278, 588));
+        expect(findHintFocusRect({ kind: HINT_FOCUS.COSTUME_ADD }, document)).toEqual(rect(30, 540, 74, 584));
+    });
+
+    // 音タブの左の一覧とボタンは、コスチュームタブと同じ部品（asset-panel/selector）。まちがえて音タブを開いた生徒に、
+    // 音を足すボタンを指さない（null なら、コスチュームタブを指す）
+    test('the costume list and its button are not found while the Sounds tab is open', () => {
+        const tabs = document.createElement('ul');
+        tabs.innerHTML = ['false', 'false', 'true']
+            .map((selected) => `<li class="gui_tab_x" aria-selected="${selected}"></li>`)
+            .join('');
+        document.body.appendChild(tabs);
+        expect(findHintFocusRect({ kind: HINT_FOCUS.COSTUME_ADD }, document)).toBeNull();
+        expect(findHintFocusRect({ kind: HINT_FOCUS.COSTUME, number: 2 }, document)).toBeNull();
+        tabs.children[2].setAttribute('aria-selected', 'false');
+        expect(findHintFocusRect({ kind: HINT_FOCUS.COSTUME_ADD }, document)).toEqual(rect(30, 540, 74, 584));
     });
 
     test('the sprite on the stage, from the bounds the renderer gives', () => {
@@ -422,6 +534,7 @@ describe('hint targets: CSS Modules class names of upstream components', () => {
         'green-flag_green-flag_': ['green-flag/green-flag.css', 'green-flag'],
         'stop-all_stop-all_': ['stop-all/stop-all.css', 'stop-all'],
         selector_wrapper_: ['asset-panel/selector.css', 'wrapper'],
+        'selector_new-buttons_': ['asset-panel/selector.css', 'new-buttons'],
         'selector_list-item_': ['asset-panel/selector.css', 'list-item'],
         'sound-editor_round-button_': ['sound-editor/sound-editor.css', 'round-button'],
         'sprite-selector_add-button_': ['sprite-selector/sprite-selector.css', 'add-button'],
@@ -683,6 +796,188 @@ describe('computeHintPlacement', () => {
     });
 });
 
+// グループの置き場所を使わないスマホで使う置き方
+describe('computeHintPlacement: a hint for the code area does not hide the stage', () => {
+    const sides = preferredSides(HINT_TARGETS.CODE_AREA);
+    const boxOf = (p, b) => rect(p.left, p.top, p.left + b.width, p.top + b.height);
+    const overlaps = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+    const vp1300 = { width: 1300, height: 800, top: 80 };
+    const vp1366 = { width: 1366, height: 768, top: 80 };
+    const stage1300 = rect(930, 86, 1292, 396);
+    const stage1366 = rect(996, 86, 1358, 396);
+    const place = ({ balloon, viewport, stage, scripts, panels = [] }) =>
+        computeHintPlacement({
+            target: rect(313, 117, stage.left - 8, viewport.height - 32),
+            balloon,
+            viewport,
+            sides,
+            avoid: [...panels, ...scripts],
+            clearance: { stage, scripts, panels },
+        });
+
+    test('among equal candidates, one off the stage is chosen first', () => {
+        const scripts = [rect(325, 109, 910, 431), rect(325, 447, 450, 520)];
+        const balloon = { width: 352, height: 200 };
+        const box = boxOf(place({ balloon, viewport: vp1300, stage: stage1300, scripts }), balloon);
+        expect(overlaps(box, stage1300)).toBe(false);
+        scripts.forEach((s) => expect(overlaps(box, s)).toBe(false));
+    });
+
+    test('the left edge is used also when nothing keeps clear of the scripts (1024x768, #4898)', () => {
+        const balloon = { width: 352, height: 672 };
+        const viewport = { width: 1024, height: 768, top: 80 };
+        const p = computeHintPlacement({
+            target: rect(313, 117, 647, 769),
+            balloon,
+            viewport,
+            sides,
+            avoid: [rect(337, 129, 760, 380)],
+            clearance: { stage: rect(654, 86, 1016, 396), scripts: [rect(337, 129, 760, 380)], panels: [] },
+        });
+        expect(p.left).toBe(8);
+    });
+
+    test.each([
+        ['3-2 ja-Hira 1366x768', 560, vp1366, stage1366, [rect(358, 93, 943, 415), rect(358, 536, 846, 858)]],
+        ['3-2 ja-Hira 1300x800', 560, vp1300, stage1300, [rect(325, 109, 910, 431), rect(325, 552, 813, 874)]],
+        ['3-2 en 1300x800', 558, vp1300, stage1300, [rect(343, 111, 892, 432), rect(343, 554, 779, 875)]],
+        [
+            '5-3 ja-Hira 1300x800',
+            212,
+            vp1300,
+            stage1300,
+            [rect(343, -141, 757, 251), rect(343, 283, 892, 383), rect(343, 416, 831, 737), rect(343, 769, 546, 883)],
+        ],
+    ])(
+        '%s: only the left edge of the scripts is covered, not the stage',
+        (name, height, viewport, stage, scripts) => {
+            const balloon = { width: 352, height };
+            const p = place({ balloon, viewport, stage, scripts });
+            expect(p).toMatchObject({ left: 8, top: 129, side: HINT_SIDES.INSIDE, arrow: null });
+            expect(overlaps(boxOf(p, balloon), stage)).toBe(false);
+        },
+    );
+
+    test('when the scripts would be hidden more than their edge, the balloon goes where it went before', () => {
+        const scripts = [rect(270, 109, 910, 431), rect(270, 447, 800, 900)];
+        const balloon = { width: 352, height: 560 };
+        expect(place({ balloon, viewport: vp1300, stage: stage1300, scripts })).toMatchObject({
+            left: 922,
+            top: 129,
+        });
+    });
+
+    // キャッチゲームの「得点をつけよう」のヒント 3（1024x768）。スクリプトの左に吹き出しがちょうど入る
+    test('a page that may use the palette goes off the palette, even over the stage (#4896)', () => {
+        const palette = rect(1, 117, 313, 769);
+        const scripts = [rect(367, 287, 592, 639)];
+        const balloon = { width: 352, height: 575 };
+        const args = {
+            target: rect(313, 117, 647, 769),
+            balloon,
+            viewport: { width: 1024, height: 768, top: 80 },
+            sides,
+            avoid: scripts,
+        };
+        expect(computeHintPlacement(args).left).toBe(8);
+        const box = boxOf(computeHintPlacement({ ...args, clearance: { palette } }), balloon);
+        expect(overlaps(box, palette)).toBe(false);
+        expect(overlaps(box, scripts[0])).toBe(false);
+    });
+
+    test('when nothing is off the palette, the balloon goes where it went before (#4896)', () => {
+        const args = {
+            target: rect(313, 117, 647, 769),
+            balloon: { width: 352, height: 575 },
+            viewport: { width: 700, height: 768, top: 80 },
+            sides,
+            avoid: [rect(367, 287, 592, 639)],
+        };
+        const before = computeHintPlacement(args);
+        expect(before.left).toBe(8);
+        expect(computeHintPlacement({ ...args, clearance: { palette: rect(1, 117, 313, 769) } })).toEqual(before);
+    });
+
+    test('a panel is never covered, not even its edge', () => {
+        const scripts = [rect(343, 111, 892, 432), rect(343, 554, 779, 875)];
+        const balloon = { width: 352, height: 558 };
+        const panels = [rect(340, 450, 600, 540)];
+        expect(place({ balloon, viewport: vp1300, stage: stage1300, scripts, panels }).left).toBeGreaterThan(600);
+    });
+});
+
+describe('findHintClearance', () => {
+    beforeEach(() => {
+        document.body.innerHTML = '';
+        addEl('stage_stage-wrapper_abc', rect(930, 124, 1292, 396));
+        addEl('green-flag_green-flag_abc', rect(930, 86, 962, 118));
+        addEl('stop-all_stop-all_abc', rect(966, 86, 998, 118));
+    });
+
+    test('a marked page (noPalette) for the code area keeps the stage, the flag and the stop button clear', () => {
+        expect(findHintClearance(document, HINT_TARGETS.CODE_AREA, null, true)).toEqual({
+            stage: rect(930, 86, 1292, 396),
+            scripts: [],
+            panels: [],
+        });
+    });
+
+    test('a page without the mark may use the palette, so it keeps the palette clear, not the stage (#4896)', () => {
+        expect(findHintClearance(document, HINT_TARGETS.CODE_AREA)).toBeNull();
+        const blocks = addEl('blocks_blocks_abc', rect(0, 86, 922, 800));
+        blocks.appendChild(addEl('blocklyToolbox', rect(1, 117, 62, 716)));
+        blocks.appendChild(addEl('blocklyFlyout', rect(62, 117, 313, 769)));
+        expect(findHintClearance(document, HINT_TARGETS.CODE_AREA)).toEqual({ palette: rect(1, 117, 313, 769) });
+    });
+
+    test('other targets (the flag has the balloon over the stage) are placed as before', () => {
+        [HINT_TARGETS.GREEN_FLAG, HINT_TARGETS.STAGE, HINT_TARGETS.PALETTE, null].forEach((target) =>
+            expect(findHintClearance(document, target, null, true)).toBeNull(),
+        );
+    });
+
+    test('pointing at one block in the code area is placed as before', () => {
+        const focus = { kind: HINT_FOCUS.CODE_BLOCK, opcode: 'motion_movesteps' };
+        expect(findHintClearance(document, HINT_TARGETS.CODE_AREA, focus, true)).toBeNull();
+    });
+
+    test('without the stage on the screen there is nothing to keep clear', () => {
+        document.body.innerHTML = '';
+        expect(findHintClearance(document, HINT_TARGETS.CODE_AREA, null, true)).toBeNull();
+    });
+});
+
+describe('hint targets: settleDraggedHint (#5616)', () => {
+    const viewport = { width: 1300, height: 600 };
+    const board = { left: 698, top: 124, right: 922, bottom: 432 };
+    const chosen = { left: 792, top: 195, width: 500, clear: true };
+    const narrow = { width: 368, height: 340 };
+
+    test('keeps the right edge when the narrowed balloon would hide the board opened after the drag', () => {
+        expect(settleDraggedHint(chosen, narrow, viewport, [board])).toEqual({ left: 924, top: 195 });
+    });
+
+    test('keeps the left edge without a panel, or when the student put the balloon on the panel', () => {
+        expect(settleDraggedHint(chosen, narrow, viewport, [])).toEqual({ left: 792, top: 195 });
+        expect(settleDraggedHint({ ...chosen, clear: false }, narrow, viewport, [board])).toEqual({
+            left: 792,
+            top: 195,
+        });
+    });
+
+    test('keeps the left edge when the panel is on the right, or when the balloon did not get narrower', () => {
+        const rightBoard = { left: 1100, top: 124, right: 1280, bottom: 432 };
+        expect(settleDraggedHint(chosen, narrow, viewport, [rightBoard]).left).toBe(792);
+        expect(settleDraggedHint({ ...chosen, width: 368 }, narrow, viewport, [board]).left).toBe(792);
+    });
+
+    test('puts the balloon inside the screen when it got wider', () => {
+        expect(
+            settleDraggedHint({ ...chosen, left: 924, width: 368 }, { width: 500, height: 340 }, viewport, []),
+        ).toEqual({ left: 792, top: 195 });
+    });
+});
+
 describe('hint targets: clampHintPosition (dragging the balloon)', () => {
     const viewport = { width: 1000, height: 600 };
     const balloon = { width: 300, height: 200 };
@@ -932,6 +1227,40 @@ describe('hint targets: the Ruby tab (the editor, its lines and the toolbar)', (
         expect(revealRubyLine(document, 1)).toBe(false);
     });
 
+    test('shows a line in the free part of the editor when the middle is under the question panel (#4944)', () => {
+        // エディタは 120〜560。20px の行。真ん中は 340。行の高さぶんだけ上下にずれる
+        let scrollTop = 0;
+        const editor = {
+            getDomNode: () => document.getElementById('monaco'),
+            getModel: () => ({ getLineCount: () => 40 }),
+            getScrolledVisiblePosition: ({ lineNumber }) => ({
+                top: (lineNumber - 1) * 20 - scrollTop,
+                left: 60,
+                height: 20,
+            }),
+            getScrollTop: () => scrollTop,
+            setScrollTop: (value) => {
+                scrollTop = value;
+            },
+            revealLineInCenter: (line) => {
+                scrollTop = Math.max(0, (line - 1) * 20 - 210);
+            },
+        };
+        window.monaco = { editor: { getEditors: () => [editor] } };
+        // 札が 240 から下を覆う: 見えているのは 120〜240。その真ん中（170〜190）に出す
+        expect(revealRubyLine(document, 20, { left: 100, top: 240, right: 500, bottom: 550 })).toBe(true);
+        expect(findRubyLineRowRect(document, 20)).toEqual(rect(0, 170, 900, 190));
+        // 札が 440 から上を覆う: 見えているのは 440〜560
+        revealRubyLine(document, 20, { left: 100, top: 130, right: 500, bottom: 440 });
+        expect(findRubyLineRowRect(document, 20)).toEqual(rect(0, 490, 900, 510));
+        // 真ん中が札に隠れなければ、真ん中のまま（PC の右の列の札・下の低い札）
+        revealRubyLine(document, 20, { left: 920, top: 240, right: 1200, bottom: 550 });
+        expect(findRubyLineRowRect(document, 20)).toEqual(rect(0, 330, 900, 350));
+        revealRubyLine(document, 20, { left: 100, top: 480, right: 500, bottom: 550 });
+        expect(findRubyLineRowRect(document, 20)).toEqual(rect(0, 330, 900, 350));
+        delete window.monaco;
+    });
+
     test('a line cut at the edge of the editor is answered by its visible part, but is not lit (#3046)', () => {
         // エディタは 120〜560。10px スクロールして、23 行目（550〜570）が下の端で切れている
         const lines = Array.from({ length: 30 }, (_, i) => `move(${i})`);
@@ -988,5 +1317,512 @@ describe('hint targets: the Ruby tab (the editor, its lines and the toolbar)', (
         expect(p.side).toBe(HINT_SIDES.BOTTOM);
         expect(p.left).toBeGreaterThanOrEqual(241);
         expect(p.top).toBeGreaterThanOrEqual(210);
+    });
+});
+
+describe('hint groups: the place to press decides the place to look at and the place of the balloon (#4975, #5085)', () => {
+    const viewport = { left: 0, top: 80, width: 1300, height: 600 };
+
+    afterEach(() => {
+        document.body.innerHTML = '';
+    });
+
+    test('the flag, the stage, the keyboard and the practice panels are one group, on the side of the palette', () => {
+        [
+            HINT_TARGETS.GREEN_FLAG,
+            HINT_TARGETS.STOP_BUTTON,
+            HINT_TARGETS.RUBY_TOOLBAR,
+            HINT_TARGETS.STAGE,
+            HINT_TARGETS.KEYBOARD,
+            HINT_TARGETS.PRACTICE_PARTNER,
+            HINT_TARGETS.PRACTICE_BOARD,
+            HINT_TARGETS.PRACTICE_GAME,
+        ].forEach((target) => expect(hintGroup(target, document).corner).toBe(HINT_CORNERS.LEFT));
+    });
+
+    test.each([
+        ['the sprites and the stage area', [HINT_TARGETS.SPRITE_LIST, HINT_TARGETS.BACKDROP], HINT_CORNERS.LEFT],
+        [
+            'the palette, the extension button and the code area',
+            [HINT_TARGETS.PALETTE, HINT_TARGETS.EXTENSION_BUTTON, HINT_TARGETS.CODE_AREA],
+            HINT_CORNERS.RIGHT,
+        ],
+    ])('%s are one group, whose result is seen in the code area', (name, targets, corner) => {
+        targets.forEach((target) =>
+            expect(hintGroup(target, document)).toMatchObject({ look: HINT_TARGETS.CODE_AREA, corner }),
+        );
+    });
+
+    test('the Ruby editor is both pressed and looked at, on the side of the stage', () => {
+        expect(hintGroup(HINT_TARGETS.RUBY_EDITOR, document)).toMatchObject({
+            look: HINT_TARGETS.RUBY_EDITOR,
+            corner: HINT_CORNERS.RIGHT,
+        });
+    });
+
+    test('the program of an answer problem is not hidden by the balloon from its line numbers, nor is the goal', () => {
+        expect(hintGroup(HINT_TARGETS.ANSWER_PROGRAM, document)).toMatchObject({
+            look: HINT_TARGETS.ANSWER_PROGRAM,
+            corner: HINT_CORNERS.CODE_AREA,
+            area: HINT_TARGETS.ANSWER_PROGRAM,
+        });
+    });
+
+    describe('the balloon of an answer problem (1024x600)', () => {
+        const group = () => hintGroup(HINT_TARGETS.ANSWER_PROGRAM, document);
+        const add = (testId, ...box) => {
+            const element = document.createElement('div');
+            element.dataset.testid = `lesson-answer-${testId}`;
+            element.getBoundingClientRect = () => rect(...box);
+            document.body.appendChild(element);
+        };
+        const place = (height) => {
+            const balloon = { width: 352, height };
+            const viewport = { width: 1024, height: 600 };
+            const area = findHintCornerArea(group(), document, balloon, viewport);
+            const { left, top } = computeHintCornerPlacement({ corner: group().corner, balloon, viewport, ...area });
+            return [left, top];
+        };
+        // 左のプログラムの最後の行と、右の欄のボタンの下の端
+        const show = ({ lines, buttons, followed = true }) => {
+            add('program-area', 9, 86, 536, 592);
+            add('panel', 544, 86, 1016, 592);
+            // エディタ（Monaco）の行
+            const row = document.createElement('div');
+            row.className = 'view-line';
+            row.getBoundingClientRect = () => rect(9, 178, 60, lines);
+            document.querySelector('[data-testid="lesson-answer-program-area"]').appendChild(row);
+            add('reveal', 559, buttons - 30, 718, buttons);
+            if (followed) add('foot', 9, 532, 535, 591);
+        };
+
+        test('stands at the bottom of the program, above the panel to follow line by line while it is shown', () => {
+            show({ lines: 274, buttons: 424, followed: false });
+            expect(place(214)).toEqual([179, 378]);
+            add('foot', 9, 532, 535, 591);
+            expect(place(214)).toEqual([179, 318]);
+        });
+
+        test('goes to the free place on the right when it would hide lines of the program', () => {
+            show({ lines: 418, buttons: 403 });
+            expect(place(190)).toEqual([659, 402]);
+        });
+
+        test('a balloon of two lines hides neither the program nor the buttons after a run', () => {
+            // trace-table-l2-edit（9 行）は右の欄の下、array-index-l2-edit（7 行）は左
+            show({ lines: 394, buttons: 404 });
+            expect(place(166)).toEqual([659, 426]);
+        });
+
+        test('a balloon of two lines stays on the left under a shorter program', () => {
+            show({ lines: 346, buttons: 426 });
+            expect(place(166)).toEqual([179, 366]);
+        });
+
+        test('leaves the lines to change readable while the panel tells the other numbers', () => {
+            show({ lines: 394, buttons: 494 });
+            // (06) の下の端は 322
+            expect(place(166)).toEqual([179, 366]);
+        });
+
+        test('stays on the left when it would hide the buttons on the right too', () => {
+            show({ lines: 394, buttons: 404 });
+            expect(place(214)).toEqual([179, 318]);
+        });
+    });
+
+    test('a page that uses both the sprites and the palette has its own place, in either order', () => {
+        [
+            [HINT_TARGETS.SPRITE_LIST, HINT_TARGETS.PALETTE],
+            [HINT_TARGETS.PALETTE, HINT_TARGETS.SPRITE_LIST],
+        ].forEach(([target, also]) =>
+            expect(hintGroup(target, document, also)).toMatchObject({
+                look: HINT_TARGETS.CODE_AREA,
+                corner: HINT_CORNERS.CODE_AREA,
+            }),
+        );
+    });
+
+    test('the page to look at the command list stays beside the switch, as the list is at the left of the Ruby tab (#5085)', () => {
+        const focus = (kind) => ({ kind });
+        expect(hintGroup(HINT_TARGETS.RUBY_TOOLBAR, document, null, focus(HINT_FOCUS.RUBY_COMMAND_LIST))).toBeNull();
+        expect(hintGroup(HINT_TARGETS.RUBY_TOOLBAR, document, null, focus(HINT_FOCUS.RUBY_RUN)).corner).toBe(
+            HINT_CORNERS.LEFT,
+        );
+    });
+
+    describe('the question panel of the "which line?" quiz is shown under the sprites (#5207)', () => {
+        const panel = rect(938, 422, 1204, 584);
+        const editor = rect(241, 165, 921, 599);
+        // Monaco の行の番号（ルビータブのエディタの中）
+        const addEditor = (r, numbersRight) => {
+            const el = addEl('x', r, { 'data-testid': 'ruby-editor' });
+            el.appendChild(addEl('line-numbers', rect(r.left, r.top, numbersRight, r.top + 22)));
+        };
+        const quizGroup = () => {
+            addEl('x', panel, { 'data-testid': 'lesson-part-quiz-panel' });
+            return hintGroup(HINT_TARGETS.RUBY_EDITOR, document);
+        };
+
+        test('a page on the Ruby editor goes to the bottom of the editor, not over the panel', () => {
+            addEditor(editor, 289);
+            const group = quizGroup();
+            expect(group).toMatchObject({ look: HINT_TARGETS.RUBY_EDITOR, corner: HINT_CORNERS.CODE_AREA });
+            [
+                { width: 500, height: 395 },
+                { width: 352, height: 188 },
+            ].forEach((balloon) => {
+                const placed = computeHintCornerPlacement({
+                    corner: group.corner,
+                    balloon,
+                    viewport,
+                    codeArea: findHintTargetRect(group.area, document),
+                });
+                expect(placed.left + balloon.width).toBe(916);
+                expect(placed.left + balloon.width).toBeLessThan(panel.left);
+                expect(placed.left).toBeGreaterThan(289);
+            });
+        });
+
+        test('the pages to run and see go to the same place, as the left side would hide the line numbers', () => {
+            addEditor(editor, 289);
+            quizGroup();
+            [HINT_TARGETS.STAGE, HINT_TARGETS.GREEN_FLAG, HINT_TARGETS.KEYBOARD].forEach((target) =>
+                expect(hintGroup(target, document)).toMatchObject({
+                    look: HINT_TARGETS.STAGE,
+                    lookPanels: true,
+                    corner: HINT_CORNERS.CODE_AREA,
+                    area: HINT_TARGETS.RUBY_EDITOR,
+                }),
+            );
+            expect(hintGroup(HINT_TARGETS.PART_QUIZ, document)).toBeNull();
+        });
+
+        test('the "where is it?" quiz of lesson 0 (no Ruby editor) keeps the places', () => {
+            const before = hintGroup(HINT_TARGETS.STAGE, document);
+            quizGroup();
+            expect(hintGroup(HINT_TARGETS.STAGE, document)).toEqual(before);
+        });
+
+        test('keeps the places while the panel is on the editor (no room in the right column)', () => {
+            const places = [HINT_TARGETS.RUBY_EDITOR, HINT_TARGETS.STAGE];
+            const before = places.map((target) => hintGroup(target, document));
+            addEditor(rect(241, 165, 1041, 599), 289);
+            addEl('x', rect(433, 477, 849, 583), { 'data-testid': 'lesson-part-quiz-panel' });
+            const groups = places.map((target) => hintGroup(target, document));
+            expect(groups).toEqual(before);
+            expect(groups.map((group) => hintGroupMaxWidth(group, document))).toEqual([null, null]);
+        });
+
+        test('the small screen (MobileGui) still has no group', () => {
+            addEditor(editor, 289);
+            addEl('x', rect(0, 0, 60, 390), { 'data-testid': 'mobile-side-rail' });
+            expect(quizGroup()).toBeNull();
+        });
+
+        test('the balloon is narrowed to leave the line numbers of the editor', () => {
+            addEditor(rect(241, 165, 645, 767), 289);
+            // 645 - 5（右の端）- 289（行の番号）- 5（番号との間）
+            expect(hintGroupMaxWidth(quizGroup(), document)).toBe(346);
+        });
+
+        test('the balloon is not narrowed too much to read in a very narrow editor', () => {
+            addEditor(rect(241, 165, 400, 767), 289);
+            expect(hintGroupMaxWidth(quizGroup(), document)).toBe(256);
+        });
+
+        test('the balloon is not narrowed without the panel, or without the line numbers', () => {
+            expect(hintGroupMaxWidth(quizGroup(), document)).toBeNull();
+            expect(hintGroupMaxWidth(null, document)).toBeNull();
+            expect(hintGroupMaxWidth(hintGroup(HINT_TARGETS.STAGE, document), document)).toBeNull();
+        });
+    });
+
+    // 字が読める大きさで入らない絵のページは吹き出しを広げるが、これから使うブロックのあるパレットは隠さない（#5304）
+    describe('the width of the balloon widened for the blocks (hintWideWidth)', () => {
+        const palette = rect(0, 117, 313, 700);
+        // 右の端をそろえて置く（スクリプトエリアの右下・ステージの左）
+        const endingAt = (right) => (width) => ({ left: right - width, side: HINT_CORNERS.CODE_AREA });
+        const widen = (place, area = palette) => hintWideWidth({ place, palette: area, normal: 352, wide: 500 });
+
+        test('is the wide width when it does not cover the palette', () => {
+            expect(widen(endingAt(918))).toBe(500);
+        });
+
+        test('stops at the palette', () => {
+            const width = widen(endingAt(686));
+            expect(width).toBeLessThanOrEqual(686 - 313);
+            expect(width).toBeGreaterThan(352);
+        });
+
+        test('is the normal width when even that covers the palette (1024x768)', () => {
+            expect(widen(endingAt(642))).toBe(352);
+        });
+
+        test('is the wide width without a palette, and in the corner that is over the palette by design', () => {
+            expect(widen(endingAt(642), null)).toBe(500);
+            expect(widen(() => ({ left: 8, side: HINT_CORNERS.LEFT }))).toBe(500);
+        });
+
+        // 生徒が動かした吹き出しは、左の端を保って右へ伸びる（#5636）
+        test('stops at the right limit, and is the normal width when even that is over it', () => {
+            const dragged = (rightLimit) =>
+                hintWideWidth({ place: () => ({ left: 400 }), palette, normal: 352, wide: 500, rightLimit });
+            expect(dragged(900)).toBe(500);
+            expect(dragged(800)).toBe(400);
+            expect(dragged(700)).toBe(352);
+        });
+
+        // ヒントを読みながら操作するパネル（練習用の基板・練習相手・練習ゲーム）も隠さない（#5564）
+        describe('with a practice panel', () => {
+            const board = rect(692, 125, 914, 500);
+            const height = 300;
+            const top = 292;
+            const besidePanels = (place, panels, area = palette) =>
+                hintWideWidth({ place, palette: area, panels, heightAt: () => height, normal: 352, wide: 500 });
+            // 画面の右下の角（右の端が 1292px）
+            const rightCorner = (width) => ({ left: 1292 - width, top, side: HINT_CORNERS.RIGHT });
+
+            test('stops at the panel that the normal width does not cover', () => {
+                const width = besidePanels(rightCorner, [board]);
+                expect(width).toBeLessThanOrEqual(1292 - 914);
+                expect(width).toBeGreaterThan(352);
+            });
+
+            test('stops at the panel without a palette, and in the corner over the palette too', () => {
+                expect(besidePanels(rightCorner, [board], null)).toBeLessThanOrEqual(1292 - 914);
+                const leftCorner = () => ({ left: 8, top, side: HINT_CORNERS.LEFT });
+                expect(besidePanels(leftCorner, [rect(400, 125, 640, 500)])).toBeLessThanOrEqual(400 - 8);
+            });
+
+            test('is the wide width when the panel is above the balloon', () => {
+                expect(besidePanels(rightCorner, [rect(692, 125, 914, 292)])).toBe(500);
+            });
+
+            test('does not cover more of a panel that the normal width already covers', () => {
+                // ふつうの幅（左の端が 940px）で、もう 20px 重なっている
+                expect(besidePanels(rightCorner, [rect(692, 125, 960, 500)])).toBe(352);
+                // 広げても重なる広さが変わらない（パネルの全部がもう下にある）なら、広げる
+                expect(besidePanels(rightCorner, [rect(1000, 300, 1200, 500)])).toBe(500);
+            });
+
+            test('does not trade one panel for another', () => {
+                const partner = rect(1000, 300, 1200, 500);
+                expect(besidePanels(rightCorner, [partner, board])).toBeLessThanOrEqual(1292 - 914);
+            });
+
+            // 絵を縮めていたとき（#5304 の前）の高さ `normalHeight` での重なりと比べる（#5600）
+            test('does not cover more of a panel than the lower balloon with the shrunk blocks did', () => {
+                const place = (width, h = height) => ({ ...rightCorner(width), top: 592 - h });
+                // ふつうの幅でも広げた幅でも、横は全部かかっているパネル。300px の高さでは 20px 重なる
+                const above = rect(1000, 125, 1200, 312);
+                const widen = (normalHeight) =>
+                    hintWideWidth({
+                        place,
+                        palette,
+                        panels: [above],
+                        heightAt: () => height,
+                        normalHeight,
+                        normal: 352,
+                        wide: 500,
+                    });
+                expect(widen(height)).toBe(500);
+                expect(widen(height - 10)).toBe(352);
+                const more = (h, normalHeight) =>
+                    hintCoversMore({ place, panels: [above], height: h, width: 352, normal: 352, normalHeight });
+                expect(more(height, height - 10)).toBe(true);
+                expect(more(height, height)).toBe(false);
+                // どちらの高さでも届かない
+                expect(more(270, 260)).toBe(false);
+            });
+
+            // 広さは減っても、低く広い吹き出しは、前は触れた左の部品（センサーのスライダー）を隠すことがある（#5600）
+            test('does not hide another part of a panel, even when the covered area gets smaller', () => {
+                const place = (width, h = height) => ({ ...rightCorner(width), top: 592 - h });
+                // ふつうの幅（左の端 940）では右の 102px に、300px の高さで 20px 重なる
+                const board = rect(818, 125, 1042, 312);
+                const covers = (width, h) =>
+                    hintCoversMore({ place, panels: [board], width, height: h, normal: 352, normalHeight: height });
+                expect(covers(360, height - 10)).toBe(true);
+                expect(covers(352, height - 10)).toBe(false);
+                // 届かない高さなら、広くてもよい
+                expect(covers(360, height - 20)).toBe(false);
+                expect(
+                    hintWideWidth({
+                        place,
+                        palette,
+                        panels: [board],
+                        heightAt: () => height - 10,
+                        normalHeight: height,
+                        normal: 352,
+                        wide: 500,
+                    }),
+                ).toBe(352);
+            });
+
+            // 広げると絵が大きく描かれて、吹き出しが高くなる。下の端をそろえて置くので、上のパネルに届くことがある
+            test('stops at the panel above that only the taller, widened balloon reaches', () => {
+                const above = rect(692, 125, 914, 292);
+                const bottomRight = (width, h = height) => ({ ...rightCorner(width), top: 592 - h });
+                const heightAt = (width) => height + (width - 352) / 4;
+                const widen = (panel) =>
+                    hintWideWidth({
+                        place: bottomRight,
+                        palette,
+                        panels: [panel],
+                        heightAt,
+                        normal: 352,
+                        wide: 500,
+                    });
+                expect(widen(above)).toBeLessThanOrEqual(1292 - 914);
+                expect(widen(above)).toBeGreaterThan(352);
+                // 高くなっても届かないパネルなら、広げる
+                expect(widen(rect(692, 125, 914, 250))).toBe(500);
+            });
+        });
+    });
+
+    test('the tabs and the lesson task bar are not in a group (they keep the balloon beside the place)', () => {
+        [
+            HINT_TARGETS.COSTUMES_TAB,
+            HINT_TARGETS.SOUNDS_TAB,
+            HINT_TARGETS.CODE_TAB,
+            HINT_TARGETS.RUBY_TAB,
+            HINT_TARGETS.TASK_BAR,
+            HINT_TARGETS.ROLE_PICKER,
+            HINT_TARGETS.PART_QUIZ,
+            null,
+        ].forEach((target) => expect(hintGroup(target, document)).toBeNull());
+    });
+
+    test('the small screen (MobileGui, with the side rail) has no groups', () => {
+        addEl('x', rect(0, 0, 60, 390), { 'data-testid': 'mobile-side-rail' });
+        expect(hintGroup(HINT_TARGETS.GREEN_FLAG, document)).toBeNull();
+        expect(hintGroup(HINT_TARGETS.STAGE, document)).toBeNull();
+        expect(hintGroup(HINT_TARGETS.PALETTE, document)).toBeNull();
+        expect(hintGroup(HINT_TARGETS.PALETTE, document, HINT_TARGETS.SPRITE_LIST)).toBeNull();
+    });
+
+    describe('the practice game of Smalruby Koshien is in the right column (#5209)', () => {
+        const game = rect(930, 116, 1292, 546);
+        const BLOCK_PLACES = [HINT_TARGETS.PALETTE, HINT_TARGETS.EXTENSION_BUTTON, HINT_TARGETS.CODE_AREA];
+        const showGame = (attrs = {}) => addEl('x', game, { 'data-testid': 'koshien-practice-game', ...attrs });
+
+        test('blocks are put together with the balloon at the bottom right of the code area, not on the game', () => {
+            const blocks = addEl('blocks_blocks_x', rect(0, 86, 922, 600));
+            blocks.appendChild(addEl('blocklySvg', rect(0, 117, 922, 568)));
+            showGame();
+            BLOCK_PLACES.forEach((target) => {
+                const group = hintGroup(target, document);
+                expect(group).toMatchObject({
+                    look: HINT_TARGETS.CODE_AREA,
+                    corner: HINT_CORNERS.CODE_AREA,
+                    area: HINT_TARGETS.CODE_AREA,
+                });
+                const balloon = { width: 352, height: 300 };
+                const { left } = computeHintCornerPlacement({
+                    corner: group.corner,
+                    balloon,
+                    viewport,
+                    codeArea: findHintTargetRect(group.area, document),
+                });
+                expect(left + balloon.width).toBe(917);
+            });
+        });
+
+        test('Ruby is written with the balloon at the bottom right of the editor, clear of the line numbers', () => {
+            showGame();
+            expect(hintGroup(HINT_TARGETS.RUBY_EDITOR, document)).toMatchObject({
+                look: HINT_TARGETS.RUBY_EDITOR,
+                corner: HINT_CORNERS.CODE_AREA,
+                area: HINT_TARGETS.RUBY_EDITOR,
+                keepLineNumbers: true,
+            });
+        });
+
+        test('the pages at the bottom left stay there', () => {
+            const places = [HINT_TARGETS.GREEN_FLAG, HINT_TARGETS.PRACTICE_GAME, HINT_TARGETS.SPRITE_LIST];
+            const before = places.map((target) => hintGroup(target, document));
+            showGame();
+            expect(places.map((target) => hintGroup(target, document))).toEqual(before);
+        });
+
+        test('nothing moves while the game is hidden, or on the phone layout', () => {
+            showGame({ style: 'visibility: hidden' });
+            BLOCK_PLACES.forEach((target) => expect(hintGroup(target, document).corner).toBe(HINT_CORNERS.RIGHT));
+            document.body.innerHTML = '';
+            showGame();
+            addEl('x', rect(0, 0, 56, 390), { 'data-testid': 'mobile-side-rail' });
+            BLOCK_PLACES.forEach((target) => expect(hintGroup(target, document)).toBeNull());
+        });
+    });
+
+    test('the place to look at of the palette is the code area, without the palette and the practice panels', () => {
+        const blocks = addEl('blocks_blocks_x', rect(0, 86, 922, 600));
+        blocks.appendChild(addEl('blocklySvg', rect(0, 117, 922, 568)));
+        blocks.appendChild(addEl('blocklyFlyout', rect(62, 117, 313, 568)));
+        addEl('x', rect(698, 132, 922, 440), { 'data-testid': 'lesson-practice-partner' });
+        expect(findHintLookRects(hintGroup(HINT_TARGETS.PALETTE, document), document)).toEqual([
+            rect(313, 117, 922, 568),
+        ]);
+    });
+
+    test('the places to look at are the stage and the open practice panels, not a closed panel', () => {
+        const group = hintGroup(HINT_TARGETS.GREEN_FLAG, document);
+        expect(findHintLookRects(group, document)).toEqual([]);
+        const stage = rect(930, 124, 1292, 396);
+        const board = rect(698, 132, 922, 440);
+        addEl('stage_stage-wrapper_x', stage);
+        addEl('x', rect(700, 100, 760, 130), { 'data-testid': 'lesson-practice-partner-open' });
+        expect(findHintLookRects(group, document)).toEqual([stage]);
+        addEl('x', board, { 'data-testid': 'studuino-practice-board' });
+        expect(findHintLookRects(group, document)).toEqual([stage, board]);
+        expect(findHintLookRects(null, document)).toEqual([]);
+    });
+
+    test('a stage hidden behind the practice game (visibility: hidden) is neither pointed at nor looked at', () => {
+        const game = rect(930, 116, 1292, 546);
+        addEl('stage_stage-wrapper_x', rect(0, 0, 362, 272), { style: 'visibility: hidden' });
+        addEl('x', game, { 'data-testid': 'koshien-practice-game' });
+        expect(findHintTargetRect(HINT_TARGETS.STAGE, document)).toBeNull();
+        expect(findHintLookRects(hintGroup(HINT_TARGETS.PRACTICE_GAME, document), document)).toEqual([game]);
+    });
+
+    test('the balloon stands 8px from the bottom and from its side of the screen, without a tail', () => {
+        const balloon = { width: 352, height: 188 };
+        expect(computeHintCornerPlacement({ corner: HINT_CORNERS.LEFT, balloon, viewport })).toEqual({
+            left: 8,
+            top: 404,
+            side: HINT_CORNERS.LEFT,
+            arrow: null,
+        });
+        expect(computeHintCornerPlacement({ corner: HINT_CORNERS.RIGHT, balloon, viewport })).toEqual({
+            left: 940,
+            top: 404,
+            side: HINT_CORNERS.RIGHT,
+            arrow: null,
+        });
+    });
+
+    test('for two places, the right edge of the balloon stands 5px inside the code area (1300x600)', () => {
+        const args = { corner: HINT_CORNERS.CODE_AREA, balloon: { width: 352, height: 333 }, viewport };
+        const codeArea = rect(313, 117, 923, 601);
+        expect(computeHintCornerPlacement({ ...args, codeArea })).toEqual({
+            left: 566,
+            top: 259,
+            side: HINT_CORNERS.CODE_AREA,
+            arrow: null,
+        });
+        // スクリプトエリアが出ていないとき（ほかのタブ）は、ステージの側の角
+        expect(computeHintCornerPlacement(args).left).toBe(940);
+    });
+
+    test('a tall balloon does not go above 88px (8px under the lesson task bar)', () => {
+        const placed = computeHintCornerPlacement({
+            corner: HINT_CORNERS.LEFT,
+            balloon: { width: 352, height: 700 },
+            viewport,
+        });
+        expect(placed.top).toBe(88);
     });
 });

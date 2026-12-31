@@ -58,6 +58,21 @@ test('renderTaskIssuesHtml: ゴーサイン待ちだけに、行うことと Git
     assert.doesNotMatch(MONITOR_HTML, /data-task-go|tasks\/go/);
 });
 
+test('renderTaskIssuesHtml: 過ぎた予定を「次」と出さず、🙋 を外すとどうなるかを書く', () => {
+    const past = jst('2026-12-27T21:20');
+    const html = (o) => V.renderTaskIssuesHtml([row({ nextRunAt: past, ...o })], O);
+    for (const o of [{ state: 'waiting', ask }, { state: 'held', heldBy: 'hitl' }]) {
+        assert.doesNotMatch(html(o), /次 12\/27/, o.state);
+        assert.match(html(o), /12\/27（日）21:20 の予定を過ぎている/, o.state);
+        assert.match(html(o), /🙋 を外すと、まもなく 1 回行います/, o.state);
+    }
+    // 動いている・答えを待つ回の予定は、その回のものなので出さない
+    for (const state of ['running', 'asked', 'queued', 'scheduled']) assert.doesNotMatch(html({ state }), /12\/27/, state);
+    // これから来る予定は、これまでどおり
+    assert.match(V.renderTaskIssuesHtml([row({ state: 'held', heldBy: 'hitl' })], O), /次 2027\/1\/4（月）9:00/);
+    assert.match(V.taskIssueView(row({ state: 'held', heldBy: 'hitl' }), NOW).note, /次の予定から/);
+});
+
 test('taskIssueView: 書き手で止めたときは、だれが書いたかを出す（#5042）', () => {
     assert.match(V.taskIssueView(row({ state: 'held', heldBy: 'untrusted', why: '作った人: x[bot]' })).note, /x\[bot\]/);
 });

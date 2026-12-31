@@ -12,6 +12,7 @@
  *
  * No changes needed in gui.ts - it imports this registry.
  */
+import answerProblemReducer, { answerProblemInitialState } from './answer-problem';
 import bugReportReducer, { bugReportInitialState } from './bug-report';
 import cardsReducer, { cardsInitialState } from './cards';
 import classroomReducer, { classroomInitialState } from './classroom';
@@ -36,6 +37,7 @@ import tutorialOnboardingReducer, { tutorialOnboardingInitialState } from './tut
  * These will be spread into combineReducers() in gui.ts
  */
 export const smalrubyReducers = {
+    answerProblem: answerProblemReducer,
     bugReport: bugReportReducer,
     classroom: classroomReducer,
     classroomTutorial: classroomTutorialReducer,
@@ -61,6 +63,7 @@ export const smalrubyReducers = {
  * These will be spread into buildInitialState() in gui.ts
  */
 export const smalrubyInitialState = {
+    answerProblem: answerProblemInitialState,
     bugReport: bugReportInitialState,
     classroom: classroomInitialState,
     classroomTutorial: classroomTutorialInitialState,
