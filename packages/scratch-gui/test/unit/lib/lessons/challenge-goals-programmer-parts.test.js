@@ -61,6 +61,13 @@ const CAT = (say = 'say("つかまえた！")', towards = 'Mouse1') =>
     forever(`    point_towards("${towards}")\n    move(10)\n    if touching?("Mouse1")\n      ${say}\n    end\n`);
 const GO_TO_MOUSE = '    go_to("_mouse_")\n';
 const catchWith = (mouse, cat = CAT()) => ({ code: cat, sprites: { Mouse1: mouse } });
+// 「言う」が「もし」の口の外にある
+const CAT_SAYS_ALWAYS = forever(
+    '    point_towards("Mouse1")\n    move(10)\n    if touching?("Mouse1")\n    end\n    say("つかまえた！")\n',
+);
+const CAT_ONLY_TURNS = forever(
+    '    point_towards("Mouse1")\n    if touching?("Mouse1")\n      say("つかまえた！")\n    end\n',
+);
 const HELLO = 'when_clicked do\n  broadcast("あいさつ")\nend\n';
 const greet = (say, name = 'あいさつ') => `when_receive("${name}") do\n  ${say}\nend\n`;
 const quiz = (hat) =>
@@ -287,6 +294,20 @@ const SCENES = [
     ],
     [
         'blocks-l3-catch',
+        '「言う」が「もし」の外にあり、つかまえなくても言う',
+        'つかまえたら「つかまえた！」と言う',
+        catchWith(forever(GO_TO_MOUSE), CAT_SAYS_ALWAYS),
+        touchMouse1(false),
+    ],
+    [
+        'blocks-l3-catch',
+        'ネコは向くだけで、「10 歩動かす」はネズミにだけある',
+        'ネコはネズミを追いかけて',
+        catchWith(forever(CHASE), CAT_ONLY_TURNS),
+        touchMouse1(true),
+    ],
+    [
+        'blocks-l3-catch',
         'ネズミを「向ける」と「動かす」、ネコを「2 秒言う」で作った',
         DONE,
         catchWith(forever(CHASE), CAT('say("つかまえた！", 0.1)')),
@@ -306,6 +327,16 @@ const SCENES = [
         DONE,
         'when_clicked do\n  ask("メッセージは？")\n  $とーく.push(answer)\nend\n',
         answers('a', 'b', 'c'),
+    ],
+    [
+        'blocks-l1-message-list',
+        '前にためたものが残っている（読みこんだ作品・まちがえてためた文字）',
+        DONE,
+        'when_clicked do\n  ask("メッセージは？")\n  $トーク.push(answer)\nend\n',
+        async (ctx) => {
+            Object.values(ctx.stage.variables).find(({ type }) => type === 'list').value = ['答え', '先週の'];
+            await answers('a', 'b', 'c')(ctx);
+        },
     ],
     [
         'blocks-l1-message-list',

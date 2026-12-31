@@ -909,9 +909,6 @@ describe('the trigger alone, and order with alternatives (#5856)', () => {
     });
 });
 
-// The 11 challenges of lesson 1 ("ブロックのなかま"). The goals themselves go into
-// courses.js with the challenge contents; here we make sure every condition can be
-// written in this shape and is met by the intended program.
 describe('conditions that do not ask for a name (#5860)', () => {
     const says = (text, { answer, variables = {} } = {}) => {
         const facts = createFacts();
@@ -945,6 +942,29 @@ describe('conditions that do not ask for a name (#5860)', () => {
         expect(validateGoal([{ type: 'list', length: 3 }])).toEqual(['goal[0]: list.name is required']);
     });
 
+    test('a list counts only the items that are the answers (old items may stay)', () => {
+        const goal = [{ type: 'list', length: { gte: 2 }, itemsFromAnswers: true }];
+        const facts = says('a', { answer: 'a' });
+        recordAnswer(facts, 'b');
+        const list = (value) => snapshot({ variables: [{ name: 'x', type: 'list', value, isStage: true }] });
+        expect(satisfied(goal, facts, list(['old', 'a']))).toBe(false);
+        expect(satisfied(goal, facts, list(['old', 'a', 'b']))).toBe(true);
+    });
+
+    test('uses.sameTarget: the blocks ran in the scripts of one sprite', () => {
+        const goal = [{ type: 'uses', blocks: ['motion_pointtowards', 'motion_movesteps'], sameTarget: true }];
+        const facts = createFacts();
+        run(facts, flag, [['motion_pointtowards']]);
+        run(facts, flag, [['motion_movesteps']], { targetId: 'mouse' });
+        expect(satisfied(goal, facts)).toBe(false);
+        run(facts, flag, [['motion_movesteps']]);
+        expect(satisfied(goal, facts)).toBe(true);
+        expect(validateGoal(goal)).toEqual([]);
+        expect(validateGoal([{ ...goal[0], sameTarget: 'cat' }])).toEqual([
+            'goal[0]: uses.sameTarget must be true or false',
+        ]);
+    });
+
     test('trigger.addedSprite: only a sprite that was added after the start', () => {
         const goal = [{ type: 'uses', trigger: { addedSprite: true }, blocks: ['motion_goto'] }];
         const facts = createFacts();
@@ -959,6 +979,9 @@ describe('conditions that do not ask for a name (#5860)', () => {
     });
 });
 
+// The 11 challenges of lesson 1 ("ブロックのなかま"). The goals themselves go into
+// courses.js with the challenge contents; here we make sure every condition can be
+// written in this shape and is met by the intended program.
 describe('lesson 1 goals can be written in this shape', () => {
     const cat = { targetId: 'cat', isStage: false };
     const stage = { targetId: 'stage', isStage: true };

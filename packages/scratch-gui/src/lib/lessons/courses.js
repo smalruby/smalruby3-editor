@@ -4,6 +4,7 @@
 import { ARRAY_INDEX } from './answer-problems/array-index';
 import { problemLessons } from './answer-problems/problem-lessons';
 import { TRACE_TABLE } from './answer-problems/trace-table';
+import { whenTrue } from './goal';
 import { CONNECT_STEP_KIND } from './hint-pages';
 import { HINT_FOCUS, HINT_TARGETS } from './hint-targets';
 import arrowKeysImage from './images/arrow-keys.svg';
@@ -1261,7 +1262,7 @@ const blocksLesson1 = defineLesson({
                 {
                     words: { ja: '3 回かわる', 'ja-Hira': '3 かいかわる', en: '3 times' },
                     goal: [
-                        // 2 つの背景に 3 回ずつ
+                        // 2 つの背景に 3 回ずつで、合わせて 6 回
                         {
                             type: 'uses',
                             trigger: { hat: 'event_whenkeypressed', key: '1' },
@@ -1310,9 +1311,10 @@ const ADDED_SPRITE_FOLLOWS_MOUSE = {
         ),
     ],
 };
-// ほかのスプライトにふれるかを調べてから言った（言う文字は何でもよい）。始めに「まて！」などと言う作品は、言ったのが
-// 調べるより先になるので、2 種類めのセリフで見る
-const TOUCHING_BLOCK = { opcode: 'sensing_touchingobject', args: { TOUCHINGOBJECTMENU: TOUCHING_SPRITE } };
+// ほかのスプライトにふれてから言った（言う文字は何でもよい）。始めに「まて！」などと言う作品は、言ったのが
+// ふれるより先になるので、2 種類めのセリフで見る
+const TOUCHED = whenTrue('sensing_touchingobject');
+const TOUCHING_BLOCK = { opcode: TOUCHED, args: { TOUCHINGOBJECTMENU: TOUCHING_SPRITE } };
 const SAYS_AFTER_TOUCHING = {
     type: 'anyOf',
     options: [
@@ -1320,7 +1322,7 @@ const SAYS_AFTER_TOUCHING = {
             {
                 type: 'uses',
                 blocks: [TOUCHING_BLOCK, { opcode: SAY_OPCODES, args: { MESSAGE: /\S/ } }],
-                order: ['sensing_touchingobject', SAY_OPCODES],
+                order: [TOUCHED, SAY_OPCODES],
                 together: true,
             },
         ],
@@ -1958,6 +1960,8 @@ const blocksLesson3 = defineLesson({
                                 { opcode: 'motion_pointtowards', args: { TOWARDS: { ne: '_mouse_' } } },
                                 'motion_movesteps',
                             ],
+                            // 動いたのがネズミだけのものは数えない
+                            sameTarget: true,
                         },
                     ],
                 },

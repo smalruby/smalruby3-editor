@@ -4,6 +4,7 @@
  * 本物の VM で動かすテストは challenge-goals-programmer-parts.test.js。
  */
 import { COURSES, courseLessons } from '../../../../src/lib/lessons/courses';
+import { whenTrue } from '../../../../src/lib/lessons/goal';
 import { CLICKED, FLAG, KEY, RECEIVED, World, onKey, onMessage } from '../../../helpers/lesson-task-parts-world';
 
 const DONE = null;
@@ -24,13 +25,12 @@ const key1 = onKey('1');
 const onStage = { ...key1, stage: true, target: 'stage' };
 const SIX = ['Canyon', 'Arctic', 'Canyon', 'Arctic', 'Canyon', 'Arctic'];
 const mouseGoes = (w, times = 60) => w.run(FLAG, mouse).does('motion_goto', { TO: '_mouse_' }, times);
+const looksForMouse = (script) => script.does('sensing_touchingobject', { TOUCHINGOBJECTMENU: 'Mouse1' }, 60);
+// 「（ ）に触れた」が「はい」になった
+const touches = (script) => script.does(whenTrue('sensing_touchingobject'), { TOUCHINGOBJECTMENU: 'Mouse1' });
 const catChases = (w, { caught = true, towards = 'Mouse1', hat = FLAG } = {}) => {
-    const script = chase(w.run(hat), 60, towards).does(
-        'sensing_touchingobject',
-        { TOUCHINGOBJECTMENU: 'Mouse1' },
-        60,
-    );
-    return caught ? script.say('つかまえた！') : script;
+    const script = looksForMouse(chase(w.run(hat), 60, towards));
+    return caught ? touches(script).say('つかまえた！') : script;
 };
 const clickThreeTimes =
     (name, say = 'say') =>
@@ -578,10 +578,9 @@ const SCENES = [
         'ネコはネズミを追いかけて',
         (w) => {
             mouseGoes(w);
-            w.run(FLAG)
-                .does('motion_pointtowards', { TOWARDS: 'Mouse1' }, 60)
-                .does('sensing_touchingobject', { TOUCHINGOBJECTMENU: 'Mouse1' }, 60)
-                .say('つかまえた！');
+            touches(looksForMouse(w.run(FLAG).does('motion_pointtowards', { TOWARDS: 'Mouse1' }, 60))).say(
+                'つかまえた！',
+            );
         },
         two,
     ],
@@ -645,9 +644,7 @@ const SCENES = [
         DONE,
         (w) => {
             mouseGoes(w);
-            chase(w.run(FLAG).say('まて！'), 60, 'Mouse1')
-                .does('sensing_touchingobject', { TOUCHINGOBJECTMENU: 'Mouse1' }, 60)
-                .say('つかまえた！');
+            touches(looksForMouse(chase(w.run(FLAG).say('まて！'), 60, 'Mouse1'))).say('つかまえた！');
         },
         two,
     ],
@@ -657,10 +654,28 @@ const SCENES = [
         'つかまえたら「つかまえた！」と言う',
         (w) => {
             mouseGoes(w);
-            chase(w.run(FLAG).say('まて！'), 60, 'Mouse1').does(
-                'sensing_touchingobject',
-                { TOUCHINGOBJECTMENU: 'Mouse1' },
-                60,
+            looksForMouse(chase(w.run(FLAG).say('まて！'), 60, 'Mouse1'));
+        },
+        two,
+    ],
+    [
+        'blocks-l3-catch',
+        '「言う」が「もし」の外にあり、つかまえなくても言う',
+        'つかまえたら「つかまえた！」と言う',
+        (w) => {
+            mouseGoes(w);
+            catChases(w, { caught: false }).say('つかまえた！');
+        },
+        two,
+    ],
+    [
+        'blocks-l3-catch',
+        'ネコは向くだけで、「10 歩動かす」はネズミにだけある',
+        'ネコはネズミを追いかけて',
+        (w) => {
+            chase(w.run(FLAG, mouse), 60);
+            touches(looksForMouse(w.run(FLAG).does('motion_pointtowards', { TOWARDS: 'Mouse1' }, 60))).say(
+                'つかまえた！',
             );
         },
         two,

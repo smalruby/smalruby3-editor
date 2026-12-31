@@ -77,6 +77,14 @@ const MAX_SENSOR_READS = 1000;
 // 標準の「送る」と同じ BROADCAST_OPTION（goal-monitor でメッセージ名にする）。
 const BROADCAST_OPCODES = new Set(['event_broadcast', 'event_broadcastandwait', 'meshV2_broadcastWithValue']);
 
+/**
+ * 調べるブロックが「はい」と答えたことを表す名前（`uses` の blocks・order の opcode に書く）。goal-monitor.js が、
+ * 「（ ）に触れた」が「はい」のときに、動いた記録とは別に、この名前で記録する。
+ * @param {string} opcode - 調べるブロックの opcode。
+ * @returns {string} 名前。
+ */
+export const whenTrue = (opcode) => `${opcode}=true`;
+
 // 問いを出すブロック（答えと問いの文を対にする）
 const ASK_OPCODES = new Set(['sensing_askandwait']);
 
@@ -436,6 +444,15 @@ const orderSatisfiedByRun = (order, run) => {
 // 決めた runs（きっかけに合うスクリプトの実行）の中で、blocks と order を満たしたか
 const usesSatisfiedByRuns = (condition, runs) => {
     if (runs.length === 0) return false;
+    // sameTarget: 同じスプライトのスクリプトだけで満たす（スクリプトは分かれていてもよい）
+    if (condition.sameTarget) {
+        return [...new Set(runs.map((run) => run.targetId))].some((id) =>
+            usesSatisfiedByRuns(
+                { ...condition, sameTarget: false },
+                runs.filter((run) => run.targetId === id),
+            ),
+        );
+    }
     const entries = (condition.blocks || []).map(normalizeBlockEntry);
     // together: 全部のブロックが 1 回の実行（スレッド 1 本）の中で動いた（= つながっている）
     if (condition.together) {
@@ -622,11 +639,11 @@ const itemsAnsweredWrong = (spec, facts, snapshot, items) => {
 const listMatches = (condition, facts, variable, snapshot) => {
     if (!Array.isArray(variable.value)) return false;
     const items = variable.value;
-    if (!isUnset(condition.length) && !matchValue(condition.length, items.length)) return false;
-    if (condition.itemsFromAnswers) {
-        const answers = new Set(facts.answers);
-        if (items.length === 0 || !items.every((item) => answers.has(String(item)))) return false;
-    }
+    // itemsFromAnswers: 答えの項目だけを数える。読みこんだ作品や、直す前のプログラムがためたものが残っていてもよい
+    const answers = condition.itemsFromAnswers ? new Set(facts.answers) : null;
+    const counted = answers ? items.filter((item) => answers.has(String(item))) : items;
+    if (answers && counted.length === 0) return false;
+    if (!isUnset(condition.length) && !matchValue(condition.length, counted.length)) return false;
     if (condition.wrongAnswers) {
         if (items.length === 0 || !itemsAnsweredWrong(condition.wrongAnswers, facts, snapshot, items)) return false;
     }
@@ -971,6 +988,9 @@ const validateConditions = (goal, path) => {
                 }
                 if (!isUnset(condition.together) && typeof condition.together !== 'boolean') {
                     errors.push(`${at}: uses.together must be true or false`);
+                }
+                if (!isUnset(condition.sameTarget) && typeof condition.sameTarget !== 'boolean') {
+                    errors.push(`${at}: uses.sameTarget must be true or false`);
                 }
                 errors.push(...validateTrigger(condition.trigger, at));
                 break;

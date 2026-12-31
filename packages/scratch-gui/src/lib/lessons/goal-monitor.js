@@ -27,6 +27,7 @@ import {
     recordSay,
     recordStart,
     startRun,
+    whenTrue,
 } from './goal';
 import { createTaskPartsTracker } from './task-parts';
 import { createTryWatch, isAsking } from './try-watch';
@@ -229,6 +230,9 @@ const MUSIC_TIMED_OPCODES = new Set(['music_playDrumForBeats', 'music_restForBea
 const isWaitingRecall = (opcode, util) =>
     MUSIC_TIMED_OPCODES.has(opcode) && Boolean(util.stackFrame && util.stackFrame.timer);
 
+// 「はい」と答えたことも記録するブロック（「〜したら言う」が、したあとに言ったかを見る。goal.js の whenTrue）
+const TRUE_OPCODES = new Set(['sensing_touchingobject']);
+
 // ブロックの「送る」メッセージの名前（▼ の影ブロックの BROADCAST_OPTION）。レポーターを入れているなど
 // 分からないときは null
 const blockMessageName = (container, block) => {
@@ -350,6 +354,12 @@ export const attachGoalMonitor = (
         dirty = true;
     };
 
+    const onResult = (opcode, args, util, result) => {
+        const thread = util && util.thread;
+        if (result !== true || !TRUE_OPCODES.has(opcode) || !thread || thread.updateMonitor) return;
+        recordExecution(facts, runFor(thread), whenTrue(opcode), copyArgs(args));
+    };
+
     const onSay = (target, type, text) => {
         recordSay(facts, {
             targetId: target ? target.id : null,
@@ -437,7 +447,7 @@ export const attachGoalMonitor = (
         dirty = true;
     };
 
-    const unhook = hookOpcodeExecution(runtime, onExecute);
+    const unhook = hookOpcodeExecution(runtime, onExecute, onResult);
     const unhookStart = hookThreadStart(runtime, onStart);
     const unhookClick = tryWatch ? hookSpriteClick(runtime, tryWatch.sprite) : null;
     resetExecuteCaches(runtime);

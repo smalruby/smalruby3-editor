@@ -649,9 +649,9 @@ Ruby プログラミング』の第 1 章で学ぶ「ネコがマウスを追い
 | 7 | `blocks-l1-quiz` | ネコを押したら「4＋3＝？」と聞いて、7 なら「正解です」、ちがえば「ちがいます」と言う | `event_whenthisspriteclicked` / `sensing_askandwait` / `sensing_answer` / `control_if` / `control_if_else` / `operator_equals` / `looks_sayforsecs` | スプライトを押したスクリプトが動いた・その中で `sensing_askandwait` が動いた・スプライトを押したスクリプトで、答えが 7 のときに「正解です」（ja-Hira の「せいかいです」、en の "Correct" も可）、7 でないときに「ちがいます」（en の "Wrong" も可）を言った（両方） |
 | 8 | `blocks-l1-count` | ネコを押した回数を数えて、その数を言う。3 回押す | `event_whenflagclicked` / `event_whenthisspriteclicked` / `data_setvariableto` / `data_changevariableby` / `data_variable` / `looks_say` | スプライトを押したスクリプトで `data_changevariableby` か `data_setvariableto` が動いた・どれかの変数と同じ数（1 以上）を言った・同じく 3 以上の数を言った。変数の名前は問わない（`equalsAnyVariable`） |
 | 9 | `blocks-l1-broadcast` | ペンギンを足して、ネコを押したらペンギンが「やあ！」と言う（**2 つのスプライト**。『Penguin』という名前のスプライトだという説明はヒント 1 に書き、課題バーは短くする） | `event_whenthisspriteclicked` / `event_broadcast` / `event_whenbroadcastreceived` / `looks_sayforsecs` | スプライト 2 つ以上・押されたときで送る（「送る」「送って待つ」のどちらでもよい）・**別のスプライト**が受け取ったときに「言う」（秒のあり・なしのどちらでもよい。`sentBy: 'other'`） |
-| 3-3 | `blocks-l3-catch` | ネズミ（`Mouse1`）を足して、ずっとマウスのポインターへ行かせる。ネコはずっとネズミへ向けて動き、ネズミにふれたら「つかまえた！」と言う（**2 つのスプライト**）。最後のヒントで、ファイルメニューの「コンピューターに保存する」で名前を付けて保存する | `event_whenflagclicked` / `control_forever` / `control_if` / `motion_goto` / `motion_pointtowards` / `motion_movesteps` / `sensing_touchingobject` / `looks_say` | スプライト 2 つ以上・**足したスプライト**（`addedSprite`）が 1 回の実行で 10 回以上マウスのポインターについていった（`motion_goto`、`motion_pointtowards` と `motion_movesteps`、`motion_setx`・`motion_sety` とマウスの座標、のどれでもよい）・`TOWARDS` がマウスのポインターでない `motion_pointtowards` と `motion_movesteps` が動いた・`TOUCHINGOBJECTMENU` がスプライトの `sensing_touchingobject` のあとで何か言った（始めに別のことを言っていれば、2 種類めを言った）。言う文字は何でもよい（ローマ字をまだ習っていない子のため）。何で始めるかは文に無いので、きっかけは問わない |
+| 3-3 | `blocks-l3-catch` | ネズミ（`Mouse1`）を足して、ずっとマウスのポインターへ行かせる。ネコはずっとネズミへ向けて動き、ネズミにふれたら「つかまえた！」と言う（**2 つのスプライト**）。最後のヒントで、ファイルメニューの「コンピューターに保存する」で名前を付けて保存する | `event_whenflagclicked` / `control_forever` / `control_if` / `motion_goto` / `motion_pointtowards` / `motion_movesteps` / `sensing_touchingobject` / `looks_say` | スプライト 2 つ以上・**足したスプライト**（`addedSprite`）が 1 回の実行で 10 回以上マウスのポインターについていった（`motion_goto`、`motion_pointtowards` と `motion_movesteps`、`motion_setx`・`motion_sety` とマウスの座標、のどれでもよい）・`TOWARDS` がマウスのポインターでない `motion_pointtowards` と `motion_movesteps` が、同じスプライトで動いた（`sameTarget`）・`TOUCHINGOBJECTMENU` がスプライトの `sensing_touchingobject` が「はい」になったあとで何か言った（始めに別のことを言っていれば、2 種類めを言った。「言う」が「もし」の外にあって、ふれる前から言うものは数えない）。言う文字は何でもよい（ローマ字をまだ習っていない子のため）。何で始めるかは文に無いので、きっかけは問わない |
 | 10 | `blocks-l1-speak` | 拡張機能「音声合成」を足して、ネコを押したら「ボタンが押されました」としゃべる | `event_whenthisspriteclicked` / `text2speech_speakAndWait` | 拡張機能 `text2speech` が読み込まれている・スプライトを押したスクリプトが動いた・その中で `text2speech_speakAndWait` が動いた |
-| 11 | `blocks-l1-message-list` | ネコを押したら「メッセージは？」と聞いて、答えをリスト「トーク」にためる。3 つためる | `event_whenflagclicked` / `event_whenthisspriteclicked` / `data_deletealloflist` / `data_addtolist` / `sensing_askandwait` / `sensing_answer` | スプライトを押したスクリプトが動いた・その中で `sensing_askandwait` が動いた・どれかのリストの中身が答えから（`itemsFromAnswers`）で長さ 1 以上・同じく 3 以上。リストの名前は問わない |
+| 11 | `blocks-l1-message-list` | ネコを押したら「メッセージは？」と聞いて、答えをリスト「トーク」にためる。3 つためる | `event_whenflagclicked` / `event_whenthisspriteclicked` / `data_deletealloflist` / `data_addtolist` / `sensing_askandwait` / `sensing_answer` | スプライトを押したスクリプトが動いた・その中で `sensing_askandwait` が動いた・どれかのリストに、答えた言葉が 1 つ以上入っている（`itemsFromAnswers`）・同じく 3 つ以上。前にためたものが残っていてもよい。リストの名前は問わない |
 
 #### レッスン 0 のチャレンジ
 
@@ -1791,9 +1791,13 @@ Ruby のコース R5（言語は Ruby・EPIC #2806）。ブロックのコース
   きっかけに合う実行がまだ無ければ満たす。ほかの条件と組み合わせて使う。`uses` 以外の条件には書けない（`validateGoal` が弾く）
 - `together: true`: `blocks` が全部、**1 回のスクリプトの実行（スレッド 1 本）の中で**動いた（= くっついている。別々に押して
   動かしたものは合わない）。書いていなければ、要素ごとに別の実行で満たしてよい
+- `sameTarget: true`: `blocks` が全部、**同じスプライト**のスクリプトで動いた（スクリプトは分かれていてもよい）。例: 3-3 の、ネコが
+  ネズミを追いかける（ネコは向くだけで、「10 歩動かす」がネズミにだけあるものは合わない）
 - `order`: opcode の並び。1 回のスクリプトの実行の中で、それぞれの **最初の実行** がこの順だった
   （例: `['sensing_resettimer', 'sensing_askandwait']`）。要素は、どれでもよい opcode の配列でもよい（その中でいちばん先に動いたものを見る。
   例: `['control_wait_until', ['looks_say', 'looks_sayforsecs']]`）
+- `whenTrue('sensing_touchingobject')`（goal.js）を `blocks`・`order` の opcode に書くと、「（ ）に触れた」が**「はい」になった**ことを見る
+  （例: ふれたあとに言った）。「はい」を記録するブロックは `goal-monitor.js` の `TRUE_OPCODES`
 
 **値の条件（matcher）**: 値そのもの（等しい）・RegExp（`test`）・`{eq, ne, gt, gte, lt, lte, includes, matches}`。
 比べ方は Scratch と同じで、両方が数なら数として、そうでなければ文字（大文字小文字を区別しない）として比べる
@@ -1817,8 +1821,8 @@ Ruby のコース R5（言語は Ruby・EPIC #2806）。ブロックのコース
 書く（`count`）ので、`['回数', 'かいすう', 'count']` のように全部を書く。言う文字も同じで、ja-Hira の課題がひらがなで書く文字は
 RegExp で両方を許す（例: `/^(正解です|せいかいです|correct)$/i`。en の `code` が言う文字も許す）。
 
-**`list` の項目**: `name`（`itemsFromAnswers` があれば省ける。どの名前のリストでもよい）、`length`（matcher。例: `{gte: 3}`）、`itemsFromAnswers: true`（中身が全部「聞いて待つ」に
-入力した答え）、`wrongAnswers: {questions, answers}`（中身が全部、まちがえた問題のもの。`questions` は問いのリスト、
+**`list` の項目**: `name`（`itemsFromAnswers` があれば省ける。どの名前のリストでもよい）、`length`（matcher。例: `{gte: 3}`）、`itemsFromAnswers: true`（「聞いて待つ」に
+入力した答えの項目だけを数えて、`length` と比べる。1 つも無ければ合わない。読みこんだ作品や、直す前のプログラムがためたものが残っていてもよい）、`wrongAnswers: {questions, answers}`（中身が全部、まちがえた問題のもの。`questions` は問いのリスト、
 `answers` は正しい答えのリストの名前（配列でもよい）。項目を問いのリストで探し、答えのリストの同じ番目を正しい答えにして、
 その項目の名前を含む問い（文に問いのリストの名前がいくつも含まれるときは、いちばん長い名前の問い。「京都」と「東京都」など）への**いちばん新しい**答えが正しい答えとちがえば合う。比べ方は Scratch の「=」と同じ。
 「聞いて待つ」の問いの文に項目の名前を入れるプログラムを前提にする。例: 「にがて」にまちがえた県だけを入れた）。
