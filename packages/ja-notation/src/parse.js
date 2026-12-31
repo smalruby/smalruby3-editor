@@ -27,9 +27,6 @@ const PREFIX_RE = /^[\s｜|│⎿└]*/;
 /** The marks of the left of a line. */
 const MARKS_RE = /[｜|│⎿└]/g;
 
-/** The spaces after the last mark of a line. */
-const AFTER_MARKS_RE = /[^｜|│⎿└]*$/;
-
 /** The marks that close a block (the L shape). */
 const CLOSE_MARKS = new Set(['⎿', '└']);
 
@@ -201,7 +198,7 @@ const readLines = (source, commentMarker) => {
         }
         const prefix = rest.match(PREFIX_RE)[0];
         const marks = prefix.match(MARKS_RE) || [];
-        const afterMarks = prefix.match(AFTER_MARKS_RE)[0];
+        const afterMarks = prefix.split(MARKS_RE).pop();
         const width = marks.length === 0 ? indentWidth(prefix) : marks.length * MARK_WIDTH + indentWidth(afterMarks);
         const tokens = tokenize(rest.substring(prefix.length), offset + prefix.length, commentMarker).map((t) => ({
             ...t,
@@ -210,26 +207,31 @@ const readLines = (source, commentMarker) => {
         return { tokens, width, marks: marks.length, closeCount: marks.filter((c) => CLOSE_MARKS.has(c)).length };
     };
 
-    const withoutComment = (tokens) => tokens.filter((t) => t.type !== 'comment');
+    const parts = raw.map(split);
     /**
-     * Whether the brackets a line leaves open are closed on the lines after it.
-     * @param {number} i - The index of the line.
-     * @param {number} open - How many brackets it leaves open.
-     * @returns {boolean} True if they are.
+     * For each line, whether the brackets it leaves open are closed on the unnumbered lines after it: the first line
+     * after it that comes down to the depth before it comes to just that depth. Read from the last line up, keeping
+     * the depths still waiting, so that a long source with a forgotten `(` on every line stays quick.
      */
-    const closesBelow = (i, open) => {
-        let depth = open;
-        for (let next = i + 1; next < raw.length && !labels[next]; next++) {
-            depth += openBrackets(withoutComment(split(raw[next], next).tokens));
-            if (depth <= 0) return depth === 0;
-        }
-        return false;
-    };
+    const depths = [];
+    parts.forEach(({ tokens }, n) => {
+        depths.push((n === 0 ? 0 : depths[n - 1]) + openBrackets(tokens));
+    });
+    const closesBelow = [];
+    let below = [];
+    for (let n = raw.length - 1; n >= 0; n--) {
+        const before = n === 0 ? 0 : depths[n - 1];
+        while (below.length > 0 && below[below.length - 1] > before) below.pop();
+        closesBelow[n] = below.length > 0 && below[below.length - 1] === before;
+        // A numbered line is a statement of its own: the lines above do not go on over it
+        if (labels[n]) below = [];
+        else below.push(depths[n]);
+    }
 
     const lines = [];
     let i = 0;
     while (i < raw.length) {
-        const first = split(raw[i], i);
+        const first = parts[i];
         const entry = { line: i + 1, endLine: i + 1, ...first, comment: null };
         const comments = [];
         const takeComment = (tokens) => {
@@ -242,10 +244,10 @@ const readLines = (source, commentMarker) => {
         };
         entry.tokens = takeComment(entry.tokens);
         let depth = openBrackets(entry.tokens);
-        if (depth > 0 && !labels[i] && !closesBelow(i, depth)) depth = 0;
+        if (depth > 0 && !labels[i] && !closesBelow[i]) depth = 0;
         while (depth > 0 && i + 1 < raw.length && !labels[i + 1]) {
             i++;
-            const more = split(raw[i], i);
+            const more = parts[i];
             entry.closeCount += more.closeCount;
             const tokens = takeComment(more.tokens);
             entry.tokens = entry.tokens.concat(tokens);
