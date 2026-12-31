@@ -496,13 +496,56 @@ describe('見せているものがあるとき', () => {
         expect(screen.getByTestId('play-share-code')).toBeInTheDocument();
     });
 
-    test('やめられなかったら、QR コードを残して知らせる', async () => {
-        mockApi.stopPlayShare.mockRejectedValue(failure({ isNetworkError: true }));
-        const { send } = setup();
+    test.each([
+        ['つながらない', { isNetworkError: true }],
+        ['サーバーの不具合', { status: 500 }],
+        ['混みあっている', { status: 429 }],
+    ])('やめられなかったら（%s）、QR コードを残して、まだ開けることを知らせる', async (_name, error) => {
+        mockApi.stopPlayShare.mockRejectedValueOnce(failure(error));
+        const { send, state } = setup();
         await act(async () => send(setPlayShare('student', share()), openPlayShareModal()));
         await press('play-share-stop');
         expect(screen.getByTestId('play-share-code')).toBeInTheDocument();
-        expect(screen.getByRole('alert')).toHaveTextContent(/つながりませんでした/);
+        expect(screen.getByRole('alert')).toHaveTextContent(/まだ開けます。下の［見せるのをやめる］を押して/);
+        expect(mockTrack).not.toHaveBeenCalled();
+        await press('play-share-stop');
+        expect(screen.queryByRole('alert')).toBeNull();
+        expect(state().studentPlayShare).toBeNull();
+    });
+
+    test('［見せるのをやめる］でセッションが無くなっていたら、参加しなおすように言う', async () => {
+        mockApi.stopPlayShare.mockRejectedValue(failure({ status: 401 }));
+        const { send } = setup();
+        await act(async () => send(setPlayShare('student', share()), openPlayShareModal()));
+        await press('play-share-stop');
+        expect(screen.getByRole('alert')).toHaveTextContent(/参加しなおして/);
+    });
+
+    test('やめた返事だけが届かなかったら、まだ開けるとは言わず、もう使えないことを知らせる', async () => {
+        mockApi.stopPlayShare.mockRejectedValue(failure({ isNetworkError: true }));
+        const { send, state } = setup();
+        await act(async () => send(setPlayShare('student', share()), openPlayShareModal()));
+        mockOpenShare.mockRejectedValueOnce(failure({ reason: 'unavailable' }));
+        await press('play-share-stop');
+        expect(state().studentPlayShare).toBeNull();
+        expect(screen.getByRole('status')).toHaveTextContent(/使えなくなりました/);
+        expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    test('やめる返事を待つあいだに時間がすぎたら、失敗しても、まだ開けるとは言わない', async () => {
+        jest.useFakeTimers();
+        try {
+            const stopping = pending(mockApi.stopPlayShare);
+            const { send } = setup();
+            await act(async () => send(setPlayShare('student', share()), openPlayShareModal()));
+            await press('play-share-stop');
+            act(() => jest.advanceTimersByTime(60 * 60 * 1000));
+            await act(async () => stopping.reject(failure({ isNetworkError: true })));
+            expect(screen.getByRole('status')).toHaveTextContent(/使えなくなりました/);
+            expect(screen.queryByRole('alert')).toBeNull();
+        } finally {
+            jest.useRealTimers();
+        }
     });
 });
 

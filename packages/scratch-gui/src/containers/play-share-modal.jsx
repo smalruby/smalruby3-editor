@@ -188,12 +188,16 @@ const PlayShareModal = ({ targetCodeToBlocks = null }) => {
             log.warn('[play-share] failed', { status: err.status, uploadStatus: err.uploadStatus });
             const kind = playShareErrorKind(err);
             if (!isStillHere()) return;
+            // 待っているあいだに期限が来ていたら、もう開けない
+            if (err.isFromStop && selectPlaySource(store.getState())?.share !== share) return;
             if (isSameWork()) setError(kind === 'session' && isTeacher ? 'teacherSession' : kind);
             if (err.share) {
                 show(err.share);
                 setReopened(true);
-                // 取り消しは届いていて、返事だけが来なかったのかもしれない。閉じていれば、開きなおしたときに確かめる
-                if (store.getState().scratchGui.classroom.playShareModalOpen) checkShare(err.share.shareId);
+            }
+            // やめる頼みは届いていて、返事だけが来なかったのかもしれない。閉じていれば、開きなおしたときに確かめる
+            if (kind === 'stillOpen' && store.getState().scratchGui.classroom.playShareModalOpen) {
+                checkShare((err.share || share).shareId);
             }
         } finally {
             setRunning(false);
@@ -230,7 +234,9 @@ const PlayShareModal = ({ targetCodeToBlocks = null }) => {
         return { done: true, share: next };
     };
     const stop = async (call) => {
-        await call((token) => classroomAPI.stopPlayShare(token, source.classroomId));
+        await call((token) => classroomAPI.stopPlayShare(token, source.classroomId)).catch((err) => {
+            throw Object.assign(err, { isFromStop: true });
+        });
         return { done: true, share: null };
     };
     // 押したときの、いまの値で動く

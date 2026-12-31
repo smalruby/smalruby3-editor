@@ -99,15 +99,16 @@ const issuePlayShare = async ({ api, call, classroomId, projectName, project, si
 
 /**
  * 出せなかった・やめられなかったわけ。文は窓の部品が決める。
- * @param {Error} error - 投げられたもの
+ * @param {Error} error - 投げられたもの。［見せるのをやめる］の失敗には `isFromStop` を付けておく
  * @returns {string} `stillOpen`・`tooLarge`・`network`・`disabled`・`session`・`replaced`・`ended`・`failed` のどれか
  */
 const playShareErrorKind = (error) => {
-    if (error.share) return 'stillOpen';
+    const isSessionGone = error.status === 401 || error.status === 410;
+    if (error.share || (error.isFromStop && !isSessionGone)) return 'stillOpen';
     if (error.isTooLarge) return 'tooLarge';
     if (error.isNetworkError) return 'network';
     if (error.body && error.body.reason === 'playShareDisabled') return 'disabled';
-    if (error.status === 401 || error.status === 410) return 'session';
+    if (isSessionGone) return 'session';
     // 確定の 404 は、出しなおした・やめたときにも返る。課題が終わったのなら、もう一度押すと、置き場所をもらうときの 404 になる
     if (error.status === 404) return error.isFromComplete ? 'replaced' : 'ended';
     return 'failed';

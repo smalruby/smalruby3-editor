@@ -1,10 +1,11 @@
 import '@testing-library/jest-dom';
-import { createEvent, fireEvent, render, screen } from '@testing-library/react';
+import { act, createEvent, fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
 import messages from '../../../src/locales/ja.js';
 import AnswerBar from '../../../src/play/answer-bar.jsx';
 import KeyPad from '../../../src/play/key-pad.jsx';
+import createKeyPresses from '../../../src/play/key-presses.js';
 
 const show = (element) =>
     render(
@@ -89,6 +90,44 @@ describe('KeyPad', () => {
         expect(presses.releaseAll).toHaveBeenCalledTimes(2);
         unmount();
         expect(presses.releaseAll).toHaveBeenCalledTimes(3);
+    });
+
+    test('releases the held keys when the phone is turned upright, until they are pressed again', () => {
+        const listeners = new Set();
+        const query = {
+            matches: false,
+            addEventListener: (_type, listener) => listeners.add(listener),
+            removeEventListener: (_type, listener) => listeners.delete(listener),
+        };
+        window.matchMedia = () => query;
+        const turn = (matches) => {
+            query.matches = matches;
+            act(() => listeners.forEach((listener) => listener({ matches })));
+        };
+        const post = jest.fn();
+        jest.useFakeTimers();
+        try {
+            const { unmount } = show(<KeyPad pad={pad} presses={createKeyPresses(post)} />);
+            const key = screen.getByRole('button', { name: '左向き矢印' });
+            const restingClass = key.className;
+            pointer('pointerDown', key, 7);
+            fireEvent.keyDown(document.body, { key: 'a', code: 'KeyA' });
+            post.mockClear();
+            turn(true);
+            expect(post.mock.calls).toEqual([[{ key: 'ArrowLeft', isDown: false }], [{ key: 'A', isDown: false }]]);
+            expect(key.className).toBe(restingClass);
+            turn(false);
+            jest.advanceTimersByTime(2000);
+            expect(post).toHaveBeenCalledTimes(2);
+            pointer('pointerUp', key, 7);
+            pointer('pointerDown', key, 8);
+            expect(post).toHaveBeenLastCalledWith({ key: 'ArrowLeft', isDown: true });
+            unmount();
+            expect(listeners.size).toBe(0);
+        } finally {
+            jest.useRealTimers();
+            delete window.matchMedia;
+        }
     });
 
     test('takes the keys of a real keyboard, but not what is typed in a field', () => {

@@ -453,6 +453,27 @@ try {
         await touch('touchCancel');
         await wait(200);
         check('touchcancel で離れる', (await valueOf('key')) === 'false');
+        // 押したまま縦にする（指は動かさない）
+        const spaceColor = () => tab.getByTestId('play-key-space').evaluate((e) => getComputedStyle(e).backgroundColor);
+        const restingColor = await spaceColor();
+        const turn = async (width, height) => {
+            await tab.setViewportSize({ width, height });
+            await wait(500);
+        };
+        await touch('touchStart', [0, ...space]);
+        await wait(200);
+        const heldBeforeTurn = await valueOf('key');
+        await turn(320, 667);
+        check('押したまま縦にすると、離れる', heldBeforeTurn === 'true' && (await valueOf('key')) === 'false',
+            `${heldBeforeTurn} → ${await valueOf('key')}`);
+        await turn(667, 320);
+        check('横に戻しても、押し直すまで動かず、押した色も残らない',
+            (await valueOf('key')) === 'false' && (await spaceColor()) === restingColor);
+        await touch('touchEnd');
+        await touch('touchStart', [0, ...space]);
+        await wait(200);
+        check('横に戻して押し直すと、動く', (await valueOf('key')) === 'true');
+        await touch('touchEnd');
         await touch('touchStart', [0, ...left]);
         await wait(1000);
         await touch('touchEnd');
