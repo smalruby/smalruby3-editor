@@ -2,6 +2,7 @@
 const AWSAppSyncClient = require('aws-appsync').default;
 const gqlTag = require('graphql-tag');
 const gql = gqlTag.default || gqlTag;
+const { installSubscriptionSocket } = require('./subscription-socket');
 
 // Production configuration for Smalruby 3 Mesh V2
 const GRAPHQL_ENDPOINT =
@@ -16,6 +17,7 @@ let client = null;
 const createClient = () => {
     if (client) return client;
 
+    installSubscriptionSocket();
     client = new AWSAppSyncClient({
         url: GRAPHQL_ENDPOINT,
         region: REGION,
