@@ -347,6 +347,47 @@ describe('while the standard assignments are being made (#5912)', () => {
         expect(byTestId('classroom-standard-success')).toHaveTextContent('Created 1 assignment.');
     });
 
+    test('made while hidden: the choices do not come back the next time the screen opens', async () => {
+        const { setVisible } = renderModal();
+        await startCreating();
+        setVisible(false);
+        await act(async () => creating.resolve({ made: 1, found: 0 }));
+        setVisible(true);
+        expect(byTestId('classroom-standard-success')).toBeInTheDocument();
+        press('classroom-board-create-menu');
+        press('classroom-board-create-standard');
+        await waitFor(() => expect(byTestId('classroom-standard-item-check-chat-intro')).toBeInTheDocument());
+        expect(byTestId('classroom-standard-item-check-chat-intro')).not.toBeChecked();
+        expect(byTestId('classroom-standard-item-check-chat-io')).not.toBeChecked();
+    });
+
+    test('the login expires with the making itself (a 401): what was made is told after logging in again', async () => {
+        renderModal();
+        await startCreating();
+        // The making stops at the 401 and answers at once; the silent re-login fails a little later.
+        await act(async () => creating.resolve({ made: 1, found: 0 }));
+        expect(byTestId('classroom-standard-success')).toHaveTextContent('Created 1 assignment.');
+        loginAs(null);
+        expect(byTestId('mock-login')).toBeInTheDocument();
+        loginAs(jwt('a@example.com'));
+        expect(tab('classwork')).toHaveAttribute('aria-selected', 'true');
+        expect(byTestId('classroom-standard-success')).toHaveTextContent('Created 1 assignment.');
+    });
+
+    test('the notice closed before the login expires does not come back', async () => {
+        renderModal();
+        await startCreating();
+        await act(async () => creating.resolve({ made: 1, found: 0 }));
+        press('classroom-board-create-menu');
+        press('classroom-board-reuse');
+        press('classroom-close-row-close');
+        expect(byTestId('classroom-standard-success')).not.toBeInTheDocument();
+        loginAs(null);
+        loginAs(jwt('a@example.com'));
+        expect(tab('classwork')).toHaveAttribute('aria-selected', 'true');
+        expect(byTestId('classroom-standard-success')).not.toBeInTheDocument();
+    });
+
     test('another teacher logs in after the login expired: the answer is not theirs', async () => {
         renderModal();
         await startCreating();

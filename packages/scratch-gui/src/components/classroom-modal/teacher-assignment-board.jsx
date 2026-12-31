@@ -1802,7 +1802,8 @@ const TeacherAssignmentBoard = ({
     );
     // Making the standard assignments and archiving the class go on when class management is hidden: the
     // container keeps that they go on, and what came of them (#5912, use-class-work.js).
-    const { clearLastStandard, lastStandard, runArchive, runStandard, isRunning: isClassWorkRunning } = classWork;
+    const { clearLastStandard, dropToldStandard, lastStandard, runArchive, runStandard, tellStandard } = classWork;
+    const { isRunning: isClassWorkRunning } = classWork;
     const classWorkRunning = !!classWork.running;
     const [showTopicDialog, setShowTopicDialog] = useState(false);
     // The open screen (create, reuse, settings) and what was typed in it come back after a
@@ -1894,7 +1895,10 @@ const TeacherAssignmentBoard = ({
         // The success alert of the standard assignments is for the list right after creating.
         setStandardCreated(0);
         setStandardSkipped(0);
-    }, []);
+        dropToldStandard();
+    }, [dropToldStandard]);
+    // Leaving the board takes the notice away too.
+    useEffect(() => dropToldStandard, [dropToldStandard]);
     const handleToggleInlineCreate = useCallback(() => {
         resetSubViewForms();
         setShowReuse(false);
@@ -1962,13 +1966,13 @@ const TeacherAssignmentBoard = ({
         if (!lastStandard || lastStandard.groupId !== group.groupId) return;
         const { made = 0, found = 0, late, skipped = 0 } = lastStandard;
         if (made + found === 0) return;
-        clearLastStandard();
+        tellStandard();
         setStandardCreated(made);
         setStandardSkipped(made > 0 ? skipped + found : found);
         if (late) return;
         setShowStandard(false);
         setTab('classwork');
-    }, [lastStandard, group.groupId, clearLastStandard, setTab]);
+    }, [lastStandard, group.groupId, tellStandard, setTab]);
     const handleReuseFilterChange = useCallback((e) => setReuseFilterGroupId(e.target.value), []);
     const handleReuseCopy = useCallback(
         (e) => {
@@ -3227,9 +3231,11 @@ TeacherAssignmentBoard.propTypes = {
         lastStandard: PropTypes.object,
         running: PropTypes.oneOf(['archive', 'standard']),
         clearLastStandard: PropTypes.func,
+        dropToldStandard: PropTypes.func,
         isRunning: PropTypes.func,
         runArchive: PropTypes.func,
         runStandard: PropTypes.func,
+        tellStandard: PropTypes.func,
     }),
     downloadProgress: PropTypes.shape({
         current: PropTypes.number,

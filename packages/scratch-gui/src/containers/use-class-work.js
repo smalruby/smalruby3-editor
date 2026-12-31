@@ -13,9 +13,11 @@ export const NO_CLASS_WORK = {
     lastStandard: null,
     running: null,
     clearLastStandard: () => {},
+    dropToldStandard: () => {},
     isRunning: () => false,
     runArchive: (_groupId, job) => job(),
     runStandard: (_groupId, job) => job(),
+    tellStandard: () => {},
 };
 
 /**
@@ -27,13 +29,16 @@ export const NO_CLASS_WORK = {
  *   `runArchive(groupId, job, onSaved)`: `onSaved` runs only when `job` resolves to true and the teacher is still there.
  *   `lastStandard`: what came of the last `runStandard` of the class shown, until `clearLastStandard()`. `late`: the
  *   login expired in the middle, so the teacher may have moved: tell it, but do not move the screen.
- *   `stop()`: the login expired; nothing stays off, and what was made is still told.
+ *   `tellStandard()`: the board shows the notice of `lastStandard` now. `dropToldStandard()`: that notice is gone.
+ *   `stop()`: the login expired; nothing stays off, and what was made is still told: also when its notice was on
+ *   the screen, which the login screen takes away.
  *   `forget()`: the teacher left; the answer on its way is not for the next one.
  */
 const useClassWork = (groupId) => {
     const [work, setWork] = useState(null);
     const [lastStandard, setLastStandard] = useState(null);
     const workRef = useRef(null);
+    const toldRef = useRef(null);
     const teacherRef = useRef(0);
     const groupIdRef = useRef(groupId);
     groupIdRef.current = groupId;
@@ -82,16 +87,30 @@ const useClassWork = (groupId) => {
             }),
         [run],
     );
-    const clearLastStandard = useCallback(() => setLastStandard(null), []);
+    const dropToldStandard = useCallback(() => {
+        toldRef.current = null;
+    }, []);
+    const clearLastStandard = useCallback(() => {
+        dropToldStandard();
+        setLastStandard(null);
+    }, [dropToldStandard]);
+    const tellStandard = useCallback(() => {
+        toldRef.current = lastStandard;
+        setLastStandard(null);
+    }, [lastStandard]);
     const isRunning = useCallback(() => !!workRef.current && workRef.current.groupId === groupIdRef.current, []);
-    const stop = useCallback(() => change(null), [change]);
+    const stop = useCallback(() => {
+        change(null);
+        if (toldRef.current) setLastStandard({ ...toldRef.current, late: true });
+        dropToldStandard();
+    }, [change, dropToldStandard]);
     const forget = useCallback(() => {
         teacherRef.current += 1;
         change(null);
-        setLastStandard(null);
-    }, [change]);
+        clearLastStandard();
+    }, [change, clearLastStandard]);
     // Told on the class it was made in, right after; not when the teacher comes back to it much later.
-    useEffect(() => () => setLastStandard(null), [groupId]);
+    useEffect(() => clearLastStandard, [groupId, clearLastStandard]);
 
     const running = work && work.groupId === groupId ? work.kind : null;
     return useMemo(
@@ -99,13 +118,26 @@ const useClassWork = (groupId) => {
             lastStandard,
             running,
             clearLastStandard,
+            dropToldStandard,
             forget,
             isRunning,
             runArchive,
             runStandard,
             stop,
+            tellStandard,
         }),
-        [lastStandard, running, clearLastStandard, forget, isRunning, runArchive, runStandard, stop],
+        [
+            lastStandard,
+            running,
+            clearLastStandard,
+            dropToldStandard,
+            forget,
+            isRunning,
+            runArchive,
+            runStandard,
+            stop,
+            tellStandard,
+        ],
     );
 };
 
