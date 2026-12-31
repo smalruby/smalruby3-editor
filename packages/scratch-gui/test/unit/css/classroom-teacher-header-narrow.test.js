@@ -67,3 +67,34 @@ describe('the path in the header under 1024px', () => {
         expect(narrow['.breadcrumb-class-name']['min-width']).toBe('2em');
     });
 });
+
+describe('the class before the tabs, from 1024px', () => {
+    const css = parse('classroom-modal/classroom-modal.css');
+    const styleOf = (selector) => {
+        const style = {};
+        css.walkRules((rule) => {
+            if (rule.selector !== selector || rule.parent.type === 'atrule') return;
+            rule.walkDecls((decl) => {
+                style[decl.prop] = decl.value;
+            });
+        });
+        return style;
+    };
+
+    test('keeps a character and「…」of the name, and is wider only for a long section', () => {
+        const place = styleOf('.breadcrumbs-before-tabs .breadcrumb-class');
+        // The name gives way down to 2em; the section never does, up to its own max-width
+        expect(place['grid-template-columns']).toBe('minmax(2em, max-content) max-content');
+        expect(place['min-width']).toBe('min-content');
+        expect(styleOf('.breadcrumbs-before-tabs .breadcrumb-class-detail')['max-width']).toContain('- 2em');
+    });
+
+    test('lets the words of the settings button go before anything lies over the bell', () => {
+        const button = styleOf('.class-settings-on-primary');
+        expect(button.flex).toBe('0 1 auto');
+        // The words go to a second line, which is not seen
+        expect(button['flex-wrap']).toBe('wrap');
+        expect(button.overflow).toBe('hidden');
+        expect(button.height).toBe(button['line-height']);
+    });
+});
