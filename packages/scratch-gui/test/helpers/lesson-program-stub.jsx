@@ -1,6 +1,7 @@
 /* eslint-env jest */
 // 答えを書く問題のプログラムを見せる、日本語タブのエディタ（Monaco）の代わり。jsdom では Monaco が動かないので、同じ情報を
 // 行・欄・ボタンで描く。本物のエディタでの見え方と動きは、プレビューで確かめる（tools/playwright-verify/）。
+import { configure } from '@testing-library/react';
 import React from 'react';
 import { useIntl } from 'react-intl';
 import { answerMessage, lineLabel } from '../../src/components/lesson-answer/answer-messages';
@@ -8,6 +9,9 @@ import BlankSelect from '../../src/components/lesson-answer/blank-select.jsx';
 import FollowPanel, { useFollow } from '../../src/components/lesson-answer/follow-panel.jsx';
 import { useLessonProgram } from '../../src/lib/lessons/answer-problems/lesson-program';
 import { promiseLineCount } from '../../src/lib/lessons/answer-problems/program-lines';
+
+// 1 問めは scratch-vm を読みこんでから動かすので、混んだ機械では既定の 1 秒を超えることがある
+configure({ asyncUtilTimeout: 10000 });
 
 const Program = ({ lesson }) => {
     const intl = useIntl();
