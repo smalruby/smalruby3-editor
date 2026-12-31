@@ -105,6 +105,8 @@ const PlayShareModal = ({ targetCodeToBlocks = null }) => {
             const now = selectPlaySource(store.getState());
             if (!now || now.role !== role || !now.share || now.share.shareId !== shareId) return;
             dispatch(setPlayShare(role, null));
+            // もう開けないので、やめられなかったわけは要らない
+            setError(null);
             setNotice('ended');
         },
         [dispatch, role, store],

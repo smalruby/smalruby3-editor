@@ -385,6 +385,20 @@ describe('預けている途中に［やめて、作品を直す］を押した�
         expect(screen.getByTestId('play-share-issue')).toBeEnabled();
     });
 
+    test('取り消しの返事だけが届かなかったら、開きなおしたときに、もう使えないことだけを知らせる', async () => {
+        const completing = pending(mockApi.completePlayShare);
+        mockApi.stopPlayShare.mockRejectedValueOnce(failure({ isNetworkError: true }));
+        const { send, state } = await start();
+        await press('play-share-cancel');
+        await act(async () => completing.resolve(share()));
+        mockOpenShare.mockRejectedValueOnce(failure({ reason: 'unavailable' }));
+        await act(async () => send(openPlayShareModal()));
+        expect(state().studentPlayShare).toBeNull();
+        expect(screen.getByRole('status')).toHaveTextContent(/使えなくなりました/);
+        expect(screen.queryByRole('alert')).toBeNull();
+        expect(screen.getByTestId('play-share-issue')).toBeEnabled();
+    });
+
     test('取り消しも確定も返事が無ければ、わけだけを見せて、出しなおせる', async () => {
         const completing = pending(mockApi.completePlayShare);
         mockApi.stopPlayShare.mockRejectedValueOnce(failure({ isNetworkError: true }));
