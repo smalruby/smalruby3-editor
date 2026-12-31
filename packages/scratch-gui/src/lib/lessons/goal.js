@@ -458,9 +458,13 @@ const runUsesAnyOpcode = (condition, run) =>
 // 実行の記録は見ない）。その opcode の動かない同じきっかけのスクリプト（ステージの旗のリストの準備など）は、
 // いちばん新しいものにしない。そういう実行がまだ無ければ満たす
 const evaluateUses = (condition, facts) => {
-    // きっかけだけ（`blocks: []`）: ハットだけで止まった実行も合う
+    // きっかけだけ（`blocks: []`）: ハットだけで止まった実行も合う。動くかを自分で決めるハット（「音量 > 10 のとき」など）は、
+    // 動かないときも関数が呼ばれて run に残るので、ハットのほかのブロックが動いた run だけを数える
     if (condition.blocks.length === 0) {
-        return [...facts.starts, ...facts.runs].some((start) => triggerMatches(condition.trigger, start));
+        const ranBelowHat = (run) => Object.keys(run.ops).some((opcode) => opcode !== run.trigger.hat);
+        return [...facts.starts, ...facts.runs.filter(ranBelowHat)].some((start) =>
+            triggerMatches(condition.trigger, start),
+        );
     }
     const runs = facts.runs.filter((run) => triggerMatches(condition.trigger, run));
     if (!condition.not) return usesSatisfiedByRuns(condition, runs);

@@ -16,7 +16,6 @@
 //   作り直させる）。
 // - primitive の中から別の primitive を呼ぶもの（mesh v2 の broadcast など）は、外側だけを
 //   記録する（depth で二重記録を防ぐ）。
-
 // - ハットだけのスクリプトは primitive を 1 つも呼ばないので、上のしくみでは分からない。スクリプトの始まりは、
 //   runtime の `_pushThread` / `_restartThread`（スレッドを作って返す）を包んで知らせる（hookThreadStart・#5856）。
 
