@@ -5633,6 +5633,15 @@ $seat-tile-min: 36px;
     overflow-y: auto;
 }
 
+/* Low screens (a phone held sideways): a screen opened over the tab (create, the standard
+   assignments, …) keeps the height it has without the row of class tabs (55px), and <main>
+   scrolls by it. Otherwise its list is squeezed under its buttons (#5832). */
+@media (max-height: 500px) {
+    .board-screen-under-tabs {
+        height: calc(100% + 3.4375rem);
+    }
+}
+
 .board-list {
     flex: 1 1 auto;
     min-height: 0;

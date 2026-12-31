@@ -2489,7 +2489,7 @@ const TeacherAssignmentBoard = ({
                     ? [topCrumb, classCrumbLink, { label: intl.formatMessage(subViewMessages[subView]) }]
                     : [topCrumb, classPlace]
             }
-            className={styles.boardScreen}
+            className={classNames(styles.boardScreen, tabs && subView && styles.boardScreenUnderTabs)}
             tabs={tabs}
             testId="classroom-board"
         >
