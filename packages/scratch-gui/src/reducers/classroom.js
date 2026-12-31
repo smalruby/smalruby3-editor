@@ -23,6 +23,7 @@ const CLEAR_TEACHER_NAVIGATION = 'scratch-gui/classroom/CLEAR_TEACHER_NAVIGATION
 const SET_TEACHER_OPENED_WORK = 'scratch-gui/classroom/SET_TEACHER_OPENED_WORK';
 const CLEAR_TEACHER_OPENED_WORK = 'scratch-gui/classroom/CLEAR_TEACHER_OPENED_WORK';
 const SET_TEACHER_HAS_UNSAVED_WORK = 'scratch-gui/classroom/SET_TEACHER_HAS_UNSAVED_WORK';
+const SET_TEACHER_CLASS_WORK_RUNNING = 'scratch-gui/classroom/SET_TEACHER_CLASS_WORK_RUNNING';
 const TEACHER_LOGGED_OUT = 'scratch-gui/classroom/TEACHER_LOGGED_OUT';
 const SET_TEACHER_KICK_REQUESTS = 'scratch-gui/classroom/SET_TEACHER_KICK_REQUESTS';
 const REMOVE_TEACHER_KICK_REQUEST = 'scratch-gui/classroom/REMOVE_TEACHER_KICK_REQUEST';
@@ -264,6 +265,9 @@ const initialState = {
     // comments not returned on the members tab (#1990). Mirrored by the teacher modal
     // so the menu bar's logout asks first. Memory only.
     teacherHasUnsavedWork: false,
+    // Class management makes the standard assignments of a class or archives it, so it cannot move to
+    // another screen (#5912). Mirrored by the teacher modal for what is shown over it. Memory only.
+    teacherClassWorkRunning: false,
     // Bumped on a logout on purpose (not when the login expires), so the hidden
     // class management is dropped then and only then (#1990). Memory only.
     teacherLogoutCount: 0,
@@ -543,6 +547,10 @@ const reducer = (state, action) => {
             return state.teacherHasUnsavedWork === action.unsaved
                 ? state
                 : { ...state, teacherHasUnsavedWork: action.unsaved };
+        case SET_TEACHER_CLASS_WORK_RUNNING:
+            return state.teacherClassWorkRunning === action.running
+                ? state
+                : { ...state, teacherClassWorkRunning: action.running };
         case CLEAR_TEACHER_OPENED_WORK:
             return state.teacherOpenedWork ? { ...state, teacherOpenedWork: null } : state;
         case SET_TEACHER_KICK_REQUESTS:
@@ -834,6 +842,7 @@ const setTeacherOpenedWork = (work) => ({
 });
 const clearTeacherOpenedWork = () => ({ type: CLEAR_TEACHER_OPENED_WORK });
 const setTeacherHasUnsavedWork = (unsaved) => ({ type: SET_TEACHER_HAS_UNSAVED_WORK, unsaved: !!unsaved });
+const setTeacherClassWorkRunning = (running) => ({ type: SET_TEACHER_CLASS_WORK_RUNNING, running: !!running });
 /**
  * The teacher logged out on purpose (#1990): drop the hidden class management
  * and the bar above the editor. Not for an expired login.
@@ -990,6 +999,7 @@ export {
     setTeacherOpenedWork,
     clearTeacherOpenedWork,
     setTeacherHasUnsavedWork,
+    setTeacherClassWorkRunning,
     teacherLoggedOut,
     setTeacherKickRequests,
     removeTeacherKickRequest,

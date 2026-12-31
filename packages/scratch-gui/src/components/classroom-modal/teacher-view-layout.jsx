@@ -26,6 +26,7 @@ import TeacherCloseRow from './teacher-close-row.jsx';
 
 const breadcrumbItemsShape = PropTypes.arrayOf(
     PropTypes.shape({
+        disabled: PropTypes.bool,
         isClass: PropTypes.bool,
         label: PropTypes.node.isRequired,
         onClick: PropTypes.func,
@@ -90,6 +91,7 @@ export const TeacherSubView = ({
     as = 'div',
     children,
     className,
+    closeDisabled,
     closeLabel,
     closeTestId,
     error,
@@ -113,7 +115,13 @@ export const TeacherSubView = ({
             {...submitProps}
         >
             {onClose ? (
-                <TeacherCloseRow closeLabel={closeLabel} closeTestId={closeTestId} title={title} onClose={onClose}>
+                <TeacherCloseRow
+                    closeDisabled={closeDisabled}
+                    closeLabel={closeLabel}
+                    closeTestId={closeTestId}
+                    title={title}
+                    onClose={onClose}
+                >
                     {titleEnd}
                 </TeacherCloseRow>
             ) : title ? (
@@ -133,6 +141,8 @@ TeacherSubView.propTypes = {
     as: PropTypes.oneOf(['div', 'form']),
     children: PropTypes.node,
     className: PropTypes.string,
+    /** ✕ を押せなくする（標準課題を作っているあいだなど・#5912）。 */
+    closeDisabled: PropTypes.bool,
     /** ✕ の名前（行き先。「課題一覧に戻る」など）。`onClose` と対で渡す。 */
     closeLabel: PropTypes.string,
     /** ✕ の data-testid（既存の名前を残したいときだけ）。 */

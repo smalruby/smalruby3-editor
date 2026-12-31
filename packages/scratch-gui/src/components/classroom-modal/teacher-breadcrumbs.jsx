@@ -103,6 +103,7 @@ const BreadcrumbList = ({ items }) => {
                             <button
                                 className={classNames(styles.breadcrumbLink, item.isClass && styles.breadcrumbClass)}
                                 data-testid={item.testId}
+                                disabled={item.disabled}
                                 title={title}
                                 type="button"
                                 onClick={handleItemClick}
@@ -133,6 +134,8 @@ const BreadcrumbList = ({ items }) => {
 
 const itemsShape = PropTypes.arrayOf(
     PropTypes.shape({
+        /** The link stays, but cannot be pressed now (#5912). */
+        disabled: PropTypes.bool,
         /** The class (`classCrumb`): its name is cut before its section. */
         isClass: PropTypes.bool,
         label: PropTypes.node.isRequired,

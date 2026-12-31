@@ -117,6 +117,7 @@ DiscardQuestion.propTypes = {
 
 const TeacherCloseRow = ({
     children,
+    closeDisabled = false,
     closeLabel,
     closeTestId,
     discardQuestion,
@@ -135,6 +136,7 @@ const TeacherCloseRow = ({
                     aria-label={closeLabel}
                     className={styles.closeRowButton}
                     data-testid={closeTestId || `${testId}-close`}
+                    disabled={closeDisabled}
                     title={closeLabel}
                     type="button"
                     onClick={onClose}
@@ -166,6 +168,8 @@ const TeacherCloseRow = ({
 TeacherCloseRow.propTypes = {
     /** What sits at the right end of the row (the join code,［課題を保存］…). */
     children: PropTypes.node,
+    /** ✕ cannot be pressed now (the standard assignments are being made, #5912). */
+    closeDisabled: PropTypes.bool,
     /** The accessible name of ✕: where it goes (「課題一覧に戻る」など). */
     closeLabel: PropTypes.string,
     /** data-testid of ✕ when it must keep an older name (default `${testId}-close`). */

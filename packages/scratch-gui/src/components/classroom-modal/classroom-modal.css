@@ -2947,13 +2947,19 @@ $seat-tile-min: 36px;
     cursor: pointer;
 }
 
-.tab:hover {
+.tab:hover:not(:disabled) {
     color: $color-action;
 }
 
 .tab:focus-visible {
     outline: 2px solid $color-action;
     outline-offset: -2px;
+}
+
+/* 1023px 以下の行のタブ。紫の帯のタブの押せない形と同じ。 */
+.tab:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
 }
 
 .tab-selected {
@@ -6281,8 +6287,14 @@ $seat-tile-min: 36px;
     flex: none;
 }
 
-.breadcrumb-link:hover {
+.breadcrumb-link:hover:not(:disabled) {
     text-decoration: underline;
+}
+
+/* 標準課題を作っているあいだなど（#5912）。紫の帯のタブの押せない形と同じ。 */
+.breadcrumb-link:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
 }
 
 .breadcrumb-link:focus-visible {
@@ -7991,8 +8003,13 @@ $seat-tile-min: 36px;
     transition: $transition-standard;
 }
 
-.close-row-button:hover {
+.close-row-button:hover:not(:disabled) {
     background-color: $color-background;
+}
+
+.close-row-button:disabled {
+    color: $color-disabled-text;
+    cursor: not-allowed;
 }
 
 .close-row-button:focus-visible {
