@@ -424,12 +424,17 @@ const keys = async () => {
         }
         if (!touch) {
             await page.focus(BUTTON);
-            await page.keyboard.press("Space");
-            check("キーボード: Space で開く", await appears(page, MARK));
-            await page.keyboard.press("Space");
+            // Space は、エディタの中のボタンを押さない（vm-listener-hoc.jsx の handleKeyUp が取り消す）
+            await page.keyboard.press("Enter");
+            check(
+                "キーボード: Enter で開き、フォーカスはボタンに残る",
+                (await appears(page, MARK)) &&
+                    (await focused(page)) === "lesson-task-bar-not-yet",
+            );
+            await page.keyboard.press("Enter");
             await page.waitForTimeout(300);
             check(
-                "キーボード: Space で閉じ、フォーカスはボタンに残る",
+                "キーボード: Enter で閉じ、フォーカスはボタンに残る",
                 (await count(page, MARK)) === 0 &&
                     (await focused(page)) === "lesson-task-bar-not-yet",
             );
