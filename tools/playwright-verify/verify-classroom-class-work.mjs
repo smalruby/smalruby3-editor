@@ -4,6 +4,9 @@
  * サーバーの答えを止めておき、途中の画面を 1300×600 と 667×320 で見る:
  *   - タブ・✕・［キャンセル］・クラス名・「クラス管理」・お知らせの 1 件・「お知らせを開く」が押せず、薄く見える
  *   - 「← エディタに戻る」は押せて、戻しても同じ画面のまま押せない。答えが届いたら［授業］の一覧と知らせ
+ *   - 途中でも、Tab で「← エディタに戻る」→ ベル → アバター → 本文と進み、Shift+Tab で戻れる。押せないタブには入らない (#5930)。
+ *     途中でないときは、Tab で選ばれたタブ 1 つ（クラスの設定では先頭）に入り、矢印・Home・End・Enter で動く。
+ *     react-modal は Safari のとき Tab を自分で動かすので、Safari と Chrome の UA の両方で見る
  *   - 作れなかったとき・アーカイブできなかったときは、すぐ押せる。アーカイブできたらクラス一覧
  *
  * classroom API は route interception でスタブする。標準課題の目録と中身はプレビューのものを読む。
@@ -121,6 +124,72 @@ const SIZES = [
     [667, 320],
 ];
 
+const BACK = 'classroom-teacher-back-to-editor';
+const BELL = 'classroom-notifications-button';
+const AVATAR = 'classroom-avatar-button';
+const AGENTS = {
+    safari: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15',
+    chrome: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36',
+};
+// react-modal reads the user agent at every Tab key, so it can be changed without a reload.
+const setAgent = (value) =>
+    page.evaluate((ua) => Object.defineProperty(navigator, 'userAgent', { configurable: true, get: () => ua }), value);
+const focused = () =>
+    page.evaluate(() => {
+        const el = document.activeElement;
+        const id = el.getAttribute('data-testid');
+        return { id, tab: el.getAttribute('role') === 'tab' ? id : null, inMain: !!el.closest('main') };
+    });
+/** Where the Tab key goes from `from`. */
+const walk = async (from, key, steps) => {
+    await page.locator(tid(from)).first().focus();
+    const stops = [];
+    for (let i = 0; i < steps; i++) {
+        await page.keyboard.press(key);
+        stops.push(await focused());
+    }
+    return stops;
+};
+const eachAgentAndSize = async (check) => {
+    for (const [width, height] of SIZES) {
+        await page.setViewportSize({ width, height });
+        await page.waitForTimeout(200);
+        for (const [agent, ua] of Object.entries(AGENTS)) {
+            await setAgent(ua);
+            await check(`${agent} ${width}x${height}`);
+        }
+    }
+    await page.setViewportSize({ width: 1300, height: 600 });
+};
+/** During the work the Tab key passes the tabs by, and does not stop in front of them. */
+const checkKeysLocked = (name) =>
+    eachAgentAndSize(async (where) => {
+        const stops = await walk(BACK, 'Tab', 4);
+        const seen = JSON.stringify(stops.map((stop) => stop.id));
+        expect(`${name} ${where}: Tab goes to the bell, the avatar and the screen ${seen}`,
+            stops[0].id === BELL && stops[1].id === AVATAR && stops[2].inMain && stops[3].inMain);
+        expect(`${name} ${where}: Tab does not go into a tab`, !stops.some((stop) => stop.tab));
+        const [back] = await walk(BELL, 'Shift+Tab', 1);
+        expect(`${name} ${where}: Shift+Tab goes back to the editor button (${back.id})`, back.id === BACK);
+    });
+/** Without the work, Tab goes into one tab, and the arrows, Home and End move between them. */
+const checkKeysOpen = (name, stopId) =>
+    eachAgentAndSize(async (where) => {
+        const stops = (await walk(BACK, 'Tab', 7)).filter((stop) => stop.tab).map((stop) => stop.tab);
+        expect(`${name} ${where}: Tab goes into one tab (${stops})`, stops.length === 1 && stops[0] === stopId);
+        const shown = [];
+        for (const id of TABS) if (await page.locator(tid(id)).count()) shown.push(id);
+        await page.locator(tid(stopId)).focus();
+        const moved = [];
+        for (const key of ['Home', 'ArrowRight', 'End', 'ArrowRight', 'ArrowLeft']) {
+            await page.keyboard.press(key);
+            moved.push((await focused()).tab);
+        }
+        const last = shown[shown.length - 1];
+        expect(`${name} ${where}: the arrows, Home and End move (${moved})`,
+            moved.join() === [shown[0], shown[1], last, shown[0], last].join());
+    });
+
 /** Every way out is off and looks off, in both sizes. */
 const checkLocked = async (name, ids, before) => {
     for (const [width, height] of SIZES) {
@@ -194,17 +263,20 @@ await checks.first().check();
 
 const standardIds = [...TABS, ...PATH, 'classroom-standard-cancel'];
 const standardLooks = await looksOf(standardIds);
+await checkKeysOpen('standard before', 'classroom-board-tab-classwork');
 
 // Nothing is made: everything can be pressed at once.
 await click('classroom-standard-create');
 await answer(false);
 await see('classroom-error');
 await checkOpen('failed', standardIds);
+await checkKeysOpen('failed', 'classroom-board-tab-classwork');
 expect('failed: the standard assignments stay', await page.locator(tid('classroom-standard-view')).isVisible());
 
 await click('classroom-standard-create');
 for (let i = 0; i < 100 && !held; i++) await page.waitForTimeout(100);
 await checkLocked('standard', standardIds, standardLooks);
+await checkKeysLocked('standard');
 await hideAndShow();
 await see('classroom-standard-view');
 await checks.first().waitFor();
@@ -215,6 +287,13 @@ await see('classroom-standard-success');
 expect('made: ［授業］', (await selected()) === 'classwork' && !(await page.locator(tid('classroom-standard-view')).count()));
 await checkOpen('made', [...TABS, PATH[0]]);
 await page.screenshot({ path: resolve(SHOT_DIR, 'class-work-made-1300x600.png') });
+await checkKeysOpen('made', 'classroom-board-tab-classwork');
+for (const name of ['stream', 'classwork']) {
+    await page.locator(tid(`classroom-board-tab-${name}`)).focus();
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(300);
+    expect(`made: Enter opens the tab ${name}`, (await selected()) === name);
+}
 
 // Archiving the class.
 const archive = async () => {
@@ -225,12 +304,15 @@ await click('classroom-board-class-settings');
 await see('classroom-board-settings-view');
 const settingsIds = [...TABS, ...PATH];
 const settingsLooks = await looksOf(settingsIds);
+await checkKeysOpen('settings', TABS[0]);
 await archive();
 for (let i = 0; i < 100 && !held; i++) await page.waitForTimeout(100);
 await checkLocked('archive', settingsIds, settingsLooks);
+await checkKeysLocked('archive');
 await answer(false);
 await see('classroom-error');
 await checkOpen('archive failed', settingsIds);
+await checkKeysOpen('archive failed', TABS[0]);
 // The confirmation may still be open after a failure.
 await click('classroom-class-settings-archive');
 if (!held && (await page.locator(tid('classroom-class-settings-archive-confirm-message')).count())) {
