@@ -313,10 +313,7 @@ const ClassroomModal = ({
         submissionStatus: classroomState?.submissionStatus,
         lessonStatus,
     });
-    const handleRead = useCallback(
-        () => markAssignmentRead({ classroomId, seatNumber }),
-        [classroomId, seatNumber],
-    );
+    const handleRead = useCallback(() => markAssignmentRead({ classroomId, seatNumber }), [classroomId, seatNumber]);
     // ふりかえり（EPIC #5514）。移る前の確認が要るとき（待っていた席が空いた）は、確認を先に出す
     const showReflection = phase === 'student-class-assignments' && !!reflection && !switchConfirm;
     const showsMoving =
