@@ -23,6 +23,7 @@ import {
     forgetSenders,
     recordAnswer,
     recordBoardEntry,
+    recordCheck,
     recordExecution,
     recordRubyEdit,
     recordSay,
@@ -231,8 +232,14 @@ const MUSIC_TIMED_OPCODES = new Set(['music_playDrumForBeats', 'music_restForBea
 const isWaitingRecall = (opcode, util) =>
     MUSIC_TIMED_OPCODES.has(opcode) && Boolean(util.stackFrame && util.stackFrame.timer);
 
-// 「はい」と答えたことも記録するブロック（「〜したら言う」が、したあとに言ったかを見る。goal.js の whenTrue）
-const TRUE_OPCODES = new Set(['sensing_touchingobject']);
+// 答えも記録するブロック。「はい」は動いた記録にも入れる（「〜したら言う」が、したあとに言ったかを見る。goal.js の whenTrue）
+const CHECK_OPCODES = new Set(['sensing_touchingobject']);
+
+// 最後に動いたブロックが「すべてを止める」か
+const stopsAll = (run) => {
+    const last = run.ops.control_stop && run.ops.control_stop.ran.slice(-1)[0];
+    return Boolean(last) && last.seq === run.seq - 1 && last.args.STOP_OPTION === 'all';
+};
 
 // ブロックの「送る」メッセージの名前（▼ の影ブロックの BROADCAST_OPTION）。レポーターを入れているなど
 // 分からないときは null
@@ -317,6 +324,8 @@ export const attachGoalMonitor = (
     const runtime = vm.runtime;
     const facts = createFacts();
     const runs = new WeakMap();
+    // まだ動いているスクリプト（終わりまで動いたかを見る）
+    const unfinished = new Map();
     const tracker = parts ? createTaskPartsTracker(parts) : null;
     const tryWatch = parts && onNotYet ? createTryWatch(goal, { seconds: notYetSeconds }) : null;
     let partsDone = null;
@@ -352,6 +361,7 @@ export const attachGoalMonitor = (
         if (!run) {
             run = startRun(facts, describe(thread));
             runs.set(thread, run);
+            unfinished.set(thread, run);
         }
         return run;
     };
@@ -365,13 +375,16 @@ export const attachGoalMonitor = (
         const run = runFor(thread);
         recordExecution(facts, run, opcode, copyArgs(args));
         lastRun = run;
+        if (tryWatch && BROADCAST_OPCODES.has(opcode)) tryWatch.sent();
         dirty = true;
     };
 
     const onResult = (opcode, args, util, result) => {
         const thread = util && util.thread;
-        if (result !== true || !TRUE_OPCODES.has(opcode) || !thread || thread.updateMonitor) return;
-        recordExecution(facts, runFor(thread), whenTrue(opcode), copyArgs(args));
+        if (!CHECK_OPCODES.has(opcode) || !thread || thread.updateMonitor) return;
+        const run = runFor(thread);
+        recordCheck(run, opcode, result === true);
+        if (result === true) recordExecution(facts, run, whenTrue(opcode), copyArgs(args));
     };
 
     const onSay = (target, type, text) => {
@@ -409,8 +422,8 @@ export const attachGoalMonitor = (
         const start = describe(thread);
         // 関数を持つハット（「音量 > 10 のとき」など）は、毎回スレッドを作ってから、動くかを自分で決める。まだ始まりではない
         if (typeof runtime.getOpcodeFunction(start.trigger.hat) === 'function') return;
-        recordStart(facts, start);
-        if (tryWatch) tryWatch.start(start.trigger);
+        const { broadcaster } = recordStart(facts, start);
+        if (tryWatch) tryWatch.start({ ...start.trigger, fromPartner: broadcaster === null });
         dirty = true;
     };
 
@@ -498,6 +511,21 @@ export const attachGoalMonitor = (
         listeners.forEach(([event, listener]) => runtime.removeListener(event, listener));
     };
 
+    // スクリプトが終わりまで動いたか。旗の押し直しや止めるボタンで止められたものは、終わりまで動いていない。
+    // 自分の「すべてを止める」で止まったものは、終わりまで動いた
+    const followEnds = () => {
+        facts.step += 1;
+        unfinished.forEach((run, thread) => {
+            // 4 = Thread.STATUS_DONE
+            const done = thread.status === 4;
+            if (!done && (runtime.threads || []).includes(thread)) return;
+            unfinished.delete(thread);
+            if (!stopsAll(run) && (!done || thread.isKilled)) return;
+            run.ended = true;
+            dirty = true;
+        });
+    };
+
     const check = () => {
         // 読みこみの途中は、新しいターゲットが入るまで毎 step 見る
         if (detached || !(dirty || disposed)) return;
@@ -526,7 +554,7 @@ export const attachGoalMonitor = (
         const pressing = Boolean(mouse && mouse.getIsDown());
         if (tryWatch.step({ running: threads.length > 0, asking: isAsking(threads), pressing })) onNotYet();
     };
-    listeners.push(['BEFORE_STEP', check], ['BEFORE_STEP', checkNotYet]);
+    listeners.push(['BEFORE_STEP', followEnds], ['BEFORE_STEP', check], ['BEFORE_STEP', checkNotYet]);
 
     listeners.forEach(([event, listener]) => runtime.on(event, listener));
 

@@ -137,4 +137,27 @@ describe('when the student ran the program and "You did it!" did not come', () =
         expect(await until(right.isSatisfied, 1000)).toBe(true);
         expect(right.notYetCount()).toBe(0);
     }, 20000);
+
+    // 押したスクリプトは送るとすぐ終わり、練習相手の返事は 0.5 秒あとに届く（#5922）
+    test('waits for the reply of the partner after sending a message', async () => {
+        const right = await prepare('chat-l5-stamp', null);
+        await right.click();
+        await sleep(300);
+        expect(right.notYetCount()).toBe(0);
+        expect(await until(right.isSatisfied, 5000)).toBe(true);
+        expect(right.notYetCount()).toBe(0);
+    }, 20000);
+
+    test('tells when no script receives the reply, and at once when nothing was sent', async () => {
+        const deaf = await prepare('chat-l5-stamp', 'when_clicked do\n  broadcast("シマラビのスタンプ")\nend\n');
+        await deaf.click();
+        await sleep(300);
+        expect(deaf.notYetCount()).toBe(0);
+        expect(await until(() => deaf.notYetCount() === 1, 3000)).toBe(true);
+        quitVm(vm);
+
+        const silent = await prepare('chat-l5-stamp', 'when_clicked do\n  move(10)\nend\n');
+        await silent.click();
+        expect(await until(() => silent.notYetCount() === 1, 300)).toBe(true);
+    }, 20000);
 });

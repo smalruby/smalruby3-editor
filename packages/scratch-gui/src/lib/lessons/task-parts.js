@@ -21,7 +21,7 @@ export const goalFromTaskParts = (parts) => [...new Set(parts.flatMap((part) => 
 
 // 動かした記録だけから決まる条件。記録は上限で古いものから消えるので、一度できたら覚える。ほかの条件（変数・リスト・
 // 数・コスチュームなど、いまの作品や画面の状態を見るもの）と `not` は、あとでこわしたら「まだ」に戻す
-const RECORDED_TYPES = new Set(['uses', 'said', 'answered', 'boardCommand', 'sensorRead', 'rubyEdited']);
+const RECORDED_TYPES = new Set(['uses', 'said', 'splitSaid', 'answered', 'boardCommand', 'sensorRead', 'rubyEdited']);
 const isRemembered = (condition) => RECORDED_TYPES.has(condition.type) && !condition.not;
 
 /**

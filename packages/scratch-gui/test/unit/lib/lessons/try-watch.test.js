@@ -1,7 +1,13 @@
 /**
  * 「動かしたのに『できた！』が出ない」を決める部品（src/lib/lessons/try-watch.js・#5858）。
  */
-import { TRY_ANSWERS, TRY_SECONDS, createTryWatch, isAsking } from '../../../../src/lib/lessons/try-watch';
+import {
+    REPLY_WAIT_MS,
+    TRY_ANSWERS,
+    TRY_SECONDS,
+    createTryWatch,
+    isAsking,
+} from '../../../../src/lib/lessons/try-watch';
 
 const FLAG_GOAL = [{ type: 'uses', trigger: { hat: 'event_whenflagclicked' }, blocks: [] }];
 const RUNNING = { running: true, asking: false };
@@ -179,6 +185,37 @@ describe('createTryWatch', () => {
         expect(told('codeArea', false)).toBe(true);
         expect(told('any', false)).toBe(true);
         expect(told('any', true)).toBe(false);
+    });
+});
+
+describe('waiting for the reply of the partner (#5922)', () => {
+    const PARTNER = [
+        { type: 'uses', trigger: { hat: 'event_whenbroadcastreceived', message: 'x', sentBy: 'remote' }, blocks: [] },
+    ];
+    const received = { hat: 'event_whenbroadcastreceived', stackClick: false, palette: false };
+    // 送って止まったあと、知らせるまでの ms
+    const waited = (goal, reply = null) => {
+        let time = 0;
+        const watch = createTryWatch(goal, { now: () => time });
+        watch.flag();
+        watch.sent();
+        watch.step(RUNNING);
+        if (reply) watch.start(reply);
+        for (let ms = 100; ms <= 5000; ms += 100) {
+            time += 100;
+            if (watch.step(IDLE)) return ms;
+        }
+        return null;
+    };
+
+    test('waits a little after a message was sent, only when the challenge needs the partner', () => {
+        expect(waited(PARTNER)).toBe(REPLY_WAIT_MS);
+        expect(waited(FLAG_GOAL)).toBe(100);
+    });
+
+    test('does not wait any more when the reply came', () => {
+        expect(waited(PARTNER, { ...received, fromPartner: true })).toBe(100);
+        expect(waited(PARTNER, { ...received, fromPartner: false })).toBe(REPLY_WAIT_MS);
     });
 });
 
