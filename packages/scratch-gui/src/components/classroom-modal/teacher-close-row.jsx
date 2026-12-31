@@ -128,10 +128,7 @@ const TeacherCloseRow = ({
     const closeButtonRef = useRef(null);
     const { id: questionId, onCancel: handleCancel, onDiscard: handleDiscard } = discardQuestion || {};
     return (
-        <div
-            className={classNames(styles.closeRow, discardQuestion && styles.closeRowAsking)}
-            data-testid={testId}
-        >
+        <div className={classNames(styles.closeRow, discardQuestion && styles.closeRowAsking)} data-testid={testId}>
             {onClose ? (
                 <button
                     ref={closeButtonRef}
