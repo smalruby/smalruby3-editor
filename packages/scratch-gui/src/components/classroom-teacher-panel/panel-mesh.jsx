@@ -5,7 +5,7 @@ import { FormattedMessage } from 'react-intl';
 import styles from './classroom-teacher-panel.css';
 
 // Two rows of ten. More than this is told by the count: a long list cannot be read at a glance.
-const MAX_NUMBERS = 20;
+const MAX_MESH_NUMBERS = 20;
 
 const meshStatusShape = PropTypes.shape({
     counts: PropTypes.shape({
@@ -47,7 +47,7 @@ PanelMeshTag.propTypes = { mesh: meshStatusShape.isRequired };
  */
 const PanelMeshBox = ({ mesh: { counts, failed } }) => {
     const missing = counts ? counts.missing : [];
-    const listed = missing.length > 0 && missing.length <= MAX_NUMBERS;
+    const listed = missing.length > 0 && missing.length <= MAX_MESH_NUMBERS;
     return (
         <React.Fragment>
             <div className={styles.meshBox} data-testid="classroom-teacher-panel-mesh-box">
@@ -77,7 +77,7 @@ const PanelMeshBox = ({ mesh: { counts, failed } }) => {
                         />
                     </div>
                 ) : null}
-                {missing.length > MAX_NUMBERS ? (
+                {missing.length > MAX_MESH_NUMBERS ? (
                     <div className={styles.meshHint}>
                         <FormattedMessage
                             defaultMessage="See the numbers in [Now]"
@@ -102,4 +102,4 @@ const PanelMeshBox = ({ mesh: { counts, failed } }) => {
 
 PanelMeshBox.propTypes = { mesh: meshStatusShape.isRequired };
 
-export { PanelMeshBox, PanelMeshTag, meshStatusShape };
+export { MAX_MESH_NUMBERS, PanelMeshBox, PanelMeshTag, meshStatusShape };
