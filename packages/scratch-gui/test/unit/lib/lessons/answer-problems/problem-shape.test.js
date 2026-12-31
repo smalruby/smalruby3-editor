@@ -232,8 +232,26 @@ describe('what can be used during a lesson (limits)', () => {
 
 // 右の列に足す図や道具（components/lesson-answer/answer-panels.jsx）
 test.each([
-    ['named panels', [{ kind: 'timeBands', unit: '分' }], []],
+    ['named panels', [{ kind: 'other', unit: '分' }], []],
     ['a panel without its name', [{ unit: '分' }], ['w-table: panels に、右の列に足すものの名前（kind）が要ります']],
 ])('the panels of the right column: %s', async (_, panels, problems) => {
     expect(await validateProblemCourse(courseOf({ ...table, panels }))).toEqual(problems);
+});
+
+describe('the figure of the bands of time', () => {
+    const bands = { kind: 'timeBands', name: 0, mark: 2, from: 3, to: 6, markWord: '来た' };
+    const COLUMNS =
+        'panels の timeBands に、いっしょに見せる表の列の番号（name・mark・from・to）と、markWord が要ります';
+
+    test.each([
+        ['under its table', { ...table, panels: [bands] }, []],
+        ['under the table it shows', { ...count, panels: [bands] }, []],
+        ['without a column', { ...table, panels: [{ ...bands, to: null }] }, [`w-table: ${COLUMNS}`]],
+        ['of a column the table has not', { ...table, panels: [{ ...bands, to: 7 }] }, [`w-table: ${COLUMNS}`]],
+        ['without its word', { ...table, panels: [{ ...bands, markWord: '' }] }, [`w-table: ${COLUMNS}`]],
+        ['without a table', { ...edit, panels: [bands] }, [`w-edit: ${COLUMNS}`]],
+    ])('%s', async (_, step, problems) => {
+        const steps = step.kind === 'table' ? [step] : [table, step];
+        expect(await validateProblemCourse(courseOf(...steps))).toEqual(problems);
+    });
 });
