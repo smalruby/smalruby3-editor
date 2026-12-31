@@ -7816,6 +7816,25 @@ $seat-tile-min: 36px;
     white-space: normal;
 }
 
+/* 狭い画面（スマホの横など）では、確認を見出しの下の行に出す。1 行に並べると課題名の欄に重なり、
+   英語では［破棄］が画面の外に出る (#5831)。 */
+@media (max-width: 1023px) {
+    .close-row-asking {
+        flex-wrap: wrap;
+        /* 縦に並べた枠の中で縮むと、2 行目が下の欄の裏に回って押せない。 */
+        flex-shrink: 0;
+    }
+
+    .close-row-asking .close-row-heading {
+        flex: 1 1 0;
+    }
+
+    .close-row-asking .close-row-question {
+        flex: 1 1 100%;
+        justify-content: flex-end;
+    }
+}
+
 /* ---- 採点簿と課題の採点（EPIC #2421 / #2424） ---- */
 
 /* 採点簿の上の行・課題の採点の上の行（［‹ 採点簿］・課題名・保存の状態）。 */

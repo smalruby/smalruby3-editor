@@ -96,7 +96,6 @@ export const TeacherSubView = ({
     testId,
     title,
     titleEnd,
-    unsaved,
     onClose,
     onSubmit,
 }) => {
@@ -106,13 +105,7 @@ export const TeacherSubView = ({
     return (
         <Container className={className || styles.panelInnerView} data-testid={testId} {...submitProps}>
             {onClose ? (
-                <TeacherCloseRow
-                    closeLabel={closeLabel}
-                    closeTestId={closeTestId}
-                    title={title}
-                    unsaved={unsaved}
-                    onClose={onClose}
-                >
+                <TeacherCloseRow closeLabel={closeLabel} closeTestId={closeTestId} title={title} onClose={onClose}>
                     {titleEnd}
                 </TeacherCloseRow>
             ) : title ? (
@@ -145,8 +138,6 @@ TeacherSubView.propTypes = {
     title: PropTypes.node,
     /** ✕ の行の右端に置くもの。 */
     titleEnd: PropTypes.node,
-    /** 保存していない変更がある: ✕ は先に破棄してよいか聞く。 */
-    unsaved: PropTypes.bool,
     /** ✕ で戻る先。渡すとタイトルが ✕ の行になる。 */
     onClose: PropTypes.func,
     onSubmit: PropTypes.func,
