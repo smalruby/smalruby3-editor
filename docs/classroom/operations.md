@@ -175,8 +175,8 @@ npx ts-node bin/extend-classroom-ttl.ts --days 400 # 日数を変える
 QR コードと合言葉で作品を開ける時間は、1 時間（60 分）。GitHub の Variables の `PLAY_SHARE_MINUTES`（分）で変えられる。
 無い・空・数でない・0 以下のときは 60 分、1 日より長い数は 1 日になる。
 
-> Variables の値を Lambda に渡す行は、`.github/workflows/deploy-infra-stg.yml` に Issue #5783 で足す。
-> この workflow に `PLAY_SHARE_MINUTES` が無いあいだは、Variables を変えても 60 分のまま。
+> Variables の値は、`.github/workflows/deploy-infra-stg.yml` が Lambda に渡す。始める前に、この workflow に `PLAY_SHARE_MINUTES` があるかを見る。
+> 無いあいだは、Variables を変えても 60 分のまま。
 
 1. 人間が、値を入れる（stg と prod で同じ値になる）:
    ```bash
