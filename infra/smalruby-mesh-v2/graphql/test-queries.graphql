@@ -172,6 +172,18 @@ query ListNodesInGroup {
   }
 }
 
+# ドメインの全部のグループの、つながっている端末（ホストを含む）
+query ListConnectedNodesByDomain {
+  listConnectedNodesByDomain(domain: "test-domain") {
+    id
+    groupId
+    domain
+    isHost
+    secondsSinceHeartbeat
+    heartbeatIntervalSeconds
+  }
+}
+
 # ============================================
 # Subscriptions（Phase 2でResolver実装後にテスト可能）
 # ============================================

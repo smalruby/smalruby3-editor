@@ -1,5 +1,4 @@
 // === Smalruby: This file is Smalruby-specific (Ruby tab with Monaco Editor, DNCL mode, furigana) ===
-import Editor from '@monaco-editor/react';
 import { settingsOfSource } from '@smalruby/ja-notation';
 import VM from '@smalruby/scratch-vm';
 import classNames from 'classnames';
@@ -45,7 +44,7 @@ import {
     failingScriptProblems,
     scriptLines,
 } from '../lib/dncl/dncl-code-tab-problems';
-import { japaneseTextForRuby } from '../lib/dncl/dncl-display-sync';
+import { createTypedRuby, japaneseTextForRuby } from '../lib/dncl/dncl-display-sync';
 import { dnclTextBlob, dnclTextFilename } from '../lib/dncl/dncl-download';
 import { dropJapaneseDraft, japaneseDraftFor, keepJapaneseDraft } from '../lib/dncl/dncl-draft';
 import {
@@ -213,6 +212,7 @@ import FuriganaRenderer from './ruby-tab/furigana-renderer';
 import { closeMarkerNavigation, isConvertedToBlocks } from './ruby-tab/marker-navigation';
 import QuickFixProvider from './ruby-tab/quick-fix-provider';
 import styles from './ruby-tab/ruby-tab.css';
+import SyncedEditor from './ruby-tab/synced-editor.jsx';
 import { useConsoleRubyRefresh } from './ruby-tab/use-console-ruby-refresh';
 import { showBubble, dismissBubble, removeBubble } from './ruby-tab/visual-report-bubble';
 
@@ -578,6 +578,9 @@ const RubyTab = (props) => {
     // while the VM switches to another sprite (#1435).
     const rubyCodeTargetRef = useRef(rubyCode.target);
     rubyCodeTargetRef.current = rubyCode.target;
+    // The Ruby of the Japanese being typed (not to be written back over the next letters)
+    const typedRubyRef = useRef(null);
+    if (typedRubyRef.current === null) typedRubyRef.current = createTypedRuby();
     // The last Ruby of the editor, kept when the DNCL cannot become Ruby (#1626).
     const rubyCodeCodeRef = useRef(rubyCode.code);
     rubyCodeCodeRef.current = rubyCode.code;
@@ -845,6 +848,7 @@ const RubyTab = (props) => {
                 return;
             }
             dnclSourceMapRef.current = result.sourceMap;
+            typedRubyRef.current.note(result.ruby);
             onChangeRef.current(result.ruby);
         } else {
             onChangeRef.current(code);
@@ -2579,6 +2583,8 @@ const RubyTab = (props) => {
         if (lessonRef.current) return;
         // A switch of the Ruby version that was stopped changes nothing: keep the lines with an error (Issue #2560).
         if (dnclEditErrorRef.current && !targetChanged && !rubyChanged) return;
+        // The Ruby of the letters typed in this tab, maybe already older than the editor
+        if (rubyChanged && typedRubyRef.current.isEcho(rubyCodeStr) && !targetChanged) return;
         // Only sync when the Ruby code changed externally (e.g., from blocks)
         // not from our own editor change (which already sets dnclDisplayCode)
         const japanese = editorRef.current.getValue();
@@ -3293,7 +3299,7 @@ const RubyTab = (props) => {
                     // レッスンのヒントがエディタと行を指すときの目印（lib/lessons/hint-targets.js の RUBY_EDITOR）
                     data-testid="ruby-editor"
                 >
-                    <Editor
+                    <SyncedEditor
                         key={locale}
                         height="100%"
                         language={dnclMode ? 'dncl' : 'smalruby'}

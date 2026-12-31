@@ -29,6 +29,12 @@ export const EXISTING_CERTIFICATE_ARNS: Readonly<Record<string, string>> = {
 /** Ruby の Lambda の資産（`lambda/`）から外すもの。`lambda/tests` は infra/shared のテストのコピー。 */
 export const LAMBDA_ASSET_EXCLUDE = 'tests';
 
+/**
+ * listConnectedNodesByDomain が 1 回の問い合わせで読む上限（1 ページは DynamoDB の Query の 1 MB）。
+ * 1 人の変数の行は多くても数 KB なので、40 人のクラスは 1 ページに収まる。超えたらエラーになる。
+ */
+export const CONNECTED_NODES_MAX_PAGES = 5;
+
 export class MeshV2Stack extends cdk.Stack {
   public readonly table: dynamodb.Table;
   public readonly api: appsync.GraphqlApi;
@@ -333,6 +339,25 @@ export class MeshV2Stack extends cdk.Stack {
       fieldName: 'listNodesInGroup',
       runtime: appsync.FunctionRuntime.JS_1_0_0,
       code: appsync.Code.fromAsset(path.join(__dirname, '../js/resolvers/Query.listNodesInGroup.js'))
+    });
+
+    // Query: listConnectedNodesByDomain (issue #5762)
+    // 1 回の Query で読めるのは 1 MB までなので、同じ Function を並べて続きを読む
+    const fetchDomainNodesFunction = new appsync.AppsyncFunction(this, 'FetchDomainNodesFunction', {
+      name: 'fetchDomainNodes',
+      api: this.api,
+      dataSource: dynamoDbDataSource,
+      runtime: appsync.FunctionRuntime.JS_1_0_0,
+      code: appsync.Code.fromAsset(path.join(__dirname, '../js/functions/fetchDomainNodes.js'))
+    });
+
+    new appsync.Resolver(this, 'ListConnectedNodesByDomainResolver', {
+      api: this.api,
+      typeName: 'Query',
+      fieldName: 'listConnectedNodesByDomain',
+      runtime: appsync.FunctionRuntime.JS_1_0_0,
+      pipelineConfig: Array.from({ length: CONNECTED_NODES_MAX_PAGES }, () => fetchDomainNodesFunction),
+      code: appsync.Code.fromAsset(path.join(__dirname, '../js/resolvers/Query.listConnectedNodesByDomain.js'))
     });
 
     // Mutation: createGroup (Pipeline Resolver for idempotency)

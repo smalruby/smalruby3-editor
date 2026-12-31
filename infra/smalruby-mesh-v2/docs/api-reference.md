@@ -47,6 +47,19 @@ type Node {
 }
 ```
 
+#### ConnectedNode
+
+```graphql
+type ConnectedNode {
+  id: ID!                         # ノード ID（ホストは Group.hostId）
+  groupId: ID!
+  domain: String!
+  isHost: Boolean!
+  secondsSinceHeartbeat: Int!     # 最後の heartbeat からの秒数
+  heartbeatIntervalSeconds: Int!  # この端末が heartbeat を送る間隔
+}
+```
+
 #### SensorData
 
 ```graphql
@@ -272,6 +285,48 @@ query ListNodesInGroup($groupId: ID!, $domain: String!) {
 ```
 
 **用途**: グループメンバーの一覧取得。
+
+### listConnectedNodesByDomain
+
+ドメインの全部のグループについて、いまつながっている端末（ホストとメンバー）を返します。
+
+```graphql
+query ListConnectedNodesByDomain($domain: String!) {
+  listConnectedNodesByDomain(domain: $domain) {
+    id
+    groupId
+    domain
+    isHost
+    secondsSinceHeartbeat
+    heartbeatIntervalSeconds
+  }
+}
+```
+
+**用途**: 先生の画面で、課題の参加コード（小文字）をドメインに渡し、メッシュにつながっている生徒を数える。
+
+**戻り値**: `[ConnectedNode!]!`。グループが無ければ空の配列。
+
+- `isHost`: ホストなら `true`。`listNodesInGroup` と違い、ホストも入る。
+- `secondsSinceHeartbeat`: 最後の heartbeat からの秒数。サーバーの時計で計算する。
+- `heartbeatIntervalSeconds`: その端末が heartbeat を送る間隔。ホストとメンバー、stg と本番で違う。
+
+**つながっているかは、サーバーが決める**（画面に秒数を書かない）。次の端末は入らない:
+
+- 最後の heartbeat から、間隔の 2.5 倍（TTL のほうが短ければ TTL）を過ぎた端末。本番の設定では、ホストが 150 秒、メンバーが 300 秒。
+- ホストの heartbeat が切れたグループと、`expiresAt` を過ぎたグループの、全部の端末（メンバーの行が残っていても入らない）。
+- `leaveGroup` で抜けた端末と、`dissolveGroup` で解散したグループの端末。
+
+**同じ端末が 2 件になることがある**: 前のグループを抜けずに別のグループに入ると、前のグループの行が切れるまで、グループごとに 1 件ずつ返る。
+
+**エラー**:
+
+| `errorType` | いつ |
+| :--- | :--- |
+| `ValidationError` | `domain` が空 |
+| `TooManyItems` | 行が多くて、上限（1 MB × 5 回）までに読み切れなかった。一部だけを返すことはしない |
+
+変数の値（`#STATUS` の行の中身）は返さない。ただし同じ接頭辞の下にあるので、読む量（費用と上限）には入る。
 
 ### searchGroupsByNamePrefix
 
@@ -916,6 +971,7 @@ Mesh V2 バックエンドは以下の GraphQL エラー型を返します。
 | `Unauthorized` | 認可されていないノードが操作を試みた（例：非ホストがグループのハートビートを更新しようとした） | **即座に切断** | `js/functions/renewHeartbeatFunction.js` |
 | `NodeNotFound` | 指定されたノード（クライアント）がグループに存在しない | **即座に切断** | `js/functions/updateNodeTTL.js` |
 | `ValidationError` | 提供されたパラメータが検証に失敗した（例：ドメイン文字列が長すぎる、ID・グループ名・イベントの payload が[入力の上限](#入力の上限)を外れた） | エラーをログに記録して続行（切断**しない**） | 各種リゾルバー / `js/shared/meshInputValidation.js` / `lambda/domain/mesh_input.rb` |
+| `TooManyItems` | ドメインの行が多く、`listConnectedNodesByDomain` が上限までに読み切れなかった | 前に読めた内容を残す（切断**しない**） | `js/resolvers/Query.listConnectedNodesByDomain.js` |
 
 ### クライアント実装の詳細
 
