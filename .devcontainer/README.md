@@ -391,8 +391,8 @@ claude mcp list                                         # playwright が ✓ con
 ### ホストの Claude が headful で確かめる
 
 **コンテナから、ホストの Chrome は使えない。** コンテナは乗っ取られる前提で、ホストの Chrome には人間のログインが入りうるため、
-つなぐ道（トンネル・MCP の登録）を作らない。画面の確認は、コンテナの headless で撮った画面で行う。
-音・本物のログインのように headful が要るものは、指示書でホストの Claude に頼む（`.claude/rules/host-handoff.md`）。
+つなぐ道（トンネル・MCP の登録）を作らない。コンテナの headless でできるところまで確かめ、
+残り（音・本物のログインなど）は、指示書でホストの Claude に引き継ぐ（`.claude/rules/host-handoff.md`）。
 
 ホストの Claude が使うときは、**ホスト用の clone で**サーバーを起動する（使うあいだだけ。終わったら Ctrl-C）:
 
