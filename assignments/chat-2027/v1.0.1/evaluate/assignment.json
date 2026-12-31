@@ -1,0 +1,56 @@
+{
+    "schemaVersion": 2,
+    "id": "chat-2027-evaluate",
+    "unit": "chat-2027",
+    "name": "evaluate",
+    "version": "1.0.1",
+    "number": 9,
+    "title": "困っている人の役になって評価しよう",
+    "goal": "困っている人の役でほかの班のチャットを使い、困りごとが減ったかを評価して、改善するところを決める。",
+    "schoolType": "jhs",
+    "grade": 2,
+    "subject": "技術・家庭科〈技術分野〉",
+    "curriculum": [
+        {
+            "edition": "2017",
+            "item": "D(2)",
+            "title": "双方向性のあるコンテンツのプログラミングによる問題解決"
+        }
+    ],
+    "hours": 1,
+    "starter": null,
+    "license": "CC0-1.0",
+    "worksheetPages": [
+        11,
+        12
+    ],
+    "lessons": [],
+    "submit": {
+        "project": "06_◯◯チャット改良版",
+        "worksheet": true
+    },
+    "files": [
+        {
+            "file": "student/worksheet.pdf",
+            "kind": "worksheet",
+            "audience": "student",
+            "alternates": [
+                {
+                    "file": "student/worksheet.pptx",
+                    "format": "pptx"
+                }
+            ]
+        },
+        {
+            "file": "teacher/worksheet.pdf",
+            "kind": "worksheet",
+            "audience": "teacher",
+            "alternates": [
+                {
+                    "file": "teacher/worksheet.pptx",
+                    "format": "pptx"
+                }
+            ]
+        }
+    ]
+}

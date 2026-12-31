@@ -1,7 +1,7 @@
 // 生徒の「ふりかえり」（EPIC #5514・#5555）を確かめる。
 //   - 課題の一覧の［▶ ふりかえり］→ 今日の回 → 順に送る → ［はじめから見る］。札・コメント・画像・「画像がありません」。
 //   - 回を移ると、先生がそのあいだに返した内容が読める。通信が切れたら知らせと［もう一度］。
-//   - 課題の一覧から返却済みの課題へ移ると、返却と先生のコメントが読める（#5302）。
+//   - 課題の一覧から返却済みの課題へ移ると、返却と先生のコメントが読める（#5302）。番号を選んで参加した直後も同じ（#5593）。
 //   - 片方のタブで「クラスから出る」と、もう片方のふりかえりも閉じ、作品は残る。
 //   - いまの作品を出す・出したあとに変えて出し直す・出していない回と「もう一度出そう」の回を取り戻して、その回へ戻る（#5556）。
 //     通信は「要求が届かない」「届いたのに返事が来ない」の両方で切る。
@@ -51,6 +51,7 @@ const submission = (color, text, over = {}) => ({
     ...over,
 });
 const LONG = '動きがなめらかで、とてもよいです。ゴールの判定も上手にできています。次は、音を鳴らして、もっと楽しくしてみましょう。'.repeat(6);
+const LONG_NAME = 'はじめてプログラミングをする小学生のための、動物の名前と鳴き声を覚えるアニメーション'.repeat(3).slice(0, 100);
 const UNIT = ['プログラミングの基本（順次・反復・分岐）', '双方向性のあるコンテンツ'];
 
 /** 生徒 1 人の作品を持つ小さなサーバー。`rounds` を書き換えると、次に読んだときに変わる。 */
@@ -65,23 +66,24 @@ const makeServer = () => {
         complete: 'ok', // ok / unreached（要求が届かない）/ lost（届いたのに返事が来ない）
         submitted: [],
         sb3: null,
+        content: { assignment: null, lesson: null }, // 課題のページとレッスン
         rounds: [
             ...[...Array(8)].map((_, i) =>
                 round(`a${i + 1}`, `前の単元の課題 ${i + 1}`, UNIT[0], -120 + i * 7, { submission: submission('#7c8aa5', `${i + 1}`), status: 'returned' })),
             round('b1', '順次：ねこに自己紹介をさせよう', UNIT[1], -42, {
                 status: 'returned',
-                submission: submission('#4c97ff', 'じこしょうかい', { resubmitRequested: true, teacherComment: 'せりふが速くて読めません。待つ時間を足して、もう一度出してください。', previousTeacherComment: LONG }),
+                submission: submission('#4c97ff', 'じこしょうかい', { projectName: 'はじめて会う人のための自己紹介', projectNameWritten: true, resubmitRequested: true, teacherComment: 'せりふが速くて読めません。待つ時間を足して、もう一度出してください。', previousTeacherComment: LONG }),
             }),
             round('b2', '反復：ずっと動き回るアニメーションを作ろう', UNIT[1], -35, {
                 status: 'returned',
-                submission: submission('#9966ff', 'アニメ', { teacherComment: LONG, previousTeacherComment: LONG }),
+                submission: submission('#9966ff', 'アニメ', { projectName: LONG_NAME, projectNameWritten: true, teacherComment: LONG, previousTeacherComment: LONG }),
             }),
             round('b3', '分岐：キーで向きを変えて歩かせよう', UNIT[1], -28),
             round('b4', 'レッスン：もしものとき', UNIT[1], -21, { hasLesson: true, submitWork: false }),
             round('b5', 'ねこがりんごを集めるゲームを作ろう（得点とタイマーを付けて、友だちと遊べるようにする）', UNIT[1], -14, {
                 submission: submission('#ff8c1a', 'てんすう', { thumbnailUrl: null, previousTeacherComment: '色を足そう。' }),
             }),
-            round('b6', 'タイマーを付けよう', UNIT[1], -7, { submission: submission('#0fbd8c', '30') }),
+            round('b6', 'タイマーを付けよう', UNIT[1], -7, { submission: submission('#0fbd8c', '30', { projectName: '先生が直す前の課題名', projectNameWritten: null }) }),
             round('b7', 'ゲームを完成させよう', UNIT[1], 0),
             round('b8', '友だちと遊んで改良しよう', UNIT[1], 7),
         ],
@@ -110,6 +112,13 @@ const makeServer = () => {
             const json = (body, status = 200) => route.fulfill({ json: body, status });
             const found = server.find(id);
             const head = { groupId: 'g1', className: '技術 2年1組', classYear: 2026, topics: UNIT, todayAssignmentId: 'b7', currentExpired: false };
+            if (/\/lookup$/.test(url)) return json({ groupId: 'g1', className: '技術 2年1組', assignmentName: server.find('b7').name, studentCount: 40, takenSeats: [], activeKickRequestIds: [] });
+            if (/\/join$/.test(url)) {
+                return json({
+                    classroomId: 'b7', className: '技術 2年1組', classYear: 2026, assignmentName: server.find('b7').name, seatNumber: 7, memberId: 'seat-07',
+                    sessionToken: 'tok-b7', hasAssignment: !!server.content.assignment, previousComment: { assignmentName: server.find('b2').name, teacherComment: LONG, submittedAt: null },
+                });
+            }
             if (/verify-session$/.test(url)) {
                 const s = found && found.submission;
                 return json({ valid: true, hasAssignment: false, joinCode: 'abc234', submission: s && { ...s, status: found.status } });
@@ -137,7 +146,7 @@ const makeServer = () => {
                 const s = server.sb3 && found && found.submission;
                 return json({ current: s ? { classroomId: id, submittedAt: s.submittedAt, projectUrl: `${BASE}/mock-s3/project.sb3` } : null, previous: null });
             }
-            if (/\/assignment$/.test(url)) return json({ assignment: null, lesson: null, peerView: 'none' });
+            if (/\/assignment$/.test(url)) return json({ ...server.content, peerView: 'none' });
             return json({});
         });
     };
@@ -159,7 +168,7 @@ const openPage = async (ctx, locale = 'ja') => {
     await page.waitForFunction(() => window.smalruby && window.smalruby.vm, null, { timeout: 60000 });
     return page;
 };
-const newContext = async (viewport, server) => {
+const newContext = async (viewport, server, stored = session) => {
     const ctx = await browser.newContext({ viewport, hasTouch: true });
     await server.route(ctx);
     await ctx.addInitScript((s) => {
@@ -167,8 +176,8 @@ const newContext = async (viewport, server) => {
         window.localStorage.setItem('seeded', '1');
         window.localStorage.setItem('smalruby:classroomUsed', 'true');
         window.localStorage.setItem('smalruby:classHours', 'sun-sat 00:00-24:00');
-        window.localStorage.setItem('smalruby:classroom', JSON.stringify(s));
-    }, session);
+        if (s) window.localStorage.setItem('smalruby:classroom', JSON.stringify(s));
+    }, stored);
     return ctx;
 };
 const openList = async (page) => {
@@ -204,7 +213,7 @@ const measure = (page) =>
         const q = (id) => document.querySelector(`[data-testid="${id}"]`);
         const body = q('classroom-modal');
         const next = q('reflection-next').getBoundingClientRect();
-        const works = (q('reflection-program-frame') || q('reflection-no-submission')).getBoundingClientRect();
+        const works = (q('reflection-program-frame') || q('reflection-no-submission') || q('reflection-stage-image')).getBoundingClientRect();
         const slide = q('reflection-slide').getBoundingClientRect();
         const last = q('reflection-slide').lastElementChild.getBoundingClientRect();
         return {
@@ -236,7 +245,17 @@ const flow = async () => {
     check('「もう一度出そう」とコメント（R7・R6）',
         (await textOf(page, 'reflection-chip')).join() === 'もう一度出そう' &&
         (await textOf(page, 'reflection-teacher-comment'))[0].includes('待つ時間'));
+    check('課題名の横に、自分で書いた作品の名前が出る（EPIC #5545 の A7）',
+        (await textOf(page, 'reflection-work-name')).join() === '作品の名前: はじめて会う人のための自己紹介');
     await shot(page, 'again', '0409-student-reflection-again.png');
+    await goTo(page, 'b2');
+    const long = await measure(page);
+    check('長い名前でも 1 行で、本文がスクロールしない', long.scroll <= 0 && long.over <= 1 &&
+        (await page.locator(tid('reflection-work-name')).boundingBox()).height < 30, JSON.stringify(long));
+    await shot(page, 'long-name');
+    await goTo(page, 'b6');
+    check('印の無い古い提出では、名前を出さない（A7）', (await page.locator(tid('reflection-work-name')).count()) === 0);
+    await goTo(page, 'b1');
     const chips = [];
     for (let i = 0; i < 6; i++) {
         await page.locator(tid('reflection-next')).tap();
@@ -341,6 +360,22 @@ const catchup = async () => {
     check('いま作っている作品と［ここまでを提出する］が出る（R2）',
         (await actionKind(page)) === 'submit' && (await page.locator(tid('reflection-stage-image')).count()) === 1);
     await shot(page, 'submit', '0415-student-reflection-submit.png');
+    // ブロックの無いスプライト（ステージ）を選んでいると、見るだけでは撮れない（#5586）
+    await closeModal(page);
+    const edit = (pick) => page.evaluate((stage) => {
+        const { vm } = window.smalruby;
+        vm.setEditingTarget(vm.runtime.targets.find((t) => t.isStage === stage && t.isOriginal).id);
+    }, pick);
+    await edit(true);
+    await openReflection(page);
+    await page.getByText('提出すると、全部のスプライトのプログラムが見られます').waitFor();
+    check('撮れなかっただけなら「画像がありません」と言わない（#5586）', (await page.getByText('画像がありません').count()) === 0);
+    check('その文が出ても、本文がスクロールしない', (await measure(page)).scroll <= 0 && (await measure(page)).over <= 1);
+    await shot(page, 'program-missed', '0422-student-reflection-program-missed.png');
+    await closeModal(page);
+    await edit(false);
+    await openReflection(page);
+    await page.locator(tid('reflection-program-image')).waitFor();
 
     server.complete = 'unreached';
     await submitHere(page);
@@ -364,6 +399,8 @@ const catchup = async () => {
     await goTo(page, 'b3');
     await page.locator(tid('reflection-work')).tap();
     await page.locator(tid('class-assignment-switch-confirm')).waitFor();
+    check('移るだけで閉じるとは言わない（#5624）',
+        (await textOf(page, 'class-assignment-switch-confirm-body'))[0].endsWith('移った先で別の作品を開くと、いまの作品は閉じます。'));
     await page.locator(tid('class-assignment-switch-cancel')).tap();
     check('作りかけなら移る前に確かめ、やめると見ていた回のまま（R9）', (await name()).startsWith('分岐'));
     await goTo(page, 'b7');
@@ -500,8 +537,64 @@ const fits = async (width, height, locale) => {
     await ctx.close();
 };
 
+const PAGE = 'ねこを矢印キーで動かして、迷路の壁に当たったらはじめの場所にもどるようにしよう。'.repeat(6);
+const pages = [{ text: PAGE, imageUrl: stage('#99bbdd', 'ページ') }];
+const CHALLENGES = ['key-sound', 'arrow-move', 'click-say', 'repeat', 'if', 'ask-answer', 'quiz', 'count', 'broadcast', 'speak', 'message-list'].map((n) => `blocks-l1-${n}`);
+const lesson = { courseId: 'kyou-kara-programmer', challengeIds: CHALLENGES, requiredChallengeIds: CHALLENGES.slice(0, 4), completion: { type: 'count', count: 8 }, submitWork: true, scoring: null };
+/**
+ * 番号を選んで参加した直後に、返却と先生のコメントが読める（#5593）。前回の課題のコメントもある、いちばん高い形で測る。
+ * 課題のページ・レッスンのある課題、コメントの無い返却（札だけ）でも、主ボタンが 1300×600 に収まるか。
+ */
+const joinReturned = async () => {
+    const plain = { assignment: null, lesson: null };
+    const scenes = [
+        { size: [1300, 600], name: '参加の完了', content: plain, docs: '0423-student-joined-returned.png' },
+        { size: [1300, 600], name: '参加の完了・札だけ', content: plain, comment: null },
+        { size: [1300, 600], name: '参加の完了', content: plain, locale: 'ja-Hira' },
+        { size: [844, 390], name: '参加の完了', content: plain },
+        { size: [1300, 600], name: 'レッスン', content: { assignment: null, lesson } },
+        ...['ja', 'ja-Hira', 'en'].flatMap((locale) => [LONG, null].flatMap((comment) => [
+            { size: [1300, 600], name: '課題パネル', content: { assignment: { pages, starterUrl: 'https://example.invalid/s.sb3' }, lesson: null }, locale, comment },
+            { size: [1300, 600], name: '課題パネル・レッスン', content: { assignment: { pages, starterUrl: 'https://example.invalid/s.sb3' }, lesson }, locale, comment },
+        ])),
+    ];
+    const run = async ({ size: [width, height], name: scene, content, locale = 'ja', comment = LONG, docs = null }) => {
+        const server = makeServer();
+        server.content = content;
+        const teacherComment = comment && `ゴールの音がとてもいいです。${comment}`;
+        Object.assign(server.find('b7'), { status: 'returned', submission: submission('#cf63cf', 'ゲーム', { teacherComment, previousTeacherComment: null }) });
+        server.sb3 = Buffer.from('x');
+        const ctx = await newContext({ width, height }, server, null);
+        const page = await ctx.newPage();
+        page.setDefaultTimeout(15000);
+        await page.goto(`${BASE}/?no_beforeunload=1&locale=${locale}&classcode=abc234`, { waitUntil: 'load', timeout: 60000 });
+        await page.locator(tid('classroom-seat-7')).tap();
+        await page.locator(tid('classroom-confirm-seat')).tap();
+        await page.locator(tid('classroom-returned-note')).waitFor();
+        const name = `${width}×${height} ${locale} ${scene}${comment ? '' : '（コメント無し）'}`;
+        const text = (await textOf(page, 'classroom-returned-note'))[0];
+        check(`${name}: 参加した直後に、返却の札と先生のコメントが出る（#5593）`,
+            text.includes('ゴールの音') === !!comment && /返却|へんきゃく|Returned/.test(text), text);
+        await page.waitForTimeout(400);
+        if (docs) await shot(page, 'joined-returned', docs);
+        const others = page.locator(tid('classroom-start-others-toggle'));
+        if (await others.count()) await others.tap();
+        const m = await page.evaluate(() => {
+            const body = document.querySelector('[data-testid="classroom-modal"]');
+            return { scroll: body.scrollHeight - body.clientHeight, main: Math.round(document.querySelector('[data-testid="classroom-start-main"]').getBoundingClientRect().bottom) };
+        });
+        check(`${name}: 前回のコメントと並んでも、始め方のボタンがスクロールせずに見える（スマホはスクロールして届く）`, height < 400 || (m.main <= height && m.scroll <= 0), JSON.stringify(m));
+        await ctx.close();
+    };
+    // 画面は 4 枚まで並べる
+    await Promise.all([...Array(4)].map(async () => {
+        while (scenes.length) await run(scenes.shift());
+    }));
+};
+
 const PARTS = {
     flow,
+    join: joinReturned,
     catchup,
     tabs: otherTab,
     fits: async () => {
@@ -510,7 +603,7 @@ const PARTS = {
     },
     phone: () => Promise.all([fits(844, 390, 'ja'), fits(667, 320, 'ja')]),
 };
-for (const part of (process.env.PART || 'flow,catchup,tabs,fits,phone').split(',')) await PARTS[part]();
+for (const part of (process.env.PART || 'flow,join,catchup,tabs,fits,phone').split(',')) await PARTS[part]();
 await browser.close();
 const failed = results.filter((ok) => !ok).length;
 console.log(`${results.length - failed}/${results.length} PASS`);

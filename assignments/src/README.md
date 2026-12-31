@@ -226,6 +226,9 @@ python3 assignments/src/first-step/publish.py assignments 1.0.1
   `assignments/index.json` の、その単元の項目も書きかえます（ほかの単元・`upcoming`・`moved` はそのまま）。
   既にある版のディレクトリは上書きしません。`UNIT` には年度（`schoolYear`）を必ず書きます（無いと止まります。新しい年度版の足し方は `docs/standard-assignments/README.md` の「年度版」）。単元と時間の説明（タイトル・めあて・レッスン・学習指導要領）は公開のスクリプトの `UNIT`・`TIMES` に書いてあります。
 - 置き方は 5 つのスクリプトが [`publish_unit.py`](publish_unit.py) を共有しています。使えない名前（`v` で始まり数字が続く名前・`student`・`teacher`・`index`・`src`・`es`・`jhs`・`hs`）を渡すと止まります。
+- **紙面が変わっていない資料は、前の版のファイルを `out/assignments/<単元>/` に写してから公開します。** 描き直した PDF・PowerPoint は、
+  紙面が同じでもファイルの中身が少し変わるので、そのまま公開すると、目録の `contentVersion`（中身が最後に変わった版）が全部の時間で上がり、
+  クラス管理が、変わっていない時間にも「新しい版」を知らせてしまいます。変わっていないことは `pdftotext -layout` で確かめてから写します。
 - `--replace-unreleased`: その版がまだ develop に無い（PR がマージされていない）ときだけ置き直します。
 - 置いたら `packages/scratch-gui/test/unit/standard-assignments.test.js` を流します。
 

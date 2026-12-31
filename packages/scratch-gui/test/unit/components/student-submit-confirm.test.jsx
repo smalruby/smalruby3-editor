@@ -16,6 +16,9 @@ const props = (extra = {}) => ({
     onCancelSubmit: jest.fn(),
     onConfirmSubmit: jest.fn(),
     thumbnailDataUrl: 'data:image/png;base64,x',
+    workName: '第5時',
+    onChangeWorkName: jest.fn(),
+    onLeaveWorkName: jest.fn(),
     ...extra,
 });
 
@@ -99,6 +102,35 @@ describe('StudentSubmitConfirm', () => {
         const { getByTestId } = withIntl(<StudentSubmitConfirm {...props({ isSubmitting: true })} />);
         expect(getByTestId('classroom-submit-confirm')).toBeDisabled();
         expect(getByTestId('classroom-submit-confirm')).toHaveTextContent('Submitting...');
+    });
+});
+
+// EPIC #5545 の A1・A4
+describe('StudentSubmitConfirm — 作品の名前', () => {
+    test('見えるラベルの付いた欄に名前が入り、書き方と「人の名前は書かない」が欄に結びつく', () => {
+        const p = props();
+        const { getByLabelText } = withIntl(<StudentSubmitConfirm {...p} />);
+        const input = getByLabelText('Project name');
+        expect(input).toHaveValue('第5時');
+        expect(input).toHaveAttribute('maxlength', '100');
+        expect(input).toHaveAccessibleDescription(/do not write/i);
+        fireEvent.change(input, { target: { value: 'ねこの絵本' } });
+        expect(p.onChangeWorkName).toHaveBeenCalledWith('ねこの絵本');
+        expect(p.onLeaveWorkName).not.toHaveBeenCalled();
+        fireEvent.blur(input);
+        expect(p.onLeaveWorkName).toHaveBeenCalledTimes(1);
+    });
+
+    test('Esc などで欄のまま画面が閉じても、欄を離れたことにする', () => {
+        const p = props();
+        const { unmount } = withIntl(<StudentSubmitConfirm {...p} />);
+        unmount();
+        expect(p.onLeaveWorkName).toHaveBeenCalledTimes(1);
+    });
+
+    test('送っているあいだ、欄は押せない', () => {
+        const { getByTestId } = withIntl(<StudentSubmitConfirm {...props({ isSubmitting: true })} />);
+        expect(getByTestId('classroom-submit-work-name')).toBeDisabled();
     });
 });
 

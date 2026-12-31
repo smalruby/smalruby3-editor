@@ -46,13 +46,25 @@ const captureProgram = async (vm, scratchBlocks) => {
 };
 
 /**
- * いま作っている作品の画像を、提出と同じ形で返す。
+ * どれかのスプライト（ステージも）にブロックがあるか。
+ * @param {object} vm - VM
+ * @returns {boolean} プログラムがある
+ */
+const hasProgram = (vm) =>
+    !!vm &&
+    !!vm.runtime &&
+    vm.runtime.targets.some((t) => t.isOriginal && Object.keys((t.blocks && t.blocks._blocks) || {}).length > 0);
+
+/**
+ * いま作っている作品の画像を、提出と同じ形で返す。`programMissed` は、プログラムがあるのに撮れなかったとき true
+ * （別のスプライトにある・まだブロックにしていない・撮るのに失敗した）。
  * @param {object} params - いまの作品
  * @param {object} params.vm - VM
  * @param {?object} params.scratchBlocks - scratchBlocks
  * @param {boolean} params.rubyModified - Ruby タブに、まだブロックにしていない文字がある（ブロックの画像は古いので撮らない）
  * @param {?string} params.thumbnail - 生徒が選んだ提出のサムネイル
- * @returns {Promise<{thumbnailUrl: ?string, screenshotUrls: Array<string>, screenshotLabels: Array<string>}>} 画像
+ * @returns {Promise<{thumbnailUrl: ?string, screenshotUrls: Array<string>, screenshotLabels: Array<string>,
+ *   programMissed: boolean}>} 画像
  */
 const captureWorkImages = async ({ vm, scratchBlocks, rubyModified, thumbnail }) => {
     const [stage, program] = await Promise.all([
@@ -63,6 +75,7 @@ const captureWorkImages = async ({ vm, scratchBlocks, rubyModified, thumbnail })
         thumbnailUrl: stage,
         screenshotUrls: program ? [program.image] : [],
         screenshotLabels: program ? [program.name] : [],
+        programMissed: !program && (rubyModified || hasProgram(vm)),
     };
 };
 

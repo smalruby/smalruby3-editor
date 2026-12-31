@@ -239,6 +239,35 @@ describe('StudentClassAssignments (EPIC #2704)', () => {
         expect(screen.getByTestId('class-assignment-switch-cancel')).toBeInTheDocument();
     });
 
+    // 移るだけでは作品は閉じない。閉じるのは、移った先で別の作品を開いたとき（#5624）
+    test.each([
+        ['not submitted', {}],
+        ['submitted', { fromSubmitted: true }],
+        ['expired', { fromExpired: true }],
+        ['expired, on the phone screen', { fromExpired: true }, 'mobile'],
+    ])('the confirmation does not say that moving closes the work: %s', (_name, over, displayMode = null) => {
+        if (displayMode) window.localStorage.setItem('smalruby:displayMode', displayMode);
+        try {
+            renderScreen({ switchConfirm: { to: data.assignments[1], fromName: 'はじめに', ...over } });
+            const body = screen.getByTestId('class-assignment-switch-confirm-body');
+            expect(body).not.toHaveTextContent('If you move, your current work will be closed');
+            expect(body).toHaveTextContent(
+                'Your current work will be closed if you open another one after you move.',
+            );
+        } finally {
+            window.localStorage.clear();
+        }
+    });
+
+    test.each([
+        ['ja', ja, '移った先で別の作品を開くと、いまの作品は閉じます。'],
+        ['ja-Hira', jaHira, 'うつった さきで べつの さくひんを ひらくと、いまの さくひんは とじます。'],
+    ])('all four explanations say when the work is closed: %s', (_locale, messages, text) => {
+        ['body', 'bodySubmitted', 'bodyExpired', 'bodyExpiredMobile'].forEach((key) => {
+            expect(messages[`gui.classroom.classAssignments.confirm.${key}`].endsWith(text)).toBe(true);
+        });
+    });
+
     describe('the current assignment is past its storage period (#3877)', () => {
         const live = { ...data, currentExpired: true, assignments: data.assignments.slice(1) };
 

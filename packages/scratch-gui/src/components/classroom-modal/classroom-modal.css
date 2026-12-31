@@ -2135,34 +2135,23 @@ $seat-tile-min: 36px;
     flex: 1;
 }
 
+/* 開いた作品の名前（#5722）。画像の上の見出し。長い名前は 1 行にし、全体は TruncatedText が出す
+   （2 行にすると、1300×600 で画像がコメントの欄に隠れる） */
 .submission-project-name {
-    font-size: 0.8rem;
-    color: #999;
-    word-break: break-all;
+    flex-shrink: 0;
+    margin: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: $font-size-base;
+    font-weight: bold;
+    line-height: 1.3;
+    color: $color-text;
 }
 
 .submission-project-name:focus-visible {
     outline: 2px solid $color-action;
     outline-offset: 2px;
-}
-
-.thumbnail-preview {
-    text-align: center;
-    margin: 0.5rem 0;
-}
-
-.thumbnail-image {
-    max-width: 240px;
-    max-height: 180px;
-    border: 1px solid #d9d9d9;
-    border-radius: 4px;
-}
-
-/* もう一度の提出の確認で先生のコメントを出すとき（#3864）: 主ボタンの下に導線の行（やめる）を置くぶん、
-   作品の画像を小さくして 1300×600 に収める。 */
-.thumbnail-image-compact {
-    max-width: 200px;
-    max-height: 150px;
 }
 
 .members-header {
@@ -2612,14 +2601,6 @@ $seat-tile-min: 36px;
     min-height: 0;
 }
 
-/* 長い作品名が 2 行になると、その分だけ前のコメントが隠れる。全体は TruncatedText が出す */
-.member-detail-body-compact .submission-project-name {
-    flex-shrink: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
 .member-detail-body-compact .new-submission-note,
 .member-detail-body-compact .previous-teacher-comment {
     padding-top: 0.2rem;
@@ -2629,6 +2610,20 @@ $seat-tile-min: 36px;
 .member-detail-body-compact .comment-section {
     margin-top: 0;
     padding-top: 0.25rem;
+}
+
+/* 名前と画像の入れ物。ふつうは、上の並び（縦）にそのまま入る */
+.member-detail-work {
+    display: contents;
+}
+
+/* レッスンの課題（#5613）。チャレンジの一覧の分だけ低くなるので、画像は一覧と高さを分け合う */
+.member-detail-body-lesson .image-carousel {
+    flex-basis: 120px;
+}
+
+.member-detail-body-lesson-notes .image-carousel {
+    flex-basis: 56px;
 }
 
 /* 授業 PC（1300×600）では、画像を小さくして、下に留めたコメントの欄と一緒に見える高さにする（R6） */
@@ -2644,6 +2639,155 @@ $seat-tile-min: 36px;
     .member-detail-body-tight .image-carousel {
         max-height: 44px;
     }
+
+    .member-detail-body-lesson .image-carousel {
+        flex-basis: 56px;
+    }
+
+    /* レッスンの課題に知らせか前のコメントもあるときは、名前と画像を 1 行に並べて、1 行目が隠れないようにする（#5613） */
+    .member-detail-body-lesson-notes .member-detail-work {
+        display: flex;
+        flex: none;
+        align-items: center;
+        gap: 0.5rem;
+        height: 56px;
+    }
+
+    .member-detail-body-lesson-notes .submission-project-name {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .member-detail-body-lesson-notes .image-carousel {
+        flex: 1;
+        align-self: stretch;
+    }
+
+    /* 英語でも、開くボタンとチェックを折り返さない。入りきらない文字は、ボタンの高さの中で 2 行にする */
+    .member-detail-body-lesson-notes .member-detail-work-actions {
+        flex-wrap: nowrap;
+        column-gap: 0.5rem;
+    }
+
+    .member-detail-body-lesson-notes .member-detail-open-button {
+        flex: none;
+    }
+
+    .member-detail-body-lesson-notes .hide-from-peers {
+        min-width: 0;
+        line-height: 1.1;
+    }
+
+    .member-detail-body-lesson-notes.member-detail-body-tight .member-detail-work {
+        height: 36px;
+    }
+
+    .member-detail-body-lesson-notes.member-detail-body-tight .comment-input {
+        min-height: 36px;
+        height: 36px;
+    }
+}
+
+/* 作品から、出した作品の一覧へ戻る（#5722） */
+.member-detail-back {
+    flex-shrink: 0;
+    padding: 0.25rem 0;
+    border: none;
+    background: none;
+    color: $color-action;
+    font-family: inherit;
+    font-size: $font-size-small;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.member-detail-back:hover {
+    text-decoration: underline;
+}
+
+.member-detail-back:focus-visible {
+    outline: 2px solid $color-action;
+    outline-offset: 2px;
+}
+
+/* 出した作品の一覧（#5722）。40 件でも、見出しと下の 1 文は動かず、行だけがスクロールする（R6 の一覧の例外） */
+.work-list {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+}
+
+.work-list-title {
+    flex-shrink: 0;
+    margin: 0 0 0.5rem;
+    font-size: $font-size-base;
+    font-weight: bold;
+    color: $color-text;
+}
+
+.work-list-title:focus {
+    outline: none;
+}
+
+.work-list-rows {
+    flex: 0 1 auto;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    list-style: none;
+}
+
+.work-list-row {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    width: 100%;
+    padding: 0.5rem 0.4rem;
+    border: none;
+    border-bottom: 1px solid $color-border;
+    background: none;
+    color: $color-text;
+    font-family: inherit;
+    font-size: $font-size-medium;
+    line-height: 1.4;
+    text-align: left;
+    cursor: pointer;
+}
+
+.work-list-row:hover {
+    background-color: $color-seat-joined;
+}
+
+.work-list-row:focus-visible {
+    outline: 2px solid $color-action;
+    outline-offset: -2px;
+}
+
+.work-list-seat {
+    flex-shrink: 0;
+    min-width: 2.125rem;
+    padding: 0.1rem 0.25rem;
+    border-radius: $radius-small;
+    box-sizing: border-box;
+    font-weight: bold;
+    text-align: center;
+}
+
+.work-list-name {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.work-list-no-name {
+    color: $color-text-muted;
+}
+
+.work-list-note {
+    flex-shrink: 0;
+    margin: 0.5rem 0 0;
+    color: $color-text-muted;
+    font-size: $font-size-small;
 }
 
 .member-detail-empty {
@@ -3636,6 +3780,23 @@ $seat-tile-min: 36px;
 
 .assignment-view-page-short .assignment-view-image {
     max-height: 11rem;
+}
+
+/* 参加した直後に返却のコメントも出るとき（#5593）。コメントの分だけ低くして、主ボタンを 1300x600 に収める */
+.assignment-view-page[data-low='true'] {
+    max-height: 10rem;
+}
+
+.assignment-view-page-short[data-low='true'] {
+    max-height: 8.5rem;
+}
+
+.assignment-view-page[data-low='true'] .assignment-view-image {
+    max-height: 8.5rem;
+}
+
+.assignment-view-page-short[data-low='true'] .assignment-view-image {
+    max-height: 7rem;
 }
 
 /* The one main button under the page (「つぎのページ」 / 「とじる」, #1793). */
@@ -7469,16 +7630,19 @@ $seat-tile-min: 36px;
     display: flex;
     flex-direction: column;
     flex: 0 1 auto;
-    min-height: 0;
+    /* 見出し（1.2 + 0.25rem）と一覧の最低の高さ（3rem）。これより縮むと、下の作品の画像が一覧に重なる（#5613） */
+    min-height: 4.45rem;
     margin-bottom: 0.5rem;
 }
 
 .lesson-detail-header {
     display: flex;
+    flex: none;
     align-items: baseline;
     gap: 0.5rem;
     margin-bottom: 0.25rem;
     font-size: 0.8rem;
+    line-height: 1.2rem;
 }
 
 .lesson-detail-title {

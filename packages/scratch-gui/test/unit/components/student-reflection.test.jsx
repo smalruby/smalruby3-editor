@@ -86,6 +86,19 @@ describe('StudentReflection (EPIC #5514)', () => {
         expect(screen.getByTestId('reflection-previous-comment')).toHaveTextContent('前のコメント（出し直す前）前の');
     });
 
+    // EPIC #5545 の A7
+    test('the name of the work is next to the assignment only when the student wrote it', () => {
+        const projectName = 'はじめて会う人のための自己紹介';
+        only({ submission: { ...submission, projectName, projectNameWritten: true } });
+        expect(screen.getByTestId('reflection-work-name')).toHaveTextContent(`作品の名前: ${projectName}`);
+        expect(screen.getByTestId('reflection-name')).toHaveTextContent(/^課題 l1$/);
+    });
+
+    test.each([false, null])('no name of the work when the mark is %s', (projectNameWritten) => {
+        only({ submission: { ...submission, projectName: '前の課題名', projectNameWritten } });
+        expect(screen.queryByTestId('reflection-work-name')).toBeNull();
+    });
+
     test('T31 T40 T41: no empty comment', () => {
         only({ submission, kind: 'seen' });
         expect(screen.queryByTestId('reflection-teacher-comment')).toBeNull();
