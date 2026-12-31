@@ -177,6 +177,7 @@ import {
     DNCL_STRING_ARITHMETIC_OWNER,
     DNCL_BLOCKS_OWNER,
 } from './ruby-tab/constants';
+import { cursorAfterRun } from './ruby-tab/cursor-after-run';
 import updateDebugGlobals from './ruby-tab/debug-globals';
 import { createDnclAutoOutdent } from './ruby-tab/dncl-auto-outdent';
 import {
@@ -1956,7 +1957,8 @@ const RubyTab = (props) => {
             // The Japanese as it is run, for the lines of the runtime warnings: running writes the
             // program again from the blocks (Issue #2782).
             let runSourceMap = isDncl ? dnclSourceMapRef.current : null;
-            let runJapanese = isDncl && editorRef.current ? editorRef.current.getValue() : '';
+            const textToRun = editorRef.current ? editorRef.current.getValue() : '';
+            let runJapanese = isDncl ? textToRun : '';
             if (lessonRuby) {
                 runSourceMap = lessonRuby.sourceMap;
                 runJapanese = lessonToRun.finalSource;
@@ -2007,37 +2009,20 @@ const RubyTab = (props) => {
                               version: rubyVersion,
                               isJapanese: dnclModeRef.current,
                           });
-                    if (editorRef.current && regenerated !== null) {
-                        // Remember cursor content to restore position after setValue
-                        const cursorLine = editorRef.current.getPosition().lineNumber;
-                        const cursorContent = editorRef.current.getModel().getLineContent(cursorLine).trim();
-
+                    // What was typed while the program was made into blocks is not in them: keep it
+                    const typedMeanwhile = editorRef.current && editorRef.current.getValue() !== textToRun;
+                    if (editorRef.current && regenerated !== null && !typedMeanwhile) {
+                        let text = regenerated;
                         if (dnclModeRef.current) {
                             // Convert regenerated Ruby back to DNCL for display
-                            const dnclResult = rubyToDncl(regenerated, rubyCodeTargetRef.current);
+                            text = rubyToDncl(regenerated, rubyCodeTargetRef.current).dncl;
                             setDnclEditError(false);
-                            setDnclDisplayCode(dnclResult.dncl);
-                            editorRef.current.setValue(dnclResult.dncl);
-                        } else {
-                            editorRef.current.setValue(regenerated);
+                            setDnclDisplayCode(text);
                         }
-
-                        // Restore cursor to matching line in regenerated code
-                        if (typeof cursorContent === 'string' && cursorContent.length > 0) {
-                            const currentValue = editorRef.current.getValue();
-                            const lines = currentValue.split('\n');
-                            for (let i = 0; i < lines.length; i++) {
-                                if (lines[i].trim() === cursorContent) {
-                                    const newLine = i + 1;
-                                    editorRef.current.setPosition({
-                                        lineNumber: newLine,
-                                        column: 1,
-                                    });
-                                    editorRef.current.revealLineInCenter(newLine);
-                                    break;
-                                }
-                            }
-                        }
+                        const cursor = cursorAfterRun(textToRun, editorRef.current.getPosition(), text);
+                        editorRef.current.setValue(text);
+                        editorRef.current.setPosition(cursor);
+                        editorRef.current.revealLineInCenterIfOutsideViewport(cursor.lineNumber);
                     }
 
                     if (isDncl) {
