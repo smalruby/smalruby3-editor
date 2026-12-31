@@ -30,7 +30,7 @@
 
 .arrows {
     position: absolute;
-    bottom: 38px;
+    bottom: 58px;
     left: 5px;
     display: grid;
     grid-template-rows: repeat(3, 54px);
@@ -81,7 +81,7 @@
 
 /* 行が少ないときは、左の矢印と高さをそろえ、親指の届く所に上げる */
 .raised-column {
-    bottom: 34px;
+    bottom: 54px;
 }
 
 .left-column {
