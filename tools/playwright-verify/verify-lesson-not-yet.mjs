@@ -1,7 +1,8 @@
 // 課題バーの［どこがまだ？］（docs/lessons/README.md の「レッスンモード」）の画面の確かめ。
-//   node tools/playwright-verify/on-preview.mjs --pr <PR> tools/playwright-verify/verify-lesson-not-yet.mjs [flow|time|sizes]
+//   node tools/playwright-verify/on-preview.mjs --pr <PR> tools/playwright-verify/verify-lesson-not-yet.mjs [flow|time|programmer|sizes]
 // flow: 出る・出ない / マウス・タッチ・キーボードでの開け閉め / ヒントに戻る / 「できた！」で消える / 計測。
 // time: 動き続ける作品（10 秒）・「聞いて待つ」（数えない）・チャット 2-2（15 秒）。
+// programmer: 「きょうからプログラマー」0-6・2-1・3-3 を、まちがいから直して「できた！」まで動かす。
 // sizes: 3 つの大きさ × 3 つの言語のはみ出しと、課題バーの高さ。画像は SHOTS（既定 tmp/lesson-not-yet）に出す。
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
@@ -11,7 +12,7 @@ const BASE = (process.env.BASE_URL || "http://localhost:8601").replace(
     "",
 );
 const SHOTS = process.env.SHOTS || "tmp/lesson-not-yet";
-const PARTS = process.argv[2] ? [process.argv[2]] : ["flow", "time", "sizes"];
+const PARTS = process.argv[2] ? [process.argv[2]] : ["flow", "time", "programmer", "sizes"];
 mkdirSync(SHOTS, { recursive: true });
 
 const byId = (name) => `[data-testid="${name}"]`;
@@ -88,7 +89,7 @@ const program = (page, list) =>
         const add = (items, parent) => {
             let prev = parent;
             const ids = items.map(() => `v${Date.now()}${(n += 1)}`);
-            items.forEach(({ opcode, text = {}, inner }, i) => {
+            items.forEach(({ opcode, text = {}, inner, condition }, i) => {
                 const block = {
                     id: ids[i],
                     opcode,
@@ -126,6 +127,12 @@ const program = (page, list) =>
                     block.inputs.SUBSTACK = {
                         name: "SUBSTACK",
                         block: add(inner, ids[i]),
+                        shadow: null,
+                    };
+                if (condition)
+                    block.inputs.CONDITION = {
+                        name: "CONDITION",
+                        block: add([condition], ids[i]),
                         shadow: null,
                     };
                 prev = ids[i];
@@ -310,7 +317,7 @@ const flow = async () => {
     );
     console.log("計測:", JSON.stringify(events));
 
-    await start(page, "blocks-l1-key-sound");
+    await start(page, "blocks-l0-drag-cat");
     await flag(page);
     await clickCat(page);
     await page.keyboard.press("Space");
@@ -415,6 +422,87 @@ const checkSize = async (page, name) => {
     );
 };
 
+const programmer = async () => {
+    const page = await newPage({ viewport: { width: 1300, height: 600 } });
+    await load(page);
+    const TURN = (degrees) => ({
+        opcode: "motion_turnright",
+        text: { DEGREES: degrees },
+    });
+    const GO = (to) => ({ opcode: "motion_goto", text: { TO: to } });
+    const chase = (towards) => [
+        { opcode: "motion_pointtowards", text: { TOWARDS: towards } },
+        { opcode: "motion_movesteps", text: { STEPS: 10 } },
+    ];
+    const FOREVER = (...inner) => ({ opcode: "control_forever", inner });
+    const CATCH = {
+        opcode: "control_if",
+        condition: {
+            opcode: "sensing_touchingobject",
+            text: { TOUCHINGOBJECTMENU: "Mouse1" },
+        },
+        inner: [{ opcode: "looks_say", text: { MESSAGE: "つかまえた！" } }],
+    };
+    const marked = async (name, words) => {
+        if (await appears(page, BUTTON, 13000)) await page.click(BUTTON);
+        const text = (await appears(page, MARK))
+            ? await page.locator(MARK).innerText()
+            : null;
+        check(name, Boolean(text) && text.includes(words), text);
+        await page.keyboard.press("Escape");
+        check(`${name}（まだ「できた！」でない）`, !(await count(page, TOAST)));
+    };
+    const moveMouse = async () => {
+        const box = await page
+            .locator('[class*="stage_stage-wrapper_"] canvas')
+            .first()
+            .boundingBox();
+        await page.mouse.move(box.x + box.width / 2 + 90, box.y + 60, {
+            steps: 5,
+        });
+    };
+
+    await start(page, "blocks-l0-change-number");
+    await program(page, [FLAG_HAT, TURN(100), GO("_random_")]);
+    await flag(page);
+    await marked("0-6: 100 に変えた", "に変えて");
+    await program(page, [FLAG_HAT, TURN(90), GO("_random_")]);
+    await flag(page);
+    check("0-6: 90 に変えて旗を押すと「できた！」", await appears(page, TOAST));
+
+    await start(page, "blocks-l2-chase");
+    await moveMouse();
+    await program(page, [FLAG_HAT, ...chase("_mouse_")]);
+    await flag(page);
+    await marked("2-1:「ずっと」を忘れ", "ずっと追いかける");
+    await moveMouse();
+    await program(page, [FLAG_HAT, FOREVER(...chase("_mouse_"))]);
+    await flag(page);
+    check("2-1: ずっと追いかけると「できた！」", await appears(page, TOAST));
+
+    await start(page, "blocks-l3-catch");
+    await program(page, [
+        FLAG_HAT,
+        FOREVER(...chase("Mouse1"), CATCH),
+    ]);
+    await flag(page);
+    await marked("3-3: ネズミを足し忘れ", "ネズミを足して");
+    await page.evaluate(async () => {
+        const { vm } = window.smalruby;
+        await vm.duplicateSprite(vm.editingTarget.id);
+        vm.renameSprite(vm.editingTarget.id, "Mouse1");
+    });
+    await program(page, [FLAG_HAT, GO("_mouse_")]);
+    await moveMouse();
+    await flag(page);
+    await marked("3-3: ネズミの「ずっと」を忘れ", "ついていく");
+    await program(page, [FLAG_HAT, FOREVER(GO("_mouse_"))]);
+    await moveMouse();
+    await flag(page);
+    check("3-3: ネズミがついていくと「できた！」", await appears(page, TOAST));
+    await page.context().close();
+};
+
 const sizes = async () => {
     const wide = { ja: "pc", "ja-Hira": "hira", en: "en" };
     for (const phone of [false, true]) {
@@ -432,6 +520,9 @@ const sizes = async () => {
             for (const [id, tag] of [
                 [CLICK_SAY, "2"],
                 [LOCAL_MESSAGE, "L"],
+                // 文が 2 行のもの（始めのプログラムのまま・何も作らずに、旗を押す）
+                ["blocks-l0-change-number", "N"],
+                ["blocks-l3-catch", "C"],
                 ["chat-l4-send-once", "R"],
             ]) {
                 if (!phone)
@@ -499,7 +590,7 @@ const sizes = async () => {
     }
 };
 
-for (const part of PARTS) await { flow, time, sizes }[part]();
+for (const part of PARTS) await { flow, time, programmer, sizes }[part]();
 await browser.close();
 console.log(failures ? `NG ${failures} 件` : "すべて OK");
 process.exit(failures ? 1 : 0);

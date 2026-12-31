@@ -780,6 +780,23 @@ describe('attachGoalMonitor with task parts (#5856)', () => {
         expect(onSatisfied).toHaveBeenCalledTimes(1);
     });
 
+    test('knows a sprite that was added after the start, its clones too (addedSprite)', () => {
+        const added = { type: 'uses', trigger: { addedSprite: true }, blocks: ['looks_say'] };
+        const { seen } = attach([{ words: words('added'), goal: [added] }]);
+        const says = (target) => {
+            exec(runtime, runtime._pushThread('hat', target), 'looks_say');
+            runtime.emit('BEFORE_STEP');
+        };
+        says(cat);
+        // ネコのクローンは、id が新しくても足したスプライトではない
+        says({ ...makeCat('clone', 'ネコ', 2), isOriginal: false, sprite: { clones: [cat] } });
+        expect(seen).toEqual([[false]]);
+        const mouse = makeCat('mouse', 'ネズミ', 1);
+        runtime.targets.push(mouse);
+        says(mouse);
+        expect(seen).toEqual([[false], [true]]);
+    });
+
     test('a restarted script is a start too; monitors and hats that decide by themselves are not', () => {
         const { seen } = attach(startAndSay);
         runtime._pushThread('hat', cat, { updateMonitor: true });

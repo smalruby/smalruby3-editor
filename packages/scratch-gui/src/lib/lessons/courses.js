@@ -4,6 +4,7 @@
 import { ARRAY_INDEX } from './answer-problems/array-index';
 import { problemLessons } from './answer-problems/problem-lessons';
 import { TRACE_TABLE } from './answer-problems/trace-table';
+import { whenTrue } from './goal';
 import { CONNECT_STEP_KIND } from './hint-pages';
 import { HINT_FOCUS, HINT_TARGETS } from './hint-targets';
 import arrowKeysImage from './images/arrow-keys.svg';
@@ -96,6 +97,12 @@ const JUNIOR_HIGH_LAST_GRADE = 9;
 
 // 「言う」のブロック。秒のあり・なしは、文に書いてあっても問わない（taskParts の条件用）
 const SAY_OPCODES = ['looks_say', 'looks_sayforsecs'];
+// 同じ条件を何度も書かないためのきっかけ
+const FLAG_TRIGGER = { hat: 'event_whenflagclicked' };
+const CLICK_TRIGGER = { hat: 'event_whenthisspriteclicked' };
+const SWITCH_BACKDROP_OPCODES = ['looks_switchbackdropto', 'looks_switchbackdroptoandwait'];
+// 「ずっと」は、ブロックの形ではなく、1 回の実行の中でこの回数より続けて動いたことで見る
+const KEEPS_RUNNING = 10;
 
 // defaultMessage は ja の文言（FormattedMessage が locale に無いときの表示）。
 const message = (id) => ({ id, defaultMessage: ja[id] });
@@ -702,7 +709,16 @@ const blocksLesson0 = defineLesson({
                 blocks: ['motion_movesteps'],
                 message: challengeMessage('blocks-l0-click-block', 'wrongPlace'),
             },
-            goal: [{ type: 'uses', trigger: { click: 'palette' }, blocks: ['motion_movesteps'] }],
+            taskParts: [
+                {
+                    words: {
+                        ja: '「10 歩動かす」を押してみよう',
+                        'ja-Hira': '「10 ほうごかす」を おしてみよう',
+                        en: 'Click "move 10 steps"',
+                    },
+                    goal: [{ type: 'uses', trigger: { click: 'palette' }, blocks: ['motion_movesteps'] }],
+                },
+            ],
         },
         // 0-4 置いて、くっつけよう（コードエリア・ドラッグ・くっつける）: コードエリアで押した 1 つの実行で 2 つとも動いた
         // （= つながっている）
@@ -732,12 +748,29 @@ const blocksLesson0 = defineLesson({
                 },
             ]),
             debug: debugTips('blocks-l0-snap', 2),
-            goal: [
+            taskParts: [
                 {
-                    type: 'uses',
-                    trigger: { click: 'codeArea' },
-                    blocks: ['motion_movesteps', 'motion_turnright'],
-                    together: true,
+                    words: { ja: '「10 歩動かす」', 'ja-Hira': '「10 ほうごかす」', en: '"move 10 steps"' },
+                    goal: [{ type: 'uses', trigger: { click: 'codeArea' }, blocks: ['motion_movesteps'] }],
+                },
+                {
+                    words: { ja: '「15 度回す」', 'ja-Hira': '「15 どまわす」', en: '"turn 15 degrees"' },
+                    goal: [{ type: 'uses', trigger: { click: 'codeArea' }, blocks: ['motion_turnright'] }],
+                },
+                {
+                    words: {
+                        ja: 'くっつけて押そう',
+                        'ja-Hira': 'くっつけて おそう',
+                        en: 'snap them together and click them',
+                    },
+                    goal: [
+                        {
+                            type: 'uses',
+                            trigger: { click: 'codeArea' },
+                            blocks: ['motion_movesteps', 'motion_turnright'],
+                            together: true,
+                        },
+                    ],
                 },
             ],
             code: L0_MOVE_TURN,
@@ -765,11 +798,35 @@ const blocksLesson0 = defineLesson({
             debug: debugTips('blocks-l0-flag', 1),
             // 「プログラムとは」の問い（書籍の第 1 章のたとえ・#2805）。旗でブロックが上から順に動くのを見たあとに聞く
             quiz: challengeQuiz('blocks-l0-flag', 0),
-            goal: [
+            taskParts: [
                 {
-                    type: 'uses',
-                    trigger: { hat: 'event_whenflagclicked' },
-                    blocks: [{ opcode: ['motion_movesteps', 'motion_turnright', 'motion_turnleft'] }],
+                    words: {
+                        ja: 'いちばん上にくっつけて',
+                        'ja-Hira': 'いちばん うえに くっつけて',
+                        en: 'Snap "when flag clicked" on top',
+                    },
+                    goal: [
+                        // くっつけただけで、旗でなくスクリプトを押したときもできたことにする
+                        {
+                            type: 'uses',
+                            trigger: { hat: 'event_whenflagclicked', click: 'any' },
+                            blocks: [{ opcode: ['motion_movesteps', 'motion_turnright', 'motion_turnleft'] }],
+                        },
+                    ],
+                },
+                {
+                    words: {
+                        ja: '緑の旗（ステージの左上の旗）を押そう',
+                        'ja-Hira': 'みどりのはた（ステージの ひだりうえの はた）を おそう',
+                        en: 'click the Green Flag',
+                    },
+                    goal: [
+                        {
+                            type: 'uses',
+                            trigger: FLAG_TRIGGER,
+                            blocks: [{ opcode: ['motion_movesteps', 'motion_turnright', 'motion_turnleft'] }],
+                        },
+                    ],
                 },
             ],
             code: L0_FLAG_MOVE_TURN,
@@ -803,13 +860,47 @@ const blocksLesson0 = defineLesson({
                 { target: HINT_TARGETS.GREEN_FLAG, spotlight: true },
             ]),
             debug: debugTips('blocks-l0-change-number', 2),
-            goal: [
+            taskParts: [
                 {
-                    type: 'uses',
-                    trigger: { click: 'any' },
-                    blocks: [
-                        { opcode: 'motion_turnright', args: { DEGREES: { ne: 15 } } },
-                        { opcode: 'motion_goto', args: { TO: { ne: '_mouse_' } } },
+                    words: {
+                        ja: '「15」を「90」に変えて',
+                        'ja-Hira': '「15」を「90」に かえて',
+                        en: 'Change "15" in "turn 15 degrees" to "90"',
+                    },
+                    goal: [
+                        {
+                            type: 'uses',
+                            trigger: { click: 'any' },
+                            blocks: [{ opcode: 'motion_turnright', args: { DEGREES: 90 } }],
+                        },
+                    ],
+                },
+                {
+                    words: {
+                        ja: '「どこかの場所」をえらぼう',
+                        'ja-Hira': '「どこかのばしょ」を えらぼう',
+                        en: 'Pick "random position"',
+                    },
+                    goal: [
+                        {
+                            type: 'uses',
+                            trigger: { click: 'any' },
+                            blocks: [{ opcode: 'motion_goto', args: { TO: { ne: '_mouse_' } } }],
+                        },
+                    ],
+                },
+                {
+                    words: { ja: '緑の旗を押そう', 'ja-Hira': 'みどりのはたを おそう', en: 'Click the Green Flag' },
+                    goal: [
+                        // 変えたあとのプログラムを、旗で動かした
+                        {
+                            type: 'uses',
+                            trigger: FLAG_TRIGGER,
+                            blocks: [
+                                { opcode: 'motion_turnright', args: { DEGREES: 90 } },
+                                { opcode: 'motion_goto', args: { TO: { ne: '_mouse_' } } },
+                            ],
+                        },
                     ],
                 },
             ],
@@ -915,11 +1006,24 @@ const blocksLesson1 = defineLesson({
             ]),
             debug: debugTips('blocks-l1-key-sound', 2),
             // 見るのは「鳴いた」こと。「終わるまで鳴らす」でも「鳴らす」でもよい
-            goal: [
+            taskParts: [
                 {
-                    type: 'uses',
-                    trigger: { hat: 'event_whenkeypressed', key: 'space' },
-                    blocks: [{ opcode: ['sound_playuntildone', 'sound_play'] }],
+                    words: {
+                        ja: 'スペースキーを押したら',
+                        'ja-Hira': 'スペースキーをおしたら',
+                        en: 'when the space key is pressed',
+                    },
+                    goal: [{ type: 'uses', trigger: { hat: 'event_whenkeypressed', key: 'space' }, blocks: [] }],
+                },
+                {
+                    words: { ja: '「ニャー」と鳴く', 'ja-Hira': '「Meow」（ニャー）となく', en: 'Make the cat meow' },
+                    goal: [
+                        {
+                            type: 'uses',
+                            trigger: { hat: 'event_whenkeypressed', key: 'space' },
+                            blocks: [{ opcode: ['sound_playuntildone', 'sound_play'] }],
+                        },
+                    ],
                 },
             ],
             quiz: challengeQuiz('blocks-l1-key-sound', 0),
@@ -965,16 +1069,34 @@ const blocksLesson1 = defineLesson({
                 { target: HINT_TARGETS.STAGE },
             ]),
             debug: debugTips('blocks-l1-arrow-move', 2),
-            goal: [
+            taskParts: [
                 {
-                    type: 'uses',
-                    trigger: { hat: 'event_whenkeypressed', key: 'up arrow' },
-                    blocks: [{ opcode: 'motion_changeyby', args: { DY: { gt: 0 } } }],
+                    words: {
+                        ja: '上向き矢印キーで上へ',
+                        'ja-Hira': 'うえむきやじるしキーでうえへ',
+                        en: 'up with the up arrow key',
+                    },
+                    goal: [
+                        {
+                            type: 'uses',
+                            trigger: { hat: 'event_whenkeypressed', key: 'up arrow' },
+                            blocks: [{ opcode: 'motion_changeyby', args: { DY: { gt: 0 } } }],
+                        },
+                    ],
                 },
                 {
-                    type: 'uses',
-                    trigger: { hat: 'event_whenkeypressed', key: 'down arrow' },
-                    blocks: [{ opcode: 'motion_changeyby', args: { DY: { lt: 0 } } }],
+                    words: {
+                        ja: '下向き矢印キーで下へ',
+                        'ja-Hira': 'したむきやじるしキーでしたへ',
+                        en: 'down with the down arrow key',
+                    },
+                    goal: [
+                        {
+                            type: 'uses',
+                            trigger: { hat: 'event_whenkeypressed', key: 'down arrow' },
+                            blocks: [{ opcode: 'motion_changeyby', args: { DY: { lt: 0 } } }],
+                        },
+                    ],
                 },
             ],
             code: 'when_key_pressed("up arrow") do\n  self.y += 10\nend\n\nwhen_key_pressed("down arrow") do\n  self.y += -10\nend\n',
@@ -1099,11 +1221,54 @@ const blocksLesson1 = defineLesson({
                 { target: HINT_TARGETS.KEYBOARD },
             ]),
             debug: debugTips('blocks-l1-repeat', 2),
-            goal: [
+            taskParts: [
                 {
-                    type: 'uses',
-                    trigger: { hat: 'event_whenkeypressed', key: '1', target: 'stage' },
-                    blocks: ['control_repeat', { opcode: 'looks_switchbackdropto', count: 6 }],
+                    words: {
+                        ja: '1 のキーを押したら',
+                        'ja-Hira': '1 のキーをおしたら',
+                        en: 'when the 1 key is pressed',
+                    },
+                    goal: [{ type: 'uses', trigger: { hat: 'event_whenkeypressed', key: '1' }, blocks: [] }],
+                },
+                {
+                    words: {
+                        ja: '「Canyon」という名前の背景',
+                        'ja-Hira': '「Canyon」というなまえのはいけい',
+                        en: '"Canyon"',
+                    },
+                    goal: [
+                        // 背景を 2 回足すと「Canyon2」になる。同じ絵なので通す
+                        {
+                            type: 'uses',
+                            trigger: { hat: 'event_whenkeypressed', key: '1' },
+                            blocks: [{ opcode: SWITCH_BACKDROP_OPCODES, args: { BACKDROP: /^Canyon\d*$/ } }],
+                        },
+                    ],
+                },
+                {
+                    words: {
+                        ja: '「Arctic」という名前の背景',
+                        'ja-Hira': '「Arctic」というなまえのはいけい',
+                        en: '"Arctic"',
+                    },
+                    goal: [
+                        {
+                            type: 'uses',
+                            trigger: { hat: 'event_whenkeypressed', key: '1' },
+                            blocks: [{ opcode: SWITCH_BACKDROP_OPCODES, args: { BACKDROP: /^Arctic\d*$/ } }],
+                        },
+                    ],
+                },
+                {
+                    words: { ja: '3 回かわる', 'ja-Hira': '3 かいかわる', en: '3 times' },
+                    goal: [
+                        // 2 つの背景に 3 回ずつで、合わせて 6 回
+                        {
+                            type: 'uses',
+                            trigger: { hat: 'event_whenkeypressed', key: '1' },
+                            blocks: [{ opcode: SWITCH_BACKDROP_OPCODES, count: 6 }],
+                        },
+                    ],
                 },
             ],
             // ステージのプログラムなので、「プログラムを入れる」はステージに入れる
@@ -1123,6 +1288,40 @@ const CATCH_MOUSE = 'Mouse1';
 const CATCH_MOUSE_CODE = 'when_flag_clicked do\n  loop do\n    go_to("_mouse_")\n  end\nend\n';
 // 「にふれた」の相手はスプライト（マウスのポインターでも端でもない）
 const TOUCHING_SPRITE = /^(?!_mouse_$|_edge_$)/;
+// 足したスプライト（ネズミ）が、マウスのポインターについていき続ける。作り方は 3 通り: 「へ行く」・「へ向ける」と「動かす」・
+// 「x座標（y座標）を (マウスのx座標（y座標）) にする」
+const followsMouse = (...blocks) => [
+    {
+        type: 'uses',
+        trigger: { addedSprite: true },
+        blocks: blocks.map((block) => ({ ...block, count: KEEPS_RUNNING })),
+        together: true,
+    },
+];
+const ADDED_SPRITE_FOLLOWS_MOUSE = {
+    type: 'anyOf',
+    options: [
+        followsMouse({ opcode: 'motion_goto', args: { TO: '_mouse_' } }),
+        followsMouse({ opcode: 'motion_pointtowards', args: { TOWARDS: '_mouse_' } }, { opcode: 'motion_movesteps' }),
+        followsMouse(
+            { opcode: 'sensing_mousex' },
+            { opcode: 'motion_setx' },
+            { opcode: 'sensing_mousey' },
+            { opcode: 'motion_sety' },
+        ),
+    ],
+};
+// ほかのスプライトにふれたあとで、それまで言っていない言葉を言った（言う文字は何でもよい）。始めに「まて！」などと
+// 言ってもよい。「言う」が「もし」の外にあり、ふれる前から言っているものは通さない
+const TOUCHED = whenTrue('sensing_touchingobject');
+const SAYS_AFTER_TOUCHING = {
+    type: 'uses',
+    blocks: [
+        { opcode: TOUCHED, args: { TOUCHINGOBJECTMENU: TOUCHING_SPRITE } },
+        { opcode: SAY_OPCODES, args: { MESSAGE: /\S/ }, after: TOUCHED },
+    ],
+    together: true,
+};
 const CATCH_SAY = { ja: 'つかまえた！', 'ja-Hira': 'つかまえた！', en: 'Caught you!' };
 // locale ごとの言葉の表から、locale ごとの Ruby を作る
 const perLocale = (words, make) => Object.fromEntries(Object.entries(words).map(([locale, w]) => [locale, make(w)]));
@@ -1195,13 +1394,43 @@ const blocksLesson2 = defineLesson({
                 { target: HINT_TARGETS.STAGE, spotlight: true },
             ]),
             debug: debugTips('blocks-l2-chase', 2),
-            goal: [
+            taskParts: [
                 {
-                    type: 'uses',
-                    trigger: { hat: 'event_whenflagclicked' },
-                    blocks: [{ opcode: 'motion_pointtowards', args: { TOWARDS: '_mouse_' } }, 'motion_movesteps'],
+                    words: {
+                        ja: '緑の旗を押したら',
+                        'ja-Hira': 'みどりのはたをおしたら',
+                        en: 'When the green flag is clicked',
+                    },
+                    goal: [{ type: 'uses', trigger: FLAG_TRIGGER, blocks: [] }],
                 },
-                { type: 'moved' },
+                {
+                    words: {
+                        ja: 'ネコがマウスのポインターを',
+                        'ja-Hira': 'ネコがマウスのポインターを',
+                        en: 'chase the mouse pointer',
+                    },
+                    goal: [
+                        {
+                            type: 'uses',
+                            trigger: FLAG_TRIGGER,
+                            blocks: [{ opcode: 'motion_pointtowards', args: { TOWARDS: '_mouse_' } }],
+                        },
+                    ],
+                },
+                {
+                    words: { ja: 'ずっと追いかける', 'ja-Hira': 'ずっとおいかける', en: 'forever' },
+                    goal: [
+                        {
+                            type: 'uses',
+                            trigger: FLAG_TRIGGER,
+                            blocks: [
+                                { opcode: 'motion_pointtowards', args: { TOWARDS: '_mouse_' }, count: KEEPS_RUNNING },
+                                { opcode: 'motion_movesteps', count: KEEPS_RUNNING },
+                            ],
+                        },
+                        { type: 'moved' },
+                    ],
+                },
             ],
             code: CHASE_CODE,
         },
@@ -1254,11 +1483,24 @@ const blocksLesson2 = defineLesson({
             ]),
             debug: debugTips('blocks-l1-if', 3),
             // then と else の両方の「言う」が動いた = ちがうセリフを 2 種類言った
-            goal: [
+            taskParts: [
                 {
-                    type: 'uses',
-                    trigger: { hat: 'event_whenflagclicked' },
-                    blocks: ['sensing_touchingobject', { opcode: 'looks_say', distinct: 'MESSAGE', count: 2 }],
+                    words: {
+                        ja: 'マウスでネコにさわったら「くすぐったい！」、\nさわっていないときは「さわってみて」と言う',
+                        'ja-Hira':
+                            'マウスでネコにさわったら「くすぐったい！」、\nさわっていないときは「さわってみて」という',
+                        en: 'say "That tickles!" when the mouse touches it,\nand "Touch me" when it does not',
+                    },
+                    goal: [
+                        // 何で始めるかは文に無いので、きっかけは問わない
+                        {
+                            type: 'uses',
+                            blocks: [
+                                'sensing_touchingobject',
+                                { opcode: SAY_OPCODES, distinct: 'MESSAGE', count: 2 },
+                            ],
+                        },
+                    ],
                 },
             ],
             quiz: challengeQuiz('blocks-l1-if', 1),
@@ -1327,20 +1569,39 @@ const blocksLesson2 = defineLesson({
             ]),
             debug: debugTips('blocks-l1-ask-answer', 3),
             // 秒数は 3.217 のような小数のまま言う（四捨五入は入れない）
-            goal: [
+            taskParts: [
                 {
-                    type: 'uses',
-                    trigger: { hat: 'event_whenthisspriteclicked' },
-                    blocks: [
-                        'sensing_resettimer',
-                        'sensing_askandwait',
-                        'sensing_answer',
-                        'sensing_timer',
-                        { opcode: 'looks_sayforsecs', count: 2 },
-                    ],
-                    order: ['sensing_resettimer', 'sensing_askandwait'],
+                    words: { ja: 'ネコを押したら', 'ja-Hira': 'ネコをおしたら', en: 'when it is clicked' },
+                    goal: [{ type: 'uses', trigger: CLICK_TRIGGER, blocks: [] }],
                 },
-                { type: 'said', equalsAnswer: true },
+                {
+                    words: { ja: '名前を聞いて', 'ja-Hira': 'なまえをきいて', en: 'ask your name' },
+                    goal: [{ type: 'uses', trigger: CLICK_TRIGGER, blocks: ['sensing_askandwait'] }],
+                },
+                {
+                    words: { ja: '答えた名前', 'ja-Hira': 'こたえたなまえ', en: 'say the name' },
+                    goal: [{ type: 'said', includesAnswer: true }],
+                },
+                {
+                    words: {
+                        ja: '答えるまでにかかった秒数を言う',
+                        'ja-Hira': 'こたえるまでにかかったびょうすうをいう',
+                        en: 'how many seconds you took to answer',
+                    },
+                    goal: [
+                        {
+                            type: 'uses',
+                            trigger: CLICK_TRIGGER,
+                            blocks: [
+                                'sensing_resettimer',
+                                'sensing_askandwait',
+                                'sensing_timer',
+                                { opcode: SAY_OPCODES },
+                            ],
+                            order: ['sensing_resettimer', 'sensing_askandwait', 'sensing_timer'],
+                        },
+                    ],
+                },
             ],
             quiz: challengeQuiz('blocks-l1-ask-answer', 0),
             // 秒数を先に、名前をあとに言う。名前を言う 2 秒が、答えるまでの秒数に入らないようにするため
@@ -1413,9 +1674,36 @@ const blocksLesson2 = defineLesson({
             debug: debugTips('blocks-l1-quiz', 1),
             // 比べ方は Scratch と同じなので、全角の「７」は 7 と等しくない（「ちがいます」の側に入る）
             // ja-Hira の課題は「せいかいです」、en の課題は "Correct" / "Wrong" と書くので、どれで言っても数える
-            goal: [
-                { type: 'said', text: /^(正解です|せいかいです|correct)$/i, answer: { eq: 7 } },
-                { type: 'said', text: /^(ちがいます|wrong)$/i, answer: { ne: 7 } },
+            taskParts: [
+                {
+                    words: { ja: 'ネコを押したら', 'ja-Hira': 'ネコをおしたら', en: 'when it is clicked' },
+                    goal: [{ type: 'uses', trigger: CLICK_TRIGGER, blocks: [] }],
+                },
+                {
+                    words: { ja: '「4＋3＝？」と聞いて', 'ja-Hira': '「4＋3＝？」ときいて', en: 'ask "4+3=?"' },
+                    goal: [{ type: 'uses', trigger: CLICK_TRIGGER, blocks: ['sensing_askandwait'] }],
+                },
+                {
+                    words: { ja: '7 なら「正解です」', 'ja-Hira': '7 なら「せいかいです」', en: '"Correct" for 7' },
+                    goal: [
+                        {
+                            type: 'said',
+                            trigger: CLICK_TRIGGER,
+                            text: /^(正解です|せいかいです|correct)$/i,
+                            answer: { eq: 7 },
+                        },
+                    ],
+                },
+                {
+                    words: {
+                        ja: 'ちがえば「ちがいます」と言う',
+                        'ja-Hira': 'ちがえば「ちがいます」という',
+                        en: '"Wrong" for anything else',
+                    },
+                    goal: [
+                        { type: 'said', trigger: CLICK_TRIGGER, text: /^(ちがいます|wrong)$/i, answer: { ne: 7 } },
+                    ],
+                },
             ],
             code: {
                 ja:
@@ -1474,9 +1762,32 @@ const blocksLesson3 = defineLesson({
             // `$回数` はステージの変数 =「変数を作る」の既定（すべてのスプライト用）と同じ
             // ja-Hira のヒントは「かいすう」、en は「count」という変数を作ろうと書く。locale を途中で
             // 変えた作品（ja で作って en で開く等）でも通るよう、判定はどの名前でもよい
-            goal: [
-                { type: 'variable', name: ['回数', 'かいすう', 'count'], value: { gte: 3 } },
-                { type: 'said', equalsVariable: ['回数', 'かいすう', 'count'] },
+            taskParts: [
+                {
+                    words: {
+                        ja: 'ネコを押した回数を数えて',
+                        'ja-Hira': 'ネコをおしたかいすうをかぞえて',
+                        en: 'Count how many times the cat is clicked',
+                    },
+                    goal: [
+                        {
+                            type: 'uses',
+                            trigger: CLICK_TRIGGER,
+                            blocks: [{ opcode: ['data_changevariableby', 'data_setvariableto'] }],
+                        },
+                    ],
+                },
+                {
+                    words: { ja: 'その数を言う', 'ja-Hira': 'そのかずをいう', en: 'make it say the number' },
+                    goal: [
+                        // 変数の名前は問わない
+                        { type: 'said', text: { gte: 1, matches: /^\d+$/ }, equalsAnyVariable: true },
+                    ],
+                },
+                {
+                    words: { ja: '3 回押してみよう', 'ja-Hira': '3 かいおしてみよう', en: 'Try clicking it 3 times' },
+                    goal: [{ type: 'said', text: { gte: 3, matches: /^\d+$/ }, equalsAnyVariable: true }],
+                },
             ],
             quiz: challengeQuiz('blocks-l1-count', 1),
             code: {
@@ -1520,13 +1831,34 @@ const blocksLesson3 = defineLesson({
                 { target: HINT_TARGETS.STAGE },
             ]),
             debug: debugTips('blocks-l1-broadcast', 2),
-            goal: [
-                { type: 'sprites', min: 2 },
-                { type: 'uses', trigger: { hat: 'event_whenthisspriteclicked' }, blocks: ['event_broadcast'] },
+            taskParts: [
                 {
-                    type: 'uses',
-                    trigger: { hat: 'event_whenbroadcastreceived', sentBy: 'other' },
-                    blocks: ['looks_sayforsecs'],
+                    words: { ja: 'ペンギンを足して', 'ja-Hira': 'ペンギンをたして', en: 'Add a penguin' },
+                    goal: [{ type: 'sprites', min: 2 }],
+                },
+                {
+                    words: { ja: 'ネコを押したら', 'ja-Hira': 'ネコをおしたら', en: 'when the cat is clicked' },
+                    goal: [
+                        {
+                            type: 'uses',
+                            trigger: CLICK_TRIGGER,
+                            blocks: [{ opcode: ['event_broadcast', 'event_broadcastandwait'] }],
+                        },
+                    ],
+                },
+                {
+                    words: {
+                        ja: 'ペンギンが「やあ！」と言う',
+                        'ja-Hira': 'ペンギンが「やあ！」という',
+                        en: 'make the penguin say "Hi!"',
+                    },
+                    goal: [
+                        {
+                            type: 'uses',
+                            trigger: { hat: 'event_whenbroadcastreceived', sentBy: 'other' },
+                            blocks: [{ opcode: SAY_OPCODES }],
+                        },
+                    ],
                 },
             ],
             quiz: challengeQuiz('blocks-l1-broadcast', 2),
@@ -1589,18 +1921,45 @@ const blocksLesson3 = defineLesson({
                 { target: HINT_TARGETS.GREEN_FLAG, spotlight: true },
             ]),
             debug: debugTips('blocks-l3-catch', 2),
-            goal: [
-                { type: 'sprites', min: 2 },
+            taskParts: [
                 {
-                    type: 'uses',
-                    trigger: { hat: 'event_whenflagclicked' },
-                    blocks: [
-                        { opcode: 'motion_pointtowards', args: { TOWARDS: { ne: '_mouse_' } } },
-                        { opcode: 'sensing_touchingobject', args: { TOUCHINGOBJECTMENU: TOUCHING_SPRITE } },
+                    words: { ja: 'ネズミを足して', 'ja-Hira': 'ネズミをたして', en: 'Add a mouse' },
+                    goal: [{ type: 'sprites', min: 2 }],
+                },
+                {
+                    words: {
+                        ja: 'ネズミがマウスのポインターについていく',
+                        'ja-Hira': 'ネズミがマウスのポインターについていく',
+                        en: 'follows the mouse pointer',
+                    },
+                    goal: [ADDED_SPRITE_FOLLOWS_MOUSE],
+                },
+                {
+                    words: {
+                        ja: 'ネコはネズミを追いかけて',
+                        'ja-Hira': 'ネコはネズミをおいかけて',
+                        en: 'chase the mouse',
+                    },
+                    goal: [
+                        {
+                            type: 'uses',
+                            blocks: [
+                                { opcode: 'motion_pointtowards', args: { TOWARDS: { ne: '_mouse_' } } },
+                                'motion_movesteps',
+                            ],
+                            // 動いたのがネズミだけのものは数えない
+                            sameTarget: true,
+                        },
                     ],
                 },
-                // 言う文字は何でもよい
-                { type: 'said', text: /\S/ },
+                {
+                    words: {
+                        ja: 'つかまえたら「つかまえた！」と言う',
+                        'ja-Hira': 'つかまえたら「つかまえた！」という',
+                        en: 'say "Caught you!" when it catches it',
+                    },
+                    goal: [SAYS_AFTER_TOUCHING],
+                },
             ],
             // code はネコのプログラム。ネズミのプログラムは spriteCodes で入れる（いなければライブラリから足す）
             code: CATCH_CODE,
@@ -1641,12 +2000,26 @@ const blocksLesson3 = defineLesson({
                 { target: HINT_TARGETS.STAGE },
             ]),
             debug: debugTips('blocks-l1-speak', 1),
-            goal: [
-                { type: 'extension', id: 'text2speech' },
+            taskParts: [
                 {
-                    type: 'uses',
-                    trigger: { hat: 'event_whenthisspriteclicked' },
-                    blocks: ['text2speech_speakAndWait'],
+                    words: {
+                        ja: '拡張機能「音声合成」を足して',
+                        'ja-Hira': 'かくちょうきのう「おんせいごうせい」をたして',
+                        en: 'Add the "Text to Speech" extension',
+                    },
+                    goal: [{ type: 'extension', id: 'text2speech' }],
+                },
+                {
+                    words: { ja: 'ネコを押したら', 'ja-Hira': 'ネコをおしたら', en: 'when it is clicked' },
+                    goal: [{ type: 'uses', trigger: CLICK_TRIGGER, blocks: [] }],
+                },
+                {
+                    words: {
+                        ja: '「ボタンが押されました」としゃべる',
+                        'ja-Hira': '「ボタンがおされました」としゃべる',
+                        en: 'speak "The button was clicked"',
+                    },
+                    goal: [{ type: 'uses', trigger: CLICK_TRIGGER, blocks: ['text2speech_speakAndWait'] }],
                 },
             ],
             // 拡張機能を足す前に入れても、変換が音声合成を読み込む（target-applier）
@@ -1697,7 +2070,35 @@ const blocksLesson3 = defineLesson({
             debug: debugTips('blocks-l1-message-list', 3),
             // `$トーク` はステージのリスト =「リストを作る」の既定（すべてのスプライト用）と同じ。
             // en の課題はリスト "talk"・質問 "Message?" と書く（#1514）。判定はどちらのリストの名前でもよい
-            goal: [{ type: 'list', name: ['トーク', 'talk'], length: { gte: 3 }, itemsFromAnswers: true }],
+            taskParts: [
+                {
+                    words: { ja: 'ネコを押したら', 'ja-Hira': 'ネコをおしたら', en: 'When the cat is clicked' },
+                    goal: [{ type: 'uses', trigger: CLICK_TRIGGER, blocks: [] }],
+                },
+                {
+                    words: {
+                        ja: '「メッセージは？」と聞いて',
+                        'ja-Hira': '「メッセージは？」ときいて',
+                        en: 'ask "Message?"',
+                    },
+                    goal: [{ type: 'uses', trigger: CLICK_TRIGGER, blocks: ['sensing_askandwait'] }],
+                },
+                {
+                    words: {
+                        ja: '答えをリスト「トーク」にためよう',
+                        'ja-Hira': 'こたえをリスト「トーク」にためよう',
+                        en: 'keep the answers in the list "talk"',
+                    },
+                    goal: [
+                        // リストの名前は問わない
+                        { type: 'list', length: { gte: 1 }, itemsFromAnswers: true },
+                    ],
+                },
+                {
+                    words: { ja: '3 つためてみよう', 'ja-Hira': '3 つためてみよう', en: 'Try keeping 3' },
+                    goal: [{ type: 'list', length: { gte: 3 }, itemsFromAnswers: true }],
+                },
+            ],
             quiz: challengeQuiz('blocks-l1-message-list', 1),
             code: {
                 ja:

@@ -31,6 +31,8 @@ const SLOW_TESTS = {
     'test/unit/lib/lessons/challenge-goals-per-locale-rhythm.test.js': 57,
     'test/unit/lib/lessons/challenge-goals-per-locale-polygon.test.js': 48,
     'test/unit/lib/lessons/challenge-goals-task-parts.test.js': 6,
+    // Estimated from a local run: it runs 46 programs of the course on a VM.
+    'test/unit/lib/lessons/challenge-goals-programmer-parts.test.js': 52,
     // Estimated from a local run: it runs programs that do not meet the goal on a VM.
     'test/unit/lib/lessons/challenge-not-yet.test.js': 6,
     'test/unit/util/project-saver-hoc.test.jsx': 38,

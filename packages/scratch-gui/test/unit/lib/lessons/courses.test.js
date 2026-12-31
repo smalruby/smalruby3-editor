@@ -668,12 +668,8 @@ describe('lesson courses', () => {
                 '1 回しか調べないときは、「ずっと」の中に入っているか見よう。',
                 '日本語は、キーボードの「半角／全角」のキーで切りかえて入力しよう。ローマ字がむずかしければ、ちがう文字でもいいよ。',
             ]);
-            expect(c.goal).toEqual([
-                {
-                    type: 'uses',
-                    trigger: { hat: 'event_whenflagclicked' },
-                    blocks: ['sensing_touchingobject', { opcode: 'looks_say', distinct: 'MESSAGE', count: 2 }],
-                },
+            expect(c.taskParts.map(({ words }) => words.ja)).toEqual([
+                'マウスでネコにさわったら「くすぐったい！」、\nさわっていないときは「さわってみて」と言う',
             ]);
             expect(localizeCode(c.code, 'ja')).toBe(
                 'when_flag_clicked do\n  loop do\n    if touching?("_mouse_")\n      say("くすぐったい！")\n' +
@@ -722,20 +718,11 @@ describe('lesson courses', () => {
                 '秒数がとても大きいときは、「タイマーをリセット」が「聞いて待つ」の前にあるか見よう。',
                 '日本語は、キーボードの「半角／全角」のキーで切りかえて入力しよう。ローマ字がむずかしければ、ちがう文字でもいいよ。',
             ]);
-            expect(c.goal).toEqual([
-                {
-                    type: 'uses',
-                    trigger: { hat: 'event_whenthisspriteclicked' },
-                    blocks: [
-                        'sensing_resettimer',
-                        'sensing_askandwait',
-                        'sensing_answer',
-                        'sensing_timer',
-                        { opcode: 'looks_sayforsecs', count: 2 },
-                    ],
-                    order: ['sensing_resettimer', 'sensing_askandwait'],
-                },
-                { type: 'said', equalsAnswer: true },
+            expect(c.taskParts.map(({ words }) => words.ja)).toEqual([
+                'ネコを押したら',
+                '名前を聞いて',
+                '答えた名前',
+                '答えるまでにかかった秒数を言う',
             ]);
             expect(localizeCode(c.code, 'ja')).toBe(
                 'when_clicked do\n  timer.reset\n  ask("なまえは？")\n  say(timer.value + "秒でした", 2)\n' +
@@ -782,9 +769,11 @@ describe('lesson courses', () => {
             expect(c.debug.map(jaText)).toEqual([
                 'いつも「ちがいます」になるときは、「=」の左に「答え」、右に 7 が入っているか見よう。数は半角の 7 で入れよう。',
             ]);
-            expect(c.goal).toEqual([
-                { type: 'said', text: /^(正解です|せいかいです|correct)$/i, answer: { eq: 7 } },
-                { type: 'said', text: /^(ちがいます|wrong)$/i, answer: { ne: 7 } },
+            expect(c.taskParts.map(({ words }) => words.ja)).toEqual([
+                'ネコを押したら',
+                '「4＋3＝？」と聞いて',
+                '7 なら「正解です」',
+                'ちがえば「ちがいます」と言う',
             ]);
             expect(localizeCode(c.code, 'ja')).toBe(
                 'when_clicked do\n  ask("4+3=?")\n  if answer == 7\n    say("正解です", 2)\n  else\n' +
@@ -824,9 +813,10 @@ describe('lesson courses', () => {
             expect(c.debug.map(jaText)).toEqual([
                 '押すたびに 1 にもどるときは、「0 にする」が「このスプライトが押されたとき」のほうに入っていないか見よう。',
             ]);
-            expect(c.goal).toEqual([
-                { type: 'variable', name: ['回数', 'かいすう', 'count'], value: { gte: 3 } },
-                { type: 'said', equalsVariable: ['回数', 'かいすう', 'count'] },
+            expect(c.taskParts.map(({ words }) => words.ja)).toEqual([
+                'ネコを押した回数を数えて',
+                'その数を言う',
+                '3 回押してみよう',
             ]);
             expect(localizeCode(c.code, 'ja')).toBe(
                 'when_flag_clicked do\n  $回数 = 0\nend\n\nwhen_clicked do\n  $回数 += 1\n  say($回数)\nend\n',
@@ -880,14 +870,10 @@ describe('lesson courses', () => {
                 'ペンギンが言わないときは、「送る」と「受け取ったとき」のメッセージの名前が同じか見よう。',
                 'ペンギンのプログラムを、ネコに書いていないかも見よう。',
             ]);
-            expect(c.goal).toEqual([
-                { type: 'sprites', min: 2 },
-                { type: 'uses', trigger: { hat: 'event_whenthisspriteclicked' }, blocks: ['event_broadcast'] },
-                {
-                    type: 'uses',
-                    trigger: { hat: 'event_whenbroadcastreceived', sentBy: 'other' },
-                    blocks: ['looks_sayforsecs'],
-                },
+            expect(c.taskParts.map(({ words }) => words.ja)).toEqual([
+                'ペンギンを足して',
+                'ネコを押したら',
+                'ペンギンが「やあ！」と言う',
             ]);
             // code はネコ、ペンギンのプログラムは spriteCodes（ライブラリの「Penguin」）
             expect(localizeCode(c.code, 'ja')).toBe('when_clicked do\n  broadcast("あいさつ")\nend\n');
@@ -923,13 +909,10 @@ describe('lesson courses', () => {
             expect(c.debug.map(jaText)).toEqual([
                 '声が出ないときは、パソコンの音量を見よう。音声合成はインターネットにつながっていないと使えないよ。',
             ]);
-            expect(c.goal).toEqual([
-                { type: 'extension', id: 'text2speech' },
-                {
-                    type: 'uses',
-                    trigger: { hat: 'event_whenthisspriteclicked' },
-                    blocks: ['text2speech_speakAndWait'],
-                },
+            expect(c.taskParts.map(({ words }) => words.ja)).toEqual([
+                '拡張機能「音声合成」を足して',
+                'ネコを押したら',
+                '「ボタンが押されました」としゃべる',
             ]);
             expect(localizeCode(c.code, 'ja')).toBe(
                 'when_clicked do\n  text2speech.speak("ボタンが押されました")\nend\n',
@@ -972,8 +955,11 @@ describe('lesson courses', () => {
                 'それでも 1 つのときは、「すべてを削除する」が「このスプライトが押されたとき」のほうに入っていないか見よう。',
                 '「答え」という文字がたまるときは、丸い「答え」のブロックを入れたか見よう。',
             ]);
-            expect(c.goal).toEqual([
-                { type: 'list', name: ['トーク', 'talk'], length: { gte: 3 }, itemsFromAnswers: true },
+            expect(c.taskParts.map(({ words }) => words.ja)).toEqual([
+                'ネコを押したら',
+                '「メッセージは？」と聞いて',
+                '答えをリスト「トーク」にためよう',
+                '3 つためてみよう',
             ]);
             expect(localizeCode(c.code, 'ja')).toBe(
                 'when_flag_clicked do\n  $トーク.clear\nend\n\nwhen_clicked do\n  ask("メッセージは？")\n' +
@@ -1043,13 +1029,7 @@ describe('lesson courses', () => {
                 [KEYBOARD, null, true],
             ]);
             expect(c.debug).toHaveLength(2);
-            expect(c.goal).toEqual([
-                {
-                    type: 'uses',
-                    trigger: { hat: 'event_whenkeypressed', key: 'space' },
-                    blocks: [{ opcode: ['sound_playuntildone', 'sound_play'] }],
-                },
-            ]);
+            expect(c.taskParts.map(({ words }) => words.ja)).toEqual(['スペースキーを押したら', '「ニャー」と鳴く']);
             expect(localizeCode(c.code, 'ja')).toBe(
                 'when_key_pressed("space") do\n  play_until_done("ニャー")\nend\n',
             );
@@ -1073,17 +1053,9 @@ describe('lesson courses', () => {
                 [STAGE, null, false],
             ]);
             expect(c.debug).toHaveLength(2);
-            expect(c.goal).toEqual([
-                {
-                    type: 'uses',
-                    trigger: { hat: 'event_whenkeypressed', key: 'up arrow' },
-                    blocks: [{ opcode: 'motion_changeyby', args: { DY: { gt: 0 } } }],
-                },
-                {
-                    type: 'uses',
-                    trigger: { hat: 'event_whenkeypressed', key: 'down arrow' },
-                    blocks: [{ opcode: 'motion_changeyby', args: { DY: { lt: 0 } } }],
-                },
+            expect(c.taskParts.map(({ words }) => words.ja)).toEqual([
+                '上向き矢印キーで上へ',
+                '下向き矢印キーで下へ',
             ]);
             expect(localizeCode(c.code, 'ja')).toBe(
                 'when_key_pressed("up arrow") do\n  self.y += 10\nend\n\nwhen_key_pressed("down arrow") do\n  self.y += -10\nend\n',
@@ -1173,12 +1145,11 @@ describe('lesson courses', () => {
                 ...Array(7).fill(null),
             ]);
             expect(c.debug).toHaveLength(2);
-            expect(c.goal).toEqual([
-                {
-                    type: 'uses',
-                    trigger: { hat: 'event_whenkeypressed', key: '1', target: 'stage' },
-                    blocks: ['control_repeat', { opcode: 'looks_switchbackdropto', count: 6 }],
-                },
+            expect(c.taskParts.map(({ words }) => words.ja)).toEqual([
+                '1 のキーを押したら',
+                '「Canyon」という名前の背景',
+                '「Arctic」という名前の背景',
+                '3 回かわる',
             ]);
             // ステージのプログラムなので、「プログラムを入れる」はステージに入れる
             expect(c.codeTarget).toBe('stage');
@@ -1556,14 +1527,9 @@ describe('lesson courses', () => {
         });
 
         test('the goals accept what the code of every locale says (7: Correct / Wrong)', () => {
-            const [correct, wrong] = challenge('blocks-l1-quiz').goal;
+            const [correct, wrong] = challenge('blocks-l1-quiz').goal.filter(({ type }) => type === 'said');
             ['正解です', 'せいかいです', 'Correct'].forEach((text) => expect(correct.text.test(text)).toBe(true));
             ['ちがいます', 'Wrong'].forEach((text) => expect(wrong.text.test(text)).toBe(true));
-            const count = challenge('blocks-l1-count').goal;
-            expect(count[0].name).toEqual(expect.arrayContaining(['回数', 'かいすう', 'count']));
-            expect(count[1].equalsVariable).toEqual(expect.arrayContaining(['回数', 'かいすう', 'count']));
-            const talk = challenge('blocks-l1-message-list').goal[0];
-            expect(talk.name).toEqual(expect.arrayContaining(['トーク', 'talk']));
         });
 
         test.each(['ja', 'ja-Hira', 'en'])(
@@ -3115,20 +3081,7 @@ describe('lesson 0 "スモウルビーをたんけんしよう" (#2134)', () => 
         const goals = Object.fromEntries(lesson0.challenges.map((c) => [c.id, c.goal]));
         expect(goals['blocks-l0-drag-cat']).toEqual([{ type: 'moved' }]);
         expect(goals['blocks-l0-click-block'][0].trigger).toEqual({ click: 'palette' });
-        expect(goals['blocks-l0-snap'][0]).toEqual(
-            expect.objectContaining({ trigger: { click: 'codeArea' }, together: true }),
-        );
-        expect(goals['blocks-l0-flag'][0].trigger).toEqual({ hat: 'event_whenflagclicked' });
-        expect(goals['blocks-l0-change-number']).toEqual([
-            {
-                type: 'uses',
-                trigger: { click: 'any' },
-                blocks: [
-                    { opcode: 'motion_turnright', args: { DEGREES: { ne: 15 } } },
-                    { opcode: 'motion_goto', args: { TO: { ne: '_mouse_' } } },
-                ],
-            },
-        ]);
+        expect(goals['blocks-l0-snap'].map(({ trigger }) => trigger)).toEqual(Array(3).fill({ click: 'codeArea' }));
         // さいごにルビータブを開く（プログラムの書き方が 2 つあることを見る・#2805）
         expect(goals['blocks-l0-tabs']).toEqual([
             { type: 'currentCostume', number: 2 },
@@ -3348,13 +3301,10 @@ describe('kyou-kara-programmer: what chapter 1 of the book teaches (#2805)', () 
             '「マウスのポインターへ向ける」の下に、青い「10 歩動かす」をくっつけよう。\n向いて進むのをずっとくり返すから、追いかけるよ。',
             '緑の旗を押して、マウスをステージの上で動かそう。ネコがマウスを追いかければ OK。\n止めるときは、赤い●の停止ボタンを押そう。',
         ]);
-        expect(c.goal).toEqual([
-            {
-                type: 'uses',
-                trigger: { hat: 'event_whenflagclicked' },
-                blocks: [{ opcode: 'motion_pointtowards', args: { TOWARDS: '_mouse_' } }, 'motion_movesteps'],
-            },
-            { type: 'moved' },
+        expect(c.taskParts.map(({ words }) => words.ja)).toEqual([
+            '緑の旗を押したら',
+            'ネコがマウスのポインターを',
+            'ずっと追いかける',
         ]);
         expect(validateGoal(c.goal)).toEqual([]);
         expect(c.code).toBe(
@@ -3410,25 +3360,16 @@ describe('kyou-kara-programmer: what chapter 1 of the book teaches (#2805)', () 
         ]);
         // 「うまく動かないとき」のページも、ヒント 11 とブロックの表示と同じ書き方で言う
         expect(ja['gui.lessons.challenge.blocks-l3-catch.debug1']).toContain('「に触れた」');
-        expect(c.goal).toEqual([
-            { type: 'sprites', min: 2 },
-            {
-                type: 'uses',
-                trigger: { hat: 'event_whenflagclicked' },
-                blocks: [
-                    { opcode: 'motion_pointtowards', args: { TOWARDS: { ne: '_mouse_' } } },
-                    { opcode: 'sensing_touchingobject', args: { TOUCHINGOBJECTMENU: /^(?!_mouse_$|_edge_$)/ } },
-                ],
-            },
-            { type: 'said', text: /\S/ },
+        expect(c.taskParts.map(({ words }) => words.ja)).toEqual([
+            'ネズミを足して',
+            'ネズミがマウスのポインターについていく',
+            'ネコはネズミを追いかけて',
+            'つかまえたら「つかまえた！」と言う',
         ]);
         expect(validateGoal(c.goal)).toEqual([]);
         // 「にふれた」の相手はスプライトだけ（マウスのポインター・端では通さない）
-        const touching = c.goal[1].blocks[1].args.TOUCHINGOBJECTMENU;
+        const touching = c.taskParts[3].goal[0].blocks[0].args.TOUCHINGOBJECTMENU;
         expect(['Mouse1', '_mouse_', '_edge_'].map((name) => touching.test(name))).toEqual([true, false, false]);
-        // 言う文字は何でもよい（ローマ字をまだ習っていない子のため）
-        expect(c.goal[2].text.test('ねこ')).toBe(true);
-        expect(c.goal[2].text.test('')).toBe(false);
         expect(c.spriteCodes).toEqual([
             { sprite: 'Mouse1', code: 'when_flag_clicked do\n  loop do\n    go_to("_mouse_")\n  end\nend\n' },
         ]);

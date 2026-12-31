@@ -77,6 +77,14 @@ const MAX_SENSOR_READS = 1000;
 // 標準の「送る」と同じ BROADCAST_OPTION（goal-monitor でメッセージ名にする）。
 const BROADCAST_OPCODES = new Set(['event_broadcast', 'event_broadcastandwait', 'meshV2_broadcastWithValue']);
 
+/**
+ * 調べるブロックが「はい」と答えたことを表す名前（`uses` の blocks・order の opcode に書く）。goal-monitor.js が、
+ * 「（ ）に触れた」が「はい」のときに、動いた記録とは別に、この名前で記録する。
+ * @param {string} opcode - 調べるブロックの opcode。
+ * @returns {string} 名前。
+ */
+export const whenTrue = (opcode) => `${opcode}=true`;
+
 // 問いを出すブロック（答えと問いの文を対にする）
 const ASK_OPCODES = new Set(['sensing_askandwait']);
 
@@ -184,6 +192,8 @@ const describeStart = (facts, info) => {
         },
         targetId: isUnset(info.targetId) ? null : info.targetId,
         isStage: Boolean(info.isStage),
+        // 見張りを始めたあとに足したスプライトか
+        isAdded: Boolean(info.isAdded),
         // メッセージを受け取ったスクリプトなら、送ったターゲット id（「別のスプライトから」の判定用）
         broadcaster: null,
     };
@@ -207,7 +217,7 @@ export const recordStart = (facts, info) => {
 /**
  * スクリプトの実行（スレッド）を 1 つ始める。
  * @param {object} facts - facts。
- * @param {object} info - `{trigger: {hat, fields, stackClick, palette}, targetId, isStage}`。
+ * @param {object} info - `{trigger: {hat, fields, stackClick, palette}, targetId, isStage, isAdded}`。
  *   `fields` はハットのフィールド名 → 値（例: `{KEY_OPTION: 'space'}`）。`palette` はパレット（ブロックを
  *   置かずに）でブロックを押して動かしたか（stackClick のときだけ意味がある）。
  * @returns {object} run（recordExecution に渡す）。
@@ -243,7 +253,7 @@ export const recordExecution = (facts, run, opcode, args) => {
         if (seen) {
             seen.count += 1;
         } else if (op.argsSeen.size < MAX_ARGS_SEEN) {
-            op.argsSeen.set(key, { args: { ...args }, count: 1 });
+            op.argsSeen.set(key, { args: { ...args }, count: 1, first: op.last });
         }
         if (ASK_OPCODES.has(opcode) && !isUnset(args.QUESTION)) facts.lastQuestion = String(args.QUESTION);
         if (BROADCAST_OPCODES.has(opcode) && !isUnset(args.BROADCAST_OPTION)) {
@@ -375,6 +385,7 @@ const triggerMatches = (trigger, run) => {
     }
     if (trigger.target === 'stage' && !run.isStage) return false;
     if (trigger.target === 'sprite' && run.isStage) return false;
+    if (trigger.addedSprite && !run.isAdded) return false;
     if (trigger.sentBy === 'other' && !(run.broadcaster !== null && run.broadcaster !== run.targetId)) return false;
     // この作品のスクリプトが送っていない合図（メッシュでほかのノード・練習相手から届いた）。メッシュで届いた合図は
     // 「送る」のブロックを通らないので送り手が記録されない（broadcaster が null）。自分で一度でも送った名前は、
@@ -391,6 +402,14 @@ const argsMatch = (matchers, args) =>
 // opcode は 1 つか、どれでもよい opcode の配列（「送る」「送って待つ」「値つきで送る」のどれで送ってもよい、など）
 const entryOpcodes = (entry) => (Array.isArray(entry.opcode) ? entry.opcode : [entry.opcode]);
 
+// order の要素は opcode 1 つか、どれでもよい opcode の配列（その中でいちばん先に動いたものを見る）
+const firstRunOf = (opcodes, run) =>
+    Math.min(
+        ...(Array.isArray(opcodes) ? opcodes : [opcodes]).map((opcode) =>
+            run.ops[opcode] ? run.ops[opcode].first : Infinity,
+        ),
+    );
+
 const blockEntrySatisfiedByRun = (entry, run) => {
     const ops = entryOpcodes(entry)
         .map((opcode) => run.ops[opcode])
@@ -403,24 +422,18 @@ const blockEntrySatisfiedByRun = (entry, run) => {
         return values.size >= need;
     }
     if (entry.args) {
+        // after: その引数で初めて動いたのが、決めた opcode が動いたあと（前から言っていた言葉は数えない）
+        const from = isUnset(entry.after) ? -1 : firstRunOf(entry.after, run);
         let count = 0;
         ops.forEach((op) =>
             op.argsSeen.forEach((seen) => {
-                if (argsMatch(entry.args, seen.args)) count += seen.count;
+                if (seen.first > from && argsMatch(entry.args, seen.args)) count += seen.count;
             }),
         );
         return count >= need;
     }
     return ops.reduce((sum, op) => sum + op.count, 0) >= need;
 };
-
-// order の要素は opcode 1 つか、どれでもよい opcode の配列（その中でいちばん先に動いたものを見る）
-const firstRunOf = (opcodes, run) =>
-    Math.min(
-        ...(Array.isArray(opcodes) ? opcodes : [opcodes]).map((opcode) =>
-            run.ops[opcode] ? run.ops[opcode].first : Infinity,
-        ),
-    );
 
 const orderSatisfiedByRun = (order, run) => {
     for (let i = 0; i + 1 < order.length; i += 1) {
@@ -433,6 +446,15 @@ const orderSatisfiedByRun = (order, run) => {
 // 決めた runs（きっかけに合うスクリプトの実行）の中で、blocks と order を満たしたか
 const usesSatisfiedByRuns = (condition, runs) => {
     if (runs.length === 0) return false;
+    // sameTarget: 同じスプライトのスクリプトだけで満たす（スクリプトは分かれていてもよい）
+    if (condition.sameTarget) {
+        return [...new Set(runs.map((run) => run.targetId))].some((id) =>
+            usesSatisfiedByRuns(
+                { ...condition, sameTarget: false },
+                runs.filter((run) => run.targetId === id),
+            ),
+        );
+    }
     const entries = (condition.blocks || []).map(normalizeBlockEntry);
     // together: 全部のブロックが 1 回の実行（スレッド 1 本）の中で動いた（= つながっている）
     if (condition.together) {
@@ -503,6 +525,13 @@ const evaluateSaid = (condition, facts) =>
         if (condition.target === 'sprite' && say.isStage) return false;
         if (!isUnset(condition.text) && !matchValue(condition.text, say.text)) return false;
         if (condition.equalsAnswer && (isUnset(say.answer) || compareValues(say.text, say.answer) !== 0)) {
+            return false;
+        }
+        if (condition.includesAnswer && (!say.answer || !say.text.includes(say.answer))) return false;
+        if (
+            condition.equalsAnyVariable &&
+            !Object.values(say.variables).some((value) => compareValues(say.text, value) === 0)
+        ) {
             return false;
         }
         if (!isUnset(condition.equalsVariable)) {
@@ -612,21 +641,23 @@ const itemsAnsweredWrong = (spec, facts, snapshot, items) => {
 const listMatches = (condition, facts, variable, snapshot) => {
     if (!Array.isArray(variable.value)) return false;
     const items = variable.value;
-    if (!isUnset(condition.length) && !matchValue(condition.length, items.length)) return false;
-    if (condition.itemsFromAnswers) {
-        const answers = new Set(facts.answers);
-        if (items.length === 0 || !items.every((item) => answers.has(String(item)))) return false;
-    }
+    // itemsFromAnswers: 答えの項目だけを数える。読みこんだ作品や、直す前のプログラムがためたものが残っていてもよい
+    const answers = condition.itemsFromAnswers ? new Set(facts.answers) : null;
+    const counted = answers ? items.filter((item) => answers.has(String(item))) : items;
+    if (answers && counted.length === 0) return false;
+    if (!isUnset(condition.length) && !matchValue(condition.length, counted.length)) return false;
     if (condition.wrongAnswers) {
         if (items.length === 0 || !itemsAnsweredWrong(condition.wrongAnswers, facts, snapshot, items)) return false;
     }
     return true;
 };
 
+// `name` を書かない（`itemsFromAnswers` のときだけ）なら、どの名前のリストでもよい
 const evaluateList = (condition, facts, snapshot) =>
-    findVariables(snapshot, condition.name, 'list').some((variable) =>
-        listMatches(condition, facts, variable, snapshot),
-    );
+    (isUnset(condition.name)
+        ? (snapshot.variables || []).filter((v) => v.type === 'list')
+        : findVariables(snapshot, condition.name, 'list')
+    ).some((variable) => listMatches(condition, facts, variable, snapshot));
 
 const evaluateSprites = (condition, snapshot) => (snapshot.spriteCount || 0) >= (condition.min || 1);
 
@@ -834,6 +865,9 @@ const validateTrigger = (trigger, at) => {
     if (!isUnset(trigger.target) && !['stage', 'sprite'].includes(trigger.target)) {
         errors.push(`${at}: trigger.target must be 'stage' or 'sprite'`);
     }
+    if (!isUnset(trigger.addedSprite) && trigger.addedSprite !== true) {
+        errors.push(`${at}: trigger.addedSprite must be true`);
+    }
     if (!isUnset(trigger.sentBy) && !['other', 'remote'].includes(trigger.sentBy)) {
         errors.push(`${at}: trigger.sentBy must be 'other' or 'remote'`);
     }
@@ -947,6 +981,9 @@ const validateConditions = (goal, path) => {
                     if (!isUnset(e.distinct) && typeof e.distinct !== 'string') {
                         errors.push(`${at}.blocks[${i}]: distinct must be an argument name`);
                     }
+                    if (!isUnset(e.after) && !(typeof e.after === 'string' && e.args)) {
+                        errors.push(`${at}.blocks[${i}]: after must be an opcode, with args`);
+                    }
                 });
                 if (!isUnset(condition.order) && !Array.isArray(condition.order)) {
                     errors.push(`${at}: order must be an array of opcodes`);
@@ -956,6 +993,9 @@ const validateConditions = (goal, path) => {
                 }
                 if (!isUnset(condition.together) && typeof condition.together !== 'boolean') {
                     errors.push(`${at}: uses.together must be true or false`);
+                }
+                if (!isUnset(condition.sameTarget) && typeof condition.sameTarget !== 'boolean') {
+                    errors.push(`${at}: uses.sameTarget must be true or false`);
                 }
                 errors.push(...validateTrigger(condition.trigger, at));
                 break;
@@ -967,11 +1007,15 @@ const validateConditions = (goal, path) => {
                 if (
                     isUnset(condition.text) &&
                     !condition.equalsAnswer &&
+                    !condition.includesAnswer &&
+                    !condition.equalsAnyVariable &&
                     isUnset(condition.equalsVariable) &&
                     isUnset(condition.answer) &&
                     isUnset(condition.variable)
                 ) {
-                    errors.push(`${at}: said needs text, equalsAnswer, equalsVariable, answer or variable`);
+                    errors.push(
+                        `${at}: said needs text, equalsAnswer, includesAnswer, equalsVariable, equalsAnyVariable, answer or variable`,
+                    );
                 }
                 if (!isUnset(condition.remoteValue) && typeof condition.remoteValue !== 'boolean') {
                     errors.push(`${at}: said.remoteValue must be true or false`);
@@ -1010,7 +1054,9 @@ const validateConditions = (goal, path) => {
                 }
                 break;
             case 'list':
-                if (!isVariableName(condition.name)) errors.push(`${at}: list.name is required`);
+                if (!isVariableName(condition.name) && !(isUnset(condition.name) && condition.itemsFromAnswers)) {
+                    errors.push(`${at}: list.name is required`);
+                }
                 if (!isMatcher(condition.length)) errors.push(`${at}: list.length must be a matcher`);
                 if (
                     !isUnset(condition.wrongAnswers) &&

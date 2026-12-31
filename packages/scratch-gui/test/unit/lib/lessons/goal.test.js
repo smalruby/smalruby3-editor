@@ -815,7 +815,7 @@ describe('validateGoal', () => {
             'goal[1]: uses.blocks must be a non-empty array',
             'goal[2].blocks[0]: opcode is required',
             "goal[2]: trigger.target must be 'stage' or 'sprite'",
-            'goal[3]: said needs text, equalsAnswer, equalsVariable, answer or variable',
+            'goal[3]: said needs text, equalsAnswer, includesAnswer, equalsVariable, equalsAnyVariable, answer or variable',
             'goal[4]: variable.name is required',
             'goal[5]: sprites.min must be a positive integer',
             'goal[6]: costumes.added must be a positive integer',
@@ -905,6 +905,93 @@ describe('the trigger alone, and order with alternatives (#5856)', () => {
         ]);
         expect(validateGoal([{ ...triggerOnly, not: true }])).toEqual([
             'goal[0]: uses without blocks cannot have not, together or order',
+        ]);
+    });
+});
+
+describe('conditions that do not ask for a name (#5860)', () => {
+    const says = (text, { answer, variables = {} } = {}) => {
+        const facts = createFacts();
+        if (typeof answer !== 'undefined') recordAnswer(facts, answer);
+        recordSay(facts, { targetId: 'cat', text, variables });
+        return facts;
+    };
+
+    test('said.includesAnswer: the last answer is in the words, and it is not empty', () => {
+        const goal = [{ type: 'said', includesAnswer: true }];
+        expect(satisfied(goal, says('たろうは3秒', { answer: 'たろう' }))).toBe(true);
+        expect(satisfied(goal, says('答え', { answer: 'たろう' }))).toBe(false);
+        expect(satisfied(goal, says('たろう'))).toBe(false);
+        expect(satisfied(goal, says('3秒', { answer: '' }))).toBe(false);
+    });
+
+    test('said.equalsAnyVariable: the words are the value of some variable', () => {
+        const goal = [{ type: 'said', equalsAnyVariable: true }];
+        expect(satisfied(goal, says('3', { variables: { a: 0, b: 3 } }))).toBe(true);
+        expect(satisfied(goal, says('4', { variables: { a: 0, b: 3 } }))).toBe(false);
+        expect(satisfied(goal, says('4'))).toBe(false);
+    });
+
+    test('a list without a name is any list whose items are the answers', () => {
+        const goal = [{ type: 'list', length: { gte: 1 }, itemsFromAnswers: true }];
+        const list = (value, type = 'list') => snapshot({ variables: [{ name: 'x', type, value, isStage: true }] });
+        expect(satisfied(goal, says('a', { answer: 'a' }), list(['a']))).toBe(true);
+        expect(satisfied(goal, says('a', { answer: 'a' }), list(['b']))).toBe(false);
+        expect(satisfied(goal, says('a', { answer: 'a' }), list('a', ''))).toBe(false);
+        expect(validateGoal(goal)).toEqual([]);
+        expect(validateGoal([{ type: 'list', length: 3 }])).toEqual(['goal[0]: list.name is required']);
+    });
+
+    test('a list counts only the items that are the answers (old items may stay)', () => {
+        const goal = [{ type: 'list', length: { gte: 2 }, itemsFromAnswers: true }];
+        const facts = says('a', { answer: 'a' });
+        recordAnswer(facts, 'b');
+        const list = (value) => snapshot({ variables: [{ name: 'x', type: 'list', value, isStage: true }] });
+        expect(satisfied(goal, facts, list(['old', 'a']))).toBe(false);
+        expect(satisfied(goal, facts, list(['old', 'a', 'b']))).toBe(true);
+    });
+
+    test('uses.sameTarget: the blocks ran in the scripts of one sprite', () => {
+        const goal = [{ type: 'uses', blocks: ['motion_pointtowards', 'motion_movesteps'], sameTarget: true }];
+        const facts = createFacts();
+        run(facts, flag, [['motion_pointtowards']]);
+        run(facts, flag, [['motion_movesteps']], { targetId: 'mouse' });
+        expect(satisfied(goal, facts)).toBe(false);
+        run(facts, flag, [['motion_movesteps']]);
+        expect(satisfied(goal, facts)).toBe(true);
+        expect(validateGoal(goal)).toEqual([]);
+        expect(validateGoal([{ ...goal[0], sameTarget: 'cat' }])).toEqual([
+            'goal[0]: uses.sameTarget must be true or false',
+        ]);
+    });
+
+    test('blocks.after: the words were said for the first time after the other block', () => {
+        const goal = [{ type: 'uses', blocks: [{ opcode: 'looks_say', args: { MESSAGE: /./ }, after: 'touched' }] }];
+        const says2 = (...ops) => {
+            const facts = createFacts();
+            run(facts, flag, ops);
+            return facts;
+        };
+        const say = (MESSAGE) => ['looks_say', { MESSAGE }];
+        expect(satisfied(goal, says2(say('a')))).toBe(false);
+        expect(satisfied(goal, says2(say('a'), ['touched'], say('a')))).toBe(false);
+        expect(satisfied(goal, says2(say('a'), ['touched'], say('b')))).toBe(true);
+        expect(validateGoal(goal)).toEqual([]);
+        expect(validateGoal([{ type: 'uses', blocks: [{ opcode: 'looks_say', after: 'touched' }] }])).toEqual([
+            'goal[0].blocks[0]: after must be an opcode, with args',
+        ]);
+    });
+
+    test('trigger.addedSprite: only a sprite that was added after the start', () => {
+        const goal = [{ type: 'uses', trigger: { addedSprite: true }, blocks: ['motion_goto'] }];
+        const facts = createFacts();
+        run(facts, flag, [['motion_goto']]);
+        expect(satisfied(goal, facts)).toBe(false);
+        run(facts, flag, [['motion_goto']], { targetId: 'mouse', isAdded: true });
+        expect(satisfied(goal, facts)).toBe(true);
+        expect(validateGoal(goal)).toEqual([]);
+        expect(validateGoal([{ type: 'uses', trigger: { addedSprite: 'cat' }, blocks: ['motion_goto'] }])).toEqual([
+            'goal[0]: trigger.addedSprite must be true',
         ]);
     });
 });

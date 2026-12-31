@@ -27,6 +27,7 @@ import {
     recordSay,
     recordStart,
     startRun,
+    whenTrue,
 } from './goal';
 import { createTaskPartsTracker } from './task-parts';
 import { createTryWatch, isAsking } from './try-watch';
@@ -229,6 +230,9 @@ const MUSIC_TIMED_OPCODES = new Set(['music_playDrumForBeats', 'music_restForBea
 const isWaitingRecall = (opcode, util) =>
     MUSIC_TIMED_OPCODES.has(opcode) && Boolean(util.stackFrame && util.stackFrame.timer);
 
+// 「はい」と答えたことも記録するブロック（「〜したら言う」が、したあとに言ったかを見る。goal.js の whenTrue）
+const TRUE_OPCODES = new Set(['sensing_touchingobject']);
+
 // ブロックの「送る」メッセージの名前（▼ の影ブロックの BROADCAST_OPTION）。レポーターを入れているなど
 // 分からないときは null
 const blockMessageName = (container, block) => {
@@ -319,10 +323,20 @@ export const attachGoalMonitor = (
     // 命令を出すと、ゴールした状態が届く）なので見ない。見張りを始めたときにゲームが無ければ、次に届くゲームは新しい
     let koshienFresh = !(runtime.koshienMockState && runtime.koshienMockState.game);
 
+    // スレッドの始まりと、見張りを始めたあとに足したスプライトのものか（クローンは、もとのスプライトで見る）
+    const describe = (thread) => {
+        const { target } = thread;
+        const original = target && target.sprite && target.sprite.clones ? target.sprite.clones[0] : target;
+        return {
+            ...describeThread(thread, runtime),
+            isAdded: Boolean(original) && !(original.id in baselineCostumes),
+        };
+    };
+
     const runFor = (thread) => {
         let run = runs.get(thread);
         if (!run) {
-            run = startRun(facts, describeThread(thread, runtime));
+            run = startRun(facts, describe(thread));
             runs.set(thread, run);
         }
         return run;
@@ -338,6 +352,12 @@ export const attachGoalMonitor = (
         recordExecution(facts, run, opcode, copyArgs(args));
         lastRun = run;
         dirty = true;
+    };
+
+    const onResult = (opcode, args, util, result) => {
+        const thread = util && util.thread;
+        if (result !== true || !TRUE_OPCODES.has(opcode) || !thread || thread.updateMonitor) return;
+        recordExecution(facts, runFor(thread), whenTrue(opcode), copyArgs(args));
     };
 
     const onSay = (target, type, text) => {
@@ -366,7 +386,7 @@ export const attachGoalMonitor = (
 
     const onStart = (thread) => {
         if (!thread || thread.updateMonitor) return;
-        const start = describeThread(thread, runtime);
+        const start = describe(thread);
         // 関数を持つハット（「音量 > 10 のとき」など）は、毎回スレッドを作ってから、動くかを自分で決める。まだ始まりではない
         if (typeof runtime.getOpcodeFunction(start.trigger.hat) === 'function') return;
         recordStart(facts, start);
@@ -427,7 +447,7 @@ export const attachGoalMonitor = (
         dirty = true;
     };
 
-    const unhook = hookOpcodeExecution(runtime, onExecute);
+    const unhook = hookOpcodeExecution(runtime, onExecute, onResult);
     const unhookStart = hookThreadStart(runtime, onStart);
     const unhookClick = tryWatch ? hookSpriteClick(runtime, tryWatch.sprite) : null;
     resetExecuteCaches(runtime);
