@@ -6284,7 +6284,8 @@ $seat-tile-min: 36px;
     outline-offset: 2px;
 }
 
-/* The class「技術 2年1組」: only the name is cut when it is long, so the section can always be read. */
+/* The class「技術 2年1組」: only the name is cut when it is long, so the section can always be read
+   (under 1024px a long section is cut too, below). */
 .breadcrumb-class {
     display: inline-flex;
     gap: 0.35rem;
@@ -6333,6 +6334,39 @@ $seat-tile-min: 36px;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
+}
+
+/* Under 1024px the whole path is in the header (#5595). What the heading of the screen shows too is cut
+   first: the current place, then the places above it. The class comes last, its name before its section. */
+@media (max-width: 1023px) {
+    .breadcrumb-current {
+        flex-shrink: 10000;
+        min-width: 5rem;
+    }
+
+    /* Below an assignment (4 places): the English words leave less room at 667px. */
+    .breadcrumb-link ~ .breadcrumb-link ~ .breadcrumb-link ~ .breadcrumb-current {
+        min-width: 3rem;
+    }
+
+    .breadcrumb-link {
+        flex-shrink: 100;
+    }
+
+    .breadcrumb-link.breadcrumb-class {
+        flex-shrink: 1;
+    }
+
+    /* Room for a character and「…」: with less,「技術」looks like a class named「技」. */
+    .breadcrumb-class-name {
+        flex-shrink: 10000;
+        min-width: 2em;
+    }
+
+    .breadcrumb-class-detail {
+        flex-shrink: 1;
+        min-width: 0;
+    }
 }
 
 /* セカンダリ = 白地 + 中立の枠線（評価画面に統一・#1122）。 */

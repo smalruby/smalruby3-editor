@@ -522,11 +522,15 @@
  *
  * ヘッダーの中の項目（.header-item-title など）と見出しの画像（.header-image）は外す。クラスの名前が
  * modal_header で始まるので、外さないと z-index が付き、その下になった「もどる」や「ヘルプ」が押せなくなる。
+ * クラス管理のヘッダーの中のもの（classroom-teacher-modal_header-path など）も、名前の途中が合うので外す。外さないと
+ * クラス名・課題名が縮まず、お知らせのベルと名前のボタンが画面の外に出る（#5595）。
  */
 :global(
     body.smalruby-mobile-mode
         [class*='modal_modal-content']
-        [class*='modal_header']:not([class*='modal_header-item']):not([class*='modal_header-image'])
+        [class*='modal_header']:not([class*='modal_header-item']):not([class*='modal_header-image']):not(
+            [class*='classroom-teacher-modal_header-']
+        )
 ) {
     position: sticky !important;
     top: 0 !important;

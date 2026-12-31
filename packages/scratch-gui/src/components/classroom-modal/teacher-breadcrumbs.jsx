@@ -133,7 +133,7 @@ const BreadcrumbList = ({ items }) => {
 
 const itemsShape = PropTypes.arrayOf(
     PropTypes.shape({
-        /** The class (`classCrumb`): its name is cut, its section is not. */
+        /** The class (`classCrumb`): its name is cut before its section. */
         isClass: PropTypes.bool,
         label: PropTypes.node.isRequired,
         onClick: PropTypes.func,

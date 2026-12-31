@@ -35,7 +35,7 @@ const formatClassLabel = (group, intl) => {
 
 /**
  * The class in the purple header of class management (#5832): the name, and the part that tells the classes
- * apart — the section, or the school year for a class without one. Only the name may be cut when it is long.
+ * apart — the section, or the school year for a class without one. The name is cut first when it is long.
  * @param {object} group - class summary ({name, year, section})
  * @param {object} intl - react-intl object
  * @returns {{name: string, detail: string}} e.g. {name: '技術', detail: '2年1組'}
