@@ -142,6 +142,17 @@ describe('課題の状況パネルのメッシュ (#5763)', () => {
         expect(tag().textContent).toBe('メッシュ 0 / 27');
     });
 
+    test('出したまま日が変わっても、そのあと全員が切れて消えない (A2)', async () => {
+        jest.setSystemTime(new Date('2026-12-07T14:59:45Z')); // 23:59:45 in Japan
+        mockFetchNodes.mockResolvedValue(nodes(1));
+        await renderPanel();
+        await nextRead();
+        expect(tag().textContent).toBe('メッシュ 1 / 27');
+        mockFetchNodes.mockResolvedValue([]);
+        await nextRead();
+        expect(tag().textContent).toBe('メッシュ 0 / 27');
+    });
+
     test.each([
         ['メッシュを使わない', () => mockFetchNodes.mockResolvedValue([])],
         ['読めない', () => mockFetchNodes.mockRejectedValue(new Error('down'))],
