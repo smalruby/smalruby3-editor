@@ -4,7 +4,7 @@
  * サーバーの答えを止めておき、途中の画面を 1300×600 と 667×320 で見る:
  *   - タブ・✕・［キャンセル］・クラス名・「クラス管理」・お知らせの 1 件・「お知らせを開く」が押せず、薄く見える
  *   - 「← エディタに戻る」は押せて、戻しても同じ画面のまま押せない。答えが届いたら［授業］の一覧と知らせ
- *   - 途中でも、Tab で「← エディタに戻る」→ ベル → アバター → 本文と進み、Shift+Tab で戻れる。押せないタブには入らない (#5930)。
+ *   - 途中でも、Tab で「← エディタに戻る」→ ベル → アバター → 本文と進み（アーカイブの途中は本文に押せるものが無く、先頭へ回る）、Shift+Tab で戻れる。押せないタブには入らない (#5930)。
  *     途中でないときは、Tab で選ばれたタブ 1 つ（クラスの設定では先頭）に入り、矢印・Home・End・Enter で動く。
  *     react-modal は Safari のとき Tab を自分で動かすので、Safari と Chrome の UA の両方で見る
  *   - 作れなかったとき・アーカイブできなかったときは、すぐ押せる。アーカイブできたらクラス一覧
@@ -161,13 +161,17 @@ const eachAgentAndSize = async (check) => {
     }
     await page.setViewportSize({ width: 1300, height: 600 });
 };
-/** During the work the Tab key passes the tabs by, and does not stop in front of them. */
-const checkKeysLocked = (name) =>
+/**
+ * During the work the Tab key passes the tabs by, and does not stop in front of them. After the
+ * avatar comes the screen, or the first button again when nothing in the screen can be pressed.
+ */
+const checkKeysLocked = (name, hasStopInMain) =>
     eachAgentAndSize(async (where) => {
         const stops = await walk(BACK, 'Tab', 4);
         const seen = JSON.stringify(stops.map((stop) => stop.id));
-        expect(`${name} ${where}: Tab goes to the bell, the avatar and the screen ${seen}`,
-            stops[0].id === BELL && stops[1].id === AVATAR && stops[2].inMain && stops[3].inMain);
+        const afterAvatar = hasStopInMain ? stops[2].inMain && stops[3].inMain : stops[2].id === BACK && stops[3].id === BELL;
+        expect(`${name} ${where}: Tab goes to the bell, the avatar and on ${seen}`,
+            stops[0].id === BELL && stops[1].id === AVATAR && afterAvatar);
         expect(`${name} ${where}: Tab does not go into a tab`, !stops.some((stop) => stop.tab));
         const [back] = await walk(BELL, 'Shift+Tab', 1);
         expect(`${name} ${where}: Shift+Tab goes back to the editor button (${back.id})`, back.id === BACK);
@@ -276,7 +280,7 @@ expect('failed: the standard assignments stay', await page.locator(tid('classroo
 await click('classroom-standard-create');
 for (let i = 0; i < 100 && !held; i++) await page.waitForTimeout(100);
 await checkLocked('standard', standardIds, standardLooks);
-await checkKeysLocked('standard');
+await checkKeysLocked('standard', true);
 await hideAndShow();
 await see('classroom-standard-view');
 await checks.first().waitFor();
@@ -308,7 +312,8 @@ await checkKeysOpen('settings', TABS[0]);
 await archive();
 for (let i = 0; i < 100 && !held; i++) await page.waitForTimeout(100);
 await checkLocked('archive', settingsIds, settingsLooks);
-await checkKeysLocked('archive');
+// Every field and button of the class settings is off while the class is archived.
+await checkKeysLocked('archive', false);
 await answer(false);
 await see('classroom-error');
 await checkOpen('archive failed', settingsIds);
