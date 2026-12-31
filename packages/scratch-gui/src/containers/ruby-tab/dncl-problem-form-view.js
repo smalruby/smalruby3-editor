@@ -1,6 +1,12 @@
 // === Smalruby: This file is Smalruby-specific (draws the DNCL problem form in Monaco) ===
 import { LEADING_INDENT_RE, indentOffset, indentWidth } from '../../lib/dncl/dncl-indent';
-import { END, layoutProblemForm, numberedLineCount, problemFormLabel } from '../../lib/dncl/dncl-problem-form';
+import {
+    END,
+    layoutProblemForm,
+    numberedLineCount,
+    problemFormLabel,
+    problemLineNumbers,
+} from '../../lib/dncl/dncl-problem-form';
 
 /** The class of the character a vertical rule is drawn over (see ruby-tab.css). */
 const BAR_CLASS = 'dncl-rule-bar';
@@ -57,22 +63,35 @@ const problemFormDecorations = (code, Range) => {
     return decorations;
 };
 
+// Monaco asks for the label of every line on the screen: the numbers of the text are made once for each change.
+const numbersByModel = new WeakMap();
+const numbersOf = (model) => {
+    const version = model.getVersionId();
+    const made = numbersByModel.get(model);
+    if (made && made.version === version) return made;
+    const next = { version, ...problemLineNumbers(model.getValue()) };
+    numbersByModel.set(model, next);
+    return next;
+};
+
 /**
  * The line numbers of the Japanese mode: `(01)` as in the questions, so that
- * error marks and the lines the questions name have the same number. The
- * width of the numbers is that of the copy (the empty last line is not
- * counted).
+ * error marks and the lines the questions name have the same number (a line
+ * that goes on from the line above has none). The width of the numbers is that
+ * of the copy (the empty last line is not counted).
  * @param {object} editor - The Monaco editor.
+ * @param {number} [unnumbered] - How many lines on the top have no number (the rules of a lesson).
  * @returns {function(number): string} The `lineNumbers` option of Monaco.
  */
-const problemFormLineNumbers = (editor) => (lineNumber) => {
-    const model = editor && editor.getModel();
-    if (!model) return problemFormLabel(lineNumber, lineNumber);
-    // numberedLineCount without reading the whole text for every label.
-    const count = model.getLineCount();
-    const numbered = count > 1 && model.getLineContent(count) === '' ? count - 1 : count;
-    return problemFormLabel(lineNumber, numbered);
-};
+const problemFormLineNumbers =
+    (editor, unnumbered = 0) =>
+    (lineNumber) => {
+        const model = editor && editor.getModel();
+        if (!model) return problemFormLabel(lineNumber, lineNumber);
+        const { numbers, count } = numbersOf(model);
+        const number = numbers[lineNumber - 1];
+        return number && number > unnumbered ? problemFormLabel(number - unnumbered, count) : '';
+    };
 
 /**
  * The `lineNumbersMinChars` of Monaco for the labels of a program: the

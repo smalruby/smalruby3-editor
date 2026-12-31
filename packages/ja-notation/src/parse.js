@@ -167,8 +167,10 @@ const openBrackets = (tokens) =>
 
 /**
  * Split the source into logical lines: the line number and the marks are taken
- * off, and a numbered line whose brackets are still open goes on over the
- * unnumbered lines after it (as long statements are wrapped in the examples).
+ * off, and a line whose brackets are still open goes on over the unnumbered
+ * lines after it (as long statements are wrapped in the examples). A line
+ * without a number goes on only when its brackets are closed there: the lines
+ * after a forgotten `)` are read as lines of their own.
  * @param {string} source - The Japanese source.
  * @param {string} commentMarker - The comment mark of the settings.
  * @returns {Array<object>} `{line, endLine, tokens, comment, width, marks, closeCount, blank}`.
@@ -208,6 +210,22 @@ const readLines = (source, commentMarker) => {
         return { tokens, width, marks: marks.length, closeCount: marks.filter((c) => CLOSE_MARKS.has(c)).length };
     };
 
+    const withoutComment = (tokens) => tokens.filter((t) => t.type !== 'comment');
+    /**
+     * Whether the brackets a line leaves open are closed on the lines after it.
+     * @param {number} i - The index of the line.
+     * @param {number} open - How many brackets it leaves open.
+     * @returns {boolean} True if they are.
+     */
+    const closesBelow = (i, open) => {
+        let depth = open;
+        for (let next = i + 1; next < raw.length && !labels[next]; next++) {
+            depth += openBrackets(withoutComment(split(raw[next], next).tokens));
+            if (depth <= 0) return depth === 0;
+        }
+        return false;
+    };
+
     const lines = [];
     let i = 0;
     while (i < raw.length) {
@@ -223,7 +241,8 @@ const readLines = (source, commentMarker) => {
             return tokens;
         };
         entry.tokens = takeComment(entry.tokens);
-        let depth = labels[i] ? openBrackets(entry.tokens) : 0;
+        let depth = openBrackets(entry.tokens);
+        if (depth > 0 && !labels[i] && !closesBelow(i, depth)) depth = 0;
         while (depth > 0 && i + 1 < raw.length && !labels[i + 1]) {
             i++;
             const more = split(raw[i], i);
@@ -1341,4 +1360,15 @@ const parse = (source) => {
     return errors.length > 0 ? { program: null, errors } : { program, errors };
 };
 
-export { parse };
+/**
+ * The lines that go on from the line above, inside its brackets (`Data = [1,` / `2]`). They are one
+ * statement with it, so the questions give them no line number.
+ * @param {string} source - The Japanese source.
+ * @returns {Array<number>} The 1-based lines.
+ */
+const wrappedLines = (source) =>
+    readLines(source, readSettings(headerComments(source)).commentMarker).flatMap(({ line, endLine }) =>
+        Array.from({ length: endLine - line }, (_, i) => line + 1 + i),
+    );
+
+export { parse, wrappedLines };

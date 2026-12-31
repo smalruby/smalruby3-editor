@@ -1116,7 +1116,7 @@ const RubyTab = (props) => {
     }, []);
 
     const problemFormLineNumberLabels = useCallback(
-        (lineNumber) => problemFormLineNumbers(editorRef.current)(lineNumber),
+        (lineNumber, unnumbered) => problemFormLineNumbers(editorRef.current, unnumbered)(lineNumber),
         [],
     );
 
@@ -2525,7 +2525,7 @@ const RubyTab = (props) => {
     // The rules of the problem over the program are not numbered: (01) is the first line of the program, as in the text
     const lessonPromises = lesson ? promiseLineCount(lesson.program) : 0;
     const lessonLineNumbers = useCallback(
-        (line) => (line > lessonPromises ? problemFormLineNumberLabels(line - lessonPromises) : ''),
+        (line) => problemFormLineNumberLabels(line, lessonPromises),
         [lessonPromises],
     );
     const handleLessonReset = useCallback(() => {
