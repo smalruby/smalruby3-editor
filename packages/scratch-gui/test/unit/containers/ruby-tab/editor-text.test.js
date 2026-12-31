@@ -1,5 +1,9 @@
 // エディタの文を入れかえる部品: カーソル・元に戻す・場所ごとの覚え
-import { cursorAfterRewrite, editorTextOf, isSameButBlankLines } from '../../../../src/containers/ruby-tab/editor-text';
+import {
+    cursorAfterRewrite,
+    editorTextOf,
+    isSameButBlankLines,
+} from '../../../../src/containers/ruby-tab/editor-text';
 
 const at = (lineNumber, column) => ({ lineNumber, column });
 
