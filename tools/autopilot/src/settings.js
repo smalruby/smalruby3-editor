@@ -19,6 +19,7 @@ const os = require('os');
 const path = require('path');
 const { PROMPT_DIR, DEFAULT_USAGE_PAUSE_THRESHOLDS } = require('./phases');
 const { DEFAULT_SCHEDULER_LIMITS } = require('./scheduler');
+const { memorySettings } = require('./worker-memory');
 const { claudeMdExcludes, ruleGuideFile, writeRuleGuides } = require('./worker-rules');
 
 /**
@@ -235,11 +236,12 @@ function buildClaudeCommand(settings, phase, opts = {}) {
     const guide = context.rules === 'phase' ? ruleGuideFile(opts.snapshotDir, phase) : null;
     if (guide) parts.push('--append-system-prompt-file', guide);
     // worker の `--settings` を1オブジェクトに集約する（JSON は shellQuote でまとめて single-quote される）。
-    const settingsObj = {};
+    // 人間のメモリに触れさせない設定は、いつも入れる（設定では緩められない）。
+    const settingsObj = memorySettings(homedir);
     // 許可プロンプトで停止しないための事前許可（Issue #893）。root では bypassPermissions が
     // 使えないため allowlist 方式で代替する。Workflow/Skill は含めない（トークン浪費防止）。
     if (allowlistApplies && Array.isArray(s.permissionAllow) && s.permissionAllow.length) {
-        settingsObj.permissions = { allow: [...s.permissionAllow] };
+        settingsObj.permissions.allow = [...s.permissionAllow];
     }
     // Claude 使用率の抽出（Issue #879）: worker の status line に usage-statusline.sh を仕込み、
     // rate_limits を usage ファイルへ書き出させる。script/file は **絶対パス**を渡すこと
@@ -250,9 +252,7 @@ function buildClaudeCommand(settings, phase, opts = {}) {
     }
     if (guide) settingsObj.claudeMdExcludes = claudeMdExcludes(phase);
     if (context.connectors === false) settingsObj.disableClaudeAiConnectors = true;
-    if (Object.keys(settingsObj).length) {
-        parts.push('--settings', JSON.stringify(settingsObj));
-    }
+    parts.push('--settings', JSON.stringify(settingsObj));
     parts.push(...(ph.args || []));
     return parts.map(shellQuote).join(' ');
 }

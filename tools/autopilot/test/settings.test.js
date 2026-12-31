@@ -119,10 +119,12 @@ test('buildClaudeCommand: auto モードでは allowlist（--allowedTools / perm
     // auto は classifier が判定するので allowlist は機能しない → 出力しない。
     const cmd = buildClaudeCommand(DEFAULT_SETTINGS, 'implement', {});
     assert.doesNotMatch(cmd, /--allowedTools/);
-    assert.deepEqual(parseSettingsArg(cmd), { disableClaudeAiConnectors: true });
+    const json = parseSettingsArg(cmd);
+    assert.equal(json.disableClaudeAiConnectors, true);
+    assert.equal(json.permissions.allow, undefined);
 });
 
-test('buildClaudeCommand: auto + usageStatusline は --settings に statusLine のみ（permissions は入れない）', () => {
+test('buildClaudeCommand: auto + usageStatusline は --settings に statusLine を足す（permissions.allow は入れない）', () => {
     const cmd = buildClaudeCommand(DEFAULT_SETTINGS, 'implement', {
         usageStatusline: { script: '/wt/s.sh', file: '/tmp/u.json' },
     });
@@ -130,7 +132,7 @@ test('buildClaudeCommand: auto + usageStatusline は --settings に statusLine �
     assert.equal(json.statusLine.type, 'command');
     assert.match(json.statusLine.command, /bash \/wt\/s\.sh \/tmp\/u\.json/);
     // auto モードでは permissions.allow を入れない（classifier が判定）
-    assert.equal(json.permissions, undefined);
+    assert.equal(json.permissions.allow, undefined);
 });
 
 test('buildClaudeCommand: acceptEdits フォールバックでは allowlist を出力する（auto 以外の保険）', () => {
@@ -143,10 +145,10 @@ test('buildClaudeCommand: acceptEdits フォールバックでは allowlist を�
     assert.ok(!json.permissions.allow.includes('Workflow'));
 });
 
-test('buildClaudeCommand: acceptEdits で permissionAllow が空なら --settings に permissions を入れない', () => {
+test('buildClaudeCommand: acceptEdits で permissionAllow が空なら --settings に permissions.allow を入れない', () => {
     const s = mergeSettings(DEFAULT_SETTINGS, { permissionMode: 'acceptEdits', permissionAllow: [] });
     const cmd = buildClaudeCommand(s, 'implement', {});
-    assert.equal(parseSettingsArg(cmd).permissions, undefined);
+    assert.equal(parseSettingsArg(cmd).permissions.allow, undefined);
 });
 
 test('userSettingsPath: AUTOPILOT_SETTINGS > XDG_CONFIG_HOME > ~/.config', () => {
