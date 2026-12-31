@@ -78,6 +78,15 @@ describe('replaceNumbers', () => {
         expect(replaceNumbers('もし mizu <\n 70 ならば:', alt)).toBe('もし mizu <\n 70 ならば:');
     });
 
+    // `//` は、どのコースでも割り算（整数の商）
+    test.each([
+        ['a text with the mark of a comment', 'x = "#", A = [1,\n2]', 'x = "#", A = [\n5, 6]'],
+        ['a text in Japanese quotes', 'x = 「＃」, A = [1,\n2]', 'x = 「＃」, A = [\n5, 6]'],
+        ['a division', 'x = 7 // 2, A = [1,\n2]', 'x = 7 // 2, A = [\n5, 6]'],
+    ])('a line break inside the brackets after %s', (_name, program, changed) => {
+        expect(replaceNumbers(program, ['[1, 2]', '[5, 6]'])).toBe(changed);
+    });
+
     test.each([
         ['which are never closed', 'A = [1,\n2'],
         ['which start in a comment', 'A = [0, # [1,\n2]'],
@@ -181,6 +190,7 @@ describe('judgeEdit', () => {
             ['A = [1, 2]\nB = [1, 2]', 2],
             ['A = [1, 2] # [1, 2]\n# [1, 2]', 1],
             ['A = [1,\n2]\nB = [1, 2]', 2],
+            ['x = "#", A = [1, 2]', 1],
             ['もし A == [1, 2] かつ B == [1, 2] ならば:', 2],
         ])('how many places were changed, without the comments: %s', (rows, places) => {
             expect(planEdit(course, twoLines, rows).runs[1].places).toBe(places);

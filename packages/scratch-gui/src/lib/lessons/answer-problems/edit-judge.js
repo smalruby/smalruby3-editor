@@ -22,7 +22,7 @@ export const EDIT_REASONS = Object.freeze({
 const WORD_RE = /[A-Za-z0-9_]/;
 const TOKEN_RE = /[A-Za-z0-9_]+|\S/g;
 // 字句の間。改行（と行末のコメント）は、かっこの中のものだけを空白と同じに読む（`findWritings`）
-const GAP = '(?:\\s|(?:[#＃]|//)[^\\n]*\\n)*';
+const GAP = '(?:\\s|[#＃][^\\n]*\\n)*';
 
 const escapeRegExp = (text) => text.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&');
 
@@ -53,7 +53,10 @@ const looseRegExp = (text) => {
     return new RegExp(before + body + after, 'gm');
 };
 
-const isInComment = (before) => /[#＃]|\/\//.test(before);
+const TEXT_RE = /"[^"]*"|'[^']*'|「[^」]*」|“[^”]*”/g;
+
+// 文字列の中の記号は、コメントの始まりではない。`//` は、どのコースでも割り算（整数の商）
+const isInComment = (before) => /[#＃]/.test(before.replace(TEXT_RE, ''));
 
 /**
  * 元の書き方が、プログラムのどこにあるか。かっこの中の改行は、日本語タブと同じに、前の行の続きとして読む。
