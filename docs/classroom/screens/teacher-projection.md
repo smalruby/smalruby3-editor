@@ -2,7 +2,7 @@
 
 - **部品**: `teacher-projection-view.jsx`（`document.body` へのポータル）
 - **前の画面**: 課題の詳細・クラスの［ストリーム］。閉じると、開いた所へ戻る
-- **画像の撮り直し**: `DOCS_SHOTS=1 node tools/playwright-verify/verify-classroom-assignment-detail.mjs`
+- **画像の撮り直し**: `DOCS_SHOTS=1 node tools/playwright-verify/verify-classroom-assignment-detail.mjs`。［メッシュの様子］（0424）は `DOCS_SHOTS=1 node tools/playwright-verify/on-preview.mjs --pr <PR> verify-classroom-projection-mesh.mjs`
 
 ![映す画面（1300×600）](../screenshots/0260-detail-projection.png)
 
@@ -21,11 +21,27 @@
 - レッスンの課題は、レッスンの凡例と「クリア N」を出す。進み具合をまだ読み込んでいない間は、席を灰色（読み込み中）にして凡例の横に「読み込み中…」、数は「クリア -」。読み込めなかったときは、ふつうの課題の色で出さず、座席の代わりに「進み具合を読み込めませんでした」とだけ出す。
 - 文字は「映す」画面の大きさ（`$font-size-projection-*`）。画面の大きさに合わせて縮む: 参加コードは `min(160px, 15vw, 20vh)`、座席の番号と数は 24px 以上（画面の高さに合わせて大きくなる）。1300×600 で参加コード 120px・座席 117×67px（番号 30px）、1920×1080 で参加コード 160px・座席 175×161px（番号 48px）。どちらも 40 席と参加コードが画面に収まり、スクロールしない。
 
+## メッシュの様子
+
+![［メッシュの様子］を押したとき（1300×600）](../screenshots/0424-detail-projection-mesh.png)
+
+右上の［メッシュの様子］を**押したときだけ**、参加コードの右に「メッシュ 10 / 24」と、まだつながっていない出席番号を大きく出す。生徒が自分の番号を見つけて、つなぎ直せるように。もう一度押すと消える。
+
+- **教室の全員に見えるので、自動では出さない**。開いたときはいつも出ていない（閉じて開き直しても、覚えていない）。
+- **ボタンは、メッシュを使っている課題だけに出る**。生徒が 1 人でもつながると出て、全員が切れてもその日は残る（印は[課題の状況](teacher-status-panel.md)のパネルと共通）。
+- 20 人までは番号を全部並べる。21 人からと 0 人は「まだつながっていない人　24 人」と人数で出す。生徒の名前は出さない。
+- **枠を出しても、参加コード・数の札・座席は動かず、枠の大きさは何人でも同じ**。番号は 1 行に 10 人（1300×600 で 29px）。参加コードと数の札の間が狭い画面（1024×600 など）では、1 行に 5 人・4 行で並べる。
+- 読めなかったときは、前の数と番号を残し、枠を出しているあいだだけボタンの左に「メッシュの様子を読めませんでした」と小さく出す。
+- 数え方と読む所は、パネル・［いまの様子］と同じ（[Mesh v2 — クラス管理との連動](../../mesh-v2/classroom.md#先生の画面でメッシュの様子を見る)）。この画面を開いているあいだ、30 秒に 1 回読む。ほかの画面で同じ課題を見ていても、回数は増えない。
+
 | data-testid | 要素 | 説明 |
 |---|---|---|
 | `classroom-projection` | div[role=dialog] | 映す画面の全体。［閉じる］・Esc で閉じる |
 | `classroom-projection-title` | span | 「クラス名 › 課題名」 |
 | `classroom-projection-close` | button | ［閉じる］（開いたときにフォーカスがある） |
+| `classroom-projection-mesh-button` | button | ［メッシュの様子］（`aria-pressed`。出しているあいだは ✓ と淡い青緑） |
+| `classroom-projection-mesh-failed` | span | 「メッシュの様子を読めませんでした」 |
+| `classroom-projection-mesh` | div | まだの番号の枠。番号は 1 つずつ `classroom-projection-mesh-missing` |
 | `classroom-projection-code` | span | 参加コード（大きく） |
 | `classroom-projection-counts` | div | 数の札のまとまり |
 | `classroom-projection-joined` | span | 「参加 N / N」（その日に入った生徒） |

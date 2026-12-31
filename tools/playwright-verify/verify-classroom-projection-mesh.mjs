@@ -133,8 +133,8 @@ const measure = () =>
         const box = el('-mesh');
         const m = {
             // 札は、まだの人の数では変わらない（提出と参加の数だけで決まる）
-            place: [code, el('-counts'), el('-legend'), el('-seats'), el('-close')].map(at).join('|') + `|${at(el('-seat-1'))}|${at(el('-seat-40'))}`,
-            texts: [code.previousElementSibling, hint].map((n) => { const r = textBox(n); return [r.left, r.top, r.width].map(round).join(); }).join('|'),
+            place: [el('-counts'), el('-legend'), el('-seats'), el('-close')].map(at).join('|') + `|${at(el('-seat-1'))}|${at(el('-seat-40'))}`,
+            texts: [code.previousElementSibling, code, hint].map((n) => { const r = textBox(n); return [r.left, r.top, r.width, r.height].map(round).join(); }).join('|'),
             button: el('-mesh-button') && at(el('-mesh-button')),
             failed: !!el('-mesh-failed'),
             box: null,
