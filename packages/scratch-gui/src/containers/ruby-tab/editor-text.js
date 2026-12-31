@@ -118,6 +118,17 @@ class EditorText {
         this.editor = editor;
         this.place = null;
         this.places = new Map();
+        // The text there was when the program of the place had not come yet
+        this.waitingText = null;
+    }
+
+    /**
+     * Whether the program of the place has not come yet: the editor was made empty, or it still has the text of the
+     * sprite before (the sprite and its text do not always change at once).
+     * @returns {boolean} True if it has not.
+     */
+    isWaiting() {
+        return this.waitingText !== null && this.waitingText === this.editor.getValue();
     }
 
     /**
@@ -128,14 +139,16 @@ class EditorText {
     open(place, places) {
         this.place = place;
         this.places = places;
+        const text = this.editor.getValue();
+        this.waitingText = text === '' ? text : null;
         const kept = places.get(place);
-        if (kept) this.moveTo(cursorAfterRewrite(kept.text, kept.position, this.editor.getValue()));
+        if (kept) this.moveTo(cursorAfterRewrite(kept.text, kept.position, text));
     }
 
     /** Remember where the person is, before the text goes away. */
     remember() {
         const position = this.editor.getPosition();
-        if (!position) return;
+        if (!position || this.isWaiting()) return;
         this.places.delete(this.place);
         this.places.set(this.place, { text: this.editor.getValue(), position });
         if (this.places.size > PLACE_LIMIT) this.places.delete(this.places.keys().next().value);
@@ -155,17 +168,20 @@ class EditorText {
      * @param {string} text - The text.
      * @param {object} [options] - The options.
      * @param {string} [options.place] - The program it is of, when it is another one than now (`ruby:sprite1`).
-     * @param {boolean} [options.isNew] - Start the undo anew: the text before is in another language, and undoing back to
-     *   it would leave it there.
+     * @param {boolean} [options.isNew] - Start the undo anew, as for another program: undoing back to the text before
+     *   would leave the program of another sprite or language here (or none, in an editor just made).
      */
     show(text, { place = this.place, isNew = false } = {}) {
         const { editor, places } = this;
         const before = editor.getValue();
         this.remember();
         const kept = places.get(place);
+        const isOther = place !== this.place;
+        const startsAnew = isNew || isOther || this.isWaiting();
         this.place = place;
-        if (text === before) return;
-        if (isNew) editor.getModel().setValue(text);
+        if (text === before && !isOther) return;
+        this.waitingText = text === before ? text : null;
+        if (startsAnew) editor.getModel().setValue(text);
         else replaceEditorText(editor, text, 'show');
         // A program shown for the first time: Monaco puts the cursor
         if (kept && kept.text !== '') this.moveTo(cursorAfterRewrite(kept.text, kept.position, text));
