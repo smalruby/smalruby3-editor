@@ -111,6 +111,8 @@ RSpec.describe "List connected nodes by domain API", type: :request do
     members.each do |id|
       join_test_node(group["id"], domain, id)
       mutate("report_data_by_node", groupId: group["id"], nodeId: id, data: [{key: "v", value: "x" * 100_000}])
+      # 大きな行を続けて書くと、DynamoDB に絞られて（ThrottlingException）ほかのテストも落ちる
+      sleep 0.5
     end
 
     expect(connected_ids).to contain_exactly(host_id, *members)
