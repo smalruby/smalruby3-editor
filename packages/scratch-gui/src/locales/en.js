@@ -779,6 +779,8 @@ export default {
     'gui.classroom.board.nowSeat': 'Seat {seat}',
     'gui.classroom.board.nowLegendEntry': '{name} ({count})',
     'gui.classroom.board.nowLegendNone': '— = not open',
+    'gui.classroom.board.nowMeshOff': 'Off mesh',
+    'gui.classroom.board.nowLegendMeshOff': '= not connected to mesh yet',
     'gui.classroom.board.currentEmpty': 'No assignments yet. Create one with "+ Create" on the Classwork tab.',
     'gui.classroom.board.currentExpired':
         'All assignments are past their retention date. Create a new one with "+ Create" on the Classwork tab.',

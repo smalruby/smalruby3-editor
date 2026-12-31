@@ -6981,6 +6981,39 @@ $seat-tile-min: 36px;
     font-size: 0.8rem;
 }
 
+/* 説明の右に、メッシュの数（#5764）。出ても行の高さを変えず、席を動かさない。 */
+.presence-head {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.presence-head .presence-lead {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.presence-mesh-count,
+.presence-mesh-failed {
+    flex: none;
+    margin-block: -0.25rem;
+    font-size: 0.75rem;
+    line-height: 1.25rem;
+    white-space: nowrap;
+}
+
+.presence-mesh-count {
+    padding: 0 0.5rem;
+    border-radius: 0.75rem;
+    background: $color-mesh-background;
+    color: $color-mesh-text;
+    font-weight: $font-weight-bold;
+}
+
+.presence-mesh-failed {
+    color: $color-attention-action;
+}
+
 .presence-grid-frame {
     flex: 1 1 auto;
     min-height: 0;
@@ -7028,6 +7061,29 @@ $seat-tile-min: 36px;
 .presence-seat-number {
     font-size: 0.7rem;
     font-weight: $font-weight-bold;
+}
+
+.presence-seat .presence-seat-number {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    white-space: nowrap;
+}
+
+/* メッシュにつながっていない席の札（#5764）。上下の余白を引いて、席の高さを変えない。 */
+.presence-mesh-off {
+    flex: none;
+    margin-block: -0.125rem;
+    padding: 0 0.3rem;
+    border: 1.5px solid $color-mesh-text;
+    border-radius: 0.5rem;
+    background: white;
+    color: $color-mesh-text;
+    font-size: 0.625rem;
+    font-weight: $font-weight-bold;
+    line-height: 0.8125rem;
+    white-space: nowrap;
 }
 
 .presence-seat-name {

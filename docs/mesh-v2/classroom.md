@@ -113,6 +113,7 @@ end-to-end 動作確認: [`tools/playwright-verify/verify-classroom-mesh-connect
 ### 先生の画面でメッシュの様子を見る
 
 先生の[「課題の状況」のパネル](../classroom/screens/teacher-status-panel.md)に、その課題のメッシュにつながっている生徒の数と、まだの出席番号を出す。
+クラスの[［いまの様子］](../classroom/screens/teacher-class-now.md#メッシュにつながっていない席)では、つながっていない席に「未接続」の札を付ける。
 生徒の画面は変えず、サーバーに新しく保存するものも無い。
 
 - **聞き方**: 参加コード（小文字）をドメインにして、`listConnectedNodesByDomain`（[API](../../infra/smalruby-mesh-v2/docs/api-reference.md#listconnectednodesbydomain)）でホストとメンバーを一度に読み、ノード ID の出席番号（`parseNodeSeat`）で数える。つながっているかはサーバーが決めるので、画面に heartbeat の秒数を持たず、先生のパソコンの時計がずれていても変わらない。
