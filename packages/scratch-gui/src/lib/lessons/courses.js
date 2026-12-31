@@ -2154,8 +2154,10 @@ const SETS_AFTER_ASKING = {
 };
 const ANSWER_IN_VARIABLE = { type: 'variable', fromAnswer: true };
 const SAYS_ANSWER_IN_VARIABLE = { type: 'said', equalsAnswer: true, equalsAnyVariable: true };
-// 1-4 の終わりの言葉
+// 1-4 の終わりの言葉と、そのほかの言葉
 const CHAT_END = /^(おわり|end)$/i;
+const NOT_CHAT_END = /^(?!(おわり|end)$)/i;
+const LOOP_OPCODES = ['control_repeat_until', 'control_while', 'control_forever'];
 // locale ごとの Ruby を、名前（変数・質問・セリフ）の差しかえで作る
 const CHAT_WORDS = {
     // hello は「言う」の、パレットの初期値（置いたばかりのブロックの絵）
@@ -2573,12 +2575,10 @@ const chatLesson1 = defineLesson({
                         // 「聞いて待つ」が 2 回 = くり返しの前の 1 回と、くり返しの中の 1 回
                         {
                             type: 'uses',
-                            blocks: [
-                                { opcode: ['control_repeat_until', 'control_while', 'control_forever'] },
-                                { opcode: 'sensing_askandwait', count: 2 },
-                            ],
+                            blocks: [{ opcode: LOOP_OPCODES }, { opcode: 'sensing_askandwait', count: 2 }],
                         },
-                        { type: 'said', equalsAnswer: true },
+                        // くり返しの中で言った（前に 1 回だけ言う・終わってから「おわり」と言うプログラムを通さない）
+                        { type: 'said', equalsAnswer: true, answer: NOT_CHAT_END, after: LOOP_OPCODES },
                     ],
                 },
                 {
@@ -4048,7 +4048,7 @@ const chatLesson4 = defineLesson({
                             type: 'uses',
                             trigger: FLAG_TRIGGER,
                             blocks: [
-                                'operator_join',
+                                { opcode: 'operator_join', count: 2 },
                                 { opcode: CHAT_SEND_OPCODES, args: { BROADCAST_OPTION: CHAT_GROUP_MESSAGE_NAME } },
                             ],
                         },
@@ -4056,7 +4056,8 @@ const chatLesson4 = defineLesson({
                             type: 'variable',
                             name: CHAT_GROUP_MESSAGE,
                             target: 'stage',
-                            value: /[：:]/,
+                            // 「：」のあとに文字がある（名前と「：」だけを送るプログラムを通さない）
+                            value: /[：:]\s*\S/,
                             includesVariable: true,
                         },
                     ],
@@ -4837,7 +4838,7 @@ const chatLesson5 = defineLesson({
                 { target: HINT_TARGETS.STAGE },
             ]),
             debug: debugTips('chat-l5-password', 2),
-            // 旗のスクリプトで =・もし〜なら でなければ・送る が動いた ＋ 合言葉でない答えのときに旗のスクリプトで「ちがいます」
+            // 旗のスクリプトで =・もし〜なら でなければ（か もし 2 つ）・送る が動いた ＋ 合言葉でない答えのときに旗のスクリプトで「ちがいます」
             // と言った ＋ 自分のメッセージの変数（ステージの変数）に、合言葉のあとに入力したメッセージ（合言葉ではない）が入って
             // いる。合言葉を確かめないプログラム、合言葉をそのまま送ってしまうプログラムは通らない
             taskParts: [
@@ -4874,7 +4875,7 @@ const chatLesson5 = defineLesson({
                         en: 'If not, say "Wrong password"',
                     },
                     goal: [
-                        { type: 'uses', trigger: FLAG_TRIGGER, blocks: ['control_if_else'] },
+                        branches(FLAG_TRIGGER),
                         {
                             type: 'said',
                             trigger: FLAG_TRIGGER,

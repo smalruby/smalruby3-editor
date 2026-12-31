@@ -1861,6 +1861,28 @@ describe('the conditions added for the chat course (#5862)', () => {
         ]);
     });
 
+    test('said.after: said after the other block ran in the same script', () => {
+        const condition = { type: 'said', equalsAnswer: true, after: ['control_repeat_until', 'control_forever'] };
+        const facts = createFacts();
+        const run = startRun(facts, { trigger: flag, targetId: 'cat' });
+        const say = (text) => {
+            recordExecution(facts, run, 'looks_say', { MESSAGE: text });
+            recordSay(facts, { targetId: 'cat', text, run });
+        };
+        recordAnswer(facts, 'a');
+        say('a');
+        recordExecution(facts, run, 'control_repeat_until', {});
+        expect(passes(condition, facts)).toBe(false);
+        // 言ったスクリプトが分からないとき
+        recordSay(facts, { targetId: 'cat', text: 'a' });
+        expect(passes(condition, facts)).toBe(false);
+        say('a');
+        expect(passes(condition, facts)).toBe(true);
+        expect(validateGoal([{ type: 'said', text: 'a', after: 1 }])).toEqual([
+            'goal[0]: said.after must be an opcode or an array of opcodes',
+        ]);
+    });
+
     test('forgetSenders: a name sent by mistake can come from the other side after the program is changed', () => {
         const condition = {
             type: 'uses',
@@ -1873,7 +1895,11 @@ describe('the conditions added for the chat course (#5862)', () => {
         });
         recordStart(facts, { trigger: received('m'), targetId: 'cat' });
         expect(passes(condition, facts)).toBe(false);
-        forgetSenders(facts);
+        // まだ送るプログラムなら、記録を残す
+        forgetSenders(facts, ['M']);
+        recordStart(facts, { trigger: received('m'), targetId: 'cat' });
+        expect(passes(condition, facts)).toBe(false);
+        forgetSenders(facts, ['other']);
         expect(passes(condition, facts)).toBe(false);
         recordStart(facts, { trigger: received('m'), targetId: 'cat' });
         expect(passes(condition, facts)).toBe(true);

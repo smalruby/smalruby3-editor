@@ -117,6 +117,13 @@ const SCENES = [
         untilEnd({ inside: '' }),
         type(['あ', 'おわり']),
     ],
+    [
+        'chat-l1-read-diagram',
+        '「言う」がくり返しの前にあり、くり返しの中では言わない',
+        '聞いて言うをくり返し',
+        `${FLAG}${ASK}  say(answer, 0.1)\n  until answer == "おわり"\n  ${ASK}  end\n  say("またね")\nend\n`,
+        type(['あ', 'い', 'おわり'], 200),
+    ],
     ['chat-l1-read-diagram', 'はじめから「おわり」と打った', '聞いて言うをくり返し', untilEnd(), type(['おわり'])],
     [
         'chat-l1-read-diagram',
@@ -243,6 +250,14 @@ const SCENES = [
     ],
     [
         'chat-l4-group',
+        '入力したメッセージをつなぎ忘れ（「たろう：」だけを送る）',
+        '「なまえ：メッセージ」の形で送ろう',
+        `${FLAG}  ask("名前は？")\n  $なまえ = answer\n${ASK}  loop do\n    $メッセージ = $なまえ + "："\n` +
+            '    broadcast("メッセージ")\n    ask($メッセージ)\n  end\nend\n',
+        type(['たろう', 'やあ', 'またね']),
+    ],
+    [
+        'chat-l4-group',
         '最初のプログラムのまま',
         '「名前は？」と聞いて変数「なまえ」に入れ',
         `${FLAG}${ASK}  loop do\n    $メッセージ = answer\n    broadcast("メッセージ")\n    ask($メッセージ)\n  end\nend\n`,
@@ -286,6 +301,17 @@ const SCENES = [
         },
     ],
 
+    [
+        'chat-l5-password',
+        '「もし」を 2 つ使った',
+        DONE,
+        `${FLAG}  ask("合言葉は？")\n  if answer == "もみじ"\n  ${ASK}    loop do\n${SENDS}      ask(${SM})\n    end\n  end\n` +
+            '  if !(answer == "もみじ")\n    say("合言葉がちがいます", 0.1)\n  end\nend\n',
+        async (ctx) => {
+            await type(['さくら'], 300)(ctx);
+            await type(['もみじ', 'やあ'])(ctx);
+        },
+    ],
     [
         'chat-l5-password',
         'ちがう合言葉を試し忘れ',
@@ -340,6 +366,12 @@ describe('the phrases of the course "chat-wo-tsukurou" on a real VM', () => {
         await sleep(100);
         expect(ctx.isSatisfied()).toBe(false);
         expect(firstNotDone(ctx, id)).toBe('「シマネコがよんだ」を受け取ったら');
+
+        // まちがいを直さずに、ほかの所を変えただけでは進まない
+        vm.runtime.emitProjectChanged();
+        await ctx.partnerPress(1);
+        await sleep(100);
+        expect(ctx.isSatisfied()).toBe(false);
 
         await insert(vm, shimacat, right);
         await ctx.clickSprite('Shimacat');

@@ -268,9 +268,11 @@ export const recordExecution = (facts, run, opcode, args) => {
  * だれが送ったメッセージかの記録を消す（プログラムを変えたとき）。▼ をまちがえて相手のメッセージを自分で送ったあとでも、
  * 直せば、次に届いたものを相手からのもの（`sentBy: 'remote'`）とみなす。
  * @param {object} facts - facts。
+ * @param {Array<string>} [stillSent] - いまのプログラムがまだ送るメッセージの名前。直していないので、記録を残す。
  */
-export const forgetSenders = (facts) => {
-    facts.lastBroadcast = {};
+export const forgetSenders = (facts, stillSent = []) => {
+    const kept = new Set(stillSent.map(upper));
+    facts.lastBroadcast = Object.fromEntries(Object.entries(facts.lastBroadcast).filter(([name]) => kept.has(name)));
 };
 
 /**
@@ -292,6 +294,8 @@ export const recordSay = (facts, say) => {
         answer: facts.answers.length > 0 ? facts.answers[facts.answers.length - 1] : null,
         variables: say.variables || {},
         run: say.run || null,
+        // 言ったスクリプトの中の順番（said の `after` 用。run.ops の first と比べる）
+        seq: say.run ? say.run.seq : 0,
         remoteValues: Array.isArray(say.remoteValues) ? say.remoteValues : [],
     });
     if (facts.says.length > MAX_SAYS) facts.says.shift();
@@ -536,6 +540,8 @@ const evaluateSaid = (condition, facts) =>
         if (condition.target === 'stage' && !say.isStage) return false;
         // 言ったスクリプトのきっかけ（「受け取ったとき」のスクリプトで言った、など。uses の trigger と同じ形）
         if (!isUnset(condition.trigger) && !(say.run && triggerMatches(condition.trigger, say.run))) return false;
+        // after: 言ったスクリプトの中で、決めた opcode が動いたあとに言った（くり返しに入ってから言った、など）
+        if (!isUnset(condition.after) && !(say.run && firstRunOf(condition.after, say.run) < say.seq)) return false;
         // ほかのノードから届いた値を言った（自分の変数のセンサーの値を読んだだけでは通さない・#1643）
         if (
             condition.remoteValue &&
@@ -1053,6 +1059,9 @@ const validateConditions = (goal, path) => {
                 }
                 if (!isUnset(condition.remoteValue) && typeof condition.remoteValue !== 'boolean') {
                     errors.push(`${at}: said.remoteValue must be true or false`);
+                }
+                if (!isUnset(condition.after) && !isVariableName(condition.after)) {
+                    errors.push(`${at}: said.after must be an opcode or an array of opcodes`);
                 }
                 if (!isUnset(condition.equalsVariable) && !isVariableName(condition.equalsVariable)) {
                     errors.push(`${at}: said.equalsVariable must be a variable name or an array of names`);
