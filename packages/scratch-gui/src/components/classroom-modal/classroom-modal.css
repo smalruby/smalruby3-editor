@@ -6335,6 +6335,32 @@ $seat-tile-min: 36px;
     text-overflow: ellipsis;
 }
 
+/* Under 1024px the whole path is in the header (#5595). What the heading of the screen shows too is cut
+   first: the current place, then the places above it. The class comes last, its name before its section. */
+@media (max-width: 1023px) {
+    .breadcrumb-current {
+        flex-shrink: 10000;
+        min-width: 5rem;
+    }
+
+    .breadcrumb-link {
+        flex-shrink: 100;
+    }
+
+    .breadcrumb-link.breadcrumb-class {
+        flex-shrink: 1;
+    }
+
+    .breadcrumb-class-name {
+        flex-shrink: 10000;
+    }
+
+    .breadcrumb-class-detail {
+        flex-shrink: 1;
+        min-width: 0;
+    }
+}
+
 /* セカンダリ = 白地 + 中立の枠線（評価画面に統一・#1122）。 */
 .reuse-filter {
     display: flex;
