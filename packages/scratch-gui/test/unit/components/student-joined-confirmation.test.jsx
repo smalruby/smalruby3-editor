@@ -107,4 +107,23 @@ describe('StudentJoinedConfirmation', () => {
         expect(onStartLesson).toHaveBeenCalledTimes(1);
         expect(onClose).not.toHaveBeenCalled();
     });
+
+    test('もう読んだレッスンの課題（クリア済みなど）は、待たずに始められる', () => {
+        const onStartLesson = jest.fn();
+        const { getByTestId, queryByTestId } = renderJoined({
+            studentLesson: {
+                courseId: 'kyou-kara-programmer',
+                challengeIds: ['blocks-l1-click-say'],
+                requiredChallengeIds: ['blocks-l1-click-say'],
+                completion: { type: 'count', count: 1 },
+                submitWork: false,
+            },
+            startMethod: { main: 'lesson', others: [] },
+            readBefore: true,
+            onStartLesson,
+        });
+        expect(queryByTestId('classroom-start-wait')).not.toBeInTheDocument();
+        fireEvent.click(getByTestId('classroom-start-main'));
+        expect(onStartLesson).toHaveBeenCalledTimes(1);
+    });
 });

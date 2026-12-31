@@ -172,6 +172,14 @@ await page.evaluate(() => {
 await page.getByTestId('gui-tab-japanese').click();
 ```
 
+## 「押しても動かない」ときは、先に disabled を見る
+
+- `disabled` のボタンへの `element.click()`・`dispatchEvent('click')` は、エラーも出さずに無視される。不具合と決める前に
+  `el.disabled` を見る。合成の click で押すときは、押せるようになるまで待ってから押す（`locator.click()` は自分で待つ）。
+- **クラスに参加した直後の［はじめる］（`classroom-start-main`）は、はじめて開く課題では 1〜5 秒押せない仕様**。
+  `classroom-start-wait` が消えるのを待ってから押す（[`docs/classroom/testing.md`](../../../docs/classroom/testing.md) の
+  「参加した直後の［はじめる］は数秒押せない」）。
+
 ## 「コンピューターに保存 / から読み込む」はファイルの画面を切ってから確かめる
 
 エディタは、使える環境では OS のファイルの画面（File System Access API の `showSaveFilePicker`・`showOpenFilePicker`）で

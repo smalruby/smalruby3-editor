@@ -16,6 +16,7 @@ const StudentJoinedConfirmation = ({
     errorTitle,
     isLoading,
     joinedInfo,
+    readBefore = false,
     replaceConfirm = null,
     returnedNote = null,
     startMethod,
@@ -23,6 +24,7 @@ const StudentJoinedConfirmation = ({
     onClose,
     onLoadStarter,
     onLoadSubmission,
+    onRead,
     onStartLesson,
     onTrack,
     todayBadge = null,
@@ -31,9 +33,10 @@ const StudentJoinedConfirmation = ({
 }) => {
     const intl = useIntl();
     // A lesson assignment without pages starts here, so the goal card is read before 「はじめる」 like the
-    // assignment panel's last page (「よく読もう… 3」). Other assignments have nothing to read here.
-    const readWait = studentLesson ? readWaitSeconds({ textLength: READ_WAIT_GOAL_CHARS }) : 0;
-    const waitLeft = useReadCountdown(readWait, readWait > 0);
+    // assignment panel's last page (「よく読もう… 3」). Other assignments have nothing to read here,
+    // and an assignment the student already knows does not wait (hasReadAssignment).
+    const readWait = studentLesson && !readBefore ? readWaitSeconds({ textLength: READ_WAIT_GOAL_CHARS }) : 0;
+    const waitLeft = useReadCountdown(readWait, readWait > 0, onRead);
     return (
         <div data-testid="classroom-phase-student-joined">
             <div className={styles.successArea}>
@@ -107,6 +110,8 @@ StudentJoinedConfirmation.propTypes = {
         seatNumber: PropTypes.number,
         previousComment: PropTypes.object,
     }).isRequired,
+    // もう読んだ課題（提出済み・クリア済みなど。hasReadAssignment）。始めるボタンを待たせない
+    readBefore: PropTypes.bool,
     // normalized lesson setting of the joined assignment (null = not a lesson assignment)
     studentLesson: PropTypes.shape({
         challengeIds: PropTypes.arrayOf(PropTypes.string),
@@ -120,6 +125,8 @@ StudentJoinedConfirmation.propTypes = {
     onClose: PropTypes.func.isRequired,
     onLoadStarter: PropTypes.func,
     onLoadSubmission: PropTypes.func,
+    // 読むのを待ち終わった
+    onRead: PropTypes.func,
     onStartLesson: PropTypes.func,
     // sends a classroom_student GA event (#1831)
     onTrack: PropTypes.func,
