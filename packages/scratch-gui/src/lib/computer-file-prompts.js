@@ -29,7 +29,7 @@ let host = null;
 /**
  * 画面の受け手を名乗り出る。
  * @param {object} next - 受け手。
- * @param {Function} next.notify - (kind) で知らせを出す。
+ * @param {Function} next.notify - (kind, options) で知らせを出す。
  * @param {Function} next.ask - (kind) で問いを出し、答え（boolean）の Promise を返す。
  * @param {Function} [next.dismiss] - (kind) で出ている知らせを閉じる。
  * @returns {Function} 名乗りをやめる関数。
@@ -44,10 +44,12 @@ const setComputerFilePromptHost = (next) => {
 /**
  * 知らせを出す。
  * @param {string} kind - COMPUTER_FILE_ALERT_IDS のキー。
+ * @param {object} [options] - 出し方。
+ * @param {boolean} [options.keepAfterReplace] - 作品が差しかわっても閉じない（前の作品のことを知らせる・#5854）。
  */
-const notifyComputerFile = (kind) => {
+const notifyComputerFile = (kind, options) => {
     if (host) {
-        host.notify(kind);
+        host.notify(kind, options);
         return;
     }
     log.warn(`[computer-file] no place to show the notice: ${kind}`);

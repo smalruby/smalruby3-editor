@@ -3861,6 +3861,8 @@ https://smalruby.app/?lesson=<コース id>/<レッスン id>/<チャレンジ i
   （`docs/design-system/components/confirm.md`）で［置きかえて始める］を押したときだけ始まり、［やめる］・Esc・閉じるでは何も変わらない。
 
   ![レッスンを始める前の、作品を置きかえる確認](screenshots/1003-lesson-replace-confirm-1280x800.png)
+  レッスンの作品から次のチャレンジへ移るときは聞かない。その作品が Google ドライブかパソコンのファイルにつながっていて、保存していない変更が
+  あれば、そのファイルへ保存してから移る（`lib/save-before-replace.js`。決まりは [`../google-drive/README.md`](../google-drive/README.md) の「保存を止めるとき・再開するとき」）。
 
   ページを開いたばかりの作品は変更なしなので、ふつうは確かめずに始まる。開くのはページを開いてから 1 回だけで、
   PC 表示とスマホ表示の切りかえでは開き直さない。URL から `?lesson=` は消さないので、再読み込みすると同じチャレンジを始めなおす。

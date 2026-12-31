@@ -11,12 +11,26 @@ import googleDriveAPI from '../lib/google-drive-api';
 import intlShape from '../lib/intlShape.js';
 import log from '../lib/log';
 import RubyToBlocksConverterHOC from '../lib/ruby-to-blocks-converter-hoc.jsx';
+import { convertBeforeReplace, registerSaveBeforeReplace, showConvertAlert } from '../lib/save-before-replace';
 import { getSaveTargetController } from '../lib/save-target';
 import { closeAlertsWithId, showAlertWithTimeout } from '../reducers/alerts';
 import { setGoogleDriveFile } from '../reducers/google-drive-file';
 import { closeFileMenu } from '../reducers/menus';
 import { setProjectUnchanged } from '../reducers/project-changed';
 import { projectTitleInitialState, setProjectTitle } from '../reducers/project-title';
+import { getSaveTarget } from '../reducers/save-target';
+
+// The save before a move waits for the write already on its way at most this long
+const MAX_SENDING_WAIT_MS = 30 * 1000;
+
+// The writes of each VM, shared by the two components on the mobile screen (#5854).
+//   sending: the last write to Google Drive (a promise), copying: the copy being saved,
+//   moves: how many times the project was saved before a move
+const driveWrites = new WeakMap();
+const driveWritesOf = (vm) => {
+    if (!driveWrites.has(vm)) driveWrites.set(vm, { sending: null, copying: null, moves: 0 });
+    return driveWrites.get(vm);
+};
 
 /**
  * Higher Order Component to provide behavior for saving projects to Google Drive.
@@ -46,6 +60,7 @@ const GoogleDriveSaverHOC = function (WrappedComponent, { forMobileGui = false }
                 'scheduleAutoSave',
                 'clearAutoSaveTimeout',
                 'tryToAutoSave',
+                'saveBeforeReplace',
                 'performSaveToGoogleDrive',
                 'markChanges',
                 'savedAllChanges',
@@ -56,11 +71,18 @@ const GoogleDriveSaverHOC = function (WrappedComponent, { forMobileGui = false }
                 showSaveDialog: false,
                 saveStatus: 'idle', // 'idle' | 'saving' | 'saved'
                 saveDirectStatus: 'idle', // 'idle' | 'saving' | 'saved' | 'auth_error'
-                autoSaveTimeoutId: null,
             };
+            // Not in the state: two reasons to schedule can come in one update
+            this.autoSaveTimeoutId = null;
+            // The generation of the project whose unreadable lines the auto-save has told about
+            this.toldUnreadableOf = null;
             this.autoSaveIntervalSecs = 30; // Auto-save interval: 30 seconds
             // DEBUG: Counter for simulating auth errors (0 = disabled, >0 = number of errors to simulate)
             this.simulateAuthErrorCount = 0;
+        }
+
+        componentDidMount() {
+            this.unregisterSaveBeforeReplace = registerSaveBeforeReplace(this.props.vm, this.saveBeforeReplace);
         }
 
         componentDidUpdate(prevProps) {
@@ -68,7 +90,10 @@ const GoogleDriveSaverHOC = function (WrappedComponent, { forMobileGui = false }
             // mobile and desktop screens makes the GUI again and drops the
             // waiting timer, so the new owner takes over the unsaved change (#3827).
             const becameOwner = this.ownsAutoSave() && !this.ownsAutoSave(prevProps);
-            if (this.props.projectChanged && (!prevProps.projectChanged || becameOwner)) {
+            // An auto-save that failed or was skipped leaves projectChanged true:
+            // the next change starts the timer again (#5854).
+            const changedAgain = this.props.changeCount > prevProps.changeCount;
+            if (this.props.projectChanged && (!prevProps.projectChanged || becameOwner || changedAgain)) {
                 this.scheduleAutoSave();
             }
         }
@@ -76,6 +101,7 @@ const GoogleDriveSaverHOC = function (WrappedComponent, { forMobileGui = false }
         componentWillUnmount() {
             // Clear auto-save timeout when component unmounts
             this.clearAutoSaveTimeout();
+            this.unregisterSaveBeforeReplace();
         }
 
         /**
@@ -94,10 +120,8 @@ const GoogleDriveSaverHOC = function (WrappedComponent, { forMobileGui = false }
          * Clear auto-save timeout
          */
         clearAutoSaveTimeout() {
-            if (this.state.autoSaveTimeoutId !== null) {
-                clearTimeout(this.state.autoSaveTimeoutId);
-                this.setState({ autoSaveTimeoutId: null });
-            }
+            if (this.autoSaveTimeoutId !== null) clearTimeout(this.autoSaveTimeoutId);
+            this.autoSaveTimeoutId = null;
         }
 
         /**
@@ -136,6 +160,64 @@ const GoogleDriveSaverHOC = function (WrappedComponent, { forMobileGui = false }
         }
 
         /**
+         * Whether another project is being loaded into the VM. The VM may
+         * already be empty, while the file is still the one of the project
+         * before (#5854).
+         * @returns {boolean} True while loading.
+         */
+        isLoadingProject() {
+            const controller = getSaveTargetController(this.props.vm);
+            return Boolean(controller) && controller.isLoadingProject();
+        }
+
+        /**
+         * Remember for which project a save was decided.
+         * @returns {{mark: ?object, moves: number}} What canStillWrite needs.
+         */
+        decideSave() {
+            return { mark: this.markChanges(), moves: driveWritesOf(this.props.vm).moves };
+        }
+
+        /**
+         * Whether the project on the screen is still the one the save was
+         * decided for. Converting, making the data and signing in take time,
+         * and the file must not get another project (#5854).
+         * @param {{mark: ?object, moves: ?number}} decided - What decideSave returned (moves: null to
+         *   write also after a save before a move).
+         * @returns {boolean} False when the save must not be written.
+         */
+        canStillWrite(decided) {
+            return (
+                !this.isLoadingProject() &&
+                !this.projectReplacedSince(decided.mark) &&
+                (decided.moves === null || driveWritesOf(this.props.vm).moves === decided.moves)
+            );
+        }
+
+        /**
+         * Send the project data to a file, and remember that it is on its way.
+         * @param {string} fileId - Google Drive file ID
+         * @param {string} fileName - File name
+         * @param {*} content - The project data
+         * @returns {Promise<void>} Resolves when it is written.
+         */
+        async sendFile(fileId, fileName, content) {
+            const sending = googleDriveAPI.updateFile(fileId, fileName, content);
+            driveWritesOf(this.props.vm).sending = sending;
+            await sending;
+        }
+
+        /**
+         * Schedule the auto-save again after a save that failed, when the
+         * project was changed after the save was decided. Without a change the
+         * next edit starts it: a failing save is not repeated by itself (#5854).
+         * @param {{mark: ?object}} decided - What decideSave returned.
+         */
+        resumeAutoSaveIfChanged(decided) {
+            if (decided.mark && !this.savedAllChanges(decided.mark)) this.resumeAutoSave();
+        }
+
+        /**
          * Schedule the auto-save again after a save that left changes unsaved.
          * Auto-save is scheduled only when projectChanged turns false -> true,
          * so a change kept through a save would otherwise wait for the next edit.
@@ -156,15 +238,26 @@ const GoogleDriveSaverHOC = function (WrappedComponent, { forMobileGui = false }
          * Perform save to Google Drive and update UI
          * @param {string} fileId - Google Drive file ID
          * @param {string} fileName - File name
+         * @param {object} decided - What decideSave returned when the save was decided
          * @returns {Promise<void>} Promise that resolves when save is complete
          */
-        async performSaveToGoogleDrive(fileId, fileName) {
+        async performSaveToGoogleDrive(fileId, fileName, decided) {
+            const skip = () => this.setState({ saveDirectStatus: 'idle' }, this.resumeAutoSave);
+            if (!this.canStillWrite(decided)) {
+                skip();
+                return;
+            }
+
             // Generate project data
             const mark = this.markChanges();
             const content = await this.props.saveProjectSb3();
+            if (!this.canStillWrite(decided)) {
+                skip();
+                return;
+            }
 
             // Update existing file in Google Drive
-            await googleDriveAPI.updateFile(fileId, fileName, content);
+            await this.sendFile(fileId, fileName, content);
             this.props.onCloseGoogleDriveSaveAlerts();
 
             // Mark project as unchanged after successful save, unless it was
@@ -209,13 +302,16 @@ const GoogleDriveSaverHOC = function (WrappedComponent, { forMobileGui = false }
             if (
                 this.ownsAutoSave() &&
                 isGoogleDriveFile &&
-                this.state.autoSaveTimeoutId === null &&
+                this.autoSaveTimeoutId === null &&
                 this.state.saveDirectStatus !== 'saving' &&
                 this.state.saveStatus !== 'saving'
             ) {
-                const timeoutId = setTimeout(this.tryToAutoSave, this.autoSaveIntervalSecs * 1000);
-                this.setState({ autoSaveTimeoutId: timeoutId });
+                this.startAutoSaveTimer();
             }
+        }
+
+        startAutoSaveTimer() {
+            this.autoSaveTimeoutId = setTimeout(this.tryToAutoSave, this.autoSaveIntervalSecs * 1000);
         }
 
         /**
@@ -225,7 +321,14 @@ const GoogleDriveSaverHOC = function (WrappedComponent, { forMobileGui = false }
             // The timer has fired, so free its slot even when there is nothing
             // to save (e.g. a copy was saved meanwhile). Otherwise the stale id
             // blocks scheduleAutoSave for every later edit (#3744).
-            this.setState({ autoSaveTimeoutId: null });
+            this.autoSaveTimeoutId = null;
+            // The VM may be empty until the load ends. Look again later: then
+            // either the loaded project or, after a failed load, the project
+            // before is on the screen with its own file (#5854).
+            if (this.isLoadingProject()) {
+                this.startAutoSaveTimer();
+                return;
+            }
             // While a copy is saved, googleDriveFile still points to the
             // original file. The copy schedules the auto-save again when it
             // ends with changes left (#3754).
@@ -272,7 +375,11 @@ const GoogleDriveSaverHOC = function (WrappedComponent, { forMobileGui = false }
                 return;
             }
 
+            // Another project is taking the place of the one of this file (#5854)
+            if (this.isLoadingProject()) return;
+
             const { fileId, fileName } = this.props.googleDriveFile;
+            const decided = this.decideSave();
 
             // Close file menu if open
             this.props.closeFileMenu();
@@ -282,6 +389,7 @@ const GoogleDriveSaverHOC = function (WrappedComponent, { forMobileGui = false }
 
             // Set status to saving
             this.setState({ saveDirectStatus: 'saving' });
+            const resumeIfChanged = () => this.resumeAutoSaveIfChanged(decided);
 
             try {
                 // DEBUG: Simulate authentication error for testing
@@ -294,16 +402,22 @@ const GoogleDriveSaverHOC = function (WrappedComponent, { forMobileGui = false }
                 }
 
                 // Convert Ruby code to blocks
-                const converter = await this.props.targetCodeToBlocks(this.props.intl);
+                const converter = await this.convertForSave(isUserInitiated, decided);
+                if (!this.canStillWrite(decided)) {
+                    // Let the next conversion go on (#3664)
+                    if (converter.release) converter.release();
+                    this.setState({ saveDirectStatus: 'idle' }, this.resumeAutoSave);
+                    return;
+                }
                 if (!converter.result) {
-                    this.setState({ saveDirectStatus: 'idle' });
+                    this.setState({ saveDirectStatus: 'idle' }, resumeIfChanged);
                     return;
                 }
 
                 await converter.apply();
 
                 // Save to Google Drive and update UI
-                await this.performSaveToGoogleDrive(fileId, fileName);
+                await this.performSaveToGoogleDrive(fileId, fileName, decided);
             } catch (error) {
                 console.error('[GoogleDriveSaver] Direct save failed:', error);
                 log.error('Failed to save project to Google Drive:', error);
@@ -313,10 +427,10 @@ const GoogleDriveSaverHOC = function (WrappedComponent, { forMobileGui = false }
                 // Auto-save stays quiet and shows the auth error status.
                 if (googleAuthErrorKind(error)) {
                     if (isUserInitiated) {
-                        this.setState({ saveDirectStatus: 'idle' });
+                        this.setState({ saveDirectStatus: 'idle' }, resumeIfChanged);
                         this.showSaveError(error);
                     } else {
-                        this.setState({ saveDirectStatus: 'auth_error' });
+                        this.setState({ saveDirectStatus: 'auth_error' }, resumeIfChanged);
                     }
                     return;
                 }
@@ -337,22 +451,99 @@ const GoogleDriveSaverHOC = function (WrappedComponent, { forMobileGui = false }
                             await googleDriveAPI.requestAccessToken();
 
                             // Re-authentication successful - retry save
-                            await this.performSaveToGoogleDrive(fileId, fileName);
+                            await this.performSaveToGoogleDrive(fileId, fileName, decided);
                         } catch (reAuthError) {
                             console.error('[GoogleDriveSaver] Re-authentication or retry save failed:', reAuthError);
                             log.error('Failed to re-authenticate or save:', reAuthError);
-                            this.setState({ saveDirectStatus: 'idle' });
+                            this.setState({ saveDirectStatus: 'idle' }, resumeIfChanged);
                             this.showSaveError(reAuthError);
                         }
                     } else {
                         // Auto-save - don't show auth dialog, just set auth error status
-                        this.setState({ saveDirectStatus: 'auth_error' });
+                        this.setState({ saveDirectStatus: 'auth_error' }, resumeIfChanged);
                     }
                 } else {
                     // Regular error - show the alert and reset to idle
-                    this.setState({ saveDirectStatus: 'idle' });
+                    this.setState({ saveDirectStatus: 'idle' }, resumeIfChanged);
                     this.showSaveError(error);
                 }
+            }
+        }
+
+        /**
+         * Convert the Ruby (or the Japanese) being written to blocks for a save.
+         * The auto-save shows the lines that cannot be read only once for a
+         * project: it is tried again after the next change (#5854), and opening
+         * the tab with the alert each time would disturb the writing.
+         * @param {boolean} isUserInitiated - True if the user clicked the save button
+         * @param {{mark: ?object}} decided - What decideSave returned
+         * @returns {Promise<object>} The converter
+         */
+        async convertForSave(isUserInitiated, decided) {
+            const { intl, targetCodeToBlocks } = this.props;
+            const generation = decided.mark ? decided.mark.generation : null;
+            const told = !isUserInitiated && generation !== null && this.toldUnreadableOf === generation;
+            const converter = await (told ? targetCodeToBlocks(intl, { silent: true }) : targetCodeToBlocks(intl));
+            this.toldUnreadableOf = converter.result ? null : generation;
+            return converter;
+        }
+
+        /**
+         * Save the changes left before another project takes the place of
+         * this one: the next challenge of a lesson (lib/save-before-replace.js,
+         * #5854). No sign-in is asked; a failure is told with the alert.
+         * @returns {?Promise<void>} Resolves when the data was taken (the upload
+         *   goes on), or null when there is nothing to save.
+         */
+        saveBeforeReplace() {
+            const { googleDriveFile, projectChanged, vm } = this.props;
+            if (!this.ownsAutoSave() || !projectChanged || this.isLoadingProject()) return null;
+            const file = googleDriveFile && googleDriveFile.isGoogleDriveFile ? googleDriveFile : null;
+            const writes = driveWritesOf(vm);
+            const { copying } = writes;
+            if (!file && !copying) return null;
+            // The copy on its way already holds every change
+            if (copying && copying.mark && this.savedAllChanges(copying.mark)) return null;
+            this.clearAutoSaveTimeout();
+            return this.captureBeforeReplace({ copying, file, writes });
+        }
+
+        async captureBeforeReplace({ copying, file, writes }) {
+            const decided = this.decideSave();
+            const ready = await convertBeforeReplace({
+                intl: this.props.intl,
+                isCurrent: () => this.canStillWrite(decided),
+                japanese: this.props.japanese,
+                onShowAlert: this.props.onShowConvertAlert,
+                targetCodeToBlocks: this.props.targetCodeToBlocks,
+            });
+            if (!ready) {
+                this.props.onShowGoogleDriveAlert(GOOGLE_DRIVE_ALERT.SAVE_FAILED);
+                return;
+            }
+            // What is in the VM now is decided at this call; making the file goes on
+            const content = this.props.saveProjectSb3();
+            // A save that has not been sent yet holds older data
+            writes.moves += 1;
+            this.sendCaptured({ content, copying, file, sending: writes.sending });
+        }
+
+        async sendCaptured({ content, copying, file, sending }) {
+            try {
+                const data = await content;
+                // Changes made while a copy is uploaded belong to the copy
+                const target = (copying && (await copying.saved)) || file;
+                if (!target) return; // the failed copy has been told already
+                // Keep the order, so that the newest data is left in the file
+                await Promise.race([
+                    Promise.allSettled([sending]),
+                    new Promise((resolve) => setTimeout(resolve, MAX_SENDING_WAIT_MS)),
+                ]);
+                await this.sendFile(target.fileId, target.fileName, data);
+                this.props.onCloseGoogleDriveSaveAlerts();
+            } catch (error) {
+                log.error('Failed to save project to Google Drive before the move:', error);
+                this.props.onShowGoogleDriveAlert(GOOGLE_DRIVE_ALERT.SAVE_FAILED);
             }
         }
 
@@ -376,9 +567,22 @@ const GoogleDriveSaverHOC = function (WrappedComponent, { forMobileGui = false }
             // Close dialog and set status to saving
             this.setState({ showSaveDialog: false, saveStatus: 'saving' });
 
+            // Let a move to the next challenge add the changes made meanwhile to the copy (#5854)
+            const writes = driveWritesOf(this.props.vm);
+            let endCopy;
+            const copying = { mark: null, saved: new Promise((resolve) => (endCopy = resolve)) };
+            writes.copying = copying;
+            // A move does not stop the copy: the user asked for this file
+            const decided = { ...this.decideSave(), moves: null };
+
             try {
                 // Convert Ruby code to blocks
                 const converter = await this.props.targetCodeToBlocks(this.props.intl);
+                if (!this.canStillWrite(decided)) {
+                    if (converter.release) converter.release();
+                    this.setState({ saveStatus: 'idle' }, this.resumeAutoSave);
+                    return;
+                }
                 if (!converter.result) {
                     this.setState({ saveStatus: 'idle' }, this.resumeAutoSave);
                     return;
@@ -387,11 +591,17 @@ const GoogleDriveSaverHOC = function (WrappedComponent, { forMobileGui = false }
                 await converter.apply();
 
                 // Generate project data
+                if (!this.canStillWrite(decided)) {
+                    this.setState({ saveStatus: 'idle' }, this.resumeAutoSave);
+                    return;
+                }
                 const mark = this.markChanges();
+                copying.mark = mark;
                 const content = await this.props.saveProjectSb3();
 
                 // Upload to Google Drive
                 const response = await googleDriveAPI.uploadFile(filename, content, folderId);
+                endCopy({ fileId: response.id, fileName: filename });
                 this.props.onCloseGoogleDriveSaveAlerts();
 
                 // Another project loaded while uploading is not in the copy:
@@ -436,16 +646,22 @@ const GoogleDriveSaverHOC = function (WrappedComponent, { forMobileGui = false }
                 log.error('Failed to upload project to Google Drive:', error);
                 this.setState({ saveStatus: 'idle' }, this.resumeAutoSave);
                 this.showSaveError(error);
+            } finally {
+                endCopy(null); // does nothing after the copy was saved
+                if (writes.copying === copying) writes.copying = null;
             }
         }
 
         render() {
             const {
+                changeCount: _changeCount,
                 closeFileMenu: _closeFileMenuProp,
                 intl,
+                japanese: _japanese,
                 locale: _locale,
                 mobileGui: _mobileGui,
                 onCloseGoogleDriveSaveAlerts: _onCloseGoogleDriveSaveAlerts,
+                onShowConvertAlert: _onShowConvertAlert,
                 onShowGoogleDriveAlert: _onShowGoogleDriveAlert,
                 projectTitle: _projectTitle,
                 saveProjectSb3: _saveProjectSb3,
@@ -471,6 +687,8 @@ const GoogleDriveSaverHOC = function (WrappedComponent, { forMobileGui = false }
     }
 
     GoogleDriveSaverComponent.propTypes = {
+        // The changes counted since the project was loaded (reducers/save-target.js)
+        changeCount: PropTypes.number,
         closeFileMenu: PropTypes.func,
         googleDriveFile: PropTypes.shape({
             fileId: PropTypes.string,
@@ -479,12 +697,14 @@ const GoogleDriveSaverHOC = function (WrappedComponent, { forMobileGui = false }
             isGoogleDriveFile: PropTypes.bool,
         }),
         intl: intlShape.isRequired,
+        japanese: PropTypes.bool,
         locale: PropTypes.string,
         mobileGui: PropTypes.bool,
         onCloseGoogleDriveSaveAlerts: PropTypes.func,
         onSetGoogleDriveFile: PropTypes.func,
         onSetProjectTitle: PropTypes.func,
         onSetProjectUnchanged: PropTypes.func,
+        onShowConvertAlert: PropTypes.func,
         onShowGoogleDriveAlert: PropTypes.func,
         projectChanged: PropTypes.bool,
         projectTitle: PropTypes.string,
@@ -496,7 +716,9 @@ const GoogleDriveSaverHOC = function (WrappedComponent, { forMobileGui = false }
     };
 
     const mapStateToProps = (state) => ({
+        changeCount: getSaveTarget(state).dirtyCount,
         googleDriveFile: state.scratchGui.googleDriveFile,
+        japanese: Boolean(state.scratchGui.dnclMode?.dnclMode),
         locale: state.locales.locale,
         mobileGui: Boolean(state.scratchGui.textbookLayout && state.scratchGui.textbookLayout.mobileGui),
         projectChanged: state.scratchGui.projectChanged,
@@ -515,6 +737,7 @@ const GoogleDriveSaverHOC = function (WrappedComponent, { forMobileGui = false }
         onSetProjectTitle: (title) => dispatch(setProjectTitle(title)),
         // === Smalruby: End of sync project title on copy save ===
         onSetProjectUnchanged: () => dispatch(setProjectUnchanged()),
+        onShowConvertAlert: showConvertAlert(dispatch),
         onShowGoogleDriveAlert: (alertId) => showAlertWithTimeout(dispatch, alertId),
     });
 
