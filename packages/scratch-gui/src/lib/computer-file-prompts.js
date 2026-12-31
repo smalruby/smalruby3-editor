@@ -44,12 +44,11 @@ const setComputerFilePromptHost = (next) => {
 /**
  * 知らせを出す。
  * @param {string} kind - COMPUTER_FILE_ALERT_IDS のキー。
- * @param {object} [options] - 出し方。
- * @param {boolean} [options.keepAfterReplace] - 作品が差しかわっても閉じない（前の作品のことを知らせる・#5854）。
+ * @param {...object} options - 出し方（省ける）。keepAfterReplace: 作品が差しかわっても閉じない（前の作品のことを知らせる・#5854）。
  */
-const notifyComputerFile = (kind, options) => {
+const notifyComputerFile = (kind, ...options) => {
     if (host) {
-        host.notify(kind, options);
+        host.notify(kind, ...options);
         return;
     }
     log.warn(`[computer-file] no place to show the notice: ${kind}`);
