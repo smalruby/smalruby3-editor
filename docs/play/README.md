@@ -2,7 +2,8 @@
 
 > **🆕 Smalruby 独自** — upstream に存在しない、Smalruby のために新規追加された機能
 
-生徒が作った作品を、ほかの人がスマホやタブレットで開いて使うページ。QR コードか 8 文字の合言葉で開く。
+生徒が作った作品を、ほかの人がスマホやタブレットで開いて使うページと、作品を出すエディタの側（下の「[見せる](#見せるエディタの側)」）。
+QR コードか 8 文字の合言葉で開く。
 参加もログインも要らない。ブロックやメニューは出ない。設計の元は Issue #5707。
 
 作品を預かるサーバーの側（設定・期限・開けなくなるとき）は [`docs/classroom/architecture.md`](../classroom/architecture.md) の
@@ -47,6 +48,46 @@
 3. ［はじめる］で、まだ開けるか（期限・やめた など）を確かめ直し（`/play/open`）、使っている拡張機能だけを取ってから、作品を VM に渡す。
    作品を先に取るのは、動かない所を［はじめる］の前に知らせるため。
 4. 緑の旗を 1 回押したのと同じ動きで始まる。
+
+## 見せる（エディタの側）
+
+「ファイル」メニューの［作品をスマホで見せる…］から開く。
+
+| 画面 | 中身 | 画像 |
+|---|---|---|
+| 「ファイル」メニュー | いちばん下に［作品をスマホで見せる…］ | [0301](screenshots/0301-file-menu-1300x600.png) |
+| 確かめ | いまのステージの画像と「名前や顔の写真、ほかの人の絵は、入っていませんか?」。押すと預ける | [0302](screenshots/0302-check-1300x600.png) |
+| QR コード | QR コード・8 文字の合言葉・使える時刻・［見せるのをやめる］・［閉じる］ | [0303](screenshots/0303-qr-1300x600.png)・[0306（先生）](screenshots/0306-teacher-qr-1300x600.png) |
+| 開きなおしたとき | 同じ QR コードと、どの作品を見せているか | [0304](screenshots/0304-qr-again-1300x600.png) |
+
+合意した絵と並べたもの: [0903](screenshots/0903-agreed-and-built-share.png)。
+
+| だれ | メニューに出るとき | 作品の題 |
+|---|---|---|
+| 生徒 | 設定が入のクラスに参加している。提出していなくてもよい | 提出する名前と同じ（書いた名前。無ければ課題名） |
+| 先生 | クラス管理から生徒の作品を開いていて（メンバー・採点のどちらからでも）、そのクラスの設定が入。別の作品を読みこむと消える | 生徒が書いた名前。無ければ課題名 |
+
+生徒の作品を開いているあいだは、同じブラウザで参加している生徒の席からは出さない。スマホの画面（ドロワー）には入口が無い。
+
+- **設定**: クラスの設定の［作品をスマホで見せる］（[クラスの設定](../classroom/screens/teacher-class-settings.md)）。はじめは切。
+  生徒には、「このクラスで使う AI」と同じく、参加したとき・課題を移ったとき・ページを開いたとき・クラスの画面を開いたとき・日をまたいで画面に戻ったときに届く。
+  そのため、入・切のあとも、開いたままの画面では、メニューは次に読みこむまで変わらない。切にしたら、出ている QR コードはすぐ開けなくなり、
+  古い画面から出そうとしても、サーバーが断る（窓にわけが出て、閉じるとメニューからも消える）。
+- **QR コードの中身**は、いま開いている場所の `play/#<値>` だけ。プレビューで出すと、同じプレビューが開く。参加コード・クラス名・出席番号は入れない。
+- 預けるのは、押したときの作品。あとから直した所は入らない。直した作品は、［見せるのをやめる］のあと、その場で出しなおす。
+- 預けている途中で窓を閉じても続き、開きなおすと QR コードが見える。
+- 開きなおすたびに、まだ使えるかを `/play/open` で確かめる。使えなくなっていたら、確かめの画面に戻って知らせる。つながらないだけなら、そのまま見せる。
+- 提出・保存・作品の題は変えない。10MB を超える作品は、預ける前に断る。
+
+| data-testid | 要素 |
+|---|---|
+| `file-menu-play-share` | ［作品をスマホで見せる…］ |
+| `play-share-modal` / `play-share-confirm` | 窓の本文 / 出す前の確かめ |
+| `play-share-issue` / `play-share-cancel` | ［入っていない。QR コードを出す］ / ［やめて、作品を直す］ |
+| `play-share-qr` / `play-share-code` | QR コード / 合言葉 |
+| `play-share-address` / `play-share-until` | 合言葉のページ / 使える時刻 |
+| `play-share-reopened` | 見せている作品の題（開きなおしたとき） |
+| `play-share-stop` / `play-share-close` | ［見せるのをやめる］ / ［閉じる］ |
 
 ## 質問に答える
 
@@ -118,13 +159,20 @@ VM は拡張機能を同期の `require` で読むので、そのままでは全
 |---|---|---|
 | 環境変数 | `CLASSROOM_API_ENDPOINT` | 作品を開く API（エディタと同じ） |
 | `history.state` | `playShare` | `{id}` か `{code}`。タブを閉じると消える |
-| localStorage | — | 使わない |
+| localStorage | — | 使わない（開く側） |
+| localStorage | `smalruby:classroom` の `playShareEnabled`・`studentPlayShare` | 出す側（生徒）: 設定と、見せているもの（値・合言葉・題・期限）。クラスから出る・参加しなおすと消える。課題を移っただけなら残る |
+
+先生が見せているものは画面のあいだだけ覚え（redux の `teacherPlayShare`）、ログアウトで消える。読みこみなおすと忘れるので、出しなおすと前のものは使えなくなる。
 
 ## 主要ファイル（`packages/scratch-gui/`）
 
 | ファイル | 役目 |
 |---|---|
 | `webpack.play.config.js` | ビルド。`webpack.config.js` のマーカー `phone play page` から呼ぶ |
+| `src/components/play-share-modal/`・`src/containers/play-share-modal.jsx` | 見せる窓と、その動き |
+| `src/lib/play-share.js` | QR コードの中身・預ける流れ・失敗のわけ。QR コードは `assignments/src/pages/qrcode.mjs` で描く |
+| `src/reducers/classroom.js` | 設定と見せているもの。だれが出せるかは `selectPlaySource` |
+| `src/components/classroom-modal/class-play-share-setting.jsx` | クラスの設定のスイッチ |
 | `src/play/index.ejs`・`page-setup.js` | ページと、最初に動くスクリプト |
 | `src/play/index.jsx`・`play-page.jsx`・`play-page.css` | 入口と画面 |
 | `src/play/play-api.js` | 開く API |
@@ -141,5 +189,7 @@ VM は拡張機能を同期の `require` で読むので、そのままでは全
 
 ## 確かめ方
 
+- 見せる側の通し（stg の API。生徒・先生・スマホのページまで）: `node tools/playwright-verify/on-preview.mjs --pr <PR> tools/playwright-verify/verify-play-share-e2e.mjs`（`DOCS_SHOTS=1` で 03xx の画像を撮り直す）
+- 見せる側の単体テスト: `test/unit/lib/play-share.test.js`・`test/unit/containers/play-share-modal.test.jsx`・`test/unit/reducers/classroom-play-share.test.js`
 - 単体テスト: `test/unit/play/`
 - 画面: `node tools/playwright-verify/on-preview.mjs --pr <PR> tools/playwright-verify/verify-play-page.mjs`（API は画面の中でまねる。`--stg` で、stg に作品を出して本物の API で確かめる）

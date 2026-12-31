@@ -21,6 +21,11 @@
     margin: 0;
 }
 
+/* 画面全体の p の大きさ（16px）を使わない */
+.body p:not([class]) {
+    font-size: inherit;
+}
+
 .columns {
     display: flex;
     align-items: center;
@@ -90,6 +95,7 @@
     margin-bottom: 1rem;
     padding: 0.5rem 0.75rem;
     border-radius: $radius-small;
+    font-size: inherit;
 }
 
 .notice {

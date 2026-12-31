@@ -5,6 +5,8 @@
  *   - 本文 (<main>) の scrollHeight / clientHeight
  *   - ［保存］([data-testid="classroom-class-settings-save"]) の getBoundingClientRect().bottom
  * を一覧で出す。どれか 1 つでも本文がスクロールするか［保存］が画面の外なら exit 1。
+ * ただし、下の「作品をスマホで見せる」（EPIC #5707）が入りきらない 2 つ（両方・その他 = `scrolls`）は、
+ * ［保存］と、そのスイッチが、送らずに見えればよい。
  * 確認のチェックは入れない (［保存］の左の案内が出て、一番長くなる状態)。
  *
  * classroom API は route interception でスタブするので stg デプロイ不要（dev server だけが前提）。
@@ -36,9 +38,9 @@ const CASES = [
     { key: 'none', genai: false, rubytee: false, docShot: '0231-class-ai-settings-service.png' },
     { key: 'genai', genai: true, rubytee: false },
     { key: 'rubytee', genai: false, rubytee: true, docShot: '0242-class-ai-settings-rubytee-confirm.png' },
-    { key: 'both', genai: true, rubytee: true, docShot: '0230-class-ai-settings-confirm.png', checkForDoc: true },
+    { key: 'both', genai: true, rubytee: true, docShot: '0230-class-ai-settings-confirm.png', checkForDoc: true, scrolls: true },
     // 4 通りのほかに、docs に載せている状態: 「その他」(URL 欄が開く) と、確認の仕組みより前にルビティーを有効にしたクラス。
-    { key: 'other', service: 'other', rubytee: false, docShot: '0232-class-ai-settings-other.png' },
+    { key: 'other', service: 'other', rubytee: false, docShot: '0232-class-ai-settings-other.png', scrolls: true },
     {
         key: 'rubytee-unconfirmed',
         genai: false,
@@ -91,21 +93,26 @@ for (const c of CASES) {
     await page.waitForTimeout(400);
 
     const m = await page.evaluate(
-        ({ main, save }) => {
+        ({ main, save, play }) => {
             const body = document.querySelector(main);
             const btn = document.querySelector(save);
             return {
                 scroll: body ? body.scrollHeight : null,
                 client: body ? body.clientHeight : null,
                 save: btn ? Math.round(btn.getBoundingClientRect().bottom) : null,
+                // スイッチの下端から、下に留まるボタンの行までの余り
+                room: Math.round(
+                    btn.closest('form').lastElementChild.getBoundingClientRect().top -
+                        document.querySelector(play).getBoundingClientRect().bottom,
+                ),
                 vh: window.innerHeight,
             };
         },
-        { main: MAIN, save: SAVE },
+        { main: MAIN, save: SAVE, play: '[data-testid="classroom-class-play-share"]' },
     );
-    const ok = m.scroll !== null && m.scroll <= m.client && m.save !== null && m.save <= m.vh;
+    const ok = m.scroll !== null && (c.scrolls ? m.room >= 0 : m.scroll <= m.client) && m.save !== null && m.save <= m.vh;
     rows.push({ ...c, ...m, ok });
-    console.log(`${ok ? 'PASS' : 'FAIL'} ${c.key}: main ${m.scroll}/${m.client}, save bottom ${m.save}/${m.vh}`);
+    console.log(`${ok ? 'PASS' : 'FAIL'} ${c.key}: main ${m.scroll}/${m.client}, save bottom ${m.save}/${m.vh}, switch room ${m.room}`);
     await page.screenshot({
         path: resolve(
             SHOT_DIR,

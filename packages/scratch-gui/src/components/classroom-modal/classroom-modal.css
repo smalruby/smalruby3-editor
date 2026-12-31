@@ -4903,6 +4903,8 @@ $seat-tile-min: 36px;
     position: sticky;
     bottom: 0;
     z-index: 1;
+    /* No room above it, so that the form still fits 1300x600 with the conditions of an AI open (EPIC #5707) */
+    margin-top: 0;
     padding: 0.5rem 0;
     background: white;
     box-shadow: 0 -0.5rem 0.5rem -0.5rem hsla(0, 0%, 0%, 0.15);

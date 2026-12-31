@@ -22,7 +22,7 @@
 | 要素 | 機能 |
 |---|---|
 | Smalruby ロゴ | アプリ識別（Smalruby 改良） |
-| ファイルメニュー | 新規 / 開く / 保存 / Drive 連携 / URL ローダー |
+| ファイルメニュー | 新規 / 開く / 保存 / Drive 連携 / URL ローダー / 作品をスマホで見せる（[`docs/play/`](../play/README.md)。クラスの設定が入のときだけ） |
 | 編集メニュー | 元に戻す / やり直し / ターボモード切替 |
 | 設定メニュー (⚙) | 言語 / カラーモード / 表示モード / クラスに参加 ／ 便利な機能を使ってみる / 設定のリセット ／ ルビー / ブロック表示 ／ クラス管理（Smalruby 改良） |
 | クラスボタン | クラスルームモーダルを開く（Smalruby 独自。その端末が一度クラスを使ってから出す）|
@@ -161,7 +161,7 @@ upstream ではチュートリアルとデバッグはメニューバーのボ�
 |---|---|
 | `help`（「?」） | `help_tutorials`・`help_debug`・`help_bug_report`・`help_feedback`・`help_welcome`・`help_about`・`help_privacy`・`help_version` |
 | `settings` | `settings_language`・`settings_theme`・`settings_color_mode`・`settings_ruby_version`・`settings_display_mode`・`settings_block_display`・`settings_classroom_management`・`settings_handy_features`・`settings_join_classroom`・`settings_reset_display`・`settings_reset_all` |
-| `file` | `file_new`・`file_save_now`・`file_save_as_copy`・`file_remix`・`file_load_from_computer`・`file_save_to_computer`・`file_load_from_scratch`・`file_load_from_google_drive`・`file_save_directly_to_google_drive`・`file_save_copy_to_google_drive` |
+| `file` | `file_new`・`file_save_now`・`file_save_as_copy`・`file_remix`・`file_load_from_computer`・`file_save_to_computer`・`file_load_from_scratch`・`file_load_from_google_drive`・`file_save_directly_to_google_drive`・`file_save_copy_to_google_drive`・`file_show_on_phone`（「作品をスマホで見せる…」。出せるときだけ出る） |
 | `edit` | `edit_restore`・`edit_turbo_mode`・`edit_generate_ruby_from_code` |
 | `lessons` | `lessons_open`（「レッスン」のボタン。メニューは無く、押すとレッスン表が開く） |
 | `classroom` | `classroom_open`（「クラス」のボタン。押すとクラスの画面が開く） |
