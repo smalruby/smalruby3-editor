@@ -9,7 +9,7 @@
 // english [library|lesson|leave|switch]: 英語の表示で、コースの出し分け / 課題から始める・おえる・タブを移る・読み直す / コースを開かずにクラスから出る /
 //   コースを開かずに日本語から英語へ替える。
 // studuino: 途中で「書きこんで動かす」に替えようとしたとき・その作品を開いたとき。
-// end [table|count|blank|edit]: 途中とできたあとに、レッスンをおえる（ルビーとブロックで動かした表示・くり返しの重なりも見る） / phone: スマホで始めない / counts: 計測 / task: 課題のレッスンのできた印。
+// end [table|count|blank|edit]: 途中とできたあとに、レッスンをおえる（ルビーとブロックで動かした表示と変数の値・くり返しの重なりも見る） / phone: スマホで始めない / counts: 計測 / task: 課題のレッスンのできた印。
 // baseline: くらべる元にする、ほかのコースとふだんの日本語タブの画面を撮るだけ。
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright';
@@ -1252,17 +1252,33 @@ const end = async () => {
     const kindOf = (problem) => problem.split('-').at(-1);
     // 書きかえの途中の形（元の書き方 → 書きかえたあと）
     const HALFWAY = { 'trace-table-l1': ['i * 10', 'i * 20'], 'nested-loops-l5': ['bus = 4', 'bus = 5'], 'time-model-l1': ['aki = 0', 'aki = 1'] };
-    // 画面の VM を動かして、表示した文を返す
-    const outputBy = async (start) => {
+    // 画面の VM を動かして、表示した文と、終わったときの変数の値を返す。「表示する」の無いプログラムもあるので、表示だけではくらべない。
+    // 前に動かした値が残らないよう、先に仮の値を入れておく。10 秒待っても動かなければ null
+    const outcomeOf = async (start) => {
         await page.evaluate(() => {
-            const { runtime } = window.smalruby.vm;
-            if (!window.printed) runtime.on('SMALRUBY_CONSOLE_PRINT', (line) => window.printed.push(typeof line === 'object' ? String(line.text ?? JSON.stringify(line)) : String(line)));
+            const { vm } = window.smalruby;
+            if (!window.printed) vm.runtime.on('SMALRUBY_CONSOLE_PRINT', (line) => window.printed.push(typeof line === 'object' ? String(line.text ?? JSON.stringify(line)) : String(line)));
             window.printed = [];
+            window.valuesNow = () =>
+                vm.runtime.targets.flatMap((target) => Object.values(target.variables)).filter(({ type }) => type === '' || type === 'list').map(({ name, value }) => `${name}=${value}`).sort();
+            for (const variable of vm.runtime.targets.flatMap((target) => Object.values(target.variables))) {
+                if (variable.type === '') variable.value = 'まだ';
+                if (variable.type === 'list') variable.value = [];
+            }
+            window.valuesBefore = window.valuesNow().join();
+            window.idleSince = null;
         });
         await start();
-        await page.waitForTimeout(1000);
-        return page.evaluate(() => window.printed);
+        const hasRun = await page
+            .waitForFunction(() => {
+                const isIdle = window.valuesNow().join() !== window.valuesBefore && window.smalruby.vm.runtime.threads.every(({ updateMonitor }) => updateMonitor);
+                window.idleSince = isIdle ? (window.idleSince ?? Date.now()) : null;
+                return isIdle && Date.now() - window.idleSince > 300;
+            }, null, { timeout: 10000, polling: 50 })
+            .then(() => true, () => false);
+        return hasRun ? page.evaluate(() => ({ printed: window.printed, values: window.valuesNow() })) : null;
     };
+    const isSameOutcome = (one, other) => one !== null && JSON.stringify(one) === JSON.stringify(other);
     const pressRun = () => page.click(RUN);
     // コードのタブで、かたまりを押したのと同じ（帽子のブロックは無いので、旗では動かない。ふだんの日本語タブと同じ）
     const pressBlocks = () =>
@@ -1340,12 +1356,15 @@ const end = async () => {
                 };
             });
             check(`${name}: 行の光りと、読むだけの状態が残らない`, traces.marks === 0 && !traces.readOnly, traces);
-            const printed = await outputBy(pressRun);
+            const usualRun = await outcomeOf(pressRun);
             await goTab(3);
             const ruby = await program();
             const variables = [...new Set([...left.matchAll(/^\s*([a-z]+) = /gm)].map(([, variable]) => variable))];
             check(`${name}: ルビーのタブで開ける`, (await selectedTab()) === 'ルビー' && variables.length > 0 && variables.every((variable) => ruby.includes(variable)) && !ruby.includes('繰り返す'), ruby);
-            check(`${name}: ルビーのタブの ▶ でも、同じ表示`, (await outputBy(pressRun)).join() === printed.join(), printed);
+            // ルビーのタブの ▶ は、カーソルのある行を動かす。1 行めが「# すべての配列の添字は…」だと動かないので、プログラムの行に移す
+            await page.evaluate((row) => window.monacoEditor.setPosition({ lineNumber: row, column: 1 }), ruby.split('\n').findIndex((row) => row.trim() && !row.startsWith('#')) + 1);
+            const byRuby = await outcomeOf(pressRun);
+            check(`${name}: ルビーのタブの ▶ でも、表示と変数の値が同じ`, isSameOutcome(usualRun, byRuby), { byRuby, usualRun });
             await goTab(0);
             // くり返しの深さ（二重のくり返しは 2 以上）を、日本語のプログラムの字下げとくらべる
             const { blocks, depth } = await page.evaluate(() => {
@@ -1369,8 +1388,8 @@ const end = async () => {
                 expectedDepth = Math.max(expectedDepth, loopStack.length);
             }
             check(`${name}: コードのタブに、ブロックで出る。くり返しの重なり（${expectedDepth}）も同じ`, (await selectedTab()) === 'コード' && blocks > 3 && depth === expectedDepth, { blocks, depth, expectedDepth });
-            const byBlocks = await outputBy(pressBlocks);
-            check(`${name}: ブロックを動かしても、同じ表示（${printed.join(' / ')}）`, byBlocks.join() === printed.join(), { byBlocks, printed });
+            const byBlocks = await outcomeOf(pressBlocks);
+            check(`${name}: ブロックを動かしても、表示と変数の値が同じ（${[...(usualRun?.printed ?? []), ...(usualRun?.values ?? [])].join(' / ')}）`, isSameOutcome(usualRun, byBlocks), { byBlocks, usualRun });
             check(`${name}: ステージの大きさがもどる`, (await stageWidth()) === usualStage, [usualStage, await stageWidth()]);
             if (kind === 'blank' && !isDone) await shot('end-code');
             await goTab(1);
