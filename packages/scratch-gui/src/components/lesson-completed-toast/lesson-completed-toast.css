@@ -287,6 +287,11 @@ $celebrate-light: hsla(45, 100%, 98%, 1); /* #FFFDF6 */
     padding-bottom: 2px;
 }
 
+/* じゅんびチェックの結果の枠も、下の教材の枠と左の端をそろえる */
+.with-quiz.with-high-school .readiness {
+    margin-left: var(--quiz-margin-left, 0);
+}
+
 /* 固定したボタンの行の地も同じだけ左へ広げる（送ったときに、広げた枠が行の左から見えないように）。ボタンの場所は変わらない */
 .with-quiz.with-high-school .actions {
     margin-left: var(--quiz-margin-left, 0);
@@ -294,6 +299,7 @@ $celebrate-light: hsla(45, 100%, 98%, 1); /* #FFFDF6 */
 }
 
 .high-school-open {
+    position: relative;
     display: inline;
     padding: 0 4px;
     border: none;
@@ -304,6 +310,18 @@ $celebrate-light: hsla(45, 100%, 98%, 1); /* #FFFDF6 */
     text-decoration: underline;
     white-space: nowrap;
     cursor: pointer;
+}
+
+/* 見た目は文の中の 1 語のまま、押せる所だけを高さ 44px に広げる（lesson-materials.css の .arrow と同じ）。
+   上下に広がるのは 12px ほどで、上の行にもクイズの選択肢・教材・ボタンにも、押すものには重ならない */
+.high-school-open::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    right: 0;
+    left: 0;
+    height: 44px;
+    transform: translateY(-50%);
 }
 
 .high-school-open:hover {

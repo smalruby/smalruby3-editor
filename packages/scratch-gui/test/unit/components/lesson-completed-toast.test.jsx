@@ -803,13 +803,26 @@ describe('LessonCompletedToast: the invitation to the high school course', () =>
         expect(text).not.toMatch(/\p{Script=Han}/u);
     });
 
+    const css = fs.readFileSync(
+        path.resolve(__dirname, '../../../src/components/lesson-completed-toast/lesson-completed-toast.css'),
+        'utf8',
+    );
+
     test('does not widen the toast, so the buttons keep their horizontal place (CSS)', () => {
-        const css = fs.readFileSync(
-            path.resolve(__dirname, '../../../src/components/lesson-completed-toast/lesson-completed-toast.css'),
-            'utf8',
-        );
         const rule = css.match(/\.high-school \{([^}]*)\}/)[1];
         expect(rule).toMatch(/[^-]width: 0;/);
         expect(rule).toMatch(/min-width: 100%;/);
+    });
+
+    test('the link can be pressed in a height of 44px (CSS)', () => {
+        const rule = css.match(/\.high-school-open::after \{([^}]*)\}/)[1];
+        expect(rule).toMatch(/[^-]height: 44px;/);
+    });
+
+    test('the readiness result and the materials keep the same left edge (CSS)', () => {
+        for (const name of ['readiness', 'materials']) {
+            const rule = css.match(new RegExp(`\\.with-quiz\\.with-high-school \\.${name} \\{([^}]*)\\}`))[1];
+            expect(rule).toMatch(/margin-left: var\(--quiz-margin-left, 0\);/);
+        }
     });
 });
