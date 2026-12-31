@@ -1,12 +1,12 @@
 // 課題バーの［どこがまだ？］（docs/lessons/README.md の「レッスンモード」）の画面の確かめ。
-//   node tools/playwright-verify/on-preview.mjs --pr <PR> tools/playwright-verify/verify-lesson-not-yet.mjs [flow|keys|time|programmer|chat|sizes]
+//   node tools/playwright-verify/on-preview.mjs --pr <PR> tools/playwright-verify/verify-lesson-not-yet.mjs [flow|keys|time|programmer|chat|names|sizes]
 // flow: 出る・出ない / マウス・タッチ・キーボードでの開け閉め / ヒントに戻る / 「できた！」で消える / 計測 /
 //   ブロックを直に押す課題（0-3〜0-5）。
 // keys: ［どこがまだ？］などをマウス・タッチ・キーボードで押したあと、スペースキー・矢印キーが作品に届くか。
 // time: 動き続ける作品（10 秒）・「聞いて待つ」（数えない）・チャット 2-2（15 秒）。
 // programmer: 「きょうからプログラマー」0-6・2-1・3-3 を、まちがいから直して「できた！」まで動かす。
 // chat: 「チャットをつくろう」1-2（答え続ける作品）・4-3（相手を待つ 1 行・役の変更・保存して読みこんだあと）・
-//   5-1・5-5（2 つの役で、送る名前・受け取る名前をまちがえる）。
+//   5-1・5-5（2 つの役で、送る名前・受け取る名前をまちがえる）。names だけでも流せる。
 // sizes: 3 つの大きさ × 3 つの言語のはみ出しと、課題バーの高さ。画像は SHOTS（既定 tmp/lesson-not-yet）に出す。
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
@@ -939,9 +939,10 @@ const chatNames = async () => {
         if (!(await appears(page, BUTTON))) return { mark: "ボタンが無い" };
         await page.click(BUTTON);
         const mark = await markText(page);
+        // ✓ の付いた言葉（data-words）
         const done = await page
             .locator(byId("lesson-task-bar-done"))
-            .allInnerTexts();
+            .evaluateAll((all) => all.map((el) => el.dataset.words));
         const line = await count(page, PARTNER_LINE);
         return { mark, done, line };
     };
@@ -967,8 +968,10 @@ const chatNames = async () => {
             if (await count(page, byId("confirm-dialog-confirm")))
                 await page.click(byId("confirm-dialog-confirm"));
             await page.waitForTimeout(1500);
-            const hasDone = ({ done = [] }) =>
-                done.some((text) => text.includes(sendWord));
+            const hasDone = ({ done = [] }) => done.includes(sendWord);
+            // 押したことは数えられていて、送るだけが「まだ」
+            const onlySendIsLeft = (one) =>
+                Boolean(one.done) && one.done.some((text) => text.includes("押したら")) && !hasDone(one);
 
             await receiving(theirs);
             await sending(theirs);
@@ -976,7 +979,7 @@ const chatNames = async () => {
             // 5-1 は、課題の文の始め（相手のメッセージを言ったあと…）が先に「まだ」なので、送る言葉の ✓ で見る
             check(
                 `${at}: 相手の名前を送ると、送るは「まだ」`,
-                !hasDone(now) && Boolean(now.done) &&
+                onlySendIsLeft(now) &&
                     (tag === "5-1" || (now.mark === sendWord && now.line === 0)),
                 now,
             );
@@ -985,7 +988,7 @@ const chatNames = async () => {
 
             await sending(mine, theirs);
             now = await run();
-            check(`${at}: 両方の名前を送っても「まだ」`, !hasDone(now) && Boolean(now.done), now);
+            check(`${at}: 両方の名前を送っても「まだ」`, onlySendIsLeft(now), now);
             await close();
 
             await receiving(mine);
@@ -1002,7 +1005,7 @@ const chatNames = async () => {
             await receiving(theirs);
             await sending(theirs);
             now = await run();
-            check(`${at}: 正しく送ったあとで相手の名前に変えると「まだ」に戻る`, !hasDone(now) && Boolean(now.done), now);
+            check(`${at}: 正しく送ったあとで相手の名前に変えると「まだ」に戻る`, onlySendIsLeft(now), now);
             await close();
         }
     await page.context().close();
@@ -1115,7 +1118,7 @@ const sizes = async () => {
     }
 };
 
-for (const part of PARTS) await { flow, keys, time, programmer, chat, sizes }[part]();
+for (const part of PARTS) await { flow, keys, time, programmer, chat, names: chatNames, sizes }[part]();
 await browser.close();
 console.log(failures ? `NG ${failures} 件` : "すべて OK");
 process.exit(failures ? 1 : 0);
