@@ -200,4 +200,6 @@ docker compose run --rm -w /app/infra/smalruby-classroom infra npm run test:inte
 `DEV_BYPASS_TOKEN` があれば教師フローも動き、無ければ skip されて、認証なしのテスト（バリデーション・CORS など）だけになります。
 本物の先生のトークンで流すときは `-e GOOGLE_ID_TOKEN=...` を渡します（こちらを優先します）。
 
+作品をスマホで見せる API の、開けなくなる条件は `lambda/tests/play-share.integration.test.ts` が確かめます（期限は `expiresInSeconds` で 5 秒にします）。
+
 devcontainer の中では、プロキシを通すために `NODE_USE_ENV_PROXY=1` を付けて直接流します。

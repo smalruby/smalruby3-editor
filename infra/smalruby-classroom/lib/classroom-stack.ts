@@ -15,6 +15,7 @@ import * as path from 'path';
 import { Construct } from 'constructs';
 import { EXPIRED_TAG_KEY, EXPIRED_TAG_VALUE, parseAfterExpiryRetentionDays } from '../lambda/retention-lib';
 import { BROADCAST_PARTITION } from '../lambda/broadcast-lib';
+import { DEFAULT_PLAY_SHARE_MINUTES, PLAY_SHARE_PREFIX } from '../lambda/play-share-lib';
 
 import { resolveCorsOrigins } from './cors-origins';
 import {
@@ -36,6 +37,7 @@ export class ClassroomStack extends cdk.Stack {
   public readonly sharedReportsTable: dynamodb.Table;
   public readonly notificationsTable: dynamodb.Table;
   public readonly lessonProgressTable: dynamodb.Table;
+  public readonly playSharesTable: dynamodb.Table;
   public readonly submissionsBucket: s3.Bucket;
   public readonly sharedBucket: s3.Bucket;
   public readonly api: apigatewayv2.HttpApi;
@@ -455,6 +457,24 @@ export class ClassroomStack extends cdk.Stack {
 
     cdk.Tags.of(this.notificationsTable).add('ResourceType', 'DynamoDB');
 
+    // 作品をスマホで見せる (#5778) — 1 人 1 つの、短い時間だけの共有の記録。
+    // 控え（archiver）に残さないので、ストリームを付けない。
+    this.playSharesTable = new dynamodb.Table(this, 'PlaySharesTable', {
+      tableName: `ClassroomPlayShares${stageSuffix}`,
+      partitionKey: {
+        name: 'shareKey',
+        type: dynamodb.AttributeType.STRING,
+      },
+      billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
+      removalPolicy: cdk.RemovalPolicy.DESTROY,
+      pointInTimeRecoverySpecification: {
+        pointInTimeRecoveryEnabled: false,
+      },
+      timeToLiveAttribute: 'ttl',
+    });
+
+    cdk.Tags.of(this.playSharesTable).add('ResourceType', 'DynamoDB');
+
     // --- S3 Bucket for submissions ---
 
     this.submissionsBucket = new s3.Bucket(this, 'SubmissionsBucket', {
@@ -479,6 +499,12 @@ export class ClassroomStack extends cdk.Stack {
           // restarts the clock (issue #3280).
           tagFilters: { [EXPIRED_TAG_KEY]: EXPIRED_TAG_VALUE },
           expiration: cdk.Duration.days(afterExpiryRetentionDays),
+        },
+        {
+          // 作品をスマホで見せる (#5778): やめた・出し直したときは Lambda がすぐ消す。
+          // 期限が切れたまま残ったものを、ここで消す。
+          prefix: PLAY_SHARE_PREFIX,
+          expiration: cdk.Duration.days(1),
         },
       ],
       cors: [
@@ -557,6 +583,8 @@ export class ClassroomStack extends cdk.Stack {
         SHARED_REPORTS_TABLE_NAME: this.sharedReportsTable.tableName,
         NOTIFICATIONS_TABLE_NAME: this.notificationsTable.tableName,
         LESSON_PROGRESS_TABLE_NAME: this.lessonProgressTable.tableName,
+        PLAY_SHARES_TABLE_NAME: this.playSharesTable.tableName,
+        PLAY_SHARE_MINUTES: process.env.PLAY_SHARE_MINUTES || String(DEFAULT_PLAY_SHARE_MINUTES),
         RUBYTEE_RATE_LIMIT_TABLE_NAME: rubyteeRateLimitTableName,
         RUBYTEE_USAGE_TABLE_NAME: rubyteeUsageTableName,
         SUBMISSIONS_BUCKET_NAME: this.submissionsBucket.bucketName,
@@ -608,6 +636,7 @@ export class ClassroomStack extends cdk.Stack {
     this.sharedAssignmentsTable.grantReadWriteData(handlerFn);
     this.sharedReportsTable.grantReadWriteData(handlerFn);
     this.lessonProgressTable.grantReadWriteData(handlerFn);
+    this.playSharesTable.grantReadWriteData(handlerFn);
     // お知らせは admin スタックが単一の書き手 (#1111)。この Lambda は一覧
     // (Query) と既読化 (UpdateItem) しか行わないので、PutItem を含む RW では
     // なく必要最小限だけ grant して「エディタからお知らせを偽造できない」を
@@ -1120,6 +1149,22 @@ export class ClassroomStack extends cdk.Stack {
       integration,
     });
 
+    // 作品をスマホで見せる (#5778): 出す・やめる・確定（生徒のセッションか先生の ID トークン）。
+    this.api.addRoutes({
+      path: '/classrooms/{classroomId}/play-share',
+      methods: [apigatewayv2.HttpMethod.POST, apigatewayv2.HttpMethod.DELETE],
+      integration,
+    });
+    this.api.addRoutes({
+      path: '/classrooms/{classroomId}/play-share/{shareId}/complete',
+      methods: [apigatewayv2.HttpMethod.POST],
+      integration,
+    });
+    // 開く側（参加もログインも要らない）。QR と合言葉で流量の制限を分けるため、パスも分ける。
+    const playRoutes = ['/play/open', '/play/start', '/play/code/open', '/play/code/start'].flatMap(
+      routePath => this.api.addRoutes({ path: routePath, methods: [apigatewayv2.HttpMethod.POST], integration }),
+    );
+
     // Google Classroom integration routes
     this.api.addRoutes({
       path: '/classrooms/google-courses',
@@ -1146,6 +1191,12 @@ export class ClassroomStack extends cdk.Stack {
         throttlingRateLimit: stage === 'prod' ? 200 : 50,
         throttlingBurstLimit: stage === 'prod' ? 200 : 50,
       };
+      // 作品をスマホで見せる (#5778)。合言葉は総当たりされうるので、QR より狭くする。
+      const playByQr = {
+        ThrottlingRateLimit: stage === 'prod' ? 20 : 10,
+        ThrottlingBurstLimit: stage === 'prod' ? 40 : 20,
+      };
+      const playByCode = { ThrottlingRateLimit: 5, ThrottlingBurstLimit: 10 };
       // Stricter rate limiting for unauthenticated join/lookup endpoints
       defaultStage.routeSettings = {
         'POST /classrooms/join': {
@@ -1156,7 +1207,15 @@ export class ClassroomStack extends cdk.Stack {
           ThrottlingRateLimit: stage === 'prod' ? 10 : 5,
           ThrottlingBurstLimit: stage === 'prod' ? 20 : 10,
         },
+        'POST /play/open': playByQr,
+        'POST /play/start': playByQr,
+        'POST /play/code/open': playByCode,
+        'POST /play/code/start': playByCode,
       };
+      // まだ無いルートの制限を先に書くとデプロイが失敗するので、ルートができるのを待たせる。
+      for (const route of playRoutes) {
+        defaultStage.addResourceDependency(route.node.defaultChild as apigatewayv2.CfnRoute);
+      }
     }
 
     cdk.Tags.of(this.api).add('ResourceType', 'APIGatewayHTTPAPI');

@@ -78,6 +78,23 @@ import {
 } from './broadcast-lib';
 import { inboxPartitions, mergeInboxes } from './inbox-lib';
 import {
+  MAX_PLAY_SHARE_BYTES,
+  PLAY_CODE_LENGTH,
+  createRateLimiter,
+  isPlayShareAllowed,
+  isPlayShareId,
+  isPlayShareOpenable,
+  nextPlayShareSetting,
+  normalizePlayCode,
+  playShareObjectKey,
+  playShareOwnerKeyOfSeat,
+  playShareOwnerKeyOfTeacher,
+  playShareSeconds,
+  playShareSettingOf,
+  requestedPlayShareSeconds,
+  type PlayShareStatus,
+} from './play-share-lib';
+import {
   classAssignmentStatus,
   isSeatTakeoverable,
   isValidClassSeatId,
@@ -108,6 +125,8 @@ const SHARED_REPORTS_TABLE = process.env.SHARED_REPORTS_TABLE_NAME || 'SharedAss
 const NOTIFICATIONS_TABLE = process.env.NOTIFICATIONS_TABLE_NAME || 'ClassroomNotifications';
 // 席 × 課題のレッスンの進み具合（#1597）。
 const LESSON_PROGRESS_TABLE = process.env.LESSON_PROGRESS_TABLE_NAME || 'ClassroomLessonProgress';
+// 作品をスマホで見せる（#5778）の、短い時間だけの共有の記録。
+const PLAY_SHARES_TABLE = process.env.PLAY_SHARES_TABLE_NAME || 'ClassroomPlayShares';
 // rubytee relay の表（読み取りだけ・#1311）。未設定ならメンバー一覧の aiUsage は null
 const RUBYTEE_RATE_LIMIT_TABLE = process.env.RUBYTEE_RATE_LIMIT_TABLE_NAME || '';
 const RUBYTEE_USAGE_TABLE = process.env.RUBYTEE_USAGE_TABLE_NAME || '';
@@ -242,6 +261,17 @@ const EVAL_RATE_LIMIT_MAX_REQUESTS = parseInt(process.env.EVAL_RATE_LIMIT_MAX_RE
 // and per-stage tuning.
 const EVAL_DAILY_LIMIT = parseInt(process.env.EVAL_DAILY_LIMIT || '200', 10);
 const EVAL_GRADES = ['S', 'A', 'B', 'C'];
+// 作品をスマホで見せる（#5778）。見せる時間は環境変数（分）で変えられる。
+const PLAY_SHARE_SECONDS = playShareSeconds(process.env.PLAY_SHARE_MINUTES);
+const PLAY_SHARE_UPLOAD_URL_SECONDS = 5 * 60;
+// 出してから確定するまでの上限。遅い回線で 10MB を送り終わるまで待つ。
+const PLAY_SHARE_CONFIRM_SECONDS = 30 * 60;
+const PLAY_SHARE_DOWNLOAD_URL_SECONDS = 2 * 60;
+// 回数の制限（Lambda のインスタンスごと）。学校は 1 つの IP なので QR は参加と同じくらい広く、
+// 総当たりされうる合言葉は狭くする。インスタンスをまたぐ上限は API Gateway のルートごとの制限。
+const allowPlayById = createRateLimiter({ windowMs: 60 * 1000, max: 200 });
+const allowPlayByCode = createRateLimiter({ windowMs: 60 * 1000, max: 30 });
+const allowPlayShareCreate = createRateLimiter({ windowMs: 60 * 1000, max: 20 });
 
 // --- DynamoDB Client ---
 
@@ -350,12 +380,16 @@ export function getCorsHeaders(origin?: string): Record<string, string> {
   };
 }
 
-export function generateJoinCode(): string {
+function generateCode(length: number): string {
   let code = '';
-  for (let i = 0; i < JOIN_CODE_LENGTH; i++) {
+  for (let i = 0; i < length; i++) {
     code += JOIN_CODE_CHARS[crypto.randomInt(JOIN_CODE_CHARS.length)];
   }
   return code;
+}
+
+export function generateJoinCode(): string {
+  return generateCode(JOIN_CODE_LENGTH);
 }
 
 export function generateSessionToken(): string {
@@ -483,6 +517,21 @@ class SubmissionReplacedError extends Error {
   constructor() {
     super('Submission not found');
     this.name = 'SubmissionReplacedError';
+  }
+}
+
+/** クラスの「作品をスマホで見せる」が切（#5778）。 */
+class PlayShareDisabledError extends Error {
+  constructor() {
+    super('Showing projects on phones is turned off for this class');
+    this.name = 'PlayShareDisabledError';
+  }
+}
+
+class TooManyRequestsError extends Error {
+  constructor() {
+    super('Too many requests. Please try again later.');
+    this.name = 'TooManyRequestsError';
   }
 }
 
@@ -783,6 +832,15 @@ export async function verifyTeacherIdToken(idToken: string): Promise<TeacherIden
     return verifyMicrosoftIdToken(idToken);
   }
   return verifyGoogleIdToken(idToken);
+}
+
+/**
+ * 先生（ID トークン）と生徒（セッション）のどちらも使うルートで、先生のトークンかを見分ける。
+ * JWT は `.` を含み、セッション（UUID）は含まない。
+ */
+function isTeacherToken(rawToken: string): boolean {
+  const isDevBypass = DEV_BYPASS_TOKEN !== '' && rawToken === DEV_BYPASS_TOKEN && STAGE !== 'prod';
+  return isDevBypass || rawToken.includes('.');
 }
 
 /** Normalize an email for storage/comparison: trim + lowercase. */
@@ -1177,7 +1235,7 @@ async function listAssignmentsInGroups(groupIds: string[]): Promise<Record<strin
 
 /** Fetch the owning class (group) of an assignment, or undefined (pre-v2). */
 async function getOwningGroup(
-  classroom: Record<string, unknown>,
+  classroom: Record<string, unknown>, consistentRead = false,
 ): Promise<Record<string, unknown> | undefined> {
   if (typeof classroom.groupId !== 'string' || !classroom.groupId) {
     return undefined;
@@ -1185,6 +1243,7 @@ async function getOwningGroup(
   const result = await docClient.send(new GetCommand({
     TableName: GROUPS_TABLE,
     Key: { groupId: classroom.groupId },
+    ...(consistentRead ? { ConsistentRead: true } : {}),
   }));
   return result.Item;
 }
@@ -1934,7 +1993,7 @@ async function buildJoinedResponse(
     memberId: seat.memberId,
     hasAssignment: hasAssignmentContent(classroom),
     meshGroupLimit: meshGroupLimitOf(classroom),
-    ...studentAiSettingsOf(owningGroup),
+    ...studentClassSettingsOf(owningGroup),
     previousComment,
     // Links this student's rows across the class's assignments (#2987).
     classSeatId: seat.classSeatId,
@@ -2161,7 +2220,7 @@ async function handleLookupClassroom(sourceIp: string, body: Record<string, unkn
       expiresAt: classroom.ttl ? new Date((classroom.ttl as number) * 1000).toISOString() : null,
       hasAssignment: hasAssignmentContent(classroom),
       meshGroupLimit: meshGroupLimitOf(classroom),
-      ...studentAiSettingsOf(lookupGroup),
+      ...studentClassSettingsOf(lookupGroup),
     }),
   };
 }
@@ -2233,6 +2292,7 @@ async function handleDeleteMember(
 
   // A kick empties the seat: its unreturned submission stops counting (#1972).
   await adjustUnreturnedCountOnOccupancy(classroomId, memberId, isSeatOccupied(kickedRow), false);
+  await revokePlayShareOfSeat(kickedRow);
 
   // Keep the kick on a marker that a new join on the seat cannot overwrite
   // (issue #1821). Best-effort: the seat tombstone already answers 410 until
@@ -4178,7 +4238,7 @@ async function handleVerifySession(sessionToken: string): Promise<APIGatewayProx
       hasAssignment: hasAssignmentContent(classroomResult.Item),
       // The teacher may change the limit after the student joined (#1255).
       meshGroupLimit: meshGroupLimitOf(classroomResult.Item),
-      ...studentAiSettingsOf(owningGroup),
+      ...studentClassSettingsOf(owningGroup),
       // 先生が決めた「今日の課題」(#2987)。問い合わせの回数は増やさない。
       todayAssignmentId,
       // いまの課題の参加コード（#3882・足すだけ）。課題を移ったあとのセッションでも、GUI が番号選びに
@@ -5453,6 +5513,20 @@ export function studentAiSettingsOf(group: Record<string, unknown> | undefined) 
   return { genai: { enabled, service, url }, rubytee: { enabled: rubyteeSettingOf(group).enabled } };
 }
 
+/** 課題が属するクラスの設定のうち、生徒に返すもの（lookup・join・verify-session）。 */
+function studentClassSettingsOf(group: Record<string, unknown> | undefined) {
+  return { ...studentAiSettingsOf(group), playShare: playShareSettingOf(group) };
+}
+
+/** 「作品をスマホで見せる」の設定（#5778）の形を確かめて、入か切かを返す。 */
+function validatePlayShareEnabled(value: unknown): boolean {
+  const enabled = value && typeof value === 'object' ? (value as Record<string, unknown>).enabled : undefined;
+  if (typeof enabled !== 'boolean') {
+    throw new ValidationError('playShare.enabled must be a boolean');
+  }
+  return enabled;
+}
+
 function mapGroupSummary(item: Record<string, unknown>, identity?: TeacherIdentity) {
   return {
     groupId: item.groupId,
@@ -5479,6 +5553,7 @@ function mapGroupSummary(item: Record<string, unknown>, identity?: TeacherIdenti
     coTeacherEmails: readCoTeacherEmails(item),
     genai: genaiSettingOf(item),
     rubytee: rubyteeSettingOf(item),
+    playShare: playShareSettingOf(item),
     // 先生が決めた「今日の課題」(#2987)。課題が消えたかは生徒側で読むときに確かめる。
     todayAssignmentId: typeof item.todayAssignmentId === 'string' ? item.todayAssignmentId : null,
     createdAt: item.createdAt,
@@ -5612,6 +5687,9 @@ async function handleUpdateGroup(identity: TeacherIdentity, groupId: string, bod
   }
   if (body.rubytee !== undefined) {
     updates.rubytee = validateRubyteeSetting(body.rubytee, group);
+  }
+  if (body.playShare !== undefined) {
+    updates.playShare = nextPlayShareSetting(group, validatePlayShareEnabled(body.playShare), Date.now());
   }
   if (body.todayAssignmentId !== undefined) {
     updates.todayAssignmentId = await validateTodayAssignmentId(body.todayAssignmentId, groupId);
@@ -6404,8 +6482,7 @@ async function handleGetAssignment(rawToken: string, classroomId: string): Promi
     throw new NotFoundError('Classroom not found');
   }
 
-  const isDevBypass = DEV_BYPASS_TOKEN !== '' && rawToken === DEV_BYPASS_TOKEN && STAGE !== 'prod';
-  const isTeacher = isDevBypass || rawToken.includes('.');
+  const isTeacher = isTeacherToken(rawToken);
   if (isTeacher) {
     const identity = await verifyTeacherIdToken(rawToken);
     if (!(await canManageViaGroup(classroomResult.Item, identity))) {
@@ -8948,6 +9025,331 @@ async function handleMarkBroadcasts(
   return { statusCode: 200, body: JSON.stringify({ updated: targets.length }) };
 }
 
+// --- 作品をスマホで見せる (EPIC #5707 / #5778) ---
+// 共有の表（ClassroomPlayShares）は、鍵 `shareKey` で 3 種類の行を持つ。
+//   seat:<classSeatId> / teacher:<sub> … 記録の本体。1 人に 1 行なので、出し直すと上書きされる
+//   id:<QR の値> / code:<合言葉>       … 本体を指すだけの行（ownerKey と shareId）
+// 開くときは、指す行の shareId が本体と同じかを見る。古い QR・合言葉は、行が残っていても開けない。
+
+/** どんな理由でも同じ返事（A9: 開けない理由を、開く人に教えない）。 */
+const playUnavailable = (): APIGatewayProxyStructuredResultV2 => ({
+  statusCode: 404,
+  body: JSON.stringify({ error: 'This project cannot be opened now', reason: 'unavailable' }),
+});
+
+/** 共有の表の 1 行を読む。消した・出し直した直後に古い行を読まないよう、強い整合性で読む。 */
+async function getPlayShareRow(shareKey: string): Promise<Record<string, unknown> | undefined> {
+  const result = await docClient.send(new GetCommand({
+    TableName: PLAY_SHARES_TABLE, Key: { shareKey }, ConsistentRead: true,
+  }));
+  return result?.Item;
+}
+
+/** 席の行を、強い整合性で読む。 */
+async function getSeatRow(classroomId: string, memberId: string): Promise<Record<string, unknown> | undefined> {
+  const result = await docClient.send(new GetCommand({
+    TableName: MEMBERSHIPS_TABLE, Key: { classroomId, memberId }, ConsistentRead: true,
+  }));
+  return result?.Item;
+}
+
+/** その共有のものであるときだけ、行を消す。消したら true。 */
+async function deletePlayShareRow(shareKey: string, shareId: string): Promise<boolean> {
+  try {
+    await docClient.send(new DeleteCommand({
+      TableName: PLAY_SHARES_TABLE,
+      Key: { shareKey },
+      ConditionExpression: 'shareId = :id',
+      ExpressionAttributeValues: { ':id': shareId },
+    }));
+    return true;
+  } catch (err) {
+    if ((err as { name?: string })?.name === 'ConditionalCheckFailedException') return false;
+    throw err;
+  }
+}
+
+/** 使えなくなった共有の、指す行と作品のファイルを消す。失敗しても開けないことは変わらない（TTL と lifecycle が消す）。 */
+async function cleanUpPlayShare(share: Record<string, unknown>): Promise<void> {
+  const shareId = share.shareId as string;
+  const results = await Promise.allSettled([
+    deletePlayShareRow(`id:${shareId}`, shareId),
+    deletePlayShareRow(`code:${share.code}`, shareId),
+    s3Client.send(new DeleteObjectCommand({ Bucket: SUBMISSIONS_BUCKET, Key: playShareObjectKey(shareId) })),
+  ]);
+  for (const result of results) {
+    if (result.status === 'rejected') console.error('play share clean-up failed (ignored):', result.reason);
+  }
+}
+
+/** 共有を止める: 先に本体を消して開けなくし、そのあとで残りを片づける。 */
+async function revokePlayShare(share: Record<string, unknown>): Promise<void> {
+  if (await deletePlayShareRow(share.shareKey as string, share.shareId as string)) {
+    await cleanUpPlayShare(share);
+  }
+}
+
+/**
+ * 生徒がクラスから出た・先生が席を空けたとき、その生徒の共有を止める。
+ * 出した課題の席なら、開くときの確かめでも止まる。ここが要るのは、課題を移ったあとで出たとき
+ * （前の課題の行は残るので、開くときには分からない）。移る前に残った行を片づけただけなら、
+ * 生徒はまだクラスにいるので、ほかの課題で出したものは止めない。
+ * 付随の書き込みなので、失敗しても、出る・席を空けることは成功させる。
+ * @param row - 消える前の席の行
+ */
+async function revokePlayShareOfSeat(row: Record<string, unknown> | undefined): Promise<void> {
+  if (!row || typeof row.memberId !== 'string') return;
+  try {
+    const share = await getPlayShareRow(playShareOwnerKeyOfSeat(row));
+    if (share && (share.classroomId === row.classroomId || typeof row.movedAt !== 'string')) {
+      await revokePlayShare(share);
+    }
+  } catch (err) {
+    console.error('play share revoke failed (ignored):', err);
+  }
+}
+
+/** 出す人（生徒か先生）を確かめる。 */
+async function identifyPlayShareOwner(rawToken: string, classroomId: string): Promise<
+  { role: 'teacher'; ownerKey: string; identity: TeacherIdentity }
+  | { role: 'student'; ownerKey: string; seat: Record<string, unknown> }
+> {
+  if (isTeacherToken(rawToken)) {
+    const identity = await verifyTeacherIdToken(rawToken);
+    return { role: 'teacher', ownerKey: playShareOwnerKeyOfTeacher(identity.sub), identity };
+  }
+  const session = await verifySessionToken(rawToken);
+  if (session.classroomId !== classroomId) {
+    throw new AuthError('Session does not match this classroom');
+  }
+  // verifySessionToken は遅れのある GSI を読むので、席の行そのもので確かめなおす。
+  const seat = await getSeatRow(classroomId, session.memberId);
+  if (!seat || !isOwnLiveSeatRow(seat, rawToken)) {
+    throw new AuthError('Invalid or expired session token');
+  }
+  return { role: 'student', ownerKey: playShareOwnerKeyOfSeat(seat), seat };
+}
+
+/** 出す・確定してよいかを確かめて、出す人を返す。 */
+async function authorizePlayShare(rawToken: string, classroomId: string) {
+  const owner = await identifyPlayShareOwner(rawToken, classroomId);
+  const { Item: classroom } = await docClient.send(new GetCommand({
+    TableName: CLASSROOMS_TABLE, Key: { classroomId },
+  }));
+  if (owner.role === 'teacher' && (!classroom || !(await canManageViaGroup(classroom, owner.identity)))) {
+    throw new AuthError('Not authorized to share from this classroom');
+  }
+  if (!classroom || !isLiveAssignment(classroom, Math.floor(Date.now() / 1000))) {
+    throw new NotFoundError('This classroom is no longer active');
+  }
+  if (!isPlayShareAllowed(await getOwningGroup(classroom), Date.now())) {
+    throw new PlayShareDisabledError();
+  }
+  return owner;
+}
+
+/** 使われていない合言葉を作って押さえる。期限の切れた行は、TTL が消す前でも使い直す。 */
+async function reservePlayCode(pointer: { ownerKey: string; shareId: string; ttl: number }): Promise<string> {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const code = generateCode(PLAY_CODE_LENGTH);
+    try {
+      await docClient.send(new PutCommand({
+        TableName: PLAY_SHARES_TABLE,
+        Item: { shareKey: `code:${code}`, ...pointer },
+        ConditionExpression: 'attribute_not_exists(shareKey) OR #ttl < :now',
+        ExpressionAttributeNames: { '#ttl': 'ttl' },
+        ExpressionAttributeValues: { ':now': Math.floor(Date.now() / 1000) },
+      }));
+      return code;
+    } catch (err) {
+      if ((err as { name?: string })?.name !== 'ConditionalCheckFailedException') throw err;
+    }
+  }
+  throw new Error('Could not reserve a play code');
+}
+
+/** POST /classrooms/{classroomId}/play-share — 出す。前に出したものは、この時点で開けなくなる。 */
+async function handleCreatePlayShare(
+  rawToken: string, classroomId: string, body: Record<string, unknown>,
+): Promise<APIGatewayProxyStructuredResultV2> {
+  const projectName = validateProjectName(body.projectName);
+  const { size } = body;
+  if (typeof size !== 'number' || !Number.isInteger(size) || size < 1 || size > MAX_PLAY_SHARE_BYTES) {
+    throw new ValidationError(`size must be between 1 and ${MAX_PLAY_SHARE_BYTES} bytes`);
+  }
+  const owner = await authorizePlayShare(rawToken, classroomId);
+  if (!allowPlayShareCreate(owner.ownerKey)) throw new TooManyRequestsError();
+
+  const shareId = crypto.randomBytes(16).toString('base64url');
+  const seconds = requestedPlayShareSeconds(STAGE, PLAY_SHARE_SECONDS, body.expiresInSeconds);
+  const nowSec = Math.floor(Date.now() / 1000);
+  const ttl = nowSec + PLAY_SHARE_CONFIRM_SECONDS + seconds + 60;
+  // 大きさを署名に入れるので、ちがう大きさのファイルは S3 が受け取らない。
+  const uploadUrl = await getSignedUrl(
+    s3Client,
+    new PutObjectCommand({
+      Bucket: SUBMISSIONS_BUCKET,
+      Key: playShareObjectKey(shareId),
+      ContentType: 'application/octet-stream',
+      ContentLength: size,
+    }),
+    { expiresIn: PLAY_SHARE_UPLOAD_URL_SECONDS },
+  );
+  const pointer = { ownerKey: owner.ownerKey, shareId, ttl };
+  const [code] = await Promise.all([
+    reservePlayCode(pointer),
+    docClient.send(new PutCommand({
+      TableName: PLAY_SHARES_TABLE, Item: { shareKey: `id:${shareId}`, ...pointer },
+    })),
+  ]);
+  const seat = owner.role === 'student' ? owner.seat : undefined;
+  const status: PlayShareStatus = 'uploading';
+  const put = await docClient.send(new PutCommand({
+    TableName: PLAY_SHARES_TABLE,
+    Item: {
+      shareKey: owner.ownerKey,
+      shareId,
+      code,
+      role: owner.role,
+      classroomId,
+      // 開くたびに、同じ生徒が座り続けているかを見るための写し。
+      memberId: seat?.memberId,
+      classSeatId: seat?.classSeatId,
+      joinedAt: seat?.joinedAt,
+      projectName,
+      status,
+      seconds,
+      issuedAt: Date.now(),
+      confirmBefore: Date.now() + PLAY_SHARE_CONFIRM_SECONDS * 1000,
+      ttl,
+    },
+    ReturnValues: 'ALL_OLD',
+  }));
+  if (put?.Attributes) await cleanUpPlayShare(put.Attributes);
+
+  return { statusCode: 201, body: JSON.stringify({ shareId, uploadUrl }) };
+}
+
+/** POST /classrooms/{classroomId}/play-share/{shareId}/complete — 置いた作品を確かめて、開けるようにする。 */
+async function handleCompletePlayShare(
+  rawToken: string, classroomId: string, shareId: string,
+): Promise<APIGatewayProxyStructuredResultV2> {
+  const { ownerKey } = await authorizePlayShare(rawToken, classroomId);
+  const issued = (item: Record<string, unknown>): APIGatewayProxyStructuredResultV2 => ({
+    statusCode: 200,
+    body: JSON.stringify({
+      shareId,
+      code: item.code,
+      projectName: item.projectName,
+      expiresAt: new Date(item.expiresAt as number).toISOString(),
+    }),
+  });
+  const usable = (item: Record<string, unknown> | undefined): item is Record<string, unknown> =>
+    !!item && item.shareId === shareId && item.classroomId === classroomId
+    && Date.now() < ((item.status === 'ready' ? item.expiresAt : item.confirmBefore) as number);
+
+  const share = await getPlayShareRow(ownerKey);
+  if (!usable(share)) throw new NotFoundError('Play share not found');
+  if (share.status === 'ready') return issued(share);
+
+  const object = await headPlayShareObject(shareId);
+  if (!object) throw new ConflictError('The project file has not been uploaded');
+  if (!object.ETag || !object.ContentLength || object.ContentLength > MAX_PLAY_SHARE_BYTES) {
+    await revokePlayShare(share);
+    throw new ValidationError(`The project file must be ${MAX_PLAY_SHARE_BYTES} bytes or less`);
+  }
+  const status: PlayShareStatus = 'ready';
+  const ready = {
+    status, etag: object.ETag, size: object.ContentLength, expiresAt: Date.now() + (share.seconds as number) * 1000,
+  };
+  try {
+    await docClient.send(new UpdateCommand({
+      TableName: PLAY_SHARES_TABLE,
+      Key: { shareKey: ownerKey },
+      UpdateExpression: 'SET #st = :ready, etag = :etag, #size = :size, expiresAt = :exp',
+      ConditionExpression: 'shareId = :id AND #st = :uploading',
+      ExpressionAttributeNames: { '#st': 'status', '#size': 'size' },
+      ExpressionAttributeValues: {
+        ':ready': ready.status, ':etag': ready.etag, ':size': ready.size, ':exp': ready.expiresAt,
+        ':id': shareId, ':uploading': 'uploading',
+      },
+    }));
+  } catch (err) {
+    if ((err as { name?: string })?.name !== 'ConditionalCheckFailedException') throw err;
+    // 同時に確定した（同じ返事をする）か、出し直した・やめた。
+    const again = await getPlayShareRow(ownerKey);
+    if (usable(again) && again.status === 'ready') return issued(again);
+    throw new NotFoundError('Play share not found');
+  }
+  return issued({ ...share, ...ready });
+}
+
+/** DELETE /classrooms/{classroomId}/play-share — 自分が見せているものをやめる（無くても 204）。 */
+async function handleStopPlayShare(rawToken: string, classroomId: string): Promise<APIGatewayProxyStructuredResultV2> {
+  // やめるのは、設定が切・課題が終わったあとでもできる（自分のものだけ）。
+  const { ownerKey } = await identifyPlayShareOwner(rawToken, classroomId);
+  const share = await getPlayShareRow(ownerKey);
+  if (share) await revokePlayShare(share);
+  return { statusCode: 204, body: '' };
+}
+
+async function headPlayShareObject(shareId: string) {
+  try {
+    return await s3Client.send(new HeadObjectCommand({
+      Bucket: SUBMISSIONS_BUCKET, Key: playShareObjectKey(shareId),
+    }));
+  } catch (err) {
+    if (isS3NotFound(err)) return null;
+    throw err;
+  }
+}
+
+/** QR の値か合言葉の行から、いま開ける共有を読む。開けなければ null。 */
+async function findOpenablePlayShare(pointerKey: string): Promise<Record<string, unknown> | null> {
+  const pointer = await getPlayShareRow(pointerKey);
+  if (!pointer) return null;
+  const shareId = pointer.shareId as string;
+  const share = await getPlayShareRow(pointer.ownerKey as string);
+  if (!share || share.shareId !== shareId) return null;
+  const [classroom, membership] = await Promise.all([
+    docClient.send(new GetCommand({
+      TableName: CLASSROOMS_TABLE, Key: { classroomId: share.classroomId }, ConsistentRead: true,
+    })).then(r => r.Item),
+    share.role === 'student'
+      ? getSeatRow(share.classroomId as string, share.memberId as string)
+      : Promise.resolve(undefined),
+  ]);
+  const group = classroom && await getOwningGroup(classroom, true);
+  if (!isPlayShareOpenable({ share, shareId, classroom, group, membership, nowMs: Date.now() })) return null;
+  // 確定のあとに置きかえられた作品は開かせない。
+  const object = await headPlayShareObject(shareId);
+  return object && object.ETag === share.etag ? share : null;
+}
+
+/**
+ * POST /play/open・/play/start（QR）と /play/code/open・/play/code/start（合言葉）。参加もログインも要らない。
+ * open は題と期限だけを返し、start（［はじめる］）は作品を受け取る URL も返す。
+ */
+async function handlePlay(
+  by: 'id' | 'code', start: boolean, sourceIp: string, body: Record<string, unknown>,
+): Promise<APIGatewayProxyStructuredResultV2> {
+  if (!(by === 'code' ? allowPlayByCode : allowPlayById)(sourceIp)) throw new TooManyRequestsError();
+  const value = by === 'code' ? normalizePlayCode(body.code) : (isPlayShareId(body.id) ? body.id : null);
+  const share = value && await findOpenablePlayShare(`${by}:${value}`);
+  if (!share) return playUnavailable();
+
+  const expiresAt = share.expiresAt as number;
+  const opened = { projectName: share.projectName, expiresAt: new Date(expiresAt).toISOString() };
+  if (!start) return { statusCode: 200, body: JSON.stringify(opened) };
+  const remaining = Math.max(1, Math.ceil((expiresAt - Date.now()) / 1000));
+  const projectUrl = await getSignedUrl(
+    s3Client,
+    new GetObjectCommand({ Bucket: SUBMISSIONS_BUCKET, Key: playShareObjectKey(share.shareId as string) }),
+    { expiresIn: Math.min(PLAY_SHARE_DOWNLOAD_URL_SECONDS, remaining) },
+  );
+  return { statusCode: 200, body: JSON.stringify({ ...opened, projectUrl }) };
+}
+
 // --- Main handler ---
 
 export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGatewayProxyStructuredResultV2> => {
@@ -8998,6 +9400,26 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
     } else if (method === 'POST' && path === '/classrooms/verify-session') {
       const token = extractBearerToken(event.headers?.authorization);
       result = await handleVerifySession(token);
+
+    // --- 作品をスマホで見せる (#5778)。開く側は参加もログインも要らない ---
+    } else if (method === 'POST' && /^\/play\/(code\/)?(open|start)$/.test(path)) {
+      const sourceIp = event.requestContext.http.sourceIp || 'unknown';
+      result = await handlePlay(path.startsWith('/play/code/') ? 'code' : 'id', path.endsWith('/start'), sourceIp, body);
+
+    } else if (method === 'POST' && /^\/classrooms\/[^/]+\/play-share$/.test(path)) {
+      // Student (session token) or teacher (ID token).
+      const token = extractBearerToken(event.headers?.authorization);
+      result = await handleCreatePlayShare(token, event.pathParameters?.classroomId || '', body);
+
+    } else if (method === 'POST' && /^\/classrooms\/[^/]+\/play-share\/[^/]+\/complete$/.test(path)) {
+      const token = extractBearerToken(event.headers?.authorization);
+      result = await handleCompletePlayShare(
+        token, event.pathParameters?.classroomId || '', event.pathParameters?.shareId || '',
+      );
+
+    } else if (method === 'DELETE' && /^\/classrooms\/[^/]+\/play-share$/.test(path)) {
+      const token = extractBearerToken(event.headers?.authorization);
+      result = await handleStopPlayShare(token, event.pathParameters?.classroomId || '');
 
     // --- お知らせ (notification center #1111) routes (own root path) ---
     } else if (method === 'GET' && path === '/notifications') {
@@ -9226,6 +9648,7 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
         await adjustUnreturnedCountOnOccupancy(
           classroomId, session.memberId, isSeatOccupied(left?.Attributes), false,
         );
+        await revokePlayShareOfSeat(left?.Attributes);
         result = { statusCode: 204 };
       } else {
         // Teacher removal via ID token
@@ -9421,6 +9844,12 @@ export const handler = async (event: APIGatewayProxyEventV2): Promise<APIGateway
     }
     if (err instanceof SubmissionReplacedError) {
       return { statusCode: 409, headers: corsHeaders, body: JSON.stringify({ error: err.message, reason: 'submissionReplaced' }) };
+    }
+    if (err instanceof PlayShareDisabledError) {
+      return { statusCode: 403, headers: corsHeaders, body: JSON.stringify({ error: err.message, reason: 'playShareDisabled' }) };
+    }
+    if (err instanceof TooManyRequestsError) {
+      return { statusCode: 429, headers: corsHeaders, body: JSON.stringify({ error: err.message, reason: 'tooManyRequests' }) };
     }
     if (err instanceof PeerViewForbiddenError) {
       return { statusCode: 403, headers: corsHeaders, body: JSON.stringify({ error: err.message, reason: err.reason }) };

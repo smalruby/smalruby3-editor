@@ -156,8 +156,9 @@ One Tap に頼ると 1 回目のクリックが何も起こさない。Google �
 | **DynamoDB** | `SharedAssignments-{stage}` | みんなの課題（TTL なし・prod RETAIN + PITR） |
 | **DynamoDB** | `SharedAssignmentReports-{stage}` | みんなの課題の通報（TTL 90日） |
 | **DynamoDB** | `ClassroomNotifications-{stage}` | お知らせ（EPIC #1111。TTL は書き手の admin スタックが付与・既定 180 日） |
+| **DynamoDB** | `ClassroomPlayShares-{stage}` | 作品をスマホで見せる、短い時間だけの共有の記録（TTL つき・Streams なし。下記「作品をスマホで見せる」） |
 | **S3** | `smalruby-shared-assignments-{stage}` | 共有課題のスナップショット（lifecycle なし = 永続・prod RETAIN） |
-| **S3** | `smalruby-classroom-submissions-{stage}` | 提出ファイル (.sb3, サムネイル, スクリーンショット) + `ddb-archive/` スナップショット。lifecycle = `ARCHIVE_RETENTION_DAYS`（既定 455 日） |
+| **S3** | `smalruby-classroom-submissions-{stage}` | 提出ファイル (.sb3, サムネイル, スクリーンショット) + `ddb-archive/` スナップショット + `play/`（スマホで見せる作品・1 日）。lifecycle = `ARCHIVE_RETENTION_DAYS`（既定 455 日） |
 | **Route53** | A レコード | カスタムドメイン |
 | **ACM** | SSL 証明書 | HTTPS |
 | **CloudWatch Logs** | `/aws/lambda/ClassroomHandler-{stage}` / `/aws/lambda/ClassroomArchiver-{stage}` | ログ (stg: 1週間, prod: 1ヶ月) |
@@ -211,8 +212,8 @@ One Tap に頼ると 1 回目のクリックが何も起こさない。Google �
 | `PUT` | `/classrooms/{id}/assignment` | 課題コンテンツの設定・更新（ページ + スターター。画像/スターターの Presigned upload URL を返す。空 body で削除）。任意の `startFromPrevious`（boolean・Issue #1202）で「前回の提出物から始めさせる」を設定する（GUI はもう送らない。送らなければ保存済みの値を変えない。課題コンテンツを空にしても設定は残る）。任意の `peerView`（`none` / `always` / `afterSubmit`・Issue #1239）で他者参照を設定する（扱いは `startFromPrevious` と同じ）。レスポンスに `startFromPrevious` と `peerView` を含む。任意の `lesson`（下記「レッスンの設定」・EPIC #1592）でレッスンを紐付ける（送らなければ保存済みの値を変えない・`null` で外す・課題コンテンツを空にしても残る。不正な値は 400）。レスポンスに `lesson`（無ければ `null`）を含む。任意の `standardSource`（下記「作るもとにした標準課題」・Issue #3035）も `lesson` と同じ扱い（送らなければ保存済みの値を変えない・`null` で外す・課題コンテンツを空にしても残る・形の誤りは 400）。レスポンスに `standardSource`（無ければ `null`）を含む |
 | `PATCH` | `/classrooms/{id}/assignment/lesson-scoring` | レッスンの点（`lesson.scoring`）だけを更新する。本文は `{scoring}`（形と検証は下記「レッスンの設定」の `scoring` と同じ・`null` で既定の「点の設定なし」に戻す・`scoring` を送らない本文は 400）。書くのは `lesson.scoring` と課題の `updatedAt` だけで、ページ・画像・開始プロジェクト・`lesson` のほかの項目・課題の設定には触らない（`PUT /assignment` と違い、参照されなくなった画像・スターターの後片付けもしない。採点の画面が保存の直前に読んだ `pages` を送り返さずに済む）。認可は `PUT /assignment` と同じ（所有者か共同管理者・ほかは 401、無い・非 active は 404）。`lesson` の無い課題は 400（読んだあとで `lesson` が外されたときも条件付き更新で 400）。レスポンスは `{lesson}`（更新後の設定） |
 | `POST` | `/classroom-groups` | クラス（学級）の作成（name, year, 任意で studentCount / googleClassroomCourseId） |
-| `GET` | `/classroom-groups` | 自分のクラス一覧（active + archived、共同管理分は role=co-teacher で合流）。各要素に生成AI・ルビティーの設定 `genai` / `rubytee`（下記「クラス単位の AI 設定」。未設定は両方無効）を含む。`todayAssignmentId`（先生が決めた「今日の課題」。無ければ `null`）も含む |
-| `PATCH` | `/classroom-groups/{groupId}` | クラスのリネーム・年度変更・人数・GC 紐づけ・共同管理者・アーカイブ/復帰・生成AI / ルビティーの設定（`genai` / `rubytee`。送った項目だけ保存済みの値に重ねる部分更新。条件を満たさない値は 400）。任意の `todayAssignmentId`（そのクラスのアクティブな課題の `classroomId` か `null`。ほかは 400）（[クラスの課題を選ぶ](#クラスの課題を選ぶ設計epic-2704)） |
+| `GET` | `/classroom-groups` | 自分のクラス一覧（active + archived、共同管理分は role=co-teacher で合流）。各要素に生成AI・ルビティーの設定 `genai` / `rubytee`（下記「クラス単位の AI 設定」。未設定は両方無効）を含む。作品をスマホで見せる設定 `playShare: {enabled}`、`todayAssignmentId`（先生が決めた「今日の課題」。無ければ `null`）も含む |
+| `PATCH` | `/classroom-groups/{groupId}` | クラスのリネーム・年度変更・人数・GC 紐づけ・共同管理者・アーカイブ/復帰・生成AI / ルビティーの設定（`genai` / `rubytee`。送った項目だけ保存済みの値に重ねる部分更新。条件を満たさない値は 400）。任意の `playShare: {enabled}`（boolean でなければ 400。下記「作品をスマホで見せる」）。任意の `todayAssignmentId`（そのクラスのアクティブな課題の `classroomId` か `null`。ほかは 400）（[クラスの課題を選ぶ](#クラスの課題を選ぶ設計epic-2704)） |
 | `POST` | `/classroom-groups/migrate` | v1→v2 冪等 bulk migration（未所属課題のクラス自動作成・割当 + フィールド引き上げ） |
 | `PATCH` | `/classroom-groups/{groupId}/topics` | トピックの add / remove / rename（rename・remove は課題へ一括追従） |
 | `GET` | `/classroom-groups/{groupId}/presence` | ［いまの様子］。クラスのアクティブな課題（直近に触れた 50 件まで）の参加の行から、席番号ごとに `lastActiveAt` が 1 時間以内でいちばん新しい課題 `{seats: [{seatNumber, classroomId, lastActiveAt}]}`。ニックネームは返さない。`movedAt` のある行（移った前の課題の行）は数えない。クラスの所有者と共同管理者だけ（[クラスの課題を選ぶ](#クラスの課題を選ぶ設計epic-2704)） |
@@ -254,11 +255,11 @@ One Tap に頼ると 1 回目のクリックが何も起こさない。Google �
 
 | Method | Path | 認証 | 説明 |
 |--------|------|------|------|
-| `POST` | `/classrooms/lookup` | 不要 | 参加コードで課題を検索。課題が属するクラス（学級）の `groupId`（クラスに属さない課題・クラスが見つからない課題は `null`。同じ学級の別の課題で前回の番号を引くため）、`meshGroupLimit`（`6` / `0` = 制限なし。未設定の課題は `0`・Issue #1255）と、課題が属するクラスの `genai: {enabled, service, url}` / `rubytee: {enabled}`（`confirmed` は含めない。設定の無いクラス・クラスに属さない課題は両方無効）を含む |
+| `POST` | `/classrooms/lookup` | 不要 | 参加コードで課題を検索。課題が属するクラス（学級）の `groupId`（クラスに属さない課題・クラスが見つからない課題は `null`。同じ学級の別の課題で前回の番号を引くため）、`playShare: {enabled}`（作品をスマホで見せてよいか。設定の無いクラス・クラスに属さない課題は `false`）、`meshGroupLimit`（`6` / `0` = 制限なし。未設定の課題は `0`・Issue #1255）と、課題が属するクラスの `genai: {enabled, service, url}` / `rubytee: {enabled}`（`confirmed` は含めない。設定の無いクラス・クラスに属さない課題は両方無効）を含む |
 | `POST` | `/classrooms/lookup/kick-request` | 不要 | 「使用中の席」を空けてもらう依頼を先生に送信 (Issue #692) |
 | `DELETE` | `/classrooms/lookup/kick-request` | 不要 | 待っている生徒が自分の依頼を取り消す。body `{joinCode, requestId}`。`requestId` は依頼した端末だけが知る。もう無い依頼でも 204。残すと、先生が承認して使用中の端末を退室させてしまう |
-| `POST` | `/classrooms/join` | 不要 | 課題に参加 (→ sessionToken 取得)。`meshGroupLimit` / `genai` / `rubytee`（lookup と同じ）を含む。任意の `classSeatId`（UUID の形。クラスに属する課題でだけ使い、形がちがえば新しく作る。使用中の席は取れない）を受け付け、応答に `classSeatId`（クラスに属さない課題は `null`）を足す。応答の `startedBefore`（boolean）は、この参加の前からその席で取り組んでいたか: 参加で上書きした前の行（kick の tombstone）が同じ `classSeatId` を持っていた、またはその席に確定した提出（アップロード中・TTL が切れたものを除く）があれば `true`、初めての参加は `false`。提出を読めなくても参加は止めず `false`。GUI はこれをセッションの `startedBefore` に入れ、ストリームの札を「前回のつづき」にする（[クラスの課題を選ぶ](#クラスの課題を選ぶ設計epic-2704)） |
-| `POST` | `/classrooms/verify-session` | Session Token | セッション検証 + 提出状況取得。kick された生徒には 410 + `{reason: 'kicked', joinCode, className, seatNumber, cause}` を返す（`cause` は `teacher` / `seat-request`。`seat-request` は、別の端末で待つ生徒のために席を空けたとき）。課題が非 active（アーカイブ/期限切れ）なら 401。`meshGroupLimit` / `genai` / `rubytee`（lookup と同じ。参加後に先生が変えた値もここで届く）を含む。`todayAssignmentId`（クラスの「今日の課題」。もうアクティブでなければ `null`）を含む。`joinCode`（いまの課題の参加コード。無ければ `null`・Issue #3882）を含む。`submission`（無ければ `null`）は `{status, submittedAt, teacherComment, resubmitRequested, previousTeacherComment}`。確認のたびにいまの値を返すので、先生が参加コードを作り直しても古くならない。課題を移ったあとのセッションでも、GUI が「出席番号がちがう」から番号選びに戻れるようにするため（参加コードは授業でクラス全員に配るもので、410 の応答もすでに返している） |
+| `POST` | `/classrooms/join` | 不要 | 課題に参加 (→ sessionToken 取得)。`meshGroupLimit` / `genai` / `rubytee` / `playShare`（lookup と同じ）を含む。任意の `classSeatId`（UUID の形。クラスに属する課題でだけ使い、形がちがえば新しく作る。使用中の席は取れない）を受け付け、応答に `classSeatId`（クラスに属さない課題は `null`）を足す。応答の `startedBefore`（boolean）は、この参加の前からその席で取り組んでいたか: 参加で上書きした前の行（kick の tombstone）が同じ `classSeatId` を持っていた、またはその席に確定した提出（アップロード中・TTL が切れたものを除く）があれば `true`、初めての参加は `false`。提出を読めなくても参加は止めず `false`。GUI はこれをセッションの `startedBefore` に入れ、ストリームの札を「前回のつづき」にする（[クラスの課題を選ぶ](#クラスの課題を選ぶ設計epic-2704)） |
+| `POST` | `/classrooms/verify-session` | Session Token | セッション検証 + 提出状況取得。kick された生徒には 410 + `{reason: 'kicked', joinCode, className, seatNumber, cause}` を返す（`cause` は `teacher` / `seat-request`。`seat-request` は、別の端末で待つ生徒のために席を空けたとき）。課題が非 active（アーカイブ/期限切れ）なら 401。`meshGroupLimit` / `genai` / `rubytee` / `playShare`（lookup と同じ。参加後に先生が変えた値もここで届く）を含む。`todayAssignmentId`（クラスの「今日の課題」。もうアクティブでなければ `null`）を含む。`joinCode`（いまの課題の参加コード。無ければ `null`・Issue #3882）を含む。`submission`（無ければ `null`）は `{status, submittedAt, teacherComment, resubmitRequested, previousTeacherComment}`。確認のたびにいまの値を返すので、先生が参加コードを作り直しても古くならない。課題を移ったあとのセッションでも、GUI が「出席番号がちがう」から番号選びに戻れるようにするため（参加コードは授業でクラス全員に配るもので、410 の応答もすでに返している） |
 | `POST` | `/classrooms/{id}/submissions` | Session Token | 提出 (Presigned URL 取得)。課題が非 active・TTL 切れ（まだ消えていない）なら 404。任意の `screenshotLabels`（各ブロック画像のスプライト名の配列・`screenshotCount` 以下・各100文字以内・Issue #1239）を保存する。任意の `projectNameWritten`（boolean。作品の名前を生徒が自分で書いたか。真偽値でなければ 400）を保存する。送らない古い画面の提出には印を書かない。任意の `confirm: true` で「アップロードのあとで確定する」提出にする（下の「提出の流れ」。レスポンスに `status: 'uploading'` が付く）。`confirm` が無ければ、作った時点で「提出済み」になり前の提出を消す（古い GUI） |
 | `POST` | `/classrooms/{id}/submissions/{subId}/complete` | Session Token | 提出の確定（`confirm: true` で作った提出）。S3 に `project.sb3` があれば `submitted` にして `{submissionId, projectName, status, submittedAt}` を返し、同じ席の前の提出（記録とファイル）を消す。無ければ 409 で、記録は `uploading` のまま。確定済みの提出はそのまま 200。自分の席の提出でなければ・無ければ 404、パスの課題とセッションの課題が違えば 401、課題が非 active・TTL 切れ（まだ消えていない）なら 404 |
 | `DELETE` | `/classrooms/{id}/members/me` | Session Token | 自主退出 |
@@ -272,6 +273,18 @@ One Tap に頼ると 1 回目のクリックが何も起こさない。Google �
 | `GET` | `/classrooms/{id}/switch/kick-request/{requestId}?toClassroomId=` | Session Token | 上の依頼の見張り `{seatFree, requestActive}`（[クラスの課題を選ぶ](#クラスの課題を選ぶ設計epic-2704)） |
 | `DELETE` | `/classrooms/{id}/switch/kick-request/{requestId}?toClassroomId=` | Session Token | 待つのをやめる（自分の席番号の依頼だけ）。もう無い依頼でも 204 |
 | `GET` | `/classrooms/{id}/peer-submissions` | Session Token | 他者参照（Issue #1239）。同じ課題の提出済みクラスメイトを `{peerView, submissions: [{seatNumber, submittedAt, thumbnailUrl, screenshotUrls, screenshotLabels}]}` で席番号順に返す（URL は Presigned GET・`screenshotLabels` は無ければ `null`）。**`.sb3` の URL・ニックネーム・作品名・先生のコメントは返さない**。自分・先生が `hiddenFromPeers` にした提出・TTL 切れは除く。`peerView` が `none` なら 403 `{reason:'peer-view-off'}`、`afterSubmit` で自分が未提出なら 403 `{reason:'not-submitted'}`。パスの課題とセッションの課題が違えば 401、課題が非 active なら 404 |
+
+### 作品をスマホで見せる API
+
+しくみは下記「[作品をスマホで見せる](#作品をスマホで見せるclassroomplayshares-テーブル)」。
+
+| Method | Path | 認証 | 説明 |
+|--------|------|------|------|
+| `POST` | `/classrooms/{id}/play-share` | Session Token / 先生の ID Token | 出す。`{projectName, size}`（`size` はバイト・10MB まで）→ 201 `{shareId, uploadUrl}`。前に出したものは、この時点で開けなくなる。設定が切なら 403 + `reason: 'playShareDisabled'`、課題が終わっていれば 404 |
+| `POST` | `/classrooms/{id}/play-share/{shareId}/complete` | 同上 | 確定。`uploadUrl` に PUT したあとに呼ぶ → `{shareId, code, projectName, expiresAt}`。`shareId` が QR に入れる値、`code` が合言葉。ファイルが無ければ 409、出し直した・やめたあとは 404。2 回呼んでも期限は延びない |
+| `DELETE` | `/classrooms/{id}/play-share` | 同上 | 自分が見せているものをやめる（無くても 204）。移った先の課題からでもやめられる |
+| `POST` | `/play/open`・`/play/code/open` | 不要 | `{id}` か `{code}` で開く → `{projectName, expiresAt}` |
+| `POST` | `/play/start`・`/play/code/start` | 不要 | ［はじめる］。同じ確かめのあと、`projectUrl`（2 分だけ使える S3 の URL）も返す |
 
 ### Google Classroom 連携 (ID Token + Access Token)
 
@@ -522,6 +535,8 @@ erDiagram
 | `loadSeatClassAssignments`（`GET /classrooms/{id}/class-assignments`） | `classSeatId`・`kicked` | 生徒の課題の一覧の `inProgress` |
 | `hasTaughtAssignment` | 件数（`kicked` を除く） | 授業をしたか（`taught`） |
 | `handleListLessonProgress` | `memberId`・`kicked`・`ttl` | レッスンの進み具合 |
+| `findOpenablePlayShare`（`POST /play/*`。作品をスマホで見せる） | `joinedAt`・`classSeatId`・`kicked` | 出した生徒が、同じ席に座り続けているか（読むだけ。`movedAt` と `sessionToken` は見ない）。出す・確定・やめるの `identifyPlayShareOwner` は `sessionToken`・`kicked` も見る |
+| `revokePlayShareOfSeat`（席を空ける・自主退出のあと） | 消える前の行の `classSeatId`・`movedAt` | 課題を移ったあとに出た生徒の、前の課題で出した共有も止める |
 | smalruby-rubytee-relay の `seat-session.ts` | GSI で `classroomId`・`memberId`・`kicked` | AI の席の確かめ |
 | smalruby-admin の handler | 件数 | 管理画面の課題の詳細 |
 | archiver | 行のすべて | 削除のスナップショット（`kicked#` の区画は飛ばす） |
@@ -597,6 +612,44 @@ tombstone は席（`seat-NN`）がキーなので、退室依頼を承認した�
 - 印の書き込みは付随的なもので、失敗してもログに残すだけで kick そのものは成功させる（その場合は席が使われるまで tombstone が 410 を返す）。
 - rubytee relay の席の確かめ（GSI で引く）は `kicked: true` の行を席として数えないので、印の行も数えない。
 - 削除スナップショット（archiver）は `kicked#` の区画をスキップする。
+
+### 作品をスマホで見せる（`ClassroomPlayShares` テーブル）
+
+生徒か先生が作品を短い時間だけ預け、QR の値か合言葉を持つ人が、参加もログインもせずに開く（EPIC #5707）。
+判断は `lambda/play-share-lib.ts`、読み書きは `lambda/handler.ts` の「作品をスマホで見せる」。
+
+**設定**: クラス（`ClassroomGroups`）の `playShare.enabled`。はじめは切。無い・形がちがうときも切。
+切から入にした時刻を `playShare.enabledAt`（ミリ秒）に残し、それより前に出したものは開かせない。先生が見せるのを止めるために切にしたあと、
+ほかの生徒のために入に戻しても、止めたものは開けない。`enabledAt` は API の返事に入れない。
+
+**記録**: 主キーは `shareKey` だけで、3 種類の行がある。
+
+| `shareKey` | 中身 |
+|---|---|
+| `seat:<classSeatId>` / `teacher:<sub>` | 本体: `shareId`・`code`・`role`・`classroomId`・`memberId`・`classSeatId`・`joinedAt`・`projectName`・`status`（`uploading` / `ready`）・`seconds`・`issuedAt`（出した時刻・ミリ秒）・`confirmBefore`・`expiresAt`（ミリ秒）・`etag`・`size`・`ttl` |
+| `id:<shareId>` | QR の値から本体を引く（`ownerKey`・`shareId`・`ttl`） |
+| `code:<合言葉>` | 合言葉から本体を引く（同上） |
+
+- **1 人が同時に見せられるのは 1 つ**。本体の鍵が人ごとに 1 つなので、出し直すと上書きされる。開くときに、引く行と本体の `shareId` が同じかを見るので、古い QR と合言葉は、行が残っていても開けない。
+- QR の値は 128 ビットの乱数。合言葉は参加コードと同じ 32 種の文字で 8 文字（大文字・全角・空白・ハイフンが入っても読む）。
+- 作品は、提出のバケットの `play/<shareId>/project.sb3`。署名つきの PUT に大きさを入れるので、申告とちがう大きさは S3 が断る。確定で大きさと ETag を記録し、開くたびに ETag が同じかを確かめる。
+- 期限は確定から `PLAY_SHARE_MINUTES` 分（無ければ 60。上限は 1 日）。確かめのために、prod のほかでは、出すときの `expiresInSeconds` で短くできる（長くはできない）。
+
+**開けなくなるとき**: 開くたびに次を全部読んで確かめる（`isPlayShareOpenable`）。DynamoDB の TTL と S3 の lifecycle は遅れて消えるので、当てにしない。
+
+| 出来事 | 何で分かるか |
+|---|---|
+| 期限がすぎた | `expiresAt` |
+| やめた・出し直した | 本体が無い・`shareId` がちがう（作品のファイルもすぐ消す） |
+| 先生が設定を切にした・クラスが終わった | クラスの `playShare`・`status`・`ttl`。切にしたあと入に戻しても、`enabledAt` より前に出したものは開けない |
+| 課題が終わった | 課題の `status`・`ttl` |
+| 生徒がクラスから出た・先生が席を空けた・別の端末が席を引き継いだ | 参加の行の `joinedAt`・`classSeatId`・`kicked`。先生が出したものでは見ない |
+
+- **セッションでは比べない。** 課題を移って戻ると、同じ生徒でも `sessionToken` が新しくなる。`joinedAt` は、移って戻ったときだけ引き継がれ、出た・席を空けた・引き継がれたあとの参加では新しくなる。そのため、入り直しても前のものは開けない。
+- **課題を移ったあとに出た・席を空けられたとき**は、前の課題の行が残っていて、開くときには分からない。そのため、出る・席を空ける処理が、その生徒の共有を消す。この消す処理が失敗したときは、期限まで開ける（ログに残す。出る・席を空けることは止めない）。
+- **席の印（`classSeatId`）が無い古い参加の行**で出したものは、課題を移った時点で開けなくなる。移ると行に印が付いて鍵が変わり、移った先で出たときに消せないため。出し直せば、移った先でも開ける。
+- どの理由でも、返事は同じ 404 + `reason: 'unavailable'`。開けない理由、参加コード・クラス名・出席番号・席の印は返さない。
+- もう開いてある画面は、閉じるまで動く。受け取りの URL は 2 分で切れる。
 
 ### ClassroomNotifications テーブル（お知らせ・EPIC #1111）
 
@@ -862,6 +915,7 @@ erDiagram
         string_array coTeacherEmails "クラス単位の共同管理者 (任意)"
         map genai "生成AI {enabled, service, url, confirmed} (#1275, 任意。未設定は無効)"
         map rubytee "ルビティー {enabled, confirmed} (#1275, 任意。未設定は無効)"
+        map playShare "作品をスマホで見せる {enabled, enabledAt} (任意。未設定は切)"
         string section "セクション (任意, 例: 2年1組)"
         string todayAssignmentId "今日の課題 (任意)"
         map todayLessonChange "［今日の授業にする］で変えた授業日の控え (任意)。同じ日の決め直しで戻すのに使う"
@@ -1043,6 +1097,9 @@ smalruby-classroom-submissions-{stage}/
       screenshot-0.png       ← スクリーンショット (0-indexed)
       screenshot-1.png
       ...
+  play/
+    {shareId}/
+      project.sb3           ← スマホで見せる作品（1 日の lifecycle。やめた・出し直したときはすぐ消す）
 ```
 
 ## TTL (自動削除)
@@ -1056,6 +1113,8 @@ smalruby-classroom-submissions-{stage}/
 | 削除スナップショット（`ddb-archive/`） | 行が消えてから `AFTER_EXPIRY_RETENTION_DAYS`（90日） | 同左 |
 | 作品・課題のファイル | 行が消えてから `AFTER_EXPIRY_RETENTION_DAYS`（90日。archiver が印のタグを付ける） | 同左 |
 | S3 のすべてのファイルの上限 | 置いた日から `ARCHIVE_RETENTION_DAYS`（455日） | 同（stg は 30日） |
+| スマホで見せる共有の記録（`ClassroomPlayShares`） | 出してから、確定までの 30 分 + 期限（60分）+ 1 分 | 同左 |
+| スマホで見せる作品（`play/`） | 1日 | 同左 |
 
 ユーザーがアクセスできるのは **メタデータ（DynamoDB）が生きている TTL 期間内のみ**（presigned URL はメタデータからのみ発行される）。TTL 後の約 90 日は運用者のみが復元に使える（下記）。
 
@@ -1106,6 +1165,16 @@ smalruby-classroom-submissions-{stage}/
 | 実装方式 | Lambda インメモリ Map | 同左 |
 
 レッスンの進み具合の送信（`PUT /classrooms/{id}/lesson-progress`）は席（課題 × 席）ごとに 60 秒 20 回まで（`LESSON_PROGRESS_RATE_LIMIT_WINDOW_SECONDS` / `LESSON_PROGRESS_RATE_LIMIT_MAX`・Lambda インメモリ Map）。
+
+作品をスマホで見せる API は、QR と合言葉で制限を分ける（片方が埋まっても、もう片方は使える）。超えると 429。
+
+| パス | IP ごと（Lambda インメモリ） | API Gateway（ルートごと・全体・毎秒 / バースト） |
+|------|------|------|
+| `/play/open`・`/play/start`（QR） | 60 秒 200 回 | prod 20 / 40、stg 10 / 20 |
+| `/play/code/open`・`/play/code/start`（合言葉） | 60 秒 30 回 | 5 / 10 |
+
+合言葉は 32^8（約 1.1 兆）通り。2 つのルートの制限いっぱいの毎秒 10 回で 1 日試しても、同時に 1,000 個が見せられているとして、当たる見込みは 0.1% より小さい。
+出す API は、1 人 60 秒 20 回まで。
 
 ## メンバー一覧の `aiUsage`（ルビティーの上限）
 
