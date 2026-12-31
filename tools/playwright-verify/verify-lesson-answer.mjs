@@ -1,5 +1,5 @@
 // 答えを書く問題（docs/lessons/README.md の「答えを書く問題」）の画面の確かめ: 表・回数・空欄・書きかえ。
-//   node tools/playwright-verify/on-preview.mjs --pr <PR> tools/playwright-verify/verify-lesson-answer.mjs [basic|blank|edit|keyboard|save|submit|open|run|sizes|value|wrong|bands|start|languages|english|studuino|end|phone|counts|task|baseline]
+//   node tools/playwright-verify/on-preview.mjs --pr <PR> tools/playwright-verify/verify-lesson-answer.mjs [basic|blank|edit|keyboard|save|submit|open|run|sizes|value|wrong|bands|start|languages|english|studuino|end|phone|counts|task|wrapped|baseline]
 // 画面の画像は SHOTS（既定 tmp/lesson-answer）に出す。basic: 答える前・タブ・読むだけ・答え合わせ / run: ▶ と旗・コンソール・止める /
 // blank・edit: 空欄を選ぶ・書きかえる / keyboard: キーボードだけで全部の問題 / save: 途中の保存と自動保存（4 種類 × 3 つの時点）/
 // submit: 課題のレッスンの途中での提出（API は代わりのもの）/ open: 途中でほかの作品を開いたとき /
@@ -10,6 +10,7 @@
 //   コースを開かずに日本語から英語へ替える。
 // studuino: 途中で「書きこんで動かす」に替えようとしたとき・その作品を開いたとき。
 // end [table|count|blank|edit]: 途中とできたあとに、レッスンをおえる（ルビーとブロックで動かした表示と変数の値・くり返しの重なりも見る） / phone: スマホで始めない / counts: 計測 / task: 課題のレッスンのできた印。
+// wrapped: 書きかえで、はじめからある配列をかっこの中で改行したもの（正解・直書き・数を変えたもの）。
 // baseline: くらべる元にする、ほかのコースとふだんの日本語タブの画面を撮るだけ。
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright';
@@ -1828,6 +1829,47 @@ const studuino = async () => {
 };
 const consoleLinesOf = (scope) => page.locator(`${scope} ${byId('smalruby-console-line')}`).allTextContents();
 
+// 書きかえで、はじめからある配列をかっこの中で改行したもの
+const wrapped = async () => {
+    const run = async (text) => {
+        await write(text);
+        const squiggles = await page.locator('.squiggly-error').count();
+        await page.click(RUN);
+        await page.waitForSelector(id('message'));
+        await page.waitForTimeout(500);
+        return { said: await message(), squiggles };
+    };
+    // 配列の行を、カンマの後ろの n か所で改行する
+    const breakLine = (text, places) => {
+        let left = places;
+        const [first, ...rest] = text.split('\n');
+        return [first.replace(/, /g, (comma) => (left-- > 0 ? ',\n    ' : comma)), ...rest].join('\n');
+    };
+    // 初めに戻す行を、くり返しの中に移す
+    for (const [problem, from, before, to] of [
+        ['nested-loops-l2-edit', 'goukei = 0\n', '    k を', '    goukei = 0\n'],
+        ['nested-loops-l5-edit', 'bus = 4\n', '    saichou = 0', '    bus = kankaku\n'],
+        ['time-model-l3-edit', 'retsu = 0\n', '    i を', '    retsu = 0\n'],
+    ]) {
+        await open(problem);
+        const answer = (await program()).replace(from, '').replace(before, `${to}${before}`);
+        for (const places of [1, 2, 9]) {
+            const { said, squiggles } = await run(breakLine(answer, places));
+            check(`${problem}: 配列を ${places === 9 ? '1 つずつ' : `${places} 回`}改行しても正解`, said.includes('正解です') && squiggles === 0, [said, squiggles]);
+        }
+        await shot(`wrapped-${problem}`);
+    }
+    await open('nested-loops-l2-edit');
+    const data = 'Tokuten = [5, 3, 2,\n    4, 6, 1]\n';
+    const shows = ['1組 8点', '2組 6点', '3組 7点'].map((line) => `表示する("${line}")`).join('\n');
+    const direct = await run(data + shows);
+    check('答えを直接書くと、「たとえば」の文が 1 行で読める', direct.said.includes('Tokuten = [1, 9, 9, 2, 7, 7]') && !direct.said.includes('正解です'), direct);
+    await shot('wrapped-direct');
+    const changed = await run(data.replace('5, 3', '3, 5') + shows);
+    check('元の数を変えると、そのまま残すように言う', changed.said.includes('Tokuten = [5, 3, 2, 4, 6, 1]') && !changed.said.includes('正解です'), changed);
+    await shot('wrapped-changed');
+};
+
 // ほかのコース・コース 1 と 2・ふだんの画面（あとで、この画像とくらべる）
 const baseline = async () => {
     for (const [name, query] of [
@@ -1851,7 +1893,7 @@ const baseline = async () => {
     }
 };
 
-await { bands, baseline, basic, blank, counts, edit, end, english, keyboard, languages, open: openAnother, phone, run, save, sizes, start, studuino, submit, task, value, wrong }[PART]();
+await { bands, baseline, basic, blank, counts, edit, end, english, keyboard, languages, open: openAnother, phone, run, save, sizes, start, studuino, submit, task, value, wrapped, wrong }[PART]();
 await browser.close();
 console.log(failures === 0 ? 'すべて OK' : `NG ${failures} 件`);
 process.exit(failures === 0 ? 0 : 1);
