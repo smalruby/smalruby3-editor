@@ -1,0 +1,53 @@
+# autopilot — 外の人の文に当たったら、止めてホストに渡す
+
+> **🆕 Smalruby 独自** — 開発運用のために作られた仕組み。upstream（Scratch Foundation）には存在しない。
+
+autopilot は、安全なものだけを処理する。**信じるのは、書きこみの権限がある人間・autopilot の Bot・機械（GitHub Actions・CodeQL）の文だけ。**
+それ以外の人（dependabot を含む。本文に外の人が書いた変更の説明が入る）が書いた Issue・PR・コメントに当たったら、
+worker に見せずに止め、人間に知らせ、**ホストの AI と人間が引き継いで完了まで進める**。autopilot には戻さない。
+
+## どこで確かめるか
+
+| いつ | すること | 場所 |
+|---|---|---|
+| 始める前 | Issue と対象の PR の会話（本文・編集・コメント・レビュー・枝の持ち主・この Issue を閉じるという PR）の書き手を確かめる | `daemon.js` の `checkOutsideText` |
+| 対象の PR を選ぶとき | 枝がこのリポジトリにあり、作者を信じてよい PR だけを選ぶ | `project.js` の `findPrForIssue`（`isOwnPr`） |
+| 作業の途中 | worker の `gh` が関所を通る（下の節） | `bin/gate/gh`・`outside-text-io.js` の `runGate` |
+| 終わったとき | 作業中に外の人の書きこみが増えていないかを、結果を反映する前にもう一度確かめる | `checkOutsideText` |
+
+判断は `outside-text.js`（純粋関数）にまとめてある。確かめられなかったとき（GitHub に問い合わせられないなど）は、見せずに見送る。
+
+## 関所（worker の `gh`）
+
+worker の `PATH` の頭に `bin/gate/` を置く。`bin/bot-gh` も中で `gh` を呼ぶので、どちらも同じ関所を通る。古いブランチの worktree でも、
+daemon が動いている checkout の関所が使われる。
+
+- **先に取り、書いた人を確かめてから見せる。** 確かめたあとに読み直さないので、作業中に書きかえられた文も見せない。
+- 外の人の文があれば、中身を出さずに終了コード 3 で終わり、だれが・どこにだけを `AUTOPILOT_OUTSIDE_FILE` に残す。`runner.js` が気づいて worker を止める。
+- `gh issue list`・`gh pr list` では、外の人のものの題名を隠し、番号だけを出す（一覧に出ただけでは止めない）。
+- 書いた人を確かめられない形（`gh search issues`・`author` も `number` も無い GraphQL など）は、終了コード 5 で断り、代わりの書き方を出す。
+- 確かめられなかったときは終了コード 4。文を出さず、記録もしない（人間を外の人と取りちがえない）。
+- 書きこみと、ほかのリポジトリの読み取りは、そのまま通す。
+
+**手順書の選別（`bin/author-permissions --filter`）は残す。** 関所は、選別を書き忘れた手順や、worker が自分でたどった先でも効く。
+
+## 止めたあと
+
+1. daemon が、ラベル `🖥 ホストで続ける`（`HOST_ONLY_LABEL`）→ Blocked + 🙋 と説明のコメント（目印 `<!-- autopilot-outside-text at=… -->`）の順に書く。
+   コメントには、だれが・どこに書いたかだけを書き、文は写さない。
+2. 人間が GitHub で原文を読み、続けるなら、コメントの中の文にやりたいことを足して、ホストの Claude に貼る。続けないなら Issue を閉じる。
+3. ホストの AI が引き継ぐ。手順の正は `.claude/rules/host-handoff.md` の「autopilot が止めた作業を引き継ぐ」。
+
+ラベルが付いているあいだは、🙋 を外しても autopilot は拾わない（`phaseForItem`）。autopilot に戻したいときだけ、人間がラベルを外す。
+外の人の書きこみが残っていれば、始める前の確かめでまた止まる。
+
+## 塞いでいないもの
+
+- `curl` など、`gh` を使わずに GitHub を読む道。読む前の worker は操られていないので、うっかり読むのを防げば足りると考える。
+- `gh run list` に出る PR の題名など、Issue・PR・コメントのほかの場所に写った短い文。
+- ほかのリポジトリ・ウェブ・npm の文。
+- だれでも、コメント 1 つで作業を止められる。止まった分はホストで続ける。
+
+## License
+
+このドキュメントは MIT ライセンス（`tools/autopilot/LICENSE`）。

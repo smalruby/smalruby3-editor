@@ -74,6 +74,8 @@ HITL は「人間の番」を表す。状態は **`🙋 HITL` ラベル**が唯�
 
 ## 外部の人が書いた Issue を任せるとき（#2901）
 
+> コメント・PR・たどった先の文も含めた全体の仕組みは [`outside-text.md`](./outside-text.md)。
+
 daemon は、どのフェーズでも worker を起こす直前に、**Issue を書いた人**と**いまの本文を最後に書いた人**を確かめる
 （`project.js` の `getIssueAuthorship`・GraphQL 1 回。判断は `phases.js` の `issueTrustPlan`・daemon の `checkIssueTrust`）。
 

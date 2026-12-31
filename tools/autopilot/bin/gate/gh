@@ -1,0 +1,12 @@
+#!/usr/bin/env node
+// SPDX-License-Identifier: MIT
+'use strict';
+// worker の `gh`。本物の gh の手前で、外の人の文を見せずに止める関所（docs/autopilot/outside-text.md）。
+// autopilot が worker の PATH の頭にこのディレクトリを置く。`bin/bot-gh` も中で `gh` を呼ぶので、ここを通る。
+const { runGate } = require('../../src/outside-text-io');
+
+process.exitCode = runGate(process.argv.slice(2), process.env, {
+    gateDir: __dirname,
+    stdout: (s) => process.stdout.write(s),
+    stderr: (s) => process.stderr.write(s),
+});

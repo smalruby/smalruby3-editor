@@ -1934,6 +1934,8 @@ function phaseForItem(item, ctx = {}) {
     if (!item) return null;
     // Kind=Task（#4642）はどの状態でも何もしない。🧭 が付いていてもリリース確認に回さないよう、先に見る
     if (isTaskItem(item)) return null;
+    // 外の人の文に当たって止めた Issue は、ホストで続ける。どの状態でも拾わない
+    if (isHostOnlyItem(item)) return null;
     // リリース確認（#2430）: 分解済み EPIC で唯一の AI の段。🙋 を外したときだけ進む（I2〜I3）。
     // 観点をまとめるか、結果を受けるかは、プロンプトがトラッカーの目印付きコメントから決める
     // （release-check.js の releaseCheckMode）。
@@ -2452,6 +2454,17 @@ function scopedRuleFilesFor(files, rules) {
  * 任意の Issue をトラッカー扱いにもできる（外せば作業 item に戻る）。
  */
 const TRACKING_LABEL = '🧭 tracking';
+
+/**
+ * 外の人の文に当たって止めた Issue の印（outside-text.js）。ホストの AI と人間が続ける。付いているあいだは、
+ * 🙋 を外しても autopilot は拾わない（{@link phaseForItem}）。付けるのは daemon、外すのは人間。
+ */
+const HOST_ONLY_LABEL = '🖥 ホストで続ける';
+
+/** ホストで続ける Issue か（純粋関数） */
+function isHostOnlyItem(item) {
+    return Boolean(item) && Array.isArray(item.labels) && item.labels.includes(HOST_ONLY_LABEL);
+}
 
 /**
  * item がトラッカー（sub-issue に分解済みの親 = 作業 item ではない）か（純粋関数）。
@@ -6362,6 +6375,9 @@ module.exports = {
     loginKey,
     isAutopilotBot,
     isCiBot,
+    isBotAccount,
+    HOST_ONLY_LABEL,
+    isHostOnlyItem,
     isBotKind,
     isAutopilotMarkerComment,
     permissionOf,
