@@ -3041,14 +3041,20 @@ $seat-tile-min: 36px;
     white-space: nowrap;
 }
 
+/* When the header is short of room (a long section in English at 1200px), the words go to a second line,
+   which is not seen: only ⚙ is left, as under 1200px (#5906). */
 .class-settings-on-primary {
     display: inline-flex;
-    flex: none;
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+    align-content: flex-start;
     align-items: center;
     justify-content: center;
     gap: 0.25rem;
     min-width: 2rem;
-    min-height: 2rem;
+    height: 2rem;
+    overflow: hidden;
+    line-height: 2rem;
     padding: 0 0.5rem;
     border: none;
     background: transparent;
@@ -6296,8 +6302,8 @@ $seat-tile-min: 36px;
     outline-offset: 2px;
 }
 
-/* The class「技術 2年1組」: only the name is cut when it is long, so the section can always be read
-   (under 1024px a long section is cut too, below). */
+/* The class「技術 2年1組」: the name is cut before the section, but a character and「…」of it are always left.
+   A section that still does not fit ends with「…」too. The tooltip has the whole of both. */
 .breadcrumb-class {
     display: inline-flex;
     gap: 0.35rem;
@@ -6306,7 +6312,7 @@ $seat-tile-min: 36px;
 
 .breadcrumb-class-name {
     flex: 0 1 auto;
-    min-width: 1em;
+    min-width: 2em;
     overflow: hidden;
     text-overflow: ellipsis;
 }
@@ -6319,16 +6325,37 @@ $seat-tile-min: 36px;
 }
 
 /* Before the class tabs (#5832): the class is bold and has the same width on every screen
-   (a link or not), so the tabs do not move. */
+   (a link or not), so the tabs do not move.
+   It is at most 14rem wide. Only a long section makes it wider (#5906): `min-content` is the 2em of the name
+   (a character and「…」) and the whole section, which stops at --class-with-long-section. */
 .breadcrumbs-before-tabs .breadcrumb-class {
+    --class-with-long-section: 14rem;
+    display: inline-grid;
     flex: none;
-    min-width: 0;
+    grid-template-columns: minmax(2em, max-content) max-content;
+    min-width: min-content;
     max-width: 14rem;
     font-weight: $font-weight-bold;
 }
 
+.breadcrumbs-before-tabs .breadcrumb-class-name {
+    min-width: 0;
+}
+
+.breadcrumbs-before-tabs .breadcrumb-class-detail {
+    max-width: calc(var(--class-with-long-section) - 2em - 0.35rem);
+}
+
+/* 19rem: at 1200px in Japanese everything in the header still fits (in English the settings button is only ⚙). */
+@media (min-width: 1200px) {
+    .breadcrumbs-before-tabs .breadcrumb-class {
+        --class-with-long-section: 19rem;
+    }
+}
+
 @media (min-width: 1400px) {
     .breadcrumbs-before-tabs .breadcrumb-class {
+        --class-with-long-section: 24rem;
         max-width: 24rem;
     }
 }
