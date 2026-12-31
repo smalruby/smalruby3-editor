@@ -428,37 +428,26 @@ test('post-create.sh points a status line whose script is not in the container t
     assert.match(post, /\[\[ -n "\$\{statusline_script\}" && -f "\$\{statusline_script\}" \]\]/);
 });
 
-test('post-create.sh registers playwright-host without letting claude touch the terminal', () => {
-    // 端末のあるところで timeout が claude を背景のプロセスグループに移すと、claude が端末の入力に触れて止まり、
-    // 30 秒 × 2 待ったうえに登録されない。--foreground を付け、入力を /dev/null にする。
-    const post = read(path.join(ROOT, '.devcontainer', 'post-create.sh'));
-    const from = post.indexOf('if command -v claude &>/dev/null; then');
-    const block = post.slice(from, post.indexOf('\n# -----', from));
-    const dir = mkdtempSync(path.join(tmpdir(), 'post-create-mcp-'));
-    const fake = (name, body) => {
-        writeFileSync(path.join(dir, name), `#!/bin/sh\n${body}\n`);
-        chmodSync(path.join(dir, name), 0o755);
-    };
-    try {
-        fake('timeout', 'echo "timeout $1" >>"$LOG"; [ "$1" != --foreground ] || shift; shift; exec "$@"');
-        fake('claude', 'echo "claude $2 stdin=[$(cat)]" >>"$LOG"; [ "$2" = add ]');
-        const log = path.join(dir, 'log');
-        const r = spawnSync('bash', ['-c', `set -euo pipefail\n${block}`], {
-            input: 'typed',
-            encoding: 'utf8',
-            env: {...process.env, LOG: log, PATH: `${dir}:${process.env.PATH}`},
-        });
-        assert.equal(r.status, 0, r.stderr);
-        assert.match(r.stdout, /registered MCP playwright-host/);
-        assert.deepEqual(read(log).trim().split('\n'), [
-            'timeout --foreground',
-            'claude get stdin=[]',
-            'timeout --foreground',
-            'claude add stdin=[]',
-        ]);
-    } finally {
-        rmSync(dir, {recursive: true, force: true});
+test('the container has no way to the Chrome of the host', () => {
+    for (const f of ['.devcontainer/post-create.sh', 'bin/devc', '.mcp.json']) {
+        assert.doesNotMatch(read(path.join(ROOT, f)), /playwright-host|host-playwright-mcp|8931/, f);
     }
+    // ホストだけで使う MCP のサーバー。コンテナへのトンネルも、ファイルの写しも張らない
+    assert.doesNotMatch(read(path.join(ROOT, 'tools', 'host-playwright-mcp.sh')), /devc-tunnel|devc-push|docker/);
+});
+
+test('the Claude in the container cannot message other sessions, and cannot change that', () => {
+    const settings = JSON.parse(read(path.join(ROOT, '.devcontainer', 'claude-managed-settings.json')));
+    assert.deepEqual(settings, {
+        permissions: {deny: ['SendMessage', 'ListAgents', 'RemoteTrigger', 'SendToProject', 'SendToProjectContext']},
+    });
+    // 人間が別の端末から指示する Remote Control は止めない
+    assert.doesNotMatch(JSON.stringify(settings), /disableRemoteControl|crossSessionInbound/);
+    // ホストの控えのディレクトリを読むだけで渡す。共有の checkout のものは、コンテナから書きかえられる
+    assert.match(
+        composeBlock('services', 'app'),
+        /- type: bind\n\s+source: \$\{HOME\}\/\.config\/smalruby-devcontainer\/claude-code\n\s+target: \/etc\/claude-code\n\s+read_only: true\n\s+bind:\n\s+create_host_path: true/,
+    );
 });
 
 const runStatusLine = (input) => {

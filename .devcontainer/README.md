@@ -328,6 +328,7 @@ docker logs -f <プロキシのコンテナ> 2>&1 | grep TCP_DENIED    # 流し�
 |---|---|
 | ホスト（`docker inspect`） | 共有の checkout を `/app` にマウントした compose の `app` と、同じプロジェクトの `proxy` が動いている。`app` が `privileged` でなく、`NET_ADMIN`・`NET_RAW` を足しておらず、つながるネットワークがすべて `internal` |
 | ホスト（`docker exec`・`docker inspect`） | `proxy` の中の許可の一覧が、共有の checkout の `proxy/allowlist.txt` と同じ。`proxy` が `app` と同じ compose のファイルで作られた |
+| ホスト（`docker inspect`・`docker exec`） | コンテナの Claude の管理用の設定が読むだけで入っていて、ホスト用の clone の `claude-managed-settings.json` と同じ |
 | `app` の中（`docker exec`） | `iptables -F` が権限の誤り（`Operation not permitted` / `Permission denied`）で失敗する |
 | | `curl --noproxy '*'` で `https://example.com`・`https://1.1.1.1` に届かない。`curl -6` でも届かない |
 | | `dig example.com`・`dig @1.1.1.1 example.com`・`dig @192.168.65.7 example.com` で名前が引けない |
@@ -387,62 +388,21 @@ node --test tools/mcp/playwright-mcp.test.mjs          # ラッパーの単体�
 claude mcp list                                         # playwright が ✓ connected
 ```
 
-### ホストで headful に見たい場合 (opt-in・committed 設定は変えない)
+### ホストの Claude が headful で確かめる
 
-headful はホスト固有なので committed `.mcp.json` には入れない。ホストで
-**HTTP server mode の Playwright MCP** を起動し、コンテナの Claude は **local scope** の
-`playwright-host`（`http://localhost:8931/mcp`）で使う。名前は committed `.mcp.json` の headless の
-`playwright` とぶつけない（ツールは `mcp__playwright-host__*`）。
+**コンテナから、ホストの Chrome は使えない。** コンテナは乗っ取られる前提で、ホストの Chrome には人間のログインが入りうるため、
+つなぐ道（トンネル・MCP の登録）を作らない。画面の確認は、コンテナの headless で撮った画面で行う。
+音・本物のログインのように headful が要るものは、指示書でホストの Claude に頼む（`.claude/rules/host-handoff.md`）。
 
-local scope の登録はコンテナの中の `~/.claude.json` に入り、作り直すと消える。そのため
-**`post-create.sh` がコンテナを作るたびに自動で登録する**（すでにあれば何もしない。`claude` が無い・失敗しても
-post-create は止めずに理由を出す）。人間がするのは、使うときにホストでスクリプトを起動することだけ。
-`bin/devc up` より前に起動しておく必要は無い（登録は設定を書くだけ）。動いていなければ、`bin/devc up` が最後に 1 行で知らせる:
+ホストの Claude が使うときは、**ホスト用の clone で**サーバーを起動する（使うあいだだけ。終わったら Ctrl-C）:
 
 ```bash
-# ホスト側 (iTerm2)・ホスト用の clone で。サーバーとトンネルを 1 つのターミナルで起動する
-# （使うあいだは開いたままにし、終わったら Ctrl-C で両方を止める）:
 tools/host-playwright-mcp.sh
-#   worktree の workspace なら: WORKSPACE=smalruby3-editor-<feature> tools/host-playwright-mcp.sh
-# コンテナ側: 登録は post-create.sh が済ませている。claude mcp list に playwright-host が出る。
-# 出ないとき（古いコンテナ・登録の失敗）だけ、手で張る:
-#   claude mcp add --scope local --transport http playwright-host http://localhost:8931/mcp
-# Claude の /mcp で playwright-host を Reconnect
+claude mcp add --scope local --transport http playwright-headful http://127.0.0.1:8931/mcp   # 初回だけ
 ```
 
-**人間が使うときだけ立てる**。サーバーはホストの `127.0.0.1` だけで待ち受け、コンテナからは SSH のリバースフォワードで届く。
-開発用のコンテナは外へ出られないネットワークにいるので、docker のゲートウェイ・`host.docker.internal` からホストには届かない
-（コンテナからホストへの道を増やさない）。worker の MCP の設定（committed の `.mcp.json`）には入れない。
-スクリプトはサーバーが答えるのを待ってから、`tools/devc-tunnel.mjs -R`（`docker exec` 1 本の上でポートをつなぐ。
-コンテナからは 8931 番しか開けない）でトンネルを張る。サーバーの出力は
-`$TMPDIR/host-playwright-mcp.log` に書く。トンネルは、このスクリプトが動いているあいだだけ使える。コンテナで
-`curl -s -o /dev/null -w '%{http_code}' localhost:8931/mcp` が `400` を返せばつながっている。
-
-**起動していないときは、コンテナから届かない**:
-
-- コンテナの `localhost:8931` は、スクリプトのトンネルがあるあいだだけ開く。スクリプトを止めると、
-  `curl -s -m 5 localhost:8931/mcp` は `connection refused`（終了コード 7）で失敗する。
-- ホストへの別の道（`host.docker.internal`・`app` のネットワークのゲートウェイの 8931 番）に届かないことは、
-  起動のたびに `bin/devcontainer-verify-egress` が確かめる（届けば NG で止まる。下記「起動のあとの確認」）。
-- スクリプトを止めているあいだ、Claude Code の `/mcp` では `playwright-host` が接続できない表示になる
-  （届かないのが正しい。登録は残してよい）。
-
-**スクリーンショットなどのファイルは、コンテナの `/app/tmp/to-ai-files/playwright/` に届く**:
-
-- MCP は、ホストだけの置き場（`$TMPDIR/host-playwright-mcp-output-<workspace>`。起動のたびに空にする）に書く。
-  共有の checkout の `tmp/` には書かせない。コンテナの root がそこにシンボリックリンクを仕込むと、ホストの
-  プログラムがリンクの先（ホストのファイル）を書きかえてしまうため。
-- `tools/devc-push-files.mjs` が新しいファイルを見つけ、`docker exec -i` でコンテナの中のシェルに書かせる
-  （書きこみはコンテナの中で起きるので、リンクを仕込まれてもコンテナの中で閉じる）。相対パスはそのまま保つ。
-  写すのは普通のファイルだけで、シンボリックリンクと、名前に `[A-Za-z0-9._-]` 以外を含むものは写さない。
-- MCP が返すパスはホストの形（`../Users/...` など）のまま。**コンテナでは同じファイル名を
-  `/app/tmp/to-ai-files/playwright/` の下で読む**（書いてから 1〜2 秒で届く）。
-- **スクリーンショットなどに `filename` を付けない**。MCP は、LLM が付けた名前をクライアントの作業場
-  （コンテナの Claude Code の root の `/app`）を起点に解決するので、`shot.png` だけでもホストでは `/app/shot.png` になり、
-  ホストに `/app` が無いので失敗する。名前を付けなければ、置き場の中に `page-<時刻>.png` などの名前で書かれて届く。
-
-`--allowed-hosts` はポート込みカンマ区切り 1 引数など、ハマりどころは `tools/host-playwright-mcp.sh` の先頭コメントに集約してある。
-ホスト Chrome を直接操作する一般的な背景は `.claude/rules/scratch-gui/e2e-test.md` も参照。
+- `127.0.0.1` だけで待ち受ける。コンテナから届かないことは、起動のたびに `bin/devcontainer-verify-egress` が確かめる。
+- `--isolated` なので、止めるとログインは残らない。人間のログインを借りるときは、そのたびに承認を得る。
 
 ## ホストでテストを流す（`bin/host-test`）
 
@@ -548,6 +508,7 @@ autopilot の daemon は古い値のままなので、新しいウィンドウ�
 | named volume `smalruby3-editor_smalruby3-editor_root_npm` | `/root/.npm` | npm cache 共有（同上） |
 | named volume `smalruby3-editor_smalruby3-editor_root_cache` | `/root/.cache` | 各種 cache 共有（同上） |
 | named volume `<compose のプロジェクト>_claude_project` | `/root/.claude/projects/-app` | Claude Code のメモリと会話の記録。**コンテナ専用**（ホストと共有しない。下の「Claude Code のメモリはコンテナ専用」） |
+| `~/.config/smalruby-devcontainer/claude-code/` | `/etc/claude-code` (ro) | コンテナの Claude の管理用の設定。ほかのセッションへ送る道具を外す（`bin/devc up` が、origin/develop の `claude-managed-settings.json` を置く） |
 | `~/.config/smalruby-devcontainer/proxy/` | プロキシのコンテナの `/etc/squid/local` (ro) | 個人の許可の追加（`app` には渡さない） |
 
 ### 個人 (テンプレートにコメントアウトで含まれる)

@@ -111,7 +111,7 @@ daemon は、どのフェーズでも worker を起こす直前に、**Issue を
 
 ## worker を止めてセッションで引き取る（`takeover-worker` スキル）
 
-worker では進めにくい Issue（headful の Playwright と人間のログインが要るもの・人間がセッションで一緒に確かめたいもの）は、
+worker では進めにくい Issue（人間がセッションで一緒に確かめたいものなど）は、
 セッションで「#<N> を引き取って」と頼む（スキル `.claude/skills/takeover-worker/SKILL.md`）。セッションの AI が
 `POST /stop` で worker を止め（Blocked + 🙋）、In Progress・AI Status 空・🙋 なし（state-machine の #19）にして実装・
 敵対的レビュー・直しを済ませ、最後に **Review・AI Status 空・🙋（Issue と PR の両方）**（#12）に戻す。

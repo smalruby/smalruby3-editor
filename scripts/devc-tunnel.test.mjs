@@ -94,27 +94,12 @@ test('-L forwards a host port to the container port, with large bodies and many 
     }
 });
 
-test('-R forwards a container port to a host port, including a long stream', async () => {
-    const server = await listen((q, r) => {
-        r.writeHead(200, {'content-type': 'text/event-stream'});
-        let i = 0;
-        const timer = setInterval(() => {
-            r.write(`data: ${i}\n\n`);
-            if (++i === 3) {
-                clearInterval(timer);
-                r.end();
-            }
-        }, 100);
-    });
-    const containerPort = await freePort();
-    const t = startTunnel(['-R', `${containerPort}:${server.address().port}`]);
-    try {
-        const out = await retry(() => get(containerPort));
-        assert.equal(out, 'data: 0\n\ndata: 1\n\ndata: 2\n\n');
-    } finally {
-        t.stop();
-        server.close();
-    }
+test('it has no way to open a host port to the container (-R is refused)', async () => {
+    const t = startTunnel(['-R', '8931']);
+    const code = await new Promise((r) => t.child.on('exit', r));
+    t.stop();
+    assert.notEqual(code, 0);
+    assert.match(t.log(), /unknown argument: -R/);
 });
 
 test('the listening ports are on 127.0.0.1 only', async () => {
@@ -137,7 +122,7 @@ test('it refuses bad arguments', async () => {
     assert.notEqual(code, 0);
 });
 
-test('the host refuses to open a port that was not given with -R (the container is not trusted)', async () => {
+test('the host refuses to open any port for the container (the container is not trusted)', async () => {
     let reached = false;
     const secret = await listen((q, r) => {
         reached = true;
@@ -160,7 +145,7 @@ setTimeout(() => { process.stderr.write('REPLY ' + got.toString('hex') + '\\n');
     writeFileSync(docker, `#!/bin/sh\nexec "${process.execPath}" "${evil}"\n`);
     chmodSync(docker, 0o755);
     const allowed = await freePort();
-    const child = spawn(process.execPath, [TUNNEL, '--container', 'c-test', '-R', `${allowed}`], {
+    const child = spawn(process.execPath, [TUNNEL, '--container', 'c-test', '-L', `${allowed}`], {
         env: {...process.env, PATH: `${dir}:${process.env.PATH}`},
         stdio: ['ignore', 'ignore', 'pipe'],
     });
@@ -193,7 +178,7 @@ setInterval(() => {}, 1000);
     const docker = path.join(dir, 'docker');
     writeFileSync(docker, `#!/bin/sh\nexec "${process.execPath}" "${evil}"\n`);
     chmodSync(docker, 0o755);
-    const child = spawn(process.execPath, [TUNNEL, '--container', 'c-test', '-R', `${await freePort()}`], {
+    const child = spawn(process.execPath, [TUNNEL, '--container', 'c-test', '-L', `${await freePort()}`], {
         env: {...process.env, PATH: `${dir}:${process.env.PATH}`},
         stdio: ['ignore', 'ignore', 'pipe'],
     });

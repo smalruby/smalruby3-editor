@@ -1,6 +1,6 @@
 ---
 name: release-check
-description: EPIC のリリース確認の人間の回（AI の回は autopilot が人間を待たずに、NG が 0 になるまで・上限 4 回行う）を、人間と一緒に進める。AI が Playwright（ホストの Chrome・headful）で画面を動かして人間に見せながら、観点ごとに画面を撮って確認ページ（artifact）に載せ、人間が画面を見て判定する。答えを確認ページに書き、最後に AI に渡す。「リリース確認 #<EPIC>」「release-check <EPIC>」「#<EPIC> のリリース確認を手伝って」などで起動する。
+description: EPIC のリリース確認の人間の回（AI の回は autopilot が人間を待たずに、NG が 0 になるまで・上限 4 回行う）を、人間と一緒に進める。AI が headless の Playwright で画面を動かし、観点ごとに撮った画面を確認ページ（artifact）に載せ、人間がその画面を見て判定する。答えを確認ページに書き、最後に AI に渡す。「リリース確認 #<EPIC>」「release-check <EPIC>」「#<EPIC> のリリース確認を手伝って」などで起動する。
 ---
 
 # release-check — 人間と AI でいっしょに進めるリリース確認
@@ -26,7 +26,7 @@ autopilot が EPIC を Release Check にし、観点のコメント（`<!-- auto
 | 回 | 誰が・どう進めるか | 観点 | 主に見るもの |
 |---|---|---|---|
 | **AI の回**（round 1 から、AI の NG が 0 になるまで。上限 4 回） | **autopilot が人間を待たずに**行う。release-check の worker が観点をまとめ、headless でプレビューを確かめ、NG と気になる点を topic の直しの sub-issue にする（後回しを作らない）。線引きで後続へ出すものは、人間に聞かずに後続の EPIC に入れる。合意したストーリーが成り立たないものだけ、評価を付けた質問で聞き（結果の `followUps`）、ほかの直しは止めない | 1 回目は通しの観点。2 回目からは前の観点を全部と、直したところとその周りの状態（状態の表の組み合わせを全部） | 1 回目は機能性。2 回目からはペルソナの目での機能性・安全性・操作性 |
-| **人間の回**（AI の回が終わった次の round から） | **人間とセッションの AI が組ごとに**進める（このスキルの「1.」〜「3.」）。AI がホストの Chrome（headful）で画面を動かして人間に見せながら、**観点ごとに画面を撮って確認ページに載せる**。人間は確認ページで、画面を見ながら観点を判定する | **相談するもの・AI では確かめられないもの・最後の通しの確認**の 3 つだけ。AI が直して確かめたものは仕様として扱い、載せない。上限に届いて終わったときは、残っている NG を冒頭に書く | 人間の目での最終の確認 |
+| **人間の回**（AI の回が終わった次の round から） | **人間とセッションの AI が組ごとに**進める（このスキルの「1.」〜「3.」）。AI が headless で画面を動かし、**観点ごとに画面を撮って確認ページに載せる**。人間は確認ページで、画面を見ながら観点を判定する | **相談するもの・AI では確かめられないもの・最後の通しの確認**の 3 つだけ。AI が直して確かめたものは仕様として扱い、載せない。上限に届いて終わったときは、残っている NG を冒頭に書く | 人間の目での最終の確認 |
 
 - 「回」は autopilot の round（観点のコメントの `round=N`）と同じ数。AI の回かどうかは `release-check.js` の `isAiReleaseRound`
   （`aiReleaseEndRound` が、AI の結果の NG が 0 の round か上限の round を返す。AI の回からやり直したときは、目印の round から数える・#3944）。
@@ -78,7 +78,11 @@ autopilot が EPIC を Release Check にし、観点のコメント（`<!-- auto
 
 - 1.〜2. の形（全体を伝える → 組ごとに予告 →「進めて」→ 確かめる → 結果）で、人間と一緒に進める。予告と結果には、
   その組の Rn の問いを使う（選び直さなくてよい。組に合わなければ足し引きしてよい）。
-- 画面は**ホストの Chrome（`mcp__playwright-host__*`・headful）**で動かし、人間がホストの画面で操作を見られるようにする。
+- 画面は **headless** で動かす（`tools/autopilot/bin/pw-check`・`tools/playwright-verify/on-preview.mjs`・Playwright MCP の `playwright`）。
+  **判定は、確認ページに載せた画面（スクリーンショット）で行う**（人間の決め・2026-12-31。動かして見せるのは速くて確かめられなかった）。
+  コンテナから、ホストの Chrome は使わない。
+- **音・本物のログイン（Google / Microsoft）・メッシュの 4 分割**だけは、ホストで確かめる。コンテナの AI は指示書を書いて
+  ホストの Claude に頼む（`.claude/rules/host-handoff.md`）。
 - **観点ごとに、人間が観点を判定できる画面を撮る**（下の「画面を撮って確認ページに載せる」）。1 つの観点に何枚でもよい
   （操作の前と後、先生と生徒の画面、PC とスマホの幅 など）。組を終えるたびに確認ページに載せ、結果の報告に「確認ページに載せた」と書く。
 - 人間は確認ページで、画面を見て**観点ごとに OK か「気になる」の 1 つ**を選ぶ（人間の決め・2026-12-28）。機能性・安全性・操作性を
@@ -160,9 +164,9 @@ autopilot が EPIC を Release Check にし、観点のコメント（`<!-- auto
 - なぜ: 予告を出してすぐ操作を始めると、予告は前の組の報告や操作の記録に埋もれ、人間は何を確かめるかを知らないまま
   見守ることになる（#3218 の第 2 組で、予告が Issue 作りの報告の途中に埋もれ、提示されなかったのと同じになった）。
 
-### (2) AI が確かめる（人間は見守る）
+### (2) AI が確かめる
 
-- **Playwright MCP（`mcp__playwright-host__*`・ホストの Chrome・headful）**で操作する。人間はホストの画面で見守る。
+- headless の Playwright で操作する（上の「人間の回」）。人間は見守らなくてよい。
 - 要所でスクリーンショットを撮り、OK の条件に当たる値（文言・状態・ダウンロードの中身など）は画面か `page.evaluate` で確かめる。
 - 観点の中の手順がまちがっている（docs の例がそのままでは動かない など）ときは、そのまま押し通さずに、見つけたこととして残す。
 - **人間に頼むこと**（AI ではできない・してはいけない操作）は、はっきり止まって頼む:
@@ -305,12 +309,12 @@ autopilot が EPIC を Release Check にし、観点のコメント（`<!-- auto
 - **確かめは 1 つのブラウザのセッションで通す**。観点ごとにブラウザを立ち上げ直してログインし直すと、それだけで何分もかかる
   （headless の確認も同じ。言語を変えるときだけ立ち上げ直す）。終わったら閉じ、残ったプロセスが無いかを確かめる。
 - `browser_run_code_unsafe` で、まとまった操作を 1 回で行うと速い。エディタは `window.smalruby.vm`・`window.monacoEditor` が使える。Ruby タブにプログラムを入れるときは `.claude/rules/scratch-gui/e2e-test.md` の「Monaco Editor の操作」の手順に従う（`ruby_version=2`・今の書き方・`window.monacoEditor.setValue`・タブを切りかえたら応答を確かめる）。
-- **メッシュの確認は、4 分割の決まった形で人間に見せる**（`tools/playwright-verify/mesh-host-chrome.js`。手順は `.claude/rules/scratch-gui/mesh.md` の「人間に見せる確認」）。
+- **メッシュの確認は、ホストで、4 分割の決まった形で人間に見せる**（`tools/playwright-verify/mesh-host-chrome.js`。手順は `.claude/rules/scratch-gui/mesh.md` の「人間に見せる確認」）。
 - 拡張機能を使う確認は、URL に `tab=code` を付ける（日本語のタブで開くと、日本語モードの制限で拡張機能が出ないことがある）。
 - ほかの要素がクリックを奪う（`intercepts pointer events`）ときは、それも見つけたこととして残し、確認は `dispatchEvent('click')` で続ける。
 - ダウンロードの中身は `page.waitForEvent('download')` → `createReadStream()` で読む。
 - **「コンピューターに保存 / から読み込む」は、押す前に `window.showSaveFilePicker` と `window.showOpenFilePicker` を
-  `undefined` にする**（ページを読み込み直すたびに）。ホストの Chrome は `navigator.webdriver` が false なので、エディタが
+  `undefined` にする**（ページを読み込み直すたびに）。Playwright MCP のブラウザは `navigator.webdriver` が false なので、エディタが
   OS のファイルの画面を出そうとし、その画面は AI にも人間にも見えず操作できない。消せばダウンロードと「ファイルを選ぶ」の道になる。
   ファイルの画面の道は確かめていないことを、確認ページの見立てに書く（手順の正は `.claude/rules/scratch-gui/e2e-test.md` の
   「『コンピューターに保存 / から読み込む』はファイルの画面を切ってから確かめる」）。
