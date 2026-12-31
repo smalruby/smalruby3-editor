@@ -8,6 +8,7 @@
  * left goes back, the only main button is［このクラスに取り込む］, and the rare
  * actions (withdraw / republish / report) sit in the ⋮ of the title row.
  */
+import classNames from 'classnames';
 import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { FormattedMessage, defineMessages, useIntl } from 'react-intl';
@@ -849,7 +850,7 @@ const SharedAssignmentCatalog = ({ group, isLoading, shared, onClose }) => {
         // (既存メタデータが初期値・classroomId なし) で出す。全体公開に
         // 必要な CC BY 同意はフォーム側で必須。
         return (
-            <div className={styles.panelInnerView} data-testid="shared-catalog">
+            <div className={classNames(styles.panelInnerView, styles.formView)} data-testid="shared-catalog">
                 <SharedAssignmentForm
                     draft={shared.broadenDraft}
                     heading={

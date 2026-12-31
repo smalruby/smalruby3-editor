@@ -19,6 +19,7 @@ import {
 } from '../../lib/classroom-teacher-escape.js';
 import useMediaQuery from '../../lib/use-media-query.js';
 import ClassroomButton from '../classroom-modal/classroom-button.jsx';
+import classroomStyles from '../classroom-modal/classroom-modal.css';
 import TeacherAssignmentBoard from '../classroom-modal/teacher-assignment-board.jsx';
 import TeacherBreadcrumbs, {
     AfterTabsSlotContext,
@@ -109,6 +110,7 @@ export const pickShareSuggestionGroup = (selectedClassroom, selectedGroup, group
     null;
 
 const ClassroomTeacherModal = ({
+    band = null,
     boardRowMemory,
     boardTabMemoryRef,
     containerProps,
@@ -978,6 +980,10 @@ const ClassroomTeacherModal = ({
                             <TeacherAvatarMenu email={teacherEmail} onLogout={onTeacherLogout} />
                         )}
                     </TeacherHeader>
+                    {/* 知らせの帯の場所（#5833）。空なら高さ 0。帯が出ると、本文がその分だけ下がる。 */}
+                    <div className={styles.band} data-testid="classroom-teacher-band">
+                        {band}
+                    </div>
                     {logoutConfirm && <TeacherLogoutConfirm onCancel={onCancelLogout} onConfirm={onConfirmLogout} />}
                     {openWorkConfirm && !logoutConfirm && (
                         <TeacherOpenWorkConfirm
@@ -988,7 +994,11 @@ const ClassroomTeacherModal = ({
                     )}
                     <BreadcrumbSlotContext.Provider value={crumbSlot}>
                         <AfterTabsSlotContext.Provider value={afterTabsSlot}>
-                            <main className={styles.main} ref={mainRef} tabIndex={-1}>
+                            <main
+                                className={classNames(styles.main, classroomStyles.teacherContent)}
+                                ref={mainRef}
+                                tabIndex={-1}
+                            >
                                 {renderMain()}
                             </main>
                         </AfterTabsSlotContext.Provider>
@@ -1000,6 +1010,8 @@ const ClassroomTeacherModal = ({
 };
 
 ClassroomTeacherModal.propTypes = {
+    // What is shown between the header and the screen (#5833): the alerts, the notices to every teacher.
+    band: PropTypes.node,
     // The open row of［授業］and its counts, kept by the container while hidden (#3254).
     boardRowMemory: PropTypes.shape({ hidden: PropTypes.bool, rows: PropTypes.object }),
     // The class's tab (［ストリーム］［授業］) kept by the container while hidden (#3232).

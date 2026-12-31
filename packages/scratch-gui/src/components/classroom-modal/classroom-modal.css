@@ -7,6 +7,23 @@
    どの画面も同じ値にして、タブを切りかえてもタブの行が上下に動かないようにする。 */
 $teacher-screen-padding-top: $space-small;
 
+/* 先生の画面の本文の幅（#5833）。広い画面では 1600px までで、真ん中に寄せる。画面ごとに幅を決めない
+   （画面を移るたびに左端と幅が変わらないように）。決めるのは .teacher-content の 1 か所だけ。 */
+$teacher-content-max-width: 100rem;
+/* 文字を打つ欄のフォームは、画面と一緒に広げない（長い 1 行は読みにくく、欄と確定のボタンが離れる）。 */
+$teacher-form-max-width: 56rem;
+
+/* 本文の枠（<main>）に付ける。箱を足さずに左右の余白で寄せるので、中の高さ 100%・下に留めた行・スクロールは変わらない。 */
+.teacher-content {
+    padding-right: max(1rem, calc((100% - $teacher-content-max-width) / 2));
+    padding-left: max(1rem, calc((100% - $teacher-content-max-width) / 2));
+}
+
+/* フォームの画面（課題を作成・合言葉・共有）: ✕ の行は本文の幅、その下は欄の幅。 */
+.form-view > :not(.close-row) {
+    max-width: $teacher-form-max-width;
+}
+
 /* The student modal targets the 1300x600 classroom PC (#1221): it is wide so
    guidance and actions sit side by side, and it sits near the top so the body
    gets most of the 600px height without scrolling. */
@@ -4617,7 +4634,6 @@ $seat-tile-min: 36px;
 
 .class-list {
     padding: $teacher-screen-padding-top 2rem 1.25rem;
-    max-width: 60rem;
     overflow-y: auto;
 }
 
@@ -4627,7 +4643,6 @@ $seat-tile-min: 36px;
     flex-direction: column;
     gap: 0.75rem;
     height: 100%;
-    max-width: none;
     box-sizing: border-box;
     padding: 1rem 2rem;
     overflow: hidden;
@@ -5336,6 +5351,7 @@ $seat-tile-min: 36px;
 }
 
 .shared-catalog-filters {
+    max-width: $teacher-form-max-width;
     display: flex;
     flex-wrap: wrap;
     align-items: flex-end;
@@ -5629,8 +5645,12 @@ $seat-tile-min: 36px;
     box-sizing: border-box;
     height: 100%;
     padding: $teacher-screen-padding-top 2rem 1.25rem;
-    max-width: 60rem;
     overflow-y: auto;
+}
+
+/* 一覧の画面の中の欄（課題を再利用のクラスの絞り込み）。 */
+.board-screen .form-group {
+    max-width: $teacher-form-max-width;
 }
 
 /* Low screens (a phone held sideways): a screen opened over the tab (create, the standard
@@ -6127,17 +6147,17 @@ $seat-tile-min: 36px;
     flex-direction: column;
     gap: 0.5rem;
     min-width: 0;
-    max-width: 56rem;
+    max-width: $teacher-form-max-width;
 }
 
-/* The form keeps its width; the students' screen preview takes the room on its right. */
 .class-settings-screen {
-    max-width: 78rem;
     /* The page (<main>) scrolls, not this box: the sticky footer needs <main> as its scroller (#1413). */
     overflow-y: visible;
 }
 
+/* The form keeps its width; the students' screen preview takes the room on its right. */
 .class-settings-layout {
+    max-width: 74rem;
     display: flex;
     align-items: flex-start;
     gap: 1.25rem;
@@ -6423,7 +6443,6 @@ $seat-tile-min: 36px;
 
 .teacher-view {
     padding: $teacher-screen-padding-top 2rem 1.25rem;
-    max-width: 60rem;
     overflow-y: auto;
 }
 
@@ -7145,7 +7164,9 @@ $seat-tile-min: 36px;
     font-size: 0.8rem;
 }
 
+/* 席の列の数は枠の幅から決まる。本文の幅をそろえても、席の並びは変えない（#5833。並びを変えるのは #5786）。 */
 .presence-grid-frame {
+    max-width: $teacher-form-max-width;
     flex: 1 1 auto;
     min-height: 0;
     overflow-y: auto;
