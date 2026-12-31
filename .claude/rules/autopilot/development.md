@@ -20,6 +20,10 @@ paths:
 > `docs/autopilot/autonomous-contract.md`。**本 rules は「コードを書く/レビューするときの
 > 規約と不変条件」に限定**し、docs の内容を繰り返さない。
 
+> **ほかの 3 つを読むきっかけ**（合うファイルを触ると読み込まれる。差分だけを読むとき・新しいファイルを足すときは自分で Read する）:
+> GitHub への問い合わせ・書き込みを足すなら `github-api.md`、手順書・ディレクティブ・worktree・push を変えるなら `prompts.md`、
+> 状態・ラベル・bot コメントの目印を変えるなら `state-and-labels.md`。
+
 ## レイヤリング不変条件（最重要）
 
 各モジュールの責務は固定されている。**判断ロジックと I/O を混ぜない**。
@@ -39,6 +43,7 @@ paths:
 | `src/blocked-handler.js` / `src/blocked-hub.js` / `src/blocked-panel.js` | 1 worker の blocked の扱い（答える・一時停止・待った時間）/ 止まっている worker の置き場と `/blocked` の HTTP / モニターの欄 | daemon・monitor への差分は呼び出しだけにする |
 | `src/http-guard.js` | HTTP の受け付けの守り（Host / Origin の許可・合言葉の照合）の**純粋関数** | 合言葉の生成・ファイル書き出しを持ち込まない（daemon が行う）。守りは startHttp のルーティングの手前の 1 か所だけで呼ぶ |
 | `src/settings.js` | worker 起動設定のロード・マージ・コマンド組み立て・run 資産スナップショット | — |
+| `src/worker-rules.js` | フェーズごとに読み込む `.claude/rules` の表（`WORKER_RULES`）と、外した決まりの案内を作る**純粋関数** + 案内の書き出し | 判断を settings.js に書かない。`paths:` の無い決まりを足したら、この表にも足す（`worker-rules.test.js` が見張る） |
 | `src/monitor.js` | Web モニタ（**自己完結 HTML**。外部 CDN / 外部リソース参照は devcontainer の egress allowlist で死ぬので不可） | — |
 | `src/epic-summary.js` / `src/current-status.js` | EPIC ごとのまとめ・見込み・現在地の材料とテンプレートの描画の**純粋関数**。`renderEpicGroupsHtml` はモニタへ `fn.toString()` で埋め込むので**モジュールの外を参照しない** | I/O・`Date.now()` を持ち込まない（`now` を引数で受ける） |
 | `src/epic-story.js` | EPIC の本文の「## ストーリー」の検査・節の置きかえと、子からストーリーをたどる行の**純粋関数**（#5318）。I/O は `bin/epic-story`、分解を止めるのは `bin/epic-topic ensure` | I/O を持ち込まない。項目（`STORY_ITEMS`）・形を変えたら `docs/autopilot/epic-story.md` と対で直す |
@@ -132,6 +137,8 @@ unit テストを付ける → ③ daemon/runner から呼ぶ。逆順（daemon 
   effort レベルを変えるときはこの JSON を編集する（`DEFAULT_SETTINGS` ではなく repo settings が
   真実）。`--effort` 非対応の Claude Code を使う開発者は `~/.config/autopilot/settings.json`
   で phase の effort を null に戻して無効化できる。
+- **起動時に読み込むものを増やさない**（`workerContext`）: 決まりはフェーズに要るものだけ・スキルとコネクターは切る。
+  起動時の文は要求のたびに送られるので、1 回の作業で 10〜20 倍に効く。一覧・測り方・直し方は `docs/autopilot/prompts.md`。
 - env `AUTOPILOT_CLAUDE_CMD` は settings より**最優先**（固定コマンド起動）。
 - 壊れた settings JSON は **warn してスキップ**し既定で動き続ける（無人運用優先。
   ロード失敗で daemon を落とさない）。

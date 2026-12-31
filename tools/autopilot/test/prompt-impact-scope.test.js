@@ -45,7 +45,8 @@ test('review のプロンプトが、影響の表と片方の経路だけの直�
 
 test('スキルと契約が影響の範囲の手順・例を持つ', () => {
     for (const f of [
-        '.claude/skills/autopilot/SKILL.md',
+        '.claude/skills/autopilot/enroll.md',
+        '.claude/skills/autopilot/epic-page.md',
         '.claude/skills/takeover-worker/SKILL.md',
         '.claude/skills/release-check/SKILL.md',
     ]) {

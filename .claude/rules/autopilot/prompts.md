@@ -1,9 +1,19 @@
 ---
 paths:
-  - "tools/autopilot/**"
+  - "tools/autopilot/prompts/**"
+  - "tools/autopilot/templates/**"
+  - "tools/autopilot/src/phases.js"
+  - "tools/autopilot/src/runner.js"
+  - "tools/autopilot/src/settings.js"
+  - "tools/autopilot/src/worker-rules.js"
+  - "tools/autopilot/src/contract.js"
+  - "tools/autopilot/src/pw-check.js"
+  - "tools/autopilot/src/current-status*.js"
+  - "tools/autopilot/src/release-answer-job.js"
   - "bin/autopilot-*"
-  - "bin/bot-*"
-  - "docs/autopilot/**"
+  - "docs/autopilot/autonomous-contract.md"
+  - "docs/autopilot/prompts.md"
+  - "docs/autopilot/worktree.md"
   - ".claude/skills/autopilot/**"
   - ".claude/skills/check-autopilot/**"
 ---
@@ -15,6 +25,9 @@ paths:
 - フェーズプロンプトは **`tools/autopilot/prompts/autopilot-<phase>.md`** に置く。
   **`.claude/skills/` に置かない**（開発者が `/autopilot-*` とスラッシュ起動すると
   期待どおり動かないため。Runner が `phasePromptCommand` でファイルを Read させて実行する）。
+- **条件つきでしか使わない節は `prompts/parts/<名前>.md` に分け**、本体には「いつ読むか」と、読まなくても守ることだけを書く
+  （読むきっかけは、目印の有無・終了コードのように迷わない形にする）。複数の手順書で同じ文も `parts/` に 1 つだけ置く。
+  全体の地図・大きさの測り方・直し方は `docs/autopilot/prompts.md`。
 - フェーズ名 ↔ ファイル名の対応は `phases.js` の `PHASE_BY_COMMAND`（`skill` = basename）。
 - daemon 経由の run は**起動時スナップショット**のプロンプトを読む。プロンプト編集は
   daemon 再起動まで反映されない。

@@ -8,6 +8,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { readPromptWithParts } = require('./helpers/prompts');
 const { spawnSync } = require('child_process');
 const { validateResult } = require('../src/contract');
 const { normalizeAskInput, renderMonitorQuestionsComment } = require('../src/phases');
@@ -334,9 +335,8 @@ test('決定待ち: 前の人間の回で答え済みのものは、評価が無
 });
 
 test('手順書: 質問の例がある手順書は、評価か request と、結果を置く前の確かめを書いている', () => {
-    const dir = path.join(__dirname, '..', 'prompts');
     for (const name of ['triage', 'understand', 'discuss', 'decompose', 'implement', 'review', 'address-review', 'verify', 'task', 'release-check']) {
-        const text = fs.readFileSync(path.join(dir, `autopilot-${name}.md`), 'utf8');
+        const text = readPromptWithParts(`autopilot-${name}.md`);
         for (const s of ['`evaluation`', '「相談の評価」', 'consult-check --result "$AUTOPILOT_RESULT_FILE.draft"']) assert.ok(text.includes(s), `${name}: ${s}`);
         // runner は結果ができた時点で worker を止めるので、置いたあとの確かめは間に合わない
         assert.ok(!text.includes('--result "$AUTOPILOT_RESULT_FILE"'), name);
