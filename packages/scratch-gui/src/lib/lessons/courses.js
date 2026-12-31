@@ -1311,29 +1311,16 @@ const ADDED_SPRITE_FOLLOWS_MOUSE = {
         ),
     ],
 };
-// ほかのスプライトにふれてから言った（言う文字は何でもよい）。始めに「まて！」などと言う作品は、言ったのが
-// ふれるより先になるので、2 種類めのセリフで見る
+// ほかのスプライトにふれたあとで、それまで言っていない言葉を言った（言う文字は何でもよい）。始めに「まて！」などと
+// 言ってもよい。「言う」が「もし」の外にあり、ふれる前から言っているものは通さない
 const TOUCHED = whenTrue('sensing_touchingobject');
-const TOUCHING_BLOCK = { opcode: TOUCHED, args: { TOUCHINGOBJECTMENU: TOUCHING_SPRITE } };
 const SAYS_AFTER_TOUCHING = {
-    type: 'anyOf',
-    options: [
-        [
-            {
-                type: 'uses',
-                blocks: [TOUCHING_BLOCK, { opcode: SAY_OPCODES, args: { MESSAGE: /\S/ } }],
-                order: [TOUCHED, SAY_OPCODES],
-                together: true,
-            },
-        ],
-        [
-            {
-                type: 'uses',
-                blocks: [TOUCHING_BLOCK, { opcode: SAY_OPCODES, distinct: 'MESSAGE', count: 2 }],
-                together: true,
-            },
-        ],
+    type: 'uses',
+    blocks: [
+        { opcode: TOUCHED, args: { TOUCHINGOBJECTMENU: TOUCHING_SPRITE } },
+        { opcode: SAY_OPCODES, args: { MESSAGE: /\S/ }, after: TOUCHED },
     ],
+    together: true,
 };
 const CATCH_SAY = { ja: 'つかまえた！', 'ja-Hira': 'つかまえた！', en: 'Caught you!' };
 // locale ごとの言葉の表から、locale ごとの Ruby を作る

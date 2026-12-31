@@ -965,6 +965,23 @@ describe('conditions that do not ask for a name (#5860)', () => {
         ]);
     });
 
+    test('blocks.after: the words were said for the first time after the other block', () => {
+        const goal = [{ type: 'uses', blocks: [{ opcode: 'looks_say', args: { MESSAGE: /./ }, after: 'touched' }] }];
+        const says2 = (...ops) => {
+            const facts = createFacts();
+            run(facts, flag, ops);
+            return facts;
+        };
+        const say = (MESSAGE) => ['looks_say', { MESSAGE }];
+        expect(satisfied(goal, says2(say('a')))).toBe(false);
+        expect(satisfied(goal, says2(say('a'), ['touched'], say('a')))).toBe(false);
+        expect(satisfied(goal, says2(say('a'), ['touched'], say('b')))).toBe(true);
+        expect(validateGoal(goal)).toEqual([]);
+        expect(validateGoal([{ type: 'uses', blocks: [{ opcode: 'looks_say', after: 'touched' }] }])).toEqual([
+            'goal[0].blocks[0]: after must be an opcode, with args',
+        ]);
+    });
+
     test('trigger.addedSprite: only a sprite that was added after the start', () => {
         const goal = [{ type: 'uses', trigger: { addedSprite: true }, blocks: ['motion_goto'] }];
         const facts = createFacts();

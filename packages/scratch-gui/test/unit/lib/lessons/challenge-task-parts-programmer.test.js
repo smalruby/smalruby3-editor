@@ -670,6 +670,17 @@ const SCENES = [
     ],
     [
         'blocks-l3-catch',
+        '「まて！」のあと、「もし」の外でずっと言い、そのうちにふれた',
+        'つかまえたら「つかまえた！」と言う',
+        (w) => {
+            mouseGoes(w);
+            const cat = looksForMouse(chase(w.run(FLAG).say('まて！'), 60, 'Mouse1')).say('つかまえた！');
+            touches(cat).say('つかまえた！');
+        },
+        two,
+    ],
+    [
+        'blocks-l3-catch',
         'ネコは向くだけで、「10 歩動かす」はネズミにだけある',
         'ネコはネズミを追いかけて',
         (w) => {

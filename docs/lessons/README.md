@@ -649,7 +649,7 @@ Ruby プログラミング』の第 1 章で学ぶ「ネコがマウスを追い
 | 7 | `blocks-l1-quiz` | ネコを押したら「4＋3＝？」と聞いて、7 なら「正解です」、ちがえば「ちがいます」と言う | `event_whenthisspriteclicked` / `sensing_askandwait` / `sensing_answer` / `control_if` / `control_if_else` / `operator_equals` / `looks_sayforsecs` | スプライトを押したスクリプトが動いた・その中で `sensing_askandwait` が動いた・スプライトを押したスクリプトで、答えが 7 のときに「正解です」（ja-Hira の「せいかいです」、en の "Correct" も可）、7 でないときに「ちがいます」（en の "Wrong" も可）を言った（両方） |
 | 8 | `blocks-l1-count` | ネコを押した回数を数えて、その数を言う。3 回押す | `event_whenflagclicked` / `event_whenthisspriteclicked` / `data_setvariableto` / `data_changevariableby` / `data_variable` / `looks_say` | スプライトを押したスクリプトで `data_changevariableby` か `data_setvariableto` が動いた・どれかの変数と同じ数（1 以上）を言った・同じく 3 以上の数を言った。変数の名前は問わない（`equalsAnyVariable`） |
 | 9 | `blocks-l1-broadcast` | ペンギンを足して、ネコを押したらペンギンが「やあ！」と言う（**2 つのスプライト**。『Penguin』という名前のスプライトだという説明はヒント 1 に書き、課題バーは短くする） | `event_whenthisspriteclicked` / `event_broadcast` / `event_whenbroadcastreceived` / `looks_sayforsecs` | スプライト 2 つ以上・押されたときで送る（「送る」「送って待つ」のどちらでもよい）・**別のスプライト**が受け取ったときに「言う」（秒のあり・なしのどちらでもよい。`sentBy: 'other'`） |
-| 3-3 | `blocks-l3-catch` | ネズミ（`Mouse1`）を足して、ずっとマウスのポインターへ行かせる。ネコはずっとネズミへ向けて動き、ネズミにふれたら「つかまえた！」と言う（**2 つのスプライト**）。最後のヒントで、ファイルメニューの「コンピューターに保存する」で名前を付けて保存する | `event_whenflagclicked` / `control_forever` / `control_if` / `motion_goto` / `motion_pointtowards` / `motion_movesteps` / `sensing_touchingobject` / `looks_say` | スプライト 2 つ以上・**足したスプライト**（`addedSprite`）が 1 回の実行で 10 回以上マウスのポインターについていった（`motion_goto`、`motion_pointtowards` と `motion_movesteps`、`motion_setx`・`motion_sety` とマウスの座標、のどれでもよい）・`TOWARDS` がマウスのポインターでない `motion_pointtowards` と `motion_movesteps` が、同じスプライトで動いた（`sameTarget`）・`TOUCHINGOBJECTMENU` がスプライトの `sensing_touchingobject` が「はい」になったあとで何か言った（始めに別のことを言っていれば、2 種類めを言った。「言う」が「もし」の外にあって、ふれる前から言うものは数えない）。言う文字は何でもよい（ローマ字をまだ習っていない子のため）。何で始めるかは文に無いので、きっかけは問わない |
+| 3-3 | `blocks-l3-catch` | ネズミ（`Mouse1`）を足して、ずっとマウスのポインターへ行かせる。ネコはずっとネズミへ向けて動き、ネズミにふれたら「つかまえた！」と言う（**2 つのスプライト**）。最後のヒントで、ファイルメニューの「コンピューターに保存する」で名前を付けて保存する | `event_whenflagclicked` / `control_forever` / `control_if` / `motion_goto` / `motion_pointtowards` / `motion_movesteps` / `sensing_touchingobject` / `looks_say` | スプライト 2 つ以上・**足したスプライト**（`addedSprite`）が 1 回の実行で 10 回以上マウスのポインターについていった（`motion_goto`、`motion_pointtowards` と `motion_movesteps`、`motion_setx`・`motion_sety` とマウスの座標、のどれでもよい）・`TOWARDS` がマウスのポインターでない `motion_pointtowards` と `motion_movesteps` が、同じスプライトで動いた（`sameTarget`）・`TOUCHINGOBJECTMENU` がスプライトの `sensing_touchingobject` が「はい」になったあとで、それまで言っていない言葉を言った（「言う」が「もし」の外にあって、ふれる前から言うものは数えない）。言う文字は何でもよい（ローマ字をまだ習っていない子のため）。何で始めるかは文に無いので、きっかけは問わない |
 | 10 | `blocks-l1-speak` | 拡張機能「音声合成」を足して、ネコを押したら「ボタンが押されました」としゃべる | `event_whenthisspriteclicked` / `text2speech_speakAndWait` | 拡張機能 `text2speech` が読み込まれている・スプライトを押したスクリプトが動いた・その中で `text2speech_speakAndWait` が動いた |
 | 11 | `blocks-l1-message-list` | ネコを押したら「メッセージは？」と聞いて、答えをリスト「トーク」にためる。3 つためる | `event_whenflagclicked` / `event_whenthisspriteclicked` / `data_deletealloflist` / `data_addtolist` / `sensing_askandwait` / `sensing_answer` | スプライトを押したスクリプトが動いた・その中で `sensing_askandwait` が動いた・どれかのリストに、答えた言葉が 1 つ以上入っている（`itemsFromAnswers`）・同じく 3 つ以上。前にためたものが残っていてもよい。リストの名前は問わない |
 
@@ -1774,13 +1774,14 @@ Ruby のコース R5（言語は Ruby・EPIC #2806）。ブロックのコース
   `click` は、ブロックを**押して**動かしたものを数える: `'palette'` = パレットで（置かずに）押した、`'codeArea'` = コードエリアで
   押した、`'any'` = どちらでもよく、ハットから始まった実行も数える。パレットで押したかは、スレッドの先頭のブロックがスプライトの
   ブロックに無く `runtime.flyoutBlocks` にあることで分ける（`goal-monitor.js` の `describeThread`）。
-- `blocks`: 動いたブロックの一覧。要素は opcode の文字列か `{opcode, count, args, distinct}`。`opcode` は、どれでもよい opcode の
+- `blocks`: 動いたブロックの一覧。要素は opcode の文字列か `{opcode, count, args, distinct, after}`。`opcode` は、どれでもよい opcode の
   配列でもよい（例: `['event_broadcast', 'event_broadcastandwait', 'meshV2_broadcastWithValue']` = どの「送る」で送ってもよい。数は合計する）。
   - `count`: **1 回のスクリプトの実行（スレッド 1 本）の中で** その回数以上動いた（例: 背景を 6 回かえた）。
     「待つ」「繰り返す」のように待ちながら何度も呼ばれるブロックは、呼ばれた回数になる
   - `args`: 引数の条件（引数名 → 値の条件。例: `{DY: {gt: 0}}`）。条件に合う実行を数える
   - `distinct`: その引数の **ちがう値** が `count` 種類以上あった（例: `{opcode: 'looks_say', distinct: 'MESSAGE', count: 2}` =
     2 種類のセリフを言った）
+  - `after`: `args` と一緒に書く。その引数で**初めて**動いたのが、決めた opcode が動いたあと（例: ふれる前から言っていた言葉は数えない）
   - 要素ごとに「きっかけに合うどれかのスクリプトの実行で満たした」を見るので、同じキーのスクリプトが 2 本に
     分かれていてもよい
 - `blocks: []`: **きっかけだけ**を見る。ハットだけで、下のブロックが 1 つも動かなかった実行も合う（例: 「押したら」はできているが、

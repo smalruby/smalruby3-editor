@@ -253,7 +253,7 @@ export const recordExecution = (facts, run, opcode, args) => {
         if (seen) {
             seen.count += 1;
         } else if (op.argsSeen.size < MAX_ARGS_SEEN) {
-            op.argsSeen.set(key, { args: { ...args }, count: 1 });
+            op.argsSeen.set(key, { args: { ...args }, count: 1, first: op.last });
         }
         if (ASK_OPCODES.has(opcode) && !isUnset(args.QUESTION)) facts.lastQuestion = String(args.QUESTION);
         if (BROADCAST_OPCODES.has(opcode) && !isUnset(args.BROADCAST_OPTION)) {
@@ -402,6 +402,14 @@ const argsMatch = (matchers, args) =>
 // opcode は 1 つか、どれでもよい opcode の配列（「送る」「送って待つ」「値つきで送る」のどれで送ってもよい、など）
 const entryOpcodes = (entry) => (Array.isArray(entry.opcode) ? entry.opcode : [entry.opcode]);
 
+// order の要素は opcode 1 つか、どれでもよい opcode の配列（その中でいちばん先に動いたものを見る）
+const firstRunOf = (opcodes, run) =>
+    Math.min(
+        ...(Array.isArray(opcodes) ? opcodes : [opcodes]).map((opcode) =>
+            run.ops[opcode] ? run.ops[opcode].first : Infinity,
+        ),
+    );
+
 const blockEntrySatisfiedByRun = (entry, run) => {
     const ops = entryOpcodes(entry)
         .map((opcode) => run.ops[opcode])
@@ -414,24 +422,18 @@ const blockEntrySatisfiedByRun = (entry, run) => {
         return values.size >= need;
     }
     if (entry.args) {
+        // after: その引数で初めて動いたのが、決めた opcode が動いたあと（前から言っていた言葉は数えない）
+        const from = isUnset(entry.after) ? -1 : firstRunOf(entry.after, run);
         let count = 0;
         ops.forEach((op) =>
             op.argsSeen.forEach((seen) => {
-                if (argsMatch(entry.args, seen.args)) count += seen.count;
+                if (seen.first > from && argsMatch(entry.args, seen.args)) count += seen.count;
             }),
         );
         return count >= need;
     }
     return ops.reduce((sum, op) => sum + op.count, 0) >= need;
 };
-
-// order の要素は opcode 1 つか、どれでもよい opcode の配列（その中でいちばん先に動いたものを見る）
-const firstRunOf = (opcodes, run) =>
-    Math.min(
-        ...(Array.isArray(opcodes) ? opcodes : [opcodes]).map((opcode) =>
-            run.ops[opcode] ? run.ops[opcode].first : Infinity,
-        ),
-    );
 
 const orderSatisfiedByRun = (order, run) => {
     for (let i = 0; i + 1 < order.length; i += 1) {
@@ -978,6 +980,9 @@ const validateConditions = (goal, path) => {
                     }
                     if (!isUnset(e.distinct) && typeof e.distinct !== 'string') {
                         errors.push(`${at}.blocks[${i}]: distinct must be an argument name`);
+                    }
+                    if (!isUnset(e.after) && !(typeof e.after === 'string' && e.args)) {
+                        errors.push(`${at}.blocks[${i}]: after must be an opcode, with args`);
                     }
                 });
                 if (!isUnset(condition.order) && !Array.isArray(condition.order)) {

@@ -3368,7 +3368,7 @@ describe('kyou-kara-programmer: what chapter 1 of the book teaches (#2805)', () 
         ]);
         expect(validateGoal(c.goal)).toEqual([]);
         // 「にふれた」の相手はスプライトだけ（マウスのポインター・端では通さない）
-        const touching = c.taskParts[3].goal[0].options[0][0].blocks[0].args.TOUCHINGOBJECTMENU;
+        const touching = c.taskParts[3].goal[0].blocks[0].args.TOUCHINGOBJECTMENU;
         expect(['Mouse1', '_mouse_', '_edge_'].map((name) => touching.test(name))).toEqual([true, false, false]);
         expect(c.spriteCodes).toEqual([
             { sprite: 'Mouse1', code: 'when_flag_clicked do\n  loop do\n    go_to("_mouse_")\n  end\nend\n' },
