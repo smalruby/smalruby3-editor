@@ -313,7 +313,10 @@ const ClassroomTeacherPanel = ({
                 onStop={onDragStop}
             >
                 <div
-                    className={classNames(styles.panel, { [styles.minimized]: minimized })}
+                    className={classNames(styles.panel, {
+                        [styles.minimized]: minimized,
+                        [styles.withMesh]: !!mesh,
+                    })}
                     data-testid="classroom-teacher-panel"
                     ref={panelRef}
                     role="dialog"

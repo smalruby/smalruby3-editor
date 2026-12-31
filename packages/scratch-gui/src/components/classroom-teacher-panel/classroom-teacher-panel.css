@@ -162,6 +162,18 @@
 }
 
 /* メッシュ（#5763）。合意した絵の値: 枠の高さは、まだの人が何人でも同じ（題 1 行 + 番号 2 行） */
+/* 枠の分だけパネルを上に伸ばさない: 1300×600 でもステージの上のボタンに重ならず、番号と 40 席までが見える。
+   その下（席を待っている生徒など）は、縮めずに本文を送って見る */
+.with-mesh {
+    max-height: calc(100vh - 8.625rem);
+}
+
+.with-mesh .kick-list {
+    flex: none;
+    max-height: none;
+    overflow: visible;
+}
+
 .tag-mesh {
     background-color: $color-mesh-background;
     color: $color-mesh-text;
