@@ -79,6 +79,11 @@
     width: 104px;
 }
 
+/* 行が少ないときは、左の矢印と高さをそろえ、親指の届く所に上げる */
+.raised-column {
+    bottom: 34px;
+}
+
 .left-column {
     left: 8px;
 }
@@ -203,6 +208,10 @@
     font-size: 18px;
     -webkit-user-select: text;
     user-select: text;
+}
+
+.answer-input:focus {
+    outline: 3px solid $looks-transparent;
 }
 
 .answer-submit {

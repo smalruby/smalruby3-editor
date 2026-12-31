@@ -38,6 +38,9 @@ const ARROW_CLASSES = {
     'down arrow': styles.down,
 };
 
+/** 列の行が、この数までなら、矢印と高さをそろえて置ける（最低の画面 667 x 320）。 */
+const RAISED_ROWS = 3;
+
 const preventDefault = (e) => e.preventDefault();
 
 /**
@@ -150,6 +153,11 @@ const KeyPad = ({ pad, presses }) => {
     const keyButton = (key, className) => (
         <KeyButton className={className} key={key} keyName={key} presses={presses} />
     );
+    const columnClass = (keys, extraRows = 0) => {
+        const wide = keys.filter((key) => key.length > 1).length;
+        const rows = extraRows + wide + Math.ceil((keys.length - wide) / 2);
+        return classNames(styles.column, { [styles.raisedColumn]: rows <= RAISED_ROWS });
+    };
     const columnKey = (key) => keyButton(key, key.length > 1 ? styles.wideKey : null);
     return (
         <>
@@ -157,10 +165,10 @@ const KeyPad = ({ pad, presses }) => {
                 <div className={styles.arrows}>{pad.arrows.map((key) => keyButton(key, ARROW_CLASSES[key]))}</div>
             ) : null}
             {pad.left.length > 0 ? (
-                <div className={classNames(styles.column, styles.leftColumn)}>{pad.left.map(columnKey)}</div>
+                <div className={classNames(columnClass(pad.left), styles.leftColumn)}>{pad.left.map(columnKey)}</div>
             ) : null}
             {pad.right.length > 0 || pad.keyboard ? (
-                <div className={classNames(styles.column, styles.rightColumn)}>
+                <div className={classNames(columnClass(pad.right, pad.keyboard ? 1 : 0), styles.rightColumn)}>
                     {pad.right.map(columnKey)}
                     {pad.keyboard ? (
                         <button

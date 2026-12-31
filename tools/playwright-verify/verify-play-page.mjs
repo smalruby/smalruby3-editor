@@ -421,8 +421,8 @@ try {
         check('ボタンを先に押していても、ステージの指の場所がマウスになる', Math.abs(mouse - 120) <= 4, `x = ${mouse}`);
         check('2 本の指で、キーとマウスの両方が押される',
             (await valueOf('key')) === 'true' && (await valueOf('down')) === 'true');
-        // CDP では、動きに入れなかった指が離れる
-        await touch('touchMove', [1, atStage[0] + 1, atStage[1]]);
+        // CDP の touchEnd は、渡した指だけを離す
+        await touch('touchEnd', [0, space[0] + 2, space[1]]);
         await wait(200);
         check('ボタンの指を離しても、ステージの指は押したまま',
             (await valueOf('key')) === 'false' && (await valueOf('down')) === 'true',
