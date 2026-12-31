@@ -704,6 +704,69 @@ describe('［どこがまだ？］（#5858）', () => {
         expect(queryByTestId(PANEL)).not.toBeInTheDocument();
     });
 
+    // ブラウザと同じに、押すとボタンにフォーカスが移る。detail は、マウス・タッチでは押した回数、キーボードでは 0
+    const press = (el) => {
+        act(() => el.focus());
+        fireEvent.click(el, { detail: 1 });
+    };
+    const pressByKey = (el) => {
+        act(() => el.focus());
+        fireEvent.click(el, { detail: 0 });
+    };
+
+    // フォーカスが本文にあれば、次のキーは作品に届く（vm-listener-hoc.jsx）
+    test('after a press by the mouse or a finger, the keys go to the project, open or closed (#5921)', () => {
+        const { getByTestId, queryByTestId } = renderBar({ notYetDone: DONE });
+        press(getByTestId(BUTTON));
+        expect(getByTestId(PANEL)).toBeInTheDocument();
+        expect(document.body).toHaveFocus();
+        fireEvent.keyDown(document.body, { key: 'Escape' });
+        expect(queryByTestId(PANEL)).not.toBeInTheDocument();
+        expect(document.body).toHaveFocus();
+        press(getByTestId(BUTTON));
+        press(getByTestId(BUTTON));
+        expect(queryByTestId(PANEL)).not.toBeInTheDocument();
+        expect(document.body).toHaveFocus();
+    });
+
+    test('after ［ヒントを見る］ is pressed by the mouse, the focus does not go back to the button (#5921)', () => {
+        const { getByTestId, onHint } = renderBar({ notYetDone: DONE });
+        press(getByTestId(BUTTON));
+        press(getByTestId('lesson-task-bar-not-yet-hint'));
+        expect(onHint).toHaveBeenCalledTimes(1);
+        expect(document.body).toHaveFocus();
+    });
+
+    test('a press by the keyboard keeps the focus on the button (#5921)', () => {
+        const { getByTestId, queryByTestId } = renderBar({ notYetDone: DONE });
+        const button = getByTestId(BUTTON);
+        pressByKey(button);
+        expect(getByTestId(PANEL)).toBeInTheDocument();
+        expect(button).toHaveFocus();
+        pressByKey(button);
+        expect(queryByTestId(PANEL)).not.toBeInTheDocument();
+        expect(button).toHaveFocus();
+        pressByKey(button);
+        pressByKey(getByTestId('lesson-task-bar-not-yet-hint'));
+        expect(button).toHaveFocus();
+    });
+
+    test.each(['task', 'part-names', 'hint', 'quit', 'end', 'role-shimacat'])(
+        'the keys go to the project after %s of the bar is pressed by the mouse too (#5921)',
+        (name) => {
+            const { getByTestId } = renderBar({
+                onChooseRole: jest.fn(),
+                onTogglePartNames: jest.fn(),
+                role: { role: ROLES.SHIMARABY },
+            });
+            const button = getByTestId(`lesson-task-bar-${name}`);
+            pressByKey(button);
+            expect(button).toHaveFocus();
+            press(button);
+            expect(document.body).toHaveFocus();
+        },
+    );
+
     test('the diagram of the answer and the picture are not shown there', () => {
         const { getByTestId, queryByTestId } = renderBar({
             challengeId: 'chat-l4-send-once',

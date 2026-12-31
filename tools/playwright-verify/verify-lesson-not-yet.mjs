@@ -1,6 +1,7 @@
 // 課題バーの［どこがまだ？］（docs/lessons/README.md の「レッスンモード」）の画面の確かめ。
-//   node tools/playwright-verify/on-preview.mjs --pr <PR> tools/playwright-verify/verify-lesson-not-yet.mjs [flow|time|programmer|chat|sizes]
+//   node tools/playwright-verify/on-preview.mjs --pr <PR> tools/playwright-verify/verify-lesson-not-yet.mjs [flow|keys|time|programmer|chat|sizes]
 // flow: 出る・出ない / マウス・タッチ・キーボードでの開け閉め / ヒントに戻る / 「できた！」で消える / 計測。
+// keys: ［どこがまだ？］などをマウス・タッチ・キーボードで押したあと、スペースキー・矢印キーが作品に届くか。
 // time: 動き続ける作品（10 秒）・「聞いて待つ」（数えない）・チャット 2-2（15 秒）。
 // programmer: 「きょうからプログラマー」0-6・2-1・3-3 を、まちがいから直して「できた！」まで動かす。
 // chat: 「チャットをつくろう」1-2（答え続ける作品）・4-3（相手を待つ 1 行・役の変更・保存して読みこんだあと）。
@@ -13,7 +14,7 @@ const BASE = (process.env.BASE_URL || "http://localhost:8601").replace(
     "",
 );
 const SHOTS = process.env.SHOTS || "tmp/lesson-not-yet";
-const PARTS = process.argv[2] ? [process.argv[2]] : ["flow", "time", "programmer", "chat", "sizes"];
+const PARTS = process.argv[2] ? [process.argv[2]] : ["flow", "keys", "time", "programmer", "chat", "sizes"];
 mkdirSync(SHOTS, { recursive: true });
 
 const byId = (name) => `[data-testid="${name}"]`;
@@ -341,6 +342,109 @@ const flow = async () => {
     await page.waitForTimeout(800);
     check("組の無いチャレンジでは出ない", (await count(page, BUTTON)) === 0);
     await page.context().close();
+};
+
+// キーを押しているあいだ、作品の「（ ）キーが押された」が「はい」になるか
+const keyReaches = async (page, key, name) => {
+    const isDown = () =>
+        page.evaluate(
+            (one) =>
+                window.smalruby.vm.runtime.ioDevices.keyboard.getKeyIsDown(one),
+            name,
+        );
+    await page.keyboard.down(key);
+    const down = await isDown();
+    await page.keyboard.up(key);
+    return down && !(await isDown());
+};
+const focused = (page) =>
+    page.evaluate(() => document.activeElement?.dataset?.testid || null);
+
+const keys = async () => {
+    for (const touch of [false, true]) {
+        const page = await newPage({
+            viewport: { width: 1300, height: 600 },
+            hasTouch: touch,
+        });
+        await load(page);
+        const how = touch ? "タッチ" : "マウス";
+        const press = (selector) =>
+            touch ? page.tap(selector) : page.click(selector);
+        const pressAt = (x, y) =>
+            touch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y);
+        const reaches = async (name) => {
+            const space = await keyReaches(page, "Space", "space");
+            const arrow = await keyReaches(page, "ArrowRight", "right arrow");
+            check(
+                `${how}: ${name}、スペースキーと矢印キーが作品に届く`,
+                space && arrow,
+                { space, arrow, focus: await focused(page) },
+            );
+        };
+        const stage = await page
+            .locator('[class*="stage_stage-wrapper_"] canvas')
+            .first()
+            .boundingBox();
+        const ways = [
+            ["Esc で閉じる", () => page.keyboard.press("Escape")],
+            ["もう一度押して閉じる", () => press(BUTTON)],
+            ["コードエリアを押して閉じる", () => pressAt(700, 450)],
+            [
+                "ステージを押して閉じる",
+                () => pressAt(stage.x + 20, stage.y + stage.height - 20),
+            ],
+            [
+                "［ヒントを見る］で閉じる",
+                () => press(byId("lesson-task-bar-not-yet-hint")),
+            ],
+        ];
+        await start(page, CLICK_SAY);
+        await program(page, [HAT, SAY]);
+        await flag(page);
+        await appears(page, BUTTON);
+        for (const [name, close] of ways) {
+            await press(BUTTON);
+            check(`${how}: 開く`, await appears(page, MARK));
+            await reaches("開いたままで");
+            await close();
+            await page.waitForTimeout(400);
+            check(`${how}: ${name}`, (await count(page, MARK)) === 0);
+            await reaches(`${name}と`);
+        }
+        for (const [name, id] of [
+            ["ガイド", "lesson-task-bar-part-names"],
+            ["ヒント", "lesson-task-bar-hint"],
+            ["課題の文", "lesson-task-bar-task"],
+        ]) {
+            await press(byId(id));
+            await page.waitForTimeout(300);
+            await reaches(`［${name}］を押すと`);
+            await press(byId(id));
+            await page.waitForTimeout(300);
+        }
+        if (!touch) {
+            await page.focus(BUTTON);
+            await page.keyboard.press("Space");
+            check("キーボード: Space で開く", await appears(page, MARK));
+            await page.keyboard.press("Space");
+            await page.waitForTimeout(300);
+            check(
+                "キーボード: Space で閉じ、フォーカスはボタンに残る",
+                (await count(page, MARK)) === 0 &&
+                    (await focused(page)) === "lesson-task-bar-not-yet",
+            );
+            await page.keyboard.press("Enter");
+            await appears(page, MARK);
+            await page.keyboard.press("Escape");
+            await page.waitForTimeout(300);
+            check(
+                "キーボード: Esc で閉じ、フォーカスはボタンに残る",
+                (await count(page, MARK)) === 0 &&
+                    (await focused(page)) === "lesson-task-bar-not-yet",
+            );
+        }
+        await page.context().close();
+    }
 };
 
 const time = async () => {
@@ -792,7 +896,7 @@ const sizes = async () => {
     }
 };
 
-for (const part of PARTS) await { flow, time, programmer, chat, sizes }[part]();
+for (const part of PARTS) await { flow, keys, time, programmer, chat, sizes }[part]();
 await browser.close();
 console.log(failures ? `NG ${failures} 件` : "すべて OK");
 process.exit(failures ? 1 : 0);
