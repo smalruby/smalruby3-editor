@@ -22,7 +22,28 @@ describe('play api', () => {
         await startPlayShare({ code: 'abcd 2345' });
         expect(global.fetch.mock.calls[0][0]).toMatch(/\/play\/code\/open$/);
         expect(global.fetch.mock.calls[1][0]).toMatch(/\/play\/code\/start$/);
-        expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({ code: 'abcd 2345' });
+        expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({ code: 'abcd2345' });
+    });
+
+    // i と 1 は合言葉に使わない文字。欄は大文字で見せるので、l を I と打っても見分けられない
+    test.each(['Ijk5hweg', 'ijk5hweg', '1jk5 hweg', 'Ｉｊｋ５ｈｗｅｇ', '１ｊｋ５　ｈｗｅｇ', ' LJK5-HWEG '])(
+        'opens ljk5hweg by %j',
+        async (code) => {
+            global.fetch = jest.fn(() => reply(200, {}));
+            await startPlayShare({ code });
+            await openPlayShare({ code });
+            const sent = global.fetch.mock.calls.map(([, options]) => JSON.parse(options.body));
+            expect(sent).toEqual([{ code: 'ljk5hweg' }, { code: 'ljk5hweg' }]);
+        },
+    );
+
+    test('keeps every other letter of the code, and the value of the QR code', async () => {
+        global.fetch = jest.fn(() => reply(200, {}));
+        const letters = 'abcdefghjklmnpqrstuvwxyz23456789';
+        await openPlayShare({ code: letters });
+        await openPlayShare({ id: 'Ii1-Ｉ' });
+        const sent = global.fetch.mock.calls.map(([, options]) => JSON.parse(options.body));
+        expect(sent).toEqual([{ code: letters }, { id: 'Ii1-Ｉ' }]);
     });
 
     test.each([400, 404])('says unavailable for %i', async (status) => {
