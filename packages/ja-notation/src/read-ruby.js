@@ -62,6 +62,35 @@ const STAGE_VARIABLE_TYPES = new Set([
 /** The keywords that jump in a loop: the Japanese has no such statement. */
 const JUMPS = { BreakNode: 'break', NextNode: 'next', RedoNode: 'redo', RetryNode: 'retry' };
 
+/** The most zeros `zeroRowOf` writes: a line of more is too long to read. */
+const ZERO_ROW_MAX = 1000;
+
+/**
+ * The number of columns of a table made with `A = [Array.new(n, 0)]`: one row of `n` zeros.
+ * @param {object} node - The ArrayNode.
+ * @returns {?object} The node of the number of columns, or null when it is not such an array.
+ */
+const tableColumnsOf = (node) => {
+    const elements = field(node, 'elements');
+    const call = elements.length === 1 ? callOf(elements[0]) : null;
+    if (!call || call.name !== 'new' || call.block || !call.args || call.args.length !== 2) return null;
+    if (typeOf(call.receiver) !== 'ConstantReadNode' || field(call.receiver, 'name') !== 'Array') return null;
+    const [columns, value] = call.args;
+    return typeOf(value) === 'IntegerNode' && Number(field(value, 'value')) === 0 ? columns : null;
+};
+
+/**
+ * The number of zeros of the row of a table made with `A = [Array.new(12, 0)]`, the Ruby the
+ * blocks write for a table of many columns. The Japanese writes the zeros (`A = [[0, 0, ...]]`),
+ * so a wide table comes back as it was written.
+ * @param {object} columns - The node of the number of columns (`tableColumnsOf`).
+ * @returns {number} The number of zeros, or 0 when the Japanese cannot write them.
+ */
+const zeroRowOf = (columns) => {
+    const count = typeOf(columns) === 'IntegerNode' ? Number(field(columns, 'value')) : 0;
+    return count >= 1 && count <= ZERO_ROW_MAX ? count : 0;
+};
+
 /** Reads one program. */
 class RubyReader {
     /**
@@ -218,7 +247,7 @@ class RubyReader {
     /**
      * Note an error at a node or a location.
      * @param {string} code - `unknown-command`, `bad-number`, `post-test-loop`, `no-ja-form`,
-     *   `stage-variable`, `bad-arguments` or `ruby-syntax`.
+     *   `stage-variable`, `table-columns`, `bad-arguments` or `ruby-syntax`.
      * @param {string} message - The message.
      * @param {object} at - The node or location.
      * @param {object} [detail] - More (`name`).
@@ -275,6 +304,20 @@ class RubyReader {
         if (call.block && this.isLoopCall(callOf(call.receiver))) this.loopReceiver = call.receiver;
         const at = field(call.node, 'messageLoc') || call.node;
         this.fail('unknown-command', `「${call.name}」は日本語では書けない命令です`, at, { name: call.name });
+    }
+
+    /**
+     * A table whose number of columns the Japanese cannot write (a variable, a calculation, too
+     * many columns), kept as it is written. It is told once, at the number of columns: its parts
+     * are not read, as a number in their place puts all of them right (Issue #4774).
+     * @param {object} node - The ArrayNode.
+     * @param {object} columns - The node of the number of columns.
+     * @returns {object} The RubyCode.
+     */
+    unwrittenTable(node, columns) {
+        const message = `表の列の数は、変数や計算ではなく、1 から ${ZERO_ROW_MAX} までの数で書いてください`;
+        this.fail('table-columns', message, columns);
+        return this.rubyCode(node);
     }
 
     /**
@@ -1261,13 +1304,22 @@ class RubyReader {
                 return this.options.variable
                     ? yield this.raw(node)
                     : { type: 'Name', name: field(node, 'name'), ...where };
-            case 'ArrayNode':
+            case 'ArrayNode': {
                 if (field(node, 'openingLoc') === null || !/^\[/.test(this.text(node))) return yield this.raw(node);
+                const columns = tableColumnsOf(node);
+                if (columns) {
+                    const zeros = zeroRowOf(columns);
+                    if (zeros === 0) return this.unwrittenTable(node, columns);
+                    const zero = () => ({ type: 'Number', value: '0', ...where });
+                    const row = { type: 'ArrayLiteral', elements: Array.from({ length: zeros }, zero), ...where };
+                    return { type: 'ArrayLiteral', elements: [row], ...where };
+                }
                 return {
                     type: 'ArrayLiteral',
                     elements: yield each(field(node, 'elements'), (element) => this.expression(element)),
                     ...where,
                 };
+            }
             case 'ParenthesesNode': {
                 const body = statementsOf(field(node, 'body'));
                 if (body.length !== 1) return yield this.raw(node);

@@ -1221,7 +1221,7 @@ describe('lesson 0 conditions: clicks, moved, currentCostume, tab, partQuiz (#21
                 { type: 'moved', min: 0 },
                 { type: 'currentCostume' },
                 { type: 'currentCostume', number: 0, changed: true },
-                { type: 'tab', tab: 'japanese' },
+                { type: 'tab', tab: 'backpack' },
                 { type: 'partQuiz' },
             ]),
         ).toEqual([
@@ -1230,7 +1230,7 @@ describe('lesson 0 conditions: clicks, moved, currentCostume, tab, partQuiz (#21
             'goal[2]: moved.min must be a positive number',
             'goal[3]: currentCostume needs number or changed',
             'goal[4]: currentCostume.number must be a positive integer',
-            'goal[5]: tab.tab must be one of code, costumes, sounds, ruby',
+            'goal[5]: tab.tab must be one of code, costumes, sounds, ruby, japanese',
             'goal[6]: partQuiz.count must be a positive integer',
         ]);
         expect(

@@ -241,4 +241,15 @@ describe('findArrayIndexHints', () => {
         const src = ['(01) Kouka = [1, 5, 10]', '(02) 表示する(Kouka[3])'].join('\n');
         expect(findArrayIndexHints(src).map((h) => h.line)).toEqual([2]);
     });
+
+    test('does not guess the size of a table, whose rows are in one list (Issue #3676)', () => {
+        expect(findArrayIndexHints('T = [[0, 0, 0]]\n表示する(T[1,2])')).toEqual([]);
+        expect(
+            findArrayIndexHints(
+                'T = [[0, 0, 0]]\ni を 0 から 要素数(T) - 1 まで 1 ずつ増やしながら繰り返す:\n    表示する(T[0,i])',
+            ),
+        ).toEqual([]);
+        // The index inside the brackets of a table is still looked at.
+        expect(findArrayIndexHints('T = [[0, 0, 0]]\nA = [1, 2]\n表示する(T[0,A[2]])')).toHaveLength(1);
+    });
 });

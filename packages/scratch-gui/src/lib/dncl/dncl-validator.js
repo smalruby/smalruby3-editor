@@ -231,6 +231,16 @@ const stageVariableMessage = (name) =>
     `ステージの変数（${name}）は日本語タブでは書けません。ルビータブでは書けます。`;
 
 /**
+ * The id of the error for the block "make a table of (n) columns" whose number of
+ * columns the Japanese cannot write: a block (`@a = [Array.new(@n, 0)]`), or more
+ * columns than ja-notation writes the zeros of. It is told in the words of the
+ * table, not as the Ruby command `new` (issue #4774).
+ */
+const TABLE_COLUMNS_ERROR_ID = 'tableColumns';
+
+const TABLE_COLUMNS_MESSAGE = '表の列の数は、変数や計算ではなく、1 から 1000 までの数で書いてください。';
+
+/**
  * The id of the error for a blank `□` left in the Japanese (issue #2776). The
  * list of commands inserts a command with `□` where the student writes the
  * rest (`□ を表示する`, `もし □ ならば:`), so a `□` left there is a slip of
@@ -454,6 +464,8 @@ export {
     stageBlockOf,
     STAGE_VARIABLE_ERROR_ID,
     stageVariableMessage,
+    TABLE_COLUMNS_ERROR_ID,
+    TABLE_COLUMNS_MESSAGE,
     UNSUPPORTED_COMMAND_ERROR_ID,
     unsupportedCommandMessage,
     UNSUPPORTED_NOTATION_ERROR_ID,

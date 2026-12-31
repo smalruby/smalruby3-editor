@@ -23,6 +23,7 @@ import LessonActivityDiagram from '../components/lesson-activity-diagram/lesson-
 import LessonHintMinimized from '../components/lesson-hint/lesson-hint-minimized.jsx';
 import LessonHint from '../components/lesson-hint/lesson-hint.jsx';
 import { useChallengeActivityDiagram } from '../lib/lessons/activity-diagram/use-challenge-activity-diagram';
+import { insertLanguageFor } from '../lib/lessons/challenge-setup';
 import {
     LANGUAGES,
     UNDERSTAND_STEP_KIND,
@@ -201,7 +202,7 @@ const LessonHintContainer = ({
             });
         }
         if (target) vm.setEditingTarget(target.id);
-        onInsertCode(chosen.code, current.course.language, target, rubyVersion);
+        onInsertCode(chosen.code, insertLanguageFor(current.course, current.challenge), target, rubyVersion);
         // 正解のプログラムを確認した（入れたときだけ。入れられなかったときは上で戻る）
         sendLessonEvent(LESSON_EVENTS.ANSWER_VIEW, current, { fromAssignment, teacherLoggedIn });
     }, [current, fromAssignment, intl, onInsertCode, rubyVersion, teacherLoggedIn, vm]);

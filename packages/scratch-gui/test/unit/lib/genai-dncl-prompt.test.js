@@ -191,7 +191,8 @@ describe('buildDnclTabPrompt', () => {
 
 describe('DNCL_BUILTIN_NAMES', () => {
     test.each(DNCL_BUILTIN_NAMES)('%s is not left as it is in the Ruby', (name) => {
-        const args = name === '含む' ? 'a, b' : 'a';
+        // 含む and the frequency distribution (the array and the class width) take two.
+        const args = name === '含む' ? 'a, b' : name === '度数分布を表示する' ? 'a, 1' : 'a';
         const { ruby } = dnclToRuby(`x = ${name}(${args})`);
         expect(ruby).not.toBeNull();
         expect(ruby).not.toContain(name);

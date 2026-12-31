@@ -36,7 +36,9 @@ import {
     lessonsLibraryFocusAt,
     startLessonsFocus,
 } from '../lib/lessons/lesson-progress';
+import { coursesForLibrary } from '../lib/lessons/library-filter';
 import { assignmentReviewChallenges, challengeOpenContext, recommendedChallengeIds } from '../lib/lessons/readiness';
+import { isJapaneseLocale } from '../lib/locale-utils';
 import { requestStudentSubmit, selectIsStudentInClass, selectStudentLesson } from '../reducers/classroom';
 import { clearLessonsLibraryFocus, reloadProgress, startChallenge } from '../reducers/lesson-mode';
 import { closeLessonsLibrary } from '../reducers/modals';
@@ -49,6 +51,7 @@ const LessonsLibrary = ({
     focusChallengeId = null,
     focusTarget = null,
     inClass = false,
+    japaneseTabAvailable = true,
     lesson = null,
     onReloadProgress,
     onRequestClose,
@@ -84,7 +87,11 @@ const LessonsLibrary = ({
     const current = useMemo(() => currentChallengeFocus(currentChallengeId), [currentChallengeId]);
     const initialLanguage = (focus && focus.language) || (current && current.language) || null;
     const status = useMemo(() => assignmentProgress(lesson, progress), [lesson, progress]);
-    const courses = useMemo(() => (restricted ? [assignmentCourse] : COURSES), [restricted, assignmentCourse]);
+    // 日本語のコースは日本語タブで書くので、日本語タブの無い表示の言葉では出さない（#3679）
+    const courses = useMemo(
+        () => (restricted ? [assignmentCourse] : coursesForLibrary(COURSES, japaneseTabAvailable)),
+        [restricted, assignmentCourse, japaneseTabAvailable],
+    );
     // じゅんびチェックで「おすすめ」になったチャレンジ（カードに「おすすめ」の印・#2299）
     const recommendedIds = useMemo(() => (readiness ? recommendedChallengeIds(readiness) : []), [readiness]);
     // 課題だけのときは、課題のチャレンジのあとに「おさらい（課題の外）」（じゅんびチェックとそのおすすめだけ・#2300）
@@ -169,6 +176,7 @@ LessonsLibrary.propTypes = {
     focusTarget: PropTypes.oneOf(['course', 'lesson']),
     // 生徒としてクラスに参加中か（お知らせの出す相手を絞る・#5150）
     inClass: PropTypes.bool,
+    japaneseTabAvailable: PropTypes.bool,
     // 参加している課題のレッスンの設定（assignment-progress.js の normalizeAssignmentLesson）。無ければ null
     lesson: PropTypes.shape({
         courseId: PropTypes.string.isRequired,
@@ -203,6 +211,7 @@ const mapStateToProps = (state) => ({
     currentChallengeId: state.scratchGui.lessonMode.challengeId || null,
     focusChallengeId: state.scratchGui.lessonMode.libraryFocusChallengeId,
     focusTarget: state.scratchGui.lessonMode.libraryFocusTarget || null,
+    japaneseTabAvailable: isJapaneseLocale(state.locales.locale),
     progress: state.scratchGui.lessonMode.progress,
     readiness: state.scratchGui.lessonMode.readiness || null,
     startFocus: Boolean(state.scratchGui.lessonMode.libraryStartFocus),

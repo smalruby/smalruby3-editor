@@ -42,7 +42,10 @@
 //   Boolean  { value }            真 / 偽
 //   Nil      {}                   不定 (Ruby's `nil`: a value not decided yet)
 //   Name     { name }
-//   Index    { target, index }
+//   Index    { target, index, comma? }
+//            (an element of a table is an Index of an Index, `A[i][j]`; `comma`: it was
+//            written `A[i,j]`, which `buildRuby` takes only for a table. `writeJa` does not
+//            look at it: it writes `A[i,j]` for every table, see ./tables.js)
 //   ArrayLiteral { elements }
 //   Call     { name, args }       a function, built in or defined in the program
 //   Unary    { operator: '-' | '+' | 'not', operand, parens? }

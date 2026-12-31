@@ -71,6 +71,26 @@ const DNCL_SNIPPETS = [
         documentation: '外部からの入力を受け取る',
     },
     {
+        label: '度数分布を表示する',
+        insertText: '度数分布を表示する(${1:配列名}, ${2:1})',
+        documentation: '配列の値の度数分布（ヒストグラム）をコンソールに描く。2 つめは階級の幅',
+    },
+    {
+        label: '折れ線グラフを表示する',
+        insertText: '折れ線グラフを表示する(${1:配列名})',
+        documentation: '配列の値を順に結んだ折れ線グラフをコンソールに描く',
+    },
+    {
+        label: '棒グラフを表示する',
+        insertText: '棒グラフを表示する(${1:配列名})',
+        documentation: '配列の値を順に並べた棒グラフをコンソールに描く',
+    },
+    {
+        label: '2 次元配列の要素',
+        insertText: '${1:表の名前}[${2:0},${3:0}]',
+        documentation: '表（2 次元配列）の要素。Data[0,0] は 0 行 0 列。先に Data = [[0, 0, 0]] で表を作る',
+    },
+    {
         label: '要素数',
         insertText: '要素数(${1:配列名})',
         documentation: '配列の要素数を取得する',

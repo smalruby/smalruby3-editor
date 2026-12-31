@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { PRINT_EVENT } from '../smalruby-console/smalruby-console.jsx';
+import { CHART_EVENT, PRINT_EVENT } from '../smalruby-console/smalruby-console.jsx';
 
 /**
  * スマホ（MobileGui）では、編集中はステージの欄を幅 0 にして隠している（mobile-gui.css の 3 節）。
@@ -66,10 +66,13 @@ const useConsolePlayView = ({ vm, active, isFullScreen, onOpen }) => {
             openedThisRunRef.current = false;
         };
         runtime.on(PRINT_EVENT, handlePrint);
+        // A chart the program draws (issue #3694) is a row of the console as a printed line.
+        runtime.on(CHART_EVENT, handlePrint);
         runtime.on('QUESTION', handleQuestion);
         runtime.on('PROJECT_RUN_STOP', handleRunStop);
         return () => {
             runtime.removeListener(PRINT_EVENT, handlePrint);
+            runtime.removeListener(CHART_EVENT, handlePrint);
             runtime.removeListener('QUESTION', handleQuestion);
             runtime.removeListener('PROJECT_RUN_STOP', handleRunStop);
         };

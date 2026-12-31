@@ -131,6 +131,7 @@ test/unit/*
 !test/unit/util_cors-proxy-url.js
 !test/unit/extension_smalruby_ruby_each.js
 !test/unit/extension_smalruby_console.js
+!test/unit/extension_smalruby_console_chart.js
 !test/unit/mesh_service_v2_boost.js
 !test/unit/mesh_service_v2_boost_off.js
 !test/unit/mesh_service_v2_boost_setting.js

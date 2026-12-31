@@ -810,6 +810,26 @@ describe('required and advanced challenges (#2793)', () => {
         'rizumu-wo-tsukurou-ruby',
         // Ruby のコース R5 の「0 から書く」段（#3051）
         'catch-game-wo-tsukurou-ruby',
+        // 高校の情報Ⅰのコース H0 の命令一覧・行番号（#3679）
+        'info1-h0-japanese-tab',
+        // 情報Ⅰのコース H1 の「条件の順を直す」「白紙から書く」段（#3680）
+        'jun-ni-moshi-kurikaeshi',
+        // 情報Ⅰの H2（最小の値の添字・1 つ前の要素・#3681）
+        'info1-h2-array',
+        // 情報Ⅰの H4（テストで誤りを見つける・関数の中で関数を使う・#3683）
+        'info1-h4-function',
+        // 高校の情報Ⅰのコース H5 のレッスン 1（1-4 は発展・#3684）
+        'info1-h5-random-simulation',
+        // 情報Ⅰの H6（並べ替えて中央値・四分位数・#3685）
+        'info1-h6-list-data',
+        // 情報Ⅰの H7（AI のテスト・2 つの答えをくらべる・#3686）
+        'info1-h7-ai-consult',
+        // 高校の情報Ⅰのコース H8（1-2・2-4 は発展・#3687）
+        'info1-h8-ai-recognition',
+        // 高校の情報Ⅰのコース H9 のレッスン 1（1-4 は発展・#3688）
+        'info1-h9-koshien-ai',
+        // 高校の情報Ⅰのコース H10（移動平均・標準偏差・#3689）
+        'info1-h10-sensor-data',
     ];
 
     test('only the new courses have advanced challenges (the others stay all required)', () => {

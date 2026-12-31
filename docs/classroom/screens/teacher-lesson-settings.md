@@ -55,7 +55,7 @@
 ## コースを選ぶ
 
 - **コースの一覧**（小学生向けのコースが増えたため・案 3 の「一覧＋絞り込み」）: 欄の高さが少ないので、
-  絞り込みのチップ（「対象: すべて／小 3〜4／小 5〜6／中学」「カテゴリ: すべて／きほん／音と図形／アプリ・ゲーム／ハードウェア」）を
+  絞り込みのチップ（「対象: すべて／小 3〜4／小 5〜6／中学／高校」「カテゴリ: すべて／きほん／音と図形／アプリ・ゲーム／ハードウェア」）を
   1 行に並べ、その下にコースの行を並べる。「レッスンを使わない」は、チップの行に入れると 1300px で 2 行に折れるので、
   見出しの「コース」と同じ行の右に置く。一覧は枠の中だけスクロールし（2 行と、3 行めの頭がのぞく高さ。R6 の一覧の例外）、
   **選んだコースはいつも先頭**に置く（絞り込みで外れても出す）。行には、コース名・チャレンジの数（発展があれば「5 チャレンジ（必須 3・発展 2）」）・
@@ -70,7 +70,7 @@
 | data-testid | 要素 | 説明 |
 |---|---|---|
 | `classroom-lesson-course` | div | コースの選び方（絞り込みのチップとコースの一覧） |
-| `classroom-lesson-course-audience-{all\|elementary-middle\|elementary-upper\|junior-high}` | button | 対象のチップ「すべて／小 3〜4／小 5〜6／中学」（`aria-pressed`。学年の範囲が重なるコースを出す） |
+| `classroom-lesson-course-audience-{all\|elementary-middle\|elementary-upper\|junior-high\|high-school}` | button | 対象のチップ「すべて／小 3〜4／小 5〜6／中学／高校」（`aria-pressed`。学年の範囲が重なるコースを出す） |
 | `classroom-lesson-course-category-{all\|basics\|sound-and-shapes\|apps-and-games\|hardware}` | button | カテゴリのチップ（`aria-pressed`） |
 | `classroom-lesson-course-none` | button | 「レッスンを使わない」（`aria-pressed` = レッスンを選んでいない） |
 | `classroom-lesson-course-list` | div | コースの一覧の枠（この枠の中だけスクロールする。選んだコースはいつも先頭） |
