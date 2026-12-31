@@ -11,4 +11,14 @@ const noCamera = {
     getFrame: () => null,
 };
 
-export default noCamera;
+/**
+ * カメラの部品を通らずに、ブラウザへ直接マイクやカメラを頼む所（音量・音の機械学習）にも、許可の窓を出させない。
+ * 断るとエラーになるので、ここでも返事を待たせ続ける。
+ * @param {object} navigator - ブラウザの `navigator`。
+ */
+const refuseMedia = (navigator) => {
+    const { mediaDevices } = navigator;
+    if (mediaDevices) mediaDevices.getUserMedia = () => new Promise(() => {});
+};
+
+export { noCamera as default, refuseMedia };
