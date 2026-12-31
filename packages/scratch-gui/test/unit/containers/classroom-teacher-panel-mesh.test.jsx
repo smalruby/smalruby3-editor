@@ -10,7 +10,12 @@ import { combineReducers, createStore } from 'redux';
 import ClassroomTeacherPanel from '../../../src/containers/classroom-teacher-panel.jsx';
 import meshReader from '../../../src/lib/classroom-mesh-reader.js';
 import ja from '../../../src/locales/ja.js';
-import classroomReducer, { classroomInitialState, setTeacherLoggedIn } from '../../../src/reducers/classroom.js';
+import classroomReducer, {
+    classroomInitialState,
+    closeTeacherPanel,
+    openTeacherPanel,
+    setTeacherLoggedIn,
+} from '../../../src/reducers/classroom.js';
 
 const mockFetchNodes = jest.fn();
 jest.mock('../../../src/lib/classroom-mesh-nodes.js', () => ({
@@ -135,6 +140,26 @@ describe('課題の状況パネルのメッシュ (#5763)', () => {
         mockFetchNodes.mockResolvedValue([]);
         await nextRead();
         expect(tag().textContent).toBe('メッシュ 0 / 27');
+    });
+
+    test.each([
+        ['メッシュを使わない', () => mockFetchNodes.mockResolvedValue([])],
+        ['読めない', () => mockFetchNodes.mockRejectedValue(new Error('down'))],
+    ])('次の日に開き直した課題が%sとき、前の日の数を出さない (A1)', async (_, nextDay) => {
+        mockFetchNodes.mockResolvedValue(nodes(1));
+        const store = await renderPanel();
+        expect(tag()).not.toBeNull();
+        await act(async () => {
+            store.dispatch(closeTeacherPanel());
+        });
+        jest.setSystemTime(Date.now() + 24 * 60 * 60 * 1000);
+        nextDay();
+        await act(async () => {
+            store.dispatch(openTeacherPanel());
+        });
+        await flush();
+        expect(tag()).toBeNull();
+        expect(failure()).toBeNull();
     });
 
     test.each([

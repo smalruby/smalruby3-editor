@@ -9,7 +9,7 @@ import { onTeacherLoginEnded } from './classroom-teacher-session.js';
 // Same interval as the members (TEACHER_PANEL_POLL_INTERVAL_MS).
 const MESH_READ_INTERVAL_MS = 30 * 1000;
 
-const EMPTY = Object.freeze({ nodes: null, failed: false });
+const EMPTY = Object.freeze({ nodes: null, readAt: null, failed: false });
 
 /**
  * @param {object} options - options
@@ -30,12 +30,13 @@ const createMeshReader = ({ read, intervalMs = MESH_READ_INTERVAL_MS }) => {
 
     const readNow = (domain, entry) => {
         clearTimeout(entry.timer);
-        entry.lastReadAt = Date.now();
+        const readAt = Date.now();
+        entry.lastReadAt = readAt;
         const reading = Promise.resolve()
             .then(() => read(domain))
             .then(
-                (nodes) => ({ nodes, failed: false }),
-                () => ({ nodes: entry.snapshot.nodes, failed: true }),
+                (nodes) => ({ nodes, readAt, failed: false }),
+                () => ({ ...entry.snapshot, failed: true }),
             )
             .then((snapshot) => {
                 // Forgotten meanwhile (logout): this answer is of the teacher before.
@@ -101,8 +102,9 @@ const createMeshReader = ({ read, intervalMs = MESH_READ_INTERVAL_MS }) => {
 
         /**
          * @param {?string} domain - mesh domain of the assignment
-         * @returns {{nodes: ?Array<object>, failed: boolean}} the last nodes read (null: none yet) and whether
-         *   the last read failed. The same object until it changes.
+         * @returns {{nodes: ?Array<object>, readAt: ?number, failed: boolean}} the last nodes read (null: none
+         *   yet), when they were asked for (ms epoch), and whether the last read failed. They stay after the
+         *   screens close, so they can be old. The same object until it changes.
          */
         getSnapshot: (domain) => (entries.get(domain) || { snapshot: EMPTY }).snapshot,
 

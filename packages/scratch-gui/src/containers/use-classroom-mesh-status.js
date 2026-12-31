@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useSyncExternalStore } from 'react';
 import meshReader from '../lib/classroom-mesh-reader.js';
 import { isMeshSeen, markMeshSeen, summarizeMeshStatus } from '../lib/classroom-mesh-status.js';
+import { lessonDayKey } from '../lib/classroom-presence.js';
 
 /**
  * Who is on the mesh of an assignment, for a teacher's screen (#5763). All screens share one reader for each
@@ -21,11 +22,13 @@ const useClassroomMeshStatus = ({ active, classroom, members }) => {
         (listener) => (active && domain ? meshReader.subscribe(domain, listener) : () => {}),
         [active, domain],
     );
-    const { nodes, failed } = useSyncExternalStore(subscribe, () => meshReader.getSnapshot(domain));
+    const { nodes, readAt, failed } = useSyncExternalStore(subscribe, () => meshReader.getSnapshot(domain));
     const refresh = useCallback(() => meshReader.refresh(domain), [domain]);
 
     const now = Date.now();
-    const counts = summarizeMeshStatus({ members, nodes, now });
+    // What was read on another day (a tab left open) says nothing about the lesson of today.
+    const nodesOfToday = nodes && lessonDayKey(readAt) === lessonDayKey(now) ? nodes : null;
+    const counts = summarizeMeshStatus({ members, nodes: nodesOfToday, now });
     const inUse = !!counts && counts.connected > 0;
     useEffect(() => {
         if (active && inUse) markMeshSeen(classroomId, Date.now());

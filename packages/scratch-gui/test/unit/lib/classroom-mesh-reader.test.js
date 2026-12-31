@@ -51,7 +51,7 @@ describe('createMeshReader', () => {
         await flush();
         expect(read).toHaveBeenCalledTimes(1);
         expect(read).toHaveBeenCalledWith('abc');
-        expect(reader.getSnapshot('abc')).toEqual({ nodes: [{ id: 'as01' }], failed: false });
+        expect(reader.getSnapshot('abc')).toEqual({ nodes: [{ id: 'as01' }], readAt: Date.now(), failed: false });
         expect(listener).toHaveBeenCalled();
         await advance(INTERVAL - 1);
         expect(read).toHaveBeenCalledTimes(1);
@@ -117,11 +117,12 @@ describe('createMeshReader', () => {
         reader.subscribe('abc', jest.fn());
         await flush();
         read.mockRejectedValueOnce(new Error('down'));
+        const { readAt } = reader.getSnapshot('abc');
         await advance(INTERVAL);
-        expect(reader.getSnapshot('abc')).toEqual({ nodes: [{ id: 'as01' }], failed: true });
+        expect(reader.getSnapshot('abc')).toEqual({ nodes: [{ id: 'as01' }], readAt, failed: true });
         read.mockResolvedValueOnce([]);
         await advance(INTERVAL);
-        expect(reader.getSnapshot('abc')).toEqual({ nodes: [], failed: false });
+        expect(reader.getSnapshot('abc')).toEqual({ nodes: [], readAt: Date.now(), failed: false });
     });
 
     test('a read that throws at once counts as failed', async () => {
@@ -130,7 +131,7 @@ describe('createMeshReader', () => {
         });
         reader.subscribe('abc', jest.fn());
         await flush();
-        expect(reader.getSnapshot('abc')).toEqual({ nodes: null, failed: true });
+        expect(reader.getSnapshot('abc')).toEqual({ nodes: null, readAt: null, failed: true });
     });
 
     test('refresh reads now, joins a read that goes on, and starts the interval again', async () => {
@@ -160,7 +161,7 @@ describe('createMeshReader', () => {
         answer.resolve([{ id: 'as09' }]);
         await advance(INTERVAL * 3);
         expect(read).toHaveBeenCalledTimes(1);
-        expect(reader.getSnapshot('abc')).toEqual({ nodes: null, failed: false });
+        expect(reader.getSnapshot('abc')).toEqual({ nodes: null, readAt: null, failed: false });
         stop();
         // the next teacher
         reader.subscribe('abc', jest.fn());
