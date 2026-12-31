@@ -326,11 +326,13 @@ const LessonCompletedToast = ({
         titleMessage = remaining > 0 || advancedRemaining > 0 ? messages.lessonTitleSome : messages.lessonTitle;
     // クイズ・じゅんびチェックの帯は幅を決め、中をスクロールし、ボタンの行を帯の下に固定する（CSS の .with-quiz）
     const withQuiz = Boolean(quiz || readiness);
+    const withHighSchool = Boolean(celebrate && onOpenHighSchool);
     return (
         <div
             className={classNames(styles.toast, {
                 [styles.lessonDone]: celebrate,
                 [styles.withQuiz]: withQuiz,
+                [styles.withHighSchool]: withHighSchool,
             })}
             role="status"
             hidden={hidden}
@@ -396,7 +398,7 @@ const LessonCompletedToast = ({
                               )}
                     </div>
                 )}
-                {celebrate && onOpenHighSchool && (
+                {withHighSchool && (
                     <div className={styles.highSchool} data-testid="lesson-completed-toast-high-school">
                         {intl.formatMessage(messages.highSchool)}{' '}
                         <button

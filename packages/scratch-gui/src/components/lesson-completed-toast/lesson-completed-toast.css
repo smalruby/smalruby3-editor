@@ -254,9 +254,41 @@ $celebrate-light: hsla(45, 100%, 98%, 1); /* #FFFDF6 */
     overflow-wrap: anywhere;
 }
 
+/* クイズ・教材もあるときは、この行のぶん（2 行）だけ高さが足りず、1300×600 で帯の中を送ることになる。この場面だけ上下の
+   余白を詰め、クイズと教材の枠を 🏆 の下の空いた所まで広げて（字の折り返しが減る）収める。字・選択肢・ボタンの大きさと、
+   ボタンの左右の場所は変えない */
+.with-quiz.with-high-school {
+    --toast-padding-bottom: 12px;
+    --toast-actions-gap: 8px;
+    --quiz-margin-top: 6px;
+    --quiz-padding: 6px 12px;
+    --quiz-choices-gap: 4px;
+    --quiz-choices-margin-top: 5px;
+    /* 🏆 の幅（字の大きさ 40px）＋すき間 14px */
+    --quiz-margin-left: -54px;
+    padding-top: 8px;
+}
+
+.with-quiz.with-high-school .progress {
+    row-gap: 2px;
+    margin-top: 4px;
+}
+
+.with-quiz.with-high-school .high-school {
+    margin-top: 2px;
+    line-height: 1.35;
+}
+
+.with-quiz.with-high-school .materials {
+    margin-top: 6px;
+    margin-left: var(--quiz-margin-left, 0);
+    max-width: none;
+    padding-top: 2px;
+    padding-bottom: 2px;
+}
+
 .high-school-open {
-    display: inline-block;
-    min-height: 24px;
+    display: inline;
     padding: 0 4px;
     border: none;
     background: none;
@@ -344,6 +376,10 @@ $celebrate-light: hsla(45, 100%, 98%, 1); /* #FFFDF6 */
     .toast {
         gap: 8px;
         padding: 12px;
+    }
+
+    .with-quiz.with-high-school {
+        --quiz-margin-left: -36px;
     }
 
     .icon {

@@ -5,9 +5,11 @@
 $quiz-correct: hsla(163, 86%, 26%, 1); /* #097A5B */
 $quiz-wrong: hsla(0, 70%, 42%, 1); /* #B62020 */
 
+/* 余白の変数は、高さの足りない場面で帯の側が詰める（lesson-completed-toast.css の .with-quiz.with-high-school） */
 .quiz {
-    margin-top: 12px;
-    padding: 10px 12px 12px;
+    margin-top: var(--quiz-margin-top, 12px);
+    margin-left: var(--quiz-margin-left, 0);
+    padding: var(--quiz-padding, 10px 12px 12px);
     border-radius: 10px;
     border: 2px solid var(--accent);
     background-color: $ui-white;
@@ -30,8 +32,8 @@ $quiz-wrong: hsla(0, 70%, 42%, 1); /* #B62020 */
 .choices {
     display: flex;
     flex-direction: column;
-    gap: 6px;
-    margin-top: 8px;
+    gap: var(--quiz-choices-gap, 6px);
+    margin-top: var(--quiz-choices-margin-top, 8px);
 }
 
 .choice {
