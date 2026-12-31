@@ -1,0 +1,75 @@
+/**
+ * @jest-environment node
+ */
+// The screens of the teacher's class management have one width (#5833 / EPIC #5785 A7): at most 1600px, in the
+// middle, decided in one place (.teacher-content on <main>). The fields to type in keep the width they had.
+import path from 'path';
+import { compileCssFile } from '../../helpers/compile-css.js';
+
+const SRC = path.resolve(__dirname, '../../../src/components');
+const SCREENS = [
+    '.class-list',
+    '.class-list-landing',
+    '.board-screen',
+    '.class-settings-screen',
+    '.teacher-view',
+    '.teacher-view.evaluation-screen',
+    '.detail-layout',
+    '.google-import-screen',
+    '.post-assignment-container',
+    '.panel-inner-view',
+    '.standard-view',
+    '.shared-catalog',
+];
+
+/**
+ * The value of a property in the rules with exactly this selector (outside of media queries), the last one.
+ * @param {object} root The postcss root.
+ * @param {string} selector The selector.
+ * @param {string} prop The property.
+ * @returns {string|undefined} The value.
+ */
+const valueOf = (root, selector, prop) => {
+    let value;
+    root.walkRules((rule) => {
+        if (rule.parent.type !== 'root' || !rule.selectors.includes(selector)) return;
+        rule.walkDecls(prop, (decl) => {
+            value = decl.value;
+        });
+    });
+    return value;
+};
+
+describe('the width of the teacher screens (#5833)', () => {
+    let modal;
+    let teacherModal;
+
+    beforeAll(async () => {
+        modal = (await compileCssFile(path.join(SRC, 'classroom-modal/classroom-modal.css'))).root;
+        teacherModal = (await compileCssFile(path.join(SRC, 'classroom-teacher-modal/classroom-teacher-modal.css')))
+            .root;
+    });
+
+    test('<main> keeps 1600px in the middle for the screens', () => {
+        expect(valueOf(modal, '.teacher-content', 'padding-right')).toBe('max(1rem, calc((100% - 100rem) / 2))');
+        expect(valueOf(modal, '.teacher-content', 'padding-left')).toBe('max(1rem, calc((100% - 100rem) / 2))');
+        // .main is in the other file: a padding of its own on the sides would win or lose by the order of the files.
+        expect(valueOf(teacherModal, '.main', 'padding')).toBe('1rem 0');
+    });
+
+    test.each(SCREENS)('%s has no width of its own', (selector) => {
+        expect([undefined, 'none', '100%']).toContain(valueOf(modal, selector, 'max-width'));
+    });
+
+    test('the list of the notifications has no width of its own', () => {
+        expect(valueOf(teacherModal, '.notifications-page', 'max-width')).toBeUndefined();
+    });
+
+    test('the forms and the seats of［いまの様子］keep the width they had', () => {
+        expect(valueOf(modal, '.form-view > :not(.close-row)', 'max-width')).toBe('56rem');
+        expect(valueOf(modal, '.board-screen .form-group', 'max-width')).toBe('56rem');
+        expect(valueOf(modal, '.class-settings-form', 'max-width')).toBe('56rem');
+        expect(valueOf(modal, '.class-settings-layout', 'max-width')).toBe('74rem');
+        expect(valueOf(modal, '.presence-grid-frame', 'max-width')).toBe('56rem');
+    });
+});

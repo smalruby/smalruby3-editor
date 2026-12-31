@@ -41,6 +41,23 @@
     font-size: 0.9375rem;
 }
 
+/* The place of the bands, between the header and the screen (#5833): a band pushes the screen down and never lies
+   over it. Empty, it has no height: the space around a band belongs to the band. */
+.band {
+    flex: none;
+}
+
+/* The alerts of the editor while class management is open. Under each alert is its own margin (alert.css). */
+.band-alerts {
+    display: flex;
+    justify-content: center;
+    padding: 0 1rem;
+}
+
+.band-alerts > * > :first-child {
+    margin-top: 7px;
+}
+
 .back-button {
     display: inline-flex;
     flex: none;
@@ -285,7 +302,8 @@
 .main {
     flex: 1;
     overflow-y: auto;
-    padding: 1rem;
+    /* The sides are .teacher-content (classroom-modal.css): one width for every screen (#5833). */
+    padding: 1rem 0;
     min-height: 0;
 }
 
@@ -751,7 +769,6 @@
 /* お知らせ全件一覧ページ + ページネーション。 */
 .notifications-page {
     padding: 1.25rem 2rem;
-    max-width: 48rem;
 }
 
 .notifications-page-title {

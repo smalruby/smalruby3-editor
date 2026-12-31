@@ -2,6 +2,7 @@ import PropTypes from 'prop-types';
 import React, { useCallback, useRef, useState, useEffect } from 'react';
 import { useIntl } from 'react-intl';
 import { useDispatch, useSelector } from 'react-redux';
+import modalStyles from '../components/classroom-teacher-modal/classroom-teacher-modal.css';
 import ClassroomTeacherModalComponent from '../components/classroom-teacher-modal/classroom-teacher-modal.jsx';
 import classroomAPI from '../lib/classroom-api.js';
 import { teacherEmailFromToken } from '../lib/classroom-class-label.js';
@@ -35,6 +36,7 @@ import {
     setTeacherHasUnsavedWork,
     teacherLoggedOut,
 } from '../reducers/classroom.js';
+import Alerts from './alerts.jsx';
 import { decideTeacherSelectionSync } from './classroom-classcode-utils.js';
 import useBeforeUnloadWhile from './use-before-unload-while.js';
 import { getCachedTeacherAuthProvider } from './use-teacher-auth.js';
@@ -676,6 +678,7 @@ const ClassroomTeacherModal = ({ visible = true }) => {
     if (!visible) return null;
     return (
         <ClassroomTeacherModalComponent
+            band={<Alerts className={modalStyles.bandAlerts} inClassManagement />}
             containerProps={teacherContainerProps}
             boardRowMemory={boardRowMemory}
             boardTabMemoryRef={boardTabMemoryRef}

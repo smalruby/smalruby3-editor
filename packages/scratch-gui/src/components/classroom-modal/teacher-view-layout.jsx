@@ -16,6 +16,7 @@
  * クラスはレイアウト側が持つ。画面側で `<h2 className={styles.xxxTitle}>` を
  * 書き起こさないこと (それがずれの発生源だった)。
  */
+import classNames from 'classnames';
 import PropTypes from 'prop-types';
 import React from 'react';
 import styles from './classroom-modal.css';
@@ -95,6 +96,7 @@ export const TeacherSubView = ({
     errorTitle,
     footer,
     hint,
+    isForm = false,
     testId,
     title,
     titleEnd,
@@ -105,7 +107,11 @@ export const TeacherSubView = ({
     // onSubmit は form のときだけ渡す (div に submit ハンドラを付けない)。
     const submitProps = as === 'form' ? { onSubmit } : {};
     return (
-        <Container className={className || styles.panelInnerView} data-testid={testId} {...submitProps}>
+        <Container
+            className={classNames(className || styles.panelInnerView, isForm && styles.formView)}
+            data-testid={testId}
+            {...submitProps}
+        >
             {onClose ? (
                 <TeacherCloseRow closeLabel={closeLabel} closeTestId={closeTestId} title={title} onClose={onClose}>
                     {titleEnd}
@@ -136,6 +142,8 @@ TeacherSubView.propTypes = {
     /** セカンダリ左・プライマリ右で並べるボタン行。 */
     footer: PropTypes.node,
     hint: PropTypes.node,
+    /** 文字を打つ欄が中心の画面。✕ の行の下を、本文の幅まで広げずに欄の幅に収める（#5833）。 */
+    isForm: PropTypes.bool,
     testId: PropTypes.string,
     title: PropTypes.node,
     /** ✕ の行の右端に置くもの。 */

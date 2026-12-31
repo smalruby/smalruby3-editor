@@ -2900,6 +2900,7 @@ const TeacherAssignmentBoard = ({
                 // 課題を作る（#1108: popover → 画面遷移。フッター キャンセル左/作成右）
                 <TeacherSubView
                     as="form"
+                    isForm
                     footer={
                         <>
                             <ClassroomButton
