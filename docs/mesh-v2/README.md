@@ -20,7 +20,7 @@
 
 | ファイル | 中の見出し |
 |---|---|
-| [`classroom.md`](classroom.md) | クラス管理との連動 ／ 出席番号（グループ名・ノード ID） ／ 出席番号でつながる ／ クラスで読み込んだ作品の接続モーダル自動表示 |
+| [`classroom.md`](classroom.md) | クラス管理との連動 ／ 出席番号（グループ名・ノード ID） ／ 出席番号でつながる ／ クラスで読み込んだ作品の接続モーダル自動表示 ／ 先生の画面でメッシュの様子を見る |
 | [`status-window.md`](status-window.md) | 状態と履歴のウィンドウ |
 | [`delivery.md`](delivery.md) | ポーリングでメッセージを読む位置 ／ グループを抜けたあとに届いた返事 ／ グループを抜けるときに、まだ送っていないメッセージ |
 | [`boost.md`](boost.md) | メッシュブーストモード ／ ブーストを切る ／ 3 人のグループで測った値（stg） |
@@ -100,6 +100,7 @@ WebSocket モードでの参加（ホストになる・グループに入る）�
   - `packages/scratch-gui/src/components/connection-modal/mesh-v2-seat-entry.jsx` / `mesh-v2-seat-pick-step.jsx` / `mesh-v2-seat-wait-step.jsx` / `mesh-v2-seat-status-line.jsx` / `mesh-v2-seat-invite-step.jsx` + `mesh-v2-seat-connect.css` — 出席番号でつながる（画面 1・2・3・5 と「呼ばれています」）
   - `packages/scratch-gui/src/containers/mesh-v2-seat-connect.jsx` — 番号を選ぶ・待ち合わせのコンテナ
 - **出席番号でつながるの決まりとデータ**: `packages/scratch-gui/src/lib/mesh-v2-seat-connect.js`（純粋関数）、`packages/scratch-gui/src/lib/mesh-v2-seat-snapshot.js`（照会と一覧の読み直し）
+- **先生の画面のメッシュの様子**（数と、まだの番号）: `packages/scratch-gui/src/lib/classroom-mesh-nodes.js`（問い合わせ）、`packages/scratch-gui/src/lib/classroom-mesh-reader.js`（課題ごとに共有する読み手）、`packages/scratch-gui/src/lib/classroom-mesh-status.js`（数え方）、`packages/scratch-gui/src/containers/use-classroom-mesh-status.js`（画面が使うフック）、`packages/scratch-gui/src/components/classroom-teacher-panel/panel-mesh.jsx`
 - **状態管理**: `packages/scratch-gui/src/reducers/mesh-v2.js`
 - **状態と履歴のウィンドウ**: `packages/scratch-gui/src/components/mesh-status-popup/`、`packages/scratch-gui/src/containers/mesh-status-popup.jsx`、`packages/scratch-gui/src/components/mesh-status-button/`、`packages/scratch-gui/src/components/connection-modal/mesh-v2-open-status-button.jsx`、`packages/scratch-gui/src/lib/mesh-v2-status.js`、`packages/scratch-gui/src/lib/use-mesh-v2-presence.js`
 - **メッシュブーストの画面**: `packages/scratch-gui/src/components/mesh-boost-indicator/`（ロケット）、`packages/scratch-gui/src/lib/use-mesh-boost-status.js`（VM の状態を読む）、`packages/scratch-gui/src/lib/mesh-boost-screen.js`（出す条件と残りの分の決まり）、`packages/scratch-gui/src/containers/mesh-boost-context.jsx`（課題・全画面を VM に知らせる）

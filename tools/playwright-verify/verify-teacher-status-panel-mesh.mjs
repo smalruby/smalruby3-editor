@@ -152,7 +152,12 @@ for (const locale of LOCALES) {
             const ok = m.allSeatsSeen && m.boxSeen && m.textFits && m.numbersApart && m.clearOfStageButtons && m.shownNumbers === expected;
             check(ok, `${where} まだ ${count} 人: 番号と 40 席が送らずに見え、文字がはみ出さない`, ok ? m.tag : JSON.stringify(m));
             if (locale !== 'ja-Hira' && viewport.width === 1300 && [0, 20, 21].includes(count)) {
+                await page.mouse.move(600, 300);
                 await page.screenshot({ path: resolve(SHOT_DIR, `${locale}-${count}.png`) });
+                const doc = { 20: '0290-teacher-status-panel-mesh', 21: '0291-teacher-status-panel-mesh-many' }[count];
+                if (process.env.DOCS_SHOTS && locale === 'ja' && doc) {
+                    await page.screenshot({ path: resolve(REPO_ROOT, 'docs/classroom/screenshots', `${doc}.png`) });
+                }
             }
         }
         check(new Set(all.map((m) => m.boxHeight)).size === 1, `${where} 枠の高さが同じ`, all[0].boxHeight);
