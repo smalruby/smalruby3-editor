@@ -1,7 +1,7 @@
 /* eslint-env jest */
 // 「作品をスマホで見せる」の窓（EPIC #5707 A2・A12）
 import '@testing-library/jest-dom';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import EventEmitter from 'events';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
@@ -204,6 +204,46 @@ describe('生徒が出す', () => {
         await act(async () => finish(share()));
         expect(screen.getByTestId('play-share-code')).toBeInTheDocument();
     });
+
+    test('窓を閉じているあいだに失敗したら、開きなおしたときにわけが見える。もう一度閉じると消える', async () => {
+        let fail;
+        mockApi.completePlayShare.mockReturnValue(new Promise((_resolve, reject) => (fail = reject)));
+        const { send } = setup();
+        send(openPlayShareModal());
+        await press('play-share-issue');
+        await press('play-share-cancel');
+        await act(async () => fail(failure({ isNetworkError: true })));
+        send(openPlayShareModal());
+        expect(screen.getByRole('alert')).toHaveTextContent(/つながりませんでした/);
+        await press('play-share-cancel');
+        send(openPlayShareModal());
+        expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    test('閉じているあいだの失敗を、次に参加した生徒には出さない', async () => {
+        let fail;
+        mockApi.completePlayShare.mockReturnValue(new Promise((_resolve, reject) => (fail = reject)));
+        const { send } = setup();
+        send(openPlayShareModal());
+        await press('play-share-issue');
+        await press('play-share-cancel');
+        await act(async () => fail(failure({ isNetworkError: true })));
+        send(clearClassroomSession());
+        send(
+            setClassroomSession({
+                role: 'student',
+                classroomId: 'c1',
+                assignmentName: '迷路',
+                seatNumber: 8,
+                memberId: 'seat-08',
+                sessionToken: 'tok2',
+                playShareEnabled: true,
+            }),
+        );
+        send(openPlayShareModal());
+        expect(screen.getByTestId('play-share-confirm')).toBeInTheDocument();
+        expect(screen.queryByRole('alert')).toBeNull();
+    });
 });
 
 describe('見せているものがあるとき', () => {
@@ -232,17 +272,19 @@ describe('見せているものがあるとき', () => {
     });
 
     test('時間がすぎたら、QR コードを消す', async () => {
-        const { send, state } = setup();
-        await act(async () =>
-            send(
-                setPlayShare('student', share({ expiresAt: new Date(Date.now() + 50).toISOString() })),
-                openPlayShareModal(),
-            ),
-        );
-        expect(screen.getByTestId('play-share-code')).toBeInTheDocument();
-        await waitFor(() => expect(screen.queryByTestId('play-share-code')).toBeNull());
-        expect(state().studentPlayShare).toBeNull();
-        expect(screen.getByRole('status')).toHaveTextContent(/使えなくなりました/);
+        jest.useFakeTimers();
+        try {
+            const { send, state } = setup();
+            await act(async () => send(setPlayShare('student', share()), openPlayShareModal()));
+            act(() => jest.advanceTimersByTime(59 * 60 * 1000));
+            expect(screen.getByTestId('play-share-code')).toBeInTheDocument();
+            act(() => jest.advanceTimersByTime(60 * 1000));
+            expect(screen.queryByTestId('play-share-code')).toBeNull();
+            expect(state().studentPlayShare).toBeNull();
+            expect(screen.getByRole('status')).toHaveTextContent(/使えなくなりました/);
+        } finally {
+            jest.useRealTimers();
+        }
     });
 
     test('［見せるのをやめる］で消え、その場で出しなおせる', async () => {
@@ -267,11 +309,11 @@ describe('見せているものがあるとき', () => {
 });
 
 describe('先生が、開いた生徒の作品で出す', () => {
-    const openWork = (from) => [
+    const openWork = (from, seatNumber = 3) => [
         setTeacherLoggedIn(true),
         setTeacherOpenedWork({
             from,
-            seatNumber: 3,
+            seatNumber,
             assignmentName: '迷路',
             playSource: { classroomId: 'c9', groupId: 'g9', projectName: 'ゲーム' },
         }),
@@ -288,6 +330,20 @@ describe('先生が、開いた生徒の作品で出す', () => {
             size: 100,
         });
         expect(state().teacherPlayShare.shareId).toBe('s1');
+    });
+
+    test('別の生徒の作品を開いたら、前の生徒の QR コードではなく、その作品の確かめを出す', async () => {
+        const { send } = setup({ joined: false });
+        send(...openWork('evaluation'));
+        await press('play-share-issue');
+        await press('play-share-close');
+        send(...openWork('evaluation', 5));
+        expect(screen.queryByTestId('play-share-code')).toBeNull();
+        expect(screen.getByTestId('play-share-confirm')).toBeInTheDocument();
+        await press('play-share-cancel');
+        // 同じ生徒の作品は、どちらから開いても、見せているものが出る
+        await act(async () => send(...openWork('assignment')));
+        expect(screen.getByTestId('play-share-code')).toBeInTheDocument();
     });
 
     test('ログインが切れていたら、入り直してから続ける', async () => {

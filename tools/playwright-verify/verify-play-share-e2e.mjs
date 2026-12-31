@@ -195,15 +195,17 @@ const SCENES = {
         const { groups } = await api('GET', '/classroom-groups');
         is('A1 保存される', groups.find((g) => g.groupId === t.group.groupId).playShare.enabled, true);
 
-        // 生徒が 1 つ出しておく
+        // 2 人の生徒が、同じ名前で出しておく
         const { joinCode } = await api('GET', `/classrooms/${c1}`);
-        const { sessionToken } = await askAsStudent('POST', '/classrooms/join', { joinCode, seatNumber: 7 });
         const sb3 = await page.evaluate(async () => {
             const blob = await window.smalruby.vm.saveProjectSb3();
             return [...new Uint8Array(await blob.arrayBuffer())];
         });
-        const made = await askAsStudent('POST', `/classrooms/${c1}/submissions`, { projectName: 'おみくじ', projectNameWritten: true, screenshotCount: 0 }, sessionToken);
-        await fetch(made.uploadUrl, { method: 'PUT', headers: { 'Content-Type': 'application/octet-stream' }, body: new Uint8Array(sb3) });
+        for (const seatNumber of [7, 8]) {
+            const { sessionToken } = await askAsStudent('POST', '/classrooms/join', { joinCode, seatNumber });
+            const made = await askAsStudent('POST', `/classrooms/${c1}/submissions`, { projectName: 'おみくじ', projectNameWritten: true, screenshotCount: 0 }, sessionToken);
+            await fetch(made.uploadUrl, { method: 'PUT', headers: { 'Content-Type': 'application/octet-stream' }, body: new Uint8Array(sb3) });
+        }
 
         // メンバーから開く
         await t.click('classroom-board-tab-classwork');
@@ -237,6 +239,17 @@ const SCENES = {
         is('A12 採点から開いた作品で出せる', await stateOf(second.shareId), 200);
         is('A8 前のものは開けない', await stateOf(first.shareId), 404);
         await t.click('play-share-close');
+
+        // 別の生徒の作品を開いたら、前の生徒の QR コードを出さない
+        await t.click('classroom-teacher-work-bar-back');
+        await t.click(`classroom-eval-cell-button-8-${c1}`);
+        await t.click('classroom-eval-detail-open-work');
+        await t.see('classroom-teacher-work-bar');
+        await openWindow(page);
+        await t.see('play-share-confirm');
+        is('A12 別の生徒の作品では、前の生徒の QR コードが出ない', await page.locator(tid('play-share-code')).count(), 0);
+        await t.click('play-share-cancel');
+        is('A12 出すまでは、前のものがまだ開ける', await stateOf(second.shareId), 200);
 
         // ほかの作品を読みこんだら、出ない
         await page.evaluate(async () => {

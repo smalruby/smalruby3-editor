@@ -152,13 +152,14 @@ const ClassroomTeacherModal = ({ visible = true }) => {
 
     // 「作品をスマホで見せる」 of the opened work follows its class's setting (EPIC #5707). This stays mounted
     // while hidden, so the setting saved after opening the work counts too.
-    const playGroupId = useSelector((state) => state.scratchGui.classroom.teacherPlaySource?.groupId || null);
+    const playSource = useSelector((state) => state.scratchGui.classroom.teacherPlaySource);
+    const playGroupId = playSource && playSource.groupId;
     const playGroup = playGroupId && (teacher.groups || []).find((g) => g.groupId === playGroupId);
     const playShareEnabled = Boolean(playGroup && playGroup.playShare?.enabled === true);
-    const hasPlaySource = useSelector((state) => Boolean(state.scratchGui.classroom.teacherPlaySource));
     useEffect(() => {
-        if (hasPlaySource) dispatch(setTeacherPlayShareEnabled(playShareEnabled));
-    }, [hasPlaySource, playGroupId, playShareEnabled, dispatch]);
+        // Every opened work starts as not offered, also the next one of the same class
+        if (playSource) dispatch(setTeacherPlayShareEnabled(playShareEnabled));
+    }, [playSource, playShareEnabled, dispatch]);
 
     // Sync teacher's selectedClassroom into Redux so the Mesh v2 binding
     // (mesh-v2-classroom-binding.jsx) and the connection modal can react to it.

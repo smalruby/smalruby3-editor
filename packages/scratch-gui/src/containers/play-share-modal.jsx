@@ -92,6 +92,10 @@ const PlayShareModal = ({ targetCodeToBlocks = null }) => {
         if (open && !role) dispatch(closePlayShareModal());
     }, [open, role, dispatch]);
 
+    // 窓を閉じているあいだに起きた失敗は、開きなおしたときに見せる。ただし、頼んだ人・作品が替わったら見せない
+    const owner = source && (source.work || classroom.sessionToken);
+    useEffect(() => setError(null), [owner]);
+
     // 期限が来た・サーバーで使えなくなっていたものを消す
     const endShare = useCallback(
         (shareId) => {
@@ -108,7 +112,6 @@ const PlayShareModal = ({ targetCodeToBlocks = null }) => {
         if (!open) return () => {};
         let shown = true;
         setNotice(null);
-        if (!busyRef.current) setError(null);
         const current = selectPlaySource(store.getState())?.share;
         setReopened(Boolean(current));
         if (current) {
@@ -123,6 +126,7 @@ const PlayShareModal = ({ targetCodeToBlocks = null }) => {
         });
         return () => {
             shown = false;
+            setError(null);
         };
         // 開いたときだけ
     }, [open]);
@@ -199,7 +203,7 @@ const PlayShareModal = ({ targetCodeToBlocks = null }) => {
                 project,
             }),
         );
-        return { done: true, share: next };
+        return { done: true, share: source.work ? { ...next, work: source.work } : next };
     };
     const stop = async (call) => {
         await call((token) => classroomAPI.stopPlayShare(token, source.classroomId));

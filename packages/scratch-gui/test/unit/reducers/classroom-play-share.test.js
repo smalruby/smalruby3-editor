@@ -82,6 +82,7 @@ describe('生徒', () => {
 
 describe('先生', () => {
     const playSource = { classroomId: 'c9', groupId: 'g9', projectName: 'ゲーム' };
+    const teacherShare = { ...share, work: 'c9#3' };
     const opened = (state = classroomInitialState) =>
         run(
             state,
@@ -97,8 +98,21 @@ describe('先生', () => {
             classroomId: 'c9',
             projectName: 'ゲーム',
             assignmentName: '迷路',
+            work: 'c9#3',
             share: null,
         });
+    });
+
+    test('見せているものは、その生徒の作品を開いているときだけ出す（題が同じでも、ほかの生徒のものと取りちがえない）', () => {
+        const openSeat = (state, seatNumber) =>
+            run(
+                state,
+                setTeacherOpenedWork({ from: 'assignment', seatNumber, assignmentName: '迷路', playSource }),
+                setTeacherPlayShareEnabled(true),
+            );
+        const showing = run(opened(), setTeacherPlayShareEnabled(true), setPlayShare('teacher', teacherShare));
+        expect(sourceOf(openSeat(showing, 5)).share).toBeNull();
+        expect(sourceOf(openSeat(openSeat(showing, 5), 3)).share).toEqual(teacherShare);
     });
 
     test('クラス管理に戻っても残り、別の作品を開くと出せなくなる', () => {
@@ -112,8 +126,8 @@ describe('先生', () => {
     });
 
     test('ログアウトすると消え、生徒のものとは別に覚え、端末に残さない', () => {
-        const on = run(opened(joined()), setTeacherPlayShareEnabled(true), setPlayShare('teacher', share));
-        expect(sourceOf(on).share).toEqual(share);
+        const on = run(opened(joined()), setTeacherPlayShareEnabled(true), setPlayShare('teacher', teacherShare));
+        expect(sourceOf(on).share).toEqual(teacherShare);
         expect(on.studentPlayShare).toBeNull();
         run(on, setSubmissionStatus('submitted', 't'));
         expect(stored()).not.toContain('7hkm3wpx');

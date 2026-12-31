@@ -238,8 +238,9 @@ const initialState = {
     // What this student is showing now ({shareId, code, projectName, expiresAt}). Kept with the session, so that a
     // reload still offers to stop it, and leaving the class erases it from a shared PC.
     studentPlayShare: storedSession?.studentPlayShare || null,
-    // The class of the student's work the teacher opened ({classroomId, groupId, projectName, assignmentName,
-    // enabled}), until another project is loaded, and what the teacher is showing. Memory only.
+    // The class of the student's work the teacher opened ({classroomId, groupId, seatNumber, projectName,
+    // assignmentName, enabled}), until another project is loaded, and what the teacher is showing (with `work`,
+    // whose work it is). Memory only.
     teacherPlaySource: null,
     teacherPlayShare: null,
     playShareModalOpen: false,
@@ -898,6 +899,7 @@ const setTeacherOpenedWork = (work) => ({
             ? {
                   classroomId: work.playSource.classroomId,
                   groupId: work.playSource.groupId || null,
+                  seatNumber: work.seatNumber || null,
                   projectName: work.playSource.projectName || null,
                   assignmentName: work.assignmentName || null,
                   enabled: false,
@@ -984,7 +986,8 @@ const clearTeacherPlaySource = () => ({ type: CLEAR_TEACHER_PLAY_SOURCE });
 /**
  * Remember what is shown on phones now, or that nothing is.
  * @param {string} role - 'student' / 'teacher'
- * @param {?{shareId: string, code: string, projectName: string, expiresAt: string}} share - what is shown
+ * @param {?{shareId: string, code: string, projectName: string, expiresAt: string, work: (string|undefined)}} share -
+ *   what is shown. A teacher's has the `work` of selectPlaySource
  * @returns {object} action
  */
 const setPlayShare = (role, share) => ({ type: SET_PLAY_SHARE, role, share: share || null });
@@ -1054,9 +1057,12 @@ const selectRubyteeAvailable = (state) => {
  * Who can show the open project on a phone, and from which assignment (EPIC #5707): a teacher with a student's
  * work opened from class management, or a student, when the class's setting is on. While a student's work is
  * open, it is never offered as a work of the seat joined in the same browser.
+ * A teacher opens the works of many students one after another, often with the same name (the assignment's):
+ * `share` is only what is shown of this student's work, never another student's QR code.
  * @param {object} state - root redux state
- * @returns {?{role: string, classroomId: string, projectName: ?string, assignmentName: ?string, share: ?object}}
- *   null when it is not offered. `projectName` is the name the student wrote
+ * @returns {?{role: string, classroomId: string, projectName: ?string, assignmentName: ?string, share: ?object,
+ *   work: (string|undefined)}} null when it is not offered. `projectName` is the name the student wrote, `work` whose
+ *   work the teacher opened
  */
 const selectPlaySource = (state) => {
     const classroom = state.scratchGui.classroom;
@@ -1064,8 +1070,11 @@ const selectPlaySource = (state) => {
     const opened = classroom.teacherPlaySource;
     if (opened) {
         if (!classroom.teacherLoggedIn || !opened.enabled) return null;
-        const { classroomId, projectName, assignmentName } = opened;
-        return { role: 'teacher', classroomId, projectName, assignmentName, share: classroom.teacherPlayShare };
+        const { classroomId, seatNumber, projectName, assignmentName } = opened;
+        const work = `${classroomId}#${seatNumber}`;
+        const shown = classroom.teacherPlayShare;
+        const share = shown && shown.work === work ? shown : null;
+        return { role: 'teacher', classroomId, projectName, assignmentName, work, share };
     }
     if (classroom.role !== 'student' || !classroom.sessionToken || !classroom.playShareEnabled) return null;
     return {
