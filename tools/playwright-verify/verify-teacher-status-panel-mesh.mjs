@@ -3,6 +3,7 @@
 // - 40 席・席を待つ生徒 3 人で、まだの人が 0・1・10・20・21・40 人でも、枠の高さと席の位置が変わらない（A12）
 // - 番号と座席が、送らずに見える・左下の知らせのボタンが押せる・ステージの上のボタンに重ならない（A10）
 // - 文字がはみ出さない・番号が重ならない。日本語・ひらがな・英語 × 1300×600・1024×600
+// - レッスンの課題（札が 1 行多い）でも、番号と座席が送らずに見える（A10）
 // - 読めなかったときの知らせ（A8）・メッシュを使わない課題では何も出ない（A1）
 // 使い方: node on-preview.mjs --pr <PR> verify-teacher-status-panel-mesh.mjs
 import { chromium } from 'playwright';
@@ -40,17 +41,31 @@ const assignment = (id, assignmentName, joinCode, age) => ({
     classroomId: id, className: '1年1組', assignmentName, joinCode, studentCount: SEATS, groupId: 'g1', status: 'active',
     sortDate: iso(now - age),
 });
-const classrooms = [assignment('c1', 'じゃんけんゲーム', 'ABC234', 0), assignment('c2', 'お絵かき', 'xyz567', 86400000)];
+const classrooms = [
+    assignment('c1', 'じゃんけんゲーム', 'ABC234', 0),
+    assignment('c2', 'お絵かき', 'xyz567', 86400000),
+    { ...assignment('c3', 'レッスンをやろう', 'les345', 2 * 86400000), hasLesson: true },
+];
+const MESH_DOMAINS = ['abc234', 'les345'];
 const members = Array.from({ length: SEATS }, (_, i) => ({
     memberId: seatId(i + 1), seatNumber: i + 1, nickname: `せいと${i + 1}`, lastActiveAt: iso(now - 60000),
 }));
 const submissions = members
     .filter((_, i) => i % 3 === 0)
     .map((m) => ({ memberId: m.memberId, submissionId: `s-${m.memberId}`, submittedAt: iso(now), status: 'submitted' }));
-const requests = [5, 12, 27].map((seat, i) => ({
-    requestId: `r${i + 1}`, classroomId: 'c1', groupId: 'g1', className: '1年1組', assignmentName: 'じゃんけんゲーム',
-    seatNumber: seat, occupantName: `せいと${seat}`, reason: 'わたしの席です', createdAt: iso(now - (3 - i) * 60000),
+const CHALLENGES = ['blocks-l1-key-sound', 'blocks-l1-arrow-move', 'blocks-l1-click-say', 'blocks-l1-repeat'];
+const lesson = {
+    courseId: 'kyou-kara-programmer', challengeIds: CHALLENGES, requiredChallengeIds: CHALLENGES.slice(0, 2),
+    completion: { type: 'count', count: 2 }, submitWork: true, scoring: null,
+};
+const progress = members.map(({ memberId, seatNumber }) => ({
+    memberId, seatNumber, challenges: {}, updatedAt: iso(now - 60000),
+    current: { challengeId: CHALLENGES[seatNumber % 4], openedAt: iso(now - (seatNumber % 4 ? 2 : 14) * 60000) },
 }));
+const requests = ['c1', 'c3'].flatMap((classroomId) => [5, 12, 27].map((seat, i) => ({
+    requestId: `${classroomId}-r${i + 1}`, classroomId, groupId: 'g1', className: '1年1組', assignmentName: 'じゃんけんゲーム',
+    seatNumber: seat, occupantName: `せいと${seat}`, reason: 'わたしの席です', createdAt: iso(now - (3 - i) * 60000),
+})));
 
 // いま、つながっていない人の数。null は読めない（一部だけ返ってエラー）
 let missing = 0;
@@ -69,7 +84,7 @@ await page.route('**/graphql', (route) => {
     if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
     const { variables } = JSON.parse(request.postData());
     asked.push(variables.domain);
-    const connected = variables.domain === 'abc234' ? SEATS - (missing ?? 0) : 0;
+    const connected = MESH_DOMAINS.includes(variables.domain) ? SEATS - (missing ?? 0) : 0;
     const nodes = members.slice(SEATS - connected).map(({ seatNumber }) => ({
         __typename: 'ConnectedNode', id: `abcdefs${String(seatNumber).padStart(2, '0')}`, isHost: seatNumber === SEATS,
     }));
@@ -81,9 +96,12 @@ await page.route(`${API}/**`, (route) => {
     if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
     const path = request.url().slice(API.length).split('?')[0];
     if (path === '/classrooms') return json(route, { classrooms });
-    if (path === '/kick-requests/pending') return json(route, { requests, activeAssignmentCount: 2 });
+    if (path === '/kick-requests/pending') return json(route, { requests, activeAssignmentCount: 3 });
     if (path === '/classrooms/c1/members') return json(route, { members });
     if (path === '/classrooms/c1/submissions') return json(route, { submissions });
+    if (path === '/classrooms/c3/members') return json(route, { members });
+    if (path === '/classrooms/c3/submissions') return json(route, { submissions });
+    if (path === '/classrooms/c3/lesson-progress') return json(route, { lesson, progress });
     if (path === '/classrooms/c2/members') return json(route, { members: members.slice(0, 5) });
     if (path === '/classrooms/c2/submissions') return json(route, { submissions: [] });
     return json(route, path === '/notifications' ? { notifications: [] } : {});
@@ -181,6 +199,30 @@ for (const locale of LOCALES) {
             return button.contains(top) ? 'ok' : 'おおわれている';
         });
         check(toast === 'ok', `${where} 左下の知らせのボタンが押せる`, toast);
+    }
+    // レッスンの課題は「課題クリア」「止まっている」の札が 1 行増える。いちばん低い 600px の 2 つの幅で
+    missing = 20;
+    await page.selectOption(tid(`${PANEL}-assignment`), 'c3');
+    await page.waitForSelector(tid(`${PANEL}-lesson-summary`));
+    await page.waitForSelector(tid(`${PANEL}-mesh-box`));
+    for (const viewport of VIEWPORTS) {
+        await page.setViewportSize(viewport);
+        const where = `${locale} ${viewport.width}×${viewport.height} レッスンの課題`;
+        const all = [];
+        for (const count of [20, 21, null]) {
+            missing = count;
+            await refresh();
+            const m = await measure();
+            all.push(m);
+            const ok = m.allSeatsSeen && m.boxSeen && m.textFits && m.numbersApart;
+            check(ok, `${where} ${count === null ? '読めない' : `まだ ${count} 人`}: 番号と 40 席が送らずに見える`, ok ? m.tag : JSON.stringify(m));
+        }
+        check(all[0].boxHeight === all[1].boxHeight && all[0].seats === all[1].seats, `${where} 枠の高さと席の位置が同じ`);
+        if (locale === 'ja' && viewport.width === 1300) await page.screenshot({ path: resolve(SHOT_DIR, 'ja-lesson.png') });
+        const lastKick = page.locator(tid(`${PANEL}-kick-approve`)).last();
+        await lastKick.click({ trial: true });
+        check(true, `${where} 送ると、最後の［席を用意する］まで押せる`);
+        await page.$eval(tid(`${PANEL}-body`), (el) => el.scrollTo(0, 0));
     }
 }
 
