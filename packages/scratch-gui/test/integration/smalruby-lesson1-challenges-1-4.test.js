@@ -160,7 +160,7 @@ describe('Smalruby Lessons: lesson 1 challenges 1-4', () => {
         // コスチュームを足す（コスチュームタブで足したのと同じ VM の状態）
         await driver.executeScript(`return window.smalruby.vm.duplicateCostume(0);`);
 
-        await insertProgramFromHints(7);
+        await insertProgramFromHints(9);
         await waitForOpcode('sprite', 'looks_nextcostume');
         expect(await opcodesOf('sprite')).toEqual([
             'event_whenthisspriteclicked',
@@ -200,7 +200,7 @@ describe('Smalruby Lessons: lesson 1 challenges 1-4', () => {
         await clickByTestId('lesson-hint-prev');
         await clickByTestId('lesson-hint-close');
 
-        await insertProgramFromHints(5);
+        await insertProgramFromHints(7);
         await waitForOpcode('sprite', 'motion_changeyby');
         expect(await opcodesOf('sprite')).toEqual([
             'event_whenkeypressed',
@@ -263,27 +263,25 @@ describe('Smalruby Lessons: lesson 1 challenges 1-4', () => {
         // スプライトを編集中のまま「プログラムを入れる」→ ステージに入る
         expect(await driver.executeScript('return window.smalruby.vm.editingTarget.isStage;')).toBe(false);
 
-        // ヒント 3 は帽子のブロック「1 キーが押されたとき」、ヒント 5 は「繰り返す」の中に入れる 4 つの並び（#1564）
+        // ヒント 4 は帽子のブロック「1 キーが押されたとき」、ヒント 8 は「繰り返す」の中に入れる 4 つの並び（#1564）
         await openHint();
-        await clickByTestId('lesson-hint-next');
-        await clickByTestId('lesson-hint-next');
-        expect(await textByTestId('lesson-hint-position')).toBe('Hint 3 of 7');
-        await driver.wait(async () => /when\s*1\s*key pressed/.test(await hintBlockText()), 20000, 'hint 3 blocks');
-        await clickByTestId('lesson-hint-next');
-        await clickByTestId('lesson-hint-next');
-        expect(await textByTestId('lesson-hint-position')).toBe('Hint 5 of 7');
+        for (let i = 1; i < 4; i++) await clickByTestId('lesson-hint-next');
+        expect(await textByTestId('lesson-hint-position')).toBe('Hint 4 of 10');
+        await driver.wait(async () => /when\s*1\s*key pressed/.test(await hintBlockText()), 20000, 'hint 4 blocks');
+        for (let i = 4; i < 8; i++) await clickByTestId('lesson-hint-next');
+        expect(await textByTestId('lesson-hint-position')).toBe('Hint 8 of 10');
         await driver.wait(
             async () => {
                 const text = await hintBlockText();
                 return ['Canyon', 'Arctic'].every((name) => text.includes(name)) && text.split('wait').length === 3;
             },
             20000,
-            'hint 5 blocks',
+            'hint 8 blocks',
         );
-        for (let i = 0; i < 4; i++) await clickByTestId('lesson-hint-prev');
-        expect(await textByTestId('lesson-hint-position')).toBe('Hint 1 of 7');
+        for (let i = 8; i > 1; i--) await clickByTestId('lesson-hint-prev');
+        expect(await textByTestId('lesson-hint-position')).toBe('Hint 1 of 10');
 
-        await insertProgramFromHints(7);
+        await insertProgramFromHints(10);
         await waitForOpcode('stage', 'control_repeat');
         expect(await opcodesOf('stage')).toEqual([
             'control_repeat',

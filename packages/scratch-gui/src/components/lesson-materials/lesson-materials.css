@@ -56,7 +56,10 @@ $materials-dot: hsla(206, 12%, 53%, 1); /* #798996 */
     white-space: nowrap;
 }
 
+/* position: リンクの中の読み上げ用の文字（ExternalLinkIcon。position: absolute）を、ここを基準に置く。無いと .text の
+   overflow で切られず、省略された題の先の位置に残って、狭い幅でレッスン表が横に動く */
 .title {
+    position: relative;
     font-weight: bold;
 }
 

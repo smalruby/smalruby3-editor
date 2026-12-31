@@ -312,6 +312,7 @@ export const hintRing = (target) => Boolean(target && TARGET_SPECS[target] && TA
  * - `stageSprite`: ステージに映っているスプライト（いま選んでいるスプライト。DOM が無いので VM の描画の位置から求める）
  * - `costume` {number}: コスチュームタブの左の一覧の、何番目の絵か（1 から）
  * - `soundPlay`: 音タブの再生ボタン（▶。押すと選んでいる音が鳴る）
+ * - `costumeAdd`: コスチュームタブの左下の、コスチュームを選ぶボタン（いちばん大きい丸いボタン）
  * - `spriteAdd` / `backdropAdd`: スプライトを選ぶボタン・背景を選ぶボタン（スプライトペインの右下の丸いボタン）
  * - `rubyLine` {line}: ルビータブのエディタの何行目か（1 から）の、文の部分（字下げのあとから行の終わりまで）。
  *   画面に見えていない行は null（エディタを指す）。DOM の要素ではないので、押したこと（`advanceOn` の
@@ -327,6 +328,7 @@ export const HINT_FOCUS = Object.freeze({
     STAGE_SPRITE: 'stageSprite',
     COSTUME: 'costume',
     SOUND_PLAY: 'soundPlay',
+    COSTUME_ADD: 'costumeAdd',
     SPRITE_ADD: 'spriteAdd',
     BACKDROP_ADD: 'backdropAdd',
     RUBY_LINE: 'rubyLine',
@@ -348,6 +350,7 @@ const FOCUS_SIDES = {
     [HINT_FOCUS.STAGE_SPRITE]: [HINT_SIDES.LEFT, HINT_SIDES.BOTTOM],
     [HINT_FOCUS.COSTUME]: [HINT_SIDES.RIGHT, HINT_SIDES.BOTTOM],
     [HINT_FOCUS.SOUND_PLAY]: [HINT_SIDES.TOP, HINT_SIDES.RIGHT],
+    [HINT_FOCUS.COSTUME_ADD]: [HINT_SIDES.RIGHT, HINT_SIDES.TOP],
     [HINT_FOCUS.SPRITE_ADD]: [HINT_SIDES.LEFT, HINT_SIDES.TOP],
     [HINT_FOCUS.BACKDROP_ADD]: [HINT_SIDES.LEFT, HINT_SIDES.TOP],
     // エディタの行は、行の下に出す（指した行とその前の行は隠さない。下の行にはかぶる）。下に収まらなければ上、右
@@ -508,6 +511,9 @@ const findCodeBlock = (doc, opcode) => {
     );
 };
 
+// 音タブの左の一覧とボタンは、コスチュームタブと同じ部品（asset-panel/selector）なので、開いているタブで見分ける
+const isSoundsTabOpen = (doc) => Boolean(doc.querySelector('[class*="gui_tab_"]:nth-child(3)[aria-selected="true"]'));
+
 /**
  * 指す 1 つのもの（`focus`）の DOM の要素を探す。DOM を読むだけ（Blockly のメソッドは呼ばない）。
  * ステージのスプライトは DOM が無いので null（`findHintFocusRect` が VM から求める）。
@@ -543,6 +549,7 @@ export const findHintFocusElement = (focus, doc) => {
             return block && shadow ? block.querySelector(`:scope > g.${shadow}`) : null;
         }
         case HINT_FOCUS.COSTUME: {
+            if (isSoundsTabOpen(doc)) return null;
             const items = Array.from(
                 doc.querySelectorAll('[class*="selector_wrapper_"] [class*="selector_list-item_"]'),
             ).filter((el) => isVisibleRect(el.getBoundingClientRect()));
@@ -551,6 +558,9 @@ export const findHintFocusElement = (focus, doc) => {
         case HINT_FOCUS.SOUND_PLAY:
             // 再生ボタン（鳴っているあいだは同じ場所の止めるボタンになる）
             return firstVisible(doc, '[class*="sound-editor_round-button_"]');
+        case HINT_FOCUS.COSTUME_ADD:
+            if (isSoundsTabOpen(doc)) return null;
+            return firstVisible(doc, '[class*="selector_new-buttons_"] [class*="action-menu_main-button_"]');
         case HINT_FOCUS.SPRITE_ADD:
             return firstVisible(doc, '[class*="sprite-selector_add-button_"] [class*="action-menu_main-button_"]');
         case HINT_FOCUS.BACKDROP_ADD:

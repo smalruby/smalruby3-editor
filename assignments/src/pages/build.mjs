@@ -80,8 +80,8 @@ export const STYLE = `
 body{margin:0;background:#fff;color:var(--text);font:14px/1.6 "Helvetica Neue",Helvetica,Arial,"Hiragino Kaku Gothic ProN","Noto Sans JP",Meiryo,sans-serif;overflow-wrap:anywhere}
 a{color:var(--action)}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.ext{display:inline-flex;white-space:nowrap}.ext::before{content:"\\2060"}
-.ext svg{width:1em;height:1em;margin-left:.25em;vertical-align:-.125em}
+.ext{display:inline-flex;align-items:center;white-space:nowrap}.ext::before{content:"\\2060"}
+.ext svg{width:1em;height:1em;margin-left:.25em}
 .head{min-height:50px;background:#855CD6;color:#fff;display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;padding:8px 20px}
 .head a{color:#fff;text-decoration:none}.head a:hover{text-decoration:underline}
 .head .back{white-space:nowrap}.head .sep{width:1px;height:22px;background:rgba(255,255,255,.45)}
@@ -189,10 +189,11 @@ const curriculumLabel = (curriculum) =>
 
 // The notes of a unit (site.json notes): page-only guidance such as where to rent the robots. They are not
 // part of the unit's versioned contents, so they live in site.json, not in unit.json.
+// unit is one unit name, or a list when the editions of a unit share the same note.
 // A note has one link, or a table of textbooks (textbooks: one row for each publisher, all in the same form).
 // The table has no link: the pages behind the QR codes of a textbook are only for the students who use it.
 const unitNotes = (site, u) =>
-    (site.notes || []).filter((n) => n.unit === u.name);
+    (site.notes || []).filter((n) => [n.unit].flat().includes(u.name));
 const renderTextbooks = (n) =>
     `<div class="textbooks" data-note="${esc(n.id)}"><b>${esc(n.title)}</b><p>${esc(n.text)}</p><table>
 <thead><tr><th scope="col">教科書</th><th scope="col">章</th><th scope="col">ページ</th></tr></thead>

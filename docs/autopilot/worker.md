@@ -28,6 +28,8 @@ worker（子 claude）の起動構成は `tools/autopilot/src/settings.js` の
   （ghq 等）を許可する用途。
 - `phases.<phase>.model` / `.effort` / `.args` でフェーズ単位に上書き。`effort` は
   `--effort` フラグになるため、対応していない Claude Code では指定しない（既定は未指定）。
+- `workerContext` は起動時に読み込むもの。`{"rules":"phase","skills":false,"connectors":false}` が既定（フェーズに要る決まりだけ・スキルの一覧と
+  claude.ai のコネクターは無し）。前の形に戻すなら `{"rules":"all","skills":true,"connectors":true}`。理由と一覧は [`prompts.md`](prompts.md)。
 - env `AUTOPILOT_CLAUDE_CMD` は従来どおり**最優先**（settings を使わず固定コマンドで起動）。
 
 daemon は**起動時にプロンプト一式 + 解決済み settings を tmpdir へスナップショット**し、

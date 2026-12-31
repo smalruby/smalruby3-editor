@@ -66,7 +66,7 @@ Sprint Backlog にしてから 🙋 を外す。動かした先はふつうの�
 
 ## 「AI に直してもらう」で指摘を見て指示を書く（Review / DoD）
 
-次の段が address-review になる行（Review / DoD など）のボタンは **「AI に直してもらう」** で、押してもすぐには
+次の段が address-review になる行（Review / DoD など）は、「⋯」の中の項目が **「AI に直してもらう」** で、押してもすぐには
 🙋 を外さない。ダイアログを開いて、その PR の bot の指摘を見せ、直してほしいことを書いてもらう
 （GitHub で Request changes を書く手間をなくすため）。
 
@@ -90,8 +90,6 @@ Sprint Backlog にしてから 🙋 を外す。動かした先はふつうの�
 `selectMonitorInstructions` / `reviewFindingsView`。
 
 ![「AI に直してもらう」のダイアログ](../screenshots/monitor-fix-instruction-light.png)
-
-（この画像のダイアログはいまと同じ。後ろに写っている欄は、名前が変わる前のもの）
 
 ## License
 

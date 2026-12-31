@@ -14,6 +14,9 @@
 //   many      11 classes: only the card frame scrolls.
 //   oldapi    GET /classrooms without `unreturnedCount` (before #1972): no band.
 //   empty     no class: the empty message.
+//   failed    the class list cannot be read (#5483): it is said with ［もう一度読み込む］ (docs 0419), not
+//             「まだクラスがありません」, and the assignments are not said to be in no class. The button reads again.
+//   waiting   a notification of みんなの課題 pressed before the classes arrive waits for them (#5483).
 //   archived  「アーカイブ済みのクラス」 switches to the archived cards with ［元に戻す］ (docs 0216),
 //             and ⋮ › アーカイブ on a card asks first (docs 0235).
 //   long      long class names and sections are cut with「…」 on one line.
@@ -127,14 +130,19 @@ const record = (name, ok, detail) => {
 };
 
 // `hold`: a promise the list of assignments waits for (the loading scenario).
-const state = { groups: [], classrooms: [], hold: null };
+// `failGroups`: GET /classroom-groups answers 500. `holdGroups`: a promise it waits for.
+const state = { groups: [], classrooms: [], hold: null, failGroups: false, holdGroups: null, notifications: [] };
 const browser = await chromium.launch({ headless: process.env.HEADLESS !== 'false' });
 const ctx = await browser.newContext({ viewport: VIEWPORT, locale: 'ja-JP' });
 const page = await ctx.newPage();
 page.on('pageerror', (e) => console.log('[pageerror]', e.message));
-await page.route('**/notifications', (r) => r.fulfill({ json: { notifications: [], unreadCount: 0 } }));
+await page.route('**/notifications', (r) => r.fulfill({ json: { notifications: state.notifications, unreadCount: state.notifications.length } }));
 await page.route('**/kick-requests/pending', (r) => r.fulfill({ json: { requests: [] } }));
-await page.route('**/classroom-groups', (r) => r.fulfill({ json: { groups: state.groups } }));
+await page.route('**/classroom-groups', async (r) => {
+    await state.holdGroups;
+    await r.fulfill(state.failGroups ? { status: 500, json: { error: 'stub' } } : { json: { groups: state.groups } });
+});
+await page.route('**/shared-assignments**', (r) => r.fulfill({ json: { assignments: [], items: [] } }));
 await page.route('**/classroom-groups/migrate', (r) => r.fulfill({ json: { migrated: 0 } }));
 const fulfillClassrooms = async (r) => {
     await state.hold;
@@ -295,6 +303,49 @@ try {
     await page.waitForSelector(tid('classroom-class-next-lesson-g1'), { timeout: 10000 });
     const loadedHeights = await cardHeights();
     record('cards keep their height when the assignments arrive', loadingHeights.length === 8 && loadingHeights.join() === loadedHeights.join(), `loading=${loadingHeights.join()} loaded=${loadedHeights.join()}`);
+
+    // failed
+    const has = (id) => page.evaluate((s) => !!document.querySelector(s), tid(id));
+    state.failGroups = true;
+    await openList({ groups: eight, classrooms: withCounts(makeClassrooms(eight)) });
+    await page.waitForSelector(tid('classroom-class-list-failed'), { timeout: 10000 });
+    m = await measure();
+    const failedText = await page.locator(tid('classroom-class-list-failed')).innerText();
+    const wrong = [];
+    for (const id of ['classroom-class-list-empty', 'classroom-ungrouped-list', 'classroom-class-import-hero']) {
+        if (await has(id)) wrong.push(id);
+    }
+    record('classes not read', r6(m) && wrong.length === 0, `text=${failedText.replace(/\s+/g, ' ')} wrong=${wrong.join() || 'none'} ${r6Detail(m)}`);
+    await shot('failed', '0419-teacher-class-list-failed.png');
+    state.failGroups = false;
+    await page.locator(tid('classroom-class-list-reload')).click();
+    await page.waitForSelector(tid('classroom-class-card-g1'), { timeout: 10000 });
+    m = await measure();
+    record('read again', m.cards === 8 && !(await has('classroom-class-list-failed')), r6Detail(m));
+
+    // waiting
+    let groupsArrive;
+    state.holdGroups = new Promise((done) => {
+        groupsArrive = done;
+    });
+    state.notifications = [
+        { notificationId: 'n1', title: 'おすすめに選ばれました', body: '', createdAt: iso(now), link: { kind: 'shared-mine' } },
+    ];
+    // The notifications are read once a day.
+    await page.evaluate(() => localStorage.clear());
+    await openList({ groups: eight, classrooms: withCounts(makeClassrooms(eight)) });
+    await page.locator(tid('classroom-notifications-button')).click();
+    await page.locator(tid('classroom-notification-item-n1')).click();
+    await page.waitForTimeout(500);
+    const waiting = { loading: await has('classroom-class-list-loading-whole'), error: await has('classroom-error') };
+    await shot('waiting');
+    groupsArrive();
+    state.holdGroups = null;
+    await page.waitForSelector(tid('shared-catalog'), { timeout: 10000 }).catch(() => {});
+    const catalog = await has('shared-catalog');
+    record('a notification waits for the classes', waiting.loading && !waiting.error && catalog, JSON.stringify({ ...waiting, catalog }));
+    await shot('waited');
+    state.notifications = [];
 
     // archived
     const withArchived = makeGroups(5).map((g, i) => (i >= 3 ? { ...g, status: 'archived' } : g));

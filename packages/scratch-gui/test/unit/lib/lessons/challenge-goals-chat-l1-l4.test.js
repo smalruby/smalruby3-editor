@@ -432,6 +432,20 @@ describe('the chat lesson 3 goals also pass for the other ways to do the task (#
         expect(await until(run.isSatisfied, 1500)).toBe(true);
     }, 20000);
 
+    // ヒントは、パネルで試すページのあとにスペースキーのページを置く。パネルだけで「できた！」が出ると、最後のページが読めない
+    test('3-2 does not pass with the panel alone, and passes when the space key is pressed after it', async () => {
+        const run = await prepareRun('chat-l3-mesh-signal', 'ja', {
+            code: 'when_key_pressed("space") do\n  broadcast("てをふる")\nend\n',
+            sprites: { Shimacat: 'when_receive("てをふる") do\n  say("やあ！", 2)\nend\n' },
+        });
+        vm = run.vm;
+        await run.ctx.addExtension('meshV2');
+        await run.ctx.partnerPress(0);
+        expect(await until(run.isSatisfied, 1500)).toBe(false);
+        await run.ctx.press(' ');
+        expect(await until(run.isSatisfied, 1500)).toBe(true);
+    }, 20000);
+
     test('swapped names, with the mood of the pair from another node', async () => {
         const run = await prepareRun('chat-l3-mesh-variable', 'ja', {
             code:

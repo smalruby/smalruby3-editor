@@ -142,6 +142,7 @@ async function runCurrentStatusJob(cfg, state, log, deps = {}) {
         const command = process.env.AUTOPILOT_CLAUDE_CMD
             || buildClaudeCommand(cfg.settings, CURRENT_STATUS_PHASE, {
                 extraDirs: [cfg.snapshotDir, tdir, path.join(__dirname, '..')].filter(Boolean),
+                snapshotDir: cfg.snapshotDir,
             });
         const run = deps.runPhase || require('./runner').runPhase;
         log(`current-status: run ${CURRENT_STATUS_SKILL} (artifact ${prev.url ? 'update' : 'create'})`);

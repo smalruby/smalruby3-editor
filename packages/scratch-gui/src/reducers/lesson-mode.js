@@ -5,6 +5,7 @@
 //   startChallenge(id) → pendingChallengeId に入る → 新しい作品（変更があれば確認）
 //   → setup を適用 → openChallenge(id) でレッスンモードに入る
 import { LANGUAGES, findChallenge, isAnswerHidden } from '../lib/lessons/courses';
+import { nextHintPage, prevHintPage, visibleHintPages } from '../lib/lessons/hint-pages';
 import {
     emptyProgress,
     isChallengeCompleted,
@@ -50,6 +51,7 @@ const FOCUS_LESSONS_LIBRARY_START = 'scratch-gui/lesson-mode/FOCUS_LESSONS_LIBRA
 const CLEAR_LESSONS_LIBRARY_FOCUS = 'scratch-gui/lesson-mode/CLEAR_LESSONS_LIBRARY_FOCUS';
 const SET_LIBRARY_ASSIGNMENT_ONLY = 'scratch-gui/lesson-mode/SET_LIBRARY_ASSIGNMENT_ONLY';
 const SET_ROLE = 'scratch-gui/lesson-mode/SET_ROLE';
+const SET_MESH_CONNECTED = 'scratch-gui/lesson-mode/SET_MESH_CONNECTED';
 const SOLVE_PART_QUIZ = 'scratch-gui/lesson-mode/SOLVE_PART_QUIZ';
 const MISS_PART_QUIZ = 'scratch-gui/lesson-mode/MISS_PART_QUIZ';
 const ANSWER_READINESS = 'scratch-gui/lesson-mode/ANSWER_READINESS';
@@ -60,6 +62,8 @@ const MARK_READINESS_OFFERED = 'scratch-gui/lesson-mode/MARK_READINESS_OFFERED';
 const ACTIVATE_DECK = 'scratch-gui/cards/ACTIVATE_DECK';
 
 // ヒントの吹き出しの状態。チャレンジを閉じるたびに最初にもどす（開くときは 1 ページ目を出す）。
+// hintIndex = いまのページの番号（`steps` の番号。飛ばすページ（lib/lessons/hint-pages.js）があっても変わらない。
+// 画面に出す n/N は getCurrentHint の index / count）
 // hintMinimized = 吹き出しを小さくして、課題バーの近くに札（いまのページの番号と見出し）だけを残しているか。
 // 子どもはヒントを読んで操作するときに閉じてしまい、手順を見失っていたので、閉じる代わりに小さくする（#2131）
 const hintClosedState = {
@@ -68,7 +72,7 @@ const hintClosedState = {
     hintMinimized: false,
 };
 
-// ヒントのページ数。steps の後ろに「うまく動かないときは」と「プログラムを入れる」の
+// ヒントのページ数（飛ばすページもふくむ）。steps の後ろに「うまく動かないときは」と「プログラムを入れる」の
 // 最後の手段のページが 1 つ付く（debug も code も無いチャレンジでは付かない）。
 // 読んで作るチャレンジには付けない（「正解のプログラムを確認する」で置き換えると、そのまま動かすだけで
 // 「できた」になるため。答えは 3 ページ目に描くだけ・lib/lessons/read-diagram.js）
@@ -165,6 +169,10 @@ const initialState = {
     openedJapaneseCourseId: null,
     // 日本語でない表示で日本語タブが消えるときに、ルビーにできない書きかけがあったか。あれば、このページでは出し続ける
     isJapaneseTabKept: false,
+    // メッシュにつながっているか（containers/lesson-mode.jsx が VM のイベントから入れる。画面の中だけの一時的な状態で、
+    // 保存しない）。ヒントの「メッシュにつなごう」「役を決めよう」を飛ばすのに使う。レッスンを閉じても消さない
+    // （メッシュの接続はチャレンジを変えても続くため）
+    meshConnected: false,
     // クラスの課題へ進み具合を送ってほしい回数（クラスの画面を開いたとき・#1600）。
     // containers/lesson-progress-sync.jsx が、増えたら送る（取りこぼしの追いつき）
     progressSendRequest: 0,
@@ -204,6 +212,21 @@ const openedRoleState = (challenge, action, state) => {
 const hintCount = (state) => {
     const found = state.challengeId === null ? null : findChallenge(state.challengeId);
     return found ? hintPageCount(found) : 0;
+};
+
+// 出すページを決めるもの（lib/lessons/hint-pages.js の引数）
+const hintPagesOf = (found, state) => ({
+    steps: found.challenge.steps,
+    pageCount: hintPageCount(found),
+    meshConnected: Boolean(state.meshConnected),
+    current: state.hintIndex,
+});
+
+// 「進める」「もどる」で、出すページのうちの次・前へ移る（移る先が無ければ同じ state）
+const moveHint = (state, pageFrom) => {
+    const found = state.challengeId === null ? null : findChallenge(state.challengeId);
+    const hintIndex = found ? pageFrom(hintPagesOf(found, state)) : state.hintIndex;
+    return hintIndex === state.hintIndex ? state : { ...state, hintIndex };
 };
 
 /**
@@ -358,14 +381,12 @@ const reducer = function (state, action) {
                 return state;
             }
             return { ...state, ...hintClosedState };
-        case NEXT_HINT: {
-            if (state.challengeId === null) return state;
-            const last = hintCount(state) - 1;
-            return state.hintIndex >= last ? state : { ...state, hintIndex: state.hintIndex + 1 };
-        }
+        case NEXT_HINT:
+            return moveHint(state, nextHintPage);
         case PREV_HINT:
-            if (state.challengeId === null || state.hintIndex <= 0) return state;
-            return { ...state, hintIndex: state.hintIndex - 1 };
+            return moveHint(state, prevHintPage);
+        case SET_MESH_CONNECTED:
+            return state.meshConnected === action.connected ? state : { ...state, meshConnected: action.connected };
         case MARK_CHALLENGE_COMPLETED: {
             // 別のタブが起動後に書いた分を消さないよう、localStorage の最新と合わせてから足す
             const stored = loadProgress();
@@ -563,6 +584,13 @@ const setLessonRole = (role, { roleSource = null, rolePair } = {}) => ({
     rolePair,
 });
 
+/**
+ * メッシュにつながった・切れた（ヒントの、要らないページを飛ばすため）。いま読んでいるページは変わらない。
+ * @param {boolean} connected - つながっているか。
+ * @returns {object} action。
+ */
+const setMeshConnected = (connected) => ({ type: SET_MESH_CONNECTED, connected: Boolean(connected) });
+
 const closeLesson = () => ({ type: CLOSE_LESSON });
 
 /**
@@ -758,9 +786,10 @@ const getLessonDnclModeAllowed = (state) => {
 /**
  * ヒントの吹き出しの状態（見た目は吹き出しの実装が作る）。
  * @param {object} state - Redux の state。
- * @returns {?{visible: boolean, minimized: boolean, index: number, count: number, step: ?object, spotlight: boolean,
- *   lastResort: boolean, debug: Array<object>, code: ?(string|object), session: number}}
- *   レッスンモードでなければ null。`step` はいまのヒント（最後の手段のページでは null）。
+ * @returns {?{visible: boolean, minimized: boolean, index: number, stepIndex: number, count: number, step: ?object,
+ *   spotlight: boolean, lastResort: boolean, debug: Array<object>, code: ?(string|object), session: number}}
+ *   レッスンモードでなければ null。`index` と `count` は画面に出す番号（0 から）と総数で、飛ばしたページは入らない。
+ *   `stepIndex` は `steps` の番号で、同じページなら変わらない（ページが変わったかを見るときに使う）。`step` はいまのヒント（最後の手段のページでは null）。
  *   `spotlight` はこのページで周りを暗くするか（はじめて開いたチャレンジ、かつ `step.spotlight`）。
  *   `session` はチャレンジを開いた回数（吹き出しの key。開き直したら中の状態を捨てる）。
  *   `lastResort` は最後の手段のページ（`debug` = うまく動かないときは、`code` = プログラムを入れる）か。
@@ -771,12 +800,14 @@ const getCurrentHint = (state) => {
     const { hintVisible, hintIndex, hintMinimized, hintSession, hintSpotlight } = state.scratchGui.lessonMode;
     const { steps, debug } = found.challenge;
     const step = steps[hintIndex] || null;
+    const pages = visibleHintPages(hintPagesOf(found, state.scratchGui.lessonMode));
     return {
         visible: hintVisible,
         // 小さくして札だけを残しているか（visible とは同時に true にならない）
         minimized: Boolean(hintMinimized) && !hintVisible,
-        index: hintIndex,
-        count: hintPageCount(found),
+        index: pages.indexOf(hintIndex),
+        stepIndex: hintIndex,
+        count: pages.length,
         step,
         spotlight: hintSpotlight && Boolean(step && step.spotlight),
         lastResort: hasLastResort(found) && hintIndex === steps.length,
@@ -822,6 +853,7 @@ export {
     isAskingRubyLine,
     getCurrentRole,
     setLessonRole,
+    setMeshConnected,
     getLessonAllowedBlocks,
     getLessonDnclModeAllowed,
     getCurrentHint,

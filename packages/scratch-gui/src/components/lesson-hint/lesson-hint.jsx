@@ -465,6 +465,7 @@ const LessonHint = ({
     noPalette = false,
     note = null,
     onPrev,
+    page = index,
     reading = false,
     ruby = null,
     scratchBlocks,
@@ -507,7 +508,7 @@ const LessonHint = ({
         reading,
         vm,
         balloonRef,
-        [index, blocksXml, renderedTick, hasDiagram, wrongPlaceTip, ruby, fit.key],
+        [page, blocksXml, renderedTick, hasDiagram, wrongPlaceTip, ruby, fit.key],
     );
     // 絵が字の読める大きさ（0.55 倍）で入らないページは、場所を広げる（Ruby と並べるページは縦に重ね、絵だけのページは
     // 吹き出しを広げる）。広げたあとの幅で判断し直すと行ったり来たりするので、ページと使える幅ごとに 1 回だけ、ふつうの
@@ -515,7 +516,7 @@ const LessonHint = ({
     // 窓の高さを変えたとき（吹き出しは下、パネルは上にそろうので、低くすると近づく）も決め直す。生徒が動かしたあとは、
     // 動かした場所で決める（draggedRef）
     const pageKey = JSON.stringify([
-        index,
+        page,
         blocksXml,
         ruby,
         hasDiagram,
@@ -615,7 +616,7 @@ const LessonHint = ({
     ]);
     // 「正解のプログラムを確認する」を押して、置き換えてよいかを確かめているところか（ページが変わったらやめる）
     const [confirming, setConfirming] = useState(false);
-    useEffect(() => setConfirming(false), [index, lastResort]);
+    useEffect(() => setConfirming(false), [page, lastResort]);
     // 確認を開いたら、やめる方にフォーカスを置く（Enter を続けて押して、取り消せない置き換えをしないように）。
     // やめたら、押したボタンにフォーカスを戻す（デザインシステムの「警告と確認の使い分け」）
     const cancelInsertRef = useRef(null);
@@ -938,6 +939,7 @@ LessonHint.propTypes = {
     // 場所（target）の中の指す 1 つのもの（lib/lessons/hint-targets.js の HINT_FOCUS）。見つからなければ target を指す
     focus: PropTypes.shape({ kind: PropTypes.string.isRequired }),
     hasCode: PropTypes.bool,
+    // 画面に出す番号（0 から）。前のページが飛ばされると、同じページでも変わる
     index: PropTypes.number.isRequired,
     // 「プログラムを入れる」を試して失敗したときのわけ（変換のエラーの文言）
     insertErrors: PropTypes.arrayOf(PropTypes.string),
@@ -960,6 +962,8 @@ LessonHint.propTypes = {
     onInsertCode: PropTypes.func,
     onNext: PropTypes.func.isRequired,
     onPrev: PropTypes.func.isRequired,
+    // ページを見分ける番号（同じページなら変わらない。getCurrentHint の stepIndex）。無ければ index
+    page: PropTypes.number,
     // 図を読むページか。パレットを隠さないためにステージを指して右に寄せているだけで、ステージを押すページではないので、
     // グループの置き場所（左下 = パレットの上）を使わない（#4975）
     reading: PropTypes.bool,

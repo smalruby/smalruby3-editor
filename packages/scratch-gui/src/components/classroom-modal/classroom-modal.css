@@ -4391,6 +4391,14 @@ $seat-tile-min: 36px;
     color: $color-text-muted;
 }
 
+/* クラスを読めなかったとき（#5483）: 空の文と同じ場所に、文と［もう一度読み込む］を横に並べる。 */
+.class-list-failed {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: $space-medium;
+}
+
 /* クラスのカード（EPIC #1956 Q4）: 低めのカードを 4 列。8 クラスが 1300×600 の 1 画面に入る。
    9 クラス目からはこの一覧の枠の中だけがスクロールする（R6 の例外）。 */
 .class-cards {

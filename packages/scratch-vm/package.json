@@ -86,6 +86,7 @@
     "arraybuffer-loader": "1.0.8",
     "atob": "2.1.2",
     "aws-appsync": "^4.1.10",
+    "aws-appsync-subscription-link": "^2.4.3",
     "btoa": "1.2.1",
     "canvas-toBlob": "1.0.0",
     "chroma-js": "^3.1.2",

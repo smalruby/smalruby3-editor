@@ -682,6 +682,7 @@ const TeacherClassList = ({
     onCreateClassWithAssignment,
     onCreateFormOpened,
     onOpenUngrouped,
+    onReloadGroups,
     onSelectGroup,
     onShowEvaluation,
     onShowGoogleCourses,
@@ -732,6 +733,11 @@ const TeacherClassList = ({
     );
     const [archiving, setArchiving] = useState(false);
     const titleRef = useRef(null);
+    // The button goes away while the classes are read again: the focus stays on the screen.
+    const handleReloadGroups = useCallback(() => {
+        if (titleRef.current) titleRef.current.focus();
+        onReloadGroups();
+    }, [onReloadGroups]);
     // Where the focus goes when the archive confirmation closes: back to the card's ⋮ when
     // it was cancelled, to the title when the class was archived (its card is gone).
     const focusAfterArchiveRef = useRef(null);
@@ -1021,7 +1027,33 @@ const TeacherClassList = ({
                     </div>
                 ) : groupsLoaded ? (
                     <React.Fragment>
-                        {activeGroups.length === 0 && !leadsWithImport ? (
+                        {groupsKnown ? null : (
+                            // 読めなかった: クラスが無いのかは分からないので、「まだクラスがありません」と言わない（#5483）。
+                            <div
+                                className={styles.classListFailed}
+                                data-testid="classroom-class-list-failed"
+                                role="alert"
+                            >
+                                <p className={styles.classListEmpty}>
+                                    <FormattedMessage
+                                        defaultMessage="Could not load your classes."
+                                        description="On the class list, in place of the classes, when they could not be read (#5483)"
+                                        id="gui.classroom.classList.loadFailed"
+                                    />
+                                </p>
+                                <ClassroomButton
+                                    dataTestId="classroom-class-list-reload"
+                                    onClick={handleReloadGroups}
+                                >
+                                    <FormattedMessage
+                                        defaultMessage="Load again"
+                                        description="Button that reads the classes again after they could not be read (#5483)"
+                                        id="gui.classroom.classList.reload"
+                                    />
+                                </ClassroomButton>
+                            </div>
+                        )}
+                        {groupsKnown && activeGroups.length === 0 && !leadsWithImport ? (
                             <p className={styles.classListEmpty} data-testid="classroom-class-list-empty">
                                 <FormattedMessage
                                     defaultMessage={'No classes yet. Press "Create a class" to get started.'}
@@ -1030,7 +1062,7 @@ const TeacherClassList = ({
                                 />
                             </p>
                         ) : null}
-                        {ungrouped.length > 0 ? (
+                        {groupsKnown && ungrouped.length > 0 ? (
                             <div className={styles.ungroupedSection} data-testid="classroom-ungrouped-list">
                                 <p className={styles.teacherViewHint}>
                                     <FormattedMessage
@@ -1124,6 +1156,8 @@ TeacherClassList.propTypes = {
     /** The dialog asked for by `openCreateForm` is open: the next visit starts without it. */
     onCreateFormOpened: PropTypes.func,
     onOpenUngrouped: PropTypes.func.isRequired,
+    /** Reads the classes again after a failure (`groupsKnown` is false). */
+    onReloadGroups: PropTypes.func,
     onSelectGroup: PropTypes.func.isRequired,
     onShowEvaluation: PropTypes.func,
     onShowGoogleCourses: PropTypes.func,

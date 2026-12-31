@@ -30,6 +30,7 @@ autopilot は、複数の GitHub Issue を Claude が**並行**して
 | [`review.md`](review.md) | implement→review の自動ディスパッチ（自己レビュー） ／ レビューは `.claude/rules` 準拠 + Must/Question/FYI 分類（#921） ／ Review 解除後の自動遷移（address-review に一本化・#815） ／ DoD — headless 確認と headful 引き継ぎ（#891 / #821） ／ 引き継ぎのトリガと生成（daemon の tick ステップ・限定ケース） ／ 報告の出口（ホスト Claude → 人間） ／ merge は独立した「前進シグナル」 ／ closed-issue → Project Close 整合（#843 Fix B） ／ PR 側の状態可視化（Issue のみ Project 管理 + PR は投影） |
 | [`worker.md`](worker.md) | worker 設定（フェーズ別 model / effort・追加ディレクトリ）と起動時スナップショット ／ 許可プロンプトで停止しない — `auto` モード + プロンプトを読んで答える ／ Claude runner の堅牢性 ／ worker の端末（herdr / tmux）と、止まった worker の扱い ／ しくみ ／ 送り直しの決まり ／ blocked のとき（止めずに続ける） ／ 設定（settings.json） ／ herdr の入れ方（devcontainer） ／ 調べたこと（herdr 0.9.5） ／ Bot 権限外パス（workflows 等）は push しない（人間へ返す） ／ 手元の lint は変えたファイルだけ（`bin/lint-changed`） |
 | [`github-api.md`](github-api.md) | GitHub API レート制限対策 ／ Project の項目を REST＋ETag で読む（#2698） ／ Project の一覧を短い間にくり返し取らない（#2705） ／ 終わった項目を Project でアーカイブする（#2706） ／ API の呼び出しの記録（#2697） ／ tick が遅いとき（調べ方と対処） |
+| [`prompts.md`](prompts.md) | 手順書・決まり・スキルの地図 ／ worker が起動時に読み込むもの ／ トークンの測り方 ／ ブラッシュアップの手順 |
 | [`worktree.md`](worktree.md) | worktree（Issue ごとの隔離作業場） |
 | [`daemon.md`](daemon.md) | daemon（常駐・本番運用） ／ 起動 ／ 監視（Web モニタ） ／ 書き込みの守り（127.0.0.1・合言葉・Origin / Host） ／ 停止 ／ 認証の無人運用（auto-pause と回復） ／ 人間の一時停止は再起動をまたいで残る ／ Claude 使用量の auto-pause と強制再開 ／ CLI（単発フェーズ実行・動作確認） ／ テスト |
 

@@ -55,6 +55,7 @@ const baseProps = () => ({
     onShowCompleted: jest.fn(),
     onOpenChallenge: jest.fn(),
     onOpenStuduinoLessonGuard: jest.fn(),
+    onSetMeshConnected: jest.fn(),
     onSetRole: jest.fn(),
     onRequestNewProject: jest.fn(),
     onShowHint: jest.fn(),
@@ -123,6 +124,26 @@ describe('LessonMode container', () => {
     test('renders nothing outside lesson mode', () => {
         const { queryByTestId } = renderLessonMode(baseProps());
         expect(queryByTestId('lesson-task-bar')).not.toBeInTheDocument();
+    });
+
+    test('tells the reducer when the mesh connects and disconnects (to pass over hint pages)', () => {
+        const listeners = {};
+        const extension = { connectionState: 'disconnected' };
+        const vm = {
+            extensionManager: { isExtensionLoaded: () => true },
+            runtime: { peripheralExtensions: { meshV2: extension } },
+            on: (name, fn) => (listeners[name] = fn),
+            removeListener: jest.fn(),
+        };
+        const props = { ...baseProps(), vm };
+        renderLessonMode(props);
+        expect(props.onSetMeshConnected).toHaveBeenLastCalledWith(false);
+        extension.connectionState = 'connected';
+        act(() => listeners.PERIPHERAL_CONNECTED());
+        expect(props.onSetMeshConnected).toHaveBeenLastCalledWith(true);
+        extension.connectionState = 'error';
+        act(() => listeners.PERIPHERAL_DISCONNECTED());
+        expect(props.onSetMeshConnected).toHaveBeenLastCalledWith(false);
     });
 
     test('renders the task bar in lesson mode and leaves it with the "try another challenge" button', () => {

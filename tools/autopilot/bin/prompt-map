@@ -1,0 +1,59 @@
+#!/usr/bin/env node
+'use strict';
+/**
+ * prompt-map — worker が読む手順書・決まりの大きさと、実際に使ったトークンを表にする（読むだけ）。
+ *
+ *   tools/autopilot/bin/prompt-map                 大きさの表（トークンの目安）
+ *   tools/autopilot/bin/prompt-map --usage [日数]  直近の worker の記録から、フェーズごとの中央値（既定 3 日）
+ *
+ * 使い方と直し方は docs/autopilot/prompts.md。ライセンス: MIT（tools/autopilot/LICENSE）。
+ */
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { WORKER_PHASES, WORKER_RULES, excludedRules, renderRuleGuide } = require('../src/worker-rules');
+const { renderSizeTable, summarizeTranscript, renderUsageTable } = require('../src/prompt-map');
+
+const ROOT = path.join(__dirname, '..', '..', '..');
+const PROMPTS = path.join(ROOT, 'tools', 'autopilot', 'prompts');
+const read = (file) => fs.readFileSync(file, 'utf8');
+
+/** 直近 days 日の worker の記録を集計する */
+function usage(days) {
+    const projects = path.join(process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude'), 'projects');
+    const since = Date.now() - days * 86400000;
+    const runs = [];
+    for (const dir of fs.readdirSync(projects).filter((d) => d.includes('autopilot-worktrees-issue-'))) {
+        for (const f of fs.readdirSync(path.join(projects, dir)).filter((n) => n.endsWith('.jsonl'))) {
+            const file = path.join(projects, dir, f);
+            if (fs.statSync(file).mtimeMs < since) continue;
+            const run = summarizeTranscript(read(file));
+            if (run) runs.push(run);
+        }
+    }
+    return runs;
+}
+
+if (process.argv[2] === '--usage') {
+    const days = Number(process.argv[3] || 3);
+    if (!(days > 0)) {
+        console.error('usage: prompt-map [--usage [days]]');
+        process.exit(1);
+    }
+    console.log(renderUsageTable(usage(days)));
+} else {
+    const claudeMd = read(path.join(ROOT, 'CLAUDE.md')).length;
+    const ruleChars = Object.fromEntries(Object.keys(WORKER_RULES).map((r) => [r, read(path.join(ROOT, '.claude', 'rules', r)).length]));
+    const prompt = (phase) => read(path.join(PROMPTS, `autopilot-${phase}.md`));
+    console.log(renderSizeTable({
+        phases: WORKER_PHASES,
+        baseChars: (phase) => {
+            const excluded = excludedRules(phase);
+            return claudeMd + renderRuleGuide(phase).length
+                + Object.keys(ruleChars).filter((r) => !excluded.includes(r)).reduce((n, r) => n + ruleChars[r], 0);
+        },
+        promptChars: (phase) => prompt(phase).length,
+        parts: (phase) => [...new Set([...prompt(phase).matchAll(/`parts\/([\w-]+)\.md`/g)].map((m) => m[1]))]
+            .map((name) => ({ name, chars: read(path.join(PROMPTS, 'parts', `${name}.md`)).length })),
+    }));
+}
