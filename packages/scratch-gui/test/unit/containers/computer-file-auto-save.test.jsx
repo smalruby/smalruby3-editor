@@ -5,8 +5,11 @@ import React from 'react';
 import { Provider } from 'react-redux';
 import { combineReducers, createStore } from 'redux';
 import ComputerFileAutoSave from '../../../src/containers/computer-file-auto-save.jsx';
+import ComputerFilePrompts from '../../../src/containers/computer-file-prompts.jsx';
 import { AUTO_SAVE_DELAY_MS } from '../../../src/lib/computer-file-autosave';
+import { holdSavingWhile } from '../../../src/lib/project-loader-utils';
 import RubyToBlocksConverterHOC from '../../../src/lib/ruby-to-blocks-converter-hoc.jsx';
+import { saveBeforeReplace } from '../../../src/lib/save-before-replace';
 import { detachSaveTarget, getSaveTargetController } from '../../../src/lib/save-target';
 import alertsReducer from '../../../src/reducers/alerts';
 import googleDriveFileReducer from '../../../src/reducers/google-drive-file';
@@ -99,6 +102,7 @@ describe('ComputerFileAutoSave', () => {
         renderWithIntl(
             <Provider store={store}>
                 <ComputerFileAutoSave />
+                <ComputerFilePrompts />
             </Provider>,
         );
         controller = getSaveTargetController(vm);
@@ -252,5 +256,128 @@ describe('ComputerFileAutoSave', () => {
         expect(targetCodeToBlocks).toHaveBeenCalledTimes(2);
         await converter.apply();
         expect(nextApply).toHaveBeenCalledTimes(1);
+    });
+
+    // #5854: 作品 A のファイルに、読み込みの途中の空の作品を書かない
+    describe('#5854: while another project is loading', () => {
+        const hide = () =>
+            act(async () => {
+                Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' });
+                document.dispatchEvent(new Event('visibilitychange'));
+                await jest.advanceTimersByTimeAsync(0);
+            });
+
+        afterEach(() => {
+            delete document.visibilityState;
+        });
+
+        beforeEach(() => {
+            targetCodeToBlocks.mockResolvedValue({ result: true, errors: [], apply: jest.fn(async () => {}) });
+        });
+
+        test('neither the timer nor hiding the tab writes the file', async () => {
+            act(() => {
+                vm.emit('PROJECT_CHANGED');
+            });
+            let finish;
+            const loading = holdSavingWhile(vm, () => new Promise((resolve) => (finish = resolve)));
+            await waitDelay();
+            await hide();
+            expect(handle.contents).toEqual([]);
+            vm.runtime.emit('PROJECT_LOADED');
+            finish();
+            await loading;
+            await waitDelay();
+            expect(handle.contents).toEqual([]);
+        });
+
+        test('a change left when the loading ends is saved 30 seconds later', async () => {
+            act(() => {
+                vm.emit('PROJECT_CHANGED');
+            });
+            const loading = holdSavingWhile(vm, () => Promise.reject(new Error('cancelled')));
+            await expect(loading).rejects.toThrow('cancelled');
+            await waitDelay();
+            expect(handle.contents).toEqual(['sb3']);
+        });
+    });
+
+    describe('#5854: moving on to the next challenge', () => {
+        beforeEach(() => {
+            targetCodeToBlocks.mockResolvedValue({ result: true, errors: [], apply: jest.fn(async () => {}) });
+        });
+
+        const moveOn = () =>
+            act(async () => {
+                await saveBeforeReplace(vm);
+                vm.saveProjectSb3.mockImplementation(async () => 'next');
+                vm.runtime.emit('PROJECT_LOADED');
+                await jest.advanceTimersByTimeAsync(0);
+            });
+
+        test('nothing to save: does not make the caller wait', () => {
+            expect(saveBeforeReplace(vm)).toBeNull();
+        });
+
+        test('writes the project before the move to its file, not the next one', async () => {
+            act(() => {
+                vm.emit('PROJECT_CHANGED');
+            });
+            await moveOn();
+            await waitDelay();
+            expect(handle.contents).toEqual(['sb3']);
+            expect(shownAlertIds(store)).toEqual([]);
+        });
+
+        test('is written after the save already running', async () => {
+            const gate = {};
+            gate.promise = new Promise((resolve) => (gate.open = resolve));
+            const create = handle.createWritable.getMockImplementation();
+            handle.createWritable.mockImplementationOnce(async () => {
+                await gate.promise;
+                return create();
+            });
+            vm.saveProjectSb3.mockImplementationOnce(async () => 'old');
+            act(() => {
+                vm.emit('PROJECT_CHANGED');
+            });
+            await waitDelay();
+            act(() => {
+                vm.emit('PROJECT_CHANGED');
+            });
+            const saving = saveBeforeReplace(vm);
+            await act(async () => {
+                await saving;
+                gate.open();
+                await jest.advanceTimersByTimeAsync(0);
+            });
+            expect(handle.contents).toEqual(['old', 'sb3']);
+        });
+
+        test('tells when the project data cannot be made', async () => {
+            vm.saveProjectSb3.mockImplementationOnce(() => {
+                throw new Error('cannot serialize');
+            });
+            act(() => {
+                vm.emit('PROJECT_CHANGED');
+            });
+            await moveOn();
+            expect(handle.contents).toEqual([]);
+            expect(shownAlertIds(store)).toEqual(['computerFileSaveFailed']);
+        });
+
+        test('tells when it could not be written, and the notice stays after the move', async () => {
+            // 自動保存が止まっていた（ほかで変わった）ファイル
+            handle.lastModified = 500;
+            act(() => {
+                vm.emit('PROJECT_CHANGED');
+            });
+            await waitDelay();
+            expect(shownAlertIds(store)).toEqual(['computerFileAutoSaveConflict']);
+            await moveOn();
+            await waitDelay();
+            expect(handle.contents).toEqual([]);
+            expect(shownAlertIds(store)).toEqual(['computerFileSaveFailed']);
+        });
     });
 });

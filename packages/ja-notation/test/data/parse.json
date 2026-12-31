@@ -1183,6 +1183,26 @@
     ],
     "same": [
         {
+            "title": "operators of two characters written with full-width ones",
+            "ja": "もし x！＝1 または x＝＝2 または x＞=3 または x<＝4 ならば:\n    y ＋= 1\nz = 7 ／／ 2",
+            "as": "もし x != 1 または x == 2 または x >= 3 または x <= 4 ならば:\n    y += 1\nz = 7 // 2"
+        },
+        {
+            "title": "a long vowel mark or a hyphen typed for a minus sign",
+            "ja": "x = ー1\ny = a ー 1\nz = ‐データー1",
+            "as": "x = -1\ny = a - 1\nz = -データー1"
+        },
+        {
+            "title": "an array wrapped after a comma goes on to its closing bracket, also without line numbers",
+            "ja": "Data = [5, 21, 10,\n        33, 40,\n        26]\nx = Data[1]",
+            "as": "Data = [5, 21, 10, 33, 40, 26]\nx = Data[1]"
+        },
+        {
+            "title": "a call wrapped in a block, with a comment on a wrapped line",
+            "ja": "i を 0 から 2 まで 1 ずつ増やしながら繰り返す:\n    表示する(\"a\", i, # c\n        \"b\",\n    \"d\")\n    x = i",
+            "as": "i を 0 から 2 まで 1 ずつ増やしながら繰り返す:\n    表示する(\"a\", i, \"b\", \"d\") # c\n    x = i"
+        },
+        {
             "title": "`//` and `÷` are the same",
             "ja": "x = a + b // 2",
             "as": "x = a + b ÷ 2"
@@ -1404,6 +1424,39 @@
         }
     ],
     "errors": [
+        {
+            "title": "a missing space: もしx>1ならば:",
+            "ja": "もしx>1ならば:\n    y = 1",
+            "errors": [
+                { "code": "syntax", "message": "「もし」の後ろに空白を入れてください", "line": 1, "column": 0 }
+            ]
+        },
+        {
+            "title": "a missing space: もし x>yならば:",
+            "ja": "もし x>yならば:\n    y = 1",
+            "errors": [
+                { "code": "syntax", "message": "「ならば」の前に空白を入れてください", "line": 1, "column": 5 }
+            ]
+        },
+        {
+            "title": "a missing space: もし x>1かつy>2ならば:",
+            "ja": "もし x>1かつy>2ならば:\n    z = 1",
+            "errors": [
+                { "code": "syntax", "message": "「かつ」の前と後ろに空白を入れてください", "line": 1, "column": 6 }
+            ]
+        },
+        {
+            "title": "a missing space: iを0から9まで1ずつ増やしながら繰り返す:",
+            "ja": "iを0から9まで1ずつ増やしながら繰り返す:\n    x = i",
+            "errors": [
+                {
+                    "code": "syntax",
+                    "message": "「を」「から」「まで」の前と後ろに空白を入れてください",
+                    "line": 1,
+                    "column": 0
+                }
+            ]
+        },
         {
             "title": "a closing line with no block",
             "ja": "を実行する",
@@ -1935,6 +1988,14 @@
                     "line": 2,
                     "column": 4
                 }
+            ]
+        },
+        {
+            "title": "a bracket that is not closed is an error on its line, and the lines after it are read",
+            "ja": "x = 乱数(1, 6\ny = 2 +\nz = 3",
+            "errors": [
+                { "code": "syntax", "message": "「)」が要ります", "line": 1, "column": 0 },
+                { "code": "syntax", "message": "式が要ります", "line": 2, "column": 0 }
             ]
         }
     ]

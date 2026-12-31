@@ -543,6 +543,7 @@ src/lib/*
 !src/lib/prism-parser.js
 !src/lib/project-loader-utils.js
 !src/lib/save-target.js
+!src/lib/save-before-replace.js
 !src/lib/computer-file.js
 !src/lib/open-computer-file.js
 !src/lib/save-project-to-computer.js
@@ -1092,6 +1093,7 @@ test/unit/containers/*
 !test/unit/containers/classroom-teacher-modal-hide-memory.test.jsx
 !test/unit/containers/classroom-teacher-work-bar.test.jsx
 !test/unit/containers/google-drive-saver-hoc.test.jsx
+!test/unit/containers/google-drive-saver-replace.test.jsx
 !test/unit/containers/google-drive-loader-hoc-alerts.test.jsx
 !test/unit/containers/google-admin-policy-notice.test.jsx
 !test/unit/containers/google-drive-state-management.test.jsx

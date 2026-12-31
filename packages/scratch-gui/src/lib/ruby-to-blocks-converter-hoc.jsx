@@ -186,7 +186,7 @@ const RubyToBlocksConverterHOC = function (WrappedComponent) {
                 try {
                     const applied = await originalApply(...args);
                     state.applied = { target: ruby.target, code: ruby.code };
-                    this.props.convertedRubyCodeState();
+                    this.props.convertedRubyCodeState(ruby.code);
                     // The lessons count "edited in the Ruby tab and run" (Issue #3042): the
                     // program written in Japanese is not the Ruby tab.
                     if (!this.props.dnclMode) emitRubyEditApplied(this.props.vm);
@@ -266,7 +266,7 @@ const RubyToBlocksConverterHOC = function (WrappedComponent) {
     });
 
     const mapDispatchToProps = (dispatch) => ({
-        convertedRubyCodeState: () => dispatch(convertedRubyCode()),
+        convertedRubyCodeState: (code) => dispatch(convertedRubyCode(code)),
         onActivateRubyTab: (japanese) => dispatch(activateTab(japanese ? JAPANESE_TAB_INDEX : RUBY_TAB_INDEX)),
         onHighlightTarget: (id) => dispatch(highlightTarget(id)),
         onShowConvertJapaneseErrorAlert: () => showAlertWithTimeout(dispatch, 'convertJapaneseError'),

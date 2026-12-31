@@ -77,6 +77,8 @@ const reducer = function (state, action) {
                 markers: action.markers,
             });
         case CONVERTED_RUBYCODE:
+            // What was typed during the conversion is not in the blocks yet: it is still to be converted
+            if (typeof action.code === 'string' && action.code !== state.code) return state;
             return Object.assign({}, state, {
                 modified: false,
                 errors: [],
@@ -126,9 +128,15 @@ const updateRubyCodeErrors = function (errors) {
     };
 };
 
-const convertedRubyCode = function () {
+/**
+ * The Ruby was made into blocks.
+ * @param {string} [code] - The Ruby that was converted. When the code is another one by now, it stays modified.
+ * @returns {object} The action.
+ */
+const convertedRubyCode = function (code) {
     return {
         type: CONVERTED_RUBYCODE,
+        code: code,
     };
 };
 
