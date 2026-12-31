@@ -2,8 +2,14 @@ import { keyPadOf, usedKeysOf } from '../../../src/play/project-keys.js';
 
 const field = (name, value) => ({ fields: { [name]: [value, null] }, inputs: {} });
 const hat = (key) => ({ opcode: 'event_whenkeypressed', ...field('KEY_OPTION', key) });
-const project = (...targets) => ({ targets: targets.map((blocks) => ({ blocks })) });
-const pressed = (input) => ({ opcode: 'sensing_keypressed', fields: {}, inputs: { KEY_OPTION: input } });
+const flag = { opcode: 'event_whenflagclicked', fields: {}, inputs: {} };
+const project = (...targets) => ({ targets: targets.map((blocks) => ({ blocks: { flag, ...blocks } })) });
+const pressed = (input, parent = 'flag') => ({
+    opcode: 'sensing_keypressed',
+    parent,
+    fields: {},
+    inputs: { KEY_OPTION: input },
+});
 
 describe('usedKeysOf', () => {
     test('finds the keys of every sprite and the stage, once each', () => {
@@ -37,6 +43,21 @@ describe('usedKeysOf', () => {
     test('gives the space key to a work that takes any key only', () => {
         expect(usedKeysOf(project({ a: hat('any') })).keys).toEqual(['space']);
         expect(usedKeysOf(project({ a: hat('any'), b: hat('w') })).keys).toEqual(['W']);
+    });
+
+    test('leaves out the blocks that are not under a hat, as they never run', () => {
+        const work = project({
+            a: pressed([1, [10, 'x']], null),
+            b: { opcode: 'control_if', parent: null },
+            c: pressed([3, [12, 'key', 'id']], 'b'),
+            d: pressed([1, [10, 'y']], 'e'),
+            e: { opcode: 'control_if', parent: 'f' },
+            f: { opcode: 'control_start_as_clone', parent: null },
+            // 拡張機能のブロックは、「〜とき」かどうかが分からないので、動くとみなす
+            g: { opcode: 'meshV2_whenConnected', parent: null },
+            h: pressed([1, [10, 'z']], 'g'),
+        });
+        expect(usedKeysOf(work)).toEqual({ keys: ['Y', 'Z'], unknown: false });
     });
 
     test('finds the keys of makey makey', () => {

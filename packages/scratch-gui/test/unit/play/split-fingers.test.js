@@ -1,4 +1,4 @@
-import { fireEvent } from '@testing-library/react';
+import { createEvent, fireEvent } from '@testing-library/react';
 import { getEventXY } from '../../../src/lib/touch-utils.js';
 import splitFingers from '../../../src/play/split-fingers.js';
 
@@ -51,6 +51,21 @@ describe('splitFingers', () => {
             ['mousemove', 20],
             ['mouseup', 30],
         ]);
+    });
+
+    // 速く動かすと、ステージの端で止まらずに外へ出る。端まで動いたことにするのは VM（マウスで動かすラケットなど）
+    test('gives the stage a real mouse that went out of it, but not the mouse made from a finger', () => {
+        const point = (type, pointerType) => {
+            const event = createEvent[type](button);
+            Object.defineProperty(event, 'pointerType', { value: pointerType });
+            fireEvent(button, event);
+        };
+        point('pointerMove', 'mouse');
+        fireEvent.mouseMove(button, { buttons: 0, clientX: 500 });
+        expect(seen).toEqual([['mousemove', 500]]);
+        point('pointerDown', 'touch');
+        fireEvent.mouseMove(button, { buttons: 0, clientX: 510 });
+        expect(seen).toHaveLength(1);
     });
 
     test('lifts the finger of the stage when the phone cancels the touch', () => {

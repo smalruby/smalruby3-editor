@@ -448,6 +448,10 @@ try {
         await wait(200);
         check('本物のキーボードでも動く', (await valueOf('key')) === 'true');
         await tab.keyboard.up('Space');
+        await tab.mouse.move(440, 200);
+        await tab.mouse.move(620, 200);
+        await wait(200);
+        check('本物のマウスがステージの外へ速く出ると、端まで動く', (await valueOf('mouse')) === '240', await valueOf('mouse'));
 
         await openWork(await makeKeyWork([3, [12, 'key', 'key'], 'menu']));
         const unknownKeys = await tab.locator('[data-testid^="play-key-"]').count();
@@ -461,7 +465,29 @@ try {
                 .map(([text]) => text));
         check('文字盤のボタンは、44px より小さくなく、画面に収まる', small.length === 0, small.join());
         await tabShot('keyboard');
+        const [spaceOnKeyboard, keysBehind] = [
+            await tab.getByTestId('play-keyboard').getByTestId('play-key-space').count(),
+            await tab.getByTestId('play-key-up-arrow').count(),
+        ];
+        check('文字盤にスペースがあり、うしろのボタンは出ない', spaceOnKeyboard === 1 && keysBehind === 0);
         await tab.getByTestId('play-keyboard-close').tap();
+        check('とじると、左右のボタンに戻る', await tab.getByTestId('play-key-up-arrow').isVisible());
+
+        // 文字盤を開いているあいだに質問される。つながっていないブロックのキー（x）は出ない
+        await openWork(await makeWork({
+            flag: { opcode: 'event_whenflagclicked', next: 'wait' },
+            wait: { opcode: 'control_wait_until', parent: 'flag', next: 'ask', inputs: { CONDITION: [2, 'pressed'] } },
+            pressed: { opcode: 'sensing_keypressed', parent: 'wait', inputs: { KEY_OPTION: [3, [12, 'key', 'key'], [10, '0']] } },
+            ask: { opcode: 'sensing_askandwait', parent: 'wait', inputs: { QUESTION: [1, [10, 'なに?']] } },
+            loose: { opcode: 'sensing_keypressed', inputs: { KEY_OPTION: [1, [10, 'あ']] } },
+        }, { variables: ['key'] }));
+        check('つながっていないブロックのキーは出ない', (await tab.getByTestId('play-key-あ').count()) === 0);
+        await tab.getByTestId('play-keyboard-open').tap();
+        await tab.getByTestId('play-key-0').tap({ delay: 200 });
+        const askWhileTyping = tab.getByRole('button', { name: 'なに? — おして こたえる' });
+        await askWhileTyping.waitFor({ timeout: 5000 }).catch(() => {});
+        check('質問が来たら文字盤が閉じ、答えるボタンが見える',
+            (await askWhileTyping.isVisible()) && (await tab.getByTestId('play-keyboard').count()) === 0);
 
         // 使うキーが多い作品
         const manyKeys = [...'abcdefgh', 'space', 'up arrow'];

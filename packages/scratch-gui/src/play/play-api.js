@@ -32,14 +32,14 @@ const post = async (share, action) => {
 };
 
 /**
- * 題を受け取る（作品はまだ受け取らない）。
+ * まだ開けるか（期限・やめた など）を確かめる。［はじめる］を押したときに使う。
  * @param {{id: string}|{code: string}} share - QR コードの値か合言葉。
  * @returns {Promise<{projectName: string, expiresAt: string}>} 作品の題と期限。
  */
 const openPlayShare = (share) => post(share, 'open');
 
 /**
- * ［はじめる］。作品を受け取る URL（短い時間だけ使える）を受け取る。
+ * 題と、作品を受け取る URL（短い時間だけ使える）を受け取る。ページを開いたときに使う。
  * @param {{id: string}|{code: string}} share - QR コードの値か合言葉。
  * @returns {Promise<{projectName: string, projectUrl: string}>} 作品の題と URL。
  */

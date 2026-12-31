@@ -116,7 +116,30 @@ describe('KeyPad', () => {
         expect(presses.press).toHaveBeenCalledWith(1, 'Q');
         expect(screen.getByRole('button', { name: '0' })).toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'エンター' })).toBeInTheDocument();
+        // 文字盤の下になる左右のボタンは出さず、スペースは文字盤の中に出す
+        expect(screen.getAllByRole('button', { name: 'スペース' })).toHaveLength(1);
+        expect(screen.getByTestId('play-keyboard')).toContainElement(
+            screen.getByRole('button', { name: 'スペース' }),
+        );
+        expect(screen.queryByRole('button', { name: '上向き矢印' })).not.toBeInTheDocument();
         fireEvent.click(screen.getByRole('button', { name: 'とじる' }));
         expect(screen.queryByRole('button', { name: 'Q' })).not.toBeInTheDocument();
+        expect(screen.getByRole('button', { name: '上向き矢印' })).toBeInTheDocument();
+    });
+
+    test('closes the keyboard when a question comes, as it covers the button to answer', () => {
+        const element = (questionId) => (
+            <IntlProvider locale="ja" messages={messages}>
+                <KeyPad pad={{ ...pad, keyboard: true }} presses={makePresses()} questionId={questionId} />
+            </IntlProvider>
+        );
+        const { rerender } = render(element(null));
+        fireEvent.click(screen.getByRole('button', { name: '文字盤' }));
+        rerender(element(1));
+        expect(screen.queryByTestId('play-keyboard')).not.toBeInTheDocument();
+        // 質問のあいだも、文字盤を出しなおせる。答えたあとも、そのまま使える
+        fireEvent.click(screen.getByRole('button', { name: '文字盤' }));
+        rerender(element(null));
+        expect(screen.getByTestId('play-keyboard')).toBeInTheDocument();
     });
 });

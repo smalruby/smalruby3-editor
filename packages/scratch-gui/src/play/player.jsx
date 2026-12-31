@@ -67,7 +67,7 @@ const PlayerStage = ({ keyPad, store, usesConsole }) => {
                     <AnswerBar key={question.id} question={question.text} onAnswer={handleAnswer} />
                 )}
             </div>
-            <KeyPad pad={keyPad} presses={presses} />
+            <KeyPad pad={keyPad} presses={presses} questionId={question.text === null ? null : question.id} />
         </>
     );
 };

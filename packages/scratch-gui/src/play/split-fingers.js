@@ -10,6 +10,7 @@
 const splitFingers = (stage) => {
     const { body } = document;
     let pressedOutside = false;
+    let byMouse = false;
 
     // ステージには、ステージに触った指だけを見せる
     const narrowTouches = (event) => {
@@ -19,12 +20,17 @@ const splitFingers = (stage) => {
     const stopOutside = (event) => {
         if (!stage.contains(event.target)) event.stopPropagation();
     };
-    // ボタンを押したあとに、ブラウザが作るマウスのイベントも止める。ステージから引いてきた本物のマウスは通す
+    // 指が作るマウスのイベントと、本物のマウスのイベントは、直前の pointer のイベントで見分ける
+    const notePointer = (event) => {
+        byMouse = event.pointerType === 'mouse';
+    };
+    // ボタンを押したあとに、ブラウザが作るマウスのイベントも止める。本物のマウスは、ステージの外へ出ても通す
+    // （止めると、速く動かしたときに、ステージの端まで届かない）
     const notePress = (event) => {
         pressedOutside = !stage.contains(event.target);
     };
     const stopMouseOutside = (event) => {
-        if (pressedOutside || (event.type === 'mousemove' && event.buttons === 0)) stopOutside(event);
+        if (pressedOutside || (event.type === 'mousemove' && event.buttons === 0 && !byMouse)) stopOutside(event);
         if (event.type === 'mouseup') pressedOutside = false;
     };
     // `stage.jsx` は touchcancel を見ないので、押したままにならないように、離したことにする
@@ -42,6 +48,8 @@ const splitFingers = (stage) => {
         ['touchmove', stopOutside, false],
         ['touchend', stopOutside, false],
         ['touchcancel', liftCancelled, false],
+        ['pointerdown', notePointer, true],
+        ['pointermove', notePointer, true],
         ['mousedown', notePress, true],
         ['mousemove', stopMouseOutside, false],
         ['mouseup', stopMouseOutside, false],

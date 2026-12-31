@@ -284,7 +284,7 @@ One Tap に頼ると 1 回目のクリックが何も起こさない。Google �
 | `POST` | `/classrooms/{id}/play-share/{shareId}/complete` | 同上 | 確定。`uploadUrl` に PUT したあとに呼ぶ → `{shareId, code, projectName, expiresAt}`。`shareId` が QR に入れる値、`code` が合言葉。ファイルが無ければ 409、出し直した・やめたあとは 404。2 回呼んでも期限は延びない |
 | `DELETE` | `/classrooms/{id}/play-share` | 同上 | 自分が見せているものをやめる（無くても 204）。移った先の課題からでもやめられる |
 | `POST` | `/play/open`・`/play/code/open` | 不要 | `{id}` か `{code}` で開く → `{projectName, expiresAt}` |
-| `POST` | `/play/start`・`/play/code/start` | 不要 | ［はじめる］。同じ確かめのあと、`projectUrl`（2 分だけ使える S3 の URL）も返す |
+| `POST` | `/play/start`・`/play/code/start` | 不要 | 同じ確かめのあと、`projectUrl`（2 分だけ使える S3 の URL）も返す |
 
 ### Google Classroom 連携 (ID Token + Access Token)
 

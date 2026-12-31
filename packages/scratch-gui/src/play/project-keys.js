@@ -2,7 +2,7 @@
 const ARROWS = ['up arrow', 'left arrow', 'right arrow', 'down arrow'];
 const NAMED_KEYS = [...ARROWS, 'space', 'enter'];
 
-/** 画面の文字盤の並び。最後の行には、Enter と［とじる］も置く（key-pad.jsx）。 */
+/** 画面の文字盤の並び。最後の行には、スペース・Enter と［とじる］も置く（key-pad.jsx）。 */
 const KEYBOARD_ROWS = ['1234567890', 'QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'].map((row) => [...row]);
 
 /** 1 列に置ける行の数（最低の画面 667 x 320 で、44px のボタンが［最初から］の下に収まる数）。 */
@@ -20,6 +20,21 @@ const keyName = (value) => {
     const key = String(value ?? '');
     if (NAMED_KEYS.includes(key)) return key;
     return key.startsWith(' ') ? 'space' : key.slice(0, 1).toUpperCase();
+};
+
+const CORE_BLOCK = /^(motion|looks|sound|event|control|sensing|operator|data|argument)_/;
+const CORE_HAT = /^(event_when|control_start_as_clone$)/;
+
+/**
+ * 「〜とき」につながっていて、動くことがあるブロックか。拡張機能と「定義」の下は、動くとみなす。
+ * @param {object} blocks - そのスプライトのブロック。
+ * @param {object} block - ブロック。
+ * @returns {boolean} 置いてあるだけのブロックなら false。
+ */
+const canRun = (blocks, block) => {
+    let top = block;
+    while (blocks[top.parent]) top = blocks[top.parent];
+    return CORE_HAT.test(top.opcode) || !CORE_BLOCK.test(top.opcode);
 };
 
 /**
@@ -58,7 +73,10 @@ const usedKeysOf = (project) => {
             ),
     };
     for (const { blocks = {} } of project.targets || []) {
-        for (const block of Object.values(blocks)) readers[block?.opcode]?.(blocks, block);
+        for (const block of Object.values(blocks)) {
+            const read = readers[block?.opcode];
+            if (read && canRun(blocks, block)) read(blocks, block);
+        }
     }
     if (any && keys.size === 0) keys.add('space');
     return { keys: [...keys], unknown };

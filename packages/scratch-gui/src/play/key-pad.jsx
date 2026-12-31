@@ -142,13 +142,18 @@ const useKeyboardAndRelease = (presses) => {
  * @param {object} props - props。
  * @param {object} props.pad - 何をどこに出すか（project-keys.js の `keyPadOf`）。
  * @param {object} props.presses - 押したキーの記録（key-presses.js）。
+ * @param {?number} [props.questionId] - いまの質問の番号。質問が無ければ null。
  * @returns {React.ReactElement} ボタン。
  */
-const KeyPad = ({ pad, presses }) => {
+const KeyPad = ({ pad, presses, questionId = null }) => {
     const [keyboardOpen, setKeyboardOpen] = useState(false);
     const openKeyboard = useCallback(() => setKeyboardOpen(true), []);
     const closeKeyboard = useCallback(() => setKeyboardOpen(false), []);
     useKeyboardAndRelease(presses);
+    // 文字盤は、ステージの下の［おして こたえる］を隠すので、質問が来たら閉じる
+    useEffect(() => {
+        if (questionId !== null) setKeyboardOpen(false);
+    }, [questionId]);
 
     const keyButton = (key, className) => (
         <KeyButton className={className} key={key} keyName={key} presses={presses} />
@@ -159,6 +164,36 @@ const KeyPad = ({ pad, presses }) => {
         return classNames(styles.column, { [styles.raisedColumn]: rows <= RAISED_ROWS });
     };
     const columnKey = (key) => keyButton(key, key.length > 1 ? styles.wideKey : null);
+    // 文字盤は左右のボタンに重なるので、開いているあいだは文字盤だけを出す
+    if (keyboardOpen) {
+        return (
+            <div className={styles.keyboard} data-testid="play-keyboard">
+                {KEYBOARD_ROWS.map((row, index) => (
+                    <div className={styles.keyboardRow} key={row[0]}>
+                        {row.map((key) => keyButton(key))}
+                        {index === KEYBOARD_ROWS.length - 1 ? (
+                            <>
+                                {keyButton('space', styles.keyboardWideKey)}
+                                {keyButton('enter', styles.keyboardWideKey)}
+                                <button
+                                    className={classNames(styles.key, styles.keyboardWideKey, styles.closeKey)}
+                                    data-testid="play-keyboard-close"
+                                    type="button"
+                                    onClick={closeKeyboard}
+                                >
+                                    <FormattedMessage
+                                        defaultMessage="Close"
+                                        description="Button that hides the keyboard on the phone page"
+                                        id="gui.play.closeKeyboard"
+                                    />
+                                </button>
+                            </>
+                        ) : null}
+                    </div>
+                ))}
+            </div>
+        );
+    }
     return (
         <>
             {pad.arrows.length > 0 ? (
@@ -186,32 +221,6 @@ const KeyPad = ({ pad, presses }) => {
                     ) : null}
                 </div>
             ) : null}
-            {keyboardOpen ? (
-                <div className={styles.keyboard} data-testid="play-keyboard">
-                    {KEYBOARD_ROWS.map((row, index) => (
-                        <div className={styles.keyboardRow} key={row[0]}>
-                            {row.map((key) => keyButton(key))}
-                            {index === KEYBOARD_ROWS.length - 1 ? (
-                                <>
-                                    {keyButton('enter', styles.keyboardWideKey)}
-                                    <button
-                                        className={classNames(styles.key, styles.keyboardWideKey, styles.closeKey)}
-                                        data-testid="play-keyboard-close"
-                                        type="button"
-                                        onClick={closeKeyboard}
-                                    >
-                                        <FormattedMessage
-                                            defaultMessage="Close"
-                                            description="Button that hides the keyboard on the phone page"
-                                            id="gui.play.closeKeyboard"
-                                        />
-                                    </button>
-                                </>
-                            ) : null}
-                        </div>
-                    ))}
-                </div>
-            ) : null}
         </>
     );
 };
@@ -228,6 +237,7 @@ KeyPad.propTypes = {
         release: PropTypes.func,
         releaseAll: PropTypes.func,
     }).isRequired,
+    questionId: PropTypes.number,
 };
 
 export default KeyPad;
