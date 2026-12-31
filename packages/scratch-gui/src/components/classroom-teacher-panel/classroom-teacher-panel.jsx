@@ -15,6 +15,7 @@ import SeatColorLegend, {
     seatColorKind,
 } from '../classroom-modal/seat-color-legend.jsx';
 import styles from './classroom-teacher-panel.css';
+import { PanelMeshBox, PanelMeshTag, meshStatusShape } from './panel-mesh.jsx';
 
 const messages = defineMessages({
     seatedHint: {
@@ -244,6 +245,7 @@ PanelKickRequest.propTypes = {
  * @param {Array<object>} props.seats - mini grid cells (buildPanelSeats)
  * @param {?object} props.lesson - lesson summary of a lesson assignment (panelLessonSummary +
  *   submitWork), null otherwise
+ * @param {?object} props.mesh - who is on the mesh (useClassroomMeshStatus), null when the class does not use it
  * @param {Array<object>} props.kickRequests - pending requests of this assignment
  * @param {Array<string>} props.busyIds - request ids with an action in flight
  * @param {boolean} props.loading - a manual refresh is running
@@ -271,6 +273,7 @@ const ClassroomTeacherPanel = ({
     summary,
     seats,
     lesson,
+    mesh,
     kickRequests,
     busyIds,
     loading,
@@ -411,6 +414,7 @@ const ClassroomTeacherPanel = ({
                                                 />
                                             </span>
                                         )}
+                                        {mesh ? <PanelMeshTag mesh={mesh} /> : null}
                                         {/* 退室依頼は数の札でも知らせる（一覧は下。#1964） */}
                                         {kickRequests.length > 0 ? (
                                             <span
@@ -448,6 +452,7 @@ const ClassroomTeacherPanel = ({
                                             </span>
                                         </div>
                                     ) : null}
+                                    {mesh ? <PanelMeshBox mesh={mesh} /> : null}
                                     <div className={styles.grid} data-testid="classroom-teacher-panel-grid">
                                         {seats.map((seat, i) => {
                                             const tile = lesson ? lesson.tiles[i] : null;
@@ -604,6 +609,7 @@ ClassroomTeacherPanel.propTypes = {
         tiles: PropTypes.arrayOf(PropTypes.object),
     }),
     loading: PropTypes.bool,
+    mesh: meshStatusShape,
     minimized: PropTypes.bool,
     panelRef: PropTypes.oneOfType([PropTypes.func, PropTypes.object]),
     position: PropTypes.shape({ x: PropTypes.number, y: PropTypes.number }).isRequired,

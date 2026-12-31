@@ -14,4 +14,12 @@ const TEACHER_NOTIFICATIONS_STORAGE_KEY = 'smalruby:classroomNotifications';
 /** 総合評価の設定（containers/use-overall-grade-settings.js）。後ろにクラスの groupId が付く。 */
 const OVERALL_GRADE_STORAGE_PREFIX = 'smalruby:classroomOverallGrade:';
 
-export { OVERALL_GRADE_STORAGE_PREFIX, TEACHER_NOTIFICATIONS_STORAGE_KEY, TEACHER_PANEL_POSITION_STORAGE_KEY };
+/** メッシュを使った課題の印（lib/classroom-mesh-status.js）。これだけは sessionStorage に置く（タブごと・その日だけ）。 */
+const CLASSROOM_MESH_SEEN_STORAGE_KEY = 'smalruby:classroomMeshSeen';
+
+export {
+    CLASSROOM_MESH_SEEN_STORAGE_KEY,
+    OVERALL_GRADE_STORAGE_PREFIX,
+    TEACHER_NOTIFICATIONS_STORAGE_KEY,
+    TEACHER_PANEL_POSITION_STORAGE_KEY,
+};
