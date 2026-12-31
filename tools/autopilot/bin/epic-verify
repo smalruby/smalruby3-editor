@@ -42,8 +42,8 @@ async function run(dir, bodyFile, write) {
     if (!criteria.length) throw new Error(`${bodyFile} に「## 受け入れ基準」の表が無い`);
     const stories = v.storyIds(body);
     const ids = [...stories, ...criteria.map((c) => c.id)];
-    // AI が決めたこと（b1・D1 など）の番号は、一緒に書いてよい。ストーリーか基準の番号が 1 つは要る
-    const known = (id) => ids.includes(id) || /^[a-zD]\d+$/.test(id);
+    // AI が決めたこと（b1・D1 など。基準の番号が D の EPIC では E1）の番号は、一緒に書いてよい。ストーリーか基準の番号が 1 つは要る
+    const known = (id) => ids.includes(id) || /^[a-zDE]\d+$/.test(id);
     const names = new Set();
     for (const s of SCENES) {
         if (names.has(s.name)) throw new Error(`同じ名前の場面が 2 つある: ${s.name}`);
