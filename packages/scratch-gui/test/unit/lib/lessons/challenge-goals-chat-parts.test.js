@@ -400,6 +400,20 @@ describe('the phrases of the course "chat-wo-tsukurou" on a real VM', () => {
         const { ctx } = await prepareRun(id, locale, codes, { role });
         vm = ctx.vm;
         const words = (ja) => (role === ROLES.SHIMACAT ? swapRoleText(ja) : ja);
+        const changeSent = (from, to) => {
+            vm.runtime.targets.forEach(({ blocks }) =>
+                Object.values(blocks._blocks)
+                    .filter((block) => block.opcode === 'event_broadcast_menu')
+                    .filter((block) => block.fields.BROADCAST_OPTION.value === from)
+                    .forEach((block) => {
+                        const variable = vm.runtime.getTargetForStage().lookupBroadcastByInputValue(to);
+                        block.fields.BROADCAST_OPTION.value = to;
+                        block.fields.BROADCAST_OPTION.id = variable ? variable.id : null;
+                        blocks.resetCache();
+                    }),
+            );
+            vm.runtime.emitProjectChanged();
+        };
         return {
             ctx,
             isDone: (ja) => ctx.doneWords().includes(words(ja)),
@@ -409,21 +423,9 @@ describe('the phrases of the course "chat-wo-tsukurou" on a real VM', () => {
                 await ctx.partnerPress(button);
                 await sleep(100);
             },
-            // 送る ▼ を直す
-            fix: () => {
-                vm.runtime.targets.forEach(({ blocks }) =>
-                    Object.values(blocks._blocks)
-                        .filter((block) => block.opcode === 'event_broadcast_menu')
-                        .filter((block) => block.fields.BROADCAST_OPTION.value === theirs)
-                        .forEach((block) => {
-                            const variable = vm.runtime.getTargetForStage().lookupBroadcastByInputValue(mine);
-                            block.fields.BROADCAST_OPTION.value = mine;
-                            block.fields.BROADCAST_OPTION.id = variable ? variable.id : null;
-                            blocks.resetCache();
-                        }),
-                );
-                vm.runtime.emitProjectChanged();
-            },
+            // 送る ▼ を直す・まちがえる
+            fix: () => changeSent(theirs, mine),
+            mistake: () => changeSent(mine, theirs),
         };
     };
     const sendTheirs = (code, mine, theirs) => code.replaceAll(`broadcast("${mine}")`, `broadcast("${theirs}")`);
@@ -480,6 +482,30 @@ describe('the phrases of the course "chat-wo-tsukurou" on a real VM', () => {
             await sleep(100);
             expect(run.isDone(send)).toBe(true);
             expect(run.isDone(receive)).toBe(false);
+        },
+        20000,
+    );
+
+    // 一度正しく送ったあとで ▼ をまちがえたときも、直すまで「まだ」（自分の画面で動くように見えるので、変えてしまいやすい）
+    test.each(PAIRS.flatMap(([id, send]) => Object.values(ROLES).map((role) => [id, role, send])))(
+        '%s (%s): the phrase of sending goes back when the right name is changed to the wrong one',
+        async (id, role, send) => {
+            const run = await preparePair(id, 'ja', role, (code) => code);
+            await run.click();
+            await sleep(100);
+            expect(run.isDone(send)).toBe(true);
+
+            run.mistake();
+            await run.click();
+            await run.fromPartner();
+            expect(run.isDone(send)).toBe(false);
+            expect(run.ctx.isSatisfied()).toBe(false);
+
+            run.fix();
+            await sleep(100);
+            expect(run.isDone(send)).toBe(true);
+            await run.fromPartner();
+            expect(await until(run.ctx.isSatisfied, 4000)).toBe(true);
         },
         20000,
     );

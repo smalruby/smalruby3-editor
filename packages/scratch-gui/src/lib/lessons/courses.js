@@ -4374,7 +4374,8 @@ const chatL5Partner = (change = {}) => ({ ...chatL4PairPartner(), ...change });
 const CHAT_READ_MESSAGE = chatL5Values('myRead').concat(chatL5Values('partnerRead'));
 const CHAT_STAMP_MESSAGE = chatL5Values('myStamp').concat(chatL5Values('partnerStamp'));
 // 5-1・5-5 の、押したスクリプトで自分の合図を送った。役の自分の名前か、相手の名前でも、それを自分の作品で受け取って
-// いなければよい（役を選ばずに、名前を入れかえて作った作品）。相手の合図がもう届いていれば、どちらの名前でもよい（#5934）
+// いなければよい（役を選ばずに、名前を入れかえて作った作品）。自分の名前を送ったあとで、相手の名前を送って自分で受け取る
+// 形に変えたら「まだ」に戻す。相手の合図がもう届いていれば、どちらの名前でもよい（#5934）
 const sendsMine = (mine, theirs) => {
     const goalFor = (own, other) => {
         const names = [...chatL5Values(own), ...chatL5Values(other)];
@@ -4383,12 +4384,13 @@ const sendsMine = (mine, theirs) => {
             trigger: CLICK_TRIGGER,
             blocks: [{ opcode: CHAT_SEND_OPCODES, args: { BROADCAST_OPTION: messageMatcher(values) } }],
         });
+        const notEchoed = { type: 'notEchoed', message: chatL5Values(other), from: names };
         return [
             {
                 type: 'anyOf',
                 options: [
-                    [sends(chatL5Values(own))],
-                    [sends(names), { type: 'notEchoed', message: chatL5Values(other), from: names }],
+                    [sends(chatL5Values(own)), { ...notEchoed, sending: true }],
+                    [sends(names), notEchoed],
                 ],
             },
         ];

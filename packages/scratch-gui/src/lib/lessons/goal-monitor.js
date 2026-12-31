@@ -161,7 +161,13 @@ export const takeSnapshot = (vm, baselineCostumes, baselinePositions = {}, ui = 
         ui,
         koshien: readKoshienPlayer(koshienState),
         variables,
-        receivedMessages: receivedMessageNames(runtime),
+        // 全部のブロックを見るので、条件（notEchoed）が読むときだけ調べる（判定はほぼ毎 step 走る）
+        get receivedMessages() {
+            return receivedMessageNames(runtime);
+        },
+        get sentMessages() {
+            return sentMessageNames(runtime);
+        },
         isExtensionLoaded: (id) =>
             Boolean(extensionManager && typeof extensionManager.isExtensionLoaded === 'function') &&
             extensionManager.isExtensionLoaded(id),

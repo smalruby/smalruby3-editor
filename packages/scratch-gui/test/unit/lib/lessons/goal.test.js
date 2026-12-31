@@ -272,6 +272,23 @@ describe('uses', () => {
         ]);
     });
 
+    test('notEchoed with sending fails only while this project both sends and receives the message (#5934)', () => {
+        const goal = [
+            { type: 'notEchoed', message: ['Theirs', 'theirs_en'], from: ['Mine', 'Theirs'], sending: true },
+        ];
+        const project = (sentMessages, receivedMessages) => snapshot({ sentMessages, receivedMessages });
+        const facts = createFacts();
+        expect(satisfied(goal, facts, project(['Mine'], ['Theirs']))).toBe(true);
+        expect(satisfied(goal, facts, project(['theirs_en'], ['Theirs']))).toBe(true);
+        expect(satisfied(goal, facts, project(['Mine', 'theirs'], ['Theirs']))).toBe(false);
+        recordStart(facts, { trigger: received('Theirs'), targetId: 'cat' });
+        expect(satisfied(goal, facts, project(['Theirs'], ['Theirs']))).toBe(true);
+        expect(validateGoal(goal)).toEqual([]);
+        expect(validateGoal([{ ...goal[0], sending: 'yes' }])).toEqual([
+            'goal[0]: notEchoed.sending must be true or false',
+        ]);
+    });
+
     test('uses with not looks at the newest run of the trigger only (#1645)', () => {
         const goal = [
             {
