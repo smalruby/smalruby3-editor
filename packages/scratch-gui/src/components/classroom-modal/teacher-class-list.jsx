@@ -4,7 +4,7 @@
  * "Create a class" dialog (same shape as Google Classroom's: the class fields
  * only — assignments are made inside the class) and the class settings screen
  * (name / year / section / student count / class-level co-teachers /
- * generative AI and Rubytee / archive).
+ * generative AI and Rubytee / showing works on a phone / archive).
  */
 import classNames from 'classnames';
 import PropTypes from 'prop-types';
@@ -29,6 +29,7 @@ import { useHideStore, useKeptState } from '../../lib/kept-state.js';
 import { LoadingStatus, LoadingWhole } from '../loading/loading.jsx';
 import ClassAiSettings from './class-ai-settings.jsx';
 import ClassAiStudentPreview from './class-ai-student-preview.jsx';
+import ClassPlayShareSetting from './class-play-share-setting.jsx';
 import ClassroomButton from './classroom-button.jsx';
 import styles from './classroom-modal.css';
 import ErrorDisplay from './error-display.jsx';
@@ -223,6 +224,9 @@ export const ClassSettingsForm = ({ group, isLoading, onCancel, onUpdateGroup, s
     const [coTeachers, setCoTeachers] = useKeptState(kept, 'coTeachers', group.coTeacherEmails || []);
     const [newCoTeacher, setNewCoTeacher] = useKeptState(kept, 'newCoTeacher', '');
     const [aiDraft, setAiDraft] = useKeptState(kept, 'aiDraft', () => draftFromGroup(group));
+    // 「作品をスマホで見せる」 (EPIC #5707). A class without it reads as off.
+    const storedPlayShare = group.playShare?.enabled === true;
+    const [playShare, setPlayShare] = useKeptState(kept, 'playShare', storedPlayShare);
     // Archiving asks for confirmation (issue #1051: an accidental one-click
     // archive was the original support inquiry). Unarchiving stays immediate.
     const [confirmingArchive, setConfirmingArchive] = useState(false);
@@ -289,9 +293,22 @@ export const ClassSettingsForm = ({ group, isLoading, onCancel, onUpdateGroup, s
         if (count > 0) {
             updates.studentCount = count;
         }
+        if (playShare !== storedPlayShare) updates.playShare = { enabled: playShare };
         onUpdateGroup(group.groupId, updates);
         onCancel();
-    }, [name, year, section, studentCount, coTeachers, aiDraft, onUpdateGroup, group, onCancel]);
+    }, [
+        name,
+        year,
+        section,
+        studentCount,
+        coTeachers,
+        aiDraft,
+        playShare,
+        storedPlayShare,
+        onUpdateGroup,
+        group,
+        onCancel,
+    ]);
 
     const handleSave = useCallback(
         (e) => {
@@ -394,6 +411,12 @@ export const ClassSettingsForm = ({ group, isLoading, onCancel, onUpdateGroup, s
                     isLoading={isLoading}
                     rubyteeUnconfirmed={isRubyteeUnconfirmed(group)}
                     onChange={setAiDraft}
+                />
+                <ClassPlayShareSetting
+                    changed={playShare !== storedPlayShare}
+                    enabled={playShare}
+                    isLoading={isLoading}
+                    onChange={setPlayShare}
                 />
                 {confirmingArchive ? (
                     <p

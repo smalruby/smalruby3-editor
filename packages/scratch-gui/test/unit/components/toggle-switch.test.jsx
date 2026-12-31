@@ -11,7 +11,11 @@ import configureStore from 'redux-mock-store';
 import ToggleSwitch, { SwitchTrack } from '../../../src/components/toggle-switch/toggle-switch.jsx';
 import vmListenerHOC from '../../../src/lib/vm-listener-hoc.jsx';
 
-jest.mock('../../../src/components/toggle-switch/toggle-switch.css', () => ({ switch: 'switch', small: 'small' }));
+jest.mock('../../../src/components/toggle-switch/toggle-switch.css', () => ({
+    switch: 'switch',
+    small: 'small',
+    form: 'form',
+}));
 
 const srcDir = path.resolve(__dirname, '../../../src/components');
 
@@ -25,6 +29,11 @@ describe('ToggleSwitch', () => {
         expect(sw).toHaveAttribute('aria-checked', 'true');
         expect(sw).toHaveAttribute('title', '縦に広げます');
         expect(sw.querySelector('[aria-hidden="true"]')).toBeInTheDocument();
+    });
+
+    test('has the size of a setting of a form', () => {
+        render(<ToggleSwitch label="設定" size="form" />);
+        expect(screen.getByRole('switch')).toHaveClass('switch', 'form');
     });
 
     test('says it is off when the state is not given', () => {

@@ -3139,6 +3139,36 @@ export default {
     'gui.dnclPasteReport.autoCorrectOff': 'Auto replace: off',
 
     // The phone page that plays a shared work (/play/, docs/play/README.md)
+    'gui.menuBar.playShare': 'Show your work on a phone…',
+    'gui.playShare.title': 'Show your work on a phone',
+    'gui.playShare.stage': 'The stage now',
+    'gui.playShare.qr': 'QR code',
+    'gui.playShare.question': 'Are there any names, photos of faces,{br}or pictures by other people in it?',
+    'gui.playShare.explanation':
+        'Anyone who reads the QR code can open this work.{br}It can be opened for 1 hour only.',
+    'gui.playShare.issue': 'No, there are not. Show the QR code',
+    'gui.playShare.preparing': 'Getting it ready…',
+    'gui.playShare.cancel': 'Stop and fix the work',
+    'gui.playShare.scan': 'Have it read with the camera of a phone',
+    'gui.playShare.codeHelp': 'If it cannot be read, open {address} on the phone and type this code.',
+    'gui.playShare.until': 'It can be used until {time}',
+    'gui.playShare.reopened':
+        'Showing “{name}” as it was when the QR code was made. To show it after changes, stop it and make a new one.',
+    'gui.playShare.stop': 'Stop showing it',
+    'gui.playShare.close': 'Close',
+    'gui.playShare.stopped': 'Stopped showing it.',
+    'gui.playShare.ended': 'The QR code shown before cannot be used any more.',
+    'gui.playShare.error.tooLarge': 'The project is too large (up to 10MB). Remove some costumes or sounds.',
+    'gui.playShare.error.network': 'Could not connect. Check the internet connection and press it again.',
+    'gui.playShare.error.disabled': 'This is turned off in the class settings now.',
+    'gui.playShare.error.session': 'Join the class again, and then show it.',
+    'gui.playShare.error.teacherSession':
+        'Your login has expired. Log in again from class management, and then show it.',
+    'gui.playShare.error.ended': 'This assignment has ended, so it cannot be shown.',
+    'gui.playShare.error.failed': 'It did not work. Wait a moment and press it again.',
+    'gui.classroom.classPlayShare.label': 'Show works on a phone',
+    'gui.classroom.classPlayShare.note':
+        'Students can show the works they made to their family on a phone with a QR code. Anyone who has the QR code can open the work, for 1 hour only. When this is turned off, it cannot be opened any more at once.',
     'gui.play.title': 'A work made with Smalruby',
     'gui.play.unavailable': 'This cannot be opened now',
     'gui.play.askAgain': 'Ask the person who made it to show the QR code again.',

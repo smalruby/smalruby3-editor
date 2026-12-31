@@ -536,6 +536,28 @@ describe('TeacherClassList', () => {
         expect(document.querySelector('[data-testid="classroom-class-settings-g1"]')).not.toBeInTheDocument();
     });
 
+    // 「作品をスマホで見せる」（EPIC #5707 A1）
+    test.each([
+        ['a class without the setting', {}, 'false', true],
+        ['a class with it off', { playShare: { enabled: false } }, 'false', true],
+        ['a class with it on', { playShare: { enabled: true } }, 'true', false],
+    ])('switches showing works on a phone and saves it only when changed (%s)', (_name, stored, shown, next) => {
+        const onUpdateGroup = jest.fn();
+        renderList({ groups: [group(stored)], onUpdateGroup });
+        const byTestId = (id) => document.querySelector(`[data-testid="${id}"]`);
+        fireEvent.click(byTestId('classroom-class-settings-open-g1'));
+        expect(byTestId('classroom-class-play-share')).toHaveAttribute('aria-checked', shown);
+        expect(byTestId('classroom-class-play-share-unsaved')).toBeNull();
+        fireEvent.click(byTestId('classroom-class-settings-save'));
+        expect(onUpdateGroup.mock.calls[0][1]).not.toHaveProperty('playShare');
+
+        fireEvent.click(byTestId('classroom-class-settings-open-g1'));
+        fireEvent.click(byTestId('classroom-class-play-share'));
+        expect(byTestId('classroom-class-play-share-unsaved')).toBeInTheDocument();
+        fireEvent.click(byTestId('classroom-class-settings-save'));
+        expect(onUpdateGroup.mock.calls[1][1].playShare).toEqual({ enabled: next });
+    });
+
     test('saves the class AI settings once the conditions are confirmed, with the preview beside the form', () => {
         const onUpdateGroup = jest.fn();
         renderList({ onUpdateGroup });

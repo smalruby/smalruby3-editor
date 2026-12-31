@@ -2255,6 +2255,34 @@ export default {
     'gui.dnclPasteReport.autoCorrectOff': 'じどうちかん：オフ',
 
     // The phone page that plays a shared work (/play/, docs/play/README.md)
+    'gui.menuBar.playShare': 'さくひんをスマホでみせる…',
+    'gui.playShare.title': 'さくひんをスマホでみせる',
+    'gui.playShare.stage': 'いまのステージ',
+    'gui.playShare.qr': 'QR コード',
+    'gui.playShare.question': 'なまえやかおのしゃしん、{br}ほかのひとのえは、はいっていませんか?',
+    'gui.playShare.explanation':
+        'QR コードをよんだひとは、だれでもこのさくひんをひらけます。{br}ひらけるのは 1 じかんだけです。',
+    'gui.playShare.issue': 'はいっていない。QR コードをだす',
+    'gui.playShare.preparing': 'じゅんびしています…',
+    'gui.playShare.cancel': 'やめて、さくひんをなおす',
+    'gui.playShare.scan': 'スマホのカメラでよんでもらおう',
+    'gui.playShare.codeHelp': 'よめないときは、スマホで {address} をひらいて、このあいことばをいれます。',
+    'gui.playShare.until': '{time} までつかえます',
+    'gui.playShare.reopened':
+        '「{name}」をみせています。QR コードをだしたあとになおしたところははいっていません。なおしたさくひんは、みせるのをやめてからだしなおします。',
+    'gui.playShare.stop': 'みせるのをやめる',
+    'gui.playShare.close': 'とじる',
+    'gui.playShare.stopped': 'みせるのをやめました。',
+    'gui.playShare.ended': 'まえの QR コードは、つかえなくなりました。',
+    'gui.playShare.error.tooLarge': 'さくひんがおおきすぎます（10MB まで）。コスチュームやおとをへらしてください。',
+    'gui.playShare.error.network':
+        'つながりませんでした。インターネットにつながっているかたしかめて、もういちどおしてください。',
+    'gui.playShare.error.disabled': 'いまは、クラスのせっていできりになっています。',
+    'gui.playShare.error.session': 'クラスにさんかしなおしてから、だしてください。',
+    'gui.playShare.error.teacherSession':
+        'せんせいのログインがきれました。クラスかんりでログインしなおしてから、だしてください。',
+    'gui.playShare.error.ended': 'このかだいはおわっているので、だせません。',
+    'gui.playShare.error.failed': 'うまくいきませんでした。すこしまって、もういちどおしてください。',
     'gui.play.title': 'スモウルビーのさくひん',
     'gui.play.unavailable': 'いまは、ひらけません',
     'gui.play.askAgain': 'つくったひとに、もういちど QR コードをだしてもらってください。',

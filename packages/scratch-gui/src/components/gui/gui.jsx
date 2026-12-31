@@ -59,6 +59,7 @@ import ClassroomLeaveWatcher from '../../containers/classroom-leave-watcher.jsx'
 import ClassroomWelcomeBackAutoOpen from '../../containers/classroom-welcome-back-auto-open.jsx';
 import ClassroomTeacherKickAlerts from '../../containers/classroom-teacher-kick-alerts.jsx';
 import ClassroomTeacherPanel from '../../containers/classroom-teacher-panel.jsx';
+import PlayShareModal from '../../containers/play-share-modal.jsx';
 import ClassroomPeerPanel from '../../containers/classroom-peer-panel.jsx';
 import ClassroomSubmitReminder from '../../containers/classroom-submit-reminder.jsx';
 import ClassroomTeacherModalHost from '../../containers/classroom-teacher-modal-host.jsx';
@@ -670,6 +671,8 @@ const GUIComponent = props => {
                         <ClassroomTeacherPanel />
                     </ClassroomTeacherIntl>
                     <ClassroomPeerPanel />
+                    {/* 「ファイル」メニューの「作品をスマホで見せる…」の窓（開いているときだけ描く） */}
+                    <PlayShareModal />
                     <ClassroomSubmitReminder />
                     <ClassroomLeaveWatcher />
                     {/* 開いたあとは隠して残す（作品を開いて戻ったとき、元の画面と採点の下書きを残す） */}

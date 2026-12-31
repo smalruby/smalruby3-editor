@@ -61,11 +61,12 @@ describe('useTeacherSubmissions — 作品を開く', () => {
 
     test('開いた場所を渡すと、閉じたあとで戻る帯のために覚える（課題名は選んだ課題から・#1990）', async () => {
         global.fetch = jest.fn(() => Promise.resolve({ ok: true, arrayBuffer: () => Promise.resolve('sb3') }));
-        const { hook, deps } = setup({ classroomId: 'c1', assignmentName: '迷路' });
+        const { hook, deps } = setup({ classroomId: 'c1', groupId: 'g1', assignmentName: '迷路' });
         await act(async () => {
             await hook.result.current.handleOpenSubmission('https://example.invalid/3.sb3', {
                 from: 'assignment',
                 seatNumber: 3,
+                projectName: 'ゲーム',
             });
         });
         // 「変更なし」にするのはタイマーのあと（#1983・下のテスト）なので、ここでは数えない。
@@ -75,7 +76,12 @@ describe('useTeacherSubmissions — 作品を開く', () => {
         expect(actions).toEqual([
             closeTeacherModal(),
             closeClassroomModal(),
-            setTeacherOpenedWork({ from: 'assignment', seatNumber: 3, assignmentName: '迷路' }),
+            setTeacherOpenedWork({
+                from: 'assignment',
+                seatNumber: 3,
+                assignmentName: '迷路',
+                playSource: { classroomId: 'c1', groupId: 'g1', projectName: 'ゲーム' },
+            }),
         ]);
     });
 
@@ -162,7 +168,12 @@ describe('useTeacherSubmissions — 保存していない変更があるとき (
         expect(deps.vm.loadProject).toHaveBeenCalledWith('sb3');
         expect(deps.dispatch).toHaveBeenCalledWith(closeTeacherModal());
         expect(deps.dispatch).toHaveBeenCalledWith(
-            setTeacherOpenedWork({ from: 'assignment', seatNumber: 3, assignmentName: '迷路' }),
+            setTeacherOpenedWork({
+                from: 'assignment',
+                seatNumber: 3,
+                assignmentName: '迷路',
+                playSource: { classroomId: 'c1', groupId: null, projectName: null },
+            }),
         );
     });
 
