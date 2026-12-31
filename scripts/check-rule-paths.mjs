@@ -33,8 +33,8 @@ const ALWAYS_LOADED_LIMIT = 125_000;
 // Files that must load each scoped rule (the rule's purpose, not a copy of its patterns).
 const MUST_LOAD = {
     '.claude/rules/autopilot/development.md': ['tools/autopilot/src/phases.js', 'tools/autopilot/test/state-machine.test.js', 'bin/autopilot-push', 'docs/autopilot/README.md'],
-    '.claude/rules/autopilot/github-api.md': ['tools/autopilot/src/project.js', 'bin/bot-gh'],
-    '.claude/rules/autopilot/prompts.md': ['tools/autopilot/prompts/autopilot-review.md', 'bin/autopilot-worktree', '.claude/skills/check-autopilot/SKILL.md'],
+    '.claude/rules/autopilot/github-api.md': ['tools/autopilot/src/project.js', 'tools/autopilot/src/daemon.js', 'tools/autopilot/src/ci-failures-io.js', 'tools/autopilot/bin/epic-topic', 'bin/bot-gh'],
+    '.claude/rules/autopilot/prompts.md': ['tools/autopilot/prompts/autopilot-review.md', 'tools/autopilot/prompts/parts/ask-human.md', 'tools/autopilot/src/worker-rules.js', 'bin/autopilot-worktree', '.claude/skills/check-autopilot/SKILL.md'],
     '.claude/rules/autopilot/state-and-labels.md': ['tools/autopilot/src/phases.js', 'docs/autopilot/state-machine.md', '.claude/skills/autopilot/SKILL.md'],
     '.claude/rules/infra/development.md': ['infra/Dockerfile', 'infra/smalruby-api/lib/smalruby-api-stack.ts', 'infra/smalruby-mesh-v2/lib/mesh-v2-stack.ts', 'infra/smalruby-web-hosting/lib/functions/preview-viewer-request.js'],
     '.claude/rules/infra/smalruby-admin.md': ['infra/smalruby-admin/lib/admin-stack.ts'],

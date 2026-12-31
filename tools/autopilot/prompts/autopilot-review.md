@@ -293,7 +293,7 @@ bin/bot-gh api --method POST "repos/$REPO/issues/$AUTOPILOT_ISSUE/sub_issues" -F
     （`epic` は `"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/epic-followup` が作ったフォローアップの EPIC だけに使う）。
     - `ask`: 仕様・方針の選択が要る、画面が変わって動くモックアップでの同意が要る（`.claude/rules/ui-mockup-first.md`）。
       `questions`（`bin/autopilot-ask` と同じ形。選択肢・`recommended`・相談の評価 `evaluation` を必ず書く。`evaluation` が無いと結果が
-      不正になる。欄は `docs/autopilot/README.md` の「相談の評価」、確かめは結果を置く前の `consult-check --result`。下の「人間に選んでほしいことがあるとき」）と `reason` を付ける。daemon が 🙋 を付けて
+      不正になる。欄は `docs/autopilot/consultation.md` の「相談の評価」、確かめは結果を置く前の `consult-check --result`。下の「人間に選んでほしいことがあるとき」）と `reason` を付ける。daemon が 🙋 を付けて
       Issue とモニターに質問を出す（本文に案を書くだけにしない・`.claude/rules/human-wait.md`）。
     - `human-task`: 人間しかできない作業（admin の操作・本物のアカウントでのログインなど。iPad・スマホの実機での確認は頼まない）。Backlog + 🙋（「人間がする作業」の形）で入る。
 - `🧱 infra` の変更が要る follow-up も乗せる。`--label "🧱 infra"` を付け、本文に「`infra/**` だけ・後方互換な変更だけ」
@@ -384,66 +384,21 @@ echo AUTOPILOT_DONE
 
 ## 終わる前の後片付け（dev server・ブラウザ・#2463）
 
-dev server やブラウザ（integration テストの chromedriver・chromium、pw-check の headless_shell）を使ったら、
-**結果ファイルを書く前**（`AUTOPILOT_DONE` / `AUTOPILOT_HITL` / `AUTOPILOT_ERROR`・checkpoint のどれで終わるときも）に、
-自分が起動したものを止める。残すと親を失って動き続け、コンテナのメモリと CPU を食う
-（webpack の dev server が 2.4 GB まで大きくなった・作業場が消えたあとも chromium が残った例がある）。
+dev server やブラウザ（chromedriver・chromium・headless_shell）を使ったら、**結果ファイルを書く前**に（checkpoint を含む、どの終わり方でも）、
+自分が起動したものを止める。残すと親を失って動き続け、コンテナのメモリを食う。
 
-1. dev server は **`"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/dev-server stop`** で止める（起動も `dev-server start` だけ。`npm start` を直接使わない。
-   画面の確かめは、先に CI のプレビューで行う・`tools/autopilot/prompts/autopilot-verify.md` の 3-B）。
-2. 最後に **`"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/cleanup-leftovers`** を流す。`/proc/<pid>/cwd` が**自分の worktree** の
-   webpack・chromedriver・chromium・headless_shell だけを止め、止めたものを出す（`--dry-run` で一覧だけ）。
-   ほかの worker・人間のもの（cwd がほかの worktree や `/app`）は止めない。`pkill -f` のような広い一致を使わない。
-3. 手で確かめるときは `.claude/rules/parallel-work.md` の「後片付け」に従う。
-
-daemon も run の終了時にこの worktree に残ったものを止める（保険。頼らないこと）。
+1. dev server は **`"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/dev-server stop`**（起動も `dev-server start` だけ。`npm start` を直接使わない）。
+2. 最後に **`"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/cleanup-leftovers`**。自分の worktree のものだけを確かめて止める。
+   `pkill -f` のような広い一致は、ほかの worker や人間のものまで止めるので使わない。
 
 ## 人間に選んでほしいことがあるとき（モニターで答える質問）
 
-- **その場で状態を書き換える案（移る・切りかえる・行に印を足す・値を書きかえる）を出すときは、先に影響の範囲を調べて案に添える**
-  （`.claude/rules/state-change-impact.md`）: その状態を読み書きする所を grep で洗い出した表（場所・読む / 書く属性・案で変わるか）、
-  書いた値がいつ消えるか・残るか、同じ状態を別の経路で見ている画面（片方だけを直す案になっていないか）、受け入れる振る舞い。
-  選択肢の `desc` にも影響の要約を入れる（例: `"desc":"前の行に印を足す。影響: presence とメンバー一覧の 2 経路。印は戻る移動の Put で消える"`）。
-- **`signal:"hitl"` には必ず `reason`（人間に何をしてほしいか）を書く**（書き漏れると daemon は `summary` で補うが、頼らない）。
-  Bot のトークンが取れない（`bin/bot-token` が失敗する）ときは `"hitlKind":"environment"` にし、`reason` に
-  「人間が Bot の鍵（`~/.config/smalruby-bot/private-key.pem`）を確かめ、無い・替えたときは新しい鍵を置き、`bin/bot-token --whoami` で確かめてから
-  🙋 を外して流し直す」と書く（例は `docs/autopilot/autonomous-contract.md` §2.3）。
-- `signal:"hitl"` で人間に選んでほしいことがあるときは、結果に **`questions`** を足す（選択肢と推奨を必ず書く）:
-  `"questions":[{"id":"q1","text":"<何を選んでほしいか>","options":[{"key":"a","label":"<案>","desc":"<一行の説明>"},{"key":"b","label":"<案>"}],"recommended":"a","evaluation":{…}}]`。
-  `id` / `key` は英数字・`_`・`-` だけ。daemon が質問を Issue にマーカー付きで書き、モニターに出す（質問のコメントを自分で書かなくてよい）。
-  形は `docs/autopilot/autonomous-contract.md` §2.3。新しい signal は作らない。
-- **質問には 1 つごとに相談の評価 `evaluation` を書く**（人間にしかできない作業の頼みなら、かわりに `request`）。どちらも無いと結果が
-  受け付けられず、済んだ仕事ごと Blocked になる（#5331）。欄と決まりは `docs/autopilot/README.md` の「相談の評価」。
-  **聞く前に前の決めを探し、`evaluation.earlier` に書く**（探す所は同じ README の「前の決め」。develop の docs だけでは足りない）。
-  結果のファイルができた時点で worker は止められるので、**先に下書きに書いて確かめ、通ってから置く**（理由が出たら直して流し直す）。
-  道具と README は**共有の checkout（`$MAIN`）のもの**を使う（develop を取りこんでいない topic の worktree には無い・検査が古い）:
-
-  ```bash
-  # 結果の JSON を "$AUTOPILOT_RESULT_FILE.draft" に書いてから
-  MAIN=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")
-  "$MAIN"/tools/autopilot/bin/consult-check --result "$AUTOPILOT_RESULT_FILE.draft" && mv "$AUTOPILOT_RESULT_FILE.draft" "$AUTOPILOT_RESULT_FILE"
-  ```
-
-- **外のもの（npm の新しい版・上流の直し・ほかのサービス）を待つので進められない**ときは、質問の選択肢に
-  **「Icebox に置き、N 日後に確かめ直す」**を入れ、`recheck` に日数と確かめ方を添える（#4299）:
-  `{"key":"park","label":"Icebox に置き、7 日後に確かめ直す","recheck":{"days":7,"what":"<何が出たら進められるか 1 行>"}}`。
-  人間が選ぶと、daemon が本文に `autopilot-recheck:` の日と `autopilot-recheck-what:` を書き、Status を Icebox にし、🙋 を外す。
-  その日から AI が確かめ直し、進められれば戻す（PR が開いているので Sprint Backlog ではなく Blocked に戻し、address-review が PR の続きから始める・#4313）。`what` は**読むだけの操作で確かめられる**条件にする
-  （例: 「tap 22 以上がリリースから 3 日以上たって npm に出ているか」）。`days` は 1〜90。待たずに進める案も選択肢に並べる。
-- **頼む前に、AI のおすすめで進められる部分は先に進める**（#3821）。人間にしかできない短い操作（コンソールの設定・ログイン・
-  権限の付与）や、セッションの AI と一緒に片づけるほうが早いこと（調べもの・人間のログインを借りた確認・方針の相談）が残るときは、
-  質問ではなく**頼み**で返す: `"hitlKind":"assist"` と `"assist":{"kind":"human"|"session"|"host","what":"<何を頼むか 1 行>",
-  "steps":["<してほしいこと>"],"verify":"<確かめ方>","doneSay":"<済んだら何をするか>","estimateMin":<分>,
-  "aheadDone":"<先に進めたこと>","fallback":"<頼まずに進める代わりの案（あれば）>"}`（`questions` とは一緒に書かない）。
-  daemon がモニターの「🤝 手伝ってほしい」に出し、人間の「済んだ」・「AI のおすすめで進めて」は答えのファイルで届く。
-  形は `docs/autopilot/autonomous-contract.md` §2.3.1。
-- **コンテナだけではやらないほうがよい作業は、ホストの Claude に頼む**（`"kind":"host"`・#4239）: 本番のデータの確認
-  （`/bug-report`・`/rubytee-monitor`）・Search Console や GA4 を読む・admin の操作（repo の secrets・Variables・ルールセット）・
-  `cdk deploy`・workflow のファイルの push など。手順は `.claude/rules/host-handoff.md` の「autopilot の worker から頼む」:
-  共有の checkout の `notes/host-handoff/<openssl rand -hex 8>/INSTRUCTIONS.md` に指示書を書き（**秘密の値を書かない**・
-  共有の checkout は `dirname "$(git rev-parse --path-format=absolute --git-common-dir)"`）、`sha256sum` の値と一緒に
-  `"assist":{"kind":"host","what":"…","instructions":"notes/host-handoff/<名前>/INSTRUCTIONS.md","sha256":"<64 字>",…}` で返す。
-  その Issue は止まり、ホストで済んで人間が「済んだ」を押すと、次の worker が `RESULT.md` を確かめてから続き、ディレクトリを消す。
+- **質問（`questions`）か頼み（`assist`）を `signal:"hitl"` で返すと決めたら、結果を書く前に、この手順書と同じフォルダの `parts/ask-human.md` を必ず Read する**
+  （質問の形・相談の評価 `evaluation`・前の決めの探し方・`consult-check` での確かめ・外のものを待つ案・ホストへの頼み）。形が違うと結果が受け付けられず、
+  済んだ仕事ごと Blocked になる。`decisions` に `two-way` を書くときの `consult-check` も同じファイルにある。
+- 聞く前に、AI のおすすめで進められる部分は先に進める。その場で状態を書き換える案を出すときは、影響の範囲を調べて添える
+  （`.claude/rules/state-change-impact.md`）。
+- **`signal:"hitl"` には必ず `reason`（人間に何をしてほしいか）を書く。** Bot のトークンが取れないときは `"hitlKind":"environment"` にする。
 - 起動の指示に「人間がモニターで質問に答えています。先に … を Read し」とあれば、そのファイル（`AUTOPILOT_ANSWERS_FILE`）を
   最初に読み、答え（質問 ID・選んだ選択肢・メモ）に従って続ける。同じことをもう一度質問しない。Issue の
   `<!-- autopilot-monitor-answer ... -->` のコメントも同じ答え。

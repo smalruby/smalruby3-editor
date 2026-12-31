@@ -1,11 +1,15 @@
 ---
 paths:
-  - "tools/autopilot/**"
-  - "bin/autopilot-*"
+  - "tools/autopilot/src/project*.js"
+  - "tools/autopilot/src/api-ledger*.js"
+  - "tools/autopilot/src/daemon.js"
+  - "tools/autopilot/src/phases.js"
+  - "tools/autopilot/src/*-io.js"
+  - "tools/autopilot/src/builtin-tasks.js"
+  - "tools/autopilot/src/learnings.js"
+  - "tools/autopilot/bin/**"
   - "bin/bot-*"
-  - "docs/autopilot/**"
-  - ".claude/skills/autopilot/**"
-  - ".claude/skills/check-autopilot/**"
+  - "docs/autopilot/github-api.md"
 ---
 
 # autopilot — GitHub API 予算・認証経路の規約

@@ -19,6 +19,7 @@ const os = require('os');
 const path = require('path');
 const { PROMPT_DIR, DEFAULT_USAGE_PAUSE_THRESHOLDS } = require('./phases');
 const { DEFAULT_SCHEDULER_LIMITS } = require('./scheduler');
+const { claudeMdExcludes, ruleGuideFile, writeRuleGuides } = require('./worker-rules');
 
 /**
  * 既定の worker 設定。model はフェーズの性質に合わせた推奨値
@@ -49,6 +50,14 @@ const DEFAULT_SETTINGS = {
      * 例: 参照リポジトリ群を許可するなら `"~/ghq"`。`~` はホームに展開される。
      */
     addDirs: [],
+    /**
+     * worker の起動時に読み込むもの（要求のたびに送るので、要らないものを外す。docs/autopilot/prompts.md）。
+     * - rules: 'phase' = フェーズに要る決まりだけ（worker-rules.js）、'all' = 全部
+     * - skills: スキルの一覧を読み込むか（手順書は Read で読むので、worker はスキルを使わない）
+     * - connectors: claude.ai のコネクター（Google Drive など）をつなぐか。worker は公開リポジトリの文を読んで動くので、
+     *   人間の Drive などに届かせない。artifact の道具はコネクターではないので、切っても使える
+     */
+    workerContext: { rules: 'phase', skills: false, connectors: false },
     /**
      * フェーズごとの上書き。`default` は全フェーズの共通既定。
      * 各値: { model: string|null, effort: string|null, args: string[] }
@@ -130,6 +139,9 @@ function mergeSettings(base, override) {
     for (const [phase, cfg] of Object.entries((override && override.phases) || {})) {
         out.phases[phase] = { ...(out.phases[phase] || {}), ...(cfg || {}) };
     }
+    if (base.workerContext || (override && override.workerContext)) {
+        out.workerContext = { ...(base.workerContext || {}), ...((override && override.workerContext) || {}) };
+    }
     if (base.watchdog || (override && override.watchdog)) {
         out.watchdog = { ...(base.watchdog || {}), ...((override && override.watchdog) || {}) };
     }
@@ -198,7 +210,8 @@ function expandHome(p, homedir = os.homedir()) {
  * worker（子 claude）の起動コマンド文字列を組み立てる（純粋関数）。
  * @param {object} settings マージ済み設定
  * @param {string} phase フェーズ名（model/effort のフェーズ上書きを引く）
- * @param {object} [opts] { extraDirs: string[], homedir }
+ * @param {object} [opts] { extraDirs: string[], homedir, usageStatusline, snapshotDir }（snapshotDir は決まりの案内の置き場。
+ *   無ければ決まりを外さない）
  * @returns {string} tmux で起動するコマンド文字列
  */
 function buildClaudeCommand(settings, phase, opts = {}) {
@@ -217,6 +230,10 @@ function buildClaudeCommand(settings, phase, opts = {}) {
     }
     if (ph.model) parts.push('--model', ph.model);
     if (ph.effort) parts.push('--effort', ph.effort);
+    const context = s.workerContext || {};
+    if (context.skills === false) parts.push('--disable-slash-commands');
+    const guide = context.rules === 'phase' ? ruleGuideFile(opts.snapshotDir, phase) : null;
+    if (guide) parts.push('--append-system-prompt-file', guide);
     // worker の `--settings` を1オブジェクトに集約する（JSON は shellQuote でまとめて single-quote される）。
     const settingsObj = {};
     // 許可プロンプトで停止しないための事前許可（Issue #893）。root では bypassPermissions が
@@ -231,6 +248,8 @@ function buildClaudeCommand(settings, phase, opts = {}) {
         const { script, file } = opts.usageStatusline;
         settingsObj.statusLine = { type: 'command', command: `bash ${script} ${file}` };
     }
+    if (guide) settingsObj.claudeMdExcludes = claudeMdExcludes(phase);
+    if (context.connectors === false) settingsObj.disableClaudeAiConnectors = true;
     if (Object.keys(settingsObj).length) {
         parts.push('--settings', JSON.stringify(settingsObj));
     }
@@ -265,6 +284,7 @@ function snapshotRunAssets(opts = {}) {
     const dir = fs.mkdtempSync(path.join(parent, 'autopilot-run-'));
     const promptDir = path.join(dir, 'prompts');
     fs.cpSync(path.join(repoRoot, PROMPT_DIR), promptDir, { recursive: true });
+    writeRuleGuides(dir);
     if (opts.settings) {
         fs.writeFileSync(path.join(dir, 'settings.resolved.json'), JSON.stringify(opts.settings, null, 2));
     }

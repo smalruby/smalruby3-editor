@@ -24,7 +24,7 @@ test('手順書は、道具を worktree の相対パスで呼ばない', () => {
     // 変更中の画面そのものを見る例（verify の MONITOR_HTML）だけは、worktree のものを使う
     const allowed = /require\('\.\/tools\/autopilot\/src\/monitor'\)/;
     const bad = [];
-    for (const f of fs.readdirSync(PROMPTS).filter((n) => n.endsWith('.md'))) {
+    for (const f of fs.readdirSync(PROMPTS, { recursive: true }).filter((n) => n.endsWith('.md'))) {
         fs.readFileSync(path.join(PROMPTS, f), 'utf8').split('\n').forEach((line, i) => {
             if (allowed.test(line)) return;
             if (/require\(["']\.\/tools\/autopilot\//.test(line) || /(^|[^/\w-])tools\/autopilot\/bin\//.test(line)) {
@@ -38,7 +38,7 @@ test('手順書は、道具を worktree の相対パスで呼ばない', () => {
 test('手順書が呼ぶ道具は、どれもある', () => {
     const missing = new Set();
     let count = 0;
-    for (const f of fs.readdirSync(PROMPTS).filter((n) => n.endsWith('.md'))) {
+    for (const f of fs.readdirSync(PROMPTS, { recursive: true }).filter((n) => n.endsWith('.md'))) {
         const s = fs.readFileSync(path.join(PROMPTS, f), 'utf8');
         const refs = [
             ...[...s.matchAll(/"\$\{AUTOPILOT_TOOLS:-tools\/autopilot\}"\/(bin\/[\w.-]+)/g)].map((m) => m[1]),

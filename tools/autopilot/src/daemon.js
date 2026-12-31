@@ -401,6 +401,7 @@ function workerCommand(cfg, phase, cwd) {
     const command = envCmd
         || buildClaudeCommand(cfg.settings, phase, {
             extraDirs: cfg.snapshotDir ? [cfg.snapshotDir] : [],
+            snapshotDir: cfg.snapshotDir,
             // Claude 使用率抽出（#879）: worker の status line にスクリプトを仕込む。
             // script は worker の worktree 内の絶対パス（動作中ブランチのものに一致）、
             // file は daemon が読む共有パス。パスを誤ると値が取れないので絶対パスで渡す。

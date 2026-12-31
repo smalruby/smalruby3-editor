@@ -442,7 +442,7 @@ PR の base が `topic/...` の Issue（EPIC の sub-issue）では、daemon が
 - コミットは **`bin/bot-git`**（bot 名義を `-c` 注入。共有 `.git/config` は書き換えない）。
 - push は **`bin/autopilot-push`** を使う。変更に Bot 権限外パス（`.github/workflows/**` 等）が
   含まれると **push しない**（`route=refused`・終了コード 3）。worker は PR を作らずに止まり、
-  変えたい差分を Issue にコメントして `signal:"hitl"` で人間に返す（`autopilot-implement.md` の 3.5）。
+  変えたい差分を Issue にコメントして `signal:"hitl"` で人間に返す（`prompts/parts/workflow-files.md`）。
   個人のトークンで代わりに push・PR 作成をしない（脅威 T11・#2902）。
 - **画面の確かめは CI のプレビューで行う**（#5567）: 画面を変えた push には `[skip preview]` を付けず、
   `tools/autopilot/bin/preview-status --pr <PR> --wait 9` で待ってから確かめる。手元の dev server は例外で、
@@ -567,6 +567,7 @@ DoD の最終確認のうち **音/autoplay など実 Chrome が必須のケー�
 
 - [ ] 冒頭で本コントラクトに従うと宣言している
 - [ ] `AskUserQuestion` を一切使っていない
+- [ ] 条件つきでしか使わない節は `prompts/parts/` に分け、本体に「いつ読むか」を書いている（`docs/autopilot/prompts.md`）
 - [ ] 判断が要るときは bot コメント + `AUTOPILOT_HITL` で終了している
 - [ ] EPIC の流れ（`AUTOPILOT_EPIC_FLOW=1`）では 🙋 を §2.6 の 3 つに限り、ほかは `decisions` に書いている
 - [ ] 終了直前に `AUTOPILOT_RESULT_FILE` へ JSON を書き、pane に signal トークンを出している

@@ -30,7 +30,7 @@ autopilot が EPIC を Release Check にし、観点のコメント（`<!-- auto
 
 - 「回」は autopilot の round（観点のコメントの `round=N`）と同じ数。AI の回かどうかは `release-check.js` の `isAiReleaseRound`
   （`aiReleaseEndRound` が、AI の結果の NG が 0 の round か上限の round を返す。AI の回からやり直したときは、目印の round から数える・#3944）。
-  仕組みの正は `tools/autopilot/prompts/autopilot-release-check.md` の「1.5 AI が確かめる」と `docs/autopilot/release-check.md` の「回ごとの進め方」。
+  仕組みの正は `tools/autopilot/prompts/parts/release-check-verify.md`と `docs/autopilot/release-check.md` の「回ごとの進め方」。
   相談するか AI のおすすめで進めるかの線引きの正は `docs/autopilot/consultation.md` の「リリース確認の線引き」。
 - 人間の回の 2 回目より後（人間の回で NG が出て直したあと）は、同じ形で進める。ただし、前の回で人間が OK と答え、そのあとの直しが
   画面に触れていない観点は、worker が OK を引き継いでいる（観点の本文の `- 引き継ぎ: round R で OK`・確認ページのカードの
