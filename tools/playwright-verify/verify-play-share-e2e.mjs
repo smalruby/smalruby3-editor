@@ -107,6 +107,10 @@ const SCENES = {
 
         const before = await api('GET', `/classrooms/${c1}/submissions`);
         const share = await issue(page);
+        const counted = await page.evaluate(() => JSON.stringify(
+            (window.dataLayer || []).filter((e) => e.event === 'play_share')
+                .map((e) => Object.fromEntries(Object.entries(e).filter(([key]) => !key.startsWith('gtm.'))))));
+        t.check('A9 出した数だけを 1 回数える', counted === '[{"event":"play_share","action":"issued"}]', counted);
         await shoot(t, page, '0303-qr-1300x600.png');
         t.check('A2 QR コードの窓が 1300×600 に収まる', (await fits(page, 'play-share-close')) <= 600, await fits(page, 'play-share-close'));
         const src = decodeURIComponent(await page.locator(tid('play-share-qr')).getAttribute('src'));

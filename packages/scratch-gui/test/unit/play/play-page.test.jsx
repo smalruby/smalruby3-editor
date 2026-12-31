@@ -24,6 +24,7 @@ const makeProps = (props) => {
             Promise.resolve({ projectName: 'ばんごはんチャット', projectUrl: 'https://example.com/a.sb3' }),
         ),
         onShareChange: jest.fn(),
+        track: jest.fn(),
         ...props,
     };
 };
@@ -47,6 +48,46 @@ describe('PlayPage', () => {
         expect(props.player.greenFlag).toHaveBeenCalledTimes(1);
         fireEvent.click(screen.getByRole('button', { name: '最初から' }));
         expect(props.player.greenFlag).toHaveBeenCalledTimes(2);
+    });
+
+    test('counts an opened work once, when it starts to run', async () => {
+        const props = makeProps();
+        show(props);
+        const button = await screen.findByRole('button', { name: 'はじめる' });
+        expect(props.track).not.toHaveBeenCalled();
+        fireEvent.click(button);
+        fireEvent.click(await screen.findByRole('button', { name: '最初から' }));
+        expect(props.track.mock.calls).toEqual([['opened']]);
+    });
+
+    test.each([
+        ['unavailable', 'いまは、開けません'],
+        ['network', /つながりませんでした/],
+    ])('counts a work that could not be opened (%s)', async (reason, text) => {
+        const props = makeProps({ start: jest.fn(() => Promise.reject(new PlayError(reason))) });
+        show(props);
+        await screen.findByText(text);
+        expect(props.track.mock.calls).toEqual([['not_opened']]);
+    });
+
+    test('counts a work that ended before the start button', async () => {
+        const props = makeProps({ open: jest.fn(() => Promise.reject(new PlayError('unavailable'))) });
+        show(props);
+        fireEvent.click(await screen.findByRole('button', { name: 'はじめる' }));
+        await screen.findByText('いまは、開けません');
+        expect(props.track.mock.calls).toEqual([['not_opened']]);
+    });
+
+    test('counts a wrong code', async () => {
+        const props = makeProps({
+            share: null,
+            start: jest.fn(() => Promise.reject(new PlayError('unavailable'))),
+        });
+        show(props);
+        fireEvent.change(screen.getByTestId('play-code-input'), { target: { value: 'zzzz9999' } });
+        fireEvent.click(screen.getByTestId('play-code-open'));
+        await screen.findByRole('alert');
+        expect(props.track.mock.calls).toEqual([['not_opened']]);
     });
 
     test('shows the name of the work', async () => {

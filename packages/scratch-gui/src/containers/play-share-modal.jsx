@@ -9,6 +9,7 @@ import { saveTeacherToken, teacherLoginsEnded } from '../lib/classroom-teacher-s
 import { captureStage } from '../lib/classroom-work-images.js';
 import { DEFAULT_TITLE_MESSAGE, workNameOf } from '../lib/classroom-work-name.js';
 import log from '../lib/log.js';
+import { trackPlayShare } from '../lib/play-share-analytics.js';
 import {
     formatPlayCode,
     isPlayShareLive,
@@ -203,6 +204,7 @@ const PlayShareModal = ({ targetCodeToBlocks = null }) => {
                 project,
             }),
         );
+        trackPlayShare('issued');
         return { done: true, share: source.work ? { ...next, work: source.work } : next };
     };
     const stop = async (call) => {

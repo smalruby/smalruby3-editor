@@ -7,7 +7,8 @@ QR コードか 8 文字の合言葉で開く。
 参加もログインも要らない。ブロックやメニューは出ない。設計の元は Issue #5707。
 
 作品を預かるサーバーの側（設定・期限・開けなくなるとき）は [`docs/classroom/architecture.md`](../classroom/architecture.md) の
-「作品をスマホで見せる」。
+「作品をスマホで見せる」。先生に渡す説明は [`docs/classroom/teacher-guide.md`](../classroom/teacher-guide.md#作品をスマホで見せる)。
+見せる時間（1 時間）の変え方は [`docs/classroom/operations.md`](../classroom/operations.md#作品をスマホで見せる時間を変える)。
 
 ## 画面
 
@@ -43,6 +44,7 @@ QR コードか 8 文字の合言葉で開く。
 ## 開く流れ
 
 1. URL は `/play/#<QR の値>`。`page-setup.js` が、ほかのどのスクリプト（GTM を含む）よりも先に `#` の値を取り、URL から消す。値はそのタブの `history.state` に移すので、再読み込みでも開ける。
+   開いたままのタブで別の QR コードを読んだときも、`popstate` と `hashchange` のどちらでも、GTM より先に取る。
 2. 題と作品の URL を受け取り（`POST /play/start`。合言葉は `/play/code/start`）、作品のファイルを取る。同時に、動かすもの（VM・ステージ）を取る。
    `project.json` を見て、動かない所の知らせと、使うキーを決める。そろったら［はじめる］を出す。
 3. ［はじめる］で、まだ開けるか（期限・やめた など）を確かめ直し（`/play/open`）、使っている拡張機能だけを取ってから、作品を VM に渡す。
@@ -156,6 +158,20 @@ VM は拡張機能を同期の `require` で読むので、そのままでは全
 数えるのは、ページ・VM とステージ・訳（大きいほうの 1 つ）。拡張機能は数えない。大きいのは、VM の本体と作品の文字のフォント。
 `reducers/toolbox` のように、読むだけで `scratch-blocks` を丸ごと持ってくるものに気をつける。
 
+## GA の計測
+
+category は `play_share`。使われた数だけを数え、`action` のほかは何も送らない（クラス・課題・席・合言葉・作品の題・QR コードの値・開けなかったわけは送らない）。
+
+| `action` | いつ送るか |
+|---|---|
+| `issued`（出した） | QR コードが出たとき。生徒も先生も数える。出しなおしも 1 回。開きなおして同じ QR コードを見ただけなら数えない |
+| `opened`（開けた） | ［はじめる］を押して、作品が動き始めたとき。［最初から］では数えない |
+| `not_opened`（開けなかった） | 「いまは、開けません」「つながりませんでした」が出たとき。まちがえた合言葉と、もう一度ためして開けなかったときも、そのつど数える |
+
+- 開いた人の数ではなく、開いた回数。［はじめる］を押さずに閉じた人は、どちらにも入らない。
+- 先生が出したものも数える（授業の準備ではなく、作品を見せるのに使った数のため）。
+- GTM と GA4 の設定は [`docs/analytics/README.md`](../analytics/README.md)。
+
 ## 設定・データ永続化
 
 | 種類 | 名前 | 中身 |
@@ -174,6 +190,7 @@ VM は拡張機能を同期の `require` で読むので、そのままでは全
 | `webpack.play.config.js` | ビルド。`webpack.config.js` のマーカー `phone play page` から呼ぶ |
 | `src/components/play-share-modal/`・`src/containers/play-share-modal.jsx` | 見せる窓と、その動き |
 | `src/lib/play-share.js` | QR コードの中身・預ける流れ・失敗のわけ。QR コードは `assignments/src/pages/qrcode.mjs` で描く |
+| `src/lib/play-share-analytics.js` | 使われた数を数える |
 | `src/reducers/classroom.js` | 設定と見せているもの。だれが出せるかは `selectPlaySource` |
 | `src/components/classroom-modal/class-play-share-setting.jsx` | クラスの設定のスイッチ |
 | `src/play/index.ejs`・`page-setup.js` | ページと、最初に動くスクリプト |
@@ -194,5 +211,6 @@ VM は拡張機能を同期の `require` で読むので、そのままでは全
 
 - 見せる側の通し（stg の API。生徒・先生・スマホのページまで）: `node tools/playwright-verify/on-preview.mjs --pr <PR> tools/playwright-verify/verify-play-share-e2e.mjs`（`DOCS_SHOTS=1` で 03xx の画像を撮り直す）
 - 見せる側の単体テスト: `test/unit/lib/play-share.test.js`・`test/unit/containers/play-share-modal.test.jsx`・`test/unit/reducers/classroom-play-share.test.js`
-- 単体テスト: `test/unit/play/`
+- 単体テスト: `test/unit/play/`・`test/unit/lib/play-share-analytics.test.js`
+- 計測: `node tools/playwright-verify/on-preview.mjs --pr <PR> tools/playwright-verify/verify-play-analytics.mjs`（本物の GTM を読ませ、GA4 へ送ろうとした中身に QR コードの値・合言葉・題が無いことを見る。GA4 には送らない）
 - 画面: `node tools/playwright-verify/on-preview.mjs --pr <PR> tools/playwright-verify/verify-play-page.mjs`（API は画面の中でまねる。`--stg` で、stg に作品を出して本物の API で確かめる）

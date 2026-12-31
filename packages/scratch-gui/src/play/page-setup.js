@@ -11,8 +11,11 @@
     };
     takeShareFromHash();
     // 開いたままのタブで別の QR コードを読むと、`#` だけが変わり、ページは読み直されない。
-    window.addEventListener('hashchange', () => {
-        if (takeShareFromHash()) window.location.reload();
+    // ブラウザは popstate を hashchange より先に送り、GTM は popstate でも URL を読むので、両方で先に取る。
+    ['popstate', 'hashchange'].forEach((name) => {
+        window.addEventListener(name, () => {
+            if (takeShareFromHash()) window.location.reload();
+        });
     });
 
     // 2. localStorage を、このページだけの入れ物に差しかえる。同じブラウザのエディタの作品・クラス・メッシュ・設定を

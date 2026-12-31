@@ -1,6 +1,6 @@
 # クラス管理 運用手順書（復旧対応）
 
-> **🆕 Smalruby 独自** — クラス管理の「消えた課題を復旧してほしい」問い合わせに対応する運用者向け手順。
+> **🆕 Smalruby 独自** — クラス管理の「消えた課題を復旧してほしい」問い合わせに対応する運用者向け手順。「[作品をスマホで見せる時間を変える](#作品をスマホで見せる時間を変える)」もここ。
 
 対象読者: AWS クレデンシャル（SSO）を持つ運用者。仕組みの背景は [architecture.md](architecture.md) の「削除スナップショットと長期保持」を参照。
 
@@ -169,6 +169,29 @@ npx ts-node bin/extend-classroom-ttl.ts            # dry-run（既定）。延�
 npx ts-node bin/extend-classroom-ttl.ts --apply    # 書く
 npx ts-node bin/extend-classroom-ttl.ts --days 400 # 日数を変える
 ```
+
+## 作品をスマホで見せる時間を変える
+
+QR コードと合言葉で作品を開ける時間は、1 時間（60 分）。GitHub の Variables の `PLAY_SHARE_MINUTES`（分）で変えられる。
+無い・空・数でない・0 以下のときは 60 分、1 日より長い数は 1 日になる。
+
+> Variables の値を Lambda に渡す行は、`.github/workflows/deploy-infra-stg.yml` に Issue #5783 で足す。
+> この workflow に `PLAY_SHARE_MINUTES` が無いあいだは、Variables を変えても 60 分のまま。
+
+1. 人間が、値を入れる（stg と prod で同じ値になる）:
+   ```bash
+   bin/gh-admin variable set PLAY_SHARE_MINUTES --repo smalruby/smalruby3-editor --body 30
+   ```
+2. **出し直す。** Variables を変えただけでは、Lambda に届かない。次に `infra/smalruby-classroom` の変更を出すときに一緒に届く。
+   すぐに変えるときは、人間が GitHub Actions の **Deploy Infra** を手で起動する。prod にも出すので、`allow_risky_prod` を付け、差分を読んで承認する（差分は `PLAY_SHARE_MINUTES` だけのはず）:
+   ```bash
+   gh workflow run deploy-infra-stg.yml --repo smalruby/smalruby3-editor --ref develop -f projects=smalruby-classroom -f allow_risky_prod=true
+   ```
+3. **「1 時間」と書いてある文を直す。** 時間は画面の文に直接書いてあり、Variables では変わらない: `gui.playShare.explanation`（出す前の確かめ）・
+   `gui.classroom.classPlayShare.note`（クラスの設定）・[先生向けの手引き](teacher-guide.md#作品をスマホで見せる)。QR コードの画面の「○:○ まで使えます」は、自動で合う。
+4. 作品を 1 つ出して、「○:○ まで使えます」が新しい時間になったことを確かめる。
+
+変える前に出した QR コードは、出したときの時間のまま。元に戻すときは、Variables の `PLAY_SHARE_MINUTES` を消して、2 と 3 を行う。
 
 ## よくあるケース
 

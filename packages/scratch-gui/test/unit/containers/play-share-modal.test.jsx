@@ -39,6 +39,11 @@ jest.mock('../../../src/play/play-api.js', () => ({
     __esModule: true,
     openPlayShare: (...args) => mockOpenShare(...args),
 }));
+const mockTrack = jest.fn();
+jest.mock('../../../src/lib/play-share-analytics.js', () => ({
+    __esModule: true,
+    trackPlayShare: (...args) => mockTrack(...args),
+}));
 let mockTeacherToken = 'teacher-token';
 jest.mock('../../../src/containers/use-teacher-auth.js', () => ({
     __esModule: true,
@@ -103,6 +108,7 @@ beforeEach(() => {
     mockTeacherToken = 'teacher-token';
     Object.values(mockApi).forEach((fn) => fn.mockReset());
     mockReauth.mockReset();
+    mockTrack.mockReset();
     mockApi.createPlayShare.mockResolvedValue({ shareId: 's1', uploadUrl: 'https://up.invalid/' });
     mockApi.uploadToPresignedUrl.mockResolvedValue();
     mockApi.completePlayShare.mockImplementation(() => Promise.resolve(share()));
@@ -125,6 +131,16 @@ describe('生徒が出す', () => {
         expect(screen.queryByTestId('play-share-reopened')).toBeNull();
         expect(state().studentPlayShare.shareId).toBe('s1');
         expect(mockOpenShare).not.toHaveBeenCalled();
+    });
+
+    test('出せたら 1 回だけ数え、出せなかったら数えない', async () => {
+        mockApi.completePlayShare.mockRejectedValueOnce(failure({ status: 500 }));
+        const { send } = setup();
+        send(openPlayShareModal());
+        await press('play-share-issue');
+        expect(mockTrack).not.toHaveBeenCalled();
+        await press('play-share-issue');
+        expect(mockTrack.mock.calls).toEqual([['issued']]);
     });
 
     test('続けて 2 回押しても、1 回だけ出す', async () => {
