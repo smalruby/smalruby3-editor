@@ -353,8 +353,10 @@ describe('お知らせの欄の外側を押したとき (#5458)', () => {
 
 // 本物の採点の画面とヘッダー。離れる前の確認は、ダイアログではなく画面の下の行に出る（teacher-grading.md の
 // 「離れるとき」）。確かめる・取りやめる・離れるは use-teacher-evaluation.js と同じ形で、外で持つ。
-const GradingScreen = ({ onLeft = jest.fn() }) => {
+const GradingScreen = ({ onLeft = jest.fn(), view = 'assignment' }) => {
     const [isOpen, setOpen] = React.useState(false);
+    const [toastOpen, setToastOpen] = React.useState(true);
+    const [jump, setJump] = React.useState(false);
     const [leaveRequest, setLeaveRequest] = React.useState(null);
     const requestLeave = (action, kind) => setLeaveRequest({ kind, action });
     const guard = (name) => () =>
@@ -362,6 +364,13 @@ const GradingScreen = ({ onLeft = jest.fn() }) => {
             setOpen(false);
             onLeft(name);
         }, 'leave');
+    // 退室依頼の知らせの「課題を開く」: 知らせは押した時点で消え、確認はそのあとに出る
+    // （classroom-teacher-kick-alerts.jsx → containers/classroom-teacher-modal.jsx の effect）。
+    React.useEffect(() => {
+        if (!jump) return;
+        setJump(false);
+        guard('toast')();
+    }, [jump]);
     return (
         <IntlProvider locale="en">
             <TeacherEscapeScope>
@@ -378,34 +387,46 @@ const GradingScreen = ({ onLeft = jest.fn() }) => {
                     />
                     <TeacherAvatarMenu email="kouji.takao@example.com" onLogout={guard('logout')} />
                     <button data-testid="tab" type="button" onClick={guard('tab')} />
-                    <TeacherEvaluation
-                        comments={{}}
-                        currentId="c1"
-                        evalLessons={[{ classroomId: 'c1', assignmentName: '迷路' }]}
-                        getCell={() => ({ submitted: true, grade: 'A' })}
-                        leaveRequest={leaveRequest}
-                        seats={[1]}
-                        unsavedWork={{ grades: false, comments: true }}
-                        view="assignment"
-                        onBack={jest.fn()}
-                        onCancelLeave={() => setLeaveRequest(null)}
-                        onConfirmLeave={() => {
-                            setLeaveRequest(null);
-                            leaveRequest.action();
-                        }}
-                        onExportAuditCsv={jest.fn()}
-                        onExportEvaluationCsv={jest.fn()}
-                        onLoadSubmissions={jest.fn()}
-                        onRequestLeave={requestLeave}
-                        onReturnComments={jest.fn()}
-                        onRunAi={jest.fn()}
-                        onSetCellGrade={jest.fn()}
-                        onSetCellReason={jest.fn()}
-                        onSetComment={jest.fn()}
-                    />
+                    <main tabIndex={-1}>
+                        <TeacherEvaluation
+                            comments={{}}
+                            currentId="c1"
+                            evalLessons={[{ classroomId: 'c1', assignmentName: '迷路' }]}
+                            getCell={() => ({ submitted: true, grade: 'A' })}
+                            leaveRequest={leaveRequest}
+                            seats={[1]}
+                            unsavedWork={{ grades: false, comments: true }}
+                            view={view}
+                            onBack={jest.fn()}
+                            onCancelLeave={() => setLeaveRequest(null)}
+                            onConfirmLeave={() => {
+                                setLeaveRequest(null);
+                                leaveRequest.action();
+                            }}
+                            onExportAuditCsv={jest.fn()}
+                            onExportEvaluationCsv={jest.fn()}
+                            onLoadSubmissions={jest.fn()}
+                            onRequestLeave={requestLeave}
+                            onReturnComments={jest.fn()}
+                            onRunAi={jest.fn()}
+                            onSetCellGrade={jest.fn()}
+                            onSetCellReason={jest.fn()}
+                            onSetComment={jest.fn()}
+                        />
+                    </main>
                 </div>
                 {/* クラス管理の外（メニューバーなど）。 */}
                 <button data-testid="behind" type="button" onClick={guard('behind')} />
+                {toastOpen && (
+                    <button
+                        data-testid="toast"
+                        type="button"
+                        onClick={() => {
+                            setToastOpen(false);
+                            setJump(true);
+                        }}
+                    />
+                )}
             </TeacherEscapeScope>
         </IntlProvider>
     );
@@ -523,12 +544,49 @@ describe.each([
         expect(avatar()).toHaveFocus();
     });
 
-    test('クラス管理の外から出した確認では、［採点を続ける］で後ろの画面へフォーカスを移さない', () => {
+    test('［キャンセル］→［採点を続ける］で、戻ってきた［キャンセル］へフォーカスが戻る (#5486)', () => {
+        render(<GradingScreen view="book" />);
+        push(screen.getByTestId('classroom-evaluation-cancel'));
+        expect(screen.queryByTestId('classroom-evaluation-cancel')).toBeNull();
+        push(stay());
+        expect(question()).toBeNull();
+        expect(screen.getByTestId('classroom-evaluation-cancel')).toHaveFocus();
+    });
+
+    test('［読み込む］→［採点を続ける］で、戻ってきた［読み込む］へフォーカスが戻る (#5486)', () => {
+        render(<GradingScreen />);
+        push(screen.getByTestId('classroom-eval-load'));
+        expect(screen.queryByTestId('classroom-eval-load')).toBeNull();
+        push(stay());
+        expect(question()).toBeNull();
+        expect(screen.getByTestId('classroom-eval-load')).toHaveFocus();
+    });
+
+    test('退室依頼の知らせの「課題を開く」→［採点を続ける］で、採点の画面へフォーカスが移る (#5486)', () => {
+        render(<GradingScreen />);
+        push(screen.getByTestId('toast'));
+        expect(screen.queryByTestId('toast')).toBeNull();
+        expect(stay()).toHaveFocus();
+        push(stay());
+        expect(question()).toBeNull();
+        expect(screen.getByRole('main')).toHaveFocus();
+    });
+
+    test('［キャンセル］→［戻る］では、フォーカスを［キャンセル］へ戻さない (#5486)', () => {
+        render(<GradingScreen view="book" />);
+        push(screen.getByTestId('classroom-evaluation-cancel'));
+        push(leave());
+        expect(question()).toBeNull();
+        expect(screen.getByTestId('classroom-evaluation-cancel')).not.toHaveFocus();
+    });
+
+    test('クラス管理の外から出した確認では、［採点を続ける］で後ろの画面ではなく採点の画面へフォーカスを移す', () => {
         render(<GradingScreen />);
         push(screen.getByTestId('behind'));
         push(stay());
         expect(question()).toBeNull();
         expect(screen.getByTestId('behind')).not.toHaveFocus();
+        expect(screen.getByRole('main')).toHaveFocus();
     });
 });
 

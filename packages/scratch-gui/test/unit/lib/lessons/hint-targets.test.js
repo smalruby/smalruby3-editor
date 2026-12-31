@@ -62,6 +62,9 @@ describe('hint targets: data', () => {
         expect(marked.map(({ where }) => where).sort()).toEqual(
             [
                 'blocks-l1-arrow-move 3',
+                'blocks-l1-arrow-move 4',
+                'blocks-l1-arrow-move 5',
+                'blocks-l1-repeat 8',
                 'catch-l1-bowl 1',
                 'ctrl-l5-doorbell 3',
                 'ctrl-l5-slow-car 2',
@@ -81,7 +84,7 @@ describe('hint targets: data', () => {
     test('alsoTarget marks the pages that choose a sprite and then use a block of the palette (#5085)', () => {
         const pages = allSteps();
         const marked = pages.filter(({ step }) => step.alsoTarget);
-        expect(marked).toHaveLength(18);
+        expect(marked).toHaveLength(14);
         marked.forEach(({ step }) => {
             const places = [step.target, step.alsoTarget];
             expect(places).toContain(HINT_TARGETS.SPRITE_LIST);
@@ -92,14 +95,14 @@ describe('hint targets: data', () => {
             ({ step }) =>
                 [HINT_TARGETS.PALETTE, HINT_TARGETS.CODE_AREA].includes(step.target) &&
                 !step.alsoTarget &&
-                /\*\*[^*]+をえら(んで|びなおして)\*\*/.test(ja[step.title.id]),
+                /\*\*[^*]+をえら(んで|びなおして|ぼう|びなおそう)\*\*/.test(ja[step.title.id]),
         );
         expect(forgotten.map(({ where }) => where)).toEqual([]);
-        // スプライトエリアを指すページで絵のあるものは、置くブロックの絵（最初から入っているものの説明の 1 ページを除く）
+        // スプライトエリアを指すページで絵のあるものは、置くブロックの絵
         const withBlocks = pages.filter(
             ({ step }) => step.target === HINT_TARGETS.SPRITE_LIST && step.blocks && !step.alsoTarget,
         );
-        expect(withBlocks.map(({ where }) => where)).toEqual(['chat-l5-ng-word 5']);
+        expect(withBlocks.map(({ where }) => where)).toEqual([]);
     });
 
     test('a page that asks to move the mouse over the stage points at the stage, not at the flag (#4927)', () => {
@@ -110,7 +113,7 @@ describe('hint targets: data', () => {
         );
         expect(pages.map(({ step }) => [step.title.id, step.target, step.spotlight])).toEqual([
             ['gui.lessons.challenge.blocks-l2-chase.step5', HINT_TARGETS.STAGE, true],
-            ['gui.lessons.challenge.blocks-l1-if.step6', HINT_TARGETS.STAGE, true],
+            ['gui.lessons.challenge.blocks-l1-if.step8', HINT_TARGETS.STAGE, true],
         ]);
     });
 
@@ -375,6 +378,7 @@ describe('findHintFocusRect / findHintFocusElement (one thing to press)', () => 
             </div>
             <div class="selector_wrapper_x">
                 <div class="selector_list-item_x" id="c1"></div><div class="selector_list-item_x" id="c2"></div>
+                <div class="selector_new-buttons_x"><button class="action-menu_main-button_x" id="cadd"></button></div>
             </div>
             <div class="sprite-selector_add-button_x"><button class="action-menu_main-button_x" id="sadd"></button></div>
             <div class="stage-selector_add-button_x"><button class="action-menu_main-button_x" id="badd"></button></div>
@@ -395,6 +399,7 @@ describe('findHintFocusRect / findHintFocusElement (one thing to press)', () => 
         setRect('#num', rect(543, 345, 578, 375));
         setRect('#c1', rect(36, 125, 116, 205));
         setRect('#c2', rect(36, 221, 116, 301));
+        setRect('#cadd', rect(30, 540, 74, 584));
         setRect('#sadd', rect(1151, 544, 1195, 588));
         setRect('#badd', rect(1234, 544, 1278, 588));
         setRect('#play', rect(168, 456, 216, 504));
@@ -428,12 +433,27 @@ describe('findHintFocusRect / findHintFocusElement (one thing to press)', () => 
         ).toBeNull();
     });
 
-    test('the nth costume, the play button, the choose-a-sprite and choose-a-backdrop buttons', () => {
+    test('the nth costume, the play button, the choose-a-costume, choose-a-sprite and choose-a-backdrop buttons', () => {
         expect(findHintFocusRect({ kind: HINT_FOCUS.COSTUME, number: 2 }, document)).toEqual(rect(36, 221, 116, 301));
         expect(findHintFocusRect({ kind: HINT_FOCUS.COSTUME, number: 3 }, document)).toBeNull();
         expect(findHintFocusRect({ kind: HINT_FOCUS.SOUND_PLAY }, document)).toEqual(rect(168, 456, 216, 504));
         expect(findHintFocusRect({ kind: HINT_FOCUS.SPRITE_ADD }, document)).toEqual(rect(1151, 544, 1195, 588));
         expect(findHintFocusRect({ kind: HINT_FOCUS.BACKDROP_ADD }, document)).toEqual(rect(1234, 544, 1278, 588));
+        expect(findHintFocusRect({ kind: HINT_FOCUS.COSTUME_ADD }, document)).toEqual(rect(30, 540, 74, 584));
+    });
+
+    // 音タブの左の一覧とボタンは、コスチュームタブと同じ部品（asset-panel/selector）。まちがえて音タブを開いた生徒に、
+    // 音を足すボタンを指さない（null なら、コスチュームタブを指す）
+    test('the costume list and its button are not found while the Sounds tab is open', () => {
+        const tabs = document.createElement('ul');
+        tabs.innerHTML = ['false', 'false', 'true']
+            .map((selected) => `<li class="gui_tab_x" aria-selected="${selected}"></li>`)
+            .join('');
+        document.body.appendChild(tabs);
+        expect(findHintFocusRect({ kind: HINT_FOCUS.COSTUME_ADD }, document)).toBeNull();
+        expect(findHintFocusRect({ kind: HINT_FOCUS.COSTUME, number: 2 }, document)).toBeNull();
+        tabs.children[2].setAttribute('aria-selected', 'false');
+        expect(findHintFocusRect({ kind: HINT_FOCUS.COSTUME_ADD }, document)).toEqual(rect(30, 540, 74, 584));
     });
 
     test('the sprite on the stage, from the bounds the renderer gives', () => {
@@ -514,6 +534,7 @@ describe('hint targets: CSS Modules class names of upstream components', () => {
         'green-flag_green-flag_': ['green-flag/green-flag.css', 'green-flag'],
         'stop-all_stop-all_': ['stop-all/stop-all.css', 'stop-all'],
         selector_wrapper_: ['asset-panel/selector.css', 'wrapper'],
+        'selector_new-buttons_': ['asset-panel/selector.css', 'new-buttons'],
         'selector_list-item_': ['asset-panel/selector.css', 'list-item'],
         'sound-editor_round-button_': ['sound-editor/sound-editor.css', 'round-button'],
         'sprite-selector_add-button_': ['sprite-selector/sprite-selector.css', 'add-button'],

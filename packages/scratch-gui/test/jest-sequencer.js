@@ -55,6 +55,8 @@ const SLOW_TESTS = {
     'test/integration/dncl-code-tab-script-order.test.js': 81,
     // Estimated: 80 s for 26 tests, and 4 more of about the same length were added (#5078).
     'test/integration/dncl-mode-validation.test.js': 92,
+    // Estimated from a local run (about 41 s; it was 17 s for the tests measured as 36 s on CI).
+    'test/integration/smalruby-lessons-library.test.js': 75,
     'test/integration/studuino-mode.test.js': 69,
     'test/integration/menu-bar.test.js': 66,
     'test/integration/ruby-module.test.js': 59,
@@ -69,7 +71,6 @@ const SLOW_TESTS = {
     'test/integration/backdrops.test.js': 37,
     'test/integration/smalruby-lessons-hint.test.js': 37,
     'test/integration/ruby-tab.test.js': 36,
-    'test/integration/smalruby-lessons-library.test.js': 36,
     'test/integration/ruby-tab-completion-and-indent.test.js': 34,
     'test/integration/lesson-goal.test.js': 33,
     'test/integration/v1-detection-prompt.test.js': 33,

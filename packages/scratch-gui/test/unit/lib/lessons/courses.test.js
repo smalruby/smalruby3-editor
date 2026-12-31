@@ -6,6 +6,7 @@
  * normalized fields, every message id resolves in en / ja / ja-Hira) and the spec of
  * the challenges whose contents are in (task / palette / hints / goal / code).
  */
+import { createIntl } from 'react-intl';
 import { allowedBlockOpcode } from '../../../../src/lib/lessons/block-defaults';
 import { setupForChallenge } from '../../../../src/lib/lessons/challenge-setup';
 import {
@@ -41,11 +42,13 @@ import {
 } from '../../../../src/lib/lessons/courses';
 import { validateGoal } from '../../../../src/lib/lessons/goal';
 import { rubyToBlocksXml } from '../../../../src/lib/lessons/hint-blocks';
+import { CONNECT_STEP_KIND } from '../../../../src/lib/lessons/hint-pages';
 import { HINT_FOCUS, HINT_TARGETS } from '../../../../src/lib/lessons/hint-targets';
 import { ROLE_STEP_KIND } from '../../../../src/lib/lessons/lesson-role';
 import { validatePartQuiz } from '../../../../src/lib/lessons/part-quiz';
 import { normalizePartner } from '../../../../src/lib/lessons/practice-partner';
 import { hasAnswerProgram, isReadDiagram } from '../../../../src/lib/lessons/read-diagram';
+import { challengeForRole, formatRoleMessage, swapRoleText } from '../../../../src/lib/lessons/role-swap';
 import en from '../../../../src/locales/en';
 import ja from '../../../../src/locales/ja';
 import jaHira from '../../../../src/locales/ja-Hira';
@@ -633,9 +636,14 @@ describe('lesson courses', () => {
             expect(hints(c)).toEqual([
                 ['palette', 'when_flag_clicked do\nend\n', false],
                 ['palette', 'when_flag_clicked do\n  loop do\n  end\nend\n', false],
-                // 「ずっと」の中・「もし」の穴に入れた並び（#1582）
                 ['palette', 'loop do\n  if false\n  else\n  end\nend\n', false],
                 ['palette', 'if touching?("_mouse_")\nelse\nend\n', false],
+                ['palette', 'if touching?("_mouse_")\n  say("くすぐったい！")\nelse\nend\n', false],
+                [
+                    'palette',
+                    'if touching?("_mouse_")\n  say("くすぐったい！")\nelse\n  say("くすぐったい！")\nend\n',
+                    false,
+                ],
                 [
                     'code-area',
                     'if touching?("_mouse_")\n  say("くすぐったい！")\nelse\n  say("さわってみて")\nend\n',
@@ -645,11 +653,13 @@ describe('lesson courses', () => {
             ]);
             expect(c.steps.map((s) => jaText(s.title))).toEqual([
                 '黄色い「イベント」の「旗が押されたとき」をスクリプトエリアへドラッグしよう。',
-                '旗のブロックの下に「ずっと」をつなげよう。',
-                '「ずっと」の中に「もし〜なら でなければ」を入れよう。',
-                '水色の「調べる」から、六角形のブロックを「もし」の六角形の穴に入れよう。',
-                '上と下に「言う」を入れて、それぞれのセリフを書こう。',
-                '緑の旗を押して、マウスをネコに重ねたり、はなしたりしよう。止めるときは、赤い●の停止ボタンを押そう。',
+                'その下に、オレンジの「制御」の「ずっと」をくっつけよう。',
+                '「ずっと」の口の中に、オレンジの「制御」の「もし〜なら でなければ」を入れよう。\n口が 2 つあるほうだよ。',
+                '「もし」と「なら」のあいだに、水色の「調べる」の六角形の「マウスのポインターに触れた」を入れよう。',
+                '上の口の中に、紫の「見た目」の「くすぐったい！と言う」を入れよう。',
+                '「でなければ」の下の口の中に、「くすぐったい！と言う」をもう 1 つ入れよう。',
+                'いま入れた「言う」の「くすぐったい！」を、「さわってみて」に書きかえよう。',
+                '緑の旗を押して、マウスをネコに重ねたり、はなしたりしよう。言うことがかわれば OK。\n止めるときは、赤い●の停止ボタンを押そう。',
             ]);
             expect(c.debug.map(jaText)).toEqual([
                 'セリフがかわらないときは、「言う」が「もし」の中と「でなければ」の中に 1 つずつ入っているか見よう。',
@@ -683,22 +693,27 @@ describe('lesson courses', () => {
             });
             expect(hints(c)).toEqual([
                 ['palette', 'when_clicked do\nend\n', false],
-                // つなげる相手とつないだ並び（#1582）
-                ['palette', 'when_clicked do\n  ask("なまえは？")\nend\n', false],
-                ['palette', 'ask("なまえは？")\nsay(answer, 2)\n', false],
-                // 「聞いて待つ」の上に入れるので、その下に「聞いて待つ」をつないだ絵（#1580）
+                ['palette', 'when_clicked do\n  timer.reset\nend\n', false],
                 ['palette', 'timer.reset\nask("なまえは？")\n', false],
-                // 「と」1 つだけを描く（`.to_s` を付けると「(タイマー) と ()」が入れ子になる）
-                ['palette', 'say(answer, 2)\nsay(timer.value + "秒でした", 2)\n', false],
+                ['palette', 'ask("なまえは？")\nsay("こんにちは！", 2)\n', false],
+                ['palette', 'say("" + "", 2)\n', false],
+                ['palette', 'say(timer.value + "", 2)\n', false],
+                ['code-area', 'say(timer.value + "秒でした", 2)\n', false],
+                ['palette', 'say(timer.value + "秒でした", 2)\nsay("こんにちは！", 2)\n', false],
+                ['palette', 'say(timer.value + "秒でした", 2)\nsay(answer, 2)\n', false],
                 ['stage', null, false],
             ]);
             expect(c.steps.map((s) => jaText(s.title))).toEqual([
                 '黄色い「イベント」の「このスプライトが押されたとき」をスクリプトエリアへドラッグしよう。',
-                '水色の「調べる」の「聞いて待つ」をつなげよう。「なまえは？」と聞くよ。',
-                '「言う」をつなげて、白いところに、丸い「答え」のブロックを入れよう。',
-                '「聞いて待つ」の上に「タイマーをリセット」を入れよう。タイマーは 0 から数えはじめるよ。',
-                '「言う」をもう 1 つつなげて、緑の「演算」の「と」で、丸い「タイマー」と「秒でした」をつないで入れよう。',
-                'ネコを押して、下に出る入力らんに名前を書いて ✓ を押そう。',
+                '水色の「調べる」の「タイマーをリセット」を、下にくっつけよう。タイマーは 0 から数えはじめるよ。',
+                'その下に、水色の「聞いて待つ」をくっつけよう。「なまえは？」と聞くよ。',
+                'その下に、紫の「見た目」の「2 秒言う」をくっつけよう。',
+                '緑の「演算」の「（ ）と（ ）」を、「2 秒言う」の言葉の白いところに入れよう。',
+                '「と」の左に、水色の丸い「タイマー」を入れよう。',
+                '「と」の右に、「秒でした」と書こう。',
+                '「2 秒言う」をもう 1 つ、いちばん下にくっつけよう。',
+                '水色の丸い「答え」を、いま置いた「2 秒言う」の言葉の白いところに入れよう。',
+                'ネコを押して、出てきたらんに名前を書いて ✓ を押そう。ネコが秒数と名前を言えば OK。',
             ]);
             expect(c.debug.map(jaText)).toEqual([
                 '「答え」という文字を言ってしまうときは、文字を書いたのではなく、丸い「答え」のブロックを入れたか見よう。',
@@ -721,8 +736,8 @@ describe('lesson courses', () => {
                 { type: 'said', equalsAnswer: true },
             ]);
             expect(localizeCode(c.code, 'ja')).toBe(
-                'when_clicked do\n  timer.reset\n  ask("なまえは？")\n  say(answer, 2)\n' +
-                    '  say(timer.value + "秒でした", 2)\nend\n',
+                'when_clicked do\n  timer.reset\n  ask("なまえは？")\n  say(timer.value + "秒でした", 2)\n' +
+                    '  say(answer, 2)\nend\n',
             );
         });
 
@@ -742,24 +757,25 @@ describe('lesson courses', () => {
             });
             expect(hints(c)).toEqual([
                 ['palette', 'when_clicked do\nend\n', false],
-                // つなげる相手・入れる相手とつないだ並び（#1582）
                 ['palette', 'when_clicked do\n  ask("4+3=?")\nend\n', false],
-                [
-                    'palette',
-                    'ask("4+3=?")\nif false\n  say("正解です", 2)\nelse\n  say("ちがいます", 2)\nend\n',
-                    false,
-                ],
+                ['palette', 'ask("4+3=?")\nif false\nelse\nend\n', false],
+                ['palette', 'if false\n  say("正解です", 2)\nelse\nend\n', false],
+                ['palette', 'if false\n  say("正解です", 2)\nelse\n  say("正解です", 2)\nend\n', false],
+                ['code-area', 'if false\n  say("正解です", 2)\nelse\n  say("ちがいます", 2)\nend\n', false],
                 ['palette', 'if "" == 7\n  say("正解です", 2)\nelse\n  say("ちがいます", 2)\nend\n', false],
-                ['code-area', 'answer == 7\n', false],
+                ['palette', 'if answer == 7\n  say("正解です", 2)\nelse\n  say("ちがいます", 2)\nend\n', false],
                 ['stage', null, false],
             ]);
             expect(c.steps.map((s) => jaText(s.title))).toEqual([
                 '黄色い「イベント」の「このスプライトが押されたとき」をスクリプトエリアへドラッグしよう。',
-                '「聞いて待つ」をつなげて、問題を出そう。',
-                'オレンジの「制御」の「もし〜なら でなければ」をつなげて、上と下に「言う」を入れよう。上は「正解です」、下は「ちがいます」にしよう。',
-                '緑の「演算」の「=」を、「もし」の穴に入れよう。',
-                '「=」の左に「答え」を入れよう。右は 7 のままでいいよ。',
-                '7 と、7 じゃない数の両方をためそう。',
+                'その下に、水色の「調べる」の「4+3=? と聞いて待つ」をくっつけよう。',
+                'その下に、オレンジの「制御」の「もし〜なら でなければ」をくっつけよう。\n口が 2 つあるほうだよ。',
+                '上の口の中に、紫の「見た目」の「正解ですと 2 秒言う」を入れよう。',
+                '「でなければ」の下の口の中に、「正解ですと 2 秒言う」をもう 1 つ入れよう。',
+                'いま入れた「2 秒言う」の「正解です」を、「ちがいます」に書きかえよう。',
+                '「もし」と「なら」のあいだに、緑の「演算」の六角形の「=」を入れよう。右は 7 のままでいいよ。',
+                '「=」の左の白いところに、水色の丸い「答え」を入れよう。',
+                'ネコを押して、出てきたらんに 7 と書いて ✓ を押そう。ネコが「正解です」と言えば OK。\nもう 1 回押して、7 じゃない数も試そう。「ちがいます」と言えば OK。',
             ]);
             expect(c.debug.map(jaText)).toEqual([
                 'いつも「ちがいます」になるときは、「=」の左に「答え」、右に 7 が入っているか見よう。数は半角の 7 で入れよう。',
@@ -785,18 +801,26 @@ describe('lesson courses', () => {
             });
             expect(hints(c)).toEqual([
                 ['palette', null, false],
+                ['palette', 'when_flag_clicked do\nend\n', false],
                 ['palette', 'when_flag_clicked do\n  $回数 = 0\nend\n', false],
-                ['palette', 'when_clicked do\n  $回数 += 1\n  say($回数)\nend\n', false],
+                ['palette', 'when_clicked do\nend\n', false],
+                ['palette', 'when_clicked do\n  $回数 += 1\nend\n', false],
+                ['palette', '$回数 += 1\nsay("こんにちは！")\n', false],
+                ['palette', '$回数 += 1\nsay($回数)\n', false],
                 ['stage', null, false],
             ]);
             expect(c.steps.map((s) => jaText(s.title))).toEqual([
-                'オレンジの「変数」で「変数を作る」を押して、「回数」という変数を作ろう。',
-                '1 つめのプログラム: 緑の旗を押したら「回数」を 0 にもどそう。',
-                '2 つめのプログラムを、緑の旗のプログラムとはべつに作ろう。黄色い「イベント」の「このスプライトが押されたとき」を新しく置いて、その下で 1 ふやして、その数を言おう。',
-                '緑の旗を押してから、ネコを 3 回押そう。ステージの左上にも数が出るよ。',
+                'オレンジの「変数」の「変数を作る」を押して、「回数」という名前で作ろう。ステージの左上に出たら OK。',
+                '黄色い「イベント」の「旗が押されたとき」をスクリプトエリアへドラッグしよう。',
+                'その下に、「変数」の「回数を 0 にする」をくっつけよう。旗を押すたびに、0 にもどるよ。',
+                '2 つめのプログラムを作ろう。黄色い「このスプライトが押されたとき」を、はなれた場所に置こう。',
+                'その下に、「変数」の「回数を 1 ずつ変える」をくっつけよう。',
+                'その下に、紫の「見た目」の「言う」をくっつけよう。',
+                'オレンジの丸い「回数」を、「言う」の白いところに入れよう。',
+                '緑の旗を押してから、ネコを 3 回押そう。ネコが「3」と言えば OK。',
             ]);
             expect(c.debug.map(jaText)).toEqual([
-                '押すたびに 1 にもどるときは、「0 にする」が「押されたとき」のほうに入っていないか見よう。',
+                '押すたびに 1 にもどるときは、「0 にする」が「このスプライトが押されたとき」のほうに入っていないか見よう。',
             ]);
             expect(c.goal).toEqual([
                 { type: 'variable', name: ['回数', 'かいすう', 'count'], value: { gte: 3 } },
@@ -832,17 +856,23 @@ describe('lesson courses', () => {
             expect(c.setup).toBeNull();
             expect(hints(c)).toEqual([
                 ['sprite-list', null, true],
-                ['sprite-list', 'when_clicked do\n  broadcast("あいさつ")\nend\n', false],
                 ['sprite-list', null, false],
+                ['palette', 'when_clicked do\nend\n', false],
+                ['palette', 'when_clicked do\n  broadcast("あいさつ")\nend\n', false],
+                ['sprite-list', null, false],
+                ['palette', 'when_receive("あいさつ") do\nend\n', false],
                 ['palette', 'when_receive("あいさつ") do\n  say("やあ！", 2)\nend\n', false],
                 ['stage', null, false],
             ]);
             expect(c.steps.map((s) => jaText(s.title))).toEqual([
-                'スプライトペインの「スプライトを選ぶ」から、ペンギンを足そう。ペンギンは「Penguin」という名前のスプライトだよ。',
-                'ネコをえらんで、「押されたとき」と「送る」をつなげよう。▼の「新しいメッセージ」で「あいさつ」を作ろう。',
-                'ペンギンをえらぶと、スクリプトエリアが空になるよ。プログラムはスプライトごとにあるんだ。',
-                'ペンギンに「受け取ったとき」と「言う」をつなげよう。',
-                'ネコを押してみよう。',
+                '右下のスプライトペインの「スプライトを選ぶ」を押して、「Penguin」という名前のペンギンをえらぼう。\nスプライトペインに、ペンギンがふえたら OK。',
+                'スプライトペインで**ネコをえらぼう**。はじめに、ネコのプログラムを作るよ。',
+                '黄色い「イベント」の「このスプライトが押されたとき」をスクリプトエリアへドラッグしよう。',
+                'その下に、黄色い「（ ）を送る」をくっつけよう。\n**▼ の「新しいメッセージ」**を押して、「あいさつ」を作ろう。',
+                'スプライトペインで**ペンギンをえらぼう**。スクリプトエリアが空になるよ。\nプログラムは、スプライトごとにあるんだ。',
+                '黄色い「（ ）を受け取ったとき」をスクリプトエリアへドラッグしよう。\n▼ が「あいさつ」になっていれば OK。ちがうときは、▼ でえらぼう。',
+                'その下に、紫の「見た目」の「やあ！と 2 秒言う」をくっつけよう。',
+                'ステージのネコを押そう。ペンギンが「やあ！」と言えば OK。\nネコがかくれているときは、ペンギンをドラッグして動かそう。',
             ]);
             expect(c.debug.map(jaText)).toEqual([
                 'ペンギンが言わないときは、「送る」と「受け取ったとき」のメッセージの名前が同じか見よう。',
@@ -878,13 +908,15 @@ describe('lesson courses', () => {
             expect(c.setup).toBeNull();
             expect(hints(c)).toEqual([
                 ['extension-button', null, true],
+                ['palette', 'when_clicked do\nend\n', false],
                 ['palette', 'when_clicked do\n  text2speech.speak("ボタンが押されました")\nend\n', false],
                 ['stage', null, false],
             ]);
             expect(c.steps.map((s) => jaText(s.title))).toEqual([
-                '左下のボタンから「音声合成」をえらぼう。ブロックパレットに新しいなかまがふえるよ。',
-                '「押されたとき」に「しゃべる」をつなげよう。ことばは「ボタンが押されました」になっているよ。',
-                'ネコを押してみよう。',
+                '左下の拡張機能のボタンを押して、「音声合成」をえらぼう。\nブロックパレットに「音声合成」のなかまがふえたら OK。',
+                '黄色い「イベント」の「このスプライトが押されたとき」をスクリプトエリアへドラッグしよう。',
+                'その下に、緑の「音声合成」の「ボタンが押されましたとしゃべる」をくっつけよう。',
+                'ステージのネコを押そう。「ボタンが押されました」と声が聞こえれば OK。',
             ]);
             expect(c.debug.map(jaText)).toEqual([
                 '声が出ないときは、パソコンの音量を見よう。音声合成はインターネットにつながっていないと使えないよ。',
@@ -915,18 +947,27 @@ describe('lesson courses', () => {
             });
             expect(hints(c)).toEqual([
                 ['palette', null, false],
+                ['palette', 'when_flag_clicked do\nend\n', false],
                 ['palette', 'when_flag_clicked do\n  $トーク.clear\nend\n', false],
-                ['palette', 'when_clicked do\n  ask("メッセージは？")\n  $トーク.push(answer)\nend\n', false],
+                ['palette', 'when_clicked do\nend\n', false],
+                ['palette', 'when_clicked do\n  ask("メッセージは？")\nend\n', false],
+                ['palette', 'ask("メッセージは？")\n$トーク.push("なにか")\n', false],
+                ['palette', 'ask("メッセージは？")\n$トーク.push(answer)\n', false],
                 ['stage', null, false],
             ]);
             expect(c.steps.map((s) => jaText(s.title))).toEqual([
-                '「変数」の下の「リストを作る」を押して、「トーク」というリストを作ろう。ステージに空の箱が出るよ。',
-                '1 つめのプログラム: 緑の旗を押したら「トーク」を空にしよう。',
-                '2 つめのプログラムを、緑の旗のプログラムとはべつに作ろう。黄色い「イベント」の「このスプライトが押されたとき」を新しく置いて、その下で「メッセージは？」と聞いて、答えを「トーク」に追加しよう。',
-                '緑の旗を押してから、ネコを 3 回押して、メッセージを書こう。ステージの箱に、書いた順にたまっていくよ。',
+                'オレンジの「変数」の「リストを作る」を押して、「トーク」という名前で作ろう。ステージに空の箱が出たら OK。',
+                '黄色い「イベント」の「旗が押されたとき」をスクリプトエリアへドラッグしよう。',
+                'その下に、「変数」の「トークのすべてを削除する」をくっつけよう。旗を押すたびに、箱が空になるよ。',
+                '2 つめのプログラムを作ろう。黄色い「このスプライトが押されたとき」を、はなれた場所に置こう。',
+                'その下に、水色の「調べる」の「メッセージは？と聞いて待つ」をくっつけよう。',
+                'その下に、「変数」の「（ ）をトークに追加する」をくっつけよう。',
+                '水色の丸い「答え」を、いま置いたブロックの白いところに入れよう。',
+                '緑の旗を 1 回押そう。\nネコを押して、出てきたらんにメッセージを書いて ✓ を押そう。\nネコを押すところから 3 回くり返して、ステージの箱に 3 つならべば OK。',
             ]);
             expect(c.debug.map(jaText)).toEqual([
-                '1 つしかたまらないときは、「すべてを削除する」が「押されたとき」のほうに入っていないか見よう。',
+                '1 つしかたまらないときは、メッセージを書いて ✓ を押してから、もう 1 回ネコを押そう。',
+                'それでも 1 つのときは、「すべてを削除する」が「このスプライトが押されたとき」のほうに入っていないか見よう。',
                 '「答え」という文字がたまるときは、丸い「答え」のブロックを入れたか見よう。',
             ]);
             expect(c.goal).toEqual([
@@ -936,6 +977,29 @@ describe('lesson courses', () => {
                 'when_flag_clicked do\n  $トーク.clear\nend\n\nwhen_clicked do\n  ask("メッセージは？")\n' +
                     '  $トーク.push(answer)\nend\n',
             );
+        });
+
+        // 答える前にもう 1 回ネコを押すと、前の「聞いて待つ」がやり直しになり、答えが 1 つしか残らない
+        test.each(Object.keys(LOCALES))('11 tells to answer each question before the next click (%s)', (locale) => {
+            const c = challenge('blocks-l1-message-list');
+            const lines = LOCALES[locale][c.steps[7].title.id].split('\n');
+            expect(lines).toHaveLength(3);
+            expect(lines.map((line) => line.includes('✓'))).toEqual([false, true, false]);
+            expect(lines.map((line) => line.includes('3'))).toEqual([false, false, true]);
+            expect(LOCALES[locale][c.debug[0].id]).toContain('✓');
+        });
+
+        // 「押されたとき」だけでは「旗が押されたとき」とも読める
+        test.each([
+            ['ja', '「押されたとき」'],
+            ['ja-Hira', '「おされたとき」'],
+        ])('the debug tips name the hat block in full (%s)', (locale, shortName) => {
+            const vague = COURSES.flatMap((course) => [...course.warmupLessons, ...course.lessons])
+                .flatMap((lesson) => lesson.challenges)
+                .flatMap((c) => c.debug)
+                .filter((tip) => LOCALES[locale][tip.id].includes(shortName))
+                .map((tip) => tip.id);
+            expect(vague).toEqual([]);
         });
 
         test('the goals of 9-11 pass validateGoal', () => {
@@ -960,7 +1024,7 @@ describe('lesson courses', () => {
     });
 
     describe('lesson 1 challenges 1-4 (the spec of the sub-issue)', () => {
-        const { PALETTE, CODE_AREA, STAGE, SPRITE_LIST, COSTUMES_TAB, BACKDROP, KEYBOARD } = HINT_TARGETS;
+        const { PALETTE, CODE_AREA, STAGE, COSTUMES_TAB, CODE_TAB, BACKDROP, KEYBOARD } = HINT_TARGETS;
         const challenge = (id) => findChallenge(id).challenge;
         const hints = (c) => c.steps.map((s) => [s.target, localizeCode(s.blocks, 'ja'), s.spotlight]);
 
@@ -1000,6 +1064,9 @@ describe('lesson courses', () => {
             expect(hints(c)).toEqual([
                 [PALETTE, 'when_key_pressed("up arrow") do\nend\n', false],
                 [PALETTE, 'when_key_pressed("up arrow") do\n  self.y += 10\nend\n', false],
+                // 複製したかたまり → ▼ を変えたあと → 数を変えたあと
+                [CODE_AREA, 'when_key_pressed("up arrow") do\n  self.y += 10\nend\n', false],
+                [CODE_AREA, 'when_key_pressed("down arrow") do\n  self.y += 10\nend\n', false],
                 [CODE_AREA, 'when_key_pressed("down arrow") do\n  self.y += -10\nend\n', false],
                 [STAGE, null, false],
             ]);
@@ -1032,11 +1099,19 @@ describe('lesson courses', () => {
             });
             expect(hints(c)).toEqual([
                 [COSTUMES_TAB, null, false],
+                [COSTUMES_TAB, null, false],
+                [CODE_TAB, null, false],
                 [PALETTE, 'when_clicked do\nend\n', true],
                 [PALETTE, 'when_clicked do\n  say("こんにちは！", 2)\nend\n', true],
                 [PALETTE, 'say("こんにちは！", 2)\nnext_costume\n', false],
                 [CODE_AREA, null, true],
                 [STAGE, null, true],
+            ]);
+            // ヒント 2 は、押すボタン（コスチュームを選ぶ）を指す
+            expect(c.steps.map((s) => s.focus && s.focus.kind)).toEqual([
+                null,
+                HINT_FOCUS.COSTUME_ADD,
+                ...Array(6).fill(null),
             ]);
             expect(c.debug).toHaveLength(2);
             expect(c.goal).toEqual([
@@ -1064,17 +1139,30 @@ describe('lesson courses', () => {
             });
             expect(hints(c)).toEqual([
                 [BACKDROP, null, false],
-                [SPRITE_LIST, null, false],
+                [BACKDROP, null, false],
+                [BACKDROP, null, false],
                 // 帽子のブロックを置く手順（#1564）
                 [PALETTE, 'when_key_pressed("1") do\nend\n', false],
                 [PALETTE, 'when_key_pressed("1") do\n  3.times\nend\n', false],
-                // 「繰り返す」の中に入れる 4 つを、「繰り返す」に入れた並びのまま描く（#1582）
+                // 「繰り返す」の中に入れるものを、「繰り返す」に入れた並びのまま描く（#1582）
+                [PALETTE, '3.times do\n  switch_backdrop("Canyon")\n  sleep(1)\nend\n', false],
+                [
+                    PALETTE,
+                    '3.times do\n  switch_backdrop("Canyon")\n  sleep(1)\n  switch_backdrop("Canyon")\n  sleep(1)\nend\n',
+                    false,
+                ],
                 [
                     CODE_AREA,
                     '3.times do\n  switch_backdrop("Canyon")\n  sleep(1)\n  switch_backdrop("Arctic")\n  sleep(1)\nend\n',
                     false,
                 ],
                 [KEYBOARD, null, false],
+            ]);
+            // 背景を足す 2 ページは、押すボタン（背景を選ぶ）を指す。「ステージ」のページはステージの札の全体
+            expect(c.steps.map((s) => s.focus && s.focus.kind)).toEqual([
+                HINT_FOCUS.BACKDROP_ADD,
+                HINT_FOCUS.BACKDROP_ADD,
+                ...Array(7).fill(null),
             ]);
             expect(c.debug).toHaveLength(2);
             expect(c.goal).toEqual([
@@ -1108,9 +1196,9 @@ describe('lesson courses', () => {
             };
             expectJa('blocks-l1-key-sound', {
                 steps: [
-                    '黄色い「イベント」のブロックを、ブロックパレットからスクリプトエリアへドラッグしよう。',
-                    'この「音」のブロックを、下にくっつけよう。カチッとはまれば OK。',
-                    'スペースキーを押してみよう。',
+                    '黄色い「イベント」の「スペースキーが押されたとき」をスクリプトエリアへドラッグしよう。',
+                    'その下に、ピンクの「音」の「終わるまでニャーの音を鳴らす」をくっつけよう。カチッとはまれば OK。',
+                    'ステージを 1 回押してから、スペースキーを押そう。ネコが「ニャー」と鳴けば OK。',
                 ],
                 debug: [
                     '鳴らないときは、パソコンの音量を見よう。',
@@ -1119,10 +1207,12 @@ describe('lesson courses', () => {
             });
             expectJa('blocks-l1-arrow-move', {
                 steps: [
-                    '黄色い「イベント」の「上向き矢印キーが押されたとき」をスクリプトエリアへドラッグしよう。▼が「上向き矢印」になっているか見よう。',
-                    'その下に、青い「動き」の「y座標を 10 ずつ変える」をくっつけよう。上下は y、左右は x。',
-                    'できたかたまりを右クリックして「複製」。もう 1 つできたら、「下向き矢印」と「-10」に変えよう。',
-                    '矢印キーで、ネコが上と下に動くか見よう。',
+                    '黄色い「イベント」の「上向き矢印キーが押されたとき」をスクリプトエリアへドラッグしよう。\n▼ が「上向き矢印」になっていれば OK。',
+                    'その下に、青い「動き」の「y座標を 10 ずつ変える」をくっつけよう。\ny は上下、x は左右のことだよ。',
+                    '「上向き矢印キーが押されたとき」を右クリックして、「複製」をえらぼう。\n同じかたまりが 2 つになれば OK。',
+                    '2 つめのかたまりの ▼ を押して、「下向き矢印」をえらぼう。',
+                    '2 つめのかたまりの「10」を押して、「-10」に書きかえよう。\n「-」（マイナス）を付けると、下へ動くよ。',
+                    'ステージを 1 回押してから、上向き矢印キーと下向き矢印キーを押そう。\nネコが上と下に動けば OK。',
                 ],
                 debug: [
                     '動かないときは、ステージを 1 回クリックしてからキーを押そう。',
@@ -1131,12 +1221,14 @@ describe('lesson courses', () => {
             });
             expectJa('blocks-l1-click-say', {
                 steps: [
-                    'コスチュームタブを開いて、左下のボタンから好きなコスチュームを足そう。えらんでも、筆で描いてもいいよ。',
-                    'コードタブにもどって、「押されたとき」のブロックをスクリプトエリアへドラッグしよう。',
-                    '紫の「見た目」のブロックをくっつけよう。白いところは「こんにちは！」になっているよ。',
-                    'その下に、これもくっつけよう。',
+                    '左上の「コスチューム」タブを押そう。',
+                    '左下のボタンを押して、好きなコスチュームを 1 つえらぼう。左の絵が 1 つふえたら OK。',
+                    '左上の「コード」タブを押して、もどろう。',
+                    '黄色い「イベント」の「このスプライトが押されたとき」をスクリプトエリアへドラッグしよう。',
+                    'その下に、紫の「見た目」の「こんにちは！と 2 秒言う」をくっつけよう。',
+                    'その下に、紫の「見た目」の「次のコスチュームにする」をくっつけよう。',
                     'まちがえて置いたブロックは、ブロックパレットへドラッグしてもどすと消えるよ。',
-                    'ステージのスプライトをクリックしてみよう。',
+                    'ステージのスプライトを押そう。話して、見た目がかわれば OK。',
                 ],
                 debug: [
                     '何も起きないときは、ステージのスプライトそのものを押しているか見よう。',
@@ -1145,18 +1237,62 @@ describe('lesson courses', () => {
             });
             expectJa('blocks-l1-repeat', {
                 steps: [
-                    '背景の「背景を選ぶ」から、「Canyon」という名前の背景と「Arctic」という名前の背景を足そう。',
-                    'スプライトペインの右の「ステージ」をえらぼう。ステージにもプログラムを書けるよ。',
-                    '黄色い「イベント」の「1 キーが押されたとき」をスクリプトエリアへドラッグしよう。▼が「1」になっているか見よう。',
-                    'その下に、オレンジの「制御」の「繰り返す」をつなげよう。',
-                    '中に「背景を…にする」「1 秒待つ」を 2 組入れよう。',
-                    '1 のキーを押してみよう。',
+                    'いちばん右下の、背景を選ぶボタンを押して、「Canyon」をえらぼう。',
+                    '同じボタンで、「Arctic」も足そう。',
+                    '右下の「背景」と書いてあるところ（ステージ）を押そう。\n背景を変えるプログラムは、ステージに書くよ。',
+                    '黄色い「イベント」の「1 キーが押されたとき」を置こう。▼ が「1」になっていれば OK。',
+                    'その下に、オレンジの「制御」の「繰り返す」をくっつけよう。数が 3 になっていれば OK。',
+                    '「繰り返す」の口の中に、紫の「背景を Canyon にする」と、オレンジの「1 秒待つ」を入れよう。',
+                    '同じ 2 つを、「繰り返す」の口の中の、いちばん下にもう 1 組入れよう。',
+                    'いま入れた「背景を Canyon にする」の ▼ で、「Arctic」をえらぼう。',
+                    'ステージを 1 回押してから、1 のキーを押そう。2 つの背景が、3 回くり返してかわれば OK。',
                 ],
                 debug: [
                     '1 回しかかわらないときは、ブロックが「繰り返す」の口の中に入っているか見よう。',
                     'すぐ終わるときは「1 秒待つ」が入っているか見よう。',
                 ],
             });
+        });
+
+        // 「進める」を押すとフォーカスがボタンに残り、キーがステージに届かない（vm-listener-hoc.jsx）。先にステージを押させる
+        test('the hints of lesson 1 to press a key say to click the stage first', () => {
+            const pages = findLesson('blocks-l1')
+                .challenges.flatMap((c) => c.steps)
+                .filter((step) => /キー(と[^「」]*キー)?を押そう/.test(ja[step.title.id]));
+            expect(pages).toHaveLength(3);
+            pages.forEach(({ title: { id } }) => {
+                expect(ja[id]).toContain('ステージを 1 回押してから');
+                expect(jaHira[id]).toContain('ステージを 1 かいおしてから');
+                expect(en[id]).toContain('Click the stage once, then');
+            });
+        });
+
+        // 既定の中サイズのステージでは、右下のステージの列に見出し「ステージ」が出ない（docs/stage/README.md）。画面に無い字ではなく、
+        // いつも出ている「背景」の字で場所を言う
+        test('a hint to select the stage names the word on the screen ("背景"), not the hidden heading', () => {
+            const ids = COURSES.flatMap(courseLessons)
+                .flatMap((l) => l.challenges)
+                .flatMap((c) => c.steps)
+                // 答えを書く問題のヒントは、文言の id ではなく日本語のデータ（text）を持つ
+                .filter((step) => step.title)
+                .map((step) => step.title.id);
+            const naming = (table, word) => ids.filter((id) => table[id].includes(word));
+            expect(naming(ja, '「ステージ」')).toEqual([]);
+            expect(naming(jaHira, '「ステージ」')).toEqual([]);
+            expect(naming(en, '"Stage"')).toEqual([]);
+            ['blocks-l1-repeat.step3', 'chat-l5-ng-word.step5'].forEach((page) => {
+                const id = `gui.lessons.challenge.${page}`;
+                expect(ja[id]).toContain('「背景」と書いてあるところ（ステージ）');
+                expect(jaHira[id].replace(/ /g, '')).toContain('「はいけい」とかいてあるところ（ステージ）');
+                expect(en[id]).toContain('the word "Backdrops" at the bottom right (the stage)');
+            });
+        });
+
+        // 「はなして」は「（ボタンを）放して」とも読める。課題の文と同じ「といって」で書く
+        test('the ja-Hira hint to click the sprite does not say "はなして"', () => {
+            const text = jaHira['gui.lessons.challenge.blocks-l1-click-say.step8'];
+            expect(text).toContain('「こんにちは！」といって、みためがかわれば OK');
+            expect(text).not.toContain('はなして');
         });
 
         // 「できた」になる操作（キーを押す・ステージのスプライトを押す・旗を押す・答えを入れる）を促すヒントを
@@ -1173,7 +1309,23 @@ describe('lesson courses', () => {
                 HINT_TARGETS.RUBY_TOOLBAR,
             ];
             // 甲子園の練習ゲームは、見方のページでも指す。手で 1 つずつ動かすレッスンでは、見ながら試す最後のページで指す
-            const lastTargets = [...tryTargets, HINT_TARGETS.PRACTICE_GAME];
+            // チャットは、最後に練習相手のパネルを押して試すものがある（5-1・5-3）
+            const lastTargets = [...tryTargets, HINT_TARGETS.PRACTICE_GAME, HINT_TARGETS.PRACTICE_PARTNER];
+            // 試すことが 2 つ以上あり、1 つずつページに分けたチャレンジ（#5661）。最後のページの前では「できた！」にならない
+            const earlierTries = {
+                // 何も書かない → メッセージを書く
+                'chat-l1-branch': [HINT_TARGETS.GREEN_FLAG],
+                // 自分の名前とメッセージ → ミミあて → 自分あてをもらう
+                'chat-l4-dm': [HINT_TARGETS.GREEN_FLAG, HINT_TARGETS.STAGE],
+                // 自分の気分を変える → シマネコを押す
+                'chat-l3-mesh-variable': [HINT_TARGETS.STAGE],
+                // シマネコを押す → 既読を受け取る
+                'chat-l5-read-receipt': [HINT_TARGETS.STAGE],
+                // NG ワード → ふつうの言葉
+                'chat-l5-ng-word': [HINT_TARGETS.GREEN_FLAG],
+                // ちがう合言葉 → 合言葉 → メッセージ
+                'chat-l5-password': [HINT_TARGETS.GREEN_FLAG, HINT_TARGETS.GREEN_FLAG],
+            };
             // 読んで作るチャレンジのヒントは決まった 3 ページ（どれもステージの左に出す・read-diagram.js）なので除く
             countedChallenges()
                 .filter((c) => !isReadDiagram(c))
@@ -1187,7 +1339,7 @@ describe('lesson courses', () => {
                     });
                     expect({ id: c.id, before: targets.slice(0, -1).filter((t) => tryTargets.includes(t)) }).toEqual({
                         id: c.id,
-                        before: [],
+                        before: earlierTries[c.id] || [],
                     });
                 });
         });
@@ -1211,22 +1363,18 @@ describe('lesson courses', () => {
                     .map((line) => line.replace(/ do$/, ''));
                 expect(hats.length).toBeGreaterThan(0);
                 const drawn = c.steps.map((s) => localizeCode(s.blocks, locale) || '');
-                // 最初から入っているプログラムのスクリプト（そのまま残るもの）は、生徒が置かないので描かなくてよい
+                // 最初から入っているプログラムの帽子のブロックは、中を書きかえるときも生徒が置かないので、描かなくてよい
                 // （2 つのスプライトの最初のプログラムを説明するページは、絵を描かずに文で書く）
-                const scriptsOf = (one) =>
+                const hatsOf = (one) =>
                     (localizeCode(one, locale) || '')
-                        .split(/\n(?=when_)/)
-                        .map((script) => script.trim())
-                        .filter((script) => /^when_\w+/.test(script));
+                        .split('\n')
+                        .filter((line) => /^when_\w+/.test(line))
+                        .map((line) => line.replace(/ do$/, ''));
                 const setup = c.setup || {};
                 const given = [setup.code, setup.stageCode, ...(setup.spriteCodes || []).map((s) => s.code)].flatMap(
-                    scriptsOf,
+                    hatsOf,
                 );
-                const kept = [c.code, ...c.spriteCodes.map((s) => s.code)]
-                    .flatMap(scriptsOf)
-                    .filter((script) => given.includes(script))
-                    .map((script) => script.split('\n')[0].replace(/ do$/, ''));
-                hats.filter((hat) => !kept.includes(hat)).forEach((hat) => {
+                hats.filter((hat) => !given.includes(hat)).forEach((hat) => {
                     expect({
                         id: c.id,
                         hat,
@@ -1321,8 +1469,12 @@ describe('lesson courses', () => {
             );
             expect(enHints('blocks-l1-count')).toEqual([
                 null,
+                'when_flag_clicked do\nend\n',
                 'when_flag_clicked do\n  $count = 0\nend\n',
-                'when_clicked do\n  $count += 1\n  say($count)\nend\n',
+                'when_clicked do\nend\n',
+                'when_clicked do\n  $count += 1\nend\n',
+                '$count += 1\nsay("Hello!")\n',
+                '$count += 1\nsay($count)\n',
                 null,
             ]);
             expect(enText(challenge('blocks-l1-count').steps[0].title)).toContain('"count"');
@@ -1333,19 +1485,23 @@ describe('lesson courses', () => {
             });
             expect(enHints('blocks-l1-broadcast')).toEqual([
                 null,
+                null,
+                'when_clicked do\nend\n',
                 'when_clicked do\n  broadcast("hello")\nend\n',
                 null,
+                'when_receive("hello") do\nend\n',
                 'when_receive("hello") do\n  say("Hi!", 2)\nend\n',
                 null,
             ]);
             expect(enText(challenge('blocks-l1-broadcast').task)).toContain('"Hi!"');
-            expect(enText(challenge('blocks-l1-broadcast').steps[1].title)).toContain('"hello"');
+            expect(enText(challenge('blocks-l1-broadcast').steps[3].title)).toContain('"hello"');
 
             expect(enCode('blocks-l1-speak').code).toBe(
                 'when_clicked do\n  text2speech.speak("The button was clicked")\nend\n',
             );
             expect(enHints('blocks-l1-speak')).toEqual([
                 null,
+                'when_clicked do\nend\n',
                 'when_clicked do\n  text2speech.speak("The button was clicked")\nend\n',
                 null,
             ]);
@@ -1357,8 +1513,12 @@ describe('lesson courses', () => {
             );
             expect(enHints('blocks-l1-message-list')).toEqual([
                 null,
+                'when_flag_clicked do\nend\n',
                 'when_flag_clicked do\n  $talk.clear\nend\n',
-                'when_clicked do\n  ask("Message?")\n  $talk.push(answer)\nend\n',
+                'when_clicked do\nend\n',
+                'when_clicked do\n  ask("Message?")\nend\n',
+                'ask("Message?")\n$talk.push("thing")\n',
+                'ask("Message?")\n$talk.push(answer)\n',
                 null,
             ]);
             expect(enText(challenge('blocks-l1-message-list').task)).toContain('"talk"');
@@ -1800,14 +1960,11 @@ describe('chat course lesson 3 "メッシュでつながろう" (#1643)', () => 
 
 describe('chat course: how to connect over the mesh, in and outside a class', () => {
     const challenge = (id) => findChallenge(id).challenge;
-    const CONNECT_STEPS = [
-        ['chat-l3-mesh-signal', 3],
-        ['chat-l4-send-once', 4],
-    ];
-
-    // 「メッシュにつなごう」を 2 ページ目に足したチャレンジ（#2060。文はどれも同じ共通の文言）
+    // 共通の文の「メッシュにつなごう」があるチャレンジ（#2060）。2 ページ目。3-2 だけは、拡張機能を足したあとの 3 ページ目
     const SHARED_CONNECT = [
+        ['chat-l3-mesh-signal', 'pair', 3],
         ['chat-l3-mesh-variable', 'pair'],
+        ['chat-l4-send-once', 'pair'],
         ['chat-l4-send-repeat', 'pair'],
         ['chat-l4-both-ways', 'pair'],
         ['chat-l4-group', 'group'],
@@ -1823,41 +1980,126 @@ describe('chat course: how to connect over the mesh, in and outside a class', ()
         ['ctrl-l4-signal-motor', 'pair'],
         ['ctrl-l5-doorbell', 'pair'],
     ];
-    const ALL_CONNECT = [...CONNECT_STEPS, ...SHARED_CONNECT.map(([id]) => [id, 2])];
+    const ALL_CONNECT = SHARED_CONNECT.map(([id, , page = 2]) => [id, page]);
 
-    test.each(SHARED_CONNECT)('%s has "connect to the mesh" on page 2 (%s)', (id, kind) => {
-        const step = challenge(id).steps[1];
+    test.each(SHARED_CONNECT)('%s has the shared page "connect to the mesh" (%s)', (id, kind, page = 2) => {
+        const step = challenge(id).steps[page - 1];
         expect(step.title.id).toBe(`gui.lessons.chat.connect.${kind}`);
         expect(step.classroomTitle.id).toBe(`gui.lessons.chat.connect.${kind}.inClass`);
         expect(step.target).toBe('practice-partner');
     });
 
-    test.each(Object.keys(LOCALES))('the shared connect page says to go on if already connected (%s)', (locale) => {
-        const next = {
-            ja: 'つながっていれば次へ',
-            'ja-Hira': 'つながっていれば つぎへ',
-            en: 'if already connected, go on',
-        }[locale];
-        ['pair', 'group'].forEach((kind) => {
-            expect(LOCALES[locale][`gui.lessons.chat.connect.${kind}`]).toContain(next);
-            expect(LOCALES[locale][`gui.lessons.chat.connect.${kind}.inClass`]).toContain(next);
+    // つながっていればこのページを出さない（lib/lessons/hint-pages.js）ので、「もうつながっていれば次へ」は書かない
+    test.each(Object.keys(LOCALES))(
+        'the shared pages have a line for one person and one for a pair (%s)',
+        (locale) => {
+            const [alone, pair, group] = {
+                ja: ['ひとり: ', 'ペア: ', 'グループ: '],
+                'ja-Hira': ['ひとり: ', 'ペア: ', 'グループ: '],
+                en: ['On your own: ', 'In a pair: ', 'In a group: '],
+            }[locale];
+            [
+                ['connect.pair', pair],
+                ['connect.pair.inClass', pair],
+                ['connect.group', group],
+                ['connect.group.inClass', group],
+                ['role', pair],
+                ['role.asShimacat', pair],
+            ].forEach(([key, together]) => {
+                const lines = LOCALES[locale][`gui.lessons.chat.${key}`].split('\n');
+                expect(lines).toHaveLength(3);
+                expect(lines[1].startsWith(alone)).toBe(true);
+                expect(lines[2].startsWith(together)).toBe(true);
+            });
+        },
+    );
+
+    test('every page that tells how to connect, and only those, can be passed over once connected', () => {
+        const connectPages = allChallenges().flatMap((c) =>
+            c.steps.map((s, i) => (s.kind === CONNECT_STEP_KIND ? `${c.id}:${i + 1}` : null)).filter(Boolean),
+        );
+        expect(connectPages.sort()).toEqual(ALL_CONNECT.map(([id, number]) => `${id}:${number}`).sort());
+    });
+
+    // 「メッシュの状態と履歴」の字は、ボタンにマウスを重ねたときだけ出る。タップで使う生徒には見えないので、
+    // 名前ではなく、ボタンの場所と見た目で書く（#5747）
+    const MESH_BUTTON = {
+        ja: '相手の画面で、停止ボタンの右のメッシュのボタンを押そう。',
+        'ja-Hira': 'あいての がめんで、ていしボタンの みぎの メッシュの ボタンを おそう。',
+        en: "on your partner's screen, click the mesh button to the right of the Stop Button.",
+    };
+
+    test.each(Object.keys(LOCALES))('4-1 and 4-2 tell a pair where to see that it arrived (%s)', (locale) => {
+        // 相手の画面の「受け取った」の行を見る（自分の「送った」では相手に届いたかわからない）
+        const received = { ja: '「受け取った」', 'ja-Hira': '「うけとった」', en: '"Received"' }[locale];
+        [
+            ['chat-l4-send-once', 11],
+            ['chat-l4-send-repeat', 8],
+        ].forEach(([id, number]) => {
+            const step = challenge(id).steps[number - 1];
+            const pairStart = { ja: 'ペア: ', 'ja-Hira': 'ペア: ', en: 'In a pair: ' }[locale];
+            const pairLine = LOCALES[locale][step.title.id].split('\n').find((line) => line.startsWith(pairStart));
+            expect(step.target).toBe('green-flag');
+            expect(pairLine).toContain(MESH_BUTTON[locale]);
+            expect(pairLine).toContain(received);
+            // 窓は「状態」のタブで開くので、行の出る「履歴」のタブも書く
+            expect(pairLine).toContain({ ja: '「履歴」', 'ja-Hira': '「りれき」', en: '"History"' }[locale]);
         });
     });
 
-    test.each(Object.keys(LOCALES))('4-1 and 4-2 tell a pair to check the mesh status and history (%s)', (locale) => {
-        const word = { ja: '状態と履歴', 'ja-Hira': 'じょうたいとりれき', en: 'status and history' }[locale];
-        // 相手の画面の「受け取った」の行を見る（自分の「送った」では相手に届いたかわからない）
-        const received = { ja: '「受け取った」', 'ja-Hira': '「うけとった」', en: '"received"' }[locale];
+    // 「履歴」は新しい 3 行だけを出す。2 人とも 2 回送ると 4 行になり、「受け取った」の行が隠れる（#5767）
+    test.each([
+        ['ja', 'ペアで「受け取った」が 2 つ見えないときは、', 'もっと見る'],
+        ['ja-Hira', 'ペアで「うけとった」が 2 つ みえないときは、', 'もっとみる'],
+        ['en', 'In a pair, if you cannot see 2 "Received" lines, ', 'Show more'],
+    ])('4-2 tells a pair how to see the lines hidden in the history (%s)', (locale, start, button) => {
+        const line = LOCALES[locale][challenge('chat-l4-send-repeat').steps.at(-1).title.id].split('\n').at(-1);
+        expect(line.startsWith(start)).toBe(true);
+        // 画面のボタンの字から、うしろのかっこ（50 件まで）を外したもの
+        expect(LOCALES[locale]['gui.meshStatus.showMore'].replace(/\s*[（(].*$/, '')).toBe(button);
+        expect(line).toContain(locale === 'en' ? `"${button}"` : `「${button}」`);
+    });
+
+    test.each(Object.keys(LOCALES))(
+        'no lesson text names the button by the words shown only on hover (%s)',
+        (locale) => {
+            const hoverOnly = /状態と履歴|じょうたいと\s*りれき|status and history/i;
+            const found = Object.entries(LOCALES[locale])
+                .filter(([key, text]) => key.startsWith('gui.lessons.') && hoverOnly.test(text))
+                .map(([key]) => key);
+            expect(found).toEqual([]);
+        },
+    );
+
+    // 自分が送ったものは、つながっていなくても自分の画面のシマネコが言う。相手の画面で届いたかを見る（#5747）
+    test.each([
+        ['ja', 'ペア: 相手の画面のシマネコも', 'グループ: ほかの人の画面のシマネコも', / OK。$/],
+        ['ja-Hira', 'ペア: あいての がめんの シマネコも', 'グループ: ほかの ひとの がめんの シマネコも', / OK。$/],
         [
-            ['chat-l4-send-once', 6],
-            ['chat-l4-send-repeat', 6],
-        ].forEach(([id, number]) => {
-            const step = challenge(id).steps[number - 1];
-            expect(step.target).toBe('green-flag');
-            expect(LOCALES[locale][step.title.id].toLowerCase()).toContain(word);
-            expect(LOCALES[locale][step.title.id].toLowerCase()).toContain(received);
+            'en',
+            "In a pair: if Shimacat on your partner's screen also",
+            "In a group: if Shimacat on the others' screens also",
+            /it works\.$/,
+        ],
+    ])('3-2 and 4-4 end by looking at the screen of the others (%s)', (locale, pair, group, ok) => {
+        [
+            ['chat-l3-mesh-signal', pair],
+            ['chat-l4-group', group],
+        ].forEach(([id, start]) => {
+            const line = LOCALES[locale][challenge(id).steps.at(-1).title.id].split('\n').at(-1);
+            expect(line.startsWith(start)).toBe(true);
+            expect(line).toMatch(ok);
         });
     });
+
+    // 相手の画面のシマネコが言うのは、相手も受け取る側を作り終えたあと
+    test.each([
+        ['ja', 'ペア: 2 人ともここまで作ったら、次へ。'],
+        ['ja-Hira', 'ペア: 2 にんとも ここまで つくったら、つぎへ。'],
+        ['en', 'In a pair: go on when both of you have come this far.'],
+    ])('3-2 page 9 tells a pair to wait for each other (%s)', (locale, line) =>
+        expect(LOCALES[locale][challenge('chat-l3-mesh-signal').steps[8].title.id].split('\n').at(-1)).toBe(line),
+    );
 
     test.each(Object.keys(LOCALES))('the shared connect page for a pair is short (%s)', (locale) => {
         // 役を決めるのは次のページ（roleStep）なので、ここには書かない
@@ -1867,20 +2109,12 @@ describe('chat course: how to connect over the mesh, in and outside a class', ()
     });
 
     test.each(Object.keys(LOCALES))(
-        '3-3 tells a pair to look at the status window on the partner screen (%s)',
+        '3-3 tells a pair where to open the status window on the partner screen (%s)',
         (locale) => {
-            const word = { ja: '状態と履歴', 'ja-Hira': 'じょうたいとりれき', en: 'status and history' }[locale];
-            const step = challenge('chat-l3-mesh-variable').steps[8];
-            expect(LOCALES[locale][step.title.id].toLowerCase()).toContain(word);
+            const step = challenge('chat-l3-mesh-variable').steps[13];
+            expect(LOCALES[locale][step.title.id].split('\n').at(-1)).toContain(MESH_BUTTON[locale]);
         },
     );
-
-    test.each(CONNECT_STEPS)('%s step %d has a text for a student in a class', (id, number) => {
-        const step = challenge(id).steps[number - 1];
-        expect(step.title.id).toBe(`gui.lessons.challenge.${id}.step${number}`);
-        expect(step.classroomTitle.id).toBe(`gui.lessons.challenge.${id}.step${number}.inClass`);
-        expect(step.classroom).toBeUndefined();
-    });
 
     test.each(Object.keys(LOCALES))(
         'in a class it says seat numbers, outside it says host and join (%s)',
@@ -1907,12 +2141,289 @@ describe('chat course: how to connect over the mesh, in and outside a class', ()
     });
 });
 
+describe('chat course: one thing to do on one hint page (#5661, #5662)', () => {
+    const steps = (id) => findChallenge(id).challenge.steps;
+    const PAGES = [
+        ['chat-l1-sequence', 9],
+        ['chat-l1-repeat', 10],
+        ['chat-l1-branch', 14],
+        ['chat-l2-omikuji', 11],
+        ['chat-l2-timer', 8],
+        ['chat-l2-janken', 13],
+        ['chat-l3-local-message', 13],
+        ['chat-l3-mesh-signal', 10],
+        ['chat-l3-mesh-variable', 15],
+        ['chat-l4-send-once', 11],
+        ['chat-l4-send-repeat', 8],
+        ['chat-l4-both-ways', 9],
+        ['chat-l4-group', 14],
+        ['chat-l4-dm', 15],
+        ['chat-l5-read-receipt', 13],
+        ['chat-l5-ng-word', 14],
+        ['chat-l5-auto-reply', 13],
+        ['chat-l5-password', 13],
+        ['chat-l5-stamp', 11],
+    ];
+
+    test('every challenge of the course is listed (the read-and-build one has its 3 fixed pages)', () => {
+        expect(
+            findCourse('chat-wo-tsukurou').lessons.flatMap((l) =>
+                l.challenges.filter((c) => !isReadDiagram(c)).map((c) => c.id),
+            ),
+        ).toEqual(PAGES.map(([id]) => id));
+    });
+
+    test.each(PAGES)('%s has %d pages', (id, count) => expect(steps(id)).toHaveLength(count));
+
+    test.each(PAGES)('the last page of %s is to try it, and tells what is OK', (id) => {
+        const { title, target, blocks } = steps(id).at(-1);
+        expect(ja[title.id]).toMatch(/(ば|たら) OK。/);
+        expect(jaHira[title.id]).toMatch(/(ば|たら) OK。/);
+        expect(en[title.id]).toContain('it works.');
+        expect([
+            HINT_TARGETS.GREEN_FLAG,
+            HINT_TARGETS.KEYBOARD,
+            HINT_TARGETS.STAGE,
+            HINT_TARGETS.PRACTICE_PARTNER,
+        ]).toContain(target);
+        expect(blocks).toBeNull();
+    });
+
+    // パレットに 1 種類しか無いブロックは、置いたあとに ▼ や文字を変えることを書く
+    test.each([
+        ['chat-l2-omikuji', 10, '「大吉」を「小吉」に書きかえよう'],
+        ['chat-l2-janken', 5, '▼ が「手」になっていれば OK。ちがえば、▼ でえらぼう'],
+        ['chat-l2-janken', 12, '「あいこ」を「勝負あり」に書きかえよう'],
+        ['chat-l3-mesh-variable', 7, '▼ で「2」をえらぼう'],
+        ['chat-l3-mesh-variable', 8, '「うれしい」を「ねむい」に書きかえよう'],
+        ['chat-l5-auto-reply', 11, '▼ で、「シマラビのメッセージ」をえらぼう'],
+        ['chat-l5-stamp', 10, '▼ で「shimacat-a」をえらぼう'],
+    ])('%s page %d tells how to change the block taken from the palette', (id, page, text) =>
+        expect(ja[steps(id)[page - 1].title.id]).toContain(text),
+    );
+
+    // パレットの変数・メッセージの名前は並び順で決まり、en では「my variable」「message1」が先に出る（ja は作った名前）
+    test.each([
+        ['chat-l1-sequence', 5, 'shimaraby_message'],
+        ['chat-l1-repeat', 6, 'shimaraby_message'],
+        ['chat-l1-branch', 9, 'shimaraby_message'],
+        ['chat-l4-send-once', 7, 'shimaraby_message'],
+        ['chat-l4-group', 7, 'name'],
+        ['chat-l4-dm', 7, 'to'],
+        ['chat-l3-local-message', 6, 'shimaraby_message'],
+        ['chat-l3-mesh-signal', 7, 'wave'],
+        ['chat-l3-mesh-variable', 6, 'shimaraby_mood'],
+        ['chat-l3-mesh-variable', 8, 'shimaraby_mood'],
+        ['chat-l5-auto-reply', 9, 'shimaraby_message'],
+    ])('in English %s page %d tells to choose the name when the palette shows another', (id, page, name) =>
+        expect(en[steps(id)[page - 1].title.id]).toMatch(
+            new RegExp(`\\nIf it shows another (variable|message), choose "${name}" from its ▼\\.$`),
+        ),
+    );
+
+    // ひらがなの表示では、はじめからある変数の名前が「my variable」で、作った変数より先に出る
+    test.each([
+        ['chat-l1-sequence', 5, 'シマラビのメッセージ'],
+        ['chat-l1-repeat', 6, 'シマラビのメッセージ'],
+        ['chat-l1-branch', 9, 'シマラビのメッセージ'],
+        ['chat-l2-omikuji', 4, 'くじ'],
+        ['chat-l3-local-message', 6, 'シマラビのメッセージ'],
+        ['chat-l3-mesh-variable', 6, 'シマラビのきぶん'],
+        ['chat-l3-mesh-variable', 8, 'シマラビのきぶん'],
+        ['chat-l4-send-once', 7, 'シマラビのメッセージ'],
+        ['chat-l4-group', 7, 'なまえ'],
+        ['chat-l4-dm', 7, 'あてさき'],
+        ['chat-l5-auto-reply', 9, 'シマラビのメッセージ'],
+    ])('in ja-Hira %s page %d tells to choose the name when the palette shows another', (id, page, name) =>
+        expect(jaHira[steps(id)[page - 1].title.id]).toMatch(
+            new RegExp(`\\nちがう なまえが でていたら、▼ で「${name}」を えらぼう。$`),
+        ),
+    );
+
+    // かたまりは左のはしが穴に近いときにつながる。つかんだ「と」を「答え」に重ねても入らないので、どこを重ねるかを書く。
+    // つかむ所（左の「と」）も残す（ほかを持つと、中のブロックだけが外れる）
+    test.each([
+        [
+            'ja',
+            '左の「と」の字をつかんで',
+            'かたまりの左のはしを、「メッセージを (答え) にする」の「答え」に重ねてはなそう。',
+        ],
+        [
+            'ja-Hira',
+            'ひだりの「と」の じを つかんで',
+            'かたまりの ひだりの はしを、「メッセージを (こたえ) にする」の「こたえ」に かさねて はなそう。',
+        ],
+        [
+            'en',
+            'Hold the first word "join"',
+            'Put its left edge on "answer" of "set message to (answer)" and let go.',
+        ],
+    ])(
+        '4-4 page 12 tells to hold the left "join" and to put the left edge on "answer" (%s)',
+        (locale, hold, edge) => {
+            const lines = LOCALES[locale][steps('chat-l4-group')[11].title.id].split('\n');
+            expect(lines).toHaveLength(3);
+            expect(lines[0]).toContain(hold);
+            expect(lines[1]).toBe(edge);
+        },
+    );
+
+    // 「と」の入れ子は、ヒント（右の中に入れる）と答えのプログラム（左の中に入れる）で違うので、どちらで作っても合う書き方にする
+    test.each([
+        ['ja', '「：」の左に変数「なまえ」', '「なまえ」と「答え」のあいだに「：」'],
+        ['ja-Hira', '「：」の ひだりに へんすう「なまえ」', '「なまえ」と「こたえ」の あいだに「：」'],
+        ['en', 'the variable "name" is on the left of ": "', '": " is between "name" and "answer"'],
+    ])('the debug tips of 4-4 fit the program made by the hints (%s)', (locale, name, colon) => {
+        const [nameTip, colonTip] = findChallenge('chat-l4-group').challenge.debug.map((d) => LOCALES[locale][d.id]);
+        expect(nameTip).toContain(name);
+        expect(colonTip).toContain(colon);
+    });
+
+    // 最後のページで、グループの人にほかの人の画面を見てもらう。届いていなかったときに、次にすることを書く
+    // （メッセージが変数より先に届いて、前の言葉を言うこともあるので、もう一度送るところまで書く）
+    test.each([
+        ['ja', 'グループでほかの人に届かないときは、', '同じグループ', 'もう一度送って'],
+        ['ja-Hira', 'グループで ほかの ひとに とどかないときは、', 'おなじ グループ', 'もういちど おくって'],
+        ['en', 'If it does not reach the others in a group, ', 'the same group', 'send again'],
+    ])('4-4 tells a group what to do when it does not reach the others (%s)', (locale, start, group, again) => {
+        const tip = LOCALES[locale][findChallenge('chat-l4-group').challenge.debug.at(-1).id];
+        expect(tip.startsWith(start)).toBe(true);
+        expect(tip).toContain(group);
+        expect(tip).toContain(again);
+    });
+
+    // 同じことは「きょうからプログラマー」の「数えよう」でも起きる（変数のブロックを 2 種類置く）
+    test.each([3, 5])('in ja-Hira blocks-l1-count page %d tells to choose the name too', (page) =>
+        expect(jaHira[steps('blocks-l1-count')[page - 1].title.id]).toMatch(
+            /\nちがうなまえがでていたら、▼ で「かいすう」をえらぼう。$/,
+        ),
+    );
+
+    // スペースキーや旗で「できた！」が出ると、パネルが隠れる。パネルで試すページは、その前に置く
+    test.each([
+        [
+            'chat-l3-mesh-signal',
+            HINT_TARGETS.KEYBOARD,
+            { ja: '「てをふる」', 'ja-Hira': '「てをふる」', en: '"wave"' },
+        ],
+        [
+            'chat-l4-group',
+            HINT_TARGETS.GREEN_FLAG,
+            { ja: '「ミミとして送る」', 'ja-Hira': '「ミミとして おくる」', en: '"Send as Mimi"' },
+        ],
+    ])('%s tries the panel on the page before the last one', (id, lastTarget, button) => {
+        const [panel, last] = steps(id).slice(-2);
+        expect([panel.target, last.target]).toEqual([HINT_TARGETS.PRACTICE_PARTNER, lastTarget]);
+        Object.entries({ ja: 'パネル', 'ja-Hira': 'パネル', en: 'panel' }).forEach(([locale, word]) => {
+            const alone = LOCALES[locale][panel.title.id].split('\n')[1];
+            expect(alone).toMatch(/^(ひとり|On your own): /);
+            expect(alone).toContain(word);
+            expect(alone).toContain(button[locale]);
+            expect(LOCALES[locale][last.title.id]).not.toContain(word);
+        });
+    });
+
+    // 「できた！」には、シマネコを押すこと（読んだことを知らせる）も要る
+    test('5-1 has a page to click Shimacat before trying "Read"', () => {
+        expect(
+            steps('chat-l5-read-receipt')
+                .map(({ target }) => target)
+                .slice(-3),
+        ).toEqual([HINT_TARGETS.PRACTICE_PARTNER, HINT_TARGETS.STAGE, HINT_TARGETS.PRACTICE_PARTNER]);
+        expect(ja[steps('chat-l5-read-receipt')[11].title.id]).toMatch(/^シマネコを押して、/);
+    });
+
+    // 目印の「ねむい」は 2 のキーの気分。「状態」には今の値だけが出るので、前のページで 2 のキーを後に押す（#5733）
+    test.each([
+        [
+            'ja',
+            '1 のキー、2 のキーの順',
+            ['「シマネコに届いた」', '「状態」の「シマラビのきぶん」'],
+            '「ねむい」',
+            /(ば|なら) OK。$/,
+        ],
+        [
+            'ja-Hira',
+            '1 の キー、2 の キーの じゅん',
+            ['「シマネコに とどいた」', '「じょうたい」の「シマラビのきぶん」'],
+            '「ねむい」',
+            /(ば|なら) OK。$/,
+        ],
+        [
+            'en',
+            'the 1 key, then the 2 key',
+            ['"Reached Shimacat"', '"shimaraby_mood" in "Status"'],
+            '"sleepy"',
+            /it works\.$/,
+        ],
+    ])('3-3 page 14 tells what is OK on your own and in a pair (%s)', (locale, order, places, value, ok) => {
+        const text = (page) => LOCALES[locale][steps('chat-l3-mesh-variable')[page - 1].title.id];
+        expect(text(13)).toContain(order);
+        const lines = text(14).split('\n').slice(1);
+        expect(lines).toHaveLength(2);
+        lines.forEach((line, i) => {
+            expect(line).toContain(places[i]);
+            expect(line).toContain(value);
+            expect(line).toMatch(ok);
+        });
+    });
+
+    // ▼ のあるブロックは 3 ページ先（12 ページ目）で置くので、「つぎのブロック」では分からない（#5733）
+    test.each([
+        ['ja', '「センサーの値」の ▼', 'つぎのブロック'],
+        ['ja-Hira', '「センサーのあたい」の ▼', 'つぎの ブロック'],
+        ['en', 'the ▼ of "sensor value"', 'next block'],
+    ])('3-3 page 9 names the block that is placed later (%s)', (locale, name, vague) => {
+        const text = LOCALES[locale][steps('chat-l3-mesh-variable')[8].title.id];
+        expect(text).toContain(name);
+        expect(text).not.toContain(vague);
+    });
+
+    // 相手はもう 1 つの役で、名前を入れかえたプログラムを作る。相手の画面のスプライトは、自分の画面の同じ役目のスプライトと
+    // 名前が逆になる（例: 自分の画面でスタンプを送るのはシマラビ、相手の画面ではシマネコ）
+    test.each([
+        ['chat-l5-read-receipt', 12, 'シマネコ', 'Shimacat'],
+        ['chat-l5-read-receipt', 13, 'シマラビ', 'Shimaraby'],
+        ['chat-l5-ng-word', 14, 'シマラビ', 'Shimaraby'],
+        ['chat-l5-password', 13, 'シマラビ', 'Shimaraby'],
+        ['chat-l5-stamp', 11, 'シマネコ', 'Shimacat'],
+    ])('%s page %d names the sprite of the screen of the pair', (id, page, name, enName) => {
+        const key = steps(id)[page - 1].title.id;
+        const pairLine = (messages) => messages[key].split('\n').at(-1);
+        expect(pairLine(ja)).toMatch(new RegExp(`^ペア: 相手の画面(で、|の)${name}[がを]`));
+        expect(pairLine(jaHira)).toMatch(new RegExp(`^ペア: あいての がめん(で、|の )${name}[がを]`));
+        expect(pairLine(en)).toMatch(new RegExp(`^In a pair: .*\\b${enName} on your partner's screen`));
+    });
+
+    // 21 のままの人は 2 人のどちらでもよいので、スプライトの名前では書かない
+    test('5-3 tells where the reply of the pair appears without the name of a sprite', () => {
+        const key = steps('chat-l5-auto-reply')[12].title.id;
+        const pairLine = (messages) => messages[key].split('\n').at(-1);
+        expect(pairLine(ja)).not.toMatch(/シマラビ|シマネコ/);
+        expect(pairLine(jaHira)).not.toMatch(/シマラビ|シマネコ/);
+        expect(pairLine(en)).not.toMatch(/Shimaraby|Shimacat/);
+    });
+
+    test('in the role of Shimacat the pages are as many, with the names swapped', () => {
+        const intl = createIntl({ locale: 'ja', messages: ja });
+        PAGES.filter(([id]) => findChallenge(id).challenge.roles).forEach(([id, count]) => {
+            const swapped = challengeForRole(findChallenge(id).challenge, 'shimacat').steps;
+            expect(swapped).toHaveLength(count);
+            swapped.forEach((step, i) => {
+                const original = ja[steps(id)[i].title.id];
+                const text = formatRoleMessage(intl, step.title);
+                expect(text).toBe(step.kind === ROLE_STEP_KIND ? original : swapRoleText(original));
+            });
+        });
+    });
+});
+
 describe('chat course: deciding the roles on a page of its own', () => {
     const challenge = (id) => findChallenge(id).challenge;
-    // 役のあるチャレンジと、「役を決めよう」のページの番号（つなぐページのすぐ次。4-1 はつなぎ方の手順の次）
+    // 役のあるチャレンジと、「役を決めよう」のページの番号（つなぐページのすぐ次）
     const ROLE_PAGES = [
         ['chat-l3-mesh-variable', 3],
-        ['chat-l4-send-once', 5],
+        ['chat-l4-send-once', 3],
         ['chat-l4-send-repeat', 3],
         ['chat-l4-both-ways', 3],
         ['chat-l5-read-receipt', 3],
@@ -1958,8 +2469,8 @@ describe('chat course: deciding the roles on a page of its own', () => {
 
     test.each(Object.keys(LOCALES))('the role page tells the buttons, and what to do alone (%s)', (locale) => {
         const words = {
-            ja: ['課題バー', '「シマラビの役」', '「シマネコの役」', 'ひとりなら'],
-            'ja-Hira': ['かだいバー', '「シマラビの やく」', '「シマネコの やく」', 'ひとりなら'],
+            ja: ['課題バー', '「シマラビの役」', '「シマネコの役」', 'ひとり: '],
+            'ja-Hira': ['かだいバー', '「シマラビの やく」', '「シマネコの やく」', 'ひとり: '],
             en: ['task bar', '"Shimaraby"', '"Shimacat"', 'On your own'],
         }[locale];
         const text = LOCALES[locale]['gui.lessons.chat.role'];
@@ -1982,10 +2493,11 @@ describe('chat course: deciding the roles on a page of its own', () => {
 });
 
 describe('chat course: hints that make a new message and get ready to receive', () => {
+    // ▼ とメニューの項目の名前を、1 つの強調の中に入れる
     const NEW_MESSAGE = {
-        ja: '**▼ の「新しいメッセージ」で**',
-        'ja-Hira': '**▼ の「あたらしいメッセージ」で**',
-        en: '**with "New message" in its ▼**',
+        ja: /\*\*▼ の「新しいメッセージ」(で)?\*\*/,
+        'ja-Hira': /\*\*▼ の「あたらしいメッセージ」(で)?\*\*/,
+        en: /\*\*(with )?"New message" in (its|the) ▼\*\*/,
     };
     const RAW_NEW_MESSAGE = {
         ja: '「新しいメッセージ」',
@@ -2004,7 +2516,7 @@ describe('chat course: hints that make a new message and get ready to receive', 
         making.forEach((id) =>
             expect({ id, text: LOCALES[locale][id] }).toEqual({
                 id,
-                text: expect.stringContaining(NEW_MESSAGE[locale]),
+                text: expect.stringMatching(NEW_MESSAGE[locale]),
             }),
         );
     });
@@ -2013,14 +2525,10 @@ describe('chat course: hints that make a new message and get ready to receive', 
         'the pages that only make the partner send say they are a preparation (%s)',
         (locale) => {
             const ready = { ja: '準備をしよう', 'ja-Hira': 'じゅんびを しよう', en: 'Get ready' }[locale];
-            [
-                'gui.lessons.challenge.chat-l3-mesh-variable.step7',
-                'gui.lessons.challenge.chat-l4-both-ways.step6',
-            ].forEach((id) => expect(LOCALES[locale][id]).toContain(ready));
-            expect(LOCALES.ja['gui.lessons.challenge.chat-l4-both-ways.step6']).toBe(
-                'メッセージを受け取る準備をしよう。ひとりなら、練習相手のパネルの「こんにちは」を押そう（ペアなら、相手に送ってもらう）。' +
-                    '相手のメッセージが届くと、「メッシュ」の「(　) センサーの値」の ▼ に「シマネコのメッセージ」が出る。',
-            );
+            const step = findChallenge('chat-l4-both-ways').challenge.steps[6];
+            expect(step.target).toBe(HINT_TARGETS.PRACTICE_PARTNER);
+            expect(LOCALES[locale][step.title.id].startsWith(ready)).toBe(true);
+            expect(LOCALES.ja[step.title.id]).toContain('▼ に「シマネコのメッセージ」が出るよ。');
         },
     );
 });
@@ -2039,9 +2547,11 @@ describe('the emphasis marks (**) in the hints', () => {
 
     test('the chat hints that make you select the other sprite are emphasized', () => {
         expect(ja['gui.lessons.challenge.chat-l3-local-message.step3']).toMatch(
-            /^\*\*シマラビをえらびなおして\*\*、/,
+            /^右下で\*\*シマラビをえらびなおそう\*\*。/,
         );
-        expect(ja['gui.lessons.challenge.chat-l3-local-message.step5']).toMatch(/^\*\*シマネコをえらんで\*\*、/);
+        expect(ja['gui.lessons.challenge.chat-l3-local-message.step10']).toMatch(
+            /^右下で\*\*シマネコをえらぼう\*\*。/,
+        );
     });
 
     test('the activity diagram hints describe the shapes, not pentagons or boxes', () => {
@@ -2466,18 +2976,15 @@ describe('chat course lesson 5 "チャットを改良しよう" (#1645)', () => 
     });
 });
 
-// ヒントの形（コース「チャットをつくろう」全体）: 1 ページ目は「課題の説明と、アクティビティ図を理解しよう」で、
-// 図はこのページだけに出す（lesson-hint.jsx は index 0 だけに図を描く）。手順は 2 ページ目から。
-// ヒント・つまずき・課題の文に色の言葉を書かない（ブロックの絵が付くので、色は絵に任せる。カテゴリ名だけで書く）。
+// ヒントの形（コース「チャットをつくろう」全体）: 1 ページ目は図のページで、図はこのページだけに出す
+// （lesson-hint.jsx は index 0 だけに図を描く）。手順は 2 ページ目から。
+// つまずき・課題の文に色の言葉を書かない。ヒントの文は「書き方の決まり」（docs/lessons/design.md）で、ブロックを色・なかま・
+// 名前で書き、図のページは「図を見よう。」と図の見どころを書く
 // 「緑の旗」は画面の部分の名前（Scratch Wiki の名前・#2142）で、ブロックの色ではないので数えない
 const PART_NAMES_WITH_COLOR = /緑の旗|みどりのはた|\bGreen Flag\b/g;
-describe('chat course hints: the diagram page first and no color words', () => {
+describe('chat course hints: the diagram page first, and where color words are not used', () => {
     const chatChallenges = () => findCourse('chat-wo-tsukurou').lessons.flatMap((l) => l.challenges);
-    const FIRST = {
-        ja: '課題の説明と、アクティビティ図を理解しよう。',
-        'ja-Hira': 'かだいの せつめいと、アクティビティずを りかいしよう。',
-        en: 'Understand the task and the activity diagram.',
-    };
+    const FIRST = { ja: '図を見よう。', 'ja-Hira': 'ずを みよう。', en: 'Look at the diagram.' };
     // ブロックのなかまの色（ja / ja-Hira / en）
     const COLOR_WORDS =
         /黄色|オレンジ|紫|水色|緑|ピンク|青|きいろ|むらさき|みずいろ|みどり|あおい|\b(yellow|orange|purple|light blue|green|pink|blue)\b/i;
@@ -2516,9 +3023,9 @@ describe('chat course hints: the diagram page first and no color words', () => {
             .forEach((c) => expect(c.steps[0].kind).toBe('read'));
     });
 
-    test('the hints, the debug tips and the task of every challenge have no color words (en / ja / ja-Hira)', () => {
+    test('the tasks and the debug tips have no color words (en / ja / ja-Hira)', () => {
         chatChallenges().forEach((c) => {
-            const ids = [c.task, ...c.steps.map((s) => s.title), ...c.debug].filter(Boolean).map((d) => d.id);
+            const ids = [c.task, ...c.debug].filter(Boolean).map((d) => d.id);
             Object.entries(LOCALES).forEach(([locale, messages]) =>
                 ids
                     .filter((id) => messages[id])
@@ -2548,6 +3055,13 @@ describe('courseSize (#1888)', () => {
 describe('lesson 0 "スモウルビーをたんけんしよう" (#2134)', () => {
     const course = findCourse('kyou-kara-programmer');
     const lesson0 = findLesson('blocks-l0');
+
+    // 試すページの「できた目印」の書き方（言語ごと）
+    const LOCALES_OF_L0 = [
+        [ja, /OK/],
+        [jaHira, /OK/],
+        [en, /it works/],
+    ];
 
     test('is the warmup lesson at the start of the course, outside the 13 of the course', () => {
         expect(lesson0.warmup).toBe(true);
@@ -2642,13 +3156,16 @@ describe('lesson 0 "スモウルビーをたんけんしよう" (#2134)', () => 
         const kinds = pages.filter((s) => s.focus).map((s) => s.focus.kind);
         // ルビータブの中のもの（行・▶・命令一覧のスイッチ）は Ruby のコースで使う
         const rubyKinds = [HINT_FOCUS.RUBY_LINE, HINT_FOCUS.RUBY_RUN, HINT_FOCUS.RUBY_COMMAND_LIST];
-        expect(new Set(kinds)).toEqual(new Set(Object.values(HINT_FOCUS).filter((k) => !rubyKinds.includes(k))));
-        // ボタン 1 つの場所（タブ・旗・止める）は場所そのものを指す
+        // コスチュームを足すボタンはレッスン 1 の「押したら話そう」で使う
+        const others = [...rubyKinds, HINT_FOCUS.COSTUME_ADD];
+        expect(new Set(kinds)).toEqual(new Set(Object.values(HINT_FOCUS).filter((k) => !others.includes(k))));
+        // ボタン 1 つの場所（タブ・旗・止める）と、ブロックの消し方（スクリプトエリア）は場所そのものを指す
         const buttons = pages.filter((s) => !s.focus).map((s) => s.target);
         expect(new Set(buttons)).toEqual(
             new Set([
                 HINT_TARGETS.STOP_BUTTON,
                 HINT_TARGETS.GREEN_FLAG,
+                HINT_TARGETS.CODE_AREA,
                 HINT_TARGETS.COSTUMES_TAB,
                 HINT_TARGETS.SOUNDS_TAB,
                 HINT_TARGETS.CODE_TAB,
@@ -2678,6 +3195,37 @@ describe('lesson 0 "スモウルビーをたんけんしよう" (#2134)', () => 
         ]);
         // 止めるボタンのページは押さなくてもよいので「次へ」で進む
         expect(advance('blocks-l0-flag')[1]).toBeNull();
+        // ブロックの消し方のページも、消さなくてよいので「次へ」で進む
+        expect(advance('blocks-l0-change-number')).toEqual([
+            { field: { opcode: 'motion_turnright', input: 'DEGREES', ne: 15 } },
+            { field: { opcode: 'motion_goto', input: 'TO', ne: '_mouse_' } },
+            null,
+            null,
+        ]);
+    });
+
+    test('a hint asks for one thing, and the page to try says what to see when it works', () => {
+        const texts = (id) => findChallenge(id).challenge.steps.map((step) => ja[step.title.id]);
+        // 旗の「見つからないときは」・消し方・ルビータブの説明を、行かページで分ける
+        expect(texts('blocks-l0-flag')).toEqual([
+            '黄色い「イベント」の「旗が押されたとき」を、「10 歩動かす」に重ねてはなそう。\nいちばん上にくっつけば OK。\n見つからないときは、左の黄色い「イベント」を押そう。',
+            '動いているプログラムを止めるときは、停止ボタン（赤い ●）を押すよ。\nいまは、押さなくていいよ。',
+            'ステージの上の緑の旗を押そう。ネコが動けば OK。',
+        ]);
+        expect(texts('blocks-l0-change-number')).toEqual([
+            '「15 度回す」の白いところの「15」を押して、「90」に書きかえよう。',
+            '「マウスのポインターへ行く」の ▼ を押して、「どこかの場所」をえらぼう。',
+            'いらないブロックは、ブロックパレットへドラッグしてもどすと消えるよ。\nいまは、消さなくていいよ。',
+            '緑の旗を押そう。ネコが大きく回って、ちがう場所へ動けば OK。',
+        ]);
+        // 「15 度回す」は右まわりと左まわりの 2 つがある（「できた！」になるのは右まわり）
+        expect(texts('blocks-l0-snap')[1]).toContain('矢印が右まわりのほう');
+        lesson0.challenges.forEach((c) => {
+            LOCALES_OF_L0.forEach(([table, mark]) => {
+                const last = table[c.steps[c.steps.length - 1].title.id];
+                expect({ id: c.id, last }).toEqual({ id: c.id, last: expect.stringMatching(mark) });
+            });
+        });
     });
 
     test('clicking "move 10 steps" in the code area in 0-3 shows a tip at once', () => {
@@ -2778,6 +3326,20 @@ describe('kyou-kara-programmer: what chapter 1 of the book teaches (#2805)', () 
             control: ['control_forever'],
             motion: ['motion_pointtowards', 'motion_movesteps'],
         });
+        expect(c.steps.map((s) => [s.target, localizeCode(s.blocks, 'ja'), s.spotlight])).toEqual([
+            ['palette', 'when_flag_clicked do\nend\n', false],
+            ['palette', 'when_flag_clicked do\n  loop do\n  end\nend\n', false],
+            ['palette', 'loop do\n  point_towards("_mouse_")\nend\n', false],
+            ['palette', 'loop do\n  point_towards("_mouse_")\n  move(10)\nend\n', false],
+            ['stage', null, true],
+        ]);
+        expect(c.steps.map((s) => ja[s.title.id])).toEqual([
+            '黄色い「イベント」の「旗が押されたとき」をスクリプトエリアへドラッグしよう。',
+            'その下に、オレンジの「制御」の「ずっと」をくっつけよう。',
+            '「ずっと」の口の中に、青い「動き」の「マウスのポインターへ向ける」を入れよう。\nネコがマウスのほうを向くよ。',
+            '「マウスのポインターへ向ける」の下に、青い「10 歩動かす」をくっつけよう。\n向いて進むのをずっとくり返すから、追いかけるよ。',
+            '緑の旗を押して、マウスをステージの上で動かそう。ネコがマウスを追いかければ OK。\n止めるときは、赤い●の停止ボタンを押そう。',
+        ]);
         expect(c.goal).toEqual([
             {
                 type: 'uses',
@@ -2800,6 +3362,46 @@ describe('kyou-kara-programmer: what chapter 1 of the book teaches (#2805)', () 
     test('つかまえよう follows the message in lesson 3: the cat chases the mouse and says when it touches it', () => {
         const { lesson, challenge: c } = findChallenge('blocks-l3-catch');
         expect([lesson.id, c.number]).toEqual(['blocks-l3', 3]);
+        expect(c.steps.map((s) => [s.target, localizeCode(s.blocks, 'ja'), s.spotlight])).toEqual([
+            ['sprite-list', null, true],
+            ['palette', 'when_flag_clicked do\nend\n', false],
+            ['palette', 'when_flag_clicked do\n  loop do\n  end\nend\n', false],
+            ['palette', 'loop do\n  go_to("_mouse_")\nend\n', false],
+            ['sprite-list', null, false],
+            ['palette', 'when_flag_clicked do\nend\n', false],
+            ['palette', 'when_flag_clicked do\n  loop do\n  end\nend\n', false],
+            ['palette', 'loop do\n  point_towards("Mouse1")\nend\n', false],
+            ['palette', 'loop do\n  point_towards("Mouse1")\n  move(10)\nend\n', false],
+            ['palette', 'loop do\n  point_towards("Mouse1")\n  move(10)\n  if false\n  end\nend\n', false],
+            [
+                'palette',
+                'loop do\n  point_towards("Mouse1")\n  move(10)\n  if touching?("Mouse1")\n  end\nend\n',
+                false,
+            ],
+            [
+                'palette',
+                'loop do\n  point_towards("Mouse1")\n  move(10)\n  if touching?("Mouse1")\n    say("つかまえた！")\n  end\nend\n',
+                false,
+            ],
+            ['green-flag', null, true],
+        ]);
+        expect(c.steps.map((s) => ja[s.title.id])).toEqual([
+            '右下のスプライトペインの「スプライトを選ぶ」を押して、「Mouse1」という名前のネズミをえらぼう。\nスプライトペインに、ネズミがふえたら OK。',
+            'はじめに、ネズミのプログラムを作ろう。スプライトペインで「Mouse1」がえらばれていれば OK。\n黄色い「イベント」の「旗が押されたとき」をスクリプトエリアへドラッグしよう。',
+            'その下に、オレンジの「制御」の「ずっと」をくっつけよう。',
+            '「ずっと」の口の中に、青い「動き」の「（ ）へ行く」を入れよう。\n▼ で「マウスのポインター」をえらぼう。',
+            'スプライトペインで**ネコをえらぼう**。スクリプトエリアが空になるよ。\nネコのプログラムは、ネコをえらんでから作るよ。',
+            '黄色い「イベント」の「旗が押されたとき」をスクリプトエリアへドラッグしよう。',
+            'その下に、オレンジの「制御」の「ずっと」をくっつけよう。',
+            '「ずっと」の口の中に、青い「動き」の「（ ）へ向ける」を入れよう。\n▼ で「Mouse1」をえらぼう。',
+            '「Mouse1 へ向ける」の下に、青い「10 歩動かす」をくっつけよう。',
+            '「10 歩動かす」の下に、オレンジの「制御」の「もし〜なら」をくっつけよう。\n「ずっと」の口の中に入っていれば OK。',
+            '「もし」と「なら」のあいだに、水色の「調べる」の六角形の「（ ）に触れた」を入れよう。\n▼ で「Mouse1」をえらぼう。',
+            '「もし」の口の中に、紫の「見た目」の「つかまえた！と言う」を入れよう。',
+            '緑の旗を押して、マウスでネズミをにがそう。ネコがつかまえて「つかまえた！」と言えば OK。\nできたら、ファイルメニューの「コンピューターに保存する」で、名前を付けて保存しよう。',
+        ]);
+        // 「うまく動かないとき」のページも、ヒント 11 とブロックの表示と同じ書き方で言う
+        expect(ja['gui.lessons.challenge.blocks-l3-catch.debug1']).toContain('「に触れた」');
         expect(c.goal).toEqual([
             { type: 'sprites', min: 2 },
             {
@@ -2831,7 +3433,8 @@ describe('kyou-kara-programmer: what chapter 1 of the book teaches (#2805)', () 
     });
 
     test('the hints add how to take off and delete a block, and how to type Japanese', () => {
-        expect(ja['gui.lessons.challenge.blocks-l0-snap.step3']).toContain('下のブロックをドラッグすると外れる');
+        // くっつけるページ（まちがえてくっつけたときは、自分では次へ進まないので、このページが出ている）
+        expect(ja['gui.lessons.challenge.blocks-l0-snap.step2']).toContain('下のブロックをドラッグすると外れる');
         expect(findChallenge('blocks-l0-change-number').challenge.debug.map((tip) => ja[tip.id])[1]).toContain(
             '右クリックして「ブロックを削除」',
         );

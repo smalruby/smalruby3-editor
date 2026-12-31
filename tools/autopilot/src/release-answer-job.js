@@ -43,7 +43,9 @@ async function readAnswer(cfg, state, issue, log, deps) {
         const session = `autopilot-${RELEASE_ANSWER_PHASE}-${issue}`;
         const res = await (deps.runPhase || require('./runner').runPhase)({
             session, cwd: work, skill: 'autopilot-release-answer', issue: 0, resultFile, log, watchdog: cfg.watchdog,
-            command: custom || buildClaudeCommand(cfg.settings, RELEASE_ANSWER_PHASE, { extraDirs: [cfg.snapshotDir].filter(Boolean) }),
+            command: custom || buildClaudeCommand(cfg.settings, RELEASE_ANSWER_PHASE, {
+                extraDirs: [cfg.snapshotDir].filter(Boolean), snapshotDir: cfg.snapshotDir,
+            }),
             promptDir: custom ? undefined : cfg.promptDir,
             env: {
                 AUTOPILOT_ISSUE: '0', AUTOPILOT_PHASE: RELEASE_ANSWER_PHASE, AUTOPILOT_RESULT_FILE: resultFile,

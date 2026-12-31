@@ -175,19 +175,12 @@ echo AUTOPILOT_HITL
 
 ## 終わる前の後片付け（dev server・ブラウザ・#2463）
 
-dev server やブラウザ（integration テストの chromedriver・chromium、pw-check の headless_shell）を使ったら、
-**結果ファイルを書く前**（`AUTOPILOT_DONE` / `AUTOPILOT_HITL` / `AUTOPILOT_ERROR`・checkpoint のどれで終わるときも）に、
-自分が起動したものを止める。残すと親を失って動き続け、コンテナのメモリと CPU を食う
-（webpack の dev server が 2.4 GB まで大きくなった・作業場が消えたあとも chromium が残った例がある）。
+dev server やブラウザ（chromedriver・chromium・headless_shell）を使ったら、**結果ファイルを書く前**に（checkpoint を含む、どの終わり方でも）、
+自分が起動したものを止める。残すと親を失って動き続け、コンテナのメモリを食う。
 
-1. dev server は **`"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/dev-server stop`** で止める（起動も `dev-server start` だけ。`npm start` を直接使わない。
-   画面の確かめは、先に CI のプレビューで行う・`tools/autopilot/prompts/autopilot-verify.md` の 3-B）。
-2. 最後に **`"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/cleanup-leftovers`** を流す。`/proc/<pid>/cwd` が**自分の worktree** の
-   webpack・chromedriver・chromium・headless_shell だけを止め、止めたものを出す（`--dry-run` で一覧だけ）。
-   ほかの worker・人間のもの（cwd がほかの worktree や `/app`）は止めない。`pkill -f` のような広い一致を使わない。
-3. 手で確かめるときは `.claude/rules/parallel-work.md` の「後片付け」に従う。
-
-daemon も run の終了時にこの worktree に残ったものを止める（保険。頼らないこと）。
+1. dev server は **`"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/dev-server stop`**（起動も `dev-server start` だけ。`npm start` を直接使わない）。
+2. 最後に **`"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/cleanup-leftovers`**。自分の worktree のものだけを確かめて止める。
+   `pkill -f` のような広い一致は、ほかの worker や人間のものまで止めるので使わない。
 
 ## 注意
 

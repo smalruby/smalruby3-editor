@@ -30,7 +30,7 @@ autopilot が EPIC を Release Check にし、観点のコメント（`<!-- auto
 
 - 「回」は autopilot の round（観点のコメントの `round=N`）と同じ数。AI の回かどうかは `release-check.js` の `isAiReleaseRound`
   （`aiReleaseEndRound` が、AI の結果の NG が 0 の round か上限の round を返す。AI の回からやり直したときは、目印の round から数える・#3944）。
-  仕組みの正は `tools/autopilot/prompts/autopilot-release-check.md` の「1.5 AI が確かめる」と `docs/autopilot/release-check.md` の「回ごとの進め方」。
+  仕組みの正は `tools/autopilot/prompts/parts/release-check-verify.md`と `docs/autopilot/release-check.md` の「回ごとの進め方」。
   相談するか AI のおすすめで進めるかの線引きの正は `docs/autopilot/consultation.md` の「リリース確認の線引き」。
 - 人間の回の 2 回目より後（人間の回で NG が出て直したあと）は、同じ形で進める。ただし、前の回で人間が OK と答え、そのあとの直しが
   画面に触れていない観点は、worker が OK を引き継いでいる（観点の本文の `- 引き継ぎ: round R で OK`・確認ページのカードの
@@ -284,6 +284,7 @@ autopilot が EPIC を Release Check にし、観点のコメント（`<!-- auto
 - **確かめは 1 つのブラウザのセッションで通す**。観点ごとにブラウザを立ち上げ直してログインし直すと、それだけで何分もかかる
   （headless の確認も同じ。言語を変えるときだけ立ち上げ直す）。終わったら閉じ、残ったプロセスが無いかを確かめる。
 - `browser_run_code_unsafe` で、まとまった操作を 1 回で行うと速い。エディタは `window.smalruby.vm`・`window.monacoEditor` が使える。Ruby タブにプログラムを入れるときは `.claude/rules/scratch-gui/e2e-test.md` の「Monaco Editor の操作」の手順に従う（`ruby_version=2`・今の書き方・`window.monacoEditor.setValue`・タブを切りかえたら応答を確かめる）。
+- **メッシュの確認は、4 分割の決まった形で人間に見せる**（`tools/playwright-verify/mesh-host-chrome.js`。手順は `.claude/rules/scratch-gui/mesh.md` の「人間に見せる確認」）。
 - 拡張機能を使う確認は、URL に `tab=code` を付ける（日本語のタブで開くと、日本語モードの制限で拡張機能が出ないことがある）。
 - ほかの要素がクリックを奪う（`intercepts pointer events`）ときは、それも見つけたこととして残し、確認は `dispatchEvent('click')` で続ける。
 - ダウンロードの中身は `page.waitForEvent('download')` → `createReadStream()` で読む。

@@ -136,14 +136,14 @@ describe('hint pictures', () => {
     });
 
     describe('くり返そう (blocks-l1-repeat)', () => {
-        test('the step 4 picture is "repeat" under the hat and the step 5 picture has the 4 blocks in "repeat"', () => {
+        test('the step 5 picture is "repeat" under the hat and the step 8 picture has the 4 blocks in "repeat"', () => {
             [drawn, drawnInProduction].forEach((all) => {
                 LOCALES.forEach((locale) => {
-                    expect(hintOf(all, 'blocks-l1-repeat', 4, locale).opcodes).toEqual([
+                    expect(hintOf(all, 'blocks-l1-repeat', 5, locale).opcodes).toEqual([
                         'event_whenkeypressed',
                         'control_repeat',
                     ]);
-                    const { xml, opcodes } = hintOf(all, 'blocks-l1-repeat', 5, locale);
+                    const { xml, opcodes } = hintOf(all, 'blocks-l1-repeat', 8, locale);
                     expect(opcodes).toEqual([
                         'control_repeat',
                         'looks_switchbackdropto',
@@ -188,16 +188,49 @@ describe('hint pictures', () => {
     });
 
     describe('聞いて答えよう (blocks-l1-ask-answer)', () => {
-        test('the step 4 picture is "reset timer" above "ask and wait" (#1580)', () => {
+        test('the step 3 picture is "ask and wait" under "reset timer" (#1580)', () => {
             const question = { ja: 'なまえは？', 'ja-Hira': 'なまえは？', en: "What's your name?" };
             [drawn, drawnInProduction].forEach((all) => {
                 LOCALES.forEach((locale) => {
-                    const { xml, opcodes } = hintOf(all, 'blocks-l1-ask-answer', 4, locale);
+                    const { xml, opcodes } = hintOf(all, 'blocks-l1-ask-answer', 3, locale);
                     expect(opcodes).toEqual(['sensing_resettimer', 'sensing_askandwait']);
                     expect(xml).toMatch(
                         /type="sensing_resettimer"><next><block id="[^"]*" type="sensing_askandwait">/,
                     );
                     expect(xml).toContain(`<field name="TEXT">${question[locale].replace(/'/g, '&apos;')}</field>`);
+                });
+            });
+        });
+
+        // 「と」の穴は、言うブロックの影を残さずに空の白いところで描く（埋めるのは次のページ）
+        test('the step 5 to 7 pictures fill the holes of "join" in "say" one by one', () => {
+            [drawn, drawnInProduction].forEach((all) => {
+                LOCALES.forEach((locale) => {
+                    const opcodes = [5, 6, 7].map(
+                        (step) => hintOf(all, 'blocks-l1-ask-answer', step, locale).opcodes,
+                    );
+                    expect(opcodes).toEqual([
+                        ['looks_sayforsecs', 'operator_join'],
+                        ['looks_sayforsecs', 'operator_join', 'sensing_timer'],
+                        ['looks_sayforsecs', 'operator_join', 'sensing_timer'],
+                    ]);
+                });
+            });
+        });
+    });
+
+    describe('グループチャットにしよう (chat-l4-group)', () => {
+        // 「なまえ」は文字の変数だと分からないので、「+」が足し算で描かれないかを見る
+        test('the step 9 to 12 pictures build the two "join" blocks one by one', () => {
+            [drawn, drawnInProduction].forEach((all) => {
+                LOCALES.forEach((locale) => {
+                    const opcodes = [9, 10, 11, 12].map((step) => hintOf(all, 'chat-l4-group', step, locale).opcodes);
+                    expect(opcodes).toEqual([
+                        ['operator_join', 'data_variable'],
+                        ['operator_join', 'data_variable', 'operator_join'],
+                        ['operator_join', 'data_variable', 'operator_join', 'sensing_answer'],
+                        ['data_setvariableto', 'operator_join', 'data_variable', 'operator_join', 'sensing_answer'],
+                    ]);
                 });
             });
         });

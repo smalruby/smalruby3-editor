@@ -1,0 +1,11 @@
+{
+    "notRevised": {
+        "tooLong": {
+            "gui.lessons.challenge.mbit-l1-heart.step1": 85,
+            "gui.lessons.challenge.mbit-l1-heart.step3": 65,
+            "gui.lessons.challenge.mbit-l1-pedometer.step2": 75,
+            "gui.lessons.challenge.mbit-l1-tilt.step1": 68,
+            "gui.lessons.challenge.mbit-l1-tilt.step2": 83
+        }
+    }
+}

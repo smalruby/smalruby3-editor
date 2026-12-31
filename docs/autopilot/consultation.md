@@ -46,7 +46,7 @@ AI が人間に相談する前に読む。どのフェーズの worker も、セ
   結果の `followUps` の `mode:"ask"`、リリース確認の観点と決定待ち（この 2 つは、確認ページの下書きを作る `release-page-render.js` が、
   理由を出して止まる）。出す前に
   `tools/autopilot/bin/consult-check --points <本文.md> | --questions <questions.json> | --result <結果.json>` で確かめる。
-- 観点では、1 つの観点に相談は 1 つだけ書く（まとめない）。行の形は `autopilot-release-check.md` の「相談の書き方」。
+- 観点では、1 つの観点に相談は 1 つだけ書く（まとめない）。行の形は `prompts/parts/release-check-collect.md` の「相談の書き方」。
   おすすめの付いた案（`(a)（おすすめ）…`）が書いてある行は、行の名前が違っても相談とみなす（`決まったこと`・`出どころ`・`確かめた結果` の行は除く）。
   引き継ぎの行で検査を外れるのは、前の人間の回の OK を正しく引き継いだ観点だけ（確認ページの下書きを作るとき）。
 - 1 つの欄は 1000 字まで。

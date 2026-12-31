@@ -121,7 +121,7 @@ export class RubyteeRelayStack extends cdk.Stack {
     });
     const workerFn = new lambdaNodejs.NodejsFunction(this, 'RubyteeRelayTakeoverWorker', {
       functionName: `RubyteeRelayTakeoverWorker${stageSuffix}`,
-      runtime: lambda.Runtime.NODEJS_22_X,
+      runtime: lambda.Runtime.NODEJS_24_X,
       entry: path.join(__dirname, '../lambda/takeover-worker.ts'),
       handler: 'handler',
       timeout: cdk.Duration.seconds(180),
@@ -181,7 +181,7 @@ export class RubyteeRelayStack extends cdk.Stack {
     // Lambda function (esbuild bundling)
     const handlerFn = new lambdaNodejs.NodejsFunction(this, 'RubyteeRelayHandler', {
       functionName: `RubyteeRelayHandler${stageSuffix}`,
-      runtime: lambda.Runtime.NODEJS_22_X,
+      runtime: lambda.Runtime.NODEJS_24_X,
       entry: path.join(__dirname, '../lambda/handler.ts'),
       handler: 'handler',
       timeout: cdk.Duration.seconds(60),

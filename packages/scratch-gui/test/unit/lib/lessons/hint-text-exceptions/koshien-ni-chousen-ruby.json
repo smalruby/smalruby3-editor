@@ -1,0 +1,44 @@
+{
+    "notRevised": {
+        "tooLong": {
+            "gui.lessons.challenge.koshien-ruby-l1-connect.step2": 148,
+            "gui.lessons.challenge.koshien-ruby-l1-connect.step4": 75,
+            "gui.lessons.challenge.koshien-ruby-l1-walk.step1": 73,
+            "gui.lessons.challenge.koshien-ruby-l1-walk.step3": 76,
+            "gui.lessons.challenge.koshien-ruby-l2-by-hand.step3": 127,
+            "gui.lessons.challenge.koshien-ruby-l2-by-hand.step4": 81,
+            "gui.lessons.challenge.koshien-ruby-l2-by-hand.step5": 74,
+            "gui.lessons.challenge.koshien-ruby-l3-join.step2": 82,
+            "gui.lessons.challenge.koshien-ruby-l3-join.step3": 100,
+            "gui.lessons.challenge.koshien-ruby-l3-join.step4": 108,
+            "gui.lessons.challenge.koshien-ruby-l3-split.step2": 95,
+            "gui.lessons.challenge.koshien-ruby-l3-split.step3": 110,
+            "gui.lessons.challenge.koshien-ruby-l3-position.step2": 66,
+            "gui.lessons.challenge.koshien-ruby-l3-position.step3": 74,
+            "gui.lessons.challenge.koshien-ruby-l4-variable.step1": 63,
+            "gui.lessons.challenge.koshien-ruby-l4-variable.step4": 92,
+            "gui.lessons.challenge.koshien-ruby-l5-route.step2": 121,
+            "gui.lessons.challenge.koshien-ruby-l5-route.step3": 98,
+            "gui.lessons.challenge.koshien-ruby-l5-route.step4": 76,
+            "gui.lessons.challenge.koshien-ruby-l6-search.step1": 82,
+            "gui.lessons.challenge.koshien-ruby-l6-search.step4": 84,
+            "gui.lessons.challenge.koshien-ruby-l7-nearest.step3": 80,
+            "gui.lessons.challenge.koshien-ruby-l7-nearest.step4": 115,
+            "gui.lessons.challenge.koshien-ruby-l7-nearest.step5": 115,
+            "gui.lessons.challenge.koshien-ruby-l7-nearest.step6": 69,
+            "gui.lessons.challenge.koshien-ruby-l8-avoid.step1": 74,
+            "gui.lessons.challenge.koshien-ruby-l8-avoid.step2": 86,
+            "gui.lessons.challenge.koshien-ruby-l9-count.step1": 65,
+            "gui.lessons.challenge.koshien-ruby-l9-count.step2": 64,
+            "gui.lessons.challenge.koshien-ruby-l10-alternate.step3": 62,
+            "gui.lessons.challenge.koshien-ruby-l10-alternate.step4": 102,
+            "gui.lessons.challenge.koshien-ruby-l11-final.step2": 72,
+            "gui.lessons.challenge.koshien-ruby-l11-final.step3": 62,
+            "gui.lessons.challenge.koshien-ruby-l11-final.step5": 81
+        },
+        "pointsVaguely": {
+            "gui.lessons.challenge.koshien-ruby-l4-variable.step4": 2,
+            "gui.lessons.challenge.koshien-ruby-l8-avoid.step1": 2
+        }
+    }
+}
