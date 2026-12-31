@@ -149,6 +149,22 @@ stg はテストだけに使う。AI・autopilot の worker は、確認のた�
 - **採らない案**: DynamoDB の行（`ttl`）を直接書きかえる。コンテナには AWS の認証を置かない（`.claude/rules/host-handoff.md` の「コンテナとホストの役割」）。
   TTL を短くして作る API を足すときは、infra の変更なので別の Issue（🧱 infra）にする。
 
+### 参加した直後の［はじめる］は数秒押せない
+
+はじめて開く課題では、［はじめる］（`classroom-start-main`）と「ほかの始め方」が 1〜5 秒 `disabled` になり、ボタンの中に
+「よく読もう… 3」（`classroom-start-wait`）が出る（[仕様](screens/student-assignment-panel.md)）。**不具合ではない。**
+
+`disabled` のボタンへの `element.click()`・`dispatchEvent('click')` は、エラーも出さずに無視される。「押したのに何も開かない」と
+見えるので、スクリプトでも画面を動かす確認でも、**押す前に待ちが消えるのを待つ**。
+
+```javascript
+await page.getByTestId('classroom-start-main').waitFor();
+await page.getByTestId('classroom-start-wait').waitFor({ state: 'detached' }); // 待ちが無い課題では、すぐに通る
+await page.evaluate(() => document.querySelector('[data-testid="classroom-start-main"]').click());
+```
+
+Playwright の `locator.click()` は、押せるようになるまで自分で待つので、この 1 行は要らない。
+
 ### data-testid を使ったテスト例
 
 ```javascript

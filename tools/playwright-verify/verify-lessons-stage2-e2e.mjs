@@ -291,6 +291,8 @@ const studentJoinedChecks = async (page, name, submitWork) => {
     await shot(page, `${name}-joined`);
 };
 const startLesson = async (page, name, expected) => {
+    // はじめて開く課題は、説明を読む数秒のあいだ押せない（disabled への click は黙って無視される）
+    await page.waitForSelector(tid('classroom-start-wait'), { state: 'detached', timeout: 15000 });
     await clickTid(page, 'classroom-start-main');
     await page.waitForSelector(tid('lessons-library'), { timeout: 15000 });
     await sleep(800);

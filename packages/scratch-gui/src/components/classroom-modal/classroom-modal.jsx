@@ -10,6 +10,7 @@ import {
     studentClassYearOf,
 } from '../../lib/classroom-class-label.js';
 import { isResubmit } from '../../lib/classroom-menu-submit.js';
+import { hasReadAssignment, markAssignmentRead } from '../../lib/classroom-read-wait.js';
 import {
     CLASSROOM_STUDENT_EVENTS,
     STREAM_WELCOME_MAIN,
@@ -303,6 +304,19 @@ const ClassroomModal = ({
         classroomState?.submissionStatus === 'returned' ? (
             <StudentReturnedNote badge={!streamFull} teacherComment={teacherComment} />
         ) : null;
+    // 提出済み・クリア済み・さっき読んだ課題を開き直したときは、「よく読もう… 3」で待たせない
+    const { classroomId, seatNumber } = classroomState || {};
+    const readBefore = hasReadAssignment({
+        classroomId,
+        seatNumber,
+        continueOptions,
+        submissionStatus: classroomState?.submissionStatus,
+        lessonStatus,
+    });
+    const handleRead = useCallback(
+        () => markAssignmentRead({ classroomId, seatNumber }),
+        [classroomId, seatNumber],
+    );
     // ふりかえり（EPIC #5514）。移る前の確認が要るとき（待っていた席が空いた）は、確認を先に出す
     const showReflection = phase === 'student-class-assignments' && !!reflection && !switchConfirm;
     const showsMoving =
@@ -516,6 +530,7 @@ const ClassroomModal = ({
                         errorTitle={errorTitle}
                         isLoading={isLoading}
                         joinedInfo={joinedInfo}
+                        readBefore={readBefore}
                         replaceConfirm={replaceConfirm}
                         returnedNote={returnedNote}
                         startMethod={startMethod}
@@ -523,6 +538,7 @@ const ClassroomModal = ({
                         onClose={onClose}
                         onLoadStarter={onChooseStarter}
                         onLoadSubmission={onLoadSubmission}
+                        onRead={handleRead}
                         onStartLesson={onStartLesson}
                         onTrack={onTrack}
                         todayBadge={todayBadge}
@@ -542,6 +558,7 @@ const ClassroomModal = ({
                         isLoading={isLoading}
                         joinedInfo={joinedInfo}
                         pageIndex={assignmentPageIndex}
+                        readBefore={readBefore}
                         replaceConfirm={replaceConfirm}
                         returnedNote={returnedNote}
                         hasReturnedComment={!!teacherComment}
@@ -553,6 +570,7 @@ const ClassroomModal = ({
                         onNextPage={onAssignmentNextPage}
                         onOpenClassAssignments={panelClassLinks ? onOpenClassAssignments : null}
                         onPrevPage={onAssignmentPrevPage}
+                        onRead={handleRead}
                         onStartLesson={onStartLesson}
                         onTrack={onTrack}
                     />

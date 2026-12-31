@@ -349,6 +349,34 @@ describe('StudentAssignmentPanel', () => {
         expect(getByTestId('classroom-assignment-close')).not.toBeDisabled();
     });
 
+    test('もう読んだ課題（提出済みなど）は、参加した直後でも待たずに始められる', () => {
+        const onLoadSubmission = jest.fn();
+        const { getByTestId, queryByTestId } = renderPanel({
+            pageIndex: 1,
+            joinedInfo: { seatNumber: 3 },
+            continueOptions: { current: { submittedAt: null }, previous: null },
+            startMethod: { main: 'current', others: ['keep'] },
+            readBefore: true,
+            onLoadSubmission,
+        });
+        expect(queryByTestId('classroom-start-wait')).not.toBeInTheDocument();
+        fireEvent.click(getByTestId('classroom-start-main'));
+        expect(onLoadSubmission).toHaveBeenCalledWith('current');
+    });
+
+    test('待ち終わったときに 1 回だけ「読んだ」と知らせる（途中では知らせない）', () => {
+        const onRead = jest.fn();
+        renderPanel({
+            pageIndex: 1,
+            joinedInfo: { seatNumber: 3 },
+            startMethod: { main: 'keep', others: [] },
+            onRead,
+        });
+        expect(onRead).not.toHaveBeenCalled();
+        passReadWait();
+        expect(onRead).toHaveBeenCalledTimes(1);
+    });
+
     test('とじたら（unmount）タイマーは残らない', () => {
         const { unmount } = renderPanel({
             pageIndex: 1,
