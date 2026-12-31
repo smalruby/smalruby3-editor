@@ -6,12 +6,14 @@
 // 横切っただけでちらつかないよう、乗せてから少し待って出す）。
 // タッチ（SP）では課題の文のタップで開き、もう一度のタップで閉じる。パネルは absolute なので、
 // エディタの列・ステージの列の幅も高さも変えない。
+// 動かしたのに「できた！」が出ないときは［どこがまだ？］を出し（#5858）、押すと同じパネルに、「まだ」の印を付けた課題の全文を出す。
 import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { defineMessages, useIntl } from 'react-intl';
 import { diagramScaleFor } from '../../lib/lessons/activity-diagram/layout';
 import { isReadDiagram } from '../../lib/lessons/read-diagram';
 import { formatRoleMessage } from '../../lib/lessons/role-swap';
+import { firstUnfinishedPart, splitTaskText } from '../../lib/lessons/task-parts';
 import LessonActivityDiagram from '../lesson-activity-diagram/lesson-activity-diagram.jsx';
 import LessonRolePicker from './lesson-role-picker.jsx';
 import styles from './lesson-task-bar.css';
@@ -57,6 +59,36 @@ const messages = defineMessages({
             'Tag in the lesson task bar for a challenge that is given only by an explanation and an activity ' +
             'diagram (the student reads them and makes the program)',
         defaultMessage: 'Read and build',
+    },
+});
+
+const notYetMessages = defineMessages({
+    button: {
+        id: 'gui.lessonTaskBar.notYet',
+        description:
+            'Button in the lesson task bar, shown when the student ran the program but the challenge is not done. ' +
+            'It opens the task text with a mark on the part that is not done yet',
+        defaultMessage: "What's left?",
+    },
+    tag: {
+        id: 'gui.lessonTaskBar.notYetTag',
+        description: 'Tag right after the part of the task text that is not done yet',
+        defaultMessage: 'Not yet',
+    },
+    done: {
+        id: 'gui.lessonTaskBar.done',
+        description: 'Accessible name of the check mark after a part of the task text that is done',
+        defaultMessage: 'Done',
+    },
+    help: {
+        id: 'gui.lessonTaskBar.notYetHelp',
+        description: 'Under the task text with the "Not yet" mark: what to do next',
+        defaultMessage: 'Read the part marked "Not yet". If you already made it, try it once more.',
+    },
+    hint: {
+        id: 'gui.lessonTaskBar.notYetHint',
+        description: 'Button under the task text with the "Not yet" mark that opens the hint at the page read last',
+        defaultMessage: 'See the hint',
     },
 });
 
@@ -145,6 +177,60 @@ GuideIcon.propTypes = {
     open: PropTypes.bool,
 };
 
+// 前の言葉と印のあいだで行を折り返さないための、幅の無い文字（WORD JOINER）
+const NO_BREAK = '\u2060';
+
+// 課題の全文に、できた言葉の ✓ と、上から見て初めてまだの 1 か所の「まだ」を付けたもの。印（data-mark）を除くと元の文と同じ
+const MarkedTask = ({ done, marked, parts, task }) => {
+    const intl = useIntl();
+    return splitTaskText(parts, task, intl.locale).map(({ text, index }, i) => {
+        if (index !== null && index === marked) {
+            return (
+                <React.Fragment key={i}>
+                    <mark className={styles.notYetWords} data-testid="lesson-task-bar-not-yet-mark">
+                        {text}
+                    </mark>
+                    <span data-mark="">
+                        {NO_BREAK}
+                        <span className={styles.notYetTag} data-testid="lesson-task-bar-not-yet-tag">
+                            {intl.formatMessage(notYetMessages.tag)}
+                        </span>
+                    </span>
+                </React.Fragment>
+            );
+        }
+        if (index !== null && done[index]) {
+            return (
+                <React.Fragment key={i}>
+                    {text}
+                    <span data-mark="">
+                        {NO_BREAK}
+                        <span
+                            aria-label={intl.formatMessage(notYetMessages.done)}
+                            className={styles.doneMark}
+                            data-testid="lesson-task-bar-done"
+                            data-words={text}
+                            role="img"
+                        >
+                            {'✓'}
+                        </span>
+                    </span>
+                </React.Fragment>
+            );
+        }
+        return text;
+    });
+};
+
+MarkedTask.propTypes = {
+    // 言葉ごとの「できた」（parts の順）
+    done: PropTypes.arrayOf(PropTypes.bool).isRequired,
+    // 「まだ」の印を付ける言葉の番号（parts の何番めか）
+    marked: PropTypes.number,
+    parts: PropTypes.arrayOf(PropTypes.object).isRequired,
+    task: PropTypes.string.isRequired,
+};
+
 const LessonTaskBar = ({
     activityDiagram = null,
     assignmentBand = null,
@@ -154,10 +240,12 @@ const LessonTaskBar = ({
     hintNudge = false,
     hintVisible,
     menuOpen,
+    notYetDone = null,
     onEnd,
     onCloseFullText,
     onHint,
     onOpenFullText,
+    onOpenNotYet,
     onChooseRole,
     onTogglePartNames,
     partNamesVisible = false,
@@ -195,12 +283,20 @@ const LessonTaskBar = ({
     const pinCovered = Boolean(hintVisible || toastVisible);
     const pinOpen = pinned && !pinCovered;
     const open = pinOpen || hoverOpen;
+    // ［どこがまだ？］で開いたか。ボタンが無くなったら（「できた！」・始めなおし）閉じる
+    const parts = challenge.taskParts || null;
+    const notYetOffered = Boolean(notYetDone && parts);
+    const [showsNotYet, setShowsNotYet] = useState(false);
+    const notYetOpen = pinOpen && showsNotYet && notYetOffered;
+    const markedPart = notYetOffered ? firstUnfinishedPart(parts, notYetDone, task, intl.locale) : null;
+    const notYetButtonRef = useRef(null);
+    const panelRef = useRef(null);
     const pinnedStyle = partNamesVisible ? styles.fullTextPinnedOverNames : styles.fullTextPinned;
 
     // 全文の文の高さを測り、残りを図に使う（図が入るかは文の行数で変わる）。開いたとき・課題が変わったときに測る
     const textRef = useRef(null);
     const [textHeight, setTextHeight] = useState(null);
-    const measureText = Boolean(open && activityDiagram);
+    const measureText = Boolean(open && activityDiagram && !notYetOpen);
     useLayoutEffect(() => {
         if (measureText && textRef.current) setTextHeight(textRef.current.offsetHeight || null);
     }, [measureText, task]);
@@ -243,14 +339,47 @@ const LessonTaskBar = ({
         prevPinnedRef.current = pinned;
     }, [pinned]);
 
+    // ［どこがまだ？］のパネルを閉じる。ボタンを押したマウスはバーの上にあるので、乗せて出す全文も引っこめる
+    // （残すと、印の無い全文に替わるだけで閉じない）。パネルの中のフォーカスは、消える前にボタンへ戻す
+    const closeNotYet = useCallback(() => {
+        clearHoverTimer();
+        setHovered(false);
+        setPinned(false);
+        if (panelRef.current && panelRef.current.contains(document.activeElement) && notYetButtonRef.current) {
+            notYetButtonRef.current.focus({ preventScroll: true });
+        }
+    }, [clearHoverTimer]);
+    const handleNotYetClick = useCallback(() => {
+        if (notYetOpen) {
+            closeNotYet();
+            return;
+        }
+        clearHoverTimer();
+        setHovered(false);
+        if (onOpenNotYet) onOpenNotYet(markedPart);
+        setShowsNotYet(true);
+        setPinned(true);
+    }, [clearHoverTimer, closeNotYet, markedPart, notYetOpen, onOpenNotYet]);
+    const handleNotYetHint = useCallback(() => {
+        closeNotYet();
+        onHint();
+    }, [closeNotYet, onHint]);
+    useEffect(() => {
+        if (!pinned) setShowsNotYet(false);
+    }, [pinned]);
+    useEffect(() => {
+        if (showsNotYet && !notYetOffered) closeNotYet();
+    }, [closeNotYet, notYetOffered, showsNotYet]);
+
     // タップで開いているあいだ、外を押す・Esc で閉じる
     useEffect(() => {
         if (!pinned) return () => {};
+        const close = showsNotYet ? closeNotYet : () => setPinned(false);
         const handlePointer = (e) => {
-            if (wrapperRef.current && !wrapperRef.current.contains(e.target)) setPinned(false);
+            if (wrapperRef.current && !wrapperRef.current.contains(e.target)) close();
         };
         const handleKey = (e) => {
-            if (e.key === 'Escape') setPinned(false);
+            if (e.key === 'Escape') close();
         };
         // mousedown ではなく pointerdown（capture）で見る。Blockly のコードエリアは pointerdown を
         // preventDefault するので、互換の mousedown が来ず、コードエリアを押しても閉じなかった。
@@ -261,7 +390,7 @@ const LessonTaskBar = ({
             document.removeEventListener('pointerdown', handlePointer, true);
             document.removeEventListener('keydown', handleKey);
         };
-    }, [pinned]);
+    }, [closeNotYet, pinned, showsNotYet]);
 
     // タッチでも pointerover が来るので、マウスのときだけ見る
     const handlePointerEnter = useCallback(
@@ -332,6 +461,20 @@ const LessonTaskBar = ({
                 {role && onChooseRole && (
                     <LessonRolePicker role={role.role} source={role.source} onChoose={onChooseRole} />
                 )}
+                {/* ［どこがまだ？］: 動かしたのに「できた！」が出ないときだけ出し、「できた！」まで残す（#5858） */}
+                {notYetOffered && (
+                    <button
+                        type="button"
+                        className={styles.buttonNotYet}
+                        data-testid="lesson-task-bar-not-yet"
+                        ref={notYetButtonRef}
+                        aria-expanded={notYetOpen}
+                        aria-controls={FULL_TEXT_ID}
+                        onClick={handleNotYetClick}
+                    >
+                        {intl.formatMessage(notYetMessages.button)}
+                    </button>
+                )}
                 {/* 「ガイド」: 画面の部分の名前の札を出す・消す（#2133）。「ヒント」と同じ大きさで、目のアイコンで出し入れの状態を見せる */}
                 {onTogglePartNames && (
                     <button
@@ -381,12 +524,39 @@ const LessonTaskBar = ({
                     className={pinOpen ? pinnedStyle : styles.fullText}
                     data-testid="lesson-task-bar-full-text"
                     id={FULL_TEXT_ID}
+                    ref={panelRef}
                 >
-                    <p className={styles.fullTextText} data-testid="lesson-task-bar-full-text-text" ref={textRef}>
-                        {task}
+                    <p
+                        className={notYetOpen ? styles.fullTextTextMarked : styles.fullTextText}
+                        data-testid="lesson-task-bar-full-text-text"
+                        ref={textRef}
+                    >
+                        {notYetOpen ? (
+                            <MarkedTask done={notYetDone} marked={markedPart} parts={parts} task={task} />
+                        ) : (
+                            task
+                        )}
                     </p>
-                    {activityDiagram && <FullTextDiagram layout={activityDiagram} textHeight={textHeight} />}
-                    {image && (
+                    {/* 図は答えのプログラムから描くので、［どこがまだ？］では出さない（答えを見せない） */}
+                    {notYetOpen && (
+                        <div className={styles.notYetHelp}>
+                            <span>{intl.formatMessage(notYetMessages.help)}</span>
+                            {onHint && hintAvailable && (
+                                <button
+                                    type="button"
+                                    className={styles.notYetHint}
+                                    data-testid="lesson-task-bar-not-yet-hint"
+                                    onClick={handleNotYetHint}
+                                >
+                                    {intl.formatMessage(notYetMessages.hint)}
+                                </button>
+                            )}
+                        </div>
+                    )}
+                    {activityDiagram && !notYetOpen && (
+                        <FullTextDiagram layout={activityDiagram} textHeight={textHeight} />
+                    )}
+                    {image && !notYetOpen && (
                         <img
                             className={styles.fullTextImage}
                             data-testid="lesson-task-bar-full-text-image"
@@ -418,6 +588,8 @@ LessonTaskBar.propTypes = {
         number: PropTypes.number.isRequired,
         name: PropTypes.object.isRequired,
         task: PropTypes.object,
+        // 課題の文の言葉と条件の組（lib/lessons/task-parts.js）
+        taskParts: PropTypes.arrayOf(PropTypes.object),
         image: PropTypes.shape({
             src: PropTypes.string.isRequired,
             alt: PropTypes.object,
@@ -431,6 +603,10 @@ LessonTaskBar.propTypes = {
     hintVisible: PropTypes.bool,
     // メニューバーのメニュー（ファイル・編集など）が開いているか（開いているあいだはホバーで全文を出さない）
     menuOpen: PropTypes.bool,
+    // 課題の文の言葉ごとの「できた」（taskParts の順）。［どこがまだ？］を出すときだけ渡す（ほかは null）
+    notYetDone: PropTypes.arrayOf(PropTypes.bool),
+    // ［どこがまだ？］を開いた（「まだ」の印を付けた言葉の番号。ヒントの吹き出しを小さくする・計測を送る）
+    onOpenNotYet: PropTypes.func,
     // レッスンをおえる（レッスンから出て、いつもの画面にもどる。レッスン表は開かない）。無ければボタンを出さない
     onEnd: PropTypes.func,
     // ヒントの吹き出しを出す・閉じる。無ければボタンを出さない（答えを書く問題）

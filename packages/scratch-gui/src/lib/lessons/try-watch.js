@@ -1,0 +1,96 @@
+// === Smalruby: This file is Smalruby-specific (lesson: the student ran it, but "You did it!" did not come) ===
+// 「動かしたのに『できた！』が出ない」を決める（課題バーの［どこがまだ？］を出すとき・#5858）。VM とのつなぎは goal-monitor.js。
+//
+// - 動かした = 旗・その課題で使うキー・スプライトを押した。ハットが無いとスレッドが 1 つも始まらないので、押したことを見る。
+//   ほかのキー・ステージは、押してスクリプトが始まったときだけ数える（ハットのキーを選びまちがえたとき）。
+// - 数えないもの: 相手（練習相手）の合図で動いただけ・ブロックを押しただけ（ブロックを押す課題のほか）。
+// - 出ない = 動かしたあと、プログラムが止まった。止まらないときは、決めた秒（TRY_SECONDS）がたった。質問の答えを待つ
+//   あいだは数えない（入力の遅い生徒に、答える前に出さない）。
+
+/** 動き続けるプログラムで、「まだ」とみなすまでの秒。チャレンジの `notYetSeconds` で変えられる。 */
+export const TRY_SECONDS = 10;
+
+// 1 回の step で進める時間の上限（ms）。PC のスリープなどで止まっていた時間を数えない
+const MAX_STEP_MS = 1000;
+
+const KEY_HAT = 'event_whenkeypressed';
+const STAGE_HAT = 'event_whenstageclicked';
+
+// goal の中の trigger を全部（anyOf の中・trigger の配列もふくむ）
+const triggersOf = (conditions) =>
+    (conditions || []).flatMap((condition) =>
+        condition.type === 'anyOf'
+            ? condition.options.flatMap(triggersOf)
+            : [].concat(condition.trigger || []).filter(Boolean),
+    );
+
+/**
+ * 「聞いて待つ」で、答えを待っているスクリプトがあるか。
+ * @param {Array<object>} threads - scratch-vm のスレッド。
+ * @returns {boolean} あれば true。
+ */
+export const isAsking = (threads) =>
+    threads.some((thread) => {
+        // 1 = Thread.STATUS_PROMISE_WAIT
+        if (thread.status !== 1 || typeof thread.peekStack !== 'function') return false;
+        const container = thread.blockContainer || (thread.target && thread.target.blocks);
+        const block = container ? container.getBlock(thread.peekStack()) : null;
+        return Boolean(block) && block.opcode === 'sensing_askandwait';
+    });
+
+/**
+ * 動かしたのに「できた！」が出ないことを見張る。
+ * @param {Array<object>} goal - チャレンジの goal（使うキーと、ブロックを押す課題かを見る）。
+ * @param {object} [options] - 任意。
+ * @param {?number} [options.seconds] - 動き続けるとき、何秒で知らせるか（無ければ TRY_SECONDS）。
+ * @param {function(): number} [options.now] - 時計（ms。テスト用）。
+ * @returns {{flag: function(): void, sprite: function(): void, key: function(string): void,
+ *   start: function(object): void, step: function(object): boolean}} 旗・スプライト・キーを押した（flag / sprite / key）と、
+ *   スクリプトが始まった（start。goal-monitor.js の describeThread の trigger）を知らせる。step は、「できた！」がまだの
+ *   ときに毎 step 呼び（`{running, asking}` = 動いているか・答えを待っているか）、知らせるときに 1 回だけ true を返す。
+ */
+export const createTryWatch = (goal, { seconds = null, now = Date.now } = {}) => {
+    const limitMs = (seconds || TRY_SECONDS) * 1000;
+    const triggers = triggersOf(goal);
+    const usedKeys = new Set(triggers.filter(({ key }) => key).map(({ key }) => String(key).toLowerCase()));
+    const clicks = new Set(triggers.map(({ click }) => click).filter(Boolean));
+    let trying = false;
+    let told = false;
+    let ranMs = 0;
+    let last = 0;
+
+    const begin = () => {
+        trying = true;
+        ranMs = 0;
+        last = now();
+    };
+    // 動いているあいだに押したものは、時間を数え直さない（押し続けるゲームで、いつまでも出なくなる）
+    const press = () => {
+        if (!trying) begin();
+    };
+
+    return {
+        // 旗は、動いていたプログラムを止めて始めなおすので、時間も数え直す
+        flag: begin,
+        sprite: press,
+        key: (key) => {
+            if (usedKeys.has(String(key).toLowerCase())) press();
+        },
+        start: ({ hat, stackClick, palette }) => {
+            if (stackClick) {
+                if (palette ? clicks.has('palette') : clicks.has('codeArea') || clicks.has('any')) press();
+            } else if (hat === KEY_HAT || hat === STAGE_HAT) {
+                press();
+            }
+        },
+        step: ({ running, asking }) => {
+            if (!trying || told) return false;
+            const time = now();
+            if (!asking) ranMs += Math.min(time - last, MAX_STEP_MS);
+            last = time;
+            if (running && ranMs < limitMs) return false;
+            told = true;
+            return true;
+        },
+    };
+};

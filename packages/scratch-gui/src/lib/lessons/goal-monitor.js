@@ -13,7 +13,8 @@
 //                     始まったゲームの状態だけを見る（前のゲームの「ゴールした」で、開いたとたんに「できた」にしない）
 //   - いまの状態:     takeSnapshot（変数・リスト・スプライト数・コスチューム・位置・拡張機能）と、エディタの画面の状態
 //                     （いまのタブ・クイズの答え。attachGoalMonitor の getUi・#2134）
-// チャレンジに課題の文の言葉と条件の組（taskParts）があれば、言葉ごとの「できた・まだ」も知らせる（task-parts.js）。
+// チャレンジに課題の文の言葉と条件の組（taskParts）があれば、言葉ごとの「できた・まだ」（task-parts.js）と、
+// 動かしたのに「できた！」が出ないこと（try-watch.js）も知らせる。
 // 判定は、何か記録があったあとの次の step（runtime の 'BEFORE_STEP'）で 1 回だけ行う。
 import {
     clearBoardSensors,
@@ -28,7 +29,8 @@ import {
     startRun,
 } from './goal';
 import { createTaskPartsTracker } from './task-parts';
-import { hookOpcodeExecution, hookThreadStart, resetExecuteCaches } from './vm-execution-hook';
+import { createTryWatch, isAsking } from './try-watch';
+import { hookOpcodeExecution, hookSpriteClick, hookThreadStart, resetExecuteCaches } from './vm-execution-hook';
 
 // scratch-vm の scratch3_smalrubot_s1/command-log.js のイベント名（#2193）
 export const STUDUINO_COMMAND_LOG_EVENT = 'STUDUINO_COMMAND_LOG';
@@ -284,18 +286,21 @@ const copyArgs = (args) => {
  *   （goal は同じ条件から作ってある。一度できた言葉を覚える分だけ、実行の記録が消えても戻らない）。
  * @param {function(Array<boolean>): void} [options.onPartsChange] - 言葉ごとの「できた」（parts の順）。始めの判定のときと、
  *   変わったときに呼ぶ（onSatisfied より前）。
+ * @param {function(): void} [options.onNotYet] - 動かしたのに「できた！」が出ないときに、1 回だけ呼ぶ（parts があるときだけ）。
+ * @param {?number} [options.notYetSeconds] - 動き続けるプログラムで、onNotYet を呼ぶまでの秒（無ければ TRY_SECONDS）。
  * @returns {function(): void} 見張りをやめる関数（`refresh()` で次の step に判定し直す）。
  */
 export const attachGoalMonitor = (
     vm,
     goal,
     onSatisfied,
-    { getUi = null, parts = null, onPartsChange = null } = {},
+    { getUi = null, parts = null, onPartsChange = null, onNotYet = null, notYetSeconds = null } = {},
 ) => {
     const runtime = vm.runtime;
     const facts = createFacts();
     const runs = new WeakMap();
     const tracker = parts ? createTaskPartsTracker(parts) : null;
+    const tryWatch = parts && onNotYet ? createTryWatch(goal, { seconds: notYetSeconds }) : null;
     let partsDone = null;
     let baselineCostumes = takeCostumeCounts(runtime);
     let baselinePositions = takePositions(runtime);
@@ -365,6 +370,7 @@ export const attachGoalMonitor = (
         // 関数を持つハット（「音量 > 10 のとき」など）は、毎回スレッドを作ってから、動くかを自分で決める。まだ始まりではない
         if (typeof runtime.getOpcodeFunction(start.trigger.hat) === 'function') return;
         recordStart(facts, start);
+        if (tryWatch) tryWatch.start(start.trigger);
         dirty = true;
     };
 
@@ -423,6 +429,7 @@ export const attachGoalMonitor = (
 
     const unhook = hookOpcodeExecution(runtime, onExecute);
     const unhookStart = hookThreadStart(runtime, onStart);
+    const unhookClick = tryWatch ? hookSpriteClick(runtime, tryWatch.sprite) : null;
     resetExecuteCaches(runtime);
 
     // 実行とは関係なく変わるもの（スプライト・コスチューム・拡張機能）も判定を予約する
@@ -440,12 +447,14 @@ export const attachGoalMonitor = (
         // コスチュームの切りかえ・スプライトの移動（コスチュームタブで選んだときは PROJECT_CHANGED が出ない）
         ['TARGETS_UPDATE', markDirty],
     ];
+    if (tryWatch) listeners.push(['PROJECT_START', tryWatch.flag], ['KEY_PRESSED', tryWatch.key]);
 
     const detach = () => {
         if (detached) return;
         detached = true;
         unhook();
         unhookStart();
+        if (unhookClick) unhookClick();
         listeners.forEach(([event, listener]) => runtime.removeListener(event, listener));
     };
 
@@ -469,7 +478,13 @@ export const attachGoalMonitor = (
         detach();
         onSatisfied();
     };
-    listeners.push(['BEFORE_STEP', check]);
+    // 「できた！」の判定のあとに見る（できていれば、見張りはもう外れている）
+    const checkNotYet = () => {
+        if (detached || !tryWatch) return;
+        const threads = (runtime.threads || []).filter((thread) => !thread.updateMonitor && !thread.isKilled);
+        if (tryWatch.step({ running: threads.length > 0, asking: isAsking(threads) })) onNotYet();
+    };
+    listeners.push(['BEFORE_STEP', check], ['BEFORE_STEP', checkNotYet]);
 
     listeners.forEach(([event, listener]) => runtime.on(event, listener));
 

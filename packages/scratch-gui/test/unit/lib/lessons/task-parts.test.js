@@ -20,6 +20,7 @@ import {
     firstUnfinishedPart,
     goalFromTaskParts,
     locateTaskParts,
+    splitTaskText,
     validateTaskParts,
 } from '../../../../src/lib/lessons/task-parts';
 
@@ -111,6 +112,41 @@ describe('the challenges with task parts', () => {
     test.each(withParts.map((c) => [c.id, c]))('%s: nothing is done before the student starts', (id, challenge) => {
         const done = createTaskPartsTracker(challenge.taskParts).update(createFacts(), emptySnapshot());
         expect(done).toEqual(challenge.taskParts.map(() => false));
+    });
+});
+
+describe('the order of the task parts', () => {
+    // GA の not_yet_view の page は、この順の番号
+    test.each(withParts.map((challenge) => [challenge.id, challenge]))(
+        '%s: the parts are in the order of the Japanese text',
+        (_id, challenge) => {
+            const places = locateTaskParts(challenge.taskParts, taskTextOf(challenge, 'ja'), 'ja');
+            expect(places.map(({ index }) => index)).toEqual(challenge.taskParts.map((_, index) => index));
+        },
+    );
+});
+
+describe('splitTaskText', () => {
+    const word = (text) => ({ words: { ja: text, 'ja-Hira': text, en: text }, goal: [] });
+
+    test('cuts the text at the phrases without losing a letter', () => {
+        const text = 'ネコを足して、\n押したら言おう';
+        const pieces = splitTaskText([word('押したら'), word('足して')], text, 'ja');
+        expect(pieces).toEqual([
+            { text: 'ネコを', index: null },
+            { text: '足して', index: 1 },
+            { text: '、\n', index: null },
+            { text: '押したら', index: 0 },
+            { text: '言おう', index: null },
+        ]);
+        expect(pieces.map((piece) => piece.text).join('')).toBe(text);
+    });
+
+    test('leaves out a phrase that is not in the text or overlaps another', () => {
+        const text = '足して言おう';
+        const pieces = splitTaskText([word('足して'), word('して言'), word('無い')], text, 'ja');
+        expect(pieces.map((piece) => piece.text).join('')).toBe(text);
+        expect(pieces.map((piece) => piece.index)).toEqual([0, null]);
     });
 });
 

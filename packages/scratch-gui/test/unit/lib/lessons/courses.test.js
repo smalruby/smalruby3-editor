@@ -519,6 +519,7 @@ describe('lesson courses', () => {
             card: null,
             goal: null,
             taskParts: null,
+            notYetSeconds: null,
             spriteCodes: [],
             allowedBlocks: null,
             setup: null,

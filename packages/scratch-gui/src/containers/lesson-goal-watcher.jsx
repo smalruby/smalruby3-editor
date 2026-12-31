@@ -26,7 +26,9 @@ import {
     closeLesson,
     dismissCompleted,
     markChallengeCompleted,
+    offerNotYet,
     openChallenge,
+    setTaskPartsDone,
     startChallenge,
 } from '../reducers/lesson-mode.js';
 
@@ -52,11 +54,13 @@ const LessonGoalWatcher = ({
     onCompleted,
     onDismiss,
     onNextChallenge,
+    onNotYet,
     onOpenChallenge,
     onCloseLesson,
     onSkipLesson,
     onStartChallenge = null,
     onSubmitAssignment,
+    onTaskPartsDone,
     partQuizMissed = false,
     partQuizSolved = 0,
     progress,
@@ -72,6 +76,10 @@ const LessonGoalWatcher = ({
 
     const onCompletedRef = useRef(onCompleted);
     onCompletedRef.current = onCompleted;
+    // 課題バーの［どこがまだ？］のために、言葉ごとの「できた」と、動かしたのに「できた！」が出ないことを知らせる（#5858）
+    const notYetRef = useRef({});
+    notYetRef.current = { onNotYet, onTaskPartsDone };
+    const notYetSeconds = challenge ? challenge.notYetSeconds || null : null;
 
     // エディタの画面の状態（goal の `tab` / `partQuiz` が見る・#2134。ルビータブは `ruby`・#3042）。見張りは ref から読み、変わったら判定を予約する
     const uiRef = useRef({});
@@ -87,7 +95,12 @@ const LessonGoalWatcher = ({
             parts: taskParts,
             onPartsChange: (done) => {
                 partsDoneRef.current = done;
+                if (notYetRef.current.onTaskPartsDone) notYetRef.current.onTaskPartsDone(challengeId, done);
             },
+            onNotYet: () => {
+                if (notYetRef.current.onNotYet) notYetRef.current.onNotYet(challengeId);
+            },
+            notYetSeconds,
         });
         monitorRef.current = detach;
         return () => {
@@ -95,7 +108,7 @@ const LessonGoalWatcher = ({
             partsDoneRef.current = null;
             detach();
         };
-    }, [vm, goal, taskParts, challengeId, hintSession, role]);
+    }, [vm, goal, taskParts, notYetSeconds, challengeId, hintSession, role]);
     useEffect(() => {
         if (monitorRef.current && monitorRef.current.refresh) monitorRef.current.refresh();
     }, [activeTabIndex, partQuizSolved, readinessAnswered]);
@@ -284,12 +297,16 @@ LessonGoalWatcher.propTypes = {
     onCompleted: PropTypes.func.isRequired,
     onDismiss: PropTypes.func.isRequired,
     onNextChallenge: PropTypes.func.isRequired,
+    // 動かしたのに「できた！」が出なかった（(challengeId)。課題バーに［どこがまだ？］を出す）
+    onNotYet: PropTypes.func,
     onOpenChallenge: PropTypes.func,
     // 「レッスン n へ進む」: そのチャレンジを始める（(challengeId, fromAssignment)）
     onSkipLesson: PropTypes.func,
     // チャレンジを始める（(challengeId, {fromAssignment, fromReview})。じゅんびチェックの「おすすめ」）
     onStartChallenge: PropTypes.func,
     onSubmitAssignment: PropTypes.func.isRequired,
+    // 課題の文の言葉ごとの「できた」が変わった（(challengeId, done)）
+    onTaskPartsDone: PropTypes.func,
     // lesson-progress.js の記録（「できた！」のボタンを決める）
     progress: PropTypes.shape({ challenges: PropTypes.object.isRequired }).isRequired,
     teacherLoggedIn: PropTypes.bool,
@@ -325,6 +342,8 @@ const mapDispatchToProps = (dispatch) => ({
         fromAssignment
             ? openAssignmentLessonsLibrary(dispatch, challengeId)
             : openLessonsLibraryAt(dispatch, challengeId),
+    onNotYet: (challengeId) => dispatch(offerNotYet(challengeId)),
+    onTaskPartsDone: (challengeId, done) => dispatch(setTaskPartsDone(challengeId, done)),
     onOpenChallenge: (challengeId) => dispatch(openChallenge(challengeId)),
     onCloseLesson: () => dispatch(closeLesson()),
     onSkipLesson: (challengeId, fromAssignment) => dispatch(startChallenge(challengeId, { fromAssignment })),

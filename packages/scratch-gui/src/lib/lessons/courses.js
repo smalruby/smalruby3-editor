@@ -192,6 +192,9 @@ export const defineChallenge = (def) => {
         // 課題の文の言葉と、その条件の組（任意・#5856）: [{words: {ja, 'ja-Hira', en}, goal: [条件]}]。どの言葉ができて、
         // どこがまだかを分ける。あれば goal はこの条件から作る（goal は書かない）。形は task-parts.js
         taskParts: null,
+        // 動き続けるプログラムで、課題バーに［どこがまだ？］を出すまでの秒（taskParts のあるチャレンジ）。null なら
+        // try-watch.js の TRY_SECONDS。答えのプログラムが、それより長くかかるチャレンジだけに書く
+        notYetSeconds: null,
         // code のほかに、名前で決めたスプライトに入れるプログラム: [{sprite, code}]（`sprite` はライブラリの
         // スプライトの名前。いなければライブラリから足す）。このときの code は残りのスプライト（ネコ）に入る
         spriteCodes: [],
@@ -2200,6 +2203,8 @@ const chatLesson2 = defineLesson({
             // 待つ前に言うプログラムは通らない。右は数に限る（「10秒」のような文字だと Scratch は文字として比べ、
             // 2 秒ほどで成り立ってしまう）。左の値（タイマー）は毎回ちがい、記録する引数の種類に上限があるので
             // （goal.js の MAX_ARGS_SEEN）条件にしない
+            // 10 秒待つ課題なので、待っているあいだに［どこがまだ？］を出さない
+            notYetSeconds: 15,
             taskParts: [
                 {
                     words: {

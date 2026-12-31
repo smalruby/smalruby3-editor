@@ -18,9 +18,12 @@
 //   記録する（depth で二重記録を防ぐ）。
 // - ハットだけのスクリプトは primitive を 1 つも呼ばないので、上のしくみでは分からない。スクリプトの始まりは、
 //   runtime の `_pushThread` / `_restartThread`（スレッドを作って返す）を包んで知らせる（hookThreadStart・#5856）。
+// - スプライトを押しても、「このスプライトが押されたとき」が無ければ何も始まらない。押したことは、io/mouse.js が呼ぶ
+//   `startHats` を包んで知らせる（hookSpriteClick・#5858）。
 
 const hooks = new WeakMap();
 const startHooks = new WeakMap();
+const clickHooks = new WeakMap();
 
 const notify = (hook, opcode, args, util) => {
     hook.listeners.forEach((listener) => {
@@ -108,6 +111,36 @@ const installStartHook = (runtime) => {
  */
 export const hookThreadStart = (runtime, listener) => {
     const listeners = startHooks.get(runtime) || installStartHook(runtime);
+    listeners.add(listener);
+    return () => {
+        listeners.delete(listener);
+    };
+};
+
+const installClickHook = (runtime) => {
+    const listeners = new Set();
+    const original = runtime.startHats;
+    if (typeof original === 'function') {
+        runtime.startHats = function lessonHookedStartHats(opcode, fields, target, ...rest) {
+            // io/mouse.js は、ステージを押したときも同じ opcode で呼ぶ
+            if (opcode === 'event_whenthisspriteclicked' && target && !target.isStage) {
+                listeners.forEach((listener) => listener());
+            }
+            return original.call(this, opcode, fields, target, ...rest);
+        };
+    }
+    clickHooks.set(runtime, listeners);
+    return listeners;
+};
+
+/**
+ * ステージの上のスプライトが押されたことを listener に知らせる。押されて始まるスクリプトが無くても知らせる。
+ * @param {object} runtime - VM の runtime。
+ * @param {function(): void} listener - 押されたときに呼ぶ。
+ * @returns {function(): void} listener を外す関数。
+ */
+export const hookSpriteClick = (runtime, listener) => {
+    const listeners = clickHooks.get(runtime) || installClickHook(runtime);
     listeners.add(listener);
     return () => {
         listeners.delete(listener);
