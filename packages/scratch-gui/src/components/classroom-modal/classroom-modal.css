@@ -2957,6 +2957,12 @@ $seat-tile-min: 36px;
     min-width: 0;
 }
 
+@media (min-width: 1200px) {
+    .class-tabs-header {
+        margin-left: 1rem;
+    }
+}
+
 .tab-list-on-primary {
     display: flex;
     flex: none;

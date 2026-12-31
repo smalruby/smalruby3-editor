@@ -368,6 +368,14 @@
     height: 100%;
 }
 
+/* Low screens (a phone held sideways): the assignment keeps the height it has without the row
+   (55px), and <main> scrolls by it. Otherwise its frames are too low to use. */
+@media (max-height: 500px) {
+    .main-fill-under-tabs {
+        height: calc(100% + 3.4375rem);
+    }
+}
+
 .main-empty {
     display: flex;
     align-items: center;

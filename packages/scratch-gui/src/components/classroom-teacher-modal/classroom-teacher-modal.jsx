@@ -4,6 +4,7 @@
  * Separate from the student ClassroomModal. Renders a fullscreen overlay
  * with a sidebar (class list) and a main area that shows phase content.
  */
+import classNames from 'classnames';
 import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { defineMessages, useIntl, FormattedMessage } from 'react-intl';
@@ -684,7 +685,7 @@ const ClassroomTeacherModal = ({
 
         if (phase === 'teacher-class-detail' && selectedClassroom) {
             return (
-                <div className={styles.mainFill}>
+                <div className={classNames(styles.mainFill, rowTabs && styles.mainFillUnderTabs)}>
                     {rowTabs && <div className={styles.rowTabs}>{rowTabs}</div>}
                     <TeacherBreadcrumbs
                         items={[
