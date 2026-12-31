@@ -132,8 +132,10 @@ const checkLimits = (course, step, tell) => {
 
 // 時間の帯の図は、表のすぐ下に出て、表の列を使う
 const checkBands = ({ from, mark, markWord, name, to }, table, tell) => {
-    const isColumn = (col) => Number.isInteger(col) && col >= 0 && col < table.probe.cols.length;
-    if (!table || !table.probe || ![name, mark, from, to].every(isColumn) || !isText(markWord)) {
+    // 表や列の式が無いときも、止まらずに知らせる
+    const cols = table && table.probe && isTextList(table.probe.cols) ? table.probe.cols : [];
+    const isColumn = (col) => Number.isInteger(col) && col >= 0 && col < cols.length;
+    if (![name, mark, from, to].every(isColumn) || !isText(markWord)) {
         tell('panels の timeBands に、いっしょに見せる表の列の番号（name・mark・from・to）と、markWord が要ります');
     }
 };

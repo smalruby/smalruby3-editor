@@ -254,4 +254,12 @@ describe('the figure of the bands of time', () => {
         const steps = step.kind === 'table' ? [step] : [table, step];
         expect(await validateProblemCourse(courseOf(...steps))).toEqual(problems);
     });
+
+    test('a table without its columns is told, not thrown', async () => {
+        const broken = { ...table, probe: { line: table.probe.line }, panels: [bands] };
+        expect(await validateProblemCourse(courseOf(broken))).toEqual([
+            `w-table: ${COLUMNS}`,
+            'w-table: probe に、行の番号（line）と列の式（cols）が要ります',
+        ]);
+    });
 });
