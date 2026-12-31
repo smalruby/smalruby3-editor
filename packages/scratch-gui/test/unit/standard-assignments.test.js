@@ -1296,7 +1296,7 @@ print(json.dumps(out))
             test('each note points at a unit of the catalog', () => {
                 expect(site.notes.length).toBeGreaterThan(0);
                 site.notes.forEach((n) => {
-                    expect(index.units.map((u) => u.name)).toContain(n.unit);
+                    [n.unit].flat().forEach((unit) => expect(index.units.map((u) => u.name)).toContain(unit));
                     // リンクは 1 つ（link）か、教科書会社ごとの表（textbooks）のどちらか
                     expect(Boolean(n.link)).toBe(!n.textbooks);
                     // 教科書の表はリンクを持たない（会社・教科書名・章・ページだけ）
@@ -1380,17 +1380,21 @@ print(json.dumps(out))
                 const BOX = /<div class="textbooks" data-note="chat-textbooks">.*?<\/table><\/div>/s;
                 const cardOf = (html) => html.match(/<div class="card" data-unit="chat">.*?<\/div><\/div>/s)[0];
 
-                test('the chat unit lists the three textbooks in one table, in the same form', () => {
-                    const [box] = readPage('chat', TEACHER_PAGE).match(BOX);
-                    expect(box).toContain('<b>教科書とあわせて使う</b>');
-                    expect(box).toContain(
-                        'この単元と同じ「双方向性のあるコンテンツのプログラミング」を扱っています。',
-                    );
-                    const ROW =
-                        /<tr><th scope="row">(.*?)<span>(.*?)<\/span><\/th><td>(.*?)<\/td><td>(.*?)<\/td><\/tr>/g;
-                    const rows = [...box.matchAll(ROW)].map(([, ...cells]) => cells);
-                    expect(rows).toEqual(TEXTBOOKS);
-                });
+                // 前の年度版と新しい年度版の、どちらを使う先生にも同じ表を出す
+                test.each(['chat', 'chat-2027'])(
+                    '%s lists the three textbooks in one table, in the same form',
+                    (unit) => {
+                        const [box] = readPage(unit, TEACHER_PAGE).match(BOX);
+                        expect(box).toContain('<b>教科書とあわせて使う</b>');
+                        expect(box).toContain(
+                            'この単元と同じ「双方向性のあるコンテンツのプログラミング」を扱っています。',
+                        );
+                        const ROW =
+                            /<tr><th scope="row">(.*?)<span>(.*?)<\/span><\/th><td>(.*?)<\/td><td>(.*?)<\/td><\/tr>/g;
+                        const rows = [...box.matchAll(ROW)].map(([, ...cells]) => cells);
+                        expect(rows).toEqual(TEXTBOOKS);
+                    },
+                );
 
                 // 単元のページには、教科書会社のページへのリンクを足していない（リンク先ごとの決まりは .claude/rules/education-content.md）
                 test('no page links to the publishers', () => {
@@ -1398,6 +1402,7 @@ print(json.dumps(out))
                     expect(box).not.toMatch(/<a |https?:/);
                     const pages = [
                         readPage('chat', TEACHER_PAGE),
+                        readPage('chat-2027', TEACHER_PAGE),
                         readPage('sensor-control', TEACHER_PAGE),
                         readPage('jhs', 'index.html'),
                         JSON.stringify(site),
@@ -1407,7 +1412,7 @@ print(json.dumps(out))
                     });
                 });
 
-                test('the table is only on the page of the chat unit', () => {
+                test('the table is only on the pages of the chat units', () => {
                     expect(readPage('sensor-control', TEACHER_PAGE)).not.toMatch(BOX);
                     expect(readPage('jhs', 'index.html')).not.toMatch(BOX);
                 });
@@ -1424,8 +1429,8 @@ print(json.dumps(out))
                     TEXTBOOKS.forEach(([publisher]) => expect(card).not.toContain(publisher));
                 });
 
-                test('the student entrance of the chat unit does not show the textbooks', () => {
-                    const html = fs.readFileSync(path.join(ROOT, 'chat', 'index.html'), 'utf8');
+                test.each(['chat', 'chat-2027'])('the student entrance of %s does not show the textbooks', (unit) => {
+                    const html = fs.readFileSync(path.join(ROOT, unit, 'index.html'), 'utf8');
                     TEXTBOOKS.forEach(([publisher]) => expect(html).not.toContain(publisher));
                 });
             });
