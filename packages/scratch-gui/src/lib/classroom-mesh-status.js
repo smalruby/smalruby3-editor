@@ -14,7 +14,8 @@ const seatOfMember = (member) => {
 /**
  * Count the students, each seat number once. The whole is the students seated now (a rough guess,
  * `isMemberSeated`) and those who are connected; the teacher (no seat number in the node id), seats nobody
- * joined and students who left are not counted.
+ * joined, students who left and students who moved to another assignment (`movedAt`, cleared when they come back)
+ * are not counted. Moving does not cut the mesh, so the ones who moved may still be connected here.
  * @param {object} params - inputs
  * @param {?Array<object>} params.members - members of the assignment, null until read
  * @param {?Array<{id: string}>} params.nodes - connected nodes, hosts included, null until read
@@ -29,7 +30,7 @@ const summarizeMeshStatus = ({ members, nodes, now }) => {
     const missing = new Set();
     for (const member of members) {
         const seat = seatOfMember(member);
-        if (seat === null || member.left) continue;
+        if (seat === null || member.left || member.movedAt) continue;
         if (onMesh.has(seat)) connected.add(seat);
         else if (isMemberSeated(member, now)) missing.add(seat);
     }
@@ -41,7 +42,8 @@ const summarizeMeshStatus = ({ members, nodes, now }) => {
 };
 
 /**
- * Whether any student (a node with a seat number) is on the mesh.
+ * Whether any student (a node with a seat number) is on the mesh: this makes an assignment one that uses the mesh,
+ * on every screen. Not "any student counted": the one connected may have moved to another assignment.
  * @param {?Array<{id: string}>} nodes - connected nodes, null until read
  * @returns {boolean} true with one student or more
  */

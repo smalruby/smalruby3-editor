@@ -132,6 +132,15 @@ describe('映す画面の［メッシュの様子］(#5765)', () => {
         expect(button()).toBeNull();
     });
 
+    test('別の課題へ移った生徒は、つながったままでも数えないが、「使った」とはみなす (A1・A4)', async () => {
+        connect([5]);
+        const [one, two, five] = membersOf([1, 2, 5]);
+        await show([one, two, { ...five, movedAt: new Date().toISOString() }]);
+        fireEvent.click(button());
+        expect(box().textContent).toContain('メッシュ 0 / 2');
+        expect(numbers()).toEqual([1, 2]);
+    });
+
     test.each([
         [0, '0 人'],
         [1, null],
