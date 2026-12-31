@@ -1,6 +1,8 @@
 // スマホのページ（`/play/`・docs/play/README.md）を確かめる。40 秒ほどで終わる。
-// 作品は、このスクリプトの中で作る。API は画面の中でまねる（本物の API で開くのは --share <QR の値>）。
-// 使い方: node tools/playwright-verify/on-preview.mjs --pr <PR> tools/playwright-verify/verify-play-page.mjs [--share <値>]
+// 作品は、このスクリプトの中で作る。API は画面の中でまねる。
+// --stg を付けると、stg にクラスと課題を作り、生徒として作品を出して、本物の API で確かめる（終わったら片づける。
+// .env の DEV_BYPASS_TOKEN を使い、値は出さない）。
+// 使い方: node tools/playwright-verify/on-preview.mjs --pr <PR> tools/playwright-verify/verify-play-page.mjs [--stg]
 import { mkdirSync, readFileSync } from 'fs';
 import { createRequire } from 'module';
 import { dirname, resolve } from 'path';
@@ -12,8 +14,7 @@ const JSZip = createRequire(resolve(here, '../../packages/scratch-gui/package.js
 const BASE_URL = (process.env.BASE_URL || 'http://localhost:8601').replace(/\/$/, '');
 const SHOT_DIR = resolve(here, '.screenshots');
 mkdirSync(SHOT_DIR, { recursive: true });
-const shareIndex = process.argv.indexOf('--share');
-const realShare = shareIndex > 0 ? process.argv[shareIndex + 1] : null;
+const onStg = process.argv.includes('--stg');
 
 const proxy = process.env.HTTPS_PROXY || process.env.https_proxy;
 const browser = await chromium.launch({
@@ -59,9 +60,9 @@ page.on('pageerror', (error) => check('画面のエラーが無い', false, erro
 const requests = [];
 page.on('request', (request) => requests.push(request.url()));
 
-let available = true;
-if (!realShare) {
-    const project = await makeProject();
+/** まねの API。QR の値・合言葉と、やめる・出し直す・片づける操作を返す。 */
+const mockShares = async (project) => {
+    let available = true;
     const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
     const projectUrl = 'https://play.example.com/project.sb3';
     await page.route(projectUrl, (route) =>
@@ -70,96 +71,153 @@ if (!realShare) {
         const request = route.request();
         if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
         const { code } = request.postDataJSON() || {};
-        if (!available || (code && code !== 'abcd2345')) {
+        if (!available || (code && code.replace(/\s/g, '').toLowerCase() !== 'abcd2345')) {
             return route.fulfill({ status: 404, headers: cors, json: { reason: 'unavailable' } });
         }
         return route.fulfill({ headers: cors, json: { projectName: 'ばんごはんチャット', projectUrl } });
     });
-}
-
-// 同じブラウザのエディタの記録（A11）
-await page.goto(`${BASE_URL}/404.html`);
-await page.evaluate(() => {
-    localStorage.setItem('smalruby:classroom', '{"classroomId":"c1"}');
-    localStorage.setItem('smalruby:mesh-domain', 'example');
-});
-const readStorage = async () => {
-    await page.goto(`${BASE_URL}/404.html`);
-    return page.evaluate(() => JSON.stringify(Object.entries(localStorage).sort()));
+    return {
+        issue: async () => {
+            const again = await shares.issue();
+            return { shareId: 'share1', code: 'abcd2345' };
+        },
+        stop: async () => {
+            available = false;
+        },
+        cleanUp: async () => {},
+    };
 };
-const before = await readStorage();
 
-const start = page.getByRole('button', { name: 'はじめる' });
-const restart = page.getByRole('button', { name: '最初から' });
-const shot = (name) => page.screenshot({ path: resolve(SHOT_DIR, `play-${name}.png`) });
+/** stg の本物の API。 */
+const stgShares = async (project) => {
+    const env = readFileSync(resolve(here, '../../.env'), 'utf8');
+    const teacher = ((env.match(/^DEV_BYPASS_TOKEN=(.+)$/m) || [])[1] || '').trim().replace(/^"|"$/g, '');
+    if (!teacher) throw new Error('.env に DEV_BYPASS_TOKEN が要る');
+    const call = async (method, path, token, body) => {
+        const response = await fetch(`https://stg.classroom.api.smalruby.app${path}`, {
+            method,
+            headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+            body: body && JSON.stringify(body),
+        });
+        if (!response.ok) throw new Error(`${method} ${path.split('/').at(-1)}: ${response.status}`);
+        return response.status === 204 ? null : response.json();
+    };
+    const { groupId } = await call('POST', '/classroom-groups', teacher, { name: 'スマホで見せる確認', year: 2026 });
+    let roomId = null;
+    const cleanUp = async () => {
+        if (roomId) await call('DELETE', `/classrooms/${roomId}`, teacher);
+        await call('PATCH', `/classroom-groups/${groupId}`, teacher, { status: 'archived' });
+    };
+    try {
+        await call('PATCH', `/classroom-groups/${groupId}`, teacher, { playShare: { enabled: true } });
+        const room = await call('POST', '/classrooms', teacher, {
+            className: 'スマホで見せる確認', assignmentName: '第1回', studentCount: 30, groupId,
+        });
+        roomId = room.classroomId;
+        const { sessionToken } = await call('POST', '/classrooms/join', null, { joinCode: room.joinCode, seatNumber: 1 });
+        const path = `/classrooms/${roomId}/play-share`;
+        return {
+            issue: async () => {
+                const created = await call('POST', path, sessionToken, { projectName: 'ばんごはんチャット', size: project.length });
+                const uploaded = await fetch(created.uploadUrl, {
+                    method: 'PUT', headers: { 'Content-Type': 'application/octet-stream' }, body: project,
+                });
+                if (!uploaded.ok) throw new Error(`作品を置けない: ${uploaded.status}`);
+                return call('POST', `${path}/${created.shareId}/complete`, sessionToken);
+            },
+            stop: () => call('DELETE', path, sessionToken),
+            cleanUp,
+        };
+    } catch (error) {
+        await cleanUp();
+        throw error;
+    }
+};
 
-// 回線を 10Mbps に絞って、［はじめる］が出るまで（A10）
-const cdp = await context.newCDPSession(page);
-const bytes = 10_000_000 / 8;
-await cdp.send('Network.enable');
-await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
-await cdp.send('Network.emulateNetworkConditions', {
-    offline: false, latency: 50, downloadThroughput: bytes, uploadThroughput: bytes,
-});
-const from = Date.now();
-requests.length = 0;
-await page.goto(`${BASE_URL}/play/#${realShare || 'share1'}`);
-await start.waitFor({ timeout: 60000 });
-const seconds = (Date.now() - from) / 1000;
-check('10Mbps で［はじめる］まで 10 秒以内', seconds <= 10, `${seconds.toFixed(1)} 秒`);
-await cdp.send('Network.emulateNetworkConditions', {
-    offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1,
-});
-await cdp.send('Network.setCacheDisabled', { cacheDisabled: false });
-check('QR コードの値が URL に残らない', !page.url().includes('#'), page.url());
-check('使わない拡張機能を読まない', !requests.some((url) => url.includes('play-ext-')));
-await shot('start');
+const shares = await (onStg ? stgShares : mockShares)(await makeProject());
+try {
+    const share = await shares.issue();
 
-await page.reload();
-await start.waitFor({ timeout: 30000 });
-check('再読み込みで、もう一度開ける', true);
+    // 同じブラウザのエディタの記録（A11）
+    await page.goto(`${BASE_URL}/404.html`);
+    await page.evaluate(() => {
+        localStorage.setItem('smalruby:classroom', '{"classroomId":"c1"}');
+        localStorage.setItem('smalruby:mesh-domain', 'example');
+    });
+    const readStorage = async () => {
+        await page.goto(`${BASE_URL}/404.html`);
+        return page.evaluate(() => JSON.stringify(Object.entries(localStorage).sort()));
+    };
+    const before = await readStorage();
 
-await start.tap();
-await restart.waitFor({ timeout: 30000 });
-if (!realShare) {
+    const start = page.getByRole('button', { name: 'はじめる' });
+    const restart = page.getByRole('button', { name: '最初から' });
+    const shot = (name) => page.screenshot({ path: resolve(SHOT_DIR, `play-${name}.png`) });
+
+    // 回線を 10Mbps に絞って、［はじめる］が出るまで（A10）
+    const cdp = await context.newCDPSession(page);
+    const bytes = 10_000_000 / 8;
+    await cdp.send('Network.enable');
+    await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
+    await cdp.send('Network.emulateNetworkConditions', {
+        offline: false, latency: 50, downloadThroughput: bytes, uploadThroughput: bytes,
+    });
+    const from = Date.now();
+    requests.length = 0;
+    await page.goto(`${BASE_URL}/play/#${share.shareId}`);
+    await start.waitFor({ timeout: 60000 });
+    const seconds = (Date.now() - from) / 1000;
+    check('10Mbps で［はじめる］まで 10 秒以内', seconds <= 10, `${seconds.toFixed(1)} 秒`);
+    await cdp.send('Network.emulateNetworkConditions', {
+        offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1,
+    });
+    await cdp.send('Network.setCacheDisabled', { cacheDisabled: false });
+    check('QR コードの値が URL に残らない', !page.url().includes('#'), page.url());
+    check('使わない拡張機能を読まない', !requests.some((url) => url.includes('play-ext-')));
+    await shot('start');
+
+    await page.reload();
+    await start.waitFor({ timeout: 30000 });
+    check('再読み込みで、もう一度開ける', true);
+
+    await start.tap();
+    await restart.waitFor({ timeout: 30000 });
     check('使う拡張機能だけを読む', requests.filter((url) => /play-ext-/.test(url) && !/pen/.test(url)).length === 0);
     const asked = await page.locator('main input').waitFor({ timeout: 10000 }).then(() => true, () => false);
     check('作品が動き、質問の欄が出る', asked);
     check('変数の表示が日本語', await page.getByText('x座標').isVisible());
-}
-for (const [width, height] of [[667, 320], [844, 390], [1024, 768]]) {
-    await page.setViewportSize({ width, height });
-    await page.waitForTimeout(500);
-    const canvas = await page.locator('canvas').first().boundingBox();
-    const button = await restart.boundingBox();
-    const inside = canvas.x >= 0 && canvas.y >= 0 && canvas.x + canvas.width <= width && canvas.y + canvas.height <= height;
-    check(`${width}x${height} でステージの全部が見える`, inside, JSON.stringify(canvas));
-    check(`${width}x${height} で［最初から］がステージにかからない`, button.x >= canvas.x + canvas.width);
-    if (width < 1024) check(`${width}x${height} で高さいっぱい`, Math.abs(canvas.height - height) <= 1);
-    const scrolls = await page.evaluate(() => {
-        const root = document.scrollingElement;
-        return root.scrollHeight > root.clientHeight || root.scrollWidth > root.clientWidth;
-    });
-    check(`${width}x${height} で送らずに見える`, !scrolls);
-    await shot(`run-${width}`);
-}
-await restart.tap();
-await page.setViewportSize({ width: 320, height: 667 });
-await page.waitForTimeout(300);
-check('縦に持つと「横に向けて」が出る', await page.getByText('スマホを横に向けてください').isVisible());
-check('縦のとき、作品は見えない', !(await restart.isVisible()));
-await shot('portrait');
-await page.setViewportSize({ width: 667, height: 320 });
-await page.waitForTimeout(300);
-check('横に戻すと続きが見える', await restart.isVisible());
+    for (const [width, height] of [[667, 320], [844, 390], [1024, 768]]) {
+        await page.setViewportSize({ width, height });
+        await page.waitForTimeout(500);
+        const canvas = await page.locator('canvas').first().boundingBox();
+        const button = await restart.boundingBox();
+        const inside = canvas.x >= 0 && canvas.y >= 0 && canvas.x + canvas.width <= width && canvas.y + canvas.height <= height;
+        check(`${width}x${height} でステージの全部が見える`, inside, JSON.stringify(canvas));
+        check(`${width}x${height} で［最初から］がステージにかからない`, button.x >= canvas.x + canvas.width);
+        if (width < 1024) check(`${width}x${height} で高さいっぱい`, Math.abs(canvas.height - height) <= 1);
+        const scrolls = await page.evaluate(() => {
+            const root = document.scrollingElement;
+            return root.scrollHeight > root.clientHeight || root.scrollWidth > root.clientWidth;
+        });
+        check(`${width}x${height} で送らずに見える`, !scrolls);
+        await shot(`run-${width}`);
+    }
+    await restart.tap();
+    await page.setViewportSize({ width: 320, height: 667 });
+    await page.waitForTimeout(300);
+    check('縦に持つと「横に向けて」が出る', await page.getByText('スマホを横に向けてください').isVisible());
+    check('縦のとき、作品は見えない', !(await restart.isVisible()));
+    await shot('portrait');
+    await page.setViewportSize({ width: 667, height: 320 });
+    await page.waitForTimeout(300);
+    check('横に戻すと続きが見える', await restart.isVisible());
 
-if (!realShare) {
-    available = false;
+    await shares.stop();
     await page.reload();
     await page.getByText('いまは、開けません').waitFor({ timeout: 30000 });
     check('期限が切れると「いまは、開けません」', !(await start.isVisible()));
     await shot('unavailable');
-    available = true;
+    const again = await shares.issue();
 
     await page.goto(`${BASE_URL}/404.html`);
     await page.goto(`${BASE_URL}/play/`);
@@ -169,16 +227,17 @@ if (!realShare) {
     await page.getByRole('button', { name: '開く' }).tap();
     await page.getByRole('alert').waitFor({ timeout: 30000 });
     await shot('code-wrong');
-    await field.fill('abcd2345');
+    await field.fill(` ${again.code.slice(0, 4).toUpperCase()} ${again.code.slice(4)}`);
     await page.getByRole('button', { name: '開く' }).tap();
     await start.waitFor({ timeout: 30000 });
     check('合言葉で開ける', true);
+
+    await page.goBack();
+    check('ブラウザの戻るで、前のページに戻る', page.url().endsWith('/404.html'), page.url());
+    const after = await readStorage();
+    check('localStorage が前後で同じ', before === after, before === after ? '' : `${before} → ${after}`);
+} finally {
+    await shares.cleanUp();
+    await browser.close();
 }
-
-await page.goBack();
-check('ブラウザの戻るで、前のページに戻る', page.url().endsWith('/404.html'), page.url());
-const after = await readStorage();
-check('localStorage が前後で同じ', before === after, before === after ? '' : `${before} → ${after}`);
-
-await browser.close();
 process.exit(failed ? 1 : 0);

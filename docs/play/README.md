@@ -18,6 +18,8 @@
 | 合言葉 | QR コードの値なしで開いたとき（`smalruby.app/play`） | [0201](screenshots/0201-code-667x320.png) |
 | いまは、開けません | 期限が切れた・やめた・切にした など（わけは出さない） | [0202](screenshots/0202-unavailable-667x320.png) |
 
+合意した絵と並べたもの: [0901](screenshots/0901-agreed-and-built.png)。
+
 - 通信できないとき（つながらない・混みあっている）は「つながりませんでした」と［もう一度ためす］を出す。出し直してもらう必要が無いので、「いまは、開けません」と分ける。
 - 横向きだけ。最低 667×320。ステージは高さいっぱい。左右に 120px ずつ空け、右上に［最初から］を置く（キーのボタンもこの列に入れる）。
   1024×768 では、この列を空けるためにステージが高さいっぱいにならない（784×588）。
@@ -81,4 +83,4 @@ VM は拡張機能を同期の `require` で読むので、そのままでは全
 ## 確かめ方
 
 - 単体テスト: `test/unit/play/`
-- 画面: `node tools/playwright-verify/on-preview.mjs --pr <PR> tools/playwright-verify/verify-play-page.mjs`（API は画面の中でまねる。本物の API で開くときは `--share <QR の値>`）
+- 画面: `node tools/playwright-verify/on-preview.mjs --pr <PR> tools/playwright-verify/verify-play-page.mjs`（API は画面の中でまねる。`--stg` で、stg に作品を出して本物の API で確かめる）
