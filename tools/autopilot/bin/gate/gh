@@ -5,6 +5,9 @@
 // autopilot が worker の PATH の頭にこのディレクトリを置く。`bin/bot-gh` も中で `gh` を呼ぶので、ここを通る。
 const { runGate } = require('../../src/outside-text-io');
 
+// `gh ... | head` のように途中で閉じられても、誤りの跡を出さない
+process.stdout.on('error', (e) => { if (e.code !== 'EPIPE') throw e; });
+
 process.exitCode = runGate(process.argv.slice(2), process.env, {
     gateDir: __dirname,
     stdout: (s) => process.stdout.write(s),

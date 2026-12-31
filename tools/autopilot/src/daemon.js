@@ -137,6 +137,7 @@ const {
     needsPendingQuestionsCheck, pendingMonitorQuestions, questionsHoldPlan, HITL_LABEL,
     getAutopilotBot, setAutopilotBot, botIdentityMismatchLine, chooseAutopilotBot,
 } = require('./phases');
+const { isHostOnlyItem } = require('./phases');
 const { HOST_ONLY_LABEL, outsideSummary, outsideBlockBody, hasOutsideComment } = require('./outside-text');
 const { readResultFile } = require('./contract');
 const { runPhase, killSession, capture, hasSession, listSessions, configureRunner, shutdownTerminal } = require('./runner');
@@ -1772,17 +1773,20 @@ async function checkIssueTrust(item, cfg, state, log, deps = {}) {
 async function handOverToHost(item, findings, cfg, state, log, deps = {}) {
     const io = {
         botToken: project.botToken, readToken: project.readToken, listIssueComments: project.listIssueComments,
-        addLabel: project.addLabelEnsured, markBlocked: (it, body) => markBlocked(it, body, cfg, log, {}, state), ...deps,
+        addLabel: project.addLabelEnsured, clearAiStatus: project.clearAiStatus, markBlocked: (it, body) => markBlocked(it, body, cfg, log, {}, state), ...deps,
     };
     log(`#${item.issue}: 外の人の文に当たった（${outsideSummary(findings)}）→ 止めてホストに渡す`);
     try {
         await io.addLabel(cfg.repo, item.issue, HOST_ONLY_LABEL, '5319e7', '外の人の文に当たったので、ホストの AI と人間が続ける', await io.botToken());
     } catch (e) { log(`#${item.issue}: ラベルを付けられない: ${sanitizeForSurface(e.message || '')}`); }
+    try { await io.clearAiStatus(cfg, item, await io.botToken()); }
+    catch (e) { log(`#${item.issue}: AI Status を空にできない: ${sanitizeForSurface(e.message || '')}`); }
+    patchBoardCache(state, item.issue, [{ field: 'AI Status', value: null }]);
     let comments = [];
     try { comments = await io.listIssueComments(cfg.repo, item.issue, await io.readToken()); }
     catch (e) { log(`#${item.issue}: comments の取得に失敗（説明は書く）: ${e.message}`); }
     const labels = [...new Set([...(item.labels || []), HOST_ONLY_LABEL])];
-    await io.markBlocked({ ...item, labels }, hasOutsideComment(comments, findings) ? null : outsideBlockBody(item.issue, cfg.repo, findings));
+    await io.markBlocked({ ...item, labels, aiStatus: null }, hasOutsideComment(comments, findings) ? null : outsideBlockBody(item.issue, cfg.repo, findings));
 }
 
 /**
@@ -1853,6 +1857,10 @@ async function checkPendingQuestions(item, cfg, state, log, deps = {}) {
 
 /** 1 つの item を 1 フェーズ実行し、結果を Project に反映する */
 async function dispatch(item, cfg, state, log) {
+    // ホストで続ける Issue は、どの入口（/inject・コンフリクトの解消など）からも起こさない。ラベルの無い item は覚えで補う
+    const known = Array.isArray(item.labels) ? item : [state.itemsCache, state.board]
+        .flatMap((c) => (c && c.items) || []).find((it) => it && it.issue === item.issue);
+    if (isHostOnlyItem(known)) { log(`#${item.issue}: ホストで続ける Issue なので起こさない`); return undefined; }
     return apiLedgerIo.withApiScope('dispatch', () => dispatchInScope(item, cfg, state, log));
 }
 
@@ -2298,6 +2306,8 @@ async function dispatchResolveConflict(item, cfg, state, log, deps = {}) {
     try {
         const pr = item.pr || (await io.findPrForIssue(cfg.repo, item.issue, await io.readToken()) || {}).number;
         if (!pr) { record('skipped', 'PR がありません'); return; }
+        const outside = await (io.checkOutsideText || checkOutsideText)({ ...(snapshot || {}), ...item, itemId: itemId || undefined }, pr, cfg, state, log);
+        if (outside !== 'ok') { record(outside === 'block' ? 'outside-text' : 'skipped', '会話の書き手の確かめ'); return; }
         const directives = await io.getDirectives(cfg, state, item.issue, log);
         if (directivesBlockDispatch(directives)) { record('skipped', 'Issue 本文を取得できません'); return; }
         const baseBranch = await io.resolveDispatchBase({ ...(snapshot || {}), ...item }, directives.base, cfg, state, log);

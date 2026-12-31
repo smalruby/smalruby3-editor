@@ -614,7 +614,7 @@ async function findPrForIssue(repo, issueNumber, token, deps = {}) {
     );
     const issue = JSON.parse(out)?.data?.repository?.issue;
     const nodes = (issue && issue.closedByPullRequestsReferences && issue.closedByPullRequestsReferences.nodes) || [];
-    const permissionsOf = (users) => (deps.resolvePermissions || resolvePermissions)(repo, users, token, deps);
+    const permissionsOf = (users) => (deps.resolvePermissions || resolvePermissions)(repo, users, token, { ...deps, strict: true });
     const viaLink = selectClosingPr(nodes, await permissionsOf(nodes.map((n) => n && n.author)));
     if (viaLink) return viaLink;
     // close リンクが無い（非デフォルト base 宛て PR 等）→ head ブランチで base 非依存に解決（#831）
@@ -880,7 +880,7 @@ async function getRepoPermission(repo, login, token, deps = {}) {
  * @param {string} repo
  * @param {Array<{login?:string}|null>} users
  * @param {string} token 呼び出し元のトークン（問い合わせは Bot で行う・{@link fetchRepoPermission}）
- * @param {{gh?:Function, now?:Function, cache?:Map, botToken?:Function}} [deps]
+ * @param {{gh?:Function, now?:Function, cache?:Map, botToken?:Function, strict?:boolean}} [deps] strict は、一時の失敗で throw する
  * @returns {Promise<Object<string,(string|null)>>} login → 権限
  */
 async function resolvePermissions(repo, users, token, deps = {}) {
@@ -889,6 +889,7 @@ async function resolvePermissions(repo, users, token, deps = {}) {
     const { known, fetch } = permissionCachePlan(permissionLoginsFor(users), cache, now);
     for (const login of fetch) {
         const { permission, transient } = await fetchRepoPermission(repo, login, token, deps);
+        if (transient && deps.strict) throw new Error(`${login} の権限を確かめられない（一時の失敗）`);
         if (!transient) cache.set(loginKey(login), { permission, at: now });
         known[login] = permission;
     }
@@ -900,7 +901,14 @@ async function resolvePermissions(repo, users, token, deps = {}) {
  * @returns {Promise<object[]>} 外の人の文。無ければ空
  */
 async function findOutsideText(repo, number, token, deps = {}) {
-    return checkThread(repo, number, token, { gh: deps.gh || gh, resolvePermissions: deps.resolvePermissions || resolvePermissions });
+    const permissions = deps.resolvePermissions || ((r, users, t, opts) => resolvePermissions(r, users, t, { ...deps, ...opts }));
+    return checkThread(repo, number, token, { gh: deps.gh || gh, resolvePermissions: permissions });
+}
+
+/** AI Status を空にする（ホストに渡した Issue を、止まった worker と見て起こし直さないため） */
+async function clearAiStatus(cfg, item, token) {
+    const itemId = item.itemId || await findItemId(cfg.owner, cfg.project, item.issue, token);
+    await setField({ projectId: cfg.projectId, fields: cfg.fields }, itemId, 'AI Status', null, token);
 }
 
 /** ラベルが無ければ作り、Issue に付ける */
@@ -1729,6 +1737,7 @@ module.exports = {
     getIssueAuthorship,
     findOutsideText,
     addLabelEnsured,
+    clearAiStatus,
     resolvePermissions,
     setTrustLog,
     postIssueComment, createIssue, listOpenIssuesByLabel, searchOpenIssuesByText, searchIssuesByTitle, listClosedIssueNumbers, getIssueStates, getIssueMeta, closeIssue,

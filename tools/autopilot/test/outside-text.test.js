@@ -12,6 +12,10 @@ const G = require('../src/outside-text');
 const { runGate, checkThread, readOutsideFile } = require('../src/outside-text-io');
 const { checkOutsideText, handOverToHost } = require('../src/daemon');
 const { runPhase } = require('../src/runner');
+const { findOutsideText, findPrForIssue } = require('../src/project');
+const { selectStalledInFlightItems } = require('../src/phases');
+const { selectAutoMergeCandidates } = require('../src/epic-flow');
+const { dispatch } = require('../src/daemon');
 const { resolveTerminalSettings } = require('../src/blocked');
 const { AUTOPILOT_BOT_LOGIN, AUTOPILOT_BOT_ID } = require('../src/phases');
 
@@ -44,7 +48,7 @@ test('classifyGhCall: 文を読むものを見分け、書きこみとほかの�
     for (const a of [['search', 'issues', 'x'], ['pr', 'status']]) assert.equal(kind(...a), 'refuse');
     for (const a of [['issue', 'comment', '5', '-b', 'x'], ['pr', 'create', '--title', 'x'], ['pr', 'checks', '5'], ['issue', 'view', '5', '--repo', 'scratchfoundation/scratch-editor'],
         ['api', '--method', 'POST', `repos/${REPO}/issues/5/comments`, '-f', 'body=x'], ['api', `repos/${REPO}/issues/5/comments`, '-f', 'body=x'],
-        ['api', 'graphql', '-f', 'query=mutation{x}'], ['api', 'repos/scratchfoundation/scratch-editor/issues/5'], ['run', 'list'], ['--version']]) assert.equal(kind(...a), 'pass', a.join(' '));
+        ['api', 'graphql', '-f', 'query=mutation{x}'], ['api', 'repos/scratchfoundation/scratch-editor/issues/5'], ['run', 'watch', '1'], ['--version']]) assert.equal(kind(...a), 'pass', a.join(' '));
     assert.equal(G.classifyGhCall(['issue', 'view', '5', '--json', 'title,comments'], REPO).conversation, true);
     assert.equal(G.classifyGhCall(['issue', 'view', '5', '--json', 'title,body'], REPO).conversation, false);
 });
@@ -63,7 +67,11 @@ test('threadTexts: コメント・レビュー・fork の枝・Issue を閉じ�
     assert.deepEqual(closing({ author: human }), []);
     assert.deepEqual(closing({ author: outsider, isCrossRepository: true }), [{ login: 'someone', number: 9, what: 'この Issue を閉じるという PR' }]);
     assert.deepEqual(closing({ author: outsider, state: 'CLOSED' }), []);
-    assert.equal(G.threadTexts({ ...pr, reviews: { pageInfo: { hasNextPage: true }, nodes: [] } }, 5).incomplete, true);
+    // レビューも続きを読む。1 つのスレッドの返信が読み切れないときだけ、確かめられない側に倒す
+    assert.deepEqual(G.threadTexts({ ...pr, reviews: page([], 'r1') }, 5).next, { reviews: 'r1' });
+    assert.match(G.threadQuery(REPO, 5, { conversation: true, after: { reviews: 'r1' } }), /reviews\(first:100,after:"r1"\)/);
+    assert.doesNotMatch(G.threadQuery(REPO, 5, { conversation: true, after: { reviews: 'r1' } }), /reviewThreads|closedBy|\) comments|\bcomments\(/);
+    assert.equal(G.threadTexts({ ...pr, reviewThreads: page([{ comments: { pageInfo: { hasNextPage: true }, nodes: [] } }]) }, 5).incomplete, true);
 });
 
 /** 台本どおりに答える gh。`script(args)` は文字列か {status, stderr} を返す */
@@ -174,11 +182,86 @@ test('関所: 書きこみ・ほかのリポジトリ・見張るリポジトリ
     assert.equal(gate(['issue', 'view', '5'], () => '', { AUTOPILOT_GATE_REPO: '' }).through, 1);
 });
 
+test('関所: ほかの Issue・PR の文を連れてくる形と、題名の出る run は断る', () => {
+    const why = (...a) => G.classifyGhCall(a, REPO).kind;
+    for (const a of [['issue', 'list', '--json', 'number,comments'], ['pr', 'list', '--json', 'number,reviews'], ['pr', 'ls', '--json', 'latestReviews'],
+        ['issue', 'view', '5', '--json', 'title,subIssues'], ['issue', 'view', '5', '--json=parent'], ['pr', 'view', '5', '--json', 'closingIssuesReferences'],
+        ['run', 'list'], ['run', 'view', '1'], ['run', 'list', '--json', 'displayTitle'], ['api', `repos/${REPO}/actions/runs`], ['api', `repos/${REPO}/actions/runs/1`, '--jq', '.display_title'],
+        ['api', 'issues'], ['api', 'graphql', '-F', 'query=@q.graphql'], ['api', 'graphql', '--input', 'q.json'],
+        ['api', 'graphql', '-f', 'query=query{repository(owner:"smalruby",name:"x"){issue(number:5){number t:title}}}']]) assert.equal(why(...a), 'refuse', a.join(' '));
+    for (const a of [['run', 'list', '--json', 'databaseId,event,headSha'], ['run', 'view', '1', '--json', 'jobs'], ['run', 'rerun', '1'], ['api', `repos/${REPO}/actions/runs/1`, '--jq', '.status']]) assert.equal(why(...a), 'pass', a.join(' '));
+    assert.equal(why('issue', 'ls'), 'list');
+});
+
+test('関所: gh と jq の失敗の文に、確かめる前の値を出さない', () => {
+    for (const argv of [['issue', 'view', '5', '--json', 'title', '--jq', '.title[]'], ['api', `repos/${REPO}/issues/5`, '--jq', '.x[]'], ['issue', 'list', '--json', 'title']]) {
+        const r = gate(argv, () => ({ stderr: `cannot iterate over: string ("${SECRET}")` }));
+        assert.equal(r.code, 1);
+        assert.doesNotMatch(r.out + r.err, new RegExp(SECRET));
+    }
+});
+
+test('関所: --jq で当たるものが無ければ、gh と同じ空の行。--slurp のページも行として読む', () => {
+    assert.equal(gate(['pr', 'list', '--json', 'number', '-q', '.[0].number'], () => '[]').out, '\n');
+    const rows = [[{ number: 1, title: 'a', user: bot }], [{ number: 2, title: 'b', user: human }]];
+    assert.deepEqual(JSON.parse(gate(['api', `repos/${REPO}/issues/5/sub_issues`, '--paginate', '--slurp'], () => JSON.stringify(rows)).out), rows);
+    const found = [{ items: rows[0] }, { items: rows[1] }];
+    assert.deepEqual(JSON.parse(gate(['api', 'search/issues?q=x', '--paginate', '--slurp'], () => JSON.stringify(found)).out), found);
+});
+
+test('関所: 番号の無い pr view は、いまの枝の PR を引く（--repo を付けると gh が断る）', () => {
+    const r = gate(['pr', 'view', '--json', 'url'], (a) => {
+        if (isThreadQuery(a)) return node({ ...issue(), __typename: 'PullRequest' });
+        return a.includes('.number') ? '5\n' : '{"url":"u"}';
+    });
+    assert.deepEqual([r.code, r.out], [0, '{"url":"u"}']);
+    assert.ok(r.calls.every((a) => !a.includes('--repo')));
+});
+
+test('手順書と道具の gh の呼び方が、関所に断られない', () => {
+    const dir = path.join(__dirname, '..', 'prompts');
+    const files = fs.readdirSync(dir, { recursive: true }).map(String).filter((f) => f.endsWith('.md'));
+    let n = 0;
+    for (const f of files) {
+        const text = fs.readFileSync(path.join(dir, f), 'utf8').replace(/\\\n\s*/g, ' ');
+        for (const m of text.matchAll(/bot-gh ((?:issue|pr|run|api|search) [^`\n|;]*)/g)) {
+            const args = (m[1].replace(/\)"?\)?\s*$/, '').match(/(?:[^\s"']+|"[^"]*"|'[^']*')+/g) || []).map((a) => a.replace(/["']/g, '')
+                .replace(/\$\{?AUTOPILOT_REPO[^}\s/]*(?:\/[^}\s]*)?\}?|\$\{?REPO\}?/g, REPO).replace(/\$\{?\w+\}?|<[^>]*>/g, '5'));
+            // 「選別していない会話をそのまま出す読み方をしない」と書いた、悪い例
+            if (args.join(' ').includes('comments,reviews,reviewThreads')) continue;
+            const call = G.classifyGhCall(args, REPO);
+            assert.notEqual(call.kind, 'refuse', `${f}: ${m[1]} → ${call.why}`);
+            n += 1;
+        }
+    }
+    assert.ok(n > 40, `拾えた数: ${n}`);
+});
+
+test('ホストで続ける Issue は、止まった worker の復帰・自動マージ・直接の起動からも外れる', async () => {
+    const labels = [G.HOST_ONLY_LABEL];
+    const stalled = { issue: 1, status: 'In Progress', aiStatus: 'Implementing', kind: 'Issue', labels: [] };
+    assert.equal(selectStalledInFlightItems([stalled]).length, 1);
+    assert.equal(selectStalledInFlightItems([{ ...stalled, labels }]).length, 0);
+    const review = { issue: 1, status: 'Review', kind: 'Issue', hitlLabel: false, labels: [] };
+    const ctx = { 1: { autoMerge: true, pr: 9 } };
+    assert.equal(selectAutoMergeCandidates([review], new Map(), ctx).length, 1);
+    assert.equal(selectAutoMergeCandidates([{ ...review, labels }], new Map(), ctx).length, 0);
+    const logs = [];
+    const state = { running: new Map(), itemsCache: { items: [{ issue: 1, labels }] } };
+    await dispatch({ issue: 1, phase: 'implement' }, cfg, state, (m) => logs.push(m));
+    assert.equal(state.running.size, 0);
+    assert.match(logs[0], /起こさない/);
+});
+
 test('checkThread: daemon も同じ手順で会話を確かめ、読めなければ throw する', async () => {
-    const deps = (n) => ({ gh: async () => (n ? node(n) : '{}'), resolvePermissions: async () => PERMS });
+    const deps = (n, perm = async () => PERMS) => ({ gh: async () => (n ? node(n) : '{}'), resolvePermissions: perm });
     assert.deepEqual(await checkThread(REPO, 5, 't', deps(issue())), []);
     assert.equal((await checkThread(REPO, 5, 't', deps(issue({ comments: page([{ author: outsider }]) })))).length, 1);
     await assert.rejects(checkThread(REPO, 5, 't', deps(null)));
+    // 権限の問い合わせの一時の失敗では、人間を外の人と取りちがえずに throw する（本物の resolvePermissions で確かめる）
+    const failing = { cache: new Map(), botToken: async () => 'b', gh: async (a) => { if (a[1] === 'graphql') return node(issue()); throw new Error('HTTP 502'); } };
+    await assert.rejects(findOutsideText(REPO, 5, 't', failing), /確かめられない/);
+    await assert.rejects(findPrForIssue(REPO, 5, 't', { ...failing, gh: async (a) => { if (a[1] !== 'graphql') throw new Error('HTTP 502'); return JSON.stringify({ data: { repository: { issue: { closedByPullRequestsReferences: { nodes: [{ number: 9, state: 'OPEN', isCrossRepository: false, author: human }] } } } } }); } }));
 });
 
 const FOUND = [{ login: 'someone', number: 5, what: 'コメント' }];
@@ -203,17 +286,17 @@ test('handOverToHost: 印 → Blocked と説明。同じ見つけ方の説明は
     const run = async (comments) => {
         const order = [];
         await handOverToHost({ issue: 5, labels: ['x'] }, FOUND, cfg, {}, () => {}, {
-            botToken: async () => 'b', readToken: async () => 'r', listIssueComments: async () => comments,
+            botToken: async () => 'b', readToken: async () => 'r', listIssueComments: async () => comments, clearAiStatus: async () => order.push('ai'),
             addLabel: async (repo, n, label) => order.push(label), markBlocked: async (it, body) => order.push([it.labels, body]),
         });
         return order;
     };
-    const [label, [labels, body]] = await run([]);
-    assert.equal(label, G.HOST_ONLY_LABEL);
+    const [label, ai, [labels, body]] = await run([]);
+    assert.deepEqual([label, ai], [G.HOST_ONLY_LABEL, 'ai']);
     assert.deepEqual(labels, ['x', G.HOST_ONLY_LABEL]);
     assert.match(body, /#5 のコメント: `someone`/);
-    assert.equal((await run([{ user: bot, body }]))[1][1], null);
-    assert.ok((await run([{ user: outsider, body }]))[1][1], '外の人が目印を写しても、説明は書く');
+    assert.equal((await run([{ user: bot, body }]))[2][1], null);
+    assert.ok((await run([{ user: outsider, body }]))[2][1], '外の人が目印を写しても、説明は書く');
 });
 
 test('outsideBlockBody: 名前で Markdown を崩させず、メンションしない', () => {

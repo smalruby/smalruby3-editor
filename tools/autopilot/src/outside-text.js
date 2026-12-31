@@ -71,6 +71,18 @@ function splitArgs(args) {
     return { pos, flags };
 }
 
+/** `gh issue|pr view|list --json` で取ってよい欄。ほかの Issue・PR の文を連れてくる欄（parent・subIssues など）は入れない */
+const JSON_FIELDS = new Set(('additions assignees author autoMergeRequest baseRefName baseRefOid body changedFiles closed closedAt createdAt deletions files '
+    + 'headRefName headRefOid headRepository headRepositoryOwner id isCrossRepository isDraft isPinned labels maintainerCanModify mergeCommit '
+    + 'mergeStateStatus mergeable mergedAt mergedBy milestone number reactionGroups reviewDecision reviewRequests state stateReason '
+    + 'statusCheckRollup title updatedAt url').split(' '));
+/** 会話の欄。`view` では会話の書き手まで確かめて見せる。一覧では確かめきれないので断る */
+const TALK_FIELDS = new Set(['comments', 'reviews', 'latestReviews']);
+/** `gh run` の、PR の題名や枝の名前（外の人が決められる）が入る欄 */
+const RUN_TITLE_FIELDS = new Set(['displayTitle', 'headBranch', 'name']);
+
+const jsonFields = (flags) => (flags['--json'] || []).join(',').split(',').map((f) => f.trim()).filter(Boolean);
+
 const sameRepo = (a, b) => String(a || '').toLowerCase() === String(b || '').toLowerCase();
 
 /** `gh api` のパスを `repos/o/r/...` の形にそろえる */
@@ -92,7 +104,8 @@ function normalizeApiPath(raw, repo) {
  */
 function classifyGhCall(args, repo, env = {}) {
     const { pos, flags } = splitArgs(args);
-    const [cmd, sub] = pos;
+    const [cmd] = pos;
+    const sub = pos[1] === 'ls' ? 'list' : pos[1];
     const pass = { kind: 'pass' };
     if ('--help' in flags || '-h' in flags) return pass;
     const target = (flags['--repo'] && flags['--repo'][0]) || env.GH_REPO || repo;
@@ -100,26 +113,40 @@ function classifyGhCall(args, repo, env = {}) {
     if (cmd === 'issue' || cmd === 'pr') {
         const url = /^https?:\/\/[^/]+\/([^/]+\/[^/]+)\/(?:issues|pull)\/(\d+)/.exec(pos[2] || '');
         if (url ? !sameRepo(url[1], repo) : !ours) return pass;
-        if (sub === 'list') return { kind: 'list', cmd, flags };
         if (sub === 'status') return { kind: 'refuse', why: `gh ${cmd} status は使えない。gh ${cmd} list を使う` };
+        const fields = jsonFields(flags);
+        const bad = fields.filter((f) => !JSON_FIELDS.has(f) && !(sub === 'view' && TALK_FIELDS.has(f)));
+        if ((sub === 'view' || sub === 'list') && bad.length) {
+            return { kind: 'refuse', why: `--json の ${bad.join('・')} は、だれが書いた文か確かめられないので使えない。その欄を外す` };
+        }
+        if (sub === 'list') return { kind: 'list', cmd, flags };
         if (sub !== 'view' && !(cmd === 'pr' && (sub === 'diff' || sub === 'checkout'))) return pass;
-        const fields = (flags['--json'] || []).join(',').split(',').filter(Boolean);
-        const conversation = '--comments' in flags || fields.some((f) => /^(comments|reviews|latestReviews)$/.test(f));
+        const conversation = '--comments' in flags || fields.some((f) => TALK_FIELDS.has(f));
         const number = url ? Number(url[2]) : (/^#?\d+$/.test(pos[2] || '') ? Number(pos[2].replace('#', '')) : null);
         return { kind: 'thread', cmd, sub, number, selector: pos[2] || null, conversation };
     }
     if (cmd === 'search') {
         return sub === 'issues' || sub === 'prs' ? { kind: 'refuse', why: 'gh search は使えない。gh issue list --search を使う' } : pass;
     }
+    if (cmd === 'run') {
+        if (!ours || (sub !== 'list' && sub !== 'view')) return pass;
+        const fields = jsonFields(flags);
+        return fields.length && !fields.some((f) => RUN_TITLE_FIELDS.has(f)) ? pass
+            : { kind: 'refuse', why: `gh run ${sub} は PR の題名が出るので、--json を付け、displayTitle・headBranch・name を外す（例: --json databaseId,event,headSha,status,conclusion,createdAt）` };
+    }
     if (cmd !== 'api') return pass;
     const path = normalizeApiPath(pos[1], repo);
     const method = String((flags['--method'] || [])[0] || '').toUpperCase();
     const hasFields = ['--raw-field', '--field', '--input'].some((f) => f in flags);
+    if (/^(issues|user\/issues|notifications)$/.test(path.split('?')[0])) return { kind: 'refuse', why: 'repos/<owner>/<repo>/ から始まるパスを使う' };
     if (path === 'graphql') {
+        const files = [...(flags['--raw-field'] || []), ...(flags['--field'] || [])].some((f) => /^query=@/.test(f));
+        if (files || '--input' in flags) return { kind: 'refuse', why: 'GraphQL の問い合わせは、ファイルではなく -f query=... で渡す' };
         const text = [...(flags['--raw-field'] || []), ...(flags['--field'] || [])].join('\n');
         if (/^query=\s*mutation\b/m.test(text)) return pass;
         const owner = /\bowner\s*[:=]\s*"?([A-Za-z0-9-]+)/.exec(text.replace(/\$owner\s*:/g, ''));
         if (owner && !sameRepo(owner[1], repo.split('/')[0])) return pass;
+        if (/\w+\s*:\s*(title|body|bodyText|bodyHTML|titleHTML)\b(?!\s*:)/.test(text)) return { kind: 'refuse', why: 'GraphQL の title・body に別名を付けない' };
         return { kind: 'graphql', text };
     }
     if (method ? method !== 'GET' : hasFields) return pass;
@@ -127,6 +154,11 @@ function classifyGhCall(args, repo, env = {}) {
     if (/^search\/issues$/.test(bare)) return { kind: 'api', number: null, list: true };
     const m = /^repos\/([^/]+\/[^/]+)\/(.*)$/.exec(bare);
     if (!m || !sameRepo(m[1], repo)) return pass;
+    if (/^actions\/(runs(\/\d+)?|workflows\/[^/]+\/runs)$/.test(m[2])) {
+        const jq = (flags['--jq'] || [])[0] || '';
+        return jq && !/title|head_branch|head_commit|pull_requests|^\s*\.\s*$/.test(jq) ? pass
+            : { kind: 'refuse', why: 'actions/runs は PR の題名が出るので、--jq で要る欄だけを取る（title・head_branch・head_commit は使えない）' };
+    }
     const one = /^(?:issues|pulls)\/(\d+)(?:\/(.*))?$/.exec(m[2]);
     if (one) return { kind: 'api', number: Number(one[1]), list: one[2] === 'sub_issues' };
     if (/^(issues|pulls)$/.test(m[2])) return { kind: 'api', number: null, list: true };
@@ -200,7 +232,7 @@ function collectGraphqlTexts(data, query) {
     const texts = [];
     const numbers = new Set();
     let unknown = false;
-    const aboutIssues = /\b(issues?|issueOrPullRequest|pullRequests?|search|subIssues|content|comments|reviews)\b/.test(query || '');
+    const aboutIssues = /\b(issues?|issueOrPullRequest|pullRequests?|discussions?|search|subIssues|content|comments|reviews)\b/.test(query || '');
     const walk = (v) => {
         if (Array.isArray(v)) { v.forEach(walk); return; }
         if (!v || typeof v !== 'object') return;
@@ -234,58 +266,67 @@ function outsideTexts(texts, permissions) {
 // ---------------------------------------------------------------- 1 つの Issue・PR
 
 const ACTOR = '__typename login ... on User{databaseId} ... on Bot{databaseId}';
-const COMMENTS = (after) => `comments(first:100${after ? `,after:"${after}"` : ''}){pageInfo{hasNextPage endCursor} nodes{author{${ACTOR}} editor{${ACTOR}}}}`;
+/** 会話の 3 つの一覧。`after` に続きのカーソルがあるものだけを取る（初回は全部） */
+const conn = (name, after, inner) => (after === undefined ? '' : ` ${name}(first:100${after ? `,after:"${after}"` : ''}){pageInfo{hasNextPage endCursor} nodes{${inner}}}`);
+const WRITERS = `author{${ACTOR}} editor{${ACTOR}}`;
+const FIRST = { comments: null, reviews: null, reviewThreads: null };
 
 /**
  * 1 つの Issue・PR の書き手を引く GraphQL。文そのものは取らない。
  * @param {string} repo
  * @param {number} number
- * @param {{conversation?:boolean, after?:(string|null)}} [opts] conversation はコメントとレビューの書き手も引く
+ * @param {{conversation?:boolean, after?:(object|null)}} [opts] conversation はコメントとレビューの書き手も引く。
+ *   after は {@link threadTexts} の `next`（続きのある一覧だけのカーソル）
  * @returns {string}
  */
 function threadQuery(repo, number, opts = {}) {
     const [owner, name] = repo.split('/');
-    const talk = opts.conversation ? COMMENTS(opts.after) : '';
-    const first = opts.conversation && !opts.after;
-    const reviews = first ? ` reviews(first:100){pageInfo{hasNextPage} nodes{author{${ACTOR}} editor{${ACTOR}}}}`
-        + ` reviewThreads(first:100){pageInfo{hasNextPage} nodes{comments(first:100){pageInfo{hasNextPage} nodes{author{${ACTOR}} editor{${ACTOR}}}}}}` : '';
-    const closing = first ? ` closedByPullRequestsReferences(first:20){nodes{number state isCrossRepository author{${ACTOR}}}}` : '';
-    const base = `number author{${ACTOR}} editor{${ACTOR}}`;
+    const at = opts.conversation ? (opts.after || FIRST) : {};
+    const talk = conn('comments', at.comments, WRITERS);
+    const reviews = conn('reviews', at.reviews, WRITERS)
+        + conn('reviewThreads', at.reviewThreads, `comments(first:100){pageInfo{hasNextPage} nodes{${WRITERS}}}`);
+    const closing = opts.conversation && !opts.after
+        ? ` closedByPullRequestsReferences(first:20){nodes{number state isCrossRepository author{${ACTOR}}}}` : '';
+    const base = `number ${WRITERS}`;
     return `query{repository(owner:"${owner}",name:"${name}"){issueOrPullRequest(number:${number}){__typename`
-        + ` ... on Issue{${base} ${talk}${closing}}`
-        + ` ... on PullRequest{${base} isCrossRepository headRepositoryOwner{${'__typename login'}} ${talk}${reviews}}}}}`;
+        + ` ... on Issue{${base}${talk}${closing}}`
+        + ` ... on PullRequest{${base} isCrossRepository headRepositoryOwner{__typename login}${talk}${reviews}}}}}`;
 }
 
 /**
- * {@link threadQuery} の応答から、文の書き手を並べる。続きがあれば `next`（コメントの続きのカーソル）。
- * レビューが多すぎて読み切れないときは `incomplete`（確かめられない側に倒す）。
+ * {@link threadQuery} の応答から、文の書き手を並べる。続きがあれば `next`（一覧の名前 → カーソル）。
+ * 1 つのスレッドの返信が 100 を超えて読み切れないときは `incomplete`（確かめられない側に倒す）。
  * @param {object|null} node issueOrPullRequest
  * @param {number} number
- * @returns {{texts:object[], next:(string|null), incomplete:boolean}}
+ * @returns {{texts:object[], next:(object|null), incomplete:boolean}}
  */
 function threadTexts(node, number) {
     const texts = [];
+    const next = {};
     let incomplete = false;
-    const push = (n, what, at = number) => {
-        texts.push({ user: n.author || null, number: at, what });
-        if (n.editor) texts.push({ user: n.editor, number: at, what });
+    const push = (n, what) => {
+        texts.push({ user: n.author || null, number, what });
+        if (n.editor) texts.push({ user: n.editor, number, what });
     };
-    const list = (conn, fn) => {
-        if (!conn) return;
-        if (conn.pageInfo && conn.pageInfo.hasNextPage) incomplete = true;
-        (conn.nodes || []).forEach(fn);
+    const list = (name, fn) => {
+        const c = node[name];
+        if (!c) return;
+        if (c.pageInfo && c.pageInfo.hasNextPage) next[name] = c.pageInfo.endCursor;
+        (c.nodes || []).forEach(fn);
     };
     push(node, '本文');
     // fork の枝は、書きこみの権限が無い人でも中身を変えられる
     if (node.isCrossRepository) texts.push({ user: node.headRepositoryOwner || null, number, what: 'PR の差分' });
-    (((node.comments || {}).nodes) || []).forEach((c) => push(c, 'コメント'));
-    list(node.reviews, (r) => push(r, 'レビュー'));
-    list(node.reviewThreads, (t) => list(t.comments, (c) => push(c, 'レビュー')));
+    list('comments', (c) => push(c, 'コメント'));
+    list('reviews', (r) => push(r, 'レビュー'));
+    list('reviewThreads', (t) => {
+        if (t.comments && t.comments.pageInfo && t.comments.pageInfo.hasNextPage) incomplete = true;
+        ((t.comments || {}).nodes || []).forEach((c) => push(c, 'レビュー'));
+    });
     for (const pr of ((node.closedByPullRequestsReferences || {}).nodes) || []) {
         if (pr && pr.state === 'OPEN') texts.push({ user: pr.isCrossRepository ? null : pr.author, login: pr.author && pr.author.login, number: pr.number, what: 'この Issue を閉じるという PR' });
     }
-    const page = node.comments && node.comments.pageInfo;
-    return { texts, next: page && page.hasNextPage ? page.endCursor : null, incomplete };
+    return { texts, next: Object.keys(next).length ? next : null, incomplete };
 }
 
 // ---------------------------------------------------------------- 一覧

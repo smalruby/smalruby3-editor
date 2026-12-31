@@ -71,7 +71,7 @@ function* threadSteps(repo, number, conversation) {
         try { node = JSON.parse(raw).data.repository.issueOrPullRequest; } catch { node = null; }
         if (!node) throw new GateUnavailable(`#${number} の書いた人を確かめられない`);
         const page = G.threadTexts(node, number);
-        if (page.incomplete) throw new GateUnavailable(`#${number} のレビューが多すぎて、書いた人を確かめきれない`);
+        if (page.incomplete) throw new GateUnavailable(`#${number} の 1 つのレビューの返信が多すぎて、書いた人を確かめきれない`);
         texts.push(...page.texts);
         after = conversation ? page.next : null;
     } while (after);
@@ -116,6 +116,12 @@ function runGate(argv, env, deps) {
         return s.value;
     };
     const refuse = (why) => { deps.stderr(`autopilot の関所: ${why}\n`); return G.GATE_EXIT.REFUSED; };
+    // 確かめる前の失敗の文には、--jq の式に当たった値（外の人の文かもしれない）が入ることがあるので、そのまま出さない
+    const fail = (r) => {
+        const http = /HTTP \d{3}[^\n]*|Could not resolve[^\n]*|no pull requests found[^\n]*|argument required[^\n]*|unknown (?:flag|command)[^\n]*|rate limit[^\n]*/i.exec(r.stderr);
+        deps.stderr(`gh が失敗した（終了コード ${r.status || 1}）: ${http ? http[0] : '--jq・--template の式か、引数を確かめる'}\n`);
+        return r.status || 1;
+    };
     const emit = (r) => { if (r.stderr) deps.stderr(r.stderr); deps.stdout(r.stdout); return r.status; };
     /** 外の人の文があれば、記録して止める。無ければ null */
     const stopIfOutside = (texts) => {
@@ -130,7 +136,8 @@ function runGate(argv, env, deps) {
     const jqOf = (flags) => (flags['--jq'] || [])[0];
     const printJson = (value, jq) => {
         if (jq === undefined) { deps.stdout(`${JSON.stringify(value)}\n`); return 0; }
-        const r = spawn('jq', ['-rc', jq], { env, input: JSON.stringify(value), encoding: 'utf8', maxBuffer: MAX_BUFFER });
+        // gh の --jq は、null を空の行にする
+        const r = spawn('jq', ['-rc', `(${jq}\n) | if . == null then "" else . end`], { env, input: JSON.stringify(value), encoding: 'utf8', maxBuffer: MAX_BUFFER });
         return emit({ status: r.status === null ? 1 : r.status, stdout: r.stdout || '', stderr: r.stderr || '' });
     };
 
@@ -139,25 +146,25 @@ function runGate(argv, env, deps) {
         if (call.kind === 'thread') {
             let number = call.number;
             if (!number) {
-                const r = gh([call.cmd, 'view', ...(call.selector ? [call.selector] : []), '--repo', repo, '--json', 'number', '--jq', '.number']);
+                const r = gh([call.cmd, 'view', ...(call.selector ? [call.selector, '--repo', repo] : []), '--json', 'number', '--jq', '.number']);
                 number = Number(r.stdout.trim());
-                if (r.status !== 0 || !number) return emit({ ...r, stdout: '', status: r.status || 1 });
+                if (r.status !== 0 || !number) return fail(r);
             }
             if (call.sub === 'checkout') {
                 const stop = stopIfOutside(thread(number, false));
                 return stop === null ? passThrough() : stop;
             }
             const out = gh(argv);
-            if (out.status !== 0) return emit({ ...out, stdout: '' });
+            if (out.status !== 0) return fail(out);
             const stop = stopIfOutside(thread(number, call.conversation));
             return stop === null ? emit(out) : stop;
         }
         const { flags } = G.splitArgs(argv);
-        if (call.kind === 'list') return runList(argv, call, { gh, refuse, emit, printJson, jqOf, permsOf, deps });
+        if (call.kind === 'list') return runList(argv, call, { gh, refuse, emit, fail, printJson, jqOf, permsOf, deps });
         // gh api
         const shaped = ['--jq', '--template', '--include', '--silent'].some((f) => f in flags);
         const out = gh(argv);
-        if (out.status !== 0) return emit({ ...out, stdout: '' });
+        if (out.status !== 0) return fail(out);
         const plain = shaped ? gh(dropShape(argv)) : out;
         const docs = plain.status === 0 ? G.parseJsonDocs(plain.stdout) : null;
         if (!docs) throw new GateUnavailable('応答を読めず、書いた人を確かめられない');
@@ -170,7 +177,8 @@ function runGate(argv, env, deps) {
             return stop === null ? emit(out) : stop;
         }
         if (call.list) {
-            const rows = docs.flatMap((d) => (Array.isArray(d) ? d.flat() : d.items || []));
+            const rowsOf = (d) => (Array.isArray(d) ? d.flatMap((x) => (Array.isArray(x) || (x && Array.isArray(x.items)) ? rowsOf(x) : [x])) : d.items || []);
+            const rows = docs.flatMap(rowsOf);
             const { rows: shown, hidden } = G.hideOutsideRows(rows, (r) => r.user, permsOf(rows));
             if (!hidden.length) return emit(out);
             if ('--template' in flags || '--include' in flags) return refuse(`外の人のものが混ざる一覧（#${hidden.join('・#')}）。--template・--include を外す`);
@@ -206,7 +214,7 @@ function runList(argv, call, io) {
     const { flags } = call;
     const asked = (flags['--json'] || []).join(',').split(',').filter(Boolean);
     if ('--web' in flags || '-w' in flags || (!asked.length && '--jq' in flags)) return io.refuse('この形の一覧は使えない。--json を付ける');
-    const fields = asked.length ? asked : ['number', 'title', 'state', 'labels', 'updatedAt'];
+    const fields = asked.length ? asked : call.cmd === 'pr' ? ['number', 'title', 'headRefName', 'state', 'createdAt'] : ['number', 'state', 'title', 'labels', 'updatedAt'];
     const args = [];
     const base = dropShape(argv);
     for (let i = 0; i < base.length; i += 1) {
@@ -215,14 +223,14 @@ function runList(argv, call, io) {
         args.push(base[i]);
     }
     const r = io.gh([...args, '--json', [...new Set([...fields, 'number', 'author'])].join(',')]);
-    if (r.status !== 0) return io.emit({ ...r, stdout: '' });
+    if (r.status !== 0) return io.fail(r);
     const all = JSON.parse(r.stdout || '[]');
     const userOf = (row) => G.userFromGhJson(row.author);
     const { rows, hidden } = G.hideOutsideRows(all, userOf, io.permsOf(all.map((row) => ({ user: userOf(row) }))));
     if (hidden.length && '--template' in flags) return io.refuse(`外の人のものが混ざる一覧（#${hidden.join('・#')}）。--template を外す`);
     if (hidden.length) io.deps.stderr(`autopilot の関所: 外の人のもの（#${hidden.join('・#')}）は題名を隠した。開かない。\n`);
     if (!asked.length) {
-        io.deps.stdout(rows.map((x) => `${[x.number, x.state, x.title, (x.labels || []).map((l) => l.name).join(', '), x.updatedAt].join('\t')}\n`).join(''));
+        io.deps.stdout(rows.map((x) => `${fields.map((f) => (f === 'labels' ? (x.labels || []).map((l) => l.name).join(', ') : x[f])).join('\t')}\n`).join(''));
         return 0;
     }
     const shown = rows.map((x) => Object.fromEntries(fields.map((f) => [f, x[f]])));
@@ -244,7 +252,8 @@ async function checkThread(repo, number, token, deps) {
     while (!s.done) {
         s = steps.next(await deps.gh(['api', 'graphql', '-f', `query=${s.value}`], { token, caller: 'checkOutsideText' }));
     }
-    const permissions = await deps.resolvePermissions(repo, s.value.map((t) => t.user), token);
+    // 権限の問い合わせの一時の失敗で、人間を外の人と取りちがえない（strict は throw する）
+    const permissions = await deps.resolvePermissions(repo, s.value.map((t) => t.user), token, { strict: true });
     return G.outsideTexts(s.value, permissions);
 }
 

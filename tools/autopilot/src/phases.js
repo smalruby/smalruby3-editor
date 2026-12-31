@@ -2120,7 +2120,7 @@ function selectStalledInFlightItems(items, liveIssues, stopped) {
     const stop = stopped || new Set();
     const out = [];
     for (const item of items || []) {
-        if (!item || item.status !== 'In Progress' || isTaskItem(item)) continue;
+        if (!item || item.status !== 'In Progress' || isTaskItem(item) || isHostOnlyItem(item)) continue;
         const phase = IN_FLIGHT_WORK_PHASE_BY_AI_STATUS[item.aiStatus];
         if (!phase) continue;
         if (live.has(item.issue)) continue;
