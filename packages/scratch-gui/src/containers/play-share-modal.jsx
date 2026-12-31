@@ -55,7 +55,8 @@ const renewTeacherLogin = async () => {
 /**
  * 「作品をスマホで見せる」の窓（EPIC #5707）。「ファイル」メニューから開く。
  *
- * いつも置いておく（閉じているあいだは何も描かない）。預けている途中で窓を閉じても続き、開きなおすと QR コードが見える。
+ * いつも置いておく（閉じているあいだは何も描かない）。預けている途中で × で閉じても続き、開きなおすと QR コードが見える。
+ * ［やめて、作品を直す］は、預けるのもやめる。
  * @param {object} props - props
  * @param {Function} [props.targetCodeToBlocks] - ルビーのタブで書いた所をブロックに直す（RubyToBlocksConverterHOC）
  * @returns {?React.ReactElement} 窓
@@ -75,6 +76,7 @@ const PlayShareModal = ({ targetCodeToBlocks = null }) => {
 
     const [busy, setBusy] = useState(false);
     const busyRef = useRef(false);
+    const cancelRef = useRef(null);
     const [error, setError] = useState(null);
     const [notice, setNotice] = useState(null);
     const [reopened, setReopened] = useState(false);
@@ -140,12 +142,15 @@ const PlayShareModal = ({ targetCodeToBlocks = null }) => {
 
     /**
      * 1 つずつ行う。終わったときに、頼んだ人がもう居なければ、何も残さない。
-     * @param {Function} work - `(call) => Promise<{done: boolean, share: ?object}>`。call はトークンを渡して API を呼ぶ。
+     * @param {Function} work - `(call, signal) => Promise<{done: boolean, share: ?object}>`。call はトークンを渡して API を呼ぶ。
+     *   signal は［やめて、作品を直す］の合図。
      *   `done` なら、`share` を「見せているもの」にする
      * @param {?string} doneNotice - できたときの知らせ
      */
     const run = async (work, doneNotice) => {
         if (busyRef.current) return;
+        const canceller = new AbortController();
+        cancelRef.current = canceller;
         const setRunning = (running) => {
             busyRef.current = running;
             setBusy(running);
@@ -160,28 +165,39 @@ const PlayShareModal = ({ targetCodeToBlocks = null }) => {
             isTeacher
                 ? logins === teacherLoginsEnded()
                 : store.getState().scratchGui.classroom.sessionToken === sessionToken;
+        const show = (next) =>
+            dispatch(setPlayShare(role, next && source.work ? { ...next, work: source.work } : next));
         const call = isTeacher
             ? teacherCaller(getCachedTeacherIdToken(), renewTeacherLogin)
             : (request) => request(sessionToken);
         try {
-            const { done, share: next } = await work(call);
+            const { done, share: next } = await work(call, canceller.signal);
             if (done && isStillHere()) {
-                dispatch(setPlayShare(role, next));
+                show(next);
                 setReopened(false);
                 setNotice(doneNotice);
             }
         } catch (err) {
+            // やめたあとの失敗は、まだ開けるかもしれないときだけ知らせる
+            if (canceller.signal.aborted && !err.isStillOpen) return;
+            if (err.share) trackPlayShare('issued');
             log.warn('[play-share] failed', { status: err.status, uploadStatus: err.uploadStatus });
             const kind = playShareErrorKind(err);
-            if (isStillHere()) setError(kind === 'session' && isTeacher ? 'teacherSession' : kind);
+            if (!isStillHere()) return;
+            setError(kind === 'session' && isTeacher ? 'teacherSession' : kind);
+            if (err.share) {
+                show(err.share);
+                setReopened(true);
+            }
         } finally {
             setRunning(false);
         }
     };
 
-    const issue = async (call) => {
+    const issue = async (call, signal) => {
         // ルビーのタブで書いた所は、まだブロックになっていない。提出・保存と同じく、先に直す
         const converter = targetCodeToBlocks ? await targetCodeToBlocks(intl) : null;
+        if (signal.aborted) return { done: false };
         if (converter && !converter.result) {
             // 誤りは、ルビーのタブに出ている
             dispatch(closePlayShareModal());
@@ -195,17 +211,17 @@ const PlayShareModal = ({ targetCodeToBlocks = null }) => {
             defaultName: intl.formatMessage(DEFAULT_TITLE_MESSAGE),
             messagesByLocale: store.getState().locales.messagesByLocale,
         });
-        const next = await call((token) =>
-            issuePlayShare({
-                api: classroomAPI,
-                token,
-                classroomId: source.classroomId,
-                projectName: name,
-                project,
-            }),
-        );
+        const next = await issuePlayShare({
+            api: classroomAPI,
+            call,
+            classroomId: source.classroomId,
+            projectName: name,
+            project,
+            signal,
+        });
+        if (!next) return { done: false };
         trackPlayShare('issued');
-        return { done: true, share: source.work ? { ...next, work: source.work } : next };
+        return { done: true, share: next };
     };
     const stop = async (call) => {
         await call((token) => classroomAPI.stopPlayShare(token, source.classroomId));
@@ -221,6 +237,10 @@ const PlayShareModal = ({ targetCodeToBlocks = null }) => {
         dispatch(closePlayShareModal());
         if (error === 'disabled' && role === 'student') dispatch(setPlayShareEnabled(false));
     }, [dispatch, error, role]);
+    const handleCancel = useCallback(() => {
+        if (cancelRef.current) cancelRef.current.abort();
+        handleClose();
+    }, [handleClose]);
 
     if (!open || !source) return null;
     const showing = isPlayShareLive(share, Date.now())
@@ -240,6 +260,7 @@ const PlayShareModal = ({ targetCodeToBlocks = null }) => {
             notice={notice}
             showing={showing}
             stageImage={stageImage}
+            onCancel={handleCancel}
             onClose={handleClose}
             onIssue={handleIssue}
             onStop={handleStop}

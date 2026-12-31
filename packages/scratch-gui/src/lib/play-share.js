@@ -54,22 +54,45 @@ const isPlayShareLive = (share, now) => Boolean(share) && now < Date.parse(share
 
 /**
  * 作品を預けて、QR コードと合言葉を受け取る。前に見せていたものは、サーバーが使えなくする。
+ *
+ * `signal` で途中でやめられる。確定を頼んだあとなら、返事を待たずに取り消す。取り消しが先に着いても、
+ * サーバーは、そのあとの確定を断る。
  * @param {object} input - 預けるもの
  * @param {object} input.api - lib/classroom-api.js
- * @param {string} input.token - 生徒のセッションか、先生のログイン
+ * @param {Function} input.call - `(request: (token) => Promise) => Promise`。生徒のセッションか、先生のログインで頼む
  * @param {string} input.classroomId - 課題
  * @param {string} input.projectName - 作品の題
  * @param {Blob} input.project - 作品（sb3）
- * @returns {Promise<{shareId: string, code: string, projectName: string, expiresAt: string}>} 見せるもの
+ * @param {AbortSignal} input.signal - やめる合図
+ * @returns {Promise<?{shareId: string, code: string, projectName: string, expiresAt: string}>} 見せるもの。やめたら null。
+ *   取り消せなかったときは、`isStillOpen` の付いたエラーを投げる。まだ開けるものが分かれば `share` に入れる
  */
-const issuePlayShare = async ({ api, token, classroomId, projectName, project }) => {
+const issuePlayShare = async ({ api, call, classroomId, projectName, project, signal }) => {
     const { size } = project;
     if (size > MAX_PLAY_SHARE_BYTES) {
         throw Object.assign(new Error(`The project is too large: ${size} bytes`), { isTooLarge: true });
     }
-    const { shareId, uploadUrl } = await api.createPlayShare(token, classroomId, { projectName, size });
-    await api.uploadToPresignedUrl(uploadUrl, project, 'application/octet-stream');
-    return api.completePlayShare(token, classroomId, shareId);
+    if (signal.aborted) return null;
+    const { shareId, uploadUrl } = await call((token) =>
+        api.createPlayShare(token, classroomId, { projectName, size }),
+    );
+    if (signal.aborted) return null;
+    await api.uploadToPresignedUrl(uploadUrl, project, 'application/octet-stream', signal);
+    if (signal.aborted) return null;
+
+    const completing = call((token) => api.completePlayShare(token, classroomId, shareId));
+    const cancelled = new Promise((resolve) => {
+        signal.addEventListener('abort', () => resolve(null), { once: true });
+    });
+    const share = await Promise.race([completing, cancelled]);
+    if (share) return share;
+    try {
+        await call((token) => api.stopPlayShare(token, classroomId));
+        return null;
+    } catch (error) {
+        const left = await completing.catch(() => null);
+        throw Object.assign(error, { isStillOpen: true, share: left });
+    }
 };
 
 /**

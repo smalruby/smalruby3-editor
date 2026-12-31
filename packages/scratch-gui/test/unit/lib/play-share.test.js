@@ -53,7 +53,8 @@ describe('作品を預ける', () => {
     });
     const input = (api, size = 100) => ({
         api,
-        token: 't',
+        call: (request) => request('t'),
+        signal: new AbortController().signal,
         classroomId: 'c1',
         projectName: '迷路',
         project: { size },
@@ -72,6 +73,7 @@ describe('作品を預ける', () => {
             'https://up.invalid/',
             { size: 100 },
             'application/octet-stream',
+            expect.any(AbortSignal),
         );
         expect(api.completePlayShare).toHaveBeenCalledWith('t', 'c1', 's1');
     });

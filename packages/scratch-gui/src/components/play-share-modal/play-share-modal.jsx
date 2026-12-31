@@ -82,7 +82,7 @@ const pad = (number) => String(number).padStart(2, '0');
 
 const lineBreak = { br: <br /> };
 
-const Confirm = ({ busy, onClose, onIssue, stageImage }) => {
+const Confirm = ({ busy, onCancel, onIssue, stageImage }) => {
     const intl = useIntl();
     return (
         <div data-testid="play-share-confirm">
@@ -130,7 +130,7 @@ const Confirm = ({ busy, onClose, onIssue, stageImage }) => {
                     />
                 )}
             </button>
-            <button className={styles.link} data-testid="play-share-cancel" type="button" onClick={onClose}>
+            <button className={styles.link} data-testid="play-share-cancel" type="button" onClick={onCancel}>
                 <FormattedMessage
                     defaultMessage="Stop and fix the work"
                     description="Link that closes the check without showing the QR code"
@@ -143,7 +143,7 @@ const Confirm = ({ busy, onClose, onIssue, stageImage }) => {
 
 Confirm.propTypes = {
     busy: PropTypes.bool.isRequired,
-    onClose: PropTypes.func.isRequired,
+    onCancel: PropTypes.func.isRequired,
     onIssue: PropTypes.func.isRequired,
     stageImage: PropTypes.string,
 };
@@ -240,6 +240,7 @@ const PlayShareModal = ({
     busy,
     error = null,
     notice = null,
+    onCancel,
     onClose,
     onIssue,
     onStop,
@@ -268,7 +269,7 @@ const PlayShareModal = ({
                 {showing ? (
                     <Showing {...showing} busy={busy} onClose={onClose} onStop={onStop} />
                 ) : (
-                    <Confirm busy={busy} stageImage={stageImage} onClose={onClose} onIssue={onIssue} />
+                    <Confirm busy={busy} stageImage={stageImage} onCancel={onCancel} onIssue={onIssue} />
                 )}
             </div>
         </Modal>
@@ -280,6 +281,9 @@ PlayShareModal.propTypes = {
     busy: PropTypes.bool.isRequired,
     error: PropTypes.oneOf(Object.keys(errorMessages)),
     notice: PropTypes.oneOf(Object.keys(noticeMessages)),
+    /** ［やめて、作品を直す］。預けている途中なら、それもやめる */
+    onCancel: PropTypes.func.isRequired,
+    /** 窓を閉じるだけ（預けている途中なら続く） */
     onClose: PropTypes.func.isRequired,
     onIssue: PropTypes.func.isRequired,
     onStop: PropTypes.func.isRequired,

@@ -864,15 +864,17 @@ class ClassroomAPI {
      * @param {string} url - Presigned URL
      * @param {ArrayBuffer|Blob|string} data - Data to upload
      * @param {string} contentType - MIME type
+     * @param {AbortSignal} [signal] - Stops the upload; it then rejects with an AbortError
      * @returns {Promise<void>}
      */
-    async uploadToPresignedUrl(url, data, contentType) {
+    async uploadToPresignedUrl(url, data, contentType, signal) {
         let response;
         try {
             response = await fetch(url, {
                 method: 'PUT',
                 headers: { 'Content-Type': contentType },
                 body: data,
+                signal,
             });
         } catch (err) {
             if (err instanceof TypeError) {
