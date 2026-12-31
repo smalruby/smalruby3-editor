@@ -37,10 +37,10 @@ const LESSONS = {
     'time-model-l2': ['table', 'blank', 'edit'],
     'time-model-l3': ['table', 'count', 'edit'],
 };
-// COURSE=nested-loops,time-model のように、keyboard と sizes を流すコースをしぼれる
+// COURSE=nested-loops-l1,time-model のように、keyboard と sizes を流すコースかレッスンをしぼれる（分けて並べて流すため）
 const ONLY = (process.env.COURSE || '').split(',').filter(Boolean);
 const PROBLEMS = Object.entries(LESSONS)
-    .filter(([lesson]) => ONLY.length === 0 || ONLY.includes(lesson.replace(/-l\d$/, '')))
+    .filter(([lesson]) => ONLY.length === 0 || ONLY.includes(lesson) || ONLY.includes(lesson.replace(/-l\d$/, '')))
     .flatMap(([lesson, kinds]) => kinds.map((kind) => `${lesson}-${kind}`));
 const pathOf = (problem) => {
     const lesson = problem.replace(/-[a-z]+$/, '');
