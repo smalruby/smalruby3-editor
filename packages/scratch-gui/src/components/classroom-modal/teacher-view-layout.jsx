@@ -25,9 +25,11 @@ import TeacherCloseRow from './teacher-close-row.jsx';
 
 const breadcrumbItemsShape = PropTypes.arrayOf(
     PropTypes.shape({
+        isClass: PropTypes.bool,
         label: PropTypes.node.isRequired,
         onClick: PropTypes.func,
         testId: PropTypes.string,
+        title: PropTypes.string,
     }),
 );
 
@@ -73,7 +75,7 @@ TeacherScreen.propTypes = {
     /** セカンダリ左・プライマリ右で並べるボタン行。 */
     footer: PropTypes.node,
     hint: PropTypes.node,
-    /** クラスの中のタブの行（`TeacherClassTabs`）。タイトルの上に出す。 */
+    /** タイトルの上に出す行（1023px 以下のときの、クラスの中のタブ `TeacherClassTabs` など）。 */
     tabs: PropTypes.node,
     testId: PropTypes.string,
     title: PropTypes.node,

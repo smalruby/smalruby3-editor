@@ -590,6 +590,7 @@ src/lib/*
 !src/lib/use-extension-loaded.js
 !src/lib/use-is-mobile-gui.js
 !src/lib/use-is-narrow-screen.js
+!src/lib/use-media-query.js
 !src/lib/use-strip-link-focus.js
 !src/lib/version-checker.js
 !src/lib/build-info.js

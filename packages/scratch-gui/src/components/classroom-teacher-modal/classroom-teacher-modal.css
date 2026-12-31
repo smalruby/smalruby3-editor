@@ -101,6 +101,37 @@
     flex: 1;
 }
 
+/* With the class tabs after it (#5832): the width comes only from the class, never from the room
+   that is left, so the tabs stay in the same place on every screen. */
+.header-path-before-tabs {
+    flex: none;
+}
+
+/* 1024〜1199px: the tabs need the room, so the way back is only its arrow (its name is in the
+   tooltip and is read out). */
+@media (min-width: 1024px) and (max-width: 1199px) {
+    .back-text {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+
+    .back-button {
+        justify-content: center;
+        min-width: 2rem;
+        min-height: 2rem;
+    }
+}
+
+/* Windows narrower than 1024px: the class tabs above an assignment, in line with it. */
+.row-tabs {
+    flex: none;
+    padding: $space-small 2rem 0;
+}
+
 .sidebar {
     width: 220px;
     min-width: 220px;

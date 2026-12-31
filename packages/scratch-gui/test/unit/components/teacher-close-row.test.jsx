@@ -7,10 +7,10 @@ import '@testing-library/jest-dom';
 import { fireEvent, render } from '@testing-library/react';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
-import TeacherAssignmentBoard from '../../../src/components/classroom-modal/teacher-assignment-board.jsx';
 import TeacherClassDetail from '../../../src/components/classroom-modal/teacher-class-detail.jsx';
 import TeacherCloseRow from '../../../src/components/classroom-modal/teacher-close-row.jsx';
 import TeacherPostAssignment from '../../../src/components/classroom-modal/teacher-post-assignment.jsx';
+import TeacherAssignmentBoard from '../../helpers/teacher-board-with-tabs.jsx';
 
 const byTestId = (id) => document.querySelector(`[data-testid="${id}"]`);
 const inIntl = (node) => render(<IntlProvider locale="en">{node}</IntlProvider>);

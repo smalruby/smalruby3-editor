@@ -12,7 +12,7 @@
  */
 import classNames from 'classnames';
 import PropTypes from 'prop-types';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 import useDocumentVisible from '../../containers/use-document-visible.js';
 import { useStandardIndex } from '../../containers/use-standard-source.js';
@@ -57,10 +57,10 @@ import styles from './classroom-modal.css';
 import ErrorDisplay from './error-display.jsx';
 import { HourglassIcon, WarningIcon } from './retention-icons.jsx';
 import SharedAssignmentCatalog from './shared-assignment-catalog.jsx';
-import { breadcrumbMessages } from './teacher-breadcrumbs.jsx';
+import { breadcrumbMessages, classCrumb } from './teacher-breadcrumbs.jsx';
 import { yearSectionLine } from './teacher-class-card.jsx';
 import { ClassSettingsForm } from './teacher-class-list.jsx';
-import TeacherClassTabs, { classTabMessages } from './teacher-class-tabs.jsx';
+import { classTabMessages } from './teacher-class-tabs.jsx';
 import { closeRowMessages } from './teacher-close-row.jsx';
 import TeacherPasscodeImport from './teacher-passcode-import.jsx';
 import TeacherPresenceTab, { PRESENCE_REFRESH_MS } from './teacher-presence-tab.jsx';
@@ -1764,6 +1764,7 @@ const TeacherAssignmentBoard = ({
     initialOpenId,
     initialTab,
     isLoading,
+    navRef,
     onCreateAssignmentInClass,
     onCreateFromStandard,
     onDownloadClassAll,
@@ -1775,6 +1776,7 @@ const TeacherAssignmentBoard = ({
     onShowClassList,
     onShowGrading,
     onInitialOpenUsed,
+    onPlaceChange,
     onTabChange,
     onUpdateAssignmentMeta,
     onUpdateGroup,
@@ -1782,6 +1784,7 @@ const TeacherAssignmentBoard = ({
     rowMemory,
     screenMemory,
     shared,
+    tabs = null,
     today = NO_TODAY,
 }) => {
     const intl = useIntl();
@@ -1937,10 +1940,21 @@ const TeacherAssignmentBoard = ({
         setTab('classwork');
         handleOpenStandard();
     }, [setTab, handleOpenStandard]);
+    // From［作成］until the answer: leaving would make the assignments behind another screen, then
+    // bring the teacher back here. `standardBusy` is told by the screen (it reads the files first).
+    const [standardBusy, setStandardBusy] = useState(false);
+    const [creatingStandard, setCreatingStandard] = useState(false);
     const handleCloseStandard = useCallback(() => setShowStandard(false), []);
     const handleCreateFromStandard = useCallback(
         async (creations, { skipped = 0, ...options } = {}) => {
-            const { made, found, busy } = await onCreateFromStandard(group, creations, options);
+            setCreatingStandard(true);
+            let result;
+            try {
+                result = await onCreateFromStandard(group, creations, options);
+            } finally {
+                setCreatingStandard(false);
+            }
+            const { made, found, busy } = result;
             // 作れた・もうあったなら、授業の一覧に戻って知らせる。1 つも作れなければ画面とエラーを残す。
             if (made + found > 0) {
                 setShowStandard(false);
@@ -1990,17 +2004,6 @@ const TeacherAssignmentBoard = ({
             setShowTopicDialog(false);
         },
         [onUpdateGroupTopics, group.groupId],
-    );
-    // ［採点］ opens the grading screen (another phase); the other tabs stay on this board.
-    const handleSelectTab = useCallback(
-        (next) => {
-            if (next === 'grading') {
-                if (onShowGrading) onShowGrading(group);
-            } else {
-                setTab(next);
-            }
-        },
-        [setTab, onShowGrading, group],
     );
     const handleOpenSettings = useCallback(() => setShowSettings(true), []);
     // While an archive is on its way the settings stay open (their buttons are off while
@@ -2390,6 +2393,30 @@ const TeacherAssignmentBoard = ({
         }
     }, [shared, resetSubViewForms]);
 
+    // The class tabs and［⚙ クラスの設定］are drawn by the modal, in the header (#5832). It is told
+    // which screen is open here, and moves with `navRef`.
+    const settingsShown = showSettings && !!onUpdateGroup;
+    const place = settingsShown ? 'settings' : subView;
+    const tabsBusy = archiving || standardBusy || creatingStandard;
+    useLayoutEffect(() => {
+        if (onPlaceChange) onPlaceChange({ busy: tabsBusy, place });
+    }, [onPlaceChange, tabsBusy, place]);
+    useImperativeHandle(
+        navRef,
+        () => ({
+            openSettings: handleOpenSettings,
+            // A tab closes the open screen (the settings, create, share…) and goes to its first screen.
+            // ［採点］ opens the grading screen (another phase); the other tabs stay on this board.
+            selectTab: (nextTab) => {
+                if (subView) handleBoardHome();
+                handleCloseSettings();
+                if (nextTab !== 'grading') setTab(nextTab);
+                else if (onShowGrading) onShowGrading(group);
+            },
+        }),
+        [subView, handleBoardHome, handleCloseSettings, handleOpenSettings, setTab, onShowGrading, group],
+    );
+
     // The header path (#1956 Q2): 「クラス管理 › クラス名」. In a sub view the class
     // name goes back to the board (the testid ...-assignments is kept from the old path).
     const topCrumb = {
@@ -2397,19 +2424,21 @@ const TeacherAssignmentBoard = ({
         onClick: onShowClassList,
         testId: 'classroom-breadcrumb-class-list',
     };
+    const classPlace = classCrumb(group, intl);
     const classCrumbLink = {
-        label: formatClassLabel(group, intl),
+        ...classPlace,
         onClick: showSettings ? handleCloseSettings : handleBoardHome,
         testId: 'classroom-breadcrumb-assignments',
     };
 
-    if (showSettings && onUpdateGroup) {
+    if (settingsShown) {
         return (
             <TeacherScreen
                 breadcrumbs={[topCrumb, classCrumbLink, { label: intl.formatMessage(classTabMessages.settings) }]}
                 className={`${styles.classList} ${styles.classSettingsScreen}`}
                 error={error}
                 errorTitle={errorTitle}
+                tabs={tabs}
                 testId="classroom-board-settings-view"
             >
                 <TeacherSubView
@@ -2458,21 +2487,14 @@ const TeacherAssignmentBoard = ({
             breadcrumbs={
                 subView
                     ? [topCrumb, classCrumbLink, { label: intl.formatMessage(subViewMessages[subView]) }]
-                    : [topCrumb, { label: formatClassLabel(group, intl) }]
+                    : [topCrumb, classPlace]
             }
             className={styles.boardScreen}
+            tabs={tabs}
             testId="classroom-board"
         >
             {!subView && (
                 <React.Fragment>
-                    {/* クラス名はヘッダーの › に出す。ここは［ストリーム］［授業］［採点］のタブ（#1956 Q3）。 */}
-                    <TeacherClassTabs
-                        selected={tab}
-                        showGrading={!!onShowGrading}
-                        showNow={!!onLoadGroupPresence}
-                        onOpenSettings={onUpdateGroup ? handleOpenSettings : null}
-                        onSelect={handleSelectTab}
-                    />
                     {tab === 'classwork' ? (
                         // R2: 主ボタンは［＋ 作成 ▾］1 つ。作り方は毎回選んでもらう（先生ごとに
                         // 使う作り方が違うため決め打ちしない）。まれな一括 DL は⋮へ。
@@ -2870,6 +2892,7 @@ const TeacherAssignmentBoard = ({
                 <TeacherStandardAssignments
                     classrooms={classrooms}
                     isLoading={isLoading}
+                    onBusyChange={setStandardBusy}
                     onCancel={handleCancelStandard}
                     onCreate={handleCreateFromStandard}
                 />
@@ -3210,6 +3233,8 @@ TeacherAssignmentBoard.propTypes = {
     initialOpenId: PropTypes.string,
     initialTab: PropTypes.oneOf(['stream', 'classwork', 'now']),
     isLoading: PropTypes.bool,
+    /** Receives `{selectTab, openSettings}`: the class tabs outside this board move it with them. */
+    navRef: PropTypes.shape({ current: PropTypes.object }),
     onCreateAssignmentInClass: PropTypes.func.isRequired,
     /** 標準課題から作る (#3036): (group, creations) => Promise<number>。渡さなければメニューに出さない。 */
     onCreateFromStandard: PropTypes.func,
@@ -3235,12 +3260,19 @@ TeacherAssignmentBoard.propTypes = {
     screenMemory: PropTypes.shape({ hidden: PropTypes.bool, stores: PropTypes.instanceOf(Map) }),
     /** Called once the row of `initialOpenId` was opened. */
     onInitialOpenUsed: PropTypes.func,
+    /**
+     * `({place, busy})`: the screen open over the tab ('settings', 'create', 'standard', …; null = the
+     * tab itself), and whether the tabs must wait (something is being made or archived).
+     */
+    onPlaceChange: PropTypes.func,
     onTabChange: PropTypes.func,
     onUpdateAssignmentMeta: PropTypes.func.isRequired,
     /** ［⚙ クラスの設定］と 📌（今日の課題）で保存する。渡さなければどちらも出さない。 */
     onUpdateGroup: PropTypes.func,
     onUpdateGroupTopics: PropTypes.func.isRequired,
     shared: PropTypes.object,
+    /** The class tabs, drawn on top of the board on a window narrower than 1024px. */
+    tabs: PropTypes.node,
     today: todayShape,
 };
 
