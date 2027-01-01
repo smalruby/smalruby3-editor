@@ -6193,11 +6193,23 @@ $seat-tile-min: 36px;
     color: hsla(225, 15%, 40%, 1);
 }
 
-.board-row-detail {
+.board-row-detail,
+.board-row-detail-body {
     display: flex;
     flex-direction: column;
     gap: 0.4rem;
+}
+
+.board-row-detail {
     padding: 0 0.9rem 0.7rem;
+}
+
+.board-row-detail-code {
+    flex-basis: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.75rem;
 }
 
 .board-row-detail-meta {
@@ -6224,6 +6236,8 @@ $seat-tile-min: 36px;
 
 .board-row-detail-footer {
     display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
     justify-content: flex-end;
 }
 
@@ -7389,6 +7403,236 @@ $seat-tile-min: 36px;
     background: $color-seat-joined;
     color: $color-seat-joined-text;
     font-weight: $font-weight-bold;
+}
+
+/* ［授業］: 左に一覧・右に選んだ課題（EPIC #5786）。左右の枠は .list-detail。 */
+.board-side {
+    display: flex;
+    flex-direction: column;
+    gap: 0.375rem;
+    min-width: 0;
+    min-height: 0;
+}
+
+.board-side .board-header {
+    margin-bottom: 0;
+}
+
+/* 見出しの行の「授業日」。行の日付の列の上に置く。 */
+.board-header-date {
+    margin-left: auto;
+    font-size: $font-size-small;
+    color: $color-text-muted;
+}
+
+.board-header-date + .board-header-end {
+    margin-left: 0;
+}
+
+/* 440px の列の行: 印・題・札 1 つ・授業日を 1 行に収める。 */
+.board-row-in-list {
+    gap: 0.125rem;
+}
+
+.board-row-in-list .board-row-controls {
+    gap: 0.25rem;
+}
+
+.board-row-in-list .board-row-main {
+    flex-wrap: wrap;
+    gap: 0.25rem 0.375rem;
+    padding: 0.375rem 0.5rem;
+}
+
+/* 8 文字分は縮めない。余りは、まず札が使う。 */
+.board-row-in-list .board-row-name {
+    flex: 1 0 8em;
+    max-width: max-content;
+    font-size: 0.875rem;
+}
+
+.board-row-in-list .board-row-main > .board-row-standard-mark,
+.board-row-in-list .board-row-main > .board-row-current-mark,
+.board-row-in-list .board-row-main > .board-row-lesson-mark,
+.board-row-in-list .board-row-main > .board-row-share-suggested {
+    margin-left: 0;
+}
+
+.board-row-in-list .board-row-main > .board-row-standard-mark {
+    order: -1;
+}
+
+.board-row-in-list .board-row-trailing {
+    gap: 0.375rem;
+}
+
+/* 授業日のラベルは、見出しの行に見えている。読み上げには残す。 */
+.board-row-in-list .board-row-trailing .board-row-meta-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.board-row-in-list .board-row-pin,
+.board-row-in-list .board-row-pin-on {
+    min-width: 2rem;
+    height: 2rem;
+    padding: 0 0.25rem;
+}
+
+/* 1 行に入らない印（3 つめから）。 */
+.board-row-marks-below {
+    flex: 1 0 100%;
+    display: flex;
+    gap: 0.375rem;
+}
+
+/* 左の行の札は 1 つ。入らなければ「…」だけを見せる（全文は title）: 札が次の行へ回り、最初の項目の
+   「…」が残る。入れば、不透明な札が「…」の上に重なって隠す。 */
+.board-row-tag {
+    display: inline-flex;
+    flex: 1000 1 1.5rem;
+    flex-wrap: wrap;
+    align-items: center;
+    min-width: 1.5rem;
+    max-width: max-content;
+    height: 1.25rem;
+    overflow: hidden;
+}
+
+.board-row-tag::before {
+    content: '…';
+    flex: none;
+    width: 1.5rem;
+    height: 1.25rem;
+    margin-right: -1.5rem;
+    text-align: center;
+    color: $color-text-muted;
+}
+
+.board-row-tag > span {
+    position: relative;
+    flex: none;
+}
+
+/* 右に出している行。白い行・ホバー（枠だけ）と、地の色でも見分ける。期限の切れた行の地より優先する。 */
+.board-row-selected .board-row-main,
+.board-row-selected .board-row-main:hover {
+    border-color: $color-action;
+    background: $color-info-background;
+    box-shadow: inset 0.1875rem 0 0 $color-action;
+}
+
+.board-pane {
+    overflow: hidden;
+}
+
+.board-pane-heading {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.75rem 1rem 0.5rem;
+}
+
+.board-pane-title {
+    margin: 0;
+    min-width: 0;
+    font-size: 1.125rem;
+    color: $color-text;
+    overflow-wrap: anywhere;
+}
+
+.board-pane-title:focus-visible {
+    outline: 2px solid $color-action;
+    outline-offset: 2px;
+}
+
+/* 中身が長いときは、ボタンを下に残して中だけ送る。 */
+.board-pane-detail {
+    flex: 1 1 0;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.board-pane-scroll {
+    flex: 1 1 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    min-height: 0;
+    padding: 0.25rem 1rem 0.75rem;
+    overflow-y: auto;
+}
+
+.board-pane-facts {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.board-pane-fact {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.75rem;
+    font-size: 0.875rem;
+    color: $color-text;
+}
+
+/* 参加コードの値を、下の行の値と同じ位置から始める。 */
+.board-pane-fact .board-row-meta {
+    gap: 0.75rem;
+}
+
+.board-pane-fact .board-row-meta-label {
+    display: inline-block;
+    min-width: 5rem;
+}
+
+.board-pane-code {
+    font-family: monospace;
+    font-size: 1.5rem;
+    font-weight: $font-weight-bold;
+    color: $color-text;
+}
+
+.board-pane-tags {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.375rem;
+}
+
+.board-row-tag-unknown {
+    font-size: 0.75rem;
+    color: $color-text-muted;
+    white-space: nowrap;
+}
+
+.board-pane-description {
+    flex: 1 1 12rem;
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.board-pane-failed {
+    margin: 0;
+    font-size: 0.8rem;
+    color: $color-text;
+}
+
+.board-pane-footer {
+    flex: none;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding: 0.625rem 1rem;
+    border-top: 1px solid $color-border;
 }
 
 /* ［授業］の一覧の下の凡例（R5）。一覧の枠（.board-list）の外に置き、枠がスクロールしても
@@ -9266,6 +9510,9 @@ $seat-tile-min: 36px;
 }
 
 .board-section-standard-mark {
+    /* 440px の列で、語の途中で折り返さない。 */
+    display: inline-block;
+    white-space: nowrap;
     margin-left: 0.5rem;
     font-size: $font-size-small;
     font-weight: normal;

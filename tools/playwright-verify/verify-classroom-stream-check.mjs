@@ -105,8 +105,14 @@ await page.route('**/classrooms?**', (r) =>
 );
 await page.route(/\/classrooms\/c\d$/, answer((r) => SETS[set].find((c) => r.request().url().endsWith(c.classroomId)) || {}));
 await page.route(/\/kick-requests/, answer({ requests: [] }));
-await page.route(/\/classrooms\/c\d\/members$/, answer({ members: [] }));
-await page.route(/\/classrooms\/c\d\/submissions$/, answer({ submissions: [] }));
+// c3 を右に出すと、読んだ提出の数が一覧の「返却していない」に書きもどる（#6002）ので、一覧の 3 と合わせる。
+const seats = ['seat-01', 'seat-02', 'seat-03'];
+const onlyC3 = (key, items) => (r) => r.fulfill({ json: { [key]: /\/c3\//.test(r.request().url()) ? items : [] } });
+await page.route(/\/classrooms\/c\d\/members$/, onlyC3('members', seats.map((memberId) => ({ memberId, joinedAt: iso(-3) }))));
+await page.route(
+    /\/classrooms\/c\d\/submissions$/,
+    onlyC3('submissions', seats.map((memberId) => ({ submissionId: memberId, memberId, status: 'submitted', submittedAt: iso(-3) }))),
+);
 await page.route(/\/classrooms\/c\d\/assignment$/, answer({ assignment: null }));
 
 /** Loads the page with a set of assignments and opens the class. Returns the requests of opening it. */

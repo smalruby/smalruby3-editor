@@ -607,17 +607,30 @@ const useTeacherClassrooms = ({
     // instead of the screen-wide error: it is a glance, not an action.
     const loadAssignmentSummary = useCallback(
         async (classroom) => {
-            try {
-                return await fetchAssignmentRowSummary(classroomAPI, idToken, classroom);
-            } catch (err) {
-                if (err.status !== 401) return null;
-                const newToken = await handleTeacher401();
-                return newToken
-                    ? fetchAssignmentRowSummary(classroomAPI, newToken, classroom).catch(() => null)
-                    : null;
+            const load = async () => {
+                try {
+                    return await fetchAssignmentRowSummary(classroomAPI, idToken, classroom);
+                } catch (err) {
+                    if (err.status !== 401) return null;
+                    const newToken = await handleTeacher401();
+                    return newToken
+                        ? fetchAssignmentRowSummary(classroomAPI, newToken, classroom).catch(() => null)
+                        : null;
+                }
+            };
+            const summary = await load();
+            // The tag of the row and「確かめること」show the count of the list, so what was just counted goes
+            // there (EPIC #5786 D16). A lesson has nothing to return, and the server gives no count for it.
+            if (summary && !classroom.hasLesson && isCurrentLogin(login)) {
+                const { unreturned } = summary;
+                const isOld = (c) => c.classroomId === classroom.classroomId && c.unreturnedCount !== unreturned;
+                setClassrooms((prev) =>
+                    prev.some(isOld) ? prev.map((c) => (isOld(c) ? { ...c, unreturnedCount: unreturned } : c)) : prev,
+                );
             }
+            return summary;
         },
-        [idToken, handleTeacher401],
+        [idToken, login, isCurrentLogin, handleTeacher401],
     );
 
     const handleUpdateAssignmentMeta = useCallback(

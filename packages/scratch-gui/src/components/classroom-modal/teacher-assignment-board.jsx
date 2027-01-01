@@ -2,7 +2,8 @@
  * Assignment board — the main view inside a class (Google Classroom style):
  * the［ストリーム］［授業］tabs, the［＋ 作成 ▾］menu, and the assignments under
  * topic headings ("no topic" first, then the class's topics), newest
- * (sortDate) first. Rows open in place (one at a time); their ⋮ edits the
+ * (sortDate) first. Pressing a row shows the assignment on the right of the list (#6002); on a
+ * narrow window the row opens in place (one at a time). The ⋮ of a row edits the
  * topic / sort date, and a topic heading's ⋮ renames or removes the topic
  * (cascading to the assignments on the server).
  *
@@ -43,6 +44,7 @@ import {
     nowCountsByAssignment,
     pinnedTodayAssignment,
     previousLessonDate,
+    shownBoardAssignment,
     streamTodayAssignment,
     suggestFirstAssignment,
 } from '../../lib/classroom-today-assignment.js';
@@ -406,116 +408,116 @@ const formatRetentionDate = (intl, iso) => intl.formatDate(new Date(iso));
 // the day does not move in Japan time (#1960).
 const formatDateKey = (intl, key) => formatShortDate(intl, `${key}T00:00:00`);
 
+// 数の札の言葉と色。行・右の中身で同じものを使う。
+const tagMessages = defineMessages({
+    now: {
+        defaultMessage: 'Now {count}',
+        description: 'Count tag on an assignment row: students who have the assignment open now (within an hour)',
+        id: 'gui.classroom.board.tagNow',
+    },
+    joined: {
+        defaultMessage: 'Joined {joined}/{capacity}',
+        description: 'Count tag on an assignment row: students who joined, of the seats',
+        id: 'gui.classroom.board.tagJoined',
+    },
+    cleared: {
+        defaultMessage: 'Cleared {cleared}',
+        description: 'Count tag on a lesson assignment row: students who cleared it',
+        id: 'gui.classroom.board.tagCleared',
+    },
+    submitted: {
+        defaultMessage: 'Submitted {submitted}',
+        description: 'Count tag on an assignment row: students who submitted',
+        id: 'gui.classroom.board.tagSubmitted',
+    },
+    unreturned: {
+        defaultMessage: 'Not returned {count}',
+        description: 'Count tag on an assignment row: submissions not returned yet',
+        id: 'gui.classroom.board.tagUnreturned',
+    },
+});
+
 /**
- * The small count tags of an assignment row (#1960): joined / submitted / cleared from the
- * row's summary once it has been loaded (opening the row, the stream card, or — on opening
- * ［授業］— the rows students are in, at most BOARD_SUMMARY_MAX・#3849; not every row of the
- * list), and the not-returned count that the list already has
- * (`unreturnedCount`). A number that is not known is not shown.
+ * How many submissions are not returned: from the list, or, when the list does not know (an assignment made before
+ * the server counted it), as just counted from the submissions (D8).
+ * @param {object} classroom - the assignment
+ * @param {?object} data - the counts (`countsToShow`)
+ * @returns {?number} the count; null when it is not known, and for a lesson (nothing is returned there)
+ */
+const unreturnedOf = (classroom, data) => {
+    if (Number.isInteger(classroom.unreturnedCount)) return classroom.unreturnedCount;
+    return !classroom.hasLesson && data && Number.isInteger(data.unreturned) ? data.unreturned : null;
+};
+
+/**
+ * The count tags of an assignment (#1960), in their order: who has it open now (［いまの様子］・#2989), joined /
+ * submitted / cleared once its summary was loaded, and the not-returned count (`unreturnedOf`). A number that is not known has no tag.
+ * @param {object} classroom - the assignment
+ * @param {?object} data - the counts (`countsToShow`)
+ * @param {number} [nowCount] - students who have it open now
+ * @returns {Array<{kind: string, className: string, message: object, values: object}>} the tags
+ */
+const countTagsOf = (classroom, data, nowCount) => {
+    const tags = [];
+    const add = (kind, className, values) => tags.push({ kind, className, message: tagMessages[kind], values });
+    if (nowCount > 0) add('now', styles.boardRowTagNow, { count: nowCount });
+    if (data) {
+        add('joined', styles.boardRowTagJoined, { joined: data.joined, capacity: data.capacity });
+        if (!classroom.hasLesson) add('submitted', styles.boardRowTagDone, { submitted: data.submitted });
+        else if (typeof data.lessonCleared === 'number') {
+            add('cleared', styles.boardRowTagDone, { cleared: data.lessonCleared });
+        }
+    }
+    const unreturned = unreturnedOf(classroom, data);
+    if (unreturned > 0) add('unreturned', styles.boardRowTagUnreturned, { count: unreturned });
+    return tags;
+};
+
+/**
+ * The count tags of a row. Beside the chosen assignment there is room for one (EPIC #5786 B3): who has it open
+ * now, or else not returned. When even that one does not fit, CSS shows「…」in its place, and `title` says it.
  * @param {object} props - component props
  * @param {object} props.classroom - the assignment
  * @param {?object} props.data - the counts (`countsToShow`)
- * @param {number} [props.nowCount] - students who have it open now (［いまの様子］・#2989)
+ * @param {number} [props.nowCount] - students who have it open now
+ * @param {boolean} [props.single] - only one tag
  * @returns {?React.ReactElement} the tags, or null when there is nothing to show
  */
-const RowCountTags = ({ classroom, data, nowCount }) => {
+const RowCountTags = ({ classroom, data, nowCount, single = false }) => {
+    const intl = useIntl();
     const id = classroom.classroomId;
-    const tags = [];
-    // 「いま N 人」（#2989）: ［いまの様子］と同じ読み込みで、この課題をいま開いている席の数。
-    if (nowCount > 0) {
-        tags.push(
-            <span key="now" className={styles.boardRowTagNow} data-testid={`classroom-board-row-tag-now-${id}`}>
-                <FormattedMessage
-                    defaultMessage="Now {count}"
-                    description="Count tag on an assignment row: students who have the assignment open now (within an hour)"
-                    id="gui.classroom.board.tagNow"
-                    values={{ count: nowCount }}
-                />
-            </span>,
-        );
-    }
-    if (data) {
-        tags.push(
-            <span
-                key="joined"
-                className={styles.boardRowTagJoined}
-                data-testid={`classroom-board-row-tag-joined-${id}`}
-            >
-                <FormattedMessage
-                    defaultMessage="Joined {joined}/{capacity}"
-                    description="Count tag on an assignment row: students who joined, of the seats"
-                    id="gui.classroom.board.tagJoined"
-                    values={{ joined: data.joined, capacity: data.capacity }}
-                />
-            </span>,
-        );
-        if (classroom.hasLesson) {
-            if (typeof data.lessonCleared === 'number') {
-                tags.push(
-                    <span
-                        key="cleared"
-                        className={styles.boardRowTagDone}
-                        data-testid={`classroom-board-row-tag-cleared-${id}`}
-                    >
-                        <FormattedMessage
-                            defaultMessage="Cleared {cleared}"
-                            description="Count tag on a lesson assignment row: students who cleared it"
-                            id="gui.classroom.board.tagCleared"
-                            values={{ cleared: data.lessonCleared }}
-                        />
-                    </span>,
-                );
-            }
-        } else {
-            tags.push(
-                <span
-                    key="submitted"
-                    className={styles.boardRowTagDone}
-                    data-testid={`classroom-board-row-tag-submitted-${id}`}
-                >
-                    <FormattedMessage
-                        defaultMessage="Submitted {submitted}"
-                        description="Count tag on an assignment row: students who submitted"
-                        id="gui.classroom.board.tagSubmitted"
-                        values={{ submitted: data.submitted }}
-                    />
-                </span>,
-            );
-        }
-    }
-    if (Number.isInteger(classroom.unreturnedCount) && classroom.unreturnedCount > 0) {
-        tags.push(
-            <span
-                key="unreturned"
-                className={styles.boardRowTagUnreturned}
-                data-testid={`classroom-board-row-tag-unreturned-${id}`}
-            >
-                <FormattedMessage
-                    defaultMessage="Not returned {count}"
-                    description="Count tag on an assignment row: submissions not returned yet"
-                    id="gui.classroom.board.tagUnreturned"
-                    values={{ count: classroom.unreturnedCount }}
-                />
-            </span>,
-        );
-    }
+    const all = countTagsOf(classroom, data, nowCount);
+    const tags = single ? all.filter(({ kind }) => kind === 'now' || kind === 'unreturned').slice(0, 1) : all;
     if (tags.length === 0) return null;
     return (
-        <span className={styles.boardRowTags} data-testid={`classroom-board-row-tags-${id}`}>
-            {tags}
+        <span
+            className={single ? styles.boardRowTag : styles.boardRowTags}
+            data-testid={`classroom-board-row-tags-${id}`}
+            title={single ? intl.formatMessage(tags[0].message, tags[0].values) : null}
+        >
+            {tags.map(({ className, kind, message, values }) => (
+                <span key={kind} className={className} data-testid={`classroom-board-row-tag-${kind}-${id}`}>
+                    <FormattedMessage {...message} values={values} />
+                </span>
+            ))}
         </span>
     );
 };
 
+const countsShape = PropTypes.shape({
+    capacity: PropTypes.number,
+    descriptionLine: PropTypes.string,
+    joined: PropTypes.number,
+    lessonCleared: PropTypes.number,
+    submitted: PropTypes.number,
+    unreturned: PropTypes.number,
+});
+
 RowCountTags.propTypes = {
     classroom: PropTypes.object.isRequired,
-    data: PropTypes.shape({
-        capacity: PropTypes.number,
-        joined: PropTypes.number,
-        lessonCleared: PropTypes.number,
-        submitted: PropTypes.number,
-    }),
+    data: countsShape,
     nowCount: PropTypes.number,
+    single: PropTypes.bool,
 };
 
 // 📌（今日の課題・#2989）の言葉。行のボタン・凡例・トーストで使う。
@@ -573,6 +575,14 @@ const todayMessages = defineMessages({
     },
 });
 
+const rowLoadingMessage = defineMessages({
+    loading: {
+        defaultMessage: 'Loading…',
+        description: 'Shown while the counts of an opened assignment row load',
+        id: 'gui.classroom.board.rowLoading',
+    },
+}).loading;
+
 // 標準課題から作った課題の「📘 第 N 時」。
 const standardMarkMessage = defineMessages({
     mark: {
@@ -583,45 +593,386 @@ const standardMarkMessage = defineMessages({
     },
 }).mark;
 
+const FullscreenLabel = () => (
+    <>
+        <span aria-hidden="true">{'⛶ '}</span>
+        <FormattedMessage
+            defaultMessage="Show on the full screen"
+            description="Stream card button: shows the join code on the full screen for the class"
+            id="gui.classroom.board.currentFullscreen"
+        />
+    </>
+);
+
+/**
+ * The counts of the assignment on the right: all the tags that the rows have no room for.
+ * @param {object} props - component props
+ * @param {object} props.classroom - the assignment
+ * @param {?object} props.counts - the counts (`countsToShow`)
+ * @param {boolean} props.failed - the last read failed
+ * @param {number} [props.nowCount] - students who have it open now
+ * @returns {React.ReactElement} the tags
+ */
+const PaneCounts = ({ classroom, counts, failed, nowCount }) => {
+    if (!counts && !failed) return <FormattedMessage {...rowLoadingMessage} />;
+    const tags = countTagsOf(classroom, counts, nowCount);
+    // 分からない数は、「無い」と読まれないように「-」と書く（B7・D8）。レッスンには返却が無く、クリアの数がある。
+    const addUnknown = (kind, values) =>
+        tags.push({ kind, className: styles.boardRowTagUnknown, message: tagMessages[kind], values });
+    if (!classroom.hasLesson && unreturnedOf(classroom, counts) === null) addUnknown('unreturned', { count: '-' });
+    if (classroom.hasLesson && counts && typeof counts.lessonCleared !== 'number') {
+        addUnknown('cleared', { cleared: '-' });
+    }
+    return (
+        <span className={styles.boardPaneTags}>
+            {counts ? null : '-'}
+            {tags.map(({ className, kind, message, values }) => (
+                <span
+                    key={kind}
+                    className={className}
+                    data-testid={`classroom-board-pane-tag-${kind}-${classroom.classroomId}`}
+                >
+                    <FormattedMessage {...message} values={values} />
+                </span>
+            ))}
+        </span>
+    );
+};
+
+PaneCounts.propTypes = {
+    classroom: PropTypes.object.isRequired,
+    counts: countsShape,
+    failed: PropTypes.bool,
+    nowCount: PropTypes.number,
+};
+
+/**
+ * What an assignment shows once it is chosen: on the right of the list (`inPane`), or inside the opened row on a
+ * narrow window.
+ * @param {object} props - component props
+ * @param {object} props.classroom - the assignment
+ * @param {?{current: number, total: number}} [props.downloadProgress] - a download runs
+ * @param {?string} [props.downloadingId] - the assignment being downloaded
+ * @param {boolean} [props.inPane] - on the right of the list: each value has its label in front
+ * @param {boolean} [props.isCurrent] - it is today's assignment
+ * @param {boolean} [props.isLoading] - a request runs: the download waits
+ * @param {number} [props.nowCount] - students who have it open now
+ * @param {Function} props.onDownloadAssignment - (classroom) => void
+ * @param {Function} props.onSelectClassroom - (classroomId, options) => void, opens the assignment
+ * @param {?Function} [props.onShowGrading] - (classroomId) => void; null hides［採点］
+ * @param {Function} props.onShowFullscreen - (classroom) => void
+ * @param {?object} [props.summary] - its summary (`{data}` / `{failed}` / `{loading}`)
+ * @returns {React.ReactElement} the contents
+ */
+const AssignmentDetail = ({
+    classroom,
+    downloadProgress,
+    downloadingId,
+    inPane = false,
+    isCurrent,
+    isLoading,
+    nowCount,
+    onDownloadAssignment,
+    onSelectClassroom,
+    onShowFullscreen,
+    onShowGrading,
+    summary,
+}) => {
+    const intl = useIntl();
+    const id = classroom.classroomId;
+    const handleOpen = useCallback(() => onSelectClassroom(id), [onSelectClassroom, id]);
+    const handleEditDescription = useCallback(
+        () => onSelectClassroom(id, { tab: 'description' }),
+        [onSelectClassroom, id],
+    );
+    const handleFullscreen = useCallback(() => onShowFullscreen(classroom), [onShowFullscreen, classroom]);
+    const handleGrading = useCallback(() => onShowGrading(id), [onShowGrading, id]);
+    const handleDownload = useCallback(() => onDownloadAssignment(classroom), [onDownloadAssignment, classroom]);
+    const urgent = retentionLevel(classroom.expiresAt) === 'warning';
+    const expired = isAssignmentExpired(classroom, Date.now());
+    const isDownloading = downloadingId === id && !!downloadProgress;
+    const loaded = summary && summary.data;
+    const failed = !!(summary && summary.failed);
+    const counts = countsToShow(classroom, loaded, isCurrent);
+    const description = loaded && loaded.descriptionLine;
+    const warning = urgent ? (
+        // 期限の切れた課題は、もう対処できないので赤にしない（R4・#4043）。閉じた行の札と同じ
+        // 灰色と砂時計にし、過ぎた日付を「削除されます」の未来の形で書かない。DynamoDB の TTL で
+        // 行が消えるまでは提出の一覧を読めるので、［全作品ダウンロード］は残す。
+        <div
+            className={expired ? styles.boardRowRetentionExpired : styles.boardRowRetentionWarning}
+            data-expiry={expired ? 'expired' : 'near'}
+            data-testid={`classroom-board-expiry-${id}`}
+        >
+            {expired ? (
+                <span className={styles.boardRowRetentionExpiredMark}>
+                    <HourglassIcon />
+                </span>
+            ) : (
+                <span className={styles.boardRowRetentionMark}>{'⚠'}</span>
+            )}
+            <span className={styles.boardRowRetentionText}>
+                {expired ? (
+                    <FormattedMessage
+                        defaultMessage={
+                            'Past retention date ({date}). It will be deleted automatically soon. ' +
+                            'Download them to keep a copy.'
+                        }
+                        description="Line inside an opened assignment row whose retention date has passed (#4043)"
+                        id="gui.classroom.board.retentionExpiredBanner"
+                        values={{ date: formatRetentionDate(intl, classroom.expiresAt) }}
+                    />
+                ) : (
+                    <FormattedMessage
+                        defaultMessage={
+                            'This assignment and its submissions will be deleted ' +
+                            'automatically on {date}. Download them to keep a copy.'
+                        }
+                        description="Inline retention warning on an assignment row"
+                        id="gui.classroom.teacherDetail.retentionBanner"
+                        values={{ date: formatRetentionDate(intl, classroom.expiresAt) }}
+                    />
+                )}
+            </span>
+            <button
+                className={styles.boardRowRetentionDownload}
+                data-testid={`classroom-board-download-${id}`}
+                disabled={isLoading || !!downloadProgress}
+                type="button"
+                onClick={handleDownload}
+            >
+                {isDownloading ? (
+                    `${downloadProgress.current}/${downloadProgress.total}`
+                ) : (
+                    <FormattedMessage
+                        defaultMessage="Download All"
+                        description="Download all submissions button"
+                        id="gui.classroom.teacherDetail.downloadAll"
+                    />
+                )}
+            </button>
+        </div>
+    ) : null;
+    const facts = (
+        <>
+            <div className={inPane ? styles.boardPaneFact : styles.boardRowDetailCode}>
+                <span className={styles.boardRowMeta} data-testid={`classroom-board-row-code-${id}`}>
+                    <span className={styles.boardRowMetaLabel}>
+                        <FormattedMessage
+                            defaultMessage="Join code"
+                            description="Label of the join code inside an opened assignment row"
+                            id="gui.classroom.board.joinCodeLabel"
+                        />
+                    </span>
+                    <span className={inPane ? styles.boardPaneCode : styles.boardRowCode}>{classroom.joinCode}</span>
+                </span>
+                <ClassroomButton dataTestId={`classroom-board-row-fullscreen-${id}`} onClick={handleFullscreen}>
+                    <FullscreenLabel />
+                </ClassroomButton>
+            </div>
+            {inPane ? (
+                <div className={styles.boardPaneFact}>
+                    <span className={styles.boardRowMetaLabel}>
+                        <FormattedMessage
+                            defaultMessage="Counts"
+                            description="Label of the counts of the assignment shown on the right of the classwork list"
+                            id="gui.classroom.board.countsLabel"
+                        />
+                    </span>
+                    <span data-testid={`classroom-board-row-counts-${id}`}>
+                        <PaneCounts classroom={classroom} counts={counts} failed={failed} nowCount={nowCount} />
+                    </span>
+                </div>
+            ) : (
+                <>
+                    {!urgent && classroom.expiresAt ? (
+                        <span
+                            className={styles.boardRowRetentionGrey}
+                            data-testid={`classroom-board-retention-${id}`}
+                        >
+                            <FormattedMessage
+                                defaultMessage="Kept until {date}"
+                                description="Retention deadline shown on an archived assignment row"
+                                id="gui.classroom.board.archivedExpires"
+                                values={{ date: formatRetentionDate(intl, classroom.expiresAt) }}
+                            />
+                        </span>
+                    ) : null}
+                    <span className={styles.boardRowMeta} data-testid={`classroom-board-row-counts-${id}`}>
+                        {loaded ? (
+                            <FormattedMessage
+                                defaultMessage="Submitted {submitted} · Joined {joined} of {capacity}"
+                                description="Counts inside an opened assignment row"
+                                id="gui.classroom.board.rowCounts"
+                                values={{
+                                    submitted: counts.submitted,
+                                    joined: counts.joined,
+                                    capacity: counts.capacity,
+                                }}
+                            />
+                        ) : failed ? (
+                            '-'
+                        ) : (
+                            <FormattedMessage {...rowLoadingMessage} />
+                        )}
+                    </span>
+                    {loaded && classroom.hasLesson ? (
+                        <span
+                            className={styles.boardRowMeta}
+                            data-testid={`classroom-board-row-lesson-cleared-${id}`}
+                        >
+                            <FormattedMessage
+                                defaultMessage="Cleared {cleared}"
+                                description="Opened row of a lesson assignment: how many students cleared it (EPIC #1592)"
+                                id="gui.classroom.board.rowLessonCleared"
+                                values={{
+                                    cleared: typeof loaded.lessonCleared === 'number' ? loaded.lessonCleared : '-',
+                                }}
+                            />
+                        </span>
+                    ) : null}
+                </>
+            )}
+        </>
+    );
+    return (
+        <div
+            className={inPane ? styles.boardPaneDetail : styles.boardRowDetail}
+            data-testid={`classroom-board-row-detail-${id}`}
+        >
+            <div className={inPane ? styles.boardPaneScroll : styles.boardRowDetailBody}>
+                <div className={inPane ? styles.boardPaneFacts : styles.boardRowDetailMeta}>{facts}</div>
+                {inPane && failed ? (
+                    <p className={styles.boardPaneFailed} data-testid="classroom-board-pane-failed" role="status">
+                        <FormattedMessage
+                            defaultMessage="The counts could not be read. Press the row in the list again to read them again."
+                            description="Under the counts of the assignment shown on the right of the classwork list: the last read failed"
+                            id="gui.classroom.board.countsFailed"
+                        />
+                    </p>
+                ) : null}
+                {!inPane && failed ? (
+                    <p
+                        className={styles.boardPaneFailed}
+                        data-testid={`classroom-board-row-failed-${id}`}
+                        role="status"
+                    >
+                        <FormattedMessage
+                            defaultMessage="The counts could not be read. Close the row and open it again to read them again."
+                            description="Under the counts of an opened assignment row (narrow window): the last read failed"
+                            id="gui.classroom.board.countsFailedInRow"
+                        />
+                    </p>
+                ) : null}
+                {description ? (
+                    <div className={inPane ? styles.boardPaneFact : null}>
+                        {inPane ? (
+                            <span className={styles.boardRowMetaLabel}>
+                                <FormattedMessage
+                                    defaultMessage="Description"
+                                    description="Label of the first line of the description of the assignment shown on the right of the classwork list"
+                                    id="gui.classroom.board.descriptionLabel"
+                                />
+                            </span>
+                        ) : null}
+                        <p
+                            className={inPane ? styles.boardPaneDescription : styles.boardRowDescription}
+                            data-testid={`classroom-board-row-description-${id}`}
+                        >
+                            {description}
+                        </p>
+                    </div>
+                ) : null}
+                {inPane && !urgent && classroom.expiresAt ? (
+                    <div className={styles.boardPaneFact} data-testid={`classroom-board-retention-${id}`}>
+                        <span className={styles.boardRowMetaLabel}>
+                            <FormattedMessage
+                                defaultMessage="Kept until"
+                                description="Label of the retention deadline of the assignment shown on the right of the classwork list"
+                                id="gui.classroom.board.retentionLabel"
+                            />
+                        </span>
+                        <span>{formatRetentionDate(intl, classroom.expiresAt)}</span>
+                    </div>
+                ) : null}
+                {warning}
+            </div>
+            <div className={inPane ? styles.boardPaneFooter : styles.boardRowDetailFooter}>
+                <ClassroomButton
+                    dataTestId={`classroom-board-edit-description-${id}`}
+                    onClick={handleEditDescription}
+                >
+                    <FormattedMessage
+                        defaultMessage="Edit the description"
+                        description="Button of the chosen assignment on the classwork tab: opens its description to edit"
+                        id="gui.classroom.board.editDescription"
+                    />
+                </ClassroomButton>
+                <ClassroomButton dataTestId={`classroom-board-open-${id}`} variant="primary" onClick={handleOpen}>
+                    <FormattedMessage
+                        defaultMessage="Open assignment"
+                        description="Button inside an opened assignment row that goes to the assignment detail"
+                        id="gui.classroom.board.openAssignment"
+                    />
+                </ClassroomButton>
+                {onShowGrading ? (
+                    <ClassroomButton dataTestId={`classroom-board-open-grading-${id}`} onClick={handleGrading}>
+                        <FormattedMessage {...classTabMessages.grading} />
+                    </ClassroomButton>
+                ) : null}
+            </div>
+        </div>
+    );
+};
+
+AssignmentDetail.propTypes = {
+    classroom: PropTypes.object.isRequired,
+    downloadingId: PropTypes.string,
+    downloadProgress: PropTypes.shape({ current: PropTypes.number, total: PropTypes.number }),
+    inPane: PropTypes.bool,
+    isCurrent: PropTypes.bool,
+    isLoading: PropTypes.bool,
+    nowCount: PropTypes.number,
+    onDownloadAssignment: PropTypes.func.isRequired,
+    onSelectClassroom: PropTypes.func.isRequired,
+    onShowFullscreen: PropTypes.func.isRequired,
+    onShowGrading: PropTypes.func,
+    summary: PropTypes.shape({ data: countsShape, failed: PropTypes.bool }),
+};
+
 const AssignmentRow = ({
+    children,
     classroom,
     topics,
     isCurrent,
     isLoading,
     isOpen,
+    isSelected = false,
     isToday,
     nowCount,
-    downloadProgress,
-    downloadingId,
+    paneId,
     summary,
-    onSelectClassroom,
     onToggle,
     onTogglePin,
     onUpdateAssignmentMeta,
-    onDownloadAssignment,
     onShare,
     standardNumber,
 }) => {
     const intl = useIntl();
-    const handleOpen = useCallback(
-        () => onSelectClassroom(classroom.classroomId),
-        [onSelectClassroom, classroom.classroomId],
-    );
     // 行を人が開いたら、行の見出しを枠の上へ寄せる（#3014）。
     const reveal = useRevealOnExpand();
     const handleToggle = useCallback(
         (e) => {
-            if (!isOpen) {
+            if (!isOpen && !paneId) {
                 const row = e.currentTarget.closest('li');
                 reveal(e.currentTarget, row);
             }
             onToggle(classroom);
         },
-        [onToggle, classroom, isOpen, reveal],
+        [onToggle, classroom, isOpen, paneId, reveal],
     );
     const handleShare = useCallback(() => onShare(classroom), [onShare, classroom]);
     const handlePin = useCallback(() => onTogglePin(classroom), [onTogglePin, classroom]);
-    const handleDownload = useCallback(() => onDownloadAssignment(classroom), [onDownloadAssignment, classroom]);
     const handleTopicChange = useCallback(
         (e) => {
             onUpdateAssignmentMeta(classroom.classroomId, { topic: e.target.value || null });
@@ -661,14 +1012,71 @@ const AssignmentRow = ({
     const pinLabel = intl.formatMessage(
         expired ? pinMessages.expired : isToday ? pinMessages.unpin : pinMessages.pin,
     );
-    const isDownloading = downloadingId === id && !!downloadProgress;
-    const loaded = summary && summary.data;
-    const counts = countsToShow(classroom, loaded, isCurrent);
+    const counts = countsToShow(classroom, summary && summary.data, isCurrent);
+    const marks = [
+        // 今日の課題の印 (#4364・EPIC #5480): 生徒の一覧の帯に出る課題（R5: 文字のラベル）。
+        // 📌 で決めたときも決めていないときも、同じ言葉で分かる。
+        isCurrent ? (
+            <span
+                key="current"
+                className={styles.boardRowCurrentMark}
+                data-testid={`classroom-board-current-mark-${id}`}
+            >
+                <FormattedMessage {...todayMessages.title} />
+            </span>
+        ) : null,
+        // レッスンの課題の印 (#1603): 文字のラベル（R5）。
+        classroom.hasLesson ? (
+            <span
+                key="lesson"
+                className={styles.boardRowLessonMark}
+                data-testid={`classroom-board-lesson-mark-${id}`}
+            >
+                <FormattedMessage
+                    defaultMessage="Lesson"
+                    description="Per-row label on an assignment that uses a lesson (EPIC #1592)"
+                    id="gui.classroom.board.lessonMark"
+                />
+            </span>
+        ) : null,
+        // 標準課題から作った課題の印 (#3036): 単元の第何時か（R5: 文字のラベル）。
+        // 単元の時間が 2 種類以上あるときだけ（#3424・standardMarkNumbers）。
+        standardNumber ? (
+            <span
+                key="standard"
+                className={styles.boardRowStandardMark}
+                data-testid={`classroom-board-standard-mark-${id}`}
+            >
+                <FormattedMessage {...standardMarkMessage} values={{ number: standardNumber }} />
+            </span>
+        ) : null,
+        // 共有推奨マーク (#1106): 運営が共有をおすすめした課題。
+        classroom.recommendedForSharing ? (
+            <span
+                key="share"
+                className={styles.boardRowShareSuggested}
+                data-testid={`classroom-board-share-suggested-${id}`}
+            >
+                <FormattedMessage
+                    defaultMessage="Sharing recommended"
+                    description="Per-row mark on an assignment the operators recommended sharing (#1106)"
+                    id="gui.classroom.board.shareSuggested"
+                />
+            </span>
+        ) : null,
+    ].filter(Boolean);
+    // 440px の列の 1 行に入る印は 2 つまで。3 つめからは、消さずに 2 行目へ回す。
+    const inlineMarks = paneId ? marks.slice(0, 2) : marks;
+    const marksBelow = marks.slice(inlineMarks.length);
+    // 左の列の札は 1 つ（B3）: 保存期限があればそれだけ。
+    const showTags = !(paneId && urgent);
 
     return (
         <li
             className={classNames(
                 isOpen ? styles.boardRowItemOpen : styles.boardRowItem,
+                paneId && styles.boardRowInList,
+                paneId && isSelected && styles.boardRowSelected,
                 expired && styles.boardRowExpired,
             )}
             data-expired={expired ? 'true' : null}
@@ -694,7 +1102,9 @@ const AssignmentRow = ({
                     </button>
                 ) : null}
                 <button
-                    aria-expanded={isOpen}
+                    aria-controls={paneId}
+                    aria-expanded={paneId ? null : isOpen}
+                    aria-pressed={paneId ? isSelected : null}
                     className={styles.boardRowMain}
                     data-testid={`classroom-board-row-toggle-${id}`}
                     type="button"
@@ -708,51 +1118,11 @@ const AssignmentRow = ({
                     >
                         {classroom.assignmentName || classroom.className}
                     </span>
-                    {/* 今日の課題の印 (#4364・EPIC #5480): 生徒の一覧の帯に出る課題（R5: 文字のラベル）。
-                        📌 で決めたときも決めていないときも、同じ言葉で分かる。 */}
-                    {isCurrent ? (
-                        <span
-                            className={styles.boardRowCurrentMark}
-                            data-testid={`classroom-board-current-mark-${id}`}
-                        >
-                            <FormattedMessage {...todayMessages.title} />
-                        </span>
-                    ) : null}
-                    {/* レッスンの課題の印 (#1603): 文字のラベル（R5）。 */}
-                    {classroom.hasLesson ? (
-                        <span className={styles.boardRowLessonMark} data-testid={`classroom-board-lesson-mark-${id}`}>
-                            <FormattedMessage
-                                defaultMessage="Lesson"
-                                description="Per-row label on an assignment that uses a lesson (EPIC #1592)"
-                                id="gui.classroom.board.lessonMark"
-                            />
-                        </span>
-                    ) : null}
-                    {/* 標準課題から作った課題の印 (#3036): 単元の第何時か（R5: 文字のラベル）。
-                        単元の時間が 2 種類以上あるときだけ（#3424・standardMarkNumbers）。 */}
-                    {standardNumber ? (
-                        <span
-                            className={styles.boardRowStandardMark}
-                            data-testid={`classroom-board-standard-mark-${id}`}
-                        >
-                            <FormattedMessage {...standardMarkMessage} values={{ number: standardNumber }} />
-                        </span>
-                    ) : null}
-                    {/* 共有推奨マーク (#1106): 運営が共有をおすすめした課題。 */}
-                    {classroom.recommendedForSharing ? (
-                        <span
-                            className={styles.boardRowShareSuggested}
-                            data-testid={`classroom-board-share-suggested-${id}`}
-                        >
-                            <FormattedMessage
-                                defaultMessage="Sharing recommended"
-                                description="Per-row mark on an assignment the operators recommended sharing (#1106)"
-                                id="gui.classroom.board.shareSuggested"
-                            />
-                        </span>
-                    ) : null}
+                    {inlineMarks}
                     {/* 数の札は右端のすぐ前。幅が足りないときは名前より先に札を丸ごと隠す（#4627）。 */}
-                    <RowCountTags classroom={classroom} data={counts} nowCount={nowCount} />
+                    {showTags ? (
+                        <RowCountTags classroom={classroom} data={counts} nowCount={nowCount} single={!!paneId} />
+                    ) : null}
                     {/* Trailing items stay at the right end whether or not the red
                         mark is shown, so the lesson date does not jump between rows. */}
                     <span className={styles.boardRowTrailing}>
@@ -815,6 +1185,7 @@ const AssignmentRow = ({
                             </span>
                         ) : null}
                     </span>
+                    {marksBelow.length > 0 ? <span className={styles.boardRowMarksBelow}>{marksBelow}</span> : null}
                 </button>
                 <BoardMenu
                     alignRight
@@ -910,188 +1281,34 @@ const AssignmentRow = ({
                     )}
                 </BoardMenu>
             </div>
-            {isOpen ? (
-                <div className={styles.boardRowDetail} data-testid={`classroom-board-row-detail-${id}`}>
-                    <div className={styles.boardRowDetailMeta}>
-                        <span className={styles.boardRowMeta} data-testid={`classroom-board-row-code-${id}`}>
-                            <span className={styles.boardRowMetaLabel}>
-                                <FormattedMessage
-                                    defaultMessage="Join code"
-                                    description="Label of the join code inside an opened assignment row"
-                                    id="gui.classroom.board.joinCodeLabel"
-                                />
-                            </span>
-                            <span className={styles.boardRowCode}>{classroom.joinCode}</span>
-                        </span>
-                        {!urgent && classroom.expiresAt ? (
-                            <span
-                                className={styles.boardRowRetentionGrey}
-                                data-testid={`classroom-board-retention-${id}`}
-                            >
-                                <FormattedMessage
-                                    defaultMessage="Kept until {date}"
-                                    description="Retention deadline shown on an archived assignment row"
-                                    id="gui.classroom.board.archivedExpires"
-                                    values={{ date: formatRetentionDate(intl, classroom.expiresAt) }}
-                                />
-                            </span>
-                        ) : null}
-                        <span className={styles.boardRowMeta} data-testid={`classroom-board-row-counts-${id}`}>
-                            {loaded ? (
-                                <FormattedMessage
-                                    defaultMessage="Submitted {submitted} · Joined {joined} of {capacity}"
-                                    description="Counts inside an opened assignment row"
-                                    id="gui.classroom.board.rowCounts"
-                                    values={{
-                                        submitted: counts.submitted,
-                                        joined: counts.joined,
-                                        capacity: counts.capacity,
-                                    }}
-                                />
-                            ) : summary && summary.failed ? (
-                                '-'
-                            ) : (
-                                <FormattedMessage
-                                    defaultMessage="Loading…"
-                                    description="Shown while the counts of an opened assignment row load"
-                                    id="gui.classroom.board.rowLoading"
-                                />
-                            )}
-                        </span>
-                        {loaded && classroom.hasLesson ? (
-                            <span
-                                className={styles.boardRowMeta}
-                                data-testid={`classroom-board-row-lesson-cleared-${id}`}
-                            >
-                                <FormattedMessage
-                                    defaultMessage="Cleared {cleared}"
-                                    description="Opened row of a lesson assignment: how many students cleared it (EPIC #1592)"
-                                    id="gui.classroom.board.rowLessonCleared"
-                                    values={{
-                                        cleared:
-                                            typeof summary.data.lessonCleared === 'number'
-                                                ? summary.data.lessonCleared
-                                                : '-',
-                                    }}
-                                />
-                            </span>
-                        ) : null}
-                    </div>
-                    {loaded && summary.data.descriptionLine ? (
-                        <p
-                            className={styles.boardRowDescription}
-                            data-testid={`classroom-board-row-description-${id}`}
-                        >
-                            {summary.data.descriptionLine}
-                        </p>
-                    ) : null}
-                    {urgent ? (
-                        // 期限の切れた課題は、もう対処できないので赤にしない（R4・#4043）。閉じた行の札と同じ
-                        // 灰色と砂時計にし、過ぎた日付を「削除されます」の未来の形で書かない。DynamoDB の TTL で
-                        // 行が消えるまでは提出の一覧を読めるので、［全作品ダウンロード］は残す。
-                        <div
-                            className={expired ? styles.boardRowRetentionExpired : styles.boardRowRetentionWarning}
-                            data-expiry={expired ? 'expired' : 'near'}
-                            data-testid={`classroom-board-expiry-${id}`}
-                        >
-                            {expired ? (
-                                <span className={styles.boardRowRetentionExpiredMark}>
-                                    <HourglassIcon />
-                                </span>
-                            ) : (
-                                <span className={styles.boardRowRetentionMark}>{'⚠'}</span>
-                            )}
-                            <span className={styles.boardRowRetentionText}>
-                                {expired ? (
-                                    <FormattedMessage
-                                        defaultMessage={
-                                            'Past retention date ({date}). It will be deleted automatically soon. ' +
-                                            'Download them to keep a copy.'
-                                        }
-                                        description="Line inside an opened assignment row whose retention date has passed (#4043)"
-                                        id="gui.classroom.board.retentionExpiredBanner"
-                                        values={{ date: formatRetentionDate(intl, classroom.expiresAt) }}
-                                    />
-                                ) : (
-                                    <FormattedMessage
-                                        defaultMessage={
-                                            'This assignment and its submissions will be deleted ' +
-                                            'automatically on {date}. Download them to keep a copy.'
-                                        }
-                                        description="Inline retention warning on an assignment row"
-                                        id="gui.classroom.teacherDetail.retentionBanner"
-                                        values={{ date: formatRetentionDate(intl, classroom.expiresAt) }}
-                                    />
-                                )}
-                            </span>
-                            <button
-                                className={styles.boardRowRetentionDownload}
-                                data-testid={`classroom-board-download-${id}`}
-                                disabled={isLoading || !!downloadProgress}
-                                type="button"
-                                onClick={handleDownload}
-                            >
-                                {isDownloading ? (
-                                    `${downloadProgress.current}/${downloadProgress.total}`
-                                ) : (
-                                    <FormattedMessage
-                                        defaultMessage="Download All"
-                                        description="Download all submissions button"
-                                        id="gui.classroom.teacherDetail.downloadAll"
-                                    />
-                                )}
-                            </button>
-                        </div>
-                    ) : null}
-                    <div className={styles.boardRowDetailFooter}>
-                        <ClassroomButton
-                            dataTestId={`classroom-board-open-${id}`}
-                            variant="primary"
-                            onClick={handleOpen}
-                        >
-                            <FormattedMessage
-                                defaultMessage="Open assignment"
-                                description="Button inside an opened assignment row that goes to the assignment detail"
-                                id="gui.classroom.board.openAssignment"
-                            />
-                        </ClassroomButton>
-                    </div>
-                </div>
-            ) : null}
+            {isOpen ? children : null}
         </li>
     );
 };
 
 AssignmentRow.propTypes = {
+    /** What the row opens (`AssignmentDetail`), on a narrow window. */
+    children: PropTypes.node,
     classroom: PropTypes.object.isRequired,
-    downloadingId: PropTypes.string,
-    downloadProgress: PropTypes.shape({ current: PropTypes.number, total: PropTypes.number }),
     /** 今日の課題か（📌 が無いときも。生徒の一覧の帯に出る課題・#4364）。 */
     isCurrent: PropTypes.bool,
     isLoading: PropTypes.bool,
     isOpen: PropTypes.bool,
+    /** Its assignment is on the right of the list. */
+    isSelected: PropTypes.bool,
     /** 先生が 📌 で決めた今日の課題か（#2989）。 */
     isToday: PropTypes.bool,
     /** いまこの課題を開いている生徒の数（［いまの様子］と同じ読み込み）。 */
     nowCount: PropTypes.number,
-    onDownloadAssignment: PropTypes.func.isRequired,
-    onSelectClassroom: PropTypes.func.isRequired,
+    /** The id of the region on the right that the row changes. Without it the row opens in place. */
+    paneId: PropTypes.string,
     onShare: PropTypes.func,
     onToggle: PropTypes.func.isRequired,
     /** 📌 を押したとき。渡さなければ 📌 を出さない。 */
     onTogglePin: PropTypes.func,
     onUpdateAssignmentMeta: PropTypes.func.isRequired,
     standardNumber: PropTypes.number,
-    summary: PropTypes.shape({
-        data: PropTypes.shape({
-            capacity: PropTypes.number,
-            descriptionLine: PropTypes.string,
-            joined: PropTypes.number,
-            lessonCleared: PropTypes.number,
-            submitted: PropTypes.number,
-        }),
-        failed: PropTypes.bool,
-    }),
+    summary: PropTypes.shape({ data: countsShape, failed: PropTypes.bool }),
     topics: PropTypes.arrayOf(PropTypes.string).isRequired,
 };
 
@@ -1535,13 +1752,7 @@ const TodayAssignmentCard = ({
     } else if (summary && summary.failed) {
         counts = '-';
     } else {
-        counts = (
-            <FormattedMessage
-                defaultMessage="Loading…"
-                description="Shown while the counts of an opened assignment row load"
-                id="gui.classroom.board.rowLoading"
-            />
-        );
+        counts = <FormattedMessage {...rowLoadingMessage} />;
     }
     return (
         <section className={styles.streamCard} data-testid="classroom-board-current">
@@ -1565,12 +1776,7 @@ const TodayAssignmentCard = ({
                         variant={showsPostButton(today, group, classroom, previousDate) ? 'secondary' : 'primary'}
                         onClick={handleFullscreen}
                     >
-                        <span aria-hidden="true">{'⛶ '}</span>
-                        <FormattedMessage
-                            defaultMessage="Show on the full screen"
-                            description="Stream card button: shows the join code on the full screen for the class"
-                            id="gui.classroom.board.currentFullscreen"
-                        />
+                        <FullscreenLabel />
                     </ClassroomButton>
                 ) : null}
             </div>
@@ -1662,6 +1868,8 @@ TodayAssignmentCard.propTypes = {
 
 // 1023px 以下は左右に並べない（CSS の `.list-detail` と同じ幅）。
 const ONE_COLUMN_QUERY = '(max-width: 1023px)';
+const PANE_ID = 'classroom-board-pane';
+const PANE_TITLE_ID = 'classroom-board-pane-title';
 
 /**
  * 「確かめること」 of the stream (#1960・R4・#6001): the assignments deleted automatically within 7 days, then
@@ -1846,6 +2054,7 @@ const TeacherAssignmentBoard = ({
     onRestoreClassroom,
     onReuseAssignment,
     onSelectClassroom,
+    onShowAssignmentGrading,
     onShowClassList,
     onShowGrading,
     onInitialOpenUsed,
@@ -2087,19 +2296,32 @@ const TeacherAssignmentBoard = ({
         [onUpdateGroup, onShowClassList, runArchive],
     );
 
-    // Accordion (B7): one open row at a time. Its counts and description are
-    // loaded when it opens (not with the list) and kept for this board.
-    // The ✕ of the assignment detail comes back with that assignment's row open (#2089).
-    // Hiding class management (Esc,「← エディタに戻る」) unmounts the board, so the open row
-    // and the counts already read are also kept in the container's `rowMemory` and read back
-    // when it is shown again (#3254). Only for a hide: leaving the board while it is shown (an
-    // assignment, the class list) forgets them, and so does another class.
+    // The assignment the teacher chose: on a wide window it is on the right of the list (EPIC #5786), on a narrow
+    // one its row is open (one at a time, B7). `folded`: on a narrow window the row was closed again; the choice
+    // stays for when the window is widened. Nothing chosen (`id: null`) is kept apart from what is shown by itself
+    // (`shown`), which follows 📌.
+    // The choice and the counts already read are kept in the container's `rowMemory`: while class management is
+    // hidden (#3254), and through the other screens of the class. The modal forgets them when the class is left.
+    const isOneColumn = useMediaQuery(ONE_COLUMN_QUERY);
     const kept = rowMemory && rowMemory.rows && rowMemory.rows.groupId === group.groupId ? rowMemory.rows : null;
-    const hasRow = (id) => !!id && classrooms.some((c) => c.classroomId === id);
-    const [openId, setOpenId] = useState(() => {
-        if (hasRow(initialOpenId)) return initialOpenId;
-        return kept && hasRow(kept.openId) ? kept.openId : null;
-    });
+    const [chosen, setChosen] = useState(() =>
+        initialOpenId
+            ? { id: initialOpenId, folded: false }
+            : { id: kept ? kept.openId : null, folded: !!kept && kept.folded && isOneColumn },
+    );
+    const rows = sections.flatMap((section) => [...section.current, ...section.later]);
+    const chosenRow = chosen.id ? rows.find((c) => c.classroomId === chosen.id) : null;
+    const openRow = isOneColumn && !chosen.folded ? chosenRow : null;
+    const openId = openRow ? openRow.classroomId : null;
+    const shown = shownBoardAssignment(group, rows, Date.now(), { chosenId: chosen.id, numberOf: timeNumbers });
+    const shownId = shown ? shown.classroomId : null;
+    const hasPane = !isOneColumn && !!shown;
+    const chooseRow = useCallback((id) => setChosen({ id, folded: false }), []);
+    // Archived, or deleted on another device: it is not chosen any more, so bringing it back does not choose it.
+    const isChosenGone = !!chosen.id && !chosenRow && classroomsLoaded && classroomsListed;
+    useEffect(() => {
+        if (isChosenGone) setChosen({ id: null, folded: false });
+    }, [isChosenGone]);
     // A load still on its way when the board was hidden never lands here: drop it so it is read
     // again, or, when it was a re-read, keep the counts read before it (#3584).
     const [summaries, setSummaries] = useState(() =>
@@ -2112,11 +2334,14 @@ const TeacherAssignmentBoard = ({
             : {},
     );
     useEffect(() => {
-        if (rowMemory) rowMemory.rows = { groupId: group.groupId, openId, summaries };
-    }, [rowMemory, group.groupId, openId, summaries]);
+        if (rowMemory) {
+            rowMemory.rows = { groupId: group.groupId, openId: chosen.id, folded: chosen.folded, summaries };
+        }
+    }, [rowMemory, group.groupId, chosen, summaries]);
     useEffect(
         () => () => {
-            if (rowMemory && !rowMemory.hidden) rowMemory.rows = null;
+            // Left for another screen of the class: the counts are read again on coming back.
+            if (rowMemory && rowMemory.rows) rowMemory.rows.isLeft = !rowMemory.hidden;
         },
         [rowMemory],
     );
@@ -2125,7 +2350,7 @@ const TeacherAssignmentBoard = ({
     // Load a row's summary (the opened row and the stream card share it). A failed one ("-") is
     // always read again. With `refresh` (opening a row, showing the stream card) one already read
     // is read again too, so joins and a new class size show (#3584); the old counts stay shown
-    // until the new ones land, and a failed re-read keeps them.
+    // until the new ones land, and a failed re-read keeps them (and says that it failed).
     const ensureSummary = useCallback(
         (classroom, { refresh = false } = {}) => {
             const id = classroom.classroomId;
@@ -2139,7 +2364,7 @@ const TeacherAssignmentBoard = ({
             const settle = (data) => {
                 let next;
                 if (data) next = { data };
-                else next = old ? { data: old } : { failed: true };
+                else next = old ? { data: old, failed: true } : { failed: true };
                 summariesRef.current = { ...summariesRef.current, [id]: next };
                 setSummaries((prev) => ({ ...prev, [id]: next }));
             };
@@ -2149,17 +2374,36 @@ const TeacherAssignmentBoard = ({
         },
         [onLoadAssignmentSummary],
     );
+    const paneTitleRef = useRef(null);
+    // react-modal moves the focus on Tab by itself in Safari, from the list of what Tab stops at. The title is not
+    // on it, so the focus would go to the top of the screen: from the title, go to the first button on the right.
+    const handlePaneTitleKeyDown = useCallback((e) => {
+        if (e.key !== 'Tab') return;
+        e.stopPropagation();
+        const button = !e.shiftKey && e.currentTarget.closest('[role="region"]').querySelector('button');
+        if (!button) return;
+        e.preventDefault();
+        button.focus();
+    }, []);
     const openIdRef = useRef(openId);
     openIdRef.current = openId;
     const handleToggleRow = useCallback(
         (classroom) => {
             const id = classroom.classroomId;
+            if (hasPane) {
+                chooseRow(id);
+                // Another row: read below, when it comes on the right. The same one: read again, and go to it.
+                if (id !== shownId) return;
+                ensureSummary(classroom, { refresh: true });
+                if (paneTitleRef.current) paneTitleRef.current.focus();
+                return;
+            }
             const opening = openIdRef.current !== id;
             openIdRef.current = opening ? id : null;
-            setOpenId(opening ? id : null);
+            setChosen({ id, folded: !opening });
             if (opening) ensureSummary(classroom, { refresh: true });
         },
-        [ensureSummary],
+        [ensureSummary, chooseRow, hasPane, shownId],
     );
     // Stream entries open their assignment on［授業］: an active one as the open
     // row, an archived one in the expanded archived section (its［復元］).
@@ -2189,7 +2433,6 @@ const TeacherAssignmentBoard = ({
     const dayKey = dayRef.current;
     const handleChooseOther = useCallback(() => setTab('classwork'), [setTab]);
     const check = tab === 'stream' ? classCheckSummary(group, classrooms, archivedClassrooms) : null;
-    const isOneColumn = useMediaQuery(ONE_COLUMN_QUERY);
     // 返却は［メンバー］で行う（クラス一覧の「確認が必要な課題」と同じ行き先）。
     const handleOpenUnreturned = useCallback(
         (classroomId) => onSelectClassroom(classroomId, { tab: 'members' }),
@@ -2207,7 +2450,7 @@ const TeacherAssignmentBoard = ({
         const wasShown = settingsShownRef.current;
         settingsShownRef.current = showSettings;
         if (!wasShown || showSettings) return;
-        const open = openId ? classrooms.find((c) => c.classroomId === openId) : null;
+        const open = hasPane ? tab === 'classwork' && shown : openRow;
         if (open) ensureSummary(open, { refresh: true });
         if (current && current.classroom.classroomId !== openId) {
             ensureSummary(current.classroom, { refresh: true });
@@ -2216,11 +2459,24 @@ const TeacherAssignmentBoard = ({
     }, [showSettings]);
     // ［⛶ 全画面で映す］opens the assignment on its［⛶ 映す］screen (join code + seats + counts,
     // #1961): the same screen as the assignment detail's, not a join-code-only one.
+    // It becomes the chosen one, so after closing the screen［授業］does not show the join code of another (D3).
     const handleProjectCurrent = useCallback(
-        (classroom) => onSelectClassroom(classroom.classroomId, { project: true }),
-        [onSelectClassroom],
+        (classroom) => {
+            chooseRow(classroom.classroomId);
+            onSelectClassroom(classroom.classroomId, { project: true });
+        },
+        [chooseRow, onSelectClassroom],
     );
     const [scrollTargetId, setScrollTargetId] = useState(null);
+    // A row in a closed「これからの課題」is not drawn, so it could not be brought into view.
+    const revealRow = useCallback(
+        (id) => {
+            const closed = sections.find((s) => s.later.some((c) => c.classroomId === id));
+            if (closed) setClosedLater((prev) => ({ ...prev, [closed.topic || '']: false }));
+            setScrollTargetId(`classroom-board-row-${id}`);
+        },
+        [sections],
+    );
     const handleOpenStreamEvent = useCallback(
         (event) => {
             const target = event.classroom;
@@ -2229,14 +2485,12 @@ const TeacherAssignmentBoard = ({
                 setShowArchived(true);
                 setScrollTargetId(`classroom-board-archived-row-${target.classroomId}`);
             } else {
-                // A row in a closed「これからの課題」is not drawn, so it could not be brought into view.
-                const closed = sections.find((s) => s.later.some((c) => c.classroomId === target.classroomId));
-                if (closed) setClosedLater((prev) => ({ ...prev, [closed.topic || '']: false }));
-                if (openId !== target.classroomId) handleToggleRow(target);
-                setScrollTargetId(`classroom-board-row-${target.classroomId}`);
+                revealRow(target.classroomId);
+                if (hasPane) chooseRow(target.classroomId);
+                else if (openId !== target.classroomId) handleToggleRow(target);
             }
         },
-        [setTab, openId, handleToggleRow, sections],
+        [setTab, openId, handleToggleRow, revealRow, chooseRow, hasPane],
     );
     // 作れた・もうあったなら、授業の一覧に戻って知らせ、作った中のいちばん前の時間の行を開く（#6000）。
     // 1 つも作れなければ画面とエラーを残す。
@@ -2264,25 +2518,43 @@ const TeacherAssignmentBoard = ({
         if (el && typeof el.scrollIntoView === 'function') el.scrollIntoView({ block: 'nearest' });
         setScrollTargetId(null);
     }, [scrollTargetId]);
-    // Once on mount: load the reopened row's counts, bring it into view and tell the
-    // parent it was used (so the next visit from elsewhere does not open it again).
+    // Once on mount: tell the parent that the row was opened (so the next visit from elsewhere does not open it
+    // again), and on a narrow window bring it into view.
     useEffect(() => {
-        if (!initialOpenId) return;
-        const classroom = classrooms.find((c) => c.classroomId === initialOpenId);
-        if (classroom) {
-            ensureSummary(classroom);
-            setScrollTargetId(`classroom-board-row-${initialOpenId}`);
+        if (initialOpenId && onInitialOpenUsed) onInitialOpenUsed();
+        if (openRow && initialOpenId) setScrollTargetId(`classroom-board-row-${openId}`);
+        // Mount only, not again when the props change.
+    }, []);
+    // On a narrow window, the row that was already open on mount is read when［授業］is first shown, not on the
+    // stream (B10). After a hide (#3254) the counts already read are used as they are.
+    const unreadRowRef = useRef(openRow ? { id: openId, refresh: !!initialOpenId || !!(kept && kept.isLeft) } : null);
+    useEffect(() => {
+        const unread = unreadRowRef.current;
+        if (tab !== 'classwork' || !unread) return;
+        unreadRowRef.current = null;
+        if (openId === unread.id) ensureSummary(openRow, { refresh: unread.refresh });
+        // Only when the tab changes: a row pressed later is read by the press.
+    }, [tab]);
+    // The one on the right is read when it comes there, and when［授業］is opened again (D3・D4).
+    // Back from the editor (#3254), the counts already read are used as they are.
+    const isPaneTab = hasPane && tab === 'classwork';
+    const isShownAgainRef = useRef(!!kept && !kept.isLeft && !initialOpenId);
+    useEffect(() => {
+        if (isPaneTab) ensureSummary(shown, { refresh: !isShownAgainRef.current });
+        isShownAgainRef.current = false;
+    }, [isPaneTab, shownId, dayKey, ensureSummary]);
+    // The window crossed the width of one column (D7): what is on the right becomes the open row, also when it
+    // was shown by itself; a row that was closed comes back on the right.
+    const wasOneColumnRef = useRef(isOneColumn);
+    useLayoutEffect(() => {
+        if (wasOneColumnRef.current === isOneColumn) return;
+        wasOneColumnRef.current = isOneColumn;
+        if (!isOneColumn) setChosen((prev) => ({ ...prev, folded: false }));
+        else if (tab === 'classwork' && shownId) {
+            chooseRow(shownId);
+            setScrollTargetId(`classroom-board-row-${shownId}`);
         }
-        if (onInitialOpenUsed) onInitialOpenUsed();
-        // Mount only: the row is opened once, not again when the props change.
-    }, []);
-    // Once on mount: the row kept open through a hide (#3254) whose counts were still loading
-    // then (dropped above) is read again; counts already read are used as they are.
-    useEffect(() => {
-        const classroom = openId ? classrooms.find((c) => c.classroomId === openId) : null;
-        if (classroom) ensureSummary(classroom);
-        // Mount only, like the open-once row above.
-    }, []);
+    }, [isOneColumn]);
     const handleRenameTopic = useCallback(
         (name, to) => onUpdateGroupTopics(group.groupId, { action: 'rename', name, to }),
         [onUpdateGroupTopics, group.groupId],
@@ -2331,7 +2603,8 @@ const TeacherAssignmentBoard = ({
     // 今日の課題と、いま開いている生徒がいる課題を、合わせて BOARD_SUMMARY_MAX 件まで。
     // 一覧のほかの行は、これまでどおり開いたときに読む。［いまの様子］の 30 秒ごとの読み直しでは読まない。
     useEffect(() => {
-        if (presence.readFor !== 'classwork' || tab !== 'classwork') return;
+        // 右に 1 件を出す広い画面では、その 1 件だけを読む（上）。行に出す「いま N 人」は presence の値。
+        if (hasPane || presence.readFor !== 'classwork' || tab !== 'classwork') return;
         boardSummaryTargets(classrooms, presence.seats, boardToday ? boardToday.classroom : null).forEach(
             (classroom) => ensureSummary(classroom, { refresh: true }),
         );
@@ -2479,6 +2752,12 @@ const TeacherAssignmentBoard = ({
     useLayoutEffect(() => {
         if (onPlaceChange) onPlaceChange({ place });
     }, [onPlaceChange, place]);
+    // The row of the one on the right is brought into sight when it changes or the list is shown again (D6);
+    // not when the teacher closes「これからの課題」or scrolls.
+    const isPaneDrawn = isPaneTab && !place;
+    useEffect(() => {
+        if (isPaneDrawn) revealRow(shownId);
+    }, [isPaneDrawn, shownId]);
     useImperativeHandle(
         navRef,
         () => ({
@@ -2539,28 +2818,45 @@ const TeacherAssignmentBoard = ({
         );
     }
 
+    const renderDetail = (classroom) => (
+        <AssignmentDetail
+            classroom={classroom}
+            downloadingId={downloadingId}
+            downloadProgress={downloadProgress}
+            inPane={hasPane}
+            isCurrent={boardCurrentId === classroom.classroomId}
+            isLoading={isLoading}
+            nowCount={nowCounts[classroom.classroomId] || 0}
+            summary={summaries[classroom.classroomId]}
+            onDownloadAssignment={handleDownloadAssignment}
+            onSelectClassroom={onSelectClassroom}
+            onShowFullscreen={handleProjectCurrent}
+            onShowGrading={onShowAssignmentGrading}
+        />
+    );
+
     // 課題の行（今日・過ぎた課題と「これからの課題」の両方で使う）。
     const renderRow = (classroom) => (
         <AssignmentRow
             key={classroom.classroomId}
             classroom={classroom}
-            downloadingId={downloadingId}
-            downloadProgress={downloadProgress}
             isLoading={isLoading}
             isOpen={openId === classroom.classroomId}
+            isSelected={shownId === classroom.classroomId}
             isCurrent={boardCurrentId === classroom.classroomId}
             isToday={pinnedId === classroom.classroomId}
             nowCount={nowCounts[classroom.classroomId] || 0}
             summary={summaries[classroom.classroomId]}
             topics={topics}
-            onDownloadAssignment={handleDownloadAssignment}
-            onSelectClassroom={onSelectClassroom}
+            paneId={hasPane ? PANE_ID : null}
             onShare={shared ? shared.handleOpenShareFor : null}
             onToggle={handleToggleRow}
             onTogglePin={onUpdateGroup && onMakeToday ? handleTogglePin : null}
             onUpdateAssignmentMeta={onUpdateAssignmentMeta}
             standardNumber={standardMarks[classroom.classroomId]}
-        />
+        >
+            {openId === classroom.classroomId ? renderDetail(classroom) : null}
+        </AssignmentRow>
     );
 
     const renderStream = () => {
@@ -2681,6 +2977,350 @@ const TeacherAssignmentBoard = ({
         );
     };
 
+    // R2: 主ボタンは［＋ 作成 ▾］1 つ。作り方は毎回選んでもらう（先生ごとに
+    // 使う作り方が違うため決め打ちしない）。まれな一括 DL は⋮へ。
+    const renderHeader = () => (
+        <div className={styles.boardHeader}>
+            <BoardMenu
+                buttonClassName={styles.primaryButton}
+                disabled={isLoading}
+                label={
+                    <FormattedMessage
+                        defaultMessage="+ Create ▾"
+                        description="Create menu button on the classwork tab (Google Classroom style)"
+                        id="gui.classroom.board.createMenu"
+                    />
+                }
+                testId={CREATE_MENU_TEST_ID}
+            >
+                {(close) => (
+                    <React.Fragment>
+                        <BoardMenuItem
+                            close={close}
+                            testId="classroom-board-create"
+                            onSelect={handleToggleInlineCreate}
+                        >
+                            <span aria-hidden="true" className={styles.boardMenuIcon}>
+                                {'✎'}
+                            </span>
+                            <FormattedMessage
+                                defaultMessage="Assignment"
+                                description="Create menu item: a new assignment"
+                                id="gui.classroom.board.createAssignmentItem"
+                            />
+                        </BoardMenuItem>
+                        <BoardMenuItem
+                            close={close}
+                            testId="classroom-board-create-lesson"
+                            onSelect={handleOpenLessonCreate}
+                        >
+                            <span aria-hidden="true" className={styles.boardMenuIcon}>
+                                {'★'}
+                            </span>
+                            <FormattedMessage
+                                defaultMessage="Lesson"
+                                description="Create menu item: a new assignment with a lesson (the lesson panel opens)"
+                                id="gui.classroom.board.createLessonItem"
+                            />
+                        </BoardMenuItem>
+                        {onCreateFromStandard ? (
+                            <BoardMenuItem
+                                close={close}
+                                testId="classroom-board-create-standard"
+                                onSelect={handleOpenStandard}
+                            >
+                                <span aria-hidden="true" className={styles.boardMenuIcon}>
+                                    {'📘'}
+                                </span>
+                                {intl.formatMessage(standardMessages.crumb)}
+                            </BoardMenuItem>
+                        ) : null}
+                        <BoardMenuItem close={close} testId="classroom-board-reuse" onSelect={handleToggleReuse}>
+                            <span aria-hidden="true" className={styles.boardMenuIcon}>
+                                {'⇄'}
+                            </span>
+                            <FormattedMessage
+                                defaultMessage="Reuse an assignment"
+                                description="Button on the board to reuse (duplicate) an existing assignment"
+                                id="gui.classroom.board.reuse"
+                            />
+                        </BoardMenuItem>
+                        {shared ? (
+                            <BoardMenuItem
+                                close={close}
+                                testId="classroom-board-shared-catalog"
+                                onSelect={shared.handleOpenCatalog}
+                            >
+                                <span aria-hidden="true" className={styles.boardMenuIcon}>
+                                    {'⌕'}
+                                </span>
+                                <FormattedMessage
+                                    defaultMessage="Find in みんなの課題"
+                                    description="Button that opens the shared assignment catalog"
+                                    id="gui.classroom.shared.openCatalog"
+                                />
+                            </BoardMenuItem>
+                        ) : null}
+                        {shared ? (
+                            <BoardMenuItem
+                                close={close}
+                                testId="classroom-board-passcode-import"
+                                onSelect={shared.handleOpenPasscodeImport}
+                            >
+                                <span aria-hidden="true" className={styles.boardMenuIcon}>
+                                    {'#'}
+                                </span>
+                                <FormattedMessage
+                                    defaultMessage="Import by passcode"
+                                    description="Button that opens the passcode import step"
+                                    id="gui.classroom.shared.passcodeImport"
+                                />
+                            </BoardMenuItem>
+                        ) : null}
+                        {/* 作り方｜トピック を線で 2 つに分ける（Q8・#1960）。 */}
+                        <hr className={styles.boardMenuSeparator} />
+                        <BoardMenuItem
+                            close={close}
+                            testId="classroom-board-create-topic"
+                            onSelect={handleOpenTopicDialog}
+                        >
+                            <span aria-hidden="true" className={styles.boardMenuIcon}>
+                                {'≡'}
+                            </span>
+                            <FormattedMessage
+                                defaultMessage="Topic"
+                                description="Label of the topic selector on an assignment row"
+                                id="gui.classroom.board.topicLabel"
+                            />
+                        </BoardMenuItem>
+                    </React.Fragment>
+                )}
+            </BoardMenu>
+            {hasPane ? (
+                // 行の授業日の見出し（R1）。行の中の見えないラベルと重ねて読まない。
+                <span aria-hidden="true" className={styles.boardHeaderDate}>
+                    <FormattedMessage
+                        defaultMessage="Lesson date"
+                        description="Label of the lesson date on an assignment row"
+                        id="gui.classroom.board.lessonDateLabel"
+                    />
+                </span>
+            ) : null}
+            {onDownloadClassAll ? (
+                <div className={styles.boardHeaderEnd}>
+                    <BoardMenu
+                        alignRight
+                        ariaLabel={intl.formatMessage({
+                            defaultMessage: 'More',
+                            description: 'Accessible name of the ⋮ menu on the classwork tab',
+                            id: 'gui.classroom.board.moreMenu',
+                        })}
+                        buttonClassName={styles.boardKebab}
+                        label="⋮"
+                        testId="classroom-board-more-menu"
+                    >
+                        {(close) => (
+                            <BoardMenuItem
+                                close={close}
+                                disabled={isLoading || !!downloadProgress}
+                                testId="classroom-board-download-class"
+                                onSelect={handleDownloadClassAll}
+                            >
+                                {downloadProgress ? (
+                                    `${downloadProgress.current}/${downloadProgress.total}`
+                                ) : (
+                                    <FormattedMessage
+                                        defaultMessage="Download all submissions"
+                                        description="Button that downloads every assignment's submissions as one zip"
+                                        id="gui.classroom.board.downloadClass"
+                                    />
+                                )}
+                            </BoardMenuItem>
+                        )}
+                    </BoardMenu>
+                </div>
+            ) : null}
+        </div>
+    );
+
+    // R6: only this list frame scrolls (its length follows the number of
+    // assignments); the tabs and［＋ 作成 ▾］stay visible above it, and the
+    // legend stays visible below it, outside the frame (#3582).
+    const renderList = () => (
+        <>
+            <div className={styles.boardList} data-testid="classroom-board-list">
+                {/* No assignment yet (#3430): a class with only topics has empty topic sections,
+                and is still empty. */}
+                {!classroomsLoaded && classrooms.length === 0 ? (
+                    <BoardLoading status testId="classroom-board-list-loading" />
+                ) : classrooms.length === 0 ? (
+                    <div className={styles.boardEmptyBox}>
+                        <p className={styles.boardEmpty} data-testid="classroom-board-empty">
+                            <FormattedMessage
+                                defaultMessage={'No assignments yet. Choose "+ Create" → "Assignment" to add one.'}
+                                description="Empty state of the assignment board"
+                                id="gui.classroom.board.empty"
+                            />
+                        </p>
+                        {onCreateFromStandard ? (
+                            <EmptyStandardHint
+                                isLoading={isLoading}
+                                testId="classroom-board-empty-standard"
+                                onOpen={handleOpenStandard}
+                            />
+                        ) : null}
+                    </div>
+                ) : null}
+                {sections.map((section) => (
+                    <div
+                        key={section.topic || '__none__'}
+                        className={styles.boardSection}
+                        data-testid={`classroom-board-section-${section.topic || 'none'}`}
+                    >
+                        <TopicHeading
+                            isLoading={isLoading}
+                            standard={isStandardTopicSection(section)}
+                            topic={section.topic}
+                            onRemove={handleRemoveTopic}
+                            onRename={handleRenameTopic}
+                        />
+                        {section.current.length > 0 ? (
+                            <ul className={styles.boardRows}>{section.current.map(renderRow)}</ul>
+                        ) : null}
+                        {section.later.length > 0 ? (
+                            <LaterHeading
+                                count={section.later.length}
+                                isOpen={!closedLater[section.topic || '']}
+                                topicKey={section.topic || ''}
+                                onToggle={handleToggleLater}
+                            />
+                        ) : null}
+                        {section.later.length > 0 && !closedLater[section.topic || ''] ? (
+                            <ul
+                                className={styles.boardRows}
+                                data-testid={`classroom-board-later-list-${section.topic || 'none'}`}
+                            >
+                                {section.later.map(renderRow)}
+                            </ul>
+                        ) : null}
+                    </div>
+                ))}
+                {archivedRows.length > 0 ? (
+                    <div className={styles.boardSection} data-testid="classroom-board-archived-section">
+                        <button
+                            className={styles.archivedToggle}
+                            data-testid="classroom-board-archived-toggle"
+                            type="button"
+                            onClick={handleToggleArchived}
+                        >
+                            {showArchived ? '▼ ' : '▶ '}
+                            {intl.formatMessage(
+                                {
+                                    defaultMessage: 'Archived assignments ({count})',
+                                    description: 'Toggle of the archived assignments section on the board',
+                                    id: 'gui.classroom.board.archivedToggle',
+                                },
+                                { count: archivedRows.length },
+                            )}
+                        </button>
+                        {showArchived ? (
+                            <ul className={styles.boardRows} data-testid="classroom-board-archived-list">
+                                {archivedRows.map((classroom) => (
+                                    <li
+                                        key={classroom.classroomId}
+                                        className={styles.boardRow}
+                                        data-testid={`classroom-board-archived-row-${classroom.classroomId}`}
+                                    >
+                                        <span className={styles.boardRowMain}>
+                                            <span className={styles.boardRowName}>
+                                                {classroom.assignmentName || classroom.className}
+                                            </span>
+                                            <span className={styles.boardRowCode}>
+                                                {classroom.expiresAt
+                                                    ? intl.formatMessage(
+                                                          {
+                                                              defaultMessage: 'Kept until {date}',
+                                                              description:
+                                                                  'Retention deadline shown on an archived assignment row',
+                                                              id: 'gui.classroom.board.archivedExpires',
+                                                          },
+                                                          {
+                                                              date: formatRetentionDate(intl, classroom.expiresAt),
+                                                          },
+                                                      )
+                                                    : null}
+                                            </span>
+                                        </span>
+                                        <button
+                                            className={styles.reuseRowCopy}
+                                            data-classroom-id={classroom.classroomId}
+                                            data-testid={`classroom-board-restore-${classroom.classroomId}`}
+                                            disabled={isLoading}
+                                            type="button"
+                                            onClick={handleRestore}
+                                        >
+                                            <FormattedMessage
+                                                defaultMessage="Restore"
+                                                description="Button that restores an archived assignment"
+                                                id="gui.classroom.board.restore"
+                                            />
+                                        </button>
+                                    </li>
+                                ))}
+                            </ul>
+                        ) : null}
+                    </div>
+                ) : null}
+            </div>
+            {sections.length > 0 && (onUpdateGroup || onLoadGroupPresence) ? (
+                // R5: 📌 と「いま N 人」の意味を一覧の下に書く（#2989）。枠の外に置き、
+                // 一覧がスクロールしても見えたままにする（#3582）。
+                <p className={styles.boardLegend} data-testid="classroom-board-legend">
+                    {onUpdateGroup ? (
+                        <span>
+                            <FormattedMessage {...pinMessages.legendPin} />
+                        </span>
+                    ) : null}
+                    {onLoadGroupPresence ? (
+                        <span>
+                            <FormattedMessage {...pinMessages.legendNow} />
+                        </span>
+                    ) : null}
+                </p>
+            ) : null}
+        </>
+    );
+
+    const renderPane = () => (
+        <div
+            aria-labelledby={PANE_TITLE_ID}
+            className={classNames(styles.listDetailBody, styles.boardPane)}
+            data-testid="classroom-board-pane"
+            id={PANE_ID}
+            key={shownId}
+            role="region"
+        >
+            <div className={styles.boardPaneHeading}>
+                <h3
+                    className={styles.boardPaneTitle}
+                    data-testid="classroom-board-pane-title"
+                    id={PANE_TITLE_ID}
+                    ref={paneTitleRef}
+                    tabIndex={-1}
+                    onKeyDown={handlePaneTitleKeyDown}
+                >
+                    {shown.assignmentName || shown.className}
+                </h3>
+                {boardCurrentId === shownId ? (
+                    <span className={styles.boardRowCurrentMark} data-testid="classroom-board-pane-current-mark">
+                        <FormattedMessage {...todayMessages.title} />
+                    </span>
+                ) : null}
+            </div>
+            {renderDetail(shown)}
+        </div>
+    );
+
     return (
         <TeacherScreen
             breadcrumbs={
@@ -2692,169 +3332,7 @@ const TeacherAssignmentBoard = ({
             tabs={tabs}
             testId="classroom-board"
         >
-            {!subView && (
-                <React.Fragment>
-                    {tab === 'classwork' ? (
-                        // R2: 主ボタンは［＋ 作成 ▾］1 つ。作り方は毎回選んでもらう（先生ごとに
-                        // 使う作り方が違うため決め打ちしない）。まれな一括 DL は⋮へ。
-                        <div className={styles.boardHeader}>
-                            <BoardMenu
-                                buttonClassName={styles.primaryButton}
-                                disabled={isLoading}
-                                label={
-                                    <FormattedMessage
-                                        defaultMessage="+ Create ▾"
-                                        description="Create menu button on the classwork tab (Google Classroom style)"
-                                        id="gui.classroom.board.createMenu"
-                                    />
-                                }
-                                testId={CREATE_MENU_TEST_ID}
-                            >
-                                {(close) => (
-                                    <React.Fragment>
-                                        <BoardMenuItem
-                                            close={close}
-                                            testId="classroom-board-create"
-                                            onSelect={handleToggleInlineCreate}
-                                        >
-                                            <span aria-hidden="true" className={styles.boardMenuIcon}>
-                                                {'✎'}
-                                            </span>
-                                            <FormattedMessage
-                                                defaultMessage="Assignment"
-                                                description="Create menu item: a new assignment"
-                                                id="gui.classroom.board.createAssignmentItem"
-                                            />
-                                        </BoardMenuItem>
-                                        <BoardMenuItem
-                                            close={close}
-                                            testId="classroom-board-create-lesson"
-                                            onSelect={handleOpenLessonCreate}
-                                        >
-                                            <span aria-hidden="true" className={styles.boardMenuIcon}>
-                                                {'★'}
-                                            </span>
-                                            <FormattedMessage
-                                                defaultMessage="Lesson"
-                                                description="Create menu item: a new assignment with a lesson (the lesson panel opens)"
-                                                id="gui.classroom.board.createLessonItem"
-                                            />
-                                        </BoardMenuItem>
-                                        {onCreateFromStandard ? (
-                                            <BoardMenuItem
-                                                close={close}
-                                                testId="classroom-board-create-standard"
-                                                onSelect={handleOpenStandard}
-                                            >
-                                                <span aria-hidden="true" className={styles.boardMenuIcon}>
-                                                    {'📘'}
-                                                </span>
-                                                {intl.formatMessage(standardMessages.crumb)}
-                                            </BoardMenuItem>
-                                        ) : null}
-                                        <BoardMenuItem
-                                            close={close}
-                                            testId="classroom-board-reuse"
-                                            onSelect={handleToggleReuse}
-                                        >
-                                            <span aria-hidden="true" className={styles.boardMenuIcon}>
-                                                {'⇄'}
-                                            </span>
-                                            <FormattedMessage
-                                                defaultMessage="Reuse an assignment"
-                                                description="Button on the board to reuse (duplicate) an existing assignment"
-                                                id="gui.classroom.board.reuse"
-                                            />
-                                        </BoardMenuItem>
-                                        {shared ? (
-                                            <BoardMenuItem
-                                                close={close}
-                                                testId="classroom-board-shared-catalog"
-                                                onSelect={shared.handleOpenCatalog}
-                                            >
-                                                <span aria-hidden="true" className={styles.boardMenuIcon}>
-                                                    {'⌕'}
-                                                </span>
-                                                <FormattedMessage
-                                                    defaultMessage="Find in みんなの課題"
-                                                    description="Button that opens the shared assignment catalog"
-                                                    id="gui.classroom.shared.openCatalog"
-                                                />
-                                            </BoardMenuItem>
-                                        ) : null}
-                                        {shared ? (
-                                            <BoardMenuItem
-                                                close={close}
-                                                testId="classroom-board-passcode-import"
-                                                onSelect={shared.handleOpenPasscodeImport}
-                                            >
-                                                <span aria-hidden="true" className={styles.boardMenuIcon}>
-                                                    {'#'}
-                                                </span>
-                                                <FormattedMessage
-                                                    defaultMessage="Import by passcode"
-                                                    description="Button that opens the passcode import step"
-                                                    id="gui.classroom.shared.passcodeImport"
-                                                />
-                                            </BoardMenuItem>
-                                        ) : null}
-                                        {/* 作り方｜トピック を線で 2 つに分ける（Q8・#1960）。 */}
-                                        <hr className={styles.boardMenuSeparator} />
-                                        <BoardMenuItem
-                                            close={close}
-                                            testId="classroom-board-create-topic"
-                                            onSelect={handleOpenTopicDialog}
-                                        >
-                                            <span aria-hidden="true" className={styles.boardMenuIcon}>
-                                                {'≡'}
-                                            </span>
-                                            <FormattedMessage
-                                                defaultMessage="Topic"
-                                                description="Label of the topic selector on an assignment row"
-                                                id="gui.classroom.board.topicLabel"
-                                            />
-                                        </BoardMenuItem>
-                                    </React.Fragment>
-                                )}
-                            </BoardMenu>
-                            {onDownloadClassAll ? (
-                                <div className={styles.boardHeaderEnd}>
-                                    <BoardMenu
-                                        alignRight
-                                        ariaLabel={intl.formatMessage({
-                                            defaultMessage: 'More',
-                                            description: 'Accessible name of the ⋮ menu on the classwork tab',
-                                            id: 'gui.classroom.board.moreMenu',
-                                        })}
-                                        buttonClassName={styles.boardKebab}
-                                        label="⋮"
-                                        testId="classroom-board-more-menu"
-                                    >
-                                        {(close) => (
-                                            <BoardMenuItem
-                                                close={close}
-                                                disabled={isLoading || !!downloadProgress}
-                                                testId="classroom-board-download-class"
-                                                onSelect={handleDownloadClassAll}
-                                            >
-                                                {downloadProgress ? (
-                                                    `${downloadProgress.current}/${downloadProgress.total}`
-                                                ) : (
-                                                    <FormattedMessage
-                                                        defaultMessage="Download all submissions"
-                                                        description="Button that downloads every assignment's submissions as one zip"
-                                                        id="gui.classroom.board.downloadClass"
-                                                    />
-                                                )}
-                                            </BoardMenuItem>
-                                        )}
-                                    </BoardMenu>
-                                </div>
-                            ) : null}
-                        </div>
-                    ) : null}
-                </React.Fragment>
-            )}
+            {!subView && tab === 'classwork' && !hasPane ? renderHeader() : null}
             {!subView && tab === 'stream' ? renderStream() : null}
             {showTopicDialog ? (
                 <TopicAddDialog isLoading={isLoading} onAdd={handleAddTopic} onCancel={handleCloseTopicDialog} />
@@ -3180,157 +3658,18 @@ const TeacherAssignmentBoard = ({
                     studentCount={group.studentCount}
                     onOpenSeat={handleOpenSeat}
                 />
-            ) : (
-                // R6: only this list frame scrolls (its length follows the number of
-                // assignments); the tabs and［＋ 作成 ▾］stay visible above it, and the
-                // legend stays visible below it, outside the frame (#3582).
-                <>
-                    <div className={styles.boardList} data-testid="classroom-board-list">
-                        {/* No assignment yet (#3430): a class with only topics has empty topic sections,
-                        and is still empty. */}
-                        {!classroomsLoaded && classrooms.length === 0 ? (
-                            <BoardLoading status testId="classroom-board-list-loading" />
-                        ) : classrooms.length === 0 ? (
-                            <div className={styles.boardEmptyBox}>
-                                <p className={styles.boardEmpty} data-testid="classroom-board-empty">
-                                    <FormattedMessage
-                                        defaultMessage={
-                                            'No assignments yet. Choose "+ Create" → "Assignment" to add one.'
-                                        }
-                                        description="Empty state of the assignment board"
-                                        id="gui.classroom.board.empty"
-                                    />
-                                </p>
-                                {onCreateFromStandard ? (
-                                    <EmptyStandardHint
-                                        isLoading={isLoading}
-                                        testId="classroom-board-empty-standard"
-                                        onOpen={handleOpenStandard}
-                                    />
-                                ) : null}
-                            </div>
-                        ) : null}
-                        {sections.map((section) => (
-                            <div
-                                key={section.topic || '__none__'}
-                                className={styles.boardSection}
-                                data-testid={`classroom-board-section-${section.topic || 'none'}`}
-                            >
-                                <TopicHeading
-                                    isLoading={isLoading}
-                                    standard={isStandardTopicSection(section)}
-                                    topic={section.topic}
-                                    onRemove={handleRemoveTopic}
-                                    onRename={handleRenameTopic}
-                                />
-                                {section.current.length > 0 ? (
-                                    <ul className={styles.boardRows}>{section.current.map(renderRow)}</ul>
-                                ) : null}
-                                {section.later.length > 0 ? (
-                                    <LaterHeading
-                                        count={section.later.length}
-                                        isOpen={!closedLater[section.topic || '']}
-                                        topicKey={section.topic || ''}
-                                        onToggle={handleToggleLater}
-                                    />
-                                ) : null}
-                                {section.later.length > 0 && !closedLater[section.topic || ''] ? (
-                                    <ul
-                                        className={styles.boardRows}
-                                        data-testid={`classroom-board-later-list-${section.topic || 'none'}`}
-                                    >
-                                        {section.later.map(renderRow)}
-                                    </ul>
-                                ) : null}
-                            </div>
-                        ))}
-                        {archivedRows.length > 0 ? (
-                            <div className={styles.boardSection} data-testid="classroom-board-archived-section">
-                                <button
-                                    className={styles.archivedToggle}
-                                    data-testid="classroom-board-archived-toggle"
-                                    type="button"
-                                    onClick={handleToggleArchived}
-                                >
-                                    {showArchived ? '▼ ' : '▶ '}
-                                    {intl.formatMessage(
-                                        {
-                                            defaultMessage: 'Archived assignments ({count})',
-                                            description: 'Toggle of the archived assignments section on the board',
-                                            id: 'gui.classroom.board.archivedToggle',
-                                        },
-                                        { count: archivedRows.length },
-                                    )}
-                                </button>
-                                {showArchived ? (
-                                    <ul className={styles.boardRows} data-testid="classroom-board-archived-list">
-                                        {archivedRows.map((classroom) => (
-                                            <li
-                                                key={classroom.classroomId}
-                                                className={styles.boardRow}
-                                                data-testid={`classroom-board-archived-row-${classroom.classroomId}`}
-                                            >
-                                                <span className={styles.boardRowMain}>
-                                                    <span className={styles.boardRowName}>
-                                                        {classroom.assignmentName || classroom.className}
-                                                    </span>
-                                                    <span className={styles.boardRowCode}>
-                                                        {classroom.expiresAt
-                                                            ? intl.formatMessage(
-                                                                  {
-                                                                      defaultMessage: 'Kept until {date}',
-                                                                      description:
-                                                                          'Retention deadline shown on an archived assignment row',
-                                                                      id: 'gui.classroom.board.archivedExpires',
-                                                                  },
-                                                                  {
-                                                                      date: formatRetentionDate(
-                                                                          intl,
-                                                                          classroom.expiresAt,
-                                                                      ),
-                                                                  },
-                                                              )
-                                                            : null}
-                                                    </span>
-                                                </span>
-                                                <button
-                                                    className={styles.reuseRowCopy}
-                                                    data-classroom-id={classroom.classroomId}
-                                                    data-testid={`classroom-board-restore-${classroom.classroomId}`}
-                                                    disabled={isLoading}
-                                                    type="button"
-                                                    onClick={handleRestore}
-                                                >
-                                                    <FormattedMessage
-                                                        defaultMessage="Restore"
-                                                        description="Button that restores an archived assignment"
-                                                        id="gui.classroom.board.restore"
-                                                    />
-                                                </button>
-                                            </li>
-                                        ))}
-                                    </ul>
-                                ) : null}
-                            </div>
-                        ) : null}
+            ) : hasPane ? (
+                // The list on the left, the chosen assignment on the right (EPIC #5786). Without an
+                // assignment, and on a narrow window, only the list.
+                <div className={styles.listDetail}>
+                    <div className={styles.boardSide}>
+                        {renderHeader()}
+                        {renderList()}
                     </div>
-                    {sections.length > 0 && (onUpdateGroup || onLoadGroupPresence) ? (
-                        // R5: 📌 と「いま N 人」の意味を一覧の下に書く（#2989）。枠の外に置き、
-                        // 一覧がスクロールしても見えたままにする（#3582）。
-                        <p className={styles.boardLegend} data-testid="classroom-board-legend">
-                            {onUpdateGroup ? (
-                                <span>
-                                    <FormattedMessage {...pinMessages.legendPin} />
-                                </span>
-                            ) : null}
-                            {onLoadGroupPresence ? (
-                                <span>
-                                    <FormattedMessage {...pinMessages.legendNow} />
-                                </span>
-                            ) : null}
-                        </p>
-                    ) : null}
-                </>
+                    {renderPane()}
+                </div>
+            ) : (
+                renderList()
             )}
         </TeacherScreen>
     );
@@ -3383,11 +3722,14 @@ TeacherAssignmentBoard.propTypes = {
     onReuseAssignment: PropTypes.func.isRequired,
     onSelectClassroom: PropTypes.func.isRequired,
     onShowClassList: PropTypes.func.isRequired,
+    /** ［採点］ of the assignment on the right: `(classroomId)`. Without it there is no such button. */
+    onShowAssignmentGrading: PropTypes.func,
     /** ［採点］のタブ。このクラスの採点の画面を開く。 */
     onShowGrading: PropTypes.func,
     /**
-     * The open row and the counts read, kept by the container while class management is
-     * hidden (#3254): `hidden` is set by the container before the screen unmounts.
+     * The chosen assignment and the counts read, kept by the container while class management is
+     * hidden (#3254) or another screen of the class is open: `hidden` is set by the container
+     * before the screen unmounts.
      */
     rowMemory: PropTypes.shape({ hidden: PropTypes.bool, rows: PropTypes.object }),
     /** Which screen was open and what was typed in it, kept while hidden (#3243, `useHideStore`). */

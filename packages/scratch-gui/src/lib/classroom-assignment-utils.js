@@ -126,8 +126,9 @@ const moveItem = (items, from, to) => {
  * @param {number} [params.studentCount] - seats of the assignment
  * @param {?object} [params.assignment] - `assignment` of getAssignment (pages)
  * @param {number} [params.now] - current time (ms epoch)
- * @returns {{submitted: number, joined: number, joinedToday: number, capacity: number, descriptionLine: string}}
- *   summary. `joined` and `submitted` are of the whole unit; `joinedToday` is who entered today (`isEnteredToday`)
+ * @returns {{submitted: number, unreturned: number, joined: number, joinedToday: number, capacity: number,
+ *   descriptionLine: string}} summary. `joined` and `submitted` are of the whole unit; `joinedToday` is who entered
+ *   today (`isEnteredToday`); `unreturned` is counted as the server counts `unreturnedCount`
  */
 const summarizeAssignmentRow = ({ members, studentCount, assignment, now = Date.now() } = {}) => {
     const joined = (members || []).filter((m) => !m.left);
@@ -138,6 +139,7 @@ const summarizeAssignmentRow = ({ members, studentCount, assignment, now = Date.
         .filter(Boolean);
     return {
         submitted: joined.filter((m) => m.hasSubmission).length,
+        unreturned: joined.filter((m) => m.hasSubmission && m.submissionStatus !== 'returned').length,
         joined: joined.length,
         joinedToday: joined.filter((m) => isEnteredToday(m, now)).length,
         capacity: studentCount || 0,

@@ -159,7 +159,7 @@ describe('the class tabs in the purple header (#5832)', () => {
         expect(props.onBackToDashboard).toHaveBeenCalledTimes(1);
         setProps({ phase: 'teacher-dashboard', selectedClassroom: null });
         expect(tab('classwork')).toHaveAttribute('aria-selected', 'true');
-        expect(byTestId('classroom-board-row-toggle-c2')).toHaveAttribute('aria-expanded', 'true');
+        expect(byTestId('classroom-board-row-toggle-c2')).toHaveAttribute('aria-pressed', 'true');
     });
 
     test('［授業］goes to the list also when the assignment was opened from［いまの様子］', () => {
