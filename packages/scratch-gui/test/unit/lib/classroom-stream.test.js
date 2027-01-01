@@ -1,5 +1,5 @@
 /* eslint-env jest */
-import { buildStreamEvents, retentionSummary } from '../../../src/lib/classroom-stream.js';
+import { buildStreamEvents, classCheckSummary, retentionSummary } from '../../../src/lib/classroom-stream.js';
 
 const NOW = Date.parse('2026-10-25T00:00:00.000Z');
 const DAY = 24 * 60 * 60 * 1000;
@@ -147,5 +147,82 @@ describe('retentionSummary (the deadline card, #1960)', () => {
         expect(summary.expiring).toEqual([]);
         expect(summary.next.classroom.classroomId).toBe('far');
         expect(retentionSummary([assignment({ expiresAt: null })], [], NOW)).toEqual({ expiring: [], next: null });
+    });
+});
+
+describe('classCheckSummary (「確かめること」・#6001)', () => {
+    const NOW = Date.parse('2026-12-10T03:00:00.000Z');
+    const DAY = 24 * 60 * 60 * 1000;
+    const group = { groupId: 'g1', name: '技術' };
+    const days = (n) => new Date(NOW + n * DAY).toISOString();
+    const assignment = (classroomId, over = {}) => ({
+        classroomId,
+        groupId: 'g1',
+        status: 'active',
+        sortDate: days(-1),
+        expiresAt: days(60),
+        unreturnedCount: 0,
+        ...over,
+    });
+    const check = (classrooms, archived = []) => classCheckSummary(group, classrooms, archived, NOW);
+    const ids = (entries) => entries.map((e) => e.classroom.classroomId);
+
+    test('deadlines within 7 days, the soonest first, the archived ones too', () => {
+        const summary = check(
+            [assignment('six', { expiresAt: days(6) }), assignment('eight', { expiresAt: days(8) })],
+            [assignment('old', { status: 'archived', expiresAt: days(2), unreturnedCount: 5 })],
+        );
+        expect(ids(summary.expiring)).toEqual(['old', 'six']);
+        expect(summary.expiring.map((e) => e.archived)).toEqual([true, false]);
+        expect(summary.unreturned).toEqual([]);
+    });
+
+    test('not returned: the newest lesson first, the undecided ones last', () => {
+        const summary = check([
+            assignment('undecided', { unreturnedCount: 1, lessonDateUndecided: true, sortDate: days(0) }),
+            assignment('older', { unreturnedCount: 2, sortDate: days(-9) }),
+            assignment('newer', { unreturnedCount: 3, sortDate: days(-2) }),
+            assignment('done'),
+        ]);
+        expect(ids(summary.unreturned)).toEqual(['newer', 'older', 'undecided']);
+        expect(summary.unreturned.map((e) => e.count)).toEqual([3, 2, 1]);
+        expect(summary.hasUnknown).toBe(false);
+    });
+
+    test('an assignment with both is in both', () => {
+        const summary = check([assignment('both', { unreturnedCount: 4, expiresAt: days(3) })]);
+        expect(ids(summary.expiring)).toEqual(['both']);
+        expect(ids(summary.unreturned)).toEqual(['both']);
+    });
+
+    test('an expired assignment is in neither, and its unknown count does not matter', () => {
+        const summary = check([
+            assignment('expired', { unreturnedCount: 4, expiresAt: days(-1) }),
+            assignment('expired-unknown', { unreturnedCount: undefined, expiresAt: days(-1) }),
+        ]);
+        expect(summary.expiring).toEqual([]);
+        expect(summary.unreturned).toEqual([]);
+        expect(summary.hasUnknown).toBe(false);
+    });
+
+    test('an unknown count is told, alone or next to the others', () => {
+        const unknown = assignment('unknown', { unreturnedCount: undefined });
+        expect(check([unknown])).toMatchObject({ unreturned: [], hasUnknown: true });
+        expect(check([unknown, assignment('zero')])).toMatchObject({ unreturned: [], hasUnknown: true });
+        const mixed = check([unknown, assignment('some', { unreturnedCount: 2 })]);
+        expect(ids(mixed.unreturned)).toEqual(['some']);
+        expect(mixed.hasUnknown).toBe(true);
+    });
+
+    test('archived assignments and lessons (nothing to return) are not unknown', () => {
+        const summary = check(
+            [assignment('lesson', { unreturnedCount: undefined, hasLesson: true })],
+            [assignment('old', { status: 'archived', unreturnedCount: undefined })],
+        );
+        expect(summary.hasUnknown).toBe(false);
+    });
+
+    test('no assignment: nothing at all', () => {
+        expect(check([])).toEqual({ expiring: [], next: null, unreturned: [], hasUnknown: false });
     });
 });

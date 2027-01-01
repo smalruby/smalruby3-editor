@@ -6,9 +6,10 @@
  * topic / sort date, and a topic heading's ⋮ renames or removes the topic
  * (cascading to the assignments on the server).
  *
- * The stream (#1960・Q8・EPIC #5480) opens with the class's color band, then the one card of
- * today's assignment (the join code to show the class, with the full-screen display) across
- * the screen, then two columns: the deadline card on the left, the record of the class on the right.
+ * The stream (#1960・Q8・EPIC #5480・#6001): on the left the card of the class and 「確かめること」 (the
+ * deadlines and the assignments not returned), on the right the one card of today's assignment (the join
+ * code to show the class, with the full-screen display) and the record of the class. A narrow window has
+ * one column, with today's assignment on top.
  */
 import classNames from 'classnames';
 import PropTypes from 'prop-types';
@@ -18,7 +19,7 @@ import { NO_CLASS_WORK } from '../../containers/use-class-work.js';
 import useDocumentVisible from '../../containers/use-document-visible.js';
 import { useStandardIndex } from '../../containers/use-standard-source.js';
 import { DEFAULT_MESH_GROUP_LIMIT } from '../../lib/classroom-assignment-utils.js';
-import { classColorStyle } from '../../lib/classroom-class-color.js';
+import { classColorFor } from '../../lib/classroom-class-color.js';
 import { formatClassLabel } from '../../lib/classroom-class-label.js';
 import {
     currentEmptyReason,
@@ -35,7 +36,7 @@ import {
     standardTimeNumbers,
     standardUnitNames,
 } from '../../lib/classroom-standard-assignments.js';
-import { buildStreamEvents, retentionSummary } from '../../lib/classroom-stream.js';
+import { buildStreamEvents, classCheckSummary } from '../../lib/classroom-stream.js';
 import {
     boardSummaryTargets,
     nextLessonFrom,
@@ -49,6 +50,7 @@ import { isPostedToGoogle, usesGoogleClassroom } from '../../lib/classroom-today
 import isImeComposing from '../../lib/ime-composing.js';
 import { useHideStore, useKeptState } from '../../lib/kept-state.js';
 import { joinMeta } from '../../lib/text-separator.js';
+import useMediaQuery from '../../lib/use-media-query.js';
 import ClassroomToast from '../classroom-toast/classroom-toast.jsx';
 import { LoadingStatus, Skeleton } from '../loading/loading.jsx';
 import BoardMenu, { BoardMenuItem } from './board-menu.jsx';
@@ -1442,8 +1444,9 @@ const TodayAssignmentCard = ({
                         {suggested.assignmentName || suggested.className}
                     </button>
                     {standardChip}
+                </div>
+                <div className={styles.streamCardRow}>
                     <MakeTodayButton
-                        className={styles.streamCardButton}
                         classroom={suggested}
                         dataTestId="classroom-board-suggest-today"
                         disabled={isLoading}
@@ -1451,15 +1454,15 @@ const TodayAssignmentCard = ({
                         today={today}
                         variant="primary"
                     />
+                    <button
+                        className={styles.streamCardLink}
+                        data-testid="classroom-board-suggest-other"
+                        type="button"
+                        onClick={onChooseOther}
+                    >
+                        <FormattedMessage {...todayMessages.chooseOther} />
+                    </button>
                 </div>
-                <button
-                    className={styles.streamCardLink}
-                    data-testid="classroom-board-suggest-other"
-                    type="button"
-                    onClick={onChooseOther}
-                >
-                    <FormattedMessage {...todayMessages.chooseOther} />
-                </button>
             </section>
         );
     }
@@ -1657,99 +1660,166 @@ TodayAssignmentCard.propTypes = {
     today: todayShape.isRequired,
 };
 
+// 1023px 以下は左右に並べない（CSS の `.list-detail` と同じ幅）。
+const ONE_COLUMN_QUERY = '(max-width: 1023px)';
+
 /**
- * The deadline card of the stream (#1960・R4): red only when an assignment is deleted
- * within 7 days (each one opens like its stream entry); otherwise a grey line with the
- * next deadline.
+ * 「確かめること」 of the stream (#1960・R4・#6001): the assignments deleted automatically within 7 days, then
+ * the ones with submissions not returned. All of them are listed; one with both is listed twice.
  * @param {object} props - component props
- * @param {Function} props.onOpen - ({classroom, archived}) => void
- * @param {{expiring: Array<object>, next: ?object}} props.retention - from retentionSummary
+ * @param {object} props.check - from `classCheckSummary`
+ * @param {boolean} [props.loading] - the assignments have not arrived yet: says nothing about them
+ * @param {Function} props.onOpenExpiring - ({classroom, archived}) => void, opens it on［授業］
+ * @param {Function} props.onOpenUnreturned - (classroomId) => void, opens its［メンバー］
+ * @param {object} props.standardNumbers - classroomId → which session of the unit it is (`standardMarkNumbers`)
  * @returns {React.ReactElement} the card
  */
-const RetentionCard = ({ onOpen, retention }) => {
+const ClassCheckCard = ({ check, loading = false, onOpenExpiring, onOpenUnreturned, standardNumbers }) => {
     const intl = useIntl();
-    const handleOpen = useCallback(
-        (e) => {
-            const entry = retention.expiring[Number(e.currentTarget.dataset.index)];
-            if (entry) onOpen(entry);
-        },
-        [onOpen, retention],
+    const { expiring, hasUnknown, next, unreturned } = check;
+    const handleOpenExpiring = useCallback(
+        (e) => onOpenExpiring(expiring[Number(e.currentTarget.dataset.index)]),
+        [onOpenExpiring, expiring],
     );
-    const urgent = retention.expiring.length > 0;
+    const handleOpenUnreturned = useCallback(
+        (e) => onOpenUnreturned(e.currentTarget.dataset.classroomId),
+        [onOpenUnreturned],
+    );
+    const nameOf = (classroom) => {
+        const name = classroom.assignmentName || classroom.className || '';
+        const number = standardNumbers[classroom.classroomId];
+        if (!number) return name;
+        return intl.formatMessage(
+            {
+                defaultMessage: 'Session {number}: {name}',
+                description: 'Assignment in the "To check" card of the stream, with its session of the unit',
+                id: 'gui.classroom.board.checkName',
+            },
+            { name, number },
+        );
+    };
+    const isEmpty = expiring.length + unreturned.length === 0;
     return (
         <section
-            className={urgent ? styles.streamCardUrgent : styles.streamCard}
+            className={styles.streamCard}
             data-testid="classroom-board-retention-card"
-            data-urgent={urgent ? 'true' : 'false'}
+            data-urgent={expiring.length > 0 ? 'true' : 'false'}
         >
             <h3 className={styles.streamCardTitle}>
-                {urgent ? <span aria-hidden="true">{'⚠ '}</span> : null}
                 <FormattedMessage
-                    defaultMessage="Retention"
-                    description="Title of the stream card about assignments deleted automatically"
-                    id="gui.classroom.board.retentionTitle"
+                    defaultMessage="To check"
+                    description="Title of the stream card listing the assignments to be deleted soon and the ones not returned"
+                    id="gui.classroom.board.checkTitle"
                 />
             </h3>
-            {urgent ? (
-                <ul className={styles.streamCardList}>
-                    {retention.expiring.map((entry, index) => (
-                        <li key={entry.classroom.classroomId}>
+            {isEmpty ? null : (
+                <ul className={styles.checkList}>
+                    {expiring.map(({ classroom }, index) => (
+                        <li key={`expiring-${classroom.classroomId}`}>
                             <button
-                                className={styles.streamCardUrgentItem}
+                                className={styles.checkItem}
                                 data-index={index}
-                                data-testid={`classroom-board-retention-card-item-${entry.classroom.classroomId}`}
+                                data-testid={`classroom-board-retention-card-item-${classroom.classroomId}`}
+                                title={intl.formatMessage(
+                                    {
+                                        defaultMessage: '"{name}" is deleted on {date}',
+                                        description:
+                                            'Stream deadline card: an assignment deleted automatically within 7 days',
+                                        id: 'gui.classroom.board.retentionItem',
+                                    },
+                                    {
+                                        name: classroom.assignmentName || classroom.className,
+                                        date: formatShortDate(intl, classroom.expiresAt),
+                                    },
+                                )}
                                 type="button"
-                                onClick={handleOpen}
+                                onClick={handleOpenExpiring}
                             >
-                                <FormattedMessage
-                                    defaultMessage={'"{name}" is deleted on {date}'}
-                                    description="Stream deadline card: an assignment deleted automatically within 7 days"
-                                    id="gui.classroom.board.retentionItem"
-                                    values={{
-                                        name: entry.classroom.assignmentName || entry.classroom.className,
-                                        date: formatShortDate(intl, entry.classroom.expiresAt),
-                                    }}
-                                />
+                                <span className={styles.boardRowExpiryMark}>
+                                    <WarningIcon />
+                                    <FormattedMessage
+                                        defaultMessage="Kept until {date}"
+                                        description="Retention deadline shown on an archived assignment row"
+                                        id="gui.classroom.board.archivedExpires"
+                                        values={{ date: formatShortDate(intl, classroom.expiresAt) }}
+                                    />
+                                </span>
+                                <span className={styles.checkItemName}>{nameOf(classroom)}</span>
+                            </button>
+                        </li>
+                    ))}
+                    {unreturned.map(({ classroom, count }) => (
+                        <li key={`unreturned-${classroom.classroomId}`}>
+                            <button
+                                className={styles.checkItem}
+                                data-classroom-id={classroom.classroomId}
+                                data-testid={`classroom-board-check-unreturned-${classroom.classroomId}`}
+                                title={nameOf(classroom)}
+                                type="button"
+                                onClick={handleOpenUnreturned}
+                            >
+                                <span className={styles.reviewBandCount}>
+                                    <FormattedMessage
+                                        defaultMessage="Not returned {count}"
+                                        description="Number of submissions not returned yet, in the needs-review band of the class list"
+                                        id="gui.classroom.classList.reviewUnreturned"
+                                        values={{ count }}
+                                    />
+                                </span>
+                                <span className={styles.checkItemName}>{nameOf(classroom)}</span>
                             </button>
                         </li>
                     ))}
                 </ul>
-            ) : (
-                <React.Fragment>
-                    <p className={styles.streamCardMuted} data-testid="classroom-board-retention-card-none">
-                        <FormattedMessage
-                            defaultMessage="No assignment is deleted within 7 days."
-                            description="Stream deadline card when no assignment is deleted within 7 days"
-                            id="gui.classroom.board.retentionNone"
-                        />
-                    </p>
-                    {retention.next ? (
-                        <p className={styles.streamCardMuted} data-testid="classroom-board-retention-card-next">
-                            <FormattedMessage
-                                defaultMessage={'Next: "{name}" on {date}'}
-                                description="Stream deadline card: the next assignment deleted automatically (grey)"
-                                id="gui.classroom.board.retentionNext"
-                                values={{
-                                    name:
-                                        retention.next.classroom.assignmentName || retention.next.classroom.className,
-                                    // 次の保存期限は何か月も先のことがあるので、［授業］の行と同じ年つきにする（#4362）。
-                                    date: formatRetentionDate(intl, retention.next.classroom.expiresAt),
-                                }}
-                            />
-                        </p>
-                    ) : null}
-                </React.Fragment>
             )}
+            {loading && isEmpty ? <BoardLoading lines={1} testId="classroom-board-check-loading" /> : null}
+            {isEmpty && !hasUnknown && !loading ? (
+                <p className={styles.streamCardMuted} data-testid="classroom-board-retention-card-none">
+                    <FormattedMessage
+                        defaultMessage="Nothing to check."
+                        description="Stream card when no assignment is deleted soon and every submission has been returned"
+                        id="gui.classroom.board.checkNone"
+                    />
+                </p>
+            ) : null}
+            {hasUnknown ? (
+                <p className={styles.checkUnknown} data-testid="classroom-board-check-unknown">
+                    <FormattedMessage
+                        defaultMessage="Some assignments have an unknown number."
+                        description="Stream card when the number of submissions not returned is unknown for some assignments"
+                        id="gui.classroom.board.checkUnknown"
+                    />
+                </p>
+            ) : null}
+            {next && expiring.length === 0 ? (
+                <p className={styles.streamCardMuted} data-testid="classroom-board-retention-card-next">
+                    <FormattedMessage
+                        defaultMessage={'Next: "{name}" on {date}'}
+                        description="Stream deadline card: the next assignment deleted automatically (grey)"
+                        id="gui.classroom.board.retentionNext"
+                        values={{
+                            name: next.classroom.assignmentName || next.classroom.className,
+                            // 次の保存期限は何か月も先のことがあるので、［授業］の行と同じ年つきにする（#4362）。
+                            date: formatRetentionDate(intl, next.classroom.expiresAt),
+                        }}
+                    />
+                </p>
+            ) : null}
         </section>
     );
 };
 
-RetentionCard.propTypes = {
-    onOpen: PropTypes.func.isRequired,
-    retention: PropTypes.shape({
+ClassCheckCard.propTypes = {
+    check: PropTypes.shape({
         expiring: PropTypes.arrayOf(PropTypes.object).isRequired,
+        hasUnknown: PropTypes.bool.isRequired,
         next: PropTypes.object,
+        unreturned: PropTypes.arrayOf(PropTypes.object).isRequired,
     }).isRequired,
+    loading: PropTypes.bool,
+    onOpenExpiring: PropTypes.func.isRequired,
+    onOpenUnreturned: PropTypes.func.isRequired,
+    standardNumbers: PropTypes.object.isRequired,
 };
 
 const TeacherAssignmentBoard = ({
@@ -2117,7 +2187,13 @@ const TeacherAssignmentBoard = ({
     if (pageVisible || !dayRef.current) dayRef.current = localDateKey(Date.now());
     const dayKey = dayRef.current;
     const handleChooseOther = useCallback(() => setTab('classwork'), [setTab]);
-    const retention = tab === 'stream' ? retentionSummary(classrooms, archivedClassrooms) : null;
+    const check = tab === 'stream' ? classCheckSummary(group, classrooms, archivedClassrooms) : null;
+    const isOneColumn = useMediaQuery(ONE_COLUMN_QUERY);
+    // 返却は［メンバー］で行う（クラス一覧の「確認が必要な課題」と同じ行き先）。
+    const handleOpenUnreturned = useCallback(
+        (classroomId) => onSelectClassroom(classroomId, { tab: 'members' }),
+        [onSelectClassroom],
+    );
     useEffect(() => {
         if (current) ensureSummary(current.classroom, { refresh: true });
         // Only when the current assignment or the day changes (or the stream is shown again), not on every render.
@@ -2486,6 +2562,123 @@ const TeacherAssignmentBoard = ({
         />
     );
 
+    const renderStream = () => {
+        // クラスの札（Q8・Q5・#6001）: クラスの色の線と、名前・年度・セクション・人数。
+        const classCard = (
+            <div
+                className={styles.streamClass}
+                data-testid="classroom-board-stream-band"
+                style={{
+                    borderLeftColor: classColorFor(
+                        group.groupId,
+                        allGroups && allGroups.length ? allGroups : [group],
+                    ),
+                }}
+            >
+                <span className={styles.streamBandName}>{group.name}</span>
+                <span className={styles.streamBandLine}>
+                    {joinMeta(
+                        intl,
+                        [
+                            yearSectionLine(intl, group),
+                            typeof group.studentCount === 'number'
+                                ? intl.formatMessage(
+                                      {
+                                          defaultMessage: '{count, plural, one {# student} other {# students}}',
+                                          description: 'Student count (seat numbers) on a class card',
+                                          id: 'gui.classroom.classList.studentCount',
+                                      },
+                                      { count: group.studentCount },
+                                  )
+                                : null,
+                        ].filter(Boolean),
+                    )}
+                </span>
+            </div>
+        );
+        const checkCard = (
+            <ClassCheckCard
+                check={check}
+                loading={!classroomsLoaded}
+                standardNumbers={standardMarks}
+                onOpenExpiring={handleOpenRetentionEntry}
+                onOpenUnreturned={handleOpenUnreturned}
+            />
+        );
+        const todayCard = (
+            <TodayAssignmentCard
+                current={current}
+                emptyReason={
+                    !current && currentEmptyReason(classrooms, Date.now()) === 'expired' ? 'expired' : 'none'
+                }
+                group={group}
+                isLoading={isLoading}
+                loading={!classroomsLoaded}
+                next={next}
+                nextNumber={next && next.classroom ? standardMarks[next.classroom.classroomId] : null}
+                standardNumber={cardId ? standardMarks[cardId] : null}
+                suggested={suggested}
+                summary={current ? summaries[currentId] : null}
+                today={today}
+                onChooseOther={handleChooseOther}
+                onChooseStandard={onCreateFromStandard ? handleOpenStandardFromStream : null}
+                onOpen={onSelectClassroom}
+                onShowFullscreen={handleProjectCurrent}
+            />
+        );
+        // R6 exception: no main action here, so only this frame scrolls when the class has many entries.
+        const record = (
+            <div className={classNames(styles.boardList, styles.streamRecord)} data-testid="classroom-board-stream">
+                {!classroomsLoaded && streamEvents.length === 0 ? (
+                    <BoardLoading status testId="classroom-board-stream-loading" />
+                ) : streamEvents.length === 0 ? (
+                    <div className={styles.boardEmptyBox}>
+                        <p className={styles.boardEmpty} data-testid="classroom-board-stream-empty">
+                            <FormattedMessage
+                                defaultMessage="Nothing here yet. Assignments you create are listed here."
+                                description="Empty state of the stream tab of a class"
+                                id="gui.classroom.board.streamEmpty"
+                            />
+                        </p>
+                        {onCreateFromStandard ? (
+                            <EmptyStandardHint
+                                isLoading={isLoading}
+                                testId="classroom-board-stream-empty-standard"
+                                onOpen={handleOpenStandardFromStream}
+                            />
+                        ) : null}
+                    </div>
+                ) : (
+                    <ul className={styles.streamItems}>
+                        {streamEvents.map((event) => (
+                            <StreamItem key={event.key} event={event} onOpen={handleOpenStreamEvent} />
+                        ))}
+                    </ul>
+                )}
+            </div>
+        );
+        // The order of the elements is the order on the screen, so the keyboard moves in it too.
+        return isOneColumn ? (
+            <div className={styles.streamOneColumn}>
+                {todayCard}
+                {classCard}
+                {checkCard}
+                {record}
+            </div>
+        ) : (
+            <div className={styles.listDetail}>
+                <div className={styles.streamSide}>
+                    {classCard}
+                    {checkCard}
+                </div>
+                <div className={styles.streamMain}>
+                    {todayCard}
+                    {record}
+                </div>
+            </div>
+        );
+    };
+
     return (
         <TeacherScreen
             breadcrumbs={
@@ -2660,91 +2853,7 @@ const TeacherAssignmentBoard = ({
                     ) : null}
                 </React.Fragment>
             )}
-            {!subView && tab === 'stream' ? (
-                <div className={styles.streamLayout}>
-                    {/* クラスの色の帯（Q8・Q5）: 名前と、年度・セクション・人数。 */}
-                    <div
-                        className={styles.streamBand}
-                        data-testid="classroom-board-stream-band"
-                        style={classColorStyle(group.groupId, allGroups && allGroups.length ? allGroups : [group])}
-                    >
-                        <span className={styles.streamBandName}>{group.name}</span>
-                        <span className={styles.streamBandLine}>
-                            {joinMeta(
-                                intl,
-                                [
-                                    yearSectionLine(intl, group),
-                                    typeof group.studentCount === 'number'
-                                        ? intl.formatMessage(
-                                              {
-                                                  defaultMessage:
-                                                      '{count, plural, one {# student} other {# students}}',
-                                                  description: 'Student count (seat numbers) on a class card',
-                                                  id: 'gui.classroom.classList.studentCount',
-                                              },
-                                              { count: group.studentCount },
-                                          )
-                                        : null,
-                                ].filter(Boolean),
-                            )}
-                        </span>
-                    </div>
-                    <TodayAssignmentCard
-                        current={current}
-                        emptyReason={
-                            !current && currentEmptyReason(classrooms, Date.now()) === 'expired' ? 'expired' : 'none'
-                        }
-                        group={group}
-                        isLoading={isLoading}
-                        loading={!classroomsLoaded}
-                        next={next}
-                        nextNumber={next && next.classroom ? standardMarks[next.classroom.classroomId] : null}
-                        standardNumber={cardId ? standardMarks[cardId] : null}
-                        suggested={suggested}
-                        summary={current ? summaries[currentId] : null}
-                        today={today}
-                        onChooseOther={handleChooseOther}
-                        onChooseStandard={onCreateFromStandard ? handleOpenStandardFromStream : null}
-                        onOpen={onSelectClassroom}
-                        onShowFullscreen={handleProjectCurrent}
-                    />
-                    <div className={styles.streamColumns}>
-                        <div className={styles.streamSide}>
-                            <RetentionCard retention={retention} onOpen={handleOpenRetentionEntry} />
-                        </div>
-                        {/* R6 exception: no main action here, so only this frame scrolls when
-                            the class has many entries. */}
-                        <div className={styles.boardList} data-testid="classroom-board-stream">
-                            {!classroomsLoaded && streamEvents.length === 0 ? (
-                                <BoardLoading status testId="classroom-board-stream-loading" />
-                            ) : streamEvents.length === 0 ? (
-                                <div className={styles.boardEmptyBox}>
-                                    <p className={styles.boardEmpty} data-testid="classroom-board-stream-empty">
-                                        <FormattedMessage
-                                            defaultMessage="Nothing here yet. Assignments you create are listed here."
-                                            description="Empty state of the stream tab of a class"
-                                            id="gui.classroom.board.streamEmpty"
-                                        />
-                                    </p>
-                                    {onCreateFromStandard ? (
-                                        <EmptyStandardHint
-                                            isLoading={isLoading}
-                                            testId="classroom-board-stream-empty-standard"
-                                            onOpen={handleOpenStandardFromStream}
-                                        />
-                                    ) : null}
-                                </div>
-                            ) : (
-                                <ul className={styles.streamItems}>
-                                    {streamEvents.map((event) => (
-                                        <StreamItem key={event.key} event={event} onOpen={handleOpenStreamEvent} />
-                                    ))}
-                                </ul>
-                            )}
-                        </div>
-                    </div>
-                </div>
-            ) : null}
+            {!subView && tab === 'stream' ? renderStream() : null}
             {showTopicDialog ? (
                 <TopicAddDialog isLoading={isLoading} onAdd={handleAddTopic} onCancel={handleCloseTopicDialog} />
             ) : null}

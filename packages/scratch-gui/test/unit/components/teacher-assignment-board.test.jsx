@@ -1188,7 +1188,7 @@ describe('TeacherAssignmentBoard — the stream cards (#1960・Q8)', () => {
     };
     const summary = { submitted: 12, joined: 24, joinedToday: 24, capacity: 40, descriptionLine: '' };
 
-    test('the color band says the class name, year, section and the number of students', () => {
+    test('the class card says the class name, year, section and the number of students', () => {
         renderStream({
             group: { groupId: 'g1', name: '技術', year: 2026, section: '2年1組', studentCount: 40, topics: [] },
             allGroups: [{ groupId: 'g1', name: '技術', year: 2026 }],
@@ -1200,7 +1200,9 @@ describe('TeacherAssignmentBoard — the stream cards (#1960・Q8)', () => {
         expect(band.textContent).toContain('40 students');
         // 英語の画面に全角の区切りを出さない（#5194）
         expect(band.textContent).toContain(' · 2年1組 · 40 students');
-        expect(band.style.backgroundColor).not.toBe('');
+        // The class color is a line on the card, not a band (#6001).
+        expect(band.style.borderLeftColor).not.toBe('');
+        expect(band.style.backgroundColor).toBe('');
     });
 
     test("the current assignment is today's lesson, with its join code and counts", async () => {
@@ -1297,7 +1299,11 @@ describe('TeacherAssignmentBoard — the stream cards (#1960・Q8)', () => {
     test('the deadline card is red only within 7 days; otherwise a grey line with the next one', () => {
         const { unmount } = renderStream({
             classrooms: [
-                classroom({ assignmentName: 'ずっと先', expiresAt: new Date(Date.now() + 30 * DAY).toISOString() }),
+                classroom({
+                    assignmentName: 'ずっと先',
+                    expiresAt: new Date(Date.now() + 30 * DAY).toISOString(),
+                    unreturnedCount: 0,
+                }),
             ],
         });
         expect(byTestId('classroom-board-retention-card')).toHaveAttribute('data-urgent', 'false');
@@ -1314,6 +1320,105 @@ describe('TeacherAssignmentBoard — the stream cards (#1960・Q8)', () => {
         expect(byTestId('classroom-board-retention-card-none')).not.toBeInTheDocument();
         fireEvent.click(byTestId('classroom-board-retention-card-item-c1'));
         expect(byTestId('classroom-board-tab-classwork')).toHaveAttribute('aria-selected', 'true');
+    });
+});
+
+describe('TeacherAssignmentBoard — 「確かめること」 on the stream (#6001)', () => {
+    const DAY = 24 * 60 * 60 * 1000;
+    const inDays = (n) => new Date(Date.now() + n * DAY).toISOString();
+    const row = (classroomId, over = {}) =>
+        classroom({ classroomId, assignmentName: classroomId, unreturnedCount: 0, expiresAt: inDays(60), ...over });
+    const card = () => byTestId('classroom-board-retention-card');
+    const buttons = () => Array.from(card().querySelectorAll('button')).map((b) => b.getAttribute('data-testid'));
+    const originalMatchMedia = window.matchMedia;
+    afterEach(() => {
+        window.matchMedia = originalMatchMedia;
+    });
+
+    test('the deadlines come first, then the assignments not returned; one with both is listed twice', () => {
+        renderStream({
+            classrooms: [
+                row('a', { unreturnedCount: 2, sortDate: inDays(-9) }),
+                row('both', { unreturnedCount: 3, sortDate: inDays(-2), expiresAt: inDays(5) }),
+            ],
+            archivedClassrooms: [row('old', { status: 'archived', expiresAt: inDays(2), unreturnedCount: 9 })],
+        });
+        expect(buttons()).toEqual([
+            'classroom-board-retention-card-item-old',
+            'classroom-board-retention-card-item-both',
+            'classroom-board-check-unreturned-both',
+            'classroom-board-check-unreturned-a',
+        ]);
+        expect(byTestId('classroom-board-check-unreturned-both')).toHaveTextContent('Not returned 3');
+        expect(byTestId('classroom-board-retention-card-none')).not.toBeInTheDocument();
+        expect(byTestId('classroom-board-check-unknown')).not.toBeInTheDocument();
+    });
+
+    test('not returned opens the members of the assignment', () => {
+        const onSelectClassroom = jest.fn();
+        renderStream({ classrooms: [row('a', { unreturnedCount: 2 })], onSelectClassroom });
+        fireEvent.click(byTestId('classroom-board-check-unreturned-a'));
+        expect(onSelectClassroom).toHaveBeenCalledWith('a', { tab: 'members' });
+    });
+
+    test('a deadline opens the assignment on［授業］; an archived one opens the archived list', () => {
+        const { unmount } = renderStream({ classrooms: [row('a', { expiresAt: inDays(2) })] });
+        fireEvent.click(byTestId('classroom-board-retention-card-item-a'));
+        expect(byTestId('classroom-board-open-a')).toBeInTheDocument();
+        unmount();
+
+        renderStream({ archivedClassrooms: [row('old', { status: 'archived', expiresAt: inDays(2) })] });
+        fireEvent.click(byTestId('classroom-board-retention-card-item-old'));
+        expect(byTestId('classroom-board-restore-old')).toBeInTheDocument();
+    });
+
+    test('nothing to check is told only when every count is known', () => {
+        const { unmount } = renderStream({ classrooms: [row('a')] });
+        expect(byTestId('classroom-board-retention-card-none')).toBeInTheDocument();
+        expect(byTestId('classroom-board-check-unknown')).not.toBeInTheDocument();
+        unmount();
+
+        renderStream({ classrooms: [row('a'), row('b', { unreturnedCount: undefined })] });
+        expect(byTestId('classroom-board-retention-card-none')).not.toBeInTheDocument();
+        expect(byTestId('classroom-board-check-unknown')).toBeInTheDocument();
+    });
+
+    test('an unknown count is told next to the others, and the next deadline stays', () => {
+        renderStream({
+            classrooms: [row('a', { unreturnedCount: 1 }), row('b', { unreturnedCount: undefined })],
+        });
+        expect(buttons()).toEqual(['classroom-board-check-unreturned-a']);
+        expect(byTestId('classroom-board-check-unknown')).toBeInTheDocument();
+        expect(byTestId('classroom-board-retention-card-next')).toBeInTheDocument();
+    });
+
+    test('a class without assignments has nothing to check; while they load it does not say so', () => {
+        const { unmount } = renderStream({ classrooms: [] });
+        expect(byTestId('classroom-board-retention-card-none')).toBeInTheDocument();
+        unmount();
+
+        renderStream({ classrooms: [], classroomsLoaded: false });
+        expect(byTestId('classroom-board-retention-card-none')).not.toBeInTheDocument();
+        expect(byTestId('classroom-board-check-loading')).toBeInTheDocument();
+    });
+
+    test.each([
+        ['wide: the class and the checks on the left', false, ['stream-band', 'retention-card', 'current', 'stream']],
+        ["narrow: one column, today's assignment on top", true, ['current', 'stream-band', 'retention-card', 'stream']],
+    ])('%s', (name, narrow, order) => {
+        window.matchMedia = jest.fn(() => ({
+            matches: narrow,
+            addEventListener: jest.fn(),
+            removeEventListener: jest.fn(),
+            addListener: jest.fn(),
+            removeListener: jest.fn(),
+        }));
+        renderStream({ classrooms: [row('a')] });
+        const wanted = order.map((id) => `classroom-board-${id}`);
+        const shown = Array.from(document.querySelectorAll('[data-testid]'))
+            .map((el) => el.getAttribute('data-testid'))
+            .filter((id) => wanted.includes(id));
+        expect(shown).toEqual(wanted);
     });
 });
 

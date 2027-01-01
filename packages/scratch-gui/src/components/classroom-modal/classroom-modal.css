@@ -7029,27 +7029,54 @@ $seat-tile-min: 36px;
     color: hsla(225, 15%, 40%, 1);
 }
 
-/* --- Stream: color band + today's assignment + deadline card / record (#1960・Q8・EPIC #5480) --- */
+/* --- Stream: the class + 「確かめること」 / today's assignment + record (#1960・Q8・EPIC #5480・#6001) ---
+   左右の枠は .list-detail。左は枠を付けず、カードを並べる。 */
 
-.stream-layout {
-    flex: 1 1 auto;
+.stream-side,
+.stream-main {
+    display: flex;
+    flex-direction: column;
+    gap: 0.625rem;
+    min-width: 0;
     min-height: 0;
+    overflow-y: auto;
+}
+
+.stream-side > *,
+.stream-main > * {
+    flex: none;
+}
+
+/* 記録だけが残りの高さに縮む。カードが高いときも、3 行ほどは残す。 */
+.stream-main > .stream-record {
+    flex: 1 1 0;
+    min-height: 8rem;
+}
+
+.stream-record {
+    padding-right: 0;
+}
+
+/* 1023px 以下: 1 列にして、画面ごとスクロールする。 */
+.stream-one-column {
+    flex: none;
     display: flex;
     flex-direction: column;
     gap: 0.75rem;
 }
 
-/* クラスの色の帯。地の色と白い文字は style で付ける（classColorStyle）。 */
-.stream-band {
-    flex: none;
+/* クラスの札。左の線の色は style で付ける（classColorFor）。 */
+.stream-class {
     display: flex;
     flex-direction: column;
-    justify-content: flex-end;
     gap: 0.125rem;
     box-sizing: border-box;
-    min-height: 4.5rem;
-    padding: 0.625rem 1rem;
+    padding: 0.75rem 0.875rem;
+    border: 1px solid $color-border;
+    border-left-width: 0.5rem;
     border-radius: $radius-medium;
+    background: $color-surface;
+    color: $color-text;
 }
 
 .stream-band-name,
@@ -7068,23 +7095,7 @@ $seat-tile-min: 36px;
     font-size: $font-size-medium;
 }
 
-.stream-columns {
-    flex: 1 1 auto;
-    min-height: 0;
-    display: grid;
-    grid-template-columns: 17rem minmax(0, 1fr);
-    gap: 1rem;
-}
-
-.stream-side {
-    display: flex;
-    flex-direction: column;
-    gap: 0.75rem;
-    min-width: 0;
-}
-
-.stream-card,
-.stream-card-urgent {
+.stream-card {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
@@ -7094,12 +7105,6 @@ $seat-tile-min: 36px;
     border-radius: $radius-medium;
     background: $color-surface;
     color: $color-text;
-}
-
-/* 赤は 7 日以内に消える課題があるときだけ（R4）。 */
-.stream-card-urgent {
-    border-color: hsla(10, 80%, 42%, 0.5);
-    color: hsla(10, 80%, 42%, 1);
 }
 
 .stream-card-title {
@@ -7227,33 +7232,51 @@ $seat-tile-min: 36px;
     color: $color-text-muted;
 }
 
-.stream-card-urgent .stream-card-muted {
-    color: inherit;
-}
-
-.stream-card-list {
+/* 「確かめること」の一覧（#6001）: 札と課題名で 1 行。長い名前は「…」にし、札は縮めない。 */
+.check-list {
     list-style: none;
+    align-self: stretch;
     margin: 0;
     padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
 }
 
-.stream-card-urgent-item {
-    padding: 0;
+.check-item {
+    display: flex;
+    align-items: center;
+    gap: $space-medium;
+    width: 100%;
+    padding: 0.25rem 0;
     border: none;
     background: transparent;
-    color: inherit;
     font-family: inherit;
-    font-size: $font-size-small;
-    font-weight: $font-weight-bold;
+    font-size: $font-size-medium;
     text-align: left;
     cursor: pointer;
 }
 
-.stream-card-urgent-item:hover {
+.check-item > * {
+    flex: none;
+}
+
+.check-item > .check-item-name {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    color: $color-action;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.check-item:hover .check-item-name {
     text-decoration: underline;
+}
+
+/* 「無い」と読みまちがえないよう、灰色にしない。 */
+.check-unknown {
+    margin: 0;
+    font-size: $font-size-small;
+    font-weight: $font-weight-bold;
+    color: $color-text;
 }
 
 /* 授業の行の数の札（#1960）。色は座席の色と同じ（参加済み・提出済み・返却）。 */
