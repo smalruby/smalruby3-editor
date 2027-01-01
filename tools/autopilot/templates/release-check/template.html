@@ -589,6 +589,9 @@ function renderHostedPoint(p, a, c) {
   };
   pair.append(side('合意した絵', x.agreed, '', 0), side('いまの画面', x.now, x.now.version ? '撮った版 ' + x.now.version : '', x.agreed.shots.length));
   c.append(pair);
+  // 本物が要る観点は、AI の確かめが途中なので、見比べる前に分かるようにする（AI の判定そのものは claude.ai の db にあり、ここには無い）
+  const line = aiLine(p, null);
+  if (line) { const b = el('p', 'ailine warn', line.text); b.dataset.testid = 'release-page-ai-line'; c.append(b); }
   // 相談のある観点は、読まないと答えられないので畳まない
   let body = c;
   if (!/人間の判断|\bD\d+\b/.test(p.rest || '')) { body = el('details', 'fold'); body.append(el('summary', null, 'くわしく（手順と問い）')); c.append(body); }
@@ -964,6 +967,15 @@ function appendPoints(pts) {
     pts.append(d);
   }
 }
+// 決定待ちの段。AI が決めて入れたもの（ai-decision）はページに出さず、記録の場所と数だけを 1 行で出す（#4281）
+function appendDecisionTiers(app) {
+  for (const k of TIER_KEYS) { const sec = renderTier(k); if (sec) app.append(sec); }
+  const hiddenAi = Number(DATA && DATA.hiddenAiDecisions) || 0;
+  if (hiddenAi > 0) {
+    const p = el('p', 'muted', 'AI が決めて入れたこと ' + hiddenAi + ' 件は、ここに出していません（記録は PR と EPIC のまとめコメント。AI が迷ったものは台帳にためて、たまったら別に確かめます）');
+    p.dataset.testid = 'release-page-hidden-ai-decisions'; app.append(p);
+  }
+}
 // モニターの中の画面: だれの番か・題・見ている版 → 観点 → 決定待ち（読むだけ） → 答えを送る所への入口
 function renderHosted(app, d) {
   const top = el('header', 'htop'); top.dataset.testid = 'release-page-top';
@@ -977,9 +989,9 @@ function renderHosted(app, d) {
   if (d.trackerUrl) links.append(link(d.checkUrl || d.trackerUrl, 'トラッカー #' + d.epic));
   const pts = el('section', 'section'); pts.id = 'sec-points'; appendPoints(pts);
   app.append(top, links, pts);
-  for (const k of TIER_KEYS) { const sec = renderTier(k); if (sec) app.append(sec); }
+  appendDecisionTiers(app);
   const s = el('section', 'card'); s.dataset.testid = 'release-page-answer-link';
-  s.append(el('h3', null, '答えを送る'), el('p', null, '答えは、いまは claude.ai の確認ページで送ります。送ったら、作業机の［答えを AI に渡す］を押してください。'));
+  s.append(el('h3', null, '答えを送る'), el('p', null, HOSTED.pageUrl ? '答えは、いまは claude.ai の確認ページで送ります。送ったら、作業机の［答えを AI に渡す］を押してください。' : '答えは、作業机の行の ⋯ の「確認の結果を書く」で送ってください。'));
   if (HOSTED.pageUrl) { const p = el('p'); p.append(link(HOSTED.pageUrl, '確認ページを開く ↗')); s.append(p); }
   app.append(s);
 }
@@ -1017,13 +1029,7 @@ function render() {
   app.append(pts);
 
   if (!decisions().length) { const dec = el('section', 'section'); dec.append(el('h2', null, '決定待ち'), el('p', 'muted', '決定待ちはありません。')); app.append(dec); }
-  for (const k of TIER_KEYS) { const sec = renderTier(k); if (sec) app.append(sec); }
-  // AI が決めて入れたもの（ai-decision）はページに出さない。記録の場所と数だけを 1 行で出す（#4281）
-  const hiddenAi = Number(DATA && DATA.hiddenAiDecisions) || 0;
-  if (hiddenAi > 0) {
-    const p = el('p', 'muted', 'AI が決めて入れたこと ' + hiddenAi + ' 件は、ここに出していません（記録は PR と EPIC のまとめコメント。AI が迷ったものは台帳にためて、たまったら別に確かめます）');
-    p.dataset.testid = 'release-page-hidden-ai-decisions'; app.append(p);
-  }
+  appendDecisionTiers(app);
 
   const all = el('section', 'section'); all.append(el('h2', null, '全体のコメント'));
   all.append(noteBox(ans.comment, '観点に入らない気づき（直してほしいことは sub-issue になります）', (v) => { ans.comment = v; }));

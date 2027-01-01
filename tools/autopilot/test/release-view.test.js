@@ -126,4 +126,10 @@ test('片づけ: 閉じた EPIC の絵だけを消す。板に無いものは、
     assert.deepStrictEqual(io.sweepShots({ root, items, now: Date.now() }), [1]);
     assert.deepStrictEqual(fs.readdirSync(root), ['2']);
     assert.deepStrictEqual(io.sweepShots({ root: path.join(root, 'none'), items, now: 1 }), []);
+    // 板に無くても、回のフォルダに新しい版を足したばかりなら残す
+    const old = new Date(Date.now() - 40 * day);
+    fs.utimesSync(path.join(root, '2'), old, old);
+    assert.deepStrictEqual(io.sweepShots({ root, items: [], now: Date.now() }), []);
+    fs.utimesSync(path.join(root, '2', 'round-1'), old, old);
+    assert.deepStrictEqual(io.sweepShots({ root, items: [], now: Date.now() }), [2]);
 });

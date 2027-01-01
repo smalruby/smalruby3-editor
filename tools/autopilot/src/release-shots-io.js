@@ -173,13 +173,18 @@ function readAgreed(repoRoot, { issue, file }) {
     return readImageInside(root, [`epic-${n}`, 'screens', file]) || readImageInside(root, [`epic-${n}`, file]);
 }
 
+/** 最後に足した時刻。版のフォルダは回のフォルダの下に増えるので、Issue のフォルダの時刻だけでは古く見える */
+function lastChanged(dir) {
+    return Math.max(...[dir, ...dirNames(dir).map((r) => path.join(dir, r))].map((d) => fs.statSync(d).mtimeMs));
+}
+
 /**
  * 閉じた Issue の絵を消す。板を読み直せたときだけ呼ぶ。
  * @param {{root:string, items:object[], now:number}} p
  * @returns {number[]} 消した Issue
  */
 function sweepShots({ root, items, now }) {
-    const dirs = dirNames(root).filter((d) => positive(d)).map((d) => ({ issue: Number(d), at: fs.statSync(path.join(root, d)).mtimeMs }));
+    const dirs = dirNames(root).filter((d) => positive(d)).map((d) => ({ issue: Number(d), at: lastChanged(path.join(root, d)) }));
     const drop = shotDirsToDrop(dirs, items, now);
     for (const n of drop) fs.rmSync(path.join(root, String(n)), { recursive: true, force: true });
     return drop;

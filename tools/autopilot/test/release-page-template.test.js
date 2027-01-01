@@ -620,7 +620,7 @@ function monitorData(over = {}) {
     return {
         ...personaData(), personaRound: false, humanRound: true, aspects: null, timingDoc: 'timing/round-3',
         decisions: [{ id: 'D1', tier: 'now', title: '決めて', recommendation: '案 A', alternatives: ['案 B'] }, { id: 'D2', tier: 'any', title: '記録', recommendation: 'x' }],
-        points: [{ id: 'R1', title: '例題', ok: '動く' }, { id: 'R2', title: '音' }],
+        points: [{ id: 'R1', title: '例題', ok: '動く' }, { id: 'R2', title: '音', needsReal: '本物の音' }], hiddenAiDecisions: 3,
         monitor: { version: 'abcdef1', theme: 'dark', turn: { key: 'human', label: '人間の番' }, pageUrl: 'https://claude.ai/artifact/p1',
             points: { R1: pt(), R2: pt({ agreed: { shots: [], why: '合意した絵は無い', look: '音が鳴る' }, now: { shots: [], version: null, why: 'まだ撮れていません（音なので）' } }) } },
         ...over,
@@ -629,13 +629,16 @@ function monitorData(over = {}) {
 test('テンプレート（モニターの中）: 2 枚が並び、版が出る。無いときは訳と見ることが出る。答えるボタン・送る欄は出さない', async () => {
     const page = await openPage(monitorData(), { api: null });
     const text = page.doc.body.textContent;
-    for (const t of ['見ている版 abcdef1', '人間の番', '合意した絵は無い', '見ること: 音が鳴る', 'まだ撮れていません（音なので）', '決めて', '案 A']) assert.ok(text.includes(t), t);
+    for (const t of ['見ている版 abcdef1', '人間の番', '合意した絵は無い', '見ること: 音が鳴る', 'まだ撮れていません（音なので）', '決めて', '案 A', '本物が要るため、AI では最後まで確かめていません（本物の音）', 'AI が決めて入れたこと 3 件']) assert.ok(text.includes(t), t);
     const figs = [...page.card('R1').walk()].filter((n) => n.tagName === 'IMG').map((n) => n.src);
     assert.deepEqual(figs, [shotUrlOf('a.png'), shotUrlOf('n.png')]);
     assert.ok(page.card('R1').textContent.includes('撮った版 1234567'));
     for (const label of ['✅ OK', '💬 気になる', '答えを送る', '👍', '👍 推奨でよい', 'はじめる']) assert.equal(page.buttons(page.doc.body, label).length, 0, label);
     assert.equal([...page.doc.body.walk()].filter((n) => n.tagName === 'TEXTAREA').length, 0);
     assert.ok([...page.doc.body.walk()].some((n) => n.tagName === 'A' && n.href === 'https://claude.ai/artifact/p1'), '答えを送る所への入口');
+    const d = monitorData(); d.monitor.pageUrl = null;
+    const none = (await openPage(d, { api: null })).doc.body.textContent;
+    assert.ok(none.includes('⋯ の「確認の結果を書く」') && !none.includes('claude.ai の確認ページで送ります'), 'ページが無いときは、予備の口を案内する');
 });
 test('テンプレート（モニターの中）: 押すと大きく出て、左右で送れる。Esc は、まず大きい絵を閉じ、次に窓を閉じるよう伝える', async () => {
     const sent = [];

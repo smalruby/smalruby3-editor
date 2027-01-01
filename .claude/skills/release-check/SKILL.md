@@ -322,6 +322,8 @@ autopilot が EPIC を Release Check にし、観点のコメント（`<!-- auto
    で同じ観点からページを作り直し、同じ artifact に publish する（worker の手順の「確認ページ」と同じ。`lead` だけを足す）。
    **モニターの確認の画面にも置く**（#6075。作業机の［確かめる］で、合意した絵の隣に並ぶ）。同じ画を、消す前に足す:
    `tools/autopilot/bin/release-shots add --issue <EPIC> --round N --version <topic → develop の PR の headRefOid> --point R1 --caption "<何を見るか>" <画のパス>`。
+   置き場はコンテナの側（共有の checkout）なので、**ホストの AI は `bin/devc exec -- ` を前に付けて流し、画のパスは `/app/tmp/…` で渡す**
+   （ホスト用の clone でじかに流すと、その clone の中に置かれ、モニターに出ない）。
    同じ版で撮り直したときは `--replace`。撮れない観点は `release-shots missing … --reason "<訳>"`。直したあとは、変わった観点だけを新しい版で撮って足す。
 4. **書く**: `shots/round-N` を `db_get` で読み、観点の画面を足して `db_write`（`ifVersion` は直前の版）。書く前に
    `normalizeReleaseShots(<文書>, N)` が `ok: true` になることを確かめる。

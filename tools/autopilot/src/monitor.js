@@ -2364,10 +2364,12 @@ function openRowMenu(anchor, issue) {
     entries.push({ label: PR_KIND_ICON[p.kind] + ' PR#' + p.number, note: p.kind, href: repoUrl + '/pull/' + p.number });
   }
   if (running.indexOf(issue) >= 0) entries.push({ label: 'worker の log を見る', act: () => openLog(issue) });
-  // 確認が始まっていれば、だれの番でも（AI が確かめ中・全部 OK のあとでも）画面と、claude.ai の確認ページを見られるようにする（#2544・#6075）
-  if (it.aiStatus === 'Release Check' && it.releasePageUrl) {
-    entries.push({ label: '🖼 確認の画面を開く', act: () => openReleaseView(issue) }, { label: '📄 確認ページを開く', note: 'claude.ai', href: it.releasePageUrl });
-  }
+  const wait = (lastInbox.waits || []).find((w) => w.issue === issue);
+  // 確認が始まっていれば、だれの番でも（AI が確かめ中・時間切れで区切ったあと・全部 OK のあとでも）画面と、claude.ai の確認ページを見られるようにする（#2544・#6075）
+  // 人間の番なら、claude.ai のページを作れなかった確認でも、画面は見られる
+  const checking = Boolean(wait && wait.release) || Boolean(it.aiStatus === 'Release Check' && it.releasePageUrl);
+  if (checking) entries.push({ label: '🖼 確認の画面を開く', act: () => openReleaseView(issue) });
+  if (checking && it.releasePageUrl) entries.push({ label: '📄 確認ページを開く', note: 'claude.ai', href: it.releasePageUrl });
   // 確かめが通らなかった EPIC は、直ったあとにもう一度確かめる（#3259）
   const mw = findForYou(issue);
   if (mw && mw.act === 'merge-epic' && mergeCheckOf(mw) && !mergeCheckOf(mw).ok) {
@@ -2378,10 +2380,9 @@ function openRowMenu(anchor, issue) {
   const fyw = findForYou(issue);
   if (fyw && fyw.proposalUrl) entries.push({ label: '📄 分解案を開く', href: fyw.proposalUrl });
   // 前の「AI に任せる」は、いつも使うものではないので ⋯ に残す（#2466）
-  const wait = (lastInbox.waits || []).find((w) => w.issue === issue);
   // 設計の順番を待つ EPIC に、いままで作業机で出していたボタン（#6030・M11）。下に同じ項目が出るものは重ねない
   const kept = (lastDesk.kept || {})[issue];
-  if (kept && !(wait && wait.release && (kept.act === 'release' || kept.act === 'review'))) {
+  if (kept && kept.act !== 'review' && !(wait && wait.release && kept.act === 'release')) {
     entries.push({ label: kept.button, note: kept.act === 'close-epic' ? 'マージ済み' : '設計の前の続き', act: () => {
       if (kept.act === 'merge-epic') { checkMergeEpic(kept, null, true); return; } // 作業机に行が無いので、結果はトーストで伝える
       doForYou(issue, null, kept);
