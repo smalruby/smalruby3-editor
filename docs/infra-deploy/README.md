@@ -9,7 +9,7 @@ CDK プロジェクト（`infra/*`）を stg / prod へ反映する経路をま�
 |---|---|---|---|
 | **stg** | PR に `deploy-stg` ラベル / develop への push / 手動起動 | 変更された infra プロジェクト | `concurrency` でスタック単位にキュー |
 | **prod** | **develop へのマージ（push）で、stg が全部成功したあと** | 変更された infra プロジェクトのうち、prod と差分があるもの | 同上（`infra-deploy-prod-<project>`） |
-| prod（例外） | 自動デプロイが「削除・置き換え」を検知して止めたとき | — | **人間**が手元で `npx cdk deploy --context stage=prod` |
+| prod（例外） | 自動デプロイが「削除・置き換え」を検知して止めたとき | 止まったプロジェクトを 1 つずつ | 同上。**人間**が `Deploy Infra` を手で起動して承認する（下の「削除・置き換えを人間の承認で出す」）。手元からの `cdk deploy` は予備 |
 
 ## なぜ分けるのか
 
@@ -137,6 +137,7 @@ gh workflow run 'Deploy Infra' --repo smalruby/smalruby3-editor --ref develop \
 - 手動の起動では、承認を待つあいだに Variables を変えない。承認した差分と変わるので、出さずに止まる。
 - `Deploy Infra` から出すときは Variables だけを見る。stg / prod の `.env` の Secrets に `PLAY_SHARE_MINUTES` を書いても使われない
   （workflow が渡した値が、空でも `.env` より先に決まるため）。
+- 予備の、手元から出すときは、反対に Variables を読まない。`.env` に同じ数字を書いてから出す（書かないと 60 分に戻る）。
 
 ## 初期セットアップ（人間の作業・1 回だけ）
 
