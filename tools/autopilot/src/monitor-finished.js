@@ -55,6 +55,7 @@ function smallModel(o) {
     for (const it of items) byIssue[it.issue] = it;
     const d = o.desk;
     const human = [d.next].concat(d.after, d.handed, d.notYet, d.design, d.start).filter(Boolean).concat(o.blocked || []).map((r) => r.issue);
+    const hosting = (d.hosting || []).map((r) => r.issue);
     const idle = d.idle.map((r) => r.issue);
     const answered = (d.answered || []).map((q) => q.issue);
     const running = (board.running || []).map((r) => r.issue);
@@ -62,7 +63,7 @@ function smallModel(o) {
     for (const it of items) {
         const labels = it.labels || [];
         if (it.kind === 'Task' || deskSize(it, byIssue).key !== 'small' || human.indexOf(it.issue) >= 0) continue;
-        if (['Close', 'Done', 'Icebox'].indexOf(it.status) >= 0 || labels.indexOf('🖥 ホストで続ける') >= 0) continue;
+        if (['Close', 'Done', 'Icebox'].indexOf(it.status) >= 0 || labels.indexOf('🖥 ホストで続ける') >= 0 || hosting.indexOf(it.issue) >= 0) continue;
         const runs = running.indexOf(it.issue) >= 0;
         if (it.status === 'Backlog' && !runs && idle.indexOf(it.issue) < 0) continue;
         const say = (who, now) => rows.push({ issue: it.issue, title: it.title || '', url: it.url || null, status: it.status || null, prs: it.prs || [],

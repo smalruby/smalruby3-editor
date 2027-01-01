@@ -4,6 +4,7 @@
  * 状態は増やさない（Blocked + 🙋 のまま）。頼みは質問の置き場に「1 問の質問」として載せ、
  * 「済んだ」「AI のおすすめで進めて」は答えの道（POST /answer → AUTOPILOT_ANSWERS_FILE）をそのまま通る。
  */
+const { hostMark } = require('../src/host-turn');
 const { test } = require('node:test');
 const assert = require('node:assert');
 const { validateResult } = require('../src/contract');
@@ -241,6 +242,8 @@ test('hostHandoffText: the prompt for the host Claude checks sha256 and shows th
     assert.match(t, /RESULT\.md/);
     assert.match(t, /秘密の値/);
     assert.match(t, /autopilot を動かさない/);
+    // モニターが「ホストで進めています」に替えるための目印（#6032）
+    assert.ok(t.includes(hostMark('working')) && t.includes('state=done'));
     // 埋め込める（モジュールの外を参照しない）
     assert.ok(ASSIST_CLIENT_FNS.includes(hostHandoffText));
     // eslint-disable-next-line no-new-func
@@ -252,7 +255,7 @@ test('monitor: the assist row has the host button and copies hostHandoffText for
     const { MONITOR_HTML } = require('../src/monitor');
     // 自前の HTML から script の中身を切り出す（正規表現で HTML を読まない）
     const script = MONITOR_HTML.slice(MONITOR_HTML.indexOf('<script>') + '<script>'.length, MONITOR_HTML.lastIndexOf('</script>'));
-    assert.match(script, /data-testid="inbox-assist-host">ホストに頼む</);
+    assert.match(script, /data-testid="inbox-assist-host">引き継ぎの文の全部を見る</);
     assert.match(script, /function hostHandoffText/);
     assert.match(script, /kind === 'host' \? hostHandoffText : assistHandoffText/);
 });

@@ -35,6 +35,8 @@ function flowStage(it) {
 function flowWords(r, kid) {
     const w = r.w || {};
     const pr = (r.prs || []).find((p) => p.state === 'OPEN');
+    if (r.type === 'host') return r.host.state === 'stale' ? 'ホストで止まっているかもしれません' : 'ホストの作業待ち';
+    if (r.host) return r.host.pr ? 'Approve 待ち' : '確かめ待ち';
     if (r.type === 'question') return '質問の答え待ち';
     if (r.type === 'assist') return '手伝い待ち';
     if (w.act === 'merge-epic') return '全部 OK。マージ待ち';
@@ -63,6 +65,7 @@ function flowModel(o) {
     const running = (board.running || []).map((r) => r.issue);
     const stopped = (o.blocked || []).map((b) => b.issue);
     const rows = [o.desk.next].concat(o.desk.after).filter((r) => r && r.issue != null);
+    const hosting = (o.desk.hosting || []).map((r) => r.issue);
     const order = board.designOrder || {};
     const numbers = Array.isArray(order.numbers) ? order.numbers : null;
     const under = (issue, epic) => {
@@ -93,6 +96,7 @@ function flowModel(o) {
         if (own) { say('human', flowWords(own, false)); continue; }
         if (kidStop != null) { say('human', '子の #' + kidStop + ' が 返事待ちで止まっています' + count); continue; }
         if (kidRow) { say('human', '子の #' + kidRow.issue + ' が ' + flowWords(kidRow, true) + count); continue; }
+        if (hosting.indexOf(n) >= 0) { say('ai', 'ホストで進めています'); continue; }
         if (running.indexOf(n) >= 0) { say('ai', stage === 0 ? 'AI が作業中' : stage === 1 ? 'AI が作っています' + count : 'AI が確かめています'); continue; }
         // 印（epic-turn.js・#6030）。止まったものと答え待ちは、上の作業机の行で人間の番になっている
         const t = it.turn;

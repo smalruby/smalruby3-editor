@@ -4,7 +4,7 @@
 
 - **部品**: `monitor-desk.js`（並べ方・数・言葉の判断）・`monitor-desk-view.js`（見た目）・`monitor-finished.js`（小さなタスクのいま）・`human-action.js`（何をするか）・`monitor-inbox.js`・`monitor.js`・`blocked-panel.js`（`tools/autopilot/src/`）
 - **見た目の決まり**: [`design-system.md`](../design-system.md)の「『作業机』は次の 1 件とそのあとの 1 列にする」
-- **つづきの画面**: [質問に答える](desk-questions.md)・[頼まれたことをする](desk-assist.md)・[AI に任せる・AI に直してもらう](desk-delegate.md)・[リリース確認の確認ページとダイアログ](release-page.md)・[止まっている worker](blocked.md)
+- **つづきの画面**: [質問に答える](desk-questions.md)・[頼まれたことをする](desk-assist.md)・[ホストですること](host-guide.md)・[AI に任せる・AI に直してもらう](desk-delegate.md)・[リリース確認の確認ページとダイアログ](release-page.md)・[止まっている worker](blocked.md)
 
 ## 出るもの
 
@@ -15,13 +15,14 @@
 | 止まっている worker | worker が入力を待っているとき。「次の 1 件」より上 | `blocked-panel` |
 | 次の 1 件 | いま動けるものがあるとき。探す欄で絞っているあいだは出さない | `desk-next`（先にする理由 `desk-reason`） |
 | そのあと | 2 件目から | 見出し `desk-after-head`・列 `desk-after` |
-| 行 | 質問・頼み・学び・そのほかの 4 種類。次の 1 件も同じ testid を持つ | `inbox-question`・`inbox-assist`・`inbox-learning`・`inbox-wait`（`data-issue`・`data-kind`。EPIC は `data-epic-phase`、答えたのに 🙋 が付いたままは `data-reminder="1"`）・題名 `inbox-wait-title`・2 行目 `inbox-wait-meta`・札 `desk-tag`・大きさの印 `desk-size` |
+| 行 | ホストですること・質問・頼み・学び・そのほかの 5 種類。次の 1 件も同じ testid を持つ | `inbox-host`・`inbox-question`・`inbox-assist`・`inbox-learning`・`inbox-wait`（`data-issue`・`data-kind`。EPIC は `data-epic-phase`、答えたのに 🙋 が付いたままは `data-reminder="1"`）・題名 `inbox-wait-title`・2 行目 `inbox-wait-meta`・札 `desk-tag`・大きさの印 `desk-size` |
 | 行のボタン | ページを開くだけのものはすぐ開く。🙋 や Status を動かすものは、行の中で「これを行います」と確かめる | `inbox-action` → `inbox-confirm`（`inbox-confirm-do` / `inbox-confirm-cancel`） |
 | 行の 2 つ目のボタン | 確認ページのあるリリース確認の「答えを AI に渡す」・設計の相談の「答えた」・止まっているかもしれない答えの「渡すのを取り消す」。押すとすぐ送る | `inbox-secondary` |
 | 人間の作業を AI に渡す確かめ | ⋯ の「AI に始めてもらう」を押したとき | `inbox-handover-confirm`（`inbox-handover-do` / `inbox-handover-cancel`） |
 | マージの確かめの結果 | 「GitHub で Approve してマージする」の確かめのあと | 通らない理由 `inbox-merge-refused`・確かめた commit `inbox-merge-sha` |
 | 日を決めてください | 日を決めていない人間の作業があるとき。その月に初めて画面を見た日のあいだだけ（`localStorage` の `autopilot:undatedNotice`） | `desk-undated` |
 | することが無いとき | 「いま、人間がすることはありません」と、AI が進めている数 | `desk-empty` |
+| 「ホストで進めています」 | ホストの AI が引き取ったもの。数に入れない。［手順を見る］で案内を開ける | `desk-hosting`・`host-open` |
 | 「小さなタスクのいま」 | AI の番・待ち・済みの小さなタスクがあるとき。はじめから開いてある（下の「[小さなタスクのいま](#小さなタスクのいま)」） | `desk-small`・行 `desk-small-row` |
 | 「まだ出さない作業」 | たたんである。いつ出るかを書く | `desk-not-yet` |
 | 「設計ずみで、まだ始めていない EPIC」 | たたんである。設計がまだの EPIC は、右の [EPIC の流れ](epic-flow.md) の設計の列に出す | `desk-design` |
@@ -184,6 +185,11 @@ Review / DoD で押すと差し戻し（address-review）に進むので、そ�
 質問では **「AI に任せる（推奨 X で進める）」** で、全部の問いに AI の推奨があるときだけ出し、推奨の選択肢を
 `POST /answer`（`proceed:true`）で送る。ほかに「選んだ答えで進める」「メモだけ保存」（`proceed:false`）。
 メモを書いている途中は 5 秒ごとの描き直しを止める。
+
+## 理由が重なったとき
+
+1 つの Issue に理由がいくつあっても、行は 1 つ。止まっている worker → ホストですること（外の人の文 → ホストへの頼み → 人間の push）→ 質問 → そのほか の順で、
+いちばん上の理由だけを出す。片方が済めば、残りの理由に変わる。
 
 ## License
 

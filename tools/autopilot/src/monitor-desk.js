@@ -15,6 +15,7 @@
 // ブラウザでは、同じ名前の関数が並べて埋め込まれている
 const { matchesQuery, recommendedSummary } = require('./monitor-inbox');
 const { assistSummary } = require('./monitor-assist');
+const { hostRowOf, hostNow } = require('./monitor-host');
 
 /**
  * 「YYYY-MM-DD」を画面の日付にする。今年なら「1/4」、ほかの年は「2028/3/31」。
@@ -141,8 +142,8 @@ function deskWords(w, it) {
  * 作業机の中身。次の 1 件・そのあと・たたんで出すものに分ける。
  * @param {object} o { board: GET /board, inbox: inboxModel の結果, forYou: forYouModel の結果（絞る前）,
  *   blocked: [{key, issue}]（止まっている worker）, tasks: GET /tasks, today: 'YYYY-MM-DD', query: 探す欄の文字 }
- * @returns {object} { next, after, handed, answered, notYet, undated, design, idle, start, blocked, count, total, filtered }
- *   行は { type: 'question'|'assist'|'learn'|'wait', issue, title, url, prs, priority, size, tag, now, button, reason, behind, w, entry, learn, when }。
+ * @returns {object} { next, after, hosting（ホストで進めているもの。数に入れない）, handed, answered, notYet, undated, design, idle, start, blocked, count, total, filtered }
+ *   行は { type: 'host'|'question'|'assist'|'learn'|'wait', issue, title, url, prs, priority, size, tag, now, button, reason, behind, w, entry, learn, when }。
  *   kept は設計の順番を待つ EPIC の、いままでのボタン（番号 → 行）。count は見出しの「いま動けるもの」、total は探す欄で絞る前の数（帯とタブに出す）
  */
 function deskModel(o) {
@@ -173,12 +174,31 @@ function deskModel(o) {
     const rows = [];
     const out = { handed: [], notYet: [], design: [], idle: [], start: [] };
     const kept = {};
-    for (const q of o.inbox.questions) {
+    // ホストの手が要るもの（#6032）。理由が重なったら、質問などの行は出さない（D5）
+    const hosted = [];
+    const hosting = [];
+    for (const it of items) {
+        const entry = o.inbox.assists.find((q) => q.issue === it.issue && q.assist && q.assist.kind === 'host') || null;
+        const h = hostRowOf(it, entry);
+        if (!h) continue;
+        hosted.push(it.issue);
+        if (h.state === 'working') hosting.push(make('host', it.issue, { host: h, entry }));
+        else if (h.state === 'review') {
+            // ホストの AI の PR が Approve 待ち（D33）
+            const url = h.pr ? String(it.url || '').replace(/\/issues\/\d+$/, '/pull/' + h.pr) : it.url;
+            rows.push(make('wait', it.issue, { host: h, tag: { key: 'check', label: '確かめる' }, button: h.pr ? 'PR を見る' : 'Issue を開く',
+                now: h.pr ? 'PR #' + h.pr + ' の Approve 待ち' : 'ホストの AI の確かめ待ち',
+                w: { issue: it.issue, title: it.title, kind: 'check', act: 'open', url, prs: it.prs || [], targets: [it.issue],
+                    happens: 'GitHub の' + (h.pr ? ' PR #' + h.pr : ' Issue') + ' を開く' } }));
+        } else rows.push(make('host', it.issue, { host: h, entry, tag: { key: 'hand', label: '🖥 ホストですること' }, now: hostNow(h, entry), button: '手順を見て進める' }));
+    }
+    const free = (issue) => hosted.indexOf(issue) < 0;
+    for (const q of o.inbox.questions.filter((x) => free(x.issue))) {
         const rec = recommendedSummary(q);
         rows.push(make('question', q.issue, { entry: q, tag: { key: 'answer', label: '答える' }, button: '答える',
             now: '質問 ' + q.questions.length + ' つ' + (rec ? ' · AI の推奨 ' + rec : '') }));
     }
-    for (const q of o.inbox.assists) {
+    for (const q of o.inbox.assists.filter((x) => free(x.issue))) {
         const s = assistSummary(q.assist);
         rows.push(make('assist', q.issue, { entry: q, tag: { key: s.tone, label: s.chip }, now: (q.assist && q.assist.what) || '' }));
     }
@@ -198,9 +218,10 @@ function deskModel(o) {
     };
     // EPIC の行にまとめた途中の相談は、子の行で出す（人間が開くのは子。同じ用を 2 回出さない）
     const folded = fy.folded || [];
-    const asked = o.inbox.questions.concat(o.inbox.assists).map((q) => q.issue);
+    const asked = o.inbox.questions.concat(o.inbox.assists).map((q) => q.issue).concat(hosted);
     const shown = fy.sections.reduce((a, s) => a.concat(s.rows), []).concat(folded);
     for (const w of shown) {
+        if (!free(w.issue)) continue;
         const it = byIssue[w.issue] || {};
         if (w.epicPhase === 'consult' && w.targets.some((n) => asked.indexOf(n) >= 0 || folded.some((f) => f.issue === n))) continue;
         if (it.kind === 'Task') task(w);
@@ -217,6 +238,7 @@ function deskModel(o) {
         } else rows.push(wait(w));
     }
     for (const w of fy.idle) {
+        if (!free(w.issue)) continue;
         const it = byIssue[w.issue] || {};
         const labels = it.labels || [];
         // 待ちが解けたら人間の作業になるもの（D44）
@@ -230,13 +252,13 @@ function deskModel(o) {
     for (const n of Object.keys(taskOf)) {
         const t = taskOf[n];
         const it = byIssue[t.issue];
-        if (t.type !== 'cron' || t.builtin || ['scheduled', 'queued', 'running'].indexOf(t.state) < 0 || (it && it.hitl)) continue;
+        if (t.type !== 'cron' || t.builtin || ['scheduled', 'queued', 'running'].indexOf(t.state) < 0 || (it && it.hitl) || !free(t.issue)) continue;
         const d = t.nextRunAt ? new Date(t.nextRunAt) : null;
         const iso = d ? d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') : null;
         out.notYet.push(make('wait', t.issue, { title: t.title || (it && it.title) || '#' + t.issue, sort: iso || 'x',
             when: (iso && t.state === 'scheduled' ? deskDateLabel(iso, today) + ' に ' : '') + 'AI の用意ができたら出る' }));
     }
-    out.start = (fy.start || []).map((w) => wait(w));
+    out.start = (fy.start || []).filter((w) => free(w.issue)).map((w) => wait(w));
     const blocked = o.blocked || [];
     const stopped = blocked.map((b) => b.issue);
     const order = (a, b) => (a.priority < b.priority ? -1 : a.priority > b.priority ? 1 : 0)
@@ -249,7 +271,7 @@ function deskModel(o) {
     const notYet = hit(out.notYet).sort((a, b) => (a.sort < b.sort ? -1 : a.sort > b.sort ? 1 : order(a, b)));
     return {
         next: q ? null : list[0] || null, after: q ? list : list.slice(1),
-        handed: hit(out.handed), answered: o.inbox.answered, notYet, undated: out.notYet.filter((r) => r.undated).length,
+        hosting: hit(hosting).sort(order), handed: hit(out.handed), answered: o.inbox.answered, notYet, undated: out.notYet.filter((r) => r.undated).length,
         design: hit(out.design).sort(order), idle: hit(out.idle).sort(order), start: hit(out.start).sort(order),
         kept, blocked: blocked.length, count: q ? list.length : all.length + blocked.length, total: all.length + blocked.length, filtered: Boolean(q),
     };

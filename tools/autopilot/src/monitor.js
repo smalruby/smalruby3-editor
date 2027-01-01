@@ -55,6 +55,9 @@ const { FAILURE_CLIENT_FNS } = require('./monitor-failures');
 const { PRIORITY_CLIENT_FNS } = require('./scheduler');
 // worker の頼み（🤝 手伝ってほしい）の札と引き継ぎの文（#3821）
 const { ASSIST_CLIENT_FNS } = require('./monitor-assist');
+// ホストですること（#6032）
+const { HOST_CLIENT_FNS } = require('./monitor-host');
+const { HOST_CSS, HOST_MODAL_HTML, HOST_SCRIPT, HOST_EVENTS } = require('./monitor-host-view');
 // 確かめが通ったマージの行の注意の印（#4529）
 const { RELEASE_MERGE_CLIENT_FNS } = require('./release-merge');
 
@@ -63,7 +66,7 @@ const SHARED_CLIENT_FNS = [
     canToggleLater, effectiveLater, splitLaterBoard, laterPendingReducer, splitPrsForTitle, issueCopyText,
     canResolveConflict,
     ...INBOX_CLIENT_FNS, ...SPLIT_CLIENT_FNS, ...HUMAN_ACTION_CLIENT_FNS, daemonLogClock, renderApiUsageHtml, ...OPS_CLIENT_FNS, ...TOPLINE_CLIENT_FNS,
-    ...FAILURE_CLIENT_FNS, ...PRIORITY_CLIENT_FNS, ...ASSIST_CLIENT_FNS, ...TASK_ISSUE_CLIENT_FNS, ...RELEASE_MERGE_CLIENT_FNS, ...DESK_CLIENT_FNS, ...FLOW_CLIENT_FNS, ...FINISHED_CLIENT_FNS,
+    ...FAILURE_CLIENT_FNS, ...PRIORITY_CLIENT_FNS, ...ASSIST_CLIENT_FNS, ...HOST_CLIENT_FNS, ...TASK_ISSUE_CLIENT_FNS, ...RELEASE_MERGE_CLIENT_FNS, ...DESK_CLIENT_FNS, ...FLOW_CLIENT_FNS, ...FINISHED_CLIENT_FNS,
 ]
     .map(String).join('\n');
 
@@ -742,7 +745,7 @@ ${TOKEN_META_EMPTY}
                        color: var(--ap-ink); padding: 6px 10px; font: inherit; font-size: var(--ap-font-md); resize: vertical; box-sizing: border-box; }
   #relmodal #relnote { min-height: 80px; }
   #relmodal .acts { justify-content: flex-end; }
-${DESK_CSS}${FLOW_CSS}${LEARN_TASKS_CSS}</style></head><body>
+${DESK_CSS}${HOST_CSS}${FLOW_CSS}${LEARN_TASKS_CSS}</style></head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
   <linearGradient id="goGrad" x1="0" y1="0" x2="1" y2="1">
     <stop offset="0" style="stop-color:var(--ap-go-1)"/><stop offset=".35" style="stop-color:var(--ap-go-2)"/>
@@ -872,6 +875,7 @@ ${DESK_CSS}${FLOW_CSS}${LEARN_TASKS_CSS}</style></head><body>
       <button type="button" class="go" id="fixsend" data-testid="fix-send" disabled>送って AI に直してもらう</button></div>
   </div>
 </div></div>
+${HOST_MODAL_HTML}
 <div id="relmodal" data-testid="release-modal"><div class="mbox" role="dialog" aria-modal="true" aria-labelledby="reltitle">
   <div class="mbox-h"><h3 id="reltitle">確認の結果を書く</h3><button type="button" class="ibtn" id="relclose">✕ 閉じる</button></div>
   <div class="body">
@@ -1860,11 +1864,11 @@ function assistParts(entry, open) {
   const doneBtn = '<button type="button" class="vbtn a-hand" data-act="as-done" data-issue="' + issue + '" data-testid="inbox-assist-done">済んだ</button>';
   const main = session
     ? '<button type="button" class="vbtn a-check" data-act="as-sess" data-issue="' + issue + '" data-testid="inbox-assist-session">セッションで一緒にやる</button>'
-    : host ? '<button type="button" class="vbtn a-hand" data-act="as-sess" data-issue="' + issue + '" data-testid="inbox-assist-host">ホストに頼む</button>' + doneBtn
+    : host ? '<button type="button" class="ibtn" data-act="as-sess" data-issue="' + issue + '" data-testid="inbox-assist-host">引き継ぎの文の全部を見る</button>' + doneBtn
       : doneBtn;
   const fb = a.fallback ? goBtn('AI のおすすめで進めて', 'data-act="as-fb" data-issue="' + issue + '" data-testid="inbox-assist-fallback"') : '';
   const happens = session ? '押すと: セッションに貼る引き継ぎの文を見せる（GitHub には書かない）'
-    : host ? '押すと: 「ホストに頼む」はホストの Claude に貼るプロンプトを見せる（GitHub には書かない）。ホストで RESULT.md ができたら「済んだ」で worker が結果を確かめて続ける'
+    : host ? '押すと: 「引き継ぎの文の全部を見る」はホストの Claude に貼るプロンプトを見せる（GitHub には書かない）。ホストで RESULT.md ができたら「済んだ」で worker が結果を確かめて続ける'
       : '押すと: 済んだことを Issue に書き、🙋 を外す。worker が続きから進める';
   const detail = open ? '<dl class="as-detail" data-testid="inbox-assist-detail">'
     + ((a.steps || []).length ? '<dt>してほしいこと</dt><dd><ol>' + a.steps.map((t) => '<li>' + esc(t) + '</li>').join('') + '</ol></dd>' : '')
@@ -1888,10 +1892,11 @@ function assistParts(entry, open) {
     + '<pre class="as-pre">' + esc((host ? hostHandoffText : assistHandoffText)({ issue, title: it ? it.title : '', assist: a })) + '</pre><span class="cbtns">'
     + '<button type="button" class="vbtn a-check" data-act="as-copy" data-issue="' + issue + '" data-testid="inbox-assist-copy">コピーする</button>'
     + '<button type="button" class="ibtn" data-act="as-close" data-testid="inbox-assist-close">閉じる</button></span></div>' : '';
+  const ahead = a.aheadDone ? '<div class="as-ahead" data-testid="inbox-assist-ahead">先に進めたこと: ' + esc(a.aheadDone) + '</div>' : '';
   const meta = [sm.estimate, sm.who].filter(Boolean).join(' · ');
   return { btn: '<span class="small" title="' + esc(happens) + '">' + esc(meta) + '</span>' + main + fb,
-    below: (a.aheadDone ? '<div class="as-ahead" data-testid="inbox-assist-ahead">先に進めたこと: ' + esc(a.aheadDone) + '</div>' : '')
-      + confirm + handoff + detail
+    ahead, detail, act: confirm + handoff,
+    below: ahead + confirm + handoff + detail
       + '<button type="button" class="as-tog" data-act="as-tog" data-issue="' + issue + '" aria-expanded="' + open + '">' + (open ? '頼みの中身を畳む' : '頼みの中身を開く') + '</button>' };
 }
 function assistEntry(issue) { return (lastInbox.assists || []).find((q) => q.issue === issue) || null; }
@@ -1918,6 +1923,7 @@ async function assistAction(act, issue, t) {
   rerender();
 }
 ${DESK_SCRIPT}
+${HOST_SCRIPT}
 ${FLOW_SCRIPT}
 // ---- 探す欄（#2601）: Issues と「作業机」を同じ文字で絞りこむ ----
 const findQuery = () => document.getElementById('q').value;
@@ -3083,6 +3089,7 @@ document.addEventListener('click', (ev) => {
     if (fold) { fold.scrollIntoView({ block: 'nearest' }); fold.querySelector('summary').focus(); }
     return;
   }
+  if (act && act.indexOf('hg-') === 0) { hostAction(act, issue, t); return; }
   if (act && act.indexOf('as-') === 0) { assistAction(act, issue, t); return; }
   if (act === 'pick') {
     const picks = qPick[issue] || (qPick[issue] = {});
@@ -3129,11 +3136,12 @@ function findFromHash() {
   document.getElementById('q').value = '#' + m[1];
   if (lastBoard) { renderInbox(lastBoard); renderBoard(lastBoard); }
 }
+${HOST_EVENTS}
 findFromHash();
 window.addEventListener('hashchange', findFromHash);
 // 数字キー 1〜4: 欄へ移る（入力欄の中・⌘/Ctrl/Alt との組み合わせでは効かない）
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') { closeDaemonLogTip(); titleTipEvent({ type: 'escape' }); closeFailureRequest(); closeFix(); closeRelease(); closeModal(); closeUpdateModal(); closeApiUsage(); closeUsagePop(); closePrMenu(); closeMenus(); closeDrawer(); return; }
+  if (e.key === 'Escape') { closeDaemonLogTip(); titleTipEvent({ type: 'escape' }); closeFailureRequest(); closeFix(); closeRelease(); closeHostGuide(); closeModal(); closeUpdateModal(); closeApiUsage(); closeUsagePop(); closePrMenu(); closeMenus(); closeDrawer(); return; }
   const tag = (e.target.tagName || '').toLowerCase();
   const inInput = tag === 'input' || tag === 'textarea' || tag === 'select' || Boolean(e.target.isContentEditable);
   // 「/」で探す欄へ（入力欄の外・⌘ / Ctrl / Alt なし。⌘K はブラウザと重なるので使わない）

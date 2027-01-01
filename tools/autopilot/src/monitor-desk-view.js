@@ -46,7 +46,7 @@ const DESK_SCRIPT = String.raw`
 let openQuestion = null;   // いま開いている質問の Issue
 let lastQuestionsHtml = ''; // 前に描いた作業机。中身が変わらなければ描き直さない（'' にすると必ず描き直す）
 let lastInbox = { questions: [], assists: [], answered: [], learn: [], waits: [] };
-let lastDesk = { next: null, after: [], handed: [], answered: [], notYet: [], design: [], idle: [], start: [], small: [], blocked: 0, count: 0, total: 0 };
+let lastDesk = { next: null, after: [], hosting: [], handed: [], answered: [], notYet: [], design: [], idle: [], start: [], small: [], blocked: 0, count: 0, total: 0 };
 let deskBlocked = window.__apBlocked || []; // 止まっている worker（blocked-panel.js が ap-blocked で知らせる）
 let deskOffline = false;   // daemon につながらない
 let fyConfirm = null;      // 「これを行います」と確かめている行の Issue
@@ -73,6 +73,11 @@ function deskParts(r, isNext) {
     const open = openQuestion === r.issue;
     return { btn: '<button type="button" class="vbtn a-answer" data-act="q-open" data-issue="' + r.issue + '" aria-expanded="' + open + '" data-testid="inbox-question-open">'
       + (open ? '閉じる' : '答える') + '</button>' + moreBtn(r.issue), below: open ? questionCard(r.entry) : '' };
+  }
+  if (r.type === 'host') {
+    // 進めているあいだも開ける（頼みの「済んだ」を押せるように）。button があるのは、人間の番のとき
+    return { btn: '<button type="button" class="' + (r.button ? 'vbtn a-hand' : 'ibtn') + '" data-act="hg-open" data-issue="' + r.issue + '" data-testid="host-open">' + esc(r.button || '手順を見る') + '</button>'
+      + moreBtn(r.issue), below: '' };
   }
   if (r.type === 'assist') {
     const p = assistParts(r.entry, asOpen[r.issue] != null ? asOpen[r.issue] : isNext);
@@ -120,7 +125,7 @@ function deskParts(r, isNext) {
       + '<button type="button" class="ibtn" data-act="fy-handover-cancel" data-testid="inbox-handover-cancel">やめる</button></span></div>' : '';
   return { btn: btn + sec + moreBtn(w.issue), below: refusedNote + confirm + handOver };
 }
-const DESK_TESTID = { question: 'inbox-question', assist: 'inbox-assist', learn: 'inbox-learning', wait: 'inbox-wait' };
+const DESK_TESTID = { host: 'inbox-host', question: 'inbox-question', assist: 'inbox-assist', learn: 'inbox-learning', wait: 'inbox-wait' };
 // 1 件の行。isNext は「次の 1 件」の大きい形。quiet はたたんだ欄の行（札の代わりに、いつ出るかを書く）
 function deskRow(r, isNext, quiet) {
   const w = r.w || {};
@@ -189,6 +194,7 @@ function renderInbox(d) {
   if (fyConfirm != null && !rows.some((r) => r.issue === fyConfirm && r.button)) fyConfirm = null;
   if (fyHandOver != null && !rows.some((r) => r.issue === fyHandOver)) fyHandOver = null;
   renderRail();
+  renderHostGuide();
   const note = deskReadNote(d, deskOffline);
   const noteEl = document.getElementById('desknote');
   noteEl.textContent = note ? note.text : '';
@@ -208,6 +214,8 @@ function renderInbox(d) {
     + undated
     + (m.after.length ? '<div class="dk-h" data-testid="desk-after-head">' + (m.filtered ? '当たったもの' : 'そのあと') + ' · ' + m.after.length + '</div>'
       + '<div data-testid="desk-after">' + m.after.map((r) => deskRow(r, false)).join('') + '</div>' : '')
+    // ホストの AI が引き取ったもの（#6032）。数に入れない
+    + (m.hosting.length ? '<div data-testid="desk-hosting"><div class="dk-h">ホストで進めています · ' + m.hosting.length + '</div>' + m.hosting.map((r) => deskRow(r, false, true)).join('') + '</div>' : '')
     // 渡した答え（#5614）と、答えた質問。人間の番ではないので数えないが、取り消せるようにたたまずに出す
     + (m.handed.length ? '<div class="dk-h">AI に渡した · ' + m.handed.length + '</div>' + m.handed.map((r) => deskRow(r, false, true)).join('') : '')
     + (m.filtered ? '' : m.answered.map((q) => '<div class="fi"><span class="kind c-done">答えた</span><span class="t">' + ilink(q.issue)
@@ -225,7 +233,7 @@ function renderInbox(d) {
   restoreTipFocus(focusTip);
 }
 // いま画面に出ている行（たたんだ欄の中も）
-const deskRows = (m) => [m.next].concat(m.after, m.handed, m.notYet, m.design, m.idle, m.start).filter(Boolean);
+const deskRows = (m) => [m.next].concat(m.after, m.hosting, m.handed, m.notYet, m.design, m.idle, m.start).filter(Boolean);
 `;
 
 module.exports = { DESK_CSS, DESK_SCRIPT };

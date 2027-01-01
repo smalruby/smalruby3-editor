@@ -1,0 +1,51 @@
+#!/usr/bin/env node
+// SPDX-License-Identifier: MIT
+'use strict';
+// 外の人の文で止まった Issue で、人間がコメントに書いた「してほしいこと」だけを出す（#6032）。ホストの AI が引き継ぐときに使う。
+//   tools/autopilot/bin/host-request <N>
+// safe-gh（関所）は、同じ Issue に外の人のコメントが 1 つでもあると全部を止めるので、人間のコメントも読めない。
+// この道具は、止めたあとに書きこみの権限がある人間が書いたものだけを出し、ほかの人の文は出さない。権限を確かめられなければ何も出さない。
+// gh はいつも bin/bot-gh で呼ぶ。GitHub には書かない。
+const path = require('path');
+const { execFileSync } = require('child_process');
+const { hostThreadQuery, humanRequests } = require('../src/host-turn');
+const { permissionLoginsFor } = require('../src/phases');
+
+const USAGE = '使い方: host-request <Issue の番号>';
+const botGh = path.resolve(__dirname, '..', '..', '..', 'bin', 'bot-gh');
+const callGh = (args) => execFileSync(botGh, args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] });
+
+/** 協力者でない人（404）は null。ほかの失敗は、外の人と取りちがえないように止める */
+function permissionOf(gh, repo, login) {
+    try { return gh(['api', `repos/${repo}/collaborators/${login}/permission`, '--jq', '.permission']).trim() || null; }
+    catch (e) {
+        if (/HTTP 404/.test(String(e.stderr || ''))) return null;
+        throw new Error(`${login} の権限を確かめられない。少し待ってから、もう一度試す`);
+    }
+}
+
+/**
+ * @param {string[]} argv
+ * @param {{gh:function(string[]):string, repo:string}} io
+ * @returns {string} 人間のコメント（古い順）
+ */
+function run(argv, { gh, repo }) {
+    if (argv.length !== 1 || !/^#?[1-9]\d*$/.test(argv[0])) throw new Error(USAGE);
+    const n = Number(argv[0].replace('#', ''));
+    let thread = null;
+    // 失敗の文には応答（外の人の文）が入ることがあるので、そのまま出さない
+    try { thread = JSON.parse(gh(['api', 'graphql', '-f', `query=${hostThreadQuery(repo, [n])}`])).data.repository[`i${n}`]; } catch { /* 下で断る */ }
+    if (!thread) throw new Error(`#${n} を読めない。少し待ってから、もう一度試す`);
+    const permissions = {};
+    for (const login of permissionLoginsFor(thread.comments.nodes.map((c) => c.author))) permissions[login] = permissionOf(gh, repo, login);
+    const list = humanRequests(thread, permissions);
+    if (!list.length) throw new Error(`#${n} に、止めたあとの人間のコメントが無い。始めずに、してほしいことを人間に聞く`);
+    return list.map((c) => `--- ${c.author.login} ${c.createdAt} ${c.url}\n${c.body.trim()}\n`).join('\n');
+}
+
+module.exports = { run };
+
+if (require.main === module) {
+    try { process.stdout.write(run(process.argv.slice(2), { gh: callGh, repo: process.env.AUTOPILOT_REPO || 'smalruby/smalruby3-editor' })); }
+    catch (e) { process.stderr.write(`host-request: ${e.message}\n`); process.exitCode = 1; }
+}
