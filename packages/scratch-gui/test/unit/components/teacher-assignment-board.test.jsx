@@ -275,6 +275,21 @@ describe('TeacherAssignmentBoard — retention (B4: red only within 7 days)', ()
         },
     );
 
+    test.each([
+        ['near', 5],
+        ['expired', -2],
+    ])('the mark and the text of the %s notice wrap together, apart from the button (#6047)', (kind, days) => {
+        renderBoard({ classrooms: [classroom({ expiresAt: inDays(days) })] });
+        openRow('c1');
+        const notice = byTestId('classroom-board-expiry-c1');
+        expect(notice.getAttribute('data-expiry')).toBe(kind);
+        const [lead, button, ...rest] = notice.children;
+        expect(rest).toHaveLength(0);
+        expect(button).toBe(byTestId('classroom-board-download-c1'));
+        expect(lead.children).toHaveLength(2);
+        expect(lead.children[1].textContent).toContain('deleted automatically');
+    });
+
     test('within 7 days: a small red mark on the closed row and the warning inside', () => {
         renderBoard({ classrooms: [classroom({ expiresAt: inDays(5) })] });
         // R5: the meaning of the mark is visible on the row, not only in a tooltip.
