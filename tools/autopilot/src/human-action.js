@@ -56,10 +56,12 @@ function restartSteps(it) {
     const fix = (first) => '理由を確かめ、' + (first || '直したら、') + 'GitHub の Project で Status を ';
     // 「戻す」「戻して 🙋 を外す」
     const then = (te, end) => (it.hitl ? te + ' 🙋 を外す。' : end + '。');
-    if (ai === 'Release Check' || ai === 'Awaiting Continuation') return fix() + 'In Progress に' + then('戻して', '戻す') + 'AI がリリース確認を続ける';
+    // 子が残る区切りは、分解の途中で止まったもの（リリース確認の区切りは Blocked にならない）。足りない子のままリリース確認へ進めない
+    const cut = ai === 'Decomposing' || (ai === 'Awaiting Continuation' && sub.total > 0 && !(sub.completed >= sub.total));
+    if (ai === 'Release Check' || (ai === 'Awaiting Continuation' && !cut)) return fix() + 'In Progress に' + then('戻して', '戻す') + 'AI がリリース確認を続ける';
     if (!noKids && (ai === 'EPIC Decomposed' || sub.total > 0)) {
         // 分けている途中で止まると、子が一部しか無いことがある。分解済みにすると、残りは作られない
-        return fix(ai === 'Decomposing' && '子がそろっているかを見て（足りなければ足して）から、')
+        return fix(cut && '子がそろっているかを見て（足りなければ足して）から、')
             + 'In Progress に' + (ai === 'EPIC Decomposed' ? then('戻して', '戻す') : '、AI Status を EPIC Decomposed に' + then('して', 'する'))
             + (sub.total > 0 && sub.completed >= sub.total ? '' : '残りの子が全部済むと、') + 'AI がリリース確認を始める';
     }

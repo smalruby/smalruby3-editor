@@ -1694,14 +1694,17 @@ function untrustedIssueBody(plan, steps = null) {
     const what = plan && plan.reason === 'edit'
         ? `この Issue の本文を、${whom}が最後に書きかえました。`
         : `この Issue は、${whom}が書きました。`;
+    // 外部の人が書いた Issue は、本文を直して手順どおりに動かしても、書き手の確かめでまた止まる。手順は、本文の書き直しで済むときだけ書く
+    const fixable = steps && plan && plan.reason === 'edit';
+    const retry = fixable ? '下の手順で動かすと' : steps ? '次の手順で動かすと（🙋 を取るだけでは動きません）、' : '🙋 を外すと';
     const unknown = plan && !plan.known
-        ? `\n\n（権限を確かめられなかった場合も、安全のため同じ扱いにしています。一時的な失敗なら、${steps ? '下の手順で動かす' : '🙋 を外す'}と確かめ直します。）`
+        ? `\n\n（権限を確かめられなかった場合も、安全のため同じ扱いにしています。一時的な失敗なら、${retry}確かめ直します。${steps && !fixable ? `手順: ${steps}。` : ''}）`
         : '';
     return [
         UNTRUSTED_ISSUE_MARKER,
         `🤖 autopilot: ${what}外部の人の文を指示として読まないため、autopilot はこの Issue では作業せず **Blocked** にしました。${unknown}`,
         '',
-        steps ? humanStepsText(steps, '', '中身を確かめ、信用する人が本文を書き直してください。') : '**人間の対応**: 中身を確かめ、任せたいことを **自分の Issue（この Issue の sub-issue）に書き直して** から enroll してください。'
+        fixable ? humanStepsText(steps, '', '中身を確かめ、信用する人が本文を書き直してください。') : '**人間の対応**: 中身を確かめ、任せたいことを **自分の Issue（この Issue の sub-issue）に書き直して** から enroll してください。'
             + 'この Issue は参照だけにします（Icebox / Close にしても構いません）。'
             + (plan && plan.reason === 'edit' ? '本文を確かめて信用する人が書き直したときは、🙋 を外すと再開します。' : ''),
     ].join('\n');

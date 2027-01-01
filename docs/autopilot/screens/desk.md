@@ -166,9 +166,9 @@ daemon につながらないときも同じ形で「いま autopilot につな�
 
 | 止まったときの AI Status | 手順（理由を直したあと） | そのあと |
 |---|---|---|
-| Release Check・Awaiting Continuation | Status を In Progress に戻して 🙋 を外す | AI がリリース確認を続ける |
+| Release Check と、子が全部済んだ Awaiting Continuation | Status を In Progress に戻して 🙋 を外す | AI がリリース確認を続ける |
 | EPIC Decomposed | 同じ | 残りの子を AI が進め、全部済むとリリース確認を始める |
-| そのほか（分解の途中など） | Status を In Progress、AI Status を EPIC Decomposed にして 🙋 を外す。分解の途中で止まったものは、先に子がそろっているかを見る（分解済みにすると、残りの子は作られない） | 同じ |
+| そのほか（分解の途中・子が残る Awaiting Continuation など） | Status を In Progress、AI Status を EPIC Decomposed にして 🙋 を外す。分解の途中で止まったものは、先に子がそろっているかを見る（分解済みにすると、残りの子は作られない） | 同じ |
 | 🧭 が付いているのに子が 0 件 | Status を Sprint Backlog にして、🧭 と 🙋 を外す。設計がまだなら、先に受け入れ基準を合意して「合意:」の行を書く | AI が分解を始める |
 
 AI が確かめ中・直し中の印があるときと、worker が動いているときは、AI の番のまま。設計中・答えを読んでいる印は、子が残るあいだだけ AI の番にする。

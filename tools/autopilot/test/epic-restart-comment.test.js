@@ -50,6 +50,24 @@ test('epicRestartSteps: 子の数と合意の行は、止まったときに読�
     assert.match(await steps(epic({ aiStatus: 'EPIC Decomposed', labels: [] }), never, board), /残りの子が全部済むと/);
 });
 
+test('外部の人が書いた EPIC は、本文を直しても動かないので、書き直しの案内のまま。権限の読み取りの失敗のときだけ手順を出す', () => {
+    const steps = restartSteps({ ...epic(), hitl: true, agreed: true, subIssues: { total: 2, completed: 2 } });
+    const author = { ...plan, reason: 'author' };
+    assert.strictEqual(untrustedIssueBody(author, steps), untrustedIssueBody(author));
+    const unknown = untrustedIssueBody({ ...author, known: false }, steps);
+    assert.ok(unknown.includes(steps));
+    assert.match(unknown, /自分の Issue/);
+    assert.doesNotMatch(unknown, /本文を書き直してください|🙋 を外すと/);
+});
+
+test('分解の途中の区切りで止まり、子が残るものは、リリース確認の続きと言わず、子がそろっているかを見るよう案内する', async () => {
+    const it = epic({ aiStatus: 'Awaiting Continuation', labels: [] });
+    const steps = await epicRestartSteps(it, cfg, {}, () => {}, read(3, 0));
+    assert.match(steps, /子がそろっているか.*AI Status を EPIC Decomposed に/);
+    assert.doesNotMatch(steps, /リリース確認を続ける/);
+    assert.match(await epicRestartSteps(it, cfg, {}, () => {}, read(3, 3)), /AI がリリース確認を続ける/);
+});
+
 test('detectStuck: 分解済みの EPIC を止めるときのコメントに、動き出す手順を書く', async () => {
     const posted = [];
     const deps = { token: 't', setField: async () => {}, postIssueComment: async (r, n, body) => posted.push(body), syncFaces: async () => {}, ...read(2, 1) };

@@ -44,6 +44,7 @@ const STOPPED = [
     ['Release Check・確認ページなし', E(1)],
     ['Release Check・全部 OK のあと', E(1, { releasePageUrl: PAGE, releaseMerge: { pr: 9, round: 2 } })],
     ['Awaiting Continuation', E(1, { aiStatus: 'Awaiting Continuation' })],
+    ['Awaiting Continuation・子が残る（分解の途中の区切り）', E(1, { aiStatus: 'Awaiting Continuation', subIssues: LEFT })],
     ['EPIC Decomposed・子が残る', E(1, { aiStatus: 'EPIC Decomposed', subIssues: LEFT })],
     ['EPIC Decomposed・子は全部済み', E(1, { aiStatus: 'EPIC Decomposed' })],
     ['分解の途中', E(1, { aiStatus: 'Decomposing', subIssues: LEFT })],
