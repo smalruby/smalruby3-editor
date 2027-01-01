@@ -3,11 +3,13 @@
 import { execFileSync } from 'child_process';
 import fs from 'fs';
 import path from 'path';
+import upstreamJa from 'scratch-l10n/editor/interface/ja.json';
 import { ANNOUNCEMENTS } from '../../src/lib/lessons/announcements';
 import { COURSES, KIRAKIRA_RUBY_URL } from '../../src/lib/lessons/courses';
 import { PUBLISHED_LESSON_IDS } from '../../src/lib/lessons/lesson-ids';
 import { ja as lessonsJa } from '../../src/lib/lessons/lessons.locale';
 import { containsV1Code } from '../../src/lib/ruby-to-blocks-converter/v1-detection';
+import jaMessages from '../../src/locales/ja';
 
 const REPO = path.resolve(__dirname, '../../../..');
 const ROOT = path.join(REPO, 'guide');
@@ -19,6 +21,25 @@ const baseCss = (html) =>
         .slice(html.indexOf('<style>'), html.indexOf('</style>'))
         .replace(/@media[^{]*\{(?:[^{}]*\{[^}]*\})*\s*\}/g, '');
 const GITHUB_DOCS = 'https://github.com/smalruby/smalruby3-editor/blob/develop/docs/';
+
+// 「最初の画面の変わったところ」のページに「」で書く、画面の項目の名前（#5984）。
+// 名前ではなく文言の鍵で結ぶ（「クラス」のような短い名前は、別の画面の文言にもあるため）。
+// where は、その鍵を画面に出している部品。項目そのものが無くなったときも気づける。
+const MENU_ITEMS = 'menu-bar/textbook-settings-items.jsx';
+const DRAWER = 'mobile-drawer/mobile-drawer.jsx';
+const FIRST_SCREEN_NAMES = [
+    // PC の「設定」は upstream の文言（scratch-l10n）
+    { name: '設定', id: 'gui.menuBar.settings', where: 'menu-bar/settings-menu.jsx' },
+    { name: '設定', id: 'gui.mobile.drawer.section.settings', where: DRAWER },
+    { name: 'クラス', id: 'gui.menuBar.classroom', where: 'menu-bar/menu-bar.jsx' },
+    { name: 'クラス', id: 'gui.mobile.drawer.classroom', where: DRAWER },
+    { name: 'クラスに参加...', id: 'gui.textbookLayout.joinClassroom', where: MENU_ITEMS },
+    { name: '便利な機能を使ってみる', id: 'gui.textbookLayout.handyFeatures', where: MENU_ITEMS },
+    { name: '設定のリセット', id: 'gui.textbookLayout.resetSettings', where: MENU_ITEMS },
+    { name: '表示の設定をリセット...', id: 'gui.textbookLayout.resetDisplay', where: MENU_ITEMS },
+    { name: '最初に戻す', id: 'gui.textbookLayout.resetConfirmOk', where: MENU_ITEMS },
+    { name: 'すべての設定と記録をリセット...', id: 'gui.textbookLayout.resetAll', where: MENU_ITEMS },
+];
 
 const GUIDES = [
     {
@@ -34,6 +55,19 @@ const GUIDES = [
         h2: ['できること', '準備', 'ブロック', 'プログラムの例', '関連するページ'],
     },
     {
+        dir: 'first-screen',
+        title: '最初の画面の変わったところ',
+        source: 'docs/design-system/first-screen.ja.md',
+        h2: [
+            '「クラス」が見えないとき',
+            'カメラ・バックパック・パレットをたたむボタンを使うとき',
+            '端末ごとに画面が違うとき',
+            '関連するページ',
+        ],
+        // 「関連するページ」のほかの節には、いまの画面の絵を付ける
+        images: true,
+    },
+    {
         dir: 'kirakira-ruby',
         title: '小学生から楽しむ きらきら Ruby プログラミング',
         source: 'docs/lessons/kirakira-ruby.ja.md',
@@ -42,6 +76,12 @@ const GUIDES = [
         linksToGuides: false,
     },
 ];
+
+// PNG の大きさ（IHDR の幅と高さ）
+const pngSize = (file) => {
+    const png = fs.readFileSync(file);
+    return { width: png.readUInt32BE(16), height: png.readUInt32BE(20) };
+};
 
 describe('guide pages (guide/src/build.mjs)', () => {
     test('the pages on disk are built from docs/', () => {
@@ -125,6 +165,95 @@ describe('guide pages (guide/src/build.mjs)', () => {
             [...html.matchAll(/<a [^>]*href="(https?:[^"]*)"[^>]*>/g)]
                 .filter((m) => !m[1].startsWith('https://smalruby.app/'))
                 .forEach((m) => expect(m[0]).toContain('target="_blank" rel="noopener"'));
+        });
+    });
+
+    describe.each(GUIDES.filter((g) => g.images).map((g) => [g.dir, g]))('the images of /guide/%s/', (dir, g) => {
+        const html = readPage(dir, 'index.html');
+        const images = [...html.matchAll(/<img ([^>]*)>/g)].map((m) =>
+            Object.fromEntries([...m[1].matchAll(/([a-z]+)="([^"]*)"/g)].map((a) => [a[1], a[2]])),
+        );
+
+        test('every section but the last one shows the screen', () => {
+            const sections = html.split(/<h2 id=/).slice(1, g.h2.length);
+            expect(sections.map((s) => s.includes('<img '))).toEqual(sections.map(() => true));
+        });
+
+        test('the images are published next to the page, with a text and their size', () => {
+            expect(images.length).toBeGreaterThan(0);
+            images.forEach((i) => {
+                expect(i.src).toMatch(/^images\/[\w-]+\.png$/);
+                expect(i.alt).not.toBe('');
+                // 大きさが無いと、読みこむあいだに文がずれる
+                const { width, height } = pngSize(path.join(ROOT, dir, i.src));
+                expect({ src: i.src, width: i.width, height: i.height }).toEqual({
+                    src: i.src,
+                    width: String(width),
+                    height: String(height),
+                });
+            });
+        });
+
+        test('no image is left unused', () => {
+            const files = fs.readdirSync(path.join(ROOT, dir, 'images')).sort();
+            expect([...new Set(images.map((i) => i.src.replace('images/', '')))].sort()).toEqual(files);
+        });
+    });
+
+    // 項目の名前を変えたら、先生へのお知らせの行き先のページも直す（#5984）
+    describe('the names of the screen in /guide/first-screen/', () => {
+        const messages = { ...upstreamJa, ...jaMessages };
+
+        test('every name in 「」 is in the list of the names of the screen, and the other way around', () => {
+            const html = readPage('first-screen', 'index.html');
+            const names = [...html.matchAll(/「([^「」]*)」/g)].map((m) => m[1]);
+            expect([...new Set(names)].sort()).toEqual([...new Set(FIRST_SCREEN_NAMES.map((n) => n.name))].sort());
+        });
+
+        test.each(FIRST_SCREEN_NAMES.map((n) => [n.name, n.id, n.where]))(
+            '「%s」 is what the screen shows (%s)',
+            (name, id, where) => {
+                // 落ちたら docs/design-system/first-screen.ja.md の文と画像を直す（docs/docs-site/README.md の「画像」）
+                expect({ id, name: messages[id] }).toEqual({ id, name });
+                const component = path.join(REPO, 'packages/scratch-gui/src/components', where);
+                const ids = [...fs.readFileSync(component, 'utf8').matchAll(/['"](gui\.[\w.]+)['"]/g)].map(
+                    (m) => m[1],
+                );
+                expect(ids).toContain(id);
+            },
+        );
+    });
+
+    describe('renderImage stops the build', () => {
+        const render = (href, alt) =>
+            execFileSync(
+                'node',
+                [
+                    '--input-type=module',
+                    '-e',
+                    `import { renderImage } from ${JSON.stringify(path.join(ROOT, 'src/build.mjs'))};
+                    process.stdout.write(renderImage(${JSON.stringify(href)}, ${JSON.stringify(alt)}, 'docs/design-system/first-screen.ja.md', 'first-screen'));`,
+                ],
+                { stdio: 'pipe', encoding: 'utf8' },
+            );
+        const image = '../../guide/first-screen/images/join-class.png';
+
+        test('but not for an image with a text next to the page', () => {
+            expect(render(image, '設定のメニュー')).toContain('src="images/join-class.png" alt="設定のメニュー"');
+        });
+
+        test('when the image has no text', () => {
+            expect(() => render(image, '')).toThrow('has no text');
+        });
+
+        test('when the image is not next to the page', () => {
+            expect(() => render('screenshots/0406-reset-display-confirm.png', '確認')).toThrow(
+                'is not a PNG in guide/first-screen/images/',
+            );
+        });
+
+        test('when the image does not exist', () => {
+            expect(() => render('../../guide/first-screen/images/none.png', '無い画像')).toThrow('ENOENT');
         });
     });
 

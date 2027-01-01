@@ -27,6 +27,7 @@
 | `https://smalruby.app/guide/` | （`guide/src/build.mjs` の中） | 使い方（一覧） |
 | `https://smalruby.app/guide/blocks-and-ruby/` | `docs/ruby-editor/blocks-and-ruby.ja.md` | ブロックと Ruby の対応 |
 | `https://smalruby.app/guide/artec-robo/` | `docs/extension-smalrubot-s1/guide.ja.md` | アーテックロボの使い方 |
+| `https://smalruby.app/guide/first-screen/` | `docs/design-system/first-screen.ja.md` | 最初の画面の変わったところ（先生へのお知らせの行き先） |
 | `https://smalruby.app/guide/kirakira-ruby/` | `docs/lessons/kirakira-ruby.ja.md` と `guide/src/kirakira-ruby.json` | 小学生から楽しむ きらきら Ruby プログラミング（本の紹介） |
 
 - **URL は一度出したら変えない**（標準課題・学校で導入すると同じ考え方）。ページの名前（`dir`）は `guide/src/build.mjs` の `GUIDES` にある。
@@ -62,6 +63,26 @@
 - 「いまの画面とちがうところ」には、確かめられるものだけを書く。「本が出たころの書き方」は、エディターが本の書き方として見分けるもの
   （`v1-detection.js`）に限る（テストで確かめる）。
 
+## 画像
+
+- 画像は `guide/<dir>/images/` に置き、原本から相対のパス（例: `../../guide/first-screen/images/join-class.png`）で指す。
+  `docs/` に写しを置かないので、ずれない。GitHub で原本を読むときも出る。
+- 2 倍の大きさの PNG で撮る。ビルド（`renderImage`）が大きさを読み、半分の大きさで出す（スマホでは幅に合わせて縮む）。
+  説明の文（alt）が無い・置き場が違うと、ビルドが落ちる。
+- 「最初の画面の変わったところ」の画像は `guide/src/capture-first-screen-images.mjs` で撮る。設定のメニューや最初の画面を変えたら、
+  プレビューから撮り直し、ページを作り直す。
+
+  ```bash
+  node tools/playwright-verify/on-preview.mjs --pr <PR> guide/src/capture-first-screen-images.mjs
+  node guide/src/build.mjs
+  ```
+
+## 画面の項目の名前
+
+「最初の画面の変わったところ」では、**画面の項目の名前だけを「」で囲む**（強調や話し言葉には使わない）。`guide-pages.test.js` が、
+「」の中を文言の表（`src/locales/ja.js` と、upstream の `scratch-l10n`）と鍵で比べるので、項目の名前を変えると落ちる。
+落ちたら、原本の文と、テストの `FIRST_SCREEN_NAMES` と、画像を直す。画像がいまの画面と合うかは、機械では見ない。
+
 ## ページを足すとき
 
 1. 原本を `docs/<feature>/` に、検索で見つかる前提で書く（題名・1〜2 文の説明・見出し・ページどうしのリンク）。
@@ -80,6 +101,8 @@
 | ファイル | 役割 |
 |---|---|
 | `guide/src/build.mjs` | `docs/` の原本から公開のページを作る（`--check` で確かめる） |
+| `guide/src/capture-first-screen-images.mjs` | 「最初の画面の変わったところ」の画像を、いまの画面から撮る |
+| `guide/<dir>/images/` | ページの画像（サイトにも出る） |
 | `guide/src/kirakira-ruby.json` | 本の紹介ページの書誌・書影・章とコースの対応 |
 | `scripts/check-guide-sources.mjs` | ページの頭の sha256 と原本を比べる（node だけ。コミット前のフックと、`repo-checks.yml` が流す `npm run lint:guide`） |
 | `guide/index.html`・`guide/<dir>/index.html` | 作ったもの。smalruby.app の `/guide/` に出る |
