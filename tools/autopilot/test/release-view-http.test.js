@@ -117,7 +117,7 @@ function monitorPage(it, reply) {
     const ctx = vm.createContext({
         console, getComputedStyle: () => ({ getPropertyValue: () => '0' }), CSS: { escape: String }, setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, CustomEvent: class {}, Headers, URL,
         document: { getElementById: el, querySelector: () => null, querySelectorAll: () => [], addEventListener() {}, activeElement: null, visibilityState: 'visible', documentElement: el('html'), body: el('body'), createElement: () => el('new') },
-        localStorage: { getItem: () => null, setItem() {} }, navigator: {}, location: { hash: '', href: 'http://localhost:8787/', origin: 'http://localhost:8787' }, fetch: async (u, o) => { if (!reply || !o || !o.body) throw new Error('offline'); const r = await reply(u, JSON.parse(o.body)); return { ok: r.status === 200, status: r.status, json: async () => r.body }; },
+        localStorage: { getItem: () => null, setItem() {} }, navigator: {}, location: { hash: '', href: 'http://localhost:8787/', origin: 'http://localhost:8787' }, fetch: async (u, o) => { if (!reply || !o || !o.body) throw new Error('offline'); const r = await reply(u, JSON.parse(o.body), o); return { ok: r.status === 200, status: r.status, json: async () => r.body }; },
     });
     ctx.window = ctx; ctx.open = (u) => opened.push(u); ctx.addEventListener = () => {}; ctx.matchMedia = () => ({ matches: true, addEventListener() {} });
     const script = scriptOf(MONITOR_HTML);
@@ -162,7 +162,7 @@ test('窓の iframe は、モニターの合言葉に届かない（allow-same-o
 // ---- 答えを 1 回で届ける（#6076） ----
 function answering(reply) {
     const calls = [];
-    const p = monitorPage(item(), async (u, b) => { calls.push([u, b]); return (reply && reply(u, b)) || { status: 200, body: { ok: true } }; });
+    const p = monitorPage(item(), async (u, b, o) => { calls.push([u, b, o.keepalive]); return (reply && reply(u, b)) || { status: 200, body: { ok: true } }; });
     p.go(7, null);
     const got = [];
     const win = p.el('relviewframe').contentWindow = { postMessage: (m) => got.push(JSON.parse(JSON.stringify(m))) };
@@ -206,6 +206,11 @@ test('窓: 閉じるときは、書きかけをすぐ保存する', async () => 
     p.close();
     await tick(); await tick();
     assert.deepStrictEqual([p.calls.length, p.calls[0][1].results.R1.note, p.calls[0][1].event], [1, 'a', 'close']);
+});
+test('窓: 長い書きかけは keepalive を付けずに保存する（64KB を超えると、ブラウザが送らない）', async () => {
+    const p = answering();
+    for (const note of ['a', 'あ'.repeat(20000)]) { p.say({ type: 'autopilot:draft', patch: { round: 5, results: { R1: { verdict: 'ng', note } } } }); await p.flush(7); }
+    assert.deepStrictEqual(p.calls.map((c) => c[2]), [true, false]);
 });
 test('窓: 板が AI の番に変わったら中の画面を閉じさせ、人間の番に戻ったら読み直す', () => {
     const p = answering();
