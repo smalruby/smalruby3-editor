@@ -2,7 +2,7 @@
 // devcontainer の外向きのプロキシ（.devcontainer/proxy/）の許可の一覧と設定を検査する。
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {chmodSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -412,20 +412,55 @@ test('post-create.sh moves git ssh URLs and apt sources to https (only CONNECT 4
     assert.match(post, /https:\/\/\\1\.debian\.org/);
 });
 
-test('post-create.sh seeds the writable Claude settings from the read-only host copy only once', () => {
+// post-create.sh の「Claude Code の設定」の節だけを、仮のホームで動かす。
+const seedClaudeSettings = ({own, existing}) => {
     const post = read(path.join(ROOT, '.devcontainer', 'post-create.sh'));
-    assert.match(post, /if \[\[ -f "\$\{CLAUDE_SETTINGS_HOST\}" && ! -e "\$\{CLAUDE_SETTINGS\}" \]\]; then/);
+    const section = post.match(/^# ----- Claude Code の設定 -----\n[\s\S]*?(?=^# ----- )/m);
+    assert.ok(section, 'the section of the Claude settings');
+    const home = mkdtempSync(path.join(tmpdir(), 'claude-settings-'));
+    try {
+        mkdirSync(path.join(home, '.claude'));
+        const settings = path.join(home, '.claude', 'settings.json');
+        // ホストの設定の写しを持ち込む古いマウントが残っていても、読まない
+        writeFileSync(path.join(home, '.claude', 'settings.host.json'), '{"hooks":{"from":"the host"}}');
+        if (own) writeFileSync(path.join(home, '.claude', 'settings.container.json'), own);
+        if (existing) writeFileSync(settings, existing);
+        const result = spawnSync('bash', ['-euo', 'pipefail', '-c', section[0].replaceAll('/app/', `${ROOT}/`)], {
+            env: {PATH: process.env.PATH, HOME: home},
+            encoding: 'utf8',
+        });
+        assert.equal(result.status, 0, result.stderr);
+        return read(settings);
+    } finally {
+        rmSync(home, {recursive: true, force: true});
+    }
+};
+
+test('the Claude in the container starts from settings of its own, never from those of the host', () => {
+    const example = read(path.join(ROOT, '.devcontainer', 'claude-settings.json.example'));
+    assert.equal(seedClaudeSettings({own: '{"model":"opus"}'}), '{"model":"opus"}');
+    assert.equal(seedClaudeSettings({}), example);
+    // コンテナの中で変えたもの（/model など）を残す
+    assert.equal(seedClaudeSettings({own: '{"model":"opus"}', existing: '{"model":"sonnet"}'}), '{"model":"sonnet"}');
+
+    const mounts = read(path.join(ROOT, '.devcontainer', 'compose.mounts.yml.example'));
+    assert.doesNotMatch(mounts, /\/\.claude\/settings\.json"/);
     assert.match(
-        read(path.join(ROOT, '.devcontainer', 'compose.mounts.yml.example')),
-        /source: "\$\{HOME\}\/\.claude\/settings\.json", target: \/root\/\.claude\/settings\.host\.json, read_only: true/,
+        mounts,
+        /source: "\$\{HOME\}\/\.config\/smalruby-devcontainer\/claude-settings\.json", target: \/root\/\.claude\/settings\.container\.json, read_only: true/,
     );
 });
 
-test('post-create.sh points a status line whose script is not in the container to .devcontainer/statusline.sh', () => {
-    const post = read(path.join(ROOT, '.devcontainer', 'post-create.sh'));
-    assert.match(post, /CLAUDE_STATUSLINE="\/app\/\.devcontainer\/statusline\.sh"/);
-    // Only when the copied command names a script the container does not have (a host path) or there is none.
-    assert.match(post, /\[\[ -n "\$\{statusline_script\}" && -f "\$\{statusline_script\}" \]\]/);
+test('claude-settings.json.example names nothing that only the host has', () => {
+    const text = read(path.join(ROOT, '.devcontainer', 'claude-settings.json.example'));
+    const settings = JSON.parse(text);
+    assert.doesNotMatch(text, /\/Users\/|~\/|iterm/i);
+    assert.equal(settings.hooks, undefined);
+    assert.equal(settings.statusLine.command, 'bash /app/.devcontainer/statusline.sh');
+    assert.ok(existsSync(path.join(ROOT, '.devcontainer', 'statusline.sh')));
+    // だれのコンテナにも入る見本なので、許可を緩める設定は入れない（使う人が自分の控えに書く）
+    assert.equal(settings.permissions, undefined);
+    assert.equal(settings.skipAutoPermissionPrompt, undefined);
 });
 
 test('the container has no way to the Chrome of the host', () => {

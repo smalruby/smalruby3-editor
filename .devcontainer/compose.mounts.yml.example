@@ -31,7 +31,8 @@ services:
       # - {type: bind, source: "${HOME}/.config/smalruby-gh", target: /root/.config/smalruby-gh, read_only: true}
 
       # Claude Code の設定（README の「マウント解説」）
-      # - {type: bind, source: "${HOME}/.claude/settings.json", target: /root/.claude/settings.host.json, read_only: true}
+      # 設定はコンテナ専用の控え（claude-settings.json.example を写す）。ホストの ~/.claude/settings.json は渡さない
+      # - {type: bind, source: "${HOME}/.config/smalruby-devcontainer/claude-settings.json", target: /root/.claude/settings.container.json, read_only: true}
       # - {type: bind, source: "${HOME}/.claude/skills", target: /root/.claude/skills, read_only: true}
       # - {type: bind, source: "${HOME}/.claude/plugins", target: /root/.claude/plugins, read_only: true}
       # - {type: bind, source: "${HOME}/.claude/statusline-command.sh", target: /root/.claude/statusline-command.sh, read_only: true}

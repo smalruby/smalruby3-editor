@@ -230,9 +230,9 @@ bin/devc stop --workspace path/to/smalruby3-editor-<feature>
 
 ### 設定（settings.json）
 
-- host の `~/.claude/settings.json` は `settings.host.json` に read-only で持ち込み、`post-create.sh` が
-  書き込める `~/.claude/settings.json` へ初回だけ写す（container での変更は host に届かない）
-- host の変更を container に入れ直したいときは、container の `~/.claude/settings.json` を消して作り直す（または手で写す）
+- **コンテナ専用**。host の `~/.claude/settings.json` は渡さない（host だけのプログラムを指す設定が混ざるため）
+- 好みは host の `~/.config/smalruby-devcontainer/claude-settings.json` に書く。`post-create.sh` が初回だけ写す
+  （`.devcontainer/README.md` の「Claude Code の設定はコンテナ専用」）
 
 ### skills, plugins, memory
 

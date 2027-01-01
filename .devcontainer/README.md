@@ -36,6 +36,8 @@ cd path/to/smalruby3-editor-host
 mkdir -p ~/.config/smalruby-devcontainer
 cp .devcontainer/devcontainer.json.example ~/.config/smalruby-devcontainer/devcontainer.json
 cp .devcontainer/compose.mounts.yml.example ~/.config/smalruby-devcontainer/compose.mounts.yml
+# Claude Code の設定の好みを入れる人だけ（下の「Claude Code の設定はコンテナ専用」）
+cp .devcontainer/claude-settings.json.example ~/.config/smalruby-devcontainer/claude-settings.json
 # compose.mounts.yml の個人マウント（~/ghq・Bot の鍵・Claude の設定など）は、使うものだけコメントを外す
 ```
 
@@ -133,10 +135,10 @@ bin/devc check             # 確かめだけ（止めない・起動しない）
    `.githooks/` が入る前のブランチの `.husky/pre-commit`）も黙って飛ばすので、コンテナでは `.githooks/` のフックだけが動く
 6. **worktree セットアップ**: git worktree であれば `bin/setup-worktree` を実行
    (env コピー + npm install + build:dev)。main checkout なら何もしない
-7. **Claude Code の status line**: `~/.claude/settings.json` の `statusLine` が、コンテナに無いスクリプト
-   （ホストから写した設定の、ホストのパス）を指していれば、`statusline.sh` に差しかえる。`statusLine` が無いときも同じ。
-   表示は `repo | branch | ctx:NN% | 5h:NN% 週:NN%`。`ctx` は文脈の使用率で、70% で黄、85% で赤にする
-   （コンパクションが近いかの見当）。コンテナで動くスクリプトを指していれば触らない
+7. **Claude Code の設定**: `~/.claude/settings.json` が無ければ、コンテナ専用の設定を写す
+   （下の「Claude Code の設定はコンテナ専用」）。status line は `statusline.sh` で、表示は
+   `repo | branch | ctx:NN% | 5h:NN% 週:NN%`。`ctx` は文脈の使用率で、70% で黄、85% で赤にする
+   （コンパクションが近いかの見当）
 
 ## 外への通信で守るもの・守らないもの
 
@@ -518,7 +520,7 @@ autopilot の daemon は古い値のままなので、新しいウィンドウ�
 | `~/ghq` | `/ghq` | 関連 OSS の参照・push |
 | `~/.config/smalruby-bot` | 同上 (ro) | GitHub App bot の設定と秘密鍵 (`private-key.pem`)。rebuild/delete を跨いで永続させる。詳細は下記 |
 | `~/.config/smalruby-gh` | 同上 (ro) | repo 設定 (Actions の Variables / Secrets / Environments) 変更用の個人 PAT。`bin/gh-admin` **専用**。詳細は下記 |
-| `~/.claude/settings.json` → `settings.host.json` | 同上 (ro) | Claude Code グローバル設定。`post-create.sh` が書き込める `settings.json` へ初回だけ写す (container で `/model` などを変えられる。host は書きかわらない)。`statusLine` がコンテナに無いスクリプトを指すときは、`statusline.sh` に差しかえる |
+| `~/.config/smalruby-devcontainer/claude-settings.json` | `/root/.claude/settings.container.json` (ro) | Claude Code の設定（コンテナ専用。下の「Claude Code の設定はコンテナ専用」）。マウントしなければ見本を使う |
 | `~/.claude/skills` | 同上 (ro) | 自作 skills |
 | `~/.claude/plugins` | 同上 (ro) | プラグイン |
 | `~/.claude/statusline-command.sh` | 同上 (ro) | カスタム statusline |
@@ -528,6 +530,20 @@ autopilot の daemon は古い値のままなので、新しいウィンドウ�
 教材のうち公開しないもの（期末試験の問題・解答・採点・打ち合わせの資料）は、private の `smalruby/education` に置き、
 **ホストだけ**で扱う（分け方は `.claude/rules/education-content.md`）。devcontainer にはマウントせず、`/app` の中にも置かない。
 コンテナの中のものは、公開リポジトリの文に操られた worker に読まれる前提で扱うため。
+
+### Claude Code の設定はコンテナ専用
+
+ホストの `~/.claude/settings.json` は、コンテナに渡さない。ホストのアプリが自分のフックを書き足すなど、ホストのパスや
+ホストだけのプログラムを指す設定が混ざり、コンテナで失敗するため。見つけて外す検査を足すのではなく、初めから混ざらない形にする。
+
+- 見本は `claude-settings.json.example`。個人の控えが無ければ、`post-create.sh` がこれを `/root/.claude/settings.json` へ写す。
+  だれのコンテナにも入るので、見本には個人の好みと、許可を緩める設定を書かない。
+- 好みを入れるときは、ホストの `~/.config/smalruby-devcontainer/claude-settings.json` に写して書き足し、`compose.mounts.yml` の行の
+  コメントを外す。書き足すものの例: `model`・`effortLevel`・`theme`・`tui`・`enabledPlugins`・`permissions.defaultMode`（`auto` など）・
+  `autoMode.environment`。パスは、コンテナのもの（`/app`・`/root`）だけを書く。
+- 控えは読むだけ。写した先は書けるので、`/model` などはコンテナの中で変えられる。
+- 控えを直したら `bin/devc up --rebuild` で効く。作り直したくなければ、コンテナの `settings.json` にも同じ直しを書く。
+- 以前の `compose.mounts.yml` にある `settings.host.json` の行は、もう読まれない。上の行に替える。
 
 ### Claude Code 認証は **マウントしない** (重要)
 
