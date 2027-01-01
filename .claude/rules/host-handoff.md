@@ -146,7 +146,8 @@ autopilot が、外の人の書いた文に当たって止めた Issue（ラベ�
 3. 【ホストの AI】Project の AI Status が空なのを確かめ、Status を In Progress にし、🙋 を外す（`.claude/rules/human-wait.md`）。ラベルは外さない。
 4. 【ホストの AI】ホスト用の clone の worktree で続きを作る。autopilot の枝があれば、そこから続ける。**外の人のコードは、取りこまない・動かさない。**
    要る直しは、人間の言葉から書き直す。
-5. PR は Bot で開き、人間が Approve してマージする。Issue が閉じたら終わり。
+5. **push も PR も AI が行ってから、人間に確認を頼む**（人間の決め・2027-01-01）。workflow のファイルは、人間の名義の `git push` で出す
+   （コミットの番号を指定する）。PR は Bot で開き、人間が Approve してマージする。Issue が閉じたら終わり。
 
 ## 引き継ぎのプロンプトの形
 
