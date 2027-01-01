@@ -380,6 +380,10 @@ const measureUnit = () => {
         // 期限が近い札の場所。切れた札は縮まないので、場所は無い。
         const slot = expiry?.dataset.expiry === 'near' ? expiry.parentElement : null;
         const shown = slot && box(expiry).top >= box(slot).bottom - 1 ? slot.firstElementChild : expiry;
+        // 印と同じ段の数の札が、入らずに「…」だけになっているのに、「…」より広い。
+        const tags = part('row-tags');
+        const emptyTagTakesRoom =
+            !!tags && !!part('share-suggested') && box(tags).top < box(part('share-suggested')).bottom && box(tags.firstElementChild).top >= box(tags).bottom - 1 && box(tags).width > 28;
         return {
             id: li.dataset.testid.split('-').pop(),
             inSight: box(li).top >= frame.top - 1 && box(li).bottom <= frame.bottom + 1,
@@ -395,7 +399,7 @@ const measureUnit = () => {
                 width: Math.round(box(part('share-suggested')).width),
                 cut: part('share-suggested').scrollWidth > part('share-suggested').clientWidth,
                 // 入らない札（数の札の「…」・レッスンの行の「⚠ …」）が空きを取ったまま、印が縮んでいないか。
-                needless: part('share-suggested').scrollWidth > part('share-suggested').clientWidth && ((!!part('row-tags') && box(part('row-tags')).width > 28) || (!!part('lesson-mark') && !!slot && shown !== expiry && box(slot).width > 40)),
+                needless: part('share-suggested').scrollWidth > part('share-suggested').clientWidth && (emptyTagTakesRoom || (!!part('lesson-mark') && !!slot && shown !== expiry && box(slot).width > 40)),
             },
             dateCut: part('row-date').scrollWidth > part('row-date').clientWidth,
             // 行の中の並び（印・名前・札・授業日）が重ならない。
