@@ -181,13 +181,15 @@ function boardRows(groups, items, opts) {
             // EPIC は流れのカードの番のまま。人間の番で、中に止まったものがあるときだけ「止まった」の色にする
             sem = own.key === 'human' && sems.some((x) => x.key === 'stop') ? Object.assign({}, own, { key: 'stop', label: '止まった' }) : own;
         } else if (sems.some((x) => x.key === 'stop')) sem = { key: 'stop', label: '止まった' };
+        // EPIC でない親（follow-up のある Issue など）も、親が人間の番なら、子の worker が動いていても人間の番のまま
+        else if (own && own.human) sem = { key: 'human', label: '人間の番' };
         else if (members.some(works)) sem = { key: 'ai', label: 'AI が作業中' };
         else if (members.some(humanTurn)) sem = { key: 'human', label: '人間の番' };
         else if (sems.some((x) => x.key === 'ai')) sem = { key: 'ai', label: sems.find((x) => x.key === 'ai').label };
         else if (g.total && g.done >= g.total) sem = { key: 'done', label: '終わった' };
         else sem = { key: 'idle', label: '待っている' };
-        // EPIC の番は子から決まることがあるので、二重に数えない
-        const humanN = members.filter((m) => humanTurn(m) && (semOf(m).own || !semOf(m).epic)).length + (g.pendingDecisions || 0);
+        // EPIC の番は子から決まることがあるので、二重に数えない。決定待ちは人間の番ではないので入れない
+        const humanN = members.filter((m) => humanTurn(m) && (semOf(m).own || !semOf(m).epic)).length;
         // チップ（人間の番 / AI / 止まった）は、画面に出る札で判定する（#2821）。子は子の札、EPIC は EPIC の行の札。
         // 「EPIC に属さない」のまとまりの札は子を集めただけなので、当たる子が無ければ出さない
         const chip = filter === 'human' || filter === 'ai' || filter === 'stop';

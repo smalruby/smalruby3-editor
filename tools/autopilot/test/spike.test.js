@@ -189,6 +189,6 @@ test('renderHumanWaitsHtml: タイトル等は escape する', () => {
 test('MONITOR_HTML: Issues の「いま」は作業机の札の言葉（#2934・#6060）', () => {
     // 人間待ちのまとめは「作業机」の行（monitor-inbox.js の inboxModel）に移した（#2404）。だれの番かも作業机・流れから写す（monitor-board.js）
     assert.match(MONITOR_HTML, /function inboxModel\(board, learnings\)/);
-    assert.match(MONITOR_HTML, /\(w && w\.tag && w\.tag\.label\) \|\| sem\.now/);
+    assert.match(MONITOR_HTML, /w\.tag\.label\) \|\| sem\.now/);
     assert.doesNotMatch(MONITOR_HTML, /HUMAN_WAIT_REASONS/);
 });

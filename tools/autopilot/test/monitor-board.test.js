@@ -117,6 +117,15 @@ test('子が人間の番でも、ほかの子の worker が動いていれば、
     assert.strictEqual(boardRows(nest.board.epicGroups, nest.board.items, { turns: nest.turns }).some((r) => r.aiRun), false);
 });
 
+test('EPIC でない親の行も、親が人間の番なら人間の番。子の worker が動いていても「AI が作業中」にしない', () => {
+    const m = show([review(7, null), K(8, 7)], { running: [8] });
+    const head = m.rows().find((r) => r.type === 'epic' && r.group.epic === 7);
+    assert.deepStrictEqual([m.deskRows, head.sem.key], [[7], 'human']);
+    // 親が人間の番でなければ、いままでどおり中の Issue から決める
+    const k = show([K(7, null), K(8, 7)], { running: [8] });
+    assert.strictEqual(k.rows().find((r) => r.type === 'epic' && r.group.epic === 7).sem.key, 'ai');
+});
+
 test('ブラウザへ埋め込んだ関数だけで動く。表は探す欄で絞る前の作業机を見る', () => {
     assert.ok(BOARD_CLIENT_FNS.includes(boardTurns));
     const script = MONITOR_HTML.match(/<script>([\s\S]*?)<\/script>/g).join('\n');

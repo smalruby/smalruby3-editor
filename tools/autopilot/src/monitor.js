@@ -1989,10 +1989,11 @@ function nowHtml(sem, n) {
     + '<span class="dot' + (solid ? '' : ' ring') + (sem.key === 'ai' ? ' pulse' : '') + '" aria-hidden="true"></span>'
     + '<span class="sr">' + esc(sem.label) + '</span><span class="t">' + body + '</span></span>';
 }
-// 人間の番の一言。作業机の「すること」の札があればその言葉（「分解案の確認」など）、無ければ流れのカードと同じ言葉
+// 人間の番の一言。作業机の「すること」の札があればその言葉（「分解案の確認」など）、無ければ流れのカードと同じ言葉。
+// 人間の番ではない札（「着手待ち」「見守り」）は、番と食い違うので使わない
 function humanTodo(issue, sem) {
   const w = ((lastInbox && lastInbox.waits) || []).find((x) => x.issue === issue);
-  return (w && w.tag && w.tag.label) || sem.now || '人間の番';
+  return (w && w.tag && w.tag.key !== 'idle' && w.tag.label) || sem.now || '人間の番';
 }
 const clockHm = (ms) => new Date(ms).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' });
 function epicRow(r, now) {
