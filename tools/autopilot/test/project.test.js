@@ -77,11 +77,17 @@ test('normalizeProjectItem: assignees を配列で表面化する（enroll モ�
 // replaces the old `Closes #N in:body` full-text search that false-hit on PRs which
 // merely mention `#N` in their body/commits.
 
+const OWNER = { login: 'takaokouji', __typename: 'User' };
+const PERMS = { takaokouji: 'admin' };
+const permissions = async () => PERMS;
+
 const prNode = (number, state, extra = {}) => ({
     number,
     state,
     isDraft: false,
     headRefName: `topic/${number}`,
+    isCrossRepository: false,
+    author: OWNER,
     labels: { nodes: [] },
     ...extra,
 });
@@ -90,7 +96,7 @@ test('selectClosingPr: prefers an open PR over a merged one that also closes the
     // The reproduction from #825: #631 is closed by open PR 818, but PR 822 (merged)
     // appears in the reference set. The open PR must win.
     const nodes = [prNode(822, 'MERGED'), prNode(818, 'OPEN')];
-    const pr = selectClosingPr(nodes);
+    const pr = selectClosingPr(nodes, PERMS);
     assert.equal(pr.number, 818);
     assert.equal(pr.isDraft, false);
     assert.equal(pr.branch, 'topic/818');
@@ -98,12 +104,26 @@ test('selectClosingPr: prefers an open PR over a merged one that also closes the
 
 test('selectClosingPr: among multiple open PRs, picks the newest (highest number)', async () => {
     const nodes = [prNode(818, 'OPEN'), prNode(905, 'OPEN'), prNode(870, 'OPEN')];
-    assert.equal(selectClosingPr(nodes).number, 905);
+    assert.equal(selectClosingPr(nodes, PERMS).number, 905);
 });
 
 test('selectClosingPr: normalizes labels to a name array', async () => {
     const nodes = [prNode(900, 'OPEN', { labels: { nodes: [{ name: '🤖 autopilot' }, { name: '🙋 HITL' }] } })];
-    assert.deepEqual(selectClosingPr(nodes).labels, ['🤖 autopilot', '🙋 HITL']);
+    assert.deepEqual(selectClosingPr(nodes, PERMS).labels, ['🤖 autopilot', '🙋 HITL']);
+});
+
+test('selectClosingPr / selectHeadPr: 外の人の PR・fork の枝・作者の分からない PR は選ばない', () => {
+    const outsider = { login: 'someone', __typename: 'User' };
+    const mine = prNode(818, 'OPEN');
+    for (const extra of [{ author: outsider }, { isCrossRepository: true }, { isCrossRepository: undefined }, { author: null },
+        { author: { login: 'takaokouji', __typename: 'Bot' } }, { author: { login: 'dependabot', __typename: 'Bot' } }]) {
+        assert.equal(selectClosingPr([mine, prNode(999, 'OPEN', extra)], PERMS).number, 818, JSON.stringify(extra));
+        assert.equal(selectClosingPr([prNode(999, 'OPEN', extra)], PERMS), null);
+    }
+    const head = { number: 999, headRefName: 'topic/autopilot-1', labels: [], isCrossRepository: false, author: { login: 'takaokouji', is_bot: false } };
+    assert.equal(selectHeadPr([head], PERMS).number, 999);
+    assert.equal(selectHeadPr([{ ...head, isCrossRepository: true }], PERMS), null);
+    assert.equal(selectHeadPr([{ ...head, author: { login: 'someone', is_bot: false } }], PERMS), null);
 });
 
 test('selectClosingPr: returns null when no open PR closes the issue', async () => {
@@ -126,8 +146,8 @@ test('autopilotHeadBranch: composes topic/autopilot-<N> (matches bin/autopilot-w
 // unlike the GraphQL `labels.nodes` shape that selectClosingPr consumes).
 test('selectHeadPr: normalizes gh pr list shape; picks newest open', async () => {
     const pr = selectHeadPr([
-        { number: 828, isDraft: true, headRefName: 'topic/autopilot-827', labels: [{ name: '🤖 autopilot' }, { name: '🙋 HITL' }] },
-    ]);
+        { number: 828, isDraft: true, headRefName: 'topic/autopilot-827', isCrossRepository: false, author: { login: 'takaokouji', is_bot: false }, labels: [{ name: '🤖 autopilot' }, { name: '🙋 HITL' }] },
+    ], PERMS);
     assert.equal(pr.number, 828);
     assert.equal(pr.isDraft, true);
     assert.equal(pr.branch, 'topic/autopilot-827');
@@ -135,8 +155,8 @@ test('selectHeadPr: normalizes gh pr list shape; picks newest open', async () =>
 });
 
 test('selectHeadPr: multiple -> highest number; empty/null -> null', async () => {
-    const mk = (n) => ({ number: n, isDraft: false, headRefName: `topic/autopilot-${n}`, labels: [] });
-    assert.equal(selectHeadPr([mk(810), mk(905), mk(870)]).number, 905);
+    const mk = (n) => ({ number: n, isDraft: false, headRefName: `topic/autopilot-${n}`, labels: [], isCrossRepository: false, author: { login: 'app/smalruby3-editor-bot', is_bot: true } });
+    assert.equal(selectHeadPr([mk(810), mk(905), mk(870)], PERMS).number, 905);
     assert.equal(selectHeadPr([]), null);
     assert.equal(selectHeadPr(null), null);
 });
@@ -164,10 +184,10 @@ test('findPrForIssue: falls back to head search when close link is empty (#831)'
             return JSON.stringify({ data: { repository: { issue: { closedByPullRequestsReferences: { nodes: [] } } } } });
         }
         return JSON.stringify([
-            { number: 828, isDraft: true, headRefName: 'topic/autopilot-827', labels: [{ name: '🙋 HITL' }] },
+            { number: 828, isDraft: true, headRefName: 'topic/autopilot-827', isCrossRepository: false, author: { login: 'takaokouji', is_bot: false }, labels: [{ name: '🙋 HITL' }] },
         ]);
     };
-    const pr = await findPrForIssue('smalruby/smalruby3-editor', 827, 'tok', { gh: fakeGh });
+    const pr = await findPrForIssue('smalruby/smalruby3-editor', 827, 'tok', { gh: fakeGh, resolvePermissions: permissions });
     assert.equal(pr.number, 828);
     assert.deepEqual(pr.labels, ['🙋 HITL']);
     const listCall = calls.find((a) => a.includes('list'));
@@ -181,10 +201,10 @@ test('findPrForIssue: close link wins; head search is not performed (regression)
     const fakeGh = (args) => {
         calls.push(args);
         return JSON.stringify({ data: { repository: { issue: { closedByPullRequestsReferences: { nodes: [
-            { number: 900, state: 'OPEN', isDraft: false, headRefName: 'topic/autopilot-900', labels: { nodes: [] } },
+            { number: 900, state: 'OPEN', isDraft: false, headRefName: 'topic/autopilot-900', isCrossRepository: false, author: OWNER, labels: { nodes: [] } },
         ] } } } } });
     };
-    const pr = await findPrForIssue('o/r', 900, 'tok', { gh: fakeGh });
+    const pr = await findPrForIssue('o/r', 900, 'tok', { gh: fakeGh, resolvePermissions: permissions });
     assert.equal(pr.number, 900);
     assert.equal(calls.length, 1, 'must short-circuit on close link (no fallback gh call)');
 });

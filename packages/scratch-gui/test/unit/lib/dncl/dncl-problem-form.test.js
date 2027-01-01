@@ -214,6 +214,53 @@ describe('problemFormText', () => {
     });
 });
 
+describe('a statement wrapped inside its brackets', () => {
+    const WRAPPED = [
+        'Data = [5, 21, 10,',
+        '        33, 40]',
+        'もし Data[0] > 1 ならば:',
+        '    表示する("a",',
+        '        Data[1])',
+        'x = 1',
+    ].join('\n');
+
+    test('numbers the statements, as the questions do', () => {
+        expect(layoutProblemForm(WRAPPED).map(({ label }) => label)).toEqual([
+            '(01)',
+            '',
+            '(02)',
+            '(03)',
+            '',
+            '(04)',
+        ]);
+        expect(numberedLineCount(`${WRAPPED}\n`)).toBe(4);
+    });
+
+    test('draws no rule for the wrapped lines, and the L on the first line of the statement', () => {
+        expect(layoutProblemForm(WRAPPED).map(({ rules }) => rules)).toEqual([
+            [],
+            [],
+            [],
+            [{ column: 0, kind: 'end' }],
+            [],
+            [],
+        ]);
+    });
+
+    test('the bar of a block that goes on crosses the wrapped lines', () => {
+        const rules = layoutProblemForm('a > 0 の間繰り返す:\n    b = [1,\n        2]\n    a = 0').map(
+            (line) => line.rules,
+        );
+        expect(rules.map((of) => of.map(({ kind }) => kind))).toEqual([[], ['bar'], ['bar'], ['end']]);
+    });
+
+    test('is copied so that it can be pasted back', () => {
+        const back = dnclToRuby(problemFormText(WRAPPED));
+        expect(back.errors).toEqual([]);
+        expect(back.ruby).toBe(dnclToRuby(WRAPPED).ruby);
+    });
+});
+
 describe('problemFormText pasted back', () => {
     test('runs as the same program as the text', () => {
         const code = [

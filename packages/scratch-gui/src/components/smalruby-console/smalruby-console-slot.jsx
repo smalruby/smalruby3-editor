@@ -46,24 +46,25 @@ const STAGE_BORDERS = '0.125rem';
  * @param {object} props - The props.
  * @param {boolean} props.shrinkWhenEmpty - Whether to take no height while empty (the sprites
  * and backdrops are open and take the height the console leaves).
- * @param {number} props.width - The width of the stage, which the column keeps (with the borders of the stage).
+ * @param {?number} props.width - The width of the stage, which the column keeps (with the borders of the stage).
+ * Without it, the console is as wide as what it is put in (the answers of a lesson, components/lesson-answer/).
  * @returns {React.ReactElement} The place.
  */
-const SmalrubyConsoleSlot = ({ shrinkWhenEmpty = false, width }) => {
+const SmalrubyConsoleSlot = ({ shrinkWhenEmpty = false, width = null }) => {
     const ref = useCallback((node) => setSlotNode(node), []);
     return (
         <div
             className={classNames(styles.slot, { [styles.shrinkWhenEmpty]: shrinkWhenEmpty })}
             data-testid="smalruby-console-slot"
             ref={ref}
-            style={{ width: `calc(${width}px + ${STAGE_BORDERS})` }}
+            style={width === null ? null : { width: `calc(${width}px + ${STAGE_BORDERS})` }}
         />
     );
 };
 
 SmalrubyConsoleSlot.propTypes = {
     shrinkWhenEmpty: PropTypes.bool,
-    width: PropTypes.number.isRequired,
+    width: PropTypes.number,
 };
 
 export { SmalrubyConsoleSlot, useSmalrubyConsoleSlot };

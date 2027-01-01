@@ -1191,12 +1191,14 @@ export class ClassroomStack extends cdk.Stack {
         throttlingRateLimit: stage === 'prod' ? 200 : 50,
         throttlingBurstLimit: stage === 'prod' ? 200 : 50,
       };
-      // 作品をスマホで見せる (#5778)。合言葉は総当たりされうるので、QR より狭くする。
-      const playByQr = {
+      // 作品をスマホで見せる (#5778)。この制限は全部の学校で共通なので、クラスが一斉に開いても止まらない数にする。
+      // 合言葉も QR と同じでよい: 32 種の文字で 8 文字（約 1.1 兆通り）なので、2 つのルートの上限いっぱいの
+      // 毎秒 40 回で 1 時間（14.4 万回）試し、同時に 1,000 件が見せられていても、どれかに当たる見込みは約 0.013%。
+      // 当たっても、開けるのは題と作品だけ。
+      const playRouteLimit = {
         ThrottlingRateLimit: stage === 'prod' ? 20 : 10,
         ThrottlingBurstLimit: stage === 'prod' ? 40 : 20,
       };
-      const playByCode = { ThrottlingRateLimit: 5, ThrottlingBurstLimit: 10 };
       // Stricter rate limiting for unauthenticated join/lookup endpoints
       defaultStage.routeSettings = {
         'POST /classrooms/join': {
@@ -1207,10 +1209,10 @@ export class ClassroomStack extends cdk.Stack {
           ThrottlingRateLimit: stage === 'prod' ? 10 : 5,
           ThrottlingBurstLimit: stage === 'prod' ? 20 : 10,
         },
-        'POST /play/open': playByQr,
-        'POST /play/start': playByQr,
-        'POST /play/code/open': playByCode,
-        'POST /play/code/start': playByCode,
+        'POST /play/open': playRouteLimit,
+        'POST /play/start': playRouteLimit,
+        'POST /play/code/open': playRouteLimit,
+        'POST /play/code/start': playRouteLimit,
       };
       // まだ無いルートの制限を先に書くとデプロイが失敗するので、ルートができるのを待たせる。
       for (const route of playRoutes) {

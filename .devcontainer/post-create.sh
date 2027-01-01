@@ -13,62 +13,19 @@ set -euo pipefail
 
 cd /app
 
-# ----- Claude Code の設定のシード -----
-# devcontainer.json の個人のマウントで、ホストの ~/.claude/settings.json を
-# /root/.claude/settings.host.json に read-only で持ち込んだときだけ、書き込める
-# /root/.claude/settings.json へ写す (コンテナで /model などを変えられるように)。
-# すでにあるときは写さない (コンテナでの変更を残す。作り直すと、またホストから写る)。
-CLAUDE_SETTINGS_HOST="${HOME}/.claude/settings.host.json"
+# ----- Claude Code の設定 -----
+# コンテナ専用の設定を ~/.claude/settings.json へ写す (コンテナで /model などを変えられるように)。
+# 個人の控え (compose.mounts.yml で読むだけでマウント) があればそれを、無ければ見本を使う。
+# ホストの ~/.claude/settings.json は持ち込まない。ホストのパスやホストだけのプログラムを指す設定が
+# 混ざるため。中身を調べて直すことはしない (README の「Claude Code の設定はコンテナ専用」)。
+# すでにあるときは写さない (コンテナでの変更を残す。作り直すと、また写る)。
 CLAUDE_SETTINGS="${HOME}/.claude/settings.json"
-if [[ -f "${CLAUDE_SETTINGS_HOST}" && ! -e "${CLAUDE_SETTINGS}" ]]; then
-    cp "${CLAUDE_SETTINGS_HOST}" "${CLAUDE_SETTINGS}"
-    echo "post-create: seeded ${CLAUDE_SETTINGS} from ${CLAUDE_SETTINGS_HOST}"
-fi
-
-# ----- Claude Code の status line -----
-# ホストから写した statusLine は、ホストのパスのスクリプトを指していてコンテナで動かないことがある。
-# スクリプトがコンテナに無ければ（または statusLine が無ければ）、.devcontainer/statusline.sh
-# （repo | branch | ctx:NN% | 5h:NN% 週:NN%）に差しかえる。動くものを指していれば触らない。
-# 失敗しても post-create 全体は止めない。
-CLAUDE_STATUSLINE="/app/.devcontainer/statusline.sh"
-if [[ -f "${CLAUDE_STATUSLINE}" ]] && command -v jq &>/dev/null; then
-    [[ -e "${CLAUDE_SETTINGS}" ]] || echo '{}' >"${CLAUDE_SETTINGS}"
-    statusline_command=$(jq -r '.statusLine.command // empty' "${CLAUDE_SETTINGS}" 2>/dev/null || true)
-    # "bash /path/to/script.sh" の形からスクリプトのパスを取り出す（"~/" はホームに読みかえる）
-    statusline_script=$(printf '%s' "${statusline_command}" | sed -E 's#^(bash|sh)[[:space:]]+##; s#[[:space:]].*$##; s#^~/#'"${HOME}"'/#')
-    if ! [[ -n "${statusline_script}" && -f "${statusline_script}" ]]; then
-        tmp_settings="$(mktemp)"
-        if jq --arg cmd "bash ${CLAUDE_STATUSLINE}" '.statusLine = {type: "command", command: $cmd}' \
-            "${CLAUDE_SETTINGS}" >"${tmp_settings}"; then
-            cat "${tmp_settings}" >"${CLAUDE_SETTINGS}"
-            echo "post-create: pointed the Claude Code status line to ${CLAUDE_STATUSLINE}"
-        else
-            echo "post-create: could not update the status line in ${CLAUDE_SETTINGS} (skipped)" >&2
-        fi
-        rm -f "${tmp_settings}"
-    fi
-fi
-
-# ----- ホストの Chrome の Playwright MCP (playwright-host) の登録 -----
-# local scope の登録は /root/.claude.json (コンテナの中) に入るので、作り直すと消える。
-# 作るたびに登録しなおす (すでにあれば何もしない)。サーバーとトンネルはホストの
-# tools/host-playwright-mcp.sh が張る。動いていないあいだは /mcp で「つながらない」と出る (正しい)。
-# - 名前は playwright-host。committed の .mcp.json の headless の playwright とぶつけない。
-# - .mcp.json には入れない (ホストのサーバーを使わない人・autopilot の worker に出さない)。
-# - 失敗しても post-create 全体は止めない。
-# - timeout には --foreground を付け、入力は /dev/null にする。端末があると、timeout が claude を背景の
-#   プロセスグループに移し、claude が端末の入力に触れて止められる (30 秒 x 2 待って、登録もされない)。
-if command -v claude &>/dev/null; then
-    if timeout --foreground 30 claude mcp get playwright-host </dev/null &>/dev/null; then
-        echo "post-create: MCP playwright-host already registered"
-    elif timeout --foreground 30 claude mcp add --scope local --transport http \
-        playwright-host http://localhost:8931/mcp </dev/null &>/dev/null; then
-        echo "post-create: registered MCP playwright-host (local scope, http://localhost:8931/mcp)"
-    else
-        echo "post-create: could not register MCP playwright-host (skipped; register by hand: see .devcontainer/README.md)"
-    fi
-else
-    echo "post-create: claude not found, MCP playwright-host not registered"
+CLAUDE_SETTINGS_SEED="${HOME}/.claude/settings.container.json"
+[[ -f "${CLAUDE_SETTINGS_SEED}" ]] || CLAUDE_SETTINGS_SEED="/app/.devcontainer/claude-settings.json.example"
+if [[ ! -e "${CLAUDE_SETTINGS}" ]]; then
+    mkdir -p "${HOME}/.claude"
+    cp "${CLAUDE_SETTINGS_SEED}" "${CLAUDE_SETTINGS}"
+    echo "post-create: seeded ${CLAUDE_SETTINGS} from ${CLAUDE_SETTINGS_SEED}"
 fi
 
 # ----- 外へ出ない設定 (herdr・CDK) -----

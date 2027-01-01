@@ -118,6 +118,26 @@ gh workflow run 'Deploy Infra' --repo smalruby/smalruby3-editor --ref develop \
   これまでと同じ Environment `prod` を通るジョブだけ（ロールの信頼条件を変えなくてよい）。
 - 手元から出す（ホスト用の clone で `.env.prod` を置いて `cdk deploy`）のは、workflow が使えないときの予備にする。
 
+### 作品をスマホで開ける時間を変える（Variables の `PLAY_SHARE_MINUTES`）
+
+クラスの作品をスマホで開ける時間は、repo の Variables の `PLAY_SHARE_MINUTES`（分）で変えられる。コードは直さない。
+無い・空・数でない・0 以下のときは 60 分、上限は 1 日（読み方の正は `infra/smalruby-classroom/lambda/play-share-lib.ts` の `playShareSeconds`）。
+
+1. 人間が Variables に数字を入れる（Settings → Secrets and variables → Actions → Variables）。
+   Environment の `stg-infra` / `prod` に同じ名前の Variables を置くと、その段ではそちらが使われる。
+2. **Variables を変えただけでは、Lambda に届かない。** 次のどちらかで `smalruby-classroom` が出たときに届く。
+   - 次に `infra/smalruby-classroom` の変更が develop に入ったとき（stg → prod。prod は授業の時間の外）。
+   - すぐ届けたいとき: 人間が手で起動する。stg に出たあと、prod の差分を読んで承認する（上の「削除・置き換えを人間の承認で出す」と同じ流れ）。
+
+     ```bash
+     gh workflow run 'Deploy Infra' --repo smalruby/smalruby3-editor --ref develop \
+       -f projects=smalruby-classroom -f allow_risky_prod=true
+     ```
+
+- 手動の起動では、承認を待つあいだに Variables を変えない。承認した差分と変わるので、出さずに止まる。
+- `Deploy Infra` から出すときは Variables だけを見る。stg / prod の `.env` の Secrets に `PLAY_SHARE_MINUTES` を書いても使われない
+  （workflow が渡した値が、空でも `.env` より先に決まるため）。
+
 ## 初期セットアップ（人間の作業・1 回だけ）
 
 workflow は前提が未設定だと**理由を明示して失敗する**。以下を用意する。

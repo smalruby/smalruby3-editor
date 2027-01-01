@@ -16,14 +16,11 @@ const hintSteps = () =>
     COURSES.flatMap((course) =>
         course.lessons.flatMap((lesson) =>
             lesson.challenges.flatMap((challenge) =>
-                challenge.steps
-                    .map((step, index) => ({
-                        id: challenge.id,
-                        step: index + 1,
-                        title: ja[step.title.id],
-                        blocks: step.blocks,
-                    }))
-                    .filter((entry) => entry.blocks),
+                challenge.steps.flatMap((step, index) =>
+                    step.blocks
+                        ? [{ id: challenge.id, step: index + 1, title: ja[step.title.id], blocks: step.blocks }]
+                        : [],
+                ),
             ),
         ),
     );
@@ -126,7 +123,7 @@ describe('hint pictures', () => {
             course.lessons.forEach((lesson) =>
                 lesson.challenges.forEach((challenge) =>
                     challenge.steps.forEach((step, index) => {
-                        if (!NAMES_A_PARTNER.test(ja[step.title.id])) return;
+                        if (!step.title || !NAMES_A_PARTNER.test(ja[step.title.id])) return;
                         expect({ id: challenge.id, step: index + 1, blocks: !!step.blocks }).toEqual({
                             id: challenge.id,
                             step: index + 1,

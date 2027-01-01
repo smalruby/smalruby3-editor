@@ -10,6 +10,7 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const {
     phaseForItem,
+    HOST_ONLY_LABEL,
     isGateReleased,
     isStuckCandidate,
     selectStalledInFlightItems,
@@ -26,6 +27,8 @@ const {
     TERMINAL_STATUSES,
     TRACKING_LABEL,
     keepSprintBacklogIntents,
+    startEpicChildIntents,
+    mayStartEpicChild,
     checkpointEscalationAction,
     isActionable,
     isGateItem,
@@ -373,6 +376,15 @@ test('#2540: フェーズが Issue を閉じて done で終えたら、nextStatu
         assert.equal(after.aiStatus, null, String(nextStatus));
         assert.equal(phaseForItem(after), null, String(nextStatus));
     }
+});
+
+test('ホストで続ける印の付いた Issue は、どの状態でも・🙋 を外しても拾わない（出口は人間が閉じる・印を外す）', () => {
+    for (const status of STATUSES) for (const aiStatus of AI_STATUSES) for (const kind of ALL_KINDS) for (const hitlLabel of [true, false]) {
+        const item = { issue: 1, status, aiStatus, kind, hitlLabel, labels: [HOST_ONLY_LABEL] };
+        assert.equal(phaseForItem(item, { monitorReleased: true, pr: 9 }), null, `${status}/${aiStatus}/${kind}`);
+    }
+    // 印を外せば、ふつうの Blocked に戻る
+    assert.equal(phaseForItem({ issue: 1, status: 'Blocked', kind: 'Issue', hitlLabel: false, labels: [] }, {}), 'triage');
 });
 
 test('固着の回帰: In Progress で run が消えても stuck 検知 → Blocked → 解除で再開の経路がある', () => {
@@ -755,4 +767,25 @@ test('#25: 目印のどの状態でも、🙋 が付いているあいだは実�
             }
         }
     }
+});
+
+test('分解の途中で triage が先に走った EPIC の子は、Backlog で止めずに Sprint Backlog へ進める', () => {
+    const intents = [{ field: 'Status', value: 'Backlog' }, { field: 'AI Status', value: null }, { field: 'Kind', value: 'Issue' }];
+    const result = { phase: 'triage', signal: 'done', nextStatus: 'Backlog', nextAiStatus: null, kind: 'Issue' };
+    const started = { status: 'In Progress', kind: 'EPIC' };
+    const statusOf = (list) => list.find((i) => i.field === 'Status').value;
+    assert.equal(statusOf(startEpicChildIntents(intents, result, { priorStatus: null, parent: started })), 'Sprint Backlog');
+    assert.equal(statusOf(startEpicChildIntents(intents, result, { priorStatus: 'New Item', parent: started })), 'Sprint Backlog');
+    // Status のほかは変えない
+    assert.deepEqual(startEpicChildIntents(intents, result, { priorStatus: null, parent: started }).slice(1), intents.slice(1));
+    // 始めていない・止めた EPIC の子、EPIC でない親、親が無い・読めないものは、いままでどおり Backlog
+    for (const parent of [null, undefined, { status: 'Backlog', kind: 'EPIC' }, { status: 'In Progress', kind: 'Issue' }]) {
+        assert.equal(statusOf(startEpicChildIntents(intents, result, { priorStatus: null, parent })), 'Backlog');
+    }
+    // 対象外: New Item から始まっていない・triage 以外・相談中・EPIC と判定・Backlog 以外の提案
+    assert.equal(mayStartEpicChild(result, 'Blocked'), false);
+    assert.equal(mayStartEpicChild({ ...result, phase: 'discuss' }, null), false);
+    assert.equal(mayStartEpicChild({ ...result, signal: 'hitl', nextAiStatus: 'Discussing' }, null), false);
+    assert.equal(mayStartEpicChild({ ...result, kind: 'EPIC' }, null), false);
+    assert.equal(mayStartEpicChild({ ...result, nextStatus: 'Icebox' }, null), false);
 });

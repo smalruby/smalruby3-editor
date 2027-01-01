@@ -14,6 +14,10 @@
     align-items: center;
 }
 
+.zoomControlsWrapper[hidden] {
+    display: none;
+}
+
 .zoomButton {
     z-index: $z-index-add-button;
     width: 36px;
@@ -94,7 +98,7 @@ $language-band-height: 1.75rem;
     top: 3rem; /* Toolbar height: 48px */
     left: 0;
     right: 0;
-    bottom: 0;
+    bottom: var(--lesson-foot-height, 0); /* 答えを書く問題の「1 行ずつ見る」（lesson-editor.jsx） */
 }
 
 /* The Japanese tab (docs/dncl/design.md 1 章): the name of the language in a green band over
@@ -155,7 +159,7 @@ $language-band-height: 1.75rem;
     position: absolute;
     top: 3rem; /* under the toolbar */
     left: 0;
-    bottom: 0;
+    bottom: var(--lesson-foot-height, 0);
     width: $size-command-list-width;
     z-index: 2;
 }

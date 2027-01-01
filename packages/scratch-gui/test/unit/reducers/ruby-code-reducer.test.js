@@ -1,5 +1,9 @@
 import RubyGenerator from '../../../src/lib/ruby-generator';
-import rubyCodeReducer, { updateRubyCodeTarget } from '../../../src/reducers/ruby-code';
+import rubyCodeReducer, {
+    convertedRubyCode,
+    updateRubyCode,
+    updateRubyCodeTarget,
+} from '../../../src/reducers/ruby-code';
 
 describe('ruby-code reducer: updateRubyCodeTarget', () => {
     let spy;
@@ -29,5 +33,19 @@ describe('ruby-code reducer: updateRubyCodeTarget', () => {
         expect(state.target).toBe(target);
         expect(state.modified).toBe(false);
         expect(spy).not.toHaveBeenCalled();
+    });
+});
+
+describe('ruby-code reducer: convertedRubyCode', () => {
+    const typed = (code) => rubyCodeReducer(undefined, updateRubyCode(code));
+
+    test('the Ruby made into blocks is not modified any more', () => {
+        expect(rubyCodeReducer(typed('move(1)'), convertedRubyCode('move(1)')).modified).toBe(false);
+    });
+
+    // An autosave converts while the person writes: without this, the letters were lost on leaving the tab
+    test('the Ruby typed during the conversion is still to be converted', () => {
+        const state = rubyCodeReducer(typed('move(10)'), convertedRubyCode('move(1)'));
+        expect(state).toMatchObject({ code: 'move(10)', modified: true });
     });
 });

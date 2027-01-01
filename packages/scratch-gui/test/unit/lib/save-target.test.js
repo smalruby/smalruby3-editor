@@ -1,7 +1,7 @@
 import VM from '@smalruby/scratch-vm';
 import EventEmitter from 'events';
 import { combineReducers, createStore } from 'redux';
-import { loadProjectWithChecks } from '../../../src/lib/project-loader-utils';
+import { holdSavingWhile, loadProjectWithChecks } from '../../../src/lib/project-loader-utils';
 import { attachSaveTarget, detachSaveTarget, getSaveTargetController } from '../../../src/lib/save-target';
 import { isStuduinoModeSettings, setStuduinoMode } from '../../../src/lib/studuino-mode';
 import googleDriveFileReducer, { setGoogleDriveFile } from '../../../src/reducers/google-drive-file';
@@ -779,6 +779,54 @@ describe('save target', () => {
             handle.lastModified = 120; // ほかで変わった
             const result = await controller.save({ getContent: () => 'x', autosave: true });
             expect(result.reason).toBe('conflict');
+        });
+    });
+
+    describe('#5854: saving stops from the start of a load', () => {
+        test('the file is not written until the load ends, also when loads overlap', async () => {
+            const handle = await connectA();
+            const first = deferred();
+            const second = deferred();
+            const loads = [holdSavingWhile(vm, () => first.promise), holdSavingWhile(vm, () => second.promise)];
+            expect(controller.isLoadingProject()).toBe(true);
+            expect(await controller.save({ getContent: () => 'empty' })).toEqual({
+                written: false,
+                reason: 'loading',
+            });
+            first.resolve();
+            await loads[0];
+            expect(controller.isLoadingProject()).toBe(true);
+            second.resolve();
+            await loads[1];
+            expect(controller.isLoadingProject()).toBe(false);
+            expect(handle.contents).toEqual([]);
+        });
+
+        test('a load that starts while the file is checked stops the write', async () => {
+            const handle = await connectA(makeHandle({ lastModified: 100 }));
+            controller.lastModified = 100;
+            const check = deferred();
+            handle.getFile.mockReturnValueOnce(check.promise);
+            const saving = controller.save({ getContent: () => 'empty' });
+            const load = deferred();
+            const loading = holdSavingWhile(vm, () => load.promise);
+            check.resolve({ lastModified: 100 });
+            expect(await saving).toEqual({ written: false, reason: 'loading' });
+            expect(saveTargetOf(store).status).toBe('idle');
+            load.resolve();
+            await loading;
+            expect(handle.contents).toEqual([]);
+        });
+
+        test('a load that throws at once does not leave saving stopped', async () => {
+            await connectA();
+            await expect(
+                (async () =>
+                    holdSavingWhile(vm, () => {
+                        throw new Error('sync');
+                    }))(),
+            ).rejects.toThrow('sync');
+            expect(controller.isLoadingProject()).toBe(false);
         });
     });
 });

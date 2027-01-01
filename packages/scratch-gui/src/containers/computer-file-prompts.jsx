@@ -24,6 +24,10 @@ const ComputerFilePrompts = ({ onCloseAlert, onShowAlert, problem }) => {
     const latest = useRef({});
     latest.current = { onCloseAlert, onShowAlert };
 
+    const previousProblem = useRef(problem);
+    // 作品が差しかわっても閉じない知らせ（移る前の作品を保存できなかった・#5854）
+    const keptAlertRef = useRef(null);
+
     const answer = useCallback((value) => {
         const resolve = resolveRef.current;
         resolveRef.current = null;
@@ -41,8 +45,10 @@ const ComputerFilePrompts = ({ onCloseAlert, onShowAlert, problem }) => {
 
     useEffect(() => {
         const unregister = setComputerFilePromptHost({
-            notify: (kind) => {
+            notify: (kind, { keepAfterReplace = false } = {}) => {
                 const alertId = COMPUTER_FILE_ALERT_IDS[kind];
+                // 問題が残っているときだけ、次に外れるときの片づけから除く
+                keptAlertRef.current = keepAfterReplace && previousProblem.current ? alertId : null;
                 if (alertId) latest.current.onShowAlert(alertId);
             },
             dismiss: (kind) => {
@@ -66,9 +72,13 @@ const ComputerFilePrompts = ({ onCloseAlert, onShowAlert, problem }) => {
     }, []);
 
     // 「直ちに保存」で書けた・つなぎなおした・作品が差しかわったら、自動保存を止めた知らせはもう正しくない
-    const previousProblem = useRef(problem);
     useEffect(() => {
-        if (previousProblem.current && !problem) COMPUTER_FILE_PROBLEM_ALERT_IDS.forEach(onCloseAlert);
+        if (previousProblem.current && !problem) {
+            COMPUTER_FILE_PROBLEM_ALERT_IDS.filter((id) => id !== keptAlertRef.current).forEach((id) =>
+                onCloseAlert(id),
+            );
+            keptAlertRef.current = null;
+        }
         previousProblem.current = problem;
     }, [problem, onCloseAlert]);
 

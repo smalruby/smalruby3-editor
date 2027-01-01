@@ -3,6 +3,7 @@ import { defineMessages } from 'react-intl';
 import { askConfirm } from '../../lib/confirm-dialog';
 import { hasOneBasedIndexNote } from '../../lib/dncl/dncl-index-note';
 import { dnclWithIndexFromOne } from '../../lib/dncl/dncl-settings';
+import { replaceEditorText } from './editor-text';
 
 // When a program whose comments say "the indexes start at 1" is pasted into the
 // Japanese mode editor, ask whether to take it as the setting of the program:
@@ -30,47 +31,6 @@ const messages = defineMessages({
 });
 
 /**
- * Change the text of the editor to `after` in one undo step, replacing only the
- * part that differs (so the cursor and the view stay where they are).
- * @param {object} editor - Monaco editor instance.
- * @param {string} after - The new text.
- * @param {string} source - The name of the edit.
- * @returns {boolean} True when the text changed.
- */
-const replaceEditorText = (editor, after, source) => {
-    const model = editor.getModel();
-    const before = model.getValue();
-    if (before === after) return false;
-    let start = 0;
-    while (start < before.length && start < after.length && before[start] === after[start]) start++;
-    let end = 0;
-    while (
-        end < before.length - start &&
-        end < after.length - start &&
-        before[before.length - 1 - end] === after[after.length - 1 - end]
-    ) {
-        end++;
-    }
-    const from = model.getPositionAt(start);
-    const to = model.getPositionAt(before.length - end);
-    editor.pushUndoStop();
-    editor.executeEdits(source, [
-        {
-            range: {
-                startLineNumber: from.lineNumber,
-                startColumn: from.column,
-                endLineNumber: to.lineNumber,
-                endColumn: to.column,
-            },
-            text: after.substring(start, after.length - end),
-            forceMoveMarkers: true,
-        },
-    ]);
-    editor.pushUndoStop();
-    return true;
-};
-
-/**
  * After a paste into the Japanese mode editor, offer to take a note of the
  * pasted text that the indexes start at 1 as the setting of the program.
  * Nothing happens (no dialog) without such a note, or when the program says
@@ -94,4 +54,4 @@ const offerDnclIndexSetting = async ({ editor, range, ask = askConfirm }) => {
     return replaceEditorText(editor, after, 'smalruby.dnclIndexSetting');
 };
 
-export { offerDnclIndexSetting, replaceEditorText };
+export { offerDnclIndexSetting };

@@ -203,13 +203,19 @@ Project に入れる（`applyFollowUpEnroll`）。新しい状態は無く、次
 | `epic`（「<EPIC> のフォローアップ」の EPIC・#3905） | Backlog / EPIC Decomposed / 🙋 あり（Kind=EPIC・列「段階」「EPIC なに待ち」つき） | #16d（いつ始めるかは人間が決める） |
 | `deferred`（後続の EPIC の子） | Icebox / — / 🙋 なし（Kind=Issue） | #20（後続の EPIC を始めるときに、進めるものを Sprint Backlog へ動かす） |
 
+**分解の途中の triage**: decompose の worker は子を担当つきで作るので、daemon が Status を書く前の短いあいだに、
+子が New Item と見られて triage が走ることがある。そのとき分解の側は Status を書かず、triage の結果が残る。
+親が In Progress の EPIC なら、triage が Backlog を返しても daemon が Sprint Backlog にする（`startEpicChildIntents`）。
+develop 宛ての `🧱 infra` の子は EPIC の流れに入らず、Backlog・🙋 なしのまま止まって、待っている兄弟も始まらなかったため。
+始めていない・止めた EPIC（Backlog など）の子は、いままでどおり Backlog に置く。
+
 ## 状態遷移表
 
 「出口」列が空の状態は存在してはならない（テストが担保）。
 
 | # | 状態（Status / AI Status / HITL） | 意味 | 出口トリガー | 遷移先 |
 |---|---|---|---|---|
-| 1 | New Item / — / なし | 起票直後 | **A: triage** | Backlog（+提案で Discussing/HITL、質問で HITL） |
+| 1 | New Item / — / なし | 起票直後 | **A: triage** | Backlog（+提案で Discussing/HITL、質問で HITL）。**親が In Progress の EPIC なら Sprint Backlog**（#7。下の「分解の途中の triage」） |
 | 2 | In Progress / Triaging / **あり** | triage の質問・Icebox 提案待ち（Status は動かさない） | H: 解除 → **A: triage 再実行** / H: Status 移動 | 再トリアージ / 人間の決定 |
 | 3 | New Item・Backlog / **Discussing** / あり | 方針提案への返信待ち | H: 解除 → **A: discuss** | #4 |
 | 4 | New Item・Backlog / **Discussing** / なし(解除済み) | 人間が返信済み | **A: discuss** | 承認→ Sprint Backlog（implement へ直接ハンドオフ）/ 継続→ #3 / 見送り提案→ #3（Status は動かさない） |
@@ -239,6 +245,7 @@ Project に入れる（`applyFollowUpEnroll`）。新しい状態は無く、次
 | 23 | Review / — / なし（Issue と PR のどちらかの 🙋 が外れている。PR の base が `topic/...`・EPIC の流れ） | review の Must が 0。topic への自動マージ待ち | **D: 自動マージ**（`applyEpicAutoMerge`。CI 通過（チェックが 0 件なら Actions が起動していないとみなし、マージせずに待つ）・コンフリクト無し・まだ対応していない Request changes 無しでマージ → #17 で Close + Issue を閉じる）。コンフリクトは resolve-conflict（worktree が汚れて追従できなければ Blocked + 🙋・#14・#3841）、CI 失敗・Request changes は #24 へ | Close / #24 / #14 |
 | 24 | In Progress / **Addressing Comments** / なし | EPIC の流れの Must の直し（review が Must を残した・CI 失敗） | **A: address-review**（自動の直し）。worker 不在なら #11 の stalled 復帰も同じ | In Progress + Self-Reviewing（#9 → review）/ 3 回直しても Must が残れば Blocked + 🙋（#14・EPIC の決定待ちに載る） |
 | 25 | **Kind=Task**（全状態・🧭 の有無も問わない） | タスクの Issue（一度きり・定期の仕事。PR を作らない） | H: Issue close → **D: closed-reconcile**（#18）/ H: Status・Kind を変える（Kind を Issue / EPIC に直せば、その Status の行に戻る。Icebox に置けば止まる）/ 担当の Issue（人間の名義のものだけ） → **D: 聞く・実行する**（`selectTaskIssueItems` → `taskStepPlan`・#4644。下の「タスクの実行」）。A（フェーズ）と、ほかの D は無い | Close（一度きりが済んだ）/ Status はそのまま（定期・返事を待つ）/ Blocked + 🙋（人間の名義でない）/ 人間の決定 |
+| 26 | **ラベル `🖥 ホストで続ける` 付き**（全状態） | 外の人の文に当たって止めた Issue。ホストの AI と人間が続ける（[`outside-text.md`](./outside-text.md)） | H: Issue close → **D: closed-reconcile**（#18）/ H: PR merge → **D: merge-progression**（#17）/ H: ラベルを外す（その Status の行に戻る）。🙋 を外しても拾わない | 人間の決定 |
 
 ### Kind=Task（#25）
 

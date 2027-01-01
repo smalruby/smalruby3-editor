@@ -3153,13 +3153,13 @@ export default {
     'gui.smalrubyConsole.warningCount': '（{count} 回）',
     'gui.smalrubyConsole.goToLine': '{label} の行へ移る',
     'gui.dnclRuntimeWarning.indexOutOfRange':
-        '{expression}: 添字 {index} は範囲の外です。{kind, select, string {{name} は {length} 文字なので、} other {{name} は要素が {length} 個なので、}}{empty, select, yes {使える添字はありません。} other {添字は {first} から {last} までです。}}{operation, select, read {{kind, select, string {空の文字} other {空の値}}として続けます。} other {何もせずに続けます。}}',
+        '{expression}: 添字 {index} は範囲の外です。{kind, select, string {{name} は {length} 文字なので、} other {{name} は要素が {length} 個なので、}}{empty, select, yes {使える添字はありません。} other {添字は {first} から {last} までです。}}{operation, select, stopped {ここで止まりました。} read {{kind, select, string {空の文字} other {空の値}}として続けます。} other {何もせずに続けます。}}',
     'gui.dnclRuntimeWarning.indexNotInteger':
         '{expression}: 添字 {index} は{reason, select, notNumber {数ではありません。0 として読み、} other {整数ではありません。小数点より下を切り捨てて、}}添字 {used} として続けます。',
     'gui.dnclRuntimeWarning.listLimit':
         '{expression}: 配列の要素は {limit} 個までです。{name} はもう {length} 個なので、{result, select, add {追加せずに続けます。} item {挿入せずに続けます。} other {挿入して、最後の要素を消して続けます。}}',
     'gui.dnclRuntimeWarning.divisionByZero':
-        '{expression}: {operation, select, mod {0 で割った余りは求められません。} other {0 で割ることはできません。}}結果を {result} として続けます。',
+        '{expression}: {operation, select, mod {0 で割った余りは求められません。} other {0 で割ることはできません。}}{stopped, select, yes {ここで止まりました。} other {結果を {result} として続けます。}}',
     'gui.dnclRuntimeWarning.textInCalculation':
         '{expression}: {count, select, two {{first} と {second} は} other {{first} は}}数ではありません。0 として計算して続けます。',
     'gui.dnclRuntimeWarning.textToInteger':

@@ -125,3 +125,36 @@ describe('Japanese mode: 乱数(n) (issue #2042)', () => {
         expect(rubyToDncl(back).dncl).toBe(dncl);
     });
 });
+
+describe('Japanese mode: 乱数(x, y) from x to y', () => {
+    test.each([['表示する(乱数(1, 6))'], ['a = 乱数(0, 39)'], ['a = 乱数(-5, 5) + 1']])(
+        '%s becomes blocks and comes back',
+        async (dncl) => {
+            const ruby = dnclToRuby(dncl).ruby;
+            const { ruby: back } = await convert(ruby);
+            expect(back).toBe(ruby);
+            expect(rubyToDncl(back).dncl).toBe(dncl);
+        },
+    );
+
+    test('takes both ends in', async () => {
+        const { target } = await convert(dnclToRuby('a = 乱数(0, 39)').ruby);
+        expect(randomBlock(target)).toMatchObject({ from: '0', to: '39', comment: null });
+    });
+
+    test('reads the range of before and writes it with two arguments', () => {
+        const { ruby } = dnclToRuby('a = 乱数(1..6)');
+        expect(ruby).toBe('@a = rand(1..6)');
+        expect(rubyToDncl(ruby).dncl).toBe('a = 乱数(1, 6)');
+    });
+
+    test('a range without its end keeps its form', () => {
+        expect(rubyToDncl('@a = rand(1...6)').dncl).toBe('a = 乱数(1...6)');
+    });
+
+    test.each([['a = 乱数(1, 2, 3)'], ['a = 乱数(1..3, 5)']])('%s tells the arguments are wrong', (dncl) => {
+        const { ruby, errors } = dnclToRuby(dncl);
+        expect(ruby).toBeNull();
+        expect(errors[0].message).toBe('「乱数」の引数の数が違います');
+    });
+});
