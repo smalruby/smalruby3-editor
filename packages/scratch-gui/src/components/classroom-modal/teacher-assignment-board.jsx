@@ -583,6 +583,15 @@ const rowLoadingMessage = defineMessages({
     },
 }).loading;
 
+// 行の、期限が近い課題の札。
+const nearExpiryMessage = defineMessages({
+    near: {
+        defaultMessage: 'Kept until {date}',
+        description: 'Retention deadline shown on an archived assignment row',
+        id: 'gui.classroom.board.archivedExpires',
+    },
+}).near;
+
 // 標準課題から作った課題の「📘 第 N 時」。
 const standardMarkMessage = defineMessages({
     mark: {
@@ -1013,6 +1022,18 @@ const AssignmentRow = ({
         expired ? pinMessages.expired : isToday ? pinMessages.unpin : pinMessages.pin,
     );
     const counts = countsToShow(classroom, summary && summary.data, isCurrent);
+    // 標準課題から作った課題の印 (#3036): 単元の第何時か（R5: 文字のラベル）。
+    // 単元の時間が 2 種類以上あるときだけ（#3424・standardMarkNumbers）。
+    // 左の列では、どの行でも同じ位置で読めるように、名前の前に置く（#6046）。
+    const standardMark = standardNumber ? (
+        <span
+            key="standard"
+            className={styles.boardRowStandardMark}
+            data-testid={`classroom-board-standard-mark-${id}`}
+        >
+            <FormattedMessage {...standardMarkMessage} values={{ number: standardNumber }} />
+        </span>
+    ) : null;
     const marks = [
         // 今日の課題の印 (#4364・EPIC #5480): 生徒の一覧の帯に出る課題（R5: 文字のラベル）。
         // 📌 で決めたときも決めていないときも、同じ言葉で分かる。
@@ -1039,17 +1060,7 @@ const AssignmentRow = ({
                 />
             </span>
         ) : null,
-        // 標準課題から作った課題の印 (#3036): 単元の第何時か（R5: 文字のラベル）。
-        // 単元の時間が 2 種類以上あるときだけ（#3424・standardMarkNumbers）。
-        standardNumber ? (
-            <span
-                key="standard"
-                className={styles.boardRowStandardMark}
-                data-testid={`classroom-board-standard-mark-${id}`}
-            >
-                <FormattedMessage {...standardMarkMessage} values={{ number: standardNumber }} />
-            </span>
-        ) : null,
+        paneId ? null : standardMark,
         // 共有推奨マーク (#1106): 運営が共有をおすすめした課題。
         classroom.recommendedForSharing ? (
             <span
@@ -1065,11 +1076,44 @@ const AssignmentRow = ({
             </span>
         ) : null,
     ].filter(Boolean);
-    // 440px の列の 1 行に入る印は 2 つまで。3 つめからは、消さずに 2 行目へ回す。
-    const inlineMarks = paneId ? marks.slice(0, 2) : marks;
+    // 440px の列の 1 行に入る印は、「第 N 時」を入れて 2 つまで。あとの印は、消さずに 2 行目へ回す。
+    const inlineMarks = paneId ? marks.slice(0, standardMark ? 1 : 2) : marks;
     const marksBelow = marks.slice(inlineMarks.length);
     // 左の列の札は 1 つ（B3）: 保存期限があればそれだけ。
     const showTags = !(paneId && urgent);
+    // 左の列では、期限が近い札は「⚠ …」まで縮む（#6046）。「保存期限切れ」は縮めない。
+    const shrinks = !!paneId && urgent && !expired;
+    const nearText = urgent
+        ? intl.formatMessage(nearExpiryMessage, { date: formatShortDate(intl, classroom.expiresAt) })
+        : null;
+    // R5: the mark carries a visible label, not only a tooltip.
+    // 近い札は淡い赤の地と ⚠（いま対処が要る・R4）、切れた札は灰色の地と砂時計
+    // （もう対処できない）。言葉を読まなくても色と印で見分ける（#3903・案 A）。
+    const expiryMark = urgent ? (
+        <span
+            className={expired ? styles.boardRowExpiryMarkExpired : styles.boardRowExpiryMark}
+            data-expiry={expired ? 'expired' : 'near'}
+            data-testid={`classroom-board-expiry-mark-${id}`}
+            title={shrinks ? nearText : null}
+        >
+            {expired ? <HourglassIcon /> : <WarningIcon />}
+            {/* 期限が切れた課題は、日付ではなく切れたことを出す（#3896）。
+                📌 が押せない理由が、行を見ただけで分かるようにする。 */}
+            {expired ? (
+                <FormattedMessage
+                    defaultMessage="Past retention date"
+                    description="Row mark on an assignment whose retention date has passed (#3896)"
+                    id="gui.classroom.board.retentionExpired"
+                />
+            ) : shrinks ? (
+                <span className={styles.boardRowExpiryText}>
+                    <span>{nearText}</span>
+                </span>
+            ) : (
+                nearText
+            )}
+        </span>
+    ) : null;
 
     return (
         <li
@@ -1110,6 +1154,7 @@ const AssignmentRow = ({
                     type="button"
                     onClick={handleToggle}
                 >
+                    {paneId ? standardMark : null}
                     {/* 札が並ぶと名前は縮んで切れるので、全文を title で出す（#4627）。 */}
                     <span
                         className={styles.boardRowName}
@@ -1123,37 +1168,11 @@ const AssignmentRow = ({
                     {showTags ? (
                         <RowCountTags classroom={classroom} data={counts} nowCount={nowCount} single={!!paneId} />
                     ) : null}
+                    {shrinks ? expiryMark : null}
                     {/* Trailing items stay at the right end whether or not the red
                         mark is shown, so the lesson date does not jump between rows. */}
                     <span className={styles.boardRowTrailing}>
-                        {urgent ? (
-                            // R5: the mark carries a visible label, not only a tooltip.
-                            // 近い札は淡い赤の地と ⚠（いま対処が要る・R4）、切れた札は灰色の地と砂時計
-                            // （もう対処できない）。言葉を読まなくても色と印で見分ける（#3903・案 A）。
-                            <span
-                                className={expired ? styles.boardRowExpiryMarkExpired : styles.boardRowExpiryMark}
-                                data-expiry={expired ? 'expired' : 'near'}
-                                data-testid={`classroom-board-expiry-mark-${id}`}
-                            >
-                                {expired ? <HourglassIcon /> : <WarningIcon />}
-                                {/* 期限が切れた課題は、日付ではなく切れたことを出す（#3896）。
-                                    📌 が押せない理由が、行を見ただけで分かるようにする。 */}
-                                {expired ? (
-                                    <FormattedMessage
-                                        defaultMessage="Past retention date"
-                                        description="Row mark on an assignment whose retention date has passed (#3896)"
-                                        id="gui.classroom.board.retentionExpired"
-                                    />
-                                ) : (
-                                    <FormattedMessage
-                                        defaultMessage="Kept until {date}"
-                                        description="Retention deadline shown on an archived assignment row"
-                                        id="gui.classroom.board.archivedExpires"
-                                        values={{ date: formatShortDate(intl, classroom.expiresAt) }}
-                                    />
-                                )}
-                            </span>
-                        ) : null}
+                        {shrinks ? null : expiryMark}
                         {dateValue ? (
                             <span className={styles.boardRowMeta} data-testid={`classroom-board-row-date-${id}`}>
                                 <span className={styles.boardRowMetaLabel}>

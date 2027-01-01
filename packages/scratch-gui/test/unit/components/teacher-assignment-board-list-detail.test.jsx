@@ -4,9 +4,10 @@
  * 1023px 以下の、その場で開く形は teacher-assignment-board.test.jsx。
  */
 import '@testing-library/jest-dom';
-import { act, fireEvent, render } from '@testing-library/react';
+import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
+import standardIndex from '../../../../../assignments/index.json';
 import TeacherAssignmentBoard from '../../helpers/teacher-board-with-tabs.jsx';
 import mockWindowWidth from '../../helpers/window-width.js';
 
@@ -262,6 +263,48 @@ describe('one tag on a row (B3)', () => {
         expect(byTestId('classroom-board-share-suggested-c1')).toBeInTheDocument();
         expect(byTestId('classroom-board-expiry-mark-c2')).toHaveAttribute('data-expiry', 'expired');
         expect(tagOf('c2')).not.toBeInTheDocument();
+    });
+
+    test('「第 N 時」 is before the name on every row; the lesson and sharing marks give way, not it (#6046)', async () => {
+        const std = (id, timeId, over) =>
+            classroom(id, { hasLesson: true, standardSource: { id: timeId, version: '1.1.0' }, ...over });
+        const realFetch = global.fetch;
+        global.fetch = jest.fn(() => Promise.resolve({ ok: true, json: () => Promise.resolve(standardIndex) }));
+        await renderBoard({
+            classrooms: [
+                std('c1', 'chat-intro', { recommendedForSharing: true, sortDate: iso(0) }),
+                std('c2', 'chat-input-output'),
+            ],
+        });
+        await waitFor(() => expect(byTestId('classroom-board-standard-mark-c1')).toBeInTheDocument());
+        global.fetch = realFetch;
+        const parts = (id) =>
+            [...toggle(id).querySelectorAll('[data-testid]')]
+                .map((el) => el.dataset.testid.match(/^classroom-board-(name|.*-mark|share-suggested)-c\d$/)?.[1])
+                .filter(Boolean);
+        expect(parts('c1')).toEqual(['standard-mark', 'name', 'current-mark', 'lesson-mark', 'share-suggested']);
+        expect(parts('c2')).toEqual(['standard-mark', 'name', 'lesson-mark']);
+        // Only the marks after 「今日の課題」 are on the line below.
+        const line = (name) => byTestId(`classroom-board-${name}-c1`).parentElement;
+        expect(line('standard-mark')).toBe(toggle('c1'));
+        expect(line('current-mark')).toBe(toggle('c1'));
+        expect(line('lesson-mark')).not.toBe(toggle('c1'));
+        expect(line('share-suggested')).toBe(line('lesson-mark'));
+    });
+
+    test('a near deadline can shrink to「⚠ …」: the whole text is in its title and for screen readers (#6046)', async () => {
+        await renderBoard({
+            classrooms: [classroom('c1', { expiresAt: iso(5) }), classroom('c2', { expiresAt: iso(-1) })],
+        });
+        const near = byTestId('classroom-board-expiry-mark-c1');
+        expect(near.title).toMatch(/^Kept until /);
+        expect(near.textContent).toBe(near.title);
+        // It is an item of the row by itself, so that it shrinks without the lesson date.
+        expect(near.parentElement).toBe(toggle('c1'));
+        // 「保存期限切れ」 does not shrink: it stays with the lesson date.
+        expect(byTestId('classroom-board-expiry-mark-c2').parentElement).toContainElement(
+            byTestId('classroom-board-row-date-c2'),
+        );
     });
 
     test('on the right, a not-returned count that nobody knows is "-", never nothing or 0', async () => {
