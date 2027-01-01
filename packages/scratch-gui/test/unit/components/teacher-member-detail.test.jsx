@@ -237,8 +237,8 @@ describe('TeacherMemberDetail — コメント欄のラベル (#1924 C5・R1)', 
 
 describe('TeacherMemberDetail — ［スモウルビーで開く］(#1980・#1990)', () => {
     const URL = 'https://example.invalid/3.sb3';
-    // 戻る帯（#1990）のため、開いた場所と席の番号だけを渡す。
-    const OPENED_FROM = { from: 'assignment', seatNumber: expect.any(Number) };
+    // 戻る帯（#1990）のため、開いた場所と席の番号を渡す。名前は「作品をスマホで見せる」の題（EPIC #5707）。
+    const OPENED_FROM = { from: 'assignment', seatNumber: expect.any(Number), projectName: null };
     const typeComment = (text) =>
         fireEvent.change(byTestId('classroom-member-detail-comment'), { target: { value: text } });
 
@@ -254,6 +254,17 @@ describe('TeacherMemberDetail — ［スモウルビーで開く］(#1980・#199
         fireEvent.click(byTestId('classroom-member-detail-open'));
         expect(onOpenSubmission).toHaveBeenCalledWith(URL, OPENED_FROM);
         expect(byTestId('classroom-member-open-confirm-box')).not.toBeInTheDocument();
+    });
+
+    test.each([
+        ['書いた名前', { projectName: 'ゲーム', projectNameWritten: true }, 'ゲーム'],
+        ['書いた印の無い古い提出の名前', { projectName: 'ゲーム' }, 'ゲーム'],
+        ['課題名のまま', { projectName: '迷路', projectNameWritten: false }, null],
+    ])('生徒が書いた作品の名前だけを渡す（%s）', (_name, submitted, projectName) => {
+        const onOpenSubmission = jest.fn();
+        renderDetail(member({ projectUrl: URL, ...submitted }), { onOpenSubmission });
+        fireEvent.click(byTestId('classroom-member-detail-open'));
+        expect(onOpenSubmission).toHaveBeenCalledWith(URL, { ...OPENED_FROM, projectName });
     });
 
     test('container が持つときは、書いたコメントを container に渡す', () => {

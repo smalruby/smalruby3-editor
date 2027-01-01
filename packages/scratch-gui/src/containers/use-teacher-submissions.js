@@ -219,6 +219,11 @@ const useTeacherSubmissions = ({
                     dispatch(
                         setTeacherOpenedWork({
                             ...work,
+                            playSource: work.playSource || {
+                                classroomId: selectedClassroom && selectedClassroom.classroomId,
+                                groupId: selectedClassroom && selectedClassroom.groupId,
+                                projectName: work.projectName,
+                            },
                             assignmentName:
                                 work.assignmentName ||
                                 (selectedClassroom && selectedClassroom.assignmentName) ||
@@ -254,9 +259,11 @@ const useTeacherSubmissions = ({
      * editor it asks first (#1983), like opening a file from the File menu; with
      * no changes it opens at once.
      * @param {string} projectUrl - link to the work
-     * @param {{from: string, seatNumber: ?number, assignmentName: ?string}} [work] - where
+     * @param {{from: string, seatNumber: ?number, assignmentName: ?string, projectName: ?string,
+     *   playSource: ?object}} [work] - where
      *   it was opened from, for the bar: 'evaluation' (grading) or 'assignment' (the
-     *   assignment's members). The assignment name defaults to the selected assignment.
+     *   assignment's members). The assignment name and `playSource` (setTeacherOpenedWork) default to
+     *   the selected assignment.
      * @returns {Promise<void>} resolves once opened, or once the question is shown
      */
     const handleOpenSubmission = useCallback(

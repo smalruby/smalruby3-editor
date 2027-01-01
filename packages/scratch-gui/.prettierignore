@@ -27,6 +27,9 @@ scripts/*
 !scripts/check-z-index.mjs
 !scripts/check-z-index.test.mjs
 !scripts/editor-head.cjs
+!scripts/play-l10n-loader.cjs
+!scripts/play-size-limit.cjs
+!webpack.play.config.js
 
 # ============================================================
 # Level 1: src/*
@@ -37,6 +40,8 @@ src/*
 !src/css/
 !src/lib/
 !src/locales/
+!src/play/
+!src/play/**
 !src/reducers/
 
 # ============================================================
@@ -221,6 +226,8 @@ src/components/*
 !src/components/command-list/**
 !src/components/ruby-toolbar/
 !src/components/ruby-toolbar/**
+!src/components/play-share-modal/
+!src/components/play-share-modal/**
 !src/components/toggle-switch/
 !src/components/toggle-switch/**
 !src/components/truncated-text/
@@ -312,6 +319,7 @@ src/containers/*
 !src/containers/classroom-teacher-kick-alerts.jsx
 !src/containers/classroom-teacher-panel.jsx
 !src/containers/classroom-peer-panel.jsx
+!src/containers/play-share-modal.jsx
 !src/containers/use-teacher-kick-request-polling.js
 !src/containers/use-teacher-panel-polling.js
 !src/containers/use-classroom-mesh-status.js
@@ -423,6 +431,8 @@ src/lib/*
 !src/lib/release-button-focus.js
 !src/lib/text-separator.js
 !src/lib/use-full-screen-inert.js
+!src/lib/play-share.js
+!src/lib/play-share-analytics.js
 !src/lib/reset-display.js
 !src/lib/reset-all.js
 !src/lib/classroom-assignment-utils.js
@@ -783,6 +793,8 @@ test/unit/*
 !test/unit/helpers/
 !test/unit/helpers/**
 !test/unit/lib/
+!test/unit/play/
+!test/unit/play/**
 !test/unit/playground/
 !test/unit/playground/**
 !test/unit/reducers/
@@ -985,6 +997,7 @@ test/unit/components/*
 
 # Level 3: test/unit/containers/*
 test/unit/containers/*
+!test/unit/containers/play-share-modal.test.jsx
 !test/unit/containers/studuino-japanese-guard.test.jsx
 !test/unit/containers/dncl-project-mode-sync.test.jsx
 !test/unit/containers/studuino-lesson-guard.test.jsx
@@ -1169,6 +1182,8 @@ test/unit/lib/lessons/published-courses.json
 !test/unit/lib/japanese-tab-lock-guard.test.js
 !test/unit/lib/release-button-focus.test.jsx
 !test/unit/lib/use-full-screen-inert.test.jsx
+!test/unit/lib/play-share.test.js
+!test/unit/lib/play-share-analytics.test.js
 !test/unit/lib/reset-display.test.js
 !test/unit/lib/reset-all.test.js
 !test/unit/lib/classroom-standard-created.test.js
@@ -1364,6 +1379,7 @@ test/unit/lib/lessons/published-courses.json
 
 # Level 3: test/unit/reducers/*
 test/unit/reducers/*
+!test/unit/reducers/classroom-play-share.test.js
 !test/unit/reducers/bug-report-reducer.test.js
 !test/unit/reducers/textbook-layout-reducer.test.js
 !test/unit/reducers/koshien-mock-panel-reducer.test.js

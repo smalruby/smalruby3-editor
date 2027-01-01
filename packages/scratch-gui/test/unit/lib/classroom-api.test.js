@@ -617,4 +617,11 @@ describe('ClassroomAPI.uploadToPresignedUrl failures (#4366)', () => {
         global.fetch.mockResolvedValue({ ok: true, status: 200 });
         await expect(classroomAPI.uploadToPresignedUrl(url, 'data', 'image/png')).resolves.toBeUndefined();
     });
+
+    test('an upload can be stopped with a signal', async () => {
+        global.fetch.mockResolvedValue({ ok: true, status: 200 });
+        const { signal } = new AbortController();
+        await classroomAPI.uploadToPresignedUrl(url, 'data', 'image/png', signal);
+        expect(global.fetch).toHaveBeenCalledWith(url, expect.objectContaining({ signal }));
+    });
 });
