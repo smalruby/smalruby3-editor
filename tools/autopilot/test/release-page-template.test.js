@@ -903,6 +903,14 @@ test('モニターの中: 前の版で「よい」と答えた観点は、版を
     p.doc.getElementById('send').click();
     assert.equal(p.of('autopilot:send')[0].seen.version, 'abcdef1');
 });
+test('モニターの中: いまの絵に付けた印は、選んだ答えを取り消しても「前の版で書いたもの」と言わない（D6）', async () => {
+    const p = await openMarks(NG([MARK()]));
+    p.press(p.card('R1'), '気になる');
+    assert.match(p.card('R1').textContent, /書いたもの: 印 1 つ/);
+    assert.ok(!/前の版/.test(p.card('R1').textContent), p.card('R1').textContent);
+    const q = await openMarks({ results: { R1: { verdict: null, note: '', marks: [MARK({ version: 'aaaaaaa', file: 'R1-aaaaaaaaaaaa.png' })] } }, decisions: {}, comment: '' });
+    assert.match(q.card('R1').textContent, /前の版（aaaaaaa）で書いたもの: 印 1 つ/);
+});
 test('モニターの中: 前の版で書いた印と言葉は、いま書いたものと見分けられる。書き直すと印が消える（D6・D37）', async () => {
     const p = await hosted({ decisions: [] }, { results: { R2: { verdict: null, note: '鳴らない', wordsFrom: 'a1b2c3d' } }, decisions: {}, comment: '' });
     assert.match(p.card('R2').textContent, /前の版（a1b2c3d）で書いたもの: 「鳴らない」。［気になる］を押すと/);

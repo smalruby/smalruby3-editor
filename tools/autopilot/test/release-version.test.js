@@ -44,6 +44,14 @@ test('関わるファイルの書き方: 名前の途中の * は、フォルダ
     assert.deepStrictEqual(v.filePatterns('`a/b.js`・`c/**`'), ['a/b.js', 'c/**']);
     assert.deepStrictEqual(v.filePatterns('a/b.js・ c/d.js'), ['a/b.js', 'c/d.js']);
 });
+test('読めない書き方（なし・{a,b}・文）は、行が無いのと同じに扱い、見直す側に入れる（e3）', () => {
+    for (const files of ['なし', '`なし`', '画面の全体', `\`${GUI}/lib/x.{js,jsx}\``, `\`${GUI}/lib/[a-z].js\``, `\`${GUI}/a.js\`・\`!${GUI}/b.js\``]) {
+        const p = { id: 'R4', files };
+        assert.deepStrictEqual(v.pointsWithoutFiles([p]), ['R4'], files);
+        assert.deepStrictEqual(ids([...P, p], own(`${GUI}/lib/lessons/a.js`)), ['R2', 'R4'], files);
+    }
+    assert.deepStrictEqual(v.pointsWithoutFiles([...P, { id: 'R4', files: '`infra/x/**`・`docs/単元/a.js`' }]), []);
+});
 test('topic の変更と、develop から来ただけの変更を分ける（前と同じ中身に戻したものも topic の変更・D14）', () => {
     const c = v.splitChange(['mine.js', 'dev.js', 'back.js', 'both.js'], new Set(['mine.js', 'back.js', 'both.js']), new Set(['mine.js', 'both.js']));
     assert.deepStrictEqual(c, { own: ['mine.js', 'back.js', 'both.js'], develop: ['dev.js'] });

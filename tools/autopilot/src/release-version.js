@@ -14,11 +14,18 @@ const VERSION_RE = /^[0-9a-f]{7,40}$/;
 const shortVersion = (v) => (typeof v === 'string' && VERSION_RE.test(v) ? v.slice(0, 7) : null);
 const sameVersion = (a, b) => Boolean(shortVersion(a)) && shortVersion(a) === shortVersion(b);
 
-/** 観点の「- 関わるファイル: 」の行から、書き方の一覧を取る。バッククォートで囲んだもの（無ければ、区切りで分けたもの） */
+/** ファイルの書き方として読めるか。`なし`・`x.{js,jsx}`・文は読めない（どのファイルにも当たらず、黙って見直さない側に倒れる） */
+const readable = (p) => /[/.]/.test(p) && !/[{}[\]?!（）\s]/.test(p);
+
+/**
+ * 観点の「- 関わるファイル: 」の行から、書き方の一覧を取る。バッククォートで囲んだもの（無ければ、区切りで分けたもの）。
+ * 読めない書き方が 1 つでもあれば空にして、行が無いのと同じに扱う（決められないものは見直す側・e3）。
+ */
 function filePatterns(text) {
     const s = String(text || '');
     const quoted = [...s.matchAll(/`([^`]{1,300})`/g)].map((m) => m[1]);
-    return (quoted.length ? quoted : s.split(/[・,、\s]+/)).map((x) => x.trim().replace(/^\.?\//, '')).filter(Boolean);
+    const list = (quoted.length ? quoted : s.split(/[・,、\s]+/)).map((x) => x.trim().replace(/^\.?\//, '')).filter(Boolean);
+    return list.every(readable) ? list : [];
 }
 
 /** 1 つのフォルダ・ファイルの名前に当たるか。`*` は、その名前の中だけ。書かれた文から正規表現を組み立てない */
@@ -106,7 +113,7 @@ function touchedPoints(points, change) {
     return { ids: points.filter((p) => unknown.length || hit.has(p.id)).map((p) => p.id), unknown };
 }
 
-/** 「- 関わるファイル: 」の行が無い観点の番号（書く前に、空になることを確かめる） */
+/** 「- 関わるファイル: 」の行が無い・読めない観点の番号（書く前に、空になることを確かめる） */
 const pointsWithoutFiles = (points) => points.filter((p) => !filePatterns(p.files).length).map((p) => p.id);
 
 const pointList = (s) => s.split(',').filter((x) => /^R\d{1,3}$/.test(x));

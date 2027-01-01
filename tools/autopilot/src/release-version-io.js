@@ -16,8 +16,9 @@ const project = require('./project');
 const { sanitizeForSurface } = require('./phases');
 const { releaseCheckView, isHumanReleaseRound, pointFiles } = require('./release-check');
 const { stateDir } = require('./current-status-job');
-const { turnFor, draftOf, putDraft } = require('./release-draft-io');
+const { turnFor, openDraft, draftOf, putDraft } = require('./release-draft-io');
 const { resetPoints } = require('./release-draft');
+const { draftReleasePageData } = require('./release-page');
 const v = require('./release-version');
 
 const versionsPath = (env) => path.join(stateDir(env), 'release-versions.json');
@@ -55,7 +56,7 @@ function putVersion({ state, env, log }, issue, rec) {
  */
 async function changeBetween(repoRoot, from, to, deps = {}) {
     if (!v.shortVersion(from) || !v.shortVersion(to)) return null;
-    const git = deps.git || (async (args) => (await execFileP('git', ['-C', repoRoot, ...args], { maxBuffer: 64 * 1024 * 1024 })).stdout);
+    const git = deps.git || (async (args) => (await execFileP('git', ['-C', repoRoot, ...args], { maxBuffer: 64 * 1024 * 1024, timeout: 60_000 })).stdout);
     const has = (sha) => git(['cat-file', '-e', `${sha}^{commit}`]).then(() => true, () => false);
     if (!(await has(to)) || !(await has(from))) {
         await git(['fetch', '-q', '--no-tags', 'origin', 'develop', ...(to.length === 40 ? [to] : [])]);
@@ -105,6 +106,8 @@ async function settleVersion(ctx, { issue, round, points, head }, deps = {}) {
     }
     const between = deps.changeBetween || changeBetween;
     const ids = v.touchedPoints(points, await between(ctx.cfg.repoRoot, rec.version, head)).ids;
+    // 調べているあいだに、ほかの経路（板の読み直し・画面・送る口）が版を進めていれば、それに合わせる（確かめ直しを 2 回始めない）
+    if (versionOf(ctx.state, issue) !== rec) return settleVersion(ctx, { issue, round, points, head }, deps);
     const sameRound = rec.round === round || rec.round == null;
     const change = { from: v.shortVersion(rec.version), to: v.shortVersion(head), points: ids };
     const draft = draftOf(ctx.state, issue);
@@ -123,6 +126,9 @@ function closeForRecheck(ctx, issue) {
     if (item) item.turn = { state: 'checking', at: (ctx.now || Date.now)(), stale: false, pr: null, note: null };
 }
 
+/** 確かめ直しを始めている途中の Issue（頼みのコメントを書いているあいだに、ほかの経路から重ねて書かない） */
+const starting = new Set();
+
 /**
  * 残っている確かめ直しを始める。頼むコメントを書いてから 🙋 を外す（順を逆にすると、何を確かめるか分からないまま AI が動く）。
  * @param {object} ctx { cfg, state, log, now?, env?, afterRelease? }
@@ -135,6 +141,8 @@ async function startRecheck(ctx, issue, comments, deps = {}) {
     const rec = versionOf(ctx.state, issue);
     if (!rec || !rec.recheck) return false;
     closeForRecheck(ctx, issue);
+    if (starting.has(issue)) return false;
+    starting.add(issue);
     const ask = { round: rec.round, ...rec.recheck };
     const io = { botToken: project.botToken, postIssueComment: project.postIssueComment, ...deps };
     try {
@@ -148,7 +156,7 @@ async function startRecheck(ctx, issue, comments, deps = {}) {
     } catch (e) {
         ctx.log(`#${issue}: release recheck not started: ${sanitizeForSurface(e.message)}`);
         return false;
-    }
+    } finally { starting.delete(issue); }
     // ここからは AI の番。戻ってきたときの版は、AI が確かめたものとして扱う
     const { recheck: _, ...rest } = versionOf(ctx.state, issue);
     putVersion(ctx, issue, { ...rest, ai: true });
@@ -177,7 +185,8 @@ async function watchVersions(ctx, deps = {}) {
         const rec = versionOf(state, issue);
         const turn = turnFor(state, issue);
         if (!turn.open) {
-            if (turn.tone === 'ai' && rec && !rec.ai && !rec.recheck) putVersion(ctx, issue, { ...rec, ai: true });
+            // 答えを読んでいるだけのあいだは、AI は画面を確かめていない（読んで人間の番に戻ることがある）
+            if (turn.tone === 'ai' && turn.key !== 'reading' && rec && !rec.ai && !rec.recheck) putVersion(ctx, issue, { ...rec, ai: true });
             continue;
         }
         const head = ((item.prs || []).find((p) => p && p.state === 'OPEN') || {}).head;
@@ -190,7 +199,14 @@ async function watchVersions(ctx, deps = {}) {
         try {
             const comments = await io.listIssueComments(cfg.repo, issue, await io.readToken());
             const now = humanPoints(comments);
-            if (!now) continue;
+            // AI の回・答えがもう届いた回には、戻す答えも確かめ直しも無い。版だけ進める（読み直すたびに会話を読まない）
+            if (!now) { putVersion(ctx, issue, { round: null, version: head }); continue; }
+            // 前の回の書きかけは、先にいまの回の番号に合わせる。合わせないまま版を進めると、関わる観点の答えが戻らない（D31）
+            const was = draftOf(state, issue);
+            if (was && was.round !== now.round) {
+                const { reviewOf } = require('./release-review-http');
+                openDraft(ctx, issue, draftReleasePageData({ epic: issue, repo: cfg.repo, comments }), { answered: Boolean(reviewOf(comments, was.round)), review: null });
+            }
             await settleVersion(ctx, { issue, ...now, head }, deps);
             await startRecheck(ctx, issue, comments, deps);
         } catch (e) { log(`#${issue}: release version not checked: ${sanitizeForSurface(e.message)}`); }

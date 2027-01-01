@@ -15,7 +15,7 @@ round は進めない。ほかの観点・人間の書きかけには触らな�
    できなければ、確かめずに 4. へ進み、`missing` の訳に理由を書く（人間の番を止めたままにしない）。
 2. `points` の観点を、`parts/release-check-verify.md` の 3. のやり方（headless の Playwright・秘密の決まり）で確かめる。
    版のあいだの差分（`git diff <from> <to> --stat`）を読み、観点の「する」に無い所でも、変わった所の周りを見る。
-3. 画面を撮り直し、**いまの PR の先頭の版**で置く（`release-shots add --round <N> --version "$HEAD_SHA" --point R2 … --replace`）。関わらない観点は撮り直さない
+3. 画面を撮り直し、**いまの PR の先頭の版**（`HEAD_SHA=$(bin/bot-gh pr view "$PR" --repo "$REPO" --json headRefOid -q .headRefOid)`）で置く（`release-shots add --round <N> --version "$HEAD_SHA" --point R2 … --replace`）。関わらない観点は撮り直さない
    （前の版の絵のまま、撮った版が出る）。撮れない観点は `release-shots missing … --reason "<訳>"`。
 4. 観点のコメントを直す（同じコメントを PATCH）:
    - `points` の観点に `- 引き継ぎ:` の行があれば消す（前の版での「よい」なので、もう一度答えてもらう）。
@@ -50,7 +50,8 @@ claude.ai の確認ページは、開いたままだと前の版を見せてい�
 2. 1. の 5. のとおり、同じ URL でページを作り直す（`--version` はいまの版）。
 3. トラッカーに「確認ページの答えは、前の版（<from>）を見たものなので使いませんでした。<points> に関わる所が <to> で変わりました。
    いまの画面を見て、もう一度送ってください」と書く（同じ round・同じ `to` の同じ文があれば書かない）。
-4. 1.7 の 8. と同じ形で、🙋 で人間に返す（`summary` は 3. の文）。
+4. 1.7 の 8. と同じ形で、🙋 で人間に返す（`summary` は 3. の文）。画面の確かめと撮り直しはここではしない（人間の番に戻ると、daemon が 1.7 の
+   確かめ直しを始める）。
 
 ## License
 

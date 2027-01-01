@@ -131,6 +131,46 @@ test('AI の番をはさんで変わったものは、確かめ直しを始め�
     w.to(V2); w.item.turn = null; await w.watch();
     assert.deepStrictEqual([w.released.length, w.draft().results.R1.verdict, w.draft().results.R2.verdict], [0, 'ok', null]);
 });
+test('次の回に進んだあいだに変わっても、送っていない答えのうち、関わる観点だけを戻す（画面を開く前に、板の読み直しが版を進めても）（D31）', async () => {
+    const w = await moved(own('src/sound/a.js'));
+    w.item.turn = { state: 'fixing', at: 5000, stale: false }; await w.watch();
+    // 人間が PR に書いたレビューを AI が直し、答えの無いまま次の回に進んだ。番号は入れかわっている
+    w.comments.push({ id: 80, user: bot, body: [rc.releaseCheckMarker(6), '### R1. 音が鳴る', '- OK: 鳴る', '- 関わるファイル: `src/sound/**`', '### R2. 1 行が出る', '- OK: 出る', '- 関わるファイル: `src/table/**`'].join('\n') });
+    w.to(V2); w.item.turn = null; await w.watch();
+    const a = (await w.open()).monitor.answers.results;
+    assert.deepStrictEqual([a.R1.verdict, a.R1.note, a.R1.wordsFrom, a.R2.verdict], [null, '鳴らない', 'aaaaaaa', 'ok']);
+});
+test('答えを読んだだけで人間の番に戻ったもの（前の版の答え・取り消し）は、AI が確かめていないので、確かめ直しを始める（D7・D26）', async () => {
+    const w = await moved(own('src/sound/a.js'));
+    w.item.hitl = false; w.item.releaseHandover = { at: 5000, read: 'pending' }; await w.watch();
+    w.to(V2); Object.assign(w.item, { hitl: true, releaseHandover: null }); await w.watch();
+    assert.deepStrictEqual([w.released.length, w.draft().results.R2.verdict], [1, null]);
+});
+test('人間の回でない・もう答えた確認では、版が変わっても会話を読むのは 1 回だけ', async () => {
+    const w = await moved(own('src/sound/a.js'));
+    w.comments.push({ id: 81, body: review(), user: bot });
+    w.to(V2); w.reads.length = 0;
+    await w.watch(); await w.watch(); await w.watch();
+    assert.deepStrictEqual([w.reads, w.released.length], [['comments'], 0]);
+});
+test('変わったファイルを調べているあいだに、送る・開く・板の読み直しが重なっても、頼みは 1 つ。済んだあとにもう一度始めない', async () => {
+    for (const first of ['send', 'open']) {
+        const w = await moved(own('src/sound/a.js'));
+        w.to(V2);
+        const between = w.deps.changeBetween; let inside = false;
+        w.deps.changeBetween = async (...a) => { if (!inside) { inside = true; await w.watch(); } return between(...a); };
+        await (first === 'send' ? w.send(w.seen()) : w.open());
+        assert.deepStrictEqual([w.posted.length, w.released.length], [1, 1], first);
+        w.comments.push({ id: 90, body: '<!-- autopilot-release-rechecked round=5 to=bbbbbbb -->', user: bot });
+        await w.watch(); Object.assign(w.item, { hitl: true, turn: null }); await w.watch();
+        assert.deepStrictEqual([w.posted.length, w.released.length], [1, 1], `${first}: 済んだあと`);
+    }
+    const w = await moved(own('src/sound/a.js')); w.to(V2);
+    const post = w.deps.postIssueComment; const again = [];
+    w.deps.postIssueComment = async (...a) => { again.push(io.startRecheck(w.ctx, 7, [], w.deps)); await again[0]; return post(...a); };
+    await w.watch(); await Promise.all(again);
+    assert.deepStrictEqual([w.posted.length, w.released.length], [1, 1], '書いているあいだ');
+});
 test('開いたときに、もう変わっていれば閉じて出す。GitHub には書かない。開いたままの前の版の画面からは送れない', async () => {
     const w = await moved(own('src/sound/a.js'));
     w.to(V2);

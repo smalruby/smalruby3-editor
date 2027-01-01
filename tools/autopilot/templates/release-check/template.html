@@ -714,7 +714,8 @@ function renderKept(p) {
 // 版が変わって選んだ答えが戻った観点に、残っている印と言葉。いま書いたものと見分けられるようにする
 function oldWords(p, a) {
   const n = marksOf(p.id).length; const words = (a.note || '').trim(); if (a.verdict || (!n && !words)) return null;
-  const from = a.wordsFrom || (n ? marksOf(p.id)[0].version : '');
+  // いま出ている絵に付けた印は、前の版のものではない（選んだ答えを自分で取り消しただけのとき）
+  const shown = nowShots(p.id).map(shotKey); const from = a.wordsFrom || (marksOf(p.id).find((m) => !shown.includes(shotKey(m))) || {}).version || '';
   const e = el('p', 'small oldwords', (from ? '前の版（' + from + '）で書いたもの: ' : '書いたもの: ') + [n ? '印 ' + n + ' つ' : '', words ? '「' + words.slice(0, 80) + (words.length > 80 ? '…' : '') + '」' : ''].filter(Boolean).join('・') + '。［気になる］を押すと、続きから書けます。');
   e.dataset.testid = 'release-page-old-words'; return e;
 }
