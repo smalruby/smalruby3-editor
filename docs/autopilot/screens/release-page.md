@@ -1,8 +1,9 @@
-# リリース確認の確認ページとダイアログ（`release-page`）
+# リリース確認の確認の画面・確認ページ・ダイアログ（`release-page`）
 
-EPIC の最後の確認で、人間が見て答えるページ（artifact）と、作業机の行・予備のダイアログ。
+EPIC の最後の確認で、人間がモニターの中で見比べる画面と、答えるページ（artifact）、作業机の行・予備のダイアログ。
 
-- **部品**: `templates/release-check/template.html`・`src/release-page.js`・`src/release-check-http.js`・`src/human-action.js`（`tools/autopilot/`）
+- **部品**: `templates/release-check/template.html`・`src/release-page.js`・`src/release-check-http.js`・`src/human-action.js`、
+  モニターの中の画面は `src/release-view.js`・`src/release-view-http.js`・`src/release-shots-io.js`・`src/monitor-release-view.js`・`bin/release-shots`（`tools/autopilot/`）
 - **見た目の決まり**: [`design-system.md`](../design-system.md) の「リリース確認の確認ページ（artifact）」
 - **確認の流れ・相談の決まり**: [`../release-check.md`](../release-check.md)（何回確かめるか・マージの確かめ）と [`../consultation.md`](../consultation.md)（何を人間に相談するか）
 
@@ -14,9 +15,19 @@ EPIC の最後の確認を 1 枚で済ませるページ（#2474）。決まり�
 
 | 出るもの | 押すと・出る条件 | data-testid |
 |---|---|---|
-| 確認ページを開く | 確認ページがあるとき。別タブで開く | `inbox-action` |
+| 確かめる | 確認ページがあるとき。モニターの中に「確認の画面」を開く | `inbox-action` |
+| ⋯ の「🖼 確認の画面を開く」・「📄 確認ページを開く」 | 確認が始まっていれば、AI が確かめ中・時間切れで区切ったあと・全部 OK のあとでも。確認ページを作れなかったときは、人間の番のあいだ「確認の画面を開く」だけが出る。確認ページは別タブ（claude.ai） | — |
 | 答えを AI に渡す | 押すとすぐ送る | `inbox-secondary` |
 | 渡すのを取り消す | AI に渡したあと、続きが始まるまで。行の中で確かめる | `inbox-action`（行の `data-kind` は `handed`） |
+
+確認の画面（モニターの中の窓。下の「モニターの中の確認の画面」）:
+
+| 出るもの | 押すと・出る条件 | data-testid |
+|---|---|---|
+| 窓・作業机に戻る・claude.ai の確認ページを開く | 戻る（Esc でも）と、開いた行のボタンへ戻る | `release-view`・`release-view-close`・`release-view-page` |
+| だれの番か・題・見ている版 | 見ている版は、topic → develop の PR のいまの版 | `release-page-top`・`release-page-version` |
+| 合意した絵といまの画面 | 観点ごとに左右に並ぶ（狭い幅では上下）。押すと大きく出す | `release-page-pair`・`release-page-shot`・`release-page-viewer` |
+| 答えを送る所への入口 | 答えは、いまは claude.ai の確認ページで送る（確認ページが無いときは ⋯ の「確認の結果を書く」）。答えるボタンは、この画面には出さない | `release-page-answer-link` |
 
 「確認の結果を書く」のダイアログ（確認ページが開けないときの予備）:
 
@@ -47,6 +58,40 @@ EPIC の最後の確認を 1 枚で済ませるページ（#2474）。決まり�
 ![「作業机」のリリース確認の行](../screenshots/monitor-release-check-row-light.png)
 
 ![「確認の結果を書く」のダイアログ](../screenshots/monitor-release-check-dialog-light.png)
+
+## モニターの中の確認の画面
+
+![確認の画面](../screenshots/release-view-light.png)
+
+![絵を大きく出したところ](../screenshots/release-view-zoom-light.png)
+
+- 形は確認ページと**同じテンプレート**。データに `monitor`（版・だれの番か・観点ごとの絵。`release-view.js` の `releaseViewData`）があるときだけ、
+  2 枚を並べた形になる。Issue の番号・観点・絵があれば出せるので、EPIC を作らない PR でも使える。
+- モニターの上に重ねた iframe に `GET /release-check/page?issue=N` を出す。iframe に `allow-same-origin` を付けず、応答の頭の
+  `Content-Security-Policy` でも外の資源・通信を止める。中の文は GitHub から来るので、モニターの合言葉と POST の口に届かせない。
+- 開いたときに GitHub を 3 回読む（会話・Issue の本文・PR の版）。本文・版が読めなくても画面は出し、読めないと書く。
+
+### 合意した絵
+
+観点のコメントに、次の行を書く（どちらも任意）:
+
+- `- 合意した絵: \`human-pc.png\`` … Issue の本文の「## 合意した画面の絵」の表にある名前（`・` で区切って何枚でも）。
+- `- 見ること: <何を見ればよいか>` … 絵が無い観点で出す文。無ければ `- OK:` の文を出す。
+
+表に無い名前・見つからないファイルは、そう書いて「見ること」の文を出す。絵が無くても、確認ページで答えられる。
+
+### いまの画面の置き場
+
+AI が撮った画面を `tools/autopilot/bin/release-shots add`（撮れないときは `missing`）で置く。git に入れない。
+
+| 置き場 | だれが書くか | だれが読むか | いつ消えるか |
+|---|---|---|---|
+| main checkout の `tmp/autopilot-state/release-shots/<Issue>/round-<N>/<版 7 桁>/`（撮った画面・説明・撮れていない訳） | worker とセッションの AI（`release-shots`。worktree の中からでも main checkout の置き場に書く） | daemon（`GET /release-check/shot?kind=now`） | Issue が Close / Done になったら daemon が消す。板に無くなったものは 30 日たったら消す |
+| main checkout の `notes/epic-<Issue>/screens/`（か、その 1 つ上。合意した絵） | 設計をしたセッションの AI | daemon（`kind=agreed`） | autopilot は消さない |
+
+- 出すのは、いまの回の**いちばん新しく撮った版**の絵だけ。撮った版を見出しに付ける。前の版の絵も置き場には残る。
+  OK を引き継いだ観点（`- 引き継ぎ:`）は、引き継いだ回の絵を出す。
+- 絵の口は、形を確かめた番号・版・名前だけで場所を作る。`..`・絶対パス・シンボリックリンク・PNG / JPEG / WebP でないもの・8MB を超えるものは 404。
 
 ## 作る
 

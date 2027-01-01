@@ -793,7 +793,7 @@ async function getPrInfo(repo, prNumber, token) {
     // REST（1 呼び出し = 1 リクエスト）。gh pr view は GraphQL 予算を使うため使わない。
     const out = await gh(['api', `repos/${repo}/pulls/${prNumber}`], { token, caller: 'getPrInfo' });
     const j = JSON.parse(out);
-    return { isDraft: Boolean(j.draft), labels: (j.labels || []).map((l) => l.name) };
+    return { isDraft: Boolean(j.draft), labels: (j.labels || []).map((l) => l.name), headSha: (j.head && j.head.sha) || null };
 }
 
 /**

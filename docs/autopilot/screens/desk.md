@@ -127,7 +127,7 @@ daemon につながらないときも同じ形で「いま autopilot につな�
 | 状態 | すること | ボタン | 押すと |
 |---|---|---|---|
 | 🧭 EPIC の最後の確認（Release Check・子が全部済んだ）で topic → develop の PR が develop とコンフリクト | 確かめる | コンフリクトを解消してもらう | `POST /resolve-conflict`。EPIC の PR は直接 push せず、develop を topic に取り込む PR を作って解く（`resolveEpicTopicConflict` → `runTopicSync`。CI が通れば daemon が topic にマージする）。🙋 と Status はそのまま。済めば行は確認のボタンに戻る。まとめの PR が板に載っていない（本文が `Refs #<EPIC>`）ときも、develop 宛ての open な PR から探す。自律で進んでいる途中の EPIC は AI の番なのでボタンにしない |
-| 🧭 EPIC で Release Check（最後の確認） | 確かめる | 確認ページを開く | プレビュー / topic → develop の PR と「確認の結果を書く」のダイアログを開く（確認ページの artifact ができるまでのあいだ）。いまの一文は「子は全部済み（8/8）」。残りがあれば「子は 7/8 済み」。子に答え待ちの質問があれば一文で示す（子は自分の行に出る） |
+| 🧭 EPIC で Release Check（最後の確認） | 確かめる | 確かめる | モニターの中に[確認の画面](release-page.md)を開く。確認ページの artifact ができるまでは、ボタンは「確認ページを開く」で、プレビュー / topic → develop の PR と「確認の結果を書く」のダイアログを開く。いまの一文は「子は全部済み（8/8）」。残りがあれば「子は 7/8 済み」。子に答え待ちの質問があれば一文で示す（子は自分の行に出る） |
 | 🧭 EPIC で子が全部済んだ（Release Check の前。In Progress / EPIC Decomposed か、設計がまだの EPIC） | 確かめる | プレビューで確かめる | プレビュー / topic → develop の PR を開く |
 | 🧭 EPIC でリリース確認が全部 OK（マージ待ち） | 認める | GitHub で Approve してマージする | topic → develop の PR を確かめ、通れば PR を新しいタブで開く。Approve とマージは人間が GitHub で行う（[リリース確認](../release-check.md)） |
 | Review / DoD（ほか 🙋 付き）で OPEN の PR が base とコンフリクト（`mergeable=CONFLICTING`・worker なし） | 確かめる | コンフリクトを解消してもらう | `POST /resolve-conflict`。AI が base を取り込んで解消し push する。🙋 と Status はそのまま（済めば daemon が `mergeable` を直し、行はもとのボタン（Review / DoD なら「PR を見る」）に戻る）。分解済み EPIC の途中の相談の子がこの状態なら、EPIC の行も同じボタン |
@@ -203,7 +203,7 @@ Release Check・決定待ちの件数 = `epicGroups` の `pendingDecisions`）�
    「AI が進めています」と言わない。「topic に自動でマージ」は、topic があると分かるとき（EPIC の topic → develop の PR か、topic 宛ての子の PR）だけ書く。
 3. **途中の相談**（`consult`）: 途中で人間に返すのは 2 種類だけ — 方針が 3 案以上に分かれた（`diverge`。子の質問に答える）と、
    環境の問題で止まった（`environment`。Blocked の理由を確かめる）。作業机には子の行を出す（EPIC の行は重ねない）。
-4. **最後の確認**（`final-check`）: 子が全部 topic に入ると Release Check になる。「確認ページを開く」で確かめて答える
+4. **最後の確認**（`final-check`）: 子が全部 topic に入ると Release Check になる。「確かめる」で見比べ、確認ページで答える
    （確認ページの artifact ができるまでは「確認の結果を書く」のダイアログ）。develop へのマージは人間。
 
 ## 「作業机」の開け閉めと仕切り

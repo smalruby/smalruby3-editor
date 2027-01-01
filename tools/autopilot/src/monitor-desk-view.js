@@ -135,7 +135,7 @@ function deskParts(r, isNext) {
   const mc = w.act === 'merge-epic' ? mergeCheckOf(w) : null;
   const refused = Boolean(mc && !mc.ok);
   // ページを開くだけのボタンは、確かめを挟まずに開く（D26）。🙋 や Status を動かすものは、行の中で確かめてから行う
-  const opens = w.act === 'open' || w.act === 'release' || w.act === 'answer';
+  const opens = w.act === 'open' || w.act === 'review' || w.act === 'release' || w.act === 'answer';
   const btn = r.button ? '<button type="button" class="vbtn a-' + r.tag.key + '" data-act="' + (opens ? 'fy-do' : 'fy-ask') + '" data-issue="' + w.issue + '" data-testid="inbox-action"'
     + (refused ? ' disabled' : '')
     + ' title="' + esc(refused ? '確かめが通りません: ' + mc.reason : '押すと: ' + w.happens) + '">' + esc(r.button) + '</button>' : '';

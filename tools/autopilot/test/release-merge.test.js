@@ -193,7 +193,7 @@ test('humanAction: 全部 OK の EPIC だけ主ボタンが「GitHub で Approve
     assert.ok(!/昼休み|マージの時間の外/.test(daytime), daytime);
     assert.match(daytime, /本番へは授業の時間の外に出る/);
     // 全部 OK の材料が無ければ今までどおり確認ページ
-    assert.equal(humanAction(epicItem(), { now: LUNCH }).button, '確認ページを開く');
+    assert.equal(humanAction(epicItem(), { now: LUNCH }).button, '確かめる');
     // 🙋 が外れて AI が結果を受けているあいだは出さない
     assert.notEqual(humanAction(epicItem({ hitl: false, releaseMerge: { pr: 2479 } }), {}).button, 'GitHub で Approve してマージする');
     // forYouModel でも「確かめる」の欄に出る

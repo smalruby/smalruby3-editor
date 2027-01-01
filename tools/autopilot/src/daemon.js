@@ -178,6 +178,7 @@ const releaseAnswerJob = require('./release-answer-job');
 const monitorAnswers = require('./monitor-answers');
 const epicDesignGate = require('./epic-design-gate');
 const releaseCheckHttp = require('./release-check-http');
+const releaseViewHttp = require('./release-view-http');
 const epicTurnHttp = require('./epic-turn-http');
 const hostTurnHttp = require('./host-turn-http');
 const finishedIo = require('./finished-io');
@@ -4070,6 +4071,8 @@ async function refreshBoardAndProjectTrackers(cfg, state, log, deps = {}) {
     await releaseCheckHttp.applyReleaseMergedEpics(
         state.board ? state.board.items : [], cfg, state, log, { patchBoardCache, ...(deps.releaseMerged || {}) },
     ).catch((e) => log(`release merged epics failed: ${e.message}`));
+    // 閉じた EPIC の、確認で撮った画面を消す（#6075）
+    releaseViewHttp.sweepReleaseShots(cfg, state, log);
     // マージしたものが本番に出たかを追う（#6031）。EPIC を閉じたあとに見るので、閉じたばかりのものも載る
     await apiLedgerIo.withApiScope('trackFinished', () => finishedIo.trackFinished(cfg, state, log, deps.finished))
         .catch((e) => log(`finished: ${e.message}`));
@@ -4406,6 +4409,8 @@ function startHttp(cfg, state, log, hooks = {}) {
         if (monitorAnswers.handleDelegateHttp(req, res, url, delegateHttpContext(cfg, state, log))) return;
         // リリース確認の観点を見せる・結果を受ける（GET /release-check・POST /release-check/review・#2430）
         if (releaseCheckHttp.handleReleaseCheckHttp(req, res, url, delegateHttpContext(cfg, state, log))) return;
+        // モニターの中で開く確認の画面と絵（GET /release-check/page・/release-check/shot・#6075）
+        if (releaseViewHttp.handleReleaseViewHttp(req, res, url, { cfg, state, log, now: cfg.now })) return;
         // 設計の相談に「答えた」（POST /epic-turn/answered・#6030）
         if (epicTurnHttp.handleEpicTurnHttp(req, res, url, delegateHttpContext(cfg, state, log))) return;
         // ホストの手が要る 1 件を読み直す（POST /host-turn/check・#6032）

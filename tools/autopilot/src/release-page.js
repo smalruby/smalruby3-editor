@@ -42,7 +42,9 @@ const RELEASE_PAGE_TOKEN = '/*__RELEASE_CHECK_DATA__*/null';
 //    1 行で見せる。本物のアカウントなどが要る観点（points[].needsReal）は「今回は確かめない」を選べる
 // 11: 人間の回の時刻の文書（timingDoc。db の timing/round-N）と、はじめる前に出すめやす（estimateMinutes）を足した。
 //    ページが送る答えに、時刻の記録（timing）も入れる
-const RELEASE_PAGE_SCHEMA = 11;
+// 12: 観点に合意した絵の名前（points[].agreed）と、絵が無いときに見ること（look）を足した。モニターの中で出すときだけ、
+//    release-view.js が `monitor`（版・だれの番か・観点ごとの絵）を足す（#6075）
+const RELEASE_PAGE_SCHEMA = 12;
 
 /**
  * 「モニターで開く」の URL の形（#2687）。ページの URL はふつう `https://` だけを通すが、モニターは手元の daemon なので
@@ -58,7 +60,7 @@ const MONITOR_URL_RE = /^http:\/\/(?:localhost|127\.0\.0\.1):\d{1,5}\/(?:#\d+)?$
 const DECISION_TIERS = ['now', 'soon', 'any'];
 
 /** 観点の本文の決まった行（プロンプトの書き方 `- 開く: …` と対） */
-const POINT_FIELDS = [['open', '開く'], ['do', 'する'], ['ok', 'OK'], ['source', '出どころ']];
+const POINT_FIELDS = [['open', '開く'], ['do', 'する'], ['ok', 'OK'], ['source', '出どころ'], ['agreed', '合意した絵'], ['look', '見ること']];
 
 /**
  * round ごとの答えを入れる db の文書のパス（`collection/doc` の 2 段）。
@@ -153,11 +155,11 @@ const NEEDS_REAL_TITLE_RE = /AI では確かめられない/;
  * 引き継ぎの行（`- 引き継ぎ: round N で OK`・#3888）は `carriedFrom` に読む（round の正しさは {@link draftReleasePageData} が見る）。
  * @param {string} body
  * 解決済みの印（`carryOverLine(R, {resolved:true})`・#4564）は `resolved` に読む。
- * @returns {{open:string, do:string, ok:string, source:string, rest:string, carriedFrom:(number|null), resolved:boolean, needsReal:string,
+ * @returns {{open:string, do:string, ok:string, source:string, agreed:string, look:string, rest:string, carriedFrom:(number|null), resolved:boolean, needsReal:string,
  *   questions:Array<{who:string, aspect:string, label:string, text:string}>}}
  */
 function splitPointBody(body) {
-    const out = { open: '', do: '', ok: '', source: '', rest: '', carriedFrom: null, resolved: false, needsReal: '', questions: [] };
+    const out = { open: '', do: '', ok: '', source: '', agreed: '', look: '', rest: '', carriedFrom: null, resolved: false, needsReal: '', questions: [] };
     const rest = [];
     for (const line of String(body || '').split('\n')) {
         const q = parsePersonaQuestions(line);

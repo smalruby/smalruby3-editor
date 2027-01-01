@@ -131,7 +131,7 @@ function deskWords(w, it) {
         r.now = '始めてよいかの返事待ち';
         if (it.kind !== 'EPIC') r.button = '始めてもらう'; // EPIC は「分解を始めてもらう」のまま（#6067）
     }
-    if (w.epicPhase === 'final-check' && w.act === 'open' && w.secondary) {
+    if (w.epicPhase === 'final-check' && w.act === 'review' && w.secondary) {
         const sub = it.subIssues || {};
         const note = /^子 .*?。/.exec(w.state || '');   // 子に答え待ちの質問があるという注記は残す
         // 残りがあるのに「全部」と言わない（#6060）

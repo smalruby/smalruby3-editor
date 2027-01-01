@@ -83,11 +83,11 @@ test('humanAction: 状態ごとの すること・ボタン・押すと', () => 
     // リリース確認は確認の結果を書くダイアログ
     r = a({ status: 'In Progress', aiStatus: 'Release Check', tracker: true, subIssues: { total: 2, completed: 2 } });
     assert.deepStrictEqual([r.kind, r.act], ['check', 'release']);
-    // 確認ページ（#2474）があれば、そのページを別タブで開く
+    // 確認ページ（#2474）があれば、モニターの中の確認の画面を開く（#6075）
     r = a({ status: 'In Progress', aiStatus: 'Release Check', tracker: true, subIssues: { total: 2, completed: 2 },
         releasePageUrl: 'https://claude.ai/artifact/p1' });
-    assert.deepStrictEqual([r.kind, r.button, r.act, r.url], ['check', '確認ページを開く', 'open', 'https://claude.ai/artifact/p1']);
-    assert.match(r.happens, /1 枚で見て、答えを送る/);
+    assert.deepStrictEqual([r.kind, r.button, r.act, r.url], ['check', '確かめる', 'review', null]);
+    assert.match(r.happens, /合意した絵といまの画面を見比べる/);
     // Sprint Backlog の EPIC の子は topic 宛て、属さないものは develop 宛て
     assert.match(a({ status: 'Sprint Backlog', parent: { number: 5 } }).happens, /topic 宛て/);
     assert.match(a({ status: 'Sprint Backlog' }).happens, /develop 宛て/);
@@ -322,7 +322,7 @@ test('EPIC: 確認ページのある Release Check の行には 2 つ目のボ�
     const epic = (extra) => Object.assign({ issue: 1731, kind: 'EPIC', tracker: true, status: 'In Progress', hitl: true,
         aiStatus: 'Release Check', subIssues: { total: 2, completed: 2 }, prs: [{ number: 2206, state: 'OPEN' }] }, extra);
     const r = humanAction(epic({ releasePageUrl: 'https://claude.ai/artifact/x' }), { repoUrl: REPO });
-    assert.deepStrictEqual([r.button, r.act], ['確認ページを開く', 'open']);
+    assert.deepStrictEqual([r.button, r.act], ['確かめる', 'review']);
     assert.deepStrictEqual([r.secondary.button, r.secondary.act, r.secondary.targets], ['答えを AI に渡す', 'delegate', [1731]]);
     assert.match(r.secondary.happens, /🙋 を外す/);
     // develop へマージする行（releaseMerge）・確認ページの無い行・🙋 の無い行には出さない
@@ -355,7 +355,7 @@ test('EPIC: 最後の確認で topic → develop の PR がコンフリクトし
     }
     // コンフリクトが無ければ、いままでどおり確認
     const ok = [{ number: 2206, state: 'OPEN', mergeable: 'MERGEABLE' }];
-    assert.strictEqual(humanAction(epic({ aiStatus: 'Release Check', prs: ok, releasePageUrl: 'u' }), { repoUrl: REPO }).button, '確認ページを開く');
+    assert.strictEqual(humanAction(epic({ aiStatus: 'Release Check', prs: ok, releasePageUrl: 'u' }), { repoUrl: REPO }).button, '確かめる');
     assert.strictEqual(humanAction(epic({ aiStatus: 'EPIC Decomposed', prs: ok }), { repoUrl: REPO }).button, 'プレビューで確かめる');
     // 自律で進んでいる途中（子が残っている）は AI の番なので、人間のボタンにしない
     const auto = humanAction(epic({ aiStatus: 'EPIC Decomposed', subIssues: { total: 3, completed: 2 } }),
