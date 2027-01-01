@@ -28,8 +28,9 @@ test('作業机の「次の 1 件」「そのあと」に出る行には、ど�
         epic(10, { hitl: false, epicCloseOffer: { pr: 100 } }), epic(11, { hitl: false, turn: { state: 'asking', at: T } }), epic(12, { hitl: false, turn: { state: 'designing', at: T, stale: true } }),
         release(13, { hitl: false, releaseHandover: { at: T, stale: true } }), I(14, { status: 'Blocked', labels: ['🖥 ホストで続ける'] }), I(15), I(16, { status: 'In Progress' }),
         I(17, { status: 'In Progress', aiStatus: 'Awaiting Continuation' }), I(18, { kind: 'EPIC', status: 'In Progress', aiStatus: 'Decomposing' }), review(19, 190, { prs: [{ number: 190, state: 'OPEN', mergeable: 'CONFLICTING' }] }),
-        I(21, { status: 'Review', hitl: true, hitlAnswered: { kind: 'comment', face: 'issue' } }), epic(22), I(220, { parent: { number: 22 }, status: 'Blocked' }), epic(23, { subIssues: { total: 2, completed: 2 } })];
-    const board = B(items, { questions: [ask(15, 1)] });
+        I(21, { status: 'Review', hitl: true, hitlAnswered: { kind: 'comment', face: 'issue' } }), epic(22), I(220, { parent: { number: 22 }, status: 'Blocked' }), epic(23, { subIssues: { total: 2, completed: 2 } }),
+        release(24, { turn: { state: 'checking', at: T } })];
+    const board = B(items, { questions: [ask(15, 1), ask(24, 1)] });
     const learn = { count: 3, action: { action: 'create', label: 'PR にする' } };
     const m = deskModel({ board, inbox: inboxModel(board, learn), forYou: forYouModel(board, {}), blocked: [], tasks: null, today: '2027-01-01' });
     const needs = boardNeeds(board, { learn: learn.action });
@@ -38,11 +39,34 @@ test('作業机の「次の 1 件」「そのあと」に出る行には、ど�
     for (const r of rows) assert.ok((needs[r.issue == null ? LEARN_KEY : r.issue] || []).length, `#${r.issue} ${r.now}`);
 });
 
-test('優先度・日・待ち・コンフリクトが変わっただけでは、外したまま（D28・D39）', () => {
+test('優先度・日・待ちが変わっただけでは、外したまま（D28・D39）', () => {
     assert.ok(stays(1, B([I(1, { priority: 'P2' })]), B([I(1, { priority: 'P0' })])));
     assert.ok(stays(1, B([I(1, { status: 'Backlog', lookDate: '2027-01-01' })]), B([I(1, { status: 'Backlog', lookDate: '2027-02-01' })])));
     assert.ok(stays(1, B([I(1)]), B([I(1, { waiting: true, waitReason: 'waiting', waitingOn: [9], labels: ['⏳ waiting'] })])));
-    assert.ok(stays(2, B([review(2, 20)]), B([review(2, 20, { prs: [{ number: 20, state: 'OPEN', mergeable: 'CONFLICTING' }] })])));
+});
+
+test('あとから PR がコンフリクトしたら、別の理由なので出し直す。解けて元の用が残るだけなら、外したまま（D5・D28・D39）', () => {
+    const pr = (mergeable) => B([review(2, 20, { prs: [{ number: 20, state: 'OPEN', mergeable }] })]);
+    const rel = (mergeable) => B([release(7, { prs: [{ number: 70, state: 'OPEN', mergeable }] })]);
+    for (const [n, b] of [[2, pr], [7, rel]]) {
+        assert.ok(!stays(n, b('MERGEABLE'), b('CONFLICTING')));
+        assert.ok(stays(n, b('CONFLICTING'), b('CONFLICTING')));
+        assert.ok(stays(n, b('CONFLICTING'), b('MERGEABLE')));
+    }
+    // GitHub が計算しなおしているあいだ（UNKNOWN）を「解けた」とみなすと、同じコンフリクトで何度も戻ってくる
+    const after = (mergeable) => pruneAside(putAside({}, 2, boardNeeds(pr('CONFLICTING'))[2], T), pr(mergeable), boardNeeds(pr(mergeable)));
+    assert.ok(asideKeys(after('UNKNOWN'), boardNeeds(pr('CONFLICTING'))).includes(2));
+    assert.ok(!asideKeys(after('MERGEABLE'), boardNeeds(pr('CONFLICTING'))).includes(2), '一度解けてからまたコンフリクトしたら、新しい用');
+});
+
+test('質問が開いているあいだに AI が確かめ始めても、外した質問は出し直さない（D39）', () => {
+    const q = { questions: [ask(7, 1)] };
+    const before = B([release(7)], q);
+    const checking = B([release(7, { turn: { state: 'checking', at: T + 1 } })], q);
+    const store = pruneAside(putAside({}, 7, boardNeeds(before)[7], T), checking, boardNeeds(checking));
+    assert.deepStrictEqual(asideKeys(store, boardNeeds(checking)), [7]);
+    // 確かめが済んだら、次の回の確認として出す
+    assert.deepStrictEqual(asideKeys(store, boardNeeds(before)), []);
 });
 
 test('次の質問・次の回の確認・次の回の案・次の段が来たら、出し直す（D28・D39）', () => {
@@ -91,6 +115,11 @@ test('再起動した直後に、タスクの控えや印がまだ無くても�
     const t = B([I(6, { kind: 'Task', status: 'Backlog' })]);
     assert.ok(stays(6, t, t, { tasks: { issues: [{ issue: 6, state: 'asked', run: 3 }] } }, { tasks: { issues: [], issuesReady: false } }));
     assert.ok(stays(7, B([release(7)]), B([release(7)]), { turnMarks: mark(7, T) }, {}));
+    // 板を読めても、印のコメントが「更新の新しい 10 件」の外に出ていると見つからない
+    const r = B([release(7)]);
+    const store = putAside({}, 7, boardNeeds(r, { marksRead: true, turnMarks: mark(7, T) })[7], T);
+    const lost = boardNeeds(r, { marksRead: true });
+    assert.deepStrictEqual(asideKeys(pruneAside(store, r, lost), lost), [7]);
 });
 
 test('片づけ: 済んだ用・閉じたものの記録は消し、worker が走っているあいだと、時刻の分からないものは残す', () => {

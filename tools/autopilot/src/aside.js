@@ -3,7 +3,8 @@
  * aside.js — 作業机の「いまはやらない」の判断の純粋関数（#6033・EPIC #5985 の M10）。
  *
  * 外すのは Issue ではなく、**そのとき出ていた用**（D28・D39）。板・質問・タスクの控えから、いまの用を `種類#id` の鍵にして全部挙げ、
- * 記録にない用が 1 つでもあれば作業机に出す。優先度・「次に見る日」・待ち・コンフリクトは鍵に入れない（変わっただけでは出し直さない）。
+ * 記録にない用が 1 つでもあれば作業机に出す。優先度・「次に見る日」・待ちは鍵に入れない（変わっただけでは出し直さない）。
+ * コンフリクトは別の理由（D5）なので、もとの用とは別の鍵にする。
  * 理由が重なっているもの（質問が開いていて、止まってもいる など）は、画面に出ていない理由も挙げる。片方が済んだだけで戻ってこないように。
  *
  * 何をするかの判断は human-action.js をそのまま使い、ここで決め直さない。I/O・`Date.now()` は持ち込まない（置き場は aside-io.js）。
@@ -26,7 +27,13 @@ const bare = (it) => ({
     prs: (it.prs || []).map((p) => ({ ...p, mergeable: null })),
 });
 
-/** 🙋 の用の鍵 */
+/** 人間が AI に解消を頼めるコンフリクトの鍵。途中の相談の行は子のコンフリクトを指すので、自分の PR のときだけ */
+function conflictNeeds(it, ctx) {
+    const a = humanAction({ ...bare(it), prs: it.prs || [] }, ctx);
+    return a && a.act === 'resolve' && a.targets[0] === it.issue ? [`conflict#${it.prs.find((p) => p.state === 'OPEN').number}`] : [];
+}
+
+/** 🙋 の用の鍵（コンフリクトの下にある、もとの用） */
 function hitlNeeds(it, ctx) {
     const x = bare(it);
     const a = humanAction(x, ctx);
@@ -60,18 +67,18 @@ function itemNeeds(it, ctx) {
     if (host && host.state === 'working') return [];
     const turn = it.turn || null;
     const closing = it.epicCloseOffer && it.epicCloseOffer.pr;
-    // AI が確かめ中・直し中のあいだは、人間の用は無い。済んで戻ってくるのは次の回
-    if (turn && !turn.stale && !closing && ['checking', 'fixing'].includes(turn.state)) return [];
     const out = [];
     if (host) {
         out.push(host.state === 'review' ? `host-review#${host.pr || ''}` : host.state === 'stopped' ? `host:${host.kind}#${host.at || ''}` : `host-${host.state}#${host.movedAt || ''}`);
     }
     if (q) out.push(`question#${q.round == null ? '' : q.round}:${q.askedAt ? Date.parse(q.askedAt) : ''}`);
+    // AI が確かめ中・直し中のあいだは、確かめる用は無い（済んで戻ってくるのは次の回）。開いている質問の行は、そのあいだも出ている
+    if (turn && !turn.stale && !closing && ['checking', 'fixing'].includes(turn.state)) return out;
     if (turn && turn.state === 'asking') out.push(`asking#${turn.at || ''}`);
     else if (turn && turn.stale) out.push(`stalled-${turn.state}#${turn.at || ''}`);
     if (closing) return [...out, `close#${closing}`];
     if (it.releaseHandover && !it.hitl) return it.releaseHandover.stale ? [...out, `handover#${it.releaseHandover.at || ''}`] : out;
-    return it.hitl ? out.concat(hitlNeeds(it, ctx)) : out;
+    return it.hitl ? out.concat(conflictNeeds(it, ctx), hitlNeeds(it, ctx)) : out;
 }
 
 /**
@@ -103,16 +110,19 @@ function boardNeeds(board, x = {}) {
     return out;
 }
 
-/** 同じ用か。id を読めていないもの（起動したばかり など）は、種類が同じなら同じとみなし、急に出さない */
-function sameNeed(a, b) {
-    if (a === b) return true;
-    const [ha, ia] = a.split('#');
-    const [hb, ib] = b.split('#');
+/**
+ * いまの用 now が、外したときの用 rec と同じか。id を読めていないもの（起動したばかり など）は、種類が同じなら同じとみなし、急に出さない。
+ * いま印が無い（none）のも同じ。印は消えないので、前に見た印が、読める範囲（更新の新しい 10 件のコメント）の外に出ただけ。
+ */
+function sameNeed(now, rec) {
+    if (now === rec) return true;
+    const [ha, ia] = now.split('#');
+    const [hb, ib] = rec.split('#');
     if (ha !== hb) return false;
-    if (!ia || !ib) return true;
+    if (!ia || !ib || ia === 'none') return true;
     return ha.startsWith('host:') && Math.abs(Number(ia) - Number(ib)) < SAME_TIME_MS;
 }
-const covered = (need, list) => list.some((r) => sameNeed(need, r));
+const covered = (need, recs) => recs.some((r) => sameNeed(need, r));
 
 /** 鍵の形。Issue の番号は数、学びは文字 */
 const keyOf = (k) => (k === LEARN_KEY ? k : Number(k));
@@ -152,7 +162,10 @@ function pruneAside(store, board, needs) {
         const it = byIssue.get(Number(k));
         // ホストの様子（会話）を読めなかったら host は空になる。済んだとは言えないので残す
         const unread = Boolean(it && !AWAY.includes(it.status) && !it.host && wantsHostThread(it, asked.has(it.issue)));
-        const keep = rec.needs.filter((r) => covered(r, now) || (unread && r.startsWith('host')));
+        // GitHub がコンフリクトを計算しなおしているあいだ（UNKNOWN）は、解けたとは言えない
+        const pr = it && (it.prs || []).find((p) => p.state === 'OPEN');
+        const unsure = pr && pr.mergeable !== 'MERGEABLE' ? `conflict#${pr.number}` : null;
+        const keep = rec.needs.filter((r) => now.some((n) => sameNeed(n, r)) || (unread && r.startsWith('host')) || (now.length && r === unsure));
         if (keep.length !== rec.needs.length) changed = true;
         if (keep.length) next[k] = keep.length === rec.needs.length ? rec : { ...rec, needs: keep };
     }
