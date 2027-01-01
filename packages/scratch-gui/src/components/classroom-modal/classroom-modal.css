@@ -7359,8 +7359,10 @@ $seat-tile-min: 36px;
     font-size: 0.8rem;
 }
 
-/* 説明の右に、メッシュの数（#5764）。出ても行の高さを変えず、席を動かさない。 */
+/* 説明の右に、メッシュの数（#5764）。出ても行の高さを変えず、席を動かさない。
+   行の幅は席の枠と同じにし、広い画面でも数を席の右端の上に置く。 */
 .presence-head {
+    max-width: $teacher-form-max-width;
     display: flex;
     align-items: center;
     gap: 0.75rem;
