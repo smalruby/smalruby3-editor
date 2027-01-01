@@ -35,6 +35,7 @@ const MONITOR_OPERATIONS = [
     { op: 'release-check/close', label: 'EPIC を閉じる', background: true },
     { op: 'release-check/ai-redo', label: 'AI の回からやり直す', background: false },
     { op: 'release-check/undo', label: '答えを渡すのを取り消す', background: false },
+    { op: 'epic-turn/answered', label: '相談に答えたと知らせる', background: false },
     { op: 'tick', label: 'tick を走らせる', background: true },
     { op: 'resolve-conflict', label: 'コンフリクトを解消する', background: false },
     { op: 'later', label: 'あとでやるを切りかえる', background: false },
@@ -102,7 +103,7 @@ function opKeyForControl(c) {
     const ids = { ticknow: 'tick', refreshboard: 'refresh', csmake: 'current-status', pause: 'pause', resume: 'resume' };
     if (x.id && ids[x.id]) return ids[x.id];
     const issue = x.issue === undefined || x.issue === null || x.issue === '' ? null : Number(x.issue);
-    const acts = { delegate: 'delegate', 'rel-collect': 'delegate', 'ans-go': 'answer', 'ans-rec': 'answer', 'ans-save': 'answer' };
+    const acts = { 'turn-answered': 'epic-turn/answered', 'undo-handover': 'release-check/undo', delegate: 'delegate', 'rel-collect': 'delegate', 'ans-go': 'answer', 'ans-rec': 'answer', 'ans-save': 'answer' };
     if (acts[x.act]) return opKey(acts[x.act], issue);
     // 作業机の行のボタン（fy-ask）と「行う」（fy-do）は、行の動詞の操作として扱う
     if (x.act === 'fy-do' || x.act === 'fy-ask') {

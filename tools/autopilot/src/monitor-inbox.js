@@ -24,6 +24,11 @@ function itemSem(it, runningIssues) {
     if (s === 'Close' || s === 'Done') return { key: 'done', label: '終わった' };
     if (s === 'Blocked') return { key: 'stop', label: '止まった' };
     if ((runningIssues || []).indexOf(it.issue) >= 0) return { key: 'ai', label: 'AI が作業中' };
+    // 印（epic-turn.js・#6030）と、合意の行が無い Backlog の EPIC（D47）
+    const t = it.turn;
+    if (t && (t.stale || t.state === 'asking')) return { key: 'human', label: '人間の番' };
+    if (t) return { key: 'ai', label: { checking: 'AI が確かめ中', fixing: 'AI が直し中', designing: 'AI が設計中' }[t.state] || 'AI が答えを読んでいます' };
+    if (s === 'Backlog' && it.designBlock === it.issue) return { key: 'idle', label: '設計待ち' };
     // 🙋 が付いていても、依存が解けていなければ依存待ち（#2970）。理由（waitReason）があればそれに従う
     // （レビューなどの 🙋 に古い ⏳ が残っていても人間の番のまま）。理由の無い古い daemon では ⏳ を見る
     if (it.waitReason ? it.waitReason === 'waiting' : it.waiting) return { key: 'idle', label: '依存待ち' };

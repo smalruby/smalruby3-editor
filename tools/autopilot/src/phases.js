@@ -10,6 +10,7 @@ const { questionListErrors } = require('./contract');
 const { questionEvaluationErrors, evaluationLines, MAX_EVALUATION_LINE } = require('./consultation');
 const { isWebpackServerProcess } = require('./dev-server');
 const { isDesignStart, hasAgreementLine } = require('./epic-design-gate');
+const { latestTurn } = require('./epic-turn');
 
 /**
  * 子 claude を起動する既定コマンド。
@@ -3131,6 +3132,8 @@ function normalizeBoardEnrichment(node) {
         issueState: (node && node.state) || null,
         // 合意の行があるか（#6029）。本文は EPIC の分だけ頼む。頼んでいなければ null
         agreed: node && typeof node.body === 'string' ? hasAgreementLine(node.body) : null,
+        // AI が確かめ中・設計の相談の答え待ち などの印（#6030）。コメントは EPIC の分だけ頼む。ほかの人の文は、ここで捨てる
+        turn: latestTurn((node && node.comments && node.comments.nodes) || [], isAutopilotBot),
         // 親の EPIC（#2388。EPIC ごとにまとめるため。無ければ null）
         parent: node && node.parent && Number.isInteger(node.parent.number)
             ? { number: node.parent.number, title: node.parent.title || '' } : null,

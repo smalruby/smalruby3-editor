@@ -30,7 +30,8 @@
 const fs = require('fs');
 const path = require('path');
 const project = require('./project');
-const { sanitizeForSurface, HITL_LABEL, TERMINAL_STATUSES } = require('./phases');
+const { latestTurn, mergeHeldByFix } = require('./epic-turn');
+const { sanitizeForSurface, HITL_LABEL, TERMINAL_STATUSES, isAutopilotBot } = require('./phases');
 const {
     selectReleaseCheckEntries, releaseCheckView, normalizeReleaseReviewBody, planReleaseReviewPost,
     renderReleaseReviewComment, releaseCheckRounds, parseReleaseResultMarker, handledPrFeedbackRefs, selectPrFeedback,
@@ -400,6 +401,14 @@ async function releaseMergeCheckOnce(ctx, issueRaw, deps = {}) {
         try {
             const readTok = await io.readToken();
             const comments = await io.listIssueComments(cfg.repo, issue, readTok);
+            // 板を読んだあとで AI が直し始めていることがある（#6030・D48）。直す前の中身をマージさせない
+            const turn = latestTurn(comments, isAutopilotBot);
+            if (mergeHeldByFix((state.releaseMerges && state.releaseMerges[issue]) || {}, turn)) {
+                const fixing = turn.state === 'fixing';
+                log(`#${issue}: release merge check refused (${fixing ? 'fixing' : 'fixed-after-ok'})`);
+                return { status: 409, body: { error: fixing ? '全部 OK のあとで、AI が直しています。直ったら、もう一度確かめてください'
+                    : '全部 OK のあとで、AI が直しました。確認ページで、直したところを確かめてください', code: fixing ? 'fixing' : 'fixed-after-ok', issue } };
+            }
             const r = releaseCheckRounds(comments);
             const marker = r.resultComment ? parseReleaseResultMarker(r.resultComment.body) : null;
             let prFeedback = [];
@@ -584,7 +593,9 @@ function saveReleaseMerges(merges, deps = {}) {
  * @returns {boolean} 変わったか
  */
 function rememberReleaseMerge(state, issue, result, log = () => {}, deps = {}) {
-    const cand = releaseMergeCandidate(result);
+    const found = releaseMergeCandidate(result);
+    // いつ全部 OK になったか。そのあとで直したら、確かめ直すまでマージへ進めない（epic-turn.js の mergeHeldByFix・#6030）
+    const cand = found && deps.now ? { ...found, at: deps.now } : found;
     const cur = state.releaseMerges && state.releaseMerges[issue];
     if (!cand && !cur) return false;
     if (cand && cur && JSON.stringify(cand) === JSON.stringify(cur)) return false;
