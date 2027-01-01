@@ -45,7 +45,10 @@ const GoogleDriveLoaderHOC = function (WrappedComponent) {
                 'handlePickerCallback',
                 'getProjectTitleFromFilename',
                 'loadDownloadedProject',
+                'restoreTitleBeforeSelect',
             ]);
+            // ファイルを選んでから読みこみが終わるまでだけ、もとの題名が入る
+            this.titleBeforeSelect = null;
         }
 
         componentDidMount() {
@@ -107,6 +110,7 @@ const GoogleDriveLoaderHOC = function (WrappedComponent) {
             if (result.error) {
                 // Error occurred
                 log.error('Google Drive picker error:', result.error);
+                this.restoreTitleBeforeSelect();
                 this.props.onCloseLoadingProject();
                 this.props.onShowGoogleDriveAlert(
                     result.invalidFile ? GOOGLE_DRIVE_ALERT.INVALID_FILE : GOOGLE_DRIVE_ALERT.DOWNLOAD_FAILED,
@@ -118,7 +122,7 @@ const GoogleDriveLoaderHOC = function (WrappedComponent) {
                 // File selected - show loading modal immediately (before download)
                 const { fileName } = result;
 
-                // 読みこまないこともある（#3111）ので、もとの題名を覚えておく
+                // 読みこまない・読みこめないこともある（#3111・#5952）ので、もとの題名を覚えておく
                 this.titleBeforeSelect = this.props.projectTitle;
 
                 // Update project title
@@ -161,12 +165,20 @@ const GoogleDriveLoaderHOC = function (WrappedComponent) {
                         return;
                     }
                     // 読みこまない: 題名をもとにもどす（いまの作品とレッスンはそのまま）
-                    if (typeof this.titleBeforeSelect === 'string') {
-                        this.props.onSetProjectTitle(this.titleBeforeSelect);
-                    }
+                    this.restoreTitleBeforeSelect();
                     this.props.onCloseLoadingProject();
                 });
             }
+        }
+
+        /**
+         * ファイルを選んだときに変えた題名を、もとにもどす（いまの作品が残るとき）。
+         * ファイルを選んでいなければ、何もしない。
+         */
+        restoreTitleBeforeSelect() {
+            if (this.titleBeforeSelect === null) return;
+            this.props.onSetProjectTitle(this.titleBeforeSelect);
+            this.titleBeforeSelect = null;
         }
 
         /**
@@ -178,6 +190,8 @@ const GoogleDriveLoaderHOC = function (WrappedComponent) {
         loadDownloadedProject(fileId, fileName, content) {
             loadProjectWithChecks(this.props.vm, this.props.onMeshV1Checked, content)
                 .then(() => {
+                    // 作品が替わったので、もとの題名にはもうもどさない
+                    this.titleBeforeSelect = null;
                     this.props.onCloseGoogleDriveAlerts();
                     // Store Google Drive file metadata for direct save functionality
                     this.props.onSetGoogleDriveFile(fileId, fileName, null);
@@ -194,6 +208,7 @@ const GoogleDriveLoaderHOC = function (WrappedComponent) {
                         errorStack: error && error.stack,
                     });
                     log.error('Failed to load project from Google Drive:', error);
+                    this.restoreTitleBeforeSelect();
                     this.props.onCloseLoadingProject();
                     this.props.onShowGoogleDriveAlert(GOOGLE_DRIVE_ALERT.INVALID_FILE);
                 });

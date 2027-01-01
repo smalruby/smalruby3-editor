@@ -67,6 +67,7 @@ Ruby のまま残し、引数の誤りだけを伝えます。`keep` は引数�
 表の関数に `assignsArray: true` を付けると、その関数は `変数 = 関数(…)` の形でだけ書け（ほかの所に書くと `needs-assign` の誤り）、
 左の変数は配列になり、`build(args, ruby, target)` の `target` にその変数の Ruby が渡ります。
 `arrayArgument` は `true`（1 つ目の引数）のほかに、配列の引数の位置（0 から）を数で書けます。
+両端を含む範囲（`rand(1..6)` の `1..6`）は `ruby.range(1 つめ, 2 つめ)` で作れます。
 `build` は、引数がちがう理由を `ruby.fail(message)` で返せます（`bad-arguments` の誤りの文になる）。
 プログラムが `関数 名前(…):` で定義した関数は、表の同じ名前の関数より先に使います（人が作った関数を、黙って表の関数に置きかえない）。
 関数の引数は Ruby のローカル変数なので、表の `variable` を通しません。大文字で始まる引数（`関数 goukei(Data):`）は、Ruby では前に `_` を付けた名前（`def goukei(_Data)`）にし、

@@ -412,6 +412,18 @@ test('deploy-infra-stg.yml select stops instead of dropping a held PR when the f
     assert.doesNotMatch(job, /done < <\(gh api/);
 });
 
+// ---- the play share period comes from the repository Variables (#5783) ----------------------
+
+test('deploy-infra-stg.yml passes PLAY_SHARE_MINUTES to every step that runs cdk', () => {
+    // A step left out would diff or deploy another value than the others, and the approved diff would not match.
+    const steps = DEPLOY_INFRA.split(/\n(?= {6}- )/).filter(step => /^[^#\n]*npx cdk (diff|deploy)/m.test(step));
+    assert.equal(steps.length, 6, 'stg deploy, prod diff + deploy, manual prod diff + re-check + deploy');
+    const without = steps
+        .filter(step => !/\n {8}env:\n(?: {10}.*\n)*? {10}PLAY_SHARE_MINUTES: \$\{\{ vars\.PLAY_SHARE_MINUTES \}\}\n/.test(step))
+        .map(step => step.match(/name: (.*)/)[1]);
+    assert.deepEqual(without, []);
+});
+
 // ---- the steps fail loudly instead of deploying (#4545) -----------------------------------
 
 const RELEASE_GATE_YML = readFileSync(path.join(ROOT, '.github/workflows/release-gate.yml'), 'utf8');

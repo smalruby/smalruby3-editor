@@ -10,6 +10,7 @@ import {render} from '@testing-library/react';
 import VM from '@smalruby/scratch-vm';
 import {LoadingState} from '../../../src/reducers/project-state';
 
+import {attachSaveTarget, detachSaveTarget} from '../../../src/lib/save-target';
 import vmManagerHOC from '../../../src/lib/vm-manager-hoc.jsx';
 
 describe('VMManagerHOC', () => {
@@ -227,5 +228,36 @@ describe('VMManagerHOC', () => {
         expect(vm.loadProject).toHaveBeenCalledTimes(0);
         // delay needed since vm.loadProject is async
         setTimeout(() => expect(mockedOnLoadedProject).toHaveBeenCalledTimes(0), 1);
+    });
+    test('saving stops while the project is loaded into the vm (#5854)', async () => {
+        const controller = attachSaveTarget(vm, store);
+        const loadingAtLoad = [];
+        vm.loadProject = jest.fn(() => {
+            loadingAtLoad.push(controller.isLoadingProject());
+            return Promise.resolve();
+        });
+        const Component = () => (<div />);
+        const WrappedComponent = vmManagerHOC(Component);
+        const element = isLoadingWithId => (
+            <WrappedComponent
+                fontsLoaded
+                isPlayerOnly
+                isStarted
+                isLoadingWithId={isLoadingWithId}
+                loadingState={LoadingState.LOADING_VM_WITH_ID}
+                projectData="100"
+                store={store}
+                vm={vm}
+                onLoadedProject={jest.fn()}
+                onSetProjectUnchanged={jest.fn()}
+            />
+        );
+        const {rerender} = render(element(false));
+        rerender(element(true));
+        // Not a timer: it would also run the ones the tests above left
+        for (let i = 0; i < 10; i++) await Promise.resolve();
+        detachSaveTarget(vm);
+        expect(loadingAtLoad).toEqual([true]);
+        expect(controller.isLoadingProject()).toBe(false);
     });
 });

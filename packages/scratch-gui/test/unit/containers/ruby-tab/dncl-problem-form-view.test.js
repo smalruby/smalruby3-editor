@@ -39,6 +39,8 @@ const fakeEditor = (code, focused) => {
             onKeyDown: listen('keyDown'),
             onDidPaste: listen('paste'),
             getModel: () => ({
+                getValue: () => code,
+                getVersionId: () => 1,
                 getLineCount: () => code.split('\n').length,
                 getLineContent: (n) => code.split('\n')[n - 1],
             }),

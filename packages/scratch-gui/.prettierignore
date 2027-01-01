@@ -337,6 +337,7 @@ src/containers/*
 !src/containers/use-teacher-groups.js
 !src/containers/use-teacher-login.js
 !src/containers/use-standard-source.js
+!src/containers/use-class-work.js
 !src/containers/use-teacher-notifications.js
 !src/containers/use-teacher-submissions.js
 !src/containers/extension-library.css
@@ -547,6 +548,7 @@ src/lib/*
 !src/lib/prism-parser.js
 !src/lib/project-loader-utils.js
 !src/lib/save-target.js
+!src/lib/save-before-replace.js
 !src/lib/computer-file.js
 !src/lib/open-computer-file.js
 !src/lib/save-project-to-computer.js
@@ -597,6 +599,7 @@ src/lib/*
 !src/lib/use-extension-loaded.js
 !src/lib/use-is-mobile-gui.js
 !src/lib/use-is-narrow-screen.js
+!src/lib/use-media-query.js
 !src/lib/use-strip-link-focus.js
 !src/lib/version-checker.js
 !src/lib/build-info.js
@@ -909,6 +912,8 @@ test/unit/components/*
 !test/unit/components/sign-in-button.test.jsx
 !test/unit/components/teacher-notifications-list.test.jsx
 !test/unit/components/classroom-teacher-header.test.jsx
+!test/unit/components/classroom-teacher-band.test.jsx
+!test/unit/components/classroom-teacher-form-view.test.jsx
 !test/unit/components/classroom-teacher-modal-share-suggestion.test.js
 !test/unit/components/teacher-open-work-confirm.test.jsx
 !test/unit/components/teacher-close-row.test.jsx
@@ -1092,10 +1097,12 @@ test/unit/containers/*
 !test/unit/containers/classroom-teacher-intl.test.jsx
 !test/unit/containers/alert-reconnect.test.jsx
 !test/unit/containers/alert-teacher-intl.test.jsx
+!test/unit/containers/alerts-in-class-management.test.jsx
 !test/unit/containers/classroom-teacher-modal-host.test.jsx
 !test/unit/containers/classroom-teacher-modal-hide-memory.test.jsx
 !test/unit/containers/classroom-teacher-work-bar.test.jsx
 !test/unit/containers/google-drive-saver-hoc.test.jsx
+!test/unit/containers/google-drive-saver-replace.test.jsx
 !test/unit/containers/google-drive-loader-hoc-alerts.test.jsx
 !test/unit/containers/google-admin-policy-notice.test.jsx
 !test/unit/containers/google-drive-state-management.test.jsx

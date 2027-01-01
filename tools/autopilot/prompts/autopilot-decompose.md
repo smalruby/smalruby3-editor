@@ -102,6 +102,16 @@ EPIC の本文の「## ストーリー」に、先生と生徒のだれが・ど
 フェーズ B でストーリーを書き足した（前からある分解案が、ストーリーの無いまま承認された）ときは、leaf をストーリーに当て直す。
 leaf の顔ぶれが変わらなければそのまま作り、変わるなら直した分解案をコメントし、もう一度承認を待つ。
 
+### 0.6 受け入れ基準の検証を確かめる（必須・分解の前）
+
+```bash
+"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/epic-verify check "$AUTOPILOT_ISSUE" --repo "$AUTOPILOT_REPO"   # 終了コード 2 = 足りない（problems に理由）
+```
+
+人間と合意した EPIC（`合意:` の行がある）は、設計したセッションが試作で検証した結果が本文に無ければ、分解に進まない。
+足りないときは、sub-issue を作らずに `"hitlKind":"environment"` の HITL で止まり、`problems` をそのまま書く。
+**worker は、結果の節も `検証を省く:` の行も書き足さない**（検証したことにしてしまうため）。子がもうある EPIC では見ない。
+
 ### フェーズ A: 分解案を提案して承認を待つ
 
 #### A-1. 分割戦略（PR 数最小化）
@@ -218,11 +228,12 @@ topic=$(printf '%s' "$topic_json" | node -e 'process.stdout.write(JSON.parse(req
 - 決め方（`release-check.js` の `decomposeTopicPlan`）: EPIC の本文の行頭の `autopilot-base: topic/...` を継ぐ →
   既にある子の本文の topic → リモートにある `topic/<scope>-<EPIC>` → どれも無ければ develop から作って push する。
 - **終了コード 3（ストーリーがそろっていない）**なら、0.5 に戻って本文に書いてから、もう一度流す。
+- **終了コード 4（受け入れ基準が検証されていない）**なら、0.6 のとおりに止まる。
 - 道具が失敗した（push できない・Bot のトークンが取れない）ときは、sub-issue を作らずに
   `"hitlKind":"environment"` の HITL で止まる（develop 宛ての子を作らない）。
 - **EPIC の本文に `autopilot-base:` を書き足さない**（書くと、daemon がこの EPIC を EPIC の流れの子とみなし、
   次の分解で承認を待たなくなる）。
-- leaf が全部 🧱 infra か 🚀 after-release なら、topic は要らない（このステップを飛ばしてよい。0.5 の `epic-story check` は飛ばさない）。
+- leaf が全部 🧱 infra か 🚀 after-release なら、topic は要らない（このステップを飛ばしてよい。0.5 の `epic-story check` と 0.6 の `epic-verify check` は飛ばさない）。
 
 #### B-1. 各 leaf の sub-issue を作成し、EPIC に親子リンクする
 

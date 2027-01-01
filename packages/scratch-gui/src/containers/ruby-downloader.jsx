@@ -27,14 +27,11 @@ class RubyDownloader extends React.Component {
         if (!this.props.rubyCode.modified) {
             return true;
         }
+        const { code, target } = this.props.rubyCode;
         try {
-            const converter = await targetCodeToBlocks(
-                this.props.vm,
-                this.props.rubyCode.target,
-                this.props.rubyCode.code,
-                this.props.intl,
-                { version: this.props.rubyVersion },
-            );
+            const converter = await targetCodeToBlocks(this.props.vm, target, code, this.props.intl, {
+                version: this.props.rubyVersion,
+            });
             if (!converter.result) {
                 if (this.props.onConversionError) {
                     this.props.onConversionError(converter.errors);
@@ -45,7 +42,7 @@ class RubyDownloader extends React.Component {
                 return false;
             }
             await converter.apply();
-            this.props.onConvertedRubyCode();
+            this.props.onConvertedRubyCode(code);
             return true;
         } catch (err) {
             console.error('Error during Ruby to blocks conversion:', err);
@@ -202,7 +199,7 @@ const mapStateToProps = (state) => ({
 const mapDispatchToProps = (dispatch) => ({
     onSetKoshienFileHandle: (fileHandle) => dispatch(setKoshienFileHandle(fileHandle)),
     onClearKoshienFileHandle: () => dispatch(clearKoshienFileHandle()),
-    onConvertedRubyCode: () => dispatch(convertedRubyCode()),
+    onConvertedRubyCode: (code) => dispatch(convertedRubyCode(code)),
 });
 
 export default connect(mapStateToProps, mapDispatchToProps)(RubyDownloader);

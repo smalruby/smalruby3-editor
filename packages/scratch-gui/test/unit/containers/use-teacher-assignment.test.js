@@ -282,3 +282,47 @@ describe('useTeacherAssignment — lesson (#1598)', () => {
         expect(mockSetAssignment.mock.calls[0][2]).not.toHaveProperty('lesson');
     });
 });
+
+describe('useTeacherAssignment — 別の課題を開いた直後 (#5831)', () => {
+    test('読み込んでいるあいだは、前の課題の書きかけを「保存していない変更」に数えない', async () => {
+        mockGetAssignment.mockReset();
+        mockGetAssignment.mockResolvedValue({ assignment: { pages: [{ text: 'p' }] } });
+        const deps = {
+            idToken: 'id-token',
+            handleTeacher401: jest.fn(),
+            clearError: jest.fn(),
+            showError: jest.fn(),
+            intl: { formatMessage: (m) => m.defaultMessage },
+            setIsLoading: jest.fn(),
+            setPhase: jest.fn(),
+            vm: {},
+        };
+        const at = (phase, classroomId) => ({
+            ...deps,
+            phase,
+            selectedClassroom: classroomId ? { classroomId } : null,
+        });
+        const hook = renderHook((props) => useTeacherAssignment(props), {
+            initialProps: at('teacher-class-detail', 'c1'),
+        });
+        await act(async () => {});
+        act(() => hook.result.current.handleChangePageText(0, '書きかけ'));
+        expect(hook.result.current.hasUnsavedChanges).toBe(true);
+
+        // ［破棄］で一覧へ戻り、別の課題を開く。返事はまだ来ない。
+        let answer = null;
+        mockGetAssignment.mockReturnValue(
+            new Promise((resolve) => {
+                answer = resolve;
+            }),
+        );
+        hook.rerender(at('teacher-dashboard', null));
+        hook.rerender(at('teacher-class-detail', 'c2'));
+        expect(hook.result.current.hasUnsavedChanges).toBe(false);
+
+        await act(async () => answer({ assignment: { pages: [{ text: 'q' }] } }));
+        expect(hook.result.current.hasUnsavedChanges).toBe(false);
+        act(() => hook.result.current.handleChangePageText(0, 'q2'));
+        expect(hook.result.current.hasUnsavedChanges).toBe(true);
+    });
+});

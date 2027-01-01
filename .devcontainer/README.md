@@ -36,6 +36,8 @@ cd path/to/smalruby3-editor-host
 mkdir -p ~/.config/smalruby-devcontainer
 cp .devcontainer/devcontainer.json.example ~/.config/smalruby-devcontainer/devcontainer.json
 cp .devcontainer/compose.mounts.yml.example ~/.config/smalruby-devcontainer/compose.mounts.yml
+# Claude Code の設定の好みを入れる人だけ（下の「Claude Code の設定はコンテナ専用」）
+cp .devcontainer/claude-settings.json.example ~/.config/smalruby-devcontainer/claude-settings.json
 # compose.mounts.yml の個人マウント（~/ghq・Bot の鍵・Claude の設定など）は、使うものだけコメントを外す
 ```
 
@@ -133,10 +135,10 @@ bin/devc check             # 確かめだけ（止めない・起動しない）
    `.githooks/` が入る前のブランチの `.husky/pre-commit`）も黙って飛ばすので、コンテナでは `.githooks/` のフックだけが動く
 6. **worktree セットアップ**: git worktree であれば `bin/setup-worktree` を実行
    (env コピー + npm install + build:dev)。main checkout なら何もしない
-7. **Claude Code の status line**: `~/.claude/settings.json` の `statusLine` が、コンテナに無いスクリプト
-   （ホストから写した設定の、ホストのパス）を指していれば、`statusline.sh` に差しかえる。`statusLine` が無いときも同じ。
-   表示は `repo | branch | ctx:NN% | 5h:NN% 週:NN%`。`ctx` は文脈の使用率で、70% で黄、85% で赤にする
-   （コンパクションが近いかの見当）。コンテナで動くスクリプトを指していれば触らない
+7. **Claude Code の設定**: `~/.claude/settings.json` が無ければ、コンテナ専用の設定を写す
+   （下の「Claude Code の設定はコンテナ専用」）。status line は `statusline.sh` で、表示は
+   `repo | branch | ctx:NN% | 5h:NN% 週:NN%`。`ctx` は文脈の使用率で、70% で黄、85% で赤にする
+   （コンパクションが近いかの見当）
 
 ## 外への通信で守るもの・守らないもの
 
@@ -328,6 +330,7 @@ docker logs -f <プロキシのコンテナ> 2>&1 | grep TCP_DENIED    # 流し�
 |---|---|
 | ホスト（`docker inspect`） | 共有の checkout を `/app` にマウントした compose の `app` と、同じプロジェクトの `proxy` が動いている。`app` が `privileged` でなく、`NET_ADMIN`・`NET_RAW` を足しておらず、つながるネットワークがすべて `internal` |
 | ホスト（`docker exec`・`docker inspect`） | `proxy` の中の許可の一覧が、共有の checkout の `proxy/allowlist.txt` と同じ。`proxy` が `app` と同じ compose のファイルで作られた |
+| ホスト（`docker inspect`・`docker exec`） | コンテナの Claude の管理用の設定が読むだけで入っていて、ホスト用の clone の `claude-managed-settings.json` と同じ |
 | `app` の中（`docker exec`） | `iptables -F` が権限の誤り（`Operation not permitted` / `Permission denied`）で失敗する |
 | | `curl --noproxy '*'` で `https://example.com`・`https://1.1.1.1` に届かない。`curl -6` でも届かない |
 | | `dig example.com`・`dig @1.1.1.1 example.com`・`dig @192.168.65.7 example.com` で名前が引けない |
@@ -387,63 +390,21 @@ node --test tools/mcp/playwright-mcp.test.mjs          # ラッパーの単体�
 claude mcp list                                         # playwright が ✓ connected
 ```
 
-### ホストで headful に見たい場合 (opt-in・committed 設定は変えない)
+### ホストの Claude が headful で確かめる
 
-headful はホスト固有なので committed `.mcp.json` には入れない。ホストで
-**HTTP server mode の Playwright MCP** を起動し、コンテナの Claude は **local scope** の
-`playwright-host`（`http://localhost:8931/mcp`）で使う。名前は committed `.mcp.json` の headless の
-`playwright` とぶつけない（ツールは `mcp__playwright-host__*`）。
+**コンテナから、ホストの Chrome は使えない。** コンテナは乗っ取られる前提で、ホストの Chrome には人間のログインが入りうるため、
+つなぐ道（トンネル・MCP の登録）を作らない。コンテナの headless でできるところまで確かめ、
+残り（音・本物のログインなど）は、指示書でホストの Claude に引き継ぐ（`.claude/rules/host-handoff.md`）。
 
-local scope の登録はコンテナの中の `~/.claude.json` に入り、作り直すと消える。そのため
-**`post-create.sh` がコンテナを作るたびに自動で登録する**（すでにあれば何もしない。`claude` が無い・失敗しても
-post-create は止めずに理由を出す）。人間がするのは、使うときにホストでスクリプトを起動することだけ。
-`bin/devc up` より前に起動しておく必要は無い（登録は設定を書くだけ）。動いていなければ、`bin/devc up` が最後に 1 行で知らせる:
+ホストの Claude が使うときは、**ホスト用の clone で**サーバーを起動する（使うあいだだけ。終わったら Ctrl-C）:
 
 ```bash
-# ホスト側 (iTerm2)・ホスト用の clone で。サーバーとトンネルを 1 つのターミナルで起動する
-# （使うあいだは開いたままにし、終わったら Ctrl-C で両方を止める）:
 tools/host-playwright-mcp.sh
-#   worktree の workspace なら: WORKSPACE=smalruby3-editor-<feature> tools/host-playwright-mcp.sh
-# コンテナ側: 登録は post-create.sh が済ませている。claude mcp list に playwright-host が出る。
-# 出ないとき（古いコンテナ・登録の失敗）だけ、手で張る:
-#   claude mcp add --scope local --transport http playwright-host http://localhost:8931/mcp
-# Claude の /mcp で playwright-host を Reconnect
+claude mcp add --scope local --transport http playwright-headful http://127.0.0.1:8931/mcp   # 初回だけ
 ```
 
-**人間が使うときだけ立てる**。サーバーはホストの `127.0.0.1` だけで待ち受け、コンテナからは SSH のリバースフォワードで届く。
-開発用のコンテナは外へ出られないネットワークにいるので、docker のゲートウェイ・`host.docker.internal` からホストには届かない
-（コンテナからホストへの道を増やさない）。worker の MCP の設定（committed の `.mcp.json`）には入れない。
-スクリプトはサーバーが答えるのを待ってから、`tools/devc-tunnel.mjs -R`（`docker exec` 1 本の上でポートをつなぐ。
-コンテナからは 8931 番しか開けない）でトンネルを張る。サーバーの出力は
-`$TMPDIR/host-playwright-mcp.log` に書く。トンネルは、このスクリプトが動いているあいだだけ使える。コンテナで
-`curl -s -o /dev/null -w '%{http_code}' localhost:8931/mcp` が `400` を返せばつながっている。
-
-**起動していないときは、コンテナから届かない**:
-
-- コンテナの `localhost:8931` は、スクリプトのトンネルがあるあいだだけ開く。スクリプトを止めると、
-  `curl -s -m 5 localhost:8931/mcp` は `connection refused`（終了コード 7）で失敗する。
-- ホストへの別の道（`host.docker.internal`・`app` のネットワークのゲートウェイの 8931 番）に届かないことは、
-  起動のたびに `bin/devcontainer-verify-egress` が確かめる（届けば NG で止まる。下記「起動のあとの確認」）。
-- スクリプトを止めているあいだ、Claude Code の `/mcp` では `playwright-host` が接続できない表示になる
-  （届かないのが正しい。登録は残してよい）。
-
-**スクリーンショットなどのファイルは、コンテナの `/app/tmp/to-ai-files/playwright/` に届く**:
-
-- MCP は、ホストだけの置き場（`$TMPDIR/host-playwright-mcp-output-<workspace>`。起動のたびに空にする）に書く。
-  共有の checkout の `tmp/` には書かせない。コンテナの root がそこにシンボリックリンクを仕込むと、ホストの
-  プログラムがリンクの先（ホストのファイル）を書きかえてしまうため。
-- `tools/devc-push-files.mjs` が新しいファイルを見つけ、`docker exec -i` でコンテナの中のシェルに書かせる
-  （書きこみはコンテナの中で起きるので、リンクを仕込まれてもコンテナの中で閉じる）。相対パスはそのまま保つ。
-  写すのは普通のファイルだけで、シンボリックリンクと、名前に `[A-Za-z0-9._-]` 以外を含むものは写さない。
-- MCP が返すパスはホストの形（`../Users/...` など）のまま。**コンテナでは同じファイル名を
-  `/app/tmp/to-ai-files/playwright/` の下で読む**（書いてから 1〜2 秒で届く）。
-- **スクリーンショットなどに `filename` を付けない**。MCP は、LLM が付けた名前をクライアントの作業場
-  （コンテナの Claude Code の root の `/app`）を起点に解決するので、`shot.png` だけでもホストでは `/app/shot.png` になり、
-  ホストに `/app` が無いので失敗する。名前を付けなければ、置き場の中に `page-<時刻>.png` などの名前で書かれて届く。
-
-`--allowed-hosts` はポート込みカンマ区切り 1 引数など、ハマりどころは `tools/host-playwright-mcp.sh` の先頭コメントに集約してある。
-ホスト Chrome を直接操作する一般的な背景は `.claude/rules/scratch-gui/e2e-test.md`
-（→ memory `reference_host_playwright_mcp.md`）も参照。
+- `127.0.0.1` だけで待ち受ける。コンテナから届かないことは、起動のたびに `bin/devcontainer-verify-egress` が確かめる。
+- `--isolated` なので、止めるとログインは残らない。人間のログインを借りるときは、そのたびに承認を得る。
 
 ## ホストでテストを流す（`bin/host-test`）
 
@@ -548,6 +509,8 @@ autopilot の daemon は古い値のままなので、新しいウィンドウ�
 | named volume `smalruby3-editor_smalruby3-editor_node_modules` | `/app/node_modules` | compose と共有（`compose.yml` に external で書く） |
 | named volume `smalruby3-editor_smalruby3-editor_root_npm` | `/root/.npm` | npm cache 共有（同上） |
 | named volume `smalruby3-editor_smalruby3-editor_root_cache` | `/root/.cache` | 各種 cache 共有（同上） |
+| named volume `<compose のプロジェクト>_claude_project` | `/root/.claude/projects/-app` | Claude Code のメモリと会話の記録。**コンテナ専用**（ホストと共有しない。下の「Claude Code のメモリはコンテナ専用」） |
+| `~/.config/smalruby-devcontainer/claude-code/` | `/etc/claude-code` (ro) | コンテナの Claude の管理用の設定。ほかのセッションへ送る道具を外す（`bin/devc up` が、origin/develop の `claude-managed-settings.json` を置く） |
 | `~/.config/smalruby-devcontainer/proxy/` | プロキシのコンテナの `/etc/squid/local` (ro) | 個人の許可の追加（`app` には渡さない） |
 
 ### 個人 (テンプレートにコメントアウトで含まれる)
@@ -557,17 +520,30 @@ autopilot の daemon は古い値のままなので、新しいウィンドウ�
 | `~/ghq` | `/ghq` | 関連 OSS の参照・push |
 | `~/.config/smalruby-bot` | 同上 (ro) | GitHub App bot の設定と秘密鍵 (`private-key.pem`)。rebuild/delete を跨いで永続させる。詳細は下記 |
 | `~/.config/smalruby-gh` | 同上 (ro) | repo 設定 (Actions の Variables / Secrets / Environments) 変更用の個人 PAT。`bin/gh-admin` **専用**。詳細は下記 |
-| `~/.claude/settings.json` → `settings.host.json` | 同上 (ro) | Claude Code グローバル設定。`post-create.sh` が書き込める `settings.json` へ初回だけ写す (container で `/model` などを変えられる。host は書きかわらない)。`statusLine` がコンテナに無いスクリプトを指すときは、`statusline.sh` に差しかえる |
+| `~/.config/smalruby-devcontainer/claude-settings.json` | `/root/.claude/settings.container.json` (ro) | Claude Code の設定（コンテナ専用。下の「Claude Code の設定はコンテナ専用」）。マウントしなければ見本を使う |
 | `~/.claude/skills` | 同上 (ro) | 自作 skills |
 | `~/.claude/plugins` | 同上 (ro) | プラグイン |
 | `~/.claude/statusline-command.sh` | 同上 (ro) | カスタム statusline |
-| `~/.claude/projects/-app` | `/root/.claude/projects/-app` (rw) | このプロジェクト固有 memory (host と共有) |
 
 ### private の教材リポジトリ（education）はマウントしない
 
 教材のうち公開しないもの（期末試験の問題・解答・採点・打ち合わせの資料）は、private の `smalruby/education` に置き、
 **ホストだけ**で扱う（分け方は `.claude/rules/education-content.md`）。devcontainer にはマウントせず、`/app` の中にも置かない。
 コンテナの中のものは、公開リポジトリの文に操られた worker に読まれる前提で扱うため。
+
+### Claude Code の設定はコンテナ専用
+
+ホストの `~/.claude/settings.json` は、コンテナに渡さない。ホストのアプリが自分のフックを書き足すなど、ホストのパスや
+ホストだけのプログラムを指す設定が混ざり、コンテナで失敗するため。見つけて外す検査を足すのではなく、初めから混ざらない形にする。
+
+- 見本は `claude-settings.json.example`。個人の控えが無ければ、`post-create.sh` がこれを `/root/.claude/settings.json` へ写す。
+  だれのコンテナにも入るので、見本には個人の好みと、許可を緩める設定を書かない。
+- 好みを入れるときは、ホストの `~/.config/smalruby-devcontainer/claude-settings.json` に写して書き足し、`compose.mounts.yml` の行の
+  コメントを外す。書き足すものの例: `model`・`effortLevel`・`theme`・`tui`・`enabledPlugins`・`permissions.defaultMode`（`auto` など）・
+  `autoMode.environment`。パスは、コンテナのもの（`/app`・`/root`）だけを書く。
+- 控えは読むだけ。写した先は書けるので、`/model` などはコンテナの中で変えられる。
+- 控えを直したら `bin/devc up --rebuild` で効く。作り直したくなければ、コンテナの `settings.json` にも同じ直しを書く。
+- 以前の `compose.mounts.yml` にある `settings.host.json` の行は、もう読まれない。上の行に替える。
 
 ### Claude Code 認証は **マウントしない** (重要)
 
@@ -663,10 +639,19 @@ host の同じパスから **read-only** で bind マウントする (上記「�
 **daemon の全読み取りが admin 権限で走る**。使うのは `bin/gh-admin` 経由だけにする
 (このラッパは repo 設定の API 以外を実行前に拒否する)。
 
-### Claude Code memory の共有メカニズム
+### Claude Code のメモリはコンテナ専用
 
-このプロジェクトの memory (`~/.claude/projects/<host slug>/memory/`) はホスト側スラッグがユーザーのパスに依存するため、`initialize.sh` がホスト側に
-**`~/.claude/projects/-app` → `~/.claude/projects/<host slug>`** のシンボリックリンクを作成する。コンテナ内では workspace=`/app` のため slug=`-app` で固定され、リンク経由で同じ memory を読み書きできる。他のマシンや他の worktree に切り替えても、`initialize.sh` がそのときの host slug にリンクを張り直す。
+コンテナの `/root/.claude/projects/-app`（メモリと会話の記録）は、compose のプロジェクトごとの named volume（`compose.yml` の
+`claude_project`）に置く。**ホストの `~/.claude/projects/` とは共有しない。**
+
+- なぜ: コンテナは乗っ取られる前提で動かす。ホストのフォルダを書ける形で渡すと、コンテナの root（autopilot の worker を含む）が
+  書きかえた文を、次に読むホストの Claude が指示として受け取る。書ける bind は `/app` だけにし、ほかに 1 つでもあれば
+  `bin/devcontainer-verify-egress` が NG にする。
+- `bin/devc stop`・`bin/devc down`・`bin/devc up --rebuild` のあとも残る。消すのは、乗っ取りを疑ったとき
+  （`.claude/rules/host-handoff.md` の「取られたときの事後対応」）。
+- 公開しない内容（経営・学校・試験・採点など）は、コンテナのメモリに書かない。
+- 以前の設定から移るとき: ホストの `compose.mounts.yml` から `/root/.claude/projects/-app` の行を消し、`bin/devc up --rebuild` する。
+  行が残っていると、同じ場所の bind が volume に勝ち、起動のあとの確認が NG で止める。
 
 ## compose の app を Dockerfile の `base` の段で止める理由
 

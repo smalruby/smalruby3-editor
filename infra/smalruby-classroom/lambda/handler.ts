@@ -267,10 +267,12 @@ const PLAY_SHARE_UPLOAD_URL_SECONDS = 5 * 60;
 // 出してから確定するまでの上限。遅い回線で 10MB を送り終わるまで待つ。
 const PLAY_SHARE_CONFIRM_SECONDS = 30 * 60;
 const PLAY_SHARE_DOWNLOAD_URL_SECONDS = 2 * 60;
-// 回数の制限（Lambda のインスタンスごと）。学校は 1 つの IP なので QR は参加と同じくらい広く、
-// 総当たりされうる合言葉は狭くする。インスタンスをまたぐ上限は API Gateway のルートごとの制限。
+// 回数の制限（Lambda のインスタンスごと）。学校は 1 つの IP なので、QR も合言葉も参加と同じくらい広くする。
+// 40 人のクラスが一斉に開くと、1 台 2 回（開く・［はじめる］）で 1 分に 80 回。開きなおしても届かない 200 回にする。
+// 数は QR と合言葉で別に数える（片方が埋まっても、もう片方は使える）。
+// インスタンスをまたぐ上限は API Gateway のルートごとの制限（合言葉の総当たりの見積もりは lib/classroom-stack.ts）。
 const allowPlayById = createRateLimiter({ windowMs: 60 * 1000, max: 200 });
-const allowPlayByCode = createRateLimiter({ windowMs: 60 * 1000, max: 30 });
+const allowPlayByCode = createRateLimiter({ windowMs: 60 * 1000, max: 200 });
 const allowPlayShareCreate = createRateLimiter({ windowMs: 60 * 1000, max: 20 });
 
 // --- DynamoDB Client ---

@@ -220,6 +220,10 @@ const openDescription = async (id) => {
 };
 const backToBoard = async () => {
     await page.locator(tid('classroom-breadcrumb-assignments')).click();
+    // With changes not saved, 「変更を破棄しますか？」 is asked first (#5831)
+    const discard = page.locator(tid('classroom-close-row-discard'));
+    await discard.or(page.locator(tid('classroom-board'))).first().waitFor({ timeout: 20000 });
+    if (await discard.count()) await discard.click();
     await page.waitForSelector(tid('classroom-board'), { timeout: 20000 });
     if (await page.$(tid('classroom-board-tab-classwork'))) await page.locator(tid('classroom-board-tab-classwork')).click();
     await page.waitForTimeout(500);
