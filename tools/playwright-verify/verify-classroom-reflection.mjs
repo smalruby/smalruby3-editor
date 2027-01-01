@@ -5,11 +5,13 @@
 //   - 片方のタブで「クラスから出る」と、もう片方のふりかえりも閉じ、作品は残る。
 //   - いまの作品を出す・出したあとに変えて出し直す・出していない回と「もう一度出そう」の回を取り戻して、その回へ戻る（#5556）。
 //     通信は「要求が届かない」「届いたのに返事が来ない」の両方で切る。
+//   - 高校の「情報」の知らせ（EPIC #5970）: 出る回・出ない回・幅・開く先と、ほかのものの場所が変わらないこと（PART=joho）。
+//     BEFORE=<知らせの無い版の URL> を付けると、その版と場所を比べる（無ければ、同じ版の知らせの出ない回と比べる）。
 //   - 1300×600・1024×600・844×390・667×320 で、本文がスクロールせず、［次へ ▶］の位置が回によって動かない。
 // classroom API は page.route で、小さなサーバーに差しかえる（dev server だけが前提）。操作はタップだけ。
 //
 //   node verify-classroom-reflection.mjs
-//   PART=fits node verify-classroom-reflection.mjs        # 一部だけ（flow / catchup / tabs / fits / phone）
+//   PART=fits node verify-classroom-reflection.mjs        # 一部だけ（flow / join / catchup / tabs / fits / phone / joho）
 //   DOCS_SHOTS=1 node verify-classroom-reflection.mjs     # + docs/classroom/screenshots
 //   BASE=https://preview.smalruby.app/<slug> node verify-classroom-reflection.mjs
 import { chromium } from 'playwright';
@@ -161,10 +163,10 @@ const session = {
 
 const browser = await chromium.launch({ headless: process.env.HEADLESS !== 'false', channel: process.env.CHANNEL || undefined });
 
-const openPage = async (ctx, locale = 'ja') => {
+const openPage = async (ctx, locale = 'ja', base = BASE) => {
     const page = await ctx.newPage();
     page.setDefaultTimeout(8000);
-    await page.goto(`${BASE}/?no_beforeunload=1&locale=${locale}`, { waitUntil: 'load', timeout: 60000 });
+    await page.goto(`${base}/?no_beforeunload=1&locale=${locale}`, { waitUntil: 'load', timeout: 60000 });
     await page.waitForFunction(() => window.smalruby && window.smalruby.vm, null, { timeout: 60000 });
     return page;
 };
@@ -592,6 +594,136 @@ const joinReturned = async () => {
     }));
 };
 
+// 高校の「情報」の知らせ（EPIC #5970）。回ごとの単元と、知らせが出るか
+const JOHO = tid('high-school-joho-notice');
+const JOHO_ROUNDS = {
+    a1: ['chat-intro', true], a2: ['chat-mesh', true], a3: ['chat-evaluate-improve', true],
+    a4: ['chat-2027-find-someone', true], a5: ['chat-2027-build', true], a6: ['chat-2027-improve', true],
+    a7: ['sensor-control-intro', true], a8: ['sensor-control-auto-light', true], b1: ['sensor-control-problem-solving', true],
+    b2: ['kyou-kara-programmer-first-step', false], b3: ['koshien-search-goal', false], b4: ['koshien-strategy', false],
+    b5: [null, false], b6: [null, false], b7: ['chat-build-debug', true],
+};
+const johoServer = (withSource) => {
+    const server = makeServer();
+    for (const [id, [source]] of Object.entries(JOHO_ROUNDS)) {
+        server.find(id).standardSource = withSource && source ? { id: source, version: '1.0.0' } : null;
+    }
+    return server;
+};
+/** 知らせのほかの、画面のものの場所と大きさ。 */
+const placesOf = (page) =>
+    page.evaluate(() => {
+        const places = {};
+        for (const node of document.querySelectorAll('[data-testid="student-reflection"] [data-testid]')) {
+            if (node.closest('[data-testid="high-school-joho-notice"]')) continue;
+            const r = node.getBoundingClientRect();
+            const key = node.dataset.testid;
+            (places[key] = places[key] || []).push([r.x, r.y, r.width, r.height].map((n) => Math.round(n * 10) / 10));
+        }
+        return places;
+    });
+/** 知らせが見えるか、1 行か、となりの札・画面の端に重ならないか。 */
+const noticeOf = (page) =>
+    page.evaluate(() => {
+        const notice = document.querySelector('[data-testid="high-school-joho-notice"]');
+        if (!notice || getComputedStyle(notice).visibility !== 'visible') return { shown: false };
+        const r = notice.getBoundingClientRect();
+        const hit = (b) => b.left < r.right && r.left < b.right && b.top < r.bottom - 1 && r.top + 1 < b.bottom;
+        const others = ['reflection-date', 'reflection-chip', 'reflection-name', 'reflection-work-name', 'reflection-seat', 'reflection-counter'];
+        const nodes = others.flatMap((id) => [...document.querySelectorAll(`[data-testid="${id}"]`)]);
+        const slide = document.querySelector('[data-testid="reflection-slide"]').getBoundingClientRect();
+        return {
+            shown: true, height: Math.round(r.height), width: Math.round(r.width),
+            over: nodes.filter((n) => hit(n.getBoundingClientRect())).map((n) => n.dataset.testid),
+            inside: r.left >= slide.left && r.right <= slide.right + 1,
+        };
+    });
+
+const johoPlaces = async (locale) => {
+    const open = async (withSource, base) => {
+        const ctx = await newContext({ width: 1300, height: 600 }, johoServer(withSource));
+        const page = await openPage(ctx, locale, base);
+        await makeWork(page, 3);
+        await openReflection(page);
+        return page;
+    };
+    const [after, before] = await Promise.all([open(true, BASE), open(false, process.env.BEFORE || BASE)]);
+    const SIZES = [[1300, 600], [1300, 650], [1024, 600], [1300, 470], [1023, 700], [900, 700], [820, 700], [744, 900], [743, 900], [667, 320]];
+    for (const [width, height] of SIZES) {
+        await Promise.all([after, before].map((page) => page.setViewportSize({ width, height })));
+        for (const id of ['b7', 'b1', 'b2']) {
+            await Promise.all([after, before].map((page) => goTo(page, id)));
+            await after.waitForTimeout(500);
+            const name = `${width}×${height} ${locale} ${id}`;
+            const [a, b] = [JSON.stringify(await placesOf(after)), JSON.stringify(await placesOf(before))];
+            check(`${name}: 知らせのほかのものの場所と大きさが、前と同じ（A4）`, a === b, a === b ? '' : `\n後 ${a}\n前 ${b}`);
+            const notice = await noticeOf(after);
+            const phone = width <= 743 || (width <= 950 && height <= 500);
+            const wanted = JOHO_ROUNDS[id][1] && !phone;
+            const ok = wanted && width >= 1024 ? notice.shown : wanted || !notice.shown;
+            check(`${name}: 知らせは${!wanted ? '出ない' : width >= 1024 ? '必ず出る' : '入れば出る'}（D1）`, ok, JSON.stringify(notice));
+            if (notice.shown) check(`${name}: 1 行で、ほかに重ならない`, notice.height < 24 && !notice.over.length && notice.inside, JSON.stringify(notice));
+            if (id === 'b1') await shot(after, `joho-${width}x${height}-${locale}`, width === 1300 && height === 600 && locale === 'ja' ? '0425-student-reflection-high-school.png' : null);
+            if (id === 'b1') await shot(before, `joho-${width}x${height}-${locale}-before`);
+        }
+    }
+    // 文字を大きくして 1 行に入らないときは、知らせのほうを出さない（D23）
+    await Promise.all([after, before].map((page) => page.setViewportSize({ width: 1024, height: 600 })));
+    await goTo(after, 'b1');
+    await goTo(before, 'b1');
+    for (const percent of [130, 200, 300]) {
+        await Promise.all([after, before].map((page) => page.evaluate((p) => { document.documentElement.style.fontSize = `${p}%`; }, percent)));
+        await after.waitForTimeout(500);
+        const notice = await noticeOf(after);
+        check(`文字 ${percent}% ${locale}: 入れば 1 行で出て、入らなければ出ない。ほかは動かない`,
+            (!notice.shown || (!notice.over.length && notice.inside)) && JSON.stringify(await placesOf(after)) === JSON.stringify(await placesOf(before)),
+            JSON.stringify(notice));
+    }
+    await Promise.all([after, before].map((page) => page.context().close()));
+};
+/** 出る回・出ない回と、押したときに元のタブが変わらないこと（A1・A2・A5・D14・D24）。 */
+const johoOpens = async () => {
+    const server = johoServer(true);
+    const ctx = await newContext({ width: 1300, height: 600 }, server);
+    const page = await openPage(ctx);
+    await makeWork(page, 3);
+    await openReflection(page);
+    for (const [id, [source, wanted]] of Object.entries(JOHO_ROUNDS)) {
+        await goTo(page, id);
+        await page.waitForTimeout(100);
+        check(`${source || '自作の課題'}: 知らせは${wanted ? '1 つ出る' : '出ない'}（A1・A2）`,
+            (await page.locator(`${JOHO}:visible`).count()) === (wanted ? 1 : 0));
+    }
+    await goTo(page, 'b1');
+    const blocksOf = (p) => p.evaluate(() => Object.keys(window.smalruby.vm.editingTarget.blocks._blocks).join());
+    const before = [await blocksOf(page), JSON.stringify(await placesOf(page))];
+    const [guide] = await Promise.all([ctx.waitForEvent('page'), page.locator(JOHO).tap()]);
+    await guide.waitForLoadState('load');
+    check('押すと、案内のページが新しいタブで開く（A5・b3）',
+        guide.url() === `${BASE}/guide/high-school-joho/?from=reflection` && /高校.*情報/.test(await guide.title()), `${guide.url()} ${await guide.title()}`);
+    await guide.getByRole('link', { name: '「表で追う」を始める' }).first().tap();
+    await guide.waitForFunction(() => window.smalruby && window.smalruby.vm, null, { timeout: 60000 });
+    await guide.evaluate(() => {
+        window.smalruby.vm.editingTarget.blocks.createBlock({ id: 'guide1', opcode: 'motion_ifonedgebounce', inputs: {}, fields: {}, next: null, parent: null, shadow: false, topLevel: true, x: 40, y: 40 });
+    });
+    await guide.close();
+    await page.bringToFront();
+    check('元のタブの回も作品もそのまま（A5・D14・D24）',
+        (await blocksOf(page)) === before[0] && JSON.stringify(await placesOf(page)) === before[1]);
+    await goTo(page, 'b7');
+    await page.locator(tid('reflection-submit')).tap();
+    await page.locator(`${tid('reflection-chip')}[data-kind="submitted"]`).waitFor();
+    check('そのあと、いまの作品を提出できる（A4）', server.submitted.join() === 'b7');
+    await ctx.close();
+
+    const english = await newContext({ width: 1300, height: 600 }, johoServer(true));
+    const other = await openPage(english, 'en');
+    await openReflection(other);
+    await goTo(other, 'b1');
+    check('ほかの言葉の表示では出ない（D21）', (await other.locator(JOHO).count()) === 0);
+    await english.close();
+};
+
 const PARTS = {
     flow,
     join: joinReturned,
@@ -602,8 +734,12 @@ const PARTS = {
         await fits(1024, 600, 'ja');
     },
     phone: () => Promise.all([fits(844, 390, 'ja'), fits(667, 320, 'ja')]),
+    joho: async () => {
+        await Promise.all([johoPlaces('ja'), johoPlaces('ja-Hira')]);
+        await johoOpens();
+    },
 };
-for (const part of (process.env.PART || 'flow,join,catchup,tabs,fits,phone').split(',')) await PARTS[part]();
+for (const part of (process.env.PART || 'flow,join,catchup,tabs,fits,phone,joho').split(',')) await PARTS[part]();
 await browser.close();
 const failed = results.filter((ok) => !ok).length;
 console.log(`${results.length - failed}/${results.length} PASS`);

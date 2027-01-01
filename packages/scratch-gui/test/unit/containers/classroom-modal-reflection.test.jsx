@@ -207,6 +207,34 @@ describe('the reflection in ClassroomModal', () => {
         expect(view()).toMatchObject({ currentId: 'l3', startId: 'l1' });
     });
 
+    // EPIC #5970 の A1・A2・D3
+    test('the notice of high school informatics follows the unit of the round shown', async () => {
+        const originalFetch = global.fetch;
+        global.fetch = jest.fn(() => Promise.reject(new TypeError('offline')));
+        resetStandardIndexCache();
+        const data = answer();
+        ['chat-2027-build', 'kyou-kara-programmer-first-step', null].forEach((id, i) => {
+            if (id) data.assignments[i].standardSource = { id, version: '1.0' };
+        });
+        const reading = deferred();
+        mockApi.listMyClassSubmissions.mockReturnValueOnce(reading.promise).mockResolvedValue(data);
+        await openReflection();
+        expect(view()).toMatchObject({ isLoading: true, showsHighSchoolJoho: false });
+        reading.resolve(data);
+        await settle();
+        const seen = [];
+        for (const id of ['l1', 'l2', 'l3', 'l1']) {
+            select(id);
+            seen.push(view().showsHighSchoolJoho);
+        }
+        expect(seen).toEqual([true, false, false, true]);
+        mockApi.listMyClassSubmissions.mockRejectedValue(new TypeError('offline'));
+        await settle();
+        expect(view()).toMatchObject({ failed: true, showsHighSchoolJoho: true });
+        global.fetch = originalFetch;
+        resetStandardIndexCache();
+    });
+
     describe('the teacher changes the assignment of today while the student looks at the round shown first', () => {
         const topics = (todayAssignmentId) => {
             const data = answer({}, todayAssignmentId);
