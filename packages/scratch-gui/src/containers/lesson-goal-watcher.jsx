@@ -168,11 +168,19 @@ const LessonGoalWatcher = ({
         onSubmitAssignment();
     }, [onDismiss, onSubmitAssignment]);
 
-    if (!challenge || justCompletedId !== challengeId) return null;
-    const { course } = found;
     // この「できた」ではじめて課題クリアになったときだけ「課題クリア！」（段 1 の「レッスン n ぜんぶできた！」
     // より優先・1 回だけ）。課題クリアのあとにできたものはふつうの「できた！」に戻る
-    const assignmentCleared = isAssignmentJustCleared(lesson, progress, challenge.id, justCompletedNew);
+    const assignmentCleared =
+        toastShown && Boolean(challenge) && isAssignmentJustCleared(lesson, progress, challenge.id, justCompletedNew);
+    // 答えを書く問題は、画面の中で結果と次の行き先を見せる（components/lesson-answer/）。「できた！」は重ねず、
+    // 課題クリアだけを知らせる
+    const toldByScreen = toastShown && Boolean(challenge && challenge.answerProblem) && !assignmentCleared;
+    useEffect(() => {
+        if (toldByScreen) onDismiss();
+    }, [toldByScreen, onDismiss]);
+
+    if (!challenge || !toastShown || toldByScreen) return null;
+    const { course } = found;
     // じゅんびチェックの結果（#2299）: 全部 1 回で正解なら「じゅんび OK！」、ほかは「おすすめ」のチャレンジ
     let readinessSummary = null;
     if (challenge.readinessCheck && readiness) {

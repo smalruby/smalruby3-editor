@@ -417,7 +417,7 @@ const makeProject = () => ({
     meta: { semver: '3.0.0', vm: '0.2.0', agent: '' },
 });
 
-const runProject = async (enable) => {
+const runProject = async (enable, stopOn = []) => {
     const vm = new VirtualMachine();
     // Skip the project validator (it wants costumes) and install the targets directly.
     const { targets, extensions } = await sb3.deserialize(makeProject(), vm.runtime);
@@ -430,6 +430,7 @@ const runProject = async (enable) => {
     vm.greenFlag();
     for (let i = 0; i < 3; i++) vm.runtime._step();
     RuntimeChecks.of(vm.runtime).setEnabled(enable);
+    if (stopOn.length > 0) RuntimeChecks.of(vm.runtime).setStopOn(stopOn);
     vm.greenFlag();
     for (let i = 0; i < 3; i++) vm.runtime._step();
     return { vm, events };
@@ -455,6 +456,63 @@ test('in a project: nothing is reported while the checks are off', async (t) => 
     const { vm, events } = await runProject(false);
     t.same(events, []);
     vm.quit();
+    t.end();
+});
+
+test('setStopOn: the program stops at the block, and the blocks after it do not run', async (t) => {
+    const { vm, events } = await runProject(true, ['C1']);
+    t.same(
+        events.map((e) => [e.checkId, e.blockId, e.stopped]),
+        [['C1', 'insert', true]],
+    );
+    t.equal(vm.runtime.threads.length, 0, 'nothing runs any more');
+    // The program runs again from the start
+    vm.greenFlag();
+    vm.runtime._step();
+    t.equal(events.length, 2);
+    vm.quit();
+    t.end();
+});
+
+test('setStopOn: other checks are told and the program goes on', async (t) => {
+    const { vm, events } = await runProject(true, ['C3']);
+    t.same(
+        events.map((e) => [e.checkId, e.blockId, e.stopped]),
+        [
+            ['C1', 'insert', false],
+            ['C1', 'item', false],
+        ],
+    );
+    vm.quit();
+    t.end();
+});
+
+test('setStopOn: a stop tells only the check that stops, and a muted one does not stop', (t) => {
+    const runtime = new Runtime();
+    const checks = RuntimeChecks.of(runtime);
+    checks.enable();
+    checks.setStopOn(['C3']);
+    const events = [];
+    let stops = 0;
+    runtime.on(RuntimeChecks.RUNTIME_CHECK_VIOLATION, (e) => events.push(e.checkId));
+    runtime.on('PROJECT_STOP_ALL', () => stops++);
+    const divide = () => runtime._primitives.operator_divide({ NUM1: 'x', NUM2: 0 }, null);
+
+    t.type(divide().then, 'function', 'the value does not reach the block around it');
+    t.same(events, ['C3'], '"x" is not told: nothing goes on with 0');
+    t.equal(stops, 1);
+    checks.setMute('game', (checkId) => checkId === 'C3');
+    t.type(divide(), 'number');
+    t.same(events, ['C3', 'C4']);
+    checks.setMute('game', null);
+    checks.setStopOn([]);
+    t.type(divide(), 'number');
+    t.equal(stops, 1);
+    checks.setStopOn(['C3']);
+    checks.disable();
+    checks.enable();
+    t.type(divide(), 'number', 'turning the checks off forgets what stops');
+    checks.disable();
     t.end();
 });
 

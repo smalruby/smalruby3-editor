@@ -114,7 +114,7 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/components/gui/gui.jsx` | welcome modal | 初回訪問者向けウェルカムモーダル HOC の import と配置、`onShowWelcomeModal` prop |
 | `src/containers/gui.jsx` | welcome modal | `onShowWelcomeModal` を Redux `openWelcomeModal()` にマップ |
 | `src/components/gui/gui.jsx` | DNCL mode notice | DnclModeNotice コンポーネントの import・配置・`onRequestExitDnclMode` prop |
-| `src/components/gui/gui.jsx` | lesson mode | レッスンモードのコンテナ `LessonMode`（課題バー + チャレンジを開く流れ）と GA 計測のコンテナ `LessonAnalytics`（描画しない）、クラスの課題へ進み具合を送るコンテナ `LessonProgressSync`（本人の確認のダイアログだけ描画する）の import と、メニューバーと本体（`flexWrapper`）のあいだへの常時マウント（課題バーを画面の幅いっぱいに出す）。`lessonTaskBarVisible` の destructure・propType と、本体に `bodyWrapperWithLessonTaskBar` を付ける classNames（`docs/lessons/README.md`） |
+| `src/components/gui/gui.jsx` | lesson mode | レッスンモードのコンテナ `LessonMode`（課題バー + チャレンジを開く流れ）と GA 計測のコンテナ `LessonAnalytics`（描画しない）、クラスの課題へ進み具合を送るコンテナ `LessonProgressSync`（本人の確認のダイアログだけ描画する）の import。答えを書く問題のあいだ右の列を差しかえる `LessonAnswer`（`JapaneseRightColumn` を包む）と、左の列を縮める `editorBesideAnswers`。メニューバーと本体（`flexWrapper`）のあいだへの常時マウント（課題バーを画面の幅いっぱいに出す）。`lessonTaskBarVisible` の destructure・propType と、本体に `bodyWrapperWithLessonTaskBar` を付ける classNames（`docs/lessons/README.md`） |
 | `src/containers/gui.jsx` | lesson mode | `getCurrentChallenge` の import と、`lessonTaskBarVisible`（チャレンジを開いているか）の state マッピング |
 | `src/components/gui/gui.css` | lesson mode | `.body-wrapper-with-lesson-task-bar`: 課題バー（2.5rem）が出ているあいだ本体の高さをその分縮める（narrow-height・メニューバーなしの組み合わせも）。`--lesson-task-bar-height` は、iPad の縦で新しい版の知らせを課題バーの上へよける高さ（`update-notification.css` が読む） |
 | `src/components/gui/gui.jsx` | classroom teacher work bar | 先生がクラス管理から作品を開いている間の「戻る帯」`ClassroomTeacherWorkBar` の import（classroom modal の import の中）と、レッスンの課題バーの下への常時マウント（`ClassroomTeacherIntl` で包む）。本体に `bodyWrapperWithTeacherWorkBar` を付ける classNames（`docs/classroom/screens/README.md`） |
@@ -259,6 +259,7 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/containers/custom-procedures.jsx` | cat-blocks theme for custom procedures | `setBlocks` で `workspaceConfig.scratchTheme` に catblocks/classic を設定し、定義モーダルのブロックをメインエディタと同じテーマにする (Issue #749 の v13.7.2 再整合で upstream の `workspaceConfig.theme = theme` 採用と共存) |
 | `src/containers/stage-header.jsx` | classroom submission thumbnail | クラスルーム参加中の生徒にだけ upstream の「提出サムネイルを設定」ボタンを表示。`isStudentJoined` ヘルパー + import、`manuallySaveThumbnails`/`userOwnsProject` を joined 由来の props にマップ、`onUpdateProjectThumbnail` でキャプチャを redux にキャッシュ、`isStudentJoined` の named export (issue #631) |
 | `src/lib/vm-manager-hoc.jsx` | koshien mock config wiring | VM 初期化時に `wireKoshienMockConfig(vm)` を呼び、甲子園拡張機能が練習ゲーム設定（マップ/自機サイド/相手の AI）を読めるよう runtime に getter を差し込む (import + componentDidMount) |
+| `src/lib/vm-manager-hoc.jsx` | hold saving while loading | `vm.loadProject` を `holdSavingWhile` で包み、読み込みのあいだ、つながったファイルへの保存を止める (import + loadProject) |
 | `src/lib/define-dynamic-block.js` | argumentsByMethod support / argumentsByMethod layout / menu field support | 拡張ブロックの `argumentsByMethod`（メソッドごとの引数定義）と menu フィールドのサポート。undo/redo・プロジェクトロードのため複数回の `domToMutation` を許容 |
 | `src/lib/sb-file-uploader-hoc.jsx` | clear Google Drive state on file upload | ローカル sb3 ファイルのアップロード時に Google Drive のロード状態をクリア（`clearGoogleDriveFile` の分割代入と propType を含む 5 ペア） |
 | `src/lib/make-toolbox-xml.js` | DNCL hide extensions | DNCL（日本語）モード時にツールボックスから拡張機能カテゴリを隠す（`isDnclExtension` の import と、日本語で書ける拡張機能＝コンソール `smalrubyConsole` と甲子園 `koshien` だけは残す）。`HIDE_ALL_EXTENSIONS`（Studuino モード）を渡すとこれらも隠す（その定義と export も同じ名前のマーカーで囲む） |
@@ -348,8 +349,8 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/components/gui/gui.jsx` | version update notification slot | タブの並びの右の、新しい版の知らせの置き場 `UpdateNotificationSlot`（`components/update-notification/`）と import |
 | `src/components/gui/gui.jsx` | tab list container style / new feature callouts removal | タブの並びの `className`、upstream の `showNewFeatureCallouts` を消したところの注記 |
 | `src/containers/gui.jsx` | tab activation handler / onSetPlatform prop rename / set theme | タブ切りかえのハンドラー、`setPlatform` を `onSetPlatform` にした名前、テーマの設定 |
-| `src/containers/gui.jsx` | ruby tab / koshien / url loader / tips library close / welcome modal | 上の機能の import・アクション・state。ruby tab は Ruby タブ・日本語タブのどちらでもエディタを出す `rubyTabVisible` と、日本語タブの `japaneseTabActive` / `japaneseTabAvailable`（日本語の表示のとき）/ `japaneseTabLocked`（日本語を使わないレッスン） |
-| `src/containers/gui.jsx` | Japanese tab | `isJapaneseLocale` と `getLessonDnclModeAllowed` の import |
+| `src/containers/gui.jsx` | ruby tab / koshien / url loader / tips library close / welcome modal | 上の機能の import・アクション・state。ruby tab は Ruby タブ・日本語タブのどちらでもエディタを出す `rubyTabVisible` と、日本語タブの `japaneseTabActive` / `japaneseTabAvailable`（`lib/lessons/japanese-tab-offered.js`）/ `japaneseTabLocked`（日本語を使わないレッスン） |
+| `src/containers/gui.jsx` | Japanese tab | `isJapaneseTabOffered` と `getLessonDnclModeAllowed` の import |
 | `src/containers/gui.jsx` | smalruby gui props / smalruby gui state / smalruby modal close actions | 上の機能が使う propTypes・`mapStateToProps`・モーダルを閉じるアクションのまとまり |
 | `src/lib/make-toolbox-xml.js` | only_blocks filtering | `only_blocks`（URL パラメーター・ステージのコメント）でツールボックスのブロックを絞る（`parseOnlyBlocks`・`filterBlocks` などの関数・引数・中身の無いカテゴリを出さない組み立て・`filterBlocks` の export）。upstream の `everything` の組み立てと拡張のカテゴリの追加を書きかえたところに注記 |
 | `src/lib/make-toolbox-xml.js` | category name message reference | 各カテゴリの名前を `%{BKY_CATEGORY_*}` で書く（upstream は `ScratchMsgs.translate`）。テンプレート文字列の中には書けないので、`return` の前に注記だけのペアを置く（`postMergeReverts` の意図的な乖離） |
@@ -371,6 +372,10 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `webpack.config.js` | next lesson days | ビルドの環境変数 `NEXT_LESSON_DAYS`（次の時間を提案するまでの日数。`src/lib/classroom-today-assignment.js`） |
 | `src/lib/alerts/index.jsx` | Google Drive alerts | Google ドライブの読み込み・保存・ログインの失敗の知らせ（`googleDrive*`・`googleAuth*`。注意・閉じるボタン・時間では消さない）。文と id は `src/lib/google-drive-alerts.js`・`src/lib/google-auth-error.js`（`docs/google-drive/README.md`） |
 | `src/lib/alerts/index.jsx` | mesh v1 migration alert | 読み込んだ作品のメッシュ v1 を v2 に置き換えたお知らせ `meshV1AutoMigrated`（青・閉じるボタン。`src/lib/project-loader-utils.js` の `meshV1MigrationAlert` が出す・次の作品の読み込みで閉じる） |
+| `src/lib/alerts/index.jsx` | lesson tab lock alert | 答えを書く問題のあいだに、使えないタブを押したときのお知らせ `lessonTabLocked`（青・10 秒・閉じるボタン）の import と中身。文は問題のデータの `limits` から作る（`components/lesson-answer/tab-locked-message.jsx`）。空欄を残しておえたときの `lessonBlanksFilled` と、スマホで始めようとしたときの `lessonNeedsLargerScreen`、途中で画面が小さくなったときの `lessonScreenShrunk`（同じ色・秒。文は `answer-notice.jsx`） |
+| `src/containers/gui.jsx` | lesson tab lock | コスチューム・音・ルビーのタブを開くアクションを `activateTabUnlessInLesson` に通す（`docs/lessons/README.md` の「使えるタブと命令一覧」） |
+| `src/components/stage/stage.jsx` | lesson mode | 答えを書く問題のあいだ、ステージを隠し（`hiddenForConsole`）、コンソールに `inLesson` を渡す（3 か所） |
+| `src/components/stage-header/stage-header.jsx` | lesson mode | 答えを書く問題のあいだ、ステージの上に旗と止めるボタン（`LessonControls`）だけを出す（import・hook・分岐） |
 | `src/lib/alerts/index.jsx` | Japanese tab lock alert | 日本語のタブを押せないときのお知らせ `japaneseTabLocked`（青・10 秒・閉じるボタン・「それでも使う」） |
 | `src/reducers/alerts.js` | Japanese tab lock | アラートの定義の `showSwitchToJapanese` を出すアラートへ写す |
 | `src/components/alerts/alerts.jsx` | Japanese tab lock | `showSwitchToJapanese` をアラートへ渡す |

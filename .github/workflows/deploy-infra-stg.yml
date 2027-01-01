@@ -298,6 +298,8 @@ jobs:
 
       - name: cdk deploy (stg)
         working-directory: infra/${{ matrix.project }}
+        env:
+          PLAY_SHARE_MINUTES: ${{ vars.PLAY_SHARE_MINUTES }}
         run: npx cdk deploy --context stage=stg --require-approval never
 
       - name: デプロイ内容を PR に残す
@@ -483,6 +485,7 @@ jobs:
         working-directory: infra/${{ matrix.project }}
         env:
           PROJECT: ${{ matrix.project }}
+          PLAY_SHARE_MINUTES: ${{ vars.PLAY_SHARE_MINUTES }}
         run: |
           set -euo pipefail
           npx cdk diff --context stage=prod --no-color 2>&1 | tee "${RUNNER_TEMP}/cdk-diff.txt"
@@ -512,6 +515,8 @@ jobs:
       - name: cdk deploy (prod)
         if: steps.diff.outputs.changed == 'true'
         working-directory: infra/${{ matrix.project }}
+        env:
+          PLAY_SHARE_MINUTES: ${{ vars.PLAY_SHARE_MINUTES }}
         run: npx cdk deploy --context stage=prod --require-approval never
 
   # ---- prod（削除・置き換えを含む。人間の手動起動と承認だけ）----
@@ -572,6 +577,7 @@ jobs:
         working-directory: infra/${{ matrix.project }}
         env:
           PROJECT: ${{ matrix.project }}
+          PLAY_SHARE_MINUTES: ${{ vars.PLAY_SHARE_MINUTES }}
         run: |
           set -euo pipefail
           npx cdk diff --context stage=prod --no-color 2>&1 | tee "${RUNNER_TEMP}/cdk-diff.txt"
@@ -650,6 +656,7 @@ jobs:
         working-directory: infra/${{ matrix.project }}
         env:
           PROJECT: ${{ matrix.project }}
+          PLAY_SHARE_MINUTES: ${{ vars.PLAY_SHARE_MINUTES }}
         run: |
           set -euo pipefail
           npx cdk diff --context stage=prod --no-color 2>&1 \
@@ -661,6 +668,8 @@ jobs:
 
       - name: cdk deploy (prod)
         working-directory: infra/${{ matrix.project }}
+        env:
+          PLAY_SHARE_MINUTES: ${{ vars.PLAY_SHARE_MINUTES }}
         run: npx cdk deploy --context stage=prod --require-approval never
 
   # prod に出せたら、マージした PR が参照する 🧱 infra の Issue を閉じる。後続の GUI Issue は

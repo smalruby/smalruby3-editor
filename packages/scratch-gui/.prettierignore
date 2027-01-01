@@ -113,6 +113,8 @@ src/components/*
 !src/components/image-viewer/
 !src/components/image-viewer/**
 !src/components/dncl-mode-notice/
+!src/components/lesson-answer/
+!src/components/lesson-answer/**
 !src/components/lesson-task-bar/
 !src/components/lesson-task-bar/**
 !src/components/lesson-hint/
@@ -366,6 +368,7 @@ src/containers/*
 !src/containers/studuino-unusable-blocks.css
 !src/containers/studuino-write-modal.jsx
 !src/containers/lesson-analytics.jsx
+!src/containers/lesson-answer.jsx
 !src/containers/lesson-progress-sync.jsx
 !src/containers/lesson-url-opener.jsx
 !src/containers/backpack-contents-watcher.jsx
@@ -550,6 +553,7 @@ src/lib/*
 !src/lib/prism-parser.js
 !src/lib/project-loader-utils.js
 !src/lib/save-target.js
+!src/lib/save-before-replace.js
 !src/lib/computer-file.js
 !src/lib/open-computer-file.js
 !src/lib/save-project-to-computer.js
@@ -664,6 +668,7 @@ src/reducers/*
 !src/reducers/google-drive-file.js
 !src/reducers/koshien-file.js
 !src/reducers/koshien-mock-panel.js
+!src/reducers/answer-problem.js
 !src/reducers/lesson-mode.js
 !src/reducers/mesh-v2.js
 !src/reducers/palette-visibility.js
@@ -703,8 +708,10 @@ test/helpers/*
 !test/helpers/teacher-escape-scope.jsx
 !test/helpers/dynamic-category-opcodes.js
 !test/helpers/lesson-goal-run.js
+!test/helpers/performance-marks.js
 !test/helpers/lesson-goal-operations.js
 !test/helpers/lesson-goal-partner.js
+!test/helpers/lesson-program-stub.jsx
 !test/helpers/lesson-hint-text-rules.js
 !test/helpers/compile-css.js
 !test/helpers/web-locks.js
@@ -845,6 +852,12 @@ test/unit/components/*
 !test/unit/components/url-loader-modal.test.jsx
 !test/unit/components/dncl-mode-notice.test.jsx
 !test/unit/components/dncl-code-tab-problem.test.jsx
+!test/unit/components/lesson-answer.test.jsx
+!test/unit/components/lesson-answer-write.test.jsx
+!test/unit/components/lesson-answer-edit-words.test.js
+!test/unit/components/lesson-answer-stop-words.test.js
+!test/unit/components/lesson-tab-locked-message.test.jsx
+!test/unit/components/lesson-editor.test.jsx
 !test/unit/components/lesson-task-bar.test.jsx
 !test/unit/components/lesson-part-names.test.jsx
 !test/unit/components/lesson-part-quiz.test.jsx
@@ -988,6 +1001,9 @@ test/unit/containers/*
 !test/unit/containers/smalrubot-firmware-modal.test.jsx
 !test/unit/containers/ruby-tab/
 !test/unit/containers/lesson-analytics.test.jsx
+!test/unit/containers/lesson-answer.test.jsx
+!test/unit/containers/ruby-tab-lesson-locale.test.jsx
+!test/unit/containers/ruby-tab-lesson-save.test.jsx
 !test/unit/containers/dncl-code-tab-problem.test.jsx
 !test/unit/containers/prompt-default-scope.test.jsx
 !test/unit/containers/lesson-progress-sync.test.jsx
@@ -1087,6 +1103,7 @@ test/unit/containers/*
 !test/unit/containers/classroom-teacher-modal-hide-memory.test.jsx
 !test/unit/containers/classroom-teacher-work-bar.test.jsx
 !test/unit/containers/google-drive-saver-hoc.test.jsx
+!test/unit/containers/google-drive-saver-replace.test.jsx
 !test/unit/containers/google-drive-loader-hoc-alerts.test.jsx
 !test/unit/containers/google-admin-policy-notice.test.jsx
 !test/unit/containers/google-drive-state-management.test.jsx
@@ -1356,6 +1373,7 @@ test/unit/reducers/*
 !test/unit/reducers/cards_reducer.test.js
 !test/unit/reducers/dncl-mode-reducer.test.js
 !test/unit/reducers/studuino-mode-reducer.test.js
+!test/unit/reducers/answer-problem-reducer.test.js
 !test/unit/reducers/lesson-mode-reducer.test.js
 !test/unit/reducers/tutorial-onboarding-reducer.test.js
 !test/unit/reducers/classroom-reducer.test.js

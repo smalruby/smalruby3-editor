@@ -79,7 +79,7 @@ GA4（プロパティ smalruby.app / 測定 ID G-94VC8N0J4K）
 | `classroom_student` | `lib/classroom-student-analytics.js` | [クラス管理の画面カタログ](../classroom/screens/student-analytics.md) の「GA の計測（生徒の参加〜提出）」 | ✅ |
 | `google_drive` | `containers/google-drive-saver-hoc.jsx` | [`google-drive/`](../google-drive/) | ✅ |
 | `mesh_v2` / `smalrubot_s1` | `containers/connection-modal.jsx` | [`mesh-v2/`](../mesh-v2/)・[`extension-smalrubot-s1/`](../extension-smalrubot-s1/) | ✅ |
-| `lessons` | `lib/lessons/lesson-analytics.js`（右クリックのアクティビティ図 `activity_diagram_open` は `containers/block-activity-diagram.jsx` から、関連する教材の `material_open` は `containers/lessons-library.jsx`・`containers/lesson-goal-watcher.jsx` から、`?lesson=` の URL で開いた `url_open` は `lib/lessons/lesson-url.js` から） | [`lessons/README.md`](../lessons/README.md) の「GA の計測」 | ✅ |
+| `lessons` | `lib/lessons/lesson-analytics.js`（右クリックのアクティビティ図 `activity_diagram_open` は `containers/block-activity-diagram.jsx` から、関連する教材の `material_open` は `containers/lessons-library.jsx`・`containers/lesson-goal-watcher.jsx` から、`?lesson=` の URL で開いた `url_open` は `lib/lessons/lesson-url.js` から、答えを書く問題の初めの答え `first_answer_ok` / `first_answer_ng` は `containers/lesson-answer.jsx` から） | [`lessons/README.md`](../lessons/README.md) の「GA の計測」 | ✅ |
 | `welcome` | `components/welcome-tooltip/`・`containers/welcome-modal-hoc.jsx` | [`welcome/README.md`](../welcome/README.md) の「GA4 イベント」 | ✅ |
 | `menu_item` | `lib/menu-item-analytics.js`（`components/menu/menu.jsx` の `MenuItem` の `analyticsId`・`components/menu-bar/menu-bar.jsx` の「レッスン」「クラス」のボタンから） | [`menu-bar/README.md`](../menu-bar/README.md) の「GA の計測」 | ✅ |
 | `menu_item`（`label` が `stage`） | `lib/stage-full-screen-analytics.js`（`containers/stage-header.jsx` から） | 下の「全画面のボタン」 | ✅（`menu_item` と同じ。設定は足していない） |
@@ -179,7 +179,7 @@ PR の本文の「人間の作業」に、次のうち要るものを書く。GT
   ```bash
   claude mcp add --scope local playwright-gtm -- npx -y @playwright/mcp@0.0.86 --browser chrome --isolated
   ```
-  - プロジェクトの `.mcp.json` の `playwright` は、ホストでも headless なので使わない。`tools/host-playwright-mcp.sh`（コンテナの AI がホストの Chrome を使うためのもの）とも別。
+  - プロジェクトの `.mcp.json` の `playwright` は、ホストでも headless なので使わない。`tools/host-playwright-mcp.sh`（画面の確認用）とも別。
   - `--isolated` なので、ログインは毎回人間が行う。GTM・GA4 にログインしたままの Chrome が残らない。
   - 足したら `/mcp` でつなぐ（または Claude Code を起動し直す）。
 - **使うアカウント**: GTM・GA4 の権限があるアカウント（smalruby.jp）。松江市の教育アカウントでは GTM・GA が使えない（「サービスが許可されていません」になる）。

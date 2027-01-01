@@ -5,7 +5,7 @@ const assert = require('node:assert');
 // このテストの置き場は使い捨ての tmpdir にする。
 process.env.AUTOPILOT_STATE_DIR = require('fs').mkdtempSync(require('path').join(require('os').tmpdir(), 'ap-daemon-test-'));
 const {
-    applyMergeProgression, applyClosedReconcile, isIssueClosedAfterRun, applyPrProjection, applyDodHandoffs, runTickOnce,
+    applyMergeProgression, applyClosedReconcile, isIssueClosedAfterRun, triageParentItem, applyPrProjection, applyDodHandoffs, runTickOnce,
     detectStuck, recoverOrphanedWorkers, recoverStalledInFlightWorkers, rememberHandOff, markBlocked, getDirectives, forgetDirectives, populateAssigneeDirectives,
     applyLabelHealing, applyAfterWaitLabels, collectGateContexts, collectHitlAfterWaits, collectStaleWaits,
     applyDecomposeSubIssueSetup,
@@ -208,6 +208,27 @@ test('applyMergeProgression: a failing gh close does not abort the loop (#843)',
         syncFaces: () => {},
     });
     assert.deepEqual(applied, ['i1', 'i2']);
+});
+
+test('triageParentItem: 要るときだけ親を読み、Project の項目を返す。失敗しても run を止めない', async () => {
+    const result = { phase: 'triage', signal: 'done', nextStatus: 'Backlog', nextAiStatus: null, kind: 'Issue' };
+    const calls = [];
+    const deps = (parent) => ({
+        readToken: () => 't',
+        getParentIssueNumber: (repo, n) => { calls.push(n); return parent; },
+        listItems: () => [{ issue: 5706, status: 'In Progress', kind: 'EPIC' }],
+    });
+    const item = { issue: 5762, status: null };
+    assert.equal((await triageParentItem(item, result, makeCfg(), () => {}, deps(5706))).issue, 5706);
+    assert.equal(await triageParentItem(item, result, makeCfg(), () => {}, deps(null)), null);
+    assert.equal(await triageParentItem(item, result, makeCfg(), () => {}, deps(1)), null);
+    calls.length = 0;
+    assert.equal(await triageParentItem(item, { ...result, phase: 'implement' }, makeCfg(), () => {}, deps(5706)), null);
+    assert.deepEqual(calls, []);
+    const logs = [];
+    const failing = { ...deps(5706), getParentIssueNumber: () => { throw new Error('boom'); } };
+    assert.equal(await triageParentItem(item, result, makeCfg(), (m) => logs.push(m), failing), null);
+    assert.match(logs[0], /boom/);
 });
 
 test('isIssueClosedAfterRun: done run on a closed issue -> true; open / non-done / failure -> false (#2540)', async () => {

@@ -551,3 +551,46 @@ describe('relocateLine', () => {
         expect(relocateLine(null, before, before)).toBeNull();
     });
 });
+
+// In a lesson with answers to write, the program stops there instead of going on
+describe('describeViolation (the program stopped)', () => {
+    const divideEvent = (operation) => ({
+        checkId: 'C3',
+        message: 'divisionByZero',
+        blockId: 'divide',
+        stopped: true,
+        values: { operation, left: 100, right: 0, result: 'Infinity' },
+    });
+    const textOf = (event, locale, messages) =>
+        runtimeWarningText(
+            describeViolation({ ...event, stopped: true }, { indexBase: 0, blocks: sayBlocks }),
+            intlOf(locale, messages),
+        );
+
+    test('tells that it stopped, not that it goes on', () => {
+        expect(textOf(listEvent('read', 4, 3), 'ja', ja)).toBe(
+            'A[3]: 添字 3 は範囲の外です。A は要素が 3 個なので、添字は 0 から 2 までです。ここで止まりました。',
+        );
+        expect(textOf(divideEvent('divide'), 'ja', ja)).toBe(
+            '100 / 0: 0 で割ることはできません。ここで止まりました。',
+        );
+    });
+
+    test.each([
+        ['ja', ja, /ここで止まりました。$/, /続け/],
+        ['ja-Hira', jaHira, /ここで とまりました。$/, /つづけ/],
+        ['en', en, /It stopped here\.$/, /goes on/],
+    ])('in %s, for each kind', (locale, messages, stopped, goesOn) => {
+        for (const event of [
+            stringEvent(9),
+            listEvent('read', 4, 3),
+            listEvent('replace', 4, 3),
+            divideEvent('divide'),
+            divideEvent('mod'),
+        ]) {
+            const text = textOf(event, locale, messages);
+            expect(text).toMatch(stopped);
+            expect(text).not.toMatch(goesOn);
+        }
+    });
+});

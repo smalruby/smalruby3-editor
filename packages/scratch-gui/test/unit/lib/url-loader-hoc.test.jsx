@@ -104,10 +104,38 @@ describe('URLLoaderHOC (#972)', () => {
         expect(props.restorePreviousProjectState).toHaveBeenCalledWith(null);
         // ... and must not show the failed target project.
         expect(props.onLoadedUrlProject).not.toHaveBeenCalled();
+        // ... nor take its title (#5952).
+        expect(props.onSetProjectTitle).not.toHaveBeenCalled();
         // The user still gets a message in the (still-open) modal.
         expect(errorCallback).toHaveBeenCalled();
         // The loading UX must clear once the (failed) load settles (#972).
         expect(capturedProps.urlLoaderLoading).toBe(false);
+    });
+
+    test('a project that fails to load into the VM does not change the title (#5952)', async () => {
+        fetchProjectInfo.mockResolvedValue({ project_token: 't' });
+        loadProjectWithChecks.mockImplementationOnce(() => Promise.reject(new Error('bad project')));
+        const props = makeProps({
+            storage: {
+                scratchStorage: {
+                    load: () => Promise.resolve({ data: '{}' }),
+                    AssetType: { Project: 'Project' },
+                    DataFormat: { JSON: 'json' },
+                },
+            },
+        });
+        renderWithIntl(<WrappedComponent {...props} isLoadingUpload={false} />);
+
+        act(() => {
+            capturedProps.onUrlLoaderSubmit(SCRATCH_URL, jest.fn());
+        });
+        await act(async () => {
+            await new Promise((resolve) => setTimeout(resolve, 0));
+        });
+
+        expect(loadProjectWithChecks).toHaveBeenCalledTimes(1);
+        expect(props.restorePreviousProjectState).toHaveBeenCalledWith(null);
+        expect(props.onSetProjectTitle).not.toHaveBeenCalled();
     });
 
     test('exposes urlLoaderLoading=true to the modal while a load is in flight (#972)', () => {

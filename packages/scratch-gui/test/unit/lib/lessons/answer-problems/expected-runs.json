@@ -1,0 +1,412 @@
+{
+    "programs": {
+        "trace-table-l1-table": {
+            "order": "1 2 3 2 3 2 3 2 3 2 3 2 4",
+            "out": ["合計150円"]
+        },
+        "trace-table-l1-count": {
+            "order": "1 2 3 2 3 2 3 2 3 2 3 2 4",
+            "out": ["合計150円"]
+        },
+        "trace-table-l2-table": {
+            "order": "1 2 3 4 2 3 4 2 3 5 6 2 3 5 6 2 3 5 8 2 3 5 8 2 9",
+            "out": ["1200円"]
+        },
+        "trace-table-l2-count": {
+            "order": "1 2 3 4 2 3 4 2 3 5 6 2 3 5 6 2 3 5 8 2 3 5 8 2 9",
+            "out": ["1200円"]
+        },
+        "trace-table-l3-table": {
+            "order": "1 2 3 4 5 6 3 4 5 6 3 4 5 6 7 3 4 5 6 3 4 5 6 3 4 5 6 7 3 4 5 6 3 8",
+            "out": ["7分"]
+        },
+        "trace-table-l3-count": {
+            "order": "1 2 3 4 5 6 3 4 5 6 3 4 5 6 7 3 4 5 6 3 4 5 6 3 4 5 6 7 3 4 5 6 3 8",
+            "out": ["7分"]
+        },
+        "array-index-l1-table": {
+            "order": "1 2 3 4 5 3 4 3 4 3 4 5 3 6",
+            "out": ["5日めの28度"]
+        },
+        "array-index-l2-table": {
+            "order": "1 2 3 4 5 6 3 4 5 3 4 5 6 3 4 5 3 7",
+            "out": ["2回増えた"]
+        },
+        "array-index-l3-table": {
+            "order": "1 2 3 4 5 3 4 5 3 4 5 3 4 5 3 4 5 3 4 5 3 4 5 3",
+            "out": []
+        }
+    },
+    "edits": {
+        "trace-table-l1-edit": {
+            "src": {
+                "order": "1 2 3 2 3 2 3 2 3 2 3 2 4",
+                "out": ["合計150円"]
+            },
+            "answer": {
+                "order": "1 2 3 4 2 3 4 2 3 4 2 3 4 2 3 4 2",
+                "out": ["合計10円", "合計30円", "合計60円", "合計100円", "合計150円"]
+            },
+            "alt0": {
+                "order": "1 2 3 4 2 3 4 2 3 4 2 3 4 2 3 4 2 3 4 2 3 4 2",
+                "out": ["合計10円", "合計30円", "合計60円", "合計100円", "合計150円", "合計210円", "合計280円"]
+            }
+        },
+        "trace-table-l2-edit": {
+            "src": {
+                "order": "1 2 3 4 2 3 4 2 3 4 2 3 4 2 3 5 8 2 3 5 8 2 9",
+                "out": ["1000円"]
+            },
+            "answer": {
+                "order": "1 2 3 4 2 3 4 2 3 5 6 2 3 5 6 2 3 5 8 2 3 5 8 2 9",
+                "out": ["1200円"]
+            },
+            "alt0": {
+                "order": "1 2 3 4 2 3 4 2 3 5 6 2 9",
+                "out": ["800円"]
+            },
+            "alt1": {
+                "order": "1 2 3 4 2 9",
+                "out": ["300円"]
+            }
+        },
+        "trace-table-l3-edit": {
+            "src": {
+                "order": "1 2 3 4 5 6 7 4 5 6 7 4 5 6 7 8 4 5 6 7 4 5 6 7 4 5 6 7 8 4 5 6 7 4 9 10",
+                "out": ["7分", "0回抜いた"]
+            },
+            "answer": {
+                "order": "1 2 3 4 5 6 7 4 5 6 7 4 5 6 7 8 9 4 5 6 7 4 5 6 7 4 5 6 7 8 9 4 5 6 7 4 10 11",
+                "out": ["7分", "2回抜いた"]
+            },
+            "alt0": {
+                "order": "1 2 3 4 5 6 7 4 5 6 7 4 5 6 7 8 9 4 5 6 7 4 5 6 7 4 5 6 7 8 9 4 5 6 7 4 5 6 7 4 5 6 7 8 9 4 10 11",
+                "out": ["9分", "3回抜いた"]
+            }
+        },
+        "array-index-l1-edit": {
+            "src": {
+                "order": "1 2 3 4 5 3 4 3 4 3 4 3 6",
+                "out": ["2日めの27度"]
+            },
+            "answer": {
+                "order": "1 2 3 4 5 3 4 3 4 5 3 4 3 6",
+                "out": ["4日めの27度"]
+            },
+            "alt0": {
+                "order": "1 2 3 4 3 4 5 3 4 3 4 5 3 6",
+                "out": ["5日めの30度"]
+            },
+            "alt1": {
+                "order": "1 2 3 4 3 4 3 4 5 3 4 3 6",
+                "out": ["4日めの29度"]
+            },
+            "alt2": {
+                "order": "1 2 3 4 5 3 4 3 4 3 4 3 6",
+                "out": ["2日めの27度"]
+            },
+            "alt3": {
+                "order": "1 2 3 4 3 4 3 4 3 4 3 6",
+                "out": ["1日めの30度"]
+            }
+        },
+        "array-index-l2-edit": {
+            "src": {
+                "order": "1 2 3 4",
+                "out": [],
+                "stop": 4
+            },
+            "answer": {
+                "order": "1 2 3 4 5 6 3 4 5 3 4 5 6 3 4 5 3 7",
+                "out": ["2回増えた"]
+            },
+            "alt0": {
+                "order": "1 2 3 4 5 6 3 4 5 6 3 4 5 6 3 4 5 6 3 7",
+                "out": ["4回増えた"]
+            },
+            "alt1": {
+                "order": "1 2 3 4 5 3 4 5 3 4 5 3 4 5 6 3 7",
+                "out": ["1回増えた"]
+            }
+        },
+        "array-index-l3-edit": {
+            "src": {
+                "order": "1 2 3 4 5 4 5 4 5 4 5 4 5 4 5 4 5 4 6",
+                "out": ["売り上げ0円"]
+            },
+            "answer": {
+                "order": "1 2 3 4 5 6 4 5 6 4 5 6 4 5 6 4 5 6 4 5 6 4 5 6 4 7",
+                "out": ["売り上げ3000円"]
+            },
+            "alt0": {
+                "order": "1 2 3 4 5 6 4 5 6 4 5 6 4 5 6 4 5 6 4 5 6 4 5 6 4 7",
+                "out": ["売り上げ3700円"]
+            }
+        }
+    },
+    "blanks": {
+        "trace-table-l2-blank": {
+            "i > 1000 | ryoukin - 1000": "1200円",
+            "i > 1000 | 1000": "1200円",
+            "i > 1000 | i": "1200円",
+            "i > 1000 | ryoukin + 1000": "1200円",
+            "ryoukin > 1000 | ryoukin - 1000": "200円",
+            "ryoukin > 1000 | 1000": "1000円",
+            "ryoukin > 1000 | i": "7円",
+            "ryoukin > 1000 | ryoukin + 1000": "2200円",
+            "ryoukin < 1000 | ryoukin - 1000": "1200円",
+            "ryoukin < 1000 | 1000": "1200円",
+            "ryoukin < 1000 | i": "1200円",
+            "ryoukin < 1000 | ryoukin + 1000": "1200円",
+            "ryoukin == 1000 | ryoukin - 1000": "1200円",
+            "ryoukin == 1000 | 1000": "1200円",
+            "ryoukin == 1000 | i": "1200円",
+            "ryoukin == 1000 | ryoukin + 1000": "1200円"
+        },
+        "array-index-l1-blank": {
+            "Kion[i - 1] | Kion[i] | ichiban": "最低23度",
+            "Kion[i - 1] | Kion[i] | Kion[i]": 6,
+            "Kion[i - 1] | Kion[i] | Kion[ichiban]": 6,
+            "Kion[i - 1] | Kion[i] | i": "最低6度",
+            "Kion[i - 1] | i | ichiban": "最低5度",
+            "Kion[i - 1] | i | Kion[i]": 6,
+            "Kion[i - 1] | i | Kion[ichiban]": "最低23度",
+            "Kion[i - 1] | i | i": "最低6度",
+            "Kion[i - 1] | ichiban | ichiban": "最低1度",
+            "Kion[i - 1] | ichiban | Kion[i]": 6,
+            "Kion[i - 1] | ichiban | Kion[ichiban]": "最低24度",
+            "Kion[i - 1] | ichiban | i": "最低6度",
+            "Kion[i - 1] | Kion[ichiban] | ichiban": 5,
+            "Kion[i - 1] | Kion[ichiban] | Kion[i]": 5,
+            "Kion[i - 1] | Kion[ichiban] | Kion[ichiban]": 5,
+            "Kion[i - 1] | Kion[ichiban] | i": 5,
+            "Kion[ichiban] | Kion[i] | ichiban": 4,
+            "Kion[ichiban] | Kion[i] | Kion[i]": 4,
+            "Kion[ichiban] | Kion[i] | Kion[ichiban]": 4,
+            "Kion[ichiban] | Kion[i] | i": 4,
+            "Kion[ichiban] | i | ichiban": "最低3度",
+            "Kion[ichiban] | i | Kion[i]": 6,
+            "Kion[ichiban] | i | Kion[ichiban]": "最低22度",
+            "Kion[ichiban] | i | i": "最低6度",
+            "Kion[ichiban] | ichiban | ichiban": "最低1度",
+            "Kion[ichiban] | ichiban | Kion[i]": 6,
+            "Kion[ichiban] | ichiban | Kion[ichiban]": "最低24度",
+            "Kion[ichiban] | ichiban | i": "最低6度",
+            "Kion[ichiban] | Kion[ichiban] | ichiban": 4,
+            "Kion[ichiban] | Kion[ichiban] | Kion[i]": 4,
+            "Kion[ichiban] | Kion[ichiban] | Kion[ichiban]": 4,
+            "Kion[ichiban] | Kion[ichiban] | i": 4,
+            "ichiban | Kion[i] | ichiban": "最低1度",
+            "ichiban | Kion[i] | Kion[i]": 6,
+            "ichiban | Kion[i] | Kion[ichiban]": "最低24度",
+            "ichiban | Kion[i] | i": "最低6度",
+            "ichiban | i | ichiban": "最低1度",
+            "ichiban | i | Kion[i]": 6,
+            "ichiban | i | Kion[ichiban]": "最低24度",
+            "ichiban | i | i": "最低6度",
+            "ichiban | ichiban | ichiban": "最低1度",
+            "ichiban | ichiban | Kion[i]": 6,
+            "ichiban | ichiban | Kion[ichiban]": "最低24度",
+            "ichiban | ichiban | i": "最低6度",
+            "ichiban | Kion[ichiban] | ichiban": "最低1度",
+            "ichiban | Kion[ichiban] | Kion[i]": 6,
+            "ichiban | Kion[ichiban] | Kion[ichiban]": "最低24度",
+            "ichiban | Kion[ichiban] | i": "最低6度",
+            "Kion[1] | Kion[i] | ichiban": "最低23度",
+            "Kion[1] | Kion[i] | Kion[i]": 6,
+            "Kion[1] | Kion[i] | Kion[ichiban]": 6,
+            "Kion[1] | Kion[i] | i": "最低6度",
+            "Kion[1] | i | ichiban": "最低5度",
+            "Kion[1] | i | Kion[i]": 6,
+            "Kion[1] | i | Kion[ichiban]": "最低23度",
+            "Kion[1] | i | i": "最低6度",
+            "Kion[1] | ichiban | ichiban": "最低1度",
+            "Kion[1] | ichiban | Kion[i]": 6,
+            "Kion[1] | ichiban | Kion[ichiban]": "最低24度",
+            "Kion[1] | ichiban | i": "最低6度",
+            "Kion[1] | Kion[ichiban] | ichiban": 5,
+            "Kion[1] | Kion[ichiban] | Kion[i]": 5,
+            "Kion[1] | Kion[ichiban] | Kion[ichiban]": 5,
+            "Kion[1] | Kion[ichiban] | i": 5
+        },
+        "array-index-l2-blank": {
+            "Hosu[1] | Hosu[i] | i": "0日めに0千歩増えた",
+            "Hosu[1] | Hosu[i] | i - 1": "0日めに0千歩増えた",
+            "Hosu[1] | Hosu[i] | saidai": "0日めに0千歩増えた",
+            "Hosu[1] | Hosu[i] | Hosu[i]": "0日めに0千歩増えた",
+            "Hosu[1] | Hosu[i - 1] | i": "0日めに0千歩増えた",
+            "Hosu[1] | Hosu[i - 1] | i - 1": "0日めに0千歩増えた",
+            "Hosu[1] | Hosu[i - 1] | saidai": "0日めに0千歩増えた",
+            "Hosu[1] | Hosu[i - 1] | Hosu[i]": "0日めに0千歩増えた",
+            "Hosu[1] | i | i": "0日めに0千歩増えた",
+            "Hosu[1] | i | i - 1": "0日めに0千歩増えた",
+            "Hosu[1] | i | saidai": "0日めに0千歩増えた",
+            "Hosu[1] | i | Hosu[i]": "0日めに0千歩増えた",
+            "Hosu[1] | Hosu[i] - Hosu[i - 1] | i": "0日めに0千歩増えた",
+            "Hosu[1] | Hosu[i] - Hosu[i - 1] | i - 1": "0日めに0千歩増えた",
+            "Hosu[1] | Hosu[i] - Hosu[i - 1] | saidai": "0日めに0千歩増えた",
+            "Hosu[1] | Hosu[i] - Hosu[i - 1] | Hosu[i]": "0日めに0千歩増えた",
+            "Hosu[i - 1] | Hosu[i] | i": "3日めに9千歩増えた",
+            "Hosu[i - 1] | Hosu[i] | i - 1": "2日めに9千歩増えた",
+            "Hosu[i - 1] | Hosu[i] | saidai": "9日めに9千歩増えた",
+            "Hosu[i - 1] | Hosu[i] | Hosu[i]": "9日めに9千歩増えた",
+            "Hosu[i - 1] | Hosu[i - 1] | i": "3日めに4千歩増えた",
+            "Hosu[i - 1] | Hosu[i - 1] | i - 1": "2日めに4千歩増えた",
+            "Hosu[i - 1] | Hosu[i - 1] | saidai": "4日めに4千歩増えた",
+            "Hosu[i - 1] | Hosu[i - 1] | Hosu[i]": "9日めに4千歩増えた",
+            "Hosu[i - 1] | i | i": "3日めに3千歩増えた",
+            "Hosu[i - 1] | i | i - 1": "2日めに3千歩増えた",
+            "Hosu[i - 1] | i | saidai": "3日めに3千歩増えた",
+            "Hosu[i - 1] | i | Hosu[i]": "9日めに3千歩増えた",
+            "Hosu[i - 1] | Hosu[i] - Hosu[i - 1] | i": "3日めに5千歩増えた",
+            "Hosu[i - 1] | Hosu[i] - Hosu[i - 1] | i - 1": "2日めに5千歩増えた",
+            "Hosu[i - 1] | Hosu[i] - Hosu[i - 1] | saidai": "5日めに5千歩増えた",
+            "Hosu[i - 1] | Hosu[i] - Hosu[i - 1] | Hosu[i]": "9日めに5千歩増えた",
+            "saidai | Hosu[i] | i": "3日めに9千歩増えた",
+            "saidai | Hosu[i] | i - 1": "2日めに9千歩増えた",
+            "saidai | Hosu[i] | saidai": "9日めに9千歩増えた",
+            "saidai | Hosu[i] | Hosu[i]": "9日めに9千歩増えた",
+            "saidai | Hosu[i - 1] | i": "2日めに12千歩増えた",
+            "saidai | Hosu[i - 1] | i - 1": "1日めに12千歩増えた",
+            "saidai | Hosu[i - 1] | saidai": "12日めに12千歩増えた",
+            "saidai | Hosu[i - 1] | Hosu[i]": "4日めに12千歩増えた",
+            "saidai | i | i": "4日めに4千歩増えた",
+            "saidai | i | i - 1": "3日めに4千歩増えた",
+            "saidai | i | saidai": "4日めに4千歩増えた",
+            "saidai | i | Hosu[i]": "11日めに4千歩増えた",
+            "saidai | Hosu[i] - Hosu[i - 1] | i": "5日めに-3千歩増えた",
+            "saidai | Hosu[i] - Hosu[i - 1] | i - 1": "4日めに-3千歩増えた",
+            "saidai | Hosu[i] - Hosu[i - 1] | saidai": "-3日めに-3千歩増えた",
+            "saidai | Hosu[i] - Hosu[i - 1] | Hosu[i]": "8日めに-3千歩増えた",
+            "i - 1 | Hosu[i] | i": "3日めに9千歩増えた",
+            "i - 1 | Hosu[i] | i - 1": "2日めに9千歩増えた",
+            "i - 1 | Hosu[i] | saidai": "9日めに9千歩増えた",
+            "i - 1 | Hosu[i] | Hosu[i]": "9日めに9千歩増えた",
+            "i - 1 | Hosu[i - 1] | i": "2日めに12千歩増えた",
+            "i - 1 | Hosu[i - 1] | i - 1": "1日めに12千歩増えた",
+            "i - 1 | Hosu[i - 1] | saidai": "12日めに12千歩増えた",
+            "i - 1 | Hosu[i - 1] | Hosu[i]": "4日めに12千歩増えた",
+            "i - 1 | i | i": "4日めに4千歩増えた",
+            "i - 1 | i | i - 1": "3日めに4千歩増えた",
+            "i - 1 | i | saidai": "4日めに4千歩増えた",
+            "i - 1 | i | Hosu[i]": "11日めに4千歩増えた",
+            "i - 1 | Hosu[i] - Hosu[i - 1] | i": "4日めに2千歩増えた",
+            "i - 1 | Hosu[i] - Hosu[i - 1] | i - 1": "3日めに2千歩増えた",
+            "i - 1 | Hosu[i] - Hosu[i - 1] | saidai": "2日めに2千歩増えた",
+            "i - 1 | Hosu[i] - Hosu[i - 1] | Hosu[i]": "11日めに2千歩増えた"
+        },
+        "array-index-l3-blank": {
+            "i | Kazu[1] | ichiban": 6,
+            "i | Kazu[1] | Kazu[ichiban]": 6,
+            "i | Kazu[1] | Namae[ichiban]": 6,
+            "i | Kazu[1] | Namae[s]": 6,
+            "i | Kazu[ichiban] | ichiban": 6,
+            "i | Kazu[ichiban] | Kazu[ichiban]": 6,
+            "i | Kazu[ichiban] | Namae[ichiban]": 6,
+            "i | Kazu[ichiban] | Namae[s]": 6,
+            "i | Kazu[s - 1] | ichiban": 6,
+            "i | Kazu[s - 1] | Kazu[ichiban]": 6,
+            "i | Kazu[s - 1] | Namae[ichiban]": 6,
+            "i | Kazu[s - 1] | Namae[s]": 6,
+            "i | Chumon[s] | ichiban": 6,
+            "i | Chumon[s] | Kazu[ichiban]": 6,
+            "i | Chumon[s] | Namae[ichiban]": 6,
+            "i | Chumon[s] | Namae[s]": 6,
+            "s | Kazu[1] | ichiban": "1位は4",
+            "s | Kazu[1] | Kazu[ichiban]": "1位は2",
+            "s | Kazu[1] | Namae[ichiban]": "1位はラーメン",
+            "s | Kazu[1] | Namae[s]": 11,
+            "s | Kazu[ichiban] | ichiban": "1位は2",
+            "s | Kazu[ichiban] | Kazu[ichiban]": "1位は3",
+            "s | Kazu[ichiban] | Namae[ichiban]": "1位はうどん",
+            "s | Kazu[ichiban] | Namae[s]": 11,
+            "s | Kazu[s - 1] | ichiban": "1位は4",
+            "s | Kazu[s - 1] | Kazu[ichiban]": "1位は2",
+            "s | Kazu[s - 1] | Namae[ichiban]": "1位はラーメン",
+            "s | Kazu[s - 1] | Namae[s]": 11,
+            "s | Chumon[s] | ichiban": "1位は1",
+            "s | Chumon[s] | Kazu[ichiban]": "1位は1",
+            "s | Chumon[s] | Namae[ichiban]": "1位はカレー",
+            "s | Chumon[s] | Namae[s]": 11,
+            "Chumon[s] | Kazu[1] | ichiban": "1位は4",
+            "Chumon[s] | Kazu[1] | Kazu[ichiban]": "1位は3",
+            "Chumon[s] | Kazu[1] | Namae[ichiban]": "1位はラーメン",
+            "Chumon[s] | Kazu[1] | Namae[s]": 11,
+            "Chumon[s] | Kazu[ichiban] | ichiban": "1位は4",
+            "Chumon[s] | Kazu[ichiban] | Kazu[ichiban]": "1位は3",
+            "Chumon[s] | Kazu[ichiban] | Namae[ichiban]": "1位はラーメン",
+            "Chumon[s] | Kazu[ichiban] | Namae[s]": 11,
+            "Chumon[s] | Kazu[s - 1] | ichiban": "1位は4",
+            "Chumon[s] | Kazu[s - 1] | Kazu[ichiban]": "1位は3",
+            "Chumon[s] | Kazu[s - 1] | Namae[ichiban]": "1位はラーメン",
+            "Chumon[s] | Kazu[s - 1] | Namae[s]": 11,
+            "Chumon[s] | Chumon[s] | ichiban": "1位は1",
+            "Chumon[s] | Chumon[s] | Kazu[ichiban]": "1位は0",
+            "Chumon[s] | Chumon[s] | Namae[ichiban]": "1位はカレー",
+            "Chumon[s] | Chumon[s] | Namae[s]": 11,
+            "ichiban | Kazu[1] | ichiban": 6,
+            "ichiban | Kazu[1] | Kazu[ichiban]": 6,
+            "ichiban | Kazu[1] | Namae[ichiban]": 6,
+            "ichiban | Kazu[1] | Namae[s]": 6,
+            "ichiban | Kazu[ichiban] | ichiban": 6,
+            "ichiban | Kazu[ichiban] | Kazu[ichiban]": 6,
+            "ichiban | Kazu[ichiban] | Namae[ichiban]": 6,
+            "ichiban | Kazu[ichiban] | Namae[s]": 6,
+            "ichiban | Kazu[s - 1] | ichiban": 6,
+            "ichiban | Kazu[s - 1] | Kazu[ichiban]": 6,
+            "ichiban | Kazu[s - 1] | Namae[ichiban]": 6,
+            "ichiban | Kazu[s - 1] | Namae[s]": 6,
+            "ichiban | Chumon[s] | ichiban": 6,
+            "ichiban | Chumon[s] | Kazu[ichiban]": 6,
+            "ichiban | Chumon[s] | Namae[ichiban]": 6,
+            "ichiban | Chumon[s] | Namae[s]": 6
+        }
+    },
+    "tables": {
+        "trace-table-l1-table": [
+            [1, 10],
+            [2, 30],
+            [3, 60],
+            [4, 100],
+            [5, 150]
+        ],
+        "trace-table-l2-table": [
+            [1, 300],
+            [2, 600],
+            [3, 800],
+            [4, 1000],
+            [5, 1100],
+            [6, 1200]
+        ],
+        "trace-table-l3-table": [
+            [1, 12],
+            [2, 24],
+            [3, 31],
+            [4, 43],
+            [5, 55],
+            [6, 62],
+            [7, 74]
+        ],
+        "array-index-l1-table": [
+            [2, 27, 2, 27],
+            [3, 25, 2, 27],
+            [4, 26, 2, 27],
+            [5, 28, 5, 28]
+        ],
+        "array-index-l2-table": [
+            [2, 5, 3, 2, 1],
+            [3, 4, 5, -1, 1],
+            [4, 8, 4, 4, 2],
+            [5, 6, 8, -2, 2]
+        ],
+        "array-index-l3-table": [
+            [1, 2, 0, 1, 0, 0],
+            [2, 4, 0, 1, 0, 1],
+            [3, 2, 0, 2, 0, 1],
+            [4, 3, 0, 2, 1, 1],
+            [5, 4, 0, 2, 1, 2],
+            [6, 2, 0, 3, 1, 2],
+            [7, 1, 1, 3, 1, 2]
+        ]
+    }
+}

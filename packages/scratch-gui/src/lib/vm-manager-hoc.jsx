@@ -10,6 +10,9 @@ import {setProjectUnchanged} from '../reducers/project-changed';
 // === Smalruby: Start of koshien mock config wiring ===
 import {wireKoshienMockConfig} from './koshien-mock-config';
 // === Smalruby: End of koshien mock config wiring ===
+// === Smalruby: Start of hold saving while loading ===
+import {holdSavingWhile} from './project-loader-utils';
+// === Smalruby: End of hold saving while loading ===
 import {
     LoadingStates,
     getIsLoadingWithId,
@@ -59,7 +62,10 @@ const vmManagerHOC = function (WrappedComponent) {
             }
         }
         loadProject () {
-            return this.props.vm.loadProject(this.props.projectData)
+            // === Smalruby: Start of hold saving while loading ===
+            // Upstream: return this.props.vm.loadProject(this.props.projectData)
+            return holdSavingWhile(this.props.vm, () => this.props.vm.loadProject(this.props.projectData))
+            // === Smalruby: End of hold saving while loading ===
                 .then(() => {
                     this.props.onLoadedProject(this.props.loadingState, this.props.canSave);
                     // Wrap in a setTimeout because skin loading in

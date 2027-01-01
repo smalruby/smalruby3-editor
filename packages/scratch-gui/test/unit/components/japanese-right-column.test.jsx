@@ -3,7 +3,7 @@
 // console, and the sprites and backdrops behind a strip
 // (docs/design-system/code-tab.md「コンソールを出しているときの右の列」).
 import '@testing-library/jest-dom';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import PropTypes from 'prop-types';
 import React, { useState } from 'react';
 import { IntlProvider } from 'react-intl';
@@ -13,6 +13,7 @@ import {
     mergeJapaneseRightColumnProps,
 } from '../../../src/components/japanese-right-column/japanese-right-column.jsx';
 import { SmalrubyConsoleButton } from '../../../src/components/smalruby-console/smalruby-console-button.jsx';
+import { publishLessonProgram } from '../../../src/lib/lessons/answer-problems/lesson-program';
 import { releaseButtonFocus } from '../../../src/lib/release-button-focus.js';
 import en from '../../../src/locales/en';
 import { withCutText } from '../../helpers/cut-text';
@@ -41,6 +42,15 @@ describe('JapaneseRightColumn', () => {
         // The column keeps the width of the stage with its borders while the console is shown in its
         // place, so the green flag and the strip do not move when it is shown or hidden (B22 of #1731)
         expect(screen.getByTestId('smalruby-console-slot').style.width).toBe('calc(480px + 0.125rem)');
+    });
+
+    test('gives the place of the console to the answers of a lesson, and takes it back', () => {
+        renderColumn({ consoleVisible: true });
+        act(() => publishLessonProgram({ id: 'x' }));
+        expect(screen.queryByTestId('smalruby-console-slot')).toBeNull();
+        expect(screen.queryByTestId('japanese-right-column-strip')).toBeNull();
+        act(() => publishLessonProgram(null));
+        expect(screen.getByTestId('smalruby-console-slot')).toBeInTheDocument();
     });
 
     test('opens the sprites and backdrops in place, and closes them again', () => {
