@@ -297,7 +297,7 @@ autopilot が EPIC を Release Check にし、観点のコメント（`<!-- auto
    ```
    - HTTP 200 で返事が `ok: true`（`nextPhase` は `release-check`）なら渡せた。daemon が 🙋 を外し、release-check の worker が確認ページの答えを読む。
    - daemon が動いていない（合言葉のファイルが無い・つながらない）・断られた（`ok: false`・HTTP 4xx / 5xx）ときは、
-     これまでどおり人間に頼む: 「#<EPIC> の行の『答えを AI に渡す』（主ボタン『確認ページを開く』の右）を押してください」。
+     これまでどおり人間に頼む: 「#<EPIC> の行の『答えを AI に渡す』（主ボタン『確かめる』の右）を押してください」。
      断られた理由（`error` の文）を添える。
 5. 人間に報告する。渡せたときは「答えを AI に渡しました」と書き、次の人間の操作を添える:
    全部 OK なら、release-check の worker が確かめ、daemon が topic → develop の PR の draft を外す。AI は結果のコメント
@@ -320,6 +320,9 @@ autopilot が EPIC を Release Check にし、観点のコメント（`<!-- auto
 3. **載せる**: `upload_asset` で確認ページに上げる（1 回に 25 枚まで）。返る `opaque_id` を `asset` に使う。
    ページが古いテンプレート（データに `shotsDoc` が無い）なら、画面は出ない。そのときは `node tools/autopilot/bin/release-page-render.js`
    で同じ観点からページを作り直し、同じ artifact に publish する（worker の手順の「確認ページ」と同じ。`lead` だけを足す）。
+   **モニターの確認の画面にも置く**（#6075。作業机の［確かめる］で、合意した絵の隣に並ぶ）。同じ画を、消す前に足す:
+   `tools/autopilot/bin/release-shots add --issue <EPIC> --round N --version <topic → develop の PR の headRefOid> --point R1 --caption "<何を見るか>" <画のパス>`。
+   同じ版で撮り直したときは `--replace`。撮れない観点は `release-shots missing … --reason "<訳>"`。直したあとは、変わった観点だけを新しい版で撮って足す。
 4. **書く**: `shots/round-N` を `db_get` で読み、観点の画面を足して `db_write`（`ifVersion` は直前の版）。書く前に
    `normalizeReleaseShots(<文書>, N)` が `ok: true` になることを確かめる。
 

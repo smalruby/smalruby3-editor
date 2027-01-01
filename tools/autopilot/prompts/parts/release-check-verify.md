@@ -41,6 +41,17 @@
    - **観点を 1 つ確かめるごとに、判定を `tmp/release-check-ai-answer-$N.json` に書き足す**（0a の安全な区切り）。書き始めるとき、
      ファイルが無い・`round` がこの round と違う・`status` が `"submitted"` なら、
      `{"schema":1,"round":<この round>,"status":"draft","results":[],"decisions":[],"comment":""}` で作り直す（前の round の結果に足さない）。
+   - **画面の観点は、判定に使った画面を撮って置き場に足す**（モニターの確認の画面で、合意した絵の隣に並ぶ。#6075）。
+     合意した絵と同じ所・同じ大きさで撮る。秘密の値・実在の人の名前を写さない。撮れなかった観点は `missing` で訳を書く（音だけの観点も「音の観点なので絵は無い」と書く）:
+
+     ```bash
+     SHOTS="${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/release-shots
+     HEAD_SHA=$(bin/bot-gh pr view "$PR" --repo "$REPO" --json headRefOid -q .headRefOid)
+     "$SHOTS" add --issue "$N" --round <round> --version "$HEAD_SHA" --point R1 --caption "<何を見るか>" --replace tmp/<撮った画面>.png
+     "$SHOTS" missing --issue "$N" --round <round> --version "$HEAD_SHA" --point R2 --reason "<撮れていない訳>"
+     ```
+
+     失敗しても確かめは止めず、`comment` に「画面を置けなかった」と書く。
    - 道具は **headless の Playwright だけ**（Playwright MCP・ホストの Chrome は使わない）。1 つの画面なら
      `"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/pw-check`、操作が続くなら `tmp/release-check-verify-$N.js` に Playwright のスクリプトを書いて `node` で流す
      （`require('playwright')` は monorepo の node_modules から解ける。1 つのブラウザで通し、終わったら閉じる）。

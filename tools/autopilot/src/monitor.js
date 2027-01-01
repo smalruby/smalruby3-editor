@@ -58,6 +58,7 @@ const { ASSIST_CLIENT_FNS } = require('./monitor-assist');
 // ホストですること（#6032）
 const { HOST_CLIENT_FNS } = require('./monitor-host');
 const { HOST_CSS, HOST_MODAL_HTML, HOST_SCRIPT, HOST_EVENTS } = require('./monitor-host-view');
+const { RELEASE_VIEW_CSS, RELEASE_VIEW_HTML, RELEASE_VIEW_SCRIPT, RELEASE_VIEW_EVENTS } = require('./monitor-release-view');
 // 確かめが通ったマージの行の注意の印（#4529）
 const { RELEASE_MERGE_CLIENT_FNS } = require('./release-merge');
 
@@ -746,7 +747,7 @@ ${TOKEN_META_EMPTY}
                        color: var(--ap-ink); padding: 6px 10px; font: inherit; font-size: var(--ap-font-md); resize: vertical; box-sizing: border-box; }
   #relmodal #relnote { min-height: 80px; }
   #relmodal .acts { justify-content: flex-end; }
-${DESK_CSS}${HOST_CSS}${FLOW_CSS}${LEARN_TASKS_CSS}</style></head><body>
+${DESK_CSS}${HOST_CSS}${RELEASE_VIEW_CSS}${FLOW_CSS}${LEARN_TASKS_CSS}</style></head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
   <linearGradient id="goGrad" x1="0" y1="0" x2="1" y2="1">
     <stop offset="0" style="stop-color:var(--ap-go-1)"/><stop offset=".35" style="stop-color:var(--ap-go-2)"/>
@@ -877,6 +878,7 @@ ${DESK_CSS}${HOST_CSS}${FLOW_CSS}${LEARN_TASKS_CSS}</style></head><body>
   </div>
 </div></div>
 ${HOST_MODAL_HTML}
+${RELEASE_VIEW_HTML}
 <div id="relmodal" data-testid="release-modal"><div class="mbox" role="dialog" aria-modal="true" aria-labelledby="reltitle">
   <div class="mbox-h"><h3 id="reltitle">確認の結果を書く</h3><button type="button" class="ibtn" id="relclose">✕ 閉じる</button></div>
   <div class="body">
@@ -1923,6 +1925,7 @@ async function assistAction(act, issue, t) {
 }
 ${DESK_SCRIPT}
 ${HOST_SCRIPT}
+${RELEASE_VIEW_SCRIPT}
 ${FLOW_SCRIPT}
 // ---- 探す欄（#2601）: Issues と「作業机」を同じ文字で絞りこむ ----
 const findQuery = () => document.getElementById('q').value;
@@ -2361,8 +2364,10 @@ function openRowMenu(anchor, issue) {
     entries.push({ label: PR_KIND_ICON[p.kind] + ' PR#' + p.number, note: p.kind, href: repoUrl + '/pull/' + p.number });
   }
   if (running.indexOf(issue) >= 0) entries.push({ label: 'worker の log を見る', act: () => openLog(issue) });
-  // 全部 OK で「GitHub で Approve してマージする」が主ボタンになった EPIC でも、確認ページへ戻れるようにする（#2544）
-  if (it.releaseMerge && it.releasePageUrl && it.status !== 'Blocked') entries.push({ label: '📄 確認ページを開く', href: it.releasePageUrl });
+  // 確認が始まっていれば、だれの番でも（AI が確かめ中・全部 OK のあとでも）画面と、claude.ai の確認ページを見られるようにする（#2544・#6075）
+  if (it.aiStatus === 'Release Check' && it.releasePageUrl) {
+    entries.push({ label: '🖼 確認の画面を開く', act: () => openReleaseView(issue) }, { label: '📄 確認ページを開く', note: 'claude.ai', href: it.releasePageUrl });
+  }
   // 確かめが通らなかった EPIC は、直ったあとにもう一度確かめる（#3259）
   const mw = findForYou(issue);
   if (mw && mw.act === 'merge-epic' && mergeCheckOf(mw) && !mergeCheckOf(mw).ok) {
@@ -2376,7 +2381,7 @@ function openRowMenu(anchor, issue) {
   const wait = (lastInbox.waits || []).find((w) => w.issue === issue);
   // 設計の順番を待つ EPIC に、いままで作業机で出していたボタン（#6030・M11）。下に同じ項目が出るものは重ねない
   const kept = (lastDesk.kept || {})[issue];
-  if (kept && !(wait && wait.release && (kept.act === 'release' || kept.url === it.releasePageUrl))) {
+  if (kept && !(wait && wait.release && (kept.act === 'release' || kept.act === 'review'))) {
     entries.push({ label: kept.button, note: kept.act === 'close-epic' ? 'マージ済み' : '設計の前の続き', act: () => {
       if (kept.act === 'merge-epic') { checkMergeEpic(kept, null, true); return; } // 作業机に行が無いので、結果はトーストで伝える
       doForYou(issue, null, kept);
@@ -2384,7 +2389,6 @@ function openRowMenu(anchor, issue) {
   }
   // 確認ページ（#2474）で答えを送ったあと、🙋 を外して AI に読ませる。ダイアログは確認ページが開けないときの予備
   if (wait && wait.release && it.releasePageUrl) {
-    entries.push({ label: '📄 確認ページを開く', href: it.releasePageUrl });
     entries.push({ label: '✨ 確認ページの答えを AI に渡す', note: '🙋 を外す', act: () => delegateIssue(issue) });
   }
   // 人間の回のリリース確認を、新しい決まりの AI の回からやり直す（#3944）。まだ送っていない確認ページの答えは使わない
@@ -2431,6 +2435,7 @@ async function doForYou(issue, btn, row) {
   if (!w) { rerender(); return; }
   const wurl = w.url ? safeHref(w.url) : '#'; // 作業机の行き先も https だけ（#2903）
   if (w.act === 'open' && wurl !== '#') window.open(wurl, '_blank', 'noopener');
+  else if (w.act === 'review') openReleaseView(issue);
   else if (w.act === 'release') { if (wurl !== '#') window.open(wurl, '_blank', 'noopener'); openRelease(issue); }
   else if (w.act === 'answer') { openQuestion = (w.targets && w.targets[0]) || issue; lastQuestionsHtml = ''; }
   else if (w.act === 'resolve') {
@@ -3151,11 +3156,12 @@ function findFromHash() {
   if (lastBoard) { renderInbox(lastBoard); renderBoard(lastBoard); }
 }
 ${HOST_EVENTS}
+${RELEASE_VIEW_EVENTS}
 findFromHash();
 window.addEventListener('hashchange', findFromHash);
 // 数字キー 1〜4: 欄へ移る（入力欄の中・⌘/Ctrl/Alt との組み合わせでは効かない）
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') { closeDaemonLogTip(); titleTipEvent({ type: 'escape' }); closeFailureRequest(); closeFix(); closeRelease(); closeHostGuide(); closeModal(); closeUpdateModal(); closeApiUsage(); closeUsagePop(); closePrMenu(); closeMenus(); closeDrawer(); return; }
+  if (e.key === 'Escape') { closeDaemonLogTip(); titleTipEvent({ type: 'escape' }); closeFailureRequest(); closeFix(); closeRelease(); closeReleaseView(); closeHostGuide(); closeModal(); closeUpdateModal(); closeApiUsage(); closeUsagePop(); closePrMenu(); closeMenus(); closeDrawer(); return; }
   const tag = (e.target.tagName || '').toLowerCase();
   const inInput = tag === 'input' || tag === 'textarea' || tag === 'select' || Boolean(e.target.isContentEditable);
   // 「/」で探す欄へ（入力欄の外・⌘ / Ctrl / Alt なし。⌘K はブラウザと重なるので使わない）

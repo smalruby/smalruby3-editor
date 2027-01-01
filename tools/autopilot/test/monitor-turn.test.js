@@ -37,7 +37,7 @@ test('確かめ中 → 直し中 → 人間の番。AI の番のあいだは答�
     assert.strictEqual(b.desk.count, 0);
     assert.strictEqual(b.card(3).now, 'AI が直し中（PR #6008）');
     const c = show([E(3)]);
-    assert.deepStrictEqual([c.rows[0].button, c.card(3).who], ['確認ページを開く', 'human'], '印が無ければ、いまと同じ');
+    assert.deepStrictEqual([c.rows[0].button, c.card(3).who], ['確かめる', 'human'], '印が無ければ、いまと同じ');
 });
 
 test('確かめ中でも、子が人間の番なら子を出す（D6）。EPIC への質問も隠さない', () => {
@@ -92,7 +92,7 @@ test('合意の行が無い Backlog の EPIC は、作り終わっていても�
     const m = show([E(5040, { status: 'Backlog', agreed: false })]);
     assert.deepStrictEqual([m.desk.count, m.card(5040).stage, m.card(5040).who], [0, 0, 'wait']);
     const w = m.fy.sections.flatMap((s) => s.rows)[0];
-    assert.strictEqual(w.kept.button, '確認ページを開く', '⋯ から使えるまま');
+    assert.strictEqual(w.kept.button, '確かめる', '⋯ から使えるまま');
     assert.deepStrictEqual([turnsOf(m.its)[5040].key, turnsOf(m.its)[5040].label], ['idle', '設計待ち']);
     // 子が人間の番なら、子の行は残す
     const k = show([E(5040, { status: 'Backlog', agreed: false }), K(51, 5040)]);

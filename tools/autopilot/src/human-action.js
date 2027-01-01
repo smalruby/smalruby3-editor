@@ -265,9 +265,10 @@ function humanAction(it, ctx) {
         // 確認ページ（#2474）があれば、プレビュー・観点・決定待ちを 1 枚で見て答えを送る
         // 答えを送ったあとの「AI に渡す」は、行の 2 つ目のボタン（secondary）にも出す（#3267。⋯ の項目と同じ 🙋 を外す操作）
         if (it.releasePageUrl) {
-            return Object.assign(phase('final-check', r('check', '確認ページを開く', 'プレビューと確認の観点・決定待ちを 1 枚で見て、答えを送る（別タブ）',
-                askedNote + kidsIn + '確認ページで ' + pr + ' のプレビューを確かめて答えてください',
-                'open', it.releasePageUrl)), {
+            // 見るのはモニターの中の確認の画面（#6075）。答えを送る claude.ai の確認ページは、その画面と ⋯ から開ける
+            return Object.assign(phase('final-check', r('check', '確かめる', 'モニターの中に確認の画面を開く。観点ごとに、合意した絵といまの画面を見比べる（答えは claude.ai の確認ページで送る）',
+                askedNote + kidsIn + pr + ' の画面を見比べて、確認ページで答えてください',
+                'review', null)), {
                 secondary: { button: '答えを AI に渡す', act: 'delegate', targets: [it.issue],
                     happens: '🙋 を外す。AI が確認ページで送った答えを読んで先へ進める（答えを送ってから押す）' },
             });
