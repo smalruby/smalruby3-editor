@@ -179,6 +179,7 @@ const releaseCheckHttp = require('./release-check-http');
 const epicTurnHttp = require('./epic-turn-http');
 const hostTurnHttp = require('./host-turn-http');
 const finishedIo = require('./finished-io');
+const asideIo = require('./aside-io');
 const { publicFinished } = require('./finished');
 const monitorActions = require('./monitor-actions');
 const { releasePageUrl } = require('./release-page');
@@ -1881,6 +1882,7 @@ async function dispatchInScope(item, cfg, state, log) {
     const session = `autopilot-${phase}-${item.issue}`;
     const startedAt = cfg.now();
     state.running.set(item.issue, { phase, session, since: startedAt });
+    asideIo.forgetAside(state, item.issue, log);
     // 着手は人間が再開した（🙋 を外した・/inject）か、ゲートを通った結果。前に止めた印は役目を終える（#3500）
     if (state.stopRequests instanceof Set) state.stopRequests.delete(item.issue);
     // worker を起こしたら受け渡しの記録は役目を終える。stalled 復帰以外の経路（selectActionable 等）で
@@ -4013,6 +4015,7 @@ async function refreshBoardAndProjectTrackers(cfg, state, log, deps = {}) {
     // dispatch の意図（NG から子を作って EPIC Decomposed に戻した）だけが当たり、子の数が古いままなので、
     // 作った子が済む前に次の round へ入ってしまう
     if (!state.board || state.board === boardBefore) return;
+    asideIo.reconcileAside({ cfg, state, log });
     const entered = await releaseCheckHttp.applyReleaseCheckEntries(
         state.board ? state.board.items : [], cfg, state, log, { patchBoardCache, ...(deps.releaseCheck || {}) },
     );
@@ -4159,6 +4162,8 @@ function boardResponse(cfg, state) {
         history: state.history || [],
         // マージしたもの。本番へ出るのを待っている・済み（#6031）
         finished: publicFinished(state.finished),
+        // 作業机の「いまはやらない」に外したものと、いまの用（#6033）
+        ...asideIo.asideView(cfg, state),
         // EPIC ごとのまとめと現在地（#2388）
         epicGroups: groupItemsByEpic(state.board ? state.board.items : [], statusMaterialCtx(cfg, state)),
         currentStatus: state.currentStatus || null,
@@ -4363,6 +4368,8 @@ function startHttp(cfg, state, log, hooks = {}) {
         if (hostTurnHttp.handleHostTurnHttp(req, res, url, { cfg, state, log })) return;
         // 済みを、人間がモニターの画面で見た（POST /finished/seen・#6031）
         if (finishedIo.handleFinishedHttp(req, res, url, { cfg, state, log })) return;
+        // 作業机の「いまはやらない」（POST /aside・#6033）
+        if (asideIo.handleAsideHttp(req, res, url, { cfg, state, log })) return;
         // タスクの下書き（POST /tasks/draft）。作る・ゴーサインを出すのは人間が GitHub で行う（#5042）
         if (taskIssuesIo.handleTaskIssuesHttp(req, res, url, { cfg })) return;
         // 学び・タスクの口（/learnings*・/tasks*）は learn-tasks.js が受ける
@@ -4817,6 +4824,8 @@ async function main(opts = {}) {
     state.epicTopicPrs = releaseCheckHttp.loadEpicTopicPrs();
     // マージしたものと、人間が済みを見た日（#6031）
     state.finished = finishedIo.loadFinished();
+    // 人間が「いまはやらない」に外したもの（#6033）
+    state.aside = asideIo.loadAside();
     currentStatusJob.refreshCurrentStatusView(state);
     // プロセスレベルの安全網（#949/#953）: fire-and-forget な非同期経路のエラーを捕捉し、
     // 認証系は auto-pause で耐え、未知の非認証エラーは Node 準拠で exit（supervisor が再起動）。

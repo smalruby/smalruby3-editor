@@ -141,8 +141,9 @@ function deskWords(w, it) {
 /**
  * 作業机の中身。次の 1 件・そのあと・たたんで出すものに分ける。
  * @param {object} o { board: GET /board, inbox: inboxModel の結果, forYou: forYouModel の結果（絞る前）,
- *   blocked: [{key, issue}]（止まっている worker）, tasks: GET /tasks, today: 'YYYY-MM-DD', query: 探す欄の文字 }
- * @returns {object} { next, after, hosting（ホストで進めているもの。数に入れない）, handed, answered, notYet, undated, design, idle, start, blocked, count, total, filtered }
+ *   blocked: [{key, issue}]（止まっている worker）, tasks: GET /tasks, today: 'YYYY-MM-DD', query: 探す欄の文字,
+ *   aside: 「いまはやらない」に外した鍵（Issue の番号か 'learn'） }
+ * @returns {object} { next, after, hosting（ホストで進めているもの。数に入れない）, handed, answered, aside（「いまはやらない」。数に入れない）, notYet, undated, design, idle, start, blocked, count, total, filtered }
  *   行は { type: 'host'|'question'|'assist'|'learn'|'wait', issue, title, url, prs, priority, size, tag, now, button, reason, behind, w, entry, learn, when }。
  *   kept は設計の順番を待つ EPIC の、いままでのボタン（番号 → 行）。count は見出しの「いま動けるもの」、total は探す欄で絞る前の数（帯とタブに出す）
  */
@@ -264,14 +265,20 @@ function deskModel(o) {
     const order = (a, b) => (a.priority < b.priority ? -1 : a.priority > b.priority ? 1 : 0)
         || b.behind.count - a.behind.count || (a.issue == null ? 1 : b.issue == null ? -1 : a.issue - b.issue);
     // 止まっている worker の欄に出ている Issue は、行を重ねない（D5）
-    const all = rows.filter((r) => r.issue == null || stopped.indexOf(r.issue) < 0).sort(order);
+    const live = rows.filter((r) => r.issue == null || stopped.indexOf(r.issue) < 0);
+    // 人間が「いまはやらない」に外したもの（#6033）。どの用を外したかは daemon（aside.js）が決める。日を先へ変えた人間の作業も、ここに置いたままにする
+    const isAside = (r) => (o.aside || []).indexOf(r.type === 'learn' ? 'learn' : r.issue) >= 0;
+    const aside = live.concat(out.notYet.filter((r) => stopped.indexOf(r.issue) < 0)).filter(isAside);
+    const all = live.filter((r) => !isAside(r)).sort(order);
     const q = String(o.query || '').trim();
     const hit = (list) => (q ? list.filter((r) => matchesQuery(r, q)) : list);
     const list = hit(all);
-    const notYet = hit(out.notYet).sort((a, b) => (a.sort < b.sort ? -1 : a.sort > b.sort ? 1 : order(a, b)));
+    const keep = (r) => !isAside(r);
+    const undated = out.notYet.filter((r) => r.undated && keep(r)).length;
+    const notYet = hit(out.notYet.filter(keep)).sort((a, b) => (a.sort < b.sort ? -1 : a.sort > b.sort ? 1 : order(a, b)));
     return {
         next: q ? null : list[0] || null, after: q ? list : list.slice(1),
-        hosting: hit(hosting).sort(order), handed: hit(out.handed), answered: o.inbox.answered, notYet, undated: out.notYet.filter((r) => r.undated).length,
+        hosting: hit(hosting).sort(order), handed: hit(out.handed), answered: o.inbox.answered, aside: hit(aside).sort(order), notYet, undated,
         design: hit(out.design).sort(order), idle: hit(out.idle).sort(order), start: hit(out.start).sort(order),
         kept, blocked: blocked.length, count: q ? list.length : all.length + blocked.length, total: all.length + blocked.length, filtered: Boolean(q),
     };

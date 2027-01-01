@@ -54,7 +54,7 @@ function smallModel(o) {
     const byIssue = {};
     for (const it of items) byIssue[it.issue] = it;
     const d = o.desk;
-    const human = [d.next].concat(d.after, d.handed, d.notYet, d.design, d.start).filter(Boolean).concat(o.blocked || []).map((r) => r.issue);
+    const human = [d.next].concat(d.after, d.aside || [], d.handed, d.notYet, d.design, d.start).filter(Boolean).concat(o.blocked || []).map((r) => r.issue);
     const hosting = (d.hosting || []).map((r) => r.issue);
     const idle = d.idle.map((r) => r.issue);
     const answered = (d.answered || []).map((q) => q.issue);

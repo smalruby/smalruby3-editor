@@ -10,24 +10,26 @@ const { MONITOR_HTML } = require('../src/monitor');
 const script = MONITOR_HTML.match(/<script>([\s\S]*)<\/script>/)[1];
 const EVIL = '<img src=x onerror=alert(1)>';
 /** ページのスクリプトを、起動の所（イベント）の手前まで動かして、作業机の関数を取り出す */
-function page({ store = {}, visible = true, blocked } = {}) {
+function page({ store = {}, visible = true, blocked, fetch = async () => { throw new Error('offline'); } } = {}) {
     const els = {};
     const el = (id) => (els[id] = els[id] || { id, innerHTML: '', textContent: '', hidden: false, value: '', dataset: {}, style: {}, contains: () => false,
         classList: { add() {}, remove() {}, toggle() {} }, setAttribute() {}, removeAttribute() {}, querySelectorAll: () => [], addEventListener() {} });
     const ctx = vm.createContext({
-        console, CSS: { escape: String }, setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, CustomEvent: class {},
+        console, Headers, URL, CSS: { escape: String }, setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, CustomEvent: class {},
         document: { getElementById: el, querySelector: () => null, querySelectorAll: () => [], addEventListener() {}, activeElement: null,
             visibilityState: visible ? 'visible' : 'hidden', documentElement: el('html'), body: el('body') },
         localStorage: { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = v; } },
-        navigator: {}, location: { hash: '' }, fetch: async () => { throw new Error('offline'); },
+        navigator: {}, location: { hash: '', href: 'http://127.0.0.1/', origin: 'http://127.0.0.1' }, fetch,
     });
     ctx.window = ctx;
     ctx.__apBlocked = blocked;
     ctx.addEventListener = () => {};
+    ctx.getComputedStyle = () => ({ getPropertyValue: () => '0' });
     ctx.matchMedia = () => ({ matches: true, addEventListener() {} });
     vm.runInContext(script.slice(0, script.indexOf('// ---- イベント ----'))
         + '\nthis.api = { render: (d) => { lastBoard = d; renderInbox(d); }, tasks: (t) => { lastTasks = t; }, learn: (l) => { lastLearn = l; },'
-        + ' blocked: (b) => { deskBlocked = b; }, open: (n) => { openQuestion = n; }, offline: (x) => { deskOffline = x; }, find: findForYou };', ctx);
+        + ' blocked: (b) => { deskBlocked = b; }, open: (n) => { openQuestion = n; }, offline: (x) => { deskOffline = x; }, find: findForYou, setAside, settleAside,'
+        + ' last: () => lastDesk }; toast = () => {};', ctx);
     return { ...ctx.api, store, html: () => el('inbox-wait').innerHTML, head: () => el('inboxcount').innerHTML, note: () => el('desknote') };
 }
 const item = (issue, o = {}) => ({ issue, title: `題 ${issue}`, status: 'Sprint Backlog', kind: 'Issue', hitl: true, waitReason: 'go', labels: [], prs: [], ...o });
@@ -111,4 +113,54 @@ test('日を決めていない作業の知らせは、数に入れず、その�
     const hidden = page({ visible: false });
     hidden.render(d);
     assert.deepStrictEqual(Object.keys(hidden.store).filter((k) => /undated/i.test(k)), []);
+});
+
+const withAside = (items, aside = [], o = {}) => board(items, { aside, deskNeeds: Object.fromEntries(items.map((i) => [i.issue, ['go']])), ...o });
+
+test('M10: 次の 1 件は文字のボタン、そのあとは ↓ で外せる。外したものは、たたんだ所に［戻す］で出る', () => {
+    const p = page();
+    p.render(withAside([item(1, { priority: 'P1' }), item(2), item(3)], [3]));
+    assert.match(p.html(), /data-act="aside" data-key="1"[^>]*>いまはやらない</);
+    assert.match(p.html(), /data-act="aside" data-key="2"[^>]*aria-label="いまはやらない"/);
+    assert.match(p.html(), /いまはやらない · 1</);
+    assert.match(p.html(), /data-act="aside-back" data-key="3"[^>]*>戻す</);
+    assert.match(p.head(), /いま動けるもの <b[^>]*>2<\/b>/);
+    assert.doesNotMatch(p.html(), /data-testid="desk-aside" open/);
+    // 古い daemon（aside を知らない）には、押せないボタンを出さない
+    p.render(board([item(1)]));
+    assert.ok(!p.html().includes('data-act="aside"'));
+});
+
+test('D27: 全部を外したときは「することはありません」と言わず、外したものがあると分かる', () => {
+    const p = page();
+    p.render(withAside([item(1), item(2)], [1, 2]));
+    assert.ok(!p.html().includes('人間がすることはありません'));
+    assert.match(p.html(), /いま出しているものはありません/);
+    assert.match(p.html(), /「いまはやらない」が 2 件あります/);
+});
+
+test('押したらすぐ動き、画面で見ていた用だけを送る。古い板では戻らず、新しい板が来たらそれに従う', async () => {
+    const posts = [];
+    let fail = false;
+    const p = page({ fetch: async (url, o) => {
+        posts.push([String(url), JSON.parse(o.body)]);
+        return fail ? { ok: false, status: 409, json: async () => ({ error: '新しい用が来ました', notNow: true }) } : { ok: true, status: 200, json: async () => ({ ok: true }) };
+    } });
+    const items = [item(1, { priority: 'P1' }), item(2)];
+    p.render(withAside(items));
+    const sent = p.setAside('1', true);
+    p.render(withAside(items));
+    assert.strictEqual(p.last().next.issue, 2, '応答の前に動く');
+    await sent;
+    assert.deepStrictEqual(posts, [['/aside', { key: 1, aside: true, needs: ['go'] }]]);
+    p.settleAside(0); // 押す前に頼んだ板
+    p.render(withAside(items));
+    assert.strictEqual(p.last().next.issue, 2);
+    p.settleAside(Date.now() + 1); // 押したあとの板に、新しい用が来ていた
+    p.render(withAside(items));
+    assert.strictEqual(p.last().next.issue, 1);
+    fail = true;
+    await p.setAside('1', true);
+    p.render(withAside(items));
+    assert.strictEqual(p.last().next.issue, 1, '断られたら元に戻す');
 });

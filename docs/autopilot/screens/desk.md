@@ -2,7 +2,7 @@
 
 人間がすることを 1 列に集めた左の欄。いちばん上に「次の 1 件」を 1 つだけ大きく出し、残りを「そのあと」に並べる。
 
-- **部品**: `monitor-desk.js`（並べ方・数・言葉の判断）・`monitor-desk-view.js`（見た目）・`monitor-finished.js`（小さなタスクのいま）・`human-action.js`（何をするか）・`monitor-inbox.js`・`monitor.js`・`blocked-panel.js`（`tools/autopilot/src/`）
+- **部品**: `monitor-desk.js`（並べ方・数・言葉の判断）・`monitor-desk-view.js`（見た目）・`monitor-finished.js`（小さなタスクのいま）・`aside.js`・`aside-io.js`（いまはやらない）・`human-action.js`（何をするか）・`monitor-inbox.js`・`monitor.js`・`blocked-panel.js`（`tools/autopilot/src/`）
 - **見た目の決まり**: [`design-system.md`](../design-system.md)の「『作業机』は次の 1 件とそのあとの 1 列にする」
 - **つづきの画面**: [質問に答える](desk-questions.md)・[頼まれたことをする](desk-assist.md)・[ホストですること](host-guide.md)・[AI に任せる・AI に直してもらう](desk-delegate.md)・[リリース確認の確認ページとダイアログ](release-page.md)・[止まっている worker](blocked.md)
 
@@ -18,11 +18,13 @@
 | 行 | ホストですること・質問・頼み・学び・そのほかの 5 種類。次の 1 件も同じ testid を持つ | `inbox-host`・`inbox-question`・`inbox-assist`・`inbox-learning`・`inbox-wait`（`data-issue`・`data-kind`。EPIC は `data-epic-phase`、答えたのに 🙋 が付いたままは `data-reminder="1"`）・題名 `inbox-wait-title`・2 行目 `inbox-wait-meta`・札 `desk-tag`・大きさの印 `desk-size` |
 | 行のボタン | ページを開くだけのものはすぐ開く。🙋 や Status を動かすものは、行の中で「これを行います」と確かめる | `inbox-action` → `inbox-confirm`（`inbox-confirm-do` / `inbox-confirm-cancel`） |
 | 行の 2 つ目のボタン | 確認ページのあるリリース確認の「答えを AI に渡す」・設計の相談の「答えた」・止まっているかもしれない答えの「渡すのを取り消す」。押すとすぐ送る | `inbox-secondary` |
+| ［いまはやらない］ | 次の 1 件は文字のボタン、そのあとは「↓」。作業机から外す（下の「[いまはやらない](#いまはやらない)」） | `desk-aside-btn` |
 | 人間の作業を AI に渡す確かめ | ⋯ の「AI に始めてもらう」を押したとき | `inbox-handover-confirm`（`inbox-handover-do` / `inbox-handover-cancel`） |
 | マージの確かめの結果 | 「GitHub で Approve してマージする」の確かめのあと | 通らない理由 `inbox-merge-refused`・確かめた commit `inbox-merge-sha` |
 | 日を決めてください | 日を決めていない人間の作業があるとき。その月に初めて画面を見た日のあいだだけ（`localStorage` の `autopilot:undatedNotice`） | `desk-undated` |
-| することが無いとき | 「いま、人間がすることはありません」と、AI が進めている数 | `desk-empty` |
+| することが無いとき | 「いま、人間がすることはありません」と、AI が進めている数。全部を外したときは「いま出しているものはありません」と、外した件数 | `desk-empty` |
 | 「ホストで進めています」 | ホストの AI が引き取ったもの。数に入れない。［手順を見る］で案内を開ける | `desk-hosting`・`host-open` |
+| 「いまはやらない」 | 外したもの。たたんである。数に入れない。［戻す］で作業机に戻る | `desk-aside`・`desk-aside-back` |
 | 「小さなタスクのいま」 | AI の番・待ち・済みの小さなタスクがあるとき。はじめから開いてある（下の「[小さなタスクのいま](#小さなタスクのいま)」） | `desk-small`・行 `desk-small-row` |
 | 「まだ出さない作業」 | たたんである。いつ出るかを書く | `desk-not-yet` |
 | 「設計ずみで、まだ始めていない EPIC」 | たたんである。設計がまだの EPIC は、右の [EPIC の流れ](epic-flow.md) の設計の列に出す | `desk-design` |
@@ -34,6 +36,10 @@
 ![作業机（ダーク）](../screenshots/monitor-for-you-dark.png)
 ![作業机（スマホの幅）](../screenshots/monitor-for-you-phone.png)
 ![することが無いとき](../screenshots/monitor-desk-empty.png)
+![外したものを開いたところ（ライト）](../screenshots/monitor-aside-light.png)
+![外したものを開いたところ（ダーク）](../screenshots/monitor-aside-dark.png)
+![外したものを開いたところ（スマホの幅）](../screenshots/monitor-aside-phone.png)
+![全部を外したとき](../screenshots/monitor-aside-empty.png)
 ![止まっている worker があるとき](../screenshots/monitor-desk-blocked.png)
 
 ## 並べ方と、数えるもの
@@ -70,6 +76,23 @@ daemon からは読めない）。AI の確かめ・直し・設計・答えの�
 
 することが無いときの「AI が EPIC N つと小さなタスク M 件を進めています」には、EPIC の子・タスク・待っているもの・
 `🖥 ホストで続ける` のものを入れない（`deskAiCount`）。
+
+## いまはやらない
+
+（`aside.js`・`aside-io.js`）
+
+いまはできないものを、作業机の行と「次の 1 件」から外す。優先度・ラベル・Status は変えず、GitHub にも書かない。
+
+- **どのモニターでも同じ**: 記録は daemon の `tmp/autopilot-state/aside.json` に置く。開き直しても、別のブラウザでも、daemon を起動し直しても同じに見える。
+  GitHub を読めないあいだも、外す・戻すができる。
+- **外すのは、そのとき出ていた用だけ**。次の質問・次の回の確認・次の回の定期の案・次の段（Review → DoD など）が来たら、出し直す。
+  あとから PR がコンフリクトしたときも、別の理由なので出し直す。優先度・日・待ちが変わっただけでは出し直さない。用は `種類#id` の鍵で見分ける（`review#123`・`question#2:…`。全部の一覧は `aside.js`）。
+- **記録が消えるとき**: ［戻す］を押した・その用が済んだ・worker を起こした（コンフリクトの解消は除く）・Issue が閉じた・Icebox に移った。
+  板を読めなかったときは、済んだとは言えないので消さない。
+- EPIC と子は別々に外す。外しても、右の流れのカードは「人間の番」のまま。
+- 止まっている worker は外せない（枠を 1 つふさいでいるため）。
+- 押す直前に新しい用が来ていたら、隠さずに断る（画面で見ていた用を `needs` で送り、daemon がいまの用と比べる）。
+- `💤 later`（[あとでやる](issues.md)）とは別のもの。later は、順番を決めずに置く Issue を Issues の表から隠すラベルで、作業机には効かない。
 
 ## 小さなタスクのいま
 
