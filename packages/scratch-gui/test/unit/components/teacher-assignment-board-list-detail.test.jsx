@@ -304,9 +304,8 @@ describe('one tag on a row (B3)', () => {
         expect(slot.title).toBe(near.textContent);
         // The short mark is only for the eye.
         expect(slot.firstElementChild).toHaveAttribute('aria-hidden', 'true');
-        // It is an item of the row by itself, so that it shrinks without the lesson date.
-        expect(slot.parentElement).toBe(toggle('c1'));
-        // 「保存期限切れ」 does not shrink: it stays with the lesson date.
+        // Near or past, it goes to the next line together with the lesson date.
+        expect(slot.parentElement).toContainElement(byTestId('classroom-board-row-date-c1'));
         expect(byTestId('classroom-board-expiry-mark-c2').parentElement).toContainElement(
             byTestId('classroom-board-row-date-c2'),
         );

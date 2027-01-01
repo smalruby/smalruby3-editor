@@ -1163,18 +1163,19 @@ const AssignmentRow = ({
                     {showTags ? (
                         <RowCountTags classroom={classroom} data={counts} nowCount={nowCount} single={!!paneId} />
                     ) : null}
-                    {shrinks ? (
-                        <span className={styles.boardRowExpirySlot} title={nearText}>
-                            <span aria-hidden="true" className={styles.boardRowExpiryShort}>
-                                <WarningIcon />
-                            </span>
-                            {expiryMark}
-                        </span>
-                    ) : null}
                     {/* Trailing items stay at the right end whether or not the red
                         mark is shown, so the lesson date does not jump between rows. */}
-                    <span className={styles.boardRowTrailing}>
-                        {shrinks ? null : expiryMark}
+                    <span className={classNames(styles.boardRowTrailing, shrinks && styles.boardRowTrailingNear)}>
+                        {shrinks ? (
+                            <span className={styles.boardRowExpirySlot} title={nearText}>
+                                <span aria-hidden="true" className={styles.boardRowExpiryShort}>
+                                    <WarningIcon />
+                                </span>
+                                {expiryMark}
+                            </span>
+                        ) : (
+                            expiryMark
+                        )}
                         {dateValue ? (
                             <span className={styles.boardRowMeta} data-testid={`classroom-board-row-date-${id}`}>
                                 <span className={styles.boardRowMetaLabel}>

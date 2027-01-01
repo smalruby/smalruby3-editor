@@ -81,17 +81,15 @@ describe('classroom-modal.css — the row of the classwork list (#4627)', () => 
     });
 
     test('beside the chosen assignment, a near deadline gives way before the name and shows「…」(#6046)', () => {
+        // 札と授業日は 1 つのまとまりで、「⚠ …」の幅から始めて、名前より先に広がる。次の行へは 2 つそろって回る。
         const slot = declsOf('.board-row-expiry-slot');
-        const [grow, shrink, basis] = slot.flex.split(' ');
-        // 「⚠ …」だけの幅から始めて空きを使う。名前より先に広がり、行を折り返させない。
-        expect(Number(grow)).toBeGreaterThan(
-            Number(declsOf('.board-row-in-list .board-row-name').flex.split(' ')[0]),
-        );
-        expect(Number(shrink)).toBeGreaterThan(0);
-        expect(basis).toBe(slot['min-width']);
+        const near = declsOf('.board-row-in-list .board-row-trailing-near');
+        const nameGrow = Number(declsOf('.board-row-in-list .board-row-name').flex.split(' ')[0]);
+        expect(Number(near.flex.split(' ')[0])).toBeGreaterThan(nameGrow);
+        expect(near['max-width']).toBeDefined();
+        expect(slot.width).toBe(slot['min-width']);
         // 右へ寄せ、授業日との間を空けない（「保存期限切れ」と同じ位置）。
         expect(slot['margin-left']).toBe('auto');
-        expect(declsOf('.board-row-expiry-slot + .board-row-trailing')['margin-left']).toBe('0');
         // 札は途中で切らない: 入らなければ次の行へ回って隠れ、短い札だけが残る。
         expect(slot['flex-wrap']).toBe('wrap');
         expect(slot.overflow).toBe('hidden');
