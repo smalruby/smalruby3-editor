@@ -1,0 +1,162 @@
+'use strict';
+/**
+ * aside.js — 作業机の「いまはやらない」の判断の純粋関数（#6033・EPIC #5985 の M10）。
+ *
+ * 外すのは Issue ではなく、**そのとき出ていた用**（D28・D39）。板・質問・タスクの控えから、いまの用を `種類#id` の鍵にして全部挙げ、
+ * 記録にない用が 1 つでもあれば作業机に出す。優先度・「次に見る日」・待ち・コンフリクトは鍵に入れない（変わっただけでは出し直さない）。
+ * 理由が重なっているもの（質問が開いていて、止まってもいる など）は、画面に出ていない理由も挙げる。片方が済んだだけで戻ってこないように。
+ *
+ * 何をするかの判断は human-action.js をそのまま使い、ここで決め直さない。I/O・`Date.now()` は持ち込まない（置き場は aside-io.js）。
+ */
+const { humanAction } = require('./human-action');
+const { hostRowOf } = require('./monitor-host');
+const { wantsHostThread } = require('./host-turn');
+
+/** 学びの行の鍵（Issue が無い）。ほかの行の鍵は Issue の番号 */
+const LEARN_KEY = 'learn';
+/** ホストの時刻は、ラベルとコメントのどちらから読めたかで少しずれる。このくらいのずれは同じ用とみなす */
+const SAME_TIME_MS = 10 * 60_000;
+/** 作業机に出さない Status */
+const AWAY = ['Close', 'Done', 'Icebox'];
+
+/** 待ち・印・コンフリクト・「答えたあと」を外した item。その下にある、もとの用を知るため */
+const bare = (it) => ({
+    ...it, turn: null, waiting: false, waitReason: null, hitlAnswered: null,
+    labels: (it.labels || []).filter((l) => l !== '⏳ waiting' && l !== '🚀 after-release'),
+    prs: (it.prs || []).map((p) => ({ ...p, mergeable: null })),
+});
+
+/** 🙋 の用の鍵 */
+function hitlNeeds(it, ctx) {
+    const x = bare(it);
+    const a = humanAction(x, ctx);
+    if (!a || !['check', 'answer', 'go', 'hand'].includes(a.kind)) return [];
+    const pr = (x.prs.find((p) => p.state === 'OPEN') || {}).number || '';
+    if (it.kind === 'Task') {
+        const t = ctx.task;
+        return [t ? `task#${t.state}:${t.run == null ? '' : t.run}` : 'task#'];
+    }
+    if (a.epicPhase === 'before-delegate') return a.targets.map((n) => `start#${n}`);
+    if (a.epicPhase === 'consult') return a.targets.map((n) => `consult#${n}`);
+    if (it.aiStatus === 'Release Check') {
+        // 確かめの回は、最後の印の時刻で見分ける。画面を見ていないあいだに AI が確かめ直した「次の回」に気づくため
+        return [it.releaseMerge && it.releaseMerge.pr ? `merge#${it.releaseMerge.pr}:${it.releaseMerge.round || ''}` : `release#${ctx.markAt || ''}`];
+    }
+    if (a.proposalUrl) return ['proposal'];
+    if (it.aiStatus === 'Awaiting Continuation' && it.status !== 'Blocked') return ['continue'];
+    if (a.epicPhase === 'final-check') return [`topic#${pr}`];
+    if (it.status === 'Review') return [`review#${pr}`];
+    if (it.status === 'DoD') return [`dod#${pr}`];
+    if (it.status === 'Blocked') return ['blocked'];
+    return [a.kind === 'answer' ? 'discuss' : a.kind === 'check' ? `check#${it.status}/${it.aiStatus || ''}` : a.kind];
+}
+
+/** 1 件の用。worker が走っているあいだは、決められないので null */
+function itemNeeds(it, ctx) {
+    if (ctx.running.includes(it.issue)) return null;
+    if (AWAY.includes(it.status)) return [];
+    const q = ctx.open.find((x) => x.issue === it.issue) || null;
+    const host = hostRowOf(it, q && q.assist && q.assist.kind === 'host' ? q : null);
+    if (host && host.state === 'working') return [];
+    const turn = it.turn || null;
+    const closing = it.epicCloseOffer && it.epicCloseOffer.pr;
+    // AI が確かめ中・直し中のあいだは、人間の用は無い。済んで戻ってくるのは次の回
+    if (turn && !turn.stale && !closing && ['checking', 'fixing'].includes(turn.state)) return [];
+    const out = [];
+    if (host) {
+        out.push(host.state === 'review' ? `host-review#${host.pr || ''}` : host.state === 'stopped' ? `host:${host.kind}#${host.at || ''}` : `host-${host.state}#${host.movedAt || ''}`);
+    }
+    if (q) out.push(`question#${q.round == null ? '' : q.round}:${q.askedAt ? Date.parse(q.askedAt) : ''}`);
+    if (turn && turn.state === 'asking') out.push(`asking#${turn.at || ''}`);
+    else if (turn && turn.stale) out.push(`stalled-${turn.state}#${turn.at || ''}`);
+    if (closing) return [...out, `close#${closing}`];
+    if (it.releaseHandover && !it.hitl) return it.releaseHandover.stale ? [...out, `handover#${it.releaseHandover.at || ''}`] : out;
+    return it.hitl ? out.concat(hitlNeeds(it, ctx)) : out;
+}
+
+/**
+ * 板に出ている Issue ごとの、いまの用。
+ * @param {object} board { items, running: [{issue}], monitorQuestions, humanWait }
+ * @param {object} [x] { tasks: GET /tasks, turnMarks: Map（issue → 最後の印）, marksRead: 印を読めているか（無いことと、読めていないことを分ける）, learn: {action, number}（学びの次の一手。読めていなければ null） }
+ * @returns {Object<string, string[]|null>} null は「いまは決められない」。鍵は Issue の番号と {@link LEARN_KEY}
+ */
+function boardNeeds(board, x = {}) {
+    const items = (board.items || []).filter(Boolean);
+    const running = (board.running || []).map((r) => r.issue);
+    const open = (board.monitorQuestions || []).filter((q) => q && q.status !== 'answered');
+    const delegate = Object.fromEntries((board.humanWait || []).filter(Boolean).map((h) => [h.issue, h.delegate]));
+    const taskOf = Object.fromEntries(((x.tasks && x.tasks.issues) || []).map((t) => [t.issue, t]));
+    const all = items.map((it) => (delegate[it.issue] ? { ...it, delegate: delegate[it.issue] } : it));
+    const kidsOf = {};
+    for (const it of all) if (it.parent && it.parent.number != null) (kidsOf[it.parent.number] = kidsOf[it.parent.number] || []).push(it);
+    const out = {};
+    for (const it of all) {
+        const mark = x.turnMarks && x.turnMarks.get(it.issue);
+        out[it.issue] = itemNeeds(it, {
+            running, open, kids: kidsOf[it.issue] || [], kidsOf, task: taskOf[it.issue] || null, markAt: mark ? mark.at : x.marksRead ? 'none' : null,
+            questions: open.map((q) => q.issue).filter((n) => n !== it.issue),
+        });
+    }
+    const learn = x.learn;
+    out[LEARN_KEY] = !learn || ['creating', 'reviewing', 'merging'].includes(learn.action) ? null
+        : ['create', 'merge'].includes(learn.action) ? [`learn-${learn.action}#${learn.number || ''}`] : [];
+    return out;
+}
+
+/** 同じ用か。id を読めていないもの（起動したばかり など）は、種類が同じなら同じとみなし、急に出さない */
+function sameNeed(a, b) {
+    if (a === b) return true;
+    const [ha, ia] = a.split('#');
+    const [hb, ib] = b.split('#');
+    if (ha !== hb) return false;
+    if (!ia || !ib) return true;
+    return ha.startsWith('host:') && Math.abs(Number(ia) - Number(ib)) < SAME_TIME_MS;
+}
+const covered = (need, list) => list.some((r) => sameNeed(need, r));
+
+/** 鍵の形。Issue の番号は数、学びは文字 */
+const keyOf = (k) => (k === LEARN_KEY ? k : Number(k));
+
+/**
+ * いま「いまはやらない」に出す鍵。
+ * @param {Object<string, {needs:string[], at:number}>} store 外した記録
+ * @param {object} needs {@link boardNeeds} の結果
+ * @returns {Array<number|string>}
+ */
+function asideKeys(store, needs) {
+    return Object.keys(store || {}).filter((k) => needs[k] && needs[k].length && needs[k].every((n) => covered(n, store[k].needs))).map(keyOf);
+}
+
+/** 外した記録を足す。needs が無ければ外す（戻す） */
+function putAside(store, key, needs, now) {
+    const next = { ...store };
+    delete next[key];
+    return needs ? { ...next, [key]: { needs: [...needs], at: now } } : next;
+}
+
+/**
+ * 済んだ用を記録から除く。変わらなければ同じものを返す。板を正しく読めたときだけ呼ぶ。
+ * @param {object} store
+ * @param {object} board
+ * @param {object} needs
+ * @returns {object}
+ */
+function pruneAside(store, board, needs) {
+    const byIssue = new Map((board.items || []).map((it) => [it.issue, it]));
+    const asked = new Set((board.monitorQuestions || []).filter((q) => q.status !== 'answered').map((q) => q.issue));
+    const next = {};
+    let changed = false;
+    for (const [k, rec] of Object.entries(store)) {
+        const now = k in needs ? needs[k] : [];
+        if (now === null) { next[k] = rec; continue; }
+        const it = byIssue.get(Number(k));
+        // ホストの様子（会話）を読めなかったら host は空になる。済んだとは言えないので残す
+        const unread = Boolean(it && !AWAY.includes(it.status) && !it.host && wantsHostThread(it, asked.has(it.issue)));
+        const keep = rec.needs.filter((r) => covered(r, now) || (unread && r.startsWith('host')));
+        if (keep.length !== rec.needs.length) changed = true;
+        if (keep.length) next[k] = keep.length === rec.needs.length ? rec : { ...rec, needs: keep };
+    }
+    return changed ? next : store;
+}
+
+module.exports = { LEARN_KEY, boardNeeds, sameNeed, asideKeys, putAside, pruneAside };

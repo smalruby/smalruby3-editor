@@ -33,7 +33,7 @@ function models(items, o = {}) {
     const running = (o.running || []).map((issue) => ({ issue }));
     const board = { items, running, humanWait: humanWaitRows(items, { running: o.running || [] }), monitorQuestions: o.questions || [], designOrder: { numbers: [] }, finished: o.finished || [] };
     const inbox = inboxModel(board, null);
-    const desk = deskModel({ board, inbox, forYou: forYouModel(board, {}), blocked: o.blocked || [], tasks: o.tasks, today: '2027-01-01', query: o.query });
+    const desk = deskModel({ board, inbox, forYou: forYouModel(board, {}), blocked: o.blocked || [], tasks: o.tasks, today: '2027-01-01', query: o.query, aside: o.aside });
     return { board, desk, small: smallModel({ board, desk, blocked: o.blocked || [], today: '2027-01-01', query: o.query }) };
 }
 const list = (s) => s.rows.map((r) => [r.issue, r.who, r.now]);
@@ -75,4 +75,9 @@ test('流れ: マージした EPIC はリリースの段に出て、次の日か
     assert.deepStrictEqual(r.wait.map((c) => [c.issue, c.now]), [[1, '本番へ出るのを待っています']]);
     assert.strictEqual(r.count, 2);
     assert.deepStrictEqual(m.past.map((c) => c.issue), [3, 4]);
+});
+
+test('「いまはやらない」に外した小さなタスクを、「小さなタスクのいま」に重ねない（#6033）', () => {
+    const items = [I(1, { status: 'Review', hitl: true, waitReason: 'review', prs: [{ number: 9, state: 'OPEN' }] }), I(2)];
+    assert.deepStrictEqual(models(items, { aside: [1] }).small.rows.map((r) => r.issue), [2]);
 });

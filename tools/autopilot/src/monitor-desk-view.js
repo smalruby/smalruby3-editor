@@ -31,6 +31,7 @@ const DESK_CSS = `
   .dk-meta .acts-r { flex-wrap: wrap; justify-content: flex-end; }
   .dk-meta .vbtn { font-size: var(--ap-font-sm); min-height: 28px; }
   .dk-meta > .ilink, .dk-now .ilink, .dk-sub .ilink { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+  .dk-aside { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; padding: 4px; }
   .dk-empty { padding: 48px 16px; text-align: center; }
   .dk-empty b { display: block; font-size: var(--ap-font-lg); }
   .dk-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 8px 16px; font-size: var(--ap-font-sm); border-bottom: 1px solid var(--ap-line-soft); }
@@ -46,11 +47,12 @@ const DESK_SCRIPT = String.raw`
 let openQuestion = null;   // いま開いている質問の Issue
 let lastQuestionsHtml = ''; // 前に描いた作業机。中身が変わらなければ描き直さない（'' にすると必ず描き直す）
 let lastInbox = { questions: [], assists: [], answered: [], learn: [], waits: [] };
-let lastDesk = { next: null, after: [], hosting: [], handed: [], answered: [], notYet: [], design: [], idle: [], start: [], small: [], blocked: 0, count: 0, total: 0 };
+let lastDesk = { next: null, after: [], hosting: [], handed: [], answered: [], notYet: [], design: [], idle: [], start: [], small: [], aside: [], blocked: 0, count: 0, total: 0 };
 let deskBlocked = window.__apBlocked || []; // 止まっている worker（blocked-panel.js が ap-blocked で知らせる）
 let deskOffline = false;   // daemon につながらない
 let fyConfirm = null;      // 「これを行います」と確かめている行の Issue
 let fyHandOver = null;     // 人間の作業を AI に渡すかを確かめている行の Issue（⋯ の「AI に始めてもらう」・#3167）
+let asidePending = {};     // 「いまはやらない」の、板に映るまでの見た目: 鍵 → { desired, doneAt }
 const deskFolds = {};      // たたんだ欄を開いているか（描き直しで閉じないように覚える）
 const UNDATED_KEY = 'autopilot:undatedNotice';
 window.addEventListener('ap-blocked', (ev) => { deskBlocked = ev.detail || []; rerender(); });
@@ -66,6 +68,44 @@ function undatedNotice() {
     try { localStorage.setItem(UNDATED_KEY, plan.save); } catch (e) { /* storage 不可でも動く */ }
   }
   return plan.show;
+}
+// 外した鍵。押したばかりのものは、板が追いつくまで手元の向きに合わせる
+function asideList(d) {
+  const keys = (d.aside || []).filter((k) => !(asidePending[k] && !asidePending[k].desired));
+  for (const k of Object.keys(asidePending)) {
+    const key = k === 'learn' ? k : Number(k);
+    if (asidePending[k].desired && keys.indexOf(key) < 0) keys.push(key);
+  }
+  return keys;
+}
+// 押したあとに頼んだ板が来たら、その板に従う（あいだに新しい用が来ていれば、出し直す）
+function settleAside(askedAt) {
+  for (const k of Object.keys(asidePending)) if (asidePending[k].doneAt && askedAt >= asidePending[k].doneAt) delete asidePending[k];
+}
+async function setAside(raw, aside) {
+  const key = raw === 'learn' ? raw : Number(raw);
+  if (asidePending[key] && !asidePending[key].doneAt) return;
+  const needs = ((lastBoard && lastBoard.deskNeeds) || {})[key] || [];
+  const mine = asidePending[key] = { desired: aside, doneAt: 0 };
+  const name = key === 'learn' ? '学びの行' : '#' + key;
+  rerender();
+  await runOp({ op: 'aside', key: opKey('aside', key), body: aside ? { key, aside, needs } : { key, aside },
+    ok: () => name + (aside ? ' を「いまはやらない」に移しました。優先度は変わりません' : ' を戻しました'),
+    err: (m) => name + (aside ? ' を「いまはやらない」に移せませんでした: ' : ' を戻せませんでした: ') + m,
+    onOk: () => { mine.doneAt = Date.now(); }, onErr: () => { delete asidePending[key]; } });
+  if (!mine.doneAt) delete asidePending[key];
+  rerender();
+}
+const ICON_ASIDE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg>';
+// 「いまはやらない」と［戻す］。where は 'next'（文字のボタン）/ 'row'（↓）/ 'aside'（外した行）
+function asideBtn(r, where) {
+  if (!lastBoard || !Array.isArray(lastBoard.aside)) return ''; // 更新前の daemon
+  const key = r.type === 'learn' ? 'learn' : r.issue;
+  const head = '<button type="button" class="' + (where === 'row' ? 'ibtn dk-aside' : 'ibtn') + '" data-act="' + (where === 'aside' ? 'aside-back' : 'aside') + '" data-key="' + key
+    + '" data-op-key="' + opKey('aside', key) + '" data-testid="' + (where === 'aside' ? 'desk-aside-back' : 'desk-aside-btn') + '"';
+  if (where === 'aside') return head + ' title="作業机に戻す">戻す</button>';
+  return where === 'next' ? head + ' title="作業机から外す。優先度は変わらない">いまはやらない</button>'
+    : head + ' aria-label="いまはやらない" title="いまはやらない">' + ICON_ASIDE + '</button>';
 }
 // 行のボタンと、行の下に出すもの（確かめ・質問の欄・頼みの中身）
 function deskParts(r, isNext) {
@@ -127,9 +167,16 @@ function deskParts(r, isNext) {
 }
 const DESK_TESTID = { host: 'inbox-host', question: 'inbox-question', assist: 'inbox-assist', learn: 'inbox-learning', wait: 'inbox-wait' };
 // 1 件の行。isNext は「次の 1 件」の大きい形。quiet はたたんだ欄の行（札の代わりに、いつ出るかを書く）
-function deskRow(r, isNext, quiet) {
+function deskRow(r, isNext, quiet, aside) {
   const w = r.w || {};
   const p = deskParts(r, isNext);
+  if (aside) p.btn = asideBtn(r, 'aside') + (r.issue == null ? '' : moreBtn(r.issue));
+  else if (isNext) {
+    // 次の 1 件では、⋯ の手前（ボタンの並びの中）に置く
+    const more = r.issue == null ? '' : moreBtn(r.issue);
+    const at = more ? p.btn.lastIndexOf(more) : -1;
+    p.btn = at < 0 ? p.btn + asideBtn(r, 'next') : p.btn.slice(0, at) + asideBtn(r, 'next') + p.btn.slice(at);
+  } else if (!quiet) p.btn += asideBtn(r, 'row');
   const attrs = ' data-testid="' + DESK_TESTID[r.type] + '"' + (r.issue != null ? ' data-issue="' + r.issue + '"' : '')
     + (w.kind ? ' data-kind="' + w.kind + '"' : '') + (w.epicPhase ? ' data-epic-phase="' + esc(w.epicPhase) + '"' : '')
     + (w.reminder ? ' data-reminder="1"' : '') // 答えたのに 🙋 が付いたまま（#2719）
@@ -156,7 +203,7 @@ function deskRow(r, isNext, quiet) {
 function deskFold(key, testid, label, rows, hint) {
   return rows.length ? '<details class="fy-fold" data-fold="' + key + '" data-testid="' + testid + '"' + (deskFolds[key] ? ' open' : '') + '><summary>'
     + esc(label) + ' · ' + rows.length + '</summary>' + (hint ? '<div class="dk-hint">' + esc(hint) + '</div>' : '')
-    + rows.map((r) => deskRow(r, false, true)).join('') + '</details>' : '';
+    + rows.map((r) => deskRow(r, false, true, key === 'aside')).join('') + '</details>' : '';
 }
 // 小さなタスクのいま（#6031・M14）。はじめから開いておく
 function deskSmall(rows) {
@@ -174,6 +221,10 @@ function deskEmpty(m, items, note) {
   if (m.filtered) return '<div class="empty" data-testid="desk-empty">当たるものはありません</div>';
   // 読めていないあいだは「することはありません」と言わない（D26）
   if (note) return '<div class="empty" data-testid="desk-empty">いま読めていないので、することがあるかは分かりません</div>';
+  // 外したものがあるのに「することはありません」と言わない（D27）
+  if (m.aside.length) {
+    return '<div class="dk-empty" data-testid="desk-empty"><b>いま出しているものはありません</b><span class="small">「いまはやらない」が ' + m.aside.length + ' 件あります</span></div>';
+  }
   const ai = deskAiCount(items);
   const what = [ai.epics ? 'EPIC ' + ai.epics + ' つ' : '', ai.small ? '小さなタスク ' + ai.small + ' 件' : ''].filter(Boolean).join('と');
   return '<div class="dk-empty" data-testid="desk-empty"><b>いま、人間がすることはありません</b><span class="small">'
@@ -184,7 +235,7 @@ function renderInbox(d) {
   const withLater = Object.assign({}, d, { items });
   lastInbox = inboxModel(withLater, lastLearn);
   const m = deskModel({ board: withLater, inbox: lastInbox, forYou: forYouModel(withLater, { repoUrl, now: Date.now() }),
-    blocked: deskBlocked, tasks: lastTasks, today: deskToday(), query: findQuery() });
+    blocked: deskBlocked, tasks: lastTasks, today: deskToday(), query: findQuery(), aside: asideList(d) });
   const small = smallModel({ board: withLater, desk: m, blocked: deskBlocked, today: deskToday(), query: findQuery() });
   m.small = small.rows;
   m.idle = small.idle;
@@ -220,6 +271,8 @@ function renderInbox(d) {
     + (m.handed.length ? '<div class="dk-h">AI に渡した · ' + m.handed.length + '</div>' + m.handed.map((r) => deskRow(r, false, true)).join('') : '')
     + (m.filtered ? '' : m.answered.map((q) => '<div class="fi"><span class="kind c-done">答えた</span><span class="t">' + ilink(q.issue)
       + ' <span class="small">worker が答えを読んで先へ進めるのを待っています</span></span></div>').join(''))
+    // 人間が外したもの（#6033）。数に入れない
+    + deskFold('aside', 'desk-aside', 'いまはやらない', m.aside, '新しい質問や確認が来たら、作業机に出し直します')
     + deskSmall(m.small)
     + deskFold('notYet', 'desk-not-yet', 'まだ出さない作業', m.notYet, '日は、GitHub の Project の「次に見る日」で決めます')
     + deskFold('design', 'desk-design', '設計ずみで、まだ始めていない EPIC', m.design)
@@ -233,7 +286,7 @@ function renderInbox(d) {
   restoreTipFocus(focusTip);
 }
 // いま画面に出ている行（たたんだ欄の中も）
-const deskRows = (m) => [m.next].concat(m.after, m.hosting, m.handed, m.notYet, m.design, m.idle, m.start).filter(Boolean);
+const deskRows = (m) => [m.next].concat(m.after, m.hosting, m.handed, m.aside, m.notYet, m.design, m.idle, m.start).filter(Boolean);
 `;
 
 module.exports = { DESK_CSS, DESK_SCRIPT };

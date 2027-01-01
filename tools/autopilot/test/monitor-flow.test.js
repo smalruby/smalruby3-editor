@@ -18,7 +18,7 @@ function flow(items, o = {}) {
     const its = items.map((it) => ({ ...it, designBlock: blocks[it.issue] || null }));
     const running = (o.running || []).map((issue) => ({ issue }));
     const board = { items: its, running, humanWait: humanWaitRows(its, { running: o.running || [] }), monitorQuestions: o.questions || [], designOrder: o.order === undefined ? { numbers: [] } : o.order };
-    const desk = deskModel({ board, inbox: inboxModel(board, null), forYou: forYouModel(board, {}), blocked: o.blocked || [], today: '2027-01-01' });
+    const desk = deskModel({ board, inbox: inboxModel(board, null), forYou: forYouModel(board, {}), blocked: o.blocked || [], today: '2027-01-01', aside: o.aside });
     return flowModel({ board, desk, blocked: o.blocked || [] });
 }
 const at = (m, n) => {
@@ -98,4 +98,14 @@ test('段の中は、人間の番 → AI の番。同じなら優先度の順', 
     const rv = (n) => K(n * 10, n, { status: 'Review', hitl: true, prs: [{ number: 1, state: 'OPEN' }] });
     const m = flow([E(2, { priority: 'P2' }), E(3, { priority: 'P1' }), E(4, { priority: 'P3' }), rv(4)]);
     assert.deepStrictEqual(m.stages[1].on.map((c) => c.issue), [4, 3, 2]);
+});
+
+test('D40: 作業机から外しても、EPIC のカードは人間の番のまま', () => {
+    const items = [E(3, { aiStatus: 'Release Check', releasePageUrl: 'https://x.test', subIssues: { total: 4, completed: 4 } }), E(2), K(20, 2, { status: 'Blocked', hitl: true })];
+    const before = flow(items);
+    const after = flow(items, { aside: [3, 20] });
+    for (const n of [2, 3]) assert.deepStrictEqual([at(after, n), at(after, n).who], [at(before, n), 'human']);
+    // まだ日の来ていない人間の作業は、外してあっても人間の番にしない
+    const later = [E(2), K(20, 2, { status: 'Backlog', hitl: true, lookDate: '2027-02-01' }), K(21, 2)];
+    assert.strictEqual(at(flow(later, { aside: [20] }), 2).who, 'ai');
 });

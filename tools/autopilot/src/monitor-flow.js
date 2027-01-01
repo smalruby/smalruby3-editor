@@ -64,7 +64,8 @@ function flowModel(o) {
     const waiters = deskWaiters(items, null);
     const running = (board.running || []).map((r) => r.issue);
     const stopped = (o.blocked || []).map((b) => b.issue);
-    const rows = [o.desk.next].concat(o.desk.after).filter((r) => r && r.issue != null);
+    // 「いまはやらない」に外しても、人間の番のまま（D40）。まだ日の来ていないもの（when）は、もともと人間の番ではない
+    const rows = [o.desk.next].concat(o.desk.after, (o.desk.aside || []).filter((r) => !r.when)).filter((r) => r && r.issue != null);
     const hosting = (o.desk.hosting || []).map((r) => r.issue);
     const order = board.designOrder || {};
     const numbers = Array.isArray(order.numbers) ? order.numbers : null;

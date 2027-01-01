@@ -2397,7 +2397,7 @@ function openRowMenu(anchor, issue) {
     const p = laterPending[issue];
     if (p && p.inFlight) entries.push({ label: '⏳ 処理中', disabled: true });
     else if (effectiveLater(it, laterPending)) entries.push({ label: '↩ 今やる', note: '💤 later を外す', act: () => toggleLater(issue, false) });
-    else entries.push({ label: '💤 あとで', note: 'autopilot の処理は変わらない', act: () => toggleLater(issue, true) });
+    else entries.push({ label: '💤 あとで', note: 'Issues の表から隠す。作業机はそのまま', act: () => toggleLater(issue, true) });
   }
   // 優先度は ⋯ の中で P0〜P3 を選ぶ（#2934）。いまの値を押した形にし、EPIC では継いでいる sub-issue にも効くと添える
   if (it.title) entries.push('-', { prio: prioInfo(it), issue });
@@ -2563,7 +2563,7 @@ async function startBacklog(issue, humanWork) {
   }
   fyConfirm = null;
   fyHandOver = issue;
-  for (const k of ['notYet', 'idle']) if (lastDesk[k].some((x) => x.issue === issue)) deskFolds[k] = true;
+  for (const k of ['notYet', 'idle', 'aside']) if (lastDesk[k].some((x) => x.issue === issue)) deskFolds[k] = true;
   goTo('inbox');
   rerender();
   const row = document.querySelector('[data-testid="inbox-wait"][data-issue="' + issue + '"]');
@@ -2825,6 +2825,7 @@ async function refresh() {
     deskOffline = false;
     // 後ろで続けている操作の終わりを知らせ、行の「処理中」の札と押せないボタンを決める（#2874）
     settleJobs(d, askedAt);
+    settleAside(askedAt);
     // ボードが目標状態に追いついた保留だけ解除（古いキャッシュで楽観的に動かした行を戻さない）
     laterPending = laterPendingReducer(laterPending, { type: 'board', items: d.items || [] });
     // 変えた優先度も、ボードが追いつくまで見た目に当てる（古いキャッシュで帯を戻さない・#3025）
@@ -3082,6 +3083,7 @@ document.addEventListener('click', (ev) => {
   if (act === 'rel-collect') { closeRelease(); delegateIssue(issue, t); return; }
   if (act === 'rel-v') { setRelVerdict(t.dataset.id, t.dataset.v); return; }
   if (act === 'q-open') { openQuestion = openQuestion === issue ? null : issue; rerender(); return; }
+  if (act === 'aside' || act === 'aside-back') { setAside(t.dataset.key, act === 'aside'); return; }
   if (act === 'desk-undated') {
     deskFolds.notYet = true;
     rerender();

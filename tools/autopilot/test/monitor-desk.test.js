@@ -23,7 +23,7 @@ const desk = (items, o = {}) => {
     const board = { updatedAt: 1, items, running: [], monitorQuestions: [], ...o.board };
     return deskModel({
         board, inbox: inboxModel(board, o.learn || null), forYou: forYouModel(board, { repoUrl: REPO }),
-        blocked: o.blocked || [], tasks: o.tasks || null, today: TODAY, query: o.query || '', repoUrl: REPO,
+        blocked: o.blocked || [], tasks: o.tasks || null, today: TODAY, query: o.query || '', repoUrl: REPO, aside: o.aside,
     });
 };
 const nums = (rows) => rows.map((r) => r.issue);
@@ -226,4 +226,25 @@ test('ブラウザへ埋め込んでも動く（モジュールの外を参照�
     vm.runInContext([...INBOX_CLIENT_FNS, ...HUMAN_ACTION_CLIENT_FNS, ...require('../src/monitor-assist').ASSIST_CLIENT_FNS, ...require('../src/monitor-host').HOST_CLIENT_FNS, ...DESK_CLIENT_FNS].map(String).join('\n')
         + `\nconst b = ${JSON.stringify(board)}; this.out = deskModel({ board: b, inbox: inboxModel(b, null), forYou: forYouModel(b, {}), blocked: [], tasks: null, today: '${TODAY}', query: '' }).count;`, ctx);
     assert.strictEqual(ctx.out, 1);
+});
+
+test('M10・D27: 外したものは次の 1 件・そのあと・数に入れず、「いまはやらない」に移る。優先度は変わらない', () => {
+    const items = [go(1, { priority: 'P0' }), go(2, { priority: 'P1' }), hand(3, { lookDate: '2027-02-01' })];
+    const m = desk(items, { aside: [1, 3] });
+    assert.deepStrictEqual([m.next.issue, nums(m.after), nums(m.aside), nums(m.notYet)], [2, [], [1, 3], []]);
+    assert.deepStrictEqual([m.count, m.total, m.aside[0].priority], [1, 1, 'P0']);
+    const back = desk(items, { aside: [] });
+    assert.deepStrictEqual([back.next.issue, nums(back.after), nums(back.aside)], [1, [2], []]);
+    const all = desk(items, { aside: [1, 2, 3] });
+    assert.deepStrictEqual([all.next, all.count, all.total], [null, 0, 0]);
+});
+
+test('M10: 質問・学びも外せる。探すと、外したものも当たる。止まっている worker は外れない（D5）', () => {
+    const board = { monitorQuestions: [{ issue: 2, status: 'open', questions: [{ id: 'q', options: [] }] }] };
+    const learn = { count: 2, action: { action: 'create', label: 'PR にする' } };
+    const m = desk([go(1), go(2)], { board, learn, aside: [2, 'learn'] });
+    assert.deepStrictEqual([m.next.issue, m.after.length, m.aside.map((r) => r.type).sort()], [1, 0, ['learn', 'question']]);
+    assert.deepStrictEqual(nums(desk([go(1), go(2)], { aside: [2], query: '#2' }).aside), [2]);
+    const stop = desk([go(1)], { aside: [1], blocked: [{ key: 'a', issue: 1 }] });
+    assert.deepStrictEqual([stop.count, stop.aside], [1, []]);
 });
