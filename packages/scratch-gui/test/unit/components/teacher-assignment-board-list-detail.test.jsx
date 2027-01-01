@@ -403,6 +403,38 @@ describe('the choice is remembered in the class (D3)', () => {
         expect(load.mock.calls.map(([c]) => c.classroomId)).toEqual(['c2']);
     });
 
+    test('hidden and shown again (#3254): the same one, with the counts already read', async () => {
+        const rowMemory = { hidden: false, rows: null };
+        const { load, props, unmount } = await renderBoard({ rowMemory });
+        press('c2');
+        await settle();
+        rowMemory.hidden = true;
+        unmount();
+        rowMemory.hidden = false;
+        load.mockClear();
+        render(view(props));
+        await settle();
+        expect(title()).toBe('課題 c2');
+        expect(counts('c2')).toContain('Submitted 3');
+        expect(load).not.toHaveBeenCalled();
+        // From then on, opening［授業］reads it again.
+        tab('now');
+        tab('classwork');
+        await settle();
+        expect(load).toHaveBeenCalledTimes(1);
+    });
+
+    test('opened from the record of the stream: it is the chosen one, in sight in "Upcoming assignments"', async () => {
+        await renderBoard({
+            initialTab: 'stream',
+            classrooms: [classroom('c1', { sortDate: iso(0) }), classroom('c2', { sortDate: iso(9) })],
+        });
+        fireEvent.click(byTestId('classroom-board-stream-item-created-c2'));
+        await settle();
+        expect(title()).toBe('課題 c2');
+        expect(toggle('c2')).toHaveAttribute('aria-pressed', 'true');
+    });
+
     test('what was shown by itself is not remembered as a choice', async () => {
         const rowMemory = { hidden: false, rows: null };
         const { props, unmount } = await renderBoard({ rowMemory });

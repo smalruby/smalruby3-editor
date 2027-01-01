@@ -1,0 +1,338 @@
+// ［授業］の「左に一覧・右に選んだ課題」（#6002）を、API を page.route でまねて確かめる（ログインも stg も要らない）。
+//
+// 測るもの: 1300×600 で見える行の数・題の見える文字数・主ボタンの下端・スクロールする枠・［授業］を開いたときの通信の回数・
+// 遅い答え・失敗・別の端末で消した課題・幅の変化・キーボード。1024×600・1920×1080・667×320 でも収まりを見る。
+//
+//   node verify-classroom-board-list-detail.mjs             # ja と en を並べて流す
+//   LOCALES=en node verify-classroom-board-list-detail.mjs
+//   BASE=http://localhost:8621 node verify-classroom-board-list-detail.mjs
+import { chromium } from 'playwright';
+import { mkdirSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const BASE = process.env.BASE || 'http://localhost:8601';
+const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const SHOT_DIR = process.env.SHOT_DIR || resolve(REPO_ROOT, 'tmp');
+const LOCALES = (process.env.LOCALES || 'ja,en').split(',');
+mkdirSync(SHOT_DIR, { recursive: true });
+
+const DAY = 24 * 60 * 60 * 1000;
+const now = Date.now();
+const iso = (ms) => new Date(ms).toISOString();
+const TOPIC = '情報の技術 双方向性のあるコンテンツ';
+const assignment = (n, over) => ({
+    classroomId: `c${n}`,
+    className: '技術',
+    assignmentName: `課題${n}`,
+    joinCode: `abc23${String.fromCharCode(97 + n)}`,
+    studentCount: 30,
+    googleClassroomCourseId: null,
+    coTeacherEmails: [],
+    groupId: 'g1',
+    topic: TOPIC,
+    hasAssignment: true,
+    status: 'active',
+    role: 'owner',
+    createdAt: iso(now - 40 * DAY),
+    expiresAt: iso(now + 80 * DAY),
+    unreturnedCount: 0,
+    ...over,
+});
+const LONG_NAME = 'ねこを動かしてステージの端まで歩いて戻るアニメーションを作ろう';
+// 見出しは 1 つ。c1 が今日の課題。
+const makeClassrooms = () => [
+    assignment(1, { assignmentName: LONG_NAME, sortDate: iso(now), unreturnedCount: 3 }),
+    assignment(2, { assignmentName: LONG_NAME, sortDate: iso(now - 7 * DAY), unreturnedCount: 12 }),
+    assignment(3, { assignmentName: LONG_NAME, sortDate: iso(now - 14 * DAY), expiresAt: iso(now + 5 * DAY), unreturnedCount: 2 }),
+    assignment(4, { assignmentName: 'チャットアプリ', sortDate: iso(now - 21 * DAY), unreturnedCount: 1 }),
+    assignment(5, { assignmentName: LONG_NAME, sortDate: iso(now - 28 * DAY), hasLesson: true, recommendedForSharing: true }),
+    assignment(6, { assignmentName: LONG_NAME, sortDate: iso(now - 30 * DAY), expiresAt: iso(now - DAY) }),
+    assignment(7, { assignmentName: 'ふりかえり', sortDate: iso(now - 33 * DAY), unreturnedCount: undefined }),
+    assignment(8, { assignmentName: '次の課題', sortDate: iso(now + 7 * DAY) }),
+];
+const members = Array.from({ length: 24 }, (_, i) => ({ memberId: `seat-${String(i + 1).padStart(2, '0')}`, joinedAt: iso(now) }));
+const submissions = members
+    .slice(0, 12)
+    .map((m, i) => ({ submissionId: `s${i}`, memberId: m.memberId, status: 'submitted', submittedAt: iso(now) }));
+const tid = (id) => `[data-testid="${id}"]`;
+
+const browser = await chromium.launch({ headless: process.env.HEADLESS !== 'false' });
+const failures = [];
+
+const run = async (locale) => {
+    const log = [];
+    const record = (name, ok, detail = '') => {
+        log.push(`${ok ? 'PASS' : 'FAIL'} [${locale}] ${name} ${detail}`);
+        if (!ok) failures.push(`[${locale}] ${name}`);
+    };
+    const ctx = await browser.newContext({ viewport: { width: 1300, height: 600 }, locale: 'ja-JP' });
+    const page = await ctx.newPage();
+    page.setDefaultTimeout(15000);
+    page.on('pageerror', (e) => record('no page error', false, e.message));
+    let classrooms = makeClassrooms();
+    const requests = [];
+    // 課題ごとの答え方: { delay, status }。
+    const answer = {};
+    await page.route((url) => /classroom/.test(url.host), async (route) => {
+        const url = new URL(route.request().url());
+        requests.push(`${route.request().method()} ${url.pathname}`);
+        const path = url.pathname;
+        const one = path.match(/\/classrooms\/(c\d+)(\/\w+)?$/);
+        const json = (body, status = 200) => route.fulfill({ json: body, status }).catch(() => {});
+        if (path.endsWith('/notifications')) return json({ notifications: [], unreadCount: 0 });
+        if (/kick-requests/.test(path)) return json({ requests: [] });
+        if (path.endsWith('/presence')) {
+            return json({ seats: [{ seatNumber: 1, classroomId: 'c4', lastActiveAt: iso(now) }, { seatNumber: 2, classroomId: 'c1', lastActiveAt: iso(now) }] });
+        }
+        if (path.endsWith('/migrate')) return json({ migrated: 0 });
+        if (path.endsWith('/classroom-groups')) {
+            return json({ groups: [{ groupId: 'g1', name: '技術', year: 2026, section: '2年1組', studentCount: 30, status: 'active', schemaVersion: 2, topics: [TOPIC] }] });
+        }
+        if (path.endsWith('/classrooms')) return json({ classrooms });
+        if (!one) return json({});
+        const how = answer[one[1]] || {};
+        if (how.delay) await new Promise((done) => setTimeout(done, how.delay));
+        if (how.status) return json({ error: 'x' }, how.status);
+        if (one[2] === '/members') return json({ members: members.slice(0, how.joined || 24) });
+        if (one[2] === '/submissions') return json({ submissions });
+        if (one[2] === '/assignment') return json({ assignment: { pages: [{ text: `${one[1]} の説明: ねこが 10 歩ずつ動くようにしよう。` }] } });
+        return json(classrooms.find((c) => c.classroomId === one[1]) || {});
+    });
+    const shot = (name) => page.screenshot({ path: resolve(SHOT_DIR, `issue-6002-${name}-${locale}.png`) });
+    const click = (id) => page.locator(tid(id)).click();
+    const pane = () =>
+        page.evaluate(() => {
+            const q = (id) => document.querySelector(`[data-testid="${id}"]`);
+            const pressed = [...document.querySelectorAll('[data-testid^="classroom-board-row-toggle-"][aria-pressed="true"]')];
+            return {
+                detail: document.querySelector('[data-testid="classroom-board-pane"] [data-testid^="classroom-board-row-detail-"]')?.dataset.testid.split('-').pop(),
+                pressed: pressed.map((e) => e.dataset.testid.split('-').pop()).join(),
+                counts: document.querySelector('[data-testid="classroom-board-pane"] [data-testid^="classroom-board-row-counts-"]')?.textContent,
+                failed: !!q('classroom-board-pane-failed'),
+                focus: document.activeElement?.dataset?.testid,
+            };
+        });
+    const isShown = (p, id) => p.detail === id && p.pressed === id;
+    const waitCounts = (id, pattern) =>
+        page.waitForFunction(
+            ([sel, source]) => new RegExp(source).test(document.querySelector(sel)?.textContent || ''),
+            [tid(`classroom-board-row-counts-${id}`), pattern],
+        );
+    const summaryReads = () => requests.filter((r) => /\/classrooms\/c\d+\/(members|submissions|assignment)$/.test(r));
+
+    await page.goto(`${BASE}/?no_beforeunload=1&locale=${locale}&devlogin=stub-token`, { waitUntil: 'load' });
+    await page.waitForSelector(tid('classroom-teacher-menu-button'), { timeout: 60000 });
+    await page.addStyleTag({ content: '#webpack-dev-server-client-overlay { display: none !important; }' });
+    await page.waitForTimeout(1500);
+    await page.$eval(tid('classroom-teacher-menu-button'), (el) => el.click());
+    await page.waitForSelector(tid('classroom-teacher-menu-class-list'), { state: 'attached' });
+    await page.$eval(tid('classroom-teacher-menu-class-list'), (el) => el.click());
+    await click('classroom-class-open-g1');
+    await page.waitForTimeout(800);
+
+    // B10: ［授業］を開いたときの通信。
+    requests.length = 0;
+    await click('classroom-board-tab-classwork');
+    await waitCounts('c1', '24/30');
+    await page.waitForTimeout(700);
+    record('opening［授業］reads the one on the right only', summaryReads().length === 3 && summaryReads().every((r) => r.includes('/c1/')), `${requests.length} requests: ${requests.join(', ')}`);
+    let p = await pane();
+    record("today's assignment is on the right", isShown(p, 'c1'), JSON.stringify(p));
+
+    // 1300×600: 収まり・行の数・題の文字数・選んだ行の色。
+    const fit = () =>
+        page.evaluate(() => {
+            const q = (id) => document.querySelector(`[data-testid="${id}"]`);
+            const box = (el) => el?.getBoundingClientRect();
+            const list = q('classroom-board-list');
+            const frame = box(list);
+            const rows = [...document.querySelectorAll('li[data-testid^="classroom-board-row-"]')];
+            const se = document.scrollingElement;
+            const board = q('classroom-board');
+            const primary = document.querySelector('[data-testid="classroom-board-pane"] [data-testid^="classroom-board-open-c"]');
+            const nameOf = (li) => {
+                const name = li.querySelector('[data-testid^="classroom-board-name-"]');
+                const style = getComputedStyle(name);
+                const g = document.createElement('canvas').getContext('2d');
+                g.font = style.font;
+                return Math.floor(name.getBoundingClientRect().width / g.measureText('あ').width * 10) / 10;
+            };
+            return {
+                visible: rows.filter((r) => box(r).top >= frame.top - 1 && box(r).bottom <= frame.bottom + 1).length,
+                rows: rows.length,
+                heights: rows.map((r) => Math.round(box(r).height)),
+                names: Object.fromEntries(rows.map((r) => [r.dataset.testid.split('-').pop(), nameOf(r)])),
+                overflow: rows.filter((r) => r.scrollWidth > r.clientWidth + 1).map((r) => r.dataset.testid),
+                tags: Object.fromEntries(rows.map((r) => {
+                    const el = r.querySelector('[data-testid^="classroom-board-row-tags-"]');
+                    const tag = el?.firstElementChild;
+                    return [r.dataset.testid.split('-').pop(), el ? (box(tag).top < box(el).bottom - 1 ? 'tag' : '…') : '-'];
+                })),
+                create: Math.round(box(q('classroom-board-create-menu')).bottom),
+                open: primary && Math.round(box(primary).bottom),
+                legend: q('classroom-board-legend') && Math.round(box(q('classroom-board-legend')).bottom),
+                list: `${list.scrollHeight}/${list.clientHeight}`,
+                board: `${board.scrollHeight}/${board.clientHeight}`,
+                boardOk: board.scrollHeight <= board.clientHeight,
+                pageOk: se.scrollHeight <= se.clientHeight,
+                vh: window.innerHeight,
+            };
+        });
+    let f = await fit();
+    record('1300x600: fits, 6 rows or more in sight', f.visible >= 6 && f.create <= 600 && f.open <= 600 && f.legend <= 600 && f.boardOk && f.pageOk && !f.overflow.length, JSON.stringify(f));
+    record('titles keep 8 characters', Object.entries(f.names).every(([id, n]) => n >= 8 || ['c4', 'c7', 'c8'].includes(id)), JSON.stringify(f.names));
+    const bg = (id) => page.$eval(tid(`classroom-board-row-toggle-${id}`), (el) => `${getComputedStyle(el).backgroundColor} ${getComputedStyle(el).borderTopColor}`);
+    await page.locator(tid('classroom-board-row-toggle-c2')).hover();
+    const colors = { chosen: await bg('c1'), hover: await bg('c2'), plain: await bg('c4') };
+    record('the chosen row differs from a plain and a hovered one', new Set(Object.values(colors)).size === 3 && colors.chosen.split(')')[0] !== colors.hover.split(')')[0], JSON.stringify(colors));
+    await page.mouse.move(5, 300);
+    await shot('1300x600');
+
+    // 別の行を続けて押す。遅れた答えは右に混ざらない。
+    answer.c2 = { delay: 1500, joined: 7 };
+    await click('classroom-board-row-toggle-c2');
+    p = await pane();
+    record('slow: the title comes before the counts', isShown(p, 'c2') && !/\d/.test(p.counts), JSON.stringify(p));
+    await shot('slow');
+    await click('classroom-board-row-toggle-c4');
+    await waitCounts('c4', '24/30');
+    await page.waitForTimeout(1700);
+    p = await pane();
+    record('a late answer does not change the right', isShown(p, 'c4') && /24\/30/.test(p.counts), JSON.stringify(p));
+    answer.c2 = {};
+
+    // もう一度押す: 通信は 1 回・フォーカスは見出しへ・失敗しても前の数。
+    answer.c4 = { delay: 400 };
+    requests.length = 0;
+    await click('classroom-board-row-toggle-c4');
+    await click('classroom-board-row-toggle-c4');
+    await page.waitForTimeout(900);
+    p = await pane();
+    record('the same row twice: read once, the focus on the heading', summaryReads().length === 3 && p.focus === 'classroom-board-pane-title', `${summaryReads().length} requests focus=${p.focus}`);
+    answer.c4 = { status: 404 };
+    await click('classroom-board-row-toggle-c4');
+    await page.waitForSelector(tid('classroom-board-pane-failed'));
+    p = await pane();
+    record('a failed read keeps the counts and says so', /24\/30/.test(p.counts) && p.failed, JSON.stringify(p));
+    await shot('failed');
+    answer.c4 = {};
+
+    // ほかの画面から戻る。
+    await click('classroom-board-open-c4');
+    await page.waitForSelector(tid('classroom-phase-teacher-detail'));
+    await click('classroom-close-row-close');
+    await page.waitForSelector(tid('classroom-board-pane'));
+    record('back from the assignment', isShown(await pane(), 'c4'));
+    for (const tab of ['stream', 'now', 'grading']) {
+        await click(`classroom-board-tab-${tab}`);
+        await page.waitForTimeout(400);
+        await click('classroom-board-tab-classwork');
+        await page.waitForSelector(tid('classroom-board-pane'));
+        p = await pane();
+        record(`back from ${tab}`, isShown(p, 'c4'), JSON.stringify(p));
+    }
+    await click('classroom-board-row-fullscreen-c4');
+    await page.waitForSelector(tid('classroom-projection'));
+    await click('classroom-projection-close');
+    await page.waitForSelector(tid('classroom-board-pane'));
+    record('back from the full screen', isShown(await pane(), 'c4'));
+    await click('classroom-board-edit-description-c4');
+    await page.waitForSelector(tid('classroom-description-editor'));
+    record('［説明を直す］opens the description', true);
+    await click('classroom-close-row-close');
+    await page.waitForSelector(tid('classroom-board-pane'));
+    await click('classroom-board-open-grading-c4');
+    await page.waitForSelector(tid('classroom-phase-teacher-evaluation'));
+    await page.waitForTimeout(600);
+    await shot('grading');
+    record('［採点］opens the grading screen', true, (await page.textContent(tid('classroom-teacher-header'))).slice(0, 80));
+    await click('classroom-board-tab-classwork');
+    await page.waitForSelector(tid('classroom-board-pane'));
+
+    // ⋮・これからの課題・＋作成 はいままでどおり。
+    await click('classroom-board-row-menu-c4');
+    record('the row menu opens', await page.locator(tid('classroom-board-topic-c4')).isVisible());
+    const menu = await page.$eval(tid('classroom-board-topic-c4'), (el) => el.getBoundingClientRect().right <= innerWidth);
+    record('the row menu is inside the window', menu);
+    await page.keyboard.press('Escape');
+
+    // キーボードだけ。
+    await page.focus(tid('classroom-board-row-toggle-c3'));
+    await page.keyboard.press('Enter');
+    await waitCounts('c3', '24/30');
+    p = await pane();
+    record('keyboard: Enter on a row', isShown(p, 'c3') && p.focus === 'classroom-board-row-toggle-c3', JSON.stringify(p));
+    await shot('urgent');
+    await page.keyboard.press('Enter');
+    p = await pane();
+    await page.keyboard.press('Tab');
+    const next = await page.evaluate(() => document.activeElement?.dataset?.testid);
+    record('keyboard: Enter again goes to the right, Tab to its buttons', p.focus === 'classroom-board-pane-title' && next === 'classroom-board-row-fullscreen-c3', `${p.focus} -> ${next}`);
+
+    // ほかの大きさ。
+    for (const [width, height] of [[1024, 600], [1920, 1080]]) {
+        await page.setViewportSize({ width, height });
+        await page.waitForTimeout(300);
+        f = await fit();
+        record(`${width}x${height}: fits`, f.create <= height && f.open <= height && f.boardOk && f.pageOk && !f.overflow.length, JSON.stringify(f));
+        await shot(`${width}x${height}`);
+    }
+    // 1 列の幅: 右にあった課題の行が開いている。広げると右に戻る。
+    for (const [width, height] of [[1000, 600], [667, 320]]) {
+        await page.setViewportSize({ width, height });
+        await page.waitForTimeout(400);
+        const narrow = await page.evaluate(() => ({
+            pane: !!document.querySelector('[data-testid="classroom-board-pane"]'),
+            open: [...document.querySelectorAll('[data-testid^="classroom-board-row-toggle-"][aria-expanded="true"]')].map((e) => e.dataset.testid.split('-').pop()).join(),
+            wide: document.scrollingElement.scrollWidth <= innerWidth,
+        }));
+        record(`${width}x${height}: its row is open`, !narrow.pane && narrow.open === 'c3' && narrow.wide, JSON.stringify(narrow));
+        await shot(`${width}x${height}`);
+    }
+    await page.setViewportSize({ width: 1300, height: 600 });
+    await page.waitForSelector(tid('classroom-board-pane'));
+    record('widened: back on the right', isShown(await pane(), 'c3'));
+
+    // 別の端末で消した課題: 一覧を読み直すと、次の課題が右に出る。
+    classrooms = classrooms.filter((c) => c.classroomId !== 'c3');
+    answer.c3 = { status: 404 };
+    await click('classroom-board-row-toggle-c3');
+    await page.waitForSelector(tid('classroom-board-pane-failed'));
+    record('deleted on another device: says that it could not be read', true);
+    await page.$eval(tid('classroom-teacher-back-to-editor'), (el) => el.click());
+    await page.waitForTimeout(500);
+    await page.$eval(tid('classroom-teacher-menu-button'), (el) => el.click());
+    await page.waitForTimeout(300);
+    const back = page.locator('[data-testid^="classroom-teacher-menu-"]').nth(1);
+    await back.evaluate((el) => el.click());
+    await page.waitForTimeout(1500);
+    log.push(`INFO [${locale}] after hide and show: ${JSON.stringify(await pane())}`);
+
+    // ログイン切れ。
+    if (await page.$(tid('classroom-board-row-toggle-c2'))) {
+        answer.c2 = { status: 401 };
+        await click('classroom-board-row-toggle-c2');
+        await page.waitForTimeout(1500);
+        const band = await page.evaluate(() => document.querySelector('[data-testid="classroom-teacher-band"]')?.textContent || '');
+        log.push(`INFO [${locale}] login expired: band=${band} ${JSON.stringify(await pane())}`);
+        await shot('login-expired');
+    }
+    await ctx.close();
+    return log;
+};
+
+try {
+    const logs = await Promise.allSettled(LOCALES.map(run));
+    logs.forEach((l, i) => {
+        if (l.status === 'fulfilled') console.log(l.value.join('\n'));
+        else {
+            failures.push(LOCALES[i]);
+            console.log(`FAIL [${LOCALES[i]}] ${l.reason.message}`);
+        }
+    });
+} finally {
+    await browser.close();
+}
+console.log(failures.length ? `\n${failures.length} failed` : '\nall passed');
+process.exit(failures.length ? 1 : 0);

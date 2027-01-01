@@ -141,7 +141,7 @@ try {
         await page.$eval(tid('classroom-teacher-menu-class-list'), (el) => el.click());
         await page.locator(tid('classroom-class-open-g1')).click();
         await page.locator(tid('classroom-board-tab-classwork')).click();
-        await page.waitForSelector(tid('classroom-board-row-tag-joined-c1'), { state: 'attached' });
+        await page.waitForSelector(tid('classroom-board-pane-tag-joined-c1'), { state: 'attached' });
 
         for (let width = MIN_WIDTH; width <= MAX_WIDTH; width += STEP) {
             await page.setViewportSize({ width, height: 600 });
@@ -150,10 +150,14 @@ try {
             const problems = [];
             if (rows.length !== classrooms.length) problems.push(`${rows.length} rows`);
             for (const row of rows) {
-                if (Math.abs(row.height - ROW_HEIGHT) > 0.5) problems.push(`${row.id} height=${row.height}`);
+                // 左右に並べる幅（1024px 以上）の行は低く、札は 1 つ。保存期限の札がある c1 には数の札を出さない（#6002）。
+                const beside = width >= 1024;
+                if (Math.abs(row.height - (beside ? rows[0].height : ROW_HEIGHT)) > 0.5) problems.push(`${row.id} height=${row.height}`);
                 const name = classrooms.find((c) => c.classroomId === row.id)?.assignmentName;
                 if (row.title !== name) problems.push(`${row.id} title=${row.title}`);
-                if (row.tags.length === 0) problems.push(`${row.id} has no tags`);
+                if (beside ? row.tags.length !== (row.id === 'c1' ? 0 : 1) : row.tags.length === 0) {
+                    problems.push(`${row.id} has ${row.tags.length} tags`);
+                }
                 if (row.id === 'c3' && !row.tags.every((tag) => tag.shown)) problems.push('c3 hides its tag');
                 for (const tag of row.tags) if (tag.cut) problems.push(`${row.id}「${tag.text}」cut: ${tag.part}`);
             }

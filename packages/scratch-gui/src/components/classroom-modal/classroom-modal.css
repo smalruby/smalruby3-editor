@@ -7581,7 +7581,8 @@ $seat-tile-min: 36px;
 }
 
 .board-pane-fact .board-row-meta-label {
-    min-width: 4rem;
+    display: inline-block;
+    min-width: 5rem;
 }
 
 .board-pane-code {
@@ -7620,7 +7621,6 @@ $seat-tile-min: 36px;
     flex: none;
     display: flex;
     flex-wrap: wrap;
-    justify-content: flex-end;
     gap: 0.5rem;
     padding: 0.625rem 1rem;
     border-top: 1px solid $color-border;

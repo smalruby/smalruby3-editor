@@ -358,12 +358,12 @@ try {
         `POST=${posted.length} PUT=${put.length} topic=${posted[0] && posted[0].topic} teacher materials in pages=${teacherOnly} ` +
             `alert=${after.alert} marks=${after.marks.join(',')} topic marks=${after.topic.join(',')}`,
     );
-    // 作った中のいちばん前の時間の行が開いていて、一覧の枠の中に見える（D10）。
+    // 作った中のいちばん前の時間の課題が右に出て、その行が一覧の枠の中に見える（D10）。
     const openedRow = (id) =>
         page.evaluate((rowId) => {
             const list = document.querySelector('[data-testid="classroom-board-list"]').getBoundingClientRect();
             const row = document.querySelector(`[data-testid="classroom-board-row-${rowId}"]`).getBoundingClientRect();
-            const ids = [...document.querySelectorAll('[data-testid^="classroom-board-row-toggle-"][aria-expanded="true"]')]
+            const ids = [...document.querySelectorAll('[data-testid^="classroom-board-row-toggle-"][aria-pressed="true"]')]
                 .map((e) => e.dataset.testid.replace('classroom-board-row-toggle-', ''));
             const at = [row.top, row.bottom, list.top, list.bottom].map(Math.round);
             return { ids, at, seen: at[0] >= at[2] - 1 && at[1] <= at[3] + 1 };

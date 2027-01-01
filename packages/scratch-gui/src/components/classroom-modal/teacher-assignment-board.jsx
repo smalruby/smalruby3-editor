@@ -2497,9 +2497,12 @@ const TeacherAssignmentBoard = ({
         // Mount only, not again when the props change.
     }, []);
     // The one on the right is read when it comes there, and when［授業］is opened again (D3・D4).
+    // Back from the editor (#3254), the counts already read are used as they are.
     const isPaneTab = hasPane && tab === 'classwork';
+    const isShownAgainRef = useRef(!!kept && !kept.isLeft && !initialOpenId);
     useEffect(() => {
-        if (isPaneTab) ensureSummary(shown, { refresh: true });
+        if (isPaneTab) ensureSummary(shown, { refresh: !isShownAgainRef.current });
+        isShownAgainRef.current = false;
     }, [isPaneTab, shownId, dayKey, ensureSummary]);
     // The window crossed the width of one column (D7): what is on the right becomes the open row, also when it
     // was shown by itself; a row that was closed comes back on the right.

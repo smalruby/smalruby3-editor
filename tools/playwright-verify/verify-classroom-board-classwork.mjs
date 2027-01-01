@@ -269,13 +269,15 @@ try {
     await page.waitForTimeout(300);
     let m = await measure();
     record('classwork tab (closed rows)', m.bottom !== null && m.bottom <= m.vh && m.pageOk && m.bodyOk, `create-menu bottom=${m.bottom}/${m.vh} page=${m.pageOk ? 'no scroll' : 'SCROLLS'} board=${m.body} list=${m.list}`);
-    // Count tags (#1960): c1 was loaded by the stream card (joined / submitted) and has
-    // unreturnedCount in the list; c3 was not opened, so it shows nothing.
+    // Beside the chosen assignment a row has one tag (#6002): c1 has unreturnedCount in the list, c3 nothing.
+    // The other counts of c1, today's assignment, are on the right.
+    await page.waitForFunction(() => /24/.test(document.querySelector('[data-testid="classroom-board-pane-tag-joined-c1"]')?.textContent || ''));
     const tags = await page.evaluate(() => ({
         c1: document.querySelector('[data-testid="classroom-board-row-tags-c1"]')?.textContent || '',
         c3: !!document.querySelector('[data-testid="classroom-board-row-tags-c3"]'),
+        pane: document.querySelector('[data-testid="classroom-board-row-counts-c1"]')?.textContent || '',
     }));
-    record('row count tags', /24\/30/.test(tags.c1) && /3/.test(tags.c1) && !tags.c3, `c1=${tags.c1} c3 tags=${tags.c3}`);
+    record('row tags and the counts on the right', /3/.test(tags.c1) && !/24/.test(tags.c1) && !tags.c3 && /24\/30/.test(tags.pane), `c1=${tags.c1} c3 tags=${tags.c3} right=${tags.pane}`);
     await shot('classwork', '0211-teacher-assignment-board.png');
 
     await page.locator(tid('classroom-board-create-menu')).click();
