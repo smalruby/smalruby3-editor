@@ -222,6 +222,9 @@ export const ClassSettingsForm = ({ group, isLoading, onCancel, onUpdateGroup, s
     );
     const [coTeachers, setCoTeachers] = useKeptState(kept, 'coTeachers', group.coTeacherEmails || []);
     const [newCoTeacher, setNewCoTeacher] = useKeptState(kept, 'newCoTeacher', '');
+    // Only the owner can change this list: the API refuses the whole save when a co-teacher sends it,
+    // even unchanged, and the refusal signs them out.
+    const coTeachersLocked = group.role === 'co-teacher';
     const [aiDraft, setAiDraft] = useKeptState(kept, 'aiDraft', () => draftFromGroup(group));
     // 「作品をスマホで見せる」 (EPIC #5707). A class without it reads as off.
     const storedPlayShare = group.playShare?.enabled === true;
@@ -285,7 +288,7 @@ export const ClassSettingsForm = ({ group, isLoading, onCancel, onUpdateGroup, s
             name: name.trim(),
             year: parseInt(year, 10),
             section: section.trim() || null,
-            coTeacherEmails: coTeachers,
+            ...(coTeachersLocked ? {} : { coTeacherEmails: coTeachers }),
             ...buildAiSettingsUpdate(group, aiDraft),
         };
         const count = parseInt(studentCount, 10);
@@ -301,6 +304,7 @@ export const ClassSettingsForm = ({ group, isLoading, onCancel, onUpdateGroup, s
         section,
         studentCount,
         coTeachers,
+        coTeachersLocked,
         aiDraft,
         playShare,
         storedPlayShare,
@@ -358,7 +362,7 @@ export const ClassSettingsForm = ({ group, isLoading, onCancel, onUpdateGroup, s
                                 className={styles.topicChipRemove}
                                 data-email={email}
                                 data-testid={`classroom-class-settings-remove-co-teacher-${email}`}
-                                disabled={isLoading}
+                                disabled={isLoading || coTeachersLocked}
                                 type="button"
                                 onClick={handleRemoveCoTeacher}
                             >
@@ -369,7 +373,7 @@ export const ClassSettingsForm = ({ group, isLoading, onCancel, onUpdateGroup, s
                     <input
                         aria-describedby={`co-teacher-hint-${group.groupId}`}
                         data-testid="classroom-class-settings-co-teacher-input"
-                        disabled={isLoading}
+                        disabled={isLoading || coTeachersLocked}
                         placeholder={intl.formatMessage({
                             defaultMessage: 'Co-teacher email',
                             description: 'Placeholder for the co-teacher email input',
@@ -382,7 +386,7 @@ export const ClassSettingsForm = ({ group, isLoading, onCancel, onUpdateGroup, s
                     <button
                         className={styles.topicAddButton}
                         data-testid="classroom-class-settings-add-co-teacher"
-                        disabled={isLoading || newCoTeacher.trim().length === 0}
+                        disabled={isLoading || coTeachersLocked || newCoTeacher.trim().length === 0}
                         type="button"
                         onClick={handleAddCoTeacher}
                     >

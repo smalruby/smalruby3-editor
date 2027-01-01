@@ -5964,6 +5964,7 @@ $seat-tile-min: 36px;
     cursor: pointer;
 }
 
+.topic-chip-remove:disabled,
 .topic-add-button:disabled {
     opacity: 0.5;
     cursor: default;
@@ -6304,6 +6305,12 @@ $seat-tile-min: 36px;
     border: 1px solid hsla(0, 0%, 0%, 0.15);
     border-radius: 0.25rem;
     font-size: 0.9rem;
+}
+
+/* 共同管理者には変えられない欄（一覧を変えられるのは持ち主だけ） */
+.class-settings-co-teachers input:disabled {
+    background-color: $color-disabled;
+    color: $color-disabled-text;
 }
 
 .class-settings-row {
