@@ -7762,8 +7762,10 @@ $seat-tile-min: 36px;
     display: none;
 }
 
-/* 広い画面では 10 人ずつ、本文の幅いっぱいに並べる（#6003）。メッシュの数も、席の右端の上に付いていく。 */
-@media (min-width: 1200px) {
+/* 広い画面では 10 人ずつ、本文の幅いっぱいに並べる（#6003）。メッシュの数も、席の右端の上に付いていく。
+   75em は、ふつうの文字の大きさで 1200px。ブラウザの文字を大きくした先生の画面では、札と番号が重ならない幅に
+   なるまで 10 列にしない（席の中の文字は rem で大きくなるため）。 */
+@media (min-width: 1200px) and (min-width: 75em) {
     .presence-head,
     .presence-grid-frame {
         max-width: none;
@@ -7775,8 +7777,8 @@ $seat-tile-min: 36px;
 }
 
 /* 10 列で、「出席番号01」と「未接続」の札が 1 行に並ばない幅。札が出ていない席も、同じく番号だけにする
-   （札が出たり消えたりしても、番号の形が変わらないように）。「出席番号01」は読み上げに残す。 */
-@media (min-width: 1200px) and (max-width: 1399px) {
+   （札が出たり消えたりしても、番号の形が変わらないように）。「出席番号01」は読み上げに残す。87.4375em は 1399px。 */
+@media (min-width: 1200px) and (min-width: 75em) and (max-width: 87.4375em) {
     .presence-seat-label {
         position: absolute;
         width: 1px;

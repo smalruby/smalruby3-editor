@@ -61,7 +61,9 @@ const valueInMedia = (root, params, selector, prop) => {
     });
     return value;
 };
-const WIDE = '(min-width: 1200px)';
+// 75em is 1200px at the usual text size. With larger text in the browser, 10 columns wait until the seats are wide enough.
+const WIDE = '(min-width: 1200px) and (min-width: 75em)';
+const SHORT_NUMBER = `${WIDE} and (max-width: 87.4375em)`;
 
 describe('the width of the teacher screens (#5833)', () => {
     let modal;
@@ -103,6 +105,12 @@ describe('the width of the teacher screens (#5833)', () => {
             'repeat(10, minmax(0, 1fr))',
         );
         expect(valueInMedia(modal, WIDE, '.presence-grid-frame', 'max-width')).toBe('none');
+    });
+
+    test('the seats show only the number where the words and the tag do not fit in a line (#6003)', () => {
+        expect(valueOf(modal, '.presence-seat-short', 'display')).toBe('none');
+        expect(valueInMedia(modal, SHORT_NUMBER, '.presence-seat-short', 'display')).toBe('inline');
+        expect(valueInMedia(modal, SHORT_NUMBER, '.presence-seat-label', 'position')).toBe('absolute');
     });
 
     test('under 1200px the seats of［いまの様子］keep the rows they had (#6003)', () => {
