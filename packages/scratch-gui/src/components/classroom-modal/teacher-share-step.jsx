@@ -47,6 +47,7 @@ const TeacherShareStep = ({ classroom, draft, isLoading, lastShared, previousPro
     if (lastShared) {
         return (
             <TeacherSubView
+                isForm
                 closeLabel={backLabel}
                 onClose={onCancel}
                 footer={
@@ -127,6 +128,7 @@ const TeacherShareStep = ({ classroom, draft, isLoading, lastShared, previousPro
 
     return (
         <TeacherSubView
+            isForm
             closeLabel={backLabel}
             onClose={onCancel}
             testId="classroom-phase-share-step"
