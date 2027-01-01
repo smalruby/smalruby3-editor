@@ -583,6 +583,23 @@ const rowLoadingMessage = defineMessages({
     },
 }).loading;
 
+// 「共有おすすめ」（#1106）: 行の印と、右の枠の題の横で同じ言葉を使う。
+const shareSuggestedMessage = defineMessages({
+    mark: {
+        defaultMessage: 'Sharing recommended',
+        description: 'Mark on an assignment the operators recommended sharing (#1106)',
+        id: 'gui.classroom.board.shareSuggested',
+    },
+}).mark;
+
+const undecidedMessage = defineMessages({
+    undecided: {
+        defaultMessage: 'Undecided',
+        description: 'Lesson date of an assignment row whose lesson date is not decided yet (#3470)',
+        id: 'gui.classroom.board.lessonDateUndecided',
+    },
+}).undecided;
+
 // 行の、期限が近い課題の札。
 const nearExpiryMessage = defineMessages({
     near: {
@@ -1064,17 +1081,15 @@ const AssignmentRow = ({
         ) : null,
         paneId ? null : standardMark,
         // 共有推奨マーク (#1106): 運営が共有をおすすめした課題。
+        // 左の列では、入りきらなければ「…」まで縮む（#6058）。全文は title と右の枠で読める。
         classroom.recommendedForSharing ? (
             <span
                 key="share"
                 className={styles.boardRowShareSuggested}
                 data-testid={`classroom-board-share-suggested-${id}`}
+                title={paneId ? intl.formatMessage(shareSuggestedMessage) : null}
             >
-                <FormattedMessage
-                    defaultMessage="Sharing recommended"
-                    description="Per-row mark on an assignment the operators recommended sharing (#1106)"
-                    id="gui.classroom.board.shareSuggested"
-                />
+                <FormattedMessage {...shareSuggestedMessage} />
             </span>
         ) : null,
     ].filter(Boolean);
@@ -1082,6 +1097,8 @@ const AssignmentRow = ({
     const showTags = !(paneId && urgent);
     // 左の列では、期限が近い札は「⚠ …」まで縮む（#6046）。「保存期限切れ」は縮めない。
     const shrinks = !!paneId && urgent && !expired;
+    // 「共有おすすめ」も並ぶ行では、未定の授業日も縮む（#6058。英語の「Undecided」が長いため）。日付は縮めない。
+    const undecidedShrinks = shrinks && !dateValue && undecided && !!classroom.recommendedForSharing;
     const nearText = urgent
         ? intl.formatMessage(nearExpiryMessage, { date: formatShortDate(intl, classroom.expiresAt) })
         : null;
@@ -1157,7 +1174,7 @@ const AssignmentRow = ({
                     >
                         {classroom.assignmentName || classroom.className}
                     </span>
-                    {/* 左の列で入りきらないものは、消さずに、後ろの方から 2 行目へ回る。 */}
+                    {/* 左の列では、まず「共有おすすめ」と札が縮む。それでも入りきらないものは、消さずに、後ろの方から 2 行目へ回る。 */}
                     {marks}
                     {/* 数の札は右端のすぐ前。幅が足りないときは名前より先に札を丸ごと隠す（#4627）。 */}
                     {showTags ? (
@@ -1165,7 +1182,13 @@ const AssignmentRow = ({
                     ) : null}
                     {/* Trailing items stay at the right end whether or not the red
                         mark is shown, so the lesson date does not jump between rows. */}
-                    <span className={classNames(styles.boardRowTrailing, shrinks && styles.boardRowTrailingNear)}>
+                    <span
+                        className={classNames(
+                            styles.boardRowTrailing,
+                            shrinks && styles.boardRowTrailingNear,
+                            undecidedShrinks && styles.boardRowTrailingUndecided,
+                        )}
+                    >
                         {shrinks ? (
                             <span className={styles.boardRowExpirySlot} title={nearText}>
                                 <span aria-hidden="true" className={styles.boardRowExpiryShort}>
@@ -1191,6 +1214,7 @@ const AssignmentRow = ({
                             <span
                                 className={styles.boardRowMeta}
                                 data-testid={`classroom-board-row-date-undecided-${id}`}
+                                title={undecidedShrinks ? intl.formatMessage(undecidedMessage) : null}
                             >
                                 <span className={styles.boardRowMetaLabel}>
                                     <FormattedMessage
@@ -1199,11 +1223,7 @@ const AssignmentRow = ({
                                         id="gui.classroom.board.lessonDateLabel"
                                     />
                                 </span>
-                                <FormattedMessage
-                                    defaultMessage="Undecided"
-                                    description="Lesson date of an assignment row whose lesson date is not decided yet (#3470)"
-                                    id="gui.classroom.board.lessonDateUndecided"
-                                />
+                                <FormattedMessage {...undecidedMessage} />
                             </span>
                         ) : null}
                     </span>
@@ -3335,6 +3355,15 @@ const TeacherAssignmentBoard = ({
                 {boardCurrentId === shownId ? (
                     <span className={styles.boardRowCurrentMark} data-testid="classroom-board-pane-current-mark">
                         <FormattedMessage {...todayMessages.title} />
+                    </span>
+                ) : null}
+                {/* 行の「共有おすすめ」は縮むので、全文をここで読めるようにする（#6058）。 */}
+                {shown.recommendedForSharing ? (
+                    <span
+                        className={styles.boardRowShareSuggested}
+                        data-testid="classroom-board-pane-share-suggested"
+                    >
+                        <FormattedMessage {...shareSuggestedMessage} />
                     </span>
                 ) : null}
             </div>

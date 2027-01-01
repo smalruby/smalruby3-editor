@@ -345,16 +345,26 @@ const unitClassrooms = (over) =>
             ...over,
         }),
     );
-const UNIT_STATES = {
-    plain: { hasLesson: true },
-    unreturned: { unreturnedCount: 12 },
-    near: { expiresAt: iso(now + 3 * DAY), unreturnedCount: 12 },
-    'near-lesson': { expiresAt: iso(now + 3 * DAY), hasLesson: true },
-    // 標準課題から作った直後は、授業日が「未定」（英語は Undecided で、日付より長い）。
-    'near-lesson-undecided': { expiresAt: iso(now + 3 * DAY), hasLesson: true, lessonDateUndecided: true },
-    expired: { expiresAt: iso(now - DAY) },
-    'expired-lesson': { expiresAt: iso(now - DAY), hasLesson: true },
+// 期限（無し・近い）× 授業日（日付・未定）× 印（無し・レッスン・共有おすすめ・両方）の 16 通り（#6058）と、切れた一覧。
+// 標準課題から作った直後は、授業日が「未定」（英語は Undecided で、日付より長い）。「共有おすすめ」も長い（英語は Sharing recommended）。
+const NEAR = { expiresAt: iso(now + 3 * DAY) };
+const EXPIRED = { expiresAt: iso(now - DAY) };
+const UNDECIDED = { lessonDateUndecided: true };
+const MARKS = {
+    none: { unreturnedCount: 12 },
+    lesson: { hasLesson: true },
+    share: { recommendedForSharing: true, unreturnedCount: 12 },
+    'lesson-share': { hasLesson: true, recommendedForSharing: true },
 };
+const UNIT_STATES = Object.fromEntries(
+    [
+        ['plain', {}],
+        ['plain-undecided', UNDECIDED],
+        ['near', NEAR],
+        ['near-undecided', { ...NEAR, ...UNDECIDED }],
+        ['expired', EXPIRED],
+    ].flatMap(([state, over]) => Object.entries(MARKS).map(([marks, mark]) => [`${state}-${marks}`, { ...over, ...mark }])),
+);
 const measureUnit = () => {
     const box = (el) => el.getBoundingClientRect();
     const frame = box(document.querySelector('[data-testid="classroom-board-list"]'));
@@ -379,6 +389,22 @@ const measureUnit = () => {
             number: part('standard-mark') && [Math.round(box(part('standard-mark')).left - row.left), Math.round(box(part('standard-mark')).top - row.top)].join(),
             numberFirst: !!part('standard-mark') && box(part('standard-mark')).right <= box(name).left,
             current: whole(part('current-mark')),
+            share: part('share-suggested') && {
+                whole: whole(part('share-suggested')) && box(part('share-suggested')).width >= 24,
+                title: part('share-suggested').title === part('share-suggested').textContent,
+                width: Math.round(box(part('share-suggested')).width),
+                cut: part('share-suggested').scrollWidth > part('share-suggested').clientWidth,
+                // 入らない札（数の札の「…」・レッスンの行の「⚠ …」）が空きを取ったまま、印が縮んでいないか。
+                needless: part('share-suggested').scrollWidth > part('share-suggested').clientWidth && ((!!part('row-tags') && box(part('row-tags')).width > 28) || (!!part('lesson-mark') && !!slot && shown !== expiry && box(slot).width > 40)),
+            },
+            dateCut: part('row-date').scrollWidth > part('row-date').clientWidth,
+            // 行の中の並び（印・名前・札・授業日）が重ならない。
+            overlap: [...part('row-toggle').children].some((x, i, all) =>
+                all.slice(i + 1).some((y) => {
+                    const [p, q] = [box(x), box(y)];
+                    return Math.min(p.right, q.right) - Math.max(p.left, q.left) > 0.5 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 0.5;
+                }),
+            ),
             pin: !!part('pin'),
             date: whole(part('row-date')) && Math.round(box(part('row-date')).top - row.top),
             dateRight: Math.round(row.right - box(part('row-date')).right),
@@ -447,6 +473,16 @@ const runUnit = async (locale) => {
             record(`${name}: 「第 N 時」 in one place, before the name`, new Set(rows.map((r) => r.number)).size === 1 && rows.every((r) => r.numberFirst), rows.map((r) => r.number).join(' '));
             record(`${name}: names keep 8 characters`, rows.every((r) => r.name >= 8 || r.nameWhole), rows.map((r) => r.name).join());
             record(`${name}: 📌, the date and 「今日の課題」 stay`, rows.every((r) => r.pin && r.date !== false) && new Set(rows.map((r) => r.dateRight)).size === 1 && rows.filter((r) => r.current).length === (expired || over.lessonDateUndecided ? 0 : 1), rows.map((r) => `${r.date}/${r.dateRight}`).join(' '));
+            record(`${name}: nothing overlaps`, rows.every((r) => !r.overlap), rows.map((r) => r.overlap).join());
+            // 授業日は、英語の「Undecided」が印・札と並びきらない 1 つの場面だけ縮む。
+            record(`${name}: the lesson date is whole`, rows.every((r) => !r.dateCut) || (locale === 'en' && state === 'near-undecided-lesson-share'), rows.map((r) => r.dateCut).join());
+            if (over.recommendedForSharing) {
+                record(
+                    `${name}: 「共有おすすめ」 stays, its whole text in the title and on the right`,
+                    rows.every((r) => r.share?.whole && r.share.title && !r.share.needless) && !!(await page.$(tid('classroom-board-pane-share-suggested'))),
+                    rows.map((r) => `${r.share?.cut ? '…' : ''}${r.share?.width}`).join(' '),
+                );
+            }
             if (over.expiresAt) {
                 const kind = expired ? 'expired' : 'near';
                 record(
