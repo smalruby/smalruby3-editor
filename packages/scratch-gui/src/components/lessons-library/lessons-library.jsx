@@ -1158,7 +1158,7 @@ const LessonsLibrary = ({
                             onSelect={handleCategoryNav}
                         />
                         {language === LANGUAGES.BLOCKS && hasStartedHighSchoolJohoCourse(progress) ? (
-                            <HighSchoolJohoNotice from="lessons" />
+                            <HighSchoolJohoNotice onTint from="lessons" />
                         ) : null}
                     </div>
                 ) : null}

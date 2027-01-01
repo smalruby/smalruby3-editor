@@ -390,6 +390,8 @@ describe('LessonsLibrary', () => {
             const { getByTestId } = renderLibrary({ progress: started }, inJapanese);
             const notice = getByTestId(NOTICE);
             expect(notice).toHaveAttribute('href', expect.stringMatching(/guide\/high-school-joho\/\?from=lessons$/));
+            // 段の地は淡い青なので、濃いほうの青（docs/design-system/components/links.md）
+            expect(notice).toHaveClass('linkOnTint');
             const nav = getByTestId('lessons-library-category-nav');
             expect(nav).not.toContainElement(notice);
             expect(nav.parentElement).toContainElement(notice);
