@@ -42,26 +42,25 @@ class DynamoDBRepository
   def save_group(group)
     return false unless @dynamodb
 
+    item = {
+      "pk" => "DOMAIN##{group.domain}",
+      "sk" => "GROUP##{group.id}#METADATA",
+      "id" => group.id,
+      "domain" => group.domain,
+      "fullId" => group.full_id,
+      "name" => group.name,
+      "hostId" => group.host_id,
+      "createdAt" => group.created_at,
+      "useWebSocket" => group.use_websocket,
+      "pollingIntervalSeconds" => group.polling_interval_seconds,
+      "gsi_pk" => "GROUP##{group.id}",
+      "gsi_sk" => "DOMAIN##{group.domain}"
+    }
+    # unlisted のグループは名前の索引に載せない（searchGroupsByNamePrefix に出ない）
+    item.merge!("gsi2_pk" => "ALL_GROUPS", "gsi2_sk" => group.name) unless group.unlisted
+
     # DynamoDB PutItem操作
-    @dynamodb.put_item(
-      table_name: @table_name,
-      item: {
-        "pk" => "DOMAIN##{group.domain}",
-        "sk" => "GROUP##{group.id}#METADATA",
-        "id" => group.id,
-        "domain" => group.domain,
-        "fullId" => group.full_id,
-        "name" => group.name,
-        "hostId" => group.host_id,
-        "createdAt" => group.created_at,
-        "useWebSocket" => group.use_websocket,
-        "pollingIntervalSeconds" => group.polling_interval_seconds,
-        "gsi_pk" => "GROUP##{group.id}",
-        "gsi_sk" => "DOMAIN##{group.domain}",
-        "gsi2_pk" => "ALL_GROUPS",
-        "gsi2_sk" => group.name
-      }
-    )
+    @dynamodb.put_item(table_name: @table_name, item: item)
     true
   rescue Aws::DynamoDB::Errors::ServiceError => e
     puts "DynamoDB Error: #{e.message}"
