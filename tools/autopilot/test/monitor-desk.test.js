@@ -120,6 +120,19 @@ test('D20: 札の言葉', () => {
     assert.strictEqual(of(6).now, '子は全部済み（2/2）。確認ページを見て答える');
 });
 
+test('#6060: 子が残っている EPIC に「全部済み」「全部 topic に入りました」と言わない', () => {
+    const epic = (completed, o) => desk([item(6, { kind: 'EPIC', tracker: true, status: 'In Progress', aiStatus: 'Release Check', waitReason: 'release',
+        subIssues: { total: 8, completed }, ...o })]).next;
+    const page = { releasePageUrl: 'https://claude.ai/artifact/x' };
+    assert.strictEqual(epic(7, page).now, '子は 7/8 済み。確認ページを見て答える');
+    assert.strictEqual(epic(8, page).now, '子は全部済み（8/8）。確認ページを見て答える');
+    // 確認ページがまだ無いときと、行の元の説明
+    for (const o of [page, {}]) {
+        assert.match(epic(7, o).w.state, /^子は 7\/8 済み。/);
+        assert.match(epic(8, o).w.state, /^子は全部 topic に入りました（8\/8 済み）。/);
+    }
+});
+
 test('M13・D37: EPIC でないものに「小さなタスク」、EPIC の子に「EPIC の子」。Issue の子は小さなタスク', () => {
     const by = { 1: item(1, { kind: 'EPIC' }), 2: item(2, { parent: { number: 1 } }), 3: item(3, { parent: { number: 2 } }), 4: item(4) };
     assert.deepStrictEqual([1, 2, 3, 4].map((n) => deskSize(by[n], by).key), ['epic', 'kid', 'small', 'small']);
