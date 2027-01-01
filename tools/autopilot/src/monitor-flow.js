@@ -119,8 +119,6 @@ function flowModel(o) {
         const kids = items.filter((k) => k.parent && k.parent.number === n && k.status !== 'Close' && k.status !== 'Done');
         const hand = (k) => k.kind === 'Task' || (k.kind !== 'EPIC' && k.status === 'Backlog' && k.hitl);
         if (kids.length && kids.every(hand)) { say('wait', '残りは人間の作業 ' + kids.map((k) => '#' + k.issue).join('・')); continue; }
-        // 親の EPIC の設計がまだで、🙋 も付いている（#6067）。合意するまで AI は始められない
-        if (it.hitl && it.designBlock && it.designBlock !== n && !sub.total) { say('wait', '#' + it.designBlock + ' の設計のあと'); continue; }
         if (stage === 1 && !sub.total) { say('ai', it.status === 'Sprint Backlog' ? 'AI が始める順番を待っています' : 'AI が進めています'); continue; }
         say('ai', stage === 1 ? 'AI が作っています' + count : stage === 2 ? 'AI が確かめています' : 'AI が進めています');
     }

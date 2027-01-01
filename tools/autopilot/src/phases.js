@@ -110,22 +110,35 @@ function resolveBaseRef(base, defaultBase = DEFAULT_BASE_BRANCH) {
 }
 
 /**
+ * 止まったときのコメントの「人間の対応」（純粋関数・#6071）。分解済みの EPIC は 🙋 を外すだけでは動かないので、モニターの
+ * ツールチップと同じ手順（human-action.js の `restartSteps`）を書く。
+ * @param {string|null} steps 分解済みの EPIC の手順。ほかは null
+ * @param {string} usual ふつうの Issue の文
+ * @param {string} [first] 手順の前に書く、そのコメントだけの確かめること
+ * @returns {string}
+ */
+function humanStepsText(steps, usual, first = '') {
+    return `**人間の対応**: ${steps ? `${first}この EPIC は、🙋 を取るだけでは動きません。${steps}。` : usual}`;
+}
+
+/**
  * base 追従（#950）でコンフリクトし自動追従できなかったときの Blocked コメント本文（純粋関数）。
  * 勝手にコンフリクトを解決せず、merge を中断（`--abort`）して元に戻したうえで人間へ渡す。
  * @param {string} skill フェーズスキル名
  * @param {number} issue Issue 番号
  * @param {string} baseRef 追従しようとした ref（例 `origin/develop`）
  * @param {string} detail サニタイズ済みの git 出力（呼び出し側で {@link sanitizeForSurface} 済み）
+ * @param {string|null} [steps] {@link humanStepsText}
  * @returns {string} Blocked コメント本文
  */
-function baseFollowConflictBody(skill, issue, baseRef, detail) {
+function baseFollowConflictBody(skill, issue, baseRef, detail, steps = null) {
     return (
         `🤖 autopilot: \`${skill}\` フェーズの着手時に、作業ブランチを最新の base（\`${baseRef}\`）へ` +
         '自動追従（merge）しようとしましたが**コンフリクト**したため、安全のため merge を中断して' +
         '元に戻し **Blocked** にしました（古い起点のまま進めると PR が大量コンフリクトになるため）。\n\n' +
         `**詳細（サニタイズ済み）**: ${detail || '（ローカルログ参照）'}\n\n` +
-        '**人間の対応**: worktree で base を手動 merge / rebase してコンフリクトを解決し、' +
-        '`🙋 HITL` を外すと autopilot が再開します。'
+        humanStepsText(steps, 'worktree で base を手動 merge / rebase してコンフリクトを解決し、`🙋 HITL` を外すと autopilot が再開します。',
+            'worktree で base を手動 merge / rebase してコンフリクトを解決してください。')
     );
 }
 
@@ -135,9 +148,10 @@ function baseFollowConflictBody(skill, issue, baseRef, detail) {
  * @param {string} baseRef 追従しようとした ref（例 `origin/develop`）
  * @param {string[]} files コンフリクトしたファイル
  * @param {string} reason サニタイズ済みの理由（worker の要約か runner の失敗理由）
+ * @param {string|null} [steps] {@link humanStepsText}
  * @returns {string} コメント本文
  */
-function resolveConflictFailureBody(baseRef, files, reason) {
+function resolveConflictFailureBody(baseRef, files, reason, steps = null) {
     const list = (files || []).slice(0, 20).map((f) => `- \`${f}\``).join('\n') || '- （不明）';
     return (
         `🤖 autopilot: 作業ブランチを最新の base（\`${baseRef}\`）へ merge したところコンフリクトしたため、` +
@@ -145,8 +159,8 @@ function resolveConflictFailureBody(baseRef, files, reason) {
         'merge は中断して元に戻してあります。\n\n' +
         `**コンフリクトしたファイル**:\n${list}\n\n` +
         `**理由**: ${reason || '（ローカルログ参照）'}\n\n` +
-        '**人間の対応**: 解消方針をコメントで指示して `🙋 HITL` を外すか、手で解消して push してから ' +
-        '`🙋 HITL` を外してください。'
+        humanStepsText(steps, '解消方針をコメントで指示して `🙋 HITL` を外すか、手で解消して push してから `🙋 HITL` を外してください。',
+            '解消方針をコメントで指示するか、手で解消して push してください。')
     );
 }
 
@@ -179,9 +193,10 @@ function classifyDirtyWorktree(porcelain) {
  * resolve-conflict を頼んでも汚れは消えないので、同じ頼みを繰り返さずに人間へ渡す。
  * @param {string} baseRef 追従しようとした ref（例 `origin/develop`）
  * @param {string[]} files 汚れているファイル（消してよい生成物を除いたもの）
+ * @param {string|null} [steps] {@link humanStepsText}
  * @returns {string} コメント本文
  */
-function dirtyWorktreeBlockBody(baseRef, files) {
+function dirtyWorktreeBlockBody(baseRef, files, steps = null) {
     const all = files || [];
     const shown = all.slice(0, 20).map((f) => `- \`${f}\``).join('\n') || '- （不明）';
     const rest = all.length > 20 ? `\n- ほか ${all.length - 20} 件` : '';
@@ -190,7 +205,8 @@ function dirtyWorktreeBlockBody(baseRef, files) {
         'merge しようとしましたが、**worktree にコミットしていない変更や未追跡のファイルがある**ため、' +
         'merge を始められませんでした。AI に頼んでも変わらないので、繰り返さずに **Blocked** にしました。\n\n' +
         `**汚れているファイル**:\n${shown}${rest}\n\n` +
-        '**人間の対応**: worktree でこれらのファイルを消すかコミットしてから、`🙋 HITL` を外してください。' +
+        humanStepsText(steps, 'worktree でこれらのファイルを消すかコミットしてから、`🙋 HITL` を外してください。',
+            'worktree でこれらのファイルを消すかコミットしてください。') +
         '要らない生成物なら `.gitignore` に足すと、次から止まりません。'
     );
 }
@@ -1664,9 +1680,10 @@ function untrustedTaskBody(plan) {
  * 外部の人の Issue を止めたときの説明コメント（純粋関数・#2901）。login は英数字とハイフンだけを出す
  * （外部の人の名前で Markdown を崩させない・メンションで通知しない）。
  * @param {{reason:('author'|'edit'), login:(string|null), known:boolean}} plan
+ * @param {string|null} [steps] {@link humanStepsText}
  * @returns {string}
  */
-function untrustedIssueBody(plan) {
+function untrustedIssueBody(plan, steps = null) {
     if (plan && plan.humanOnly) return untrustedTaskBody(plan);
     const raw = String((plan && plan.login) || '');
     const who = /^[A-Za-z0-9-]+(\[bot\])?$/.test(raw) ? `\`${raw}\`` : '（分からない書き手）';
@@ -1678,13 +1695,13 @@ function untrustedIssueBody(plan) {
         ? `この Issue の本文を、${whom}が最後に書きかえました。`
         : `この Issue は、${whom}が書きました。`;
     const unknown = plan && !plan.known
-        ? '\n\n（権限を確かめられなかった場合も、安全のため同じ扱いにしています。一時的な失敗なら、🙋 を外すと確かめ直します。）'
+        ? `\n\n（権限を確かめられなかった場合も、安全のため同じ扱いにしています。一時的な失敗なら、${steps ? '下の手順で動かす' : '🙋 を外す'}と確かめ直します。）`
         : '';
     return [
         UNTRUSTED_ISSUE_MARKER,
         `🤖 autopilot: ${what}外部の人の文を指示として読まないため、autopilot はこの Issue では作業せず **Blocked** にしました。${unknown}`,
         '',
-        '**人間の対応**: 中身を確かめ、任せたいことを **自分の Issue（この Issue の sub-issue）に書き直して** から enroll してください。'
+        steps ? humanStepsText(steps, '', '中身を確かめ、信用する人が本文を書き直してください。') : '**人間の対応**: 中身を確かめ、任せたいことを **自分の Issue（この Issue の sub-issue）に書き直して** から enroll してください。'
             + 'この Issue は参照だけにします（Icebox / Close にしても構いません）。'
             + (plan && plan.reason === 'edit' ? '本文を確かめて信用する人が書き直したときは、🙋 を外すと再開します。' : ''),
     ].join('\n');
@@ -6385,6 +6402,7 @@ module.exports = {
     resolveConflictFailureBody,
     classifyDirtyWorktree,
     dirtyWorktreeBlockBody,
+    humanStepsText,
     prConflictState,
     canResolveConflict,
     shouldPushAfterFollow,

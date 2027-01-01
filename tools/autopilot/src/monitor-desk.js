@@ -16,6 +16,7 @@
 const { matchesQuery, recommendedSummary } = require('./monitor-inbox');
 const { assistSummary } = require('./monitor-assist');
 const { hostRowOf, hostNow } = require('./monitor-host');
+const { epicHalted } = require('./human-action');
 
 /**
  * 「YYYY-MM-DD」を画面の日付にする。今年なら「1/4」、ほかの年は「2028/3/31」。
@@ -300,7 +301,7 @@ function deskAiCount(items) {
         const labels = it.labels || [];
         // 🙋 や Backlog のままでも、AI が確かめ中・直し中・設計中の EPIC は AI が進めている（#6030）
         if (it.turn && it.turn.state !== 'asking' && !it.turn.stale && it.status !== 'Close' && it.status !== 'Done') { r.epics++; continue; }
-        if (['Close', 'Done', 'Backlog', 'Icebox'].indexOf(it.status) >= 0 || it.hitl || it.waiting || it.kind === 'Task') continue;
+        if (['Close', 'Done', 'Backlog', 'Icebox'].indexOf(it.status) >= 0 || it.hitl || it.waiting || it.kind === 'Task' || epicHalted(it)) continue;
         if (labels.indexOf('🖥 ホストで続ける') >= 0 || labels.indexOf('🚀 after-release') >= 0) continue;
         const k = deskSize(it, byIssue).key;
         if (k === 'epic') r.epics++; else if (k === 'small') r.small++;
