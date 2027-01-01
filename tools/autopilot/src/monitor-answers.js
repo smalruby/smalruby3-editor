@@ -20,10 +20,11 @@ const path = require('path');
 const {
     normalizeMonitorAnswerBody, planMonitorAnswer, monitorQuestionsView, planMonitorQuestionsComment,
     planMonitorAnswerComments, renderMonitorAnswersForPrompt, sanitizeForSurface, HITL_LABEL, isTaskItem,
-    normalizeDelegateBody, planDelegate, delegateStaleCode, delegateRefusalMessage, normalizeDelegateInstruction, planMonitorInstructionPost,
+    normalizeDelegateBody, phaseForItem, planDelegate, delegateStaleCode, delegateRefusalMessage, normalizeDelegateInstruction, planMonitorInstructionPost,
     renderMonitorInstructionComment, openPrNumber, reviewFindingsView,
     normalizeQuestionsRegistration, planQuestionsRegistration, rateLimitSurfaceMessage, assistToQuestions,
 } = require('./phases');
+const { isEpicLike, isDesignStart, designBlocks, freshDesignBlock } = require('./epic-design-gate');
 const { recheckChoice, planRecheckPark } = require('./recheck');
 
 const TASK_GATE_ERROR = 'タスク（Kind=Task）の Issue は、モニターでは答えられません。GitHub で、人間の名義でコメントしてから 🙋 を外してください';
@@ -189,6 +190,9 @@ const inFlight = new Set();
  */
 const DELEGATE_NOT_NOW_CODES = new Set(['running', 'in-flight', 'already-closed', 'already-released']);
 
+/** 合意ずみの EPIC では「もう進んでいる」ことを表す断り（#6029・D19） */
+const ALREADY_GOING_CODES = new Set(['tracker', 'not-human-wait', 'running', 'in-flight', 'no-ai-phase']);
+
 /**
  * 答えを 1 回受ける（HTTP を外したところ。テストはここを呼ぶ）。
  * @param {object} ctx { store, now, onProceed }
@@ -212,7 +216,8 @@ async function answerOnce(ctx, body) {
         if (r && r.status && r.status !== 200) return r;
         // 確かめ直しに置いた（#4299）ときは、答えを次の worker に渡さない。次に worker が来るのは確かめ直しで
         // 進められると分かったあとで、「Icebox に置く」の答えは古い（答えは Issue のコメントに残っている）
-        if (r && r.body && r.body.recheck) ctx.store.take(n.issue);
+        // 設計がまだで続きを始めなかった（#6029）ときも同じ。答えは Issue のコメントに残っている
+        if (r && r.body && (r.body.recheck || r.body.held)) ctx.store.take(n.issue);
         else ctx.store.markAnswered(n.issue, plan.drafts, plan.records);
         // おすすめと違う答えを下書きの学びとしてためる（#4512 の 3・4）。失敗しても答えは止めない
         if (ctx.onAnswered) {
@@ -365,6 +370,18 @@ async function proceedMonitorAnswer(issue, entry, plan, ctx, deps = {}) {
             return { status: 502, body: { error: msg } };
         }
     }
+    // 設計がまだの EPIC（と子）は、🙋 を外すと AI が始めてしまう。答えを書くだけにして 🙋 を残す（#6029）
+    const target = park ? null : boardItem(state, issue);
+    const next = target ? phaseForItem({ ...target, hitlLabel: false, labels: (target.labels || []).filter((l) => l !== HITL_LABEL) }, { monitorReleased: true }) : null;
+    if (next && isDesignStart(target, next)) {
+        let held;
+        try { held = await checkDesign(target, null, ctx, io); }
+        catch (e) { return { status: 502, body: { error: surfaceError(e, ctx, io) } }; }
+        if (held) {
+            log(`#${issue}: monitor answer recorded, not started (EPIC #${held} has no agreement line)`);
+            return { status: 200, body: { released: false, held, comments: written, message: `答えを書きました。${delegateRefusalMessage('undesigned')}` } };
+        }
+    }
     const rel = await releaseHumanGate(issue, ctx, { ...io, botToken: async () => token, readToken: async () => readToken },
         park ? { intents: park.intents, itemId: item.itemId } : {});
     if (!rel.ok) {
@@ -377,6 +394,27 @@ async function proceedMonitorAnswer(issue, entry, plan, ctx, deps = {}) {
     }
     log(`#${issue}: monitor answer recorded (${plan.records.length} answers, ${written} comments) -> 🙋 released`);
     return { status: 200, body: { released: true, comments: written } };
+}
+
+/**
+ * 始める操作のときに、設計がまだの EPIC を GitHub の本文で確かめ直し、分かったことを板にも写す（#6029・D1）。
+ * @param {object} item 板の item
+ * @param {object|null} meta 読んであれば item の getIssueMeta の結果
+ * @param {object} ctx { cfg, state }
+ * @param {object} io { getIssueMeta, readToken }
+ * @returns {Promise<number|null>} 設計がまだの EPIC の番号。始めてよければ null
+ */
+async function checkDesign(item, meta, ctx, io) {
+    const readMeta = async (n) => io.getIssueMeta(ctx.cfg.repo, n, await io.readToken());
+    const block = await freshDesignBlock(item, meta || await readMeta(item.issue), { readMeta, known: (n) => boardItem(ctx.state, n) });
+    const epic = isEpicLike(item) ? item : boardItem(ctx.state, block || item.designBlock);
+    if (epic && isEpicLike(epic)) epic.agreed = !block;
+    // 同じ EPIC のほかの子のボタンも、次の読み直しを待たずに直す
+    const items = (ctx.state.board && ctx.state.board.items) || [];
+    const blocks = designBlocks(items);
+    for (const x of items) x.designBlock = blocks[x.issue] || null;
+    item.designBlock = block;
+    return block;
 }
 
 /**
@@ -498,12 +536,17 @@ async function delegateOnce(ctx, body, deps = {}) {
     const io = { ...defaultIo(), ...deps };
     const item = boardItem(state, n.issue);
     const q = state.answerStore ? state.answerStore.get(n.issue) : null;
-    const plan = planDelegate(item, {
+    // 設計がまだかは、板の値ではなく、押したときの本文で決める（下の checkDesign・D1）
+    const plan = planDelegate(item && { ...item, designBlock: null }, {
         running: Boolean(state.running && state.running.has(n.issue)),
         openQuestions: Boolean(q && q.status === 'open'),
         pr: Boolean(item && item.prs && item.prs.length),
         confirmHumanWork: n.confirmHumanWork,
     });
+    // 合意ずみで、もう進んでいる EPIC は、失敗ではない。何も変えずに、進んでいることを知らせる（D19）
+    if (!plan.ok && item && isEpicLike(item) && item.agreed === true && ALREADY_GOING_CODES.has(plan.code)) {
+        return { status: 200, body: { ok: true, issue: n.issue, unchanged: true, message: `EPIC #${n.issue} は、もう進んでいます。何も変えていません` } };
+    }
     if (!plan.ok) return refuse(plan.status, plan.code, plan.error);
     if (ins.instruction && plan.nextPhase !== 'address-review') {
         return refuse(409, 'no-instruction-phase', 'instructions are only for address-review');
@@ -524,6 +567,12 @@ async function delegateOnce(ctx, body, deps = {}) {
             markBoardReleased(state, n.issue);
             if (stale === 'already-closed') item.status = 'Close';
             return refuse(409, stale, 'already changed on GitHub');
+        }
+        if (isDesignStart(item, plan.nextPhase)) {
+            let block;
+            try { block = await checkDesign(item, meta, ctx, io); }
+            catch (e) { return { status: 502, body: { error: surfaceError(e, ctx, io), issue: n.issue } }; }
+            if (block) return refuse(409, 'undesigned', `EPIC #${block} has no agreement line`);
         }
         let instruction = null;
         if (ins.instruction) {

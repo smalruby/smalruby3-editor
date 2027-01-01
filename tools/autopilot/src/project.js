@@ -380,6 +380,52 @@ async function listItemsRest(owner, number, token, deps = {}) {
     return items.map((i) => ({ ...i, labels: [...i.labels], assignees: [...i.assignees] }));
 }
 
+// getViewOrder の ETag の覚え。キーは `トークンの鍵|ビュー`、値は Map<path, {etag, link, numbers}>（#6029）
+const viewOrderCache = new Map();
+
+/**
+ * GitHub Projects のビューの並び（上からの Issue の番号）を REST で読む（#6029・設計の順番）。
+ * ビューの絞り込みと、人間が手で並べた順が返る。**列でのソートは反映されない**ので、手で並べるビューを指すこと。
+ * ETag を覚えて送るので、変わっていなければ 0 点。読めなければ throw（呼ぶ側が前の並びを残して知らせる）。
+ * @param {string} owner
+ * @param {number} number Project の番号
+ * @param {number} view ビューの番号（URL の /views/<番号>）
+ * @param {string} token
+ * @param {{gh?:Function, cache?:Map}} [deps]
+ * @returns {Promise<number[]>}
+ */
+async function getViewOrder(owner, number, view, token, deps = {}) {
+    const ghFn = deps.gh || gh;
+    const cache = deps.cache || viewOrderCache;
+    const key = `${projectRest.restCacheTokenKey(token)}|${owner}/${number}/${view}`;
+    const known = cache.get(key) || new Map();
+    const pages = new Map();
+    const out = [];
+    let path = `${projectRest.projectRestBasePath('orgs', owner, number)}/views/${view}/items?per_page=100`;
+    for (let n = 0; path && n < projectRest.PROJECT_ITEMS_MAX_PAGES; n++) {
+        const prev = known.get(path);
+        const res = await ghRestConditional(ghFn, path, prev ? prev.etag : null, { token, caller: 'getViewOrder' });
+        let page = prev;
+        if (res.status === 200) {
+            const raw = JSON.parse(res.body);
+            page = {
+                etag: res.etag, link: res.link,
+                numbers: (Array.isArray(raw) ? raw : []).map((x) => x && x.content && x.content.number).filter(Number.isInteger),
+            };
+        } else if (res.status !== 304 || !prev) {
+            throw new Error(`project view ${view}: HTTP ${res.status}`);
+        }
+        pages.set(path, page);
+        out.push(...page.numbers);
+        path = projectRest.nextPagePath(page.link);
+    }
+    // Bot のトークンは 1 時間ごとに替わるので、古いトークンの覚えから捨てる
+    cache.delete(key);
+    cache.set(key, pages);
+    while (cache.size > projectRest.PROJECT_ITEMS_TOKEN_CACHES) cache.delete(cache.keys().next().value);
+    return out;
+}
+
 /**
  * Project の全 item を GitHub から取る（使い回しなし。{@link listItems} が使い回しを足す）。
  * @returns {Promise<Array<object>>}
@@ -1214,7 +1260,7 @@ async function closeIssue(repo, issueNumber, token, deps = {}) {
  * @param {string} repo `owner/name`
  * @param {number[]} issueNumbers
  * @param {string} token
- * @param {{gh?:Function}} [deps]
+ * @param {{gh?:Function, bodyOf?:number[]}} [deps] bodyOf は本文も頼む番号（EPIC の合意の行を見るため・#6029。問い合わせの回数は増えない）
  * @returns {Promise<object>} issue 番号 → normalizeBoardEnrichment の結果
  */
 async function getBoardEnrichment(repo, issueNumbers, token, deps = {}) {
@@ -1222,10 +1268,11 @@ async function getBoardEnrichment(repo, issueNumbers, token, deps = {}) {
     const [owner, name] = repo.split('/');
     const out = {};
     const nums = [...new Set(issueNumbers)].filter((n) => Number.isInteger(n));
+    const bodyOf = new Set(deps.bodyOf || []);
     for (let i = 0; i < nums.length; i += 50) {
         const chunk = nums.slice(i, i + 50);
         const fields = chunk.map((n) =>
-            `i${n}: issue(number:${n}){ number state ` +
+            `i${n}: issue(number:${n}){ number state ${bodyOf.has(n) ? 'body ' : ''}` +
             'subIssuesSummary{ total completed percentCompleted } parent{ number title } ' +
             'closedByPullRequestsReferences(first:10,includeClosedPrs:true){nodes{number state isDraft mergeable headRefName baseRefName}} }',
         ).join(' ');
@@ -1742,7 +1789,7 @@ module.exports = {
     clearAiStatus,
     resolvePermissions,
     setTrustLog,
-    postIssueComment, createIssue, listOpenIssuesByLabel, searchOpenIssuesByText, searchIssuesByTitle, listClosedIssueNumbers, getIssueStates, getIssueMeta, closeIssue,
+    postIssueComment, createIssue, listOpenIssuesByLabel, searchOpenIssuesByText, searchIssuesByTitle, listClosedIssueNumbers, getIssueStates, getIssueMeta, closeIssue, getViewOrder,
     getBoardEnrichment, getHitlActivity, getHitlUnlabels, getIssueHitlUnlabels, getHitlEvents, listHeadPrs, getRateLimit,
     getParentIssueNumber, getPrMergeFacts, mergePr, listPrReviews,
     getPrMergeStatus,

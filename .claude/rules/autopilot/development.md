@@ -57,6 +57,8 @@ paths:
 | `src/monitor-failures.js` | 失敗の一覧と「AI に調べてもらう」の依頼文の**純粋関数**（#2875）。`FAILURE_CLIENT_FNS` はモニターへ `fn.toString()` で埋め込むので**モジュールの外を参照しない**（一緒に埋める `sanitizeForSurface` は呼んでよい） | 依頼文を `sanitizeForSurface` を通さずに作らない |
 | `src/monitor-ops.js` | モニターの操作の一覧（`MONITOR_OPERATIONS`）と、操作の部品（monitor.js の `runOp`）の判断の**純粋関数**（#2874）。`OPS_CLIENT_FNS` はモニターへ `fn.toString()` で埋め込むので**モジュールの外を参照しない** | モニターの POST を `runOp` の外で送らない（`opPost` の 1 か所だけ）。操作を足したら一覧も足す（`test/monitor-ops.test.js`） |
 | `src/monitor-desk.js` / `src/monitor-desk-view.js` | 作業机の「次の 1 件」と「そのあと」の判断の**純粋関数**（`DESK_CLIENT_FNS` をモニターへ埋め込む・#6028） / その見た目（CSS とスクリプトの断片の文字列） | 判断の側に I/O・時計を持ち込まない（今日の日付は引数）。人間が何をするか（ボタン・押すと起きること）は human-action.js に置き、ここに二重に書かない。題名・本文は `esc` か `linkIssueRefs` を通す |
+| `src/epic-design-gate.js` | 設計がまだの EPIC を始めさせない判断の**純粋関数**（合意の行・`designBlock`・始める段・#6029）。画面のボタンと daemon の口（`/delegate`・`/answer`・`/inject`）が同じものを使う | phases.js を require しない（循環する）。始める口を足したら `freshDesignBlock` で本文を読み直す |
+| `src/monitor-flow.js` / `src/monitor-flow-view.js` | 「EPIC の流れ」の段・番・言葉・順番の判断の**純粋関数**（`FLOW_CLIENT_FNS` をモニターへ埋め込む・#6029） / その見た目 | 人間の番かを別に決めない（`deskModel` の行を使う）。カードにボタンを置かない |
 | `src/monitor-topline.js` | モニターの上の帯（状態の 1 行）の札の文字とツールチップの**純粋関数**（#2935）。`TOPLINE_CLIENT_FNS` はモニターへ `fn.toString()` で埋め込むので**モジュールの外を参照しない**（ほかの関数も呼ばない） | I/O・`Date.now()` を持ち込まない（`now` を引数で受ける） |
 | `src/current-status-job.js` | 現在地の job の I/O（worker の起動・状態ファイル・改善メモ）。daemon から呼ぶ割り込み型の job | 判断を書かない（`planCurrentStatusOutcome` を呼ぶ） |
 | `src/daemon-log.js` | daemon の動作ログの直近の行（1 行の整形・機密を伏せる・リングバッファ）の**純粋関数**と、log を包む薄い `teeDaemonLog`（#2668）。`daemonLogClock` はモニターへ `fn.toString()` で埋め込むので**モジュールの外を参照しない** | 時計を持ち込まない（`teeDaemonLog` は時計を引数で受ける） |

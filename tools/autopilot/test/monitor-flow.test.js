@@ -1,0 +1,101 @@
+'use strict';
+/** monitor-flow.test.js — EPIC の流れ（4 つの段・だれの番か）の判断（#6029・M4）。 */
+const { test } = require('node:test');
+const assert = require('node:assert');
+const { flowModel } = require('../src/monitor-flow');
+const { inboxModel } = require('../src/monitor-inbox');
+const { forYouModel } = require('../src/human-action');
+const { deskModel } = require('../src/monitor-desk');
+const { designBlocks } = require('../src/epic-design-gate');
+const { humanWaitRows } = require('../src/phases');
+
+const E = (issue, o = {}) => ({ issue, title: `題 ${issue}`, kind: 'EPIC', status: 'In Progress', aiStatus: 'EPIC Decomposed', tracker: true, agreed: true, hitl: true,
+    labels: ['🧭 tracking'], prs: [], subIssues: { total: 4, completed: 1 }, ...o });
+const wait = (issue, o = {}) => E(issue, { status: 'Backlog', aiStatus: null, tracker: false, agreed: false, labels: [], subIssues: { total: 0, completed: 0 }, ...o });
+const K = (issue, parent, o = {}) => ({ issue, title: `子 ${issue}`, kind: 'Issue', status: 'In Progress', hitl: false, parent: { number: parent }, labels: [], prs: [], ...o });
+function flow(items, o = {}) {
+    const blocks = designBlocks(items);
+    const its = items.map((it) => ({ ...it, designBlock: blocks[it.issue] || null }));
+    const running = (o.running || []).map((issue) => ({ issue }));
+    const board = { items: its, running, humanWait: humanWaitRows(its, { running: o.running || [] }), monitorQuestions: o.questions || [], designOrder: o.order === undefined ? { numbers: [] } : o.order };
+    const desk = deskModel({ board, inbox: inboxModel(board, null), forYou: forYouModel(board, {}), blocked: o.blocked || [], today: '2027-01-01' });
+    return flowModel({ board, desk, blocked: o.blocked || [] });
+}
+const at = (m, n) => {
+    const hits = m.stages.flatMap((s, i) => s.on.concat(s.wait).filter((c) => c.issue === n).map((c) => ({ stage: i, who: c.who, now: c.now })));
+    assert.strictEqual(hits.length, 1, `#${n} は 1 か所だけ`);
+    return hits[0];
+};
+
+test('4 つの段に 1 つずつ出て、だれの番かが付く', () => {
+    const m = flow([wait(1), E(2), K(20, 2), E(3, { aiStatus: 'Release Check', releasePageUrl: 'https://x.test', subIssues: { total: 4, completed: 4 } }),
+        E(4, { aiStatus: 'Release Check', releaseMerge: { pr: 9 }, subIssues: { total: 4, completed: 4 } })]);
+    assert.deepStrictEqual([at(m, 1).stage, at(m, 1).who], [0, 'wait']);
+    assert.deepStrictEqual(at(m, 2), { stage: 1, who: 'ai', now: 'AI が作っています（1 / 4）' });
+    assert.deepStrictEqual([at(m, 3).stage, at(m, 3).who], [2, 'human']);
+    assert.deepStrictEqual(at(m, 4), { stage: 3, who: 'human', now: '全部 OK。マージ待ち' });
+    assert.deepStrictEqual(m.stages.map((s) => s.count), [1, 1, 1, 1]);
+});
+
+test('子が 2 件とも人間の番なら、作業机で上の 1 件を出す。済めば AI の番に戻る（D6・D9）', () => {
+    const r = (n, p) => K(n, 2, { status: 'Review', hitl: true, waitReason: 'review', priority: p, prs: [{ number: n + 100, state: 'OPEN' }] });
+    assert.deepStrictEqual(at(flow([E(2), r(21, 'P2'), r(22, 'P1')]), 2), { stage: 1, who: 'human', now: '子の #22 が Approve 待ち（1 / 4）' });
+    assert.strictEqual(at(flow([E(2), K(23, 2)]), 2).who, 'ai');
+});
+
+test('受け入れ確認で AI が直し中でも、子が人間の番なら子を出す（D6）', () => {
+    const q = [{ issue: 31, status: 'open', questions: [{ id: 'q', text: 'x', options: [] }] }];
+    const m = flow([E(3, { aiStatus: 'Release Check', hitl: false }), K(31, 3, { hitl: true })], { running: [3], questions: q });
+    assert.deepStrictEqual([at(m, 3).stage, at(m, 3).who, at(m, 3).now], [2, 'human', '子の #31 が 質問の答え待ち（1 / 4）']);
+});
+
+test('設計を待つ EPIC はビューの順。ビューに無いものは終わりに番号の順（D17）', () => {
+    const m = flow([wait(5), wait(6), wait(7), wait(8), wait(9)], { order: { numbers: [8, 77, 6] } });
+    assert.deepStrictEqual(m.stages[0].wait.map((c) => [c.issue, c.now]), [[8, '設計の順番 1 番め'], [6, '設計の順番 2 番め'],
+        [5, '設計の順番待ち（ビューに無い）'], [7, '設計の順番待ち（ビューに無い）'], [9, '設計の順番待ち（ビューに無い）']]);
+    assert.strictEqual(m.orderUnknown, false);
+});
+
+test('並びを読めないときは、順番を言わずに知らせる', () => {
+    const m = flow([wait(5)], { order: { numbers: null, error: true } });
+    assert.strictEqual(m.orderUnknown, true);
+    assert.strictEqual(at(m, 5).now, '設計の順番待ち');
+});
+
+test('合意の行が消えたら設計の段に戻り、ほかを待っていても順番待ちのまま（D18・D47）。子の人間の番は残る', () => {
+    assert.strictEqual(at(flow([E(2, { agreed: false })]), 2).stage, 0);
+    assert.deepStrictEqual(at(flow([wait(5, { waiting: true, waitReason: 'waiting', waitingOn: [1] })], { order: { numbers: [5] } }), 5),
+        { stage: 0, who: 'wait', now: '設計の順番 1 番め' });
+    const m = flow([E(2, { agreed: false }), K(21, 2, { status: 'Review', hitl: true, prs: [{ number: 1, state: 'OPEN' }] })]);
+    assert.deepStrictEqual([at(m, 2).stage, at(m, 2).who], [0, 'human']);
+});
+
+test('本文を読めていないあいだは、分解済みなら作る段に置く', () => {
+    assert.strictEqual(at(flow([E(2, { agreed: null })]), 2).stage, 1);
+    assert.strictEqual(at(flow([wait(3, { agreed: null })]), 3).stage, 0);
+});
+
+test('合意ずみでほかを待つものは待ち。まだ始めていないものも待ち', () => {
+    const m = flow([wait(5, { agreed: true, status: 'Sprint Backlog', hitl: false, waiting: true, waitReason: 'waiting', waitingOn: [7, 8] }), wait(6, { agreed: true }),
+        wait(9, { agreed: true, status: 'Sprint Backlog', hitl: false })]);
+    assert.deepStrictEqual(at(m, 5), { stage: 1, who: 'wait', now: '#7・#8 のあと' });
+    assert.deepStrictEqual(at(m, 6), { stage: 1, who: 'wait', now: 'まだ始めていません' });
+    assert.deepStrictEqual(at(m, 9), { stage: 1, who: 'ai', now: 'AI が始める順番を待っています' });
+});
+
+test('残りが人間の作業だけなら、AI の番と言わない', () => {
+    const m = flow([E(2), K(21, 2, { status: 'Backlog', hitl: true })]);
+    assert.deepStrictEqual(at(m, 2), { stage: 1, who: 'wait', now: '残りは人間の作業 #21' });
+});
+
+test('止まっている worker のある子は人間の番。小さなタスク・タスクは流れに出さない（D37）', () => {
+    const m = flow([E(2), K(21, 2), K(40, null, { parent: null }), K(41, null, { parent: null, kind: 'Task' })], { running: [21], blocked: [{ key: 'a', issue: 21 }] });
+    assert.deepStrictEqual(at(m, 2), { stage: 1, who: 'human', now: '子の #21 が 返事待ちで止まっています（1 / 4）' });
+    assert.strictEqual(m.total, 1);
+});
+
+test('段の中は、人間の番 → AI の番。同じなら優先度の順', () => {
+    const rv = (n) => K(n * 10, n, { status: 'Review', hitl: true, prs: [{ number: 1, state: 'OPEN' }] });
+    const m = flow([E(2, { priority: 'P2' }), E(3, { priority: 'P1' }), E(4, { priority: 'P3' }), rv(4)]);
+    assert.deepStrictEqual(m.stages[1].on.map((c) => c.issue), [4, 3, 2]);
+});

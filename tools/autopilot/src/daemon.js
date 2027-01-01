@@ -137,6 +137,7 @@ const {
     issueTrustLogins, issueTrustPlan, untrustedIssueBody, hasUntrustedIssueComment,
     needsPendingQuestionsCheck, pendingMonitorQuestions, questionsHoldPlan, HITL_LABEL,
     getAutopilotBot, setAutopilotBot, botIdentityMismatchLine, chooseAutopilotBot,
+    delegateRefusalMessage,
 } = require('./phases');
 const { isHostOnlyItem } = require('./phases');
 const { HOST_ONLY_LABEL, outsideSummary, outsideBlockBody, hasOutsideComment } = require('./outside-text');
@@ -173,6 +174,7 @@ const currentStatusJob = require('./current-status-job');
 const releaseAnswerJob = require('./release-answer-job');
 // モニターで答える（ui-policy §8 の U1・U2）。判断は phases.js、置き場・HTTP・GitHub のつなぎは monitor-answers.js
 const monitorAnswers = require('./monitor-answers');
+const epicDesignGate = require('./epic-design-gate');
 const releaseCheckHttp = require('./release-check-http');
 const monitorActions = require('./monitor-actions');
 const { releasePageUrl } = require('./release-page');
@@ -3801,13 +3803,15 @@ async function refreshBoard(cfg, state, log, deps = {}) {
         let enrichment = {};
         let partial = null;
         try {
-            enrichment = await getBoardEnrichment(cfg.repo, boardItems.map((i) => i.issue), token);
+            // 本文は EPIC の分だけ頼む（合意の行を見る・#6029）
+            enrichment = await getBoardEnrichment(cfg.repo, boardItems.map((i) => i.issue), token,
+                { bodyOf: boardItems.filter(epicDesignGate.isEpicLike).map((i) => i.issue) });
         } catch (e) {
             log(`board enrichment failed: ${e.message}`);
             // PR・子の件数・親が消えると、作業机のボタンと並びが変わってしまう。前に読めた値を使う（#6028）
             partial = e;
             for (const x of (state.board && state.board.items) || []) {
-                enrichment[x.issue] = { subIssues: x.subIssues, prs: x.prs || [], parent: x.parent || null };
+                enrichment[x.issue] = { subIssues: x.subIssues, prs: x.prs || [], parent: x.parent || null, agreed: x.agreed };
             }
         }
         const enriched = [];
@@ -3866,6 +3870,8 @@ async function refreshBoard(cfg, state, log, deps = {}) {
                 prs: extra.prs,
                 // EPIC ごとにまとめる材料（#2388）。priority は #2386 が Project の Priority を載せる
                 parent: extra.parent || null,
+                // 本文に合意の行があるか（EPIC だけ。読めていなければ null・#6029）
+                agreed: extra.agreed == null ? null : extra.agreed,
                 // リリース確認（#2430）のプレビュー。段の結果か「確認の結果を書く」で知ったものだけ（定期では取らない）
                 previewUrl: (state.releasePreviews && state.releasePreviews[it.issue]) || null,
                 // リリース確認の確認ページ（#2474）。worker が作った artifact の URL（状態ファイルに残す）
@@ -3878,6 +3884,10 @@ async function refreshBoard(cfg, state, log, deps = {}) {
                 epicCloseOffer: releaseCheckHttp.epicCloseOfferOf(state, it),
             });
         }
+        // 設計がまだの EPIC と、その子（#6029）。ボタンも、受ける口（planDelegate）も、この 1 つの値で決める
+        const blocks = epicDesignGate.designBlocks(enriched);
+        for (const x of enriched) x.designBlock = blocks[x.issue] || null;
+        await refreshDesignOrder(cfg, state, log, { ...deps, token });
         await attachHitlAnswered(enriched, cfg, state, log, { ...deps, token });
         state.board = { updatedAt: cfg.now(), items: enriched };
         state.boardError = null;
@@ -3887,6 +3897,28 @@ async function refreshBoard(cfg, state, log, deps = {}) {
         rememberBoardError(cfg, state, 'github', e.message);
     } finally {
         state.boardRefreshing = false;
+    }
+}
+
+/**
+ * 設計の順番（settings の designView のビューの並び）を読み直す（#6029・D17）。読めなければ、ほかの順に置きかえず、
+ * 前に読めた並びと理由を残す（モニターが「読めていません」と出す）。
+ * @param {object} cfg
+ * @param {object} state designOrder を書く
+ * @param {Function} log
+ * @param {object} deps { token, getViewOrder }
+ */
+async function refreshDesignOrder(cfg, state, log, deps) {
+    const view = cfg.settings && cfg.settings.designView;
+    if (!view) return;
+    const prev = state.designOrder && state.designOrder.view === view ? state.designOrder.numbers : null;
+    const url = `https://github.com/orgs/${cfg.owner}/projects/${cfg.project}/views/${view}`;
+    try {
+        const numbers = await (deps.getViewOrder || project.getViewOrder)(cfg.owner, cfg.project, view, deps.token);
+        state.designOrder = { view, url, numbers, error: null };
+    } catch (e) {
+        log(`design order failed: ${e.message}`);
+        state.designOrder = { view, url, numbers: prev, error: sanitizeForSurface(e.message || '', 200) };
     }
 }
 
@@ -4070,6 +4102,8 @@ function boardResponse(cfg, state) {
         updatedAt: state.board ? state.board.updatedAt : null,
         // ボードを読めなかったとき（#6028）。items は前に読めたもの
         boardError: state.boardError || null,
+        // 設計を待つ EPIC の順番（#6029）。{ view, url, numbers, error }。設定が無ければ null
+        designOrder: state.designOrder || null,
         paused: state.paused,
         pausedBy: state.pausedBy || (state.paused ? 'human' : null),
         authError: state.authError || null,
@@ -4260,6 +4294,7 @@ function delegateHttpContext(cfg, state, log) {
  * @param {Function} log ログ
  * @param {object} [hooks] 待ち受けの結果を受ける
  * @param {Function} [hooks.onListening] listen に成功したとき（合言葉・PID のファイルはここで書く・#2940）
+ * @param {Function} [hooks.getIssueMeta] GitHub の読み取りの差し替え（テスト用。hooks.readToken も）
  * @param {Function} [hooks.onListenError] listen に失敗したとき（EADDRINUSE など）。無ければ投げる
  * @returns {http.Server} サーバ
  */
@@ -4512,12 +4547,25 @@ function startHttp(cfg, state, log, hooks = {}) {
             if (state.running.has(issue)) return send(409, { error: 'already running', issue, notNow: true });
             // Kind=Task はどのフェーズの対象でもない（#4642）。割り込みは phaseForItem を通らないので、ここで断る。
             // tick の一覧を先に見る（俯瞰ボードは、モニターが読まれていないあいだ古いまま・起動の直後は無い）
-            const findIn = (list) => (Array.isArray(list) ? list.find((x) => x && x.issue === issue) : null);
-            const target = findIn(state.itemsCache && state.itemsCache.items) || findIn(state.board && state.board.items);
+            const findIn = (list, n) => (Array.isArray(list) ? list.find((x) => x && x.issue === n) : null);
+            const findAny = (n) => findIn(state.itemsCache && state.itemsCache.items, n) || findIn(state.board && state.board.items, n);
+            const target = findAny(issue);
             if (isTaskItem(target)) return send(409, { error: 'Kind=Task is not handled by issue phases', issue });
-            dispatch({ issue, phase }, cfg, state, log);
-            log(`injected #${issue} (${phase})`);
-            return send(202, { injected: issue, phase });
+            const start = () => {
+                dispatch({ issue, phase }, cfg, state, log);
+                log(`injected #${issue} (${phase})`);
+                return send(202, { injected: issue, phase });
+            };
+            // 設計がまだの EPIC（と子）を、始める段に割り込ませない（#6029）。板は古いことがあるので、本文を読み直して決める
+            if (!epicDesignGate.isDesignStart({ issue, ...target }, phase)) return start();
+            const readMeta = async (n) => (hooks.getIssueMeta || project.getIssueMeta)(cfg.repo, n, await (hooks.readToken || project.readToken)());
+            (async () => epicDesignGate.freshDesignBlock({ issue, ...target }, await readMeta(issue), { readMeta, known: findAny }))().then((epic) => {
+                if (epic) return send(409, { error: `EPIC #${epic} has no agreement line`, code: 'undesigned', issue, message: delegateRefusalMessage('undesigned') });
+                // 読んでいるあいだに、ほかの操作が同じ Issue を始めていたら重ねない
+                if (state.running.has(issue)) return send(409, { error: 'already running', issue, notNow: true });
+                return start();
+            }).catch((e) => send(502, { error: sanitizeForSurface(e.message || '', 300), issue }));
+            return;
         }
         if (req.method === 'POST' && url.pathname === '/resolve-conflict') {
             // モニタの「解消」ボタン（#1348）。Status と 🙋 は動かさない割り込みなので並行上限の外。

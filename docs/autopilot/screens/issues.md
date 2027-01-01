@@ -1,6 +1,6 @@
 # Issues（`issues`）
 
-全体の状況を見る右の欄。1 行が 1 つの EPIC で、開くと sub-issue の行が出る。
+全体の状況を見る表。右の欄の［表］を押すか、探す欄に文字を入れると出る（はじめは [EPIC の流れ](epic-flow.md)）。1 行が 1 つの EPIC で、開くと sub-issue の行が出る。
 
 - **部品**: `monitor.js`・`monitor-inbox.js`・`epic-summary.js`（`tools/autopilot/src/`）
 - **見た目の決まり**: [`design-system.md`](../design-system.md)（表の骨格は 1 節、色は 3 節、狭い幅の画像は 5 節）

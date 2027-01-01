@@ -37,6 +37,8 @@ const { HUMAN_ACTION_CLIENT_FNS } = require('./human-action');
 // 作業机の「次の 1 件」と「そのあと」: 並べ方の判断と見た目（#6028）
 const { DESK_CLIENT_FNS } = require('./monitor-desk');
 const { DESK_CSS, DESK_SCRIPT } = require('./monitor-desk-view');
+const { FLOW_CLIENT_FNS } = require('./monitor-flow');
+const { FLOW_CSS, FLOW_SCRIPT } = require('./monitor-flow-view');
 // 虹色の ∞ + A のアイコン（#2413）。assets/make-icon.py が作る PNG の data URI（自己完結のまま埋める）
 const { ICON_FAVICON_64, ICON_HEADING_40 } = require('./icon-data');
 // 下の帯に流す daemon の動作ログ（#2668）
@@ -60,7 +62,7 @@ const SHARED_CLIENT_FNS = [
     canToggleLater, effectiveLater, splitLaterBoard, laterPendingReducer, splitPrsForTitle, issueCopyText,
     canResolveConflict,
     ...INBOX_CLIENT_FNS, ...SPLIT_CLIENT_FNS, ...HUMAN_ACTION_CLIENT_FNS, daemonLogClock, renderApiUsageHtml, ...OPS_CLIENT_FNS, ...TOPLINE_CLIENT_FNS,
-    ...FAILURE_CLIENT_FNS, ...PRIORITY_CLIENT_FNS, ...ASSIST_CLIENT_FNS, ...TASK_ISSUE_CLIENT_FNS, ...RELEASE_MERGE_CLIENT_FNS, ...DESK_CLIENT_FNS,
+    ...FAILURE_CLIENT_FNS, ...PRIORITY_CLIENT_FNS, ...ASSIST_CLIENT_FNS, ...TASK_ISSUE_CLIENT_FNS, ...RELEASE_MERGE_CLIENT_FNS, ...DESK_CLIENT_FNS, ...FLOW_CLIENT_FNS,
 ]
     .map(String).join('\n');
 
@@ -511,8 +513,8 @@ ${TOKEN_META_EMPTY}
   }
   @media (max-width: 899px) {
     .tabs { display: flex; flex-wrap: wrap; gap: 2px; border-bottom: 1px solid var(--ap-line); margin-bottom: -10px; }
-    .stage > section { display: none; border-top-left-radius: 0; }
-    .stage > section.on { display: block; }
+    /* 作業机と EPIC の流れは縦に並べる（#6029）。タブは、欄へ飛ぶ目次 */
+    .stage > section { scroll-margin-top: 8px; }
     .topline { flex-wrap: wrap; row-gap: 4px; }
     .topline .sp { display: none; }
     .keyhint { display: none; }
@@ -739,7 +741,7 @@ ${TOKEN_META_EMPTY}
                        color: var(--ap-ink); padding: 6px 10px; font: inherit; font-size: var(--ap-font-md); resize: vertical; box-sizing: border-box; }
   #relmodal #relnote { min-height: 80px; }
   #relmodal .acts { justify-content: flex-end; }
-${DESK_CSS}${LEARN_TASKS_CSS}</style></head><body>
+${DESK_CSS}${FLOW_CSS}${LEARN_TASKS_CSS}</style></head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
   <linearGradient id="goGrad" x1="0" y1="0" x2="1" y2="1">
     <stop offset="0" style="stop-color:var(--ap-go-1)"/><stop offset=".35" style="stop-color:var(--ap-go-2)"/>
@@ -797,8 +799,11 @@ ${DESK_CSS}${LEARN_TASKS_CSS}</style></head><body>
        aria-valuemin="0" aria-valuemax="100" aria-valuenow="36" aria-label="作業机の幅" data-testid="desk-split">
     <span class="grip"></span><span class="tip">ドラッグで幅を変える · ダブルクリックで元に戻す</span></div>
   <section class="panel" id="sec-board" data-sec="board" tabindex="-1" data-testid="board-panel">
-    <div class="panel-h"><h2>${ICON_LIST}Issues</h2><span class="small" id="boardcount"></span><span class="sp"></span>
+    <div class="panel-h"><h2>${ICON_LIST}<span id="righttitle">EPIC の流れ</span></h2><span class="small" id="flowhint">紫が、人間の番</span><span class="small" id="boardcount" hidden></span><span class="sp"></span>
+      <span class="rv" role="group" aria-label="右に出すもの" data-testid="right-view"><button type="button" class="chip" id="right-flow" data-right="flow" aria-pressed="true" title="EPIC を 4 つの段の列で見る（探す文字は消えます）">流れ</button><button type="button" class="chip" id="right-table" data-right="table" aria-pressed="false" title="Issues の表で見る">表</button></span>
       <span class="fresh" id="boardfresh" data-testid="board-fresh"></span><kbd>2</kbd></div>
+    <div id="flow" data-testid="flow"></div>
+    <div id="boardview" hidden>
     <div class="filter">
       <span id="chips"></span>
     </div>
@@ -806,6 +811,7 @@ ${DESK_CSS}${LEARN_TASKS_CSS}</style></head><body>
       <th class="band"></th><th></th><th>Issue</th><th>題名</th><th class="now">いま<select id="nowmode" data-testid="board-now-mode" aria-label="「いま」の列に出すもの">${NOW_MODES.map(([k, l]) => '<option value="' + k + '">' + l + '</option>').join('')}</select></th><th class="mcell"></th>
     </tr></thead><tbody id="rows"><tr><td colspan="6" class="muted">読み込み中…</td></tr></tbody></table></div>
     <div class="board-legend" data-testid="board-legend">優先度の帯 ${['P0', 'P1', 'P2', 'P3'].map((p) => '<span><i class="band-' + p.toLowerCase() + '"></i>' + p + '</span>').join('')}</div>
+    </div>
   </section>
 </div>
 <footer id="footer">
@@ -814,7 +820,7 @@ ${DESK_CSS}${LEARN_TASKS_CSS}</style></head><body>
   <button type="button" id="depsbadge" class="deps-badge" style="display:none" title="共有の node_modules が develop の lock と違う版です">📦 依存のずれ</button>
   <span id="readfb" class="readfb" data-testid="read-fallback" role="status" hidden></span>
   <button type="button" id="dlog" class="dlog" data-testid="daemon-log" aria-expanded="false" aria-controls="dlogtip" aria-label="daemon のログ"></button>
-  <span class="keyhint"><kbd>/</kbd> 探す · <kbd>[</kbd> 開け閉め · 数字キー <kbd>1</kbd> 作業机 <kbd>2</kbd> Issues <kbd>3</kbd> 実行履歴 <kbd>4</kbd> 学び・タスク</span>
+  <span class="keyhint"><kbd>/</kbd> 探す · <kbd>[</kbd> 開け閉め · 数字キー <kbd>1</kbd> 作業机 <kbd>2</kbd> 流れ・表 <kbd>3</kbd> 実行履歴 <kbd>4</kbd> 学び・タスク</span>
 </footer>
 </div>
 <div id="scrim" class="scrim" hidden></div>
@@ -1911,6 +1917,7 @@ async function assistAction(act, issue, t) {
   rerender();
 }
 ${DESK_SCRIPT}
+${FLOW_SCRIPT}
 // ---- 探す欄（#2601）: Issues と「作業机」を同じ文字で絞りこむ ----
 const findQuery = () => document.getElementById('q').value;
 // 題名の中の当たった文字に薄い地の印を付ける（エスケープした上で 1 か所だけ）
@@ -2095,6 +2102,7 @@ function renderBoard(d) {
   const soloN = solos.reduce((n, g) => n + (g.items || []).length, 0);
   document.getElementById('boardcount').textContent = 'EPIC ' + groups.filter((g) => !g.solo).length + ' 件'
     + (solos.length ? ' · EPIC に属さない ' + soloN + ' 件' : '');
+  renderRight(d);
   restorePrMenu();
   restoreTipFocus(focusTip);
 }
@@ -2249,7 +2257,7 @@ function renderTabs() {
     hist: (d.history || []).length,
     tasks: taskBadge(lastTasks).count + (lastLearn ? lastLearn.count || 0 : 0),
   };
-  const defs = [['inbox', '作業机'], ['board', 'Issues'], ['hist', '実行履歴'], ['tasks', '学び・タスク']];
+  const defs = [['inbox', '作業机'], ['board', '流れ・表'], ['hist', '実行履歴'], ['tasks', '学び・タスク']];
   document.getElementById('viewtabs').innerHTML = defs.map(([id, label], i) => '<button type="button" class="tab" role="tab" data-tab="' + id + '"'
     + ' aria-selected="' + (view === id) + '">' + (TAB_ICONS[id] || '') + label + '<span class="cnt' + (id === 'inbox' && counts[id] ? ' hum' : (id === 'tasks' && counts[id] ? ' has' : '')) + '">'
     + counts[id] + '</span><kbd>' + (i + 1) + '</kbd></button>').join('');
@@ -2263,6 +2271,7 @@ function goTo(target) {
   renderTabs();
   const el = document.getElementById(target === 'inbox' ? 'sec-inbox' : 'sec-board');
   el.focus({ preventScroll: true });
+  if (!wideLayout()) el.scrollIntoView({ block: 'start' });
   el.classList.add('flash');
   setTimeout(() => el.classList.remove('flash'), 700);
 }
@@ -2503,7 +2512,8 @@ async function delegateMany(w, btn) {
   refresh();
 }
 // 「AI に任せる」（人間待ちの行）: daemon が 🙋 を外し、autopilot が次のフェーズを拾う（POST /delegate）
-const delegatedMessage = (issue, j) => '#' + issue + ' を AI に任せました' + (j.nextPhase ? '（次は ' + j.nextPhase + '）' : '');
+// もう進んでいる EPIC（unchanged・#6029）は、daemon の文をそのまま出す
+const delegatedMessage = (issue, j) => j.unchanged ? j.message : '#' + issue + ' を AI に任せました' + (j.nextPhase ? '（次は ' + j.nextPhase + '）' : '');
 async function delegateIssue(issue, btn, key, extra) {
   await runOp({ op: 'delegate', issue, btn, key: key || null, background: true, body: Object.assign({ issue }, extra || {}),
     accepted: '#' + issue + ' を AI に任せるのを受け付けました',
@@ -2512,9 +2522,9 @@ async function delegateIssue(issue, btn, key, extra) {
   refresh();
 }
 // 行の ⋯ の「AI に始めてもらう」を出すか（#3167）: Backlog の Issue（EPIC・Task・相談中・🧭 でない）で、AI が作業していない。
-// daemon の planDelegate の start と同じ条件（🙋 付きは確かめを付けて送る）
+// 設計がまだの EPIC の子（designBlock・#6029）には出さない。daemon の planDelegate の start と同じ条件（🙋 付きは確かめを付けて送る）
 function canStartBacklog(it, running) {
-  return Boolean(it) && it.status === 'Backlog' && it.kind !== 'EPIC' && it.kind !== 'Task' && it.aiStatus !== 'Discussing' && !it.tracker
+  return Boolean(it) && !it.designBlock && it.status === 'Backlog' && it.kind !== 'EPIC' && it.kind !== 'Task' && it.aiStatus !== 'Discussing' && !it.tracker
     && (it.labels || []).indexOf('🧭 tracking') < 0 && (running || []).indexOf(it.issue) < 0;
 }
 // 「AI に始めてもらう」（#3167）: Status を Sprint Backlog へ動かして AI に渡す（POST /delegate）。
@@ -2664,10 +2674,11 @@ async function sendRelease() {
 // 質問に答える（POST /answer）。proceed=false は「メモだけ保存」（GitHub に書かない・🙋 も外さない）
 // 答えて先へ進めるのは GitHub に何度も書くので後ろで続ける。メモだけの保存は daemon の手元に書くだけなので待つ
 async function sendAnswer(issue, answers, proceed, btn) {
-  const answered = () => '#' + issue + ' に答えて先へ進めました';
+  // 設計がまだの EPIC（#6029）は、答えを書いただけで始めない。daemon の文をそのまま出す
+  const answered = (j) => j && j.held ? '#' + issue + ': ' + j.message : '#' + issue + ' に答えて先へ進めました';
   await runOp({ op: 'answer', issue, btn, background: proceed, body: { issue, answers, proceed },
     accepted: '#' + issue + ' の答えを受け付けました',
-    ok: () => (proceed ? answered() : '#' + issue + ' のメモを保存しました'), done: answered,
+    ok: (j) => (proceed ? answered(j) : '#' + issue + ' のメモを保存しました'), done: answered,
     err: (m) => '#' + issue + ' に答えられませんでした: ' + m,
     onOk: () => { if (proceed) { delete qPick[issue]; delete qNote[issue]; } } });
   lastQuestionsHtml = '';
@@ -3020,6 +3031,7 @@ document.addEventListener('click', (ev) => {
   if (t.id === 'failpill') { openDrawer('fail'); return; }
   if (t.id === 'failclear') { clearFailures(t); return; }
   if (t.dataset.tab) { goTo(t.dataset.tab); return; }
+  if (t.dataset.right) { setRightView(t.dataset.right); return; }
   if (t.dataset.f) {
     boardFilter = t.dataset.f;
     try { localStorage.setItem(BOARD_FILTER_KEY, boardFilter); } catch (e) { /* storage 不可でも動く */ }
@@ -3073,7 +3085,7 @@ document.addEventListener('input', (ev) => {
     (qNote[issue] || (qNote[issue] = {}))[t.dataset.q] = t.value;
   }
 });
-document.getElementById('q').addEventListener('input', () => { if (lastBoard) { renderBoard(lastBoard); renderInbox(lastBoard); } });
+document.getElementById('q').addEventListener('input', () => { if (lastBoard) { renderInbox(lastBoard); renderBoard(lastBoard); } });
 // 「いま」の列の中身の切りかえ（#2934）。選んだものを覚えて描き直す
 {
   const sel = document.getElementById('nowmode');
@@ -3090,14 +3102,14 @@ document.getElementById('q').addEventListener('keydown', (e) => {
   e.stopPropagation();
   e.target.value = '';
   e.target.blur();
-  if (lastBoard) { renderBoard(lastBoard); renderInbox(lastBoard); }
+  if (lastBoard) { renderInbox(lastBoard); renderBoard(lastBoard); }
 });
 // URL の #2513 で開くと、探した状態で開く（AI が人間に頼むときにモニターのリンクを付けられる）
 function findFromHash() {
   const m = /^#([0-9]+)$/.exec(location.hash || '');
   if (!m) return;
   document.getElementById('q').value = '#' + m[1];
-  if (lastBoard) { renderBoard(lastBoard); renderInbox(lastBoard); }
+  if (lastBoard) { renderInbox(lastBoard); renderBoard(lastBoard); }
 }
 findFromHash();
 window.addEventListener('hashchange', findFromHash);

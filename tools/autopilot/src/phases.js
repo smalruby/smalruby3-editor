@@ -9,6 +9,7 @@ const { matchesGlob } = require('path');
 const { questionListErrors } = require('./contract');
 const { questionEvaluationErrors, evaluationLines, MAX_EVALUATION_LINE } = require('./consultation');
 const { isWebpackServerProcess } = require('./dev-server');
+const { isDesignStart, hasAgreementLine } = require('./epic-design-gate');
 
 /**
  * 子 claude を起動する既定コマンド。
@@ -3128,6 +3129,8 @@ function normalizeBoardEnrichment(node) {
     const nodes = (node && node.closedByPullRequestsReferences && node.closedByPullRequestsReferences.nodes) || [];
     return {
         issueState: (node && node.state) || null,
+        // 合意の行があるか（#6029）。本文は EPIC の分だけ頼む。頼んでいなければ null
+        agreed: node && typeof node.body === 'string' ? hasAgreementLine(node.body) : null,
         // 親の EPIC（#2388。EPIC ごとにまとめるため。無ければ null）
         parent: node && node.parent && Number.isInteger(node.parent.number)
             ? { number: node.parent.number, title: node.parent.title || '' } : null,
@@ -6133,6 +6136,8 @@ function hitlAnsweredAfter(activity) {
  * - 🙋 が無い → 受けない（409 `not-human-wait`）。ただし、まだ分解していない EPIC（Backlog・Kind=EPIC・
  *   Discussing でない）は 🙋 が無くても受ける。モニターで質問に答えると 🙋 は外れるが Status は Backlog のまま
  *   残り、作業机は 🙋 を見ずに「分解を始めてもらう」を出すため（human-action.js と条件をそろえる・#2862）
+ * - 設計がまだの EPIC（本文に合意の行が無い）と、その子で、始める段へ進むもの → 受けない（409 `undesigned`・#6029）。
+ *   板の `designBlock`（epic-design-gate.js の designBlocks）を見る。押したときは delegateOnce が GitHub の本文で確かめ直す
  * - 分解済みの EPIC のリリース確認（🧭 tracking・In Progress / Release Check か Awaiting Continuation）→ 🙋 を外す（release-check へ）
  * - 分解済みの EPIC（🧭 tracking・In Progress / EPIC Decomposed）→ 受けない。出口は「子が全部済んだら人間が閉じる」
  * - まだ分解していない EPIC（Backlog・Kind=EPIC）→ Status を Sprint Backlog にして 🙋 を外す（decompose へ）
@@ -6181,6 +6186,7 @@ function planDelegate(item, opts = {}) {
     };
     const nextPhase = phaseForItem(projected, { monitorReleased: true, pr: Boolean(opts.pr) });
     if (!nextPhase) return no(409, 'no-ai-phase', 'autopilot has nothing to do after releasing 🙋');
+    if (item.designBlock && isDesignStart(item, nextPhase)) return no(409, 'undesigned', `EPIC #${item.designBlock} has no agreement line`);
     return { ok: true, status: 200, action, intents, nextPhase };
 }
 
@@ -6194,6 +6200,7 @@ const DELEGATE_REFUSAL_MESSAGES = {
     resting: 'Icebox・Close・Done の Issue は任せられません。続けるなら、GitHub で Status を戻してください',
     tracker: '分解済みの EPIC は任せられません。子が全部済んだら、EPIC を閉じてください',
     'human-work': '人間がする作業（🙋 の付いた Backlog の Issue）です。AI に渡すなら、行の ⋯ の「AI に始めてもらう」で確かめてから渡してください',
+    undesigned: '設計がまだの EPIC なので始められません。受け入れ基準を人間と合意して、EPIC の本文に「合意:」の行を書いてから始めてください',
     'no-ai-phase': '🙋 を外しても、AI が進める段がありません。Issue を開いて Status と AI Status を確かめてください',
     'no-instruction-phase': '指示を書けるのは、レビューの指摘を直す段（address-review）だけです',
     'bad-instruction': '指示の文が正しくありません（空か、長すぎます）',

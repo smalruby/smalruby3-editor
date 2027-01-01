@@ -204,7 +204,8 @@ function deskModel(o) {
         if (w.epicPhase === 'consult' && w.targets.some((n) => asked.indexOf(n) >= 0 || folded.some((f) => f.issue === n))) continue;
         if (it.kind === 'Task') task(w);
         else if (w.kind === 'handed') out.handed.push(wait(w));
-        else if (w.kind === 'decompose') out.design.push(wait(w));
+        // 設計がまだの EPIC（#6029）は、右の「EPIC の流れ」の設計の列に、ビューの順で出す。ここに重ねない
+        else if (w.kind === 'decompose') { if (!it.designBlock) out.design.push(wait(w)); }
         else if (w.kind === 'hand') {
             const d = it.lookDate || null;
             if (d && d <= today) rows.push(wait(w, { now: '人間が行う作業' }));
