@@ -4,8 +4,9 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const vm = require('node:vm');
 const { MONITOR_HTML } = require('../src/monitor');
+const { scriptOf } = require('./helpers/page-script');
 
-const script = MONITOR_HTML.match(/<script>([\s\S]*)<\/script>/)[1];
+const script = scriptOf(MONITOR_HTML);
 function page({ store = {}, visibility = 'visible', ok = true } = {}) {
     const els = {};
     const posts = [];
