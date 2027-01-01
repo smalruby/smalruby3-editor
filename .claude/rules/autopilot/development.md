@@ -61,7 +61,7 @@ paths:
 | `src/monitor-flow.js` / `src/monitor-flow-view.js` | 「EPIC の流れ」の段・番・言葉・順番の判断の**純粋関数**（`FLOW_CLIENT_FNS` をモニターへ埋め込む・#6029） / その見た目 | 人間の番かを別に決めない（`deskModel` の行を使う）。カードにボタンを置かない |
 | `src/finished.js` / `src/finished-io.js` / `src/monitor-finished.js` | マージしたものが本番に出たか・いつまで覚えるかの**純粋関数** / GitHub の読み取りと記録（`finished.json`）・`POST /finished/seen` / 画面の言葉と「小さなタスクのいま」の**純粋関数**（モニターへ埋め込む） | run の成功だけで本番に出たとみなさない（授業の時間は上げる段が飛ばされる）。デプロイの workflow のジョブ・段の名前を変えたら `finished.js` の定数も直す（`finished.test.js` が見張る） |
 | `src/epic-turn.js` / `src/epic-turn-http.js` | 「AI が確かめ中・直し中・設計中」「設計の相談の答え待ち」の印の判断の**純粋関数**（#6030） / 印のコメントの書きかえ・板への重ね方・`POST /epic-turn/answered`。セッションの口は `bin/epic-turn` | 純粋関数の側で phases.js を require しない（循環する）。worker に印を書かせない（実行中の一覧で分かる）。止まったかを画面の時計で決めない（daemon が板を読めたときだけ） |
-| `src/host-turn.js` / `src/host-turn-http.js` | ホストの手が要るものがだれの番か・外の人が作った Issue の題名の置きかえの**純粋関数**（#6032） / 会話の読み取り・板への重ね方・`POST /host-turn/check` | 外の人の文は時刻だけを使い、返す値に入れない。読めないあいだは時計で様子を変えない。対象が無ければ GitHub を読まない |
+| `src/host-turn.js` / `src/host-turn-http.js` | ホストの手が要るものがだれの番か・外の人が作った Issue の題名の置きかえの**純粋関数**（#6032） / 会話の読み取り・板への重ね方・`POST /host-turn/check`。ホストの AI が人間のコメントだけを読む口は `bin/host-request` | 外の人の文は時刻だけを使い、返す値に入れない。読めないあいだは時計で様子を変えない。対象が無ければ GitHub を読まない |
 | `src/monitor-host.js` / `src/monitor-host-view.js` | 「🖥 ホストですること」の行と手順の判断の**純粋関数**（`HOST_CLIENT_FNS` をモニターへ埋め込む・#6032） / 手順の案内の窓の見た目 | 人間のコメントを Bot の名義で代わりに送る口を足さない |
 | `src/monitor-topline.js` | モニターの上の帯（状態の 1 行）の札の文字とツールチップの**純粋関数**（#2935）。`TOPLINE_CLIENT_FNS` はモニターへ `fn.toString()` で埋め込むので**モジュールの外を参照しない**（ほかの関数も呼ばない） | I/O・`Date.now()` を持ち込まない（`now` を引数で受ける） |
 | `src/current-status-job.js` | 現在地の job の I/O（worker の起動・状態ファイル・改善メモ）。daemon から呼ぶ割り込み型の job | 判断を書かない（`planCurrentStatusOutcome` を呼ぶ） |

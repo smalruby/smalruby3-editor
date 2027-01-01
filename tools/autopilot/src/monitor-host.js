@@ -50,7 +50,10 @@ function hostPasteText(p) {
  */
 function hostLocal(store, issue, host) {
     const l = (store || {})[issue];
-    return l && Math.abs(l.at - host.at) <= 600000 ? l : { at: host.at };
+    if (!l) return { at: host.at };
+    // 0 は、GitHub を読めず時刻が分からないあいだ。そのあいだに書いた文を、読めるようになったときに捨てない（D26）
+    if (!l.at || !host.at) return Object.assign({}, l, { at: l.at || host.at });
+    return Math.abs(l.at - host.at) <= 600000 ? l : { at: host.at };
 }
 
 /**

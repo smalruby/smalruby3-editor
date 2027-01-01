@@ -32,7 +32,7 @@ worker が自分だけでは進められないもの（Google Cloud のコンソ
     `.claude/rules/human-wait.md` の「セッションで作業するとき」の形（In Progress・AI Status 空・🙋 を外す）で引き取り、
     済んだら Sprint Backlog・🙋 なしに戻して autopilot に返す。
   - **✨ AI のおすすめで進めて**（worker が `fallback` を書いたときだけ）: 頼みを取り下げ、代わりの案を答えとして渡して 🙋 を外す。
-  - **ホストへの頼み**（`kind:"host"`・#4239）: 行は「🖥 ホストですること」で出て、中身とボタンは[手順の案内](host-guide.md)の中にある。 コンテナだけではやらないほうがよい作業を、
+  - **ホストへの頼み**（`kind:"host"`・#4239）: 行は「🖥 ホストですること」で出て、中身とボタンは[手順の案内](host-guide.md)の中にある。コンテナだけではやらないほうがよい作業を、
     指示書（`notes/host-handoff/<名前>/INSTRUCTIONS.md`）でホストの Claude に頼む。Issue のコメントに指示書のパスと sha256 が出る。
     貼る 1 行か、引き継ぎの文の全部（sha256 を照らす・指示書の全文と行うコマンドを先に人間に見せる）をコピーしてホストの Claude に貼り、
     ホストで `RESULT.md` ができたら「済んだ」を押す。それまでその Issue は止まる。手順の正は `.claude/rules/host-handoff.md` の「autopilot の worker から頼む」。

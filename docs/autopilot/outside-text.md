@@ -44,11 +44,12 @@ daemon が動いている checkout の関所が使われる。シェルが `PATH
    ホストの Claude には「#N を引き継いでください」の 1 行だけを貼る。コメントは人間の名義で送る（モニターは代わりに送らない。Bot の名義のコメントは、人間の頼みとして読まれない）。
 3. ホストの AI が引き継ぐ。手順の正は `.claude/rules/host-handoff.md` の「autopilot が止めた作業を引き継ぐ」。
 
-人間のコメントとして見るのは、止まったあとに、書きこみの権限がある人が書いたものだけ（`host-turn.js` の `hostState`）。
+人間のコメントとして見るのは、止まったあとに、書きこみの権限がある人が書いたものだけ（`host-turn.js` の `humanRequests`）。
+ホストの AI は、それを `tools/autopilot/bin/host-request <N>` で読む。`safe-gh` は、同じ Issue に外の人のコメントが 1 つでもあると全部を止めるため。
 外の人の書きこみは、時刻だけを使って捨てる。モニターにも出さない。
 
 外の人が作った Issue は、題名も外の人の文なので、モニター・通知・worker への文のどこにも出さず「外の人が作った Issue」と出す。
-権限を確かめられなければ「作った人を確かめられない Issue」。置きかえるのは `project.js` の `listItems` の出口 1 か所（`hideOutsideTitles`）。
+権限を確かめられない・アカウントが消えているときは「作った人を確かめられない Issue」。置きかえるのは `project.js` の `listItems` の出口 1 か所（`hideOutsideTitles`）。
 `AUTOPILOT_ITEMS_READS=graphql`（予備の読み方）では作った人が分からないので、置きかえられない。
 
 ラベルが付いているあいだは、🙋 を外しても autopilot は拾わない（`phaseForItem`）。autopilot に戻したいときだけ、人間がラベルを外す。

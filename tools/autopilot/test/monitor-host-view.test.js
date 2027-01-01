@@ -101,3 +101,17 @@ test('案内の途中で Issue が板から消えても、閉じずに、もう�
     p.render(board([]));
     assert.match(p.guide(), /もうホストですることはありません/);
 });
+
+test('書いている途中は、書く欄を作り直さない（元に戻す操作が効くように）。押せるかが変わるときだけ描き直す', async () => {
+    const p = page();
+    p.render(board([item()]));
+    await p.act('hg-open', 7, {});
+    p.type('直');
+    assert.ok(!/disabled/.test(button(p.guide(), 'hg-comment')));
+    const before = p.guide();
+    p.type('直して');
+    assert.strictEqual(p.guide(), before);
+    assert.match(p.store['autopilot:hostGuide'], /直して/);
+    p.type('');
+    assert.match(button(p.guide(), 'hg-comment'), /disabled/);
+});

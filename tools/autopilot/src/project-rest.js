@@ -141,7 +141,7 @@ function restItemToGhItem(raw) {
         // state / closed_at は、閉じてから日がたった項目の自動のアーカイブに使う（#2706・新しい読み取りを増やさない）
         content: { number: c.number, title: c.title, state: c.state || null, closedAt: c.closed_at || null,
             // 作った人と repo は、外の人が作った Issue の題名を隠すために使う（#6032・追加の読み取りなし）
-            author: c.user ? { login: c.user.login, type: c.user.type, id: c.user.id } : null,
+            author: c.user === undefined ? null : { login: c.user?.login || null, type: c.user?.type || null, id: c.user?.id || null },
             repo: /\/repos\/([^/]+\/[^/]+)$/.exec(c.repository_url || '')?.[1] || null },
         labels: (Array.isArray(c.labels) ? c.labels : []).map((l) => (typeof l === 'string' ? l : l && l.name)).filter(Boolean),
         assignees: (Array.isArray(c.assignees) ? c.assignees : []).map((a) => (typeof a === 'string' ? a : a && a.login)).filter(Boolean),

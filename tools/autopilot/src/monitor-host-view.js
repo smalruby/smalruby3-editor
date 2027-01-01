@@ -45,7 +45,7 @@ const HOST_MODAL_HTML = `<div id="hostmodal" data-testid="host-guide"><div class
 const HOST_SCRIPT = String.raw`
 const HOST_GUIDE_KEY = 'autopilot:hostGuide';
 let hgOpen = null;         // 手順の案内を開いている Issue
-let hgHtml = '';           // 前に描いた案内。変わらなければ描き直さない
+let hgHtml = '';           // 前に描いた案内（書いている文を除く）。変わらなければ描き直さない
 let hgRewrite = false;     // 送ったあとに、もう一度書いている
 let hgComposing = false;   // 日本語を変換している途中
 let hgFailed = false;      // 直前の見直しで GitHub を読めなかった
@@ -134,7 +134,9 @@ function hostGuideHtml(issue) {
 function renderHostGuide() {
   if (hgOpen == null || hgComposing) return;
   const html = hostGuideHtml(hgOpen);
-  if (html === hgHtml) return;
+  // 1 文字ごとに欄を作り直すと、元に戻す操作（Ctrl+Z）が効かなくなる
+  const key = html.replace(/(<textarea[^>]*>)[^<]*/, '$1');
+  if (key === hgHtml) return;
   const el = document.getElementById('hostbody');
   const a = document.activeElement;
   // 書いている途中の読み直しで、カーソルの場所・押していたボタンを失わない
@@ -143,7 +145,7 @@ function renderHostGuide() {
   const inside = Boolean(a && a.id !== 'hostbody' && el.contains(a));
   const top = el.scrollTop;
   el.innerHTML = html;
-  hgHtml = html;
+  hgHtml = key;
   el.scrollTop = top;
   if (!inside) return;
   const next = note ? document.getElementById('hostnote') : act ? el.querySelector('[data-act="' + act + '"]:not(:disabled)') : null;

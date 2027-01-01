@@ -51,7 +51,8 @@
 守ることの正は [`host-handoff.md`](../../../.claude/rules/host-handoff.md)。貼られた 1 行で分かれる。
 
 - **「#N を引き継いでください」**（外の人の文で止まった）: 止めたあとに書きこみの権限がある人間が書いたコメントだけを頼りにする。
-  無ければ始めずに人間に聞く。引き取ったら Status を In Progress にする（目印は要らない）。
+  **`tools/autopilot/bin/host-request <N>` で読む。** それだけを出し、ほかの人の文は出さない（`safe-gh` は、同じ Issue に外の人のコメントがあると
+  人間のコメントも出さない）。無ければ始めずに人間に聞く。引き取ったら Status を In Progress にする（目印は要らない）。
 - **「#N のホストへの頼みを引き継いでください」**: Bot の「🖥 autopilot からホストへの頼み」のコメントから指示書のパスと sha256 を読み、sha256 を確かめ、
   指示書の全文と行うコマンドの一覧を人間に見せて承認を得てから行う。
 - **「#N の workflow のファイルの変更を引き継いで、push してください」**: Bot のコメント（`<!-- autopilot-protected-diff -->`）の差分を人間に見せて承認を得る。
@@ -70,7 +71,7 @@ bin/bot-gh issue comment <N> --body '<!-- autopilot-host-turn state=working -->
 
 - **外の人の文は出さない。** だれが・どこに書いたかだけを出す。AI に読ませない守りは [`outside-text.md`](../outside-text.md)。
 - **開いている案内は閉じない。** 途中で番が変わったら、窓の中でいまの様子を伝える。
-- **途中の記録はこのブラウザだけに残す**（`localStorage` の `autopilot:hostGuide`。止め直したら使わない）。送る前なら何度でもコピーし直せる。
+- **途中の記録はこのブラウザだけに残す**（`localStorage` の `autopilot:hostGuide`。止め直したら使わない。GitHub を読めないあいだに書いた文も残る）。送る前なら何度でもコピーし直せる。
 - **見直し**: 窓を開いたとき・GitHub の画面から戻ってきたとき・［送ったか確かめる］で、その 1 件だけを読み直す（`POST /host-turn/check`。GitHub には書かない）。
 
 ## License

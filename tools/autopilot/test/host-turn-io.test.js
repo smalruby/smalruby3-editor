@@ -4,7 +4,7 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const { refreshBoard, handOverToHost } = require('../src/daemon');
 const { checkHostTurn } = require('../src/host-turn-http');
-const { hideOutsideTitles, getHostThreads } = require('../src/project');
+const { hideOutsideTitles, getHostThreads, getHostOthers } = require('../src/project');
 const { restItemToGhItem } = require('../src/project-rest');
 const { hostMark, OUTSIDE_TITLE, UNKNOWN_TITLE } = require('../src/host-turn');
 const { HITL_LABEL } = require('../src/phases');
@@ -135,4 +135,19 @@ test('会話の読み取りは、1 回の問い合わせにまとめる', async 
     const gh = async (args, o) => { calls.push(o.caller); return JSON.stringify({ data: { repository: { i7: { number: 7 }, h7: { nodes: [null, { number: 9 }] }, b7: { target: { committedDate: at(1) } }, i8: null } } }); };
     const r = await getHostThreads('o/r', [7, 8], 't', { gh });
     assert.deepStrictEqual([calls, r[7].headPrs, r[7].branchAt, 8 in r], [['getHostThreads'], [{ number: 9 }], at(1), false]);
+});
+
+test('止めた元の PR が GitHub から消えていても（書いた人が凍結されたなど）、ほかの番号は読める。ほかの失敗は投げる', async () => {
+    const fail = (data, type) => async () => { throw Object.assign(new Error('gh: failed'), { stdout: JSON.stringify({ data: data && { repository: data }, errors: [{ type }] }) }); };
+    assert.deepStrictEqual(await getHostOthers('o/r', [50, 51], 't', { gh: fail({ o50: null, o51: { number: 51 } }, 'NOT_FOUND') }), [{ number: 51 }]);
+    assert.deepStrictEqual(Object.keys(await getHostThreads('o/r', [7, 8], 't', { gh: fail({ i7: { number: 7 }, i8: null }, 'NOT_FOUND') })), ['7']);
+    await assert.rejects(getHostOthers('o/r', [50], 't', { gh: fail({ o50: null }, 'FORBIDDEN') }));
+    await assert.rejects(getHostThreads('o/r', [7], 't', { gh: fail(null, 'RATE_LIMITED') }));
+    await assert.rejects(getHostThreads('o/r', [7], 't', { gh: async () => { throw new Error('down'); } }));
+});
+
+test('D34: 作った人の分からない Issue（消えたアカウント）の題名も見せない', async () => {
+    const c = restItemToGhItem({ node_id: 'I1', content: { number: 1, title: 't1', user: null, repository_url: 'https://api.github.com/repos/o/r' } }).content;
+    const [x] = await hideOutsideTitles([{ issue: 1, title: c.title, author: c.author, repo: c.repo }], 't', { resolvePermissions: async () => ({}) });
+    assert.strictEqual(x.title, UNKNOWN_TITLE);
 });

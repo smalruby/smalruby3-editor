@@ -225,7 +225,9 @@ function boardRows(groups, items, opts) {
         return { key: 'idle', label: '待っている' };
     };
     // 人間の番の item（🙋 か人間待ちの理由がある）。依存待ち（⏳）は 🙋 があっても数えない（#2970）
-    const humanTurn = (m) => !(m.host && m.host.state === 'working') && !(m.waitReason ? m.waitReason === 'waiting' : m.waiting) && Boolean(m.hitl || m.waitReason);
+    const hosting = (m) => Boolean(m.host && m.host.state === 'working');
+    const hostWaits = (m) => Boolean(m.host && ['stale', 'review', 'done'].indexOf(m.host.state) >= 0);
+    const humanTurn = (m) => hostWaits(m) || !hosting(m) && !(m.waitReason ? m.waitReason === 'waiting' : m.waiting) && Boolean(m.hitl || m.waitReason);
     const rows = [];
     let index = 0;
     for (const g of groups || []) {
@@ -235,9 +237,10 @@ function boardRows(groups, items, opts) {
         if (filter === 'later' && !kids.length && !(epicItem && later.indexOf(epicItem.issue) >= 0)) continue;
         const members = [epicItem].concat(kids).filter(Boolean);
         let sem;
-        if (members.some((m) => m.status === 'Blocked')) sem = { key: 'stop', label: '止まった' };
+        if (members.some((m) => m.status === 'Blocked' && !hosting(m) && !hostWaits(m))) sem = { key: 'stop', label: '止まった' };
         else if ((g.running && g.running.length) || members.some((m) => running.indexOf(m.issue) >= 0)) sem = { key: 'ai', label: 'AI が作業中' };
-        else if ((g.waitingHuman || []).some((w) => w.waitReason !== 'waiting') || g.pendingDecisions || members.some(humanTurn)) sem = { key: 'human', label: '人間の番' };
+        else if ((g.waitingHuman || []).some((w) => w.waitReason !== 'waiting' && !members.some((m) => m.issue === w.issue && hosting(m))) || g.pendingDecisions || members.some(humanTurn)) sem = { key: 'human', label: '人間の番' };
+        else if (members.some(hosting)) sem = { key: 'ai', label: 'ホストで進めています' };
         else if (g.total && g.done >= g.total) sem = { key: 'done', label: '終わった' };
         else sem = { key: 'idle', label: '待っている' };
         const humanN = members.filter(humanTurn).length + (g.pendingDecisions || 0);

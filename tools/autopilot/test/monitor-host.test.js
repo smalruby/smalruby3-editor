@@ -7,7 +7,7 @@ const { hostGuide, hostLocal, hostPasteText, hostRowOf, HOST_CLIENT_FNS } = requ
 const { deskModel, deskAiCount } = require('../src/monitor-desk');
 const { flowModel } = require('../src/monitor-flow');
 const { smallModel } = require('../src/monitor-finished');
-const { inboxModel, itemSem } = require('../src/monitor-inbox');
+const { inboxModel, itemSem, boardRows } = require('../src/monitor-inbox');
 const { forYouModel } = require('../src/human-action');
 
 const host = (o = {}) => ({ kind: 'outside', state: 'stopped', at: 100, findings: [{ number: 50, login: 'dependabot[bot]', what: '本文', pr: true }], comment: null, outsideAt: 0, reread: false, movedAt: 100, pr: null, readUrl: null, ...o });
@@ -58,6 +58,23 @@ test('D4: 手元の記録は、止め直したら使わない', () => {
     assert.deepStrictEqual(hostLocal({ 7: { at: 100, text: 'a' } }, 7, host()), { at: 100, text: 'a' });
     assert.deepStrictEqual(hostLocal({ 7: { at: 100, text: 'a' } }, 7, host({ at: 100 + 3600_000 })), { at: 100 + 3600_000 });
     assert.deepStrictEqual(hostLocal({}, 7, host()), { at: 100 });
+});
+
+test('D4・D26: GitHub を読めず、止まった時刻が分からないあいだに書いた文は、読めるようになっても消えない', () => {
+    const at = 9 * 3600_000;
+    assert.deepStrictEqual(hostLocal({ 7: { at: 0, text: 'a' } }, 7, host({ at })), { at, text: 'a' });
+    assert.deepStrictEqual(hostLocal({ 7: { at, text: 'a' } }, 7, host({ at: 0 })), { at, text: 'a' });
+});
+
+test('Issues の表: ホストのものの番が、子の札とまとまりの札・数で食い違わない', () => {
+    const row = (o) => { const x = it(7, o); return boardRows([{ key: 'e', epic: null, items: [x], waitingHuman: [] }], [x], {})[0]; };
+    const w = row({ host: host({ kind: 'push', state: 'working' }) });
+    assert.deepStrictEqual([w.sem.label, w.humanN], ['ホストで進めています', 0]);
+    for (const state of ['stale', 'review']) {
+        const r = row({ status: 'In Progress', hitl: false, waitReason: null, host: host({ state }) });
+        assert.deepStrictEqual([r.sem.key, r.humanN], ['human', 1]);
+    }
+    assert.strictEqual(row({ host: host() }).sem.key, 'stop');
 });
 
 test('M9: 作業机に札つきで 1 行だけ出す。引き取ると数から外れ「ホストで進めています」へ', () => {

@@ -76,6 +76,24 @@ function outsideWroteAt(thread, permissions) {
     return Math.max(0, ...[thread, ...nodes(thread.comments), ...nodes(thread.reviews)].filter((x) => !isTrustedWriter(x.author, permissions)).map(wrote));
 }
 
+/** 外の人の文で止まった時刻。ラベルを付けた時刻、読めなければ止めた説明のコメントの時刻。分からなければ 0 */
+function outsideStopAt(thread) {
+    const on = nodes(thread.timelineItems).filter((e) => e.__typename === 'LabeledEvent' && e.label && e.label.name === HOST_ONLY_LABEL).map((e) => ms(e.createdAt));
+    const told = nodes(thread.comments).filter((c) => isAutopilotBot(c.author) && c.body.startsWith(OUTSIDE_TEXT_MARKER)).map((c) => ms(c.createdAt));
+    return Math.max(0, ...on) || (told.length ? told[told.length - 1] : 0);
+}
+
+/**
+ * してほしいことのコメント: 止まったあとに、書きこみの権限がある人間が書いたものだけ（D29）。モニターの案内と bin/host-request が同じものを使う。
+ * @param {object} thread
+ * @param {object} permissions login → 権限
+ * @returns {object[]} 古い順
+ */
+function humanRequests(thread, permissions) {
+    const at = outsideStopAt(thread);
+    return at ? nodes(thread.comments).filter((c) => ms(c.createdAt) > at && isTrustedHuman(c.author, permissions) && c.body.trim()) : [];
+}
+
 /** 会話を読むか。ホストの手が要るかもしれないものだけにして、GitHub の予算を使わない */
 function wantsHostThread(item, asked) {
     if (!item || ENDED.has(item.status)) return false;
@@ -119,7 +137,7 @@ function hostState(item, thread, o) {
     }
     if (!kind) return null;
 
-    const at = (outside && Math.max(0, ...labeled('LabeledEvent', HOST_ONLY_LABEL))) || (source ? ms(source.createdAt) : 0);
+    const at = (outside && thread && outsideStopAt(thread)) || (source ? ms(source.createdAt) : 0);
     const out = { kind, state: 'stopped', at, movedAt: at, findings: [], comment: null, outsideAt: 0, reread: false, pr: null, readUrl: source ? source.url : null };
     const taken = outside && TAKEN.has(item.status);
     // 読めていないあいだは、時計で変えない（D38）
@@ -131,7 +149,7 @@ function hostState(item, thread, o) {
             const other = (o.others || []).find((x) => x && x.number === f.number);
             return other ? { ...f, pr: other.__typename === 'PullRequest' } : f;
         });
-        const human = last(since.filter((c) => isTrustedHuman(c.author, o.permissions) && c.body.trim()));
+        const human = last(humanRequests(thread, o.permissions));
         if (human) out.comment = { at: ms(human.createdAt), url: human.url, text: human.body };
         const wroteAt = Math.max(...[thread, ...(o.others || [])].map((t) => outsideWroteAt(t, o.permissions)));
         out.outsideAt = wroteAt > at ? wroteAt : 0;
@@ -166,7 +184,7 @@ function hostState(item, thread, o) {
 
 /**
  * 外の人が作った Issue の題名を、画面に出す前に置きかえる（D34）。
- * @param {object[]} items { issue, title, author }。作った人の無いもの（古い読み方）は、そのまま
+ * @param {object[]} items { issue, title, author }。author の無いもの（古い読み方）は、そのまま。login の無いもの（消えたアカウント）は見せない
  * @param {object} permissions login → 権限
  * @param {string[]} [unknown] 権限を確かめられなかった人。見せない側に倒す
  * @returns {object[]}
@@ -174,10 +192,10 @@ function hostState(item, thread, o) {
 function maskTitles(items, permissions, unknown = []) {
     return (items || []).map((it) => {
         if (!it.author || isTrustedWriter(it.author, permissions)) return it;
-        return { ...it, title: unknown.includes(it.author.login) ? UNKNOWN_TITLE : OUTSIDE_TITLE };
+        return { ...it, title: !it.author.login || unknown.includes(it.author.login) ? UNKNOWN_TITLE : OUTSIDE_TITLE };
     });
 }
 
 module.exports = {
-    PROTECTED_DIFF_MARKER, OUTSIDE_TITLE, UNKNOWN_TITLE, hostMark, hostThreadQuery, hostOtherQuery, hostAuthors, outsideWroteAt, wantsHostThread, hostState, maskTitles,
+    PROTECTED_DIFF_MARKER, OUTSIDE_TITLE, UNKNOWN_TITLE, hostMark, hostThreadQuery, hostOtherQuery, hostAuthors, outsideWroteAt, humanRequests, wantsHostThread, hostState, maskTitles,
 };

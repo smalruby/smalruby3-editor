@@ -452,6 +452,23 @@ async function hideOutsideTitles(items, token, deps = {}) {
 }
 
 /**
+ * 番号ごとの別名で読む GraphQL。見つからない番号（外の人のアカウントが凍結されて PR が消えた など）が混ざると gh は終了コード 1 を返すが、
+ * 読めた分は標準出力に残るので使う。1 件のために、ほかの Issue の案内まで止めない（#6032）。ほかの失敗は、そのまま投げる。
+ */
+async function readFoundNumbers(query, token, caller, deps) {
+    let raw;
+    try { raw = await (deps.gh || gh)(['api', 'graphql', '-f', `query=${query}`], { token, caller }); }
+    catch (e) {
+        let res = null;
+        try { res = JSON.parse(String(e.stdout || '')); } catch { /* 応答が無い */ }
+        if (!(res && res.data && res.data.repository && (res.errors || []).every((x) => x.type === 'NOT_FOUND'))) throw e;
+        return res.data.repository;
+    }
+    const res = JSON.parse(raw);
+    return (res.data && res.data.repository) || {};
+}
+
+/**
  * ホストの手が要る Issue の会話と記録を読む（#6032）。1 回の GraphQL にまとめる。
  * @param {string} repo
  * @param {number[]} issues
@@ -459,8 +476,7 @@ async function hideOutsideTitles(items, token, deps = {}) {
  * @returns {Promise<Object<number, object>>} 番号 → host-turn.js の hostState に渡す形。読めなかった番号は無い
  */
 async function getHostThreads(repo, issues, token, deps = {}) {
-    const res = JSON.parse(await (deps.gh || gh)(['api', 'graphql', '-f', `query=${hostThreadQuery(repo, issues)}`], { token, caller: 'getHostThreads' }));
-    const data = (res.data && res.data.repository) || {};
+    const data = await readFoundNumbers(hostThreadQuery(repo, issues), token, 'getHostThreads', deps);
     const out = {};
     for (const n of issues) {
         const branch = data[`b${n}`];
@@ -473,8 +489,7 @@ async function getHostThreads(repo, issues, token, deps = {}) {
 
 /** 外の人の文があった、ほかの Issue・PR の書いた人と時刻を読む（文は読まない・#6032） */
 async function getHostOthers(repo, numbers, token, deps = {}) {
-    const res = JSON.parse(await (deps.gh || gh)(['api', 'graphql', '-f', `query=${hostOtherQuery(repo, numbers)}`], { token, caller: 'getHostOthers' }));
-    return Object.values((res.data && res.data.repository) || {}).filter(Boolean);
+    return Object.values(await readFoundNumbers(hostOtherQuery(repo, numbers), token, 'getHostOthers', deps)).filter(Boolean);
 }
 
 /**
