@@ -262,7 +262,7 @@ describe('TeacherClassList', () => {
         );
     });
 
-    test("says the next lesson is undecided when no assignment has a lesson date (#3470・#5494)", () => {
+    test('says the next lesson is undecided when no assignment has a lesson date (#3470・#5494)', () => {
         const undecided = (id) => ({
             classroomId: id,
             groupId: 'g1',
@@ -287,7 +287,12 @@ describe('TeacherClassList', () => {
     test("shows today's assignment of the class, or why there is none (#5487)", () => {
         const day = 24 * 60 * 60 * 1000;
         const at = (n) => new Date(Date.now() + n * day).toISOString();
-        const one = (classroomId, groupId, assignmentName, over) => ({ classroomId, groupId, assignmentName, ...over });
+        const one = (classroomId, groupId, assignmentName, over) => ({
+            classroomId,
+            groupId,
+            assignmentName,
+            ...over,
+        });
         const next = (id) => document.querySelector(`[data-testid="classroom-class-next-${id}"]`);
         renderList({
             classrooms: [
@@ -631,6 +636,46 @@ describe('TeacherClassList', () => {
         fireEvent.click(byTestId('classroom-class-ai-rubytee-confirm'));
         expect(byTestId('classroom-class-settings-save-hint')).toBeNull();
         expect(byTestId('classroom-class-settings-save')).toBeEnabled();
+    });
+
+    describe('the co-teachers in the class settings (#5707)', () => {
+        const openSettings = (role) => {
+            const onUpdateGroup = jest.fn();
+            const opened = group({ role, studentCount: 40, coTeacherEmails: ['co@example.com'] });
+            const utils = renderList({ groups: [opened], onUpdateGroup });
+            fireEvent.click(utils.getByTestId('classroom-class-settings-open-g1'));
+            return { ...utils, onUpdateGroup };
+        };
+
+        test('are not sent when a co-teacher saves, because only the owner can change them', () => {
+            const { getByTestId, onUpdateGroup } = openSettings('co-teacher');
+            fireEvent.change(getByTestId('classroom-class-settings-name'), { target: { value: '新しい名前' } });
+            fireEvent.click(getByTestId('classroom-class-play-share'));
+            fireEvent.click(getByTestId('classroom-class-settings-save'));
+            expect(onUpdateGroup).toHaveBeenCalledTimes(1);
+            const updates = onUpdateGroup.mock.calls[0][1];
+            expect(updates).not.toHaveProperty('coTeacherEmails');
+            expect(updates).toMatchObject({ name: '新しい名前', studentCount: 40, playShare: { enabled: true } });
+        });
+
+        test('can be read but not changed by a co-teacher', () => {
+            const { getByTestId, getByText } = openSettings('co-teacher');
+            expect(getByText('co@example.com')).toBeTruthy();
+            expect(getByTestId('classroom-class-settings-co-teacher-input').disabled).toBe(true);
+            expect(getByTestId('classroom-class-settings-add-co-teacher').disabled).toBe(true);
+            expect(getByTestId('classroom-class-settings-remove-co-teacher-co@example.com').disabled).toBe(true);
+            expect(getByTestId('classroom-class-settings-name').disabled).toBe(false);
+        });
+
+        test('are sent when the owner saves', () => {
+            const { getByTestId, onUpdateGroup } = openSettings('owner');
+            fireEvent.change(getByTestId('classroom-class-settings-co-teacher-input'), {
+                target: { value: 'new@example.com' },
+            });
+            fireEvent.click(getByTestId('classroom-class-settings-add-co-teacher'));
+            fireEvent.click(getByTestId('classroom-class-settings-save'));
+            expect(onUpdateGroup.mock.calls[0][1].coTeacherEmails).toEqual(['co@example.com', 'new@example.com']);
+        });
     });
 
     test('increasing the student count saves immediately without a warning', () => {
