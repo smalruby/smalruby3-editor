@@ -269,6 +269,7 @@ daemon の `GET /`（既定 `http://localhost:8787/`）は、人間と同意し�
 | `tools/autopilot/src/monitor-ops.js` | モニターの操作の一覧（`MONITOR_OPERATIONS`）と、押したらすぐ反応してトーストで知らせる部品（`runOp`）の判断の純粋関数（鍵・URL・後ろの処理の突き合わせ・「処理中」の札）・#2874 |
 | `tools/autopilot/src/release-check.js` | リリース確認の判断（入る条件・目印・どちらの段か・観点の解析・結果のコメント・sub-issue の計画。純粋） |
 | `tools/autopilot/src/release-check-http.js` | リリース確認の daemon 側（入る意図の適用・`GET /release-check`・`POST /release-check/review`・プレビューと確認ページの URL を覚える・確認ページの答えを結果のコメントにする） |
+| `tools/autopilot/src/epic-verify.js`・`tools/autopilot/bin/epic-verify` | 合意した受け入れ基準を試作で検証する道具と、結果の無い EPIC を分解の前で止める検査（手順は `.claude/skills/epic-design/verify.md`） |
 | `tools/autopilot/src/epic-story.js`・`tools/autopilot/bin/epic-story` | EPIC の本文のストーリーの検査・書き込みと、子からたどれるかの確かめ（[`epic-story.md`](epic-story.md)） |
 | `tools/autopilot/src/release-page.js` | リリース確認の確認ページ（artifact）のデータの下書き・描画・答えの読み取り・URL の状態（純粋） |
 | `tools/autopilot/src/release-timing.js`・`tools/autopilot/src/release-timing-io.js`・`tools/autopilot/bin/release-timing.js` | リリース確認の人間の回にかかった時間の記録・めやす・EPIC ごとの表（公開の Issue には書かない） |
