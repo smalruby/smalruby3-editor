@@ -11,9 +11,11 @@ import { applyChallengeStart } from '../../../src/lib/lessons/challenge-start';
 import * as courses from '../../../src/lib/lessons/courses';
 import { findChallenge } from '../../../src/lib/lessons/courses';
 import { targetCodeToBlocks } from '../../../src/lib/ruby-to-blocks-converter';
+import { saveBeforeReplace } from '../../../src/lib/save-before-replace';
 
 jest.mock('../../../src/lib/analytics', () => ({ event: jest.fn() }));
 jest.mock('../../../src/lib/confirm-dialog', () => ({ askConfirm: jest.fn() }));
+jest.mock('../../../src/lib/save-before-replace', () => ({ saveBeforeReplace: jest.fn(() => null) }));
 jest.mock('../../../src/lib/lessons/apply-setup', () => ({
     ...jest.requireActual('../../../src/lib/lessons/apply-setup'),
     applySetup: jest.fn(() => Promise.resolve()),
@@ -949,6 +951,48 @@ describe('LessonMode container', () => {
             const { rerender, opened } = await openFirst();
             rerender({ ...opened, projectChanged: true, pendingChallengeId: CHALLENGE_ID });
             expect(askConfirm).toHaveBeenCalledTimes(1);
+        });
+
+        // #5854: ファイルにつながっているレッスンの作品は、移る前に保存する
+        describe('saving the project to its file first', () => {
+            let finishSaving;
+            beforeEach(() => {
+                saveBeforeReplace.mockReset();
+                saveBeforeReplace.mockImplementation(() => new Promise((resolve) => (finishSaving = resolve)));
+            });
+            afterEach(() => {
+                saveBeforeReplace.mockReset();
+                saveBeforeReplace.mockReturnValue(null);
+            });
+
+            test('asks for the next project once the content was taken, without a question', async () => {
+                const { rerender, opened, vm } = await openFirst();
+                rerender({ ...opened, projectChanged: true, pendingChallengeId: NEXT_ID });
+                expect(saveBeforeReplace).toHaveBeenCalledWith(vm);
+                expect(opened.onRequestNewProject).not.toHaveBeenCalled();
+                finishSaving();
+                await flush();
+                expect(opened.onRequestNewProject).toHaveBeenCalledTimes(1);
+                expect(askConfirm).not.toHaveBeenCalled();
+            });
+
+            test('does not go on when the start was cancelled meanwhile', async () => {
+                const { rerender, opened } = await openFirst();
+                rerender({ ...opened, projectChanged: true, pendingChallengeId: NEXT_ID });
+                rerender({ ...opened, projectChanged: true, pendingChallengeId: null });
+                finishSaving();
+                await flush();
+                expect(opened.onRequestNewProject).not.toHaveBeenCalled();
+            });
+
+            test('does not save a project outside the lesson (the question decides)', async () => {
+                const { rerender, opened, vm } = await openFirst();
+                vm.runtime.getTargetForStage.mockReturnValue({ id: 'b' });
+                rerender({ ...opened, current: null, projectChanged: true, pendingChallengeId: NEXT_ID });
+                await flush();
+                expect(askConfirm).toHaveBeenCalledTimes(1);
+                expect(saveBeforeReplace).not.toHaveBeenCalled();
+            });
         });
     });
 

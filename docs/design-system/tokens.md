@@ -257,6 +257,7 @@ PC・iPad の画面（デスクトップの GUI）。上流の層のあいだに
 | `$color-primary` | `$looks-secondary` | 主ボタンの塗り・選ばれた状態・メニューバー |
 | `$color-primary-dark` | `$looks-secondary-dark` | 主の色の上の枠・押したときの塗り |
 | `$color-primary-transparent` | `$looks-transparent` | フォーカスの輪・ホバーの枠 |
+| `$color-tab-on-primary-selected` / `$color-tab-on-primary-hover` | 黒の 12% / 6% | 紫の帯（クラス管理のヘッダー）の中のタブの地: 選ばれたタブ / ホバー。白い文字は、帯の上で 4.7:1、選ばれた地で 5.7:1（[`components/tabs.md`](components/tabs.md) の「紫の帯の中のタブ」） |
 | `$color-action` | `$motion-tertiary` | 独自の画面の文字リンク（どの画面でも。[`components/links.md`](components/links.md)）と、青を主の色にしている独自の画面（クラス管理）の主ボタン・選ばれたタブ・フォーカス。白に 4.7:1（上流の `$motion-primary` は 2.9:1 で白い文字が読めない）。ホバー・押したときは `$color-action-dark` |
 | `$color-action-dark` | `$membership-blue`（`#2F6ABC`） | 操作の青の濃いほう: 文字リンクのホバー、クラス管理の主ボタンの枠・ホバー・押したとき。白に 5.4:1。淡い地の上の青い文字（副ボタンのホバーの淡い青の地、クラスの設定の AI の条件の確認の淡い紫の地 `$color-ai-background` の文字リンク・4.65:1）も、`$color-action` では 4.5:1 に足りないのでこちらにする |
 | `$color-text` | `$text-primary` | 本文の文字 |
@@ -276,6 +277,7 @@ PC・iPad の画面（デスクトップの GUI）。上流の層のあいだに
 | `$color-done-mark` | `#1d7a46` | パネルの、できた言葉の ✓（白に 5.4:1） |
 | `$color-highlight-background` | `#fff59d` | 文の中のマーカー（クラス管理の課題のページの `*ことば*`。`classroom-modal.css` の `.assignment-text-highlight`）。黄色の蛍光ペンの地に本文の文字（`$color-text`）で 5.6:1 |
 | `$color-boost-background` / `$color-boost-text` / `$color-boost-hover` | `#ffd9b3` / `#4d2600` / `#ffeedd` | メッシュブーストのロケット（[`code-tab.md`](code-tab.md) の「メッシュブーストのロケット」）。ブースト中の札の地と文字（11:1）・休み中のボタンのホバーの地。絵のオレンジにそろえた淡いオレンジ |
+| `$color-mesh-background` / `$color-mesh-text` / `$color-mesh-surface` / `$color-mesh-border` | `#e4f4fb` / `#0b5a7a` / `#f3fafd` / `#9cc9de` | 先生の画面の、メッシュにつながっている数の札と、まだの番号の枠（[課題の状況](../classroom/screens/teacher-status-panel.md)）、［いまの様子］の席の「未接続」の札（白地に、文字と同じ色の枠）、[映す画面](../classroom/screens/teacher-projection.md#メッシュの様子)の枠と、押しているあいだのボタン。濃い青緑の文字は札の地に 6.7:1・枠の地に 7.2:1 |
 | `$color-confirm-background` / `$color-confirm-text` | `hsla(35, 90%, 55%, 0.12)`（白の上で `#FEF3E5`）/ `hsla(30, 60%, 30%, 1)`（`#7A4D1F`） | クラス管理の、フォームの中で聞く確認のオレンジの枠（アーカイブ・退室させる・採点を離れる。`classroom-modal.css` の `.confirm-note`）、押せる注意書き（`.class-settings-save-hint`）、AI の設定の「まだ確認されていません」の注意と「未保存」の印（`class-ai-settings.css` の `.unconfirmed` / `.unsaved`）の文字。ダイアログとの使い分けは [`components/confirm.md`](components/confirm.md) の「クラス管理の確認」）。赤は使わない（クラス管理の R4）。文字は地に 6.5:1 |
 | `$color-dialog-backdrop` | `hsla(215, 30%, 20%, 0.35)` | クラス管理の確認のダイアログ（とクラスを作成のダイアログ）の後ろのおおい。画面を暗くしすぎない灰色の青（[`components/confirm.md`](components/confirm.md) の「クラス管理の確認」） |
 | `$color-error` | `#c62828` | **入力の誤り**（バリデーションのエラー）の赤: 欄の下のエラーの文と、誤りのある入力欄の枠（[`components/inputs.md`](components/inputs.md) の「入力の誤り」）。操作が失敗して対処が要るときの 1 行のエラーの文（クラス管理の `.error-text`・`.assignment-name-save-error`・`.kick-request-dialog-error`）にも使う。白に 5.6:1・エラーの囲みの地に 5.1:1。入力の誤りは確定できない（いま直す必要がある）ので赤でよい（クラス管理の R4） |
@@ -304,6 +306,7 @@ PC・iPad の画面（デスクトップの GUI）。上流の層のあいだに
 | `$radius-round` | `50%` | 丸いアイコンボタン・アバター |
 | `$size-button-height` / `$size-button-height-small` | `2.25rem`（36px）/ `1.875rem`（30px） | クラス管理のボタンの高さ（`min-height`）。小さいほうはカードの下の文字のボタンなど |
 | `$size-tab-indicator` | `3px` | クラス管理の選ばれたタブの下の線 |
+| `$size-tab-indicator-on-primary` | `4px` | 紫の帯の中の選ばれたタブの下の線 |
 | `$size-stepper-marker` / `$size-stepper-line` | `1.625rem`（26px）/ `2px` | 縦のステッパーの番号の丸の大きさと、枠・丸の輪・縦の線の太さ |
 | `$size-tab-min-width` | `5rem`（80px） | クラス管理のタブの最小の幅。「形」のような短いラベルのタブも押しやすい幅にそろえる |
 | `$size-ai-border` | `2px` | AI を使うボタンの虹色の枠の太さ（ふつうのボタンの枠は 1px。細いと虹が見えにくいので太くする） |

@@ -2,11 +2,12 @@
 // The points of an adapter are described in genai-code-adapter.js. Here only the sprite
 // in the editor is fixed (#1396 決定 1): the question carries the Ruby in the editor now
 // (also edits not yet in the blocks) and the other sprites as reference, an answer that
-// changes another sprite is ✗, and the answer goes into the editor with executeEdits (so
-// Ctrl+Z takes it back). What the answer changes is shown in lines (#1399): Monaco's
+// changes another sprite is ✗, and the answer goes into the editor with editor-text.js (so
+// Ctrl+Z takes it back and the cursor stays). What the answer changes is shown in lines (#1399): Monaco's
 // inline diff before it goes in, and marks on the lines added or changed once it is in.
 // In the Japanese (DNCL) mode (#1402) the question, the answer and the lines are DNCL; the
 // answer is judged after it is turned into Ruby, and errors are shown on DNCL lines.
+import { editorTextOf } from '../containers/ruby-tab/editor-text.js';
 import { dnclToRuby } from './dncl/dncl-to-ruby';
 import { rubyToDncl } from './dncl/ruby-to-dncl';
 import { checkAnswer, liveSnapshots, switchSnapshots } from './genai-answer.js';
@@ -64,14 +65,11 @@ export const lineDecorations = (lines) =>
  */
 export const countChanges = (before, after) => countLineChanges(diffLines(before, after));
 
-// Whether a change of the editor's content replaces all of it (@monaco-editor/react puts a
-// new value in as one edit of the whole range, ruby-tab.jsx sometimes with setValue, as for
-// the auto-correction): the marks go away with the old content then.
-const replacesAll = (event, lengthBefore) =>
-    event.isFlush ||
-    (event.changes.length === 1 &&
-        event.changes[0].rangeOffset === 0 &&
-        event.changes[0].rangeLength === lengthBefore);
+// Whether a change of the editor's content replaces lines, as when a program puts a text in
+// (editor-text.js replaces from the first to the last line that differs; a new language, all):
+// the marks in the replaced part go away with the old lines then. Typing in a line moves them.
+const replacesLines = (event) =>
+    event.isFlush || event.changes.some(({ range }) => range.endLineNumber > range.startLineNumber);
 
 // The face goes at the bottom left of the editor, over the line numbers: the bottom right
 // has the zoom buttons. The panel opens at the right of the editor.
@@ -223,11 +221,7 @@ export const makeRubyTabAdapterFactory =
         // Replace the whole code in the editor as one edit, so Ctrl+Z takes it back.
         const replaceEditorCode = (code) => {
             const editor = getEditor();
-            if (!editor) return;
-            const model = editor.getModel();
-            editor.pushUndoStop();
-            editor.executeEdits('genai', [{ range: model.getFullModelRange(), text: code, forceMoveMarkers: true }]);
-            editor.pushUndoStop();
+            if (editor) editorTextOf(editor).show(code);
         };
 
         // The marks of a version: the lines are found again from `before` when the editor
@@ -303,7 +297,7 @@ export const makeRubyTabAdapterFactory =
         // Mark the lines added or changed while the editor shows the sprite of a mark, again
         // each time it shows another sprite (the lines are found again then). The student's
         // own typing moves the marks along with the lines. When the same sprite's code is
-        // replaced as a whole (the auto-correction, Ctrl+Z), only the lines marked just
+        // replaced by lines (a run, the auto-correction, Ctrl+Z), only the lines marked just
         // before keep their marks, so what the student typed meanwhile stays unmarked.
         // The switch to another sprite is also told by the Ruby tab (onEditorTargetChange): the
         // editor gets no new value for a sprite with the same code (a duplicate, #1410), so no
@@ -316,7 +310,6 @@ export const makeRubyTabAdapterFactory =
             const collection = editor.createDecorationsCollection([]);
             let painted = null;
             let waited = null;
-            let length = 0;
             let text = '';
             let marked = [];
             const paint = (keep) => {
@@ -326,13 +319,8 @@ export const makeRubyTabAdapterFactory =
                 const lines = mark ? markedLines(diffLines(mark.before, editorCode())) : [];
                 collection.set(lineDecorations(keep ? lines.filter(({ line }) => keep.has(line)) : lines));
             };
-            const lengthNow = () => {
-                const model = editor.getModel();
-                return model && model.getValueLength ? model.getValueLength() : editorCode().length;
-            };
-            // What a replacement as a whole is compared with: the editor drops the marks then.
+            // What the text is compared with when lines are replaced: the editor drops their marks then.
             const remember = () => {
-                length = lengthNow();
                 text = editorCode();
                 marked = collection.getRanges ? collection.getRanges().map((range) => range.startLineNumber) : [];
             };
@@ -340,7 +328,7 @@ export const makeRubyTabAdapterFactory =
             remember();
             const listener = editor.onDidChangeModelContent((event) => {
                 if (editing() !== painted) paint();
-                else if (replacesAll(event, length)) paint(carriedLines(text, editorCode(), marked));
+                else if (replacesLines(event)) paint(carriedLines(text, editorCode(), marked));
                 remember();
             });
             const onSwitch = () => {

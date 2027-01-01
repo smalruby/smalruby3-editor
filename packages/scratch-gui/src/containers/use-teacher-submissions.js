@@ -19,6 +19,7 @@ import { teacherLoginsEnded } from '../lib/classroom-teacher-session.js';
 import { isSubmissionReplaced } from '../lib/classroom-teacher-work.js';
 import { markLoadedProjectUnchanged } from '../lib/classroom-unsent-changes.js';
 import { findCourse } from '../lib/lessons/courses.js';
+import { loadProjectOrRestore } from '../lib/project-loader-utils.js';
 import { closeClassroomModal, closeTeacherModal, setTeacherOpenedWork } from '../reducers/classroom.js';
 import translateError from './classroom-error-utils.js';
 import { enrichMembers } from './use-teacher-classrooms.js';
@@ -162,6 +163,9 @@ const useTeacherSubmissions = ({
     // after it (a file, a new project, a lesson…) emits PROJECT_LOADED and ends it;
     // our own load emits it before the promise resolves, so it is set after that.
     const openedWorkInEditorRef = useRef(false);
+    const markOpenedWork = useCallback((opened) => {
+        openedWorkInEditorRef.current = opened;
+    }, []);
     useEffect(() => {
         const runtime = vm && vm.runtime;
         if (!runtime || !runtime.on) return () => {};
@@ -194,8 +198,16 @@ const useTeacherSubmissions = ({
                 const projectData = await response.arrayBuffer();
                 // Logged out meanwhile: the work must not replace what is in the editor of the next teacher.
                 if (!isCurrentLogin(login)) return;
-                await vm.loadProject(projectData);
-                openedWorkInEditorRef.current = true;
+                const openedWorkBefore = openedWorkInEditorRef.current;
+                try {
+                    await loadProjectOrRestore(vm, projectData);
+                } catch (loadError) {
+                    // The editor holds the project shown before again (#5854).
+                    markOpenedWork(openedWorkBefore);
+                    if (!projectChanged) markLoadedProjectUnchanged(vm, dispatch);
+                    throw loadError;
+                }
+                markOpenedWork(true);
                 // Like a project loaded from a file (vm-manager-hoc): what changes from
                 // here are the teacher's edits on this work (#1983).
                 markLoadedProjectUnchanged(vm, dispatch);
@@ -207,6 +219,11 @@ const useTeacherSubmissions = ({
                     dispatch(
                         setTeacherOpenedWork({
                             ...work,
+                            playSource: work.playSource || {
+                                classroomId: selectedClassroom && selectedClassroom.classroomId,
+                                groupId: selectedClassroom && selectedClassroom.groupId,
+                                projectName: work.projectName,
+                            },
                             assignmentName:
                                 work.assignmentName ||
                                 (selectedClassroom && selectedClassroom.assignmentName) ||
@@ -220,7 +237,19 @@ const useTeacherSubmissions = ({
                 setIsLoading(false);
             }
         },
-        [login, isCurrentLogin, vm, dispatch, clearError, showError, intl, setIsLoading, selectedClassroom],
+        [
+            login,
+            isCurrentLogin,
+            vm,
+            dispatch,
+            clearError,
+            showError,
+            intl,
+            setIsLoading,
+            selectedClassroom,
+            projectChanged,
+            markOpenedWork,
+        ],
     );
 
     /**
@@ -230,9 +259,11 @@ const useTeacherSubmissions = ({
      * editor it asks first (#1983), like opening a file from the File menu; with
      * no changes it opens at once.
      * @param {string} projectUrl - link to the work
-     * @param {{from: string, seatNumber: ?number, assignmentName: ?string}} [work] - where
+     * @param {{from: string, seatNumber: ?number, assignmentName: ?string, projectName: ?string,
+     *   playSource: ?object}} [work] - where
      *   it was opened from, for the bar: 'evaluation' (grading) or 'assignment' (the
-     *   assignment's members). The assignment name defaults to the selected assignment.
+     *   assignment's members). The assignment name and `playSource` (setTeacherOpenedWork) default to
+     *   the selected assignment.
      * @returns {Promise<void>} resolves once opened, or once the question is shown
      */
     const handleOpenSubmission = useCallback(

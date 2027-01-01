@@ -67,6 +67,7 @@ Status / AI Status / ラベルの集合を変更したら、**必ず次の 3 つ
 | `🐞 既存の不具合`・`📐 仕様の変更` | `EXISTING_BUG_LABEL`・`SPEC_CHANGE_LABEL` | 後続の EPIC へ出したものの種類（`docs/autopilot/decision-promises.md`） | daemon が後続の Issue を作るときにどちらか 1 つを付ける（`deferral.js`。`bugBasis` があれば前者）。release-check の worker とセッションが作る後続の Issue も同じ。状態からは導出しない（人間・セッションが付け替えてよい） |
 | `🔒 個人情報` | `PRIVACY_LABEL` | 後続の EPIC へ出したもののうち、人が分かる情報が見えてはいけない人に見える・端末に残るもの | 種類のラベルと別に付ける（`deferral.js`。`privacy` があれば）。付け方は `🐞`・`📐` と同じ |
 | `🧱 infra` | `INFRA_LABEL` | infra だけを変える Issue（infra-first・後方互換のみ・develop へ先行マージ） | Issue を作る側（decompose / 人間）が付ける。**daemon は読むだけ**（merge で GitHub の Issue を閉じない・`autopilot-after` の相手としては GitHub で closed まで未完了）。prod デプロイ成功で `Deploy Infra` workflow が閉じる |
+| `🖥 ホストで続ける` | `HOST_ONLY_LABEL` | 外の人の文に当たって止めた Issue。ホストの AI と人間が続ける（`docs/autopilot/outside-text.md`） | 付けるのは daemon（`handOverToHost`）、外すのは人間だけ。付いているあいだ `phaseForItem` は null |
 | `👥 human-review-required` | `HUMAN_REVIEW_LABEL` | 本人以外のレビューを必須にする PR | 人間が付ける。**autopilot は付けも外しもしない**（worker は workflow のファイルを push しないので、個人トークン経路の PR はもう作らない・#2902） |
 
 ### ラベル判定は `labelActions()` が唯一の真実（二重定義しない）
@@ -162,6 +163,7 @@ daemon / プロンプトが GitHub に置く「機械が識別するコメント
 | `<!-- autopilot-task-invalid sha=… -->`（`taskInvalidMarker`・`task-issues.js`） | タスクの Issue の予定を読めないときの誤りの説明（#4644）。**書くのは daemon だけ** | `hasTaskInvalidComment` — 同じ本文（sha256）の目印があれば書かない |
 | `<!-- autopilot-learnings-reason-request issue=N -->`（`LEARNINGS_REASON_REQUEST_MARKER`・`learnings.js`） | 学びの PR で、変えた・捨てた理由を人間に頼むコメント（#5055）。**書くのは daemon だけ**（`handOffLearningsPr`） | `findLearningReasonRequest` — Bot の同じ目印があれば書かない。これより後の人間のコメントを `selectLearningReasonAnswers` が選び、扱った ID は `handled-instructions` に残す |
 | `<!-- autopilot-untrusted-issue -->`（`UNTRUSTED_ISSUE_MARKER`） | 外部の人が書いた Issue・本文を外部の人が書きかえた Issue（タスクの Issue では、Bot が書いたものも・#5042）を、worker を起こさずに Blocked にしたときの説明（#2901）。**書くのは daemon だけ**（`checkIssueTrust`） | `hasUntrustedIssueComment` — Bot の同じ目印があれば書かない（Blocked にはする） |
+| `<!-- autopilot-outside-text at=… -->`（`OUTSIDE_TEXT_MARKER`・`outside-text.js`） | 外の人の文に当たって止め、ホストに渡したときの説明。文は写さない。**書くのは daemon だけ**（`handOverToHost`） | `hasOutsideComment` — 同じ見つけ方（だれが・どこに）の Bot の目印があれば書かない |
 
 **目印は autopilot の Bot が書いたものだけを信じる**（#2900）。daemon はコメントを `listIssueComments`（書いた人を残し、
 `screenComments` で信用しない書き手のものを捨てる）からだけ読み、コメント・レビューの書き手の判定は `isTrustedAuthor`

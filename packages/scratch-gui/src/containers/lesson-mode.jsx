@@ -46,6 +46,7 @@ import { challengeForRole } from '../lib/lessons/role-swap';
 import { useIdleNudge } from '../lib/lessons/use-idle-nudge';
 import { computeBoundSeat } from '../lib/mesh-v2-classroom-binding.jsx';
 import { targetCodeToBlocks } from '../lib/ruby-to-blocks-converter';
+import { saveBeforeReplace } from '../lib/save-before-replace';
 import { startChallengeGuard } from '../lib/studuino-lesson-guard';
 import { useMeshV2Presence } from '../lib/use-mesh-v2-presence';
 import { showAlertWithTimeout } from '../reducers/alerts';
@@ -188,6 +189,14 @@ const LessonMode = ({
     // いま出している置きかえの問い（#3118）。答えを待つあいだに、始めるのが取り消された・別の問いに変わったら、
     // 前の問いの答えは使わない
     const replaceQuestionRef = useRef(null);
+    // 次のチャレンジへ移る前の保存を待っている印（#5854）。始めるのが取り消された・外されたら null にして、続きをしない
+    const savingBeforeStartRef = useRef(null);
+    useEffect(
+        () => () => {
+            savingBeforeStartRef.current = null;
+        },
+        [],
+    );
     // 答えたときのモードと関数を使う（待つあいだに変わることがある）
     const startRef = useRef(null);
     startRef.current = { dnclMode, onCancelStart, onExitDnclMode, onRequestNewProject };
@@ -196,6 +205,7 @@ const LessonMode = ({
         if (pendingChallengeId === null) {
             startedForRef.current = null;
             replaceQuestionRef.current = null;
+            savingBeforeStartRef.current = null;
             return;
         }
         if (!isShowingProject || startedForRef.current !== null) return;
@@ -237,7 +247,19 @@ const LessonMode = ({
             startRef.current.onRequestNewProject();
         };
         if (!needsConfirm) {
-            start();
+            // 変更があるのに聞かないのは、前のチャレンジの作品だけ。ファイルにつながっていれば、残った変更を保存してから
+            // 移る（中身を取るあいだだけ待つ・#5854）
+            const saving = projectChanged ? saveBeforeReplace(vm) : null;
+            if (!saving) {
+                start();
+                return;
+            }
+            savingBeforeStartRef.current = saving;
+            saving.then(() => {
+                if (savingBeforeStartRef.current !== saving) return;
+                savingBeforeStartRef.current = null;
+                start();
+            });
             return;
         }
         const question = askConfirm(replaceMessages);

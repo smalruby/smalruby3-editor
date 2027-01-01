@@ -27,6 +27,9 @@ scripts/*
 !scripts/check-z-index.mjs
 !scripts/check-z-index.test.mjs
 !scripts/editor-head.cjs
+!scripts/play-l10n-loader.cjs
+!scripts/play-size-limit.cjs
+!webpack.play.config.js
 
 # ============================================================
 # Level 1: src/*
@@ -37,6 +40,8 @@ src/*
 !src/css/
 !src/lib/
 !src/locales/
+!src/play/
+!src/play/**
 !src/reducers/
 
 # ============================================================
@@ -221,6 +226,8 @@ src/components/*
 !src/components/command-list/**
 !src/components/ruby-toolbar/
 !src/components/ruby-toolbar/**
+!src/components/play-share-modal/
+!src/components/play-share-modal/**
 !src/components/toggle-switch/
 !src/components/toggle-switch/**
 !src/components/truncated-text/
@@ -312,8 +319,10 @@ src/containers/*
 !src/containers/classroom-teacher-kick-alerts.jsx
 !src/containers/classroom-teacher-panel.jsx
 !src/containers/classroom-peer-panel.jsx
+!src/containers/play-share-modal.jsx
 !src/containers/use-teacher-kick-request-polling.js
 !src/containers/use-teacher-panel-polling.js
+!src/containers/use-classroom-mesh-status.js
 !src/containers/use-google-class-import.js
 !src/containers/use-standard-assign.js
 !src/containers/use-standard-editions.js
@@ -336,6 +345,7 @@ src/containers/*
 !src/containers/use-teacher-groups.js
 !src/containers/use-teacher-login.js
 !src/containers/use-standard-source.js
+!src/containers/use-class-work.js
 !src/containers/use-teacher-notifications.js
 !src/containers/use-teacher-submissions.js
 !src/containers/extension-library.css
@@ -421,6 +431,8 @@ src/lib/*
 !src/lib/release-button-focus.js
 !src/lib/text-separator.js
 !src/lib/use-full-screen-inert.js
+!src/lib/play-share.js
+!src/lib/play-share-analytics.js
 !src/lib/reset-display.js
 !src/lib/reset-all.js
 !src/lib/classroom-assignment-utils.js
@@ -492,6 +504,9 @@ src/lib/*
 !src/lib/classroom-continue-options.js
 !src/lib/classroom-welcome-back.js
 !src/lib/classroom-mesh-connect.js
+!src/lib/classroom-mesh-nodes.js
+!src/lib/classroom-mesh-reader.js
+!src/lib/classroom-mesh-status.js
 !src/lib/classroom-teacher-kick-alerts.js
 !src/lib/classroom-toast.js
 !src/lib/classroom-teacher-panel.js
@@ -543,6 +558,7 @@ src/lib/*
 !src/lib/prism-parser.js
 !src/lib/project-loader-utils.js
 !src/lib/save-target.js
+!src/lib/save-before-replace.js
 !src/lib/computer-file.js
 !src/lib/open-computer-file.js
 !src/lib/save-project-to-computer.js
@@ -593,6 +609,7 @@ src/lib/*
 !src/lib/use-extension-loaded.js
 !src/lib/use-is-mobile-gui.js
 !src/lib/use-is-narrow-screen.js
+!src/lib/use-media-query.js
 !src/lib/use-strip-link-focus.js
 !src/lib/version-checker.js
 !src/lib/build-info.js
@@ -777,6 +794,8 @@ test/unit/*
 !test/unit/helpers/
 !test/unit/helpers/**
 !test/unit/lib/
+!test/unit/play/
+!test/unit/play/**
 !test/unit/playground/
 !test/unit/playground/**
 !test/unit/reducers/
@@ -906,6 +925,8 @@ test/unit/components/*
 !test/unit/components/sign-in-button.test.jsx
 !test/unit/components/teacher-notifications-list.test.jsx
 !test/unit/components/classroom-teacher-header.test.jsx
+!test/unit/components/classroom-teacher-band.test.jsx
+!test/unit/components/classroom-teacher-form-view.test.jsx
 !test/unit/components/classroom-teacher-modal-share-suggestion.test.js
 !test/unit/components/teacher-open-work-confirm.test.jsx
 !test/unit/components/teacher-close-row.test.jsx
@@ -977,6 +998,7 @@ test/unit/components/*
 
 # Level 3: test/unit/containers/*
 test/unit/containers/*
+!test/unit/containers/play-share-modal.test.jsx
 !test/unit/containers/studuino-japanese-guard.test.jsx
 !test/unit/containers/dncl-project-mode-sync.test.jsx
 !test/unit/containers/studuino-lesson-guard.test.jsx
@@ -1037,6 +1059,7 @@ test/unit/containers/*
 !test/unit/containers/classroom-modal-welcome-back.test.jsx
 !test/unit/containers/classroom-teacher-kick-alerts.test.jsx
 !test/unit/containers/classroom-teacher-panel.test.jsx
+!test/unit/containers/classroom-teacher-panel-mesh.test.jsx
 !test/unit/containers/use-teacher-kick-request-polling.test.js
 !test/unit/containers/use-teacher-panel-polling.test.js
 !test/unit/containers/classroom-peer-panel.test.jsx
@@ -1070,6 +1093,8 @@ test/unit/containers/*
 !test/unit/components/teacher-assignment-editor-standard.test.jsx
 !test/unit/components/teacher-standard-assignments.test.jsx
 !test/unit/components/teacher-legacy-import.test.jsx
+!test/unit/components/teacher-presence-tab-mesh.test.jsx
+!test/unit/components/teacher-projection-view-mesh.test.jsx
 !test/unit/containers/use-teacher-notifications.test.js
 !test/unit/containers/use-teacher-classroom-notifications.test.js
 !test/unit/containers/use-teacher-classroom-notification-link.test.js
@@ -1086,10 +1111,12 @@ test/unit/containers/*
 !test/unit/containers/classroom-teacher-intl.test.jsx
 !test/unit/containers/alert-reconnect.test.jsx
 !test/unit/containers/alert-teacher-intl.test.jsx
+!test/unit/containers/alerts-in-class-management.test.jsx
 !test/unit/containers/classroom-teacher-modal-host.test.jsx
 !test/unit/containers/classroom-teacher-modal-hide-memory.test.jsx
 !test/unit/containers/classroom-teacher-work-bar.test.jsx
 !test/unit/containers/google-drive-saver-hoc.test.jsx
+!test/unit/containers/google-drive-saver-replace.test.jsx
 !test/unit/containers/google-drive-loader-hoc-alerts.test.jsx
 !test/unit/containers/google-admin-policy-notice.test.jsx
 !test/unit/containers/google-drive-state-management.test.jsx
@@ -1156,6 +1183,8 @@ test/unit/lib/lessons/published-courses.json
 !test/unit/lib/japanese-tab-lock-guard.test.js
 !test/unit/lib/release-button-focus.test.jsx
 !test/unit/lib/use-full-screen-inert.test.jsx
+!test/unit/lib/play-share.test.js
+!test/unit/lib/play-share-analytics.test.js
 !test/unit/lib/reset-display.test.js
 !test/unit/lib/reset-all.test.js
 !test/unit/lib/classroom-standard-created.test.js
@@ -1177,6 +1206,9 @@ test/unit/lib/lessons/published-courses.json
 !test/unit/lib/classroom-teacher-work.test.js
 !test/unit/lib/classroom-teacher-kick-alerts.test.js
 !test/unit/lib/classroom-teacher-panel.test.js
+!test/unit/lib/classroom-mesh-nodes.test.js
+!test/unit/lib/classroom-mesh-reader.test.js
+!test/unit/lib/classroom-mesh-status.test.js
 !test/unit/lib/classroom-teacher-reauth.test.js
 !test/unit/lib/classroom-peer-view.test.js
 !test/unit/lib/classroom-assignment-templates.test.js
@@ -1348,6 +1380,7 @@ test/unit/lib/lessons/published-courses.json
 
 # Level 3: test/unit/reducers/*
 test/unit/reducers/*
+!test/unit/reducers/classroom-play-share.test.js
 !test/unit/reducers/bug-report-reducer.test.js
 !test/unit/reducers/textbook-layout-reducer.test.js
 !test/unit/reducers/koshien-mock-panel-reducer.test.js

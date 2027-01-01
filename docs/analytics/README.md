@@ -46,6 +46,8 @@ GA4（プロパティ smalruby.app / 測定 ID G-94VC8N0J4K）
 | トリガー「CE - smalruby custom events」 | カスタムイベント。イベント名が次の正規表現に一致 |
 | タグ「GA4 - school_setup」 | GA4 イベント。測定 ID `G-94VC8N0J4K`・イベント名 `{{Event}}`。イベントパラメータは `action`・`school_page`・`depth`・`feature`・`checked`・`features`・`from`・`result` の 8 個。トリガー「CE - school_setup」（共通のタグが 25 個で上限のため分けた） |
 | トリガー「CE - school_setup」 | カスタムイベント。イベント名が正規表現 `^school_setup$` に一致（共通のトリガーの正規表現には入れない） |
+| タグ「GA4 - play_share」 | **まだ無い（作る）**。GA4 イベント。測定 ID `G-94VC8N0J4K`・イベント名 `{{Event}}`。イベントパラメータは `action`（`{{dlv - action}}`）だけ。トリガー「CE - play_share」 |
+| トリガー「CE - play_share」 | **まだ無い（作る）**。カスタムイベント。イベント名が正規表現 `^play_share$` に一致（共通のトリガーの正規表現には入れない） |
 | データレイヤー変数 | `dlv - <項目名>`（データレイヤーのバージョン 2・既定値なし）。項目ごとに 1 つ |
 
 トリガーの正規表現:
@@ -83,6 +85,7 @@ GA4（プロパティ smalruby.app / 測定 ID G-94VC8N0J4K）
 | `menu_item`（`label` が `stage`） | `lib/stage-full-screen-analytics.js`（`containers/stage-header.jsx` から） | 下の「全画面のボタン」 | ✅（`menu_item` と同じ。設定は足していない） |
 | `tutorial_url` | `lib/tutorial-url-analytics.js`（`lib/tutorial-from-url.js` から） | [`tutorial/README.md`](../tutorial/README.md) の「GA の計測」 | ✅ |
 | `school_setup` | `school/src/build.mjs`（静的なページ `smalruby.app/school/`・`/school/mesh/` の中のスクリプト。GTM はビルドのコピーで入れる・`school/src/gtm.cjs`） | [`school-setup/README.md`](../school-setup/README.md) の「GA の計測」 | ✅（専用のタグ「GA4 - school_setup」とトリガー「CE - school_setup」。共通のタグは 25 個で上限のため、共通のトリガーの正規表現には**足さない**） |
+| `play_share` | `lib/play-share-analytics.js`（出した: `containers/play-share-modal.jsx`。開けた・開けなかった: スマホのページ `src/play/play-page.jsx`。このページにも、ビルドで GTM が入る） | [`play/README.md`](../play/README.md) の「GA の計測」 | ⏳ まだ（専用のタグ「GA4 - play_share」とトリガー「CE - play_share」を作る。共通のトリガーの正規表現には**足さない**） |
 | `extensions` / `library` / `open_debug_modal` / `close_debug_modal` / `change_topic_debug_modal` | upstream のコード | — | ❌（upstream のイベント。数えていない） |
 
 #### 全画面のボタン（`menu_item`・`label` = `stage`）
@@ -104,7 +107,7 @@ GA4（プロパティ smalruby.app / 測定 ID G-94VC8N0J4K）
 
 | 項目 | 使う category | GA4 |
 |---|---|---|
-| `action` | すべて | ディメンション |
+| `action` | すべて（`play_share` は、これだけを送る） | ディメンション |
 | `label` | すべて（`lessons`・`welcome`・`tutorial_url`・`menu_item` などが使う。`classroom_student` は使わない） | ディメンション |
 | `course_id` / `lesson_id` / `challenge_id` / `from_assignment` / `page` | `lessons` | ディメンション |
 | `seconds` | `lessons`・`classroom_student` | **指標**（秒） |
@@ -176,7 +179,7 @@ PR の本文の「人間の作業」に、次のうち要るものを書く。GT
   ```bash
   claude mcp add --scope local playwright-gtm -- npx -y @playwright/mcp@0.0.86 --browser chrome --isolated
   ```
-  - プロジェクトの `.mcp.json` の `playwright` は、ホストでも headless なので使わない。`tools/host-playwright-mcp.sh`（コンテナの AI がホストの Chrome を使うためのもの）とも別。
+  - プロジェクトの `.mcp.json` の `playwright` は、ホストでも headless なので使わない。`tools/host-playwright-mcp.sh`（画面の確認用）とも別。
   - `--isolated` なので、ログインは毎回人間が行う。GTM・GA4 にログインしたままの Chrome が残らない。
   - 足したら `/mcp` でつなぐ（または Claude Code を起動し直す）。
 - **使うアカウント**: GTM・GA4 の権限があるアカウント（smalruby.jp）。松江市の教育アカウントでは GTM・GA が使えない（「サービスが許可されていません」になる）。
@@ -216,3 +219,4 @@ PR の本文の「人間の作業」に、次のうち要るものを書く。GT
 | `packages/scratch-gui/src/lib/classroom-student-analytics.js` | `classroom_student` のイベント |
 | `packages/scratch-gui/src/lib/menu-item-analytics.js` | `menu_item` のイベント |
 | `packages/scratch-gui/src/lib/stage-full-screen-analytics.js` | `menu_item` のうち、全画面のボタンのイベント |
+| `packages/scratch-gui/src/lib/play-share-analytics.js` | `play_share` のイベント |

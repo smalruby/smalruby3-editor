@@ -4,6 +4,7 @@ import { submissionFromVerify } from '../lib/classroom-menu-submit.js';
 import { lessonDayKey } from '../lib/classroom-presence.js';
 import {
     CLASSROOM_SESSION_STORAGE_KEY,
+    setPlayShareEnabled,
     setRubyteeEnabled,
     setStudentGenai,
     setSubmissionStatus,
@@ -47,7 +48,7 @@ const isSavedSession = (token) => {
 };
 
 /**
- * Read the class's AI settings (generative AI #1279, Rubytee #1278) and this
+ * Read the class's settings (generative AI #1279, Rubytee #1278, showing works on a phone #5707) and this
  * assignment's submission (#1795) again once when the page opens. They are kept with the session in localStorage, so
  * without this a teacher turning them off reached the student only when the
  * classroom modal ran verify-session, and reloading the page kept the old value.
@@ -56,7 +57,7 @@ const isSavedSession = (token) => {
  * `lastActiveAt`, so a student who goes on with the page left open since last week counts as entered that day
  * (`isEnteredToday`). Never on the same day, and there is no timer.
  *
- * A session the server rejects (401 / 410) hides both; the modal tells the
+ * A session the server rejects (401 / 410) hides them; the modal tells the
  * student about the session when it is opened. Network errors keep what was saved.
  * @param {object} args - arguments.
  * @param {?string} args.role - classroom role.
@@ -89,6 +90,7 @@ const useStudentClassSettingsRefresh = ({ role, sessionToken, lastSubmittedAt, d
                     if (!isCurrent()) return;
                     dispatch(setStudentGenai(result.genai));
                     dispatch(setRubyteeEnabled(!!(result.rubytee && result.rubytee.enabled === true)));
+                    dispatch(setPlayShareEnabled(result.playShare?.enabled));
                     // The same answer carries this assignment's submission (#1795): keep
                     // the menu bar's submit button right after a reload (returned by the
                     // teacher, submitted on another PC, or none). Not when the student submitted
@@ -103,6 +105,7 @@ const useStudentClassSettingsRefresh = ({ role, sessionToken, lastSubmittedAt, d
                     if (!isSessionDeadError(err)) throw err;
                     dispatch(setStudentGenai(null));
                     dispatch(setRubyteeEnabled(false));
+                    dispatch(setPlayShareEnabled(false));
                 });
             return { answer, applied };
         },

@@ -23,11 +23,12 @@
 
 ### コンテナの中身
 
-`infra/smalruby-studuino-hex/container/`。版とハッシュは **`container/third-party.json` だけ**で決め、
+`infra/smalruby-studuino-hex/container/`。土台のイメージのほかは、版とハッシュを **`container/third-party.json` だけ**で決め、
 CDK が Docker の build args に渡す（Dockerfile に版を書かない）。
 
 | 物 | 版 | 確かめ方 |
 |---|---|---|
+| 土台のイメージ | `public.ecr.aws/lambda/nodejs:24` | `Dockerfile` の `FROM` に書く。esbuild の target（`lib/studuino-hex-stack.ts` の `HANDLER_BUNDLE_TARGET`）とそろえる（単体テストが見る） |
 | arduino-cli | 1.5.1（Linux 64bit） | GitHub のリリースの sha256 を固定 |
 | AVR のコア | `arduino:avr@1.8.8` | arduino-cli が index の checksum で確かめる |
 | Servo・Adafruit NeoPixel | 1.2.2・1.15.2 | 同上（NeoPixel はサンプル `smalrubot-s1` だけが使う） |
@@ -237,3 +238,13 @@ curl -sS -o /dev/null -w '%{http_code}\n' -X POST "$EP/compile" -H 'Origin: http
 prod は develop へのマージ）。`.env` は Secrets の `INFRA_STG_DOTENV_SMALRUBY_STUDUINO_HEX` /
 `INFRA_PROD_DOTENV_SMALRUBY_STUDUINO_HEX`（秘密は無く、`STAGE=<stage>` だけでよい）。
 コンテナのイメージは CDK のアセットとして、ブートストラップの ECR リポジトリに上がる。
+
+**イメージが変わるデプロイのあとは、1 回コンパイルを呼んでおく。** デプロイの直後の最初の 1 回だけ、
+25 秒の打ち切りで `504 timeout` になったことがある（stg。続けて呼んだものは、コールドスタートも含めて通った）。
+新しいイメージの読みこみが遅いためと見ているが、原因は確かめていない。先に 1 回呼んでおけば、利用者は当たりにくい。
+
+```bash
+# prod。stg は https://stg.api.smalruby.app/studuino にする。504 なら、200 になるまでもう 1 回呼ぶ
+curl -sS -o /dev/null -w '%{http_code} %{time_total}s\n' -X POST https://api.smalruby.app/studuino/compile \
+  -H 'Origin: https://smalruby.app' -H 'Content-Type: application/json' -d '{"sample":"studuino-led"}'
+```

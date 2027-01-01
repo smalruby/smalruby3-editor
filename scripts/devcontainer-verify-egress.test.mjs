@@ -6,7 +6,6 @@
 import assert from 'node:assert/strict';
 import {spawn, spawnSync} from 'node:child_process';
 import {chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync} from 'node:fs';
-import {createServer} from 'node:net';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -205,7 +204,7 @@ case "$1" in
     esac ;;
   inspect)
     case "$*" in
-      *'{{.Type}} {{.Destination}} {{.RW}}'*) printf '%b' "\${FAKE_MOUNTS:-bind /app true\\nbind /root/.gitconfig false\\nbind /root/.claude/projects/-app true\\nvolume /app/node_modules true\\n}" ;;
+      *'{{.Type}} {{.Destination}} {{.RW}}'*) printf '%b' "\${FAKE_MOUNTS:-bind /app true\\nbind /root/.gitconfig false\\nbind /etc/claude-code false\\nvolume /root/.claude/projects/-app true\\nvolume /app/node_modules true\\n}" ;;
       *config_files*) if [ "$last" = c-proxy ]; then echo "\${FAKE_PROXY_FILES:-/ws/.devcontainer/compose.yml,/features/build.yml}"; else echo /ws/.devcontainer/compose.yml,/features/build.yml; fi ;;
       *'"/app"'*) if [ "$last" = c-app ]; then echo "\${FAKE_SRC_PREFIX:-}$FAKE_WS"; else echo /somewhere/else; fi ;;
       *com.docker.compose.project*) echo proj ;;
@@ -222,6 +221,7 @@ case "$1" in
     # プロキシの中の一覧（/etc/squid/allowlist.txt）を読む
     if [ "$1" = c-proxy ]; then cat "$FAKE_PROXY_ALLOWLIST"; exit; fi
     shift
+    if [ "$*" = 'cat /etc/claude-code/managed-settings.json' ]; then cat "$FAKE_MANAGED_SETTINGS"; exit; fi
     # 本物の docker exec は、ホストの環境（SSH_AUTH_SOCK など）をコンテナに渡さない
     env -u SSH_AUTH_SOCK PATH="$FAKE_INNER_PATH" HTTPS_PROXY=http://proxy:3128 VERIFY_EGRESS_AGENT_DIRS=/nonexistent "$@" ;;
 esac
@@ -241,6 +241,8 @@ const runHost = (env = {}, args = []) => {
         writeFileSync(path.join(ws, '.devcontainer', 'proxy', 'allowlist.txt'), 'api.github.com\nwww.google.com\n');
         const proxyAllow = path.join(dir, 'proxy-allowlist.txt');
         writeFileSync(proxyAllow, env.PROXY_ALLOWLIST ?? 'api.github.com\nwww.google.com\n');
+        const managed = path.join(dir, 'managed-settings.json');
+        writeFileSync(managed, env.MANAGED_SETTINGS ?? readFileSync(path.join(ROOT, '.devcontainer', 'claude-managed-settings.json')));
         return spawnSync(HOST, ['--workspace', ws, ...args], {
             encoding: 'utf8',
             env: {
@@ -248,6 +250,7 @@ const runHost = (env = {}, args = []) => {
                 FAKE_APPS: 'c-other c-app',
                 FAKE_PROXY: 'c-proxy',
                 FAKE_PROXY_ALLOWLIST: proxyAllow,
+                FAKE_MANAGED_SETTINGS: managed,
                 FAKE_WS: ws,
                 FAKE_INNER_PATH: `${inner}:/usr/bin:/bin`,
                 ...env,
@@ -310,12 +313,37 @@ test('devcontainer-verify-egress fails when the proxy was made from another comp
     assert.match(r.stdout, /^NG: プロキシが app と違う compose のファイル/m);
 });
 
-test('devcontainer-verify-egress checks that host binds are read-only, except /app and the Claude memory', () => {
+test('devcontainer-verify-egress checks that host binds are read-only, except /app', () => {
     const good = runHost();
     assert.equal(good.status, 0, good.stdout + good.stderr);
     assert.match(good.stdout, /^ok: ホストからの bind \/root\/\.gitconfig は読むだけ/m);
     assert.doesNotMatch(good.stdout, /bind \/app /);
     assert.doesNotMatch(good.stdout, /projects\/-app/);
+});
+
+test('devcontainer-verify-egress fails unless the managed settings of Claude are in the container', () => {
+    const good = runHost();
+    assert.match(good.stdout, /^ok: コンテナの Claude は、ほかのセッションへ送る道具を使えない/m);
+    for (const [name, env] of [
+        ['not mounted', {FAKE_MOUNTS: 'bind /app true\\n'}],
+        ['writable', {FAKE_MOUNTS: 'bind /app true\\nbind /etc/claude-code true\\n'}],
+        ['empty directory', {MANAGED_SETTINGS: ''}],
+        ['another content', {MANAGED_SETTINGS: '{}\n'}],
+    ]) {
+        const r = runHost(env);
+        assert.equal(r.status, 1, name);
+        assert.match(r.stdout, /^NG: コンテナの Claude が、ほかのセッションへ送る道具を使える/m, name);
+    }
+});
+
+test('devcontainer-verify-egress fails when the host Claude memory is bound writable', () => {
+    // 以前の compose.mounts.yml の行が残っている。コンテナの root が書いた文を、ホストの Claude が読む
+    const r = runHost({FAKE_MOUNTS: 'bind /app true\\nbind /root/.claude/projects/-app true\\n'});
+    assert.equal(r.status, 1);
+    assert.match(r.stdout, /^NG: ホストからの bind \/root\/\.claude\/projects\/-app が書ける.*行を消し.*--rebuild/m);
+    // 名前が前の部分だけ同じものも通さない
+    const near = runHost({FAKE_MOUNTS: 'bind /app true\\nbind /app/sub true\\n'});
+    assert.equal(near.status, 1);
 });
 
 test('devcontainer-verify-egress fails when a host bind is writable (readonly dropped from mounts)', () => {
@@ -833,7 +861,6 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 test('devc finds a running tunnel when its pid file is gone, and keeps the pid where it is not cleaned (#4676)', async (t) => {
     const {spawnTunnel, devc, pidFile, alive} = setupTunnel(t);
-    const playwright = spawnTunnel('-R', '8931');
     const tunnel = spawnTunnel('-L', '8601', '-L', '8787');
     await sleep(300);
     const st = devc('status');
@@ -843,13 +870,12 @@ test('devc finds a running tunnel when its pid file is gone, and keeps the pid w
     assert.equal(stop.status, 0, stop.stderr);
     await sleep(300);
     assert.equal(alive(tunnel), false, 'the tunnel is stopped');
-    assert.equal(alive(playwright), true, 'the -R tunnel of tools/host-playwright-mcp.sh is not stopped');
     assert.match(devc('status').stdout, /^tunnel\tstopped$/m);
 });
 
 test('devc does not trust a pid file that points to another process (#4676)', async (t) => {
     const {spawnTunnel, devc, pidFile, alive} = setupTunnel(t);
-    const other = spawnTunnel('-R', '8931');
+    const other = spawnTunnel('--other');
     await sleep(300);
     mkdirSync(path.dirname(pidFile), {recursive: true});
     writeFileSync(pidFile, `${other.pid}\n`);
@@ -867,38 +893,32 @@ test('devc enter goes in even when the tunnel does not start (#4676)', () => {
 
 // --- 起動のときの案内 -----------------------------------------------------------------
 
-test('devc up says how to watch the progress before devcontainer up, and hints the host MCP at the end', () => {
+test('devc up says how to watch the progress before devcontainer up', () => {
     const s = readFileSync(DEVC, 'utf8');
     const body = s.slice(s.indexOf('cmd_up() {'));
     const watch = body.indexOf('tail -f ${log}');
     const up = body.indexOf('"${DEVC_CLI}" "${up_args[@]}"');
-    const hint = body.indexOf('hint_host_playwright');
-    const enter = body.indexOf('enter_workspace "${ENTER}"', up);
     assert.ok(watch > 0 && watch < up, 'the progress hint comes before devcontainer up');
-    assert.ok(hint > body.indexOf('start_tunnel\n', up) && hint < enter, 'the MCP hint comes last, before entering');
 });
 
-test('devc hints tools/host-playwright-mcp.sh only while the host MCP is not listening', async (t) => {
-    const run = (port) =>
-        new Promise((resolve) => {
-            const child = spawn('bash', [
+test('devc puts the managed settings of Claude from origin/develop before devcontainer up', () => {
+    const s = readFileSync(DEVC, 'utf8');
+    const body = s.slice(s.indexOf('cmd_up() {'));
+    const put = body.indexOf('put_claude_settings\n');
+    assert.ok(put > body.indexOf('check_shared_checkout\n') && put < body.indexOf('"${DEVC_CLI}" "${up_args[@]}"'));
+    const dir = mkdtempSync(path.join(tmpdir(), 'devc-claude-'));
+    try {
+        const r = spawnSync(
+            'bash',
+            [
                 '-c',
-                `set -euo pipefail\n${devcFunctions('hint_host_playwright', 'has_tty')}\nhint_host_playwright ${port}`,
-            ]);
-            let out = '';
-            child.stdout.on('data', (d) => (out += d));
-            child.stderr.on('data', (d) => (out += d));
-            child.on('close', (status) => resolve({status, out}));
-        });
-    const server = createServer((c) => c.destroy());
-    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-    t.after(() => server.close());
-    const {port} = server.address();
-    assert.deepEqual(await run(port), {status: 0, out: ''});
-    await new Promise((resolve) => server.close(resolve));
-    const closed = await run(port);
-    assert.equal(closed.status, 0);
-    assert.match(closed.out, /tools\/host-playwright-mcp\.sh/);
-    assert.match(closed.out, /あとからでよい/);
-    assert.equal(closed.out.trim().split('\n').length, 1);
+                `set -euo pipefail\ngit() { [ "$*" = "-C /clone show origin/develop:.devcontainer/claude-managed-settings.json" ] && echo '{"a":1}'; }\nHOST_CLONE=/clone\nCONF_DIR='${dir}'\nfail() { echo "$*" >&2; exit 1; }\n${devcFunctions('put_claude_settings', 'has_tty')}\nput_claude_settings`,
+            ],
+            {encoding: 'utf8'},
+        );
+        assert.equal(r.status, 0, r.stderr);
+        assert.equal(readFileSync(path.join(dir, 'claude-code', 'managed-settings.json'), 'utf8'), '{"a":1}\n');
+    } finally {
+        rmSync(dir, {recursive: true, force: true});
+    }
 });

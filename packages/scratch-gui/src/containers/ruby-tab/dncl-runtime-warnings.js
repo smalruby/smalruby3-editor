@@ -8,7 +8,7 @@
 import { settingsOfSource } from '@smalruby/ja-notation';
 import RuntimeChecks from '@smalruby/scratch-vm/src/smalruby/runtime-checks';
 import { GO_TO_LINE_EVENT, WARNING_EVENT } from '../../components/smalruby-console/smalruby-console.jsx';
-import { numberedLineCount, problemFormLabel } from '../../lib/dncl/dncl-problem-form';
+import { problemFormLabel, problemLineNumbers } from '../../lib/dncl/dncl-problem-form';
 import {
     blockLineResolver,
     describeViolation,
@@ -210,12 +210,25 @@ class DnclRuntimeWarnings {
                 key,
                 text: runtimeWarningText(described, this.getIntl()),
                 line,
-                label: line
-                    ? problemFormLabel(line - this.getUnnumberedLineCount(), numberedLineCount(current))
-                    : null,
+                label: line ? this._labelOf(line, current) : null,
             });
         }
         return key;
+    }
+
+    /**
+     * The number the editor shows for a line (of the first line of the statement).
+     * @param {number} line - The 1-based line of the text.
+     * @param {string} text - The text in the editor.
+     * @returns {string} The label.
+     */
+    _labelOf(line, text) {
+        const { numbers, count } = problemLineNumbers(text);
+        const number = numbers
+            .slice(0, line)
+            .filter((n) => n !== null)
+            .pop();
+        return problemFormLabel(number - this.getUnnumberedLineCount(), count);
     }
 
     _editorText(run) {

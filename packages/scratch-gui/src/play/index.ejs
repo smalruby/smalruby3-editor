@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="ja" dir="ltr">
+  <head>
+    <meta charset="UTF-8">
+    <!-- JS と static/ は一つ上のフォルダにある（エディタの /en/ と同じ） -->
+    <base href="../">
+    <meta name="robots" content="noindex">
+    <meta name="referrer" content="no-referrer">
+    <!-- 最初に動かす。QR コードの値を URL から消し、localStorage に触れないようにしてから、GTM を読む -->
+    <script><%= htmlWebpackPlugin.options.pageSetup %></script>
+    <%= htmlWebpackPlugin.options.gtm %>
+    <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+    <meta name="google" value="notranslate">
+    <link rel="shortcut icon" href="static/favicon.ico">
+    <title>スモウルビーの作品</title>
+  </head>
+  <body>
+    <div id="play"></div>
+  </body>
+</html>

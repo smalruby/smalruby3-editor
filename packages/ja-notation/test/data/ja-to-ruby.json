@@ -631,6 +631,13 @@
             "ja": "もし a == 不定 ならば:\n    a = 1\nb = a != 不定",
             "ruby": "if a == nil\n  a = 1\nend\nb = a != nil",
             "jaLines": [1, 2, 2, 3]
+        },
+        {
+            "title": "a table makes a range with both ends in it (`ruby.range`), in parentheses only where Ruby needs them",
+            "table": "plain",
+            "ja": "x = 乱数(1, 6)\ny = 乱数(a + 1, b) + 1",
+            "ruby": "x = rand(1..6)\ny = rand(a + 1..b) + 1",
+            "jaLines": [1, 2]
         }
     ]
 }

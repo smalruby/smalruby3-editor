@@ -1,6 +1,7 @@
 // パソコンのファイルへの自動保存（#3388・#3512）。
 //   - 変更が止まってから 30 秒で上書きする。タブが隠れたときも上書きする（B8）。
 //   - 待ちを始めたときの世代を覚え、作品が差しかわったら書かない（B1）。
+//   - 作品を読み込んでいるあいだは書かない（VM の中身がそのファイルの作品とは限らない・#5854）。
 //   - 自動保存を止めた理由（problem: 許可・競合・ファイルが無い・失敗）があるあいだは書かない（B9・C2）。
 //     「直ちに保存」で書けたら外れ、また自動保存する。
 //   - 止めたときは 1 回だけ知らせる（conflict・missing・error）。許可が無い・Ruby に誤りがある（F2）ときは黙って見送る。
@@ -80,7 +81,7 @@ class ComputerFileAutoSaver {
      */
     async run(generation) {
         const controller = this.controller;
-        if (generation !== controller.generation) return null;
+        if (generation !== controller.generation || controller.isLoadingProject()) return null;
         if (!controller.hasComputerFile() || controller.problem() || controller.dirtyCount() === 0) return null;
         let result;
         try {

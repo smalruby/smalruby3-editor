@@ -1,4 +1,5 @@
-import { offerDnclIndexSetting, replaceEditorText } from '../../../../src/containers/ruby-tab/dncl-index-setting';
+import { offerDnclIndexSetting } from '../../../../src/containers/ruby-tab/dncl-index-setting';
+import { replaceEditorText } from '../../../../src/containers/ruby-tab/editor-text';
 
 const SENTENCE = '# すべての配列の添字は 1 から始まる。';
 

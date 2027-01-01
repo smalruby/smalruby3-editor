@@ -17,6 +17,7 @@ const {
     autopilotBotEnv,
 } = require('./phases');
 const { withSharedBrowserHook } = require('./shared-browser');
+const { readOutsideFile } = require('./outside-text-io');
 
 // claude TUI が「実行中」のときに pane に出る指標（spinner のトークンカウンタ "· ↓"、
 // 中断ヒント "esc to interrupt"）。これらが見えていれば、テキストが変わらなくても
@@ -67,12 +68,15 @@ const listSessions = () => getTerminal().listSessions();
 const capture = (session) => getTerminal().capture(session);
 const killSession = (session) => getTerminal().killSession(session);
 // worker を起こす経路はどれも個人のトークンを外す（#2908）
+/** worker の `gh` の代わりに動く関所の置き場（外の人の文を見せない・outside-text.js） */
+const GATE_DIR = path.join(path.resolve(__dirname, '..'), 'bin', 'gate');
 /** daemon が動いている checkout の tools/autopilot */
 const TOOLS_DIR = path.resolve(__dirname, '..');
 /**
  * worker の env に、目印を信じる Bot（daemon が Bot の設定から決めたもの）と、道具の場所を入れる（#2911）。
  * worker の `bin/author-permissions` とプロンプトの `node -e` が daemon と同じ Bot を信じるように。呼び出し側の値が勝つ。
  * 画面の確かめのブラウザを使い回す仕込み（NODE_OPTIONS・#5575）も足す。worker が自分で書いたスクリプトにも効かせるため。
+ * `gh` は関所を通す（PATH の頭に置く。古いブランチの `bin/bot-gh` も、中で呼ぶ `gh` が関所になる）。
  * 道具の場所（`AUTOPILOT_TOOLS`）は、develop を取りこんでいない topic の worktree で、古い版の道具が動かないように渡す。
  * @param {object} [env]
  * @returns {object}
@@ -81,6 +85,8 @@ const workerEnvWithBot = (env) => withSharedBrowserHook(
     {
         ...(process.env.NODE_OPTIONS ? { NODE_OPTIONS: process.env.NODE_OPTIONS } : {}),
         ...autopilotBotEnv(), AUTOPILOT_TOOLS: TOOLS_DIR, ...(env || {}),
+        AUTOPILOT_GATE_REPO: (env && env.AUTOPILOT_REPO) || 'smalruby/smalruby3-editor',
+        PATH: `${GATE_DIR}${path.delimiter}${(env && env.PATH) || process.env.PATH || ''}`,
     }, path.join(TOOLS_DIR, 'src', 'shared-browser-hook.js'),
 );
 
@@ -131,6 +137,10 @@ async function runPhase(opts) {
     // 前回の結果ファイルが残っていると誤検出するので消す
     try { fs.rmSync(opts.resultFile, { force: true }); } catch { /* noop */ }
 
+    // 関所が外の人の文を見つけたときの記録。見つけたら、結果があっても使わずに止める
+    const outsideFile = path.join(opts.cwd, 'tmp', `autopilot-outside-${path.basename(opts.resultFile)}l`);
+    try { fs.mkdirSync(path.dirname(outsideFile), { recursive: true }); fs.rmSync(outsideFile, { force: true }); } catch { /* noop */ }
+
     const stopRequested = () => {
         try { return Boolean(opts.shouldStop && opts.shouldStop()); } catch { return false; }
     };
@@ -149,7 +159,7 @@ async function runPhase(opts) {
         const reinforce = restarts > 0;
         log(`launch (attempt ${restarts + 1}, ${term.kind}): ${command}`);
         // 人間の個人のトークンは worker に渡さない（#2908）。端末の server が受け継いだ分も起動の行で外す。
-        term.launch(opts.session, opts.cwd, workerLaunchEnv(workerEnvWithBot(opts.env)), workerLaunchCommand(command));
+        term.launch(opts.session, opts.cwd, workerLaunchEnv(workerEnvWithBot({ ...opts.env, AUTOPILOT_OUTSIDE_FILE: outsideFile })), workerLaunchCommand(command));
 
         const startedAt = now();
         let ready = false;
@@ -172,6 +182,7 @@ async function runPhase(opts) {
         while (!outcome) {
             await sleep(cfg.pollMs);
             const t = now();
+            if (fs.existsSync(outsideFile)) { outcome = { action: 'outside', reason: '外の人の文に当たった' }; break; }
             const resultPresent = fs.existsSync(opts.resultFile);
             // 人間が止めた（POST /stop がセッションを消した）。プロセスが死んだと見て restart しない（#3500）
             if (!resultPresent && stopRequested()) { outcome = { action: 'stopped', reason: STOPPED.reason }; break; }
@@ -274,6 +285,9 @@ async function runPhase(opts) {
         }
         if (outcome.action === 'fail') {
             return { ok: false, action: 'fail', reason: outcome.reason };
+        }
+        if (outcome.action === 'outside') {
+            return { ok: false, action: 'outside', reason: outcome.reason, outside: readOutsideFile(outsideFile) };
         }
         if (outcome.action === 'stopped') return STOPPED;
         // restart

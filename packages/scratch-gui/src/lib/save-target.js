@@ -9,6 +9,8 @@
 //     止めた理由（problem）は redux に写し、「直ちに保存」で書けたら外す。
 //   - 読み込みの直後は、人の入力（押す・キー・落とす）が来るまで（長くても SETTLE_AFTER_LOAD_MS）変更を数えない（#3521）。
 //     scratch-blocks が開いた作品のブロックのコメントを描くときに、人の操作なしで PROJECT_CHANGED を出すため。
+//   - 作品を読み込んでいるあいだ（beginLoading から終わりまで）は、どの保存も書かない（#5854）。VM は読み込みの始めに空になるが、
+//     世代が進むのは読み込みの終わりなので、世代を比べるだけでは、空の作品を前のファイルに書いてしまう。
 //   - 決まりの正は docs/computer-file/README.md の「保存先（save target）の決まり」と「受け入れのパターン」。
 import { clearGoogleDriveFile, setGoogleDriveFile } from '../reducers/google-drive-file';
 import { setProjectUnchanged } from '../reducers/project-changed';
@@ -91,6 +93,8 @@ class SaveTargetController {
         this.inputTarget = null;
         // 読み込みに失敗して、前の作品を読み直しているあいだ true
         this.reloadingPrevious = false;
+        // いま動いている読み込みの数（重なることがある）
+        this.loadings = 0;
         this.handleProjectLoaded = this.handleProjectLoaded.bind(this);
         this.handleProjectChanged = this.handleProjectChanged.bind(this);
         this.handleStoreChange = this.handleStoreChange.bind(this);
@@ -197,6 +201,10 @@ class SaveTargetController {
     noteChange() {
         this.changeCount += 1;
         this.dispatch(setSaveTargetDirtyCount(this.dirtyCount()));
+        this.notifyChange();
+    }
+
+    notifyChange() {
         this.changeListeners.forEach((listener) => listener());
     }
 
@@ -254,6 +262,30 @@ class SaveTargetController {
      */
     replacedSince(mark) {
         return mark.generation !== this.generation;
+    }
+
+    /**
+     * 作品の読み込みを始めた。終わる（失敗したら、前の作品に戻し終える）まで、どの保存も書かない。
+     * 呼ぶのは project-loader-utils.js の holdSavingWhile だけ（必ず終わりを呼ぶため）。
+     * @returns {function(): void} 終わったら呼ぶ関数。止めていたあいだの変更が残っていれば、自動保存の待ちを始めなおす。
+     */
+    beginLoading() {
+        this.loadings += 1;
+        let ended = false;
+        return () => {
+            if (ended) return;
+            ended = true;
+            this.loadings -= 1;
+            if (this.loadings === 0 && this.hasComputerFile() && this.dirtyCount() > 0) this.notifyChange();
+        };
+    }
+
+    /**
+     * 作品を読み込んでいる途中か（VM の中身が、つながったファイルの作品とは限らない）。
+     * @returns {boolean} 途中なら true。
+     */
+    isLoadingProject() {
+        return this.loadings > 0;
     }
 
     /**
@@ -409,11 +441,49 @@ class SaveTargetController {
             }
             return this.queuedPromise;
         }
-        const run = this.write(options);
-        this.writing = run.finally(() => {
-            this.writing = null;
+        return this.startWriting(this.write(options));
+    }
+
+    startWriting(run) {
+        const writing = run.finally(() => {
+            if (this.writing === writing) this.writing = null;
         });
-        return this.writing;
+        this.writing = writing;
+        return writing;
+    }
+
+    /**
+     * 作品が差しかわる前に、もう取り終えた中身を、いまつながっているファイルに書く（#5854）。
+     * 書いているあいだに作品が差しかわっても、覚えておいたファイルに最後まで書く。書きこみの途中のものがあれば、そのあとに書く。
+     * 画面の表示（保存中など）は変えない。
+     * @param {Promise} content - 差しかわる前の作品の中身。
+     * @returns {Promise<SaveResult>} 結果。
+     */
+    saveCaptured(content) {
+        const { handle, lastModified, writePermission, writing: before } = this;
+        const write = async () => {
+            // すぐ前にここが書いたなら、更新時刻が変わっているのは自分のせいなので比べない
+            const previous = before ? await before : null;
+            const known = previous && previous.written ? null : lastModified;
+            let writable = null;
+            try {
+                if ((await queryWritePermission(handle, writePermission)) !== 'granted') {
+                    return { written: false, reason: 'permission' };
+                }
+                const changed = known === null ? null : await this.checkChangedElsewhere(handle, known);
+                if (changed) return { written: false, reason: changed };
+                const data = await content;
+                writable = await handle.createWritable();
+                await writable.write(data);
+                await writable.close();
+            } catch (error) {
+                if (writable) await abortWritable(writable);
+                return { written: false, reason: 'error', error };
+            }
+            if (this.handle === handle) this.lastModified = await readLastModified(handle);
+            return { written: true };
+        };
+        return this.startWriting(write());
     }
 
     async write({ getContent, generation, autosave, force }) {
@@ -424,8 +494,9 @@ class SaveTargetController {
             return { written: false, reason: 'no-target' };
         }
         const projectState = state.scratchGui.projectState;
-        if (projectState && !getIsShowingProject(projectState.loadingState))
+        if (this.isLoadingProject() || (projectState && !getIsShowingProject(projectState.loadingState))) {
             return { written: false, reason: 'loading' };
+        }
         const handle = this.handle;
         const isCurrent = () => this.generation === gen && this.handle === handle;
         if (autosave) {
@@ -461,6 +532,11 @@ class SaveTargetController {
                     this.dispatch(setSaveTargetStatus(SAVE_STATUS_IDLE));
                     return { written: false, reason: changed };
                 }
+            }
+            // 確かめているあいだに読み込みが始まった: VM はもう空かもしれないので、中身を作らない
+            if (this.isLoadingProject()) {
+                this.dispatch(setSaveTargetStatus(SAVE_STATUS_IDLE));
+                return { written: false, reason: 'loading' };
             }
             const content = await getContent();
             if (this.generation !== gen) return { written: false, reason: 'stale' };
@@ -501,9 +577,10 @@ class SaveTargetController {
     /**
      * ファイルがほかのタブ・アプリで変わったか（B5・B6）。
      * @param {object} handle - FileSystemFileHandle。
+     * @param {number} [known] - 比べる更新時刻（省くと、いまのファイルのもの）。
      * @returns {Promise<?string>} conflict（更新時刻が違う）・missing（見つからない）・null（変わっていない）。
      */
-    async checkChangedElsewhere(handle) {
+    async checkChangedElsewhere(handle, known = this.lastModified) {
         if (typeof handle.getFile !== 'function') return null;
         let file;
         try {
@@ -512,7 +589,7 @@ class SaveTargetController {
             if (error && error.name === 'NotFoundError') return 'missing';
             throw error;
         }
-        return file && file.lastModified !== this.lastModified ? 'conflict' : null;
+        return file && file.lastModified !== known ? 'conflict' : null;
     }
 }
 

@@ -10,6 +10,7 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const {
     phaseForItem,
+    HOST_ONLY_LABEL,
     isGateReleased,
     isStuckCandidate,
     selectStalledInFlightItems,
@@ -375,6 +376,15 @@ test('#2540: フェーズが Issue を閉じて done で終えたら、nextStatu
         assert.equal(after.aiStatus, null, String(nextStatus));
         assert.equal(phaseForItem(after), null, String(nextStatus));
     }
+});
+
+test('ホストで続ける印の付いた Issue は、どの状態でも・🙋 を外しても拾わない（出口は人間が閉じる・印を外す）', () => {
+    for (const status of STATUSES) for (const aiStatus of AI_STATUSES) for (const kind of ALL_KINDS) for (const hitlLabel of [true, false]) {
+        const item = { issue: 1, status, aiStatus, kind, hitlLabel, labels: [HOST_ONLY_LABEL] };
+        assert.equal(phaseForItem(item, { monitorReleased: true, pr: 9 }), null, `${status}/${aiStatus}/${kind}`);
+    }
+    // 印を外せば、ふつうの Blocked に戻る
+    assert.equal(phaseForItem({ issue: 1, status: 'Blocked', kind: 'Issue', hitlLabel: false, labels: [] }, {}), 'triage');
 });
 
 test('固着の回帰: In Progress で run が消えても stuck 検知 → Blocked → 解除で再開の経路がある', () => {

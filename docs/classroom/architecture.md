@@ -284,7 +284,7 @@ One Tap に頼ると 1 回目のクリックが何も起こさない。Google �
 | `POST` | `/classrooms/{id}/play-share/{shareId}/complete` | 同上 | 確定。`uploadUrl` に PUT したあとに呼ぶ → `{shareId, code, projectName, expiresAt}`。`shareId` が QR に入れる値、`code` が合言葉。ファイルが無ければ 409、出し直した・やめたあとは 404。2 回呼んでも期限は延びない |
 | `DELETE` | `/classrooms/{id}/play-share` | 同上 | 自分が見せているものをやめる（無くても 204）。移った先の課題からでもやめられる |
 | `POST` | `/play/open`・`/play/code/open` | 不要 | `{id}` か `{code}` で開く → `{projectName, expiresAt}` |
-| `POST` | `/play/start`・`/play/code/start` | 不要 | ［はじめる］。同じ確かめのあと、`projectUrl`（2 分だけ使える S3 の URL）も返す |
+| `POST` | `/play/start`・`/play/code/start` | 不要 | 同じ確かめのあと、`projectUrl`（2 分だけ使える S3 の URL）も返す |
 
 ### Google Classroom 連携 (ID Token + Access Token)
 
@@ -525,7 +525,7 @@ erDiagram
 | 場所（関数） | 読む属性 | 何に使うか |
 |---|---|---|
 | `verifySessionToken`（GSI `sessionToken-index`） | `sessionToken`・`kicked` など | セッションの確かめ（kick なら 410） |
-| `handleListMembers`（`GET /classrooms/{id}/members`） | `lastActiveAt`・`kicked`・`movedAt` ほか | 先生のメンバー一覧（`movedAt` は無ければ `null`）。GUI の `isMemberSeated`（`packages/scratch-gui/src/lib/classroom-presence.js`）が `lastActiveAt` で「着席」を決め、`movedAt` のある行は数えない。同じファイルの `isEnteredToday` が `joinedAt`・`lastActiveAt` で「その日に入った」を決め（ストリームのカード・［授業］の今日の課題の行・［⛶ 映す］）、前の日までに移った行（`movedAt`）は数えない |
+| `handleListMembers`（`GET /classrooms/{id}/members`） | `lastActiveAt`・`kicked`・`movedAt` ほか | 先生のメンバー一覧（`movedAt` は無ければ `null`）。GUI の `isMemberSeated`（`packages/scratch-gui/src/lib/classroom-presence.js`）が `lastActiveAt` で「着席」を決め、`movedAt` のある行は数えない。同じファイルの `isEnteredToday` が `joinedAt`・`lastActiveAt` で「その日に入った」を決め（ストリームのカード・［授業］の今日の課題の行・［⛶ 映す］）、前の日までに移った行（`movedAt`）は数えない。`summarizeMeshStatus`（`lib/classroom-mesh-status.js`。パネルと映す画面のメッシュの数）も、`movedAt` のある行を、メッシュにつながっていても数えない |
 | `handleGetGroupPresence` → `latestPresenceBySeat`（`class-assignments-lib.ts`） | `lastActiveAt`・`kicked`・`movedAt` | 先生の［いまの様子］。`movedAt` のある行を除き、席ごとに `lastActiveAt` がいちばん新しい行の課題を出す |
 | `handleLookupClassroom` | `memberId`・`lastActiveAt`（`kicked` を除く） | 参加の画面の使用中の席（8 時間使われていない席は入れない） |
 | `findClassroomWithSeatOccupied` | 行があるか・`kicked` | 退室依頼を出せるか |
@@ -633,7 +633,7 @@ tombstone は席（`seat-NN`）がキーなので、退室依頼を承認した�
 - **1 人が同時に見せられるのは 1 つ**。本体の鍵が人ごとに 1 つなので、出し直すと上書きされる。開くときに、引く行と本体の `shareId` が同じかを見るので、古い QR と合言葉は、行が残っていても開けない。
 - QR の値は 128 ビットの乱数。合言葉は参加コードと同じ 32 種の文字で 8 文字（大文字・全角・空白・ハイフンが入っても読む）。
 - 作品は、提出のバケットの `play/<shareId>/project.sb3`。署名つきの PUT に大きさを入れるので、申告とちがう大きさは S3 が断る。確定で大きさと ETag を記録し、開くたびに ETag が同じかを確かめる。
-- 期限は確定から `PLAY_SHARE_MINUTES` 分（無ければ 60。上限は 1 日）。確かめのために、prod のほかでは、出すときの `expiresInSeconds` で短くできる（長くはできない）。
+- 期限は確定から `PLAY_SHARE_MINUTES` 分（無ければ 60。上限は 1 日）。変え方は [運用手順書](operations.md#作品をスマホで見せる時間を変える)、値が Lambda に届くしくみは [infra のデプロイ経路](../infra-deploy/README.md) の「作品をスマホで開ける時間を変える」。確かめのために、prod のほかでは、出すときの `expiresInSeconds` で短くできる（長くはできない）。
 
 **開けなくなるとき**: 開くたびに次を全部読んで確かめる（`isPlayShareOpenable`）。DynamoDB の TTL と S3 の lifecycle は遅れて消えるので、当てにしない。
 
@@ -1166,14 +1166,15 @@ smalruby-classroom-submissions-{stage}/
 
 レッスンの進み具合の送信（`PUT /classrooms/{id}/lesson-progress`）は席（課題 × 席）ごとに 60 秒 20 回まで（`LESSON_PROGRESS_RATE_LIMIT_WINDOW_SECONDS` / `LESSON_PROGRESS_RATE_LIMIT_MAX`・Lambda インメモリ Map）。
 
-作品をスマホで見せる API は、QR と合言葉で制限を分ける（片方が埋まっても、もう片方は使える）。超えると 429。
+作品をスマホで見せる API は、QR と合言葉で同じ上限にし、別々に数える（片方が埋まっても、もう片方は使える）。超えると 429。
+学校は全員が同じ IP なので、40 人のクラスが一斉に開いても（1 台 2 回で 1 分に 80 回）届かない回数にする。
 
 | パス | IP ごと（Lambda インメモリ） | API Gateway（ルートごと・全体・毎秒 / バースト） |
 |------|------|------|
 | `/play/open`・`/play/start`（QR） | 60 秒 200 回 | prod 20 / 40、stg 10 / 20 |
-| `/play/code/open`・`/play/code/start`（合言葉） | 60 秒 30 回 | 5 / 10 |
+| `/play/code/open`・`/play/code/start`（合言葉） | 60 秒 200 回 | prod 20 / 40、stg 10 / 20 |
 
-合言葉は 32^8（約 1.1 兆）通り。2 つのルートの制限いっぱいの毎秒 10 回で 1 日試しても、同時に 1,000 個が見せられているとして、当たる見込みは 0.1% より小さい。
+合言葉は 32^8（約 1.1 兆）通り。2 つのルートの制限いっぱいの毎秒 40 回で試しつづけ、同時に 1,000 個が見せられているとしても、どれかに当たる見込みは 1 時間で約 0.013%（1 日で約 0.3%）。当たっても、開けるのは題と作品だけ。
 出す API は、1 人 60 秒 20 回まで。
 
 ## メンバー一覧の `aiUsage`（ルビティーの上限）
