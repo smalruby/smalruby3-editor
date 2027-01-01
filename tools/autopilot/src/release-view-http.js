@@ -16,7 +16,13 @@ const project = require('./project');
 const { sanitizeForSurface } = require('./phases');
 const { draftReleasePageData, renderReleasePageHtml } = require('./release-page');
 const { releasePageTemplateDir } = require('./release-check-http');
-const { parseAgreedPictures, releaseViewData, viewTurn } = require('./release-view');
+const { parseAgreedPictures, releaseViewData } = require('./release-view');
+const { takeFreshTurn } = require('./epic-turn-http');
+const { releaseCheckView, isHumanReleaseRound } = require('./release-check');
+const { answerTurn, talkTurn } = require('./release-turn');
+const { visibleAnswers } = require('./release-draft');
+const { turnFor, openDraft, draftOf } = require('./release-draft-io');
+const { reviewOf, topicPrOf } = require('./release-review-http');
 const { shotsRoot, listShots, readShot, readAgreed, sweepShots } = require('./release-shots-io');
 
 const PAGE_HEADERS = {
@@ -46,10 +52,19 @@ async function releaseViewOnce(ctx, q, deps = {}) {
     const issue = /^[1-9]\d*$/.test(String(q.issue || '')) ? Number(q.issue) : null;
     if (!issue) return notice(400, 'Issue の番号が正しくありません。');
     const { cfg, state } = ctx;
-    const item = ((state.board && state.board.items) || []).find((x) => x && x.issue === issue);
+    const onBoard = () => ((state.board && state.board.items) || []).find((x) => x && x.issue === issue);
+    const item = onBoard();
+    const render = (view) => ({ status: 200, html: renderReleasePageHtml(fs.readFileSync(path.join(releasePageTemplateDir(cfg), 'template.html'), 'utf8'), view) });
+    const first = turnFor(state, issue);
+    // マージしたもの・閉じたものは、番だけを出す（観点は出さない）。GitHub は読まない
+    if (['done', 'waiting'].includes(first.key) || (item && first.key === 'closed')) {
+        const f = ((state.finished && state.finished.items) || {})[issue] || {};
+        const data = draftReleasePageData({ epic: issue, title: (item && item.title) || f.title || '', repo: cfg.repo, comments: [], prNumber: f.pr || null });
+        return render(releaseViewData({ data, issue, records: [], turn: first, pageUrl: item && item.releasePageUrl, theme: q.theme }));
+    }
     if (!item) return notice(404, `#${issue} は、モニターの一覧にありません。`);
     const io = { readToken: project.readToken, listIssueComments: project.listIssueComments, getIssueMeta: project.getIssueMeta, getPrInfo: project.getPrInfo, ...deps };
-    const pr = ((item.prs || []).find((p) => p && p.state === 'OPEN') || {}).number || (item.releaseMerge && item.releaseMerge.pr) || null;
+    const pr = topicPrOf(item);
     let comments;
     let meta;
     let head;
@@ -68,12 +83,20 @@ async function releaseViewOnce(ctx, q, deps = {}) {
         epic: issue, title: item.title || '', repo: cfg.repo, comments, prNumber: pr, generatedAt: new Date((ctx.now || Date.now)()).toISOString(),
     });
     if (!data.round) return notice(409, `#${issue} の確認は、まだ始まっていません。`);
-    const view = releaseViewData({
+    // 板より新しい印があれば、それで番を決める（開いたときに、もう閉じているように）
+    // 読んでいるあいだに板が読み直されていることがあるので、いまの板の行に映す
+    takeFreshTurn(ctx, onBoard() || item, comments);
+    const talk = releaseCheckView(comments);
+    const review = reviewOf(comments, data.round);
+    const was = draftOf(state, issue);
+    const turn = head && head.merged ? answerTurn(null, { finished: {} })
+        : talkTurn(turnFor(state, issue), { human: isHumanReleaseRound(data.round, talk.aiEndRound, talk.aiStartRound), reviewed: Boolean(review) });
+    const draft = openDraft(ctx, issue, data, { answered: Boolean(was && reviewOf(comments, was.round)), review });
+    return render(releaseViewData({
         data, issue, pictures: meta ? parseAgreedPictures(meta.body) : null, records: listShots(shotsRoot(cfg.repoRoot, ctx.env), issue),
         hasPicture: (file) => Boolean(readAgreed(cfg.repoRoot, { issue, file })), head: head && head.headSha,
-        turn: viewTurn(item, Boolean(state.running && state.running.has(issue))), pageUrl: item.releasePageUrl, theme: q.theme,
-    });
-    return { status: 200, html: renderReleasePageHtml(fs.readFileSync(path.join(releasePageTemplateDir(cfg), 'template.html'), 'utf8'), view) };
+        turn, answers: visibleAnswers(draft, data), kept: review ? review.results.filter((r) => r.verdict === 'ok').map((r) => r.id) : [], pageUrl: item.releasePageUrl, theme: q.theme,
+    }));
 }
 
 /**

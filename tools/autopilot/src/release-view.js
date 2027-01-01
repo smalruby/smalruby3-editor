@@ -97,21 +97,10 @@ function nowOf(point, records, round) {
 }
 
 /**
- * いまだれの番か（画面の上の札）。印（epic-turn.js）があればその言葉を使う。
- * @param {object} item board item
- * @param {boolean} running worker が動いているか
- * @returns {{key:('human'|'ai'), label:string}}
- */
-function viewTurn(item, running) {
-    const t = item.turn && !item.turn.stale ? item.turn.state : null;
-    if (t === 'checking') return { key: 'ai', label: 'AI が確かめ中' };
-    if (t === 'fixing') return { key: 'ai', label: 'AI が直し中' };
-    return running || !item.hitl ? { key: 'ai', label: 'AI の番' } : { key: 'human', label: '人間の番' };
-}
-
-/**
  * 確認ページのデータに、モニターの中で出すための分（`monitor`）を足す。
- * @param {object} p `{data, issue, pictures, records, hasPicture, head, turn, pageUrl, theme}`。data は release-page.js の draftReleasePageData
+ * @param {object} p `{data, issue, pictures, records, hasPicture, head, turn, answers, kept, pageUrl, theme}`。data は release-page.js の draftReleasePageData、
+ *   turn は release-turn.js の番、answers は release-draft.js の visibleAnswers、
+ *   kept はもう届いた答えで「よい」だった観点の番号
  * @returns {object}
  */
 function releaseViewData(p) {
@@ -130,7 +119,7 @@ function releaseViewData(p) {
         monitor: {
             version: /^[0-9a-f]{7,40}$/.test(p.head || '') ? p.head.slice(0, 7) : null,
             theme: p.theme === 'dark' || p.theme === 'light' ? p.theme : null,
-            turn: p.turn, pageUrl: p.pageUrl || null, points,
+            turn: p.turn, answers: p.answers || null, kept: p.kept || [], pageUrl: p.pageUrl || null, points,
         },
     };
 }
@@ -150,5 +139,5 @@ function shotDirsToDrop(dirs, items, now) {
 }
 
 module.exports = {
-    isPictureName, SHOT_VERSION_RE, SHOT_FILE_RE, parseAgreedPictures, agreedOf, nowOf, viewTurn, releaseViewData, shotDirsToDrop,
+    isPictureName, SHOT_VERSION_RE, SHOT_FILE_RE, parseAgreedPictures, agreedOf, nowOf, releaseViewData, shotDirsToDrop,
 };

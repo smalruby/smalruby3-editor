@@ -50,15 +50,6 @@ test('いまの画面: 撮れていないときは訳を出す。ほかの回の
     assert.deepStrictEqual([r.shots.length, /CI が落ちた/.test(r.why)], [0, true]);
 });
 
-test('だれの番かの札', () => {
-    const it = { aiStatus: 'Release Check', hitl: true };
-    assert.strictEqual(v.viewTurn(it, false).label, '人間の番');
-    assert.strictEqual(v.viewTurn({ ...it, turn: { state: 'checking' } }, false).label, 'AI が確かめ中');
-    assert.strictEqual(v.viewTurn({ ...it, turn: { state: 'fixing' } }, false).label, 'AI が直し中');
-    assert.strictEqual(v.viewTurn({ ...it, hitl: false }, false).label, 'AI の番');
-    assert.strictEqual(v.viewTurn(it, true).label, 'AI の番');
-});
-
 test('置き場: 足す → 一覧 → 読む。版ごとに分かれ、前の版も残る。同じ絵を 2 回足しても増えない。撮れていない訳は、撮れたら消える', () => {
     const dir = tmp();
     const root = path.join(dir, 'shots');

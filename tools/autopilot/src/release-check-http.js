@@ -47,6 +47,7 @@ const { answerToReviewBody, planReleasePageState, releasePageUrl, releaseMonitor
 const { stateDir } = require('./current-status-job');
 const { buildTimingRecord } = require('./release-timing');
 const { saveTimingRecord } = require('./release-timing-io');
+const { missingPoints } = require('./release-draft');
 
 /** 既定の GitHub の I/O（テストは deps で差し替える。実 GitHub に触るテストを書かない） */
 function defaultIo() {
@@ -57,6 +58,7 @@ function defaultIo() {
         listSubIssueBodies: project.listSubIssueBodies,
         editLabels: project.editLabels, closeIssue: project.closeIssue, findMergedTopicPr: project.findMergedTopicPr,
         resolvePermissions: project.resolvePermissions, setPrDraft: project.setPrDraft,
+        getIssueMeta: project.getIssueMeta, getPrInfo: project.getPrInfo,
     };
 }
 
@@ -192,64 +194,9 @@ function refuseAiTurn(issue, log) {
     return { status: 409, body: { error: delegateRefusalMessage('ai-turn'), code: 'ai-turn', issue, notNow: true } };
 }
 
-/**
- * `POST /release-check/review` を 1 回受ける。結果を先に書いてから 🙋 を外すので、外すのに失敗しても
- * 押し直せば続きから進む（同じ round の結果はもう一度書かない・{@link planReleaseReviewPost}）。
- * @param {object} ctx { cfg, state, log, now, afterRelease() }
- * @param {object} body `{issue, round, results, comment}`
- * @param {object} [deps] I/O の差し替え（releaseHumanGate も）
- * @returns {Promise<{status:number, body:object}>}
- */
-async function releaseReviewOnce(ctx, body, deps = {}) {
-    const n = normalizeReleaseReviewBody(body);
-    if (!n.ok) return { status: 400, body: { error: n.error } };
-    const { cfg, state, log } = ctx;
-    const io = { ...defaultIo(), ...deps };
-    const item = boardItem(state, n.issue);
-    if (!item) return { status: 404, body: { error: 'not a board item', code: 'unknown-item', issue: n.issue } };
-    if (item.aiStatus !== 'Release Check' || !item.hitl) {
-        return { status: 409, body: { error: 'not waiting for a release check', code: 'not-release-check', issue: n.issue } };
-    }
-    if (inFlight.has(n.issue)) return { status: 409, body: { error: 'already sending', code: 'in-flight', issue: n.issue, notNow: true } };
-    inFlight.add(n.issue);
-    try {
-        let post;
-        try {
-            const comments = await io.listIssueComments(cfg.repo, n.issue, await io.readToken());
-            const view = releaseCheckView(comments);
-            if (!view.check || view.check.round !== n.round) {
-                return { status: 409, body: { error: 'round does not match the latest check', code: 'stale-round', issue: n.issue } };
-            }
-            if (takeFreshTurn(ctx, item, comments)) return refuseAiTurn(n.issue, log);
-            post = planReleaseReviewPost(comments, n.round);
-            if (post.action === 'post') {
-                const text = renderReleaseReviewComment({
-                    round: n.round, results: n.results, comment: n.comment, login: cfg.assignee || null, decisions: n.decisions, source: n.source,
-                    shownDecisions: n.shownDecisions,
-                });
-                await io.postIssueComment(cfg.repo, n.issue, text, await io.botToken());
-            }
-            recordReleaseDrafts(ctx, { issue: n.issue, round: n.round, view, n, ai: false }, deps);
-            recordReleaseTiming(ctx, { issue: n.issue, round: n.round, view, n, ai: false, comments }, deps);
-        } catch (e) {
-            const error = sanitizeForSurface(e.message);
-            log(`#${n.issue}: release review failed: ${error}`);
-            return { status: 502, body: { error, issue: n.issue } };
-        }
-        const release = deps.releaseHumanGate || require('./monitor-answers').releaseHumanGate;
-        const r = await release(n.issue, ctx, deps, { intents: [], itemId: item.itemId });
-        if (!r.ok) {
-            log(`#${n.issue}: release review: 🙋 release failed: ${r.error}`);
-            return { status: 502, body: { error: r.error, issue: n.issue } };
-        }
-        const ng = n.results.filter((x) => x.verdict === 'ng').length;
-        setReleaseHandover(state, n.issue, { at: (ctx.now || Date.now)(), read: 'done' }, log);
-        log(`#${n.issue}: release review round ${n.round} (${post.action}, NG ${ng}) -> 🙋 released`);
-        if (ctx.afterRelease) ctx.afterRelease(n.issue);
-        return { status: 200, body: { ok: true, issue: n.issue, round: n.round, action: post.action, ng } };
-    } finally {
-        inFlight.delete(n.issue);
-    }
+/** `POST /release-check/review`。本体は release-review-http.js（このファイルの部品を使うので、呼ぶときに読む） */
+function releaseReviewOnce(ctx, body, deps) {
+    return require('./release-review-http').releaseReviewOnce(ctx, body, deps);
 }
 
 /**
@@ -892,7 +839,8 @@ function rememberReleasePage(state, issue, result, now, log = () => {}, deps = {
  *   （release-check.js の isAiReleaseRound・#3911）で worker が自分で確かめた答え（db には無く、worker がファイルで渡す）
  * @param {object} [deps] I/O の差し替え（listIssueComments / postIssueComment / readToken / botToken）
  * @returns {Promise<{ok:boolean, action?:'post'|'skip'|'none', round?:number, error?:string, ng?:number}>}
- *   action=none は送った答えがその round に無い（下書きのまま・round が違う）
+ *   action=none は送った答えがその round に無い（下書きのまま・round が違う）。action=incomplete は、人間の回で答えていない観点
+ *   （missing）がある。書くと答えていない観点まで「よい」と扱われるので、書かずに人間に返す（#6076）
  */
 async function postReleasePageAnswer(ctx, p, deps = {}) {
     const { cfg } = ctx;
@@ -909,6 +857,10 @@ async function postReleasePageAnswer(ctx, p, deps = {}) {
     const n = normalizeReleaseReviewBody({ ...body, source: ai ? 'ai' : 'page' });
     if (!n.ok) return { ok: false, error: n.error, round };
     const post = planReleaseReviewPost(comments, round);
+    if (!ai && post.action === 'post' && isHumanReleaseRound(round, view.aiEndRound, view.aiStartRound)) {
+        const missing = missingPoints(view.check.points, n.results.map((r) => r.id));
+        if (missing.length) return { ok: true, action: 'incomplete', round, missing };
+    }
     if (post.action === 'post') {
         const text = renderReleaseReviewComment({
             round, results: n.results, comment: n.comment, decisions: n.decisions, source: n.source, login: ai ? null : cfg.assignee || null,
@@ -943,7 +895,7 @@ function readJson(req, max, cb) {
  */
 function handleReleaseCheckHttp(req, res, url, ctx) {
     const paths = ['/release-check', '/release-check/review', '/release-check/merge-check', '/release-check/close', '/release-check/ai-redo',
-        '/release-check/undo'];
+        '/release-check/undo', '/release-check/draft'];
     if (!ctx || !paths.includes(url.pathname)) return false;
     const send = (code, obj) => {
         res.writeHead(code, { 'content-type': 'application/json' });
@@ -956,8 +908,9 @@ function handleReleaseCheckHttp(req, res, url, ctx) {
         return true;
     }
     if (req.method !== 'POST') { send(405, { error: 'method not allowed' }); return true; }
-    readJson(req, 64 * 1024, (err, body) => {
+    readJson(req, 512 * 1024, (err, body) => {
         if (err) return send(400, { error: `bad body: ${err.message}` });
+        if (url.pathname === '/release-check/draft') { const r = require('./release-draft-io').draftOnce(ctx, body); return send(r.status, r.body); }
         const issue = url.searchParams.get('issue');
         const run = url.pathname === '/release-check/merge-check' ? releaseMergeCheckOnce(ctx, issue, ctx.deps)
             : url.pathname === '/release-check/close' ? releaseCloseOnce(ctx, issue, ctx.deps)
@@ -970,7 +923,7 @@ function handleReleaseCheckHttp(req, res, url, ctx) {
 }
 
 module.exports = {
-    recordReleaseDrafts, recordReleaseTiming, releaseHandoverMarker, loadReleaseHandovers, setReleaseHandover, releaseHandoverOf, releaseUndoOnce,
+    defaultIo, inFlight, recordReleaseDrafts, recordReleaseTiming, releaseHandoverMarker, loadReleaseHandovers, setReleaseHandover, releaseHandoverOf, releaseUndoOnce,
     applyReleaseCheckEntries, releaseCheckViewOnce, releaseReviewOnce, releaseAiRedoOnce, handleReleaseCheckHttp, rememberPreview,
     releasePagesPath, loadReleasePages, saveReleasePages, releasePageTemplateDir, releasePageEnv, rememberReleasePage,
     postReleasePageAnswer, releaseMergeCheckOnce, applyReleaseMergedEpics, finishEpicMerge, releaseMergesPath, loadReleaseMerges,

@@ -117,15 +117,15 @@ test('D20: 札の言葉', () => {
     const of = (n) => [m.next, ...m.after].find((r) => r.issue === n);
     assert.strictEqual(of(1).button, '始めてもらう');
     assert.strictEqual(of(1).now, '始めてよいかの返事待ち');
-    assert.strictEqual(of(6).now, '子は全部済み（2/2）。確認ページを見て答える');
+    assert.strictEqual(of(6).now, '子は全部済み（2/2）。画面を見て答える');
 });
 
 test('#6060: 子が残っている EPIC に「全部済み」「全部 topic に入りました」と言わない', () => {
     const epic = (completed, o) => desk([item(6, { kind: 'EPIC', tracker: true, status: 'In Progress', aiStatus: 'Release Check', waitReason: 'release',
         subIssues: { total: 8, completed }, ...o })]).next;
     const page = { releasePageUrl: 'https://claude.ai/artifact/x' };
-    assert.strictEqual(epic(7, page).now, '子は 7/8 済み。確認ページを見て答える');
-    assert.strictEqual(epic(8, page).now, '子は全部済み（8/8）。確認ページを見て答える');
+    assert.strictEqual(epic(7, page).now, '子は 7/8 済み。画面を見て答える');
+    assert.strictEqual(epic(8, page).now, '子は全部済み（8/8）。画面を見て答える');
     // 確認ページがまだ無いときと、行の元の説明
     for (const o of [page, {}]) {
         assert.match(epic(7, o).w.state, /^子は 7\/8 済み。/);
@@ -188,7 +188,7 @@ test('M11: いまある行の種類が全部残る（質問・頼み・学び・
     assert.strictEqual(of(1).now, '質問 1 つ · AI の推奨 A A');
     assert.strictEqual(of(2).tag.label, '🤝 人間の手が要る');
     assert.strictEqual(of(4).button, 'コンフリクトを解消してもらう');
-    assert.strictEqual(of(5).w.secondary.button, '答えを AI に渡す');
+    assert.deepStrictEqual([of(5).button, of(5).w.secondary], ['確かめる', undefined]);
     assert.strictEqual(of(7).button, 'この EPIC を AI に任せる');
     assert.deepStrictEqual(of(7).w.targets, [8, 9]);
     assert.strictEqual(of(10).button, '続きを始めてもらう');

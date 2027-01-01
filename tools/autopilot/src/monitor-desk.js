@@ -131,12 +131,12 @@ function deskWords(w, it) {
         r.now = '始めてよいかの返事待ち';
         if (it.kind !== 'EPIC') r.button = '始めてもらう'; // EPIC は「分解を始めてもらう」のまま（#6067）
     }
-    if (w.epicPhase === 'final-check' && w.act === 'review' && w.secondary) {
+    if (w.epicPhase === 'final-check' && w.act === 'review') {
         const sub = it.subIssues || {};
         const note = /^子 .*?。/.exec(w.state || '');   // 子に答え待ちの質問があるという注記は残す
         // 残りがあるのに「全部」と言わない（#6060）
         const kids = !sub.total ? '' : sub.completed >= sub.total ? '子は全部済み（' + sub.completed + '/' + sub.total + '）。' : '子は ' + (sub.completed || 0) + '/' + sub.total + ' 済み。';
-        r.now = (note ? note[0] : '') + kids + '確認ページを見て答える';
+        r.now = (note ? note[0] : '') + kids + '画面を見て答える';
     }
     return r;
 }

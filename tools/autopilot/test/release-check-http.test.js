@@ -152,7 +152,7 @@ test('releaseCheckViewOnce: 観点とプレビューを返し、プレビュー�
 function reviewDeps(comments, posted, released) {
     return {
         readToken: async () => 'r', botToken: async () => 'b',
-        listIssueComments: async () => comments,
+        listIssueComments: async () => comments, getIssueMeta: async () => ({ state: 'OPEN', labels: ['🙋 HITL'] }), getPrInfo: async () => ({ merged: false }),
         postIssueComment: async (repo, n, body) => posted.push({ n, body }),
         releaseHumanGate: async (issue) => { released.push(issue); return { ok: true }; },
     };
@@ -173,7 +173,8 @@ test('releaseReviewOnce: 結果を Bot で書いてから 🙋 を外す・押�
     assert.deepEqual(rc.parseReleaseReview(posted[0].body).results, body.results);
     assert.deepEqual(released, [10]);
     assert.equal(ticked, 1);
-    // 🙋 を外すのに失敗して押し直した: 同じ round の結果はもう書かない
+    // 🙋 を外すのに失敗して押し直した: 同じ round の結果はもう書かない（渡した記録は、板では 🙋 が戻ると消える）
+    state.board.items[0].hitl = true;
     const again = await releaseReviewOnce(ctx, body, reviewDeps([{ id: 7, body: CHECK, user: bot }, { id: 8, body: posted[0].body, user: bot }], posted, released));
     assert.equal(again.body.action, 'skip');
     assert.equal(posted.length, 1);

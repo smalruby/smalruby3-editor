@@ -211,7 +211,7 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
 人間が先にページで送っていても、モニターの結果と同じく 0. の node が result の段にする）。ただし人間がページで送った答えを読みたいので、
 ページの db に `status: "submitted"` の答えがあるかだけは 2. で読み、あれば 3. と 5. を行ってよい。
 
-人間は確認ページで答えを送ったあと、モニターの行の「答えを AI に渡す」（⋯ の「確認ページの答えを AI に渡す」・トラッカーの 🙋 を外す・
+人間は確認ページで答えを送ったあと、モニターの行の ⋯ の「確認ページの答えを AI に渡す」（トラッカーの 🙋 を外す・
 スキル `release-check` ではセッションの AI が `POST /delegate`）で
 このフェーズを起こす。ページの答えはページの保存先（artifact の db）にあり、**読めるのは Claude の ArtifactData だけ**
 （daemon は読めない）。上の node の出力で段を決める前に、次を行う:
@@ -223,6 +223,8 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
 3. `node "$AUTOPILOT_RELEASE_PAGE_ANSWER" --issue "$N" --answer "tmp/release-page-answer-$N.json"` を流す。
    送った答え（`status: "submitted"`・その round）なら、モニターの結果と同じ目印
    `<!-- autopilot-release-review round=R -->` のコメントを Bot で書く（同じ round の結果が既にあれば書かない・`action:"skip"`）。
+   `action:"incomplete"` は、人間の回の答えが一部の観点だけで、何も書いていない。Issue に「まだ答えの無い観点: <missing>」と、確認の画面か
+   確認ページで残りに答えてほしいことを書いて `signal:"hitl"` で返す（観点をまとめ直さない）。
    `action:"none"` は答えが無い（下書きのまま・まだ送っていない）。**答えを送る前に「答えを AI に渡す」が押された**かを
    `releasePageUnanswered`（`release-check.js`・#3267）で決める:
 

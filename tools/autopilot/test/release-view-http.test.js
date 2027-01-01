@@ -98,12 +98,17 @@ test('HTTP: 合言葉を渡さず、外を読まない頭を付ける。POST は
 test('作業机: 確認ページがある EPIC は［確かめる］でモニターの中に開く。始まっていない EPIC には出さない（B1・D28）', () => {
     const act = (o) => humanAction(item(o), { repoUrl: 'https://github.com/o/r' });
     const r = act();
-    assert.deepStrictEqual([r.button, r.act, r.secondary.button], ['確かめる', 'review', '答えを AI に渡す']);
-    assert.match(deskWords(r, item()).now, /確認ページ/);
+    assert.deepStrictEqual([r.button, r.act, r.secondary], ['確かめる', 'review', undefined], '送るのは画面の中の 1 回だけ（#6076）');
+    assert.match(deskWords(r, item()).now, /子は全部済み（1\/1）。画面を見て答える/);
     for (const o of [{ releasePageUrl: null }, { aiStatus: 'EPIC Decomposed', releasePageUrl: null }, { aiStatus: 'EPIC Decomposed', hitl: false, subIssues: { total: 2, completed: 1 } }]) assert.notStrictEqual(act(o).button, '確かめる');
 });
+test('渡すのを取り消すときの説明: もう Issue に書いた答えを、変えられるとは言わない', () => {
+    const undo = (read) => humanAction(item({ hitl: false, releaseHandover: { at: 1, read } }), { repoUrl: 'https://github.com/o/r' }).happens;
+    assert.match(undo('done'), /次の確認で伝える/);
+    assert.match(undo('pending'), /確認の結果を書く/);
+});
 
-function monitorPage(it) {
+function monitorPage(it, reply) {
     const els = {};
     const opened = [];
     const el = (id) => (els[id] = els[id] || { id, innerHTML: '', textContent: '', hidden: false, value: '', src: '', dataset: {}, style: {}, open: false, contains: () => false, focus() { ctx.document.activeElement = this; },
@@ -112,12 +117,12 @@ function monitorPage(it) {
     const ctx = vm.createContext({
         console, getComputedStyle: () => ({ getPropertyValue: () => '0' }), CSS: { escape: String }, setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, CustomEvent: class {}, Headers, URL,
         document: { getElementById: el, querySelector: () => null, querySelectorAll: () => [], addEventListener() {}, activeElement: null, visibilityState: 'visible', documentElement: el('html'), body: el('body'), createElement: () => el('new') },
-        localStorage: { getItem: () => null, setItem() {} }, navigator: {}, location: { hash: '', href: 'http://localhost:8787/', origin: 'http://localhost:8787' }, fetch: async () => { throw new Error('offline'); },
+        localStorage: { getItem: () => null, setItem() {} }, navigator: {}, location: { hash: '', href: 'http://localhost:8787/', origin: 'http://localhost:8787' }, fetch: async (u, o) => { if (!reply || !o || !o.body) throw new Error('offline'); const r = await reply(u, JSON.parse(o.body), o); return { ok: r.status === 200, status: r.status, json: async () => r.body }; },
     });
     ctx.window = ctx; ctx.open = (u) => opened.push(u); ctx.addEventListener = () => {}; ctx.matchMedia = () => ({ matches: true, addEventListener() {} });
     const script = scriptOf(MONITOR_HTML);
     vm.runInContext(script.slice(0, script.indexOf('// ---- イベント ----'))
-        + '\nrefresh = async () => {}; placeMenu = () => {}; this.api = { render: (d) => { lastBoard = d; renderInbox(d); }, go: doForYou, close: closeReleaseView, message: releaseViewMessage, menu: (n) => { openRowMenu({}, n); return document.getElementById("layer").innerHTML; } };', ctx);
+        + '\nrefresh = async () => {}; placeMenu = () => {}; this.api = { render: (d) => { lastBoard = d; renderInbox(d); }, go: doForYou, close: closeReleaseView, message: releaseViewMessage, sync: (d) => { lastBoard = d; syncReleaseView(d); }, flush: flushReleaseDraft, menu: (n) => { openRowMenu({}, n); return document.getElementById("layer").innerHTML; } };', ctx);
     ctx.api.render({ updatedAt: 1, items: [it], running: [], monitorQuestions: [], humanWait: humanWaitRows([it]) });
     return { ...ctx.api, el, opened };
 }
@@ -152,4 +157,68 @@ test('モニター: ⋯ から claude.ai の確認ページと、確認の結果
 test('窓の iframe は、モニターの合言葉に届かない（allow-same-origin を付けない）', () => {
     const tag = MONITOR_HTML.slice(MONITOR_HTML.indexOf('<iframe'), MONITOR_HTML.indexOf('</iframe>'));
     assert.match(tag, /sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"/);
+});
+
+// ---- 答えを 1 回で届ける（#6076） ----
+function answering(reply) {
+    const calls = [];
+    const p = monitorPage(item(), async (u, b, o) => { calls.push([u, b, o.keepalive]); return (reply && reply(u, b)) || { status: 200, body: { ok: true } }; });
+    p.go(7, null);
+    const got = [];
+    const win = p.el('relviewframe').contentWindow = { postMessage: (m) => got.push(JSON.parse(JSON.stringify(m))) };
+    const say = (data, source = win) => p.message({ source, data });
+    say({ type: 'autopilot:ready', turn: { key: 'human', open: true } });
+    return { ...p, calls, got, say };
+}
+const tick = () => new Promise((r) => setImmediate(r));
+const PATCH = { round: 5, results: { R1: { verdict: 'ng', note: 'a', title: 't' } } };
+const SEEN = { results: { R1: { verdict: 'ng', note: 'a' } }, decisions: {}, comment: '' };
+test('窓: 送ると、書きかけを先に保存してから、1 回だけ送る。Issue の番号は親が決め、知らない窓と操作は聞かない', async () => {
+    const p = answering();
+    p.say({ type: 'autopilot:send', round: 5, seen: SEEN }, {});
+    p.say({ type: 'autopilot:delegate', issue: 99 });
+    await tick();
+    assert.strictEqual(p.calls.length, 0);
+    p.say({ type: 'autopilot:draft', patch: { ...PATCH, issue: 99 } });
+    p.say({ type: 'autopilot:send', issue: 99, round: 5, seen: SEEN });
+    p.say({ type: 'autopilot:send', issue: 99, round: 5, seen: SEEN });
+    for (let i = 0; i < 6; i++) await tick();
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(p.calls.map(([u, b]) => [u.split('?')[0], b.issue]))), [['/release-check/draft', 7], ['/release-check/review', 7]]);
+    assert.deepStrictEqual(p.got.filter((m) => m.type === 'autopilot:sent').map((m) => m.ok), [true]);
+});
+test('窓: 書きかけを保存できなければ送らない。書いたものは持ち続け、次に保存する', async () => {
+    let down = true;
+    const p = answering((u) => (down && u.includes('draft') ? { status: 500, body: { message: '保存できませんでした' } } : null));
+    p.say({ type: 'autopilot:draft', patch: PATCH });
+    p.say({ type: 'autopilot:send', round: 5, seen: SEEN });
+    for (let i = 0; i < 6; i++) await tick();
+    assert.ok(!p.calls.some(([u]) => u.includes('review')));
+    const last = p.got.filter((m) => m.type === 'autopilot:sent').pop();
+    assert.deepStrictEqual([last.ok, /送りませんでした/.test(last.message)], [false, true]);
+    down = false; p.calls.length = 0;
+    p.say({ type: 'autopilot:draft', patch: { round: 5, results: { R2: { verdict: 'ok', note: '' } } } });
+    await p.flush(7);
+    assert.deepStrictEqual(Object.keys(p.calls[0][1].results).sort(), ['R1', 'R2']);
+});
+test('窓: 閉じるときは、書きかけをすぐ保存する', async () => {
+    const p = answering();
+    p.say({ type: 'autopilot:draft', patch: PATCH });
+    p.close();
+    await tick(); await tick();
+    assert.deepStrictEqual([p.calls.length, p.calls[0][1].results.R1.note, p.calls[0][1].event], [1, 'a', 'close']);
+});
+test('窓: 長い書きかけは keepalive を付けずに保存する（64KB を超えると、ブラウザが送らない）', async () => {
+    const p = answering();
+    for (const note of ['a', 'あ'.repeat(20000)]) { p.say({ type: 'autopilot:draft', patch: { round: 5, results: { R1: { verdict: 'ng', note } } } }); await p.flush(7); }
+    assert.deepStrictEqual(p.calls.map((c) => c[2]), [true, false]);
+});
+test('窓: 板が AI の番に変わったら中の画面を閉じさせ、人間の番に戻ったら読み直す', () => {
+    const p = answering();
+    const src = p.el('relviewframe').src; p.el('relviewframe').src = 'x';
+    p.sync({ items: [item({ turn: { state: 'fixing', stale: false, at: 1 } })], running: [], finished: [] });
+    assert.deepStrictEqual(p.got.filter((m) => m.type === 'autopilot:turn').map((m) => m.turn.key), ['fixing']);
+    p.sync({ items: [item({ turn: { state: 'fixing', stale: false, at: 1 } })], running: [], finished: [] });
+    assert.strictEqual(p.got.filter((m) => m.type === 'autopilot:turn').length, 1, '同じなら伝えない');
+    p.sync({ items: [item()], running: [], finished: [] });
+    assert.strictEqual(p.el('relviewframe').src, src);
 });

@@ -89,7 +89,7 @@ function restartSteps(it) {
  *   kidsOf: Object<number, object[]>（親の番号 → 子の board item。入れ子の EPIC の人間の番を孫から決めるのに使う・#3179）,
  *   path: number[]（たどってきた EPIC の番号。内部用） }
  * @returns {object|null} { kind, button, happens, state, act, url, targets, epicPhase?, proposalUrl?, mergePr?, mergeHead?, secondary? }
- *   secondary は確認ページのある Release Check の行だけ: 主ボタンの右の 2 つ目のボタン `{button, act:'delegate', targets, happens}`（#3267）
+ *   secondary は主ボタンの右の 2 つ目のボタン `{button, act, targets, happens}`（「答えた」「渡すのを取り消す」だけ）
  *   mergePr / mergeHead は merge-epic の行だけ: 確かめる PR と topic の SHA（モニターが確かめの結果を覚える鍵）
  *   kept は合意の行が無い Backlog の EPIC だけ: 前に作業机に出していた行（⋯ から使う・#6030）
  *   proposalUrl は分解案の確認待ちの EPIC だけ: ⋯ の「分解案を開く」の行き先（分解案のコメントのある Issue）
@@ -223,7 +223,9 @@ function humanAction(it, ctx) {
         : null);
     // 答えを渡して、AI が続きを始めるのを待っている（#5614）。届いたことと待っている理由を見せ、始める前なら取り消せる
     if (ai === 'Release Check' && !it.hitl && it.releaseHandover && !halted) {
-        const undo = '🙋 を付け直し、「答えを AI に渡す」を押す前に戻す。確認ページで送った答えは残る。答えを変えるときは、戻したあと ⋯ の「確認の結果を書く」を使う';
+        // Issue に書いた答えは、あとから送ったもので置きかえない（#6076）。書く前に戻したときだけ、答えを変えられる
+        const undo = '🙋 を付け直し、答えを AI に渡す前に戻す。送った答えは残る。' + (it.releaseHandover.read === 'done'
+            ? '変えたいことは、次の確認で伝える。そのまま渡すときは、確認の画面の［続きを送る］を押す' : '答えを変えるときは、戻したあと ⋯ の「確認の結果を書く」を使う');
         // 渡してから長く読まれていない（#6030・D38）。人間の番に戻す
         if (it.releaseHandover.stale) {
             return Object.assign(r('check', 'Issue を見る', 'Issue を開く。autopilot が止まっていないかを確かめる', '答えの読み取りが止まっているかもしれません', 'open', issueUrl),
@@ -262,16 +264,11 @@ function humanAction(it, ctx) {
                 'リリース確認は全部 OK' + (rm.round ? '（round ' + rm.round + '）' : '') + '。develop へ出してよければ GitHub で Approve してマージしてください（確認ページは ⋯ から）',
                 'merge-epic', it.releasePageUrl || null, [it.issue])), { mergePr: rm.pr, mergeHead: rm.head || null });
         }
-        // 確認ページ（#2474）があれば、プレビュー・観点・決定待ちを 1 枚で見て答えを送る
-        // 答えを送ったあとの「AI に渡す」は、行の 2 つ目のボタン（secondary）にも出す（#3267。⋯ の項目と同じ 🙋 を外す操作）
+        // 見て答えるのは、モニターの中の確認の画面（#6075・#6076）。1 回送ると AI が動くので、行に「AI に渡す」は出さない。
+        // claude.ai の確認ページと、そこで送った答えを渡す口は ⋯ にある
         if (it.releasePageUrl) {
-            // 見るのはモニターの中の確認の画面（#6075）。答えを送る claude.ai の確認ページは、その画面と ⋯ から開ける
-            return Object.assign(phase('final-check', r('check', '確かめる', 'モニターの中に確認の画面を開く。観点ごとに、合意した絵といまの画面を見比べる（答えは claude.ai の確認ページで送る）',
-                askedNote + kidsIn + pr + ' の画面を見比べて、確認ページで答えてください',
-                'review', null)), {
-                secondary: { button: '答えを AI に渡す', act: 'delegate', targets: [it.issue],
-                    happens: '🙋 を外す。AI が確認ページで送った答えを読んで先へ進める（答えを送ってから押す）' },
-            });
+            return phase('final-check', r('check', '確かめる', 'モニターの中に確認の画面を開く。観点ごとに、合意した絵といまの画面を見比べる。［答えを送る］を 1 回押すと AI が動く',
+                askedNote + kidsIn + pr + ' の画面を見比べて、答えてください', 'review', null));
         }
         return phase('final-check', r('check', '確認ページを開く', 'プレビューと ' + pr + ' を開き、確認の結果を書く欄を出す。結果は「確認の結果を書く」か PR のレビューで AI に返す',
             askedNote + kidsIn + '確認ページで答えてください', 'release', it.previewUrl || prUrl));

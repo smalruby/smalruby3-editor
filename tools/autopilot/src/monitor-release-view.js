@@ -5,6 +5,9 @@
  *
  * monitor.js の HTML に差しこむ CSS・窓の枠・ページのスクリプトの断片（文字列）。中身は `GET /release-check/page`
  * （確認ページのテンプレート）を iframe に出す。iframe は `allow-same-origin` を付けず、モニターの合言葉に届かないようにする。
+ *
+ * 中の画面は通信できないので、書きかけと答えを `postMessage` でこの窓に渡し、この窓が daemon に送る（#6076）。中の文は GitHub から来るので、
+ * 自分の iframe からの決めた操作だけを通し、Issue の番号は中から受け取らない。
  */
 
 const RELEASE_VIEW_CSS = `
@@ -33,26 +36,116 @@ function openReleaseView(issue) {
   link.hidden = page === '#';
   link.href = page;
   relViewIssue = issue;
+  relPageTurn = null;
+  relDraftRound = null;
+  loadReleaseView(issue);
+  document.getElementById('relview').classList.add('open');
+  document.getElementById('relviewback').focus();
+}
+function loadReleaseView(issue) {
   // 手で固定した色だけを渡す。ふだんは、中の画面も OS の色に従う
   const theme = (document.documentElement.dataset || {}).theme;
   document.getElementById('relviewframe').src = '/release-check/page?issue=' + issue + (theme ? '&theme=' + encodeURIComponent(theme) : '');
-  document.getElementById('relview').classList.add('open');
-  document.getElementById('relviewback').focus();
+}
+// ---- 書きかけと答え（#6076） ----
+let relDrafts = {};      // まだ daemon に保存していない書きかけの変更（Issue ごと。保存に失敗したものも持ち続ける）
+let relSaving = Promise.resolve(true); // 保存の順番
+let relTimer = null;
+let relPageTurn = null;  // 中の画面に出ている番
+let relSending = false;
+let relDraftRound = null; // 中の画面の回
+function tellReleaseView(m) { const w = document.getElementById('relviewframe').contentWindow; if (relViewIssue != null && w) w.postMessage(m, '*'); }
+function mergeReleaseDraft(a, b) {
+  if (!a || a.round !== b.round) return b;
+  return Object.assign({}, a, b, { results: Object.assign({}, a.results, b.results), decisions: Object.assign({}, a.decisions, b.decisions) });
+}
+// 書きかけを保存する。入力のたびには送らず、少し待ってまとめる。1 つずつ順に送り、済んだら true
+function flushReleaseDraft(issue) {
+  clearTimeout(relTimer);
+  relSaving = relSaving.then(() => saveReleaseDraft(issue)).catch(() => false);
+  return relSaving;
+}
+async function saveReleaseDraft(issue) {
+  const patch = relDrafts[issue];
+  if (!patch) return true;
+  delete relDrafts[issue];
+  let ok = false;
+  await runOp({ op: 'release-check/draft', issue, body: Object.assign({}, patch, { issue }), ok: () => '', err: () => null,
+    onOk: (j) => { ok = true; if (relViewIssue === issue) { if (!relDrafts[issue]) tellReleaseView({ type: 'autopilot:saved', ok: true }); if (j.turn && !j.turn.open) showReleaseTurn(j.turn); } },
+    onErr: (e) => {
+      // 形が悪い・回が変わった・板に無いものは、送り直しても通らない（回が変わった言葉は daemon が残している）
+      const giveUp = e && [400, 404, 409].indexOf(e.status) >= 0;
+      if (!giveUp) relDrafts[issue] = relDrafts[issue] ? mergeReleaseDraft(patch, relDrafts[issue]) : patch;
+      if (relViewIssue === issue) tellReleaseView({ type: 'autopilot:saved', ok: false, message: e && e.status ? e.message : 'autopilot とつながりません。書いたものはこの画面に残っています。' });
+    } });
+  return ok;
+}
+async function sendReleaseView(issue, m) {
+  if (relSending) return;
+  relSending = true;
+  let answered = false;
+  const reply = (r) => { answered = true; if (relViewIssue === issue) { if (r.turn) relPageTurn = r.turn; tellReleaseView(Object.assign({ type: 'autopilot:sent' }, r)); } };
+  try {
+    if (!(await flushReleaseDraft(issue))) { reply({ ok: false, message: '書きかけを保存できないので、送りませんでした。少し待ってから、もう一度押してください。' }); return; }
+    await runOp({ op: 'release-check/review', issue, body: m.type === 'autopilot:resume' ? { issue, round: m.round, resume: true } : { issue, round: m.round, seen: m.seen },
+      ok: () => '#' + issue + ' の答えが AI に届きました', err: () => null,
+      onOk: (j) => reply({ ok: true, turn: j.turn }),
+      onErr: (e) => { const b = (e && e.body) || {}; reply({ ok: false, turn: b.turn, answers: b.answers, message: e && e.status ? e.message : 'autopilot とつながりません。送れたか分かりません。もう一度押しても、二重には書きません。' }); } });
+  } finally {
+    relSending = false;
+    if (!answered) reply({ ok: false, message: 'いま、ほかの所から送っています。少し待ってください。' });
+  }
+  refresh();
+}
+function showReleaseTurn(turn) {
+  if (relPageTurn && JSON.stringify([relPageTurn.key, relPageTurn.open, relPageTurn.note]) === JSON.stringify([turn.key, turn.open, turn.note])) return;
+  relPageTurn = turn;
+  tellReleaseView({ type: 'autopilot:turn', turn });
+}
+// 板が変わったら、中の画面の番もそろえる。人間の番に戻ったら、新しい画面を読み直す
+function syncReleaseView(d) {
+  if (relViewIssue == null || !relPageTurn || relSending) return;
+  const run = (d.running || []).find((r) => r.issue === relViewIssue);
+  const turn = answerTurn((d.items || []).find((x) => x && x.issue === relViewIssue) || null, { running: run ? run.phase : null, finished: (d.finished || []).find((f) => f.issue === relViewIssue) || null });
+  if (!turn.open) { showReleaseTurn(turn); return; }
+  // 会話を読んで分かった番（AI の回・もう答えが届いている回）は、板からは分からないので変えない
+  if (relPageTurn.open || relPageTurn.key === 'answered' || relPageTurn.key === 'ai-round') return;
+  relPageTurn = null;
+  loadReleaseView(relViewIssue);
+}
+// 確認にかかった時間から、閉じているあいだを除くための印（時刻は daemon の手元だけ）
+function markReleaseClosed(issue) {
+  if (relPageTurn && relPageTurn.open && relDraftRound) relDrafts[issue] = mergeReleaseDraft(relDrafts[issue], { round: relDraftRound, event: 'close' });
 }
 function closeReleaseView() {
   if (relViewIssue == null) return;
   const issue = relViewIssue;
+  markReleaseClosed(issue);
+  flushReleaseDraft(issue);
   relViewIssue = null;
+  relPageTurn = null;
   document.getElementById('relview').classList.remove('open');
   document.getElementById('relviewframe').src = 'about:blank';
   // 開いた行に戻る。行が描き直されていることがあるので、番号で探す
   const back = document.querySelector('#inbox-wait [data-testid="inbox-action"][data-issue="' + issue + '"]') || document.querySelector('#inbox-wait [data-act="rowmenu"][data-issue="' + issue + '"]');
   if (back) back.focus();
 }
-// 中の画面で Esc を押したとき。ほかの窓からのものは聞かない
+// 中の画面からの知らせ。ほかの窓からのもの・知らない操作は聞かない
 function releaseViewMessage(ev) {
-  if (relViewIssue == null || ev.source !== document.getElementById('relviewframe').contentWindow) return;
-  if (ev.data && ev.data.type === 'autopilot:close') closeReleaseView();
+  if (relViewIssue == null || ev.source !== document.getElementById('relviewframe').contentWindow || !ev.data) return;
+  const m = ev.data;
+  const issue = relViewIssue;
+  if (m.type === 'autopilot:close') closeReleaseView();
+  else if (m.type === 'autopilot:ready') {
+    relPageTurn = m.turn || null;
+    // 前に保存できなかった書きかけを、画面に戻す
+    if (relDrafts[issue]) { tellReleaseView({ type: 'autopilot:pending', patch: relDrafts[issue] }); flushReleaseDraft(issue); }
+  } else if (m.type === 'autopilot:draft' && m.patch) {
+    relDraftRound = m.patch.round;
+    relDrafts[issue] = mergeReleaseDraft(relDrafts[issue], m.patch);
+    clearTimeout(relTimer);
+    relTimer = setTimeout(() => flushReleaseDraft(issue), 500);
+  } else if (m.type === 'autopilot:send' || m.type === 'autopilot:resume') sendReleaseView(issue, m);
 }
 `;
 
@@ -60,6 +153,9 @@ function releaseViewMessage(ev) {
 const RELEASE_VIEW_EVENTS = String.raw`
 document.getElementById('relviewback').onclick = closeReleaseView;
 window.addEventListener('message', releaseViewMessage);
+// タブを閉じる・隠すときは、待たずに保存する
+window.addEventListener('pagehide', () => { if (relViewIssue != null) { markReleaseClosed(relViewIssue); flushReleaseDraft(relViewIssue); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden && relViewIssue != null) flushReleaseDraft(relViewIssue); });
 `;
 
 module.exports = { RELEASE_VIEW_CSS, RELEASE_VIEW_HTML, RELEASE_VIEW_SCRIPT, RELEASE_VIEW_EVENTS };
