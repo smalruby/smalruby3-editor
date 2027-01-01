@@ -49,6 +49,7 @@ const classrooms = [
         joinCode: 'abc234',
         sortDate: iso(now - 2 * DAY),
         standardSource: { id: 'chat-intro', version: '1.0.0' },
+        unreturnedCount: 0,
     }),
 ];
 const posted = [];
@@ -240,6 +241,16 @@ try {
         `POST=${posted.length} alert=${alert}`,
     );
     await shot('created');
+
+    // #6048: nobody has submitted to the ones just made, so the stream does not say that a count is unknown.
+    await page.locator(tid('classroom-board-tab-stream')).click();
+    await page.waitForSelector(tid('classroom-board-retention-card'));
+    record(
+        'the stream says there is nothing to check right after making them',
+        !!(await page.$(tid('classroom-board-retention-card-none'))) && !(await page.$(tid('classroom-board-check-unknown'))),
+        await text('classroom-board-retention-card'),
+    );
+    await page.locator(tid('classroom-board-tab-classwork')).click();
 
     await page.locator(tid('classroom-board-create-menu')).click();
     await page.locator(tid('classroom-board-create-standard')).click();
