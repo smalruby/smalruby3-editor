@@ -2012,6 +2012,8 @@ describe('TeacherAssignmentBoard — 標準課題 (#3036)', () => {
                     standardSource: { id: 'chat-input-output', version: '0.1.1' },
                     unreturnedCount: 3,
                 }),
+                // The number is shown when the class has more than one session of the unit.
+                classroom({ classroomId: 'c2', standardSource: { id: 'chat-intro', version: '0.1.1' } }),
             ],
         });
         await waitFor(() =>
