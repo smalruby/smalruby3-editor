@@ -277,8 +277,8 @@ const flow = async () => {
             "好きなコスチュームを足して",
     );
     check(
-        "できた言葉に ✓",
-        (await count(page, byId("lesson-task-bar-done"))) === 3,
+        "できた言葉に ✓（コスチュームが 1 つなので「見た目がかわる」には付かない）",
+        (await count(page, byId("lesson-task-bar-done"))) === 2,
     );
     check(
         "ヒントは小さくなる",

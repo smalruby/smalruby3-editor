@@ -668,6 +668,14 @@ describe('the marks of the course chat-wo-tsukurou', () => {
         expect(world.satisfied()).toBe(words === DONE);
     });
 
+    // 4-2: 「送る」を「ずっと」の中に入れ忘れたら、2 つを入れる言葉に ✓ を付けない
+    test('chat-l4-send-repeat: both blocks must be inside "forever"', () => {
+        const world = new World('chat-l4-send-repeat');
+        chat(world, ['あ', 'い', 'う']);
+        expect(world.doneWords()).toEqual(['「(シマラビのメッセージ) と聞いて待つ」を足す']);
+        expect(world.mark()).toBe('何回でも送れるようにしよう');
+    });
+
     test('every challenge but the readiness check has the phrases and an answer scene', () => {
         const course = COURSES.find((one) => one.id === 'chat-wo-tsukurou');
         const challenges = courseLessons(course).flatMap((lesson) => lesson.challenges);

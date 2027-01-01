@@ -145,6 +145,8 @@ const asksThenSets = (trigger, { blocks, set = 'data_setvariableto', then = [] }
     );
 // 「ずっと」は、ブロックの形ではなく、1 回の実行の中でこの回数より続けて動いたことで見る
 const KEEPS_RUNNING = 10;
+// 始めよりコスチュームが増えた（1-3 の 2 つの言葉で使う）
+const COSTUME_ADDED = { type: 'costumes', added: 1 };
 
 // defaultMessage は ja の文言（FormattedMessage が locale に無いときの表示）。
 const message = (id) => ({ id, defaultMessage: ja[id] });
@@ -1189,7 +1191,7 @@ const blocksLesson1 = defineLesson({
                         'ja-Hira': 'すきなコスチュームをたして',
                         en: 'Add a costume you like',
                     },
-                    goal: [{ type: 'costumes', added: 1 }],
+                    goal: [COSTUME_ADDED],
                 },
                 {
                     words: { ja: '押したら', 'ja-Hira': 'おしたら', en: 'when it is clicked' },
@@ -1211,7 +1213,9 @@ const blocksLesson1 = defineLesson({
                 },
                 {
                     words: { ja: '見た目がかわる', 'ja-Hira': 'みためがかわる', en: 'change its look' },
+                    // コスチュームが 1 つだけなら、ブロックが動いても見た目はかわらない
                     goal: [
+                        COSTUME_ADDED,
                         {
                             type: 'uses',
                             trigger: { hat: 'event_whenthisspriteclicked' },
@@ -3910,7 +3914,14 @@ const chatLesson4 = defineLesson({
                         'ja-Hira': '「シマラビのメッセージを (こたえ) にする」と「おくる」を「ずっと」の なかに いれ',
                         en: 'Put "set shimaraby_message to (answer)" and "broadcast" inside "forever"',
                     },
-                    goal: [{ type: 'uses', trigger: FLAG_TRIGGER, blocks: [chatL4SetBlock(2)] }, CHAT_L4_SENT_ANSWER],
+                    goal: [
+                        {
+                            type: 'uses',
+                            trigger: FLAG_TRIGGER,
+                            blocks: [chatL4SetBlock(2), chatL4SendBlock(2)],
+                        },
+                        CHAT_L4_SENT_ANSWER,
+                    ],
                 },
                 {
                     words: {

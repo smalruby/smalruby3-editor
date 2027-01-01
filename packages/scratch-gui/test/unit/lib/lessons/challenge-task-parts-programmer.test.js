@@ -753,6 +753,19 @@ describe('the phrase that is marked in the course "kyou-kara-programmer"', () =>
         expect(world.mark()).toBe(want);
     });
 
+    // 合意した絵（1-3）: コスチュームが 1 つだけなら「次のコスチュームにする」が動いても、見た目はかわらない
+    test('blocks-l1-click-say: the look is not done until a costume is added', () => {
+        const world = new World('blocks-l1-click-say', costumes(2));
+        world.run(CLICKED).sayForSecs('こんにちは！').does('looks_nextcostume');
+        expect(world.doneWords()).toEqual(['押したら', '「こんにちは！」と言って']);
+        expect(world.mark()).toBe('好きなコスチュームを足して');
+
+        // 動かしてからコスチュームを足しても、動かし直さずに「できた！」
+        Object.assign(world.snapshot, costumes(3));
+        expect(world.mark()).toBe(DONE);
+        expect(world.satisfied()).toBe(true);
+    });
+
     test('every challenge has the parts but the four that show no button', () => {
         const course = COURSES.find(({ id }) => id === 'kyou-kara-programmer');
         const challenges = courseLessons(course).flatMap((lesson) => lesson.challenges);
