@@ -3872,9 +3872,8 @@ https://smalruby.app/?lesson=<コース id>/<レッスン id>/<チャレンジ i
   （ネコの置きかえ・最初のプログラムとリスト）を 1 回当てる。起動のときの既定の作品の読みこみの終わりでは当てない
   （当てると、頼んだ作品とあわせて 2 回当たり、スプライトが 2 体になって編集中のスプライトにプログラムが入らない）。
   確かめるのは `test/integration/smalruby-lesson-url-open.test.js`。
-- **スマホ表示（幅 744px 未満）では開かない**。レッスンモードとレッスン表は PC・iPad の表示（`<GUI>`）にだけあり、
-  スマホ表示（`<MobileGui>`）には無いため。スマホで QR を読んだときは、ふつうのスマホの画面が開く。そのまま画面を横にするなどして
-  PC の表示になったときに、1 回だけ開く。
+- **スマホ表示（幅 744px 未満）でも開く**。レッスン表もチャレンジも、PC の表示と同じように URL から開く。
+  ただし、答えを書く問題（「表で追う」「配列と番号」）はスマホでは解けないので、レッスン表は開くが、始めるところで止める（上の「答えを書く問題」の「スマホ」）。
 - **クラスの課題との関係**: URL から開いたチャレンジは、レッスン表のコース全体から選んだときと同じ、**ふつうのチャレンジ**として
   開く（`fromAssignment` を付けない）。課題のチャレンジとして開くのは、これまでどおりクラスの画面とレッスン表の課題の表から。
 - 計測と制御のコースを Studuino モードで開いたときの確かめ（「計測と制御のコースは通常モードで」）も、メニューから選んだときと同じく出る。
@@ -4096,6 +4095,7 @@ GA4 の数字を前と後で比べるときの、区切りの日（日本時間�
 | `packages/scratch-gui/src/lib/lessons/images/kirakira-ruby-cover.jpg` | お知らせの本のカードの書影（幅 360px。撮影の情報は消してある） |
 | `packages/scratch-gui/src/lib/lessons/images/kairyudo-twoway-web.png` | お知らせの「やってみよう！プログラミング」のカードの絵（サイトの画面からエディターの所だけを切り出したもの。幅 360px） |
 | `docs/lessons/kirakira-ruby.ja.md`・`guide/src/kirakira-ruby.json` | きらきら Ruby 本の紹介ページの原本（文）と、書誌・章とコースの対応 |
+| `docs/lessons/high-school-joho.ja.md`・`guide/src/high-school-joho.json` | 高校生向けの案内のページの原本（文）と、始めるコース・コースのカード（[`../docs-site/README.md`](../docs-site/README.md) の「高校生向けの案内のページ」） |
 | `packages/scratch-gui/src/lib/lessons/announcements-seen.js` | 一度押したお知らせの記録（`smalruby:lessonAnnouncementsSeen`） |
 | `packages/scratch-gui/test/unit/lib/lessons/library-current.test.js` | いまやっているチャレンジ（`currentChallengeFocus`・`currentCardScrollTop`）とお知らせのデータの unit テスト |
 | `packages/scratch-gui/test/unit/lib/lessons/announcements.test.js` | お知らせの枚数・期間・相手・データの検査・押した記録の unit テスト |
