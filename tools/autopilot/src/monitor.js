@@ -1008,11 +1008,10 @@ function toast(msg, isErr, opts) {
 // モニターの POST はすべてここを通す（MONITOR_OPERATIONS と test/monitor-ops.test.js が漏れを見る）。
 // 失敗の本文の message（日本語の案内）を先に、無ければ error。状態と本文は呼び出し側の判断（409 など）に使う
 // fetch が応答を返さない（daemon が止まっている・通信が切れている）失敗にだけ印を付ける（#3027・markNoResponse）
+// 窓やタブを閉じても、書きかけを最後まで送る。keepalive は 64KB を超えるとブラウザが断るので、長いときは付けない
+function keepsAlive(path, body) { return path.startsWith('/release-check/draft') && JSON.stringify(body || {}).length < 20000; }
 async function opPost(path, body) {
-  const text = JSON.stringify(body || {});
-  // 窓やタブを閉じても、書きかけを最後まで送る。keepalive は 64KB を超えるとブラウザが断るので、長いときは付けない
-  const keepalive = path.startsWith('/release-check/draft') && text.length < 20000;
-  const r = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: text, keepalive })
+  const r = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}), keepalive: keepsAlive(path, body) })
     .catch((e) => { throw markNoResponse(e); });
   let j = {};
   try { j = await r.json(); } catch (e) { /* 本文なし */ }
