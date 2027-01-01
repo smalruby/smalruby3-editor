@@ -80,7 +80,7 @@
 
      ```bash
      HEAD_SHA=$(bin/bot-gh pr view "$PR" --repo "$REPO" --json headRefOid -q .headRefOid)
-     "${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/release-related carry --comments "tmp/release-check-comments-$N.json" --round "<いまの round>" --to "$HEAD_SHA"
+     "${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/release-related carry --comments "tmp/release-check-comments-$N.json" --round "<これから書く round（0. の出力の round）>" --to "$HEAD_SHA"
      # → [{"id":"R1","title":"…","round":5,"version":"a1b2c3d","carry":true,"why":"変わった所に関わらない"}, …]
      ```
 
