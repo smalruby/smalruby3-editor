@@ -352,6 +352,14 @@ ${courses
 </div>
 </section>`;
 
+// The page that leads the students of the school type to the courses (site.json schools studentGuide).
+const renderStudentGuide = ({ studentGuide }) =>
+    studentGuide
+        ? `<div class="info" data-student-guide><b>生徒向けの案内</b><span>${esc(studentGuide.text)}</span><a href="${esc(
+              studentGuide.href,
+          )}">${esc(studentGuide.link)}</a></div>\n`
+        : "";
+
 // The editor links of a school type page without a course.
 const renderEditor = (site) =>
     `<section class="try" id="editor"><h2>スモウルビーを開く</h2>
@@ -635,7 +643,7 @@ ${renderCourseOfStudyInfo(courseOfStudy, school)}
 ${own.length ? renderUnits(catalog, school, own, "../") : "<p>資料のある単元は、まだありません。</p>"}
 ${soon}
 ${courses.length ? renderCourses(site, school, courses) : renderEditor(site)}
-${renderComparison(others, school.type)}`;
+${renderStudentGuide(school)}${renderComparison(others, school.type)}`;
     return page({
         depth: 1,
         ...schoolText(school, own, upcoming),

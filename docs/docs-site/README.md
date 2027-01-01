@@ -28,6 +28,7 @@
 | `https://smalruby.app/guide/blocks-and-ruby/` | `docs/ruby-editor/blocks-and-ruby.ja.md` | ブロックと Ruby の対応 |
 | `https://smalruby.app/guide/artec-robo/` | `docs/extension-smalrubot-s1/guide.ja.md` | アーテックロボの使い方 |
 | `https://smalruby.app/guide/kirakira-ruby/` | `docs/lessons/kirakira-ruby.ja.md` と `guide/src/kirakira-ruby.json` | 小学生から楽しむ きらきら Ruby プログラミング（本の紹介） |
+| `https://smalruby.app/guide/high-school-joho/` | `docs/lessons/high-school-joho.ja.md` と `guide/src/high-school-joho.json` | 高校の「情報」を、スモウルビーで学ぶ（無料）（高校生向けの案内） |
 
 - **URL は一度出したら変えない**（標準課題・学校で導入すると同じ考え方）。ページの名前（`dir`）は `guide/src/build.mjs` の `GUIDES` にある。
 - エディターの拡張機能の一覧のアーテックロボ（と前の名前のスモウルボットS1）のカードの「?」（`helpLink`）は、`/guide/artec-robo/` を開く
@@ -62,6 +63,22 @@
 - 「いまの画面とちがうところ」には、確かめられるものだけを書く。「本が出たころの書き方」は、エディターが本の書き方として見分けるもの
   （`v1-detection.js`）に限る（テストで確かめる）。
 
+## 高校生向けの案内のページ
+
+`GUIDES` の項目に `landing`（`guide/src/` の JSON）があるページは、左に見出し・文・始めるボタン、右にレッスンの画面の写しを並べ、
+その下にコースのカードを置く（`renderLanding`）。中学校の授業で知った生徒・話を聞いた高校生が、ここからレッスンを始める。
+
+- **文**は Markdown。最初の `##` より前の文が左の列に入り、`<!-- landing:start -->` の所に始めるボタン、`<!-- landing:courses -->` の所にカードが入る。
+  検索に出る題は `title`、ページの見出しは `heading`、パンくずは `crumb`。
+- **コースを足すとき**は、JSON の `courses` に 1 行（`course`・`lessons`・`about`）足して作り直す。名前・教科・学年は `assignments/src/pages/site.json` から取る。
+  高校の「情報」のコースが JSON に無い・レッスンの数が `courses.js` とちがうと、`guide-pages.test.js` が落ちる。
+- ボタンとカードは **同じタブ**で `?lesson=<コース id>` を開く。ログインもクラスも要らない。
+- **1024×600 と 1300×650（学校の Chromebook）で、スクロールせずに始めるボタンとその下の文が見える**ようにする。
+  スマホ向けの作りは置かない（レッスンがスマホで解けないため）。代わりに、ボタンのすぐ下に、スマホに対応していないことを書く。
+- **レッスンの画面の写し**（`guide/high-school-joho/lesson.png`）は、`?lesson=trace-table/trace-table-l1/trace-table-l1-table` を 1300×650 で撮ったもの。
+  レッスンの画面が大きく変わったら撮り直す。
+- 入口は、使い方の一覧と、標準課題の高校のページ（`site.json` の `studentGuide`）。
+
 ## ページを足すとき
 
 1. 原本を `docs/<feature>/` に、検索で見つかる前提で書く（題名・1〜2 文の説明・見出し・ページどうしのリンク）。
@@ -74,6 +91,18 @@
 
 - ページはビルドで GTM が入る（`webpack.config.js` のマーカー `guide pages`・`school/src/gtm.cjs`）。数えるのはページの表示（`page_view`）だけで、
   新しいイベントは足していない（`docs/analytics/README.md` の category の一覧は変わらない）。
+- **高校生向けの案内のページは、どこから来たかを URL の印で見る。** 知らせから開くリンクにだけ印を付ける。ほかの印は足さない
+  （クラスや生徒が分かるものを入れない）。ページの側は印を読まない。
+
+  | 開いた URL | どこから |
+  |---|---|
+  | `/guide/high-school-joho/?from=reflection` | 生徒のふりかえりの知らせ |
+  | `/guide/high-school-joho/?from=lessons` | レッスン表の知らせ |
+  | `/guide/high-school-joho/`（印が無い） | 直接（検索・標準課題の高校のページ・使い方の一覧・URL を打った） |
+
+  - 読み方（GA4）: 「探索」の自由形式で、ディメンションに「ページの場所」（`page_location`。URL が印ごと残る）、指標に「表示回数」を置き、
+    「ページの場所」が `/guide/high-school-joho/` を含むものに絞る。「ページとスクリーン」のレポートのページのパスは `?` より後ろを落とすので、印が見えない。
+  - 読み直しも 1 回と数える（印が付いた URL を読み直すと、その印のまま 1 回増える）。
 
 ## 主要ファイル
 
@@ -81,6 +110,7 @@
 |---|---|
 | `guide/src/build.mjs` | `docs/` の原本から公開のページを作る（`--check` で確かめる） |
 | `guide/src/kirakira-ruby.json` | 本の紹介ページの書誌・書影・章とコースの対応 |
+| `guide/src/high-school-joho.json` | 高校生向けの案内のページの、始めるコース・画像・コースのカード |
 | `scripts/check-guide-sources.mjs` | ページの頭の sha256 と原本を比べる（node だけ。コミット前のフックと、`repo-checks.yml` が流す `npm run lint:guide`） |
 | `guide/index.html`・`guide/<dir>/index.html` | 作ったもの。smalruby.app の `/guide/` に出る |
 | `packages/scratch-gui/webpack.config.js`（マーカー `guide pages`） | `guide/` を `guide/` へコピーし、GTM を差しこむ（`guide/src/` は出さない） |
