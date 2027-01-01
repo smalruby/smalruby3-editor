@@ -66,12 +66,13 @@ const run = async (locale) => {
         log.push(`${ok ? 'PASS' : 'FAIL'} [${locale}] ${name} ${detail}`);
         if (!ok) failures.push(`[${locale}] ${name}`);
     };
-    // HeadlessChrome の UA は、react-modal が Safari と見分けて Tab を自前で動かすので、ふつうの Chrome の UA にする。
+    // HeadlessChrome の UA は、react-modal が Safari と見分けて Tab を自前で動かす。ja はふつうの Chrome の UA、
+    // en はそのままにして、両方の動き（右の題から Tab で右のボタンへ進む）を確かめる。
     const userAgent = (await (await browser.newContext()).newPage().then(async (probe) => {
         const ua = await probe.evaluate(() => navigator.userAgent);
         await probe.context().close();
         return ua;
-    })).replace('HeadlessChrome', 'Chrome');
+    })).replace('HeadlessChrome', locale === 'en' ? 'HeadlessChrome' : 'Chrome');
     const ctx = await browser.newContext({ viewport: { width: 1300, height: 600 }, locale: 'ja-JP', userAgent });
     const page = await ctx.newPage();
     page.setDefaultTimeout(15000);

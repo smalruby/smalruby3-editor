@@ -347,6 +347,17 @@ describe('reading the counts (B5・B10)', () => {
         expect(counts('c1')).toContain('Submitted 9');
     });
 
+    test('Tab on the heading goes to the first button on the right, not through the modal (Safari)', async () => {
+        const onKeyDown = jest.fn();
+        render(<div onKeyDown={onKeyDown}>{view(makeProps())}</div>);
+        await settle();
+        press('c1');
+        fireEvent.keyDown(byTestId('classroom-board-pane-title'), { key: 'Tab' });
+        expect(byTestId('classroom-board-row-fullscreen-c1')).toHaveFocus();
+        // react-modal listens above, and in Safari it would move the focus to the top of the screen.
+        expect(onKeyDown).not.toHaveBeenCalled();
+    });
+
     test('a read that failed keeps the counts and says so; reading again takes it away', async () => {
         const { load, answer } = manualLoad();
         await renderBoard({ onLoadAssignmentSummary: load });

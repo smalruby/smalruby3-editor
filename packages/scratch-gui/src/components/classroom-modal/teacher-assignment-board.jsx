@@ -2375,6 +2375,16 @@ const TeacherAssignmentBoard = ({
         [onLoadAssignmentSummary],
     );
     const paneTitleRef = useRef(null);
+    // react-modal moves the focus on Tab by itself in Safari, from the list of what Tab stops at. The title is not
+    // on it, so the focus would go to the top of the screen: from the title, go to the first button on the right.
+    const handlePaneTitleKeyDown = useCallback((e) => {
+        if (e.key !== 'Tab') return;
+        e.stopPropagation();
+        const button = !e.shiftKey && e.currentTarget.closest('[role="region"]').querySelector('button');
+        if (!button) return;
+        e.preventDefault();
+        button.focus();
+    }, []);
     const openIdRef = useRef(openId);
     openIdRef.current = openId;
     const handleToggleRow = useCallback(
@@ -3297,6 +3307,7 @@ const TeacherAssignmentBoard = ({
                     id={PANE_TITLE_ID}
                     ref={paneTitleRef}
                     tabIndex={-1}
+                    onKeyDown={handlePaneTitleKeyDown}
                 >
                     {shown.assignmentName || shown.className}
                 </h3>
