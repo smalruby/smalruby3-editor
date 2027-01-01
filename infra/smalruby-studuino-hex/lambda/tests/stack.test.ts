@@ -1,6 +1,8 @@
 import * as cdk from 'aws-cdk-lib/core';
 import { Match, Template } from 'aws-cdk-lib/assertions';
-import { dockerBuildArgs, readThirdParty, StuduinoHexStack } from '../../lib/studuino-hex-stack';
+import * as fs from 'fs';
+import * as path from 'path';
+import { dockerBuildArgs, HANDLER_BUNDLE_TARGET, readThirdParty, StuduinoHexStack } from '../../lib/studuino-hex-stack';
 
 const synth = (stage: string) => {
   const app = new cdk.App({ context: { stage } });
@@ -121,6 +123,19 @@ describe('StuduinoHexStack', () => {
       Environment: { Variables: Match.objectLike({ CORS_ALLOWED_ORIGINS: 'https://smalruby.app' }) },
     });
     prod.hasResourceProperties('AWS::Logs::LogGroup', { RetentionInDays: 30 });
+  });
+});
+
+describe('Node.js の版', () => {
+  const dockerfile = fs.readFileSync(path.join(__dirname, '../../container/Dockerfile'), 'utf8');
+
+  test('土台のイメージは Node.js 24', () => {
+    expect(dockerfile.match(/^FROM (.+)$/gm)).toEqual(['FROM public.ecr.aws/lambda/nodejs:24']);
+  });
+
+  test('esbuild の target は土台のイメージの版と同じ', () => {
+    const major = dockerfile.match(/^FROM \S+\/nodejs:(\d+)/m)?.[1];
+    expect(HANDLER_BUNDLE_TARGET).toBe(`node${major}`);
   });
 });
 

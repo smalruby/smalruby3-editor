@@ -65,6 +65,12 @@ describe('hintStepTitle', () => {
         expect(hintStepTitle({ title }, { inClassroom: true })).toBe(title);
     });
 
+    test('a text which is not translated is given as it is', () => {
+        expect(hintStepTitle({ text: '(04) 行目を見ます。', title: null }, { inClassroom: true })).toBe(
+            '(04) 行目を見ます。',
+        );
+    });
+
     test('no step or no title gives null', () => {
         expect(hintStepTitle(null, { inClassroom: true })).toBeNull();
         expect(hintStepTitle({ target: 'stage' })).toBeNull();

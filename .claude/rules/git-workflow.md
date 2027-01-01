@@ -250,44 +250,6 @@ Before creating a PR, ensure:
 - Repository: `smalruby/smalruby3-editor`
 - Base branch: `develop`
 
-### Issue Management
-
-```bash
-# List issues
-gh issue list --repo smalruby/smalruby3-editor
-
-# View specific issue
-gh issue view 123 --repo smalruby/smalruby3-editor
-```
-
-Use the **Write tool** to write the issue body to `/tmp/issue-body.md`:
-
-```markdown
-## Description
-Issue description here.
-
-## Steps to Reproduce
-1. Step one
-2. Step two
-
-## Expected Behavior
-What should happen.
-
-## Actual Behavior
-What actually happens.
-```
-
-Then run:
-
-```bash
-gh issue create \
-  --repo smalruby/smalruby3-editor \
-  --title "bug: descriptive title" \
-  --body-file /tmp/issue-body.md
-
-rm /tmp/issue-body.md
-```
-
 ### infra とそれ以外は別 Issue にする（infra-first）
 
 `infra/**`（CDK・Lambda）とそれ以外（GUI など）の両方に変更が要る作業は、**必ず別の Issue に分ける**
@@ -323,40 +285,6 @@ Then run:
 ```bash
 gh issue create --body-file /tmp/body.md
 rm /tmp/body.md
-```
-
-## Git Commands
-
-Common git operations:
-
-```bash
-# Check status
-git status
-
-# View diff
-git diff
-git diff --staged
-
-# Stage changes
-git add path/to/file
-
-# Commit
-git commit -m "feat: description"
-
-# Push
-git push origin branch-name
-
-# Pull latest from develop
-git checkout develop
-git pull origin develop
-
-# Rebase feature branch on develop
-git checkout feature/branch-name
-git rebase develop
-
-# View commit history
-git log --oneline
-git log --oneline --graph
 ```
 
 ## GitHub Actions の runner

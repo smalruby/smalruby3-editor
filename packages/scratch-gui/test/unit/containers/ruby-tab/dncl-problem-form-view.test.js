@@ -39,6 +39,8 @@ const fakeEditor = (code, focused) => {
             onKeyDown: listen('keyDown'),
             onDidPaste: listen('paste'),
             getModel: () => ({
+                getValue: () => code,
+                getVersionId: () => 1,
                 getLineCount: () => code.split('\n').length,
                 getLineContent: (n) => code.split('\n')[n - 1],
             }),
@@ -247,5 +249,27 @@ describe('createProblemFormView: the read mode and the write mode', () => {
         expect(Object.keys(listeners)).toEqual([]);
         jest.advanceTimersByTime(READ_MODE_IDLE_MS);
         expect(view.isShown()).toBe(false);
+    });
+});
+
+describe('a program which cannot be written (a lesson with answers to write)', () => {
+    test('stays in the read mode when the editor gets the focus or a press, until it can be written', () => {
+        const state = { readOnly: true };
+        const { editor, listeners } = fakeEditor(CODE, { value: true });
+        const view = createProblemFormView(
+            editor,
+            { Range },
+            () => true,
+            () => {},
+            () => state.readOnly,
+        );
+        view.sync();
+        listeners.focus();
+        listeners.mouseDown();
+        expect(view.isShown()).toBe(true);
+        state.readOnly = false;
+        listeners.focus();
+        expect(view.isShown()).toBe(false);
+        view.dispose();
     });
 });

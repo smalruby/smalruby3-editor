@@ -23,6 +23,10 @@ import KoshienPracticeGameButton from '../koshien-practice-game-button/koshien-p
 // === Smalruby: Start of studuino write button ===
 import StuduinoWriteButton from '../studuino-write-button/studuino-write-button.jsx';
 // === Smalruby: End of studuino write button ===
+// === Smalruby: Start of lesson mode ===
+import LessonControls from '../lesson-answer/lesson-controls.jsx';
+import {useLessonProgram} from '../../lib/lessons/answer-problems/lesson-program.js';
+// === Smalruby: End of lesson mode ===
 import {getStageDimensions} from '../../lib/screen-utils';
 import {STAGE_SIZE_MODES} from '../../lib/layout-constants';
 
@@ -139,6 +143,9 @@ const StageHeaderComponent = function (props) {
         onShowThumbnailError
     } = props;
     const intl = useIntl();
+    // === Smalruby: Start of lesson mode ===
+    const lessonProgram = useLessonProgram();
+    // === Smalruby: End of lesson mode ===
 
     let header = null;
 
@@ -282,6 +289,17 @@ const StageHeaderComponent = function (props) {
                 </Box>
             </Box>
         );
+    // === Smalruby: Start of lesson mode ===
+    // The answers of a lesson are in the right column: only the flag and the stop button
+    } else if (lessonProgram) {
+        header = (
+            <Box className={styles.stageHeaderWrapper}>
+                <Box className={classNames(styles.stageMenuWrapper, {[styles.asHighAsTabs]: asHighAsTabs})}>
+                    <LessonControls lesson={lessonProgram} vm={vm} />
+                </Box>
+            </Box>
+        );
+    // === Smalruby: End of lesson mode ===
     } else {
         const stageControls =
             isPlayerOnly ? (

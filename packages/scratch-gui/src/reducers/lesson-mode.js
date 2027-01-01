@@ -4,7 +4,7 @@
 // チャレンジを開く流れ（containers/lesson-mode.jsx が進める）:
 //   startChallenge(id) → pendingChallengeId に入る → 新しい作品（変更があれば確認）
 //   → setup を適用 → openChallenge(id) でレッスンモードに入る
-import { findChallenge, isAnswerHidden } from '../lib/lessons/courses';
+import { LANGUAGES, findChallenge, isAnswerHidden } from '../lib/lessons/courses';
 import { nextHintPage, prevHintPage, visibleHintPages } from '../lib/lessons/hint-pages';
 import {
     emptyProgress,
@@ -42,6 +42,7 @@ const MARK_CHALLENGE_COMPLETED = 'scratch-gui/lesson-mode/MARK_CHALLENGE_COMPLET
 const RELOAD_PROGRESS = 'scratch-gui/lesson-mode/RELOAD_PROGRESS';
 const CLEAR_PROGRESS = 'scratch-gui/lesson-mode/CLEAR_PROGRESS';
 const REQUEST_PROGRESS_SEND = 'scratch-gui/lesson-mode/REQUEST_PROGRESS_SEND';
+const KEEP_JAPANESE_TAB = 'scratch-gui/lesson-mode/KEEP_JAPANESE_TAB';
 const DISMISS_COMPLETED = 'scratch-gui/lesson-mode/DISMISS_COMPLETED';
 const HIDE_COMPLETED = 'scratch-gui/lesson-mode/HIDE_COMPLETED';
 const SHOW_COMPLETED = 'scratch-gui/lesson-mode/SHOW_COMPLETED';
@@ -84,11 +85,11 @@ const hintPageCount = (found) => found.challenge.steps.length + (hasLastResort(f
 /**
  * チャレンジを始めたら、ヒントの 1 ページ目を自動で開くか。ヒントのあるチャレンジは全部開く（ヒントを表示した
  * まま操作することに気づかない子が多いため・#2129 の Q1）。読むときに邪魔なら「－」で小さくする。
- * ヒントの無いチャレンジは開かない。
+ * ヒントの無いチャレンジは開かない。答えを書く問題も開かない（先に自分で考える。困ったら、課題バーの「ヒント」で開く）。
  * @param {{lesson: object, challenge: object}} found - findChallenge の結果。
  * @returns {boolean} 自動で開くか。
  */
-const autoOpensHint = (found) => hintPageCount(found) > 0;
+const autoOpensHint = (found) => hintPageCount(found) > 0 && !found.challenge.answerProblem;
 
 const closedState = {
     courseId: null,
@@ -163,6 +164,11 @@ const initialState = {
     libraryAssignmentOnly: false,
     // 最後に課題から開いた課題のチャレンジ id（#2300）。「おさらい」の「課題にもどる」の行き先。レッスンを閉じても消さない
     lastAssignmentChallengeId: null,
+    // このページで最後に開いた、日本語のコース。レッスンをおえても・ほかのコースを開いても消さない。日本語でない表示でも、
+    // 日本語タブを出し続けるため（lib/lessons/japanese-tab-offered.js）。端末には残さない
+    openedJapaneseCourseId: null,
+    // 日本語でない表示で日本語タブが消えるときに、ルビーにできない書きかけがあったか。あれば、このページでは出し続ける
+    isJapaneseTabKept: false,
     // メッシュにつながっているか（containers/lesson-mode.jsx が VM のイベントから入れる。画面の中だけの一時的な状態で、
     // 保存しない）。ヒントの「メッシュにつなごう」「役を決めよう」を飛ばすのに使う。レッスンを閉じても消さない
     // （メッシュの接続はチャレンジを変えても続くため）
@@ -297,6 +303,8 @@ const reducer = function (state, action) {
                 lastAssignmentChallengeId: fromAssignment
                     ? found.challenge.id
                     : state.lastAssignmentChallengeId || null,
+                openedJapaneseCourseId:
+                    found.course.language === LANGUAGES.DNCL ? found.course.id : state.openedJapaneseCourseId || null,
                 ...hintState,
                 hintSession: (state.hintSession || 0) + 1,
                 hintSpotlight,
@@ -497,6 +505,8 @@ const reducer = function (state, action) {
                 completedHidden: false,
             };
         }
+        case KEEP_JAPANESE_TAB:
+            return state.isJapaneseTabKept ? state : { ...state, isJapaneseTabKept: true };
         case REQUEST_PROGRESS_SEND:
             return { ...state, progressSendRequest: (state.progressSendRequest || 0) + 1 };
         case RELOAD_PROGRESS: {
@@ -534,6 +544,9 @@ const startChallenge = (
     role,
     roleSource,
 });
+
+/** 日本語でない表示でも、このページでは日本語タブを出し続ける（ルビーにできない書きかけを失わないため）。 */
+const keepJapaneseTab = () => ({ type: KEEP_JAPANESE_TAB });
 
 /** 「保存しますか」で取りやめたときなど、開こうとしていたチャレンジを取り消す。 */
 const cancelStartChallenge = () => ({ type: CANCEL_START_CHALLENGE });
@@ -824,8 +837,10 @@ export {
     prevHint,
     markChallengeCompleted,
     reloadProgress,
+    CLEAR_PROGRESS,
     clearProgress,
     requestProgressSend,
+    keepJapaneseTab,
     dismissCompleted,
     hideCompleted,
     showCompleted,

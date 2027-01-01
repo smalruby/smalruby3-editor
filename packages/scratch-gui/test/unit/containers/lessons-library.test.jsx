@@ -345,3 +345,38 @@ describe('LessonsLibrary container: reopened during a challenge (#3386)', () => 
         expect(getByTestId(`lessons-library-challenge-${CHALLENGE_ID}`)).toHaveAttribute('data-current', 'true');
     });
 });
+
+// 日本語専用のコース（A33）。renderUnconnected の表示は英語
+describe('LessonsLibrary container: the Japanese courses in English', () => {
+    const TAB = 'lessons-library-tab-dncl';
+    const TRACE = 'lessons-library-course-trace-table';
+    const lessonOf = (courseId, challengeId) => normalizeAssignmentLesson({ courseId, challengeIds: [challengeId] });
+
+    test('are not in the library, nor with an assignment of another course', () => {
+        expect(renderUnconnected().queryByTestId(TAB)).toBeNull();
+        const lesson = lessonOf('chat-wo-tsukurou', 'chat-l1-ask-answer');
+        expect(renderUnconnected({ lesson }).queryByTestId(TAB)).toBeNull();
+    });
+
+    test('the course of the assignment is, and the other Japanese course is not', () => {
+        const lesson = lessonOf('trace-table', 'trace-table-l1-table');
+        const { getByTestId, queryByTestId } = renderUnconnected({ lesson });
+        fireEvent.click(getByTestId(TAB));
+        expect(getByTestId(TRACE)).toBeInTheDocument();
+        expect(queryByTestId('lessons-library-course-array-index')).toBeNull();
+    });
+
+    test('so is the course of the URL, of the open challenge and the one opened before', () => {
+        const challenge = 'trace-table-l1-table';
+        [
+            { focusChallengeId: challenge, focusTarget: 'lesson' },
+            { currentChallengeId: challenge },
+            { openedJapaneseCourseId: 'trace-table' },
+        ].forEach((props) => {
+            const { getByTestId, unmount } = renderUnconnected(props);
+            fireEvent.click(getByTestId(TAB));
+            expect(getByTestId(TRACE)).toBeInTheDocument();
+            unmount();
+        });
+    });
+});

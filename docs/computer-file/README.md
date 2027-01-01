@@ -106,6 +106,13 @@ upstream のファイルを変える理由は [ADR 0009](../adr/0009-open-and-sa
   `rubyCode` が modified のまま変わったら数える）。書く前に Ruby をブロックへ変え、誤りがあれば画面を出さずに見送り「変更あり」を残す（F2）。
   変えると Ruby の「変更あり」が消え、Ruby タブを離れるときの変換が走らないが、モジュールをほかのスプライトへ写すのは変換の HOC（`ruby-to-blocks-converter-hoc.jsx`）が apply のあとに行う（v2・`syncModules`）。
   書き終えて変更が無ければ、ページを閉じるときの確かめを出さない（`projectChanged` を戻す）。
+- **読み込みのあいだは書かない**: 作品の読み込みを始めてから終わるまで（失敗したら、前の作品に戻し終えるまで）、自動保存も「直ちに保存」も書かない。
+  VM は読み込みの始めに空になるが、世代が進むのは終わりなので、世代を比べるだけでは空の作品を書いてしまう。
+  読み込みは必ず `project-loader-utils.js` の `holdSavingWhile` を通す。前の作品に戻ったときに変更が残っていれば、そこから 30 秒で保存する。
+- **レッスンで次のチャレンジへ移るとき**: 確認を出さずに、保存していない変更をファイルに書いてから移る（`save-before-replace.js`）。
+  待つのは中身を取るまで（長くても 5 秒）で、書くのは裏で続く。書く前の確かめ（許可・更新時刻）は自動保存と同じ。
+  書けなければ「ファイルに保存できませんでした。」（`computerFileSaveFailed`）を出し、作品が差しかわっても閉じない。
+  読めない行があれば、いまのブロックを保存し、変換できなかったことを知らせる。
 - **エラーの印を消す**: 自動保存・直ちに保存・Ctrl+S でコードがエラーなしでブロックに変わったら（`rubyCode` の modified が、コードはそのままで外れたら）、
   Ruby タブ・日本語タブは、タブを離れるときの変換が成功したときと同じくエラーの印（`smalruby` の marker）とエラーの吹き出しを消す
   （`isConvertedToBlocks`・`ruby-tab/marker-navigation.js`。フォーカスは動かさない。緑の旗でブロックに変わったときも同じ）。誤りがあって見送った自動保存では、印を付けも消しもしない。
@@ -131,7 +138,7 @@ upstream のファイルを変える理由は [ADR 0009](../adr/0009-open-and-sa
   読み込みを始めるときに番号札（ticket）を取り、「その札のあとに出た最初の PROJECT_LOADED で、ほかの読み込みが始まっていない」ときだけつなぐ。
 - `loadProjectWithChecks`（`project-loader-utils.js`）は、失敗すると前の作品を `vm.loadProject` で読み直す。このときも PROJECT_LOADED が出て
   保存先が外れるので、失敗のときは前の保存先に戻す（A8）。
-- `vm.loadProject` を直接呼ぶ場所: `vm-manager-hoc.jsx`（新規・URL）・`use-teacher-submissions.js`（先生が提出物を開く）。
+- `loadProjectWithChecks` を通らない場所: `vm-manager-hoc.jsx`（新規・URL。`holdSavingWhile`）・`use-teacher-submissions.js`（先生が提出物を開く。`loadProjectOrRestore`）。
   どちらも名乗らないので `none` になる（A1・A16）。
 
 ## 保存先（save target）の決まり
@@ -203,7 +210,7 @@ upstream のファイルを変える理由は [ADR 0009](../adr/0009-open-and-sa
 | B4 | 「直ちに保存」の連打、Ctrl+S と自動保存が重なる | 書きこみは 1 本ずつ。最後の中身が残る。ファイルが壊れない |
 | B5 | 同じファイルを別のタブでも開いて保存 | 書く前にファイルの更新時刻を比べ、こちらが最後に読んだ・書いた時刻と違えば自動保存を止めて知らせる。✕ 相手の保存を黙って消す |
 | B6 | ほかのアプリがファイルを変えた・消した・名前を変えた | B5 と同じく止めて知らせる。消えたときは「コンピューターに保存する」へ案内する。作品は失わない |
-| B7 | 作品の読み込み中（loading の状態） | 自動保存しない |
+| B7 | 作品の読み込み中（`loadingState` が変わらない入口も含む）に、30 秒の時計が鳴る・タブが隠れる | 書かない。✕ スプライトもステージも無い作品を A に書く |
 | B8 | タブが隠れた・閉じる | 隠れたときに保存する。閉じるときは、変更があればいまの確かめを出す |
 | B9 | 自動保存が失敗したあとに編集 | 失敗の知らせが残り、黙って何度も失敗しない |
 | B10 | ブロックのコメントがある作品を開いて、何もしない | 「変更あり」にならず、自動保存しない。開いたあとに押してから編集すれば、変更として数える |
@@ -265,6 +272,7 @@ upstream のファイルを変える理由は [ADR 0009](../adr/0009-open-and-sa
 | `packages/scratch-gui/src/containers/project-save-shortcut.jsx` | Ctrl+S / ⌘S を受ける（何も描かない。`menu-bar.jsx` に置く） |
 | `packages/scratch-gui/src/lib/computer-file-autosave.js` | 自動保存の時機（変更が止まってから 30 秒・タブが隠れたとき）と、止めたときの知らせ |
 | `packages/scratch-gui/src/containers/computer-file-auto-save.jsx` | 自動保存をつなぐ（Ruby を画面を出さずにブロックへ変えてから書く。何も描かない。`gui.jsx` に置く） |
+| `packages/scratch-gui/src/lib/save-before-replace.js` | 作品が差しかわる前の保存。保存する側（ドライブ・パソコンのファイル）が名乗り出て、レッスンが呼ぶ |
 | `packages/scratch-gui/src/lib/computer-file-prompts.js` | 知らせと問いを画面の受け手に渡す（知らせの種類 → アラートの id。受け手がいなければ何も出さず、上書きもしない） |
 | `packages/scratch-gui/src/containers/computer-file-prompts.jsx` | 知らせ（注意のアラート）と上書きの問い（確認のダイアログ）の受け手。`gui.jsx` に置く |
 | `packages/scratch-gui/src/components/computer-file-alert-text/` | 知らせ（注意のアラート）の文。スマホの画面では、ドロワーにある項目の名前を指す文に差しかえる（`computerFileAlertMessage`） |

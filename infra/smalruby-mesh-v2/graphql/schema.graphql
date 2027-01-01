@@ -35,6 +35,16 @@ type Node {
   pollingIntervalSeconds: Int  # NEW: ポーリング間隔（useWebSocket=false の場合のみ）
 }
 
+# つながっている端末（listConnectedNodesByDomain・issue #5762）
+type ConnectedNode {
+  id: ID!                         # ノード ID（ホストは Group.hostId）
+  groupId: ID!
+  domain: String!
+  isHost: Boolean!                # true: ホスト / false: メンバー
+  secondsSinceHeartbeat: Int!     # 最後の heartbeat からの秒数（サーバーの時計で計算）
+  heartbeatIntervalSeconds: Int!  # この端末が heartbeat を送る間隔（ホストとメンバーで違う）
+}
+
 # メッセージの包括的な型
 # 単一のSubscriptionですべてのメッセージタイプを受け取るために使用
 # 各Mutationは該当するフィールドのみを設定する
@@ -146,6 +156,11 @@ type Query {
 
   # グループ内の全Node取得
   listNodesInGroup(groupId: ID!, domain: String!): [Node!]!
+
+  # ドメインの全部のグループの、つながっている端末（ホストを含む）
+  # heartbeat が間隔の 2.5 倍を超えて届かない端末と、生きていないグループの端末は入らない。
+  # 行が多くて読み切れないときは、一部だけを返さずに TooManyItems のエラーにする
+  listConnectedNodesByDomain(domain: String!): [ConnectedNode!]!
 
   # グループ名のプレフィックスで全ドメイン横断検索
   # namePrefix: hostIdの先頭数文字（16進数小文字）

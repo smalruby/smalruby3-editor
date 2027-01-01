@@ -31,6 +31,8 @@ const SEO = require('./seo-monthly');
 const R = require('./recheck');
 const TI = require('./task-issues');
 
+const { outsideSummary } = require('./outside-text');
+
 const execFileP = promisify(execFile);
 
 /** タスクを同時にいくつ走らせるか（Issue の worker とは別に数える） */
@@ -242,7 +244,7 @@ async function runDetachedWorker(p, deps) {
         // blocked で人間を待つ口（モニターの「止まっている worker」・#2387）
         blocked: p.state && p.state.blockedHub ? p.state.blockedHub.channel(0, phase, `autopilot-${key}`) : undefined,
     });
-    if (!res.ok) return { ok: false, reason: res.reason, cwd };
+    if (!res.ok) return { ok: false, reason: res.outside ? `${res.reason}（${outsideSummary(res.outside)}）。ホストで続ける` : res.reason, cwd };
     const parsed = (deps.readResultFile || readResultFile)(resultFile);
     if (!parsed.ok) return { ok: false, reason: parsed.errors.join('; '), cwd };
     return { ok: true, result: parsed.result, cwd };

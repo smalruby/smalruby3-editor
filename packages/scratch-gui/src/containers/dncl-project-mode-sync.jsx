@@ -12,7 +12,7 @@ import PropTypes from 'prop-types';
 import { useEffect, useRef } from 'react';
 import { connect } from 'react-redux';
 import { hasJapaneseModeMark, setJapaneseModeMark, shouldOpenJapaneseTab } from '../lib/dncl/dncl-project-mark';
-import { isJapaneseLocale } from '../lib/locale-utils';
+import { isJapaneseTabOffered } from '../lib/lessons/japanese-tab-offered';
 import { isStuduinoModeSettings } from '../lib/studuino-mode';
 import { activateTab, JAPANESE_TAB_INDEX } from '../reducers/editor-tab';
 import { getLessonDnclModeAllowed } from '../reducers/lesson-mode';
@@ -107,7 +107,7 @@ DnclProjectModeSync.propTypes = {
 
 const mapStateToProps = (state) => ({
     dnclMode: Boolean(state.scratchGui.dnclMode && state.scratchGui.dnclMode.dnclMode),
-    japaneseAvailable: isJapaneseLocale(state.locales.locale),
+    japaneseAvailable: isJapaneseTabOffered(state),
     // Studuino モードは VM から読むので、ここではレッスンだけ（containers/gui.jsx の japaneseTabLocked のうち）
     japaneseLocked: !getLessonDnclModeAllowed(state),
     japaneseTabActive: state.scratchGui.editorTab.activeTabIndex === JAPANESE_TAB_INDEX,

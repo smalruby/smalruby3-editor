@@ -345,16 +345,18 @@ const LessonTaskBar = ({
                         {intl.formatMessage(messages.partNames)}
                     </button>
                 )}
-                <button
-                    type="button"
-                    className={hintNudge ? styles.buttonNudge : styles.button}
-                    data-testid="lesson-task-bar-hint"
-                    data-nudge={hintNudge ? 'true' : 'false'}
-                    disabled={!hintAvailable}
-                    onClick={onHint}
-                >
-                    {intl.formatMessage(messages.hint)}
-                </button>
+                {onHint && (
+                    <button
+                        type="button"
+                        className={hintNudge ? styles.buttonNudge : styles.button}
+                        data-testid="lesson-task-bar-hint"
+                        data-nudge={hintNudge ? 'true' : 'false'}
+                        disabled={!hintAvailable}
+                        onClick={onHint}
+                    >
+                        {intl.formatMessage(messages.hint)}
+                    </button>
+                )}
                 <button
                     type="button"
                     className={styles.buttonPrimary}
@@ -431,7 +433,8 @@ LessonTaskBar.propTypes = {
     menuOpen: PropTypes.bool,
     // レッスンをおえる（レッスンから出て、いつもの画面にもどる。レッスン表は開かない）。無ければボタンを出さない
     onEnd: PropTypes.func,
-    onHint: PropTypes.func.isRequired,
+    // ヒントの吹き出しを出す・閉じる。無ければボタンを出さない（答えを書く問題）
+    onHint: PropTypes.func,
     // タップで開いた全文のパネルが閉じたとき（クイズのある「できた！」を出し直す）
     onCloseFullText: PropTypes.func,
     // タップで全文のパネルを開くとき（ヒントの吹き出し・「できた！」を閉じる）

@@ -5,7 +5,7 @@ description: autopilot の worker を止めて、人間と対話するセッシ�
 
 # takeover-worker — worker を止めてセッションで引き取り、人間のレビュー待ちまで進める
 
-worker では進めにくい Issue（headful の Playwright と人間のログインが要るもの・人間がセッションで一緒に確かめたいもの）を、
+worker では進めにくい Issue（人間がセッションで一緒に確かめたいものなど）を、
 動いている worker から**セッションの AI** が引き取り、実装・敵対的レビュー・直しまで済ませて、
 autopilot が正しく拾える「人間のレビュー待ち」の形に戻す。
 
@@ -129,11 +129,10 @@ bin/bot-gh pr edit <PR> --repo smalruby/smalruby3-editor --remove-label "🙋 HI
 ### 6. 画面で確かめる（要るとき）【AI】【人間】
 
 - 【AI】PR のプレビューの URL を取る: `tools/autopilot/bin/preview-status --pr <PR>`。
-- 【AI】Playwright MCP（`playwright-host`・ホストの Chrome・headful）で開く。手順は `.claude/rules/scratch-gui/e2e-test.md`。
+- 【AI】headless の chromium で開く（`tools/autopilot/bin/pw-check`。手順は `.claude/rules/scratch-gui/e2e-test.md`）。撮った画面を人間に見せる。
   スマホは横長 844×390 で見る。
-- 【人間】ログイン（Google・Microsoft など）は人間がする。AI はログインの画面で止まって頼む。
-- ホストの Chrome がほかのセッションで使われているときは、コンテナの headless chromium と dev server で代わりに確かめてよい
-  （`tools/autopilot/bin/pw-check`。dev server は `tools/autopilot/bin/dev-server start` / `stop`）。
+- 本物のログイン（Google・Microsoft など）・音が要る確認は、コンテナではできない。指示書でホストの Claude に頼む（`.claude/rules/host-handoff.md`）。
+- プレビューで足りないときは、コンテナの dev server を使う（`tools/autopilot/bin/dev-server start` / `stop`）。
   終わったら `tools/autopilot/bin/cleanup-leftovers` で自分のものを止める。
 
 ### 7. 敵対的レビューと直し【AI】
