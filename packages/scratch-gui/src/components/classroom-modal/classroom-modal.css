@@ -7414,6 +7414,10 @@ $seat-tile-min: 36px;
     min-height: 0;
 }
 
+.board-side .board-header {
+    margin-bottom: 0;
+}
+
 /* 見出しの行の「授業日」。行の日付の列の上に置く。 */
 .board-header-date {
     margin-left: auto;

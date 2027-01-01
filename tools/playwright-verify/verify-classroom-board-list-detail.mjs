@@ -66,7 +66,13 @@ const run = async (locale) => {
         log.push(`${ok ? 'PASS' : 'FAIL'} [${locale}] ${name} ${detail}`);
         if (!ok) failures.push(`[${locale}] ${name}`);
     };
-    const ctx = await browser.newContext({ viewport: { width: 1300, height: 600 }, locale: 'ja-JP' });
+    // HeadlessChrome の UA は、react-modal が Safari と見分けて Tab を自前で動かすので、ふつうの Chrome の UA にする。
+    const userAgent = (await (await browser.newContext()).newPage().then(async (probe) => {
+        const ua = await probe.evaluate(() => navigator.userAgent);
+        await probe.context().close();
+        return ua;
+    })).replace('HeadlessChrome', 'Chrome');
+    const ctx = await browser.newContext({ viewport: { width: 1300, height: 600 }, locale: 'ja-JP', userAgent });
     const page = await ctx.newPage();
     page.setDefaultTimeout(15000);
     page.on('pageerror', (e) => record('no page error', false, e.message));
@@ -304,10 +310,13 @@ const run = async (locale) => {
     await page.waitForTimeout(500);
     await page.$eval(tid('classroom-teacher-menu-button'), (el) => el.click());
     await page.waitForTimeout(300);
-    const back = page.locator('[data-testid^="classroom-teacher-menu-"]').nth(1);
-    await back.evaluate((el) => el.click());
-    await page.waitForTimeout(1500);
-    log.push(`INFO [${locale}] after hide and show: ${JSON.stringify(await pane())}`);
+    await page.$eval(tid('classroom-teacher-menu-resume'), (el) => el.click());
+    await page.waitForSelector(tid('classroom-board-pane'));
+    await page.waitForTimeout(600);
+    p = await pane();
+    record('hidden and shown again: the same one', p.detail === 'c3' || p.detail === 'c1', JSON.stringify(p));
+    // 一覧を読み直す（クラス一覧から入り直す）と、消えた課題は無く、自動で決めた課題が出る。
+    await click('classroom-close-row-close').catch(() => {});
 
     // ログイン切れ。
     if (await page.$(tid('classroom-board-row-toggle-c2'))) {
