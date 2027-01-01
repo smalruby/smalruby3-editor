@@ -1,6 +1,6 @@
 # 先生: クラスの設定・このクラスで使う AI
 
-- **前の画面**: [クラス一覧](teacher-class-list.md)のカードの［⚙ 設定］・クラスの中のタブの行の［⚙ クラスの設定］
+- **前の画面**: [クラス一覧](teacher-class-list.md)のカードの［⚙ 設定］・クラスの中の、ヘッダーの右の［⚙ クラスの設定］（1023px 以下はタブの行）
 - **部品**: `teacher-class-list.jsx`・`class-ai-settings.jsx`・`class-ai-student-preview.jsx`・`class-play-share-setting.jsx`（`packages/scratch-gui/src/components/classroom-modal/`）
 - **画像の撮り直し**: `DOCS_SHOTS=1 node tools/playwright-verify/verify-class-ai-settings-viewport.mjs` と、アーカイブの確認は `verify-classroom-undoable-actions.mjs`
 

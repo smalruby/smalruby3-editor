@@ -34,6 +34,18 @@ const formatClassLabel = (group, intl) => {
 };
 
 /**
+ * The class in the purple header of class management (#5832): the name, and the part that tells the classes
+ * apart — the section, or the school year for a class without one. The name is cut first when it is long.
+ * @param {object} group - class summary ({name, year, section})
+ * @param {object} intl - react-intl object
+ * @returns {{name: string, detail: string}} e.g. {name: '技術', detail: '2年1組'}
+ */
+const headerClassLabelParts = (group, intl) => ({
+    name: group.name,
+    detail: group.section || formatSchoolYear(intl, group.year),
+});
+
+/**
  * Student-facing class name. Pre-v2 (develop) sessions have no classYear —
  * show the stored className unchanged for compatibility.
  * @param {string} className - class name from join/lookup
@@ -121,6 +133,7 @@ export {
     formatClassLabel,
     formatSchoolYear,
     formatStudentClassName,
+    headerClassLabelParts,
     studentClassYearOf,
     teacherEmailFromToken,
     teacherIdFromToken,

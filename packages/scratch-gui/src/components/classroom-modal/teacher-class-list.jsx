@@ -11,7 +11,6 @@ import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 import { useStandardIndex } from '../../containers/use-standard-source.js';
-import { formatClassLabel } from '../../lib/classroom-class-label.js';
 import { nextLessonFor, undecidedLessonCountFor } from '../../lib/classroom-class-list-summary.js';
 import {
     buildAiSettingsUpdate,
@@ -36,7 +35,7 @@ import ErrorDisplay from './error-display.jsx';
 import { googleImportMessages } from './google-import-messages.js';
 import { standardAssignMessages } from './standard-assign-messages.js';
 import SuggestionBanner from './suggestion-banner.jsx';
-import { breadcrumbMessages } from './teacher-breadcrumbs.jsx';
+import { breadcrumbMessages, classCrumb } from './teacher-breadcrumbs.jsx';
 import ClassCard, { ArchiveClassDialog } from './teacher-class-card.jsx';
 import { classTabMessages } from './teacher-class-tabs.jsx';
 import { closeRowMessages } from './teacher-close-row.jsx';
@@ -840,7 +839,7 @@ const TeacherClassList = ({
                 breadcrumbs={[
                     classListCrumb,
                     {
-                        label: formatClassLabel(settingsGroup, intl),
+                        ...classCrumb(settingsGroup, intl),
                         onClick: handleOpenSettingsGroup,
                         testId: 'classroom-breadcrumb-assignments',
                     },

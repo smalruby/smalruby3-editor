@@ -9,6 +9,9 @@
  *
  * キーボード: Tab で入るのは選ばれたタブだけ（ほかは tabIndex=-1・ロービング）。左右の矢印・
  * Home・End で同じ並びのタブへフォーカスを動かし、Enter / Space で選ぶ（手動で選ぶ方式）。
+ * 選ばれたタブが無い画面（クラスの設定）では、並びの先頭に `focusable` を渡して Tab で入れるようにする。
+ * 押せない（`disabled`）あいだは、選ばれたタブも tabIndex=-1 にする。react-modal は Safari のとき Tab の行き先を
+ * 自分で決め、`tabindex="0"` なら押せないボタンも数えるので、残すとその手前でフォーカスが止まる。
  * 矢印で選ぶまで動かさないのは、タブを選ぶとメンバーの取得などが始まる画面があるため。
  */
 import classNames from 'classnames';
@@ -37,7 +40,16 @@ const nextTabIndex = (key, index, count) => {
     return (index + step + count) % count;
 };
 
-const ClassroomTab = ({ children, dataTab, dataTestId, selected, onClick }) => {
+const ClassroomTab = ({
+    children,
+    dataTab,
+    dataTestId,
+    disabled = false,
+    focusable = false,
+    onPrimary = false,
+    selected,
+    onClick,
+}) => {
     const handleKeyDown = useCallback((event) => {
         const list = event.currentTarget.closest('[role="tablist"]');
         if (!list) return;
@@ -51,11 +63,16 @@ const ClassroomTab = ({ children, dataTab, dataTestId, selected, onClick }) => {
     return (
         <button
             aria-selected={selected}
-            className={classNames(styles.tab, { [styles.tabSelected]: selected })}
+            className={classNames(
+                onPrimary
+                    ? [styles.tabOnPrimary, selected && styles.tabOnPrimarySelected]
+                    : [styles.tab, selected && styles.tabSelected],
+            )}
             data-tab={dataTab}
             data-testid={dataTestId}
+            disabled={disabled}
             role="tab"
-            tabIndex={selected ? 0 : -1}
+            tabIndex={!disabled && (selected || focusable) ? 0 : -1}
             type="button"
             onClick={onClick}
             onKeyDown={handleKeyDown}
@@ -70,6 +87,11 @@ ClassroomTab.propTypes = {
     /** `onClick` の側で `event.currentTarget.dataset.tab` から選んだタブを読むときに使う。 */
     dataTab: PropTypes.string,
     dataTestId: PropTypes.string,
+    disabled: PropTypes.bool,
+    /** 選ばれたタブが無い並びで、Tab で入るタブ（先頭）にする。 */
+    focusable: PropTypes.bool,
+    /** 紫の帯（`$color-primary`）の上の形にする。 */
+    onPrimary: PropTypes.bool,
     selected: PropTypes.bool,
     onClick: PropTypes.func,
 };

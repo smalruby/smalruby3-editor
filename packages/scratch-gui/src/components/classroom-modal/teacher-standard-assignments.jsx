@@ -36,6 +36,7 @@ import {
 } from '../../lib/classroom-standard-messages.js';
 import { loadStandardSchool, saveStandardSchool } from '../../lib/classroom-standard-school-storage.js';
 import { tabLockMessages } from '../../lib/classroom-tab-lock.js';
+import { useHideStore, useKeptState } from '../../lib/kept-state.js';
 import { COURSES } from '../../lib/lessons/courses.js';
 import { joinMeta } from '../../lib/text-separator.js';
 import ClassroomButton from './classroom-button.jsx';
@@ -297,7 +298,23 @@ const seriesMeta = (intl, { schoolType, schoolYear, version }) =>
         ].filter(Boolean),
     );
 
-const TeacherStandardAssignments = ({ baseUrl, classrooms, fetchFn, isLoading, onCancel, onCreate }) => {
+const noop = () => {};
+const runNow = (job) => job();
+
+const TeacherStandardAssignments = ({
+    baseUrl,
+    classrooms,
+    fetchFn,
+    groupId = '',
+    isLoading,
+    isMaking = false,
+    lastResult = null,
+    screenMemory = null,
+    onCancel,
+    onClearLastResult = noop,
+    onCreate,
+    onRun = runNow,
+}) => {
     const intl = useIntl();
     const base = useMemo(() => baseUrl || defaultBaseUrl(), [baseUrl]);
     const doFetch = fetchFn || ((url) => fetch(url));
@@ -305,15 +322,17 @@ const TeacherStandardAssignments = ({ baseUrl, classrooms, fetchFn, isLoading, o
     const [indexFailed, setIndexFailed] = useState(false);
     const [school, setSchool] = useState('all');
     // 右の枠に出す課題。先生が行を押すまでは null で、一覧のいちばん上の課題を出す。
-    const [pickedId, setPickedId] = useState(null);
-    const [checked, setChecked] = useState([]);
+    // 選んだものは、クラス管理を隠して戻しても残す（作っている途中に隠せる・#5912）。
+    const kept = useHideStore(screenMemory, `standard-assignments:${groupId}`);
+    const [pickedId, setPickedId] = useKeptState(kept, 'pickedId', null);
+    const [checked, setChecked] = useKeptState(kept, 'checked', []);
     // 単元の見出しのチェックで外した作成済みの時間（#3432。件数の文と作ったあとの知らせに出す）。
-    const [skipped, setSkipped] = useState([]);
+    const [skipped, setSkipped] = useKeptState(kept, 'skipped', []);
     const [details, setDetails] = useState({});
-    const [preparing, setPreparing] = useState(false);
-    const [prepareFailed, setPrepareFailed] = useState(false);
+    // 作れなかったわけ。隠しているあいだに終わっても分かるように、container が持つ（#5912）。
+    const prepareFailed = !!(lastResult && lastResult.failed);
     // 別のタブが作っているので、作らなかった（失敗ではない・#5457）。もう一度押すまで出す。
-    const [busyInAnotherTab, setBusyInAnotherTab] = useState(false);
+    const busyInAnotherTab = !!(lastResult && lastResult.busy);
     // チェックした中に作成済みの時間があるときの確認のダイアログ（#3467）。
     const [confirming, setConfirming] = useState(false);
 
@@ -341,10 +360,13 @@ const TeacherStandardAssignments = ({ baseUrl, classrooms, fetchFn, isLoading, o
     const createdCounts = useMemo(() => standardCreatedCounts(classrooms, index), [classrooms, index]);
     // チェックしたあとで作成済みになった時間（一覧が遅れて届いた・途中まで作って止まった）は、先生がもう 1 つ
     // 作ると決めたものではないので、チェックを外す（#5416）。
-    const knownCountsRef = useRef(createdCounts);
+    // 見比べるのは目録が届いてから。隠して戻したときは、隠す前の数と見比べる（先生が、もう 1 つ作ると決めて
+    // チェックした作成済みの時間を外さないように）。
+    const [knownCounts, setKnownCounts] = useKeptState(kept, 'knownCounts', null);
     useEffect(() => {
-        const known = knownCountsRef.current;
-        knownCountsRef.current = createdCounts;
+        if (!index) return;
+        const known = knownCounts || createdCounts;
+        setKnownCounts(createdCounts);
         const found = checked.filter((id) => createdCounts[id] && !known[id]);
         if (found.length === 0) return;
         setChecked((prev) => prev.filter((id) => !found.includes(id)));
@@ -452,41 +474,39 @@ const TeacherStandardAssignments = ({ baseUrl, classrooms, fetchFn, isLoading, o
     const currentCreated = current ? createdCounts[current.item.id] || 0 : 0;
     // チェックした中の作成済みの時間（#3467。作る前に確かめる）。
     const checkedCreated = checked.filter((id) => createdCounts[id] > 0);
-    const createChecked = useCallback(async () => {
-        if (!index || targetIds.length === 0 || preparing || isLoading) return;
-        setPreparing(true);
-        setPrepareFailed(false);
-        let creations;
-        try {
-            creations = await buildStandardCreations({
-                index,
-                ids: targetIds,
-                baseUrl: base,
-                messages: standardTextMessages(intl),
-                courses: COURSES,
-                fetchFn: doFetch,
-            });
-        } catch (err) {
-            setPrepareFailed(true);
-            setPreparing(false);
-            return;
-        }
-        setPreparing(false);
-        const result = await onCreate(creations, { skipped: skippedCount, again: checkedCreated, index });
-        if (result && result.busy) setBusyInAnotherTab(true);
-    }, [index, targetIds, checkedCreated, skippedCount, preparing, isLoading, base, intl, onCreate]);
+    const busy = isLoading || isMaking;
+    // ファイルを読むところから作り終わるまでが、1 つの作業（`onRun`）。
+    const createChecked = useCallback(() => {
+        if (!index || targetIds.length === 0 || busy) return;
+        onRun(async () => {
+            let creations;
+            try {
+                creations = await buildStandardCreations({
+                    index,
+                    ids: targetIds,
+                    baseUrl: base,
+                    messages: standardTextMessages(intl),
+                    courses: COURSES,
+                    fetchFn: doFetch,
+                });
+            } catch (err) {
+                return { failed: true };
+            }
+            return onCreate(creations, { skipped: skippedCount, again: checkedCreated, index });
+        });
+    }, [index, targetIds, checkedCreated, skippedCount, busy, base, intl, onCreate, onRun]);
     const handleSubmit = useCallback(
         (e) => {
             e.preventDefault();
-            if (!index || targetIds.length === 0 || preparing || isLoading) return;
-            setBusyInAnotherTab(false);
+            if (!index || targetIds.length === 0 || busy) return;
+            onClearLastResult();
             if (checkedCreated.length > 0) {
                 setConfirming(true);
                 return;
             }
             createChecked();
         },
-        [index, targetIds, checkedCreated, preparing, isLoading, createChecked],
+        [index, targetIds, checkedCreated, busy, createChecked, onClearLastResult],
     );
     const handleConfirmCancel = useCallback(() => setConfirming(false), []);
     const handleConfirmCreate = useCallback(() => {
@@ -494,11 +514,10 @@ const TeacherStandardAssignments = ({ baseUrl, classrooms, fetchFn, isLoading, o
         createChecked();
     }, [createChecked]);
 
-    const busy = isLoading || preparing;
     const count = checked.length;
     const footer = (
         <>
-            <ClassroomButton dataTestId="classroom-standard-cancel" onClick={onCancel}>
+            <ClassroomButton dataTestId="classroom-standard-cancel" disabled={isMaking} onClick={onCancel}>
                 <FormattedMessage
                     defaultMessage="Cancel"
                     description="Cancel button of the assignment create screen"
@@ -619,6 +638,7 @@ const TeacherStandardAssignments = ({ baseUrl, classrooms, fetchFn, isLoading, o
         <TeacherSubView
             as="form"
             className={styles.standardView}
+            closeDisabled={isMaking}
             closeLabel={intl.formatMessage(closeRowMessages.backToAssignments)}
             footer={footer}
             testId="classroom-standard-view"
@@ -785,13 +805,25 @@ TeacherStandardAssignments.propTypes = {
     classrooms: PropTypes.arrayOf(PropTypes.object),
     /** fetch（テスト用）。 */
     fetchFn: PropTypes.func,
+    /** 開いているクラス。 */
+    groupId: PropTypes.string,
     isLoading: PropTypes.bool,
+    /** 作っているあいだ（ファイルを読む・送る）。ほかの画面へ移れない（#5912）。 */
+    isMaking: PropTypes.bool,
+    /** 前の `onRun` の結果。`failed` は標準課題を読めなかった、`busy` は別のタブが作っている。 */
+    lastResult: PropTypes.shape({ busy: PropTypes.bool, failed: PropTypes.bool }),
+    /** 隠しているあいだ、選んだものを置く所（`useHideStore`）。 */
+    screenMemory: PropTypes.shape({ hidden: PropTypes.bool, stores: PropTypes.instanceOf(Map) }),
     onCancel: PropTypes.func.isRequired,
+    /** 前の結果（`lastResult`）を消す。もう一度押したときに呼ぶ。 */
+    onClearLastResult: PropTypes.func,
     /**
      * (creations, {skipped, again, index}) => Promise<{busy}>。buildStandardCreations の結果と、外した作成済みの数・
      * 作成済みと知ってもう 1 つ作ると答えた時間の id・目録。`busy` は、別のタブが作っているので作らなかったとき true。
      */
     onCreate: PropTypes.func.isRequired,
+    /** (job) => Promise。作る作業 1 つ（ファイルを読む・`onCreate`）を動かす。渡さなければ、そのまま動かす。 */
+    onRun: PropTypes.func,
 };
 
 export default TeacherStandardAssignments;
