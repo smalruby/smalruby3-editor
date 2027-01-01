@@ -887,3 +887,28 @@ test('印: いま出ていない絵に付けた印も、一覧に出して取り
     assert.match(p.card('R1').textContent, /前の絵（版 aaaaaaa）/);
     assert.equal(p.doc.getElementById('send').disabled, false);
 });
+
+// ---- 版が変わったとき（#6078） ----
+const KEPT = { points: [{ id: 'R1', title: '例題', ok: '動く', carriedFrom: 2, carriedVersion: 'a1b2c3d' }, { id: 'R2', title: '音', sig: '12345678', before: { round: 2, verdict: 'ok', version: 'a1b2c3d' } }], decisions: [], hiddenAiDecisions: 0 };
+test('モニターの中: 前の版で「よい」と答えた観点は、版を書いてたたみ、選び直せない。帯に何が変わったかが出る（B6・D9・D12）', async () => {
+    const d = monitorData(KEPT); d.monitor.change = { text: '答えたあとで、関わる所が変わりました（a1b2c3d → abcdef1）。R2 だけ、もう一度見てください。' };
+    const p = await hosted({ ...KEPT, monitor: d.monitor }, { results: { R1: { verdict: 'ok', note: '' } }, decisions: {}, comment: '' });
+    const kept = p.box('release-page-kept');
+    assert.match(kept.textContent, /前の版（a1b2c3d）で、よいと答えた/);
+    assert.deepEqual([...kept.walk()].filter((n) => n.tagName === 'BUTTON' && /よい|気になる/.test(n.textContent)), []);
+    assert.match(p.box('release-page-changed').textContent, /R2 だけ、もう一度/);
+    assert.match(p.box('release-page-why-box').textContent, /残り 1 つ/);
+    p.press(p.card('R2'), 'よい');
+    assert.equal(p.of('autopilot:draft').pop().patch.results.R2.sig, '12345678');
+    p.doc.getElementById('send').click();
+    assert.equal(p.of('autopilot:send')[0].seen.version, 'abcdef1');
+});
+test('モニターの中: 前の版で書いた印と言葉は、いま書いたものと見分けられる。書き直すと印が消える（D6・D37）', async () => {
+    const p = await hosted({ decisions: [] }, { results: { R2: { verdict: null, note: '鳴らない', wordsFrom: 'a1b2c3d' } }, decisions: {}, comment: '' });
+    assert.match(p.card('R2').textContent, /前の版（a1b2c3d）で書いたもの: 「鳴らない」。［気になる］を押すと/);
+    p.press(p.card('R2'), '気になる');
+    assert.match(p.card('R2').textContent, /前の版（a1b2c3d）で書いた言葉です/);
+    assert.equal(areas(p.card('R2'))[0].value, '鳴らない');
+    p.type('R2', 'いまの言葉'); p.press(p.card('R1'), 'よい');
+    assert.ok(!/前の版（a1b2c3d）/.test(p.card('R2').textContent));
+});

@@ -17,6 +17,8 @@ const { turnFor, openDraft, draftOf, putDraft } = require('./release-draft-io');
 const d = require('./release-draft');
 const { unknownMarks } = require('./release-marks');
 const { shotsRoot, listShots } = require('./release-shots-io');
+const { sameVersion, shortVersion, changeText } = require('./release-version');
+const { versionOf, putVersion, settleVersion, startRecheck } = require('./release-version-io');
 const http = require('./release-check-http');
 
 /** この回の、もう Issue にある答え（無ければ null） */
@@ -113,24 +115,46 @@ async function releaseReviewOnce(ctx, body, deps = {}) {
             return refuse('already-answered', 'この回の答えは、先に届いたものを使います。いま書いたものは送っていません（残っています）。'
                 + (screen ? '' : '作業机の行の ⋯ の「確認の画面を開く」で、') + '［続きを送る］を押すと、届いている答えで AI が動きます。');
         };
+        // 送る直前に版が変わっていたら、送らずに知らせ、関わる観点だけを見直してもらう（B5）
+        const moved = async (points, seen) => {
+            const head = pr && pr.headSha;
+            if (!shortVersion(head)) return null;
+            // 覚えが無い（置き場を失った）ときは、画面が見ていた版から数える
+            if (!versionOf(state, issue) && shortVersion(seen)) putVersion(ctx, issue, { round, version: seen });
+            const fresh = await settleVersion(ctx, { issue, round, points, head }, deps);
+            const rec = versionOf(state, issue);
+            const closing = Boolean(rec.recheck);
+            if (!closing && !fresh && (!shortVersion(seen) || sameVersion(seen, head))) return null;
+            if (closing) await startRecheck(ctx, issue, comments, { ...deps, getIssueLabels: async () => meta.labels || [] });
+            turn = turnFor(state, issue);
+            const note = rec.note || { from: shortVersion(seen) || shortVersion(head), to: shortVersion(head), points: [] };
+            const text = changeText(note, { sent: points.some((p) => p.before && note.points.includes(p.id)) });
+            const next = closing ? 'AI が確かめて、画面を撮り直します。済むまで、答える所は閉じています。' : screen ? '確かめてから、もう一度送ってください。' : '開き直して、いまの画面を見てから答えてください。';
+            return { message: `送りませんでした。${text}${next}`, version: shortVersion(head), change: { ...note, text } };
+        };
         let n = req; let data = null;
         if (screen) {
             // AI の回でも、答えがもう届いていれば続きは進める（画面に［続きを送る］が出ている・talkTurn）
             if (!human && !before) { turn = talk; return shut(); }
             data = draftReleasePageData({ epic: issue, title: item.title || '', repo: cfg.repo, comments, prNumber: topicPrOf(item) });
             if (before) {
+                // 引き継いだ観点は、ページの答えにだけ入っていることがある。この回に答えたものではないので比べない
+                const own = { ...before, results: before.results.filter((r) => !data.points.some((p) => p.id === r.id && Number.isInteger(p.carriedFrom))) };
                 // 書いたときと同じ形にそろえてから比べる（前後の空白だけの違いを、別の答えと見ない）
-                if (!body.resume && !sameReview(before, normalizeReleaseReviewBody({ issue, round, ...d.answersToSend(d.visibleAnswers({ round, ...body.seen }, data), data) }))) return first();
+                if (!body.resume && !sameReview(own, normalizeReleaseReviewBody({ issue, round, ...d.answersToSend(d.visibleAnswers({ round, ...body.seen }, data), data) }))) return first();
                 n = before;
             } else {
                 if (!body.seen) return refuse('no-answer', 'この回の答えが、まだ届いていません。開き直して、答えを送ってください。');
-                const draft = openDraft(ctx, issue, data, { answered: false, review: null });
-                const now = d.visibleAnswers(draft, data);
+                openDraft(ctx, issue, data, { answered: false, review: null });
+                let change;
+                try { change = await moved(data.points, body.seen.version); } catch (e) { return broken(e, 'いまの版を確かめられないので、送りませんでした。書いたものは残っています。少し待ってから、もう一度押してください。'); }
+                const now = d.visibleAnswers(draftOf(state, issue), data);
+                if (change) return refuse('version-changed', change.message, { answers: now, version: change.version, change: change.change });
                 if (!d.sameAnswers(body.seen, now, data)) return refuse('draft-changed', '別の画面で書きかえられていたので、送りませんでした。いまの中身に直しました。確かめてから、もう一度送ってください。', { answers: now });
                 const lack = d.lacking(now, data);
                 const why = d.lackingText(lack) || d.tooLongText(now);
                 if (why) return refuse('incomplete', `送りませんでした。${why}`, { lacking: lack });
-                n = normalizeReleaseReviewBody({ issue, round, ...d.answersToSend(now, data), source: 'monitor' });
+                n = normalizeReleaseReviewBody({ issue, round, ...d.answersToSend(now, data), source: 'monitor', version: shortVersion(pr && pr.headSha) || undefined });
                 if (!n.ok) return { status: 400, body: { error: n.error, issue } };
             }
         } else if (before) {
@@ -138,6 +162,11 @@ async function releaseReviewOnce(ctx, body, deps = {}) {
         } else if (human && n.source !== 'ai') {
             const missing = d.missingPoints(view.check.points, n.results.map((r) => r.id));
             if (missing.length) return refuse('incomplete', `送りませんでした。${missing.join('・')} に、まだ答えていません。`, { lacking: { points: missing, words: [], decisions: [] } });
+            const points = draftReleasePageData({ epic: issue, repo: cfg.repo, comments }).points;
+            let change;
+            try { change = await moved(points, n.version); } catch (e) { return broken(e, 'いまの版を確かめられないので、送りませんでした。少し待ってから、もう一度押してください。'); }
+            if (change) return refuse('version-changed', change.message, { version: change.version, change: change.change });
+            if (!n.version && pr && shortVersion(pr.headSha)) n = { ...n, version: shortVersion(pr.headSha) };
         }
         const draft = draftOf(state, issue);
         if (!before) {
@@ -145,7 +174,7 @@ async function releaseReviewOnce(ctx, body, deps = {}) {
             if (lost.length) return refuse('unknown-picture', `送りませんでした。${lost.join('・')} は、絵が置き場にありません（撮り直したときなど）。その印を取り消すか、いまの絵に付け直してください。`);
             try {
                 await io.postIssueComment(cfg.repo, issue, renderReleaseReviewComment({
-                    round, results: n.results, comment: n.comment, login: cfg.assignee || null, decisions: n.decisions, source: n.source, shownDecisions: n.shownDecisions,
+                    round, results: n.results, comment: n.comment, login: cfg.assignee || null, decisions: n.decisions, source: n.source, shownDecisions: n.shownDecisions, version: n.version,
                 }), await io.botToken());
             } catch (e) { return broken(e, '答えを GitHub に書けませんでした。書いたものは残っています。もう一度押してください。'); }
             const at = (ctx.now || Date.now)();

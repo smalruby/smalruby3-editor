@@ -278,6 +278,7 @@ daemon の `GET /`（既定 `http://localhost:8787/`）は、人間と同意し�
 | `tools/autopilot/src/release-page.js` | リリース確認の確認ページ（artifact）のデータの下書き・描画・答えの読み取り・URL の状態（純粋） |
 | `tools/autopilot/src/release-view.js`・`release-view-http.js`・`release-shots-io.js`・`monitor-release-view.js`・`tools/autopilot/bin/release-shots` | モニターの中で開く確認の画面（合意した絵といまの画面を並べる・#6075）。判断（純粋）・HTTP の口・絵の置き場・窓の見た目・撮った画面を置く道具 |
 | `tools/autopilot/src/release-marks.js` | 確認の画面で絵に付けた印の検査・場所の言葉・コメントの行（純粋） |
+| `tools/autopilot/src/release-version.js`・`release-version-io.js`・`bin/release-related` | 確認のあいだに版が変わったとき、どの観点を見直すか（純粋）・git での比べと、見た版の覚え・手順書から使う道具 |
 | `tools/autopilot/src/release-turn.js`・`release-draft.js`・`release-draft-io.js`・`release-review-http.js` | 確認の画面の答え。だれの番か（純粋）・書きかけ（純粋）・書きかけの置き場と保存の口・答えを受ける口 |
 | `tools/autopilot/src/release-timing.js`・`tools/autopilot/src/release-timing-io.js`・`tools/autopilot/bin/release-timing.js` | リリース確認の人間の回にかかった時間の記録・めやす・EPIC ごとの表（公開の Issue には書かない） |
 | `tools/autopilot/templates/release-check/` | 確認ページのテンプレート（`template.html`。形の正） |

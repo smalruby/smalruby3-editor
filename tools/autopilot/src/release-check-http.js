@@ -30,6 +30,7 @@
 const fs = require('fs');
 const path = require('path');
 const project = require('./project');
+const { shortVersion, sameVersion, pendingRecheck, touchedPoints } = require('./release-version');
 const { latestTurn, mergeHeldByFix } = require('./epic-turn');
 const { takeFreshTurn, dropCheckMarks } = require('./epic-turn-http');
 const { noteMergedEpic } = require('./finished-io');
@@ -37,7 +38,7 @@ const { sanitizeForSurface, HITL_LABEL, TERMINAL_STATUSES, isAutopilotBot, deleg
 const {
     selectReleaseCheckEntries, releaseCheckView, normalizeReleaseReviewBody, planReleaseReviewPost,
     renderReleaseReviewComment, releaseCheckRounds, parseReleaseResultMarker, handledPrFeedbackRefs, selectPrFeedback,
-    unknownPrFeedbackAuthors, isAiReleaseRound, isHumanReleaseRound, planReleaseAiRedo, releaseAiRedoMarker,
+    unknownPrFeedbackAuthors, isAiReleaseRound, isHumanReleaseRound, planReleaseAiRedo, releaseAiRedoMarker, pointFiles,
 } = require('./release-check');
 const {
     releaseMergeReadiness, planReleaseMerge, releaseMergeCloseIntents, epicTopicBranch, selectTopicMergeTrackers,
@@ -142,7 +143,9 @@ async function releaseCheckViewOnce(ctx, issueRaw, deps = {}) {
     try {
         const view = releaseCheckView(await io.listIssueComments(cfg.repo, issue, await io.readToken()));
         if (view.check) rememberPreview(state, issue, view.check.previewUrl);
-        return { status: 200, body: { issue, ...view } };
+        // 読んだときの版（#6078）。送るときに付けてもらい、そのあいだに変わっていれば断る
+        const seen = shortVersion((state.releaseVersions && state.releaseVersions[issue] || {}).version);
+        return { status: 200, body: { issue, ...view, ...(seen ? { version: seen } : {}) } };
     } catch (e) {
         return { status: 502, body: { error: sanitizeForSurface(e.message), issue } };
     }
@@ -831,6 +834,24 @@ function rememberReleasePage(state, issue, result, now, log = () => {}, deps = {
 }
 
 /**
+ * claude.ai のページの答えが、前の版を見たもので、そのあと観点に関わる所が変わっているか（D26）。関わらない変更なら受け取る
+ * （ページは、関わる所が変わったときにだけ作り直すので、全部を断ると、ページからは二度と送れなくなる）。
+ * @returns {Promise<{from:string, to:string, points:string[]}|null>}
+ */
+async function staleAnswer({ cfg }, { round, points, version, comments, answer, pr }, io) {
+    if (!version) {
+        // 版を持たない前からのページ: 送ったあとに確かめ直しが始まっていれば、前の版を見た答え
+        const at = Number(answer.submittedAt) || Infinity;
+        return pendingRecheck(comments.filter((c) => !c.created_at || Date.parse(c.created_at) > at), round);
+    }
+    const head = pr ? (await io.getPrInfo(cfg.repo, pr, await io.readToken())).headSha : null;
+    if (!shortVersion(head) || sameVersion(version, head)) return null;
+    const between = io.changeBetween || require('./release-version-io').changeBetween;
+    const ids = touchedPoints(points.map((x) => ({ id: x.id, files: pointFiles(x.body) })), await between(cfg.repoRoot, version, head)).ids;
+    return ids.length ? { from: version, to: shortVersion(head), points: ids } : null;
+}
+
+/**
  * 確認ページで送られた答え（db の文書）を、モニターの結果と同じ目印のコメントとしてトラッカーに Bot で書く。
  * release-check の worker が ArtifactData で読んだ文書を渡す（daemon は db を読めない）。🙋 は外さない
  * （worker は 🙋 が外れて起きている）。同じ round の結果が既にあれば書かない（モニターから先に送った場合も）。
@@ -860,11 +881,13 @@ async function postReleasePageAnswer(ctx, p, deps = {}) {
     if (!ai && post.action === 'post' && isHumanReleaseRound(round, view.aiEndRound, view.aiStartRound)) {
         const missing = missingPoints(view.check.points, n.results.map((r) => r.id));
         if (missing.length) return { ok: true, action: 'incomplete', round, missing };
+        const old = await staleAnswer(ctx, { ...p, round, points: view.check.points, version: n.version, comments }, io);
+        if (old) return { ok: true, action: 'stale-version', round, ...old };
     }
     if (post.action === 'post') {
         const text = renderReleaseReviewComment({
             round, results: n.results, comment: n.comment, decisions: n.decisions, source: n.source, login: ai ? null : cfg.assignee || null,
-            shownDecisions: n.shownDecisions,
+            shownDecisions: n.shownDecisions, version: n.version,
         });
         await io.postIssueComment(cfg.repo, p.issue, text, await io.botToken());
     }

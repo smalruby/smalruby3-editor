@@ -24,6 +24,7 @@ const { visibleAnswers } = require('./release-draft');
 const { turnFor, openDraft, draftOf } = require('./release-draft-io');
 const { MARK_RULES } = require('./release-marks');
 const { reviewOf, topicPrOf } = require('./release-review-http');
+const { versionOf, settleVersion, closeForRecheck } = require('./release-version-io');
 const { shotsRoot, listShots, readShot, readAgreed, sweepShots } = require('./release-shots-io');
 
 const PAGE_HEADERS = {
@@ -90,13 +91,21 @@ async function releaseViewOnce(ctx, q, deps = {}) {
     const talk = releaseCheckView(comments);
     const review = reviewOf(comments, data.round);
     const was = draftOf(state, issue);
+    const human = isHumanReleaseRound(data.round, talk.aiEndRound, talk.aiStartRound);
+    let draft = openDraft(ctx, issue, data, { answered: Boolean(was && reviewOf(comments, was.round)), review });
+    // 開いたときに、もう版が変わっていれば合わせる。確かめ直しを始める（GitHub に書く）のは、次に板を読み直したとき
+    if (human && !review && head && !head.merged && turnFor(state, issue).open) {
+        try { await settleVersion(ctx, { issue, round: data.round, points: data.points, head: head.headSha }, deps); } catch (e) { ctx.log(`#${issue}: release view: version not checked: ${sanitizeForSurface(e.message)}`); }
+        if ((versionOf(state, issue) || {}).recheck) closeForRecheck(ctx, issue);
+        draft = draftOf(state, issue);
+    }
+    const note = (versionOf(state, issue) || {}).round === data.round ? versionOf(state, issue).note : null;
     const turn = head && head.merged ? answerTurn(null, { finished: {} })
-        : talkTurn(turnFor(state, issue), { human: isHumanReleaseRound(data.round, talk.aiEndRound, talk.aiStartRound), reviewed: Boolean(review) });
-    const draft = openDraft(ctx, issue, data, { answered: Boolean(was && reviewOf(comments, was.round)), review });
+        : talkTurn(turnFor(state, issue), { human, reviewed: Boolean(review) });
     return render(releaseViewData({
         data, issue, pictures: meta ? parseAgreedPictures(meta.body) : null, records: listShots(shotsRoot(cfg.repoRoot, ctx.env), issue),
         hasPicture: (file) => Boolean(readAgreed(cfg.repoRoot, { issue, file })), head: head && head.headSha,
-        turn, answers: visibleAnswers(draft, data), kept: review ? review.results.filter((r) => r.verdict === 'ok').map((r) => r.id) : [], pageUrl: item.releasePageUrl, theme: q.theme, marks: MARK_RULES,
+        note, turn, answers: visibleAnswers(draft, data), kept: review ? review.results.filter((r) => r.verdict === 'ok').map((r) => r.id) : [], pageUrl: item.releasePageUrl, theme: q.theme, marks: MARK_RULES,
     }));
 }
 

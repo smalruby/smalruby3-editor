@@ -132,6 +132,13 @@ a.go { display: inline-flex; align-items: center; gap: var(--ap-space-2); text-d
 .chip.need { background: var(--ap-stop-wash); color: var(--ap-stop); }
 .chip.new { background: var(--ap-human-wash); color: var(--ap-human); }
 .chip[hidden] { display: none; }
+/* 版が変わった知らせ（#6078）・前の版で答えた観点・前の版で書いたもの */
+.band.changed { background: var(--ap-notice-wash); color: var(--ap-notice); font-weight: 700; }
+.hosted .band.changed { position: static; }
+.card.kept { padding-block: var(--ap-space-3); }
+.card.kept h3, .card.kept .id { color: var(--ap-muted); font-weight: 400; }
+.card.kept .chip { white-space: normal; }
+.oldwords { margin: 0; color: var(--ap-notice); overflow-wrap: anywhere; }
 .why-list { margin: var(--ap-space-2) 0 0; padding-left: 1.2em; display: grid; gap: var(--ap-space-1); }
 .why-list .linkish { text-align: left; }
 details.fold > summary { cursor: pointer; color: var(--ap-human); font-size: var(--ap-font-sm); padding: var(--ap-space-2) 0; }
@@ -319,7 +326,7 @@ function payload(status) {
   for (const r of results) if (ans.results[r.id].unverified && r.verdict === 'ok') { r.unverified = true; delete r.resolved; }
   // この回に出ていた決定待ちの題（答えていないものも）。次の round で「🆕 新しい」を、ここに無かったものだけに付ける（#4569）
   const shownDecisions = decisions().map((x) => x.title || '').filter(Boolean);
-  return { schema: 1, round: d.round, status, results, decisions: decs, shownDecisions, comment: ans.comment || '', updatedAt: Date.now() };
+  return { schema: 1, round: d.round, status, version: d.version || undefined, results, decisions: decs, shownDecisions, comment: ans.comment || '', updatedAt: Date.now() };
 }
 // 決定待ちの答えに足りないもの: 別の案は案かメモ、コメントはメモが要る（'alternative' | 'comment' | null）
 function needOf(x) {
@@ -371,7 +378,7 @@ let told = HOSTED ? seenAnswers() : null;
 // 変えたものだけを渡す。ほかの画面で書いた観点を、この画面の古い中身で上書きしないため
 function tellDraft() {
   const now = seenAnswers(); const patch = { round: DATA.round }; let any = false;
-  const diff = (key, list) => { for (const x of list) if (JSON.stringify(now[key][x.id]) !== JSON.stringify(told[key][x.id])) { (patch[key] = patch[key] || {})[x.id] = Object.assign({ title: x.title || '' }, now[key][x.id]); any = true; } };
+  const diff = (key, list) => { for (const x of list) if (JSON.stringify(now[key][x.id]) !== JSON.stringify(told[key][x.id])) { (patch[key] = patch[key] || {})[x.id] = Object.assign({ title: x.title || '', sig: x.sig }, now[key][x.id]); any = true; } };
   diff('results', points()); diff('decisions', decisions());
   if (now.comment !== told.comment) { patch.comment = now.comment; any = true; }
   told = now;
@@ -380,7 +387,7 @@ function tellDraft() {
 function sendHosted(resume) {
   if (sending || (!resume && (locked() || hostedProblems().length))) return;
   sending = true; notice = '';
-  tell(resume ? { type: 'autopilot:resume', round: DATA.round } : { type: 'autopilot:send', round: DATA.round, seen: seenAnswers() });
+  tell(resume ? { type: 'autopilot:resume', round: DATA.round } : { type: 'autopilot:send', round: DATA.round, seen: Object.assign({ version: HOSTED.version || undefined }, seenAnswers()) });
   render();
 }
 // 送る前に足りないもの（release-draft.js の lacking と同じ決まり。受け口でももう一度確かめる）
@@ -407,6 +414,9 @@ function onParent(e) {
     sending = false; notice = m.ok ? '' : m.message || '送れませんでした';
     if (m.ok) takeAnswers({}); else if (m.answers) takeAnswers(m.answers);
     if (m.turn) turn = m.turn;
+    // 送る直前に版が変わっていた: 見ている版と、上の帯の知らせを、いまのものにする
+    if (m.version) HOSTED.version = m.version;
+    if (m.change) HOSTED.change = m.change;
     told = seenAnswers(); render();
   }
 }
@@ -647,7 +657,7 @@ function renderPoint(p) {
   const a = ans.results[p.id] || {};
   const c = el('div', 'card'); c.dataset.testid = 'release-page-point'; c.dataset.id = p.id;
   const h = el('div', 'head'); h.append(el('span', 'id', p.id), linked('h3', null, p.title || ''));
-  const mine = HOSTED && !Number.isInteger(p.carriedFrom); // モニターの中では、選んだ答えはボタンで分かる
+  const mine = Boolean(HOSTED); // モニターの中では、選んだ答えはボタンで分かる
   if (a.verdict && !mine) h.append(a.unverified ? el('span', 'chip', '⏭️ 今回は確かめない') : el('span', 'chip ' + (a.verdict === 'ok' ? 'ans' : 'ng'), a.verdict === 'ok' ? '✅ OK' : humanRound() ? '💬 気になる' : '❌ NG'));
   if (/人間の判断/.test(p.rest || '')) h.append(el('span', 'chip ask', '判断あり'));
   if (Number.isInteger(p.carriedFrom)) h.append(el('span', 'chip', '↩ round ' + p.carriedFrom + ' から引き継ぎ'));
@@ -672,8 +682,8 @@ function renderPoint(p) {
   if (a.verdict) c.append(button('たたむ', 'linkish', null, () => toggle(p.id)));
   return c;
 }
-// ---- モニターの中の観点: 合意した絵 | いまの画面 → くわしく（畳む） ----
-function renderHostedPoint(p, a, c) {
+// 合意した絵と、いまの画面を並べる
+function pairOf(p, c) {
   const x = (HOSTED.points || {})[p.id] || { agreed: { shots: [], why: '', look: '' }, now: { shots: [], why: '' } };
   const pair = el('div', 'pair'); pair.dataset.testid = 'release-page-pair';
   const side = (name, s, extra, from) => {
@@ -690,6 +700,27 @@ function renderHostedPoint(p, a, c) {
   };
   pair.append(side('合意した絵', x.agreed, '', 0), side('いまの画面', x.now, x.now.version ? '撮った版 ' + x.now.version : '', x.agreed.shots.length));
   c.append(pair);
+}
+// 前の版で「よい」と答えた観点: 題と版だけを出してたたむ。この場では選び直せない（変えたいことは、気づきの欄に書く）
+function renderKept(p) {
+  const c = el('div', 'card kept'); c.dataset.testid = 'release-page-kept'; c.dataset.id = p.id;
+  const h = el('div', 'head'); h.append(el('span', 'id', p.id), linked('h3', null, p.title || ''));
+  h.append(el('span', 'chip', '前の版（' + (p.carriedVersion || 'round ' + p.carriedFrom) + '）で、よいと答えた'));
+  if (p.resolved) h.append(el('span', 'chip ans', '🗂 解決済み'));
+  const key = 'kept:' + p.id; const d = el('details', 'fold'); d.open = open.has(key); d.ontoggle = () => { if (d.open) open.add(key); else open.delete(key); };
+  d.append(el('summary', null, '画面を見る')); pairOf(p, d); renderDetail(p, d); c.append(h, d);
+  return c;
+}
+// 版が変わって選んだ答えが戻った観点に、残っている印と言葉。いま書いたものと見分けられるようにする
+function oldWords(p, a) {
+  const n = marksOf(p.id).length; const words = (a.note || '').trim(); if (a.verdict || (!n && !words)) return null;
+  const from = a.wordsFrom || (n ? marksOf(p.id)[0].version : '');
+  const e = el('p', 'small oldwords', (from ? '前の版（' + from + '）で書いたもの: ' : '書いたもの: ') + [n ? '印 ' + n + ' つ' : '', words ? '「' + words.slice(0, 80) + (words.length > 80 ? '…' : '') + '」' : ''].filter(Boolean).join('・') + '。［気になる］を押すと、続きから書けます。');
+  e.dataset.testid = 'release-page-old-words'; return e;
+}
+// ---- モニターの中の観点: 合意した絵 | いまの画面 → くわしく（畳む） ----
+function renderHostedPoint(p, a, c) {
+  pairOf(p, c);
   // 本物が要る観点は、AI の確かめが途中なので、見比べる前に分かるようにする（AI の判定そのものは claude.ai の db にあり、ここには無い）
   const line = aiLine(p, null);
   if (line) { const b = el('p', 'ailine warn', line.text); b.dataset.testid = 'release-page-ai-line'; c.append(b); }
@@ -700,17 +731,15 @@ function renderHostedPoint(p, a, c) {
     d.ontoggle = () => { if (d.open) open.add(key); else open.delete(key); }; body.append(el('summary', null, 'くわしく（手順と問い）')); c.append(body); }
   renderDetail(p, body); renderQuestions(p, body);
   if (asks && turn.open) hostedAnswer(p, a, c);
-  if (a.verdict && Number.isInteger(p.carriedFrom)) c.append(button('たたむ', 'linkish', null, () => toggle(p.id)));
   return c;
 }
 // ［よい］［気になる］と、［気になる］のときだけ言葉の欄。［よい］に変えても言葉は捨てず、隠すだけ（送るときは届けない）
 function hostedAnswer(p, a, c) {
   const set = (v, skip) => {
     const same = a.verdict === v && Boolean(a.unverified) === Boolean(skip);
-    ans.results[p.id] = { note: (ans.results[p.id] || {}).note || '', marks: marksOf(p.id), verdict: same ? null : v };
+    ans.results[p.id] = { note: (ans.results[p.id] || {}).note || '', marks: marksOf(p.id), verdict: same ? null : v, wordsFrom: (ans.results[p.id] || {}).wordsFrom };
     marking = v === 'ng' && !same && nowShots(p.id).length ? p.id : marking === p.id ? null : marking; aim = null;
     if (!same && skip) ans.results[p.id].unverified = true;
-    if (Number.isInteger(p.carriedFrom)) open.add(p.id);
     notice = ''; scheduleSave(); render();
     // 作り直したので、押したところ（［気になる］なら言葉の欄）へフォーカスを戻す
     const card = document.querySelector('[data-id="' + p.id + '"]'); const f = v === 'ng' && !same ? firstField(card) : pressedButton(card, skip ? 'skip' : v);
@@ -722,11 +751,13 @@ function hostedAnswer(p, a, c) {
   add('気になる', 'ng', a.verdict === 'ng', 'ng', () => set('ng'));
   if (p.needsReal) add('今回は確かめない', 'pick', Boolean(a.unverified), 'skip', () => set('ok', true));
   c.append(seg);
+  const left = oldWords(p, a); if (left) c.append(left);
   if (a.unverified) c.append(el('p', 'small muted', '「本物では確かめていない」と、よいと分けて記録します。リリースは止めません。'));
   if (a.verdict === 'ng') {
     if (nowShots(p.id).length) seg.append(markToggle(p.id));
     c.append(markList(p.id));
-    const t = noteBox(a.note, 'どこが、どう気になるか', (v) => { ans.results[p.id] = Object.assign({}, ans.results[p.id], { note: v }); });
+    const tag = a.wordsFrom && (a.note || '').trim() ? el('p', 'small oldwords', '前の版（' + a.wordsFrom + '）で書いた言葉です。いまの画面に合わせて、直せます。') : null; if (tag) c.append(tag);
+    const t = noteBox(a.note, 'どこが、どう気になるか', (v) => { ans.results[p.id] = Object.assign({}, ans.results[p.id], { note: v, wordsFrom: undefined }); if (tag) tag.hidden = true; });
     t.setAttribute('aria-label', p.id + ' の気になること'); c.append(t);
   }
 }
@@ -1173,6 +1204,7 @@ function renderSent(send, d) {
 // 観点の並び。前の回から引き継いだものは分けて畳む
 function appendPoints(pts) {
   if (!points().length) pts.append(el('p', 'muted', '観点はありません。'));
+  if (HOSTED) { for (const p of points()) pts.append(Number.isInteger(p.carriedFrom) ? renderKept(p) : renderPoint(p)); return; }
   // 前の人間の回の OK を引き継いだ観点（解決済みにしたものを含む）は、確かめる観点と分けて畳む（#4564）。初めから OK で埋めてある
   const carried = points().filter((p) => Number.isInteger(p.carriedFrom));
   const active = points().filter((p) => !Number.isInteger(p.carriedFrom));
@@ -1207,6 +1239,7 @@ function renderHosted(app, d) {
   if (!over) { const ver = el('span', 'small muted', HOSTED.version ? '見ている版 ' + HOSTED.version : '見ている版は、いま読めません'); ver.dataset.testid = 'release-page-version'; top.append(ver); }
   app.append(top);
   if (!turn.open) app.append(hostedBand());
+  else if (HOSTED.change) { const b = el('div', 'band changed'); b.dataset.testid = 'release-page-changed'; b.setAttribute('role', 'status'); b.append(el('p', null, HOSTED.change.text)); app.append(b); }
   const links = el('div', 'links small');
   if (d.previewUrl && !over) links.append(link(d.previewUrl, '▶ プレビューを開く'));
   if (d.prNumber) links.append(link(d.prUrl, 'topic → develop の PR #' + d.prNumber));

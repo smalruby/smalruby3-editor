@@ -2642,6 +2642,7 @@ async function sendFix() {
 // 「確認の結果を書く」（リリース確認・#2430）: 押したときだけ観点を取ってきて、観点ごとに OK / NG を選んで送る
 let relIssue = null;
 let relRound = null;
+let relVersion = null; // 観点を読んだときの版。送るまでに変わっていれば、受け口が断る
 let relVerdicts = {};
 async function openRelease(issue) {
   relIssue = issue; relRound = null; relVerdicts = {};
@@ -2663,6 +2664,7 @@ async function openRelease(issue) {
       return;
     }
     relRound = j.check.round;
+    relVersion = j.version || null;
     const link = j.check.previewUrl ? ' · <a href="' + esc(safeHref(j.check.previewUrl)) + '" target="_blank" rel="noopener noreferrer">プレビューを開く ↗</a>' : '';
     const cl = j.check.id ? ' · <a href="' + esc(repoUrl + '/issues/' + issue + '#issuecomment-' + j.check.id) + '" target="_blank" rel="noopener">Issue で見る</a>' : '';
     box.innerHTML = '<div class="fx-sum">round ' + j.check.round + ' · 観点 ' + j.check.points.length + ' 件' + link + cl
@@ -2708,7 +2710,7 @@ async function sendRelease() {
   const comment = [document.getElementById('relnote').value.trim()].concat(loose).filter(Boolean).join('\\n');
   const sentMessage = (j) => '#' + issue + ' の確認の結果を送りました（NG ' + (j.ng || 0) + ' 件）';
   await runOp({ op: 'release-check/review', issue, btn: document.getElementById('relsend'), background: true,
-    body: { issue, round: relRound, results, comment },
+    body: { issue, round: relRound, results, comment, version: relVersion || undefined },
     accepted: '#' + issue + ' の確認の結果を受け付けました', ok: sentMessage, done: sentMessage,
     err: (m) => '#' + issue + ' の結果を送れませんでした: ' + m,
     onOk: () => closeRelease(), onErr: () => updateRelSend() });

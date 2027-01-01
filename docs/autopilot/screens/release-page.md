@@ -2,7 +2,7 @@
 
 EPIC の最後の確認で、人間がモニターの中で見比べる画面と、答えるページ（artifact）、作業机の行・予備のダイアログ。
 
-- **部品**: `templates/release-check/template.html`・`src/release-page.js`・`src/release-check-http.js`・`src/release-review-http.js`（答えを受ける）・`src/release-turn.js`（だれの番か）・`src/release-draft.js`・`src/release-draft-io.js`（書きかけ）・`src/human-action.js`、
+- **部品**: `templates/release-check/template.html`・`src/release-page.js`・`src/release-check-http.js`・`src/release-review-http.js`（答えを受ける）・`src/release-turn.js`（だれの番か）・`src/release-draft.js`・`src/release-draft-io.js`（書きかけ）・`src/release-version.js`・`src/release-version-io.js`（版が変わったとき）・`src/human-action.js`、
   モニターの中の画面は `src/release-view.js`・`src/release-view-http.js`・`src/release-shots-io.js`・`src/monitor-release-view.js`・`bin/release-shots`（`tools/autopilot/`）
 - **見た目の決まり**: [`design-system.md`](../design-system.md) の「リリース確認の確認ページ（artifact）」
 - **確認の流れ・相談の決まり**: [`../release-check.md`](../release-check.md)（何回確かめるか・マージの確かめ）と [`../consultation.md`](../consultation.md)（何を人間に相談するか）
@@ -28,6 +28,9 @@ EPIC の最後の確認を 1 枚で済ませるページ（#2474）。決まり�
 | だれの番か・題・見ている版 | 見ている版は、topic → develop の PR のいまの版 | `release-page-top`・`release-page-version` |
 | 合意した絵といまの画面 | 観点ごとに左右に並ぶ（狭い幅では上下）。押すと大きく出す | `release-page-pair`・`release-page-shot`・`release-page-viewer` |
 | 閉じている理由の帯 | 人間の番でないとき。答える所は出さない | `release-page-band` |
+| 版が変わった知らせ | 確認のあいだ・前の回の答えのあとで版が変わったとき。どの版からどの版へ・見直す観点 | `release-page-changed` |
+| 前の版で、よいと答えた観点 | たたんである。押せるのは「画面を見る」だけ（選び直せない） | `release-page-kept` |
+| 前の版で書いたもの | 版が変わって選んだ答えが戻った観点に、印か言葉が残っているとき | `release-page-old-words` |
 | よい・気になる・言葉の欄 | 人間の番のとき、観点ごと。言葉の欄は［気になる］のときだけ | `release-page-point` の中 |
 | 絵に印を付ける | ［気になる］で、いまの画面の絵があるとき。入のあいだは絵に枠が付き、押した所に印が付く。切ると、絵を押して大きく出せる。大きく出した所にも同じものがある | `release-page-mark-toggle` |
 | 絵の上の印（番号） | 付けた所。押すと取り消す | `release-page-mark` |
@@ -80,6 +83,8 @@ EPIC の最後の確認を 1 枚で済ませるページ（#2474）。決まり�
 
 ![大きく出した絵に印を付けているところ](../screenshots/release-view-marks-zoom-light.png)
 
+![版が変わったところ。R2 だけを見直す](../screenshots/release-view-changed-light.png)
+
 ![スマホの幅](../screenshots/release-view-marks-phone.png)
 
 ![AI が直し中（答える所は閉じる）](../screenshots/release-view-fixing-light.png)
@@ -106,6 +111,43 @@ EPIC の最後の確認を 1 枚で済ませるページ（#2474）。決まり�
 | 全部「よい」が届いたあと（マージ待ち） | 409 `already-answered` | 同じ | 同じ round の結果があるので書かない |
 | 本番に出た・閉じた | 409 `merged` / `closed` | 同じ | 渡せない |
 | GitHub を読めない | 502。何も書かない | 同じ | 502。何も書かない |
+
+### 版が変わったとき
+
+版は、topic → develop の PR の先頭の commit（頭 7 桁）。答えには、見ていた版が付く（結果のコメントのデータの `version`）。
+
+| いつ | 変わった所が観点に関わらない | 関わる・決められない |
+|---|---|---|
+| 人間の番のあいだ（板を読み直したとき） | 人間の番のまま。答えは残る | 関わる観点の選んだ答えを戻し、「AI が確かめ中」で閉じて、AI が確かめて撮り直す |
+| 画面を開いたとき | 同じ | 同じ（AI を始めるのは、次に板を読み直したとき。開くだけでは GitHub に書かない） |
+| ［答えを送る］を押したとき | 送らずに知らせる（409 `version-changed`）。もう一度押すと届く | 送らずに知らせ、その場で AI の確かめ直しを始める |
+| 予備のダイアログ | 同じ。開き直して答える | 同じ |
+| claude.ai のページの答え | 受け取る（見ていた版が付く） | 全部断り、理由を返す（`stale-version`） |
+| AI の番をはさんだあと | 答えは残る | 関わる観点の選んだ答えだけを戻す（AI がもう確かめてある） |
+| 変わったファイルを取ってこられない | 送らない（502）。答えも、見た版も変えない。板の読み直しは、次にもう一度試す | 同じ |
+
+戻すのは選んだ答えだけ。印と言葉は残り、「前の版で書いたもの」と出る。そのまま［気になる］で送れて、AI には書いた版も届く。
+
+**どの観点に関わるか**は `src/release-version.js` の `touchedPoints` だけが決める。観点の `- 関わるファイル:` の行と、変わったファイルを突き合わせる:
+
+- 観点のファイルに当たる → その観点。docs・テスト・CI だけ → どれにも関わらない。
+- どの観点にも当たらない topic の変更・前の版をたどれない → 全部。`- 関わるファイル:` の行が無い観点 → 画面に出る変更があれば見直す。
+- **develop を取りこんだだけの変更**は、観点のファイルに当たるものだけを見直す。topic と develop の両方が触るファイル（文言など）は、
+  topic の差分が前と同じなら develop の変更とみなす。
+- 前と同じ中身に戻っても、ふつうの変更として見直す。
+
+次の回へ「よい」を引き継ぐかも、同じ決め方（`bin/release-related carry`）。引き継いだ観点は、送る答えに入れない。
+
+| 覚えておくもの | だれが・どこに | 読むもの | いつ消えるか |
+|---|---|---|---|
+| 見た版・知らせ・まだ始めていない確かめ直し | daemon が状態の置き場の `release-versions.json` | 画面・送る口・板の読み直し・予備のダイアログ | Issue が閉じた・板から無くなったとき。失っても、次に見た版から数え直す |
+| 確かめ直しの頼みと済み | `autopilot-release-recheck`（daemon）・`autopilot-release-rechecked`（worker）のコメント | 段の決め方（`releaseCheckMode`）・版の無いページの答えの判定 | 消さない |
+| 観点の文の印（`sig`）・言葉を書いた版（`wordsFrom`） | daemon が書きかけの中 | 画面・送る口 | 書きかけと同じ |
+
+確かめ直しを始められなかったとき（GitHub に書けないなど）は、閉じたまま、次の板の読み直しでもう一度始める。頼むコメントは二重に書かない。
+AI が確かめても直し切れなかったときは、直っていない所を観点に書いて、人間の番に戻す。
+
+GitHub の読み取りは増えない: 版は板の読み取りに入っている。変わったときだけ、会話を 1 回読む。変わったファイルは手元の git で比べる。
 
 ### 書きかけと、送った答え
 
@@ -154,6 +196,7 @@ worker は `release-shots marks` で、絵のファイルの場所と画素の�
 観点のコメントに、次の行を書く（どちらも任意）:
 
 - `- 合意した絵: \`human-pc.png\`` … Issue の本文の「## 合意した画面の絵」の表にある名前（`・` で区切って何枚でも）。
+- `- 関わるファイル: \`packages/…/**\`` … 版が変わったとき、この観点を見直すかを決めるファイル（上の「版が変わったとき」）。全部の観点に書く。
 - `- 見ること: <何を見ればよいか>` … 絵が無い観点で出す文。無ければ `- OK:` の文を出す。
 
 表に無い名前・見つからないファイルは、そう書いて「見ること」の文を出す。絵が無くても答えられる。
@@ -242,7 +285,7 @@ asset を上げるには、ページが `assets` を宣言している必要が�
 
 前の round が人間の回のときは、
 worker が前の round の結果と、その NG から作った直しの PR の変えたファイルを読み、観点を次のように分ける。
-- 前の round で OK で、直しが画面に触れていない観点は、OK を引き継ぐ。観点の本文に `- 引き継ぎ: round R で OK` の行
+- 前の round で OK で、変わった所に関わらない観点は、OK を引き継ぐ（決め方は上の「版が変わったとき」）。観点の本文に `- 引き継ぎ: round R で OK` の行
   （`release-check.js` の `carryOverLine`）を足す。確認ページは、その観点の答えを初めから OK で埋め（データの
   `points[].carriedFrom` と `prefill.results`。`release-page.js` の `carriedOverAnswers`）、
   カードに「↩ round R から引き継ぎ」と出して畳んでおく。人間はそのまま送れて、変えたいときだけ開いて変える。
@@ -250,7 +293,6 @@ worker が前の round の結果と、その NG から作った直しの PR の�
   確認ページが使えないときのモニターの「確認の結果を書く」も、同じ観点を初めから OK にする（`releaseCheckView` の `points[].carriedFrom`）。
 - 前の round で OK でも直しが画面に触れた観点は、変わった条件だけを確かめる観点にする。NG だった観点は、直しが効いたかの
   条件だけを観点にし、直しを確かめた結果（Issue・PR のコメント）があれば添える。
-- 「触れたか」は直しの PR の変えたファイルと観点の出どころから worker が決め、迷うものは確かめる側に入れる（抜けより重複）。
 - 引き継げるのは人間の回の OK だけ（`isValidCarryOver`）。AI の回の OK は人間がまだ見ていないので引き継がない。
   AI の回は今までどおり全部を確かめ直す。
 

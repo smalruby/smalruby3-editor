@@ -542,7 +542,7 @@ test('MONITOR_HTML: 「確認の結果を書く」は観点ごとに OK / NG を
     assert.ok(MONITOR_HTML.includes('data-testid="release-collect"'));
     assert.match(MONITOR_HTML, /act === 'rel-collect'\) \{ closeRelease\(\); delegateIssue\(issue, t\)/);
     // OK / NG を選ばずにメモだけ書いた観点は、全体のコメントに入れて送る（捨てない）
-    assert.match(MONITOR_HTML, /body: \{ issue, round: relRound, results, comment \}/);
+    assert.match(MONITOR_HTML, /body: \{ issue, round: relRound, results, comment, version: relVersion \|\| undefined \}/);
     assert.ok(MONITOR_HTML.includes("const comment = [document.getElementById('relnote').value.trim()].concat(loose).filter(Boolean).join('\\n');"));
 });
 
