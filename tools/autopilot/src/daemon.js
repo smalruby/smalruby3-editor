@@ -177,6 +177,7 @@ const monitorAnswers = require('./monitor-answers');
 const epicDesignGate = require('./epic-design-gate');
 const releaseCheckHttp = require('./release-check-http');
 const epicTurnHttp = require('./epic-turn-http');
+const hostTurnHttp = require('./host-turn-http');
 const finishedIo = require('./finished-io');
 const { publicFinished } = require('./finished');
 const monitorActions = require('./monitor-actions');
@@ -1793,6 +1794,7 @@ async function handOverToHost(item, findings, cfg, state, log, deps = {}) {
     catch (e) { log(`#${item.issue}: comments の取得に失敗（説明は書く）: ${e.message}`); }
     const labels = [...new Set([...(item.labels || []), HOST_ONLY_LABEL])];
     await io.markBlocked({ ...item, labels, aiStatus: null }, hasOutsideComment(comments, findings) ? null : outsideBlockBody(item.issue, cfg.repo, findings));
+    hostTurnHttp.showHandedOver(state, item.issue, findings, nowOf(cfg));
 }
 
 /**
@@ -3819,6 +3821,7 @@ async function refreshBoard(cfg, state, log, deps = {}) {
             }
         }
         const enriched = [];
+        const titleOf = new Map(items.map((x) => [x.issue, x.title]));
         const boardPriorityByIssue = new Map(items.map((x) => [x.issue, x.priority || null]));
         for (const it of boardItems) {
             const extra = enrichment[it.issue] || { subIssues: { total: 0, completed: 0, percent: 0 }, prs: [] };
@@ -3873,7 +3876,8 @@ async function refreshBoard(cfg, state, log, deps = {}) {
                 subIssues: extra.subIssues,
                 prs: extra.prs,
                 // EPIC ごとにまとめる材料（#2388）。priority は #2386 が Project の Priority を載せる
-                parent: extra.parent || null,
+                // 親の題名は、外の人のものを隠したあとの一覧から取る（#6032）
+                parent: extra.parent ? { number: extra.parent.number, title: titleOf.get(extra.parent.number) || '' } : null,
                 // 本文に合意の行があるか（EPIC だけ。読めていなければ null・#6029）
                 agreed: extra.agreed == null ? null : extra.agreed,
                 // リリース確認（#2430）のプレビュー。段の結果か「確認の結果を書く」で知ったものだけ（定期では取らない）
@@ -3894,6 +3898,7 @@ async function refreshBoard(cfg, state, log, deps = {}) {
         // 設計がまだの EPIC と、その子（#6029）。ボタンも、受ける口（planDelegate）も、この 1 つの値で決める
         const blocks = epicDesignGate.designBlocks(enriched);
         for (const x of enriched) x.designBlock = blocks[x.issue] || null;
+        await hostTurnHttp.attachHosts(enriched, cfg, state, log, { ...deps, token });
         await refreshDesignOrder(cfg, state, log, { ...deps, token });
         await attachHitlAnswered(enriched, cfg, state, log, { ...deps, token });
         state.board = { updatedAt: cfg.now(), items: enriched };
@@ -4354,6 +4359,8 @@ function startHttp(cfg, state, log, hooks = {}) {
         if (releaseCheckHttp.handleReleaseCheckHttp(req, res, url, delegateHttpContext(cfg, state, log))) return;
         // 設計の相談に「答えた」（POST /epic-turn/answered・#6030）
         if (epicTurnHttp.handleEpicTurnHttp(req, res, url, delegateHttpContext(cfg, state, log))) return;
+        // ホストの手が要る 1 件を読み直す（POST /host-turn/check・#6032）
+        if (hostTurnHttp.handleHostTurnHttp(req, res, url, { cfg, state, log })) return;
         // 済みを、人間がモニターの画面で見た（POST /finished/seen・#6031）
         if (finishedIo.handleFinishedHttp(req, res, url, { cfg, state, log })) return;
         // タスクの下書き（POST /tasks/draft）。作る・ゴーサインを出すのは人間が GitHub で行う（#5042）

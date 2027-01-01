@@ -1,0 +1,228 @@
+'use strict';
+/**
+ * monitor-host-view.js — 「🖥 ホストですること」の手順の案内の見た目（#6032・EPIC #5985 の M9）。
+ *
+ * monitor.js の HTML に差しこむ CSS・窓の枠・ページのスクリプトの断片（文字列）。どの手順が済んだか・何をコピーするかは
+ * monitor-host.js の純粋関数（`hostGuide`）が決める。外の人の文は出さない（だれが・どこに書いたかだけ）。
+ * Issue のコメントは人間が GitHub で送る。ここからは送らない（Bot の名義のコメントは、人間の頼みとして読まれない）。
+ */
+
+const HOST_CSS = `
+  /* ---- ホストですること: 手順の案内（#6032・docs/autopilot/design-system.md） ---- */
+  #hostmodal { position: fixed; inset: 0; background: var(--ap-overlay); display: none; align-items: center; justify-content: center; z-index: 55; }
+  #hostmodal.open { display: flex; }
+  #hostmodal .mbox { width: min(94vw, 660px); max-height: 96vh; }
+  #hostbody { padding: 12px 18px 14px; overflow: auto; font-size: var(--ap-font-sm); line-height: 1.55; }
+  #hostbody h3 { margin: 4px 0 2px; font-size: var(--ap-font-lg); line-height: 1.4; }
+  #hostbody p { margin: 0; overflow-wrap: anywhere; }
+  #hostbody .hg-notice { margin-top: 8px; padding: 6px 10px; color: var(--ap-notice); background: var(--ap-notice-wash); border-radius: var(--ap-radius-md); }
+  #hostbody .hg-step { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 0 12px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--ap-line-soft); }
+  #hostbody .hg-n { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; color: var(--ap-act-hand); background: var(--ap-act-hand-wash); }
+  #hostbody .hg-step[data-done="1"] .hg-n { color: var(--ap-on-solid); background: var(--ap-done); }
+  #hostbody .hg-step h4 { margin: 0; font-size: var(--ap-font-md); line-height: 28px; }
+  #hostbody .hg-step h4 small { color: var(--ap-done); font-weight: 600; margin-left: 6px; }
+  #hostbody .hg-acts { display: flex; flex-wrap: wrap; gap: 6px 8px; margin: 6px 0 0; }
+  #hostbody .hg-acts .vbtn, #hostbody .hg-acts .ibtn, #hostbody .hg-acts .go { min-height: 32px; padding: 4px 12px; font-size: var(--ap-font-sm); white-space: normal; }
+  #hostbody button:disabled { opacity: .5; cursor: not-allowed; }
+  #hostbody textarea { display: block; width: 100%; min-height: 56px; margin-top: 6px; border: 1px solid var(--ap-line); border-radius: var(--ap-radius-md); background: var(--ap-surface-2);
+    color: var(--ap-ink); padding: 6px 10px; font: inherit; font-size: var(--ap-font-md); resize: vertical; box-sizing: border-box; }
+  #hostbody .hg-line { margin: 6px 0 0; padding: 6px 10px; white-space: pre-wrap; overflow-wrap: anywhere; font: var(--ap-font-sm)/1.5 var(--ap-font-mono, ui-monospace, monospace);
+    background: var(--ap-surface-2); border: 1px solid var(--ap-line); border-radius: var(--ap-radius-md); }
+  #hostbody .hg-sent { margin-top: 4px; padding-left: 10px; border-left: 3px solid var(--ap-line); color: var(--ap-ink-2); white-space: pre-wrap;
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; }
+  #hostbody .hg-end { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--ap-line-soft); }
+  #hostbody a { color: var(--ap-link); }
+  @media (max-width: 899px) {
+    #hostbody { padding: 12px 14px; }
+    #hostbody .hg-acts .vbtn, #hostbody .hg-acts .ibtn, #hostbody .hg-acts .go { min-height: 40px; }
+  }
+`;
+
+const HOST_MODAL_HTML = `<div id="hostmodal" data-testid="host-guide"><div class="mbox" role="dialog" aria-modal="true" aria-label="ホストですることの手順">
+  <div id="hostbody"></div>
+</div></div>`;
+
+const HOST_SCRIPT = String.raw`
+const HOST_GUIDE_KEY = 'autopilot:hostGuide';
+let hgOpen = null;         // 手順の案内を開いている Issue
+let hgHtml = '';           // 前に描いた案内。変わらなければ描き直さない
+let hgRewrite = false;     // 送ったあとに、もう一度書いている
+let hgComposing = false;   // 日本語を変換している途中
+let hgFailed = false;      // 直前の見直しで GitHub を読めなかった
+let hgCheckedAt = 0;
+let hgBack = null;         // 閉じたときに戻す行のボタン
+function hostStore() { try { return JSON.parse(localStorage.getItem(HOST_GUIDE_KEY) || '{}') || {}; } catch (e) { return {}; } }
+function hostSave(issue, h, patch) {
+  const all = hostStore();
+  all[issue] = Object.assign({}, hostLocal(all, issue, h), patch);
+  // 済んだものがたまらないように、止まった時刻の新しい 20 件だけを残す
+  const keep = Object.keys(all).sort((a, b) => (Number(a) === issue ? -1 : Number(b) === issue ? 1 : (all[b].at || 0) - (all[a].at || 0))).slice(0, 20);
+  try { localStorage.setItem(HOST_GUIDE_KEY, JSON.stringify(Object.fromEntries(keep.map((k) => [k, all[k]])))); } catch (e) { /* storage 不可でも動く */ }
+}
+const hostEntry = (issue) => { const q = assistEntry(issue); return q && q.assist && q.assist.kind === 'host' ? q : null; };
+const hostOf = (issue) => { const it = findItem(issue); return it ? hostRowOf(it, hostEntry(issue)) : null; };
+const hostIssueUrl = (issue) => { const it = findItem(issue); const u = it && it.url ? safeHref(it.url) : '#'; return u === '#' ? repoUrl + '/issues/' + issue : u; };
+// 原文のある所（番号と URL）。番号が無いものは、その Issue
+function hostPlaces(issue, h) {
+  const out = [];
+  for (const f of h.findings || []) {
+    const n = f.number || issue;
+    const label = (f.pr ? 'PR #' : '#') + n;
+    if (!out.some((x) => x.n === n)) out.push({ n, label, url: n === issue ? hostIssueUrl(issue) : repoUrl + (f.pr ? '/pull/' : '/issues/') + n });
+  }
+  return out.length ? out : [{ n: issue, label: '#' + issue, url: hostIssueUrl(issue) }];
+}
+const hostExample = (issue, h) => {
+  const pr = (h.findings || []).find((f) => f.pr);
+  return pr ? 'PR #' + pr.number + ' と同じ部品を、出てから 3 日以上たった版に上げる PR を作ってください。' : '#' + issue + ' の目的に合う直し方を、外の人の文を使わずに、自分で調べて PR にしてください。';
+};
+function hostReadHtml(issue, h, entry) {
+  if (h.kind === 'outside') {
+    const who = (h.findings || []).map((f) => '<li>書いたのは <code>' + esc(f.login || '（分からない人）') + '</code>。' + lr((f.pr ? 'PR #' : '#') + (f.number || issue)) + ' の' + esc(f.what) + '</li>');
+    return (who.length ? '<ul style="margin:0;padding-left:1.2em">' + who.join('') + '</ul>' : '<p>だれが・どこに書いたかは、' + lr('#' + issue) + ' の Bot のコメントにあります。</p>')
+      + '<div class="hg-acts">' + hostPlaces(issue, h).map((p, i) => '<button type="button" class="vbtn a-hand" data-act="hg-read" data-i="' + i + '" data-issue="' + issue + '">' + esc(p.label) + ' を GitHub で開く</button>').join('') + '</div>';
+  }
+  const open = '<div class="hg-acts"><button type="button" class="vbtn a-hand" data-act="hg-read" data-issue="' + issue + '">'
+    + (h.kind === 'push' ? '差分を GitHub で見る' : '頼みのコメントを GitHub で開く') + '</button></div>';
+  if (entry) { const p = assistParts(entry, true); return '<p>' + esc(entry.assist.what || '') + '</p>' + p.ahead + p.detail + open; }
+  return '<p>' + (h.kind === 'push' ? '変えたい中身は、Issue の Bot のコメントにあります。' : '頼む中身は、Issue の Bot のコメントにあります。') + '</p>' + open;
+}
+function hostWriteHtml(issue, h, local) {
+  const sent = h.comment ? '<p>送ったコメント（<a href="' + esc(safeHref(h.comment.url)) + '" target="_blank" rel="noopener">GitHub で見る</a>）</p><div class="hg-sent">' + esc(h.comment.text) + '</div>' : '';
+  if (sent && !hgRewrite) return sent + '<div class="hg-acts"><button type="button" class="ibtn" data-act="hg-rewrite" data-issue="' + issue + '">足して書く</button></div>';
+  const text = local.text || '';
+  return sent + '<p id="hg-note">原文は写さないでください。AI は、ここに書いたことだけを頼りに進めます。</p>'
+    + '<textarea id="hostnote" data-testid="host-note" aria-labelledby="hg-write-h" aria-describedby="hg-note" placeholder="' + esc('例: ' + hostExample(issue, h)) + '">' + esc(text) + '</textarea>'
+    + '<div class="hg-acts"><button type="button" class="ibtn" data-act="hg-example" data-issue="' + issue + '"' + (text.trim() ? ' disabled' : '') + '>例を入れる</button>'
+    + '<button type="button" class="vbtn a-hand" id="hostcomment" data-act="hg-comment" data-issue="' + issue + '"' + (text.trim() ? '' : ' disabled') + '>コピーして、#' + issue + ' のコメント欄を開く</button>'
+    + '<button type="button" class="ibtn" data-act="hg-check" data-issue="' + issue + '">送ったか確かめる</button></div>'
+    + '<p class="small">コメント欄に貼って、送ります。送ったことは、モニターが自分で気づきます。</p>';
+}
+// 案内の中身。だれの番かが変わっても、開いている案内は閉じず、いまの様子を伝える（D16）
+function hostGuideHtml(issue) {
+  const it = findItem(issue) || { title: '' };
+  const entry = hostEntry(issue);
+  const h = hostOf(issue);
+  const head = (title, body) => '<span class="kind a-hand">🖥 ホストですること</span><h3 id="hosttitle" tabindex="-1">' + esc(title) + '</h3>'
+    + '<p>' + ilink(issue, hostIssueUrl(issue)) + '　' + esc(shortTitle(it.title || '')) + '</p>' + body;
+  const failed = hgFailed ? '<div class="hg-notice" role="status">いま GitHub を読み直せません。前に読めた中身で出しています。手順は、このまま進められます。</div>' : '';
+  const close = (t) => '<button type="button" class="ibtn" data-act="hg-close" data-testid="host-guide-close">' + t + '</button>';
+  const p = entry ? assistParts(entry, true) : null;
+  // 頼みの「済んだ」「AI のおすすめで進めて」「引き継ぎの文の全部」は、どの様子でも使える
+  const more = p ? p.act + '<div class="hg-acts">' + p.btn + close('あとで続ける') + '</div>' : '<div class="hg-acts">' + close('あとで続ける') + '</div>';
+  if (!h) return head('もうホストですることはありません', failed + '<p>済んだか、ほかの番に変わりました。</p><div class="hg-end hg-acts">' + close('閉じる') + '</div>');
+  if (h.state === 'working') return head('ホストで進めています', failed + '<p>ホストの AI が引き取りました。人間の番から外れています。動きが長いあいだ無ければ、もう一度ここに出ます。</p><div class="hg-end">' + more + '</div>');
+  if (h.state === 'review') {
+    const url = h.pr ? repoUrl + '/pull/' + h.pr : hostIssueUrl(issue);
+    return head('ホストの AI の作業が、確かめ待ちになりました', failed + '<div class="hg-end hg-acts"><a class="vbtn a-check" href="' + esc(safeHref(url)) + '" target="_blank" rel="noopener">' + (h.pr ? 'PR #' + h.pr + ' を見る' : 'Issue を開く') + '</a>' + close('閉じる') + '</div>');
+  }
+  const local = hostLocal(hostStore(), issue, h);
+  const g = hostGuide({ issue, host: h }, local);
+  const label = { read: h.kind === 'outside' ? '原文を読む' : '頼みの中身を見る', decide: '続けるかを決める', write: 'してほしいことを、自分の言葉で書く', paste: 'ホストの Claude に貼る' };
+  const body = {
+    read: () => hostReadHtml(issue, h, entry),
+    decide: () => '<p>あやしい・要らないと思ったら、ここで終わりです。</p><div class="hg-acts"><button type="button" class="ibtn" data-act="hg-stop" data-issue="' + issue + '">続けない（Issue を閉じに行く）</button></div>',
+    write: () => hostWriteHtml(issue, h, local),
+    paste: () => '<p>頼む中身はもう Issue にあるので、この 1 行だけです。</p><div class="hg-line">' + esc(g.paste) + '</div><div class="hg-acts"><button type="button" class="vbtn a-hand" data-act="hg-paste" data-issue="' + issue + '"'
+      + (g.canPaste ? '' : ' disabled title="先に、してほしいことをコメントで送ってください"') + '>' + (g.steps[g.steps.length - 1].done ? 'もう一度コピーする' : 'コピーする') + '</button></div>',
+  };
+  const steps = g.steps.map((s, i) => '<div class="hg-step" data-step="' + s.key + '" data-done="' + (s.done ? 1 : 0) + '"><span class="hg-n" aria-hidden="true">' + (s.done ? '✓' : i + 1) + '</span><div><h4'
+    + (s.key === 'write' ? ' id="hg-write-h"' : '') + '>' + label[s.key] + (s.done ? '<small>済み</small>' : '') + '</h4>' + body[s.key]() + '</div></div>').join('');
+  return head(g.title, '<p>' + esc(g.lead) + '<b>' + esc(g.strong) + '</b></p>' + (g.notice ? '<div class="hg-notice" role="status" data-testid="host-notice">' + esc(g.notice) + '</div>' : '') + failed)
+    + steps + '<div class="hg-end"><p><b>このあと:</b> ' + esc(g.after) + '</p>' + more + '</div>';
+}
+function renderHostGuide() {
+  if (hgOpen == null || hgComposing) return;
+  const html = hostGuideHtml(hgOpen);
+  if (html === hgHtml) return;
+  const el = document.getElementById('hostbody');
+  const a = document.activeElement;
+  // 書いている途中の読み直しで、カーソルの場所・押していたボタンを失わない
+  const note = a && a.id === 'hostnote' ? [a.selectionStart, a.selectionEnd] : null;
+  const act = !note && a && el.contains(a) && a.dataset ? a.dataset.act : null;
+  const inside = Boolean(a && a.id !== 'hostbody' && el.contains(a));
+  const top = el.scrollTop;
+  el.innerHTML = html;
+  hgHtml = html;
+  el.scrollTop = top;
+  if (!inside) return;
+  const next = note ? document.getElementById('hostnote') : act ? el.querySelector('[data-act="' + act + '"]:not(:disabled)') : null;
+  (next || document.getElementById('hosttitle')).focus();
+  if (note && next) next.setSelectionRange(note[0], note[1]);
+}
+function closeHostGuide() {
+  if (hgOpen == null) return;
+  document.getElementById('hostmodal').classList.remove('open');
+  const back = document.querySelector('[data-act="hg-open"][data-issue="' + hgOpen + '"]') || hgBack;
+  hgOpen = null; hgHtml = ''; hgRewrite = false;
+  if (back && back.focus) back.focus();
+}
+// その 1 件だけ GitHub を見直す（D1）。say は、人間が「送ったか確かめる」を押したとき
+async function checkHost(issue, btn, say) {
+  hgCheckedAt = Date.now();
+  await runOp({ op: 'host-turn/check', issue, btn, key: opKey('host-turn/check', issue), query: { issue }, body: {},
+    ok: (j) => (!say ? '' : j.host && j.host.comment ? 'コメントを見つけました' : 'まだ、コメントは見つかりません'),
+    err: (m) => (say ? 'GitHub を見直せませんでした: ' + m : ''),
+    onOk: (j) => { hgFailed = false; const it = findItem(issue); if (it && j && 'host' in j) it.host = j.host; if (it && j && j.closed) it.status = 'Close'; },
+    onErr: () => { hgFailed = true; } });
+  renderHostGuide();
+  refresh();
+}
+// 手順の案内を開いているあいだに、GitHub の画面から戻ってきたら見直す（送ったコメントに自分で気づく）
+function hostReturn() {
+  if (hgOpen != null && document.visibilityState === 'visible' && Date.now() - hgCheckedAt > 3000) checkHost(hgOpen);
+}
+function hostInput(text) {
+  const h = hgOpen == null ? null : hostOf(hgOpen);
+  if (!h) return;
+  hostSave(hgOpen, h, { text });
+  renderHostGuide();
+}
+async function hostAction(act, issue, t) {
+  if (act === 'hg-close') { closeHostGuide(); return; }
+  if (act === 'hg-open') {
+    hgOpen = issue; hgHtml = ''; hgRewrite = false; hgFailed = false; hgBack = t;
+    renderHostGuide();
+    document.getElementById('hostmodal').classList.add('open');
+    document.getElementById('hosttitle').focus();
+    await checkHost(issue);
+    return;
+  }
+  if (act === 'hg-check') { await checkHost(issue, t, true); return; }
+  if (act === 'hg-rewrite') { hgRewrite = true; renderHostGuide(); document.getElementById('hostnote').focus(); return; }
+  const h = hostOf(issue);
+  if (!h) { renderHostGuide(); return; }
+  const openTab = (u) => { if (u && safeHref(u) !== '#') window.open(safeHref(u), '_blank', 'noopener'); };
+  if (act === 'hg-read') {
+    openTab(h.kind === 'outside' ? hostPlaces(issue, h)[Number(t.dataset.i) || 0].url : h.readUrl || hostIssueUrl(issue));
+    hostSave(issue, h, { read: h.outsideAt || 0 });
+  } else if (act === 'hg-stop') openTab(hostIssueUrl(issue));
+  else if (act === 'hg-example') {
+    hostSave(issue, h, { text: hostExample(issue, h) });
+    renderHostGuide();
+    document.getElementById('hostnote').focus();
+  } else if (act === 'hg-comment') {
+    const text = hostLocal(hostStore(), issue, h).text || '';
+    if (await copyText(text)) toast('コピーしました。コメント欄に貼って、送ってください');
+    openTab(hostIssueUrl(issue) + '#new_comment_field');
+  } else if (act === 'hg-paste') {
+    const g = hostGuide({ issue, host: h }, {});
+    if (!g.canPaste) return;
+    if (await copyText(g.paste)) toast('コピーしました。ホストの Claude に貼ってください');
+    hostSave(issue, h, { paste: g.pasteKey });
+  }
+  renderHostGuide();
+}
+`;
+
+/** ページのイベントの断片（起動の所に差しこむ） */
+const HOST_EVENTS = String.raw`
+document.addEventListener('visibilitychange', hostReturn);
+window.addEventListener('focus', hostReturn);
+document.getElementById('hostmodal').addEventListener('input', (ev) => { if (ev.target.id === 'hostnote') hostInput(ev.target.value); });
+document.getElementById('hostmodal').addEventListener('compositionstart', () => { hgComposing = true; });
+document.getElementById('hostmodal').addEventListener('compositionend', () => { hgComposing = false; renderHostGuide(); });
+document.getElementById('hostmodal').addEventListener('click', (ev) => { if (ev.target.id === 'hostmodal') closeHostGuide(); });
+`;
+
+module.exports = { HOST_CSS, HOST_MODAL_HTML, HOST_SCRIPT, HOST_EVENTS };

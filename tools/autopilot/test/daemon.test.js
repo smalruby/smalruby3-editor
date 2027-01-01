@@ -3848,7 +3848,7 @@ test('refreshBoard: 失敗したら前の中身を残して boardError を載せ
     // PR・子の件数だけが読めなかったときは、前に読めた値を使う（PR の行が消えないように）
     await refreshBoard(cfg, state, () => {}, { ...deps, getBoardEnrichment: () => { throw new Error('x'); } });
     assert.deepStrictEqual(state.board.items[0].prs.map((p) => p.number), [7]);
-    assert.deepStrictEqual(state.board.items[0].parent, { number: 3 });
+    assert.deepStrictEqual(state.board.items[0].parent, { number: 3, title: '' });
     assert.ok(boardResponse(cfg, state).boardError);
     await refreshBoard(cfg, state, () => {}, deps);
     assert.strictEqual(boardResponse(cfg, state).boardError, null);

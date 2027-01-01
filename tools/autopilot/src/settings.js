@@ -69,6 +69,8 @@ const DEFAULT_SETTINGS = {
      * （#6030・EPIC #5985 の D21）。
      */
     turnStaleMinutes: 120,
+    /** ホストの AI が引き取ったあと、何分動きが無ければ、止まっているかもしれないとして人間の番に出すか（既定 24 時間・#6032・D32） */
+    hostStaleMinutes: 1440,
     /**
      * フェーズごとの上書き。`default` は全フェーズの共通既定。
      * 各値: { model: string|null, effort: string|null, args: string[] }

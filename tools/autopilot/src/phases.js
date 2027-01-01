@@ -5378,7 +5378,7 @@ function renderAssistComment(issue, round, qs, opts) {
         a.kind === 'session'
             ? 'モニターの「セッションで一緒にやる」で引き継ぎの文をコピーし、Claude のセッションに貼ってください。セッションの AI が済ませたら、Issue を Sprint Backlog・🙋 なしに戻します。'
             : host
-                ? 'コンテナだけではやらないほうがよい作業を、ホストの Claude に頼みます。モニターの「ホストに頼む」で引き継ぎのプロンプトをコピーし、ホスト用の clone の Claude に貼ってください（`.claude/rules/host-handoff.md`）。ホストの Claude が RESULT.md を書いたら、モニターの「済んだ」で worker が結果を確かめて続けます。それまでこの Issue は止まります。'
+                ? 'コンテナだけではやらないほうがよい作業を、ホストの Claude に頼みます。モニターの「🖥 ホストですること」の手順で、貼る 1 行をコピーし、ホスト用の clone の Claude に貼ってください（`.claude/rules/host-handoff.md`）。ホストの Claude が RESULT.md を書いたら、モニターの「済んだ」で worker が結果を確かめて続けます。それまでこの Issue は止まります。'
                 : 'モニターの「済んだ」で、worker が続きから進めます。GitHub で済ませたときは、済んだことをコメントしてから 🙋 を外してください。',
         '',
         `頼み: ${s(a.what)}`,

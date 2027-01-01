@@ -26,6 +26,7 @@ const {
 const { userFromGhJson } = require('./outside-text');
 const { checkThread } = require('./outside-text-io');
 const { topicSyncBranch } = require('./epic-pr');
+const { hostThreadQuery, hostOtherQuery, maskTitles } = require('./host-turn');
 const projectRest = require('./project-rest');
 const apiLedgerIo = require('./api-ledger-io');
 const ciFailuresIo = require('./ci-failures-io');
@@ -291,6 +292,8 @@ function normalizeProjectItem(i) {
         // REST＋ETag の一覧だけが持つ（gh の item-list には無い）。自動のアーカイブ（#2706）が使う
         contentState: (i.content && i.content.state) || null,
         closedAt: (i.content && i.content.closedAt) || null,
+        author: (i.content && i.content.author) || null,
+        repo: (i.content && i.content.repo) || null,
     };
 }
 
@@ -427,11 +430,59 @@ async function getViewOrder(owner, number, view, token, deps = {}) {
 }
 
 /**
+ * 外の人が作った Issue の題名を置きかえる（#6032・D34）。題名も外の人の文なので、画面・通知・worker への文のどこにも出さない。
+ * 一覧の出口の 1 か所で行い、使う側に書かせない。権限は 1 時間覚える（{@link resolvePermissions}）。一時の失敗なら見せない側に倒す。
+ * @param {object[]} items
+ * @param {string} token
+ * @param {object} [deps] { resolvePermissions }
+ * @returns {Promise<object[]>}
+ */
+async function hideOutsideTitles(items, token, deps = {}) {
+    const resolve = deps.resolvePermissions || resolvePermissions;
+    const permissions = {};
+    const unknown = [];
+    const seen = new Set();
+    for (const it of items) {
+        if (!it.author || !it.author.login || !it.repo || seen.has(it.author.login)) continue;
+        seen.add(it.author.login);
+        try { Object.assign(permissions, await resolve(it.repo, [it.author], token, { strict: true })); }
+        catch (e) { unknown.push(it.author.login); }
+    }
+    return maskTitles(items, permissions, unknown);
+}
+
+/**
+ * ホストの手が要る Issue の会話と記録を読む（#6032）。1 回の GraphQL にまとめる。
+ * @param {string} repo
+ * @param {number[]} issues
+ * @param {string} token
+ * @returns {Promise<Object<number, object>>} 番号 → host-turn.js の hostState に渡す形。読めなかった番号は無い
+ */
+async function getHostThreads(repo, issues, token, deps = {}) {
+    const res = JSON.parse(await (deps.gh || gh)(['api', 'graphql', '-f', `query=${hostThreadQuery(repo, issues)}`], { token, caller: 'getHostThreads' }));
+    const data = (res.data && res.data.repository) || {};
+    const out = {};
+    for (const n of issues) {
+        const branch = data[`b${n}`];
+        if (data[`i${n}`]) {
+            out[n] = { ...data[`i${n}`], headPrs: ((data[`h${n}`] || {}).nodes || []).filter(Boolean), branchAt: (branch && branch.target && branch.target.committedDate) || null };
+        }
+    }
+    return out;
+}
+
+/** 外の人の文があった、ほかの Issue・PR の書いた人と時刻を読む（文は読まない・#6032） */
+async function getHostOthers(repo, numbers, token, deps = {}) {
+    const res = JSON.parse(await (deps.gh || gh)(['api', 'graphql', '-f', `query=${hostOtherQuery(repo, numbers)}`], { token, caller: 'getHostOthers' }));
+    return Object.values((res.data && res.data.repository) || {}).filter(Boolean);
+}
+
+/**
  * Project の全 item を GitHub から取る（使い回しなし。{@link listItems} が使い回しを足す）。
  * @returns {Promise<Array<object>>}
  */
 async function fetchItems(owner, number, token) {
-    if (process.env.AUTOPILOT_ITEMS_READS !== 'graphql') return listItemsRest(owner, number, token);
+    if (process.env.AUTOPILOT_ITEMS_READS !== 'graphql') return hideOutsideTitles(await listItemsRest(owner, number, token), token);
     const out = await gh(['project', 'item-list', String(number), '--owner', owner, '--format', 'json', '--limit', '1000'], { token, caller: 'listItems' });
     const items = JSON.parse(out).items || [];
     return items
@@ -1817,7 +1868,7 @@ module.exports = {
     getEpicMergeFacts, listPrFeedbackSources, listSubIssueBodies, findMergedTopicPr, findOpenPr, listOpenTopicPrs,
     botToken, readToken, boardToken, gh, withLargeFieldsInFiles, tokenKindOf, deliverCiFailures, ghWithReadFallback, getReadExhaustion, onReadExhaustion,
     getProject, getFields, listItems, listItemsRest, listItemsMemoized, invalidateItemsMemo, archiveItem, normalizeProjectItem, findItemId, addIssue, setField, applyIntents, branchExists, addAssignees, updateIssueBody,
-    setPriority, PRIORITY_FIELD_FALLBACK, parentIssueNumber,
+    setPriority, PRIORITY_FIELD_FALLBACK, parentIssueNumber, hideOutsideTitles, getHostThreads, getHostOthers,
     botIdentity, findPrForIssue, selectClosingPr, selectHeadPr, hasMergedHeadPr,
     getGateContext, hasMergedPullRequest, REPO_ROOT,
     getMergedPr, listPrFiles, listDeployRuns, listRunJobs, isCommitIn,

@@ -22,6 +22,9 @@
 function itemSem(it, runningIssues) {
     const s = it && it.status;
     if (s === 'Close' || s === 'Done') return { key: 'done', label: '終わった' };
+    // ホストの手が要るもの（host-turn.js・#6032）。止まったままのものは「止まった」のまま
+    if (it.host && it.host.state === 'working') return { key: 'ai', label: 'ホストで進めています' };
+    if (it.host && it.host.state !== 'stopped') return { key: 'human', label: '人間の番' };
     if (s === 'Blocked') return { key: 'stop', label: '止まった' };
     if ((runningIssues || []).indexOf(it.issue) >= 0) return { key: 'ai', label: 'AI が作業中' };
     // 印（epic-turn.js・#6030）と、合意の行が無い Backlog の EPIC（D47）
@@ -212,6 +215,8 @@ function boardRows(groups, items, opts) {
     const semOf = (it) => {
         const s = it.status;
         if (s === 'Close' || s === 'Done') return { key: 'done', label: '終わった' };
+        if (it.host && it.host.state === 'working') return { key: 'ai', label: 'ホストで進めています' };
+        if (it.host && it.host.state !== 'stopped') return { key: 'human', label: '人間の番' };
         if (s === 'Blocked') return { key: 'stop', label: '止まった' };
         if (running.indexOf(it.issue) >= 0) return { key: 'ai', label: 'AI が作業中' };
         if (it.waitReason ? it.waitReason === 'waiting' : it.waiting) return { key: 'idle', label: '依存待ち' };
@@ -220,7 +225,7 @@ function boardRows(groups, items, opts) {
         return { key: 'idle', label: '待っている' };
     };
     // 人間の番の item（🙋 か人間待ちの理由がある）。依存待ち（⏳）は 🙋 があっても数えない（#2970）
-    const humanTurn = (m) => !(m.waitReason ? m.waitReason === 'waiting' : m.waiting) && Boolean(m.hitl || m.waitReason);
+    const humanTurn = (m) => !(m.host && m.host.state === 'working') && !(m.waitReason ? m.waitReason === 'waiting' : m.waiting) && Boolean(m.hitl || m.waitReason);
     const rows = [];
     let index = 0;
     for (const g of groups || []) {
