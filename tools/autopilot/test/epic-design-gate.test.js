@@ -22,6 +22,11 @@ test('設計前の EPIC と、その子に、いちばん近い EPIC の番号�
     assert.deepStrictEqual([1, 2, 3, 4, 5, 6, 7, 8].map((n) => b[n] || null), [1, 1, 1, null, null, null, 7, 8]);
 });
 
+test('閉じた EPIC は設計を待っていないので、その子を止めない。上に設計前の EPIC があれば、そちらで止める', () => {
+    const b = designBlocks([epic(1, { status: 'Close' }), kid(2, 1), epic(3), epic(4, { status: 'Done', parent: { number: 3 } }), kid(5, 4)]);
+    assert.deepStrictEqual([b[2] || null, b[5] || null], [null, 3]);
+});
+
 test('親が輪になっていても止まる', () => {
     assert.deepStrictEqual(designBlocks([kid(1, 2), kid(2, 1)]), {});
 });
@@ -30,6 +35,8 @@ test('始める段だけを止める。始まっている子の続きは止め�
     assert.ok(isDesignStart(epic(1), 'decompose'));
     assert.ok(isDesignStart(epic(1, { status: 'In Progress' }), 'decompose'));
     assert.ok(!isDesignStart(epic(1, { status: 'In Progress' }), 'release-check'));
+    // 相談（discuss）は、承認されると Sprint Backlog を返して、そのまま分解・実装が始まる
+    assert.ok(isDesignStart(epic(1, { aiStatus: 'Discussing' }), 'discuss'));
     assert.ok(isDesignStart(kid(2, 1), 'implement'));
     assert.ok(!isDesignStart(kid(2, 1, { status: 'In Progress' }), 'implement'));
     assert.ok(!isDesignStart(kid(2, 1, { status: 'Review' }), 'address-review'));

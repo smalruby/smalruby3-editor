@@ -16,9 +16,9 @@ const PLAIN = '## 受け入れ基準\n\nまだ\n';
 const cfg = { repo: 'o/r', owner: 'o', project: 4, projectId: 'P', fields: {}, statusOrder: [], now: () => 1 };
 const epic = (over = {}) => ({ issue: 9, itemId: 'I9', status: 'Backlog', aiStatus: null, kind: 'EPIC', hitlLabel: false, labels: [], ...over });
 /** 本文・親を GitHub の代わりに返す I/O。書いたものは calls に残す */
-const io = (calls, bodies, parents = {}, labels = {}) => ({
+const io = (calls, bodies, parents = {}, labels = {}, states = {}) => ({
     botToken: async () => 'b', readToken: async () => 'r',
-    getIssueMeta: async (repo, n) => { calls.push(['read', n]); return { state: 'OPEN', body: bodies[n] || '', labels: labels[n] || [], parent: parents[n] || null }; },
+    getIssueMeta: async (repo, n) => { calls.push(['read', n]); return { state: states[n] || 'OPEN', body: bodies[n] || '', labels: labels[n] || [], parent: parents[n] || null }; },
     getIssueLabels: async (repo, n) => labels[n] || [],
     findPrForIssue: async () => null,
     applyCommentPlans: async () => [{ action: 'post' }],
@@ -64,6 +64,26 @@ test('delegateOnce: 設計がまだの EPIC の子は、親の本文を読んで
     assert.strictEqual(ok.r.status, 200);
 });
 
+test('delegateOnce: 親の EPIC がもう閉じていれば、残った子は始められる', async () => {
+    const kid = { issue: 10, itemId: 'I10', status: 'Sprint Backlog', kind: 'Issue', hitlLabel: true, labels: [HITL_LABEL] };
+    const { r } = await delegate([kid], 10, { 9: PLAIN }, { 10: 9 }, { 10: [HITL_LABEL], 9: ['🧭 tracking'] }, { 9: 'CLOSED' });
+    assert.strictEqual(r.status, 200);
+});
+
+test('delegateOnce: 相談中（Discussing）でも、設計がまだの EPIC は断る。承認で分解まで進むため', async () => {
+    const it = epic({ aiStatus: 'Discussing', hitlLabel: true, labels: [HITL_LABEL] });
+    const { r, calls } = await delegate([it], 9, { 9: PLAIN }, {}, { 9: [HITL_LABEL] });
+    assert.strictEqual(r.body.code, 'undesigned');
+    assert.deepStrictEqual(writes(calls), []);
+});
+
+test('delegateOnce: 合意ずみで Backlog に置いてある分解済みの EPIC を、「進んでいる」と言わない', async () => {
+    const { r, calls } = await delegate([epic({ labels: ['🧭 tracking'], agreed: true })], 9, { 9: AGREED });
+    assert.deepStrictEqual([r.status, r.body.unchanged, calls], [200, true, []]);
+    assert.doesNotMatch(r.body.message, /進んでいます/);
+    assert.match(r.body.message, /Backlog/);
+});
+
 test('delegateOnce: 合意ずみで、もう進んでいる EPIC は、何も変えずに 200 で知らせる（D19）', async () => {
     const it = epic({ status: 'In Progress', aiStatus: 'EPIC Decomposed', labels: ['🧭 tracking'], agreed: true });
     const { r, calls } = await delegate([it], 9, { 9: AGREED });
@@ -91,6 +111,14 @@ test('proceedMonitorAnswer: 設計がまだの EPIC は、答えを書くだけ�
     const go = await run(AGREED);
     assert.strictEqual(go.r.body.released, true);
     assert.deepStrictEqual(writes(go.calls), [['labels', 9]]);
+});
+
+test('proceedMonitorAnswer: 俯瞰ボードにまだ無い Issue は、tick の一覧で見分けて止める', async () => {
+    const calls = [];
+    const state = { running: new Map(), itemsCache: { items: [epic({ status: 'Sprint Backlog', hitlLabel: true, labels: [HITL_LABEL] })] } };
+    const r = await proceedMonitorAnswer(9, { round: 1, questions: [] }, { records: [] }, { cfg, state, log: () => {}, now: () => 1 }, io(calls, { 9: PLAIN }, {}, { 9: [HITL_LABEL] }));
+    assert.strictEqual(r.body.held, 9);
+    assert.deepStrictEqual(writes(calls), []);
 });
 
 const post = (port, p) => new Promise((resolve, reject) => {

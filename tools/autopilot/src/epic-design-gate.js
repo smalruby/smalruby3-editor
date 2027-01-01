@@ -7,10 +7,13 @@
  * 受ける口（phases.js の planDelegate・daemon の /inject・/answer）は、どれもその 1 つの値で決める。
  */
 
-/** 始める段。ここから先へ進むと、合意の無いまま分解・実装が始まる */
-const DESIGN_START_PHASES = ['triage', 'understand', 'decompose', 'implement'];
+/** 始める段。ここから先へ進むと、合意の無いまま分解・実装が始まる（discuss は、承認されると Sprint Backlog を返してそのまま始まる） */
+const DESIGN_START_PHASES = ['triage', 'discuss', 'understand', 'decompose', 'implement'];
 /** まだ始まっていない Issue の Status */
 const NOT_STARTED = ['New Item', 'Backlog', 'Sprint Backlog', 'Icebox'];
+
+/** 閉じた EPIC は設計を待っていない。残った子を止める理由にしない */
+const isOver = (it) => it.status === 'Close' || it.status === 'Done';
 
 const isEpicLike = (it) => Boolean(it && (it.kind === 'EPIC' || it.tracker || (it.labels || []).includes('🧭 tracking')));
 
@@ -25,6 +28,7 @@ function hasAgreementLine(body) {
 
 /**
  * 板の item ごとに、始められない理由になる EPIC（設計がまだのもの）の番号を返す。EPIC は自分、子はいちばん近い EPIC を見る。
+ * 閉じた EPIC は飛ばして、その上の EPIC を見る。
  * agreed が null（本文を読めていない）なら、始めさせない側に倒す。子だけを始めて設計を飛ばす道も塞ぐ。
  * @param {object[]} items board の items（agreed・parent を含む）
  * @returns {Object<number, number>} 始められない Issue の番号 → EPIC の番号
@@ -34,7 +38,7 @@ function designBlocks(items) {
     const out = {};
     for (const it of items || []) {
         let x = it;
-        for (let i = 0; x && i < 10 && !isEpicLike(x); i++) x = x.parent ? byIssue.get(x.parent.number) : null;
+        for (let i = 0; x && i < 10 && (!isEpicLike(x) || (x !== it && isOver(x))); i++) x = x.parent ? byIssue.get(x.parent.number) : null;
         if (x && isEpicLike(x) && x.agreed !== true) out[it.issue] = x.issue;
     }
     return out;
@@ -56,7 +60,7 @@ function isDesignStart(item, phase) {
  * 板は最大で数分古いので、そのあいだに合意の行が書かれた・消されたものを、古い姿で決めない。
  * 読めないときは throw（呼ぶ側が断る）。
  * @param {object} item { issue, kind, labels, tracker }
- * @param {{body:string, parent:(number|null)}} meta getIssueMeta の結果
+ * @param {{body:string, parent:(number|null), state?:string}} meta getIssueMeta の結果
  * @param {object} o { readMeta(number): Promise<meta>, known(number): 板の item か undefined }
  * @returns {Promise<number|null>}
  */
@@ -64,7 +68,7 @@ async function freshDesignBlock(item, meta, { readMeta, known }) {
     let cur = item;
     let m = meta;
     for (let i = 0; i < 10; i++) {
-        if (isEpicLike(cur)) return hasAgreementLine(m.body) ? null : cur.issue;
+        if (isEpicLike(cur) && !(i > 0 && m.state === 'CLOSED')) return hasAgreementLine(m.body) ? null : cur.issue;
         if (!m.parent) return null;
         const issue = m.parent;
         m = await readMeta(issue);

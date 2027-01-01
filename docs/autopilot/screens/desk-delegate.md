@@ -55,9 +55,11 @@ EPIC の本文に `合意:` の行が無いあいだは、その EPIC と子を�
   |---|---|
   | `POST /delegate` | 409 `undesigned`。何も書かない |
   | `POST /answer`（先へ進める） | 答えは Issue に書く。🙋 は外さず、始めない（応答の `held`） |
-  | `POST /inject` | 始める段（triage・understand・decompose・implement）は 409 `undesigned`。本文を読めなければ 502 |
+  | `POST /inject` | 始める段（triage・discuss・understand・decompose・implement）は 409 `undesigned`。本文を読めなければ 502 |
 
+- 相談中（Discussing）の EPIC も始めない。承認されると、そのまま分解・実装が始まるため。
 - もう始まっている子の続き（レビューの直しなど）は止めない。
+- **閉じた EPIC の残りの子**は止めない（閉じた EPIC は、設計を待っていない）。その上に設計がまだの EPIC があれば、そちらで止める。
 - **合意ずみで、もう進んでいる EPIC** に `POST /delegate` で頼んだときは、何も変えずに 200（`unchanged: true`）で知らせる。
 - 人間が GitHub で Status や 🙋 を動かして始める道は変えていない。
 

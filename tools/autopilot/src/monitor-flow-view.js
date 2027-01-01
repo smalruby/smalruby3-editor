@@ -63,7 +63,7 @@ function flowHtml(d) {
   const m = flowModel({ board: d, desk: lastDesk, blocked: deskBlocked });
   const o = d.designOrder;
   const known = o && Array.isArray(o.numbers);
-  const note = o && o.error ? '<div class="fl-note" role="status" data-testid="flow-order-note">' + (known ? '設計の順番を読めていません。前に読めた順で出しています' : '設計の順番を読めていません')
+  const note = o && m.orderUnknown ? '<div class="fl-note" role="status" data-testid="flow-order-note">' + (known ? '設計の順番を読めていません。前に読めた順で出しています' : '設計の順番を読めていません')
     + '（<a href="' + esc(o.url) + '" target="_blank" rel="noopener">GitHub のビュー</a>）</div>' : '';
   return '<div class="fl">' + m.stages.map((s, i) => {
     const key = 'flow' + i;

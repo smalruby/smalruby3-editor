@@ -371,7 +371,9 @@ async function proceedMonitorAnswer(issue, entry, plan, ctx, deps = {}) {
         }
     }
     // 設計がまだの EPIC（と子）は、🙋 を外すと AI が始めてしまう。答えを書くだけにして 🙋 を残す（#6029）
-    const target = park ? null : boardItem(state, issue);
+    // 俯瞰ボードは起動の直後などに無いことがあるので、無ければ tick の一覧で見る（/inject と同じ）
+    const listed = boardItem(state, issue) || ((state.itemsCache && state.itemsCache.items) || []).find((x) => x && x.issue === issue);
+    const target = park ? null : listed || null;
     const next = target ? phaseForItem({ ...target, hitlLabel: false, labels: (target.labels || []).filter((l) => l !== HITL_LABEL) }, { monitorReleased: true }) : null;
     if (next && isDesignStart(target, next)) {
         let held;
@@ -545,7 +547,10 @@ async function delegateOnce(ctx, body, deps = {}) {
     });
     // 合意ずみで、もう進んでいる EPIC は、失敗ではない。何も変えずに、進んでいることを知らせる（D19）
     if (!plan.ok && item && isEpicLike(item) && item.agreed === true && ALREADY_GOING_CODES.has(plan.code)) {
-        return { status: 200, body: { ok: true, issue: n.issue, unchanged: true, message: `EPIC #${n.issue} は、もう進んでいます。何も変えていません` } };
+        const message = item.status === 'Backlog'
+            ? `EPIC #${n.issue} は分解ずみで、いまは Backlog に置いてあります。何も変えていません。続けるときは、GitHub で Status を In Progress に動かしてください`
+            : `EPIC #${n.issue} は、もう進んでいます。何も変えていません`;
+        return { status: 200, body: { ok: true, issue: n.issue, unchanged: true, message } };
     }
     if (!plan.ok) return refuse(plan.status, plan.code, plan.error);
     if (ins.instruction && plan.nextPhase !== 'address-review') {
