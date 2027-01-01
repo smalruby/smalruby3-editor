@@ -133,7 +133,7 @@ daemon が **`⏳ waiting` ラベル**を付ける。GitHub Projects の view �
 EPIC の leaf は **全部 Sprint Backlog に入れておけば**、依存順に自動で 1 つずつ流れる（並列
 衝突はゲーティングが防ぐ）。
 
-🙋 が付いた Issue（ゴーサイン待ちの Sprint Backlog・人間の作業の Backlog）も、先行 Issue が未完了なら
+🙋 が付いた Issue（始めてよいかの返事待ちの Sprint Backlog・人間の作業の Backlog）も、先行 Issue が未完了なら
 `⏳ waiting` を付ける（`selectHitlAfterWaitItems`。🙋 の item は着手の候補に入らないので、別に選んで判定する）。
 モニターでは「人間の番」ではなく「依存待ち」と出し、作業机では「人間の番ではない」の欄に
 「⏳ 先に済ませる Issue（#…）を待っている」と出す。先行 Issue が閉じた tick で ⏳ が外れ、「人間の番」に戻る。
@@ -214,7 +214,7 @@ autopilot-recheck-what: 直った tar 8.0.2 以上を同梱した npm と、tar 
 
 | 結果 | daemon がすること |
 |---|---|
-| `ready` | Status を **Sprint Backlog**・AI Status を空にする（autopilot が着手する。もとから 🙋 が付いていればゴーサイン待ちになり、コメントに「🙋 を外すと着手する」と書く）。確かめた結果をコメント |
+| `ready` | Status を **Sprint Backlog**・AI Status を空にする（autopilot が着手する。もとから 🙋 が付いていれば始めてよいかの返事待ちになり、コメントに「🙋 を外すと着手する」と書く）。確かめた結果をコメント |
 | `not-yet` | 次の日を決めてコメント（間隔は 3 → 6 → 12 → 24 → 30 日、以後 30 日） |
 | `unknown`・回数の上限（8 回）・worker が 3 回続けて失敗 | 🙋 を付け、確かめた結果をコメント。**Icebox なら Backlog へ移す**（Icebox の 🙋 はモニターの人間待ちに出ないため。Backlog + 🙋 は「人間の作業」の行に出る）。Backlog はそのまま |
 

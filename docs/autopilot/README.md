@@ -286,7 +286,7 @@ daemon の `GET /`（既定 `http://localhost:8787/`）は、人間と同意し�
 | `tools/autopilot/src/monitor.js` | Web モニタ（作業机＋表・自己完結 HTML） |
 | `tools/autopilot/src/icon-data.js` | モニターのアイコン（favicon・見出し）の data URI。`tools/autopilot/assets/make-icon.py` が作る |
 | `tools/autopilot/assets/` | アイコンの元（`autopilot-icon-512.png`）と作り方（`make-icon.py`） |
-| `tools/autopilot/src/human-action.js` | 「作業机」で人間がすること（確かめる / 答える / ゴーサイン / 分解 / 人間の作業 / 人間の番ではない）と、動詞のボタン・「押すと」・状態の一文、`#N` のリンク（純粋）。ページへ `fn.toString()` で埋め込む |
+| `tools/autopilot/src/human-action.js` | 「作業机」で人間がすること（確かめる / 答える / 返事 / 分解 / 人間の作業 / 人間の番ではない）と、動詞のボタン・「押すと」・状態の一文、`#N` のリンク（純粋）。ページへ `fn.toString()` で埋め込む |
 | `tools/autopilot/src/monitor-desk.js` | 作業机の「次の 1 件」と「そのあと」の判断の純粋関数（順・数・札・いつ出るか・読めないときの文）。ページへ `fn.toString()` で埋め込む |
 | `tools/autopilot/src/monitor-desk-view.js` | 作業机の見た目（monitor.js に差しこむ CSS とスクリプトの断片） |
 | `tools/autopilot/src/monitor-split.js` | 作業机と Issues の仕切りの幅（割合のはみ出しの抑え・左端で閉じる判定・キー）と見出しの「時点」の文（純粋）。ページへ `fn.toString()` で埋め込む |

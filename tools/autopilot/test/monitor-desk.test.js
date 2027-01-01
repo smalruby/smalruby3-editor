@@ -120,6 +120,26 @@ test('D20: 札の言葉', () => {
     assert.strictEqual(of(6).now, '子は全部済み（2/2）。確認ページを見て答える');
 });
 
+test('D20: 札が「返事」の行は、一文でも「返事」と言う（前の名前「ゴーサイン」を出さない・#6061）', () => {
+    const epic = (issue, aiStatus, o) => item(issue, { kind: 'EPIC', status: 'In Progress', aiStatus, hasAgreement: true, ...o });
+    const all = [
+        go(1),
+        item(2, { status: 'In Progress', aiStatus: 'Awaiting Continuation' }),
+        epic(3, 'Decomposing'),
+        epic(4, 'Awaiting Continuation', { tracker: true, subIssues: { total: 2, completed: 1 } }),
+        epic(5, 'EPIC Decomposed', { tracker: true, subIssues: { total: 2, completed: 1 } }),
+        go(6, { parent: { number: 5 } }),
+    ];
+    const m = desk(all);
+    const rows = [m.next, ...m.after];
+    assert.deepStrictEqual(nums(rows).sort(), [1, 2, 3, 4, 5]);
+    for (const r of rows) {
+        assert.strictEqual(r.tag.label, '返事', `#${r.issue}`);
+        assert.match(r.now, /返事/, `#${r.issue}`);
+        assert.doesNotMatch(r.now, /ゴーサイン/, `#${r.issue}`);
+    }
+});
+
 test('M13・D37: EPIC でないものに「小さなタスク」、EPIC の子に「EPIC の子」。Issue の子は小さなタスク', () => {
     const by = { 1: item(1, { kind: 'EPIC' }), 2: item(2, { parent: { number: 1 } }), 3: item(3, { parent: { number: 2 } }), 4: item(4) };
     assert.deepStrictEqual([1, 2, 3, 4].map((n) => deskSize(by[n], by).key), ['epic', 'kid', 'small', 'small']);
