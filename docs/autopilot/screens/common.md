@@ -18,7 +18,7 @@ daemon の `GET /`（既定 `http://localhost:8787/`）は、人間と同意し�
 |---|---|
 | 上の 1 行 | 幅 1280〜1470 で 1 行（`monitor-topline.js`・`docs/autopilot/design-system.md` の 6 節）。動いている / 一時停止中（AUTH ⚠・USAGE ⏸・起動中・認証待ちも。担当の名前と更新の時刻はツールチップ）・札「worker 実行中/上限 · 重 · 空きメモリ ▾」（押すと並列の上限の窓）・札「**Claude** セッションの %」（週間と更新の経過はツールチップ、印を押すと詳細）・札「**API** 残り」・[**探す欄**](topbar.md#探す欄)・数の付いた小さなボタン「実行履歴」「タスク」（押すと右から開く）・一時停止 / 再開・**⋯**（担当の名前・更新 `POST /refresh`・tick `POST /tick`・現在地を作る `POST /current-status` と現在地を開く） |
 | アラートの帯 | 認証（Bot のトークンが取れない）・Claude 使用量の自動 pause（2 段階の強制再開）・強制実行中・API レートの僅少・起動中・レート制限の起動待ち。地は塗らず文字と細い線だけ |
-| 左「作業机」 | **答えが要る**（worker の質問・選択肢・AI の推奨・メモ）→ **止まっている worker**（`blocked-panel.js`）→ **学び・確かめてほしい**（`/learnings` の action が PR を作る / マージする のとき）→ **人間待ち**（`GET /board` の `humanWait`。人間がすることごとの欄。[することごとの欄](desk.md#することごとの欄)） |
+| 左「作業机」 | **止まっている worker**（`blocked-panel.js`）→ **次の 1 件**（1 つだけ大きく）→ **そのあと**（優先度の順の 1 列）→ たたんだ欄（まだ出さない作業 など）。くわしくは [`desk.md`](desk.md) |
 | 右「Issues」 | GitHub Projects の表の形。1 行 = 1 EPIC（EPIC に属さない Issue は優先度ごとのまとまり「EPIC に属さない · P0」〜「· P3」）。`▶` で sub-issue の行を開く。左端は Issue と PR の番号（`#2512` `PR #2513`）。チップ（すべて / 人間の番 / AI が作業中 / 止まった / 💤 あとで）。並列の計画は上の帯の worker の札へ移した |
 | 右から開く欄 | 実行履歴（最新 100 件）、学び・タスク（`monitor-learn-tasks.js`。学びの PR、タスクの Issue の一覧（`monitor-task-issues.js`）・下書き） |
 | 下の帯 | 稼働バージョン（`branch @ shortCommit`）と ⬆️ 更新ありバッジ（更新手順のモーダル）・**daemon の動作ログ**の最新の行（[下の帯の動作ログ](footer.md#下の帯の動作ログ2668)） |

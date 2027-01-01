@@ -355,6 +355,8 @@ test('humanWaitRows: only 🙋 non-terminal items, with delegate availability', 
 const delegateIo = (calls, over = {}) => ({
     botToken: async () => 'bot', readToken: async () => 'read',
     getIssueLabels: async () => [HITL_LABEL],
+    // 押したときの見直し（D1）。ラベルは getIssueLabels の差し替えに合わせる
+    async getIssueMeta() { return { state: over.state || 'OPEN', labels: await this.getIssueLabels() }; },
     findPrForIssue: async () => over.pr === undefined ? { number: 90, labels: [HITL_LABEL] } : over.pr,
     editLabels: async (repo, n, type, diff) => { calls.push(['labels', n, type, diff.remove]); },
     applyIntents: async (ctx, itemId, intents) => {
@@ -418,6 +420,30 @@ test('answerOnce / proceedMonitorAnswer: 処理中の二度押しと worker が�
     const r = await proceedMonitorAnswer(7, store.get(7), {}, { cfg: { repo: 'o/r' }, state: { running: new Map([[7, {}]]) }, log: () => {} });
     assert.equal(r.status, 409);
     assert.equal(r.body.notNow, true);
+});
+
+test('delegateOnce: 押したときに GitHub でもう変わっていたら、頼まずに板の行を直す（D1・#6028）', async () => {
+    const run = async (over, io) => {
+        const calls = [];
+        const state = { running: new Map(), board: { items: [wait(over)] } };
+        const ctx = { cfg: { repo: 'o/r', projectId: 'P', fields: {} }, state, log: () => {}, now: () => 1 };
+        return { r: await delegateOnce(ctx, { issue: 9 }, io(calls)), calls, state };
+    };
+    // 人間が GitHub で 🙋 を外していた（もう AI の番）
+    const gone = await run({}, (c) => ({ ...delegateIo(c), getIssueLabels: async () => [] }));
+    assert.deepEqual([gone.r.status, gone.r.body.code, gone.r.body.notNow], [409, 'already-released', true]);
+    assert.match(gone.r.body.message, /頼まずに/);
+    assert.deepEqual(gone.calls, []);
+    assert.equal(gone.state.board.items[0].hitlLabel, false);
+    assert.equal(gone.state.monitorReleases, undefined);
+    // 人間が GitHub で閉じていた
+    const closed = await run({ status: 'Backlog', kind: 'EPIC' }, (c) => delegateIo(c, { state: 'CLOSED' }));
+    assert.equal(closed.r.body.code, 'already-closed');
+    assert.deepEqual(closed.calls, []);
+    assert.deepEqual([closed.state.board.items[0].status, closed.state.board.items[0].hitlLabel], ['Close', false]);
+    // Backlog は 🙋 が無くても Status を動かさないと進まないので、外れていても受ける
+    const epic = await run({ status: 'Backlog', kind: 'EPIC' }, (c) => ({ ...delegateIo(c, { pr: null }), getIssueLabels: async () => [] }));
+    assert.equal(epic.r.body.action, 'decompose');
 });
 
 test('delegateOnce: Backlog EPIC moves to Sprint Backlog before releasing 🙋', async () => {

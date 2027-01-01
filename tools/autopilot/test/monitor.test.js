@@ -46,7 +46,7 @@ test('MONITOR_HTML exposes a "poll now" (即時 tick) control', () => {
 });
 
 test('MONITOR_HTML: 並べ方 D — 左に「作業机」、右に Issues、実行履歴とタスクは横の欄（#2404）', () => {
-    for (const id of ['sec-inbox', 'sec-board', 'board', 'hist', 'modal', 'drawer', 'viewtabs', 'inbox-q', 'inbox-learn', 'inbox-wait']) {
+    for (const id of ['sec-inbox', 'sec-board', 'board', 'hist', 'modal', 'drawer', 'viewtabs', 'desknote', 'inbox-wait']) {
         assert.match(MONITOR_HTML, new RegExp(`id="${id}"`), id);
     }
     // 作業机が Issues より先（左）。実行履歴は横の欄（drawer）の中
@@ -515,7 +515,7 @@ test('MONITOR_HTML: 作業机の行の 2 つ目のボタン（答えを AI に�
     // 主ボタンの右に枠だけのボタン（ibtn）。押すと既存の data-act="delegate"（delegateIssue）で 🙋 を外す
     assert.match(MONITOR_HTML, /w\.secondary && w\.secondary\.act === 'delegate'/);
     assert.match(MONITOR_HTML, /'<button type="button" class="ibtn" data-act="delegate" data-issue="' \+ w\.issue \+ '" data-op-key="delegate:' \+ w\.issue \+ '" data-testid="inbox-secondary"'/);
-    assert.match(MONITOR_HTML, /'<span class="acts-r">' \+ btn \+ sec \+ moreBtn\(w\.issue\)/);
+    assert.match(MONITOR_HTML, /return \{ btn: btn \+ sec \+ moreBtn\(w\.issue\)/);
     assert.match(MONITOR_HTML, /if \(act === 'delegate'\) \{ delegateIssue\(issue, t\); return; \}/);
     // ⋯ の項目も残す
     assert.ok(MONITOR_HTML.includes("label: '✨ 確認ページの答えを AI に渡す'"));
@@ -579,7 +579,7 @@ test('MONITOR_HTML: 「作業机」の開け閉め — 印のボタン・細い�
     // 数字キー 1 は閉じていれば開く
     assert.match(MONITOR_HTML, /if \(target === 'inbox' && !inboxOpen && wideLayout\(\)\) setInboxOpen\(true\);/);
     // 人間待ちは することごとの欄（forYouModel・#2466）。「EPIC に属さない」を行ごとに書かない
-    assert.match(MONITOR_HTML, /forYouModel\(Object\.assign\(\{\}, d, \{ items \}\), \{ repoUrl, now: Date\.now\(\) \}\)/);
+    assert.match(MONITOR_HTML, /forYouModel\(withLater, \{ repoUrl, now: Date\.now\(\) \}\)/);
     assert.ok(!MONITOR_HTML.includes("w.from || 'EPIC に属さない'"));
 });
 
@@ -640,16 +640,16 @@ test('MONITOR_HTML: 回る印は 1 秒を超えたときだけ、✓ の場所�
 
 test('MONITOR_HTML: 作業机は動詞のボタン → 行の中の確かめ → 行う（#2466）', () => {
     // ボタンを押すと行の中で「これを行います」と確かめ、「行う」で初めて doForYou が動く
-    assert.match(MONITOR_HTML, /data-act="fy-ask"/);
+    assert.match(MONITOR_HTML, /data-act="' \+ \(opens \? 'fy-do' : 'fy-ask'\)/);
     assert.ok(MONITOR_HTML.includes("'<div class=\"fy-confirm\" role=\"status\" data-testid=\"inbox-confirm\"><span>これを行います: '"));
     assert.match(MONITOR_HTML, /if \(act === 'fy-do'\) \{ doForYou\(issue, t\); return; \}/);
     // EPIC にまとめたゴーサインは、子ごとに既存の POST /delegate
     assert.match(MONITOR_HTML, /for \(const n of w\.targets\) await delegateIssue\(n, btn, btn \? opKeyForControl\(controlOf\(btn\)\) : null\)/);
-    // 「押すと」はいつも出し、状態の一文と「押すと」の #N は別タブのリンクにする
-    assert.ok(MONITOR_HTML.includes("'<div class=\"fy-happens\"><b>押すと:</b> ' + lr(w.happens)"));
-    assert.ok(MONITOR_HTML.includes("'<div class=\"fy-state\">' + lr(w.state)"));
+    // 「押すと」はボタンの title と題名のツールチップに出し、いまの一文の #N は別タブのリンクにする（#6028）
+    assert.ok(MONITOR_HTML.includes("' title=\"' + esc(refused ? '確かめが通りません: ' + mc.reason : '押すと: ' + w.happens)"));
+    assert.ok(MONITOR_HTML.includes("'<span class=\"dk-now\">' + lr(now)"));
     // 人間の番ではないものは最後にたたむ
-    assert.ok(MONITOR_HTML.includes('data-testid="inbox-idle"'));
+    assert.ok(MONITOR_HTML.includes("deskFold('idle', 'inbox-idle'"));
     const ha = require('../src/human-action');
     for (const fn of ha.HUMAN_ACTION_CLIENT_FNS) assert.ok(MONITOR_HTML.includes(String(fn)), fn.name);
 });
@@ -696,23 +696,14 @@ test('MONITOR_HTML: monitor-inbox.js の純粋関数を verbatim で埋め込む
     }
 });
 
-test('MONITOR_HTML: 作業机の行は 2 行。1 行目は種類の札と題名だけ（#2483）', () => {
-    // 1 行目: 種類の札と題名だけ（番号のリンク・ボタンを置かない）
-    const title = MONITOR_HTML.match(/'<div class="fy-title" data-testid="inbox-wait-title">' \+ ([^\n]*?) \+ '<\/div>'/);
-    assert.ok(title, 'fy-title の 1 行目がある');
-    assert.doesNotMatch(title[1], /ilink|acts-r|moreBtn|btn/);
-    assert.match(title[1], /^kindChip \+ tipTitle\('span', 'i:' \+ w\.issue/);
-    // 2 行目: 番号のリンク・優先度・親 EPIC・ボタン・「⋯」
-    const meta = MONITOR_HTML.indexOf('\'<div class="fy-meta" data-testid="inbox-wait-meta">\' + ilink(w.issue, w.url)');
-    assert.ok(meta > 0, 'fy-meta の 2 行目は番号のリンクから始まる');
-    const metaEnd = MONITOR_HTML.indexOf("'</span></div>'", meta);
-    const metaSrc = MONITOR_HTML.slice(meta, metaEnd);
-    for (const part of ['gprio', 'parentChip', "'<span class=\"acts-r\">' + btn + sec + moreBtn(w.issue)"]) {
-        assert.ok(metaSrc.includes(part), part);
-    }
+test('MONITOR_HTML: 作業机の行の 1 行目は題名だけ（#2483・#6028）', () => {
+    // 1 行目: 題名だけ（番号のリンク・札・ボタンを置かない）。2 行目から札・大きさの印・番号・優先度・いまの一文・ボタン
+    const at = MONITOR_HTML.indexOf("'<div class=\"dk-row\"' + attrs + '>' + title");
+    assert.ok(at > 0, '行は題名から始まる');
+    const row = MONITOR_HTML.slice(at, MONITOR_HTML.indexOf('p.below', at));
+    for (const part of ['tag) + size + link', 'gprio', 'dk-now', "'<span class=\"acts-r\">' + p.btn"]) assert.ok(row.includes(part), part);
     // 題名は 1 行目の幅いっぱい（行を 3 列の grid にしない）
-    assert.match(MONITOR_HTML, /\.fy-row \{ display: flex; flex-direction: column;/);
-    assert.doesNotMatch(MONITOR_HTML, /\.fy-row \{ display: grid/);
+    assert.match(MONITOR_HTML, /\.dk-row \{ display: flex; flex-direction: column;/);
 });
 
 test('MONITOR_HTML: 下の帯に daemon の動作ログを流す（#2668）', () => {
@@ -739,7 +730,7 @@ test('MONITOR_HTML: ⋯ の「API の使い方」で /api-usage の集計を表�
 // Backlog の Issue を「AI に始めてもらう」（Sprint Backlog へ・#3167）
 test('MONITOR_HTML: 行の ⋯ の「AI に始めてもらう」と、作業机のたたんだ「AI に始めてもらえる（Backlog）」', () => {
     assert.ok(MONITOR_HTML.includes('✨ AI に始めてもらう（Sprint Backlog へ）'));
-    assert.ok(MONITOR_HTML.includes('data-testid="inbox-backlog-start"'));
+    assert.ok(MONITOR_HTML.includes("deskFold('start', 'inbox-backlog-start'"));
     assert.ok(MONITOR_HTML.includes('.a-start'));
     // 人間の作業（🙋 付き）は、作業机の行で確かめてから confirmHumanWork を付けて送る（ブラウザの confirm は使わない）
     assert.ok(MONITOR_HTML.includes('data-testid="inbox-handover-confirm"'));

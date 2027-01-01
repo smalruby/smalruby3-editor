@@ -45,6 +45,7 @@ const PROJECT_ITEM_FIELD_KEYS = {
     Kind: 'kind',
     Size: 'size',
     Priority: 'priority',
+    次に見る日: '次に見る日',
 };
 
 /**
@@ -144,7 +145,8 @@ function restItemToGhItem(raw) {
     };
     for (const f of Array.isArray(raw.fields) ? raw.fields : []) {
         if (!f || !Object.prototype.hasOwnProperty.call(PROJECT_ITEM_FIELD_KEYS, f.name)) continue;
-        const v = singleSelectName(f.value);
+        // 日付の欄（次に見る日・#6028）の値は文字列 '2027-01-05T00:00:00+00:00'。日だけを使う
+        const v = f.data_type === 'date' ? (typeof f.value === 'string' ? f.value.slice(0, 10) : null) : singleSelectName(f.value);
         if (v != null) out[PROJECT_ITEM_FIELD_KEYS[f.name]] = v;
     }
     return out;

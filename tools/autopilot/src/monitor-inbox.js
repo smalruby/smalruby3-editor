@@ -5,7 +5,7 @@
  * monitor.js がブラウザへ `fn.toString()` で埋め込むので、どの関数も**モジュールの外を参照しない**
  * （ほかの関数も呼ばない・定数も中に持つ）。I/O・`Date.now()` は持ち込まない（時刻は引数で受ける）。
  * - Issues の行の「意味の色」（AI が作業中 / 人間の番 / 止まった / 終わった / 待っている）
- * - 作業机（答えが要る・学び・人間待ち）の組み立てと、人間待ちの札・EPIC ごとのまとまり
+ * - 作業机の材料（質問・頼み・学び・人間待ち）の組み立てと、人間待ちの札・EPIC ごとのまとまり
  * - Issues の行（EPIC と sub-issue）の絞り込みと並び
  * - 質問の答え（AI の推奨 / 選んだ答え）の組み立て
  * - 数字キー 1〜4 の行き先
@@ -74,7 +74,7 @@ function inboxModel(board, learnings) {
     const running = (d.running || []).map((r) => r.issue);
     const qs = (d.monitorQuestions || []).filter((q) => q && Array.isArray(q.questions));
     const open = qs.filter((q) => q.status !== 'answered');
-    // worker の頼み（assist・#3821）は「🤝 手伝ってほしい」の欄に分ける（質問とは別の札とボタン）
+    // worker の頼み（assist・#3821）は「🤝 手伝ってほしい」の行に分ける（質問とは別の札とボタン）
     const assists = open.filter((q) => q.assist);
     const questions = open.filter((q) => !q.assist);
     const answered = qs.filter((q) => q.status === 'answered');
@@ -153,17 +153,6 @@ function inboxModel(board, learnings) {
         });
     }
     return { questions, assists, answered, learn, waits };
-}
-
-/**
- * 人間の答え・手伝いを待っている件数（「答えが要る」+「🤝 手伝ってほしい」・#3821）。作業机の件数・空の表示・
- * 帯のバッジ・タブの件数はこれで数える（頼みを質問から分けたので、questions だけで数えると頼みだけのときに 0 になる）。
- * @param {{questions?:object[], assists?:object[]}} m {@link inboxModel} の結果
- * @returns {number}
- */
-function inboxAskCount(m) {
-    const d = m || {};
-    return (d.questions || []).length + (d.assists || []).length;
 }
 
 /**
@@ -631,12 +620,12 @@ const NOW_MODES = [['auto', '自動'], ['next', '次の動き'], ['time', '時�
 
 /** ブラウザへ埋め込む関数（順序は問わない。どれも自己完結） */
 const INBOX_CLIENT_FNS = [
-    itemSem, epicSem, inboxModel, inboxAskCount, isInboxToggleKey, matchesQuery, boardRows, recommendedAnswers, chosenAnswers, digitTarget, optionMark, recommendedSummary,
+    itemSem, epicSem, inboxModel, isInboxToggleKey, matchesQuery, boardRows, recommendedAnswers, chosenAnswers, digitTarget, optionMark, recommendedSummary,
     agoLabel, shortTitle, titleTipNext, isBoardTipKey, titleTipDisabled, titleTipPlace, titleTipInfo, renderMiniMarkdown, safeHref, boardNow, boardRowRunning, boardEpicRunning, boardSweepDelay,
 ];
 
 module.exports = {
-    itemSem, epicSem, inboxModel, inboxAskCount, isInboxToggleKey, matchesQuery, boardRows, recommendedAnswers, chosenAnswers, digitTarget, optionMark, recommendedSummary,
+    itemSem, epicSem, inboxModel, isInboxToggleKey, matchesQuery, boardRows, recommendedAnswers, chosenAnswers, digitTarget, optionMark, recommendedSummary,
     agoLabel, shortTitle, titleTipNext, isBoardTipKey, titleTipDisabled, titleTipPlace, titleTipInfo, renderMiniMarkdown, safeHref, boardNow, boardRowRunning, boardEpicRunning, boardSweepDelay, NOW_MODES,
     INBOX_CLIENT_FNS,
 };

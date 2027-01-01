@@ -108,9 +108,9 @@ function humanAction(it, ctx) {
             repo + '/pull/' + offer.pr, [it.issue]));
     }
     // リリース確認（#2430）: topic → develop の PR とプレビューで確かめる。確認ページ（artifact）が無いあいだは確認の結果を書くダイアログ
-    // 子に開いている質問があれば、どの段階でも隠さない（#2565）。子の質問は「答えが要る」の欄に出るので、EPIC の行でもそこを指す
+    // 子に開いている質問があれば、どの段階でも隠さない（#2565）。子の質問は子の行に出るので、EPIC の行でもそこを指す
     const askedKids = kids.filter((k) => questions.indexOf(k.issue) >= 0).map((k) => '#' + k.issue).sort();
-    const askedNote = askedKids.length ? '子 ' + askedKids.join('・') + ' に答え待ちの質問があります（「答えが要る」の欄で答えてください）。' : '';
+    const askedNote = askedKids.length ? '子 ' + askedKids.join('・') + ' に答え待ちの質問があります（その行で答えてください）。' : '';
     // 最後の確認で topic → develop の PR が develop とコンフリクトしていると、確かめても develop にマージできない（#2536）。
     // 確かめる前に AI に解消してもらう。押すと daemon が develop を topic に取り込む PR を作る（epic-merge.js の runTopicSync）
     const conflictRow = () => (openPr && openPr.mergeable === 'CONFLICTING'
@@ -338,11 +338,11 @@ function humanAction(it, ctx) {
  * 「作業机」の人間待ちを、すること ごとの欄に分ける（純粋関数）。
  * 欄の順は 確かめる → 答える → ゴーサイン → 分解 → 人間の作業。欄の中は優先度（P0 → P3）→ 番号の小さい順。
  * 人間の番ではないもの（idle）は数えず、最後にたたんで出す。EPIC の行のゴーサインにまとめた子は、
- * 子の行として重ねて出さない。モニターの「答えが要る」の欄に出している質問の Issue は出さない。
+ * 子の行として重ねて出さない。質問の行（monitor-inbox.js の `questions`）に出している Issue は出さない。
  * @param {object} board GET /board の応答（items / humanWait / running / monitorQuestions / repo）
  * @param {object} [opts] { repoUrl, now }
- * @returns {{sections: object[], idle: object[], start: object[], counts: {total:number, check:number, answer:number, go:number, hand:number}}}
- *   start は 🙋 なしの Backlog の Issue（「AI に始めてもらう」・#3167）。人間の番ではないので数えない
+ * @returns {{sections: object[], idle: object[], start: object[], folded: object[], counts: {total:number, check:number, answer:number, go:number, hand:number}}}
+ *   folded は途中の相談で EPIC の行にたたんだ子の行。start は 🙋 なしの Backlog の Issue（「AI に始めてもらう」・#3167）。人間の番ではないので数えない
  */
 function forYouModel(board, opts) {
     const d = board || {};
@@ -410,6 +410,9 @@ function forYouModel(board, opts) {
         if (w.isEpic && (w.epicPhase === 'before-delegate' || w.epicPhase === 'consult')) for (const n of w.targets) if (n !== w.issue) folded.push(n);
     }
     const shown = rows.filter((w) => folded.indexOf(w.issue) < 0);
+    // 途中の相談にたたんだ子の行。作業机（monitor-desk.js）は EPIC の行の代わりにこちらを出す（#6028）
+    const consulted = rows.filter((w) => w.isEpic && w.epicPhase === 'consult').reduce((a, w) => a.concat(w.targets), []);
+    const foldedRows = rows.filter((w) => consulted.indexOf(w.issue) >= 0);
     const order = (a, b) => rank(a.priority) - rank(b.priority) || a.issue - b.issue;
     const SECTIONS = [
         { kind: 'check', verb: '確かめる', why: 'できたものを、プレビューや PR で見て OK / NG を返す' },
@@ -425,7 +428,7 @@ function forYouModel(board, opts) {
     const n = (k) => shown.filter((w) => w.kind === k).length;
     const counts = { check: n('check'), answer: n('answer'), go: n('go') + n('decompose'), hand: n('hand') };
     counts.total = counts.check + counts.answer + counts.go + counts.hand;
-    return { sections, idle, start: start.sort(order), counts };
+    return { sections, idle, start: start.sort(order), folded: foldedRows, counts };
 }
 
 /**

@@ -10,11 +10,12 @@
 
 const BLOCKED_PANEL_HTML = `
 <style>
-#blockedpanel { margin: 8px 0; }
+/* 何件止まっていても「次の 1 件」が画面に残る高さにし、中でスクロールする */
+#blockedpanel { margin: 8px 0; max-height: min(300px, 36vh); overflow: auto; }
 #blockedpanel .bw { border: 1px solid var(--ap-line); border-left: 3px solid var(--ap-stop); border-radius: 6px; padding: 8px; margin: 6px 0;
   background: var(--ap-surface); }
 #blockedpanel .bw h3 { margin: 0 0 4px; font-size: 14px; }
-#blockedpanel pre { max-height: 260px; overflow: auto; background: var(--ap-term-bg); color: var(--ap-term-ink); padding: 6px; font-size: 11px; white-space: pre-wrap; }
+#blockedpanel pre { max-height: 110px; margin: 4px 0; overflow: auto; background: var(--ap-term-bg); color: var(--ap-term-ink); padding: 6px; font-size: 11px; white-space: pre-wrap; }
 #blockedpanel .opts button { margin: 2px 4px 2px 0; }
 #blockedpanel input[type=text] { width: 40%; }
 #blockedpanel .bh { font-size: 11px; color: var(--ap-muted); }
@@ -61,7 +62,14 @@ const BLOCKED_PANEL_HTML = `
       const d = await fetch('/blocked').then((r) => r.json());
       const key = JSON.stringify(d.waiting || []);
       // 入力中に書きかえないよう、中身が変わったときだけ描き直す
-      if (key !== last) { last = key; render(d); }
+      if (key !== last) {
+        last = key;
+        render(d);
+        // 作業机の件数に入れ、同じ Issue の行を重ねないために知らせる（#6028）
+        // この応答が作業机のスクリプトより先に来ることもあるので、最後の値も残す
+        window.__apBlocked = (d.waiting || []).map((x) => ({ key: x.key, issue: x.issue }));
+        window.dispatchEvent(new CustomEvent('ap-blocked', { detail: window.__apBlocked }));
+      }
     } catch (e) { /* daemon が止まっている */ }
   }
   load(); setInterval(load, 5000);

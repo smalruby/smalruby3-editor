@@ -35,6 +35,7 @@ const {
     directivesBlockDispatch,
     directiveIssuesToForget,
     unresolvedAfterIssues,
+    splitAfterLoop,
     infraIssueSet,
     shouldCloseIssueOnMerge,
     shouldCleanupWorktree,
@@ -2842,11 +2843,16 @@ function afterContextFor(items, closedSet) {
  * @param {object} cfg
  * @param {object} state { answerStore, running }
  * @param {Function} log
- * @param {object} [deps] { getIssueStates, token }（テスト用注入）
+ * @param {object} [deps] { getIssueStates, getDirectives, token }（テスト用注入）
  * @returns {Promise<object>} afterContextFor の戻り値
  */
 async function checkClosedStates(items, cfg, state, log, deps = {}) {
     const ctx = afterContextFor(items, new Set());
+    // おたがいを待つ輪を見つけるための「だれがだれを待つか」（#6028）。本文は tick ごとに全部は読まないので覚えておき、
+    // 済んだ・Project から消えた Issue の分は捨てる
+    const live = new Set((items || []).filter((it) => !TERMINAL_STATUSES.has(it.status)).map((it) => it.issue));
+    state.afterGraph = new Map([...(state.afterGraph || [])].filter(([n]) => live.has(n)));
+    ctx.graph = state.afterGraph;
     try {
         const getIssueStates = deps.getIssueStates || project.getIssueStates;
         const stored = state.answerStore ? state.answerStore.issues() : [];
@@ -2858,6 +2864,13 @@ async function checkClosedStates(items, cfg, state, log, deps = {}) {
     } catch (e) {
         log(`closed state check failed: ${e.message}`);
     }
+    // 輪に入っているものだけ（まれ）、本文を読み直して覚えを直す（TTL の控えつき）。作業中などで判定されない Issue の覚えは
+    // 古いまま残り、人間が本文を直して輪でなくなっても、相手が待たずに始まってしまうため（#6028）
+    const directivesOf = deps.getDirectives || ((issue) => getDirectives(cfg, state, issue, log));
+    for (const n of [...ctx.graph.keys()].filter((i) => splitAfterLoop(i, ctx.graph).loop.length)) {
+        const directives = await directivesOf(n);
+        if (!directivesBlockDispatch(directives)) ctx.graph.set(n, unresolvedAfterIssues(directives.after, ctx));
+    }
     return ctx;
 }
 
@@ -2867,7 +2880,7 @@ async function checkClosedStates(items, cfg, state, log, deps = {}) {
  * 可能性がある 🧱 infra の依存だけ、オンデマンドで state を確認して closedSet にマージする（少数・稀）。
  * @param {number} issue 依存を持つ Issue（ログ用）
  * @param {number[]} after 依存の番号
- * @param {object} ctx { closedSet, statusByIssue, closedOnly, mergeStates }
+ * @param {object} ctx { closedSet, statusByIssue, closedOnly, mergeStates, graph? }（graph があれば、おたがいを待つ輪を外す）
  * @param {object} cfg
  * @param {Function} log
  * @param {object} [deps] { getIssueStates, token }（テスト用注入）
@@ -2890,7 +2903,13 @@ async function unresolvedAfterFor(issue, after, ctx, cfg, log, deps = {}) {
             log(`#${issue}: after 依存の state 確認失敗: ${e.message}`);
         }
     }
-    return unresolvedAfterIssues(after, { closedSet, statusByIssue, closedOnly });
+    const unresolved = unresolvedAfterIssues(after, { closedSet, statusByIssue, closedOnly });
+    if (!ctx.graph) return unresolved;
+    // おたがいを待つ輪の中の相手は待たない（#6028）。相手の本文を先に読んだ回で見つかるので、遅くとも次の tick で外れる
+    ctx.graph.set(issue, unresolved);
+    const { waits, loop } = splitAfterLoop(issue, ctx.graph);
+    if (loop.length) log(`#${issue}: autopilot-after がおたがいを待つ輪になっているので、${loop.map((n) => `#${n}`).join(', ')} は待たない`);
+    return waits;
 }
 
 /**
@@ -3746,7 +3765,10 @@ async function readContinuationRemainingCount(issue, log, deps = {}) {
 async function refreshBoard(cfg, state, log, deps = {}) {
     if (state.boardRefreshing) return;
     // レート残量が僅少なら低優先のボード更新はスキップ（前回キャッシュを表示し続ける）
-    if (state.ratePlan && state.ratePlan.skipLowPriority) return;
+    if (state.ratePlan && state.ratePlan.skipLowPriority) {
+        rememberBoardError(cfg, state, 'rate', 'GitHub API の残りが少ない');
+        return;
+    }
     state.boardRefreshing = true;
     try {
         // ボードは読み取り専用。read（個人）トークンの GraphQL 予算に一点集中させないため、
@@ -3777,10 +3799,16 @@ async function refreshBoard(cfg, state, log, deps = {}) {
         const withDirectives = await populateAssigneeDirectives(visible, cfg, state, log, { ...deps, token });
         const boardItems = orderItemsLikeBoard(withDirectives, cfg.statusOrder);
         let enrichment = {};
+        let partial = null;
         try {
             enrichment = await getBoardEnrichment(cfg.repo, boardItems.map((i) => i.issue), token);
         } catch (e) {
             log(`board enrichment failed: ${e.message}`);
+            // PR・子の件数・親が消えると、作業机のボタンと並びが変わってしまう。前に読めた値を使う（#6028）
+            partial = e;
+            for (const x of (state.board && state.board.items) || []) {
+                enrichment[x.issue] = { subIssues: x.subIssues, prs: x.prs || [], parent: x.parent || null };
+            }
         }
         const enriched = [];
         const boardPriorityByIssue = new Map(items.map((x) => [x.issue, x.priority || null]));
@@ -3825,6 +3853,10 @@ async function refreshBoard(cfg, state, log, deps = {}) {
                 // まだ済んでいない先行 Issue（tick が autopilot-after から知ったもの。追加の read なし・#2934・#2970）。⏳ の行だけに載せる
                 waitingOn: (Array.isArray(it.labels) && it.labels.includes(WAITING_LABEL) && state.waitingOn instanceof Map
                     && state.waitingOn.get(it.issue)) || [],
+                // おたがいを待つ輪の中なので待たない相手（#6028）。作業机の「後ろで待っている件数」には数える
+                waitingLoop: splitAfterLoop(it.issue, state.afterGraph || new Map()).loop,
+                // 人間の作業を、作業机にいつ出すか（Project の「次に見る日」・#6028）
+                lookDate: it.lookDate || null,
                 // 💤 later（#1190）: モニタの [通常] / [あとでやる] タブ振り分け用。labels も渡し、
                 // POST /later の成功時はキャッシュ上の labels を書き換えて追従させる。
                 labels: Array.isArray(it.labels) ? it.labels : [],
@@ -3848,11 +3880,25 @@ async function refreshBoard(cfg, state, log, deps = {}) {
         }
         await attachHitlAnswered(enriched, cfg, state, log, { ...deps, token });
         state.board = { updatedAt: cfg.now(), items: enriched };
+        state.boardError = null;
+        if (partial) rememberBoardError(cfg, state, 'partial', partial.message);
     } catch (e) {
         log(`board refresh failed: ${e.message}`);
+        rememberBoardError(cfg, state, 'github', e.message);
     } finally {
         state.boardRefreshing = false;
     }
+}
+
+/**
+ * ボードを読めなかったことを覚える（#6028）。モニターは前の中身を残し、いつの時点かを見出しに出す。次に読めたら消える。
+ * @param {object} cfg { now }
+ * @param {object} state
+ * @param {'github'|'rate'|'partial'} kind 読めなかった / 残りが少なくて読まなかった / PR と子の件数だけ読めなかった
+ * @param {string} message
+ */
+function rememberBoardError(cfg, state, kind, message) {
+    state.boardError = { at: nowOf(cfg), kind, message: sanitizeForSurface(String(message || ''), 300) };
 }
 
 /**
@@ -4022,6 +4068,8 @@ function reauthHintFor(state) {
 function boardResponse(cfg, state) {
     return {
         updatedAt: state.board ? state.board.updatedAt : null,
+        // ボードを読めなかったとき（#6028）。items は前に読めたもの
+        boardError: state.boardError || null,
         paused: state.paused,
         pausedBy: state.pausedBy || (state.paused ? 'human' : null),
         authError: state.authError || null,

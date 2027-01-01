@@ -237,7 +237,7 @@ worker の結果の `questions` も同じ（`evaluation` も必須。次の例�
   `aheadDone` に書き、残りだけを頼む。頼まずに済む代わりの案があれば `fallback` に書く（モニターに「AI のおすすめで進めて」が出る）。
 - daemon は頼みを質問の置き場に 1 問の質問（ID `assist`・選択肢 `done` と、`fallback` があれば `fallback`）として載せ、
   Issue に質問と同じマーカー（`autopilot-monitor-questions`）のコメントで書く（`phases.js` の `assistToQuestions`・`renderAssistComment`）。
-- モニターの作業机の「🤝 手伝ってほしい」（「答えが要る」の上）に出る。「済んだ」・「AI のおすすめで進めて」は、質問の答えと同じ道
+- モニターの作業机の札「🤝 手伝ってほしい」の行で出る。「済んだ」・「AI のおすすめで進めて」は、質問の答えと同じ道
   （Issue に答えを書き、🙋 を外し、次の worker に `AUTOPILOT_ANSWERS_FILE` で渡す）。答えのファイルには
   「人間が頼みを済ませました」/「頼みは取り下げになりました」が入るので、worker は済んでいるかを確かめてから続ける。
 - `kind:"session"` の「セッションで一緒にやる」は GitHub に何も書かず、引き継ぎの文をコピーするだけ。セッションの AI は

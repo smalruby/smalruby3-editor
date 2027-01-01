@@ -20,7 +20,7 @@ const path = require('path');
 const {
     normalizeMonitorAnswerBody, planMonitorAnswer, monitorQuestionsView, planMonitorQuestionsComment,
     planMonitorAnswerComments, renderMonitorAnswersForPrompt, sanitizeForSurface, HITL_LABEL, isTaskItem,
-    normalizeDelegateBody, planDelegate, delegateRefusalMessage, normalizeDelegateInstruction, planMonitorInstructionPost,
+    normalizeDelegateBody, planDelegate, delegateStaleCode, delegateRefusalMessage, normalizeDelegateInstruction, planMonitorInstructionPost,
     renderMonitorInstructionComment, openPrNumber, reviewFindingsView,
     normalizeQuestionsRegistration, planQuestionsRegistration, rateLimitSurfaceMessage, assistToQuestions,
 } = require('./phases');
@@ -36,6 +36,7 @@ function defaultIo() {
     return {
         botToken: project.botToken, readToken: project.readToken,
         applyCommentPlans: project.applyCommentPlans, getIssueLabels: project.getIssueLabels,
+        getIssueMeta: project.getIssueMeta,
         findPrForIssue: project.findPrForIssue, editLabels: project.editLabels, applyIntents: project.applyIntents,
         listIssueComments: project.listIssueComments, postIssueComment: project.postIssueComment,
         readExhaustion: project.getReadExhaustion,
@@ -85,7 +86,7 @@ function createAnswerStore(opts = {}) {
             entries[issue] = {
                 issue, phase: q.phase || null, round: q.round, reason: q.reason || null,
                 questions: q.questions, askedAt: new Date(now()).toISOString(), status: 'open', drafts: {},
-                // worker の頼み（#3821）。モニターは「🤝 手伝ってほしい」の欄に出す
+                // worker の頼み（#3821）。モニターは作業机に札「🤝 手伝ってほしい」の行で出す
                 ...(q.assist ? { assist: q.assist } : {}),
             };
             save();
@@ -183,10 +184,10 @@ function readJsonPost(req, res, run) {
 const inFlight = new Set();
 
 /**
- * 「AI に任せる」の断りのうち、「いまはできない」もの（待てば通る）の code（#3026）。
+ * 「AI に任せる」の断りのうち、「いまはできない」もの（待てば通る・GitHub でもう済んでいた・#6028）の code（#3026）。
  * 応答に `notNow: true` を付け、失敗の一覧に載せない（monitor-actions.js の `isNotNowRefusal`）。
  */
-const DELEGATE_NOT_NOW_CODES = new Set(['running', 'in-flight']);
+const DELEGATE_NOT_NOW_CODES = new Set(['running', 'in-flight', 'already-closed', 'already-released']);
 
 /**
  * 答えを 1 回受ける（HTTP を外したところ。テストはここを呼ぶ）。
@@ -472,6 +473,9 @@ async function recordHandover(issue, ctx, io) {
  * body に `instruction`（モニターで書いた直してほしいこと・#2415）があれば、🙋 を外す前に、目印付きの
  * コメントとして Bot で PR に残す（address-review が `selectMonitorInstructions` で読む）。先に書くので、
  * 🙋 を外すのに失敗しても押し直せば続きから進む（同じ文はもう一度書かない・{@link planMonitorInstructionPost}）。
+ *
+ * 書く前に、GitHub のその 1 件を読み直す（REST 1 回。ラベルは 🙋 を外すときに使い回すので、読む回数は増えない）。
+ * もう変わっていれば頼まずに、板の行だけ直す（{@link delegateStaleCode}・#6028）。
  * @param {object} ctx { cfg, state, log, now, afterRelease() }
  * @param {object} body `{issue, instruction?, confirmHumanWork?}`（confirmHumanWork: 人間の作業の Backlog を AI に渡すと確かめた・#3167）
  * @param {object} [deps] I/O の差し替え
@@ -507,6 +511,20 @@ async function delegateOnce(ctx, body, deps = {}) {
     if (inFlight.has(n.issue)) return refuse(409, 'in-flight', 'already proceeding');
     inFlight.add(n.issue);
     try {
+        let meta;
+        try {
+            meta = await io.getIssueMeta(cfg.repo, n.issue, await io.readToken());
+        } catch (e) {
+            const error = surfaceError(e, ctx, io);
+            log(`#${n.issue}: delegate failed: ${error}`);
+            return { status: 502, body: { error, issue: n.issue } };
+        }
+        const stale = delegateStaleCode(item, meta);
+        if (stale) {
+            markBoardReleased(state, n.issue);
+            if (stale === 'already-closed') item.status = 'Close';
+            return refuse(409, stale, 'already changed on GitHub');
+        }
         let instruction = null;
         if (ins.instruction) {
             try {
@@ -526,7 +544,7 @@ async function delegateOnce(ctx, body, deps = {}) {
             }
         }
         const handsOver = plan.nextPhase === 'release-check' && item.aiStatus === 'Release Check';
-        const r = await releaseHumanGate(n.issue, ctx, deps, { intents: plan.intents, itemId: item.itemId });
+        const r = await releaseHumanGate(n.issue, ctx, { ...deps, getIssueLabels: async () => meta.labels }, { intents: plan.intents, itemId: item.itemId });
         if (!r.ok) {
             log(`#${n.issue}: delegate failed: ${r.error}`);
             return { status: 502, body: { error: r.error, issue: n.issue } };

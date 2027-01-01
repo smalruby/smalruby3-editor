@@ -396,7 +396,7 @@ test('答えを AI に渡すと記録が残り、読み始める前なら取り�
     const state = { board: { items: [item] }, running: new Map() };
     const ctx = { cfg, state, log: () => {}, now: () => 1000 };
     const deps = {
-        botToken: async () => 't', readToken: async () => 'r', getIssueLabels: async () => ['🙋 HITL'], findPrForIssue: async () => null,
+        botToken: async () => 't', readToken: async () => 'r', getIssueMeta: async () => ({ state: 'OPEN', labels: ['🙋 HITL'] }), findPrForIssue: async () => null,
         editLabels: async (_r, _n, _k, e) => { edits.push(e); }, postIssueComment: async (_r, _n, body) => { posted.push(body); },
     };
     assert.equal((await delegateOnce(ctx, { issue: 10 }, deps)).status, 200);

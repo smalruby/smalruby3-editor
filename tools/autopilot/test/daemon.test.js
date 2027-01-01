@@ -3802,3 +3802,74 @@ test('startHttp POST /resolve-conflict: まとめの PR が板に載っていな
         Object.assign(project, saved);
     }
 });
+
+// === 作業机の「次の 1 件」の材料（#6028） ===
+
+test('splitAfterLoop: おたがいを待つ輪の中の相手だけを待ちから外す（D15）', () => {
+    const { splitAfterLoop } = require('../src/phases');
+    const graph = new Map([[1, [2, 9]], [2, [3]], [3, [1]], [4, [1]], [5, [5]]]);
+    assert.deepStrictEqual(splitAfterLoop(1, graph), { waits: [9], loop: [2] });
+    assert.deepStrictEqual(splitAfterLoop(3, graph), { waits: [], loop: [1] });
+    // 輪を待っているだけのものは、輪の外なので待つ
+    assert.deepStrictEqual(splitAfterLoop(4, graph), { waits: [1], loop: [] });
+    assert.deepStrictEqual(splitAfterLoop(5, graph), { waits: [], loop: [5] });
+    assert.deepStrictEqual(splitAfterLoop(7, graph), { waits: [], loop: [] });
+});
+
+test('collectHitlAfterWaits: おたがいを待つ輪は、次の tick で両方とも待ちから外れる（D15）', async () => {
+    const items = [1, 2].map((issue) => ({ issue, status: 'Sprint Backlog', hitlLabel: true, labels: [] }));
+    const graph = new Map();
+    const run = async () => {
+        const waiting = new Map();
+        const ctx = { closedSet: new Set(), statusByIssue: { 1: 'Sprint Backlog', 2: 'Sprint Backlog' }, closedOnly: new Set(), mergeStates: () => {}, graph };
+        await collectHitlAfterWaits(items, ctx, waiting, new Map(), makeCfg(), {}, () => {}, { getDirectives: (n) => ({ after: [n === 1 ? 2 : 1] }) });
+        return [...waiting];
+    };
+    await run();
+    assert.deepStrictEqual(await run(), [[1, false], [2, false]]);
+});
+
+test('refreshBoard: 失敗したら前の中身を残して boardError を載せ、読めたら消す（D26）', async () => {
+    const { refreshBoard, boardResponse } = require('../src/daemon');
+    const cfg = { ...makeCfg(), now: () => 5, statusOrder: [] };
+    const state = { running: new Map(), waitingOn: new Map(), afterGraph: new Map([[1, [2]], [2, [1]]]) };
+    const deps = { token: 't', forceFetch: true, listHeadPrs: () => [], getHitlActivity: () => ({}),
+        listItems: () => [{ issue: 1, status: 'Sprint Backlog', kind: 'Issue', title: 'a', labels: [], lookDate: '2027-01-04' }],
+        getBoardEnrichment: () => ({ 1: { subIssues: { total: 2, completed: 1, percent: 50 }, prs: [{ number: 7, state: 'OPEN' }], parent: { number: 3 } } }) };
+    await refreshBoard(cfg, state, () => {}, deps);
+    assert.strictEqual(boardResponse(cfg, state).boardError, null);
+    assert.strictEqual(state.board.items[0].lookDate, '2027-01-04');
+    assert.deepStrictEqual(state.board.items[0].waitingLoop, [2]);
+    await refreshBoard(cfg, state, () => {}, { ...deps, listItems: () => { throw new Error('boom token=ghp_abcdefghijklmnopqrstuvwxyz0123456789'); } });
+    assert.strictEqual(state.board.items.length, 1);
+    const err = boardResponse(cfg, state).boardError;
+    assert.strictEqual(err.at, 5);
+    assert.ok(!JSON.stringify(err).includes('ghp_abcdef'));
+    // PR・子の件数だけが読めなかったときは、前に読めた値を使う（PR の行が消えないように）
+    await refreshBoard(cfg, state, () => {}, { ...deps, getBoardEnrichment: () => { throw new Error('x'); } });
+    assert.deepStrictEqual(state.board.items[0].prs.map((p) => p.number), [7]);
+    assert.deepStrictEqual(state.board.items[0].parent, { number: 3 });
+    assert.ok(boardResponse(cfg, state).boardError);
+    await refreshBoard(cfg, state, () => {}, deps);
+    assert.strictEqual(boardResponse(cfg, state).boardError, null);
+    // 残りが少なくて読まなかったときも、読めていないと伝える
+    state.ratePlan = { skipLowPriority: true };
+    await refreshBoard(cfg, state, () => {}, deps);
+    assert.ok(boardResponse(cfg, state).boardError);
+});
+
+test('checkClosedStates: 輪の覚えは本文を読み直し、輪でなくなっていたら待ちに戻す（D15）', async () => {
+    const { checkClosedStates, unresolvedAfterFor } = require('../src/daemon');
+    const items = [[1, 'In Progress'], [2, 'Sprint Backlog'], [3, 'Backlog'], [4, 'Backlog']].map(([issue, status]) => ({ issue, status, labels: [] }));
+    const state = { running: new Map(), afterGraph: new Map([[1, [2]], [2, [1]], [3, [1]]]) };
+    const read = [];
+    // #1 は作業中で、着手の候補として判定されない。人間が #1 の本文の after を消した
+    const deps = { token: 't', getIssueStates: async () => ({}), getDirectives: async (n) => { read.push(n); return { after: n === 2 ? [1] : [] }; } };
+    const ctx = await checkClosedStates(items, makeCfg(), state, () => {}, deps);
+    assert.deepStrictEqual(read, [1, 2]); // 輪に入っていないものの本文は読まない
+    assert.deepStrictEqual(await unresolvedAfterFor(2, [1], ctx, makeCfg(), () => {}, deps), [1]);
+    // 本文を読めないときは、覚えをそのままにする
+    state.afterGraph = new Map([[1, [2]], [2, [1]]]);
+    await checkClosedStates(items, makeCfg(), state, () => {}, { ...deps, getDirectives: async () => ({ after: [], unavailable: true }) });
+    assert.deepStrictEqual(state.afterGraph.get(1), [2]);
+});

@@ -394,6 +394,27 @@ function unresolvedAfterIssues(after, ctx = {}) {
 }
 
 /**
+ * おたがいを待つ輪（`autopilot-after` がたがいに、または回って自分に戻る）の中の相手を、待ちから外す（純粋関数・#6028）。
+ * 輪のままにすると、どれも永久に始まらず、作業机にも出てこない。輪の外の相手は、これまでどおり待つ。
+ * @param {number} issue
+ * @param {Map<number, number[]>} graph Issue → まだ完了していない先行 Issue（輪を外す前のもの）
+ * @returns {{waits:number[], loop:number[]}} waits = 待つ相手 / loop = 輪の中なので待たない相手
+ */
+function splitAfterLoop(issue, graph) {
+    const reaches = (from) => {
+        const seen = new Set([from]);
+        for (const n of seen) {
+            if (n === issue) return true;
+            for (const m of graph.get(n) || []) seen.add(m);
+        }
+        return false;
+    };
+    const after = graph.get(issue) || [];
+    const loop = after.filter(reaches);
+    return { waits: after.filter((n) => !loop.includes(n)), loop };
+}
+
+/**
  * item が 🧱 infra の Issue か（純粋関数）。ラベルは Project の item-list が返す値を使う。
  * @param {object} item { labels?: string[] }
  * @returns {boolean}
@@ -6169,7 +6190,7 @@ const DELEGATE_REFUSAL_MESSAGES = {
     'not-human-wait': '🙋 が付いていないので任せられません（もう AI の番か、人間の番ではありません）。モニターを更新して、状態を確かめてください',
     task: 'タスク（Kind=Task）の Issue は、「AI に任せる」では進みません。人間が GitHub で 🙋 を外すと、予定どおりに AI が行います',
     running: 'AI が作業中です。終わってから、もう一度押してください',
-    'open-questions': '答え待ちの質問があります。「答えが要る」の欄で答えてください',
+    'open-questions': '答え待ちの質問があります。作業机のその行で答えてください',
     resting: 'Icebox・Close・Done の Issue は任せられません。続けるなら、GitHub で Status を戻してください',
     tracker: '分解済みの EPIC は任せられません。子が全部済んだら、EPIC を閉じてください',
     'human-work': '人間がする作業（🙋 の付いた Backlog の Issue）です。AI に渡すなら、行の ⋯ の「AI に始めてもらう」で確かめてから渡してください',
@@ -6177,6 +6198,8 @@ const DELEGATE_REFUSAL_MESSAGES = {
     'no-instruction-phase': '指示を書けるのは、レビューの指摘を直す段（address-review）だけです',
     'bad-instruction': '指示の文が正しくありません（空か、長すぎます）',
     'in-flight': 'いま任せている最中です。少し待ってから、モニターを更新してください',
+    'already-released': 'GitHub で 🙋 がもう外れています（AI の番です）。頼まずに、モニターの行を直しました',
+    'already-closed': 'GitHub でもう閉じられています。頼まずに、モニターの行を直しました',
     'no-pr': '開いている PR が見つからないので、指示を書けませんでした',
 };
 
@@ -6187,6 +6210,20 @@ const DELEGATE_REFUSAL_MESSAGES = {
  */
 function delegateRefusalMessage(code) {
     return DELEGATE_REFUSAL_MESSAGES[code] || ('任せられませんでした（' + (code || '理由不明') + '）。Issue を開いて状態を確かめてください');
+}
+
+/**
+ * 「AI に任せる」を押したときに GitHub のその 1 件を読み直して、もう頼まなくてよくなっていたか（純粋関数・#6028）。
+ * ボードは最大で数分古いので、そのあいだに人間が GitHub で閉じた・🙋 を外したものを、もう一度頼まない。
+ * Backlog は、🙋 が外れていても Status を動かさないと進まないので、頼んでよい（{@link planDelegate} と同じ）。
+ * @param {object} item board item
+ * @param {{state:string, labels:string[]}} meta GitHub のいまの姿
+ * @returns {'already-closed'|'already-released'|null}
+ */
+function delegateStaleCode(item, meta) {
+    if (meta.state === 'CLOSED') return 'already-closed';
+    if (item.status !== 'Backlog' && !(meta.labels || []).includes(HITL_LABEL)) return 'already-released';
+    return null;
 }
 
 /**
@@ -6316,6 +6353,7 @@ module.exports = {
     directivesBlockDispatch,
     directiveIssuesToForget,
     unresolvedAfterIssues,
+    splitAfterLoop, delegateStaleCode,
     isInfraItem,
     infraIssueSet,
     shouldCloseIssueOnMerge,

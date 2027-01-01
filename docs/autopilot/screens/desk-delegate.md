@@ -55,7 +55,7 @@ Sprint Backlog にしてから 🙋 を外す。動かした先はふつうの�
   （`forYouModel` の `start`）。
 - **行の ⋯**（Issues の一覧・作業机）: Backlog の Issue（Kind=EPIC・Task 以外・Discussing でない・🧭 でない・作業中でない）には
   「**✨ AI に始めてもらう（Sprint Backlog へ）**」を出す。🙋 の有無は問わない。
-- **人間の作業の見分け**: 🙋 の付いた Backlog の Issue（【人間の作業】など）は、これまでどおり「人間の作業」の欄に
+- **人間の作業の見分け**: 🙋 の付いた Backlog の Issue（【人間の作業】など）は、作業机に札「人間の作業」の行で
   「Issue を開く」で出す。⋯ の「AI に始めてもらう」を押すと、すぐには送らず、作業机のその行に「これを行います: 人間が行う作業
   #N を AI に渡す…」と出して確かめ、「AI に渡す」を押したときだけ `confirmHumanWork: true` を付けて送る
   （`data-testid="inbox-handover-confirm"`。ブラウザの confirm は使わない）。確かめの無い送信は daemon が 409 `human-work` で断る。
@@ -63,6 +63,8 @@ Sprint Backlog にしてから 🙋 を外す。動かした先はふつうの�
 断ったときは、daemon のログに `#N: delegate refused (<code>): <理由>` を 1 行残し、応答の `message` に
 何をすればよいかを日本語で返す（`phases.js` の `delegateRefusalMessage`）。モニターのトーストはこの文を出す
 （例:「🙋 が付いていないので任せられません（もう AI の番か、人間の番ではありません）。モニターを更新して、状態を確かめてください」）。
+押したときは、先に GitHub のその 1 件を読み直す。人間が GitHub でもう閉じた・🙋 を外したものなら、頼まずに、そう伝えて行を直す
+（`delegateStaleCode`。失敗の一覧には載せない）。
 
 ## 「AI に直してもらう」で指摘を見て指示を書く（Review / DoD）
 
