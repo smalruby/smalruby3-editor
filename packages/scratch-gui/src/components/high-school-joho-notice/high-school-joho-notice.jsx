@@ -1,3 +1,4 @@
+import classNames from 'classnames';
 import PropTypes from 'prop-types';
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
@@ -10,7 +11,7 @@ import styles from './high-school-joho-notice.css';
 // となりのものとの、少なくとも空ける幅（px）
 const GAP = 12;
 
-const Notice = ({ from }) => {
+const Notice = ({ from, onTint = false }) => {
     const roomRef = useRef(null);
     const linkRef = useRef(null);
     const [fits, setFits] = useState(false);
@@ -27,7 +28,7 @@ const Notice = ({ from }) => {
     return (
         <div className={styles.room} ref={roomRef}>
             <a
-                className={styles.link}
+                className={classNames(styles.link, { [styles.linkOnTint]: onTint })}
                 data-testid="high-school-joho-notice"
                 href={highSchoolJohoUrl(document.baseURI, from)}
                 ref={linkRef}
@@ -46,7 +47,7 @@ const Notice = ({ from }) => {
         </div>
     );
 };
-Notice.propTypes = { from: PropTypes.oneOf(['reflection', 'lessons']).isRequired };
+Notice.propTypes = { from: PropTypes.oneOf(['reflection', 'lessons']).isRequired, onTint: PropTypes.bool };
 
 /**
  * 高校の「情報」もスモウルビーで学べることを伝える、1 行のリンク（EPIC #5970）。
@@ -55,12 +56,13 @@ Notice.propTypes = { from: PropTypes.oneOf(['reflection', 'lessons']).isRequired
  * どの課題・どのコースで出すかは、置く側が決める。
  * @param {object} props - component props
  * @param {'reflection'|'lessons'} props.from - 置いた画面
+ * @param {boolean} [props.onTint] - 淡い色の地の上に置くとき（文字を濃い青にする）
  * @returns {?React.ReactElement} the notice
  */
-const HighSchoolJohoNotice = ({ from }) => {
+const HighSchoolJohoNotice = ({ from, onTint = false }) => {
     const { locale } = useIntl();
     const isNarrow = useIsNarrowScreen();
-    return isJapaneseLocale(locale) && !isNarrow ? <Notice from={from} /> : null;
+    return isJapaneseLocale(locale) && !isNarrow ? <Notice from={from} onTint={onTint} /> : null;
 };
 HighSchoolJohoNotice.propTypes = Notice.propTypes;
 
