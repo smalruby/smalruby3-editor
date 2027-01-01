@@ -223,28 +223,31 @@ function collectRestTexts(data) {
 
 /**
  * GraphQL の応答から、文を持つものを拾う。書き手の種類まで分かるものは `texts`、番号しか分からないものは `numbers`（あとで引く）、
- * どちらも無いものは `unknown`（断る）。
+ * どちらも無いものは `unknown`（断る）。一覧に並んだ Issue・PR そのものには `listed` を付ける（名指しで読んだものと分ける。
+ * その中のコメントには付けない）。
  * @param {*} data
  * @param {string} query
- * @returns {{texts:object[], numbers:number[], unknown:boolean}}
+ * @returns {{texts:object[], numbers:Array<{number:number, listed:boolean}>, unknown:boolean}}
  */
 function collectGraphqlTexts(data, query) {
     const texts = [];
-    const numbers = new Set();
+    const numbers = new Map();
     let unknown = false;
     const aboutIssues = /\b(issues?|issueOrPullRequest|pullRequests?|discussions?|search|subIssues|content|comments|reviews)\b/.test(query || '');
-    const walk = (v) => {
-        if (Array.isArray(v)) { v.forEach(walk); return; }
+    const walk = (v, inList) => {
+        if (Array.isArray(v)) { v.forEach((x) => walk(x, true)); return; }
         if (!v || typeof v !== 'object') return;
         if (hasText(v)) {
-            if (v.author && v.author.login && v.author.__typename) texts.push({ user: v.author, ...whereOf(v) });
-            else if (Number.isInteger(v.number)) numbers.add(v.number);
+            const listed = inList && Number.isInteger(v.number);
+            if (v.author && v.author.login && v.author.__typename) texts.push({ user: v.author, ...whereOf(v), listed });
+            else if (Number.isInteger(v.number)) numbers.set(v.number, listed && numbers.get(v.number) !== false);
             else if (typeof v.body === 'string' || (aboutIssues && !('items' in v) && !('fields' in v))) unknown = true;
         }
-        Object.values(v).forEach(walk);
+        Object.values(v).forEach((x) => walk(x, false));
     };
-    walk(data);
-    return { texts, numbers: [...numbers], unknown };
+    // 一番外の配列は、応答の JSON の並び（--paginate）で、一覧ではない
+    (Array.isArray(data) ? data : [data]).forEach((d) => walk(d, false));
+    return { texts, numbers: [...numbers].map(([number, listed]) => ({ number, listed })), unknown };
 }
 
 /**
