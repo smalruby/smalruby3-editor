@@ -130,6 +130,15 @@ export class World {
         return index === null ? null : taskParts[index].words.ja;
     }
 
+    /**
+     * ✓ の付く言葉（日本語）。
+     * @returns {Array<string>} taskParts の順。
+     */
+    doneWords() {
+        const done = this.done();
+        return this.challenge.taskParts.filter((_, index) => done[index]).map(({ words }) => words.ja);
+    }
+
     // 覚えずに、goal だけで見た「できた！」
     satisfied() {
         return evaluateGoal(this.challenge.goal, this.facts, this.snapshot).satisfied;
