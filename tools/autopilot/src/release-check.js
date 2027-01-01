@@ -28,7 +28,7 @@ const {
 } = require('./phases');
 const { previewStatusText, issueFromHeadBranch } = require('./epic-pr');
 const { pointConsultationProblems } = require('./consultation');
-const { cleanMarks, marksLines } = require('./release-marks');
+const { MARKS_MAX, cleanMarks, marksLines } = require('./release-marks');
 
 /**
  * リリース確認で AI が観点ごとに判定する 3 つの観点（人間の回では AI の結果として見せ、人間には押させない）（#3418・docs/personas/README.md の「3 つの観点」）。
@@ -848,6 +848,7 @@ function normalizeReleaseReviewBody(body) {
         if (marks.length) out.marks = marks;
         results.push(out);
     }
+    if (results.reduce((n, r) => n + (r.marks ? r.marks.length : 0), 0) > MARKS_MAX) return { ok: false, error: `too many marks (max ${MARKS_MAX})` };
     if (body.comment != null && typeof body.comment !== 'string') return { ok: false, error: 'comment must be a string' };
     const comment = String(body.comment || '').replace(/\r\n?/g, '\n').trim();
     if (comment.length > MAX_RELEASE_COMMENT) return { ok: false, error: `comment is too long (max ${MAX_RELEASE_COMMENT})` };

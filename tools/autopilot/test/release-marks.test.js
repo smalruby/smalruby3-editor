@@ -53,6 +53,11 @@ test('答え: ［よい］の印・形の悪い印は断る。モニターの画
     assert.strictEqual(rc.normalizeReleaseReviewBody(body({ marks: [mark({ x: 101 })] })).ok, false);
     assert.strictEqual(rc.normalizeReleaseReviewBody({ ...body({ note: 'a' }), source: 'page' }).results[1].marks, undefined);
 });
+test('答え: 印の総数は、観点をまたいで 100 個まで', () => {
+    const full = (k) => many(k, (i) => ({ round: 1 + Math.floor(i / 20) }));
+    const sent = (a, b) => rc.normalizeReleaseReviewBody({ issue: 7, round: 5, results: [{ id: 'R1', verdict: 'ng', marks: full(a) }, { id: 'R2', verdict: 'ng', marks: full(b) }] });
+    assert.deepStrictEqual([sent(60, 40).ok, sent(60, 41).ok], [true, false]);
+});
 test('いちばん多い印と、いちばん長い言葉でも、GitHub のコメントの上限（65536 字）に収まる', () => {
     const all = many(m.MARKS_MAX, (i) => ({ file: `R2-${String(i % 6).repeat(12)}.png`, x: 88.8, y: 42.2 }));
     const results = ['R1', 'R2', 'R3', 'R4', 'R5'].map((id) => ({ id, verdict: 'ng', note: 'あ'.repeat(2000), ...(id === 'R2' ? { marks: all } : {}) }));

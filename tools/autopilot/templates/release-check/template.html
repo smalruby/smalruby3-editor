@@ -149,7 +149,7 @@ footer { font-size: var(--ap-font-xs); color: var(--ap-muted); border-top: 1px s
 .viewer { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: var(--ap-space-5); background: color-mix(in srgb, var(--ap-bg) 94%, transparent); }
 .viewer[hidden] { display: none; }
 .viewer-box { display: grid; gap: var(--ap-space-3); max-width: 100%; max-height: 100%; min-height: 0; grid-template-rows: auto minmax(0, 1fr) auto; }
-.viewer-marks { flex: 1 1 320px; min-width: 0; display: flex; flex-wrap: wrap; gap: var(--ap-space-3); align-items: center; }
+.viewer-marks { flex: 1 1 320px; min-width: 0; display: flex; gap: var(--ap-space-3); align-items: center; }
 .viewer-top { display: flex; flex-wrap: wrap; gap: var(--ap-space-4); align-items: center; justify-content: space-between; font-size: var(--ap-font-md); }
 .viewer figure { margin: 0; display: grid; gap: var(--ap-space-2); min-height: 0; }
 .viewer img { display: block; max-width: 100%; max-height: calc(100vh - 160px); object-fit: contain; margin: 0 auto; border: 1px solid var(--ap-line); border-radius: var(--ap-radius-md); background: var(--ap-surface); }
@@ -196,6 +196,11 @@ details.fold > * + * { margin-top: var(--ap-space-3); }
 .marks { display: flex; flex-wrap: wrap; gap: var(--ap-space-3); align-items: center; font-size: var(--ap-font-sm); }
 .marks:empty { display: none; }
 .markrow { display: inline-flex; gap: var(--ap-space-3); align-items: center; border: 1px solid var(--ap-line); border-radius: var(--ap-radius-md); padding: var(--ap-space-2) var(--ap-space-3); min-width: 0; }
+/* 印が増えても絵の見える所が狭くならないように、一覧は折り返さず 1 行で横に送る */
+.hosted .viewer-box { grid-template-columns: minmax(0, 1fr); }
+.viewer-marks .marks { flex: 1 1 0; min-width: 0; flex-wrap: nowrap; overflow-x: auto; }
+.viewer-marks .marks > * { flex: none; }
+.viewer-marks .marks .sendmsg { order: -1; }
 .hosted .viewer .shot-open { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: default; }
 .hosted .viewer .shot-open.marking { cursor: crosshair; outline-offset: -3px; }
 .pair figcaption { font-size: var(--ap-font-sm); color: var(--ap-muted); }
@@ -730,7 +735,7 @@ let marking = null; // 印を付けている観点の番号
 let aim = null; // キーボードで決めている場所 {key, x, y}
 let frames = []; let bigFrames = []; let lists = []; // 出ている絵・大きく出した絵・印の一覧（印が変わったら、ここだけを描き直す）
 const MARKS = (HOSTED && HOSTED.marks) || { perShot: 0, max: 0, places: [] };
-const AIM_STEP = 2; const AIM_JUMP = 10;
+const AIM_STEP = 2; const AIM_JUMP = 10; const PIN_RADIUS = 14; // 印の半径（px。CSS の .pin の半分）
 function marksOf(id) { const m = (ans.results[id] || {}).marks; return Array.isArray(m) ? m : []; }
 function nowShots(id) { const x = HOSTED && (HOSTED.points || {})[id]; return x ? x.now.shots.filter((s) => s.file && shotSrc(s)) : []; }
 function shotKey(s) { return s.round + '/' + s.version + '/' + s.file; }
@@ -745,9 +750,12 @@ function picture(b, img, id, shot, openBig, into) {
   const on = () => marking === id && markable(id);
   b.onclick = (e) => {
     if (!on()) { if (openBig) openBig(); return; }
-    if (!e.detail) { const at = aimOf(fr); addMark(id, shot, at.x, at.y); return; } // キーボードで押した
     const r = img.getBoundingClientRect(); if (!r.width || !r.height) return;
-    addMark(id, shot, 100 * (e.clientX - r.left) / r.width, 100 * (e.clientY - r.top) / r.height);
+    const at = e.detail ? { x: 100 * (e.clientX - r.left) / r.width, y: 100 * (e.clientY - r.top) / r.height } : aimOf(fr); // detail が 0 なら、キーボードで押した
+    // 印の上を押したら取り消す（重なっていれば、上に見えているもの）。続けて 2 度押したときは、付けたばかりの印を消さない
+    const hit = marksOf(id).filter((m) => shotKey(m) === fr.key && Math.hypot((m.x - at.x) * r.width / 100, (m.y - at.y) * r.height / 100) <= PIN_RADIUS).pop();
+    if (!hit) addMark(id, shot, at.x, at.y);
+    else if (!(e.detail > 1)) setMarks(id, marksOf(id).filter((m) => m !== hit));
   };
   b.onkeydown = (e) => {
     const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
@@ -776,7 +784,7 @@ function paintMarks(warn) {
   for (const f of frames.concat(bigFrames)) {
     const on = marking === f.id && markable(f.id);
     if (on) f.b.classList.add('marking'); else f.b.classList.remove('marking');
-    f.b.title = on ? '押した所に印を付ける（キーボードは、矢印で動かして Enter）' : f.big ? '' : '大きく出す';
+    f.b.title = on ? '押した所に印を付ける。印を押すと取り消す（キーボードは、矢印で動かして Enter）' : f.big ? '' : '大きく出す';
     f.pins.textContent = '';
     const put = (n, m) => { n.style.left = m.x + '%'; n.style.top = m.y + '%'; f.pins.append(n); };
     if (markable(f.id)) for (const m of marksOf(f.id)) if (shotKey(m) === f.key) { const s = el('span', 'pin', String(m.n)); s.dataset.testid = 'release-page-mark'; put(s, m); }

@@ -824,10 +824,24 @@ test('印: 一覧から取り消せる。残った印の番号は変わらない
     at(pics(p.card('R1'))[1], 110, 70);
     assert.deepEqual(lastMarks(p).map((x) => x.n), [2, 3, 4]);
 });
+test('印: 絵の上の印を押すと取り消す。重なっていれば上のもの。続けて 2 度押しても、付けた印は消えない', async () => {
+    const p = await openMarks(NG([MARK(), MARK({ n: 2, x: 52 }), MARK({ n: 3, x: 90 })]));
+    p.press(p.card('R1'), '絵に印を付ける');
+    const pic = () => pics(p.card('R1'))[1];
+    const left = () => pins(p.card('R1')).map((n) => n.textContent);
+    at(pic(), 112, 74);
+    assert.deepEqual([left(), lastMarks(p).map((m) => m.n)], [['1', '3'], [1, 3]]);
+    key(pic(), 'ArrowRight');
+    pic().onclick({ detail: 0, target: pic() });
+    assert.deepEqual(left(), ['3'], 'キーボードでも、照準を合わせて Enter で取り消せる');
+    at(pic(), 30, 30);
+    pic().onclick({ clientX: 30, clientY: 30, detail: 2, target: pic() });
+    assert.deepEqual(left(), ['3', '4']);
+});
 test('印: 1 つの絵に 20 個まで。21 個目は付けず、そう知らせる', async () => {
     const p = await openMarks(NG(Array.from({ length: 20 }, (_, i) => MARK({ n: i + 1 }))));
     p.press(p.card('R1'), '絵に印を付ける');
-    at(pics(p.card('R1'))[1], 110, 70);
+    at(pics(p.card('R1'))[1], 30, 30);
     assert.equal(pins(p.card('R1')).length, 20);
     assert.match(p.card('R1').textContent, /20 個まで/);
 });
