@@ -30,7 +30,10 @@
 const fs = require('fs');
 const path = require('path');
 const project = require('./project');
-const { sanitizeForSurface, HITL_LABEL, TERMINAL_STATUSES } = require('./phases');
+const { latestTurn, mergeHeldByFix } = require('./epic-turn');
+const { takeFreshTurn, dropCheckMarks } = require('./epic-turn-http');
+const { noteMergedEpic } = require('./finished-io');
+const { sanitizeForSurface, HITL_LABEL, TERMINAL_STATUSES, isAutopilotBot, delegateRefusalMessage } = require('./phases');
 const {
     selectReleaseCheckEntries, releaseCheckView, normalizeReleaseReviewBody, planReleaseReviewPost,
     renderReleaseReviewComment, releaseCheckRounds, parseReleaseResultMarker, handledPrFeedbackRefs, selectPrFeedback,
@@ -183,6 +186,12 @@ function recordReleaseTiming(ctx, p, deps = {}) {
     } catch (e) { if (ctx.log) ctx.log(`#${p.issue}: release timing not saved: ${e.message}`); }
 }
 
+/** 押したときに読み直したら、AI が確かめ・直しを始めていた（#6030・D1）。頼まずに断る */
+function refuseAiTurn(issue, log) {
+    log(`#${issue}: refused (ai-turn): the AI has started checking or fixing`);
+    return { status: 409, body: { error: delegateRefusalMessage('ai-turn'), code: 'ai-turn', issue, notNow: true } };
+}
+
 /**
  * `POST /release-check/review` を 1 回受ける。結果を先に書いてから 🙋 を外すので、外すのに失敗しても
  * 押し直せば続きから進む（同じ round の結果はもう一度書かない・{@link planReleaseReviewPost}）。
@@ -211,6 +220,7 @@ async function releaseReviewOnce(ctx, body, deps = {}) {
             if (!view.check || view.check.round !== n.round) {
                 return { status: 409, body: { error: 'round does not match the latest check', code: 'stale-round', issue: n.issue } };
             }
+            if (takeFreshTurn(ctx, item, comments)) return refuseAiTurn(n.issue, log);
             post = planReleaseReviewPost(comments, n.round);
             if (post.action === 'post') {
                 const text = renderReleaseReviewComment({
@@ -270,7 +280,9 @@ async function releaseAiRedoOnce(ctx, issueRaw, deps = {}) {
     try {
         let plan;
         try {
-            plan = planReleaseAiRedo(await io.listIssueComments(cfg.repo, issue, await io.readToken()));
+            const comments = await io.listIssueComments(cfg.repo, issue, await io.readToken());
+            if (takeFreshTurn(ctx, item, comments)) return refuseAiTurn(issue, log);
+            plan = planReleaseAiRedo(comments);
             if (plan.action === 'skip' && plan.reason !== 'already') {
                 const error = plan.reason === 'no-check' ? 'the release check has not started yet' : 'already in the AI rounds';
                 return { status: 409, body: { error, code: `redo-${plan.reason}`, issue } };
@@ -294,6 +306,7 @@ async function releaseAiRedoOnce(ctx, issueRaw, deps = {}) {
             return { status: 502, body: { error: r.error, issue } };
         }
         setReleaseHandover(state, issue, null, log);
+        dropCheckMarks(state, issue, (ctx.now || Date.now)());
         log(`#${issue}: release AI redo from round ${plan.from} (${plan.action}) -> 🙋 released`);
         if (ctx.afterRelease) ctx.afterRelease(issue);
         return { status: 200, body: { ok: true, issue, from: plan.from, action: plan.action } };
@@ -341,6 +354,8 @@ async function finishEpicMerge(ctx, item, io, token, pr) {
     // PR はもうマージ済みなので「GitHub で Approve してマージする」の材料は消す
     forgetReleaseMerge(state, item.issue, io);
     if (closed) forgetEpicTopicPr(state, item.issue, io);
+    // 板からは消えるので、「本番へ出るのを待っています」をすぐ出せるように覚える（#6031）
+    if (closed) noteMergedEpic(state, item, pr, cfg.now ? cfg.now() : Date.now(), { env: io.env, log });
     if (closed) setEpicCloseOffer(state, item, null);
     else if (pr) setEpicCloseOffer(state, item, { pr });
     for (const f of failed) log(`#${item.issue}: EPIC close after merge: ${f}`);
@@ -400,6 +415,16 @@ async function releaseMergeCheckOnce(ctx, issueRaw, deps = {}) {
         try {
             const readTok = await io.readToken();
             const comments = await io.listIssueComments(cfg.repo, issue, readTok);
+            // 板を読んだあとで AI が直し始めていることがある（#6030・D48）。直す前の中身をマージさせない
+            const turn = latestTurn(comments, isAutopilotBot);
+            const started = takeFreshTurn(ctx, item, comments);
+            if (mergeHeldByFix((state.releaseMerges && state.releaseMerges[issue]) || {}, turn)) {
+                const fixing = turn.state === 'fixing';
+                log(`#${issue}: release merge check refused (${fixing ? 'fixing' : 'fixed-after-ok'})`);
+                return { status: 409, body: { error: fixing ? '全部 OK のあとで、AI が直しています。直ったら、もう一度確かめてください'
+                    : '全部 OK のあとで、AI が直しました。確認ページで、直したところを確かめてください', code: fixing ? 'fixing' : 'fixed-after-ok', issue } };
+            }
+            if (started) return refuseAiTurn(issue, log);
             const r = releaseCheckRounds(comments);
             const marker = r.resultComment ? parseReleaseResultMarker(r.resultComment.body) : null;
             let prFeedback = [];
@@ -584,7 +609,9 @@ function saveReleaseMerges(merges, deps = {}) {
  * @returns {boolean} 変わったか
  */
 function rememberReleaseMerge(state, issue, result, log = () => {}, deps = {}) {
-    const cand = releaseMergeCandidate(result);
+    const found = releaseMergeCandidate(result);
+    // いつ全部 OK になったか。そのあとで直したら、確かめ直すまでマージへ進めない（epic-turn.js の mergeHeldByFix・#6030）
+    const cand = found && deps.now ? { ...found, at: deps.now } : found;
     const cur = state.releaseMerges && state.releaseMerges[issue];
     if (!cand && !cur) return false;
     if (cand && cur && JSON.stringify(cand) === JSON.stringify(cur)) return false;
@@ -725,6 +752,7 @@ function setReleaseHandover(state, issue, handover, log = () => {}, deps = {}) {
     if (!handover) delete state.releaseHandovers[issue];
     const it = boardItem(state, issue);
     if (it) it.releaseHandover = handover;
+    if (handover) dropCheckMarks(state, issue, handover.at); // 前の確かめの印で、人間の番に戻さない（#6030・D22）
     if (!state.persistReleaseHandovers && !deps.writeFileSync) return;
     try {
         const file = releaseHandoversPath(deps.env);

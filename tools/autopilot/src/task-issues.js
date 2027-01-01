@@ -640,6 +640,17 @@ function latestHostHandoff(comments, run) {
 }
 
 /**
+ * いちばん新しい結果のコメントがホストへの頼みなら、そのコメント（純粋関数・#6032）。モニターの手順の案内から開く。
+ * @param {{body: string}[]} comments Bot のコメント（古い順）
+ * @returns {object|null}
+ */
+function latestHostAsk(comments) {
+    const results = (comments || []).filter((c) => { const rec = parseTaskMarker(c.body); return rec && OUTCOME_LABELS[rec.state]; });
+    const last = results[results.length - 1];
+    return last && HOST_MARKER_RE.test(String(last.body)) ? last : null;
+}
+
+/**
  * 🙋 が外れたホストへの頼みを、どう続けるか（純粋関数・#4645）。
  *  - `result`: RESULT.md を worker に確かめさせる
  *  - `replied`: RESULT.md を待たずに、人間の答え（コメント）に従わせる
@@ -901,6 +912,7 @@ module.exports = {
     parseTaskResult,
     latestTaskResult,
     latestHostHandoff,
+    latestHostAsk,
     hostHandoffStep,
     settledHostDir,
     renderHostMissingComment,

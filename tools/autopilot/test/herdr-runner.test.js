@@ -14,6 +14,7 @@ const { createBlockedHub, handleBlockedHttp } = require('../src/blocked-hub');
 const { createHerdrBackend, createTmuxBackend, createTerminal } = require('../src/terminal');
 const { runPhase } = require('../src/runner');
 const { resolveTerminalSettings } = require('../src/blocked');
+const { scriptOf } = require('./helpers/page-script');
 
 const PERMISSION = fs.readFileSync(path.join(__dirname, 'fixtures', 'blocked-bash-permission.txt'), 'utf8');
 const QUESTION = 'Which design?\n ❯ 1. Plan A\n   2. Plan B\n Esc to cancel';
@@ -272,10 +273,10 @@ test('monitor: 止まっている worker の欄を埋め込み、script が構�
     const { MONITOR_HTML } = require('../src/monitor');
     const { BLOCKED_PANEL_HTML } = require('../src/blocked-panel');
     assert.ok(MONITOR_HTML.includes('data-testid="blocked-panel"'));
-    const m = BLOCKED_PANEL_HTML.match(/<script data-panel="blocked">([\s\S]*)<\/script>/);
-    assert.doesNotThrow(() => new Function(m[1]));
+    const script = scriptOf(BLOCKED_PANEL_HTML, '<script data-panel="blocked">');
+    assert.doesNotThrow(() => new Function(script));
     // POST /blocked/answer はモニターの操作の部品（runOp）を通す（#2874）
-    assert.ok(m[1].includes("runOp({ op: 'blocked/answer'"));
+    assert.ok(script.includes("runOp({ op: 'blocked/answer'"));
 });
 
 test('hub: issue=0 の worker（タスク・現在地の job など）は worker の名前で分けて答えられる', () => {

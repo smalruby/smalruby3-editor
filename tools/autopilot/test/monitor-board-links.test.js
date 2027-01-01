@@ -3,10 +3,11 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const { MONITOR_HTML } = require('../src/monitor');
+const { scriptOf } = require('./helpers/page-script');
 const { splitPrsForTitle } = require('../src/phases');
 const { safeHref } = require('../src/monitor-inbox');
 
-const script = MONITOR_HTML.match(/<script>([\s\S]*)<\/script>/)[1];
+const script = scriptOf(MONITOR_HTML);
 const esc = (v) => String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const pickFn = (name, args) => {
     const m = script.match(new RegExp(`function ${name}\\(${args}\\) \\{[\\s\\S]*?\\n\\}`));
