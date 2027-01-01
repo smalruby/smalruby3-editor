@@ -1,13 +1,16 @@
 'use strict';
 // SPDX-License-Identifier: MIT
 /**
- * release-draft.js — 確認の画面の書きかけの判断の純粋関数（#6076・EPIC #6006 の B12・D15・D19・D20・D27・D30・D34）。
+ * release-draft.js — 確認の画面の書きかけの判断の純粋関数（#6076・#6077・EPIC #6006 の B12・D15・D19・D20・D27・D30・D34）。
  *
  * 書きかけは Issue ごとに 1 つで、daemon の側に置く（release-draft-io.js）。どの画面・タブで開いても同じものが出る。
- * 形: `{ round, results: {R1: {verdict, note, unverified?, resolved?, title, at}}, decisions: {D1: {choice, alternative, note, title, at}}, comment, events, updatedAt }`。
+ * 形: `{ round, results: {R1: {verdict, note, marks?, unverified?, resolved?, title, at}}, decisions: {D1: {choice, alternative, note, title, at}}, comment, events, updatedAt }`。
+ * `marks` は絵に付けた印（release-marks.js）。言葉と同じに扱い、選んだ答えが消えても残す。
  * `at` は答えを選んだ時刻（daemon の時計）。AI の番に変わったあとに選んだ答えを見分けるために持つ。
  * I/O・時計を持ち込まない。
  */
+
+const { MARKS_MAX, cleanMarks, marksLines } = require('./release-marks');
 
 /** 1 つの欄に置いておける長さ。送れる長さ（2000・4000 字）より長くし、書きすぎた言葉も失わない（送るときに知らせる） */
 const MAX_DRAFT_TEXT = 20000;
@@ -38,7 +41,9 @@ function cleanPatch(body, now) {
     const results = {};
     for (const [id, r] of Object.entries(b.results || {})) {
         if (!/^R\d{1,3}$/.test(id) || !r || ![undefined, null, 'ok', 'ng'].includes(r.verdict) || !isText(r.note, MAX_DRAFT_TEXT) || !isText(r.title, 500)) return no(`results ${id.slice(0, 10)} is malformed`);
-        results[id] = { verdict: r.verdict || null, note: text(r.note), title: text(r.title) };
+        const marks = cleanMarks(r.marks);
+        if (!marks) return no(`results ${id}: marks are malformed`);
+        results[id] = { verdict: r.verdict || null, note: text(r.note), title: text(r.title), ...(marks.length ? { marks } : {}) };
         if (r.unverified === true && r.verdict === 'ok') results[id].unverified = true;
         if (r.resolved === true && r.verdict === 'ok') results[id].resolved = true;
     }
@@ -75,7 +80,7 @@ function applyPatch(draft, patch, { now, shut }) {
         const out = { ...prev };
         for (const [id, r] of Object.entries(next)) {
             const was = out[id];
-            if (shut) out[id] = { ...(was || { ...r, [key]: null, at: now }), note: r.note, ...(was ? {} : { unverified: undefined, resolved: undefined }) };
+            if (shut) out[id] = { ...(was || { ...r, [key]: null, at: now }), note: r.note, marks: r.marks, ...(was ? {} : { unverified: undefined, resolved: undefined }) };
             else out[id] = { ...r, at: was && was[key] === r[key] && Boolean(was.unverified) === Boolean(r.unverified) ? was.at : now };
         }
         return out;
@@ -108,6 +113,12 @@ function settleDraft(draft, at) {
     return changed ? next : draft;
 }
 
+/** 観点に書いたもの（言葉と印）を、気づきの欄に移すときの文。無ければ空 */
+function wordsOf(r) {
+    const words = [r.note.trim(), ...marksLines(r.marks)].filter(Boolean).join('\n');
+    return words && `${r.title ? `「${r.title}」: ` : ''}${words}`;
+}
+
 /**
  * 次の回へ持ち越す。番号は回ごとに振り直すので、題が同じ観点に当てる。無くなった観点の言葉は「ほかに気づいたこと」に移す。
  * @param {object|null} draft
@@ -124,7 +135,7 @@ function carryDraft(draft, data, { answered }) {
             const to = r.title && list.find((x) => same(x.title, r.title) && !out[x.id]);
             if (to) out[to.id] = answered ? { ...r, [key]: null, unverified: undefined, resolved: undefined } : r;
             // ［よい］のときの隠れた言葉は、見えていなかったものなので、気づきの欄に出さない
-            else if (r.note.trim() && r[key] !== 'ok') comment.push(`${r.title ? `「${r.title}」: ` : ''}${r.note.trim()}`);
+            else if (r[key] !== 'ok' && wordsOf(r)) comment.push(wordsOf(r));
         }
         return out;
     };
@@ -134,7 +145,8 @@ function carryDraft(draft, data, { answered }) {
     };
 }
 
-const result = (r) => ({ verdict: (r && r.verdict) || null, note: text(r && r.note), ...(r && r.unverified ? { unverified: true } : {}), ...(r && r.resolved ? { resolved: true } : {}) });
+const marksOf = (r) => (r && Array.isArray(r.marks) ? r.marks : []);
+const result = (r) => ({ verdict: (r && r.verdict) || null, note: text(r && r.note), ...(marksOf(r).length ? { marks: cleanMarks(r.marks) } : {}), ...(r && r.unverified ? { unverified: true } : {}), ...(r && r.resolved ? { resolved: true } : {}) });
 const decision = (r) => ({ choice: (r && r.choice) || null, alternative: text(r && r.alternative), note: text(r && r.note) });
 
 /**
@@ -157,11 +169,11 @@ function sameAnswers(seen, now, data) {
     return shape(s) === shape(now);
 }
 
-/** 送る中身。［よい］のときの言葉と、決定待ちで替えたあとに隠れた言葉・別の案は、画面に見えていないので届けない（D15）。引き継いだ観点の印は残す */
+/** 送る中身。［よい］のときの言葉・印と、決定待ちで替えたあとに隠れた言葉・別の案は、画面に見えていないので届けない（D15）。引き継いだ観点の印は残す */
 function answersToSend(v, data) {
     const carried = (id) => data.points.some((p) => p.id === id && Number.isInteger(p.carriedFrom));
     return {
-        results: Object.entries(v.results).filter(([, r]) => r.verdict).map(([id, r]) => ({ id, ...r, note: r.verdict === 'ng' || carried(id) ? r.note : '' })),
+        results: Object.entries(v.results).filter(([, r]) => r.verdict).map(([id, { marks, ...r }]) => ({ id, ...r, note: r.verdict === 'ng' || carried(id) ? r.note : '', ...(r.verdict === 'ng' && marks ? { marks } : {}) })),
         decisions: Object.entries(v.decisions).filter(([, r]) => r.choice).map(([id, r]) => ({
             id, title: (data.decisions.find((x) => x.id === id) || {}).title || '', choice: r.choice,
             alternative: r.choice === 'alternative' ? r.alternative : '', note: r.choice === 'recommended' ? '' : r.note,
@@ -172,14 +184,14 @@ function answersToSend(v, data) {
 
 /**
  * 送る前に足りないもの（D3）。
- * @returns {{points:string[], words:string[], decisions:string[]}} points は答えていない観点、words は言葉の無い［気になる］、decisions は先に答えてほしい決定待ち
+ * @returns {{points:string[], words:string[], decisions:string[]}} points は答えていない観点、words は印も言葉も無い［気になる］、decisions は先に答えてほしい決定待ち
  */
 function lacking(v, data) {
     const r = (id) => v.results[id] || {};
     const needs = (x) => { const a = v.decisions[x.id] || {}; return a.choice ? (a.choice === 'comment' && !a.note.trim()) || (a.choice === 'alternative' && !a.note.trim() && !a.alternative.trim()) : x.tier === 'now'; };
     return {
         points: missingPoints(data.points, Object.keys(v.results).filter((id) => r(id).verdict)),
-        words: data.points.filter((p) => r(p.id).verdict === 'ng' && !r(p.id).note.trim()).map((p) => p.id),
+        words: data.points.filter((p) => r(p.id).verdict === 'ng' && !r(p.id).note.trim() && !marksOf(r(p.id)).length).map((p) => p.id),
         decisions: data.decisions.filter(needs).map((x) => x.id),
     };
 }
@@ -191,19 +203,21 @@ function missingPoints(points, answered) {
 
 /** 足りないもの・長すぎるものの文。無ければ空 */
 function lackingText(l) {
-    return [l.points.length ? `${l.points.join('・')} に、まだ答えていません。` : '', l.words.length ? `${l.words.join('・')} の［気になる］に、言葉を書いてください。` : '',
+    return [l.points.length ? `${l.points.join('・')} に、まだ答えていません。` : '', l.words.length ? `${l.words.join('・')} の［気になる］に、印か言葉を付けてください。` : '',
         l.decisions.length ? `決定待ちの ${l.decisions.join('・')} に答えてください。` : ''].join('');
 }
 
-/** 送れる長さを超えた欄（超えていれば文、無ければ空） */
+/** 送れる長さ・数を超えたもの（超えていれば文、無ければ空） */
 function tooLongText(v) {
+    const marks = Object.values(v.results).reduce((n, r) => n + (r.verdict === 'ng' ? marksOf(r).length : 0), 0);
+    if (marks > MARKS_MAX) return `印が多すぎて送れません（全部で ${MARKS_MAX} 個まで。いま ${marks} 個）。`;
     const over = Object.entries(v.results).filter(([, r]) => r.verdict === 'ng' && r.note.trim().length > MAX_NOTE).map(([id]) => id);
     if (v.comment.trim().length > MAX_COMMENT) over.push('ほかに気づいたこと');
     return over.length ? `${over.join('・')} の言葉が長すぎて送れません（観点は ${MAX_NOTE} 字、気づきは ${MAX_COMMENT} 字まで）。` : '';
 }
 
 /**
- * 送り終えた言葉を消す（D20）。別の画面で書き足した言葉と、claude.ai のページの答えが先に使われて届いていない言葉は残す（D26）。
+ * 送り終えた言葉と印を消す（D20）。別の画面で書き足したものと、claude.ai のページの答えが先に使われて届いていないものは残す（D26）。
  * @param {object|null} draft
  * @param {{results:object[], decisions?:object[], comment:string}} review Issue に書いた答え
  * @returns {object|null} 残る言葉が無ければ null
@@ -214,7 +228,9 @@ function dropSent(draft, review) {
     const hidden = (v) => v === 'ok' || v === 'recommended';
     const keep = (map, sent, key) => Object.fromEntries(Object.entries(map).filter(([id, r]) => {
         const s = (sent || []).find((x) => x.id === id);
-        return r.note.trim() && !(s && ((hidden(r[key]) && s[key] === r[key]) || same(s.note, r.note)));
+        if (!r.note.trim() && !marksOf(r).length) return false;
+        const arrived = s && same(s.note, r.note) && JSON.stringify(marksOf(r)) === JSON.stringify(marksOf(s));
+        return !(s && ((hidden(r[key]) && s[key] === r[key]) || arrived));
     }).map(([id, r]) => [id, { ...r, [key]: null, unverified: undefined, resolved: undefined }]));
     const next = {
         ...draft, results: keep(draft.results, review.results, 'verdict'), decisions: keep(draft.decisions, review.decisions, 'choice'),
@@ -230,5 +246,5 @@ function pruneDrafts(drafts, items, now) {
 }
 
 module.exports = {
-    MAX_DRAFT_TEXT, cleanPatch, applyPatch, settleDraft, carryDraft, visibleAnswers, sameAnswers, answersToSend, lacking, missingPoints, lackingText, tooLongText, dropSent, pruneDrafts,
+    MAX_DRAFT_TEXT, cleanPatch, applyPatch, settleDraft, carryDraft, visibleAnswers, sameAnswers, answersToSend, lacking, missingPoints, lackingText, tooLongText, dropSent, pruneDrafts, wordsOf,
 };

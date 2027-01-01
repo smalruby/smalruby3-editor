@@ -7,14 +7,19 @@
  *   release-shots add     --issue N --round R --version <SHA> --point R1 [--caption "何を見るか"] [--replace] <画像>...
  *   release-shots missing --issue N --round R --version <SHA> --point R1 --reason "撮れていない訳"
  *   release-shots list    --issue N
+ *   release-shots marks   --issue N --review <ファイル>   # 人間が絵に付けた印を、絵のファイルの場所と画素の位置にする（#6077）
+ *
+ * marks の <ファイル> は、parseReleaseReview の結果の JSON（`results[].marks` を読む）。絵が無い印は `path` が null。
  *
  * --version は、画面を撮ったプレビューの commit（topic → develop の PR の headRefOid）。頭の 7 桁にそろえる。
  * 置き場は main checkout の状態の置き場なので、worktree の中からでも同じ所に入る。git に入れない。
  * 前の版の絵は消さない（直す前と直したあとを並べるため）。同じ版で撮り直したときだけ --replace を付ける。
  */
+const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
-const { shotsRoot, addShot, addMissing, listShots } = require('../src/release-shots-io');
+const { shotsRoot, addShot, addMissing, listShots, locateMark } = require('../src/release-shots-io');
+const { cleanMarks } = require('../src/release-marks');
 
 function main(argv) {
     const [command, ...rest] = argv;
@@ -22,7 +27,7 @@ function main(argv) {
     const files = [];
     for (let i = 0; i < rest.length; i++) {
         if (rest[i] === '--replace') o.replace = true;
-        else if (/^--(?:issue|round|version|point|caption|reason)$/.test(rest[i])) o[rest[i].slice(2)] = rest[++i];
+        else if (/^--(?:issue|round|version|point|caption|reason|review)$/.test(rest[i])) o[rest[i].slice(2)] = rest[++i];
         else if (rest[i].startsWith('--')) throw new Error(`知らない引数です: ${rest[i]}`);
         else files.push(rest[i]);
     }
@@ -33,8 +38,12 @@ function main(argv) {
         return { ok: true, files: files.map((file, i) => addShot({ ...p, file, replace: Boolean(o.replace) && i === 0, now: p.now + i })) };
     }
     if (command === 'missing') { addMissing(p); return { ok: true }; }
+    if (command === 'marks' && o.review) {
+        const review = JSON.parse(fs.readFileSync(o.review, 'utf8'));
+        return ((review && review.results) || []).flatMap((r) => (cleanMarks(r.marks) || []).map((m) => ({ point: r.id, ...m, path: null, ...locateMark(p.root, o.issue, m) })));
+    }
     if (command === 'list') return listShots(p.root, o.issue);
-    throw new Error('使い方: release-shots add|missing|list --issue N …（くわしくは、このファイルの頭）');
+    throw new Error('使い方: release-shots add|missing|list|marks --issue N …（くわしくは、このファイルの頭）');
 }
 
 try {

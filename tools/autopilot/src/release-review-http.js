@@ -15,6 +15,8 @@ const { takeFreshTurn } = require('./epic-turn-http');
 const { talkTurn, answerTurn } = require('./release-turn');
 const { turnFor, openDraft, draftOf, putDraft } = require('./release-draft-io');
 const d = require('./release-draft');
+const { unknownMarks } = require('./release-marks');
+const { shotsRoot, listShots } = require('./release-shots-io');
 const http = require('./release-check-http');
 
 /** この回の、もう Issue にある答え（無ければ null） */
@@ -27,9 +29,16 @@ function reviewOf(comments, round) {
 
 /** 同じ答えか（押し直し）。出ていた決定待ちの一覧は札にだけ使うので比べない */
 function sameReview(a, b) {
-    const shape = (r) => JSON.stringify([(r.results || []).map((x) => [x.id, x.verdict, x.note || '', Boolean(x.unverified), Boolean(x.resolved), x.aspects || null]),
+    const shape = (r) => JSON.stringify([(r.results || []).map((x) => [x.id, x.verdict, x.note || '', x.marks || [], Boolean(x.unverified), Boolean(x.resolved), x.aspects || null]),
         (r.decisions || []).map((x) => [x.id, x.choice, x.alternative || '', x.note || '']), r.comment || '']);
     return shape(a) === shape(b);
+}
+
+/** 置き場に無い絵に付いた印（AI が絵をたどれないので、送る前に断る）。「R2 の印 1」の形で返す */
+function lostMarks(ctx, issue, results) {
+    if (!results.some((r) => r.marks)) return [];
+    const records = listShots(shotsRoot(ctx.cfg.repoRoot, ctx.env), issue);
+    return results.flatMap((r) => unknownMarks(r.marks, records).map((m) => `${r.id} の印 ${m.n}`));
 }
 
 /** topic → develop の PR の番号（無ければ null） */
@@ -132,6 +141,8 @@ async function releaseReviewOnce(ctx, body, deps = {}) {
         }
         const draft = draftOf(state, issue);
         if (!before) {
+            const lost = lostMarks(ctx, issue, n.results);
+            if (lost.length) return refuse('unknown-picture', `送りませんでした。${lost.join('・')} は、絵が置き場にありません（撮り直したときなど）。その印を取り消すか、いまの絵に付け直してください。`);
             try {
                 await io.postIssueComment(cfg.repo, issue, renderReleaseReviewComment({
                     round, results: n.results, comment: n.comment, login: cfg.assignee || null, decisions: n.decisions, source: n.source, shownDecisions: n.shownDecisions,

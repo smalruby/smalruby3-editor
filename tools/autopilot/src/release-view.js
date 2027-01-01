@@ -100,7 +100,7 @@ function nowOf(point, records, round) {
  * 確認ページのデータに、モニターの中で出すための分（`monitor`）を足す。
  * @param {object} p `{data, issue, pictures, records, hasPicture, head, turn, answers, kept, pageUrl, theme}`。data は release-page.js の draftReleasePageData、
  *   turn は release-turn.js の番、answers は release-draft.js の visibleAnswers、
- *   kept はもう届いた答えで「よい」だった観点の番号
+ *   kept はもう届いた答えで「よい」だった観点の番号、marks は印の決まり（release-marks.js の MARK_RULES）
  * @returns {object}
  */
 function releaseViewData(p) {
@@ -111,7 +111,7 @@ function releaseViewData(p) {
         const n = nowOf(pt, p.records, p.data.round);
         points[pt.id] = {
             agreed: { ...a, shots: a.shots.map((s) => ({ src: src({ kind: 'agreed', file: s.name }), caption: s.caption })) },
-            now: { ...n, shots: n.shots.map((s) => ({ src: src({ kind: 'now', round: String(s.round), version: s.version, file: s.file }), caption: s.caption })) },
+            now: { ...n, shots: n.shots.map((s) => ({ src: src({ kind: 'now', round: String(s.round), version: s.version, file: s.file }), caption: s.caption, round: s.round, version: s.version, file: s.file })) },
         };
     }
     return {
@@ -119,7 +119,7 @@ function releaseViewData(p) {
         monitor: {
             version: /^[0-9a-f]{7,40}$/.test(p.head || '') ? p.head.slice(0, 7) : null,
             theme: p.theme === 'dark' || p.theme === 'light' ? p.theme : null,
-            turn: p.turn, answers: p.answers || null, kept: p.kept || [], pageUrl: p.pageUrl || null, points,
+            turn: p.turn, answers: p.answers || null, kept: p.kept || [], pageUrl: p.pageUrl || null, points, marks: p.marks || null,
         },
     };
 }
