@@ -79,6 +79,31 @@ describe('classroom-modal.css — the row of the classwork list (#4627)', () => 
         expect(name['flex-shrink'] === undefined || Number(name['flex-shrink']) === 1).toBe(true);
         expect(name['min-width']).toBe('0');
     });
+
+    test('beside the chosen assignment, a near deadline gives way before the name and shows「…」(#6046)', () => {
+        // 札と授業日は 1 つのまとまりで、「⚠ …」の幅から始めて、名前より先に広がる。次の行へは 2 つそろって回る。
+        const slot = declsOf('.board-row-expiry-slot');
+        const near = declsOf('.board-row-in-list .board-row-trailing-near');
+        const nameGrow = Number(declsOf('.board-row-in-list .board-row-name').flex.split(' ')[0]);
+        expect(Number(near.flex.split(' ')[0])).toBeGreaterThan(nameGrow);
+        // 幅は中身で決める: 「12/31」より長い授業日（Undecided）でも、空きがあれば全文を出す。
+        expect(near['min-width']).toBe('min-content');
+        expect(near['max-width']).toBe('max-content');
+        expect(near['grid-template-columns']).toBe(
+            `minmax(${declsOf('.board-row-expiry-short').width}, max-content)`,
+        );
+        expect(slot['min-width']).toBe('0');
+        // 札は途中で切らない: 入らなければ次の行へ回って隠れ、短い札だけが残る。
+        expect(slot['flex-wrap']).toBe('wrap');
+        expect(slot.overflow).toBe('hidden');
+        // 短い札は場所を取らず、入った札がその上に重なる。
+        const short = declsOf('.board-row-expiry-short');
+        expect(declsOf('.board-row-expiry-slot .board-row-expiry-mark')['margin-left']).toBe(`-${short.width}`);
+        // 札が隠れたときは、短い札を授業日のすぐ左へ寄せる。
+        expect(short['margin-left']).toBe('auto');
+        expect(declsOf('.board-row-expiry-short::after').content).toBe("'…'");
+        expect(declsOf('.board-row-expiry-slot .board-row-expiry-mark').position).toBe('relative');
+    });
 });
 
 describe('classroom-modal.css — the retention notice (#6047)', () => {

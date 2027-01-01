@@ -5,9 +5,10 @@
 //
 //   node verify-classroom-board-list-detail.mjs             # ja と en を並べて流す
 //   LOCALES=en node verify-classroom-board-list-detail.mjs
+//   ONLY=unit LOCALES=ja,en,ja-Hira node verify-classroom-board-list-detail.mjs   # 標準課題 8 件の行だけ（#6046）
 //   BASE=http://localhost:8621 node verify-classroom-board-list-detail.mjs
 import { chromium } from 'playwright';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -332,13 +333,148 @@ const run = async (locale) => {
     return log;
 };
 
+// 標準課題の 8 時間ぶんは同じ日に作るので、保存期限も全部の行で同時に近づく（#6046）。どの状態でも行が伸びず、
+// 6 行以上が見えること・「第 N 時」の位置がそろうこと・課題名が 8 文字残ることを、1300×600 で確かめる。
+const UNIT = JSON.parse(readFileSync(resolve(REPO_ROOT, 'assignments/index.json'), 'utf8')).units.find((u) => u.name === 'chat');
+const unitClassrooms = (over) =>
+    UNIT.times.map((time, i) =>
+        assignment(i + 1, {
+            assignmentName: time.title,
+            standardSource: { id: time.id, version: time.contentVersion },
+            sortDate: iso(now - 7 * i * DAY),
+            ...over,
+        }),
+    );
+const UNIT_STATES = {
+    plain: { hasLesson: true },
+    unreturned: { unreturnedCount: 12 },
+    near: { expiresAt: iso(now + 3 * DAY), unreturnedCount: 12 },
+    'near-lesson': { expiresAt: iso(now + 3 * DAY), hasLesson: true },
+    // 標準課題から作った直後は、授業日が「未定」（英語は Undecided で、日付より長い）。
+    'near-lesson-undecided': { expiresAt: iso(now + 3 * DAY), hasLesson: true, lessonDateUndecided: true },
+    expired: { expiresAt: iso(now - DAY) },
+    'expired-lesson': { expiresAt: iso(now - DAY), hasLesson: true },
+};
+const measureUnit = () => {
+    const box = (el) => el.getBoundingClientRect();
+    const frame = box(document.querySelector('[data-testid="classroom-board-list"]'));
+    const g = document.createElement('canvas').getContext('2d');
+    return [...document.querySelectorAll('li[data-testid^="classroom-board-row-"]')].map((li) => {
+        const part = (name) => li.querySelector(`[data-testid^="classroom-board-${name}-"]`);
+        const row = box(part('row-toggle'));
+        // 見えている部分が丸ごと行の中にあるか。
+        const whole = (el) => !!el && box(el).width > 0 && box(el).left >= row.left && box(el).right <= row.right + 0.5 && box(el).bottom <= row.bottom + 0.5;
+        const name = part('name');
+        g.font = getComputedStyle(name).font;
+        const expiry = part('expiry-mark');
+        // 期限が近い札の場所。切れた札は縮まないので、場所は無い。
+        const slot = expiry?.dataset.expiry === 'near' ? expiry.parentElement : null;
+        const shown = slot && box(expiry).top >= box(slot).bottom - 1 ? slot.firstElementChild : expiry;
+        return {
+            id: li.dataset.testid.split('-').pop(),
+            inSight: box(li).top >= frame.top - 1 && box(li).bottom <= frame.bottom + 1,
+            height: Math.round(row.height),
+            name: Math.floor((box(name).width / g.measureText('あ').width) * 10) / 10,
+            nameWhole: name.scrollWidth <= name.clientWidth,
+            number: part('standard-mark') && [Math.round(box(part('standard-mark')).left - row.left), Math.round(box(part('standard-mark')).top - row.top)].join(),
+            numberFirst: !!part('standard-mark') && box(part('standard-mark')).right <= box(name).left,
+            current: whole(part('current-mark')),
+            pin: !!part('pin'),
+            date: whole(part('row-date')) && Math.round(box(part('row-date')).top - row.top),
+            dateRight: Math.round(row.right - box(part('row-date')).right),
+            expiry: expiry && {
+                kind: expiry.dataset.expiry,
+                title: slot?.title,
+                top: Math.round(box(shown).top - row.top),
+                width: Math.round(box(shown).width),
+                whole: whole(shown) && (!slot || Math.abs(box(part('row-date')).left - box(slot).right) <= 8) && (!slot || Math.abs(box(shown).right - box(slot).right) <= 1),
+                // 近い期限の札は、入らなければ「⚠ …」。文字は全部見えるか、全部隠れるかのどちらか。
+                text: shown === expiry ? 'text' : '…',
+                // 2 段めに回ったのに「⚠ …」のままなら、空きがあるのに縮めている。
+                needless: shown !== expiry && box(slot).top >= box(name).bottom - 1,
+            },
+        };
+    });
+};
+const runUnit = async (locale) => {
+    const log = [];
+    const record = (name, ok, detail = '') => {
+        log.push(`${ok ? 'PASS' : 'FAIL'} [${locale}] ${name} ${detail}`);
+        if (!ok) failures.push(`[${locale}] ${name}`);
+    };
+    const ctx = await browser.newContext({ viewport: { width: 1300, height: 600 }, locale: 'ja-JP' });
+    const page = await ctx.newPage();
+    page.setDefaultTimeout(30000);
+    let classrooms = [];
+    await page.route((url) => /classroom/.test(url.host), (route) => {
+        const path = new URL(route.request().url()).pathname;
+        const json = (body) => route.fulfill({ json: body }).catch(() => {});
+        if (path.endsWith('/notifications')) return json({ notifications: [], unreadCount: 0 });
+        if (/kick-requests/.test(path)) return json({ requests: [] });
+        if (path.endsWith('/presence')) return json({ seats: [] });
+        if (path.endsWith('/migrate')) return json({ migrated: 0 });
+        if (path.endsWith('/classroom-groups')) {
+            return json({ groups: [{ groupId: 'g1', name: '技術', year: 2026, section: '2年1組', studentCount: 30, status: 'active', schemaVersion: 2, topics: [TOPIC] }] });
+        }
+        if (path.endsWith('/classrooms')) return json({ classrooms });
+        if (path.endsWith('/members')) return json({ members });
+        if (path.endsWith('/submissions')) return json({ submissions });
+        if (path.endsWith('/assignment')) return json({ assignment: { pages: [{ text: '課題' }] } });
+        return json(classrooms.find((c) => path.endsWith(`/${c.classroomId}`)) || {});
+    });
+    for (const [state, over] of Object.entries(UNIT_STATES)) {
+        classrooms = unitClassrooms(over);
+        await page.goto(`${BASE}/?no_beforeunload=1&locale=${locale}&devlogin=stub-token`, { waitUntil: 'load' });
+        await page.waitForSelector(tid('classroom-teacher-menu-button'), { timeout: 60000 });
+        await page.addStyleTag({ content: '#webpack-dev-server-client-overlay { display: none !important; }' });
+        await page.waitForTimeout(800);
+        await page.$eval(tid('classroom-teacher-menu-button'), (el) => el.click());
+        await page.waitForSelector(tid('classroom-teacher-menu-class-list'), { state: 'attached' });
+        await page.$eval(tid('classroom-teacher-menu-class-list'), (el) => el.click());
+        await page.locator(tid('classroom-class-open-g1')).click();
+        await page.locator(tid('classroom-board-tab-classwork')).click();
+        await page.waitForSelector(tid('classroom-board-standard-mark-c8'));
+        await page.waitForTimeout(500);
+        for (const width of [1300, 1024]) {
+            await page.setViewportSize({ width, height: 600 });
+            await page.waitForTimeout(200);
+            const rows = await page.evaluate(measureUnit);
+            const inSight = rows.filter((r) => r.inSight).length;
+            const name = `unit ${state} ${width}px`;
+            const expired = state.startsWith('expired');
+            // 「保存期限切れ」は縮めないので、入らない行は 2 段になる。全部の行が切れた一覧だけ、5 行までよい。
+            record(`${name}: ${expired ? 5 : 6} rows or more in sight`, rows.length === 8 && inSight >= (expired ? 5 : 6) && rows.every((r) => r.height <= 58), `${inSight} rows, heights ${rows.map((r) => r.height).join()}`);
+            record(`${name}: 「第 N 時」 in one place, before the name`, new Set(rows.map((r) => r.number)).size === 1 && rows.every((r) => r.numberFirst), rows.map((r) => r.number).join(' '));
+            record(`${name}: names keep 8 characters`, rows.every((r) => r.name >= 8 || r.nameWhole), rows.map((r) => r.name).join());
+            record(`${name}: 📌, the date and 「今日の課題」 stay`, rows.every((r) => r.pin && r.date !== false) && new Set(rows.map((r) => r.dateRight)).size === 1 && rows.filter((r) => r.current).length === (expired || over.lessonDateUndecided ? 0 : 1), rows.map((r) => `${r.date}/${r.dateRight}`).join(' '));
+            if (over.expiresAt) {
+                const kind = expired ? 'expired' : 'near';
+                record(
+                    `${name}: the deadline is the one tag, not cut`,
+                    rows.every((r) => r.expiry?.kind === kind && r.expiry.whole && !r.expiry.needless && (expired ? r.expiry.text === 'text' : !!r.expiry.title)) && !(await page.$('[data-testid^="classroom-board-row-tags-"]')),
+                    rows.map((r) => `${r.expiry?.text}:${r.expiry?.width}@${r.expiry?.top}`).join(' '),
+                );
+            }
+            await page.screenshot({ path: resolve(SHOT_DIR, `issue-6046-${state}-${width}-${locale}.png`) });
+        }
+        await page.setViewportSize({ width: 1300, height: 600 });
+    }
+    await ctx.close();
+    return log;
+};
+
+const ONLY = process.env.ONLY;
+const jobs = LOCALES.flatMap((locale) => [
+    ...(ONLY === 'unit' ? [] : [{ locale, start: run }]),
+    ...(ONLY === 'rest' ? [] : [{ locale, start: runUnit }]),
+]);
 try {
-    const logs = await Promise.allSettled(LOCALES.map(run));
+    const logs = await Promise.allSettled(jobs.map(({ locale, start }) => start(locale)));
     logs.forEach((l, i) => {
         if (l.status === 'fulfilled') console.log(l.value.join('\n'));
         else {
-            failures.push(LOCALES[i]);
-            console.log(`FAIL [${LOCALES[i]}] ${l.reason.message}`);
+            failures.push(jobs[i].locale);
+            console.log(`FAIL [${jobs[i].locale}] ${l.reason.message}`);
         }
     });
 } finally {

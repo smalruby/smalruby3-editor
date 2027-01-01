@@ -5,7 +5,7 @@
 - **部品**: `teacher-assignment-board.jsx`・`retention-icons.jsx`（`packages/scratch-gui/src/components/classroom-modal/`）
 - **画像の撮り直し**: `DOCS_SHOTS=1 node tools/playwright-verify/verify-classroom-board-classwork.mjs`・`verify-classroom-board-expiry.mjs`（保存期限の札）・
   `verify-classroom-assignment-detail.mjs`（課題を作成）・`verify-classroom-standard-empty.mjs`（課題が無いとき）。0282 は `capture-classroom-current-assignment-docs.mjs`
-- **確かめ**: `node tools/playwright-verify/verify-classroom-board-list-detail.mjs`（左右の形。API はまねる）・`verify-classroom-retention-notice.mjs`（保存期限の知らせの折り返し）
+- **確かめ**: `node tools/playwright-verify/verify-classroom-board-list-detail.mjs`（左右の形と、標準課題 8 件の行の数。API はまねる）・`verify-classroom-retention-notice.mjs`（保存期限の知らせの折り返し）
 
 ![クラスの画面 — 授業のタブ](../screenshots/0211-teacher-assignment-board.png)
 
@@ -124,7 +124,7 @@
 ## 課題の行
 
 - **課題の行**: 「📌・第 N 時・課題名・札・授業日・⋮」。押すと右の中身が替わる（1023px 以下では、その場で開く）。
-  - **札は 1 つ**（1024px 以上）: 保存期限が 7 日以内なら「保存期限」、無ければ「いま N 人」、それも無ければ「返却していない N」。課題名は全角 8 文字より縮めず、札が入らなければ札を「…」にする（重ねると全文）。「今日の課題」「レッスン」「共有おすすめ」などの印は消さず、3 つめからは行の中の 2 行目に出す。分からない数は札を出さない
+  - **札は 1 つ**（1024px 以上）: 保存期限が 7 日以内なら「保存期限」、無ければ「いま N 人」、それも無ければ「返却していない N」。課題名は全角 8 文字より縮めず、札が入らなければ札を「…」（保存期限は「⚠ …」）にする（重ねると全文）。「保存期限切れ」は縮めない。「第 N 時」は、どの行でも課題名の前に出す。そのあとに「今日の課題」「レッスン」「共有おすすめ」・札・授業日の順に続け、入りきらないものは、消さずに後ろの方から 2 行目へ回す。分からない数は札を出さない
   - **1023px 以下の行の札**: 「参加 24/40」「提出 12」（レッスンの課題は「クリア 31」）「返却していない 3」も、いまある値だけを並べる。presence が届いたときに、**今日の課題**と**いま開いている生徒がいる課題**（人数の多い順）の数を、合わせて **3 件まで**（`BOARD_SUMMARY_MAX`）読む。［いまの様子］の 30 秒ごとの読み直しでは読まない
   - 返却していない数は課題の一覧の `unreturnedCount`（レッスンの課題には無い）。課題の数を読んだら、数えた値をこの一覧の値に書きもどすので、行の札と［ストリーム］の「確かめること」もそろう
   - 授業日は利用者の時間帯の日付で出す（⋮ の「授業日」の入力も同じ）

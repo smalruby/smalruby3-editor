@@ -4,9 +4,10 @@
  * 1023px 以下の、その場で開く形は teacher-assignment-board.test.jsx。
  */
 import '@testing-library/jest-dom';
-import { act, fireEvent, render } from '@testing-library/react';
+import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
+import standardIndex from '../../../../../assignments/index.json';
 import TeacherAssignmentBoard from '../../helpers/teacher-board-with-tabs.jsx';
 import mockWindowWidth from '../../helpers/window-width.js';
 
@@ -262,6 +263,52 @@ describe('one tag on a row (B3)', () => {
         expect(byTestId('classroom-board-share-suggested-c1')).toBeInTheDocument();
         expect(byTestId('classroom-board-expiry-mark-c2')).toHaveAttribute('data-expiry', 'expired');
         expect(tagOf('c2')).not.toBeInTheDocument();
+    });
+
+    test('「第 N 時」 is before the name on every row; the other marks follow it (#6046)', async () => {
+        const std = (id, timeId, over) =>
+            classroom(id, { hasLesson: true, standardSource: { id: timeId, version: '1.1.0' }, ...over });
+        const realFetch = global.fetch;
+        global.fetch = jest.fn(() => Promise.resolve({ ok: true, json: () => Promise.resolve(standardIndex) }));
+        await renderBoard({
+            classrooms: [
+                std('c1', 'chat-intro', { recommendedForSharing: true, sortDate: iso(0) }),
+                std('c2', 'chat-input-output'),
+            ],
+        });
+        await waitFor(() => expect(byTestId('classroom-board-standard-mark-c1')).toBeInTheDocument());
+        global.fetch = realFetch;
+        const parts = (id) =>
+            [...toggle(id).querySelectorAll('[data-testid]')]
+                .map((el) => el.dataset.testid.match(/^classroom-board-(name|.*-mark|share-suggested)-c\d$/)?.[1])
+                .filter(Boolean);
+        expect(parts('c1')).toEqual(['standard-mark', 'name', 'current-mark', 'lesson-mark', 'share-suggested']);
+        expect(parts('c2')).toEqual(['standard-mark', 'name', 'lesson-mark']);
+        // They flow in the row itself, the lesson date last: what does not fit takes one more line, never two.
+        const row = [...toggle('c1').children];
+        expect(row.map((el) => el.dataset.testid).slice(0, 5)).toEqual(
+            ['standard-mark', 'name', 'current-mark', 'lesson-mark', 'share-suggested'].map(
+                (part) => `classroom-board-${part}-c1`,
+            ),
+        );
+        expect(row.at(-1)).toContainElement(byTestId('classroom-board-row-date-c1'));
+    });
+
+    test('a near deadline can shrink to「⚠ …」: the whole text is in its title and for screen readers (#6046)', async () => {
+        await renderBoard({
+            classrooms: [classroom('c1', { expiresAt: iso(5) }), classroom('c2', { expiresAt: iso(-1) })],
+        });
+        const near = byTestId('classroom-board-expiry-mark-c1');
+        const slot = near.parentElement;
+        expect(near.textContent).toMatch(/^Kept until /);
+        expect(slot.title).toBe(near.textContent);
+        // The short mark is only for the eye.
+        expect(slot.firstElementChild).toHaveAttribute('aria-hidden', 'true');
+        // Near or past, it goes to the next line together with the lesson date.
+        expect(slot.parentElement).toContainElement(byTestId('classroom-board-row-date-c1'));
+        expect(byTestId('classroom-board-expiry-mark-c2').parentElement).toContainElement(
+            byTestId('classroom-board-row-date-c2'),
+        );
     });
 
     test('on the right, a not-returned count that nobody knows is "-", never nothing or 0', async () => {
