@@ -128,7 +128,7 @@ daemon につながらないときも同じ形で「いま autopilot につな�
 |---|---|---|---|
 | 🧭 EPIC の最後の確認（Release Check・子が全部済んだ）で topic → develop の PR が develop とコンフリクト | 確かめる | コンフリクトを解消してもらう | `POST /resolve-conflict`。EPIC の PR は直接 push せず、develop を topic に取り込む PR を作って解く（`resolveEpicTopicConflict` → `runTopicSync`。CI が通れば daemon が topic にマージする）。🙋 と Status はそのまま。済めば行は確認のボタンに戻る。まとめの PR が板に載っていない（本文が `Refs #<EPIC>`）ときも、develop 宛ての open な PR から探す。自律で進んでいる途中の EPIC は AI の番なのでボタンにしない |
 | 🧭 EPIC で Release Check（最後の確認） | 確かめる | 確認ページを開く | プレビュー / topic → develop の PR と「確認の結果を書く」のダイアログを開く（確認ページの artifact ができるまでのあいだ）。いまの一文は「子は全部済み（8/8）」。残りがあれば「子は 7/8 済み」。子に答え待ちの質問があれば一文で示す（子は自分の行に出る） |
-| 🧭 EPIC で子が全部済んだ（Release Check の前） | 確かめる | プレビューで確かめる | プレビュー / topic → develop の PR を開く |
+| 🧭 EPIC で子が全部済んだ（Release Check の前。In Progress / EPIC Decomposed か、設計がまだの EPIC） | 確かめる | プレビューで確かめる | プレビュー / topic → develop の PR を開く |
 | 🧭 EPIC でリリース確認が全部 OK（マージ待ち） | 認める | GitHub で Approve してマージする | topic → develop の PR を確かめ、通れば PR を新しいタブで開く。Approve とマージは人間が GitHub で行う（[リリース確認](../release-check.md)） |
 | Review / DoD（ほか 🙋 付き）で OPEN の PR が base とコンフリクト（`mergeable=CONFLICTING`・worker なし） | 確かめる | コンフリクトを解消してもらう | `POST /resolve-conflict`。AI が base を取り込んで解消し push する。🙋 と Status はそのまま（済めば daemon が `mergeable` を直し、行はもとのボタン（Review / DoD なら「PR を見る」）に戻る）。分解済み EPIC の途中の相談の子がこの状態なら、EPIC の行も同じボタン |
 | 答えたのに 🙋 が付いたまま（最後に 🙋 が付いたあとに人間のコメント・レビューがあり、Issue と PR の両方に 🙋 が残る。`hitlAnswered`） | 返事 | 🙋 を外して再開する | 一文は「答えたあと 🙋 が付いたまま — 外すと再開します」。🙋 を外す（`POST /delegate`）。外せない item（`delegate.ok=false`）は「答えを見る」で答えた場所を開く。下の「[答えたのに 🙋 が付いたまま](#答えたのに--が付いたまま)」 |
@@ -164,8 +164,8 @@ daemon につながらないときも同じ形で「いま autopilot につな�
 |---|---|---|
 | Release Check・Awaiting Continuation | Status を In Progress に戻して 🙋 を外す | AI がリリース確認を続ける |
 | EPIC Decomposed | 同じ | 残りの子を AI が進め、全部済むとリリース確認を始める |
-| そのほか（分解の途中など） | Status を In Progress、AI Status を EPIC Decomposed にして 🙋 を外す | 同じ |
-| 🧭 が付いているのに子が 0 件 | Status を Sprint Backlog にして、🧭 と 🙋 を外す | AI が分解を始める |
+| そのほか（分解の途中など） | Status を In Progress、AI Status を EPIC Decomposed にして 🙋 を外す。分解の途中で止まったものは、先に子がそろっているかを見る（分解済みにすると、残りの子は作られない） | 同じ |
+| 🧭 が付いているのに子が 0 件 | Status を Sprint Backlog にして、🧭 と 🙋 を外す。設計がまだなら、先に受け入れ基準を合意して「合意:」の行を書く | AI が分解を始める |
 
 AI が確かめ中・直し中・設計中の印があるときと、worker が動いているときは、AI の番のまま。マージ済みの EPIC は［EPIC を閉じる］を先に出す。
 

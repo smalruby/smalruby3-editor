@@ -155,3 +155,23 @@ test('見張り: 🙋 の付いた開いている EPIC で、「AI の番」と�
     assert.strictEqual(seen, shapes.length * statuses.length * ais.length * 3);
     assert.deepStrictEqual(bad, []);
 });
+
+test('設計がまだの EPIC が子の無いまま止まったら、合意の行を書いてから始めるよう案内する', () => {
+    for (const aiStatus of ['Decomposing', 'EPIC Decomposed']) {
+        const { happens } = show([fresh(1, { status: 'Blocked', aiStatus, agreed: false, labels: [TRACK, '🙋 HITL'] })]).row(1).w;
+        assert.match(happens, /「合意:」の行を書いてから.*Sprint Backlog/, aiStatus);
+        assert.doesNotMatch(happens, /残りの子/, aiStatus);
+    }
+});
+
+test('分解の途中で止まった EPIC に子があれば、子がそろっているかを先に確かめてもらう', () => {
+    assert.match(show([E(1, { aiStatus: 'Decomposing', subIssues: LEFT })]).row(1).w.happens, /子がそろっているか.*足りなければ/);
+    assert.doesNotMatch(show([E(1, { aiStatus: 'EPIC Decomposed', subIssues: LEFT })]).row(1).w.happens, /足りなければ/);
+});
+
+test('子が全部済んでも daemon がリリース確認へ入れられない状態では、動き出す手順を出す', () => {
+    const row = show([E(1, { status: 'Sprint Backlog', aiStatus: null })]).row(1);
+    assert.deepStrictEqual([row.button, row.now], ['Issue を見る', 'Sprint Backlog / AI Status 空 のままでは、AI が先へ進めない']);
+    assert.match(row.w.happens, /In Progress に、AI Status を EPIC Decomposed にして/);
+    assert.strictEqual(show([E(1, { status: 'In Progress', aiStatus: 'EPIC Decomposed' })]).row(1).button, 'プレビューで確かめる');
+});
