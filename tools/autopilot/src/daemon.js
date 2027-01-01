@@ -177,6 +177,8 @@ const monitorAnswers = require('./monitor-answers');
 const epicDesignGate = require('./epic-design-gate');
 const releaseCheckHttp = require('./release-check-http');
 const epicTurnHttp = require('./epic-turn-http');
+const finishedIo = require('./finished-io');
+const { publicFinished } = require('./finished');
 const monitorActions = require('./monitor-actions');
 const { releasePageUrl } = require('./release-page');
 const { pruneMonitorReleases, withMonitorReleases, humanWaitRows } = require('./phases');
@@ -4016,6 +4018,9 @@ async function refreshBoardAndProjectTrackers(cfg, state, log, deps = {}) {
     await releaseCheckHttp.applyReleaseMergedEpics(
         state.board ? state.board.items : [], cfg, state, log, { patchBoardCache, ...(deps.releaseMerged || {}) },
     ).catch((e) => log(`release merged epics failed: ${e.message}`));
+    // マージしたものが本番に出たかを追う（#6031）。EPIC を閉じたあとに見るので、閉じたばかりのものも載る
+    await apiLedgerIo.withApiScope('trackFinished', () => finishedIo.trackFinished(cfg, state, log, deps.finished))
+        .catch((e) => log(`finished: ${e.message}`));
     // リリース確認で待つ EPIC（と子を進めている途中の EPIC）の topic → develop の PR が develop と競合したら、
     // develop を topic に取りこむ。子のマージが起きないので、tick の取りこみの確かめには入らない（#3341）。
     // 取りこみは worker を起こすので、一時停止中は始めない
@@ -4147,6 +4152,8 @@ function boardResponse(cfg, state) {
         depsDrift: state.depsDrift || null,
         items: state.board ? state.board.items : [],
         history: state.history || [],
+        // マージしたもの。本番へ出るのを待っている・済み（#6031）
+        finished: publicFinished(state.finished),
         // EPIC ごとのまとめと現在地（#2388）
         epicGroups: groupItemsByEpic(state.board ? state.board.items : [], statusMaterialCtx(cfg, state)),
         currentStatus: state.currentStatus || null,
@@ -4347,6 +4354,8 @@ function startHttp(cfg, state, log, hooks = {}) {
         if (releaseCheckHttp.handleReleaseCheckHttp(req, res, url, delegateHttpContext(cfg, state, log))) return;
         // 設計の相談に「答えた」（POST /epic-turn/answered・#6030）
         if (epicTurnHttp.handleEpicTurnHttp(req, res, url, delegateHttpContext(cfg, state, log))) return;
+        // 済みを、人間がモニターの画面で見た（POST /finished/seen・#6031）
+        if (finishedIo.handleFinishedHttp(req, res, url, { cfg, state, log })) return;
         // タスクの下書き（POST /tasks/draft）。作る・ゴーサインを出すのは人間が GitHub で行う（#5042）
         if (taskIssuesIo.handleTaskIssuesHttp(req, res, url, { cfg })) return;
         // 学び・タスクの口（/learnings*・/tasks*）は learn-tasks.js が受ける
@@ -4799,6 +4808,8 @@ async function main(opts = {}) {
     state.releaseMerges = releaseCheckHttp.loadReleaseMerges();
     // daemon が作った topic → develop の PR（子が全部閉じたあとでもマージに気づくため・#3449）
     state.epicTopicPrs = releaseCheckHttp.loadEpicTopicPrs();
+    // マージしたものと、人間が済みを見た日（#6031）
+    state.finished = finishedIo.loadFinished();
     currentStatusJob.refreshCurrentStatusView(state);
     // プロセスレベルの安全網（#949/#953）: fire-and-forget な非同期経路のエラーを捕捉し、
     // 認証系は auto-pause で耐え、未知の非認証エラーは Node 準拠で exit（supervisor が再起動）。

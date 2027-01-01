@@ -49,7 +49,7 @@ function setRightView(next) {
   rerender();
 }
 const FLOW_STAGES = ['設計', '作る', '受け入れ確認', 'リリース'];
-const FLOW_WHO = { human: ['人間の番', 'c-human'], ai: ['AI の番', 'c-ai'], wait: ['待ち', 'c-idle'] };
+const FLOW_WHO = { human: ['人間の番', 'c-human'], ai: ['AI の番', 'c-ai'], wait: ['待ち', 'c-idle'], done: ['済み', 'c-done'] };
 function flowCard(c) {
   const who = FLOW_WHO[c.who];
   return '<div class="fl-cd' + (c.who === 'human' ? ' hum' : '') + '" data-testid="flow-card" data-issue="' + c.issue + '" data-who="' + c.who + '">'
@@ -60,24 +60,42 @@ function flowCard(c) {
 function flowHtml(d) {
   const read = deskReadNote(d, deskOffline);
   if (read && read.blind) return '<div class="empty">' + esc(read.text) + '</div>';
-  const m = flowModel({ board: d, desk: lastDesk, blocked: deskBlocked });
+  const m = flowModel({ board: d, desk: lastDesk, blocked: deskBlocked, today: deskToday() });
   const o = d.designOrder;
   const known = o && Array.isArray(o.numbers);
   const note = o && m.orderUnknown ? '<div class="fl-note" role="status" data-testid="flow-order-note">' + (known ? '設計の順番を読めていません。前に読めた順で出しています' : '設計の順番を読めていません')
     + '（<a href="' + esc(o.url) + '" target="_blank" rel="noopener">GitHub のビュー</a>）</div>' : '';
   return '<div class="fl">' + m.stages.map((s, i) => {
     const key = 'flow' + i;
-    // 設計の順番は、次に何を設計するかを決める所なので、はじめから開いておく
-    const open = deskFolds[key] == null ? i === 0 : deskFolds[key];
+    // 設計の順番は、次に何を設計するかを決める所。リリースの待ちは、マージしたものが本番へ出るのを見る所。どちらも、はじめから開いておく
+    const open = deskFolds[key] == null ? i === 0 || i === 3 : deskFolds[key];
     const label = i === 0 ? '設計を待っている（' + (known ? 'ビューの順' : '番号の順') + '）' : '待っている';
     return '<div class="fl-st" data-testid="flow-stage" data-stage="' + i + '"><h3>' + FLOW_STAGES[i] + '<span>' + s.count + '</span></h3>'
       + s.on.map(flowCard).join('') + (i === 0 ? note : '')
       + (s.wait.length ? '<details class="fy-fold" data-fold="' + key + '" data-testid="flow-wait"' + (open ? ' open' : '') + '><summary>' + label + ' · ' + s.wait.length + '</summary>'
-        + s.wait.map(flowCard).join('') + '</details>' : '') + '</div>';
+        + s.wait.map(flowCard).join('') + '</details>' : '')
+      + (i === 3 && m.past.length ? '<details class="fy-fold" data-fold="past" data-testid="flow-past"' + (deskFolds.past ? ' open' : '') + '><summary>前に済んだもの · ' + m.past.length + '</summary>'
+        + m.past.map(flowCard).join('') + '</details>' : '') + '</div>';
   }).join('') + '</div>';
+}
+// 済みを、見えている画面で出したら、見た日を daemon に残す（D3・#6031）。たたんだ欄・閉じた作業机・表を出しているあいだは、見たことにしない
+const seenSent = new Set(); // 開き直してもう一度済んだものは、別に送る
+const seenKey = (f) => f.issue + ':' + f.doneAt;
+function markFinishedSeen(d, shown) {
+  if (document.visibilityState !== 'visible' || deskOffline || busyOps.has('finished/seen')) return;
+  const today = deskToday();
+  const read = deskReadNote(d, deskOffline);
+  const flow = shown === 'flow' && !(read && read.blind); // 板をまだ読めていないあいだは、流れを選んでいてもカードは出ない
+  const small = deskFolds.small !== false && (inboxOpen || !wideLayout()) && !String(findQuery() || '').trim();
+  const rows = finishedRows(d, today).filter((f) => f.view.state === 'done' && !f.seenOn && !seenSent.has(seenKey(f)) && (f.size === 'epic' ? flow : small));
+  if (!rows.length) return;
+  for (const f of rows) seenSent.add(seenKey(f)); // 送れなかったら、5 秒ごとではなく 5 分おいて送り直す
+  runOp({ op: 'finished/seen', query: { issues: rows.map((f) => f.issue).join(','), date: today }, body: {}, ok: () => null, err: () => null,
+    onErr: () => setTimeout(() => { for (const f of rows) seenSent.delete(seenKey(f)); }, 300000) });
 }
 function renderRight(d) {
   const shown = shownRight();
+  markFinishedSeen(d, shown);
   const flow = document.getElementById('flow');
   flow.hidden = shown !== 'flow';
   document.getElementById('boardview').hidden = shown !== 'table';

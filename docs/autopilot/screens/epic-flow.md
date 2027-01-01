@@ -3,7 +3,7 @@
 どの EPIC がどこにいて、いまだれの番かを見る右の欄。4 つの段の列に、EPIC を 1 枚ずつのカードで並べる。
 見出しの右の［流れ｜表］で、[Issues の表](issues.md) に切りかえる。
 
-- **部品**: `monitor-flow.js`（段・番・言葉・順番の判断）・`monitor-flow-view.js`（見た目）・`epic-design-gate.js`（設計がまだかの判断）（`tools/autopilot/src/`）
+- **部品**: `monitor-flow.js`（段・番・言葉・順番の判断）・`monitor-flow-view.js`（見た目）・`monitor-finished.js`（マージしたものの言葉）・`epic-design-gate.js`（設計がまだかの判断）（`tools/autopilot/src/`）
 - **見た目の決まり**: [`design-system.md`](../design-system.md) の「右は EPIC の流れを先に見せ、表は切りかえて見る」
 
 ![EPIC の流れ（ライト）](../screenshots/monitor-flow-light.png)
@@ -17,8 +17,9 @@
 |---|---|---|
 | ［流れ｜表］ | 右に出すものを替える。`localStorage` の `autopilot:rightView` に覚える（はじめは流れ）。探す欄に文字があるあいだは、いつも表を出す（小さなタスクや子も探せるように）。［流れ］を押すと、探す文字を消して流れに戻る | `right-view` |
 | 段の列 | 設計・作る・受け入れ確認・リリース。見出しの右は、その段の EPIC の数 | `flow-stage`（`data-stage` 0〜3） |
-| カード | 札（人間の番・AI の番・待ち）・`#番号`（GitHub を開く）・題名（2 行まで。全文はツールチップ）・いまの様子 1 行。**ボタンは置かない**（人間がすることは作業机で押す） | `flow-card`（`data-issue`・`data-who`） |
-| 「設計を待っている（ビューの順）」「待っている」 | 待ちの EPIC をたたむ。設計の列だけは、はじめから開いておく | `flow-wait` |
+| カード | 札（人間の番・AI の番・待ち・済み）・`#番号`（GitHub を開く）・題名（2 行まで。全文はツールチップ）・いまの様子 1 行。**ボタンは置かない**（人間がすることは作業机で押す） | `flow-card`（`data-issue`・`data-who`） |
+| 「設計を待っている（ビューの順）」「待っている」 | 待ちの EPIC をたたむ。設計の列と、リリースの列（本番へ出るのを待つもの）は、はじめから開いておく | `flow-wait` |
+| 「前に済んだもの」 | リリースの列のいちばん下。前の日までに見た済みの EPIC と小さなタスクを、済んだ日から 7 日分たたむ | `flow-past` |
 | 設計の順番を読めていません | GitHub のビューを読めないとき。前に読めた順があれば、それで出す | `flow-order-note` |
 
 ## 段の決め方
@@ -28,7 +29,7 @@
 | 段 | 条件（上から見る） |
 |---|---|
 | 設計 | EPIC の本文に `合意:` の行が無い。作り終わっていても同じ（合意の行が正）。本文を読めていないときだけ、分解済みなら次へ進める |
-| リリース | 確認が全部 OK でマージ待ち・マージ済みで EPIC を閉じるのを待っている |
+| リリース | 確認が全部 OK でマージ待ち・マージ済みで EPIC を閉じるのを待っている・マージして閉じた（下の「[マージから本番まで](#マージから本番まで)」） |
 | 受け入れ確認 | AI Status が Release Check・子が全部済んだ |
 | 作る | そのほか |
 
@@ -78,6 +79,45 @@ AI のセッションが EPIC を確かめ・直し・設計しているか、�
 ![確かめ中・直し中・設計の相談の答え待ち（ライト）](../screenshots/monitor-turn-light.png)
 ![同じ画面（ダーク）](../screenshots/monitor-turn-dark.png)
 ![同じ画面（スマホの幅）](../screenshots/monitor-turn-phone.png)
+
+## マージから本番まで
+
+（`finished.js`・`finished-io.js`・`monitor-finished.js`）
+
+人間が GitHub でマージすると、EPIC も小さなタスクも終わりの Status になり、板から外れる。そのあとの様子は、daemon が
+`tmp/autopilot-state/finished.json` に覚えて出す。daemon を起動し直しても、済みの表示と「見た日」は消えない。
+
+| いつ | 札 | 言葉 |
+|---|---|---|
+| マージして、まだ本番に出ていない | 待ち | 本番へ出るのを待っています |
+| 本番に出た | 済み | 本番に出ました（きょう 20:48） |
+| 本番へ出ない変更をマージした | 済み | マージしました（きょう 20:48）。本番へは出ない変更です |
+| マージせずに閉じた | — | すぐ消す |
+
+- **済みは、人間が画面で見た日の終わりまで出す**。見ていなければ、日が変わっても残す。次の日からは「前に済んだもの」に入り、済んだ日から 7 日で消える
+  （見るまでに 7 日を過ぎていたものも、見た日の終わりまでは出す）。
+  見た日は、済みが画面に出たときにモニターが `POST /finished/seen` で daemon に知らせる（裏に回ったタブ・板をまだ読めず流れを出せないあいだは知らせない）。どのブラウザで見ても同じになる。
+- EPIC はこの列に、小さなタスクは [作業机の「小さなタスクのいま」](desk.md#小さなタスクのいま) に出す。EPIC の子とタスク（Kind=Task）は出さない。
+- 開き直した Issue は外す。本番に出ないまま 30 日たったものは、追うのをやめる。
+- デプロイが失敗しても「待っています」のまま（失敗は知らせない）。
+
+### 本番に出たかの見分け方
+
+| 変えたもの | 本番に出たとみなす条件 |
+|---|---|
+| エディタ | develop の `CI/CD`（`ci-cd.yml`）の run で、`build-and-deploy` の段「Upload to the S3 site bucket」が成功した |
+| infra の CDK プロジェクト | `Deploy Infra`（`deploy-infra-stg.yml`）の `[<project>] deploy prod` が成功し、`cdk deploy (prod)` か `cdk diff (prod)` の段が成功した（差分が無いと deploy は飛ばされる） |
+| 両方 | 両方が出たとき |
+| どちらでもない（docs・autopilot など、`ci-cd.yml` の `paths-ignore` だけ） | 本番へ出ない変更。マージした時点で済み |
+
+- **run が成功しただけでは、出たとみなさない**。授業の時間（出る時間の守り）には、run は成功しても、上げる段が飛ばされる。あとの定期実行などで出たときに済みになる。
+- run の commit に、マージした commit が入っているかも確かめる（あとの別のマージと一緒に出てもよい）。PR の run は見ない。
+- 本番の `version.json` は見ない。コンテナから本番への通信は許可していない。
+
+![マージから本番まで（ライト）](../screenshots/monitor-merged-light.png)
+![同じ画面（ダーク）](../screenshots/monitor-merged-dark.png)
+![同じ画面（スマホの幅）](../screenshots/monitor-merged-phone.png)
+![「前に済んだもの」を開いたとき](../screenshots/monitor-merged-past.png)
 
 ## 設計の順番
 

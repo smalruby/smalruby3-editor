@@ -1435,6 +1435,46 @@ async function listHeadPrs(repo, issueNumber, token, deps = {}) {
 }
 
 /**
+ * マージ済みの PR の、マージの commit と時刻（#6031・REST 1 回）。マージされていなければ null。
+ * @returns {Promise<{sha:string, mergedAt:number, changedFiles:number}|null>}
+ */
+async function getMergedPr(repo, number, token, deps = {}) {
+    const out = JSON.parse(await (deps.gh || gh)(['api', `repos/${repo}/pulls/${number}`, '--jq',
+        '{merged_at, merge_commit_sha, changed_files}'], { token, caller: 'getMergedPr' }));
+    if (!out.merged_at || !out.merge_commit_sha) return null;
+    return { sha: out.merge_commit_sha, mergedAt: Date.parse(out.merged_at), changedFiles: out.changed_files || 0 };
+}
+
+/** PR が変えたファイル（#6031）。名前を変えたものは前の名前も入れる。GitHub は 3000 件までしか返さない */
+async function listPrFiles(repo, number, token, deps = {}) {
+    const out = await (deps.gh || gh)(['api', '--paginate', `repos/${repo}/pulls/${number}/files?per_page=100`, '--jq',
+        '.[] | .filename, (.previous_filename // empty)'], { token, caller: 'listPrFiles' });
+    return out.split('\n').filter(Boolean);
+}
+
+/**
+ * develop で動いた workflow の run（新しい順に 50 件・#6031・REST 1 回）。
+ * @returns {Promise<Array<{id:number, attempt:number, sha:string, event:string, status:string, createdAt:number}>>}
+ */
+async function listDeployRuns(repo, workflow, token, deps = {}) {
+    const out = await (deps.gh || gh)(['api', `repos/${repo}/actions/workflows/${workflow}/runs?branch=develop&per_page=50`, '--jq',
+        '[.workflow_runs[] | {id, attempt: .run_attempt, sha: .head_sha, event, status, createdAt: .created_at}]'], { token, caller: 'listDeployRuns' });
+    return JSON.parse(out).map((r) => ({ ...r, createdAt: Date.parse(r.createdAt) }));
+}
+
+/** run のジョブと段の結果（#6031・REST 1 回） */
+async function listRunJobs(repo, runId, token, deps = {}) {
+    return JSON.parse(await (deps.gh || gh)(['api', `repos/${repo}/actions/runs/${runId}/jobs?per_page=100`, '--jq',
+        '[.jobs[] | {name, conclusion, completed_at, steps: [.steps[]? | {name, conclusion}]}]'], { token, caller: 'listRunJobs' }));
+}
+
+/** commit が head に入っているか（#6031・REST 1 回） */
+async function isCommitIn(repo, sha, head, token, deps = {}) {
+    const out = await (deps.gh || gh)(['api', `repos/${repo}/compare/${sha}...${head}?per_page=1`, '--jq', '.status'], { token, caller: 'isCommitIn' });
+    return ['ahead', 'identical'].includes(out.trim());
+}
+
+/**
  * rate_limit の残量を取得する（このエンドポイント自体はレート消費なし）。
  * @returns {Promise<{core:{remaining:number,limit:number}, graphql:{remaining:number,limit:number}}>}
  */
@@ -1780,6 +1820,7 @@ module.exports = {
     setPriority, PRIORITY_FIELD_FALLBACK, parentIssueNumber,
     botIdentity, findPrForIssue, selectClosingPr, selectHeadPr, hasMergedHeadPr,
     getGateContext, hasMergedPullRequest, REPO_ROOT,
+    getMergedPr, listPrFiles, listDeployRuns, listRunJobs, isCommitIn,
     getPrInfo, getIssueLabels, getIssueBody, editLabels, setPrDraft, upsertStickyComment, upsertMarkedComment,
     applyUpsertPlan, applyCommentPlans,
     listIssueComments,
