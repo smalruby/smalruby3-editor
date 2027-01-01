@@ -350,6 +350,8 @@ const UNIT_STATES = {
     unreturned: { unreturnedCount: 12 },
     near: { expiresAt: iso(now + 3 * DAY), unreturnedCount: 12 },
     'near-lesson': { expiresAt: iso(now + 3 * DAY), hasLesson: true },
+    // 標準課題から作った直後は、授業日が「未定」（英語は Undecided で、日付より長い）。
+    'near-lesson-undecided': { expiresAt: iso(now + 3 * DAY), hasLesson: true, lessonDateUndecided: true },
     expired: { expiresAt: iso(now - DAY) },
     'expired-lesson': { expiresAt: iso(now - DAY), hasLesson: true },
 };
@@ -385,9 +387,11 @@ const measureUnit = () => {
                 title: slot?.title,
                 top: Math.round(box(shown).top - row.top),
                 width: Math.round(box(shown).width),
-                whole: whole(shown) && (!slot || Math.abs(box(part('row-date')).left - box(slot).right) <= 8) && (!slot || box(shown).right <= box(slot).right + 0.5),
+                whole: whole(shown) && (!slot || Math.abs(box(part('row-date')).left - box(slot).right) <= 8) && (!slot || Math.abs(box(shown).right - box(slot).right) <= 1),
                 // 近い期限の札は、入らなければ「⚠ …」。文字は全部見えるか、全部隠れるかのどちらか。
                 text: shown === expiry ? 'text' : '…',
+                // 2 段めに回ったのに「⚠ …」のままなら、空きがあるのに縮めている。
+                needless: shown !== expiry && box(slot).top >= box(name).bottom - 1,
             },
         };
     });
@@ -442,12 +446,12 @@ const runUnit = async (locale) => {
             record(`${name}: ${expired ? 5 : 6} rows or more in sight`, rows.length === 8 && inSight >= (expired ? 5 : 6) && rows.every((r) => r.height <= 58), `${inSight} rows, heights ${rows.map((r) => r.height).join()}`);
             record(`${name}: 「第 N 時」 in one place, before the name`, new Set(rows.map((r) => r.number)).size === 1 && rows.every((r) => r.numberFirst), rows.map((r) => r.number).join(' '));
             record(`${name}: names keep 8 characters`, rows.every((r) => r.name >= 8 || r.nameWhole), rows.map((r) => r.name).join());
-            record(`${name}: 📌, the date and 「今日の課題」 stay`, rows.every((r) => r.pin && r.date !== false) && new Set(rows.map((r) => r.dateRight)).size === 1 && rows.filter((r) => r.current).length === (expired ? 0 : 1), rows.map((r) => `${r.date}/${r.dateRight}`).join(' '));
+            record(`${name}: 📌, the date and 「今日の課題」 stay`, rows.every((r) => r.pin && r.date !== false) && new Set(rows.map((r) => r.dateRight)).size === 1 && rows.filter((r) => r.current).length === (expired || over.lessonDateUndecided ? 0 : 1), rows.map((r) => `${r.date}/${r.dateRight}`).join(' '));
             if (over.expiresAt) {
                 const kind = expired ? 'expired' : 'near';
                 record(
                     `${name}: the deadline is the one tag, not cut`,
-                    rows.every((r) => r.expiry?.kind === kind && r.expiry.whole && (expired ? r.expiry.text === 'text' : !!r.expiry.title)) && !(await page.$('[data-testid^="classroom-board-row-tags-"]')),
+                    rows.every((r) => r.expiry?.kind === kind && r.expiry.whole && !r.expiry.needless && (expired ? r.expiry.text === 'text' : !!r.expiry.title)) && !(await page.$('[data-testid^="classroom-board-row-tags-"]')),
                     rows.map((r) => `${r.expiry?.text}:${r.expiry?.width}@${r.expiry?.top}`).join(' '),
                 );
             }
