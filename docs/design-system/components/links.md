@@ -38,6 +38,7 @@
 - `<button>` で書くときは `padding: 0; border: none; background: none; cursor: pointer; font: inherit` を足す。
 - 新しいタブで開くリンクには、外部リンクのアイコンを付ける（[`buttons.md`](buttons.md) の「外部リンクのアイコン」）。
 - 同じリンクを白い地と淡い色の地の両方に置くときは、淡い地の側だけを濃いほうにする（`.error-box .error-action-link`、生徒の画面の小さなリンクは `StudentTextLink` の `onTint`）。
+- 高校の「情報」の知らせ（`high-school-joho-notice/`）は、行の余りの幅にだけ出す 1 行のリンク。行の高さもとなりのものの場所も変えず、1 行に入らなければ知らせのほうを出さない。
 - リンクを足したら、`packages/scratch-gui/test/unit/css/text-links.test.js` の一覧に足す（色・下線・ホバー・フォーカスを検査する）。
 
 ## わざと目立たせない操作

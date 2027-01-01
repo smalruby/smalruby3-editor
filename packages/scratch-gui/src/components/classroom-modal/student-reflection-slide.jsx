@@ -3,6 +3,7 @@ import React, { useCallback, useId, useState } from 'react';
 import { FormattedMessage, defineMessages, useIntl } from 'react-intl';
 import { reflectionProgramImages } from '../../lib/classroom-reflection.js';
 import ConfirmNotice from '../confirm-notice/confirm-notice.jsx';
+import HighSchoolJohoNotice from '../high-school-joho-notice/high-school-joho-notice.jsx';
 import TruncatedText from '../truncated-text/truncated-text.jsx';
 import StudentReflectionProgram from './student-reflection-program.jsx';
 import styles from './student-reflection.css';
@@ -404,6 +405,7 @@ NoSubmission.propTypes = {
  * @param {boolean} [props.busy] - 送っている・移っている（ボタンを押せない）
  * @param {?object} [props.openWorkImages] - まだ出していない、いまの作品の画像
  * @param {?React.ReactNode} [props.replaceConfirm] - いまの作品を置きかえる前の確認
+ * @param {boolean} [props.showsHighSchoolJoho] - 高校の「情報」の知らせを出す
  * @param {object} props.slide - reflectionOf の回（`action` は reflectionActionOf の結果）
  * @param {boolean} [props.submitting] - 送っている
  * @param {Function} [props.onSubmit] - いまの作品を出す
@@ -414,6 +416,7 @@ const StudentReflectionSlide = ({
     busy = false,
     openWorkImages = null,
     replaceConfirm = null,
+    showsHighSchoolJoho = false,
     slide,
     submitting = false,
     onSubmit,
@@ -425,25 +428,28 @@ const StudentReflectionSlide = ({
     return (
         <div className={styles.slide} data-testid="reflection-slide">
             <div className={styles.head}>
-                <div className={styles.meta}>
-                    <span data-testid="reflection-date">
-                        {slide.dateLabel ? (
-                            <FormattedMessage
-                                defaultMessage="Lesson date {date}"
-                                description="Look back: the lesson date (e.g. 12/7)"
-                                id="gui.classroom.reflection.lessonDate"
-                                values={{ date: slide.dateLabel }}
-                            />
-                        ) : (
-                            <FormattedMessage
-                                defaultMessage="Lesson date undecided"
-                                description="Look back: the teacher has not decided the lesson date"
-                                id="gui.classroom.reflection.lessonDateUndecided"
-                            />
-                        )}
-                    </span>
-                    <Chip kind={slide.kind} />
-                    {slide.waiting && <Chip kind="waiting" />}
+                <div className={styles.metaRow}>
+                    <div className={styles.meta}>
+                        <span data-testid="reflection-date">
+                            {slide.dateLabel ? (
+                                <FormattedMessage
+                                    defaultMessage="Lesson date {date}"
+                                    description="Look back: the lesson date (e.g. 12/7)"
+                                    id="gui.classroom.reflection.lessonDate"
+                                    values={{ date: slide.dateLabel }}
+                                />
+                            ) : (
+                                <FormattedMessage
+                                    defaultMessage="Lesson date undecided"
+                                    description="Look back: the teacher has not decided the lesson date"
+                                    id="gui.classroom.reflection.lessonDateUndecided"
+                                />
+                            )}
+                        </span>
+                        <Chip kind={slide.kind} />
+                        {slide.waiting && <Chip kind="waiting" />}
+                    </div>
+                    {showsHighSchoolJoho && <HighSchoolJohoNotice from="reflection" />}
                 </div>
                 <div className={styles.names}>
                     <div className={styles.name} data-testid="reflection-name">
@@ -525,6 +531,7 @@ StudentReflectionSlide.propTypes = {
     busy: PropTypes.bool,
     openWorkImages: PropTypes.object,
     replaceConfirm: PropTypes.node,
+    showsHighSchoolJoho: PropTypes.bool,
     submitting: PropTypes.bool,
     onSubmit: PropTypes.func,
     onWork: PropTypes.func,
