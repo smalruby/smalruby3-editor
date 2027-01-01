@@ -373,7 +373,8 @@ const measurePane = () => {
     const buttons = [...document.querySelectorAll('[data-testid="classroom-board-pane"] button')];
     return {
         title: Math.round((box('classroom-board-pane-title').width / box('classroom-board-pane').width) * 100),
-        bottom: Math.round(Math.max(...buttons.map((b) => b.getBoundingClientRect().bottom))),
+        // いつも見える下の段のボタン。中の［全作品ダウンロード］は、右の枠の中で送れる。
+        bottom: Math.round(buttons.at(-1).getBoundingClientRect().bottom),
     };
 };
 const measureUnit = () => {
