@@ -839,6 +839,8 @@ export default {
     'gui.classroom.board.retentionLabel': 'Kept until',
     'gui.classroom.board.countsFailed':
         'The counts could not be read. Press the row in the list again to read them again.',
+    'gui.classroom.board.countsFailedInRow':
+        'The counts could not be read. Close the row and open it again to read them again.',
     'gui.classroom.board.joinCodeLabel': 'Join code',
     'gui.classroom.board.rowMenu': 'Assignment options',
     'gui.classroom.board.rowCounts': 'Submitted {submitted} · Joined {joined} of {capacity}',

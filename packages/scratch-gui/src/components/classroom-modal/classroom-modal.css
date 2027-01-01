@@ -7584,6 +7584,11 @@ $seat-tile-min: 36px;
     color: $color-text;
 }
 
+/* 参加コードの値を、下の行の値と同じ位置から始める。 */
+.board-pane-fact .board-row-meta {
+    gap: 0.75rem;
+}
+
 .board-pane-fact .board-row-meta-label {
     display: inline-block;
     min-width: 5rem;

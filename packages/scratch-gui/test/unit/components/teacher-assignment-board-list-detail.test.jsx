@@ -112,9 +112,7 @@ describe('the list on the left, the chosen assignment on the right (B1)', () => 
         await settle();
         expect(title()).toBe('課題 c2');
         expect(pane()).toContainElement(byTestId('classroom-board-row-detail-c2'));
-        expect(byTestId('classroom-board-row-c2')).not.toContainElement(
-            byTestId('classroom-board-row-detail-c2'),
-        );
+        expect(byTestId('classroom-board-row-c2')).not.toContainElement(byTestId('classroom-board-row-detail-c2'));
         expect(document.querySelectorAll('[data-testid^="classroom-board-row-detail-"]')).toHaveLength(1);
         expect(document.querySelectorAll('[data-testid^="classroom-board-row-toggle-"]')).toHaveLength(3);
     });
@@ -272,6 +270,26 @@ describe('one tag on a row (B3)', () => {
             onLoadAssignmentSummary: jest.fn().mockResolvedValue(null),
         });
         expect(counts('c1')).toContain('Not returned -');
+    });
+});
+
+describe('a number that is not known (D8)', () => {
+    test('counted from the submissions: shown even when the list read later has no count', async () => {
+        await renderBoard({
+            classrooms: [classroom('c1', { unreturnedCount: undefined })],
+            onLoadAssignmentSummary: jest.fn().mockResolvedValue(summary({ unreturned: 2 })),
+        });
+        expect(counts('c1')).toContain('Not returned 2');
+        expect(byTestId('classroom-board-row-tags-c1').textContent).toBe('Not returned 2');
+    });
+
+    test('a lesson whose progress could not be read: "Cleared -"', async () => {
+        await renderBoard({
+            classrooms: [classroom('c1', { hasLesson: true, unreturnedCount: undefined })],
+            onLoadAssignmentSummary: jest.fn().mockResolvedValue(summary({ lessonCleared: undefined })),
+        });
+        expect(counts('c1')).toContain('Cleared -');
+        expect(counts('c1')).not.toContain('Not returned');
     });
 });
 
@@ -515,5 +533,36 @@ describe('the width changes (D7)', () => {
         tab('classwork');
         await settle();
         expect(openRow()).toBe('c3');
+    });
+
+    test('narrow: coming back on the stream does not read the open row until［授業］is shown (B10)', async () => {
+        width.resize(1000);
+        const rowMemory = { hidden: false, rows: null };
+        const { load, props, unmount } = await renderBoard({ rowMemory });
+        press('c3');
+        await settle();
+        unmount();
+        load.mockClear();
+        render(view({ ...props, initialTab: 'stream' }));
+        await settle();
+        const read = () => load.mock.calls.map(([c]) => c.classroomId);
+        expect(read()).not.toContain('c3');
+        tab('classwork');
+        await settle();
+        expect(openRow()).toBe('c3');
+        expect(read().filter((id) => id === 'c3')).toHaveLength(1);
+    });
+
+    test('narrow: a failed read keeps the counts of the open row and says so (D4)', async () => {
+        width.resize(1000);
+        const { load } = await renderBoard();
+        press('c3');
+        await settle();
+        press('c3');
+        load.mockResolvedValue(null);
+        press('c3');
+        await settle();
+        expect(counts('c3')).toContain('Submitted 3');
+        expect(byTestId('classroom-board-row-failed-c3')).toHaveAttribute('role', 'status');
     });
 });

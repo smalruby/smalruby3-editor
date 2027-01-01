@@ -438,9 +438,20 @@ const tagMessages = defineMessages({
 });
 
 /**
+ * How many submissions are not returned: from the list, or, when the list does not know (an assignment made before
+ * the server counted it), as just counted from the submissions (D8).
+ * @param {object} classroom - the assignment
+ * @param {?object} data - the counts (`countsToShow`)
+ * @returns {?number} the count; null when it is not known, and for a lesson (nothing is returned there)
+ */
+const unreturnedOf = (classroom, data) => {
+    if (Number.isInteger(classroom.unreturnedCount)) return classroom.unreturnedCount;
+    return !classroom.hasLesson && data && Number.isInteger(data.unreturned) ? data.unreturned : null;
+};
+
+/**
  * The count tags of an assignment (#1960), in their order: who has it open now (［いまの様子］・#2989), joined /
- * submitted / cleared once its summary was loaded, and the not-returned count that the list already has
- * (`unreturnedCount`). A number that is not known has no tag.
+ * submitted / cleared once its summary was loaded, and the not-returned count (`unreturnedOf`). A number that is not known has no tag.
  * @param {object} classroom - the assignment
  * @param {?object} data - the counts (`countsToShow`)
  * @param {number} [nowCount] - students who have it open now
@@ -457,9 +468,8 @@ const countTagsOf = (classroom, data, nowCount) => {
             add('cleared', styles.boardRowTagDone, { cleared: data.lessonCleared });
         }
     }
-    if (Number.isInteger(classroom.unreturnedCount) && classroom.unreturnedCount > 0) {
-        add('unreturned', styles.boardRowTagUnreturned, { count: classroom.unreturnedCount });
-    }
+    const unreturned = unreturnedOf(classroom, data);
+    if (unreturned > 0) add('unreturned', styles.boardRowTagUnreturned, { count: unreturned });
     return tags;
 };
 
@@ -476,8 +486,8 @@ const countTagsOf = (classroom, data, nowCount) => {
 const RowCountTags = ({ classroom, data, nowCount, single = false }) => {
     const intl = useIntl();
     const id = classroom.classroomId;
-    const all = countTagsOf(classroom, single ? null : data, nowCount);
-    const tags = single ? all.slice(0, 1) : all;
+    const all = countTagsOf(classroom, data, nowCount);
+    const tags = single ? all.filter(({ kind }) => kind === 'now' || kind === 'unreturned').slice(0, 1) : all;
     if (tags.length === 0) return null;
     return (
         <span
@@ -500,6 +510,7 @@ const countsShape = PropTypes.shape({
     joined: PropTypes.number,
     lessonCleared: PropTypes.number,
     submitted: PropTypes.number,
+    unreturned: PropTypes.number,
 });
 
 RowCountTags.propTypes = {
@@ -605,14 +616,12 @@ const FullscreenLabel = () => (
 const PaneCounts = ({ classroom, counts, failed, nowCount }) => {
     if (!counts && !failed) return <FormattedMessage {...rowLoadingMessage} />;
     const tags = countTagsOf(classroom, counts, nowCount);
-    // 返却していない数は、分からないことを「無い」と読まれないように「-」と書く（B7・D8）。レッスンには返却が無い。
-    if (!classroom.hasLesson && !Number.isInteger(classroom.unreturnedCount)) {
-        tags.push({
-            kind: 'unreturned',
-            className: styles.boardRowTagUnknown,
-            message: tagMessages.unreturned,
-            values: { count: '-' },
-        });
+    // 分からない数は、「無い」と読まれないように「-」と書く（B7・D8）。レッスンには返却が無く、クリアの数がある。
+    const addUnknown = (kind, values) =>
+        tags.push({ kind, className: styles.boardRowTagUnknown, message: tagMessages[kind], values });
+    if (!classroom.hasLesson && unreturnedOf(classroom, counts) === null) addUnknown('unreturned', { count: '-' });
+    if (classroom.hasLesson && counts && typeof counts.lessonCleared !== 'number') {
+        addUnknown('cleared', { cleared: '-' });
     }
     return (
         <span className={styles.boardPaneTags}>
@@ -839,6 +848,19 @@ const AssignmentDetail = ({
                             defaultMessage="The counts could not be read. Press the row in the list again to read them again."
                             description="Under the counts of the assignment shown on the right of the classwork list: the last read failed"
                             id="gui.classroom.board.countsFailed"
+                        />
+                    </p>
+                ) : null}
+                {!inPane && failed ? (
+                    <p
+                        className={styles.boardPaneFailed}
+                        data-testid={`classroom-board-row-failed-${id}`}
+                        role="status"
+                    >
+                        <FormattedMessage
+                            defaultMessage="The counts could not be read. Close the row and open it again to read them again."
+                            description="Under the counts of an opened assignment row (narrow window): the last read failed"
+                            id="gui.classroom.board.countsFailedInRow"
                         />
                     </p>
                 ) : null}
@@ -2487,15 +2509,22 @@ const TeacherAssignmentBoard = ({
         setScrollTargetId(null);
     }, [scrollTargetId]);
     // Once on mount: tell the parent that the row was opened (so the next visit from elsewhere does not open it
-    // again), and on a narrow window bring it into view and read its counts. After a hide (#3254) the counts
-    // already read are used as they are.
+    // again), and on a narrow window bring it into view.
     useEffect(() => {
         if (initialOpenId && onInitialOpenUsed) onInitialOpenUsed();
-        if (!openRow) return;
-        ensureSummary(openRow, { refresh: !!initialOpenId || !!(kept && kept.isLeft) });
-        if (initialOpenId) setScrollTargetId(`classroom-board-row-${openId}`);
+        if (openRow && initialOpenId) setScrollTargetId(`classroom-board-row-${openId}`);
         // Mount only, not again when the props change.
     }, []);
+    // On a narrow window, the row that was already open on mount is read when［授業］is first shown, not on the
+    // stream (B10). After a hide (#3254) the counts already read are used as they are.
+    const unreadRowRef = useRef(openRow ? { id: openId, refresh: !!initialOpenId || !!(kept && kept.isLeft) } : null);
+    useEffect(() => {
+        const unread = unreadRowRef.current;
+        if (tab !== 'classwork' || !unread) return;
+        unreadRowRef.current = null;
+        if (openId === unread.id) ensureSummary(openRow, { refresh: unread.refresh });
+        // Only when the tab changes: a row pressed later is read by the press.
+    }, [tab]);
     // The one on the right is read when it comes there, and when［授業］is opened again (D3・D4).
     // Back from the editor (#3254), the counts already read are used as they are.
     const isPaneTab = hasPane && tab === 'classwork';

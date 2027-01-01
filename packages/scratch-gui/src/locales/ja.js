@@ -858,6 +858,7 @@ export default {
     'gui.classroom.board.descriptionLabel': '説明',
     'gui.classroom.board.retentionLabel': '保存期限',
     'gui.classroom.board.countsFailed': '数を読めませんでした。一覧の行をもう一度押すと、読み直します。',
+    'gui.classroom.board.countsFailedInRow': '数を読めませんでした。行を閉じて、もう一度開くと読み直します。',
     'gui.classroom.board.joinCodeLabel': '参加コード',
     'gui.classroom.board.rowMenu': '課題のメニュー',
     'gui.classroom.board.rowCounts': '提出済み {submitted} ・ 参加済み {joined}（{capacity} 人中）',

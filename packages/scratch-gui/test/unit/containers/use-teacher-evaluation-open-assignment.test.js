@@ -48,7 +48,10 @@ describe('handleShowEvaluation with an assignment', () => {
         expect(hook.result.current.currentLesson.detailRead).toBe(true);
     });
 
-    test.each([['none', undefined], ['one that is gone', 'c9']])('the gradebook for %s', async (_name, id) => {
+    test.each([
+        ['none', undefined],
+        ['one that is gone', 'c9'],
+    ])('the gradebook for %s', async (_name, id) => {
         const hook = setup();
         await act(async () => hook.result.current.handleShowEvaluation(group, id));
         expect(hook.result.current.view).toBe('book');
