@@ -25,6 +25,8 @@ daemon が動いている checkout の関所が使われる。シェルが `PATH
 - **先に取り、書いた人を確かめてから見せる。** 確かめたあとに読み直さないので、作業中に書きかえられた文も見せない。
 - 外の人の文があれば、中身を出さずに終了コード 3 で終わり、だれが・どこにだけを `AUTOPILOT_OUTSIDE_FILE` に残す。`runner.js` が気づいて worker を止める。
 - `gh issue list`・`gh pr list` では、外の人のものの題名を隠し、番号だけを出す（一覧に出ただけでは止めない）。
+  GraphQL で取った一覧に外の人のものが混ざったときは、中身を出さずに終了コード 5 で断り、`gh pr list`・`gh issue list` で取り直させる（作業は止めない）。
+  1 件を名指しで読んだとき・一覧の中で外の人のコメントを取ったときは、止める。
 - 書いた人を確かめられない形は、終了コード 5 で断り、代わりの書き方を出す。例: `gh search issues`・一覧の `--json comments`・`--json parent,subIssues`・
   PR の題名が出る `gh run list`（`--json` で題名の無い欄だけにする）・`author` も `number` も無い GraphQL・`title` に別名を付けた GraphQL。
 - gh が失敗したときの文は、そのまま出さない（`--jq` の式に当たった値が入ることがある）。
