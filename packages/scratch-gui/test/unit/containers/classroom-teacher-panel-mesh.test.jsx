@@ -40,6 +40,16 @@ jest.mock('../../../src/containers/use-teacher-auth.js', () => ({
 }));
 jest.mock('../../../src/lib/teacher-auth.js', () => ({ attemptSilentReauth: jest.fn() }));
 
+// CSS の名前が空になるテストでは、持ち手を押しても動かないので、部品が伝えるものを直接渡す
+let mockDraggable;
+jest.mock('react-draggable', () => ({
+    __esModule: true,
+    default: (props) => {
+        mockDraggable = props;
+        return props.children;
+    },
+}));
+
 const seat = (n) => `seat-${String(n).padStart(2, '0')}`;
 const nodes = (...seats) => seats.map((n) => ({ id: `abcdefs${String(n).padStart(2, '0')}` }));
 const range = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
@@ -267,5 +277,70 @@ describe('課題の状況パネルのメッシュ (#5763)', () => {
         await nextRead();
         await nextRead();
         expect(mockFetchNodes).toHaveBeenCalledTimes(1);
+    });
+
+    describe('メッシュが届いて、パネルが低くなったとき (1300×600)', () => {
+        const KEY = 'smalruby:classroomTeacherPanelPosition';
+        const original = HTMLElement.prototype.getBoundingClientRect;
+        const screenSize = { width: window.innerWidth, height: window.innerHeight };
+        let sendNodes;
+
+        // メッシュの枠が出るまでは 544px まで伸び、出ると 462px までになる (classroom-teacher-panel.css)
+        beforeEach(() => {
+            window.innerWidth = 1300;
+            window.innerHeight = 600;
+            window.localStorage.removeItem(KEY);
+            HTMLElement.prototype.getBoundingClientRect = function () {
+                if (this.dataset.testid !== 'classroom-teacher-panel') return original.call(this);
+                return { width: 280, height: box() ? 462 : 544 };
+            };
+            mockFetchNodes.mockReturnValue(
+                new Promise((resolve) => {
+                    sendNodes = () => resolve(nodes(...range(1, 13)));
+                }),
+            );
+        });
+
+        afterEach(() => {
+            HTMLElement.prototype.getBoundingClientRect = original;
+            window.innerWidth = screenSize.width;
+            window.innerHeight = screenSize.height;
+            window.localStorage.removeItem(KEY);
+        });
+
+        const panelTop = () => mockDraggable.position.y;
+        const meshArrives = async () => {
+            sendNodes();
+            await flush();
+        };
+        // react-draggable は、動かさずに放しても onStop を呼ぶ
+        const release = (place) => act(() => mockDraggable.onStop({}, place));
+        const dragTo = (place) => {
+            act(() => mockDraggable.onDrag({}, { ...place, deltaX: -100, deltaY: 0 }));
+            release(place);
+        };
+
+        test('画面に収めるために上げた分を戻し、ステージの上のボタンをふさがない', async () => {
+            await renderPanel();
+            expect(panelTop()).toBe(56);
+            await meshArrives();
+            expect(panelTop()).toBe(138);
+        });
+
+        test('先生が動かした位置は、変えない', async () => {
+            await renderPanel();
+            dragTo({ x: 900, y: 56 });
+            await meshArrives();
+            expect(mockDraggable.position).toEqual({ x: 900, y: 56 });
+            expect(JSON.parse(window.localStorage.getItem(KEY))).toEqual({ x: 900, y: 56 });
+        });
+
+        test('↻ などヘッダーを押しただけでは、上げた位置を覚えない', async () => {
+            await renderPanel();
+            release(mockDraggable.position);
+            expect(window.localStorage.getItem(KEY)).toBeNull();
+            await meshArrives();
+            expect(panelTop()).toBe(138);
+        });
     });
 });

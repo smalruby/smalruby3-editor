@@ -20,7 +20,7 @@
 
 | 部品 | 内容 | data-testid |
 |------|------|-------------|
-| ヘッダー | ドラッグで移動。位置は localStorage `smalruby:classroomTeacherPanelPosition` に記憶し、画面外にはみ出す位置は画面内に戻す | `classroom-teacher-panel-header` |
+| ヘッダー | ドラッグで移動。位置は localStorage `smalruby:classroomTeacherPanelPosition` に記憶し、画面外にはみ出す位置は画面内に戻す。押しただけ（↻ など）では記憶しない。メッシュの数が届いてパネルが低くなったら、収めるために上げた分を戻す | `classroom-teacher-panel-header` |
 | 更新 / 最小化 / 閉じる | 手動更新（メンバー・提出と課題の一覧を取り直す）。↻ の名前とツールチップは「読み込み直す」（クラス管理の ↻ はどこでも同じ名前）。最小化するとヘッダーだけになり、`着席/定員 · 提出/参加` と退室依頼の有無をヘッダーに出す | `classroom-teacher-panel-refresh` / `classroom-teacher-panel-minimize` / `classroom-teacher-panel-close` |
 | 課題 | 最近の課題（アーカイブを除く・新しい順に 8 件）から切り替える。選んだ課題は「前に開いた課題を開く」と同じ「前に開いた課題」になる。入力欄の形（白地・1px の枠・角丸 4px・高さ 30px）で、左にいつも見えるラベル「課題」（R1） | `classroom-teacher-panel-assignment` |
 | 数の札 | 丸い小さな札を 1 行に並べる（［授業］の行の札と同じ色）。「着席（目安） N / 定員」（淡い青）・「提出 N / 参加数」（緑）・退室依頼があるときだけ「席を待っている N」（淡いオレンジ）。着席は `isMemberSeated()`（直近 1 時間にクラスの画面を開いた。別の課題へ移った生徒は数えない）の目安で、tooltip でそう説明する | `classroom-teacher-panel-seated` / `classroom-teacher-panel-submitted` / `classroom-teacher-panel-kick-count` |

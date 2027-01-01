@@ -214,7 +214,7 @@ for (const locale of LOCALES) {
             await refresh();
             const m = await measure();
             all.push(m);
-            const ok = m.allSeatsSeen && m.boxSeen && m.textFits && m.numbersApart;
+            const ok = m.allSeatsSeen && m.boxSeen && m.textFits && m.numbersApart && m.clearOfStageButtons;
             check(ok, `${where} ${count === null ? '読めない' : `まだ ${count} 人`}: 番号と 40 席が送らずに見える`, ok ? m.tag : JSON.stringify(m));
         }
         check(all[0].boxHeight === all[1].boxHeight && all[0].seats === all[1].seats, `${where} 枠の高さと席の位置が同じ`);
