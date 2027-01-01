@@ -62,7 +62,8 @@ cp .devcontainer/compose.mounts.yml.example ~/.config/smalruby-devcontainer/comp
 
 - **`devcontainer.json` に `mounts` を足さない**。devcontainer CLI は compose の形で `readonly` を黙って捨てる。
   `bin/devc` は控えに `mounts` があれば起動しない。
-- 外した行に `read_only: true` が付いていることを確かめる（Claude の memory `-app` だけは書けてよい）。
+- 外した行の全部に `read_only: true` が付いていることを確かめる（例外は無い。Claude のメモリはコンテナ専用の volume で、マウントしない）。
+  古い控えに `/root/.claude/projects/-app` の行があれば、消すよう案内する。
 
 ### Step 5: トークンの案内
 

@@ -237,7 +237,8 @@ bin/devc stop --workspace path/to/smalruby3-editor-<feature>
 ### skills, plugins, memory
 
 - host の skills / plugins は read-only で持ち込める（`compose.mounts.yml` の個人マウント）。container 内では編集できない
-- `~/.claude/projects/-app`（このプロジェクトの memory）は rw で共有し、host の Claude にも反映される
+- memory と会話の記録（`/root/.claude/projects/-app`）は**コンテナ専用の named volume** に置く。host とは共有しない
+  （コンテナの root が書いた文を、host の Claude に読ませないため）。`--rebuild`・`down` でも残る
 
 ### auto-update
 

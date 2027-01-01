@@ -21,12 +21,16 @@ autopilot は公開リポジトリの文を読んで動くので、**動いて�
 
 ## worker を人間のメモリに触れさせない
 
-人間のメモリ（`~/.claude/projects/*/memory/`）には公開しない情報があり、書きかえられると、次に読む人間のセッションまで操られる。
-worker の起動のたびに、目次を読み込まず（`autoMemoryEnabled: false`）、読み書きを拒否する（`src/worker-memory.js`。開発者の
+メモリ（`~/.claude/projects/*/memory/`）を書きかえられると、次に読む人間のセッションまで操られる。
+**ホストのメモリは、コンテナに置かない。** コンテナのメモリは専用の named volume で、ホストで書ける bind は `/app` だけ
+（起動のたびに `bin/devcontainer-verify-egress` が外から確かめる）。公開しない情報は、コンテナのメモリに書かない。
+
+コンテナ専用のメモリにも、worker は触れさせない。worker の起動のたびに、目次を読み込まず（`autoMemoryEnabled: false`）、読み書きを拒否する（`src/worker-memory.js`。開発者の
 `settings.json` では緩められない）。worker に要る知識は、メモリではなく、手順書か docs に書く。
 
 **これは足しの守りで、越えられる。** worker は root で動き、人間のセッションと同じコンテナにいる。`Read` や Bash の `cat`・`ls` は
-止まるが、`node` で開くと読める（実測）。確かに止めるには、メモリをコンテナに置かないか、worker を別の利用者・別のコンテナで動かす。
+止まるが、`node` で開くと読める（実測）。そのため、コンテナのメモリは worker に書きかえられうるものとして扱う（メモリを通して
+操られるのはコンテナの中のセッションまでで、ホストの Claude は読まない）。これも確かに止めるには、worker を別の利用者・別のコンテナで動かす。
 
 ## 毎日の見張り
 
@@ -68,8 +72,8 @@ Bot のふだんと違う動きを探す。コンテナの外で、develop の�
 取られていても気づかないことがあるので、**90 日ごとの鍵の取り替えのときに、コンテナを作り直す**（`bin/devc down` → `bin/devc up`）。
 コンテナの中（`/root` など）に仕込まれたものは、これで消える。
 
-残るものもある。共有の checkout（`/app`）・memory と、named volume（`node_modules`・`~/.npm`・`~/.cache`）は消えない。
-乗っ取りを疑うときは、作り直すだけで済ませず、これらも疑う。
+残るものもある。共有の checkout（`/app`）と、named volume（Claude のメモリの `claude_project`・`node_modules`・`~/.npm`・`~/.cache`）は消えない。
+乗っ取りを疑うときは、作り直すだけで済ませず、これらも疑う。メモリの volume は消す（手順は `.claude/rules/host-handoff.md`）。
 
 ## 主要ファイル
 

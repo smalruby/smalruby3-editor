@@ -37,6 +37,8 @@
 - コンテナには AWS の認証を置かない（`aws sso login` をしない）。Bot の鍵は取られることを受け入れ、そのかわりすぐに替えられるようにする。
   乗っ取りを疑わなくても、Bot の鍵は定期的に替える（目安は 90 日ごと。読むだけの PAT の期限と同じ日）。
 - 終わったら、コンテナを作り直す（ホスト用の clone の `bin/devc down` → `bin/devc up`。中に仕込まれたものを残さない）。
+  **Claude のメモリの volume は `down` では消えない**ので、`down` のあとに消す（仕込まれた文が、次の Claude に読まれる）:
+  `docker volume ls -q --filter label=com.docker.compose.volume=claude_project` で名前を確かめ、`docker volume rm <名前>`。
 - ホストへ抜けていないかも確かめる。共有の checkout の `.devcontainer/`・`.githooks/`・`.husky/`・`.claude/settings.json`・`bin/` を、
   ホスト用の clone の origin/develop と比べる。
 
@@ -52,7 +54,7 @@
 - **smalruby.jp（`smalruby/smalruby.github.com`）の作業はホストで行う**（2026-12-18 に人間が決めた）。ホストの smalruby.github.com の
   clone で、ホストの Claude と人間が進める。コンテナにはマウントしない・コンテナの Bot では push しない。
   smalruby.jp は GitHub Pages で `master` からそのまま公開されるので、乗っ取られうるコンテナ（autopilot の worker）から書けないようにする。
-  書けるマウントは `/app` と memory だけのまま保つ（`bin/devcontainer-verify-egress`）。
+  ホストのファイルで書けるマウントは `/app` だけのまま保つ（Claude のメモリも共有しない。`bin/devcontainer-verify-egress` が見張る）。
 
 ## ホスト用の clone（2026-12-04 に人間と決めた・脅威の洗い出しの Q8）
 

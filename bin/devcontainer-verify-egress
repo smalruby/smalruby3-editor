@@ -14,7 +14,7 @@
 #   3. ホスト用の clone の .devcontainer/verify-egress.sh を `docker exec -i` で app の中で流す
 #      （iptables・プロキシを通さない通信・DNS・ホストとゲートウェイ・プロキシの絞り・SSH のエージェント）。
 #      共有の checkout のスクリプトは使わない（コンテナから書きかえられるため）。
-#   4. ホストからの bind（/app と Claude の memory のほか）が読むだけであること。
+#   4. ホストからの bind（/app のほか）が読むだけであること。
 #   5. 人間が確かめること（Remote Control と、プロキシの拒否のログ）を案内する。
 #
 # Usage:
@@ -125,13 +125,15 @@ fi
 
 # 4) 読むだけのはずのマウントが、読むだけになっている。
 #    devcontainer CLI（と VS Code）は compose の形で devcontainer.json の mounts の readonly を黙って捨てる。
-#    書けてよい bind は、共有の checkout（/app）と Claude の memory（/root/.claude/projects/-app）だけ。
+#    書けてよい bind は、共有の checkout（/app）だけ。Claude のメモリもホストと共有しない（named volume）。
 #    ほかの bind（ホストの ~/.gitconfig・~/ghq・~/.claude の設定など）が書けたら NG。
-RW_OK="/app /root/.claude/projects/-app"
+RW_OK="/app"
 while read -r mtype dest rw; do
     [[ "${mtype}" == bind ]] || continue
     [[ " ${RW_OK} " != *" ${dest} "* ]] || continue
-    if [[ "${rw}" == true ]]; then
+    if [[ "${rw}" == true && "${dest}" == /root/.claude/projects* ]]; then
+        ng "ホストからの bind ${dest} が書ける（ホストの Claude のメモリをコンテナから書きかえられる。compose.mounts.yml の、この行を消し、bin/devc up --rebuild で作り直す）"
+    elif [[ "${rw}" == true ]]; then
         ng "ホストからの bind ${dest} が書ける（読むだけにする。compose.mounts.yml の read_only を確かめる）"
     else
         ok "ホストからの bind ${dest} は読むだけ"

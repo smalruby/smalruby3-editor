@@ -205,7 +205,7 @@ case "$1" in
     esac ;;
   inspect)
     case "$*" in
-      *'{{.Type}} {{.Destination}} {{.RW}}'*) printf '%b' "\${FAKE_MOUNTS:-bind /app true\\nbind /root/.gitconfig false\\nbind /root/.claude/projects/-app true\\nvolume /app/node_modules true\\n}" ;;
+      *'{{.Type}} {{.Destination}} {{.RW}}'*) printf '%b' "\${FAKE_MOUNTS:-bind /app true\\nbind /root/.gitconfig false\\nvolume /root/.claude/projects/-app true\\nvolume /app/node_modules true\\n}" ;;
       *config_files*) if [ "$last" = c-proxy ]; then echo "\${FAKE_PROXY_FILES:-/ws/.devcontainer/compose.yml,/features/build.yml}"; else echo /ws/.devcontainer/compose.yml,/features/build.yml; fi ;;
       *'"/app"'*) if [ "$last" = c-app ]; then echo "\${FAKE_SRC_PREFIX:-}$FAKE_WS"; else echo /somewhere/else; fi ;;
       *com.docker.compose.project*) echo proj ;;
@@ -310,12 +310,22 @@ test('devcontainer-verify-egress fails when the proxy was made from another comp
     assert.match(r.stdout, /^NG: プロキシが app と違う compose のファイル/m);
 });
 
-test('devcontainer-verify-egress checks that host binds are read-only, except /app and the Claude memory', () => {
+test('devcontainer-verify-egress checks that host binds are read-only, except /app', () => {
     const good = runHost();
     assert.equal(good.status, 0, good.stdout + good.stderr);
     assert.match(good.stdout, /^ok: ホストからの bind \/root\/\.gitconfig は読むだけ/m);
     assert.doesNotMatch(good.stdout, /bind \/app /);
     assert.doesNotMatch(good.stdout, /projects\/-app/);
+});
+
+test('devcontainer-verify-egress fails when the host Claude memory is bound writable', () => {
+    // 以前の compose.mounts.yml の行が残っている。コンテナの root が書いた文を、ホストの Claude が読む
+    const r = runHost({FAKE_MOUNTS: 'bind /app true\\nbind /root/.claude/projects/-app true\\n'});
+    assert.equal(r.status, 1);
+    assert.match(r.stdout, /^NG: ホストからの bind \/root\/\.claude\/projects\/-app が書ける.*行を消し.*--rebuild/m);
+    // 名前が前の部分だけ同じものも通さない
+    const near = runHost({FAKE_MOUNTS: 'bind /app true\\nbind /app/sub true\\n'});
+    assert.equal(near.status, 1);
 });
 
 test('devcontainer-verify-egress fails when a host bind is writable (readonly dropped from mounts)', () => {
