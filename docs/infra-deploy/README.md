@@ -137,6 +137,7 @@ gh workflow run 'Deploy Infra' --repo smalruby/smalruby3-editor --ref develop \
 - 手動の起動では、承認を待つあいだに Variables を変えない。承認した差分と変わるので、出さずに止まる。
 - `Deploy Infra` から出すときは Variables だけを見る。stg / prod の `.env` の Secrets に `PLAY_SHARE_MINUTES` を書いても使われない
   （workflow が渡した値が、空でも `.env` より先に決まるため）。
+- 予備の、手元から出すときは、反対に Variables を読まない。`.env` に同じ数字を書いてから出す（書かないと 60 分に戻る）。
 
 ## 初期セットアップ（人間の作業・1 回だけ）
 
