@@ -65,6 +65,11 @@ const DEFAULT_SETTINGS = {
      */
     designView: null,
     /**
+     * 「AI が確かめ中・直し中・設計中・答えを読んでいます」が何分新しくならなければ、止まっているかもしれないとして人間の番に出すか
+     * （#6030・EPIC #5985 の D21）。
+     */
+    turnStaleMinutes: 120,
+    /**
      * フェーズごとの上書き。`default` は全フェーズの共通既定。
      * 各値: { model: string|null, effort: string|null, args: string[] }
      */

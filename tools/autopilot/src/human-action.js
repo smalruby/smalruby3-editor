@@ -32,6 +32,7 @@
  * @returns {object|null} { kind, button, happens, state, act, url, targets, epicPhase?, proposalUrl?, mergePr?, mergeHead?, secondary? }
  *   secondary は確認ページのある Release Check の行だけ: 主ボタンの右の 2 つ目のボタン `{button, act:'delegate', targets, happens}`（#3267）
  *   mergePr / mergeHead は merge-epic の行だけ: 確かめる PR と topic の SHA（モニターが確かめの結果を覚える鍵）
+ *   kept は合意の行が無い Backlog の EPIC だけ: 前に作業机に出していた行（⋯ から使う・#6030）
  *   proposalUrl は分解案の確認待ちの EPIC だけ: ⋯ の「分解案を開く」の行き先（分解案のコメントのある Issue）
  *   epicPhase は分解済み EPIC だけ: autonomous（自律で進行中・人間の番ではない）/ before-delegate（任せる前）/
  *   consult（途中の相談）/ final-check（最後の確認）
@@ -74,10 +75,31 @@ function humanAction(it, ctx) {
     const decomposed = ai === 'EPIC Decomposed' || (epicLike && sub.total > 0) || (Boolean(it.tracker) && s !== 'Backlog' && s !== 'Blocked');
 
     if (running.indexOf(it.issue) >= 0) return r('idle', null, null, 'AI が作業中');
+    // 印（epic-turn.js・#6030）。AI が確かめ中・直し中・設計中・設計の相談の答え待ち
+    const turn = epicLike && it.turn ? it.turn : null;
     // 開いている質問（worker の質問・bin/autopilot-ask の質問・#2565）があれば、Status によらず「答える」。
     // ゴーサインにすると、答えないまま 🙋 が外れて実装が始まってしまう
     if (questions.indexOf(it.issue) >= 0) {
         return r('answer', '答える', '質問の欄を開く。選んだ答えで AI が先へ進む', 'AI の質問への答え待ち', 'answer', null);
+    }
+    // 設計の相談の答え待ち（M7）。答えは相談のページにあって autopilot からは読めないので、答えたことは「答えた」で知らせてもらう
+    if (turn && turn.state === 'asking') {
+        return Object.assign(r('answer', '相談のページを開く', '相談のページを開く（別タブ）。答えたら「答えた」を押す', turn.note || '設計の相談の答え待ち', 'open', turn.url || issueUrl), {
+            secondary: { button: '答えた', act: 'turn-answered', targets: [it.issue], happens: '「AI の番」に替える。AI が相談のページの答えを読んで続ける（答えを送ってから押す）' },
+        });
+    }
+    // マージ済みなら、確かめの印が残っていても先へ進める（D1）
+    if (turn && !(it.epicCloseOffer && it.epicCloseOffer.pr)) {
+        const check = turn.state === 'checking' || turn.state === 'fixing';
+        const confirming = ai === 'Release Check' || (sub.total > 0 && sub.completed >= sub.total);
+        // 途中で落ちた AI の印で、番が消えたままにならないように（D21・D38・D41）
+        if (turn.stale) {
+            return r('check', 'Issue を見る', 'Issue を開く。AI のセッションが動いているかを確かめ、止まっていれば続きを頼む',
+                (check ? '確かめ' : turn.state === 'designing' ? '設計' : '答えの読み取り') + 'が止まっているかもしれません', 'open', issueUrl);
+        }
+        if (!turn.stale && check) return r('idle', null, null, turn.state === 'fixing' ? 'AI が直し中。済むと人間の番になる' : 'AI が確かめ中。済むと人間の番になる');
+        // 合意のあとの相談（D18）では、作る段・確認の行を隠さない
+        if (!turn.stale && (undesigned || !decomposed) && !confirming) return r('idle', null, null, turn.state === 'reading' ? 'AI が相談の答えを読んでいます' : 'AI が設計中');
     }
     if (labels.indexOf('🚀 after-release') >= 0) {
         return r('idle', null, null, '🚀 リリース後の作業。' + (parent != null ? '#' + parent + ' を develop に出したら' : 'リリースのあとで')
@@ -96,6 +118,13 @@ function humanAction(it, ctx) {
         return it.hitl || it.hitlLabel
             ? r('hand', 'Issue を開く', 'Issue を開く。Bot のコメントを読み、質問があればコメントで答え、よければ GitHub で 🙋 を外す（AI が行う）。やめるなら閉じる', 'タスク（Kind=Task）。人間の返事を待っている', 'open', issueUrl)
             : r('idle', null, null, 'タスク（Kind=Task）。予定どおりに AI が行う');
+    }
+    // 合意の行が無い Backlog の EPIC は、作り終わっていても設計の順番待ち（#6030・D47）。設計し直してから確認に進むので、人間の番に出さない。
+    // いままでのボタンは kept に残し、⋯ から使えるようにする（M11）
+    if (epicLike && s === 'Backlog' && undesigned === it.issue && !c.raw) {
+        const old = humanAction(it, Object.assign({}, c, { raw: true }));
+        return Object.assign(r('decompose', 'Issue を開く', 'Issue を開く。受け入れ基準を合意して、本文に「合意:」の行を書くと始められる', '設計の順番を待っている EPIC', 'open', issueUrl),
+            old && old.button && old.kind !== 'decompose' ? { kept: old } : {});
     }
     // EPIC の「いま」（#2475）: 最後の確認 / 途中の相談 / 任せる前 / 自律で進行中 のどれか 1 つ。行に epicPhase を付ける
     const phase = (p, row) => Object.assign(row, { epicPhase: p });
@@ -122,6 +151,12 @@ function humanAction(it, ctx) {
         : null);
     // 答えを渡して、AI が続きを始めるのを待っている（#5614）。届いたことと待っている理由を見せ、始める前なら取り消せる
     if (ai === 'Release Check' && !it.hitl && it.releaseHandover) {
+        const undo = '🙋 を付け直し、「答えを AI に渡す」を押す前に戻す。確認ページで送った答えは残る。答えを変えるときは、戻したあと ⋯ の「確認の結果を書く」を使う';
+        // 渡してから長く読まれていない（#6030・D38）。人間の番に戻す
+        if (it.releaseHandover.stale) {
+            return Object.assign(r('check', 'Issue を見る', 'Issue を開く。autopilot が止まっていないかを確かめる', '答えの読み取りが止まっているかもしれません', 'open', issueUrl),
+                { secondary: { button: '渡すのを取り消す', act: 'undo-handover', targets: [it.issue], happens: undo } });
+        }
         const at = new Date(it.releaseHandover.at).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' });
         const h = it.releaseHandover;
         const wait = 'AI が続きを始める順番を待っています' + (c.waitWhy ? '（' + c.waitWhy + '）' : '');
@@ -130,7 +165,7 @@ function humanAction(it, ctx) {
                 : h.read === 'failed' ? '⚠️ 答えを Issue に書けませんでした（' + (h.readError || '理由が分かりません') + '）。続きの作業がもう一度読みます。すぐ試すときは、取り消してから押し直してください。' + wait
                     : wait;
         return phase('final-check', r('handed', '渡すのを取り消す',
-            '🙋 を付け直し、「答えを AI に渡す」を押す前に戻す。確認ページで送った答えは残る。答えを変えるときは、戻したあと ⋯ の「確認の結果を書く」を使う',
+            undo,
             '答えを受け取りました（' + at + '）。' + now,
             'undo-handover', null, [it.issue]));
     }
@@ -244,10 +279,10 @@ function humanAction(it, ctx) {
         const nested = kids.filter((k) => k.kind === 'EPIC')
             .map((k) => ({ k, a: humanAction(k, path.indexOf(k.issue) >= 0 ? { running, questions, repoUrl: repo }
                 : { kids: kidsOf[k.issue] || [], kidsOf, path, running, questions, repoUrl: repo }) }));
-        const nestedWhat = (a) => (a.epicPhase === 'final-check' ? 'リリース確認'
-            : a.kind === 'answer' ? '質問への答え' : a.kind === 'go' ? 'ゴーサイン' : a.kind === 'decompose' ? '分解の判断' : '確認');
+        const nestedWhat = (a, k) => (a.epicPhase === 'final-check' ? 'リリース確認'
+            : a.kind === 'answer' ? '質問への答え' : a.kind === 'go' ? 'ゴーサイン' : a.kind === 'decompose' ? (k.designBlock ? '設計' : '分解の判断') : '確認');
         const nestedHuman = nested.filter((x) => x.a && x.a.kind !== 'idle').sort((a, b) => a.k.issue - b.k.issue)
-            .map((x) => '#' + x.k.issue + '（入れ子の EPIC）の' + nestedWhat(x.a));
+            .map((x) => '#' + x.k.issue + '（入れ子の EPIC）の' + nestedWhat(x.a, x.k));
         const nestedNote = nestedHuman.length ? nestedHuman.join('・') + 'が人間の番（その行で）。' : '';
         // 残りが人間の作業・人間の番の入れ子の EPIC だけなら、AI は進めていない（それぞれの行は人間の番の欄に出る）
         const aiLeft = kids.filter((k) => k.kind !== 'EPIC' && !handKid(k)).length
@@ -406,7 +441,13 @@ function forYouModel(board, opts) {
     for (const it of items) {
         if (!it.releaseHandover || it.hitl || running.indexOf(it.issue) >= 0 || rows.some((w) => w.issue === it.issue)) continue;
         const a = humanAction(it, { kids: kidsOf[it.issue] || [], running, questions: asked, repoUrl: o.repoUrl, now: o.now, waitWhy: whyOf[it.issue] });
-        if (a && a.kind === 'handed') rows.push(toRow(it, a));
+        if (a && (a.kind === 'handed' || a.kind === 'check')) rows.push(toRow(it, a));
+    }
+    // 🙋 の無い EPIC でも、設計の相談の答え待ちと、止まっているかもしれない印は人間の番（#6030）
+    for (const it of items) {
+        if (!it.turn || (it.turn.state !== 'asking' && !it.turn.stale) || asked.indexOf(it.issue) >= 0 || rows.some((w) => w.issue === it.issue)) continue;
+        const a = humanAction(it, { kids: kidsOf[it.issue] || [], kidsOf, running, questions: asked, repoUrl: o.repoUrl, now: o.now });
+        if (a && (a.kind === 'check' || a.kind === 'answer')) rows.push(toRow(it, a));
     }
     // 🙋 なしの Backlog の Issue（#3167）: 人間の番ではない（humanWait に無い）が、始めてよければ AI に渡せる。
     // たたんだ「AI に始めてもらえる」の欄に出し、件数には入れない

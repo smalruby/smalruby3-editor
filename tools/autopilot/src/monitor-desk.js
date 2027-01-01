@@ -143,7 +143,7 @@ function deskWords(w, it) {
  *   blocked: [{key, issue}]（止まっている worker）, tasks: GET /tasks, today: 'YYYY-MM-DD', query: 探す欄の文字 }
  * @returns {object} { next, after, handed, answered, notYet, undated, design, idle, start, blocked, count, total, filtered }
  *   行は { type: 'question'|'assist'|'learn'|'wait', issue, title, url, prs, priority, size, tag, now, button, reason, behind, w, entry, learn, when }。
- *   count は見出しの「いま動けるもの」、total は探す欄で絞る前の数（帯とタブに出す）
+ *   kept は設計の順番を待つ EPIC の、いままでのボタン（番号 → 行）。count は見出しの「いま動けるもの」、total は探す欄で絞る前の数（帯とタブに出す）
  */
 function deskModel(o) {
     const board = o.board || {};
@@ -172,6 +172,7 @@ function deskModel(o) {
     };
     const rows = [];
     const out = { handed: [], notYet: [], design: [], idle: [], start: [] };
+    const kept = {};
     for (const q of o.inbox.questions) {
         const rec = recommendedSummary(q);
         rows.push(make('question', q.issue, { entry: q, tag: { key: 'answer', label: '答える' }, button: '答える',
@@ -205,7 +206,10 @@ function deskModel(o) {
         if (it.kind === 'Task') task(w);
         else if (w.kind === 'handed') out.handed.push(wait(w));
         // 設計がまだの EPIC（#6029）は、右の「EPIC の流れ」の設計の列に、ビューの順で出す。ここに重ねない
-        else if (w.kind === 'decompose') { if (!it.designBlock) out.design.push(wait(w)); }
+        else if (w.kind === 'decompose') {
+            if (!it.designBlock) out.design.push(wait(w));
+            else if (w.kept) kept[w.issue] = Object.assign({}, w, w.kept); // 前のボタンは ⋯ から使う（#6030・M11）
+        }
         else if (w.kind === 'hand') {
             const d = it.lookDate || null;
             if (d && d <= today) rows.push(wait(w, { now: '人間が行う作業' }));
@@ -247,7 +251,7 @@ function deskModel(o) {
         next: q ? null : list[0] || null, after: q ? list : list.slice(1),
         handed: hit(out.handed), answered: o.inbox.answered, notYet, undated: out.notYet.filter((r) => r.undated).length,
         design: hit(out.design).sort(order), idle: hit(out.idle).sort(order), start: hit(out.start).sort(order),
-        blocked: blocked.length, count: q ? list.length : all.length + blocked.length, total: all.length + blocked.length, filtered: Boolean(q),
+        kept, blocked: blocked.length, count: q ? list.length : all.length + blocked.length, total: all.length + blocked.length, filtered: Boolean(q),
     };
 }
 
@@ -263,6 +267,8 @@ function deskAiCount(items) {
     const r = { epics: 0, small: 0 };
     for (const it of items || []) {
         const labels = it.labels || [];
+        // 🙋 や Backlog のままでも、AI が確かめ中・直し中・設計中の EPIC は AI が進めている（#6030）
+        if (it.turn && it.turn.state !== 'asking' && !it.turn.stale && it.status !== 'Close' && it.status !== 'Done') { r.epics++; continue; }
         if (['Close', 'Done', 'Backlog', 'Icebox'].indexOf(it.status) >= 0 || it.hitl || it.waiting || it.kind === 'Task') continue;
         if (labels.indexOf('🖥 ホストで続ける') >= 0 || labels.indexOf('🚀 after-release') >= 0) continue;
         const k = deskSize(it, byIssue).key;

@@ -29,6 +29,7 @@ worker（子 claude）の起動構成は `tools/autopilot/src/settings.js` の
 - `phases.<phase>.model` / `.effort` / `.args` でフェーズ単位に上書き。`effort` は
   `--effort` フラグになるため、対応していない Claude Code では指定しない（既定は未指定）。
 - `designView` は、モニターの「設計の順番」に使う GitHub Projects のビューの番号（[`screens/epic-flow.md`](screens/epic-flow.md#設計の順番)）。
+- `turnStaleMinutes` は、確かめ・直し・設計の印が新しくならないとき、止まっているとみなすまでの分（既定 120。[`screens/epic-flow.md`](screens/epic-flow.md#印)）。
 - `workerContext` は起動時に読み込むもの。`{"rules":"phase","skills":false,"connectors":false}` が既定（フェーズに要る決まりだけ・スキルの一覧と
   claude.ai のコネクターは無し）。前の形に戻すなら `{"rules":"all","skills":true,"connectors":true}`。理由と一覧は [`prompts.md`](prompts.md)。
 - 人間のメモリは、設定によらずいつも読み書きさせない（[`compromise.md`](compromise.md) の「worker を人間のメモリに触れさせない」）。

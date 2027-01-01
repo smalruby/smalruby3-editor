@@ -1,5 +1,6 @@
 {
   "designView": 5,
+  "turnStaleMinutes": 120,
   "watchdog": { "maxMinutes": 60, "softMinutes": 52 },
   "phases": {
     "default": { "model": "opus", "effort": "medium" },

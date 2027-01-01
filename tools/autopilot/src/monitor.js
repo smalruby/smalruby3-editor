@@ -2355,6 +2355,14 @@ function openRowMenu(anchor, issue) {
   if (fyw && fyw.proposalUrl) entries.push({ label: '📄 分解案を開く', href: fyw.proposalUrl });
   // 前の「AI に任せる」は、いつも使うものではないので ⋯ に残す（#2466）
   const wait = (lastInbox.waits || []).find((w) => w.issue === issue);
+  // 設計の順番を待つ EPIC に、いままで作業机で出していたボタン（#6030・M11）。下に同じ項目が出るものは重ねない
+  const kept = (lastDesk.kept || {})[issue];
+  if (kept && !(wait && wait.release && (kept.act === 'release' || kept.url === it.releasePageUrl))) {
+    entries.push({ label: kept.button, note: kept.act === 'close-epic' ? 'マージ済み' : '設計の前の続き', act: () => {
+      if (kept.act === 'merge-epic') { checkMergeEpic(kept, null, true); return; } // 作業机に行が無いので、結果はトーストで伝える
+      doForYou(issue, null, kept);
+    } });
+  }
   // 確認ページ（#2474）で答えを送ったあと、🙋 を外して AI に読ませる。ダイアログは確認ページが開けないときの予備
   if (wait && wait.release && it.releasePageUrl) {
     entries.push({ label: '📄 確認ページを開く', href: it.releasePageUrl });
@@ -2398,8 +2406,8 @@ function findForYou(issue) {
   const r = deskRows(lastDesk).find((x) => x.w && x.issue === issue);
   return r ? r.w : null;
 }
-async function doForYou(issue, btn) {
-  const w = findForYou(issue);
+async function doForYou(issue, btn, row) {
+  const w = row || findForYou(issue);
   fyConfirm = null;
   if (!w) { rerender(); return; }
   const wurl = w.url ? safeHref(w.url) : '#'; // 作業机の行き先も https だけ（#2903）
@@ -2433,12 +2441,12 @@ function mergeCheckOf(w) {
   const m = w ? mergeChecks[w.issue] : null;
   return m && m.head === (w.mergeHead || null) ? m : null;
 }
-async function checkMergeEpic(w, btn) {
+async function checkMergeEpic(w, btn, quiet) {
   delete mergeChecks[w.issue];
   fyConfirm = null;
   const head = w.mergeHead || null;
   await runOp({ op: 'release-check/merge-check', issue: w.issue, btn, query: { issue: w.issue }, body: {},
-    ok: () => null,
+    ok: (j) => (quiet ? '確かめが通りました。⋯ の PR #' + j.pr + ' を開き、GitHub で Approve してマージしてください' : null),
     onOk: (j) => {
       mergeChecks[w.issue] = { head, ok: true, url: j.url || null, pr: j.pr, sha: j.head || '', notes: j.notes || [] };
       fyConfirm = w.issue;
@@ -2465,6 +2473,13 @@ async function undoHandover(issue, btn) {
   await runOp({ op: 'release-check/undo', issue, btn, query: { issue }, body: {},
     ok: () => '#' + issue + ' の答えを渡すのを取り消しました。「答えを AI に渡す」からやり直せます',
     err: (m) => '#' + issue + ' の答えを渡すのを取り消せませんでした: ' + m });
+  await refresh();
+}
+// 「答えた」（#6030）: 設計の相談のページで答えたことを知らせ、「AI の番」に替える（POST /epic-turn/answered）
+async function turnAnswered(issue, btn) {
+  await runOp({ op: 'epic-turn/answered', issue, btn, query: { issue }, body: {},
+    ok: (j) => '#' + issue + (j.unchanged ? ' は、もう先へ進んでいます' : ' は「AI の番」になりました'),
+    err: (m) => '#' + issue + ' に答えたことを知らせられませんでした: ' + m });
   await refresh();
 }
 // 「EPIC を閉じる」（#2544 の予備の口）: topic → develop の PR はマージ済みなのに開いたままの EPIC。daemon が PR を読み直してから閉じる
@@ -3043,6 +3058,8 @@ document.addEventListener('click', (ev) => {
   if (act === 'rowmenu') { ev.stopPropagation(); openRowMenu(t, issue); return; }
   if (act === 'exp') { const k = t.dataset.key; if (openGroups.has(k)) openGroups.delete(k); else openGroups.add(k); rerender(); return; }
   if (act === 'delegate') { delegateIssue(issue, t); return; }
+  if (act === 'turn-answered') { turnAnswered(issue, t); return; }
+  if (act === 'undo-handover') { undoHandover(issue, t); return; }
   if (act === 'fy-ask') {
     // 「GitHub で Approve してマージする」は、押すとまず daemon に確かめてもらう（#3259）
     const fw = findForYou(issue);

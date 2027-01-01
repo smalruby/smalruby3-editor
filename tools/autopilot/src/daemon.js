@@ -176,6 +176,7 @@ const releaseAnswerJob = require('./release-answer-job');
 const monitorAnswers = require('./monitor-answers');
 const epicDesignGate = require('./epic-design-gate');
 const releaseCheckHttp = require('./release-check-http');
+const epicTurnHttp = require('./epic-turn-http');
 const monitorActions = require('./monitor-actions');
 const { releasePageUrl } = require('./release-page');
 const { pruneMonitorReleases, withMonitorReleases, humanWaitRows } = require('./phases');
@@ -2142,7 +2143,8 @@ async function dispatchInScope(item, cfg, state, log) {
             // 確認ページ（#2474）の URL を覚え、次の round と「作業机」のボタンに使う
             releaseCheckHttp.rememberReleasePage(state, item.issue, parsed.result, cfg.now(), log);
             // 全部 OK（#2544）なら「GitHub で Approve してマージする」を出す材料を覚える（ほかの結果なら消す）
-            releaseCheckHttp.rememberReleaseMerge(state, item.issue, parsed.result, log);
+            releaseCheckHttp.rememberReleaseMerge(state, item.issue, parsed.result, log, { now: cfg.now() });
+            epicTurnHttp.dropCheckMarks(state, item.issue, cfg.now());
             // 人間の回が全部 OK なら、topic → develop の PR の draft を外す（マージは人間）
             await releaseCheckHttp.readyReleasePr(item.issue, parsed.result, cfg, log);
         }
@@ -3883,6 +3885,9 @@ async function refreshBoard(cfg, state, log, deps = {}) {
                 // topic → develop の PR は merged なのに開いたままの EPIC（#2544 の予備の口）。主ボタンを「EPIC を閉じる」にする
                 epicCloseOffer: releaseCheckHttp.epicCloseOfferOf(state, it),
             });
+            // AI が確かめ中・直し中・設計の相談の答え待ち などの印（#6030）
+            epicTurnHttp.attachTurn(enriched[enriched.length - 1], extra.turn, cfg, state,
+                partial && state.board ? state.board.items.find((x) => x.issue === it.issue) : null);
         }
         // 設計がまだの EPIC と、その子（#6029）。ボタンも、受ける口（planDelegate）も、この 1 つの値で決める
         const blocks = epicDesignGate.designBlocks(enriched);
@@ -4340,6 +4345,8 @@ function startHttp(cfg, state, log, hooks = {}) {
         if (monitorAnswers.handleDelegateHttp(req, res, url, delegateHttpContext(cfg, state, log))) return;
         // リリース確認の観点を見せる・結果を受ける（GET /release-check・POST /release-check/review・#2430）
         if (releaseCheckHttp.handleReleaseCheckHttp(req, res, url, delegateHttpContext(cfg, state, log))) return;
+        // 設計の相談に「答えた」（POST /epic-turn/answered・#6030）
+        if (epicTurnHttp.handleEpicTurnHttp(req, res, url, delegateHttpContext(cfg, state, log))) return;
         // タスクの下書き（POST /tasks/draft）。作る・ゴーサインを出すのは人間が GitHub で行う（#5042）
         if (taskIssuesIo.handleTaskIssuesHttp(req, res, url, { cfg })) return;
         // 学び・タスクの口（/learnings*・/tasks*）は learn-tasks.js が受ける

@@ -17,7 +17,7 @@
 | そのあと | 2 件目から | 見出し `desk-after-head`・列 `desk-after` |
 | 行 | 質問・頼み・学び・そのほかの 4 種類。次の 1 件も同じ testid を持つ | `inbox-question`・`inbox-assist`・`inbox-learning`・`inbox-wait`（`data-issue`・`data-kind`。EPIC は `data-epic-phase`、答えたのに 🙋 が付いたままは `data-reminder="1"`）・題名 `inbox-wait-title`・2 行目 `inbox-wait-meta`・札 `desk-tag`・大きさの印 `desk-size` |
 | 行のボタン | ページを開くだけのものはすぐ開く。🙋 や Status を動かすものは、行の中で「これを行います」と確かめる | `inbox-action` → `inbox-confirm`（`inbox-confirm-do` / `inbox-confirm-cancel`） |
-| 行の 2 つ目のボタン | 確認ページのあるリリース確認の「答えを AI に渡す」。押すとすぐ送る | `inbox-secondary` |
+| 行の 2 つ目のボタン | 確認ページのあるリリース確認の「答えを AI に渡す」・設計の相談の「答えた」・止まっているかもしれない答えの「渡すのを取り消す」。押すとすぐ送る | `inbox-secondary` |
 | 人間の作業を AI に渡す確かめ | ⋯ の「AI に始めてもらう」を押したとき | `inbox-handover-confirm`（`inbox-handover-do` / `inbox-handover-cancel`） |
 | マージの確かめの結果 | 「GitHub で Approve してマージする」の確かめのあと | 通らない理由 `inbox-merge-refused`・確かめた commit `inbox-merge-sha` |
 | 日を決めてください | 日を決めていない人間の作業があるとき。その月に初めて画面を見た日のあいだだけ（`localStorage` の `autopilot:undatedNotice`） | `desk-undated` |
@@ -53,8 +53,12 @@
 | 人間の作業で、ほかの Issue を待っている | まだ出さない作業 | 「#N のあと」（リリースのあとにするものは「リリースのあと」） |
 | 定期のタスク（Kind=Task）で、次の回を待っている | まだ出さない作業 | 「1/4 に AI の用意ができたら出る」。見張りのタスク（組みこみ）は出さない |
 | 合意ずみで、まだ始めていない EPIC | 設計ずみで、まだ始めていない EPIC | — |
-| 設計がまだの EPIC（本文に `合意:` の行が無い） | 右の EPIC の流れの「設計」 | 「設計の順番 N 番め」 |
+| 設計がまだの EPIC（本文に `合意:` の行が無く、Status が Backlog。作り終わっていても同じ） | 右の EPIC の流れの「設計」 | 「設計の順番 N 番め」 |
+| AI が確かめ中・直し中・設計中・答えを読んでいる EPIC（[印](epic-flow.md#印)） | 右の EPIC の流れ | 「AI が直し中（PR #N）」など |
 | 始めてよいかの返事で、ほかの Issue を待っている | 人間の番ではない | 何を待っているか |
+
+設計の相談の答え待ちは「答える」の行で出す。［相談のページを開く］で答えを送ったあと、［答えた］を押すと「AI の番」になる（相談のページの答えは、
+daemon からは読めない）。AI の確かめ・直し・設計・答えの読み取りが長く止まっているときは「確かめる」の行で出し、Issue を開けるようにする。
 
 質問・PR・確認・相談・止まったものは、ほかの Issue を待っていても出す。定期のタスクは、AI の案や質問ができていれば、待っていても出す。
 

@@ -94,9 +94,11 @@ function deskParts(r, isNext) {
     + (refused ? ' disabled' : '')
     + ' title="' + esc(refused ? '確かめが通りません: ' + mc.reason : '押すと: ' + w.happens) + '">' + esc(r.button) + '</button>' : '';
   // 2 つ目のボタン（#3267）: 確認ページのある Release Check の行の「答えを AI に渡す」。⋯ の項目と同じ 🙋 を外す操作で、押すとすぐ送る
-  const sec = w.secondary && w.secondary.act === 'delegate'
-    ? '<button type="button" class="ibtn" data-act="delegate" data-issue="' + w.issue + '" data-op-key="delegate:' + w.issue + '" data-testid="inbox-secondary"'
-      + (busyOps.has(opKey('delegate', w.issue)) ? ' disabled' : '')
+  // 「答えた」（設計の相談・#6030）と「渡すのを取り消す」も同じ形
+  const secOp = w.secondary ? { delegate: 'delegate', 'turn-answered': 'epic-turn/answered', 'undo-handover': 'release-check/undo' }[w.secondary.act] : null;
+  const sec = secOp
+    ? '<button type="button" class="ibtn" data-act="' + w.secondary.act + '" data-issue="' + w.issue + '" data-op-key="' + opKey(secOp, w.issue) + '" data-testid="inbox-secondary"'
+      + (busyOps.has(opKey(secOp, w.issue)) ? ' disabled' : '')
       + ' title="' + esc('押すと: ' + w.secondary.happens) + '">' + esc(w.secondary.button) + '</button>' : '';
   const refusedNote = refused
     ? '<div class="fy-state" data-testid="inbox-merge-refused">⛔ 確かめが通りません: ' + esc(mc.reason) + '（直ったら ⋯ の「もう一度確かめる」）</div>' : '';

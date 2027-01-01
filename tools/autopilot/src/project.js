@@ -1260,7 +1260,7 @@ async function closeIssue(repo, issueNumber, token, deps = {}) {
  * @param {string} repo `owner/name`
  * @param {number[]} issueNumbers
  * @param {string} token
- * @param {{gh?:Function, bodyOf?:number[]}} [deps] bodyOf は本文も頼む番号（EPIC の合意の行を見るため・#6029。問い合わせの回数は増えない）
+ * @param {{gh?:Function, bodyOf?:number[]}} [deps] bodyOf は本文と、更新の新しいコメント 10 件も頼む番号（EPIC の合意の行・#6029 と、印・#6030 を見るため。問い合わせの回数は増えない）
  * @returns {Promise<object>} issue 番号 → normalizeBoardEnrichment の結果
  */
 async function getBoardEnrichment(repo, issueNumbers, token, deps = {}) {
@@ -1272,7 +1272,8 @@ async function getBoardEnrichment(repo, issueNumbers, token, deps = {}) {
     for (let i = 0; i < nums.length; i += 50) {
         const chunk = nums.slice(i, i + 50);
         const fields = chunk.map((n) =>
-            `i${n}: issue(number:${n}){ number state ${bodyOf.has(n) ? 'body ' : ''}` +
+            `i${n}: issue(number:${n}){ number state ${bodyOf.has(n)
+                ? 'body comments(first:10,orderBy:{field:UPDATED_AT,direction:DESC}){nodes{body author{__typename login ... on Bot{databaseId}}}} ' : ''}` +
             'subIssuesSummary{ total completed percentCompleted } parent{ number title } ' +
             'closedByPullRequestsReferences(first:10,includeClosedPrs:true){nodes{number state isDraft mergeable headRefName baseRefName}} }',
         ).join(' ');
