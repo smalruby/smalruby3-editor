@@ -7440,7 +7440,7 @@ $seat-tile-min: 36px;
 
 .board-row-in-list .board-row-main {
     flex-wrap: wrap;
-    gap: 0.25rem 0.375rem;
+    gap: 0.25rem;
     padding: 0.375rem 0.5rem;
 }
 
@@ -7456,6 +7456,7 @@ $seat-tile-min: 36px;
 .board-row-in-list .board-row-main > .board-row-lesson-mark,
 .board-row-in-list .board-row-main > .board-row-share-suggested {
     margin-left: 0;
+    padding: 0.05rem 0.25rem;
 }
 
 .board-row-in-list .board-row-trailing {
@@ -7464,10 +7465,10 @@ $seat-tile-min: 36px;
 
 /* 期限が近い札は 1 段に収める。入らなければ「⚠ …」だけを見せる（全文は title・#6046）。 */
 .board-row-in-list .board-row-main > .board-row-expiry-mark {
-    flex: 1000 1 2.75rem;
-    min-width: 2.75rem;
+    flex: 1000 1 2.625rem;
+    min-width: 2.625rem;
     max-width: max-content;
-    padding: 0 0.375rem;
+    padding: 0 0.25rem;
 }
 
 /* 札の文字。仕組みは .board-row-tag と同じ: 入らない文字は次の行へ回って隠れ、「…」が残る。
@@ -7512,13 +7513,6 @@ $seat-tile-min: 36px;
     min-width: 2rem;
     height: 2rem;
     padding: 0 0.25rem;
-}
-
-/* 1 行に入らない印（3 つめから）。 */
-.board-row-marks-below {
-    flex: 1 0 100%;
-    display: flex;
-    gap: 0.375rem;
 }
 
 /* 左の行の札は 1 つ。入らなければ「…」だけを見せる（全文は title）: 札が次の行へ回り、最初の項目の

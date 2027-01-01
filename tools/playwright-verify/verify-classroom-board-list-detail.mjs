@@ -437,7 +437,7 @@ const runUnit = async (locale) => {
             const name = `unit ${state} ${width}px`;
             const expired = state.startsWith('expired');
             // 「保存期限切れ」は縮めないので、入らない行は 2 段になる。全部の行が切れた一覧だけ、5 行までよい。
-            record(`${name}: ${expired ? 5 : 6} rows or more in sight`, rows.length === 8 && inSight >= (expired ? 5 : 6), `${inSight} rows, heights ${rows.map((r) => r.height).join()}`);
+            record(`${name}: ${expired ? 5 : 6} rows or more in sight`, rows.length === 8 && inSight >= (expired ? 5 : 6) && rows.every((r) => r.height <= 58), `${inSight} rows, heights ${rows.map((r) => r.height).join()}`);
             record(`${name}: 「第 N 時」 in one place, before the name`, new Set(rows.map((r) => r.number)).size === 1 && rows.every((r) => r.numberFirst), rows.map((r) => r.number).join(' '));
             record(`${name}: names keep 8 characters`, rows.every((r) => r.name >= 8 || r.nameWhole), rows.map((r) => r.name).join());
             record(`${name}: 📌, the date and 「今日の課題」 stay`, rows.every((r) => r.pin && r.date !== false) && new Set(rows.map((r) => r.dateRight)).size === 1 && rows.filter((r) => r.current).length === (expired ? 0 : 1), rows.map((r) => `${r.date}/${r.dateRight}`).join(' '));

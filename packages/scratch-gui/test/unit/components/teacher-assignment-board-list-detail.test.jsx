@@ -265,7 +265,7 @@ describe('one tag on a row (B3)', () => {
         expect(tagOf('c2')).not.toBeInTheDocument();
     });
 
-    test('「第 N 時」 is before the name on every row; the lesson and sharing marks give way, not it (#6046)', async () => {
+    test('「第 N 時」 is before the name on every row; the other marks follow it (#6046)', async () => {
         const std = (id, timeId, over) =>
             classroom(id, { hasLesson: true, standardSource: { id: timeId, version: '1.1.0' }, ...over });
         const realFetch = global.fetch;
@@ -284,12 +284,14 @@ describe('one tag on a row (B3)', () => {
                 .filter(Boolean);
         expect(parts('c1')).toEqual(['standard-mark', 'name', 'current-mark', 'lesson-mark', 'share-suggested']);
         expect(parts('c2')).toEqual(['standard-mark', 'name', 'lesson-mark']);
-        // Only the marks after 「今日の課題」 are on the line below.
-        const line = (name) => byTestId(`classroom-board-${name}-c1`).parentElement;
-        expect(line('standard-mark')).toBe(toggle('c1'));
-        expect(line('current-mark')).toBe(toggle('c1'));
-        expect(line('lesson-mark')).not.toBe(toggle('c1'));
-        expect(line('share-suggested')).toBe(line('lesson-mark'));
+        // They flow in the row itself, the lesson date last: what does not fit takes one more line, never two.
+        const row = [...toggle('c1').children];
+        expect(row.map((el) => el.dataset.testid).slice(0, 5)).toEqual(
+            ['standard-mark', 'name', 'current-mark', 'lesson-mark', 'share-suggested'].map(
+                (part) => `classroom-board-${part}-c1`,
+            ),
+        );
+        expect(row.at(-1)).toContainElement(byTestId('classroom-board-row-date-c1'));
     });
 
     test('a near deadline can shrink to「⚠ …」: the whole text is in its title and for screen readers (#6046)', async () => {

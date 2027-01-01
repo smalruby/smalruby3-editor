@@ -1076,9 +1076,6 @@ const AssignmentRow = ({
             </span>
         ) : null,
     ].filter(Boolean);
-    // 440px の列の 1 行に入る印は、「第 N 時」を入れて 2 つまで。あとの印は、消さずに 2 行目へ回す。
-    const inlineMarks = paneId ? marks.slice(0, standardMark ? 1 : 2) : marks;
-    const marksBelow = marks.slice(inlineMarks.length);
     // 左の列の札は 1 つ（B3）: 保存期限があればそれだけ。
     const showTags = !(paneId && urgent);
     // 左の列では、期限が近い札は「⚠ …」まで縮む（#6046）。「保存期限切れ」は縮めない。
@@ -1163,7 +1160,8 @@ const AssignmentRow = ({
                     >
                         {classroom.assignmentName || classroom.className}
                     </span>
-                    {inlineMarks}
+                    {/* 左の列で入りきらないものは、消さずに、後ろの方から 2 行目へ回る。 */}
+                    {marks}
                     {/* 数の札は右端のすぐ前。幅が足りないときは名前より先に札を丸ごと隠す（#4627）。 */}
                     {showTags ? (
                         <RowCountTags classroom={classroom} data={counts} nowCount={nowCount} single={!!paneId} />
@@ -1204,7 +1202,6 @@ const AssignmentRow = ({
                             </span>
                         ) : null}
                     </span>
-                    {marksBelow.length > 0 ? <span className={styles.boardRowMarksBelow}>{marksBelow}</span> : null}
                 </button>
                 <BoardMenu
                     alignRight
