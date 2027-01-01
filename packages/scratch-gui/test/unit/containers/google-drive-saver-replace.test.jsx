@@ -9,7 +9,7 @@ import GoogleDriveSaverHOC from '../../../src/containers/google-drive-saver-hoc.
 import { loadProjectWithChecks } from '../../../src/lib/project-loader-utils.js';
 import { saveBeforeReplace } from '../../../src/lib/save-before-replace.js';
 import { attachSaveTarget, detachSaveTarget } from '../../../src/lib/save-target.js';
-import alertsReducer from '../../../src/reducers/alerts.js';
+import alertsReducer, { closeAlertsWithId } from '../../../src/reducers/alerts.js';
 import googleDriveFileReducer, {
     clearGoogleDriveFile,
     setGoogleDriveFile,
@@ -49,6 +49,7 @@ describe('GoogleDriveSaverHOC: never writes another project (#5854)', () => {
     let store;
     let props;
     let convert;
+    let remount;
 
     const settle = () =>
         act(async () => {
@@ -109,7 +110,11 @@ describe('GoogleDriveSaverHOC: never writes another project (#5854)', () => {
             props = p;
             return <div />;
         });
-        renderWithIntl(<Saver store={store} targetCodeToBlocks={convert} />);
+        let screen = renderWithIntl(<Saver store={store} targetCodeToBlocks={convert} />);
+        remount = () => {
+            screen.unmount();
+            screen = renderWithIntl(<Saver store={store} targetCodeToBlocks={convert} />);
+        };
     });
 
     afterEach(() => {
@@ -279,6 +284,118 @@ describe('GoogleDriveSaverHOC: never writes another project (#5854)', () => {
             expect(writes()).toHaveLength(1);
             await wait(AUTO_SAVE_MS * 2);
             expect(writes()).toHaveLength(1);
+        });
+    });
+
+    // 同じエラーのお知らせは、直るまで 1 回だけ（#5953）
+    describe('the alert of a failing auto-save', () => {
+        const SAVE_FAILED = 'googleDriveSaveFailed';
+        const failWith = (status) => googleDriveAPI.updateFile.mockRejectedValue(httpError(status));
+        const closeAlert = () => act(() => store.dispatch(closeAlertsWithId(SAVE_FAILED)));
+        // 変えて 30 秒待ち、そのときに出たお知らせを返して、閉じておく
+        const autoSave = async () => {
+            await edit();
+            await wait(AUTO_SAVE_MS);
+            const shown = alertIds();
+            closeAlert();
+            return shown;
+        };
+        const saveByUser = async () => {
+            await act(async () => {
+                await props.onSaveDirectlyToGoogleDrive(true);
+            });
+            const shown = alertIds();
+            closeAlert();
+            return shown;
+        };
+
+        test('is shown once while the saves go on failing, and the saves are still tried', async () => {
+            failWith(500);
+            expect(await autoSave()).toEqual([SAVE_FAILED]);
+            expect(await autoSave()).toEqual([]);
+            expect(await autoSave()).toEqual([]);
+            expect(writes()).toHaveLength(3);
+        });
+
+        test('is shown once more when a save fails after one went through', async () => {
+            failWith(500);
+            await autoSave();
+            googleDriveAPI.updateFile.mockResolvedValue({});
+            expect(await autoSave()).toEqual([]);
+            expect(projectChanged()).toBe(false);
+            failWith(500);
+            expect(await autoSave()).toEqual([SAVE_FAILED]);
+            expect(await autoSave()).toEqual([]);
+        });
+
+        test('a sign-in that ran out after it is still told by the status', async () => {
+            failWith(500);
+            await autoSave();
+            failWith(401);
+            await autoSave();
+            expect(props.googleDriveSaveDirectStatus).toBe('auth_error');
+        });
+
+        test('is shown for another project, even when it is the same file', async () => {
+            failWith(500);
+            await autoSave();
+            act(() => {
+                replaceWith('B');
+                store.dispatch(setGoogleDriveFile('file-a', 'a.sb3', null));
+            });
+            await wait(2000); // 読み込みの直後の変化は、変更として数えない
+            expect(await autoSave()).toEqual([SAVE_FAILED]);
+            expect(await autoSave()).toEqual([]);
+        });
+
+        test('is shown for another file', async () => {
+            failWith(500);
+            await autoSave();
+            act(() => {
+                store.dispatch(setGoogleDriveFile('file-b', 'b.sb3', null));
+            });
+            expect(await autoSave()).toEqual([SAVE_FAILED]);
+        });
+
+        test('is shown every time the user presses the save, and the auto-save does not repeat it', async () => {
+            failWith(500);
+            await edit();
+            expect(await saveByUser()).toEqual([SAVE_FAILED]);
+            expect(await saveByUser()).toEqual([SAVE_FAILED]);
+            expect(await autoSave()).toEqual([]);
+            expect(await saveByUser()).toEqual([SAVE_FAILED]);
+        });
+
+        test('is shown after a copy that failed: the copy is another file', async () => {
+            failWith(500);
+            googleDriveAPI.uploadFile.mockRejectedValue(httpError(500));
+            await act(async () => {
+                await props.onSaveToGoogleDrive('copy.sb3', null);
+            });
+            expect(alertIds()).toEqual([SAVE_FAILED]);
+            closeAlert();
+            expect(await autoSave()).toEqual([SAVE_FAILED]);
+        });
+
+        test('is shown once more after the save before a move went through and the project stayed', async () => {
+            failWith(500);
+            await autoSave();
+            googleDriveAPI.updateFile.mockResolvedValue({});
+            await edit();
+            await act(async () => {
+                await saveBeforeReplace(vm);
+            });
+            await settle();
+            failWith(500);
+            expect(await autoSave()).toEqual([SAVE_FAILED]);
+        });
+
+        test('is not shown again after the screen is made again (mobile <-> desktop)', async () => {
+            failWith(500);
+            await autoSave();
+            remount();
+            expect(await autoSave()).toEqual([]);
+            expect(writes()).toHaveLength(2);
         });
     });
 

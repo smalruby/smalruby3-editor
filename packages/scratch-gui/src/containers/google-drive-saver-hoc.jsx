@@ -5,6 +5,7 @@ import React from 'react';
 import { injectIntl } from 'react-intl';
 import { connect } from 'react-redux';
 import analytics from '../lib/analytics';
+import { ErrorNotices } from '../lib/error-notices';
 import { googleAuthErrorKind } from '../lib/google-auth-error';
 import { GOOGLE_DRIVE_ALERT, GOOGLE_DRIVE_SAVE_ALERT_IDS, showGoogleDriveError } from '../lib/google-drive-alerts';
 import googleDriveAPI from '../lib/google-drive-api';
@@ -28,12 +29,18 @@ import { getSaveTarget } from '../reducers/save-target';
 // The save before a move waits for the write already on its way at most this long
 const MAX_SENDING_WAIT_MS = 30 * 1000;
 
+// What a failed save is about: another project or another file is told anew (#5953)
+const noticeScope = (mark, fileId) => `${mark ? mark.generation : ''}:${fileId}`;
+
 // The writes of each VM, shared by the two components on the mobile screen (#5854).
 //   sending: the last write to Google Drive (a promise), copying: the copy being saved,
-//   moves: how many times the project was saved before a move
+//   moves: how many times the project was saved before a move,
+//   notices: the failures told and not recovered yet (#5953)
 const driveWrites = new WeakMap();
 const driveWritesOf = (vm) => {
-    if (!driveWrites.has(vm)) driveWrites.set(vm, { sending: null, copying: null, moves: 0 });
+    if (!driveWrites.has(vm)) {
+        driveWrites.set(vm, { sending: null, copying: null, moves: 0, notices: new ErrorNotices() });
+    }
     return driveWrites.get(vm);
 };
 
@@ -232,11 +239,27 @@ const GoogleDriveSaverHOC = function (WrappedComponent, { forMobileGui = false }
         }
 
         /**
-         * Tell the user about a failed save.
+         * Tell the user about a failed save of a copy.
          * @param {*} error - The thrown value.
          */
         showSaveError(error) {
             showGoogleDriveError(error, GOOGLE_DRIVE_ALERT.SAVE_FAILED, this.props.onShowGoogleDriveAlert);
+        }
+
+        /**
+         * Tell the user about a failed save to the file of the project. The
+         * auto-save tells the same failure once until a save goes through; a
+         * save by the user tells it every time (#5953).
+         * @param {*} error - The thrown value.
+         * @param {object} options - The save.
+         * @param {string} options.scope - What noticeScope returned.
+         * @param {boolean} options.byUser - True if the user clicked the save button.
+         */
+        showFileSaveError(error, { scope, byUser }) {
+            const { notices } = driveWritesOf(this.props.vm);
+            showGoogleDriveError(error, GOOGLE_DRIVE_ALERT.SAVE_FAILED, (alertId) =>
+                notices.failed(alertId, { scope, byUser, show: this.props.onShowGoogleDriveAlert }),
+            );
         }
 
         /**
@@ -263,6 +286,7 @@ const GoogleDriveSaverHOC = function (WrappedComponent, { forMobileGui = false }
 
             // Update existing file in Google Drive
             await this.sendFile(fileId, fileName, content);
+            driveWritesOf(this.props.vm).notices.recovered({ scope: noticeScope(decided.mark, fileId) });
             this.props.onCloseGoogleDriveSaveAlerts();
 
             // Mark project as unchanged after successful save, unless it was
@@ -394,6 +418,7 @@ const GoogleDriveSaverHOC = function (WrappedComponent, { forMobileGui = false }
 
             // Set status to saving
             this.setState({ saveDirectStatus: 'saving' });
+            const notice = { scope: noticeScope(decided.mark, fileId), byUser: isUserInitiated };
             const resumeIfChanged = () => this.resumeAutoSaveIfChanged(decided);
 
             try {
@@ -433,7 +458,7 @@ const GoogleDriveSaverHOC = function (WrappedComponent, { forMobileGui = false }
                 if (googleAuthErrorKind(error)) {
                     if (isUserInitiated) {
                         this.setState({ saveDirectStatus: 'idle' }, resumeIfChanged);
-                        this.showSaveError(error);
+                        this.showFileSaveError(error, notice);
                     } else {
                         this.setState({ saveDirectStatus: 'auth_error' }, resumeIfChanged);
                     }
@@ -461,7 +486,7 @@ const GoogleDriveSaverHOC = function (WrappedComponent, { forMobileGui = false }
                             console.error('[GoogleDriveSaver] Re-authentication or retry save failed:', reAuthError);
                             log.error('Failed to re-authenticate or save:', reAuthError);
                             this.setState({ saveDirectStatus: 'idle' }, resumeIfChanged);
-                            this.showSaveError(reAuthError);
+                            this.showFileSaveError(reAuthError, notice);
                         }
                     } else {
                         // Auto-save - don't show auth dialog, just set auth error status
@@ -470,7 +495,7 @@ const GoogleDriveSaverHOC = function (WrappedComponent, { forMobileGui = false }
                 } else {
                     // Regular error - show the alert and reset to idle
                     this.setState({ saveDirectStatus: 'idle' }, resumeIfChanged);
-                    this.showSaveError(error);
+                    this.showFileSaveError(error, notice);
                 }
             }
         }
@@ -535,10 +560,10 @@ const GoogleDriveSaverHOC = function (WrappedComponent, { forMobileGui = false }
             const content = captureContent(this.props.saveProjectSb3);
             // A save that has not been sent yet holds older data
             writes.moves += 1;
-            this.sendCaptured({ content, copying, file, sending: writes.sending });
+            this.sendCaptured({ content, copying, file, mark: decided.mark, sending: writes.sending });
         }
 
-        async sendCaptured({ content, copying, file, sending }) {
+        async sendCaptured({ content, copying, file, mark, sending }) {
             try {
                 const data = await content;
                 // Changes made while a copy is uploaded belong to the copy
@@ -550,6 +575,7 @@ const GoogleDriveSaverHOC = function (WrappedComponent, { forMobileGui = false }
                     new Promise((resolve) => setTimeout(resolve, MAX_SENDING_WAIT_MS)),
                 ]);
                 await this.sendFile(target.fileId, target.fileName, data);
+                driveWritesOf(this.props.vm).notices.recovered({ scope: noticeScope(mark, target.fileId) });
                 this.props.onCloseGoogleDriveSaveAlerts();
             } catch (error) {
                 log.error('Failed to save project to Google Drive before the move:', error);
