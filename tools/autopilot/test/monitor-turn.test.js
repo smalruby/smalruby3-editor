@@ -3,7 +3,8 @@
 const { test } = require('node:test');
 const assert = require('node:assert');
 const { flowModel } = require('../src/monitor-flow');
-const { inboxModel, itemSem } = require('../src/monitor-inbox');
+const { inboxModel } = require('../src/monitor-inbox');
+const { turnsOf } = require('./board-turns-helper');
 const { forYouModel } = require('../src/human-action');
 const { deskModel, deskAiCount } = require('../src/monitor-desk');
 const { designBlocks } = require('../src/epic-design-gate');
@@ -92,7 +93,7 @@ test('合意の行が無い Backlog の EPIC は、作り終わっていても�
     assert.deepStrictEqual([m.desk.count, m.card(5040).stage, m.card(5040).who], [0, 0, 'wait']);
     const w = m.fy.sections.flatMap((s) => s.rows)[0];
     assert.strictEqual(w.kept.button, '確認ページを開く', '⋯ から使えるまま');
-    assert.deepStrictEqual(itemSem(m.its[0], []), { key: 'idle', label: '設計待ち' });
+    assert.deepStrictEqual([turnsOf(m.its)[5040].key, turnsOf(m.its)[5040].label], ['idle', '設計待ち']);
     // 子が人間の番なら、子の行は残す
     const k = show([E(5040, { status: 'Backlog', agreed: false }), K(51, 5040)]);
     assert.deepStrictEqual(k.rows.map((r) => r.issue), [51]);
@@ -109,8 +110,8 @@ test('マージ済みで開いたままの EPIC は、確かめ中の印が残�
 
 test('表の札と、AI が進めている数にも、印が効く（D35）', () => {
     const it = E(3, { turn: turn('fixing') });
-    assert.deepStrictEqual(itemSem(it, []), { key: 'ai', label: 'AI が直し中' });
-    assert.strictEqual(itemSem(E(3, { turn: turn('asking') }), []).key, 'human');
+    assert.deepStrictEqual([turnsOf([it])[3].key, turnsOf([it])[3].now], ['ai', 'AI が直し中']);
+    assert.strictEqual(turnsOf([E(3, { turn: turn('asking', { url: ASK }) })])[3].key, 'human');
     assert.deepStrictEqual(deskAiCount([it]), { epics: 1, small: 0 });
     assert.deepStrictEqual(deskAiCount([E(3)]), { epics: 0, small: 0 });
 });

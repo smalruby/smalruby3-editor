@@ -14,7 +14,7 @@
 
 /**
  * 1 件の item で人間がすること（純粋関数）。kind は次のどれか:
- * check（確かめる）/ answer（答える）/ go（ゴーサイン）/ decompose（分解を始めるか決める）/
+ * check（確かめる）/ answer（答える）/ go（返事）/ decompose（分解を始めるか決める）/
  * hand（人間の作業）/ start（🙋 なしの Backlog の Issue。AI に始めてもらえる・#3167）/ idle（人間の番ではない）。
  * 終端（Close / Done）・Icebox は null。
  *
@@ -106,8 +106,8 @@ function humanAction(it, ctx) {
             + (it.kind === 'Task' ? '予定を見る（Kind=Task）' : ' AI が始める'));
     }
     // 🙋 が付いていても、依存が解けるまでは人間の番にしない（#2970）。待っている番号は daemon が waitingOn に載せる。
-    // daemon の理由（waitReason）があればそれに従う（レビューなどの 🙋 に古い ⏳ が残っていても人間の番のまま。
-    // monitor-inbox.js の itemSem と同じ）。理由の無い古い daemon では ⏳ を見る
+    // daemon の理由（waitReason）があればそれに従う（レビューなどの 🙋 に古い ⏳ が残っていても人間の番のまま）。
+    // 理由の無い古い daemon では ⏳ を見る
     const depWaiting = it.waitReason ? it.waitReason === 'waiting' : Boolean(it.waiting || labels.indexOf('⏳ waiting') >= 0);
     if (depWaiting) {
         const on = (it.waitingOn || []).map((n) => '#' + n).join('・');
@@ -170,6 +170,9 @@ function humanAction(it, ctx) {
             'undo-handover', null, [it.issue]));
     }
     if (ai === 'Release Check' && it.hitl) {
+        // 確認のあいだに直しの子が増えることがある。残りがあれば「全部」と言わない（#6060）
+        const kidsIn = !sub.total ? '' : sub.completed >= sub.total ? '子は全部 topic に入りました（' + sub.completed + '/' + sub.total + ' 済み）。'
+            : '子は ' + (sub.completed || 0) + '/' + sub.total + ' 済み。';
         const conflicted = conflictRow();
         if (conflicted) return conflicted;
         const pr = prUrl ? 'PR #' + openPr.number : 'topic → develop の PR';
@@ -191,14 +194,14 @@ function humanAction(it, ctx) {
         // 答えを送ったあとの「AI に渡す」は、行の 2 つ目のボタン（secondary）にも出す（#3267。⋯ の項目と同じ 🙋 を外す操作）
         if (it.releasePageUrl) {
             return Object.assign(phase('final-check', r('check', '確認ページを開く', 'プレビューと確認の観点・決定待ちを 1 枚で見て、答えを送る（別タブ）',
-                askedNote + '子は全部 topic に入りました（' + (sub.completed || 0) + '/' + (sub.total || 0) + ' 済み）。確認ページで ' + pr + ' のプレビューを確かめて答えてください',
+                askedNote + kidsIn + '確認ページで ' + pr + ' のプレビューを確かめて答えてください',
                 'open', it.releasePageUrl)), {
                 secondary: { button: '答えを AI に渡す', act: 'delegate', targets: [it.issue],
                     happens: '🙋 を外す。AI が確認ページで送った答えを読んで先へ進める（答えを送ってから押す）' },
             });
         }
         return phase('final-check', r('check', '確認ページを開く', 'プレビューと ' + pr + ' を開き、確認の結果を書く欄を出す。結果は「確認の結果を書く」か PR のレビューで AI に返す',
-            askedNote + '子は全部 topic に入りました（' + (sub.completed || 0) + '/' + (sub.total || 0) + ' 済み）。確認ページで答えてください', 'release', it.previewUrl || prUrl));
+            askedNote + kidsIn + '確認ページで答えてください', 'release', it.previewUrl || prUrl));
     }
     // 分解案の確認待ち（#2768）: decompose が分解案をコメントに書き、In Progress / Decomposing のまま 🙋 で待つ。
     // Kind=EPIC は 🧭 tracker と見えるので、分解済みより先に見分けて人間の番のゴーサインにする（材料はボードの値だけ）。
@@ -210,7 +213,7 @@ function humanAction(it, ctx) {
     if (s === 'In Progress' && ai === 'Decomposing' && it.hitl) {
         return Object.assign(r('go', '分解案で進める',
             delegateOk ? '🙋 を外す。AI が分解案のとおりに sub-issue を作る' : 'Issue を開く。分解案を読んで、よければ GitHub で 🙋 を外す',
-            'AI が分解案をコメントに書いた。読んでよければゴーサイン（直してほしいときはコメントしてから）',
+            'AI が分解案をコメントに書いた。読んでよければ返事を（直してほしいときはコメントしてから）',
             delegateOk ? 'delegate' : 'open', delegateOk ? null : issueUrl, delegateOk ? [it.issue] : []), { proposalUrl: issueUrl });
     }
     // リリース確認の区切り（#4353）: 分解済みの EPIC でも、🙋 の付いた継続待ちは「続きを始めてもらう」（planDelegate が受ける）。
@@ -218,7 +221,7 @@ function humanAction(it, ctx) {
     // planDelegate が受けず、「時間切れで区切った」と案内すると止まった理由（上限）を読まずに済ませてしまう
     if (s === 'In Progress' && ai === 'Awaiting Continuation' && it.hitl && decomposed) {
         return phase('final-check', r('go', '続きを始めてもらう', '🙋 を外す。AI がリリース確認を続きから進める',
-            'リリース確認を時間切れで区切った。続けてよいかのゴーサイン待ち',
+            'リリース確認を時間切れで区切った。続けてよいかの返事待ち',
             delegateOk ? 'delegate' : 'open', delegateOk ? null : issueUrl, delegateOk ? [it.issue] : []));
     }
     // Backlog に置いた分解済みの EPIC（フォローアップの EPIC・止めた EPIC）は、始める時期を人間が決める。
@@ -243,7 +246,7 @@ function humanAction(it, ctx) {
             const to = infra.length === 0 ? '' : infra.length === go.length ? '（🧱 infra なので develop 宛ての PR）' : '（🧱 infra の ' + infra.join('・') + ' は develop 宛ての PR）';
             return phase('before-delegate', r('go', 'この EPIC を AI に任せる',
                 '子 ' + go.length + ' 件（' + nums + '）の 🙋 を外す。AI が順に実装して topic にマージし' + to + '、最後の確認だけあなたに返します',
-                askedNote + '子 ' + go.length + ' 件があなたのゴーサイン待ち（' + done + ' 済み）。任せると最後の確認まで AI が進めます。' + decisions,
+                askedNote + '子 ' + go.length + ' 件があなたの返事待ち（' + done + ' 済み）。任せると最後の確認まで AI が進めます。' + decisions,
                 'delegate', null, go.map((k) => k.issue)));
         }
         if (sub.total > 0 && sub.completed >= sub.total) {
@@ -280,7 +283,7 @@ function humanAction(it, ctx) {
             .map((k) => ({ k, a: humanAction(k, path.indexOf(k.issue) >= 0 ? { running, questions, repoUrl: repo }
                 : { kids: kidsOf[k.issue] || [], kidsOf, path, running, questions, repoUrl: repo }) }));
         const nestedWhat = (a, k) => (a.epicPhase === 'final-check' ? 'リリース確認'
-            : a.kind === 'answer' ? '質問への答え' : a.kind === 'go' ? 'ゴーサイン' : a.kind === 'decompose' ? (k.designBlock ? '設計' : '分解の判断') : '確認');
+            : a.kind === 'answer' ? '質問への答え' : a.kind === 'go' ? '始めてよいかの返事' : a.kind === 'decompose' ? (k.designBlock ? '設計' : '分解の判断') : '確認');
         const nestedHuman = nested.filter((x) => x.a && x.a.kind !== 'idle').sort((a, b) => a.k.issue - b.k.issue)
             .map((x) => '#' + x.k.issue + '（入れ子の EPIC）の' + nestedWhat(x.a, x.k));
         const nestedNote = nestedHuman.length ? nestedHuman.join('・') + 'が人間の番（その行で）。' : '';
@@ -340,7 +343,7 @@ function humanAction(it, ctx) {
         return r('answer', '答える', 'Issue を開く。AI の質問にコメントで答え、🙋 を外すと AI が続ける', '要件の相談中。あなたの答え待ち', 'open', issueUrl);
     }
     if (ai === 'Awaiting Continuation') {
-        return r('go', '続きを始めてもらう', '🙋 を外す。AI が残りの作業を続ける', '時間切れで区切った。続けてよいかのゴーサイン待ち',
+        return r('go', '続きを始めてもらう', '🙋 を外す。AI が残りの作業を続ける', '時間切れで区切った。続けてよいかの返事待ち',
             delegateOk ? 'delegate' : 'open', delegateOk ? null : issueUrl, delegateOk ? [it.issue] : []);
     }
     // 設計がまだの EPIC と、まだ始めていないその子（#6029）。設計の順番を待つものなので、人間の番に数えない
@@ -373,7 +376,7 @@ function humanAction(it, ctx) {
     if (s === 'Sprint Backlog' && it.hitl && !(it.delegate && it.delegate.ok === false)) {
         const to = parent != null && !isInfra(it) ? 'topic 宛て' : 'develop 宛て';
         return r('go', '実装を始めてもらう', '🙋 を外す。AI が実装して ' + to + 'の PR を作る',
-            (parent != null ? '' : 'EPIC に属さない。') + '着手してよいかのゴーサイン待ち', 'delegate', null, [it.issue]);
+            (parent != null ? '' : 'EPIC に属さない。') + '始めてよいかの返事待ち', 'delegate', null, [it.issue]);
     }
     if (it.hitl && delegateOk) {
         return r('go', '先へ進めてもらう', '🙋 を外す。AI が次の作業（' + (it.delegate.nextPhase || '次のフェーズ') + '）を始める',
@@ -472,7 +475,7 @@ function forYouModel(board, opts) {
     const SECTIONS = [
         { kind: 'check', verb: '確かめる', why: 'できたものを、プレビューや PR で見て OK / NG を返す' },
         { kind: 'answer', verb: '答える', why: 'AI の質問・相談への答えを待っている' },
-        { kind: 'go', verb: 'ゴーサインを出す', why: '作業の中身は決まっている。始めてよいかだけを決める' },
+        { kind: 'go', verb: '返事をする', why: '作業の中身は決まっている。始めてよいかだけを決める' },
         { kind: 'decompose', verb: '分解を始めるか決める', why: 'まだ分けていない EPIC。始めると AI が sub-issue に分ける' },
         { kind: 'hand', verb: '人間の作業', why: 'AI にはできない作業。済んだら閉じる' },
         { kind: 'handed', verb: 'AI に渡した', why: '答えは届いている。AI が続きを始めるまでは取り消せる' },

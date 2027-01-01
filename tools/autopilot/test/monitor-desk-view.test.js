@@ -7,6 +7,7 @@ const assert = require('node:assert');
 const vm = require('node:vm');
 const { MONITOR_HTML } = require('../src/monitor');
 const { scriptOf } = require('./helpers/page-script');
+const { groupItemsByEpic } = require('../src/epic-summary');
 
 const script = scriptOf(MONITOR_HTML);
 const EVIL = '<img src=x onerror=alert(1)>';
@@ -30,8 +31,8 @@ function page({ store = {}, visible = true, blocked, fetch = async () => { throw
     vm.runInContext(script.slice(0, script.indexOf('// ---- イベント ----'))
         + '\nthis.api = { render: (d) => { lastBoard = d; renderInbox(d); }, tasks: (t) => { lastTasks = t; }, learn: (l) => { lastLearn = l; },'
         + ' blocked: (b) => { deskBlocked = b; }, open: (n) => { openQuestion = n; }, offline: (x) => { deskOffline = x; }, find: findForYou, setAside, settleAside,'
-        + ' last: () => lastDesk }; toast = () => {};', ctx);
-    return { ...ctx.api, store, html: () => el('inbox-wait').innerHTML, head: () => el('inboxcount').innerHTML, note: () => el('desknote') };
+        + ' last: () => lastDesk, table: (d) => { lastBoard = d; for (const g of d.epicGroups) openGroups.add(g.key); renderInbox(d); renderBoard(d); } }; toast = () => {};', ctx);
+    return { ...ctx.api, rows: () => el('rows').innerHTML, store, html: () => el('inbox-wait').innerHTML, head: () => el('inboxcount').innerHTML, note: () => el('desknote') };
 }
 const item = (issue, o = {}) => ({ issue, title: `題 ${issue}`, status: 'Sprint Backlog', kind: 'Issue', hitl: true, waitReason: 'go', labels: [], prs: [], ...o });
 const board = (items, o = {}) => ({ updatedAt: new Date(2027, 0, 1, 10, 0).getTime(), items, running: [], monitorQuestions: [], ...o });
@@ -164,4 +165,24 @@ test('押したらすぐ動き、画面で見ていた用だけを送る。古�
     await p.setAside('1', true);
     p.render(withAside(items));
     assert.strictEqual(p.last().next.issue, 1, '断られたら元に戻す');
+});
+
+/** 表の「いま」の列の、行ごとの文と種類 */
+const nowOf = (html) => html.split('<tr ').slice(1).map((tr) => {
+    const cell = tr.slice(tr.indexOf('<td class="now">'));
+    return [/class="nowc c-(\w+)/.exec(cell)[1], /<span class="t">([\s\S]*?)<\/span><\/span><\/td>/.exec(cell)[1].replace(/<[^>]+>/g, '')];
+});
+
+test('表（#6060）: 人間の番の行に「着手待ち」「見守り」と出さず、作業机と同じ言葉にする', () => {
+    const p = page();
+    const items = [item(1, { delegate: { ok: true } }), item(2, { delegate: { ok: true }, subIssues: { total: 1, completed: 0 } }), item(3, { status: 'Review', waitReason: 'review' })];
+    p.table(board(items, { epicGroups: groupItemsByEpic(items, { now: 0 }) }));
+    assert.deepStrictEqual(nowOf(p.rows()).slice(1), [['human', '人間: 始めてよいかの返事待ち'], ['human', '人間: 始めてよいかの返事待ち'], ['human', '人間: レビュー']]);
+});
+
+test('表（#6060）: 決定待ちだけのまとまりは、EPIC が板に無くても「人間:」と言わない', () => {
+    const p = page();
+    const items = [item(1, { hitl: false, waitReason: null, parent: { number: 99, title: '板に無い EPIC' } })];
+    p.table(board(items, { epicGroups: groupItemsByEpic(items, { now: 0, decisionsByEpic: { 99: 2 } }) }));
+    assert.deepStrictEqual(nowOf(p.rows())[0], ['idle', '決定待ち 2 件']);
 });

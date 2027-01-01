@@ -13,6 +13,11 @@ test('boardNow: 自動は 人間待ち → 動いている → 依存待ち → 
     assert.deepStrictEqual(boardNow(Object.assign({}, all, { human: null }), 'auto'), { kind: 'run', text: 'review · 6 分' });
     assert.deepStrictEqual(boardNow({ waitingOn: [2867, 2868], next: 'Sprint Backlog' }, 'auto'), { kind: 'wait', text: '#2867・#2868 のあと' });
     assert.deepStrictEqual(boardNow({ next: '残り 3 件', eta: '18:30 ごろ' }, 'auto'), { kind: 'next', text: '残り 3 件 · 18:30 ごろ' });
+    // 作業机・流れと同じ一言（#6060）は、動いているもの（何分か）の次
+    assert.deepStrictEqual(boardNow({ turn: 'AI が確かめ中', waitingOn: [1], next: 'x' }, 'auto'), { kind: 'turn', text: 'AI が確かめ中' });
+    assert.strictEqual(boardNow({ turn: 'AI が作っています（1 / 4）', eta: '18:30 ごろ' }, 'auto').text, 'AI が作っています（1 / 4） · 18:30 ごろ');
+    assert.strictEqual(boardNow({ turn: 'x', phase: 'review' }, 'auto').kind, 'run');
+    assert.deepStrictEqual(boardNow({ turn: 'x' }, 'wait'), { kind: 'none', text: '—' });
     assert.deepStrictEqual(boardNow({ status: 'Sprint Backlog' }, 'auto'), { kind: 'status', text: 'Sprint Backlog' });
     assert.deepStrictEqual(boardNow({}, 'auto'), { kind: 'none', text: '—' });
 });

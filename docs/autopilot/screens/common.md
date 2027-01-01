@@ -86,9 +86,9 @@ data-testid は `title-tip`。
 
 ## 判断の置き場
 
-意味の色・作業机の組み立て・Issues の行の絞り込み・答えの組み立て・数字キーは
-`src/monitor-inbox.js` の純粋関数（`itemSem` / `epicSem` / `inboxModel` / `boardRows` / `recommendedAnswers` /
-`chosenAnswers` / `digitTarget` / `isInboxToggleKey`）、仕切りの幅と「時点」の文は `src/monitor-split.js`（`clampDeskFrac` /
+作業机の組み立て・Issues の行の絞り込み・答えの組み立て・数字キーは
+`src/monitor-inbox.js` の純粋関数（`inboxModel` / `boardRows` / `recommendedAnswers` /
+`chosenAnswers` / `digitTarget` / `isInboxToggleKey`）、表の行がだれの番かは `src/monitor-board.js`（`boardTurns`。作業机と流れの結果から写す）、仕切りの幅と「時点」の文は `src/monitor-split.js`（`clampDeskFrac` /
 `parseDeskFrac` / `deskDragPlan` / `deskKeyPlan` / `freshnessMark` / `freshSpinPlan`）で、`phases.js` の `splitLaterBoard` などと同じく `fn.toString()` でページに埋め込む
 （二重定義しない）。
 

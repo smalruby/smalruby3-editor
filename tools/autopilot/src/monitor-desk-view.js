@@ -48,6 +48,7 @@ let openQuestion = null;   // いま開いている質問の Issue
 let lastQuestionsHtml = ''; // 前に描いた作業机。中身が変わらなければ描き直さない（'' にすると必ず描き直す）
 let lastInbox = { questions: [], assists: [], answered: [], learn: [], waits: [] };
 let lastDesk = { next: null, after: [], hosting: [], handed: [], answered: [], notYet: [], design: [], idle: [], start: [], small: [], aside: [], blocked: 0, count: 0, total: 0 };
+let lastDeskAll = lastDesk; // 探す欄で絞る前の作業机。右の表が、だれの番かを見る（#6060）
 let deskBlocked = window.__apBlocked || []; // 止まっている worker（blocked-panel.js が ap-blocked で知らせる）
 let deskOffline = false;   // daemon につながらない
 let fyConfirm = null;      // 「これを行います」と確かめている行の Issue
@@ -234,8 +235,10 @@ function renderInbox(d) {
   const items = (d.items || []).map((it) => Object.assign({}, it, { later: effectiveLater(it, laterPending) }));
   const withLater = Object.assign({}, d, { items });
   lastInbox = inboxModel(withLater, lastLearn);
-  const m = deskModel({ board: withLater, inbox: lastInbox, forYou: forYouModel(withLater, { repoUrl, now: Date.now() }),
-    blocked: deskBlocked, tasks: lastTasks, today: deskToday(), query: findQuery(), aside: asideList(d) });
+  const desk = { board: withLater, inbox: lastInbox, forYou: forYouModel(withLater, { repoUrl, now: Date.now() }),
+    blocked: deskBlocked, tasks: lastTasks, today: deskToday(), query: findQuery(), aside: asideList(d) };
+  const m = deskModel(desk);
+  lastDeskAll = m.filtered ? deskModel(Object.assign({}, desk, { query: '' })) : m;
   const small = smallModel({ board: withLater, desk: m, blocked: deskBlocked, today: deskToday(), query: findQuery() });
   m.small = small.rows;
   m.idle = small.idle;
