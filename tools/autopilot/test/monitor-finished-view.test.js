@@ -66,3 +66,24 @@ test('見た日: 見えている画面に出した済みだけを、1 回だけ�
     await new Promise(setImmediate);
     assert.deepStrictEqual([hidden.posts, table.posts, closed.posts], [[], [`/finished/seen?issues=2&date=${p.today()}`], []]);
 });
+
+test('見た日: 板をまだ読めず流れを出していないあいだの EPIC は、見たことにしない（D3・D26）', async () => {
+    const done = [fin(1, { size: 'epic', doneAt: Date.now() })];
+    const p = page();
+    p.render({ ...board(done), updatedAt: null });
+    await new Promise(setImmediate);
+    assert.ok(!p.flow().includes('data-issue="1"'));
+    assert.deepStrictEqual(p.posts, []);
+    p.render(board(done));
+    await new Promise(setImmediate);
+    assert.strictEqual(p.posts.length, 1);
+});
+
+test('見た日: 開き直してもう一度済んだものは、同じ画面でも送り直す', async () => {
+    const p = page();
+    p.render(board([fin(2, { doneAt: Date.now() - 60000 })]));
+    await new Promise(setImmediate);
+    p.render(board([fin(2, { pr: 95, doneAt: Date.now() })]));
+    await new Promise(setImmediate);
+    assert.strictEqual(p.posts.length, 2);
+});

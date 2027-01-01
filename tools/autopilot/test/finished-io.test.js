@@ -29,7 +29,7 @@ function world(o = {}) {
     w.deps = {
         env, token: 't',
         getBoardEnrichment: call('enrich', async () => w.enrich), listHeadPrs: call('head', async () => w.headPrs || []),
-        getMergedPr: call('pr', async (r, n) => (w.merged[n] ? { base: 'develop', changedFiles: w.files.length, ...w.merged[n] } : null)),
+        getMergedPr: call('pr', async (r, n) => (w.merged[n] ? { changedFiles: w.files.length, ...w.merged[n] } : null)),
         listPrFiles: call('files', async () => w.files),
         listDeployRuns: call('runs', async () => w.runs), listRunJobs: call('jobs', async (r, id) => w.jobs[id]), isCommitIn: call('in', async () => w.contains),
         siteFileTest: async () => (f) => !f.startsWith('docs/') && !f.startsWith('infra/'),
@@ -132,8 +132,8 @@ test('板の読み直しのあとに追いかけ、GET /board に載る', async 
 test('project: 読む口は REST の単発で、要る所だけを受ける', async () => {
     const seen = [];
     const gh = (out) => async (args, o) => { seen.push([args.join(' '), o.caller]); return out; };
-    assert.deepStrictEqual(await project.getMergedPr('o/r', 9, 't', { gh: gh('{"merged_at":"2027-01-01T00:00:00Z","merge_commit_sha":"abc","base":"develop","changed_files":2}') }),
-        { sha: 'abc', mergedAt: Date.parse('2027-01-01T00:00:00Z'), base: 'develop', changedFiles: 2 });
+    assert.deepStrictEqual(await project.getMergedPr('o/r', 9, 't', { gh: gh('{"merged_at":"2027-01-01T00:00:00Z","merge_commit_sha":"abc","changed_files":2}') }),
+        { sha: 'abc', mergedAt: Date.parse('2027-01-01T00:00:00Z'), changedFiles: 2 });
     assert.strictEqual(await project.getMergedPr('o/r', 9, 't', { gh: gh('{"merged_at":null}') }), null);
     assert.deepStrictEqual(await project.listPrFiles('o/r', 9, 't', { gh: gh('a.js\nb.js\n') }), ['a.js', 'b.js']);
     const r = await project.listDeployRuns('o/r', 'ci-cd.yml', 't', { gh: gh('[{"id":1,"attempt":1,"sha":"a","event":"push","status":"completed","createdAt":"2027-01-01T00:00:00Z"}]') });

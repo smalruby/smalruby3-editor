@@ -22,7 +22,7 @@ const SITE_UPLOAD_STEP = 'Upload to the S3 site bucket';
 const INFRA_WORKFLOW = 'deploy-infra-stg.yml';
 /** この日数より前に閉じた・マージしたものは載せない（daemon が止まっていた週末の分は拾う） */
 const LOOK_BACK_DAYS = 7;
-/** 済んで見てから、記録を残す日数。画面で出すのは 7 日分（端の日を、画面の時計のずれで欠かさない） */
+/** 済んでから、記録を残す日数（見ていないあいだと、見た日のうちは、過ぎても残す）。画面で出すのは 7 日分（端の日を、画面の時計のずれで欠かさない） */
 const KEEP_DAYS = 9;
 /** 本番に出ないまま、これだけたったら追うのをやめる（出なかった topic などを、いつまでも読み続けない） */
 const WAIT_MAX_DAYS = 30;
@@ -132,7 +132,10 @@ function reconcileFinished(store, items, { now, itemsAt = now }) {
     for (const [n, e] of Object.entries(store.items)) {
         const it = byIssue.get(Number(n));
         if (it && !TERMINAL_STATUSES.has(it.status) && itemsAt > (e.addedAt || 0) + 2 * SLACK_MS) { out.counted[n] = e.pr; continue; }
-        if (!e.doneAt ? e.mergedAt && now - e.mergedAt > WAIT_MAX_DAYS * DAY_MS : e.seenOn && now - e.doneAt > KEEP_DAYS * DAY_MS) {
+        // 長く見ていなかった済みは、見た日が終わるまで残す。日が終わるのは画面の時計なので、2 日の幅をみる
+        const old = e.doneAt ? e.seenOn && now - e.doneAt > KEEP_DAYS * DAY_MS && now - Date.parse(`${e.seenOn}T12:00:00Z`) > 2 * DAY_MS
+            : e.mergedAt && now - e.mergedAt > WAIT_MAX_DAYS * DAY_MS;
+        if (old) {
             if (it) out.checked[n] = checkedKey(it);
             continue;
         }

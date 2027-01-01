@@ -95,6 +95,13 @@ test('開き直したら済みから外し、数えた PR を覚える（D25・D
     assert.deepStrictEqual(Object.keys(reconcileFinished(just, [item(1, { status: 'In Progress' })], { now: T + HOUR, itemsAt: T - 1 }).items), ['1']);
 });
 
+test('長く見ていなかった済みも、見た日の終わりまでは捨てない（D3）', () => {
+    const late = T + 20 * DAY; // 2027-01-21 に初めて見た
+    const store = { items: { 1: entry(1, { doneAt: T, seenOn: '2027-01-21' }) }, checked: {}, counted: {} };
+    assert.deepStrictEqual(Object.keys(reconcileFinished(store, [], { now: late + HOUR }).items), ['1']);
+    assert.deepStrictEqual(Object.keys(reconcileFinished(store, [], { now: late + 3 * DAY }).items), []);
+});
+
 test('見た日: 済みのものに 1 回だけ付く。日付の形・今日と離れた日は受けない', () => {
     const store = { items: { 1: entry(1, { doneAt: T }), 2: entry(2), 3: entry(3, { doneAt: T, seenOn: '2026-12-31' }) } };
     const r = markSeen(store, [1, 2, 3, 99], '2027-01-01', T);

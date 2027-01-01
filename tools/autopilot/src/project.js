@@ -1436,13 +1436,13 @@ async function listHeadPrs(repo, issueNumber, token, deps = {}) {
 
 /**
  * マージ済みの PR の、マージの commit と時刻（#6031・REST 1 回）。マージされていなければ null。
- * @returns {Promise<{sha:string, mergedAt:number, base:string, changedFiles:number}|null>}
+ * @returns {Promise<{sha:string, mergedAt:number, changedFiles:number}|null>}
  */
 async function getMergedPr(repo, number, token, deps = {}) {
     const out = JSON.parse(await (deps.gh || gh)(['api', `repos/${repo}/pulls/${number}`, '--jq',
-        '{merged_at, merge_commit_sha, base: .base.ref, changed_files}'], { token, caller: 'getMergedPr' }));
+        '{merged_at, merge_commit_sha, changed_files}'], { token, caller: 'getMergedPr' }));
     if (!out.merged_at || !out.merge_commit_sha) return null;
-    return { sha: out.merge_commit_sha, mergedAt: Date.parse(out.merged_at), base: out.base, changedFiles: out.changed_files || 0 };
+    return { sha: out.merge_commit_sha, mergedAt: Date.parse(out.merged_at), changedFiles: out.changed_files || 0 };
 }
 
 /** PR が変えたファイル（#6031）。名前を変えたものは前の名前も入れる。GitHub は 3000 件までしか返さない */

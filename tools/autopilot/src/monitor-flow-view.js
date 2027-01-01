@@ -79,17 +79,19 @@ function flowHtml(d) {
   }).join('') + '</div>';
 }
 // 済みを、見えている画面で出したら、見た日を daemon に残す（D3・#6031）。たたんだ欄・閉じた作業机・表を出しているあいだは、見たことにしない
-const seenSent = new Set();
+const seenSent = new Set(); // 開き直してもう一度済んだものは、別に送る
+const seenKey = (f) => f.issue + ':' + f.doneAt;
 function markFinishedSeen(d, shown) {
   if (document.visibilityState !== 'visible' || deskOffline || busyOps.has('finished/seen')) return;
   const today = deskToday();
+  const read = deskReadNote(d, deskOffline);
+  const flow = shown === 'flow' && !(read && read.blind); // 板をまだ読めていないあいだは、流れを選んでいてもカードは出ない
   const small = deskFolds.small !== false && (inboxOpen || !wideLayout()) && !String(findQuery() || '').trim();
-  const issues = finishedRows(d, today).filter((f) => f.view.state === 'done' && !f.seenOn && !seenSent.has(f.issue)
-    && (f.size === 'epic' ? shown === 'flow' : small)).map((f) => f.issue);
-  if (!issues.length) return;
-  for (const n of issues) seenSent.add(n); // 送れなかったら、5 秒ごとではなく 5 分おいて送り直す
-  runOp({ op: 'finished/seen', query: { issues: issues.join(','), date: today }, body: {}, ok: () => null, err: () => null,
-    onErr: () => setTimeout(() => { for (const n of issues) seenSent.delete(n); }, 300000) });
+  const rows = finishedRows(d, today).filter((f) => f.view.state === 'done' && !f.seenOn && !seenSent.has(seenKey(f)) && (f.size === 'epic' ? flow : small));
+  if (!rows.length) return;
+  for (const f of rows) seenSent.add(seenKey(f)); // 送れなかったら、5 秒ごとではなく 5 分おいて送り直す
+  runOp({ op: 'finished/seen', query: { issues: rows.map((f) => f.issue).join(','), date: today }, body: {}, ok: () => null, err: () => null,
+    onErr: () => setTimeout(() => { for (const f of rows) seenSent.delete(seenKey(f)); }, 300000) });
 }
 function renderRight(d) {
   const shown = shownRight();
