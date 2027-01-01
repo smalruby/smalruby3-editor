@@ -2004,6 +2004,21 @@ describe('TeacherAssignmentBoard — 標準課題 (#3036)', () => {
         delete global.fetch;
     });
 
+    test('「確かめること」 says which session of the unit the assignment is (#6001)', async () => {
+        renderStream({
+            classrooms: [
+                classroom({
+                    assignmentName: '入力と出力',
+                    standardSource: { id: 'chat-input-output', version: '0.1.1' },
+                    unreturnedCount: 3,
+                }),
+            ],
+        });
+        await waitFor(() =>
+            expect(byTestId('classroom-board-check-unreturned-c1')).toHaveTextContent('Session 2: 入力と出力'),
+        );
+    });
+
     test('「標準課題」 sits after「レッスン」 only when the board can create from it', () => {
         renderBoard();
         openCreateMenu();

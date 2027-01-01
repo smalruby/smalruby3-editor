@@ -7,6 +7,8 @@
 //
 //   node tools/playwright-verify/on-preview.mjs --pr <PR> tools/playwright-verify/verify-classroom-stream-check.mjs
 //   LOCALE=en node ...      # English
+//   CARDS_ONLY=1 node ...   # only the requests and the words of today's card, to compare two builds
+//                           # (the states of posting need Google: verify-classroom-today.mjs)
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -15,7 +17,8 @@ import { fileURLToPath } from 'node:url';
 const BASE = process.env.BASE || 'http://localhost:8601';
 const SHOT_DIR = process.env.SHOT_DIR || resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', 'tmp');
 const LOCALE = process.env.LOCALE || 'ja';
-const COUNT_ONLY = process.env.COUNT_ONLY === '1'; // only the requests: also works on a build from before #6001
+// Only the requests, and the words of today's card in each of its states: also works on another build, to compare.
+const CARDS_ONLY = process.env.CARDS_ONLY === '1';
 mkdirSync(SHOT_DIR, { recursive: true });
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -54,6 +57,10 @@ const SETS = {
     unknown: [row('c1', { sortDate: iso(0) }), row('c2', { unreturnedCount: undefined })],
     undecided: [row('c1', { lessonDateUndecided: true, assignmentName: LONG })],
     empty: [],
+    expired: [row('c1', { expiresAt: iso(-1) })],
+    previous: [row('c1', { sortDate: iso(-2) })],
+    next: [row('c1', { sortDate: iso(-7) }), row('c2', { lessonDateUndecided: true })],
+    last: [row('c1', { sortDate: iso(-7), topic: 'T' })],
 };
 let set = 'full';
 
@@ -77,9 +84,20 @@ const answer = (json) => (r) => {
 };
 await page.route((url) => /classroom/.test(url.host), answer({}));
 await page.route('**/notifications', answer({ notifications: [], unreadCount: 0 }));
-await page.route('**/classroom-groups', answer({
-    groups: [{ groupId: 'g1', name: '技術', year: 2026, section: '2年1組', studentCount: 40, status: 'active', schemaVersion: 2, topics: [] }],
-}));
+await page.route('**/classroom-groups', answer(() => ({
+    groups: [
+        {
+            groupId: 'g1',
+            name: '技術',
+            year: 2026,
+            section: '2年1組',
+            studentCount: 40,
+            status: 'active',
+            schemaVersion: 2,
+            topics: ['T'],
+        },
+    ],
+})));
 await page.route('**/classroom-groups/migrate', answer({ migrated: 0 }));
 await page.route('**/classrooms?**', answer(() => ({ classrooms: SETS[set] })));
 await page.route(/\/classrooms\/c\d$/, answer((r) => SETS[set].find((c) => r.request().url().endsWith(c.classroomId)) || {}));
@@ -120,7 +138,8 @@ const layout = () =>
         const card = q(cardId);
         const overlaps = [...card.querySelectorAll('li button')].filter((b) => {
             const [chip, name] = [...b.children].map((c) => c.getBoundingClientRect());
-            return chip.right > name.left || name.right > b.getBoundingClientRect().right + 1 || name.width < 80;
+            const cut = b.children[1].scrollWidth > b.children[1].clientWidth;
+            return chip.right > name.left || name.right > b.getBoundingClientRect().right + 1 || (cut && name.width < 120);
         }).length;
         const board = q('classroom-board');
         const record = q('classroom-board-stream');
@@ -131,7 +150,10 @@ const layout = () =>
             today: box('classroom-board-current'),
             record: box('classroom-board-stream'),
             overlaps,
-            sideways: [...board.querySelectorAll('*')].filter((el) => el.getBoundingClientRect().right > innerWidth + 1).length,
+            // Scrolls sideways (the text cut with「…」does not).
+            sideways: [board, ...board.querySelectorAll('*')].filter(
+                (el) => el.scrollWidth > el.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(el).overflowX),
+            ).length,
             mainBottom: main && Math.round(main.getBoundingClientRect().bottom),
             board: `${board.scrollHeight}/${board.clientHeight}`,
             boardFits: board.scrollHeight <= board.clientHeight,
@@ -143,7 +165,13 @@ const layout = () =>
 try {
     const opened = await openClass('full');
     console.log(`requests of opening the class (${opened.length}): ${opened.join(' , ')}`);
-    if (!COUNT_ONLY) {
+    if (CARDS_ONLY) {
+        for (const name of ['none', 'previous', 'next', 'last', 'undecided', 'expired', 'empty']) {
+            await openClass(name);
+            const words = await page.$eval(tid('classroom-board-current'), (el) => el.innerText.split(/\s*\n\s*/).sort().join(' | '));
+            console.log(`card ${name}: ${words}`);
+        }
+    } else {
         const entries = await page.$$eval(`${tid(CARD)} li button`, (els) => els.map((e) => e.getAttribute('data-testid').replace('classroom-board-', '')));
         check(
             'the order: deadlines (archived too), then not returned (newest lesson first, undecided last)',
@@ -192,7 +220,7 @@ try {
         check('not returned opens［メンバー］', await page.evaluate(() => [...document.querySelectorAll('[role="tab"][aria-selected="true"]')].some((t) => /member/.test(t.getAttribute('data-testid')))));
         await shot('members');
         await page.keyboard.press('Tab');
-        await page.click(tid('classroom-detail-close'));
+        await page.click(tid('classroom-close-row-close'));
         await page.waitForSelector(tid('classroom-board-open-c2'));
         check('✕ comes back to［授業］with that row open', (await page.getAttribute(tid('classroom-board-tab-classwork'), 'aria-selected')) === 'true');
 

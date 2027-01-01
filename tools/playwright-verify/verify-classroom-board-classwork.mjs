@@ -48,6 +48,7 @@ const assignment = (over) => ({
     role: 'owner',
     createdAt: iso(now - 10 * DAY),
     expiresAt: iso(now + 80 * DAY),
+    unreturnedCount: 0,
     ...over,
 });
 const classrooms = [
