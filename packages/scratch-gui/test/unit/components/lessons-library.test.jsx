@@ -381,6 +381,88 @@ describe('LessonsLibrary', () => {
         expect(assignment.queryByTestId('lessons-library-category-nav')).not.toBeInTheDocument();
     });
 
+    describe('the notice of high school informatics (EPIC #5970)', () => {
+        const NOTICE = 'high-school-joho-notice';
+        const inJapanese = { locale: 'ja', messages: ja };
+        const started = progressWith(['chat-l0-readiness']);
+
+        test('A10 A12: at the right of the genre row, outside of the genre links', () => {
+            const { getByTestId } = renderLibrary({ progress: started }, inJapanese);
+            const notice = getByTestId(NOTICE);
+            expect(notice).toHaveAttribute('href', expect.stringMatching(/guide\/high-school-joho\/\?from=lessons$/));
+            const nav = getByTestId('lessons-library-category-nav');
+            expect(nav).not.toContainElement(notice);
+            expect(nav.parentElement).toContainElement(notice);
+            expect(nav.nextElementSibling).toContainElement(notice);
+        });
+
+        test('A11: not before the first challenge of the two courses', () => {
+            const { queryByTestId } = renderLibrary({ progress: progressWith(['blocks-l1-repeat']) }, inJapanese);
+            expect(queryByTestId(NOTICE)).not.toBeInTheDocument();
+        });
+
+        test('D16: appears and goes away as the record changes while the table is open', () => {
+            const table = (progress) => (
+                <Provider store={store}>
+                    <IntlProvider locale="ja" messages={ja}>
+                        <LessonsLibrary
+                            courses={COURSES}
+                            progress={progress}
+                            onRequestClose={jest.fn()}
+                            onSelectChallenge={jest.fn()}
+                        />
+                    </IntlProvider>
+                </Provider>
+            );
+            const { queryByTestId, rerender } = render(table(emptyProgress()));
+            expect(queryByTestId(NOTICE)).not.toBeInTheDocument();
+            rerender(table(started));
+            expect(queryByTestId(NOTICE)).toBeInTheDocument();
+            rerender(table(emptyProgress()));
+            expect(queryByTestId(NOTICE)).not.toBeInTheDocument();
+        });
+
+        test('A11: only on the list of the block courses, even when another list has genre links', () => {
+            const course = (id, category, language) =>
+                defineCourse({
+                    id,
+                    language,
+                    category,
+                    lessons: [defineLesson({ id: `${id}-l1`, challenges: [{ id: `${id}-a` }] })],
+                });
+            const courses = [LANGUAGES.BLOCKS, LANGUAGES.RUBY, LANGUAGES.DNCL].flatMap((language) => [
+                course(`${language}-a`, COURSE_CATEGORIES.BASICS, language),
+                course(`${language}-b`, COURSE_CATEGORIES.HARDWARE, language),
+            ]);
+            const { getByTestId, queryByTestId } = renderLibrary({ courses, progress: started }, inJapanese);
+            expect(getByTestId(NOTICE)).toBeInTheDocument();
+            ['ruby', 'dncl'].forEach((language) => {
+                fireEvent.click(getByTestId(`lessons-library-tab-${language}`));
+                expect(getByTestId('lessons-library-category-nav')).toBeInTheDocument();
+                expect(queryByTestId(NOTICE)).not.toBeInTheDocument();
+            });
+            fireEvent.click(getByTestId('lessons-library-tab-blocks'));
+            expect(getByTestId(NOTICE)).toBeInTheDocument();
+        });
+
+        test('A11: not on the table of only the challenges of the class', () => {
+            const { queryByTestId } = renderLibrary(
+                { assignmentChallengeIds: ['chat-l0-readiness'], progress: started },
+                inJapanese,
+            );
+            expect(queryByTestId(NOTICE)).not.toBeInTheDocument();
+        });
+
+        test('D2: goes away with the genre row while searching, and comes back after', () => {
+            const { getByTestId, queryByTestId } = renderLibrary({ progress: started }, inJapanese);
+            typeSearch(getByTestId, 'メッシュでメッセージ');
+            expect(queryByTestId('lessons-library-category-nav')).not.toBeInTheDocument();
+            expect(queryByTestId(NOTICE)).not.toBeInTheDocument();
+            typeSearch(getByTestId, '');
+            expect(getByTestId(NOTICE)).toBeInTheDocument();
+        });
+    });
+
     test('searching leaves out the links of the genres hidden by the search', () => {
         const { queryAllByTestId, getByTestId } = renderLibrary({}, { locale: 'ja', messages: ja });
         typeSearch(getByTestId, 'LED');

@@ -1,6 +1,12 @@
 /* eslint-env jest */
 import standardIndex from '../../../../../assignments/index.json';
-import { highSchoolJohoUrl, leadsToHighSchoolJoho } from '../../../src/lib/high-school-joho.js';
+import {
+    hasStartedHighSchoolJohoCourse,
+    highSchoolJohoUrl,
+    leadsToHighSchoolJoho,
+} from '../../../src/lib/high-school-joho.js';
+import { COURSES } from '../../../src/lib/lessons/courses';
+import { emptyProgress, markChallengeCompleted } from '../../../src/lib/lessons/lesson-progress';
 
 const source = (id) => ({ id, version: '1.0.0' });
 
@@ -40,6 +46,17 @@ describe('the lessons that lead to high school informatics (EPIC #5970)', () => 
         expect(leadsToHighSchoolJoho(source('sensor-control-gone'), standardIndex)).toBe(true);
         expect(leadsToHighSchoolJoho(source('koshien-strategy'), null)).toBe(false);
         expect(leadsToHighSchoolJoho(source('chatter-box'), null)).toBe(false);
+    });
+
+    test('A10 A11: any one challenge of the chat or the sensor course (lesson 0 too), and of no other course', () => {
+        const startsIt = ({ id }) =>
+            hasStartedHighSchoolJohoCourse(markChallengeCompleted(emptyProgress(), id, '2027-01-01T00:00:00.000Z'));
+        const challengesOf = (course) => course.lessons.flatMap((lesson) => lesson.challenges);
+        const shown = COURSES.filter((course) => challengesOf(course).every(startsIt)).map(({ id }) => id);
+        const hidden = COURSES.filter((course) => !challengesOf(course).some(startsIt)).map(({ id }) => id);
+        expect(shown).toEqual(['chat-wo-tsukurou', 'jidou-sensor-motor']);
+        expect(hidden).toHaveLength(COURSES.length - 2);
+        expect(hasStartedHighSchoolJohoCourse(emptyProgress())).toBe(false);
     });
 
     test('b3: the guide is next to the editor, and only says which screen it was opened from', () => {
