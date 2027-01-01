@@ -133,7 +133,9 @@ function deskWords(w, it) {
     if (w.epicPhase === 'final-check' && w.act === 'open' && w.secondary) {
         const sub = it.subIssues || {};
         const note = /^子 .*?。/.exec(w.state || '');   // 子に答え待ちの質問があるという注記は残す
-        r.now = (note ? note[0] : '') + '子は全部済み（' + (sub.completed || 0) + '/' + (sub.total || 0) + '）。確認ページを見て答える';
+        // 残りがあるのに「全部」と言わない（#6060）
+        const kids = !sub.total ? '' : sub.completed >= sub.total ? '子は全部済み（' + sub.completed + '/' + sub.total + '）。' : '子は ' + (sub.completed || 0) + '/' + sub.total + ' 済み。';
+        r.now = (note ? note[0] : '') + kids + '確認ページを見て答える';
     }
     return r;
 }

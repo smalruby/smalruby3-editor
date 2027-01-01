@@ -106,8 +106,8 @@ function humanAction(it, ctx) {
             + (it.kind === 'Task' ? '予定を見る（Kind=Task）' : ' AI が始める'));
     }
     // 🙋 が付いていても、依存が解けるまでは人間の番にしない（#2970）。待っている番号は daemon が waitingOn に載せる。
-    // daemon の理由（waitReason）があればそれに従う（レビューなどの 🙋 に古い ⏳ が残っていても人間の番のまま。
-    // monitor-inbox.js の itemSem と同じ）。理由の無い古い daemon では ⏳ を見る
+    // daemon の理由（waitReason）があればそれに従う（レビューなどの 🙋 に古い ⏳ が残っていても人間の番のまま）。
+    // 理由の無い古い daemon では ⏳ を見る
     const depWaiting = it.waitReason ? it.waitReason === 'waiting' : Boolean(it.waiting || labels.indexOf('⏳ waiting') >= 0);
     if (depWaiting) {
         const on = (it.waitingOn || []).map((n) => '#' + n).join('・');
@@ -170,6 +170,9 @@ function humanAction(it, ctx) {
             'undo-handover', null, [it.issue]));
     }
     if (ai === 'Release Check' && it.hitl) {
+        // 確認のあいだに直しの子が増えることがある。残りがあれば「全部」と言わない（#6060）
+        const kidsIn = !sub.total ? '' : sub.completed >= sub.total ? '子は全部 topic に入りました（' + sub.completed + '/' + sub.total + ' 済み）。'
+            : '子は ' + (sub.completed || 0) + '/' + sub.total + ' 済み。';
         const conflicted = conflictRow();
         if (conflicted) return conflicted;
         const pr = prUrl ? 'PR #' + openPr.number : 'topic → develop の PR';
@@ -191,14 +194,14 @@ function humanAction(it, ctx) {
         // 答えを送ったあとの「AI に渡す」は、行の 2 つ目のボタン（secondary）にも出す（#3267。⋯ の項目と同じ 🙋 を外す操作）
         if (it.releasePageUrl) {
             return Object.assign(phase('final-check', r('check', '確認ページを開く', 'プレビューと確認の観点・決定待ちを 1 枚で見て、答えを送る（別タブ）',
-                askedNote + '子は全部 topic に入りました（' + (sub.completed || 0) + '/' + (sub.total || 0) + ' 済み）。確認ページで ' + pr + ' のプレビューを確かめて答えてください',
+                askedNote + kidsIn + '確認ページで ' + pr + ' のプレビューを確かめて答えてください',
                 'open', it.releasePageUrl)), {
                 secondary: { button: '答えを AI に渡す', act: 'delegate', targets: [it.issue],
                     happens: '🙋 を外す。AI が確認ページで送った答えを読んで先へ進める（答えを送ってから押す）' },
             });
         }
         return phase('final-check', r('check', '確認ページを開く', 'プレビューと ' + pr + ' を開き、確認の結果を書く欄を出す。結果は「確認の結果を書く」か PR のレビューで AI に返す',
-            askedNote + '子は全部 topic に入りました（' + (sub.completed || 0) + '/' + (sub.total || 0) + ' 済み）。確認ページで答えてください', 'release', it.previewUrl || prUrl));
+            askedNote + kidsIn + '確認ページで答えてください', 'release', it.previewUrl || prUrl));
     }
     // 分解案の確認待ち（#2768）: decompose が分解案をコメントに書き、In Progress / Decomposing のまま 🙋 で待つ。
     // Kind=EPIC は 🧭 tracker と見えるので、分解済みより先に見分けて人間の番のゴーサインにする（材料はボードの値だけ）。

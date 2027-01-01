@@ -23,7 +23,6 @@ const { BLOCKED_PANEL_HTML } = require('./blocked-panel');
 const {
     canToggleLater, effectiveLater, splitLaterBoard, laterPendingReducer, splitPrsForTitle, issueCopyText,
     canResolveConflict,
-    HUMAN_WAIT_REASONS,
 } = require('./phases');
 // 学び・タスクの欄（EPIC #2384）。部品は monitor-learn-tasks.js にまとめ、ここは横の欄に埋め込むだけ
 const { LEARN_TASKS_CSS, LEARN_TASKS_HTML, LEARN_TASKS_SCRIPT } = require('./monitor-learn-tasks');
@@ -38,6 +37,7 @@ const { HUMAN_ACTION_CLIENT_FNS } = require('./human-action');
 const { DESK_CLIENT_FNS } = require('./monitor-desk');
 const { DESK_CSS, DESK_SCRIPT } = require('./monitor-desk-view');
 const { FLOW_CLIENT_FNS } = require('./monitor-flow');
+const { BOARD_CLIENT_FNS } = require('./monitor-board');
 const { FINISHED_CLIENT_FNS } = require('./monitor-finished');
 const { FLOW_CSS, FLOW_SCRIPT } = require('./monitor-flow-view');
 // 虹色の ∞ + A のアイコン（#2413）。assets/make-icon.py が作る PNG の data URI（自己完結のまま埋める）
@@ -66,7 +66,7 @@ const SHARED_CLIENT_FNS = [
     canToggleLater, effectiveLater, splitLaterBoard, laterPendingReducer, splitPrsForTitle, issueCopyText,
     canResolveConflict,
     ...INBOX_CLIENT_FNS, ...SPLIT_CLIENT_FNS, ...HUMAN_ACTION_CLIENT_FNS, daemonLogClock, renderApiUsageHtml, ...OPS_CLIENT_FNS, ...TOPLINE_CLIENT_FNS,
-    ...FAILURE_CLIENT_FNS, ...PRIORITY_CLIENT_FNS, ...ASSIST_CLIENT_FNS, ...HOST_CLIENT_FNS, ...TASK_ISSUE_CLIENT_FNS, ...RELEASE_MERGE_CLIENT_FNS, ...DESK_CLIENT_FNS, ...FLOW_CLIENT_FNS, ...FINISHED_CLIENT_FNS,
+    ...FAILURE_CLIENT_FNS, ...PRIORITY_CLIENT_FNS, ...ASSIST_CLIENT_FNS, ...HOST_CLIENT_FNS, ...TASK_ISSUE_CLIENT_FNS, ...RELEASE_MERGE_CLIENT_FNS, ...DESK_CLIENT_FNS, ...FLOW_CLIENT_FNS, ...FINISHED_CLIENT_FNS, ...BOARD_CLIENT_FNS,
 ]
     .map(String).join('\n');
 
@@ -959,8 +959,6 @@ const ICON_EXT = ${JSON.stringify(ICON_EXT)};
 
 // ---- 判断の純粋関数（phases.js / monitor-inbox.js をそのまま埋め込む。二重定義しない） ----
 ${SHARED_CLIENT_FNS}
-// 人間待ちの理由（表示順・文言）。phases.js の HUMAN_WAIT_REASONS をそのまま埋め込む（#1315）
-const HUMAN_WAIT_REASONS = ${JSON.stringify(HUMAN_WAIT_REASONS)};
 // 「いま」の列の中身の切りかえ（#2934）。先頭が既定（自動）
 const NOW_MODES = ${JSON.stringify(NOW_MODES)};
 
@@ -1991,12 +1989,11 @@ function nowHtml(sem, n) {
     + '<span class="dot' + (solid ? '' : ' ring') + (sem.key === 'ai' ? ' pulse' : '') + '" aria-hidden="true"></span>'
     + '<span class="sr">' + esc(sem.label) + '</span><span class="t">' + body + '</span></span>';
 }
-// 作業机の「すること」の札（人間が何を待たれているか）。作業机に出ていなければ人間待ちの理由の言葉
-function humanTodo(issue, it) {
+// 人間の番の一言。作業机の「すること」の札があればその言葉（「分解案の確認」など）、無ければ流れのカードと同じ言葉。
+// 人間の番ではない札（「着手待ち」「見守り」）は、番と食い違うので使わない
+function humanTodo(issue, sem) {
   const w = ((lastInbox && lastInbox.waits) || []).find((x) => x.issue === issue);
-  if (w && w.tag && w.tag.label) return w.tag.label;
-  const r = it && HUMAN_WAIT_REASONS.find((x) => x.key === it.waitReason);
-  return r ? r.label : '人間の番';
+  return (w && w.tag && w.tag.key !== 'idle' && w.tag.label) || sem.now || '人間の番';
 }
 const clockHm = (ms) => new Date(ms).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' });
 function epicRow(r, now) {
@@ -2004,16 +2001,24 @@ function epicRow(r, now) {
   const pct = g.total ? Math.round(g.done / g.total * 100) : 0;
   const run = g.running || [];
   const since = run.length ? Math.min.apply(null, run.map((x) => x.since)) : null;
-  const own = Boolean(e && r.sem.key === 'human' && ((lastInbox && lastInbox.waits) || []).some((w) => w.issue === e.issue));
-  const human = own ? humanTodo(e.issue, e)
-    : r.humanN ? '待ち ' + r.humanN + ' 件' : g.pendingDecisions ? '決定待ち ' + g.pendingDecisions + ' 件' : null;
+  // EPIC の番と言葉は、作業机・流れと同じもの（monitor-board.js の boardTurns・#6060）
+  const sem = r.sem;
+  const mine = e ? lastTurns[e.issue] : null;
+  const own = Boolean(mine && mine.own);
+  const human = sem.epic ? (sem.human ? sem.now : null)
+    : own && sem.key === 'human' ? humanTodo(e.issue, mine)
+      : r.humanN ? '待ち ' + r.humanN + ' 件' : null;
+  // 決定待ちは最後にまとめて確かめるもの。たまっている数は見せるが、人間の番とは言わない
+  const turn = sem.human ? null : [sem.epic ? sem.now : '', g.pendingDecisions ? '決定待ち ' + g.pendingDecisions + ' 件' : ''].filter(Boolean).join(' · ') || null;
   const n = {
-    human: r.sem.key === 'stop' ? null : human,
+    human: sem.key === 'stop' && !sem.epic ? null : human,
     humanUrl: own ? (e.waitUrl || null) : null,
     phase: run.length ? run.map((x) => '#' + x.issue + ' ' + x.phase).join('・') : null,
     minutes: since ? mins(now - since) : null,
-    next: [g.stageLabel, g.remaining ? '残り ' + g.remaining + ' 件' : ''].filter(Boolean).join(' · ') || null,
-    eta: g.eta ? (g.eta.at <= now ? 'いま確認できます' : clockHm(g.eta.at) + ' ごろ') : null,
+    turn,
+    // 子が済んでいても、人間が確かめる番とはかぎらない（AI が確かめ中・設計の順番待ち）
+    next: turn && g.stage === 'topic-review' ? turn : [g.stageLabel, g.remaining ? '残り ' + g.remaining + ' 件' : ''].filter(Boolean).join(' · ') || null,
+    eta: g.eta && !(turn && (sem.key !== 'ai' || g.eta.at <= now)) ? (g.eta.at <= now ? 'いま確認できます' : clockHm(g.eta.at) + ' ごろ') : null,
     status: e ? e.status : null,
   };
   // 帯はまとまりを並べた優先度（g.priority）と同じ値にする。EPIC の行が既定の値なら、まとまりの値を使う（#3550）
@@ -2055,10 +2060,11 @@ function kidRow(it, sem, runningBy, myAssignee, now) {
   // 続きの確認（Awaiting Continuation・EPIC #906）は残りのタスクの数を添える（#913）
   const cont = it.aiStatus === 'Awaiting Continuation' && it.continuationRemaining != null ? '（残 ' + it.continuationRemaining + '）' : '';
   const n = {
-    human: sem.key === 'human' ? humanTodo(it.issue, it) + cont : null,
-    humanUrl: sem.key === 'human' ? (it.waitUrl || null) : null,
+    human: sem.human ? (sem.epic ? sem.now : humanTodo(it.issue, sem)) + cont : null,
+    humanUrl: sem.human && (sem.own || !sem.epic) ? (it.waitUrl || null) : null,
     phase: r ? r.phase : null,
     minutes: r ? mins(now - r.since) : null,
+    turn: sem.human ? null : sem.now,
     waitingOn: it.waiting ? (it.waitingOn || []) : [],
     next: it.waiting && !(it.waitingOn || []).length ? '依存待ち' : (it.aiStatus || null),
     status: it.status || null,
@@ -2078,6 +2084,7 @@ function kidRow(it, sem, runningBy, myAssignee, now) {
     + '<td class="mcell">' + moreBtn(it.issue) + '</td></tr>';
 }
 let lastBoardRows = [];
+let lastTurns = {};
 function renderBoard(d) {
   const now = Date.now();
   const running = (d.running || []).map((r) => r.issue);
@@ -2087,8 +2094,10 @@ function renderBoard(d) {
   const items = d.items || [];
   const later = items.filter((it) => effectiveLater(it, laterPending)).map((it) => it.issue);
   renderChips(later.length);
+  const turns = boardTurns({ board: d, desk: lastDeskAll, blocked: deskBlocked, today: deskToday() });
+  lastTurns = turns;
   const rows = boardRows(d.epicGroups || [], items, {
-    filter: boardFilter, query: findQuery(), open: Array.from(openGroups), running, later,
+    filter: boardFilter, query: findQuery(), open: Array.from(openGroups), running, later, turns,
   });
   lastBoardRows = rows;
   prMenuItems = {};

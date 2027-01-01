@@ -7,7 +7,8 @@ const { hostGuide, hostLocal, hostPasteText, hostRowOf, HOST_CLIENT_FNS } = requ
 const { deskModel, deskAiCount } = require('../src/monitor-desk');
 const { flowModel } = require('../src/monitor-flow');
 const { smallModel } = require('../src/monitor-finished');
-const { inboxModel, itemSem, boardRows } = require('../src/monitor-inbox');
+const { inboxModel } = require('../src/monitor-inbox');
+const { turnsOf, tableRows } = require('./board-turns-helper');
 const { forYouModel } = require('../src/human-action');
 
 const host = (o = {}) => ({ kind: 'outside', state: 'stopped', at: 100, findings: [{ number: 50, login: 'dependabot[bot]', what: '本文', pr: true }], comment: null, outsideAt: 0, reread: false, movedAt: 100, pr: null, readUrl: null, ...o });
@@ -67,7 +68,7 @@ test('D4・D26: GitHub を読めず、止まった時刻が分からないあい
 });
 
 test('Issues の表: ホストのものの番が、子の札とまとまりの札・数で食い違わない', () => {
-    const row = (o) => { const x = it(7, o); return boardRows([{ key: 'e', epic: null, items: [x], waitingHuman: [] }], [x], {})[0]; };
+    const row = (o) => { const x = it(7, o); return tableRows([{ key: 'e', epic: null, items: [x], waitingHuman: [] }], [x], {})[0]; };
     const w = row({ host: host({ kind: 'push', state: 'working' }) });
     assert.deepStrictEqual([w.sem.label, w.humanN], ['ホストで進めています', 0]);
     for (const state of ['stale', 'review']) {
@@ -126,7 +127,8 @@ test('D35・D52: ホストで進めているものは、AI が進めている数
     const d = desk([x]);
     assert.deepStrictEqual(deskAiCount([x]), { epics: 0, small: 0 });
     assert.deepStrictEqual(smallModel({ board: { items: [x] }, desk: d, blocked: [], today: '2027-01-01', query: '' }).rows, []);
-    assert.deepStrictEqual(itemSem(x, []), { key: 'ai', label: 'ホストで進めています' });
+    const t = turnsOf([x])[x.issue];
+    assert.deepStrictEqual([t.key, t.label], ['ai', 'ホストで進めています']);
 });
 
 test('ブラウザへ埋め込んでも動く', () => {
