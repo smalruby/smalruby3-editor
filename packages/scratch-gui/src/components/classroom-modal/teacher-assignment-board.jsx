@@ -491,7 +491,11 @@ const RowCountTags = ({ classroom, data, nowCount, single = false }) => {
     if (tags.length === 0) return null;
     return (
         <span
-            className={single ? styles.boardRowTag : styles.boardRowTags}
+            className={
+                single
+                    ? classNames(styles.boardRowTag, tags[0].kind === 'now' && styles.boardRowTagNowFirst)
+                    : styles.boardRowTags
+            }
             data-testid={`classroom-board-row-tags-${id}`}
             title={single ? intl.formatMessage(tags[0].message, tags[0].values) : null}
         >

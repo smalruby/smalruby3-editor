@@ -106,7 +106,10 @@ describe('classroom-modal.css — the row of the classwork list (#4627)', () => 
     });
 
     test('beside the chosen assignment,「共有おすすめ」shrinks to「…」instead of taking a second line (#6058)', () => {
-        const growOf = (selector) => Number(declsOf(selector).flex.split(' ')[0]);
+        const growOf = (selector) => {
+            const { flex, 'flex-grow': grow } = declsOf(selector);
+            return Number(grow ?? flex.split(' ')[0]);
+        };
         const share = declsOf('.board-row-in-list .board-row-main > .board-row-share-suggested');
         // 基準の幅は 0（行を折り返すかは最小の幅で決まる）。空きがあれば全文の幅まで広がる。
         const [, , basis] = share.flex.split(' ');
@@ -127,11 +130,27 @@ describe('classroom-modal.css — the row of the classwork list (#4627)', () => 
         expect(Number(declsOf(crowded)['flex-grow'])).toBeGreaterThan(
             growOf('.board-row-in-list .board-row-trailing-near'),
         );
+        // 「第 N 時」と「今日の課題」が並ぶ行も同じ。
+        const today =
+            '.board-row-in-list .board-row-main > .board-row-standard-mark ~ .board-row-current-mark ~ .board-row-share-suggested';
+        expect(declsOf(today)['flex-grow']).toBe(declsOf(crowded)['flex-grow']);
+        // 「いま N 人」は短く、共有おすすめが縮めば入るので、先に空きを使う。
+        expect(growOf('.board-row-in-list .board-row-tag-now-first')).toBeGreaterThan(grow);
+        expect(growOf('.board-row-in-list .board-row-tag-now-first')).toBeLessThan(
+            Number(declsOf(crowded)['flex-grow']),
+        );
         // ほかの印と、1023px 以下の行の印は縮めない。
         expect(declsOf('.board-row-share-suggested').flex).toBe('none');
         ['standard', 'current', 'lesson'].forEach((mark) => {
             expect(declsOf(`.board-row-in-list .board-row-main > .board-row-${mark}-mark`).flex).toBeUndefined();
         });
+    });
+
+    test('the marks beside the title on the right go below it instead of squeezing it (#6058)', () => {
+        expect(declsOf('.board-pane-heading')['flex-wrap']).toBe('wrap');
+        // 下の段へ回っても、題と左端がそろう。
+        expect(declsOf('.board-pane-heading > .board-row-share-suggested')['margin-left']).toBe('0');
+        expect(declsOf('.board-pane-heading > .board-row-current-mark')['margin-left']).toBe('0');
     });
 });
 

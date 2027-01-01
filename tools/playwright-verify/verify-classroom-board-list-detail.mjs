@@ -365,6 +365,17 @@ const UNIT_STATES = Object.fromEntries(
         ['expired', EXPIRED],
     ].flatMap(([state, over]) => Object.entries(MARKS).map(([marks, mark]) => [`${state}-${marks}`, { ...over, ...mark }])),
 );
+// 授業中: どの課題にも、いま開いている生徒がいる。「いま N 人」は、「共有おすすめ」を縮めてでも見せる。
+UNIT_STATES['plain-share-now'] = { recommendedForSharing: true, now: true };
+// 右の題が、横の印に押されて縮まない（縮むと縦に伸び、下のボタンが画面の外へ出る）。
+const measurePane = () => {
+    const box = (id) => document.querySelector(`[data-testid="${id}"]`).getBoundingClientRect();
+    const buttons = [...document.querySelectorAll('[data-testid="classroom-board-pane"] button')];
+    return {
+        title: Math.round((box('classroom-board-pane-title').width / box('classroom-board-pane').width) * 100),
+        bottom: Math.round(Math.max(...buttons.map((b) => b.getBoundingClientRect().bottom))),
+    };
+};
 const measureUnit = () => {
     const box = (el) => el.getBoundingClientRect();
     const frame = box(document.querySelector('[data-testid="classroom-board-list"]'));
@@ -399,8 +410,9 @@ const measureUnit = () => {
                 width: Math.round(box(part('share-suggested')).width),
                 cut: part('share-suggested').scrollWidth > part('share-suggested').clientWidth,
                 // 入らない札（数の札の「…」・レッスンの行の「⚠ …」）が空きを取ったまま、印が縮んでいないか。
-                needless: part('share-suggested').scrollWidth > part('share-suggested').clientWidth && (emptyTagTakesRoom || (!!part('lesson-mark') && !!slot && shown !== expiry && box(slot).width > 40)),
+                needless: part('share-suggested').scrollWidth > part('share-suggested').clientWidth && (emptyTagTakesRoom || (!!(part('lesson-mark') || part('current-mark')) && !!part('standard-mark') && box(slot || name).top < box(name).bottom && !!slot && shown !== expiry && box(slot).width > 40)),
             },
+            nowWhole: !!part('row-tag-now') && box(part('row-tag-now')).top < box(tags).bottom - 1,
             dateCut: part('row-date').scrollWidth > part('row-date').clientWidth,
             // 行の中の並び（印・名前・札・授業日）が重ならない。
             overlap: [...part('row-toggle').children].some((x, i, all) =>
@@ -436,12 +448,13 @@ const runUnit = async (locale) => {
     const page = await ctx.newPage();
     page.setDefaultTimeout(30000);
     let classrooms = [];
+    let seats = [];
     await page.route((url) => /classroom/.test(url.host), (route) => {
         const path = new URL(route.request().url()).pathname;
         const json = (body) => route.fulfill({ json: body }).catch(() => {});
         if (path.endsWith('/notifications')) return json({ notifications: [], unreadCount: 0 });
         if (/kick-requests/.test(path)) return json({ requests: [] });
-        if (path.endsWith('/presence')) return json({ seats: [] });
+        if (path.endsWith('/presence')) return json({ seats });
         if (path.endsWith('/migrate')) return json({ migrated: 0 });
         if (path.endsWith('/classroom-groups')) {
             return json({ groups: [{ groupId: 'g1', name: '技術', year: 2026, section: '2年1組', studentCount: 30, status: 'active', schemaVersion: 2, topics: [TOPIC] }] });
@@ -454,6 +467,7 @@ const runUnit = async (locale) => {
     });
     for (const [state, over] of Object.entries(UNIT_STATES)) {
         classrooms = unitClassrooms(over);
+        seats = over.now ? classrooms.flatMap((c, i) => Array.from({ length: i % 2 ? 30 : 3 }, (_, k) => ({ seatNumber: k + 1, classroomId: c.classroomId }))) : [];
         await page.goto(`${BASE}/?no_beforeunload=1&locale=${locale}&devlogin=stub-token`, { waitUntil: 'load' });
         await page.waitForSelector(tid('classroom-teacher-menu-button'), { timeout: 60000 });
         await page.addStyleTag({ content: '#webpack-dev-server-client-overlay { display: none !important; }' });
@@ -487,6 +501,10 @@ const runUnit = async (locale) => {
                     rows.map((r) => `${r.share?.cut ? '…' : ''}${r.share?.width}`).join(' '),
                 );
             }
+            if (over.now) {
+                // 今日の課題の行だけは、印が 1 つ多いので「…」でもよい。
+                record(`${name}: 「いま N 人」 is whole`, rows.every((r) => r.nowWhole || r.current), rows.map((r) => r.nowWhole).join());
+            }
             if (over.expiresAt) {
                 const kind = expired ? 'expired' : 'near';
                 record(
@@ -496,6 +514,18 @@ const runUnit = async (locale) => {
                 );
             }
             await page.screenshot({ path: resolve(SHOT_DIR, `issue-6046-${state}-${width}-${locale}.png`) });
+        }
+        if (state === 'near-share') {
+            // 印が 2 つ並ぶ右の題。ブラウザの文字サイズが「大」（20px）でも見る。
+            for (const size of [16, 20]) {
+                await page.addStyleTag({ content: `html { font-size: ${size}px !important; }` });
+                for (const width of [1300, 1024]) {
+                    await page.setViewportSize({ width, height: 600 });
+                    await page.waitForTimeout(200);
+                    const pane = await page.evaluate(measurePane);
+                    record(`unit ${state} ${width}px, text ${size}px: the title on the right is not squeezed, the buttons stay in sight`, pane.title >= 45 && pane.bottom <= 600, JSON.stringify(pane));
+                }
+            }
         }
         await page.setViewportSize({ width: 1300, height: 600 });
     }
