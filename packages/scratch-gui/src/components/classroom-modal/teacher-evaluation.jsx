@@ -19,7 +19,6 @@ import classNames from 'classnames';
 import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { FormattedMessage, defineMessages, useIntl } from 'react-intl';
-import { formatClassLabel } from '../../lib/classroom-class-label.js';
 import {
     describeEvalResult,
     describeEvalRunning,
@@ -49,7 +48,7 @@ import TruncatedText from '../truncated-text/truncated-text.jsx';
 import ClassroomButton from './classroom-button.jsx';
 import styles from './classroom-modal.css';
 import LessonScoringField from './lesson-scoring-field.jsx';
-import { breadcrumbMessages } from './teacher-breadcrumbs.jsx';
+import { breadcrumbMessages, classCrumb } from './teacher-breadcrumbs.jsx';
 import TeacherEvaluationDetail, { detailMessages, needsReviewText } from './teacher-evaluation-detail.jsx';
 import TeacherGradebook, { GradebookSwitch, gradebookMessages } from './teacher-gradebook.jsx';
 import TeacherGradingRubric, { TeacherGradingGroupPrompt } from './teacher-grading-rubric.jsx';
@@ -1395,7 +1394,8 @@ const TeacherEvaluation = ({
             cancelButton
         ));
 
-    /* 説明の 1 行はタブの行の右に置き（#1962）、表の枠を広げる。 */
+    /* 説明の 1 行。タブは紫の帯にあるので（#5832）、タブの行があった所に低い 1 行で置く（前の行より低く、
+       表の枠は広がる）。1023px 以下ではタブの行がここに出るので、その右に置く（#1962）。 */
     const hintText = intl.formatMessage(
         view === 'assignment' && lessonOnly ? assignmentMessages.lessonOnlyHint : evalMessages.hint,
     );
@@ -1426,7 +1426,13 @@ const TeacherEvaluation = ({
                 {intl.formatMessage(evalMessages.hintDetail)}
             </span>
         ) : null;
-    const tabsWithHint = React.isValidElement(tabs) ? React.cloneElement(tabs, { end: hintLine }) : tabs;
+    const hintRow = tabs ? (
+        React.cloneElement(tabs, { end: hintLine })
+    ) : (
+        <div className={styles.evalHintRow} data-testid="classroom-eval-hint-row">
+            {hintLine}
+        </div>
+    );
 
     const savingName = savingLesson ? savingLesson.assignmentName : null;
     const status = (
@@ -1809,15 +1815,17 @@ const TeacherEvaluation = ({
             testId: 'classroom-breadcrumb-class-list',
         },
         {
-            label: evalGroup ? (
-                formatClassLabel(evalGroup, intl)
-            ) : (
-                <FormattedMessage
-                    defaultMessage="Grading"
-                    description="Breadcrumb label of the evaluation view"
-                    id="gui.classroom.breadcrumbs.evaluation"
-                />
-            ),
+            ...(evalGroup
+                ? classCrumb(evalGroup, intl)
+                : {
+                      label: (
+                          <FormattedMessage
+                              defaultMessage="Grading"
+                              description="Breadcrumb label of the evaluation view"
+                              id="gui.classroom.breadcrumbs.evaluation"
+                          />
+                      ),
+                  }),
         },
     ];
     // In an assignment's grading, the class goes back to the gradebook.
@@ -1834,17 +1842,8 @@ const TeacherEvaluation = ({
             error={error}
             errorTitle={errorTitle}
             footer={footer}
-            hint={
-                tabs ? (
-                    hintDetail
-                ) : (
-                    <>
-                        {hintLine}
-                        {hintDetail}
-                    </>
-                )
-            }
-            tabs={tabsWithHint}
+            hint={hintDetail}
+            tabs={hintRow}
             testId="classroom-phase-teacher-evaluation"
         >
             {body}
@@ -1894,8 +1893,8 @@ TeacherEvaluation.propTypes = {
     scoringSavingId: PropTypes.string,
     /** The seats of the open assignment. */
     seats: PropTypes.arrayOf(PropTypes.number).isRequired,
-    /** クラスの中のタブの行（［採点］が選ばれた `TeacherClassTabs`）。 */
-    tabs: PropTypes.node,
+    /** 1023px 以下のときの、クラスの中のタブの行（`TeacherClassTabs`）。 */
+    tabs: PropTypes.element,
     /** A grade changed after confirming, so the confirmation was taken back. */
     unconfirmedByEdit: PropTypes.bool,
     /** What leaving would lose now (#1923 C4): {grades, comments}. */

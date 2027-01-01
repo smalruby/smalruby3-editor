@@ -20,9 +20,11 @@ const {
     autopilotHeadBranch, normalizeBoardEnrichment, normalizeHitlTimeline, normalizeHitlUnlabels, normalizeHitlEvents, hasMergedHeadPr, botTokenFromOutput,
     isReadExhausted, readExhaustionFromError, shouldRetryReadWithBot,
     listItemsMemoAction, itemsMemoTtlMs,
-    screenComments, untrustedLogLine, permissionLoginsFor, permissionCachePlan, loginKey,
+    isTrustedAuthor, screenComments, untrustedLogLine, permissionLoginsFor, permissionCachePlan, loginKey,
     normalizeIssueAuthorship, parseBotEmailOutput,
 } = require('./phases');
+const { userFromGhJson } = require('./outside-text');
+const { checkThread } = require('./outside-text-io');
 const { topicSyncBranch } = require('./epic-pr');
 const projectRest = require('./project-rest');
 const apiLedgerIo = require('./api-ledger-io');
@@ -531,8 +533,8 @@ async function botIdentity(deps = {}) {
  *   labels:{nodes:Array<{name:string}>}}>} nodes
  * @returns {{number:number, labels:string[], isDraft:boolean, branch:string, base:string}|null}
  */
-function selectClosingPr(nodes) {
-    const open = (Array.isArray(nodes) ? nodes : []).filter((n) => n && n.state === 'OPEN');
+function selectClosingPr(nodes, permissions) {
+    const open = (Array.isArray(nodes) ? nodes : []).filter((n) => n && n.state === 'OPEN' && isOwnPr(n, n.author, permissions));
     if (!open.length) return null;
     const pr = open.sort((a, b) => b.number - a.number)[0];
     return {
@@ -553,8 +555,8 @@ function selectClosingPr(nodes) {
  *   labels:Array<{name:string}>}>} prs `gh pr list --json ...` の配列
  * @returns {{number:number, labels:string[], isDraft:boolean, branch:string, base:string}|null}
  */
-function selectHeadPr(prs) {
-    const list = (Array.isArray(prs) ? prs : []).filter(Boolean);
+function selectHeadPr(prs, permissions) {
+    const list = (Array.isArray(prs) ? prs : []).filter((n) => n && isOwnPr(n, userFromGhJson(n.author), permissions));
     if (!list.length) return null;
     const pr = list.sort((a, b) => b.number - a.number)[0];
     return {
@@ -566,13 +568,21 @@ function selectHeadPr(prs) {
     };
 }
 
+/**
+ * 自分たちの PR か（純粋関数）。だれでも、本文に `Closes #N` と書いた PR や、同じ名前の枝の PR を fork から出せるので、
+ * 枝がこのリポジトリにあり、作者が信用する書き手のものだけを対象にする。
+ */
+function isOwnPr(pr, author, permissions) {
+    return pr.isCrossRepository === false && isTrustedAuthor(author, permissions);
+}
+
 /** autopilot の head ブランチ名（env `AUTOPILOT_BRANCH_PREFIX` があれば bash 側に合わせる）。 */
 function headBranchFor(issueNumber) {
     return autopilotHeadBranch(issueNumber, process.env.AUTOPILOT_BRANCH_PREFIX || undefined);
 }
 
 /**
- * Issue にひも付く open PR を返す（implement が PR 本文に `Closes #N` を書く規約）。
+ * Issue にひも付く open PR を返す（外の人の PR は選ばない・{@link isOwnPr}。implement が PR 本文に `Closes #N` を書く規約）。
  * 解決はまず GitHub が認識する「この Issue を閉じる PR」リンク
  * （`closedByPullRequestsReferences`、{@link hasMergedPullRequest} と同経路）を使う。
  * 旧実装は `Closes #N in:body` の全文あいまい検索で、本文が `#N` に言及しただけの無関係 PR を
@@ -595,7 +605,8 @@ async function findPrForIssue(repo, issueNumber, token, deps = {}) {
         'query($owner:String!,$name:String!,$num:Int!){' +
         'repository(owner:$owner,name:$name){issue(number:$num){' +
         'closedByPullRequestsReferences(first:20,includeClosedPrs:true){nodes{' +
-        'number state isDraft headRefName baseRefName labels(first:20){nodes{name}}}}}}}';
+        'number state isDraft headRefName baseRefName isCrossRepository author{__typename login ... on User{databaseId} ... on Bot{databaseId}}' +
+        ' labels(first:20){nodes{name}}}}}}}';
     const out = await ghFn(
         ['api', 'graphql', '-f', `query=${query}`,
             '-F', `owner=${owner}`, '-F', `name=${name}`, '-F', `num=${issueNumber}`],
@@ -603,15 +614,17 @@ async function findPrForIssue(repo, issueNumber, token, deps = {}) {
     );
     const issue = JSON.parse(out)?.data?.repository?.issue;
     const nodes = (issue && issue.closedByPullRequestsReferences && issue.closedByPullRequestsReferences.nodes) || [];
-    const viaLink = selectClosingPr(nodes);
+    const permissionsOf = (users) => (deps.resolvePermissions || resolvePermissions)(repo, users, token, { ...deps, strict: true });
+    const viaLink = selectClosingPr(nodes, await permissionsOf(nodes.map((n) => n && n.author)));
     if (viaLink) return viaLink;
     // close リンクが無い（非デフォルト base 宛て PR 等）→ head ブランチで base 非依存に解決（#831）
     const listOut = await ghFn(
         ['pr', 'list', '--repo', repo, '--head', headBranchFor(issueNumber), '--state', 'open',
-            '--json', 'number,isDraft,headRefName,baseRefName,labels', '--limit', '10'],
+            '--json', 'number,isDraft,headRefName,baseRefName,labels,isCrossRepository,author', '--limit', '10'],
         { token, caller: 'findPrForIssue' },
     );
-    return selectHeadPr(JSON.parse(listOut));
+    const prs = JSON.parse(listOut);
+    return selectHeadPr(prs, await permissionsOf((prs || []).map((n) => userFromGhJson(n.author))));
 }
 
 /**
@@ -867,7 +880,7 @@ async function getRepoPermission(repo, login, token, deps = {}) {
  * @param {string} repo
  * @param {Array<{login?:string}|null>} users
  * @param {string} token 呼び出し元のトークン（問い合わせは Bot で行う・{@link fetchRepoPermission}）
- * @param {{gh?:Function, now?:Function, cache?:Map, botToken?:Function}} [deps]
+ * @param {{gh?:Function, now?:Function, cache?:Map, botToken?:Function, strict?:boolean}} [deps] strict は、一時の失敗で throw する
  * @returns {Promise<Object<string,(string|null)>>} login → 権限
  */
 async function resolvePermissions(repo, users, token, deps = {}) {
@@ -876,10 +889,32 @@ async function resolvePermissions(repo, users, token, deps = {}) {
     const { known, fetch } = permissionCachePlan(permissionLoginsFor(users), cache, now);
     for (const login of fetch) {
         const { permission, transient } = await fetchRepoPermission(repo, login, token, deps);
+        if (transient && deps.strict) throw new Error(`${login} の権限を確かめられない（一時の失敗）`);
         if (!transient) cache.set(loginKey(login), { permission, at: now });
         known[login] = permission;
     }
     return known;
+}
+
+/**
+ * 1 つの Issue・PR の会話に、外の人の文があるか（outside-text-io.js の checkThread）。確かめられなければ throw する。
+ * @returns {Promise<object[]>} 外の人の文。無ければ空
+ */
+async function findOutsideText(repo, number, token, deps = {}) {
+    const permissions = deps.resolvePermissions || ((r, users, t, opts) => resolvePermissions(r, users, t, { ...deps, ...opts }));
+    return checkThread(repo, number, token, { gh: deps.gh || gh, resolvePermissions: permissions });
+}
+
+/** AI Status を空にする（ホストに渡した Issue を、止まった worker と見て起こし直さないため） */
+async function clearAiStatus(cfg, item, token) {
+    const itemId = item.itemId || await findItemId(cfg.owner, cfg.project, item.issue, token);
+    await setField({ projectId: cfg.projectId, fields: cfg.fields }, itemId, 'AI Status', null, token);
+}
+
+/** ラベルが無ければ作り、Issue に付ける */
+async function addLabelEnsured(repo, number, label, color, description, token) {
+    await gh(['label', 'create', label, '--repo', repo, '--color', color, '--description', description, '--force'], { token, caller: 'addLabelEnsured' });
+    await editLabels(repo, number, 'issue', { add: [label] }, token);
 }
 
 /**
@@ -1700,6 +1735,9 @@ module.exports = {
     listIssueComments,
     getRepoPermission,
     getIssueAuthorship,
+    findOutsideText,
+    addLabelEnsured,
+    clearAiStatus,
     resolvePermissions,
     setTrustLog,
     postIssueComment, createIssue, listOpenIssuesByLabel, searchOpenIssuesByText, searchIssuesByTitle, listClosedIssueNumbers, getIssueStates, getIssueMeta, closeIssue,

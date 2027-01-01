@@ -9,15 +9,16 @@
 
 クラスをひらいたときのメイン領域。Google Classroom と同じく、**［ストリーム］［授業］［いまの様子］［採点］のタブ**がある（クラス名はヘッダーの「クラス管理 › {クラス名}」に出す）。［採点］は採点の画面（[採点簿](teacher-gradebook.md)）を開く。最初に開くのは［ストリーム］。［授業］が課題一覧（課題管理ボード）にあたる。課題を開いてから同じクラスへ戻ったときは、離れたときのタブ（たいてい［授業］）に戻る。別のクラスやクラス一覧から開いたときは［ストリーム］から。
 
-- **サイドバーとパンくずの行は無い**。いまいる所はヘッダーに出す（[画面の組み立て](common-teacher.md#画面の組み立て)）。クラスの画面では「クラス管理 › {クラス名}」、作成・再利用・クラスの設定などの画面では「クラス管理 › {クラス名} › 課題を作成」のようにクラス名がクラスの画面へ戻るリンクになる。課題詳細は「クラス管理 › {クラス名} › {課題名}」（クラス名で、離れたときのタブへ戻る）
-- タブの行の右端の［⚙ クラスの設定］で、クラスの設定をクラスの中で開く
+- **サイドバーとパンくずの行は無い**。いまいる所はヘッダーに出す（[画面の組み立て](common-teacher.md#画面の組み立て)）。クラスの画面では「クラス管理 › {クラス名}」、作成・再利用・クラスの設定などの画面では「クラス管理 › {クラス名} › 課題を作成」のようにクラス名がクラスの画面へ戻るリンクになる。課題詳細は「クラス管理 › {クラス名} › {課題名}」（クラス名で、離れたときのタブへ戻る）。1024px 以上では、3 つめの名前は読み上げだけに残し、見た目はクラス名までにする
+- タブは紫のヘッダーの中にある（どの画面でも同じ場所。1023px 以下は本文の上の行。[画面の組み立て](common-teacher.md#画面の組み立て)）
+- ヘッダーの右の［⚙ クラスの設定］で、クラスの設定をクラスの中で開く
 
 | data-testid | 要素 | 説明 |
 |---|---|---|
 | `classroom-board` | div | 課題管理ボード（クラス内のメイン領域） |
-| `classroom-class-tabs` | div (tablist) | クラスの中のタブの行（クラスの画面と採点の画面の両方に出る） |
+| `classroom-class-tabs` | div (tablist) | クラスの中のタブの並び（クラスの中のどの画面にも 1 つだけ出る） |
 | `classroom-board-tab-stream` / `classroom-board-tab-classwork` / `classroom-board-tab-now` / `classroom-board-tab-grading` | button (tab) | クラスの中の［ストリーム］［授業］［いまの様子］［採点］タブ（`aria-selected`。最初は［ストリーム］。採点の画面では［採点］が選ばれる。採点の画面からほかのタブへ移るときは離れる確認を通る） |
-| `classroom-board-class-settings` | button | タブの行の右端の［⚙ クラスの設定］（ストリーム・授業のとき） |
+| `classroom-board-class-settings` | button | ヘッダーの右（1023px 以下はタブの行の右端）の［⚙ クラスの設定］（ストリーム・授業・いまの様子のとき） |
 
 いまいる所（ヘッダー）:
 
@@ -25,8 +26,8 @@
 |---|---|---|
 | `classroom-breadcrumbs` | nav | ヘッダーの中のいまいる所（クラス管理 › {クラス名} › 課題を作成などのサブビュー｜{課題名}）。いまの画面は `aria-current="page"` |
 | `classroom-breadcrumb-class-list` / `classroom-breadcrumb-assignments` | button | いまいる所の「クラス管理」（クラス一覧へ）/ {クラス名}（クラスの画面へ）のリンク |
-| `classroom-breadcrumb-assignment-name` | span | 課題詳細のいまいる所の末尾（課題名） |
-| `classroom-breadcrumb-assignment-detail` | button | Google Classroom に共有の画面で、課題名（課題詳細へ戻る） |
+| `classroom-breadcrumb-assignment-name` | span | 課題詳細のいまいる所の末尾（課題名。1024px 以上では読み上げだけ） |
+| `classroom-breadcrumb-assignment-detail` | button | Google Classroom に共有の画面で、課題名（課題詳細へ戻る。1024px 以上ではタブの右） |
 | `classroom-breadcrumb-assignments` | button | いまいる所のクラス名リンク（クラスの画面へ戻る。testid は「課題一覧」だった頃の名前のまま。クラスに属さない古い課題では「課題一覧」） |
 | `classroom-breadcrumb-top` | button | お知らせの一覧ページのいまいる所の「クラス管理」（トップ = クラス一覧へ） |
 

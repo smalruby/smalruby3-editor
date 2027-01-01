@@ -245,6 +245,7 @@ develop 宛ての `🧱 infra` の子は EPIC の流れに入らず、Backlog・
 | 23 | Review / — / なし（Issue と PR のどちらかの 🙋 が外れている。PR の base が `topic/...`・EPIC の流れ） | review の Must が 0。topic への自動マージ待ち | **D: 自動マージ**（`applyEpicAutoMerge`。CI 通過（チェックが 0 件なら Actions が起動していないとみなし、マージせずに待つ）・コンフリクト無し・まだ対応していない Request changes 無しでマージ → #17 で Close + Issue を閉じる）。コンフリクトは resolve-conflict（worktree が汚れて追従できなければ Blocked + 🙋・#14・#3841）、CI 失敗・Request changes は #24 へ | Close / #24 / #14 |
 | 24 | In Progress / **Addressing Comments** / なし | EPIC の流れの Must の直し（review が Must を残した・CI 失敗） | **A: address-review**（自動の直し）。worker 不在なら #11 の stalled 復帰も同じ | In Progress + Self-Reviewing（#9 → review）/ 3 回直しても Must が残れば Blocked + 🙋（#14・EPIC の決定待ちに載る） |
 | 25 | **Kind=Task**（全状態・🧭 の有無も問わない） | タスクの Issue（一度きり・定期の仕事。PR を作らない） | H: Issue close → **D: closed-reconcile**（#18）/ H: Status・Kind を変える（Kind を Issue / EPIC に直せば、その Status の行に戻る。Icebox に置けば止まる）/ 担当の Issue（人間の名義のものだけ） → **D: 聞く・実行する**（`selectTaskIssueItems` → `taskStepPlan`・#4644。下の「タスクの実行」）。A（フェーズ）と、ほかの D は無い | Close（一度きりが済んだ）/ Status はそのまま（定期・返事を待つ）/ Blocked + 🙋（人間の名義でない）/ 人間の決定 |
+| 26 | **ラベル `🖥 ホストで続ける` 付き**（全状態） | 外の人の文に当たって止めた Issue。ホストの AI と人間が続ける（[`outside-text.md`](./outside-text.md)） | H: Issue close → **D: closed-reconcile**（#18）/ H: PR merge → **D: merge-progression**（#17）/ H: ラベルを外す（その Status の行に戻る）。🙋 を外しても拾わない | 人間の決定 |
 
 ### Kind=Task（#25）
 

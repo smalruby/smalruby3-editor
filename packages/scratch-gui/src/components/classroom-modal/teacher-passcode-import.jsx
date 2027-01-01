@@ -72,6 +72,7 @@ const TeacherPasscodeImport = ({ group, isLoading, lookup, error, onLookup, onIm
 
     return (
         <TeacherSubView
+            isForm
             closeLabel={backLabel}
             onClose={onCancel}
             footer={footer}

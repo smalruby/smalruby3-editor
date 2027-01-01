@@ -9,7 +9,10 @@ import { IntlProvider } from 'react-intl';
 import { Provider } from 'react-redux';
 import { combineReducers, createStore } from 'redux';
 import ClassroomTeacherKickAlerts from '../../../src/containers/classroom-teacher-kick-alerts.jsx';
-import classroomReducer, { classroomInitialState } from '../../../src/reducers/classroom.js';
+import classroomReducer, {
+    classroomInitialState,
+    setTeacherClassWorkRunning,
+} from '../../../src/reducers/classroom.js';
 
 const mockListPending = jest.fn();
 const mockApprove = jest.fn();
@@ -171,6 +174,17 @@ describe('ClassroomTeacherKickAlerts (#1200)', () => {
         expect(state.teacherLastSelection).toEqual({ classroomId: 'c1', groupId: 'g1' });
         expect(state.teacherNavTarget).toBe('current-assignment');
         expect(state.teacherModalVisible).toBe(true);
+    });
+
+    test('open assignment is off while class management cannot move to another screen (#5912)', async () => {
+        mockListPending.mockResolvedValue({ requests: [REQUEST], activeAssignmentCount: 1 });
+        const store = renderAlerts();
+        await flush();
+        act(() => store.dispatch(setTeacherClassWorkRunning(true)));
+        expect(screen.getByTestId('classroom-teacher-kick-toast-open').disabled).toBe(true);
+        expect(screen.getByTestId('classroom-teacher-kick-toast-approve').disabled).toBe(false);
+        act(() => store.dispatch(setTeacherClassWorkRunning(false)));
+        expect(screen.getByTestId('classroom-teacher-kick-toast-open').disabled).toBe(false);
     });
 
     test('does nothing while logged out', async () => {

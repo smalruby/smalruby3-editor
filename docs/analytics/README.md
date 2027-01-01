@@ -176,7 +176,7 @@ PR の本文の「人間の作業」に、次のうち要るものを書く。GT
   ```bash
   claude mcp add --scope local playwright-gtm -- npx -y @playwright/mcp@0.0.86 --browser chrome --isolated
   ```
-  - プロジェクトの `.mcp.json` の `playwright` は、ホストでも headless なので使わない。`tools/host-playwright-mcp.sh`（コンテナの AI がホストの Chrome を使うためのもの）とも別。
+  - プロジェクトの `.mcp.json` の `playwright` は、ホストでも headless なので使わない。`tools/host-playwright-mcp.sh`（画面の確認用）とも別。
   - `--isolated` なので、ログインは毎回人間が行う。GTM・GA4 にログインしたままの Chrome が残らない。
   - 足したら `/mcp` でつなぐ（または Claude Code を起動し直す）。
 - **使うアカウント**: GTM・GA4 の権限があるアカウント（smalruby.jp）。松江市の教育アカウントでは GTM・GA が使えない（「サービスが許可されていません」になる）。

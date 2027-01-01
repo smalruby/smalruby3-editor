@@ -2,7 +2,7 @@
 // devcontainer の外向きのプロキシ（.devcontainer/proxy/）の許可の一覧と設定を検査する。
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
-import {chmodSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -412,53 +412,77 @@ test('post-create.sh moves git ssh URLs and apt sources to https (only CONNECT 4
     assert.match(post, /https:\/\/\\1\.debian\.org/);
 });
 
-test('post-create.sh seeds the writable Claude settings from the read-only host copy only once', () => {
+// post-create.sh の「Claude Code の設定」の節だけを、仮のホームで動かす。
+const seedClaudeSettings = ({own, existing}) => {
     const post = read(path.join(ROOT, '.devcontainer', 'post-create.sh'));
-    assert.match(post, /if \[\[ -f "\$\{CLAUDE_SETTINGS_HOST\}" && ! -e "\$\{CLAUDE_SETTINGS\}" \]\]; then/);
+    const section = post.match(/^# ----- Claude Code の設定 -----\n[\s\S]*?(?=^# ----- )/m);
+    assert.ok(section, 'the section of the Claude settings');
+    const home = mkdtempSync(path.join(tmpdir(), 'claude-settings-'));
+    try {
+        mkdirSync(path.join(home, '.claude'));
+        const settings = path.join(home, '.claude', 'settings.json');
+        // ホストの設定の写しを持ち込む古いマウントが残っていても、読まない
+        writeFileSync(path.join(home, '.claude', 'settings.host.json'), '{"hooks":{"from":"the host"}}');
+        if (own) writeFileSync(path.join(home, '.claude', 'settings.container.json'), own);
+        if (existing) writeFileSync(settings, existing);
+        const result = spawnSync('bash', ['-euo', 'pipefail', '-c', section[0].replaceAll('/app/', `${ROOT}/`)], {
+            env: {PATH: process.env.PATH, HOME: home},
+            encoding: 'utf8',
+        });
+        assert.equal(result.status, 0, result.stderr);
+        return read(settings);
+    } finally {
+        rmSync(home, {recursive: true, force: true});
+    }
+};
+
+test('the Claude in the container starts from settings of its own, never from those of the host', () => {
+    const example = read(path.join(ROOT, '.devcontainer', 'claude-settings.json.example'));
+    assert.equal(seedClaudeSettings({own: '{"model":"opus"}'}), '{"model":"opus"}');
+    assert.equal(seedClaudeSettings({}), example);
+    // コンテナの中で変えたもの（/model など）を残す
+    assert.equal(seedClaudeSettings({own: '{"model":"opus"}', existing: '{"model":"sonnet"}'}), '{"model":"sonnet"}');
+
+    const mounts = read(path.join(ROOT, '.devcontainer', 'compose.mounts.yml.example'));
+    assert.doesNotMatch(mounts, /\/\.claude\/settings\.json"/);
     assert.match(
-        read(path.join(ROOT, '.devcontainer', 'compose.mounts.yml.example')),
-        /source: "\$\{HOME\}\/\.claude\/settings\.json", target: \/root\/\.claude\/settings\.host\.json, read_only: true/,
+        mounts,
+        /source: "\$\{HOME\}\/\.config\/smalruby-devcontainer\/claude-settings\.json", target: \/root\/\.claude\/settings\.container\.json, read_only: true/,
     );
 });
 
-test('post-create.sh points a status line whose script is not in the container to .devcontainer/statusline.sh', () => {
-    const post = read(path.join(ROOT, '.devcontainer', 'post-create.sh'));
-    assert.match(post, /CLAUDE_STATUSLINE="\/app\/\.devcontainer\/statusline\.sh"/);
-    // Only when the copied command names a script the container does not have (a host path) or there is none.
-    assert.match(post, /\[\[ -n "\$\{statusline_script\}" && -f "\$\{statusline_script\}" \]\]/);
+test('claude-settings.json.example names nothing that only the host has', () => {
+    const text = read(path.join(ROOT, '.devcontainer', 'claude-settings.json.example'));
+    const settings = JSON.parse(text);
+    assert.doesNotMatch(text, /\/Users\/|~\/|iterm/i);
+    assert.equal(settings.hooks, undefined);
+    assert.equal(settings.statusLine.command, 'bash /app/.devcontainer/statusline.sh');
+    assert.ok(existsSync(path.join(ROOT, '.devcontainer', 'statusline.sh')));
+    // だれのコンテナにも入る見本なので、許可を緩める設定は入れない（使う人が自分の控えに書く）
+    assert.equal(settings.permissions, undefined);
+    assert.equal(settings.skipAutoPermissionPrompt, undefined);
 });
 
-test('post-create.sh registers playwright-host without letting claude touch the terminal', () => {
-    // 端末のあるところで timeout が claude を背景のプロセスグループに移すと、claude が端末の入力に触れて止まり、
-    // 30 秒 × 2 待ったうえに登録されない。--foreground を付け、入力を /dev/null にする。
-    const post = read(path.join(ROOT, '.devcontainer', 'post-create.sh'));
-    const from = post.indexOf('if command -v claude &>/dev/null; then');
-    const block = post.slice(from, post.indexOf('\n# -----', from));
-    const dir = mkdtempSync(path.join(tmpdir(), 'post-create-mcp-'));
-    const fake = (name, body) => {
-        writeFileSync(path.join(dir, name), `#!/bin/sh\n${body}\n`);
-        chmodSync(path.join(dir, name), 0o755);
-    };
-    try {
-        fake('timeout', 'echo "timeout $1" >>"$LOG"; [ "$1" != --foreground ] || shift; shift; exec "$@"');
-        fake('claude', 'echo "claude $2 stdin=[$(cat)]" >>"$LOG"; [ "$2" = add ]');
-        const log = path.join(dir, 'log');
-        const r = spawnSync('bash', ['-c', `set -euo pipefail\n${block}`], {
-            input: 'typed',
-            encoding: 'utf8',
-            env: {...process.env, LOG: log, PATH: `${dir}:${process.env.PATH}`},
-        });
-        assert.equal(r.status, 0, r.stderr);
-        assert.match(r.stdout, /registered MCP playwright-host/);
-        assert.deepEqual(read(log).trim().split('\n'), [
-            'timeout --foreground',
-            'claude get stdin=[]',
-            'timeout --foreground',
-            'claude add stdin=[]',
-        ]);
-    } finally {
-        rmSync(dir, {recursive: true, force: true});
+test('the container has no way to the Chrome of the host', () => {
+    for (const f of ['.devcontainer/post-create.sh', 'bin/devc', '.mcp.json']) {
+        assert.doesNotMatch(read(path.join(ROOT, f)), /playwright-host|host-playwright-mcp|8931/, f);
     }
+    // ホストだけで使う MCP のサーバー。コンテナへのトンネルも、ファイルの写しも張らない
+    assert.doesNotMatch(read(path.join(ROOT, 'tools', 'host-playwright-mcp.sh')), /devc-tunnel|devc-push|docker/);
+});
+
+test('the Claude in the container cannot message other sessions, and cannot change that', () => {
+    const settings = JSON.parse(read(path.join(ROOT, '.devcontainer', 'claude-managed-settings.json')));
+    assert.deepEqual(settings, {
+        permissions: {deny: ['SendMessage', 'ListAgents', 'RemoteTrigger', 'SendToProject', 'SendToProjectContext']},
+    });
+    // 人間が別の端末から指示する Remote Control は止めない
+    assert.doesNotMatch(JSON.stringify(settings), /disableRemoteControl|crossSessionInbound/);
+    // ホストの控えのディレクトリを読むだけで渡す。共有の checkout のものは、コンテナから書きかえられる
+    assert.match(
+        composeBlock('services', 'app'),
+        /- type: bind\n\s+source: \$\{HOME\}\/\.config\/smalruby-devcontainer\/claude-code\n\s+target: \/etc\/claude-code\n\s+read_only: true\n\s+bind:\n\s+create_host_path: true/,
+    );
 });
 
 const runStatusLine = (input) => {
@@ -501,17 +525,26 @@ test('statusline.sh colors the context use from 70% (yellow) and 85% (red)', () 
     assert.match(color(85), /\x1b\[31mctx:85%/);
 });
 
-test('compose.mounts.yml.example mounts every host file read-only except the Claude memory', () => {
+test('compose.mounts.yml.example mounts every host file read-only', () => {
     const text = read(path.join(ROOT, '.devcontainer', 'compose.mounts.yml.example'));
     const entries = text.split('\n').filter(line => /type: bind/.test(line));
-    assert.ok(entries.length >= 8);
+    assert.ok(entries.length >= 7);
     for (const line of entries) {
-        if (/target: \/root\/\.claude\/projects\/-app\}/.test(line)) {
-            assert.doesNotMatch(line, /read_only/);
-        } else {
-            assert.match(line, /read_only: true\}/, line);
-        }
+        assert.match(line, /read_only: true\}/, line);
     }
+    assert.doesNotMatch(text, /\.claude\/projects/, 'the host Claude memory is not mounted');
+});
+
+test('the Claude memory lives in a named volume of the compose project, and initialize.sh leaves the host alone', () => {
+    const app = composeBlock('services', 'app');
+    assert.match(app, /- type: volume\n\s+source: claude_project\n\s+target: \/root\/\.claude\/projects\/-app\n/);
+    // external・固定の名前にすると、ほかの workspace のコンテナと混ざる
+    const text = read(path.join(ROOT, '.devcontainer', 'compose.yml'));
+    const block = text.slice(text.search(/^volumes:/m)).match(/^ {2}claude_project:(.*)\n((?: {4}.*\n)*)/m);
+    assert.ok(block, 'claude_project is declared');
+    assert.doesNotMatch(block[0], /external|name:/);
+    // ホストで動くので、ホストの ~/.claude に触れない
+    assert.doesNotMatch(read(path.join(ROOT, '.devcontainer', 'initialize.sh')), /\.claude\/projects/);
 });
 
 test('shell scripts in .devcontainer brace a variable that is followed by a non-ASCII character', () => {

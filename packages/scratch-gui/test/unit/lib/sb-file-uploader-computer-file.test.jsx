@@ -11,7 +11,7 @@ import SBFileUploaderHOC from '../../../src/lib/sb-file-uploader-hoc.jsx';
 import alertsReducer from '../../../src/reducers/alerts';
 import googleDriveFileReducer from '../../../src/reducers/google-drive-file';
 import projectStateReducer, { LoadingState } from '../../../src/reducers/project-state';
-import projectTitleReducer from '../../../src/reducers/project-title';
+import projectTitleReducer, { setProjectTitle } from '../../../src/reducers/project-title';
 import saveTargetReducer from '../../../src/reducers/save-target';
 import { renderWithIntl } from '../../helpers/intl-helpers.jsx';
 
@@ -218,9 +218,12 @@ describe('SBFileUploaderHOC with File System Access (#3511)', () => {
 
     test('A8: a broken file goes back to the previous project and keeps A', async () => {
         const a = connectA();
+        store.dispatch(setProjectTitle('A'));
         window.showOpenFilePicker.mockResolvedValue([makeHandle('Broken.sb3', BROKEN)]);
         await open();
         await settle();
+        // #5952: the title goes with the project
+        expect(store.getState().scratchGui.projectTitle).toBe('A');
         expect(window.alert).toHaveBeenCalled();
         expect(vm.loaded).toEqual(['previous-project']);
         expect(saveTarget()).toMatchObject({ kind: 'computer', name: 'A.sb3' });

@@ -199,7 +199,7 @@ function dispatchFixture({ follow, resolver } = {}) {
         readToken: async () => 'r',
         botToken: async () => 'b',
         getDirectives: async () => ({ base: null }),
-        ensureWorktree: async () => '/w',
+        checkOutsideText: async () => 'ok', ensureWorktree: async () => '/w',
         followBaseBranch: async () => follow,
         runConflictResolver: async () => resolver,
         setField: async (ctx, itemId, field, value) => writes.push([field, value]),

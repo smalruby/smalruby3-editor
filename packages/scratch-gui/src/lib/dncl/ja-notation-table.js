@@ -51,6 +51,19 @@ const consoleReceiver = (ruby) => ruby.send(null, 'console', null);
 const noReceiver = () => null;
 
 /**
+ * `乱数`: `乱数(x, y)` is an integer from x to y, both included, as the problems of 情報I write it. `乱数(n)` is one from
+ * 0 to n - 1 and `乱数()` a decimal, as `rand` of Ruby. The range of Ruby (`乱数(1..6)`) is read too.
+ * @param {Array<object>} args - The arguments.
+ * @param {object} ruby - The helpers of ja-notation.
+ * @returns {?object} The `rand`, or null when the arguments are wrong.
+ */
+const randomOf = (args, ruby) => {
+    if (args.length <= 1) return ruby.send(null, 'rand', args);
+    if (args.length > 2 || args.some((arg) => arg.type === 'RangeNode')) return null;
+    return ruby.send(null, 'rand', [ruby.range(args[0], args[1])]);
+};
+
+/**
  * The function table.
  *
  * `表示する` prints a line in the console. With more than one argument it
@@ -85,7 +98,7 @@ const functionsFor = (receiverOf) => ({
         },
     },
     文字列: methodOfArgument('to_s'),
-    乱数: { build: (args, ruby) => ruby.send(null, 'rand', args) },
+    乱数: { build: randomOf },
     四捨五入: methodOfArgument('round'),
     切り捨て: methodOfArgument('floor'),
     切り上げ: methodOfArgument('ceil'),
@@ -224,13 +237,12 @@ const builtinOfReceiver = (name) => (call, r) =>
 
 /** What the calls of Smalruby's Ruby are in the Japanese (`puts` is added by `rubyToJaFor`). */
 const rubyCalls = {
-    rand: (call, r) =>
-        call.receiver
-            ? null
-            : r.call(
-                  '乱数',
-                  call.args.map((arg) => r.expression(arg)),
-              ),
+    rand: (call, r) => {
+        if (call.receiver) return null;
+        const args = call.args.map((arg) => r.expression(arg));
+        const isRange = args.length === 1 && args[0].type === 'Binary' && args[0].operator === '..';
+        return r.call('乱数', isRange ? [args[0].left, args[0].right] : args);
+    },
     to_i: builtinOfReceiver('整数'),
     to_s: builtinOfReceiver('文字列'),
     round: builtinOfReceiver('四捨五入'),

@@ -35,11 +35,11 @@
 
 **1300×600 での測り方:** `tools/playwright-verify/verify-classroom-board-legend-now.mjs` が、課題 7 つ（トピックなし 3・トピック 2 つに 4・📌 あり）と
 32 席（28 席が 4 つの課題を開いている）のクラスを開いて測る（API はスタブ）。どちらもページとクラスの画面（`classroom-board`・518/518）はスクロールせず、
-タブの行の下端は 107、主ボタン［＋ 作成 ▾］（`classroom-board-create-menu`・［授業］だけ）の下端は 155。
+タブ（紫のヘッダーの中）の下端は 50、主ボタン［＋ 作成 ▾］（`classroom-board-create-menu`・［授業］だけ）の下端は 106。
 
-- ［授業］: 一覧の枠（`classroom-board-list`）だけがスクロールする（506/371）。凡例（`classroom-board-legend`）は枠の外で、546〜564。
-- ［いまの様子］: 32 席の格子（`classroom-board-now-grid`）は枠に収まり（252/252）、凡例（`classroom-board-now-legend`）は 547〜564。
-- ひらがな（`LOCALE=ja-Hira`）でも同じ位置（格子は 312/312）。
+- ［授業］: 一覧の枠（`classroom-board-list`）だけがスクロールする（514/420）。凡例（`classroom-board-legend`）は枠の外で、546〜564。
+- ［いまの様子］: 32 席の格子（`classroom-board-now-grid`）は枠に収まり（267/267）、凡例（`classroom-board-now-legend`）は 547〜564。
+- ひらがな（`LOCALE=ja-Hira`）でも同じ位置（格子は 267/267）。
 
 ![［授業］に課題 7 つ（1300×600）。一覧の枠だけスクロールし、凡例は枠の下に見えたまま](../screenshots/0373-board-classwork-legend.png)
 

@@ -23,6 +23,10 @@ $color-primary: $looks-secondary;
 $color-primary-dark: $looks-secondary-dark;
 /* 主の色の淡いほう: フォーカスの輪・ホバーの枠 */
 $color-primary-transparent: $looks-transparent;
+/* 主の色の帯（クラス管理の紫のヘッダー）の中のタブの地: 選ばれたタブと、ホバー。帯を少し暗くする
+   （白い文字は、帯の上で 4.7:1、選ばれた地で 5.7:1） */
+$color-tab-on-primary-selected: hsla(0, 0%, 0%, 0.12);
+$color-tab-on-primary-hover: hsla(0, 0%, 0%, 0.06);
 /* 操作の青: 独自の画面の文字リンク（どの画面でも）と、クラス管理など青を主の色にしている画面の
    主ボタン・選ばれたタブ・フォーカス。上流の青 $motion-primary（白に 2.9:1）は白い文字が読めないので、濃いほう（白に 4.7:1） */
 $color-action: $motion-tertiary;
@@ -216,6 +220,8 @@ $size-button-height: 2.25rem;
 $size-button-height-small: 1.875rem;
 /* 選ばれたタブの下の線の太さ（クラス管理のタブ。#1956 Q7） */
 $size-tab-indicator: 3px;
+/* 紫の帯の中のタブ（クラス管理）の下の線の太さ */
+$size-tab-indicator-on-primary: 4px;
 /* 縦のステッパーの番号の丸の大きさ 26px と、外の枠・丸をつなぐ縦の線の太さ 2px（#2454） */
 $size-stepper-marker: 1.625rem;
 $size-stepper-line: 2px;

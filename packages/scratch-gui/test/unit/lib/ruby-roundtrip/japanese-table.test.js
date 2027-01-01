@@ -130,6 +130,18 @@ defineBlockRubyTable('Japanese mode ⇔ Ruby ⇔ blocks', [
         blocks: 'data_setvariableto(VARIABLE = @x, VALUE: operator_mathop(OPERATOR = "floor", NUM: @y) #"@ruby:method:to_i")',
     },
     {
+        name: '乱数(x, y) is from x to y, both included',
+        ja: 'x = 乱数(1, 6)',
+        ruby: '@x = rand(1..6)',
+        blocks: 'data_setvariableto(VARIABLE = @x, VALUE: operator_random(FROM: 1, TO: 6))',
+    },
+    {
+        name: '乱数(x, y) takes expressions',
+        ja: 'x = 乱数(y + 1, 要素数(Data) - 1)',
+        ruby: '@x = rand(@y + 1..@_array_Data_.length - 1)',
+        blocks: 'data_setvariableto(VARIABLE = @x, VALUE: operator_random(FROM: operator_add(NUM1: @y, NUM2: 1), TO: operator_subtract(NUM1: data_lengthoflist(LIST = @_array_Data_), NUM2: 1)))',
+    },
+    {
         name: '乱数(n) is from 0 to n - 1',
         ja: 'x = 乱数(10)',
         ruby: '@x = rand(10)',
