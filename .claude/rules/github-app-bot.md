@@ -100,6 +100,7 @@ develop のルールセットは、人間の Approve を 1 つ必須にしてい
 - Bot（GitHub App）は `.github/workflows/`・`.github/actions/` を含む**コミットを push できない**。コンテナには人間の書きこみの
   トークンが無いので、セッションの AI はブランチをコミットまで作り、**ホスト用の clone で人間が差分を読んで push する**
   （手順は `.claude/rules/host-handoff.md` の「ホスト用の clone」。`bin/autopilot-push` は worker には断る）。
+  **ホストの AI が自分で作った変更は、push まで AI が行ってから人間に確認を頼む**（人間の決め・2027-01-01）。コンテナから取りこんだものは、これまでどおり。
 - **PR は Bot で開く**（`bin/bot-gh pr create --head <ブランチ>`）。PR を開くのに workflow の権限は要らない。人間の名義で PR を作ると、
   人間が Approve できずに止まる（#2929 で実際に起きた）。
 - workflow の変更を含む PR は、Bot の権限ではマージできないので、**人間が Approve してマージする**。
