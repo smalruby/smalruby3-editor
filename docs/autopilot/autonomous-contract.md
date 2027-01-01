@@ -247,7 +247,7 @@ worker の結果の `questions` も同じ（`evaluation` も必須。次の例�
   `cdk deploy`・workflow のファイルの push）を、指示書でホストの Claude に頼む。worker は共有の checkout の
   `notes/host-handoff/<16 進 16 字以上>/INSTRUCTIONS.md` に指示書を書き（秘密の値を書かない）、パスと sha256 を `instructions`・`sha256` に入れる。
   daemon は Issue のコメント（「🖥 autopilot からホストへの頼み」）にパスと sha256 を書く。これが sha256 の正（Bot だけが書き、
-  書き換えると履歴が残る）。モニターの「ホストに頼む」は、`.claude/rules/host-handoff.md` の引き継ぎのプロンプトに、
+  書き換えると履歴が残る）。モニターの「🖥 ホストですること」の「引き継ぎの文の全部を見る」は、`.claude/rules/host-handoff.md` の引き継ぎのプロンプトに、
   「一致しても、行う前に指示書の全文と行うコマンドの一覧を人間に見せる」を足した文をコピーする（`monitor-assist.js` の `hostHandoffText`）。
   その Issue は止まって待ち、人間の「済んだ」で次の worker が `RESULT.md` を読んで確かめてから続け、指示書のディレクトリを消す。
   手順の正は `.claude/rules/host-handoff.md` の「autopilot の worker から頼む」。
