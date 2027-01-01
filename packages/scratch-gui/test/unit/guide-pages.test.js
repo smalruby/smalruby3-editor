@@ -40,6 +40,11 @@ const FIRST_SCREEN_NAMES = [
     { name: '最初に戻す', id: 'gui.textbookLayout.resetConfirmOk', where: MENU_ITEMS },
     { name: 'すべての設定と記録をリセット...', id: 'gui.textbookLayout.resetAll', where: MENU_ITEMS },
 ];
+// ふつうの言葉としても何度も書くので「」を付けない、画面の項目の名前
+const FIRST_SCREEN_PLAIN_NAMES = [
+    { name: 'バックパック', id: 'gui.backpack.header', where: 'backpack/backpack.jsx' },
+    { name: 'バックパック', id: 'gui.mobile.sideRail.backpack', where: 'mobile-side-rail/mobile-side-rail.jsx' },
+];
 
 const GUIDES = [
     {
@@ -210,7 +215,12 @@ describe('guide pages (guide/src/build.mjs)', () => {
             expect([...new Set(names)].sort()).toEqual([...new Set(FIRST_SCREEN_NAMES.map((n) => n.name))].sort());
         });
 
-        test.each(FIRST_SCREEN_NAMES.map((n) => [n.name, n.id, n.where]))(
+        test('the names without 「」 are in the page', () => {
+            const html = readPage('first-screen', 'index.html');
+            FIRST_SCREEN_PLAIN_NAMES.forEach((n) => expect(html).toContain(`<strong>${n.name}</strong>`));
+        });
+
+        test.each([...FIRST_SCREEN_NAMES, ...FIRST_SCREEN_PLAIN_NAMES].map((n) => [n.name, n.id, n.where]))(
             '「%s」 is what the screen shows (%s)',
             (name, id, where) => {
                 // 落ちたら docs/design-system/first-screen.ja.md の文と画像を直す（docs/docs-site/README.md の「画像」）
