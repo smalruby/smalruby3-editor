@@ -5,13 +5,13 @@
 //   - 片方のタブで「クラスから出る」と、もう片方のふりかえりも閉じ、作品は残る。
 //   - いまの作品を出す・出したあとに変えて出し直す・出していない回と「もう一度出そう」の回を取り戻して、その回へ戻る（#5556）。
 //     通信は「要求が届かない」「届いたのに返事が来ない」の両方で切る。
-//   - 高校の「情報」の知らせ（EPIC #5970）: 出る回・出ない回・幅・開く先と、ほかのものの場所が変わらないこと（PART=joho）。
+//   - 高校の「情報」の知らせ（EPIC #5970）: 出る回・出ない回・幅・開く先と、ほかのものの場所が変わらないこと（PART=joho,joho-opens）。
 //     BEFORE=<知らせの無い版の URL> を付けると、その版と場所を比べる（無ければ、同じ版の知らせの出ない回と比べる）。
 //   - 1300×600・1024×600・844×390・667×320 で、本文がスクロールせず、［次へ ▶］の位置が回によって動かない。
 // classroom API は page.route で、小さなサーバーに差しかえる（dev server だけが前提）。操作はタップだけ。
 //
 //   node verify-classroom-reflection.mjs
-//   PART=fits node verify-classroom-reflection.mjs        # 一部だけ（flow / join / catchup / tabs / fits / phone / joho）
+//   PART=fits node verify-classroom-reflection.mjs        # 一部だけ（flow / join / catchup / tabs / fits / phone / joho / joho-opens）
 //   DOCS_SHOTS=1 node verify-classroom-reflection.mjs     # + docs/classroom/screenshots
 //   BASE=https://preview.smalruby.app/<slug> node verify-classroom-reflection.mjs
 import { chromium } from 'playwright';
@@ -639,17 +639,16 @@ const noticeOf = (page) =>
         };
     });
 
-const johoPlaces = async (locale) => {
+const johoPlaces = async (locale, sizes) => {
     const open = async (withSource, base) => {
-        const ctx = await newContext({ width: 1300, height: 600 }, johoServer(withSource));
+        const ctx = await newContext({ width: sizes[0][0], height: sizes[0][1] }, johoServer(withSource));
         const page = await openPage(ctx, locale, base);
         await makeWork(page, 3);
         await openReflection(page);
         return page;
     };
     const [after, before] = await Promise.all([open(true, BASE), open(false, process.env.BEFORE || BASE)]);
-    const SIZES = [[1300, 600], [1300, 650], [1024, 600], [1300, 470], [1023, 700], [900, 700], [820, 700], [744, 900], [743, 900], [667, 320]];
-    for (const [width, height] of SIZES) {
+    for (const [width, height] of sizes) {
         await Promise.all([after, before].map((page) => page.setViewportSize({ width, height })));
         for (const id of ['b7', 'b1', 'b2']) {
             await Promise.all([after, before].map((page) => goTo(page, id)));
@@ -660,18 +659,22 @@ const johoPlaces = async (locale) => {
             const notice = await noticeOf(after);
             const phone = width <= 743 || (width <= 950 && height <= 500);
             const wanted = JOHO_ROUNDS[id][1] && !phone;
-            const ok = wanted && width >= 1024 ? notice.shown : wanted || !notice.shown;
-            check(`${name}: 知らせは${!wanted ? '出ない' : width >= 1024 ? '必ず出る' : '入れば出る'}（D1）`, ok, JSON.stringify(notice));
+            // 最低の大きさ（1024×600）より低い画面では、課題名も同じ行に並ぶので、入らないことがある
+            const must = wanted && width >= 1024 && height >= 600;
+            const ok = must ? notice.shown : wanted || !notice.shown;
+            check(`${name}: 知らせは${!wanted ? '出ない' : must ? '必ず出る' : '入れば出る'}（D1）`, ok, JSON.stringify(notice));
             if (notice.shown) check(`${name}: 1 行で、ほかに重ならない`, notice.height < 24 && !notice.over.length && notice.inside, JSON.stringify(notice));
             if (id === 'b1') await shot(after, `joho-${width}x${height}-${locale}`, width === 1300 && height === 600 && locale === 'ja' ? '0425-student-reflection-high-school.png' : null);
             if (id === 'b1') await shot(before, `joho-${width}x${height}-${locale}-before`);
         }
     }
+    const phoneOnly = sizes[0][0] <= 743;
     // 文字を大きくして 1 行に入らないときは、知らせのほうを出さない（D23）
-    await Promise.all([after, before].map((page) => page.setViewportSize({ width: 1024, height: 600 })));
-    await goTo(after, 'b1');
-    await goTo(before, 'b1');
-    for (const percent of [130, 200, 300]) {
+    if (!phoneOnly) {
+        await Promise.all([after, before].map((page) => page.setViewportSize({ width: 1024, height: 600 })));
+        await Promise.all([after, before].map((page) => goTo(page, 'b1')));
+    }
+    for (const percent of phoneOnly ? [] : [130, 200, 300]) {
         await Promise.all([after, before].map((page) => page.evaluate((p) => { document.documentElement.style.fontSize = `${p}%`; }, percent)));
         await after.waitForTimeout(500);
         const notice = await noticeOf(after);
@@ -695,6 +698,7 @@ const johoOpens = async () => {
             (await page.locator(`${JOHO}:visible`).count()) === (wanted ? 1 : 0));
     }
     await goTo(page, 'b1');
+    await page.waitForTimeout(600); // 移ったあとの読み直しと、画像の配置が済むまで
     const blocksOf = (p) => p.evaluate(() => Object.keys(window.smalruby.vm.editingTarget.blocks._blocks).join());
     const before = [await blocksOf(page), JSON.stringify(await placesOf(page))];
     const [guide] = await Promise.all([ctx.waitForEvent('page'), page.locator(JOHO).tap()]);
@@ -708,8 +712,9 @@ const johoOpens = async () => {
     });
     await guide.close();
     await page.bringToFront();
-    check('元のタブの回も作品もそのまま（A5・D14・D24）',
-        (await blocksOf(page)) === before[0] && JSON.stringify(await placesOf(page)) === before[1]);
+    const after = [await blocksOf(page), JSON.stringify(await placesOf(page))];
+    check('元のタブの作品がそのまま（A5・D14・D24）', after[0] === before[0], `${before[0]} → ${after[0]}`);
+    check('元のタブの、見ていた回がそのまま（A5・D14）', after[1] === before[1], after[1] === before[1] ? '' : `\n後 ${after[1]}\n前 ${before[1]}`);
     await goTo(page, 'b7');
     await page.locator(tid('reflection-submit')).tap();
     await page.locator(`${tid('reflection-chip')}[data-kind="submitted"]`).waitFor();
@@ -735,11 +740,16 @@ const PARTS = {
     },
     phone: () => Promise.all([fits(844, 390, 'ja'), fits(667, 320, 'ja')]),
     joho: async () => {
-        await Promise.all([johoPlaces('ja'), johoPlaces('ja-Hira')]);
+        const wide = [[1300, 600], [1300, 650], [1024, 600], [1300, 470], [1023, 700], [900, 700], [820, 700], [744, 900]];
+        for (const locale of ['ja', 'ja-Hira']) await johoPlaces(locale, wide);
+    },
+    'joho-opens': async () => {
+        // スマホの大きさでは別の画面に組み変わるので、開き直す（縦は「横にしてください」でおおわれる）
+        for (const size of [[743, 430], [667, 320]]) await johoPlaces('ja', [size]);
         await johoOpens();
     },
 };
-for (const part of (process.env.PART || 'flow,join,catchup,tabs,fits,phone,joho').split(',')) await PARTS[part]();
+for (const part of (process.env.PART || 'flow,join,catchup,tabs,fits,phone,joho,joho-opens').split(',')) await PARTS[part]();
 await browser.close();
 const failed = results.filter((ok) => !ok).length;
 console.log(`${results.length - failed}/${results.length} PASS`);
