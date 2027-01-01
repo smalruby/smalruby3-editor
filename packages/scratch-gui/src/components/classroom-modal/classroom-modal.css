@@ -7698,7 +7698,7 @@ $seat-tile-min: 36px;
     color: $color-attention-action;
 }
 
-/* 席の列の数は枠の幅から決まる。本文の幅をそろえても、席の並びは変えない（#5833。並びを変えるのは #5786）。 */
+/* 1199px 以下では、席の列の数は枠の幅から決まる（最大 7 列）。1200px 以上は 10 列（下の @media・#6003）。 */
 .presence-grid-frame {
     max-width: $teacher-form-max-width;
     flex: 1 1 auto;
@@ -7717,6 +7717,7 @@ $seat-tile-min: 36px;
 
 .presence-seat,
 .presence-seat-empty {
+    position: relative; /* 読み上げだけの番号（.presence-seat-label）を席の中に置く */
     display: flex;
     flex-direction: column;
     align-items: flex-start;
@@ -7755,6 +7756,44 @@ $seat-tile-min: 36px;
     justify-content: space-between;
     width: 100%;
     white-space: nowrap;
+}
+
+.presence-seat-short {
+    display: none;
+}
+
+/* 広い画面では 10 人ずつ、本文の幅いっぱいに並べる（#6003）。メッシュの数も、席の右端の上に付いていく。
+   75em は、ふつうの文字の大きさで 1200px。ブラウザの文字を大きくした先生の画面では、札と番号が重ならない幅に
+   なるまで 10 列にしない（席の中の文字は rem で大きくなるため）。 */
+@media (min-width: 1200px) and (min-width: 75em) {
+    .presence-head,
+    .presence-grid-frame {
+        max-width: none;
+    }
+
+    .presence-grid {
+        grid-template-columns: repeat(10, minmax(0, 1fr));
+    }
+}
+
+/* 10 列で、「出席番号01」と「未接続」の札が 1 行に並ばない幅。札が出ていない席も、同じく番号だけにする
+   （札が出たり消えたりしても、番号の形が変わらないように）。「出席番号01」は読み上げに残す。87.4375em は 1399px。 */
+@media (min-width: 1200px) and (min-width: 75em) and (max-width: 87.4375em) {
+    .presence-seat-label {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+    }
+
+    .presence-seat-short {
+        display: inline;
+        font-size: 1.125rem;
+        line-height: 1.25rem;
+    }
 }
 
 /* メッシュにつながっていない席の札（#5764）。上下の余白を引いて、席の高さを変えない。 */

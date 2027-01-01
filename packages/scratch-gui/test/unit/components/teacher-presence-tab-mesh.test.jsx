@@ -2,7 +2,8 @@
 /**
  * クラスの［いまの様子］の席の「未接続」の札と、メッシュの数 (#5764)。
  */
-import { act, render, screen } from '@testing-library/react';
+import '@testing-library/jest-dom';
+import { act, render, screen, within } from '@testing-library/react';
 import React from 'react';
 import { IntlProvider } from 'react-intl';
 import TeacherPresenceTab from '../../../src/components/classroom-modal/teacher-presence-tab.jsx';
@@ -98,8 +99,20 @@ describe('［いまの様子］のメッシュ (#5764)', () => {
         expect(tagged()).toEqual([2, 5]);
         expect(count().textContent).toBe('メッシュ 2 / 4');
         expect(legend().textContent).toBe('未接続= メッシュにまだつながっていない');
-        expect(seat(4).textContent).toBe('出席番号04—');
+        expect(seat(4).textContent).toContain('—');
         expect(failure()).toBeNull();
+    });
+
+    test('番号だけを見せる幅でも、読み上げと title は「出席番号NN」(#6003)', async () => {
+        meshOf({ abc234: [1] });
+        await renderTab(open(CHAT, 1, 2));
+        expect(screen.getByRole('button', { name: /^出席番号02\s*未接続\s*チャット$/ })).toBe(seat(2));
+        expect(seat(2)).toHaveAttribute('title', '出席番号02 チャット');
+        expect(seat(4)).toHaveAttribute('title', '出席番号04');
+        [2, 4].forEach((n) => {
+            expect(within(seat(n)).getByText(`出席番号0${n}`)).not.toHaveAttribute('aria-hidden');
+            expect(within(seat(n)).getByText(String(n))).toHaveAttribute('aria-hidden', 'true');
+        });
     });
 
     test('メッシュを使っていなければ、札も数も凡例も出さない (A11)', async () => {

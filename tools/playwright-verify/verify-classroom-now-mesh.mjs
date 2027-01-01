@@ -1,10 +1,12 @@
 // クラスの［いまの様子］の、「未接続」の札とメッシュの数（#5764）を、画面の形で確かめる。
 // classroom API とメッシュの API はスタブ（page.route）なので、stg にも本番にも送らない。30 秒の読み直しは、
-// ブラウザの時計を進めて待たずに起こす（全部で 1 分ほど）。
+// ブラウザの時計を進めて待たずに起こす（全部で 2 分ほど）。
 // - 40 席で、まだの人が 0・1・10・20・21・40 人でも、席の位置・大きさが、メッシュを使わないときと同じ（A12）
 // - 札と出席番号が重ならない・文字がはみ出さない・ページが送れない。日本語・ひらがな・英語 × 1300×600・1024×600
 // - 読めなかったときの知らせが出ても、席が動かない（A8）・同じ課題は 30 秒に 1 回だけ読む（A9）
 // - 課題が 2 つで片方だけメッシュ・「—」の席（A11）。合意した絵と同じ場面で、docs の 0292 を撮る（DOCS_SHOTS=1）
+// - 席の並び（#6003）: 1200px 以上は 10 列・1024〜1199px は 7 列。36 人・40 人の全員に札を付けて、番号と重ならないこと・
+//   メッシュの数が席の枠の右端にあることを 9 つの大きさで測り、表で出す。キーボードだけで席を開く
 // 使い方: node on-preview.mjs --pr <PR> verify-classroom-now-mesh.mjs
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
@@ -63,7 +65,9 @@ const browser = await chromium.launch({ headless: process.env.HEADLESS !== 'fals
 const context = await browser.newContext({ viewport: VIEWPORTS[0], locale: 'ja-JP' });
 const page = await context.newPage();
 page.on('pageerror', (e) => check(false, 'ページのエラーが無い', e.message));
-await page.clock.install();
+// きょう（日本時間）の正午から始める。「メッシュを使った」印は日付ごとなので、0 時の前に流すと、進めた時計が日をまたいで落ちる
+const today = new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
+await page.clock.install({ time: new Date(`${today}T12:00:00+09:00`) });
 
 await page.route('**/graphql', (route) => {
     const request = route.request();
@@ -88,7 +92,13 @@ await page.route(`${API}/**`, (route) => {
     }
     if (path === '/notifications') return json(route, { notifications: [], unreadCount: 0 });
     if (path === '/kick-requests/pending') return json(route, { requests: [] });
-    if (/\/members$/.test(path)) return json(route, { members: [] });
+    if (/\/members$/.test(path)) {
+        const members = range(1, SEATS).map((seatNumber) => ({
+            seatNumber, memberId: `seat-${String(seatNumber).padStart(2, '0')}`, displayName: `生徒${seatNumber}`, role: 'student',
+            joinedAt: iso(Date.now()), lastActiveAt: iso(Date.now()),
+        }));
+        return json(route, { members, studentCount: SEATS });
+    }
     if (/\/submissions$/.test(path)) return json(route, { submissions: [] });
     const one = classrooms.find((c) => path === `/classrooms/${c.classroomId}`);
     return json(route, one || {});
@@ -98,6 +108,12 @@ await page.route(`${API}/**`, (route) => {
 const nextRead = async () => {
     await page.clock.fastForward(30000);
     await page.waitForTimeout(250);
+};
+
+// 大きさを変え、2 回描き終わるのを待つ
+const resize = async (size) => {
+    await page.setViewportSize(size);
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
 };
 
 const measure = () =>
@@ -117,10 +133,13 @@ const measure = () =>
         let inside = true;
         for (const seat of seats) {
             const [number] = seat.children;
-            const tag = number.querySelector('span');
+            // 番号は 2 つの形（「出席番号01」・番号だけ）のうち、見えているほうを測る
+            const [label, short, tag] = number.children;
+            const shown = getComputedStyle(short).display === 'none' ? label : short;
+            if (textBox(shown).right > box(seat).right - 1) inside = false;
             if (!tag) continue;
             tagged.push(Number(seat.dataset.testid.split('-').at(-1)));
-            gap = Math.min(gap, box(tag).left - textBox(number.firstChild).right);
+            gap = Math.min(gap, box(tag).left - textBox(shown).right);
             const [t, s] = [box(tag), box(seat)];
             if (t.right > s.right - 1 || t.top < s.top + 1 || t.bottom > textBox(seat.children[1]).top + 3) inside = false;
         }
@@ -134,6 +153,14 @@ const measure = () =>
             frame: [box(frame).top, box(frame).height].map(round).join(),
             legendBottom: round(box(legend).bottom),
             tagged,
+            // 段ごとの席の数と、席の枠・メッシュの数の右端
+            rows: Object.values(Object.groupBy(seats, (s) => round(box(s).top))).map((row) => row.length),
+            short: seats.every((s) => getComputedStyle(s.children[0].children[1]).display !== 'none'),
+            named: seats.every((s) => /\d\d/.test(s.children[0].children[0].textContent) && /\d\d/.test(s.title)),
+            lastLeft: round(box(seats.at(-1)).left - box(grid).left),
+            width: round(box(seats[0]).width),
+            frameRight: round(box(frame).right),
+            countRight: count ? round(box(count).right) : null,
             gap: gap === Infinity ? null : round(gap),
             inside,
             count: count && count.textContent,
@@ -146,9 +173,41 @@ const measure = () =>
 const fits = (m) =>
     m.inside && m.countInside && !m.scrolls && m.legendBottom <= 600 && (m.gap === null || m.gap >= 0) && (m.leadGap === null || m.leadGap >= 4);
 
-for (const locale of LOCALES) {
-    opened = Object.fromEntries(range(1, SEATS).map((n) => [n, 'c1']));
-    connected = {};
+// 席の並び (#6003): 1200px 以上は 10 列・1199px 以下は前のまま 7 列。全員に札が付いても番号と重ならない
+const WIDTHS = [[1199, 600], [1200, 600], [1300, 600], [1399, 600], [1400, 600], [1600, 900], [1920, 1080], [1024, 600], [667, 320]];
+const table = [];
+const checkRows = async (locale) => {
+    for (const people of [36, 40]) {
+        group.studentCount = people;
+        opened = Object.fromEntries(range(1, people).map((n) => [n, 'c1']));
+        connected = { abc234: [1] };
+        await openNow(locale);
+        await nextRead();
+        connected = { abc234: [] };
+        await nextRead();
+        for (const [width, height] of WIDTHS) {
+            await resize({ width, height });
+            const m = await measure();
+            const columns = m.rows[0];
+            const wanted = width >= 1200 ? 10 : width >= 1024 ? 7 : null;
+            const label = `${locale} ${width}×${height} ${people} 人`;
+            check(wanted === null || columns === wanted, `${label}: ${wanted ?? '（決めない）'} 列`, m.rows.join(' + '));
+            check(m.tagged.length === people && m.gap >= 2 && m.inside, `${label}: 全員の札が番号と重ならない`, `あいだ ${m.gap}px・席の幅 ${m.width}px`);
+            check(m.short === (width >= 1200 && width < 1400), `${label}: 番号だけ = ${m.short}`);
+            check(m.named, `${label}: 読み上げと title に「出席番号 NN」が残る`);
+            check(Math.abs(m.countRight - m.frameRight) <= 1, `${label}: メッシュの数は席の枠の右端`, `${m.countRight} / ${m.frameRight}`);
+            check(!m.scrolls, `${label}: ページが送れない`);
+            if (people === 36 && wanted === 10) {
+                check(Math.abs(m.lastLeft - 5 * (m.width + 6.4)) <= 1, `${label}: 最後の段は左から詰める`, `36 番の左 ${m.lastLeft}`);
+            }
+            table.push(`| ${locale} | ${width}×${height} | ${people} | ${m.rows.join(' + ')} | ${m.width} | ${m.gap} | ${m.countRight} / ${m.frameRight} |`);
+            if (people === 36) await page.screenshot({ path: resolve(SHOT_DIR, `rows-${locale}-${width}.png`) });
+        }
+    }
+    group.studentCount = SEATS;
+};
+
+const openNow = async (locale) => {
     await page.setViewportSize(VIEWPORTS[0]);
     await page.goto(`${BASE}?no_beforeunload=1&locale=${locale}&devlogin=stub-token`, { waitUntil: 'domcontentloaded' });
     await page.evaluate(() => sessionStorage.removeItem('smalruby:classroomMeshSeen'));
@@ -158,12 +217,18 @@ for (const locale of LOCALES) {
     await page.click(tid('classroom-board-tab-now'));
     await page.waitForSelector(tid(`${NOW}-grid`));
     await page.waitForTimeout(300);
+};
+
+for (const locale of LOCALES) {
+    await checkRows(locale);
+    opened = Object.fromEntries(range(1, SEATS).map((n) => [n, 'c1']));
+    connected = {};
+    await openNow(locale);
 
     // メッシュを使わないときの席の位置（どちらの大きさでも、ここから動かない）
     const plain = [];
     for (const viewport of VIEWPORTS) {
-        await page.setViewportSize(viewport);
-        await page.waitForTimeout(100);
+        await resize(viewport);
         plain.push(await measure());
     }
     check(plain.every((m) => m.count === null && m.tagged.length === 0), `${locale} メッシュを使わないと、何も出ない`);
@@ -176,8 +241,7 @@ for (const locale of LOCALES) {
         const reads = asked.slice(before);
         check(reads.join() === 'abc234', `${locale} 30 秒に 1 回、席に出ている課題だけを読む`, reads.join() || 'なし');
         for (const [i, viewport] of VIEWPORTS.entries()) {
-            await page.setViewportSize(viewport);
-            await page.waitForTimeout(100);
+            await resize(viewport);
             const m = await measure();
             const label = `${locale} ${viewport.width}×${viewport.height} ${count === null ? '読めない' : `まだ ${count} 人`}`;
             const expected = count === null ? 40 : count;
@@ -210,6 +274,19 @@ for (const locale of LOCALES) {
     }
 }
 
+// キーボードだけ: Tab で席を順に進み、Enter でその席が開く
+await page.setViewportSize(VIEWPORTS[0]);
+await page.focus(tid(`${NOW}-seat-1`));
+await page.keyboard.press('Tab');
+const focused = await page.evaluate(() => document.activeElement.dataset.testid);
+check(focused === `${NOW}-seat-2`, 'Tab で次の席へ進む', focused);
+await page.keyboard.press('Enter');
+await page.waitForSelector(tid('classroom-member-detail'), { timeout: 15000 }).then(
+    () => check(true, 'Enter でその席が開く'),
+    () => check(false, 'Enter でその席が開く'),
+);
+
 await browser.close();
+console.log(`\n| 言語 | 画面 | 人数 | 段ごとの席 | 席の幅 | 番号と札のあいだ | 数の右端 / 枠の右端 |\n|---|---|---|---|---|---|---|\n${table.join('\n')}\n`);
 console.log(failures.length ? `NG ${failures.length} 件` : 'すべて PASS');
 process.exit(failures.length ? 1 : 0);
