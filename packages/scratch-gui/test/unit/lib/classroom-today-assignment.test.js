@@ -12,6 +12,7 @@ import {
     presenceGrid,
     presenceLegend,
     previousLessonDate,
+    shownBoardAssignment,
     streamTodayAssignment,
     suggestFirstAssignment,
 } from '../../../src/lib/classroom-today-assignment.js';
@@ -490,5 +491,40 @@ describe('nextLessonFrom: 続きの週に提案する次の時間 (#5489)', () =
         const back = list({ a: '2026-11-21', b: '2026-11-21' });
         expect(both('a', back)).toBe('a');
         expect(next(back, now)).toBeNull();
+    });
+});
+
+describe('shownBoardAssignment: the assignment on the right of［授業］(#6002)', () => {
+    const now = Date.parse('2026-12-10T03:00:00Z');
+    const group = { groupId: 'g1', topics: [] };
+    const shown = (rows, options, over) => shownBoardAssignment({ ...group, ...over }, rows, now, options);
+    const undecided = { lessonDateUndecided: true };
+    const expired = { expiresAt: '2026-12-01T00:00:00Z' };
+
+    test('the chosen one comes before today’s', () => {
+        const rows = [c('a', { sortDate: '2026-12-10' }), c('b')];
+        expect(shown(rows, { chosenId: 'b' })).toBe(rows[1]);
+    });
+
+    test('a chosen one that is not in the list any more is today’s', () => {
+        const rows = [c('b'), c('a', { sortDate: '2026-12-10' })];
+        expect(shown(rows, { chosenId: 'gone' })).toBe(rows[1]);
+        expect(shown(rows, { chosenId: null })).toBe(rows[1]);
+    });
+
+    test('📌 comes before the lesson date of today', () => {
+        const rows = [c('a', { sortDate: '2026-12-10' }), c('b')];
+        expect(shown(rows, {}, { todayAssignmentId: 'b' })).toBe(rows[1]);
+    });
+
+    test('no lesson date: the first session of the unit', () => {
+        const rows = [c('a', undecided), c('b', undecided)];
+        expect(shown(rows, { numberOf: { a: 2, b: 1 } })).toBe(rows[1]);
+    });
+
+    test('only expired ones: the top of the list; none: null', () => {
+        const rows = [c('b', expired), c('a', expired)];
+        expect(shown(rows, {})).toBe(rows[0]);
+        expect(shown([], {})).toBeNull();
     });
 });
