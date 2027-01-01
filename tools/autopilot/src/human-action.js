@@ -93,7 +93,7 @@ function humanAction(it, ctx) {
         const check = turn.state === 'checking' || turn.state === 'fixing';
         const confirming = ai === 'Release Check' || (sub.total > 0 && sub.completed >= sub.total);
         // 途中で落ちた AI の印で、番が消えたままにならないように（D21・D38・D41）
-        if (turn.stale && (check || !confirming)) {
+        if (turn.stale) {
             return r('check', 'Issue を見る', 'Issue を開く。AI のセッションが動いているかを確かめ、止まっていれば続きを頼む',
                 (check ? '確かめ' : turn.state === 'designing' ? '設計' : '答えの読み取り') + 'が止まっているかもしれません', 'open', issueUrl);
         }

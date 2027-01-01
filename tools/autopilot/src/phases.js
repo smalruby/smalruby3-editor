@@ -6208,6 +6208,7 @@ const DELEGATE_REFUSAL_MESSAGES = {
     'no-instruction-phase': '指示を書けるのは、レビューの指摘を直す段（address-review）だけです',
     'bad-instruction': '指示の文が正しくありません（空か、長すぎます）',
     'in-flight': 'いま任せている最中です。少し待ってから、モニターを更新してください',
+    'ai-turn': 'AI が確かめ・直しを始めています。頼まずに、モニターの行を直しました。済むと人間の番になります',
     'already-released': 'GitHub で 🙋 がもう外れています（AI の番です）。頼まずに、モニターの行を直しました',
     'already-closed': 'GitHub でもう閉じられています。頼まずに、モニターの行を直しました',
     'no-pr': '開いている PR が見つからないので、指示を書けませんでした',

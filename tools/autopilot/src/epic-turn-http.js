@@ -5,7 +5,7 @@
  */
 const project = require('./project');
 const { isAutopilotBot, sanitizeForSurface, stickyUpsertPlan } = require('./phases');
-const { TURN_MARKER, nextTurn, renderTurnComment, latestTurn, newerTurn, isConfirming, boardTurn, mergeHeldByFix } = require('./epic-turn');
+const { TURN_MARKER, nextTurn, renderTurnComment, latestTurn, newerTurn, isConfirming, isCheckTurn, boardTurn, mergeHeldByFix } = require('./epic-turn');
 
 /** 止まったとみなすまでの分（settings の turnStaleMinutes が無いとき） */
 const DEFAULT_STALE_MINUTES = 120;
@@ -15,6 +15,31 @@ const staleMsOf = (cfg) => {
     return (m > 0 ? m : DEFAULT_STALE_MINUTES) * 60_000;
 };
 const mapOf = (state, key) => { if (!(state[key] instanceof Map)) state[key] = new Map(); return state[key]; };
+
+const boardItem = (state, issue) => ((state.board && state.board.items) || []).find((x) => x && x.issue === issue) || null;
+const raiseFloor = (state, issue, at) => {
+    const floors = mapOf(state, 'turnFloor');
+    floors.set(issue, Math.max(floors.get(issue) || 0, at || 0));
+    return floors.get(issue);
+};
+
+/** 覚えている印（いちばん新しいもの）を、板の item の turn と、マージの材料に映す */
+function showMark(x, cfg, state, now) {
+    const mark = mapOf(state, 'turnMarks').get(x.issue) || null;
+    // 人間が答えを渡した・worker が全部 OK を返したあとは、それより前の確かめの印を使わない（D22）。どちらの時刻も状態ファイルに
+    // 残るので、daemon を再起動しても同じになる
+    raiseFloor(state, x.issue, Math.max((x.releaseHandover && x.releaseHandover.at) || 0, (x.releaseMerge && x.releaseMerge.at) || 0));
+    if (mergeHeldByFix(x.releaseMerge, mark)) x.releaseMerge = null;
+    const confirming = isConfirming(x);
+    // 作る段で見た印は、受け入れ確認に進んでも使わない（D23）
+    const floor = raiseFloor(state, x.issue, mark && !confirming ? mark.at : 0);
+    x.turn = boardTurn(mark, {
+        now, staleMs: staleMsOf(cfg), confirming,
+        floor: x.epicCloseOffer ? Infinity : floor, // マージ済みなら、確かめの印は残っていても使わない（D1）
+        // 合意の行が無い Backlog の EPIC は、確認の行を出さない（D47）ので、設計の印を隠さない
+        humanFirst: confirming && Boolean(x.hitl) && !(x.status === 'Backlog' && x.agreed !== true),
+    });
+}
 
 /**
  * 板の item に、印・渡した答えの止まり・マージの材料の差し止めを重ねる（refreshBoard から呼ぶ）。
@@ -29,23 +54,42 @@ function attachTurn(x, found, cfg, state, kept) {
     const marks = mapOf(state, 'turnMarks');
     const mark = newerTurn(marks.get(x.issue) || null, found || null);
     if (mark) marks.set(x.issue, mark);
-    if (mergeHeldByFix(x.releaseMerge, mark)) x.releaseMerge = null;
     if (kept) {
+        if (mergeHeldByFix(x.releaseMerge, mark)) x.releaseMerge = null;
         x.turn = kept.turn || null;
         if (x.releaseHandover) x.releaseHandover = { ...x.releaseHandover, stale: Boolean(kept.releaseHandover && kept.releaseHandover.stale) };
         return;
     }
-    const confirming = isConfirming(x);
-    const floors = mapOf(state, 'turnFloor');
-    // 作る段で見た印は、受け入れ確認に進んでも使わない（D23）
-    if (mark && !confirming) floors.set(x.issue, Math.max(floors.get(x.issue) || 0, mark.at));
-    x.turn = boardTurn(mark, { now, staleMs: staleMsOf(cfg), floor: floors.get(x.issue) || 0, confirming });
+    showMark(x, cfg, state, now);
     if (x.releaseHandover) x.releaseHandover = { ...x.releaseHandover, stale: now - x.releaseHandover.at >= staleMsOf(cfg) };
 }
 
-/** worker が結果を返したら、それより前の確かめの印を使わない（セッションが付けっぱなしにした印で、人間の番を隠さない） */
-function dropCheckMarks(state, issue, now) {
-    mapOf(state, 'turnFloor').set(issue, now);
+/**
+ * この時刻までの確かめの印を使わない。worker が結果を返した・人間が答えを渡したときに呼ぶ（セッションが付けっぱなしにした印で、
+ * 人間の番を隠さない・D22）。板の次の読み直しを待たずに、いま出ている印も外す。
+ */
+function dropCheckMarks(state, issue, at) {
+    raiseFloor(state, issue, at);
+    const it = boardItem(state, issue);
+    if (it && isCheckTurn(it.turn) && it.turn.at <= at) it.turn = null;
+}
+
+/**
+ * ボタンを押したときに読み直したコメントの印を、板に映す（D1）。板は最大で数分古いので、そのあいだに AI が確かめ・直しを
+ * 始めていることがある。人間が見ていた板に無かったものだけを返す（板に出ていたなら、分かって押している）。
+ * @param {object} ctx { cfg, state, now }
+ * @param {object} item 板の item（書きかえる）
+ * @param {object[]} comments listIssueComments の結果
+ * @returns {object|null} 新しく始まっていた「確かめ中・直し中」。あれば、頼まずに断る
+ */
+function takeFreshTurn({ cfg, state, now }, item, comments) {
+    const marks = mapOf(state, 'turnMarks');
+    const mark = newerTurn(marks.get(item.issue) || null, latestTurn(comments, isAutopilotBot));
+    if (!mark) return null;
+    marks.set(item.issue, mark);
+    const seen = isCheckTurn(item.turn);
+    showMark(item, cfg, state, (now || Date.now)());
+    return !seen && isCheckTurn(item.turn) && !item.turn.stale ? item.turn : null;
 }
 
 /**
@@ -85,7 +129,7 @@ async function turnAnsweredOnce(ctx, issueRaw, deps = {}) {
     const issue = /^\d+$/.test(String(issueRaw || '')) ? Number(issueRaw) : null;
     if (!issue) return { status: 400, body: { error: 'issue (positive integer) required' } };
     const { cfg, state, log } = ctx;
-    const item = ((state.board && state.board.items) || []).find((x) => x.issue === issue);
+    const item = boardItem(state, issue);
     if (!item || !item.turn || item.turn.state !== 'asking') {
         return { status: 409, body: { error: 'not waiting for an answer', code: 'not-asking', issue, message: '答えを待っている相談がありません。モニターを更新して、状態を確かめてください' } };
     }
@@ -96,7 +140,8 @@ async function turnAnsweredOnce(ctx, issueRaw, deps = {}) {
         const mark = await writeTurnMark(cfg.repo, issue, { state: 'reading' }, now, await (deps.botToken || project.botToken)(),
             { applyCommentPlans: deps.applyCommentPlans, readToken: await (deps.readToken || project.readToken)(), from: ['asking'] });
         if (mark) mapOf(state, 'turnMarks').set(issue, mark);
-        item.turn = boardTurn(mark, { now, staleMs: staleMsOf(cfg), floor: mapOf(state, 'turnFloor').get(issue) || 0, confirming: isConfirming(item) });
+        // 書いているあいだに板が読み直されていることがあるので、いまの板の行も直す
+        for (const x of new Set([item, boardItem(state, issue)].filter(Boolean))) showMark(x, cfg, state, now);
         const unchanged = !(mark && mark.state === 'reading' && mark.at === now);
         log(`#${issue}: design consultation ${unchanged ? 'already moved on' : 'answered -> reading'}`);
         return { status: 200, body: { ok: true, issue, unchanged } };
@@ -119,4 +164,4 @@ function handleEpicTurnHttp(req, res, url, ctx) {
     return true;
 }
 
-module.exports = { attachTurn, dropCheckMarks, writeTurnMark, turnAnsweredOnce, handleEpicTurnHttp };
+module.exports = { attachTurn, dropCheckMarks, takeFreshTurn, writeTurnMark, turnAnsweredOnce, handleEpicTurnHttp };

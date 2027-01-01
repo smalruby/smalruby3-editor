@@ -25,6 +25,7 @@ const {
     normalizeQuestionsRegistration, planQuestionsRegistration, rateLimitSurfaceMessage, assistToQuestions,
 } = require('./phases');
 const { isEpicLike, isDesignStart, designBlocks, freshDesignBlock } = require('./epic-design-gate');
+const { takeFreshTurn } = require('./epic-turn-http');
 const { recheckChoice, planRecheckPark } = require('./recheck');
 
 const TASK_GATE_ERROR = 'タスク（Kind=Task）の Issue は、モニターでは答えられません。GitHub で、人間の名義でコメントしてから 🙋 を外してください';
@@ -188,7 +189,7 @@ const inFlight = new Set();
  * 「AI に任せる」の断りのうち、「いまはできない」もの（待てば通る・GitHub でもう済んでいた・#6028）の code（#3026）。
  * 応答に `notNow: true` を付け、失敗の一覧に載せない（monitor-actions.js の `isNotNowRefusal`）。
  */
-const DELEGATE_NOT_NOW_CODES = new Set(['running', 'in-flight', 'already-closed', 'already-released']);
+const DELEGATE_NOT_NOW_CODES = new Set(['running', 'in-flight', 'ai-turn', 'already-closed', 'already-released']);
 
 /** 合意ずみの EPIC では「もう進んでいる」ことを表す断り（#6029・D19） */
 const ALREADY_GOING_CODES = new Set(['tracker', 'not-human-wait', 'running', 'in-flight', 'no-ai-phase']);
@@ -579,6 +580,13 @@ async function delegateOnce(ctx, body, deps = {}) {
             catch (e) { return { status: 502, body: { error: surfaceError(e, ctx, io), issue: n.issue } }; }
             if (block) return refuse(409, 'undesigned', `EPIC #${block} has no agreement line`);
         }
+        const handsOver = plan.nextPhase === 'release-check' && item.aiStatus === 'Release Check';
+        if (handsOver) {
+            try {
+                const comments = await io.listIssueComments(cfg.repo, n.issue, await io.readToken());
+                if (takeFreshTurn(ctx, item, comments)) return refuse(409, 'ai-turn', 'the AI has started checking or fixing');
+            } catch (e) { return { status: 502, body: { error: surfaceError(e, ctx, io), issue: n.issue } }; }
+        }
         let instruction = null;
         if (ins.instruction) {
             try {
@@ -597,7 +605,6 @@ async function delegateOnce(ctx, body, deps = {}) {
                 return { status: 502, body: { error, issue: n.issue } };
             }
         }
-        const handsOver = plan.nextPhase === 'release-check' && item.aiStatus === 'Release Check';
         const r = await releaseHumanGate(n.issue, ctx, { ...deps, getIssueLabels: async () => meta.labels }, { intents: plan.intents, itemId: item.itemId });
         if (!r.ok) {
             log(`#${n.issue}: delegate failed: ${r.error}`);

@@ -114,3 +114,10 @@ test('表の札と、AI が進めている数にも、印が効く（D35）', ()
     assert.deepStrictEqual(deskAiCount([it]), { epics: 1, small: 0 });
     assert.deepStrictEqual(deskAiCount([E(3)]), { epics: 0, small: 0 });
 });
+
+test('昔の EPIC を設計し直しているあいだに AI が落ちたら、止まったことを出す（D38・D47）', () => {
+    const old = (o) => E(5040, { status: 'Backlog', agreed: false, ...o });
+    assert.deepStrictEqual([show([old({ turn: turn('designing') })]).rows.length, show([old({ turn: turn('designing') })]).card(5040).now], [0, 'AI が設計中']);
+    const m = show([old({ turn: turn('designing', { stale: true }) })]);
+    assert.deepStrictEqual([m.rows[0].now, m.card(5040).who], ['設計が止まっているかもしれません', 'human']);
+});

@@ -114,16 +114,22 @@ function isConfirming(it) {
     return it.aiStatus === 'Release Check' || (sub.total > 0 && sub.completed >= sub.total);
 }
 
+/** 「AI が確かめ中・直し中」の印か */
+function isCheckTurn(turn) {
+    return Boolean(turn && CHECK_STATES.includes(turn.state));
+}
+
 /**
  * 板の item に載せる印。使わない印（終わり・作る段で付いた確かめ・worker の結果より前の確かめ）は null。
  * @param {object|null} mark
- * @param {{now:number, staleMs:number, floor:number, confirming:boolean}} o floor はこの時刻までの確かめの印を使わない
+ * @param {{now:number, staleMs:number, floor:number, confirming:boolean, humanFirst?:boolean}} o floor はこの時刻までの確かめの印を使わない。
+ *   humanFirst は受け入れ確認が人間の番（合意のあとの相談の印で、確認の行を隠さない・D18）
  * @returns {{state:string, at:number, stale:boolean, pr:(number|null), url:(string|null), note:(string|null)}|null}
  *   stale は「止まっているかもしれない」（D21・D38）。人間の答え待ち（asking）は、いくら待っても止まったと言わない
  */
-function boardTurn(mark, { now, staleMs, floor, confirming }) {
+function boardTurn(mark, { now, staleMs, floor, confirming, humanFirst }) {
     if (!mark || mark.state === 'done') return null;
-    if (CHECK_STATES.includes(mark.state) && (!confirming || mark.at <= (floor || 0))) return null;
+    if (isCheckTurn(mark) ? !confirming || mark.at <= (floor || 0) : humanFirst && mark.state !== 'asking') return null;
     return { state: mark.state, at: mark.at, stale: mark.state !== 'asking' && now - mark.at >= staleMs, pr: mark.pr, url: mark.url, note: mark.note };
 }
 
@@ -138,5 +144,6 @@ function mergeHeldByFix(merge, mark) {
 }
 
 module.exports = {
-    TURN_MARKER, TOOL_STATES, normalizeTurnInput, nextTurn, renderTurnComment, parseTurnComment, newerTurn, latestTurn, isConfirming, boardTurn, mergeHeldByFix,
+    TURN_MARKER, TOOL_STATES, normalizeTurnInput, nextTurn, renderTurnComment, parseTurnComment, newerTurn, latestTurn, isConfirming, isCheckTurn,
+    boardTurn, mergeHeldByFix,
 };
