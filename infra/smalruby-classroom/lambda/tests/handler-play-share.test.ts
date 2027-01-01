@@ -557,11 +557,19 @@ describe('期限の数字', () => {
   });
 });
 
-test('回数の制限は、合言葉と QR で分かれている', async () => {
+test('合言葉は、同じ IP の 40 人が 1 分のうちに開いて始められる。201 回めは止まり、QR と別の IP には影響しない', async () => {
   const share = await issue(await join());
-  let last = 0;
-  for (let i = 0; i < 31; i++) last = (await call('POST', '/play/code/open', undefined, { code: 'aaaaaaaa' })).status!;
-  expect(last).toBe(429);
+  const statuses: number[] = [];
+  for (let i = 0; i < 40; i++) {
+    for (const path of ['/play/code/start', '/play/code/open']) {
+      statuses.push((await call('POST', path, undefined, { code: share.code })).status!);
+    }
+  }
+  expect(statuses).toEqual(Array(80).fill(200));
+  // 外れの合言葉も同じ回数に数える（総当たりを止める）。
+  const wrong = () => call('POST', '/play/code/open', undefined, { code: 'aaaaaaaa' });
+  for (let i = 81; i <= 200; i++) expect((await wrong()).status).toBe(404);
+  expect((await wrong()).status).toBe(429);
   expect((await call('POST', '/play/open', undefined, { id: share.shareId })).status).toBe(200);
   expect((await call('POST', '/play/code/open', undefined, { code: share.code }, '10.9.9.9')).status).toBe(200);
 });
