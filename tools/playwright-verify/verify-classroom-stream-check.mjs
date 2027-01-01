@@ -255,7 +255,7 @@ try {
             await page.click(tid('classroom-board-create'));
             await page.fill(tid('classroom-board-create-name'), 'new');
             await page.click(tid('classroom-board-create-submit'));
-            await page.waitForSelector(tid('classroom-board-open-c8'), { state: 'attached', timeout: 10000 });
+            await page.waitForSelector(tid('classroom-board-row-c8'), { state: 'attached', timeout: 10000 });
             const tagged = await page.$$eval('[data-testid*="tag-unreturned-c8"]', (els) => els.map((e) => e.textContent).join());
             check(`${name} + a new one: no tag of not returned on it`, tagged === '', tagged);
             await toStream();
