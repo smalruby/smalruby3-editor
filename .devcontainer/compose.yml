@@ -48,6 +48,15 @@ services:
       - type: volume
         source: claude_project
         target: /root/.claude/projects/-app
+      # Claude Code の管理用の設定（managed-settings.json）。コンテナの Claude から、ほかのセッションへ送る道具を外す。
+      # bin/devc が起動のたびに、origin/develop の claude-managed-settings.json を控えのディレクトリに置く。
+      # 共有の checkout のものを直接マウントすると、コンテナの root が /app の側から書きかえられる
+      - type: bind
+        source: ${HOME}/.config/smalruby-devcontainer/claude-code
+        target: /etc/claude-code
+        read_only: true
+        bind:
+          create_host_path: true
     networks:
       - internal
     # iptables などネットワークの設定を変える力を持たせない。規則はコンテナの外にある。

@@ -1,7 +1,7 @@
 // メッシュの確認を、ホストの Chrome（headful）で人間に見せながら行う道具。
 // 使い方の正は .claude/rules/scratch-gui/mesh.md の「人間に見せる確認」。
-// Playwright MCP（playwright-host）の browser_run_code_unsafe の code に、このファイルの中身をそのまま渡す。
-// ホストの MCP からコンテナのファイルは読めないので、filename では渡せない。
+// ホストの Playwright MCP（playwright-headful）の browser_run_code_unsafe の code に、このファイルの中身をそのまま渡す。
+// ホストの Claude が、ホスト用の clone で使う（コンテナからホストの Chrome は使えない）。
 // 道具は browser.__rc に残り、次の呼び出しで rc.openMove() などを呼べる。
 async (page) => {
     const br = page.context().browser();

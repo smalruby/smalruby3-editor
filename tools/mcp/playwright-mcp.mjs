@@ -19,7 +19,7 @@
  *
  * ホストで headful に見たい場合は committed 設定を変えず local-scope の HTTP MCP で
  * opt-in する（`tools/host-playwright-mcp.sh` と `.devcontainer/README.md` の
- * 「ホストで headful に見たい場合」参照）。
+ * 「ホストの Claude が headful で確かめる」参照）。
  *
  * `.mcp.json` からは `command: "node", args: ["tools/mcp/playwright-mcp.mjs"]` で呼ぶ。
  * stdio transport はこのプロセスの stdin/stdout を子 (`npx` → MCP) にそのまま

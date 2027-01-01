@@ -37,6 +37,19 @@ autopilot は公開リポジトリの文を読んで動くので、**動いて�
 止まるが、`node` で開くと読める（実測）。そのため、コンテナのメモリは worker に書きかえられうるものとして扱う（メモリを通して
 操られるのはコンテナの中のセッションまでで、ホストの Claude は読まない）。これも確かに止めるには、worker を別の利用者・別のコンテナで動かす。
 
+## コンテナからホストへの道を作らない
+
+信頼の順は **ホスト ＞ コンテナ ＝ worker**。同じ段どうし（worker と worker）のやりとりはよいが、コンテナからホストへは指示書だけにする。
+
+| 道 | どう無くしたか |
+|---|---|
+| ホストの Claude のメモリ | コンテナ専用の volume に分けた（上の節） |
+| ホストの Claude のセッションへのメッセージ | コンテナの Claude から、送る道具を外した（`.devcontainer/claude-managed-settings.json`。コンテナからは変えられない） |
+| ホストの Chrome | トンネルも MCP の登録も作らない。コンテナでは headless でできるところまで確かめ、残りはホストの AI のセッションに引き継ぐ |
+
+人間が別の端末から指示する Remote Control は残す。どれも、起動のたびに `bin/devcontainer-verify-egress` が外から確かめる
+（Chrome は、ホストのポートに届かないこと）。操られた worker が、道具を使わずに Claude のログインを直接使う道は残る。
+
 ## 毎日の見張り
 
 GitHub Actions の `autopilot-watch`（`.github/workflows/autopilot-watch.yml`）が毎日 1 回（6:40 JST ごろ。GitHub が遅らせることがある）、
