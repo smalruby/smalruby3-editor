@@ -63,6 +63,8 @@ page.on('dialog', (d) => {
     record('no confirm() dialog', false, d.message());
     d.dismiss();
 });
+// ここに用意の無い口は空で答える（プレビュー・stg では、にせのトークンが 401 になってログアウトするため）。
+await page.route((url) => /classroom/.test(url.host), (r) => r.fulfill({ json: {} }));
 await page.route('**/notifications', (r) => r.fulfill({ json: { notifications: [], unreadCount: 0 } }));
 await page.route(/\/kick-requests/, (r) => r.fulfill({ json: { requests: [] } }));
 await page.route('**/classroom-groups', (r) =>

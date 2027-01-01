@@ -9505,6 +9505,9 @@ $seat-tile-min: 36px;
 }
 
 .board-section-standard-mark {
+    /* 440px の列で、語の途中で折り返さない。 */
+    display: inline-block;
+    white-space: nowrap;
     margin-left: 0.5rem;
     font-size: $font-size-small;
     font-weight: normal;

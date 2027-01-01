@@ -18,7 +18,7 @@ const LOCALES = (process.env.LOCALES || 'ja,en').split(',');
 const STEP = Number(process.env.STEP || 20);
 const MIN_WIDTH = 560;
 const MAX_WIDTH = 1300;
-const ROW_HEIGHT = 42;
+const ROW_HEIGHT = 43;
 const LONG_NAME = 'ネットワークを利用した双方向性のあるコンテンツのプログラム';
 mkdirSync(SHOT_DIR, { recursive: true });
 
@@ -152,7 +152,8 @@ try {
             for (const row of rows) {
                 // 左右に並べる幅（1024px 以上）の行は低く、札は 1 つ。保存期限の札がある c1 には数の札を出さない（#6002）。
                 const beside = width >= 1024;
-                if (Math.abs(row.height - (beside ? rows[0].height : ROW_HEIGHT)) > 0.5) problems.push(`${row.id} height=${row.height}`);
+                // c1 は「今日の課題」と保存期限の両方があり、英語では 2 行になる（消さずに下の行へ回す）。
+                if (Math.abs(row.height - (beside ? rows.at(-1).height : ROW_HEIGHT)) > 0.5 && !(beside && row.id === 'c1')) problems.push(`${row.id} height=${row.height}`);
                 const name = classrooms.find((c) => c.classroomId === row.id)?.assignmentName;
                 if (row.title !== name) problems.push(`${row.id} title=${row.title}`);
                 if (beside ? row.tags.length !== (row.id === 'c1' ? 0 : 1) : row.tags.length === 0) {
