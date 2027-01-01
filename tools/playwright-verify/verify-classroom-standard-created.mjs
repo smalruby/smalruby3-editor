@@ -115,6 +115,27 @@ const shot = async (name, docsName) => {
     await page.screenshot({ path: resolve(SHOT_DIR, `issue-3432-${name}${LOCALE === 'ja' ? '' : `-${LOCALE}`}.png`) });
     if (DOCS_SHOTS && docsName) await page.screenshot({ path: resolve(DOCS_DIR, docsName) });
 };
+// 中学校に絞ると、8 時間の単元がいちばん上に出る。札が付いても、8 行とも送らずに見える（#6000）。
+const recordAllInSight = async (tagged) => {
+    await page.selectOption(tid('classroom-standard-school'), 'jhs');
+    await page.waitForTimeout(300);
+    const at = await page.evaluate(() => {
+        const list = document.querySelector('[data-testid="classroom-standard-list"]');
+        const rows = [...list.querySelectorAll('[data-testid="classroom-standard-series-chat"] [role="button"]')];
+        const bottom = (el) => Math.round(el.getBoundingClientRect().bottom);
+        return {
+            tags: list.querySelectorAll('[data-testid^="classroom-standard-created-chat-"]').length,
+            scrollTop: list.scrollTop,
+            frame: bottom(list),
+            rows: rows.map(bottom),
+        };
+    });
+    record(
+        `the 8 hours are in the frame without scrolling, ${tagged} of them created`,
+        at.tags === tagged && at.scrollTop === 0 && at.rows.length === 8 && at.rows.every((b) => b <= at.frame),
+        JSON.stringify(at),
+    );
+};
 const text = (id) => page.$eval(tid(id), (el) => el.textContent.trim()).catch(() => null);
 
 try {
@@ -135,6 +156,11 @@ try {
     await page.waitForSelector(tid('classroom-standard-created-chat-intro'), { timeout: 20000 });
     await page.locator(tid('classroom-standard-item-chat-intro')).click();
     await page.waitForSelector(tid('classroom-standard-detail-goal'), { timeout: 20000 });
+    await page.waitForTimeout(300);
+
+    await recordAllInSight(1);
+    await page.selectOption(tid('classroom-standard-school'), 'all');
+    await page.locator(tid('classroom-standard-item-chat-intro')).click();
     await page.waitForTimeout(300);
 
     const tags = await page.$$eval('[data-testid^="classroom-standard-created-"]', (els) =>
@@ -214,6 +240,12 @@ try {
         `POST=${posted.length} alert=${alert}`,
     );
     await shot('created');
+
+    await page.locator(tid('classroom-board-create-menu')).click();
+    await page.locator(tid('classroom-board-create-standard')).click();
+    await page.waitForSelector(tid('classroom-standard-detail-goal'), { timeout: 20000 });
+    await recordAllInSight(8);
+    await shot('all-created');
 } finally {
     await browser.close();
 }

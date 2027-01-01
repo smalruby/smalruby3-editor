@@ -738,6 +738,8 @@ describe('TeacherStandardAssignments — the list on the left, the detail on the
 
         fireEvent.click(screen.getByTestId('classroom-standard-reload'));
         expect(screen.queryByTestId('classroom-standard-error')).not.toBeInTheDocument();
+        // The button pressed is gone: the focus goes to the list that is read again, not back to the top of the page.
+        expect(screen.getByTestId('classroom-standard-list')).toHaveFocus();
         await waitFor(() => expect(screen.getByTestId('classroom-standard-item-es-a-one')).toBeInTheDocument());
         expect(screen.getByText(hint)).toBeInTheDocument();
     });

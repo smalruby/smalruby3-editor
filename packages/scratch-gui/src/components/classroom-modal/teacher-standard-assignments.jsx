@@ -339,7 +339,10 @@ const TeacherStandardAssignments = ({
 
     // 目録を読めなかったとき、その場で読み直した回数。
     const [reloads, setReloads] = useState(0);
+    const listRef = useRef(null);
     const handleReload = useCallback(() => {
+        // 押したボタンは消えるので、フォーカスを、読み直す一覧へ移す（画面の先頭に戻さない）。
+        if (listRef.current) listRef.current.focus();
         setIndexFailed(false);
         setReloads((n) => n + 1);
     }, []);
@@ -752,6 +755,7 @@ const TeacherStandardAssignments = ({
             <div className={styles.listDetail}>
                 {/* R6: 件数で長さが変わる一覧なので、この枠の中だけスクロールする。 */}
                 <div
+                    ref={listRef}
                     aria-label={intl.formatMessage({
                         defaultMessage: 'Units and hours (check to create several)',
                         description: 'Label of the list of units and hours of the standard assignments',
@@ -760,6 +764,7 @@ const TeacherStandardAssignments = ({
                     className={styles.listDetailList}
                     data-testid="classroom-standard-list"
                     role="group"
+                    tabIndex={-1}
                 >
                     {!index && !indexFailed ? (
                         <p className={styles.standardMuted}>
