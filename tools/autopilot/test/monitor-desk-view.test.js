@@ -1,0 +1,106 @@
+'use strict';
+/**
+ * monitor-desk-view.test.js — 作業机の描画（#6028）。ブラウザの代わりに、最小の document で renderInbox を動かす。
+ */
+const { test } = require('node:test');
+const assert = require('node:assert');
+const vm = require('node:vm');
+const { MONITOR_HTML } = require('../src/monitor');
+
+const script = MONITOR_HTML.match(/<script>([\s\S]*)<\/script>/)[1];
+const EVIL = '<img src=x onerror=alert(1)>';
+/** ページのスクリプトを、起動の所（イベント）の手前まで動かして、作業机の関数を取り出す */
+function page({ store = {}, visible = true } = {}) {
+    const els = {};
+    const el = (id) => (els[id] = els[id] || { id, innerHTML: '', textContent: '', hidden: false, value: '', dataset: {}, style: {}, contains: () => false,
+        classList: { add() {}, remove() {}, toggle() {} }, setAttribute() {}, removeAttribute() {}, querySelectorAll: () => [], addEventListener() {} });
+    const ctx = vm.createContext({
+        console, CSS: { escape: String }, setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, CustomEvent: class {},
+        document: { getElementById: el, querySelector: () => null, querySelectorAll: () => [], addEventListener() {}, activeElement: null,
+            visibilityState: visible ? 'visible' : 'hidden', documentElement: el('html'), body: el('body') },
+        localStorage: { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = v; } },
+        navigator: {}, location: { hash: '' }, fetch: async () => { throw new Error('offline'); },
+    });
+    ctx.window = ctx;
+    ctx.addEventListener = () => {};
+    ctx.matchMedia = () => ({ matches: true, addEventListener() {} });
+    vm.runInContext(script.slice(0, script.indexOf('// ---- イベント ----'))
+        + '\nthis.api = { render: (d) => { lastBoard = d; renderInbox(d); }, tasks: (t) => { lastTasks = t; }, learn: (l) => { lastLearn = l; },'
+        + ' blocked: (b) => { deskBlocked = b; }, open: (n) => { openQuestion = n; }, offline: (x) => { deskOffline = x; }, find: findForYou };', ctx);
+    return { ...ctx.api, store, html: () => el('inbox-wait').innerHTML, head: () => el('inboxcount').innerHTML, note: () => el('desknote') };
+}
+const item = (issue, o = {}) => ({ issue, title: `題 ${issue}`, status: 'Sprint Backlog', kind: 'Issue', hitl: true, waitReason: 'go', labels: [], prs: [], ...o });
+const board = (items, o = {}) => ({ updatedAt: new Date(2027, 0, 1, 10, 0).getTime(), items, running: [], monitorQuestions: [], ...o });
+
+test('次の 1 件は 1 つだけで、題名・理由・ボタンを持つ。残りは「そのあと」', () => {
+    const p = page();
+    p.render(board([item(1, { priority: 'P1', title: EVIL }), item(2), item(3)]));
+    assert.strictEqual(p.html().match(/data-testid="desk-next"/g).length, 1);
+    assert.match(p.html(), /先にする理由:<\/b> P1。/);
+    assert.match(p.html(), /そのあと · 2/);
+    assert.match(p.html(), /小さなタスク/);
+    assert.match(p.head(), /いま動けるもの <b[^>]*>3<\/b>/);
+    assert.ok(!p.html().includes('<img'));
+});
+
+test('開くだけのボタンはすぐ開き、AI に頼むボタンは行の中で確かめる（D26）', () => {
+    const p = page();
+    p.render(board([item(1, { status: 'Review', waitReason: 'review', prs: [{ number: 9, state: 'OPEN' }] })]));
+    assert.match(p.html(), /data-act="fy-do" data-issue="1" data-testid="inbox-action"[^>]*>PR を見る</);
+    p.render(board([item(2)]));
+    assert.match(p.html(), /data-act="fy-ask" data-issue="2" data-testid="inbox-action"[^>]*>始めてもらう</);
+    assert.match(p.html(), /title="押すと: 🙋 を外す。/);
+});
+
+test('質問は閉じた行で出し、開くと選択肢が出る。頼み・学び・止まっている worker も出る（M11）', () => {
+    const p = page();
+    const d = board([item(1), item(2), item(4)], { monitorQuestions: [
+        { issue: 1, status: 'open', questions: [{ id: 'q', text: 'どちら', options: [{ key: 'a', label: 'あ' }], recommended: 'a' }] },
+        { issue: 2, status: 'open', assist: { kind: 'human', what: 'してほしい', steps: ['手順'] }, questions: [{ id: 'assist', options: [] }] },
+    ] });
+    p.learn({ count: 2, action: { action: 'create', label: '学びの PR を作る' } });
+    p.render(d);
+    assert.ok(!p.html().includes('data-act="pick"'));
+    assert.match(p.html(), /data-act="q-open" data-issue="1"/);
+    assert.match(p.html(), /data-testid="inbox-assist-done"/);
+    assert.match(p.html(), /data-testid="inbox-learning"/);
+    p.open(1);
+    p.render(d);
+    assert.match(p.html(), /data-act="pick"/);
+    assert.match(p.html(), /data-testid="inbox-answer-recommended"/);
+    p.blocked([{ key: 'w', issue: 4 }]);
+    p.render(d);
+    assert.ok(!p.html().includes('data-issue="4"'));
+    assert.match(p.head(), />4</);
+});
+
+test('することが無いときと、読めないとき（M12・D26）', () => {
+    const p = page();
+    p.render(board([item(1, { hitl: false, status: 'In Progress', waitReason: null })]));
+    assert.match(p.html(), /いま、人間がすることはありません/);
+    assert.match(p.html(), /AI が小さなタスク 1 件を進めています/);
+    p.render(board([], { boardError: { at: 1 } }));
+    assert.doesNotMatch(p.html(), /することはありません/);
+    assert.match(p.note().textContent, /10:00 の時点（いま GitHub を読めません）/);
+    p.render(board([], { updatedAt: null }));
+    assert.doesNotMatch(p.html(), /することはありません/);
+});
+
+test('日を決めていない作業の知らせは、数に入れず、その月に初めて見た日だけ出す（D11）', () => {
+    const p = page();
+    const d = board([item(1, { status: 'Backlog', waitReason: 'hand' })]);
+    p.render(d);
+    assert.match(p.html(), /日を決めていない作業が 1 件あります/);
+    assert.match(p.html(), /いま、人間がすることはありません/);
+    assert.match(p.html(), /まだ出さない作業 · 1/);
+    const [key] = Object.keys(p.store).filter((k) => /undated/i.test(k));
+    const now = new Date();
+    const other = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${now.getDate() === 1 ? '02' : '01'}`;
+    const q = page({ store: { [key]: other } });
+    q.render(d);
+    assert.doesNotMatch(q.html(), /日を決めていない作業が/);
+    // 見えていない画面では、出した日として覚えない
+    const hidden = page({ visible: false });
+    hidden.render(d);
+    assert.deepStrictEqual(Object.keys(hidden.store).filter((k) => /undated/i.test(k)), []);
+});

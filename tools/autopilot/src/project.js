@@ -285,6 +285,8 @@ function normalizeProjectItem(i) {
         size: i.size,
         // Project の Priority（P0〜P3・EPIC #2384）。gh の item-list はフィールド名を小文字始まりで返す
         priority: i.priority ?? i.Priority ?? null,
+        // 人間の作業を、作業机にいつ出すか（YYYY-MM-DD・#6028）
+        lookDate: typeof i['次に見る日'] === 'string' ? i['次に見る日'].slice(0, 10) : null,
         assignees: Array.isArray(i.assignees) ? i.assignees : [],
         // REST＋ETag の一覧だけが持つ（gh の item-list には無い）。自動のアーカイブ（#2706）が使う
         contentState: (i.content && i.content.state) || null,

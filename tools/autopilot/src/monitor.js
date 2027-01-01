@@ -8,8 +8,8 @@
  *
  * - 上の 1 行: 動いている / 一時停止中・worker の数・Claude の使用量・GitHub API の残り・更新からの経過・
  *   「実行履歴 N」「タスク N」の件数バッジ（押すと右から開く）・一時停止 / 再開・⋯（更新 / tick / 現在地を作る）
- * - 左「作業机」（ゆったり）: 答えが要る（`POST /answer`）・止まっている worker（blocked-panel.js）・
- *   学び・確かめてほしい・人間待ち（「AI に任せる」= `POST /delegate`、⋯ に GitHub で開く・コピー・あとで など）
+ * - 左「作業机」: 止まっている worker（blocked-panel.js）→「次の 1 件」→「そのあと」の 1 列（#6028・monitor-desk.js が順を決め、
+ *   monitor-desk-view.js が描く）。質問は `POST /answer`、ゴーサインは `POST /delegate`、⋯ に GitHub で開く・コピー・あとで など
  * - 右「Issues」（詰めた表）: EPIC ごとの行と、開くと sub-issue の行。絞り込みの文字とチップ
  * - 幅の広い画面ではページ自体はスクロールせず、各列の中だけ動く。900px 未満はタブにする
  * - 左右の間の仕切りをドラッグして作業机の幅を変える（ダブルクリックで既定・左端まで引くと閉じる・#2681）。
@@ -34,6 +34,9 @@ const { INBOX_CLIENT_FNS, NOW_MODES } = require('./monitor-inbox');
 const { SPLIT_CLIENT_FNS } = require('./monitor-split');
 // 作業机の「人間がすること」（#2466）
 const { HUMAN_ACTION_CLIENT_FNS } = require('./human-action');
+// 作業机の「次の 1 件」と「そのあと」: 並べ方の判断と見た目（#6028）
+const { DESK_CLIENT_FNS } = require('./monitor-desk');
+const { DESK_CSS, DESK_SCRIPT } = require('./monitor-desk-view');
 // 虹色の ∞ + A のアイコン（#2413）。assets/make-icon.py が作る PNG の data URI（自己完結のまま埋める）
 const { ICON_FAVICON_64, ICON_HEADING_40 } = require('./icon-data');
 // 下の帯に流す daemon の動作ログ（#2668）
@@ -57,7 +60,7 @@ const SHARED_CLIENT_FNS = [
     canToggleLater, effectiveLater, splitLaterBoard, laterPendingReducer, splitPrsForTitle, issueCopyText,
     canResolveConflict,
     ...INBOX_CLIENT_FNS, ...SPLIT_CLIENT_FNS, ...HUMAN_ACTION_CLIENT_FNS, daemonLogClock, renderApiUsageHtml, ...OPS_CLIENT_FNS, ...TOPLINE_CLIENT_FNS,
-    ...FAILURE_CLIENT_FNS, ...PRIORITY_CLIENT_FNS, ...ASSIST_CLIENT_FNS, ...TASK_ISSUE_CLIENT_FNS, ...RELEASE_MERGE_CLIENT_FNS,
+    ...FAILURE_CLIENT_FNS, ...PRIORITY_CLIENT_FNS, ...ASSIST_CLIENT_FNS, ...TASK_ISSUE_CLIENT_FNS, ...RELEASE_MERGE_CLIENT_FNS, ...DESK_CLIENT_FNS,
 ]
     .map(String).join('\n');
 
@@ -359,13 +362,10 @@ ${TOKEN_META_EMPTY}
   .acts-r { display: inline-flex; gap: 6px; align-items: center; margin-left: auto; }
   /* ---- 作業机（ゆったり） ---- */
   .human { font-size: var(--ap-human-font); }
-  .feed-h { padding: 6px 16px; font-size: var(--ap-font-xs); font-weight: 600; color: var(--ap-muted); background: var(--ap-surface-2);
-            border-bottom: 1px solid var(--ap-line-soft); }
   .fi { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; padding: 8px 16px; min-height: var(--ap-row-comfy); border-bottom: 1px solid var(--ap-line-soft); }
   .fi .t { flex: 1 1 180px; min-width: 0; }
   .fi .from { display: block; font-size: var(--ap-font-xs); color: var(--ap-faint); }
   .kind { font-size: var(--ap-font-xs); font-weight: 600; border-radius: 999px; padding: 0 8px; background: var(--w); color: var(--c); white-space: nowrap; }
-  .fi-q { padding: 10px 16px 14px; border-bottom: 1px solid var(--ap-line-soft); }
   .q { background: var(--ap-surface-2); border: 1px solid var(--ap-line-soft); border-radius: var(--ap-radius-md); padding: 12px 14px; display: flex; flex-direction: column; gap: var(--ap-human-gap); }
   .qq { display: flex; flex-direction: column; gap: 8px; }
   .q .why { color: var(--ap-ink); }
@@ -529,25 +529,8 @@ ${TOKEN_META_EMPTY}
   .a-go, .a-decompose, .a-start { --c: var(--ap-act-go); --w: var(--ap-act-go-wash); }
   .a-hand { --c: var(--ap-act-hand); --w: var(--ap-act-hand-wash); }
   .a-idle, .a-handed { --c: var(--ap-idle); --w: var(--ap-idle-wash); }
-  .fy-sum { font-weight: 400; margin-left: 6px; }
-  .fy-sec { border-bottom: 1px solid var(--ap-line); }
-  .fy-sec-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; padding: 8px 16px 4px; }
-  .fy-sec-h .verb { font-weight: 700; color: var(--c); }
-  .fy-sec-h .why { flex-basis: 100%; font-size: var(--ap-font-xs); color: var(--ap-muted); }
-  /* 行は 2 行（#2483）: 1 行目は種類の札と題名だけ（題名を読ませる）、2 行目に番号・優先度・ボタン */
-  .fy-row { display: flex; flex-direction: column; gap: 2px; padding: 8px 16px; min-width: 0;
-            border-top: 1px solid var(--ap-line-soft); }
-  .fy-sec-h + .fy-row { border-top: 0; }
-  .fy-title { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
-  .fy-title .tt { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .fy-title .epicchip { flex: none; margin-right: 0; }
-  .fy-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
-  .fy-meta .ilink, .fy-meta .small, .fy-meta .gprio, .fy-meta .fy-pr { flex: none; white-space: nowrap; }
-  .fy-meta .fy-pr { color: var(--ap-faint); }
-  .fy-meta .epicchip { margin-right: 0; }
   .fy-state { font-size: var(--ap-font-sm); color: var(--ap-ink-2); overflow-wrap: anywhere; }
-  .fy-happens { font-size: var(--ap-font-xs); color: var(--ap-muted); overflow-wrap: anywhere; }
-  .fy-state .ilink, .fy-happens .ilink, .fy-confirm .ilink { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+  .fy-state .ilink, .fy-confirm .ilink { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
   .epicchip { font-size: 11px; color: var(--ap-muted); border: 1px solid var(--ap-line); border-radius: var(--ap-radius-sm); padding: 0 4px; margin-right: 4px; }
   .vbtn { font-size: var(--ap-font-xs); font-weight: 700; border-radius: var(--ap-radius-md); padding: 3px 10px; white-space: nowrap;
           background: var(--w); color: var(--c); border: 1px solid var(--c); }
@@ -756,7 +739,7 @@ ${TOKEN_META_EMPTY}
                        color: var(--ap-ink); padding: 6px 10px; font: inherit; font-size: var(--ap-font-md); resize: vertical; box-sizing: border-box; }
   #relmodal #relnote { min-height: 80px; }
   #relmodal .acts { justify-content: flex-end; }
-${LEARN_TASKS_CSS}</style></head><body>
+${DESK_CSS}${LEARN_TASKS_CSS}</style></head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
   <linearGradient id="goGrad" x1="0" y1="0" x2="1" y2="1">
     <stop offset="0" style="stop-color:var(--ap-go-1)"/><stop offset=".35" style="stop-color:var(--ap-go-2)"/>
@@ -803,13 +786,11 @@ ${LEARN_TASKS_CSS}</style></head><body>
     <div id="inbox-body">
     <div class="panel-h"><button type="button" class="ibtn icon paneltoggle" id="inboxtoggle" aria-expanded="true" aria-controls="inbox-body"
             title="作業机を閉じる ([)" aria-label="作業机を閉じる" data-testid="inbox-toggle">${ICON_SIDEBAR}</button>
-      <h2>${ICON_DESK}作業机</h2><span class="small" id="inboxcount"></span><span class="sp"></span>
+      <h2>${ICON_DESK}作業机</h2><span class="small dk-count" id="inboxcount"></span><span class="sp"></span>
       <span class="fresh" id="deskfresh" data-testid="desk-fresh"></span><kbd>1</kbd></div>
-    <div id="inbox-q" data-testid="inbox-questions"></div>
+    <div id="desknote" class="dk-note" role="status" data-testid="desk-note" hidden></div>
     ${BLOCKED_PANEL_HTML}
-    <div id="inbox-learn" data-testid="inbox-learnings"></div>
     <div id="inbox-wait" data-testid="inbox-waits"></div>
-    <div id="inbox-empty" class="empty" hidden>いま、作業机に載っているものはありません。</div>
     </div>
   </section>
   <div class="split" id="split" role="separator" aria-orientation="vertical" tabindex="0" aria-controls="sec-inbox"
@@ -1823,24 +1804,17 @@ function showTitleTip() {
   tip.style.left = p.left + 'px';
   tip.style.top = p.top + 'px';
 }
-function questionCard(entry, open) {
+// 質問の欄（行の「答える」で開く。題名と番号は行に出ているので書かない）
+function questionCard(entry) {
   seedAnswers(entry);
   const issue = entry.issue;
-  const it = findItem(issue);
   const picks = qPick[issue], notes = qNote[issue];
   const rec = recommendedAnswers(entry, notes);
   const chosen = chosenAnswers(entry, picks, notes, true);
-  const title = it ? shortTitle(it.title) : '#' + issue;
   // key は画面に出さない（長い key が文に重なった・#2808）。推奨は印とラベルの頭で言う
   const recSay = recommendedSummary(entry);
-  const head = '<div>' + tipTitle('b', 'q:' + issue, { issue, title: it ? it.title : title, status: it && it.status, tag: { label: '答えが要る' } }, title)
-    + ' ' + ilink(issue, it && it.url)
-    + ' <span class="small">' + esc([entry.phase, entry.reason].filter(Boolean).join(' · ')) + '</span></div>';
-  if (!open) {
-    return '<div class="q" data-testid="inbox-question" data-issue="' + issue + '"><div class="acts">' + head + '<span class="sp"></span>'
-      + '<span class="small">質問 ' + entry.questions.length + (recSay ? ' · AI の推奨 ' + esc(recSay) : '') + '</span>'
-      + '<button type="button" class="btn" data-act="q-open" data-issue="' + issue + '">開いて答える</button></div></div>';
-  }
+  const meta = [entry.phase, entry.reason].filter(Boolean).join(' · ');
+  const head = meta ? '<div class="small">' + esc(meta) + '</div>' : '';
   const qs = entry.questions.map((q) => '<div class="qq"><div class="why">' + esc(q.text) + '</div>'
     // 前の決めを見ずに答えて、逆の答えになるのを防ぐ
     + (q.evaluation && q.evaluation.earlier ? '<div class="small" data-testid="inbox-question-earlier">前の決め: ' + esc(String(q.evaluation.earlier).replace(/^前の決め[ ]*[:：][ ]*/, '')) + '</div>' : '')
@@ -1856,7 +1830,7 @@ function questionCard(entry, open) {
     + esc(notes[q.id] || '') + '</textarea></div>').join('');
   // 推奨の無い問いが 1 つでもあれば「AI に任せる」は出さない（人間が選ぶ）
   const go = rec.ok ? goBtn('AI に任せる（推奨 ' + recSay + ' で進める）', 'data-act="ans-rec" data-issue="' + issue + '" data-testid="inbox-answer-recommended"', true) : '';
-  return '<div class="q" data-testid="inbox-question" data-issue="' + issue + '">' + head + qs
+  return '<div class="q" data-testid="inbox-question-card" data-issue="' + issue + '">' + head + qs
     + '<div class="acts">' + go
     + '<button type="button" class="btn primary" data-act="ans-go" data-issue="' + issue + '" data-testid="inbox-answer-chosen"' + (chosen.ok ? '' : ' disabled') + '>選んだ答えで進める</button>'
     + '<button type="button" class="btn" data-act="ans-save" data-issue="' + issue + '" data-testid="inbox-answer-save">メモだけ保存</button>'
@@ -1865,16 +1839,15 @@ function questionCard(entry, open) {
 // 🤝 手伝ってほしい（worker の頼み・#3821）。行の中身は質問の置き場の 1 件（entry.assist が頼み）。
 // 「済んだ」「AI のおすすめで進めて」は行の中で確かめてから POST /answer（質問と同じ道）、
 // 「セッションで一緒にやる」は GitHub に何も書かず、引き継ぎの文を見せてからコピーする
-let asOpen = {};          // 頼みの中身を開いているか（issue → bool。無ければ 1 件目だけ開く）
+let asOpen = {};          // 頼みの中身を開いているか（issue → bool。無ければ「次の 1 件」のときだけ開く）
 let asConfirm = null;     // 確かめている頼み { issue, key: 'done' | 'fallback' }
 let asHandoff = null;     // 引き継ぎの文を見せている Issue
-function assistCard(entry, idx) {
+// 頼みの行のボタン（btn）と、行の下に出すもの（below: 見積もり・先に進めたこと・中身・確かめ・引き継ぎの文）
+function assistParts(entry, open) {
   const issue = entry.issue;
   const a = entry.assist || {};
   const sm = assistSummary(a);
   const it = findItem(issue);
-  const title = it ? it.title : '#' + issue;
-  const open = asOpen[issue] != null ? asOpen[issue] : idx === 0;
   const session = a.kind === 'session';
   const host = a.kind === 'host';   // ホストの Claude に頼む（#4239）: プロンプトを見せてコピー → ホストで済んだら「済んだ」
   const doneBtn = '<button type="button" class="vbtn a-hand" data-act="as-done" data-issue="' + issue + '" data-testid="inbox-assist-done">済んだ</button>';
@@ -1908,16 +1881,11 @@ function assistCard(entry, idx) {
     + '<pre class="as-pre">' + esc((host ? hostHandoffText : assistHandoffText)({ issue, title: it ? it.title : '', assist: a })) + '</pre><span class="cbtns">'
     + '<button type="button" class="vbtn a-check" data-act="as-copy" data-issue="' + issue + '" data-testid="inbox-assist-copy">コピーする</button>'
     + '<button type="button" class="ibtn" data-act="as-close" data-testid="inbox-assist-close">閉じる</button></span></div>' : '';
-  return '<div class="fy-row a-' + sm.tone + '" style="border-left:3px solid var(--c)" data-testid="inbox-assist" data-issue="' + issue + '" data-assist-kind="' + esc(a.kind || '') + '">'
-    + '<div class="fy-title">' + tipTitle('span', 'as:' + issue, { issue, title, status: it && it.status, tag: { label: '手伝ってほしい' } }, shortTitle(title)) + '</div>'
-    + '<div class="fy-meta">' + ilink(issue, it && it.url) + busyBadge(issue)
-    + (it && it.parent != null ? '<span class="epicchip">EPIC ' + ilink(it.parent) + '</span>' : '')
-    + '<span class="kind" data-testid="inbox-assist-chip">' + esc(sm.chip) + '</span><span class="sp"></span>' + fb + main + '</div>'
-    + '<div class="fy-state">' + esc(a.what || '') + '<span class="small"> · ' + esc([sm.estimate, sm.who].filter(Boolean).join(' · ')) + '</span></div>'
-    + (a.aheadDone ? '<div class="as-ahead" data-testid="inbox-assist-ahead">先に進めたこと: ' + esc(a.aheadDone) + '</div>' : '')
-    + '<div class="fy-happens">' + happens + '</div>' + detail
-    + '<button type="button" class="as-tog" data-act="as-tog" data-issue="' + issue + '">' + (open ? '頼みの中身を畳む' : '頼みの中身を開く') + '</button>'
-    + confirm + handoff + '</div>';
+  const meta = [sm.estimate, sm.who].filter(Boolean).join(' · ');
+  return { btn: '<span class="small" title="' + esc(happens) + '">' + esc(meta) + '</span>' + main + fb,
+    below: (a.aheadDone ? '<div class="as-ahead" data-testid="inbox-assist-ahead">先に進めたこと: ' + esc(a.aheadDone) + '</div>' : '')
+      + confirm + handoff + detail
+      + '<button type="button" class="as-tog" data-act="as-tog" data-issue="' + issue + '" aria-expanded="' + open + '">' + (open ? '頼みの中身を畳む' : '頼みの中身を開く') + '</button>' };
 }
 function assistEntry(issue) { return (lastInbox.assists || []).find((q) => q.issue === issue) || null; }
 async function assistAction(act, issue, t) {
@@ -1925,7 +1893,7 @@ async function assistAction(act, issue, t) {
   if (act === 'as-cancel') { asConfirm = null; }
   else if (act === 'as-close') { asHandoff = null; }
   else if (!entry) return;
-  else if (act === 'as-tog') { asOpen[issue] = !(asOpen[issue] != null ? asOpen[issue] : (lastInbox.assists || [])[0] === entry); }
+  else if (act === 'as-tog') { asOpen[issue] = !(asOpen[issue] != null ? asOpen[issue] : Boolean(lastDesk.next && lastDesk.next.entry === entry)); }
   else if (act === 'as-done') { asConfirm = { issue, key: 'done' }; }
   else if (act === 'as-fb') { asConfirm = { issue, key: 'fallback' }; }
   else if (act === 'as-sess') { asHandoff = issue; }
@@ -1942,130 +1910,9 @@ async function assistAction(act, issue, t) {
   lastQuestionsHtml = '';
   rerender();
 }
-let openQuestion = null;   // いま開いている質問の Issue（null なら 1 件目）
-let lastQuestionsHtml = '';
-let lastInbox = { questions: [], assists: [], answered: [], learn: [], waits: [] };
-let lastForYou = { sections: [], idle: [], start: [], counts: { total: 0, check: 0, answer: 0, go: 0, hand: 0 } };
-let fyConfirm = null;     // 「これを行います」と確かめている行の Issue
-let fyHandOver = null;    // 人間の作業を AI に渡すかを確かめている行の Issue（⋯ の「AI に始めてもらう」・#3167）
-let fyStartOpen = false;  // 「AI に始めてもらえる（Backlog）」を開いているか（#3167）
-let fyIdleOpen = false;   // 「人間の番ではない」を開いているか（5 秒ごとの描き直しで閉じないように覚える）
-function renderInbox(d) {
-  clearTipInfos(false);
-  const focusTip = focusedTipKey();
-  const items = (d.items || []).map((it) => Object.assign({}, it, { later: effectiveLater(it, laterPending) }));
-  const m = inboxModel(Object.assign({}, d, { items }), lastLearn);
-  lastInbox = m;
-  // 質問の欄: メモを書いている途中は描き直さない（5 秒ごとの poll でカーソルが飛ぶのを防ぐ）
-  const qEl = document.getElementById('inbox-q');
-  const typing = document.activeElement && qEl.contains(document.activeElement) && document.activeElement.tagName === 'TEXTAREA';
-  const first = m.questions.length ? m.questions[0].issue : null;
-  const qOpen = m.questions.some((q) => q.issue === openQuestion) ? openQuestion : first;
-  // 🤝 手伝ってほしい は「答えが要る」の上（モックアップで決めた置き場所・#3821）
-  const asHtml = (m.assists || []).length
-    ? '<div class="fy-sec a-hand" data-testid="inbox-assists"><div class="feed-h">🤝 手伝ってほしい · ' + m.assists.length + '</div>'
-      + m.assists.map((q, i) => assistCard(q, i)).join('') + '</div>' : '';
-  const qHtml = asHtml + (m.questions.length ? '<div class="feed-h">答えが要る · ' + m.questions.length + '</div>' : '')
-    + m.questions.map((q) => '<div class="fi-q">' + questionCard(q, q.issue === qOpen) + '</div>').join('')
-    + m.answered.map((q) => '<div class="fi"><span class="kind c-done">答えた</span><span class="t">' + ilink(q.issue)
-      + ' <span class="small">worker が答えを読んで先へ進めるのを待っています</span></span></div>').join('');
-  if (!typing && qHtml !== lastQuestionsHtml) { qEl.innerHTML = qHtml; lastQuestionsHtml = qHtml; }
-  // 学び・確かめてほしい
-  document.getElementById('inbox-learn').innerHTML = m.learn.length
-    ? '<div class="feed-h">学び · 確かめてほしい ' + m.learn.length + '</div>' + m.learn.map((l) => '<div class="fi" data-testid="inbox-learning">'
-      + '<span class="kind c-notice">学び</span><span class="t">ためた学び ' + l.count + ' 件を規則に足しますか'
-      + '<span class="from">' + esc(l.reason) + (l.error ? ' · 前回の失敗: ' + esc(l.error) : '') + '</span></span>'
-      + '<span class="acts-r"><button type="button" class="ibtn" data-act="learn-act"' + (l.disabled ? ' disabled' : '') + '>' + esc(l.label) + '</button>'
-      + '<button type="button" class="ibtn" data-drawer="tasks">中身を見る</button></span></div>').join('')
-    : '';
-  // 人間待ち: することごとの欄（確かめる → 答える → ゴーサイン → 分解 → 人間の作業）。中は P1 → P3（#2466・forYouModel）
-  const fy = filterForYou(forYouModel(Object.assign({}, d, { items }), { repoUrl, now: Date.now() }), findQuery());
-  lastForYou = fy;
-  const fyAll = fy.sections.reduce((a, sec) => a.concat(sec.rows), []).concat(fy.idle).concat(fy.start || []);
-  if (fyConfirm != null && !fyAll.some((w) => w.issue === fyConfirm && w.button)) fyConfirm = null;
-  if (fyHandOver != null && !fyAll.some((w) => w.issue === fyHandOver)) fyHandOver = null;
-  const lr = (t) => linkIssueRefs(t, repoUrl);
-  const fyRow = (w) => {
-    // EPIC そのものの札は題名の前（種類の札）、子の行の親 EPIC はリンクなので 2 行目に置く
-    const kindChip = w.isEpic && w.parent == null ? '<span class="epicchip">EPIC</span>' : '';
-    const parentChip = w.parent != null ? '<span class="epicchip">EPIC ' + ilink(w.parent) + '</span>' : '';
-    // 「GitHub で Approve してマージする」の確かめの結果（#3259）。通らなければ押せなくして理由を出す
-    const mc = w.act === 'merge-epic' ? mergeCheckOf(w) : null;
-    const refused = Boolean(mc && !mc.ok);
-    const btn = w.button ? '<button type="button" class="vbtn a-' + w.kind + '" data-act="fy-ask" data-issue="' + w.issue + '" data-testid="inbox-action"'
-      + (refused ? ' disabled' : '')
-      + ' title="' + esc(refused ? '確かめが通りません: ' + mc.reason : '押すと: ' + w.happens) + '">' + esc(w.button) + '</button>' : '';
-    // 2 つ目のボタン（#3267）: 確認ページのある Release Check の行の「答えを AI に渡す」。⋯ の項目と同じ 🙋 を外す操作で、押すとすぐ送る
-    const sec = w.secondary && w.secondary.act === 'delegate'
-      ? '<button type="button" class="ibtn" data-act="delegate" data-issue="' + w.issue + '" data-op-key="delegate:' + w.issue + '" data-testid="inbox-secondary"'
-        + (busyOps.has(opKey('delegate', w.issue)) ? ' disabled' : '')
-        + ' title="' + esc('押すと: ' + w.secondary.happens) + '">' + esc(w.secondary.button) + '</button>' : '';
-    const refusedNote = refused
-      ? '<div class="fy-state" data-testid="inbox-merge-refused">⛔ 確かめが通りません: ' + esc(mc.reason) + '（直ったら ⋯ の「もう一度確かめる」）</div>' : '';
-    // 確かめが通った: 行の中で PR を開く（開くのは人間の操作。Approve とマージは GitHub で）
-    const mergeOpen = mc && mc.ok
-      ? lr('GitHub で PR #' + mc.pr + ' を開く（確かめた topic ') + '<code data-testid="inbox-merge-sha">' + esc(mc.sha) + '</code>'
-        + lr('）。Approve とマージは GitHub で行う。マージされたら EPIC #' + w.issue + ' は autopilot が閉じる')
-        + mergeNotesHtml(mc.notes, esc) : ''; // 分類の案内には ⚠️ を付けない（mergeNoteIcon）
-    // 押すとすぐ行わず、行の中で「これを行います」と確かめる
-    const confirm = fyConfirm === w.issue && w.button && (w.act !== 'merge-epic' || (mc && mc.ok))
-      ? '<div class="fy-confirm" role="status" data-testid="inbox-confirm"><span>これを行います: ' + (mergeOpen || lr(w.happens)) + '</span><span class="cbtns">'
-        + '<button type="button" class="vbtn a-' + w.kind + '" data-act="fy-do" data-issue="' + w.issue + '" data-testid="inbox-confirm-do">' + (mergeOpen ? 'PR を開く' : '行う') + '</button>'
-        + '<button type="button" class="ibtn" data-act="fy-cancel" data-testid="inbox-confirm-cancel">やめる</button></span></div>' : '';
-    // 人間の作業（🙋 付きの Backlog）を AI に渡す確かめ（#3167）。「AI に渡す」で初めて送る
-    const handOver = fyHandOver === w.issue
-      ? '<div class="fy-confirm" role="status" data-testid="inbox-handover-confirm"><span>これを行います: 人間が行う作業 ' + lr('#' + w.issue)
-        + ' を AI に渡す。Status を Sprint Backlog へ動かして 🙋 を外し、AI が実装を始めます</span><span class="cbtns">'
-        + '<button type="button" class="vbtn a-start" data-act="fy-handover" data-issue="' + w.issue + '" data-op-key="delegate:' + w.issue + '" data-testid="inbox-handover-do">AI に渡す</button>'
-        + '<button type="button" class="ibtn" data-act="fy-handover-cancel" data-testid="inbox-handover-cancel">やめる</button></span></div>' : '';
-    // 1 行目は種類の札と題名だけにして、題名にペインの幅を使わせる（#2483）。番号・優先度・ボタンは 2 行目
-    return '<div class="fy-row" data-testid="inbox-wait" data-issue="' + w.issue + '" data-kind="' + w.kind + '"'
-      + (w.epicPhase ? ' data-epic-phase="' + esc(w.epicPhase) + '"' : '')
-      // 答えたのに 🙋 が付いたまま（#2719）
-      + (w.reminder ? ' data-reminder="1"' : '') + '>'
-      + '<div class="fy-title" data-testid="inbox-wait-title">' + kindChip + tipTitle('span', 'i:' + w.issue, w, shortTitle(w.title)) + '</div>'
-      + '<div class="fy-meta" data-testid="inbox-wait-meta">' + ilink(w.issue, w.url) + busyBadge(w.issue)
-      + (w.prs || []).map((p) => '<span class="fy-pr">PR ' + ilink(p.number, repoUrl + '/pull/' + p.number) + '</span>').join('')
-      + (w.priority ? '<span class="gprio ' + esc(w.priority.toLowerCase()) + '">' + esc(w.priority) + '</span>' : '')
-      + parentChip + (w.later ? '<span class="small">💤 あとで</span>' : '')
-      + '<span class="acts-r">' + btn + sec + moreBtn(w.issue) + '</span></div>'
-      + (w.state ? '<div class="fy-state">' + lr(w.state) + '</div>' : '') + refusedNote
-      + (w.happens ? '<div class="fy-happens"><b>押すと:</b> ' + lr(w.happens) + '</div>' : '') + confirm + handOver + '</div>';
-  };
-  const c = fy.counts;
-  const sum = [['確かめる', c.check], ['答える', c.answer], ['ゴーサイン', c.go], ['人間の作業', c.hand]]
-    .filter((x) => x[1]).map((x) => x[0] + ' ' + x[1]).join(' · ');
-  document.getElementById('inbox-wait').innerHTML = fyAll.length
-    ? '<div class="feed-h" data-testid="inbox-foryou-head">することがある · ' + c.total + (sum ? '<span class="fy-sum">' + esc(sum) + '</span>' : '') + '</div>'
-      + fy.sections.map((sec) => '<div class="fy-sec a-' + sec.kind + '" data-testid="inbox-section" data-kind="' + sec.kind + '">'
-        + '<div class="fy-sec-h"><span class="verb">' + esc(sec.verb) + '</span><span class="small">' + sec.rows.length + ' 件</span>'
-        + '<span class="why">' + esc(sec.why) + '</span></div>' + sec.rows.map(fyRow).join('') + '</div>').join('')
-      + (fy.idle.length ? '<details class="fy-fold a-idle" data-testid="inbox-idle"' + (fyIdleOpen ? ' open' : '') + '><summary>人間の番ではない · '
-        + fy.idle.length + '（いま、することはありません）</summary>' + fy.idle.map(fyRow).join('') + '</details>' : '')
-      // 🙋 なしの Backlog の Issue（#3167）。人間の番ではないので数えず、たたんでおく。始めてよければ AI に渡す
-      + ((fy.start || []).length ? '<details class="fy-fold a-start" data-testid="inbox-backlog-start"' + (fyStartOpen ? ' open' : '') + '><summary>AI に始めてもらえる（Backlog） · '
-        + fy.start.length + '（いまは進めないと置いたもの。始めてよければ AI に渡す）</summary>' + fy.start.map(fyRow).join('') + '</details>' : '')
-    : '';
-  renderRail(m);
-  const total = inboxAskCount(m) + m.learn.length + fy.counts.total;
-  document.getElementById('inboxcount').textContent = total + ' 件';
-  document.getElementById('inbox-empty').hidden = total > 0 || m.answered.length > 0;
-  restoreTipFocus(focusTip);
-}
-
+${DESK_SCRIPT}
 // ---- 探す欄（#2601）: Issues と「作業机」を同じ文字で絞りこむ ----
 const findQuery = () => document.getElementById('q').value;
-// 当たらない行を外す（件数も絞った後の数にする）。欄が空になったまとまりは出さない
-function filterForYou(fy, q) {
-  if (!String(q || '').trim()) return fy;
-  const sections = fy.sections.map((sec) => Object.assign({}, sec, { rows: sec.rows.filter((w) => matchesQuery(w, q)) })).filter((sec) => sec.rows.length);
-  const idle = fy.idle.filter((w) => matchesQuery(w, q));
-  const start = (fy.start || []).filter((w) => matchesQuery(w, q));
-  const n = (k) => sections.filter((sec) => sec.kind === k).reduce((a, sec) => a + sec.rows.length, 0);
-  const counts = { check: n('check'), answer: n('answer'), go: n('go') + n('decompose'), hand: n('hand') };
-  counts.total = counts.check + counts.answer + counts.go + counts.hand;
-  return { sections, idle, start, counts };
-}
 // 題名の中の当たった文字に薄い地の印を付ける（エスケープした上で 1 か所だけ）
 function markHit(text, q) {
   const t = String(text == null ? '' : text);
@@ -2385,11 +2232,10 @@ window.addEventListener('ap-desk-read', (ev) => {
   if (ev.detail.phase === 'end' && ev.detail.ok) deskReadAt = Date.now();
   renderFresh();
 });
-// 閉じた帯の件数（答え・学び・人間待ち）。0 件も薄く出して「無い」ことが分かるようにする
-function renderRail(m) {
-  const b = (cls, n, label, tip) => '<span class="rb ' + cls + (n ? '' : ' zero') + '" title="' + esc(tip + ' ' + n + ' 件') + '"><b>' + n + '</b><span>' + label + '</span></span>';
-  document.getElementById('railbadges').innerHTML = b('c-human', inboxAskCount(m), '答え', '答えが要る・手伝ってほしい')
-    + b('c-notice', m.learn.length, '学び', '確かめてほしい学び') + b('c-idle', lastForYou.counts.total, 'すること', '人間がすること');
+// 閉じた帯の件数。0 件も薄く出して「無い」ことが分かるようにする
+function renderRail() {
+  const n = lastDesk.total;
+  document.getElementById('railbadges').innerHTML = '<span class="rb c-human' + (n ? '' : ' zero') + '" title="いま動けるもの ' + n + ' 件"><b>' + n + '</b><span>すること</span></span>';
 }
 const wideLayout = () => window.matchMedia('(min-width: 900px)').matches;
 
@@ -2397,9 +2243,8 @@ const wideLayout = () => window.matchMedia('(min-width: 900px)').matches;
 const TAB_ICONS = ${JSON.stringify({ inbox: ICON_DESK, board: ICON_LIST })};
 function renderTabs() {
   const d = lastBoard || {};
-  const m = lastInbox;
   const counts = {
-    inbox: inboxAskCount(m) + m.learn.length + lastForYou.counts.total,
+    inbox: lastDesk.total,
     board: (d.epicGroups || []).length,
     hist: (d.history || []).length,
     tasks: taskBadge(lastTasks).count + (lastLearn ? lastLearn.count || 0 : 0),
@@ -2541,7 +2386,8 @@ function openRowMenu(anchor, issue) {
 // ---- 操作 ----
 // 作業机の動詞のボタン（#2466）: 「行う」を押したときだけ行う。EPIC にまとめたゴーサインは子ごとに POST /delegate
 function findForYou(issue) {
-  return lastForYou.sections.reduce((a, sec) => a.concat(sec.rows), []).concat(lastForYou.idle).concat(lastForYou.start || []).find((w) => w.issue === issue) || null;
+  const r = deskRows(lastDesk).find((x) => x.w && x.issue === issue);
+  return r ? r.w : null;
 }
 async function doForYou(issue, btn) {
   const w = findForYou(issue);
@@ -2685,7 +2531,7 @@ async function startBacklog(issue, humanWork) {
   }
   fyConfirm = null;
   fyHandOver = issue;
-  if (lastForYou.idle.some((x) => x.issue === issue)) fyIdleOpen = true;
+  for (const k of ['notYet', 'idle']) if (lastDesk[k].some((x) => x.issue === issue)) deskFolds[k] = true;
   goTo('inbox');
   rerender();
   const row = document.querySelector('[data-testid="inbox-wait"][data-issue="' + issue + '"]');
@@ -2934,14 +2780,16 @@ function rerender() {
 async function loadSide() {
   const get = (p) => fetch(p).then((r) => (r.ok ? r.json() : null)).catch(() => null);
   const [l, t] = await Promise.all([get('/learnings'), get('/tasks')]);
-  lastLearn = l;
-  lastTasks = t;
+  // 読めなかった回は、前に読めた中身を残す（作業机の行が出たり消えたりしないように・#6028）
+  if (l) lastLearn = l;
+  if (t) lastTasks = t;
 }
 async function refresh() {
   try {
     const askedAt = Date.now();
     const [d] = await Promise.all([fetch('/board').then((r) => r.json()), loadSide()]);
     lastBoard = d;
+    deskOffline = false;
     // 後ろで続けている操作の終わりを知らせ、行の「処理中」の札と押せないボタンを決める（#2874）
     settleJobs(d, askedAt);
     // ボードが目標状態に追いついた保留だけ解除（古いキャッシュで楽観的に動かした行を戻さない）
@@ -2965,6 +2813,9 @@ async function refresh() {
     renderFresh();
     applyBusy();
   } catch (e) {
+    // 前の中身は残し、いつの時点かを見出しに出す（#6028）
+    deskOffline = true;
+    renderInbox(lastBoard || {});
     renderFresh();
     const st = document.getElementById('state');
     st.className = 'st c-stop';
@@ -3030,8 +2881,7 @@ document.getElementById('relnote').addEventListener('input', updateRelSend);
 document.getElementById('relpoints').addEventListener('input', updateRelSend);
 document.getElementById('relmodal').addEventListener('click', (e) => { if (e.target.id === 'relmodal') closeRelease(); });
 document.addEventListener('toggle', (e) => {
-  if (e.target && e.target.dataset && e.target.dataset.testid === 'inbox-idle') fyIdleOpen = e.target.open;
-  if (e.target && e.target.dataset && e.target.dataset.testid === 'inbox-backlog-start') fyStartOpen = e.target.open;
+  if (e.target && e.target.dataset && e.target.dataset.fold) deskFolds[e.target.dataset.fold] = e.target.open;
 }, true);
 document.getElementById('fixcancel').onclick = closeFix;
 document.getElementById('fixsend').onclick = sendFix;
@@ -3194,7 +3044,14 @@ document.addEventListener('click', (ev) => {
   if (act === 'release') { openRelease(issue); return; }
   if (act === 'rel-collect') { closeRelease(); delegateIssue(issue, t); return; }
   if (act === 'rel-v') { setRelVerdict(t.dataset.id, t.dataset.v); return; }
-  if (act === 'q-open') { openQuestion = issue; lastQuestionsHtml = ''; rerender(); return; }
+  if (act === 'q-open') { openQuestion = openQuestion === issue ? null : issue; rerender(); return; }
+  if (act === 'desk-undated') {
+    deskFolds.notYet = true;
+    rerender();
+    const fold = document.querySelector('[data-fold="notYet"]');
+    if (fold) { fold.scrollIntoView({ block: 'nearest' }); fold.querySelector('summary').focus(); }
+    return;
+  }
   if (act && act.indexOf('as-') === 0) { assistAction(act, issue, t); return; }
   if (act === 'pick') {
     const picks = qPick[issue] || (qPick[issue] = {});

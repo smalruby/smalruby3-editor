@@ -1,6 +1,6 @@
 # 質問に答える（`desk-questions`）
 
-worker やセッションの AI が選択肢を出し、人間が作業机の「答えが要る」で選ぶ。質問がどこから来て、答えがどこへ行くかもここに書く。
+worker やセッションの AI が選択肢を出し、人間が作業机の行で選ぶ。質問がどこから来て、答えがどこへ行くかもここに書く。
 
 - **部品**: `src/monitor.js`・`src/monitor-inbox.js`・`src/monitor-answers.js`・`src/ask.js`（`tools/autopilot/`）
 - **見た目の決まり**: [`design-system.md`](../design-system.md)
@@ -9,7 +9,8 @@ worker やセッションの AI が選択肢を出し、人間が作業机の「
 
 | 出るもの | 押すと・出る条件 | data-testid |
 |---|---|---|
-| 答えが要る | 質問があるとき。[作業机](desk.md)のいちばん上のほう | 欄 `inbox-questions`・質問 `inbox-question` |
+| 質問の行 | 質問があるとき。[作業机](desk.md)の 1 列に、札「答える」で並ぶ。閉じた行に、質問の数と AI の推奨を出す | `inbox-question` |
+| 答える / 閉じる | 行の中に質問の欄を開く・閉じる | `inbox-question-open` → `inbox-question-card` |
 | 前の決め | 質問の評価に `earlier` があるとき | `inbox-question-earlier` |
 | 選ぶと Icebox に置く案の説明 | 選択肢に `recheck` があるとき。「🔁 選ぶと Icebox に置き、N 日後に AI が確かめ直す」 | `inbox-option-recheck` |
 | AI に任せる（推奨 … で進める） | 全部の問いに推奨があるとき。推奨の選択肢を送って 🙋 を外す | `inbox-answer-recommended` |

@@ -394,6 +394,27 @@ function unresolvedAfterIssues(after, ctx = {}) {
 }
 
 /**
+ * おたがいを待つ輪（`autopilot-after` がたがいに、または回って自分に戻る）の中の相手を、待ちから外す（純粋関数・#6028）。
+ * 輪のままにすると、どれも永久に始まらず、作業机にも出てこない。輪の外の相手は、これまでどおり待つ。
+ * @param {number} issue
+ * @param {Map<number, number[]>} graph Issue → まだ完了していない先行 Issue（輪を外す前のもの）
+ * @returns {{waits:number[], loop:number[]}} waits = 待つ相手 / loop = 輪の中なので待たない相手
+ */
+function splitAfterLoop(issue, graph) {
+    const reaches = (from) => {
+        const seen = new Set([from]);
+        for (const n of seen) {
+            if (n === issue) return true;
+            for (const m of graph.get(n) || []) seen.add(m);
+        }
+        return false;
+    };
+    const after = graph.get(issue) || [];
+    const loop = after.filter(reaches);
+    return { waits: after.filter((n) => !loop.includes(n)), loop };
+}
+
+/**
  * item が 🧱 infra の Issue か（純粋関数）。ラベルは Project の item-list が返す値を使う。
  * @param {object} item { labels?: string[] }
  * @returns {boolean}
@@ -6316,6 +6337,7 @@ module.exports = {
     directivesBlockDispatch,
     directiveIssuesToForget,
     unresolvedAfterIssues,
+    splitAfterLoop,
     isInfraItem,
     infraIssueSet,
     shouldCloseIssueOnMerge,
