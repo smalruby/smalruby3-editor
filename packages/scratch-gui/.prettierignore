@@ -314,6 +314,7 @@ src/containers/*
 !src/containers/classroom-peer-panel.jsx
 !src/containers/use-teacher-kick-request-polling.js
 !src/containers/use-teacher-panel-polling.js
+!src/containers/use-classroom-mesh-status.js
 !src/containers/use-google-class-import.js
 !src/containers/use-standard-assign.js
 !src/containers/use-standard-editions.js
@@ -493,6 +494,9 @@ src/lib/*
 !src/lib/classroom-continue-options.js
 !src/lib/classroom-welcome-back.js
 !src/lib/classroom-mesh-connect.js
+!src/lib/classroom-mesh-nodes.js
+!src/lib/classroom-mesh-reader.js
+!src/lib/classroom-mesh-status.js
 !src/lib/classroom-teacher-kick-alerts.js
 !src/lib/classroom-toast.js
 !src/lib/classroom-teacher-panel.js
@@ -1041,6 +1045,7 @@ test/unit/containers/*
 !test/unit/containers/classroom-modal-welcome-back.test.jsx
 !test/unit/containers/classroom-teacher-kick-alerts.test.jsx
 !test/unit/containers/classroom-teacher-panel.test.jsx
+!test/unit/containers/classroom-teacher-panel-mesh.test.jsx
 !test/unit/containers/use-teacher-kick-request-polling.test.js
 !test/unit/containers/use-teacher-panel-polling.test.js
 !test/unit/containers/classroom-peer-panel.test.jsx
@@ -1074,6 +1079,8 @@ test/unit/containers/*
 !test/unit/components/teacher-assignment-editor-standard.test.jsx
 !test/unit/components/teacher-standard-assignments.test.jsx
 !test/unit/components/teacher-legacy-import.test.jsx
+!test/unit/components/teacher-presence-tab-mesh.test.jsx
+!test/unit/components/teacher-projection-view-mesh.test.jsx
 !test/unit/containers/use-teacher-notifications.test.js
 !test/unit/containers/use-teacher-classroom-notifications.test.js
 !test/unit/containers/use-teacher-classroom-notification-link.test.js
@@ -1183,6 +1190,9 @@ test/unit/lib/lessons/published-courses.json
 !test/unit/lib/classroom-teacher-work.test.js
 !test/unit/lib/classroom-teacher-kick-alerts.test.js
 !test/unit/lib/classroom-teacher-panel.test.js
+!test/unit/lib/classroom-mesh-nodes.test.js
+!test/unit/lib/classroom-mesh-reader.test.js
+!test/unit/lib/classroom-mesh-status.test.js
 !test/unit/lib/classroom-teacher-reauth.test.js
 !test/unit/lib/classroom-peer-view.test.js
 !test/unit/lib/classroom-assignment-templates.test.js

@@ -21,7 +21,10 @@
  * Whatever ends the login ends here (`clearTeacherSession`), and what tells who the teacher is
  * goes with it from a shared PC (#5461): docs/security/data-placement.md.
  */
-import { TEACHER_NOTIFICATIONS_STORAGE_KEY } from './classroom-teacher-storage-keys.js';
+import {
+    CLASSROOM_MESH_SEEN_STORAGE_KEY,
+    TEACHER_NOTIFICATIONS_STORAGE_KEY,
+} from './classroom-teacher-storage-keys.js';
 import { SHARED_AUTHOR_PROFILE_STORAGE_KEY } from './shared-author-profile.js';
 
 const STORAGE_KEY = 'smalruby:classroomTeacher';
@@ -190,6 +193,18 @@ let loginsEnded = 0;
  */
 const teacherLoginsEnded = () => loginsEnded;
 
+const loginEndedListeners = new Set();
+
+/**
+ * Be told at once when a login ends, to forget what is kept in memory of the teacher who leaves.
+ * @param {Function} listener - called with nothing
+ * @returns {Function} stop being told
+ */
+const onTeacherLoginEnded = (listener) => {
+    loginEndedListeners.add(listener);
+    return () => loginEndedListeners.delete(listener);
+};
+
 /** The login has ended (logout, or expired): forget it, and what tells who the teacher is. */
 const clearTeacherSession = () => {
     loginsEnded += 1;
@@ -197,10 +212,15 @@ const clearTeacherSession = () => {
         if (hasLocalStorage()) {
             for (const key of [STORAGE_KEY, ...PERSONAL_KEYS]) window.localStorage.removeItem(key);
         }
-        if (hasSessionStorage()) window.sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+        if (hasSessionStorage()) {
+            for (const key of [TOKEN_STORAGE_KEY, CLASSROOM_MESH_SEEN_STORAGE_KEY]) {
+                window.sessionStorage.removeItem(key);
+            }
+        }
     } catch {
         // ignore
     }
+    for (const listener of [...loginEndedListeners]) listener();
 };
 
 /**
@@ -279,6 +299,7 @@ export {
     saveTeacherToken,
     loadTeacherToken,
     clearTeacherSession,
+    onTeacherLoginEnded,
     teacherLoginsEnded,
     decideTeacherRestore,
     teacherMenuItems,
