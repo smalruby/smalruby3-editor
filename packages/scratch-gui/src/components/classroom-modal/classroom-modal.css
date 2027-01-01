@@ -29,7 +29,8 @@ $teacher-list-width: 27.5rem;
     grid-template-columns: $teacher-list-width minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
     gap: 1.25rem;
-    flex: 1 1 auto;
+    /* 0 から広げる。中身の高さから始めると、長い一覧が上の見出しの行を押しつぶす。 */
+    flex: 1 1 0;
     min-height: 0;
 }
 
@@ -9008,6 +9009,7 @@ $seat-tile-min: 36px;
 .standard-filter .input {
     width: auto;
     padding: $space-small;
+    font-size: $font-size-medium;
 }
 
 .standard-muted {
@@ -9017,6 +9019,10 @@ $seat-tile-min: 36px;
 }
 
 .standard-error {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: $space-small $space-medium;
     margin: 0 0 $space-small;
     color: $color-text;
     font-size: $font-size-small;
