@@ -3,6 +3,7 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const { MONITOR_HTML } = require('../src/monitor');
 const { ICON_FAVICON_64, ICON_HEADING_40 } = require('../src/icon-data');
+const { scriptOf } = require('./helpers/page-script');
 
 test('MONITOR_HTML is a self-contained html document', () => {
     assert.match(MONITOR_HTML, /^<!doctype html>/i);
@@ -187,10 +188,9 @@ test('MONITOR_HTML: 使用量の詳細の窓に制限リセット期限(JST)を�
 });
 
 test('MONITOR_HTML: インライン script が構文的に妥当', () => {
-    const m = MONITOR_HTML.match(/<script>([\s\S]*)<\/script>/);
-    assert.ok(m, 'script block exists');
+    const script = scriptOf(MONITOR_HTML);
     // DOM は無い環境なので Function コンストラクタで構文チェックのみ行う
-    assert.doesNotThrow(() => new Function(m[1]));
+    assert.doesNotThrow(() => new Function(script));
 });
 
 test('MONITOR_HTML: 上の行に Claude の使用量（名前・アイコン・札）（#879 / #2404 / #2935）', () => {
@@ -354,10 +354,9 @@ test('MONITOR_HTML: 判断ロジックは phases.js の純粋関数を埋め込�
 });
 
 test('MONITOR_HTML: インライン script が構文として妥当（埋め込み後も壊れない）', () => {
-    const m = MONITOR_HTML.match(/<script>([\s\S]*)<\/script>/);
-    assert.ok(m);
+    const script = scriptOf(MONITOR_HTML);
     // 構文チェックのみ（実行はしない）
-    assert.doesNotThrow(() => new Function(m[1]));
+    assert.doesNotThrow(() => new Function(script));
 });
 
 test('MONITOR_HTML: Claude 使用量の自動 pause — USAGE ⏸ ピルと 2 段階の強制再開（#1193）', () => {

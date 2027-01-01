@@ -17,7 +17,7 @@ test('印は書いて読むと同じになる。人間が読む 1 行も付く',
     const m = mark('asking', T, { url: 'https://claude.ai/artifact/abc', note: 'ストーリー --> の答え待ち' });
     const body = renderTurnComment(m);
     assert.deepStrictEqual(parseTurnComment(body), m);
-    assert.strictEqual(body.split('\n')[0].match(/-->/g).length, 1, '目印の中で閉じない');
+    assert.strictEqual(body.split('\n')[0].split('-->').length - 1, 1, '目印の中で閉じない');
     assert.match(body, /人間の番/);
     assert.strictEqual(parseTurnComment('ふつうのコメント'), null);
     assert.strictEqual(parseTurnComment('<!-- autopilot-turn state=hack at=2027-01-01T00:00:00.000Z -->'), null);
