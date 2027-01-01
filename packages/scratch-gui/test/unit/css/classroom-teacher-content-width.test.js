@@ -40,6 +40,29 @@ const valueOf = (root, selector, prop) => {
     return value;
 };
 
+/**
+ * The value of a property in the rules with exactly this selector in one media query, the last one.
+ * @param {object} root The postcss root.
+ * @param {string} params The media query.
+ * @param {string} selector The selector.
+ * @param {string} prop The property.
+ * @returns {string|undefined} The value.
+ */
+const valueInMedia = (root, params, selector, prop) => {
+    let value;
+    root.walkAtRules('media', (media) => {
+        if (media.params !== params) return;
+        media.walkRules((rule) => {
+            if (!rule.selectors.includes(selector)) return;
+            rule.walkDecls(prop, (decl) => {
+                value = decl.value;
+            });
+        });
+    });
+    return value;
+};
+const WIDE = '(min-width: 1200px)';
+
 describe('the width of the teacher screens (#5833)', () => {
     let modal;
     let teacherModal;
@@ -67,18 +90,34 @@ describe('the width of the teacher screens (#5833)', () => {
         expect(valueOf(teacherModal, '.notifications-page', 'max-width')).toBeUndefined();
     });
 
-    test('the forms and the seats of［いまの様子］keep the width they had', () => {
+    test('the forms keep the width they had', () => {
         expect(valueOf(modal, '.form-view > :not(.close-row)', 'max-width')).toBe('56rem');
         expect(valueOf(modal, '.board-screen .form-group', 'max-width')).toBe('56rem');
         expect(valueOf(modal, '.class-settings-form', 'max-width')).toBe('56rem');
         expect(valueOf(modal, '.class-settings-layout', 'max-width')).toBe('74rem');
         expect(valueOf(modal, '.shared-catalog-filters', 'max-width')).toBe('56rem');
+    });
+
+    test('the seats of［いまの様子］are 10 in a row over the whole width from 1200px (#6003)', () => {
+        expect(valueInMedia(modal, WIDE, '.presence-grid', 'grid-template-columns')).toBe(
+            'repeat(10, minmax(0, 1fr))',
+        );
+        expect(valueInMedia(modal, WIDE, '.presence-grid-frame', 'max-width')).toBe('none');
+    });
+
+    test('under 1200px the seats of［いまの様子］keep the rows they had (#6003)', () => {
+        expect(valueOf(modal, '.presence-grid', 'grid-template-columns')).toBe(
+            'repeat(auto-fill, minmax(7.5rem, 1fr))',
+        );
         expect(valueOf(modal, '.presence-grid-frame', 'max-width')).toBe('56rem');
     });
 
     test('the mesh count of［いまの様子］stays over the right end of the seats (#5706 A11)', () => {
         expect(valueOf(modal, '.presence-head', 'max-width')).toBe(
             valueOf(modal, '.presence-grid-frame', 'max-width'),
+        );
+        expect(valueInMedia(modal, WIDE, '.presence-head', 'max-width')).toBe(
+            valueInMedia(modal, WIDE, '.presence-grid-frame', 'max-width'),
         );
     });
 });
