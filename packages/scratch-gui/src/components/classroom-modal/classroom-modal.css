@@ -2448,6 +2448,12 @@ $seat-tile-min: 36px;
     padding: $teacher-screen-padding-top 2rem 1.25rem;
 }
 
+/* 「✕ ＋ 課題名」の行は、どのタブでも中身の高さのままにする。［説明］は中身が長く、行が縮むと
+   参加コードの枠がはみ出し、タブを切りかえるたびに課題名とタブが上下に動く。 */
+.detail-layout > .close-row {
+    flex-shrink: 0;
+}
+
 .detail-two-pane-layout {
     display: flex;
     gap: 1rem;
