@@ -31,6 +31,9 @@ autopilot モニタ（`tools/autopilot/src/monitor.js` の Web UI）の動作イ
 | `monitor-global-menu-closed.png` | 上の行の「⋯」から「tick を 1 回走らせる」を選んだ直後。メニューはすぐ閉じ、「tick を頼みました」のトーストが出る（#2525） |
 | `monitor-heading-icon.png` | 上の行の見出しのアイコン（虹色の ∞ + A・ダーク・3 倍に拡大）（#2413） |
 | `monitor-daemon-log.png` | 下の帯に流す daemon の動作ログの最新の行（時刻つき・入りきらないときは `…`）と、押して全文をツールチップで出したところ（#2668） |
+| `monitor-aside-light.png` / `monitor-aside-dark.png` / `monitor-aside-phone.png` | 作業机の「いまはやらない」を開いたところ。次の 1 件の文字のボタンと、そのあとの「↓」 |
+| `monitor-aside-empty.png` | 全部を「いまはやらない」に外したとき |
+| `monitor-aside-compare.png` | 合意した絵（左）と実装（右）を並べたもの |
 | `monitor-merged-light.png` / `monitor-merged-dark.png` / `monitor-merged-phone.png` | マージから本番まで。流れのリリースの列の「済み」と「待ち」、作業机の「小さなタスクのいま」 |
 | `monitor-merged-past.png` | リリースの列の「前に済んだもの」を開いたところ |
 | `monitor-merged-compare.png` | 合意した絵（左）と実装（右）を並べたもの |
