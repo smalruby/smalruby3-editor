@@ -232,6 +232,8 @@ test('MONITOR_HTML: ⋯ はいつも右端に固定し、左に 14px のぼか�
 
 test('MONITOR_HTML: とても狭いとき（約 440px 未満）は「いま」を題名の下の 2 行目へ回す（#2934）', () => {
     assert.match(MONITOR_HTML, /--ap-row-two:44px;/);
+    // 欄が広ければ、「いま」の言葉を切らずに出す（#6073）
+    assert.match(MONITOR_HTML, /@container \(min-width: 600px\) \{ #board td\.now \{ width: 212px; max-width: 212px; \} \}/);
     assert.match(MONITOR_HTML, /@container \(max-width: 440px\) \{\s*#board th\.now, #board td\.now \{ display: none; \}\s*#board tbody td \{ height: var\(--ap-row-two\); \}\s*#board td\.title \.sub2 \{ display: block;/);
     assert.match(MONITOR_HTML, /#board td\.title \.sub2 \{ display: none; \}/);
 });

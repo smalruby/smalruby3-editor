@@ -15,9 +15,10 @@ const { flowModel, flowWords } = require('./monitor-flow');
 /**
  * 表の行ごとの番。まとまり（EPIC の行）の札は、これをもとに monitor-inbox.js の `boardRows` が決める。
  * @param {object} o { board: GET /board, desk: deskModel の結果（探す欄で絞る前）, blocked: [{key, issue}]（止まっている worker）, today: 'YYYY-MM-DD' }
- * @returns {Object<number, {key:('human'|'stop'|'ai'|'idle'|'done'), label:string, now:(string|null), human:boolean, epic:boolean, own:boolean}>}
+ * @returns {Object<number, {key:('human'|'stop'|'ai'|'idle'|'done'), label:string, now:(string|null), human:boolean, epic:boolean, own:boolean, task:boolean}>}
  *   番号 → 番。now は「いま」の一言（無ければ Status などを出す）。human は人間の番か（止まったものも含む）。
- *   epic は流れのカードから写したもの、own は作業机にその Issue の行があるもの
+ *   epic は流れのカードから写したもの、own は作業机にその Issue の行があるもの。
+ *   task は定期のタスクで、now が作業机の行から写した言葉のもの（札の「人間の作業」より now を使う・#6073）
  */
 function boardTurns(o) {
     const board = o.board || {};
@@ -38,7 +39,9 @@ function boardTurns(o) {
         const s = it.status;
         const card = cards[n];
         const row = rows.find((r) => r.issue === n);
-        const say = (key, label, now, more) => { out[n] = Object.assign({ key, label, now: now || null, human: key === 'human', epic: Boolean(card), own: Boolean(row) }, more); };
+        // ホストに頼んでいるタスクも、札は「人間の作業」なので、流れと同じ言葉を使う
+        const task = Boolean(row && (row.task || (it.kind === 'Task' && row.host)));
+        const say = (key, label, now, more) => { out[n] = Object.assign({ key, label, now: now || null, human: key === 'human', epic: Boolean(card), own: Boolean(row), task }, more); };
         // 人間の番のうち、Status が Blocked のものは「止まった」で出す。ホストの手順が進んでいるもの・タスクは、止まったとは言わない
         const human = (now) => (s === 'Blocked' && it.kind !== 'Task' && !(it.host && it.host.state !== 'stopped')
             ? say('stop', '止まった', now, { human: true }) : say('human', '人間の番', now));

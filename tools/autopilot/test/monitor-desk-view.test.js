@@ -8,6 +8,8 @@ const vm = require('node:vm');
 const { MONITOR_HTML } = require('../src/monitor');
 const { scriptOf, textBetween } = require('./helpers/page-script');
 const { groupItemsByEpic } = require('../src/epic-summary');
+const { flowModel } = require('../src/monitor-flow');
+const { humanWaitRows } = require('../src/phases');
 
 const script = scriptOf(MONITOR_HTML);
 const EVIL = '<img src=x onerror=alert(1)>';
@@ -185,4 +187,68 @@ test('表（#6060）: 決定待ちだけのまとまりは、EPIC が板に無�
     const items = [item(1, { hitl: false, waitReason: null, parent: { number: 99, title: '板に無い EPIC' } })];
     p.table(board(items, { epicGroups: groupItemsByEpic(items, { now: 0, decisionsByEpic: { 99: 2 } }) }));
     assert.deepStrictEqual(nowOf(p.rows())[0], ['idle', '決定待ち 2 件']);
+});
+
+/** 1 つの板から、Issue ごとの作業机の一文・表の「いま」・流れのカードの言葉を読む */
+function words(items, tasks) {
+    const p = page();
+    const d = board(items, { designOrder: { numbers: [] }, humanWait: humanWaitRows(items, { running: [] }), epicGroups: groupItemsByEpic(items, { now: 0 }) });
+    if (tasks) p.tasks({ issuesReady: true, issues: Object.entries(tasks).map(([n, state]) => ({ issue: Number(n), title: `題 ${n}`, state, type: 'cron', builtin: null, waitingOn: [] })) });
+    p.table(d);
+    const desk = p.last();
+    const flow = flowModel({ board: d, desk, blocked: [], today: '2027-01-01' });
+    const table = {};
+    for (const tr of p.rows().split('<tr ').slice(1)) {
+        const n = /data-issue="(\d+)"/.exec(tr);
+        if (n) table[n[1]] = nowOf('<tr ' + tr)[0];
+    }
+    return { table, desk: (n) => [desk.next].concat(desk.after).find((r) => r && r.issue === n),
+        card: (n) => flow.stages.flatMap((s) => s.on.concat(s.wait)).find((c) => c.issue === n) };
+}
+const epicOf = (issue) => item(issue, { kind: 'EPIC', status: 'In Progress', aiStatus: 'EPIC Decomposed', tracker: true, agreed: true, hitl: false, waitReason: null,
+    labels: ['🧭 tracking'], subIssues: { total: 4, completed: 1 } });
+const taskOf = (issue, parent, o) => item(issue, { kind: 'Task', status: 'Backlog', waitReason: 'hand', parent: { number: parent, title: `題 ${parent}` }, ...o });
+
+test('表と流れ（#6073）: 定期のタスクは、作業机の一文と同じことを言う', () => {
+    const m = words([1, 2, 3, 4, 5, 6].map(epicOf).concat([
+        taskOf(11, 1), taskOf(12, 2), taskOf(13, 3), taskOf(14, 4), taskOf(15, 5, { status: 'Blocked', waitReason: 'blocked' }),
+        // 案・質問ができていれば、ほかを待っていても人間の番（D45）
+        taskOf(16, 6, { waitReason: 'waiting', waiting: true, waitingOn: [1] }),
+    ]), { 11: 'waiting', 12: 'asked', 13: 'held', 14: 'invalid', 15: 'asked', 16: 'asked' });
+    const ASKED = 'AI の案・質問への答え待ち';
+    const STUCK = 'タスクを始められない。理由はコメントにある';
+    // [作業机の一文, 表の「いま」と流れのカードの言葉]
+    const expected = {
+        11: ['始めてよいかの返事待ち', '始めてよいかの返事待ち'], 12: [ASKED, ASKED],
+        13: [STUCK, '始められない'], 14: [STUCK, '始められない'], 15: [ASKED, ASKED], 16: [ASKED, ASKED],
+    };
+    for (const [n, [desk, short]] of Object.entries(expected)) {
+        assert.strictEqual(m.desk(Number(n)).now, desk);
+        assert.deepStrictEqual(m.table[n], ['human', '人間: ' + short], `表の #${n}`);
+        const c = m.card(n - 10);
+        assert.deepStrictEqual([c.who, c.now], ['human', `子の #${n} が ${short}（1 / 4）`]);
+    }
+});
+
+test('表と流れ（#6073）: 人間の作業と、状態の分からないタスクの言葉は変わらない', () => {
+    const m = words([epicOf(1), epicOf(2), item(11, { status: 'Backlog', waitReason: 'hand', lookDate: '2020-01-01', parent: { number: 1 } }), taskOf(12, 2)]);
+    for (const n of [11, 12]) {
+        assert.deepStrictEqual(m.table[n], ['human', '人間: 人間の作業']);
+        assert.strictEqual(m.card(n - 10).now, `子の #${n} が 人間の作業待ち（1 / 4）`);
+    }
+});
+
+test('表と流れ（#6073）: ホストに頼んでいる定期のタスクは、表も「人間の作業」と言わず、流れと同じ言葉を使う', () => {
+    const host = (state, pr = null) => ({ kind: 'task', state, at: 1, movedAt: 1, findings: [], comment: null, outsideAt: 0, reread: false, pr, readUrl: null });
+    const m = words([1, 2, 3, 4].map(epicOf).concat([
+        taskOf(11, 1, { host: host('stopped') }), taskOf(12, 2, { host: host('stale') }), taskOf(13, 3, { host: host('review', 9) }),
+        // タスクでないものの言葉は変えない
+        item(14, { status: 'Blocked', waitReason: 'blocked', parent: { number: 4 }, host: { ...host('stopped'), kind: 'push' } }),
+    ]), { 11: 'asked', 12: 'asked', 13: 'asked' });
+    const expected = { 11: 'ホストの作業待ち', 12: 'ホストで止まっているかもしれません', 13: 'Approve 待ち' };
+    for (const [n, now] of Object.entries(expected)) {
+        assert.deepStrictEqual(m.table[n], ['human', '人間: ' + now], `表の #${n}`);
+        assert.strictEqual(m.card(n - 10).now, `子の #${n} が ${now}（1 / 4）`);
+    }
+    assert.deepStrictEqual(m.table[14], ['stop', '人間: 止まった']);
 });

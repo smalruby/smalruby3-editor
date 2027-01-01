@@ -434,6 +434,7 @@ ${TOKEN_META_EMPTY}
   .epbar > i { display: block; height: 100%; background: var(--ap-done); }
   /* 「いま」の列（#2934）: 状態の点（色 + 形）と、行ごとにいちばん大事な一言 */
   #board td.now { width: 150px; max-width: 150px; overflow: hidden; }
+  @container (min-width: 600px) { #board td.now { width: 212px; max-width: 212px; } }
   #board th.now select { font: inherit; font-weight: 400; color: var(--ap-muted); background: transparent; border: 0; padding: 0 2px; margin-left: 2px; }
   .nowc { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; color: var(--ap-ink-2); font-size: var(--ap-font-xs); vertical-align: middle; }
   .nowc .dot { width: 9px; height: 9px; }
@@ -1990,8 +1991,10 @@ function nowHtml(sem, n) {
     + '<span class="sr">' + esc(sem.label) + '</span><span class="t">' + body + '</span></span>';
 }
 // 人間の番の一言。作業机の「すること」の札があればその言葉（「分解案の確認」など）、無ければ流れのカードと同じ言葉。
-// 人間の番ではない札（「着手待ち」「見守り」）は、番と食い違うので使わない
+// 人間の番ではない札（「着手待ち」「見守り」）は、番と食い違うので使わない。
+// 定期のタスクの札はいつも「人間の作業」なので、作業机から写した言葉を使う（#6073）
 function humanTodo(issue, sem) {
+  if (sem.task) return sem.now;
   const w = ((lastInbox && lastInbox.waits) || []).find((x) => x.issue === issue);
   return (w && w.tag && w.tag.key !== 'idle' && w.tag.label) || sem.now || '人間の番';
 }

@@ -148,6 +148,7 @@ function deskWords(w, it) {
  *   aside: 「いまはやらない」に外した鍵（Issue の番号か 'learn'） }
  * @returns {object} { next, after, hosting（ホストで進めているもの。数に入れない）, handed, answered, aside（「いまはやらない」。数に入れない）, notYet, undated, design, idle, start, blocked, count, total, filtered }
  *   行は { type: 'host'|'question'|'assist'|'learn'|'wait', issue, title, url, prs, priority, size, tag, now, button, reason, behind, w, entry, learn, when }。
+ *   task は定期のタスクの状態（GET /tasks の state）。付いている行は、表と EPIC の流れも now の言葉を写す（#6073）。
  *   kept は設計の順番を待つ EPIC の、いままでのボタン（番号 → 行）。count は見出しの「いま動けるもの」、total は探す欄で絞る前の数（帯とタブに出す）
  */
 function deskModel(o) {
@@ -214,10 +215,10 @@ function deskModel(o) {
     const task = (w) => {
         const t = taskOf[w.issue];
         const held = w.kind === 'idle';
-        if (t && t.state === 'asked') return rows.push(wait(w, { tag: { key: 'answer', label: '答える' }, now: 'AI の案・質問への答え待ち', button: 'Issue を開く' }));
+        if (t && t.state === 'asked') return rows.push(wait(w, { task: t.state, tag: { key: 'answer', label: '答える' }, now: 'AI の案・質問への答え待ち', button: 'Issue を開く' }));
         if (held) return out.idle.push(wait(w));
-        if (t && t.state === 'waiting') return rows.push(wait(w, { tag: { key: 'go', label: '返事' }, now: '始めてよいかの返事待ち' }));
-        if (t && (t.state === 'held' || t.state === 'invalid')) return rows.push(wait(w, { tag: { key: 'check', label: '確かめる' }, now: 'タスクを始められない。理由はコメントにある' }));
+        if (t && t.state === 'waiting') return rows.push(wait(w, { task: t.state, tag: { key: 'go', label: '返事' }, now: '始めてよいかの返事待ち' }));
+        if (t && (t.state === 'held' || t.state === 'invalid')) return rows.push(wait(w, { task: t.state, tag: { key: 'check', label: '確かめる' }, now: 'タスクを始められない。理由はコメントにある' }));
         return rows.push(wait(w, { tag: { key: 'answer', label: '答える' } }));
     };
     // EPIC の行にまとめた途中の相談は、子の行で出す（人間が開くのは子。同じ用を 2 回出さない）
