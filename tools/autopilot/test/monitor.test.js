@@ -608,12 +608,12 @@ test('MONITOR_HTML: 作業机と Issues の仕切り — ドラッグ・ダブ�
 
 test('MONITOR_HTML: 名前とアイコンは「作業机」と「Issues」、見出しに更新中の印（#2681）', () => {
     assert.match(MONITOR_HTML, /<h2><svg class="i pico"[^]*?<\/svg>作業机<\/h2>/);
-    assert.match(MONITOR_HTML, /<h2><svg class="i pico"[^]*?<\/svg>Issues<\/h2>/);
+    assert.match(MONITOR_HTML, /<h2><svg class="i pico"[^]*?<\/svg><span id="righttitle">EPIC の流れ<\/span><\/h2>/);
     // 旧名（「あなた宛て」「状況板」）は残さない。文字コードで書くのは、名前の一括置きかえに巻きこまれないため
     assert.ok(!MONITOR_HTML.includes('\u3042\u306a\u305f\u5b9b\u3066'));
     assert.ok(!MONITOR_HTML.includes('\u72b6\u6cc1\u677f'));
     assert.ok(!MONITOR_HTML.includes("'人間の番'], ['board'"));
-    assert.ok(MONITOR_HTML.includes("const defs = [['inbox', '作業机'], ['board', 'Issues'],"));
+    assert.ok(MONITOR_HTML.includes("const defs = [['inbox', '作業机'], ['board', '流れ・表'],"));
     // data-testid は変えない
     for (const id of ['inbox', 'inbox-rail', 'inbox-toggle', 'board-panel']) assert.ok(MONITOR_HTML.includes(`data-testid="${id}"`));
     // 印は daemon の ticking / boardRefreshing と、作業机の読み直し（fetch の包みが知らせる）

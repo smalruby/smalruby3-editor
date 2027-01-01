@@ -57,11 +57,13 @@ function humanAction(it, ctx) {
     });
     const parent = it.parent && it.parent.number != null ? it.parent.number : null;
     const delegateOk = Boolean(it.delegate && it.delegate.ok);
+    // 設計がまだの EPIC の番号（自分か、いちばん近い親・#6029）。始めるボタンを出さない
+    const undesigned = it.designBlock || null;
     // 子のうち、ゴーサインを待っているもの（Sprint Backlog + 🙋・待ちでもリリース後でもない・動いていない・質問が無い）
     const goKid = (k) => k.status === 'Sprint Backlog' && (k.hitl || k.hitlLabel)
         && k.kind !== 'EPIC' && k.kind !== 'Task' && !k.waiting && (k.labels || []).indexOf('⏳ waiting') < 0
         && (k.labels || []).indexOf('🚀 after-release') < 0 && running.indexOf(k.issue) < 0
-        && questions.indexOf(k.issue) < 0 && !(k.delegate && k.delegate.ok === false);
+        && questions.indexOf(k.issue) < 0 && !undesigned && !(k.delegate && k.delegate.ok === false);
     // 宛て先: 🧱 infra の子は develop 宛て（infra-first）、ほかの EPIC の子は topic 宛て、EPIC に属さないものは develop 宛て
     const isInfra = (x) => (x.labels || []).indexOf('🧱 infra') >= 0;
     // 🧭 が付いていても、Backlog で子が 0 件なら未分解（分解を始めるか決める）。
@@ -166,6 +168,10 @@ function humanAction(it, ctx) {
     // 分解案の確認待ち（#2768）: decompose が分解案をコメントに書き、In Progress / Decomposing のまま 🙋 で待つ。
     // Kind=EPIC は 🧭 tracker と見えるので、分解済みより先に見分けて人間の番のゴーサインにする（材料はボードの値だけ）。
     // decompose が error で止まると Blocked / Decomposing / 🙋 になる。止まった理由を読まずに 🙋 を外させないよう In Progress に限る
+    if (s === 'In Progress' && ai === 'Decomposing' && it.hitl && undesigned) {
+        return Object.assign(r('check', 'Issue を見る', 'Issue を開く。受け入れ基準を合意して、本文に「合意:」の行を書いてから進める',
+            '設計がまだなのに、AI が分解案を書いた', 'open', issueUrl), { proposalUrl: issueUrl });
+    }
     if (s === 'In Progress' && ai === 'Decomposing' && it.hitl) {
         return Object.assign(r('go', '分解案で進める',
             delegateOk ? '🙋 を外す。AI が分解案のとおりに sub-issue を作る' : 'Issue を開く。分解案を読んで、よければ GitHub で 🙋 を外す',
@@ -251,6 +257,7 @@ function humanAction(it, ctx) {
             return phase('autonomous', r('idle', null, null,
                 '子は ' + done + ' 済み。残りは' + (hands.length ? '' : ' ') + rest + ' だけ（済んだら最後の確認へ進みます）。' + decisions));
         }
+        if (undesigned) return phase('undesigned', r('idle', null, null, '設計がまだの EPIC（' + done + ' 済み）。受け入れ基準を合意するまで、残りの子は始められない'));
         // topic があると分かるときだけ「topic に自動でマージ」と言う（子が develop へ直接入る EPIC もある・#3179）。
         // 材料はボードの値だけ: EPIC の topic → develop の PR か、topic 宛ての子の PR
         const isTopic = (b) => /^topic\//.test(String(b || ''));
@@ -300,6 +307,13 @@ function humanAction(it, ctx) {
     if (ai === 'Awaiting Continuation') {
         return r('go', '続きを始めてもらう', '🙋 を外す。AI が残りの作業を続ける', '時間切れで区切った。続けてよいかのゴーサイン待ち',
             delegateOk ? 'delegate' : 'open', delegateOk ? null : issueUrl, delegateOk ? [it.issue] : []);
+    }
+    // 設計がまだの EPIC と、まだ始めていないその子（#6029）。設計の順番を待つものなので、人間の番に数えない
+    if (undesigned && epicLike && (s === 'Backlog' || s === 'Sprint Backlog' || s === 'New Item')) {
+        return r('decompose', 'Issue を開く', 'Issue を開く。受け入れ基準を合意して、本文に「合意:」の行を書くと始められる', '設計の順番を待っている EPIC', 'open', issueUrl);
+    }
+    if (undesigned && (s === 'Sprint Backlog' || s === 'New Item' || (s === 'Backlog' && !(it.hitl || it.hitlLabel)))) {
+        return r('idle', null, null, '設計がまだの EPIC #' + undesigned + ' の子。合意するまで始められない');
     }
     if (s === 'Backlog' && it.kind === 'EPIC') {
         // daemon（planDelegate）が受けないとき（🧭 が付いているなど）は、押しても断られるので Issue を見てもらう（#2862）

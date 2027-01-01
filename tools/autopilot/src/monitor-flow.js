@@ -1,0 +1,132 @@
+'use strict';
+/**
+ * monitor-flow.js — モニターの右の「EPIC の流れ」の判断の純粋関数（#6029・EPIC #5985 の M4）。
+ *
+ * どの EPIC も、設計・作る・受け入れ確認・リリースのどこか 1 つに置き、だれの番か（人間・AI・待ち）と、いまの様子を 1 行で出す。
+ * 人間の番かどうかは作業机（monitor-desk.js の `deskModel`）の行をそのまま使う。別に決めると、左と右で言うことが食い違う。
+ *
+ * monitor.js がブラウザへ `fn.toString()` で埋め込むので、どの関数も**モジュールの外を参照しない**
+ * （一緒に埋め込む関数は呼んでよい）。I/O・`Date.now()` は持ち込まない。
+ */
+
+// ブラウザでは、同じ名前の関数が並べて埋め込まれている
+const { deskPriority, deskWaiters, deskBehind } = require('./monitor-desk');
+
+/**
+ * EPIC の段。設計がまだか（合意の行）を先に見る（D18）。本文を読めていない（agreed が null）ときだけ、分解済みかで決める。
+ * @param {object} it board item
+ * @returns {0|1|2|3} 設計 / 作る / 受け入れ確認 / リリース
+ */
+function flowStage(it) {
+    const sub = it.subIssues || {};
+    const split = it.aiStatus === 'EPIC Decomposed' || sub.total > 0;
+    if (!(it.agreed == null ? split : it.agreed)) return 0;
+    if (it.releaseMerge || it.epicCloseOffer) return 3;
+    return it.aiStatus === 'Release Check' || (sub.total > 0 && sub.completed >= sub.total) ? 2 : 1;
+}
+
+/**
+ * 作業机の行を、EPIC のカードに出す短い言葉にする。
+ * @param {object} r deskModel の行
+ * @param {boolean} kid 子の行か（「子の #N が」に続ける）
+ * @returns {string}
+ */
+function flowWords(r, kid) {
+    const w = r.w || {};
+    const pr = (r.prs || []).find((p) => p.state === 'OPEN');
+    if (r.type === 'question') return '質問の答え待ち';
+    if (r.type === 'assist') return '手伝い待ち';
+    if (w.act === 'merge-epic') return '全部 OK。マージ待ち';
+    if (w.act === 'close-epic') return 'マージ済み。EPIC を閉じる';
+    if (w.act === 'resolve') return 'コンフリクトの解消待ち';
+    if (w.epicPhase === 'before-delegate') return '子 ' + w.targets.length + ' 件を始めてよいかの返事待ち';
+    if (r.status === 'Review' && pr) return 'Approve 待ち';
+    if (!kid) return r.now;
+    return r.status === 'Blocked' ? '止まっている' : w.kind === 'go' ? '始めてよいかの返事待ち' : w.kind === 'hand' ? '人間の作業待ち'
+        : w.kind === 'answer' ? '答え待ち' : '確かめ待ち';
+}
+
+/**
+ * EPIC の流れの中身。
+ * @param {object} o { board: GET /board, desk: deskModel の結果（探す欄で絞る前）, blocked: [{key, issue}]（止まっている worker） }
+ * @returns {{stages: {on:object[], wait:object[], count:number}[], total:number, orderUnknown:boolean}}
+ *   on は人間・AI の番、wait は待ち。カードは { issue, title, url, who: 'human'|'ai'|'wait', now, priority }
+ */
+function flowModel(o) {
+    const board = o.board || {};
+    const items = (board.items || []).filter(Boolean);
+    const byIssue = {};
+    for (const it of items) byIssue[it.issue] = it;
+    const waiters = deskWaiters(items, null);
+    const running = (board.running || []).map((r) => r.issue);
+    const stopped = (o.blocked || []).map((b) => b.issue);
+    const rows = [o.desk.next].concat(o.desk.after).filter((r) => r && r.issue != null);
+    const order = board.designOrder || {};
+    const numbers = Array.isArray(order.numbers) ? order.numbers : null;
+    const under = (issue, epic) => {
+        let x = byIssue[issue];
+        for (let i = 0; x && i < 10; i++) {
+            const p = x.parent && x.parent.number != null ? x.parent.number : null;
+            if (p === epic) return true;
+            x = p == null ? null : byIssue[p];
+        }
+        return false;
+    };
+    const cards = [];
+    for (const it of items) {
+        if (!(it.kind === 'EPIC' || it.tracker) || it.kind === 'Task' || it.status === 'Close' || it.status === 'Done') continue;
+        const n = it.issue;
+        const sub = it.subIssues || {};
+        const stage = flowStage(it);
+        const count = sub.total ? '（' + (sub.completed || 0) + ' / ' + sub.total + '）' : '';
+        const own = rows.find((r) => r.issue === n);
+        const kidStop = stopped.find((s) => under(s, n));
+        const kidRow = rows.find((r) => under(r.issue, n));
+        const say = (who, now) => cards.push({
+            issue: n, title: it.title || '', url: it.url || null, stage, who, now, prs: it.prs || [], status: it.status || null,
+            priority: deskPriority(it, byIssue), behind: deskBehind(n, waiters, byIssue).count,
+        });
+        // 人間の番: EPIC 自身 → 作業机でいちばん上の子（D6）。止まっている worker は作業机でも先に出る
+        if (stopped.indexOf(n) >= 0) { say('human', '返事待ちで止まっています'); continue; }
+        if (own) { say('human', flowWords(own, false)); continue; }
+        if (kidStop != null) { say('human', '子の #' + kidStop + ' が 返事待ちで止まっています' + count); continue; }
+        if (kidRow) { say('human', '子の #' + kidRow.issue + ' が ' + flowWords(kidRow, true) + count); continue; }
+        if (running.indexOf(n) >= 0) { say('ai', stage === 0 ? 'AI が作業中' : stage === 1 ? 'AI が作っています' + count : 'AI が確かめています'); continue; }
+        // 設計前のものは、ほかを待っていても順番待ちのまま並びに残す（D47）。順番は下で付ける
+        if (stage === 0) { say('wait', ''); continue; }
+        if (it.releaseHandover) { say('ai', '答えを受け取りました。AI が続きを始めます'); continue; }
+        if (it.waitReason ? it.waitReason === 'waiting' : it.waiting) {
+            say('wait', ((it.waitingOn || []).map((x) => '#' + x).join('・') || 'ほかの Issue') + ' のあと');
+            continue;
+        }
+        if ((it.labels || []).indexOf('🚀 after-release') >= 0) { say('wait', 'リリースのあとに始めます'); continue; }
+        if (it.status === 'Icebox') { say('wait', 'ずっと先（Icebox）'); continue; }
+        if (it.status === 'Backlog') { say('wait', sub.total ? '止めています（Backlog）' : 'まだ始めていません'); continue; }
+        const kids = items.filter((k) => k.parent && k.parent.number === n && k.status !== 'Close' && k.status !== 'Done');
+        const hand = (k) => k.kind === 'Task' || (k.kind !== 'EPIC' && k.status === 'Backlog' && k.hitl);
+        if (kids.length && kids.every(hand)) { say('wait', '残りは人間の作業 ' + kids.map((k) => '#' + k.issue).join('・')); continue; }
+        if (stage === 1 && !sub.total) { say('ai', it.status === 'Sprint Backlog' ? 'AI が始める順番を待っています' : 'AI が進めています'); continue; }
+        say('ai', stage === 1 ? 'AI が作っています' + count : stage === 2 ? 'AI が確かめています' : 'AI が進めています');
+    }
+    const place = (c) => { const i = numbers ? numbers.indexOf(c.issue) : -1; return i < 0 ? Infinity : i; };
+    const byRank = (a, b) => (a.priority < b.priority ? -1 : a.priority > b.priority ? 1 : 0) || b.behind - a.behind || a.issue - b.issue;
+    const stages = [0, 1, 2, 3].map((s) => {
+        const list = cards.filter((c) => c.stage === s);
+        const on = list.filter((c) => c.who !== 'wait').sort((a, b) => (a.who === b.who ? 0 : a.who === 'human' ? -1 : 1) || byRank(a, b));
+        const waits = list.filter((c) => c.who === 'wait');
+        // ビューの並び → ビューに無いものは番号の順（D17）。Infinity どうしの引き算は NaN なので、先に同じかを見る
+        waits.sort(s === 0 ? (a, b) => (place(a) === place(b) ? a.issue - b.issue : place(a) - place(b)) : byRank);
+        if (s === 0) {
+            waits.forEach((c, i) => {
+                c.now = !numbers ? '設計の順番待ち' : place(c) === Infinity ? '設計の順番待ち（ビューに無い）' : '設計の順番 ' + (i + 1) + ' 番め';
+            });
+        }
+        return { on, wait: waits, count: list.length };
+    });
+    return { stages, total: cards.length, orderUnknown: !numbers || Boolean(order.error) };
+}
+
+/** ブラウザへ埋め込む関数（monitor.js の SHARED_CLIENT_FNS） */
+const FLOW_CLIENT_FNS = [flowStage, flowWords, flowModel];
+
+module.exports = { flowStage, flowWords, flowModel, FLOW_CLIENT_FNS };

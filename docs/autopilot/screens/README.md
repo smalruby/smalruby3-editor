@@ -13,7 +13,8 @@ autopilot のモニター（`http://localhost:8787/`）を、1 つの欄につ�
 | 作業机と Issues: AI に任せる・AI に始めてもらう・AI に直してもらう | [desk-delegate.md](desk-delegate.md) |
 | 作業机: 止まっている worker | [blocked.md](blocked.md) |
 | リリース確認: 確認ページ（artifact）・作業机の行・「確認の結果を書く」のダイアログ | [release-page.md](release-page.md) |
-| 右の欄: Issues（EPIC ごとの状況） | [issues.md](issues.md) |
+| 右の欄: EPIC の流れ（4 つの段の列・表との切りかえ） | [epic-flow.md](epic-flow.md) |
+| 右の欄: Issues の表（EPIC ごとの状況） | [issues.md](issues.md) |
 | 下の帯: 動作ログ・稼働バージョン・更新の知らせ | [footer.md](footer.md) |
 | 押したあとの反応・トースト・失敗した操作の一覧 | [operations.md](operations.md) |
 | 右から開く欄: 学び・タスク | [learn-tasks.md](learn-tasks.md) |

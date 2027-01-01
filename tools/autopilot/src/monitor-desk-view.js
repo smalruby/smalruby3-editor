@@ -196,7 +196,7 @@ function renderInbox(d) {
     + (m.filtered ? '' : m.answered.map((q) => '<div class="fi"><span class="kind c-done">答えた</span><span class="t">' + ilink(q.issue)
       + ' <span class="small">worker が答えを読んで先へ進めるのを待っています</span></span></div>').join(''))
     + deskFold('notYet', 'desk-not-yet', 'まだ出さない作業', m.notYet, '日は、GitHub の Project の「次に見る日」で決めます')
-    + deskFold('design', 'desk-design', '設計を待っている EPIC', m.design)
+    + deskFold('design', 'desk-design', '設計ずみで、まだ始めていない EPIC', m.design)
     + deskFold('idle', 'inbox-idle', '人間の番ではない', m.idle)
     // 🙋 なしの Backlog の Issue（#3167）。人間の番ではないので数えず、たたんでおく。始めてよければ AI に渡す
     + deskFold('start', 'inbox-backlog-start', 'AI に始めてもらえる（Backlog）', m.start, 'いまは進めないと置いたもの。始めてよければ AI に渡す');

@@ -42,6 +42,27 @@
 🙋 の外れたまだ分解していない EPIC（Backlog・Kind=EPIC・Discussing でない）も入る（人間の番のため）。
 🙋 の無い Backlog の Issue は人間の番ではないので `humanWait` に入れない（作業机は items から拾う。次の節）。
 
+## 設計がまだの EPIC は始めない
+
+EPIC の本文に `合意:` の行が無いあいだは、その EPIC と子を、モニターから始められない。設計を飛ばして分解・実装が始まるのを防ぐ。
+
+- **見分け方**: daemon が板の 1 件ごとに `designBlock`（設計がまだの EPIC の番号）を載せる。子は、いちばん近い親の EPIC で決める。
+  本文を読めていない EPIC も、始めさせない側に倒す（`epic-design-gate.js` の `designBlocks`）。
+- **画面**: 作業机・EPIC の流れ・Issues の表・⋯ のメニューのどこにも、始めるボタンを出さない。
+- **口**: 押したときに GitHub の本文を読み直して決める（板が古くても、いまの本文に従う）。
+
+  | 口 | 設計がまだのとき |
+  |---|---|
+  | `POST /delegate` | 409 `undesigned`。何も書かない |
+  | `POST /answer`（先へ進める） | 答えは Issue に書く。🙋 は外さず、始めない（応答の `held`） |
+  | `POST /inject` | 始める段（triage・discuss・understand・decompose・implement）は 409 `undesigned`。本文を読めなければ 502 |
+
+- 相談中（Discussing）の EPIC も始めない。承認されると、そのまま分解・実装が始まるため。
+- もう始まっている子の続き（レビューの直しなど）は止めない。
+- **閉じた EPIC の残りの子**は止めない（閉じた EPIC は、設計を待っていない）。その上に設計がまだの EPIC があれば、そちらで止める。
+- **合意ずみで、もう進んでいる EPIC** に `POST /delegate` で頼んだときは、何も変えずに 200（`unchanged: true`）で知らせる。
+- 人間が GitHub で Status や 🙋 を動かして始める道は変えていない。
+
 ## AI に始めてもらう（Backlog の Issue を Sprint Backlog へ）
 
 triage が「いまは進めない（Scope: Backlog）」と判断した Issue は、🙋 の無い Backlog に置かれる。人間が「始めてよい」と

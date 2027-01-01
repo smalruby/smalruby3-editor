@@ -232,6 +232,7 @@ const fakeIo = (calls, over = {}) => ({
     botToken: async () => 'bot', readToken: async () => 'read',
     applyCommentPlans: async (repo, n, planFn) => { const plans = planFn(over.comments || []); calls.push(['comments', n, plans.map((p) => p.action)]); return plans; },
     getIssueLabels: async () => over.issueLabels || [HITL_LABEL],
+    getIssueMeta: async () => ({ body: '', labels: [HITL_LABEL], parent: null }),
     findPrForIssue: async () => over.pr === undefined ? { number: 70, labels: [HITL_LABEL] } : over.pr,
     editLabels: async (repo, n, type, diff) => { calls.push(['labels', n, type, diff.remove]); },
 });
@@ -356,7 +357,7 @@ const delegateIo = (calls, over = {}) => ({
     botToken: async () => 'bot', readToken: async () => 'read',
     getIssueLabels: async () => [HITL_LABEL],
     // 押したときの見直し（D1）。ラベルは getIssueLabels の差し替えに合わせる
-    async getIssueMeta() { return { state: over.state || 'OPEN', labels: await this.getIssueLabels() }; },
+    async getIssueMeta() { return { state: over.state || 'OPEN', body: '合意: 2026-12-30', labels: await this.getIssueLabels() }; },
     findPrForIssue: async () => over.pr === undefined ? { number: 90, labels: [HITL_LABEL] } : over.pr,
     editLabels: async (repo, n, type, diff) => { calls.push(['labels', n, type, diff.remove]); },
     applyIntents: async (ctx, itemId, intents) => {
