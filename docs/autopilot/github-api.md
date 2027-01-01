@@ -69,6 +69,11 @@ REST の `GET /orgs/{owner}/projectsV2/{n}/items`（無ければ `users/...`）�
 - 判断は `phases.js` の `selectArchivableItems` / `archiveBookkeeping`、アーカイブは `project.js` の `archiveItem`、
   呼び出しは daemon の `applyAutoArchive`。レートの残りが少ない tick では、ほかの低い優先の処理と一緒に飛ばす。
 
+### マージから本番までの読み取り
+
+マージしたものが本番に出たかは、板を読み直したあとに REST で読む（`finished-io.js`）。1 回に調べるのは、新しく閉じた Issue 20 件と
+デプロイの run 20 件まで。残りは次の回に回す。結果は `finished.json` に残し、本番に出たもの・同じ run は読み直さない。本番を待つものが無ければ run を読まない。
+
 ### API の呼び出しの記録（#2697）
 
 何がどれだけ API を使っているかを数字で見るため、`project.js` の `gh()` を通るすべての呼び出しを記録する。

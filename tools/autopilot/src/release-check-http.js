@@ -32,6 +32,7 @@ const path = require('path');
 const project = require('./project');
 const { latestTurn, mergeHeldByFix } = require('./epic-turn');
 const { takeFreshTurn, dropCheckMarks } = require('./epic-turn-http');
+const { noteMergedEpic } = require('./finished-io');
 const { sanitizeForSurface, HITL_LABEL, TERMINAL_STATUSES, isAutopilotBot, delegateRefusalMessage } = require('./phases');
 const {
     selectReleaseCheckEntries, releaseCheckView, normalizeReleaseReviewBody, planReleaseReviewPost,
@@ -353,6 +354,8 @@ async function finishEpicMerge(ctx, item, io, token, pr) {
     // PR はもうマージ済みなので「GitHub で Approve してマージする」の材料は消す
     forgetReleaseMerge(state, item.issue, io);
     if (closed) forgetEpicTopicPr(state, item.issue, io);
+    // 板からは消えるので、「本番へ出るのを待っています」をすぐ出せるように覚える（#6031）
+    if (closed) noteMergedEpic(state, item, pr, cfg.now ? cfg.now() : Date.now(), { env: io.env, log });
     if (closed) setEpicCloseOffer(state, item, null);
     else if (pr) setEpicCloseOffer(state, item, { pr });
     for (const f of failed) log(`#${item.issue}: EPIC close after merge: ${f}`);

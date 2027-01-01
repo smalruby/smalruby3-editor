@@ -266,6 +266,7 @@ daemon の `GET /`（既定 `http://localhost:8787/`）は、人間と同意し�
 | `tools/autopilot/src/blocked-panel.js` | モニターの「止まっている worker」の欄 |
 | `tools/autopilot/src/monitor-answers.js` | モニターで答える質問の置き場・`POST /answer`・`POST /questions`（`bin/autopilot-ask` の質問を載せる）・`POST /delegate`（AI に任せる・指示つき）と `GET /delegate/findings` の受け口・Issue への記録と 🙋 の解除・worker への受け渡し |
 | `tools/autopilot/src/monitor-flow.js`・`monitor-flow-view.js` | モニターの「EPIC の流れ」の判断（純粋）と見た目（[`screens/epic-flow.md`](screens/epic-flow.md)） |
+| `tools/autopilot/src/finished.js`・`finished-io.js`・`monitor-finished.js` | マージしたものが本番に出たかの判断（純粋）・GitHub の読み取りと記録・画面の言葉（純粋）（[`screens/epic-flow.md`](screens/epic-flow.md#マージから本番まで)） |
 | `tools/autopilot/src/epic-design-gate.js` | 設計がまだの EPIC（合意の行が無い）を、モニターから始めさせない判断（純粋） |
 | `tools/autopilot/src/monitor-actions.js` | モニターの操作（POST）の失敗の記録（`GET /board` の `actions.failures`・再起動しても残す・片づける）と、`?async=1` の時間のかかる操作を 202 で先に返して後ろで続ける仕組み（`actions.jobs`）・#2873 |
 | `tools/autopilot/src/monitor-failures.js` | 失敗の一覧と「AI に調べてもらう」の判断の純粋関数（ログの行の選び方・ページだけの失敗・合わせ方・依頼文）・#2875 |

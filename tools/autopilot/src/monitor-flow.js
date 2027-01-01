@@ -11,6 +11,7 @@
 
 // ブラウザでは、同じ名前の関数が並べて埋め込まれている
 const { deskPriority, deskWaiters, deskBehind } = require('./monitor-desk');
+const { finishedRows } = require('./monitor-finished');
 
 /**
  * EPIC の段。設計がまだか（合意の行）を先に見る（D18）。本文を読めていない（agreed が null）ときだけ、分解済みかで決める。
@@ -48,9 +49,10 @@ function flowWords(r, kid) {
 
 /**
  * EPIC の流れの中身。
- * @param {object} o { board: GET /board, desk: deskModel の結果（探す欄で絞る前）, blocked: [{key, issue}]（止まっている worker） }
- * @returns {{stages: {on:object[], wait:object[], count:number}[], total:number, orderUnknown:boolean}}
- *   on は人間・AI の番、wait は待ち。カードは { issue, title, url, who: 'human'|'ai'|'wait', now, priority }
+ * @param {object} o { board: GET /board, desk: deskModel の結果（探す欄で絞る前）, blocked: [{key, issue}]（止まっている worker）, today: 'YYYY-MM-DD' }
+ * @returns {{stages: {on:object[], wait:object[], count:number}[], past:object[], total:number, orderUnknown:boolean}}
+ *   on は人間・AI の番と済み、wait は待ち。カードは { issue, title, url, who: 'human'|'ai'|'wait'|'done', now, priority }。
+ *   past は、前の日までに済んだ EPIC と小さなタスク（#6031・D10・D52。段の数には入れない）
  */
 function flowModel(o) {
     const board = o.board || {};
@@ -115,11 +117,18 @@ function flowModel(o) {
         if (stage === 1 && !sub.total) { say('ai', it.status === 'Sprint Backlog' ? 'AI が始める順番を待っています' : 'AI が進めています'); continue; }
         say('ai', stage === 1 ? 'AI が作っています' + count : stage === 2 ? 'AI が確かめています' : 'AI が進めています');
     }
+    // マージした EPIC（#6031）。板からは消えているので、daemon の記録から出す
+    const finished = finishedRows(board, o.today);
+    const card = (f) => ({ issue: f.issue, title: f.title, url: f.url, stage: 3, who: f.view.state === 'waiting' ? 'wait' : 'done', now: f.view.now,
+        prs: [{ number: f.pr }], status: null, priority: f.priority || 'P2', behind: 0 });
+    for (const f of finished) if (f.size === 'epic' && f.view.state !== 'past') cards.push(card(f));
+    const past = finished.filter((f) => f.view.state === 'past').sort((a, b) => b.doneAt - a.doneAt || a.issue - b.issue).map(card);
     const place = (c) => { const i = numbers ? numbers.indexOf(c.issue) : -1; return i < 0 ? Infinity : i; };
     const byRank = (a, b) => (a.priority < b.priority ? -1 : a.priority > b.priority ? 1 : 0) || b.behind - a.behind || a.issue - b.issue;
     const stages = [0, 1, 2, 3].map((s) => {
         const list = cards.filter((c) => c.stage === s);
-        const on = list.filter((c) => c.who !== 'wait').sort((a, b) => (a.who === b.who ? 0 : a.who === 'human' ? -1 : 1) || byRank(a, b));
+        const turn = { human: 0, ai: 1, done: 2 };
+        const on = list.filter((c) => c.who !== 'wait').sort((a, b) => turn[a.who] - turn[b.who] || byRank(a, b));
         const waits = list.filter((c) => c.who === 'wait');
         // ビューの並び → ビューに無いものは番号の順（D17）。Infinity どうしの引き算は NaN なので、先に同じかを見る
         waits.sort(s === 0 ? (a, b) => (place(a) === place(b) ? a.issue - b.issue : place(a) - place(b)) : byRank);
@@ -130,7 +139,7 @@ function flowModel(o) {
         }
         return { on, wait: waits, count: list.length };
     });
-    return { stages, total: cards.length, orderUnknown: !numbers || Boolean(order.error) };
+    return { stages, past, total: cards.length, orderUnknown: !numbers || Boolean(order.error) };
 }
 
 /** ブラウザへ埋め込む関数（monitor.js の SHARED_CLIENT_FNS） */

@@ -46,7 +46,7 @@ const DESK_SCRIPT = String.raw`
 let openQuestion = null;   // いま開いている質問の Issue
 let lastQuestionsHtml = ''; // 前に描いた作業机。中身が変わらなければ描き直さない（'' にすると必ず描き直す）
 let lastInbox = { questions: [], assists: [], answered: [], learn: [], waits: [] };
-let lastDesk = { next: null, after: [], handed: [], answered: [], notYet: [], design: [], idle: [], start: [], blocked: 0, count: 0, total: 0 };
+let lastDesk = { next: null, after: [], handed: [], answered: [], notYet: [], design: [], idle: [], start: [], small: [], blocked: 0, count: 0, total: 0 };
 let deskBlocked = window.__apBlocked || []; // 止まっている worker（blocked-panel.js が ap-blocked で知らせる）
 let deskOffline = false;   // daemon につながらない
 let fyConfirm = null;      // 「これを行います」と確かめている行の Issue
@@ -153,6 +153,18 @@ function deskFold(key, testid, label, rows, hint) {
     + esc(label) + ' · ' + rows.length + '</summary>' + (hint ? '<div class="dk-hint">' + esc(hint) + '</div>' : '')
     + rows.map((r) => deskRow(r, false, true)).join('') + '</details>' : '';
 }
+// 小さなタスクのいま（#6031・M14）。はじめから開いておく
+function deskSmall(rows) {
+  const row = (r) => {
+    const who = FLOW_WHO[r.who];
+    return '<div class="dk-row" data-testid="desk-small-row" data-issue="' + r.issue + '" data-who="' + r.who + '"><div class="dk-title">'
+      + tipTitle('span', 's:' + r.issue, { issue: r.issue, title: r.title, status: r.status, note: '' }, shortTitle(r.title)) + '</div>'
+      + '<div class="dk-meta"><span class="kind ' + who[1] + '">' + who[0] + '</span>' + ilink(r.issue, r.url) + busyBadge(r.issue)
+      + '<span class="dk-now">' + lr(r.now) + '</span>' + (r.active ? '<span class="acts-r">' + moreBtn(r.issue) + '</span>' : '') + '</div></div>';
+  };
+  return rows.length ? '<details class="fy-fold" data-fold="small" data-testid="desk-small"' + (deskFolds.small === false ? '' : ' open') + '><summary>小さなタスクのいま · '
+    + rows.length + '</summary>' + rows.map(row).join('') + '</details>' : '';
+}
 function deskEmpty(m, items, note) {
   if (m.filtered) return '<div class="empty" data-testid="desk-empty">当たるものはありません</div>';
   // 読めていないあいだは「することはありません」と言わない（D26）
@@ -168,6 +180,9 @@ function renderInbox(d) {
   lastInbox = inboxModel(withLater, lastLearn);
   const m = deskModel({ board: withLater, inbox: lastInbox, forYou: forYouModel(withLater, { repoUrl, now: Date.now() }),
     blocked: deskBlocked, tasks: lastTasks, today: deskToday(), query: findQuery() });
+  const small = smallModel({ board: withLater, desk: m, blocked: deskBlocked, today: deskToday(), query: findQuery() });
+  m.small = small.rows;
+  m.idle = small.idle;
   lastDesk = m;
   const rows = deskRows(m);
   if (openQuestion != null && !lastInbox.questions.some((q) => q.issue === openQuestion)) openQuestion = null;
@@ -197,6 +212,7 @@ function renderInbox(d) {
     + (m.handed.length ? '<div class="dk-h">AI に渡した · ' + m.handed.length + '</div>' + m.handed.map((r) => deskRow(r, false, true)).join('') : '')
     + (m.filtered ? '' : m.answered.map((q) => '<div class="fi"><span class="kind c-done">答えた</span><span class="t">' + ilink(q.issue)
       + ' <span class="small">worker が答えを読んで先へ進めるのを待っています</span></span></div>').join(''))
+    + deskSmall(m.small)
     + deskFold('notYet', 'desk-not-yet', 'まだ出さない作業', m.notYet, '日は、GitHub の Project の「次に見る日」で決めます')
     + deskFold('design', 'desk-design', '設計ずみで、まだ始めていない EPIC', m.design)
     + deskFold('idle', 'inbox-idle', '人間の番ではない', m.idle)

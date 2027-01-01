@@ -36,6 +36,7 @@ const MONITOR_OPERATIONS = [
     { op: 'release-check/ai-redo', label: 'AI の回からやり直す', background: false },
     { op: 'release-check/undo', label: '答えを渡すのを取り消す', background: false },
     { op: 'epic-turn/answered', label: '相談に答えたと知らせる', background: false },
+    { op: 'finished/seen', label: '済みを見たと覚える', background: false },
     { op: 'tick', label: 'tick を走らせる', background: true },
     { op: 'resolve-conflict', label: 'コンフリクトを解消する', background: false },
     { op: 'later', label: 'あとでやるを切りかえる', background: false },
