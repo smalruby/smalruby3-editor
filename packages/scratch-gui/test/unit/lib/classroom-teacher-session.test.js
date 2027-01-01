@@ -311,9 +311,11 @@ describe('classroom-teacher-session token kept for the reload (teacher review)',
         for (const [key, value] of Object.entries(kept)) window.localStorage.setItem(key, value);
         window.localStorage.setItem('smalruby:classroomNotifications', '{"teacher":"t@example.com"}');
         window.localStorage.setItem('smalruby:sharedAuthorProfile', '{"authorName":"T"}');
+        window.sessionStorage.setItem('smalruby:classroomMeshSeen', '{"c1":"2026-12-31"}');
         const ended = teacherLoginsEnded();
         clearTeacherSession();
         expect({ ...window.localStorage }).toEqual(kept);
+        expect(window.sessionStorage.getItem('smalruby:classroomMeshSeen')).toBeNull();
         expect(teacherLoginsEnded()).not.toBe(ended);
     });
 });

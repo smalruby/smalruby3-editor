@@ -122,6 +122,7 @@ smalruby3-editor の機能ドキュメントは **ユーザーストーリー単
 - [`security/data-placement.md`](security/data-placement.md) — データの置き場の方針（一時的な状態はブラウザ・一人ひとりの情報をサーバーに持たない）
 - [`architecture-overview.md`](architecture-overview.md) — モノレポ全体のアーキテクチャ概要 (パッケージ・インフラ・gem の関係 1 枚図)
 - [`adr/`](adr/) — Architecture Decision Records (Smalruby 独自の ADR)
+- [`maintenance/host-development.md`](maintenance/host-development.md) — ホスト（人間の Mac）で作業するときの手引き（道具の版・重いときの見方・ディスクの片づけ）
 - [`maintenance/ci-runners.md`](maintenance/ci-runners.md) — GitHub Actions の runner の版固定（`ubuntu-latest` を使わない）
 - `smalruby-language-spec*.md` — Smalruby 言語仕様（機能 docs とは別カテゴリ）
 - `smalruby-dncl-spec.ja.md` — DNCL モードの言語仕様
