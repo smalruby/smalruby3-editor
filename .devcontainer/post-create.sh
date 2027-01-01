@@ -13,40 +13,19 @@ set -euo pipefail
 
 cd /app
 
-# ----- Claude Code の設定のシード -----
-# devcontainer.json の個人のマウントで、ホストの ~/.claude/settings.json を
-# /root/.claude/settings.host.json に read-only で持ち込んだときだけ、書き込める
-# /root/.claude/settings.json へ写す (コンテナで /model などを変えられるように)。
-# すでにあるときは写さない (コンテナでの変更を残す。作り直すと、またホストから写る)。
-CLAUDE_SETTINGS_HOST="${HOME}/.claude/settings.host.json"
+# ----- Claude Code の設定 -----
+# コンテナ専用の設定を ~/.claude/settings.json へ写す (コンテナで /model などを変えられるように)。
+# 個人の控え (compose.mounts.yml で読むだけでマウント) があればそれを、無ければ見本を使う。
+# ホストの ~/.claude/settings.json は持ち込まない。ホストのパスやホストだけのプログラムを指す設定が
+# 混ざるため。中身を調べて直すことはしない (README の「Claude Code の設定はコンテナ専用」)。
+# すでにあるときは写さない (コンテナでの変更を残す。作り直すと、また写る)。
 CLAUDE_SETTINGS="${HOME}/.claude/settings.json"
-if [[ -f "${CLAUDE_SETTINGS_HOST}" && ! -e "${CLAUDE_SETTINGS}" ]]; then
-    cp "${CLAUDE_SETTINGS_HOST}" "${CLAUDE_SETTINGS}"
-    echo "post-create: seeded ${CLAUDE_SETTINGS} from ${CLAUDE_SETTINGS_HOST}"
-fi
-
-# ----- Claude Code の status line -----
-# ホストから写した statusLine は、ホストのパスのスクリプトを指していてコンテナで動かないことがある。
-# スクリプトがコンテナに無ければ（または statusLine が無ければ）、.devcontainer/statusline.sh
-# （repo | branch | ctx:NN% | 5h:NN% 週:NN%）に差しかえる。動くものを指していれば触らない。
-# 失敗しても post-create 全体は止めない。
-CLAUDE_STATUSLINE="/app/.devcontainer/statusline.sh"
-if [[ -f "${CLAUDE_STATUSLINE}" ]] && command -v jq &>/dev/null; then
-    [[ -e "${CLAUDE_SETTINGS}" ]] || echo '{}' >"${CLAUDE_SETTINGS}"
-    statusline_command=$(jq -r '.statusLine.command // empty' "${CLAUDE_SETTINGS}" 2>/dev/null || true)
-    # "bash /path/to/script.sh" の形からスクリプトのパスを取り出す（"~/" はホームに読みかえる）
-    statusline_script=$(printf '%s' "${statusline_command}" | sed -E 's#^(bash|sh)[[:space:]]+##; s#[[:space:]].*$##; s#^~/#'"${HOME}"'/#')
-    if ! [[ -n "${statusline_script}" && -f "${statusline_script}" ]]; then
-        tmp_settings="$(mktemp)"
-        if jq --arg cmd "bash ${CLAUDE_STATUSLINE}" '.statusLine = {type: "command", command: $cmd}' \
-            "${CLAUDE_SETTINGS}" >"${tmp_settings}"; then
-            cat "${tmp_settings}" >"${CLAUDE_SETTINGS}"
-            echo "post-create: pointed the Claude Code status line to ${CLAUDE_STATUSLINE}"
-        else
-            echo "post-create: could not update the status line in ${CLAUDE_SETTINGS} (skipped)" >&2
-        fi
-        rm -f "${tmp_settings}"
-    fi
+CLAUDE_SETTINGS_SEED="${HOME}/.claude/settings.container.json"
+[[ -f "${CLAUDE_SETTINGS_SEED}" ]] || CLAUDE_SETTINGS_SEED="/app/.devcontainer/claude-settings.json.example"
+if [[ ! -e "${CLAUDE_SETTINGS}" ]]; then
+    mkdir -p "${HOME}/.claude"
+    cp "${CLAUDE_SETTINGS_SEED}" "${CLAUDE_SETTINGS}"
+    echo "post-create: seeded ${CLAUDE_SETTINGS} from ${CLAUDE_SETTINGS_SEED}"
 fi
 
 # ----- 外へ出ない設定 (herdr・CDK) -----

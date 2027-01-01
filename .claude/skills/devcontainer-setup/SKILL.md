@@ -10,8 +10,9 @@ description: smalruby3-editor の devcontainer の控え（ホストの ~/.confi
 
 - `~/.config/smalruby-devcontainer/devcontainer.json`（`.devcontainer/devcontainer.json.example` の写し）
 - `~/.config/smalruby-devcontainer/compose.mounts.yml`（`.devcontainer/compose.mounts.yml.example` の写し。読むだけのマウント）
+- `~/.config/smalruby-devcontainer/claude-settings.json`（`.devcontainer/claude-settings.json.example` の写し。コンテナの Claude の設定。好みを入れる人だけ）
 
-本スキルは AskUserQuestion を使ってこの 2 つを対話的に作る。
+本スキルは AskUserQuestion を使って、これらを対話的に作る。
 
 ## 前提
 
@@ -39,7 +40,7 @@ ls ~/.config/smalruby-devcontainer/ 2>/dev/null
 - options:
   - "ghq (~/ghq → /ghq)" — 関連 OSS の参照
   - "Bot の設定と鍵 (~/.config/smalruby-bot)" — autopilot・`bin/bot-git` を使う人
-  - "Claude Code 設定・skills (settings.json, skills, plugins, statusline-command.sh)" — host の設定を container に持ち込む。container 内 Claude は別にログインする (auth は意図的に共有しない)
+  - "Claude Code の設定・skills (claude-settings.json, skills, plugins)" — 設定はコンテナ専用の控えを作り、skills と plugins は host のものを読むだけで渡す。container 内 Claude は別にログインする (auth は意図的に共有しない)
   - "admin のトークン (~/.config/smalruby-gh)" — `bin/gh-admin` を使う人だけ
 
 **重要**: `~/.claude.json` の bind は **オプションから外している**。container と host の auth を分けるため。
@@ -59,6 +60,10 @@ cp .devcontainer/compose.mounts.yml.example ~/.config/smalruby-devcontainer/comp
 ```
 
 選ばれたマウントの行のコメントを、`compose.mounts.yml` の中で Edit ツールで外す。
+
+「Claude Code の設定・skills」が選ばれたら、`cp .devcontainer/claude-settings.json.example ~/.config/smalruby-devcontainer/claude-settings.json` で
+写し、入れたい好み（モデル・色・auto mode など）を聞いて書き足す。host の `~/.claude/settings.json` を丸ごと写さない
+（理由と書いてよいものは `.devcontainer/README.md` の「Claude Code の設定はコンテナ専用」）。
 
 - **`devcontainer.json` に `mounts` を足さない**。devcontainer CLI は compose の形で `readonly` を黙って捨てる。
   `bin/devc` は控えに `mounts` があれば起動しない。
