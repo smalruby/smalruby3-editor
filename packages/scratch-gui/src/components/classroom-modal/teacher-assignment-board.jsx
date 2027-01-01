@@ -1960,19 +1960,6 @@ const TeacherAssignmentBoard = ({
         }),
         [onCreateFromStandard, group],
     );
-    // 作れた・もうあったなら、授業の一覧に戻って知らせる。1 つも作れなければ画面とエラーを残す。
-    // Also when it ended while hidden: before the paint, so the screen of the choices is not shown first.
-    useLayoutEffect(() => {
-        if (!lastStandard || lastStandard.groupId !== group.groupId) return;
-        const { made = 0, found = 0, late, skipped = 0 } = lastStandard;
-        if (made + found === 0) return;
-        tellStandard();
-        setStandardCreated(made);
-        setStandardSkipped(made > 0 ? skipped + found : found);
-        if (late) return;
-        setShowStandard(false);
-        setTab('classwork');
-    }, [lastStandard, group.groupId, tellStandard, setTab]);
     const handleReuseFilterChange = useCallback((e) => setReuseFilterGroupId(e.target.value), []);
     const handleReuseCopy = useCallback(
         (e) => {
@@ -2165,12 +2152,31 @@ const TeacherAssignmentBoard = ({
                 setShowArchived(true);
                 setScrollTargetId(`classroom-board-archived-row-${target.classroomId}`);
             } else {
+                // A row in a closed「これからの課題」is not drawn, so it could not be brought into view.
+                const closed = sections.find((s) => s.later.some((c) => c.classroomId === target.classroomId));
+                if (closed) setClosedLater((prev) => ({ ...prev, [closed.topic || '']: false }));
                 if (openId !== target.classroomId) handleToggleRow(target);
                 setScrollTargetId(`classroom-board-row-${target.classroomId}`);
             }
         },
-        [setTab, openId, handleToggleRow],
+        [setTab, openId, handleToggleRow, sections],
     );
+    // 作れた・もうあったなら、授業の一覧に戻って知らせ、作った中のいちばん前の時間の行を開く（#6000）。
+    // 1 つも作れなければ画面とエラーを残す。
+    // Also when it ended while hidden: before the paint, so the screen of the choices is not shown first.
+    useLayoutEffect(() => {
+        if (!lastStandard || lastStandard.groupId !== group.groupId) return;
+        const { made = 0, found = 0, firstId, late, skipped = 0 } = lastStandard;
+        if (made + found === 0) return;
+        tellStandard();
+        setStandardCreated(made);
+        setStandardSkipped(made > 0 ? skipped + found : found);
+        if (late) return;
+        setShowStandard(false);
+        const first = firstId && classrooms.find((c) => c.classroomId === firstId);
+        if (first) handleOpenStreamEvent({ classroom: first });
+        else setTab('classwork');
+    }, [lastStandard, group.groupId, tellStandard, setTab]);
     const handleOpenRetentionEntry = useCallback(
         (entry) => handleOpenStreamEvent({ classroom: entry.classroom, archived: entry.archived }),
         [handleOpenStreamEvent],

@@ -367,8 +367,9 @@ const useTeacherGroups = ({
      * @param {object} [options] - options
      * @param {Array<string>} [options.again] - the sessions the teacher asked to make again
      * @param {?object} [options.index] - index.json
-     * @returns {Promise<{made: number, found: number, busy: (boolean|undefined)}>} `made`: how many assignments
-     *   were made or filled in. `found`: how many were there already, so not made (0 when it stopped at an error).
+     * @returns {Promise<{made: number, found: number, firstId: (string|undefined), busy: (boolean|undefined)}>}
+     *   `made`: how many assignments were made or filled in. `firstId`: the first of them, in the order of the
+     *   unit. `found`: how many were there already, so not made (0 when it stopped at an error).
      *   `busy`: nothing was done, because another tab is making them (not an error; the screen tells it)
      */
     const handleCreateFromStandard = useCallback(
@@ -378,6 +379,7 @@ const useTeacherGroups = ({
             setIsLoading(true);
             let made = 0;
             let found = 0;
+            let firstId;
             const createRow = async (creation) => {
                 const created = await createStandardClassroom(idToken, group, creation);
                 if (!isCurrentLogin(login)) return null;
@@ -423,6 +425,7 @@ const useTeacherGroups = ({
                         );
                         if (!isCurrentLogin(login)) return;
                         made++;
+                        firstId = firstId || classroomId;
                     }
                     found = planned.found;
                     if (planned.finished.length > 0) {
@@ -433,14 +436,14 @@ const useTeacherGroups = ({
             } catch (err) {
                 if (err.status === 401) {
                     handleTeacher401();
-                    return { made, found };
+                    return { made, found, firstId };
                 }
-                if (isBusyInAnotherTab(err)) return { made, found, busy: true };
+                if (isBusyInAnotherTab(err)) return { made, found, firstId, busy: true };
                 showError(translateError(intl, err));
             } finally {
                 setIsLoading(false);
             }
-            return { made, found };
+            return { made, found, firstId };
         },
         [
             idToken,
