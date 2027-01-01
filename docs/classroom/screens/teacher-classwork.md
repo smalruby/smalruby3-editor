@@ -5,7 +5,7 @@
 - **部品**: `teacher-assignment-board.jsx`・`retention-icons.jsx`（`packages/scratch-gui/src/components/classroom-modal/`）
 - **画像の撮り直し**: `DOCS_SHOTS=1 node tools/playwright-verify/verify-classroom-board-classwork.mjs`・`verify-classroom-board-expiry.mjs`（保存期限の札）・
   `verify-classroom-assignment-detail.mjs`（課題を作成）・`verify-classroom-standard-empty.mjs`（課題が無いとき）。0282 は `capture-classroom-current-assignment-docs.mjs`
-- **確かめ**: `node tools/playwright-verify/verify-classroom-board-list-detail.mjs`（左右の形と、標準課題 8 件の行の数。API はまねる）
+- **確かめ**: `node tools/playwright-verify/verify-classroom-board-list-detail.mjs`（左右の形と、標準課題 8 件の行の数。API はまねる）・`verify-classroom-retention-notice.mjs`（保存期限の知らせの折り返し）
 
 ![クラスの画面 — 授業のタブ](../screenshots/0211-teacher-assignment-board.png)
 
@@ -178,6 +178,7 @@
   - 期限切れの札に点線の枠を使わない（点線はプレースホルダーだけ。[`../design-system/README.md`](../../design-system/README.md) の「点線の使いどころ」）。濃い赤の塗りで強めることもしない（もう対処できないものを強調しない）。
   - 印は絵文字ではなく、札の文字の色で描く（絵文字の ⌛ は色つきで出て、灰色の札に沈まない）。
   - 期限の切れた課題を**開いた中**も、赤の警告にせず、札と同じ灰色の地と砂時計の 1 行にする（`.board-row-retention-expired`・地 `$color-expired-background`・文字 `$color-expired-text`。太字にしない）。文は「保存期限切れ（2026/11/11）。まもなく自動で削除されます。ダウンロードして保存してください。」と、過ぎた日付を未来の形（「〜に削除されます」）で書かない。ダウンロードのヒントは期限の近い警告（「この課題と提出物は 2026/11/11 に自動削除されます。ダウンロードして保存してください。」）と同じ言い方にする。開いた中の日付は、近い方も切れた方も期限まで 8 日より先の灰色の 1 行も、課題詳細と同じ年つきの書式（利用者の言葉の書式 `intl`）で書き、ブラウザの言葉に従わない。閉じた行の札は幅が狭いので月/日のまま。［全作品ダウンロード］は残す（DynamoDB の TTL で行が消えるまでは、先生の提出の一覧 `GET /classrooms/{id}/submissions` は ttl で絞らずに読めるため）。ボタンのふだんの地は白で、hover の地は札と同じ灰色（`$color-expired-background`・白に約 1.16:1）にし、期限が近いボタンの淡い赤の hover（約 1.14:1）と同じくらい見分けられるようにする。
+  - 開いた中の 1 行（期限が近い・期限切れの両方）は、幅が足りないと［全作品ダウンロード］だけが下の段へ回り、文は印（⚠・砂時計）の右で折り返す。印は文の 1 行めにそろえ、印だけの段を作らない（`.retention-lead`。課題の画面の保存期限も同じ部品の形）。
   - 見た目はモックアップで人間と決めた（案 A。https://claude.ai/artifact/WPxeDXPNs9HMuN2AHpuCCj ・決めた値 `plan=a`・`dim=on`）。
 
 ![閉じた行の保存期限の札（期限が近い淡い赤の札と、期限の切れた灰色の札・薄くした行）](../screenshots/0279-board-expiry-marks.png)

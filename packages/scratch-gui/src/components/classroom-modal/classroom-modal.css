@@ -690,10 +690,6 @@ $teacher-list-width: 27.5rem;
     cursor: default;
 }
 
-.expires-at-alert-mark {
-    align-self: center;
-}
-
 /* 保存期限の切れた課題（#4059）。もう対処できないので赤にせず、ボードの開いた中
    （.board-row-retention-expired・#4043）と同じ灰色の地と砂時計の 1 行にする（R4）。太字にしない。 */
 .expires-at-expired {
@@ -706,11 +702,6 @@ $teacher-list-width: 27.5rem;
 .expires-at-expired .expires-at-alert {
     font-weight: normal;
     color: $color-expired-text;
-}
-
-.expires-at-expired-mark {
-    display: inline-flex;
-    align-self: center;
 }
 
 .expires-at-expired .expires-at-download {
@@ -5263,17 +5254,40 @@ $seat-tile-min: 36px;
     font-weight: normal;
 }
 
-.board-row-retention-mark,
-.board-row-retention-expired-mark {
+/* 保存期限の知らせの印（⚠・砂時計）と文のまとまり。ボードの開いた中と課題詳細で使う。
+   折り返すのは外の箱（まとまりとボタン）だけで、この中は折り返さない。狭いときは文が縮んで 2 行になり、
+   印だけが 1 段になることは無い（#6047）。印は文の 1 行めにそろえる。 */
+.retention-lead {
+    display: flex;
+    flex: 0 1 auto;
+    align-items: baseline;
+    column-gap: inherit;
+    min-width: 0;
+}
+
+/* ボードの開いた中では、空きを文が取り、［全作品ダウンロード］を右端に置く。 */
+.board-row-retention-warning .retention-lead,
+.board-row-retention-expired .retention-lead {
+    flex-grow: 1;
+}
+
+.retention-lead-mark,
+.retention-lead-hourglass {
     flex: 0 0 auto;
 }
 
-.board-row-retention-expired-mark {
+.retention-lead-hourglass {
     display: inline-flex;
+    align-items: center;
 }
 
-.board-row-retention-text {
-    flex: 1 1 auto;
+/* 絵には文字の基準の線が無いので、幅の無い文字を置いて、文の 1 行めと真ん中をそろえる。 */
+.retention-lead-hourglass::before {
+    content: '\200b';
+    width: 0;
+}
+
+.retention-lead-text {
     min-width: 0;
 }
 

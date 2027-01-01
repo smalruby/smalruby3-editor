@@ -713,35 +713,37 @@ const AssignmentDetail = ({
             data-expiry={expired ? 'expired' : 'near'}
             data-testid={`classroom-board-expiry-${id}`}
         >
-            {expired ? (
-                <span className={styles.boardRowRetentionExpiredMark}>
-                    <HourglassIcon />
-                </span>
-            ) : (
-                <span className={styles.boardRowRetentionMark}>{'⚠'}</span>
-            )}
-            <span className={styles.boardRowRetentionText}>
+            <span className={styles.retentionLead}>
                 {expired ? (
-                    <FormattedMessage
-                        defaultMessage={
-                            'Past retention date ({date}). It will be deleted automatically soon. ' +
-                            'Download them to keep a copy.'
-                        }
-                        description="Line inside an opened assignment row whose retention date has passed (#4043)"
-                        id="gui.classroom.board.retentionExpiredBanner"
-                        values={{ date: formatRetentionDate(intl, classroom.expiresAt) }}
-                    />
+                    <span className={styles.retentionLeadHourglass}>
+                        <HourglassIcon />
+                    </span>
                 ) : (
-                    <FormattedMessage
-                        defaultMessage={
-                            'This assignment and its submissions will be deleted ' +
-                            'automatically on {date}. Download them to keep a copy.'
-                        }
-                        description="Inline retention warning on an assignment row"
-                        id="gui.classroom.teacherDetail.retentionBanner"
-                        values={{ date: formatRetentionDate(intl, classroom.expiresAt) }}
-                    />
+                    <span className={styles.retentionLeadMark}>{'⚠'}</span>
                 )}
+                <span className={styles.retentionLeadText}>
+                    {expired ? (
+                        <FormattedMessage
+                            defaultMessage={
+                                'Past retention date ({date}). It will be deleted automatically soon. ' +
+                                'Download them to keep a copy.'
+                            }
+                            description="Line inside an opened assignment row whose retention date has passed (#4043)"
+                            id="gui.classroom.board.retentionExpiredBanner"
+                            values={{ date: formatRetentionDate(intl, classroom.expiresAt) }}
+                        />
+                    ) : (
+                        <FormattedMessage
+                            defaultMessage={
+                                'This assignment and its submissions will be deleted ' +
+                                'automatically on {date}. Download them to keep a copy.'
+                            }
+                            description="Inline retention warning on an assignment row"
+                            id="gui.classroom.teacherDetail.retentionBanner"
+                            values={{ date: formatRetentionDate(intl, classroom.expiresAt) }}
+                        />
+                    )}
+                </span>
             </span>
             <button
                 className={styles.boardRowRetentionDownload}
