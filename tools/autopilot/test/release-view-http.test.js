@@ -102,6 +102,11 @@ test('作業机: 確認ページがある EPIC は［確かめる］でモニタ
     assert.match(deskWords(r, item()).now, /子は全部済み（1\/1）。画面を見て答える/);
     for (const o of [{ releasePageUrl: null }, { aiStatus: 'EPIC Decomposed', releasePageUrl: null }, { aiStatus: 'EPIC Decomposed', hitl: false, subIssues: { total: 2, completed: 1 } }]) assert.notStrictEqual(act(o).button, '確かめる');
 });
+test('渡すのを取り消すときの説明: もう Issue に書いた答えを、変えられるとは言わない', () => {
+    const undo = (read) => humanAction(item({ hitl: false, releaseHandover: { at: 1, read } }), { repoUrl: 'https://github.com/o/r' }).happens;
+    assert.match(undo('done'), /次の確認で伝える/);
+    assert.match(undo('pending'), /確認の結果を書く/);
+});
 
 function monitorPage(it, reply) {
     const els = {};

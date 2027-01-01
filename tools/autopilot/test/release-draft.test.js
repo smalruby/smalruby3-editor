@@ -89,3 +89,18 @@ test('時刻: 開く・閉じる・離れるを、確認ページと同じ種類
     x = patch({ event: 'away', from: 5500 }, 5500 + 16 * 60000, x);
     assert.deepStrictEqual(x.events.map((e) => e.type), ['start', 'first-answer', 'pause', 'resume', 'away']);
 });
+test('claude.ai のページの答えが先に届いても、モニターで書きかけた言葉は消さない（D26）', () => {
+    const a = patch({ results: { R1: { verdict: 'ng', note: 'ボタンが小さい' } }, comment: '気づき' });
+    const page = { results: [{ id: 'R1', verdict: 'ok', note: '' }, { id: 'R2', verdict: 'ok', note: '' }], comment: '', decisions: [] };
+    const left = d.dropSent(a, page);
+    assert.deepStrictEqual([left.results.R1.verdict, left.results.R1.note, left.comment], [null, 'ボタンが小さい', '気づき']);
+    // AI の番に変わって選んだ答えが消えたあとでも同じ
+    assert.strictEqual(d.dropSent(d.settleDraft(a, 50), page).results.R1.note, 'ボタンが小さい');
+});
+test('送る中身: 決定待ちで、替えたあとに隠れた言葉・別の案は届けず、送り終えたら消える（D15）', () => {
+    const src = data({ decisions: [{ id: 'D1', tier: 'now', title: '決めて' }, { id: 'D2', tier: 'now', title: 'もう 1 つ' }] });
+    const a = patch({ results: { R1: { verdict: 'ok' }, R2: { verdict: 'ok' } }, decisions: { D1: { choice: 'recommended', note: 'やめた言葉', alternative: '案 B' }, D2: { choice: 'comment', note: 'こうして', alternative: '案 B' } } });
+    const sent = d.answersToSend(d.visibleAnswers(a, src), src);
+    assert.deepStrictEqual(sent.decisions.map((x) => [x.choice, x.note, x.alternative]), [['recommended', '', ''], ['comment', 'こうして', '']]);
+    assert.strictEqual(d.dropSent(a, sent), null);
+});

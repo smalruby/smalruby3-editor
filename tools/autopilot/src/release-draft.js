@@ -157,12 +157,15 @@ function sameAnswers(seen, now, data) {
     return shape(s) === shape(now);
 }
 
-/** 送る中身。［よい］のときの言葉は、画面に見えていないので届けない（D15）。引き継いだ観点の印は残す */
+/** 送る中身。［よい］のときの言葉と、決定待ちで替えたあとに隠れた言葉・別の案は、画面に見えていないので届けない（D15）。引き継いだ観点の印は残す */
 function answersToSend(v, data) {
     const carried = (id) => data.points.some((p) => p.id === id && Number.isInteger(p.carriedFrom));
     return {
         results: Object.entries(v.results).filter(([, r]) => r.verdict).map(([id, r]) => ({ id, ...r, note: r.verdict === 'ng' || carried(id) ? r.note : '' })),
-        decisions: Object.entries(v.decisions).filter(([, r]) => r.choice).map(([id, r]) => ({ id, title: (data.decisions.find((x) => x.id === id) || {}).title || '', ...r })),
+        decisions: Object.entries(v.decisions).filter(([, r]) => r.choice).map(([id, r]) => ({
+            id, title: (data.decisions.find((x) => x.id === id) || {}).title || '', choice: r.choice,
+            alternative: r.choice === 'alternative' ? r.alternative : '', note: r.choice === 'recommended' ? '' : r.note,
+        })),
         shownDecisions: data.decisions.map((x) => x.title || '').filter(Boolean), comment: v.comment,
     };
 }
@@ -200,16 +203,18 @@ function tooLongText(v) {
 }
 
 /**
- * 送り終えた言葉を消す（D20）。別の画面で書き足した、まだ送っていない言葉だけが残る。
+ * 送り終えた言葉を消す（D20）。別の画面で書き足した言葉と、claude.ai のページの答えが先に使われて届いていない言葉は残す（D26）。
  * @param {object|null} draft
  * @param {{results:object[], decisions?:object[], comment:string}} review Issue に書いた答え
  * @returns {object|null} 残る言葉が無ければ null
  */
 function dropSent(draft, review) {
     if (!draft) return null;
+    // ［よい］・［推奨でよい］で隠れている言葉は、そのとおりに届いていれば、もう要らない
+    const hidden = (v) => v === 'ok' || v === 'recommended';
     const keep = (map, sent, key) => Object.fromEntries(Object.entries(map).filter(([id, r]) => {
         const s = (sent || []).find((x) => x.id === id);
-        return r.note.trim() && !(s && (s[key] === 'ok' || same(s.note, r.note)));
+        return r.note.trim() && !(s && ((hidden(r[key]) && s[key] === r[key]) || same(s.note, r.note)));
     }).map(([id, r]) => [id, { ...r, [key]: null, unverified: undefined, resolved: undefined }]));
     const next = {
         ...draft, results: keep(draft.results, review.results, 'verdict'), decisions: keep(draft.decisions, review.decisions, 'choice'),

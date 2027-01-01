@@ -30,6 +30,9 @@ function answerTurn(item, o) {
         return shut('fixing', 'AI が直し中', 'ai', 'AI が直しています' + (what ? '（' + what + '）' : '') + '。' + closing, 'ai-turn', t.at);
     }
     const running = o.running && o.running !== 'resolve-conflict' ? o.running : null;
+    if (!item.hitl && !running && item.releaseHandover && item.releaseHandover.stale) {
+        return shut('reading', 'AI が答えを読んでいます', 'ai', '答えは届いていますが、読み取りが止まっているかもしれません。作業机の #' + item.issue + ' の行から進めてください。', 'ai-turn');
+    }
     if (!item.hitl && item.releaseHandover) return shut('reading', 'AI が答えを読んでいます', 'ai', '答えは届いています。AI が読んで、先へ進めます。することはありません。', 'ai-turn');
     if (running) return shut('checking', 'AI が確かめ中', 'ai', 'AI が確かめています。' + closing, 'ai-turn');
     if (!item.hitl && item.aiStatus === 'Release Check') return shut('checking', 'AI が確かめ中', 'ai', 'AI が確かめています。' + closing, 'not-release-check');

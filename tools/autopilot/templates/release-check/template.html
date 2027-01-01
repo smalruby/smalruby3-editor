@@ -382,7 +382,8 @@ function onParent(e) {
   const m = e.data;
   if (m.type === 'autopilot:turn' && m.turn) { if (m.turn.key !== turn.key) notice = ''; turn = m.turn; sending = false; render(); }
   if (m.type === 'autopilot:saved') { if (m.ok) setStatus('書きかけを保存しました', ''); else setStatus(m.message || '書きかけを保存できませんでした', 'stop'); }
-  if (m.type === 'autopilot:pending' && m.patch) { Object.assign(ans.results, m.patch.results); Object.assign(ans.decisions, m.patch.decisions); if (typeof m.patch.comment === 'string') ans.comment = m.patch.comment; told = seenAnswers(); render(); }
+  // 前の回の書きかけは、番号が別の観点を指すので重ねない（親が保存すると、気づきの欄に移る）
+  if (m.type === 'autopilot:pending' && m.patch && m.patch.round === DATA.round) { Object.assign(ans.results, m.patch.results); Object.assign(ans.decisions, m.patch.decisions); if (typeof m.patch.comment === 'string') ans.comment = m.patch.comment; told = seenAnswers(); render(); }
   if (m.type === 'autopilot:sent') {
     sending = false; notice = m.ok ? '' : m.message || '送れませんでした';
     if (m.ok) takeAnswers({}); else if (m.answers) takeAnswers(m.answers);
@@ -1112,7 +1113,7 @@ function hostedBand() {
   b.append(linked('p', null, turn.note || ''));
   const kept = points().filter((p) => !Number.isInteger(p.carriedFrom) && (verdictOf(p) === 'ok' || (HOSTED.kept || []).includes(p.id))).map((p) => p.id);
   if (turn.key === 'fixing' && kept.length) b.append(el('p', null, 'よいと答えた ' + kept.join('・') + ' は、そのまま残ります。'));
-  if (hasWords() && !['done', 'closed'].includes(turn.key)) b.append(el('p', 'small', '書きかけは残しています。人間の番に戻ると、続きを書けます。'));
+  if (hasWords() && !['done', 'waiting', 'closed'].includes(turn.key)) b.append(el('p', 'small', '書きかけは残しています。人間の番に戻ると、続きを書けます。'));
   if (turn.resume) { const r = button(sending ? '送っています…' : '続きを送る', 'go', null, () => sendHosted(true)); r.disabled = sending; r.dataset.testid = 'release-page-resume-send'; b.append(r); }
   if (notice) b.append(noticeLine());
   return b;

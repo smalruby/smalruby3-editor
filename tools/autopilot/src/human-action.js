@@ -223,7 +223,9 @@ function humanAction(it, ctx) {
         : null);
     // 答えを渡して、AI が続きを始めるのを待っている（#5614）。届いたことと待っている理由を見せ、始める前なら取り消せる
     if (ai === 'Release Check' && !it.hitl && it.releaseHandover && !halted) {
-        const undo = '🙋 を付け直し、答えを AI に渡す前に戻す。送った答えは残る。答えを変えるときは、戻したあと ⋯ の「確認の結果を書く」を使う';
+        // Issue に書いた答えは、あとから送ったもので置きかえない（#6076）。書く前に戻したときだけ、答えを変えられる
+        const undo = '🙋 を付け直し、答えを AI に渡す前に戻す。送った答えは残る。' + (it.releaseHandover.read === 'done'
+            ? '変えたいことは、次の確認で伝える。そのまま渡すときは、確認の画面の［続きを送る］を押す' : '答えを変えるときは、戻したあと ⋯ の「確認の結果を書く」を使う');
         // 渡してから長く読まれていない（#6030・D38）。人間の番に戻す
         if (it.releaseHandover.stale) {
             return Object.assign(r('check', 'Issue を見る', 'Issue を開く。autopilot が止まっていないかを確かめる', '答えの読み取りが止まっているかもしれません', 'open', issueUrl),

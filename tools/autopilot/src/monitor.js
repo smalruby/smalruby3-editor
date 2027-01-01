@@ -2498,7 +2498,7 @@ async function redoReleaseAi(issue, btn) {
 // 「渡すのを取り消す」（#5614）: AI に渡した答えを、読み始める前に取り消す（POST /release-check/undo）
 async function undoHandover(issue, btn) {
   await runOp({ op: 'release-check/undo', issue, btn, query: { issue }, body: {},
-    ok: () => '#' + issue + ' の答えを渡すのを取り消しました。「答えを AI に渡す」からやり直せます',
+    ok: () => '#' + issue + ' の答えを渡すのを取り消しました。作業机の行からやり直せます',
     err: (m) => '#' + issue + ' の答えを渡すのを取り消せませんでした: ' + m });
   await refresh();
 }

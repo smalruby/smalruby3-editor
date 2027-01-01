@@ -31,7 +31,7 @@ EPIC の最後の確認を 1 枚で済ませるページ（#2474）。決まり�
 | よい・気になる・言葉の欄 | 人間の番のとき、観点ごと。言葉の欄は［気になる］のときだけ | `release-page-point` の中 |
 | ほかに気づいたこと・答えを送る・足りないもの | 1 回押すと AI に届く | `release-page-send`・`release-page-why-box` |
 | 断った理由 | 送れなかったとき。言葉は残る | `release-page-notice` |
-| 続きを送る | 答えは書けたが、🙋 を外すところで失敗したとき | `release-page-resume-send` |
+| 続きを送る | 答えは Issue にあるが、AI に渡っていないとき（🙋 を外すところで失敗した・渡すのを取り消した） | `release-page-resume-send` |
 
 「確認の結果を書く」のダイアログ（確認ページが開けないときの予備）:
 
@@ -103,7 +103,7 @@ EPIC の最後の確認を 1 枚で済ませるページ（#2474）。決まり�
 
 | 何を | だれが・どこに書くか | だれが読むか | いつ消えるか |
 |---|---|---|---|
-| モニターの書きかけ | daemon（`POST /release-check/draft`）が状態の置き場の `release-drafts.json` | daemon（画面を出すとき・送るとき） | 届いたとき。Issue が終わったとき。30 日さわらなかったとき。round が進んだら言葉だけ残す |
+| モニターの書きかけ | daemon（`POST /release-check/draft`）が状態の置き場の `release-drafts.json` | daemon（画面を出すとき・送るとき） | 届いたとき（届いていない言葉は残る）。Issue が閉じて 30 日たったとき。round が進むと、同じ題の観点に引き継ぐ（前の回の答えが届いていれば、言葉だけ） |
 | claude.ai のページの答え | ページが artifact の db（`answers/round-N`） | 読むだけの worker（`autopilot-release-answer`）と release-check の worker | autopilot は消さない |
 | 結果のコメント（答えの正） | daemon が Bot で Issue に書く（`autopilot-release-review round=N`）。先に書いたものだけが残る | release-check の worker・確認の画面 | 消さない |
 | AI に渡した記録 | daemon が `release-handovers.json` | 作業机・確認の画面 | 続きの作業が終わったとき・取り消したとき |

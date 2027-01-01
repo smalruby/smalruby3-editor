@@ -695,6 +695,19 @@ test('モニターの中: AI の番は、画面は見せ、答える所を閉じ
     const left = await hosted({ points: [], decisions: [], hiddenAiDecisions: 0 }, { results: {}, decisions: {}, comment: '途中' }, { key: 'done', label: '済み', tone: 'done', note: '本番に出ました。することはありません。', open: false });
     assert.ok(!left.text().includes('続きを書けます'));
 });
+test('モニターの中: 前の回の書きかけを、番号が同じだけの別の観点に重ねない', async () => {
+    const p = await hosted();
+    p.hear({ type: 'autopilot:pending', patch: { round: 2, results: { R1: { verdict: 'ng', note: '前の回' } } } });
+    assert.ok(!p.card('R1').textContent.includes('前の回') && areas(p.card('R1')).length === 0);
+    p.hear({ type: 'autopilot:pending', patch: { round: 3, results: { R1: { verdict: 'ng', note: 'この回' } } } });
+    assert.equal(p.textarea('R1').value, 'この回');
+});
+test('モニターの中: 答えている途中でマージされたら、「続きを書けます」と言わない', async () => {
+    const p = await hosted();
+    p.press(p.card('R1'), '気になる'); p.type('R1', '途中');
+    p.hear({ type: 'autopilot:turn', turn: { key: 'waiting', label: '本番へ出るのを待っています', tone: 'idle', note: 'マージに気づきました。', open: false } });
+    assert.ok(p.text().includes('マージに気づきました') && !p.text().includes('続きを書けます'));
+});
 test('モニターの中: 開いているあいだに AI の番になったら閉じる。親でない窓の言うことは聞かない', async () => {
     const p = await hosted();
     p.hear({ type: 'autopilot:turn', turn: SHUT }, {});

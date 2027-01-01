@@ -56,7 +56,8 @@ async function releaseReviewOnce(ctx, body, deps = {}) {
     const { cfg, state, log } = ctx;
     const { issue, round } = req;
     const io = { ...http.defaultIo(), ...deps };
-    const item = ((state.board && state.board.items) || []).find((x) => x && x.issue === issue);
+    const onBoard = () => ((state.board && state.board.items) || []).find((x) => x && x.issue === issue);
+    let item = onBoard();
     let turn = turnFor(state, issue);
     if (!item && turn.key === 'closed') return { status: 404, body: { error: 'not a board item', code: 'unknown-item', issue } };
     const refuse = (code, message, more) => {
@@ -83,6 +84,9 @@ async function releaseReviewOnce(ctx, body, deps = {}) {
         if (!view.check || view.check.round !== round) return refuse('stale-round', '観点が新しくなっています。送りませんでした。開き直して、いまの観点に答えてください。書いたものは残っています。');
         if (pr && pr.merged) { turn = answerTurn(null, { finished: {} }); return shut(); }
         if (meta.state === 'CLOSED') { turn = answerTurn(null, {}); return shut(); }
+        // 読んでいるあいだに板が読み直されていることがあるので、いまの板の行に印を映す
+        item = onBoard();
+        if (!item) { turn = turnFor(state, issue); return shut(); }
         // 板は数分古いことがある。押したあとに読み直した印で、もう一度番を決める（D1・D44）
         takeFreshTurn(ctx, item, comments);
         turn = turnFor(state, issue);
@@ -95,13 +99,19 @@ async function releaseReviewOnce(ctx, body, deps = {}) {
             return refuse('not-release-check', '送りませんでした。GitHub で 🙋 がもう外れていて、AI の番になっています。書いたものは残っています。');
         }
         const talk = talkTurn(turn, { human, reviewed: Boolean(before) });
-        const first = () => { turn = talk; return refuse('already-answered', 'この回の答えは、先に届いたものを使います。いま書いたものは送っていません（残っています）。［続きを送る］を押すと、届いている答えで AI が動きます。'); };
+        const first = () => {
+            turn = talk;
+            return refuse('already-answered', 'この回の答えは、先に届いたものを使います。いま書いたものは送っていません（残っています）。'
+                + (screen ? '' : '作業机の行の ⋯ の「確認の画面を開く」で、') + '［続きを送る］を押すと、届いている答えで AI が動きます。');
+        };
         let n = req; let data = null;
         if (screen) {
-            if (!human) { turn = talk; return shut(); }
+            // AI の回でも、答えがもう届いていれば続きは進める（画面に［続きを送る］が出ている・talkTurn）
+            if (!human && !before) { turn = talk; return shut(); }
             data = draftReleasePageData({ epic: issue, title: item.title || '', repo: cfg.repo, comments, prNumber: topicPrOf(item) });
             if (before) {
-                if (!body.resume && !sameReview(before, d.answersToSend(d.visibleAnswers({ round, ...body.seen }, data), data))) return first();
+                // 書いたときと同じ形にそろえてから比べる（前後の空白だけの違いを、別の答えと見ない）
+                if (!body.resume && !sameReview(before, normalizeReleaseReviewBody({ issue, round, ...d.answersToSend(d.visibleAnswers({ round, ...body.seen }, data), data) }))) return first();
                 n = before;
             } else {
                 if (!body.seen) return refuse('no-answer', 'この回の答えが、まだ届いていません。開き直して、答えを送ってください。');

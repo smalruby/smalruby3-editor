@@ -52,7 +52,8 @@ async function releaseViewOnce(ctx, q, deps = {}) {
     const issue = /^[1-9]\d*$/.test(String(q.issue || '')) ? Number(q.issue) : null;
     if (!issue) return notice(400, 'Issue の番号が正しくありません。');
     const { cfg, state } = ctx;
-    const item = ((state.board && state.board.items) || []).find((x) => x && x.issue === issue);
+    const onBoard = () => ((state.board && state.board.items) || []).find((x) => x && x.issue === issue);
+    const item = onBoard();
     const render = (view) => ({ status: 200, html: renderReleasePageHtml(fs.readFileSync(path.join(releasePageTemplateDir(cfg), 'template.html'), 'utf8'), view) });
     const first = turnFor(state, issue);
     // マージしたもの・閉じたものは、番だけを出す（観点は出さない）。GitHub は読まない
@@ -83,7 +84,8 @@ async function releaseViewOnce(ctx, q, deps = {}) {
     });
     if (!data.round) return notice(409, `#${issue} の確認は、まだ始まっていません。`);
     // 板より新しい印があれば、それで番を決める（開いたときに、もう閉じているように）
-    takeFreshTurn(ctx, item, comments);
+    // 読んでいるあいだに板が読み直されていることがあるので、いまの板の行に映す
+    takeFreshTurn(ctx, onBoard() || item, comments);
     const talk = releaseCheckView(comments);
     const review = reviewOf(comments, data.round);
     const was = draftOf(state, issue);

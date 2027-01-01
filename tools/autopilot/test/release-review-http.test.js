@@ -208,3 +208,47 @@ test('送るときに GitHub を読むのは、会話・本文とラベル・PR 
     await w.send();
     assert.deepStrictEqual(w.reads.sort(), ['comments', 'meta', 'pr']);
 });
+test('claude.ai の答えが先に使われたあとで画面を開いても、モニターで書いた言葉は残り、次の回に出る（D26）', async () => {
+    const page = review({ source: 'page', results: [{ id: 'R1', verdict: 'ok', note: '' }, { id: 'R2', verdict: 'ok', note: '' }] });
+    const w = world({ comments: [{ id: 2, body: page, user: bot }] });
+    w.fill();
+    await w.open();
+    assert.strictEqual(loadDrafts({ env: w.env })[7].results.R2.note, '鳴らない');
+    assert.strictEqual((await w.send({ seen: undefined, resume: true })).status, 200);
+    w.item.hitl = true; w.comments.push({ id: 9, body: CHECK(6), user: bot });
+    const m = (await w.open()).monitor;
+    assert.deepStrictEqual([m.answers.results.R2.verdict, m.answers.results.R2.note], [null, '鳴らない']);
+});
+test('AI の回の答えが届いたまま 🙋 で止まったものも、［続きを送る］で先へ進む（押しても進まないボタンを出さない）', async () => {
+    const ai = () => { const w = world(); w.comments = [{ id: 1, body: CHECK(1), user: bot }, { id: 2, body: review({ round: 1, source: 'ai' }), user: bot }]; return w; };
+    const w = ai();
+    assert.strictEqual((await w.open()).monitor.turn.resume, true);
+    const r = await w.send({ round: 1, seen: undefined, resume: true });
+    assert.deepStrictEqual([r.status, r.body.action, w.released, w.posted.length], [200, 'skip', [7], 0]);
+});
+test('送っているあいだに板が読み直されても、読み直した印で断る', async () => {
+    const w = world(); w.fill(); w.clock = 1600;
+    w.comments.push({ id: 2, body: renderTurnComment({ state: 'fixing', at: 1500, fixedAt: 1500, pr: null, url: null, note: null }), user: bot });
+    const read = w.deps.getIssueMeta;
+    // 印が付く前に読み始めた板に、途中で入れかわる
+    w.deps.getIssueMeta = async (...a) => { w.ctx.state.board = { items: [{ ...w.item }] }; return read(...a); };
+    const r = await w.send();
+    assert.deepStrictEqual([r.status, r.body.code, w.posted.length], [409, 'ai-turn', 0]);
+});
+test('応答が届かず押し直したとき、言葉の前後の空白・改行だけの違いを、別の答えと見ない', async () => {
+    const w = world();
+    const note = '鳴らない \r\n';
+    w.save({ results: { R1: { verdict: 'ok' }, R2: { verdict: 'ng', note } }, comment: '気づき\n' });
+    const seen = { results: { R1: { verdict: 'ok', note: '' }, R2: { verdict: 'ng', note } }, decisions: {}, comment: '気づき\n' };
+    w.fail.gate = true;
+    assert.strictEqual((await w.send({ seen })).status, 502);
+    w.fail.gate = false;
+    const r = await w.send({ seen });
+    assert.deepStrictEqual([r.status, r.body.action, w.posted.length], [200, 'skip', 1]);
+});
+test('予備のダイアログで断るときは、そこに無いボタンではなく、開き方から案内する', async () => {
+    const w = world({ comments: [{ id: 2, body: review(), user: bot }] });
+    const r = await w.send({ seen: undefined, results: [{ id: 'R1', verdict: 'ok' }, { id: 'R2', verdict: 'ok' }] });
+    assert.strictEqual(r.body.code, 'already-answered');
+    assert.match(r.body.message, /⋯ の「確認の画面を開く」/);
+});

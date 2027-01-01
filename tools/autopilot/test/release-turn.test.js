@@ -15,6 +15,7 @@ const TABLE = [
     ['印が止まっているかもしれない', it({ turn: mark('checking', { stale: true }) }), {}, 'human', true, null],
     ['worker が動いている', it({ hitl: false }), { running: 'release-check' }, 'checking', false, 'ai-turn'],
     ['答えを渡して、読んでいる', it({ hitl: false, releaseHandover: { at: 1 } }), {}, 'reading', false, 'ai-turn'],
+    ['答えの読み取りが止まっている', it({ hitl: false, releaseHandover: { at: 1, stale: true } }), {}, 'reading', false, 'ai-turn'],
     ['答えを渡して、worker が動いた', it({ hitl: false, releaseHandover: { at: 1 } }), { running: 'release-check' }, 'reading', false, 'ai-turn'],
     ['develop の取りこみ中（D22）', it(), { running: 'resolve-conflict' }, 'human', true, null],
     ['CI が落ちた・コンフリクト（D22）', it({ prs: [{ number: 9, state: 'OPEN', mergeable: 'CONFLICTING', ci: 'FAILURE' }] }), {}, 'human', true, null],
@@ -40,6 +41,8 @@ test('閉じた訳の文: 合意した絵の言葉', () => {
     const note = (item, o = {}) => answerTurn(item, o).note;
     assert.strictEqual(note(it({ turn: mark('checking') })), 'AI が確かめています。終わるまで、答える所は閉じています。画面は見られます。');
     assert.match(note(it({ turn: mark('fixing', { pr: 1234 }) })), /直しています（PR #1234）/);
+    // 止まっているかもしれないものに「することはありません」と言わない（作業机の行と同じ）
+    assert.match(note(it({ hitl: false, releaseHandover: { at: 1, stale: true } })), /止まっているかもしれません/);
     const f = (o) => ({ finished: { mergedAt: 1, doneAt: null, toProd: true, ...o } });
     assert.match(note(null, f()), /マージに気づきました。授業の時間の外に、本番に出ます。することはありません。/);
     assert.strictEqual(note(null, f({ doneAt: 2 })), '本番に出ました。することはありません。');
