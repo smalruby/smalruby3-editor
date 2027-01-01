@@ -696,3 +696,59 @@ describe('TeacherStandardAssignments — the editions of a unit (#5550)', () => 
         expect(previous()).toBeNull();
     });
 });
+
+describe('TeacherStandardAssignments — the list on the left, the detail on the right (#6000)', () => {
+    beforeEach(() => window.localStorage.clear());
+
+    const hint = /made by Smalruby/;
+    const renderWith = (doFetch) =>
+        render(
+            <IntlProvider locale="en">
+                <TeacherStandardAssignments
+                    baseUrl={BASE}
+                    fetchFn={doFetch}
+                    onCancel={jest.fn()}
+                    onCreate={jest.fn()}
+                />
+            </IntlProvider>,
+        );
+
+    test('the school type is in the row of the heading, with its label seen', async () => {
+        renderScreen();
+        await waitFor(() => expect(schoolSelect()).not.toBeDisabled());
+        expect(screen.getByTestId('classroom-close-row')).toContainElement(schoolSelect());
+        expect(screen.getByText('School type')).toBeVisible();
+        expect(screen.getByLabelText('School type')).toBe(schoolSelect());
+    });
+
+    test('the list keeps its name for a screen reader, without a heading that is seen', async () => {
+        renderScreen();
+        await waitFor(() => expect(schoolSelect()).not.toBeDisabled());
+        expect(screen.queryByText(/Units and hours/)).not.toBeInTheDocument();
+        expect(screen.getByRole('group', { name: /Units and hours/ })).toBe(
+            screen.getByTestId('classroom-standard-list'),
+        );
+    });
+
+    test('the catalog cannot be read: the explanation stays, and it can be read again there', async () => {
+        const doFetch = jest.fn(fetchFn).mockImplementationOnce(() => Promise.reject(new Error('offline')));
+        renderWith(doFetch);
+        await waitFor(() => expect(screen.getByTestId('classroom-standard-error')).toBeInTheDocument());
+        expect(screen.getByText(hint)).toBeInTheDocument();
+
+        fireEvent.click(screen.getByTestId('classroom-standard-reload'));
+        expect(screen.queryByTestId('classroom-standard-error')).not.toBeInTheDocument();
+        // The button pressed is gone: the focus goes to the list that is read again, not back to the top of the page.
+        expect(screen.getByTestId('classroom-standard-list')).toHaveFocus();
+        await waitFor(() => expect(screen.getByTestId('classroom-standard-item-es-a-one')).toBeInTheDocument());
+        expect(screen.getByText(hint)).toBeInTheDocument();
+    });
+
+    test('checking a time does not change the detail, and nothing is checked at first', async () => {
+        renderScreen();
+        await waitFor(() => expect(screen.getByTestId('classroom-standard-detail')).toBeInTheDocument());
+        expect(document.querySelectorAll('input:checked')).toHaveLength(0);
+        fireEvent.click(screen.getByTestId('classroom-standard-item-check-jhs-b-one'));
+        expect(screen.getByTestId('classroom-standard-detail')).toHaveTextContent('ES one');
+    });
+});

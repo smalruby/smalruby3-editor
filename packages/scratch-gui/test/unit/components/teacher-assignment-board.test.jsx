@@ -2021,6 +2021,85 @@ describe('TeacherAssignmentBoard — 標準課題 (#3036)', () => {
         );
     });
 
+    describe('the first one made is opened on［授業］ (#6000)', () => {
+        const scrolled = jest.fn();
+        beforeEach(() => {
+            scrolled.mockReset();
+            Element.prototype.scrollIntoView = function () {
+                scrolled(this.getAttribute('data-testid'));
+            };
+        });
+        afterEach(() => {
+            delete Element.prototype.scrollIntoView;
+        });
+        const undecided = { topic: '単元', lessonDateUndecided: true };
+        const classrooms = [
+            classroom(),
+            classroom({ classroomId: 's1', assignmentName: '第1時', ...undecided }),
+            classroom({ classroomId: 's2', assignmentName: '第2時', ...undecided }),
+        ];
+        const group = { ...defaultProps().group, topics: ['単元'] };
+        const create = async (result, { prepare, onLoadAssignmentSummary } = {}) => {
+            renderBoard({
+                classrooms,
+                group,
+                onCreateFromStandard: jest.fn(() => Promise.resolve(result)),
+                onLoadAssignmentSummary,
+            });
+            if (prepare) prepare();
+            clickCreateItem('classroom-board-create-standard');
+            await waitFor(() => expect(byTestId('classroom-standard-detail-goal')).toBeInTheDocument());
+            fireEvent.click(byTestId('classroom-standard-series-check-chat'));
+            scrolled.mockReset();
+            await act(async () => {
+                fireEvent.click(byTestId('classroom-standard-create'));
+            });
+        };
+        const openRows = () =>
+            classrooms
+                .map((c) => c.classroomId)
+                .filter((id) => {
+                    const toggle = byTestId(`classroom-board-row-toggle-${id}`);
+                    return toggle && toggle.getAttribute('aria-expanded') === 'true';
+                });
+
+        test.each([
+            ['several', { made: 2, found: 0, firstId: 's1' }, 's1'],
+            ['only one', { made: 1, found: 0, firstId: 's2' }, 's2'],
+        ])('%s: its row is open, with its counts read, and in sight', async (_name, result, id) => {
+            const onLoadAssignmentSummary = jest.fn(() => Promise.resolve(null));
+            await create(result, { onLoadAssignmentSummary });
+            expect(openRows()).toEqual([id]);
+            expect(scrolled).toHaveBeenCalledWith(`classroom-board-row-${id}`);
+            expect(onLoadAssignmentSummary.mock.calls.map(([c]) => c.classroomId)).toEqual([id]);
+        });
+
+        test('another row was open: it closes', async () => {
+            await create({ made: 2, found: 0, firstId: 's1' }, { prepare: () => openRow('c1') });
+            expect(openRows()).toEqual(['s1']);
+        });
+
+        test('its row was open already (left empty, and filled in now): it stays open', async () => {
+            await create({ made: 2, found: 0, firstId: 's1' }, { prepare: () => openRow('s1') });
+            expect(openRows()).toEqual(['s1']);
+        });
+
+        test('「これからの課題」 was closed: it is opened', async () => {
+            await create(
+                { made: 2, found: 0, firstId: 's1' },
+                { prepare: () => fireEvent.click(byTestId('classroom-board-later-toggle-単元')) },
+            );
+            expect(openRows()).toEqual(['s1']);
+            expect(scrolled).toHaveBeenCalledWith('classroom-board-row-s1');
+        });
+
+        test('nothing was made (all were there already): no row is opened', async () => {
+            await create({ made: 0, found: 2, firstId: null });
+            expect(byTestId('classroom-standard-success')).toBeInTheDocument();
+            expect(openRows()).toEqual([]);
+        });
+    });
+
     describe('another tab is creating assignments (#5457)', () => {
         const press = () =>
             act(async () => {
