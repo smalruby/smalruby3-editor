@@ -8052,6 +8052,29 @@ $seat-tile-min: 36px;
     margin-left: auto;
 }
 
+/* 右端の値とボタン。ふだんは箱を作らず、.close-row-end にそのまま並べる。 */
+.close-row-end-content {
+    display: contents;
+}
+
+/* 破棄の確認のあいだ: 右端の値は見えない・押せない形で残し、確認と同じマスに重ねる。行の高さが
+   2 つのうち高いほうに決まるので、確認が出ても下のタブが動かない（高さの px を決めずに済む）。 */
+.close-row-end-asking {
+    display: grid;
+}
+
+.close-row-end-asking > * {
+    grid-area: 1 / 1;
+}
+
+.close-row-end-asking > .close-row-end-content {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: $space-medium;
+    visibility: hidden;
+}
+
 /* 破棄の確認（色は .confirm-note）。確認の間は右端の値の代わりに出す。 */
 .close-row-confirm {
     margin: 0;
@@ -8096,6 +8119,16 @@ $seat-tile-min: 36px;
 
     .close-row-asking .close-row-heading {
         flex: 1 1 0;
+    }
+
+    .close-row-asking .close-row-end-asking {
+        display: flex;
+        flex: 1 1 100%;
+    }
+
+    /* 確認は下の行に出るので、右端の値の場所は残さない。 */
+    .close-row-end-asking > .close-row-end-content {
+        display: none;
     }
 
     .close-row-asking .close-row-question {

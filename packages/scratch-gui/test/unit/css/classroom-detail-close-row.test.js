@@ -18,4 +18,26 @@ describe('the ✕ row of the assignment screen', () => {
         });
         expect(values).toEqual(['0']);
     });
+
+    test('should keep the end of the row in place, not seen, under the question', async () => {
+        const { root } = await compileCssFile(CSS);
+        const declsOf = (selector) => {
+            const decls = {};
+            root.walkRules((rule) => {
+                if (rule.parent.type !== 'root' || !rule.selectors.includes(selector)) return;
+                rule.walkDecls((decl) => {
+                    decls[decl.prop] = decl.value;
+                });
+            });
+            return decls;
+        };
+        // Both are in one cell of the grid, so the row is as high as the higher one.
+        expect(declsOf('.close-row-end-asking')).toMatchObject({ display: 'grid' });
+        expect(declsOf('.close-row-end-asking > *')).toMatchObject({ 'grid-area': '1 / 1' });
+        // Hidden with its size kept; it cannot be pressed or focused either.
+        expect(declsOf('.close-row-end-asking > .close-row-end-content')).toMatchObject({
+            display: 'flex',
+            visibility: 'hidden',
+        });
+    });
 });
