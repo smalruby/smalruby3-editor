@@ -66,7 +66,9 @@ const BLOCKED_PANEL_HTML = `
         last = key;
         render(d);
         // 作業机の件数に入れ、同じ Issue の行を重ねないために知らせる（#6028）
-        window.dispatchEvent(new CustomEvent('ap-blocked', { detail: (d.waiting || []).map((x) => ({ key: x.key, issue: x.issue })) }));
+        // この応答が作業机のスクリプトより先に来ることもあるので、最後の値も残す
+        window.__apBlocked = (d.waiting || []).map((x) => ({ key: x.key, issue: x.issue }));
+        window.dispatchEvent(new CustomEvent('ap-blocked', { detail: window.__apBlocked }));
       }
     } catch (e) { /* daemon が止まっている */ }
   }

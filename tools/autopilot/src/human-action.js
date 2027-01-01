@@ -338,7 +338,7 @@ function humanAction(it, ctx) {
  * 「作業机」の人間待ちを、すること ごとの欄に分ける（純粋関数）。
  * 欄の順は 確かめる → 答える → ゴーサイン → 分解 → 人間の作業。欄の中は優先度（P0 → P3）→ 番号の小さい順。
  * 人間の番ではないもの（idle）は数えず、最後にたたんで出す。EPIC の行のゴーサインにまとめた子は、
- * 子の行として重ねて出さない。モニターの「答えが要る」の欄に出している質問の Issue は出さない。
+ * 子の行として重ねて出さない。質問の行（monitor-inbox.js の `questions`）に出している Issue は出さない。
  * @param {object} board GET /board の応答（items / humanWait / running / monitorQuestions / repo）
  * @param {object} [opts] { repoUrl, now }
  * @returns {{sections: object[], idle: object[], start: object[], folded: object[], counts: {total:number, check:number, answer:number, go:number, hand:number}}}

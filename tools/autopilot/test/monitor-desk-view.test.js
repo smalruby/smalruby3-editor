@@ -10,7 +10,7 @@ const { MONITOR_HTML } = require('../src/monitor');
 const script = MONITOR_HTML.match(/<script>([\s\S]*)<\/script>/)[1];
 const EVIL = '<img src=x onerror=alert(1)>';
 /** ページのスクリプトを、起動の所（イベント）の手前まで動かして、作業机の関数を取り出す */
-function page({ store = {}, visible = true } = {}) {
+function page({ store = {}, visible = true, blocked } = {}) {
     const els = {};
     const el = (id) => (els[id] = els[id] || { id, innerHTML: '', textContent: '', hidden: false, value: '', dataset: {}, style: {}, contains: () => false,
         classList: { add() {}, remove() {}, toggle() {} }, setAttribute() {}, removeAttribute() {}, querySelectorAll: () => [], addEventListener() {} });
@@ -22,6 +22,7 @@ function page({ store = {}, visible = true } = {}) {
         navigator: {}, location: { hash: '' }, fetch: async () => { throw new Error('offline'); },
     });
     ctx.window = ctx;
+    ctx.__apBlocked = blocked;
     ctx.addEventListener = () => {};
     ctx.matchMedia = () => ({ matches: true, addEventListener() {} });
     vm.runInContext(script.slice(0, script.indexOf('// ---- イベント ----'))
@@ -31,6 +32,13 @@ function page({ store = {}, visible = true } = {}) {
 }
 const item = (issue, o = {}) => ({ issue, title: `題 ${issue}`, status: 'Sprint Backlog', kind: 'Issue', hitl: true, waitReason: 'go', labels: [], prs: [], ...o });
 const board = (items, o = {}) => ({ updatedAt: new Date(2027, 0, 1, 10, 0).getTime(), items, running: [], monitorQuestions: [], ...o });
+
+test('止まっている worker の知らせが作業机のスクリプトより先に来ていても、件数に入れて行を重ねない', () => {
+    const p = page({ blocked: [{ key: 'a', issue: 1 }] });
+    p.render(board([item(1), item(2)]));
+    assert.match(p.head(), /いま動けるもの <b[^>]*>2<\/b>/);
+    assert.ok(!p.html().includes('題 1'));
+});
 
 test('次の 1 件は 1 つだけで、題名・理由・ボタンを持つ。残りは「そのあと」', () => {
     const p = page();

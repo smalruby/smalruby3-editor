@@ -2843,7 +2843,7 @@ function afterContextFor(items, closedSet) {
  * @param {object} cfg
  * @param {object} state { answerStore, running }
  * @param {Function} log
- * @param {object} [deps] { getIssueStates, token }（テスト用注入）
+ * @param {object} [deps] { getIssueStates, getDirectives, token }（テスト用注入）
  * @returns {Promise<object>} afterContextFor の戻り値
  */
 async function checkClosedStates(items, cfg, state, log, deps = {}) {
@@ -2863,6 +2863,13 @@ async function checkClosedStates(items, cfg, state, log, deps = {}) {
         pruneClosedMonitorAnswers(items, state, log, ctx.closedSet);
     } catch (e) {
         log(`closed state check failed: ${e.message}`);
+    }
+    // 輪に入っているものだけ（まれ）、本文を読み直して覚えを直す（TTL の控えつき）。作業中などで判定されない Issue の覚えは
+    // 古いまま残り、人間が本文を直して輪でなくなっても、相手が待たずに始まってしまうため（#6028）
+    const directivesOf = deps.getDirectives || ((issue) => getDirectives(cfg, state, issue, log));
+    for (const n of [...ctx.graph.keys()].filter((i) => splitAfterLoop(i, ctx.graph).loop.length)) {
+        const directives = await directivesOf(n);
+        if (!directivesBlockDispatch(directives)) ctx.graph.set(n, unresolvedAfterIssues(directives.after, ctx));
     }
     return ctx;
 }

@@ -8,13 +8,16 @@ autopilot モニタ（`tools/autopilot/src/monitor.js` の Web UI）の動作イ
 | --- | --- |
 | `monitor-version-footer.png` | フッターに稼働バージョン `branch @ shortCommit` を常時表示。更新があるときは `⬆️ 更新あり（N 件）` バッジを表示（#885） |
 | `monitor-update-modal.png` | 更新バッジ押下で開く更新手順モーダル。`update autopilot` 指示のコピー、手動更新手順、`tools/autopilot` の差分コミット一覧（#885） |
-| `monitor-d-wide-light.png` / `monitor-d-wide-dark.png` | 並べ方 D「作業机＋表」（1440×900）。左に答えが要る質問と、することごとの欄、右に EPIC ごとの Issues（#2404） |
+| `monitor-d-wide-light.png` / `monitor-d-wide-dark.png` | 並べ方 D「作業机＋表」（1440×900）。左に作業机（いまの形は `monitor-desk-empty.png`・`monitor-for-you-light.png`）、右に EPIC ごとの Issues（#2404） |
 | `monitor-board-narrow-1470-light.png` / `monitor-board-narrow-1470-dark.png` | Issues の欄（画面 1470px・欄 約 520px）。優先度の帯・開閉・Issue（PR の印）・題名（EPIC の 19/25 と進みの線）・いま・⋯ の 6 列で、横に動かさずに全部見える（#2934） |
 | `monitor-board-narrow-1280-light.png` / `monitor-board-narrow-1280-dark.png` | 同じく画面 1280px・欄 約 460px（#2934） |
 | `monitor-board-two-line-light.png` | 欄が約 440px より狭いとき。「いま」を題名の下の 2 行目に回す（#2934） |
 | `monitor-board-priority-menu-dark.png` | 行の ⋯ の「優先度」。P0〜P3 の 4 つのボタンで、いまの値を押した形（#2934） |
 | `monitor-board-solo-priority.png` | Issues の並び。EPIC に属さない Issue は優先度ごとのまとまりにし、同じ優先度の EPIC の下に置く（P1 の EPIC → P2 の EPIC → EPIC に属さない · P2 → P3 の EPIC → EPIC に属さない · P3）（#2411） |
 | `monitor-d-phone.png` | 幅 400px のとき。欄をタブに切りかえる（#2404） |
+| `monitor-for-you-light.png` / `monitor-for-you-dark.png` / `monitor-for-you-phone.png` | 作業机。「次の 1 件」と「そのあと」の 1 列（#6028） |
+| `monitor-desk-empty.png` | 作業机に、人間がすることが無いとき（#6028） |
+| `monitor-desk-blocked.png` | 返事を待って止まっている worker が「次の 1 件」の上に出たとき（#6028） |
 | `monitor-fix-instruction-light.png` / `monitor-fix-instruction-dark.png` | 「AI に直してもらう」のダイアログ。PR のいちばん新しい round の bot の指摘を整形して見せ、下のコメント欄に直してほしいことを書いて送る（空では送れない）（#2415） |
 | `monitor-release-check-row-light.png` / `monitor-release-check-row-dark.png` | 「作業机」のリリース確認の行。札「リリース確認」、プレビューへのリンク、「確認の結果を書く」ボタン（#2430） |
 | `monitor-release-check-dialog-light.png` / `monitor-release-check-dialog-dark.png` | 「確認の結果を書く」のダイアログ。観点（R1, R2, …）ごとに OK / NG とメモ、全体のコメントを書いて送る（#2430） |
@@ -30,4 +33,4 @@ autopilot モニタ（`tools/autopilot/src/monitor.js` の Web UI）の動作イ
 | `monitor-desk-dragging.png` | 仕切りをドラッグしているところ。仕切りが AI の色になり、下に「684px · 49%」（#2681） |
 | `monitor-desk-closed.png` | 仕切りを左端まで引いて閉じたところ。机のアイコンと件数の帯（#2681） |
 | `monitor-desk-phone.png` | スマホの幅（390px）。仕切りは出さず、タブは「作業机」「Issues」のアイコンつき（#2681） |
-| `monitor-question-marks-wide.png` / `monitor-question-marks-narrow.png` | 「答えが要る」の質問（幅 1400・800）。選択肢の頭は key ではなく並び順の印（A・B…）。「AI に任せる」は推奨を「Q1: B・Q2: A」で言う（#2808） |
+| `monitor-question-marks-wide.png` / `monitor-question-marks-narrow.png` | 質問の行（幅 1400・800）。選択肢の頭は key ではなく並び順の印（A・B…）。「AI に任せる」は推奨を「Q1: B・Q2: A」で言う（#2808） |

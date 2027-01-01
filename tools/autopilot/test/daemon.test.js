@@ -3857,3 +3857,19 @@ test('refreshBoard: 失敗したら前の中身を残して boardError を載せ
     await refreshBoard(cfg, state, () => {}, deps);
     assert.ok(boardResponse(cfg, state).boardError);
 });
+
+test('checkClosedStates: 輪の覚えは本文を読み直し、輪でなくなっていたら待ちに戻す（D15）', async () => {
+    const { checkClosedStates, unresolvedAfterFor } = require('../src/daemon');
+    const items = [[1, 'In Progress'], [2, 'Sprint Backlog'], [3, 'Backlog'], [4, 'Backlog']].map(([issue, status]) => ({ issue, status, labels: [] }));
+    const state = { running: new Map(), afterGraph: new Map([[1, [2]], [2, [1]], [3, [1]]]) };
+    const read = [];
+    // #1 は作業中で、着手の候補として判定されない。人間が #1 の本文の after を消した
+    const deps = { token: 't', getIssueStates: async () => ({}), getDirectives: async (n) => { read.push(n); return { after: n === 2 ? [1] : [] }; } };
+    const ctx = await checkClosedStates(items, makeCfg(), state, () => {}, deps);
+    assert.deepStrictEqual(read, [1, 2]); // 輪に入っていないものの本文は読まない
+    assert.deepStrictEqual(await unresolvedAfterFor(2, [1], ctx, makeCfg(), () => {}, deps), [1]);
+    // 本文を読めないときは、覚えをそのままにする
+    state.afterGraph = new Map([[1, [2]], [2, [1]]]);
+    await checkClosedStates(items, makeCfg(), state, () => {}, { ...deps, getDirectives: async () => ({ after: [], unavailable: true }) });
+    assert.deepStrictEqual(state.afterGraph.get(1), [2]);
+});

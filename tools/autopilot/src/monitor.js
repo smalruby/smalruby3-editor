@@ -2815,11 +2815,12 @@ async function refresh() {
   } catch (e) {
     // 前の中身は残し、いつの時点かを見出しに出す（#6028）
     deskOffline = true;
-    renderInbox(lastBoard || {});
-    renderFresh();
     const st = document.getElementById('state');
     st.className = 'st c-stop';
     st.innerHTML = '<span class="dot ring"></span><b>応答なし</b>';
+    renderInbox(lastBoard || {});
+    renderFresh();
+    applyBusy(); // 描き直した行のボタンも、送っているあいだは押せないままにする
   }
 }
 
