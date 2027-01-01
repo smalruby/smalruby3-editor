@@ -69,6 +69,16 @@ test('読めないあいだは前の様子のまま。時計で止まったと�
     assert.strictEqual((await d.refresh()).state, 'stale');
 });
 
+test('読めないあいだも、会話からしか分からないもの（人間の push）の行は消えない', async () => {
+    const d = daemon({ labels: [HITL_LABEL] });
+    d.threads = async () => ({ 7: thread([say(BOT, '<!-- autopilot-protected-diff -->\n差分', 0)], { timelineItems: { nodes: [] } }) });
+    assert.strictEqual((await d.refresh()).kind, 'push');
+    d.threads = async () => { throw new Error('down'); };
+    assert.strictEqual((await d.refresh()).kind, 'push');
+    d.item = { ...d.item, hitlLabel: false, labels: [] };
+    assert.strictEqual(await d.refresh(), null);
+});
+
 test('ホストに渡した直後から、板の読み直しを待たずに札が付く', async () => {
     const d = daemon({ status: 'In Progress', hitlLabel: false, labels: [] });
     await d.refresh();
