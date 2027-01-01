@@ -299,10 +299,13 @@ describe('one tag on a row (B3)', () => {
             classrooms: [classroom('c1', { expiresAt: iso(5) }), classroom('c2', { expiresAt: iso(-1) })],
         });
         const near = byTestId('classroom-board-expiry-mark-c1');
-        expect(near.title).toMatch(/^Kept until /);
-        expect(near.textContent).toBe(near.title);
+        const slot = near.parentElement;
+        expect(near.textContent).toMatch(/^Kept until /);
+        expect(slot.title).toBe(near.textContent);
+        // The short mark is only for the eye.
+        expect(slot.firstElementChild).toHaveAttribute('aria-hidden', 'true');
         // It is an item of the row by itself, so that it shrinks without the lesson date.
-        expect(near.parentElement).toBe(toggle('c1'));
+        expect(slot.parentElement).toBe(toggle('c1'));
         // 「保存期限切れ」 does not shrink: it stays with the lesson date.
         expect(byTestId('classroom-board-expiry-mark-c2').parentElement).toContainElement(
             byTestId('classroom-board-row-date-c2'),

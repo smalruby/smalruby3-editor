@@ -7463,39 +7463,47 @@ $seat-tile-min: 36px;
     gap: 0.375rem;
 }
 
-/* 期限が近い札は 1 段に収める。入らなければ「⚠ …」だけを見せる（全文は title・#6046）。 */
-.board-row-in-list .board-row-main > .board-row-expiry-mark {
+/* 期限が近い札の場所（#6046）。1 段に収め、札が入らなければ「⚠ …」の短い札だけを見せる（全文は title）。
+   仕組みは .board-row-tag と同じ: 入らない札は次の行へ回って隠れ、入れば短い札の上に重なって隠す。 */
+.board-row-expiry-slot {
+    display: inline-flex;
     flex: 1000 1 2.625rem;
+    flex-wrap: wrap;
+    align-items: center;
     min-width: 2.625rem;
     max-width: max-content;
-    padding: 0 0.25rem;
-}
-
-/* 札の文字。仕組みは .board-row-tag と同じ: 入らない文字は次の行へ回って隠れ、「…」が残る。
-   入れば、札と同じ地の色の文字が「…」の上に重なって隠す。 */
-.board-row-expiry-text {
-    display: inline-flex;
-    flex: 1 1 1rem;
-    flex-wrap: wrap;
-    min-width: 0;
-    height: 1.125rem;
-    line-height: 1.125rem;
+    height: 1.25rem;
     overflow: hidden;
 }
 
-.board-row-expiry-text::before {
-    content: '…';
+.board-row-expiry-slot .board-row-expiry-mark,
+.board-row-expiry-short {
     flex: none;
-    width: 1rem;
-    height: 1.125rem;
-    margin-right: -1rem;
-    text-align: center;
+    box-sizing: border-box;
+    height: 1.25rem;
+    padding: 0 0.375rem;
 }
 
-.board-row-expiry-text > span {
+.board-row-expiry-slot .board-row-expiry-mark {
     position: relative;
-    flex: none;
+}
+
+.board-row-expiry-short {
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 2.625rem;
+    margin-right: -2.625rem;
+    border: 1px solid $color-error-border;
+    border-radius: 999px;
     background: $color-error-background;
+    color: $color-error-strong;
+    font-size: 0.75rem;
+    font-weight: $font-weight-bold;
+}
+
+.board-row-expiry-short::after {
+    content: '…';
 }
 
 /* 授業日のラベルは、見出しの行に見えている。読み上げには残す。 */

@@ -1091,7 +1091,6 @@ const AssignmentRow = ({
             className={expired ? styles.boardRowExpiryMarkExpired : styles.boardRowExpiryMark}
             data-expiry={expired ? 'expired' : 'near'}
             data-testid={`classroom-board-expiry-mark-${id}`}
-            title={shrinks ? nearText : null}
         >
             {expired ? <HourglassIcon /> : <WarningIcon />}
             {/* 期限が切れた課題は、日付ではなく切れたことを出す（#3896）。
@@ -1102,10 +1101,6 @@ const AssignmentRow = ({
                     description="Row mark on an assignment whose retention date has passed (#3896)"
                     id="gui.classroom.board.retentionExpired"
                 />
-            ) : shrinks ? (
-                <span className={styles.boardRowExpiryText}>
-                    <span>{nearText}</span>
-                </span>
             ) : (
                 nearText
             )}
@@ -1166,7 +1161,14 @@ const AssignmentRow = ({
                     {showTags ? (
                         <RowCountTags classroom={classroom} data={counts} nowCount={nowCount} single={!!paneId} />
                     ) : null}
-                    {shrinks ? expiryMark : null}
+                    {shrinks ? (
+                        <span className={styles.boardRowExpirySlot} title={nearText}>
+                            <span aria-hidden="true" className={styles.boardRowExpiryShort}>
+                                <WarningIcon />
+                            </span>
+                            {expiryMark}
+                        </span>
+                    ) : null}
                     {/* Trailing items stay at the right end whether or not the red
                         mark is shown, so the lesson date does not jump between rows. */}
                     <span className={styles.boardRowTrailing}>

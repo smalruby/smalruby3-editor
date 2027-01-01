@@ -365,7 +365,9 @@ const measureUnit = () => {
         const name = part('name');
         g.font = getComputedStyle(name).font;
         const expiry = part('expiry-mark');
-        const text = expiry?.querySelector(':scope > span > span');
+        // 期限が近い札の場所。切れた札は縮まないので、場所は無い。
+        const slot = expiry?.dataset.expiry === 'near' ? expiry.parentElement : null;
+        const shown = slot && box(expiry).top >= box(slot).bottom - 1 ? slot.firstElementChild : expiry;
         return {
             id: li.dataset.testid.split('-').pop(),
             inSight: box(li).top >= frame.top - 1 && box(li).bottom <= frame.bottom + 1,
@@ -380,12 +382,12 @@ const measureUnit = () => {
             dateRight: Math.round(row.right - box(part('row-date')).right),
             expiry: expiry && {
                 kind: expiry.dataset.expiry,
-                title: expiry.title,
-                top: Math.round(box(expiry).top - row.top),
-                width: Math.round(box(expiry).width),
-                whole: whole(expiry),
+                title: slot?.title,
+                top: Math.round(box(shown).top - row.top),
+                width: Math.round(box(shown).width),
+                whole: whole(shown) && (!slot || box(shown).right <= box(slot).right + 0.5),
                 // 近い期限の札は、入らなければ「⚠ …」。文字は全部見えるか、全部隠れるかのどちらか。
-                text: text ? (box(text).top < box(text.parentElement).bottom - 1 ? 'text' : '…') : 'text',
+                text: shown === expiry ? 'text' : '…',
             },
         };
     });
