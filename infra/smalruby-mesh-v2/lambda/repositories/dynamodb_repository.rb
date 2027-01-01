@@ -57,7 +57,10 @@ class DynamoDBRepository
       "gsi_sk" => "DOMAIN##{group.domain}"
     }
     # unlisted のグループは名前の索引に載せない（searchGroupsByNamePrefix に出ない）
-    item.merge!("gsi2_pk" => "ALL_GROUPS", "gsi2_sk" => group.name) unless group.unlisted
+    unless group.unlisted
+      item["gsi2_pk"] = "ALL_GROUPS"
+      item["gsi2_sk"] = group.name
+    end
 
     # DynamoDB PutItem操作
     @dynamodb.put_item(table_name: @table_name, item: item)
