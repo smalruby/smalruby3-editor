@@ -76,11 +76,14 @@ async function runOne(cfg, state, issue, log, deps) {
         if (!isReadingAnswer(state, issue)) return;
         const r = await http.postReleasePageAnswer({ cfg, log }, { issue, answer }, deps);
         if (!r.ok) throw new Error(r.error);
-        if (r.action === 'none') {
-            // 答えを送る前に押した。人間の番に戻して、押し直せるようにする
-            log(`#${issue}: release answer: not submitted yet`);
-            finish({ read: 'failed', readError: '確認ページの答えがまだ送られていません' });
-            await http.releaseUndoOnce({ cfg, state, log }, issue, { ...deps, undoText: '確認ページの答えがまだ送られていません。確認ページで「答えを送る」を押してから、もう一度「答えを AI に渡す」を押してください。' });
+        if (r.action === 'none' || r.action === 'incomplete') {
+            // 答えを送る前に押した・一部の観点だけの答えだった。人間の番に戻して、押し直せるようにする
+            const partial = r.action === 'incomplete';
+            log(`#${issue}: release answer: ${partial ? `incomplete (${r.missing.join(',')})` : 'not submitted yet'}`);
+            finish({ read: 'failed', readError: partial ? `${r.missing.join('・')} に、まだ答えていません` : '確認ページの答えがまだ送られていません' });
+            await http.releaseUndoOnce({ cfg, state, log }, issue, { ...deps, undoText: partial
+                ? `確認ページの答えに、まだ答えていない観点（${r.missing.join('・')}）があったので、使いませんでした。モニターの作業机の［確かめる］で、全部の観点に答えてください。`
+                : '確認ページの答えがまだ送られていません。確認ページで「答えを送る」を押してから、もう一度「答えを AI に渡す」を押してください。' });
             return;
         }
         finish({ read: 'done' });

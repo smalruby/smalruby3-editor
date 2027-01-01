@@ -58,6 +58,7 @@ const { ASSIST_CLIENT_FNS } = require('./monitor-assist');
 // ホストですること（#6032）
 const { HOST_CLIENT_FNS } = require('./monitor-host');
 const { HOST_CSS, HOST_MODAL_HTML, HOST_SCRIPT, HOST_EVENTS } = require('./monitor-host-view');
+const { TURN_CLIENT_FNS } = require('./release-turn');
 const { RELEASE_VIEW_CSS, RELEASE_VIEW_HTML, RELEASE_VIEW_SCRIPT, RELEASE_VIEW_EVENTS } = require('./monitor-release-view');
 // 確かめが通ったマージの行の注意の印（#4529）
 const { RELEASE_MERGE_CLIENT_FNS } = require('./release-merge');
@@ -67,7 +68,7 @@ const SHARED_CLIENT_FNS = [
     canToggleLater, effectiveLater, splitLaterBoard, laterPendingReducer, splitPrsForTitle, issueCopyText,
     canResolveConflict,
     ...INBOX_CLIENT_FNS, ...SPLIT_CLIENT_FNS, ...HUMAN_ACTION_CLIENT_FNS, daemonLogClock, renderApiUsageHtml, ...OPS_CLIENT_FNS, ...TOPLINE_CLIENT_FNS,
-    ...FAILURE_CLIENT_FNS, ...PRIORITY_CLIENT_FNS, ...ASSIST_CLIENT_FNS, ...HOST_CLIENT_FNS, ...TASK_ISSUE_CLIENT_FNS, ...RELEASE_MERGE_CLIENT_FNS, ...DESK_CLIENT_FNS, ...FLOW_CLIENT_FNS, ...FINISHED_CLIENT_FNS, ...BOARD_CLIENT_FNS,
+    ...FAILURE_CLIENT_FNS, ...PRIORITY_CLIENT_FNS, ...ASSIST_CLIENT_FNS, ...HOST_CLIENT_FNS, ...TASK_ISSUE_CLIENT_FNS, ...RELEASE_MERGE_CLIENT_FNS, ...DESK_CLIENT_FNS, ...FLOW_CLIENT_FNS, ...FINISHED_CLIENT_FNS, ...BOARD_CLIENT_FNS, ...TURN_CLIENT_FNS,
 ]
     .map(String).join('\n');
 
@@ -1008,7 +1009,8 @@ function toast(msg, isErr, opts) {
 // 失敗の本文の message（日本語の案内）を先に、無ければ error。状態と本文は呼び出し側の判断（409 など）に使う
 // fetch が応答を返さない（daemon が止まっている・通信が切れている）失敗にだけ印を付ける（#3027・markNoResponse）
 async function opPost(path, body) {
-  const r = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) })
+  const r = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}),
+    keepalive: path.startsWith('/release-check/draft') }) // 窓やタブを閉じても、書きかけを最後まで送る
     .catch((e) => { throw markNoResponse(e); });
   let j = {};
   try { j = await r.json(); } catch (e) { /* 本文なし */ }
@@ -2863,6 +2865,7 @@ async function refresh() {
     renderFailures();
     renderTabs();
     renderFresh();
+    syncReleaseView(d);
     applyBusy();
   } catch (e) {
     // 前の中身は残し、いつの時点かを見出しに出す（#6028）

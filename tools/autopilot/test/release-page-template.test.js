@@ -93,7 +93,8 @@ const tick = () => new Promise((r) => setImmediate(r));
 
 async function openPage(data, db, clock = Date) {
     const doc = makeDocument(); const timers = [];
-    const window = { matchMedia: () => ({ matches: true }), claude: { use: async () => db.api }, parent: db.parent };
+    const heard = {};
+    const window = { matchMedia: () => ({ matches: true }), claude: { use: async () => db.api }, parent: db.parent, addEventListener: (t, fn) => { heard[t] = fn; } };
     const ctx = {
         document: doc, window, console, Date: clock, Promise, Object, Array, String, Number, Boolean, Set, Map, JSON, Math, RegExp, isNaN,
         encodeURIComponent,
@@ -110,6 +111,7 @@ async function openPage(data, db, clock = Date) {
     await tick(); await tick();
     const page = {
         doc, db,
+        hear: (data, source = db.parent) => heard.message({ source, data }),
         // 保存の時計を進める（scheduleSave の 1.2 秒）
         async flush() { const fns = timers.splice(0); for (const fn of fns) if (fn) await fn(); await tick(); },
         card(id) { return [...doc.getElementById('app').walk()].find((n) => n.dataset.testid === 'release-page-point' && n.dataset.id === id); },
@@ -621,28 +623,117 @@ function monitorData(over = {}) {
         ...personaData(), personaRound: false, humanRound: true, aspects: null, timingDoc: 'timing/round-3',
         decisions: [{ id: 'D1', tier: 'now', title: '決めて', recommendation: '案 A', alternatives: ['案 B'] }, { id: 'D2', tier: 'any', title: '記録', recommendation: 'x' }],
         points: [{ id: 'R1', title: '例題', ok: '動く' }, { id: 'R2', title: '音', needsReal: '本物の音' }], hiddenAiDecisions: 3,
-        monitor: { version: 'abcdef1', theme: 'dark', turn: { key: 'human', label: '人間の番' }, pageUrl: 'https://claude.ai/artifact/p1',
+        monitor: { version: 'abcdef1', theme: 'dark', turn: { key: 'human', label: '人間の番', tone: 'human', note: '', open: true }, pageUrl: 'https://claude.ai/artifact/p1',
             points: { R1: pt(), R2: pt({ agreed: { shots: [], why: '合意した絵は無い', look: '音が鳴る' }, now: { shots: [], version: null, why: 'まだ撮れていません（音なので）' } }) } },
         ...over,
     };
 }
-test('テンプレート（モニターの中）: 2 枚が並び、版が出る。無いときは訳と見ることが出る。答えるボタン・送る欄は出さない', async () => {
+test('テンプレート（モニターの中）: 2 枚が並び、版が出る。無いときは訳と見ることが出る', async () => {
     const page = await openPage(monitorData(), { api: null });
     const text = page.doc.body.textContent;
     for (const t of ['見ている版 abcdef1', '人間の番', '合意した絵は無い', '見ること: 音が鳴る', 'まだ撮れていません（音なので）', '決めて', '案 A', '本物が要るため、AI では最後まで確かめていません（本物の音）', 'AI が決めて入れたこと 3 件']) assert.ok(text.includes(t), t);
     const figs = [...page.card('R1').walk()].filter((n) => n.tagName === 'IMG').map((n) => n.src);
     assert.deepEqual(figs, [shotUrlOf('a.png'), shotUrlOf('n.png')]);
     assert.ok(page.card('R1').textContent.includes('撮った版 1234567'));
-    for (const label of ['✅ OK', '💬 気になる', '答えを送る', '👍', '👍 推奨でよい', 'はじめる']) assert.equal(page.buttons(page.doc.body, label).length, 0, label);
-    assert.equal([...page.doc.body.walk()].filter((n) => n.tagName === 'TEXTAREA').length, 0);
-    assert.ok([...page.doc.body.walk()].some((n) => n.tagName === 'A' && n.href === 'https://claude.ai/artifact/p1'), '答えを送る所への入口');
-    const d = monitorData(); d.monitor.pageUrl = null;
-    const none = (await openPage(d, { api: null })).doc.body.textContent;
-    assert.ok(none.includes('⋯ の「確認の結果を書く」') && !none.includes('claude.ai の確認ページで送ります'), 'ページが無いときは、予備の口を案内する');
+    assert.ok([...page.doc.body.walk()].some((n) => n.tagName === 'A' && n.href === 'https://claude.ai/artifact/p1'), 'claude.ai のページも残す');
+});
+// 観点 2 つ・先に答えてほしい決定待ち 1 つの画面を開き、親へ送ったものを集める
+async function hosted(over = {}, answers = null, turn = null) {
+    const sent = []; const d = monitorData(over);
+    d.monitor.answers = answers; if (turn) d.monitor.turn = turn;
+    const page = await openPage(d, { api: null, parent: { postMessage: (m) => sent.push(JSON.parse(JSON.stringify(m))) } });
+    const box = (id) => page.find(page.doc.body, (n) => n.dataset.testid === id);
+    return { ...page, sent, box, text: () => page.doc.body.textContent, press: (root, label) => page.buttons(root, label)[0].click(), of: (type) => sent.filter((m) => m.type === type) };
+}
+const areas = (root) => [...root.walk()].filter((n) => n.tagName === 'TEXTAREA');
+const SHUT = { key: 'fixing', label: 'AI が直し中', tone: 'ai', note: 'AI が直しています（PR #1234）。', open: false };
+test('モニターの中: ［よい］［気になる］と、［気になる］のときだけ言葉の欄。全部答えて言葉があるまで送れず、足りないものを書く（B3・D3）', async () => {
+    const p = await hosted();
+    const send = () => p.doc.getElementById('send');
+    assert.equal(send().disabled, true);
+    assert.match(p.box('release-page-why-box').textContent, /残り 3 つ/);
+    assert.equal(areas(p.card('R1')).length, 0);
+    p.press(p.card('R1'), 'よい'); p.press(p.card('R2'), '気になる');
+    assert.deepEqual([areas(p.card('R1')).length, areas(p.card('R2')).length], [0, 1]);
+    p.press(p.doc.body, '👍 推奨でよい');
+    assert.match(p.box('release-page-why-box').textContent, /R2 .*言葉/);
+    p.type('R2', '鳴らない');
+    assert.equal(send().disabled, false);
+    assert.match(p.box('release-page-why-box').textContent, /1 回押すと、AI に届きます/);
+    send().click();
+    const m = p.of('autopilot:send');
+    assert.equal(m.length, 1);
+    assert.deepEqual([m[0].round, m[0].seen.results.R1.verdict, m[0].seen.results.R2.note, m[0].seen.decisions.D1.choice], [3, 'ok', '鳴らない', 'recommended']);
+    assert.equal(send().disabled, true, '送っているあいだは、もう一度押せない');
+    send().click();
+    assert.equal(p.of('autopilot:send').length, 1);
+});
+test('モニターの中: 変えた観点だけを、書きかけとして親に渡す。［よい］に変えると言葉は隠れ、戻すと出る（D15・B12）', async () => {
+    const p = await hosted({}, { results: { R1: { verdict: 'ok', note: '' }, R2: { verdict: 'ng', note: '前の言葉' } }, decisions: {}, comment: '気づき' });
+    assert.equal(p.textarea('R2').value, '前の言葉');
+    assert.equal(p.buttons(p.card('R1'), 'よい')[0].getAttribute('aria-pressed'), 'true');
+    assert.ok(areas(p.doc.body).some((t) => t.value === '気づき'));
+    p.press(p.card('R2'), 'よい');
+    assert.equal(areas(p.card('R2')).length, 0);
+    p.press(p.card('R2'), '気になる');
+    assert.equal(p.textarea('R2').value, '前の言葉');
+    p.type('R2', '新しい');
+    const d = p.of('autopilot:draft').map((m) => m.patch).filter((x) => x.results);
+    assert.deepEqual(d.map((x) => Object.keys(x.results)), [['R2'], ['R2'], ['R2']]);
+    assert.deepEqual([d[2].results.R2.note, d[2].results.R2.title, d[2].round], ['新しい', '音', 3]);
+});
+test('モニターの中: AI の番は、画面は見せ、答える所を閉じて理由を出す。書きかけは残っていると書く（B4）', async () => {
+    const p = await hosted({}, { results: { R1: { verdict: 'ok', note: '' }, R2: { verdict: 'ng', note: '途中' } }, decisions: {}, comment: '' }, SHUT);
+    for (const t of ['AI が直し中', 'AI が直しています（PR #1234）。', 'よいと答えた R1 は、そのまま残ります', '書きかけ']) assert.ok(p.text().includes(t), t);
+    for (const label of ['よい', '気になる', '答えを送る', '👍', '👍 推奨でよい', '💬']) assert.equal(p.buttons(p.doc.body, label).length, 0, label);
+    assert.equal(areas(p.doc.body).length, 0);
+    assert.ok([...p.card('R1').walk()].some((n) => n.tagName === 'IMG'), '画面は見られる');
+    // 済みは、観点も出さない
+    const done = await hosted({ points: [], decisions: [], hiddenAiDecisions: 0 }, null, { key: 'done', label: '済み', tone: 'done', note: '本番に出ました。することはありません。', open: false });
+    assert.ok(done.text().includes('本番に出ました') && !done.text().includes('観点はありません') && !done.text().includes('プレビュー'));
+    // 本番に出たものは人間の番に戻らないので、「続きを書けます」と書かない
+    const left = await hosted({ points: [], decisions: [], hiddenAiDecisions: 0 }, { results: {}, decisions: {}, comment: '途中' }, { key: 'done', label: '済み', tone: 'done', note: '本番に出ました。することはありません。', open: false });
+    assert.ok(!left.text().includes('続きを書けます'));
+});
+test('モニターの中: 開いているあいだに AI の番になったら閉じる。親でない窓の言うことは聞かない', async () => {
+    const p = await hosted();
+    p.hear({ type: 'autopilot:turn', turn: SHUT }, {});
+    assert.equal(p.buttons(p.card('R1'), 'よい').length, 1);
+    p.press(p.card('R1'), 'よい');
+    p.hear({ type: 'autopilot:turn', turn: SHUT });
+    assert.equal(p.buttons(p.card('R1'), 'よい').length, 0);
+    assert.ok(p.text().includes('AI が直し中'));
+});
+test('モニターの中: 番が変わったら、前に断った理由（もう一度押してください）を消す', async () => {
+    const p = await hosted();
+    p.hear({ type: 'autopilot:sent', ok: false, message: 'いま GitHub を読めない。もう一度押してください' });
+    assert.ok(p.text().includes('もう一度押してください'));
+    p.hear({ type: 'autopilot:turn', turn: SHUT });
+    assert.ok(!p.text().includes('もう一度押してください'));
+});
+test('モニターの中: 送った答えは欄から消える。断られたら理由を出し、言葉は残る。別の画面の中身が返ってきたら入れかえる（D20・D30）', async () => {
+    const full = { results: { R1: { verdict: 'ok', note: '' }, R2: { verdict: 'ng', note: '鳴らない' } }, decisions: { D1: { choice: 'recommended' } }, comment: '' };
+    const p = await hosted({}, full);
+    p.doc.getElementById('send').click();
+    p.hear({ type: 'autopilot:sent', ok: false, message: '別の画面で書きかえられていました', answers: { ...full, results: { ...full.results, R2: { verdict: 'ng', note: '別のタブ' } } } });
+    assert.ok(p.text().includes('別の画面で書きかえられていました'));
+    assert.deepEqual([p.textarea('R2').value, p.doc.getElementById('send').disabled], ['別のタブ', false]);
+    p.doc.getElementById('send').click();
+    assert.equal(p.of('autopilot:send')[1].seen.results.R2.note, '別のタブ');
+    p.hear({ type: 'autopilot:sent', ok: true, turn: { key: 'reading', label: 'AI が答えを読んでいます', tone: 'ai', note: '答えは届いています。', open: false } });
+    assert.ok(p.text().includes('答えは届いています') && !p.text().includes('書きかけ'));
+});
+test('モニターの中: 途中で失敗した回は［続きを送る］だけを出す。保存できないときは、そう書く', async () => {
+    const p = await hosted({}, null, { key: 'answered', label: '人間の番', tone: 'human', note: '途中で止まっています。', open: false, resume: true });
+    p.press(p.doc.body, '続きを送る');
+    assert.deepEqual(p.of('autopilot:resume').map((m) => m.round), [3]);
+    const q = await hosted();
+    q.hear({ type: 'autopilot:saved', ok: false, message: '保存できませんでした' });
+    assert.ok(q.text().includes('保存できませんでした'));
 });
 test('テンプレート（モニターの中）: 押すと大きく出て、左右で送れる。Esc は、まず大きい絵を閉じ、次に窓を閉じるよう伝える', async () => {
     const sent = [];
-    const page = await openPage(monitorData(), { api: null, parent: { postMessage: (m) => sent.push(m) } });
+    const page = await openPage(monitorData(), { api: null, parent: { postMessage: (m) => { if (m.type === 'autopilot:close') sent.push(m); } } });
     const big = () => page.find(page.doc.getElementById('viewer'), (n) => n.tagName === 'IMG');
     page.find(page.card('R1'), (n) => n.dataset.testid === 'release-page-shot').click();
     assert.equal(big().src, shotUrlOf('a.png'));

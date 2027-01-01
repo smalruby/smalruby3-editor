@@ -1,0 +1,210 @@
+'use strict';
+/** release-review-http.test.js — 確認の答えを受ける口と書きかけの口（#6076）。実 GitHub に触らず、番 × 経路を表で確かめる。 */
+const { test } = require('node:test');
+const assert = require('node:assert');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const rc = require('../src/release-check');
+const { releaseReviewOnce } = require('../src/release-review-http');
+const { draftOnce, loadDrafts, reconcileDrafts } = require('../src/release-draft-io');
+const { releaseViewOnce } = require('../src/release-view-http');
+const { postReleasePageAnswer } = require('../src/release-check-http');
+const { delegateOnce } = require('../src/monitor-answers');
+const { renderTurnComment } = require('../src/epic-turn');
+const { HITL_LABEL } = require('../src/phases');
+
+const bot = { login: 'smalruby3-editor-bot[bot]', type: 'Bot' };
+const CHECK = (n = 5) => [rc.releaseCheckMarker(n), '### R1. 1 行が出る', '- OK: 出る', '### R2. 音が鳴る', '- OK: 鳴る'].join('\n');
+const review = (o = {}) => rc.renderReleaseReviewComment({ round: 5, results: [{ id: 'R1', verdict: 'ok', note: '' }, { id: 'R2', verdict: 'ng', note: '鳴らない' }], comment: '', source: 'monitor', shownDecisions: [], ...o });
+const SEEN = { results: { R1: { verdict: 'ok', note: '' }, R2: { verdict: 'ng', note: '鳴らない' } }, decisions: {}, comment: '' };
+
+function world(o = {}) {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'release-review-'));
+    const env = { AUTOPILOT_STATE_DIR: dir };
+    const item = { issue: 7, itemId: 'I7', title: '題', kind: 'EPIC', tracker: true, status: 'In Progress', aiStatus: 'Release Check', hitl: true, labels: [HITL_LABEL, '🧭 tracking'], agreed: true,
+        subIssues: { total: 1, completed: 1 }, prs: [{ number: 9, state: 'OPEN' }], ...o.item };
+    const w = { posted: [], released: [], timing: [], reads: [], clock: 1000, after: 0, fail: {}, meta: { state: 'OPEN', labels: [HITL_LABEL], body: '合意: x', parent: null }, pr: { headSha: 'abcdef1234', merged: false }, comments: [{ id: 1, body: CHECK(), user: bot }, ...(o.comments || [])] };
+    const ctx = { cfg: { repo: 'o/r', repoRoot: dir, assignee: 'a', now: () => w.clock }, log: () => {}, now: () => w.clock, env, afterRelease: () => { w.after++; },
+        state: { board: { items: [item] }, running: new Map(o.running ? [[7, { phase: o.running }]] : []), finished: o.finished ? { items: { 7: o.finished } } : undefined } };
+    const read = (k, v) => async () => { w.reads.push(k); if (w.fail[k]) throw new Error(k + ' down'); return v(); };
+    const deps = {
+        readToken: async () => 'r', botToken: async () => 'b', listIssueComments: read('comments', () => w.comments), getIssueMeta: read('meta', () => w.meta), getPrInfo: read('pr', () => w.pr),
+        postIssueComment: async (repo, n, body) => { if (w.fail.post) throw new Error('post down'); w.posted.push(body); w.comments.push({ id: 100 + w.posted.length, body, user: bot }); },
+        releaseHumanGate: async (n) => { if (w.fail.gate) return { ok: false, error: 'gate down' }; w.released.push(n); item.hitl = false; return { ok: true }; },
+        saveTimingRecord: (root, r) => w.timing.push(r), recordReleaseAnswerDrafts: () => {}, editLabels: async () => { w.released.push('label'); }, findPrForIssue: async () => null, readExhaustion: () => null,
+    };
+    Object.assign(w, { ctx, deps, item, env, save: (b) => draftOnce(ctx, { issue: 7, round: 5, ...b }), send: (b = {}) => releaseReviewOnce(ctx, { issue: 7, round: 5, seen: SEEN, ...b }, deps),
+        fill: () => w.save({ results: { R1: { verdict: 'ok', title: '1 行が出る' }, R2: { verdict: 'ng', note: '鳴らない', title: '音が鳴る' } } }),
+        open: async () => { const r = await releaseViewOnce(ctx, { issue: '7' }, deps); const l = r.html.split('\n').find((x) => x.startsWith('const DATA = ')); return l ? JSON.parse(l.slice('const DATA = '.length, -1)) : r; } });
+    return w;
+}
+
+test('1 回送ると、答えが autopilot の名義で残り、🙋 が外れて AI が動く。時刻は手元にだけ残る（e5）', async () => {
+    const w = world();
+    w.save({ event: 'open' }); w.clock = 2000; w.fill(); w.clock = 9000;
+    const r = await w.send();
+    assert.deepStrictEqual([r.status, r.body.ng, r.body.turn.key, w.posted.length, w.released, w.after], [200, 1, 'reading', 1, [7], 1]);
+    assert.deepStrictEqual(rc.parseReleaseReview(w.posted[0]).results, [{ id: 'R1', verdict: 'ok', note: '' }, { id: 'R2', verdict: 'ng', note: '鳴らない' }]);
+    assert.match(w.posted[0], /autopilot が代わりに投稿しています/);
+    assert.deepStrictEqual([w.timing[0].startedAt, w.timing[0].firstAnswerAt, w.timing[0].submittedAt, w.timing[0].items], [1000, 2000, 9000, 2]);
+    assert.ok(!/1970|startedAt|"at"/.test(w.posted[0]), '時刻を公開の Issue に書かない');
+    assert.deepStrictEqual(loadDrafts({ env: w.env }), {}, '送り終えた言葉は消える（D20）');
+});
+test('番 × 経路: 人間の番でなければ、どの経路でも断って理由を返し、書きかけは残る（B4・D5・D44）', async () => {
+    const mark = (state) => ({ state, at: 500, stale: false, pr: null, note: null });
+    const CASES = [
+        ['確かめ中', { item: { turn: mark('checking') } }, 'ai-turn'], ['直し中', { item: { turn: mark('fixing') } }, 'ai-turn'],
+        ['答えを読んでいる', { item: { hitl: false, releaseHandover: { at: 1 } } }, 'ai-turn'], ['worker が動いている', { running: 'release-check' }, 'ai-turn'],
+        ['全部よいと届いた', { item: { releaseMerge: { pr: 9 } } }, 'already-answered'],
+        ['済み', { item: { status: 'Close', hitl: false }, finished: { issue: 7, mergedAt: 1, doneAt: 2, toProd: true } }, 'merged'],
+    ];
+    for (const [name, o, code] of CASES) {
+        const w = world(o);
+        w.save({ results: { R2: { verdict: 'ng', note: '鳴らない' } } });
+        const dialog = { seen: undefined, results: [{ id: 'R1', verdict: 'ok' }, { id: 'R2', verdict: 'ok' }] };
+        for (const [route, r] of [['画面', await w.send()], ['ダイアログ', await w.send(dialog)]]) {
+            assert.deepStrictEqual([r.status, r.body.code, r.body.notNow], [409, code, true], `${name} × ${route}`);
+            assert.ok(r.body.message && !/[a-z]{5,} [a-z]{4,}/.test(r.body.message), `${name} × ${route}: 人間向けの理由`);
+        }
+        assert.deepStrictEqual([w.posted.length, w.released.length], [0, 0], name);
+        assert.strictEqual(loadDrafts({ env: w.env })[7].results.R2.note, '鳴らない', name);
+    }
+    // ⋯ の「確認ページの答えを AI に渡す」
+    for (const state of ['checking', 'fixing']) {
+        const w = world({ item: { turn: mark(state), releasePageUrl: 'https://claude.ai/artifact/x' } });
+        const r = await delegateOnce(w.ctx, { issue: 7 }, w.deps);
+        assert.deepStrictEqual([r.status, r.body.code, r.body.notNow, w.released.length], [409, 'ai-turn', true, 0], state);
+    }
+});
+test('開いたままの画面から送っても、押したときに GitHub を読み直して断る', async () => {
+    const turn = renderTurnComment({ state: 'fixing', at: 1500, fixedAt: 1500, pr: null, url: null, note: null });
+    const late = world(); late.fill(); late.clock = 1600; late.comments.push({ id: 2, body: turn, user: bot });
+    const a = await late.send();
+    assert.deepStrictEqual([a.status, a.body.code, a.body.turn.key, late.item.turn.state], [409, 'ai-turn', 'fixing', 'fixing']);
+    for (const [change, code] of [[(w) => { w.meta = { ...w.meta, state: 'CLOSED' }; }, 'closed'], [(w) => { w.pr = { ...w.pr, merged: true }; }, 'merged'], [(w) => { w.meta = { ...w.meta, labels: [] }; }, 'not-release-check'],
+        [(w) => { w.comments.push({ id: 3, body: CHECK(6), user: bot }); }, 'stale-round']]) {
+        const w = world(); w.fill(); change(w);
+        const r = await w.send();
+        assert.deepStrictEqual([r.status, r.body.code, w.posted.length, Boolean(r.body.message)], [409, code, 0, true], code);
+    }
+});
+test('GitHub を読めないときは断り、書きかけは残す（D5）', async () => {
+    for (const k of ['comments', 'meta', 'pr']) {
+        const w = world(); w.fill(); w.fail[k] = true;
+        const r = await w.send();
+        assert.deepStrictEqual([r.status, w.posted.length, w.released.length], [502, 0, 0], k);
+        assert.match(r.body.message, /読めない/);
+        assert.ok(loadDrafts({ env: w.env })[7]);
+    }
+});
+test('足りないときは送らず、何が足りないかを返す（D3・e2・D26・D38）', async () => {
+    const w = world();
+    w.save({ results: { R2: { verdict: 'ng', note: '' } } });
+    const r = await w.send({ seen: { results: { R2: { verdict: 'ng', note: '' } }, decisions: {}, comment: '' } });
+    assert.deepStrictEqual([r.status, r.body.code, r.body.lacking], [409, 'incomplete', { points: ['R1'], words: ['R2'], decisions: [] }]);
+    assert.match(r.body.message, /R1.*R2/);
+    const dialog = await world().send({ seen: undefined, results: [{ id: 'R1', verdict: 'ok' }] });
+    assert.deepStrictEqual([dialog.status, dialog.body.code], [409, 'incomplete']);
+    // claude.ai のページ: 一部だけなら断る。言葉の無い［気になる］は、いまと同じに受け取る
+    const p = world();
+    const page = (results) => postReleasePageAnswer(p.ctx, { issue: 7, answer: { status: 'submitted', round: 5, results } }, p.deps);
+    assert.deepStrictEqual(await page([{ id: 'R1', verdict: 'ok' }]), { ok: true, action: 'incomplete', round: 5, missing: ['R2'] });
+    assert.strictEqual(p.posted.length, 0);
+    assert.strictEqual((await page([{ id: 'R1', verdict: 'ok' }, { id: 'R2', verdict: 'ng' }])).action, 'post');
+});
+test('別の画面で書きかえられていたら、送らずに、いまの中身を返す（D30）', async () => {
+    const w = world(); w.fill();
+    w.save({ results: { R2: { verdict: 'ng', note: '別のタブで直した' } } });
+    const r = await w.send();
+    assert.deepStrictEqual([r.status, r.body.code, r.body.answers.results.R2.note, w.posted.length], [409, 'draft-changed', '別のタブで直した', 0]);
+});
+test('途中で失敗しても、二重に書かない。押し直すと続きから（3 つの段）', async () => {
+    const a = world(); a.fill(); a.fail.post = true;
+    assert.strictEqual((await a.send()).status, 502);
+    assert.ok(loadDrafts({ env: a.env })[7], '書けていなければ、書きかけが残る');
+    a.fail.post = false;
+    assert.strictEqual((await a.send()).status, 200);
+    const b = world(); b.fill(); b.fail.gate = true;
+    const r = await b.send();
+    assert.deepStrictEqual([r.status, r.body.turn.resume, b.posted.length], [502, true, 1]);
+    assert.match(r.body.message, /もう一度/);
+    b.fail.gate = false;
+    for (const again of [{}, { seen: undefined, resume: true }]) {
+        b.item.hitl = true;
+        const ok = await b.send(again);
+        assert.deepStrictEqual([ok.status, ok.body.action, b.posted.length], [200, 'skip', 1]);
+    }
+    // 片方の 🙋 だけ外れて落ちたあとでも、続きから進む
+    b.item.hitl = true; b.meta = { ...b.meta, labels: [] };
+    assert.strictEqual((await b.send({ seen: undefined, resume: true })).status, 200);
+});
+test('先に届いた答えを使う。違う答えはあとから重ねない。書いた言葉は残る（e2）', async () => {
+    const w = world({ comments: [{ id: 2, body: review({ source: 'page', results: [{ id: 'R1', verdict: 'ok', note: '' }, { id: 'R2', verdict: 'ok', note: '' }] }), user: bot }] });
+    w.fill();
+    const r = await w.send();
+    assert.deepStrictEqual([r.status, r.body.code, r.body.turn.resume, w.posted.length], [409, 'already-answered', true, 0]);
+    assert.strictEqual(loadDrafts({ env: w.env })[7].results.R2.note, '鳴らない');
+});
+test('書きかけ: 開き直しても、daemon を再起動しても残る。AI の番のあいだに選んだ答えは消え、言葉は次の番に残る（B12・D19）', async () => {
+    const w = world(); w.fill();
+    delete w.ctx.state.releaseDrafts; // 再起動
+    w.ctx.state.releaseDrafts = loadDrafts({ env: w.env });
+    let m = (await w.open()).monitor;
+    assert.deepStrictEqual([m.turn.open, m.answers.results.R1.verdict, m.answers.results.R2.note], [true, 'ok', '鳴らない']);
+    w.item.turn = { state: 'fixing', at: 1500, stale: false, pr: 1234, note: null };
+    w.clock = 1600;
+    const late = w.save({ results: { R1: { verdict: 'ng', note: '閉じる前に書いた' } } });
+    assert.deepStrictEqual([late.status, late.body.turn.open], [200, false]);
+    m = (await w.open()).monitor;
+    assert.deepStrictEqual([m.turn.label, m.turn.open], ['AI が直し中', false]);
+    w.item.turn = null;
+    m = (await w.open()).monitor;
+    assert.deepStrictEqual([m.answers.results.R1.verdict, m.answers.results.R1.note, m.answers.results.R2.verdict], ['ok', '閉じる前に書いた', 'ng']);
+});
+test('書きかけ: 板が遅れて AI の番に気づいたときも、そのあとに選んだ答えだけを消す', () => {
+    const w = world(); w.fill(); w.clock = 3000; w.save({ results: { R1: { verdict: 'ng', note: 'あと' } } });
+    w.item.turn = { state: 'checking', at: 2000, stale: false };
+    reconcileDrafts(w.ctx);
+    const d = loadDrafts({ env: w.env })[7];
+    assert.deepStrictEqual([d.results.R1.verdict, d.results.R1.note, d.results.R2.verdict], [null, 'あと', 'ng']);
+    w.ctx.state.boardError = 'down'; w.ctx.state.board.items = []; w.clock = 1e12;
+    reconcileDrafts(w.ctx);
+    assert.ok(w.ctx.state.releaseDrafts[7], '板を読めないあいだは消さない');
+});
+test('書きかけ: 次の回に持ち越し、古い回の画面から書いた言葉も失わない', async () => {
+    const w = world(); w.fill();
+    w.comments.push({ id: 2, body: CHECK(6).replace('R2. 音が鳴る', 'R2. 別のこと'), user: bot });
+    const m = await w.open();
+    assert.deepStrictEqual([m.round, m.monitor.answers.results.R1.verdict, m.monitor.answers.comment], [6, 'ok', '「音が鳴る」: 鳴らない']);
+    const old = w.save({ results: { R1: { verdict: 'ng', note: '古い画面', title: '1 行が出る' } } });
+    assert.deepStrictEqual([old.status, old.body.code], [409, 'stale-round']);
+    assert.match(loadDrafts({ env: w.env })[7].comment, /「1 行が出る」: 古い画面/);
+});
+test('書きかけ: 保存できないときは、保存したと言わない。板に無いものは受けない', () => {
+    const w = world();
+    fs.writeFileSync(path.join(w.env.AUTOPILOT_STATE_DIR, 'x'), '');
+    w.ctx.env = { AUTOPILOT_STATE_DIR: path.join(w.env.AUTOPILOT_STATE_DIR, 'x') };
+    const r = w.fill();
+    assert.deepStrictEqual([r.status, /保存できません/.test(r.body.message)], [500, true]);
+    assert.strictEqual(draftOnce(w.ctx, { issue: 8, round: 5 }).status, 404);
+    assert.strictEqual(draftOnce(w.ctx, { issue: 7 }).status, 400);
+});
+test('画面: 済みは、GitHub を読まずに「本番に出ました」だけを出す。AI の回は答えられない', async () => {
+    const w = world({ item: { status: 'Close', hitl: false }, finished: { issue: 7, mergedAt: 1, doneAt: 2, toProd: true } });
+    const m = await w.open();
+    assert.deepStrictEqual([m.monitor.turn.key, m.points, w.reads], ['done', [], []]);
+    const ai = world(); ai.comments = [{ id: 1, body: CHECK(1), user: bot }];
+    assert.strictEqual((await ai.open()).monitor.turn.key, 'ai-round');
+    assert.strictEqual((await ai.send({ round: 1 })).body.code, 'not-release-check');
+});
+test('画面: 送ったあとの直し中は、届いた答えで「よい」だった観点を伝える', async () => {
+    const w = world({ item: { hitl: false, aiStatus: 'EPIC Decomposed', releasePageUrl: 'https://claude.ai/artifact/x' }, comments: [{ id: 2, body: review(), user: bot }] });
+    const m = (await w.open()).monitor;
+    assert.deepStrictEqual([m.turn.key, m.kept], ['fixing', ['R1']]);
+});
+test('送るときに GitHub を読むのは、会話・本文とラベル・PR の 3 回だけ', async () => {
+    const w = world(); w.fill();
+    await w.send();
+    assert.deepStrictEqual(w.reads.sort(), ['comments', 'meta', 'pr']);
+});

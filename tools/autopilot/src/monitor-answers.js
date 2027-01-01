@@ -26,6 +26,7 @@ const {
 } = require('./phases');
 const { isEpicLike, isDesignStart, designBlocks, freshDesignBlock } = require('./epic-design-gate');
 const { takeFreshTurn } = require('./epic-turn-http');
+const { isCheckTurn } = require('./epic-turn');
 const { recheckChoice, planRecheckPark } = require('./recheck');
 
 const TASK_GATE_ERROR = 'タスク（Kind=Task）の Issue は、モニターでは答えられません。GitHub で、人間の名義でコメントしてから 🙋 を外してください';
@@ -582,6 +583,9 @@ async function delegateOnce(ctx, body, deps = {}) {
         }
         const handsOver = plan.nextPhase === 'release-check' && item.aiStatus === 'Release Check';
         if (handsOver) {
+            // 確認ページで送った答えも、AI が確かめ・直しのあいだは受けない（#6076・D44）。止まっているかもしれない印（stale）なら渡せる。
+            // ページの無い EPIC は答えを運ばないので、印の付けっぱなしから抜ける道として残す（#5985 の M11）
+            if (item.releasePageUrl && isCheckTurn(item.turn) && !item.turn.stale) return refuse(409, 'ai-turn', 'the AI is checking or fixing');
             try {
                 const comments = await io.listIssueComments(cfg.repo, n.issue, await io.readToken());
                 if (takeFreshTurn(ctx, item, comments)) return refuse(409, 'ai-turn', 'the AI has started checking or fixing');

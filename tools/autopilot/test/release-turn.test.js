@@ -1,0 +1,63 @@
+'use strict';
+/** release-turn.test.js — 確認の画面の答える所を、いま開けてよいか（#6076・B4・D5・D19・D22・D44）。番の組み合わせを表で確かめる。 */
+const { test } = require('node:test');
+const assert = require('node:assert');
+const vm = require('node:vm');
+const { answerTurn, talkTurn, TURN_CLIENT_FNS } = require('../src/release-turn');
+
+const it = (o = {}) => ({ issue: 7, status: 'In Progress', aiStatus: 'Release Check', hitl: true, ...o });
+const mark = (state, o = {}) => ({ state, at: 50, stale: false, pr: null, note: null, ...o });
+// [名前, 板の行, ほかの材料, 鍵, 開いているか, 断りのコード]
+const TABLE = [
+    ['人間の番', it(), {}, 'human', true, null],
+    ['AI が確かめ中', it({ turn: mark('checking') }), {}, 'checking', false, 'ai-turn'],
+    ['AI が直し中', it({ turn: mark('fixing', { pr: 9 }) }), {}, 'fixing', false, 'ai-turn'],
+    ['印が止まっているかもしれない', it({ turn: mark('checking', { stale: true }) }), {}, 'human', true, null],
+    ['worker が動いている', it({ hitl: false }), { running: 'release-check' }, 'checking', false, 'ai-turn'],
+    ['答えを渡して、読んでいる', it({ hitl: false, releaseHandover: { at: 1 } }), {}, 'reading', false, 'ai-turn'],
+    ['答えを渡して、worker が動いた', it({ hitl: false, releaseHandover: { at: 1 } }), { running: 'release-check' }, 'reading', false, 'ai-turn'],
+    ['develop の取りこみ中（D22）', it(), { running: 'resolve-conflict' }, 'human', true, null],
+    ['CI が落ちた・コンフリクト（D22）', it({ prs: [{ number: 9, state: 'OPEN', mergeable: 'CONFLICTING', ci: 'FAILURE' }] }), {}, 'human', true, null],
+    ['🙋 が無い', it({ hitl: false }), {}, 'checking', false, 'not-release-check'],
+    ['直しの子を作っている', it({ hitl: false, aiStatus: 'EPIC Decomposed' }), {}, 'fixing', false, 'not-release-check'],
+    ['子の段で 🙋', it({ aiStatus: 'EPIC Decomposed' }), {}, 'other', false, 'not-release-check'],
+    ['時間切れで区切った', it({ aiStatus: 'Awaiting Continuation' }), {}, 'other', false, 'not-release-check'],
+    ['全部よいと届いた', it({ releaseMerge: { pr: 9 } }), {}, 'approve', false, 'already-answered'],
+    ['マージ後、本番を待つ', it({ status: 'Close', hitl: false }), { finished: { mergedAt: 1, doneAt: null, toProd: true } }, 'waiting', false, 'merged'],
+    ['本番に出た', it({ status: 'Close', hitl: false }), { finished: { mergedAt: 1, doneAt: 2, toProd: true } }, 'done', false, 'merged'],
+    ['本番に出た（板に無い）', null, { finished: { mergedAt: 1, doneAt: 2, toProd: true } }, 'done', false, 'merged'],
+    ['マージのあと開き直した', it(), { finished: { mergedAt: 1, doneAt: 2, toProd: true } }, 'human', true, null],
+    ['閉じた Issue', it({ status: 'Close' }), {}, 'closed', false, 'closed'],
+];
+test('だれの番か × 答える所を開くか: 表のとおり', () => {
+    for (const [name, item, o, key, open, code] of TABLE) {
+        const t = answerTurn(item, o);
+        assert.deepStrictEqual([t.key, t.open, t.code], [key, open, code], name);
+        assert.ok(t.label && (t.open || t.note), name + ': 閉じるときは理由を出す');
+    }
+});
+test('閉じた訳の文: 合意した絵の言葉', () => {
+    const note = (item, o = {}) => answerTurn(item, o).note;
+    assert.strictEqual(note(it({ turn: mark('checking') })), 'AI が確かめています。終わるまで、答える所は閉じています。画面は見られます。');
+    assert.match(note(it({ turn: mark('fixing', { pr: 1234 }) })), /直しています（PR #1234）/);
+    const f = (o) => ({ finished: { mergedAt: 1, doneAt: null, toProd: true, ...o } });
+    assert.match(note(null, f()), /マージに気づきました。授業の時間の外に、本番に出ます。することはありません。/);
+    assert.strictEqual(note(null, f({ doneAt: 2 })), '本番に出ました。することはありません。');
+    assert.match(note(null, f({ doneAt: 2, toProd: false })), /本番へは出ない変更/);
+});
+test('会話を読んで分かる番: AI の回は予備を案内し、もう答えが届いている回は続きだけを送らせる', () => {
+    const open = answerTurn(it(), {});
+    assert.strictEqual(talkTurn(open, { human: true, reviewed: false }).open, true);
+    const ai = talkTurn(open, { human: false, reviewed: false });
+    assert.deepStrictEqual([ai.open, ai.key], [false, 'ai-round']);
+    assert.match(ai.note, /確認の結果を書く/);
+    const again = talkTurn(open, { human: true, reviewed: true });
+    assert.deepStrictEqual([again.open, again.resume], [false, true]);
+    const shut = answerTurn(it({ turn: mark('fixing') }), {});
+    assert.strictEqual(talkTurn(shut, { human: true, reviewed: true }), shut, '閉じているときは、そのまま');
+});
+test('モニターに埋め込んでも動く（モジュールの外を参照しない）', () => {
+    const ctx = vm.createContext({});
+    vm.runInContext(TURN_CLIENT_FNS.map(String).join('\n') + ';this.r = answerTurn({ status: "In Progress", aiStatus: "Release Check", hitl: true }, {}).key;', ctx);
+    assert.strictEqual(ctx.r, 'human');
+});

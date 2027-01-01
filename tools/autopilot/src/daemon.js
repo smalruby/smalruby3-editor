@@ -182,6 +182,7 @@ const releaseViewHttp = require('./release-view-http');
 const epicTurnHttp = require('./epic-turn-http');
 const hostTurnHttp = require('./host-turn-http');
 const finishedIo = require('./finished-io');
+const releaseDraftIo = require('./release-draft-io');
 const asideIo = require('./aside-io');
 const { publicFinished } = require('./finished');
 const monitorActions = require('./monitor-actions');
@@ -4073,6 +4074,7 @@ async function refreshBoardAndProjectTrackers(cfg, state, log, deps = {}) {
     ).catch((e) => log(`release merged epics failed: ${e.message}`));
     // 閉じた EPIC の、確認で撮った画面を消す（#6075）
     releaseViewHttp.sweepReleaseShots(cfg, state, log);
+    releaseDraftIo.reconcileDrafts({ state, log, now: cfg.now });
     // マージしたものが本番に出たかを追う（#6031）。EPIC を閉じたあとに見るので、閉じたばかりのものも載る
     await apiLedgerIo.withApiScope('trackFinished', () => finishedIo.trackFinished(cfg, state, log, deps.finished))
         .catch((e) => log(`finished: ${e.message}`));
@@ -4875,6 +4877,9 @@ async function main(opts = {}) {
     state.finished = finishedIo.loadFinished();
     // 人間が「いまはやらない」に外したもの（#6033）
     state.aside = asideIo.loadAside();
+    // 確認の画面の書きかけ（#6076）
+    state.releaseDrafts = releaseDraftIo.loadDrafts();
+    state.persistReleaseDrafts = true;
     currentStatusJob.refreshCurrentStatusView(state);
     // プロセスレベルの安全網（#949/#953）: fire-and-forget な非同期経路のエラーを捕捉し、
     // 認証系は auto-pause で耐え、未知の非認証エラーは Node 準拠で exit（supervisor が再起動）。

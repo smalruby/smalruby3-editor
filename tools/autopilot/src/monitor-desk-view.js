@@ -141,7 +141,7 @@ function deskParts(r, isNext) {
     + ' title="' + esc(refused ? '確かめが通りません: ' + mc.reason : '押すと: ' + w.happens) + '">' + esc(r.button) + '</button>' : '';
   // 2 つ目のボタン（#3267）: 確認ページのある Release Check の行の「答えを AI に渡す」。⋯ の項目と同じ 🙋 を外す操作で、押すとすぐ送る
   // 「答えた」（設計の相談・#6030）と「渡すのを取り消す」も同じ形
-  const secOp = w.secondary ? { delegate: 'delegate', 'turn-answered': 'epic-turn/answered', 'undo-handover': 'release-check/undo' }[w.secondary.act] : null;
+  const secOp = w.secondary ? { 'turn-answered': 'epic-turn/answered', 'undo-handover': 'release-check/undo' }[w.secondary.act] : null;
   const sec = secOp
     ? '<button type="button" class="ibtn" data-act="' + w.secondary.act + '" data-issue="' + w.issue + '" data-op-key="' + opKey(secOp, w.issue) + '" data-testid="inbox-secondary"'
       + (busyOps.has(opKey(secOp, w.issue)) ? ' disabled' : '')

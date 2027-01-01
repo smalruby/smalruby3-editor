@@ -9,7 +9,8 @@
  *
  * `--source ai` は、AI の回（`isAiReleaseRound`。NG が 0 になるまで・上限 4 回）で worker が自分で確かめた答え（同じ形のファイル）を、AI の結果として書く。
  *
- * 出力は 1 行の JSON（`{ok, action:'post'|'skip'|'none', round, ng}`）。action=none は送った答えが無い（下書き）。
+ * 出力は 1 行の JSON（`{ok, action:'post'|'skip'|'none'|'incomplete', round, ng}`）。action=none は送った答えが無い（下書き）。
+ * action=incomplete は、人間の回なのに一部の観点にしか答えが無い（何も書かない。足りない観点は `missing`）。
  */
 const fs = require('fs');
 const path = require('path');

@@ -13,7 +13,7 @@
    色・文字・間隔はモニターのデザインシステム（docs/autopilot/design-system.md）のトークンと同じ値。新しい色を足さない。 */
 :root {
   --ap-bg: #f4f6f7; --ap-surface: #ffffff; --ap-ink: #17202a; --ap-muted: #5a6672; --ap-faint: #8a949e; --ap-line: #d9dfe4;
-  --ap-human: #5a44b4; --ap-human-wash: #ebe7fa; --ap-done: #2e7553; --ap-done-wash: #e0f0e7;
+  --ap-ai: #0e6e7c; --ap-ai-wash: #dcf0f2; --ap-human: #5a44b4; --ap-human-wash: #ebe7fa; --ap-done: #2e7553; --ap-done-wash: #e0f0e7;
   --ap-stop: #8a3b5c; --ap-stop-wash: #f4e4ea; --ap-idle: #6b7785; --ap-idle-wash: #eceff2; --ap-on-solid: #ffffff;
   --ap-notice: #7c6514; --ap-notice-wash: #f4eed9;
   --ap-primary: var(--ap-done); --ap-primary-wash: var(--ap-done-wash);
@@ -27,12 +27,12 @@
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
   --ap-bg: #0f1418; --ap-surface: #161d23; --ap-ink: #e3e8ec; --ap-muted: #9aa6b1; --ap-faint: #6f7b86; --ap-line: #2a353e;
-  --ap-human: #b3a0f2; --ap-human-wash: #2a2543; --ap-done: #7cc79e; --ap-done-wash: #173025;
+  --ap-ai: #5cc3cf; --ap-ai-wash: #163238; --ap-human: #b3a0f2; --ap-human-wash: #2a2543; --ap-done: #7cc79e; --ap-done-wash: #173025;
   --ap-stop: #e39ab6; --ap-stop-wash: #3a2230; --ap-idle: #9aa6b1; --ap-idle-wash: #222b33; --ap-on-solid: #15121f;
   --ap-notice: #d9bf6a; --ap-notice-wash: #332c17; color-scheme: dark } }
 :root[data-theme="dark"] {
   --ap-bg: #0f1418; --ap-surface: #161d23; --ap-ink: #e3e8ec; --ap-muted: #9aa6b1; --ap-faint: #6f7b86; --ap-line: #2a353e;
-  --ap-human: #b3a0f2; --ap-human-wash: #2a2543; --ap-done: #7cc79e; --ap-done-wash: #173025;
+  --ap-ai: #5cc3cf; --ap-ai-wash: #163238; --ap-human: #b3a0f2; --ap-human-wash: #2a2543; --ap-done: #7cc79e; --ap-done-wash: #173025;
   --ap-stop: #e39ab6; --ap-stop-wash: #3a2230; --ap-idle: #9aa6b1; --ap-idle-wash: #222b33; --ap-on-solid: #15121f;
   --ap-notice: #d9bf6a; --ap-notice-wash: #332c17; color-scheme: dark }
 * { box-sizing: border-box; }
@@ -172,7 +172,7 @@ details.fold > * + * { margin-top: var(--ap-space-3); }
 .back { background: var(--ap-human-wash); border-radius: var(--ap-radius-md); padding: var(--ap-space-3) var(--ap-space-4); display: flex; flex-wrap: wrap; gap: var(--ap-space-3); align-items: center; justify-content: space-between; font-size: var(--ap-font-md); }
 .back span { flex: 1 1 260px; overflow-wrap: anywhere; }
 @media (max-width: 520px) { .hero { padding: var(--ap-space-5); } }
-/* モニターの中で出すとき（DATA.monitor）: 合意した絵といまの画面を並べる。答えるボタンと送る欄は出さない */
+/* モニターの中で出すとき（DATA.monitor）: 合意した絵といまの画面を並べ、その下で答える。AI の番は答える所を閉じ、帯に訳を出す（#6076） */
 .hosted .wrap { max-width: 1400px; padding: var(--ap-space-4) var(--ap-space-4) var(--ap-space-6); gap: var(--ap-space-4); }
 .htop { display: flex; flex-wrap: wrap; gap: var(--ap-space-3) var(--ap-space-4); align-items: center; background: var(--ap-surface); border: 1px solid var(--ap-line); border-radius: var(--ap-radius-md); padding: var(--ap-space-4) var(--ap-space-5); }
 .htop h1 { flex: 1 1 320px; min-width: 0; font-size: var(--ap-font-lg); overflow-wrap: anywhere; }
@@ -186,6 +186,25 @@ details.fold > * + * { margin-top: var(--ap-space-3); }
 .pair img { display: block; max-width: 100%; max-height: 90vh; margin: 0 auto; }
 .pair figcaption { font-size: var(--ap-font-sm); color: var(--ap-muted); }
 .pair .none { border: 1px dashed var(--ap-line); border-radius: var(--ap-radius-sm); padding: var(--ap-space-4); font-size: var(--ap-font-md); display: grid; gap: var(--ap-space-2); overflow-wrap: anywhere; }
+/* 選んだ答えは塗りで出す。赤は使わない（［気になる］は誤りではなく、伝えたいこと） */
+.hosted .seg button[aria-pressed="true"].ok { background: var(--ap-ai); border-color: var(--ap-ai); color: var(--ap-on-solid); }
+.hosted .seg button[aria-pressed="true"].ng { background: var(--ap-notice); border-color: var(--ap-notice); color: var(--ap-on-solid); }
+/* 送ると AI が動くので、AI の番の色にそろえる */
+.hosted .go { background: var(--ap-ai); border-color: var(--ap-ai); }
+.hosted .acts { display: flex; flex-wrap: wrap; gap: var(--ap-space-3) var(--ap-space-4); align-items: center; }
+.hosted .send { border-color: var(--ap-line); border-radius: var(--ap-radius-md); }
+.hosted .send label { font-weight: 700; font-size: var(--ap-font-md); }
+.chip.ai { background: var(--ap-ai-wash); color: var(--ap-ai); }
+.band { border-radius: var(--ap-radius-md); padding: var(--ap-space-4) var(--ap-space-5); display: grid; gap: var(--ap-space-3); justify-items: start; overflow-wrap: anywhere;
+  background: var(--ap-idle-wash); color: var(--ap-ink); }
+.band p { margin: 0; }
+/* 下のほうを見ているあいだに閉じても理由が見えるように、上に残す（低い画面では、絵の場所を取らない） */
+@media (min-height: 600px) { .band { position: sticky; top: var(--ap-space-3); z-index: 2; } }
+.band.ai { background: var(--ap-ai-wash); color: var(--ap-ai); }
+.band.done { background: var(--ap-done-wash); color: var(--ap-done); }
+.band.human { background: var(--ap-human-wash); color: var(--ap-human); }
+.sendmsg { margin: 0; padding: var(--ap-space-3) var(--ap-space-4); border-radius: var(--ap-radius-md); background: var(--ap-notice-wash); color: var(--ap-notice); font-size: var(--ap-font-md); }
+.sendmsg[hidden] { display: none; }
 /* 大きく出すときは、縦に長い絵も縮めず、字の読める幅のまま中を送って見る */
 .hosted .viewer-box { width: 100%; height: 100%; }
 .hosted .viewer figure { overflow: auto; align-content: start; }
@@ -201,7 +220,7 @@ details.fold > * + * { margin-top: var(--ap-space-3); }
 const DATA = /*__RELEASE_CHECK_DATA__*/null;
 // 番号のリンクの先（release-page.js の repoUrl。古いデータには無いので、無ければ既定のリポジトリ）
 const REPO_URL = (DATA && DATA.repoUrl) || null;
-// モニターの中で出すときの分（release-view.js）。claude.ai のページには無い。見るだけで、答えるボタンと送る欄は出さない
+// モニターの中で出すときの分（release-view.js）。claude.ai のページには無い。答えは親（モニターの窓）に渡し、親が daemon に送る（#6076）
 const HOSTED = (DATA && DATA.monitor) || null;
 if (HOSTED) { document.body.classList.add('hosted'); if (HOSTED.theme && document.documentElement) document.documentElement.dataset.theme = HOSTED.theme; }
 // 答え（下書きと送ったもの）。db に入れる形: {schema, round, status:'draft'|'submitted', results, decisions, shownDecisions, comment, updatedAt, submittedAt, timing}
@@ -211,6 +230,10 @@ function initialAnswers(d) { const out = {}; const src = d && d.prefill && d.pre
 // 前の人間の回で答えた決定待ちは、その答えを初めの値にする（release-page.js の applyPreviousDecisionAnswers・#4564）
 function initialDecisions(d) { const out = {}; const src = d && d.prefill && d.prefill.decisions && typeof d.prefill.decisions === 'object' ? d.prefill.decisions : {}; for (const [id, a] of Object.entries(src)) if (/^D\d{1,4}$/.test(id) && a && ['recommended', 'alternative', 'comment'].includes(a.choice)) out[id] = { choice: a.choice, alternative: typeof a.alternative === 'string' ? a.alternative : '', note: typeof a.note === 'string' ? a.note : '' }; return out; }
 const ans = { results: initialAnswers(DATA), decisions: initialDecisions(DATA), comment: '' };
+// モニターの中: いまの番（release-turn.js）・送っているか・送る欄に出す知らせ。答えは daemon に置いた書きかけが正
+let turn = (HOSTED && HOSTED.turn) || { label: '', note: '', open: false }; let sending = false; let notice = '';
+if (HOSTED && HOSTED.answers) takeAnswers(HOSTED.answers);
+function takeAnswers(v) { ans.results = Object.assign({}, v.results); ans.decisions = Object.assign({}, v.decisions); ans.comment = v.comment || ''; }
 let db = null; let ref = null; let submitted = null; let dbState = 'loading'; let saveTimer = null; let saving = false; let dirty = false; let confirming = false;
 // 送った直後か（送る欄を見えるところまで動かし、枠を 3 回だけ脈打たせる・#2687）
 let justSent = false;
@@ -250,7 +273,7 @@ function linked(tag, cls, text) { const e = el(tag, cls); for (const p of issueR
 function when(v) { if (!v) return ''; const d = new Date(v); if (isNaN(d)) return String(v); const p = (n) => String(n).padStart(2, '0'); return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()); }
 // AI が答えを読んだ時刻（release-check の worker が db の答えに書き戻す receivedAt）
 function receivedAt() { return submitted && submitted.receivedAt ? submitted.receivedAt : null; }
-function locked() { return Boolean(submitted) || !db; }
+function locked() { return HOSTED ? !turn.open || sending : Boolean(submitted) || !db; }
 function points() { return (DATA && DATA.points) || []; }
 function decisions() { return (DATA && DATA.decisions) || []; }
 function verdictOf(p) { return (ans.results[p.id] || {}).verdict || null; }
@@ -311,10 +334,61 @@ function problems() {
 }
 function scheduleSave() {
   if (locked()) return;
+  if (HOSTED) { tellDraft(); updateSend(); return; }
   if (timed() && !events.some((e) => e.type === 'first-answer')) mark('first-answer');
   dirty = true; clearTimeout(saveTimer);
   saveTimer = setTimeout(saveDraft, 1200);
   updateSend();
+}
+// ---- モニターの中: 書きかけと答えを親に渡す ----
+function tell(m) { if (window.parent) window.parent.postMessage(m, '*'); }
+function seenAnswers() {
+  const r = {}; const ds = {};
+  for (const p of points()) { const a = ans.results[p.id] || {}; r[p.id] = { verdict: a.verdict || null, note: a.note || '', unverified: Boolean(a.unverified), resolved: Boolean(a.resolved) }; }
+  for (const x of decisions()) { const a = ans.decisions[x.id] || {}; ds[x.id] = { choice: a.choice || null, alternative: a.alternative || '', note: a.note || '' }; }
+  return { results: r, decisions: ds, comment: ans.comment || '' };
+}
+let told = HOSTED ? seenAnswers() : null;
+// 変えたものだけを渡す。ほかの画面で書いた観点を、この画面の古い中身で上書きしないため
+function tellDraft() {
+  const now = seenAnswers(); const patch = { round: DATA.round }; let any = false;
+  const diff = (key, list) => { for (const x of list) if (JSON.stringify(now[key][x.id]) !== JSON.stringify(told[key][x.id])) { (patch[key] = patch[key] || {})[x.id] = Object.assign({ title: x.title || '' }, now[key][x.id]); any = true; } };
+  diff('results', points()); diff('decisions', decisions());
+  if (now.comment !== told.comment) { patch.comment = now.comment; any = true; }
+  told = now;
+  if (any) tell({ type: 'autopilot:draft', patch });
+}
+function sendHosted(resume) {
+  if (sending || (!resume && (locked() || hostedProblems().length))) return;
+  sending = true; notice = '';
+  tell(resume ? { type: 'autopilot:resume', round: DATA.round } : { type: 'autopilot:send', round: DATA.round, seen: seenAnswers() });
+  render();
+}
+// 送る前に足りないもの（release-draft.js の lacking と同じ決まり。受け口でももう一度確かめる）
+function hostedProblems() {
+  const out = [];
+  for (const p of points()) {
+    const a = ans.results[p.id] || {};
+    if (!a.verdict && !Number.isInteger(p.carriedFrom)) out.push({ text: p.id + ' に答える', id: p.id, field: false });
+    if (a.verdict === 'ng' && !(a.note || '').trim()) out.push({ text: p.id + ' の［気になる］に言葉を書く', id: p.id, field: true });
+  }
+  for (const x of decisions()) { const need = needOf(x); if (need || (tierOf(x) === 'now' && !choiceOf(x))) out.push({ text: '決定待ちの ' + x.id + ' に答える', id: x.id, field: Boolean(need) }); }
+  return out;
+}
+function hasWords() { return Boolean((ans.comment || '').trim() || points().some((p) => { const a = ans.results[p.id] || {}; return !Number.isInteger(p.carriedFrom) && (a.verdict || (a.note || '').trim()); })); }
+// 親（モニターの窓）からの知らせ。ほかの窓からのものは聞かない
+function onParent(e) {
+  if (e.source !== window.parent || !e.data) return;
+  const m = e.data;
+  if (m.type === 'autopilot:turn' && m.turn) { if (m.turn.key !== turn.key) notice = ''; turn = m.turn; sending = false; render(); }
+  if (m.type === 'autopilot:saved') { if (m.ok) setStatus('書きかけを保存しました', ''); else setStatus(m.message || '書きかけを保存できませんでした', 'stop'); }
+  if (m.type === 'autopilot:pending' && m.patch) { Object.assign(ans.results, m.patch.results); Object.assign(ans.decisions, m.patch.decisions); if (typeof m.patch.comment === 'string') ans.comment = m.patch.comment; told = seenAnswers(); render(); }
+  if (m.type === 'autopilot:sent') {
+    sending = false; notice = m.ok ? '' : m.message || '送れませんでした';
+    if (m.ok) takeAnswers({}); else if (m.answers) takeAnswers(m.answers);
+    if (m.turn) turn = m.turn;
+    told = seenAnswers(); render();
+  }
 }
 async function saveDraft() {
   if (!ref || submitted || saving || !dirty) return;
@@ -339,7 +413,7 @@ const WHY_MAX = 5;
 function updateSend() {
   const btn = document.getElementById('send'); const why = document.getElementById('why');
   if (!btn) return;
-  const pr = problems(); btn.disabled = locked() || pr.length > 0;
+  const pr = HOSTED ? hostedProblems() : problems(); btn.disabled = locked() || pr.length > 0;
   if (why) renderWhy(why, pr);
   // メモを打つあいだは作り直さないので、決定待ちの印と札だけをここで合わせる
   for (const x of decisions()) {
@@ -356,8 +430,9 @@ function markNeedChip(n, need) {
 // 送れない理由を全部並べ、押すとその観点・決定待ちへ飛ぶ（#3909。1 件目だけでは、どこを直せばよいか分かっても辿り着けなかった）
 function renderWhy(why, pr) {
   why.textContent = '';
+  if (HOSTED && !pr.length) { why.append(el('span', null, sending ? '送っています…' : '1 回押すと、AI に届きます')); return; }
   if (!pr.length) { why.append(el('span', null, '送れます。答えていない決定待ちは推奨のまま扱います。')); return; }
-  why.append(el('span', null, pr.length === 1 ? '送る前に、次を直してください。' : '送る前に、次の ' + pr.length + ' 件を直してください。'));
+  why.append(el('span', null, HOSTED ? '残り ' + pr.length + ' つ。全部に答えて、［気になる］に言葉を書くと送れます。' : pr.length === 1 ? '送る前に、次を直してください。' : '送る前に、次の ' + pr.length + ' 件を直してください。'));
   const ul = el('ul', 'why-list'); ul.dataset.testid = 'release-page-why';
   for (const p of pr.slice(0, WHY_MAX)) {
     const li = el('li');
@@ -485,6 +560,11 @@ function backStrip() {
 // ページが長くかくれていた。プレビューを見ていただけかもしれないので、待っててねとは分けて残す
 function cameBack(at) { if (gate() || !timed() || submitted || Date.now() - at < AWAY_MS) return; back = true; mark('away', { from: at }); render(); }
 function onVisibility() {
+  if (HOSTED) { // 長く離れていた時刻だけを親に渡す（daemon の時計で残す）
+    if (document.hidden) { leftAt = Date.now(); return; }
+    const from = leftAt; leftAt = null; if (from && turn.open && Date.now() - from >= AWAY_MS) tell({ type: 'autopilot:draft', patch: { round: DATA.round, event: 'away', from } });
+    return;
+  }
   if (!timingReady || submitted || flowOf() !== 'working') { leftAt = null; return; }
   if (document.hidden) { leftAt = Date.now(); saveTiming(); return; }
   const at = leftAt; leftAt = null; if (at) { cameBack(at); saveTiming(); }
@@ -547,12 +627,13 @@ function renderPoint(p) {
   const a = ans.results[p.id] || {};
   const c = el('div', 'card'); c.dataset.testid = 'release-page-point'; c.dataset.id = p.id;
   const h = el('div', 'head'); h.append(el('span', 'id', p.id), linked('h3', null, p.title || ''));
-  if (a.verdict) h.append(a.unverified ? el('span', 'chip', '⏭️ 今回は確かめない') : el('span', 'chip ' + (a.verdict === 'ok' ? 'ans' : 'ng'), a.verdict === 'ok' ? '✅ OK' : humanRound() ? '💬 気になる' : '❌ NG'));
+  const mine = HOSTED && !Number.isInteger(p.carriedFrom); // モニターの中では、選んだ答えはボタンで分かる
+  if (a.verdict && !mine) h.append(a.unverified ? el('span', 'chip', '⏭️ 今回は確かめない') : el('span', 'chip ' + (a.verdict === 'ok' ? 'ans' : 'ng'), a.verdict === 'ok' ? '✅ OK' : humanRound() ? '💬 気になる' : '❌ NG'));
   if (/人間の判断/.test(p.rest || '')) h.append(el('span', 'chip ask', '判断あり'));
   if (Number.isInteger(p.carriedFrom)) h.append(el('span', 'chip', '↩ round ' + p.carriedFrom + ' から引き継ぎ'));
   if (a.verdict === 'ok' && a.resolved) h.append(el('span', 'chip ans', '🗂 解決済み'));
   c.append(h);
-  if (a.verdict && !open.has(p.id)) {
+  if (a.verdict && !mine && !open.has(p.id)) {
     if (a.note) c.append(el('p', 'small muted', a.note.split('\n')[0].slice(0, 80) + (a.note.length > 80 ? '…' : '')));
     c.append(button('開く', 'linkish', null, () => toggle(p.id)));
     return c;
@@ -592,13 +673,41 @@ function renderHostedPoint(p, a, c) {
   // 本物が要る観点は、AI の確かめが途中なので、見比べる前に分かるようにする（AI の判定そのものは claude.ai の db にあり、ここには無い）
   const line = aiLine(p, null);
   if (line) { const b = el('p', 'ailine warn', line.text); b.dataset.testid = 'release-page-ai-line'; c.append(b); }
-  // 相談のある観点は、読まないと答えられないので畳まない
+  // 相談のある観点は、読まないと答えられないので畳まず、答えるボタンより先に出す
+  const asks = /人間の判断|\bD\d+\b/.test(p.rest || '');
   let body = c;
-  if (!/人間の判断|\bD\d+\b/.test(p.rest || '')) { body = el('details', 'fold'); body.append(el('summary', null, 'くわしく（手順と問い）')); c.append(body); }
+  if (!asks) { if (turn.open) hostedAnswer(p, a, c); body = el('details', 'fold'); const key = 'detail:' + p.id; const d = body; d.open = open.has(key);
+    d.ontoggle = () => { if (d.open) open.add(key); else open.delete(key); }; body.append(el('summary', null, 'くわしく（手順と問い）')); c.append(body); }
   renderDetail(p, body); renderQuestions(p, body);
-  if (a.verdict) c.append(button('たたむ', 'linkish', null, () => toggle(p.id)));
+  if (asks && turn.open) hostedAnswer(p, a, c);
+  if (a.verdict && Number.isInteger(p.carriedFrom)) c.append(button('たたむ', 'linkish', null, () => toggle(p.id)));
   return c;
 }
+// ［よい］［気になる］と、［気になる］のときだけ言葉の欄。［よい］に変えても言葉は捨てず、隠すだけ（送るときは届けない）
+function hostedAnswer(p, a, c) {
+  const set = (v, skip) => {
+    const same = a.verdict === v && Boolean(a.unverified) === Boolean(skip);
+    ans.results[p.id] = { note: (ans.results[p.id] || {}).note || '', verdict: same ? null : v };
+    if (!same && skip) ans.results[p.id].unverified = true;
+    if (Number.isInteger(p.carriedFrom)) open.add(p.id);
+    notice = ''; scheduleSave(); render();
+    // 作り直したので、押したところ（［気になる］なら言葉の欄）へフォーカスを戻す
+    const card = document.querySelector('[data-id="' + p.id + '"]'); const f = v === 'ng' && !same ? firstField(card) : pressedButton(card, skip ? 'skip' : v);
+    if (f) f.focus({ preventScroll: true });
+  };
+  const seg = el('div', 'seg'); seg.dataset.testid = 'release-page-answer';
+  const add = (label, cls, on, key, fn) => { const b = segButton(label, cls, on, fn); b.dataset.v = key; seg.append(b); };
+  add('よい', 'ok', a.verdict === 'ok' && !a.unverified, 'ok', () => set('ok'));
+  add('気になる', 'ng', a.verdict === 'ng', 'ng', () => set('ng'));
+  if (p.needsReal) add('今回は確かめない', 'pick', Boolean(a.unverified), 'skip', () => set('ok', true));
+  c.append(seg);
+  if (a.unverified) c.append(el('p', 'small muted', '「本物では確かめていない」と、よいと分けて記録します。リリースは止めません。'));
+  if (a.verdict === 'ng') {
+    const t = noteBox(a.note, 'どこが、どう気になるか', (v) => { ans.results[p.id] = Object.assign({}, ans.results[p.id], { note: v }); });
+    t.setAttribute('aria-label', p.id + ' の気になること'); c.append(t);
+  }
+}
+function pressedButton(n, v) { if (!n) return null; if (n.dataset && n.dataset.v === v) return n; for (const x of n.childNodes || []) { const f = pressedButton(x, v); if (f) return f; } return null; }
 // 観点の手順（開く・する・OK・出どころ）と、本文の残り
 function renderDetail(p, c) {
   const dl = el('dl');
@@ -848,7 +957,7 @@ function renderDecisionCard(x) {
   if (x.adopted && x.adopted !== x.recommendation) c.append(linked('p', 'small muted', '入れたもの: ' + x.adopted));
   if ((x.alternatives || []).length) c.append(linked('p', 'small muted', 'ほかの案: ' + x.alternatives.join(' / ')));
   appendEvaluation(x, c, 'small muted');
-  if (HOSTED) return c;
+  if (HOSTED && !turn.open) return c;
   const seg = el('div', 'seg');
   seg.append(segButton('👍 推奨でよい', 'pick', a.choice === 'recommended', () => pick(x, 'recommended')),
     segButton('🔀 別の案', 'pick', a.choice === 'alternative', () => pick(x, 'alternative')),
@@ -870,7 +979,7 @@ function renderDecisionRow(x) {
   row.append(t);
   const acts = el('div', 'acts');
   const talking = a.choice === 'comment' || a.choice === 'alternative';
-  if (!HOSTED) {
+  if (!HOSTED || turn.open) {
     acts.append(segButton('👍', 'mini', a.choice === 'recommended', () => pick(x, 'recommended')),
       segButton('💬', 'mini c', talking, () => { open.add(x.id); pick(x, 'comment'); }));
     acts.firstChild.title = '推奨でよい'; acts.childNodes[1].title = 'コメント';
@@ -878,7 +987,8 @@ function renderDecisionRow(x) {
   acts.append(button(open.has(x.id) ? '▴' : '▾', 'mini', null, () => toggle(x.id))); acts.lastChild.title = 'くわしく';
   row.append(acts);
   // 別の案・コメントの答えは、行を開いていなくても（開き直したあとでも）メモ欄を出す。くわしい中身は開いたときだけ（#3909）
-  if (open.has(x.id) || talking) {
+  const write = talking && (!HOSTED || turn.open);
+  if (open.has(x.id) || write) {
     const m = el('div', 'more');
     if (open.has(x.id)) {
       const hd = el('div', 'head'); if (x.kindLabel) hd.append(el('span', 'chip', x.kindLabel)); hd.append(refs(x)); m.append(hd);
@@ -886,8 +996,8 @@ function renderDecisionRow(x) {
       if ((x.alternatives || []).length) m.append(linked('p', 'muted', 'ほかの案: ' + x.alternatives.join(' / ')));
       appendEvaluation(x, m, 'muted');
     }
-    if (a.choice === 'alternative') m.append(alternativeInput(x, a));
-    if (talking) m.append(decisionNote(x, a));
+    if (write && a.choice === 'alternative') m.append(alternativeInput(x, a));
+    if (write) m.append(decisionNote(x, a));
     row.append(m);
   }
   return row;
@@ -976,24 +1086,49 @@ function appendDecisionTiers(app) {
     p.dataset.testid = 'release-page-hidden-ai-decisions'; app.append(p);
   }
 }
-// モニターの中の画面: だれの番か・題・見ている版 → 観点 → 決定待ち（読むだけ） → 答えを送る所への入口
+// モニターの中の画面: だれの番か・題・見ている版 → 閉じている訳の帯 → 観点と答え → 決定待ち → 気づきの欄と［答えを送る］
+const TURN_CHIP = { human: ' ask', ai: ' ai', done: ' ans' };
 function renderHosted(app, d) {
+  const over = ['done', 'waiting', 'closed'].includes(turn.key); // マージしたもの・閉じたものは、番だけを出す
   const top = el('header', 'htop'); top.dataset.testid = 'release-page-top';
-  const t = HOSTED.turn || {};
-  if (t.label) top.append(el('span', 'chip' + (t.key === 'human' ? ' ask' : ''), t.label));
+  if (turn.label) top.append(el('span', 'chip' + (TURN_CHIP[turn.tone] || ''), turn.label));
   top.append(linked('h1', null, '受け入れ確認: ' + (d.title || '')));
-  const ver = el('span', 'small muted', HOSTED.version ? '見ている版 ' + HOSTED.version : '見ている版は、いま読めません'); ver.dataset.testid = 'release-page-version'; top.append(ver);
+  if (!over) { const ver = el('span', 'small muted', HOSTED.version ? '見ている版 ' + HOSTED.version : '見ている版は、いま読めません'); ver.dataset.testid = 'release-page-version'; top.append(ver); }
+  app.append(top);
+  if (!turn.open) app.append(hostedBand());
   const links = el('div', 'links small');
-  if (d.previewUrl) links.append(link(d.previewUrl, '▶ プレビューを開く'));
+  if (d.previewUrl && !over) links.append(link(d.previewUrl, '▶ プレビューを開く'));
   if (d.prNumber) links.append(link(d.prUrl, 'topic → develop の PR #' + d.prNumber));
   if (d.trackerUrl) links.append(link(d.checkUrl || d.trackerUrl, 'トラッカー #' + d.epic));
+  app.append(links);
+  if (over) return;
   const pts = el('section', 'section'); pts.id = 'sec-points'; appendPoints(pts);
-  app.append(top, links, pts);
+  app.append(pts);
   appendDecisionTiers(app);
-  const s = el('section', 'card'); s.dataset.testid = 'release-page-answer-link';
-  s.append(el('h3', null, '答えを送る'), el('p', null, HOSTED.pageUrl ? '答えは、いまは claude.ai の確認ページで送ります。送ったら、作業机の［答えを AI に渡す］を押してください。' : '答えは、作業机の行の ⋯ の「確認の結果を書く」で送ってください。'));
-  if (HOSTED.pageUrl) { const p = el('p'); p.append(link(HOSTED.pageUrl, '確認ページを開く ↗')); s.append(p); }
-  app.append(s);
+  if (turn.open) app.append(hostedSend()); updateSend();
+}
+function hostedBand() {
+  const b = el('div', 'band ' + (turn.tone || '')); b.dataset.testid = 'release-page-band'; b.setAttribute('role', 'status');
+  b.append(linked('p', null, turn.note || ''));
+  const kept = points().filter((p) => !Number.isInteger(p.carriedFrom) && (verdictOf(p) === 'ok' || (HOSTED.kept || []).includes(p.id))).map((p) => p.id);
+  if (turn.key === 'fixing' && kept.length) b.append(el('p', null, 'よいと答えた ' + kept.join('・') + ' は、そのまま残ります。'));
+  if (hasWords() && !['done', 'closed'].includes(turn.key)) b.append(el('p', 'small', '書きかけは残しています。人間の番に戻ると、続きを書けます。'));
+  if (turn.resume) { const r = button(sending ? '送っています…' : '続きを送る', 'go', null, () => sendHosted(true)); r.disabled = sending; r.dataset.testid = 'release-page-resume-send'; b.append(r); }
+  if (notice) b.append(noticeLine());
+  return b;
+}
+function noticeLine() { const n = el('p', 'sendmsg', notice); n.dataset.testid = 'release-page-notice'; n.setAttribute('role', 'alert'); return n; }
+function hostedSend() {
+  const s = el('section', 'send'); s.dataset.testid = 'release-page-send';
+  const l = el('label', null, 'ほかに気づいたこと（観点に無いもの。任意）'); l.htmlFor = 'more';
+  const t = noteBox(ans.comment, '', (v) => { ans.comment = v; }); t.id = 'more'; s.append(l, t);
+  if (notice) s.append(noticeLine());
+  const acts = el('div', 'acts'); const b = button('答えを送る', 'go', null, () => sendHosted(false)); b.id = 'send';
+  const why = el('div', 'small muted'); why.id = 'why'; why.dataset.testid = 'release-page-why-box';
+  acts.append(b, why); s.append(acts);
+  const st = el('p', 'status'); st.id = 'status'; s.append(st);
+  if (HOSTED.pageUrl) { const p = el('p', 'small muted', 'claude.ai の確認ページでも答えられます（先に届いたほうを使います）。'); p.append(link(HOSTED.pageUrl, '確認ページを開く ↗')); s.append(p); }
+  return s;
 }
 function render() {
   renderBar();
@@ -1084,7 +1219,7 @@ document.addEventListener('keydown', onViewerKey);
 document.addEventListener('visibilitychange', onVisibility);
 { const v = document.getElementById('viewer'); if (v) v.onclick = (e) => { if (e.target === v) closeViewer(); }; }
 (async () => {
-  if (HOSTED) return;
+  if (HOSTED) { if (window.addEventListener) window.addEventListener('message', onParent); tell({ type: 'autopilot:ready', turn }); if (turn.open) tell({ type: 'autopilot:draft', patch: { round: DATA.round, event: 'open' } }); return; }
   if (!window.claude || typeof window.claude.use !== 'function' || !DATA || !DATA.answerDoc) { dbState = 'none'; render(); return; }
   try { db = await window.claude.use('db'); } catch (e) { db = null; }
   if (!db) { dbState = 'none'; render(); return; }

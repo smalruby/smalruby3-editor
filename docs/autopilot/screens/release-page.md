@@ -2,7 +2,7 @@
 
 EPIC の最後の確認で、人間がモニターの中で見比べる画面と、答えるページ（artifact）、作業机の行・予備のダイアログ。
 
-- **部品**: `templates/release-check/template.html`・`src/release-page.js`・`src/release-check-http.js`・`src/human-action.js`、
+- **部品**: `templates/release-check/template.html`・`src/release-page.js`・`src/release-check-http.js`・`src/release-review-http.js`（答えを受ける）・`src/release-turn.js`（だれの番か）・`src/release-draft.js`・`src/release-draft-io.js`（書きかけ）・`src/human-action.js`、
   モニターの中の画面は `src/release-view.js`・`src/release-view-http.js`・`src/release-shots-io.js`・`src/monitor-release-view.js`・`bin/release-shots`（`tools/autopilot/`）
 - **見た目の決まり**: [`design-system.md`](../design-system.md) の「リリース確認の確認ページ（artifact）」
 - **確認の流れ・相談の決まり**: [`../release-check.md`](../release-check.md)（何回確かめるか・マージの確かめ）と [`../consultation.md`](../consultation.md)（何を人間に相談するか）
@@ -17,7 +17,7 @@ EPIC の最後の確認を 1 枚で済ませるページ（#2474）。決まり�
 |---|---|---|
 | 確かめる | 確認ページがあるとき。モニターの中に「確認の画面」を開く | `inbox-action` |
 | ⋯ の「🖼 確認の画面を開く」・「📄 確認ページを開く」 | 確認が始まっていれば、AI が確かめ中・時間切れで区切ったあと・全部 OK のあとでも。確認ページを作れなかったときは、人間の番のあいだ「確認の画面を開く」だけが出る。確認ページは別タブ（claude.ai） | — |
-| 答えを AI に渡す | 押すとすぐ送る | `inbox-secondary` |
+| ⋯ の「✨ 確認ページの答えを AI に渡す」 | claude.ai の確認ページで答えたときだけ使う。モニターの画面で答えたら要らない | — |
 | 渡すのを取り消す | AI に渡したあと、続きが始まるまで。行の中で確かめる | `inbox-action`（行の `data-kind` は `handed`） |
 
 確認の画面（モニターの中の窓。下の「モニターの中の確認の画面」）:
@@ -27,7 +27,11 @@ EPIC の最後の確認を 1 枚で済ませるページ（#2474）。決まり�
 | 窓・作業机に戻る・claude.ai の確認ページを開く | 戻る（Esc でも）と、開いた行のボタンへ戻る | `release-view`・`release-view-close`・`release-view-page` |
 | だれの番か・題・見ている版 | 見ている版は、topic → develop の PR のいまの版 | `release-page-top`・`release-page-version` |
 | 合意した絵といまの画面 | 観点ごとに左右に並ぶ（狭い幅では上下）。押すと大きく出す | `release-page-pair`・`release-page-shot`・`release-page-viewer` |
-| 答えを送る所への入口 | 答えは、いまは claude.ai の確認ページで送る（確認ページが無いときは ⋯ の「確認の結果を書く」）。答えるボタンは、この画面には出さない | `release-page-answer-link` |
+| 閉じている理由の帯 | 人間の番でないとき。答える所は出さない | `release-page-band` |
+| よい・気になる・言葉の欄 | 人間の番のとき、観点ごと。言葉の欄は［気になる］のときだけ | `release-page-point` の中 |
+| ほかに気づいたこと・答えを送る・足りないもの | 1 回押すと AI に届く | `release-page-send`・`release-page-why-box` |
+| 断った理由 | 送れなかったとき。言葉は残る | `release-page-notice` |
+| 続きを送る | 答えは書けたが、🙋 を外すところで失敗したとき | `release-page-resume-send` |
 
 「確認の結果を書く」のダイアログ（確認ページが開けないときの予備）:
 
@@ -65,11 +69,48 @@ EPIC の最後の確認を 1 枚で済ませるページ（#2474）。決まり�
 
 ![絵を大きく出したところ](../screenshots/release-view-zoom-light.png)
 
+![答えて送る所](../screenshots/release-view-answer-light.png)
+
+![AI が直し中（答える所は閉じる）](../screenshots/release-view-fixing-light.png)
+
 - 形は確認ページと**同じテンプレート**。データに `monitor`（版・だれの番か・観点ごとの絵。`release-view.js` の `releaseViewData`）があるときだけ、
   2 枚を並べた形になる。Issue の番号・観点・絵があれば出せるので、EPIC を作らない PR でも使える。
 - モニターの上に重ねた iframe に `GET /release-check/page?issue=N` を出す。iframe に `allow-same-origin` を付けず、応答の頭の
   `Content-Security-Policy` でも外の資源・通信を止める。中の文は GitHub から来るので、モニターの合言葉と POST の口に届かせない。
 - 開いたときに GitHub を 3 回読む（会話・Issue の本文・PR の版）。本文・版が読めなくても画面は出し、読めないと書く。
+- iframe の中からは POST できない。答えは `postMessage` で親（モニター）に渡し、親が送る。親は、その iframe から来た決まった知らせだけを聞く。
+
+### だれの番か・答える所を開くか
+
+判断は `src/release-turn.js` の `answerTurn`（板の状態）と `talkTurn`（GitHub の会話）の 2 つの純粋関数だけが持つ。画面・送る口・書きかけの口・
+「答えを AI に渡す」の口が同じものを使う。CI の失敗・コンフリクトでは閉じない。
+
+送ったときの答え方（閉じているときは、どの経路でも何も書かず、理由を返す）:
+
+| 番 | モニターの画面 | 予備のダイアログ | claude.ai のページ（⋯ から渡す） |
+|---|---|---|---|
+| 人間の番 | 全部そろっていれば届く。足りなければ 409 `incomplete`（`lacking`） | 同じ | 一部だけなら書かず、足りない観点を Issue に書いて人間の番に戻す。言葉の無い［気になる］は受け取る |
+| AI が確かめ中・直し中 | 409 `ai-turn` | 409 `ai-turn` | 409 `ai-turn` |
+| AI が答えを読んでいる | 409 `ai-turn`・`already-answered` | 同じ | すでに渡している。先に届いた答えを使う |
+| 全部「よい」が届いたあと（マージ待ち） | 409 `already-answered` | 同じ | 同じ round の結果があるので書かない |
+| 本番に出た・閉じた | 409 `merged` / `closed` | 同じ | 渡せない |
+| GitHub を読めない | 502。何も書かない | 同じ | 502。何も書かない |
+
+### 書きかけと、送った答え
+
+書きかけは daemon に 1 つだけ置く。どの画面・タブで開いても同じ中身で、閉じても再起動しても残る。送るときに、見えている中身（`seen`）を
+いっしょに渡し、daemon の書きかけと違えば送らずに 409 `draft-changed` と今の中身を返す。
+
+| 何を | だれが・どこに書くか | だれが読むか | いつ消えるか |
+|---|---|---|---|
+| モニターの書きかけ | daemon（`POST /release-check/draft`）が状態の置き場の `release-drafts.json` | daemon（画面を出すとき・送るとき） | 届いたとき。Issue が終わったとき。30 日さわらなかったとき。round が進んだら言葉だけ残す |
+| claude.ai のページの答え | ページが artifact の db（`answers/round-N`） | 読むだけの worker（`autopilot-release-answer`）と release-check の worker | autopilot は消さない |
+| 結果のコメント（答えの正） | daemon が Bot で Issue に書く（`autopilot-release-review round=N`）。先に書いたものだけが残る | release-check の worker・確認の画面 | 消さない |
+| AI に渡した記録 | daemon が `release-handovers.json` | 作業机・確認の画面 | 続きの作業が終わったとき・取り消したとき |
+| 人間の作業の時刻 | daemon が `release-timing.json` | 確認ページの「めやす」 | 手元だけに残す。公開の Issue・PR には書かない |
+| 学びの下書き | daemon（人間の回の答え） | 学びのまとめ | 学びのしくみが片づける（[`../README.md`](../README.md)） |
+
+途中で失敗したとき（結果は書けたが 🙋 を外せなかったとき）は［続きを送る］を出す。押しても結果のコメントは 2 つにならない。
 
 ### 合意した絵
 
@@ -78,7 +119,7 @@ EPIC の最後の確認を 1 枚で済ませるページ（#2474）。決まり�
 - `- 合意した絵: \`human-pc.png\`` … Issue の本文の「## 合意した画面の絵」の表にある名前（`・` で区切って何枚でも）。
 - `- 見ること: <何を見ればよいか>` … 絵が無い観点で出す文。無ければ `- OK:` の文を出す。
 
-表に無い名前・見つからないファイルは、そう書いて「見ること」の文を出す。絵が無くても、確認ページで答えられる。
+表に無い名前・見つからないファイルは、そう書いて「見ること」の文を出す。絵が無くても答えられる。
 
 ### いまの画面の置き場
 
@@ -247,7 +288,7 @@ https://claude.ai/artifact/K9J96zmrMJcyTq5LuDtTrA ）。
 
 （#2687。人間と同意したモックアップの形）
 
-答えを送っても、モニターで
+この節は claude.ai の確認ページで答えたときのこと（モニターの画面で答えたら、1 回で届く）。答えを送っても、モニターで
 「確認ページの答えを AI に渡す」を押すまで AI は読まない。ページは claude.ai の中で動くので手元のモニターを起こせない。
 そこで次の操作を目立たせ、AI が受け取ったかをページに出す。
 - 送る前の確認（「送る（あとで変えられません）」の上）に、もう 1 つ操作があるという一言を注意の色で出す。
@@ -266,7 +307,8 @@ https://claude.ai/artifact/K9J96zmrMJcyTq5LuDtTrA ）。
 
 （#5614）
 
-「答えを AI に渡す」を押すと、daemon が 🙋 を外し、トラッカーに目印
+モニターの画面で［答えを送る］を押すと、daemon が結果のコメントを書いて 🙋 を外し、ここでいう「渡した」状態になる（答えを読む worker は起こさない）。
+claude.ai のページで答えて ⋯ の「確認ページの答えを AI に渡す」を押すと、daemon が 🙋 を外し、トラッカーに目印
 `<!-- autopilot-release-handover state=sent -->` のコメントを書く（届いた記録）。続きの作業が終わるまで、作業机の「AI に渡した」に
 受け取った時刻と、待っている理由を出す（人間の番の件数には数えない）。
 - **答えはすぐ Issue に書く**: 確認ページの答えは Claude でないと読めないので、読むだけの小さな worker
