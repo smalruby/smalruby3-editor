@@ -103,6 +103,12 @@ await page.route('**/classroom-groups/migrate', answer({ migrated: 0 }));
 await page.route('**/classrooms?**', (r) =>
     set === 'failed' ? r.fulfill({ status: 500, json: {} }) : answer(() => ({ classrooms: SETS[set] }))(r),
 );
+// The answer of the server to making an assignment: without the not-returned count (#6048).
+await page.route(/\/classrooms$/, (r) => {
+    if (r.request().method() !== 'POST') return r.fallback();
+    const { unreturnedCount, ...created } = row('c8', { hasAssignment: false, sortDate: iso(0), createdAt: iso(0) });
+    return answer(created)(r);
+});
 await page.route(/\/classrooms\/c\d$/, answer((r) => SETS[set].find((c) => r.request().url().endsWith(c.classroomId)) || {}));
 await page.route(/\/kick-requests/, answer({ requests: [] }));
 // c3 を右に出すと、読んだ提出の数が一覧の「返却していない」に書きもどる（#6002）ので、一覧の 3 と合わせる。
@@ -239,6 +245,22 @@ try {
             if (name === 'failed') await page.waitForSelector(tid('classroom-board-check-loading'), { state: 'detached', timeout: 20000 });
             check(`${name}: what it says`, (await has(`${CARD}-none`)) === none && (await has('classroom-board-check-unknown')) === unknown, await text(CARD));
             await shot(name);
+        }
+
+        // Right after making an assignment nobody has submitted: its count is known (#6048). An old one stays unknown.
+        for (const [name, none] of [['none', true], ['unknown', false]]) {
+            await openClass(name);
+            await page.click(tid('classroom-board-tab-classwork'));
+            await page.click(tid('classroom-board-create-menu'));
+            await page.click(tid('classroom-board-create'));
+            await page.fill(tid('classroom-board-create-name'), 'new');
+            await page.click(tid('classroom-board-create-submit'));
+            await page.waitForSelector(tid('classroom-board-open-c8'), { state: 'attached', timeout: 10000 });
+            const tagged = await page.$$eval('[data-testid*="tag-unreturned-c8"]', (els) => els.map((e) => e.textContent).join());
+            check(`${name} + a new one: no tag of not returned on it`, tagged === '', tagged);
+            await toStream();
+            await page.waitForTimeout(300);
+            check(`${name} + a new one: what it says`, (await has(`${CARD}-none`)) === none && (await has('classroom-board-check-unknown')) === !none, await text(CARD));
         }
     }
 } finally {
