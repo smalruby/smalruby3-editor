@@ -106,6 +106,10 @@ const ClassroomTeacherPanel = () => {
     const [reauthing, setReauthing] = useState(false);
     const [position, setPosition] = useState(() => loadPanelPosition() || defaultPosition(FALLBACK_SIZE));
     const panelRef = useRef(null);
+    // Where the panel goes when it fits there: the default place, or where the teacher dragged it.
+    const chosenPositionRef = useRef(position);
+    const draggedRef = useRef(false);
+    const meshShownBeforeRef = useRef(false);
 
     const classroomId = (lastSelection && lastSelection.classroomId) || null;
 
@@ -231,7 +235,12 @@ const ClassroomTeacherPanel = () => {
 
     // Keep the panel on screen once its real size is known and on resize.
     useLayoutEffect(() => {
+        // The panel is lower with the mesh (.with-mesh). If it had been moved up to fit before the mesh was
+        // read, start again from the chosen place, or it would stay over the buttons above the stage.
+        const meshAppeared = meshShown && !meshShownBeforeRef.current;
+        meshShownBeforeRef.current = meshShown;
         if (!shown || !panelRef.current) return () => {};
+        if (meshAppeared) setPosition(chosenPositionRef.current);
         const fit = () => {
             const el = panelRef.current;
             if (!el) return;
@@ -259,10 +268,18 @@ const ClassroomTeacherPanel = () => {
         meshFailed,
     ]);
 
-    const handleDrag = useCallback((e, data) => setPosition({ x: data.x, y: data.y }), []);
-    const handleDragStop = useCallback((e, data) => {
+    const handleDrag = useCallback((e, data) => {
+        if (data.deltaX || data.deltaY) draggedRef.current = true;
         setPosition({ x: data.x, y: data.y });
-        savePanelPosition({ x: data.x, y: data.y });
+    }, []);
+    // Also called for a click on the header (the refresh button too): that is not a place the teacher chose.
+    const handleDragStop = useCallback((e, data) => {
+        if (!draggedRef.current) return;
+        draggedRef.current = false;
+        const next = { x: data.x, y: data.y };
+        chosenPositionRef.current = next;
+        setPosition(next);
+        savePanelPosition(next);
     }, []);
     const handleToggleMinimize = useCallback(() => setMinimized((m) => !m), []);
     const handleClose = useCallback(() => dispatch(closeTeacherPanel()), [dispatch]);
