@@ -237,3 +237,18 @@ test('表と流れ（#6073）: 人間の作業と、状態の分からないタ�
         assert.strictEqual(m.card(n - 10).now, `子の #${n} が 人間の作業待ち（1 / 4）`);
     }
 });
+
+test('表と流れ（#6073）: ホストに頼んでいる定期のタスクは、表も「人間の作業」と言わず、流れと同じ言葉を使う', () => {
+    const host = (state, pr = null) => ({ kind: 'task', state, at: 1, movedAt: 1, findings: [], comment: null, outsideAt: 0, reread: false, pr, readUrl: null });
+    const m = words([1, 2, 3, 4].map(epicOf).concat([
+        taskOf(11, 1, { host: host('stopped') }), taskOf(12, 2, { host: host('stale') }), taskOf(13, 3, { host: host('review', 9) }),
+        // タスクでないものの言葉は変えない
+        item(14, { status: 'Blocked', waitReason: 'blocked', parent: { number: 4 }, host: { ...host('stopped'), kind: 'push' } }),
+    ]), { 11: 'asked', 12: 'asked', 13: 'asked' });
+    const expected = { 11: 'ホストの作業待ち', 12: 'ホストで止まっているかもしれません', 13: 'Approve 待ち' };
+    for (const [n, now] of Object.entries(expected)) {
+        assert.deepStrictEqual(m.table[n], ['human', '人間: ' + now], `表の #${n}`);
+        assert.strictEqual(m.card(n - 10).now, `子の #${n} が ${now}（1 / 4）`);
+    }
+    assert.deepStrictEqual(m.table[14], ['stop', '人間: 止まった']);
+});
