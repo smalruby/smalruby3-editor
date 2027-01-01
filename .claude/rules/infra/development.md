@@ -178,7 +178,7 @@ stg は**共有資源**で、`deploy-stg` ラベルを付けた PR の変更で*
 # 直近の Deploy Infra の run（push = develop、pull_request = deploy-stg ラベルの PR）
 bin/bot-gh run list --repo smalruby/smalruby3-editor \
   --workflow deploy-infra-stg.yml --limit 10 \
-  --json databaseId,event,headBranch,headSha,conclusion,createdAt
+  --json databaseId,event,headSha,conclusion,createdAt
 # どのプロジェクトを stg に出したか（ジョブ名が "[<project>] deploy stg"）
 bin/bot-gh run view <databaseId> --repo smalruby/smalruby3-editor \
   --json jobs --jq '.jobs[] | select(.name | test("deploy stg")) | [.name, .conclusion] | @tsv'

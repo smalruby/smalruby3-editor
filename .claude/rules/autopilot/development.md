@@ -38,6 +38,7 @@ paths:
 | `src/runner.js` | worker（子 claude）の起動・キー送信・watchdog ループ。blocked は `blocked-handler.js` に任せる | 判断は `phases.js` の `evaluate` / `shouldResend` / `shouldSignalCheckpoint`（純粋）と `blocked.js` に委ねる。tmux / herdr のコマンドを直接書かない |
 | `src/dev-server.js` / `src/dev-server-io.js` | 手元の dev server をコンテナで 1 つまでにする判断の**純粋関数**（引数・始めてよいか・持ち主の文） / 番人の I/O（鍵のポート・期限・プロセスグループの停止）。CLI は `bin/dev-server`（#5567） | 純粋関数の側に I/O・時計を持ち込まない（`now` と空きメモリは引数）。ほかの作業場・人間の dev server を止める判断を足さない |
 | `src/shared-browser.js` / `src/shared-browser-io.js` / `src/shared-browser-hook.js` | 画面の確かめのブラウザを使い回す判断の**純粋関数**（使い回せる起動か・人数と枚数の上限と順番） / 番人と頼み方の I/O / `chromium.launch` を替える仕込み（#5575） | 仕込みは worker の**すべての node** が読む。playwright が読まれるまで何もせず、失敗したら必ず元の動きに戻す。重い `require` を頭に足さない |
+| `src/outside-text.js` / `src/outside-text-io.js` | 外の人の文を worker に見せないための見分け（gh の引数の分け方・応答から書き手を拾う・止めた説明）の**純粋関数** / worker の `gh` の代わりに動く関所と、daemon の会話の確かめ | 純粋関数の側に I/O・時計を持ち込まない。確かめられないときに見せる側へ倒さない。関所の標準出力・標準エラー・記録に、外の人の文を出さない。worker の読み方を足したら `classifyGhCall` に当たるかをテストで確かめる |
 | `src/terminal.js` | 端末の backend（herdr / tmux）。`launch` / `snapshot` / `sendLine` / `sendKeys` / `killSession` / `listSessions` / `shutdown` を同じ形で持つ | 判断を書かない。新しい端末操作は両方の backend に足す |
 | `src/blocked.js` | blocked の画面の判定・AI 判定の読み取り・人間の答えの確認・端末設定の解釈（**純粋関数**） | I/O・時計を持ち込まない |
 | `src/blocked-handler.js` / `src/blocked-hub.js` / `src/blocked-panel.js` | 1 worker の blocked の扱い（答える・一時停止・待った時間）/ 止まっている worker の置き場と `/blocked` の HTTP / モニターの欄 | daemon・monitor への差分は呼び出しだけにする |

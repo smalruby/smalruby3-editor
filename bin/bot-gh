@@ -25,4 +25,9 @@ EOF
   exit 1
 fi
 
+# autopilot の worker では、PATH が作り直されていても、外の人の文を見せない関所を通す（docs/autopilot/outside-text.md）
+gate="${AUTOPILOT_TOOLS:-}/bin/gate/gh"
+if [[ -n "${AUTOPILOT_GATE_REPO:-}" && -x "${gate}" ]]; then
+  GH_TOKEN="${token}" exec "${gate}" "$@"
+fi
 GH_TOKEN="${token}" exec gh "$@"
