@@ -4,6 +4,7 @@
 //   - 探しているあいだは、ジャンルの段と一緒に消えて戻る。同じタブで記録が変われば、その場で出る。
 //   - ジャンルの段とほかのものの場所・大きさが、知らせの無い版と同じ。BEFORE=<その版の URL> と比べる
 //     （無ければ、同じ版で知らせを消したときと比べる）。
+//     BEFORE のプレビューは、その PR がマージされると消える（開けないと、エディタを待つ所で時間切れになる）。
 //   - 押すと新しいタブで案内が開き、元のタブの表の位置と作品は変わらない。
 // 3 つの部分（出る条件・日本語の場所・にほんごの場所）を、別々の画面で同時に進める（画面は 3 枚まで）。
 // クラスの課題だけのレッスン表は、単体テスト（lessons-library.test.jsx）で確かめる。
@@ -107,7 +108,6 @@ const makeScreen = async () => {
                     gap: r ? Math.round(r.left - Math.max(...links.map((x) => x.right))) : null,
                     right: r ? Math.round(innerWidth - r.right) : null,
                     height: r ? Math.round(r.height) : null,
-
                     linkLines: new Set(links.map((x) => Math.round(x.top))).size,
                     rowBottom: document.querySelector(content).getBoundingClientRect().top,
                 };
