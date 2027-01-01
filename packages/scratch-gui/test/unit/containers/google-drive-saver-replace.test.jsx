@@ -390,6 +390,29 @@ describe('GoogleDriveSaverHOC: never writes another project (#5854)', () => {
             expect(await autoSave()).toEqual([SAVE_FAILED]);
         });
 
+        test('is shown once more after the late save of the project before closed it', async () => {
+            const sending = deferred();
+            googleDriveAPI.updateFile.mockReturnValueOnce(sending.promise);
+            await edit();
+            await act(async () => {
+                await saveBeforeReplace(vm);
+            });
+            act(() => {
+                replaceWith('B');
+                store.dispatch(setGoogleDriveFile('file-b', 'b.sb3', null));
+            });
+            await wait(2000); // 読み込みの直後の変化は、変更として数えない
+            failWith(500);
+            await edit();
+            await wait(AUTO_SAVE_MS);
+            expect(alertIds()).toEqual([SAVE_FAILED]);
+            sending.resolve({});
+            await settle();
+            expect(alertIds()).toEqual([]);
+            expect(await autoSave()).toEqual([SAVE_FAILED]);
+            expect(await autoSave()).toEqual([]);
+        });
+
         test('is not shown again after the screen is made again (mobile <-> desktop)', async () => {
             failWith(500);
             await autoSave();

@@ -1238,6 +1238,7 @@ test/unit/lib/lessons/published-courses.json
 !test/unit/lib/calculate-popup-position-regression.test.js
 !test/unit/lib/furigana-annotator-perf.test.js
 !test/unit/lib/furigana-annotator.test.js
+!test/unit/lib/error-notices.test.js
 !test/unit/lib/google-auth-error.test.js
 !test/unit/lib/google-drive-alerts.test.jsx
 !test/unit/lib/google-admin-request.test.js

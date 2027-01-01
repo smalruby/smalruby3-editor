@@ -56,6 +56,8 @@ notices.recovered({ scope: `${generation}:${fileId}` });
 - 部品が作り直される（スマホと PC の画面の切りかえ）・同じ部品が 2 つあるときは、`ErrorNotices` を部品の外（VM ごとなど）に置く
   （手本: `containers/google-drive-saver-hoc.jsx`）。
 - **成功したところで、必ず `recovered` を呼ぶ**。忘れると、次の失敗が伝わらない。
+- **お知らせをプログラムで閉じるところでも `recovered` を呼ぶ**。閉じたのに覚えたままだと、まだ直っていない失敗が伝わらない。
+  どの成功でもお知らせを閉じるなら、`scope` を渡さずに呼ぶ（全部忘れる）。
 
 使わなくてよい場合:
 

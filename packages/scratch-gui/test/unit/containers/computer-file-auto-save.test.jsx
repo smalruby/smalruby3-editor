@@ -218,8 +218,6 @@ describe('ComputerFileAutoSave', () => {
         expect(shownAlertIds(store)).toEqual(['computerFileAutoSaveFailed']);
     });
 
-    // #3664: 変換のあいだに作品が差しかわると書かずに終わる。apply しないので、変換のロックを外して
-    // おかないと、あとの変換（タブを離れる・緑の旗・保存・提出）がページを読み込み直すまで待ち続ける。
     test('#5953: a write that goes on failing is told once; a save that fails after one went through is told again', async () => {
         targetCodeToBlocks.mockResolvedValue({ result: true, errors: [], apply: jest.fn(async () => {}) });
         const open = handle.createWritable.getMockImplementation();
@@ -251,6 +249,8 @@ describe('ComputerFileAutoSave', () => {
         expect(await autoSave()).toEqual([]);
     });
 
+    // #3664: 変換のあいだに作品が差しかわると書かずに終わる。apply しないので、変換のロックを外して
+    // おかないと、あとの変換（タブを離れる・緑の旗・保存・提出）がページを読み込み直すまで待ち続ける。
     test('#3664: a save that ends stale without applying lets the next conversion go on', async () => {
         let otherTargetCodeToBlocks;
         const Probe = (props) => {

@@ -34,8 +34,9 @@ class ErrorNotices {
      * 直った（うまくいった）。次に失敗したら、また 1 回知らせる。
      * @param {object} [options] - 直ったもの。
      * @param {?string} [options.scope] - failed に渡すものと同じ。いま覚えているものと違えば、何もしない（遅れて届いた、前の作品の結果）。
+     *   渡さなければ、全部忘れる（どの成功でも、出ているお知らせを閉じるとき。閉じたのに覚えたままだと、次の失敗が伝わらない）。
      */
-    recovered({ scope = null } = {}) {
+    recovered({ scope = this.scope } = {}) {
         if (scope === this.scope) this.told.clear();
     }
 }

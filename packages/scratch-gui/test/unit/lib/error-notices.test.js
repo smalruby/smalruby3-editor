@@ -42,6 +42,13 @@ describe('ErrorNotices', () => {
         expect(show).toHaveBeenCalledTimes(1);
     });
 
+    test('a recovery without a scope forgets what was told, whatever it was about', () => {
+        notices.failed('saveFailed', { scope: 'b', show });
+        notices.recovered();
+        notices.failed('saveFailed', { scope: 'b', show });
+        expect(show).toHaveBeenCalledTimes(2);
+    });
+
     test('an error of what the user did is told every time, and then not repeated by the automatic one', () => {
         notices.failed('saveFailed', { byUser: true, show });
         notices.failed('saveFailed', { byUser: true, show });

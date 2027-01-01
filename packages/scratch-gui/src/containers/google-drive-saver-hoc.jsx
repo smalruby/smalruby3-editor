@@ -263,6 +263,17 @@ const GoogleDriveSaverHOC = function (WrappedComponent, { forMobileGui = false }
         }
 
         /**
+         * A save went through: close the alerts of the failed ones, and forget
+         * that they were told. It may be a late save of the project before, and
+         * its success closes the alert of this one too, so forget them all:
+         * the next failure is told again (#5953).
+         */
+        closeSaveAlerts() {
+            driveWritesOf(this.props.vm).notices.recovered();
+            this.props.onCloseGoogleDriveSaveAlerts();
+        }
+
+        /**
          * Perform save to Google Drive and update UI
          * @param {string} fileId - Google Drive file ID
          * @param {string} fileName - File name
@@ -286,8 +297,7 @@ const GoogleDriveSaverHOC = function (WrappedComponent, { forMobileGui = false }
 
             // Update existing file in Google Drive
             await this.sendFile(fileId, fileName, content);
-            driveWritesOf(this.props.vm).notices.recovered({ scope: noticeScope(decided.mark, fileId) });
-            this.props.onCloseGoogleDriveSaveAlerts();
+            this.closeSaveAlerts();
 
             // Mark project as unchanged after successful save, unless it was
             // changed while uploading (#3754)
@@ -560,10 +570,10 @@ const GoogleDriveSaverHOC = function (WrappedComponent, { forMobileGui = false }
             const content = captureContent(this.props.saveProjectSb3);
             // A save that has not been sent yet holds older data
             writes.moves += 1;
-            this.sendCaptured({ content, copying, file, mark: decided.mark, sending: writes.sending });
+            this.sendCaptured({ content, copying, file, sending: writes.sending });
         }
 
-        async sendCaptured({ content, copying, file, mark, sending }) {
+        async sendCaptured({ content, copying, file, sending }) {
             try {
                 const data = await content;
                 // Changes made while a copy is uploaded belong to the copy
@@ -575,8 +585,7 @@ const GoogleDriveSaverHOC = function (WrappedComponent, { forMobileGui = false }
                     new Promise((resolve) => setTimeout(resolve, MAX_SENDING_WAIT_MS)),
                 ]);
                 await this.sendFile(target.fileId, target.fileName, data);
-                driveWritesOf(this.props.vm).notices.recovered({ scope: noticeScope(mark, target.fileId) });
-                this.props.onCloseGoogleDriveSaveAlerts();
+                this.closeSaveAlerts();
             } catch (error) {
                 log.error('Failed to save project to Google Drive before the move:', error);
                 this.props.onShowGoogleDriveAlert(GOOGLE_DRIVE_ALERT.SAVE_FAILED);
@@ -638,7 +647,7 @@ const GoogleDriveSaverHOC = function (WrappedComponent, { forMobileGui = false }
                 // Upload to Google Drive
                 const response = await googleDriveAPI.uploadFile(filename, content, folderId);
                 endCopy({ fileId: response.id, fileName: filename });
-                this.props.onCloseGoogleDriveSaveAlerts();
+                this.closeSaveAlerts();
 
                 // Another project loaded while uploading is not in the copy:
                 // connecting it to the copy would make the auto-save overwrite
