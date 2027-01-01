@@ -65,7 +65,9 @@ const browser = await chromium.launch({ headless: process.env.HEADLESS !== 'fals
 const context = await browser.newContext({ viewport: VIEWPORTS[0], locale: 'ja-JP' });
 const page = await context.newPage();
 page.on('pageerror', (e) => check(false, 'ページのエラーが無い', e.message));
-await page.clock.install();
+// きょう（日本時間）の正午から始める。「メッシュを使った」印は日付ごとなので、0 時の前に流すと、進めた時計が日をまたいで落ちる
+const today = new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
+await page.clock.install({ time: new Date(`${today}T12:00:00+09:00`) });
 
 await page.route('**/graphql', (route) => {
     const request = route.request();
@@ -90,7 +92,13 @@ await page.route(`${API}/**`, (route) => {
     }
     if (path === '/notifications') return json(route, { notifications: [], unreadCount: 0 });
     if (path === '/kick-requests/pending') return json(route, { requests: [] });
-    if (/\/members$/.test(path)) return json(route, { members: [] });
+    if (/\/members$/.test(path)) {
+        const members = range(1, SEATS).map((seatNumber) => ({
+            seatNumber, memberId: `seat-${String(seatNumber).padStart(2, '0')}`, displayName: `生徒${seatNumber}`, role: 'student',
+            joinedAt: iso(Date.now()), lastActiveAt: iso(Date.now()),
+        }));
+        return json(route, { members, studentCount: SEATS });
+    }
     if (/\/submissions$/.test(path)) return json(route, { submissions: [] });
     const one = classrooms.find((c) => path === `/classrooms/${c.classroomId}`);
     return json(route, one || {});
