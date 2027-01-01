@@ -7473,6 +7473,20 @@ $seat-tile-min: 36px;
     padding: 0.05rem 0.1875rem;
 }
 
+/* 「共有おすすめ」は文字が長いので、入りきらなければ「共…」まで縮めて 1 段に収める（#6058。全文は title と右の枠）。
+   最小の幅から始め、空きは「保存期限 → 共有おすすめ → 数の札 → 名前」の順に使う（伸びる割合の差で順を決める）。
+   数の札より先にするのは、入らない数の札（「…」）が空きを取り、どちらも読めなくなるのを防ぐため。ほかの印は縮めない。
+   「いま N 人」だけは短くて入るので、共有おすすめより先（.board-row-tag-now-first）。 */
+.board-row-in-list .board-row-main > .board-row-share-suggested {
+    flex: 100000 1 0;
+    min-width: 1.75rem;
+    max-width: max-content;
+    box-sizing: border-box;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 .board-row-in-list .board-row-trailing {
     gap: 0.375rem;
 }
@@ -7485,10 +7499,36 @@ $seat-tile-min: 36px;
     grid-auto-columns: max-content;
     grid-auto-flow: column;
     align-items: center;
-    flex: 1000 1 0;
+    flex: 10000000 1 0;
     gap: 0.25rem;
     min-width: min-content;
     max-width: max-content;
+}
+
+/* 「第 N 時」と、「今日の課題」か「レッスン」も並ぶ行では、札の全文はどうしても入らない。札に空きを取られないよう、先に使う。 */
+.board-row-in-list .board-row-main > .board-row-standard-mark ~ .board-row-current-mark ~ .board-row-share-suggested,
+.board-row-in-list .board-row-main > .board-row-standard-mark ~ .board-row-lesson-mark ~ .board-row-share-suggested {
+    flex-grow: 1000000000;
+}
+
+/* 期限が近い・「共有おすすめ」・授業日が未定の 3 つがそろう行（#6058）。英語の「Undecided」は長いので、「⚠ …」と並べても
+   入らないときだけ「Un…」まで縮める（全文は title）。空きは、授業日が全文になってから札が使う。 */
+.board-row-in-list .board-row-trailing-undecided {
+    display: inline-flex;
+    min-width: 4.25rem;
+}
+
+.board-row-trailing-undecided .board-row-expiry-slot {
+    flex: 1 0 2.25rem;
+}
+
+.board-row-in-list .board-row-trailing-undecided .board-row-meta {
+    display: block;
+    flex: 0 1 auto;
+    min-width: 1.75rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 /* 期限が近い札の場所。1 段に収め、札が入らなければ「⚠ …」の短い札だけを見せる（全文は title）。
@@ -7565,6 +7605,11 @@ $seat-tile-min: 36px;
     overflow: hidden;
 }
 
+/* 授業中に見る「いま N 人」は、「共有おすすめ」を縮めてでも見せる（#6058）。 */
+.board-row-in-list .board-row-tag-now-first {
+    flex-grow: 10000000;
+}
+
 .board-row-tag::before {
     content: '…';
     flex: none;
@@ -7592,12 +7637,20 @@ $seat-tile-min: 36px;
     overflow: hidden;
 }
 
+/* 題と印が 1 段に入らなければ、印が下の段へ回る。題を縮めると、狭い幅や大きい文字で題が縦に伸び、
+   下のボタンが画面の外へ出る（#6058）。 */
 .board-pane-heading {
     flex: none;
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 0.5rem;
+    gap: 0.25rem 0.9rem;
     padding: 0.75rem 1rem 0.5rem;
+}
+
+.board-pane-heading > .board-row-current-mark,
+.board-pane-heading > .board-row-share-suggested {
+    margin-left: 0;
 }
 
 .board-pane-title {

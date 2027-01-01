@@ -311,6 +311,28 @@ describe('one tag on a row (B3)', () => {
         );
     });
 
+    test('「Sharing recommended」 can shrink on the row: its title and the right say the whole text (#6058)', async () => {
+        await renderBoard({
+            classrooms: [classroom('c1', { recommendedForSharing: true, sortDate: iso(0) }), classroom('c2')],
+        });
+        const mark = byTestId('classroom-board-share-suggested-c1');
+        expect(mark.textContent).toBe('Sharing recommended');
+        expect(mark.title).toBe('Sharing recommended');
+        expect(byTestId('classroom-board-pane-share-suggested').textContent).toBe('Sharing recommended');
+        press('c2');
+        expect(byTestId('classroom-board-pane-share-suggested')).not.toBeInTheDocument();
+    });
+
+    test('「Undecided」 has its whole text in the title only where it can shrink (#6058)', async () => {
+        const undecided = { expiresAt: iso(5), lessonDateUndecided: true };
+        await renderBoard({
+            classrooms: [classroom('c1', { ...undecided, recommendedForSharing: true }), classroom('c2', undecided)],
+        });
+        const date = (id) => byTestId(`classroom-board-row-date-undecided-${id}`);
+        expect(date('c1').title).toBe('Undecided');
+        expect(date('c2')).not.toHaveAttribute('title');
+    });
+
     test('on the right, a not-returned count that nobody knows is "-", never nothing or 0', async () => {
         await renderBoard({
             classrooms: [classroom('c1', { unreturnedCount: undefined })],
