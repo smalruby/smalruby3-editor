@@ -6,6 +6,17 @@ import { IntlProvider } from 'react-intl';
 import { resetStandardIndexCache } from '../../../src/containers/use-standard-source.js';
 import TeacherAssignmentBoard from '../../helpers/teacher-board-with-tabs.jsx';
 import TeacherEscapeScope, { pressEscape } from '../../helpers/teacher-escape-scope.jsx';
+import mockWindowWidth from '../../helpers/window-width.js';
+
+// Rows open in place only on a narrow window (#6002); the wide one is in teacher-assignment-board-list-detail.
+let windowWidth = null;
+const narrowWindow = () => {
+    windowWidth = mockWindowWidth(1000);
+};
+afterEach(() => {
+    if (windowWidth) windowWidth.restore();
+    windowWidth = null;
+});
 
 const classroom = (over = {}) => ({
     classroomId: 'c1',
@@ -1034,6 +1045,8 @@ describe('TeacherAssignmentBoard — topic sections (B6)', () => {
 });
 
 describe('TeacherAssignmentBoard — rows open in place (B3・B7)', () => {
+    beforeEach(narrowWindow);
+
     const summary = { submitted: 3, joined: 5, joinedToday: 5, capacity: 30, descriptionLine: 'ねこを10歩動かそう' };
 
     test('the closed row shows the name and a labelled lesson date only', () => {
@@ -1429,6 +1442,8 @@ describe('TeacherAssignmentBoard — 「確かめること」 on the stream (#60
 });
 
 describe('TeacherAssignmentBoard — count tags on the rows (#1960)', () => {
+    beforeEach(narrowWindow);
+
     test('a closed row shows only the not-returned count from the list', () => {
         renderBoard({
             classrooms: [classroom({ unreturnedCount: 3 }), classroom({ classroomId: 'c2', unreturnedCount: 0 })],
@@ -1566,6 +1581,8 @@ describe('TeacherAssignmentBoard — みんなの課題 (#2789)', () => {
 });
 
 describe('TeacherAssignmentBoard — the open row is kept while class management is hidden (#3254)', () => {
+    beforeEach(narrowWindow);
+
     const summary = { submitted: 3, joined: 5, joinedToday: 5, capacity: 30, descriptionLine: 'ねこを10歩動かそう' };
 
     test('hiding and showing again opens the same row, with the counts already read', async () => {
@@ -1623,16 +1640,17 @@ describe('TeacherAssignmentBoard — the open row is kept while class management
         expect(byTestId('classroom-board-row-toggle-c1').getAttribute('aria-expanded')).toBe('false');
     });
 
-    test('leaving the board while shown (an assignment, the class list) forgets the row', async () => {
+    test('coming back from another screen of the class opens the same row, and reads its counts again (#6002)', async () => {
         const rowMemory = { hidden: false, rows: null };
         const props = { ...defaultProps(), onLoadAssignmentSummary: jest.fn().mockResolvedValue(summary) };
         const first = renderBoard({ ...props, rowMemory });
         openRow('c1');
         await waitFor(() => expect(byTestId('classroom-board-row-counts-c1').textContent).toContain('3'));
         first.unmount();
-        expect(rowMemory.rows).toBe(null);
         renderStream({ ...props, initialTab: 'classwork', rowMemory });
-        expect(byTestId('classroom-board-row-toggle-c1').getAttribute('aria-expanded')).toBe('false');
+        expect(byTestId('classroom-board-row-toggle-c1').getAttribute('aria-expanded')).toBe('true');
+        expect(props.onLoadAssignmentSummary).toHaveBeenCalledTimes(2);
+        await act(async () => {});
     });
 
     test('another class does not open the row kept for the first one', async () => {
@@ -1894,6 +1912,7 @@ describe("TeacherAssignmentBoard — today's assignment and［いまの様子］
     });
 
     test('［授業］reads the counts of the rows students have open, without opening them (#3849)', async () => {
+        narrowWindow();
         // Today's assignment is pinned to c2 so that the row students have open (c1) is not
         // also today's one by its lesson date, whatever the date the test runs on.
         const classrooms = [
@@ -1919,6 +1938,7 @@ describe("TeacherAssignmentBoard — today's assignment and［いまの様子］
     });
 
     test("［授業］also reads today's assignment, where students move to (#3849)", async () => {
+        narrowWindow();
         const onLoadGroupPresence = jest.fn().mockResolvedValue([]);
         const onLoadAssignmentSummary = jest
             .fn()
@@ -2150,6 +2170,8 @@ describe('TeacherAssignmentBoard — 標準課題 (#3036)', () => {
     });
 
     describe('the first one made is opened on［授業］ (#6000)', () => {
+        beforeEach(narrowWindow);
+
         const scrolled = jest.fn();
         beforeEach(() => {
             scrolled.mockReset();
@@ -2980,6 +3002,7 @@ describe('TeacherAssignmentBoard — a following week (#5489)', () => {
     });
 
     test("today's assignment counts those who entered today, on the card and on its row", async () => {
+        narrowWindow();
         const onLoadAssignmentSummary = jest
             .fn()
             .mockResolvedValue({ joined: 28, joinedToday: 3, capacity: 30, submitted: 12 });
@@ -2997,6 +3020,7 @@ describe('TeacherAssignmentBoard — a following week (#5489)', () => {
     });
 
     test('left open until another day: coming back reads who entered that day, on both tabs', async () => {
+        narrowWindow();
         const counts = { joined: 28, joinedToday: 28, capacity: 30, submitted: 12 };
         const onLoadAssignmentSummary = jest.fn().mockResolvedValue(counts);
         const onLoadGroupPresence = jest.fn().mockResolvedValue([]);

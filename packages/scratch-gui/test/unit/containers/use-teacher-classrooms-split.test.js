@@ -64,6 +64,7 @@ describe('fetchAssignmentRowSummary (#1301)', () => {
             submitted: 1,
             joined: 2,
             joinedToday: 0,
+            unreturned: 1,
             capacity: 30,
             descriptionLine: '説明の1行目',
         });

@@ -344,7 +344,7 @@ const ClassroomTeacherModal = ({
         [selectedGroupId],
     );
     // Leaving the class (the class list clears selectedGroup) forgets the tab, and the assignment chosen on
-    //［授業］(kept through the other screens of the class, #6002).
+    // ［授業］(kept through the other screens of the class, #6002).
     useEffect(() => {
         if (selectedGroupId) return;
         setBoardTab({ groupId: null, tab: 'stream', openId: null });

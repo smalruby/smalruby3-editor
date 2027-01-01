@@ -625,9 +625,7 @@ const useTeacherClassrooms = ({
                 const { unreturned } = summary;
                 const isOld = (c) => c.classroomId === classroom.classroomId && c.unreturnedCount !== unreturned;
                 setClassrooms((prev) =>
-                    prev.some(isOld)
-                        ? prev.map((c) => (isOld(c) ? { ...c, unreturnedCount: unreturned } : c))
-                        : prev,
+                    prev.some(isOld) ? prev.map((c) => (isOld(c) ? { ...c, unreturnedCount: unreturned } : c)) : prev,
                 );
             }
             return summary;
