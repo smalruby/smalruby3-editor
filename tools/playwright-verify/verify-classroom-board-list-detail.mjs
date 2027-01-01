@@ -385,7 +385,7 @@ const measureUnit = () => {
                 title: slot?.title,
                 top: Math.round(box(shown).top - row.top),
                 width: Math.round(box(shown).width),
-                whole: whole(shown) && (!slot || box(shown).right <= box(slot).right + 0.5),
+                whole: whole(shown) && (!slot || Math.abs(box(part('row-date')).left - box(slot).right) <= 8) && (!slot || box(shown).right <= box(slot).right + 0.5),
                 // 近い期限の札は、入らなければ「⚠ …」。文字は全部見えるか、全部隠れるかのどちらか。
                 text: shown === expiry ? 'text' : '…',
             },

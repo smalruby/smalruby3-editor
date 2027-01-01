@@ -89,6 +89,9 @@ describe('classroom-modal.css — the row of the classwork list (#4627)', () => 
         );
         expect(Number(shrink)).toBeGreaterThan(0);
         expect(basis).toBe(slot['min-width']);
+        // 右へ寄せ、授業日との間を空けない（「保存期限切れ」と同じ位置）。
+        expect(slot['margin-left']).toBe('auto');
+        expect(declsOf('.board-row-expiry-slot + .board-row-trailing')['margin-left']).toBe('0');
         // 札は途中で切らない: 入らなければ次の行へ回って隠れ、短い札だけが残る。
         expect(slot['flex-wrap']).toBe('wrap');
         expect(slot.overflow).toBe('hidden');

@@ -7473,7 +7473,13 @@ $seat-tile-min: 36px;
     min-width: 2.625rem;
     max-width: max-content;
     height: 1.25rem;
+    margin-left: auto;
     overflow: hidden;
+}
+
+/* 「保存期限切れ」と同じく、授業日のすぐ前に置く。 */
+.board-row-expiry-slot + .board-row-trailing {
+    margin-left: 0;
 }
 
 .board-row-expiry-slot .board-row-expiry-mark,
