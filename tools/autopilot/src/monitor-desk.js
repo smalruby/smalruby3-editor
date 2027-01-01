@@ -128,7 +128,7 @@ function deskWords(w, it) {
     if (it.status === 'Review' && w.act === 'open' && w.kind === 'check' && !w.reminder && !w.epicPhase && pr) r.now = 'PR #' + pr.number + ' の Approve 待ち';
     if (w.kind === 'go' && it.status === 'Sprint Backlog' && !w.epicPhase && !w.reminder) {
         r.now = '始めてよいかの返事待ち';
-        r.button = '始めてもらう';
+        if (it.kind !== 'EPIC') r.button = '始めてもらう'; // EPIC は「分解を始めてもらう」のまま（#6067）
     }
     if (w.epicPhase === 'final-check' && w.act === 'open' && w.secondary) {
         const sub = it.subIssues || {};
