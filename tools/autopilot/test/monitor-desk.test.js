@@ -120,6 +120,14 @@ test('D20: 札の言葉', () => {
     assert.strictEqual(of(6).now, '子は全部済み（2/2）。確認ページを見て答える');
 });
 
+test('M13・D37: EPIC でないものに「小さなタスク」、EPIC の子に「EPIC の子」。Issue の子は小さなタスク', () => {
+    const by = { 1: item(1, { kind: 'EPIC' }), 2: item(2, { parent: { number: 1 } }), 3: item(3, { parent: { number: 2 } }), 4: item(4) };
+    assert.deepStrictEqual([1, 2, 3, 4].map((n) => deskSize(by[n], by).key), ['epic', 'kid', 'small', 'small']);
+    assert.strictEqual(deskSize(by[2], by).parent, 1);
+    // 板に無い親は、EPIC とみなす（閉じた Issue の子を小さなタスクと言い切れない）
+    assert.strictEqual(deskSize(item(5, { parent: { number: 99 } }), by).key, 'kid');
+});
+
 test('D20: 札が「返事」の行は、一文でも「返事」と言う（前の名前「ゴーサイン」を出さない・#6061）', () => {
     const epic = (issue, aiStatus, o) => item(issue, { kind: 'EPIC', status: 'In Progress', aiStatus, hasAgreement: true, ...o });
     const all = [
@@ -138,14 +146,6 @@ test('D20: 札が「返事」の行は、一文でも「返事」と言う（前
         assert.match(r.now, /返事/, `#${r.issue}`);
         assert.doesNotMatch(r.now, /ゴーサイン/, `#${r.issue}`);
     }
-});
-
-test('M13・D37: EPIC でないものに「小さなタスク」、EPIC の子に「EPIC の子」。Issue の子は小さなタスク', () => {
-    const by = { 1: item(1, { kind: 'EPIC' }), 2: item(2, { parent: { number: 1 } }), 3: item(3, { parent: { number: 2 } }), 4: item(4) };
-    assert.deepStrictEqual([1, 2, 3, 4].map((n) => deskSize(by[n], by).key), ['epic', 'kid', 'small', 'small']);
-    assert.strictEqual(deskSize(by[2], by).parent, 1);
-    // 板に無い親は、EPIC とみなす（閉じた Issue の子を小さなタスクと言い切れない）
-    assert.strictEqual(deskSize(item(5, { parent: { number: 99 } }), by).key, 'kid');
 });
 
 test('M11: いまある行の種類が全部残る（質問・頼み・学び・コンフリクト・答えを渡す・渡したあと・任せる前の EPIC・続き・始めてもらえる）', () => {

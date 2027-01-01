@@ -472,7 +472,7 @@ function forYouModel(board, opts) {
     const SECTIONS = [
         { kind: 'check', verb: '確かめる', why: 'できたものを、プレビューや PR で見て OK / NG を返す' },
         { kind: 'answer', verb: '答える', why: 'AI の質問・相談への答えを待っている' },
-        { kind: 'go', verb: 'ゴーサインを出す', why: '作業の中身は決まっている。始めてよいかだけを決める' },
+        { kind: 'go', verb: '返事をする', why: '作業の中身は決まっている。始めてよいかだけを決める' },
         { kind: 'decompose', verb: '分解を始めるか決める', why: 'まだ分けていない EPIC。始めると AI が sub-issue に分ける' },
         { kind: 'hand', verb: '人間の作業', why: 'AI にはできない作業。済んだら閉じる' },
         { kind: 'handed', verb: 'AI に渡した', why: '答えは届いている。AI が続きを始めるまでは取り消せる' },
