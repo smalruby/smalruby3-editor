@@ -1402,6 +1402,12 @@ describe('TeacherAssignmentBoard — 「確かめること」 on the stream (#60
         expect(byTestId('classroom-board-check-loading')).toBeInTheDocument();
     });
 
+    test('a list that could not be read is unknown, not nothing to check', () => {
+        renderStream({ classrooms: [], classroomsListed: false });
+        expect(byTestId('classroom-board-retention-card-none')).not.toBeInTheDocument();
+        expect(byTestId('classroom-board-check-unknown')).toBeInTheDocument();
+    });
+
     test.each([
         ['wide: the class and the checks on the left', false, ['stream-band', 'retention-card', 'current', 'stream']],
         ["narrow: one column, today's assignment on top", true, ['current', 'stream-band', 'retention-card', 'stream']],

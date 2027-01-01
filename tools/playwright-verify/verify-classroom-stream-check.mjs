@@ -57,6 +57,7 @@ const SETS = {
     unknown: [row('c1', { sortDate: iso(0) }), row('c2', { unreturnedCount: undefined })],
     undecided: [row('c1', { lessonDateUndecided: true, assignmentName: LONG })],
     empty: [],
+    failed: [], // the list answers 500
     expired: [row('c1', { expiresAt: iso(-1) })],
     previous: [row('c1', { sortDate: iso(-2) })],
     next: [row('c1', { sortDate: iso(-7) }), row('c2', { lessonDateUndecided: true })],
@@ -99,7 +100,9 @@ await page.route('**/classroom-groups', answer(() => ({
     ],
 })));
 await page.route('**/classroom-groups/migrate', answer({ migrated: 0 }));
-await page.route('**/classrooms?**', answer(() => ({ classrooms: SETS[set] })));
+await page.route('**/classrooms?**', (r) =>
+    set === 'failed' ? r.fulfill({ status: 500, json: {} }) : answer(() => ({ classrooms: SETS[set] }))(r),
+);
 await page.route(/\/classrooms\/c\d$/, answer((r) => SETS[set].find((c) => r.request().url().endsWith(c.classroomId)) || {}));
 await page.route(/\/kick-requests/, answer({ requests: [] }));
 await page.route(/\/classrooms\/c\d\/members$/, answer({ members: [] }));
@@ -224,8 +227,10 @@ try {
         await page.waitForSelector(tid('classroom-board-open-c2'));
         check('✕ comes back to［授業］with that row open', (await page.getAttribute(tid('classroom-board-tab-classwork'), 'aria-selected')) === 'true');
 
-        for (const [name, none, unknown] of [['none', true, false], ['unknown', false, true], ['undecided', true, false], ['empty', true, false]]) {
+        for (const [name, none, unknown] of [['none', true, false], ['unknown', false, true], ['undecided', true, false], ['empty', true, false], ['failed', false, true]]) {
             await openClass(name);
+            // A failed list is asked for again a few times before it is given up.
+            if (name === 'failed') await page.waitForSelector(tid('classroom-board-check-loading'), { state: 'detached', timeout: 20000 });
             check(`${name}: what it says`, (await has(`${CARD}-none`)) === none && (await has('classroom-board-check-unknown')) === unknown, await text(CARD));
             await shot(name);
         }

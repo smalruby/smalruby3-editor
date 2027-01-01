@@ -125,6 +125,7 @@ const ClassroomTeacherModal = ({
         phase,
         classrooms,
         classroomsLoaded,
+        classroomsListed,
         archivedClassrooms,
         onRestoreClassroom,
         selectedClassroom,
@@ -880,6 +881,7 @@ const ClassroomTeacherModal = ({
                         allGroups={groups || []}
                         archivedClassrooms={scopedArchivedClassrooms}
                         classrooms={scopedClassrooms}
+                        classroomsListed={classroomsListed !== false}
                         classroomsLoaded={classroomsLoaded !== false}
                         classWork={classWork}
                         downloadProgress={downloadProgress}

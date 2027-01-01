@@ -1828,6 +1828,7 @@ const TeacherAssignmentBoard = ({
     archivedClassrooms,
     classrooms,
     classWork = NO_CLASS_WORK,
+    classroomsListed = true,
     classroomsLoaded = true,
     downloadProgress,
     error,
@@ -2598,7 +2599,8 @@ const TeacherAssignmentBoard = ({
         );
         const checkCard = (
             <ClassCheckCard
-                check={check}
+                // 一覧を読めなかったときは、数が分からないので「ありません」と言わない。
+                check={classroomsLoaded && !classroomsListed ? { ...check, hasUnknown: true } : check}
                 loading={!classroomsLoaded}
                 standardNumbers={standardMarks}
                 onOpenExpiring={handleOpenRetentionEntry}
@@ -3340,6 +3342,8 @@ TeacherAssignmentBoard.propTypes = {
     archivedClassrooms: PropTypes.arrayOf(PropTypes.object),
     /** The assignment list has arrived (#3572). Until then the loading shape, not 「まだ課題がありません」. */
     classroomsLoaded: PropTypes.bool,
+    /** The list was read. False with `classroomsLoaded` means it failed: nothing is known about the assignments. */
+    classroomsListed: PropTypes.bool,
     classrooms: PropTypes.arrayOf(PropTypes.object).isRequired,
     /** Making the standard assignments / archiving the class (`useClassWork`), kept by the container. */
     classWork: PropTypes.shape({
