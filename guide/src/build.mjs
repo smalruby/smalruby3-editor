@@ -110,7 +110,7 @@ const BOOK_STYLE = `
 `;
 
 // The parts of a page that starts a lesson only (the agreed mockup of #5970: the button next to the picture of the
-// lesson, both seen without scrolling on a Chromebook, 1024x600). Not made for phones: the lessons do not open there
+// lesson, both seen without scrolling on a Chromebook, 1024x600). Not made for phones: the lessons cannot be solved there
 const LANDING_STYLE = `
 .landing{display:grid;grid-template-columns:1fr 1.15fr;gap:28px;align-items:center}
 .landing img{display:block;width:100%;height:auto;border:1px solid var(--border);border-radius:.5rem}
@@ -217,10 +217,11 @@ const SCHOOLS = [
     { name: '中学', after: 6 },
     { name: '小学', after: 0 },
 ];
-const gradesName = ([from, to]) => {
-    const school = SCHOOLS.find((s) => from > s.after);
-    return `${school.name} ${from === to ? '' : `${from - school.after}〜`}${to - school.after} 年生`;
+const gradeName = (grade) => {
+    const school = SCHOOLS.find((s) => grade > s.after);
+    return `${school.name} ${grade - school.after} 年生`;
 };
+const gradesName = ([from, to]) => (from === to ? gradeName(from) : `${gradeName(from)}〜${gradeName(to)}`);
 
 /**
  * The body of a page that starts a lesson. The text before the first h2 of the Markdown goes next to the picture.

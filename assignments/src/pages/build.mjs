@@ -332,7 +332,7 @@ const schoolCourses = (site, school) =>
     (site.courses || []).filter((c) => overlaps(c.grades, school.grades));
 
 // The course cards of a school type page. Each opens the editor with ?lesson=<course id> (the first challenge
-// stands out). The note tells that the lesson does not open on a phone.
+// stands out). The note asks to open it on a computer or a tablet.
 const renderCourses = (site, school, courses) =>
     `<section class="try" id="lessons"><h2>レッスンですぐ試す</h2>
 <p class="lbl">${esc(site.lessonNote)}</p>
