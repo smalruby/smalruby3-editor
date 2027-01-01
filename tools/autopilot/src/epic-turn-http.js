@@ -5,6 +5,7 @@
  */
 const project = require('./project');
 const { isAutopilotBot, sanitizeForSurface, stickyUpsertPlan } = require('./phases');
+const { epicHalted } = require('./human-action');
 const { TURN_MARKER, nextTurn, renderTurnComment, latestTurn, newerTurn, isConfirming, isCheckTurn, boardTurn, mergeHeldByFix } = require('./epic-turn');
 
 /** 止まったとみなすまでの分（settings の turnStaleMinutes が無いとき） */
@@ -37,7 +38,8 @@ function showMark(x, cfg, state, now) {
         now, staleMs: staleMsOf(cfg), confirming,
         floor: x.epicCloseOffer ? Infinity : floor, // マージ済みなら、確かめの印は残っていても使わない（D1）
         // 合意の行が無い Backlog の EPIC は、確認の行を出さない（D47）ので、設計の印を隠さない
-        humanFirst: confirming && Boolean(x.hitl) && !(x.status === 'Backlog' && x.agreed !== true),
+        // 止まったこと（🙋 を外しても同じ・#6071）も、確認の行と同じく印より先に出す
+        humanFirst: confirming && (Boolean(x.hitl) || epicHalted(x)) && !(x.status === 'Backlog' && x.agreed !== true),
     });
 }
 

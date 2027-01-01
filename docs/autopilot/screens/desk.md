@@ -134,8 +134,8 @@ daemon につながらないときも同じ形で「いま autopilot につな�
 | 答えたのに 🙋 が付いたまま（最後に 🙋 が付いたあとに人間のコメント・レビューがあり、Issue と PR の両方に 🙋 が残る。`hitlAnswered`） | 返事 | 🙋 を外して再開する | 一文は「答えたあと 🙋 が付いたまま — 外すと再開します」。🙋 を外す（`POST /delegate`）。外せない item（`delegate.ok=false`）は「答えを見る」で答えた場所を開く。下の「[答えたのに 🙋 が付いたまま](#答えたのに--が付いたまま)」 |
 | Review / DoD（PR あり） | 確かめる | PR を見る | PR を開く。OK なら 🙋 を外すと AI が先へ進む |
 | Blocked（分ける前の EPIC も） | 確かめる | Issue を見る | Issue を開く。直したら 🙋 を外す |
-| 🧭 EPIC が Blocked + 🙋（Release Check・区切り・子が残っている、のどれでも） | 確かめる | Issue を見る | Issue を開く。いまの一文は「止まった。理由はコメントにある」。確認ページで答えても先へ進まないので、［確認ページを開く］［答えを AI に渡す］は出さない。🙋 を外すだけでも動かないので、ツールチップに動き出す手順を書く（下の「[止まった EPIC](#止まった-epic)」） |
-| 🧭 EPIC + 🙋 で、子が済んでもリリース確認へ入れない状態（In Progress / EPIC Decomposed 以外。Backlog・Icebox は除く） | 確かめる | Issue を見る | 一文は「Sprint Backlog / AI Status 空 のままでは、AI が先へ進めない」など。ツールチップに動き出す手順を書く |
+| 🧭 EPIC が Blocked（Release Check・区切り・子が残っている、のどれでも。**🙋 を外したあとも同じ**） | 確かめる | Issue を見る | Issue を開く。いまの一文は「止まった。理由はコメントにある」。🙋 を外したあとは「止まったまま。🙋 を外すだけでは動かない」。確認ページで答えても先へ進まないので、［確認ページを開く］［答えを AI に渡す］は出さない。🙋 を外すだけでも動かないので、ツールチップに動き出す手順を書く（下の「[止まった EPIC](#止まった-epic)」） |
+| 🧭 EPIC + 🙋 で、子が済んでもリリース確認へ入れない状態（In Progress / EPIC Decomposed 以外。Backlog・Icebox は除く）。🙋 が無くても、子が全部済んでいる（か 0 件の）ものは同じ。ただし、セッションの AI が進めている形（In Progress・AI Status 空）は AI の番 | 確かめる | Issue を見る | 一文は「Sprint Backlog / AI Status 空 のままでは、AI が先へ進めない」など。ツールチップに動き出す手順を書く |
 | モニターの質問（worker・`bin/autopilot-ask`。Status・⏳ によらない）・相談中（Discussing / 🔬 spike） | 答える | 答える | 質問の欄を開く / Issue を開く |
 | Sprint Backlog + 🙋（Issue） | 返事 | 始めてもらう | 🙋 を外す（`POST /delegate`）。AI が実装して PR を作る |
 | Sprint Backlog + 🙋（EPIC・未分解・合意ずみ） | 返事 | 分解を始めてもらう | 🙋 を外す（`POST /delegate`）。AI が sub-issue に分ける。🙋 があるあいだは AI が始めないので、「始めてよいかの返事待ち」と出す |
@@ -159,15 +159,20 @@ daemon につながらないときも同じ形で「いま autopilot につな�
 （`human-action.js` の `humanAction`。流れと表は、この行を写す）
 
 分解済みの EPIC は、Blocked のまま 🙋 を外しても AI が動かない（`phaseForItem` が null）。行のツールチップには、そのとおりにすれば動き出す手順を書く。
+止まったときに autopilot が Issue に書くコメントも、同じ手順を書く（文はどちらも `restartSteps` が作る）。
+
+🙋 だけを外しても、番は消えない。人間の番のまま「止まったまま。🙋 を外すだけでは動かない」と出し、ツールチップには残りの手順（Status の戻し方）だけを書く
+（AI が動けないかは `epicHalted` が見分ける）。「いまはやらない」に外してあれば、🙋 を外しても外したまま。
 
 | 止まったときの AI Status | 手順（理由を直したあと） | そのあと |
 |---|---|---|
-| Release Check・Awaiting Continuation | Status を In Progress に戻して 🙋 を外す | AI がリリース確認を続ける |
+| Release Check と、子が全部済んだ Awaiting Continuation | Status を In Progress に戻して 🙋 を外す | AI がリリース確認を続ける |
 | EPIC Decomposed | 同じ | 残りの子を AI が進め、全部済むとリリース確認を始める |
-| そのほか（分解の途中など） | Status を In Progress、AI Status を EPIC Decomposed にして 🙋 を外す。分解の途中で止まったものは、先に子がそろっているかを見る（分解済みにすると、残りの子は作られない） | 同じ |
+| そのほか（分解の途中・子が残る Awaiting Continuation など） | Status を In Progress、AI Status を EPIC Decomposed にして 🙋 を外す。分解の途中で止まったものは、先に子がそろっているかを見る（分解済みにすると、残りの子は作られない） | 同じ |
 | 🧭 が付いているのに子が 0 件 | Status を Sprint Backlog にして、🧭 と 🙋 を外す。設計がまだなら、先に受け入れ基準を合意して「合意:」の行を書く | AI が分解を始める |
 
-AI が確かめ中・直し中・設計中の印があるときと、worker が動いているときは、AI の番のまま。マージ済みの EPIC は［EPIC を閉じる］を先に出す。
+AI が確かめ中・直し中の印があるときと、worker が動いているときは、AI の番のまま。設計中・答えを読んでいる印は、子が残るあいだだけ AI の番にする。
+受け入れ確認の段（Release Check・子が全部済んだ）では印を載せず、止まったことを先に出す（番が消えないように）。マージ済みの EPIC は［EPIC を閉じる］を先に出す。
 
 ## 答えたのに 🙋 が付いたまま
 

@@ -9,7 +9,7 @@
  *
  * 何をするかの判断は human-action.js をそのまま使い、ここで決め直さない。I/O・`Date.now()` は持ち込まない（置き場は aside-io.js）。
  */
-const { humanAction } = require('./human-action');
+const { humanAction, epicHalted } = require('./human-action');
 const { hostRowOf } = require('./monitor-host');
 const { wantsHostThread } = require('./host-turn');
 
@@ -47,6 +47,8 @@ function hitlNeeds(it, ctx) {
     if (a.epicPhase === 'consult') return a.targets.map((n) => `consult#${n}`);
     // 止まったのは、確認とは別の用（#6067）
     if (it.status === 'Blocked') return ['blocked'];
+    // AI が動けない EPIC は、🙋 を外しても同じ用（#6071）。下の鍵は 🙋 の有無で変わる材料（全部 OK の記録など）を見るので、先に決める
+    if (epicHalted(it)) return [`check#${it.status}/${it.aiStatus || ''}`];
     if (it.aiStatus === 'Release Check') {
         // 確かめの回は、最後の印の時刻で見分ける。画面を見ていないあいだに AI が確かめ直した「次の回」に気づくため
         return [it.releaseMerge && it.releaseMerge.pr ? `merge#${it.releaseMerge.pr}:${it.releaseMerge.round || ''}` : `release#${ctx.markAt || ''}`];
@@ -78,8 +80,9 @@ function itemNeeds(it, ctx) {
     if (turn && turn.state === 'asking') out.push(`asking#${turn.at || ''}`);
     else if (turn && turn.stale) out.push(`stalled-${turn.state}#${turn.at || ''}`);
     if (closing) return [...out, `close#${closing}`];
-    if (it.releaseHandover && !it.hitl) return it.releaseHandover.stale ? [...out, `handover#${it.releaseHandover.at || ''}`] : out;
-    return it.hitl ? out.concat(conflictNeeds(it, ctx), hitlNeeds(it, ctx)) : out;
+    const halted = epicHalted(it);
+    if (it.releaseHandover && !it.hitl && !halted) return it.releaseHandover.stale ? [...out, `handover#${it.releaseHandover.at || ''}`] : out;
+    return it.hitl || halted ? out.concat(conflictNeeds(it, ctx), hitlNeeds(it, ctx)) : out;
 }
 
 /**

@@ -28,6 +28,7 @@ const {
     resolveConflictFailureBody,
     classifyDirtyWorktree,
     dirtyWorktreeBlockBody,
+    humanStepsText,
     prConflictState,
     shouldPushAfterFollow,
     parseAfterIssues,
@@ -140,6 +141,7 @@ const {
     delegateRefusalMessage,
 } = require('./phases');
 const { isHostOnlyItem } = require('./phases');
+const { epicSplit, restartSteps } = require('./human-action');
 const { HOST_ONLY_LABEL, outsideSummary, outsideBlockBody, hasOutsideComment } = require('./outside-text');
 const { readResultFile } = require('./contract');
 const { runPhase, killSession, capture, hasSession, listSessions, configureRunner, shutdownTerminal } = require('./runner');
@@ -1139,15 +1141,36 @@ async function markBlocked(item, body, cfg, log, deps = {}, state = null) {
     await syncFaces({ ...item, status: 'Blocked', hitlLabel: true });
 }
 
-/** run 失敗時の Blocked コメント本文（#816）。reason は呼び出し側でサニタイズ済みであること。 */
-function failureBlockBody(skill, issue, reason) {
+/**
+ * 止めるのが分解済みの EPIC なら、止まったときのコメントに書く、動き出す手順（#6071）。ほかは null（いままでの文を書く）。
+ * 子の数と合意の行は、分解の途中で変わっていることがあるので、その 1 件だけ読み直す。読めなければ板の値を使う。
+ * @param {object} item { issue, kind, labels, aiStatus: 止めたときに GitHub に残る AI Status }
+ * @param {object} cfg
+ * @param {object|null} state
+ * @param {function} log
+ * @param {object} [deps] { readToken, getBoardEnrichment }（テスト用）
+ * @returns {Promise<string|null>}
+ */
+async function epicRestartSteps(item, cfg, state, log, deps = {}) {
+    if (!isTrackerItem(item)) return null;
+    let now = (state && state.board && (state.board.items || []).find((x) => x && x.issue === item.issue)) || {};
+    try {
+        const token = await (deps.readToken || project.readToken)();
+        now = (await (deps.getBoardEnrichment || project.getBoardEnrichment)(cfg.repo, [item.issue], token, { bodyOf: [item.issue] }))[item.issue] || now;
+    } catch (e) { log(`#${item.issue}: 止まったときの手順のための読み直しに失敗（板の値を使う）: ${sanitizeForSurface(e.message || '', 200)}`); }
+    const x = { ...item, hitl: true, subIssues: now.subIssues, agreed: now.agreed == null ? null : now.agreed };
+    return epicSplit(x) ? restartSteps(x) : null;
+}
+
+/** run 失敗時の Blocked コメント本文（#816）。reason は呼び出し側でサニタイズ済みであること。steps は {@link epicRestartSteps} */
+function failureBlockBody(skill, issue, reason, steps = null) {
     return (
         `🤖 autopilot: \`${skill}\` フェーズの run が完了できなかったため **Blocked** にしました。\n\n` +
         `**理由**: ${reason}\n\n` +
-        `**人間の対応**: ログ（\`/log?issue=${issue}\`）と worktree を確認し、原因を取り除いた上で ` +
-        '`🙋 HITL` を外すと autopilot が再開します' +
-        '（PR があれば指摘対応、無ければ再トリアージ）。手動で Status を動かして再ルートしても、' +
-        '不要なら Icebox / Close にしても構いません。'
+        humanStepsText(steps, `ログ（\`/log?issue=${issue}\`）と worktree を確認し、原因を取り除いた上で ` +
+            '`🙋 HITL` を外すと autopilot が再開します' +
+            '（PR があれば指摘対応、無ければ再トリアージ）。手動で Status を動かして再ルートしても、' +
+            '不要なら Icebox / Close にしても構いません。', `ログ（\`/log?issue=${issue}\`）と worktree を確認してください。`)
     );
 }
 
@@ -1155,13 +1178,14 @@ function failureBlockBody(skill, issue, reason) {
  * 人間が POST /stop で worker を止めたときの Blocked コメント本文（#3500）。止めた Issue は起動し直さず、
  * 人間が 🙋 を外す（または Status を動かす）まで待つ。
  * @param {string} skill フェーズのプロンプト名
+ * @param {string|null} [steps] {@link epicRestartSteps}
  * @returns {string}
  */
-function stoppedBlockBody(skill) {
+function stoppedBlockBody(skill, steps = null) {
     return (
         `🤖 autopilot: \`${skill}\` フェーズの worker を人間が止めたため **Blocked** にしました。` +
         '止めた Issue は autopilot が起動し直しません。\n\n' +
-        '**人間の対応**: 続けてよければ `🙋 HITL` を外すと autopilot が再開します。' +
+        humanStepsText(steps, '続けてよければ `🙋 HITL` を外すと autopilot が再開します。') +
         '要らなければ Status を動かす（Icebox / Close など）か、そのままにしてください。'
     );
 }
@@ -1170,27 +1194,26 @@ function stoppedBlockBody(skill) {
  * signal=error 時の Blocked コメント本文。reason は呼び出し側でサニタイズ済みであること。
  * 生ログは機密を含みうるため GitHub に全文を載せず、ローカル参照へ誘導する。
  */
-function errorBlockBody(skill, reason) {
+function errorBlockBody(skill, reason, steps = null) {
     return (
         `🤖 autopilot: \`${skill}\` フェーズが回復不能なエラーを報告したため **Blocked** にしました。\n\n` +
         `**理由（サニタイズ済み要約）**: ${reason || '（ローカルログ参照）'}\n\n` +
         '詳細な生ログは機密情報を含む可能性があるため GitHub には載せていません。' +
         'ローカルの daemon ログと worktree を確認してください。\n\n' +
-        '**人間の対応**: 原因を取り除いた上で `🙋 HITL` を外すと ' +
-        'autopilot が再開します（PR があれば指摘対応、無ければ再トリアージ）。'
+        humanStepsText(steps, '原因を取り除いた上で `🙋 HITL` を外すと autopilot が再開します（PR があれば指摘対応、無ければ再トリアージ）。')
     );
 }
 
 /** stuck 検知時の Blocked コメント本文（#816） */
-function stuckBlockBody(item, stuckMinutes) {
+function stuckBlockBody(item, stuckMinutes, steps = null) {
     return (
         `🤖 autopilot: Status が **In Progress** / AI Status=\`${item.aiStatus}\` のまま約 ` +
         `${stuckMinutes} 分進行が止まっていました（run が見当たりません。daemon 再起動や run の異常終了が原因）。` +
         '安全のため **Blocked** にしました。\n\n' +
-        `**人間の対応**: ログ（\`/log?issue=${item.issue}\`）と worktree を確認してください。` +
-        '`🙋 HITL` を外すと autopilot が再開します（PR があれば指摘対応、' +
-        '無ければ再トリアージ）。再実装なら Sprint Backlog へ、続きから再開なら Review へ ' +
-        'Status を動かしても構いません。'
+        humanStepsText(steps, `ログ（\`/log?issue=${item.issue}\`）と worktree を確認してください。` +
+            '`🙋 HITL` を外すと autopilot が再開します（PR があれば指摘対応、' +
+            '無ければ再トリアージ）。再実装なら Sprint Backlog へ、続きから再開なら Review へ ' +
+            'Status を動かしても構いません。', `ログ（\`/log?issue=${item.issue}\`）と worktree を確認してください。`)
     );
 }
 
@@ -1199,16 +1222,15 @@ function stuckBlockBody(item, stuckMinutes) {
  * EPIC #906・#912）。無限ループ防止のための daemon 側エスカレーションであり、worker 自身が
  * エラーを報告したわけではないことを明示する（errorBlockBody とは文言を分ける）。
  */
-function checkpointEscalationBody(item, iteration, maxIterations) {
+function checkpointEscalationBody(item, iteration, maxIterations, steps = null) {
+    const look = 'このスレッドの `autopilot-continuation` コメント（残タスク・次の一手）を' +
+        '確認し、実装方針の見直しや粒度の分割を検討してください。' +
+        `ログ（\`/log?issue=${item.issue}\`）と worktree も参考にできます。`;
     return (
         `🤖 autopilot: 連続チェックポイントが ${iteration} 回に達し、反復上限（${maxIterations} 回）を` +
         '超えました。無限ループ防止のため **Blocked** にしました（worker 自身がエラーを報告した' +
         'わけではありません）。\n\n' +
-        `**人間の対応**: このスレッドの \`autopilot-continuation\` コメント（残タスク・次の一手）を` +
-        '確認し、実装方針の見直しや粒度の分割を検討してください。' +
-        `ログ（\`/log?issue=${item.issue}\`）と worktree も参考にできます。` +
-        '`🙋 HITL` を外すと autopilot が再開します' +
-        '（PR があれば指摘対応、無ければ再トリアージ）。'
+        humanStepsText(steps, look + '`🙋 HITL` を外すと autopilot が再開します（PR があれば指摘対応、無ければ再トリアージ）。', look)
     );
 }
 
@@ -1254,7 +1276,7 @@ async function detectStuck(items, cfg, state, log, deps = {}) {
             const minutes = Math.round(elapsed / 60000);
             log(`#${item.issue}: stuck at In Progress/${item.aiStatus} for ${minutes}min -> Blocked`);
             seen.delete(item.issue);
-            try { await markBlocked(item, stuckBlockBody(item, minutes), cfg, log, deps, state); }
+            try { await markBlocked(item, stuckBlockBody(item, minutes, await epicRestartSteps(item, cfg, state, log, deps)), cfg, log, deps, state); }
             catch (e) { log(`#${item.issue}: stuck block failed: ${e.message}`); }
         }
     }
@@ -1697,7 +1719,8 @@ async function applyCheckpointHandling(item, cwd, result, cfg, state, log, deps 
     } else if (decision.action === 'escalate') {
         log(`#${item.issue}: ${decision.reason} -> Blocked`);
         const markBlockedFn = deps.markBlocked || markBlocked;
-        await markBlockedFn(item, checkpointEscalationBody(item, iteration, maxIterations), cfg, log, deps, state);
+        const steps = await epicRestartSteps({ ...item, aiStatus: AWAITING_CONTINUATION_STATUS }, cfg, state, log, deps);
+        await markBlockedFn(item, checkpointEscalationBody(item, iteration, maxIterations, steps), cfg, log, deps, state);
     }
 }
 
@@ -1768,7 +1791,7 @@ async function checkIssueTrust(item, cfg, state, log, deps = {}) {
     let comments = [];
     try { comments = await io.listIssueComments(cfg.repo, item.issue, await io.readToken()); }
     catch (e) { log(`#${item.issue}: comments の取得に失敗（説明は書く）: ${e.message}`); }
-    await io.markBlocked(item, hasUntrustedIssueComment(comments) ? null : untrustedIssueBody(plan));
+    await io.markBlocked(item, hasUntrustedIssueComment(comments) ? null : untrustedIssueBody(plan, await epicRestartSteps(item, cfg, state, log, deps)));
     return 'block';
 }
 
@@ -1907,9 +1930,13 @@ async function dispatchInScope(item, cfg, state, log) {
     // ブロック時の人間ハンドオフ（#813/#816）: run が失敗・stall したとき、コメント無しで 🙋 だけ
     // 付くと人間が状況を把握できない（#815 の発端）。必ず説明コメントを残して Blocked にする。
     // GitHub へ出す理由は必ずサニタイズする（コマンド出力由来の機密を含みうる）。生ログはローカル。
-    const blockToHuman = async (reason) => {
+    // 分解済みの EPIC は 🙋 を外すだけでは動かないので、動き出す手順を書く（#6071）。着手のあとに GitHub に残る AI Status で決める
+    const restartStepsNow = (aiStatus = meta.aiStatus) => epicRestartSteps({ ...item, aiStatus }, cfg, state, log);
+    const blockToHuman = async (why) => {
         try {
-            await markBlocked(item, reason ? failureBlockBody(meta.skill, item.issue, sanitizeForSurface(reason)) : null, cfg, log, {}, state);
+            const steps = why ? await restartStepsNow() : null;
+            const reason = typeof why === 'function' ? why(steps) : why;
+            await markBlocked(item, reason ? failureBlockBody(meta.skill, item.issue, sanitizeForSurface(reason), steps) : null, cfg, log, {}, state);
         } catch (e) {
             log(`#${item.issue}: blockToHuman failed: ${e.message}`);
         }
@@ -1992,9 +2019,11 @@ async function dispatchInScope(item, cfg, state, log) {
                 if (!resolved.ok) {
                     // 人間が止めたときは、ほかの止めた run と同じく stopped で残す（#3506）
                     record(resolved.stopped ? 'stopped' : 'base-follow-conflict', `${follow.baseRef}: ${resolved.reason}`);
-                    const body = follow.files && follow.files.length
-                        ? resolveConflictFailureBody(follow.baseRef, follow.files, sanitizeForSurface(resolved.reason))
-                        : baseFollowConflictBody(meta.skill, item.issue, follow.baseRef, sanitizeForSurface(follow.detail || ''));
+                    const inlined = follow.files && follow.files.length;
+                    const steps = await restartStepsNow(inlined ? PHASE_BY_COMMAND['resolve-conflict'].aiStatus : meta.aiStatus);
+                    const body = inlined
+                        ? resolveConflictFailureBody(follow.baseRef, follow.files, sanitizeForSurface(resolved.reason), steps)
+                        : baseFollowConflictBody(meta.skill, item.issue, follow.baseRef, sanitizeForSurface(follow.detail || ''), steps);
                     await markBlocked(item, body, cfg, log, {}, state);
                     return;
                 }
@@ -2076,7 +2105,7 @@ async function dispatchInScope(item, cfg, state, log) {
                 // 人間が止めた。起動し直さず、人間が再開するまで待つ人間ゲート（Blocked + 🙋）にする（#3500）
                 log(`#${item.issue}: stopped by human -> Blocked`);
                 record('stopped', '人間が止めた（POST /stop）');
-                try { await markBlocked(item, stoppedBlockBody(meta.skill), cfg, log, {}, state); }
+                try { await markBlocked(item, stoppedBlockBody(meta.skill, await restartStepsNow()), cfg, log, {}, state); }
                 catch (e) { log(`#${item.issue}: mark stopped as Blocked failed: ${e.message}`); }
                 return;
             }
@@ -2086,7 +2115,7 @@ async function dispatchInScope(item, cfg, state, log) {
                 // 待たせずここで人間に渡す（restart もしない＝同じプロンプトの再発を避ける）。
                 log(`#${item.issue}: interactive prompt -> HITL (${res.reason})`);
                 record('hitl', 'interactive prompt -> HITL');
-                await blockToHuman(`worker が対話プロンプト（要人間判断）で停止しかけたため中断し HITL にしました（${res.reason}）。auto mode でも判断を要する操作が出た可能性があります。ログ（\`/log?issue=${item.issue}\`）を確認し、対応のうえ 🙋 を外してください。`);
+                await blockToHuman((steps) => `worker が対話プロンプト（要人間判断）で停止しかけたため中断し HITL にしました（${res.reason}）。auto mode でも判断を要する操作が出た可能性があります。ログ（\`/log?issue=${item.issue}\`）を確認し、対応${steps ? '' : 'のうえ 🙋 を外'}してください。`);
                 return;
             }
             log(`#${item.issue}: runner failed (${res.reason})`);
@@ -2128,6 +2157,7 @@ async function dispatchInScope(item, cfg, state, log) {
         // ローカルで把握した状態変化を board キャッシュにも反映（#888）。GraphQL は増やさない。
         // implement 完了→ AI Status=Self-Reviewing 等が refreshBoard を待たず monitor に live 反映される。
         patchBoardCache(state, item.issue, intents);
+        patchBoardKids(state, item.issue, parsed.result.createdSubIssues);
         // 次の tick の stalled 復帰が拾っても「止まった worker」と記録しないよう、受け渡しを覚える（#2582）
         rememberHandOff(state, item.issue, intents);
         log(`#${item.issue}: ${parsed.result.signal} — applied: ${applied.join(', ')}`);
@@ -2157,7 +2187,7 @@ async function dispatchInScope(item, cfg, state, log) {
         // signal=error は Blocked で surface する（churn を止める）。理由はサニタイズ済みの
         // 要約だけを GitHub に出し、生ログ（機密を含みうる）はローカル参照に誘導する。
         if (parsed.result.signal === 'error') {
-            const body = errorBlockBody(meta.skill, sanitizeForSurface(parsed.result.error || parsed.result.summary || ''));
+            const body = errorBlockBody(meta.skill, sanitizeForSurface(parsed.result.error || parsed.result.summary || ''), await restartStepsNow());
             try { await project.postIssueComment(cfg.repo, item.issue, body, await project.botToken()); }
             catch (e) { log(`#${item.issue}: error block comment failed: ${e.message}`); }
         }
@@ -2331,7 +2361,8 @@ async function dispatchResolveConflict(item, cfg, state, log, deps = {}) {
             const files = follow.files || [];
             record('hitl', `worktree に未コミットの変更があり追従できません: ${files.slice(0, 5).join(', ')}`);
             await markBlocked({ ...(snapshot || {}), ...item, itemId: itemId || undefined },
-                dirtyWorktreeBlockBody(follow.baseRef, files.map((f) => sanitizeForSurface(f, 200))), cfg, log, {
+                dirtyWorktreeBlockBody(follow.baseRef, files.map((f) => sanitizeForSurface(f, 200)),
+                    await epicRestartSteps({ ...(snapshot || {}), ...item }, cfg, state, log, io)), cfg, log, {
                     token: await io.botToken(), findItemId: io.findItemId, setField: io.setField,
                     postIssueComment: io.postIssueComment, syncFaces: io.syncFaces,
                 }, state);
@@ -3603,6 +3634,19 @@ function patchBoardCache(state, issue, intents) {
     // applyIntentsToItem はコピーを返す純粋関数 → 配列の参照を差し替える（元 item は破壊しない）
     state.board.items[idx] = applyIntentsToItem(state.board.items[idx], intents);
     return true;
+}
+
+/**
+ * 分解が作った子の数を、板のキャッシュに写す（#6071）。次の読み直しまで子が 0 件のままだと、分解したばかりの EPIC が
+ * 「子が 0 件なので AI が先へ進めない」と人間の番に出てしまう。もう子があるものは、読み直しに任せる。
+ * @param {object} state
+ * @param {number} issue
+ * @param {number[]} [created] 結果の createdSubIssues
+ */
+function patchBoardKids(state, issue, created) {
+    const it = state && state.board && (state.board.items || []).find((x) => x && x.issue === issue);
+    if (!it || !Array.isArray(created) || !created.length || (it.subIssues && it.subIssues.total > 0)) return;
+    it.subIssues = { total: created.length, completed: 0, percent: 0 };
 }
 
 /**
@@ -4920,7 +4964,7 @@ module.exports = {
     cleanupIssueWorktree,
     WORKTREE_ROOT, listProcesses, stopWorktreeLeftovers, applyLeftoverSweep,
     applyDodHandoffs, applyAutoArchive, detectStuck, recoverOrphanedWorkers, recoverStalledInFlightWorkers, rememberHandOff,
-    markBlocked, getDirectives, forgetDirectives, populateAssigneeDirectives,
+    markBlocked, epicRestartSteps, failureBlockBody, stoppedBlockBody, errorBlockBody, stuckBlockBody, getDirectives, forgetDirectives, populateAssigneeDirectives,
     applyLabelHealing, applyAfterWaitLabels, collectHitlAfterWaits, collectStaleWaits, checkClosedStates, unresolvedAfterFor,
     applyDecomposeSubIssueSetup,
     applyFollowUpEnroll,
@@ -4929,7 +4973,7 @@ module.exports = {
     isGateItem, collectGateContexts, checkAuthHealth, REAUTH_HINT, BOOT_REAUTH_HINT,
     bootProjectInfo, humanPauseFilePath, persistHumanPause, restoreHumanPause,
     recordAuthFailure, handleProcessError, installProcessSafetyNet,
-    refreshBoard, recordHistory, refreshRateLimits, readExhaustionHandler, patchBoardCache, patchLaterCache, setLaterLabel,
+    refreshBoard, recordHistory, refreshRateLimits, readExhaustionHandler, patchBoardCache, patchBoardKids, patchLaterCache, setLaterLabel,
     applyTrackerStickies, refreshBoardAndProjectTrackers, maybeRefreshBoardPeriodic,
     updateClaudeUsage, applyUsagePause, forceResumeUsage, boardResponse, statusResponse, startHttp,
     httpTokenFilePath, writeHttpTokenFile, removeOwnedFile, portInUse,

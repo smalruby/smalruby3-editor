@@ -5,17 +5,20 @@ const assert = require('node:assert');
 const { boardTurns } = require('../src/monitor-board');
 const { inboxModel } = require('../src/monitor-inbox');
 const { flowModel } = require('../src/monitor-flow');
-const { deskModel } = require('../src/monitor-desk');
-const { forYouModel } = require('../src/human-action');
+const { deskAiCount, deskModel } = require('../src/monitor-desk');
+const { forYouModel, restartSteps } = require('../src/human-action');
 const { boardNeeds } = require('../src/aside');
 const { designBlocks } = require('../src/epic-design-gate');
 const { selectReleaseCheckEntries } = require('../src/release-check');
-const { humanWaitRows, phaseForItem, planDelegate } = require('../src/phases');
+const { attachTurn } = require('../src/epic-turn-http');
+const { humanWaitRows, isStuckCandidate, phaseForItem, planDelegate, selectStalledInFlightItems } = require('../src/phases');
 
 const TODAY = '2027-01-01';
 const PAGE = 'https://x.test/confirm';
 const TRACK = '🧭 tracking';
 const STOP = '止まった。理由はコメントにある';
+const STAY = '止まったまま。🙋 を外すだけでは動かない';
+const OFF = { hitl: false, hitlLabel: false, labels: [TRACK] };
 const DONE = { total: 8, completed: 8 };
 const LEFT = { total: 8, completed: 3 };
 const E = (issue, o = {}) => ({ issue, itemId: `i${issue}`, title: `題 ${issue}`, kind: 'EPIC', status: 'Blocked', aiStatus: 'Release Check', tracker: true, agreed: true,
@@ -27,8 +30,8 @@ const kid = (issue, parent, o = {}) => ({ issue, title: `子 ${issue}`, kind: 'I
 function show(items, o = {}) {
     const blocks = designBlocks(items);
     const its = items.map((it) => ({ ...it, designBlock: blocks[it.issue] || null }));
-    const board = { items: its, running: (o.running || []).map((issue) => ({ issue })), humanWait: humanWaitRows(its, { running: o.running || [] }),
-        monitorQuestions: [], designOrder: { numbers: [] } };
+    const board = { items: its, running: (o.running || []).map((issue) => ({ issue })), humanWait: humanWaitRows(its, { running: o.running || [], questionIssues: (o.questions || []).map((q) => q.issue) }),
+        monitorQuestions: o.questions || [], designOrder: { numbers: [] } };
     const desk = deskModel({ board, inbox: inboxModel(board, null), forYou: forYouModel(board, {}), today: TODAY });
     const flow = flowModel({ board, desk, today: TODAY });
     return { board, desk, turns: boardTurns({ board, desk, today: TODAY }),
@@ -41,6 +44,7 @@ const STOPPED = [
     ['Release Check・確認ページなし', E(1)],
     ['Release Check・全部 OK のあと', E(1, { releasePageUrl: PAGE, releaseMerge: { pr: 9, round: 2 } })],
     ['Awaiting Continuation', E(1, { aiStatus: 'Awaiting Continuation' })],
+    ['Awaiting Continuation・子が残る（分解の途中の区切り）', E(1, { aiStatus: 'Awaiting Continuation', subIssues: LEFT })],
     ['EPIC Decomposed・子が残る', E(1, { aiStatus: 'EPIC Decomposed', subIssues: LEFT })],
     ['EPIC Decomposed・子は全部済み', E(1, { aiStatus: 'EPIC Decomposed' })],
     ['分解の途中', E(1, { aiStatus: 'Decomposing', subIssues: LEFT })],
@@ -121,7 +125,7 @@ test('🙋 の無い Sprint Backlog・Backlog・設計がまだの EPIC の出�
     assert.strictEqual(m.desk.count, 0);
 });
 
-test('見張り: 🙋 の付いた開いている EPIC で、「AI の番」と出すのに AI が動けないものは 0 件', () => {
+for (const hitl of [true, false]) test(`見張り: 🙋 ${hitl ? 'の付いた' : 'の無い'}開いている EPIC で、「AI の番」と出すのに AI が動けないものは 0 件`, () => {
     const statuses = [null, 'New Item', 'Backlog', 'Sprint Backlog', 'In Progress', 'Blocked', 'Review', 'DoD', 'Icebox'];
     const ais = [null, 'Triaging', 'Understanding', 'Discussing', 'Decomposing', 'EPIC Decomposed', 'Implementing', 'Self-Reviewing', 'Addressing Comments',
         'Verifying', 'Resolving Conflict', 'Awaiting Continuation', 'Release Check'];
@@ -141,13 +145,19 @@ test('見張り: 🙋 の付いた開いている EPIC で、「AI の番」と�
                 for (const agreed of [true, false, null]) {
                     const items = make();
                     Object.assign(items[0], { status, aiStatus, agreed });
+                    if (!hitl) Object.assign(items[0], { hitl, hitlLabel: hitl, labels: items[0].labels.filter((l) => l === TRACK) });
                     const m = show(items);
                     seen++;
                     if (m.card(1).who !== 'ai' && m.turns[1].key !== 'ai') continue;
                     // 子を作っているあいだの EPIC は、子が AI の番で、済めば daemon がリリース確認へ入れられるときだけ
                     // （本文を読めていないあいだは、子の数も分からないので、この状態なら進んでいるとみなす）
                     const building = status === 'In Progress' && aiStatus === 'EPIC Decomposed' && (agreed === null || (name.startsWith('子が残る') && phaseForItem(items[1])));
-                    if (!phaseForItem(items[0]) && !building) bad.push(`${name}: ${status} / ${aiStatus} / 合意 ${agreed}`);
+                    // 🙋 が無いとき: セッションの AI が進めている形（In Progress・AI Status 空）、daemon が止まったと見て動かすもの、
+                    // 子が進んでいるあいだ、子の数をまだ読めていないあいだは、AI の番でよい
+                    const moving = !hitl && ((status === 'In Progress' && !aiStatus) || isStuckCandidate(items[0]) || selectStalledInFlightItems([items[0]]).length
+                        || selectReleaseCheckEntries(items, {}).length || (items[1] && phaseForItem(items[1]))
+                        || (agreed === null && !items[0].subIssues.total));
+                    if (!phaseForItem(items[0]) && !building && !moving) bad.push(`${name}: ${status} / ${aiStatus} / 合意 ${agreed}`);
                 }
             }
         }
@@ -174,4 +184,108 @@ test('子が全部済んでも daemon がリリース確認へ入れられない
     assert.deepStrictEqual([row.button, row.now], ['Issue を見る', 'Sprint Backlog / AI Status 空 のままでは、AI が先へ進めない']);
     assert.match(row.w.happens, /In Progress に、AI Status を EPIC Decomposed にして/);
     assert.strictEqual(show([E(1, { status: 'In Progress', aiStatus: 'EPIC Decomposed' })]).row(1).button, 'プレビューで確かめる');
+});
+
+for (const [name, it] of STOPPED) {
+    test(`止まった EPIC（${name}）は、🙋 だけを外しても人間の番のまま。説明のとおりにすると動き出す`, () => {
+        const m = show([{ ...it, ...OFF, releaseMerge: null }]);
+        const row = m.row(1);
+        assert.ok(row, '作業机に出る');
+        assert.deepStrictEqual([row.now, row.button, m.desk.count], [STAY, 'Issue を見る', 1]);
+        assert.deepStrictEqual([m.card(1).who, m.card(1).now], ['human', STAY]);
+        assert.deepStrictEqual([m.turns[1].key, m.turns[1].now, m.turns[1].human], ['stop', STAY, true]);
+        assert.strictEqual(deskAiCount(m.board.items).epics, 0, 'AI が進めている数に入れない');
+        // もう外した 🙋 を、外すようには言わない
+        assert.doesNotMatch(row.w.happens, /🙋/);
+        const set = (re) => (row.w.happens.match(re) || [])[1];
+        const next = { ...it, ...OFF, status: set(/Status を (In Progress|Sprint Backlog)/), aiStatus: set(/AI Status を (EPIC Decomposed)/) || it.aiStatus, subIssues: DONE };
+        if (next.aiStatus === 'EPIC Decomposed') next.aiStatus = selectReleaseCheckEntries([next], {})[0].intents[0].value;
+        assert.strictEqual(phaseForItem(next), 'release-check');
+    });
+}
+
+test('🙋 の無い止まった EPIC でも、AI の印・worker・ホスト・質問・マージ済みの出方は変わらない', () => {
+    const it = E(1, OFF);
+    for (const state of ['checking', 'fixing']) assert.strictEqual(show([{ ...it, turn: { state, at: 1, stale: false } }]).card(1).who, 'ai', state);
+    assert.deepStrictEqual([show([it], { running: [1] }).row(1), show([it], { running: [1] }).card(1).who], [undefined, 'ai']);
+    const host = { kind: 'outside', state: 'working', at: 1, movedAt: 1, findings: [] };
+    const h = show([{ ...it, labels: [TRACK, '🖥 ホストで続ける'], host }]);
+    assert.deepStrictEqual([h.row(1), h.card(1).now], [undefined, 'ホストで進めています']);
+    assert.strictEqual(show([{ ...it, epicCloseOffer: { pr: 9 } }]).row(1).w.act, 'close-epic');
+    const q = show([it], { questions: [{ issue: 1, status: 'open', questions: [{ id: 'q1', options: [] }] }] });
+    assert.deepStrictEqual([q.row(1).type, q.desk.count], ['question', 1]);
+});
+
+test('🙋 を外すと動くもの（EPIC でない Issue・分ける前の EPIC）は、止まったままと出さない', () => {
+    const issue = { ...kid(1, null), parent: null, status: 'Blocked' };
+    assert.strictEqual(show([issue]).desk.count, 0);
+    const epic = fresh(1, { status: 'Blocked', hitl: false, hitlLabel: false, labels: [] });
+    assert.strictEqual(show([epic]).desk.count, 0);
+    for (const it of [issue, epic]) assert.ok(phaseForItem(it));
+});
+
+test('🙋 の無い EPIC で、子が全部済んでもリリース確認へ入れない Status のものは、人間の番', () => {
+    for (const status of ['Sprint Backlog', 'Review', 'DoD']) {
+        const m = show([E(1, { ...OFF, status, aiStatus: null })]);
+        const row = m.row(1);
+        assert.ok(row, status);
+        assert.deepStrictEqual([row.now, m.card(1).who, m.turns[1].key, m.desk.count], [`${status} / AI Status 空 のままでは、AI が先へ進めない`, 'human', 'human', 1]);
+        assert.match(row.w.happens, /In Progress に、AI Status を EPIC Decomposed にする。AI がリリース確認を始める/);
+    }
+    // セッションの AI が進めている形と、daemon がリリース確認へ入れるもの・始めていないものは、いままでどおり
+    for (const o of [{ status: 'In Progress', aiStatus: null }, { status: 'In Progress', aiStatus: 'EPIC Decomposed' }, { status: 'Backlog' }, { status: 'Icebox' }]) {
+        assert.strictEqual(show([E(1, { ...OFF, ...o })]).desk.count, 0, JSON.stringify(o));
+    }
+});
+
+test('「いまはやらない」の用は、🙋 を外しても変わらない', () => {
+    for (const status of ['Blocked', 'Sprint Backlog', 'Review', 'DoD']) {
+        for (const aiStatus of [null, 'EPIC Decomposed', 'Release Check', 'Awaiting Continuation']) {
+            for (const mergeable of ['MERGEABLE', 'CONFLICTING']) {
+                const it = E(1, { status, aiStatus, prs: [{ number: 5, state: 'OPEN', mergeable }], releaseMerge: { pr: 5, round: 1 } });
+                // 全部 OK の材料と渡した答えは、🙋 の有無で daemon が載せ分ける
+                const off = { ...it, ...OFF, releaseMerge: null, releaseHandover: aiStatus === 'Release Check' ? { at: 1 } : null };
+                const needs = (x) => boardNeeds(show([x]).board, { marksRead: true })[1];
+                assert.ok(needs(it).length, `${status} / ${aiStatus}`);
+                assert.deepStrictEqual(needs(off), needs(it), `${status} / ${aiStatus} / ${mergeable}`);
+                assert.ok(show([off]).row(1), `${status} / ${aiStatus} の行`);
+            }
+        }
+    }
+});
+
+test('設計中・答えを読んでいる印は、子が残るあいだは AI の番、受け入れ確認の段では止まったことを先に出す', () => {
+    const at = Date.parse('2027-01-01T00:00:00Z');
+    const cfg = { now: () => at + 60_000, settings: {} };
+    for (const state of ['designing', 'reading']) {
+        for (const [hitl, now] of [[{}, STOP], [OFF, STAY]]) {
+            const board = (o) => {
+                const it = E(1, { ...o, ...hitl });
+                attachTurn(it, { state, at, fixedAt: null, pr: null, url: null, note: null }, cfg, {}, null);
+                return show([it]);
+            };
+            assert.strictEqual(board({ aiStatus: 'EPIC Decomposed', subIssues: LEFT }).card(1).who, 'ai', state);
+            for (const o of [{}, { aiStatus: 'EPIC Decomposed' }]) assert.deepStrictEqual([board(o).card(1).who, board(o).row(1).now], ['human', now], state);
+        }
+    }
+});
+
+test('いまの一文が、Status と AI Status の名前だけの行は無い', () => {
+    const bad = [];
+    for (const kind of ['EPIC', 'Issue']) {
+        for (const status of ['New Item', 'Backlog', 'Sprint Backlog', 'In Progress', 'Blocked', 'Review', 'DoD']) {
+            for (const aiStatus of [null, 'Triaging', 'Decomposing', 'Implementing', 'EPIC Decomposed', 'Release Check', 'Awaiting Continuation']) {
+                for (const labels of [['🙋 HITL'], [TRACK, '🙋 HITL']]) {
+                    const row = show([fresh(1, { kind, tracker: kind === 'EPIC', status, aiStatus, labels })]).row(1);
+                    if (row && /^[A-Za-z /]*$/.test(row.now)) bad.push(`${kind} ${status} / ${aiStatus}: ${row.now}`);
+                }
+            }
+        }
+    }
+    assert.deepStrictEqual(bad, []);
+    assert.strictEqual(show([fresh(1, { status: 'In Progress' })]).row(1).now, 'AI が止まっている。何を待っているかは Issue にある（In Progress）');
+});
+
+test('ツールチップの手順は、止まったときのコメントに書く手順（restartSteps）と同じ', () => {
+    for (const [name, it] of STOPPED) assert.strictEqual(show([it]).row(1).w.happens, `Issue を開く。${restartSteps(it)}`, name);
 });
