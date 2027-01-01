@@ -19,6 +19,11 @@ import { colorModeMap } from '../../../src/lib/settings/color-mode';
 import en from '../../../src/locales/en';
 import ja from '../../../src/locales/ja';
 
+// CSS のモックにはクラス名が無い
+jest.mock('../../../src/components/high-school-joho-notice/high-school-joho-notice.css', () => ({
+    linkOnTint: 'linkOnTint',
+}));
+
 // Modal コンテナ（containers/modal.jsx）が isRtl を store から読む
 const store = configureStore()({ locales: { isRtl: false } });
 
