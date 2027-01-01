@@ -192,7 +192,7 @@ bin/devc status            # コンテナとトンネルの様子
 | lint 1 回 | `bin/dx bash -c "npm run lint"` | container の tmux で `bin/lint-changed` |
 | 個別 jest | `bin/dx bash -c "cd packages/scratch-gui && npm exec jest test/xxx"` | 同上、container 内で実行 |
 | npm install | `docker compose run --rm app npm install` | container 内で `npm install` (named volume で host 側 compose とも共有される) |
-| Playwright MCP | host の Playwright が動く想定 | container 内の headless が既定。host の headful は `tools/host-playwright-mcp.sh`（`.devcontainer/README.md` の「ホストで headful に見たい場合」） |
+| Playwright MCP | host の Playwright が動く想定 | container 内の headless だけ。**container から host の Chrome は使わない**（道も無い）。headful が要る確認は、指示書で host の Claude に頼む |
 | CDK deploy | host の `aws-vault` 等で | **ホスト用の clone で人間（またはホストの Claude）が行う**。コンテナでは AWS にログインしない（`.claude/rules/host-handoff.md` の「コンテナとホストの役割」。SSO の手順は `.claude/rules/infra/development.md` の AWS Credentials） |
 
 ### named volume の共有挙動 (重要)
@@ -230,14 +230,23 @@ bin/devc stop --workspace path/to/smalruby3-editor-<feature>
 
 ### 設定（settings.json）
 
-- host の `~/.claude/settings.json` は `settings.host.json` に read-only で持ち込み、`post-create.sh` が
-  書き込める `~/.claude/settings.json` へ初回だけ写す（container での変更は host に届かない）
-- host の変更を container に入れ直したいときは、container の `~/.claude/settings.json` を消して作り直す（または手で写す）
+- **コンテナ専用**。host の `~/.claude/settings.json` は渡さない（host だけのプログラムを指す設定が混ざるため）
+- 好みは host の `~/.config/smalruby-devcontainer/claude-settings.json` に書く。`post-create.sh` が初回だけ写す
+  （`.devcontainer/README.md` の「Claude Code の設定はコンテナ専用」）
 
 ### skills, plugins, memory
 
 - host の skills / plugins は read-only で持ち込める（`compose.mounts.yml` の個人マウント）。container 内では編集できない
-- `~/.claude/projects/-app`（このプロジェクトの memory）は rw で共有し、host の Claude にも反映される
+- memory と会話の記録（`/root/.claude/projects/-app`）は**コンテナ専用の named volume** に置く。host とは共有しない
+  （コンテナの root が書いた文を、host の Claude に読ませないため）。`--rebuild`・`down` でも残る
+
+### ほかのセッションとのやりとり
+
+- container の Claude は、ほかのセッションへ送る道具（`SendMessage`・`ListAgents`・`RemoteTrigger` など）を使えない。container は乗っ取られる
+  前提なので、host の Claude に頼みごとを送れないようにする。container の中のセッションどうしでも送れない。
+- 効かせているのは `/etc/claude-code/managed-settings.json`（正は `.devcontainer/claude-managed-settings.json`。read-only で、container からは変えられない）。
+- 人間が別の端末から指示する Remote Control は、そのまま使える。host の Claude から container への一方通行の依頼も届く（返事は求めない）。
+- container から host への頼みは、指示書だけ（`.claude/rules/host-handoff.md`）。
 
 ### auto-update
 

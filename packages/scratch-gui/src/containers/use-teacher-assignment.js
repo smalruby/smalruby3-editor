@@ -49,6 +49,7 @@ import {
     standardAssignmentDiff,
 } from '../lib/classroom-standard-assignments.js';
 import { standardLessonsText, standardTextMessages } from '../lib/classroom-standard-messages.js';
+import { putLessonProgramInProject } from '../lib/lessons/answer-problems/lesson-program.js';
 import { COURSES, findCourse } from '../lib/lessons/courses.js';
 import translateError from './classroom-error-utils.js';
 import useStandardSource from './use-standard-source.js';
@@ -607,6 +608,7 @@ const useTeacherAssignment = ({
         };
         if (starterMode === 'new') {
             if (starterSource?.source === 'file') return fromZip(starterSource.blob);
+            if (!(await putLessonProgramInProject())) throw new Error('the program cannot be converted');
             return JSON.parse(vm.toJSON());
         }
         if (starterMode === 'keep' && selectedClassroom) {
@@ -731,6 +733,8 @@ const useTeacherAssignment = ({
                     starterData = starterSource.blob;
                 } else {
                     try {
+                        // 答えを書く問題のレッスンのあいだは、見えているプログラムを作品に入れてから
+                        if (!(await putLessonProgramInProject())) throw new Error('the program cannot be converted');
                         starterData = await vm.saveProjectSb3();
                     } catch {
                         showError(intl.formatMessage(messages.starterSaveFailed));

@@ -11,9 +11,11 @@ import { applyChallengeStart } from '../../../src/lib/lessons/challenge-start';
 import * as courses from '../../../src/lib/lessons/courses';
 import { findChallenge } from '../../../src/lib/lessons/courses';
 import { targetCodeToBlocks } from '../../../src/lib/ruby-to-blocks-converter';
+import { saveBeforeReplace } from '../../../src/lib/save-before-replace';
 
 jest.mock('../../../src/lib/analytics', () => ({ event: jest.fn() }));
 jest.mock('../../../src/lib/confirm-dialog', () => ({ askConfirm: jest.fn() }));
+jest.mock('../../../src/lib/save-before-replace', () => ({ saveBeforeReplace: jest.fn(() => null) }));
 jest.mock('../../../src/lib/lessons/apply-setup', () => ({
     ...jest.requireActual('../../../src/lib/lessons/apply-setup'),
     applySetup: jest.fn(() => Promise.resolve()),
@@ -607,6 +609,72 @@ describe('LessonMode container', () => {
         expect(props.onOpenChallenge).not.toHaveBeenCalled();
     });
 
+    // 答えを書く問題は、画面が小さいと解けない（A32）
+    describe('on a phone', () => {
+        const { matchMedia } = window;
+        const setNarrow = (matches) => {
+            window.matchMedia = () => ({ matches, addEventListener: () => {}, removeEventListener: () => {} });
+        };
+        afterEach(() => {
+            window.matchMedia = matchMedia;
+            window.localStorage.removeItem('smalruby:displayMode');
+        });
+        const start = (pendingChallengeId) => {
+            const props = {
+                ...baseProps(),
+                onTellLargerScreen: jest.fn(),
+                pendingChallengeId,
+                projectChanged: true,
+            };
+            renderLessonMode(props);
+            return props;
+        };
+
+        test.each(['auto', 'desktop'])(
+            'a problem with answers does not start and leaves the project as it is (%s)',
+            async (displayMode) => {
+                window.localStorage.setItem('smalruby:displayMode', displayMode);
+                setNarrow(true);
+                const props = start('trace-table-l1-table');
+                await flush();
+                expect(props.onTellLargerScreen).toHaveBeenCalledTimes(1);
+                expect(props.onCancelStart).toHaveBeenCalledTimes(1);
+                expect(askConfirm).not.toHaveBeenCalled();
+                expect(props.onRequestNewProject).not.toHaveBeenCalled();
+            },
+        );
+
+        test('the other courses start as before, and so does the problem on a larger screen', async () => {
+            setNarrow(true);
+            const other = start(CHALLENGE_ID);
+            await flush();
+            expect(other.onTellLargerScreen).not.toHaveBeenCalled();
+            expect(other.onRequestNewProject).toHaveBeenCalledTimes(1);
+            cleanup();
+            setNarrow(false);
+            const larger = start('trace-table-l1-table');
+            await flush();
+            expect(larger.onTellLargerScreen).not.toHaveBeenCalled();
+            expect(larger.onRequestNewProject).toHaveBeenCalledTimes(1);
+        });
+
+        test('tells how to go on when the screen becomes small during the problem, and keeps the lesson', () => {
+            setNarrow(true);
+            const props = {
+                ...baseProps(),
+                current: findChallenge('trace-table-l1-table'),
+                onTellLargerScreen: jest.fn(),
+                onTellScreenShrunk: jest.fn(),
+            };
+            renderLessonMode(props);
+            // もうパソコンかタブレットで開いているので、「パソコンかタブレットで」とは言わない
+            expect(props.onTellScreenShrunk).toHaveBeenCalledTimes(1);
+            expect(props.onTellLargerScreen).not.toHaveBeenCalled();
+            expect(props.onEndLesson).not.toHaveBeenCalled();
+            expect(props.onCloseLesson).not.toHaveBeenCalled();
+        });
+    });
+
     test('other courses start in the Studuino mode as before (#3094)', () => {
         const props = {
             ...baseProps(),
@@ -883,6 +951,48 @@ describe('LessonMode container', () => {
             const { rerender, opened } = await openFirst();
             rerender({ ...opened, projectChanged: true, pendingChallengeId: CHALLENGE_ID });
             expect(askConfirm).toHaveBeenCalledTimes(1);
+        });
+
+        // #5854: ファイルにつながっているレッスンの作品は、移る前に保存する
+        describe('saving the project to its file first', () => {
+            let finishSaving;
+            beforeEach(() => {
+                saveBeforeReplace.mockReset();
+                saveBeforeReplace.mockImplementation(() => new Promise((resolve) => (finishSaving = resolve)));
+            });
+            afterEach(() => {
+                saveBeforeReplace.mockReset();
+                saveBeforeReplace.mockReturnValue(null);
+            });
+
+            test('asks for the next project once the content was taken, without a question', async () => {
+                const { rerender, opened, vm } = await openFirst();
+                rerender({ ...opened, projectChanged: true, pendingChallengeId: NEXT_ID });
+                expect(saveBeforeReplace).toHaveBeenCalledWith(vm);
+                expect(opened.onRequestNewProject).not.toHaveBeenCalled();
+                finishSaving();
+                await flush();
+                expect(opened.onRequestNewProject).toHaveBeenCalledTimes(1);
+                expect(askConfirm).not.toHaveBeenCalled();
+            });
+
+            test('does not go on when the start was cancelled meanwhile', async () => {
+                const { rerender, opened } = await openFirst();
+                rerender({ ...opened, projectChanged: true, pendingChallengeId: NEXT_ID });
+                rerender({ ...opened, projectChanged: true, pendingChallengeId: null });
+                finishSaving();
+                await flush();
+                expect(opened.onRequestNewProject).not.toHaveBeenCalled();
+            });
+
+            test('does not save a project outside the lesson (the question decides)', async () => {
+                const { rerender, opened, vm } = await openFirst();
+                vm.runtime.getTargetForStage.mockReturnValue({ id: 'b' });
+                rerender({ ...opened, current: null, projectChanged: true, pendingChallengeId: NEXT_ID });
+                await flush();
+                expect(askConfirm).toHaveBeenCalledTimes(1);
+                expect(saveBeforeReplace).not.toHaveBeenCalled();
+            });
         });
     });
 
@@ -1308,5 +1418,28 @@ describe('LessonMode container: a review outside the assignment (#2300)', () => 
     test('shows nothing about the review outside a class assignment', () => {
         const { queryByTestId } = renderLessonMode(reviewProps({ assignmentLesson: null }));
         expect(queryByTestId('lesson-task-bar-review')).not.toBeInTheDocument();
+    });
+
+    // 答えを書く問題（#5620）: エディタの上に画面を重ねるので、画面の部分の名前の札とヒントのボタンは出さない
+    test('an answer problem to write a program has the hint button (#5621)', () => {
+        const { getByTestId } = renderLessonMode({
+            ...baseProps(),
+            current: findChallenge('trace-table-l1-edit'),
+            hint: { visible: false, index: 0, count: 3 },
+        });
+        expect(getByTestId('lesson-task-bar-hint')).toBeInTheDocument();
+    });
+
+    test('an answer problem has no guide and no hint button in the task bar', () => {
+        const { getByTestId, queryByTestId } = renderLessonMode({
+            ...baseProps(),
+            current: findChallenge('trace-table-l1-table'),
+            hint: { visible: false, index: 0, count: 0 },
+        });
+        expect(getByTestId('lesson-task-bar-task')).toBeInTheDocument();
+        expect(getByTestId('lesson-task-bar-quit')).toBeInTheDocument();
+        expect(getByTestId('lesson-task-bar-end')).toBeInTheDocument();
+        expect(queryByTestId('lesson-task-bar-part-names')).toBeNull();
+        expect(queryByTestId('lesson-task-bar-hint')).toBeNull();
     });
 });

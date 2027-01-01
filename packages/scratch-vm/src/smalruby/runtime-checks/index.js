@@ -4,7 +4,8 @@
 // through `runtime._primitives`, the same way the console extension reuses
 // "ask and wait". The upstream VM files are not changed. A violation does not
 // change what the block does (it still falls back to the empty value); it is only
-// reported with the RUNTIME_CHECK_VIOLATION event.
+// reported with the RUNTIME_CHECK_VIOLATION event. Only the checks given to
+// `setStopOn` stop the program at the block (the lessons of the GUI).
 //
 // The GUI turns the checks on only while it runs a program in the Japanese mode,
 // so the Ruby mode and block-only projects keep the original functions and speed.
@@ -50,6 +51,8 @@ class RuntimeChecks {
         this._installed = new Map();
         // owner -> (checkId, items) => boolean
         this._mutes = new Map();
+        // The ids of the checks that stop the program
+        this._stopOn = new Set();
     }
 
     static get RUNTIME_CHECK_VIOLATION() {
@@ -99,7 +102,17 @@ class RuntimeChecks {
             if (primitives[opcode] === wrapped) primitives[opcode] = original;
         }
         this._installed.clear();
+        this._stopOn.clear();
         this._resetExecuteCaches();
+    }
+
+    /**
+     * Choose the checks that stop the whole program at the block that breaks them. The other
+     * checks only report. Turning the checks off forgets the choice.
+     * @param {Array<string>} checkIds - The check ids (an empty array stops at nothing).
+     */
+    setStopOn(checkIds) {
+        this._stopOn = new Set(checkIds);
     }
 
     /**
@@ -142,7 +155,10 @@ class RuntimeChecks {
     }
 
     _wrap(opcode, original, entries) {
+        // Gives what the block returns: its result, or a promise that never settles when the program
+        // stops here, so that the block around it does not run with the value.
         const report = (args, util, gathered, result, where) => {
+            const violations = [];
             for (const { check, facts, after } of gathered) {
                 let violation = null;
                 try {
@@ -151,9 +167,19 @@ class RuntimeChecks {
                 } catch (e) {
                     violation = null;
                 }
-                if (violation && !this._isMuted(check, facts))
-                    this._emit(check, opcode, args, util, violation, where);
+                if (violation && !this._isMuted(check, facts)) violations.push({ check, violation });
             }
+            const stopping = violations.find(({ check }) => this._stopOn.has(check.id));
+            if (stopping) {
+                // The other violations say how the program goes on, which it does not
+                this._emit(stopping.check, opcode, args, util, stopping.violation, where, true);
+                this.runtime.stopAll();
+                return new Promise(() => {});
+            }
+            violations.forEach(({ check, violation }) =>
+                this._emit(check, opcode, args, util, violation, where, false),
+            );
+            return result;
         };
         return (args, util) => {
             const gathered = [];
@@ -169,13 +195,9 @@ class RuntimeChecks {
                 // The block utility is shared by all the blocks, so by the time the promise
                 // settles it is another block's: remember where this block is now.
                 const where = this._where(args, util);
-                return result.then((value) => {
-                    report(args, util, gathered, value, where);
-                    return value;
-                });
+                return result.then((value) => report(args, util, gathered, value, where));
             }
-            report(args, util, gathered, result, null);
-            return result;
+            return report(args, util, gathered, result, null);
         };
     }
 
@@ -186,7 +208,7 @@ class RuntimeChecks {
         };
     }
 
-    _emit(check, opcode, args, util, violation, where) {
+    _emit(check, opcode, args, util, violation, where, stopped) {
         // The listeners run inside the block, so an error in one of them must not
         // stop the program either.
         try {
@@ -198,6 +220,7 @@ class RuntimeChecks {
                 blockId,
                 targetId,
                 values: violation,
+                stopped,
             });
         } catch (e) {
             log.warn(`runtime check ${check.id}: a violation listener failed`, e);

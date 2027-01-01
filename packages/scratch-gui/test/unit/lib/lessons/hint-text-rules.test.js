@@ -165,8 +165,11 @@ describe('the hints of all courses', () => {
         return checkAgainstExceptions({ values, limit, notRevised: notRevised[rule], allowed: allowed[rule] });
     };
 
+    // 答えを書く問題のコースは除く。ヒントが文言の id ではなく日本語のデータ（text）で、collectHints が集めない
     test('every course has hints to look at', () => {
-        COURSES.forEach((course) => {
+        const isAnswerCourse = (course) =>
+            course.lessons.every((lesson) => lesson.challenges.every((challenge) => challenge.answerProblem));
+        COURSES.filter((course) => !isAnswerCourse(course)).forEach((course) => {
             const hasHints = hints.some((h) => h.courses.includes(course.id));
             expect({ id: course.id, hasHints }).toEqual({ id: course.id, hasHints: true });
         });

@@ -7,6 +7,7 @@
 //   tools/autopilot/bin/epic-topic ensure <EPIC> [--repo owner/name]
 //     出力（1 行の JSON）: {"topic":"topic/...","action":"inherit|existing|remote|create","created":true|false}
 //     EPIC の本文のストーリーがそろっていなければ、topic を作らず・返さず、理由を出して終了コード 3（#5318）
+//     合意した EPIC に、いまの受け入れ基準の検証の結果が無ければ、同じく止まって終了コード 4（子がもうある EPIC では見ない）
 //   tools/autopilot/bin/epic-topic check <EPIC> [--topic topic/...] [--repo owner/name]
 //     出力（1 行の JSON）: {"topic":"topic/...","missing":[番号...]}。missing があれば終了コード 2
 // gh は Bot のトークンで読む（worker には個人のトークンが無い・#2908）。push は bin/bot-git。
@@ -15,6 +16,7 @@ const path = require('path');
 const { decomposeTopicPlan, childrenMissingTopicBase } = require('../src/release-check');
 const { parseBaseBranch } = require('../src/phases');
 const { checkEpicStory } = require('../src/epic-story');
+const { checkEpicVerification } = require('../src/epic-verify');
 
 const ROOT = path.resolve(__dirname, '..', '..', '..');
 const BOT_GH = path.join(ROOT, 'bin', 'bot-gh');
@@ -61,10 +63,21 @@ function assertStory(issue, epic) {
     throw e;
 }
 
+/** 合意した基準を試作で検証しないまま作り始めないための止め */
+function assertVerified(issue, epic) {
+    const { ok, problems } = checkEpicVerification(issue);
+    if (ok) return;
+    const e = new Error(`EPIC #${epic} の受け入れ基準が試作で検証されていないので、分解に進めません。\n${problems.map((p) => `  - ${p}`).join('\n')}\n`
+        + '設計したセッションが .claude/skills/epic-design/verify.md のとおりに検証します。結果の節を手で書き足さないでください。');
+    e.exitCode = 4;
+    throw e;
+}
+
 function ensure(repo, epic) {
     const issue = ghJson(['api', `repos/${repo}/issues/${epic}`]);
     assertStory(issue, epic);
     const children = subIssues(repo, epic);
+    if (!children.length) assertVerified(issue, epic);
     const plan = decomposeTopicPlan({
         epic, title: issue.title, epicBody: issue.body || '',
         existingBodies: children.map((c) => c.body), remoteBranches: remoteTopicBranches(),

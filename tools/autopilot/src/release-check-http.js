@@ -42,6 +42,8 @@ const {
 } = require('./release-merge');
 const { answerToReviewBody, planReleasePageState, releasePageUrl, releaseMonitorUrl } = require('./release-page');
 const { stateDir } = require('./current-status-job');
+const { buildTimingRecord } = require('./release-timing');
+const { saveTimingRecord } = require('./release-timing-io');
 
 /** 既定の GitHub の I/O（テストは deps で差し替える。実 GitHub に触るテストを書かない） */
 function defaultIo() {
@@ -161,6 +163,27 @@ function recordReleaseDrafts(ctx, p, deps = {}) {
 }
 
 /**
+ * 人間の回にかかった時間を残す（release-timing.js）。依頼の時刻は、その round の観点のコメントを作った時刻。
+ * 公開の Issue には書かず、状態の置き場にだけ残す。失敗しても結果の書き込みは止めない。
+ * @param {object} ctx { cfg, log, now? }
+ * @param {{issue:number, round:number, view:object, n:object, ai:boolean, comments:object[], answer?:object}} p
+ * @param {object} [deps] { saveTimingRecord }
+ */
+function recordReleaseTiming(ctx, p, deps = {}) {
+    const { cfg } = ctx;
+    if (!cfg || !cfg.repoRoot || p.ai || p.n.source === 'ai') return;
+    if (!isHumanReleaseRound(p.round, p.view.aiEndRound, p.view.aiStartRound)) return;
+    try {
+        const check = p.comments.find((c) => c.id === p.view.check.id) || {};
+        const a = p.answer || {};
+        (deps.saveTimingRecord || saveTimingRecord)(cfg.repoRoot, buildTimingRecord({
+            epic: p.issue, round: p.round, requestedAt: check.created_at || check.createdAt, submittedAt: a.submittedAt || (ctx.now ? ctx.now() : Date.now()),
+            timing: a.timing, ng: p.n.results.filter((x) => x.verdict === 'ng').length,
+        }));
+    } catch (e) { if (ctx.log) ctx.log(`#${p.issue}: release timing not saved: ${e.message}`); }
+}
+
+/**
  * `POST /release-check/review` を 1 回受ける。結果を先に書いてから 🙋 を外すので、外すのに失敗しても
  * 押し直せば続きから進む（同じ round の結果はもう一度書かない・{@link planReleaseReviewPost}）。
  * @param {object} ctx { cfg, state, log, now, afterRelease() }
@@ -197,6 +220,7 @@ async function releaseReviewOnce(ctx, body, deps = {}) {
                 await io.postIssueComment(cfg.repo, n.issue, text, await io.botToken());
             }
             recordReleaseDrafts(ctx, { issue: n.issue, round: n.round, view, n, ai: false }, deps);
+            recordReleaseTiming(ctx, { issue: n.issue, round: n.round, view, n, ai: false, comments }, deps);
         } catch (e) {
             const error = sanitizeForSurface(e.message);
             log(`#${n.issue}: release review failed: ${error}`);
@@ -865,6 +889,7 @@ async function postReleasePageAnswer(ctx, p, deps = {}) {
         await io.postIssueComment(cfg.repo, p.issue, text, await io.botToken());
     }
     recordReleaseDrafts(ctx, { issue: p.issue, round, view, n, ai }, deps);
+    recordReleaseTiming(ctx, { issue: p.issue, round, view, n, ai, comments, answer: p.answer }, deps);
     return { ok: true, action: post.action, round, ng: n.results.filter((x) => x.verdict === 'ng').length };
 }
 
@@ -917,7 +942,7 @@ function handleReleaseCheckHttp(req, res, url, ctx) {
 }
 
 module.exports = {
-    recordReleaseDrafts, releaseHandoverMarker, loadReleaseHandovers, setReleaseHandover, releaseHandoverOf, releaseUndoOnce,
+    recordReleaseDrafts, recordReleaseTiming, releaseHandoverMarker, loadReleaseHandovers, setReleaseHandover, releaseHandoverOf, releaseUndoOnce,
     applyReleaseCheckEntries, releaseCheckViewOnce, releaseReviewOnce, releaseAiRedoOnce, handleReleaseCheckHttp, rememberPreview,
     releasePagesPath, loadReleasePages, saveReleasePages, releasePageTemplateDir, releasePageEnv, rememberReleasePage,
     postReleasePageAnswer, releaseMergeCheckOnce, applyReleaseMergedEpics, finishEpicMerge, releaseMergesPath, loadReleaseMerges,

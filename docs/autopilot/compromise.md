@@ -6,6 +6,11 @@ autopilot は公開リポジトリの文を読んで動くので、**動いて�
 取られると、autopilot のコードも、その中の確かめも書きかえられる。頼るのは**外の守り**（GitHub の設定・プロキシ・ホスト・人間）で、
 中の確かめは足しの守りにする。コンテナとホストの役割と、取られたときの事後対応の正は `.claude/rules/host-handoff.md`。
 
+## 入口: 外の人の文を worker に読ませない
+
+乗っ取りは、外の人が書いた Issue・PR・コメントを worker が読むところから始まる。当たったら見せずに止め、ホストに渡す
+（[`outside-text.md`](./outside-text.md)）。
+
 ## 任せてよいかの決め方
 
 **取られていても外で止まるなら任せる。止まらないなら人間が行う。**
@@ -21,12 +26,29 @@ autopilot は公開リポジトリの文を読んで動くので、**動いて�
 
 ## worker を人間のメモリに触れさせない
 
-人間のメモリ（`~/.claude/projects/*/memory/`）には公開しない情報があり、書きかえられると、次に読む人間のセッションまで操られる。
-worker の起動のたびに、目次を読み込まず（`autoMemoryEnabled: false`）、読み書きを拒否する（`src/worker-memory.js`。開発者の
+メモリ（`~/.claude/projects/*/memory/`）を書きかえられると、次に読む人間のセッションまで操られる。
+**ホストのメモリは、コンテナに置かない。** コンテナのメモリは専用の named volume で、ホストで書ける bind は `/app` だけ
+（起動のたびに `bin/devcontainer-verify-egress` が外から確かめる）。公開しない情報は、コンテナのメモリに書かない。
+
+コンテナ専用のメモリにも、worker は触れさせない。worker の起動のたびに、目次を読み込まず（`autoMemoryEnabled: false`）、読み書きを拒否する（`src/worker-memory.js`。開発者の
 `settings.json` では緩められない）。worker に要る知識は、メモリではなく、手順書か docs に書く。
 
 **これは足しの守りで、越えられる。** worker は root で動き、人間のセッションと同じコンテナにいる。`Read` や Bash の `cat`・`ls` は
-止まるが、`node` で開くと読める（実測）。確かに止めるには、メモリをコンテナに置かないか、worker を別の利用者・別のコンテナで動かす。
+止まるが、`node` で開くと読める（実測）。そのため、コンテナのメモリは worker に書きかえられうるものとして扱う（メモリを通して
+操られるのはコンテナの中のセッションまでで、ホストの Claude は読まない）。これも確かに止めるには、worker を別の利用者・別のコンテナで動かす。
+
+## コンテナからホストへの道を作らない
+
+信頼の順は **ホスト ＞ コンテナ ＝ worker**。同じ段どうし（worker と worker）のやりとりはよいが、コンテナからホストへは指示書だけにする。
+
+| 道 | どう無くしたか |
+|---|---|
+| ホストの Claude のメモリ | コンテナ専用の volume に分けた（上の節） |
+| ホストの Claude のセッションへのメッセージ | コンテナの Claude から、送る道具を外した（`.devcontainer/claude-managed-settings.json`。コンテナからは変えられない） |
+| ホストの Chrome | トンネルも MCP の登録も作らない。コンテナでは headless でできるところまで確かめ、残りはホストの AI のセッションに引き継ぐ |
+
+人間が別の端末から指示する Remote Control は残す。どれも、起動のたびに `bin/devcontainer-verify-egress` が外から確かめる
+（Chrome は、ホストのポートに届かないこと）。操られた worker が、道具を使わずに Claude のログインを直接使う道は残る。
 
 ## 毎日の見張り
 
@@ -68,8 +90,8 @@ Bot のふだんと違う動きを探す。コンテナの外で、develop の�
 取られていても気づかないことがあるので、**90 日ごとの鍵の取り替えのときに、コンテナを作り直す**（`bin/devc down` → `bin/devc up`）。
 コンテナの中（`/root` など）に仕込まれたものは、これで消える。
 
-残るものもある。共有の checkout（`/app`）・memory と、named volume（`node_modules`・`~/.npm`・`~/.cache`）は消えない。
-乗っ取りを疑うときは、作り直すだけで済ませず、これらも疑う。
+残るものもある。共有の checkout（`/app`）と、named volume（Claude のメモリの `claude_project`・`node_modules`・`~/.npm`・`~/.cache`）は消えない。
+乗っ取りを疑うときは、作り直すだけで済ませず、これらも疑う。メモリの volume は消す（手順は `.claude/rules/host-handoff.md`）。
 
 ## 主要ファイル
 

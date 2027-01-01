@@ -731,6 +731,40 @@ function keepSprintBacklogIntents(intents, ctx = {}) {
 }
 
 /**
+ * 新しい Issue の triage が「やる（Backlog）」で終わり、EPIC の子なら Sprint Backlog へ進めるかを見る対象か
+ * （純粋関数）。親を読む前に絞るために使う（{@link startEpicChildIntents}）。
+ * 相談（Discussing）・EPIC と判定・Backlog 以外の提案・一度始めた Issue は対象外。
+ * @param {object} result 検証済み結果
+ * @param {string|null} priorStatus 着手前の Status（無ければ New Item）
+ * @returns {boolean}
+ */
+function mayStartEpicChild(result, priorStatus) {
+    return Boolean(result) && result.phase === 'triage' && result.signal === 'done'
+        && result.nextStatus === 'Backlog' && result.nextAiStatus == null && result.kind !== 'EPIC'
+        && (!priorStatus || priorStatus === 'New Item');
+}
+
+/**
+ * 走っている EPIC の子を、triage が Backlog に置いて止めるのを Sprint Backlog に進める（純粋関数）。
+ *
+ * decompose の worker は子を担当つきで作るので、daemon が Status を書く（{@link subIssueSetupIntents}）前の
+ * 短いあいだに、tick が子を New Item と見て triage を始めることがある。そうなると分解の側は Status を書かず、
+ * triage の結果が残る。topic 宛ての子は EPIC の流れとして triage が Sprint Backlog を返すが、develop 宛ての
+ * `🧱 infra` の子は返さず、Backlog・🙋 なし（だれの番でもない）で止まる。待っている兄弟も全部止まる。
+ * 親が In Progress の EPIC（分解の途中・分解済み）のときだけ進める。始めていない・止めた EPIC の子は進めない。
+ * @param {Array<{field:string, value:(string|null)}>} intents
+ * @param {object} result 検証済み結果
+ * @param {{priorStatus?:(string|null), parent?:({status:(string|null), kind:(string|null)}|null)}} ctx
+ * @returns {Array<{field:string, value:(string|null)}>}
+ */
+function startEpicChildIntents(intents, result, ctx = {}) {
+    if (!Array.isArray(intents) || !mayStartEpicChild(result, ctx.priorStatus)) return intents;
+    const parent = ctx.parent;
+    if (!parent || parent.kind !== 'EPIC' || parent.status !== 'In Progress') return intents;
+    return intents.map((i) => (i.field === 'Status' && i.value === 'Backlog' ? { field: 'Status', value: 'Sprint Backlog' } : i));
+}
+
+/**
  * 結果ペイロードを Project フィールドの設定意図に変換する。
  * 値が null のものは「クリア」を意味する。単一ライター原則: 実際の書き込みは
  * daemon/CLI が行う（スキルは書かない）。
@@ -1900,6 +1934,8 @@ function phaseForItem(item, ctx = {}) {
     if (!item) return null;
     // Kind=Task（#4642）はどの状態でも何もしない。🧭 が付いていてもリリース確認に回さないよう、先に見る
     if (isTaskItem(item)) return null;
+    // 外の人の文に当たって止めた Issue は、ホストで続ける。どの状態でも拾わない
+    if (isHostOnlyItem(item)) return null;
     // リリース確認（#2430）: 分解済み EPIC で唯一の AI の段。🙋 を外したときだけ進む（I2〜I3）。
     // 観点をまとめるか、結果を受けるかは、プロンプトがトラッカーの目印付きコメントから決める
     // （release-check.js の releaseCheckMode）。
@@ -2084,7 +2120,7 @@ function selectStalledInFlightItems(items, liveIssues, stopped) {
     const stop = stopped || new Set();
     const out = [];
     for (const item of items || []) {
-        if (!item || item.status !== 'In Progress' || isTaskItem(item)) continue;
+        if (!item || item.status !== 'In Progress' || isTaskItem(item) || isHostOnlyItem(item)) continue;
         const phase = IN_FLIGHT_WORK_PHASE_BY_AI_STATUS[item.aiStatus];
         if (!phase) continue;
         if (live.has(item.issue)) continue;
@@ -2418,6 +2454,17 @@ function scopedRuleFilesFor(files, rules) {
  * 任意の Issue をトラッカー扱いにもできる（外せば作業 item に戻る）。
  */
 const TRACKING_LABEL = '🧭 tracking';
+
+/**
+ * 外の人の文に当たって止めた Issue の印（outside-text.js）。ホストの AI と人間が続ける。付いているあいだは、
+ * 🙋 を外しても autopilot は拾わない（{@link phaseForItem}）。付けるのは daemon、外すのは人間。
+ */
+const HOST_ONLY_LABEL = '🖥 ホストで続ける';
+
+/** ホストで続ける Issue か（純粋関数） */
+function isHostOnlyItem(item) {
+    return Boolean(item) && Array.isArray(item.labels) && item.labels.includes(HOST_ONLY_LABEL);
+}
 
 /**
  * item がトラッカー（sub-issue に分解済みの親 = 作業 item ではない）か（純粋関数）。
@@ -6295,6 +6342,8 @@ module.exports = {
     applyResult,
     blockedResumePhase,
     keepSprintBacklogIntents,
+    startEpicChildIntents,
+    mayStartEpicChild,
     subIssueSetupIntents,
     FOLLOW_UP_MODES,
     DEFAULT_FOLLOW_UP_SIZE,
@@ -6326,6 +6375,9 @@ module.exports = {
     loginKey,
     isAutopilotBot,
     isCiBot,
+    isBotAccount,
+    HOST_ONLY_LABEL,
+    isHostOnlyItem,
     isBotKind,
     isAutopilotMarkerComment,
     permissionOf,

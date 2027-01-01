@@ -2787,13 +2787,13 @@ export default {
     'gui.smalrubyConsole.warningCount': ' ({count, plural, one {{count} time} other {{count} times}})',
     'gui.smalrubyConsole.goToLine': 'Go to line {label}',
     'gui.dnclRuntimeWarning.indexOutOfRange':
-        '{expression}: the index {index} is out of range. {kind, select, string {{name} has {length, plural, one {{length} character} other {{length} characters}},} other {{name} has {length, plural, one {{length} item} other {{length} items}},}} {empty, select, yes {so no index can be used.} other {so the index goes from {first} to {last}.}} {operation, select, read {It goes on with {kind, select, string {an empty character} other {an empty value}}.} other {It goes on without doing anything.}}',
+        '{expression}: the index {index} is out of range. {kind, select, string {{name} has {length, plural, one {{length} character} other {{length} characters}},} other {{name} has {length, plural, one {{length} item} other {{length} items}},}} {empty, select, yes {so no index can be used.} other {so the index goes from {first} to {last}.}} {operation, select, stopped {It stopped here.} read {It goes on with {kind, select, string {an empty character} other {an empty value}}.} other {It goes on without doing anything.}}',
     'gui.dnclRuntimeWarning.indexNotInteger':
         '{expression}: the index {index} is {reason, select, notNumber {not a number. It is read as 0, and it goes on} other {not an integer. It goes on}} with the index {used}{reason, select, notNumber {} other {, rounded down}}.',
     'gui.dnclRuntimeWarning.listLimit':
         '{expression}: an array can have up to {limit} items. {name} already has {length, plural, one {{length} item} other {{length} items}}, so {result, select, add {it goes on without adding.} item {it goes on without inserting.} other {it inserts and removes the last item.}}',
     'gui.dnclRuntimeWarning.divisionByZero':
-        '{expression}: {operation, select, mod {the remainder of dividing by 0 cannot be found.} other {it cannot divide by 0.}} It goes on with {result} as the result.',
+        '{expression}: {operation, select, mod {the remainder of dividing by 0 cannot be found.} other {it cannot divide by 0.}} {stopped, select, yes {It stopped here.} other {It goes on with {result} as the result.}}',
     'gui.dnclRuntimeWarning.textInCalculation':
         '{expression}: {count, select, two {{first} and {second} are not numbers} other {{first} is not a number}}. It goes on, calculating with 0.',
     'gui.dnclRuntimeWarning.textToInteger':

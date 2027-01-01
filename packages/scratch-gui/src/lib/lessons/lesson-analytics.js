@@ -11,6 +11,9 @@
 // - 先生（クラス管理にログイン中）のときは送らない（授業の準備で開くと数がゆがむため）。
 // - 秒は、タブが裏にあった時間（document.hidden）を引いた「見えていた時間」で測る（activeNow）。
 import analytics from '../analytics';
+import { findCourse } from './courses';
+import { courseProgress } from './lesson-progress';
+import { claimOnce } from './sent-once';
 
 const LESSON_ANALYTICS_CATEGORY = 'lessons';
 
@@ -32,6 +35,11 @@ const LESSON_EVENTS = {
     // `?lesson=<コース>/<レッスン>/<チャレンジ>` の URL で開いた（#2059）。label は URL の解け方
     // （lesson-url.js の LESSON_URL_STATUS）、course_id などは開いたもの（見つからなければ undefined）
     URL_OPEN: 'url_open',
+    // 答えを書く問題（answer-problems/）の、初めの答えが合った・ちがった。1 つのチャレンジで 1 回だけ（sendFirstAnswerEvent）
+    FIRST_ANSWER_OK: 'first_answer_ok',
+    FIRST_ANSWER_NG: 'first_answer_ng',
+    // コースの数えるチャレンジの 7 割を終えた。この端末で 1 つのコースに 1 回だけ（lessonEventToSend）。label はコースの id
+    COURSE_MOSTLY_DONE: 'course_mostly_done',
 };
 
 // activity_diagram_open の label: 図にしたスクリプトがスプライトのものかステージのものか（決めた値だけ）
@@ -46,6 +54,7 @@ const CLOSED_SNAPSHOT = {
     hintVisible: false,
     hintIndex: 0,
     justCompletedId: null,
+    mostlyDoneCourseId: null,
     libraryVisible: false,
     libraryFocus: false,
     teacherLoggedIn: false,
@@ -60,6 +69,25 @@ const EMPTY_PARAMS = {
     from_assignment: undefined, // eslint-disable-line no-undefined
     page: undefined, // eslint-disable-line no-undefined
     seconds: undefined, // eslint-disable-line no-undefined
+};
+
+// コースのチャレンジの 7 割（切り上げ）。かけ算の誤差が出ないよう、整数で計算する
+const mostlyDoneCount = (total) => Math.ceil((total * 7) / 10);
+
+/**
+ * いまの「できた」で、コースの 7 割にちょうど届いたか。数えるのは、レッスン表のバーと同じ数（courseProgress）。
+ * @param {object} lessonMode - reducers/lesson-mode.js の state。
+ * @returns {?string} 届いたコースの id。届いていない・前から届いていたときは null。
+ */
+const mostlyDoneCourseIdOf = (lessonMode) => {
+    const { courseId, challengeId, justCompletedId, justCompletedNew, progress } = lessonMode;
+    const course = justCompletedNew && justCompletedId === challengeId ? findCourse(courseId) : null;
+    if (!course) return null;
+    const { [challengeId]: _now, ...before } = progress.challenges;
+    const after = courseProgress(course, progress);
+    const goal = mostlyDoneCount(after.total);
+    const countBefore = courseProgress(course, { ...progress, challenges: before }).completedCount;
+    return countBefore < goal && after.completedCount >= goal ? course.id : null;
 };
 
 /**
@@ -78,6 +106,7 @@ const lessonAnalyticsSnapshot = (state) => {
         hintVisible: Boolean(lessonMode.hintVisible),
         hintIndex: lessonMode.hintIndex || 0,
         justCompletedId: lessonMode.justCompletedId,
+        mostlyDoneCourseId: mostlyDoneCourseIdOf(lessonMode),
         libraryVisible: Boolean(state.scratchGui.modals.lessonsLibrary),
         libraryFocus: Boolean(lessonMode.libraryFocusChallengeId),
         teacherLoggedIn: Boolean(state.scratchGui.classroom && state.scratchGui.classroom.teacherLoggedIn),
@@ -187,6 +216,15 @@ const stepLessonAnalytics = (memo, next, now) => {
                 seconds: secondsBetween(openedAt === null ? now : openedAt, now),
             }),
         );
+        if (next.mostlyDoneCourseId) {
+            events.push({
+                category: LESSON_ANALYTICS_CATEGORY,
+                action: LESSON_EVENTS.COURSE_MOSTLY_DONE,
+                label: next.mostlyDoneCourseId,
+                ...EMPTY_PARAMS,
+                course_id: next.mostlyDoneCourseId,
+            });
+        }
     }
 
     if (pageKey !== null && !page) {
@@ -195,6 +233,14 @@ const stepLessonAnalytics = (memo, next, now) => {
 
     return { memo: { snapshot: next, openedAt, page }, events: next.teacherLoggedIn ? [] : events };
 };
+
+/**
+ * 送ってよいイベントか。`course_mostly_done` は、この端末で 1 つのコースに 1 回だけ（記録を消してやり直しても送らない）。
+ * @param {object} event - stepLessonAnalytics のイベント。
+ * @returns {boolean} 送ってよければ true（送ったことにして覚える）。
+ */
+const lessonEventToSend = (event) =>
+    event.action !== LESSON_EVENTS.COURSE_MOSTLY_DONE || claimOnce(`${event.action} ${event.course_id}`);
 
 /**
  * ボタンで決まるイベントを送る。計測の失敗でレッスンを止めない。
@@ -218,6 +264,29 @@ const sendLessonEvent = (
     } catch (_e) {
         // 計測に失敗してもレッスンは止めない
     }
+};
+
+/**
+ * 答えを書く問題の、初めの答えを数える。1 つのチャレンジで 1 回だけ（ページを開き直しても）。答えを見たあとは送らない。
+ * 書いた答えは受け取らない。先生がログイン中のときは、数えたことにもしない。
+ * @param {?{course: object, lesson: object, challenge: object}} current - いまのチャレンジ。
+ * @param {?boolean} isRight - 合ったか。答えを見たときは null（送らずに、数え終わったことにする）。
+ * @param {object} [options] - オプション。
+ * @param {?string} [options.clearedAt] - 記録を消した日時。消したあとは別の人なので、あらためて数える。
+ * @param {boolean} [options.fromAssignment] - クラスの課題から開いたか。
+ * @param {boolean} [options.teacherLoggedIn] - 先生がログイン中か。
+ */
+const sendFirstAnswerEvent = (
+    current,
+    isRight,
+    { clearedAt = null, fromAssignment = false, teacherLoggedIn = false } = {},
+) => {
+    if (!current || teacherLoggedIn) return;
+    if (!claimOnce(['first_answer', current.challenge.id, clearedAt].filter(Boolean).join(' '))) return;
+    if (isRight === null) return;
+    sendLessonEvent(isRight ? LESSON_EVENTS.FIRST_ANSWER_OK : LESSON_EVENTS.FIRST_ANSWER_NG, current, {
+        fromAssignment,
+    });
 };
 
 /**
@@ -364,6 +433,8 @@ export {
     setSharedLessonAnalyticsMemo,
     lessonAnalyticsSnapshot,
     lessonEventIds,
+    lessonEventToSend,
+    sendFirstAnswerEvent,
     sendLessonEvent,
     stepLessonAnalytics,
 };

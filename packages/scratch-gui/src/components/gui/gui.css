@@ -407,6 +407,20 @@ body .alerts-container {
 .body-wrapper-without-menu-bar.body-wrapper-with-lesson-task-bar {
     height: calc(100% - 2.5rem);
 }
+
+/* 答えを書く問題のあいだは、右の列が 480px になる（components/lesson-answer/）。1024px の画面でも入るように、左の列を縮める */
+.editor-wrapper.editor-beside-answers {
+    flex-basis: 0;
+    flex-shrink: 1;
+    min-width: 0;
+}
+
+/* せまい画面では「不具合を報告」が右の列の旗に重なる（「?」のメニューからも開ける） */
+@media (max-width: 1200px) {
+    .editor-beside-answers .legal-links {
+        display: none;
+    }
+}
 /* === Smalruby: End of lesson mode === */
 
 /* === Smalruby: Start of classroom teacher work bar === */

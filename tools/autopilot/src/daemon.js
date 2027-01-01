@@ -55,6 +55,8 @@ const {
     liveWorkerIssuesFromSessions,
     applyResult,
     subIssueSetupIntents,
+    startEpicChildIntents,
+    mayStartEpicChild,
     normalizeFollowUps,
     followUpEnrollPlan,
     hitlDesireFromResult,
@@ -135,6 +137,8 @@ const {
     needsPendingQuestionsCheck, pendingMonitorQuestions, questionsHoldPlan, HITL_LABEL,
     getAutopilotBot, setAutopilotBot, botIdentityMismatchLine, chooseAutopilotBot,
 } = require('./phases');
+const { isHostOnlyItem } = require('./phases');
+const { HOST_ONLY_LABEL, outsideSummary, outsideBlockBody, hasOutsideComment } = require('./outside-text');
 const { readResultFile } = require('./contract');
 const { runPhase, killSession, capture, hasSession, listSessions, configureRunner, shutdownTerminal } = require('./runner');
 const { createBlockedHub, handleBlockedHttp } = require('./blocked-hub');
@@ -468,6 +472,7 @@ async function runConflictResolver(p) {
     if (!res.ok) {
         await abort();
         if (res.action === 'stopped') return { ok: false, stopped: true, reason: CONFLICT_STOPPED_REASON };
+        if (res.action === 'outside') return { ok: false, outside: res.outside, reason: res.reason };
         return { ok: false, reason: `worker が失敗・停止しました（${res.reason}）` };
     }
     const parsed = (deps.readResultFile || readResultFile)(resultFile);
@@ -1760,6 +1765,52 @@ async function checkIssueTrust(item, cfg, state, log, deps = {}) {
 }
 
 /**
+ * 外の人の文に当たった Issue を止め、ホストに渡す。ラベル（拾わない印）→ Blocked + 🙋 と説明の順に書く。
+ * 途中で落ちても、ラベルがあれば autopilot は拾わない。説明は、同じ見つけ方なら 1 度だけ書く。
+ * @param {object} item
+ * @param {object[]} findings 外の人の文（だれが・どこに）
+ */
+async function handOverToHost(item, findings, cfg, state, log, deps = {}) {
+    const io = {
+        botToken: project.botToken, readToken: project.readToken, listIssueComments: project.listIssueComments,
+        addLabel: project.addLabelEnsured, clearAiStatus: project.clearAiStatus, markBlocked: (it, body) => markBlocked(it, body, cfg, log, {}, state), ...deps,
+    };
+    log(`#${item.issue}: 外の人の文に当たった（${outsideSummary(findings)}）→ 止めてホストに渡す`);
+    try {
+        await io.addLabel(cfg.repo, item.issue, HOST_ONLY_LABEL, '5319e7', '外の人の文に当たったので、ホストの AI と人間が続ける', await io.botToken());
+    } catch (e) { log(`#${item.issue}: ラベルを付けられない: ${sanitizeForSurface(e.message || '')}`); }
+    try { await io.clearAiStatus(cfg, item, await io.botToken()); }
+    catch (e) { log(`#${item.issue}: AI Status を空にできない: ${sanitizeForSurface(e.message || '')}`); }
+    patchBoardCache(state, item.issue, [{ field: 'AI Status', value: null }]);
+    let comments = [];
+    try { comments = await io.listIssueComments(cfg.repo, item.issue, await io.readToken()); }
+    catch (e) { log(`#${item.issue}: comments の取得に失敗（説明は書く）: ${e.message}`); }
+    const labels = [...new Set([...(item.labels || []), HOST_ONLY_LABEL])];
+    await io.markBlocked({ ...item, labels, aiStatus: null }, hasOutsideComment(comments, findings) ? null : outsideBlockBody(item.issue, cfg.repo, findings));
+}
+
+/**
+ * Issue と対象の PR の会話に、外の人の文が無いかを確かめる。始める前と、worker が終わったあとに呼ぶ
+ * （作業中に足された書きこみを、次の段へ持ちこまない）。
+ * @returns {Promise<('ok'|'unavailable'|'block')>} `block` ならホストに渡し終えている
+ */
+async function checkOutsideText(item, pr, cfg, state, log, deps = {}) {
+    const io = { readToken: project.readToken, findOutsideText: project.findOutsideText, handOver: handOverToHost, ...deps };
+    let findings;
+    try {
+        const token = await io.readToken();
+        findings = await io.findOutsideText(cfg.repo, item.issue, token);
+        if (pr) findings = [...findings, ...await io.findOutsideText(cfg.repo, pr, token)];
+    } catch (e) {
+        log(`#${item.issue}: 会話の書き手を確かめられない: ${sanitizeForSurface(e.message || '')}`);
+        return 'unavailable';
+    }
+    if (!findings.length) return 'ok';
+    await io.handOver(item, findings, cfg, state, log);
+    return 'block';
+}
+
+/**
  * 作業を始める前の門（#4410）: Issue に、まだ答えの無い質問のコメント（`bin/autopilot-ask`・worker の結果・follow-up の
  * `mode:"ask"` が書く形）が残っていないか確かめる。残っていれば worker を起こさず、Status は変えずに 🙋 を付け、
  * 説明を round ごとに 1 度だけ書く（Sprint Backlog + 🙋 など、出口のある人間待ちの形になる）。
@@ -1806,6 +1857,10 @@ async function checkPendingQuestions(item, cfg, state, log, deps = {}) {
 
 /** 1 つの item を 1 フェーズ実行し、結果を Project に反映する */
 async function dispatch(item, cfg, state, log) {
+    // ホストで続ける Issue は、どの入口（/inject・コンフリクトの解消など）からも起こさない。ラベルの無い item は覚えで補う
+    const known = Array.isArray(item.labels) ? item : [state.itemsCache, state.board]
+        .flatMap((c) => (c && c.items) || []).find((it) => it && it.issue === item.issue);
+    if (isHostOnlyItem(known)) { log(`#${item.issue}: ホストで続ける Issue なので起こさない`); return undefined; }
     return apiLedgerIo.withApiScope('dispatch', () => dispatchInScope(item, cfg, state, log));
 }
 
@@ -1867,6 +1922,17 @@ async function dispatchInScope(item, cfg, state, log) {
             if (questions === 'hold') record('questions-hold', '答えの無い質問があるので 🙋 で人間の番にした');
             return;
         }
+        // PR ブランチで作業するフェーズは PR 番号を解決（inject 経由など item.pr 未設定時はここで取得）
+        let pr;
+        if (PR_BRANCH_PHASES.has(phase)) {
+            pr = item.pr || (await project.findPrForIssue(cfg.repo, item.issue, await project.readToken()) || {}).number;
+        }
+        // Issue と PR の会話に外の人の文があれば、worker を起こさずにホストへ渡す
+        const outside = await checkOutsideText(item, pr, cfg, state, log);
+        if (outside !== 'ok') {
+            if (outside === 'block') record('outside-text', '外の人の文があるので、ホストに渡した');
+            return;
+        }
         // base / after の宣言を着手前に確定させる。本文を一度も取れていない（ネット断など）なら
         // 既定 base で作業を始めず、Status にも触らずに見送る（fail-closed・#1309）。次 tick で再試行。
         // getDirectives は TTL キャッシュ付きなので毎 tick の本文 fetch にはならない。
@@ -1890,11 +1956,6 @@ async function dispatchInScope(item, cfg, state, log) {
             { field: 'Status', value: 'In Progress' },
             { field: 'AI Status', value: meta.aiStatus },
         ]);
-        // PR ブランチで作業するフェーズは PR 番号を解決（inject 経由など item.pr 未設定時はここで取得）
-        let pr;
-        if (PR_BRANCH_PHASES.has(phase)) {
-            pr = item.pr || (await project.findPrForIssue(cfg.repo, item.issue, await project.readToken()) || {}).number;
-        }
         // 新しいブランチを topic から切るときは、独自のコミットの無い topic を develop へ早送りする（#3905）
         if (!pr) await fastForwardTopicBase(baseBranch, (m) => log(`#${item.issue}: ${m}`));
         const cwd = await ensureWorktree(item.issue, pr, baseBranch);
@@ -1913,6 +1974,11 @@ async function dispatchInScope(item, cfg, state, log) {
                 const resolved = await resolveInline(item, {
                     cwd, baseBranch, follow, pr, cfg, state, log, setAi: (v) => mark('AI Status', v),
                 });
+                if (!resolved.ok && resolved.outside) {
+                    record('outside-text', '外の人の文があるので、ホストに渡した');
+                    await handOverToHost(item, resolved.outside, cfg, state, log);
+                    return;
+                }
                 if (!resolved.ok) {
                     // 人間が止めたときは、ほかの止めた run と同じく stopped で残す（#3506）
                     record(resolved.stopped ? 'stopped' : 'base-follow-conflict', `${follow.baseRef}: ${resolved.reason}`);
@@ -1990,6 +2056,11 @@ async function dispatchInScope(item, cfg, state, log) {
         if (state.stopRequests instanceof Set) state.stopRequests = stopRequestsAfterRun(state.stopRequests, item.issue, res.action);
         // worker のセッションが終わったこのタイミングで Claude 使用率を更新する（#879）。
         updateClaudeUsage(state, cfg, log);
+        if (res.action === 'outside') {
+            record('outside-text', '外の人の文があるので、ホストに渡した');
+            await handOverToHost(item, res.outside, cfg, state, log);
+            return;
+        }
         if (!res.ok) {
             if (res.action === 'stopped') {
                 // 人間が止めた。起動し直さず、人間が再開するまで待つ人間ゲート（Blocked + 🙋）にする（#3500）
@@ -2021,6 +2092,11 @@ async function dispatchInScope(item, cfg, state, log) {
             return;
         }
         runResult = parsed.result;
+        // 作業中に外の人の書きこみが増えていたら、次の段へ進めない。確かめられなければ、次の段の始めの門が確かめる
+        if (await checkOutsideText(item, pr, cfg, state, log) === 'block') {
+            record('outside-text', '作業中に外の人の文が足されたので、ホストに渡した');
+            return;
+        }
         // EPIC の流れ（#2385）では review の Must の数などで反映を上書きする（それ以外は applyResult のまま）
         // 人間が 🙋 を外したあとは直しの回数を数え直す（#2721）。review のときだけ PR の印を読む
         const epicFlow = isEpicFlowBase(baseBranch, DEFAULT_BASE_BRANCH);
@@ -2032,7 +2108,11 @@ async function dispatchInScope(item, cfg, state, log) {
         // フェーズが Issue を閉じていたら Close にそろえる（#2540。Status が空に戻ると New Item として
         // また triage が走る）。プロンプトの nextStatus に頼らず、GitHub の状態を見て決める
         closedByRun = await isIssueClosedAfterRun(item, parsed.result, cfg, log);
-        const intents = closedRunIntents(outcome.intents, { signal: parsed.result.signal, closed: closedByRun });
+        // 分解の途中で triage が先に走った EPIC の子を、Backlog で止めない
+        const startIntents = startEpicChildIntents(outcome.intents, parsed.result, {
+            priorStatus: item.status, parent: await triageParentItem(item, parsed.result, cfg, log),
+        });
+        const intents = closedRunIntents(startIntents, { signal: parsed.result.signal, closed: closedByRun });
         if (closedByRun) log(`#${item.issue}: ${phase} が Issue を閉じた → Status=Close`);
         const applied = await project.applyIntents(ctx, itemId, intents, await project.botToken());
         // ローカルで把握した状態変化を board キャッシュにも反映（#888）。GraphQL は増やさない。
@@ -2226,6 +2306,8 @@ async function dispatchResolveConflict(item, cfg, state, log, deps = {}) {
     try {
         const pr = item.pr || (await io.findPrForIssue(cfg.repo, item.issue, await io.readToken()) || {}).number;
         if (!pr) { record('skipped', 'PR がありません'); return; }
+        const outside = await (io.checkOutsideText || checkOutsideText)({ ...(snapshot || {}), ...item, itemId: itemId || undefined }, pr, cfg, state, log);
+        if (outside !== 'ok') { record(outside === 'block' ? 'outside-text' : 'skipped', '会話の書き手の確かめ'); return; }
         const directives = await io.getDirectives(cfg, state, item.issue, log);
         if (directivesBlockDispatch(directives)) { record('skipped', 'Issue 本文を取得できません'); return; }
         const baseBranch = await io.resolveDispatchBase({ ...(snapshot || {}), ...item }, directives.base, cfg, state, log);
@@ -2264,6 +2346,11 @@ async function dispatchResolveConflict(item, cfg, state, log, deps = {}) {
         if (r.ok) {
             record('done', r.summary || 'コンフリクトを解消して push');
             patchMergeable('MERGEABLE');
+            return;
+        }
+        if (r.outside) {
+            record('outside-text', '外の人の文があるので、ホストに渡した');
+            await (io.handOverToHost || handOverToHost)({ ...(snapshot || {}), ...item, itemId: itemId || undefined }, r.outside, cfg, state, log);
             return;
         }
         // 人間が止めたときも、理由を書いて 🙋 で人間へ渡す（Status は変えない・#3506）
@@ -2578,6 +2665,31 @@ async function applyMergeProgression(items, cfg, state, log, deps = {}) {
         }
         // 終わった Issue の worktree とローカルブランチを片付ける（#1362・🧱 infra も対象）
         await safeCleanup(cleanup, item, log);
+    }
+}
+
+/**
+ * triage の結果が Backlog の新しい Issue について、親の Project の項目を返す（親が無い・読めないときは null）。
+ * 対象でなければ GitHub を読まない（{@link mayStartEpicChild}）。失敗したら triage の結果のまま進める。
+ * @param {object} item 着手前の item
+ * @param {object} result 検証済み結果
+ * @param {object} cfg { owner, project, repo }
+ * @param {function} log
+ * @param {object} [deps] injection 用（readToken/getParentIssueNumber/listItems）
+ * @returns {Promise<object|null>}
+ */
+async function triageParentItem(item, result, cfg, log, deps = {}) {
+    if (!mayStartEpicChild(result, item.status)) return null;
+    const getParent = deps.getParentIssueNumber || project.getParentIssueNumber;
+    const listItems = deps.listItems || project.listItems;
+    try {
+        const token = await (deps.readToken || project.readToken)();
+        const parent = await getParent(cfg.repo, item.issue, token);
+        if (!parent) return null;
+        return (await listItems(cfg.owner, cfg.project, token)).find((it) => it.issue === parent) || null;
+    } catch (e) {
+        log(`#${item.issue}: parent EPIC check after triage failed: ${e.message}`);
+        return null;
     }
 }
 
@@ -4674,7 +4786,7 @@ async function main(opts = {}) {
 
 module.exports = {
     currentSchedulerLimits, readResources, conflictCapacity, planDispatch, setItemPriority, setSchedulerOverrides,
-    main, tick, runTickOnce, dispatch, checkIssueTrust, checkPendingQuestions, resolveAutopilotBotIdentity, applyMergeProgression, applyClosedReconcile, isIssueClosedAfterRun, applyPrProjection,
+    main, tick, runTickOnce, dispatch, checkIssueTrust, checkOutsideText, handOverToHost, checkPendingQuestions, resolveAutopilotBotIdentity, applyMergeProgression, applyClosedReconcile, isIssueClosedAfterRun, triageParentItem, applyPrProjection,
     cleanupIssueWorktree,
     WORKTREE_ROOT, listProcesses, stopWorktreeLeftovers, applyLeftoverSweep,
     applyDodHandoffs, applyAutoArchive, detectStuck, recoverOrphanedWorkers, recoverStalledInFlightWorkers, rememberHandOff,

@@ -12,7 +12,8 @@
  *
  * The page text gets the light formatting of AssignmentPageText; a lesson assignment shows its
  * 「ゴール」 card on the last page; right after joining, the start buttons wait a few seconds
- * (「よく読もう… 3」, readWaitSeconds) so the student reads before starting. Reopening never waits.
+ * (「よく読もう… 3」, readWaitSeconds) so the student reads before starting. Reopening never waits,
+ * and neither does an assignment the student already knows (`readBefore`, hasReadAssignment).
  */
 import PropTypes from 'prop-types';
 import React from 'react';
@@ -38,6 +39,7 @@ const StudentAssignmentPanel = ({
     isLoading,
     joinedInfo,
     pageIndex,
+    readBefore = false,
     replaceConfirm = null,
     returnedNote = null,
     hasReturnedComment = false,
@@ -49,6 +51,7 @@ const StudentAssignmentPanel = ({
     onNextPage,
     onOpenClassAssignments = null,
     onPrevPage,
+    onRead,
     onStartLesson,
     onTrack,
 }) => {
@@ -65,13 +68,14 @@ const StudentAssignmentPanel = ({
     const lessonNotice = isLastPage && !!studentLesson;
     // Read before starting: the wait grows with the last page's text (and the goal card),
     // shorter when the student already paged through earlier pages.
-    const waitSeconds = showStart
+    const waits = showStart && !readBefore;
+    const waitSeconds = waits
         ? readWaitSeconds({
               textLength: ((page && page.text) || '').length + (lessonNotice ? READ_WAIT_GOAL_CHARS : 0),
               readEarlierPages: pages.length > 1,
           })
         : 0;
-    const waitLeft = useReadCountdown(waitSeconds, showStart);
+    const waitLeft = useReadCountdown(waitSeconds, waits, onRead);
     // A return with a comment (its own, or the one of the assignment before next to it) takes the height
     // of the page, so that the main button stays in the 1300x600 screen (#5593).
     const lowPage =
@@ -245,6 +249,8 @@ StudentAssignmentPanel.propTypes = {
         previousComment: PropTypes.object,
     }),
     pageIndex: PropTypes.number.isRequired,
+    // もう読んだ課題（提出済みなど。hasReadAssignment）。始めるボタンを待たせない
+    readBefore: PropTypes.bool,
     // この課題の返却（移った先・番号を選んで入った課題が返却済みのとき・#5302・#5593）
     returnedNote: PropTypes.node,
     // 返却に先生のコメントが付いている
@@ -260,6 +266,8 @@ StudentAssignmentPanel.propTypes = {
     onNextPage: PropTypes.func.isRequired,
     onOpenClassAssignments: PropTypes.func,
     onPrevPage: PropTypes.func.isRequired,
+    // 読むのを待ち終わった
+    onRead: PropTypes.func,
     onStartLesson: PropTypes.func,
     // sends a classroom_student GA event (#1831)
     onTrack: PropTypes.func,

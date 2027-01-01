@@ -230,19 +230,24 @@ const bot = { login: 'smalruby3-editor-bot[bot]', type: 'Bot' };
 
 test('postReleasePageAnswer: 人間の回の NG と決定待ちの別の案を下書きにため、AI の回はためない', async () => {
     const recorded = [];
+    const timings = [];
+    const posted = [];
     const deps = (round) => {
-        const comments = [{ id: 7, body: [rc.releaseCheckMarker(round), '### R1. 開ける', '開けば OK'].join('\n'), user: bot }];
+        const comments = [{ id: 7, created_at: '2027-01-01T00:00:00Z', body: [rc.releaseCheckMarker(round), '### R1. 開ける', '開けば OK'].join('\n'), user: bot }];
         return {
             readToken: async () => 'r', botToken: async () => 'b',
             listIssueComments: async () => comments,
-            postIssueComment: async (repo, n, body) => { comments.push({ id: 8, body, user: bot }); },
+            postIssueComment: async (repo, n, body) => { posted.push(body); comments.push({ id: 8, body, user: bot }); },
             recordReleaseAnswerDrafts: (root, p) => recorded.push({ root, p }),
+            saveTimingRecord: (root, r) => timings.push({ root, r }),
         };
     };
     const answer = (round) => ({
         status: 'submitted', round,
         results: [{ id: 'R1', verdict: 'ng', note: '開かない' }],
         decisions: [{ id: 'D1', title: '色', choice: 'alternative', alternative: '青' }],
+        submittedAt: Date.parse('2027-01-01T03:00:00Z'),
+        timing: { schema: 1, items: 2, events: [{ type: 'start', at: Date.parse('2027-01-01T02:00:00Z') }] },
     });
     const ctx = { cfg: { repo: 'o/r', repoRoot: '/repo', now: () => 1 }, log: () => {} };
     // round 5 は AI の回（上限 4 回）が終わったあとの人間の回
@@ -252,11 +257,17 @@ test('postReleasePageAnswer: 人間の回の NG と決定待ちの別の案を�
     const inputs = L.draftsFromReleaseAnswer(recorded[0].p);
     assert.deepStrictEqual(inputs.map((x) => x.source.ref), ['#10/r5/R1', '#10/r5/D1']);
     assert.match(inputs[0].text, /開ける/);
+    // 確認にかかった時間も同じ所で残す。公開のコメントには書かない
+    assert.strictEqual(timings.length, 1);
+    const t = timings[0].r;
+    assert.deepStrictEqual([timings[0].root, t.epic, t.round, t.startedAt - t.requestedAt, t.workMs, t.ng], ['/repo', 10, 5, 2 * 3600000, 3600000, 1]);
+    assert.ok(!posted.some((b) => b.includes('timing') || b.includes(String(t.startedAt))));
     // AI の回（round 1）・AI の答え（source=ai）・置き場が無いときはためない
     await postReleasePageAnswer(ctx, { issue: 10, answer: answer(1) }, deps(1));
     await postReleasePageAnswer(ctx, { issue: 10, answer: answer(5), source: 'ai' }, deps(5));
     await postReleasePageAnswer({ cfg: { repo: 'o/r' }, log: () => {} }, { issue: 10, answer: answer(5) }, deps(5));
     assert.strictEqual(recorded.length, 1);
+    assert.strictEqual(timings.length, 1);
 });
 
 test('recordReleaseDrafts: やり直しの AI の回（aiStartRound）の round はためない', () => {

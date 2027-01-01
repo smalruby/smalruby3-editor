@@ -80,4 +80,22 @@ describe('LessonAnalytics container', () => {
         });
         expect(() => render(<LessonAnalytics {...open} now={() => 0} send={send} />)).not.toThrow();
     });
+
+    test('sends course_mostly_done once on the device', () => {
+        window.localStorage.clear();
+        const send = jest.fn();
+        const done = {
+            ...open,
+            hintVisible: false,
+            justCompletedId: open.challengeId,
+            mostlyDoneCourseId: open.courseId,
+        };
+        const count = () => send.mock.calls.filter(([event]) => event.action === 'course_mostly_done').length;
+        const { rerender } = render(<LessonAnalytics {...open} now={() => 0} send={send} />);
+        rerender(<LessonAnalytics {...done} now={() => 0} send={send} />);
+        expect(count()).toBe(1);
+        rerender(<LessonAnalytics {...open} hintSession={2} now={() => 0} send={send} />);
+        rerender(<LessonAnalytics {...done} hintSession={2} now={() => 0} send={send} />);
+        expect(count()).toBe(1);
+    });
 });

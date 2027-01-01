@@ -84,6 +84,8 @@
 | classroom / bug-report | S3 の `autoDeleteObjects` は prod でないときだけ | stg はスタックごと消せるようにする |
 | classroom / api | HTTP API のスロットリング: prod 200/200、stg 50/50 | — |
 | classroom | ルート単位のスロットリング: prod 10/20、stg 5/10 | — |
+| classroom | スマホで見せる作品を開くルートのスロットリング: QR は prod 20/40、stg 10/20。合言葉はどちらも 5/10 | — |
+| classroom | スマホで見せる期限を短くする `expiresInSeconds` は、prod でないときだけ効く | 期限切れを stg で確かめるため |
 | rubytee-relay | スロットリング: prod 10/30、stg 5/10。`GET /jobs` は prod 40/80、stg 10/20 | — |
 | rubytee-relay | takeover worker の同時実行の上限: prod 50、stg 10 | 費用の上限 |
 | rubytee-relay | 応答ログの `sourceIp` は prod では残さない | 個人に結び付く情報を本番で残さない |

@@ -1,5 +1,9 @@
 import { AlertLevels } from '../../../src/lib/alerts/index.jsx';
-import { loadProjectWithChecks, meshV1MigrationAlert } from '../../../src/lib/project-loader-utils';
+import {
+    loadProjectOrRestore,
+    loadProjectWithChecks,
+    meshV1MigrationAlert,
+} from '../../../src/lib/project-loader-utils';
 import { ProjectLoadError } from '../../../src/lib/url-loader';
 import alertsReducer, { alertsInitialState } from '../../../src/reducers/alerts';
 
@@ -175,5 +179,17 @@ describe('meshV1MigrationAlert', () => {
 
         const next = alertsReducer(migrated, meshV1MigrationAlert(false));
         expect(next.alertsList).toHaveLength(0);
+    });
+});
+
+describe('loadProjectOrRestore (#5854)', () => {
+    test('gives the previous project back and rejects with the error of the load as it is', async () => {
+        const error = new Error('broken');
+        const vm = makeVm({
+            loadProject: jest.fn().mockRejectedValueOnce(error).mockResolvedValueOnce(),
+        });
+        await expect(loadProjectOrRestore(vm, PROJECT_DATA)).rejects.toBe(error);
+        expect(vm.loadProject).toHaveBeenNthCalledWith(1, PROJECT_DATA);
+        expect(vm.loadProject).toHaveBeenNthCalledWith(2, PREVIOUS_JSON);
     });
 });

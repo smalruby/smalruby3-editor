@@ -161,6 +161,17 @@ details.fold > * + * { margin-top: var(--ap-space-3); }
 .ainote { border-left: 3px solid var(--ap-human); padding-left: var(--ap-space-3); font-size: var(--ap-font-md); white-space: pre-wrap; }
 @media (max-width: 520px) { .aspect { grid-template-columns: 1fr; } }
 @media (max-width: 520px) { dl { grid-template-columns: 1fr; } dt { margin-top: var(--ap-space-2); } .row { grid-template-columns: auto 1fr; } .row .acts { grid-column: 1 / -1; } .next { margin-left: 0; } }
+/* 人間の回: はじめる前の案内・「待っててね」のあいだの画面・戻ったときの案内（文字と間隔は同じトークン） */
+.hero { background: var(--ap-surface); border: 1px solid var(--ap-line); border-radius: var(--ap-radius-md); padding: var(--ap-space-6); display: grid; gap: var(--ap-space-5); }
+.hero h2 { font-size: var(--ap-font-xl); line-height: 1.4; }
+.hero ol { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--ap-line); }
+.hero li { display: grid; grid-template-columns: 2.6em 1fr auto; gap: var(--ap-space-3); padding: var(--ap-space-3) 0; border-bottom: 1px solid var(--ap-line); align-items: baseline; font-size: var(--ap-font-md); }
+.hero li.on { font-weight: 700; }
+.hero .go { min-height: 48px; font-size: var(--ap-font-lg); }
+.brk { min-height: 32px; padding: 0 var(--ap-space-4); border-radius: var(--ap-radius-pill); border: 1px solid var(--ap-human); background: var(--ap-human-wash); color: var(--ap-human); font: inherit; font-size: var(--ap-font-sm); font-weight: 700; cursor: pointer; white-space: nowrap; }
+.back { background: var(--ap-human-wash); border-radius: var(--ap-radius-md); padding: var(--ap-space-3) var(--ap-space-4); display: flex; flex-wrap: wrap; gap: var(--ap-space-3); align-items: center; justify-content: space-between; font-size: var(--ap-font-md); }
+.back span { flex: 1 1 260px; overflow-wrap: anywhere; }
+@media (max-width: 520px) { .hero { padding: var(--ap-space-5); } }
 </style>
 </head>
 <body>
@@ -171,7 +182,7 @@ details.fold > * + * { margin-top: var(--ap-space-3); }
 const DATA = /*__RELEASE_CHECK_DATA__*/null;
 // 番号のリンクの先（release-page.js の repoUrl。古いデータには無いので、無ければ既定のリポジトリ）
 const REPO_URL = (DATA && DATA.repoUrl) || null;
-// 答え（下書きと送ったもの）。db に入れる形: {schema, round, status:'draft'|'submitted', results, decisions, shownDecisions, comment, updatedAt, submittedAt}
+// 答え（下書きと送ったもの）。db に入れる形: {schema, round, status:'draft'|'submitted', results, decisions, shownDecisions, comment, updatedAt, submittedAt, timing}
 // 前の人間の回の OK を引き継いだ観点は、初めから OK で埋める（release-page.js の carriedOverAnswers・#3888）。
 // db に答えがあれば、そちらが正（人間が外した OK を埋め直さない）
 function initialAnswers(d) { const out = {}; const src = d && d.prefill && d.prefill.results && typeof d.prefill.results === 'object' ? d.prefill.results : {}; for (const [id, r] of Object.entries(src)) if (/^R\d{1,3}$/.test(id) && r && r.verdict === 'ok') out[id] = { verdict: 'ok', note: typeof r.note === 'string' ? r.note : '', aspects: r.aspects && typeof r.aspects === 'object' ? Object.assign({}, r.aspects) : undefined, resolved: r.resolved === true ? true : undefined }; return out; }
@@ -278,22 +289,24 @@ function problems() {
 }
 function scheduleSave() {
   if (locked()) return;
+  if (timed() && !events.some((e) => e.type === 'first-answer')) mark('first-answer');
   dirty = true; clearTimeout(saveTimer);
   saveTimer = setTimeout(saveDraft, 1200);
   updateSend();
 }
 async function saveDraft() {
   if (!ref || submitted || saving || !dirty) return;
-  saving = true; dirty = false;
+  saving = true; dirty = false; saveFailed = false;
   const p = payload('draft'); lastSavedAt = p.updatedAt;
   try { await ref.set(p); setStatus('下書きを保存しました（' + when(Date.now()) + '）', ''); }
-  catch (e) { setStatus('下書きを保存できませんでした（' + ((e && e.code) || 'error') + '）', 'stop'); }
-  finally { saving = false; if (dirty) scheduleSave(); }
+  catch (e) { saveFailed = true; setStatus('下書きを保存できませんでした（' + ((e && e.code) || 'error') + '）', 'stop'); }
+  finally { saving = false; if (dirty) scheduleSave(); paintPause(); }
 }
 async function submit() {
   if (!ref || submitted || problems().length) return;
   clearTimeout(saveTimer);
   const p = payload('submitted'); p.submittedAt = Date.now();
+  if (timed()) p.timing = { schema: 1, items: asked().length, events: mergeEvents(events, [{ type: 'submit', at: p.submittedAt }]) };
   const btn = document.getElementById('send'); if (btn) btn.disabled = true;
   try { await ref.set(p); submitted = p; confirming = false; justSent = true; render(); }
   catch (e) { setStatus('送れませんでした（' + ((e && e.code) || 'error') + '）。もう一度押してください', 'stop'); if (btn) btn.disabled = false; }
@@ -366,10 +379,108 @@ function noteBox(value, placeholder, onInput) {
   t.oninput = () => { onInput(t.value); scheduleSave(); }; return t;
 }
 function toggle(id) { if (open.has(id)) open.delete(id); else open.add(id); render(); }
+// ---- 人間の回: はじめる・待っててね・続ける ----
+// 押すと人間が得をするボタンにして、確認にかかった時間を自動で残す（測るために人間に作業を頼まない）。
+// 答えの下書きは文書ごと書き直すので、時刻は別の文書（db の timing/round-N）に置き、送る答えに写す（timing）。
+// 集計は release-timing.js。時刻は公開の Issue に書かない
+const AWAY_MS = 15 * 60000; const TIMING_MAX = 300;
+const TIMING_TYPES = ['start', 'first-answer', 'pause', 'resume', 'away', 'submit'];
+let timingRef = null; let timingReady = false; let events = []; let memo = ''; let leftAt = null; let back = false; let memoTimer = null; let saveFailed = false;
+function timed() { return Boolean(humanRound() && DATA.timingDoc); }
+function readEvents(v) {
+  return (v && Array.isArray(v.events) ? v.events : []).filter((e) => e && TIMING_TYPES.includes(e.type) && Number.isFinite(e.at))
+    .map((e) => (Number.isFinite(e.from) ? { type: e.type, at: e.at, from: e.from } : { type: e.type, at: e.at }));
+}
+// 別の端末・セッションの AI が足した記録を消さないよう、合わせて時刻の順に並べる
+function mergeEvents(a, b) {
+  const seen = new Map(); for (const e of a.concat(b)) seen.set(e.type + '@' + e.at, e);
+  return [...seen.values()].sort((x, y) => x.at - y.at).slice(0, TIMING_MAX);
+}
+function flowOf() { let f = 'ready'; for (const e of events) { if (e.type === 'start' || e.type === 'resume') f = 'working'; if (e.type === 'pause') f = 'paused'; } return f; }
+// 確認ページの本体の代わりに出す画面（null なら本体）。保存先が使えないときは、はじめるで止めずに本体を出す
+function gate() {
+  if (!timed() || submitted || dbState === 'none' || dbState === 'slow') return null;
+  if (!timingReady || dbState === 'loading') return 'loading';
+  const f = flowOf(); return f === 'working' ? null : f;
+}
+async function saveTiming() {
+  if (!timingRef) return;
+  try { await timingRef.set({ schema: 1, round: DATA.round, events, memo, leftAt, updatedAt: Date.now() }); } catch (e) { /* 時刻が残らなくても、確認は続けられる */ }
+}
+function mark(type, more) { if (!timed()) return; events = mergeEvents(events, [Object.assign({ type, at: Date.now() }, more)]); saveTiming(); }
+// 引き継いだ観点は初めから OK なので、数に入れない
+function asked() { return points().filter((p) => !Number.isInteger(p.carriedFrom)).concat(decisions().filter((x) => tierOf(x) === 'now' && !Number.isInteger(x.answeredRound))); }
+function isPoint(x) { return points().includes(x); }
+function answeredOf(x) { return isPoint(x) ? verdictOf(x) : choiceOf(x); }
+function doneCount() { return asked().filter(answeredOf).length; }
+function nextAsked() { return asked().find((x) => !answeredOf(x)) || null; }
+function toNext() {
+  const n = nextAsked(); if (n) { jumpTo(n.id, false); return; }
+  const s = document.getElementById('send'); if (s) s.scrollIntoView({ block: 'center' });
+}
+function toTop() { if (window.scrollTo) window.scrollTo(0, 0); }
+function startCheck() { mark('start'); render(); toNext(); }
+function pauseCheck() { back = false; mark('pause'); clearTimeout(saveTimer); saveDraft(); render(); toTop(); }
+function resumeCheck() { clearTimeout(memoTimer); if (saveFailed) { dirty = true; saveDraft(); } mark('resume'); render(); toNext(); }
+function askedList(paused) {
+  const ol = el('ol'); const n = nextAsked();
+  for (const x of asked()) {
+    const v = answeredOf(x); const li = el('li', paused && n === x ? 'on' : '');
+    const text = !v ? (isPoint(x) ? '画面を見る' : '相談') : !isPoint(x) ? '答えた' : (ans.results[x.id] || {}).unverified ? '⏭️ 今回は確かめない' : v === 'ok' ? '✅ OK' : '💬 気になる';
+    li.append(el('span', 'id', x.id), linked('span', null, x.title || ''), el('span', 'small muted', text)); ol.append(li);
+  }
+  return ol;
+}
+function renderStart(app) {
+  const h = el('section', 'hero'); h.dataset.testid = 'release-page-start'; const n = nextAsked(); const total = asked().length;
+  h.append(el('h2', null, total ? '確認をお願いしたいのは ' + total + ' 件です' : '新しく確認をお願いしたいことはありません'));
+  const est = Number(DATA.estimateMinutes);
+  h.append(el('p', null, (est > 0 ? 'めやすは ' + est + ' 分ほど（これまでの確認にかかった時間から）。' : '') + '途中で離れても、続きから始められます。'));
+  h.append(askedList(false));
+  const a = el('div', 'acts'); const b = button(n ? 'はじめる（' + n.id + ' を開く）' : 'はじめる', 'go', null, startCheck); b.dataset.testid = 'release-page-start-button';
+  a.append(b); h.append(a); app.append(h);
+}
+function paintPause() { const h = document.getElementById('paused-title'); if (h) h.textContent = saveFailed ? '答えを保存できていません。このページを閉じずに、［続ける］を押してください' : dirty || saving ? '保存しています…' : 'ここまで保存しました。お待ちしています'; }
+function renderPause(app) {
+  const h = el('section', 'hero'); h.dataset.testid = 'release-page-paused'; const n = nextAsked();
+  const t = el('h2'); t.id = 'paused-title'; h.append(t);
+  h.append(el('p', null, asked().length + ' 件のうち ' + doneCount() + ' 件が済みました。' + (n ? '次は ' + n.id + ' です。' : 'あとは「答えを送る」だけです。') + '保存のあとは、このページを閉じてもかまいません。'));
+  h.append(askedList(true));
+  const l = el('label', 'small muted', '戻ったときの自分へのメモ（書かなくてもよい）'); l.htmlFor = 'memo';
+  const i = el('input'); i.type = 'text'; i.id = 'memo'; i.value = memo;
+  i.oninput = () => { memo = i.value.slice(0, 300); clearTimeout(memoTimer); memoTimer = setTimeout(saveTiming, 800); };
+  const a = el('div', 'acts'); const b = button(n ? '続ける（' + n.id + ' を開く）' : '続ける', 'go', null, resumeCheck); b.dataset.testid = 'release-page-resume';
+  a.append(b); h.append(l, i, a); app.append(h); paintPause();
+}
+// 「待っててね」のメモと、押さずに離れていたときの案内。固定の帯の中に出す（続きへ飛んでも見える）
+function backStrip() {
+  if (!timed() || submitted || (!back && !memo)) return null;
+  const b = el('div', 'back'); b.dataset.testid = 'release-page-back'; const n = nextAsked(); const go = back;
+  b.append(el('span', null, (back ? 'おかえりなさい。' + asked().length + ' 件のうち ' + doneCount() + ' 件が済んでいます。' : '') + (memo ? 'メモ: ' + memo : '')));
+  b.append(button(go && n ? n.id + ' から続ける' : '閉じる', 'brk', null, () => { back = false; memo = ''; saveTiming(); render(); if (go) toNext(); }));
+  return b;
+}
+// ページが長くかくれていた。プレビューを見ていただけかもしれないので、待っててねとは分けて残す
+function cameBack(at) { if (gate() || !timed() || submitted || Date.now() - at < AWAY_MS) return; back = true; mark('away', { from: at }); render(); }
+function onVisibility() {
+  if (!timingReady || submitted || flowOf() !== 'working') { leftAt = null; return; }
+  if (document.hidden) { leftAt = Date.now(); saveTiming(); return; }
+  const at = leftAt; leftAt = null; if (at) { cameBack(at); saveTiming(); }
+}
+function applyTiming(v) {
+  const first = !timingReady; const before = events.length; timingReady = true;
+  if (v && Number(v.round) === DATA.round) {
+    events = mergeEvents(readEvents(v), events);
+    // 閉じたまま離れていたときは、保存した離れた時刻から数える
+    if (first) { memo = typeof v.memo === 'string' ? v.memo.slice(0, 300) : ''; if (Number.isFinite(v.leftAt) && flowOf() === 'working') cameBack(v.leftAt); }
+  }
+  if (first || events.length !== before) render();
+}
 // ---- 残りの帯（上に固定） ----
 function renderBar() {
   const bar = document.getElementById('bar'); bar.textContent = ''; bar.className = 'bar';
   if (!DATA) return;
+  bar.hidden = Boolean(gate()); if (bar.hidden) return;
   const s = stats();
   const inner = el('div', 'bar-in'); inner.dataset.testid = 'release-page-bar';
   if (receivedAt()) {
@@ -381,6 +492,7 @@ function renderBar() {
   const top = el('div', 'bar-top');
   top.append(el('strong', null, submitted ? '送りました' : s.must ? 'あと ' + s.must + ' 件で送れます' : '送れます（残りは推奨のまま扱います）'));
   top.append(button('次の未回答へ ↓', 'tag next', null, gotoNext));
+  if (timed() && !submitted && !gate() && timingReady) { const w = button('⏸ 別の作業をするので、待っててね', 'brk', null, pauseCheck); w.dataset.testid = 'release-page-pause'; top.append(w); }
   inner.append(top);
   const total = s.pt.n + TIER_KEYS.reduce((a, k) => a + s[k].n, 0);
   const meter = el('div', 'meter');
@@ -395,7 +507,7 @@ function renderBar() {
   };
   lg.append(chip('var(--ap-human)', '観点', s.pt.done, s.pt.n, 'sec-points'));
   for (const k of TIER_KEYS) if (s[k].n) lg.append(chip(TIERS[k].color, TIERS[k].name, s[k].done, s[k].n, 'sec-' + k));
-  inner.append(lg); bar.append(inner);
+  inner.append(lg); const strip = backStrip(); if (strip) inner.append(strip); bar.append(inner);
 }
 function gotoNext() {
   const ids = points().filter((p) => !verdictOf(p)).map((p) => p.id);
@@ -789,6 +901,8 @@ function render() {
   if (d.prNumber || d.prUrl) links.append(link(d.prUrl, 'topic → develop の PR' + (d.prNumber ? ' #' + d.prNumber : '')));
   if (d.trackerUrl) links.append(link(d.checkUrl || d.trackerUrl, 'トラッカー #' + d.epic));
   head.append(links);
+  const g = gate();
+  if (g) { app.append(head); if (g === 'ready') renderStart(app); else if (g === 'paused') renderPause(app); else app.append(el('p', 'muted', '読み込み中…')); return; }
   head.append(linked('p', null, d.lead || (humanRound() ? '画面を見て、観点ごとに 1 つ選び、「答えを送る」を押してください。「先に答えてほしい」決定待ちがあれば、それにも答えてください。送るまでは下書きです。' : 'プレビューを開いて、観点ごとに OK / NG を選び、「先に答えてほしい」決定待ちに答えてから「答えを送る」を押してください。ほかの決定待ちは、答えなければ推奨のまま扱います。送るまでは下書きです。')));
   app.append(head);
 
@@ -877,12 +991,21 @@ function applyDoc(v) {
 }
 render();
 document.addEventListener('keydown', onViewerKey);
+document.addEventListener('visibilitychange', onVisibility);
 { const v = document.getElementById('viewer'); if (v) v.onclick = (e) => { if (e.target === v) closeViewer(); }; }
 (async () => {
   if (!window.claude || typeof window.claude.use !== 'function' || !DATA || !DATA.answerDoc) { dbState = 'none'; render(); return; }
   try { db = await window.claude.use('db'); } catch (e) { db = null; }
   if (!db) { dbState = 'none'; render(); return; }
   try { ref = db.doc(DATA.answerDoc); } catch (e) { db = null; dbState = 'none'; render(); return; }
+  if (timed()) {
+    try {
+      timingRef = db.doc(DATA.timingDoc);
+      timingRef.onSnapshot((snap) => { if (snap.metadata && (snap.metadata.hasPendingWrites || (snap.metadata.fromCache && !snap.exists))) return; applyTiming(snap.exists ? snap.data() : null); }, () => { timingRef = null; applyTiming(null); });
+      // 届かないときは、はじめる画面で止めない（あとから届いた記録は合わせる）
+      setTimeout(() => { if (!timingReady) applyTiming(null); }, 10000);
+    } catch (e) { timingRef = null; timingReady = true; }
+  }
   let first = true;
   const slow = setTimeout(() => { if (first) { dbState = 'slow'; render(); } }, 10000);
   ref.onSnapshot((snap) => {
@@ -892,7 +1015,8 @@ document.addEventListener('keydown', onViewerKey);
     const before = Boolean(submitted); const recvBefore = receivedAt();
     if (snap.exists) applyDoc(snap.data());
     // 開きっぱなしでも、AI が受け取った（receivedAt が付いた）ら緑に変える
-    if (wasFirst || submitted !== null && !before || receivedAt() !== recvBefore) render();
+    const typingMemo = document.activeElement && document.activeElement.id === 'memo';
+    if (wasFirst || (gate() && !typingMemo) || submitted !== null && !before || receivedAt() !== recvBefore) render();
   }, (e) => { clearTimeout(slow); first = false; dbState = 'none'; db = null; render(); });
   // 画面は AI があとから足していくので、開いたままでも増える
   if (DATA.shotsDoc) {

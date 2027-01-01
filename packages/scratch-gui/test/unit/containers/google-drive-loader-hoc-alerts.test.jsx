@@ -1,11 +1,15 @@
 /**
- * Failures while loading from Google Drive are editor alerts, not the browser's alert (#3120).
+ * Failures while loading from Google Drive are editor alerts, not the browser's alert (#3120),
+ * and leave the title of the project as it was (#5952).
  */
+import { act } from '@testing-library/react';
 import React from 'react';
+import { combineReducers, createStore } from 'redux';
 import configureStore from 'redux-mock-store';
 import GoogleDriveLoaderHOC from '../../../src/containers/google-drive-loader-hoc.jsx';
 import { setAdminPolicyNoticeHost } from '../../../src/lib/google-admin-policy-notice';
 import { LoadingState } from '../../../src/reducers/project-state';
+import projectTitleReducer, { setProjectTitle } from '../../../src/reducers/project-title';
 import { renderWithIntl } from '../../helpers/intl-helpers.jsx';
 
 const mockConfig = { configured: true };
@@ -131,5 +135,87 @@ describe('GoogleDriveLoaderHOC alerts', () => {
         await flush();
         expect(shown()).toEqual(['meshV1AutoMigrated']);
         expect(closed()).toContain('googleDriveDownloadFailed');
+    });
+});
+
+describe('GoogleDriveLoaderHOC project title (#5952)', () => {
+    const SELECTED = { selected: true, fileName: 'X.sb3' };
+    const DOWNLOADED = { success: true, fileId: 'f', fileName: 'X.sb3', fileData: new ArrayBuffer(1) };
+    const DOWNLOAD_ERROR = { error: 'Failed to download file: x' };
+
+    // The title is kept in a real reducer, so that the HOC reads back the title it has set
+    const openPicker = (vm = vmLoading()) => {
+        const store = createStore(
+            combineReducers({
+                scratchGui: combineReducers({
+                    lessonMode: () => ({ courseId: null, challengeId: null, pendingChallengeId: null }),
+                    projectState: () => ({ loadingState: LoadingState.SHOWING_WITHOUT_ID }),
+                    projectTitle: projectTitleReducer,
+                    vm: () => vm,
+                }),
+                locales: () => ({ locale: 'en' }),
+            }),
+            { scratchGui: { projectTitle: 'A' } },
+        );
+        let start;
+        const Wrapped = GoogleDriveLoaderHOC(({ onStartSelectingGoogleDrive }) => {
+            start = onStartSelectingGoogleDrive;
+            return <div />;
+        });
+        renderWithIntl(<Wrapped store={store} />);
+        start();
+        const callback = googleDriveAPI.showPicker.mock.calls[0][0];
+        return {
+            pick: (result) => act(() => callback(result)),
+            settle: () => act(flush),
+            rename: (title) => act(() => store.dispatch(setProjectTitle(title))),
+            title: () => store.getState().scratchGui.projectTitle,
+        };
+    };
+
+    const brokenOnce = () =>
+        vmLoading({ loadProject: jest.fn().mockRejectedValueOnce(new Error('broken')).mockResolvedValue() });
+
+    beforeEach(() => {
+        googleDriveAPI.showPicker.mockClear();
+    });
+
+    test('a broken file gives the title back with the previous project', async () => {
+        const { pick, settle, title } = openPicker(brokenOnce());
+        pick(SELECTED);
+        pick(DOWNLOADED);
+        await settle();
+        expect(title()).toBe('A');
+    });
+
+    test('a failed download after the selection gives the title back', () => {
+        const { pick, title } = openPicker();
+        pick(SELECTED);
+        pick(DOWNLOAD_ERROR);
+        expect(title()).toBe('A');
+    });
+
+    test('a loaded file keeps its own name', async () => {
+        const { pick, settle, title } = openPicker();
+        pick(SELECTED);
+        pick(DOWNLOADED);
+        await settle();
+        expect(title()).toBe('X');
+    });
+
+    test.each([
+        ['cancelled', { cancelled: true }],
+        ['a file that is not .sb3', { error: 'Invalid file type.', invalidFile: true }],
+    ])('%s before a selection does not bring an older title back', async (_name, result) => {
+        const { pick, settle, rename, title } = openPicker(brokenOnce());
+        // once after a failed load, once after a successful one
+        for (const newTitle of ['renamed after a failure', 'renamed after a success']) {
+            pick(SELECTED);
+            pick(DOWNLOADED);
+            await settle();
+            rename(newTitle);
+            pick(result);
+            expect(title()).toBe(newTitle);
+        }
     });
 });

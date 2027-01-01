@@ -149,6 +149,22 @@ stg はテストだけに使う。AI・autopilot の worker は、確認のた�
 - **採らない案**: DynamoDB の行（`ttl`）を直接書きかえる。コンテナには AWS の認証を置かない（`.claude/rules/host-handoff.md` の「コンテナとホストの役割」）。
   TTL を短くして作る API を足すときは、infra の変更なので別の Issue（🧱 infra）にする。
 
+### 参加した直後の［はじめる］は数秒押せない
+
+はじめて開く課題では、［はじめる］（`classroom-start-main`）と「ほかの始め方」が 1〜5 秒 `disabled` になり、ボタンの中に
+「よく読もう… 3」（`classroom-start-wait`）が出る（[仕様](screens/student-assignment-panel.md)）。**不具合ではない。**
+
+`disabled` のボタンへの `element.click()`・`dispatchEvent('click')` は、エラーも出さずに無視される。「押したのに何も開かない」と
+見えるので、スクリプトでも画面を動かす確認でも、**押す前に待ちが消えるのを待つ**。
+
+```javascript
+await page.getByTestId('classroom-start-main').waitFor();
+await page.getByTestId('classroom-start-wait').waitFor({ state: 'detached' }); // 待ちが無い課題では、すぐに通る
+await page.evaluate(() => document.querySelector('[data-testid="classroom-start-main"]').click());
+```
+
+Playwright の `locator.click()` は、押せるようになるまで自分で待つので、この 1 行は要らない。
+
 ### data-testid を使ったテスト例
 
 ```javascript
@@ -183,5 +199,7 @@ docker compose run --rm -w /app/infra/smalruby-classroom infra npm run test:inte
 宛先（`CLASSROOM_API_ENDPOINT`）と `DEV_BYPASS_TOKEN` は、`infra/smalruby-classroom/.env`（`.env.stg` への symlink）から読みます。
 `DEV_BYPASS_TOKEN` があれば教師フローも動き、無ければ skip されて、認証なしのテスト（バリデーション・CORS など）だけになります。
 本物の先生のトークンで流すときは `-e GOOGLE_ID_TOKEN=...` を渡します（こちらを優先します）。
+
+作品をスマホで見せる API の、開けなくなる条件は `lambda/tests/play-share.integration.test.ts` が確かめます（期限は `expiresInSeconds` で 5 秒にします）。
 
 devcontainer の中では、プロキシを通すために `NODE_USE_ENV_PROXY=1` を付けて直接流します。

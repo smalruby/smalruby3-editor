@@ -1,4 +1,5 @@
 import { EventEmitter } from 'events';
+import { editorTextOf } from '../../../src/containers/ruby-tab/editor-text.js';
 import { rubyToDncl } from '../../../src/lib/dncl/ruby-to-dncl';
 import { editorErrors, lineDecorations, makeRubyTabAdapterFactory } from '../../../src/lib/genai-ruby-adapter.js';
 import { runTakeover } from '../../../src/lib/genai-takeover.js';
@@ -29,19 +30,44 @@ const makeEditor = (value) => {
         getModel: () => ({
             uri: 'model',
             getFullModelRange: () => ({ all: true }),
-            getValueLength: () => text.length,
+            getValue: () => text,
+            getPositionAt: (offset) => {
+                const above = text.substring(0, offset).split('\n');
+                return { lineNumber: above.length, column: above[above.length - 1].length + 1 };
+            },
         }),
         pushUndoStop: () => {},
+        position: { lineNumber: 1, column: 1 },
+        getPosition: () => editor.position,
+        moved: () => {},
+        setPosition: (position) => {
+            editor.position = position;
+            editor.moved({});
+        },
+        onDidChangeCursorPosition: (listener) => {
+            editor.moved = listener;
+        },
+        revealPositionInCenterIfOutsideViewport: () => {},
         // The whole text replaced (as the editor does for a new value), or a part of it typed.
         type: (next, whole = true) => {
-            const lengthBefore = text.length;
+            const range = { startLineNumber: 1, endLineNumber: whole ? text.split('\n').length : 1 };
             text = next;
-            const event = { isFlush: false, changes: [{ rangeOffset: whole ? 0 : 1, rangeLength: lengthBefore }] };
+            const event = { isFlush: false, changes: [{ range }] };
             listeners.slice().forEach((listener) => listener(event));
         },
         executeEdits: (source, edits) => {
             undo.push(text);
-            editor.type(edits[0].text);
+            const [{ range, text: inserted }] = edits;
+            const offsetOf = (line, column) =>
+                text
+                    .split('\n')
+                    .slice(0, line - 1)
+                    .reduce((sum, above) => sum + above.length + 1, 0) +
+                column -
+                1;
+            const start = offsetOf(range.startLineNumber, range.startColumn);
+            const end = offsetOf(range.endLineNumber, range.endColumn);
+            editor.type(text.substring(0, start) + inserted + text.substring(end));
         },
         undoOnce: () => {
             text = undo.pop();
@@ -517,6 +543,27 @@ describe('the Ruby tab adapter', () => {
         editor.type('a\nB\nc\nｄ\n', false);
         editor.type('a\nB\nc\nd\n');
         expect(markedOf(editor)).toEqual(['2:genaiLineChanged', '3:genaiLineAdded']);
+    });
+
+    test('keeps the marks when a run writes only the lines of the AI again', async () => {
+        const { adapter, editor } = setup({ editorValue: 'a\nb\n' });
+        const result = await adapter.check(wrap('a\nmove 1\nmove 2\n'));
+        const { marks } = await adapter.apply(result.parts);
+        adapter.watchMarks(marks);
+        const before = editor.decorations;
+        editorTextOf(editor).show('a\nmove(1)\nmove(2)\n');
+        // Put again: the editor itself drops the marks in the part replaced
+        expect(editor.decorations).not.toBe(before);
+        expect(markedOf(editor)).toEqual(['2:genaiLineChanged', '3:genaiLineAdded']);
+    });
+
+    test('keeps the cursor in the line the student was at when the answer goes in', async () => {
+        const { adapter, editor } = setup({ editorValue: 'a\nb\nc\n' });
+        editorTextOf(editor);
+        editor.setPosition({ lineNumber: 3, column: 2 });
+        const result = await adapter.check(wrap('a\nB\nB\nc\n'));
+        await adapter.apply(result.parts);
+        expect(editor.getPosition()).toEqual({ lineNumber: 4, column: 2 });
     });
 
     test('marks no line once Ctrl+Z takes the answer back', async () => {

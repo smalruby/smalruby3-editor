@@ -63,10 +63,11 @@ describe('MeshV2Stack', () => {
     // listGroupsByDomain, listGroupStatuses, searchGroupsByNamePrefix, getNodeStatus,
     // listNodesInGroup, createGroup, joinGroup, renewHeartbeat, sendMemberHeartbeat,
     // reportDataByNode, fireEventsByNode, recordEventsByNode, getEventsSince,
-    // pollGroupData (issue #554), dissolveGroup, createDomain, leaveGroup.
-    // That's 17.
+    // pollGroupData (issue #554), dissolveGroup, createDomain, leaveGroup,
+    // listConnectedNodesByDomain (issue #5762).
+    // That's 18.
 
-    template.resourceCountIs('AWS::AppSync::Resolver', 17);
+    template.resourceCountIs('AWS::AppSync::Resolver', 18);
 
     template.hasResourceProperties('AWS::AppSync::Resolver', {
       FieldName: 'recordEventsByNode',

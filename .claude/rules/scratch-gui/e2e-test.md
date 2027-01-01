@@ -20,7 +20,7 @@ paths:
 - classroom → `smoke-teacher-dashboard.mjs` / `verify-co-teacher.mjs`
 - iPad キーボード → `verify-issue-727-ipad-keyboard.mjs`
 
-**コンテナ（devcontainer）は画面が無いので headless で実行**（`HEADLESS=false CHANNEL=chrome` はホスト側で目視するとき）。`xvfb-run` は使わない。Playwright MCP でホストの Chrome を直接操作するとき（リリース確認で人間が見守るなど）は、コンテナの Claude の `playwright-host`（`mcp__playwright-host__*`）を使う。登録はコンテナを作るたびに `.devcontainer/post-create.sh` が自動で行うので、手で `claude mcp add` しなくてよい。人間がホスト用の clone で `tools/host-playwright-mcp.sh` を起動しているあいだだけつながる（コンテナで `curl -s -o /dev/null -w '%{http_code}' localhost:8931/mcp` が `400`）。スクリーンショットなどのファイルは、MCP が返すホストのパスではなく、コンテナの `/app/tmp/to-ai-files/playwright/<同じファイル名>` で読む（1〜2 秒で届く）。撮るときは `filename` を付けない（付けるとホストで `/app/...` に書こうとして失敗する。名前を付けなければ自動の名前で届く）。手順の正は `.devcontainer/README.md` の「ホストで headful に見たい場合」。
+**コンテナ（devcontainer）は画面が無いので headless で実行**（`HEADLESS=false CHANNEL=chrome` はホスト側で目視するとき）。`xvfb-run` は使わない。**コンテナから、ホストの Chrome は使わない**（道も無い）。人間に見せるときは、撮った画面を見せる。音・本物のログインのように headful が要る確認は、指示書でホストの Claude に頼む（`.claude/rules/host-handoff.md`）。ホストの Claude が headful で動かすときは `tools/host-playwright-mcp.sh`（`.devcontainer/README.md` の「ホストの Claude が headful で確かめる」）。
 
 ## data-testid Convention
 
@@ -88,7 +88,7 @@ expect(await isActiveByTestId(driver, 'ruby-toolbar-mode-furigana')).toBe(true);
 | data-testid | 要素 | 説明 |
 |------------|------|------|
 | `gui-tab-ruby` | li | ルビータブ（いつも Ruby で開く） |
-| `gui-tab-japanese` | li | 日本語タブ（日本語の表示のときだけ。レッスンの `allowDnclMode` が false なら押せない） |
+| `gui-tab-japanese` | li | 日本語タブ（出す条件は `lib/lessons/japanese-tab-offered.js`。レッスンの `allowDnclMode` が false なら押せない） |
 | `ruby-tab-language-band` | div | 日本語タブのエディタの上の帯（言葉の名前） |
 | `ruby-tab-problem-settings` | span | 日本語タブのツールバーの「問題の約束: 添字は 0 から」（いまの約束） |
 | `ruby-tab-problem-settings-change` | button | ツールバーの「変える」。「問題の約束」のポップアップを開く |
@@ -172,13 +172,21 @@ await page.evaluate(() => {
 await page.getByTestId('gui-tab-japanese').click();
 ```
 
+## 「押しても動かない」ときは、先に disabled を見る
+
+- `disabled` のボタンへの `element.click()`・`dispatchEvent('click')` は、エラーも出さずに無視される。不具合と決める前に
+  `el.disabled` を見る。合成の click で押すときは、押せるようになるまで待ってから押す（`locator.click()` は自分で待つ）。
+- **クラスに参加した直後の［はじめる］（`classroom-start-main`）は、はじめて開く課題では 1〜5 秒押せない仕様**。
+  `classroom-start-wait` が消えるのを待ってから押す（[`docs/classroom/testing.md`](../../../docs/classroom/testing.md) の
+  「参加した直後の［はじめる］は数秒押せない」）。
+
 ## 「コンピューターに保存 / から読み込む」はファイルの画面を切ってから確かめる
 
 エディタは、使える環境では OS のファイルの画面（File System Access API の `showSaveFilePicker`・`showOpenFilePicker`）で
 保存・読み込みをする（`packages/scratch-gui/src/lib/computer-file.js`・決まりの正は `docs/computer-file/README.md`）。
 自動操作のブラウザ（`navigator.webdriver` が true）ではダウンロードと `<input type=file>` に戻るが、
-**Playwright MCP のブラウザ（ホストの Chrome の `playwright-host` を含む）は `navigator.webdriver` が false** なので、
-ファイルの画面を出そうとする。その画面は Playwright にも、ホストの画面を見ている人間にも出ず、操作できない
+**Playwright MCP のブラウザ（ホストの `playwright-headful` を含む）は `navigator.webdriver` が false** なので、
+ファイルの画面を出そうとする。その画面は Playwright にも、画面を見ている人間にも出ず、操作できない
 （押しても何も起きない・ダウンロードも始まらない）。
 
 - 保存・読み込みを押す**前に**、その窓で 2 つを消す（ページを読み込み直すと戻るので、読み込み直すたびに行う）:
@@ -186,8 +194,8 @@ await page.getByTestId('gui-tab-japanese').click();
   await page.evaluate(() => { window.showSaveFilePicker = undefined; window.showOpenFilePicker = undefined; });
   ```
   これで保存はダウンロード（`page.waitForEvent('download')`）、読み込みは「ファイルを選ぶ」（`browser_file_upload` /
-  `fileChooser.setFiles`）になる。`playwright-host` では、ダウンロードはホストの MCP の出力先に入るので、
-  読み込みには `browser_file_upload` にそのホストのパス（MCP の出力に出る `Downloaded file ... to "<パス>"`）を渡す。
+  `fileChooser.setFiles`）になる。ダウンロードは MCP の出力先に入るので、
+  読み込みには `browser_file_upload` にそのパス（MCP の出力に出る `Downloaded file ... to "<パス>"`）を渡す。
 - この道で確かめられるのは、作品の中身が保存・読み込みで元どおりになるところまで。**ファイルの画面の道（名前を選ぶ・上書き保存・
   書きこみの許可）は確かめていない**ので、報告・確認ページにそう書く。その道を確かめる要があるなら、人間に実機
   （ふだんの Chrome）で頼む。
