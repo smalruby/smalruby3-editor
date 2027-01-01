@@ -9,7 +9,7 @@ CDK プロジェクト（`infra/*`）を stg / prod へ反映する経路をま�
 |---|---|---|---|
 | **stg** | PR に `deploy-stg` ラベル / develop への push / 手動起動 | 変更された infra プロジェクト | `concurrency` でスタック単位にキュー |
 | **prod** | **develop へのマージ（push）で、stg が全部成功したあと** | 変更された infra プロジェクトのうち、prod と差分があるもの | 同上（`infra-deploy-prod-<project>`） |
-| prod（例外） | 自動デプロイが「削除・置き換え」を検知して止めたとき | — | **人間**が手元で `npx cdk deploy --context stage=prod` |
+| prod（例外） | 自動デプロイが「削除・置き換え」を検知して止めたとき | 止まったプロジェクトを 1 つずつ | 同上。**人間**が `Deploy Infra` を手で起動して承認する（下の「削除・置き換えを人間の承認で出す」）。手元からの `cdk deploy` は予備 |
 
 ## なぜ分けるのか
 
