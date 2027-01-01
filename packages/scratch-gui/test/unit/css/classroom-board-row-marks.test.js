@@ -80,3 +80,18 @@ describe('classroom-modal.css — the row of the classwork list (#4627)', () => 
         expect(name['min-width']).toBe('0');
     });
 });
+
+describe('classroom-modal.css — the retention notice (#6047)', () => {
+    test('the mark stays beside the first line of the text when the notice is narrow', () => {
+        // 折り返すのは外の箱（まとまりとボタン）だけ。印と文のまとまりの中は折り返さず、文が縮む。
+        expect(declsOf('.board-row-retention-warning')['flex-wrap']).toBe('wrap');
+        expect(declsOf('.expires-at-alert')['flex-wrap']).toBe('wrap');
+        const lead = declsOf('.retention-lead');
+        expect(lead.display).toBe('flex');
+        expect(lead['flex-wrap']).toBeUndefined();
+        expect(lead['min-width']).toBe('0');
+        // 文が 2 行でも、印は真ん中ではなく 1 行めにそろう。
+        expect(lead['align-items']).toBe('baseline');
+        expect(declsOf('.retention-lead-text')['min-width']).toBe('0');
+    });
+});
