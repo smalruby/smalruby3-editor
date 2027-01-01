@@ -15,6 +15,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { isPictureName, SHOT_VERSION_RE, SHOT_FILE_RE, shotDirsToDrop } = require('./release-view');
+const { markPlace } = require('./release-marks');
 
 /** 1 枚の大きさの上限 */
 const SHOT_BYTES_MAX = 8 * 1024 * 1024;
@@ -165,6 +166,29 @@ function readShot(root, q) {
     return parts && SHOT_FILE_RE.test(String(q.file)) ? readImageInside(root, [...parts.slice(1), q.file]) : null;
 }
 
+/** 画像の大きさ（PNG だけ。ほかの形は null） */
+function pngSize(buf) {
+    return buf.length >= 24 && sniffImage(buf)?.ext === 'png' ? { width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) } : null;
+}
+
+/**
+ * 印の絵をたどる（#6077）。AI が、絵のファイルを開いて、印の所を見られるようにする。
+ * @param {string} root
+ * @param {number} issue
+ * @param {object} mark release-marks.js の印
+ * @returns {{path:string, place:string, width?:number, height?:number, px?:{x:number, y:number}}|null} 絵が無ければ null
+ */
+function locateMark(root, issue, mark) {
+    const q = { issue, round: mark.round, version: mark.version, file: mark.file };
+    const shot = readShot(root, q);
+    if (!shot) return null;
+    const size = pngSize(shot.data);
+    return {
+        path: path.join(...versionDir(root, q), mark.file), place: markPlace(mark),
+        ...(size ? { ...size, px: { x: Math.round(mark.x * size.width / 100), y: Math.round(mark.y * size.height / 100) } } : {}),
+    };
+}
+
 /** 合意した絵を読む。置き場は Issue の番号から決め、本文に書かれたパスは使わない */
 function readAgreed(repoRoot, { issue, file }) {
     const n = positive(issue);
@@ -190,4 +214,4 @@ function sweepShots({ root, items, now }) {
     return drop;
 }
 
-module.exports = { SHOT_BYTES_MAX, shotsRoot, shortVersion, addShot, addMissing, listShots, readShot, readAgreed, sweepShots };
+module.exports = { SHOT_BYTES_MAX, shotsRoot, shortVersion, addShot, addMissing, listShots, readShot, readAgreed, locateMark, sweepShots };

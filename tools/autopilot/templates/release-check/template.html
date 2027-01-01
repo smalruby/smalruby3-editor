@@ -16,6 +16,7 @@
   --ap-ai: #0e6e7c; --ap-ai-wash: #dcf0f2; --ap-human: #5a44b4; --ap-human-wash: #ebe7fa; --ap-done: #2e7553; --ap-done-wash: #e0f0e7;
   --ap-stop: #8a3b5c; --ap-stop-wash: #f4e4ea; --ap-idle: #6b7785; --ap-idle-wash: #eceff2; --ap-on-solid: #ffffff;
   --ap-notice: #7c6514; --ap-notice-wash: #f4eed9;
+  --ap-mark: #c8321f; --ap-on-mark: #ffffff; /* 絵の上の印。絵は画面の明暗で変わらないので、ダークでも同じ値 */
   --ap-primary: var(--ap-done); --ap-primary-wash: var(--ap-done-wash);
   --ap-font-ui: system-ui, -apple-system, "Segoe UI", "Hiragino Sans", "Noto Sans JP", sans-serif;
   --ap-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -148,7 +149,8 @@ footer { font-size: var(--ap-font-xs); color: var(--ap-muted); border-top: 1px s
 .viewer { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: var(--ap-space-5); background: color-mix(in srgb, var(--ap-bg) 94%, transparent); }
 .viewer[hidden] { display: none; }
 .viewer-box { display: grid; gap: var(--ap-space-3); max-width: 100%; max-height: 100%; min-height: 0; grid-template-rows: auto minmax(0, 1fr) auto; }
-.viewer-top { display: flex; gap: var(--ap-space-4); align-items: center; justify-content: space-between; font-size: var(--ap-font-md); }
+.viewer-marks { flex: 1 1 320px; min-width: 0; display: flex; flex-wrap: wrap; gap: var(--ap-space-3); align-items: center; }
+.viewer-top { display: flex; flex-wrap: wrap; gap: var(--ap-space-4); align-items: center; justify-content: space-between; font-size: var(--ap-font-md); }
 .viewer figure { margin: 0; display: grid; gap: var(--ap-space-2); min-height: 0; }
 .viewer img { display: block; max-width: 100%; max-height: calc(100vh - 160px); object-fit: contain; margin: 0 auto; border: 1px solid var(--ap-line); border-radius: var(--ap-radius-md); background: var(--ap-surface); }
 .viewer figcaption { font-size: var(--ap-font-sm); color: var(--ap-muted); text-align: center; }
@@ -183,7 +185,19 @@ details.fold > * + * { margin-top: var(--ap-space-3); }
 .pair figure { margin: 0; }
 .pair .shot-open { display: block; width: 100%; padding: 0; border: 1px solid var(--ap-line); border-radius: var(--ap-radius-sm); overflow: hidden; background: var(--ap-bg); cursor: zoom-in; }
 .pair .shot-open:focus-visible { outline: 3px solid var(--ap-human); outline-offset: 2px; }
-.pair img { display: block; max-width: 100%; max-height: 90vh; margin: 0 auto; }
+.pair img { display: block; max-width: 100%; max-height: 90vh; }
+/* 絵と同じ大きさの入れもの。印を割合で置くので、絵の大きさが変わってもずれない */
+.pic { position: relative; display: block; width: fit-content; max-width: 100%; margin: 0 auto; }
+.pins { position: absolute; inset: 0; pointer-events: none; }
+.pin { position: absolute; transform: translate(-50%, -50%); }
+.pin, .markno { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--ap-mark); color: var(--ap-on-mark); border: 2px solid var(--ap-on-mark); font-size: var(--ap-font-md); font-weight: 700; line-height: 1; }
+.aim { position: absolute; width: 28px; height: 28px; transform: translate(-50%, -50%); border: 3px solid var(--ap-mark); border-radius: 50%; box-shadow: 0 0 0 2px var(--ap-on-mark); }
+.shot-open.marking { cursor: crosshair; outline: 3px solid var(--ap-notice); outline-offset: 2px; touch-action: manipulation; }
+.marks { display: flex; flex-wrap: wrap; gap: var(--ap-space-3); align-items: center; font-size: var(--ap-font-sm); }
+.marks:empty { display: none; }
+.markrow { display: inline-flex; gap: var(--ap-space-3); align-items: center; border: 1px solid var(--ap-line); border-radius: var(--ap-radius-md); padding: var(--ap-space-2) var(--ap-space-3); min-width: 0; }
+.hosted .viewer .shot-open { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: default; }
+.hosted .viewer .shot-open.marking { cursor: crosshair; outline-offset: -3px; }
 .pair figcaption { font-size: var(--ap-font-sm); color: var(--ap-muted); }
 .pair .none { border: 1px dashed var(--ap-line); border-radius: var(--ap-radius-sm); padding: var(--ap-space-4); font-size: var(--ap-font-md); display: grid; gap: var(--ap-space-2); overflow-wrap: anywhere; }
 /* 選んだ答えは塗りで出す。赤は使わない（［気になる］は誤りではなく、伝えたいこと） */
@@ -344,7 +358,7 @@ function scheduleSave() {
 function tell(m) { if (window.parent) window.parent.postMessage(m, '*'); }
 function seenAnswers() {
   const r = {}; const ds = {};
-  for (const p of points()) { const a = ans.results[p.id] || {}; r[p.id] = { verdict: a.verdict || null, note: a.note || '', unverified: Boolean(a.unverified), resolved: Boolean(a.resolved) }; }
+  for (const p of points()) { const a = ans.results[p.id] || {}; r[p.id] = { verdict: a.verdict || null, note: a.note || '', marks: marksOf(p.id), unverified: Boolean(a.unverified), resolved: Boolean(a.resolved) }; }
   for (const x of decisions()) { const a = ans.decisions[x.id] || {}; ds[x.id] = { choice: a.choice || null, alternative: a.alternative || '', note: a.note || '' }; }
   return { results: r, decisions: ds, comment: ans.comment || '' };
 }
@@ -370,17 +384,17 @@ function hostedProblems() {
   for (const p of points()) {
     const a = ans.results[p.id] || {};
     if (!a.verdict && !Number.isInteger(p.carriedFrom)) out.push({ text: p.id + ' に答える', id: p.id, field: false });
-    if (a.verdict === 'ng' && !(a.note || '').trim()) out.push({ text: p.id + ' の［気になる］に言葉を書く', id: p.id, field: true });
+    if (a.verdict === 'ng' && !(a.note || '').trim() && !marksOf(p.id).length) out.push({ text: p.id + ' の［気になる］に、印か言葉を付ける', id: p.id, field: true });
   }
   for (const x of decisions()) { const need = needOf(x); if (need || (tierOf(x) === 'now' && !choiceOf(x))) out.push({ text: '決定待ちの ' + x.id + ' に答える', id: x.id, field: Boolean(need) }); }
   return out;
 }
-function hasWords() { return Boolean((ans.comment || '').trim() || points().some((p) => { const a = ans.results[p.id] || {}; return !Number.isInteger(p.carriedFrom) && (a.verdict || (a.note || '').trim()); })); }
+function hasWords() { return Boolean((ans.comment || '').trim() || points().some((p) => { const a = ans.results[p.id] || {}; return !Number.isInteger(p.carriedFrom) && (a.verdict || (a.note || '').trim() || marksOf(p.id).length); })); }
 // 親（モニターの窓）からの知らせ。ほかの窓からのものは聞かない
 function onParent(e) {
   if (e.source !== window.parent || !e.data) return;
   const m = e.data;
-  if (m.type === 'autopilot:turn' && m.turn) { if (m.turn.key !== turn.key) notice = ''; turn = m.turn; sending = false; render(); }
+  if (m.type === 'autopilot:turn' && m.turn) { if (m.turn.key !== turn.key) notice = ''; turn = m.turn; sending = false; render(); if (viewer) renderViewer(); }
   if (m.type === 'autopilot:saved') { if (m.ok) setStatus('書きかけを保存しました', ''); else setStatus(m.message || '書きかけを保存できませんでした', 'stop'); }
   // 前の回の書きかけは、番号が別の観点を指すので重ねない（親が保存すると、気づきの欄に移る）
   if (m.type === 'autopilot:pending' && m.patch && m.patch.round === DATA.round) { Object.assign(ans.results, m.patch.results); Object.assign(ans.decisions, m.patch.decisions); if (typeof m.patch.comment === 'string') ans.comment = m.patch.comment; told = seenAnswers(); render(); }
@@ -433,7 +447,7 @@ function renderWhy(why, pr) {
   why.textContent = '';
   if (HOSTED && !pr.length) { why.append(el('span', null, sending ? '送っています…' : '1 回押すと、AI に届きます')); return; }
   if (!pr.length) { why.append(el('span', null, '送れます。答えていない決定待ちは推奨のまま扱います。')); return; }
-  why.append(el('span', null, HOSTED ? '残り ' + pr.length + ' つ。全部に答えて、［気になる］に言葉を書くと送れます。' : pr.length === 1 ? '送る前に、次を直してください。' : '送る前に、次の ' + pr.length + ' 件を直してください。'));
+  why.append(el('span', null, HOSTED ? '残り ' + pr.length + ' つ。［気になる］には、印か言葉を付けてください。' : pr.length === 1 ? '送る前に、次を直してください。' : '送る前に、次の ' + pr.length + ' 件を直してください。'));
   const ul = el('ul', 'why-list'); ul.dataset.testid = 'release-page-why';
   for (const p of pr.slice(0, WHY_MAX)) {
     const li = el('li');
@@ -661,10 +675,10 @@ function renderHostedPoint(p, a, c) {
     const d = el('div'); const h = el('h4', null, name); if (extra) h.append(el('span', 'small muted', extra)); d.append(h);
     s.shots.forEach((q, i) => {
       const u = shotSrc(q); if (!u) return;
-      const f = el('figure'); const b = button('', 'shot-open', null, () => openViewer(p.id, from + i));
-      b.title = '大きく出す'; b.dataset.testid = 'release-page-shot';
+      const f = el('figure'); const b = button('', 'shot-open', null, null); b.dataset.testid = 'release-page-shot';
       const img = el('img'); img.src = u; img.alt = p.id + ' の' + name + (q.caption ? '（' + q.caption + '）' : '');
-      b.append(img); f.append(b); if (q.caption) f.append(linked('figcaption', null, q.caption)); d.append(f);
+      picture(b, img, p.id, q, () => openViewer(p.id, from + i), frames);
+      f.append(b); if (q.caption) f.append(linked('figcaption', null, q.caption)); d.append(f);
     });
     if (s.why) { const n = el('div', 'none'); n.append(linked('p', 'muted', s.why)); if (s.look) n.append(linked('p', null, '見ること: ' + s.look)); d.append(n); }
     return d;
@@ -688,7 +702,8 @@ function renderHostedPoint(p, a, c) {
 function hostedAnswer(p, a, c) {
   const set = (v, skip) => {
     const same = a.verdict === v && Boolean(a.unverified) === Boolean(skip);
-    ans.results[p.id] = { note: (ans.results[p.id] || {}).note || '', verdict: same ? null : v };
+    ans.results[p.id] = { note: (ans.results[p.id] || {}).note || '', marks: marksOf(p.id), verdict: same ? null : v };
+    marking = v === 'ng' && !same && nowShots(p.id).length ? p.id : marking === p.id ? null : marking; aim = null;
     if (!same && skip) ans.results[p.id].unverified = true;
     if (Number.isInteger(p.carriedFrom)) open.add(p.id);
     notice = ''; scheduleSave(); render();
@@ -704,10 +719,90 @@ function hostedAnswer(p, a, c) {
   c.append(seg);
   if (a.unverified) c.append(el('p', 'small muted', '「本物では確かめていない」と、よいと分けて記録します。リリースは止めません。'));
   if (a.verdict === 'ng') {
+    if (nowShots(p.id).length) seg.append(markToggle(p.id));
+    c.append(markList(p.id));
     const t = noteBox(a.note, 'どこが、どう気になるか', (v) => { ans.results[p.id] = Object.assign({}, ans.results[p.id], { note: v }); });
     t.setAttribute('aria-label', p.id + ' の気になること'); c.append(t);
   }
 }
+// ---- 絵の印（#6077）: ［気になる］の観点の、いまの画面だけに付く。位置は絵に対する割合（release-marks.js と同じ形） ----
+let marking = null; // 印を付けている観点の番号
+let aim = null; // キーボードで決めている場所 {key, x, y}
+let frames = []; let bigFrames = []; let lists = []; // 出ている絵・大きく出した絵・印の一覧（印が変わったら、ここだけを描き直す）
+const MARKS = (HOSTED && HOSTED.marks) || { perShot: 0, max: 0, places: [] };
+const AIM_STEP = 2; const AIM_JUMP = 10;
+function marksOf(id) { const m = (ans.results[id] || {}).marks; return Array.isArray(m) ? m : []; }
+function nowShots(id) { const x = HOSTED && (HOSTED.points || {})[id]; return x ? x.now.shots.filter((s) => s.file && shotSrc(s)) : []; }
+function shotKey(s) { return s.round + '/' + s.version + '/' + s.file; }
+function markable(id) { return Boolean(HOSTED && !locked() && (ans.results[id] || {}).verdict === 'ng'); }
+function placeOf(m) { const t = (v) => Math.min(2, Math.floor(v * 3 / 100)); return MARKS.places[t(m.y) * 3 + t(m.x)] || ''; }
+// 絵 1 枚を、印を重ねられる形にする。file の無い絵（合意した絵）には付かない。openBig が無いのは、もう大きく出しているとき
+function picture(b, img, id, shot, openBig, into) {
+  const box = el('span', 'pic'); box.append(img); b.append(box);
+  if (!HOSTED || !shot.file) { b.onclick = openBig; if (openBig) b.title = '大きく出す'; return; }
+  const pins = el('span', 'pins'); box.append(pins);
+  const fr = { b, pins, id, key: shotKey(shot), big: !openBig }; into.push(fr);
+  const on = () => marking === id && markable(id);
+  b.onclick = (e) => {
+    if (!on()) { if (openBig) openBig(); return; }
+    if (!e.detail) { const at = aimOf(fr); addMark(id, shot, at.x, at.y); return; } // キーボードで押した
+    const r = img.getBoundingClientRect(); if (!r.width || !r.height) return;
+    addMark(id, shot, 100 * (e.clientX - r.left) / r.width, 100 * (e.clientY - r.top) / r.height);
+  };
+  b.onkeydown = (e) => {
+    const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    if (!d || !on()) return;
+    e.preventDefault(); e.stopPropagation();
+    const at = aimOf(fr); const k = e.shiftKey ? AIM_JUMP : AIM_STEP; const keep = (v) => Math.max(0, Math.min(100, v));
+    aim = { key: fr.key, x: keep(at.x + d[0] * k), y: keep(at.y + d[1] * k) }; paintMarks();
+  };
+}
+function aimOf(fr) { return aim && aim.key === fr.key ? aim : { key: fr.key, x: 50, y: 50 }; }
+function addMark(id, shot, x, y) {
+  if (!markable(id) || !(x >= 0 && x <= 100 && y >= 0 && y <= 100)) return;
+  const mine = marksOf(id); const key = shotKey(shot);
+  const total = points().reduce((n, p) => n + ((ans.results[p.id] || {}).verdict === 'ng' ? marksOf(p.id).length : 0), 0);
+  if (mine.filter((m) => shotKey(m) === key).length >= MARKS.perShot) { paintMarks({ id, text: '印は、1 つの絵に ' + MARKS.perShot + ' 個までです。' }); return; }
+  if (total >= MARKS.max) { paintMarks({ id, text: '印は、全部で ' + MARKS.max + ' 個までです。' }); return; }
+  const r1 = (v) => Math.round(v * 10) / 10;
+  setMarks(id, mine.concat([{ n: mine.reduce((n, m) => Math.max(n, m.n), 0) + 1, round: shot.round, version: shot.version, file: shot.file, x: r1(x), y: r1(y) }]));
+}
+function setMarks(id, list) { ans.results[id] = Object.assign({}, ans.results[id], { marks: list }); scheduleSave(); paintMarks(); }
+function toggleMarking(id) { marking = marking === id ? null : id; aim = null; paintMarks(); }
+function markToggle(id) { const b = button('絵に印を付ける', '', marking === id, () => toggleMarking(id)); b.disabled = locked(); b.dataset.testid = 'release-page-mark-toggle'; lists.push({ toggle: b, id }); return b; }
+function markList(id) { const box = el('div', 'marks'); box.dataset.testid = 'release-page-marks'; lists.push({ box, id }); return box; }
+// 印・一覧・印を付けるボタンだけを描き直す（観点ごと作り直すと、絵が読み直されて画面が動く）
+function paintMarks(warn) {
+  for (const f of frames.concat(bigFrames)) {
+    const on = marking === f.id && markable(f.id);
+    if (on) f.b.classList.add('marking'); else f.b.classList.remove('marking');
+    f.b.title = on ? '押した所に印を付ける（キーボードは、矢印で動かして Enter）' : f.big ? '' : '大きく出す';
+    f.pins.textContent = '';
+    const put = (n, m) => { n.style.left = m.x + '%'; n.style.top = m.y + '%'; f.pins.append(n); };
+    if (markable(f.id)) for (const m of marksOf(f.id)) if (shotKey(m) === f.key) { const s = el('span', 'pin', String(m.n)); s.dataset.testid = 'release-page-mark'; put(s, m); }
+    if (on && aim && aim.key === f.key) put(el('span', 'aim'), aim);
+  }
+  for (const l of lists) {
+    if (l.toggle) { l.toggle.setAttribute('aria-pressed', marking === l.id ? 'true' : 'false'); continue; }
+    paintMarkList(l.box, l.id, warn && warn.id === l.id ? warn.text : '');
+  }
+}
+function paintMarkList(box, id, warn) {
+  box.textContent = ''; if (!markable(id)) return;
+  const shown = nowShots(id).map(shotKey);
+  for (const m of marksOf(id)) {
+    const row = el('span', 'markrow'); row.append(el('span', 'markno', String(m.n)), el('span', null, placeOf(m) + (shown.includes(shotKey(m)) ? '' : '・前の絵（版 ' + m.version + '）')));
+    const off = button('取り消す', 'mini', null, () => {
+      setMarks(id, marksOf(id).filter((x) => x.n !== m.n));
+      // 押したボタンが消えるので、次の印（無ければ、印を付けるボタン）へフォーカスを移す
+      const next = box.childNodes.length ? findIn(box, (n) => n.tagName === 'BUTTON') : (lists.find((l) => l.toggle && l.id === id && Boolean(l.big) === Boolean(viewer)) || {}).toggle; if (next) next.focus({ preventScroll: true });
+    });
+    off.setAttribute('aria-label', '印 ' + m.n + '（' + placeOf(m) + '）を取り消す'); off.dataset.testid = 'release-page-mark-remove';
+    row.append(off); box.append(row);
+  }
+  if (warn) { const w = el('span', 'sendmsg', warn); w.setAttribute('role', 'alert'); box.append(w); } else if (marking === id) box.append(el('span', 'muted', 'いまの画面の、気になる所を押すと、印が付きます。'));
+}
+function findIn(n, ok) { if (ok(n)) return n; for (const c of n.childNodes || []) { const f = findIn(c, ok); if (f) return f; } return null; }
 function pressedButton(n, v) { if (!n) return null; if (n.dataset && n.dataset.v === v) return n; for (const x of n.childNodes || []) { const f = pressedButton(x, v); if (f) return f; } return null; }
 // 観点の手順（開く・する・OK・出どころ）と、本文の残り
 function renderDetail(p, c) {
@@ -813,19 +908,19 @@ function shotSrc(s) { return HOSTED ? (/^\/release-check\/shot\?[\w.=&%-]+$/.tes
 function viewerList() {
   if (!viewer) return [];
   const h = HOSTED && (HOSTED.points || {})[viewer.id];
-  const name = (list, n) => list.map((s) => ({ src: s.src, name: n, caption: s.caption }));
+  const name = (list, n) => list.map((s) => ({ src: s.src, name: n, caption: s.caption, round: s.round, version: s.version, file: s.file }));
   const list = h ? name(h.agreed.shots, '合意した絵').concat(name(h.now.shots, 'いまの画面' + (h.now.version ? '（撮った版 ' + h.now.version + '）' : ''))) : (shots[viewer.id] || {}).shots || [];
   return list.filter(shotSrc);
 }
 function openViewer(id, i) { viewer = { id, i }; renderViewer(); }
-function closeViewer() { viewer = null; renderViewer(); }
+function closeViewer() { viewer = null; renderViewer(); paintMarks(); }
 function moveViewer(d) { const n = viewerList().length; if (!viewer || n < 2) return; viewer.i = (viewer.i + d + n) % n; renderViewer(); }
 function renderViewer() {
   const root = document.getElementById('viewer'); if (!root) return;
   // 作り直す前に、重ねた画面の中のどのボタンにフォーカスがあったかを覚え、作り直したあとも同じボタンに戻す
   // （「次へ」を Enter で押したあと、フォーカスが「閉じる」へ飛んで、もう一度の Enter で閉じてしまわないように）
   const was = document.activeElement; const keep = was && was.dataset && /^release-page-viewer-/.test(was.dataset.testid || '') ? was.dataset.testid : null;
-  root.textContent = '';
+  root.textContent = ''; bigFrames = []; lists = lists.filter((l) => !l.big);
   const list = viewerList();
   if (!viewer || !list.length) { viewer = null; root.hidden = true; document.body.classList.remove('noscroll'); return; }
   if (viewer.i >= list.length) viewer.i = list.length - 1;
@@ -839,7 +934,13 @@ function renderViewer() {
   const close = button('✕ 閉じる', 'plain', null, closeViewer); close.dataset.testid = 'release-page-viewer-close';
   top.append(close);
   const f = el('figure'); const img = el('img'); img.src = shotSrc(s); img.alt = s.caption || viewer.id + ' の画面';
-  f.append(img); if (s.caption) f.append(el('figcaption', null, s.caption));
+  const canMark = Boolean(HOSTED && s.file && markable(viewer.id));
+  if (canMark) {
+    const big = button('', 'shot-open', null, null); big.dataset.testid = 'release-page-viewer-shot'; picture(big, img, viewer.id, s, null, bigFrames); f.append(big);
+    const from = lists.length; const t = markToggle(viewer.id); t.className = 'plain'; const marks = markList(viewer.id); for (const l of lists.slice(from)) l.big = true;
+    const tools = el('div', 'viewer-marks'); tools.append(t, marks); top.append(tools);
+  } else f.append(img);
+  if (s.caption) f.append(el('figcaption', null, s.caption));
   box.append(top, f);
   let prev = null; let next = null;
   if (list.length > 1) {
@@ -848,7 +949,7 @@ function renderViewer() {
     next = button('次へ ›', 'plain', null, () => moveViewer(1)); next.dataset.testid = 'release-page-viewer-next';
     nav.append(prev, next); box.append(nav);
   }
-  root.append(box);
+  root.append(box); paintMarks();
   const again = keep && [prev, next].find((b) => b && b.dataset.testid === keep);
   (again || close).focus();
 }
@@ -1090,6 +1191,7 @@ function appendDecisionTiers(app) {
 // モニターの中の画面: だれの番か・題・見ている版 → 閉じている訳の帯 → 観点と答え → 決定待ち → 気づきの欄と［答えを送る］
 const TURN_CHIP = { human: ' ask', ai: ' ai', done: ' ans' };
 function renderHosted(app, d) {
+  frames = []; lists = lists.filter((l) => l.big);
   const over = ['done', 'waiting', 'closed'].includes(turn.key); // マージしたもの・閉じたものは、番だけを出す
   const top = el('header', 'htop'); top.dataset.testid = 'release-page-top';
   if (turn.label) top.append(el('span', 'chip' + (TURN_CHIP[turn.tone] || ''), turn.label));
@@ -1104,7 +1206,7 @@ function renderHosted(app, d) {
   app.append(links);
   if (over) return;
   const pts = el('section', 'section'); pts.id = 'sec-points'; appendPoints(pts);
-  app.append(pts);
+  app.append(pts); paintMarks();
   appendDecisionTiers(app);
   if (turn.open) app.append(hostedSend()); updateSend();
 }

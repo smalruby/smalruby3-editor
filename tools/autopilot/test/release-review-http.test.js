@@ -13,6 +13,7 @@ const { postReleasePageAnswer } = require('../src/release-check-http');
 const { delegateOnce } = require('../src/monitor-answers');
 const { renderTurnComment } = require('../src/epic-turn');
 const { HITL_LABEL } = require('../src/phases');
+const shotsIo = require('../src/release-shots-io');
 
 const bot = { login: 'smalruby3-editor-bot[bot]', type: 'Bot' };
 const CHECK = (n = 5) => [rc.releaseCheckMarker(n), '### R1. 1 行が出る', '- OK: 出る', '### R2. 音が鳴る', '- OK: 鳴る'].join('\n');
@@ -251,4 +252,47 @@ test('予備のダイアログで断るときは、そこに無いボタンで�
     const r = await w.send({ seen: undefined, results: [{ id: 'R1', verdict: 'ok' }, { id: 'R2', verdict: 'ok' }] });
     assert.strictEqual(r.body.code, 'already-answered');
     assert.match(r.body.message, /⋯ の「確認の画面を開く」/);
+});
+
+// ---- 絵の印（#6077） ----
+function withShot() {
+    const w = world();
+    const src = path.join(w.ctx.cfg.repoRoot, 'a.png');
+    fs.writeFileSync(src, Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex'));
+    const add = (o = {}) => shotsIo.addShot({ root: shotsIo.shotsRoot(w.ctx.cfg.repoRoot, w.env), issue: 7, round: 5, version: 'abcdef1', point: 'R2', file: src, now: 1, ...o });
+    w.mark = { n: 1, round: 5, version: 'abcdef1', file: add(), x: 88, y: 42 };
+    w.answer = (marks, note = '') => { const results = { R1: { verdict: 'ok', note: '' }, R2: { verdict: 'ng', note, marks } }; w.save({ results }); return w.send({ seen: { results, decisions: {}, comment: '' } }); };
+    return w;
+}
+test('印だけの［気になる］が 1 回で届き、どの絵のどこかが残る。画面には、印を付けられる絵の名前が渡る（B7）', async () => {
+    const w = withShot();
+    const shot = (await w.open()).monitor.points.R2.now.shots[0];
+    assert.deepStrictEqual([shot.round, shot.version, shot.file], [5, 'abcdef1', w.mark.file]);
+    const r = await w.answer([w.mark]);
+    assert.deepStrictEqual([r.status, r.body.ng], [200, 1]);
+    assert.deepStrictEqual(rc.parseReleaseReview(w.posted[0]).results[1].marks, [w.mark]);
+    assert.deepStrictEqual(loadDrafts({ env: w.env }), {});
+});
+test('知らない絵の印は送らず、どの印かを返す。書きかけは残る', async () => {
+    const w = withShot();
+    const r = await w.answer([w.mark, { ...w.mark, n: 2, file: 'R2-ffffffffffff.png' }], '言葉');
+    assert.deepStrictEqual([r.status, r.body.code, w.posted.length], [409, 'unknown-picture', 0]);
+    assert.match(r.body.message, /R2 の印 2/);
+    assert.strictEqual(loadDrafts({ env: w.env })[7].results.R2.marks.length, 2);
+    const raw = await w.send({ seen: undefined, results: [{ id: 'R1', verdict: 'ok' }, { id: 'R2', verdict: 'ng', marks: [{ ...w.mark, version: '1111111' }] }] });
+    assert.strictEqual(raw.body.code, 'unknown-picture', '予備の口から来た印も同じに確かめる');
+});
+test('前の版の絵に付けた印だけでも送れ、その版が届く（D37）', async () => {
+    const w = withShot();
+    shotsIo.addShot({ root: shotsIo.shotsRoot(w.ctx.cfg.repoRoot, w.env), issue: 7, round: 5, version: '2222222', point: 'R2', file: path.join(w.ctx.cfg.repoRoot, 'a.png'), now: 9 });
+    assert.strictEqual((await w.open()).monitor.points.R2.now.version, '2222222');
+    assert.strictEqual((await w.answer([w.mark])).status, 200);
+    assert.strictEqual(rc.parseReleaseReview(w.posted[0]).results[1].marks[0].version, 'abcdef1');
+});
+test('観点に無い気づきだけでも届く（B7・D4）', async () => {
+    const w = world();
+    const seen = { results: { R1: { verdict: 'ok', note: '' }, R2: { verdict: 'ok', note: '' } }, decisions: {}, comment: '題の字が小さい' };
+    w.save({ results: seen.results, comment: seen.comment });
+    assert.strictEqual((await w.send({ seen })).status, 200);
+    assert.strictEqual(rc.parseReleaseReview(w.posted[0]).comment, '題の字が小さい');
 });

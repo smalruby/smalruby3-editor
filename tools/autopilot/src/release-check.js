@@ -28,6 +28,7 @@ const {
 } = require('./phases');
 const { previewStatusText, issueFromHeadBranch } = require('./epic-pr');
 const { pointConsultationProblems } = require('./consultation');
+const { cleanMarks, marksLines } = require('./release-marks');
 
 /**
  * リリース確認で AI が観点ごとに判定する 3 つの観点（人間の回では AI の結果として見せ、人間には押させない）（#3418・docs/personas/README.md の「3 つの観点」）。
@@ -798,8 +799,9 @@ function releaseCheckView(comments) {
 
 /**
  * `POST /release-check/review` の body（と確認ページの答え・#2474）を検証する（純粋関数）。
- * body: `{issue, round, results:[{id:'R1', verdict:'ok'|'ng', note?, aspects?:{function|safety|usability: 'ok'|'ng'|'na'}, resolved?, unverified?}], comment?,
+ * body: `{issue, round, results:[{id:'R1', verdict:'ok'|'ng', note?, aspects?:{function|safety|usability: 'ok'|'ng'|'na'}, resolved?, unverified?, marks?}], comment?,
  *   decisions?:[{id:'D1', title?, choice:'recommended'|'alternative'|'comment', alternative?, note?}], shownDecisions?:string[], source?}`。
+ * `marks` はモニターの確認の画面で絵に付けた印（release-marks.js・#6077）。［気になる］（ng）だけに付く。ほかの所から来たものは使わない。
  * `shownDecisions` はその回の確認ページに出ていた決定待ちの題（答えていないものも・#4569）。無ければ結果に `shownDecisions` を入れない。
  * 観点の結果・決定待ちの答え・全体のコメントのどれかは要る。別の案は案かメモ、コメントはメモが要る。
  * 確認ページの答えは閲覧者が書いた信用できない値なので、モニターと同じここで形を確かめてから使う。
@@ -840,6 +842,10 @@ function normalizeReleaseReviewBody(body) {
         const out = aspects.value ? { id: r.id, verdict: r.verdict, note, aspects: aspects.value } : { id: r.id, verdict: r.verdict, note };
         if (r.resolved) out.resolved = true;
         if (r.unverified) out.unverified = true;
+        const marks = (body.source || 'monitor') === 'monitor' ? cleanMarks(r.marks) : [];
+        if (!marks) return { ok: false, error: 'results[].marks is malformed' };
+        if (marks.length && r.verdict !== 'ng') return { ok: false, error: 'results[].marks needs verdict ng' };
+        if (marks.length) out.marks = marks;
         results.push(out);
     }
     if (body.comment != null && typeof body.comment !== 'string') return { ok: false, error: 'comment must be a string' };
@@ -961,6 +967,7 @@ function renderReleaseReviewComment({ round, results, comment, login, decisions,
         lines.push(`- **${r.id}**: ${r.verdict === 'ng' ? '❌ NG' : r.unverified ? '⏭️ 今回は確かめない（リリースは止めない）' : '✅ OK'}${as.length ? `（${as.join('・')}）` : ''}`
             + (r.resolved ? ' 🗂 解決済み（次から聞かない）' : ''));
         if (r.note) for (const l of r.note.split('\n')) lines.push(`  > ${l}`);
+        for (const l of marksLines(r.marks)) lines.push(`  - ${l}`);
     }
     if (ds.length) {
         const label = { recommended: '👍 推奨でよい', alternative: '🔀 別の案', comment: '💬 コメント' };
@@ -1138,7 +1145,7 @@ function planReleaseReviewPost(comments, round) {
  * `existingBodies` にフォローアップの EPIC の子の本文も入れれば `made` が分かる。
  * @param {{epic:number, round:number, review:({results:object[], comment:string, decisions?:object[]}|null), points?:object[],
  *   existingBodies?:string[], prFeedback?:object[]}} p existingBodies は EPIC の sub-issue の本文
- * @returns {{allOk:boolean, create:Array<{point:string, title:string, note:string, ngAspects:string[], marker:string}>,
+ * @returns {{allOk:boolean, create:Array<{point:string, title:string, note:string, marks?:object[], ngAspects:string[], marker:string}>,
  *   existing:string[], comment:string, commentDone:boolean, prFeedback:object[],
  *   later:Array<{point:string, title:string, note:string, marker:string, made:boolean}>,
  *   decisions:Array<{point:string, title:string, choice:string, alternative:string, note:string, marker:string, made:boolean}>}}
@@ -1158,7 +1165,7 @@ function planReleaseResult({ epic, round, review, points, existingBodies, prFeed
     for (const r of (review && review.results) || []) {
         if (r.verdict !== 'ng') continue;
         if (made.has(r.id)) { existing.push(r.id); continue; }
-        create.push({ point: r.id, title: titleOf[r.id] || r.id, note: r.note || '', ngAspects: ngAspectLabels(r.aspects),
+        create.push({ point: r.id, title: titleOf[r.id] || r.id, note: r.note || '', ...(r.marks ? { marks: r.marks } : {}), ngAspects: ngAspectLabels(r.aspects),
             marker: releaseNgMarker({ epic, round, point: r.id }) });
     }
     const comment = String((review && review.comment) || '');

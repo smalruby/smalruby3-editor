@@ -104,3 +104,55 @@ test('送る中身: 決定待ちで、替えたあとに隠れた言葉・別の
     assert.deepStrictEqual(sent.decisions.map((x) => [x.choice, x.note, x.alternative]), [['recommended', '', ''], ['comment', 'こうして', '']]);
     assert.strictEqual(d.dropSent(a, sent), null);
 });
+
+// ---- 絵の印（#6077） ----
+const mark = (o = {}) => ({ n: 1, round: 5, version: 'abcdef1', file: 'R2-0123456789ab.png', x: 88, y: 42, ...o });
+test('印 × 言葉: 印だけ・言葉だけ・両方なら送れ、どちらも無ければ足りない（D3）', () => {
+    for (const [note, marks, lack] of [['', [], ['R2']], ['', [mark()], []], ['言葉', [], []], ['言葉', [mark()], []], ['  ', [], ['R2']]]) {
+        const v = d.visibleAnswers(patch({ results: { R1: { verdict: 'ok' }, R2: { verdict: 'ng', note, marks } } }), data());
+        assert.deepStrictEqual(d.lacking(v, data()).words, lack, JSON.stringify([note, marks.length]));
+        assert.deepStrictEqual(d.answersToSend(v, data()).results[1].marks, marks.length ? marks : undefined);
+    }
+});
+test('印: ［よい］に替えると届かず、書きかけには残る。戻すとまた届く（D15）', () => {
+    const a = patch({ results: { R2: { verdict: 'ok', note: '言葉', marks: [mark()] } } });
+    const v = d.visibleAnswers(a, data());
+    assert.deepStrictEqual([v.results.R2.marks.length, d.answersToSend(v, data()).results[0].marks], [1, undefined]);
+    const back = patch({ results: { R2: { verdict: 'ng', note: '言葉', marks: [mark()] } } }, 200, a);
+    assert.strictEqual(d.answersToSend(d.visibleAnswers(back, data()), data()).results[0].marks.length, 1);
+});
+test('印: 形の悪いものは書きかけでも受けない。見えている印と違えば、違う答えと見る（D30）', () => {
+    assert.strictEqual(d.cleanPatch({ issue: 7, round: 5, results: { R2: { verdict: 'ng', note: '', marks: [mark({ x: 300 })] } } }, 1).ok, false);
+    const v = d.visibleAnswers(patch({ results: { R2: { verdict: 'ng', note: '', marks: [mark()] } } }), data());
+    const seen = (marks) => ({ results: { R2: { verdict: 'ng', note: '', marks } }, decisions: {}, comment: '' });
+    assert.deepStrictEqual([d.sameAnswers(seen([mark()]), v, data()), d.sameAnswers(seen([]), v, data()), d.sameAnswers(seen([mark({ x: 1 })]), v, data()), d.sameAnswers(seen('x'), v, data())], [true, false, false, false]);
+});
+test('印: AI の番に変わったあと・閉じているあいだに付けたものも残り、選んだ答えだけが消える（D19）', () => {
+    const a = patch({ results: { R2: { verdict: 'ng', note: '', marks: [mark()] } } }, 300);
+    const s = d.settleDraft(a, 200);
+    assert.deepStrictEqual([s.results.R2.verdict, s.results.R2.marks.length], [null, 1]);
+    const c = d.cleanPatch({ issue: 7, round: 5, results: { R2: { verdict: 'ng', note: '', marks: [mark(), mark({ n: 2 })] } } }, 400);
+    assert.strictEqual(d.applyPatch(a, c, { now: 400, shut: true }).results.R2.marks.length, 2);
+});
+test('印: 送り終えたら消え、届いていない印は残る（D20・D26）', () => {
+    const a = patch({ results: { R2: { verdict: 'ng', note: '', marks: [mark()] } } });
+    const sent = (r) => ({ results: [{ id: 'R2', note: '', ...r }], comment: '', decisions: [] });
+    assert.strictEqual(d.dropSent(a, sent({ verdict: 'ng', marks: [mark()] })), null);
+    assert.strictEqual(d.dropSent(a, sent({ verdict: 'ng', marks: [] })).results.R2.marks.length, 1);
+    assert.strictEqual(d.dropSent(a, sent({ verdict: 'ok' })).results.R2.marks.length, 1);
+    const both = patch({ results: { R2: { verdict: 'ng', note: '言葉', marks: [mark()] } } });
+    assert.strictEqual(d.dropSent(both, sent({ verdict: 'ng', note: '言葉' })).results.R2.marks.length, 1, '言葉だけ届いても、印は残る');
+});
+test('印: 次の回へ持ち越す。観点が無くなったら、気づきの欄に場所を書いて残す', () => {
+    const a = patch({ results: { R2: { verdict: 'ng', note: '', marks: [mark()], title: '音が鳴る' } } });
+    const same = data({ round: 6, points: [{ id: 'R3', title: '音が鳴る' }] });
+    assert.deepStrictEqual(d.visibleAnswers(d.carryDraft(a, same, { answered: false }), same).results.R3.marks, [mark()]);
+    const gone = data({ round: 6, points: [{ id: 'R1', title: '別' }] });
+    assert.match(d.carryDraft(a, gone, { answered: false }).comment, /「音が鳴る」: .*印 1: 左から 88%・上から 42%（右の中ほど）/);
+});
+test('印が全部で多すぎるときは、送る前に知らせる', () => {
+    const many = (k, f) => Array.from({ length: k }, (_, i) => mark({ n: i + 1, file: f(i) }));
+    const half = many(60, (i) => `R2-${String(Math.floor(i / 20)).repeat(12)}.png`);
+    const v = d.visibleAnswers(patch({ results: { R1: { verdict: 'ng', note: '', marks: half }, R2: { verdict: 'ng', note: '', marks: half } } }), data());
+    assert.match(d.tooLongText(v), /印が多すぎ/);
+});

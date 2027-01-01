@@ -45,6 +45,8 @@ class FakeNode {
     setAttribute(k, v) { this.attrs[k] = String(v); }
     getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; }
     scrollIntoView() {}
+    // 絵は 200 × 100 で、左から 10・上から 20 の所にあることにする（#6077 の印の位置）
+    getBoundingClientRect() { return { left: 10, top: 20, width: 200, height: 100 }; }
     focus() { this.ownerDocument.activeElement = this; }
     // ブラウザと同じく、押したものから親へ順に伝える（重ねた地の「外側を押したら閉じる」を確かめるため）
     click() { if (this.disabled) return; for (let n = this; n; n = n.parentNode) if (n.onclick) n.onclick({ target: this }); }
@@ -763,4 +765,111 @@ test('テンプレート（claude.ai のページ）: monitor が無ければ、
     assert.equal(page.buttons(page.card('R1'), '✅ OK').length, 1);
     assert.ok(page.card('R1').textContent.includes('合意した絵'));
     assert.ok(!page.doc.body.textContent.includes('見ている版'));
+});
+
+// ---- 絵の印（#6077・B7） ----
+const SHOT = { round: 3, version: '1234567', file: 'R1-0123456789ab.png' };
+const MARK = (o = {}) => ({ n: 1, ...SHOT, x: 50, y: 50, ...o });
+function markable() {
+    const pt = { agreed: { shots: [{ src: shotUrlOf('a.png'), caption: '合意' }], why: '', look: '' }, now: { shots: [{ src: shotUrlOf('n.png'), caption: 'いま', ...SHOT }], version: '1234567', why: '' } };
+    const d = monitorData({ decisions: [] });
+    return { ...d.monitor, marks: require('../src/release-marks').MARK_RULES, points: { ...d.monitor.points, R1: pt } };
+}
+const openMarks = (answers, turn) => hosted({ decisions: [], monitor: markable() }, answers, turn);
+const all = (root, id) => [...root.walk()].filter((n) => n.dataset.testid === id);
+const pics = (root) => all(root, 'release-page-shot');
+const pins = (root) => all(root, 'release-page-mark');
+const at = (b, x, y) => b.onclick({ clientX: x, clientY: y, detail: 1, target: b });
+const key = (b, k, o = {}) => b.onkeydown({ key: k, preventDefault() {}, stopPropagation() {}, ...o });
+const lastMarks = (p) => p.of('autopilot:draft').pop().patch.results.R1.marks;
+const NG = (marks, note = '') => ({ results: { R1: { verdict: 'ng', note, marks }, R2: { verdict: 'ok', note: '' } }, decisions: {}, comment: '' });
+
+test('印: ［気になる］を選ぶと、いまの画面の押した所に番号の付いた印が出る。印だけで送れる（D3・D16）', async () => {
+    const p = await openMarks();
+    const c = () => p.card('R1');
+    p.press(p.card('R2'), 'よい'); p.press(c(), '気になる');
+    assert.equal(p.doc.getElementById('send').disabled, true);
+    at(pics(c())[1], 186, 62);
+    at(pics(c())[1], 30, 110);
+    assert.deepEqual(pins(c()).map((n) => [n.textContent, n.style.left, n.style.top]), [['1', '88%', '42%'], ['2', '10%', '90%']]);
+    assert.deepEqual(lastMarks(p), [MARK({ x: 88, y: 42 }), MARK({ n: 2, x: 10, y: 90 })]);
+    assert.equal(p.doc.getElementById('send').disabled, false);
+    p.doc.getElementById('send').click();
+    assert.equal(p.of('autopilot:send')[0].seen.results.R1.marks.length, 2);
+});
+test('印: 合意した絵と、絵の外には付かない。［気になる］でないとき・印を付けるのをやめたときは、押すと大きく出る', async () => {
+    const p = await openMarks();
+    const big = () => !p.doc.getElementById('viewer').hidden;
+    at(pics(p.card('R1'))[1], 50, 50);
+    assert.equal(big(), true); p.doc.dispatchKey('Escape');
+    p.press(p.card('R1'), '気になる');
+    for (const [x, y] of [[5, 50], [215, 50], [50, 10], [50, 125]]) at(pics(p.card('R1'))[1], x, y);
+    assert.deepEqual([pins(p.card('R1')).length, big()], [0, false]);
+    at(pics(p.card('R1'))[0], 50, 50);
+    assert.deepEqual([pins(p.card('R1')).length, big()], [0, true]); p.doc.dispatchKey('Escape');
+    p.press(p.card('R1'), '絵に印を付ける');
+    at(pics(p.card('R1'))[1], 50, 50);
+    assert.deepEqual([pins(p.card('R1')).length, big()], [0, true]);
+    assert.equal(p.buttons(p.card('R2'), '絵に印を付ける').length, 0);
+});
+test('印: 一覧から取り消せる。残った印の番号は変わらない（言葉で「2 の所」と書けるように）', async () => {
+    const p = await openMarks(NG([MARK(), MARK({ n: 2, x: 10 }), MARK({ n: 3, x: 90 })]));
+    const off = all(p.card('R1'), 'release-page-mark-remove');
+    assert.equal(off.length, 3);
+    assert.match(off[0].getAttribute('aria-label'), /印 1（まん中）を取り消す/);
+    off[0].click();
+    assert.deepEqual(pins(p.card('R1')).map((n) => n.textContent), ['2', '3']);
+    assert.deepEqual(lastMarks(p).map((x) => x.n), [2, 3]);
+    p.press(p.card('R1'), '絵に印を付ける');
+    at(pics(p.card('R1'))[1], 110, 70);
+    assert.deepEqual(lastMarks(p).map((x) => x.n), [2, 3, 4]);
+});
+test('印: 1 つの絵に 20 個まで。21 個目は付けず、そう知らせる', async () => {
+    const p = await openMarks(NG(Array.from({ length: 20 }, (_, i) => MARK({ n: i + 1 }))));
+    p.press(p.card('R1'), '絵に印を付ける');
+    at(pics(p.card('R1'))[1], 110, 70);
+    assert.equal(pins(p.card('R1')).length, 20);
+    assert.match(p.card('R1').textContent, /20 個まで/);
+});
+test('印: キーボードだけで、矢印で場所を決めて Enter で付けられる', async () => {
+    const p = await openMarks();
+    p.press(p.card('R1'), '気になる');
+    const b = pics(p.card('R1'))[1];
+    for (let i = 0; i < 3; i++) key(b, 'ArrowRight');
+    key(b, 'ArrowUp', { shiftKey: true });
+    b.onclick({ detail: 0, clientX: 0, clientY: 0, target: b });
+    assert.deepEqual(lastMarks(p).map((m) => [m.x, m.y]), [[56, 40]]);
+    for (let i = 0; i < 80; i++) key(b, 'ArrowLeft');
+    b.onclick({ detail: 0, target: b });
+    assert.equal(lastMarks(p)[1].x, 0, '絵の外へは出ない');
+});
+test('印: ［よい］に替えると印と言葉が隠れ、戻すと出る（D15）。AI の番では付けられない', async () => {
+    const p = await openMarks(NG([MARK()], '言葉'));
+    p.press(p.card('R1'), 'よい');
+    assert.deepEqual([pins(p.card('R1')).length, lastMarks(p).length, all(p.card('R1'), 'release-page-mark-remove').length], [0, 1, 0]);
+    p.press(p.card('R1'), '気になる');
+    assert.deepEqual([pins(p.card('R1')).length, p.textarea('R1').value], [1, '言葉']);
+    const b = pics(p.card('R1'))[1];
+    const before = p.of('autopilot:draft').length;
+    p.hear({ type: 'autopilot:turn', turn: SHUT });
+    at(b, 110, 70);
+    assert.deepEqual([p.of('autopilot:draft').length, pins(p.card('R1')).length], [before, 0]);
+    assert.ok(p.text().includes('書きかけは残しています'));
+});
+test('印: 大きく出した絵でも、同じ割合の所に出て、付けられる', async () => {
+    const p = await openMarks(NG([MARK({ x: 88, y: 42 })]));
+    const v = p.doc.getElementById('viewer');
+    pics(p.card('R1'))[1].onclick({ clientX: 50, clientY: 50, detail: 1 });
+    assert.deepEqual(pins(v).map((n) => [n.style.left, n.style.top]), [['88%', '42%']]);
+    p.press(v, '絵に印を付ける');
+    at(p.find(v, (n) => n.dataset.testid === 'release-page-viewer-shot'), 30, 110);
+    assert.deepEqual([pins(v).length, pins(p.card('R1')).length], [2, 2]);
+    p.doc.dispatchKey('ArrowLeft');
+    assert.equal(pins(v).length, 0, '合意した絵には出ない');
+});
+test('印: いま出ていない絵に付けた印も、一覧に出して取り消せる（D37。見えない印を送らない）', async () => {
+    const p = await openMarks(NG([MARK({ version: 'aaaaaaa', file: 'R1-aaaaaaaaaaaa.png' })]));
+    assert.equal(pins(p.card('R1')).length, 0);
+    assert.match(p.card('R1').textContent, /前の絵（版 aaaaaaa）/);
+    assert.equal(p.doc.getElementById('send').disabled, false);
 });
