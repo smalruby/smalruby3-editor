@@ -6,7 +6,7 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const vm = require('node:vm');
 const { MONITOR_HTML } = require('../src/monitor');
-const { scriptOf } = require('./helpers/page-script');
+const { scriptOf, textBetween } = require('./helpers/page-script');
 const { groupItemsByEpic } = require('../src/epic-summary');
 
 const script = scriptOf(MONITOR_HTML);
@@ -170,7 +170,7 @@ test('押したらすぐ動き、画面で見ていた用だけを送る。古�
 /** 表の「いま」の列の、行ごとの文と種類 */
 const nowOf = (html) => html.split('<tr ').slice(1).map((tr) => {
     const cell = tr.slice(tr.indexOf('<td class="now">'));
-    return [/class="nowc c-(\w+)/.exec(cell)[1], /<span class="t">([\s\S]*?)<\/span><\/span><\/td>/.exec(cell)[1].replace(/<[^>]+>/g, '')];
+    return [/class="nowc c-(\w+)/.exec(cell)[1], textBetween(cell, '<span class="t">', '</span></span></td>')];
 });
 
 test('表（#6060）: 人間の番の行に「着手待ち」「見守り」と出さず、作業机と同じ言葉にする', () => {

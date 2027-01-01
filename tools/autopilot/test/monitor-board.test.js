@@ -12,6 +12,7 @@ const { designBlocks } = require('../src/epic-design-gate');
 const { humanWaitRows } = require('../src/phases');
 const { groupItemsByEpic } = require('../src/epic-summary');
 const { MONITOR_HTML } = require('../src/monitor');
+const { scriptsOf } = require('./helpers/page-script');
 
 const TODAY = '2027-01-01';
 const PAGE = 'https://x.test/confirm';
@@ -128,7 +129,7 @@ test('EPIC でない親の行も、親が人間の番なら人間の番。子の
 
 test('ブラウザへ埋め込んだ関数だけで動く。表は探す欄で絞る前の作業机を見る', () => {
     assert.ok(BOARD_CLIENT_FNS.includes(boardTurns));
-    const script = MONITOR_HTML.match(/<script>([\s\S]*?)<\/script>/g).join('\n');
+    const script = scriptsOf(MONITOR_HTML).join('\n');
     assert.ok(script.includes('function boardTurns('));
     assert.match(script, /turns = boardTurns\(\{ board: d, desk: lastDeskAll,/);
     const fns = MONITOR_HTML.match(/\nfunction boardTurns\([\s\S]*?\n\}\n/)[0];
