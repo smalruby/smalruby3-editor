@@ -18,6 +18,7 @@ const { readResultFile } = require('./contract');
 const { releasePageUrl } = require('./release-page');
 const { sanitizeForSurface } = require('./phases');
 const http = require('./release-check-http');
+const { topicPrOf } = require('./release-review-http');
 
 const RELEASE_ANSWER_PHASE = 'release-answer';
 
@@ -74,7 +75,7 @@ async function runOne(cfg, state, issue, log, deps) {
         const answer = await readAnswer(cfg, state, issue, log, deps);
         // 読んでいるあいだに取り消された。答えは書かない
         if (!isReadingAnswer(state, issue)) return;
-        const r = await http.postReleasePageAnswer({ cfg, log }, { issue, answer }, deps);
+        const r = await http.postReleasePageAnswer({ cfg, log }, { issue, answer, pr: topicPrOf(((state.board && state.board.items) || []).find((x) => x && x.issue === issue) || {}) }, deps);
         if (!r.ok) throw new Error(r.error);
         if (r.action === 'none' || r.action === 'incomplete') {
             // 答えを送る前に押した・一部の観点だけの答えだった。人間の番に戻して、押し直せるようにする
@@ -84,6 +85,13 @@ async function runOne(cfg, state, issue, log, deps) {
             await http.releaseUndoOnce({ cfg, state, log }, issue, { ...deps, undoText: partial
                 ? `確認ページの答えに、まだ答えていない観点（${r.missing.join('・')}）があったので、使いませんでした。モニターの作業机の［確かめる］で、全部の観点に答えてください。`
                 : '確認ページの答えがまだ送られていません。確認ページで「答えを送る」を押してから、もう一度「答えを AI に渡す」を押してください。' });
+            return;
+        }
+        if (r.action === 'stale-version') {
+            const why = `確認ページの答えは、前の版（${r.from}）を見たものです。${r.points.join('・')} に関わる所が変わったので、使いませんでした。モニターの作業机の［確かめる］で、いまの画面を見て答えてください。`;
+            log(`#${issue}: release answer: stale version ${r.from} -> ${r.to}`);
+            finish({ read: 'failed', readError: `前の版（${r.from}）を見た答えでした` });
+            await http.releaseUndoOnce({ cfg, state, log }, issue, { ...deps, undoText: why });
             return;
         }
         finish({ read: 'done' });

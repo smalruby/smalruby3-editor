@@ -49,12 +49,14 @@ test('次の回: 題が同じ観点に引き継ぐ。無くなった観点の言
     assert.strictEqual(d.visibleAnswers(d.carryDraft(a, next, { answered: true }), next).results.R3.verdict, null);
     assert.strictEqual(d.carryDraft(a, data(), { answered: false }), a, '同じ回なら、そのまま');
 });
-test('送る中身: ［よい］のときの言葉は届けない（D15）。引き継いだ観点の印はそのまま。足りないものを挙げる（D3）', () => {
+test('送る中身: ［よい］のときの言葉は届けない（D15）。引き継いだ観点は届けない（D13）。足りないものを挙げる（D3）', () => {
     const src = data({ points: [{ id: 'R1', title: 'a' }, { id: 'R2', title: 'b' }, { id: 'R3', title: 'c', carriedFrom: 4 }], prefill: { results: { R3: { verdict: 'ok', note: 'round 4 で OK・引き継ぎ', resolved: true } }, decisions: {} } });
     const a = patch({ results: { R1: { verdict: 'ok', note: '隠れた言葉' }, R2: { verdict: 'ng' } } });
     const v = d.visibleAnswers(a, src);
     const body = d.answersToSend(v, src);
-    assert.deepStrictEqual(body.results, [{ id: 'R1', verdict: 'ok', note: '' }, { id: 'R2', verdict: 'ng', note: '' }, { id: 'R3', verdict: 'ok', note: 'round 4 で OK・引き継ぎ', resolved: true }]);
+    assert.deepStrictEqual(body.results, [{ id: 'R1', verdict: 'ok', note: '' }, { id: 'R2', verdict: 'ng', note: '' }]);
+    const only = { ...src, points: [src.points[2]] };
+    assert.deepStrictEqual(d.answersToSend(d.visibleAnswers(null, only), only).results.map((r) => r.id), ['R3'], '全部が引き継ぎの回だけは、空にしない');
     assert.deepStrictEqual(d.lacking(v, src), { points: [], words: ['R2'], decisions: ['D1'] });
     assert.deepStrictEqual(d.lacking(d.visibleAnswers(null, src), src).points, ['R1', 'R2'], '引き継いだ観点は数えない');
     const full = patch({ results: { R2: { verdict: 'ng', note: '変' } }, decisions: { D1: { choice: 'recommended' } } }, 1, a);
@@ -155,4 +157,26 @@ test('印が全部で多すぎるときは、送る前に知らせる', () => {
     const half = many(60, (i) => `R2-${String(Math.floor(i / 20)).repeat(12)}.png`);
     const v = d.visibleAnswers(patch({ results: { R1: { verdict: 'ng', note: '', marks: half }, R2: { verdict: 'ng', note: '', marks: half } } }), data());
     assert.match(d.tooLongText(v), /印が多すぎ/);
+});
+test('版が変わって見直す観点は、選んだ答えだけを戻す。印と言葉は残り、書いた版が付く。書き直すと消える（D6・D37）', () => {
+    const mark = { n: 1, round: 5, version: 'aaaaaaa', file: 'R2-0123456789ab.png', x: 1, y: 2 };
+    const a = patch({ results: { R1: { verdict: 'ok', note: '' }, R2: { verdict: 'ng', note: '鳴らない', marks: [mark] } } });
+    const b = d.resetPoints(a, ['R2', 'R9'], 'aaaaaaa');
+    assert.deepStrictEqual([b.results.R1, b.results.R2.verdict, b.results.R2.note, b.results.R2.marks, b.results.R2.wordsFrom], [a.results.R1, null, '鳴らない', [mark], 'aaaaaaa']);
+    assert.strictEqual(d.resetPoints(a, ['R9'], 'aaaaaaa'), a);
+    const again = patch({ results: { R2: { verdict: 'ng', note: '鳴らない', marks: [mark] } } }, 300, b);
+    assert.deepStrictEqual(d.answersToSend(d.visibleAnswers(again, data()), data()).results[1], { id: 'R2', verdict: 'ng', note: '鳴らない', marks: [mark], wordsFrom: 'aaaaaaa' });
+    assert.strictEqual(patch({ results: { R2: { verdict: 'ng', note: '新しい言葉' } } }, 400, again).results.R2.wordsFrom, undefined);
+});
+test('観点の文が変わったら未回答に戻し、無くなった観点と引き継いだ観点の言葉は気づきの欄へ移す（D12・D28）', () => {
+    const pts = [{ id: 'R1', title: 'a', sig: '11111111' }, { id: 'R2', title: 'b', sig: '22222222' }, { id: 'R3', title: 'c', sig: '33333333' }, { id: 'R4', title: 'd', sig: '44444444' }];
+    const res = (verdict, note, p) => ({ verdict, note, title: p.title, sig: p.sig });
+    const a = patch({ results: { R1: res('ok', '', pts[0]), R2: res('ng', '変', pts[1]), R3: res('ng', '消える', pts[2]), R4: res('ng', '引き継ぐ', pts[3]) } });
+    assert.strictEqual(d.carryDraft(a, { round: a.round, points: pts, decisions: [] }, { answered: false }), a, '同じ回で、何も変わっていない');
+    for (const round of [a.round, a.round + 1]) {
+        const now = { round, decisions: [], points: [{ ...pts[0], id: 'R2' }, { ...pts[1], id: 'R1', sig: '99999999' }, { ...pts[3], carriedFrom: 4 }] };
+        const b = d.carryDraft(a, now, { answered: false });
+        assert.deepStrictEqual([b.results.R2.verdict, b.results.R1.verdict, b.results.R1.note, Object.keys(b.results).sort()], ['ok', null, '変', ['R1', 'R2']], `round ${round}`);
+        assert.match(b.comment, /「c」: 消える\n「d」: 引き継ぐ/);
+    }
 });

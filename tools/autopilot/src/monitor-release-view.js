@@ -90,7 +90,7 @@ async function sendReleaseView(issue, m) {
     await runOp({ op: 'release-check/review', issue, body: m.type === 'autopilot:resume' ? { issue, round: m.round, resume: true } : { issue, round: m.round, seen: m.seen },
       ok: () => '#' + issue + ' の答えが AI に届きました', err: () => null,
       onOk: (j) => reply({ ok: true, turn: j.turn }),
-      onErr: (e) => { const b = (e && e.body) || {}; reply({ ok: false, turn: b.turn, answers: b.answers, message: e && e.status ? e.message : 'autopilot とつながりません。送れたか分かりません。もう一度押しても、二重には書きません。' }); } });
+      onErr: (e) => { const b = (e && e.body) || {}; reply({ ok: false, turn: b.turn, answers: b.answers, version: b.version, change: b.change, message: e && e.status ? e.message : 'autopilot とつながりません。送れたか分かりません。もう一度押しても、二重には書きません。' }); } });
   } finally {
     relSending = false;
     if (!answered) reply({ ok: false, message: 'いま、ほかの所から送っています。少し待ってください。' });

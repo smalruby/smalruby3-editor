@@ -6,6 +6,7 @@
  * 書きかけは Issue ごとに 1 つで、daemon の側に置く（release-draft-io.js）。どの画面・タブで開いても同じものが出る。
  * 形: `{ round, results: {R1: {verdict, note, marks?, unverified?, resolved?, title, at}}, decisions: {D1: {choice, alternative, note, title, at}}, comment, events, updatedAt }`。
  * `marks` は絵に付けた印（release-marks.js）。言葉と同じに扱い、選んだ答えが消えても残す。
+ * `wordsFrom` は、その言葉を書いた版（版が変わって答えを戻したものだけ。書き直すと消える）、`sig` は答えたときの観点の文の印（#6078）。
  * `at` は答えを選んだ時刻（daemon の時計）。AI の番に変わったあとに選んだ答えを見分けるために持つ。
  * I/O・時計を持ち込まない。
  */
@@ -43,7 +44,7 @@ function cleanPatch(body, now) {
         if (!/^R\d{1,3}$/.test(id) || !r || ![undefined, null, 'ok', 'ng'].includes(r.verdict) || !isText(r.note, MAX_DRAFT_TEXT) || !isText(r.title, 500)) return no(`results ${id.slice(0, 10)} is malformed`);
         const marks = cleanMarks(r.marks);
         if (!marks) return no(`results ${id}: marks are malformed`);
-        results[id] = { verdict: r.verdict || null, note: text(r.note), title: text(r.title), ...(marks.length ? { marks } : {}) };
+        results[id] = { verdict: r.verdict || null, note: text(r.note), title: text(r.title), ...(marks.length ? { marks } : {}), ...(/^[0-9a-f]{8}$/.test(r.sig) ? { sig: r.sig } : {}) };
         if (r.unverified === true && r.verdict === 'ok') results[id].unverified = true;
         if (r.resolved === true && r.verdict === 'ok') results[id].resolved = true;
     }
@@ -80,8 +81,10 @@ function applyPatch(draft, patch, { now, shut }) {
         const out = { ...prev };
         for (const [id, r] of Object.entries(next)) {
             const was = out[id];
-            if (shut) out[id] = { ...(was || { ...r, [key]: null, at: now }), note: r.note, marks: r.marks, ...(was ? {} : { unverified: undefined, resolved: undefined }) };
-            else out[id] = { ...r, at: was && was[key] === r[key] && Boolean(was.unverified) === Boolean(r.unverified) ? was.at : now };
+            // 書き直した言葉は、いまの版で書いたもの
+            const from = was && was.wordsFrom && was.note === r.note ? { wordsFrom: was.wordsFrom } : { wordsFrom: undefined };
+            if (shut) out[id] = { ...(was || { ...r, [key]: null, at: now }), note: r.note, marks: r.marks, ...from, ...(was ? {} : { unverified: undefined, resolved: undefined }) };
+            else out[id] = { ...r, ...from, at: was && was[key] === r[key] && Boolean(was.unverified) === Boolean(r.unverified) ? was.at : now };
         }
         return out;
     };
@@ -113,6 +116,24 @@ function settleDraft(draft, at) {
     return changed ? next : draft;
 }
 
+/**
+ * 版が変わって見直す観点の、選んだ答えだけを戻す。印と言葉は残し、どの版で書いたかを付ける（D6）。
+ * @param {object} draft
+ * @param {string[]} ids 見直す観点
+ * @param {string} from 前の版（頭 7 桁）
+ * @returns {object} 変わらなければ同じもの
+ */
+function resetPoints(draft, ids, from) {
+    const hit = ids.filter((id) => draft.results[id]);
+    if (!hit.length) return draft;
+    const results = { ...draft.results };
+    for (const id of hit) {
+        const r = results[id];
+        results[id] = { ...r, verdict: null, unverified: undefined, resolved: undefined, wordsFrom: r.note.trim() ? r.wordsFrom || from : undefined };
+    }
+    return { ...draft, results };
+}
+
 /** 観点に書いたもの（言葉と印）を、気づきの欄に移すときの文。無ければ空 */
 function wordsOf(r) {
     const words = [r.note.trim(), ...marksLines(r.marks)].filter(Boolean).join('\n');
@@ -120,33 +141,36 @@ function wordsOf(r) {
 }
 
 /**
- * 次の回へ持ち越す。番号は回ごとに振り直すので、題が同じ観点に当てる。無くなった観点の言葉は「ほかに気づいたこと」に移す。
+ * いまの観点に合わせる。次の回では番号を振り直すので、題が同じ観点に当てる。文が変わった観点は未回答に戻し、無くなった観点と、
+ * 前の答えを引き継いだ観点（その場では選び直せない・D12）の言葉は「ほかに気づいたこと」に移す。同じ回で観点が書き直されたときも同じ（D28）。
  * @param {object|null} draft
  * @param {object} data release-page.js の draftReleasePageData
  * @param {{answered:boolean}} o 前の回の答えが、別の経路でもう届いているか（届いていれば、選んだ答えは持ち越さない）
  * @returns {object|null}
  */
 function carryDraft(draft, data, { answered }) {
-    if (!draft || draft.round === data.round) return draft;
+    if (!draft) return draft;
+    const sameRound = draft.round === data.round;
     const comment = [draft.comment];
     const move = (map, list, key) => {
         const out = {};
-        for (const r of Object.values(map)) {
-            const to = r.title && list.find((x) => same(x.title, r.title) && !out[x.id]);
-            if (to) out[to.id] = answered ? { ...r, [key]: null, unverified: undefined, resolved: undefined } : r;
+        for (const [id, r] of Object.entries(map)) {
+            const to = r.title ? list.find((x) => same(x.title, r.title) && !out[x.id]) : sameRound && list.find((x) => x.id === id);
+            const reset = (answered && !sameRound) || Boolean(to && r.sig && to.sig && r.sig !== to.sig);
+            if (to && !Number.isInteger(to.carriedFrom)) out[to.id] = reset ? { ...r, [key]: null, unverified: undefined, resolved: undefined } : r;
             // ［よい］のときの隠れた言葉は、見えていなかったものなので、気づきの欄に出さない
             else if (r[key] !== 'ok' && wordsOf(r)) comment.push(wordsOf(r));
         }
         return out;
     };
-    return {
-        ...draft, round: data.round, results: move(draft.results, data.points, 'verdict'), decisions: move(draft.decisions, data.decisions, 'choice'),
-        comment: comment.filter((s) => s && s.trim()).join('\n'), events: [],
-    };
+    const results = move(draft.results, data.points, 'verdict');
+    const decisions = move(draft.decisions, data.decisions, 'choice');
+    if (sameRound && JSON.stringify([results, decisions]) === JSON.stringify([draft.results, draft.decisions])) return draft;
+    return { ...draft, round: data.round, results, decisions, comment: comment.filter((s) => s && s.trim()).join('\n'), events: sameRound ? draft.events : [] };
 }
 
 const marksOf = (r) => (r && Array.isArray(r.marks) ? r.marks : []);
-const result = (r) => ({ verdict: (r && r.verdict) || null, note: text(r && r.note), ...(marksOf(r).length ? { marks: cleanMarks(r.marks) } : {}), ...(r && r.unverified ? { unverified: true } : {}), ...(r && r.resolved ? { resolved: true } : {}) });
+const result = (r) => ({ verdict: (r && r.verdict) || null, note: text(r && r.note), ...(marksOf(r).length ? { marks: cleanMarks(r.marks) } : {}), ...(r && r.unverified ? { unverified: true } : {}), ...(r && r.resolved ? { resolved: true } : {}), ...(r && r.wordsFrom ? { wordsFrom: r.wordsFrom } : {}) });
 const decision = (r) => ({ choice: (r && r.choice) || null, alternative: text(r && r.alternative), note: text(r && r.note) });
 
 /**
@@ -165,15 +189,19 @@ function visibleAnswers(draft, data) {
 /** 画面に見えていた答えと、保存した答えが同じか（D30）。seen は画面から届いた値なので、同じ形にそろえてから比べる */
 function sameAnswers(seen, now, data) {
     const s = seen && typeof seen === 'object' ? seen : {};
-    const shape = (v) => JSON.stringify([data.points.map((p) => result((v.results || {})[p.id])), data.decisions.map((x) => decision((v.decisions || {})[x.id])), text(v.comment)]);
+    const shape = (v) => JSON.stringify([data.points.map((p) => ({ ...result((v.results || {})[p.id]), wordsFrom: undefined })), data.decisions.map((x) => decision((v.decisions || {})[x.id])), text(v.comment)]);
     return shape(s) === shape(now);
 }
 
-/** 送る中身。［よい］のときの言葉・印と、決定待ちで替えたあとに隠れた言葉・別の案は、画面に見えていないので届けない（D15）。引き継いだ観点の印は残す */
+/** 送る中身。［よい］のときの言葉・印と、決定待ちで替えたあとに隠れた言葉・別の案は、画面に見えていないので届けない（D15）。引き継いだ観点は、この回に答えたものではないので届けない（D13） */
 function answersToSend(v, data) {
     const carried = (id) => data.points.some((p) => p.id === id && Number.isInteger(p.carriedFrom));
+    // 全部が引き継ぎの回だけは、そのまま届ける（空の答えは受け取れず、先へ進めなくなる）
+    const all = data.points.every((p) => Number.isInteger(p.carriedFrom));
     return {
-        results: Object.entries(v.results).filter(([, r]) => r.verdict).map(([id, { marks, ...r }]) => ({ id, ...r, note: r.verdict === 'ng' || carried(id) ? r.note : '', ...(r.verdict === 'ng' && marks ? { marks } : {}) })),
+        results: Object.entries(v.results).filter(([id, r]) => r.verdict && (all || !carried(id))).map(([id, { marks, wordsFrom, ...r }]) => ({
+            id, ...r, note: r.verdict === 'ng' || carried(id) ? r.note : '', ...(r.verdict === 'ng' && marks ? { marks } : {}), ...(r.verdict === 'ng' && wordsFrom ? { wordsFrom } : {}),
+        })),
         decisions: Object.entries(v.decisions).filter(([, r]) => r.choice).map(([id, r]) => ({
             id, title: (data.decisions.find((x) => x.id === id) || {}).title || '', choice: r.choice,
             alternative: r.choice === 'alternative' ? r.alternative : '', note: r.choice === 'recommended' ? '' : r.note,
@@ -246,5 +274,5 @@ function pruneDrafts(drafts, items, now) {
 }
 
 module.exports = {
-    MAX_DRAFT_TEXT, cleanPatch, applyPatch, settleDraft, carryDraft, visibleAnswers, sameAnswers, answersToSend, lacking, missingPoints, lackingText, tooLongText, dropSent, pruneDrafts, wordsOf,
+    MAX_DRAFT_TEXT, cleanPatch, applyPatch, settleDraft, resetPoints, carryDraft, visibleAnswers, sameAnswers, answersToSend, lacking, missingPoints, lackingText, tooLongText, dropSent, pruneDrafts, wordsOf,
 };

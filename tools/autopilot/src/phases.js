@@ -3172,6 +3172,8 @@ function normalizeBoardEnrichment(node) {
             // head / base のブランチ（#3179。EPIC の topic があるかを作業机の一文で見分ける・探す欄で PR のブランチを引く）
             branch: n.headRefName || null,
             base: n.baseRefName || null,
+            // 先頭の commit（#6078。人間の確認のあいだに版が変わったかを、追加の読み取りなしで見る）
+            ...(n.headRefOid ? { head: n.headRefOid } : {}),
         })),
     };
 }

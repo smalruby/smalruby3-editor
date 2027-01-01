@@ -9,6 +9,8 @@
  * I/O・時計を持ち込まない。絵の置き場は release-shots-io.js、HTTP は release-view-http.js。
  */
 
+const { shortVersion, sameVersion, changeText } = require('./release-version');
+
 /** 合意した絵の名前。フォルダの区切りを許さない（本文に書かれたパスを、そのまま開かないため） */
 const PICTURE_NAME_RE = /^[A-Za-z0-9][\w.-]{0,79}\.(?:png|jpg|jpeg|webp)$/i;
 /** 版（commit の頭 7 桁にそろえる。書く人によって長さが違うと、同じ版が 2 つに分かれる） */
@@ -97,6 +99,25 @@ function nowOf(point, records, round) {
 }
 
 /**
+ * 画面の上に出す、版が変わった知らせ。人間の番のあいだに変わったもの（note）が先。無ければ、前の回の答えのあとで変わったもの。
+ * @param {object} data draftReleasePageData
+ * @param {{from:string, to:string, points:string[]}|null} note release-version-io.js の覚え
+ * @param {string|null} head
+ * @returns {{from:string, to:string, points:string[], text:string}|null}
+ */
+function changeOf(data, note, head) {
+    const active = data.points.filter((p) => !Number.isInteger(p.carriedFrom));
+    const say = (c, sent) => ({ ...c, text: changeText(c, { sent }) });
+    if (note) {
+        const now = { from: note.from, to: note.to, points: note.points.filter((id) => data.points.some((p) => p.id === id)) };
+        return say(now, now.points.some((id) => (data.points.find((p) => p.id === id) || {}).before));
+    }
+    const again = active.filter((p) => p.before && p.before.version);
+    const from = again.length && again.reduce((a, p) => (p.before.round > a.before.round ? p : a)).before.version;
+    return from && shortVersion(head) && !sameVersion(from, head) ? say({ from, to: shortVersion(head), points: again.map((p) => p.id) }, true) : null;
+}
+
+/**
  * 確認ページのデータに、モニターの中で出すための分（`monitor`）を足す。
  * @param {object} p `{data, issue, pictures, records, hasPicture, head, turn, answers, kept, pageUrl, theme}`。data は release-page.js の draftReleasePageData、
  *   turn は release-turn.js の番、answers は release-draft.js の visibleAnswers、
@@ -117,7 +138,7 @@ function releaseViewData(p) {
     return {
         ...p.data,
         monitor: {
-            version: /^[0-9a-f]{7,40}$/.test(p.head || '') ? p.head.slice(0, 7) : null,
+            version: shortVersion(p.head), change: changeOf(p.data, p.note, p.head),
             theme: p.theme === 'dark' || p.theme === 'light' ? p.theme : null,
             turn: p.turn, answers: p.answers || null, kept: p.kept || [], pageUrl: p.pageUrl || null, points, marks: p.marks || null,
         },
@@ -139,5 +160,5 @@ function shotDirsToDrop(dirs, items, now) {
 }
 
 module.exports = {
-    isPictureName, SHOT_VERSION_RE, SHOT_FILE_RE, parseAgreedPictures, agreedOf, nowOf, releaseViewData, shotDirsToDrop,
+    isPictureName, SHOT_VERSION_RE, SHOT_FILE_RE, parseAgreedPictures, agreedOf, nowOf, changeOf, releaseViewData, shotDirsToDrop,
 };
