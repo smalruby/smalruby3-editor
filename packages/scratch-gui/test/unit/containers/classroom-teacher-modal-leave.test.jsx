@@ -168,6 +168,136 @@ describe('ClassroomTeacherModal — leaving the grading screen (#1923)', () => {
     });
 });
 
+describe('ClassroomTeacherModal — leaving an assignment with changes not saved (#5831)', () => {
+    const props = () => mockComponentProps.containerProps;
+    const openDetail = (over) => {
+        mockTeacher = {
+            ...makeTeacher(),
+            evaluation: { hasUnsavedWork: false, handleRequestLeave: jest.fn() },
+            selectedClassroom: { classroomId: 'c1', joinCode: 'abc234' },
+            assignmentHasUnsavedChanges: true,
+            ...over,
+        };
+        mockTeacher.notificationsCenter.handleCloseNotifications = jest.fn();
+        const store = renderModal();
+        act(() => mockSetPhase('teacher-class-detail'));
+        return store;
+    };
+
+    beforeEach(() => {
+        mockComponentProps = null;
+    });
+
+    test('a way out waits for the answer; [Discard] goes to the place pressed', () => {
+        openDetail();
+        const action = jest.fn();
+        expect(props().leaveQuestionId).toBeNull();
+        act(() => props().onRequestLeave(action));
+        expect(action).not.toHaveBeenCalled();
+        expect(props().leaveQuestionId).not.toBeNull();
+        act(() => props().onConfirmLeave());
+        expect(action).toHaveBeenCalledTimes(1);
+        expect(props().leaveQuestionId).toBeNull();
+    });
+
+    test('[Cancel] stays: the place pressed is forgotten', () => {
+        openDetail();
+        const action = jest.fn();
+        act(() => props().onRequestLeave(action));
+        act(() => props().onCancelLeave());
+        expect(props().leaveQuestionId).toBeNull();
+        act(() => props().onConfirmLeave());
+        expect(action).not.toHaveBeenCalled();
+    });
+
+    test('pressing another place while asked: one question, the last place wins', () => {
+        openDetail();
+        const first = jest.fn();
+        const last = jest.fn();
+        act(() => props().onRequestLeave(first));
+        const firstId = props().leaveQuestionId;
+        act(() => props().onRequestLeave(last));
+        // A new id draws the question again, so it takes the focus and is read again.
+        expect(props().leaveQuestionId).not.toBe(firstId);
+        act(() => props().onConfirmLeave());
+        expect(first).not.toHaveBeenCalled();
+        expect(last).toHaveBeenCalledTimes(1);
+        expect(props().leaveQuestionId).toBeNull();
+    });
+
+    test.each(['handleShowAll', 'handleOpenLink'])('the notifications (%s) ask, and their panel closes', (name) => {
+        openDetail();
+        const link = { notificationId: 'n1' };
+        act(() => props().notificationsCenter[name](link));
+        expect(mockTeacher.notificationsCenter[name]).not.toHaveBeenCalled();
+        expect(mockTeacher.notificationsCenter.handleCloseNotifications).toHaveBeenCalled();
+        act(() => props().onConfirmLeave());
+        expect(mockTeacher.notificationsCenter[name]).toHaveBeenCalledWith(link);
+    });
+
+    test('a notification that goes nowhere (no link, a deleted assignment) does not ask', () => {
+        openDetail();
+        const link = { kind: 'classroom', classroomId: 'gone' };
+        mockTeacher.notificationsCenter.linkLeaves = jest.fn(() => false);
+        act(() => props().notificationsCenter.handleOpenLink(link));
+        expect(mockTeacher.notificationsCenter.linkLeaves).toHaveBeenCalledWith(link);
+        expect(mockTeacher.notificationsCenter.handleOpenLink).toHaveBeenCalledWith(link);
+        expect(props().leaveQuestionId).toBeNull();
+    });
+
+    test('the menu bar asks, and [Discard] makes the jump', async () => {
+        const store = openDetail();
+        act(() => store.dispatch(requestTeacherNavigation('class-list')));
+        expect(store.getState().scratchGui.classroom.teacherNavTarget).toBeNull();
+        expect(mockTeacher.handleShowClassList).not.toHaveBeenCalled();
+        expect(props().leaveQuestionId).not.toBeNull();
+        await act(async () => props().onConfirmLeave());
+        expect(mockTeacher.handleShowClassList).toHaveBeenCalledTimes(1);
+    });
+
+    test('nothing changed: every way out goes at once', async () => {
+        const store = openDetail({ assignmentHasUnsavedChanges: false });
+        const action = jest.fn();
+        act(() => props().onRequestLeave(action));
+        act(() => props().notificationsCenter.handleShowAll());
+        await act(async () => store.dispatch(requestTeacherNavigation('class-list')));
+        expect(action).toHaveBeenCalledTimes(1);
+        expect(mockTeacher.notificationsCenter.handleShowAll).toHaveBeenCalledTimes(1);
+        expect(mockTeacher.handleShowClassList).toHaveBeenCalledTimes(1);
+        expect(props().leaveQuestionId).toBeNull();
+    });
+
+    test('the changes were saved while asked: the question goes away and does not come back', () => {
+        const store = openDetail();
+        const rerender = () => act(() => store.dispatch(setTeacherUnreadCount(Math.random())));
+        act(() => props().onRequestLeave(jest.fn()));
+        mockTeacher.assignmentHasUnsavedChanges = false;
+        rerender();
+        expect(props().leaveQuestionId).toBeNull();
+        mockTeacher.assignmentHasUnsavedChanges = true;
+        rerender();
+        expect(props().leaveQuestionId).toBeNull();
+    });
+
+    test('「← エディタに戻る」 does not ask, and cancels an open question', () => {
+        const store = openDetail();
+        act(() => store.dispatch({ type: 'scratch-gui/classroom/OPEN_TEACHER_MODAL' }));
+        act(() => props().onRequestLeave(jest.fn()));
+        act(() => mockComponentProps.onClose());
+        expect(store.getState().scratchGui.classroom.teacherModalVisible).toBe(false);
+        expect(props().leaveQuestionId).toBeNull();
+    });
+
+    test('on the grading screen the same guard uses the question of that screen', () => {
+        openDetail({ evaluation: { hasUnsavedWork: true, handleRequestLeave: jest.fn() } });
+        act(() => mockSetPhase('teacher-evaluation'));
+        const action = jest.fn();
+        act(() => props().onRequestLeave(action));
+        expect(mockTeacher.evaluation.handleRequestLeave).toHaveBeenCalledWith(action, 'leave');
+        expect(props().leaveQuestionId).toBeNull();
+    });
+});
+
 describe('ClassroomTeacherModal — comments typed on the members tab (#1990)', () => {
     beforeEach(() => {
         mockTeacher = {

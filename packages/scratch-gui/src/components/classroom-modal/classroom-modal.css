@@ -7,6 +7,23 @@
    どの画面も同じ値にして、タブを切りかえてもタブの行が上下に動かないようにする。 */
 $teacher-screen-padding-top: $space-small;
 
+/* 先生の画面の本文の幅（#5833）。広い画面では 1600px までで、真ん中に寄せる。画面ごとに幅を決めない
+   （画面を移るたびに左端と幅が変わらないように）。決めるのは .teacher-content の 1 か所だけ。 */
+$teacher-content-max-width: 100rem;
+/* 文字を打つ欄のフォームは、画面と一緒に広げない（長い 1 行は読みにくく、欄と確定のボタンが離れる）。 */
+$teacher-form-max-width: 56rem;
+
+/* 本文の枠（<main>）に付ける。箱を足さずに左右の余白で寄せるので、中の高さ 100%・下に留めた行・スクロールは変わらない。 */
+.teacher-content {
+    padding-right: max(1rem, calc((100% - $teacher-content-max-width) / 2));
+    padding-left: max(1rem, calc((100% - $teacher-content-max-width) / 2));
+}
+
+/* フォームの画面（課題を作成・合言葉・共有）: ✕ の行は本文の幅、その下は欄の幅。 */
+.form-view > :not(.close-row) {
+    max-width: $teacher-form-max-width;
+}
+
 /* The student modal targets the 1300x600 classroom PC (#1221): it is wide so
    guidance and actions sit side by side, and it sits near the top so the body
    gets most of the 600px height without scrolling. */
@@ -1021,6 +1038,17 @@ $teacher-screen-padding-top: $space-small;
 .eval-hint-toggle:focus-visible {
     outline: 2px solid $color-action;
     outline-offset: 2px;
+}
+
+/* 採点の説明の 1 行（#5832）: タブが帯に入ったあとの場所に、前のタブの行より低い 1 行で置く。 */
+.eval-hint-row {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    min-width: 0;
+    color: $color-text-muted;
+    font-size: $font-size-medium;
 }
 
 .eval-hint-text {
@@ -2420,6 +2448,12 @@ $seat-tile-min: 36px;
     padding: $teacher-screen-padding-top 2rem 1.25rem;
 }
 
+/* 「✕ ＋ 課題名」の行は、どのタブでも中身の高さのままにする。［説明］は中身が長く、行が縮むと
+   参加コードの枠がはみ出し、タブを切りかえるたびに課題名とタブが上下に動く。 */
+.detail-layout > .close-row {
+    flex-shrink: 0;
+}
+
 .detail-two-pane-layout {
     display: flex;
     gap: 1rem;
@@ -2919,7 +2953,7 @@ $seat-tile-min: 36px;
     cursor: pointer;
 }
 
-.tab:hover {
+.tab:hover:not(:disabled) {
     color: $color-action;
 }
 
@@ -2928,9 +2962,129 @@ $seat-tile-min: 36px;
     outline-offset: -2px;
 }
 
+/* 1023px 以下の行のタブ。紫の帯のタブの押せない形と同じ。 */
+.tab:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
 .tab-selected {
     color: $color-action;
     border-bottom-color: $color-action;
+}
+
+/* --- 紫の帯の中のクラスのタブ（#5832）---
+   帯の高さいっぱいの、下に線のタブ。$color-action は紫の上で読めない（1:1）ので、文字も線も白にし、
+   選ばれたタブは地を少し暗くする。形の決まりは docs/design-system/components/tabs.md の「紫の帯の中のタブ」。 */
+
+.class-tabs-header {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    align-self: stretch;
+    gap: 0.875rem;
+    min-width: 0;
+}
+
+@media (min-width: 1200px) {
+    .class-tabs-header {
+        margin-left: 1rem;
+    }
+}
+
+.tab-list-on-primary {
+    display: flex;
+    flex: none;
+    align-self: stretch;
+}
+
+.tab-on-primary {
+    box-sizing: border-box;
+    padding: 0 1rem;
+    border: none;
+    /* The same line on top and below keeps the words in the middle of the header. */
+    border-top: $size-tab-indicator-on-primary solid transparent;
+    border-bottom: $size-tab-indicator-on-primary solid transparent;
+    background: transparent;
+    color: $color-surface;
+    font-family: inherit;
+    font-size: $font-size-medium;
+    font-weight: $font-weight-bold;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.tab-on-primary:hover:not(:disabled) {
+    background-color: $color-tab-on-primary-hover;
+}
+
+.tab-on-primary-selected,
+.tab-on-primary-selected:hover:not(:disabled) {
+    border-bottom-color: $color-surface;
+    background-color: $color-tab-on-primary-selected;
+    background-clip: border-box;
+}
+
+.tab-on-primary:focus-visible,
+.class-settings-on-primary:focus-visible {
+    outline: 2px solid $color-surface;
+    outline-offset: -4px;
+}
+
+.tab-on-primary:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+/* タブの右: 押せる「いまいる所」（Google Classroom への共有の {課題名}）。長い名前は切る。 */
+.class-tabs-after {
+    display: flex;
+    flex: 1 1 0;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+}
+
+/* When the header is short of room (a long section in English at 1200px), the words go to a second line,
+   which is not seen: only ⚙ is left, as under 1200px (#5906). */
+.class-settings-on-primary {
+    display: inline-flex;
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    align-items: center;
+    justify-content: center;
+    gap: 0.25rem;
+    min-width: 2rem;
+    height: 2rem;
+    overflow: hidden;
+    line-height: 2rem;
+    padding: 0 0.5rem;
+    border: none;
+    background: transparent;
+    color: $color-surface;
+    font-family: inherit;
+    font-size: $font-size-medium;
+    font-weight: $font-weight-bold;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.class-settings-on-primary:hover {
+    text-decoration: underline;
+}
+
+/* 1024〜1199px: 組が切れないように、歯車だけにする（名前は title と読み上げに残る）。 */
+@media (max-width: 1199px) {
+    .class-settings-on-primary-text {
+        display: none;
+    }
+
+    .class-tabs-header {
+        gap: 0.5rem;
+    }
 }
 
 /* A tab row with buttons at its right end (［⚙ クラスの設定］): the line is drawn by the
@@ -4498,7 +4652,6 @@ $seat-tile-min: 36px;
 
 .class-list {
     padding: $teacher-screen-padding-top 2rem 1.25rem;
-    max-width: 60rem;
     overflow-y: auto;
 }
 
@@ -4508,7 +4661,6 @@ $seat-tile-min: 36px;
     flex-direction: column;
     gap: 0.75rem;
     height: 100%;
-    max-width: none;
     box-sizing: border-box;
     padding: 1rem 2rem;
     overflow: hidden;
@@ -5217,6 +5369,7 @@ $seat-tile-min: 36px;
 }
 
 .shared-catalog-filters {
+    max-width: $teacher-form-max-width;
     display: flex;
     flex-wrap: wrap;
     align-items: flex-end;
@@ -5510,8 +5663,21 @@ $seat-tile-min: 36px;
     box-sizing: border-box;
     height: 100%;
     padding: $teacher-screen-padding-top 2rem 1.25rem;
-    max-width: 60rem;
     overflow-y: auto;
+}
+
+/* 一覧の画面の中の欄（課題を再利用のクラスの絞り込み）。 */
+.board-screen .form-group {
+    max-width: $teacher-form-max-width;
+}
+
+/* Low screens (a phone held sideways): a screen opened over the tab (create, the standard
+   assignments, …) keeps the height it has without the row of class tabs (55px), and <main>
+   scrolls by it. Otherwise its list is squeezed under its buttons (#5832). */
+@media (max-height: 500px) {
+    .board-screen-under-tabs {
+        height: calc(100% + 3.4375rem);
+    }
 }
 
 .board-list {
@@ -5999,17 +6165,17 @@ $seat-tile-min: 36px;
     flex-direction: column;
     gap: 0.5rem;
     min-width: 0;
-    max-width: 56rem;
+    max-width: $teacher-form-max-width;
 }
 
-/* The form keeps its width; the students' screen preview takes the room on its right. */
 .class-settings-screen {
-    max-width: 78rem;
     /* The page (<main>) scrolls, not this box: the sticky footer needs <main> as its scroller (#1413). */
     overflow-y: visible;
 }
 
+/* The form keeps its width; the students' screen preview takes the room on its right. */
 .class-settings-layout {
+    max-width: 74rem;
     display: flex;
     align-items: flex-start;
     gap: 1.25rem;
@@ -6127,13 +6293,77 @@ $seat-tile-min: 36px;
     flex: none;
 }
 
-.breadcrumb-link:hover {
+.breadcrumb-link:hover:not(:disabled) {
     text-decoration: underline;
+}
+
+/* 標準課題を作っているあいだなど（#5912）。紫の帯のタブの押せない形と同じ。 */
+.breadcrumb-link:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
 }
 
 .breadcrumb-link:focus-visible {
     outline: 2px solid $color-surface;
     outline-offset: 2px;
+}
+
+/* The class「技術 2年1組」: the name is cut before the section, but a character and「…」of it are always left.
+   A section that still does not fit ends with「…」too. The tooltip has the whole of both. */
+.breadcrumb-class {
+    display: inline-flex;
+    gap: 0.35rem;
+    max-width: 20rem;
+}
+
+.breadcrumb-class-name {
+    flex: 0 1 auto;
+    min-width: 2em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.breadcrumb-class-detail {
+    flex: 0 0 auto;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* Before the class tabs (#5832): the class is bold and has the same width on every screen
+   (a link or not), so the tabs do not move.
+   It is at most 14rem wide. Only a long section makes it wider (#5906): `min-content` is the 2em of the name
+   (a character and「…」) and the whole section, which stops at --class-with-long-section. */
+.breadcrumbs-before-tabs .breadcrumb-class {
+    --class-with-long-section: 14rem;
+    display: inline-grid;
+    flex: none;
+    grid-template-columns: minmax(2em, max-content) max-content;
+    min-width: min-content;
+    max-width: 14rem;
+    font-weight: $font-weight-bold;
+}
+
+.breadcrumbs-before-tabs .breadcrumb-class-name {
+    min-width: 0;
+}
+
+.breadcrumbs-before-tabs .breadcrumb-class-detail {
+    max-width: calc(var(--class-with-long-section) - 2em - 0.35rem);
+}
+
+/* 19rem: at 1200px in Japanese everything in the header still fits (in English the settings button is only ⚙). */
+@media (min-width: 1200px) {
+    .breadcrumbs-before-tabs .breadcrumb-class {
+        --class-with-long-section: 19rem;
+    }
+}
+
+@media (min-width: 1400px) {
+    .breadcrumbs-before-tabs .breadcrumb-class {
+        --class-with-long-section: 24rem;
+        max-width: 24rem;
+    }
 }
 
 .breadcrumb-separator {
@@ -6149,6 +6379,39 @@ $seat-tile-min: 36px;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
+}
+
+/* Under 1024px the whole path is in the header (#5595). What the heading of the screen shows too is cut
+   first: the current place, then the places above it. The class comes last, its name before its section. */
+@media (max-width: 1023px) {
+    .breadcrumb-current {
+        flex-shrink: 10000;
+        min-width: 5rem;
+    }
+
+    /* Below an assignment (4 places): the English words leave less room at 667px. */
+    .breadcrumb-link ~ .breadcrumb-link ~ .breadcrumb-link ~ .breadcrumb-current {
+        min-width: 3rem;
+    }
+
+    .breadcrumb-link {
+        flex-shrink: 100;
+    }
+
+    .breadcrumb-link.breadcrumb-class {
+        flex-shrink: 1;
+    }
+
+    /* Room for a character and「…」: with less,「技術」looks like a class named「技」. */
+    .breadcrumb-class-name {
+        flex-shrink: 10000;
+        min-width: 2em;
+    }
+
+    .breadcrumb-class-detail {
+        flex-shrink: 1;
+        min-width: 0;
+    }
 }
 
 /* セカンダリ = 白地 + 中立の枠線（評価画面に統一・#1122）。 */
@@ -6259,7 +6522,6 @@ $seat-tile-min: 36px;
 
 .teacher-view {
     padding: $teacher-screen-padding-top 2rem 1.25rem;
-    max-width: 60rem;
     overflow-y: auto;
 }
 
@@ -6981,7 +7243,9 @@ $seat-tile-min: 36px;
     font-size: 0.8rem;
 }
 
+/* 席の列の数は枠の幅から決まる。本文の幅をそろえても、席の並びは変えない（#5833。並びを変えるのは #5786）。 */
 .presence-grid-frame {
+    max-width: $teacher-form-max-width;
     flex: 1 1 auto;
     min-height: 0;
     overflow-y: auto;
@@ -7745,8 +8009,13 @@ $seat-tile-min: 36px;
     transition: $transition-standard;
 }
 
-.close-row-button:hover {
+.close-row-button:hover:not(:disabled) {
     background-color: $color-background;
+}
+
+.close-row-button:disabled {
+    color: $color-disabled-text;
+    cursor: not-allowed;
 }
 
 .close-row-button:focus-visible {
@@ -7783,6 +8052,29 @@ $seat-tile-min: 36px;
     margin-left: auto;
 }
 
+/* 右端の値とボタン。ふだんは箱を作らず、.close-row-end にそのまま並べる。 */
+.close-row-end-content {
+    display: contents;
+}
+
+/* 破棄の確認のあいだ: 右端の値は見えない・押せない形で残し、確認と同じマスに重ねる。行の高さが
+   2 つのうち高いほうに決まるので、確認が出ても下のタブが動かない（高さの px を決めずに済む）。 */
+.close-row-end-asking {
+    display: grid;
+}
+
+.close-row-end-asking > * {
+    grid-area: 1 / 1;
+}
+
+.close-row-end-asking > .close-row-end-content {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: $space-medium;
+    visibility: hidden;
+}
+
 /* 破棄の確認（色は .confirm-note）。確認の間は右端の値の代わりに出す。 */
 .close-row-confirm {
     margin: 0;
@@ -7814,6 +8106,35 @@ $seat-tile-min: 36px;
     flex: 0 1 14rem;
     margin-top: 0;
     white-space: normal;
+}
+
+/* 狭い画面（スマホの横など）では、確認を見出しの下の行に出す。1 行に並べると課題名の欄に重なり、
+   英語では［破棄］が画面の外に出る (#5831)。 */
+@media (max-width: 1023px) {
+    .close-row-asking {
+        flex-wrap: wrap;
+        /* 縦に並べた枠の中で縮むと、2 行目が下の欄の裏に回って押せない。 */
+        flex-shrink: 0;
+    }
+
+    .close-row-asking .close-row-heading {
+        flex: 1 1 0;
+    }
+
+    .close-row-asking .close-row-end-asking {
+        display: flex;
+        flex: 1 1 100%;
+    }
+
+    /* 確認は下の行に出るので、右端の値の場所は残さない。 */
+    .close-row-end-asking > .close-row-end-content {
+        display: none;
+    }
+
+    .close-row-asking .close-row-question {
+        flex: 1 1 100%;
+        justify-content: flex-end;
+    }
 }
 
 /* ---- 採点簿と課題の採点（EPIC #2421 / #2424） ---- */

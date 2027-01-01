@@ -273,6 +273,7 @@ upstream ファイルに追加した Smalruby 固有コードのマーカー一�
 | `src/components/alerts/alert.jsx` | classroom session expired | セッション失効アラートの表示側 |
 | `src/components/alerts/alert.css` | classroom session expired | 「参加しなおす」のボタンを、ひらがなでも 1 行に収める（幅を文字に合わせて広げる） |
 | `src/containers/alert.jsx` | classroom session expired | セッション失効アラートのコンテナ側（4 ペア）。先生のログイン切れの帯（`showRejoin` が `teacher`）は `ClassroomTeacherIntl` で包む（`ja-Hira` でも漢字で出す。`inTeacherIntl` で二重に包まない） |
+| `src/containers/alerts.jsx` | alerts in class management | 先生のクラス管理を開いているあいだは、エディタの上にアラートを描かず、クラス管理の帯の場所（`inClassManagement`）にだけ描く（render・mapStateToProps の 2 ペアと、引数・propTypes の 1 行のマーカー 4 つ） |
 | `src/lib/libraries/extensions/index.jsx` | TM2Scratch extension / AkaDako extension / Ruby String extension / Console extension | 拡張機能ライブラリへの Smalruby 拡張エントリ（各 2 ペア。取り外し可能拡張の分離マーカーと同名系列） |
 | `src/components/connection-modal/connection-modal.css` | meshV2 name search / network filter detection feature | mesh v2 グループ名検索 UI とネットワークフィルター検出表示のスタイル |
 | `src/components/connection-modal/connection-modal.css` | meshV2 not chosen seat notice | 選ばれていない席のグループにつなぐ前の知らせ（`confirm-notice`）の置き場 |

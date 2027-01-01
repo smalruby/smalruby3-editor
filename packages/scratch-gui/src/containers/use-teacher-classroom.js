@@ -435,6 +435,35 @@ const useTeacherClassroom = ({
         [notifications, classrooms, groups, openCatalogMine, handleReloadGroups, login, showError, intl],
     );
 
+    /**
+     * Whether opening this link moves to another screen (#5831). A notification without a link
+     * (or of a kind this build does not know) only closes the panel, and one whose assignment is
+     * gone or archived only says so: nothing on the screen is lost, so there is nothing to ask.
+     * Keep it in step with handleOpenNotificationLink above.
+     * @param {object|null} link - {kind, ...} from the notification item
+     * @returns {boolean} true when the screen changes
+     */
+    const notificationLinkLeaves = useCallback(
+        (link) => {
+            if (!link) return false;
+            if (link.kind === 'classroom') {
+                return (
+                    !classrooms.classroomsListed ||
+                    (classrooms.classrooms || []).some((c) => c.classroomId === link.classroomId)
+                );
+            }
+            if (link.kind === 'shared-mine') {
+                return (
+                    !!groups.selectedGroup ||
+                    !groups.groupsKnown ||
+                    (groups.groups || []).some((g) => g.status !== 'archived')
+                );
+            }
+            return false;
+        },
+        [classrooms, groups],
+    );
+
     // お知らせパネルの「すべて見る」→ 全件一覧ページ（#1111 レビュー）。
     const handleShowAllNotifications = useCallback(() => {
         notifications.handleCloseNotifications();
@@ -583,6 +612,7 @@ const useTeacherClassroom = ({
             handleCloseNotifications: notifications.handleCloseNotifications,
             handleMarkAllRead: notifications.handleMarkAllRead,
             handleOpenLink: handleOpenNotificationLink,
+            linkLeaves: notificationLinkLeaves,
             handleShowAll: handleShowAllNotifications,
         },
 
