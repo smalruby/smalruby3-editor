@@ -150,16 +150,25 @@ const TeacherCloseRow = ({
                 </h2>
             ) : null}
             {heading ? <div className={styles.closeRowHeading}>{heading}</div> : null}
-            {discardQuestion ? (
-                <DiscardQuestion
-                    key={questionId}
-                    fallbackRef={closeButtonRef}
-                    testId={testId}
-                    onCancel={handleCancel}
-                    onDiscard={handleDiscard}
-                />
-            ) : children ? (
-                <div className={styles.closeRowEnd}>{children}</div>
+            {children || discardQuestion ? (
+                <div className={classNames(styles.closeRowEnd, discardQuestion && styles.closeRowEndAsking)}>
+                    {/* While the row asks, this keeps its place (not seen, not reachable), so the height of the
+                        row does not change and the screen under it does not move. */}
+                    {children ? (
+                        <div aria-hidden={discardQuestion ? true : null} className={styles.closeRowEndContent}>
+                            {children}
+                        </div>
+                    ) : null}
+                    {discardQuestion ? (
+                        <DiscardQuestion
+                            key={questionId}
+                            fallbackRef={closeButtonRef}
+                            testId={testId}
+                            onCancel={handleCancel}
+                            onDiscard={handleDiscard}
+                        />
+                    ) : null}
+                </div>
             ) : null}
         </div>
     );

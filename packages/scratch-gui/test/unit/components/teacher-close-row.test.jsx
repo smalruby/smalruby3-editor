@@ -39,7 +39,10 @@ describe('TeacherCloseRow', () => {
         expect(byTestId('classroom-close-row-discard-message').textContent).toBe(
             'Discard the changes? The changes you have not saved will be lost.',
         );
-        expect(byTestId('end-button')).not.toBeInTheDocument();
+        // The end of the row keeps its place under the question (so the height does not change), out of reach.
+        const kept = byTestId('end-button').parentElement;
+        expect(kept).toHaveAttribute('aria-hidden', 'true');
+        expect(kept.parentElement).toContainElement(byTestId('classroom-close-row-discard-message'));
         expect(byTestId('classroom-close-row-discard-cancel')).toHaveFocus();
         fireEvent.click(byTestId('classroom-close-row-discard'));
         expect(discardQuestion.onDiscard).toHaveBeenCalledTimes(1);
