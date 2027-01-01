@@ -48,9 +48,9 @@ function textBetween(html, open, close) {
 }
 
 /**
- * テストのソースから、<script> の中身を取り出す正規表現と、タグを消す置きかえの行番号を返す（#6068）。
+ * テストのソースから、<script> の中身を取り出す正規表現・タグを消す置きかえ・コメントを探す正規表現の行番号を返す（#6068）。
  * 同じ指摘で PR が 2 回続けて止まったので、CodeQL より先に手元のテストで気づくため。
- * 「<script が無いこと」を確かめるだけの正規表現は、CodeQL も止めないので数えない。
+ * 「<script が無いこと」や、決まった目印のコメントがあることを確かめるだけの正規表現は、CodeQL も止めないので数えない。
  */
 function htmlRegexpLines(source) {
     return source.split('\n').flatMap((line, i) => {
@@ -58,7 +58,8 @@ function htmlRegexpLines(source) {
         const open = low.indexOf('<script');
         const takesScript = open >= 0 && low.indexOf('<\\/script', open) > 0; // 正規表現の中だけ、/ の前に \ が付く
         const dropsTags = /\.replace(?:All)?\(\/<(?:\\\/\??)?\[\^<?>\]/.test(line);
-        return takesScript || dropsTags ? [i + 1] : [];
+        const findsComments = /\/(?:-->\/|<!--\[)/.test(line); // --> だけを見る形と、コメントを丸ごと取る形
+        return takesScript || dropsTags || findsComments ? [i + 1] : [];
     });
 }
 

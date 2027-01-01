@@ -34,12 +34,14 @@ test('textBetween: はさまれた所の、タグの外の文だけ。無い・�
     assert.throws(() => textBetween('<i>x<b</i>', '<i>', '</i>'), /閉じていない/);
 });
 
-test('htmlRegexpLines: CodeQL が止める 2 つの形だけを見つける', () => {
+test('htmlRegexpLines: <script> の取り出し・タグやコメントの取りのぞきの形だけを見つける', () => {
     const bad = [
         String.raw`const a = html.match(/<script>([\s\S]*?)<\/script>/g);`,
         String.raw`const b = html.match(/<SCRIPT data-panel="p">([\s\S]*)<\/SCRIPT>/)[1];`,
         String.raw`const c = cell.replace(/<[^>]+>/g, '');`,
         String.raw`const d = cell.replaceAll(/<\/?[^<>]*>/g, ' ');`,
+        "assert.strictEqual(line.match(/-->/g).length, 1);",
+        String.raw`const e = body.split(/<!--[\s\S]*?-->/).join('\n');`,
     ];
     const good = [
         String.raw`assert.ok(!/<script/i.test(h));`,
@@ -47,13 +49,15 @@ test('htmlRegexpLines: CodeQL が止める 2 つの形だけを見つける', ()
         "const html = '<script>d</script>';",
         String.raw`cmd.replace(/\$\{?\w+\}?|<[^>]*>/g, '5');`,
         "text.replace(/</g, '&lt;');",
+        'assert.match(body, /^<!-- autopilot-mark round=1 -->/);',
+        "body.split('-->').length",
     ];
-    assert.deepStrictEqual(htmlRegexpLines([...good, ...bad].join('\n')), [6, 7, 8, 9]);
+    assert.deepStrictEqual(htmlRegexpLines([...good, ...bad].join('\n')), [8, 9, 10, 11, 12, 13]);
 });
 
-test('テストの中で、<script> の取り出しやタグの取りのぞきに正規表現を使わない（使うと CodeQL で PR が止まる）', () => {
+test('テストの中で、<script> の取り出しや、タグ・コメントの取りのぞきに正規表現を使わない（使うと CodeQL で PR が止まる）', () => {
     const files = fs.readdirSync(__dirname, { recursive: true }).filter((f) => /\.[cm]?js$/.test(f) && f !== path.basename(__filename)); // このファイルには、悪い例がある
     assert.ok(files.includes(path.join('helpers', 'page-script.js')) && files.length > 50, 'テストを読めている');
     const found = files.flatMap((f) => htmlRegexpLines(fs.readFileSync(path.join(__dirname, f), 'utf8')).map((n) => `${f}:${n}`));
-    assert.deepStrictEqual(found, [], 'test/helpers/page-script.js の scriptsOf・textBetween を使う');
+    assert.deepStrictEqual(found, [], 'test/helpers/page-script.js の scriptsOf・textBetween・withoutComments を使う');
 });
