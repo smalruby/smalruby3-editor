@@ -45,16 +45,17 @@ function hitlNeeds(it, ctx) {
     }
     if (a.epicPhase === 'before-delegate') return a.targets.map((n) => `start#${n}`);
     if (a.epicPhase === 'consult') return a.targets.map((n) => `consult#${n}`);
+    // 止まったのは、確認とは別の用（#6067）
+    if (it.status === 'Blocked') return ['blocked'];
     if (it.aiStatus === 'Release Check') {
         // 確かめの回は、最後の印の時刻で見分ける。画面を見ていないあいだに AI が確かめ直した「次の回」に気づくため
         return [it.releaseMerge && it.releaseMerge.pr ? `merge#${it.releaseMerge.pr}:${it.releaseMerge.round || ''}` : `release#${ctx.markAt || ''}`];
     }
     if (a.proposalUrl) return ['proposal'];
-    if (it.aiStatus === 'Awaiting Continuation' && it.status !== 'Blocked') return ['continue'];
+    if (it.aiStatus === 'Awaiting Continuation') return ['continue'];
     if (a.epicPhase === 'final-check') return [`topic#${pr}`];
     if (it.status === 'Review') return [`review#${pr}`];
     if (it.status === 'DoD') return [`dod#${pr}`];
-    if (it.status === 'Blocked') return ['blocked'];
     return [a.kind === 'answer' ? 'discuss' : a.kind === 'check' ? `check#${it.status}/${it.aiStatus || ''}` : a.kind];
 }
 

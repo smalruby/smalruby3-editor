@@ -2359,7 +2359,7 @@ function openRowMenu(anchor, issue) {
   }
   if (running.indexOf(issue) >= 0) entries.push({ label: 'worker の log を見る', act: () => openLog(issue) });
   // 全部 OK で「GitHub で Approve してマージする」が主ボタンになった EPIC でも、確認ページへ戻れるようにする（#2544）
-  if (it.releaseMerge && it.releasePageUrl) entries.push({ label: '📄 確認ページを開く', href: it.releasePageUrl });
+  if (it.releaseMerge && it.releasePageUrl && it.status !== 'Blocked') entries.push({ label: '📄 確認ページを開く', href: it.releasePageUrl });
   // 確かめが通らなかった EPIC は、直ったあとにもう一度確かめる（#3259）
   const mw = findForYou(issue);
   if (mw && mw.act === 'merge-epic' && mergeCheckOf(mw) && !mergeCheckOf(mw).ok) {

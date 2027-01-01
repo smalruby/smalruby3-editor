@@ -133,9 +133,12 @@ daemon につながらないときも同じ形で「いま autopilot につな�
 | Review / DoD（ほか 🙋 付き）で OPEN の PR が base とコンフリクト（`mergeable=CONFLICTING`・worker なし） | 確かめる | コンフリクトを解消してもらう | `POST /resolve-conflict`。AI が base を取り込んで解消し push する。🙋 と Status はそのまま（済めば daemon が `mergeable` を直し、行はもとのボタン（Review / DoD なら「PR を見る」）に戻る）。分解済み EPIC の途中の相談の子がこの状態なら、EPIC の行も同じボタン |
 | 答えたのに 🙋 が付いたまま（最後に 🙋 が付いたあとに人間のコメント・レビューがあり、Issue と PR の両方に 🙋 が残る。`hitlAnswered`） | 返事 | 🙋 を外して再開する | 一文は「答えたあと 🙋 が付いたまま — 外すと再開します」。🙋 を外す（`POST /delegate`）。外せない item（`delegate.ok=false`）は「答えを見る」で答えた場所を開く。下の「[答えたのに 🙋 が付いたまま](#答えたのに--が付いたまま)」 |
 | Review / DoD（PR あり） | 確かめる | PR を見る | PR を開く。OK なら 🙋 を外すと AI が先へ進む |
-| Blocked | 確かめる | Issue を見る | Issue を開く |
+| Blocked（分ける前の EPIC も） | 確かめる | Issue を見る | Issue を開く。直したら 🙋 を外す |
+| 🧭 EPIC が Blocked + 🙋（Release Check・区切り・子が残っている、のどれでも） | 確かめる | Issue を見る | Issue を開く。いまの一文は「止まった。理由はコメントにある」。確認ページで答えても先へ進まないので、［確認ページを開く］［答えを AI に渡す］は出さない。🙋 を外すだけでも動かないので、ツールチップに動き出す手順を書く（下の「[止まった EPIC](#止まった-epic)」） |
+| 🧭 EPIC + 🙋 で、子が済んでもリリース確認へ入れない状態（In Progress / EPIC Decomposed 以外。Backlog・Icebox は除く） | 確かめる | Issue を見る | 一文は「Sprint Backlog / AI Status 空 のままでは、AI が先へ進めない」など。ツールチップに動き出す手順を書く |
 | モニターの質問（worker・`bin/autopilot-ask`。Status・⏳ によらない）・相談中（Discussing / 🔬 spike） | 答える | 答える | 質問の欄を開く / Issue を開く |
 | Sprint Backlog + 🙋（Issue） | 返事 | 始めてもらう | 🙋 を外す（`POST /delegate`）。AI が実装して PR を作る |
+| Sprint Backlog + 🙋（EPIC・未分解・合意ずみ） | 返事 | 分解を始めてもらう | 🙋 を外す（`POST /delegate`）。AI が sub-issue に分ける。🙋 があるあいだは AI が始めないので、「始めてよいかの返事待ち」と出す |
 | 🧭 EPIC で、子に Sprint Backlog + 🙋 がある（任せる前） | 返事（EPIC にまとめる） | この EPIC を AI に任せる | 子 N 件の 🙋 を外す（子ごとに `POST /delegate`）。AI が順に実装して topic にマージし、最後の確認だけ返す。子の行は重ねない |
 | 🧭 EPIC で、子が答え・確認を待つ（途中の相談） | 答える / 確かめる | 子のボタン（答える・Issue を見る など） | 子の質問の欄・Issue を開く。作業机には EPIC の行ではなく、子の行を「EPIC #N の子」の印で出す |
 | 🧭 EPIC で、子を AI が進めている（自律で進行中） | 人間の番ではない | なし | — 進み具合と「決定待ち n 件（最後にまとめて確認）」を一文に出す |
@@ -150,6 +153,21 @@ daemon につながらないときも同じ形で「いま autopilot につな�
 行は 題名・札・大きさの印・`#番号`・優先度・いまの一文・動詞のボタン・「⋯」。「押すと: …」は、ボタンと題名のツールチップに出す。
 前の「AI に任せる」「AI に直してもらう」「確認の結果を書く」は「⋯」のメニューに残す。一文の `#N` は別タブで開くリンク。
 `GET /board` の `waitReason`（`humanWaitReason`）も同じ分け方（`continue` / `epic` / `go` / `decompose` / `hand`）にそろえた。
+
+## 止まった EPIC
+
+（`human-action.js` の `humanAction`。流れと表は、この行を写す）
+
+分解済みの EPIC は、Blocked のまま 🙋 を外しても AI が動かない（`phaseForItem` が null）。行のツールチップには、そのとおりにすれば動き出す手順を書く。
+
+| 止まったときの AI Status | 手順（理由を直したあと） | そのあと |
+|---|---|---|
+| Release Check・Awaiting Continuation | Status を In Progress に戻して 🙋 を外す | AI がリリース確認を続ける |
+| EPIC Decomposed | 同じ | 残りの子を AI が進め、全部済むとリリース確認を始める |
+| そのほか（分解の途中など） | Status を In Progress、AI Status を EPIC Decomposed にして 🙋 を外す | 同じ |
+| 🧭 が付いているのに子が 0 件 | Status を Sprint Backlog にして、🧭 と 🙋 を外す | AI が分解を始める |
+
+AI が確かめ中・直し中・設計中の印があるときと、worker が動いているときは、AI の番のまま。マージ済みの EPIC は［EPIC を閉じる］を先に出す。
 
 ## 答えたのに 🙋 が付いたまま
 
