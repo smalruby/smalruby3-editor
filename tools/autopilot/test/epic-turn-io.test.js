@@ -121,3 +121,16 @@ test('マージの確かめ: 直し中・直したあと確かめ直していな
     assert.deepStrictEqual([(await run('fixing')).status, (await run('fixing')).body.code], [409, 'fixing']);
     assert.strictEqual((await run('done')).body.code, 'fixed-after-ok');
 });
+
+test('POST /epic-turn/answered の口: GET は 405、番号が無ければ 400、ほかの道は扱わない', async () => {
+    const { handleEpicTurnHttp } = require('../src/epic-turn-http');
+    const call = (method, target) => new Promise((resolve) => {
+        let status = null;
+        const res = { writeHead: (s) => { status = s; }, end: () => resolve(status) };
+        const handled = handleEpicTurnHttp({ method, resume() {} }, res, new URL(target, 'http://x.test'), { cfg: {}, state: {}, log() {} });
+        if (!handled) resolve('not-handled');
+    });
+    assert.strictEqual(await call('GET', '/epic-turn/answered?issue=3'), 405);
+    assert.strictEqual(await call('POST', '/epic-turn/answered'), 400);
+    assert.strictEqual(await call('POST', '/epic-turn/other'), 'not-handled');
+});
