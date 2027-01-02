@@ -47,13 +47,7 @@ iPad は**横で使う想定**にしている。縦でも使えるが、縦だ�
 
 ### MobileGui の主要画面
 
-詳細・全画面の説明は **[`ui-ux.md`](ui-ux.md)** を参照（screenshots 付き）。
-
-- ブロックパレット（ドロワー）
-- コードタブ全画面
-- コスチューム/サウンド/ルビー タブ
-- スプライトパネル
-- 縦持ち警告
+画面ごとの説明・スクリーンショット・data-testid は **[`ui-ux.md` の「画面ごとのファイル」](ui-ux.md#画面ごとのファイル)** の表から開く。
 
 ## 主要ファイル
 
@@ -112,8 +106,9 @@ iPad は**横で使う想定**にしている。縦でも使えるが、縦だ�
 
 ## 詳細ドキュメント
 
-- **[`ui-ux.md`](ui-ux.md)** — 設計意図と全画面の説明（対外ドキュメント、screenshots 付き）
-- **[`playwright.md`](playwright.md)** — Playwright での確認手順、viewport プリセット、data-testid 一覧、リグレッションチェックリスト
+- **[`ui-ux.md`](ui-ux.md)** — 切り替えの条件・iPad の調整・設計原則と、画面ごとのファイルの表
+- **`screens/`** — スマホの画面ごとに 1 ファイル（出るもの・押したときの動き・data-testid・決めた理由）
+- **[`playwright.md`](playwright.md)** — Playwright での確認手順、viewport プリセット、リグレッションチェックリスト
 - **[`screenshots/`](screenshots/)** — 各画面・viewport のスクリーンショット集
 
 ## 開発時のレビュー観点

@@ -7,7 +7,7 @@
 > - iPad portrait: 768×1024、iPad mini portrait: 744×1133 (操作が続けられることだけを見る。見た目の崩れは直さない)
 > - desktop reference: 1280×800
 
-このドキュメントは、Smalruby を **スマホ・タブレット (iPad) で操作可能にする一連の対応** の設計意図と data-testid をまとめたもの。タイトルどおり SP (smartphone) を主目的とするが、**iPad の調整も SP 対応の一部として同じドキュメント内で扱う**（フォーム要因が同根のため）。
+このドキュメントは、Smalruby を **スマホ・タブレット (iPad) で操作可能にする一連の対応** の設計意図をまとめたもの。スマホの画面ごとの説明と data-testid は [`screens/`](#画面ごとのファイル) にある。タイトルどおり SP (smartphone) を主目的とするが、**iPad の調整も SP 対応の一部として同じドキュメント内で扱う**（フォーム要因が同根のため）。
 
 ---
 
@@ -87,7 +87,7 @@ viewport 自動判定に加えて、**ユーザーが表示モードを明示指
 - **切り替え口**:
   - スマホモード中: モバイルドロワー (☰) の目立つ「PCモードに切り替える」ボタン (`mobile-drawer-switch-to-desktop`)。
   - どちらのモードでも: 設定メニュー → 「表示モード」。テーマ / Ruby バージョンと同じ **`PreferenceMenu` サブメニュー**形式で、専用アイコン付き。クリックすると 自動 / PCモード / スマホモード のサブメニューが開き、現在値にチェックが付く。
-- **スマホモードの気付き**: スマホモードに入ると、一度きりの案内バー **`MobileModeNotice`** (`mobile-mode-notice`) が出て「いまはスマホ用の画面である / PC とは表示が違う / ここから PC モードへ切り替えられる」ことを伝える。閉じると localStorage (`smalruby:mobileModeNoticeDismissed`) に記録し、そのマシンでは以後出さない。レッスンモード（チャレンジを開いている）に入ったときも閉じて記録する（画面の上に `fixed` で出るので、課題バー・全文パネルに重なるため）。幅の狭い縦向き（500px 以下。横向きは低いので 1 段のまま）では、1 行目を本文と閉じるボタン、2 行目をボタン 2 つにして、本文が縮まないようにする。案内バーが出ているあいだは body に `smalruby-mobile-notice-visible` を付け、バーの下端を CSS の変数 `--smalruby-mobile-notice-bottom` に入れる。画面の上のアラート（保存の知らせなど）はこれを見てバーの下に出る（重ならない）。§4「PC 表示が崩れている警告バナーを置かない」原則とは異なり、これは *スマホモード側で* 現在の状態と脱出口を知らせる中立的な案内であり、警告ではない。
+- **スマホモードの気付き**: スマホモードに入ると、一度きりの案内バーが出る（[`screens/mode-notice.md`](screens/mode-notice.md)）。
 - **スマホの画面かどうかの判定は `src/lib/use-is-mobile-gui.js` の 1 か所**（`isMobileGuiShown`）。`ResponsiveGui` も、画面のメニューの名前で案内する文（スマホの画面のメニューには［コンピューターに保存する］が無く、［名前をつけて保存...］で案内する）も、これを使う。幅の式（`NARROW_SCREEN_QUERY`）だけで判定すると、PC モード・スマホモードに固定したときに、出ている画面とメニューの名前が食い違う。
 - 関連ファイル: `src/lib/settings/display-mode/`、`src/lib/use-display-mode.js`、`src/lib/use-is-mobile-gui.js`、`src/lib/responsive-gui.jsx`、`src/components/mobile-drawer/mobile-drawer.jsx`、`src/components/mobile-mode-notice/mobile-mode-notice.jsx`、`src/components/menu-bar/settings-menu.jsx`、`src/reducers/menus.js`。
 
@@ -117,203 +117,21 @@ viewport 自動判定に加えて、**ユーザーが表示モードを明示指
 
 `MobileGui` 自体は upstream の `<GUI>` を呼ばず、必要な機能だけを再構成して並べる薄いシェル。
 
-### 2.1 サイドレール
+### 画面ごとのファイル
 
-![side rail](screenshots/02-code-palette-open.png)
-*(コードタブと一緒に写った左 56px サイドレール)*
+出るもの・押したときの動き・data-testid・決めた理由は、画面ごとのファイルにある。画面を 1 つ変えたら、そのファイルを直す。
 
-| パーツ              | data-testid                                | 役割                                                                                              |
-| ------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------- |
-| ハンバーガー (☰)    | `mobile-side-rail-menu`                    | ドロワー (`MobileDrawer`) を開く                                                                  |
-| 実行/停止 (▶ / ⏹)   | `mobile-side-rail-play`                    | ▶: PC の旗と同じく、書きかえた Ruby（日本語）を先にブロックへ変えてから（`src/lib/mobile-run.js`）全画面ステージ起動 + `vm.start()` + `vm.greenFlag()`。まちがいがあれば全画面にせず、ルビー（日本語）タブでまちがいを知らせる / ⏹: `vm.stopAll()` + 全画面解除 |
-| コード              | `mobile-side-rail-code`                    | upstream `BLOCKS_TAB_INDEX` に切替                                                                |
-| コスチューム        | `mobile-side-rail-costume`                 | upstream `COSTUMES_TAB_INDEX` に切替                                                              |
-| 音                  | `mobile-side-rail-sound`                   | upstream `SOUNDS_TAB_INDEX` に切替                                                                |
-| ルビー              | `mobile-side-rail-ruby`                    | Smalruby `RUBY_TAB_INDEX` に切替                                                                  |
-| スプライト          | `mobile-side-rail-sprite`                  | スプライトパネルオーバーレイを開閉 (Redux ではなく親 state)                                       |
-| バックパック        | `mobile-side-rail-backpack`                | バックパックの開閉。便利な機能が入のときだけ出す（PC と同じ。切にしたら開いていたバックパックも閉じる） |
-
-active 状態は `data-active="true"` 属性で表現される (CSS 紫ハイライト)。
-
-**設計意図**: PC では上部 `<MenuBar>` + `<TabList>` + 右ペインの三分割だが、横幅が狭い SP では同じ構成は破綻する。横向き 844×390 で確実に親指の届く左 56px に **すべて集約** したのが MobileSideRail。実行/停止は緑旗+赤丸の **1 ボタン統合** にして、SP では「編集中ステージは隠して必要なときだけ全画面で動かす」を基本フローにした。
-
-### 2.2 コードタブ (パレット展開)
-
-![code palette open](screenshots/02-code-palette-open.png)
-
-ブロックパレット (左カテゴリリスト + ブロック群) + ワークスペース (右の dotted area) の構成。
-
-| パーツ                                 | data-testid / セレクタ                                          | 役割                                                          |
-| -------------------------------------- | --------------------------------------------------------------- | ------------------------------------------------------------- |
-| パレットトグル (`<` 紫ハンドル)        | `[class*="palette-toggle_palette-toggle-button"]`               | パレット表示/非表示。SP では紫 56×28 に拡大 (タッチ確実化)   |
-| カテゴリ一覧                           | `.blocklyToolboxDiv`                                            | upstream Blockly のカテゴリ                                   |
-| ブロック一覧                           | `.blocklyFlyout`                                                | upstream Blockly のフライアウト                               |
-| ワークスペース                         | `.blocklySvg`                                                   | ブロック配置用                                                |
-| ズーム +/-/=                           | upstream の `.blocklyZoom`                                       | ワークスペース拡大縮小                                        |
-| 拡張機能追加 (左下 +)                  | `.extension-button-container`                                    | upstream のまま                                                |
-
-**desktop 版との違い**: `gui_tab-list-container` を `display: none`、`gui_stage-and-target-wrapper` を `flex: 0 0 0` で潰し、Mobile では編集に集中した 1 ペインにする。`<MenuBar>` は MobileSideRail に置き換わる。
-
-### 2.3 コードタブ (パレット折りたたみ)
-
-![code palette closed](screenshots/03-code-palette-closed.png)
-
-`<` ハンドルをタップしてパレットを左に隠した状態。ワークスペースが viewport 全幅に広がる。
-
-| パーツ                          | data-testid                                       | 役割                            |
-| ------------------------------- | ------------------------------------------------- | ------------------------------- |
-| パレット復活ハンドル (`>` 紫)   | `[class*="palette-toggle_palette-toggle-button"]` | タップで再度パレット表示        |
-| ワークスペース                  | `.blocklySvg`                                     | 全幅で広がる                    |
-
-**設計意図**: SP の横向きでも 844px しかなく、パレット 200px + ワークスペース 644px ではブロック配置が窮屈。トグルで全幅 788px (= 844 - 56) を取り戻すことで、長いプログラムも組める。トグル位置はサイドレールの紫色と揃え、視認性を上げてある。
-
-PC の画面では、このハンドル・カメラ・バックパックは「便利な機能を使ってみる」が入のときだけ出る（[教科書の画面を崩さない](../design-system/textbook-layout.md)）。スマホの画面では、狭い画面でコードの場所を空けたいので、このハンドルだけはいつも出す。カメラとバックパックは PC と同じく入のときだけ出す（切りかえはドロワーの「設定」。フラグは PC と共通）。スマホの画面から PC の画面へ移るとき、便利な機能が切なら、たたんだパレットを開く（PC の画面にはハンドルが無いため）。
-
-### 2.4 コードタブ (▶ で全画面ステージ)
-
-![code fullscreen stage](screenshots/04-code-fullscreen.png)
-
-▶ をタップするとステージが viewport 全画面で起動 (緑旗自動実行)。サイドレールは残るので「⏹」で戻れる。
-
-| パーツ                       | data-testid                                | 役割                                              |
-| ---------------------------- | ------------------------------------------ | ------------------------------------------------- |
-| 停止ボタン (⏹ 赤)            | `mobile-side-rail-play`                    | サイドレールに残る。タップで全画面解除 + `vm.stopAll()` |
-| ステージ menu の緑旗・赤丸   | upstream `.green-flag` / `.stop-all`       | 全画面でも使える                                  |
-| 全画面解除トグル (右上)      | upstream `.full-screen-button`             | upstream のまま                                    |
-
-### 2.5 コスチュームタブ (上部ツールバー表示)
-
-![costume toolbar shown](screenshots/05-costume-toolbar-shown.png)
-
-横並びの paint editor。上部にツールバー (フロート配置)、左に縦のペイントツール、右に canvas、下部に bitmap 切替 + zoom。
-
-| パーツ                                | data-testid / セレクタ                                       | 役割                                                                                           |
-| ------------------------------------- | ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
-| 上部ツールバー (フロート)              | `[class*="paint-editor_editor-container-top"]`               | 名前 / undo/redo / 反転 / Z 順 / 色 / 線幅 / コピー / 貼付 / 削除 / 上下反転                  |
-| ▲ トグル (ツールバー下端中央)         | `mobile-paint-toolbar-toggle`                                | タップでツールバーを折りたたむ                                                                |
-| ペイントツール (左の縦アイコン群)     | `[class*="paint-editor_mode-selector"]` 内 `.button`         | selector / lasso / brush / eraser / fill / text / line / oval / rectangle                     |
-| canvas (中央大エリア)                  | `canvas.paper-canvas_paper-canvas`                            | 描画領域                                                                                      |
-| ビットマップに変換                     | upstream のボタン                                             | bitmap/vector 切替                                                                             |
-| ズーム Q-/=/Q+                         | upstream `[class*="paint-editor_zoom-controls"]`             | canvas 拡大縮小                                                                                |
-| コスチューム一覧 (左端列)              | upstream `[class*="selector_wrapper"]`                        | コスチューム選択 (左列 80px に縮小)                                                            |
-
-**動作 (タップに応じて自動制御)**:
-
-- タブ進入時: ツールバー展開状態
-- canvas クリック (描画開始): 自動でツールバー折りたたみ
-- ペイントツールタップ (mode-selector): 自動でツールバー展開
-- ▼/▲ ハンドル: 手動切替
-
-**設計意図**: PC は固定上部ツールバーで縦スペースを犠牲にする前提だが、SP は縦が 390px しかないので、**描画開始時は自動でツールバーを退避** して canvas を最大化する。ペイントツール (ブラシなど) を選び直すときは展開を戻すことで、操作中の指の動きと UI 表示を一致させる。
-
-### 2.6 コスチュームタブ (上部ツールバー折りたたみ)
-
-![costume toolbar collapsed](screenshots/06-costume-toolbar-collapsed.png)
-
-▼ ハンドルをタップした状態。ツールバー消失で canvas + ペイントツール + bitmap/zoom が縦 100% で見える。
-
-| パーツ                  | data-testid                       | 役割                  |
-| ----------------------- | --------------------------------- | --------------------- |
-| ▼ トグル (上端中央)     | `mobile-paint-toolbar-toggle`     | タップで再展開        |
-
-ペイントツールの位置はツールバー有無に関わらず固定 (= 展開時の位置)。指の下から逃げないようにするため。
-
-### 2.7 音タブ
-
-![sound tab](screenshots/07-sound.png)
-
-⚠️ **Playwright (Chromium headless) では `audioContext.createBuffer is not a function` で `<SoundEditor>` がクラッシュする。これは upstream `AudioBufferPlayer` の初期化問題で実機 iOS Safari / Android Chrome では正常動作する。** ドキュメントとしての構成は以下を想定。
-
-| パーツ                                                                                  | data-testid / セレクタ                       | 役割                                            |
-| --------------------------------------------------------------------------------------- | -------------------------------------------- | ----------------------------------------------- |
-| 音名入力 / undo/redo                                                                    | upstream `.sound-editor`                      | サウンド名編集、操作履歴                        |
-| 波形表示                                                                                | upstream `.audio-trimmer`                     | クロップ / 音量編集                             |
-| エフェクトボタン (大きく / 小さく / ミュート / フェードイン / フェードアウト / 逆向き / ロボット) | upstream のボタン群                          | 音響エフェクト                                  |
-| サウンド一覧 (左端列)                                                                   | upstream `[class*="selector_wrapper"]`       | サウンド選択                                    |
-
-### 2.8 ルビータブ
-
-![ruby tab](screenshots/08-ruby.png)
-
-Monaco Editor + ルビーツールバー。
-
-| パーツ                       | data-testid                                  | 役割                                                       |
-| ---------------------------- | -------------------------------------------- | ---------------------------------------------------------- |
-| ▶ 実行                       | `ruby-toolbar-execute`                       | 実行 (サイドレールの ▶ と機能重複)                         |
-| Undo / Redo                  | `ruby-toolbar-undo` / `ruby-toolbar-redo`    | 元に戻す / やり直す                                         |
-| 検索 (🔍)                    | `ruby-toolbar-search`                        | テキスト検索                                                |
-| 自動置換                     | `ruby-toolbar-auto-correct`                  | 自動置換のスイッチ                                          |
-| 前/次のスプライト            | `ruby-toolbar-prev-sprite` / `-next-sprite`  | スプライト切替                                              |
-| ふりがな (mode tab)          | `ruby-toolbar-mode-furigana`                 | ふりがなモード                                              |
-| Ruby (mode tab)              | `ruby-toolbar-mode-ruby`                     | Ruby モード                                                 |
-| ・・・ (もっと)              | `ruby-toolbar-more-menu`                     | 保存 / クラス挿入 / プレビュー / 自動置換設定               |
-
-PC のルビーツールバーには「スプライトを名前で検索」入力欄があるが、SP では `display: none` で省略 (横幅不足)。スプライト切替は ← / → ボタンとスプライトタブ経由。
-
-**日本語タブのコンソール**: 日本語タブではステージの代わりにコンソールを出すが、SP の編集中はステージの欄ごと隠れているので見えない。そこで、日本語タブのプログラムが `表示する` で行を出したり `【外部からの入力】` で答えを待ったりしたら、**全画面ステージ (2.4 と同じ再生の画面) に移して**コンソールと入力欄を見せる (`src/components/mobile-gui/use-console-play-view.js`)。行の表示で移るのは 1 回の実行で 1 度だけ (全画面解除で編集に戻ったあとは、続きの行で引き戻さない)。答えの待ちは、答えをコンソールでしか入れられないので毎回移る。サイドレールの ⏹ で止めて編集に戻る。
-
-### 2.9 スプライトタブ
-
-![sprite panel](screenshots/09-sprite-panel.png)
-
-サイドレールの「スプライト」をタップすると編集エリアにオーバーレイで開く。upstream `<TargetPane>` を再利用しつつ、`<SpriteLibrary>` モーダルだけは抑止 (二重描画回避: `hideSpriteLibrary` prop を upstream `target-pane.jsx` に追加)。
-
-| パーツ                       | data-testid                                            | 役割                                                            |
-| ---------------------------- | ------------------------------------------------------ | --------------------------------------------------------------- |
-| パネル全体                   | `mobile-sprite-panel`                                  | コンテナ                                                        |
-| スプライト情報 (上部)        | upstream `<SpriteInfo>`                                | 名前 / x / y / 表示・非表示 / 大きさ / 向き                     |
-| スプライト一覧 (左の大エリア) | upstream `<SpriteList>`                                | スプライト選択 / 削除 (× アイコン)                              |
-| 「+」 FAB (左下)             | upstream `<ActionMenu>`                                | スプライト追加 (Choose / Paint / Surprise / Upload)             |
-| ステージ列 (右 80px)         | upstream `<StageSelector>`                             | ステージ背景の管理 + 「+」 で背景追加                           |
-
-`stageSize="middle"` を強制してフルセットの SpriteInfo (大きさ・向き含む) を表示。PC の右ペイン 270px 幅では `small` で名前 + x/y のみだったので、SP の方がリッチ。
-
-### 2.10 ハンバーガードロワー
-
-![drawer](screenshots/10-drawer.png)
-
-サイドレール左上の ☰ をタップすると左から slide-in。
-閉じているあいだも画面の外に描いてあるので、`inert` を付けて、`Tab`・スクリーンリーダーで中へ入らないようにしている。
-
-| パーツ                                  | data-testid                                       | 役割                                                              |
-| --------------------------------------- | ------------------------------------------------- | ----------------------------------------------------------------- |
-| 閉じるボタン (×)                        | `mobile-drawer-close`                             | ドロワーを閉じる                                                  |
-| 背景タップ                              | `mobile-drawer-backdrop`                          | ドロワーを閉じる                                                  |
-| 新しいプロジェクト                      | `mobile-drawer-new`                               | `requestNewProject(false)` を dispatch                            |
-| Google Drive から開く                   | `mobile-drawer-open-google-drive`                 | Google Drive 選択                                                  |
-| パソコンから開く                        | `mobile-drawer-open-device`                       | upstream `SBFileUploaderHOC` 起動                                  |
-| Scratch から開く                        | `mobile-drawer-open-scratch`                      | Scratch URL 入力                                                   |
-| 保存                                    | `mobile-drawer-save`                              | PC の「直ちに保存」・Ctrl+S と同じ（つながり先へ保存。無ければ「コンピューターに保存する」） |
-| 名前を付けて保存                        | `mobile-drawer-save-as`                           | 新しいファイルに保存（Google ドライブの作品はドライブにコピー、それ以外は「コンピューターに保存する」） |
-| ターボモード                            | `mobile-drawer-turbo-mode`                        | turbo mode の on/off                                               |
-| クラスルーム                            | `mobile-drawer-classroom`                         | 生徒モードでクラスルーム参加                                       |
-| メッシュ                                | `mobile-drawer-mesh`                              | Mesh v2 接続                                                       |
-| 言語切替                                | `mobile-drawer-locale-${code}`                    | 各 locale の選択 (`ja`, `ja-Hira`, `en` など)                      |
-| Ruby バージョン切替                     | `mobile-drawer-ruby-version-${version}`           | Ruby v1 / v2                                                       |
-| クラス管理                              | `mobile-drawer-classroom-management`              | 教師モード (教師が認証済みのとき)                                  |
-| 便利な機能を使ってみる                  | `mobile-drawer-handy-features`                    | 「設定」の中。PC の設定のメニューと同じ入・切（✓）。バックパックに中身があるあいだは押せない（不透明度 0.5） |
-| 設定のリセット                          | `mobile-drawer-toggle-settings-reset`             | 「設定」の中。押すと下の 2 つが開く。バックパックに中身があるあいだも開ける |
-| 表示の設定をリセット...                 | `mobile-drawer-reset-display`                     | 「設定のリセット」の中。PC と同じく確かめてから戻す。バックパックに中身があるあいだは非活性（押しても何も起きない・アラートは出さない） |
-| すべての設定と記録をリセット...         | `mobile-drawer-reset-all`                         | 「設定のリセット」の中。ドロワーを閉じて確かめの画面（全画面）を開く。バックパックに中身があるあいだは非活性 |
-| トグル系メニュー (アコーディオン)       | `mobile-drawer-toggle-${key}`                     | 言語 / Ruby version / その他 設定セクションの開閉                  |
-
-**設計意図**: PC `<MenuBar>` の機能を SP では **このドロワーに集約**。アコーディオン化することで、横幅 300px 弱でも縦に伸ばさず収まる構成にしてある。
-
-**Google ドライブへの保存の知らせ**: ドロワーの「保存」「名前を付けて保存」で Google ドライブに保存しているあいだは、画面の上のアラート（[`docs/design-system/components/alerts.md`](../design-system/components/alerts.md) の成功の色）に「プロジェクトを保存中...」（くるくる。`google-drive-saving-alert`）を出し、終わったら「プロジェクトが保存されました。」（`google-drive-saved-alert`。5 秒で消える）に置きかえる。失敗したら「保存中」を閉じる（自動保存がログイン切れで止まったときの知らせは [`docs/google-drive/README.md`](../google-drive/README.md) の「失敗の知らせ」）。SP にはメニューバーの保存の表示が無く、ドロワーは押すと閉じるため、知らせが無いと子どもが何度も押してコピーを重ねて作ってしまう。スマホモードの案内バーが出ているときは、知らせはバーの下に出る。画面の上のアラートの容器（コンピューターのファイルの知らせを含む）は、左をサイドレールの幅（56px）と 8px だけ空け、右も 8px 空けて、知らせをレールの右から始める（`mobile-gui.css`。余白は案内バーとそろえる）。空けないと、縦向きで画面の幅いっぱいになる知らせの頭がレールの下に隠れる。保存の状態はドロワーを包む `GoogleDriveSaverHOC` が持ち、知らせの判断は `src/lib/google-drive-save-alert.js`。
-
-### 2.11 縦持ち警告オーバーレイ
-
-![portrait gate](screenshots/11-portrait-gate.png)
-
-`(orientation: portrait)` を `matchMedia` で検知して全画面オーバーレイを Portal で表示。横向きにすると消える。
-
-| パーツ              | data-testid                  | 役割                                                                    |
-| ------------------- | ---------------------------- | ----------------------------------------------------------------------- |
-| オーバーレイ全体    | `mobile-orientation-gate`    | 縦向き時のみ表示                                                        |
-| メッセージ          | (テキストのみ)               | 「横向きにしてください」 + iOS の画面の向きロック注意書き               |
-| 「このまま使う」    | `mobile-orientation-gate-dismiss` | 押すと、そのタブのあいだ（sessionStorage）は出さない。PC のウィンドウを縦長にしたときの逃げ道。縦向きのまま MobileGui を使う |
-
-**設計意図**: SP 縦持ちは MobileGui の前提 (横レイアウト) と合わない。MobileGui の中で頑張るより、**「横にしてください」と明示的に止める** ほうが操作迷子を減らせる。iPad には出さない (iPad は portrait でも desktop GUI で見られる)。
+| 画面 | ファイル | スクリーンショット |
+| --- | --- | --- |
+| サイドレール | [`screens/side-rail.md`](screens/side-rail.md) | 02 |
+| コードタブ（パレットの開け閉め・全画面ステージ） | [`screens/code.md`](screens/code.md) | 02〜04 |
+| コスチュームタブ | [`screens/costume.md`](screens/costume.md) | 05・06 |
+| 音タブ | [`screens/sound.md`](screens/sound.md) | 07 |
+| ルビータブ（日本語タブも） | [`screens/ruby.md`](screens/ruby.md) | 08 |
+| スプライトタブ | [`screens/sprite-panel.md`](screens/sprite-panel.md) | 09 |
+| ハンバーガードロワー | [`screens/drawer.md`](screens/drawer.md) | 10 |
+| 縦持ち警告オーバーレイ | [`screens/orientation-gate.md`](screens/orientation-gate.md) | 11 |
+| スマホモードの案内バー | [`screens/mode-notice.md`](screens/mode-notice.md) | — |
 
 ---
 
@@ -392,7 +210,7 @@ SP/iPad 対応で確立した運用ルール。今後の改善も以下を踏襲
 
 ## 5. 関連ドキュメント
 
-- [`docs/mobile-ui/playwright.md`](playwright.md) — Playwright での確認手順と data-testid 一覧
+- [`docs/mobile-ui/playwright.md`](playwright.md) — Playwright での確認手順
 - `.claude/rules/scratch-gui/mobile-ui.md` — SP / iPad 関連 PR のレビュー観点と影響範囲
 - `docs/maintenance/smalruby-markers-gui.md` — upstream ファイルへのマーカー一覧
 - `.claude/rules/scratch-gui/e2e-test.md` — data-testid 命名規則と URL parameter 一覧

@@ -4,7 +4,7 @@
 
 このドキュメントの目的:
 
-1. **要素の指し方を統一**: 後から触る人が XPath や title 属性に頼らないよう、`data-testid` を一括検索できる。
+1. **要素の指し方を統一**: 後から触る人が XPath や title 属性に頼らないよう、`data-testid` で指す（一覧は画面ごとのファイル `screens/`）。
 2. **viewport プリセットを共有**: 「iPad mini」「iPhone 14 横」など実機サイズの代表値を一箇所にまとめる。
 3. **MobileGui / desktop GUI どちらが出るかを事前に判断できる**: ui-ux.md §1 の切替表とセットで使う。
 
@@ -75,65 +75,11 @@ await mcp.browser_resize({ width: 844, height: 390 });
 
 すべて `<component>-<element>` のケバブケース。命名規則は `.claude/rules/scratch-gui/e2e-test.md` を参照。
 
-### 3.1 MobileSideRail (`mobile-side-rail.jsx`)
+画面ごとの data-testid は、[`screens/`](ui-ux.md#画面ごとのファイル) のファイルにある（この節には書かない。同じ表を 2 か所に持たないため）。
 
-| data-testid                          | 要素   | 役割                                            |
-| ------------------------------------ | ------ | ----------------------------------------------- |
-| `mobile-side-rail`                   | div    | サイドレール全体                                |
-| `mobile-side-rail-menu`              | button | ハンバーガー (☰) → ドロワーを開く                |
-| `mobile-side-rail-play`              | button | 実行/停止 (▶ / ⏹)                                |
-| `mobile-side-rail-code`              | button | コードタブに切替                                |
-| `mobile-side-rail-costume`           | button | コスチュームタブに切替                          |
-| `mobile-side-rail-sound`             | button | 音タブに切替                                    |
-| `mobile-side-rail-ruby`              | button | ルビータブに切替                                |
-| `mobile-side-rail-sprite`            | button | スプライトパネル overlay の開閉                 |
-| `mobile-side-rail-backpack`          | button | バックパックの開閉（便利な機能が入のときだけ）  |
+### いまは出ない部品
 
-active 状態は `[data-active="true"]` 属性で表現される。
-
-### 3.2 MobileDrawer (`mobile-drawer.jsx`)
-
-| data-testid                                | 要素     | 役割                                                   |
-| ------------------------------------------ | -------- | ------------------------------------------------------ |
-| `mobile-drawer`                            | div      | ドロワー本体 (slide-in パネル)                         |
-| `mobile-drawer-backdrop`                   | div      | 背景 (タップで閉じる)                                  |
-| `mobile-drawer-close`                      | button   | × ボタン                                                |
-| `mobile-drawer-new`                        | button   | 新しいプロジェクト                                      |
-| `mobile-drawer-open-google-drive`          | button   | Google Drive から開く                                   |
-| `mobile-drawer-open-device`                | button   | パソコンから開く                                        |
-| `mobile-drawer-open-scratch`               | button   | Scratch URL から開く                                    |
-| `mobile-drawer-save`                       | button   | 保存                                                    |
-| `mobile-drawer-save-as`                    | button   | 名前を付けて保存                                        |
-| `mobile-drawer-turbo-mode`                 | button   | ターボモード on/off                                     |
-| `mobile-drawer-classroom`                  | button   | 生徒モードでクラスルーム参加                            |
-| `mobile-drawer-mesh`                       | button   | Mesh v2 接続                                             |
-| `mobile-drawer-mesh-status`                | button   | メッシュの状態と履歴のウィンドウを開く (meshV2 ロード時) |
-| `mobile-drawer-classroom-management`       | button   | クラス管理 (教師モード)                                 |
-| `mobile-drawer-handy-features`             | button   | 便利な機能を使ってみる (入・切。`aria-pressed`。バックパックに中身があるあいだは `aria-disabled`) |
-| `mobile-drawer-toggle-settings-reset`      | button   | 設定のリセットの開閉 (中に下の 2 つ)                     |
-| `mobile-drawer-reset-all`                  | button   | すべての設定と記録をリセット (確かめの画面 `reset-all-dialog` を開く。バックパックに中身があるあいだは非活性・`aria-disabled`・`title` で理由) |
-| `mobile-drawer-reset-display`              | button   | 表示の設定をリセット (確かめてから。バックパックに中身があるあいだは非活性・`aria-disabled`・`title` で理由) |
-| `mobile-drawer-toggle-${key}`              | button   | アコーディオン開閉 (`language` / `ruby-version` など)    |
-| `mobile-drawer-locale-${code}`             | button   | locale 選択 (`ja` / `ja-Hira` / `en` ほか)               |
-| `mobile-drawer-ruby-version-${version}`    | button   | Ruby version 切替 (`1` / `2`)                            |
-| `mobile-drawer-switch-to-desktop`          | button   | PC モードに切り替える (表示モードを desktop に固定, #865) |
-
-ドロワーの「保存」「名前を付けて保存」で Google ドライブに保存すると、画面の上のアラートに知らせが出る（ドロワーの外・`src/lib/alerts/index.jsx`）。保存中は `google-drive-saving-alert`、保存が済むと `google-drive-saved-alert`（5 秒で消える）。
-
-クラスに参加中は、ドロワーのいちばん上に「提出する」(`classroom-menu-submit`・`data-placement="drawer"`) が出る（定義は [`docs/classroom/testing.md`](../classroom/testing.md) の「メニューバー」）。
-
-### 3.3 MobileModeNotice (`mobile-mode-notice.jsx`)
-
-スマホモードで一度だけ表示される案内バー (#865)。「いまはスマホ用の画面である / PC とは違う / メニューから PC モードへ切り替えられる」ことを伝える。閉じると `localStorage['smalruby:mobileModeNoticeDismissed']='true'` に記録し以後出さない。レッスンモードに入ったときも同じく閉じて記録する（課題バーに重なるため）。
-
-| data-testid                    | 要素   | 役割                                              |
-| ------------------------------ | ------ | ------------------------------------------------- |
-| `mobile-mode-notice`           | div    | 案内バー本体 (dismiss 済みなら DOM に無い)        |
-| `mobile-mode-notice-switch`    | button | PC モードに切り替える (desktop に固定 + 閉じる)   |
-| `mobile-mode-notice-dismiss`   | button | 案内を閉じる (スマホモードのまま)                 |
-| `mobile-mode-notice-close`     | button | × で閉じる (dismiss と同じ)                       |
-
-### 3.4 MobileBottomTabs (`mobile-bottom-tabs.jsx`)
+#### MobileBottomTabs (`mobile-bottom-tabs.jsx`)
 
 旧構成で使っていたボトムタブ。現在は MobileSideRail に統合済みで MobileGui からはレンダリングされないが、コンポーネント本体は残っているため data-testid も保持されている。
 
@@ -142,7 +88,7 @@ active 状態は `[data-active="true"]` 属性で表現される。
 | `mobile-bottom-tabs`                 | div    | ボトムタブコンテナ  |
 | `mobile-bottom-tabs-${tab.key}`      | button | 各タブボタン        |
 
-### 3.5 MobileTopBar (`mobile-top-bar.jsx`)
+#### MobileTopBar (`mobile-top-bar.jsx`)
 
 旧フェーズで使っていた上部バー。同じく現在は MobileSideRail 統合済み。
 
@@ -152,64 +98,6 @@ active 状態は `[data-active="true"]` 属性で表現される。
 | `mobile-top-bar-menu`   | button | ハンバーガー (現在 MobileSideRail に移動) |
 | `mobile-top-bar-title`  | span   | プロジェクト名表示            |
 | `mobile-top-bar-play`   | button | 実行/停止 (現在 MobileSideRail に移動) |
-
-### 3.6 MobileSpritePanel (`mobile-sprite-panel.jsx`)
-
-| data-testid             | 要素 | 役割                           |
-| ----------------------- | ---- | ------------------------------ |
-| `mobile-sprite-panel`   | div  | スプライト overlay コンテナ    |
-
-中身は upstream `<TargetPane>`。スプライト一覧・追加 FAB・ステージ列は upstream のセレクタで指す。
-
-### 3.7 MobileOrientationGate (`mobile-orientation-gate.jsx`)
-
-| data-testid                  | 要素 | 役割                     |
-| ---------------------------- | ---- | ------------------------ |
-| `mobile-orientation-gate`    | div  | 縦持ち警告オーバーレイ   |
-| `mobile-orientation-gate-dismiss` | button | 「このまま使う」（そのタブのあいだ出さない） |
-
-### 3.8 MobilePaintToolbarToggle (`mobile-paint-toolbar-toggle.jsx`)
-
-| data-testid                       | 要素   | 役割                                  |
-| --------------------------------- | ------ | ------------------------------------- |
-| `mobile-paint-toolbar-toggle`     | button | コスチュームタブの ▼/▲ トグル         |
-
-### 3.9 RubyToolbar (`ruby-toolbar.jsx`)
-
-ルビータブの上部ツールバー。SP/desktop で同じセレクタが使える。
-
-| data-testid                                   | 要素   | 役割                       |
-| --------------------------------------------- | ------ | -------------------------- |
-| `ruby-toolbar-execute`                        | button | 実行/停止                  |
-| `ruby-toolbar-undo`                           | button | 元に戻す                   |
-| `ruby-toolbar-redo`                           | button | やり直す                   |
-| `ruby-toolbar-search`                         | button | 検索                       |
-| `ruby-toolbar-auto-correct`                   | button | 自動置換のスイッチ         |
-| `ruby-toolbar-mode-furigana`                  | button | ふりがなモード             |
-| `ruby-toolbar-mode-ruby`                      | button | Ruby モード                |
-| `ruby-toolbar-more-menu`                      | button | その他メニュー             |
-| `ruby-toolbar-menu-download`                  | div    | Ruby スクリプト保存        |
-| `ruby-toolbar-menu-insert-class`              | div    | クラス挿入                 |
-| `ruby-toolbar-menu-preview`                   | div    | プレビュー                 |
-| `ruby-toolbar-menu-auto-correct-settings`     | div    | 自動置換設定               |
-| `ruby-toolbar-menu-auto-correct`              | div    | 自動置換のスイッチの項目（ツールバーに入りきらないときだけ。日本語タブではひらがなの表示の 744×1133 など） |
-| `ruby-toolbar-rules`                          | button | 行番号と罫線のスイッチ（日本語タブ） |
-| `ruby-toolbar-menu-rules`                     | div    | 行番号と罫線のスイッチの項目（日本語タブ・⋯ メニュー） |
-| `ruby-toolbar-prev-sprite`                    | button | 前のスプライト             |
-| `ruby-toolbar-next-sprite`                    | button | 次のスプライト             |
-| `ruby-toolbar-sprite-search`                  | input  | スプライト検索 (SP 非表示) |
-
-`ruby-toolbar-prev-sprite` / `ruby-toolbar-next-sprite` / `ruby-toolbar-sprite-search` は、ツールバーが欄に入りきらないとき（768×1024 の iPad の縦持ちで、日本語の表示のときなど）は DOM から外れる（`docs/ruby-editor/README.md` の「ruby-toolbar の操作」）。
-
-768×1024 の日本語タブでは、問題の約束を外してもまだ入りきらないので、`ruby-toolbar-rules` も DOM から外れ、`⋯` メニューの `ruby-toolbar-menu-rules`（`role="switch"`・`aria-checked`）で切りかえる（`docs/dncl/tab.md` の「日本語タブのツールバーとメニュー」）。
-
-### 3.10 PaletteToggle (`palette-toggle.jsx`)
-
-ブロックパレットの表示/非表示トグル。SP では紫拡大版のスタイルになるが、同じセレクタが使える。
-
-| data-testid             | 要素   | 役割                                    |
-| ----------------------- | ------ | --------------------------------------- |
-| `palette-toggle-button` | button | ブロックパレットの表示/非表示 (◀ / ▶) |
 
 ---
 
@@ -246,8 +134,9 @@ await play.click();           // 停止 + 全画面解除
 await page.getByTestId('mobile-side-rail-menu').click();
 await expect(page.getByTestId('mobile-drawer')).toBeVisible();
 
-// 言語アコーディオンを開いて ja-Hira を選択
-await page.getByTestId('mobile-drawer-toggle-language').click();
+// 「設定」→「言語」の順に開いて ja-Hira を選択
+await page.getByTestId('mobile-drawer-toggle-settings').click();
+await page.getByTestId('mobile-drawer-toggle-settings-language').click();
 await page.getByTestId('mobile-drawer-locale-ja-Hira').click();
 ```
 

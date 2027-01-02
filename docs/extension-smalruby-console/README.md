@@ -81,7 +81,7 @@ Scratch には「言う」「聞いて待つ」しかないが、日本語のプ
   `SMALRUBY_CONSOLE_WARNING`（`{key, text, line, label, count}`）で知らせ、コンソールが `key` ごとにまとめる。
 - スマホ（MobileGui）は編集中のステージを隠すので、日本語タブのプログラムが行を表示したり答えを待ったりしたら、
   再生の画面（全画面のステージ）に移してコンソールを見せる（`src/components/mobile-gui/use-console-play-view.js`。
-  [`docs/mobile-ui/ui-ux.md`](../mobile-ui/ui-ux.md) の 2.8）。
+  [`docs/mobile-ui/screens/ruby.md`](../mobile-ui/screens/ruby.md)）。
 
 | data-testid                          | 要素                                             |
 | ------------------------------------ | ------------------------------------------------ |
