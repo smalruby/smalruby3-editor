@@ -104,6 +104,18 @@ function newSections(rec, storyMd, check) {
 }
 
 /**
+ * 本文のはじめに並ぶ、autopilot への指示か、1 行に収まる目印の行か。
+ * 目印は HTML を取りのぞく正規表現に見えない形（文字の始まりと終わり）で見分ける（CodeQL の js/bad-tag-filter）。
+ * @param {string} line 本文の 1 行
+ * @returns {boolean}
+ */
+function isLeadMark(line) {
+    const t = line.trimEnd();
+    // 長さも見るのは、`<!-->` のように始まりと終わりが重なる行を目印にしないため
+    return /^autopilot-[\w-]+\s*:/.test(line) || (t.length >= '<!---->'.length && t.startsWith('<!--') && t.endsWith('-->'));
+}
+
+/**
  * 書く本文の全体。人間の原文は 1 行も消さず、そのあとに節を足す。合意の行は行頭に書く（これがあると、autopilot が分解を始められる）。
  * @param {string} body いまの本文
  * @param {string} sections {@link newSections}
@@ -114,7 +126,7 @@ function composeBody(body, sections, day) {
     const lines = normalize(body).split('\n').map((l) => l.replace(HEADING_RE, '$1 設計の前の'));
     // はじめに並ぶ autopilot への指示と目印のすぐあと。目印は 1 行目にあることで見分けるものがある
     let at = 0;
-    for (let i = 0; i < lines.length && (!lines[i].trim() || /^(?:autopilot-[\w-]+\s*:|<!--.*-->\s*$)/.test(lines[i])); i++) if (lines[i].trim()) at = i + 1;
+    for (let i = 0; i < lines.length && (!lines[i].trim() || isLeadMark(lines[i])); i++) if (lines[i].trim()) at = i + 1;
     const rest = lines.slice(at).join('\n').trim();
     return `${[...lines.slice(0, at), `合意: モニターの相談のページ（${day}）`].join('\n')}\n\n${rest ? `${rest}\n\n` : ''}${sections.trim()}\n`;
 }

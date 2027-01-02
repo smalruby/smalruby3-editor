@@ -191,6 +191,23 @@ test('本文: 原文を 1 行も消さずに節を足し、合意の行を行頭
     assert.match(body, /だれに見せますか → 先生だけ/);
 });
 
+test('合意の行は、はじめに並ぶ指示と 1 行の目印のすぐあとに入る。人間の書いた文は 1 行も消えない', () => {
+    const AGREED = '合意: モニターの相談のページ（2027-01-02）';
+    const marks = ['<!-- autopilot-x epic=1 -->', '<!---->', '<!-- 空白が続く -->  \t', '<!-- a --> と <!-- b -->'];
+    const notMarks = ['<!-->', '<!--->', ' <!-- 字下げ -->', '<!-- 目印 --> のあとの文', '<!-- 改行を\nまたぐ -->', 'ただの文 -->', '原文'];
+    const place = (body) => composeBody(body, '## 節', '2027-01-02').split('\n');
+    for (const m of marks) {
+        const out = place(`autopilot-after: #3\n\n${m}\n\n原文`);
+        assert.deepStrictEqual(out.slice(0, 6), ['autopilot-after: #3', '', m, AGREED, '', '原文'], m);
+    }
+    for (const m of notMarks) {
+        const out = place(`autopilot-after: #3\n${m}\n<!-- あとの目印 -->\n最後の文`);
+        assert.deepStrictEqual(out.slice(0, 2), ['autopilot-after: #3', AGREED], m);
+        for (const l of [...m.split('\n'), '<!-- あとの目印 -->', '最後の文']) assert.ok(out.some((x) => x.trim() === l.trim()), `${m}: ${l}`);
+    }
+    assert.deepStrictEqual(place('<!-- 改行を\nまたぐ -->\n原文').slice(0, 5), [AGREED, '', '<!-- 改行を', 'またぐ -->', '原文'], '目印が無ければ、いちばん上');
+});
+
 test('G10・D6: 人間が書いた言葉・見本の HTML は、書く文に入らない。「違う」に何を書いても止めない', () => {
     const words = '取引先のヤマダ商会に 3000 円で';
     let rec = F.answer(F.atStory(), { rows: { T1: { bad: true, words } }, free: words });
