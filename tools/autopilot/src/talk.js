@@ -96,7 +96,7 @@ function imageTypeOf(buf) {
 /**
  * 話したこと 1 件。`picked`・`moves`・`fields`・`unknown`・`publish` は人間が画面で決めたもの、`result` は作ったあとに書く（talk-make.js）。
  * `rev` は、人間が押すか、返事が来ると進む。押した画面で見ていたものと違えば断るために使う（D64）。
- * @param {{id:string, text:string, images?:object[], issue?:(number|null), purpose?:string, about?:(number|null)}} o purpose が `work` なら、`issue` の所で聞いたこと（talk-work.js）。about は、聞いた子の番号。size は、板に無い小さなタスクのときだけ（#6277）
+ * @param {{id:string, text:string, images?:object[], issue?:(number|null), purpose?:string, about?:(number|null)}} o purpose が `work` なら、`issue` の所で聞いたこと（talk-work.js）。about は、聞いた子の番号。size は、小さなタスクの所なら `small`（#6277・#6362）
  * @param {{now:number, waiting:number, limits:object}} c
  */
 function newTalk({ id, text, images = [], issue = null, purpose = 'idea', about = null, size = null }, { now, waiting, limits }) {

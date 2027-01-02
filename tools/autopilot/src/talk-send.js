@@ -67,14 +67,14 @@ function wordsToSend(t) {
 /**
  * 作業の所の話に変える。印・答えたこと・分けた印・画像は残す。見分けていた AI の返事は、あとから来ても使わない（`since`）。
  * @param {object} t
- * @param {{issue:number, about:(number|null)}} place
+ * @param {{issue:number, about:(number|null), size:(string|undefined)}} place
  * @param {{now:number, waiting:number, limits:object}} c
  */
 function sendTo(t, place, { now, waiting, limits }) {
     const { inquiry: _i, paste: _p, proposal: _r, proposed: _d, chosen: _c, first: _f, opening: _o, searched: _s, seen: _n, seenAt: _a, notes: _t, similar: _m, repliedTry: _y, ...rest } = t;
     const no = t.try + 1;
     return {
-        ...rest, ...T.pressed(t), purpose: 'work', issue: place.issue, ...(place.about ? { about: place.about } : {}), text: wordsToSend(t),
+        ...rest, ...T.pressed(t), purpose: 'work', issue: place.issue, ...(place.about ? { about: place.about } : {}), ...(place.size ? { size: place.size } : {}), text: wordsToSend(t),
         at: now, state: 'reading', try: no, since: no, askedAt: now, etaAt: now + T.etaMinutes(waiting, limits) * 60_000, error: null, readAt: null, reply: null,
         picked: null, fields: {}, unknown: [], publish: [], sent: { at: t.at },
     };

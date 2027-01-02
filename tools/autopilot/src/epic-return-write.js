@@ -188,6 +188,7 @@ const undoReturn = (ctx, epic) => inTurn(ctx.state, epic, async () => {
 function undone(ctx, epic) {
     io.dropReturn(ctx, epic);
     io.endReturned(ctx, epic, 'undone');
+    io.rememberSizes(ctx);
 }
 
 /** 巡回ごとに 1 回。GitHub に書けなかった分を、続きから書く。書き終えていれば GitHub に触らない */

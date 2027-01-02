@@ -33,10 +33,11 @@ async function resolvePlace({ cfg, state, log }, issue, deps) {
             return refuse(502, 'issue not read', 'GitHub でこの番号を確かめられなかったので、渡せませんでした。もう一度押してください。');
         }
         place = W.githubPlace(meta, issue);
-        // 板に無いと、あとで大きさが分からないので、話と一緒に覚えておく（#6277）
         if (place.ok && !place.about && isSmallMeta(meta)) place = { ...place, size: 'small' };
         if (place.ok && place.about) place = talkIo.placeOf(state, issue, place.issue);
     }
+    // 板からも記録からも消えると大きさが分からないので、話と一緒に覚えておく（#6277・#6362）
+    if (place.ok && place.small) place = { ...place, size: 'small' };
     return place.ok ? { place } : refuse(400, 'not a place to ask', place.why);
 }
 
