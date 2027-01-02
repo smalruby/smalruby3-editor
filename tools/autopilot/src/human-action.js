@@ -92,6 +92,8 @@ function restartSteps(it) {
  *   secondary は主ボタンの右の 2 つ目のボタン `{button, act, targets, happens}`（「答えた」「渡すのを取り消す」「確認の画面を開く」「GitHub で Approve してマージする」）
  *   mergePr / mergeHead は merge-epic のボタンがある行だけ: 確かめる PR と topic の SHA（モニターが確かめの結果を覚える鍵）
  *   planBack は［まだ出さない］の代わりの案が返った行（#6101）: EPIC の流れと表にも出す、同じ言葉
+ *   beforeLook は「人間が先に見る」小さな PR が、いまの版の画面を見る前に止まった行だけ（#6215。答えたあと 🙋 が残った行も）:
+ *     作業机・流れ・表が「Approve 待ち」に書きかえない目印
  *   kept は合意の行が無い Backlog の EPIC だけ: 前に作業机に出していた行（⋯ から使う・#6030）
  *   proposalUrl は分解案の確認待ちの EPIC だけ: ⋯ の「分解案を開く」の行き先（分解案のコメントのある Issue）
  *   epicPhase は分解済み EPIC だけ: autonomous（自律で進行中・人間の番ではない）/ before-delegate（任せる前）/
@@ -449,6 +451,10 @@ function humanAction(it, ctx) {
             'AI が base を取り込んでコンフリクトを解消し、push する。🙋 と Status はそのまま（済んだら' + back + 'へ）',
             'PR #' + openPr.number + ' が base とコンフリクトしている', 'resolve', prUrl, [it.issue]);
     }
+    // 「人間が先に見る」PR が、いまの版の画面を見る前に Review で止まった（#6215）。まだマージを頼まない。
+    // 全部［よい］でも、見た版より PR が進んでいれば（コンフリクトの解消など）同じ（🙋 を外すと、撮り直しへ進む）
+    const seen = ss && ss.shot && ss.check && ss.check.state === 'ok' && !(openPr && openPr.head && String(openPr.head).slice(0, 7) !== ss.shot);
+    const beforeLook = Boolean(s === 'Review' && it.hitl && openPr && ss && ss.pr === openPr.number && ss.kind === 'human' && !seen);
     // 答えたのに 🙋 が付いたまま（#2719）: 最後に 🙋 が付いたあとに人間がコメント・レビューしたのに、Issue と PR の
     // 両方に 🙋 が残っている（daemon が hitlAnswered を載せる）。自動では外さない（I2）。その場で外すボタンを出す。
     // 人間の作業（Backlog）は人間が自分でコメントするのがふつうなので出さない
@@ -464,7 +470,11 @@ function humanAction(it, ctx) {
                 state, 'delegate', null, [it.issue])
             : r('check', '答えを見る', '答えた場所を開く。済んでいれば GitHub で 🙋 を外すと AI が先へ進む',
                 state, 'open', answered.url || prUrl || issueUrl);
-        return Object.assign(row, { reminder: true });
+        return Object.assign(row, { reminder: true }, beforeLook ? { beforeLook } : {});
+    }
+    if (beforeLook) {
+        return Object.assign(r('check', 'PR を見る', 'PR #' + openPr.number + ' を開く。指摘か相談に答えて 🙋 を外すと、AI が続ける。画面の確認は、このあと',
+            'AI が途中で止まった。画面の確認はまだ。PR の指摘か相談に答えて 🙋 を外すと、［画面を見る］へ進む', 'open', prUrl), { beforeLook });
     }
     if (s === 'Review' || s === 'DoD') {
         const what = s === 'Review' ? 'あなたのレビュー待ち' : '動作の確認（DoD）待ち';

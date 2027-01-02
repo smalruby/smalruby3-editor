@@ -2,11 +2,15 @@
 // 小さな PR の、作業机と「小さなタスクのいま」の行（#6118・EPIC #6034 の C1）。
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { humanAction } = require('../src/human-action');
+const { humanAction, forYouModel } = require('../src/human-action');
 const { smallModel } = require('../src/monitor-finished');
 const { attachSorts } = require('../src/screen-sort-io');
 const { boardNeeds } = require('../src/aside');
 const { MONITOR_HTML } = require('../src/monitor');
+const { inboxModel } = require('../src/monitor-inbox');
+const { deskModel } = require('../src/monitor-desk');
+const { boardTurns } = require('../src/monitor-board');
+const { planShot, SHOOT } = require('../src/screen-sort');
 
 const SORT = { pr: 9, kind: 'human', shot: 'bbbbbbb', reason: 'r', label: '人間が先に見る', when: 'w', points: [] };
 const item = (o = {}) => ({ issue: 7, status: 'DoD', aiStatus: null, kind: 'Issue', hitl: true, labels: [], prs: [{ number: 9, state: 'OPEN', base: 'develop', head: 'bbbbbbb1' }], screenSort: SORT, ...o });
@@ -48,4 +52,61 @@ test('撮る前は人間の番にせず「小さなタスクのいま」に出�
 
 test('窓: ［画面を見る］は版を確かめてから開き、⋯ の PR に「まだ画面を見ていません」と添える', () => {
     for (const s of ["op: 'screen-check/open'", 'まだ画面を見ていません', "w.act === 'screen'"]) assert.ok(MONITOR_HTML.includes(s), s);
+});
+
+/** 作業机の次の 1 件と、表の「いま」 */
+const shown = (o = {}, more = [], board = {}) => {
+    const d = { items: [item({ title: 't', status: 'Review', ...o }), ...more], running: [], monitorQuestions: [], ...board };
+    const desk = deskModel({ board: d, inbox: inboxModel(d, null), forYou: forYouModel(d, {}), blocked: [], tasks: null, today: '2027-01-01', query: '' });
+    return { row: desk.next, count: desk.count, turn: boardTurns({ board: d, desk, blocked: [], today: '2027-01-01' })[7] };
+};
+const UNSEEN = { ...SORT, shot: null };
+
+test('#6215: 画面を見る前に止まった PR は、作業机でも表でも Approve を頼まない。人間の番のまま', () => {
+    // 撮る前と、同じ版の絵を見て［気になる］と答えたあとに相談で止まったもの
+    for (const screenSort of [UNSEEN, { ...SORT, check: { state: 'open' } }]) {
+        const { row, count, turn } = shown({ screenSort });
+        assert.doesNotMatch(row.now + turn.now, /Approve/);
+        assert.match(row.now, /画面の確認はまだ/);
+        assert.match(row.w.happens, /画面の確認は、このあと/);
+        assert.deepStrictEqual([row.button, row.w.act, row.tag.label, count], ['PR を見る', 'open', '確かめる', 1]);
+        assert.deepStrictEqual([turn.human, turn.now], [true, '画面の確認の前で止まっている']);
+    }
+    assert.deepStrictEqual(boardNeeds({ items: [item({ status: 'Review', screenSort: UNSEEN })], running: [], humanWait: [] })[7], ['review#9'], '「いまはやらない」の鍵は変わらない');
+});
+
+test('#6215: ai・none・分けの無い PR・EPIC の子・全部［よい］のあとの行は、1 字も変わらない', () => {
+    const epic = { issue: 6, title: 'e', kind: 'EPIC', status: 'In Progress', aiStatus: 'EPIC Decomposed', tracker: true, agreed: true, hitl: false, labels: ['🧭 tracking'], prs: [], subIssues: { total: 2, completed: 0 } };
+    const cases = [[{ screenSort: null }], [{ screenSort: { ...UNSEEN, kind: 'ai' } }], [{ screenSort: { ...UNSEEN, kind: 'none' } }],
+        [{ screenSort: null, parent: { number: 6 } }, [epic]], [{ screenSort: { ...SORT, check: { state: 'ok' } } }]];
+    for (const [o, more] of cases) {
+        const { row, turn } = shown(o, more);
+        assert.deepStrictEqual([row.issue, row.now, row.w.state, row.w.happens, turn.now],
+            [7, 'PR #9 の Approve 待ち', 'PR #9 があなたのレビュー待ち', 'PR #9 を開く。OK なら 🙋 を外すと AI が先へ進む', 'Approve 待ち'], JSON.stringify(o));
+    }
+});
+
+test('#6215: 質問・コンフリクト・答えたあとの行が先。答えて直ると、撮る段 → ［画面を見る］へ進む', () => {
+    const at = (o, ctx = {}) => humanAction(item({ status: 'Review', screenSort: UNSEEN, ...o }), ctx);
+    assert.strictEqual(at({}, { questions: [7] }).kind, 'answer');
+    assert.strictEqual(at({ prs: [{ number: 9, state: 'OPEN', mergeable: 'CONFLICTING' }] }).act, 'resolve');
+    assert.strictEqual(at({ hitlAnswered: { kind: 'comment', face: 'pr' } }).reminder, true);
+    const next = planShot({ intents: [{ field: 'Status', value: 'Review' }], hitl: true, sort: { kind: 'human', shot: null, head: 'bbbbbbb' }, result: { phase: 'address-review', signal: 'done', mustCount: 0 } });
+    assert.deepStrictEqual(next, { intents: SHOOT, hitl: false });
+    assert.deepStrictEqual(act({}), ['screen', '画面を見る']);
+});
+
+test('#6215: 答えたあと 🙋 が残った行と、全部［よい］のあとで版が進んだ行も、表で Approve を頼まない', () => {
+    const answered = { screenSort: UNSEEN, hitlAnswered: { kind: 'comment', face: 'pr' } };
+    for (const o of [answered, { ...answered, delegate: { ok: true, nextPhase: 'address-review' } }]) {
+        const { row, turn } = shown(o);
+        assert.match(row.now, /^答えたあと 🙋 が付いたまま/); // 作業机の行は、いままでどおり
+        assert.strictEqual(turn.now, '画面の確認の前で止まっている');
+    }
+    // 見た版より PR が進んでいる（コンフリクトの解消など）。いまの版の画面は、まだ見ていない（D16）
+    const moved = shown({ screenSort: { ...SORT, shot: 'aaaaaaa', check: { state: 'ok' } } });
+    assert.match(moved.row.now, /画面の確認はまだ/);
+    assert.strictEqual(moved.turn.now, '画面の確認の前で止まっている');
+    // 分けの無い PR の、答えたあとの行は変えない
+    assert.strictEqual(shown({ ...answered, screenSort: null }).turn.now, 'Approve 待ち');
 });
