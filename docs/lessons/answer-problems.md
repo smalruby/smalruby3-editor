@@ -280,9 +280,11 @@ localStorage `smalruby:lessonPractice` に残す。「答えを見ながら解�
 | ![選ぶ所](screenshots/1217-practice-start-1366x650.png) | ![計っているあいだ](screenshots/1218-practice-timed-1366x650.png) |
 | 答えていない所の知らせ | 結果 |
 | ![知らせ](screenshots/1219-practice-notice-1366x650.png) | ![結果](screenshots/1220-practice-result-1366x650.png) |
+| やめるときの確かめ | 見直し |
+| ![やめるときの確かめ](screenshots/1222-practice-leave-1366x650.png) | ![見直し](screenshots/1223-practice-review-1366x650.png) |
 
 問 3 は［解き終わる］まで送る（1366×650 で 73〜138px、1300×600 と 1024×600 で 97〜161px）。ほかの画面は、送らずに全部見える。
-合意した絵との並べ比べは [`1221`](screenshots/1221-practice-compare.png)。確かめは `tools/playwright-verify/verify-lesson-practice.mjs`。
+合意した絵との並べ比べは [`1221`](screenshots/1221-practice-compare.png)・結果は [`1224`](screenshots/1224-practice-result-compare.png)。確かめは `tools/playwright-verify/verify-lesson-practice.mjs`。
 
 **計っているあいだの保存と提出**: 残っている空欄には正しい答えが入る（上の「途中の保存と提出」）ので、保存した作品を開くと答えが分かる。
 `containers/lesson-mode.jsx` が `lesson-save-stop.js` の印を立て、保存・提出の道が始める前に見る。終わると、いつもどおりになる。**保存・提出の道を足すときは、ここに入れる。**
