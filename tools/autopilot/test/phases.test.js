@@ -2062,6 +2062,8 @@ test('phaseForItem: Awaiting Continuation は解除前 null、解除後は元フ
     );
     // 元フェーズが不明なら implement にフォールバック（checkpoint は主に実装フェーズで発生）
     assert.equal(phaseForItem({ ...item, hitlLabel: false }, {}), 'implement');
+    // EPIC の区切りは分解の途中。続きのファイルが読めなくても implement を起こさない（#6308）
+    assert.equal(phaseForItem({ ...item, kind: 'EPIC', hitlLabel: false }, {}), 'decompose');
     // PR 側ラベルのみの解除でも OR セマンティクスで再開する
     assert.equal(
         phaseForItem(item, { hitlSignals: { issueLabel: true, prLabel: false }, continuation: { phase: 'implement' } }),
