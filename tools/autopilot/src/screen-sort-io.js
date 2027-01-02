@@ -13,6 +13,9 @@ const { latestOf, shotTitle } = require('./release-view');
 const { shotsRoot, listShots } = require('./release-shots-io');
 const { staleMsOf } = require('./epic-turn-http');
 const { screenSortErrors } = require('./contract');
+const { settlePoints } = require('./screen-check');
+const { rememberTalk, refreshTalk } = require('./screen-check-io');
+const { priorAnswers } = require('./release-version');
 const { fileAreas, decideSort, sortTarget, releaseWhen, renderSortComment, sortComments, latestSort, sortView, shortHead } = require('./screen-sort');
 
 const GUIDE_SOURCE_RE = /<!-- Built by guide\/src\/build\.mjs from (\S+) /;
@@ -80,6 +83,13 @@ async function recordSort(item, result, { pr, epicFlow }, cfg, state, log, deps 
             const prior = latestSort(comments);
             const same = !facts && result.phase === 'address-review' && prior && prior.head && prior.head === shortHead(pull.headRefOid);
             sort = same ? prior : { ...decideSort({ areas, facts, prior }), when, head: pull.headRefOid, shot: prior && prior.shot === shortHead(pull.headRefOid) ? prior.shot : null };
+            // 前に答えた点と合わせる（［気になる］の点を落とさない・#6119）。撮る段は、ここで決めた題で撮る
+            if (!same && sort.kind === 'human') sort.points = settlePoints(priorAnswers(comments, Infinity), sort.points, (prior && prior.points) || []);
+            // 直しの一言。PR に直接書いて戻したとき、［よい］のままなら行に添える（D31）
+            const said = result.phase === 'address-review' ? sanitizeForSurface(String(result.summary || ''), 160).replace(/\s+/g, ' ').trim() : '';
+            if (said) sort = { ...sort, reply: said, replyAt: cfg.now() };
+            else if (prior && prior.reply) sort = { ...sort, reply: prior.reply, replyAt: prior.replyAt };
+            rememberTalk(state, item.issue, pr, comments);
             const body = renderSortComment(sort);
             return [{ body, ...stickyUpsertPlan(sortComments(comments), body) }];
         }, deps.token || await project.botToken(), { readToken });
@@ -121,6 +131,7 @@ async function recordShot(item, pr, cfg, state, log, deps = {}) {
         let sort = null;
         await (deps.applyCommentPlans || project.applyCommentPlans)(cfg.repo, pr, (comments) => {
             const prior = latestSort(comments);
+            rememberTalk(state, item.issue, pr, comments);
             const head = shortHead(pull.headRefOid);
             sort = prior && prior.kind === 'human' ? { ...prior, head, shot: takenVersion(item.issue, prior, cfg, deps.env) || head } : prior;
             if (sort === prior) return [];
@@ -164,7 +175,11 @@ async function attachSorts(items, cfg, state, log, deps = {}) {
         const pr = (x.prs || []).find((p) => p.state === 'OPEN');
         if (!pr || pr.base !== 'develop' || !x.hitl || !['Review', 'DoD'].includes(x.status) || x.kind === 'EPIC' || x.tracker || x.kind === 'Task') continue;
         if (!sorts.has(pr.number)) {
-            try { sorts.set(pr.number, latestSort(await (deps.listIssueComments || project.listIssueComments)(cfg.repo, pr.number, deps.token))); }
+            try {
+                const comments = await (deps.listIssueComments || project.listIssueComments)(cfg.repo, pr.number, deps.token);
+                sorts.set(pr.number, latestSort(comments));
+                rememberTalk(state, x.issue, pr.number, comments);
+            }
             catch (e) {
                 log(`PR #${pr.number}: 画面の確認の分け方を読めない: ${sanitizeForSurface(e.message || '')}`);
                 // 読めないあいだに、ボタンが前の形へ戻らないようにする（D22）
@@ -173,7 +188,9 @@ async function attachSorts(items, cfg, state, log, deps = {}) {
                 continue;
             }
         }
-        x.screenSort = sortView(sorts.get(pr.number), pr.number);
+        const sort = sorts.get(pr.number);
+        const check = sort && sort.kind === 'human' && sort.shot ? await refreshTalk({ cfg, state, log }, pr, sort, deps) : null;
+        x.screenSort = sortView(sort, pr.number, check);
     }
 }
 

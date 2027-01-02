@@ -122,7 +122,7 @@ const shortHead = (head) => (typeof head === 'string' && /^[0-9a-f]{7}/.test(hea
 
 /** PR に残すコメント。頭の 2 行が機械向け（書きかえてよいのは daemon だけ） */
 function renderSortComment(s) {
-    const data = JSON.stringify({ reason: s.reason, points: s.points, once: s.once, when: s.when, ...(s.shot ? { shot: s.shot } : {}) }).replace(/-/g, '\\u002d').replace(/>/g, '\\u003e');
+    const data = JSON.stringify({ reason: s.reason, points: s.points, once: s.once, when: s.when, ...(s.shot ? { shot: s.shot } : {}), ...(s.reply ? { reply: s.reply, replyAt: s.replyAt } : {}) }).replace(/-/g, '\\u002d').replace(/>/g, '\\u003e');
     const list = s.points.map((p) => `- ${p.title}${p.files.length ? `（${p.files.slice(0, 5).map((f) => `\`${f.replace(/`/g, '')}\``).join('・')}${p.files.length > 5 ? ` ほか ${p.files.length - 5} 件` : ''}）` : ''}`);
     return [`${MARKER}kind=${s.kind} head=${shortHead(s.head) || '-'} -->`, `${DATA_HEAD}${data}${TAIL}`,
         escapeMarkers([`### 画面の確認: ${SORT_LABELS[s.kind]}`, '', `- 理由: ${s.reason}`, `- 本番: ${WHEN_WORDS[s.when]}`,
@@ -137,7 +137,8 @@ function parseSort(c) {
     try {
         const d = JSON.parse(second.slice(DATA_HEAD.length, -TAIL.length));
         if (typeof d.reason !== 'string' || !Array.isArray(d.points) || !WHEN_WORDS[d.when]) return null;
-        return { kind: m[1], head: m[2] === '-' ? null : m[2], reason: d.reason, points: d.points, once: Boolean(d.once), when: d.when, shot: shortHead(d.shot) };
+        return { kind: m[1], head: m[2] === '-' ? null : m[2], reason: d.reason, points: d.points, once: Boolean(d.once), when: d.when, shot: shortHead(d.shot),
+            ...(typeof d.reply === 'string' && Number.isFinite(d.replyAt) ? { reply: d.reply, replyAt: d.replyAt } : {}) };
     } catch { return null; }
 }
 
@@ -149,9 +150,9 @@ function latestSort(comments) {
     return sortComments(comments).map(parseSort).filter(Boolean).pop() || null;
 }
 
-/** 板に載せる形（モニターは言葉を持たない） */
-function sortView(s, pr) {
-    return s ? { pr, kind: s.kind, label: SORT_LABELS[s.kind], reason: s.reason, when: WHEN_WORDS[s.when], points: s.points, ...(s.shot ? { shot: s.shot } : {}) } : null;
+/** 板に載せる形（モニターは言葉を持たない）。check は答えの様子（screen-check.js の checkView・#6119） */
+function sortView(s, pr, check) {
+    return s ? { pr, kind: s.kind, label: SORT_LABELS[s.kind], reason: s.reason, when: WHEN_WORDS[s.when], points: s.points, ...(s.shot ? { shot: s.shot } : {}), ...(check ? { check } : {}) } : null;
 }
 
 /** 画面を撮る段に移す・人間に渡すときの、Project への書きこみ */
@@ -175,4 +176,4 @@ function planShot({ intents, hitl, sort, result, closed = false, epicFlow = fals
     return sort.shot && sort.shot === shortHead(sort.head) ? { intents: SHOWN, hitl: true } : { intents: SHOOT, hitl: false };
 }
 
-module.exports = { SORT_LABELS, WHEN_WORDS, fileAreas, decideSort, sortTarget, releaseWhen, renderSortComment, sortComments, latestSort, sortView, shortHead, planShot };
+module.exports = { SORT_LABELS, WHEN_WORDS, fileAreas, decideSort, sortTarget, releaseWhen, renderSortComment, sortComments, latestSort, sortView, shortHead, planShot, SHOOT };

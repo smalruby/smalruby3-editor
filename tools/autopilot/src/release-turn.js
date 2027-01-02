@@ -31,9 +31,24 @@ function answerTurn(item, o) {
     if (item.kind !== 'EPIC' && !item.tracker && ((item.status === 'DoD' && !item.hitl && item.aiStatus === 'Running DoD') || o.running === 'verify')) {
         return shut('shooting', 'AI が画面を撮っています', 'ai', 'AI が、前の画面とあとの画面を撮っています。撮り終えると、人間の番になります。', 'ai-turn');
     }
+    const small = item.kind !== 'EPIC' && !item.tracker;
+    // マージせずに閉じた PR（#6119・D42）。Issue は開いたままのことがある
+    const prs = item.prs || [];
+    if (small && item.status === 'DoD' && prs.some((p) => p.state === 'MERGED') && !prs.some((p) => p.state === 'OPEN')) {
+        return shut('waiting', '本番へ出るのを待っています', 'idle', 'マージに気づきました。することはありません。', 'merged');
+    }
+    if (small && item.status === 'DoD' && prs.length && prs.every((p) => p.state === 'CLOSED')) {
+        return shut('closed', '終わり', 'idle', 'PR #' + prs[0].number + ' は、マージせずに閉じています。答えは送れません。', 'closed');
+    }
     const sort = item.screenSort;
     if (item.status === 'DoD' && item.hitl && sort && sort.kind === 'human' && sort.shot && !o.running) {
-        return shut('screen', '人間の番', 'human', '前の画面とあとの画面を見比べてください。この画面からは、まだ答えを送れません。よければ PR で Approve してマージし、気になる所は PR に書いて 🙋 を外してください。', 'screen-check');
+        // 全部［よい］が届いている（#6119）
+        if (sort.check && sort.check.state === 'ok') return shut('approve', '人間の番', 'human', '全部「よい」と届いています。PR #' + sort.pr + ' で Approve して、マージしてください。' + (sort.check.reply ? 'AI の返事: ' + sort.check.reply : ''), 'already-answered');
+        return { key: 'screen', label: '人間の番', tone: 'human', note: '', open: true, code: null, at: null };
+    }
+    // 答えか PR への書きこみを渡したあと（#6119）
+    if (small && !item.hitl && (o.running === 'address-review' || (item.status === 'DoD' && !o.running))) {
+        return shut('fixing', 'AI が直し中', 'ai', 'AI が答えを読んで、直しています。終わると、画面を撮り直して、もう一度ここに出ます。', 'ai-turn');
     }
     const closing = '終わるまで、答える所は閉じています。画面は見られます。';
     const t = item.turn && !item.turn.stale ? item.turn : null;

@@ -186,6 +186,7 @@ const hostTurnHttp = require('./host-turn-http');
 const screenSortIo = require('./screen-sort-io');
 const { planShot, latestSort } = require('./screen-sort');
 const { handleScreenViewHttp } = require('./screen-view-http');
+const screenCheckIo = require('./screen-check-io');
 const finishedIo = require('./finished-io');
 const releaseDraftIo = require('./release-draft-io');
 const releaseVersionIo = require('./release-version-io');
@@ -2160,6 +2161,8 @@ async function dispatchInScope(item, cfg, state, log) {
         const startIntents = startEpicChildIntents(outcome.intents, parsed.result, {
             priorStatus: item.status, parent: await triageParentItem(item, parsed.result, cfg, log),
         });
+        // 直しているあいだにマージされて Issue が閉じたときは、ここで Close になる。残った言葉を先に Issue にする（#6119）
+        if (closedByRun && !epicFlow) await screenCheckIo.keepWordsNow(delegateHttpContext(cfg, state, log), item, pr ? { pr } : {});
         const closedIntents = closedRunIntents(startIntents, { signal: parsed.result.signal, closed: closedByRun });
         // 小さな PR を、画面をだれが確かめるかで分けて PR に残し（#6117）、人間が先に見るものは画面を撮る段へ移す（#6118）
         const sort = epicFlow || parsed.result.phase !== 'verify' ? await screenSortIo.recordSort(item, parsed.result, { pr, epicFlow }, cfg, state, log)
@@ -2667,6 +2670,14 @@ async function safeCleanup(cleanup, item, log) {
 }
 
 /**
+ * 直しの途中でマージされた小さな PR の、残った言葉を Issue にする（#6119）。読むのは、develop 宛ての PR がマージされたか、
+ * Issue が閉じたときの 1 回だけ。PR が分からないもの（板に無い）・EPIC・topic 宛ての子は読まない
+ */
+function keepWordsOf(cfg, state, log) {
+    return (item) => screenCheckIo.keepWords(delegateHttpContext(cfg, state, log), item);
+}
+
+/**
  * merge-progression: 連携 PR が人間に merge された leaf を Close へ前進させる。
  * autopilot は自動 merge しない（人間の手動 merge を検知して後処理するだけ）。
  * 判定は phases.js の純粋関数、GitHub 問い合わせ・Project 書き込みは project.js。
@@ -2683,6 +2694,7 @@ async function applyMergeProgression(items, cfg, state, log, deps = {}) {
     // merge 後の面正規化（Issue の HITL ラベルを落とす等）。テストは no-op を注入できる。
     const syncFaces = deps.syncFaces || ((item, intents) => syncFacesAfterIntents(item, intents, cfg, log));
     const cleanup = deps.cleanupWorktree || ((item) => cleanupIssueWorktree(item, cfg, state, log));
+    const keepWords = deps.keepWords || keepWordsOf(cfg, state, log);
     const ctx = { projectId: cfg.projectId, fields: cfg.fields };
     for (const item of selectMergeCandidates(items)) {
         if (state.running.has(item.issue)) continue; // live phase が所有中は触らない
@@ -2695,6 +2707,8 @@ async function applyMergeProgression(items, cfg, state, log, deps = {}) {
         }
         const intents = mergeProgressionIntents(item, merged);
         if (!intents.length) continue;
+        // 小さな PR の直しの途中でマージされたら、残った言葉を Issue にしてから閉じる（#6119）
+        if (await keepWords(item)) continue;
         const itemId = item.itemId || await findItemId(cfg.owner, cfg.project, item.issue, token);
         try {
             const applied = await applyIntents(ctx, itemId, intents, token);
@@ -2799,6 +2813,7 @@ async function applyClosedReconcile(items, cfg, state, log, deps = {}) {
             return;
         }
     }
+    const keepWords = deps.keepWords || keepWordsOf(cfg, state, log);
     const ctx = { projectId: cfg.projectId, fields: cfg.fields };
     const intents = [
         { field: 'Status', value: 'Close' },
@@ -2806,6 +2821,7 @@ async function applyClosedReconcile(items, cfg, state, log, deps = {}) {
     ];
     for (const item of selectClosedToReconcile(items, closedSet)) {
         if (state.running.has(item.issue)) continue; // live phase が所有中は触らない
+        if (await keepWords(item)) continue;
         const itemId = item.itemId || await findItemId(cfg.owner, cfg.project, item.issue, token);
         try {
             const applied = await applyIntents(ctx, itemId, intents, token);
@@ -4095,6 +4111,9 @@ async function refreshBoardAndProjectTrackers(cfg, state, log, deps = {}) {
     // 人間の確認のあいだに版が変わったら、関わる観点だけを見直してもらう（#6078）
     await apiLedgerIo.withApiScope('watchVersions', () => releaseVersionIo.watchVersions(delegateHttpContext(cfg, state, log), deps.releaseVersions))
         .catch((e) => log(`release versions: ${e.message}`));
+    // 小さな PR の人間の番のあいだに、見る点に関わる版が来たら、画面を撮り直す（#6119）
+    await apiLedgerIo.withApiScope('watchScreens', () => screenCheckIo.watchScreens(delegateHttpContext(cfg, state, log), deps.screens))
+        .catch((e) => log(`screen versions: ${e.message}`));
     // マージを待っているあいだに版が変わったら、関わる観点があれば受け入れ確認に戻す（#6080）
     await apiLedgerIo.withApiScope('watchApprovals', () => releaseApproveIo.watchApprovals(delegateHttpContext(cfg, state, log), deps.releaseApprovals))
         .catch((e) => log(`release approvals: ${e.message}`));
@@ -4962,7 +4981,9 @@ async function main(opts = {}) {
     // 俯瞰ボードは起動時に 1 度だけ即時取得する。以降は専用タイマーを持たず、
     // 各 poll/tick の直後（下の refreshBoard）と、モニタの「🔄 更新」ボタン
     // （POST /refresh）によるオンデマンドでのみ更新する（GraphQL 予算の節約）。
-    refreshBoardAndProjectTrackers(cfg, state, log);
+    // 初めの板が読めるまでは、マージされた小さな PR の残った言葉を見分けられない（screen-check-io.js の keepWords・#6119）
+    state.boardBooting = !opts.once;
+    refreshBoardAndProjectTrackers(cfg, state, log).finally(() => { state.boardBooting = false; });
     // 起動時の孤児 worker 自動復帰（#953）: crash → supervisor 再起動で in-memory running を
     // 失っても、in-flight のまま worker 不在の item を検出して対応フェーズへ再ディスパッチする。
     await recoverOrphanedWorkers(cfg, state, log).catch((e) => log(`orphan recovery error: ${e.message}`));

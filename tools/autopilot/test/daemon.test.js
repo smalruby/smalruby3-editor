@@ -80,6 +80,20 @@ test('applyMergeProgression: closes leaf with merged PR; skips not-merged/EPIC/t
     assert.equal(m['AI Status'], null);
 });
 
+test('マージされた・閉じた Issue は、残った言葉を Issue にしてから閉じる。できなければ、閉じずに次の回で（#6119）', async () => {
+    for (const [name, apply] of [['merge', applyMergeProgression], ['closed', applyClosedReconcile]]) {
+        const done = [];
+        const deps = {
+            token: 't', cleanupWorktree: async () => {}, syncFaces: () => {}, findItemId: () => 'x', closeIssue: async () => {},
+            hasMergedPullRequest: () => true, listClosedIssueNumbers: () => new Set([1, 2]),
+            applyIntents: (ctx, itemId) => { done.push(itemId); return []; },
+            keepWords: async (item) => { done.push(`keep${item.issue}`); return item.issue === 1 ? 'まだ書けない' : null; },
+        };
+        await apply([{ issue: 1, itemId: 'i1', status: 'DoD', kind: 'Issue' }, { issue: 2, itemId: 'i2', status: 'DoD', kind: 'Issue' }], makeCfg(), { running: new Map() }, () => {}, deps);
+        assert.deepEqual(done, ['keep1', 'keep2', 'i2'], name);
+    }
+});
+
 // #1934 の形: 前の PR #1997 は同じ head ブランチからマージ済み、今の PR #2490 は open でレビュー待ち。
 // 本物の hasMergedPullRequest を gh の差し替えで動かし、Close に進まないことと、open が無ければ
 // これまでどおり Close に進むことを確かめる（#2498）。

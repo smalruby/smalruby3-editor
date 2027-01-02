@@ -86,7 +86,7 @@ address-review のまとめコメントも ID で 1 行ずつ、同じ印を頭�
 ## 画面をだれが確かめるかで分ける（develop 宛ての PR）
 
 review と address-review が終わるたびに、daemon が PR を「人間が先に見る」「AI が確かめる」「画面の確認なし」に分け、理由と、いつ本番に出るかを
-作業机の「PR を見る」の行に出す。Status の動きは変わらない。決まり・残し方・読み書きする所の表は [`small-pr-check.md`](small-pr-check.md)。
+作業机の「PR を見る」の行に出す。Status の動きは変わらない。「人間が先に見る」PR で人間が［気になる］を返すと、address-review が同じ PR で直す。決まり・残し方・読み書きする所の表は [`small-pr-check.md`](small-pr-check.md)。
 
 ## Review 解除後の自動遷移（address-review に一本化・#815）
 

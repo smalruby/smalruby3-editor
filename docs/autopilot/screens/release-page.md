@@ -27,8 +27,9 @@ EPIC の最後の確認を 1 枚で済ませるページ（#2474）。決まり�
 | 窓・作業机に戻る・claude.ai の確認ページを開く | 戻る（Esc でも）と、開いた行のボタンへ戻る | `release-view`・`release-view-close`・`release-view-page` |
 | だれの番か・題・見ている版 | 見ている版は、topic → develop の PR のいまの版 | `release-page-top`・`release-page-version` |
 | 合意した絵といまの画面 | 観点ごとに左右に並ぶ（狭い幅では上下）。押すと大きく出す。閉じると、開いた絵のボタンにフォーカスが戻る（画面は動かない） | `release-page-pair`・`release-page-shot`・`release-page-viewer` |
-| 前の画面といまの画面 | 小さな PR（[`../small-pr-check.md`](../small-pr-check.md)）のとき。「合意した絵」の代わりに、撮った版を付けた前の画面が並ぶ。無いときは「もともとありません」「撮れませんでした」の訳と、プレビューを開く入口。題は「画面の確認: 」で、答える所は出ない | `release-page-pair` |
+| 前の画面といまの画面 | 小さな PR（[`../small-pr-check.md`](../small-pr-check.md)）のとき。「合意した絵」の代わりに、撮った版を付けた前の画面が並ぶ。無いときは「もともとありません」「撮れませんでした」の訳と、プレビューを開く入口。直したあとは、前の画面・直す前・直したあとの 3 つ。題は「画面の確認: 」 | `release-page-pair` |
 | 変わる理由 | 小さな PR のとき。理由・いつ本番に出るか・前の画面をどこで撮ったか | `release-page-small-why` |
+| 新しい Issue にする | 小さな PR が終わったあとに、送っていない書きかけが残っているとき。押すと、その言葉で Issue を作る。できると番号とリンクが出る | `release-page-new-issue`・`release-page-made` |
 | 閉じている理由の帯 | 人間の番でないとき。答える所は出さない | `release-page-band` |
 | 版が変わった知らせ | 確認のあいだ・前の回の答えのあとで版が変わったとき。どの版からどの版へ・見直す観点 | `release-page-changed` |
 | もう一度見る観点の札 | 前に答えた観点が戻ってきたとき。「直した所」「まだ直っていない所がある」「もう一度見る」 | `release-page-back-chip` |
@@ -91,6 +92,12 @@ EPIC の最後の確認を 1 枚で済ませるページ（#2474）。決まり�
 ![小さな PR（ライト）](../screenshots/monitor-screen-check-light.png)
 ![小さな PR（ダーク）](../screenshots/monitor-screen-check-dark.png)
 ![小さな PR（スマホの幅）](../screenshots/monitor-screen-check-phone.png)
+
+直したあと。前の画面・直す前・直したあとが並び、答えなくてよい点はたたむ（見本のデータ）:
+
+![直したあと（ライト）](../screenshots/monitor-screen-check-back-light.png)
+![直したあと（ダーク）](../screenshots/monitor-screen-check-back-dark.png)
+![直したあと（スマホの幅）](../screenshots/monitor-screen-check-back-phone.png)
 ![見る点が 3 つ。前がある・もともと無い・撮れなかった](../screenshots/monitor-screen-check-three.png)
 
 ![確認の画面](../screenshots/release-view-light.png)
@@ -316,6 +323,14 @@ GitHub の読み取りは増えない: 版は板の読み取りに入ってい�
 | AI に渡した記録 | daemon が `release-handovers.json` | 作業机・確認の画面 | 続きの作業が終わったとき・取り消したとき |
 | 人間の作業の時刻 | daemon が `release-timing.json` | 確認ページの「めやす」 | 手元だけに残す。公開の Issue・PR には書かない |
 | 学びの下書き | daemon（人間の回の答え） | 学びのまとめ | 学びのしくみが片づける（[`../README.md`](../README.md)） |
+
+小さな PR（[`../small-pr-check.md`](../small-pr-check.md)）も同じ置き場と消える時を使う。違う所だけ:
+
+| 何を | EPIC と違う所 |
+|---|---|
+| モニターの書きかけ | PR の番号（`pr`）も持つ。［新しい Issue にする］で Issue にしたときも消える |
+| 結果のコメント・AI の返事 | Issue でなく **PR の会話**に置く。見た点も、結果のコメントの後ろに付ける（別のコメントにしない）。読むのは `address-review` の worker |
+| AI に渡した記録・人間の作業の時刻・claude.ai のページの答え | 使わない（🙋 を外すと、そのまま直しが始まる） |
 
 長い言葉（欄ごと。観点・決定待ち・気づき・［まだ出さない］の理由で同じ）:
 

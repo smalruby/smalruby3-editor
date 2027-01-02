@@ -787,13 +787,15 @@ async function deliverCiFailures(repo, prNumber, cwd, issue, token) {
 
 /**
  * PR の現在の面状態（Draft かどうか + ラベル名配列）を返す。投影の差分計算に使う。
- * @returns {{isDraft:boolean, labels:string[]}}
+ * @returns {{isDraft:boolean, labels:string[], headSha:(string|null), merged:boolean, closed:boolean, mergedAt:(string|null)}}
  */
 async function getPrInfo(repo, prNumber, token) {
     // REST（1 呼び出し = 1 リクエスト）。gh pr view は GraphQL 予算を使うため使わない。
     const out = await gh(['api', `repos/${repo}/pulls/${prNumber}`], { token, caller: 'getPrInfo' });
     const j = JSON.parse(out);
-    return { isDraft: Boolean(j.draft), labels: (j.labels || []).map((l) => l.name), headSha: (j.head && j.head.sha) || null, merged: Boolean(j.merged) };
+    return { isDraft: Boolean(j.draft), labels: (j.labels || []).map((l) => l.name), headSha: (j.head && j.head.sha) || null, merged: Boolean(j.merged),
+        // マージせずに閉じた PR と、マージした時刻（小さな PR の画面の確認・#6119）
+        closed: j.state === 'closed', mergedAt: j.merged_at || null };
 }
 
 /**

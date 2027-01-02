@@ -28,6 +28,7 @@ const { MARK_RULES } = require('./release-marks');
 const { reviewOf, topicPrOf } = require('./release-review-http');
 const { versionOf, settleVersion, closeForRecheck } = require('./release-version-io');
 const { screenView } = require('./screen-view-http');
+const { isSmall } = require('./screen-check-io');
 const { shotsRoot, listShots, readShot, readAgreed, sweepShots } = require('./release-shots-io');
 
 const PAGE_HEADERS = {
@@ -65,11 +66,14 @@ async function releaseViewOnce(ctx, q, deps = {}) {
     if (['done', 'waiting'].includes(first.key) || (item && first.key === 'closed')) {
         const f = ((state.finished && state.finished.items) || {})[issue] || {};
         const data = draftReleasePageData({ epic: issue, title: (item && item.title) || f.title || '', repo: cfg.repo, comments: [], prNumber: f.pr || null });
-        return render(releaseViewData({ data, issue, records: [], turn: first, pageUrl: item && item.releasePageUrl, theme: q.theme, marks: MARK_RULES, leftover: leftoverText(draftOf(state, issue), { reason: true }) }));
+        const over = releaseViewData({ data, issue, records: [], turn: first, pageUrl: item && item.releasePageUrl, theme: q.theme, marks: MARK_RULES, leftover: leftoverText(draftOf(state, issue), { reason: true }) });
+        // 小さな PR は、残った書きかけを新しい Issue にできる（#6119・D42）
+        over.monitor.newIssue = isSmall(state, issue);
+        return render(over);
     }
     if (!item) return notice(404, `#${issue} は、モニターの一覧にありません。`);
     // EPIC を作らない小さな PR は、前の画面とあとの画面を並べる（#6118）
-    const small = screenView(ctx, item, { turn: first, theme: q.theme });
+    const small = await screenView(ctx, item, { turn: first, theme: q.theme }, deps);
     if (small) return render(small);
     if (first.key === 'shooting') return notice(409, first.note); // 再起動のあとで、見る点をまだ覚えていない
     const io = { readToken: project.readToken, listIssueComments: project.listIssueComments, getIssueMeta: project.getIssueMeta, getPrInfo: project.getPrInfo, ...deps };

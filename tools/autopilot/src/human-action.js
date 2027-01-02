@@ -408,8 +408,15 @@ function humanAction(it, ctx) {
     // 小さな PR の画面を AI が撮り終えた（#6118）。コンフリクトしていても画面は見られる（D17）。答えたあと 🙋 が残っているものは、下の行が先
     const ss = it.screenSort;
     if (s === 'DoD' && it.hitl && ss && ss.kind === 'human' && ss.shot && !it.hitlAnswered) {
-        return r('check', '画面を見る', 'モニターの中に確認の画面を開く。前の画面と、あとの画面が並ぶ',
-            '画面が変わる。前と後を見て答える' + (openPr && openPr.mergeable === 'CONFLICTING' ? '（PR が base とコンフリクトしています。⋯ から解消を頼めます）' : ''), 'screen', null, [it.issue]);
+        const ck = ss.check || {};
+        // 全部［よい］が届いている（#6119）。Approve とマージは人間が GitHub で行う
+        if (ck.state === 'ok' && openPr && openPr.mergeable !== 'CONFLICTING') {
+            return r('check', 'PR を見る', 'PR を開く。Approve してマージすると、この Issue は終わる',
+                '画面は全部「よい」。PR #' + ss.pr + ' をマージできる' + (ck.reply ? '（AI の返事: ' + ck.reply + '）' : ''), 'open', prUrl);
+        }
+        if (ck.state !== 'ok') return r('check', '画面を見る', 'モニターの中に確認の画面を開く。前の画面と、あとの画面が並ぶ',
+            (ck.state === 'sent' ? '答えは届いているが、AI に渡すところで止まった。画面の［続きを送る］で進む'
+                : (ck.again || []).length ? ck.again.join('・') + ' を、もう一度見て答える' : '画面が変わる。前と後を見て答える') + (openPr && openPr.mergeable === 'CONFLICTING' ? '（PR が base とコンフリクトしています。⋯ から解消を頼めます）' : ''), 'screen', null, [it.issue]);
     }
     // 画面を撮る段が長く動いていない（daemon が shotStale を載せる・#6118）。番が消えたままにならないように出す
     if (s === 'DoD' && !it.hitl && it.shotStale) {

@@ -34,7 +34,7 @@ function world(o = {}) {
 }
 const dataOf = (html) => { const m = html.split('\n').find((l) => l.startsWith('const DATA = ')); return JSON.parse(m.slice('const DATA = '.length, -1)); };
 
-test('EPIC でない Issue でも開き、前の画面とあとの画面が、撮った版を付けて並ぶ。GitHub は読まない', async () => {
+test('EPIC でない Issue でも開き、前の画面とあとの画面が、撮った版を付けて並ぶ。GitHub を読めなくても開き、答える所だけを閉じる', async () => {
     const w = world();
     w.add({ round: 'before', version: 'aaaaaaa', caption: '前' });
     w.add({ version: 'bbbbbbb', caption: 'あと' });
@@ -42,6 +42,7 @@ test('EPIC でない Issue でも開き、前の画面とあとの画面が、�
     assert.strictEqual(r.status, 200);
     const d = dataOf(r.html);
     const p = d.monitor.points.R1;
+    assert.deepStrictEqual([d.monitor.turn.open, d.monitor.turn.code], [false, 'unread']);
     assert.deepStrictEqual([d.points.length, d.points[0].title, p.agreed.version, p.agreed.shots.length, p.now.version, p.now.shots.length], [1, '見出し', 'aaaaaaa', 1, 'bbbbbbb', 1]);
     assert.deepStrictEqual([d.monitor.version, d.monitor.small.reason, d.prNumber], ['bbbbbbb', '1 行を足す', 9]);
     assert.strictEqual(d.previewUrl, previewUrlForBranch('topic/autopilot-7'));
@@ -97,10 +98,9 @@ test('前の画面は、本番の版が変わっても撮り直さない（同�
     assert.strictEqual(shotsIo.listBefore(w.root, 7).length, 3);
 });
 
-test('番: 撮る前は AI、撮ったら人間。答える所は、まだ開けない', () => {
+test('番: 撮る前は AI、撮ったら人間で、答える所が開く', () => {
     const human = answerTurn(itemOf(), {});
-    assert.deepStrictEqual([human.key, human.tone, human.open], ['screen', 'human', false]);
-    assert.match(human.note, /まだ答えを送れません/);
+    assert.deepStrictEqual([human.key, human.tone, human.open], ['screen', 'human', true]);
     const ai = answerTurn(itemOf({ hitl: false, aiStatus: 'Running DoD', screenSort: null }), {});
     assert.deepStrictEqual([ai.key, ai.tone, ai.open], ['shooting', 'ai', false]);
     assert.strictEqual(answerTurn(itemOf({ screenSort: null }), {}).key, 'halted', '手で DoD にしたものは、いままでどおり');

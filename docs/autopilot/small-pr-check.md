@@ -17,7 +17,12 @@ EPIC を作らない小さな PR（develop 宛て）を、AI のレビューの�
 1. レビュー（か直し）が済むと、daemon が 🙋 を付けずに Status=DoD・AI Status=Running DoD にする（`planShot`）。Must が残るもの・相談で止まったものは、いままでどおり Review で人間へ。
 2. AI（`verify`）が、develop のプレビュー（前）と PR のプレビュー（あと）を、同じ手順で撮る。
 3. 撮り終えると、daemon が撮った版を分けのコメントに書き（`recordShot`。撮っているあいだに PR が進んでいたら、撮った絵の版を書く。次に AI の段が動いたときに撮り直す）、DoD のまま 🙋 を付けて人間に渡す。撮れなかった点も、訳を付けて渡す。
-4. 人間が 🙋 を外すと、いままでどおり差し戻し（address-review）になる。直って中身が変わったら 1 から、変わっていなければ撮り直さずに人間へ。
+4. 人間が確認の画面で、見る点ごとに［よい］か［気になる］を答えて送る。
+   - ［気になる］か気づきがある → daemon が答えを PR に書いて 🙋 を外し、`address-review` が同じ PR で直す。1 つずつ返事をして、1 に戻る。
+   - 全部［よい］→ 🙋 は外さない。行は「PR を見る」になり、人間が GitHub で Approve してマージする。
+5. 直ると、daemon が画面を撮り直し（1〜3）、**直った所だけ**をもう一度見せる（下の「もう一度見る点」）。
+
+画面で答えずに、PR に直接書いて 🙋 を外す形も、いままでどおり使える。直って中身が変わったら 1 から、変わっていなければ撮り直さずに人間へ。
 
 ## 決まり
 
@@ -52,7 +57,8 @@ EPIC を作らない小さな PR（develop 宛て）を、AI のレビューの�
 ## 確認の画面
 
 ［画面を見る］で、EPIC の確認と同じ画面（[`screens/release-page.md`](screens/release-page.md)）が開く。違うのは、「合意した絵」の所に**前の画面**が並ぶこと。見る点ごとに、前の画面といまの画面を、撮った版を付けて並べる。
-手元の絵と板だけで作るので、GitHub を読めないあいだも開く。答えを送る所は、まだ無い。
+開いたときに、PR の会話と版を読む。読めないあいだも、手元の絵と daemon の覚えている会話で開く（覚えも無ければ、答える所だけを閉じる）。
+直したあとは、点ごとに**前の画面・直す前・直したあと**の 3 つが並び、人間の言葉と AI の返事が出る。
 
 - **前の画面は、develop のプレビュー（`https://preview.smalruby.app/develop/`）で撮る**。本番のサイトはコンテナから開けず、あとの画面（PR のプレビュー）と同じ stg の API で比べられるため。まだ本番に出ていない develop の変更が写ることがあるので、画面にも「develop のプレビュー」と書く。
 - 前の画面は、本番や develop が進んでも撮り直さない（`bin/release-shots` が、同じ点の別の版を断る）。
@@ -64,9 +70,38 @@ EPIC を作らない小さな PR（develop 宛て）を、AI のレビューの�
 
 置き場は `release-shots/<Issue>/`。あとの画面は `round-1/<版>/`、前の画面は `before/<版>/`。撮り方は `tools/autopilot/prompts/parts/small-pr-screens.md`。
 
+## 答えと、もう一度見る点
+
+書き方・書きかけ・印・送る口は EPIC の確認と同じ（[`screens/release-page.md`](screens/release-page.md)）。違うのは、**答えと返事を Issue でなく PR の会話に置く**こと。判断は `src/screen-check.js` の純粋関数。
+
+- **送れるとき**: 答える点に全部答え、［気になる］には言葉か印がある。前の版の画面からの送信・GitHub を読めないときの送信は断り、書きかけは残る。2 つの画面から送ると、先の 1 つだけが届く。送った答えは取り消せない。
+- **AI の返事**: ［気になる］と気づきの 1 つずつに、直した・直さない（理由）・別の Issue で直す、のどれかを返す（`bin/release-reply`。手順書は `prompts/parts/small-pr-answers.md`）。
+- **もう一度見る点**（`planRound`）:
+
+| 前の答え | そのあとの変更 | 次の回 |
+|---|---|---|
+| ［気になる］ | 何でも（直さなかったときも） | 必ず開く |
+| ［よい］ | 点に関わるファイルが変わった | 開く（「もう一度見る」） |
+| ［よい］ | 関わらない所だけ | ［よい］のまま、たたむ |
+| ［よい］ | 変わったファイルを決められない | 開く |
+
+- **分け直しで点が変わったとき**（`settlePoints`）: ［気になる］の点は、分け直しに無くても残す。3 個を超えたら 3 つめにまとめ、もとの題（`parts`）で前の言葉と絵をつなぐ。点は番号でなく題でつなぐので、worker は前の題を変えない。
+- **全部［よい］のあと**: 関わらない版なら［よい］のまま。PR に直接書いて直させたときの AI の一言は、行に添える。
+
+### 版が変わったとき・終わったとき
+
+| 起きたこと | すること |
+|---|---|
+| 人間の番のあいだに PR の版が進んだ（`watchScreens`） | 手元の git で比べる。点に関わる（決められないときも）なら 🙋 を外して画面を撮り直し、済むまで AI の番。関わらなければ、何もしない |
+| 直している途中にマージされた（`keepWords`） | まだ直っていない言葉を、1 つの新しい Issue にして autopilot に乗せてから閉じる。Issue を作れないときは閉じるのを待ってやり直し、3 回だめなら PR に「残っている」と書いて閉じる |
+| マージせずに閉じた | Issue は作らない |
+| 終わったあとの、古い画面からの［気になる］ | 断る。言葉は残り、［新しい Issue にする］で Issue にできる（`POST /screen-check/new-issue`） |
+| 答えは届いたが、途中で止まった（🙋 を外せなかったなど） | ［続きを送る］が出る。答えは 2 つにならない |
+| 気づきに AI の返事が無いまま、開く点も無く戻ってきた | 「全部よい」にせず、［続きを送る］を出す（気づきが埋もれないように） |
+
 ## 残し方
 
-daemon（`src/screen-sort-io.js` の `recordSort`）が、PR の 1 つのコメント `<!-- autopilot-screen-sort kind=… head=… -->` に書く（2 行目に理由・見る点・いつ本番に出るかの JSON）。
+daemon（`src/screen-sort-io.js` の `recordSort`）が、PR の 1 つのコメント `<!-- autopilot-screen-sort kind=… head=… -->` に書く（2 行目に理由・見る点・いつ本番に出るか・直したことの一言の JSON）。
 これが正で、daemon は PR ごとに覚える（`state.screenSorts`）。再起動のあとは、人間待ちの PR ごとに 1 回だけコメントを読み直す（`attachSorts`。目印が無いことも覚える）。
 
 ## 読み書きする所
@@ -79,12 +114,19 @@ DoD の段（`verify`）を「画面を見る」に使い、状態は増やさ�
 | AI Status（`Running DoD`） | daemon が、画面を撮る段へ移すとき（`planShot`）と着手のときに書き、終わりに消す | `phaseForItem`（DoD + Running DoD + 🙋 なし → `verify`。空なら差し戻しの address-review）・`needsDodHandoff`（撮る前は引き継ぎを書かない）・stalled の復帰（`selectStalledInFlightItems` → `verify`）・stuck の検知・`handOffAiStatusFromIntents` |
 | 🙋（Issue と PR） | 付けるのは daemon（`syncFacesAfterIntents`・`markBlocked`）。外すのは人間（モニターのボタンは daemon が代わりに外す） | `isGateReleased`・`isStuckCandidate`・作業机（`forYouModel`）・`attachHitlAnswered`・`attachSorts`（付いているあいだだけ読む） |
 | 前の画面・あとの画面（`release-shots/<Issue>/`） | verify の worker（`bin/release-shots`）。閉じた Issue のものは `sweepShots` が消す | `screenView`（確認の画面）。EPIC の確認の `listShots` は `before/` を読まない |
+| 答え（PR のコメント `autopilot-release-review round=N`。後ろに、見た点 `autopilot-release-check round=N`） | daemon の `screenReviewOnce`（人間が送ったとき。1 回に 1 つ） | `planRound`（画面・行・番）・`recordSort`（`settlePoints`）・`address-review`（`screenTasks`）・`release-reply`・`keepWords`。EPIC の確認は Issue の会話だけを読むので、ここは読まない |
+| 返事（PR のコメント `autopilot-release-reply round=N`） | `address-review` の worker（`bin/release-reply`） | 確認の画面のやりとり・`planRound`（［続きを送る］を出すか）・`screenTasks`・`keepWords` |
+| 残った言葉を Issue にした印（PR のコメント `autopilot-screen-left issue=N`） | daemon の `keepWords` | `keepWords`（あれば、もう作らない） |
+| 書きかけ（`release-drafts.json`。小さな PR のものには `pr` が付く） | daemon（`POST /release-check/draft`） | 画面・`screenReviewOnce`・`newIssueOnce`。EPIC と同じ 1 つの置き場で、Issue の番号で分かれる |
+| 会話の覚え（`state.screenTalks`）・撮り直しを始めた版（`state.screenShoots`） | daemon（ほかの用で読んだ会話を使い回す） | `refreshTalk`（板の `screenSort.check`）・`watchScreens`（同じ版を 2 度撮り直さない） |
 | 待ち始めた時刻（`state.shotWaits`・板の `shotStale`） | daemon の `attachSorts`（覚えだけ。再起動で数え直す） | 作業机（`humanAction`）・`boardNeeds` の鍵 `shoot#<PR>` |
 | 分けた結果（`autopilot-screen-sort`・`state.screenSorts`・板の `screenSort`） | daemon の `recordSort`（review / address-review のあと）と `recordShot`（verify のあと。撮った版 `shot`） | 次の `recordSort`（前の分け・撮った版）・`planShot`・`applyDodHandoffs`（撮った PR には引き継ぎを書かない）・`attachSorts` → `GET /board` → `deskSort`（作業机の行）。`phaseForItem` は読まない |
 
-- **いつ消えるか**: コメントは PR に残る（消さない）。板の `screenSort` は読み直すたびに作り直し、🙋 が外れる・PR が閉じると出ない。daemon の覚えは再起動で消え、コメントから戻る。
+- **いつ消えるか**: コメントは PR に残る（消さない）。書きかけは、届いたとき・Issue にしたとき・閉じて 30 日で消える。板の `screenSort` は読み直すたびに作り直し、🙋 が外れる・PR が閉じると出ない。daemon の覚えは再起動で消え、コメントから戻る。
 - **別の経路**: 表と EPIC の流れは分けを見せない（作業机の行だけ）。EPIC のリリース確認は、この結果を読まない。
 - **受け入れる振る舞い**: GitHub に書けなかったときは前の分けのまま（ログに残す）。無ければ、分けの行が出ない。
+- **撮り直しても、いまの版の絵が撮れないとき**は、同じ版では 1 回でやめる（daemon を再起動すると数え直す）。
+- **板の読み直しで、GitHub の読み取りは増えない**: 会話は分けを読むときの 1 回を使い回し、版の比べは手元の git で行う。画面を開いたときだけ、3 回読む。
 
 ## License
 

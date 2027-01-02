@@ -7,7 +7,7 @@
  * 見る点は PR の分け（screen-sort.js）のもの。点の番号は分け直すたびに振り直すので、絵は番号でなく題で探す。
  * I/O・時計を持ち込まない（絵は release-shots-io.js、HTTP は screen-view-http.js）。
  */
-const { latestOf, shotTitle } = require('./release-view');
+const { latestOf, shotTitle, pairWith } = require('./release-view');
 const { shortVersion } = require('./release-version');
 
 /** この PR の画面を、AI が撮り終えて人間に渡したか（作業机・番・版の確かめが同じものを見る） */
@@ -28,19 +28,28 @@ function afterSide(title, records) {
     return mine.length ? latestOf(mine) : { shots: [], version: null, why: 'まだ撮れていません（AI が、この点の画面をまだ置いていない）' };
 }
 
+/** 答えたときに見ていた絵（直す前）。点の題（まとめ直した点は、もとの題も）で探し、答えたあとに撮ったものは使わない（#6119） */
+function answeredSide(point, before, records) {
+    if (!before) return null;
+    const titles = [point.title, ...(point.parts || [])].map(shotTitle);
+    const then = records.filter((r) => titles.includes(r.title) && (!before.at || r.takenAt <= before.at));
+    return then.length ? latestOf(then) : { shots: [], version: before.version || null, why: '答えたときの画面は、残っていません' };
+}
+
 /**
  * 見る点ごとの絵と、画面の言葉。
- * @param {{sort:object, item:object, after:object[], before:object[], previewUrl:(string|null)}} p sort は板の screenSort（screen-sort.js の sortView）、
- *   after・before は release-shots-io.js の listShots・listBefore
+ * @param {{sort:object, item:object, after:object[], before:object[], previewUrl:(string|null), points?:object[], talks?:object}} p sort は板の screenSort（screen-sort.js の sortView）、
+ *   after・before は release-shots-io.js の listShots・listBefore、points は前の答えを付けた観点（release-page.js の形）、talks は点ごとのやりとり
  * @returns {{head:(string|null), previewUrl:(string|null), list:object[], points:object, small:object}} list は画面の観点、points は点ごとの絵（src はまだ無い）
  */
-function screenPageData({ sort, item, after, before, previewUrl }) {
+function screenPageData({ sort, item, after, before, previewUrl, points: asked, talks = {} }) {
     const pr = (item.prs || []).find((x) => x.number === sort.pr) || {};
     const list = (sort.points || []).map((p, i) => ({ id: `R${i + 1}`, title: p.title, open: '', do: '', ok: '', source: '', agreed: '', look: '', rest: '', files: p.files || [] }));
     const points = {};
-    for (const p of list) {
+    for (const p of asked || list) {
         const look = (side) => ({ ...side, look: side.shots.length ? '' : p.title });
-        points[p.id] = { chip: '', fixed: false, unchanged: false, talk: [], before: null, agreed: look(beforeSide(p.title, before)), now: look(afterSide(p.title, after)) };
+        const pair = pairWith(p, afterSide(p.title, after), Number.isInteger(p.carriedFrom) ? null : answeredSide(p, p.before, after), talks[p.id]);
+        points[p.id] = { ...pair, agreed: look(beforeSide(p.title, before)), now: look(pair.now) };
     }
     return { head: shortVersion(pr.head) || sort.shot || null, previewUrl, list, points, small: { side: '前の画面', reason: sort.reason, when: sort.when } };
 }

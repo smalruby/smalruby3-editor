@@ -32,7 +32,7 @@ AI に読ませる文がどこにあり、いつ読まれ、どれだけトー�
 | `decompose` | EPIC を子に分ける | `ask-human` |
 | `implement` | TDD で実装し、Draft PR を作る | `ask-human`・`workflow-files` |
 | `review` | 敵対的レビューと直し | `ask-human`・`screen-sort` |
-| `address-review` | 人間の指示・Must・落ちた CI に対応する | `ask-human`・`learnings-reason`・`screen-sort` |
+| `address-review` | 人間の指示・Must・落ちた CI に対応する | `ask-human`・`learnings-reason`・`screen-sort`・`small-pr-answers` |
 | `verify` | DoD を画面で確かめる。「人間が先に見る」小さな PR は、前とあとの画面を撮る | `ask-human`・`small-pr-screens` |
 | `resolve-conflict` | コンフリクトと取りこみの CI を直す | — |
 | `release-check` | EPIC のリリース確認 | 段ごとに `release-check-collect` / `-verify` / `-result` |
@@ -46,6 +46,7 @@ AI に読ませる文がどこにあり、いつ読まれ、どれだけトー�
 | `workflow-files` | push が `route=refused` で断られた |
 | `learnings-reason` | PR のコメントに `autopilot-learnings-reason-request` の目印がある |
 | `screen-sort` | develop 宛ての PR（`AUTOPILOT_EPIC_FLOW` が `1` でない）の結果を書く前 |
+| `small-pr-answers` | develop 宛ての PR のコメントに `autopilot-release-review` の目印がある（address-review） |
 | `small-pr-screens` | `verify` の手順 2 で `"shoot":true` と出た |
 | `release-check-*` | リリース確認の段が決まった |
 

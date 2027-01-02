@@ -106,19 +106,31 @@ async function sendReleaseView(issue, m) {
   if (relSending) return;
   relSending = true;
   let answered = false;
+  let stale = false; // 前の版の画面から送った（小さな PR・#6119）。断った文は知らせに出し、新しい絵で作り直す
   const reply = (r) => { answered = true; if (relViewIssue === issue) { if (r.turn) relPageTurn = r.turn; tellReleaseView(Object.assign({ type: 'autopilot:sent' }, r)); } };
   try {
     // ［続きを送る］は、もう届いている答えで進むので、保存できない言葉があっても止めない
     if (!(await flushReleaseDraft(issue)) && m.type !== 'autopilot:resume') { reply({ ok: false, message: '送りませんでした。' + relSaveError }); return; }
     await runOp({ op: 'release-check/review', issue, body: m.type === 'autopilot:resume' ? { issue, round: m.round, resume: true } : { issue, round: m.round, seen: m.seen },
-      ok: () => '#' + issue + ' の答えが AI に届きました', err: () => null,
+      ok: (j) => '#' + issue + (j && j.allOk ? ' の答えが届きました。PR で Approve してマージできます' : ' の答えが AI に届きました'), err: (m, e) => (e && e.body && e.body.reload ? m : null),
       onOk: (j) => reply({ ok: true, turn: j.turn }),
-      onErr: (e) => { const b = (e && e.body) || {}; reply({ ok: false, turn: b.turn, answers: b.answers, version: b.version, change: b.change, message: e && e.status ? e.message : 'autopilot とつながりません。送れたか分かりません。もう一度押しても、二重には書きません。' }); } });
+      onErr: (e) => { const b = (e && e.body) || {}; stale = Boolean(b.reload); reply({ ok: false, turn: b.turn, answers: b.answers, version: b.version, change: b.change, message: e && e.status ? e.message : 'autopilot とつながりません。送れたか分かりません。もう一度押しても、二重には書きません。' }); } });
   } finally {
     relSending = false;
     if (!answered) reply({ ok: false, message: 'いま、ほかの所から送っています。少し待ってください。' });
   }
+  if (stale && relViewIssue === issue) loadReleaseView(issue);
   refresh();
+}
+// 終わったあとに残った書きかけを、新しい Issue にする（小さな PR・#6119）
+async function makeIssueFromWords(issue, words) {
+  // 先に保存しきる。あとから保存が届くと、作ったあとに書きかけが戻る
+  await flushReleaseDraft(issue);
+  let done = { ok: false, message: 'いま、ほかの所から送っています。少し待ってください。' };
+  await runOp({ op: 'screen-check/new-issue', issue, body: { issue, words }, ok: (j) => '#' + j.number + ' を作りました', err: () => null,
+    onOk: (j) => { done = { ok: true, number: j.number, url: j.url }; delete relDrafts[issue]; },
+    onErr: (e) => { done = { ok: false, message: e && e.status ? e.message : 'autopilot とつながりません。作れたか分かりません。もう一度押しても、二重には作りません。' }; } });
+  if (relViewIssue === issue) tellReleaseView(Object.assign({ type: 'autopilot:newissue-done' }, done));
 }
 function showReleaseTurn(turn) {
   if (relPageTurn && JSON.stringify([relPageTurn.key, relPageTurn.open, relPageTurn.note]) === JSON.stringify([turn.key, turn.open, turn.note])) return;
@@ -265,6 +277,7 @@ function releaseViewMessage(ev) {
   } else if (m.type === 'autopilot:check') checkReleaseApprove(issue);
   else if (m.type === 'autopilot:github') openMergePr(issue).then((x) => { noteMergeCheck(issue, x.result); tellApprove(issue, x.result, x.blocked); });
   else if (m.type === 'autopilot:notyet') sendNotYet(issue, m);
+  else if (m.type === 'autopilot:newissue' && typeof m.words === 'string') makeIssueFromWords(issue, m.words);
   else if (m.type === 'autopilot:send' || m.type === 'autopilot:resume') sendReleaseView(issue, m);
 }
 `;
