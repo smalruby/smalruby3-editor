@@ -602,3 +602,4 @@ function drawTalk() {
     }
     for (const f of talkFills) f();
 }
+window.addEventListener('resize', drawTalk); // 向きを替えると 1 行に入る字の数が替わるので、欄の高さを数えなおす
