@@ -268,10 +268,10 @@ function mergeWindow(answer) {
     const src = scriptOf(MONITOR_HTML);
     const cut = (name) => { const i = src.indexOf('async function ' + name + '('); assert.ok(i > 0, name); return src.slice(i, src.indexOf('\n}\n', i) + 3); };
     const tab = { closed: 0, location: {}, document: { body: {} }, close() { this.closed++; } };
-    const ctx = vm.createContext({ tab, ops: [], opened: 0 });
+    const ctx = vm.createContext({ tab, ops: [], queries: [], opened: 0 });
     vm.runInContext(['const window = { open: () => { opened++; return tab; } }; function safeHref(u) { return /^https:/.test(u) ? u : "#"; }',
-        'async function runOp(o) { ops.push(o.op); const a = ' + JSON.stringify(answer) + '; if (!a) return null; if (a.ok) o.onOk(a); else o.onErr({ status: 409, body: a, message: "raw" }); }',
-        cut('askMergeCheck'), cut('openMergePr'), 'this.go = () => openMergePr(7);'].join('\n'), ctx);
+        'async function runOp(o) { ops.push(o.op); queries.push(o.query); const a = ' + JSON.stringify(answer) + '; if (!a) return null; if (a.ok) o.onOk(a); else o.onErr({ status: 409, body: a, message: "raw" }); }',
+        cut('askMergeCheck'), cut('openMergePr'), cut('checkReleaseApprove'), 'let relCheckTimer, relViewIssue = 7; const document = { hidden: false }; const seenOnGithub = () => false; const findItem = () => null; const tellApprove = () => {}; function clearTimeout() {}', 'this.go = () => openMergePr(7); this.auto = () => checkReleaseApprove(7);'].join('\n'), ctx);
     return ctx;
 }
 test('GitHub を開く: 確かめが通ったときだけ、先に開いたタブが PR に移る。通らなければタブを閉じて理由を返す（B10）', async () => {
@@ -287,6 +287,12 @@ test('GitHub を開く: 確かめが通ったときだけ、先に開いたタ�
     const blocked = mergeWindow({ ok: true, url: 'https://github.com/o/r/pull/9' });
     blocked.tab = null;
     assert.strictEqual((await blocked.go()).blocked, true);
+});
+test('画面を開いているあいだの自動の確かめだけが、自動の印を付けて頼む（#6214）', async () => {
+    const w = mergeWindow({ ok: true, url: 'https://github.com/o/r/pull/9' });
+    await w.auto();
+    await w.go();
+    assert.strictEqual(JSON.stringify(w.queries), '[{"issue":7,"auto":1},{"issue":7}]');
 });
 test('確かめのボタンは無い。作業机の行も、押したその場で確かめて開く（B10 の「消えるもの」）', () => {
     for (const t of ['🔄 もう一度確かめる', 'inbox-merge-open"']) assert.ok(!MONITOR_HTML.includes(t), t);

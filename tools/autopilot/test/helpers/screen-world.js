@@ -75,6 +75,8 @@ function world() {
     /** 全部［よい］と答えて「認める」にする */
     w.approve = async () => { await w.board(); const r = await w.send({ R1: ok, R2: ok }); assert.strictEqual(r.body.turn.key, 'approve', JSON.stringify(r.body)); return w.board(); };
     w.check = () => releaseMergeCheckOnce(w.ctx, 7, w.deps);
+    /** 画面を開いているあいだの、自動の確かめ */
+    w.auto = () => releaseMergeCheckOnce(w.ctx, 7, w.deps, { auto: true });
     w.notYet = (reason, version = w.head.slice(0, 7), round = 2) => releaseReviewOnce(w.ctx, { issue: 7, round, notYet: { reason, version } }, w.deps);
     w.reply = (round, input) => { const r = addReply(w.comments, round, input, w.clock += 1000); assert.ok(r.ok, r.error); w.upsert(r.body, (c) => c.body.startsWith(`<!-- autopilot-release-reply round=${round}`)); };
     /** AI が直して push し、画面を撮り直して、人間の番に戻した */

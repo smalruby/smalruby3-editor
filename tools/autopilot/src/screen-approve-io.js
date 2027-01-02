@@ -20,8 +20,13 @@ const s = require('./screen-approve');
 const boardAt = (state) => (state.board && state.board.updatedAt) || 0;
 const rowOf = (state, issue) => ((state.board && state.board.items) || []).find((x) => x && x.issue === issue) || null;
 
-/** PR の会話・Issue・PR を読み、いまの番と版を決め直す。「認める」の番でなければ stop を返す */
-async function settle(ctx, issue, io, deps, readPr) {
+const NOT_ANSWERED = 'まだ、画面の確認に答えていません。';
+
+/**
+ * PR の会話・Issue・PR を読み、いまの番と版を決め直す。「認める」の番でなければ stop を返す。
+ * @param {string|null} again 行の版だけが古いときに、もう一度押すと起きること（#6214）。null は自動の確かめで、人間が押すものが無いので、行を新しくして続ける
+ */
+async function settle(ctx, issue, io, deps, readPr, again) {
     const { cfg, state } = ctx;
     const pr = sc.prOf(state, issue);
     const token = await io.readToken();
@@ -33,7 +38,7 @@ async function settle(ctx, issue, io, deps, readPr) {
     const item = rowOf(state, issue);
     const sort = item && item.screenSort;
     const now = turnFor(state, issue);
-    if (now.key !== 'approve' || !sort) return { stop: { code: 'not-approve', turn: now, message: now.note } };
+    if (now.key !== 'approve' || !sort) return { stop: { code: 'not-approve', turn: now, message: now.note || await sc.reopenedText(ctx, issue, pull.headSha, deps) || NOT_ANSWERED } };
     if (!(meta.labels || []).includes(HITL_LABEL)) {
         return { stop: { code: 'ai-turn', turn: { ...answerTurn({ ...item, hitl: false }, {}), boardAt: boardAt(state) }, message: 'GitHub で 🙋 がもう外れていて、AI の番になっています。' } };
     }
@@ -52,11 +57,11 @@ async function settle(ctx, issue, io, deps, readPr) {
     const plan = await sc.planFor(cfg, comments, sort.points, head, deps);
     item.screenSort = { ...sort, check: checkView(plan, sort) };
     const turn = turnFor(state, issue);
-    if (plan.state !== 'ok') return { stop: { code: 'not-approve', turn, message: turn.note || '見る点が新しくなっています。確認の画面を開いて、答えてください。' } };
+    if (plan.state !== 'ok') return { stop: { code: 'not-approve', turn, message: turn.note || await sc.reopenedText(ctx, issue, head, deps) || '見る点が新しくなっています。確認の画面を開いて、答えてください。' } };
     if (row.head && !sameVersion(row.head, head)) {
-        const message = `${changed(row.head)}行を新しくしました。もう一度押すと開きます。`;
+        const message = `${changed(row.head)}行を新しくしました。${again}`;
         row.head = head;
-        return { stop: { code: 'version-changed', turn, message, version: shortVersion(head) } };
+        if (again) return { stop: { code: 'version-changed', turn, message, version: shortVersion(head), again: true } };
     }
     return { pr, head, pull, comments, meta, item: rowOf(state, issue), plan, turn };
 }
@@ -66,15 +71,16 @@ async function settle(ctx, issue, io, deps, readPr) {
  * @param {object} ctx { cfg, state, log, fixScreen?, afterRelease? }
  * @param {number} issue
  * @param {object} [deps] I/O の差し替え
- * @returns {Promise<{status:number, body:object}>} release-check-http.js の mergeCheck と同じ形
+ * @param {{auto?:boolean}} [o] auto は、画面を開いているあいだの自動の確かめ
+ * @returns {Promise<{status:number, body:object}>} release-check-http.js の mergeCheck と同じ形。`again` は、行を新しくしただけなので、もう一度確かめれば進むか
  */
-async function screenMergeCheck(ctx, issue, deps = {}) {
+async function screenMergeCheck(ctx, issue, deps = {}, { auto = false } = {}) {
     const http = require('./release-check-http'); // 読み込みが循環するので、ここで読む
     const { cfg, state } = ctx;
     const io = { ...http.defaultIo(), ...deps };
     const no = (code, message, turn, more) => { ctx.log(`#${issue}: screen merge check refused (${code})`); return { status: 409, body: { error: `refused: ${code}`, code, issue, notNow: true, message, turn, ...more } }; };
     const turn = turnFor(state, issue);
-    if (turn.key !== 'approve') return no('not-approve', turn.note || 'まだ、画面の確認に答えていません。', turn);
+    if (turn.key !== 'approve') return no('not-approve', turn.note || await sc.reopenedText(ctx, issue, null, deps) || NOT_ANSWERED, turn);
     if (http.inFlight.has(issue)) return no('in-flight', 'いま、ほかの操作を送っています。終わるまで待ってください', turn);
     http.inFlight.add(issue);
     try {
@@ -82,8 +88,8 @@ async function screenMergeCheck(ctx, issue, deps = {}) {
         const at = await settle(ctx, issue, io, deps, async (pr, token) => {
             facts = await io.getEpicMergeFacts(cfg.repo, pr, token);
             return { headSha: facts.headRefOid, merged: facts.state === 'MERGED', closed: facts.state === 'CLOSED' };
-        });
-        if (at.stop) return no(at.stop.code, at.stop.message, at.stop.turn, { version: at.stop.version });
+        }, auto ? null : 'もう一度押すと開きます。');
+        if (at.stop) return no(at.stop.code, at.stop.message, at.stop.turn, { version: at.stop.version, ...(at.stop.again ? { again: true } : {}) });
         const { pr, head, item } = at;
         const words = a.approveWords({ pr, head, labels: facts.labels || [], files: facts.files });
         const version = shortVersion(head);
@@ -122,12 +128,12 @@ async function screenNotYet(ctx, body, deps = {}) {
     // 自動の確かめの途中なら、終わるのを待って進む（EPIC の D41 と同じ）
     while (http.checking.has(issue)) await http.checking.get(issue).catch(() => {});
     turn = turnFor(state, issue);
-    if (turn.key !== 'approve') return refuse(turn.code || 'not-approve', `送りませんでした。${turn.note || 'いまは、画面の確認に答える番です。'}${kept}`);
+    if (turn.key !== 'approve') return refuse(turn.code || 'not-approve', `送りませんでした。${turn.note || await sc.reopenedText(ctx, issue, null, deps) || 'いまは、画面の確認に答える番です。'}${kept}`);
     if (http.inFlight.has(issue)) return refuse('in-flight', `いま、ほかの操作を送っています。終わるまで待ってください。${kept}`);
     http.inFlight.add(issue);
     try {
         let at;
-        try { at = await settle(ctx, issue, io, deps, (pr, token) => io.getPrInfo(cfg.repo, pr, token)); } catch (e) { return broken(e, `いま GitHub を読めないので、送りませんでした。${kept}少し待ってから、もう一度押してください。`); }
+        try { at = await settle(ctx, issue, io, deps, (pr, token) => io.getPrInfo(cfg.repo, pr, token), 'もう一度押すと、AI に届きます。'); } catch (e) { return broken(e, `いま GitHub を読めないので、送りませんでした。${kept}少し待ってから、もう一度押してください。`); }
         if (at.stop) { turn = at.stop.turn; return refuse(at.stop.code, `送りませんでした。${at.stop.message}${kept}`, { version: at.stop.version }); }
         const { pr, head, comments, meta, plan, item } = at;
         turn = at.turn;

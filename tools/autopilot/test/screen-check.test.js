@@ -105,6 +105,22 @@ test('前の版を見て送ったものは断り、関わる点があれば AI �
     assert.strictEqual((await w.send({ R1: ok, R2: ng('い') }, '', { page, quiet: true })).body.code, 'version-changed', '撮り直す前の画面から');
 });
 
+test('AI がコンフリクトを解消している途中に答えを送ったときも、何から何へ変わった版かを書く（#6214）', async () => {
+    for (const late of [false, true]) {
+        const w = world();
+        await w.board();
+        const before = await w.page();
+        w.state.running.set(7, { phase: 'resolve-conflict' });
+        w.head = V('c');
+        w.diff['b>c'] = own(A);
+        // 解消した版が届いたあとで開いた画面は、もういまの版を持っている
+        const page = late ? await w.page() : before;
+        const r = await w.send({ R1: ok, R2: ng('い') }, '', { page });
+        assert.strictEqual(r.body.message, '送りませんでした。版が変わりました（bbbbbbb → ccccccc）。AI がコンフリクトを解消しているところです。終わるまで待ってください。書いたものは残っています。');
+        assert.deepStrictEqual([r.body.code, w.intents, draftOf(w.state, 7).results.R2.note], ['version-changed', [], 'い']);
+    }
+});
+
 test('人間の番のあいだの版: 関わらなければそのまま・関われば撮り直す・決められなければ全部。同じ版で 2 度は撮らない', async () => {
     const w = world();
     await w.board();
