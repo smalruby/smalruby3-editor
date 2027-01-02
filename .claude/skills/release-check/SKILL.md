@@ -113,7 +113,8 @@ autopilot が EPIC を Release Check にし、観点のコメント（`<!-- auto
 | 人間に頼む前・途中でやめる | `tools/autopilot/bin/epic-turn <EPIC> done` |
 
 - **`done` を付け忘れると、人間に答えるボタンが出ない。** 2 時間より長く続けるときは、同じ印を付け直す（付け直さないと「止まっているかもしれません」と出る）。
-- 全部 OK のあとで `fixing` を付けると、確かめ直すまでモニターからマージへ進めない。
+- 全部 OK のあとで `fixing` を付けると、確かめ直すまでモニターからマージへ進めない。付けずに直しを push すると、daemon が版の違いを見て、
+  関わる観点があれば受け入れ確認に戻す（無ければ、CI が通るまで［GitHub を開く］を押せない）。
 - autopilot の worker の AI の回では付けない（daemon が、動いている worker を知っている）。
 
 ### NG が出たら、その場で直す（人間の回）
@@ -304,7 +305,7 @@ autopilot が EPIC を Release Check にし、観点のコメント（`<!-- auto
      断られた理由（`error` の文）を添える。
 5. 人間に報告する。渡せたときは「答えを AI に渡しました」と書き、次の人間の操作を添える:
    全部 OK なら、release-check の worker が確かめ、daemon が topic → develop の PR の draft を外す。AI は結果のコメント
-   （`autopilot-release-result` の `allOk=1`）と、PR が draft でないことを確かめてから、人間に GitHub での Approve とマージを頼む
+   （`autopilot-release-result` の `allOk=1`）と、PR が draft でないことを確かめてから、人間に、モニターの確認の画面の「認める」から GitHub を開いて Approve とマージをするよう頼む
    （マージの時間は問わない。本番へ出す時間はデプロイの側が守る。頼むときはリリースの分類を添える・
    `.claude/rules/merge-and-release.md` の「リリースの分類」）。NG があれば、worker が直しの sub-issue を作るのを待つ。
    Issue の番号・短い題名・PR の番号・GitHub の URL をそろえる（`.claude/rules/communication.md`）。

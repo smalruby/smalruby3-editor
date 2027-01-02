@@ -276,6 +276,7 @@ daemon の `GET /`（既定 `http://localhost:8787/`）は、人間と同意し�
 | `tools/autopilot/src/epic-verify.js`・`tools/autopilot/bin/epic-verify` | 合意した受け入れ基準を試作で検証する道具と、結果の無い EPIC を分解の前で止める検査（手順は `.claude/skills/epic-design/verify.md`） |
 | `tools/autopilot/src/epic-story.js`・`tools/autopilot/bin/epic-story` | EPIC の本文のストーリーの検査・書き込みと、子からたどれるかの確かめ（[`epic-story.md`](epic-story.md)） |
 | `tools/autopilot/src/release-page.js` | リリース確認の確認ページ（artifact）のデータの下書き・描画・答えの読み取り・URL の状態（純粋） |
+| `tools/autopilot/src/release-approve.js`・`release-approve-io.js`・`release-left.js`・`tools/autopilot/bin/release-plan` | 「認める」と［まだ出さない］（#6080）。判断（純粋）・版合わせと理由の受け口・残った気になる所をフォローアップへ移す・代わりの案を書く道具 |
 | `tools/autopilot/src/release-view.js`・`release-view-http.js`・`release-shots-io.js`・`monitor-release-view.js`・`tools/autopilot/bin/release-shots` | モニターの中で開く確認の画面（合意した絵といまの画面を並べる・#6075）。判断（純粋）・HTTP の口・絵の置き場・窓の見た目・撮った画面を置く道具 |
 | `tools/autopilot/src/release-marks.js` | 確認の画面で絵に付けた印の検査・場所の言葉・コメントの行（純粋） |
 | `tools/autopilot/src/release-version.js`・`release-version-io.js`・`bin/release-related` | 確認のあいだに版が変わったとき、どの観点を見直すか（純粋）・git での比べと、見た版の覚え・手順書から使う道具 |

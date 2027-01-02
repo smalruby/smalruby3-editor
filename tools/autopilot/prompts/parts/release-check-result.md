@@ -199,7 +199,7 @@
    - **人間の回で全部 OK**（作るものが無い）→ topic → develop の PR の本文を更新する（入っている sub-issue・確認の結果・プレビュー）。
      ただし本文の 1 行目が `<!-- autopilot-epic-pr ` で始まる PR（daemon が作った PR）の本文は daemon だけが書くので、
      本文は変えず、確認の結果を PR のコメントに書く。
-     draft は外さない・マージしない。トラッカーに「develop へのマージは、モニターの『GitHub で Approve してマージする』で確かめてから、
+     draft は外さない・マージしない。トラッカーに「develop へのマージは、モニターの確認の画面の『認める』から GitHub を開き（版と CI は自動で確かめる）、
      人間が GitHub で Approve してマージする。マージされたら autopilot が EPIC を Close にして閉じる」と書いて人間に返す:
      `{"signal":"done","hitl":true,"nextAiStatus":"Release Check","allOk":true,"pr":<PR>,"headSha":"<SHA>","round":N, ...}`
      （`allOk` / `pr` / `headSha` は 5. の目印と同じ値。daemon がモニターの主ボタンを「GitHub で Approve してマージする」にする。PR が無ければ

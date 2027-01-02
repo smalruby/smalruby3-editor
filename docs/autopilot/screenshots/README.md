@@ -22,6 +22,8 @@ autopilot モニタ（`tools/autopilot/src/monitor.js` の Web UI）の動作イ
 | `monitor-desk-empty.png` | 作業机に、人間がすることが無いとき（#6028） |
 | `monitor-desk-blocked.png` | 返事を待って止まっている worker が「次の 1 件」の上に出たとき（#6028） |
 | `monitor-fix-instruction-light.png` / `monitor-fix-instruction-dark.png` | 「AI に直してもらう」のダイアログ。PR のいちばん新しい round の bot の指摘を整形して見せ、下のコメント欄に直してほしいことを書いて送る（空では送れない）（#2415） |
+| `release-view-approve-light.png` / `release-view-approve-dark.png` / `release-view-approve-phone.png` | 確認の画面の「認める」。ダークとスマホの幅は、代わりの案が返ったところ（#6080） |
+| `release-view-approve-refused-light.png` / `release-view-approve-plan-light.png` / `release-view-approve-done-light.png` | まだ押せないとき・代わりの案・本番に出たあと（書きかけを写せる）（#6080） |
 | `monitor-release-check-row-light.png` / `monitor-release-check-row-dark.png` | 「作業机」のリリース確認の行。札「リリース確認」、プレビューへのリンク、「確認の結果を書く」ボタン（#2430） |
 | `monitor-release-check-dialog-light.png` / `monitor-release-check-dialog-dark.png` | 「確認の結果を書く」のダイアログ。観点（R1, R2, …）ごとに OK / NG とメモ、全体のコメントを書いて送る（#2430） |
 | `monitor-for-you-conflict-light.png` / `monitor-for-you-conflict-dark.png` | 「作業机」で、Review の PR が base とコンフリクトしている行。主ボタンは「コンフリクトを解消してもらう」（`POST /resolve-conflict`）（#2524） |

@@ -76,8 +76,17 @@ function approveTalk(comments, round) {
     });
 }
 
+/** 版が変わって書き直した、全部 OK の結果か（「認める」は始めから） */
+function isNewVersion(c, { round, head }) {
+    if (!isAutopilotMarkerComment(c)) return false;
+    const r = require('./release-check').parseReleaseResultMarker(c.body);
+    return Boolean(r && r.allOk && r.round === round && r.head && !sameVersion(r.head, head));
+}
+
+const isPlan = (c, round, n) => { const x = parseOne(c); return Boolean(x && x.kind === 'plan' && x.round === round && x.n === n); };
+
 /**
- * まだ案を返していない理由。そのあとで受け入れ確認に戻したものには、案を書かない（D32）。
+ * まだ案を返していない理由。そのあとで受け入れ確認に戻したもの・版が変わって始めからにしたものには、案を書かない（D32）。
  * @param {object[]} comments
  * @param {number} round
  * @returns {{round:number, n:number, head:string}|null}
@@ -90,7 +99,7 @@ function pendingAsk(comments, round) {
     for (const c of comments) {
         const x = parseOne(c);
         if (x && x.kind === 'notyet' && x.round === round && x.n === last.n) { asked = true; reopened = false; }
-        if (asked && isReopen(c, round)) reopened = true;
+        if (asked && (isReopen(c, round) || isNewVersion(c, { round, head: last.head }))) reopened = true;
     }
     return reopened ? null : { round, n: last.n, head: last.head };
 }
@@ -156,4 +165,4 @@ function cleanAsk(body) {
     return { ok: true, issue, round, reason, version: shortVersion(notYet.version) };
 }
 
-module.exports = { REASON_MAX, askComment, planComment, reopenComment, approveTalk, pendingAsk, isReopen, approveWords, approveOf, cleanAsk };
+module.exports = { REASON_MAX, askComment, planComment, reopenComment, approveTalk, pendingAsk, isPlan, isReopen, approveWords, approveOf, cleanAsk };
