@@ -388,3 +388,13 @@ test('書いた欄を置けなかったら、このブラウザにだけある�
     assert.match(p.el('talkready').textContent, /このブラウザにだけ残しています/);
     assert.match(p.store['autopilot:talkFields'], /先生/);
 });
+
+test('「前に話したこと」で新しい中身を読んだら、開いている話もすぐ描き直す（#6329）', async () => {
+    const p = page({ fetch: async () => res({ talks: [talk({ text: '新しい中身', rev: 3, seq: 5 })] }) });
+    p.set([talk()]);
+    p.open(ID);
+    assert.ok(!p.body().includes('新しい中身'));
+    await p.log();
+    assert.match(p.body(), /新しい中身/);
+    assert.strictEqual(p.get(ID).rev, 3);
+});

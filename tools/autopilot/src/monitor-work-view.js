@@ -249,7 +249,7 @@ async function loadWork() {
   if (r) {
     wkLoaded = true;
     if (r.place.issue !== wkPlace.issue) wkMoveBox(r.place); else wkPlace = r.place;
-    wkTalks = r.talks.map((t) => { const mine = wkTalks.find((x) => x.id === t.id); return mine && tkSeq(mine) > tkSeq(t) ? mine : t; });
+    wkTalks = takeTalks(r.talks);
   }
   renderWork();
 }
