@@ -854,3 +854,72 @@ for (const [how, words] of [['ほかで答えずみ', /ほかで答えずみで�
         assert.equal(how === '質問が替わった' ? p.area() : p.find('p', '急がない').textContent, '急がない', '書いた言葉は残る');
     });
 }
+
+// ---- iPhone で質問を開いたまま、Mac で答える（#6237）。数・ボタン・送る中身は、いま出ているものと同じ ----
+/** 選ぶ質問 2 つと、言葉だけの質問 1 つを開いた iPhone。mac(...) は Mac で書いて、iPhone が読み直すまで */
+async function both() {
+    const s = await start();
+    const { clock, mon, p } = s;
+    mon.store.setQuestions(5, { phase: 'implement', round: 2, questions: [QS[0], { ...QS[0], id: 'q2' }, { id: 'q3', text: 'ほかに', options: [] }] });
+    await p.poll();
+    await p.press('答える');
+    const save = async (...answers) => {
+        clock.now += MIN;
+        const r = await mon.post({ issue: 5, round: 2, proceed: false, answers: answers.map(([q, key, note]) => ({ q, key, note, age: 0 })) });
+        assert.equal(r.status, 200);
+    };
+    return {
+        ...s, save, mac: async (...answers) => { await save(...answers); await p.poll(); },
+        left: () => [Number((/あと (\d+) つの質問/.exec(p.text()) || [0, 0])[1]), p.find('button', '答えて、先へ進める').disabled],
+        sent: () => mon.doors.filter(([door, , proceed]) => door === 'POST /answer' && proceed).length,
+    };
+}
+
+test('D21: Mac で全部答えると、iPhone の「あと N つ」が消え、そのまま送れて 1 回だけ届く', async () => {
+    const { mon, p, mac, left, sent } = await both();
+    assert.deepEqual(left(), [3, true]);
+    await mac(['q1', 'a', null], ['q2', 'b', null], ['q3', null, 'Mac の言葉']);
+    assert.deepEqual([p.chosen(), left()], [['案A', '案B'], [0, false]]);
+    await p.press('答えて、先へ進める');
+    await p.poll();
+    assert.deepEqual([mon.got, sent()], [[[5, 2, 'a', null]], 1]);
+    assert.match(p.text(), /答えを受け取りました/);
+});
+
+test('D21: Mac で 1 つだけ選ぶ・言葉だけを書く・消すと、iPhone の残りの数もそのとおりに変わる', async () => {
+    const { p, mac, left } = await both();
+    await mac(['q1', 'a', null]);
+    assert.deepEqual(left(), [2, true]);
+    await mac(['q3', null, 'Mac の言葉']);
+    assert.deepEqual(left(), [1, true]);
+    await mac(['q3', null, null]);
+    assert.deepEqual([p.chosen(), left()], [['案A'], [2, true]]);
+});
+
+test('J7: Mac で選んだ質問に、iPhone で言葉だけを足しても、Mac で選んだものは消えない', async () => {
+    const { mon, p, mac, left } = await both();
+    await mac(['q1', 'b', null]);
+    await p.type('iPhone で足した');
+    await p.later();
+    assert.deepEqual(mon.store.list()[0].answers.map((a) => [a.q, a.key, a.note]), [['q1', 'b', 'iPhone で足した']]);
+    assert.deepEqual([p.chosen(), left()], [['案B'], [2, true]]);
+});
+
+test('D27: 書いている途中の言葉は、Mac で書かれても消えない。まだ出ていない Mac の答えがあれば、送らずに見せる', async () => {
+    const { clock, mon, p, mac, save, left, sent } = await both();
+    await save(['q1', null, 'Mac が先に書いた']);
+    clock.now += MIN;
+    await p.type('書いている途中');
+    await mac(['q2', 'a', null], ['q3', null, 'Mac の言葉']);
+    assert.deepEqual([p.area(), p.chosen(), left()], ['書いている途中', ['案A'], [1, true]]);
+    await p.press('案B');
+    await p.later();
+    assert.deepEqual(left(), [0, false]);
+    await save(['q2', 'b', null]); // iPhone は、まだ読み直していない
+    await p.press('答えて、先へ進める');
+    assert.deepEqual([mon.got.length, sent()], [0, 1]);
+    assert.match(p.text(), /まだ送っていません/);
+    assert.deepEqual([p.chosen(), left()], [['案B', '案B'], [0, false]]);
+    await p.press('答えて、先へ進める');
+    assert.equal(mon.got.length, 1);
+});

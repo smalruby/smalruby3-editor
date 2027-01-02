@@ -432,6 +432,8 @@ function tellKept(entry) {
 let fillAsk = () => {}; // いまの書きかけを、欄に出し直す（欄は作り直さない。打っている途中のフォーカスを外さない）
 function drawAsk(renewed) {
     const entry = asked;
+    // 板を読み直すと asked は新しくなる。数える・書く・送るときは、欄に出ているのと同じ、いまの中身を使う（Mac で答えた分が入る）
+    const current = () => (asked && asked.issue === entry.issue && asked.round === entry.round ? asked : entry);
     const draft = draftOf(entry);
     const fields = [];
     say(askTitle(entry), online);
@@ -449,13 +451,13 @@ function drawAsk(renewed) {
         top('ask-off', offWords(), online),
         top('ask-new', `質問が新しくなりました。前の答えは送っていません。${draftWords(draft).length ? '書いた言葉は、下に残しました。' : ''}`, !renew),
     ];
-    const go = button('main', '答えて、先へ進める', () => sendAnswer(entry));
+    const go = button('main', '答えて、先へ進める', () => sendAnswer(current()));
     const rest = make('p', 'sub');
     rest.id = 'ask-left';
     rest.setAttribute('role', 'status');
     const check = () => {
-        const long = tooLong(draftOf(entry));
-        const { ok, left } = answerOf(entry);
+        const long = tooLong(draftOf(current()));
+        const { ok, left } = answerOf(current());
         go.disabled = sending.has(entry.issue) || long || !ok;
         $('ask-long').hidden = !long;
         const words = left ? `あと ${left} つの質問に答えると、送れます` : '';
@@ -471,7 +473,7 @@ function drawAsk(renewed) {
         options.setAttribute('aria-label', q.text);
         for (const o of q.options || []) {
             const b = button('op', answerLabel(q, o), () => {
-                writeDown(entry, q.id, { key: o.key });
+                writeDown(current(), q.id, { key: o.key });
                 fillAsk();
             });
             fields.push((items) => b.setAttribute('aria-pressed', String(Boolean(items[q.id]) && items[q.id].key === o.key)));
@@ -487,7 +489,7 @@ function drawAsk(renewed) {
             const words = (items[q.id] && items[q.id].note) || '';
             if (t.value !== words) t.value = words;
         });
-        t.addEventListener('input', () => { writeDown(entry, q.id, { note: t.value }); check(); });
+        t.addEventListener('input', () => { writeDown(current(), q.id, { note: t.value }); check(); });
         label.append(t);
         card.append(label);
     }
