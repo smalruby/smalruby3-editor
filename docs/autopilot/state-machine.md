@@ -34,6 +34,9 @@ item の状態は次の 4 要素で決まる（Project が単一の真実）:
 人間待ち（🙋）の item の「何待ちか」（`humanWaitReason`）も同じく表示だけに使う:
 🔬 Spike（上の `🔬 spike` と同条件）→ 👀 Review → ✅ DoD → 🧱 Blocked → ⏳ 依存待ち → 🙋 そのほか。
 
+小さな PR の画面の確認の分け（`autopilot-screen-sort` のコメント）も**表示だけ**に使う。`phaseForItem` は読まず、遷移は変わらない
+（決まりと、読み書きする所の表は [`small-pr-check.md`](small-pr-check.md)）。
+
 ## トリガーの種類
 
 | 種類 | 実体 |

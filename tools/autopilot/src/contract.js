@@ -283,6 +283,35 @@ function validateLearningDrafts(obj, errors) {
     });
 }
 
+/** 画面の確認の分け（screen-sort.js の SORT_LABELS と同じ） */
+const VALID_SCREEN_SORTS = ['human', 'ai', 'none'];
+/** 理由と見る点の題の上限（作業机の 1 行に出す量） */
+const MAX_SORT_TEXT = 120;
+
+/**
+ * 任意項目 `screenSort`（review / address-review が返す、画面の確認の分け・#6117）の形を確かめる。
+ * 形: `{kind:'human'|'ai'|'none', adds, fixes, student, reason, points:[{title, files?}]}`。
+ * validateResult では不正にしない（済んだ仕事ごと Blocked にしない）。daemon は、形が違えば「人間が先に見る」にする。
+ * @param {*} s
+ * @returns {string[]} エラー（空なら正しい）
+ */
+function screenSortErrors(s) {
+    if (typeof s !== 'object' || s === null || Array.isArray(s)) return ['screenSort must be an object'];
+    const errors = [];
+    const line = (v) => typeof v === 'string' && Boolean(v.trim()) && !/[\r\n]/.test(v) && v.length <= MAX_SORT_TEXT;
+    if (!VALID_SCREEN_SORTS.includes(s.kind)) errors.push(`screenSort.kind must be one of ${VALID_SCREEN_SORTS.join('|')}`);
+    for (const k of ['adds', 'fixes', 'student']) if (typeof s[k] !== 'boolean') errors.push(`screenSort.${k} must be boolean`);
+    if (!line(s.reason)) errors.push(`screenSort.reason must be a non-empty single-line string (max ${MAX_SORT_TEXT})`);
+    if (s.points != null && !Array.isArray(s.points)) errors.push('screenSort.points must be an array');
+    (Array.isArray(s.points) ? s.points : []).forEach((p, i) => {
+        const at = `screenSort.points[${i}]`;
+        if (typeof p !== 'object' || p === null) { errors.push(`${at} must be an object`); return; }
+        if (!line(p.title)) errors.push(`${at}.title must be a non-empty single-line string (max ${MAX_SORT_TEXT})`);
+        if (p.files != null && !(Array.isArray(p.files) && p.files.every((f) => typeof f === 'string' && f))) errors.push(`${at}.files must be an array of strings`);
+    });
+    return errors;
+}
+
 /**
  * 結果ペイロード（AUTOPILOT_RESULT_FILE の中身）を検証する。
  * @param {object} obj パース済み JSON
@@ -465,5 +494,5 @@ function detectToken(paneText) {
 }
 
 module.exports = {
-    TOKENS, SIGNALS, QUESTION_ID_RE, OPTION_KEY_RE, MAX_QUESTIONS, MAX_OPTIONS, RECHECK_OPTION_MAX_DAYS, VALID_SIZES, VALID_KINDS, VALID_HITL_KINDS, VALID_DECISION_KINDS, VALID_ASSIST_KINDS, HOST_INSTRUCTIONS_RE, VALID_FOLLOW_UP_MODES, validateResult, normalizeResult, questionListErrors, readResultFile, detectToken,
+    TOKENS, SIGNALS, QUESTION_ID_RE, OPTION_KEY_RE, MAX_QUESTIONS, MAX_OPTIONS, RECHECK_OPTION_MAX_DAYS, VALID_SIZES, VALID_KINDS, VALID_HITL_KINDS, VALID_DECISION_KINDS, VALID_ASSIST_KINDS, HOST_INSTRUCTIONS_RE, VALID_FOLLOW_UP_MODES, VALID_SCREEN_SORTS, screenSortErrors, validateResult, normalizeResult, questionListErrors, readResultFile, detectToken,
 };

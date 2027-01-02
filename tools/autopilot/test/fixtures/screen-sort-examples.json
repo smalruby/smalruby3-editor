@@ -1,0 +1,22 @@
+[
+  {"pr": 4656, "want": "human", "title": "ブラウザの確認を、共通の確認の画面に替える", "adds": true, "fixes": false, "student": true, "files": ["packages/scratch-gui/src/components/confirm-dialog/confirm-dialog.jsx", "packages/scratch-gui/src/components/gui/gui.jsx"]},
+  {"pr": 4660, "want": "human", "title": "メッシュと問題の設定の確認を、画面の中の知らせにする", "adds": true, "fixes": false, "student": true, "files": [".claude/rules/scratch-gui/e2e-test.md", "packages/scratch-gui/src/components/confirm-notice/confirm-notice.css"]},
+  {"pr": 4662, "want": "human", "title": "ブラウザの警告を、エディタの知らせに替える", "adds": true, "fixes": false, "student": true, "files": ["packages/scratch-gui/src/components/google-drive-save-dialog/google-drive-save-dialog.jsx"]},
+  {"pr": 4867, "want": "human", "title": "「表示を最初に戻す」と課題の確認も、共通の画面に替える", "adds": true, "fixes": false, "student": true, "files": ["packages/scratch-gui/src/components/classroom-modal/student-replace-confirm.jsx"]},
+  {"pr": 4667, "want": "human", "title": "新しい版の知らせの場所を変える", "adds": true, "fixes": false, "student": true, "files": ["packages/scratch-gui/src/components/menu-bar/menu-bar.css"]},
+  {"pr": 4861, "want": "human", "title": "画面のリンクの色と形をそろえる", "adds": true, "fixes": false, "student": true, "files": ["packages/scratch-gui/src/components/bug-report-consent/bug-report-consent.css"]},
+  {"pr": 4956, "want": "human", "title": "書きこみの画面のリンクの色をそろえる", "adds": true, "fixes": false, "student": true, "files": ["packages/scratch-gui/src/components/studuino-write-modal/studuino-write-modal.css"]},
+  {"pr": 4668, "want": "human", "title": "Google のログインが止められたときの案内を足す", "adds": true, "fixes": false, "student": true, "files": ["packages/scratch-gui/src/components/google-admin-policy-notice/google-admin-policy-notice.jsx"]},
+  {"pr": 5138, "want": "human", "title": "省略した名前の全体を、タップでも出す", "adds": true, "fixes": false, "student": true, "files": ["packages/scratch-gui/src/components/right-column-strip/right-column-strip.css"]},
+  {"pr": 5097, "want": "human", "title": "練習の設定に「（スタート位置）」の文を足す", "adds": true, "fixes": false, "student": true, "files": ["packages/scratch-gui/src/components/koshien-settings-modal/koshien-settings-modal.jsx"]},
+  {"pr": 5206, "want": "human", "title": "共同管理者に入る条件を、画面で伝える", "adds": true, "fixes": false, "student": false, "files": ["packages/scratch-gui/src/components/classroom-modal/teacher-class-list.jsx"]},
+  {"pr": 5381, "want": "human", "title": "使われている席の、待つ画面を足す", "adds": true, "fixes": false, "student": true, "files": ["packages/scratch-gui/src/components/classroom-modal/kick-request-confirm-dialog.jsx"]},
+  {"pr": 5200, "want": "human", "title": "標準課題のページに、学習指導要領の節を足す", "adds": true, "fixes": false, "student": false, "files": ["assignments/chat/teacher/index.html", "assignments/index.html"]},
+  {"pr": 4426, "want": "human", "title": "ワークシートに、PowerPoint の入口を足す", "adds": true, "fixes": false, "student": false, "files": ["assignments/chat/design/assignment.json", "assignments/chat/design/student/worksheet.pptx"]},
+  {"pr": 4849, "want": "ai", "title": "iPad の縦向きで、通知が隠れるのを直す", "adds": false, "fixes": true, "student": true, "files": ["packages/scratch-gui/src/components/dncl-mode-notice/dncl-mode-notice.css"]},
+  {"pr": 5272, "want": "ai", "title": "縦向きのスマホで、保存ボタンに届かないのを直す", "adds": false, "fixes": true, "student": true, "files": ["packages/scratch-gui/src/components/google-drive-save-dialog/google-drive-save-dialog.css"]},
+  {"pr": 5712, "want": "ai", "title": "つなぎ直したら、「接続が失われました」を消す", "adds": false, "fixes": true, "student": true, "files": ["packages/scratch-gui/src/containers/alert.jsx", "packages/scratch-gui/src/reducers/alerts.js"]},
+  {"pr": 5719, "want": "ai", "title": "言葉の食い違いと、文字の重なりを直す", "adds": false, "fixes": true, "student": true, "files": ["packages/scratch-gui/src/components/lesson-activity-diagram/lesson-activity-diagram.jsx"]},
+  {"pr": 5799, "want": "ai", "title": "一覧を読めないときに「クラスがない」と言わない", "adds": false, "fixes": true, "student": false, "files": ["packages/scratch-gui/src/components/classroom-modal/teacher-class-list.jsx"]},
+  {"pr": 5894, "want": "ai", "title": "書いている途中にカーソルが飛ぶのを直す", "adds": false, "fixes": true, "student": true, "files": ["packages/scratch-gui/src/containers/ruby-tab/synced-editor.jsx"]}
+]

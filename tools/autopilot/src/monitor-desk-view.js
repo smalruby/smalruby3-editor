@@ -17,7 +17,7 @@ const DESK_CSS = `
   .dk-next .dk-title { font-size: var(--ap-font-lg); font-weight: 700; line-height: 1.5; overflow-wrap: anywhere; }
   .dk-next .dk-title .tt { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
   .dk-sub, .dk-why { font-size: var(--ap-font-sm); color: var(--ap-ink-2); overflow-wrap: anywhere; }
-  .dk-why b { color: var(--ap-ink); }
+  .dk-why b, .dk-sub b { color: var(--ap-ink); }
   .dk-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   .dk-next .dk-acts .vbtn { font-size: var(--ap-font-md); min-height: 40px; padding: 6px 18px; }
   .dk-next .dk-acts .ibtn { min-height: 34px; }
@@ -190,16 +190,18 @@ function deskRow(r, isNext, quiet, aside) {
     : tipTitle('span', 'i:' + r.issue, tip, shortTitle(r.title))) + '</div>';
   const link = r.issue != null ? ilink(r.issue, r.url) + busyBadge(r.issue) : '';
   const now = r.when || r.now;
+  // 画面をだれが確かめるかと、いつ本番に出るか（#6117）
+  const sort = r.sort ? '<div class="dk-sub" data-testid="desk-sort" data-sort="' + esc(r.sort.kind) + '"><b>' + esc(r.sort.label) + '</b> ' + lr(r.sort.reason) + ' · ' + esc(r.sort.when) + '</div>' : '';
   if (isNext) {
     return '<div' + attrs + '><div class="dk-head"><b>次の 1 件</b>' + tag + size + later + '</div>' + title
-      + '<div class="dk-sub">' + link + (link ? '　' : '') + lr(now) + '</div>'
+      + '<div class="dk-sub">' + link + (link ? '　' : '') + lr(now) + '</div>' + sort
       + '<div class="dk-why" data-testid="desk-reason"><b>先にする理由:</b> ' + esc(r.reason) + '</div>'
       + '<div class="dk-acts">' + p.btn + '</div>' + p.below + '</div>';
   }
   return '<div class="dk-row"' + attrs + '>' + title
     + '<div class="dk-meta" data-testid="inbox-wait-meta">' + (quiet ? '' : tag) + size + link
     + '<span class="gprio ' + r.priority.toLowerCase() + '">' + r.priority + '</span>' + later
-    + (now ? '<span class="dk-now">' + lr(now) + '</span>' : '') + '<span class="acts-r">' + p.btn + '</span></div>' + p.below + '</div>';
+    + (now ? '<span class="dk-now">' + lr(now) + '</span>' : '') + '<span class="acts-r">' + p.btn + '</span></div>' + sort + p.below + '</div>';
 }
 function deskFold(key, testid, label, rows, hint) {
   return rows.length ? '<details class="fy-fold" data-fold="' + key + '" data-testid="' + testid + '"' + (deskFolds[key] ? ' open' : '') + '><summary>'

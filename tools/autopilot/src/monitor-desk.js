@@ -142,6 +142,20 @@ function deskWords(w, it) {
 }
 
 /**
+ * 「PR を見る」の行に足す、画面の確認の分け（#6117）。言葉は daemon が載せる（screen-sort.js の sortView）。
+ * EPIC の子と、始める前からある PR（分けが無い）は null。
+ * @param {object} w forYouModel の行
+ * @param {object} it board item
+ * @param {{key:string}|null} size deskSize の結果
+ * @returns {{pr:number, kind:string, label:string, reason:string, when:string}|null}
+ */
+function deskSort(w, it, size) {
+    const s = it.screenSort;
+    const pr = (w.prs || []).find((p) => p.state === 'OPEN');
+    return s && pr && pr.number === s.pr && w.kind === 'check' && size && size.key === 'small' ? s : null;
+}
+
+/**
  * 作業机の中身。次の 1 件・そのあと・たたんで出すものに分ける。
  * @param {object} o { board: GET /board, inbox: inboxModel の結果, forYou: forYouModel の結果（絞る前）,
  *   blocked: [{key, issue}]（止まっている worker）, tasks: GET /tasks, today: 'YYYY-MM-DD', query: 探す欄の文字,
@@ -173,8 +187,9 @@ function deskModel(o) {
         }, extra);
     };
     const wait = (w, extra) => {
-        const words = deskWords(w, byIssue[w.issue] || {});
-        return make('wait', w.issue, Object.assign({ w, title: w.title, url: w.url && w.act === 'open' ? (byIssue[w.issue] || {}).url : w.url, prs: w.prs || [], later: w.later }, words, extra));
+        const it = byIssue[w.issue] || {};
+        const words = deskWords(w, it);
+        return make('wait', w.issue, Object.assign({ w, sort: deskSort(w, it, deskSize(it, byIssue)), title: w.title, url: w.url && w.act === 'open' ? it.url : w.url, prs: w.prs || [], later: w.later }, words, extra));
     };
     const rows = [];
     const out = { handed: [], notYet: [], design: [], idle: [], start: [] };
@@ -340,10 +355,10 @@ function undatedNoticePlan(prev, today) {
 
 /** ブラウザへ埋め込む関数（monitor.js の SHARED_CLIENT_FNS） */
 const DESK_CLIENT_FNS = [
-    deskDateLabel, deskPriority, deskWaiters, deskBehind, deskSize, deskReason, deskWords, deskModel, deskAiCount, deskReadNote, undatedNoticePlan,
+    deskDateLabel, deskPriority, deskWaiters, deskBehind, deskSize, deskReason, deskWords, deskSort, deskModel, deskAiCount, deskReadNote, undatedNoticePlan,
 ];
 
 module.exports = {
-    deskDateLabel, deskPriority, deskWaiters, deskBehind, deskSize, deskReason, deskWords, deskModel, deskAiCount, deskReadNote, undatedNoticePlan,
+    deskDateLabel, deskPriority, deskWaiters, deskBehind, deskSize, deskReason, deskWords, deskSort, deskModel, deskAiCount, deskReadNote, undatedNoticePlan,
     DESK_CLIENT_FNS,
 };
