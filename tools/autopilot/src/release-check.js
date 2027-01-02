@@ -215,6 +215,20 @@ function roundsOf(comments, re) {
     return out;
 }
 
+/** 観点のコメント（Bot のものだけ）を、書いた順に集める */
+const checksOf = (comments) => roundsOf(comments, CHECK_RE);
+
+/**
+ * 人間の回の、人間が送った答え（純粋関数・#6079）。AI の回の結果は入れない。同じ回に 2 つあれば、あとのもの。
+ * @param {object[]} comments 会話の全部か、新しい何件か
+ * @returns {Array<{round:number, review:object, at:number}>} at は書いた時刻（ms。分からなければ 0）
+ */
+function humanReviewsOf(comments) {
+    return roundsOf(comments, REVIEW_RE).filter((x) => reviewSourceOf(x.comment.body) !== 'ai')
+        .map((x) => ({ round: x.round, review: parseReleaseReview(x.comment.body), at: Date.parse(x.comment.createdAt || x.comment.created_at || '') || 0 }))
+        .filter((x, i, all) => x.review && !all.slice(i + 1).some((y) => y.round === x.round && y.review));
+}
+
 function maxRound(list) { return list.reduce((a, x) => Math.max(a, x.round), 0); }
 
 /**
@@ -968,6 +982,7 @@ function renderReleaseReviewComment({ round, results, comment, login, decisions,
     // その回の確認ページに出ていた決定待ちの題（#4569）。人間向けの本文には出さない（次の round の「🆕 新しい」の札にだけ使う）
     if (Array.isArray(shownDecisions)) data.shownDecisions = shownDecisions;
     if (source === 'page' || source === 'ai') data.source = source;
+    if (source !== 'ai') data.reply = 1; // AI の返事を待つ答え（#6079）。印の無い前の答えは待たない
     if (shortVersion(version)) data.version = shortVersion(version);
     const from = source === 'page' ? '📄 確認ページから' : source === 'ai' ? '🤖' : '🖥️ モニターから';
     const lines = [
@@ -1023,6 +1038,7 @@ function parseReleaseReview(body) {
         if (Array.isArray(d.decisions) && d.decisions.length) out.decisions = d.decisions;
         if (Array.isArray(d.shownDecisions)) out.shownDecisions = d.shownDecisions.filter((t) => typeof t === 'string');
         if (d.source === 'page' || d.source === 'ai') out.source = d.source;
+        if (d.reply === 1) out.reply = true;
         if (shortVersion(d.version)) out.version = shortVersion(d.version);
         return out;
     } catch (e) {
@@ -1055,7 +1071,7 @@ function previousHumanAnswers(comments, round) {
         if (!(x.round < round) || !isHumanReleaseRound(x.round, endRound, startRound)) continue;
         if (reviewSourceOf(x.comment.body) === 'ai') continue;
         const review = parseReleaseReview(x.comment.body);
-        if (review) byRound.set(x.round, review);
+        if (review) byRound.set(x.round, { ...review, at: Date.parse(x.comment.createdAt || x.comment.created_at || '') || null });
     }
     const rounds = [...byRound.keys()].sort((a, b) => a - b);
     const lastRound = rounds.length ? rounds[rounds.length - 1] : null;
@@ -1075,6 +1091,7 @@ function previousHumanAnswers(comments, round) {
             if (x.unverified === true) p.unverified = true;
             // 引き継ぐかを、変えたファイルで決めるための材料（release-version.js の carryPlan・#6078）
             if (review.version) p.version = review.version;
+            if (review.at) p.at = review.at; // 直す前の絵を、答えたときまでに撮ったものから選ぶため（#6079）
             const files = pointFiles((asked.get(x.id) || {}).body);
             if (files) p.files = files;
             out.points.push(p);
@@ -1409,7 +1426,7 @@ module.exports = {
     carryOverLine, pointFiles,
     isResolvedCarryOver,
     RESOLVED_CARRY_SUFFIX,
-    previousHumanAnswers,
+    previousHumanAnswers, humanReviewsOf, checksOf, encodeData,
     carryOverProblems,
     consultationProblems,
     parseCarryOver,

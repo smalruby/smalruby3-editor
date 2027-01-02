@@ -37,6 +37,7 @@ function openReleaseView(issue) {
   link.href = page;
   relViewIssue = issue;
   relPageTurn = null;
+  relReply = replySeen(lastBoard, issue);
   relDraftRound = null;
   loadReleaseView(issue);
   document.getElementById('relview').classList.add('open');
@@ -54,6 +55,8 @@ let relTimer = null;
 let relPageTurn = null;  // 中の画面に出ている番
 let relSending = false;
 let relDraftRound = null; // 中の画面の回
+let relReply = null;     // 中の画面に出ている、AI の返事の様子（#6079）
+function replySeen(d, issue) { const it = ((d && d.items) || []).find((x) => x && x.issue === issue); return JSON.stringify((it && it.releaseReply && [it.releaseReply.round, it.releaseReply.left, it.releaseReply.fix]) || null); }
 function tellReleaseView(m) { const w = document.getElementById('relviewframe').contentWindow; if (relViewIssue != null && w) w.postMessage(m, '*'); }
 function mergeReleaseDraft(a, b) {
   if (!a || a.round !== b.round) return b;
@@ -107,10 +110,17 @@ function syncReleaseView(d) {
   if (relViewIssue == null || !relPageTurn || relSending) return;
   const run = (d.running || []).find((r) => r.issue === relViewIssue);
   const turn = answerTurn((d.items || []).find((x) => x && x.issue === relViewIssue) || null, { running: run ? run.phase : null, finished: (d.finished || []).find((f) => f.issue === relViewIssue) || null });
-  if (!turn.open) { showReleaseTurn(turn); return; }
+  const reply = replySeen(d, relViewIssue);
+  if (!turn.open) {
+    // 送った言葉と返事は、書き足されるたびに読み直して見せる（AI の番は打っているものが無い・D18・D20）
+    if (reply !== relReply) { relReply = reply; loadReleaseView(relViewIssue); }
+    showReleaseTurn(turn);
+    return;
+  }
   // 会話を読んで分かった番（AI の回・もう答えが届いている回）は、板からは分からないので変えない
   if (relPageTurn.open || relPageTurn.key === 'answered' || relPageTurn.key === 'ai-round') return;
   relPageTurn = null;
+  relReply = reply;
   loadReleaseView(relViewIssue);
 }
 // 確認にかかった時間から、閉じているあいだを除くための印（時刻は daemon の手元だけ）

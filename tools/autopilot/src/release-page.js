@@ -48,7 +48,8 @@ const RELEASE_PAGE_TOKEN = '/*__RELEASE_CHECK_DATA__*/null';
 //    release-view.js が `monitor`（版・だれの番か・観点ごとの絵）を足す（#6075）
 // 13: 作ったときの版（version）・観点の関わるファイル（files）と文の印（sig）・前の人間の回の答え（before）・引き継いだ答えの版
 //    （carriedVersion）を足した。ページが送る答えにも version を入れる（前の版を見て送った答えを断るため・#6078）
-const RELEASE_PAGE_SCHEMA = 13;
+// 14: before に、答えたときの番号（id）・時刻（at）・答えた回の並び（trail）を足した（直す前の絵を探すため・#6079）
+const RELEASE_PAGE_SCHEMA = 14;
 
 /**
  * 「モニターで開く」の URL の形（#2687）。ページの URL はふつう `https://` だけを通すが、モニターは手元の daemon なので
@@ -326,7 +327,7 @@ function draftReleasePageData(p) {
     for (const pt of points) {
         const was = ((prev && prev.points) || []).filter((x) => normalizeDecisionTitle(x.title) === normalizeDecisionTitle(pt.title));
         const last = was[was.length - 1];
-        pt.before = last ? { round: last.round, verdict: last.verdict, version: last.version || null } : null;
+        pt.before = last ? { round: last.round, id: last.id, verdict: last.verdict, version: last.version || null, at: last.at || null, trail: was.map((x) => ({ round: x.round, id: x.id })) } : null;
         pt.carriedVersion = (was.find((x) => x.round === pt.carriedFrom) || {}).version || null;
     }
     return {

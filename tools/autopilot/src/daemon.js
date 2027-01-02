@@ -178,6 +178,7 @@ const releaseAnswerJob = require('./release-answer-job');
 const monitorAnswers = require('./monitor-answers');
 const epicDesignGate = require('./epic-design-gate');
 const releaseCheckHttp = require('./release-check-http');
+const { attachReply } = require('./release-reply-io');
 const releaseViewHttp = require('./release-view-http');
 const epicTurnHttp = require('./epic-turn-http');
 const hostTurnHttp = require('./host-turn-http');
@@ -3942,6 +3943,8 @@ async function refreshBoard(cfg, state, log, deps = {}) {
             });
             // AI が確かめ中・直し中・設計の相談の答え待ち などの印（#6030）
             epicTurnHttp.attachTurn(enriched[enriched.length - 1], extra.turn, cfg, state,
+                partial && state.board ? state.board.items.find((x) => x.issue === it.issue) : null);
+            attachReply(enriched[enriched.length - 1], extra.releaseComments, cfg, state,
                 partial && state.board ? state.board.items.find((x) => x.issue === it.issue) : null);
         }
         // 設計がまだの EPIC と、その子（#6029）。ボタンも、受ける口（planDelegate）も、この 1 つの値で決める

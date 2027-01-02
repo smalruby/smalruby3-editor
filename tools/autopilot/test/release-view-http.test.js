@@ -222,3 +222,24 @@ test('窓: 板が AI の番に変わったら中の画面を閉じさせ、人�
     p.sync({ items: [item()], running: [], finished: [] });
     assert.strictEqual(p.el('relviewframe').src, src);
 });
+
+test('AI の番のあいだに返事が増えたら、開いたままの画面を読み直す。人間の番では読み直さない（#6079・D18）', () => {
+    const start = MONITOR_HTML.indexOf('let relViewIssue');
+    assert.ok(start > 0);
+    const src = scriptOf(MONITOR_HTML);
+    const cut = (name) => { const i = src.indexOf('function ' + name + '('); return src.slice(i, src.indexOf('\n}\n', i) + 3); };
+    const ctx = vm.createContext({ loads: [], told: [] });
+    vm.runInContext(['let relViewIssue = 7, relPageTurn, relSending = false, relReply;', cut('answerTurn'), cut('syncReleaseView'), cut('replySeen'), 'function loadReleaseView(n) { loads.push(n); } function showReleaseTurn(t) { told.push(t.key); relPageTurn = t; }',
+        'this.sync = (item) => syncReleaseView({ items: [item], running: [] }); this.start = (t, item) => { relPageTurn = t; relReply = replySeen({ items: [item] }, 7); loads.length = 0; };'].join('\n'), ctx);
+    const reading = (left) => item({ hitl: false, aiStatus: 'EPIC Decomposed', releaseReply: { round: 5, left, fix: [], stale: false } });
+    ctx.start({ key: 'reading', open: false, note: 'x' }, reading(['R1', 'R2']));
+    ctx.sync(reading(['R1', 'R2']));
+    assert.strictEqual(ctx.loads.length, 0);
+    ctx.sync(reading(['R2']));
+    ctx.sync(reading(['R2']));
+    assert.strictEqual(ctx.loads.length, 1);
+    const human = (left) => item({ releaseReply: { round: 5, left, fix: [], stale: false } });
+    ctx.start({ key: 'human', open: true, note: '' }, human(['R1']));
+    ctx.sync(human([]));
+    assert.strictEqual(ctx.loads.length, 0);
+});
