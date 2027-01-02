@@ -142,7 +142,9 @@ function humanAction(it, ctx) {
     const halted = epicHalted(it);
     const restart = 'Issue を開く。' + restartSteps(it);
 
-    if (running.indexOf(it.issue) >= 0) return r('idle', null, null, 'AI が作業中');
+    // 小さな PR の CI の失敗・コンフリクトを直しているあいだは、行を残す（#6120・D41）
+    const fixing = it.status === 'DoD' && it.hitl && it.screenSort && it.screenSort.fix === 'running';
+    if (running.indexOf(it.issue) >= 0 && !fixing) return r('idle', null, null, 'AI が作業中');
     // 印（epic-turn.js・#6030）。AI が確かめ中・直し中・設計中・設計の相談の答え待ち
     const turn = epicLike && it.turn ? it.turn : null;
     // 開いている質問（worker の質問・bin/autopilot-ask の質問・#2565）があれば、Status によらず「答える」。
@@ -409,14 +411,20 @@ function humanAction(it, ctx) {
     const ss = it.screenSort;
     if (s === 'DoD' && it.hitl && ss && ss.kind === 'human' && ss.shot && !it.hitlAnswered) {
         const ck = ss.check || {};
-        // 全部［よい］が届いている（#6119）。Approve とマージは人間が GitHub で行う
-        if (ck.state === 'ok' && openPr && openPr.mergeable !== 'CONFLICTING') {
-            return r('check', 'PR を見る', 'PR を開く。Approve してマージすると、この Issue は終わる',
-                '画面は全部「よい」。PR #' + ss.pr + ' をマージできる' + (ck.reply ? '（AI の返事: ' + ck.reply + '）' : ''), 'open', prUrl);
+        // 全部［よい］が届いている（#6119）。「認める」は EPIC と同じしくみで、押すと daemon が確かめてから PR を開く（#6120）。
+        // コンフリクトしていても行は残し、理由を添える（D17）。Approve とマージは人間が GitHub で行う
+        const conflict = openPr && openPr.mergeable === 'CONFLICTING';
+        if (ck.state === 'ok' && openPr) {
+            const why = ss.fix === 'failed' ? (conflict ? 'develop とコンフリクトしています。AI は解消できませんでした' : 'CI が落ちています。AI は直せませんでした') + '。確認の画面の［まだ出さない］で AI に伝えられます'
+                : conflict ? 'develop とコンフリクトしています。AI が解消すると、マージできます'
+                    : ss.fix === 'running' ? 'CI が落ちたので、AI が直しています。直ると、マージできます' : 'GitHub で Approve してマージしてください。まだ出さないときは、確認の画面で理由を書いてください';
+            return Object.assign(r('check', 'GitHub で Approve してマージする', 'autopilot が PR #' + ss.pr + ' の版と CI を確かめ、通れば PR を新しいタブで開く。Approve とマージは GitHub で人間が行う。マージすると、この Issue は終わる',
+                '画面は全部「よい」。' + why + (ck.reply ? '（AI の返事: ' + ck.reply + '）' : ''), 'merge-epic', null, [it.issue]), { mergePr: ss.pr, mergeHead: openPr.head || null, small: true,
+                secondary: { button: '確認の画面を開く', act: 'open-review', targets: [it.issue], happens: 'モニターの中に「認める」の画面を開く。何を出すか・いつ本番に出るか・元に戻せるかを読んで、［GitHub を開く］か［まだ出さない］を選ぶ' } });
         }
         if (ck.state !== 'ok') return r('check', '画面を見る', 'モニターの中に確認の画面を開く。前の画面と、あとの画面が並ぶ',
             (ck.state === 'sent' ? '答えは届いているが、AI に渡すところで止まった。画面の［続きを送る］で進む'
-                : (ck.again || []).length ? ck.again.join('・') + ' を、もう一度見て答える' : '画面が変わる。前と後を見て答える') + (openPr && openPr.mergeable === 'CONFLICTING' ? '（PR が base とコンフリクトしています。⋯ から解消を頼めます）' : ''), 'screen', null, [it.issue]);
+                : (ck.again || []).length ? ck.again.join('・') + ' を、もう一度見て答える' : '画面が変わる。前と後を見て答える') + (conflict ? '（PR が develop とコンフリクトしています。' + (ss.fix === 'failed' ? 'AI は解消できませんでした' : 'AI が解消します') + '）' : ''), 'screen', null, [it.issue]);
     }
     // 画面を撮る段が長く動いていない（daemon が shotStale を載せる・#6118）。番が消えたままにならないように出す
     if (s === 'DoD' && !it.hitl && it.shotStale) {

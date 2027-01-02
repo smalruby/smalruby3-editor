@@ -112,7 +112,7 @@ async function sendReleaseView(issue, m) {
     // ［続きを送る］は、もう届いている答えで進むので、保存できない言葉があっても止めない
     if (!(await flushReleaseDraft(issue)) && m.type !== 'autopilot:resume') { reply({ ok: false, message: '送りませんでした。' + relSaveError }); return; }
     await runOp({ op: 'release-check/review', issue, body: m.type === 'autopilot:resume' ? { issue, round: m.round, resume: true } : { issue, round: m.round, seen: m.seen },
-      ok: (j) => '#' + issue + (j && j.allOk ? ' の答えが届きました。PR で Approve してマージできます' : ' の答えが AI に届きました'), err: (m, e) => (e && e.body && e.body.reload ? m : null),
+      ok: (j) => '#' + issue + (j && j.allOk ? ' の答えが届きました。［GitHub を開く］で Approve してマージできます' : ' の答えが AI に届きました'), err: (m, e) => (e && e.body && e.body.reload ? m : null),
       onOk: (j) => reply({ ok: true, turn: j.turn }),
       onErr: (e) => { const b = (e && e.body) || {}; stale = Boolean(b.reload); reply({ ok: false, turn: b.turn, answers: b.answers, version: b.version, change: b.change, message: e && e.status ? e.message : 'autopilot とつながりません。送れたか分かりません。もう一度押しても、二重には書きません。' }); } });
   } finally {
@@ -160,8 +160,12 @@ async function checkReleaseApprove(issue) {
   clearTimeout(relCheckTimer);
   if (relViewIssue !== issue || seenOnGithub()) return;
   // 見ていないあいだは、GitHub を読まない
-  if (!document.hidden) tellApprove(issue, await askMergeCheck(issue));
-  else relCheckTimer = setTimeout(() => checkReleaseApprove(issue), MERGE_RECHECK_MS);
+  if (!document.hidden) {
+    const r = await askMergeCheck(issue);
+    // 押せない理由を、小さな PR の行にも出す（#6120・D17）。前に開いたときの「開きました」も、これで消える
+    if (!r.ok && r.code && (findItem(issue) || {}).screenSort) { noteMergeCheck(issue, r); rerender(); }
+    tellApprove(issue, r);
+  } else relCheckTimer = setTimeout(() => checkReleaseApprove(issue), MERGE_RECHECK_MS);
 }
 function tellApprove(issue, r, blocked) {
   // 先に頼んだ確かめの結果が、あとから届いても、GitHub を読んで分かった番を古い板の番に戻さない
@@ -189,8 +193,11 @@ function approveSig(d, issue) {
   const it = ((d && d.items) || []).find((x) => x && x.issue === issue) || null;
   const run = ((d && d.running) || []).find((r) => r.issue === issue);
   const turn = answerTurn(it, { running: run ? run.phase : null, finished: ((d && d.finished) || []).find((f) => f.issue === issue) || null });
-  const pr = it && it.releaseMerge ? [it.topicPr].concat(it.prs || []).find((p) => p && p.number === it.releaseMerge.pr) || {} : {};
-  return JSON.stringify([turn.key, it && it.releaseMerge ? [it.releaseMerge.head, pr.head, pr.state] : null, pr.mergeable || null]);
+  // 小さな PR は、確かめた版を画面の確認の分け（撮った版）で見る（#6120）
+  const s = it && it.screenSort;
+  const m = it && (it.releaseMerge || (s && s.check && s.check.state === 'ok' ? { pr: s.pr, head: s.shot } : null));
+  const pr = m ? [it.topicPr].concat(it.prs || []).find((p) => p && p.number === m.pr) || {} : {};
+  return JSON.stringify([turn.key, m ? [m.head, pr.head, pr.state] : null, pr.mergeable || null]);
 }
 // 「認める」・案を考えている・マージのあとは、画面ごと作り直す（案・書きかけ・3 つの文が変わる）。板の様子が変わったときに 1 回だけ
 function reloadForApprove(d, turn) {

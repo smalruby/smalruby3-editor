@@ -15,6 +15,7 @@ const { staleMsOf } = require('./epic-turn-http');
 const { screenSortErrors } = require('./contract');
 const { settlePoints } = require('./screen-check');
 const { rememberTalk, refreshTalk } = require('./screen-check-io');
+const { fixOnRow } = require('./screen-fix-io');
 const { priorAnswers } = require('./release-version');
 const { fileAreas, decideSort, sortTarget, releaseWhen, renderSortComment, sortComments, latestSort, sortView, shortHead } = require('./screen-sort');
 
@@ -191,6 +192,8 @@ async function attachSorts(items, cfg, state, log, deps = {}) {
         const sort = sorts.get(pr.number);
         const check = sort && sort.kind === 'human' && sort.shot ? await refreshTalk({ cfg, state, log }, pr, sort, deps) : null;
         x.screenSort = sortView(sort, pr.number, check);
+        const fix = x.screenSort && fixOnRow(state, pr);
+        if (fix) x.screenSort.fix = fix;
     }
 }
 

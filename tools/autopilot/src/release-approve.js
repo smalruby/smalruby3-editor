@@ -182,4 +182,4 @@ function cleanAsk(body) {
     return { ok: true, issue, round, reason, version: shortVersion(notYet.version) };
 }
 
-module.exports = { REASON_MAX, askComment, planComment, reopenComment, approveTalk, pendingAsk, isPlan, isReopen, approveWords, approveOf, planBack, cleanAsk };
+module.exports = { REASON_MAX, parseAskComment: parseOne, askComment, planComment, reopenComment, approveTalk, pendingAsk, isPlan, isReopen, approveWords, approveOf, planBack, cleanAsk };

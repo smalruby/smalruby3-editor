@@ -101,7 +101,9 @@ async function addCandidates(store, ctx) {
                 pr = mergedPrNumber(x.prs, store.counted[it.issue])
                     || mergedPrNumber(await io.listHeadPrs(cfg.repo, it.issue, token), store.counted[it.issue]);
             }
-            if (pr) store.items[it.issue] = { ...newEntry(it, size, pr, now), url: `https://github.com/${cfg.repo}/issues/${it.issue}` };
+            // 画面を見ないままマージした小さな PR（screen-check-io.js の keepWords が見つける・#6120）
+            const unseen = state.screenUnseen instanceof Map && state.screenUnseen.get(it.issue) === pr;
+            if (pr) store.items[it.issue] = { ...newEntry(it, size, pr, now), url: `https://github.com/${cfg.repo}/issues/${it.issue}`, ...(unseen ? { unseen } : {}) };
             else store.checked[it.issue] = checkedKey(it);
         } catch (e) {
             log(`#${it.issue}: merged PR lookup failed: ${sanitizeForSurface(e.message)}`);

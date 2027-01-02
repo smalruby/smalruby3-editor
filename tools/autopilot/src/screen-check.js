@@ -14,6 +14,7 @@ const { priorAnswers, versionsOf, carryPlan } = require('./release-version');
 const { replyTargets, repliesOf } = require('./release-reply');
 const { leftConcerns } = require('./release-left');
 const { marksLines } = require('./release-marks');
+const { openNotYet } = require('./screen-approve');
 
 const MAX_POINTS = 3;
 const key = (t) => String(t || '').replace(/\s+/g, ' ').trim();
@@ -129,16 +130,17 @@ function checkView(plan, sort) {
  * @returns {Array<{id:string, round:number, title:string, text:string}>}
  */
 function wordsLeft(comments, mergedAt) {
-    return leftConcerns(comments).filter((x) => {
+    const ask = openNotYet(comments);
+    return [...leftConcerns(comments).filter((x) => {
         const fix = repliesOf(comments, x.round).find((r) => r.id === x.id && r.kind === 'fix');
         return !fix || (fix.pr && mergedAt && fix.at > mergedAt);
-    });
+    }), ...(ask ? [{ id: 'N', round: ask.round, title: 'まだ出さない理由', text: ask.reason }] : [])];
 }
 
 /**
- * いちばん新しい人間の答えのうち、AI がまだ返事をしていない［気になる］と気づき。address-review の手順書（parts/small-pr-answers.md）が読む
+ * いちばん新しい人間の答えのうち、AI がまだ返事をしていない［気になる］と気づき・［まだ出さない］の理由（#6120）。address-review の手順書（parts/small-pr-answers.md）が読む
  * @param {object[]} comments PR の会話
- * @returns {{round:number, version:(string|null), items:Array<{id:string, title:string, text:string}>}|null}
+ * @returns {{round:number, version:(string|null), items:Array<{id:string, title:string, text:string}>, notYet?:{round:number, n:number, reason:string}}|null}
  */
 function screenTasks(comments) {
     const last = humanReviewsOf(comments).reduce((a, x) => (!a || x.round >= a.round ? x : a), null);
@@ -152,7 +154,8 @@ function screenTasks(comments) {
         return [r.note, ...marksLines(r.marks || [])].filter(Boolean).join('\n');
     };
     const items = replyTargets(last.review).filter((id) => !done.has(id)).map((id) => ({ id, title: id === 'C' ? 'ほかに気づいたこと' : titles.get(id) || '', text: textOf(id) }));
-    return { round: last.round, version: last.review.version || null, items };
+    const notYet = openNotYet(comments);
+    return { round: last.round, version: last.review.version || null, items, ...(notYet ? { notYet } : {}) };
 }
 
 /** Issue の本文の上限（GitHub は 65536 字）。書きかけは Issue にしたあと消すので、言葉を途中で切らない */

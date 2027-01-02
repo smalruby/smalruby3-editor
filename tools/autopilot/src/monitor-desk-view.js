@@ -150,8 +150,8 @@ function deskParts(r, isNext) {
   const refusedNote = refused
     ? '<div class="fy-state" data-testid="inbox-merge-refused">⛔ まだ GitHub を開けません: ' + esc(mc.reason) + '（もう一度押すと、確かめ直します）</div>'
     // 確かめが通って、GitHub を開いた。Approve とマージは GitHub で
-    : mc ? '<div class="fy-state" data-testid="inbox-merge-opened">' + lr('GitHub で PR #' + mc.pr + ' を開きました（確かめた topic ') + '<code data-testid="inbox-merge-sha">' + esc(mc.sha) + '</code>'
-      + lr('）。Approve とマージは GitHub で行う。マージされたら EPIC #' + w.issue + ' は autopilot が閉じる')
+    : mc ? '<div class="fy-state" data-testid="inbox-merge-opened">' + lr('GitHub で PR #' + mc.pr + ' を開きました（確かめた' + (w.small ? '版 ' : ' topic ')) + '<code data-testid="inbox-merge-sha">' + esc(mc.sha) + '</code>'
+      + lr('）。Approve とマージは GitHub で行う。' + (w.small ? 'マージされると、#' + w.issue + ' は終わる' : 'マージされたら EPIC #' + w.issue + ' は autopilot が閉じる'))
       + mergeNotesHtml(mc.notes, esc) + '</div>' : ''; // 分類の案内には ⚠️ を付けない（mergeNoteIcon）
   // 押すとすぐ行わず、行の中で「これを行います」と確かめる
   const confirm = fyConfirm === w.issue && r.button

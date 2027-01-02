@@ -57,9 +57,10 @@ function screenRequest(b) {
  */
 async function releaseReviewOnce(ctx, body, deps = {}) {
     // 全部［よい］のあとの［まだ出さない］（#6080）
-    if (body && body.notYet) return require('./release-approve-io').notYetOnce(ctx, body, deps);
-    // EPIC を作らない小さな PR は、会話が PR にある（#6119）
-    if (body && Number.isInteger(body.issue) && require('./screen-check-io').isSmall(ctx.state, body.issue)) return require('./screen-check-io').screenReviewOnce(ctx, body, deps);
+    // EPIC を作らない小さな PR は、会話が PR にある（#6119・#6120）
+    const small = Boolean(body && Number.isInteger(body.issue) && require('./screen-check-io').isSmall(ctx.state, body.issue));
+    if (body && body.notYet) return small ? require('./screen-approve-io').screenNotYet(ctx, body, deps) : require('./release-approve-io').notYetOnce(ctx, body, deps);
+    if (small) return require('./screen-check-io').screenReviewOnce(ctx, body, deps);
     const screen = Boolean(body && typeof body === 'object' && (body.seen || body.resume === true));
     const req = screen ? screenRequest(body) : normalizeReleaseReviewBody(body);
     if (!req.ok) return { status: 400, body: { error: req.error } };

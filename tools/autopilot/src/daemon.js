@@ -187,6 +187,7 @@ const screenSortIo = require('./screen-sort-io');
 const { planShot, latestSort } = require('./screen-sort');
 const { handleScreenViewHttp } = require('./screen-view-http');
 const screenCheckIo = require('./screen-check-io');
+const { runCiFix } = require('./screen-fix-io');
 const finishedIo = require('./finished-io');
 const releaseDraftIo = require('./release-draft-io');
 const releaseVersionIo = require('./release-version-io');
@@ -4401,7 +4402,28 @@ function delegateHttpContext(cfg, state, log) {
             startAnswerReads(cfg, state, log);
             runTickOnce(cfg, state, log).catch((e) => log(`tick after delegate error: ${e.message}`));
         },
+        fixScreen: (t) => fixScreenPr(t, cfg, state, log),
     };
+}
+
+/**
+ * 人間の番の小さな PR の CI の失敗・コンフリクトを、行を残したまま直す（#6120）。始めるかは screen-fix-io.js の startFix が決める。
+ * @param {{issue:number, itemId:string, pr:number, kind:('conflict'|'ci')}} t
+ * @returns {Promise<boolean>} 直せたか
+ */
+async function fixScreenPr({ issue, itemId, pr, kind }, cfg, state, log, deps = {}) {
+    const row = ((state.board && state.board.items) || []).find((x) => x && x.issue === issue);
+    if (!row || isHostOnlyItem(row)) return false;
+    if (kind === 'conflict') {
+        const from = cfg.now();
+        await (deps.dispatch || dispatch)({ issue, phase: 'resolve-conflict', itemId, pr }, cfg, state, log);
+        return (state.history || []).some((h) => h.issue === issue && h.phase === 'resolve-conflict' && h.startedAt >= from && h.outcome === 'done');
+    }
+    if (await (deps.checkOutsideText || checkOutsideText)({ ...row, itemId }, pr, cfg, state, log) !== 'ok') return false;
+    return (deps.runCiFix || runCiFix)({ issue, pr }, cfg, state, log, {
+        ensureWorktree, execFileP, botGitBin: BOT_GIT_BIN, deliverCiFailures: project.deliverCiFailures, runConflictResolver, postIssueComment: project.postIssueComment,
+        readToken: project.readToken, botToken: project.botToken, stopLeftovers: () => stopWorktreeLeftovers({ issues: [issue], runningIssues: [...state.running.keys()] }, log),
+    });
 }
 
 /**
@@ -5047,5 +5069,5 @@ module.exports = {
     abortMerge,
     runConflictResolver,
     resolveInline,
-    dispatchResolveConflict,
+    dispatchResolveConflict, fixScreenPr,
 };
