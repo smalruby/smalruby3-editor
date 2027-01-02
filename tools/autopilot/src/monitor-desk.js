@@ -163,7 +163,7 @@ function deskSort(w, it, byIssue) {
  * 作業机の中身。次の 1 件・そのあと・たたんで出すものに分ける。
  * @param {object} o { board: GET /board, inbox: inboxModel の結果, forYou: forYouModel の結果（絞る前）,
  *   blocked: [{key, issue}]（止まっている worker）, tasks: GET /tasks, today: 'YYYY-MM-DD', query: 探す欄の文字,
- *   aside: 「いまはやらない」に外した鍵（Issue の番号・'learn'・話の id）, talks: GET /talks の talks（話したこと） }
+ *   aside: 「いまはやらない」に外した鍵（Issue の番号・'learn'・話の id）, talks: GET /talks の talks（話したこと）か deskTalks の行 }
  * @returns {object} { next, after, hosting（ホストで進めているもの。数に入れない）, handed, answered, aside（「いまはやらない」。数に入れない）, notYet, undated, design, idle, start, blocked, count, total, filtered }
  *   行は { type: 'host'|'question'|'assist'|'learn'|'talk'|'last'|'wait', issue, title, url, prs, priority, size, tag, now, button, reason, behind, w, entry, learn, when }。
  *   task は定期のタスクの状態（GET /tasks の state）。付いている行は、表と EPIC の流れも now の言葉を写す（#6073）。
@@ -231,8 +231,8 @@ function deskModel(o) {
     }
     // 話したこと（#6133）。Issue がまだ無いので、番号の代わりに話の id で見分ける
     for (const t of o.talks || []) {
-        const x = talkDeskRow(t);
-        if (x) rows.push(make('talk', null, { talk: t, title: x.title, now: x.now, at: t.at, tag: x.host ? { key: 'hand', label: '🖥 ホストに渡す' } : x.late || x.ready ? { key: 'check', label: '確かめる' } : { key: 'answer', label: '答える' }, button: x.late ? 'もう一度頼む' : x.host ? '貼る文を見る' : '中を見て答える' }));
+        const x = t.row || talkDeskRow(t); // row は、daemon が先に作った行（deskTalks）
+        if (x) rows.push(make('talk', null, { talk: t, title: x.title, now: x.now || '', at: t.at, tag: x.host ? { key: 'hand', label: '🖥 ホストに渡す' } : x.late || x.ready ? { key: 'check', label: '確かめる' } : { key: 'answer', label: '答える' }, button: x.late ? 'もう一度頼む' : x.host ? '貼る文を見る' : '中を見て答える' }));
     }
     // 定期タスクの用意ができて、最後に人間かホストがすること（#6138）。1 つの Issue に 1 行（D46）
     const lasting = Object.values(taskOf).map(taskLastView).filter(Boolean);

@@ -44,7 +44,7 @@ function currentTurns(desk, needs, blocked) {
     const all = { ...needs };
     const turns = [];
     for (const r of [desk.next, ...desk.after].filter(Boolean)) {
-        const key = r.type === 'learn' ? 'learn' : String(r.issue);
+        const key = r.type === 'learn' ? 'learn' : r.type === 'talk' ? r.talk.id : String(r.issue);
         // 決められない（worker が走っている）・用の鍵が無い行は、いまは扱わない
         if (!needs[key] || !needs[key].length) continue;
         turns.push({ key, issue: r.issue, epic: r.size ? r.size.parent : null, needs: needs[key] });
@@ -80,7 +80,7 @@ function phonePlan(o) {
     const no = (why) => ({ send: false, why });
     if (!o.phone) return no('off');
     if (!o.login) return no('no-login');
-    // Issue の無い番（学び）は、書く先も GitHub で答える道も無いので、タブの件数だけに出す
+    // Issue の無い番（学び・話したこと）は、書く先も GitHub で答える道も無いので、タブの件数だけに出す
     const fresh = o.turns.filter((t) => t.issue != null && o.seen[t.key] && !o.seen[t.key].told);
     if (!fresh.length) return no('none');
     if (o.now - o.touchedAt < o.limits.idleMs) return no('touching');

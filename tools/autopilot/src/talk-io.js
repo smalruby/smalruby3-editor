@@ -12,7 +12,7 @@ const fs = require('fs');
 const path = require('path');
 const { stateDir } = require('./current-status-job');
 const T = require('./talk');
-const { talkPlace, talkChoices, talkAsk, talkAskWhy } = require('./monitor-talk');
+const { talkPlace, talkChoices, talkAsk, talkAskWhy, talkDeskRow } = require('./monitor-talk');
 const { talkTaskPublic } = require('./talk-task');
 const P = require('./talk-public');
 const { similarRows } = require('./talk-similar');
@@ -85,9 +85,23 @@ function createTalkStore({ dir = path.join(stateDir(), 'talks'), log = () => {} 
 
 /** 似たもののいまの様子。手元の板とマージしたものの記録から決め、GitHub は読まない（画面が 5 秒ごとに読む） */
 const nearOf = (t, state) => similarRows(t, { items: (state.board && state.board.items) || [], finished: Object.values((state.finished && state.finished.items) || {}), talks: state.talkStore.list() });
-/** 画面に返す形。様子（phase）・画像の置き場・作っている最中か（making）・似たもの（near）は、置かずにここで足す。paste は、ホストに貼る文、family・after… は、いっしょに分けたもの */
-const talkView = (t, cfg, making, state) => ({ ...t, ...(hostPasteOf(t) ? { paste: hostPasteOf(t) } : {}), phase: T.talkPhase(t, cfg.now()), imageBase: P.talkImageBase(cfg.repo, t.id), making: Boolean(making), near: nearOf(t, state), ...familyOf(t, state.talkStore.list()),
+/** だれの番かを決める材料（monitor-talk.js の talkDeskRow が見るもの） */
+const turnFacts = (t, cfg, making) => ({ ...t, ...(hostPasteOf(t) ? { paste: hostPasteOf(t) } : {}), phase: T.talkPhase(t, cfg.now()), making: Boolean(making),
     ...(t.proposal ? { proposal: { ...t.proposal, phase: T.talkPhase(t.proposal, cfg.now()) } } : {}) });
+/** 画面に返す形。様子（phase）・画像の置き場・作っている最中か（making）・似たもの（near）は、置かずにここで足す。paste は、ホストに貼る文、family・after… は、いっしょに分けたもの */
+const talkView = (t, cfg, making, state) => ({ ...turnFacts(t, cfg, making), imageBase: P.talkImageBase(cfg.repo, t.id), near: nearOf(t, state), ...familyOf(t, state.talkStore.list()) });
+/**
+ * 作業机に出る話の行だけ（#6296）。席を離れた知らせと iPhone の一覧が、モニターと同じ数にするのに使う。
+ * 話の中身は入れない（言葉は行に出す題だけ。AI が聞いた文も、聞いているかどうかだけにする）。
+ * @returns {Array<{id:string, at:number, row:{title:string, late:boolean, ready:boolean, host:boolean, asks:boolean}}>}
+ */
+function deskTalks(cfg, state) {
+    return (state.talkStore ? state.talkStore.list() : []).flatMap((t) => {
+        const x = turnFacts(t, cfg, state.talkMaking && state.talkMaking.has(t.id));
+        const r = talkDeskRow(x);
+        return r ? [{ id: t.id, at: t.at, row: { title: r.title, late: r.late, ready: r.ready, host: Boolean(r.host), asks: Boolean(talkAsk(x)) } }] : [];
+    });
+}
 /** GitHub に出る文。画面が見せるものと同じ関数・同じ材料で作る */
 const publicOf = (t, cfg, state) => ((talkPlace(t) || {}).kind === 'task' ? talkTaskPublic : P.talkPublic)({ ...t, imageBase: P.talkImageBase(cfg.repo, t.id), ...(state ? familyOf(t, state.talkStore.list()) : {}) });
 const additionOf = (t, cfg) => P.talkAddition({ ...t, imageBase: P.talkImageBase(cfg.repo, t.id) });
@@ -283,4 +297,4 @@ function handleTalkHttp(req, res, url, ctx) {
     return true;
 }
 
-module.exports = { createTalkStore, handleTalkHttp, talkOnce, talkView, publicOf, additionOf, IMAGE_BYTES_MAX };
+module.exports = { createTalkStore, handleTalkHttp, talkOnce, talkView, deskTalks, publicOf, additionOf, IMAGE_BYTES_MAX };

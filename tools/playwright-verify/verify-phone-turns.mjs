@@ -84,6 +84,7 @@ store.setQuestions(6030, {phase: 'implement', round: 1, assist: {kind: 'host', w
 const token = crypto.randomBytes(16).toString('hex');
 const got = []; // モニターに届いた書きこみ
 let down = false;
+let daemon = null; // 番の全部の種類を入れた板の、本物の daemon（#6296）
 let slowMs = 0; // GitHub に書き終わるまでの時間
 let loseReply = false; // 届いたのに、返事だけが戻らない
 const proceeded = []; // 先へ進んだ答え（1 回だけのはず）
@@ -110,6 +111,10 @@ const monitor = http.createServer((req, res) => {
         res.end = () => { down = true; req.socket.destroy(); return res; };
     }
     if (url.pathname === '/') { send(200, MONITOR_HTML.replace('name="autopilot-token" content=""', `name="autopilot-token" content="${token}"`), 'text/html'); return; }
+    if (daemon && req.method === 'GET' && ['/board', '/talks', '/tasks', '/learnings'].includes(url.pathname)) {
+        fetch(`http://127.0.0.1:${daemon.address().port}${req.url}`).then(async r => send(r.status, await r.json()));
+        return;
+    }
     if (url.pathname === '/board') {
         const questions = store.list();
         const asked = questions.filter(q => q.status === 'open').map(q => q.issue);
@@ -720,6 +725,48 @@ try {
     await phone.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
     await row(6031).getByText('分解案をコメントに書いた').waitFor();
     await uncut();
+
+    // ---- 番の全部の種類（#6296）。同じ板の Mac のタブ・作業机と、件数と並びを比べる ----
+    const kinds = require('../autopilot/test/helpers/turn-kinds');
+    const start = async parts => {
+        if (daemon) daemon.close();
+        daemon = src('daemon').startHttp({port: 0, host: '127.0.0.1', now: Date.now, concurrency: 1, httpToken: 'z'.repeat(64), repo: 'o/r', repoRoot: path.join(home, 'empty'), settings: {}}, kinds.daemonState(parts, Date.now()), () => {});
+        if (!daemon.listening) await new Promise(done => daemon.once('listening', done));
+        await look();
+    };
+    const turnsText = () => phone.locator('[data-testid="phone-turn"]').evaluateAll(l => l.map(x => x.textContent));
+    await start(kinds.allKinds(Date.now()));
+    await phone.getByText('設計の番が来ています').first().waitFor();
+    const macDesk = await plain.newPage({viewport: {width: 1280, height: 1000}});
+    macDesk.on('pageerror', e => errors.push(`monitor: ${e.message}`));
+    await macDesk.goto(`http://localhost:${monitor.address().port}/`);
+    await macDesk.getByText('話 t-host').first().waitFor();
+    const total = Number((await phone.locator('#title').textContent()).match(/^人間の番 (\d+) 件$/)[1]);
+    assert.equal((await macDesk.title()).match(/^\((\d+)\) 人間の番/)[1], String(total), 'Mac のタブと同じ件数');
+    assert.equal((await turnsText()).length, total);
+    await macDesk.screenshot({path: path.join(out, 'kinds-mac.png'), fullPage: true});
+    await macDesk.close();
+    const words6296 = (await turnsText()).join('\n');
+    for (const w of ['話したことについて、AI が聞いています', 'ホストの Claude に渡す文があります', '設計が止まっています', '画面を見る', 'ホストに渡すものがあります']) assert.ok(words6296.includes(w), w);
+    assert.ok(!words6296.includes(kinds.SECRET), '話・設計・用意できたものの中身は出さない');
+    for (const width of [390, 320]) {
+        await phone.setViewportSize({width, height: 760});
+        await shot(width === 390 ? 'kinds' : 'kinds-320');
+        for (const b of await phone.locator('#desk button, #desk a').all()) await fits(b);
+    }
+    await phone.setViewportSize({width: 390, height: 760});
+    for (const [name, parts] of [['話だけ', {talks: Object.values(kinds.talkKinds(Date.now()))}], ['設計だけ', kinds.designKinds()], ['定期タスクの最後だけ', {items: [kinds.taskItem(41), kinds.taskItem(42)], facts: kinds.lastFacts()}]]) {
+        const before = (await turnsText()).length;
+        await start(parts);
+        for (let i = 0; i < 100 && (await turnsText()).length === before; i++) await phone.waitForTimeout(100);
+        assert.ok((await turnsText()).length > 0, name);
+        assert.equal(await phone.getByText('人間がすることはありません').count(), 0, name);
+    }
+    daemon.close();
+    daemon = null;
+    await look();
+    await row(6031).waitFor();
+    ok(`番の全部の種類: Mac のタブと同じ ${total} 件。話・設計・定期タスクの最後だけでも「することはありません」と言わない。幅 390・320 ではみ出さず、押すものは 44px 以上`);
     down = true;
     await phone.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
     await phone.getByText('の様子です').waitFor();

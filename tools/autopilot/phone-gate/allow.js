@@ -14,9 +14,16 @@ const ITEM = [
     'issue', 'title', 'url', 'waitReason', 'waitUrl', 'status', 'aiStatus', 'continuationRemaining', 'hitl', 'kind', 'size', 'priority', 'effectivePriority',
     'assignees', 'tracker', 'waiting', 'waitingOn', 'waitingLoop', 'lookDate', 'labels', 'later', 'owner', 'subIssues', 'prs', 'topicPr', 'parent', 'agreed', 'previewUrl',
     'releasePageUrl', 'releaseMerge', 'releaseHandover', 'epicCloseOffer', 'turn', 'releaseReply', 'designBlock', 'host', 'hitlAnswered',
+    'hitlLabel', 'shotStale',
 ];
 /** EPIC の topic → develop の PR。`prs` には出ない（#6142）。マージ待ちの番から、GitHub の PR へ進むのに要る */
 const TOPIC_PR = ['number', 'state', 'head', 'mergeable'];
+/** モニターで頼んだ設計。案の中身・書きかけ・止まった理由（手元の場所が入ることがある）は渡さない（#6296） */
+const DESIGN = ['turn', 'again', 'page'];
+/** 小さな PR の画面の確認。分けた理由・見る点・AI の返事は渡さない（#6296） */
+const SCREEN_SORT = ['pr', 'kind', 'shot', 'before', 'fix', 'fixKind'];
+/** 話したことの行。言葉は題（作業机の行に出すもの）だけ（#6296） */
+const TALK_ROW = ['title', 'late', 'ready', 'host', 'asks'];
 const QUESTION = ['issue', 'phase', 'round', 'reason', 'askedAt', 'status', 'answeredAt', 'questions', 'answers', 'answered', 'total'];
 /** 頼みの中身。指示書の場所と照らし合わせの値は、Mac の前で使うものなので渡さない */
 const ASSIST = ['kind', 'what', 'doneSay', 'fallback', 'estimateMin'];
@@ -32,18 +39,36 @@ const isMap = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
 const pick = (v, keys) => (isMap(v) ? Object.fromEntries(keys.filter((k) => Object.hasOwn(v, k)).map((k) => [k, v[k]])) : v);
 const rows = (v, keys) => (Array.isArray(v) ? v.map((x) => pick(x, keys)) : []);
 
+/** 板の 1 件。入れ子のものは、その中も選ぶ */
+function itemForPhone(it) {
+    const x = pick(it, ITEM);
+    if (!isMap(x)) return x;
+    if (x.topicPr) x.topicPr = pick(x.topicPr, TOPIC_PR);
+    if (it.design) x.design = pick(it.design, DESIGN);
+    if (it.designAhead) x.designAhead = { ...pick(it.designAhead, ['human']), ask: it.designAhead.ask ? pick(it.designAhead.ask, ['label']) : null };
+    if (it.screenSort) x.screenSort = { ...pick(it.screenSort, SCREEN_SORT), ...(it.screenSort.check ? { check: pick(it.screenSort.check, ['state', 'again']) } : {}) };
+    return x;
+}
+
+/** タスクの 1 行。最後の用（lasts）は、いちばん新しい用意の「だれが・何をする」だけ */
+function taskForPhone(t) {
+    const x = pick(t, ['issue', 'title', 'state', 'type', 'builtin', 'waitingOn', 'nextRunAt']);
+    return isMap(t) && isMap(t.lasts) ? { ...x, lasts: { rows: rows(t.lasts.rows, ['who', 'what']).slice(0, 1) } } : x;
+}
+
 function boardForPhone(b) {
     const out = pick(b, ['updatedAt', 'booting', 'paused', 'boardRefreshing', 'finished', 'aside', 'deskNeeds', 'humanWait']);
     if (b.boardError) out.boardError = true; // 文には、手元の場所やコマンドが入ることがある
     if (b.designOrder) out.designOrder = pick(b.designOrder, ['view', 'url', 'numbers']);
     if (b.running) out.running = rows(b.running, ['issue', 'phase', 'since']);
-    if (b.items) out.items = rows(b.items, ITEM).map((x) => (isMap(x) && x.topicPr ? { ...x, topicPr: pick(x.topicPr, TOPIC_PR) } : x));
+    if (b.items) out.items = Array.isArray(b.items) ? b.items.map(itemForPhone) : [];
     if (b.away) out.away = pick(b.away, ['turns']);
     if (isMap(b.desk)) { // 番を作業机と同じに数える材料（turns.js）
-        const { learn, tasks, blocked } = b.desk;
+        const { learn, tasks, talks, blocked } = b.desk;
         out.desk = {
             learn: isMap(learn) ? { count: learn.count, action: pick(learn.action, ['action', 'label']) } : null,
-            tasks: { issues: rows(tasks && tasks.issues, ['issue', 'title', 'state', 'type', 'builtin', 'waitingOn', 'nextRunAt']) },
+            tasks: { issues: tasks && Array.isArray(tasks.issues) ? tasks.issues.map(taskForPhone) : [] },
+            ...(talks ? { talks: rows(talks, ['id', 'at', 'row']).map((t) => (isMap(t) ? { ...t, row: pick(t.row, TALK_ROW) } : t)) } : {}),
             blocked: rows(blocked, ['issue']),
         };
     }

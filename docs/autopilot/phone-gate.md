@@ -86,7 +86,7 @@ iPhone からモニターへ届けられるのは、`phone-gate/allow.js` の `D
 
 | 口 | 何のため | 返すもの |
 |---|---|---|
-| `GET /board` | 番の一覧・質問 | 番に要る項目だけ。EPIC の PR（`topicPr`）は、番号・様子・PR の版・コンフリクトの有無だけ。動作ログ・失敗の記録・autopilot の版・使用量・手元の場所は除く |
+| `GET /board` | 番の一覧・質問 | 番に要る項目だけ。EPIC の PR（`topicPr`）は、番号・様子・PR の版・コンフリクトの有無だけ。設計・小さな PR の確認・定期タスクの最後の用は、番の種類と「だれが・何をする」だけ。話したことは、作業机の行に出す題・様子・鍵だけ（話の中身・AI が聞いた文・設計の案・用意できたものの要約は渡さない）。動作ログ・失敗の記録・autopilot の版・使用量・手元の場所は除く |
 | `POST /answer` | 質問に答える・書きかけを写す | 結果。**ホストの作業の頼み（`assist.kind` が `host`）への答えは断る** |
 | `GET /release-check/page` | 確認の画面 | ページの文字（JSON の中） |
 | `GET /release-check/shot` | 確認の画面の絵 | png・jpeg・webp だけ（JSON の中） |
@@ -137,7 +137,7 @@ iPhone から来た頭（ヘッダ）は渡さず、返事に合言葉が入っ�
 
 - **並びと数は、モニターの作業机と同じ関数で決める**（`deskModel`・`inboxModel`・`forYouModel`）。中継が、ホスト用の clone の `src/` にある関数を
   `/shared.js` にまとめて iPhone のページへ渡す（`turns.js` の `sharedScript`）。iPhone だけの数え方を作らない。
-- 学び・タスク・止まっている worker の数に要る材料は、`GET /board` の `desk` で渡す（`src/away-io.js` の `deskInputs`）。中身の文・記録は入れない。
+- 学び・タスク・話したこと・止まっている worker の数に要る材料は、`GET /board` の `desk` で渡す（`src/away-io.js` の `deskInputs`）。中身の文・記録は入れない。
 - 行の行き先は `turns.js` の `phoneRow` が `ask`（答える）・`look`（見る）・`link`（GitHub）・`mac`（Mac でします）の 4 つから決める。
   知らない種類の番は `mac` にする（押せるのに動かないボタンを出さないため）。
 - 確認の画面は、モニターの中のものと同じページ・同じ窓の動き（`RELEASE_VIEW_CORE`）を使う。
@@ -157,7 +157,8 @@ iPhone から来た頭（ヘッダ）は渡さず、返事に合言葉が入っ�
 
 ### 画面の足し方
 
-1. 番の種類なら `turns.js` の `phoneRow` に行き先を足し、`phone-turns.test.js` に足す。一覧の下の欄なら `web/desk.js` の一覧の画面に足す。
+1. 番の種類なら `turns.js` の `phoneRow` に行き先を足し、見本の板 `test/helpers/turn-kinds.js` に足す。`phone-same-turns.test.js` が、全部の種類で Mac の作業机と件数・並びを比べ、
+   作業机が読む item の項目が `allow.js` の `ITEM` に無いときも落ちる。一覧の下の欄なら `web/desk.js` の一覧の画面に足す。
 2. 要る口を、上の「口の足し方」で足す。
 3. 新しい行き先なら `web/desk.js` の `GO` に部品を足す。**動くものができるまで、ボタンも欄も置かない。**
 

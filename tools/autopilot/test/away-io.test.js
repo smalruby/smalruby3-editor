@@ -173,6 +173,31 @@ test('板に載せる材料から、作業机と同じ数になる（iPhone の�
     assert.strictEqual(count, io.awayView(w.cfg, w.state).turns.length);
 });
 
+test('話の番も、1 回だけ新しい番として数える（Mac の通知）。番号が無いので GitHub には書かず、済むと片づく（#6296）', async () => {
+    const K = require('./helpers/turn-kinds');
+    const { macNews } = require('../src/monitor-away');
+    const w = world({ items: [], questions: [] });
+    const t = K.talkKinds(T);
+    let talks = [t.read, t.reading];
+    w.state.talkStore = { list: () => talks };
+    const turns = () => io.awayView(w.cfg, w.state).turns;
+    let known = {};
+    const news = () => { const r = macNews(known, turns(), true); known = r.known; return r.show.map((x) => x.key); };
+    await w.step(1);
+    assert.deepStrictEqual(turns(), [{ key: 't-read', issue: null, at: T + MIN }]);
+    assert.deepStrictEqual(news(), ['t-read']);
+    await w.step(9);
+    assert.deepStrictEqual(news(), [], '同じ番は 1 回だけ');
+    assert.deepStrictEqual(w.calls, [], '学びと同じで、書く先の Issue が無い');
+    const needs = require('../src/aside-io').asideView(w.cfg, w.state).deskNeeds['t-read'];
+    w.state.aside = { 't-read': { needs, at: T } };
+    assert.deepStrictEqual(turns(), [], '外した番は数えない');
+    w.state.aside = {};
+    talks = [{ ...t.read, state: 'done', endedAt: w.now }];
+    await w.step(10);
+    assert.deepStrictEqual([turns(), w.state.away.seen], [[], {}]);
+});
+
 test('壊れた記録でも動く。はじめての起動は、起動した時をさわった時とみなす', () => {
     const w = world();
     fs.writeFileSync(path.join(w.env.AUTOPILOT_STATE_DIR, 'away.json'), '{broken');
