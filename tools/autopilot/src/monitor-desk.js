@@ -124,19 +124,19 @@ function deskReason(priority, behind) {
  */
 function deskWords(w, it) {
     const LABEL = { check: '確かめる', answer: '答える', go: '返事', hand: '人間の作業' };
-    const r = { tag: { key: w.kind, label: w.act === 'merge-epic' ? '認める' : LABEL[w.kind] || '' }, now: w.state || '', button: w.button || null };
+    const r = { tag: { key: w.kind, label: w.act === 'merge-epic' || (w.planBack && w.act === 'review') ? '認める' : LABEL[w.kind] || '' }, now: w.state || '', button: w.button || null };
     const pr = (w.prs || []).find((p) => p.state === 'OPEN');
     if (it.status === 'Review' && w.act === 'open' && w.kind === 'check' && !w.reminder && !w.epicPhase && pr) r.now = 'PR #' + pr.number + ' の Approve 待ち';
     if (w.kind === 'go' && it.status === 'Sprint Backlog' && !w.epicPhase && !w.reminder) {
         r.now = '始めてよいかの返事待ち';
         if (it.kind !== 'EPIC') r.button = '始めてもらう'; // EPIC は「分解を始めてもらう」のまま（#6067）
     }
-    if (w.epicPhase === 'final-check' && w.act === 'open' && w.secondary) {
+    if (w.epicPhase === 'final-check' && w.act === 'review' && !w.planBack) {
         const sub = it.subIssues || {};
         const note = /^子 .*?。/.exec(w.state || '');   // 子に答え待ちの質問があるという注記は残す
         // 残りがあるのに「全部」と言わない（#6060）
         const kids = !sub.total ? '' : sub.completed >= sub.total ? '子は全部済み（' + sub.completed + '/' + sub.total + '）。' : '子は ' + (sub.completed || 0) + '/' + sub.total + ' 済み。';
-        r.now = (note ? note[0] : '') + kids + '確認ページを見て答える';
+        r.now = (note ? note[0] : '') + kids + '画面を見て答える';
     }
     return r;
 }

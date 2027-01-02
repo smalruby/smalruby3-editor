@@ -2,7 +2,6 @@
 // いつもの日本語タブのエディタに出す（lib/lessons/answer-problems/lesson-program.js で渡す）。▶ と旗は、日本語タブの ▶ と同じ道で
 // 画面の VM を動かし、表示はいつものコンソール（components/smalruby-console/）を、この欄の中に出す。
 // 種類ごとのちがい（欄・答え合わせ・まちがいの文）は answer-kinds.jsx。問題のデータだけで動き、コースの名前は書かない。
-import { settingsSentences } from '@smalruby/ja-notation';
 import classNames from 'classnames';
 import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -10,7 +9,7 @@ import { useIntl } from 'react-intl';
 import { ANSWER_RESULTS } from '../../lib/lessons/answer-problems/judge-answers';
 import { limitsOf } from '../../lib/lessons/answer-problems/lesson-limits';
 import { publishLessonProgram, runLessonProgram } from '../../lib/lessons/answer-problems/lesson-program';
-import { fillBlanks, programOf, sourceOf } from '../../lib/lessons/answer-problems/problem-program';
+import { fillBlanks, programOf, promisesOf, sourceOf } from '../../lib/lessons/answer-problems/problem-program';
 import { formatValue } from '../../lib/lessons/answer-problems/read-answer';
 import { SmalrubyConsoleSlot } from '../smalruby-console/smalruby-console-slot.jsx';
 import KINDS from './answer-kinds.jsx';
@@ -67,10 +66,7 @@ const LessonAnswer = ({
     const firstProgram = useMemo(() => programOf(course, step), [course, step]);
     const written = kind.isEditable ? answer.values[PROGRAM_KEY] : null;
     const program = typeof written === 'string' ? written : firstProgram;
-    const promises = useMemo(
-        () => settingsSentences(course.settings || {}).map((sentence) => sentence.replace(/^#\s*/, '')),
-        [course],
-    );
+    const promises = useMemo(() => promisesOf(course, step), [course, step]);
 
     const screenRef = useRef(null);
     const messageRef = useRef(null);

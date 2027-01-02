@@ -141,7 +141,9 @@
         { "course": "koshien-ni-chousen", "name": "スモウルビー甲子園にちょうせん", "language": "ブロック", "subject": "各教科", "grades": [5, 12] },
         { "course": "koshien-ni-chousen-ruby", "name": "スモウルビー甲子園にちょうせん（Ruby）", "language": "Ruby", "subject": "各教科", "grades": [5, 12] },
         { "course": "trace-table", "name": "表で追う", "language": "日本語", "subject": "情報", "grades": [10, 10] },
-        { "course": "array-index", "name": "配列と番号", "language": "日本語", "subject": "情報", "grades": [10, 10] }
+        { "course": "array-index", "name": "配列と番号", "language": "日本語", "subject": "情報", "grades": [10, 10] },
+        { "course": "nested-loops", "name": "二重のくり返しと回数", "language": "日本語", "subject": "情報", "grades": [10, 10] },
+        { "course": "time-model", "name": "時間のモデル", "language": "日本語", "subject": "情報", "grades": [10, 10] }
     ],
     "entranceLesson": "kyou-kara-programmer",
     "editorLinks": [

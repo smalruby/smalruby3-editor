@@ -63,8 +63,11 @@ test('draftReleasePageData: いちばん新しい観点と決定待ちからペ�
     assert.equal(d.shotsDoc, 'shots/round-2');
     assert.deepEqual(d.points[0], {
         id: 'R1', title: '例題を動かせる', open: 'プレビューの Ruby タブ', do: '例題を選んで実行', ok: '出力が出る',
-        source: '#12 の DoD', rest: '補足の行', carriedFrom: null, resolved: false, needsReal: '', questions: [],
+        source: '#12 の DoD', agreed: '', look: '', files: '', rest: '補足の行', carriedFrom: null, resolved: false, needsReal: '', questions: [],
+        sig: d.points[0].sig, before: null, carriedVersion: null,
     });
+    assert.match(d.points[0].sig, /^[0-9a-f]{8}$/);
+    assert.equal(d.version, null);
     assert.equal(d.points[1].ok, '行番号が残る');
     assert.deepEqual(d.decisions.map((x) => [x.id, x.kind, x.title, x.recommendation]), [
         ['D1', 'not-adopted', '色を変える指摘', '今のまま'],

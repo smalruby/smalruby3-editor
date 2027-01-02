@@ -31,6 +31,7 @@ const MONITOR_OPERATIONS = [
     { op: 'delegate', label: 'AI に任せる', background: true },
     { op: 'answer', label: '質問に答える', background: true },
     { op: 'release-check/review', label: '確認の結果を送る', background: true },
+    { op: 'release-check/draft', label: '確認の書きかけを保存する', background: false },
     { op: 'release-check/merge-check', label: 'GitHub で開く前に確かめる', background: false },
     { op: 'release-check/close', label: 'EPIC を閉じる', background: true },
     { op: 'release-check/ai-redo', label: 'AI の回からやり直す', background: false },

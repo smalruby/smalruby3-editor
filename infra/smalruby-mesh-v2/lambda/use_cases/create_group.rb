@@ -10,7 +10,7 @@ class CreateGroupUseCase
     @repository = repository
   end
 
-  def execute(name:, host_id:, domain:, use_websocket: true)
+  def execute(name:, host_id:, domain:, use_websocket: true, unlisted: false)
     MeshInput.validate_group_name!(name)
     MeshInput.validate_id!(host_id, "hostId")
 
@@ -28,7 +28,8 @@ class CreateGroupUseCase
       domain: domain,
       created_at: Time.now.utc.iso8601,
       use_websocket: use_websocket,
-      polling_interval_seconds: polling_interval
+      polling_interval_seconds: polling_interval,
+      unlisted: unlisted
     )
 
     @repository.save_group(group)
