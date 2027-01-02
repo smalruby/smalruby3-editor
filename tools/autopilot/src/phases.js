@@ -705,6 +705,9 @@ const IN_FLIGHT_WORK_PHASE_BY_AI_STATUS = {
     'Running DoD': 'verify',
 };
 
+/** 小さな PR の画面を、AI がまだ撮っていない DoD か（screen-sort.js の planShot が置く・#6118） */
+const isShotWaiting = (item) => item.status === 'DoD' && item.aiStatus === PHASE_BY_COMMAND.verify.aiStatus;
+
 /** {@link IN_FLIGHT_WORK_PHASE_BY_AI_STATUS} の再開フェーズ集合（hitl 結果の Blocked 振り分け・#1310） */
 const IN_FLIGHT_WORK_PHASES = new Set(Object.values(IN_FLIGHT_WORK_PHASE_BY_AI_STATUS));
 
@@ -2009,6 +2012,8 @@ function phaseForItem(item, ctx = {}) {
         // 出口は daemon の自動マージ（epic-merge.js の applyEpicAutoMerge）。ctx.autoMerge は
         // epic-flow.js の markAutoMergeContexts が gate ctx の prBase から立てる。
         if (status === 'Review' && ctx.autoMerge) return null;
+        // 小さな PR の画面を撮る前の DoD（#6118）。印は AI Status で、撮り終えると消える（人間が 🙋 を外した DoD には付いていない）
+        if (isShotWaiting(item)) return 'verify';
         return 'address-review';
     }
     // Blocked も人間ゲート: run 失敗・stall 時に autopilot が入れる状態で、Blocked コメントは
@@ -3494,7 +3499,7 @@ function extractDodChecklist(body) {
  */
 function needsDodHandoff(item, ctx = {}) {
     if (!item || isTrackerItem(item) || isTaskItem(item)) return false;
-    if (item.status !== 'DoD') return false;
+    if (item.status !== 'DoD' || isShotWaiting(item)) return false;
     if (!ctx.hasPr) return false;
     return !ctx.hasHandoffComment;
 }
@@ -6516,6 +6521,7 @@ module.exports = {
     phaseForItem,
     isActionable,
     isStuckCandidate,
+    isShotWaiting,
     itemOwner,
     ownsItem,
     isAssignee,

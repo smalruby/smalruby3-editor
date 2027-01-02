@@ -11,7 +11,7 @@
  * worker の書いた種類をそのまま信じず、事実から決めた種類と食い違えば「人間が先に見る」にする。決められないときも同じ。
  * 結果は PR の目印つきコメント 1 つに残す（書くのは daemon だけ・screen-sort-io.js）。I/O・時計を持ち込まない。
  */
-const { isAutopilotMarkerComment, escapeMarkers } = require('./phases');
+const { isAutopilotMarkerComment, escapeMarkers, PHASE_BY_COMMAND } = require('./phases');
 
 const SORT_LABELS = { human: '人間が先に見る', ai: 'AI が確かめる', none: '画面の確認なし' };
 const WHEN_WORDS = {
@@ -118,11 +118,11 @@ function releaseWhen(d, { page = false } = {}) {
     return page ? 'next' : 'none';
 }
 
-const shortHead = (head) => (/^[0-9a-f]{7}/.test(head || '') ? head.slice(0, 7) : null);
+const shortHead = (head) => (typeof head === 'string' && /^[0-9a-f]{7}/.test(head) ? head.slice(0, 7) : null);
 
 /** PR に残すコメント。頭の 2 行が機械向け（書きかえてよいのは daemon だけ） */
 function renderSortComment(s) {
-    const data = JSON.stringify({ reason: s.reason, points: s.points, once: s.once, when: s.when }).replace(/-/g, '\\u002d').replace(/>/g, '\\u003e');
+    const data = JSON.stringify({ reason: s.reason, points: s.points, once: s.once, when: s.when, ...(s.shot ? { shot: s.shot } : {}) }).replace(/-/g, '\\u002d').replace(/>/g, '\\u003e');
     const list = s.points.map((p) => `- ${p.title}${p.files.length ? `（${p.files.slice(0, 5).map((f) => `\`${f.replace(/`/g, '')}\``).join('・')}${p.files.length > 5 ? ` ほか ${p.files.length - 5} 件` : ''}）` : ''}`);
     return [`${MARKER}kind=${s.kind} head=${shortHead(s.head) || '-'} -->`, `${DATA_HEAD}${data}${TAIL}`,
         escapeMarkers([`### 画面の確認: ${SORT_LABELS[s.kind]}`, '', `- 理由: ${s.reason}`, `- 本番: ${WHEN_WORDS[s.when]}`,
@@ -137,7 +137,7 @@ function parseSort(c) {
     try {
         const d = JSON.parse(second.slice(DATA_HEAD.length, -TAIL.length));
         if (typeof d.reason !== 'string' || !Array.isArray(d.points) || !WHEN_WORDS[d.when]) return null;
-        return { kind: m[1], head: m[2] === '-' ? null : m[2], reason: d.reason, points: d.points, once: Boolean(d.once), when: d.when };
+        return { kind: m[1], head: m[2] === '-' ? null : m[2], reason: d.reason, points: d.points, once: Boolean(d.once), when: d.when, shot: shortHead(d.shot) };
     } catch { return null; }
 }
 
@@ -154,4 +154,25 @@ function sortView(s, pr) {
     return s ? { pr, kind: s.kind, label: SORT_LABELS[s.kind], reason: s.reason, when: WHEN_WORDS[s.when], points: s.points } : null;
 }
 
-module.exports = { SORT_LABELS, WHEN_WORDS, fileAreas, decideSort, sortTarget, releaseWhen, renderSortComment, sortComments, latestSort, sortView, shortHead };
+/** 画面を撮る段に移す・人間に渡すときの、Project への書きこみ */
+const SHOOT = [{ field: 'Status', value: 'DoD' }, { field: 'AI Status', value: PHASE_BY_COMMAND.verify.aiStatus }];
+const SHOWN = [{ field: 'Status', value: 'DoD' }, { field: 'AI Status', value: null }];
+
+/**
+ * 「人間が先に見る」PR を、レビューのあと画面を撮る段（verify）へ移し、撮り終えたら 🙋 で人間に渡す（#6118・D7）。
+ * ほかの PR・区切り・相談・失敗では、渡された書きこみをそのまま返す。
+ * @param {{intents:object[], hitl:(boolean|null), sort:(object|null), result:object, closed?:boolean, epicFlow?:boolean}} p
+ *   sort はいまの分け（shot は画面を撮り終えた版）
+ * @returns {{intents:object[], hitl:(boolean|null)}}
+ */
+function planShot({ intents, hitl, sort, result, closed = false, epicFlow = false }) {
+    const same = { intents, hitl };
+    if (!sort || sort.kind !== 'human' || closed || epicFlow || result.signal !== 'done') return same;
+    if (result.phase === 'verify') return { intents: SHOWN, hitl: true };
+    const reviewed = ['review', 'address-review'].includes(result.phase) && !(result.mustCount > 0)
+        && hitl && intents.some((i) => i.field === 'Status' && i.value === 'Review');
+    if (!reviewed) return same;
+    return sort.shot && sort.shot === shortHead(sort.head) ? { intents: SHOWN, hitl: true } : { intents: SHOOT, hitl: false };
+}
+
+module.exports = { SORT_LABELS, WHEN_WORDS, fileAreas, decideSort, sortTarget, releaseWhen, renderSortComment, sortComments, latestSort, sortView, shortHead, planShot };

@@ -151,3 +151,28 @@ test('板: 読めなかった PR は、覚えずに次の回で読む', async ()
     await attachSorts(items, cfg, state, () => {}, w.deps);
     assert.strictEqual(items[0].screenSort.kind, 'human');
 });
+
+test('撮り終えた版を PR のコメントに残し、中身が変わるまで引き継ぐ（#6118）', async () => {
+    const { recordShot } = require('../src/screen-sort-io');
+    const w = world();
+    const state = { board: { items: [row()] } };
+    assert.strictEqual((await w.run({ screenSort: human }, {}, state)).kind, 'human');
+    w.head = 'bbbbbbb2'; // 撮る前に base を取りこむと、版が進む
+    assert.strictEqual((await recordShot({ issue: 1 }, 9, cfg, state, () => {}, w.deps)).shot, 'bbbbbbb');
+    assert.deepStrictEqual([w.comments.length, latestSort(w.comments).shot, latestSort(w.comments).head], [1, 'bbbbbbb', 'bbbbbbb']);
+    assert.strictEqual((await w.run({ phase: 'address-review' }, {}, state)).shot, 'bbbbbbb');
+    w.head = 'ccccccc3';
+    assert.ok(!(await w.run({ phase: 'address-review', screenSort: human }, {}, state)).shot);
+});
+
+test('分けられなければ、前の分けを返す。板のために読めないときも、前の行を残す（#6118）', async () => {
+    const w = world();
+    const state = {};
+    await w.run({ screenSort: human }, {}, state);
+    w.deps.getPrFacts = async () => { throw new Error('HTTP 502'); };
+    assert.strictEqual((await w.run({ phase: 'address-review', screenSort: human }, {}, state)).kind, 'human');
+    const kept = { pr: 9, kind: 'human' };
+    const items = [row()];
+    await attachSorts(items, cfg, { board: { items: [row({ screenSort: kept })] } }, () => {}, { listIssueComments: async () => { throw new Error('HTTP 502'); } });
+    assert.deepStrictEqual(items[0].screenSort, kept);
+});

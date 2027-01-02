@@ -10,7 +10,14 @@ EPIC を作らない小さな PR（develop 宛て）を、AI のレビューの�
 | `ai` | 崩れや誤りを、あるべき形に戻すだけ。生徒の画面でも同じ | AI が確かめる |
 | `none` | サーバー・文書・autopilot・開発の道具だけ。または見えない所だけ | 画面の確認なし |
 
-いまは**分けて、理由を見せるところまで**。どの分けでも、行は「PR を見る」のまま（Status も変えない）。
+`ai` と `none` は、いまは理由を見せるところまで（行は「PR を見る」のまま）。
+
+## 人間が先に見る PR の進み方
+
+1. レビュー（か直し）が済むと、daemon が 🙋 を付けずに Status=DoD・AI Status=Running DoD にする（`planShot`）。Must が残るもの・相談で止まったものは、いままでどおり Review で人間へ。
+2. AI（`verify`）が、本番の画面（前）と PR のプレビュー（あと）を、同じ手順で撮る。
+3. 撮り終えると、daemon が撮った版を分けのコメントに書き（`recordShot`）、DoD のまま 🙋 を付けて人間に渡す。撮れなかった点も、訳を付けて渡す。
+4. 人間が 🙋 を外すと、いままでどおり差し戻し（address-review）になる。直って中身が変わったら 1 から、変わっていなければ撮り直さずに人間へ。
 
 ## 決まり
 
@@ -49,14 +56,14 @@ daemon（`src/screen-sort-io.js` の `recordSort`）が、PR の 1 つのコメ�
 
 ## 読み書きする所
 
-この先、使われていない DoD の段（`verify`）を「画面を見る」に使う。状態は増やさない。そのときに変わる所を含めた表（`.claude/rules/state-change-impact.md`）。
+DoD の段（`verify`）を「画面を見る」に使い、状態は増やさない。読み書きする所の表（`.claude/rules/state-change-impact.md`）。
 
 | 状態 | 書く所 | 読む所 |
 |---|---|---|
 | Status（`Review`・`DoD`） | daemon の `applyIntents`（worker の結果の `nextStatus`）・merge-progression（Close）・`markBlocked`（Blocked）。人間が Project で動かす | `phaseForItem`（解除された Review / DoD → address-review）・`HUMAN_GATE_STATUSES`・`MERGE_CHECK_STATUSES`・`PR_SYNC_STATUSES`・`READY_STATUSES`・`humanWaitReason`・`applyDodHandoffs`（DoD の PR に headful の引き継ぎを書く）・PR の sticky の文・作業机（`humanAction`・`deskWords`・`boardNeeds` の鍵 `dod#<PR>`）・表（`monitor-inbox.js`）・ホストの番（`host-turn.js`・`monitor-host.js`）・topic の PR（`epic-pr.js`） |
-| AI Status（`Running DoD`） | daemon が着手のときに書き、終わりに消す | stalled の復帰（`selectStalledInFlightItems` → `verify`）・stuck の検知・`handOffAiStatusFromIntents`。`phaseForItem` は `verify` を選ばない |
+| AI Status（`Running DoD`） | daemon が、画面を撮る段へ移すとき（`planShot`）と着手のときに書き、終わりに消す | `phaseForItem`（DoD + Running DoD + 🙋 なし → `verify`。空なら差し戻しの address-review）・`needsDodHandoff`（撮る前は引き継ぎを書かない）・stalled の復帰（`selectStalledInFlightItems` → `verify`）・stuck の検知・`handOffAiStatusFromIntents` |
 | 🙋（Issue と PR） | 付けるのは daemon（`syncFacesAfterIntents`・`markBlocked`）。外すのは人間（モニターのボタンは daemon が代わりに外す） | `isGateReleased`・`isStuckCandidate`・作業机（`forYouModel`）・`attachHitlAnswered`・`attachSorts`（付いているあいだだけ読む） |
-| 分けた結果（`autopilot-screen-sort`・`state.screenSorts`・板の `screenSort`） | daemon の `recordSort`（review / address-review のあと）だけ | 次の `recordSort`（前の分け）・`attachSorts` → `GET /board` → `deskSort`（作業机の行）。`phaseForItem` は**まだ読まない** |
+| 分けた結果（`autopilot-screen-sort`・`state.screenSorts`・板の `screenSort`） | daemon の `recordSort`（review / address-review のあと）と `recordShot`（verify のあと。撮った版 `shot`） | 次の `recordSort`（前の分け・撮った版）・`planShot`・`applyDodHandoffs`（撮った PR には引き継ぎを書かない）・`attachSorts` → `GET /board` → `deskSort`（作業机の行）。`phaseForItem` は読まない |
 
 - **いつ消えるか**: コメントは PR に残る（消さない）。板の `screenSort` は読み直すたびに作り直し、🙋 が外れる・PR が閉じると出ない。daemon の覚えは再起動で消え、コメントから戻る。
 - **別の経路**: 表と EPIC の流れは分けを見せない（作業机の行だけ）。EPIC のリリース確認は、この結果を読まない。

@@ -166,3 +166,41 @@ test('review と address-review の手順書が、分け方と手本を持つ', 
     assert.match(fs.readFileSync(path.join(ROOT, '.claude/rules/merge-and-release.md'), 'utf8'), /docs\/autopilot\/small-pr-check\.md/);
     assert.match(fs.readFileSync(path.join(ROOT, 'docs/autopilot/small-pr-check.md'), 'utf8'), /## セッションの AI が自分で作った小さな PR[\s\S]*人間が「よい」と答えてから/);
 });
+
+// ---- 画面を撮る段へ移す（#6118） ----
+const { planShot, renderSortComment: renderSort, latestSort: readSort } = require('../src/screen-sort');
+const REVIEWED = [{ field: 'Status', value: 'Review' }, { field: 'AI Status', value: null }];
+const shotSort = (o = {}) => ({ kind: 'human', reason: 'r', points: [{ title: 'a', files: [] }], once: true, when: 'next', head: 'aaaaaaa', ...o });
+const plan = (o = {}) => planShot({ intents: REVIEWED, hitl: true, sort: shotSort(), result: { phase: 'review', signal: 'done' }, ...o });
+
+test('レビューが済んだ「人間が先に見る」PR は、🙋 を付けずに、画面を撮る DoD へ移す', () => {
+    for (const phase of ['review', 'address-review']) {
+        const p = plan({ result: { phase, signal: 'done' } });
+        assert.deepStrictEqual(p, { intents: [{ field: 'Status', value: 'DoD' }, { field: 'AI Status', value: 'Running DoD' }], hitl: false });
+    }
+});
+
+test('人間が見ないもの・Must が残るもの・区切り・相談・閉じたもの・EPIC の子は、いままでどおり', () => {
+    const same = { intents: REVIEWED, hitl: true };
+    for (const o of [{ sort: null }, { sort: shotSort({ kind: 'ai' }) }, { sort: shotSort({ kind: 'none' }) }, { closed: true }, { epicFlow: true },
+        { result: { phase: 'review', signal: 'hitl' } }, { result: { phase: 'review', signal: 'done', mustCount: 1 } }, { result: { phase: 'implement', signal: 'done' } }]) {
+        assert.deepStrictEqual(plan(o), same, JSON.stringify(o));
+    }
+    const other = [{ field: 'Status', value: 'In Progress' }];
+    assert.deepStrictEqual(plan({ intents: other }), { intents: other, hitl: true });
+});
+
+test('いまの版の画面をもう撮ってあれば、撮り直さずに人間へ。撮り終えた verify も、必ず DoD + 🙋 にする', () => {
+    const human = { intents: [{ field: 'Status', value: 'DoD' }, { field: 'AI Status', value: null }], hitl: true };
+    assert.deepStrictEqual(plan({ sort: shotSort({ shot: 'aaaaaaa' }) }), human);
+    assert.deepStrictEqual(plan({ sort: shotSort({ shot: 'bbbbbbb' }) }).hitl, false);
+    assert.deepStrictEqual(plan({ intents: [], hitl: false, result: { phase: 'verify', signal: 'done' } }), human);
+    assert.deepStrictEqual(plan({ intents: [{ field: 'Status', value: 'Blocked' }], result: { phase: 'verify', signal: 'hitl' } }).intents, [{ field: 'Status', value: 'Blocked' }]);
+});
+
+test('撮った版は目印のコメントに残る。形の違うものは読まない', () => {
+    const c = (s) => [{ body: renderSort(s), user: { login: 'smalruby3-editor-bot[bot]', type: 'Bot', id: 297607354 } }];
+    assert.strictEqual(readSort(c(shotSort({ shot: 'aaaaaaa' }))).shot, 'aaaaaaa');
+    assert.strictEqual(readSort(c(shotSort())).shot, null);
+    assert.strictEqual(readSort(c(shotSort({ shot: '../x' }))).shot, null);
+});

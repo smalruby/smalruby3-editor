@@ -1023,6 +1023,20 @@ test('applyDodHandoffs: idempotent — existing handoff comment is not reposted'
     assert.equal(deps.calls.posted.length, 0);
 });
 
+test('applyDodHandoffs: 画面を撮る前と、画面を撮って渡した PR には書かない（#6118）', async () => {
+    const { renderSortComment } = require('../src/screen-sort');
+    const user = { login: 'smalruby3-editor-bot[bot]', type: 'Bot', id: 297607354 };
+    const sort = { kind: 'human', reason: 'r', points: [], once: true, when: 'next', head: 'aaaaaaa' };
+    const items = [{ issue: 1, status: 'DoD', aiStatus: 'Running DoD', kind: 'Issue', hitlLabel: false },
+        { issue: 2, status: 'DoD', kind: 'Issue', hitlLabel: true }, { issue: 3, status: 'DoD', kind: 'Issue', hitlLabel: true }];
+    const deps = makeDodDeps({
+        prByIssue: { 1: { number: 11, branch: 'b' }, 2: { number: 12, branch: 'b' }, 3: { number: 13, branch: 'b' } },
+        commentsByPr: { 12: [{ id: 1, user, body: renderSortComment({ ...sort, shot: 'aaaaaaa' }) }], 13: [{ id: 1, user, body: renderSortComment(sort) }] },
+    });
+    await applyDodHandoffs(items, makeCfg(), { running: new Map() }, () => {}, deps);
+    assert.deepEqual(deps.calls.posted.map((c) => c.prNumber), [13], '手で DoD にしたものには、いままでどおり書く');
+});
+
 test('applyDodHandoffs: skips non-DoD, EPIC, Task, no-PR, and running items', async () => {
     const items = [
         { issue: 1, status: 'Review', kind: 'Issue' }, // not DoD

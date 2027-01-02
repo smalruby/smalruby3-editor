@@ -138,6 +138,8 @@ Playwright / 実 Chrome）に渡す引き継ぎを生成する**」。LLM は in
 
 ### 引き継ぎのトリガと生成（daemon の tick ステップ・限定ケース）
 
+「人間が先に見る」小さな PR は、レビューのあと daemon が DoD へ移して画面を撮る（[`small-pr-check.md`](small-pr-check.md)）。この節の引き継ぎは、人間が手で DoD にしたものだけに書く。
+
 人間がコードレビューを終え「次は DoD 検証」と判断して Status を **Review → DoD** にすると、daemon は
 ポーリングのたびに `Status=DoD` の leaf について次を行う（`applyDodHandoffs`、`🙋 HITL` は維持）:
 
