@@ -71,7 +71,7 @@ function open(mon, clock, local = storage()) {
         crypto: { randomUUID: () => `id-${clock.now}-${++seq}` }, navigator: { clipboard: { writeText: async (t) => { page.copied = t; } } }, send: (_p, body) => mon.send(body),
     });
     byId('github').href = 'https://github.com/o/r/issues';
-    vm.runInContext(`${sharedScript(limitsFrom(null))}\n${web('keep.js')}\n${web('desk.js')}\n${web('design.js')}`, page);
+    vm.runInContext(`${sharedScript(limitsFrom(null))}\n${web('keep.js')}\n${web('desk.js')}\n${web('design.js')}\n${web('talk.js')}`, page);
     const settle = async () => { for (let i = 0; i < 12; i++) await new Promise((ok) => setImmediate(ok)); };
     const t = {
         local, shown, page,

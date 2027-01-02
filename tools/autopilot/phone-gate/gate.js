@@ -31,7 +31,7 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
 /** 行き先 → web/ のファイル。ここに無いものは出さない */
 const ADMIN_GET = { '/': 'admin.html', '/admin.js': 'admin.js', '/gate.css': 'gate.css' };
 const PHONE_GET = {
-    '/': 'phone.html', '/phone.js': 'phone.js', '/desk.js': 'desk.js', '/design.js': 'design.js', '/keep.js': 'keep.js', '/signed-text.js': 'signed-text.js', '/gate.css': 'gate.css',
+    '/': 'phone.html', '/phone.js': 'phone.js', '/desk.js': 'desk.js', '/design.js': 'design.js', '/talk.js': 'talk.js', '/keep.js': 'keep.js', '/signed-text.js': 'signed-text.js', '/gate.css': 'gate.css',
     '/view-frame.html': 'view-frame.html',
 };
 

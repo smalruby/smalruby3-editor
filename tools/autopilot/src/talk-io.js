@@ -24,6 +24,8 @@ const IMAGE_BYTES_MAX = 5 * 1024 * 1024;
 /** 画像は base64 で届くので 4/3 倍になる */
 const BODY_BYTES_MAX = Math.ceil(T.IMAGES_MAX * IMAGE_BYTES_MAX * 4 / 3) + 200_000;
 const ID_RE = /^t-[A-Za-z0-9-]{1,40}$/;
+/** 送る側が作る番号。返事だけが届かずに送り直したものを、2 つめにしない（#6298） */
+const KEY_RE = /^[A-Za-z0-9-]{1,64}$/;
 const IMAGE_MIME = Object.freeze({ png: 'image/png', jpg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp' });
 
 /**
@@ -93,13 +95,13 @@ const talkView = (t, cfg, making, state) => ({ ...turnFacts(t, cfg, making), ima
 /**
  * 作業机に出る話の行だけ（#6296）。席を離れた知らせと iPhone の一覧が、モニターと同じ数にするのに使う。
  * 話の中身は入れない（言葉は行に出す題だけ。AI が聞いた文も、聞いているかどうかだけにする）。
- * @returns {Array<{id:string, at:number, row:{title:string, late:boolean, ready:boolean, host:boolean, asks:boolean}}>}
+ * @returns {Array<{id:string, at:number, row:{title:string, late:boolean, ready:boolean, host:boolean, asks:boolean, task:boolean}}>} task は、定期タスクの予定を決める番（iPhone では決められない・#6298）
  */
 function deskTalks(cfg, state) {
     return (state.talkStore ? state.talkStore.list() : []).flatMap((t) => {
         const x = turnFacts(t, cfg, state.talkMaking && state.talkMaking.has(t.id));
         const r = talkDeskRow(x);
-        return r ? [{ id: t.id, at: t.at, row: { title: r.title, late: r.late, ready: r.ready, host: Boolean(r.host), asks: Boolean(talkAsk(x)) } }] : [];
+        return r ? [{ id: t.id, at: t.at, row: { title: r.title, late: r.late, ready: r.ready, host: Boolean(r.host), asks: Boolean(talkAsk(x)), task: (talkPlace(x) || {}).kind === 'task' } }] : [];
     });
 }
 /** GitHub に出る文。画面が見せるものと同じ関数・同じ材料で作る */
@@ -117,6 +119,20 @@ function readImages(images) {
         blobs.push({ buf, type });
     }
     return { blobs };
+}
+
+/**
+ * 欄の書きかけを置く。切れていた iPhone の古い書きかけは `ages`（書いてからのミリ秒）が付いて届くので、あとから書かれた欄を消さない（#6298・#6165 と同じ決まり）。
+ * @returns {object|null} 形が正しくなければ null
+ */
+function writeDraft(t, fields, ages, now) {
+    const all = T.writeFields(t, fields);
+    if (!all) return null;
+    const at = t.fieldsAt || {};
+    const wroteAt = (k) => now - (Object.hasOwn(ages, k) ? ages[k] : 0);
+    const names = Object.keys(fields).filter((k) => !(Object.hasOwn(at, k) && at[k] > wroteAt(k)));
+    if (!names.length) return t;
+    return { ...T.writeFields(t, Object.fromEntries(names.map((k) => [k, fields[k]]))), fieldsAt: { ...at, ...Object.fromEntries(names.map((k) => [k, wroteAt(k)])) } };
 }
 
 /**
@@ -139,7 +155,13 @@ function talkOnce({ cfg, state, log }, op, body) {
         }
         return { status: 200, body: { ok: true, talk: talkView(saved, cfg, false, state) } };
     };
+    const key = body && body.key !== undefined ? body.key : null;
+    if (key !== null && !(typeof key === 'string' && KEY_RE.test(key))) return no(400, 'bad key', '渡したものの形が正しくありません。');
+    /** 前に届いていた送り直し。いまの様子を返すだけで、何も変えない */
+    const already = (x) => ({ status: 200, body: { ok: true, talk: talkView(x, cfg, Boolean(state.talkMaking && state.talkMaking.has(x.id)), state) } });
     if (op === 'add') {
+        const before = key && store.list().find((x) => x.key === key);
+        if (before) return already(before);
         const p = T.checkTalkInput(body);
         if (!p.ok) return no(400, 'bad talk', p.error);
         const { blobs, error } = readImages(p.images);
@@ -148,12 +170,14 @@ function talkOnce({ cfg, state, log }, op, body) {
             id: `t-${now.toString(36)}-${crypto.randomBytes(4).toString('hex')}`, text: p.text, issue: p.issue,
             images: blobs.map((b, i) => ({ n: i + 1, type: b.type, bytes: b.buf.length })),
         }, { now, waiting: T.waitingCount(store.list()), limits });
-        return save(t, blobs.map((b) => b.buf), '保存できなかったので、渡せませんでした。書いた言葉を残したまま、もう一度押してください。');
+        return save(key ? { ...t, key } : t, blobs.map((b) => b.buf), '保存できなかったので、渡せませんでした。書いた言葉を残したまま、もう一度押してください。');
     }
     const id = body && typeof body.id === 'string' ? body.id : '';
     const t = store.get(id);
     const making = Boolean(state.talkMaking && state.talkMaking.has(id));
     const changed = () => no(409, 'the talk has changed', '様子が変わりました。いまの様子を見てください。', { notNow: true, talk: talkView(t, cfg, making, state) });
+    // 届いた答えは rev を進めるので、見比べる前に見る
+    if (t && op === 'answer' && key && (t.answers || []).some((a) => a.key === key)) return already(t);
     // 押した画面で見ていたものから変わっていたら、先に押したほうだけを効かせる（D64）。書いているだけ（draft）は止めない
     if (t && body.rev !== undefined && body.rev !== T.revOf(t)) return changed();
     // GitHub に作っているあいだに文や行き先が変わると、見えていた文と違うものができる
@@ -184,7 +208,9 @@ function talkOnce({ cfg, state, log }, op, body) {
         if (error) return no(400, 'bad image', error);
         const from = Math.max(0, ...t.images.map((im) => im.n));
         const images = blobs.map((b, i) => ({ n: from + i + 1, type: b.type, bytes: b.buf.length }));
-        return save(T.answerAsk(t, { text: p.text, images }, others()), [...t.images.map(() => null), ...blobs.map((b) => b.buf)], '保存できなかったので、渡せませんでした。書いた答えを残したまま、もう一度押してください。');
+        const next = T.answerAsk(t, { text: p.text, images }, others());
+        if (key) next.answers = next.answers.map((a, i, all) => (i === all.length - 1 ? { ...a, key } : a));
+        return save(next, [...t.images.map(() => null), ...blobs.map((b) => b.buf)], '保存できなかったので、渡せませんでした。書いた答えを残したまま、もう一度押してください。');
     }
     if (op === 'choose') {
         const next = T.chooseOption(t, body.n, now);
@@ -209,7 +235,9 @@ function talkOnce({ cfg, state, log }, op, body) {
         return next ? save(next, [], '保存できませんでした。もう一度押してください。') : no(400, 'bad field', 'その欄では選べません。');
     }
     if (op === 'draft') {
-        const next = T.writeFields(t, body.fields);
+        const { ages } = body;
+        if (ages !== undefined && !(ages && typeof ages === 'object' && Object.values(ages).every((v) => Number.isFinite(v) && v >= 0))) return no(400, 'bad ages', '書いた所の形が正しくありません。');
+        const next = writeDraft(t, body.fields, ages || {}, now);
         return next ? save(next, [], '書いた所を保存できませんでした。') : no(400, 'bad fields', '書いた所の形が正しくありません。');
     }
     if (op === 'mark') {
@@ -247,7 +275,7 @@ const OPS = Object.freeze({ '/talks': 'add', '/talks/again': 'again', '/talks/st
     '/talks/unknown': 'unknown', '/talks/draft': 'draft', '/talks/mark': 'mark', '/talks/images': 'images', '/talks/make': 'make', '/talks/task': 'task', '/talks/handed': 'handed', '/talks/add': 'addTo', '/talks/remove': 'remove' });
 
 /**
- * `GET /talks`・`GET /talks/image`・`POST /talks` と {@link OPS} の口。扱ったら true。GitHub に触るのは、人間が押した `/talks/make`・`/talks/add`・`/talks/task` だけ。
+ * `GET /talks`・`GET /talks/one`・`GET /talks/image`・`POST /talks` と {@link OPS} の口。扱ったら true。GitHub に触るのは、人間が押した `/talks/make`・`/talks/add`・`/talks/task` だけ。
  * @param {object} ctx { cfg, state, log, onChange, onMade } onChange は、読み始めるものができたとき。onMade は、GitHub に始めてよいものができたとき
  */
 function handleTalkHttp(req, res, url, ctx) {
@@ -261,6 +289,10 @@ function handleTalkHttp(req, res, url, ctx) {
         // 画面が 5 秒ごとに読むのは live=1。終えたものは期限なくたまるので、探すときだけ全部を返す
         const live = url.searchParams.get('live') === '1';
         return send(200, { talks: store.list().filter((t) => !live || !T.ENDS.includes(t.state)).map((t) => talkView(t, cfg, state.talkMaking && state.talkMaking.has(t.id), state)), broken: store.broken() });
+    }
+    if (req.method === 'GET' && p === '/talks/one') { // iPhone が開いた 1 件（#6298）。ほかの話を一緒に返さない
+        const t = store.get(url.searchParams.get('id'));
+        return t ? send(200, { talk: talkView(t, cfg, state.talkMaking && state.talkMaking.has(t.id), state) }) : send(404, { error: 'no such talk', message: 'もうありません。' });
     }
     if (req.method === 'GET' && p === '/talks/image') {
         const im = store.imageFile(url.searchParams.get('id'), Number(url.searchParams.get('n')));

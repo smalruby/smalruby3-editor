@@ -49,7 +49,7 @@ function deskPage(board, replies = {}) {
         document, $: byId, window: { scrollTo() {}, addEventListener() {} }, show() {}, readKeys: async () => ({}), setTimeout: () => 0, clearTimeout() {}, setInterval() {}, URLSearchParams, crypto: { randomUUID: () => `id-${++seq}` }, localStorage: { length: 0, key: () => null, getItem: () => null, setItem() { throw new Error('none'); }, removeItem() {} },
         send: async (_path, body) => { asks.push(body); if (replies[body.door]) return replies[body.door]; return { state: 'ok', status: 200, data: body.door === 'GET /board' ? board : { html: '' } }; },
     });
-    vm.runInContext(`${sharedScript()}\n${['keep.js', 'desk.js', 'design.js'].map((f) => fs.readFileSync(path.join(__dirname, '../phone-gate/web', f), 'utf8')).join('\n')}\ndeskOn = true; lastBoard = ${JSON.stringify(board)};`, page);
+    vm.runInContext(`${sharedScript()}\n${['keep.js', 'desk.js', 'design.js', 'talk.js'].map((f) => fs.readFileSync(path.join(__dirname, '../phone-gate/web', f), 'utf8')).join('\n')}\ndeskOn = true; lastBoard = ${JSON.stringify(board)};`, page);
     const all = (e) => [e].concat(...e.kids.map(all));
     return {
         all: () => all(byId('desk')),
@@ -460,7 +460,7 @@ test('ページに渡すスクリプトは、単独で動き、同じ結果に�
 });
 
 test('iPhone のページが使う口は、通す一覧にあるものだけ。止める・割りこむ・記録の操作は無い（J6）', () => {
-    const page = ['desk.js', 'design.js'].map((f) => fs.readFileSync(path.join(__dirname, '..', 'phone-gate', 'web', f), 'utf8')).join('\n');
+    const page = ['desk.js', 'design.js', 'talk.js'].map((f) => fs.readFileSync(path.join(__dirname, '..', 'phone-gate', 'web', f), 'utf8')).join('\n');
     const doors = [...page.matchAll(/'((?:GET|POST) \/[a-z/-]+)'/g)].map((m) => m[1]);
     assert.deepEqual([...new Set(doors)].sort(), Object.keys(DOORS).sort());
 });

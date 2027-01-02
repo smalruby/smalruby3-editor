@@ -103,6 +103,20 @@ ol.steps { margin: 0 0 10px; padding-left: 1.6em; }
 #ask-kept { margin-top: 6px; }
 #ask-left { margin-top: 12px; }
 #ask-sending { margin-top: 10px; }
+/* 一覧の、アイデアの欄の上と下（desk.js の layList） */
+.lay { display: contents; }
+.pt h3 { font-size: 15px; margin: 16px 0 4px; }
+.pt input {
+    display: block; width: 100%; min-height: 44px; margin-top: 6px; font: inherit; font-weight: 400; font-size: 16px; color: inherit;
+    background: var(--field); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px;
+}
+.pt textarea.line { min-height: 48px; }
+.ask-tag { color: var(--human); background: var(--human-bg); border-radius: 999px; padding: 0 10px; margin-left: 6px; font-size: 13.5px; white-space: nowrap; }
+.out { margin: 6px 0; white-space: pre-line; }
+.out.quote { border-left: 3px solid var(--line); padding-left: 10px; }
+.pt .unknown { margin-top: 6px; }
+.mark { border-top: 1px solid var(--line); padding: 10px 0; }
+.pt > .options { margin-top: 10px; }
 .picked { margin-bottom: 0; }
 p.words { white-space: pre-line; }
 .about { display: grid; gap: 6px; padding: 0 4px; overflow-wrap: anywhere; }
