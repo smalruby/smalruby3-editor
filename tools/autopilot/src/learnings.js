@@ -23,7 +23,7 @@
  */
 
 const {
-    touchedRuleAreas, RULE_AREA_PATH_PREFIXES, sanitizeForSurface, isAutopilotMarkerComment, isTrustedHuman, handledInstructionIds,
+    touchedRuleAreas, RULE_AREA_PATH_PREFIXES, sanitizeForSurface, escapeMarkers, isAutopilotMarkerComment, isTrustedHuman, handledInstructionIds,
 } = require('./phases');
 
 /** 学びをためる置き場（repo 相対・gitignore 済みの tmp/ 配下） */
@@ -956,7 +956,7 @@ function learningReasonText(item) {
 
 /** 公開の場所（ADR・PR のコメント）に写す 1 項目。秘密を伏せ、機械の目印になる HTML コメントを崩す */
 function publicSnippet(s) {
-    return draftSnippet(s, 1000).replace(/<!--/g, '&lt;!--');
+    return escapeMarkers(draftSnippet(s, 1000));
 }
 
 /**

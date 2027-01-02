@@ -24,7 +24,7 @@
 // AFTER_RELEASE_LABEL は人間待ちの理由（phases.js の humanWaitReason）でも使うので phases.js に置く
 const {
     TRACKING_LABEL, HITL_LABEL, TERMINAL_STATUSES, isTaskItem, RELEASE_CHECK_AI_STATUS, AFTER_RELEASE_LABEL, INFRA_LABEL, extractPreviewUrl, isTrustedAuthor, isAutopilotMarkerComment,
-    permissionOf, parseBaseBranch, toMs, sanitizeForSurface,
+    permissionOf, parseBaseBranch, toMs, sanitizeForSurface, escapeMarkers,
 } = require('./phases');
 const { previewStatusText, issueFromHeadBranch } = require('./epic-pr');
 const { pointConsultationProblems } = require('./consultation');
@@ -971,6 +971,7 @@ function encodeData(obj) {
 /**
  * 確認の結果のコメント（daemon が Bot で書く・純粋関数）。人間向けの本文と、機械向けのデータを両方持つ。
  * 決定待ちの答え（#2474）はデータに入れ、無いときは今までと同じ形にする（古いコメントと同じに読める）。
+ * 目印は頭の 2 行だけ。人間向けの本文は {@link escapeMarkers} を通し、言葉の中の目印で段が変わらないようにする（#6106）。
  * @param {{round:number, results:object[], comment:string, login?:(string|null), decisions?:object[], source?:string,
  *   shownDecisions?:(string[]|null)}} p
  * @returns {string}
@@ -1021,7 +1022,7 @@ function renderReleaseReviewComment({ round, results, comment, login, decisions,
         lines.push('', '**全体のコメント**', '');
         for (const l of comment.split('\n')) lines.push(`> ${l}`);
     }
-    return lines.join('\n');
+    return [...lines.slice(0, 2), ...lines.slice(2).map(escapeMarkers)].join('\n');
 }
 
 /**

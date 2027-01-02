@@ -6,7 +6,7 @@
  * 判断は {@link leftConcerns}（純粋関数）、I/O は {@link keepLeft}（deps で差し替える）。EPIC を閉じる前に呼ぶ。
  * 済んだことは Issue のコメントの目印に残すので、途中で失敗しても、同じものを 2 つ作らない。
  */
-const { isAutopilotMarkerComment, sanitizeForSurface, AUTOPILOT_LABEL } = require('./phases');
+const { isAutopilotMarkerComment, sanitizeForSurface, escapeMarkers, AUTOPILOT_LABEL } = require('./phases');
 const { humanReviewsOf, checksOf, releaseCheckRounds, parseReleaseCheckPoints } = require('./release-check');
 const { repliesOf } = require('./release-reply');
 const { marksLines } = require('./release-marks');
@@ -57,7 +57,7 @@ function leftIssue(x, epic, title) {
     return {
         title: sanitizeForSurface(`fix${scope ? `(${scope})` : ''}: 確認で残った気になる所 — ${what}`, 140),
         body: sanitizeForSurface([`#${epic} の受け入れ確認（round ${x.round}）の、${where}に書かれたものです。AI が直す前に develop へマージされたので、フォローアップに残しました。`,
-            '', '## 人間の言葉', '', ...(x.text || '（言葉はありません）').split('<!--').join('&lt;!--').split('\n').map((l) => `> ${l}`),
+            '', '## 人間の言葉', '', ...escapeMarkers(x.text || '（言葉はありません）').split('\n').map((l) => `> ${l}`),
             '', '## すること', '', 'いまの develop で起きるかを確かめて、直す。もう起きなければ、そう書いて閉じる。'].join('\n'), 8000),
         labels: [AUTOPILOT_LABEL],
     };

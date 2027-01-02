@@ -8,7 +8,7 @@
  * 先へ進んでよいか（worker の道具）・画面の「まだ返事がありません」が同じものを使う。
  * I/O・時計を持ち込まない（書いた時刻は引数で受ける）。
  */
-const { isAutopilotMarkerComment, sanitizeForSurface } = require('./phases');
+const { isAutopilotMarkerComment, sanitizeForSurface, escapeMarkers } = require('./phases');
 const {
     parseReleaseCheckPoints, previousHumanAnswers, parseCarryOver, encodeData, humanReviewsOf, checksOf, releaseCheckRounds,
 } = require('./release-check');
@@ -58,12 +58,11 @@ const leftOf = (want, replies) => want.filter((id) => !replies.some((r) => r.id 
 
 /** 返事のコメントの本文。文の中の目印は、ほかの目印として読まれないように崩す */
 function renderReply({ round, want, replies }) {
-    const plain = (s) => s.split('<!--').join('&lt;!--');
     const ref = (r) => [r.issue ? `#${r.issue}` : '', r.pr ? `PR #${r.pr}` : ''].filter(Boolean).join('・');
     const lines = [replyMarker(round), `${DATA_HEAD}${encodeData({ want, replies })}${TAIL}`, `### 💬 気になる所への AI の返事（round ${round}）`, ''];
     for (const r of replies) {
         lines.push(`- **${r.id === 'C' ? 'ほかに気づいたこと' : r.id}**: ${KIND_LABELS[r.kind]}${ref(r) ? `（${ref(r)}）` : ''}`);
-        for (const l of plain(r.text).split('\n')) lines.push(`  > ${l}`);
+        for (const l of escapeMarkers(r.text).split('\n')) lines.push(`  > ${l}`);
     }
     const left = leftOf(want, replies);
     if (left.length) lines.push('', `まだ返事がありません: ${left.map((x) => (x === 'C' ? '気づき' : x)).join('・')}`);
