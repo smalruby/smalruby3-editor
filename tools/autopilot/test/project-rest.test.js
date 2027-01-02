@@ -173,3 +173,10 @@ test('listItemsRest: 304 以外の失敗は投げる', async () => {
     });
     await assert.rejects(listItemsRest('o', 4, 'T', { gh, cache: new Map() }), /502/);
 });
+
+test('restItemToGhItem: 「次に見る日」を YYYY-MM-DD で読む。無ければ null（#6028）', () => {
+    const raw = (value) => ({ node_id: 'x', content: { number: 1, title: 't' }, fields: [{ name: '次に見る日', data_type: 'date', value }] });
+    assert.strictEqual(normalizeProjectItem(restItemToGhItem(raw('2027-01-08T00:00:00+00:00'))).lookDate, '2027-01-08');
+    assert.strictEqual(normalizeProjectItem(restItemToGhItem(raw(null))).lookDate, null);
+    assert.deepStrictEqual(projectItemFieldIds([{ id: 9, name: '次に見る日' }]), [9]);
+});

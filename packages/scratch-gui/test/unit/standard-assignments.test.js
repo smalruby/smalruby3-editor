@@ -1600,7 +1600,7 @@ print(json.dumps(out))
     // 学校の種類のページと入口から、レッスン・エディタを開くリンク（site.json の courses・entranceLesson・editorLinks）（#4601）
     describe('the lesson courses of the school type pages (site.json courses)', () => {
         const LESSON_NOTE = 'パソコンかタブレットで開くと、レッスンが始まります';
-        const LANGUAGE_NAMES = { blocks: 'ブロック', ruby: 'Ruby' };
+        const LANGUAGE_NAMES = { blocks: 'ブロック', ruby: 'Ruby', dncl: '日本語' };
         // 学年は通しの数（courses.js の audience.grades）。3〜6 は小学校、7〜9 は中学校、10〜12 は高校
         const SCHOOL_GRADES = { es: [3, 6], jhs: [7, 9], hs: [10, 12] };
         const overlaps = ([a, b], [c, d]) => a <= d && c <= b;
@@ -1641,12 +1641,12 @@ print(json.dumps(out))
             expect(ids).toContain(site.entranceLesson);
         });
 
-        test('the catalog has every published course for elementary and junior high school', () => {
+        test('the catalog has every published course for elementary, junior high and high school', () => {
             const forSchools = COURSES.filter(
                 (c) =>
                     PUBLISHED_LESSON_IDS.courses.includes(c.id) &&
                     c.audience &&
-                    (overlaps(c.audience.grades, SCHOOL_GRADES.es) || overlaps(c.audience.grades, SCHOOL_GRADES.jhs)),
+                    SCHOOL_TYPES.some((type) => overlaps(c.audience.grades, SCHOOL_GRADES[type])),
             ).map((c) => c.id);
             expect(site.courses.map((c) => c.course).sort()).toEqual([...forSchools].sort());
         });
@@ -1676,7 +1676,14 @@ print(json.dumps(out))
                     'koshien-ni-chousen',
                     'koshien-ni-chousen-ruby',
                 ],
-                hs: ['koshien-ni-chousen', 'koshien-ni-chousen-ruby'],
+                hs: [
+                    'koshien-ni-chousen',
+                    'koshien-ni-chousen-ruby',
+                    'trace-table',
+                    'array-index',
+                    'nested-loops',
+                    'time-model',
+                ],
             };
             SCHOOL_TYPES.forEach((type) => {
                 const section = lessonSection(readPage(type, 'index.html'));

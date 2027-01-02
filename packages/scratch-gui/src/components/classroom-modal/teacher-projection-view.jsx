@@ -5,6 +5,9 @@
  * the classroom (`$font-size-projection-*`). Students' names are never shown — a seat
  * is its number only.
  *
+ * ［メッシュの様子］shows who is not on the mesh yet (#5765), only when the teacher presses it: the class sees
+ * it. The button is there only when the class uses the mesh.
+ *
  * It is drawn over the whole page (portal) while the assignment detail stays mounted
  * underneath, so the detail's 30-second refresh keeps changing the seats here too.
  * ［閉じる］goes back; Escape does the same (#3484). The stream's
@@ -15,12 +18,14 @@ import PropTypes from 'prop-types';
 import React from 'react';
 import ReactDOM from 'react-dom';
 import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
+import useClassroomMeshStatus from '../../containers/use-classroom-mesh-status.js';
 import { summarizeAssignmentRow } from '../../lib/classroom-assignment-utils.js';
 import { formatClassLabel } from '../../lib/classroom-class-label.js';
 import { SEAT_STATES, clearedSummary, seatMemberId } from '../../lib/classroom-lesson-progress.js';
 import { isEnteredToday } from '../../lib/classroom-presence.js';
 import ClassroomButton from './classroom-button.jsx';
 import styles from './classroom-modal.css';
+import { ProjectionMeshBox, ProjectionMeshButton } from './projection-mesh.jsx';
 import SeatColorLegend, {
     LESSON_SEAT_COLOR_ITEMS,
     MEMBER_SEAT_COLOR_ITEMS,
@@ -119,6 +124,13 @@ const TeacherProjectionView = ({ classroom, group, lessonStatus, lessonTiles, me
     // Esc is［閉じる］(#3484): back to the assignment, the focus on the button that opened it.
     useEscapeLayer(true, onClose);
 
+    const { status: mesh } = useClassroomMeshStatus({ active: true, classroom, members });
+    // Not kept: each time the screen opens, it starts without the box.
+    const [meshShown, setMeshShown] = React.useState(false);
+    // Nothing to show (any more): left open until the next day, the box must not come back without a press.
+    if (!mesh && meshShown) setMeshShown(false);
+    const handleMeshClick = React.useCallback(() => setMeshShown((shown) => !shown), []);
+
     // A seat is filled when its student enters today, also in a following week of the same assignment (#5489).
     const memberMap = React.useMemo(() => {
         const map = {};
@@ -153,27 +165,29 @@ const TeacherProjectionView = ({ classroom, group, lessonStatus, lessonTiles, me
                 <span className={styles.projectionTitle} data-testid="classroom-projection-title">
                     {classroom.assignmentName ? `${className} › ${classroom.assignmentName}` : className}
                 </span>
+                {mesh ? (
+                    <ProjectionMeshButton failed={mesh.failed} pressed={meshShown} onClick={handleMeshClick} />
+                ) : null}
                 {/* The teacher is looking at the projector: the focus starts here so Enter goes back. */}
                 <ClassroomButton autoFocus dataTestId="classroom-projection-close" onClick={onClose}>
                     <FormattedMessage {...projectionMessages.close} />
                 </ClassroomButton>
             </div>
             <div className={styles.projectionTop}>
-                <div className={styles.projectionCodeBlock}>
-                    <span className={styles.projectionLabel}>
-                        <FormattedMessage
-                            defaultMessage="Join Code"
-                            description="Join code label"
-                            id="gui.classroom.joinCode.label"
-                        />
-                    </span>
-                    <span className={styles.projectionCode} data-testid="classroom-projection-code">
-                        {String(classroom.joinCode || '').toLowerCase()}
-                    </span>
-                    <span className={styles.projectionHint}>
-                        <FormattedMessage {...projectionMessages.hint} />
-                    </span>
-                </div>
+                <span className={styles.projectionLabel}>
+                    <FormattedMessage
+                        defaultMessage="Join Code"
+                        description="Join code label"
+                        id="gui.classroom.joinCode.label"
+                    />
+                </span>
+                <span className={styles.projectionCode} data-testid="classroom-projection-code">
+                    {String(classroom.joinCode || '').toLowerCase()}
+                </span>
+                <span className={styles.projectionHint}>
+                    <FormattedMessage {...projectionMessages.hint} />
+                </span>
+                {mesh && meshShown ? <ProjectionMeshBox mesh={mesh} /> : null}
                 <div className={styles.projectionCounts} data-testid="classroom-projection-counts">
                     <span
                         className={classNames(styles.projectionCount, styles.projectionCountJoined)}

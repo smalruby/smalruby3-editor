@@ -45,7 +45,7 @@ const BellIcon = () => (
     </svg>
 );
 
-const NotificationItem = ({ notification, onOpenLink }) => {
+const NotificationItem = ({ disabled, notification, onOpenLink }) => {
     const handleClick = useCallback(() => {
         onOpenLink(notification.link);
     }, [onOpenLink, notification.link]);
@@ -55,6 +55,7 @@ const NotificationItem = ({ notification, onOpenLink }) => {
             <button
                 className={styles.notificationItem}
                 data-testid={`classroom-notification-item-${notification.notificationId}`}
+                disabled={disabled}
                 type="button"
                 onClick={handleClick}
             >
@@ -75,6 +76,7 @@ const NotificationItem = ({ notification, onOpenLink }) => {
 };
 
 NotificationItem.propTypes = {
+    disabled: PropTypes.bool,
     notification: PropTypes.shape({
         notificationId: PropTypes.string.isRequired,
         title: PropTypes.string,
@@ -87,7 +89,7 @@ NotificationItem.propTypes = {
 };
 
 // パネルヘッダーの ⋮ メニュー（すべて既読にする / お知らせを開く）。
-const PanelMenu = ({ unreadCount, onMarkAllRead, onShowAll }) => {
+const PanelMenu = ({ disabled, unreadCount, onMarkAllRead, onShowAll }) => {
     const intl = useIntl();
     const [open, setOpen] = useState(false);
     const ref = useRef(null);
@@ -144,6 +146,7 @@ const PanelMenu = ({ unreadCount, onMarkAllRead, onShowAll }) => {
                     <button
                         className={styles.notificationsMenuItem}
                         data-testid="classroom-notifications-open-all"
+                        disabled={disabled}
                         role="menuitem"
                         type="button"
                         onClick={handleOpen}
@@ -161,12 +164,14 @@ const PanelMenu = ({ unreadCount, onMarkAllRead, onShowAll }) => {
 };
 
 PanelMenu.propTypes = {
+    disabled: PropTypes.bool,
     unreadCount: PropTypes.number.isRequired,
     onMarkAllRead: PropTypes.func.isRequired,
     onShowAll: PropTypes.func.isRequired,
 };
 
 const TeacherNotifications = ({
+    disabled = false,
     isOpen,
     notifications,
     unreadCount,
@@ -211,7 +216,12 @@ const TeacherNotifications = ({
                                 id="gui.classroom.notifications.title"
                             />
                         </span>
-                        <PanelMenu unreadCount={unreadCount} onMarkAllRead={onMarkAllRead} onShowAll={onShowAll} />
+                        <PanelMenu
+                            disabled={disabled}
+                            unreadCount={unreadCount}
+                            onMarkAllRead={onMarkAllRead}
+                            onShowAll={onShowAll}
+                        />
                     </div>
                     {notifications.length === 0 ? (
                         <div className={styles.notificationsEmpty} data-testid="classroom-notifications-empty">
@@ -226,6 +236,7 @@ const TeacherNotifications = ({
                             {preview.map((notification) => (
                                 <NotificationItem
                                     key={notification.notificationId}
+                                    disabled={disabled}
                                     notification={notification}
                                     onOpenLink={onOpenLink}
                                 />
@@ -239,6 +250,8 @@ const TeacherNotifications = ({
 };
 
 TeacherNotifications.propTypes = {
+    /** What moves to another screen (each notification, the whole list) cannot be pressed now (#5912). */
+    disabled: PropTypes.bool,
     isOpen: PropTypes.bool.isRequired,
     notifications: PropTypes.arrayOf(PropTypes.object).isRequired,
     unreadCount: PropTypes.number.isRequired,

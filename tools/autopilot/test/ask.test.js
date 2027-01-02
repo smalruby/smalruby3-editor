@@ -36,6 +36,7 @@ function fakeGitHub(over = {}) {
         comments, calls,
         botToken: over.botToken || (async () => 'bot'),
         readToken: async () => 'read',
+        getIssueMeta: async () => ({ body: '', labels: [HITL_LABEL], parent: null }),
         applyCommentPlans: async (repo, n, planFn, token) => {
             calls.push(['comments', n, token]);
             const plans = planFn(comments) || [];

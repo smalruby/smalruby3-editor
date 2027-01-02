@@ -1,0 +1,238 @@
+{
+    "programs": {
+        "time-model-l1-table": {
+            "order": "1 2 3 4 5 6 8 4 5 6 8 4 5 6 8 4 5 6 7 8 4",
+            "out": []
+        },
+        "time-model-l2-table": {
+            "order": "1 2 3 4 5 7 3 4 5 6 7 3 4 5 7 3 4 5 6 7 3 4 5 7 3",
+            "out": []
+        },
+        "time-model-l3-table": {
+            "order": "1 2 3 4 5 6 7 9 4 5 6 7 9 4 5 6 7 9 4 5 6 7 8 9 4",
+            "out": []
+        },
+        "time-model-l3-count": {
+            "order": "1 2 3 4 5 6 7 9 4 5 6 7 9 4 5 6 7 9 4 5 6 7 8 9 4",
+            "out": []
+        }
+    },
+    "edits": {
+        "time-model-l1-edit": {
+            "src": {
+                "order": "1 2 3 4 5 6 7 8 9 5 6 7 9 5 6 7 9 5 6 7 8 9 5 10",
+                "out": ["空き0分"]
+            },
+            "answer": {
+                "order": "1 2 3 4 5 6 7 8 9 10 5 6 7 10 5 6 7 10 5 6 7 8 9 10 5 11",
+                "out": ["空き5分"]
+            },
+            "alt0": {
+                "order": "1 2 3 4 5 6 7 8 9 10 5 6 7 8 9 10 5 6 7 8 9 10 5 6 7 8 9 10 5 11",
+                "out": ["空き27分"]
+            },
+            "alt1": {
+                "order": "1 2 3 4 5 6 7 10 5 6 7 10 5 6 7 10 5 6 7 10 5 11",
+                "out": ["空き0分"]
+            }
+        },
+        "time-model-l2-edit": {
+            "src": {
+                "order": "1 2 3 4 5 6 7 6 9 4 5 6 7 8 6 9 4 5 6 7 6 9 4 5 6 7 8 6 9 4 5 6 7 6 9 4 10 11 12 13 11 12 13 11 14",
+                "out": ["11分に終わる"]
+            },
+            "answer": {
+                "order": "1 2 3 4 5 6 7 6 7 6 9 4 5 6 7 8 6 7 6 9 4 5 6 7 6 7 8 6 9 4 5 6 7 6 7 6 9 4 5 6 7 8 6 7 8 6 9 4 10 11 12 13 11 12 11 12 11 14",
+                "out": ["9分に終わる"]
+            },
+            "alt0": {
+                "order": "1 2 3 4 5 6 7 6 7 6 9 4 5 6 7 8 6 7 6 9 4 5 6 7 6 7 8 6 9 4 5 6 7 6 7 6 9 4 5 6 7 8 6 7 6 9 4 10 11 12 13 11 12 11 12 11 14",
+                "out": ["5分に終わる"]
+            },
+            "alt1": {
+                "order": "1 2 3 4 5 6 7 6 7 6 9 4 5 6 7 8 6 7 6 9 4 5 6 7 6 7 8 6 9 4 5 6 7 6 7 6 9 4 5 6 7 6 7 8 6 9 4 10 11 12 13 11 12 13 11 12 13 11 14",
+                "out": ["11分に終わる"]
+            }
+        },
+        "time-model-l3-edit": {
+            "src": {
+                "order": "1 2 3 4 5 6 7 9 4 5 6 7 9 4 5 6 7 9 4 5 6 7 9 4 10 3 4 5 6 7 9 4 5 6 7 9 4 5 6 7 9 4 5 6 7 9 4 10 3 4 5 6 7 9 4 5 6 7 9 4 5 6 7 9 4 5 6 7 9 4 10 3 4 5 6 7 9 4 5 6 7 9 4 5 6 7 9 4 5 6 7 9 4 10 3 4 5 6 7 9 4 5 6 7 9 4 5 6 7 9 4 5 6 7 8 9 4 10 11 3 4 5 6 7 9 4 5 6 7 8 9 4 5 6 7 8 9 4 5 6 7 8 9 4 10 11 3",
+                "out": ["定員7人", "定員8人"]
+            },
+            "answer": {
+                "order": "1 2 3 4 5 6 7 9 4 5 6 7 9 4 5 6 7 9 4 5 6 7 9 4 10 2 3 4 5 6 7 9 4 5 6 7 9 4 5 6 7 9 4 5 6 7 9 4 10 2 3 4 5 6 7 9 4 5 6 7 9 4 5 6 7 9 4 5 6 7 8 9 4 10 11 2 3 4 5 6 7 9 4 5 6 7 8 9 4 5 6 7 9 4 5 6 7 8 9 4 10 11 2 3 4 5 6 7 9 4 5 6 7 8 9 4 5 6 7 9 4 5 6 7 8 9 4 10 11 2 3 4 5 6 7 9 4 5 6 7 8 9 4 5 6 7 8 9 4 5 6 7 8 9 4 10 11 2",
+                "out": ["定員5人", "定員6人", "定員7人", "定員8人"]
+            },
+            "alt0": {
+                "order": "1 2 3 4 5 6 7 9 4 5 6 7 9 4 5 6 7 9 4 5 6 7 9 4 10 2 3 4 5 6 7 9 4 5 6 7 9 4 5 6 7 9 4 5 6 7 9 4 10 11 2 3 4 5 6 7 8 9 4 5 6 7 8 9 4 5 6 7 8 9 4 5 6 7 8 9 4 10 11 2 3 4 5 6 7 8 9 4 5 6 7 8 9 4 5 6 7 8 9 4 5 6 7 8 9 4 10 11 2 3 4 5 6 7 8 9 4 5 6 7 8 9 4 5 6 7 8 9 4 5 6 7 8 9 4 10 11 2 3 4 5 6 7 8 9 4 5 6 7 8 9 4 5 6 7 8 9 4 5 6 7 8 9 4 10 11 2",
+                "out": ["定員4人", "定員5人", "定員6人", "定員7人", "定員8人"]
+            },
+            "alt1": {
+                "order": "1 2 3 4 5 6 7 8 9 4 5 6 7 8 9 4 5 6 7 8 9 4 5 6 7 9 4 10 2 3 4 5 6 7 8 9 4 5 6 7 8 9 4 5 6 7 8 9 4 5 6 7 9 4 10 2 3 4 5 6 7 8 9 4 5 6 7 8 9 4 5 6 7 8 9 4 5 6 7 9 4 10 2 3 4 5 6 7 8 9 4 5 6 7 8 9 4 5 6 7 8 9 4 5 6 7 9 4 10 2 3 4 5 6 7 8 9 4 5 6 7 8 9 4 5 6 7 8 9 4 5 6 7 9 4 10 2 3 4 5 6 7 8 9 4 5 6 7 8 9 4 5 6 7 8 9 4 5 6 7 9 4 10 2",
+                "out": []
+            },
+            "alt2": {
+                "order": "1 2 3 4 5 6 7 9 4 5 6 7 9 4 5 6 7 9 4 5 6 7 9 4 10 11 2 3 4 5 6 7 8 9 4 5 6 7 8 9 4 5 6 7 8 9 4 5 6 7 8 9 4 10 11 2 3 4 5 6 7 8 9 4 5 6 7 8 9 4 5 6 7 8 9 4 5 6 7 8 9 4 10 11 2 3 4 5 6 7 8 9 4 5 6 7 8 9 4 5 6 7 8 9 4 5 6 7 8 9 4 10 11 2 3 4 5 6 7 8 9 4 5 6 7 8 9 4 5 6 7 8 9 4 5 6 7 8 9 4 10 11 2 3 4 5 6 7 8 9 4 5 6 7 8 9 4 5 6 7 8 9 4 5 6 7 8 9 4 10 11 2",
+                "out": ["定員3人", "定員4人", "定員5人", "定員6人", "定員7人", "定員8人"]
+            }
+        }
+    },
+    "tables": {
+        "time-model-l1-table": [
+            [1, 0, 0, 10],
+            [2, 3, 10, 15],
+            [3, 4, 15, 23],
+            [4, 25, 25, 31]
+        ],
+        "time-model-l2-table": [
+            [1, 1, 3, 0],
+            [2, 2, 3, 5],
+            [3, 1, 7, 5],
+            [4, 2, 7, 11],
+            [5, 1, 9, 11]
+        ],
+        "time-model-l3-table": [
+            [1, 9, 5, 4],
+            [2, 2, 5, 1],
+            [3, 7, 5, 3],
+            [4, 1, 4, 0]
+        ]
+    },
+    "blanks": {
+        "time-model-l1-blank": {
+            "Nagasa[i] | hajime | Nagasa[i]": "待ち時間の合計88分",
+            "Nagasa[i] | hajime | Kita[i] + Nagasa[i]": "待ち時間の合計98分",
+            "Nagasa[i] | hajime | machi": "待ち時間の合計210分",
+            "Nagasa[i] | hajime | Nagasa[1]": "待ち時間の合計100分",
+            "Nagasa[i] | hajime - Kita[i] | Nagasa[i]": "待ち時間の合計56分",
+            "Nagasa[i] | hajime - Kita[i] | Kita[i] + Nagasa[i]": "待ち時間の合計66分",
+            "Nagasa[i] | hajime - Kita[i] | machi": "待ち時間の合計162分",
+            "Nagasa[i] | hajime - Kita[i] | Nagasa[1]": "待ち時間の合計68分",
+            "Nagasa[i] | owari - hajime | Nagasa[i]": "待ち時間の合計-10分",
+            "Nagasa[i] | owari - hajime | Kita[i] + Nagasa[i]": "待ち時間の合計-10分",
+            "Nagasa[i] | owari - hajime | machi": "待ち時間の合計-64分",
+            "Nagasa[i] | owari - hajime | Nagasa[1]": "待ち時間の合計-10分",
+            "Nagasa[i] | Kita[i] | Nagasa[i]": "待ち時間の合計32分",
+            "Nagasa[i] | Kita[i] | Kita[i] + Nagasa[i]": "待ち時間の合計32分",
+            "Nagasa[i] | Kita[i] | machi": "待ち時間の合計32分",
+            "Nagasa[i] | Kita[i] | Nagasa[1]": "待ち時間の合計32分",
+            "hajime | hajime | Nagasa[i]": "待ち時間の合計48分",
+            "hajime | hajime | Kita[i] + Nagasa[i]": "待ち時間の合計58分",
+            "hajime | hajime | machi": "待ち時間の合計0分",
+            "hajime | hajime | Nagasa[1]": "待ち時間の合計60分",
+            "hajime | hajime - Kita[i] | Nagasa[i]": "待ち時間の合計16分",
+            "hajime | hajime - Kita[i] | Kita[i] + Nagasa[i]": "待ち時間の合計26分",
+            "hajime | hajime - Kita[i] | machi": "待ち時間の合計-48分",
+            "hajime | hajime - Kita[i] | Nagasa[1]": "待ち時間の合計28分",
+            "hajime | owari - hajime | Nagasa[i]": "待ち時間の合計0分",
+            "hajime | owari - hajime | Kita[i] + Nagasa[i]": "待ち時間の合計0分",
+            "hajime | owari - hajime | machi": "待ち時間の合計0分",
+            "hajime | owari - hajime | Nagasa[1]": "待ち時間の合計0分",
+            "hajime | Kita[i] | Nagasa[i]": "待ち時間の合計32分",
+            "hajime | Kita[i] | Kita[i] + Nagasa[i]": "待ち時間の合計32分",
+            "hajime | Kita[i] | machi": "待ち時間の合計32分",
+            "hajime | Kita[i] | Nagasa[1]": "待ち時間の合計32分",
+            "Kita[i] | hajime | Nagasa[i]": "待ち時間の合計50分",
+            "Kita[i] | hajime | Kita[i] + Nagasa[i]": "待ち時間の合計58分",
+            "Kita[i] | hajime | machi": "待ち時間の合計34分",
+            "Kita[i] | hajime | Nagasa[1]": "待ち時間の合計60分",
+            "Kita[i] | hajime - Kita[i] | Nagasa[i]": "待ち時間の合計18分",
+            "Kita[i] | hajime - Kita[i] | Kita[i] + Nagasa[i]": "待ち時間の合計26分",
+            "Kita[i] | hajime - Kita[i] | machi": "待ち時間の合計0分",
+            "Kita[i] | hajime - Kita[i] | Nagasa[1]": "待ち時間の合計28分",
+            "Kita[i] | owari - hajime | Nagasa[i]": "待ち時間の合計-2分",
+            "Kita[i] | owari - hajime | Kita[i] + Nagasa[i]": "待ち時間の合計0分",
+            "Kita[i] | owari - hajime | machi": "待ち時間の合計-35分",
+            "Kita[i] | owari - hajime | Nagasa[1]": "待ち時間の合計0分",
+            "Kita[i] | Kita[i] | Nagasa[i]": "待ち時間の合計32分",
+            "Kita[i] | Kita[i] | Kita[i] + Nagasa[i]": "待ち時間の合計32分",
+            "Kita[i] | Kita[i] | machi": "待ち時間の合計32分",
+            "Kita[i] | Kita[i] | Nagasa[1]": "待ち時間の合計32分",
+            "i | hajime | Nagasa[i]": "待ち時間の合計52分",
+            "i | hajime | Kita[i] + Nagasa[i]": "待ち時間の合計62分",
+            "i | hajime | machi": "待ち時間の合計21分",
+            "i | hajime | Nagasa[1]": "待ち時間の合計64分",
+            "i | hajime - Kita[i] | Nagasa[i]": "待ち時間の合計20分",
+            "i | hajime - Kita[i] | Kita[i] + Nagasa[i]": "待ち時間の合計30分",
+            "i | hajime - Kita[i] | machi": "待ち時間の合計-22分",
+            "i | hajime - Kita[i] | Nagasa[1]": "待ち時間の合計32分",
+            "i | owari - hajime | Nagasa[i]": "待ち時間の合計-1分",
+            "i | owari - hajime | Kita[i] + Nagasa[i]": "待ち時間の合計-1分",
+            "i | owari - hajime | machi": "待ち時間の合計-15分",
+            "i | owari - hajime | Nagasa[1]": "待ち時間の合計-1分",
+            "i | Kita[i] | Nagasa[i]": "待ち時間の合計32分",
+            "i | Kita[i] | Kita[i] + Nagasa[i]": "待ち時間の合計32分",
+            "i | Kita[i] | machi": "待ち時間の合計32分",
+            "i | Kita[i] | Nagasa[1]": "待ち時間の合計32分"
+        },
+        "time-model-l2-blank": {
+            "Aku[1] | i | Aku[r]": 7,
+            "Aku[1] | i | Nagasa[5]": 7,
+            "Aku[1] | i | Aku[2]": 7,
+            "Aku[1] | i | r": 7,
+            "Aku[1] | r | Aku[r]": "9分に終わる",
+            "Aku[1] | r | Nagasa[5]": "9分に終わる",
+            "Aku[1] | r | Aku[2]": "11分に終わる",
+            "Aku[1] | r | r": "9分に終わる",
+            "Aku[1] | 1 | Aku[r]": "20分に終わる",
+            "Aku[1] | 1 | Nagasa[5]": "20分に終わる",
+            "Aku[1] | 1 | Aku[2]": "20分に終わる",
+            "Aku[1] | 1 | r": "20分に終わる",
+            "Aku[1] | Aku[r] | Aku[r]": 7,
+            "Aku[1] | Aku[r] | Nagasa[5]": 7,
+            "Aku[1] | Aku[r] | Aku[2]": 7,
+            "Aku[1] | Aku[r] | r": 7,
+            "Nagasa[i] | i | Aku[r]": 7,
+            "Nagasa[i] | i | Nagasa[5]": 7,
+            "Nagasa[i] | i | Aku[2]": 7,
+            "Nagasa[i] | i | r": 7,
+            "Nagasa[i] | r | Aku[r]": "12分に終わる",
+            "Nagasa[i] | r | Nagasa[5]": "12分に終わる",
+            "Nagasa[i] | r | Aku[2]": "12分に終わる",
+            "Nagasa[i] | r | r": "12分に終わる",
+            "Nagasa[i] | 1 | Aku[r]": "20分に終わる",
+            "Nagasa[i] | 1 | Nagasa[5]": "20分に終わる",
+            "Nagasa[i] | 1 | Aku[2]": "20分に終わる",
+            "Nagasa[i] | 1 | r": "20分に終わる",
+            "Nagasa[i] | Aku[r] | Aku[r]": 7,
+            "Nagasa[i] | Aku[r] | Nagasa[5]": 7,
+            "Nagasa[i] | Aku[r] | Aku[2]": 7,
+            "Nagasa[i] | Aku[r] | r": 7,
+            "r | i | Aku[r]": 7,
+            "r | i | Nagasa[5]": 7,
+            "r | i | Aku[2]": 7,
+            "r | i | r": 7,
+            "r | r | Aku[r]": "17分に終わる",
+            "r | r | Nagasa[5]": "17分に終わる",
+            "r | r | Aku[2]": "17分に終わる",
+            "r | r | r": "17分に終わる",
+            "r | 1 | Aku[r]": "20分に終わる",
+            "r | 1 | Nagasa[5]": "20分に終わる",
+            "r | 1 | Aku[2]": "20分に終わる",
+            "r | 1 | r": "20分に終わる",
+            "r | Aku[r] | Aku[r]": 7,
+            "r | Aku[r] | Nagasa[5]": 7,
+            "r | Aku[r] | Aku[2]": 7,
+            "r | Aku[r] | r": 7,
+            "0 | i | Aku[r]": 7,
+            "0 | i | Nagasa[5]": 7,
+            "0 | i | Aku[2]": 7,
+            "0 | i | r": 7,
+            "0 | r | Aku[r]": "20分に終わる",
+            "0 | r | Nagasa[5]": "20分に終わる",
+            "0 | r | Aku[2]": "20分に終わる",
+            "0 | r | r": "20分に終わる",
+            "0 | 1 | Aku[r]": "20分に終わる",
+            "0 | 1 | Nagasa[5]": "20分に終わる",
+            "0 | 1 | Aku[2]": "20分に終わる",
+            "0 | 1 | r": "20分に終わる",
+            "0 | Aku[r] | Aku[r]": 7,
+            "0 | Aku[r] | Nagasa[5]": 7,
+            "0 | Aku[r] | Aku[2]": 7,
+            "0 | Aku[r] | r": 7
+        }
+    },
+    "counts": {
+        "time-model-l3-count": [1, 8]
+    }
+}

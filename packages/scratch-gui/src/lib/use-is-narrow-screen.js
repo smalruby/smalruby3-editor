@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import useMediaQuery from './use-media-query.js';
 
 /**
  * スマホ相当の狭い viewport を検知する hook。MobileGui と desktop GUI の
@@ -16,31 +16,7 @@ import { useEffect, useState } from 'react';
  */
 const NARROW_SCREEN_QUERY = '(max-width: 743px), (max-width: 950px) and (max-height: 500px)';
 
-const useIsNarrowScreen = () => {
-    const [isNarrow, setIsNarrow] = useState(() => {
-        if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
-            return false;
-        }
-        return window.matchMedia(NARROW_SCREEN_QUERY).matches;
-    });
-
-    useEffect(() => {
-        if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
-            return () => {};
-        }
-        const mql = window.matchMedia(NARROW_SCREEN_QUERY);
-        const handler = (event) => setIsNarrow(event.matches);
-        if (typeof mql.addEventListener === 'function') {
-            mql.addEventListener('change', handler);
-            return () => mql.removeEventListener('change', handler);
-        }
-        // Safari < 14 fallback
-        mql.addListener(handler);
-        return () => mql.removeListener(handler);
-    }, []);
-
-    return isNarrow;
-};
+const useIsNarrowScreen = () => useMediaQuery(NARROW_SCREEN_QUERY);
 
 export default useIsNarrowScreen;
 export { NARROW_SCREEN_QUERY };

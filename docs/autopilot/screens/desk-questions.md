@@ -1,6 +1,6 @@
 # 質問に答える（`desk-questions`）
 
-worker やセッションの AI が選択肢を出し、人間が作業机の「答えが要る」で選ぶ。質問がどこから来て、答えがどこへ行くかもここに書く。
+worker やセッションの AI が選択肢を出し、人間が作業机の行で選ぶ。質問がどこから来て、答えがどこへ行くかもここに書く。
 
 - **部品**: `src/monitor.js`・`src/monitor-inbox.js`・`src/monitor-answers.js`・`src/ask.js`（`tools/autopilot/`）
 - **見た目の決まり**: [`design-system.md`](../design-system.md)
@@ -9,7 +9,8 @@ worker やセッションの AI が選択肢を出し、人間が作業机の「
 
 | 出るもの | 押すと・出る条件 | data-testid |
 |---|---|---|
-| 答えが要る | 質問があるとき。[作業机](desk.md)のいちばん上のほう | 欄 `inbox-questions`・質問 `inbox-question` |
+| 質問の行 | 質問があるとき。[作業机](desk.md)の 1 列に、札「答える」で並ぶ。閉じた行に、質問の数と AI の推奨を出す | `inbox-question` |
+| 答える / 閉じる | 行の中に質問の欄を開く・閉じる | `inbox-question-open` → `inbox-question-card` |
 | 前の決め | 質問の評価に `earlier` があるとき | `inbox-question-earlier` |
 | 選ぶと Icebox に置く案の説明 | 選択肢に `recheck` があるとき。「🔁 選ぶと Icebox に置き、N 日後に AI が確かめ直す」 | `inbox-option-recheck` |
 | AI に任せる（推奨 … で進める） | 全部の問いに推奨があるとき。推奨の選択肢を送って 🙋 を外す | `inbox-answer-recommended` |
@@ -55,10 +56,10 @@ worker の 1 文字の key（`a` / `b`）も、セッションの長い key（`q
 
 判断と本文の組み立ては `phases.js`（`planMonitorQuestionsComment` / `planMonitorAnswer` / `planMonitorAnswerComments` /
 `renderMonitorAnswersForPrompt` ほか）、置き場と受け口と GitHub のつなぎは `monitor-answers.js`、書き込みは `project.js`
-（`applyCommentPlans`）。モニターでは「作業机」の「答えが要る」に出る（[作業机](desk.md)）。
+（`applyCommentPlans`）。モニターでは「作業机」に、札「答える」の行で出る（[作業机](desk.md)）。
 
 **worker 以外が質問を出す — `bin/autopilot-ask`**: セッションの AI や人間が「人間の判断が要る Issue」を作るときは、
-本文に案を書くだけにしない（モニターは決まった形の質問のコメントしか読まないので、「答える」に出ず、ゴーサインの行に
+本文に案を書くだけにしない（モニターは決まった形の質問のコメントしか読まないので、「答える」に出ず、「返事」の行に
 なってしまう。押すと答えないまま 🙋 が外れて実装が始まる）。代わりに質問を JSON に書いて道具で出す:
 
 ```bash
@@ -85,8 +86,8 @@ bin/autopilot-ask <issue> tmp/questions-<issue>.json   # --repo owner/name / --p
   1 度だけ書く。質問を出したのに 🙋 が付かなかった Issue（道具で質問だけ出した・Project に入れた順が逆になった）でも、答えを待たずに進まない。
   答えずに AI のおすすめで進めてよいときは、🙋 を外すだけで着手する。🙋 を外して開いた段（Blocked など）は、外したことが人間の合図なので確かめない。
 - 載った質問は、Status（Sprint Backlog・Backlog・Blocked など）・⏳ 待ちによらず「答える」になる（`humanAction`）。
-  ゴーサインにはしない。EPIC の子でも隠さない: 子は「答えが要る」の欄に出て、EPIC の行は段階によらずそれを指す
-  （Release Check の行は「確認ページを開く」のまま、一文に「子 #N に答え待ちの質問があります」を足す。任せる前の
+  「返事」にはしない。EPIC の子でも隠さない: 子は札「答える」の行で出て、EPIC の行は段階によらずそれを指す
+  （Release Check の行は「確かめる」のまま、一文に「子 #N に答え待ちの質問があります」を足す。任せる前の
   「この EPIC を AI に任せる」には質問のある子を入れず、同じ一文で子を指す）。
 - 答えると、いまと同じく答えを記録して 🙋 を外す。Sprint Backlog の Issue は implement に進み、答えのファイル
   （`tmp/autopilot-answers-<issue>.md`）を受け取る。

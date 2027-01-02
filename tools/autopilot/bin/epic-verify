@@ -1,0 +1,110 @@
+#!/usr/bin/env node
+// SPDX-License-Identifier: MIT
+'use strict';
+// 受け入れ基準を、作る前に試作で検証する。判断は src/epic-verify.js（純粋関数）。手順の正は .claude/skills/epic-design/verify.md。
+//   tools/autopilot/bin/epic-verify spec <EPIC の本文のファイル> <操作の一覧のファイル>
+//     会話を知らない別の AI に渡す仕様書を標準出力に出す（ストーリー・基準・操作・頼み方）
+//   tools/autopilot/bin/epic-verify run <フォルダ> <EPIC の本文のファイル> [--write]
+//     フォルダの proto.mjs（試作）に scenes.mjs（場面）を流し、わざと入れたまちがいを見つけるかも見る。
+//     --write を付けると、全部そろったときだけ、結果の節を本文のファイルに入れる。GitHub には触らない
+//   tools/autopilot/bin/epic-verify check <EPIC の番号 | 本文のファイル> [--repo owner/name]
+//     合意した EPIC に、いまの基準の検証の結果があるか。出力（1 行の JSON）: {"ok":true|false,"mode":"...","problems":[...]}
+// 終了コード: 0 = そろっている / 2 = 足りない / 1 = 道具の失敗 / 64 = 使い方の誤り
+const { execFileSync } = require('child_process');
+const fs = require('fs');
+const path = require('path');
+const { pathToFileURL } = require('url');
+const v = require('../src/epic-verify');
+
+const BOT_GH = path.resolve(__dirname, '..', '..', '..', 'bin', 'bot-gh');
+const SCENE_TIMEOUT_MS = 10000;
+
+/** 場面 1 つを流す。まちがいを入れた試作は止まらないことがあるので、時間を区切る */
+async function runScene(createWorld, scene, bug) {
+    let timer;
+    try {
+        const late = new Promise((_, no) => { timer = setTimeout(() => no(new Error('時間切れ')), SCENE_TIMEOUT_MS); });
+        await Promise.race([(async () => scene.run(createWorld(bug)))(), late]);
+        return null;
+    } catch (e) {
+        return String((e && e.message) || e);
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
+async function run(dir, bodyFile, write) {
+    const load = (f) => import(pathToFileURL(path.resolve(dir, f)).href);
+    const { createWorld, BUGS } = await load('proto.mjs');
+    const { SCENES, OPEN = [], SCREEN = {} } = await load('scenes.mjs');
+    const body = fs.readFileSync(bodyFile, 'utf8');
+    const criteria = v.parseCriteria(body);
+    if (!criteria.length) throw new Error(`${bodyFile} に「## 受け入れ基準」の表が無い`);
+    const stories = v.storyIds(body);
+    const ids = [...stories, ...criteria.map((c) => c.id)];
+    // AI が決めたこと（b1・D1 など。基準の番号が D の EPIC では E1）の番号は、一緒に書いてよい。ストーリーか基準の番号が 1 つは要る
+    const known = (id) => ids.includes(id) || /^[a-zDE]\d+$/.test(id);
+    const names = new Set();
+    for (const s of SCENES) {
+        if (names.has(s.name)) throw new Error(`同じ名前の場面が 2 つある: ${s.name}`);
+        names.add(s.name);
+        const strange = s.from.filter((id) => !known(id));
+        if (!s.from.some((id) => ids.includes(id)) || strange.length) throw new Error(`場面「${s.name}」の基準の番号がおかしい: ${strange.join('・') || '無い'}`);
+    }
+    const failed = new Map();
+    for (const s of SCENES) {
+        const why = await runScene(createWorld, s, null);
+        if (why) { failed.set(s.name, why); process.stdout.write(`× [${s.from.join(' ')}] ${s.name}\n    ${why.slice(0, 600)}\n`); }
+    }
+    const good = SCENES.filter((s) => !failed.has(s.name));
+    let found = 0;
+    for (const bug of BUGS) {
+        let hit = null;
+        for (const s of good) if (await runScene(createWorld, s, bug)) { hit = s.name; break; }
+        if (hit) found += 1;
+        process.stdout.write(`${hit ? '見つけた　' : '見のがした'} ${bug}${hit ? ` ← ${hit}` : ''}\n`);
+    }
+    const per = ids.map((id) => {
+        const all = SCENES.filter((s) => s.from.includes(id));
+        return { id, scenes: all.length, passed: all.filter((s) => !failed.has(s.name)).length, screen: SCREEN[id] || '' };
+    });
+    const result = { criteria: v.criteriaDigest(criteria), scenes: SCENES.length, passed: good.length, bugs: BUGS.length, found,
+        open: OPEN.length, covered: per.filter((c) => c.scenes).map((c) => c.id), screen: SCREEN };
+    for (const o of OPEN) process.stdout.write(`決まっていない: ${typeof o === 'string' ? o : JSON.stringify(o)}\n`);
+    const problems = v.verificationProblems(result, criteria, stories);
+    process.stdout.write(`${JSON.stringify({ ok: !problems.length, scenes: result.scenes, passed: result.passed, bugs: result.bugs, found, open: result.open, problems })}\n`);
+    if (write && !problems.length) fs.writeFileSync(bodyFile, v.upsertVerification(body, v.renderVerification(result, per)));
+    return !problems.length;
+}
+
+async function main() {
+    const argv = process.argv.slice(2);
+    const at = argv.indexOf('--repo');
+    const repo = (at >= 0 && argv.splice(at, 2)[1]) || process.env.AUTOPILOT_REPO || 'smalruby/smalruby3-editor';
+    const w = argv.indexOf('--write');
+    if (w >= 0) argv.splice(w, 1);
+    const [cmd, a, b] = argv;
+    if (cmd === 'run' && a && b && argv.length === 3) {
+        // 時間切れにした場面が動き続けても終われるように、終了コードを決めて抜ける
+        process.exit((await run(a, b, w >= 0)) ? 0 : 2);
+    }
+    if (cmd === 'spec' && a && b && argv.length === 3 && w < 0) {
+        process.stdout.write(v.renderTesterSpec(fs.readFileSync(a, 'utf8'), fs.readFileSync(b, 'utf8')));
+        return;
+    }
+    if (cmd !== 'check' || !a || argv.length !== 2 || w >= 0) {
+        process.stderr.write('使い方: epic-verify spec <本文のファイル> <操作の一覧> | epic-verify run <フォルダ> <本文のファイル> [--write] | epic-verify check <EPIC | 本文のファイル> [--repo owner/name]\n');
+        process.exit(64);
+    }
+    const body = /^\d+$/.test(a)
+        ? JSON.parse(execFileSync(BOT_GH, ['api', `repos/${repo}/issues/${a}`], { encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 })).body
+        : fs.readFileSync(a, 'utf8');
+    const out = v.checkEpicVerification({ body });
+    process.stdout.write(`${JSON.stringify(out)}\n`);
+    if (!out.ok) process.exitCode = 2;
+}
+
+main().catch((e) => {
+    process.stderr.write(`epic-verify: ${e.message}\n`);
+    process.exit(1);
+});

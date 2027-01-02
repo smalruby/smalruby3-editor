@@ -12,7 +12,7 @@ const ENDPOINT = process.env.CLASSROOM_API_ENDPOINT || '';
 const TEACHER = process.env.DEV_BYPASS_TOKEN || '';
 
 type Data = Record<string, any>;
-type Share = { shareId: string; code: string; expiresAt: string };
+type Share = { shareId: string; code: string; expiresAt: string; meshDomain: string };
 
 const request = async (method: string, path: string, token?: string, body?: unknown) => {
     const res = await fetch(`${ENDPOINT}${path}`, {
@@ -105,6 +105,9 @@ const SIZE = 1000;
         expect(byCode.status).toBe(200);
         expect(Object.keys(byCode.data).sort()).toEqual(['expiresAt', 'projectName']);
         const started = await request('POST', '/play/start', undefined, { id: share.shareId });
+        const startedByCode = await request('POST', '/play/code/start', undefined, { code: share.code });
+        expect(share.meshDomain).toMatch(/^[0-9a-f]{32}$/);
+        expect([started, startedByCode].map(r => r.data.meshDomain)).toEqual([share.meshDomain, share.meshDomain]);
         for (const secret of [rooms[0].joinCode, rooms[0].id, groupId, '結合テスト作品', 'seat-', student.classSeatId]) {
             expect(started.raw + byCode.raw).not.toContain(secret);
         }

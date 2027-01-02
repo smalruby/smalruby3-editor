@@ -55,17 +55,17 @@ describe.each(['stg', 'prod'])('%s', (stage) => {
     ]) template.hasResourceProperties('AWS::ApiGatewayV2::Route', { RouteKey });
   });
 
-  test('開くルートに個別の制限があり、合言葉は QR より厳しい。ルートができてから設定する', () => {
+  test('開くルートに個別の制限があり、合言葉も QR と同じ値。ルートができてから設定する', () => {
     const [apiStage] = Object.values(template.findResources('AWS::ApiGatewayV2::Stage'));
     const settings = apiStage.Properties.RouteSettings;
     const routes = template.findResources('AWS::ApiGatewayV2::Route');
     for (const key of VIEWER_ROUTES) {
-      expect(settings[key].ThrottlingRateLimit).toBeGreaterThan(0);
+      expect(settings[key]).toEqual(stage === 'prod' ?
+        { ThrottlingRateLimit: 20, ThrottlingBurstLimit: 40 } :
+        { ThrottlingRateLimit: 10, ThrottlingBurstLimit: 20 });
       const id = Object.keys(routes).find(name => routes[name].Properties.RouteKey === key);
       expect(apiStage.DependsOn).toContain(id);
     }
-    expect(settings['POST /play/code/open'].ThrottlingRateLimit)
-      .toBeLessThan(settings['POST /play/open'].ThrottlingRateLimit);
     expect(settings['POST /classrooms/join']).toBeDefined();
   });
 });

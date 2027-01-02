@@ -109,3 +109,19 @@ end-to-end 動作確認: [`tools/playwright-verify/verify-mesh-v2-seat-connect.m
 実装: 判定 = `packages/scratch-gui/src/lib/classroom-mesh-connect.js`（純粋関数）、依頼 = `src/containers/use-student-assignment.js` → Redux `classroom.meshConnectPending`、表示 = `src/containers/classroom-mesh-connect-prompt.jsx`。
 
 end-to-end 動作確認: [`tools/playwright-verify/verify-classroom-mesh-connect.mjs`](../../tools/playwright-verify/README.md)。
+
+### 先生の画面でメッシュの様子を見る
+
+先生の[「課題の状況」のパネル](../classroom/screens/teacher-status-panel.md)に、その課題のメッシュにつながっている生徒の数と、まだの出席番号を出す。
+クラスの[［いまの様子］](../classroom/screens/teacher-class-now.md#メッシュにつながっていない席)では、つながっていない席に「未接続」の札を付ける。
+教室に[映す画面](../classroom/screens/teacher-projection.md#メッシュの様子)では、先生が［メッシュの様子］を押したときだけ、まだの番号を大きく出す。
+生徒の画面は変えず、サーバーに新しく保存するものも無い。
+
+- **聞き方**: 参加コード（小文字）をドメインにして、`listConnectedNodesByDomain`（[API](../../infra/smalruby-mesh-v2/docs/api-reference.md#listconnectednodesbydomain)）でホストとメンバーを一度に読み、ノード ID の出席番号（`parseNodeSeat`）で数える。つながっているかはサーバーが決めるので、画面に heartbeat の秒数を持たず、先生のパソコンの時計がずれていても変わらない。
+- **別の課題へ移った生徒は数えない**: 課題を移ってもメッシュは切れないので、前の課題のメッシュにつながったままのことがある。前の課題では、つながっていても、数・分母・まだの番号のどれにも入れない（メンバーの `movedAt` で見分け、戻ってきたら数える）。
+- **「メッシュを使った」とみなす決め方**は 3 つの画面で同じ: 出席番号のある生徒の端末が 1 つでもその課題のメッシュにつながったら（`hasStudentOnMesh`）。別の課題へ移った生徒だけがつながっているときも「使った」とみなし、パネルは「メッシュ 0 / N」と出す。
+- **VM の `listSeatGroups` を使わない**: 先生の作品にメッシュの拡張機能が要り、VM の状態を書きかえ、失敗を握りつぶすため。使うのは通信のクライアント（`mesh-client.js`）だけで、先生の作品・拡張機能・先生自身の接続には触らない。
+- **読み手は課題ごとに 1 つ**: いくつの画面で見ていても 30 秒に 1 回。見ている画面が無くなる・タブが隠れると止め、開き直しても 30 秒より短い間では読まない（↻ を押したときは、すぐ読む）。ログアウトで止めて、読んだ内容を消す。前の日に読んだ内容は使わない（`use-classroom-mesh-status.js`）。
+- **全部か、無しか**: 失敗・一部だけの返事は捨て、前の内容を残して「読めませんでした」とだけ伝える。通信のライブラリは、つながらないと 10 分ほど黙ってやり直すので、10 秒で打ち切って取り消す。
+- **気づくまでの時間**（本番）: つながった・自分で切った生徒は 30 秒以内。急に閉じた生徒は約 5 分、ホストが急に閉じたグループの全員は約 3 分。
+- **つながっていても「まだ」と出る人**: 「なまえで探す」で、ほかのクラスのグループに入った生徒。先に帰った生徒も、着席の目安の 1 時間は「まだ」に残ることがある。

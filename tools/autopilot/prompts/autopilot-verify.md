@@ -78,7 +78,21 @@ bin/bot-gh pr view "$PR" --repo "$AUTOPILOT_REPO" --json body,statusCheckRollup
 
 PR 本文/Issue の **Definition of Done** の各項目を読む。
 
-### 2. CI を確認
+### 2. 画面を撮る PR かを見分ける
+
+`AUTOPILOT_EPIC_FLOW` が空なら、先に流す（#6118）:
+
+```bash
+bin/bot-gh api "repos/$AUTOPILOT_REPO/issues/$PR/comments?per_page=100" --paginate | node -e '
+const { latestSort } = require((process.env.AUTOPILOT_TOOLS || "./tools/autopilot") + "/src/screen-sort");
+const s = latestSort(JSON.parse(require("fs").readFileSync(0, "utf8")));
+console.log(JSON.stringify(s && s.kind !== "none" ? { shoot: true, kind: s.kind, points: s.points } : { shoot: false }));'
+```
+
+`"shoot":true` なら、この手順書と同じフォルダの `parts/small-pr-screens.md` を Read して、そのとおりに前の画面とあとの画面を撮る。
+下の「CI を確認」は飛ばす（CI が落ちていても、画面は人間に見せる）。`false` なら、いままでどおり続ける。
+
+### 2-B. CI を確認
 
 ```bash
 bin/bot-gh pr checks "$PR" --repo "$AUTOPILOT_REPO"
@@ -146,7 +160,7 @@ CI の結果ではなく `"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/preview-stat
 「ブランチプレビューで確かめる（stg の API）」に従う:
 
 - **stg の状態を確認する**: stg は `deploy-stg` ラベルを付けた PR の変更で一時的に develop と
-  ずれることがある。`bin/bot-gh run list --workflow deploy-infra-stg.yml` で、確認に関わる infra
+  ずれることがある。`bin/bot-gh run list --workflow deploy-infra-stg.yml --json databaseId,event,headSha,conclusion,createdAt` で、確認に関わる infra
   プロジェクトの最後の stg デプロイが develop の push（または自分の PR）かを確かめる。他人の PR の
   変更が載っていて確認に影響するなら、勝手に上書きせず HITL で人間に知らせる。
 - **ログインが要るなら `?devlogin=<DEV_BYPASS_TOKEN>`**: stg の API が照合し、先生として
