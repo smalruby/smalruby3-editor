@@ -74,6 +74,10 @@ Runner はこの短語を pane で検出してから `AUTOPILOT_RESULT_FILE` を
 | `signal` | string | `done` / `hitl` / `error`（pane トークンと一致させる） |
 | `summary` | string | 人間向け 1 行要約 |
 
+`issue` と `phase` は必ず書く。書き忘れて無いときだけ、daemon が動かした Issue と段で補い、ログに残す（`contract.js` の `readResultFile`。
+Blocked にしない・#6240）。値があって、動かしたものと違うときは不正で Blocked になる（別の結果との取りちがえを防ぐため）。ほかの欄は補わない。
+補うのも違いを見るのも、Issue の段と `resolve-conflict` だけ。タスク・確かめ直し・学びなど、`AUTOPILOT_ISSUE` が 0 の worker では、無ければ不正になる。
+
 `signal=done` のとき追加で:
 
 | key | 型 | 説明 |

@@ -440,6 +440,22 @@ function workerCommand(cfg, phase, cwd) {
 }
 
 /**
+ * worker の結果ファイルを、動かした Issue と段に照らして読む（#6240）。書き忘れを補ったらログに残す。
+ * @param {string} resultFile
+ * @param {{issue: number, phase: string}} run
+ * @param {function(string): void} log
+ * @param {Function} [read] テスト用の差し替え
+ * @returns {{ok: boolean, result?: object, errors: string[]}}
+ */
+function readRunResult(resultFile, run, log, read = readResultFile) {
+    const parsed = read(resultFile, run);
+    if (parsed.filled && parsed.filled.length) {
+        log(`#${run.issue}: 結果ファイルに無かった ${parsed.filled.join('・')} を、動かした値（#${run.issue}・${run.phase}）で補った`);
+    }
+    return parsed;
+}
+
+/**
  * merge 途中（base 追従でコンフリクト）の worktree で resolve-conflict の worker を走らせ、
  * 解消できたかを確かめる（#1348）。worker はコンフリクトを解消して merge commit を作り、PR が
  * あれば push する。daemon は worker の申告だけを信じず、merge が完了して、始めるときに取りこもうとしていた
@@ -497,7 +513,7 @@ async function runConflictResolver(p) {
         if (res.action === 'outside') return { ok: false, outside: res.outside, reason: res.reason };
         return { ok: false, reason: `worker が失敗・停止しました（${res.reason}）` };
     }
-    const parsed = (deps.readResultFile || readResultFile)(resultFile);
+    const parsed = readRunResult(resultFile, { issue, phase }, log, deps.readResultFile);
     if (!parsed.ok) {
         await abort();
         return { ok: false, reason: `結果ファイルが不正でした: ${parsed.errors.join('; ')}` };
@@ -2135,7 +2151,7 @@ async function dispatchInScope(item, cfg, state, log) {
             await blockToHuman(`run（${meta.skill}）が失敗・停止しました（watchdog: ${res.reason}）。`);
             return;
         }
-        const parsed = readResultFile(resultFile);
+        const parsed = readRunResult(resultFile, { issue: item.issue, phase }, log);
         if (!parsed.ok) {
             log(`#${item.issue}: invalid result (${parsed.errors.join('; ')})`);
             record('invalid-result', parsed.errors.join('; '));
@@ -5107,6 +5123,7 @@ module.exports = {
     followBaseBranch,
     abortMerge,
     runConflictResolver,
+    readRunResult,
     resolveInline,
     dispatchResolveConflict, fixScreenPr, delegateHttpContext,
 };

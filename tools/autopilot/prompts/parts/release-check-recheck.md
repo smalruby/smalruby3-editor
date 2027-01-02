@@ -35,7 +35,7 @@ round は進めない。ほかの観点・人間の書きかけには触らな�
 8. 🙋 で人間に返す:
 
    ```json
-   {"issue":N,"phase":"release-check","signal":"done","hitl":true,"nextAiStatus":"Release Check",
+   {"issue":$AUTOPILOT_ISSUE,"phase":"release-check","signal":"done","hitl":true,"nextAiStatus":"Release Check",
     "summary":"版が変わったので、R2 を確かめ直した（round N）","previewUrl":"<プレビューの URL か null>","artifactUrl":"<確認ページの URL>","round":N}
    ```
 

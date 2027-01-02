@@ -15,7 +15,7 @@
 2. **プレビューを確かめる**: `"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/preview-status --pr "$PR" --repo "$REPO"` が `ready:true` になるまで、この run の中で
    待つ（60 秒ごとに見て、20 分まで。`state` が `building` / `missing` のときだけ待つ）。`conflict` / `failed` / `no-ci` のときと、
    20 分待ってもできないときは、確かめずに 🙋 で人間に返す
-   （`{"signal":"hitl","hitlKind":"environment","reason":"プレビューが無い（<text>）","nextAiStatus":"Release Check"}`。
+   （`{"issue":$AUTOPILOT_ISSUE,"phase":"release-check","signal":"hitl","summary":"<ひとこと>","hitlKind":"environment","reason":"プレビューが無い（<text>）","nextAiStatus":"Release Check"}`。
    🙋 を外すと、この段からやり直す。`hitl:false` で返すと、daemon が tick ごとに worker を起こしてしまう）。
    **返す前に、トラッカーへ理由のコメントを書く**（#3599。結果のファイルだけでは、人間はなぜ止まったのか・何をすれば
    先へ進むのかが分からない）。最後に見た `preview-status` の出力をファイルにして渡す:

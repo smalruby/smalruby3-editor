@@ -292,6 +292,8 @@ console.log(JSON.stringify({ ...rc.releaseCheckMode(comments, { pendingPrFeedbac
 
 ## 結果ファイルの書き方
 
+下の見本を写して書く（自分で一から書かない。`issue` と `phase` を落としやすい）。
+
 ```bash
 cat > "$AUTOPILOT_RESULT_FILE" <<EOF
 {"issue":$AUTOPILOT_ISSUE,"phase":"release-check","signal":"done","hitl":true,"nextAiStatus":"Release Check",
@@ -304,7 +306,7 @@ echo AUTOPILOT_DONE
   入れる（無ければ空の配列）。daemon が Project #4 に入れ、`ask` は 🙋 を付けて質問を Issue とモニターに出す。
 
 - `nextStatus` は付けない（Status は In Progress のまま）。`signal=hitl` の `nextStatus` に Icebox / Close / Done を提案しない（I4）。
-- 続けられないエラー（認証・壊れた環境）は `{"signal":"error","error":"<理由>","recoverable":false}` + `AUTOPILOT_ERROR`。
+- 続けられないエラー（認証・壊れた環境）は `{"issue":$AUTOPILOT_ISSUE,"phase":"release-check","signal":"error","summary":"<ひとこと>","error":"<理由>","recoverable":false}` + `AUTOPILOT_ERROR`。
 
 ## 注意
 
