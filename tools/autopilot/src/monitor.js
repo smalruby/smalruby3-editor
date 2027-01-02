@@ -37,6 +37,11 @@ const { HUMAN_ACTION_CLIENT_FNS } = require('./human-action');
 const { DESK_CLIENT_FNS } = require('./monitor-desk');
 const { DESK_CSS, DESK_SCRIPT } = require('./monitor-desk-view');
 const { FLOW_CLIENT_FNS } = require('./monitor-flow');
+// 作業机の「次に設計する EPIC」（#6124）
+const { DESIGN_QUEUE_CLIENT_FNS } = require('./monitor-design-queue');
+const { DESIGN_QUEUE_CSS, DESIGN_QUEUE_SCRIPT } = require('./monitor-design-queue-view');
+const { DESIGN_CSS, DESIGN_SCRIPT, DESIGN_EVENTS } = require('./monitor-design-view');
+const { DESIGN_ANSWER_CLIENT_FNS } = require('./design-answer');
 const { BOARD_CLIENT_FNS } = require('./monitor-board');
 const { FINISHED_CLIENT_FNS } = require('./monitor-finished');
 const { FLOW_CSS, FLOW_SCRIPT } = require('./monitor-flow-view');
@@ -68,7 +73,7 @@ const SHARED_CLIENT_FNS = [
     canToggleLater, effectiveLater, splitLaterBoard, laterPendingReducer, splitPrsForTitle, issueCopyText,
     canResolveConflict,
     ...INBOX_CLIENT_FNS, ...SPLIT_CLIENT_FNS, ...HUMAN_ACTION_CLIENT_FNS, daemonLogClock, renderApiUsageHtml, ...OPS_CLIENT_FNS, ...TOPLINE_CLIENT_FNS,
-    ...FAILURE_CLIENT_FNS, ...PRIORITY_CLIENT_FNS, ...ASSIST_CLIENT_FNS, ...HOST_CLIENT_FNS, ...TASK_ISSUE_CLIENT_FNS, ...RELEASE_MERGE_CLIENT_FNS, ...DESK_CLIENT_FNS, ...FLOW_CLIENT_FNS, ...FINISHED_CLIENT_FNS, ...BOARD_CLIENT_FNS, ...TURN_CLIENT_FNS,
+    ...FAILURE_CLIENT_FNS, ...PRIORITY_CLIENT_FNS, ...ASSIST_CLIENT_FNS, ...HOST_CLIENT_FNS, ...TASK_ISSUE_CLIENT_FNS, ...RELEASE_MERGE_CLIENT_FNS, ...DESK_CLIENT_FNS, ...FLOW_CLIENT_FNS, ...DESIGN_QUEUE_CLIENT_FNS, ...DESIGN_ANSWER_CLIENT_FNS, ...FINISHED_CLIENT_FNS, ...BOARD_CLIENT_FNS, ...TURN_CLIENT_FNS,
 ]
     .map(String).join('\n');
 
@@ -748,7 +753,7 @@ ${TOKEN_META_EMPTY}
                        color: var(--ap-ink); padding: 6px 10px; font: inherit; font-size: var(--ap-font-md); resize: vertical; box-sizing: border-box; }
   #relmodal #relnote { min-height: 80px; }
   #relmodal .acts { justify-content: flex-end; }
-${DESK_CSS}${HOST_CSS}${RELEASE_VIEW_CSS}${FLOW_CSS}${LEARN_TASKS_CSS}</style></head><body>
+${DESK_CSS}${DESIGN_QUEUE_CSS}${DESIGN_CSS}${HOST_CSS}${RELEASE_VIEW_CSS}${FLOW_CSS}${LEARN_TASKS_CSS}</style></head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
   <linearGradient id="goGrad" x1="0" y1="0" x2="1" y2="1">
     <stop offset="0" style="stop-color:var(--ap-go-1)"/><stop offset=".35" style="stop-color:var(--ap-go-2)"/>
@@ -1009,7 +1014,7 @@ function toast(msg, isErr, opts) {
 // 失敗の本文の message（日本語の案内）を先に、無ければ error。状態と本文は呼び出し側の判断（409 など）に使う
 // fetch が応答を返さない（daemon が止まっている・通信が切れている）失敗にだけ印を付ける（#3027・markNoResponse）
 // 窓やタブを閉じても、書きかけを最後まで送る。keepalive は 64KB を超えるとブラウザが断るので、長いときは付けない
-function keepsAlive(path, body) { return path.startsWith('/release-check/draft') && JSON.stringify(body || {}).length < 20000; }
+function keepsAlive(path, body) { return (path.startsWith('/release-check/draft') || path.startsWith('/design/draft')) && JSON.stringify(body || {}).length < 20000; }
 async function opPost(path, body) {
   const r = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}), keepalive: keepsAlive(path, body) })
     .catch((e) => { throw markNoResponse(e); });
@@ -1930,6 +1935,8 @@ ${DESK_SCRIPT}
 ${HOST_SCRIPT}
 ${RELEASE_VIEW_SCRIPT}
 ${FLOW_SCRIPT}
+${DESIGN_QUEUE_SCRIPT}
+${DESIGN_SCRIPT}
 // ---- 探す欄（#2601）: Issues と「作業机」を同じ文字で絞りこむ ----
 const findQuery = () => document.getElementById('q').value;
 // 題名の中の当たった文字に薄い地の印を付ける（エスケープした上で 1 か所だけ）
@@ -2916,6 +2923,7 @@ async function refresh() {
     renderTabs();
     renderFresh();
     syncReleaseView(d);
+    syncDesignPages(d);
     applyBusy();
   } catch (e) {
     // 前の中身は残し、いつの時点かを見出しに出す（#6028）
@@ -3158,6 +3166,18 @@ document.addEventListener('click', (ev) => {
   if (act === 'rel-v') { setRelVerdict(t.dataset.id, t.dataset.v); return; }
   if (act === 'q-open') { openQuestion = openQuestion === issue ? null : issue; rerender(); return; }
   if (act === 'aside' || act === 'aside-back') { setAside(t.dataset.key, act === 'aside'); return; }
+  if (act === 'design-sync') { syncDesignQueue(t); return; }
+  if (act === 'design-ask') { askDesign(issue, t); return; }
+  if (act === 'design-ask-seen') { askDesignSeen(issue, t); return; }
+  if (act === 'design-ask-cancel') { cancelDesignAsk(); return; }
+  if (act === 'design-back') { askDesignBack(issue, Number(t.dataset.run)); return; }
+  if (act === 'design-back-do') { backDesign(issue, Number(t.dataset.run), t); return; }
+  if (act === 'design-back-cancel') { askDesignBack(null); return; }
+  if (act === 'design-quit' || act === 'design-later') { quitDesign(issue, act === 'design-later', t); return; }
+  if (act === 'design-seen') { seenDesign(issue, t); return; }
+  if (act === 'design-host-continue') { continueDesignOnHost(issue, t); return; }
+  if (act === 'design-open') { openDesign(issue); return; }
+  if (act === 'design-wide') { toggleDesignWide(t); return; }
   if (act === 'desk-undated') {
     deskFolds.notYet = true;
     rerender();
@@ -3214,11 +3234,12 @@ function findFromHash() {
 }
 ${HOST_EVENTS}
 ${RELEASE_VIEW_EVENTS}
+${DESIGN_EVENTS}
 findFromHash();
 window.addEventListener('hashchange', findFromHash);
 // 数字キー 1〜4: 欄へ移る（入力欄の中・⌘/Ctrl/Alt との組み合わせでは効かない）
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') { closeDaemonLogTip(); titleTipEvent({ type: 'escape' }); closeFailureRequest(); closeFix(); closeRelease(); closeReleaseView(); closeHostGuide(); closeModal(); closeUpdateModal(); closeApiUsage(); closeUsagePop(); closePrMenu(); closeMenus(); closeDrawer(); return; }
+  if (e.key === 'Escape') { closeDaemonLogTip(); titleTipEvent({ type: 'escape' }); closeFailureRequest(); closeFix(); closeRelease(); closeReleaseView(); closeDesignWide(); closeHostGuide(); closeModal(); closeUpdateModal(); closeApiUsage(); closeUsagePop(); closePrMenu(); closeMenus(); closeDrawer(); return; }
   const tag = (e.target.tagName || '').toLowerCase();
   const inInput = tag === 'input' || tag === 'textarea' || tag === 'select' || Boolean(e.target.isContentEditable);
   // 「/」で探す欄へ（入力欄の外・⌘ / Ctrl / Alt なし。⌘K はブラウザと重なるので使わない）

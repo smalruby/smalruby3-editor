@@ -309,6 +309,12 @@ daemon の `GET /`（既定 `http://localhost:8787/`）は、人間と同意し�
 | `tools/autopilot/templates/current-status/` | 現在地のテンプレート（`template.html`）と改善メモの置き場（`IMPROVEMENTS.md`） |
 | `tools/autopilot/bin/current-status-render.js` | 材料 → 下書き、下書き → HTML |
 | `tools/autopilot/src/release-answer-job.js` / `prompts/autopilot-release-answer.md` | 確認ページの答えをすぐ読んで Issue に書く job（#5614） |
+| `tools/autopilot/src/design.js`・`design-io.js` / `prompts/autopilot-design.md` | モニターから頼む EPIC の設計の段と番・記録・worker（#6126） |
+| `tools/autopilot/src/design-verify.js`・`design-verify-io.js`・`design-check.js` / `prompts/autopilot-design-scenes.md` | 設計の検証の区切り・合意した内容・変わる所の判断（純粋） / ファイルの置き場と流し方 / 案と結果の欄の検査（純粋） / 場面だけを書く別の worker（#6131） |
+| `tools/autopilot/src/design-handoff.js`・`design-handoff-io.js` | 検証に合格した設計を autopilot に渡す判断（純粋。公開しないこと・食い違い・書く本文） / GitHub への書きこみ（#6136） |
+| `tools/autopilot/src/design-host.js`・`design-host-io.js` | 相談のページからホストへの頼みの判断と指示書の文（純粋） / 指示書と結果のファイルの受け渡し（#6139） |
+| `tools/autopilot/src/design-back.js` | 設計を前の答えまで戻す・やめる・閉じられて休む・止まった回数の判断（純粋・#6137） |
+| `tools/autopilot/src/design-answer.js`・`design-page.js`・`frame-page.js` | 相談の答えの判断（純粋）・枠の中のページの HTML（純粋）・枠の守り（#6128） |
 | `tools/autopilot/prompts/autopilot-current-status.md` | 現在地を作る worker のプロンプト |
 | `tools/autopilot/src/usage.js` | usage ファイルから Claude 使用率（session/weekly）を読む純粋関数 |
 | `tools/autopilot/bin/usage-statusline.sh` | worker の status line。stdin JSON の `rate_limits` を usage ファイルへ書き出す |
