@@ -12,7 +12,7 @@ const TALK_MAKE_CSS = `
   .tk-marks { border-color: var(--ap-act-hand); }
   .tk-mark + .tk-mark { border-top: 1px solid var(--ap-line); margin-top: 12px; padding-top: 10px; }
   .tk-mark .tk-acts { margin-top: 6px; }
-  #talkscroll .tk-mark input { flex: 1 1 200px; min-width: 0; min-height: 40px; box-sizing: border-box; font: inherit; color: var(--ap-ink); background: var(--ap-surface);
+  :is(#talkscroll, #workscroll) .tk-mark input { flex: 1 1 200px; min-width: 0; min-height: 40px; box-sizing: border-box; font: inherit; color: var(--ap-ink); background: var(--ap-surface);
     border: 1px solid var(--ap-line); border-radius: var(--ap-radius-md); padding: 6px 10px; }
   .tk-pub { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; }
   .tk-pub > div { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }

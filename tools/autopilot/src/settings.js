@@ -97,6 +97,8 @@ const DEFAULT_SETTINGS = {
         // 人間が話したことの行き先を見分ける、読むだけの job（#6130。Issue のフェーズではない）。迷う境目が多いので opus
         'talk-sort': { model: 'opus' },
         'talk-propose': { model: 'opus' },
+        // 作業の所で聞いたことに答える、読むだけの job（#6273）
+        'talk-answer': { model: 'opus' },
         // モニターから頼む EPIC の設計（#6126）
         design: { model: 'opus' },
         // その検証の場面だけを書く、会話を知らない別の worker（#6131）

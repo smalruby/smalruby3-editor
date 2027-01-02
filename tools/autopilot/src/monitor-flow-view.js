@@ -3,7 +3,7 @@
  * monitor-flow-view.js — 右の「EPIC の流れ」の見た目と、Issues の表との切りかえ（#6029・EPIC #5985）。
  *
  * monitor.js の HTML に差しこむ CSS と、ページのスクリプトの断片（文字列）。段・番・言葉・順番は monitor-flow.js の
- * 純粋関数（`flowModel`）が決め、ここでは HTML にするだけ。カードにはボタンを置かない（人間がすることは作業机で押す）。
+ * 純粋関数（`flowModel`）が決め、ここでは HTML にするだけ。人間の番のボタンはカードに置かない（作業机で押す）。置くのは「聞く・頼む」だけ（#6273）。
  * 題名・本文は `esc` / `linkIssueRefs` / `tipTitle` を通してから HTML に入れる（#2903）。
  */
 
@@ -53,9 +53,9 @@ const FLOW_WHO = { human: ['人間の番', 'c-human'], ai: ['AI の番', 'c-ai']
 function flowCard(c) {
   const who = FLOW_WHO[c.who];
   return '<div class="fl-cd' + (c.who === 'human' ? ' hum' : '') + '" data-testid="flow-card" data-issue="' + c.issue + '" data-who="' + c.who + '">'
-    + '<div class="fl-hd"><span class="kind ' + who[1] + '">' + who[0] + '</span>' + ilink(c.issue, c.url) + '</div>'
+    + '<div class="fl-hd"><span class="kind ' + who[1] + '">' + who[0] + '</span>' + ilink(c.issue, c.url) + workMark(c.issue) + '</div>'
     + tipTitle('div', 'b:flow-' + c.issue, { issue: c.issue, title: c.title, status: c.status, note: '' }, shortTitle(c.title))
-    + '<div class="fl-now">' + lr(c.now) + '</div></div>';
+    + '<div class="fl-now">' + lr(c.now) + '</div>' + workHoldHtml(c.issue) + workBtn(c.issue) + '</div>';
 }
 function flowHtml(d) {
   const read = deskReadNote(d, deskOffline);

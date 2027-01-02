@@ -12,6 +12,7 @@
 const { sanitizeForSurface } = require('./phases');
 const { shortVersion } = require('./release-version');
 const { MAX_CI_FIXES } = require('./screen-approve');
+const { takeReturnStop } = require('./epic-return-io');
 
 const fixesOf = (state) => { if (!(state.screenFixes instanceof Map)) state.screenFixes = new Map(); return state.screenFixes; };
 
@@ -75,7 +76,7 @@ function startFix(ctx, item, { pr, kind, head }) {
  * @param {object} state running・conflictStops
  * @param {Function} log
  * @param {object} io daemon.js の部品 { ensureWorktree, execFileP, botGitBin, deliverCiFailures, runConflictResolver, postIssueComment, readToken, botToken, stopLeftovers }
- * @returns {Promise<boolean>} 直して push したか（CI を流し直しただけのときも true）
+ * @returns {Promise<boolean|null>} 直して push したか（CI を流し直しただけのときも true）。EPIC にしたので止めた（#6277）ときは null（「続きから動かす」で、同じ版をまた直しに行く）
  */
 async function runCiFix({ issue, pr }, cfg, state, log, io) {
     state.running.set(issue, { phase: 'resolve-conflict', session: `autopilot-resolve-conflict-${issue}`, since: cfg.now() });
@@ -99,9 +100,11 @@ async function runCiFix({ issue, pr }, cfg, state, log, io) {
         return true;
     } catch (e) {
         const reason = sanitizeForSurface(e.message || String(e));
-        log(`#${issue}: PR #${pr} の CI の失敗を直せない: ${reason}`);
+        const returned = takeReturnStop(state, issue);
+        log(`#${issue}: PR #${pr} の CI の失敗を${returned ? '直すのを、EPIC にしたので止めた' : `直せない: ${reason}`}`);
         // push していない直しかけを残すと、次の直しに混ざる。始めに変更が無いことは確かめてある
         if (start) await io.execFileP('git', ['reset', '--hard', start], { cwd }).catch(() => {});
+        if (returned) return null;
         try { await io.postIssueComment(cfg.repo, pr, `⚠️ CI の失敗を、AI が直せませんでした: ${reason}\n\nモニターの確認の画面の［まだ出さない］に書くと、AI がもう一度直します。`, await io.botToken()); } catch (err) { log(`#${issue}: 直せなかった知らせを書けない: ${err.message}`); }
         return false;
     } finally {

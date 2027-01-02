@@ -188,3 +188,11 @@ test('runConflictResolver: CI の直しでは base の取りこみを見ず、�
         ['ci-fix', '/x.md', '5070', '']);
     assert.match((await run(true)).r.reason, /コミット/);
 });
+
+test('#6276 runTopicSyncFix: 設計に戻したので止めたときは、直した回数に数えない', async () => {
+    const { calls, deps } = fixDeps({ ok: false, stopped: true, reason: 'x' }, { stoppedByReturn: () => true });
+    const state = { running: new Map(), topicSyncs: {} };
+    await em.runTopicSyncFix(target, cfg, state, quiet, deps);
+    assert.ok(calls.exec.includes('git reset --hard aaa'));
+    assert.deepEqual([state.topicSyncs[3138].fixes, state.topicSyncs[3138].fixNotes], [0, []]);
+});

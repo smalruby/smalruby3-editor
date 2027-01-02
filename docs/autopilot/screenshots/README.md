@@ -94,9 +94,16 @@ autopilot モニタ（`tools/autopilot/src/monitor.js` の Web UI）の動作イ
 | `monitor-talk-task-light.png` / `monitor-talk-task-dark.png` / `monitor-talk-task-phone.png` / `monitor-talk-task-opened.png` | 定期タスク。予定とだれがするか（1470×830・ダーク・スマホの幅）/ 作る画面を開いたあと |
 | `monitor-talk-host-light.png` / `monitor-talk-host-dark.png` / `monitor-talk-host-phone.png` | ホストの Claude に貼る文（1470×830・ダーク・スマホの幅） |
 | `monitor-task-last-light.png` / `monitor-task-last-dark.png` / `monitor-task-last-phone.png` | 用意ができたあと、最後に人間・ホストがすることの窓 |
+| `monitor-talk-answer-light.png` / `monitor-talk-answer-dark.png` | その場の答え。見た所と、確かめていないこと（1470×830・ダーク） |
+| `monitor-talk-send-light.png` / `monitor-talk-send-phone-dark.png` | いまの作業に送る。ボタンの上に「作業は止まりません」と止め方（1470×830・スマホの幅のダーク） |
+| `monitor-talk-reply-compare.png` | 合意した絵（左）と、答える・送る・ホストに貼る文の実装（右） |
 | `monitor-talk-hand-compare.png` | 合意した絵（左）と、定期タスク・最後が人間のもの・貼る文の実装（右） |
 | `monitor-talk-ask-light.png` | 種類は小さなタスクと分かっていて、「ここ」がどこかを先に聞く所 |
 | `monitor-talk-vague-light.png` / `monitor-talk-which-light.png` / `monitor-talk-split-light.png` / `monitor-talk-split-phone.png` / `monitor-talk-split-one.png` | 案から選ぶ / 何のことかを聞く / 頼みを分ける（スマホの幅も）/ 分けたあとの 1 つめ |
 | `monitor-talk-first-light.png` / `monitor-talk-first-dark.png` / `monitor-talk-first-phone.png` / `monitor-talk-first-wait.png` | 作る前の案。届いたところ（窓の全部・ダーク・スマホの幅）/ 待っているところ |
 | `monitor-talk-first-1470.png` / `monitor-talk-shape-compare.png` / `monitor-talk-shape-compare-phone.png` | 案が届いたところ（1470×830）/ 合意した絵（左）と実装（右） |
+| `monitor-work-answer-light.png` / `monitor-work-answer-dark.png` / `monitor-work-news-light.png` / `monitor-work-late-light.png` / `monitor-work-phone-light.png` | 作業の所で聞く・頼む窓（1470×830）。答えが付いたところ（ライト・ダーク）/ 作業机の「新しい答え」と流れのカード / めやすを過ぎたとき / ホストに貼る文（スマホの幅） |
+| `monitor-work-small-changes-light.png` / `monitor-work-small-changes-phone-light.png` / `monitor-work-small-returned-dark.png` / `monitor-work-small-separate-light.png` | 小さなタスクのストーリーを変える頼み（#6277・1470×830 とスマホの幅）。2 つの道・EPIC にして止まったところ・別の小さなタスクにして開いた新しいアイデア |
+| `monitor-work-returned-dark.png` / `monitor-work-returned-phone-light.png` / `monitor-work-summary-light.png` / `monitor-flow-returned-light.png` | 設計に戻した EPIC（#6276・1470×830 とスマホの幅）。止まった帯と［続きから動かす］・本文に足す前のまとめ・流れと設計の並び |
+| `monitor-work-result-light.png` | 作業の所で聞く・頼む窓（1470×830）。道を選んで済んだ話の、結果の札と入った先の番号（#6327） |
 | `monitor-talk-compare.png` | 合意した絵（左）と実装（右）を並べたもの |

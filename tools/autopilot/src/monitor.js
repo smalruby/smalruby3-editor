@@ -65,10 +65,12 @@ const { HOST_CLIENT_FNS } = require('./monitor-host');
 const { HOST_CSS, HOST_MODAL_HTML, HOST_SCRIPT, HOST_EVENTS } = require('./monitor-host-view');
 // 新しいアイデアを話す（#6133）
 const { TALK_CLIENT_FNS } = require('./monitor-talk');
+const { WORK_CLIENT_FNS } = require('./monitor-work');
 const { TALK_PUBLIC_CLIENT_FNS } = require('./talk-public');
 const { TALK_TASK_CLIENT_FNS } = require('./talk-task');
 const { TASK_LAST_CLIENT_FNS } = require('./monitor-task-last');
 const { TASK_LAST_CSS, TASK_LAST_MODAL_HTML, TASK_LAST_SCRIPT, TASK_LAST_EVENTS } = require('./monitor-task-last-view');
+const { WORK_CSS, WORK_MODAL_HTML, WORK_SCRIPT, WORK_EVENTS } = require('./monitor-work-view');
 const { TALK_CSS, TALK_OPEN_HTML, TALK_MODAL_HTML, TALK_SCRIPT, TALK_EVENTS } = require('./monitor-talk-view');
 const { TURN_CLIENT_FNS } = require('./release-turn');
 const { RELEASE_VIEW_CSS, RELEASE_VIEW_HTML, RELEASE_VIEW_SCRIPT, RELEASE_VIEW_EVENTS } = require('./monitor-release-view');
@@ -80,7 +82,7 @@ const SHARED_CLIENT_FNS = [
     canToggleLater, effectiveLater, splitLaterBoard, laterPendingReducer, splitPrsForTitle, issueCopyText,
     canResolveConflict,
     ...INBOX_CLIENT_FNS, ...SPLIT_CLIENT_FNS, ...HUMAN_ACTION_CLIENT_FNS, daemonLogClock, renderApiUsageHtml, ...OPS_CLIENT_FNS, ...TOPLINE_CLIENT_FNS,
-    ...FAILURE_CLIENT_FNS, ...PRIORITY_CLIENT_FNS, ...ASSIST_CLIENT_FNS, ...HOST_CLIENT_FNS, ...TALK_CLIENT_FNS, ...TALK_PUBLIC_CLIENT_FNS, ...TALK_TASK_CLIENT_FNS, ...TASK_ISSUE_CLIENT_FNS, ...TASK_LAST_CLIENT_FNS, ...RELEASE_MERGE_CLIENT_FNS, ...DESK_CLIENT_FNS, ...FLOW_CLIENT_FNS, ...DESIGN_QUEUE_CLIENT_FNS, ...DESIGN_ANSWER_CLIENT_FNS, ...FINISHED_CLIENT_FNS, ...BOARD_CLIENT_FNS, ...TURN_CLIENT_FNS,
+    ...FAILURE_CLIENT_FNS, ...PRIORITY_CLIENT_FNS, ...ASSIST_CLIENT_FNS, ...HOST_CLIENT_FNS, ...TALK_CLIENT_FNS, ...WORK_CLIENT_FNS, ...TALK_PUBLIC_CLIENT_FNS, ...TALK_TASK_CLIENT_FNS, ...TASK_ISSUE_CLIENT_FNS, ...TASK_LAST_CLIENT_FNS, ...RELEASE_MERGE_CLIENT_FNS, ...DESK_CLIENT_FNS, ...FLOW_CLIENT_FNS, ...DESIGN_QUEUE_CLIENT_FNS, ...DESIGN_ANSWER_CLIENT_FNS, ...FINISHED_CLIENT_FNS, ...BOARD_CLIENT_FNS, ...TURN_CLIENT_FNS,
 ]
     .map(String).join('\n');
 
@@ -760,7 +762,7 @@ ${TOKEN_META_EMPTY}
                        color: var(--ap-ink); padding: 6px 10px; font: inherit; font-size: var(--ap-font-md); resize: vertical; box-sizing: border-box; }
   #relmodal #relnote { min-height: 80px; }
   #relmodal .acts { justify-content: flex-end; }
-${DESK_CSS}${DESIGN_QUEUE_CSS}${DESIGN_CSS}${HOST_CSS}${TASK_LAST_CSS}${TALK_CSS}${RELEASE_VIEW_CSS}${FLOW_CSS}${LEARN_TASKS_CSS}</style></head><body>
+${DESK_CSS}${DESIGN_QUEUE_CSS}${DESIGN_CSS}${HOST_CSS}${TASK_LAST_CSS}${TALK_CSS}${WORK_CSS}${RELEASE_VIEW_CSS}${FLOW_CSS}${LEARN_TASKS_CSS}</style></head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
   <linearGradient id="goGrad" x1="0" y1="0" x2="1" y2="1">
     <stop offset="0" style="stop-color:var(--ap-go-1)"/><stop offset=".35" style="stop-color:var(--ap-go-2)"/>
@@ -895,6 +897,7 @@ ${HOST_MODAL_HTML}
 ${TASK_LAST_MODAL_HTML}
 ${RELEASE_VIEW_HTML}
 ${TALK_MODAL_HTML}
+${WORK_MODAL_HTML}
 <div id="relmodal" data-testid="release-modal"><div class="mbox" role="dialog" aria-modal="true" aria-labelledby="reltitle">
   <div class="mbox-h"><h3 id="reltitle">確認の結果を書く</h3><button type="button" class="ibtn" id="relclose">✕ 閉じる</button></div>
   <div class="body">
@@ -1944,6 +1947,7 @@ async function assistAction(act, issue, t) {
 ${DESK_SCRIPT}
 ${HOST_SCRIPT}
 ${TASK_LAST_SCRIPT}
+${WORK_SCRIPT}
 ${TALK_SCRIPT}
 ${RELEASE_VIEW_SCRIPT}
 ${FLOW_SCRIPT}
@@ -2066,7 +2070,7 @@ function epicRow(r, now) {
     + bandCell(pi && pi.priority, pi && pi.tip)
     + '<td><button type="button" class="exp" data-act="exp" data-key="' + esc(g.key) + '" aria-expanded="' + r.open + '" aria-label="sub-issue を開く">▶</button></td>'
     + '<td class="links">' + links + '</td>'
-    + '<td class="title"><span class="tx">' + title + busyBadge(e ? e.issue : null)
+    + '<td class="title"><span class="tx">' + title + busyBadge(e ? e.issue : null) + (e ? workMark(e.issue) : '')
     + (prog ? '<span class="epcount" data-testid="board-epic-count">' + g.done + '/' + g.total + '</span>' : '') + '</span>'
     + '<span class="sub2">' + now2 + '</span>'
     + (prog ? '<span class="epbar" data-testid="board-epic-bar" title="' + g.done + ' / ' + g.total + '"><i style="width:' + pct + '%"></i></span>' : '') + '</td>'
@@ -2106,7 +2110,7 @@ function kidRow(it, sem, runningBy, myAssignee, now) {
     + '<td class="title"><span class="tx">'
     + tipTitle('span', 'b:' + it.issue, { issue: it.issue, title: it.title, status: [it.status, pi.tip].filter(Boolean).join(' · '), note: who ? '担当: ' + who : '' },
       null, markHit(shortTitle(it.title), findQuery()))
-    + prog + sizeBadge(it.size) + marks + observing + busyBadge(it.issue) + '</span>'
+    + prog + sizeBadge(it.size) + marks + observing + busyBadge(it.issue) + workMark(it.issue) + '</span>'
     + '<span class="sub2">' + now2 + '</span>'
     + (s.total ? '<span class="epbar"><i style="width:' + (s.percent || 0) + '%"></i></span>' : '') + '</td>'
     + '<td class="now">' + now2 + '</td>'
@@ -2386,6 +2390,7 @@ function openRowMenu(anchor, issue) {
   for (const p of (splitPrsForTitle(it.prs).menu.length ? splitPrsForTitle(it.prs).menu : splitPrsForTitle(it.prs).inline.map((x) => Object.assign({ kind: x.isDraft ? 'draft' : 'open' }, x)))) {
     entries.push({ label: PR_KIND_ICON[p.kind] + ' PR#' + p.number, note: screenUnseen(it, p.number) ? 'まだ画面を見ていません' : p.kind, href: repoUrl + '/pull/' + p.number });
   }
+  entries.push(workMenuEntry(it));
   if (running.indexOf(issue) >= 0) entries.push({ label: 'worker の log を見る', act: () => openLog(issue) });
   const wait = (lastInbox.waits || []).find((w) => w.issue === issue);
   // 確認が始まっていれば、だれの番でも（AI が確かめ中・時間切れで区切ったあと・全部 OK のあとでも）画面と、claude.ai の確認ページを見られるようにする（#2544・#6075）
@@ -2428,7 +2433,7 @@ function openRowMenu(anchor, issue) {
       : { label: '🔀 コンフリクトを解消', note: 'Status と 🙋 は変えない', act: () => resolveConflict(issue) });
   }
   // 画面の確認に替える（#6121）。文書だけ・サーバーだけの PR には見る画面が無いので、押せない形で理由を伝える
-  const swap = it.hitl && it.screenSort ? it.screenSort.swap : null;
+  const swap = it.hitl && !it.returned && it.screenSort ? it.screenSort.swap : null;
   if (swap) {
     entries.push(swap === 'no' ? { label: '🖼 画面の確認に替える', note: '見る画面が無い変更', disabled: true }
       : busyOps.has(opKey('screen-check/switch', issue)) ? { label: '⏳ 依頼中', disabled: true }
@@ -2895,6 +2900,7 @@ function rerender() {
   renderInbox(lastBoard);
   renderBoard(lastBoard);
   renderTabs();
+  renderWork();
   applyBusy();
 }
 
@@ -2937,6 +2943,7 @@ async function refresh() {
     renderFresh();
     syncReleaseView(d);
     syncTalk();
+    syncWork();
     syncDesignPages(d);
     applyBusy();
   } catch (e) {
@@ -3155,6 +3162,7 @@ document.addEventListener('click', (ev) => {
     return;
   }
   const act = t.dataset.act;
+  if (act.startsWith('wk-')) { workAction(act, t); return; }
   if (act.startsWith('tk-')) { if (act !== 'tk-field') talkAction(act, t); return; }
   const issue = Number(t.dataset.issue);
   if (act === 'rowmenu') { ev.stopPropagation(); openRowMenu(t, issue); return; }
@@ -3250,6 +3258,7 @@ function findFromHash() {
 }
 ${HOST_EVENTS}
 ${TASK_LAST_EVENTS}
+${WORK_EVENTS}
 ${TALK_EVENTS}
 ${RELEASE_VIEW_EVENTS}
 ${DESIGN_EVENTS}

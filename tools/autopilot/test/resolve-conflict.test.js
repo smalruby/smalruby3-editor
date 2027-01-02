@@ -495,3 +495,19 @@ test('#5071 abortMerge: マージの途中でなければ、未コミットの�
     assert.equal(await abortMerge(cwd, realExec), 'none');
     assert.equal(fs.readFileSync(path.join(cwd, 'b'), 'utf8'), 'human\n');
 });
+
+test('#6276 設計に戻したので止めた解消は、コメントも 🙋 も付けず、様子を残す', async () => {
+    const stopped = { ok: false, stopped: true, reason: '人間が止めました（POST /stop）' };
+    const f = dispatchFixture({ follow: { status: 'conflict', baseRef: 'origin/topic/x', files: ['a.js'] } });
+    f.state.returnStops = new Set([7]);
+    f.deps.runConflictResolver = async () => { assert.equal(f.state.returnStops.has(7), false, '前の印は、始めるときに捨てる'); f.state.returnStops.add(7); return stopped; };
+    await dispatchResolveConflict({ issue: 7, pr: 70 }, f.cfg, f.state, () => {}, f.deps);
+    assert.deepEqual([f.comments, f.faces, f.state.history[0].outcome], [[], [], 'stopped']);
+    assert.deepEqual(f.writes.at(-1), ['AI Status', null]);
+    assert.equal(f.state.returnStops.has(7), false);
+    // 着手のときの解消も見分けられる（daemon が Blocked にしない）
+    const state = { running: new Map([[3, { phase: 'implement', session: 's', since: 0 }]]), board: null, returnStops: new Set([3]) };
+    const p = { cwd: '/w', baseBranch: 'develop', follow: { baseRef: 'x', files: ['x'] }, pr: null, cfg: {}, state, log: () => {}, setAi: async () => {}, runConflictResolver: async () => stopped };
+    assert.equal((await resolveInline({ issue: 3 }, p)).returned, true);
+    assert.equal((await resolveInline({ issue: 3 }, p)).returned, false, '人間が止めたとき');
+});

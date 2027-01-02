@@ -127,7 +127,7 @@ async function watchScreens(ctx, deps = {}) {
     for (const item of state.board.items) {
         const s = item.screenSort;
         if (inFlight.has(item.issue)) continue; // 答えを送っている途中。送る口が、自分で版を確かめる
-        if (item.status !== 'DoD' || !item.hitl || !s || s.kind === 'none' || !s.shot || (state.running && state.running.has(item.issue))) continue;
+        if (item.returned || item.status !== 'DoD' || !item.hitl || !s || s.kind === 'none' || !s.shot || (state.running && state.running.has(item.issue))) continue;
         const pr = (item.prs || []).find((p) => p.number === s.pr && p.state === 'OPEN');
         if (!pr || !pr.head) continue;
         try {

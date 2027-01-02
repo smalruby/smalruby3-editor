@@ -31,7 +31,10 @@ test('D3・D67・D76: EPIC の様子ごとに、足せるのは設計待ち（�
     ]) {
         const r = one(mk('t-1'), { items: [item] });
         assert.deepEqual([r.label, r.can], [label, can], name);
-        assert.equal(Boolean(r.note), !can, `${name}: 足せないわけを言う`);
+        // 合意ずみで作っている途中・確かめる番のものは、断らずに、頼みとして送れる（k10）
+        const send = !can && ['作っている途中', '確かめる番'].includes(label);
+        assert.equal(Boolean(r.send), send, `${name}: 送れるか`);
+        assert.equal(Boolean(r.note), !can && !send, `${name}: 足せないわけを言う`);
         assert.deepEqual([r.issue, r.title, r.why], [5, '一覧の EPIC', '同じ一覧'], name);
     }
 });

@@ -3,7 +3,7 @@
 /**
  * monitor-talk-view.js — 「新しいアイデアを話す」の窓の見た目（#6133・EPIC #6013）。
  *
- * monitor.js の HTML に差しこむ CSS・入口・窓の枠・ページのスクリプトの断片（文字列）。行き先・欄・そろったかは monitor-talk.js が決める。GitHub に作る前に確かめる所は monitor-talk-make-view.js、定期タスクとホストに貼る文は monitor-talk-hand-view.js、聞く・案から選ぶ・分ける・案を先に見るは monitor-talk-shape-view.js。
+ * monitor.js の HTML に差しこむ CSS・入口・窓の枠・ページのスクリプトの断片（文字列）。行き先・欄・そろったかは monitor-talk.js が決める。GitHub に作る前に確かめる所は monitor-talk-make-view.js、定期タスクとホストに貼る文は monitor-talk-hand-view.js、聞く・案から選ぶ・分ける・案を先に見るは monitor-talk-shape-view.js、その場で答える・いまの作業に送るは monitor-talk-reply-view.js。
  * 書く欄（#talkbox）と探す欄は枠に置いたまま描き直さず、読み直しで変わる所（#talkbody・#talkrows）だけを入れかえる。
  * 話した言葉・AI の文は `esc` か `lr`（linkIssueRefs）を通してから HTML に入れる。
  */
@@ -11,6 +11,7 @@
 const { TALK_MAKE_CSS, TALK_MAKE_SCRIPT } = require('./monitor-talk-make-view');
 const { TALK_HAND_CSS, TALK_HAND_SCRIPT } = require('./monitor-talk-hand-view');
 const { TALK_SHAPE_CSS, TALK_SHAPE_SCRIPT } = require('./monitor-talk-shape-view');
+const { TALK_REPLY_CSS, TALK_REPLY_SCRIPT } = require('./monitor-talk-reply-view');
 
 const TALK_CSS = `
   /* ---- 新しいアイデアを話す（#6133・docs/autopilot/design-system.md） ---- */
@@ -25,11 +26,11 @@ const TALK_CSS = `
   #talkmodal .mbox-h h3 { font-size: var(--ap-font-lg); }
   #talkscroll { padding: 12px 16px 16px; overflow: auto; font-size: var(--ap-font-md); line-height: 1.6; }
   #talkscroll p { margin: 0; overflow-wrap: anywhere; }
-  #talkscroll textarea, #talkq { width: 100%; box-sizing: border-box; display: block; font: inherit; color: var(--ap-ink); background: var(--ap-surface-2);
+  :is(#talkscroll, #workscroll) textarea, #talkq { width: 100%; box-sizing: border-box; display: block; font: inherit; color: var(--ap-ink); background: var(--ap-surface-2);
     border: 1px solid var(--ap-line); border-radius: var(--ap-radius-md); padding: 8px 10px; }
   #talkbox { min-height: 84px; max-height: 40vh; resize: vertical; field-sizing: content; }
   #talkscroll .vbtn, #talkscroll .ibtn { min-height: 40px; padding: 6px 16px; font-size: var(--ap-font-md); font-weight: 700; white-space: normal; }
-  #talkscroll .vbtn#talksend, #talkscroll .vbtn.tk-main { min-height: 44px; padding: 8px 22px; }
+  #talkscroll .vbtn#talksend, :is(#talkscroll, #workscroll) .vbtn.tk-main { min-height: 44px; padding: 8px 22px; }
   .tk-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
   .tk-sub { color: var(--ap-muted); font-size: var(--ap-font-sm); }
   #talkscroll p.tk-sub { margin-top: 6px; }
@@ -37,7 +38,6 @@ const TALK_CSS = `
   .tk-intro li { background: var(--ap-surface-2); border: 1px solid var(--ap-line); border-radius: var(--ap-radius-md); padding: 8px 12px; }
   .tk-intro b, .tk-intro span { display: block; }
   .tk-intro span { color: var(--ap-muted); font-size: var(--ap-font-sm); }
-  .tk-intro .kind { display: inline-block; margin-left: 6px; }
   #talkbody > .tk-one { border-top: 1px solid var(--ap-line); margin-top: 12px; padding-top: 10px; }
   .tk-words { white-space: pre-wrap; }
   .tk-words b { margin-right: 8px; }
@@ -45,7 +45,7 @@ const TALK_CSS = `
   .tk-imgs:empty { display: none; }
   .tk-imgs figure { margin: 0; position: relative; }
   .tk-imgs img { display: block; height: 72px; max-width: 160px; object-fit: cover; border: 1px solid var(--ap-line); border-radius: var(--ap-radius-sm); }
-  #talkscroll .tk-imgs .ibtn { display: block; width: 100%; min-height: 28px; padding: 2px 8px; margin-top: 4px; font-size: var(--ap-font-xs); }
+  :is(#talkscroll, #workscroll) .tk-imgs .ibtn { display: block; width: 100%; min-height: 28px; padding: 2px 8px; margin-top: 4px; font-size: var(--ap-font-xs); }
   .tk-place { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
   #talkhead { background: var(--ap-act-check); color: var(--ap-on-solid); border-radius: var(--ap-radius-md); padding: 6px 16px; min-height: 40px; box-sizing: border-box; font-size: var(--ap-font-md); font-weight: 700; margin: 0; display: inline-flex; align-items: center; }
   .tk-note { margin-top: 8px !important; padding: 8px 14px; border-radius: var(--ap-radius-md); color: var(--ap-act-hand); background: var(--ap-act-hand-wash); }
@@ -55,25 +55,25 @@ const TALK_CSS = `
   .tk-similar { margin-top: 12px; }
   .tk-form h4, .tk-similar h4 { margin: 0 0 4px; font-size: var(--ap-font-md); }
   .tk-form .tk-l { display: block; margin-top: 8px; font-weight: 700; }
-  #talkscroll .tk-form textarea { min-height: 40px; resize: vertical; field-sizing: content; margin-top: 4px; background: var(--ap-surface); font-weight: 600; }
-  #talkscroll .tk-form .ibtn { margin-top: 4px; }
+  :is(#talkscroll, #workscroll) .tk-form textarea { min-height: 40px; resize: vertical; field-sizing: content; margin-top: 4px; background: var(--ap-surface); font-weight: 600; }
+  :is(#talkscroll, #workscroll) .tk-form .ibtn { margin-top: 4px; }
   .tk-form dl { margin: 4px 0 0; } .tk-form dt { font-weight: 700; margin-top: 6px; } .tk-form dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
   #talklog { margin-top: 16px; border-top: 1px solid var(--ap-line); padding-top: 4px; }
   #talklog > summary { cursor: pointer; padding: 8px 0; color: var(--ap-muted); font-size: var(--ap-font-sm); }
   .tk-row { border-top: 1px solid var(--ap-line-soft); padding: 8px 0; }
   .tk-row .tk-t { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
   .tk-row .tk-m { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 4px; font-size: var(--ap-font-sm); color: var(--ap-muted); }
-  #talkscroll .tk-row .ibtn, #talkscroll .tk-row .vbtn { min-height: 28px; padding: 2px 10px; font-size: var(--ap-font-sm); }
+  :is(#talkscroll, #workscroll) .tk-row .ibtn, :is(#talkscroll, #workscroll) .tk-row .vbtn { min-height: 28px; padding: 2px 10px; font-size: var(--ap-font-sm); }
   #talkscroll [hidden] { display: none; }
-${TALK_MAKE_CSS}${TALK_HAND_CSS}${TALK_SHAPE_CSS}  .tk-near { margin: 2px 0 0; padding: 0; list-style: none; }
+${TALK_MAKE_CSS}${TALK_HAND_CSS}${TALK_SHAPE_CSS}${TALK_REPLY_CSS}  .tk-near { margin: 2px 0 0; padding: 0; list-style: none; }
   .tk-near li { margin-top: 6px; overflow-wrap: anywhere; }
   .tk-near .tk-why { display: block; }
-  #talkscroll .tk-near .ibtn { min-height: 28px; padding: 2px 10px; font-size: var(--ap-font-sm); }
+  :is(#talkscroll, #workscroll) .tk-near .ibtn { min-height: 28px; padding: 2px 10px; font-size: var(--ap-font-sm); }
   @media (max-width: 899px) {
     .tl-right { flex-wrap: wrap; }
     .tk-intro { grid-template-columns: 1fr 1fr; }
     #talkscroll { padding: 12px 14px; }
-    #talkscroll .tk-row .ibtn, #talkscroll .tk-row .vbtn, #talkscroll .tk-near .ibtn { min-height: 36px; }
+    :is(#talkscroll, #workscroll) .tk-row .ibtn, :is(#talkscroll, #workscroll) .tk-row .vbtn, :is(#talkscroll, #workscroll) .tk-near .ibtn { min-height: 36px; }
   }
 `;
 
@@ -98,7 +98,7 @@ const TALK_MODAL_HTML = `${TALK_FLOAT_HTML}
   </div>
 </div></div>`;
 
-const TALK_SCRIPT = TALK_MAKE_SCRIPT + TALK_HAND_SCRIPT + TALK_SHAPE_SCRIPT + String.raw`
+const TALK_SCRIPT = TALK_MAKE_SCRIPT + TALK_HAND_SCRIPT + TALK_SHAPE_SCRIPT + TALK_REPLY_SCRIPT + String.raw`
 const TALK_BOX_KEY = 'autopilot:talkBox';       // 渡す前の言葉
 const TALK_FIELDS_KEY = 'autopilot:talkFields'; // まだ daemon に届いていない欄の書きかけ
 const TALK_IMAGES_MAX = 6;
@@ -124,23 +124,40 @@ try { tkDirty = JSON.parse(localStorage.getItem(TALK_FIELDS_KEY) || '{}') || {};
 
 const tkEl = (id) => document.getElementById(id);
 const tkSeq = (t) => t.seq || 0;
-const getTalk = (id) => lastTalks.find((t) => t.id === id) || (talkAll || []).find((t) => t.id === id) || null;
+// 同じ話が 2 つ以上の一覧にあれば、いちばん新しいもの。同じ新しさなら、いま見えている窓のもの
+const tkLists = () => (wkShown ? [wkTalks, lastTalks, talkAll || []] : [lastTalks, talkAll || [], wkTalks]);
+const getTalk = (id) => tkLists().reduce((best, list) => { const t = list.find((x) => x.id === id); return t && (!best || tkSeq(t) > tkSeq(best)) ? t : best; }, null);
 // 届いた中身を当てる。押したあとに、先に頼んだ古い一覧が届いても戻さない
+function tkPut(list, t) { const i = list.findIndex((x) => x.id === t.id); if (i < 0) list.push(t); else if (tkSeq(t) >= tkSeq(list[i])) list[i] = t; }
 function putTalk(t) {
-  const put = (list) => { const i = list.findIndex((x) => x.id === t.id); if (i < 0) list.push(t); else if (tkSeq(t) >= tkSeq(list[i])) list[i] = t; };
-  put(lastTalks);
-  if (talkAll) put(talkAll);
+  tkPut(lastTalks, t);
+  if (talkAll) tkPut(talkAll, t);
+  if (wkTalks.some((x) => x.id === t.id)) tkPut(wkTalks, t);
+}
+// 読んだ一覧を受け取る。返すのは、話ごとに新しいほう。前より新しい中身は、ほかの一覧にも当てて、すぐ描き直す
+// （古い姿を見せたまま新しい番号を送ると、見ていない様子に押したことになる）
+function takeTalks(list) {
+  let newer = false;
+  const out = list.map((t) => {
+    const mine = getTalk(t.id);
+    if (!mine || tkSeq(mine) === tkSeq(t)) return t;
+    if (tkSeq(mine) > tkSeq(t)) return mine;
+    newer = true;
+    for (const l of tkLists()) { const i = l.findIndex((x) => x.id === t.id); if (i >= 0) l[i] = t; }
+    return t;
+  });
+  if (newer) { rerender(); renderTalk(); }
+  return out;
 }
 function setTalks(r) {
   if (!r || !Array.isArray(r.talks)) return;
-  const old = lastTalks;
-  lastTalks = r.talks.map((t) => { const mine = old.find((x) => x.id === t.id); return mine && tkSeq(mine) > tkSeq(t) ? mine : t; });
-  if (talkAll) lastTalks.forEach(putTalk);
+  lastTalks = takeTalks(r.talks);
+  if (talkAll) lastTalks.forEach((t) => tkPut(talkAll, t));
 }
 async function loadTalkLog() {
   const r = await fetch('/talks').then((x) => (x.ok ? x.json() : null)).catch(() => null);
   if (!r) return false;
-  talkAll = r.talks.map((t) => { const mine = getTalk(t.id); return mine && tkSeq(mine) > tkSeq(t) ? mine : t; });
+  talkAll = takeTalks(r.talks);
   talkBroken = r.broken || [];
   return true;
 }
@@ -173,18 +190,22 @@ const tkBase64 = (blob) => new Promise((done) => {
   r.onerror = () => done(null);
   r.readAsDataURL(blob);
 });
-async function addTalkImages(files, to) {
+// 選んだ・貼り付けた画像を読んで足す。足せなかったわけは、まとめて 1 回だけ出す
+async function tkReadImages(files, listOf) {
   const no = [];
   for (const f of files) {
     if (['image/png', 'image/jpeg', 'image/gif', 'image/webp'].indexOf(f.type) < 0) { no.push('PNG・JPEG・GIF・WebP の画像だけ付けられます'); continue; }
     if (f.size > TALK_IMAGE_BYTES_MAX) { no.push('画像が大きすぎます（1 枚 5 MB まで）'); continue; }
     const data = await tkBase64(f);
     if (!data) { no.push('画像を読めませんでした'); continue; }
-    const list = tkImagesFor(to); // 読んでいるあいだに、答えを渡し終えていることがある
+    const list = listOf(); // 読んでいるあいだに、答えを渡し終えていることがある
     if (list.length >= TALK_IMAGES_MAX) { no.push('画像は ' + TALK_IMAGES_MAX + ' 枚までです'); break; }
     list.push({ type: f.type, data });
   }
   if (no.length) toast(no.filter((x, i) => no.indexOf(x) === i).join('。'), true, { list: false });
+}
+async function addTalkImages(files, to) {
+  await tkReadImages(files, () => tkImagesFor(to));
   if (to) renderTalk();
   paintImages();
   tkSaveImages();
@@ -224,24 +245,25 @@ function tkFormHtml(t) {
 function tkSimilarHtml(t) {
   if (!talkReady(t).makes) return '';
   const rows = (t.near || []).map((s) => '<li data-testid="talk-near"><span class="kind a-idle">' + esc(s.label) + '</span> ' + (s.issue ? lr('#' + s.issue) + ' ' + lr(s.title) : '前に話したこと「' + lr(s.title) + '」 ' + tkBtn('tk-show', '見る', { id: s.talk }))
-    + '<span class="tk-why">' + lr(s.why) + (s.note ? '（' + esc(s.note) + '新しく作ることはできます）' : '') + '</span></li>');
+    + '<span class="tk-why">' + lr(s.why) + (s.note ? '（' + esc(s.note) + '新しく作ることはできます）' : '') + '</span>' + tkNearSendHtml(t, s) + '</li>');
   const list = rows.length ? '<ul class="tk-near tk-sub" data-testid="talk-similar">' + rows.join('') + '</ul>' : '';
   const note = t.searched === false ? '<p class="tk-sub" data-testid="talk-not-searched">GitHub を読めなかったので、似たものを探せませんでした。作る直前に、もう一度探します</p>'
-    : t.picked && !t.reply && !t.searched ? '<p class="tk-sub" data-testid="talk-not-searched">AI を待たずに種類を選んだので、似たものはまだ探していません。作る直前に探します</p>' : '';
+    : t.picked && !t.reply && !t.searched ? '<p class="tk-sub" data-testid="talk-not-searched">' + (t.from ? '' : 'AI を待たずに種類を選んだので、') + '似たものはまだ探していません。作る直前に探します</p>' : '';
   return list || note ? '<div class="tk-similar"><h4>似ているもの</h4>' + list + note + '</div>' : '';
 }
 function tkOneHtml(t) {
-  const words = '<p class="tk-words" data-testid="talk-words"><b>人間</b>' + esc(talkText(t)) + '</p>' + tkMoreWordsHtml(t) + tkImgs(t);
+  const words = '<p class="tk-words" data-testid="talk-words"><b>' + (t.from ? 'AI のまとめ' : '人間') + '</b>' + esc(talkText(t)) + '</p>' + (t.from ? '<p class="tk-sub" data-testid="talk-from">' + lr('#' + t.from.issue) + ' の所で頼んだことから開きました。</p>' : '') + tkMoreWordsHtml(t) + tkImgs(t);
   const head = (label) => '<h4 id="talkhead" tabindex="-1" data-testid="talk-place">' + esc(label) + '</h4>';
   const clock = (ms) => esc(talkClock(ms, Date.now()));
   const wrap = (body) => '<div class="tk-one" data-testid="talk-one" data-phase="' + esc(t.phase || t.state) + '">' + words + body + tkFamilyHtml(t)
     + '<div class="tk-acts">' + tkBtn('tk-new', '閉じて、ほかのことを話す') + '</div></div>';
   const made = t.result && t.result.issue ? t.result : null;
+  if (t.purpose === 'work') return wrap(tkSentHtml(t));
   if (['done', 'stopped', 'closed'].indexOf(t.state) >= 0) {
     const place = talkPlace(t);
     return wrap('<div class="tk-place"><b>様子:</b>' + head(talkState(t).label) + '</div>' + (place ? '<p class="tk-sub">行き先: ' + esc(talkPlaceWords(place).label) + '</p>' : '')
       + (place && talkReady(t).makes ? '<div class="tk-form"><dl>' + talkFields(t).map((f) => '<dt>' + f.label + '</dt><dd>' + (f.value.trim() ? esc(f.value) : '（書いていません）') + '</dd>').join('') + '</dl></div>' : '')
-      + (t.result && t.result.kind === 'split' ? '<p class="tk-note end" data-testid="talk-done">分けました。それぞれを開いて、1 つずつ決めてください。</p>' : t.result && ['host', 'task'].indexOf(t.result.kind) >= 0 ? tkHandedHtml(t) : made ? tkDoneHtml(made) : '<p class="tk-note end">' + (t.made ? lr('#' + t.made.issue) + ' は GitHub に残っています。' : '') + 'ここからは、もう作れません。同じことを話すときは、言葉を写してから渡してください。</p>') + '<div class="tk-acts">' + tkBtn('tk-copy', '言葉を写して、書き直す', { id: t.id }) + (t.paste ? tkCopyButton(t) : '') + '</div>' + (t.paste ? tkPasteHtml(t) : ''));
+      + (t.result && t.result.kind === 'split' ? '<p class="tk-note end" data-testid="talk-done">分けました。それぞれを開いて、1 つずつ決めてください。</p>' : t.result && ['host', 'task'].indexOf(t.result.kind) >= 0 ? tkHandedHtml(t) : made ? tkDoneHtml(made) : t.result && t.result.kind === 'answer' ? tkInquiryHtml(t) : '<p class="tk-note end">' + (t.made ? lr('#' + t.made.issue) + ' は GitHub に残っています。' : '') + 'ここからは、もう作れません。同じことを話すときは、言葉を写してから渡してください。</p>') + '<div class="tk-acts">' + tkBtn('tk-copy', '言葉を写して、書き直す', { id: t.id }) + (t.paste ? tkCopyButton(t) : '') + '</div>' + (t.paste ? tkPasteHtml(t) : ''));
   }
   if (t.making) return wrap(tkMakingHtml(t));
   if (t.made) return wrap(tkMadeHtml(t));
@@ -267,14 +289,14 @@ function tkOneHtml(t) {
     // 言葉と大きさの食い違い・できないという見立ては、AI の選んだ行き先についての言葉。人間が替えたあとは、食い違いを出さない
     + (mine ? '' : line(r.mismatch, 'talk-mismatch')) + (!open && r.cannot ? line('autopilot だけではできない見こみです: ' + r.cannot, 'talk-cannot-note') : '')
     + (talkAsk(t) ? tkAnswerHtml(t) : r.ask && (makes || !mine) ? line((makes ? 'AI が知りたいこと: ' : '') + r.ask, 'talk-ask') : '')
-    + (place.kind === 'send' && (r.targets || []).length ? '<p class="tk-sub" data-testid="talk-targets">' + lr(r.targets.map((n) => '#' + n).join('・')) + ' への返事に見えます</p>' : '')
+    + (place.kind === 'send' ? tkSendHtml(t) : place.kind === 'answer' || (place.kind === 'host' && t.inquiry && t.inquiry.reply) ? tkInquiryHtml(t) : '')
     + (place.kind === 'vague' ? tkOptionsHtml(t) : place.kind === 'split' ? tkSplitHtml(t) + tkMarksHtml(t) : '')
     + tkSimilarHtml(t)
     + (makes ? tkFormHtml(t) + tkFirstHtml(t) + tkMarksHtml(t) + (talkMake(t) || tkAddOf(t) ? tkMakeHtml(t) : tkTaskHtml(t)) : t.paste ? tkPasteHtml(t, true) : '')
-    + '<div class="tk-acts">' + (t.paste ? tkHandButtons(t) : place.kind === 'split' ? tkSplitButtons(t) : tkMakeButtons(t)) + (place.kind === 'vague' ? tkBtn('tk-stop', 'やめる', { id: t.id, op: true }) : tkEnd(t)) + '</div>' + (makes ? TK_READY : ''));
+    + '<div class="tk-acts">' + (place.kind === 'answer' ? tkInquiryButtons(t) : place.kind === 'send' ? tkSendButtons(t) : t.paste ? tkHandButtons(t) : place.kind === 'split' ? tkSplitButtons(t) : tkMakeButtons(t)) + (['answer', 'send'].indexOf(place.kind) >= 0 ? '' : place.kind === 'vague' ? tkBtn('tk-stop', 'やめる', { id: t.id, op: true }) : tkEnd(t)) + '</div>' + (makes ? TK_READY : ''));
 }
 const tkIntroHtml = () => '<p class="tk-sub">このあと、AI が種類を見分けて、足りないことだけを聞きます。質問や、困っていることも書けます。</p><ul class="tk-intro" data-testid="talk-intro">'
-  + talkIntro().map((x) => '<li><b>' + x.title + (x.notYet ? '<span class="kind a-hand">まだできない</span>' : '') + '</b><span>' + x.how + '</span><span>→ ' + x.to + '</span></li>').join('') + '</ul>';
+  + talkIntro().map((x) => '<li><b>' + x.title + '</b><span>' + x.how + '</span><span>→ ' + x.to + '</span></li>').join('') + '</ul>';
 
 // 書いた文にあわせて変わる所（札・「まだ分からない」・そろったか）だけを直す。欄を作り直すと、元に戻す操作（Ctrl+Z）が効かなくなる
 function paintTalkForm(t) {
@@ -293,6 +315,7 @@ function paintTalkForm(t) {
   }
   paintTalkMake(now);
   paintTalkFirst(now);
+  paintTalkSend(now);
   const line = tkEl('talkready');
   if (!line) return;
   const text = (tkAddOf(now) || talkMake(now) || talkTaskMake(now, Date.now()) || { why: '' }).why
@@ -332,9 +355,9 @@ function renderTalkRows() {
   const gone = (id) => (tkGone === id ? '<span>消すと、戻せません。GitHub に出したものは変わりません。</span>' + tkBtn('tk-remove', '消す', { id, op: true, cls: 'vbtn a-hand' }) + tkBtn('tk-keep', '消さない', { id }) : tkBtn('tk-ask-remove', '消す', { id }));
   const html = (talkAll ? '' : '<p class="tk-sub">読んでいます…</p>') + list.map((t) => {
     const s = talkState(t);
-    const place = talkPlace(t);
+    const place = t.purpose === 'work' ? null : talkPlace(t);
     return '<div class="tk-row" data-testid="talk-row" data-talk="' + t.id + '"><div class="tk-t">' + esc(talkText(t)) + '</div><div class="tk-m"><span class="kind c-' + s.tone + '">' + esc(s.label) + '</span>'
-      + '<span>' + esc(talkClock(t.at, Date.now())) + '</span>' + (place ? '<span>' + esc(talkPlaceWords(place).label) + '</span>' : '') + (t.issue ? lr('#' + t.issue) : '') + (t.made ? lr('#' + t.made.issue) : '') + tkBtn('tk-show', '開く', { id: t.id }) + gone(t.id) + '</div></div>';
+      + '<span>' + esc(talkClock(t.at, Date.now())) + '</span>' + (place ? '<span>' + esc(talkPlaceWords(place).label) + '</span>' : '') + (t.issue ? lr('#' + t.issue) : '') + (t.purpose === 'work' && workWent(t) && workWent(t) !== '#' + t.issue ? '<span>' + lr(workWent(t)) + '</span>' : '') + (t.made ? lr('#' + t.made.issue) : '') + tkBtn('tk-show', '開く', { id: t.id }) + gone(t.id) + '</div></div>';
   }).join('') + (tkEl('talkq').value.trim() ? '' : talkBroken.map((id) => '<div class="tk-row" data-testid="talk-broken"><div class="tk-t">壊れていて読めないものがあります（' + esc(id) + '）</div><div class="tk-m">' + gone(id) + '</div></div>').join(''))
     + (talkAll && !list.length && !talkBroken.length ? '<p class="tk-sub">当たるものはありません</p>' : '');
   if (html === tkRowsHtml) return;
@@ -393,6 +416,10 @@ function flushTalkFields() {
 
 // ---- 押したとき ----
 async function openTalk(id, from) {
+  // 作業の所で聞いたこと（#6273）は、その所の窓で見る
+  const known = id && getTalk(id);
+  if (known && known.purpose === 'work') { const back = tkShown && tkBack ? tkBack.el : from; if (tkShown) closeTalk(); await openWork(known.about || known.issue, back); return; }
+  if (wkShown) closeWork();
   if (!tkShown) {
     const a = from || document.activeElement;
     tkBack = a && a !== document.body ? { el: a, act: a.dataset && a.dataset.act, talk: a.dataset && a.dataset.talk } : null;
@@ -401,6 +428,8 @@ async function openTalk(id, from) {
     try { if (!box.value) box.value = localStorage.getItem(TALK_BOX_KEY) || ''; } catch (e) { /* storage 不可でも動く */ }
     if (!tkImages.length) tkDb('readonly', (s) => s.get('images')).then((list) => { if (Array.isArray(list) && !tkImages.length) { tkImages = list; paintImages(); } });
     tkEl('talkmodal').classList.add('open');
+    clearInterval(tkLookTimer);
+    tkLookTimer = setInterval(() => lookAtAnswers('talkscroll', '#talkbody'), 300);
   }
   tkOpen = id || null; tkMore = null; tkGone = null; tkAdd = null; tkHtml = ''; tkRowsHtml = '';
   renderTalk();
@@ -415,6 +444,7 @@ function closeTalk() {
   if (!tkShown) return;
   flushTalkFields();
   tkShown = false;
+  clearInterval(tkLookTimer);
   tkEl('talkmodal').classList.remove('open');
   rerender();
   // 左下の入口は、窓が閉じてからまた出る。行のボタンは描き直しで別の要素になっている
@@ -462,10 +492,8 @@ async function sendTalk(btn) {
   renderTalk();
   if (tkShown) tkFocus();
 }
-// 言葉と画像を、書く欄に戻す。書きかけがあれば消さずに下へ残す
-async function talkToBox(t) {
-  const box = tkEl('talkbox');
-  box.value = [t.text, box.value].filter((x) => x.trim()).join('\n\n');
+// 渡した画像を読み戻す
+async function tkFetchImages(t) {
   const back = [];
   for (const im of t.images) {
     const blob = await fetch('/talks/image?id=' + encodeURIComponent(t.id) + '&n=' + im.n).then((r) => (r.ok ? r.blob() : null)).catch(() => null);
@@ -473,6 +501,13 @@ async function talkToBox(t) {
     if (data) back.push({ type: blob.type, data });
   }
   if (back.length < t.images.length) toast('前の画像を読めませんでした。もう一度付けてください', true, { list: false });
+  return back;
+}
+// 言葉と画像を、書く欄に戻す。書きかけがあれば消さずに下へ残す
+async function talkToBox(t) {
+  const box = tkEl('talkbox');
+  box.value = [t.text, box.value].filter((x) => x.trim()).join('\n\n');
+  const back = await tkFetchImages(t);
   const all = back.concat(tkImages);
   if (all.length > TALK_IMAGES_MAX) toast('画像は ' + TALK_IMAGES_MAX + ' 枚までなので、入りきらないものを外しました', true, { list: false });
   tkImages = all.slice(0, TALK_IMAGES_MAX);
@@ -498,7 +533,7 @@ async function talkAction(act, b) {
     if (await talkOp((o) => runOp({ op: 'talks/unknown', ...o }), id, { field: b.dataset.to }, { ok: () => '' })) tkFocus('f-' + b.dataset.to);
     return;
   }
-  if (act === 'tk-again') { await talkOp((o) => runOp({ op: 'talks/again', ...o }), id, {}, { ok: (j) => 'もう一度頼みました。めやすは ' + talkClock((j.talk.proposal || j.talk).etaAt, Date.now()) + ' ごろです' }); return; }
+  if (act === 'tk-again') { await talkOp((o) => runOp({ op: 'talks/again', ...o }), id, {}, { ok: (j) => 'もう一度頼みました。めやすは ' + talkClock((j.talk.proposal || ((talkPlace(j.talk) || {}).kind === 'answer' && j.talk.inquiry) || j.talk).etaAt, Date.now()) + ' ごろです' }); return; }
   if (act === 'tk-stop') { if (await talkOp((o) => runOp({ op: 'talks/stop', ...o }), id, {}, { ok: (j) => 'やめました。' + (j.talk.made ? '#' + j.talk.made.issue + ' は GitHub に残っています。' : (j.talk.adding ? '#' + j.talk.adding + ' に足した文か、選んだ画像が、GitHub に残っているかもしれません。' : 'GitHub には何も書いていません。')) + '前に話したことから探せます' })) tkDropAnswer(id); return; }
   if (act === 'tk-redo') {
     const r = await talkOp((o) => runOp({ op: 'talks/close', ...o }), id, {}, { ok: () => '書いた言葉を戻しました。直して、もう一度渡してください' });
@@ -521,7 +556,8 @@ async function talkAction(act, b) {
     return;
   }
   if (['tk-task', 'tk-copytext', 'tk-copybody', 'tk-handed'].indexOf(act) >= 0) { await talkHandAction(act, b); return; }
-  if (!await talkShapeAction(act, b)) await talkMakeAction(act, b);
+  if (await talkReplyAction(act, b) || await talkShapeAction(act, b)) return;
+  await talkMakeAction(act, b);
 }
 `;
 
@@ -534,6 +570,7 @@ tkEl('talkmodal').addEventListener('paste', (e) => {
   if (files.length) { e.preventDefault(); addTalkImages(files, e.target.id === 'tkans' ? e.target.dataset.talk : null); }
 });
 tkEl('talkbody').addEventListener('input', (e) => { if (e.target.dataset.act === 'tk-field') talkFieldInput(e.target); else if (e.target.dataset.act === 'tk-word') talkWordInput(e.target); else if (e.target.dataset.act === 'tk-anstext') tkKeepAnswer(e.target.dataset.talk, e.target.value); });
+tkEl('talkbody').addEventListener('change', (e) => { if (e.target.dataset.act === 'tk-other') tkOther = { id: e.target.dataset.talk, to: e.target.value }; });
 tkEl('talkbody').addEventListener('compositionstart', () => { tkComposing = true; });
 tkEl('talkbody').addEventListener('compositionend', () => { tkComposing = false; renderTalk(); });
 tkEl('talkq').addEventListener('input', renderTalkRows);
@@ -551,7 +588,7 @@ window.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && e.target.id === 'talkbox') { e.preventDefault(); if (!busyOps.has('talks')) sendTalk(tkEl('talksend')); return; }
     if (e.key === 'Enter' && e.target.dataset && e.target.dataset.act === 'tk-word') { e.preventDefault(); e.target.nextElementSibling.click(); return; }
     if (e.key !== 'Tab') return;
-    const list = Array.from(tkEl('talkmodal').querySelectorAll('button, a[href], textarea, summary, input:not([type=file])')).filter((x) => !x.disabled && x.getClientRects().length
+    const list = Array.from(tkEl('talkmodal').querySelectorAll('button, a[href], textarea, select, summary, input:not([type=file])')).filter((x) => !x.disabled && x.getClientRects().length
       && (x.tagName === 'SUMMARY' || !x.closest('details:not([open])'))); // たたんだ中のものにも大きさがある
     const at = list.indexOf(document.activeElement);
     if (at < 0 && !tkEl('talkmodal').contains(document.activeElement)) { e.preventDefault(); list[0].focus(); return; }

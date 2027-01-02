@@ -47,6 +47,7 @@ const PROJECT_ITEM_FIELD_KEYS = {
     Priority: 'priority',
     次に見る日: '次に見る日',
     'EPIC なに待ち': 'EPIC なに待ち',
+    段階: '段階',
 };
 
 /**

@@ -2,7 +2,7 @@
 /** monitor-flow.test.js — EPIC の流れ（4 つの段・だれの番か）の判断（#6029・M4）。 */
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { flowModel } = require('../src/monitor-flow');
+const { flowModel, flowNow } = require('../src/monitor-flow');
 const { inboxModel } = require('../src/monitor-inbox');
 const { forYouModel } = require('../src/human-action');
 const { deskModel } = require('../src/monitor-desk');
@@ -115,7 +115,55 @@ test('確認の画面で送った言葉に返事が残っているあいだは�
     assert.strictEqual(card([]).now, 'AI が作っています（1 / 4）');
 });
 
+test('小さなタスクから替えた EPIC は、EPIC にしたと書いて、設計の順番を待つ（#6277）', () => {
+    const items = [E(10, { status: 'Backlog', agreed: false, returned: 10, returnedSmall: true, designBlock: 10 })];
+    const board = { items, running: [], designOrder: { numbers: [10] }, humanWait: humanWaitRows(items) };
+    const desk = deskModel({ inbox: inboxModel(board), forYou: forYouModel(board), board, today: '2027-01-02' });
+    const [card] = flowModel({ board, desk, blocked: [], today: '2027-01-02' }).stages[0].wait;
+    assert.match(card.now, /小さなタスクの作業を止めて、EPIC にしました.*設計の順番 1 番め/);
+    assert.doesNotMatch(card.now, /設計に戻/);
+});
+
+test('設計に戻した EPIC は設計の段で順番を待ち、子の人間の番・作っている番は出さない（#6276）', () => {
+    for (const agreed of [true, false]) {
+        const back = E(10, { status: agreed ? 'In Progress' : 'Backlog', agreed, returned: 10, aiStatus: agreed ? 'Release Check' : null, designBlock: agreed ? null : 10 });
+        const items = [back, K(11, 10, { status: 'Blocked', hitl: true, returned: 10 }), K(12, 10, { status: 'In Progress', aiStatus: 'Implementing', returned: 10 })];
+        const board = { items, running: [], designOrder: { numbers: [10] }, humanWait: humanWaitRows(items) };
+        const desk = deskModel({ inbox: inboxModel(board), forYou: forYouModel(board), board, today: '2027-01-02' });
+        assert.deepEqual([desk.next, desk.after], [null, []], `agreed=${agreed}`);
+        const m = flowModel({ board, desk, blocked: [], today: '2027-01-02' });
+        const card = m.stages[0].wait.find((c) => c.issue === 10);
+        assert.ok(card, `agreed=${agreed}`);
+        assert.match(card.now, /作業を止めて、設計に戻しました.*続きから動かせます.*設計の順番 1 番め/);
+    }
+});
+
 test('分解の前に付いた子が済んでいても、受け入れ確認の段に出さない（#5553）', () => {
     const early = E(2, { status: 'Sprint Backlog', aiStatus: null, hitl: false, labels: [], subIssues: { total: 1, completed: 1 } });
     assert.strictEqual(at(flow([early]), 2).stage, 1);
+});
+
+test('flowNow: 作業のいまの様子。「続きます」と言えるのは、動いているとき（確かめる番も）だけ（#6327）', () => {
+    const epic = { issue: 1, kind: 'EPIC', status: 'In Progress', agreed: true, labels: [] };
+    const small = { issue: 1, kind: 'Issue', status: 'In Progress', labels: [] };
+    for (const [name, it, want] of [
+        ['作っている EPIC', epic, 'going'],
+        ['分けるのを待つ EPIC', { ...epic, status: 'Sprint Backlog' }, 'going'],
+        ['確かめる番の EPIC', { ...epic, aiStatus: 'Release Check', hitl: true }, 'going'],
+        ['人間が止めた EPIC', { ...epic, hitl: true }, 'stopped'],
+        ['しまった EPIC', { ...epic, status: 'Icebox' }, 'stopped'],
+        ['設計待ちの EPIC', { ...epic, status: 'Backlog', agreed: false }, 'design'],
+        ['設計に戻した EPIC', { ...epic, returned: 1 }, 'returned'],
+        ['済んだ EPIC', { ...epic, status: 'Done', returned: 1 }, 'over'],
+        ['マージずみで、閉じるのを待つ EPIC', { ...epic, epicCloseOffer: { pr: 9 } }, ''],
+        ['マージずみだが、設計に戻して止めている EPIC', { ...epic, epicCloseOffer: { pr: 9 }, returned: 1 }, 'returned'],
+        ['作っている小さなタスク', small, 'going'],
+        ['確かめる番の小さなタスク', { ...small, status: 'Review', labels: ['🙋 HITL'] }, 'going'],
+        ['人間が止めた小さなタスク', { ...small, labels: ['🙋 HITL'] }, 'stopped'],
+        ['相談中の小さなタスク', { ...small, aiStatus: 'Discussing' }, 'stopped'],
+        ['閉じた小さなタスク', { ...small, status: 'Close' }, 'over'],
+    ]) assert.strictEqual(flowNow([it], 1), want, name);
+    assert.strictEqual(flowNow([], 1, [{ issue: 1 }]), 'over');
+    assert.strictEqual(flowNow([], 1, [{ issue: 2 }]), '');
+    assert.strictEqual(flowNow(null, 1), '');
 });

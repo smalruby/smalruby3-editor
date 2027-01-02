@@ -22,6 +22,18 @@
 
 ![作る前に AI が聞く](../screenshots/monitor-talk-ask-light.png)
 
+![その場の答え](../screenshots/monitor-talk-answer-light.png)
+
+![その場の答え（暗い色）](../screenshots/monitor-talk-answer-dark.png)
+
+![ホストの Claude に貼る文（暗い色）](../screenshots/monitor-talk-host-dark.png)
+
+![ホストの Claude に貼る文（スマホの幅）](../screenshots/monitor-talk-host-phone.png)
+
+![いまの作業に送る](../screenshots/monitor-talk-send-light.png)
+
+![いまの作業に送る（スマホの幅・暗い色）](../screenshots/monitor-talk-send-phone-dark.png)
+
 ![頼みを分ける](../screenshots/monitor-talk-split-light.png)
 
 ![AI の案を見て「よい」](../screenshots/monitor-talk-first-light.png)
@@ -37,7 +49,7 @@
 
 - 言葉か画像のどちらかがあれば渡せる。画像は選ぶか貼り付ける（6 枚・1 枚 5 MB まで）。⌘ / Ctrl + Enter でも渡せる。
 - 渡す前の言葉は localStorage（`autopilot:talkBox`）、画像は IndexedDB（`autopilot-talk`）に残り、閉じても開き直しても消えない。
-- 書く前は 6 つの行き先が見える。「質問」と「作業への返事」は、まだできない札が付く。
+- 書く前は 6 つの行き先が見える。
 
 ## 渡したあと
 
@@ -51,11 +63,15 @@
 | 作った・足した | Issue へのリンクと、このあとどうなるか |
 | 終えた | 中は見られるが、作れない。［言葉を写して、書き直す］で書く欄に戻せる |
 
-- **種類を替える**: 迷っているときは、はじめから開き、2 番めの見立てを先頭に置く。並びが開いているあいだ、ボタンは［替えない］になり、押すと並びだけをたたむ（窓は閉じない）。「答える」「いまの作業に送る」は並べない。
-  autopilot だけではできない見こみのものは、EPIC にだけ替えられ、ほかは押せない形と理由を出す。
+- **種類を替える**: 迷っているときは、はじめから開き、2 番めの見立てを先頭に置く。並びが開いているあいだ、ボタンは［替えない］になり、押すと並びだけをたたむ（窓は閉じない）。
+  autopilot だけではできない見こみのものは、小さなタスクと定期タスクを押せない形にし、理由を出す。
 - **先に聞きたいこと**: 聞くことは 1 つだけ。何のことか分からないときのほか、種類は分かるが「ここ」が何か分からないときも、欄の上に同じ答える欄が出る。
   小さなタスクと定期タスクは、答えるまでボタンが押せず、下にわけが出る（案を見せてもらうのも、答えてから）。EPIC は答えなくても作れる。作業机の行にも、聞いていることが出る。
   答えと画像を［答えを渡す］で渡すと、AI がもう一度読む。書きかけは localStorage（`autopilot:talkAnswers`）に残る（画像は、ページを閉じると消える）。渡しているあいだに足した画像は、上の書く欄に残る。話を消す・やめる・言い直すと、書きかけも消える。答えを渡さずに作った・足した・ホストに渡したときは、書きかけを上の書く欄に残して知らせる。
+- **答える**: 替えるか、AI がそう見分けると、すぐ調べ始める。待つあいだはめやすの時刻。届くと、答え・「見た所」・「確かめていません」と、［分かった］［ここから、作ってもらう］［もっとくわしく、ホストで調べる］［言い直す］。
+  めやすを過ぎると［もう一度頼む］と［ホストに貼る文にする］の両方が出て、作業机の人間の番にも出る。届いた答えは、見るまで「新しい答え」の印が付き、作業机の「新しい答え」の欄からも開ける。
+- **いまの作業に送る**: AI が当てた作業のボタンと、ほかの作業を選ぶ欄＋［選んだ作業に送る］。どちらにも様子と、そこで前に話した時刻が出る。
+  ボタンの上に、いつも「送っても作業は止まりません。止めたいときは、送ったあとで、その作業の所の［設計に戻す］（小さなタスクでは［EPIC にする］）を選びます。これまでどおり GitHub で止めることもできます（Status と 🙋）。」。送ると［#N の所を開く］が出る。違っていれば［新しいアイデアとして話す］。「差し戻す」は出さない。
 - **案を出してもらう**: 2〜3 個の案と種類。押すと、その種類の欄に進む。どれも違えば［言い直す］か［ホストに相談する］。
 - **2 つ以上の頼み**: 分けた形（題・種類・順番・その分の言葉）。［分けて、1 つずつ進める］で 1 つめが開き、下の「いっしょに分けたもの」からほかの分へ行ける。［1 つの EPIC にする］も選べる。
   分けたものには「もとの言葉の全部」の折りたたみが付く。
@@ -64,6 +80,7 @@
   待つあいだは、めやすと［案を待たない］。過ぎると［もう一度頼む］が出て、作業机の人間の番にも出る。届くと「AI の案」と［よい。この案で、作ってもらう］。
 - **似ているもの**: 見出しの下に、様子の札・番号と題・わけ。前に話してまだ出していないものは［見る］で開く。足せないものには、そのわけも出す。
   探せなかった・まだ探していないときは、同じ見出しの下にそう出す（作る直前に探し、見つかれば作らずにここに出す）。
+- **合意ずみの似た EPIC**（作っている途中・確かめる番）の［#N に足す］: 似ているものの行に出る。本文には足さず、上の「いまの作業に送る」と同じに、頼みとして届く。
 - **［#N に足す］**: 設計待ちの EPIC にだけ、作るボタンの隣に出る。押すとまだ書かず、枠が「#N に足す文（公開されます）」に替わる。
   ［この文を #N に足す］で足し、［足さずに戻る］で元に戻る。欄が空でも足せる。言葉の印が残っていれば押せない。
 - **欄**: 空いている欄に「教えてください」。EPIC では「まだ分からない（設計で決める）」を選べる。書いた文は 0.5 秒で daemon に置き、
@@ -75,7 +92,7 @@
   押すと、AI がもう一度言葉を見る。見つかったら、作らずに印の枠へ移る。
 - **定期タスク**: 欄の下に、読めた予定を日本時間で出す。最後に人間かホストがすることがあれば「だれがするか」の枠。［GitHub で作る画面を開く］で、言葉を見直してから新しいタブに開く。
   開いたあとは「GitHub で作るのを待っています」と、作ったあとにすること・リンク・［もう一度開く］。文を変えたら、開き直すよう出す。長くて入らなかった本文は［本文をコピーする］。
-- **ホストの Claude に貼る文**: 文の全部と、［文をコピーする］・［渡した］。コピーしても「渡した」を押すまで残る。質問・作業への返事・決められなかったものも、いまはこの形。
+- **ホストの Claude に貼る文**: 文の全部と、［文をコピーする］・［渡した］。コピーしても「渡した」を押すまで残る。決められなかったもの・その場では答えられなかった質問もこの形で、分かった所までが入る。
   渡したあとは、前に話したことから開いて、もう一度コピーできる。
 - **2 つの画面**: 先に押したほうが通り、あとの画面は「様子が変わりました」と知らせて、いまの中身に替わる。
 - **言い直す**: 言葉と画像を書く欄に戻す。書きかけがあれば、消さずに後ろに残す。
@@ -87,7 +104,7 @@
 ## 主な data-testid
 
 `talk-open`・`talk-float`・`release-view-talk`・`talk-window`・`talk-box`・`talk-send`・`talk-attach`・`talk-intro`・`talk-one`（`data-phase`）・`talk-place`・
-`talk-choices`・`talk-form`・`talk-ready`・`talk-marks`・`talk-mark`・`talk-publish`・`talk-out`・`talk-make`・`talk-making`・`talk-made`・`talk-done`・`talk-similar`・`talk-near`・`talk-not-searched`・`talk-addto`・`talk-add`・`talk-when`・`talk-last`・`talk-task`・`talk-opened`・`talk-opened-old`・`talk-paste`・`talk-paste-text`・`talk-answer`・`talk-answered`・`talk-options`・`talk-split`・`talk-family`・`talk-after`・`talk-whole`・`talk-first`・`talk-proposing`・`talk-proposal`・`talk-proposal-late`・`talk-find`・`talk-row`・作業机の行は `inbox-talk`
+`talk-choices`・`talk-form`・`talk-ready`・`talk-marks`・`talk-mark`・`talk-publish`・`talk-out`・`talk-make`・`talk-making`・`talk-made`・`talk-done`・`talk-similar`・`talk-near`・`talk-not-searched`・`talk-addto`・`talk-add`・`talk-when`・`talk-last`・`talk-task`・`talk-opened`・`talk-opened-old`・`talk-paste`・`talk-paste-text`・`talk-answer`・`talk-answered`・`talk-options`・`talk-split`・`talk-family`・`talk-after`・`talk-whole`・`talk-first`・`talk-proposing`・`talk-proposal`・`talk-proposal-late`・`talk-find`・`talk-row`・`talk-inquiry-reading`・`talk-inquiry-late`・`talk-inquiry-answer`・`talk-inquiry-found`・`talk-inquiry-saw`・`talk-inquiry-unsure`・`talk-sendto`・`talk-send-other`・`talk-stop-note`・`talk-near-send`・`talk-sent`・作業机の行は `inbox-talk`
 
 ## License
 

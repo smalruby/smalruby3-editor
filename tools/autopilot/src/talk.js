@@ -9,7 +9,9 @@
  */
 
 const { talkAsk, talkPlace, talkPlaceKey, talkChoices, talkFields, talkOptions } = require('./monitor-talk');
-const { talkHostText } = require('./talk-host');
+const { talkSwap } = require('./talk-public');
+const { withPaste } = require('./talk-host');
+const { startInquiry, dropInquiry } = require('./talk-inquiry');
 
 /** AI が返してよい行き先（`prompts/parts/talk-sorting.md` の表と同じ） */
 const KINDS = Object.freeze(['which', 'split', 'send', 'host', 'answer', 'task', 'vague', 'epic', 'small', 'unsure']);
@@ -33,13 +35,13 @@ const LINE_MAX = 2000;
 const ROWS_MAX = 20;
 const MIN_MS = 60_000;
 
-/** めやすと同時に読む数の既定（settings.json の `talk` で変えられる・D15） */
-const DEFAULT_TALK_LIMITS = Object.freeze({ baseMinutes: 10, perWaitingMinutes: 5, maxMinutes: 60, maxWorkers: 2 });
+/** めやすと同時に読む数の既定（settings.json の `talk` で変えられる・D15）。fixMinutes は、頼んだことが直るまでのめやす（#6274） */
+const DEFAULT_TALK_LIMITS = Object.freeze({ baseMinutes: 10, perWaitingMinutes: 5, maxMinutes: 60, maxWorkers: 2, fixMinutes: 120 });
 
 /**
  * 設定からめやすの分と上限を決める。おかしな値は既定に戻す。
  * @param {object} settings マージ済みの設定
- * @returns {{baseMinutes:number, perWaitingMinutes:number, maxMinutes:number, maxWorkers:number}}
+ * @returns {{baseMinutes:number, perWaitingMinutes:number, maxMinutes:number, maxWorkers:number, fixMinutes:number}}
  */
 function talkLimits(settings) {
     const s = (settings && settings.talk) || {};
@@ -47,7 +49,7 @@ function talkLimits(settings) {
     const num = (k, min) => (typeof s[k] === 'number' && Number.isFinite(s[k]) && s[k] >= min ? s[k] : d[k]);
     return {
         baseMinutes: num('baseMinutes', 1), perWaitingMinutes: num('perWaitingMinutes', 0),
-        maxMinutes: num('maxMinutes', 1), maxWorkers: Math.floor(num('maxWorkers', 1)),
+        maxMinutes: num('maxMinutes', 1), maxWorkers: Math.floor(num('maxWorkers', 1)), fixMinutes: num('fixMinutes', 1),
     };
 }
 
@@ -57,8 +59,8 @@ const etaMinutes = (waiting, limits) => Math.min(limits.maxMinutes, limits.baseM
 /** AI の返事を待っているか。読めなかったもの・人間が行き先を選んだものには、もう返事が来ない（使わない） */
 const awaitsReply = (t) => t.state === 'reading' && !t.error && !t.picked;
 
-/** AI に頼んでいるもの。話の見分けと、作る前の案（`job: 'propose'`・talk-propose.js）を、同じめやす・同じ順番で扱う */
-const asksOf = (talks) => talks.filter((t) => !ENDS.includes(t.state)).flatMap((t) => [t, ...(t.proposal ? [{ ...t.proposal, id: t.id, job: 'propose' }] : [])]).filter(awaitsReply);
+/** AI に頼んでいるもの。話の見分け・作る前の案（`job: 'propose'`・talk-propose.js）・聞かれたことの答え（`job: 'answer'`・talk-inquiry.js）を、同じめやす・同じ順番で扱う */
+const asksOf = (talks) => talks.filter((t) => !ENDS.includes(t.state)).flatMap((t) => [t, ...(t.proposal ? [{ ...t.proposal, id: t.id, job: 'propose' }] : []), ...(t.inquiry ? [{ ...t.inquiry, id: t.id, job: 'answer' }] : [])]).filter(awaitsReply);
 
 /** AI の返事を待っているものの数 */
 const waitingCount = (talks) => asksOf(talks).length;
@@ -94,14 +96,14 @@ function imageTypeOf(buf) {
 /**
  * 話したこと 1 件。`picked`・`moves`・`fields`・`unknown`・`publish` は人間が画面で決めたもの、`result` は作ったあとに書く（talk-make.js）。
  * `rev` は、人間が押すか、返事が来ると進む。押した画面で見ていたものと違えば断るために使う（D64）。
- * @param {{id:string, text:string, images?:object[], issue?:(number|null), purpose?:string}} o
+ * @param {{id:string, text:string, images?:object[], issue?:(number|null), purpose?:string, about?:(number|null)}} o purpose が `work` なら、`issue` の所で聞いたこと（talk-work.js）。about は、聞いた子の番号。size は、板に無い小さなタスクのときだけ（#6277）
  * @param {{now:number, waiting:number, limits:object}} c
  */
-function newTalk({ id, text, images = [], issue = null, purpose = 'idea' }, { now, waiting, limits }) {
+function newTalk({ id, text, images = [], issue = null, purpose = 'idea', about = null, size = null }, { now, waiting, limits }) {
     return {
         id, purpose, issue, text, images, at: now, state: 'reading', try: 1, askedAt: now,
         etaAt: now + etaMinutes(waiting, limits) * MIN_MS, error: null, readAt: null, reply: null, marks: [],
-        picked: null, moves: [], fields: {}, unknown: [], publish: [], result: null, endedAt: null, rev: 1,
+        picked: null, moves: [], fields: {}, unknown: [], publish: [], result: null, endedAt: null, rev: 1, ...(about ? { about } : {}), ...(size ? { size } : {}),
     };
 }
 
@@ -109,8 +111,15 @@ function newTalk({ id, text, images = [], issue = null, purpose = 'idea' }, { no
 const revOf = (t) => t.rev || 0;
 const pressed = (t) => ({ rev: revOf(t) + 1 });
 
+/** 行き先が「答える」になったら調べ始め、ほかに替わったら止める。めやすの材料が無ければ、待っているほかのものは無いとみなす */
+const settleInquiry = (t, now, { waiting = 0, limits = DEFAULT_TALK_LIMITS } = {}) => startInquiry(t, { now, etaAt: now + etaMinutes(waiting, limits) * MIN_MS });
+
 /** 画面に出す様子。`late` は置かずに時刻から決める（daemon を起動し直しても、書き直さずに正しく出る） */
 function talkPhase(t, now) {
+    // 設計に戻した EPIC（#6276）。合意しなおすまで、だれも直さない
+    if (t.state === 'read' && t.way === 'design' && !t.picked) return 'returned';
+    // 作業の所で頼んだこと（talk-fix.js）。足す文を見せる・合意を変える・直すのを待つ
+    if (t.state === 'read' && t.fix && !t.picked) return t.fix.add ? 'add' : t.fix.state === 'changes' ? 'changes' : t.fix.error || now > t.fix.etaAt ? 'late' : 'fixing';
     return t.state === 'reading' && (t.error || now > t.etaAt) ? 'late' : t.state;
 }
 
@@ -124,20 +133,25 @@ function askAgain(t, { now, waiting, limits }) {
  * AI の返事を受け取る。先に来たほうを使い、あとから来たもの・人間が行き先を替えたあとのもの・終えたあとのものは捨てる（D81）。
  * AI が聞いたことに答えたあとは、答える前に頼んだ回（`since` より前）の返事も捨てる。捨てたときは、同じものをそのまま返す。
  * @param {object} t
- * @param {{no:number, reply:object, now:number, searched?:boolean}} r no は何回めに頼んだものか。searched は、似たものを GitHub で探せたか
+ * @param {{no:number, reply:object, now:number, searched?:boolean, eta?:{waiting:number, limits:object}}} r no は何回めに頼んだものか。searched は、似たものを GitHub で探せたか。
+ *   eta は、質問だったときに調べ始めるめやすの材料
  */
-function takeReply(t, { no, reply, now, searched }) {
+function takeReply(t, { no, reply, now, searched, eta }) {
     if (t.state !== 'reading' || t.picked || no < (t.since || 1)) return t;
     const old = t.marks || [];
     const secret = (reply.secret || []).filter((m) => !old.some((x) => x.words === m.words));
-    return withPaste(keepPick({ ...t, ...pressed(t), state: 'read', readAt: now, error: null, repliedTry: no, reply, marks: [...old, ...secret.map((m) => ({ ...m, state: 'open' }))],
-        ...(searched === undefined ? {} : { searched }) }));
+    const next = keepPick({ ...t, ...pressed(t), state: 'read', readAt: now, error: null, repliedTry: no, reply, marks: [...old, ...secret.map((m) => ({ ...m, state: 'open' }))],
+        ...(searched === undefined ? {} : { searched }) });
+    return withPaste(t.purpose === 'work' ? next : settleInquiry(next, now, eta));
 }
 
-/** 答える前に人間が選んでいた行き先に戻す（D6）。読み直した AI が autopilot にはできないと見て、もう選べない行き先なら、AI の見立てにする */
+/**
+ * 答える前に人間が選んでいた行き先に戻す（D6）。読み直した AI が autopilot にはできないと見て、もう選べない行き先なら、AI の見立てにする。
+ * 作業に送ったもの（talk-send.js）では戻さない。行き先はもう決まっていて、`picked` が付くと、頼みを直す人がいなくなる。
+ */
 function keepPick(t) {
     const { picked } = (t.answers || []).at(-1) || {};
-    if (!picked) return t;
+    if (!picked || t.purpose === 'work') return t;
     const key = talkPlaceKey(picked);
     return talkPlaceKey(talkPlace(t)) === key || talkChoices(t).some((c) => c.key === key && c.ok) ? { ...t, picked } : t;
 }
@@ -151,19 +165,12 @@ function keepPick(t) {
  */
 function answerAsk(t, { text, images }, { now, waiting, limits }) {
     if (!talkAsk(t)) return null;
-    const { searched: _, seen: _seen, paste: _paste, ...rest } = t;
+    const { searched: _, seen: _seen, paste: _paste, seenAt: _at, ...rest } = t;
     return {
-        ...rest, ...pressed(t), state: 'reading', reply: null, picked: null, proposal: null, readAt: null, error: null, try: t.try + 1, since: t.try + 1,
+        ...rest, ...dropInquiry(t), ...pressed(t), state: 'reading', reply: null, picked: null, proposal: null, readAt: null, error: null, try: t.try + 1, since: t.try + 1,
         askedAt: now, etaAt: now + etaMinutes(waiting, limits) * MIN_MS, images: [...t.images, ...images],
         answers: [...(t.answers || []), { ask: t.reply.ask, text, images: images.map((im) => im.n), at: now, ...(t.picked ? { picked: t.picked } : {}) }],
     };
-}
-
-/** ホストに貼る文（talk-host.js）を、行き先が決まったときに作って置く。ほかの行き先に替えたら外す */
-function withPaste(t) {
-    const { paste: _, ...rest } = t;
-    const paste = talkHostText(rest);
-    return paste ? { ...rest, paste } : rest;
 }
 
 /** 読めなかった。前の回の失敗は、いまの回を待つあいだは関係が無い */
@@ -182,27 +189,30 @@ function endTalk(t, state, now) {
  * 行き先を替える。替えられる先は {@link talkChoices} だけ。欄には触らない（同じ名前の欄はそのまま引きつがれる・D6）。
  * 読み終わる前に選んだら、もう AI を待たない（あとから来た返事は使わない・D81）。
  * @param {object} t
- * @param {string} to `epic`・`small`・`bug`・`task`・`host`
+ * 「答える」に替えると、そこから AI が調べる（D49）。「いまの作業に送る」は、どの作業かを選ぶまで何も送らない。
+ * @param {string} to `epic`・`small`・`bug`・`task`・`answer`・`send`・`host`
  * @param {number} now
+ * @param {{waiting:number, limits:object}} [eta] 「答える」に替えたときの、めやすの材料
  */
-function pickPlace(t, to, now) {
+function pickPlace(t, to, now, eta) {
     if (!talkChoices(t).some((c) => c.key === to && c.ok)) return null;
     const cur = talkPlace(t);
     // 替えた言葉と先をためる（D43）。話したことと一緒に置くので、消すと一緒に消える
     const moves = [...(t.moves || []), { from: cur ? talkPlaceKey(cur) : null, to, at: now }];
     // AI が聞いたこと・出した案・分けた形に戻る。書いた欄は残す
-    if (['which', 'vague', 'split'].includes(to)) return withPaste({ ...t, ...pressed(t), picked: null, chosen: null, proposal: null, unknown: [], moves });
+    if (['which', 'vague', 'split'].includes(to)) return withPaste(settleInquiry({ ...t, ...pressed(t), picked: null, chosen: null, proposal: null, unknown: [], moves }, now, eta));
     const kind = to === 'bug' ? 'small' : to;
     // 小さなタスクと EPIC の行き来では、欄の形（不具合か）を保つ（D40）
     const form = to === 'bug' ? 'bug' : to === 'epic' ? (cur && cur.form) || (t.reply && t.reply.form) || 'story' : to === 'small' ? 'story' : null;
-    // ホストに貼る文に「いまの欄」を入れるため、替える前の作れる行き先を覚える
-    const was = kind === 'host' && cur && MAKE_KINDS.includes(cur.kind) ? { was: { kind: cur.kind, form: cur.form } } : {};
-    return withPaste({
+    // ホストに貼る文・作業に送る言葉に、人間が書いた欄を入れるため、替える前の作れる行き先を覚える（作れない行き先を続けて選んでも残す）
+    const made = cur && MAKE_KINDS.includes(cur.kind) ? { kind: cur.kind, form: cur.form } : t.picked && t.picked.was;
+    const was = !MAKE_KINDS.includes(kind) && made ? { was: made } : {};
+    return withPaste(settleInquiry({
         ...t, ...pressed(t), state: 'read', error: null, picked: { kind, form, at: now, ...was }, moves,
         // 案は、前の行き先と欄を読んで書いたもの。要るなら、もう一度頼む（D63）
         proposal: null,
         unknown: kind === 'epic' ? t.unknown || [] : [],
-    });
+    }, now, eta));
 }
 
 /** 気持ちだけの話に出した案を 1 つ選ぶ（D36）。もとの言葉は変えず、案の種類の欄を聞く */
@@ -232,7 +242,7 @@ function writeFields(t, fields) {
 }
 
 /** 動いている worker の名前。もう一度頼むと、同じものに 2 つ動くことがある */
-const runKey = (t) => `${t.id}${t.job === 'propose' ? '/p' : ''}#${t.try}`;
+const runKey = (t) => `${t.id}${t.job === 'propose' ? '/p' : t.job === 'answer' ? '/a' : ''}#${t.try}`;
 
 /**
  * 次に読み始めるもの。もう一度頼んだものは、前の回が枠をふさいでいても始める。
@@ -389,6 +399,7 @@ function looksSimilar(a, b) {
  * 前に話したことのうち、次の AI に渡すもの（D83）。同じ作業の話・似ているもの・「本件」のように続きで話したときのすぐ前の 1 つ（分けたものなら、その全部）。
  * まだ読んでいないもの（公開しない言葉があるか分からない）と、印の残ったものは渡さない。すぐ前の 1 つがそれなら、もっと前の話で代えない
  * （「本件」を、ちがう話に当ててしまう）。
+ * 人間が言い換えた言葉は、言い換えたあとの言葉で渡す。
  * @param {object} me いま読むもの
  * @param {object[]} talks 全部（消したものは、もう入っていない）
  */
@@ -405,7 +416,7 @@ function relatedTalks(me, talks) {
     };
     return earlier.filter(canShow).map((t) => ({ t, why: because(t) })).filter((x) => x.why).slice(0, RELATED_MAX)
         .sort((a, b) => a.t.at - b.t.at)
-        .map(({ t, why }) => ({ id: t.id, because: why, issue: t.issue, at: t.at, state: t.state, kind: t.reply.kind, title: t.reply.title, text: t.text.slice(0, LINE_MAX) }));
+        .map(({ t, why }) => ({ id: t.id, because: why, issue: t.issue, at: t.at, state: t.state, kind: t.reply.kind, title: t.reply.title && talkSwap(t.reply.title, t.marks), text: talkSwap(t.text, t.marks).slice(0, LINE_MAX) }));
 }
 
 /**
@@ -439,7 +450,7 @@ function workingNow(items, running) {
 
 module.exports = {
     KINDS, MAKE_KINDS, PLACE_KINDS, ENDS, FIELDS, TEXT_MAX, IMAGES_MAX, DEFAULT_TALK_LIMITS,
-    revOf, pressed, isSplit, withPaste, answerAsk, pickPlace, chooseOption, setUnknown, writeFields,
+    revOf, pressed, isSplit, withPaste, settleInquiry, answerAsk, pickPlace, chooseOption, setUnknown, writeFields,
     talkLimits, etaMinutes, waitingCount, checkTalkInput, imageTypeOf, newTalk, talkPhase, askAgain, takeReply, failTry, endTalk, runKey, nextReads,
     checkReply, parseSortingExamples, openMarks, looksSimilar, relatedTalks, addUnshownSimilar, workingNow,
 };

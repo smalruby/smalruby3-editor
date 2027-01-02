@@ -41,7 +41,7 @@ function saveAside(state, next, log, deps = {}) {
 /** 話したことの用を決める材料。proposal は、作る前の案を頼んでいるか、届いたとき（#6140） */
 function talkNeedFacts(t, now) {
     const p = !t.made && talkFirst(t).state !== 'none' ? t.proposal : null;
-    return { id: t.id, try: t.try, readAt: t.readAt, phase: talkPhase(t, now), proposal: p ? { phase: talkPhase(p, now), try: p.try, readAt: p.readAt } : null };
+    return { id: t.id, try: t.try, ...(t.fix ? { fixTry: t.fix.try } : {}), readAt: t.readAt, phase: talkPhase(t, now), proposal: p ? { phase: talkPhase(p, now), try: p.try, readAt: p.readAt } : null };
 }
 
 /** いまの板（GET /board と同じ値）と、用 */

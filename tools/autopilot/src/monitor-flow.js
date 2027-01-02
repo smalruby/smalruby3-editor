@@ -21,6 +21,8 @@ const { designQueue } = require('./monitor-design-queue');
  * @returns {0|1|2|3} 設計 / 作る / 受け入れ確認 / リリース
  */
 function flowStage(it) {
+    // 設計に戻した EPIC（#6276）。GitHub に書けるまでは、合意の行がまだ残っている
+    if (it.returned && it.returned === it.issue) return 0;
     const sub = it.subIssues || {};
     // 分解の前に付いた子は、分けた跡でも、作り終わった印でもない（#5553）
     const kids = sub.total > 0 && !epicUnsplit(it);
@@ -28,6 +30,29 @@ function flowStage(it) {
     if (!(it.agreed == null ? split : it.agreed)) return 0;
     if (it.releaseMerge || it.epicCloseOffer) return 3;
     return it.aiStatus === 'Release Check' || (kids && sub.completed >= sub.total) ? 2 : 1;
+}
+
+/**
+ * EPIC・小さなタスクの作業の、いまの様子（#6327）。「作業は続きます」「確かめには進みません」を出してよいかを、画面も daemon もこれで決める。
+ * @param {object[]} items 板の item
+ * @param {number} issue
+ * @param {object[]} [finished] マージして板から外れたもの（{ issue }）
+ * @returns {'going'|'returned'|'design'|'stopped'|'over'|''} 動いている（確かめる番も） / 設計に戻した / 設計待ち / 人間が GitHub で止めた・まだ始めていない / 済んだ / 分からない
+ */
+function flowNow(items, issue, finished) {
+    const it = (items || []).find((x) => x && x.issue === issue);
+    if (!it) return (finished || []).some((x) => x && x.issue === issue) ? 'over' : '';
+    if (it.status === 'Done' || it.status === 'Close') return 'over';
+    if (it.returned) return 'returned';
+    // マージずみで、［EPIC を閉じる］を待つもの。確かめはもう無いが、残った子が動いていることがあるので、どちらとも言わない
+    if (it.epicCloseOffer) return '';
+    const epic = it.kind === 'EPIC' || Boolean(it.tracker) || (it.labels || []).indexOf('🧭 tracking') >= 0;
+    const stage = epic ? flowStage(it) : 1;
+    if (stage === 0) return 'design';
+    // 確かめる番の 🙋 は人間の用。ほかの 🙋 は、人間が止めているか人間の返事待ち（talk-fix.js の workerRoute と同じ）
+    const gate = epic ? stage >= 2 : it.status === 'Review' || it.status === 'DoD';
+    const hitl = it.hitl || it.hitlLabel || (it.labels || []).indexOf('🙋 HITL') >= 0;
+    return ['Sprint Backlog', 'In Progress', 'Review', 'DoD'].indexOf(it.status) < 0 || it.aiStatus === 'Discussing' || (hitl && !gate) ? 'stopped' : 'going';
 }
 
 /**
@@ -109,7 +134,7 @@ function flowModel(o) {
         const say = (who, now) => cards.push({
             issue: n, title: it.title || '', url: it.url || null, stage, who, now, prs: it.prs || [], status: it.status || null,
             priority: deskPriority(it, byIssue), behind: deskBehind(n, waiters, byIssue).count, queued: stage === 0 && shelved.indexOf(n) < 0 && (who === 'wait' || idle),
-            kept: it.designKept || null, ahead: it.designAhead || null, ask: it.designAsk || null,
+            returned: it.returned === n, small: Boolean(it.returnedSmall), kept: it.designKept || null, ahead: it.designAhead || null, ask: it.designAsk || null,
         });
         // 人間の番: EPIC 自身 → 作業机でいちばん上の子（D6）。止まっている worker は作業机でも先に出る
         if (stopped.indexOf(n) >= 0) { say('human', '返事待ちで止まっています'); continue; }
@@ -167,6 +192,7 @@ function flowModel(o) {
                 const r = design[rankOf[c.issue]];
                 if (!r) continue;
                 c.now = !numbers ? '設計の順番待ち' : r.rank ? '設計の順番 ' + r.rank + ' 番め' : '設計の順番待ち（ビューに無い）';
+                if (c.returned) c.now = (c.small ? '小さなタスクの作業を止めて、EPIC にしました' : '作業を止めて、設計に戻しました') + '（「聞く・頼む」から、続きから動かせます）。' + c.now;
                 if (c.ahead) c.now += '。' + c.ahead.note;
             }
         }
@@ -176,6 +202,6 @@ function flowModel(o) {
 }
 
 /** ブラウザへ埋め込む関数（monitor.js の SHARED_CLIENT_FNS） */
-const FLOW_CLIENT_FNS = [flowStage, flowWords, flowModel];
+const FLOW_CLIENT_FNS = [flowStage, flowNow, flowWords, flowModel];
 
-module.exports = { flowStage, flowWords, flowModel, FLOW_CLIENT_FNS };
+module.exports = { flowStage, flowNow, flowWords, flowModel, FLOW_CLIENT_FNS };

@@ -967,3 +967,24 @@ test('#5071 applyEpicTopicSync: 人間に渡すコメントが書けなければ
     await em.applyEpicTopicSync([], cfg, state, quiet, deps);
     assert.deepEqual(posts, [2438]);
 });
+
+test('#6276 設計に戻した EPIC では、追っている取り込みも始めず・マージせず、追跡だけを残す', async () => {
+    const calls = [];
+    const track = { topic: TOPIC, base: 'develop', topicPr: null, syncPr: 2484 };
+    const state = { running: new Map(), topicSyncs: { 2438: track } };
+    const facts = { state: 'OPEN', mergeable: 'MERGEABLE', statusCheckRollup: [ok('lint')] };
+    const deps = { token: 'b', readToken: 'r', getPrMergeFacts: async () => facts, mergePr: async (r, n) => calls.push(n), isReturned: () => true };
+    await em.applyEpicTopicSync([], cfg, state, quiet, deps);
+    assert.deepEqual([calls, state.topicSyncs[2438]], [[], track]);
+    await em.applyEpicTopicSync([], cfg, state, quiet, { ...deps, isReturned: () => false });
+    assert.deepEqual(calls, [2484], '動きだしたら続きから進む');
+});
+
+test('#6276 runTopicSync: 設計に戻したので止めたときは、EPIC に書かず、動きだしたら始め直せる', async () => {
+    const { calls, deps } = syncIo({ runConflictResolver: async () => ({ ok: false, stopped: true, reason: 'x' }), stoppedByReturn: () => true });
+    const state = { running: new Map(), topicSyncs: { 2438: { running: true } } };
+    await em.runTopicSync({ epic: 2438, topic: TOPIC, base: 'develop', topicPr: 2479 }, cfg, state, quiet, deps);
+    assert.deepEqual(calls.posts, []);
+    assert.equal((state.topicSyncFailed || {})[2438], undefined, '1 日止める失敗に数えない');
+    assert.deepEqual([state.topicSyncs[2438].running, state.topicSyncs[2438].topicPr.number, state.topicSyncs[2438].polled], [undefined, 2479, true]);
+});

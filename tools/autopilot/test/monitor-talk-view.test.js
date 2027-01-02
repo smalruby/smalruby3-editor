@@ -15,11 +15,11 @@ const ID = 't-20270102-aaaa';
 const talk = (o = {}) => ({ id: ID, at: NOW - 60000, text: '話した言葉', images: [], state: 'read', phase: 'read', etaAt: NOW + 60000, readAt: NOW, rev: 2, seq: 2, similar: [], reply: { kind: 'epic', fields: {}, similar: [] }, ...o });
 const board = (o = {}) => ({ updatedAt: NOW, items: [], running: [], monitorQuestions: [], aside: [], ...o });
 
-test('書く前に 6 つの行き先が見え、まだできない 2 つに札が付く（I1）', () => {
+test('書く前に 6 つの行き先が見え、「まだできない」の札は無い', () => {
     const p = page();
     p.open(null);
     assert.strictEqual(p.body().match(/<li>/g).length, 6);
-    assert.strictEqual(p.body().match(/>まだできない</g).length, 2);
+    assert.ok(!p.body().includes('まだできない'));
 });
 
 test('渡した直後に「読みました」とめやすが見え、過ぎると「もう一度頼む」が出る（I2・D9）', () => {
@@ -35,12 +35,12 @@ test('渡した直後に「読みました」とめやすが見え、過ぎる�
     assert.ok(!p.body().includes('<img src=x'));
 });
 
-test('替えるボタンに「答える」「いまの作業に送る」は無く、言葉は HTML にならない', () => {
+test('替えるボタンに「答える」「いまの作業に送る」があり、言葉は HTML にならない', () => {
     const p = page();
     p.set([talk({ text: EVIL, reply: { kind: 'epic', second: 'small', fields: { trouble: EVIL }, similar: [{ issue: 12, why: EVIL }], mismatch: EVIL } })]);
     p.open(ID);
     assert.ok(p.body().includes('data-act="tk-pick"'), '迷っているときは、はじめから開く（D41）');
-    assert.ok(!/data-to="(answer|send)"/.test(p.body()));
+    for (const to of ['answer', 'send']) assert.ok(p.body().includes(`data-to="${to}"`), to);
     assert.ok(!p.body().includes('<img src=x'));
 });
 
@@ -387,4 +387,14 @@ test('書いた欄を置けなかったら、このブラウザにだけある�
     await p.flush();
     assert.match(p.el('talkready').textContent, /このブラウザにだけ残しています/);
     assert.match(p.store['autopilot:talkFields'], /先生/);
+});
+
+test('「前に話したこと」で新しい中身を読んだら、開いている話もすぐ描き直す（#6329）', async () => {
+    const p = page({ fetch: async () => res({ talks: [talk({ text: '新しい中身', rev: 3, seq: 5 })] }) });
+    p.set([talk()]);
+    p.open(ID);
+    assert.ok(!p.body().includes('新しい中身'));
+    await p.log();
+    assert.match(p.body(), /新しい中身/);
+    assert.strictEqual(p.get(ID).rev, 3);
 });

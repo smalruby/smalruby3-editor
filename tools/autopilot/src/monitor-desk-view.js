@@ -140,7 +140,7 @@ function deskParts(r, isNext) {
     const t = r.talk;
     const open = (cls, label) => '<button type="button" class="' + cls + '" data-act="tk-show" data-talk="' + t.id + '" data-testid="desk-talk-open">' + label + '</button>';
     // 読むのが遅れたときも、作る前の案が遅れたときも（行の言葉は talkDeskRow）、その場でもう一度頼める
-    return { btn: (talkDeskRow(t) || {}).late ? '<button type="button" class="vbtn a-check" data-act="tk-again" data-talk="' + t.id + '" data-op-key="' + opKey('talks', t.id) + '" data-testid="desk-talk-again">' + esc(r.button) + '</button>' + open('ibtn', '開く')
+    return { btn: (talkDeskRow(t) || {}).late ? '<button type="button" class="vbtn a-check" data-act="tk-again" data-talk="' + t.id + '" data-op-key="' + opKey('talks', t.id) + '" data-testid="desk-talk-again">' + esc(r.button) + '</button>' + (t.purpose === 'work' || (t.phase === 'read' && (talkPlace(t) || {}).kind === 'answer') ? tkBtn('wk-pick', 'ホストに貼る文にする', { id: t.id, op: true }) : '') + open('ibtn', '開く')
       : open('vbtn a-' + r.tag.key, esc(r.button)), below: '' };
   }
   if (r.type === 'last') {
@@ -220,7 +220,7 @@ function deskRow(r, isNext, quiet, aside) {
   const tip = { issue: r.issue, title: r.title, status: r.status, tag: r.tag && r.tag.label ? r.tag : null, note: w.happens && r.button ? '押すと: ' + w.happens : '' };
   const title = '<div class="dk-title" data-testid="inbox-wait-title">' + (r.issue == null ? '<span class="tt">' + esc(r.title) + '</span>'
     : tipTitle('span', 'i:' + r.issue, tip, shortTitle(r.title))) + '</div>';
-  const link = r.issue != null ? ilink(r.issue, r.url) + busyBadge(r.issue) : '';
+  const link = r.issue != null ? ilink(r.issue, r.url) + busyBadge(r.issue) + workMark(r.issue) : '';
   const now = r.when || r.now;
   // 画面をだれが確かめるかと、いつ本番に出るか（#6117）
   const btns = r.sort && !aside ? sortBtns(r) : '';
@@ -248,8 +248,8 @@ function deskSmall(rows) {
     const who = FLOW_WHO[r.who];
     return '<div class="dk-row" data-testid="desk-small-row" data-issue="' + r.issue + '" data-who="' + r.who + '"><div class="dk-title">'
       + tipTitle('span', 's:' + r.issue, { issue: r.issue, title: r.title, status: r.status, note: '' }, shortTitle(r.title)) + '</div>'
-      + '<div class="dk-meta"><span class="kind ' + who[1] + '">' + who[0] + '</span>' + ilink(r.issue, r.url) + busyBadge(r.issue)
-      + '<span class="dk-now">' + lr(r.now) + '</span>' + (r.active ? '<span class="acts-r">' + moreBtn(r.issue) + '</span>' : '') + '</div></div>';
+      + '<div class="dk-meta"><span class="kind ' + who[1] + '">' + who[0] + '</span>' + ilink(r.issue, r.url) + busyBadge(r.issue) + workMark(r.issue)
+      + '<span class="dk-now">' + lr(r.now) + '</span><span class="acts-r">' + (r.active ? moreBtn(r.issue) : workBtn(r.issue)) + '</span></div></div>';
   };
   return rows.length ? '<details class="fy-fold" data-fold="small" data-testid="desk-small"' + (deskFolds.small === false ? '' : ' open') + '><summary>小さなタスクのいま · '
     + rows.length + '</summary>' + rows.map(row).join('') + '</details>' : '';
@@ -327,11 +327,12 @@ function renderInbox(d) {
       + '<button type="button" class="ibtn" data-act="desk-undated">見る</button></div>' : '';
   const designing = designCardsHtml(d);
   const queue = designing + designQueueHtml(d);
-  const html = (m.next ? '<div class="dk-next" data-testid="desk-next">' + deskRow(m.next, true) + '</div>' : '')
+  const html = workFindHtml() + (m.next ? '<div class="dk-next" data-testid="desk-next">' + deskRow(m.next, true) + '</div>' : '')
     + (!m.next && !m.after.length && (m.filtered ? !queue : !m.blocked) ? deskEmpty(m, items, note) : '')
     + undated
     + (m.after.length ? '<div class="dk-h" data-testid="desk-after-head">' + (m.filtered ? '当たったもの' : 'そのあと') + ' · ' + m.after.length + '</div>'
       + '<div data-testid="desk-after">' + m.after.map((r) => deskRow(r, false)).join('') + '</div>' : '')
+    + (m.filtered ? '' : workNewsHtml())
     // ホストの AI が引き取ったもの（#6032）。数に入れない
     + (m.hosting.length ? '<div data-testid="desk-hosting"><div class="dk-h">ホストで進めています · ' + m.hosting.length + '</div>' + m.hosting.map((r) => deskRow(r, false, true)).join('') + '</div>' : '')
     // 渡した答え（#5614）と、答えた質問。人間の番ではないので数えないが、取り消せるようにたたまずに出す

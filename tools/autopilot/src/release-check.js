@@ -297,11 +297,11 @@ function releaseCheckReady(tracker, boardItems, opts = {}) {
 /**
  * リリース確認に入れるトラッカーを選び、書く意図を添える（純粋関数）。書くのは daemon（単一ライター）。
  * @param {object[]} boardItems
- * @param {{afterOf?:function(number):(number[]|null|undefined)}} [opts] {@link releaseCheckReady} と同じ
+ * @param {{afterOf?:function(number):(number[]|null|undefined), held?:function(number):boolean}} [opts] afterOf は {@link releaseCheckReady} と同じ。held は、モニターで話したことがまだ済んでいない EPIC（#6274）
  * @returns {Array<{item:object, intents:Array<{field:string, value:string}>, releaseHitl:boolean}>} releaseHitl は 🙋 を外すか
  */
 function selectReleaseCheckEntries(boardItems, opts = {}) {
-    return (boardItems || []).filter((it) => it && it.itemId && releaseCheckReady(it, boardItems, opts))
+    return (boardItems || []).filter((it) => it && it.itemId && releaseCheckReady(it, boardItems, opts) && !(opts.held && opts.held(it.issue)))
         .map((item) => ({
             item,
             intents: [{ field: 'AI Status', value: RELEASE_CHECK_AI_STATUS }],

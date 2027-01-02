@@ -290,3 +290,14 @@ test('番: 撮った「AI が確かめる」は答える所なし。撮ってい
 test('モニター: 行に 2 つの入口があり、⋯ からも替えられる', () => {
     for (const s of ["op: 'screen-check/switch'", 'desk-sort-view', 'desk-sort-switch', '前と後を見る', '画面の確認に替える', "w.act === 'screen-pr'"]) assert.ok(MONITOR_HTML.includes(s), s);
 });
+
+test('EPIC にして止めているあいだは、画面の確認に替えられない（替えると Status が書きかわる・#6277）', async () => {
+    const w = fixWorld({ shot: false });
+    await w.board();
+    const before = w.comments.map((c) => c.body);
+    w.state.returns = { 7: { epic: 7, from: 'small' } };
+    const r = await w.swap();
+    assert.deepStrictEqual([r.status, r.body.code], [409, 'returned']);
+    assert.match(r.body.message, /EPIC にした/);
+    assert.deepStrictEqual(w.comments.map((c) => c.body), before);
+});

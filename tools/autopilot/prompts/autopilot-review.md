@@ -360,6 +360,9 @@ console.log(existing ? `PATCH ${existing.id}` : "POST");
 
 ### 7. 結果を返す（人間レビューへ）
 
+人間がモニターで話したことのファイル（起動の文にある `tmp/autopilot-talks-<番号>.md`）に「この作業で直す頼み・答えること」の節があれば、結果に `talkReplies` も書く（形はファイルの中と契約 §2.3）。無ければ書かない。
+その節の頼みは、**レビューの観点を見る前に直して commit し**、直した所も含めてレビューする。
+
 **先に「終わる前の後片付け」（下の節）を行う**（dev server・ブラウザを使ったとき。`"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/cleanup-leftovers`）。
 
 レビュー＋修正が済んだら、PR を **Ready + `🙋 HITL`** に上げて人間レビューへ（実際の Ready/ラベル/Status は daemon が反映）:

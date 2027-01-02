@@ -290,6 +290,8 @@ function normalizeProjectItem(i) {
         lookDate: typeof i['次に見る日'] === 'string' ? i['次に見る日'].slice(0, 10) : null,
         // だれが・何を待って設計しているか（#6126・D29）。人間とセッションの AI が書く文。gh の item-list は頭を小文字にして返す
         epicWait: [i['EPIC なに待ち'], i['ePIC なに待ち']].find((v) => typeof v === 'string') ?? null,
+        // 段階。設計に戻すのを取り消すときに、前の値へ戻す（#6276）
+        epicStage: typeof i['段階'] === 'string' ? i['段階'] : null,
         assignees: Array.isArray(i.assignees) ? i.assignees : [],
         // REST＋ETag の一覧だけが持つ（gh の item-list には無い）。自動のアーカイブ（#2706）が使う
         contentState: (i.content && i.content.state) || null,
@@ -629,6 +631,25 @@ async function archiveItem(projectId, itemId, token, deps = {}) {
 }
 
 /**
+ * Project の項目を、別の項目のすぐ下へ動かす（設計の並びのいちばん下に入れる・#6276）。
+ * @param {string} projectId
+ * @param {string} itemId
+ * @param {string} afterId この項目のすぐ下に置く
+ * @param {string} token Bot のトークン
+ * @param {{gh?:Function}} [deps]
+ */
+async function moveItemAfter(projectId, itemId, afterId, token, deps = {}) {
+    const ghFn = deps.gh || gh;
+    try {
+        await ghFn(['api', 'graphql',
+            '-f', 'query=mutation($p:ID!,$i:ID!,$a:ID!){updateProjectV2ItemPosition(input:{projectId:$p,itemId:$i,afterId:$a}){clientMutationId}}',
+            '-f', `p=${projectId}`, '-f', `i=${itemId}`, '-f', `a=${afterId}`], { token, caller: 'moveItemAfter' });
+    } finally {
+        invalidateItemsMemo();
+    }
+}
+
+/**
  * Bot の設定（`~/.config/smalruby-bot/config` の `APP_SLUG`）から、目印を信じる Bot の login と数値の id を引く（#2911）。
  * `bin/bot-token --bot-email` は `<slug>[bot]\t<id>+<slug>[bot]@...` を返す（読みは phases.js の `parseBotEmailOutput`）。
  * @param {object} [deps] { execFileP }（テスト用）
@@ -817,6 +838,8 @@ async function getIssueMeta(repo, issueNumber, token, deps = {}) {
         assignees: (j.assignees || []).map((a) => (a && a.login) || '').filter(Boolean),
         // 親 Issue（sub-issue の親 EPIC）。REST の parent_issue_url から番号だけ取る（追加の API なし）
         parent: parentIssueNumber(j.parent_issue_url),
+        // PR の番号でも同じ口が答える（作業の所で聞くのは Issue だけ・#6273）
+        ...(j.pull_request ? { pullRequest: true } : {}),
         // 子の数（話したことを EPIC の本文に足してよいか・#6135）
         ...(j.sub_issues_summary ? { subTotal: j.sub_issues_summary.total || 0 } : {}),
         // 作った時刻（定期のタスクの、最初の予定の起点・#4644）
@@ -1113,6 +1136,20 @@ async function createIssue(repo, issue, token, deps = {}) {
     for (const a of issue.assignees || []) args.push('-f', `assignees[]=${a}`);
     const out = await ghFn(args, { token, caller: 'createIssue' });
     return JSON.parse(out).number;
+}
+
+/**
+ * Issue を親の sub-issue にする（Bot で書く・#6274）。
+ * @param {string} repo `owner/name`
+ * @param {number} parent
+ * @param {number} child
+ * @param {string} token Bot のトークン
+ * @param {{gh?: Function}} [deps]
+ */
+async function addSubIssue(repo, parent, child, token, deps = {}) {
+    const ghFn = deps.gh || gh;
+    const { id } = JSON.parse(await ghFn(['api', `repos/${repo}/issues/${child}`], { token, caller: 'addSubIssue' }));
+    await ghFn(['api', '--method', 'POST', `repos/${repo}/issues/${parent}/sub_issues`, '-F', `sub_issue_id=${id}`], { token, caller: 'addSubIssue' });
 }
 
 /**
@@ -1942,7 +1979,7 @@ async function listOpenTopicPrs(repo, base, token, deps = {}) {
 module.exports = {
     getEpicMergeFacts, listPrFeedbackSources, listSubIssueBodies, findMergedTopicPr, findOpenPr, listOpenTopicPrs,
     botToken, readToken, boardToken, gh, withLargeFieldsInFiles, tokenKindOf, deliverCiFailures, ghWithReadFallback, getReadExhaustion, onReadExhaustion,
-    getProject, getFields, listItems, listItemsRest, listItemsMemoized, invalidateItemsMemo, archiveItem, normalizeProjectItem, findItemId, addIssue, setField, applyIntents, branchExists, addAssignees, updateIssueBody,
+    getProject, getFields, listItems, listItemsRest, listItemsMemoized, invalidateItemsMemo, archiveItem, moveItemAfter, normalizeProjectItem, findItemId, addIssue, setField, applyIntents, branchExists, addAssignees, updateIssueBody,
     setPriority, PRIORITY_FIELD_FALLBACK, parentIssueNumber, hideOutsideTitles, getHostThreads, getHostOthers,
     botIdentity, findPrForIssue, selectClosingPr, selectHeadPr, hasMergedHeadPr,
     getGateContext, hasMergedPullRequest, REPO_ROOT,
@@ -1957,7 +1994,8 @@ module.exports = {
     clearAiStatus,
     resolvePermissions,
     setTrustLog,
-    postIssueComment, createIssue, listOpenIssuesByLabel, searchOpenIssuesByText, searchIssuesByTitle, listClosedIssueNumbers, getIssueStates, getIssueMeta, closeIssue, getViewOrder,
+    postIssueComment, createIssue,
+    addSubIssue, listOpenIssuesByLabel, searchOpenIssuesByText, searchIssuesByTitle, listClosedIssueNumbers, getIssueStates, getIssueMeta, closeIssue, getViewOrder,
     getBoardEnrichment, getHitlActivity, getHitlUnlabels, getIssueHitlUnlabels, getHitlEvents, listHeadPrs, getRateLimit,
     getParentIssueNumber, getPrMergeFacts, mergePr, listPrReviews,
     getPrMergeStatus,

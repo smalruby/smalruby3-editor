@@ -181,3 +181,13 @@ test('道具の失敗の文に、EPIC の番号の入った置き場の場所を
     await idle(s);
     assert.doesNotMatch(s.state.designs[5].verify.last.problems.join(), /5-verify/);
 });
+
+test('EPIC の所で話したことは、設計の worker にだけ渡し、場面を書く worker には渡さない（#6273・e4）', async () => {
+    const seen = [];
+    const s = setup((step, n, call) => { const f = call.env.AUTOPILOT_TALKS_FILE; seen.push([step, f ? fs.readFileSync(path.join(call.cwd, f), 'utf8').includes('数字の出どころ') : null, fs.readdirSync(path.join(call.cwd, 'tmp')).some((x) => x.includes('talks'))]); return usual[step]; });
+    const talk = { id: 't-20270102-aaaa', at: 1, purpose: 'work', issue: 5, text: '数字の出どころは?', images: [], state: 'done', result: { kind: 'answer' }, answers: [], reply: { kind: 'answer', text: 'ここ', saw: ['a.md'], unsure: [] } };
+    s.state.talkStore = { list: () => [talk] };
+    io.startNextDesign(s.ctx);
+    await idle(s);
+    assert.deepStrictEqual(seen, [['spec', true, true], ['scenes', null, false], ['proto', true, true]]);
+});

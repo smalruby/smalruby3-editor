@@ -204,6 +204,8 @@ autopilot は workflow のファイル（`.github/workflows/`・`.github/actions
 
 ### 4. 結果を返す（自己レビューへ）
 
+人間がモニターで話したことのファイル（起動の文にある `tmp/autopilot-talks-<番号>.md`）に「この作業で直す頼み・答えること」の節があれば、結果に `talkReplies` も書く（形はファイルの中と契約 §2.3）。無ければ書かない。
+
 **先に「終わる前の後片付け」（下の節）を行う**（dev server・ブラウザを使ったとき。`"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/cleanup-leftovers`）。
 
 ```bash

@@ -72,15 +72,16 @@ async function readAfterWrite(issue, o, { cfg, io }) {
 
 /**
  * 本文のうしろに足し、同じときに直した人の文が消えていれば、その文に足し直す。
+ * compose は、足すほかに本文を変えるとき（設計に戻すときの合意の行・epic-return-write.js）の作り方。入れ直すときも、いまの本文から作り直す。
  * @returns {Promise<string>} 人間に添えて伝えること（無ければ空）
  */
-async function writeBlock(issue, block, marker, ctx, first) {
+async function writeBlock(issue, block, marker, ctx, first, compose = (base) => S.appendBlock(base, block)) {
     const { cfg, io } = ctx;
     const tangled = `同じときに、ほかの人も #${issue} の本文を直していました。どちらかの文が消えているかもしれないので、GitHub の「編集」の履歴で確かめてください。`;
     const own = [];
     let base = first;
     for (let i = 0; i < WRITE_TRIES; i++) {
-        const body = S.appendBlock(base, block);
+        const body = compose(base);
         own.push(body);
         try { await io.updateIssueBody(cfg.repo, issue, body, await io.botToken()); } catch (e) {
             // 2 回めからは、もう足してあり、消したほかの人の文を戻せなかった
@@ -130,7 +131,9 @@ async function addTalk({ cfg, state, log }, body, deps = {}) {
     making.add(id);
     const end = (r) => { making.delete(id); if (r.body.talk) r.body.talk = talkView(t, cfg, false, state); return r; };
     try {
-        if (!S.similarRows(t, { items: (state.board && state.board.items) || [], talks: store.list() }).some((x) => x.issue && x.issue === issue)) return end(no(400, 'not addable', 'この話は、そこには足せません。'));
+        // 作業の所で頼んだことは、その EPIC にだけ足せる（#6274）
+        const here = t.purpose === 'work' && t.issue === issue && T.talkPhase(t, cfg.now()) === 'add';
+        if (!here && !S.similarRows(t, { items: (state.board && state.board.items) || [], talks: store.list() }).some((x) => x.issue && x.issue === issue)) return end(no(400, 'not addable', 'この話は、そこには足せません。'));
         if (T.openMarks(t).length) return end(no(400, 'not ready', '公開しないほうがよい言葉を、どうするか選んでいないので、まだ足せません。'));
         const doc = additionOf(t, cfg);
         if (body.text !== doc.body) return end(no(409, 'the text has changed', 'GitHub に出る文が変わりました。いまの文を見て、もう一度押してください。', true));
@@ -195,4 +198,4 @@ async function addTalk({ cfg, state, log }, body, deps = {}) {
     }
 }
 
-module.exports = { addTalk, settleAdding, unseenWarn };
+module.exports = { addTalk, settleAdding, unseenWarn, assertTrusted, writeBlock };
