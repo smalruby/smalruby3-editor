@@ -40,6 +40,8 @@ const STEP_REPRO_RULES = [
     { re: /^Run scratch-vm Unit Tests$/, command: 'cd packages/scratch-vm && npm exec tap -- <変えたファイルのテスト> --disable-coverage' },
     { re: /^Run scratch-vm Integration Tests$/, command: 'cd packages/scratch-vm && npm exec tap -- <関係する test/integration のファイル> --disable-coverage' },
     { re: /^Run ja-notation Unit Tests$/, command: 'cd packages/ja-notation && node --test' },
+    { re: /^Run admin Unit Tests$/, command: 'cd packages/admin && npm exec jest -- --runInBand <変えたファイルのテスト>' },
+    { re: /^Run (scratch-render|scratch-svg-renderer) Unit Tests$/, command: 'cd packages/<段の名前のパッケージ> && npm exec tap -- <変えたファイルのテスト> --disable-coverage' },
     { re: /^Run scratch-gui Unit Tests$/, command: 'cd packages/scratch-gui && npm exec jest -- --runInBand <変えたファイルのテスト>' },
     { re: /^Run scratch-gui Integration Tests$/, command: 'cd packages/scratch-gui && npm exec jest -- --runInBand <関係する test/integration のファイル>' },
     { re: /^Run unit tests$/, check: /^Test tools\/autopilot$/, command: 'cd tools/autopilot && node --test test/<関係するファイル>' },

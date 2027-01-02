@@ -6,6 +6,7 @@ import { EventEmitter } from 'events';
 import React from 'react';
 import { combineReducers, createStore } from 'redux';
 import GoogleDriveSaverHOC from '../../../src/containers/google-drive-saver-hoc.jsx';
+import { createGoogleAuthError } from '../../../src/lib/google-auth-error';
 import { setSaveStopped } from '../../../src/lib/lessons/answer-problems/lesson-save-stop';
 import { loadProjectWithChecks } from '../../../src/lib/project-loader-utils.js';
 import { saveBeforeReplace } from '../../../src/lib/save-before-replace.js';
@@ -17,6 +18,7 @@ import googleDriveFileReducer, {
 } from '../../../src/reducers/google-drive-file.js';
 import projectChangedReducer, { setProjectChanged } from '../../../src/reducers/project-changed.js';
 import saveTargetReducer from '../../../src/reducers/save-target.js';
+import textbookLayoutReducer, { setMobileGui } from '../../../src/reducers/textbook-layout.js';
 import { renderWithIntl } from '../../helpers/intl-helpers.jsx';
 
 jest.mock('../../../src/lib/google-drive-api', () => ({
@@ -51,6 +53,7 @@ describe('GoogleDriveSaverHOC: never writes another project (#5854)', () => {
     let props;
     let convert;
     let remount;
+    let showMobileScreen;
 
     const settle = () =>
         act(async () => {
@@ -99,6 +102,7 @@ describe('GoogleDriveSaverHOC: never writes another project (#5854)', () => {
                     projectState: (s = { loadingState: 'SHOWING_WITHOUT_ID' }) => s,
                     projectTitle: (s = 'a') => s,
                     saveTarget: saveTargetReducer,
+                    textbookLayout: textbookLayoutReducer,
                     vm: (s = vm) => s,
                 }),
                 locales: (s = { locale: 'en' }) => s,
@@ -107,14 +111,23 @@ describe('GoogleDriveSaverHOC: never writes another project (#5854)', () => {
         store.dispatch(setGoogleDriveFile('file-a', 'a.sb3', null));
         attachSaveTarget(vm, store);
         convert = jest.fn(async () => ({ result: true, apply: jest.fn(async () => {}), release: jest.fn() }));
-        const Saver = GoogleDriveSaverHOC((p) => {
+        const Inner = (p) => {
             props = p;
             return <div />;
-        });
+        };
+        let Saver = GoogleDriveSaverHOC(Inner);
         let screen = renderWithIntl(<Saver store={store} targetCodeToBlocks={convert} />);
         remount = () => {
             screen.unmount();
             screen = renderWithIntl(<Saver store={store} targetCodeToBlocks={convert} />);
+        };
+        // スマホの画面に切りかわる（GUI が作り直され、ドロワーの方が自動保存を受け持つ）
+        showMobileScreen = () => {
+            act(() => {
+                store.dispatch(setMobileGui(true));
+            });
+            Saver = GoogleDriveSaverHOC(Inner, { forMobileGui: true });
+            remount();
         };
     });
 
@@ -420,6 +433,69 @@ describe('GoogleDriveSaverHOC: never writes another project (#5854)', () => {
             remount();
             expect(await autoSave()).toEqual([]);
             expect(writes()).toHaveLength(2);
+        });
+    });
+
+    // スマホの画面には「再認証して保存」のボタンが無いので、お知らせで伝える（#5967）
+    describe('the alert of a sign-in that ran out', () => {
+        const SAVE_FAILED = 'googleDriveSaveFailed';
+        const SIGN_IN_EXPIRED = 'googleDriveSignInExpired';
+        const failWith = (error) => googleDriveAPI.updateFile.mockRejectedValue(error);
+        const closeAlerts = () =>
+            act(() => [SAVE_FAILED, SIGN_IN_EXPIRED].forEach((id) => store.dispatch(closeAlertsWithId(id))));
+        const autoSave = async () => {
+            await edit();
+            await wait(AUTO_SAVE_MS);
+            return alertIds();
+        };
+
+        test('is shown once on the mobile screen, without asking to sign in', async () => {
+            showMobileScreen();
+            failWith(httpError(401));
+            expect(await autoSave()).toEqual([SIGN_IN_EXPIRED]);
+            closeAlerts();
+            expect(await autoSave()).toEqual([]);
+            expect(writes()).toHaveLength(2);
+            expect(props.googleDriveSaveDirectStatus).toBe('auth_error');
+            expect(googleDriveAPI.requestAccessToken).not.toHaveBeenCalled();
+        });
+
+        test('is shown when the sign-in itself failed in the auto-save', async () => {
+            showMobileScreen();
+            failWith(createGoogleAuthError('popup_failed_to_open', 'x'));
+            expect(await autoSave()).toEqual([SIGN_IN_EXPIRED]);
+        });
+
+        test('takes the place of the alert of a network failure told before it', async () => {
+            showMobileScreen();
+            failWith(httpError(500));
+            expect(await autoSave()).toEqual([SAVE_FAILED]);
+            failWith(httpError(401));
+            expect(await autoSave()).toEqual([SIGN_IN_EXPIRED]);
+        });
+
+        test('closes when the user saves and signs in again, and the next one is told again', async () => {
+            showMobileScreen();
+            failWith(httpError(401));
+            await autoSave();
+            googleDriveAPI.updateFile.mockReset().mockRejectedValueOnce(httpError(401)).mockResolvedValue({});
+            await act(async () => {
+                await props.onSaveDirectlyToGoogleDrive(true);
+            });
+            expect(googleDriveAPI.requestAccessToken).toHaveBeenCalledTimes(1);
+            expect(writes()).toEqual(['file-a<-A', 'file-a<-A']);
+            expect(projectChanged()).toBe(false);
+            expect(alertIds()).toEqual([]);
+            failWith(httpError(401));
+            expect(await autoSave()).toEqual([SIGN_IN_EXPIRED]);
+        });
+
+        test('is not shown on the desktop screen, and is shown after changing to the mobile screen', async () => {
+            failWith(httpError(401));
+            expect(await autoSave()).toEqual([]);
+            expect(props.googleDriveSaveDirectStatus).toBe('auth_error');
+            showMobileScreen();
+            expect(await autoSave()).toEqual([SIGN_IN_EXPIRED]);
         });
     });
 

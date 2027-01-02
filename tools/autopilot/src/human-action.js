@@ -13,13 +13,38 @@
  */
 
 /**
+ * まだ分解していない EPIC か（#5553）。子の数では決めない: 分解の前に作った Issue が、先に子に付いていることがある。
+ * 🧭 が付いていれば分解済み（人間が手で付けたものも）。区切り（Awaiting Continuation）は、🧭 が無ければ分解の途中で止まったもの
+ * （リリース確認は 🧭 の付いた EPIC でしか走らない）。AI Status が空の In Progress は、セッションで進めている EPIC なので入れない。
+ * 分解の途中で失敗して止まった（Blocked）ものも入れる: 分解はもうある子を残して続きから作れるので、🙋 を外すとやり直す（`epicCut`・#6308）。
+ * @param {object} it { kind, labels, status, aiStatus }
+ * @returns {boolean}
+ */
+function epicUnsplit(it) {
+    if (!it || it.kind !== 'EPIC' || (it.labels || []).indexOf('🧭 tracking') >= 0) return false;
+    const s = it.status || 'New Item';
+    if (['New Item', 'Backlog', 'Sprint Backlog', 'Icebox', 'In Progress', 'Blocked'].indexOf(s) < 0) return false;
+    if (!it.aiStatus) return s !== 'In Progress';
+    return ['Triaging', 'Understanding', 'Discussing', 'Decomposing', 'Awaiting Continuation'].indexOf(it.aiStatus) >= 0;
+}
+
+/**
+ * 分解の途中で止まった（Blocked）EPIC か（#6308）。🙋 を外すと、子の有無によらず分解をやり直す（`phaseForItem`）。
+ * @param {object} it { kind, labels, status, aiStatus }
+ * @returns {boolean}
+ */
+function epicCut(it) {
+    return epicUnsplit(it) && it.status === 'Blocked' && ['Decomposing', 'Awaiting Continuation'].indexOf(it.aiStatus) >= 0;
+}
+
+/**
  * 分けた EPIC か。Kind=EPIC は 🧭 tracking が無くても、分けた跡があれば分けたとみなす（daemon が次の見まわりで 🧭 を付ける）。
- * @param {object} it { kind, tracker, labels, aiStatus, subIssues }
+ * @param {object} it { kind, tracker, labels, status, aiStatus, subIssues }
  * @returns {boolean}
  */
 function epicSplit(it) {
     return it.aiStatus === 'EPIC Decomposed' || ((it.kind === 'EPIC' || Boolean(it.tracker))
-        && ((it.subIssues || {}).total > 0 || (it.labels || []).indexOf('🧭 tracking') >= 0));
+        && (((it.subIssues || {}).total > 0 && !epicUnsplit(it)) || (it.labels || []).indexOf('🧭 tracking') >= 0));
 }
 
 /**
@@ -44,12 +69,18 @@ function epicHalted(it) {
 }
 
 /**
- * 止まった、分けた EPIC を動かす手順。🙋 を外すだけでは進まない（phaseForItem が null）ので、本当に動き出す手順を書く（#6067）。
+ * 止まった EPIC を動かす手順。分けた EPIC は 🙋 を外すだけでは進まない（phaseForItem が null）ので、本当に動き出す手順を書く（#6067）。
+ * 分解の途中で止まったもの（`epicCut`）は、🙋 を外すだけで分解をやり直す（#6308）。
  * モニターのツールチップと、daemon が止まったときに書くコメントは、どちらもこの文を使う（#6071）。
- * @param {object} it { aiStatus, hitl, labels, agreed, subIssues }。hitl が無ければ、🙋 を外すことは書かない
+ * @param {object} it { kind, status, aiStatus, hitl, labels, agreed, subIssues }。hitl が無ければ、🙋 を外すことは書かない
  * @returns {string}
  */
 function restartSteps(it) {
+    if (epicCut(it)) {
+        // 合意の無いまま分解を始めさせない（D18・M8）
+        return '理由を確かめ、' + (it.agreed === false ? '受け入れ基準を合意して、本文に「合意:」の行を書いてから、' : '直したら、')
+            + '🙋 を外す。AI が分解をやり直す（もうある子は残す。分解案のコメントがあれば、そのとおりに子を作る）';
+    }
     const ai = it.aiStatus || null;
     const sub = it.subIssues || {};
     const noKids = it.agreed != null && !(sub.total > 0);
@@ -145,8 +176,10 @@ function humanAction(it, ctx) {
     const epicLike = it.kind === 'EPIC' || Boolean(it.tracker);
     // 🧭 tracker は Kind=EPIC なら分解の前でも付く。分けた跡が無い EPIC に 🙋 があるときは、AI が作っているとは見ない（#6067）
     const split = epicSplit(it);
+    // 分解の前に付いた子は、分けた跡ではない（#5553）
+    const unsplit = epicUnsplit(it);
     const unsplitWait = it.kind === 'EPIC' && Boolean(it.hitl) && !split && !undesigned;
-    const decomposed = ai === 'EPIC Decomposed' || (epicLike && sub.total > 0) || (Boolean(it.tracker) && s !== 'Backlog' && s !== 'Blocked' && !unsplitWait);
+    const decomposed = ai === 'EPIC Decomposed' || (epicLike && sub.total > 0 && !unsplit) || (Boolean(it.tracker) && s !== 'Backlog' && s !== 'Blocked' && !unsplitWait && !(unsplit && sub.total > 0));
     // 子の数は本文と一緒に読むので、本文を読めていないあいだの 0 件は信じない
     const noKids = it.agreed != null && !(sub.total > 0);
     // 🙋 を外しても AI が動けないもの。番が消えないように、🙋 が無くても人間の番に出す（#6071）
@@ -172,7 +205,7 @@ function humanAction(it, ctx) {
     // マージ済みなら、確かめの印が残っていても先へ進める（D1）
     if (turn && !(it.epicCloseOffer && it.epicCloseOffer.pr)) {
         const check = turn.state === 'checking' || turn.state === 'fixing';
-        const confirming = ai === 'Release Check' || (sub.total > 0 && sub.completed >= sub.total);
+        const confirming = ai === 'Release Check' || (sub.total > 0 && !unsplit && sub.completed >= sub.total);
         // 途中で落ちた AI の印で、番が消えたままにならないように（D21・D38・D41）
         if (turn.stale) {
             return r('check', 'Issue を見る', 'Issue を開く。AI のセッションが動いているかを確かめ、止まっていれば続きを頼む',
@@ -220,8 +253,8 @@ function humanAction(it, ctx) {
             repo + '/pull/' + offer.pr, [it.issue]));
     }
     // 止まった EPIC（#6067）。確認ページで答えても先へ進まないので、どの段のボタンよりも先に見分ける。
-    // 分ける前の EPIC は 🙋 を外せば進むので、ふつうの Issue と同じ下の行に任せる
-    if (s === 'Blocked' && ((it.hitl && epicLike && split) || halted)) {
+    // 分解を始める前の EPIC は 🙋 を外せば進むので、ふつうの Issue と同じ下の行に任せる
+    if (s === 'Blocked' && ((it.hitl && epicLike && (split || epicCut(it))) || halted)) {
         return r('check', 'Issue を見る', restart, it.hitl ? '止まった。理由はコメントにある' : '止まったまま。🙋 を外すだけでは動かない', 'open', issueUrl);
     }
     // リリース確認（#2430）: topic → develop の PR とプレビューで確かめる。確認ページ（artifact）が無いあいだは確認の結果を書くダイアログ
@@ -690,6 +723,6 @@ async function delegateTargets(targets, post) {
 }
 
 /** ブラウザへ埋め込む関数（monitor.js の SHARED_CLIENT_FNS） */
-const HUMAN_ACTION_CLIENT_FNS = [epicSplit, epicHalted, restartSteps, humanAction, forYouModel, linkIssueRefs, delegateTargets];
+const HUMAN_ACTION_CLIENT_FNS = [epicUnsplit, epicCut, epicSplit, epicHalted, restartSteps, humanAction, forYouModel, linkIssueRefs, delegateTargets];
 
-module.exports = { epicSplit, epicHalted, restartSteps, humanAction, forYouModel, linkIssueRefs, delegateTargets, HUMAN_ACTION_CLIENT_FNS };
+module.exports = { epicUnsplit, epicCut, epicSplit, epicHalted, restartSteps, humanAction, forYouModel, linkIssueRefs, delegateTargets, HUMAN_ACTION_CLIENT_FNS };

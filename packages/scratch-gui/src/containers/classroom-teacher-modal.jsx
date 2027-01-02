@@ -555,6 +555,7 @@ const ClassroomTeacherModal = ({ visible = true }) => {
         phase,
         classrooms: teacher.classrooms,
         classroomsLoaded: teacher.classroomsLoaded,
+        classroomsListed: teacher.classroomsListed,
         archivedClassrooms: teacher.archivedClassrooms,
         onRestoreClassroom: teacher.handleRestoreClassroom,
         selectedClassroom: teacher.selectedClassroom,

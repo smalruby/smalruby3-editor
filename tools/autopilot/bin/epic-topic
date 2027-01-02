@@ -7,14 +7,14 @@
 //   tools/autopilot/bin/epic-topic ensure <EPIC> [--repo owner/name]
 //     出力（1 行の JSON）: {"topic":"topic/...","action":"inherit|existing|remote|create","created":true|false}
 //     EPIC の本文のストーリーがそろっていなければ、topic を作らず・返さず、理由を出して終了コード 3（#5318）
-//     合意した EPIC に、いまの受け入れ基準の検証の結果が無ければ、同じく止まって終了コード 4（子がもうある EPIC では見ない）
+//     合意した EPIC に、いまの受け入れ基準の検証の結果が無ければ、同じく止まって終了コード 4（分解済み = 🧭 tracking と子のある EPIC では見ない）
 //   tools/autopilot/bin/epic-topic check <EPIC> [--topic topic/...] [--repo owner/name]
 //     出力（1 行の JSON）: {"topic":"topic/...","missing":[番号...]}。missing があれば終了コード 2
 // gh は Bot のトークンで読む（worker には個人のトークンが無い・#2908）。push は bin/bot-git。
 const { execFileSync } = require('child_process');
 const path = require('path');
 const { decomposeTopicPlan, childrenMissingTopicBase } = require('../src/release-check');
-const { parseBaseBranch } = require('../src/phases');
+const { parseBaseBranch, TRACKING_LABEL } = require('../src/phases');
 const { checkEpicStory } = require('../src/epic-story');
 const { checkEpicVerification } = require('../src/epic-verify');
 
@@ -77,7 +77,9 @@ function ensure(repo, epic) {
     const issue = ghJson(['api', `repos/${repo}/issues/${epic}`]);
     assertStory(issue, epic);
     const children = subIssues(repo, epic);
-    if (!children.length) assertVerified(issue, epic);
+    // 見ないのは分解済みの EPIC（リリース確認の直しなど）だけ。分解の前に子が付いていただけでは飛ばさない（#5553）
+    const split = (issue.labels || []).some((l) => (l && l.name) === TRACKING_LABEL);
+    if (!children.length || !split) assertVerified(issue, epic);
     const plan = decomposeTopicPlan({
         epic, title: issue.title, epicBody: issue.body || '',
         existingBodies: children.map((c) => c.body), remoteBranches: remoteTopicBranches(),

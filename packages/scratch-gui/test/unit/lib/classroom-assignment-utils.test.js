@@ -183,6 +183,7 @@ describe('summarizeAssignmentRow (#1301: counts of an opened board row)', () => 
         ];
         expect(summarizeAssignmentRow({ members, studentCount: 30, assignment: null })).toEqual({
             submitted: 1,
+            unreturned: 1,
             joined: 2,
             joinedToday: 0,
             capacity: 30,
@@ -223,6 +224,7 @@ describe('summarizeAssignmentRow (#1301: counts of an opened board row)', () => 
     test('missing data gives zeros and an empty description', () => {
         expect(summarizeAssignmentRow({})).toEqual({
             submitted: 0,
+            unreturned: 0,
             joined: 0,
             joinedToday: 0,
             capacity: 0,

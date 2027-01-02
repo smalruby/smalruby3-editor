@@ -900,30 +900,34 @@ const TeacherClassDetail = ({
                             )}
                             {retentionUrgent && (
                                 <span className={styles.expiresAtAlert} data-testid="classroom-retention-banner">
-                                    {retentionExpired ? (
-                                        <span className={styles.expiresAtExpiredMark}>
-                                            <HourglassIcon />
+                                    <span className={styles.retentionLead}>
+                                        {retentionExpired ? (
+                                            <span className={styles.retentionLeadHourglass}>
+                                                <HourglassIcon />
+                                            </span>
+                                        ) : (
+                                            <span className={styles.retentionLeadMark}>{'⚠'}</span>
+                                        )}
+                                        <span className={styles.retentionLeadText}>
+                                            {retentionExpired ? (
+                                                <FormattedMessage
+                                                    defaultMessage="Past retention date ({date}). It will be deleted automatically soon."
+                                                    description="Line in assignment detail whose retention date has passed (#4059)"
+                                                    id="gui.classroom.teacherDetail.retentionExpiredInline"
+                                                    values={{ date: expiresAtLabel }}
+                                                />
+                                            ) : (
+                                                <FormattedMessage
+                                                    defaultMessage={
+                                                        'Once the deadline passes, this assignment ' +
+                                                        'and its submissions are deleted automatically.'
+                                                    }
+                                                    description="Inline retention warning next to the deadline"
+                                                    id="gui.classroom.teacherDetail.retentionInline"
+                                                />
+                                            )}
                                         </span>
-                                    ) : (
-                                        <span className={styles.expiresAtAlertMark}>{'⚠'}</span>
-                                    )}
-                                    {retentionExpired ? (
-                                        <FormattedMessage
-                                            defaultMessage="Past retention date ({date}). It will be deleted automatically soon."
-                                            description="Line in assignment detail whose retention date has passed (#4059)"
-                                            id="gui.classroom.teacherDetail.retentionExpiredInline"
-                                            values={{ date: expiresAtLabel }}
-                                        />
-                                    ) : (
-                                        <FormattedMessage
-                                            defaultMessage={
-                                                'Once the deadline passes, this assignment ' +
-                                                'and its submissions are deleted automatically.'
-                                            }
-                                            description="Inline retention warning next to the deadline"
-                                            id="gui.classroom.teacherDetail.retentionInline"
-                                        />
-                                    )}
+                                    </span>
                                     <span className={styles.expiresAtHint}>
                                         <FormattedMessage
                                             defaultMessage="Download them to keep a copy."

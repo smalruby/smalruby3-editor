@@ -19,6 +19,7 @@ const os = require('os');
 const path = require('path');
 const { PROMPT_DIR, DEFAULT_USAGE_PAUSE_THRESHOLDS } = require('./phases');
 const { DEFAULT_SCHEDULER_LIMITS } = require('./scheduler');
+const { DEFAULT_TALK_LIMITS } = require('./talk');
 const { memorySettings } = require('./worker-memory');
 const { claudeMdExcludes, ruleGuideFile, writeRuleGuides } = require('./worker-rules');
 
@@ -71,6 +72,8 @@ const DEFAULT_SETTINGS = {
     turnStaleMinutes: 120,
     /** ホストの AI が引き取ったあと、何分動きが無ければ、止まっているかもしれないとして人間の番に出すか（既定 24 時間・#6032・D32） */
     hostStaleMinutes: 1440,
+    /** 話したことを AI が読み終わるめやすの分と、同時に読む数（#6130・talk.js の talkLimits）。部分指定は既定とマージされる */
+    talk: { ...DEFAULT_TALK_LIMITS },
     /**
      * フェーズごとの上書き。`default` は全フェーズの共通既定。
      * 各値: { model: string|null, effort: string|null, args: string[] }
@@ -91,6 +94,9 @@ const DEFAULT_SETTINGS = {
         'current-status': { model: 'opus' },
         // 確認ページの答えをファイルに写すだけの job（#5614。Issue のフェーズではない）
         'release-answer': { model: 'sonnet' },
+        // 人間が話したことの行き先を見分ける、読むだけの job（#6130。Issue のフェーズではない）。迷う境目が多いので opus
+        'talk-sort': { model: 'opus' },
+        'talk-propose': { model: 'opus' },
         // モニターから頼む EPIC の設計（#6126）
         design: { model: 'opus' },
         // その検証の場面だけを書く、会話を知らない別の worker（#6131）
@@ -165,6 +171,9 @@ function mergeSettings(base, override) {
     if (base.scheduler || (override && override.scheduler)) {
         out.scheduler = { ...(base.scheduler || {}), ...((override && override.scheduler) || {}) };
     }
+    if (base.talk || (override && override.talk)) {
+        out.talk = { ...(base.talk || {}), ...((override && override.talk) || {}) };
+    }
     if (base.usagePause || (override && override.usagePause)) {
         out.usagePause = { ...(base.usagePause || {}), ...((override && override.usagePause) || {}) };
     }
@@ -228,7 +237,8 @@ function expandHome(p, homedir = os.homedir()) {
  * @param {object} settings マージ済み設定
  * @param {string} phase フェーズ名（model/effort のフェーズ上書きを引く）
  * @param {object} [opts] { extraDirs: string[], homedir, usageStatusline, snapshotDir, deny: string[] }（deny は足す拒否の規則。snapshotDir は決まりの案内の置き場。
- *   無ければ決まりを外さない）
+ *   無ければ決まりを外さない）。`readOnly` = { mcpConfig, mcpTools, deny } を渡すと、ファイルを読む道具と渡した MCP の道具しか
+ *   使えない形で起こす（コマンドを動かす・書く道具が無い。許していないものは、聞かずに断る。設定では緩められない）
  * @returns {string} tmux で起動するコマンド文字列
  */
 function buildClaudeCommand(settings, phase, opts = {}) {
@@ -236,9 +246,16 @@ function buildClaudeCommand(settings, phase, opts = {}) {
     const ph = phaseSettings(s, phase);
     const homedir = opts.homedir || os.homedir();
     const parts = [s.claudeCommand || 'claude'];
-    if (s.permissionMode) parts.push('--permission-mode', s.permissionMode);
+    const readOnly = opts.readOnly || null;
+    if (readOnly) {
+        const files = ['Read', 'Grep', 'Glob'];
+        parts.push('--permission-mode', 'dontAsk', '--restricted', '--strict-mcp-config', '--mcp-config', readOnly.mcpConfig,
+            '--tools', files.join(','), '--allowedTools', [...files, ...readOnly.mcpTools].join(','),
+            // --strict-mcp-config でも、組みこみの artifact の道具（公開できる）は残る
+            '--disallowedTools', 'mcp__claude-artifacts');
+    } else if (s.permissionMode) parts.push('--permission-mode', s.permissionMode);
     // allowlist は auto モードでは機能しない（classifier が判定する）。auto 以外のときだけ出力。
-    const allowlistApplies = s.permissionMode !== 'auto';
+    const allowlistApplies = !readOnly && s.permissionMode !== 'auto';
     if (allowlistApplies && Array.isArray(s.allowedTools) && s.allowedTools.length) {
         parts.push('--allowedTools', ...s.allowedTools);
     }
@@ -261,6 +278,7 @@ function buildClaudeCommand(settings, phase, opts = {}) {
     if (allowlistApplies && Array.isArray(s.permissionAllow) && s.permissionAllow.length) {
         settingsObj.permissions.allow = [...s.permissionAllow];
     }
+    if (readOnly) settingsObj.permissions.deny.push(...readOnly.deny);
     // Claude 使用率の抽出（Issue #879）: worker の status line に usage-statusline.sh を仕込み、
     // rate_limits を usage ファイルへ書き出させる。script/file は **絶対パス**を渡すこと
     // （パスを誤ると daemon が値を読めない）。

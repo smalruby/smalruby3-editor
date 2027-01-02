@@ -15,7 +15,7 @@
 | 止まっている worker | worker が入力を待っているとき。「次の 1 件」より上 | `blocked-panel` |
 | 次の 1 件 | いま動けるものがあるとき。探す欄で絞っているあいだは出さない | `desk-next`（先にする理由 `desk-reason`） |
 | そのあと | 2 件目から | 見出し `desk-after-head`・列 `desk-after` |
-| 行 | ホストですること・質問・頼み・学び・そのほかの 5 種類。次の 1 件も同じ testid を持つ | `inbox-host`・`inbox-question`・`inbox-assist`・`inbox-learning`・`inbox-wait`（`data-issue`・`data-kind`。EPIC は `data-epic-phase`、答えたのに 🙋 が付いたままは `data-reminder="1"`）・題名 `inbox-wait-title`・2 行目 `inbox-wait-meta`・札 `desk-tag`・大きさの印 `desk-size` |
+| 行 | ホストですること・質問・頼み・学び・そのほかと、話したこと（`inbox-talk`）・タスクの最後にすること（`inbox-last`）。次の 1 件も同じ testid を持つ | `inbox-host`・`inbox-question`・`inbox-assist`・`inbox-learning`・`inbox-wait`（`data-issue`・`data-kind`。EPIC は `data-epic-phase`、答えたのに 🙋 が付いたままは `data-reminder="1"`）・題名 `inbox-wait-title`・2 行目 `inbox-wait-meta`・札 `desk-tag`・大きさの印 `desk-size` |
 | 画面の確認の分け | 小さなタスクの「PR を見る」と「認める」の行。分けた先（人間が先に見る / AI が確かめる / 画面の確認なし）・理由・いつ本番に出るか。AI のレビューのあとに付く。EPIC の子と、分けを始める前からある PR には出ない（[決まり](../small-pr-check.md)） | `desk-sort`（`data-sort` は `human`・`ai`・`none`） |
 | 画面を見る | 「人間が先に見る」小さなタスクの画面を、AI が撮り終えたとき。「画面が変わる。前と後を見て答える」と出て、押すと版を確かめてから[確認の画面](release-page.md)を開く。⋯ の PR には、見るまで「まだ画面を見ていません」と添える。直ったあとは「R1 を、もう一度見て答える」、全部［よい］のあとは「PR を見る」になる | `inbox-action` |
 | 前と後を見る | 「AI が確かめる」小さなタスクの画面を、AI が撮り終えたとき。行に「AI が画面を確かめた（前と後あり）」（前が撮れなければ「後だけ」）と付く。押すと[確認の画面](release-page.md)が、答える所なしで開く | `desk-sort-view` |
@@ -63,6 +63,22 @@
 ![外したものを開いたところ（スマホの幅）](../screenshots/monitor-aside-phone.png)
 ![全部を外したとき](../screenshots/monitor-aside-empty.png)
 ![止まっている worker があるとき](../screenshots/monitor-desk-blocked.png)
+
+## 話したこと
+
+「新しいアイデアを話す」で渡したもののうち、読み終わって人間が決めるのを待つものと、めやすを過ぎたものが行になる（`inbox-talk`。[talk.md](talk.md)）。
+Issue の番号がまだ無いので、「いまはやらない」の鍵は話の id を使う。外した話も、作る前の案が届くか、案のめやすを過ぎると、作業机に戻ってくる。同じ優先度・後ろで待つ数なら、番号のある行のあとに、話した順で並べる。
+
+## タスクの最後にすること
+
+用意までを autopilot がするタスク（`autopilot-task-last:`）は、用意ができるたびに人間の番になる（`inbox-last`）。1 つの Issue に 1 行で、済ませる前に次の用意ができても増えない。
+［用意できたものを見る］（`desk-last-open`）で窓（`task-last`）が開き、する人・すること・用意できたものを新しい順に見せる。
+
+![用意できたもの（人間がすること）](../screenshots/monitor-task-last-light.png)
+
+- ホストがすることなら、貼る文（`task-last-paste`）と［文をコピーする］・［渡した］。人間がすることなら［済ませた］（どちらも `task-last-done`）。
+- 押すと、見えていた回までが済みになり、Issue に記録が残る。開いているあいだにできた次の用意は残る。ゴーサイン（🙋）は変えない。
+- 「いまはやらない」で外せる。次の用意ができたら戻ってくる。
 
 ## 並べ方と、数えるもの
 
@@ -308,14 +324,14 @@ daemon につながらないときも同じ形で「いま autopilot につな�
 | 🧭 EPIC + 🙋 で、子が済んでもリリース確認へ入れない状態（In Progress / EPIC Decomposed 以外。Backlog・Icebox は除く。Release Check のまま In Progress でないものは、Backlog でもここに入る。答えても AI が動かないので［確かめる］は出さず、🙋 を残したまま Status だけを In Progress に戻してもらう）。🙋 が無くても、子が全部済んでいる（か 0 件の）ものは同じ。ただし、セッションの AI が進めている形（In Progress・AI Status 空）は AI の番 | 確かめる | Issue を見る | 一文は「Sprint Backlog / AI Status 空 のままでは、AI が先へ進めない」など。ツールチップに動き出す手順を書く |
 | モニターの質問（worker・`bin/autopilot-ask`。Status・⏳ によらない）・相談中（Discussing / 🔬 spike） | 答える | 答える | 質問の欄を開く / Issue を開く |
 | Sprint Backlog + 🙋（Issue） | 返事 | 始めてもらう | 🙋 を外す（`POST /delegate`）。AI が実装して PR を作る |
-| Sprint Backlog + 🙋（EPIC・未分解・合意ずみ） | 返事 | 分解を始めてもらう | 🙋 を外す（`POST /delegate`）。AI が sub-issue に分ける。🙋 があるあいだは AI が始めないので、「始めてよいかの返事待ち」と出す |
+| Sprint Backlog + 🙋（EPIC・未分解・合意ずみ。子が先に付いていても同じ） | 返事 | 分解を始めてもらう | 🙋 を外す（`POST /delegate`）。AI が sub-issue に分ける。🙋 があるあいだは AI が始めないので、「始めてよいかの返事待ち」と出す |
 | 🧭 EPIC で、子に Sprint Backlog + 🙋 がある（任せる前） | 返事（EPIC にまとめる） | この EPIC を AI に任せる | 子 N 件の 🙋 を外す（子ごとに `POST /delegate`）。AI が順に実装して topic にマージし、最後の確認だけ返す。子の行は重ねない |
 | 🧭 EPIC で、子が答え・確認を待つ（途中の相談） | 答える / 確かめる | 子のボタン（答える・Issue を見る など） | 子の質問の欄・Issue を開く。作業机には EPIC の行ではなく、子の行を「EPIC #N の子」の印で出す |
 | 🧭 EPIC で、子を AI が進めている（自律で進行中） | 人間の番ではない | なし | — 進み具合と「決定待ち n 件（最後にまとめて確認）」を一文に出す |
 | Awaiting Continuation | 返事 | 続きを始めてもらう | 🙋 を外す |
 | In Progress / Decomposing + 🙋（EPIC・分解案の確認待ち） | 返事 | 分解案で進める | 🙋 を外す（`POST /delegate`）。AI が分解案のとおりに sub-issue を作る。「⋯」に「📄 分解案を開く」（分解案のコメントのある Issue）。🧭 tracker に見えても分解済みとは見ない。Issues の行の札は「分解案の確認」（人間の番） |
 | 設計がまだの EPIC と、まだ始めていないその子 | 人間の番ではない | なし | 始めるボタンを出さない（[設計がまだの EPIC は始めない](desk-delegate.md#設計がまだの-epic-は始めない)） |
-| Backlog + 🙋（EPIC・未分解・合意ずみ） | 分解を始めるか決める | 分解を始めてもらう | Sprint Backlog へ動かす（`POST /delegate`）。札は「分解待ち」（人間の番ではない。人間が時機を決めるまで寝かせておく） |
+| Backlog + 🙋（EPIC・未分解・合意ずみ。子が先に付いていても同じ） | 分解を始めるか決める | 分解を始めてもらう | Sprint Backlog へ動かす（`POST /delegate`）。札は「分解待ち」（人間の番ではない。人間が時機を決めるまで寝かせておく） |
 | Kind=Task + 🙋（どの Status でも） | 返事（始めてよいか）/ 答える（案・質問）/ 確かめる（始められない） | Issue を開く | Issue を開く。Bot のコメントを読み、質問があればコメントで答え、よければ GitHub で 🙋 を外す（やめるなら閉じる）。行に AI に渡すボタンは出さない |
 | Backlog + 🙋（Issue） | 人間の作業 | Issue を開く | Issue を開く（閉じない）。済んだら GitHub で閉じる。AI に渡すなら ⋯ の「AI に始めてもらう」（行の中で確かめる） |
 | Backlog・🙋 なし（Issue。triage が「いまは進めない」と置いた） | 人間の番ではない（たたんだ「AI に始めてもらえる（Backlog）」） | AI に始めてもらう | Sprint Backlog へ動かす（`POST /delegate`）。AI が実装して PR を作る。件数には入れない |
@@ -331,11 +347,15 @@ daemon につながらないときも同じ形で「いま autopilot につな�
 分解済みの EPIC は、Blocked のまま 🙋 を外しても AI が動かない（`phaseForItem` が null）。行のツールチップには、そのとおりにすれば動き出す手順を書く。
 止まったときに autopilot が Issue に書くコメントも、同じ手順を書く（文はどちらも `restartSteps` が作る）。
 
-🙋 だけを外しても、番は消えない。人間の番のまま「止まったまま。🙋 を外すだけでは動かない」と出し、ツールチップには残りの手順（Status の戻し方）だけを書く
+分解の途中で止まった EPIC（🧭 なし）は、子があっても、🙋 を外すだけで AI が分解をやり直す（`epicCut`）。もうある子は残し、足りない子だけを作る。
+下の表の 1 行目だけが、この形。ほかの行は 🧭 の付いた EPIC。
+
+🧭 の付いた EPIC は、🙋 だけを外しても、番が消えない。人間の番のまま「止まったまま。🙋 を外すだけでは動かない」と出し、ツールチップには残りの手順（Status の戻し方）だけを書く
 （AI が動けないかは `epicHalted` が見分ける）。「いまはやらない」に外してあれば、🙋 を外しても外したまま。
 
 | 止まったときの AI Status | 手順（理由を直したあと） | そのあと |
 |---|---|---|
+| 分解の途中（Decomposing・Awaiting Continuation）で、🧭 が付いていない | 🙋 を外す。設計がまだなら、先に受け入れ基準を合意して「合意:」の行を書く | AI が分解をやり直す |
 | Release Check と、子が全部済んだ Awaiting Continuation | Status を In Progress に戻して 🙋 を外す | AI がリリース確認を続ける |
 | EPIC Decomposed | 同じ | 残りの子を AI が進め、全部済むとリリース確認を始める |
 | そのほか（分解の途中・子が残る Awaiting Continuation など） | Status を In Progress、AI Status を EPIC Decomposed にして 🙋 を外す。分解の途中で止まったものは、先に子がそろっているかを見る（分解済みにすると、残りの子は作られない） | 同じ |
