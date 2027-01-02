@@ -6,16 +6,25 @@ const work = (...opcodes) => ({
 });
 
 describe('noticesOf', () => {
-    const WORKING = ['pen', 'music', 'text2speech', 'translate', 'makeymakey', 'smalrubyRuby', 'smalrubyConsole'];
+    const WORKING = [
+        'pen',
+        'music',
+        'text2speech',
+        'translate',
+        'makeymakey',
+        'meshV2',
+        'smalrubyRuby',
+        'smalrubyConsole',
+    ];
 
     // 拡張機能を足した人が、スマホで動くかを決め忘れないように、全部を見る
     test.each(Object.keys(EXTENSION_CHUNKS))('knows whether %s works on a phone', (id) => {
-        const expected = WORKING.includes(id) ? [] : [id === 'meshV2' ? 'mesh' : 'unsupported'];
+        const expected = WORKING.includes(id) ? [] : ['unsupported'];
         expect(noticesOf(work(`${id}_x`))).toEqual(expected);
     });
 
-    test('tells both for a work with the mesh and the camera, and the old mesh too', () => {
-        expect(noticesOf(work('mesh_x', 'videoSensing_x'))).toEqual(['unsupported', 'mesh']);
+    test('tells only what does not work for a work with the mesh and the camera', () => {
+        expect(noticesOf(work('mesh_x', 'videoSensing_x'))).toEqual(['unsupported']);
     });
 
     test('tells that the microphone does not work', () => {

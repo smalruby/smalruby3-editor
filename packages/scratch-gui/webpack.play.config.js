@@ -10,6 +10,19 @@ const { PlaySizeLimitPlugin } = require('./scripts/play-size-limit.cjs');
 
 const PLAY_DIR = path.resolve(__dirname, 'src/play');
 
+// メッシュの拡張機能が読む設定（値の意味は webpack.config.js と同じ）。
+// 足りないと、プレビューでもスマホだけが本番のメッシュにつながる（phone-mesh.test.js が見張る）
+const MESH_SETTINGS = [
+    'MESH_GRAPHQL_ENDPOINT',
+    'MESH_API_KEY',
+    'MESH_AWS_REGION',
+    'MESH_DATA_UPDATE_INTERVAL_MS',
+    'MESH_EVENT_BATCH_INTERVAL_MS',
+    'MESH_PERIODIC_DATA_SYNC_INTERVAL_MS',
+    'MESH_NETWORK_FILTER',
+    'MESH_BOOST',
+];
+
 /**
  * VM が同期で読む拡張機能を、このページだけ extension-stub.js に差しかえる（理由は src/play/extension-registry.js）。
  * @returns {object} webpack の plugin。
@@ -90,6 +103,9 @@ module.exports = ({ outputPath, hashed }) => {
                 'process.env.CLASSROOM_API_ENDPOINT': JSON.stringify(process.env.CLASSROOM_API_ENDPOINT || ''),
                 'process.env.SCRATCH_API_PROXY_ENDPOINT': JSON.stringify(
                     process.env.SCRATCH_API_PROXY_ENDPOINT || 'https://api.smalruby.app',
+                ),
+                ...Object.fromEntries(
+                    MESH_SETTINGS.map((name) => [`process.env.${name}`, JSON.stringify(process.env[name] || '')]),
                 ),
             }),
         )

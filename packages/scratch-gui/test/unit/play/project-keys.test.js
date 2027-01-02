@@ -105,6 +105,14 @@ describe('keyPadOf', () => {
         expect(pad.right).toHaveLength(10);
     });
 
+    test('keeps the left free for the mesh, and gives the keyboard instead', () => {
+        const letters = [...'ABCDEFGHIJKL'];
+        const pad = keyPadOf({ keys: letters, unknown: false }, { keepsLeft: true });
+        expect(pad).toEqual({ arrows: [], left: [], right: [], keyboard: true });
+        const few = { keys: ['A', 'left arrow'], unknown: false };
+        expect(keyPadOf(few, { keepsLeft: true })).toEqual(keyPadOf(few));
+    });
+
     test('gives the keyboard when the letters do not fit', () => {
         const pad = keyPadOf({ keys: ['up arrow', 'space', ...'ABCDEFGHI'], unknown: false });
         expect(pad).toEqual({ arrows: ['up arrow'], left: [], right: ['space'], keyboard: true });
