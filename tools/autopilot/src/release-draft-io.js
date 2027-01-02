@@ -89,12 +89,17 @@ function draftOnce(ctx, body) {
     }
     const stale = Boolean(was && was.round !== p.round);
     let next;
+    let kept = [];
     if (stale) {
         // 古い回の画面で書いた言葉。番号が合わないので、気づきの欄に移す
         const words = Object.values(p.results).filter((r) => r.verdict !== 'ok').map(d.wordsOf).filter(Boolean)
             .concat([p.comment, p.notYet].filter((t) => t && t.trim()).map((t) => t.trim())).filter((t) => !was.comment.includes(t));
         next = words.length ? { ...was, comment: [was.comment, ...words].filter(Boolean).join('\n'), updatedAt: now } : was;
-    } else next = d.settleDraft(d.applyPatch(was, d.withoutLong(p), { now, shut: !turn.open }), turn.at);
+    } else {
+        const n = d.newerOnly(was, d.withoutLong(p), now);
+        kept = n.kept;
+        next = { ...d.settleDraft(d.applyPatch(was, n.patch, { now, shut: !turn.open }), turn.at), times: n.times };
+    }
     try { putDraft(ctx, p.issue, next); } catch (e) {
         ctx.log(`#${p.issue}: release draft not saved: ${e.message}`);
         return { status: 500, body: { error: 'draft not saved', issue: p.issue, message: '書きかけを保存できませんでした。窓を閉じずに、もう一度書いてください。' } };
@@ -106,7 +111,7 @@ function draftOnce(ctx, body) {
     if (p.long.length) {
         return { status: 400, body: { error: 'too long to keep', code: 'too-long', notNow: true, issue: p.issue, long: [...new Set(p.long.map((x) => x.id))], message: d.longText(p.long), turn } };
     }
-    return { status: 200, body: { ok: true, issue: p.issue, turn } };
+    return { status: 200, body: { ok: true, issue: p.issue, turn, ...(kept.length ? { kept } : {}) } };
 }
 
 /** 板を読み直したあとに呼ぶ。AI の番に変わったあとに選んだ答えを消し、閉じて 30 日たった書きかけを片づける。読めなかったときは何もしない */

@@ -23,7 +23,7 @@ const ASSIST_HERE = [...ASSIST, 'steps', 'verify'];
 /** 書きこみの口の返事 */
 const RESULT = [
     'ok', 'issue', 'round', 'action', 'ng', 'saved', 'proceed', 'answered', 'total', 'released', 'held', 'recheck', 'unchanged', 'turn', 'code', 'message',
-    'notNow', 'answers', 'version', 'change', 'lacking', 'long', 'error', 'delivered',
+    'notNow', 'answers', 'version', 'change', 'lacking', 'long', 'error', 'delivered', 'kept',
 ];
 
 const isMap = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
@@ -61,9 +61,9 @@ const DOORS = Object.freeze({
     'POST /answer': { kind: 'result', data: ['issue', 'answers', 'proceed', 'round', 'id'], notHost: true },
     'GET /release-check/page': { kind: 'page', query: ['issue', 'theme'] },
     'GET /release-check/shot': { kind: 'picture', query: ['issue', 'round', 'version', 'file', 'kind'] },
-    'POST /release-check/draft': { kind: 'result', data: ['issue', 'round', 'results', 'decisions', 'comment', 'notYet', 'event', 'from', 'current'] },
+    'POST /release-check/draft': { kind: 'result', data: ['issue', 'round', 'results', 'decisions', 'comment', 'notYet', 'event', 'from', 'current', 'ages'] },
     // 確認の画面からの送り方だけ。results・source をじかに書く送り方（セッションの AI 用）は通さない
-    'POST /release-check/review': { kind: 'result', data: ['issue', 'round', 'seen', 'resume', 'notYet'] },
+    'POST /release-check/review': { kind: 'result', data: ['issue', 'round', 'seen', 'resume', 'notYet', 'id', 'late'] },
 });
 
 const only = (v, keys) => Object.keys(v).every((k) => keys.includes(k));

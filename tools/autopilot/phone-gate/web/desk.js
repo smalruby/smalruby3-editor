@@ -64,7 +64,7 @@ async function askMonitor(door, more, use) {
         out = { state: 'off' };
     }
     if (out.state === 'unknown') { // 忘れさせた・期限が切れた
-        if (out.wipe) keepWipe();
+        if (out.wipe) wipeKept();
         show('unknown');
     }
     return out;
@@ -88,6 +88,7 @@ async function readBoard(use) {
     else if (relViewIssue == null) tellOffline();
     if (!ok) { pressed.clear(); return ok; }
     await settleAnswers();
+    await settleLooks();
     if (deskOn && deskScreen === 'list') drawList(online);
     return ok;
 }
@@ -121,7 +122,7 @@ function drawList(connected) {
             const row = make('div', 'turn');
             const words = make('div');
             words.append(make('strong', '', `#${k.issue}　${k.title}`), make('small', 'clip', k.words));
-            row.append(words, button('', '見る', () => openAsk(k.issue)));
+            row.append(words, button('', '見る', () => (k.look ? openLook(k.issue) : openAsk(k.issue))));
             list.append(row);
         }
         out.push(list);
@@ -198,7 +199,8 @@ function keptKind(d) {
     if (['confirm', 'elsewhere', 'gone'].includes(step)) return step;
     return d.pending ? 'wait' : d.why ? 'failed' : null;
 }
-const keptRows = () => keepAll('answer').map((d) => ({ issue: d.issue, title: KEPT_TITLES[keptKind(d)], words: draftWords(d).join(' / ') })).filter((k) => k.title);
+const keptRows = () => keepAll('answer').map((d) => ({ issue: d.issue, title: KEPT_TITLES[keptKind(d)], words: d.why || draftWords(d).join(' / ') })).filter((k) => k.title)
+    .concat(keepAll('look').map((k) => ({ issue: k.issue, look: true, title: LOOK_TITLES[lookKind(k)], words: k.why || lookWords(k).join(' / ') })));
 
 /** 書きかけを Mac のモニターにも写す。Mac のほうが新しければ、そちらを受け取る */
 async function saveAnswers(issue, use = 'act') {
@@ -462,6 +464,9 @@ let viewLoad = 0;
 let viewPage = null; // 枠に渡すもの
 async function loadReleaseView(issue, byHand = false) {
     const mine = ++viewLoad;
+    const kept = keepGet('look', issue);
+    if (kept && kept.patch && !relDrafts[issue]) relDrafts[issue] = kept.patch; // 中の画面が開くと、戻して保存する
+    if (kept && kept.why && byHand) putLook(issue, { ...kept, why: '' });
     viewPage = null;
     $('relviewframe').src = '/view-frame.html';
     const out = await askMonitor('GET /release-check/page', { query: { issue: String(issue) } }, byHand ? 'act' : 'auto');
@@ -489,12 +494,113 @@ async function runOp(o) {
     const key = `${o.op} ${o.issue}`;
     if (!WRITES[o.op] || busyOps.has(key)) return;
     busyOps.add(key);
-    const out = await askMonitor(WRITES[o.op], { data: o.body }, 'act');
+    const out = await askMonitor(WRITES[o.op], { data: o.body }, autoLook === o.issue ? 'auto' : 'act');
     busyOps.delete(key);
+    if (out.state === 'unknown') return; // 残してある分は keep.js にある。忘れさせたあとに、もう一度残さない
     const body = out.data || {};
     if (out.state === 'ok' && out.status < 400) { if (o.onOk) o.onOk(body); return; }
     const status = out.state === 'ok' ? out.status : out.state === 'not-allowed' ? 403 : 0;
     if (o.onErr) o.onErr({ status, body, message: body.message || body.error || 'スマホからは送れません。' });
+}
+
+// ---- 確認の画面の書きかけと答えを、このスマホに残す（#6129）。窓（RELEASE_VIEW_CORE）が呼ぶ ----
+// 1 件: {issue, round, patch: まだ写していない変更, send: 押したが届いたと分からない答え, id, at, ask: 送ってよいかを聞く, why: 断られた訳}
+let autoLook = null; // 自動で送り直している Issue
+const lookWrote = new Map(); // 最後に選んだ・書いた時刻
+const LOOK_TITLES = { confirm: '送ってよいですか', wait: 'まだ送れていません', failed: '送れませんでした', draft: '書きかけの確認があります' };
+const lookKind = (k) => (k.send ? (k.ask ? 'confirm' : 'wait') : k.why ? 'failed' : 'draft');
+const lookWords = (k) => {
+    const s = (k.send && k.send.seen) || k.patch || {};
+    return [...Object.values(s.results || {}), ...Object.values(s.decisions || {})].flatMap((x) => [x.alternative, x.note]).concat(s.comment, k.send && k.send.notYet ? k.send.notYet.reason : s.notYet)
+        .map((t) => String(t || '').trim()).filter(Boolean);
+};
+function wipeKept() {
+    keepWipe();
+    relDrafts = {};
+}
+function putLook(issue, k) {
+    if (k.patch || k.send || k.why) keepPut('look', issue, k);
+    else keepDrop('look', issue);
+}
+/** 変更を残す・写せた分を消す。観点の題は、画面の中身なので残さない。written は、いま書いた変更（送る予定は取り消す） */
+function keepRelease(issue, written) {
+    if (!deskOn) return;
+    const p = relDrafts[issue];
+    const bare = (m) => Object.fromEntries(Object.entries(m || {}).map(([id, { title, ...x }]) => [id, x]));
+    const patch = p && Object.keys(p.wrote || {}).length ? { round: p.round, results: bare(p.results), decisions: bare(p.decisions), wrote: p.wrote, ...(p.comment == null ? {} : { comment: p.comment }), ...(p.notYet == null ? {} : { notYet: p.notYet }) } : null;
+    const k = keepGet('look', issue) || {};
+    const wrote = written && ['results', 'decisions', 'comment', 'notYet'].some((x) => written[x] != null);
+    if (wrote) lookWrote.set(issue, Date.now());
+    putLook(issue, { ...k, ...(wrote ? { send: null, ask: false, why: '' } : {}), round: patch ? patch.round : k.round, patch });
+}
+/** 送る前に残す。同じ中身の送り直しは、同じ番号にする */
+function releaseBody(issue, body) {
+    if (body.resume) return body;
+    const k = keepGet('look', issue) || {};
+    const again = Boolean(k.send) && JSON.stringify(k.send) === JSON.stringify(body);
+    const next = { ...k, round: body.round, send: body, id: again ? k.id : newId(), at: again ? k.at : lookWrote.get(issue) || Date.now(), why: '' };
+    putLook(issue, next);
+    const age = Date.now() - next.at;
+    return { ...body, id: next.id, ...(autoLook === issue && (age > ASK_AGAIN_MS || age < 0) ? { late: true } : {}) };
+}
+/** 送った結果。届いたと分かるまで残す。@returns {string} 中の画面に出す文（無ければ、いつもの文） */
+function releaseOutcome(issue, body, e) {
+    const k = keepGet('look', issue);
+    if (!deskOn || !k || !k.send || k.id !== body.id) return '';
+    const code = e && e.body && e.body.code;
+    if (e && !e.status) return 'まだ送れていません。答えは、このスマホに残っています。つながると、送ります。';
+    if (code === 'in-flight') return '';
+    if (code === 'late') putLook(issue, { ...k, ask: true });
+    else putLook(issue, { ...k, send: null, ask: false, why: e ? e.message || '送れませんでした。' : '' });
+    return '';
+}
+async function sendKeptLook(k) {
+    if (k.patch && !relDrafts[k.issue]) relDrafts[k.issue] = k.patch;
+    const { round, seen, notYet } = k.send;
+    await (notYet ? sendNotYet(k.issue, { round, ...notYet }) : sendReleaseView(k.issue, { type: 'autopilot:send', round, seen }));
+}
+async function settleLooks() {
+    for (const k of keepAll('look')) {
+        if (!deskOn) return;
+        if (!k.send || relSending) continue;
+        if ((lastBoard.deliveredAnswers || []).some((x) => x.issue === k.issue && x.ids.includes(k.id))) {
+            putLook(k.issue, { ...k, send: null, ask: false });
+            if (relViewIssue === k.issue) loadReleaseView(k.issue);
+            continue;
+        }
+        const byHand = pressed.delete(k.issue);
+        if (k.ask && !byHand) continue;
+        autoLook = byHand ? null : k.issue;
+        await sendKeptLook(k);
+        autoLook = null;
+    }
+    if (deskOn && deskScreen === 'look') drawLook(lookShown);
+}
+let lookShown = null;
+function openLook(issue) {
+    const k = keepGet('look', issue);
+    if (!k || !k.send) { openReleaseView(issue); return; }
+    drawLook(issue);
+    toTop();
+}
+function drawLook(issue) {
+    const k = keepGet('look', issue);
+    if (!k || (!k.send && !k.why)) { drawDone(issue, {}); return; }
+    deskScreen = 'look';
+    lookShown = issue;
+    say(`#${issue}`, online);
+    const kind = lookKind(k);
+    const note = make('p', 'note warn', { confirm: `${clock(k.at)} に書いた答えが、まだ送れていません。送ってよいですか。`, wait: 'まだ送れていません。答えは、このスマホに残っています。', failed: k.why }[kind]);
+    note.setAttribute('role', 'status');
+    const resend = async () => { pressed.add(issue); await refresh('act'); pressed.delete(issue); };
+    const back = () => { putLook(issue, { ...k, send: null, ask: false }); openReleaseView(issue); };
+    const acts = make('div', 'actions');
+    if (kind === 'confirm') acts.append(button('main', '送る', resend), button('', 'いいえ', back));
+    else if (kind === 'wait') acts.append(button('main', 'つなぎ直して送る', resend), linkTo('btn', 'GitHub で答える', $('github').href), button('', '書き直す', back));
+    else acts.append(button('main', '画面を開く', () => openReleaseView(issue)));
+    const card = make('section', 'pt');
+    card.append(make('h2', '', '画面の確かめの答え'), ...lookWords(k).map((t) => make('p', 'sub words', t)), acts);
+    $('desk').replaceChildren(note, card, button('wide', '番の一覧へ', openList));
 }
 // Approve とマージは、GitHub へのリンクだけを出す（J6）
 const askMergeCheck = async (issue) => phoneMergeLink(findItem(issue));

@@ -7,6 +7,7 @@
  * 形: `{ round, results: {R1: {verdict, note, marks?, unverified?, resolved?, title, at}}, decisions: {D1: {choice, alternative, note, title, at}}, comment, events, updatedAt }`。
  * `marks` は絵に付けた印（release-marks.js）。言葉と同じに扱い、選んだ答えが消えても残す。
  * `wordsFrom` は、その言葉を書いた版（版が変わって答えを戻したものだけ。書き直すと消える）、`sig` は答えたときの観点の文の印（#6078）。
+ * `times` は欄（R1・D1・comment・notYet）ごとの、最後に書いた時刻。2 つの画面で違えば新しいほうを残す（#6129・D27）。
  * `at` は答えを選んだ時刻（daemon の時計）。AI の番に変わったあとに選んだ答えを見分けるために持つ。
  * I/O・時計を持ち込まない。
  */
@@ -63,12 +64,15 @@ function cleanPatch(body, now) {
         measure(id, r.alternative, MAX_ALTERNATIVE, { alternative: true });
         decisions[id] = { choice: r.choice || null, alternative: text(r.alternative), note: text(r.note), title: text(r.title) };
     }
+    // 欄ごとの「書いてから何ミリ秒か」。端末の時計は信じない
+    const ages = b.ages == null ? {} : b.ages;
+    if (!isMap(ages) || !Object.entries(ages).every(([id, v]) => /^(?:[RD]\d{1,4}|comment|notYet)$/.test(id) && Number.isFinite(v) && v >= 0)) return no('ages are malformed');
     measure('comment', b.comment, MAX_COMMENT);
     measure('notYet', b.notYet, MAX_NOTE);
     if (b.event != null && !['open', 'close', 'away'].includes(b.event)) return no('event must be open, close or away');
     if (b.event === 'away' && !(Number.isFinite(b.from) && b.from > 0 && b.from < now)) return no('away needs from');
     const event = b.event ? { type: b.event, ...(b.event === 'away' ? { from: b.from } : {}) } : null;
-    return { ok: true, issue: b.issue, round: b.round, results, decisions, comment: b.comment == null ? null : b.comment, ...(b.notYet == null ? {} : { notYet: b.notYet }), event, long };
+    return { ok: true, issue: b.issue, round: b.round, results, decisions, comment: b.comment == null ? null : b.comment, ...(b.notYet == null ? {} : { notYet: b.notYet }), event, long, ages };
 }
 
 /** 長すぎる欄を除いた変更。1 つが長すぎるだけで、ほかの観点の答えまで保存できなくならないようにする */
@@ -99,6 +103,38 @@ function withEvent(events, ev, now) {
     return add(ev.type === 'close' ? { type: 'pause' } : { type: 'away', from: ev.from });
 }
 
+/** 同じ答えか（題・選んだ時刻・版の印は比べない） */
+const sameField = (a, b) => JSON.stringify([a.verdict || a.choice || null, text(a.note), text(a.alternative), a.marks || [], Boolean(a.unverified), Boolean(a.resolved)])
+    === JSON.stringify([b.verdict || b.choice || null, text(b.note), text(b.alternative), b.marks || [], Boolean(b.unverified), Boolean(b.resolved)]);
+
+/**
+ * 置き場のほうが新しい欄を、変更から除く（#6129・D27）。
+ * @param {object|null} draft
+ * @param {object} patch {@link cleanPatch}
+ * @param {number} now
+ * @returns {{patch:object, kept:string[], times:object}} kept は、中身が違ったので受けなかった欄
+ */
+function newerOnly(draft, patch, now) {
+    const times = { ...((draft && draft.times) || {}) };
+    const kept = [];
+    const wins = (id, was, next, same) => {
+        const at = Math.max(0, now - ((patch.ages || {})[id] || 0));
+        if (was != null && times[id] > at) {
+            if (!same(was, next)) kept.push(id);
+            return false;
+        }
+        times[id] = at;
+        return true;
+    };
+    const only = (next, was) => Object.fromEntries(Object.entries(next).filter(([id, r]) => wins(id, was[id], r, sameField)));
+    const d = draft || { results: {}, decisions: {} };
+    const { comment, notYet, ...rest } = patch;
+    const eq = (a, b) => a === b;
+    const out = { ...rest, results: only(patch.results, d.results), decisions: only(patch.decisions, d.decisions),
+        comment: comment != null && wins('comment', d.comment, comment, eq) ? comment : null, ...(notYet != null && wins('notYet', d.notYet, notYet, eq) ? { notYet } : {}) };
+    return { patch: out, kept, times };
+}
+
 /**
  * 変更を重ねる。届いた観点だけを置きかえるので、ほかの画面で書いた観点は消えない。
  * @param {object|null} draft
@@ -112,10 +148,11 @@ function applyPatch(draft, patch, { now, shut }) {
         const out = { ...prev };
         for (const [id, r] of Object.entries(next)) {
             const was = out[id];
+            const title = r.title || (was && was.title) || ''; // スマホに残した書きかけには、題が無い
             // 書き直した言葉は、いまの版で書いたもの
             const from = was && was.wordsFrom && was.note === r.note ? { wordsFrom: was.wordsFrom } : { wordsFrom: undefined };
-            if (shut) out[id] = { ...(was || { ...r, [key]: null, at: now }), note: r.note, marks: r.marks, ...from, ...(was ? {} : { unverified: undefined, resolved: undefined }) };
-            else out[id] = { ...r, ...from, at: was && was[key] === r[key] && Boolean(was.unverified) === Boolean(r.unverified) ? was.at : now };
+            if (shut) out[id] = { ...(was || { ...r, title, [key]: null, at: now }), note: r.note, marks: r.marks, ...from, ...(was ? {} : { unverified: undefined, resolved: undefined }) };
+            else out[id] = { ...r, title, ...from, at: was && was[key] === r[key] && Boolean(was.unverified) === Boolean(r.unverified) ? was.at : now };
         }
         return out;
     };
@@ -199,7 +236,7 @@ function carryDraft(draft, data, { answered }) {
     // 前の回の［まだ出さない］に書きかけた理由。新しい回では、その欄が無い
     if (!sameRound && text(draft.notYet).trim()) comment.push(draft.notYet.trim());
     if (sameRound && JSON.stringify([results, decisions]) === JSON.stringify([draft.results, draft.decisions])) return draft;
-    return { ...withNotYet(draft, sameRound ? draft.notYet : '', true), round: data.round, results, decisions, comment: comment.filter((s) => s && s.trim()).join('\n'), events: sameRound ? draft.events : [] };
+    return { ...withNotYet(draft, sameRound ? draft.notYet : '', true), round: data.round, results, decisions, comment: comment.filter((s) => s && s.trim()).join('\n'), events: sameRound ? draft.events : [], ...(draft.times ? { times: {} } : {}) };
 }
 
 const marksOf = (r) => (r && Array.isArray(r.marks) ? r.marks : []);
@@ -335,5 +372,5 @@ function pruneDrafts(drafts, items, now) {
 
 module.exports = {
     withNotYet, leftoverText, withoutLong, longText,
-    MAX_DRAFT_TEXT, SEND_MAX, cleanPatch, applyPatch, settleDraft, resetPoints, carryDraft, visibleAnswers, sameAnswers, answersToSend, lacking, missingPoints, lackingText, tooLongText, dropSent, pruneDrafts, wordsOf,
+    MAX_DRAFT_TEXT, SEND_MAX, cleanPatch, applyPatch, newerOnly, settleDraft, resetPoints, carryDraft, visibleAnswers, sameAnswers, answersToSend, lacking, missingPoints, lackingText, tooLongText, dropSent, pruneDrafts, wordsOf,
 };

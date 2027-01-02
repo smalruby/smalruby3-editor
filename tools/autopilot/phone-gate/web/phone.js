@@ -97,7 +97,7 @@ async function check(use) {
     if (out.state !== 'known' && !SCREENS[out.state]) out = { state: 'off' }; // Mac の側の失敗を「覚えていない」と言わない
     if (mine !== turn) return; // あとから始めた確かめがあれば、古い返事は使わない
     if (out.state !== 'off') unread = '';
-    if (out.wipe) keepWipe(); // Mac で忘れさせた（D29）
+    if (out.wipe) wipeKept(); // Mac で忘れさせた（D29）
     if (out.state === 'waiting') {
         waiting = true;
         firstTime = true;

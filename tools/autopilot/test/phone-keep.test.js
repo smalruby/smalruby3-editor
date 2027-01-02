@@ -335,3 +335,131 @@ test('自動の送り直しは、人間が使ったことにしない（D32）�
     assert.equal(limitsFrom({ askAgainMinutes: -1 }).askAgainMs, 10 * MIN);
     assert.match(sharedScript(limitsFrom({ askAgainMinutes: 3 })), /const ASK_AGAIN_MS = 180000;/);
 });
+
+// ---- 確認の画面（#6006）の答え ----
+/** 確認の受け口のまね。書きかけ・答えの決まりそのものは release-once.test.js が本物の受け口で見る */
+function lookMonitor(clock) {
+    const m = monitor(clock);
+    m.store.take(5);
+    const ask = m.send;
+    Object.assign(m, { drafts: [], reviews: [], kept: null, refuse: null });
+    const post = async (body) => {
+        if (m.refuse) return { status: 409, body: { code: m.refuse, message: `断り: ${m.refuse}`, notNow: true } };
+        if (body.late) return { status: 409, body: { code: 'late', message: '時間がたった答えです', notNow: true } };
+        if (!m.reviews.some((x) => x.id === body.id)) { m.reviews.push(body); m.store.markDelivered(7, `look:${body.round}`, body.id); }
+        return { status: 200, body: { ok: true, issue: 7, turn: { key: 'reading', open: false } } };
+    };
+    m.send = async (body) => {
+        if (!body.door.includes('release-check')) return ask(body);
+        m.doors.push([body.door, body.use]);
+        if (!m.up) throw new Error('offline');
+        const want = planDoor(JSON.parse(JSON.stringify(body)));
+        assert.ok(want.ok, `通さない口・項目: ${JSON.stringify(body)}`);
+        if (want.door.endsWith('/page?issue=7') || want.door === 'GET /release-check/page') return { state: 'ok', status: 200, data: { html: '' } };
+        const r = want.door === 'POST /release-check/draft' ? (m.drafts.push(want.data), { status: 200, body: { ok: true, ...(m.kept ? { kept: m.kept } : {}) } }) : await post(want.data);
+        if (m.loseReply) throw new Error('lost');
+        return { state: 'ok', ...shapeReply(want.door, { status: r.status, type: 'application/json', body: Buffer.from(JSON.stringify(r.body)) }) };
+    };
+    return m;
+}
+const SEEN = { results: { R1: { verdict: 'ng', note: '鳴らない' } }, decisions: {}, comment: '' };
+async function look() {
+    const clock = { now: START };
+    const mon = lookMonitor(clock);
+    const p = open(mon, clock);
+    await p.run('enterDesk()');
+    await p.run('openReleaseView(7)');
+    const tell = (m) => p.run(`releaseViewMessage({ source: document.getElementById('relviewframe').contentWindow, data: ${JSON.stringify(m)} })`);
+    await tell({ type: 'autopilot:ready', round: 5, turn: { key: 'answer', open: true, tone: 'human' } });
+    return { clock, mon, p, tell, draft: () => tell({ type: 'autopilot:draft', patch: { round: 5, results: { R1: { verdict: 'ng', note: '鳴らない', title: '音が鳴る' } } } }),
+        press: () => tell({ type: 'autopilot:send', round: 5, seen: SEEN }) };
+}
+
+test('J7: 確認の画面の書きかけも、切れたら残り、開き直すと戻って Mac にも写る。観点の題は残さない', async () => {
+    const { clock, mon, p, draft } = await look();
+    mon.up = false;
+    await draft();
+    await p.later();
+    const saved = JSON.stringify([...p.local.map]);
+    assert.ok(saved.includes('鳴らない') && !saved.includes('音が鳴る'), saved);
+    mon.up = true;
+    clock.now += 5000;
+    const again = open(mon, clock, p.local);
+    await again.run('enterDesk()');
+    assert.match(again.text(), /書きかけの確認があります/);
+    await again.press('見る');
+    await again.run("releaseViewMessage({ source: document.getElementById('relviewframe').contentWindow, data: { type: 'autopilot:ready', round: 5, turn: { key: 'answer', open: true } } })");
+    const last = mon.drafts[mon.drafts.length - 1];
+    assert.deepEqual([last.results.R1.note, last.ages.R1], ['鳴らない', 5000]);
+    assert.equal(p.local.map.size, 0);
+});
+
+test('J8: 確認の答えも、切れたまま押すと、つながったときに自動で 1 回だけ届く。返事だけが戻らなくても 2 回は届かない', async () => {
+    for (const lost of ['up', 'loseReply']) {
+        const { mon, p, draft, press } = await look();
+        await draft();
+        await p.later();
+        mon[lost] = lost !== 'up';
+        await press();
+        assert.equal(p.local.map.size, 1);
+        mon[lost] = lost === 'up';
+        mon.doors.length = 0;
+        for (let i = 0; i < 3; i++) await p.poll();
+        assert.equal(mon.reviews.length, 1, lost);
+        assert.equal(p.local.map.size, 0);
+        assert.ok(mon.doors.filter(([d]) => d.startsWith('POST')).every(([, use]) => use === 'auto'), '人間が使ったことにしない');
+    }
+});
+
+test('D22〜D25: 確認の答えも、10 分を超えたら聞く。断られたら、訳を出して送り直さない', async () => {
+    const late = await look();
+    late.mon.up = false;
+    await late.press();
+    await late.p.run('closeReleaseView(); openList()');
+    late.clock.now += 11 * MIN;
+    late.mon.up = true;
+    for (let i = 0; i < 3; i++) await late.p.poll();
+    assert.equal(late.mon.reviews.length, 0);
+    assert.match(late.p.text(), /送ってよいですか/);
+    await late.p.press('見る');
+    assert.ok(late.p.text().includes('鳴らない'));
+    await late.p.press('送る');
+    assert.equal(late.mon.reviews.length, 1);
+    assert.match(late.p.text(), /答えを受け取りました/);
+
+    const no = await look();
+    no.mon.up = false;
+    await no.press();
+    await no.p.run('closeReleaseView(); openList()');
+    no.mon.up = true;
+    no.mon.refuse = 'stale-round';
+    for (let i = 0; i < 3; i++) await no.p.poll();
+    assert.match(no.p.text(), /断り: stale-round/);
+    assert.equal(no.mon.doors.filter(([d]) => d === 'POST /release-check/review').length, 2);
+});
+
+test('D24: 確認の答えの［いいえ］は、送らずに書きかけへ戻し、もう聞かない', async () => {
+    const { clock, mon, p, press } = await look();
+    mon.up = false;
+    await press();
+    await p.run('closeReleaseView(); openList()');
+    clock.now += 11 * MIN;
+    mon.up = true;
+    await p.poll();
+    await p.press('見る');
+    await p.press('いいえ');
+    await p.run('closeReleaseView(); openList()');
+    for (let i = 0; i < 3; i++) await p.poll();
+    assert.equal(mon.reviews.length, 0);
+    assert.ok(!p.text().includes('送ってよいですか'));
+});
+
+test('D27: 確認の書きかけで、ほかの画面のほうが新しければ、画面を読み直して見せる', async () => {
+    const { mon, p, draft } = await look();
+    mon.kept = ['R1'];
+    const pages = () => mon.doors.filter(([d]) => d === 'GET /release-check/page').length;
+    const before = pages();
+    await draft();
+    await p.later();
+    assert.equal(pages(), before + 1);
+});
