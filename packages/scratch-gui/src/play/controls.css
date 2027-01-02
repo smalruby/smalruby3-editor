@@ -257,8 +257,10 @@
 .mesh-connect {
     width: 104px;
     height: 54px;
-    margin-top: 10px;
-    padding: 0 4px;
+    margin-top: 24px;
+
+    /* 1 行に 4 文字。「もう一度」と「つなぐ」で折り返す */
+    padding: 0 20px;
     border: none;
     border-radius: 8px;
     background: $looks-secondary;
@@ -267,8 +269,6 @@
     font-size: 14px;
     font-weight: bold;
     line-height: 1.3;
-    text-wrap: balance;
-    word-break: auto-phrase;
     cursor: pointer;
 }
 
