@@ -10,7 +10,7 @@
  * 案は、確かめた版（全部 OK の結果の目印の head）が書いたときと同じあいだだけ見せる（D24・D32）。
  * release-check.js の段の決め方がこの部品を読むので、release-check.js は使う所で読む。I/O・時計を持ち込まない。
  */
-const { isAutopilotMarkerComment } = require('./phases');
+const { isAutopilotMarkerComment, escapeMarkers } = require('./phases');
 const { shortVersion, sameVersion } = require('./release-version');
 
 const REASON_MAX = 2000;
@@ -19,9 +19,7 @@ const REOPEN_RE = /^<!-- autopilot-release-reopen round=(\d{1,6}) from=([0-9a-f]
 const DATA_HEAD = '<!-- autopilot-release-data ';
 const TAIL = ' -->';
 
-/** 文の中の目印を崩す（ほかの目印として読まれないように） */
-const plain = (s) => String(s).split('<!--').join('&lt;!--');
-const quote = (s) => plain(s).split('\n').map((l) => `> ${l}`);
+const quote = (s) => escapeMarkers(s).split('\n').map((l) => `> ${l}`);
 const encode = (x) => require('./release-check').encodeData(x);
 
 function comment(kind, { round, head, n }, data, lines) {

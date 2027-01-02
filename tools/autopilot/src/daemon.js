@@ -101,6 +101,7 @@ const {
     renderTrackerSticky,
     TRACKER_STICKY_MARKER,
     sanitizeForSurface,
+    escapeMarkers,
     isAuthError,
     authRecoveryPatch,
     authNoticeKind,
@@ -1171,7 +1172,7 @@ async function epicRestartSteps(item, cfg, state, log, deps = {}) {
 function failureBlockBody(skill, issue, reason, steps = null) {
     return (
         `🤖 autopilot: \`${skill}\` フェーズの run が完了できなかったため **Blocked** にしました。\n\n` +
-        `**理由**: ${reason}\n\n` +
+        `**理由**: ${escapeMarkers(reason)}\n\n` +
         humanStepsText(steps, `ログ（\`/log?issue=${issue}\`）と worktree を確認し、原因を取り除いた上で ` +
             '`🙋 HITL` を外すと autopilot が再開します' +
             '（PR があれば指摘対応、無ければ再トリアージ）。手動で Status を動かして再ルートしても、' +
@@ -1202,7 +1203,7 @@ function stoppedBlockBody(skill, steps = null) {
 function errorBlockBody(skill, reason, steps = null) {
     return (
         `🤖 autopilot: \`${skill}\` フェーズが回復不能なエラーを報告したため **Blocked** にしました。\n\n` +
-        `**理由（サニタイズ済み要約）**: ${reason || '（ローカルログ参照）'}\n\n` +
+        `**理由（サニタイズ済み要約）**: ${escapeMarkers(reason || '（ローカルログ参照）')}\n\n` +
         '詳細な生ログは機密情報を含む可能性があるため GitHub には載せていません。' +
         'ローカルの daemon ログと worktree を確認してください。\n\n' +
         humanStepsText(steps, '原因を取り除いた上で `🙋 HITL` を外すと autopilot が再開します（PR があれば指摘対応、無ければ再トリアージ）。')

@@ -27,7 +27,7 @@
 const crypto = require('crypto');
 
 const {
-    isAutopilotBot, permissionLoginsFor, sanitizeForSurface, loginLabel, HOST_CHECKOUT_PREFIX,
+    isAutopilotBot, permissionLoginsFor, sanitizeForSurface, escapeMarkers, loginLabel, HOST_CHECKOUT_PREFIX,
 } = require('./phases');
 const { evaluationLines, MAX_EVALUATION_LINE } = require('./consultation');
 const { hostHandoffText } = require('./monitor-assist');
@@ -407,7 +407,7 @@ function taskOutcome(result) {
 
 /** Bot のコメントに載せる文: 機密を伏せ、HTML コメント（ほかの目印の形）を効かなくする */
 function safeText(text, maxLen) {
-    return sanitizeForSurface(String(text || ''), maxLen).replace(/<!--/g, '&lt;!--').trim();
+    return escapeMarkers(sanitizeForSurface(String(text || ''), maxLen)).trim();
 }
 
 /** 引用にする。行頭が `> ` になるので、本文のディレクティブの形の行も効かない */
