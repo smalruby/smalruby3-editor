@@ -93,9 +93,12 @@ describe('measureToastPlacement', () => {
         }
     });
 
-    // 点と［もう一度解く］が、「課題クリア！」の下に隠れない（通し練習を、1 回分だけの課題で解き終えたとき）
-    test('keeps clear of the result of the full practice', () => {
-        document.body.innerHTML = '<section data-testid="lesson-practice-result"></section>';
+    // 点と［もう一度解く］・問題文と答えが、「課題クリア！」の下に隠れない（通し練習を、1 回分だけの課題で解き終えたとき）
+    test.each([
+        ['the result', 'data-testid="lesson-practice-result"'],
+        ['the last question, solved with its answers', 'data-testid="lesson-answer-panel" data-scored="true"'],
+    ])('keeps clear of %s of the full practice', (_name, attributes) => {
+        document.body.innerHTML = `<section ${attributes}></section>`;
         const result = document.querySelector('section');
         result.getBoundingClientRect = () => ({ left: 810, right: 1292, top: 116, bottom: 592 });
         const width = window.innerWidth;
@@ -107,5 +110,12 @@ describe('measureToastPlacement', () => {
         } finally {
             window.innerWidth = width;
         }
+    });
+
+    // 公開したコースの、答えを書く問題では、前のまま（画面の真ん中）
+    test('stays in the middle for the problems without points', () => {
+        document.body.innerHTML = '<section data-testid="lesson-answer-panel" data-scored="false"></section>';
+        document.querySelector('section').getBoundingClientRect = () => ({ left: 810, right: 1292 });
+        expect(measureToastPlacement()).toBeNull();
     });
 });

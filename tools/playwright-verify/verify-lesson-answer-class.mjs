@@ -6,7 +6,7 @@
 // 画像は SHOTS（既定 tmp/lesson-answer-class）に出す。
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright';
-import { ANSWERS, practiceId, problemsOf, solveTimed } from './lesson-practice-kit.mjs';
+import { ANSWERS, fillQuestion, practiceId, problemsOf, solveTimed } from './lesson-practice-kit.mjs';
 
 const BASE = (process.env.BASE_URL || 'http://localhost:8601').replace(/\/$/, '');
 const SHOTS = process.env.SHOTS || 'tmp/lesson-answer-class';
@@ -122,14 +122,9 @@ const solveRound = async (student, round, key = ANSWERS[round]) => {
     await student.waitForTimeout(700);
 };
 
-// 1 回分だけの課題: 終えると 3 問に一度に印が付く。「課題クリア！」は 1 回だけ、結果と重ならない
-const clearWithPractice = async (lesson) => {
-    const only = { ...lesson, challengeIds: problemsOf(1), requiredChallengeIds: problemsOf(1), submitWork: true };
-    const { puts, student } = await openStudent(only);
-    await solveRound(student, 1);
-    await student.waitForSelector(tid('lesson-completed-toast'));
-    await student.waitForTimeout(1000);
-    const seen = await student.evaluate(([toastAt, resultAt]) => {
+// 「課題クリア！」と、右の列（panelAt）の重なり
+const lookAtToast = (student, panelAt) =>
+    student.evaluate(([toastAt, resultAt]) => {
         const boxOf = (element) => element.getBoundingClientRect();
         const toasts = [...document.querySelectorAll(toastAt)];
         const toast = boxOf(toasts[0]);
@@ -143,7 +138,16 @@ const clearWithPractice = async (lesson) => {
             return isInside(box) && !button.contains(top);
         });
         return { count: toasts.length, covered: covered.map(({ dataset }) => dataset.testid), isInside: isInside(toast), over, text: toasts[0].textContent, toast, result, focus: document.activeElement.dataset.testid || document.activeElement.tagName };
-    }, [tid('lesson-completed-toast'), practiceId('result')]);
+    }, [tid('lesson-completed-toast'), panelAt]);
+
+// 1 回分だけの課題: 終えると 3 問に一度に印が付く。「課題クリア！」は 1 回だけ、結果と重ならない
+const clearWithPractice = async (lesson) => {
+    const only = { ...lesson, challengeIds: problemsOf(1), requiredChallengeIds: problemsOf(1), submitWork: true };
+    const { puts, student } = await openStudent(only);
+    await solveRound(student, 1);
+    await student.waitForSelector(tid('lesson-completed-toast'));
+    await student.waitForTimeout(1000);
+    const seen = await lookAtToast(student, practiceId('result'));
     console.log(`   課題クリア: ${JSON.stringify(seen)}`);
     await student.screenshot({ path: `${SHOTS}/full-practice-cleared.png` });
     check('1 回分だけの課題: 「課題クリア！」が 1 つだけ出て、結果と重ならない', seen.count === 1 && seen.text.includes('課題クリア') && !seen.over && seen.covered.length === 0 && seen.isInside, seen);
@@ -157,6 +161,28 @@ const clearWithPractice = async (lesson) => {
     check('1 回分だけの課題: もう一度解いても、「課題クリア！」は出ない', (await student.locator(tid('lesson-completed-toast')).count()) === 0);
     await student.waitForTimeout(3000);
     check('1 回分だけの課題: 3 問ともクラスへ送る', Object.keys(Object.assign({}, ...puts.map((put) => put.challenges || {}))).sort().join() === [...problemsOf(1)].sort().join(), puts);
+    await student.context().close();
+};
+
+// 1 回分だけの課題を、答えを見ながら解き終えたときも、「課題クリア！」が右の列と重ならない
+const clearWithAnswers = async (lesson) => {
+    const { student } = await openStudent({ ...lesson, challengeIds: problemsOf(1), requiredChallengeIds: problemsOf(1), submitWork: true });
+    await goto(student, 'lesson=full-practice/full-practice-l1');
+    await student.click(card(problemsOf(1)[0]), { timeout: 60000 });
+    await student.click(practiceId('open'));
+    for (const number of [1, 2, 3]) {
+        await student.waitForSelector(tid(number === 1 ? 'lesson-answer-check' : 'lesson-answer-blank-ク'));
+        await student.waitForTimeout(600);
+        await fillQuestion(student, number, ANSWERS[1]);
+        await student.click(tid('lesson-answer-check'));
+        await student.waitForSelector(tid('lesson-answer-next'));
+        if (number < 3) await student.click(tid('lesson-answer-next'));
+    }
+    await student.waitForSelector(tid('lesson-completed-toast'));
+    await student.waitForTimeout(1000);
+    const seen = await lookAtToast(student, tid('lesson-answer-panel'));
+    await student.screenshot({ path: `${SHOTS}/full-practice-cleared-open.png` });
+    check('1 回分だけの課題・答えを見ながら: 「課題クリア！」が、右の列と重ならない', seen.count === 1 && seen.text.includes('課題クリア') && !seen.over && seen.covered.length === 0 && seen.isInside, seen);
     await student.context().close();
 };
 
@@ -243,7 +269,10 @@ const useInClass = async (course) => {
     await watching.screenshot({ path: `${SHOTS}/${course}-teacher-progress.png` });
     if (isPractice) check(`${course}: 先生の画面に、点が無い`, !/\d+ *(\/|点中) *25|25 *点/.test(await watching.textContent('body')));
     await watching.context().close();
-    if (isPractice) await clearWithPractice(lesson);
+    if (isPractice) {
+        await clearWithPractice(lesson);
+        await clearWithAnswers(lesson);
+    }
 };
 
 await library();
