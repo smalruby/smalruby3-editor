@@ -55,7 +55,7 @@ function deskPage(board, replies = {}) {
         all: () => all(byId('desk')),
         run: async (code) => { const r = await vm.runInContext(code, page); await new Promise((ok) => setImmediate(ok)); return r; },
         hide: () => { document.hidden = true; heard.visibilitychange(); },
-        sent: (door) => asks.filter((a) => a.door === door).map((a) => a.data), uses: (door) => asks.filter((a) => a.door === door).map((a) => a.use), text: () => byId('desk').textContent, net: () => byId('net').textContent,
+        sent: (door) => asks.filter((a) => a.door === door).map((a) => a.data), queries: (door) => asks.filter((a) => a.door === door).map((a) => a.query), uses: (door) => asks.filter((a) => a.door === door).map((a) => a.use), text: () => byId('desk').textContent, net: () => byId('net').textContent,
     };
 }
 const byIssue = (m) => Object.fromEntries(m.rows.map((r) => [r.issue, r]));
@@ -177,12 +177,134 @@ test('答えを送れなかったとき、モニターにつながらないな�
     assert.equal(page.net(), 'つながっていません');
 });
 
+/** 確認の画面を開くための板。net.down のあいだは、どの頼みも届かない */
+const OFF = { state: 'off' };
+const PAGE = 'GET /release-check/page';
+const SHOT = 'GET /release-check/shot';
+async function lookPage(bad = {}) {
+    const board = { updatedAt: 1, items: [epic(7), epic(8)], running: [], finished: [] };
+    const page = deskPage(board, bad);
+    await page.run('startDesk()');
+    const settle = async () => { for (let i = 0; i < 5; i++) await page.run('0'); };
+    return {
+        ...page, bad,
+        open: async (n) => { await page.run(`openReleaseView(${n})`); await settle(); },
+        poll: async () => { await page.run('refresh()'); await settle(); },
+        down: () => { for (const d of ['GET /board', PAGE, SHOT]) bad[d] = OFF; },
+        up: () => { for (const d of Object.keys(bad)) delete bad[d]; },
+        /** 枠の入れ物が読めて、中身を頼む。@returns 枠に届いた知らせの種類 */
+        frame: async (data = { type: 'phone:frame' }) => {
+            const got = await page.run(`(() => { const w = $('relviewframe').contentWindow; w.got = w.got || []; w.postMessage = (m) => w.got.push(m); frameMessage({ source: w, data: ${JSON.stringify(data)} }); return w.got; })()`);
+            await settle();
+            return [...got.splice(0)].map((m) => m.type + (m.url ? ' 絵' : ''));
+        },
+        pages: () => page.uses(PAGE).length,
+        band: () => page.run("$('relviewoff').hidden ? '' : $('relviewoff').textContent"),
+        tap: async () => { await page.run("$('relviewoff').kids[1].kids[0].on.click()"); await settle(); },
+        hidden: () => page.run("$('relviewframe').hidden"),
+    };
+}
+
 test('つながらないときの言い方は、番の一覧も確認の画面も「Mac につながりません」にそろえる（#6204）', async () => {
-    const page = deskPage(BOARD, { 'GET /board': { state: 'off' }, 'GET /release-check/page': { state: 'off' } });
-    await page.run('loadReleaseView(7)');
-    assert.deepEqual(JSON.parse(await page.run('JSON.stringify(viewPage)')), { type: 'phone:notice', text: 'Mac につながりません。［← 番の一覧に戻る］を押して、もう一度開いてください。' });
-    await page.run('refresh()');
+    const page = await lookPage();
+    page.down();
+    await page.open(7);
+    assert.match(await page.band(), /^Mac につながりません。つながると、この画面を出します。/);
+    assert.equal(await page.hidden(), true, '枠の中の、ブラウザの「つながらない」絵を見せない');
+    await page.run('closeReleaseView()');
+    await page.poll();
     assert.match(page.text(), /Mac につながりません。/);
+});
+
+test('切れたまま開いた確認の画面は、つながったら 1 回だけ自分で読み直して出す。出たあとは作り直さない（#6235・J9）', async () => {
+    const page = await lookPage();
+    page.down();
+    await page.open(7);
+    await page.poll();
+    assert.equal(page.pages(), 1, '切れているあいだは、中身を頼まない');
+    page.up();
+    await page.poll();
+    assert.equal(page.pages(), 2);
+    assert.deepEqual([await page.band(), await page.hidden()], ['', false]);
+    assert.deepEqual(await page.frame(), ['phone:page']);
+    page.down();
+    await page.poll();
+    assert.match(await page.band(), /^つながっていません。/);
+    assert.equal(await page.hidden(), false, '見えている中身は、切れても隠さない');
+    page.up();
+    await page.poll();
+    await page.poll();
+    assert.equal(page.pages(), 2);
+});
+
+test('帯の［もう一度つなぐ］でつながったときも、中身を読み直す（#6235）', async () => {
+    const page = await lookPage();
+    page.down();
+    await page.open(7);
+    page.up();
+    await page.tap();
+    assert.deepEqual([page.pages(), await page.band()], [2, '']);
+});
+
+test('つながっているのに読み直しも失敗したら、頼み続けず、［もう一度読む］を出す（#6235）', async () => {
+    const page = await lookPage({ [PAGE]: OFF });
+    await page.open(7);
+    for (let i = 0; i < 4; i++) await page.poll();
+    assert.equal(page.pages(), 2);
+    assert.match(await page.band(), /^確認の画面を読めませんでした。もう一度読む/);
+    assert.equal(await page.hidden(), true);
+    page.up();
+    await page.tap();
+    assert.deepEqual([page.pages(), await page.band(), await page.hidden()], [3, '', false]);
+});
+
+test('閉じた・別の Issue を開いたあとは、読めなかった画面を読み直さない（#6235）', async () => {
+    const page = await lookPage();
+    const asked = () => page.queries(PAGE).map((q) => q.issue);
+    page.down();
+    await page.open(7);
+    await page.run('closeReleaseView()');
+    page.up();
+    await page.poll();
+    assert.deepEqual(asked(), ['7']);
+    await page.open(8);
+    await page.poll();
+    assert.deepEqual(asked(), ['7', '8']);
+});
+
+test('中身は読めたのに枠の入れ物が読めていないときも、つながったら読み直す（#6235）', async () => {
+    const page = await lookPage();
+    await page.run('globalThis.later = []; setTimeout = (run, ms) => later.push([run, ms])');
+    await page.open(7);
+    assert.equal(await page.hidden(), false, 'まだ待つ');
+    await page.run('later.forEach(([run, ms]) => { if (ms === FRAME_MS) run(); })');
+    assert.equal(await page.hidden(), true);
+    await page.poll();
+    assert.deepEqual([page.pages(), await page.hidden()], [2, false]);
+    await page.run('globalThis.later = []');
+    assert.deepEqual(await page.frame(), ['phone:page']);
+    await page.run('later.forEach(([run]) => run())');
+    assert.equal(await page.hidden(), false);
+});
+
+test('絵を読んでいる途中で切れたら、つながったあとに、欠けた絵だけを 1 回読み直す（#6235）', async () => {
+    const page = await lookPage();
+    await page.open(7);
+    await page.frame();
+    page.bad[SHOT] = OFF;
+    const src = '/release-check/shot?issue=7&f=a';
+    assert.deepEqual(await page.frame({ type: 'phone:shot', src }), ['phone:shot']);
+    await page.poll();
+    await page.poll();
+    assert.equal(page.uses(SHOT).length, 2, '続けて失敗しても、頼み続けない');
+    page.bad['GET /board'] = OFF;
+    await page.poll();
+    page.up();
+    page.bad[SHOT] = { state: 'ok', status: 200, data: { type: 'image/png', base64: 'AA' } };
+    await page.frame({ type: 'other' });
+    await page.poll();
+    assert.deepEqual(await page.frame({ type: 'other' }), ['phone:shot 絵']);
+    assert.deepEqual([page.uses(SHOT).length, page.pages()], [3, 1], '画面は作り直さない');
 });
 
 test('次にすることを書いた理由は、途中で切らない。切ってよいのは、開くと全部読める頼みの文だけ', () => {
@@ -298,4 +420,32 @@ test('確認の画面の枠は、自分の名前を残さない。残すと、�
     const page = vm.createContext({ window, setInterval: () => 1, clearInterval() {} });
     vm.runInContext(code, page);
     vm.runInContext('const asking = 1, ask = 2, extra = 3, shotLoader = 4;', page);
+});
+
+test('枠の中の絵は、読めなくても覚えておき、あとから届いたら出す。別の絵に替わった所には入れない（#6235）', () => {
+    const html = fs.readFileSync(path.join(__dirname, '../phone-gate/web/view-frame.html'), 'utf8');
+    const loader = /function shotLoader\(\) \{[\s\S]*?\n\}/.exec(html)[0];
+    const asks = [];
+    let hear;
+    class HTMLImageElement { get src() { return this.now; } set src(v) { this.now = v; } }
+    const parent = { postMessage: (m) => asks.push(m.src) };
+    const page = vm.createContext({ HTMLImageElement, window: { parent, addEventListener: (_t, run) => { hear = run; } } });
+    vm.runInContext(`(${loader})()`, page);
+    const give = (src, url) => hear({ source: parent, data: { type: 'phone:shot', src, url } });
+    const [A, B] = ['a', 'b'].map((n) => `/release-check/shot?f=${n}`);
+    const [one, two] = [new HTMLImageElement(), new HTMLImageElement()];
+    one.src = A;
+    two.src = A;
+    assert.deepEqual(asks, [A], '同じ絵は 1 回だけ頼む');
+    give(A, '');
+    assert.equal(one.src, 'data:,');
+    two.src = B;
+    give(B, 'data:b');
+    give(A, 'data:a');
+    assert.deepEqual([one.src, two.src], ['data:a', 'data:b']);
+    const C = '/release-check/shot?f=c';
+    new HTMLImageElement().src = C;
+    give(C, '');
+    new HTMLImageElement().src = C;
+    assert.deepEqual(asks, [A, B, C, C], '読めなかった絵は、次に描くときに、もう一度頼む');
 });

@@ -13,23 +13,28 @@
 // 中身のページで動く分。img の src に絵の口が入ったら、外側のページに頼む
 function shotLoader() {
     const real = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src');
-    const known = new Map(); // 絵の口 → { url, wait: 待っている img }
+    const known = new Map(); // 絵の口 → { url, asked: 頼んで待っている, wait: 待っている img }
+    const want = new WeakMap(); // img → いま出したい絵の口（待つあいだに、別の絵に替わることがある）
     window.addEventListener('message', (e) => {
         if (e.source !== window.parent || !e.data || e.data.type !== 'phone:shot') return;
         const k = known.get(e.data.src);
         if (!k) return;
         k.url = e.data.url;
-        if (!k.url) known.delete(e.data.src); // 次に描くときに、もう一度頼む
-        for (const img of k.wait.splice(0)) real.set.call(img, k.url || 'data:,');
+        k.asked = false; // 読めなければ、次に描くときに、もう一度頼む
+        k.wait = k.wait.filter((img) => want.get(img) === e.data.src);
+        for (const img of k.wait) real.set.call(img, k.url || 'data:,');
+        if (k.url) k.wait = []; // 読めなかった分は待ったまま。つながると、外側のページがもう一度渡す
     });
     Object.defineProperty(HTMLImageElement.prototype, 'src', {
         configurable: true,
         get() { return real.get.call(this); },
         set(v) {
+            want.set(this, v);
             if (!String(v).startsWith('/release-check/shot?')) { real.set.call(this, v); return; }
             let k = known.get(v);
-            if (!k) {
-                known.set(v, k = { url: '', wait: [] });
+            if (!k) known.set(v, k = { url: '', asked: false, wait: [] });
+            if (!k.url && !k.asked) {
+                k.asked = true;
                 window.parent.postMessage({ type: 'phone:shot', src: v }, '*');
             }
             if (k.url) real.set.call(this, k.url);
@@ -43,10 +48,8 @@ const ask = () => window.parent.postMessage({ type: 'phone:frame' }, '*');
 const asking = setInterval(ask, 200);
 window.addEventListener('message', (e) => {
     if (e.source !== window.parent || !e.data) return;
-    if (e.data.type === 'phone:notice') {
-        clearInterval(asking);
-        document.getElementById('say').textContent = e.data.text;
-    } else if (e.data.type === 'phone:page') {
+    if (e.data.type === 'phone:stop') clearInterval(asking); // 中身を読めなかった。外側のページが、枠を隠して伝える
+    else if (e.data.type === 'phone:page') {
         clearInterval(asking);
         const html = String(e.data.html);
         const kind = /^\s*<!doctype html>/i.exec(html);

@@ -116,9 +116,10 @@ async function readOnce(use) {
     }
     if (deskScreen === 'list') drawList(ok);
     else if (relViewIssue == null) tellOffline();
-    if (!ok) { pressed.clear(); return ok; }
+    if (!ok) { pressed.clear(); viewRetry = true; return ok; }
     await settleAnswers();
     await settleLooks();
+    rereadView();
     if (deskOn && deskScreen === 'list' && !(online && boardOld)) drawList(online);
     return ok;
 }
@@ -404,7 +405,12 @@ function tellView() {
     const bar = $('relviewoff');
     const kept = issue == null ? null : keepGet('look', issue);
     const unsent = Boolean(kept && kept.send);
-    const words = online || issue == null ? '' : `つながっていません。${lastBoard ? seenAt() : ''}${unsent ? 'まだ送れていません。答えは、このスマホに残っています。' : ''}`;
+    const left = unsent ? 'まだ送れていません。答えは、このスマホに残っています。' : '';
+    const lost = issue != null && viewLost;
+    // 中身を読めていないあいだは、枠（ブラウザの「つながらない」絵のこともある）を隠し、ここだけで伝える
+    $('relviewframe').hidden = lost;
+    const words = issue == null ? '' : !online ? (lost ? `Mac につながりません。つながると、この画面を出します。${left}` : `つながっていません。${lastBoard ? seenAt() : ''}${left}`)
+        : !lost ? '' : viewRetry ? '確認の画面を読み直します…' : '確認の画面を読めませんでした。';
     bar.hidden = !words;
     const now = words && `${issue} ${words}`; // ボタンは、いま開いている Issue に効く
     if (viewOff === now) return;
@@ -413,7 +419,8 @@ function tellView() {
     const note = make('p', '', words);
     note.setAttribute('role', 'status');
     const acts = make('div', 'actions');
-    acts.append(unsent ? resendButton('つなぎ直して送る', issue) : waitButton('', 'もう一度つなぐ', 'つないでいます…', () => refresh('act')), linkTo('btn', 'GitHub で答える', $('github').href));
+    const again = (text, doing) => waitButton('', text, doing, () => { viewRetry = true; return refresh('act'); });
+    acts.append(online ? again('もう一度読む', '読んでいます…') : unsent ? resendButton('つなぎ直して送る', issue) : again('もう一度つなぐ', 'つないでいます…'), linkTo('btn', 'GitHub で答える', $('github').href));
     bar.replaceChildren(note, acts);
 }
 function tellKept(entry) {
@@ -539,8 +546,17 @@ async function drawDone(issue, data) {
 // ---- 画面を確かめる: 窓の動き（書きかけ・答え・番）は、モニターと同じもの（/shared.js の RELEASE_VIEW_CORE） ----
 let viewLoad = 0;
 let viewPage = null; // 枠に渡すもの
+let viewLost = false; // 開いている確認の画面の、中身か枠の入れ物を読めなかった
+let viewShown = false; // 中身を枠に渡した
+// 読めなかったもの（中身・絵）を、つながったときに自分で読み直してよいか。1 回使うと、次に切れる・中身が出る・人間が押すまで読み直さない（頼みを増やし続けない）
+let viewRetry = true;
+const FRAME_MS = 8000; // 中身が届いてから、枠の入れ物を待つ長さ
 async function loadReleaseView(issue, byHand = false) {
     const mine = ++viewLoad;
+    viewLost = false;
+    viewShown = false;
+    lostShots.clear();
+    if (byHand) viewRetry = true;
     tellView();
     const kept = keepGet('look', issue);
     if (kept && kept.patch && !relDrafts[issue]) relDrafts[issue] = kept.patch; // 中の画面が開くと、戻して保存する
@@ -548,9 +564,25 @@ async function loadReleaseView(issue, byHand = false) {
     viewPage = null;
     $('relviewframe').src = '/view-frame.html';
     const out = await askMonitor('GET /release-check/page', { query: { issue: String(issue) } }, byHand ? 'act' : 'auto');
-    if (mine !== viewLoad) return;
-    viewPage = out.state === 'ok' ? { type: 'phone:page', html: out.data.html }
-        : { type: 'phone:notice', text: 'Mac につながりません。［← 番の一覧に戻る］を押して、もう一度開いてください。' };
+    if (mine !== viewLoad || relViewIssue !== issue) return;
+    const lose = () => { viewLost = true; tellView(); };
+    if (out.state !== 'ok') {
+        viewPage = { type: 'phone:stop' };
+        lose();
+        return;
+    }
+    viewPage = { type: 'phone:page', html: out.data.html };
+    setTimeout(() => { if (mine === viewLoad && relViewIssue === issue && !viewShown) lose(); }, FRAME_MS);
+}
+/** つながったら、読めていないものだけを読み直す。もう出ている中身は作り直さない（書いている途中の言葉とフォーカスを消さない） */
+function rereadView() {
+    if (!deskOn || !online || relViewIssue == null || !(viewLost || lostShots.size)) return;
+    if (viewRetry) {
+        viewRetry = false;
+        if (viewLost) { loadReleaseView(relViewIssue); return; }
+        for (const src of [...lostShots]) readShot(src);
+    }
+    tellView();
 }
 /**
  * 絵は 2 枚ずつ読む。画面が開くと 30 枚ほどを一度に頼むが、ブラウザは同じ相手に 6 本までしかつながない。ふさぐと、待つあいだの声かけ（phone.js の askWork）が
@@ -559,18 +591,30 @@ async function loadReleaseView(issue, byHand = false) {
 const SHOTS_AT_ONCE = 2;
 const shotQueue = [];
 let shotsNow = 0;
+const lostShots = new Set(); // つながらずに読めなかった絵
 function nextShot() {
     if (shotsNow >= SHOTS_AT_ONCE || !shotQueue.length) return;
     shotsNow += 1;
     shotQueue.shift()().finally(() => { shotsNow -= 1; nextShot(); });
 }
-/** 枠からの頼み。絵は、いま開いている Issue のものだけを渡す */
+/** 枠からの頼み */
 async function frameMessage(ev) {
     const frame = $('relviewframe').contentWindow;
     if (relViewIssue == null || ev.source !== frame || !ev.data) return;
-    if (ev.data.type === 'phone:frame' && viewPage) frame.postMessage(viewPage, '*');
-    if (ev.data.type !== 'phone:shot' || typeof ev.data.src !== 'string') return;
-    const { src } = ev.data;
+    if (ev.data.type === 'phone:frame' && viewPage) {
+        frame.postMessage(viewPage, '*');
+        if (viewPage.type === 'phone:page') {
+            viewShown = true;
+            viewRetry = true;
+            viewLost = false;
+            tellView();
+        }
+    }
+    if (ev.data.type === 'phone:shot' && typeof ev.data.src === 'string') await readShot(ev.data.src);
+}
+/** 絵を読んで枠に渡す。いま開いている Issue のものだけ */
+async function readShot(src) {
+    lostShots.delete(src);
     const mine = viewLoad;
     const query = Object.fromEntries(new URLSearchParams(src.slice(src.indexOf('?') + 1)));
     const here = () => mine === viewLoad && relViewIssue != null; // 閉じた・開き直したあとは、残りを頼まない
@@ -579,8 +623,9 @@ async function frameMessage(ev) {
         nextShot();
     });
     if (!here()) return;
+    if (out.state && !linked(out)) lostShots.add(src);
     const pic = out.state === 'ok' && out.data.base64 ? out.data : null;
-    frame.postMessage({ type: 'phone:shot', src, url: pic ? `data:${pic.type};base64,${pic.base64}` : '' }, '*');
+    $('relviewframe').contentWindow.postMessage({ type: 'phone:shot', src, url: pic ? `data:${pic.type};base64,${pic.base64}` : '' }, '*');
 }
 const WRITES = { 'release-check/draft': 'POST /release-check/draft', 'release-check/review': 'POST /release-check/review' };
 /** 窓が使う書きこみの部品。モニターの runOp と同じ呼び方（onOk・onErr だけを使う） */
