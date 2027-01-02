@@ -9,7 +9,8 @@
  * classroom の API は route interception で答えるので、ログインも stg も要らない。1 つでも外れたら exit 1。
  *
  *   node tools/playwright-verify/on-preview.mjs --pr <PR> tools/playwright-verify/verify-notification-center.mjs
- * 最後に layout・flow・band のどれかを付けると、その部分だけを流す（全部で 2 分ほど）。
+ * 最後に layout・flow・band（帯の収まり）・band-flow（帯の動き）のどれかを付けると、その部分だけを流す。LOCALES=ja で言葉を絞る。
+ * 分けて 2 本ずつ並べると早い。
  */
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -22,6 +23,7 @@ mkdirSync(SHOT_DIR, { recursive: true });
 const SIZES = [[1300, 600], [1024, 600], [667, 320]];
 const T = 20000;
 const KEY = 'smalruby:classroomNotifications';
+const LOCALES = (process.env.LOCALES || 'ja,ja-Hira,en').split(',');
 const only = process.argv[2];
 const part = (name) => !only || only === name;
 
@@ -97,6 +99,8 @@ const stub = (target) => target.route((url) => /classroom/.test(url.host), (rout
     if (/\/shared-assignments/.test(path)) return json({ items: [] });
     if (/\/kick-requests/.test(path)) return json({ requests: [] });
     if (/\/classroom-groups$/.test(path)) return json({ groups: [group] });
+    // ［いまの様子］: 40 席のうち 28 席が c1 を開いている。
+    if (/\/presence$/.test(path)) return json({ seats: Array.from({ length: 28 }, (_, i) => ({ seatNumber: i + 1, classroomId: 'c1' })) });
     if (/\/classrooms$/.test(path)) return json({ classrooms: state.classrooms });
     if (/\/members$/.test(path)) return json({ members: state.members });
     if (/\/submissions$/.test(path)) return json({ submissions: [] });
@@ -379,9 +383,26 @@ const bandLayout = async (locale) => {
     await screen('class-list');
     await click('classroom-class-open-g1');
     await wait('classroom-board');
+    // 帯のぶん低くなっても、一覧の行・席・採点簿の表に届いて押せる（中の枠の高さも見る）。
+    const reach = (ids, frame) => async (at) => {
+        for (const id of ids) {
+            await page.locator(tid(id)).first().scrollIntoViewIfNeeded();
+            const target = await box(id);
+            check(`${at}: ${id} に届いて押せる`, inside(target) && target.pressable, JSON.stringify(target));
+        }
+        const height = await page.evaluate((sel) => document.querySelector(sel).clientHeight, frame);
+        check(`${at}: 中の枠がつぶれない`, height >= 60, `${height}px`);
+        await page.locator(tid(ids[0])).first().scrollIntoViewIfNeeded();
+    };
+    const IN_TABS = {
+        classwork: reach(['classroom-board-row-toggle-c1'], tid('classroom-board-list')),
+        now: reach(['classroom-board-now-seat-1', 'classroom-board-now-seat-28'], '[class*="presence-grid-frame"]'),
+        grading: reach(['classroom-gradebook-open-c1'], '[class*="eval-matrix-wrapper"]'),
+    };
     for (const tab of ['stream', 'classwork', 'now', 'grading']) {
         await click(`classroom-board-tab-${tab}`);
-        await screen(tab);
+        await page.waitForTimeout(300);
+        await screen(tab, IN_TABS[tab]);
     }
     await click('classroom-board-tab-classwork');
     await click('classroom-board-row-toggle-c1');
@@ -537,12 +558,10 @@ const bandFlow = async () => {
     await shot('band-login');
 };
 
-if (part('layout')) for (const locale of ['ja', 'ja-Hira', 'en']) await layout(locale);
+if (part('layout')) for (const locale of LOCALES) await layout(locale);
 if (part('flow')) await flow();
-if (part('band')) {
-    for (const locale of ['ja', 'ja-Hira', 'en']) await bandLayout(locale);
-    await bandFlow();
-}
+if (part('band')) for (const locale of LOCALES) await bandLayout(locale);
+if (part('band-flow')) await bandFlow();
 
 await browser.close();
 console.log(failed ? `${failed} 件が外れた` : 'ぜんぶ通った');

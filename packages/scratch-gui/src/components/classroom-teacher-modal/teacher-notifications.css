@@ -534,3 +534,13 @@
         word-break: break-word;
     }
 }
+
+/* 低い画面（スマホの横）: 帯の高さ（50px）のぶん下の画面が低くなり、一覧・席・採点簿の表の枠がつぶれる。
+   帯が出ているあいだは、クラスと課題の画面に帯が無いときの高さを残して main を送る。採点の画面は、手順の行を
+   下に留めたまま、枠に最小の高さを残して画面の中を送る。帯を閉じれば元に戻る。 */
+@media (max-height: 500px) {
+    :has(> .important-band) ~ main {
+        --important-band-room: 3.125rem;
+        --important-band-frame: 6rem;
+    }
+}
