@@ -113,11 +113,14 @@ const wkTime = (ms) => esc(talkClock(ms, Date.now()));
 const wkListHtml = (title, rows, id) => (rows && rows.length ? '<div class="tk-sub" data-testid="' + id + '"><b>' + title + '</b><ul class="wk-list">' + rows.map((x) => '<li>' + lr(x) + '</li>').join('') + '</ul></div>' : '');
 function wkReplyHtml(t) {
   const r = t.reply;
+  const before = t.before ? '<p class="tk-words" data-testid="work-before"><b>AI</b>' + lr(t.before) + '</p>' : '';
+  if (t.way === 'design' && t.phase === 'reading') return before + '<p class="tk-note ai" role="status" data-testid="work-summing">設計に戻したので、合意の何が変わるかを、AI がまとめています。<b>' + wkTime(t.etaAt) + ' ごろ</b>までにできます（めやす）。できたら見せるので、本文に足すかを決めてください。</p>';
+  if (t.way === 'design' && t.phase === 'late') return before + '<p class="tk-note" role="status" data-testid="work-late">めやす（' + wkTime(t.etaAt) + '）を過ぎても、まとめができていません。作業は止まったままです。' + (t.error ? 'わけ: ' + lr(t.error) : '') + '</p>';
   if (t.phase === 'reading') return '<p class="tk-note ai" role="status" data-testid="work-reading">読みました。<b>' + wkTime(t.etaAt) + ' ごろ</b>までに答えます（めやす）。過ぎたら、作業机に出ます。'
     + (lastBoard && lastBoard.paused ? 'いまは一時停止中なので、再開してから読みます。' : '') + '</p>';
   if (t.phase === 'late' && !t.fix) return '<p class="tk-note" role="status" data-testid="work-late">めやす（' + wkTime(t.etaAt) + '）を過ぎても、答えが付いていません。' + (t.error ? 'わけ: ' + lr(t.error) : '') + '</p>';
   if (!r) return t.paste ? '<p class="tk-note">答えを待たずに、ホストに貼る文にしました。</p>' : '';
-  return '<div class="wk-ans" data-testid="work-answer">'
+  return before + '<div class="wk-ans" data-testid="work-answer">'
     + (r.text ? '<p class="tk-words"><b>AI</b>' + lr(r.text) + '</p>' : '')
     + (r.request ? '<p class="tk-words"><b>AI</b>' + (r.kind === 'maker' ? '作っている AI に聞きます: ' : '頼みを受け取りました: ') + lr(r.request) + '</p>' : '')
     + (r.kind === 'host' ? '<p class="tk-words"><b>AI</b>ここでは答えられませんでした。分かった所までを、ホストの Claude に貼る文にしました。</p>' : '')
@@ -150,14 +153,14 @@ function wkWaysHtml(t) {
   const all = design + later + sum;
   if (!all) return '';
   const marks = t.phase === 'add' ? '' : tkMarksHtml(t);
-  return t.phase === 'changes' || t.phase === 'returned' ? marks + all : '<details class="fy-fold" data-testid="work-ways"><summary>作業を止めて設計に戻す・あとの EPIC に入れる</summary>' + marks + all + '</details>';
+  return t.phase === 'changes' || t.phase === 'returned' ? marks + all : '<details class="fy-fold" data-testid="work-ways" data-wk-fold="' + t.id + '"><summary>作業を止めて設計に戻す・あとの EPIC に入れる</summary>' + marks + all + '</details>';
 }
 // 止まった EPIC の帯。子の所でも同じものが出る
 function wkReturnedHtml(r) {
   if (!r) return '';
   return '<div class="tk-note" role="status" data-testid="work-returned"><b>' + lr('#' + r.epic) + ' は設計に戻したので、作業は止まっています。</b>できている所は残っています。'
     + (r.wrote ? '' : 'まだ GitHub に書けていません（あとで自動で書きます）。') + (r.undo ? '<div class="tk-acts"><button type="button" class="vbtn a-check" data-act="wk-go-on" data-issue="' + Number(r.epic) + '" data-fk="wk-go-on" data-op-key="' + esc(opKey('talks/go-on', r.epic)) + '" data-testid="work-go-on">続きから動かす</button></div><p class="tk-sub">合意した内容は、戻す前のままになります。足した文は、消さずに「取り消しました」と書き足します。</p>'
-      : '<p class="tk-sub">設計の相談が始まっています。相談で合意すると、続きが動きます。</p>') + '</div>';
+      : r.broken ? '<p class="tk-sub">止めた記録が壊れています。GitHub で本文の「前の合意:」を「合意:」に直し、一覧が新しくなると［続きから動かす］が出ます。</p>' : '<p class="tk-sub">設計の相談が始まっています。相談で合意すると、続きが動きます。</p>') + '</div>';
 }
 function wkTalkHtml(t) {
   const ended = ['stopped', 'closed'].indexOf(t.state) >= 0;
@@ -206,8 +209,11 @@ function renderWork() {
   const a = document.activeElement;
   const fk = a && el.contains(a) && a.dataset ? a.dataset.fk : null;
   const inside = Boolean(a && el.contains(a));
+  // 読み直しで描き直しても、人間が開いた欄は開いたままにする
+  const opened = Array.from(el.querySelectorAll('details[open][data-wk-fold]')).map((x) => x.dataset.wkFold);
   el.innerHTML = html;
   wkHtml = html;
+  for (const x of Array.from(el.querySelectorAll('details[data-wk-fold]'))) x.open = opened.indexOf(x.dataset.wkFold) >= 0;
   applyBusy();
   if (inside) (Array.from(el.querySelectorAll('[data-fk]')).find((x) => x.dataset.fk === fk && !x.disabled) || document.getElementById('workbox')).focus();
 }
@@ -363,12 +369,14 @@ async function workAction(act, b) {
     if (ways && act === 'wk-later') await talkOp((o) => runOp({ op: 'talks/later', ...o }), id, { text: ways.laterText }, { ok: () => 'あとの EPIC に入れました' });
     if (ways && act === 'wk-summary') await talkOp((o) => runOp({ op: 'talks/summary', ...o }), id, { text: ways.sumText }, { ok: (j) => j.warn || 'まとめを本文に足しました' });
     await loadWork();
+    refresh(); // 後ろの作業机と流れも、すぐ新しくする
     return;
   }
   if (act === 'wk-go-on') {
     const issue = Number(b.dataset.issue);
     await runOp({ op: 'talks/go-on', issue, btn: b, body: { issue }, ok: () => '#' + issue + ' を続きから動かします', err: (m) => m });
     await loadWork();
+    refresh();
     return;
   }
   if (act === 'wk-pick') { await talkOp((o) => runOp({ op: 'talks/pick', ...o }), id, { to: 'host' }, { ok: () => '分かった所までを、ホストに貼る文にしました' }); return; }

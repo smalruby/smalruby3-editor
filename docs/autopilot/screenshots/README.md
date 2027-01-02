@@ -103,4 +103,5 @@ autopilot モニタ（`tools/autopilot/src/monitor.js` の Web UI）の動作イ
 | `monitor-talk-first-light.png` / `monitor-talk-first-dark.png` / `monitor-talk-first-phone.png` / `monitor-talk-first-wait.png` | 作る前の案。届いたところ（窓の全部・ダーク・スマホの幅）/ 待っているところ |
 | `monitor-talk-first-1470.png` / `monitor-talk-shape-compare.png` / `monitor-talk-shape-compare-phone.png` | 案が届いたところ（1470×830）/ 合意した絵（左）と実装（右） |
 | `monitor-work-answer-light.png` / `monitor-work-answer-dark.png` / `monitor-work-news-light.png` / `monitor-work-late-light.png` / `monitor-work-phone-light.png` | 作業の所で聞く・頼む窓（1470×830）。答えが付いたところ（ライト・ダーク）/ 作業机の「新しい答え」と流れのカード / めやすを過ぎたとき / ホストに貼る文（スマホの幅） |
+| `monitor-work-returned-dark.png` / `monitor-work-returned-phone-light.png` / `monitor-work-summary-light.png` / `monitor-flow-returned-light.png` | 設計に戻した EPIC（#6276・1470×830 とスマホの幅）。止まった帯と［続きから動かす］・本文に足す前のまとめ・流れと設計の並び |
 | `monitor-talk-compare.png` | 合意した絵（左）と実装（右）を並べたもの |

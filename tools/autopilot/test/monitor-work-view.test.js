@@ -279,3 +279,16 @@ test('止まった EPIC の所に、止まっていることと「続きから�
     await q.work.open(10);
     assert.ok(!q.body().includes('data-act="wk-go-on"') && q.body().includes('設計の相談が始まっています'));
 });
+
+test('まとめを待っているあいだの文と、前の答え・壊れた記録の戻し方が出る（D54・D94）', async () => {
+    const place = { ok: true, known: true, issue: 10, about: null, title: '大きな作業', why: '', returned: { epic: 10, at: NOW, undo: true, wrote: true } };
+    const t = asked({ phase: 'reading', state: 'reading', way: 'design', reply: null, before: '前の答え' + EVIL, ways: { ...WAYS, design: false, later: false } }, { state: 'waiting' });
+    let p = setup({ place, talks: [t] });
+    await p.work.open(10);
+    assert.match(p.body(), /合意の何が変わるかを、AI がまとめています/);
+    assert.match(p.body(), /前の答え&lt;img/);
+    p = setup({ place: { ...place, returned: { epic: 10, at: null, undo: false, broken: true, wrote: true } } });
+    await p.work.open(10);
+    assert.match(p.body(), /止めた記録が壊れています/);
+    assert.ok(!p.body().includes('設計の相談が始まっています'));
+});

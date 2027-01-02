@@ -61,6 +61,7 @@ function fixRoute(t, { items, finished = [], talks = [] }) {
     const over = () => none(`#${t.issue} はもう済んでいます`);
     if (!isEpicLike(place)) return isOver(place) ? over() : workerRoute(place, t, false);
     if (isOver(place)) return over();
+    if (place.returned) return hold(`#${t.issue} は設計に戻したので、合意しなおすまで待ちます`);
     if (epicState(place).can) return { to: 'add' };
     const ofEpic = (n) => { const x = n ? find(n) : null; return x && x.parent && x.parent.number === t.issue ? x : null; };
     const own = ofEpic(t.about) || (find(t.about) && find(t.about).parent ? find(t.about) : null) || ofEpic(t.reply.child);

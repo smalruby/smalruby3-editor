@@ -119,6 +119,7 @@ const writeReturn = (ctx, epic) => inTurn(ctx.state, epic, async () => {
         const all = (state.itemsCache && state.itemsCache.items) || itemsOf(state);
         const after = order.map((n) => all.find((x) => x && x.issue === n && x.itemId)).filter(Boolean).pop();
         if (after) await tools.moveItemAfter(cfg.projectId, item.itemId, after.itemId, await tools.botToken());
+        if (after) state.designOrder = { ...state.designOrder, numbers: [...order, epic] };
         wrote('last');
     }
 });

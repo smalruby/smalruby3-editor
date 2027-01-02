@@ -20,6 +20,8 @@ const { designQueue } = require('./monitor-design-queue');
  * @returns {0|1|2|3} 設計 / 作る / 受け入れ確認 / リリース
  */
 function flowStage(it) {
+    // 設計に戻した EPIC（#6276）。GitHub に書けるまでは、合意の行がまだ残っている
+    if (it.returned && it.returned === it.issue) return 0;
     const sub = it.subIssues || {};
     const split = it.aiStatus === 'EPIC Decomposed' || sub.total > 0;
     if (!(it.agreed == null ? split : it.agreed)) return 0;
@@ -106,7 +108,7 @@ function flowModel(o) {
         const say = (who, now) => cards.push({
             issue: n, title: it.title || '', url: it.url || null, stage, who, now, prs: it.prs || [], status: it.status || null,
             priority: deskPriority(it, byIssue), behind: deskBehind(n, waiters, byIssue).count, queued: stage === 0 && shelved.indexOf(n) < 0 && (who === 'wait' || idle),
-            kept: it.designKept || null, ahead: it.designAhead || null, ask: it.designAsk || null,
+            returned: it.returned === n, kept: it.designKept || null, ahead: it.designAhead || null, ask: it.designAsk || null,
         });
         // 人間の番: EPIC 自身 → 作業机でいちばん上の子（D6）。止まっている worker は作業机でも先に出る
         if (stopped.indexOf(n) >= 0) { say('human', '返事待ちで止まっています'); continue; }
@@ -164,6 +166,7 @@ function flowModel(o) {
                 const r = design[rankOf[c.issue]];
                 if (!r) continue;
                 c.now = !numbers ? '設計の順番待ち' : r.rank ? '設計の順番 ' + r.rank + ' 番め' : '設計の順番待ち（ビューに無い）';
+                if (c.returned) c.now = '作業を止めて、設計に戻しました（「聞く・頼む」から、続きから動かせます）。' + c.now;
                 if (c.ahead) c.now += '。' + c.ahead.note;
             }
         }

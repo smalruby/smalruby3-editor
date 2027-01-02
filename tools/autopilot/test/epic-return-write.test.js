@@ -215,3 +215,9 @@ test('止まっていることを、EPIC と子の板の項目に載せる。外
     await undoReturn(s.ctx, 10);
     assert.deepEqual(s.items.map((x) => x.returned || null), [null, null, null]);
 });
+
+test('並びのいちばん下に入れたら、読み直すまでの番号も下げる', async () => {
+    const s = setup();
+    await writeReturn(s.ctx, 10);
+    assert.deepEqual(s.state.designOrder.numbers, [30, 10]);
+});

@@ -66,6 +66,8 @@ function workNews(talks) {
 /** 作業机に出す行。めやすを過ぎたものと、ホストの Claude に渡す文があるもの。形は talkDeskRow と同じ */
 function workDeskRow(t) {
     const title = String(t.text || '').trim().slice(0, 200) || '（画像だけ）';
+    if (t.phase === 'late' && t.way === 'design') return { title, now: '#' + t.issue + ' を設計に戻しました · 合意の何が変わるかのまとめが、まだできていません', late: true, ready: false };
+    if (t.phase === 'returned') return t.ways && t.ways.sumText ? { title, now: '#' + t.issue + ' を設計に戻しました · #' + t.issue + ' の本文に足すまとめを確かめる', late: false, ready: true } : null;
     if (t.phase === 'late' && t.fix) return { title, now: '#' + t.issue + (t.reply && t.reply.kind === 'maker' ? ' の所で聞いたことに、作っている AI がまだ答えていません' : ' の所で頼んだことが、まだ直っていません'), late: true, ready: false };
     if (t.phase === 'changes') return { title, now: '#' + t.issue + ' の所で頼んだこと · 合意した内容を変えます。どうするかを決めてください', late: false, ready: true };
     if (t.phase === 'add') return { title, now: '#' + t.issue + ' は設計待ち · 本文に足す文を確かめる', late: false, ready: true };
@@ -77,11 +79,13 @@ function workDeskRow(t) {
 /** 様子の札 */
 function workState(t) {
     const phase = t.phase || t.state;
+    if (phase === 'reading' && t.way === 'design') return { label: 'AI がまとめを書いています', tone: 'ai' };
     if (phase === 'reading') return { label: '答えを待っています', tone: 'ai' };
     if (phase === 'fixing') return t.reply.kind === 'maker' ? { label: '作っている AI の答えを待っています', tone: 'ai' } : { label: '直すのを待っています', tone: 'ai' };
     if (phase === 'changes') return { label: '合意した内容を変えます', tone: 'human' };
-    if (phase === 'returned') return { label: '設計に戻しました', tone: 'human' };
+    if (phase === 'returned') return { label: '設計に戻しました', tone: t.ways && t.ways.sumText ? 'human' : 'idle' };
     if (phase === 'add') return { label: '本文に足すのを待っています', tone: 'human' };
+    if (phase === 'late' && t.way === 'design') return { label: 'まとめがまだできていません', tone: 'human' };
     if (phase === 'late') return { label: t.fix ? 'まだ直っていません' : 'まだ答えが付いていません', tone: 'human' };
     if (phase === 'stopped') return { label: 'やめました', tone: 'idle' };
     if (phase === 'closed') return { label: '言い直しました', tone: 'idle' };
@@ -89,6 +93,7 @@ function workState(t) {
     if (phase === 'done' && t.result && t.result.kind === 'added') return { label: '本文に足しました', tone: 'done' };
     if (phase === 'done' && t.result && t.result.kind === 'later') return { label: 'あとの EPIC に入れました', tone: 'done' };
     if (phase === 'done' && t.result && t.result.kind === 'undone') return { label: '設計に戻すのを取り消しました', tone: 'done' };
+    if (phase === 'done' && t.result && t.result.kind === 'closed') return { label: 'EPIC が閉じたので終わりました', tone: 'done' };
     if (phase === 'done' && t.result && t.result.kind === 'returned') return { label: '設計しなおしました', tone: 'done' };
     if (phase === 'done') return t.result && t.result.kind === 'host' ? { label: 'ホストに渡しました', tone: 'done' } : { label: '答えが付きました', tone: 'done' };
     return t.reply && t.reply.kind === 'request' && !t.paste ? { label: '頼みを受け取りました', tone: 'done' } : { label: 'ホストに渡すのを待っています', tone: 'human' };
@@ -97,6 +102,7 @@ function workState(t) {
 /**
  * その所（EPIC・小さなタスク）の確かめを待たせている話（D87）。まだ読まれていないもの・直すか答えるのを待つもの・どうするかを決めていないもの・
  * 直した子がまだ入っていないもの。やめる・言い直す・消す・ホストに貼る文にすると外れるので、永久には止まらない。
+ * 設計に戻したもの（`way: 'design'`）は数えない。EPIC ごと止まっていて、別の門（epic-return-io.js の isReturned）が止める。
  * daemon（talk-fix-io.js）と画面が同じものを使う。
  * @param {object[]} talks
  * @param {number} issue
@@ -105,7 +111,7 @@ function workState(t) {
 function workHold(talks, issue, items) {
     const open = (n) => items === null || (items || []).some((x) => x && x.issue === n && ['Done', 'Close', 'Icebox'].indexOf(x.status) < 0);
     return (talks || []).filter((t) => {
-        if (t.purpose !== 'work' || t.issue !== issue || t.state === 'stopped' || t.state === 'closed') return false;
+        if (t.purpose !== 'work' || t.issue !== issue || t.state === 'stopped' || t.state === 'closed' || t.way === 'design') return false;
         if (t.state === 'done') return Boolean(t.result && t.result.kind === 'fixed' && t.result.by !== issue && open(t.result.by));
         return t.state === 'reading' || (!t.picked && Boolean(t.reply) && ['request', 'maker'].indexOf(t.reply.kind) >= 0);
     });

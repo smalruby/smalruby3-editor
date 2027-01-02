@@ -233,3 +233,9 @@ test('記録が壊れていて合意の行が残っていれば、続きから�
     const r = await W.goOn(s.ctx, { issue: 10 }, s.deps);
     assert.deepEqual([r.status, /合意:/.test(r.body.message)], [409, true]);
 });
+
+test('止まっている EPIC に新しく頼んでも、合意しなおすまで待つ', () => {
+    const t = { id: 't-2', purpose: 'work', issue: 10, state: 'read', reply: { ...REQ, fits: true } };
+    const r = F.fixRoute({ ...t, fix: F.newFix(t, 1, T.DEFAULT_TALK_LIMITS) }, { items: [{ issue: 10, kind: 'EPIC', status: 'Backlog', agreed: false, returned: 10, subIssues: { total: 0 } }] });
+    assert.deepEqual([r.to, /設計に戻した/.test(r.why)], ['hold', true]);
+});

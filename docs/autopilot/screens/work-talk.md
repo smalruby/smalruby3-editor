@@ -16,6 +16,12 @@
 
 ![合意を変える頼み](../screenshots/monitor-work-changes-light.png)
 
+![設計に戻して、止まった EPIC（暗い色）](../screenshots/monitor-work-returned-dark.png)
+
+![AI が書いたまとめを、本文に足す前](../screenshots/monitor-work-summary-light.png)
+
+![設計に戻した EPIC（スマホの幅）](../screenshots/monitor-work-returned-phone-light.png)
+
 ![スマホの幅・暗い色](../screenshots/monitor-work-fix-phone-dark.png)
 
 ![設計待ちの EPIC の本文に足す文（暗い色）](../screenshots/monitor-work-add-dark.png)
@@ -48,17 +54,21 @@
 | めやすを過ぎた・直せなかった（`work-late`） | わけと、［もう一度頼む］［ホストに貼る文にする］。作業机にも出る |
 | 頼み（`work-fixing`） | 「頼みを受け取りました」と、だれに渡すか・めやす。作業は止めず、切れ目で直す |
 | 直った（`work-fixed`） | 「直しました: …」と、直した所の番号。同じ話に付き、「新しい答え」になる |
-| 合意を変える頼み（`work-changes`） | 「合意した内容を変えます」と、変わること。選ぶボタンはまだ無いと書き、頼みは残す。［ホストに貼る文にする］。作業机にも出る |
+| 合意を変える頼み（`work-changes`） | 「合意した内容を変えます」と、変わること。2 つの道から選ぶまで、確かめには進まない。作業机にも出る |
+| 設計に戻す（`work-return`） | 何が止まり、何が残り、次に何が起きるか・GitHub に出る文・［設計に戻す］。印が残っていても押せる。AI が「変わらない」と見た頼みでは、たたんだ欄（`work-ways`）の中 |
+| あとの EPIC に入れる（`work-later`） | いまの作業は続くこと・GitHub に出る文・［あとの EPIC に入れる］。印が残っていれば押せない |
+| 止まった EPIC の帯（`work-returned`） | 「#N は設計に戻したので、作業は止まっています」と［続きから動かす］（`work-go-on`）。設計の相談が始まると、ボタンは消える。子の所でも同じものが出る |
+| まとめ（`work-summing`・`work-summary`） | AI がまとめを書いているあいだのめやす / できたまとめの全部と［まとめを本文に足す］。作業机にも出る |
 | 設計待ちの EPIC への頼み（`work-add`） | 本文に足す文の全部と［この文を #N に足す］。公開しない言葉・画像の選びは「新しいアイデアを話す」と同じ |
 | 確かめを待たせているわけ（`work-hold`） | 「ここで話したこと N つが済むまで、確かめには進みません」。流れのカードにも出る |
 | 貼る文 | ［文をコピーする］［渡した］ |
 | 書く欄（`work-box`）の上（`work-note`） | 「作業は止まりません。答えは、ここに付きます。」いつも同じ文（相手の様子や AI の見分けで変えない） |
-| 書く欄の下（`work-stop-note`） | 「止めたいときは、これまでどおり GitHub で止めます（Status と 🙋）。」 |
+| 書く欄の下（`work-stop-note`） | 「止めたいときは、頼みを送ってから［設計に戻す］を選びます。これまでどおり GitHub で止めることもできます（Status と 🙋）。」 |
 
 - ［聞く］か ⌘ / Ctrl + Enter で送る。送れなかったときは、言葉が欄に残る。
 - 書きかけは所ごとに、言葉は localStorage（`autopilot:workBox`）、画像は IndexedDB（`autopilot-talk`）に残る。5 秒ごとの読み直しで、欄は作り直さない。
 - ［言い直す］は、言葉と画像を欄に戻す。［消す］は、もう一度確かめてから消す。
-- 「差し戻す」「設計に戻す」「EPIC にする」は出さない。
+- 「差し戻す」「EPIC にする」は出さない。
 
 ## License
 
