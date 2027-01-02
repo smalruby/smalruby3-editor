@@ -30,7 +30,7 @@ const DESK_CSS = `
   .dk-meta .dk-now { overflow-wrap: anywhere; min-width: 0; }
   .dk-meta .acts-r { flex-wrap: wrap; justify-content: flex-end; }
   .dk-meta .vbtn { font-size: var(--ap-font-sm); min-height: 28px; }
-  .dk-meta > .ilink, .dk-now .ilink, .dk-sub .ilink { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+  .dk-meta > .ilink, .dk-now .ilink, .dk-sub .ilink, .dk-ask .ilink { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
   .dk-sort { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
   .dk-sort > span:first-child { min-width: 0; }
   .dk-aside { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; padding: 4px; }
