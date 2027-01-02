@@ -37,6 +37,7 @@ const MONITOR_OPERATIONS = [
     { op: 'release-check/ai-redo', label: 'AI の回からやり直す', background: false },
     { op: 'release-check/undo', label: '答えを渡すのを取り消す', background: false },
     { op: 'epic-turn/answered', label: '相談に答えたと知らせる', background: false },
+    { op: 'screen-check/open', label: '画面を見る', background: false },
     { op: 'host-turn/check', label: 'GitHub を見直す', background: false },
     { op: 'finished/seen', label: '済みを見たと覚える', background: false },
     { op: 'aside', label: '「いまはやらない」に移す・戻す', background: false },

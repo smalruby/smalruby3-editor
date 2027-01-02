@@ -185,6 +185,7 @@ const epicTurnHttp = require('./epic-turn-http');
 const hostTurnHttp = require('./host-turn-http');
 const screenSortIo = require('./screen-sort-io');
 const { planShot, latestSort } = require('./screen-sort');
+const { handleScreenViewHttp } = require('./screen-view-http');
 const finishedIo = require('./finished-io');
 const releaseDraftIo = require('./release-draft-io');
 const releaseVersionIo = require('./release-version-io');
@@ -4438,6 +4439,7 @@ function startHttp(cfg, state, log, hooks = {}) {
         if (releaseViewHttp.handleReleaseViewHttp(req, res, url, { cfg, state, log, now: cfg.now })) return;
         // 設計の相談に「答えた」（POST /epic-turn/answered・#6030）
         if (epicTurnHttp.handleEpicTurnHttp(req, res, url, delegateHttpContext(cfg, state, log))) return;
+        if (handleScreenViewHttp(req, res, url, delegateHttpContext(cfg, state, log))) return;
         // ホストの手が要る 1 件を読み直す（POST /host-turn/check・#6032）
         if (hostTurnHttp.handleHostTurnHttp(req, res, url, { cfg, state, log })) return;
         // 済みを、人間がモニターの画面で見た（POST /finished/seen・#6031）

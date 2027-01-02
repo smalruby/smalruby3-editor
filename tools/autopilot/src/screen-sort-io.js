@@ -8,7 +8,8 @@ const fs = require('fs');
 const path = require('path');
 const { pathToFileURL } = require('url');
 const project = require('./project');
-const { sanitizeForSurface, stickyUpsertPlan, isCheckpointResult } = require('./phases');
+const { sanitizeForSurface, stickyUpsertPlan, isCheckpointResult, isShotWaiting } = require('./phases');
+const { staleMsOf } = require('./epic-turn-http');
 const { screenSortErrors } = require('./contract');
 const { fileAreas, decideSort, sortTarget, releaseWhen, renderSortComment, sortComments, latestSort, sortView, shortHead } = require('./screen-sort');
 
@@ -117,7 +118,22 @@ async function recordShot(item, pr, cfg, state, log, deps = {}) {
         return sort;
     } catch (e) {
         log(`#${item.issue}: 画面を撮った版を残せない: ${sanitizeForSurface(e.message || '')}`);
+        // 絵はもう置き場にある。書けなかっただけで［画面を見る］が消えないように、手元では撮ったことにする
+        const known = sortsOf(state).get(pr);
+        if (known && known.kind === 'human' && known.head) remember(state, item.issue, pr, { ...known, shot: shortHead(known.head) });
         return sortsOf(state).get(pr) || null;
+    }
+}
+
+/** 画面を撮る前のまま長く動いていないものに shotStale を載せる（D44）。待ち始めは daemon の覚えなので、再起動で数え直す */
+function markShotWaits(items, cfg, state) {
+    const waits = state.shotWaits instanceof Map ? state.shotWaits : new Map();
+    state.shotWaits = new Map();
+    for (const x of items) {
+        if (!isShotWaiting(x) || x.hitl || (state.running && state.running.has(x.issue))) continue;
+        const since = waits.has(x.issue) ? waits.get(x.issue) : cfg.now();
+        state.shotWaits.set(x.issue, since);
+        x.shotStale = cfg.now() - since >= staleMsOf(cfg);
     }
 }
 
@@ -129,6 +145,7 @@ async function recordShot(item, pr, cfg, state, log, deps = {}) {
  */
 async function attachSorts(items, cfg, state, log, deps = {}) {
     const sorts = sortsOf(state);
+    markShotWaits(items, cfg, state);
     for (const x of items) {
         x.screenSort = null;
         const pr = (x.prs || []).find((p) => p.state === 'OPEN');

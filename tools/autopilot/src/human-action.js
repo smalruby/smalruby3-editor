@@ -405,6 +405,16 @@ function humanAction(it, ctx) {
             'AI が進めています（' + done + ' 済み' + (hasTopic ? '・topic に自動でマージ' : '') + '）。'
             + (nestedNote ? nestedNote : '人間の番は最後の確認だけ。') + handNote + decisions));
     }
+    // 小さな PR の画面を AI が撮り終えた（#6118）。コンフリクトしていても画面は見られる（D17）。答えたあと 🙋 が残っているものは、下の行が先
+    const ss = it.screenSort;
+    if (s === 'DoD' && it.hitl && ss && ss.kind === 'human' && ss.shot && !it.hitlAnswered) {
+        return r('check', '画面を見る', 'モニターの中に確認の画面を開く。前の画面と、あとの画面が並ぶ',
+            '画面が変わる。前と後を見て答える' + (openPr && openPr.mergeable === 'CONFLICTING' ? '（PR が base とコンフリクトしています。⋯ から解消を頼めます）' : ''), 'screen', null, [it.issue]);
+    }
+    // 画面を撮る段が長く動いていない（daemon が shotStale を載せる・#6118）。番が消えたままにならないように出す
+    if (s === 'DoD' && !it.hitl && it.shotStale) {
+        return r('check', 'Issue を見る', 'Issue を開く。autopilot が止まっていないかを確かめる', '画面を撮るのが止まっているかもしれません', 'open', issueUrl);
+    }
     // PR が base とコンフリクトしていると、レビューしてもマージできない。まず AI に解消してもらう（#2524）。
     // worker が走っていれば上で idle になっている。canResolveConflict と同じ条件を、埋め込みのためここに書く
     if (openPr && openPr.mergeable === 'CONFLICTING' && (s === 'Review' || s === 'DoD' || it.hitl)) {
@@ -552,7 +562,7 @@ function forYouModel(board, opts) {
     }
     // 🙋 の無い EPIC でも、設計の相談の答え待ち・止まっているかもしれない印（#6030）と、AI が動けないもの（#6071）は人間の番
     for (const it of items) {
-        const waiting = (it.turn && (it.turn.state === 'asking' || it.turn.stale)) || (!it.hitl && it.releaseReply && it.releaseReply.stale);
+        const waiting = (it.turn && (it.turn.state === 'asking' || it.turn.stale)) || (!it.hitl && it.releaseReply && it.releaseReply.stale) || (!it.hitl && it.shotStale);
         if (!(waiting || epicHalted(it)) || asked.indexOf(it.issue) >= 0 || rows.some((w) => w.issue === it.issue)) continue;
         const a = humanAction(it, { kids: kidsOf[it.issue] || [], kidsOf, running, questions: asked, repoUrl: o.repoUrl, now: o.now });
         if (a && (a.kind === 'check' || a.kind === 'answer')) rows.push(toRow(it, a));

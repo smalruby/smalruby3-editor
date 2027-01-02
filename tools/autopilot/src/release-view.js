@@ -278,5 +278,5 @@ function shotDirsToDrop(dirs, items, now) {
 }
 
 module.exports = {
-    isPictureName, SHOT_VERSION_RE, SHOT_FILE_RE, parseAgreedPictures, agreedOf, nowOf, beforeOf, lastReply, pairFor, backText, changeOf, releaseViewData, shotDirsToDrop,
+    isPictureName, SHOT_VERSION_RE, SHOT_FILE_RE, parseAgreedPictures, agreedOf, latestOf, nowOf, beforeOf, lastReply, pairFor, backText, changeOf, releaseViewData, shotDirsToDrop,
 };

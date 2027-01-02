@@ -151,7 +151,7 @@ function latestSort(comments) {
 
 /** 板に載せる形（モニターは言葉を持たない） */
 function sortView(s, pr) {
-    return s ? { pr, kind: s.kind, label: SORT_LABELS[s.kind], reason: s.reason, when: WHEN_WORDS[s.when], points: s.points } : null;
+    return s ? { pr, kind: s.kind, label: SORT_LABELS[s.kind], reason: s.reason, when: WHEN_WORDS[s.when], points: s.points, ...(s.shot ? { shot: s.shot } : {}) } : null;
 }
 
 /** 画面を撮る段に移す・人間に渡すときの、Project への書きこみ */

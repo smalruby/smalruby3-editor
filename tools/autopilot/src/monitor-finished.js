@@ -68,7 +68,8 @@ function smallModel(o) {
         if (it.status === 'Backlog' && !runs && idle.indexOf(it.issue) < 0) continue;
         const say = (who, now) => rows.push({ issue: it.issue, title: it.title || '', url: it.url || null, status: it.status || null, prs: it.prs || [],
             who, now, priority: deskPriority(it, byIssue), active: true });
-        if (runs) say('ai', 'AI が作業中');
+        if (it.status === 'DoD' && it.aiStatus === 'Running DoD') say('ai', runs ? 'AI が画面を撮っています' : 'AI が画面を撮る順番を待っています');
+        else if (runs) say('ai', 'AI が作業中');
         else if (it.waitReason ? it.waitReason === 'waiting' : it.waiting) say('wait', ((it.waitingOn || []).map((n) => '#' + n).join('・') || 'ほかの Issue') + ' のあと');
         else if (labels.indexOf('🚀 after-release') >= 0) say('wait', 'リリースのあとに始めます');
         else if (answered.indexOf(it.issue) >= 0) say('ai', 'AI が答えを読んでいます');
