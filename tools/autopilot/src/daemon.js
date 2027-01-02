@@ -3382,8 +3382,8 @@ async function tickInScope(cfg, state, log) {
     const { closedSet } = afterCtx;
     // 拾う判定に使う item（閉じた Issue を除く）。Close へそろえるのは下の applyClosedReconcile
     const openItems = excludeClosedItems(items, closedSet);
-    // 設計中に閉じた EPIC の記録を消す（#6126・D28）
-    designIo.closeDesigns(designContext(cfg, state, log), closedSet, 'GitHub で閉じた');
+    // 設計中に閉じた EPIC の AI を止めて、知らせる（#6126・#6137・D28）
+    designIo.designsClosed(designContext(cfg, state, log), closedSet);
     // ストール復帰（#995）: In Progress + 実作業系 AI Status のまま worker が不在の item を
     // 対応フェーズへ再ディスパッチする（#972 のデッドエンド解消）。dispatch は running を
     // 同期的に set するので、直後の running スナップショットに含まれ selectActionable /
@@ -3560,7 +3560,8 @@ async function applyAutoArchive(items, cfg, state, log, deps = {}) {
     const targets = selectArchivableItems(items, {
         now,
         afterDays: cfg.archiveAfterDays != null ? cfg.archiveAfterDays : archiveAfterDays(process.env.AUTOPILOT_ARCHIVE_AFTER_DAYS),
-        running: new Set(state.running ? state.running.keys() : []),
+        // 設計の途中で閉じられ、作りかけを残している EPIC も外す（#6137）
+        running: new Set([...(state.running ? state.running.keys() : []), ...designIo.closedEpics(state)]),
         skipUntil: state.archiveSkipUntil,
     });
     if (!targets.length) return [];
@@ -4177,6 +4178,8 @@ function boardResponse(cfg, state) {
         boardError: state.boardError || null,
         // 設計を待つ EPIC の順番（#6029）。{ view, url, numbers, at, error, failedAt }。設定が無ければ null
         designOrder: designOrderIo.designOrderView(cfg, state),
+        // 設計中に GitHub で閉じられた EPIC（#6137）。板に出なくなったものも知らせる
+        designClosed: designIo.closedDesigns(state),
         paused: state.paused,
         pausedBy: state.pausedBy || (state.paused ? 'human' : null),
         authError: state.authError || null,

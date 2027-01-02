@@ -3104,6 +3104,12 @@ document.addEventListener('click', (ev) => {
   if (act === 'design-ask') { askDesign(issue, t); return; }
   if (act === 'design-ask-seen') { askDesignSeen(issue, t); return; }
   if (act === 'design-ask-cancel') { cancelDesignAsk(); return; }
+  if (act === 'design-back') { askDesignBack(issue, Number(t.dataset.run)); return; }
+  if (act === 'design-back-do') { backDesign(issue, Number(t.dataset.run), t); return; }
+  if (act === 'design-back-cancel') { askDesignBack(null); return; }
+  if (act === 'design-quit' || act === 'design-later') { quitDesign(issue, act === 'design-later', t); return; }
+  if (act === 'design-seen') { seenDesign(issue, t); return; }
+  if (act === 'design-host-copy') { copyDesignHost(issue); return; }
   if (act === 'design-open') { openDesign(issue); return; }
   if (act === 'design-wide') { toggleDesignWide(t); return; }
   if (act === 'desk-undated') {

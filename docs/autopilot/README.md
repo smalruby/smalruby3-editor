@@ -306,6 +306,7 @@ daemon の `GET /`（既定 `http://localhost:8787/`）は、人間と同意し�
 | `tools/autopilot/src/design.js`・`design-io.js` / `prompts/autopilot-design.md` | モニターから頼む EPIC の設計の段と番・記録・worker（#6126） |
 | `tools/autopilot/src/design-verify.js`・`design-verify-io.js`・`design-check.js` / `prompts/autopilot-design-scenes.md` | 設計の検証の区切り・合意した内容・変わる所の判断（純粋） / ファイルの置き場と流し方 / 案と結果の欄の検査（純粋） / 場面だけを書く別の worker（#6131） |
 | `tools/autopilot/src/design-handoff.js`・`design-handoff-io.js` | 検証に合格した設計を autopilot に渡す判断（純粋。公開しないこと・食い違い・書く本文） / GitHub への書きこみ（#6136） |
+| `tools/autopilot/src/design-back.js` | 設計を前の答えまで戻す・やめる・閉じられて休む・止まった回数の判断（純粋・#6137） |
 | `tools/autopilot/src/design-answer.js`・`design-page.js`・`frame-page.js` | 相談の答えの判断（純粋）・枠の中のページの HTML（純粋）・枠の守り（#6128） |
 | `tools/autopilot/prompts/autopilot-current-status.md` | 現在地を作る worker のプロンプト |
 | `tools/autopilot/src/usage.js` | usage ファイルから Claude 使用率（session/weekly）を読む純粋関数 |

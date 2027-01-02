@@ -2,7 +2,7 @@
 /**
  * design-io.js — モニターから頼む設計（design.js）の記録・worker・口（#6126・EPIC #6012）。
  *
- * 記録は EPIC ごとに `<状態の置き場>/design/<EPIC>.json`。git に入らず、daemon を起動し直しても残り、EPIC が閉じたら消す。
+ * 記録は EPIC ごとに `<状態の置き場>/design/<EPIC>.json`。git に入らず、daemon を起動し直しても残る。渡す前に EPIC が閉じたら休ませ、渡したあとなら消す。
  * GitHub に書くのは、検証に合格したあとの 1 回だけ（D8。書くのは design-handoff-io.js）。会話の設計の印 `epic-turn` には触らない。
  * worker は Issue のフェーズではないので、Project の AI Status の選択肢は要らない。段の移り方は design.js の `designStep` だけが決める。
  */
@@ -16,9 +16,10 @@ const { staleMsOf } = require('./epic-turn-http');
 const { framePageHeaders, frameNotice } = require('./frame-page');
 const { renderDesignPage } = require('./design-page');
 const { cleanDesignPatch, emptyForm, answersForWorker } = require('./design-answer');
-const { designStep, designView, designOwner, designNext, designHolds, normalizeDesignRecord } = require('./design');
-const { WORK_DIR, giveFiles, takeFiles, verifyMaterial, sceneMaterial, sceneDeny, runVerify, removeVerifyFiles } = require('./design-verify-io');
+const { designStep, designView, designOwner, designNext, designHolds, designKeptView, normalizeDesignRecord } = require('./design');
+const { WORK_DIR, giveFiles, takeFiles, verifyMaterial, sceneMaterial, sceneDeny, runVerify, removeVerifyFiles, keepVerifyFiles, restoreVerifyFiles } = require('./design-verify-io');
 const { readForCheck, writeHandoff } = require('./design-handoff-io');
+const asideIo = require('./aside-io');
 const project = require('./project');
 
 const DESIGN_PHASE = 'design';
@@ -141,10 +142,10 @@ async function runWrite(ctx, rec, mine, trust) {
     let r;
     try {
         r = trust === 'unavailable' ? { error: 'GitHub で、だれが書いた文かを確かめられませんでした' } : trust !== 'ok' ? { bad: OUTSIDE }
-            : await writeHandoff(ctx, state.designs[epic], { mine, sending: () => apply(ctx, epic, { type: 'sending', run }) });
+            : await writeHandoff(ctx, state.designs[epic], { mine, sending: () => apply(ctx, epic, { type: 'sending', run }).ok });
     } catch (e) { r = { error: sanitizeForSurface(e.message, 300) }; }
     if (!r || !mine()) { log(`design: #${epic} を渡すのをやめた（閉じたか、もう一度頼まれた）`); return; }
-    if (r.over) { closeDesigns(ctx, [epic], r.over); return; }
+    if (r.over) { overDesign(ctx, epic, r); return; }
     apply(ctx, epic, { type: 'wrote', run, ...r });
     log(`design: #${epic} ${r.done ? 'を autopilot に渡した' : r.moved ? 'の本文が変わったか時間がたったので、確かめ直す' : `に書けない: ${r.bad || r.error}`}`);
     const { nextAt } = state.designs[epic].handoff;
@@ -171,7 +172,7 @@ async function runOne(ctx, rec) {
             // 読めなかった回は数えない（GitHub が落ちているあいだに、3 回を使い切らない）
             try { check = await readForCheck(ctx, rec); } catch (e) { log(`design: #${epic} を読めない: ${sanitizeForSurface(e.message)}`); return false; }
             if (!mine()) return true;
-            if (check.over) { closeDesigns(ctx, [epic], check.over); return true; }
+            if (check.over) { overDesign(ctx, epic, check); return true; }
         }
         if (!apply(ctx, epic, { type: 'start' }).ok) return true;
         log(`design: #${epic} の ${stage}${stage === 'verify' ? `（${rec.verify.step}）` : ''} を始める（回 ${run}）`);
@@ -199,6 +200,16 @@ async function runOne(ctx, rec) {
     return true;
 }
 
+/** 長く動いていない設計を数える（D19）。起動し直しても、止まった回数が残る。動いているものが無ければ、時計も読まない */
+function countStalls(ctx) {
+    const { cfg, state } = ctx;
+    for (const r of records(state)) {
+        if (r.turn !== 'ai' || !r.startedAt || r.stalledAt) continue;
+        const ev = { type: 'stall', at: cfg.now(), staleMs: staleMsOf(cfg) };
+        if (designStep(r, ev).ok) apply(ctx, r.epic, ev);
+    }
+}
+
 /**
  * 次の設計を 1 つ始める（頼まれたとき・巡回ごと・1 つ終わったとき）。待たずに返す。一時停止中・枠が無いときは、次の巡回で始まる。
  * @param {object} ctx { cfg, state, log, deps:{ checkTrust(item), pickSlot(cand), workerCommand, … } }
@@ -206,6 +217,7 @@ async function runOne(ctx, rec) {
  */
 function startNextDesign(ctx) {
     const { cfg, state, log, deps = {} } = ctx;
+    countStalls(ctx);
     if (state.paused || state.designBusy || !records(state).length) return false;
     const rec = designNext(records(state).filter((r) => !isHostOnlyItem(itemOf(state, r.epic))), cfg.now());
     if (!rec) return false;
@@ -231,7 +243,7 @@ const firstRunAt = (now) => Math.max(1, Math.floor(now / 1000));
  * @returns {Promise<{status:number, body:object}>}
  */
 async function askDesign(ctx, body) {
-    const { cfg, state, deps = {} } = ctx;
+    const { cfg, state, log, deps = {} } = ctx;
     const issue = body && body.issue;
     if (!Number.isInteger(issue) || issue <= 0) return { status: 400, body: { error: 'issue (number) required' } };
     const no = (error, extra) => ({ status: 409, body: { error, notNow: true, ...extra } });
@@ -241,20 +253,34 @@ async function askDesign(ctx, body) {
     if (isHostOnlyItem(it)) return no('ホストで続ける EPIC なので、コンテナの AI には頼めません');
     if (state.running && state.running.has(issue)) return no('AI がこの EPIC で作業中です。済んでから頼んでください');
     const meta = await (deps.getIssueMeta || project.getIssueMeta)(cfg.repo, issue, await (deps.readToken || project.readToken)());
-    if (String(meta.state).toUpperCase() === 'CLOSED') return no('この EPIC は閉じています');
+    if (String(meta.state).toUpperCase() === 'CLOSED') return no('この EPIC は、GitHub で閉じています。続けるなら、GitHub で開き直してから、もう一度押してください');
     const rec = (state.designs || {})[issue] || null;
     const open = Boolean(rec) && rec.turn !== 'done';
     // 渡す途中で書けなくなったものは、自分の書いた合意の行が本文にあることがある
     if (hasAgreementLine(meta.body) && !(open && rec.handoff && rec.handoff.sent)) return no('この EPIC は、もう合意ずみです（本文に「合意:」の行があります）');
-    const owner = open ? null : designOwner(it);
+    // やめてあるあいだに、会話で設計が始まっていることがある
+    const owner = open && !rec.rest ? null : designOwner(it);
     if (owner && body.seen !== owner.text) return no('ほかで設計が進んでいます', { code: 'owner', owner: owner.text });
+    // 記録を動かす前に戻す。戻しているあいだに巡回が来ると、閉じたままとみなしてまた休ませてしまう
+    if (['Close', 'Done'].includes(it.status)) await reopenOnBoard(ctx, it);
     // 渡したあとで合意の行が消えた EPIC。前の設計の仕様書・試作を、新しい設計に混ぜない
     if (rec && !open) closeDesigns(ctx, [issue], '新しく頼み直した');
     const stale = open && viewOf(cfg, state, rec).stale;
     const r = apply(ctx, issue, { type: 'ask', epic: issue, title: it.title, stale, firstRun: firstRunAt(cfg.now()) });
     if (!r.ok) return no(r.why);
+    asideIo.forgetAside(state, issue, log, { env: deps.env });
     startNextDesign(ctx);
-    return { status: 200, body: { ok: true, issue, waiting: state.designBusy !== issue } };
+    // 答える途中だったページがあれば、AI を待たずにそのページから（D26・D48）
+    return { status: 200, body: { ok: true, issue, page: r.rec.turn === 'human', waiting: state.designBusy !== issue } };
+}
+
+/** 開き直した EPIC の Status が Close のままだと、次の巡回でまた「閉じた」とみなし、並びにも出ない。設計前の置き場に戻す */
+async function reopenOnBoard(ctx, it) {
+    const { cfg, log, deps = {} } = ctx;
+    try {
+        await (deps.setField || project.setField)({ projectId: cfg.projectId, fields: cfg.fields }, it.itemId, 'Status', 'Backlog', await (deps.botToken || project.botToken)());
+        it.status = 'Backlog';
+    } catch (e) { log(`design: #${it.issue} の Status を Backlog に戻せない: ${sanitizeForSurface(e.message)}`); }
 }
 
 const SAVE_FAILED = 'autopilot の側で保存できませんでした。書いたものはこの画面に残っています。少し待ってから、もう一度試してください';
@@ -263,14 +289,14 @@ const SAVE_FAILED = 'autopilot の側で保存できませんでした。書い�
  * 人間がページで行ったこと（書きかけ・答え）を受ける。ファイルに書けたものだけを、受け取ったことにする（D20）。
  * @returns {{status:number, body:object}} body.form は、いまの書きかけ（画面をそろえる）
  */
-function humanStep(ctx, issue, ev) {
+function humanStep(ctx, issue, ev, files) {
     const { cfg, state, log, deps = {} } = ctx;
     const was = (state.designs || {})[issue] || null;
     const r = designStep(was, { at: cfg.now(), ...ev });
     const formOf = (rec) => (rec && rec.draft ? rec.form || emptyForm(rec.run) : null);
     if (!r.ok) return { status: 409, body: { error: r.why, code: r.code || 'moved', notNow: true, form: formOf(was) } };
     if (r.rec !== was) {
-        try { writeRecord(issue, r.rec, deps.env); } catch (e) {
+        try { if (files) files(); writeRecord(issue, r.rec, deps.env); } catch (e) {
             log(`design: #${issue} の記録を書けない: ${e.message}`);
             return { status: 500, body: { error: SAVE_FAILED } };
         }
@@ -293,10 +319,37 @@ function answerDesign(ctx, body) {
     const seen = isRun(body) ? cleanDesignPatch(body.seen) : null;
     if (!seen || !seen.rows || !seen.choices || seen.free === undefined || !seen.next || typeof body.key !== 'string' || !/^[\w-]{1,64}$/.test(body.key)) return MALFORMED;
     if (isHostOnlyItem(itemOf(ctx.state, body.issue))) return { status: 409, body: { error: 'ホストで続ける EPIC なので、コンテナの AI は続きを始められません', notNow: true } };
-    const r = humanStep(ctx, body.issue, { type: 'answer', run: body.run, seen, key: body.key });
+    const r = humanStep(ctx, body.issue, { type: 'answer', run: body.run, seen, key: body.key }, () => keepVerifyFiles(ctx.deps && ctx.deps.env, body.issue, body.run));
     if (r.status === 200) startNextDesign(ctx);
     return r;
 }
+
+const isIssue = (b) => Boolean(b) && Number.isInteger(b.issue) && b.issue > 0;
+const BAD_REQUEST = { status: 400, body: { error: 'EPIC の番号か、答えの回が正しくありません' } };
+
+/** `POST /design/back`: 1 つの答えまで戻す（D13）。body は { issue, run: その答えの回, count: 画面に出ていた、取り消していない答えの数 } */
+function backDesign(ctx, body) {
+    if (!isRun(body) || !Number.isInteger(body.count)) return BAD_REQUEST;
+    if (isHostOnlyItem(itemOf(ctx.state, body.issue))) return { status: 409, body: { error: 'ホストで続ける EPIC なので、ここでは戻せません', notNow: true } };
+    return humanStep(ctx, body.issue, { type: 'back', run: body.run, count: body.count }, () => restoreVerifyFiles(ctx.deps && ctx.deps.env, body.issue, body.run));
+}
+
+/**
+ * `POST /design/quit`: 設計をやめて並びに戻す。later なら、並びからも外す（［あとで］・G12）。body は { issue, later? }。作りかけは残す。
+ * 並びに戻ったので、ほかの設計があれば、AI の手が空きしだい始まる
+ */
+function quitDesign(ctx, body) {
+    if (!isIssue(body)) return BAD_REQUEST;
+    const { cfg, state, log, deps = {} } = ctx;
+    const r = humanStep(ctx, body.issue, { type: 'quit' });
+    if (r.status !== 200) return r;
+    attachDesigns(cfg, state);
+    const aside = body.later === true && asideIo.shelveDesign({ cfg, state, log, env: deps.env }, body.issue);
+    return { status: 200, body: { ok: true, issue: body.issue, later: body.later === true, aside } };
+}
+
+/** `POST /design/seen`: 閉じられた知らせを見た（D28）。作りかけは残す */
+function seenDesign(ctx, body) { return isIssue(body) ? humanStep(ctx, body.issue, { type: 'seen' }) : BAD_REQUEST; }
 
 const PAGE_HEADERS = framePageHeaders({ img: 'data:', frame: "'none'" });
 const notice = (status, message) => frameNotice('相談のページ', status, message);
@@ -307,6 +360,7 @@ function designPageOnce(ctx, q) {
     const issue = num('issue');
     if (!issue) return notice(400, 'EPIC の番号が正しくありません。');
     const rec = (ctx.state.designs || {})[issue];
+    if (rec && rec.rest) return notice(409, 'この設計はやめてあります。続きから頼むと、もう一度開けます。');
     if (!rec) return notice(404, `#${issue} の設計は、まだ頼まれていません。`);
     if (rec.turn !== 'human' || !rec.draft || rec.run !== num('run')) return notice(409, 'このページは、もう新しくなっています。モニターを読み直してください。');
     return { status: 200, html: renderDesignPage({ page: rec.draft, form: rec.form || emptyForm(rec.run), theme: q.get('theme'), repo: ctx.cfg.repo }) };
@@ -316,12 +370,14 @@ function viewOf(cfg, state, rec) {
     return designView(rec, { now: cfg.now(), staleMs: staleMsOf(cfg), paused: Boolean(state.paused), hostOnly: isHostOnlyItem(itemOf(state, rec.epic)) });
 }
 
-/** 板の item に、設計の見え方（`design`）を載せる。設計していない EPIC からは外す */
+/** 板の item に、設計の見え方（`design`）か、休んでいる設計の作りかけ（`designKept`）を載せる。設計していない EPIC からは外す */
 function attachDesigns(cfg, state) {
     for (const it of (state.board && state.board.items) || []) {
         const rec = (state.designs || {})[it.issue];
-        if (rec) it.design = viewOf(cfg, state, rec);
-        else delete it.design;
+        delete it.design;
+        delete it.designKept;
+        if (rec && rec.rest) it.designKept = designKeptView(rec);
+        else if (rec) it.design = viewOf(cfg, state, rec);
     }
 }
 
@@ -334,15 +390,40 @@ function closeDesigns(ctx, epics, why) {
     }
 }
 
-/** 板を読み直したあとに呼ぶ。終わった EPIC と、会話の設計で合意の行が書かれた EPIC の記録を消し、見え方を載せる。
+/** EPIC が閉じられた（D28）。渡す前の設計は、AI を止めて休ませる（開き直したら続きから・D48）。渡したあとの記録は消す */
+function designsClosed(ctx, epics) {
+    for (const n of epics) {
+        const rec = (ctx.state.designs || {})[n];
+        const ev = rec && { type: 'closed', at: ctx.cfg.now() };
+        if (!rec || !designStep(rec, ev).ok) continue;
+        ctx.log(`design: #${n} が GitHub で閉じられた`);
+        apply(ctx, n, ev);
+    }
+}
+
+/** 渡す途中で、続けられないと分かった。閉じたなら休ませ、会話の設計で合意していたら消す */
+function overDesign(ctx, epic, r) { if (r.closed) designsClosed(ctx, [epic]); else closeDesigns(ctx, [epic], r.over); }
+
+const isClosedRest = (r) => Boolean(r.rest) && r.rest.why === 'closed';
+/** 設計中に閉じられたもの。板に出なくなった EPIC も出す。知らせを見たもの（seen）も、開き直したときに続きを頼めるよう残す（D48）。並びに戻ったものは、並びの行から頼める */
+function closedDesigns(state) {
+    const queued = (r) => { const it = itemOf(state, r.epic); return Boolean(it) && !['Close', 'Done'].includes(it.status); };
+    return records(state).filter((r) => isClosedRest(r) && !(r.rest.seen && queued(r))).map(designKeptView).sort((a, b) => a.epic - b.epic);
+}
+/** 閉じて休んでいる設計の EPIC。板に無いと続きを頼めないので、残しているあいだは Project のアーカイブから外す */
+const closedEpics = (state) => records(state).filter(isClosedRest).map((r) => r.epic);
+
+/** 板を読み直したあとに呼ぶ。会話の設計で合意の行が書かれた EPIC の記録を消し、閉じた EPIC の設計を休ませ、見え方を載せる。
  * 渡した設計の答えは、EPIC が終わるまで残す。渡す途中で自分が書いた合意の行（sent）では消さない */
 function reconcileDesigns(ctx) {
     const { cfg, state } = ctx;
     const over = records(state).filter((r) => {
         const it = itemOf(state, r.epic);
-        return it && (['Close', 'Done'].includes(it.status) || (it.agreed === true && r.turn !== 'done' && !(r.handoff && r.handoff.sent)));
+        return it && it.agreed === true && r.turn !== 'done' && !(r.handoff && r.handoff.sent);
     });
-    closeDesigns(ctx, over.map((r) => r.epic), '閉じたか、合意の行が書かれた');
+    closeDesigns(ctx, over.map((r) => r.epic), '合意の行が書かれた');
+    // 板に出なくなったものも見る。残しておく長さを過ぎたら消すため
+    designsClosed(ctx, records(state).filter((r) => { const it = itemOf(state, r.epic); return it ? ['Close', 'Done'].includes(it.status) : isClosedRest(r); }).map((r) => r.epic));
     attachDesigns(cfg, state);
 }
 
@@ -354,7 +435,7 @@ function isDesignHeld(state, item, phase) {
 
 /** 答えの本文の上限（全部の欄に、書ける長さまで書いても入る大きさ） */
 const MAX_BODY = 2_000_000;
-const POSTS = { '/design/ask': askDesign, '/design/draft': saveDesignDraft, '/design/answer': answerDesign };
+const POSTS = { '/design/ask': askDesign, '/design/draft': saveDesignDraft, '/design/answer': answerDesign, '/design/back': backDesign, '/design/quit': quitDesign, '/design/seen': seenDesign };
 
 /** daemon の HTTP に `/design/*` の口を足す。扱ったら true */
 function handleDesignHttp(req, res, url, ctx) {
@@ -374,4 +455,4 @@ function handleDesignHttp(req, res, url, ctx) {
     return true;
 }
 
-module.exports = { loadDesigns, designWorkers, startNextDesign, askDesign, saveDesignDraft, answerDesign, attachDesigns, closeDesigns, reconcileDesigns, isDesignHeld, handleDesignHttp };
+module.exports = { loadDesigns, designWorkers, startNextDesign, askDesign, saveDesignDraft, answerDesign, backDesign, quitDesign, seenDesign, attachDesigns, closeDesigns, designsClosed, closedDesigns, closedEpics, reconcileDesigns, isDesignHeld, handleDesignHttp };

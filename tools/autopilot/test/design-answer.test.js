@@ -25,7 +25,7 @@ test('G5: 何も書かずに送ると合意。次の段（見本と基準）の 
     assert.deepStrictEqual([r.ok, r.rec.stage, r.rec.turn, r.rec.run, r.rec.draft, r.rec.form], [true, 'criteria', 'ai', 2, null, null]);
     assert.ok(designNext([r.rec]), 'もう 1 回押さなくても、AI が始められる');
     const v = designView(r.rec, { now: 10, staleMs: 1e6 });
-    assert.deepStrictEqual(v.history, [{ label: 'ストーリー', lines: ['違う所は無し'] }]);
+    assert.deepStrictEqual(v.history.map((h) => [h.label, h.lines]), [['ストーリー', ['違う所は無し']]]);
     assert.match(v.note, /答えを受け取りました/);
 });
 

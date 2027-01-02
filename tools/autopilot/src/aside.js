@@ -64,8 +64,20 @@ function hitlNeeds(it, ctx) {
     return [a.kind === 'answer' ? 'discuss' : a.kind === 'check' ? `check#${it.status}/${it.aiStatus || ''}` : a.kind];
 }
 
+/** 設計を待つ並びにいるだけの EPIC の用（#6137）。［あとで］で並びから外すための鍵 */
+const DESIGN_QUEUE_NEED = 'design-queue#';
+/** 設計の順番を待っているか。ほかの用（質問・確認）が来たら別の用なので、外したことは消えて戻ってくる */
+const isQueued = (it) => (it.kind === 'EPIC' || Boolean(it.tracker)) && it.designBlock === it.issue && !(it.design && it.design.turn !== 'done')
+    && !(it.turn && !it.turn.stale) && !['Close', 'Done'].includes(it.status);
+
 /** 1 件の用。worker が走っているあいだは、決められないので null */
 function itemNeeds(it, ctx) {
+    const needs = deskNeedsOf(it, ctx);
+    return needs && !needs.length && isQueued(it) ? [DESIGN_QUEUE_NEED] : needs;
+}
+
+/** 作業机の行になる用 */
+function deskNeedsOf(it, ctx) {
     if (ctx.running.includes(it.issue)) return null;
     // モニターから頼んだ設計（#6126）。Icebox のままでも作業机に出る
     const design = it.design && it.design.turn !== 'done' && !['Close', 'Done'].includes(it.status) ? it.design : null;
@@ -185,4 +197,4 @@ function pruneAside(store, board, needs) {
     return changed ? next : store;
 }
 
-module.exports = { LEARN_KEY, boardNeeds, sameNeed, asideKeys, putAside, pruneAside };
+module.exports = { LEARN_KEY, DESIGN_QUEUE_NEED, boardNeeds, sameNeed, asideKeys, putAside, pruneAside };

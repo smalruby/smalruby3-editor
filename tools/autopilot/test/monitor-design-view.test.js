@@ -59,7 +59,8 @@ test('頼んだ EPIC は並びから外れ、「設計中」の枠に、番・4 
     assert.match(card, /AI の番[\s\S]*#3[\s\S]*題 3/);
     assert.deepStrictEqual([...card.matchAll(/data-stage="(\w+)" data-state="(\w+)"/g)].map((m) => m.slice(1)), [['story', 'now'], ['criteria', 'todo'], ['verify', 'todo'], ['handoff', 'todo']]);
     assert.match(card, /ストーリーの案を作っています/);
-    assert.ok(!/<button|<textarea/.test(card), '押せるのに届かないボタンを置かない');
+    assert.deepStrictEqual([...card.matchAll(/<button [^>]*data-act="([\w-]+)"/g)].map((m) => m[1]), ['design-quit', 'design-later'], '押せるのに届かないボタンを置かない');
+    assert.ok(!card.includes('<textarea'));
     assert.ok(p.html().indexOf('design-card') < p.html().indexOf('"design-queue"'));
 });
 
