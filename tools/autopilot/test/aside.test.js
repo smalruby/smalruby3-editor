@@ -59,6 +59,15 @@ test('あとから PR がコンフリクトしたら、別の理由なので出�
     assert.ok(!asideKeys(after('MERGEABLE'), boardNeeds(pr('CONFLICTING'))).includes(2), '一度解けてからまたコンフリクトしたら、新しい用');
 });
 
+test('小さなタスクのぶつかりは、AI が自分で直すあいだは出し直さず、直せなかった・Approve ずみで直さないときに出し直す（#6175）', () => {
+    const b = (care, o = {}) => B([review(2, 20, { prs: [{ number: 20, state: 'OPEN', mergeable: 'CONFLICTING', ...o }], care: { pr: 20, ci: 'success', clash: true, fix: null, fixKind: 'conflict', ...care } })]);
+    const before = b({ clash: false, fixKind: null }, { mergeable: 'MERGEABLE' });
+    assert.ok(stays(2, before, b({})));
+    assert.ok(!stays(2, before, b({ fix: 'failed' })));
+    assert.ok(!stays(2, before, b({}, { review: 'APPROVED' })));
+    assert.ok(stays(2, b({ fix: 'failed' }), b({ fix: 'failed' })));
+});
+
 test('質問が開いているあいだに AI が確かめ始めても、外した質問は出し直さない（D39）', () => {
     const q = { questions: [ask(7, 1)] };
     const before = B([release(7)], q);

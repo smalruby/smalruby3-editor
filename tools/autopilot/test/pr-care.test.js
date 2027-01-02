@@ -229,6 +229,15 @@ test('C2: 空きが無いときは始めず、数えない。始められなか�
     for (let i = 0; i < 4; i++) await w.look();
     assert.strictEqual(w.fixes.length, 4);
 });
+test('C2: 一度に何本もぶつかっても、空きの分だけ始める（始めた分を、次の 1 本の前に数える）', async () => {
+    const other = (issue) => ({ issue, itemId: `x${issue}`, title: `t${issue}`, status: 'Review', kind: 'Issue', hitl: true, labels: [], prs: [{ number: issue * 10, state: 'OPEN', base: 'develop', head: V('a'), mergeable: 'CONFLICTING', ci: 'success' }] });
+    const w = world({}, [other(2), other(3), other(4)]);
+    // daemon の conflictCapacity と同じく、動いている数（state.running）で決める
+    w.ctx.canFix = () => w.state.running.size < 2;
+    w.ctx.fixScreen = (t) => { w.fixes.push(t.issue); w.state.running.set(t.issue, { phase: 'resolve-conflict' }); return new Promise(() => {}); };
+    await w.look({ mergeable: 'CONFLICTING' });
+    assert.deepStrictEqual(w.fixes, [1, 2]);
+});
 test('C2: 質問の答え待ち・答えたあと 🙋 が残った行では、直し始めない', async () => {
     const w = world();
     w.state.answerStore = { list: () => [{ issue: 1, status: 'open' }] };

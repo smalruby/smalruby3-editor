@@ -109,7 +109,8 @@ function startFix(ctx, item, { asked = false, live = null, at = 0 } = {}) {
     saveFixes(ctx, number, care.beginFix(rec, kind, pr.head));
     show(state, item.issue, number);
     ctx.log(`#${item.issue}: PR #${number} の${kind === 'ci' ? ' CI の失敗' : 'コンフリクト'}を、行を残したまま AI が直す${asked ? '（人間が頼んだ）' : ''}`);
-    Promise.resolve().then(() => ctx.fixScreen({ issue: item.issue, itemId: item.itemId, pr: number, kind })).catch((e) => {
+    // すぐに呼ぶ。1 拍おくと、同じ回の次の行が canFix を見るときに、この直しがまだ動いている数に入っておらず、上限を超えて始まる
+    new Promise((res) => { res(ctx.fixScreen({ issue: item.issue, itemId: item.itemId, pr: number, kind })); }).catch((e) => {
         ctx.log(`#${item.issue}: PR #${number} を直せない: ${sanitizeForSurface(e.message || '')}`);
         return false;
     }).then((ok) => {
