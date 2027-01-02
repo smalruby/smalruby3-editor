@@ -94,6 +94,8 @@ const DEFAULT_SETTINGS = {
         'current-status': { model: 'opus' },
         // 確認ページの答えをファイルに写すだけの job（#5614。Issue のフェーズではない）
         'release-answer': { model: 'sonnet' },
+        // 人間の作業の「人間がすること」の案を書く job（#6182。Issue のフェーズではない・モニターのボタンからだけ起動）
+        'human-plan': { model: 'sonnet' },
         // 人間が話したことの行き先を見分ける、読むだけの job（#6130。Issue のフェーズではない）。迷う境目が多いので opus
         'talk-sort': { model: 'opus' },
         'talk-propose': { model: 'opus' },

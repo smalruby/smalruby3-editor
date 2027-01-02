@@ -10,11 +10,11 @@ const path = require('path');
 const {
     PHASE_BY_COMMAND,
     prConflictState,
-    canResolveConflict,
     resolveConflictFailureBody,
     normalizeBoardEnrichment,
     phaseForItem,
 } = require('../src/phases');
+const { fixOffer } = require('../src/human-action');
 const { execFile, execFileSync } = require('child_process');
 const { promisify } = require('util');
 const { abortMerge, followBaseBranch, runConflictResolver, resolveInline, readRunResult, dispatchResolveConflict } = require('../src/daemon');
@@ -72,21 +72,21 @@ test('prConflictState: OPEN の PR だけを見て conflict / unknown / clean / 
     ]), 'conflict');
 });
 
-test('canResolveConflict: コンフリクトした OPEN の PR があり、終端でなく、実行中でないときだけ', () => {
+test('fixOffer: コンフリクトした OPEN の PR があり、終端でなく、実行中でないときだけ', () => {
     const it = { issue: 5, status: 'Review', prs: [{ state: 'OPEN', mergeable: 'CONFLICTING' }] };
-    assert.equal(canResolveConflict(it, []), true);
-    assert.equal(canResolveConflict(it, [5]), false);
-    assert.equal(canResolveConflict({ ...it, status: 'Close' }, []), false);
-    assert.equal(canResolveConflict({ ...it, prs: [{ state: 'OPEN', mergeable: 'UNKNOWN' }] }, []), false);
-    assert.equal(canResolveConflict({ ...it, prs: [] }, []), false);
-    assert.equal(canResolveConflict(null, []), false);
+    assert.equal(fixOffer(it, []), 'conflict');
+    assert.equal(fixOffer(it, [5]), null);
+    assert.equal(fixOffer({ ...it, status: 'Close' }, []), null);
+    assert.equal(fixOffer({ ...it, prs: [{ state: 'OPEN', mergeable: 'UNKNOWN' }] }, []), null);
+    assert.equal(fixOffer({ ...it, prs: [] }, []), null);
+    assert.equal(fixOffer(null, []), null);
 });
 
-test('canResolveConflict はブラウザに埋め込める（自己完結）', () => {
+test('fixOffer はブラウザに埋め込める（自己完結）', () => {
     // eslint-disable-next-line no-new-func
-    const fn = new Function(`${String(canResolveConflict)}; return canResolveConflict;`)();
-    assert.equal(fn({ issue: 1, status: 'Blocked', prs: [{ state: 'OPEN', mergeable: 'CONFLICTING' }] }, []), true);
-    assert.match(MONITOR_HTML, /function canResolveConflict/);
+    const fn = new Function(`${String(fixOffer)}; return fixOffer;`)();
+    assert.equal(fn({ issue: 1, status: 'Blocked', prs: [{ state: 'OPEN', mergeable: 'CONFLICTING' }] }, []), 'conflict');
+    assert.match(MONITOR_HTML, /function fixOffer/);
     // POST /resolve-conflict?issue=N はモニターの操作の部品（runOp）が query から組み立てる（#2874）
     assert.match(MONITOR_HTML, /runOp\(\{ op: 'resolve-conflict', issue, btn, query: \{ issue \}/);
 });

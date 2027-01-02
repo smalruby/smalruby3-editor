@@ -5,10 +5,10 @@
  *
  * 画面（モニター）と、答えを受ける口（release-review-http.js・`POST /delegate`・書きかけの口）が同じ {@link answerTurn} を使う。
  * 画面だけで閉じると、開いたままの画面・ほかの経路から、AI が動いているあいだに答えが届いてしまうため。
- * `TURN_CLIENT_FNS` はモニターへ `fn.toString()` で埋め込むので、**モジュールの外を参照しない**（一緒に埋め込む `epicHalted` は呼んでよい）。
+ * `TURN_CLIENT_FNS` はモニターへ `fn.toString()` で埋め込むので、**モジュールの外を参照しない**（一緒に埋め込む `epicHalted`・`prFate` は呼んでよい）。
  * I/O・時計を持ち込まない。
  */
-const { epicHalted } = require('./human-action');
+const { epicHalted, prFate } = require('./human-action');
 
 /**
  * いまだれの番か。CI の失敗・コンフリクト・develop の取りこみでは閉じない（D22）。
@@ -23,6 +23,7 @@ function answerTurn(item, o) {
     const gone = !item || item.status === 'Close' || item.status === 'Done';
     const f = gone ? o.finished : null; // 開き直して板に戻ったものは、板の行が正（D25）
     if (f && f.doneAt) return shut('done', '済み', 'done', (f.toProd === false ? 'マージしました。本番へは出ない変更です。' : '本番に出ました。') + 'することはありません。', 'merged');
+    if (f && f.failed) return shut('waiting', '本番へ出るのを待っています', 'idle', 'マージに気づきました。' + (f.unseen ? '画面は見ないまま出すものです。' : '') + '本番へのデプロイが止まっているかもしれません。見に行く先は、モニターの「EPIC の流れ」か「小さなタスクのいま」にあります。', 'merged');
     if (f) return shut('waiting', '本番へ出るのを待っています', 'idle', 'マージに気づきました。' + (f.unseen ? '画面は見ないまま出すものです。' : '') + '授業の時間の外に、本番に出ます。することはありません。', 'merged');
     if (gone) return shut('closed', '終わり', 'idle', 'この Issue は閉じています。答えは送れません。', 'closed');
     // 子が残ったままマージされた EPIC は、板には残る（作業机の［EPIC を閉じる］・#6080 の D25）
@@ -33,12 +34,12 @@ function answerTurn(item, o) {
     }
     const small = item.kind !== 'EPIC' && !item.tracker;
     // マージせずに閉じた PR（#6119・D42）。Issue は開いたままのことがある
-    const prs = item.prs || [];
-    if (small && item.status === 'DoD' && prs.some((p) => p.state === 'MERGED') && !prs.some((p) => p.state === 'OPEN')) {
+    const fate = prFate(item);
+    if (fate.state === 'merged') {
         return shut('waiting', '本番へ出るのを待っています', 'idle', 'マージに気づきました。することはありません。', 'merged');
     }
-    if (small && item.status === 'DoD' && prs.length && prs.every((p) => p.state === 'CLOSED')) {
-        return shut('closed', '終わり', 'idle', 'PR #' + prs[0].number + ' は、マージせずに閉じています。答えは送れません。', 'closed');
+    if (small && item.status === 'DoD' && fate.state === 'closed') {
+        return shut('closed', '終わり', 'idle', 'PR #' + fate.pr.number + ' は、マージせずに閉じています。答えは送れません。', 'closed');
     }
     const sort = item.screenSort;
     // 「AI が確かめる」PR（#6121）。前と後の画面を見るだけで、答える所は無い

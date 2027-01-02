@@ -147,7 +147,7 @@ test('コンフリクトしても行は残し、理由を添えて AI が直す'
     assert.deepStrictEqual(w.fixes, [['conflict', 9]]);
     const a = humanAction(await w.board(), {});
     assert.deepStrictEqual([a.act, a.button], ['screen-pr', 'PR を見る']);
-    assert.match(a.state, /コンフリクト/);
+    assert.match(a.why, /develop とぶつかっています/);
 });
 
 test('前と後の画面は、同じ確認の画面を答える所なしで開く', async () => {

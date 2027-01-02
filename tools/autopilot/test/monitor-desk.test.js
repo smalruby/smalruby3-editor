@@ -228,7 +228,7 @@ test('D26: 読めないときは、いつの時点かを出す。一度も読め
     assert.strictEqual(deskReadNote({ updatedAt: at }), null);
     assert.deepStrictEqual(deskReadNote({ updatedAt: at, boardError: { at: 1, kind: 'github' } }), { text: '10:00 の時点（いま GitHub を読めません）', blind: false });
     assert.deepStrictEqual(deskReadNote({ updatedAt: at }, true), { text: '10:00 の時点（いま autopilot につながりません）', blind: false });
-    assert.deepStrictEqual(deskReadNote({ updatedAt: null, boardError: { at: 1 } }), { text: 'いま GitHub を読めません', blind: true });
+    assert.deepStrictEqual(deskReadNote({ updatedAt: null, boardError: { at: 1 } }), { text: 'まだ GitHub を読めていません', blind: true });
     assert.deepStrictEqual(deskReadNote({ updatedAt: null }), { text: 'GitHub を読んでいます', blind: true });
 });
 
@@ -256,7 +256,7 @@ test('deskDateLabel: 同じ年は月/日、違う年は年も', () => {
 test('ブラウザへ埋め込んでも動く（モジュールの外を参照しない）', () => {
     const ctx = vm.createContext({});
     const board = { updatedAt: 1, items: [go(1), hand(2)], running: [], monitorQuestions: [] };
-    vm.runInContext([...INBOX_CLIENT_FNS, ...HUMAN_ACTION_CLIENT_FNS, ...require('../src/monitor-assist').ASSIST_CLIENT_FNS, ...require('../src/monitor-host').HOST_CLIENT_FNS, ...require('../src/monitor-task-last').TASK_LAST_CLIENT_FNS, ...DESK_CLIENT_FNS].map(String).join('\n')
+    vm.runInContext([...INBOX_CLIENT_FNS, ...HUMAN_ACTION_CLIENT_FNS, ...require('../src/monitor-assist').ASSIST_CLIENT_FNS, ...require('../src/monitor-host').HOST_CLIENT_FNS, ...require('../src/human-plan').HUMAN_PLAN_CLIENT_FNS, ...require('../src/monitor-task-last').TASK_LAST_CLIENT_FNS, ...DESK_CLIENT_FNS].map(String).join('\n')
         + `\nconst b = ${JSON.stringify(board)}; this.out = deskModel({ board: b, inbox: inboxModel(b, null), forYou: forYouModel(b, {}), blocked: [], tasks: null, today: '${TODAY}', query: '' }).count;`, ctx);
     assert.strictEqual(ctx.out, 1);
 });

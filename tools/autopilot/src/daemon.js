@@ -189,12 +189,17 @@ const screenSortIo = require('./screen-sort-io');
 const { planShot, latestSort } = require('./screen-sort');
 const { handleScreenViewHttp } = require('./screen-view-http');
 const screenCheckIo = require('./screen-check-io');
-const { runCiFix } = require('./screen-fix-io');
+const { runCiFix, loadFixes, attachCare, askFix } = require('./screen-fix-io');
+const { wantsCi } = require('./pr-care');
 const finishedIo = require('./finished-io');
+const mergedIo = require('./merged-io');
+const mergeTidy = require('./merge-tidy');
 const releaseDraftIo = require('./release-draft-io');
 const releaseVersionIo = require('./release-version-io');
 const releaseApproveIo = require('./release-approve-io');
 const asideIo = require('./aside-io');
+const humanPlanIo = require('./human-plan-io');
+const { isHumanWork } = require('./human-plan');
 const designOrderIo = require('./design-order-io');
 const designIo = require('./design-io');
 const { publicFinished } = require('./finished');
@@ -728,6 +733,7 @@ function runningWorkersForPlan(state, deps = {}) {
     const extra = learnTasks.runningWorkers(state);
     if (state.currentStatusJob) extra.push({ issue: 'current-status', weight: 'light' });
     for (const n of state.releaseAnswerJobs || []) extra.push({ issue: `release-answer-${n}`, weight: 'light' });
+    for (const n of (state.humanPlanJobs || new Map()).keys()) extra.push({ issue: `human-plan-${n}`, weight: 'light' });
     for (const key of state.talkRuns || []) extra.push({ issue: `talk-${key}`, weight: 'light' });
     extra.push(...designIo.designWorkers(state));
     return [...issues, ...extra];
@@ -2713,60 +2719,98 @@ function keepWordsOf(cfg, state, log) {
  * autopilot は自動 merge しない（人間の手動 merge を検知して後処理するだけ）。
  * 判定は phases.js の純粋関数、GitHub 問い合わせ・Project 書き込みは project.js。
  * deps は injection できる（テスト用）。実行中の item は触らない（live phase と競合しない）。
+ * `itemsAt` は items を取った時刻（そのあとに片づけたものを、もう 1 回片づけない）。途中で失敗したものの続きは merge-tidy.js。
  */
 async function applyMergeProgression(items, cfg, state, log, deps = {}) {
-    const token = deps.token || await project.botToken();
-    // merge 済みかの問い合わせは読み取り → 個人トークン側の予算（deps.token はテスト用に両方を上書き）
-    const readTok = deps.readToken || deps.token || await project.readToken();
+    const io = await tidyIo(cfg, state, log, deps);
+    // 前の回に途中で止まった片づけを、先に続ける（#6190）
+    await mergeTidy.resumeTidies(deps.allItems || items, state, io);
     const hasMerged = deps.hasMergedPullRequest || project.hasMergedPullRequest;
-    const applyIntents = deps.applyIntents || project.applyIntents;
-    const findItemId = deps.findItemId || project.findItemId;
-    const closeIssue = deps.closeIssue || project.closeIssue;
-    // merge 後の面正規化（Issue の HITL ラベルを落とす等）。テストは no-op を注入できる。
-    const syncFaces = deps.syncFaces || ((item, intents) => syncFacesAfterIntents(item, intents, cfg, log));
-    const cleanup = deps.cleanupWorktree || ((item) => cleanupIssueWorktree(item, cfg, state, log));
-    const keepWords = deps.keepWords || keepWordsOf(cfg, state, log);
-    const ctx = { projectId: cfg.projectId, fields: cfg.fields };
     for (const item of selectMergeCandidates(items)) {
-        if (state.running.has(item.issue)) continue; // live phase が所有中は触らない
-        let merged;
-        try {
-            merged = await hasMerged(cfg.repo, item.issue, readTok);
-        } catch (e) {
-            log(`#${item.issue}: merge check failed: ${e.message}`);
-            continue;
-        }
-        const intents = mergeProgressionIntents(item, merged);
-        if (!intents.length) continue;
-        // 小さな PR の直しの途中でマージされたら、残った言葉を Issue にしてから閉じる（#6119）
-        if (await keepWords(item)) continue;
-        const itemId = item.itemId || await findItemId(cfg.owner, cfg.project, item.issue, token);
-        try {
-            const applied = await applyIntents(ctx, itemId, intents, token);
-            // merge 進行の状態変化も board キャッシュに live 反映（#888・GraphQL は増やさない）
-            patchBoardCache(state, item.issue, intents);
-            log(`#${item.issue}: PR merged → ${applied.join(', ')}`);
+        const go = await tidyOne(item, state, io, deps, async () => {
+            let merged;
+            try {
+                // merge 済みかの問い合わせは読み取り → 個人トークン側の予算
+                merged = await hasMerged(cfg.repo, item.issue, io.readToken);
+            } catch (e) {
+                log(`#${item.issue}: merge check failed: ${e.message}`);
+                return null;
+            }
             // Fix A（#843）: 非デフォルト base 宛て PR（EPIC サブ）では GitHub の `Closes #N` 自動
             // close が効かないため、Project を Close へ進めたら GitHub issue も明示的に閉じる（冪等）。
             // 🧱 infra は閉じない: prod デプロイの成功で `Deploy Infra` workflow が閉じ、それを合図に
             // 後続の GUI Issue（autopilot-after）が動き出す。
-            if (shouldCloseIssueOnMerge(item)) {
-                try { await closeIssue(cfg.repo, item.issue, token); }
-                catch (e) { log(`#${item.issue}: gh issue close failed: ${e.message}`); }
-            } else {
-                log(`#${item.issue}: infra Issue は prod デプロイ後に workflow が閉じる（ここでは閉じない）`);
-            }
-            // 反映済みを in-memory item にも映す → 同 tick の closed-reconcile が二重処理しない（冪等）
-            item.status = 'Close';
-            // merge は前進シグナル → 人間の番は解除。🙋 ラベルを両面から落とす（force 同期・#813）。
-            await syncFaces({ ...item, hitlLabel: false }, intents);
-        } catch (e) {
-            log(`#${item.issue}: merge progression failed: ${e.message}`);
-            continue;
-        }
-        // 終わった Issue の worktree とローカルブランチを片付ける（#1362・🧱 infra も対象）
-        await safeCleanup(cleanup, item, log);
+            return mergeProgressionIntents(item, merged).length ? { kind: 'merged', close: shouldCloseIssueOnMerge(item) } : null;
+        });
+        if (!go) return;
     }
+}
+
+/** 片づけの I/O（{@link mergeTidy}）。トークンは始めるときに 1 回だけ取る。deps はテスト用の差し替え */
+async function tidyIo(cfg, state, log, deps) {
+    const token = deps.token || await project.botToken();
+    const readToken = deps.readToken || deps.token || await project.readToken();
+    const applyIntents = deps.applyIntents || project.applyIntents;
+    const findItemId = deps.findItemId || project.findItemId;
+    const cleanup = deps.cleanupWorktree || ((item) => cleanupIssueWorktree(item, cfg, state, log));
+    return {
+        log, readToken, now: () => nowOf(cfg),
+        keepWords: deps.keepWords || keepWordsOf(cfg, state, log),
+        writeStatus: async (item, intents, kind) => {
+            const itemId = item.itemId || await findItemId(cfg.owner, cfg.project, item.issue, token);
+            const applied = await applyIntents({ projectId: cfg.projectId, fields: cfg.fields }, itemId, intents, token);
+            // 板より先に片づけても「受け取りました」を出す（#6166）。板の行の 🙋 と PR を見るので、行を書きかえる前に呼ぶ
+            if (kind === 'merged') mergedIo.noteProgressed(item.issue, cfg, state, log, deps);
+            // 状態の変化を board キャッシュにも live 反映（#888・GraphQL は増やさない）
+            patchBoardCache(state, item.issue, intents);
+            log(`#${item.issue}: ${kind === 'merged' ? 'PR merged' : 'closed issue'} → ${applied.join(', ')}`);
+        },
+        closeIssue: (issue) => (deps.closeIssue || project.closeIssue)(cfg.repo, issue, token),
+        getIssueStates: (issues) => (deps.getIssueStates || project.getIssueStates)(cfg.repo, issues, readToken),
+        getMergeFacts: (issue) => (deps.getMergeFacts || project.getMergeFacts)(cfg.repo, issue, readToken),
+        // merge / closed 後の面の正規化（Issue の HITL ラベルを落とす等）。テストは no-op を注入できる
+        syncFaces: deps.syncFaces || ((item, intents) => syncFacesAfterIntents(item, intents, cfg, log)),
+        cleanup: (item) => safeCleanup(cleanup, item, log),
+    };
+}
+
+/**
+ * 1 件を片づける。確かめる前に取り合い（{@link mergeTidy.withClaim}）に入り、停止中の片づけと tick が重なっても 1 回だけにする。
+ * @param {Function} check 片づけてよいか確かめ、{ kind, close } か null を返す
+ * @returns {Promise<boolean>} 認証が切れて、この回をやめるなら false
+ */
+async function tidyOne(item, state, io, deps, check) {
+    if (!mergeTidy.mayTidy(state)) return false;
+    const ok = await mergeTidy.withClaim(state, item.issue, async () => {
+        // live phase が所有中は触らない。途中のものは resumeTidies が続ける
+        if (state.running.has(item.issue) || mergeTidy.hasTidy(state, item.issue)) return true;
+        if (mergeTidy.tidiedSince(state, item.issue, deps.itemsAt)) return true;
+        const plan = await check();
+        if (!plan) return true;
+        // 小さな PR の直しの途中でマージされたら、残った言葉を Issue にしてから閉じる（#6119）
+        if (await io.keepWords(item)) return true;
+        mergeTidy.begin(state, item, plan.kind, { close: plan.close, now: io.now(), log: io.log });
+        return mergeTidy.runSteps(state, item, io);
+    });
+    return ok !== false;
+}
+
+/**
+ * 一時停止中の片づけ（#6190・M6）。tick は停止中に何もしないので、板を読み直したあとに、その板だけで相手を選んで行う
+ * （定期の問い合わせは増えない）。新しい作業は始めない。認証の失敗による停止・起動待ち・板を読めなかった回は何もしない。
+ * @param {object} cfg
+ * @param {object} state
+ * @param {Function} log
+ * @param {object} [deps] テスト用の差し替え
+ */
+async function tidyWhilePaused(cfg, state, log, deps = {}) {
+    if (!state.paused || !mergeTidy.mayTidy(state) || state.boardError || !state.itemsCache) return;
+    const { items, at: itemsAt } = state.itemsCache;
+    const { merged, closed } = mergeTidy.pausedTargets(items, state.board.items);
+    if (merged.length || mergeTidy.tidyView(state).length) {
+        await applyMergeProgression(merged, cfg, state, log, { ...deps, allItems: items, itemsAt });
+    }
+    if (closed.size) await applyClosedReconcile(items, cfg, state, log, { ...deps, closedSet: closed, itemsAt });
 }
 
 /**
@@ -2827,46 +2871,21 @@ async function isIssueClosedAfterRun(item, result, cfg, log, deps = {}) {
  * deps は injection 可能（テスト用）。
  */
 async function applyClosedReconcile(items, cfg, state, log, deps = {}) {
-    const token = deps.token || await project.botToken();
-    const readTok = deps.readToken || deps.token || await project.readToken();
+    const io = await tidyIo(cfg, state, log, deps);
     const listClosed = deps.listClosedIssueNumbers || project.listClosedIssueNumbers;
-    const applyIntents = deps.applyIntents || project.applyIntents;
-    const findItemId = deps.findItemId || project.findItemId;
-    const syncFaces = deps.syncFaces || ((item, intents) => syncFacesAfterIntents(item, intents, cfg, log));
-    const cleanup = deps.cleanupWorktree || ((item) => cleanupIssueWorktree(item, cfg, state, log));
     // tick が事前計算した closedSet があれば再取得しない（after 依存判定と共用・API 節約）
     let closedSet = deps.closedSet;
     if (!closedSet) {
         try {
-            closedSet = await listClosed(cfg.repo, readTok);
+            closedSet = await listClosed(cfg.repo, io.readToken);
         } catch (e) {
             log(`closed issue list failed: ${e.message}`);
             return;
         }
     }
-    const keepWords = deps.keepWords || keepWordsOf(cfg, state, log);
-    const ctx = { projectId: cfg.projectId, fields: cfg.fields };
-    const intents = [
-        { field: 'Status', value: 'Close' },
-        { field: 'AI Status', value: null },
-    ];
     for (const item of selectClosedToReconcile(items, closedSet)) {
-        if (state.running.has(item.issue)) continue; // live phase が所有中は触らない
-        if (await keepWords(item)) continue;
-        const itemId = item.itemId || await findItemId(cfg.owner, cfg.project, item.issue, token);
-        try {
-            const applied = await applyIntents(ctx, itemId, intents, token);
-            // closed 整合の状態変化も board キャッシュに live 反映（#888・GraphQL は増やさない）
-            patchBoardCache(state, item.issue, intents);
-            log(`#${item.issue}: closed issue → ${applied.join(', ')}`);
-            // closed は終端シグナル → 人間の番は解除。🙋 ラベルを落とす（force 同期）。
-            await syncFaces({ ...item, status: 'Close', hitlLabel: false }, intents);
-        } catch (e) {
-            log(`#${item.issue}: closed reconcile failed: ${e.message}`);
-            continue;
-        }
-        // merge せずに閉じた Issue のブランチは base に含まれないので、判定で残る（#1362）
-        await safeCleanup(cleanup, item, log);
+        // もう閉じているので、閉じる段は無い。merge せずに閉じた Issue のブランチは base に含まれず、worktree の判定で残る（#1362）
+        if (!await tidyOne(item, state, io, deps, () => ({ kind: 'closed', close: false }))) return;
     }
 }
 
@@ -3380,14 +3399,16 @@ async function applyPrProjection(items, cfg, state, log, deps = {}) {
 
 /**
  * フェーズ適用後・merge 前進後の権威的な面同期（force）。結果の意図を item に反映してから
- * 投影する。PR が無ければ Issue ラベルのみ。失敗は warn に留める（Project 反映は別途済み）。
+ * 投影する。PR が無ければ Issue ラベルのみ。失敗は warn に留める（Project 反映は別途済み）。合わせられたら true。
  */
 async function syncFacesAfterIntents(item, intents, cfg, log) {
     try {
         const projected = applyIntentsToItem(item, intents);
         await syncFacesForItem(projected, await projectionIo(), cfg, log, { force: true });
+        return true;
     } catch (e) {
         log(`#${item.issue}: face sync failed: ${e.message}`);
+        return false;
     }
 }
 
@@ -3397,17 +3418,22 @@ async function syncFacesAfterIntents(item, intents, cfg, log) {
  *   - paused: pause 中で早期 return した（no-op）か
  *   - picked: このサイクルで dispatch を起動した issue 番号（並行上限内の actionable）
  */
-async function tick(cfg, state, log) {
+async function tick(cfg, state, log, deps = {}) {
     // tick の中の gh の記録は、呼び出し元が `tick:<関数>` になる（#2697）
-    return apiLedgerIo.withApiScope('tick', () => tickInScope(cfg, state, log));
+    return apiLedgerIo.withApiScope('tick', () => tickInScope(cfg, state, log, deps));
 }
 
-async function tickInScope(cfg, state, log) {
+async function tickInScope(cfg, state, log, deps) {
     // Claude 使用率はローカルの小さな JSON（API 予算を消費しない）。毎 tick 読み直して
     // モニタが worker 完了を待たずライブ追従できるようにする（#1027）。pause 中も更新する
     // （稼働中 worker があれば statusline が書き続けるため）。rate 状態には依存させない。
     updateClaudeUsage(state, cfg, log);
-    if (state.paused) return { paused: true, picked: [] };
+    // 停止中に人間がマージしたものの片づけは、板の読み直しの側が行う（tidyWhilePaused）
+    if (state.paused) {
+        // 残りが少ないまま停止すると、板の読み直しも片づけも、再開まで止まったままになる。戻ったかだけを見る（rate_limit は 0 点）
+        if (state.ratePlan && state.ratePlan.skipLowPriority) await refreshRateLimits(cfg, state, log, deps.rate);
+        return { paused: true, picked: [] };
+    }
     // レート残量の監視（rate_limit はレート消費なし）。残量僅少なら低優先処理をスキップする
     await refreshRateLimits(cfg, state, log);
     let items;
@@ -3420,6 +3446,7 @@ async function tickInScope(cfg, state, log) {
         log(`poll error: ${e.message}`);
         return { paused: false, picked: [] };
     }
+    const itemsAt = state.itemsCache.at;
     // autopilot-assignee ディレクティブ（#938）: itemOwner/ownsItem が使う前に解決しておく
     // （2人以上 assign の item のみ本文 fetch）。
     items = await populateAssigneeDirectives(items, cfg, state, log);
@@ -3567,9 +3594,9 @@ async function tickInScope(cfg, state, log) {
         enrollFollowUps: (result) => applyFollowUpEnroll(result, { answerStore: state.answerStore }, cfg, log),
     }).catch((e) => log(`task issue error: ${sanitizeForSurface(e.message || String(e), 300)}`));
     // 人間が手動 merge した leaf（と上の自動マージ）を Close へ前進 + GitHub issue も close（#843 Fix A）
-    await applyMergeProgression(items, cfg, state, log);
+    await applyMergeProgression(items, cfg, state, log, { itemsAt });
     // GitHub で closed な issue（EPIC・人手 close 含む）の Project Status を Close へ整合（#843 Fix B）
-    await applyClosedReconcile(items, cfg, state, log, { closedSet });
+    await applyClosedReconcile(items, cfg, state, log, { closedSet, itemsAt });
     // 終わった worktree（cwd が消えた・終端 Issue）に残った dev server・ブラウザを止める（#1381・/proc を読むだけ）
     applyLeftoverSweep(items, state, log);
     // 非終端 item に 🤖 autopilot / 🧭 tracking ラベルを担保（問い合わせのラベル限定の前提）
@@ -3892,6 +3919,7 @@ async function refreshBoard(cfg, state, log, deps = {}) {
         return;
     }
     state.boardRefreshing = true;
+    const startedAt = nowOf(cfg);
     try {
         // ボードは読み取り専用。read（個人）トークンの GraphQL 予算に一点集中させないため、
         // 既定で Bot の GraphQL 予算へ振り分ける（project.boardToken / C）。
@@ -3924,27 +3952,34 @@ async function refreshBoard(cfg, state, log, deps = {}) {
         let partial = null;
         const topicPrs = Object.fromEntries(boardItems.map((it) => [it.issue, releaseCheckHttp.topicPrNumber(state, it)]).filter(([, pr]) => pr));
         try {
-            // 本文は EPIC の分だけ頼む（合意の行を見る・#6029）
+            // 本文は EPIC（合意の行・#6029）と、人間の作業（予定・#6182）の分だけ頼む
             enrichment = await getBoardEnrichment(cfg.repo, boardItems.map((i) => i.issue), token,
-                { bodyOf: boardItems.filter(epicDesignGate.isEpicLike).map((i) => i.issue), topicPrs });
+                { bodyOf: boardItems.filter(epicDesignGate.isEpicLike).map((i) => i.issue), planOf: boardItems.filter(isHumanWork).map((i) => i.issue), topicPrs,
+                    // 人間の番の PR の CI の様子（#6175）。問い合わせの回数は増えない
+                    ciOf: boardItems.filter((i) => wantsCi({ ...i, tracker: isTrackerItem(i) })).map((i) => i.issue) });
         } catch (e) {
             log(`board enrichment failed: ${e.message}`);
             // PR・子の件数・親が消えると、作業机のボタンと並びが変わってしまう。前に読めた値を使う（#6028）
             partial = e;
+            // 入れ直したあと、PR を一度も読めていない。マージしたかもしれない行を並べない（#6166・D34）
+            if (!state.board) { rememberBoardError(cfg, state, 'partial', e.message); return; }
             for (const x of (state.board && state.board.items) || []) {
                 enrichment[x.issue] = { subIssues: x.subIssues, prs: x.prs || [], parent: x.parent || null, agreed: x.agreed, topicPr: x.topicPr || null };
             }
         }
+        let unread = 0;
+        const stale = new Set(); // PR を読めず、前の様子を使っている行
+        const rowBefore = new Map(((state.board && state.board.items) || []).map((x) => [x.issue, x]));
         const enriched = [];
         const titleOf = new Map(items.map((x) => [x.issue, x.title]));
         const boardPriorityByIssue = new Map(items.map((x) => [x.issue, x.priority || null]));
         for (const it of boardItems) {
             const extra = enrichment[it.issue] || { subIssues: { total: 0, completed: 0, percent: 0 }, prs: [] };
             // close リンクに PR が出ない（非デフォルト base 宛て等）item は head ブランチで補完
-            if (!extra.prs.length && PR_SYNC_STATUSES.has(it.status) && !isTrackerItem(it) && !isTaskItem(it)) {
-                try { extra.prs = await listHeadPrs(cfg.repo, it.issue, token); }
-                catch (e) { log(`#${it.issue}: board head pr lookup failed: ${e.message}`); }
-            }
+            const found = await mergedIo.completePrs(cfg, { ...it, hitl: Boolean(it.hitlLabel), tracker: isTrackerItem(it) }, extra.prs, rowBefore.get(it.issue) || null, { listHeadPrs, token, log });
+            extra.prs = found.prs;
+            if (found.unread && it.hitlLabel) unread++;
+            if (found.failed) stale.add(it.issue);
             let continuationRemaining = null;
             if (it.aiStatus === AWAITING_CONTINUATION_STATUS) {
                 continuationRemaining = await readContinuationRemainingCount(it.issue, log, deps);
@@ -3992,11 +4027,16 @@ async function refreshBoard(cfg, state, log, deps = {}) {
                 owner: itemOwner(it),
                 subIssues: extra.subIssues,
                 prs: extra.prs,
+                // PR を一度も読めていない（#6166・D34）
+                ...(found.unread ? { prsUnread: true } : {}),
+                // GitHub で閉じているか（停止中の片づけが見る・#6190）
+                issueState: extra.issueState || null,
                 // EPIC の topic → develop の PR（#6142）。読めなかったときは番号だけ。prs に混ぜると、PR を見てボタンや段を決める所の判断が変わる
                 topicPr: releaseCheckHttp.topicPrRow(topicPrs[it.issue], extra.topicPr),
                 // EPIC ごとにまとめる材料（#2388）。priority は #2386 が Project の Priority を載せる
                 // 親の題名は、外の人のものを隠したあとの一覧から取る（#6032）
-                parent: extra.parent ? { number: extra.parent.number, title: titleOf.get(extra.parent.number) || '' } : null,
+                // epic は、親が EPIC か（#6149）。分からなければ載せない
+                parent: extra.parent ? { ...mergedIo.parentWithKind(state, extra.parent, items), title: titleOf.get(extra.parent.number) || '' } : null,
                 // 本文に合意の行があるか（EPIC だけ。読めていなければ null・#6029）
                 agreed: extra.agreed == null ? null : extra.agreed,
                 // リリース確認（#2430）のプレビュー。段の結果か「確認の結果を書く」で知ったものだけ（定期では取らない）
@@ -4016,17 +4056,25 @@ async function refreshBoard(cfg, state, log, deps = {}) {
             attachReply(enriched[enriched.length - 1], extra.releaseComments, cfg, state,
                 partial && state.board ? state.board.items.find((x) => x.issue === it.issue) : null);
         }
+        mergedIo.attachMerged(enriched, cfg, state, startedAt);
         // 設計がまだの EPIC と、その子（#6029）。ボタンも、受ける口（planDelegate）も、この 1 つの値で決める
         const blocks = epicDesignGate.designBlocks(enriched);
         for (const x of enriched) x.designBlock = blocks[x.issue] || null;
         await hostTurnHttp.attachHosts(enriched, cfg, state, log, { ...deps, token });
+        await humanPlanIo.attachPlans(enriched, enrichment, cfg, state, log, { ...deps, token });
         await screenSortIo.attachSorts(enriched, cfg, state, log, { ...deps, token });
         await designOrderIo.refreshDesignOrder(cfg, state, log, { ...deps, token });
         await attachHitlAnswered(enriched, cfg, state, log, { ...deps, token });
+        mergedIo.attachMerged(enriched, cfg, state, startedAt); // 下の読み取りのあいだに戻ってきた回も拾う
+        // CI・ぶつかりの理由と、直しの様子（#6175）。読めずに前の値を使っている行では、記録を進めない
+        const careOpts = { items: enriched, env: deps.env, log };
+        attachCare(enriched.filter((x) => !partial && !stale.has(x.issue)), state, { ...careOpts, at: startedAt });
+        attachCare(enriched.filter((x) => partial || stale.has(x.issue)), state, { ...careOpts, at: null });
         state.board = { updatedAt: cfg.now(), items: enriched };
         designIo.reconcileDesigns(designContext(cfg, state, log));
         state.boardError = null;
-        if (partial) rememberBoardError(cfg, state, 'partial', partial.message);
+        mergedIo.reconcileBoard(cfg, state, log, deps);
+        if (partial || unread) rememberBoardError(cfg, state, 'partial', partial ? partial.message : `${unread} 件の PR を読めていません`);
     } catch (e) {
         log(`board refresh failed: ${e.message}`);
         rememberBoardError(cfg, state, 'github', e.message);
@@ -4115,6 +4163,9 @@ async function refreshBoardAndProjectTrackers(cfg, state, log, deps = {}) {
     // 作った子が済む前に次の round へ入ってしまう
     if (!state.board || state.board === boardBefore) return;
     asideIo.reconcileAside({ cfg, state, log });
+    // 予定の日を「次に見る日」へ写す（#6182）
+    await apiLedgerIo.withApiScope('humanPlan', () => humanPlanIo.reconcileLook(cfg, state, log, deps.humanPlan))
+        .catch((e) => log(`human plan: ${e.message}`));
     const entered = await releaseCheckHttp.applyReleaseCheckEntries(
         state.board ? state.board.items : [], cfg, state, log, { patchBoardCache, ...(deps.releaseCheck || {}) },
     );
@@ -4122,9 +4173,17 @@ async function refreshBoardAndProjectTrackers(cfg, state, log, deps = {}) {
         runTickOnce(cfg, state, log).catch((e) => log(`tick after release check entry error: ${e.message}`));
     }
     // 人間が GitHub で topic → develop の PR をマージした Release Check の EPIC を閉じる（ほかの EPIC は「EPIC を閉じる」を出す・#2544）
-    await releaseCheckHttp.applyReleaseMergedEpics(
-        state.board ? state.board.items : [], cfg, state, log, { patchBoardCache, enrollFollowUps: delegateHttpContext(cfg, state, log).enrollFollowUps, ...(deps.releaseMerged || {}) },
-    ).catch((e) => log(`release merged epics failed: ${e.message}`));
+    // 認証の失敗による停止では、片づけも進めない（#6190）
+    if (mergeTidy.mayTidy(state)) {
+        await releaseCheckHttp.applyReleaseMergedEpics(
+            state.board ? state.board.items : [], cfg, state, log, { patchBoardCache, enrollFollowUps: delegateHttpContext(cfg, state, log).enrollFollowUps, ...(deps.releaseMerged || {}) },
+        ).catch((e) => log(`release merged epics failed: ${e.message}`));
+    }
+    await apiLedgerIo.withApiScope('tidyWhilePaused', () => tidyWhilePaused(cfg, state, log, deps.tidy))
+        .catch((e) => {
+            if (isAuthError(e)) recordAuthFailure(state, e, log);
+            log(`tidy while paused failed: ${sanitizeForSurface(e.message)}`);
+        });
     // 閉じた EPIC の、確認で撮った画面を消す（#6075）
     releaseViewHttp.sweepReleaseShots(cfg, state, log);
     releaseDraftIo.reconcileDrafts({ state, log, now: cfg.now });
@@ -4282,6 +4341,10 @@ function boardResponse(cfg, state) {
         history: state.history || [],
         // マージしたもの。本番へ出るのを待っている・済み（#6031）
         finished: publicFinished(state.finished),
+        // 人間のマージを受け取った知らせ（#6166）
+        merged: mergedIo.mergedView(cfg, state),
+        // マージした・閉じたあとの片づけが、まだ残っているもの（#6190）。stuck は、3 回続けて閉じられなかった
+        mergeTidies: mergeTidy.tidyView(state),
         // 作業机の「いまはやらない」に外したものと、いまの用（#6033）
         ...asideIo.asideView(cfg, state),
         // EPIC ごとのまとめと現在地（#2388）
@@ -4465,7 +4528,9 @@ async function fixScreenPr({ issue, itemId, pr, kind }, cfg, state, log, deps = 
         const from = cfg.now();
         await (deps.dispatch || dispatch)({ issue, phase: 'resolve-conflict', itemId, pr }, cfg, state, log);
         const run = (state.history || []).find((h) => h.issue === issue && h.phase === 'resolve-conflict' && h.startedAt >= from);
-        return run && run.outcome === 'skipped' ? null : Boolean(run && run.outcome === 'done');
+        // 始められなかったもの・認証の失敗で切れたものは、直せなかったことにしない（D69）
+        if (run && (run.outcome === 'skipped' || (run.outcome === 'exception' && isAuthError(run.note)))) return null;
+        return Boolean(run && run.outcome === 'done');
     }
     // 書き手を確かめているあいだに、同じ worktree で address-review などが始まらないよう、先に作業中にする
     if (state.running.has(issue)) return null;
@@ -4549,8 +4614,12 @@ function startHttp(cfg, state, log, hooks = {}) {
         if (hostTurnHttp.handleHostTurnHttp(req, res, url, { cfg, state, log })) return;
         // 済みを、人間がモニターの画面で見た（POST /finished/seen・#6031）
         if (finishedIo.handleFinishedHttp(req, res, url, { cfg, state, log })) return;
+        // GitHub の画面から戻ったときに、次の 1 件の PR だけを読み直す（POST /desk/reread・#6166）
+        if (mergedIo.handleMergedHttp(req, res, url, { cfg, state, log })) return;
         // 作業机の「いまはやらない」（POST /aside・#6033）
         if (asideIo.handleAsideHttp(req, res, url, { cfg, state, log })) return;
+        // 人間の作業の予定: 済み・AI の案（POST /human-plan/*・#6182）
+        if (humanPlanIo.handleHumanPlanHttp(req, res, url, { cfg, state, log })) return;
         // 人間が話したこと（GET・POST /talks*・#6130）
         if (talkIo.handleTalkHttp(req, res, url, { cfg, state, log, onChange: () => startTalkReads(cfg, state, log), onMade: () => delegateHttpContext(cfg, state, log).afterRelease() })) return;
         // 設計の順番の［同期］（POST /design-order/sync・#6124）
@@ -4793,6 +4862,9 @@ function startHttp(cfg, state, log, hooks = {}) {
             if (state.running.has(issue)) return send(409, { error: 'already running', issue, notNow: true });
             const it = state.board && Array.isArray(state.board.items) ? state.board.items.find((x) => x && x.issue === issue) : null;
             // EPIC のまとめの PR は板に載らないことがある（本文が Refs）。resolveEpicTopicConflict が PR を探してから決める
+            // 小さなタスクの行は、自動の直しと同じ記録を通す（C3・#6175）。CI の失敗も受ける
+            const asked = askFix(delegateHttpContext(cfg, state, log), issue);
+            if (asked) return send(asked.status, asked.body);
             const noPr = !!it && prConflictState(it.prs) === null;
             if (noPr && !isEpicBoardItem(it)) return send(409, { error: 'no open PR', issue });
             // EPIC の topic → develop の PR は、develop を topic に取り込む PR を作って解く（#2536）。それ以外は従来どおり
@@ -5015,6 +5087,12 @@ async function main(opts = {}) {
     state.epicTopicPrs = releaseCheckHttp.loadEpicTopicPrs();
     // マージしたものと、人間が済みを見た日（#6031）
     state.finished = finishedIo.loadFinished();
+    state.merged = mergedIo.loadMerged();
+    // 小さなタスクの PR を、AI が直した回数と版（#6175）
+    state.screenFixes = loadFixes();
+    state.persistScreenFixes = true;
+    // 途中で止まった、マージしたものの片づけ（#6190）
+    state.mergeTidy = mergeTidy.loadTidies();
     // 人間が「いまはやらない」に外したもの（#6033）
     state.aside = asideIo.loadAside();
     state.designs = designIo.loadDesigns({ now: cfg.now(), log });

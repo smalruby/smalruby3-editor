@@ -11,8 +11,8 @@
 
 // ブラウザでは、同じ名前の関数が並べて埋め込まれている
 const { deskPriority, deskWaiters, deskBehind } = require('./monitor-desk');
-const { epicUnsplit } = require('./human-action');
-const { finishedRows } = require('./monitor-finished');
+const { finishedRows, finishedNote } = require('./monitor-finished');
+const { epicUnsplit, prFate } = require('./human-action');
 const { designQueue } = require('./monitor-design-queue');
 
 /**
@@ -21,6 +21,7 @@ const { designQueue } = require('./monitor-design-queue');
  * @returns {0|1|2|3} 設計 / 作る / 受け入れ確認 / リリース
  */
 function flowStage(it) {
+    if (prFate(it).state === 'merged') return 3; // 合意の行を読めていなくても、マージしたものはリリース（#6166）
     const sub = it.subIssues || {};
     // 分解の前に付いた子は、分けた跡でも、作り終わった印でもない（#5553）
     const kids = sub.total > 0 && !epicUnsplit(it);
@@ -46,6 +47,9 @@ function flowWords(r, kid) {
     // 定期のタスクは、作業机の一文の 1 文めを写す（#6073）。「タスクを」は省く（「子の #N が」に続けて読め、表の狭い列でも「始められない」が切れない）
     if (r.task) return r.now.split('。')[0].replace(/^タスクを/, '');
     if (w.planBack) return w.planBack; // コンフリクトしていても、案が返ったことを先に伝える（#6101）
+    if (w.approved) return w.state;
+    if (w.why) return w.why; // CI・develop とのぶつかりの理由。Approve を頼む言葉より先（C1・#6175）
+    if (w.prClosed) return 'PR #' + w.prClosed + ' を閉じたあとの返事待ち';
     if (w.act === 'merge-epic') return '全部 OK。マージ待ち';
     if (w.act === 'close-epic') return 'マージ済み。EPIC を閉じる';
     if (w.act === 'resolve') return 'コンフリクトの解消待ち';
@@ -60,10 +64,10 @@ function flowWords(r, kid) {
 /**
  * EPIC の流れの中身。
  * @param {object} o { board: GET /board, desk: deskModel の結果（探す欄で絞る前）, blocked: [{key, issue}]（止まっている worker）, today: 'YYYY-MM-DD' }
- * @returns {{stages: {on:object[], wait:object[], count:number}[], past:object[], design:object[], total:number, orderUnknown:boolean}}
- *   on は人間・AI の番と済み、wait は待ち。カードは { issue, title, url, who: 'human'|'ai'|'wait'|'done', now, priority }。
+ * @returns {{stages: {on:object[], wait:object[], count:number}[], past:object[], design:object[], doneNote:string, total:number, orderUnknown:boolean}}
+ *   on は人間・AI の番と済み、wait は待ち。カードは { issue, title, url, who: 'human'|'ai'|'wait'|'done', now, priority, links }（links は、本番へのデプロイが失敗したときの見に行く先）。
  *   design は、設計を待つ EPIC の並び（designQueue・#6124）。wait の設計の列も、作業机の欄も、この順番と番号を使う。
- *   past は、前の日までに済んだ EPIC と小さなタスク（#6031・D10・D52。段の数には入れない）
+ *   past は、前の日までに済んだ EPIC と小さなタスク（#6031・D10・D52。段の数には入れない）。doneNote は、済みだけの日に添える、いつ消えるか（G1）
  */
 function flowModel(o) {
     const board = o.board || {};
@@ -114,6 +118,7 @@ function flowModel(o) {
         // 人間の番: EPIC 自身 → 作業机でいちばん上の子（D6）。止まっている worker は作業机でも先に出る
         if (stopped.indexOf(n) >= 0) { say('human', '返事待ちで止まっています'); continue; }
         if (own) { say('human', flowWords(own, false)); continue; }
+        if (prFate(it).state === 'merged') { say('wait', 'マージを受け取りました'); continue; }
         // モニターから頼んだ設計（#6126）。人間の番は、上の作業机の行から出る
         if (it.design && it.design.turn === 'ai') { say('ai', it.design.note); continue; }
         // 案だけを頼んだもの（#6141）。並びに残したまま、AI の番と分かるようにする
@@ -147,10 +152,11 @@ function flowModel(o) {
     }
     // マージした EPIC（#6031）。板からは消えているので、daemon の記録から出す
     const finished = finishedRows(board, o.today);
-    const card = (f) => ({ issue: f.issue, title: f.title, url: f.url, stage: 3, who: f.view.state === 'waiting' ? 'wait' : 'done', now: f.view.now,
+    const card = (f) => ({ issue: f.issue, title: f.title, url: f.url, stage: 3, who: f.view.state === 'waiting' ? 'wait' : 'done', now: f.view.now, links: f.view.links,
         prs: [{ number: f.pr }], status: null, priority: f.priority || 'P2', behind: 0 });
     for (const f of finished) if (f.size === 'epic' && f.view.state !== 'past') cards.push(card(f));
     const past = finished.filter((f) => f.view.state === 'past').sort((a, b) => b.doneAt - a.doneAt || a.issue - b.issue).map(card);
+    const doneNote = past.length ? '' : finishedNote(finished.filter((f) => f.size === 'epic'), o.today);
     // ビューの並び → ビューに無いものは番号の順（D17・D30）
     const design = designQueue(cards.filter((c) => c.queued), numbers);
     const rankOf = {};
@@ -172,7 +178,7 @@ function flowModel(o) {
         }
         return { on, wait: waits, count: list.length };
     });
-    return { stages, past, design, total: cards.length, orderUnknown: !numbers || Boolean(order.error) };
+    return { stages, past, design, doneNote, total: cards.length, orderUnknown: !numbers || Boolean(order.error) };
 }
 
 /** ブラウザへ埋め込む関数（monitor.js の SHARED_CLIENT_FNS） */

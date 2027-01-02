@@ -24,10 +24,11 @@ test('撮り終えた PR の行は［画面を見る］。分けが違う・手�
     }
 });
 
-test('コンフリクトしていても画面は見られ、行にそう書く。手で DoD にしたものは、解消が先', () => {
+test('コンフリクトしていても画面は見られ、行にそう書く。小さなタスクでない行は、解消が先', () => {
     const prs = [{ number: 9, state: 'OPEN', base: 'develop', mergeable: 'CONFLICTING' }];
-    assert.strictEqual(humanAction(item({ prs }), {}).act, 'screen');
-    assert.match(humanAction(item({ prs }), {}).state, /コンフリクト/);
+    const care = { pr: 9, ci: 'success', clash: true, fix: null, fixKind: 'conflict' };
+    const a = humanAction(item({ prs, care }), {});
+    assert.deepStrictEqual([a.act, a.why], ['screen', 'develop とぶつかっています。AI が直します']);
     assert.strictEqual(humanAction(item({ prs, screenSort: null }), {}).act, 'resolve');
 });
 

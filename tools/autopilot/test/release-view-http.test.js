@@ -230,7 +230,7 @@ test('AI の番のあいだに返事が増えたら、開いたままの画面�
     const src = scriptOf(MONITOR_HTML);
     const cut = (name) => { const i = src.indexOf('function ' + name + '('); return src.slice(i, src.indexOf('\n}\n', i) + 3); };
     const ctx = vm.createContext({ loads: [], told: [] });
-    vm.runInContext(['let relViewIssue = 7, relPageTurn, relSending = false, relReply, relSig;', cut('epicHalted'), cut('answerTurn'), cut('approveSig'), cut('seenOnGithub'), cut('reloadForApprove'), cut('syncReleaseView'), cut('replySeen'), 'function loadReleaseView(n) { loads.push(n); } function showReleaseTurn(t) { told.push(t.key); relPageTurn = t; }',
+    vm.runInContext(['let relViewIssue = 7, relPageTurn, relSending = false, relReply, relSig;', cut('epicHalted'), cut('latestPr'), cut('prFate'), cut('answerTurn'), cut('approveSig'), cut('seenOnGithub'), cut('reloadForApprove'), cut('syncReleaseView'), cut('replySeen'), 'function loadReleaseView(n) { loads.push(n); } function showReleaseTurn(t) { told.push(t.key); relPageTurn = t; }',
         'this.sync = (item) => syncReleaseView({ items: [item], running: [] }); this.start = (t, item) => { relPageTurn = t; relReply = replySeen({ items: [item] }, 7); loads.length = 0; };'].join('\n'), ctx);
     const reading = (left) => item({ hitl: false, aiStatus: 'EPIC Decomposed', releaseReply: { round: 5, left, fix: [], stale: false } });
     ctx.start({ key: 'reading', open: false, note: 'x' }, reading(['R1', 'R2']));
@@ -249,7 +249,7 @@ test('「認める」のあいだにコンフリクトの様子だけが変わ�
     const src = scriptOf(MONITOR_HTML);
     const cut = (name) => { const i = src.indexOf('function ' + name + '('); return src.slice(i, src.indexOf('\n}\n', i) + 3); };
     const ctx = vm.createContext({ loads: [], checks: [] });
-    vm.runInContext(['let relViewIssue = 7, relPageTurn, relSending = false, relReply, relSig;', cut('epicHalted'), cut('answerTurn'), cut('approveSig'), cut('seenOnGithub'), cut('reloadForApprove'), cut('syncReleaseView'), cut('replySeen'),
+    vm.runInContext(['let relViewIssue = 7, relPageTurn, relSending = false, relReply, relSig;', cut('epicHalted'), cut('latestPr'), cut('prFate'), cut('answerTurn'), cut('approveSig'), cut('seenOnGithub'), cut('reloadForApprove'), cut('syncReleaseView'), cut('replySeen'),
         'function loadReleaseView(n) { loads.push(n); } function checkReleaseApprove(n) { checks.push(n); } function showReleaseTurn(t) { relPageTurn = t; } function flushReleaseDraft() { return Promise.resolve(true); }',
         'this.start = (it) => { const d = { items: [it], running: [] }; relPageTurn = answerTurn(it, {}); relReply = replySeen(d, 7); relSig = approveSig(d, 7); }; this.sync = (it) => syncReleaseView({ items: [it], running: [] });'].join('\n'), ctx);
     const wait = (head, mergeable) => item({ releaseMerge: { round: 5, pr: 9, head: 'a' }, prs: [{ number: 9, state: 'OPEN', head, mergeable }] });

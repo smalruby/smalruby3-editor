@@ -21,6 +21,7 @@ const d = require('./release-draft');
 const { SHOOT } = require('./screen-sort');
 const c = require('./screen-check');
 const { startFix } = require('./screen-fix-io');
+const { humanAction } = require('./human-action');
 const { latestSort } = require('./screen-sort');
 
 const MAX_WORDS = 20000;
@@ -114,7 +115,7 @@ async function startShoot(ctx, item, { pr, sort, head, ids, why }, deps) {
 
 /**
  * 板を読み直したあとに呼ぶ。人間の番で版が変わっていれば、関わる点があるとき（全部［よい］のあとと「AI が確かめる」PR なら、いつも）撮り直す。
- * コンフリクトしていれば、行を残したまま AI が解消する（D41）。版もコンフリクトも板に入っている（追加の読み取りは無い）。
+ * CI が落ちた・ぶつかったものは、行を残したまま AI が直す（{@link watchFixes}）。版も CI もぶつかりも板に入っている（追加の読み取りは無い）。
  * @param {object} ctx { cfg, state, log, now?, env?, afterRelease?, fixScreen? }
  * @param {object} [deps]
  */
@@ -133,8 +134,22 @@ async function watchScreens(ctx, deps = {}) {
         try {
             const ids = s.kind === 'ai' ? [] : await movedPoints(ctx, { pr: s.pr, sort: s, from: s.shot, head: pr.head }, deps);
             if (ids.length || needsLook(state, { pr: s.pr, sort: s, head: pr.head })) await startShoot(ctx, item, { pr: s.pr, sort: s, head: pr.head, ids }, deps);
-            else if (pr.mergeable === 'CONFLICTING') startFix(ctx, item, { pr: s.pr, kind: 'conflict', head: pr.head });
         } catch (e) { log(ctx, item.issue, `画面の版の見張り: ${e.message || ''}`); }
+    }
+    watchFixes(ctx, inFlight);
+}
+
+/**
+ * CI の失敗・develop とのぶつかりを直し始める（C2・#6175）。相手は care の付いた行で、行が「確かめる」のものだけ
+ * （質問の答え待ち・答えたあと 🙋 が残った行・閉じた PR では始めない）。
+ */
+function watchFixes(ctx, inFlight) {
+    const { state } = ctx;
+    const questions = (state.answerStore ? state.answerStore.list() : []).filter((q) => q && q.status !== 'answered').map((q) => q.issue);
+    for (const item of state.board.items) {
+        if (!item.care || !item.hitl || inFlight.has(item.issue)) continue;
+        const a = humanAction(item, { questions });
+        if (a && a.kind === 'check' && !a.reminder && !a.prClosed) startFix(ctx, item);
     }
 }
 
@@ -281,8 +296,8 @@ async function keepWords(ctx, item, deps = {}) {
     if (item.kind === 'EPIC' || item.kind === 'Task' || item.tracker) return null;
     const row = rowOf(state, issue);
     const pr = deps.pr || Math.max(0, ...((row || item).prs || []).filter((p) => p.base === 'develop' && p.state !== 'CLOSED').map((p) => p.number)) || prOf(state, issue);
-    // 起動した直後は、板がまだ無くて PR が分からない。閉じてしまうと、もう見直さない
-    if (!pr) return state.boardBooting ? '板をまだ読んでいない' : null;
+    // 起動した直後は、板がまだ無い（か、PR の様子を読めていない）ので PR が分からない。閉じてしまうと、もう見直さない
+    if (!pr) return state.boardBooting && (!state.board || state.boardError) ? '板をまだ読んでいない' : null;
     const tries = mapOf(state, 'screenKeepTries');
     const made = mapOf(state, 'screenKept');
     const io = { ...project, ...deps };

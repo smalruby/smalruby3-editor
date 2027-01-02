@@ -13,9 +13,10 @@ const project = require('./project');
 const { isTrackerItem, sanitizeForSurface } = require('./phases');
 const { stateDir } = require('./current-status-job');
 const { deskSize } = require('./monitor-desk');
+const { parentWithKind } = require('./merged-io');
 const {
     SITE_WORKFLOW, INFRA_WORKFLOW, LOOK_BACK_DAYS, DAY_MS, SLACK_MS,
-    deployTargets, selectFinishedCandidates, checkedKey, mergedPrNumber, runDeployFacts, runsToRead, applyDeploys, reconcileFinished, markSeen,
+    deployTargets, selectFinishedCandidates, checkedKey, mergedPrNumber, runDeployFacts, runDeployFailures, runsToRead, applyDeploys, applyFailures, reconcileFinished, markSeen,
 } = require('./finished');
 
 /** 1 回の読み直しで調べる「終わったばかりの Issue」と、中を読む run の数。残りは次の読み直しで続ける */
@@ -91,7 +92,7 @@ async function addCandidates(store, ctx) {
     const extra = await io.getBoardEnrichment(cfg.repo, list.map((x) => x.issue), token);
     for (const it of list) {
         const x = extra[it.issue] || { prs: [], parent: null };
-        const size = deskSize({ ...byIssue[it.issue], parent: x.parent }, byIssue).key;
+        const size = deskSize({ ...byIssue[it.issue], parent: parentWithKind(state, x.parent, items) }, byIssue).key;
         try {
             let pr = null;
             if (size === 'epic') {
@@ -150,15 +151,19 @@ async function followDeploys(store, { cfg, state, log, io, token }) {
                 const key = `${run.id}:${run.attempt}`;
                 if (!memo.facts.has(key)) {
                     if (read++ >= MAX_RUNS) { log(`finished: more than ${MAX_RUNS} runs of ${wf}; the rest on the next refresh`); break; }
-                    memo.facts.set(key, runDeployFacts(await io.listRunJobs(cfg.repo, run.id, token)));
+                    const jobs = await io.listRunJobs(cfg.repo, run.id, token);
+                    memo.facts.set(key, { ...runDeployFacts(jobs), failed: runDeployFailures(jobs, run.event) });
                 }
                 const facts = memo.facts.get(key);
-                if (!facts.site && !Object.keys(facts.infra).length) continue;
+                const went = facts.site || Object.keys(facts.infra).length > 0;
+                const at = { ...run, url: `https://github.com/${cfg.repo}/actions/runs/${run.id}` };
                 for (const e of waiting(wf).filter((x) => run.createdAt >= x.mergedAt - SLACK_MS)) {
+                    // 出たことにも、失敗にも当たらない run では、commit が入っているかを聞かない
+                    if (!went && applyFailures(e, facts.failed, at) === e) continue;
                     const pair = `${e.sha}..${run.sha}`;
                     if (!memo.within.has(pair)) memo.within.set(pair, e.sha === run.sha || await io.isCommitIn(cfg.repo, e.sha, run.sha, token));
                     if (!memo.within.get(pair)) continue;
-                    const next = applyDeploys(e, facts);
+                    const next = applyFailures(applyDeploys(e, facts), facts.failed, at);
                     store.items[e.issue] = next;
                     if (next.doneAt) log(`#${e.issue}: PR #${e.pr} is in production`);
                 }

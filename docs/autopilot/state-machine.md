@@ -47,13 +47,17 @@ item の状態は次の 4 要素で決まる（Project が単一の真実）:
 | **D: daemon tick ステップ** | merge-progression / closed-reconcile / **stalled 復帰（worker 不在の in-flight 再開・#995）** / stuck 検知 / DoD 引き継ぎ / EPIC tracking / PR 投影 |
 | **H: 人間の操作** | Status 移動 / `🙋 HITL` ラベル解除 / **モニターの「答えて先へ進める」**（daemon が答えを記録して 🙋 を外す） / **モニターの「AI に任せる」**（daemon が 🙋 を外す。まだ分解していない EPIC は Sprint Backlog へ動かしてから） / **コメント・レビュー送信** / PR merge / Issue close |
 
+> **merge-progression と closed-reconcile は、一時停止中（人間・使用量）も、板の読み直しのあとに動く**（[`daemon.md` の「停止中の片づけ」](daemon.md#停止中の片づけ)）。
+> ほかの tick のステップは、停止中は動かない。
+>
 > **merge-progression は PR 後の非終端 leaf を見る**（`MERGE_CHECK_STATUSES` = In Progress / Blocked /
 > Review / DoD・`selectMergeCandidates`）。merge は HITL と独立した前進シグナルなので、🙋 付きの
 > 人間ゲート（Review / DoD / Blocked）でも連携 PR が merge 済みなら Close に進める（Project 意図は
 > Status=Close + AI Status クリアだけで、🙋 は face sync が外す）。PR 本文に `Closes` が無いと GitHub が
 > Issue を閉じず closed-reconcile も効かないため、Blocked をここで拾わないと Blocked のまま残る。
 > PR 前の Status（New Item / Backlog / Sprint Backlog。Discussing はこの Status 上の AI Status）・
-> 終端（Close / Done）・保留（Icebox）は問い合わせない（API 予算）。EPIC・🧭 tracking は子 PR の merge で
+> 終端（Close / Done）・保留（Icebox）は問い合わせない（API 予算）。開いている PR があれば進めない。無ければ、
+> いちばん新しい PR がマージ済みのときだけ進める（マージのあとに出した PR を、マージせずに閉じたら止まる。`hasMergedHeadPr`）。EPIC・🧭 tracking は子 PR の merge で
 > 閉じないので対象外（#16 / #18 の closed-reconcile が出口）。
 
 > **stuck 検知は 🙋 HITL 付きの item を対象外にする（#915）**。decompose/triage の提案系フェーズ
@@ -242,7 +246,7 @@ develop 宛ての `🧱 infra` の子は EPIC の流れに入らず、Backlog・
 | 10 | In Progress / Implementing 等 / 任意（run あり） | worker 実行中 | run 完了（結果ファイル）/ H: `POST /stop`（人間が止める・#3500） | 結果の nextStatus へ（実作業系フェーズが nextStatus / nextAiStatus なしの hitl で終えたら **Blocked + HITL**（#14）。In Progress のままだと #11 の stalled 復帰が人間の返事を待たず起動し直すため・#1310）。`POST /stop` は restart せずに **Blocked + HITL**（#14・#3500） |
 | 11 | In Progress / 実作業系 AI Status / **任意**（run なし） | worker 消失（異常終了・daemon 再起動・Blocked マーキング失敗の残渣 #972） | **D: stalled 復帰**（毎 tick・worker 不在なら対応フェーズへ再 dispatch。🙋 HITL 残渣も含む・#995。`autopilot-after` が解けていなければ ⏳ で待ち、人間が `POST /stop` で止めた Issue は除く・#3500）。非 HITL でなお動かない深いケースは **D: stuck 検知**（run の上限 + 5 分。既定 65 分）| 対応フェーズへ再開（Implementing/Creating PR→implement, Self-Reviewing→review, Addressing Comments→address-review, Running DoD→verify, Understanding→understand）/ deeper fallback は Blocked + HITL（#14） |
 | 12a | DoD / **Running DoD** / なし | 「人間が先に見る」「AI が確かめる」小さな PR（`screen-sort.js`・#6118）の、画面を撮る前。review / address-review の done を daemon が置きかえて入れる（`planShot`）。#12 から、見る点に関わる版が来たときにも入る。全部［よい］のあとと「AI が確かめる」は、関わらない版でも入る（`watchScreens`・#6119〜#6121）。人間が画面の確認に替えたときにも入る（`switchOnce`・#6121） | **A: verify**（前と、あとの画面を撮る） | DoD + HITL・AI Status 空（#12）。いまの版をもう撮ってあれば、ここを通らず #12。撮れなかったものも訳を付けて #12 へ |
-| 12 | Review・DoD / 任意 / **あり** | 人間レビュー / headful 検証待ち | H: merge → **D: merge-progression** / H: 解除（小さな PR の［気になる］・［まだ出さない］は daemon が代わりに外す）→ **A: address-review**（コメント・レビュー送信だけでは動かない）/ 画面を撮った小さな PR の CI の失敗・コンフリクトは、この状態のまま **D: resolve-conflict**（`startFix`・#6120） | Close / #13 / 直して版が変われば #12a |
+| 12 | Review・DoD / 任意 / **あり** | 人間レビュー / headful 検証待ち | H: merge → **D: merge-progression** / H: 解除（小さな PR の［気になる］・［まだ出さない］は daemon が代わりに外す）→ **A: address-review**（コメント・レビュー送信だけでは動かない）/ 小さなタスクの PR の CI の失敗・コンフリクトは、この状態のまま **D: resolve-conflict**（`startFix`。Approve ずみでは、人間が ⋯ から頼んだときだけ） | Close / #13 / 直して版が変われば #12a |
 | 13 | Review・DoD / 任意（DoD では Running DoD 以外） / なし(解除済み) | 差し戻し済み | **A: address-review** | 未対応の Request changes で指定された分に対応後 Review + HITL（#12）/ 未対応の Request changes が無ければ何もせず #12 |
 | 14 | Blocked / 任意 / **あり** | run 失敗・stall・実作業系フェーズの判断待ち（hitl）の人間対処待ち | H: 解除 → **A: address-review（PR あり）/ triage（PR なし）** / H: モニターの「答えて先へ進める」「AI に任せる」で解除（`monitorReleased`）し、AI Status が実作業系（Implementing など）→ **A: 元のフェーズ**（#11 の表と同じ写像・`blockedResumePhase`・#3596）/ H: Status 移動 / H: merge → **D: merge-progression**（#17） | 再開・再ルート / Close。実作業系 AI Status（Understanding を除く）の Blocked から戻った triage は、Status を Backlog へ下げず Sprint Backlog に留める（人間が置いた Sprint Backlog を AI が下げない・`keepSprintBacklogIntents`・#3596） |
 | 14b | Blocked / 任意 / 任意（🧭 トラッカー） | 分解済みの EPIC が止まった（リリース確認の失敗・区切りの上限 など） | 🙋 を外すだけでは動かない。H: Status を In Progress に戻して 🙋 を外す（AI Status が Release Check・EPIC Decomposed と、子が全部済んだ Awaiting Continuation のどれでもなければ、EPIC Decomposed にする。子が 0 件なら Sprint Backlog にして 🧭 と 🙋 を外す）。この手順は、モニターの行と、止まったときのコメントの両方に出る（`restartSteps`）。🙋 だけを外しても、モニターは人間の番のまま出す（`epicHalted`） | #16 / #16b / #22b |

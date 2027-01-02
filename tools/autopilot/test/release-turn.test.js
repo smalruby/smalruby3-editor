@@ -4,7 +4,7 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const vm = require('node:vm');
 const { answerTurn, talkTurn, TURN_CLIENT_FNS } = require('../src/release-turn');
-const { epicHalted } = require('../src/human-action');
+const { epicHalted, latestPr, prFate } = require('../src/human-action');
 
 const it = (o = {}) => ({ issue: 7, status: 'In Progress', aiStatus: 'Release Check', hitl: true, ...o });
 const mark = (state, o = {}) => ({ state, at: 50, stale: false, pr: null, note: null, ...o });
@@ -88,8 +88,17 @@ test('止まった訳と進め方を出す。長く読まれていないもの�
         assert.strictEqual(answerTurn(it({ hitl: false, ...o }), { running: 'release-check' }).tone, 'ai', 'AI が動いていれば AI の番');
     }
 });
-test('モニターに埋め込んでも動く（ほかに使うのは、一緒に埋め込む epicHalted だけ）', () => {
+test('モニターに埋め込んでも動く（ほかに使うのは、一緒に埋め込む epicHalted・latestPr・prFate だけ）', () => {
     const ctx = vm.createContext({});
-    vm.runInContext([epicHalted, ...TURN_CLIENT_FNS].map(String).join('\n') + ';this.r = answerTurn({ status: "In Progress", aiStatus: "Release Check", hitl: true }, {}).key;', ctx);
+    vm.runInContext([epicHalted, latestPr, prFate, ...TURN_CLIENT_FNS].map(String).join('\n') + ';this.r = answerTurn({ status: "In Progress", aiStatus: "Release Check", hitl: true }, {}).key;', ctx);
     assert.strictEqual(ctx.r, 'human');
+});
+
+test('P1: 本番へのデプロイが失敗したら、確認の画面でも「本番に出ます」と言わず、見に行く先を伝える', () => {
+    const t = answerTurn(null, { finished: { mergedAt: 1, doneAt: null, toProd: true, failed: [{ where: 'site', projects: [], url: 'u' }] } });
+    assert.deepStrictEqual([t.key, t.open, t.code], ['waiting', false, 'merged']);
+    assert.match(t.note, /本番へのデプロイが止まっているかもしれません/);
+    assert.doesNotMatch(t.note, /本番に出ます|することはありません|見ないまま/);
+    const unseen = answerTurn(null, { finished: { mergedAt: 1, doneAt: null, toProd: true, unseen: true, failed: [{ where: 'site', projects: [], url: 'u' }] } });
+    assert.match(unseen.note, /画面は見ないまま出すものです。本番へのデプロイが止まっているかもしれません/);
 });

@@ -110,13 +110,13 @@ test('PR の番号が分からない・マージされずに閉じた EPIC で�
         assert.deepStrictEqual(w.prReads, []);
     }
 });
-test('板を読めなかったときは、前に読めた版を使い、変わったとはみなさない。初めから読めなくても、番号は分かる（#6142）', async () => {
+test('板を読めなかったときは、前に読めた版を使い、変わったとはみなさない（#6142）。入れ直してから一度も読めていなければ、板を作らない（#6166・M4・D34）', async () => {
     const w = await world();
     await w.watch();
     w.down = true; await w.watch();
     assert.deepStrictEqual([versionOf(w.state, 7).version, w.state.board.items[0].topicPr.head, w.posted.length], [V1, V1, 0]);
     w.state.board = null; await w.watch();
-    assert.strictEqual((await w.open()).monitor.version, V1.slice(0, 7));
+    assert.deepStrictEqual([w.state.board, w.state.boardError.kind], [null, 'partial']);
 });
 test('全部 OK のあとマージを待つあいだに版が変わり、関わる観点があれば、受け入れ確認に戻す（#6142）', async () => {
     const merge = { round: 5, pr: 9, head: V1, at: 500 };
@@ -133,7 +133,7 @@ test('マージを待つ画面は、topic の PR の版が変わったことに�
     const src = MONITOR_HTML.slice(MONITOR_HTML.indexOf('<script>') + 8, MONITOR_HTML.lastIndexOf('</script>'));
     const cut = (name) => { const i = src.indexOf('function ' + name + '('); return src.slice(i, src.indexOf('\n}\n', i) + 3); };
     const ctx = vm.createContext({});
-    vm.runInContext([cut('epicHalted'), cut('answerTurn'), cut('approveSig'), 'this.sig = (it) => approveSig({ items: [it] }, 7);'].join('\n'), ctx);
+    vm.runInContext([cut('epicHalted'), cut('latestPr'), cut('prFate'), cut('answerTurn'), cut('approveSig'), 'this.sig = (it) => approveSig({ items: [it] }, 7);'].join('\n'), ctx);
     const it = (head) => ({ issue: 7, aiStatus: 'Release Check', hitl: true, prs: [], releaseMerge: { round: 5, pr: 9, head: V1 }, topicPr: { number: 9, state: 'OPEN', head } });
     assert.notStrictEqual(ctx.sig(it(V1)), ctx.sig(it(V2)));
 });

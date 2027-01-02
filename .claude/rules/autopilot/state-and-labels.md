@@ -46,6 +46,7 @@ Status / AI Status / ラベルの集合を変更したら、**必ず次の 3 つ
 | 書き込み対象 | 書いてよいのは | 備考 |
 |---|---|---|
 | Project フィールド（Status / AI Status / Size / Kind） | **daemon / CLI のみ**（`project.applyIntents`） | プロンプトは結果ファイルで意図を伝えるだけ（`applyResult` が意図に変換） |
+| Project の「次に見る日」 | **人間**と、人間の作業の予定を写す **daemon**（`human-plan-io.js`・#6182） | 人間が替えた日を daemon が書きもどさない（`planLookChange`）。worker は書かない |
 | `🙋 HITL` ラベル（Issue/PR 両面） | **daemon のみ**（face sync） | プロンプトは `hitl` / `signal=hitl` で希望を伝える（`hitlDesireFromResult`） |
 | Issue / PR への副作用（コメント・PR 作成・sub-issue 作成・commit・sub-issue の assignee / `🤖 autopilot` ラベル） | **プロンプト（worker）** | Issue 自体のプロパティは Project 状態と別物（#914） |
 | follow-up の Issue（worker が作ったもの）の Project・担当・`🤖 autopilot`・🙋・本文の `autopilot-base:` / `autopilot-after:` | **daemon のみ**（`applyFollowUpEnroll`） | worker は Issue を作って結果の `followUps` で渡すだけ。判断は `followUpEnrollPlan`（#3785） |
@@ -175,6 +176,7 @@ daemon / プロンプトが GitHub に置く「機械が識別するコメント
 | `<!-- autopilot-task-invalid sha=… -->`（`taskInvalidMarker`・`task-issues.js`） | タスクの Issue の予定を読めないときの誤りの説明（#4644）。**書くのは daemon だけ** | `hasTaskInvalidComment` — 同じ本文（sha256）の目印があれば書かない |
 | `<!-- autopilot-learnings-reason-request issue=N -->`（`LEARNINGS_REASON_REQUEST_MARKER`・`learnings.js`） | 学びの PR で、変えた・捨てた理由を人間に頼むコメント（#5055）。**書くのは daemon だけ**（`handOffLearningsPr`） | `findLearningReasonRequest` — Bot の同じ目印があれば書かない。これより後の人間のコメントを `selectLearningReasonAnswers` が選び、扱った ID は `handled-instructions` に残す |
 | `<!-- autopilot-turn state=S at=… fixed=… pr=N url=… note=… -->`（`TURN_MARKER`・`epic-turn.js`） | EPIC の Issue の「だれの番か」の印（#6030）。**書くのは、セッションの AI（`bin/epic-turn`）と、人間が「答えた」を押したときの daemon**。worker は書かない | コメントは 1 つで、書きかえる（`stickyUpsertPlan`）。Bot のものだけを読む（`latestTurn`）。板には、更新の新しい 10 件のコメントから載せる |
+| `<!-- autopilot-human-plan {JSON} -->`（`PLAN_MARKER`・`human-plan.js`） | 人間の作業の予定の控え（済み・autopilot が「次に見る日」へ写した日・AI の案・#6182）。**書くのは daemon だけ**（`human-plan-io.js`） | Issue に 1 つで、書きかえる（`stickyUpsertPlan`）。Bot のものだけを読む（`planRecordOf`）。予定そのものは本文の `人間がすること:` の行が正 |
 | `<!-- autopilot-screen-sort kind=K head=… -->`（`renderSortComment`・`screen-sort.js`） | 小さな PR の画面の確認の分け（PR へのコメント・#6117）。2 行目に JSON（理由・見る点・一度でも「人間が先に見る」になったか・いつ本番に出るか・画面を撮り終えた版 `shot`・人間が画面の確認に替えた印 `chosen` と、もとの分け `from`）。**書くのは daemon だけ**（`recordSort`・`recordShot`・`switchOnce`） | PR に 1 つで、書きかえる（`stickyUpsertPlan`）。Bot のものだけを読む（`latestSort`）。review / address-review の done を DoD（画面を撮る段）へ移すかを `planShot` が決めるのに使う |
 | `<!-- autopilot-screen-left issue=N -->`（`screen-check-io.js`） | 小さな PR が直しの途中でマージされ、残った言葉を Issue #N にした印（PR へのコメント・#6119）。**書くのは daemon だけ**（`keepWords`） | Bot の同じ頭のコメントがあれば、もう作らない |
 | `<!-- autopilot-untrusted-issue -->`（`UNTRUSTED_ISSUE_MARKER`） | 外部の人が書いた Issue・本文を外部の人が書きかえた Issue（タスクの Issue では、Bot が書いたものも・#5042）を、worker を起こさずに Blocked にしたときの説明（#2901）。**書くのは daemon だけ**（`checkIssueTrust`） | `hasUntrustedIssueComment` — Bot の同じ目印があれば書かない（Blocked にはする） |

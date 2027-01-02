@@ -37,6 +37,8 @@ function world(o = {}) {
     w.track = async () => { w.state.itemsCache.items = w.items; w.calls.length = 0; await trackFinished(cfg, w.state, (m) => w.logs.push(m), w.deps); return w.state.finished.items[1]; };
     return w;
 }
+const failJobs = (name = 'build-and-deploy', conclusion = 'failure') => [{ name, conclusion, completed_at: iso(T + HOUR), steps: [] }];
+const shown = (w) => boardResponse(w.cfg, { ...w.state, running: new Map() }).finished[0];
 const run = (id, o = {}) => ({ id, attempt: 1, sha: 'bbb', event: 'push', status: 'completed', createdAt: T, ...o });
 
 test('マージ → 本番待ち → 授業の時間の run では変わらない → 上げた run で済み（M6・M14）', async () => {
@@ -141,4 +143,66 @@ test('project: 読む口は REST の単発で、要る所だけを受ける', as
     assert.strictEqual(await project.isCommitIn('o/r', 'a', 'b', 't', { gh: gh('ahead\n') }), true);
     assert.strictEqual(await project.isCommitIn('o/r', 'a', 'b', 't', { gh: gh('diverged\n') }), false);
     assert.ok(seen.every(([a, c]) => a.startsWith('api ') && !a.includes('graphql') && c));
+});
+
+test('P1・P2・D39: 失敗 → 取り消し・飛ばしでは失敗のまま → 出たら済みになり、失敗は消える', async () => {
+    const w = world({ runs: [run(1)], jobs: { 1: failJobs(), 2: failJobs('build-and-deploy', 'cancelled'), 3: siteJobs('skipped'), 4: siteJobs('success') } });
+    await w.track();
+    const failed = [{ where: 'site', projects: [], url: 'https://github.com/o/r/actions/runs/1' }];
+    assert.deepStrictEqual(shown(w).failed, failed);
+    w.runs = [run(3), run(2), run(1)];
+    await w.track();
+    assert.deepStrictEqual([shown(w).failed, shown(w).doneAt], [failed, null]);
+    w.runs = [run(4), ...w.runs];
+    await w.track();
+    assert.deepStrictEqual([shown(w).failed, shown(w).doneAt], [undefined, T + HOUR]);
+});
+
+test('P1: 取り消し・飛ばしだけ、マージした commit の入っていない run の失敗では、失敗にしない', async () => {
+    const w = world({ runs: [run(2), run(1)], jobs: { 1: failJobs('build-and-deploy', 'cancelled'), 2: failJobs('preview-deploy') } });
+    await w.track();
+    assert.strictEqual(shown(w).failed, undefined);
+    assert.ok(!w.calls.includes('in')); // 関係の無い run では、GitHub への問い合わせを増やさない
+    const other = world({ runs: [run(1)], jobs: { 1: failJobs() }, contains: false });
+    await other.track();
+    assert.strictEqual(shown(other).failed, undefined);
+});
+
+test('P2: 同じ run を流し直して出たら、済みになる', async () => {
+    const w = world({ runs: [run(1)], jobs: { 1: failJobs() } });
+    await w.track();
+    w.runs = [run(1, { attempt: 2, status: 'in_progress' })];
+    await w.track();
+    assert.ok(shown(w).failed);
+    w.runs = [run(1, { attempt: 2 })]; w.jobs[1] = siteJobs('success');
+    await w.track();
+    assert.deepStrictEqual([shown(w).failed, shown(w).doneAt], [undefined, T + HOUR]);
+});
+
+test('P1・D73: infra の失敗は、どのプロジェクトかと run を画面に渡す', async () => {
+    const w = world({ files: ['infra/smalruby-api/a.ts'], runs: [run(1)], jobs: { 1: failJobs('[smalruby-api] deploy prod') } });
+    await w.track();
+    assert.deepStrictEqual(shown(w).failed, [{ where: 'infra', projects: ['smalruby-api'], url: 'https://github.com/o/r/actions/runs/1' }]);
+});
+
+test('P2・D76: 読めないあいだも、入れ直しても、前に分かった失敗を残す', async () => {
+    const w = world({ runs: [run(1)], jobs: { 1: failJobs() } });
+    await w.track();
+    const before = shown(w).failed;
+    w.state.finished = loadFinished({ env: w.env });
+    delete w.state.finishedRuns;
+    w.deps.listDeployRuns = async () => { throw new Error('HTTP 502'); };
+    await w.track();
+    assert.ok(before);
+    assert.deepStrictEqual(shown(w).failed, before);
+});
+
+test('D43: 人間の停止・使用量の停止のあいだも、本番の様子を読む', async () => {
+    for (const pausedBy of ['human', 'usage']) {
+        const w = world({ runs: [run(1)], jobs: { 1: failJobs() } });
+        const state = { ...w.state, running: new Map(), paused: true, pausedBy };
+        await refreshBoardAndProjectTrackers({ ...w.cfg, owner: 'o', project: 4, statusOrder: [] }, state, () => {}, { token: 't', forceFetch: true,
+            listItems: async () => w.items, getBoardEnrichment: async () => ({}), listHeadPrs: async () => [], noTickAfterEntry: true, finished: w.deps });
+        assert.ok(boardResponse(w.cfg, state).finished[0].failed, pausedBy);
+    }
 });
