@@ -160,7 +160,8 @@ const timed = async () => {
     check('保存しない', (await pressSave()) === 0);
     check('わけを知らせる', (await page.locator('body').textContent()).includes(SAVE_STOPPED));
     await shot('save-stopped');
-    await page.locator('[class*="alert"] button').last().click();
+    // お知らせを閉じて、あとの画像に残さない
+    await page.getByText(SAVE_STOPPED).first().locator('xpath=ancestor::*[.//*[@role="button" or self::button]][1]//*[@role="button" or self::button]').first().click();
     await page.click(id('next'));
     await page.waitForSelector(byId('lesson-answer-blank-ク'));
     await pick({ ...ANSWERS[1].blank, ケ: 'notta = teiin - Ninzu[i]' });
