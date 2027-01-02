@@ -116,7 +116,7 @@ async function readOnce(use) {
     }
     if (deskScreen === 'list') drawList(ok);
     else if (relViewIssue == null) tellOffline();
-    if (!ok) { pressed.clear(); viewRetry = true; return ok; }
+    if (!ok) { pressed.clear(); mayReread(); return ok; }
     await settleAnswers();
     await settleLooks();
     rereadView();
@@ -283,6 +283,7 @@ async function deliver(issue, use) {
 async function resend(issue) {
     if (reading) await reading;
     pressed.add(issue);
+    mayReread();
     await refresh('act');
     pressed.delete(issue);
 }
@@ -419,7 +420,7 @@ function tellView() {
     const note = make('p', '', words);
     note.setAttribute('role', 'status');
     const acts = make('div', 'actions');
-    const again = (text, doing) => waitButton('', text, doing, () => { viewRetry = true; return refresh('act'); });
+    const again = (text, doing) => waitButton('', text, doing, () => { mayReread(); return refresh('act'); });
     acts.append(online ? again('もう一度読む', '読んでいます…') : unsent ? resendButton('つなぎ直して送る', issue) : again('もう一度つなぐ', 'つないでいます…'), linkTo('btn', 'GitHub で答える', $('github').href));
     bar.replaceChildren(note, acts);
 }
@@ -548,14 +549,21 @@ let viewLoad = 0;
 let viewPage = null; // 枠に渡すもの
 let viewLost = false; // 開いている確認の画面の、中身か枠の入れ物を読めなかった
 let viewShown = false; // 中身を枠に渡した
-// 読めなかったもの（中身・絵）を、つながったときに自分で読み直してよいか。1 回使うと、次に切れる・中身が出る・人間が押すまで読み直さない（頼みを増やし続けない）
+// 読めなかった中身を、つながったときに自分で読み直してよいか。1 回使うと、次に切れる・中身が出る・人間が押すまで読み直さない（頼みを増やし続けない）
 let viewRetry = true;
+const rereadShots = new Set(); // 同じ決まりで、もう読み直した絵。絵は時間をおいて欠けるので、1 枚ずつ数える
+/** 切れた・人間が押した。次につながったら、また 1 回ずつ読み直してよい */
+function mayReread() {
+    viewRetry = true;
+    rereadShots.clear();
+}
 const FRAME_MS = 8000; // 中身が届いてから、枠の入れ物を待つ長さ
 async function loadReleaseView(issue, byHand = false) {
     const mine = ++viewLoad;
     viewLost = false;
     viewShown = false;
     lostShots.clear();
+    rereadShots.clear();
     if (byHand) viewRetry = true;
     tellView();
     const kept = keepGet('look', issue);
@@ -577,12 +585,14 @@ async function loadReleaseView(issue, byHand = false) {
 /** つながったら、読めていないものだけを読み直す。もう出ている中身は作り直さない（書いている途中の言葉とフォーカスを消さない） */
 function rereadView() {
     if (!deskOn || !online || relViewIssue == null || !(viewLost || lostShots.size)) return;
-    if (viewRetry) {
-        viewRetry = false;
-        if (viewLost) { loadReleaseView(relViewIssue); return; }
-        for (const src of [...lostShots]) readShot(src);
+    if (viewLost) {
+        if (viewRetry) { viewRetry = false; loadReleaseView(relViewIssue); } else tellView();
+        return;
     }
-    tellView();
+    for (const src of [...lostShots].filter((x) => !rereadShots.has(x))) {
+        rereadShots.add(src);
+        readShot(src);
+    }
 }
 /**
  * 絵は 2 枚ずつ読む。画面が開くと 30 枚ほどを一度に頼むが、ブラウザは同じ相手に 6 本までしかつながない。ふさぐと、待つあいだの声かけ（phone.js の askWork）が
@@ -798,6 +808,7 @@ function leaveDesk() {
 function keepDesk() {
     if (!deskOn || !lastBoard) return false;
     online = false;
+    mayReread();
     tellView();
     if (deskScreen === 'list') drawList(false);
     else tellOffline();

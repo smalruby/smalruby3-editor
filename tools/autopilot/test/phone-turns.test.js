@@ -307,6 +307,37 @@ test('絵を読んでいる途中で切れたら、つながったあとに、�
     assert.deepEqual([page.uses(SHOT).length, page.pages()], [3, 1], '画面は作り直さない');
 });
 
+test('時間をおいて欠けた絵も、1 枚ずつ 1 回は読み直す。絵の読み直しは、中身の読み直しの 1 回を使わない（#6235）', async () => {
+    const page = await lookPage();
+    await page.open(7);
+    await page.frame();
+    const lose = (f) => page.frame({ type: 'phone:shot', src: `/release-check/shot?issue=7&f=${f}` });
+    const reads = (f) => page.queries(SHOT).filter((q) => q.f === f).length;
+    page.bad[SHOT] = OFF;
+    await lose('a');
+    await page.poll();
+    await lose('b');
+    for (let i = 0; i < 3; i++) await page.poll();
+    assert.deepEqual([reads('a'), reads('b')], [2, 2]);
+    page.bad[PAGE] = OFF;
+    await page.run('loadReleaseView(7)'); // 回が変わったときなどの、自動の読み直し
+    await page.poll();
+    assert.equal(page.pages(), 3, '中身の読み直しは、まだ 1 回残っている');
+});
+
+test('読み直しも失敗したあと、［つなぎ直して送る］を押す・iPhone に戻って切れていたときも、つながったら中身を読む（#6235）', async () => {
+    for (const again of ['resend(7)', 'keepDesk()']) {
+        const page = await lookPage({ [PAGE]: OFF });
+        await page.open(7);
+        for (let i = 0; i < 2; i++) await page.poll();
+        assert.equal(page.pages(), 2);
+        page.up();
+        await page.run(again);
+        await page.poll();
+        assert.deepEqual([page.pages(), await page.band()], [3, ''], again);
+    }
+});
+
 test('次にすることを書いた理由は、途中で切らない。切ってよいのは、開くと全部読める頼みの文だけ', () => {
     const rows = phoneTurns({ ...BOARD, items: BOARD.items.concat(it(20, { aiStatus: 'Decomposing', delegate: { ok: true } })) }, NOW).rows;
     const clipped = rows.filter((r) => r.clip).map((r) => r.issue);

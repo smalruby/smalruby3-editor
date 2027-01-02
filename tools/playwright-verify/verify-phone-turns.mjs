@@ -229,9 +229,18 @@ try {
     const look = () => phone.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
     const openAsk = () => row(5786).getByRole('button', {name: '答える'}).tap();
     // 10 秒ごとの自動の読み直しを止めて、つなぎ直す。押す前に自分でつながると、ボタンが消えてしまう
+    // 前の画面の読み書き（板・書きかけの保存）が残っていると、つながった瞬間にそれが届いて、押す前に帯が替わる。済むまで待つ
+    // （waitForFunction は、ページの CSP が待つあいだの評価を止めるので使えない）
+    const idle = async () => {
+        for (let i = 0; i < 300; i++) {
+            if (await phone.evaluate('reading === null && !busyOps.size')) return;
+            await phone.waitForTimeout(100);
+        }
+        assert.fail('前の画面の読み書きが終わらない');
+    };
     const pressAgain = async (mend, button) => {
         await phone.evaluate(() => Object.defineProperty(document, 'hidden', {get: () => true, configurable: true}));
-        await phone.waitForFunction('reading === null', null, {timeout: 15000});
+        await idle();
         await mend();
         await button.tap();
         await phone.evaluate(() => { delete document.hidden; });
@@ -495,6 +504,7 @@ try {
         ['返事だけが来ない', () => hang(), () => unhang()]
     ]) {
         for (const byHand of [false, true]) {
+            await idle();
             await cut();
             await row(6021).getByRole('button', {name: '見る'}).tap();
             await bar.getByText('Mac につながりません。つながると、この画面を出します。').waitFor({timeout: 20000});
