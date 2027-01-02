@@ -94,8 +94,10 @@ async function reviewText(t, plain, { cfg, store, io, log }) {
         log(`talk ${t.id}: public check failed: ${reasonOf(e)}`);
         return { t, refuse: [503, 'public check failed', '公開してよい文かを AI が確かめられなかったので、書いていません。もう一度押してください。'] };
     }
-    const marked = P.addMarks(t, found, plain);
-    if (marked === t) return { t: store.put({ ...t, checked: plain }), refuse: null };
+    // 待つあいだに、巡回や worker の返事が同じ話を書きかえていることがある。古い写しで上書きしない
+    const now = store.get(t.id) || t;
+    const marked = P.addMarks(now, found, plain);
+    if (marked === now) return { t: store.put({ ...now, checked: plain }), refuse: null };
     return { t: store.put(marked), refuse: [409, 'words to settle', `公開しないほうがよい言葉があるので、書いていません: 「${found.map((f) => f.words).join('」「')}」`, true] };
 }
 

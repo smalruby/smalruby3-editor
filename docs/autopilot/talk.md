@@ -37,6 +37,10 @@ git に入れず、コンテナの外に出さない。コンテナを作り直�
 | `about` | 子の所で聞いたときの、子の番号（`work` だけ。`issue` は親の EPIC） | `POST /talks/ask`・`/talks/send` | 画面・答える worker・次の worker に渡す文・貼る文 | 作業に送ったとき |
 | `sent` | 「新しいアイデアを話す」から送られてきた印 `{at}`。`at` は、はじめに話した時刻 | `/talks/send` | 画面（送ったと出す）・貼る文 | 送ったときに 1 度だけ |
 | `inquiry` | 聞かれたことの答え `{state, try, since, askedAt, etaAt, error, reply, readAt}`（`idea` だけ）。中身は下の「その場で答える」 | job・`/talks/pick`・`/talks/again`・`/talks/answer` | 画面・作業机・貼る文・めやすの計算。**公開する文・案の材料には使わない** | 下の節 |
+| `way` | 合意を変える頼みで人間が選んだ道。`design`（設計に戻す）か `later`（あとの EPIC に入れる）。選ぶと、別の道は選べない（#6276） | `/talks/return`・`/talks/later` | 画面・直す人の決め方・`refuseWorkOp` | 選んだとき。合意しなおすと消え、`redone` が付く |
+| `before`・`summed` | 設計に戻したときに、もう付いていた（あとから届いた）答え / まとめを EPIC の本文に足し終えた印 | `/talks/return`・job・worker の結果 / `/talks/return`・`/talks/summary` | 画面 | 届いたとき / 足したとき |
+| `later` | あとの EPIC の子にした Issue の番号。EPIC に結ぶ前に止まっても、2 つ作らない | `/talks/later` | `/talks/later` | 作ったとき |
+| `redone` | 合意しなおしたので、ふつうの頼みとして直している印 | 板の読み直し（`settleReagreed`） | 画面・直しの子の本文 | 合意しなおしたとき |
 | `seenAt` | 答えを画面で見た時刻。無ければ「新しい答え」の印が出る。`rev` は進めない | `POST /talks/seen`・`/talks/got` | 画面の印 | 見たとき。調べ直すと消える |
 | `fix` | 頼んだこと・作っている AI に聞くことが、直る（答えが付く）までの様子（`work` だけ・#6274）。中身は下の「頼んだことを、切れ目で直す」 | job・巡回・worker の結果・`/talks/again` | 画面・次の worker に渡す文・貼る文・確かめの門 | 下の節 |
 | `notes` | 答える worker が途中で置いた「分かった所」 | job・`/talks/pick` | 貼る文 | 答えが付かなかったとき |
@@ -65,7 +69,7 @@ git に入れず、コンテナの外に出さない。コンテナを作り直�
 | `adding` | 足しに行った EPIC の番号。書けたと分かる前に止まったかもしれない印 | `/talks/add` | `/talks/add`・`/talks/make`（あれば、先にその EPIC を見て片づける）・画面 | 画像を置く前に番号、済むか取り消したら消える |
 | `paste` | ホストの Claude に貼る文。無ければ、返すときに作る（前からあるもの） | job・`/talks/pick`・`/talks/handed` | 画面 | 返事が来たとき・行き先を替えたとき。そのあとは作り直さない |
 | `opening` | 定期タスクを作る画面を開いた記録 `{at, url, hasBody, title, body}`。`hasBody` は、本文まで URL に入ったか | `/talks/task` | 画面（いまの文と違えば、開き直すよう出す） | 開くたび |
-| `result` | 作った・足した・渡した結果。作ったときは `{issue, kind}`、足したときは `{issue, kind: 'added'}`、定期タスクは `{issue, kind: 'task'}`、ホストに渡したときは `{kind: 'host'}`、答えを読んだときは `{kind: 'answer'}`、分けたときは `{kind: 'split', talks}` | `/talks/make`・`/talks/add`・`/talks/handed`・daemon（人間が作ったタスクの Issue を読んだとき）・`/talks/split`・`/talks/got`・#6099 | 画面 | 済んだとき |
+| `result` | 作った・足した・渡した結果。作ったときは `{issue, kind}`、足したときは `{issue, kind: 'added'}`、定期タスクは `{issue, kind: 'task'}`、ホストに渡したときは `{kind: 'host'}`、答えを読んだときは `{kind: 'answer'}`、あとの EPIC に入れたときは `{kind: 'later', issue, epic}`、設計に戻したあとは `{kind: 'undone'}`（取り消した）・`'returned'`（合意しなおした）・`'closed'`（EPIC が閉じた）、分けたときは `{kind: 'split', talks}` | `/talks/make`・`/talks/add`・`/talks/handed`・daemon（人間が作ったタスクの Issue を読んだとき）・`/talks/split`・`/talks/got`・#6099 | 画面 | 済んだとき |
 | `endedAt` | 話が終わった時刻（終わっていなければ null） | `talk.js` の `endTalk`（済み・やめた・閉じたのどれでも、`state` といっしょに） | まだ無い（記録として残す） | 終わったときに 1 回だけ |
 
 `phase`・`making`・`near`（似たものの題・様子・足せるか・送れるか）・`sendTo`（送る先の候補）・`inquiry.phase`（めやすを過ぎたか）・`family`（いっしょに分けたもの）・`afterIssue`（先に済ませる番号）は置かず、返すたびに作る。`near` は手元の板から決め、GitHub を読まない。
@@ -117,6 +121,10 @@ git に入れず、コンテナの外に出さない。コンテナを作り直�
 | `POST /talks/remove` | `{id}` 1 つ消す |
 | `GET /talks?issue=N` | その所の話（アイデアの話も）と、話す所 `place`。GitHub は読まない |
 | `POST /talks/ask` | `{issue, text, images}` 作業の所で聞く・頼む。板に無い番号のときだけ、GitHub を 1 回読んで確かめる（読めなければ 502 で何も置かない）。定期タスク・PR・autopilot の外の Issue は 400 |
+| `POST /talks/return` | `{id, rev, text}` 設計に戻す。止めるのはすぐ。GitHub に書けなければ、`warn` を付けて 200（続きは巡回が書く） |
+| `POST /talks/summary` | `{id, rev, text}` 止めたあとで、まとめを EPIC の本文に足す |
+| `POST /talks/go-on` | `{issue}` 続きから動かす。話を消していても取り消せるよう、EPIC の番号で受ける |
+| `POST /talks/later` | `{id, rev, text}` あとの EPIC に入れる。印が残っていれば 409 |
 | `POST /talks/seen` | `{id}` 答えを見た |
 | `POST /talks/got` | `{id, rev}` その場の答えを読んだ（済みにする）。答えが出ていなければ 400 |
 | `POST /talks/send` | `{id, rev, issue}` その作業の所へ送る。板に無い番号のときだけ GitHub を 1 回読んで確かめる（読めなければ 502 で何も変えない） |
@@ -368,10 +376,40 @@ EPIC・小さなタスクの所で、**作業を止めずに**聞く・頼む（
 `fix` の中身: `state`（`waiting` 待っている・`given` 渡した・`changes` 合意が変わる・`done`）、`add`（本文に足す文を見せるか）、`to`（渡した Issue）、`child`・`linked`・`seen`（直しの子と、EPIC に結び終えたか・一覧で見たか。見たあとで一覧から消えたら、済んだとみなして次の子を作る）、
 `try`・`askedAt`・`etaAt`、`misses`（返事の無いまま終わった回）、`error`（直せなかったわけ）、`did`・`said`・`at`（返事）。
 
-- **合意を変える頼み**は直さない。「合意した内容を変えます」と、変わることを出して人間の番にする。選ぶボタンは #6276・#6277。直す worker があとで気づいたとき（`did: 'changes'`）も同じ。
+- **合意を変える頼み**は直さない。「合意した内容を変えます」と、変わることを出して人間の番にする（EPIC は下の「合意を変える頼み」。小さなタスクの道は #6277）。直す worker があとで気づいたとき（`did: 'changes'`）も同じ。
 - **同じ頼みを 2 回直さない**: 渡してある（`given`）あいだは「もう一度頼む」を押してもめやすが延びるだけ。返事が無いまま worker が終わったら待ちに戻し、次の worker には、先に差分を見るよう渡す文に書く。
   最後まで終えたのに返事の無い回が 2 回続いたら、渡し続けずに人間の番に出す。
 - **直しの子**の題と本文には、人間の言葉を入れない。AI の言い直しを `checkPublicText` に通し、引っかかるか確かめられなければ、決まった文だけにする。枝は、topic → develop の PR と一緒に覚えたもの（`epic-topic-prs.json`）を先に使う（子が全部済むと、板の子からは分からない）。先頭の目印で探すので、途中で止まっても 2 つできない。
+
+### 合意を変える頼み（設計に戻す・あとの EPIC に入れる）
+
+合意を変える頼みには、2 つの道を出す。作っている途中・確かめる番の EPIC なら、AI が「変わらない」と見ても、まだ読んでいなくても、「設計に戻す」を選べる（`waysOf`）。済んだ EPIC では「あとの EPIC に入れる」だけが残る。
+GitHub に出る文は、どちらも押す前に見せ、押したときに同じ文かを確かめる。公開するのは AI のまとめだけで、人間の言葉は出さない。
+
+**設計に戻す**は、先に止めてから書く。止めるのは手元だけで済むので、公開しない言葉の印が残っていても、GitHub に書けなくても、すぐ効く。
+
+1. 止めた記録を `<状態の置き場>/returns/<EPIC>.json` に置き、動いている worker を止める。子の Status・AI Status は変えない（変えなければ、同じ段から起こし直せる）。
+   記録は EPIC ごとに 1 つのファイル。daemon を起動し直しても・話を消しても残る。壊れていたら、止めたままにする。
+2. 本文の `合意:` の行を `前の合意:` にし、戻した記録を足す（`<!-- autopilot-epic-return id=… state=returned -->`）。
+3. 段階 → Status（Backlog） → AI Status（確認の番から下ろす。分けた EPIC は `EPIC Decomposed`、分ける前は空） → 🙋 → 設計の並びのいちばん下。
+4. まとめ（`reply.changes`）があれば、印が無いときに本文に足す。無ければ、答える worker に書いてもらい（`returned: true`）、届いたら見せてから足す。めやす・もう一度頼むは、ほかの話と同じ。
+
+2〜3 は 1 歩ごとに記録へ残し、途中で止まったら次の巡回が続きから書く（`applyReturns`）。EPIC ごとに順番に書くので（`inTurn`）、押した直後の書きこみ・巡回・取り消しが重なっても、2 つが同時に書かない。
+
+| 止まっているあいだに起きたこと | どうなるか |
+|---|---|
+| 子の worker を起こす道（着手・復帰・引き戻し・人間が 🙋 を外す・コンフリクトの解消） | どれも起こさない（`isReturned`）。自動マージ・develop の取り込みもしない（取り込みの途中だったものは、追跡だけを残し、動きだしたら続きから見る）。起動してすぐ、一覧を読むまでは、どの Issue も着手・自動マージしない（止めた EPIC の子かが、まだ分からない） |
+| 動いていた worker（作業・コンフリクトの解消・develop の取り込み） | 止める。人間の番（🙋・Blocked・コメント）にはしない。様子を残すので、動きだすと同じ段から起きる |
+| 確認の画面の答え・「Approve してマージする」の前の確かめ | 番から下りる。マージの前の確かめは断る。届いていた答えと版は残る |
+| 人間が GitHub で直接マージした・EPIC を閉じた | 止めを外し、話を終わりにする（閉じた EPIC は、残った子を止めない） |
+| あとから届いた AI の返事 | 同じ所に付くだけ（`before`）。作業は動かない |
+| 新しく頼んだ | 受け取って、合意しなおすまで待つ（めやすを過ぎても、遅れとして出さない）。「あとの EPIC に入れる」は選べる。合意を変える頼みと分かったら、そのまとめも本文に足せる |
+| 設計の相談が始まる前に［続きから動かす］を押した | 合意の行・段階・Status・AI Status・🙋 を、戻す前の値にする。人間が GitHub で変えた列は上書きしない。足した文は消さず、取り消したと書き足す。もとの頼みは終わる（GitHub に書けず、あとの巡回が済ませたときも）。設計しなおして渡したあとは押せない |
+| 合意しなおした（本文に `合意:` の行がまた書かれた） | 板を読み直したときに止めを外す。前からある子は、止めたときの段から続く。子がもうある EPIC は分け直されないので、もとの頼みを直しの子 1 つで進める（`redone`） |
+| 止めた記録が壊れた | 止めたまま。本文の `前の合意:` を人間が `合意:` に直すと、［続きから動かす］が出る |
+
+**あとの EPIC に入れる**は、いまの作業を止めない。頼みの Issue を 1 つ作り、その EPIC のフォローアップの EPIC に子として入れる（`bin/epic-followup` と同じ `addToFollowUpEpic`）。作る前に目印で探し、番号を覚えてから結ぶので、途中で止まっても 2 つできない。目印は `id=<話の番号>-later` で、直しの子のものと分ける。
+作っている AI か直しの子が、いま直している頼みでは選べない（同じことを 2 回作らない）。
 
 ### 済むまで、確かめに進まない
 
@@ -441,6 +479,8 @@ EPIC・小さなタスクの所で、**作業を止めずに**聞く・頼む（
 | `tools/autopilot/src/talk-similar.js`・`talk-add.js` | 似たものの様子・足し方・書いたあとの確かめの**純粋関数** / EPIC の本文に足す順番 |
 | `tools/autopilot/src/monitor-work.js`・`monitor-work-view.js` | 作業の所で聞く・頼むときの、話す所・印・作業机の行の**純粋関数**（画面に埋め込む） / 窓の見た目 |
 | `tools/autopilot/src/talk-fix.js`・`talk-fix-io.js` | 頼んだことをだれが直すか・渡し方・返事の受け取りの**純粋関数** / 巡回での引き戻しと直しの子・確かめの門 |
+| `tools/autopilot/src/epic-return.js`・`epic-return-io.js`・`epic-return-write.js` | 設計に戻した EPIC の止め方・戻す値の**純粋関数** / 止めた記録と worker の止め方 / GitHub に書く順番 |
+| `tools/autopilot/src/talk-way.js`・`talk-summary.js` | 2 つの道の受け口と、公開する文 / 設計に戻したあとの、まとめの頼み方の**純粋関数** |
 | `tools/autopilot/src/talk-work.js`・`talk-work-io.js` | 返事の形・使える操作・次の AI に渡す文の**純粋関数** / `POST /talks/ask`・渡すファイル |
 | `tools/autopilot/prompts/autopilot-talk-answer.md` | 答える worker の手順書 |
 | `tools/autopilot/src/image-clean.js` | 画像から位置などの情報を落とす**純粋関数** |

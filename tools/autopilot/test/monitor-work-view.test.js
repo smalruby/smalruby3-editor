@@ -33,13 +33,13 @@ function setup({ talks = [], place = { ok: true, known: true, issue: 10, about: 
     return { ...p, work: p.ctx.work, calls, body: () => p.el('workbody').innerHTML };
 }
 
-test('窓の枠に、送る前から「作業は止まりません」と止め方があり、「差し戻す」「設計に戻す」は無い（I3・D86・D95）', () => {
+test('窓の枠に、送る前から「作業は止まりません」と止め方があり、「差し戻す」は無い（I3・D86・D95）', () => {
     const { WORK_MODAL_HTML } = require('../src/monitor-work-view');
     const at = (s) => WORK_MODAL_HTML.indexOf(s);
     assert.ok(at('聞く・頼む') < at('作業は止まりません。答えは、ここに付きます。'));
     assert.ok(at('作業は止まりません。答えは、ここに付きます。') < at('id="workbox"') && at('id="workbox"') < at('id="worksend"'));
-    assert.match(WORK_MODAL_HTML, /止めたいときは、これまでどおり GitHub で止めます/);
-    for (const no of ['差し戻す', '設計に戻す', 'EPIC にする']) assert.ok(!WORK_MODAL_HTML.includes(no), no);
+    assert.match(WORK_MODAL_HTML, /止めたいときは、頼みを送ってから［設計に戻す］を選びます。これまでどおり GitHub で止めることもできます/);
+    for (const no of ['差し戻す', 'EPIC にする']) assert.ok(!WORK_MODAL_HTML.includes(no), no);
 });
 
 test('答えに、見た所と確かめていないことが付き、言葉は HTML にならない（H5・D31）', async () => {
@@ -208,11 +208,11 @@ test('頼みは、作業を止めずに切れ目で直すと出る。直ると�
     assert.ok(!p.body().includes('<img src=x'));
 });
 
-test('合意を変える頼みは、変わることを出し、まだ選べないと書く。ホストに貼る文にはできる（k3）', async () => {
+test('合意を変える頼みは、変わることを出し、選ぶまで確かめに進まないと書く。ホストに貼る文にはできる（k3）', async () => {
     const t = asked({ phase: 'changes' }, { state: 'changes' });
     const p = setup({ talks: [{ ...t, reply: { ...t.reply, fits: false, changes: '基準 A1 が変わる' } }] });
     await p.work.open(10);
-    for (const s of ['合意した内容を変えます', '基準 A1 が変わる', 'ボタンはまだありません', 'data-act="wk-pick"']) assert.ok(p.body().includes(s), s);
+    for (const s of ['合意した内容を変えます', '基準 A1 が変わる', '選ぶまで、確かめには進みません', 'data-act="wk-pick"']) assert.ok(p.body().includes(s), s);
     assert.ok(!p.body().includes('data-act="tk-again"'));
 });
 
@@ -236,4 +236,74 @@ test('設計待ちの EPIC は、出る文をそのまま見せてから足す�
     await p.work.open(10);
     assert.match(p.body(), /data-act="wk-add"[^>]* disabled/);
     assert.match(p.body(), /data-act="tk-reword"/);
+});
+
+const WAYS = { design: true, later: true, designText: '戻す文 ' + EVIL, laterText: 'あとの文', sumText: '', marks: false };
+const wayTalk = (o = {}) => asked({ phase: 'changes', ways: WAYS, ...o }, { state: 'changes' });
+
+test('合意を変える頼みに、2 つのボタンと公開される文・押すと起きることが出る（#6276）', async () => {
+    const p = setup({ talks: [wayTalk()] });
+    await p.work.open(10);
+    for (const s of ['data-act="wk-return"', 'data-act="wk-later"', '戻す文', 'あとの文', 'すぐ止まります', 'できている所は残ります', 'いまの作業は続きます']) assert.ok(p.body().includes(s), s);
+    assert.ok(!p.body().includes('<img src=x'));
+    assert.ok(!p.body().includes('差し戻す'));
+});
+
+test('印が残っていても「設計に戻す」は押せて、「あとの EPIC に入れる」は押せない（D61・D91）', async () => {
+    const p = setup({ talks: [wayTalk({ ways: { ...WAYS, marks: true }, marks: [{ words: 'x', why: 'y', state: 'open' }] })] });
+    await p.work.open(10);
+    const btn = (act) => p.body().match(new RegExp('<button[^>]*data-act="' + act + '"[^>]*>'))[0];
+    assert.doesNotMatch(btn('wk-return'), /disabled/);
+    assert.match(btn('wk-later'), /disabled/);
+});
+
+test('済んだ EPIC では「あとの EPIC に入れる」だけ。AI が変わらないと見た頼みでは「設計に戻す」をたたんで出す（D19・D20）', async () => {
+    let p = setup({ talks: [wayTalk({ ways: { ...WAYS, design: false, designText: '' } })] });
+    await p.work.open(10);
+    assert.ok(!p.body().includes('data-act="wk-return"') && p.body().includes('data-act="wk-later"'));
+    p = setup({ talks: [asked({ phase: 'fixing', ways: WAYS }, { state: 'waiting' })] });
+    await p.work.open(10);
+    assert.match(p.body(), /<details[^>]*data-testid="work-ways"/);
+    assert.ok(p.body().includes('data-act="wk-return"'));
+});
+
+test('止まった EPIC の所に、止まっていることと「続きから動かす」が出て、番号と文を送る', async () => {
+    const place = { ok: true, known: true, issue: 10, about: null, title: '大きな作業', why: '', returned: { epic: 10, at: NOW, undo: true, wrote: false } };
+    const p = setup({ place, talks: [wayTalk({ phase: 'returned', ways: { ...WAYS, design: false, later: false, sumText: 'まとめの文' } })] });
+    await p.work.open(10);
+    for (const s of ['設計に戻したので、作業は止まっています', 'data-act="wk-go-on"', 'まとめの文', 'data-act="wk-summary"', 'まだ GitHub に書けていません']) assert.ok(p.body().includes(s), s);
+    await p.work.act('wk-go-on', Object.assign(p.el('go'), { dataset: { issue: '10' } }));
+    const sent = p.calls.find((c) => c[0].startsWith('/talks/go-on'));
+    assert.equal(sent[1].issue, 10);
+    const q = setup({ place: { ...place, returned: { ...place.returned, undo: false } } });
+    await q.work.open(10);
+    assert.ok(!q.body().includes('data-act="wk-go-on"') && q.body().includes('設計の相談が始まっています'));
+});
+
+test('まとめを待っているあいだの文と、前の答え・壊れた記録の戻し方が出る（D54・D94）', async () => {
+    const place = { ok: true, known: true, issue: 10, about: null, title: '大きな作業', why: '', returned: { epic: 10, at: NOW, undo: true, wrote: true } };
+    const t = asked({ phase: 'reading', state: 'reading', way: 'design', reply: null, before: '前の答え' + EVIL, ways: { ...WAYS, design: false, later: false } }, { state: 'waiting' });
+    let p = setup({ place, talks: [t] });
+    await p.work.open(10);
+    assert.match(p.body(), /合意の何が変わるかを、AI がまとめています/);
+    assert.match(p.body(), /前の答え&lt;img/);
+    p = setup({ place: { ...place, returned: { epic: 10, at: null, undo: false, broken: true, wrote: true } } });
+    await p.work.open(10);
+    assert.match(p.body(), /止めた記録が壊れています/);
+    assert.ok(!p.body().includes('設計の相談が始まっています'));
+});
+
+test('止まった EPIC の所では、いつ直るか・どう選ぶかの文も、止まっているものにする', async () => {
+    const place = { ok: true, known: true, issue: 10, about: null, title: '大きな作業', why: '', returned: { epic: 10, at: NOW, undo: true, wrote: true } };
+    const ways = { ...WAYS, design: false };
+    for (const phase of ['fixing', 'late']) {
+        const p = setup({ place, talks: [asked({ phase, ways }, { state: 'waiting' })] });
+        await p.work.open(10);
+        assert.match(p.body(), /もう一度合意するまで待ってから直します/, phase);
+        assert.doesNotMatch(p.body(), /作業は止めずに|過ぎても/, phase);
+    }
+    const p = setup({ place, talks: [wayTalk({ ways: { ...ways, sumText: 'まとめの文' } })] });
+    await p.work.open(10);
+    assert.match(p.body(), /まとめを本文に足すか、あとの EPIC に入れるか/);
+    assert.ok(p.body().includes('data-act="wk-summary"'));
 });

@@ -23,8 +23,8 @@ const MIN_MS = 60_000;
 
 const isOver = (it) => it.status === 'Done' || it.status === 'Close';
 const isHitl = (it) => Boolean(it.hitl || it.hitlLabel || (it.labels || []).includes(HITL_LABEL));
-/** 直すか答えるのを待つ話か */
-const wantsFix = (t) => t.purpose === 'work' && !T.ENDS.includes(t.state) && !t.picked && Boolean(t.reply) && ['request', 'maker'].includes(t.reply.kind);
+/** 直すか答えるのを待つ話か。設計に戻す・あとの EPIC に入れると決めたもの（way・#6276）は、直さない */
+const wantsFix = (t) => t.purpose === 'work' && !T.ENDS.includes(t.state) && !t.picked && !t.way && Boolean(t.reply) && ['request', 'maker'].includes(t.reply.kind);
 
 /** 待ち始める。`etaAt` は直すめやす（答えのめやすとは別・talkLimits の fixMinutes） */
 const newFix = (t, now, limits) => ({ state: t.reply.fits === false ? 'changes' : 'waiting', add: false, try: 1, misses: 0, askedAt: now, etaAt: now + limits.fixMinutes * MIN_MS, error: null, to: null, child: null });
@@ -61,6 +61,7 @@ function fixRoute(t, { items, finished = [], talks = [] }) {
     const over = () => none(`#${t.issue} はもう済んでいます`);
     if (!isEpicLike(place)) return isOver(place) ? over() : workerRoute(place, t, false);
     if (isOver(place)) return over();
+    if (place.returned) return hold(`#${t.issue} は設計に戻したので、合意しなおすまで待ちます`);
     if (epicState(place).can) return { to: 'add' };
     const ofEpic = (n) => { const x = n ? find(n) : null; return x && x.parent && x.parent.number === t.issue ? x : null; };
     const own = ofEpic(t.about) || (find(t.about) && find(t.about).parent ? find(t.about) : null) || ofEpic(t.reply.child);
@@ -100,6 +101,7 @@ const canGiveFix = (t) => wantsFix(t) && Boolean(t.fix) && !t.fix.add && !t.fix.
  */
 function settleFix(t, r, { issue, now, finished }) {
     if (!t.fix || t.fix.state !== 'given' || t.fix.to !== issue || T.ENDS.includes(t.state)) return t;
+    if (t.way === 'design') return require('./talk-summary').keepLate(t, r);
     if (!r) {
         const misses = t.fix.misses + (finished ? 1 : 0);
         return { ...t, fix: { ...t.fix, state: 'waiting', to: null, misses, error: misses >= MISSES_MAX ? '作っている AI から、返事がありませんでした' : null } };
@@ -139,7 +141,8 @@ function fixChild(t, { epic, base, words }) {
     return {
         title: `fix: ${what ? Array.from(what).slice(0, 80).join('') : `#${epic} の所で頼まれたことを直す`}`,
         body: [`${TALK_MARKER_PREFIX}${t.id} -->`, `autopilot-base: ${base}`, '', '## すること', '',
-            `#${epic} について、人間がモニターで頼んだことを直す。合意した内容（#${epic} の本文）の中に収まるものだけを直す。`, ...(what ? ['', `- ${what}`] : []), '',
+            `#${epic} について、人間がモニターで頼んだことを直す。合意した内容（#${epic} の本文）の中に収まるものだけを直す。`,
+            ...(t.redone ? ['', `#${epic} は設計しなおしたので、合意した内容が変わっている。いまある子と、できている所を確かめ、足りない所だけを作る。`] : []), ...(what ? ['', `- ${what}`] : []), '',
             '頼みの言葉は公開していない。着手する worker には、起動のときに別のファイルで渡る。', '', `Refs #${epic}`, ''].join('\n'),
     };
 }

@@ -92,11 +92,14 @@ function createTalkStore({ dir = path.join(stateDir(), 'talks'), log = () => {} 
 const nearOf = (t, state) => similarRows(t, { items: (state.board && state.board.items) || [], finished: Object.values((state.finished && state.finished.items) || {}), talks: state.talkStore.list() });
 /** いまの作業に送るときの候補（#6275）。ほかの種類のときは付けない。GitHub は読まない */
 const sendOf = (t, state) => sendRows(t, { items: (state.board && state.board.items) || [], finished: Object.values((state.finished && state.finished.items) || {}), talks: state.talkStore.list(), placeOf: (n) => placeOf(state, n) });
+/** 設計に戻した EPIC への頼みは、合意しなおすまで待つ（#6276）。そのあいだは、めやすを過ぎても遅れとして出さない */
+const phaseOf = (t, now, state) => { const p = T.talkPhase(t, now); return p === 'late' && t.fix && !t.fix.error && t.fix.state === 'waiting' && (state.returns || {})[t.issue] ? 'fixing' : p; };
 /** 画面に返す形。様子（phase）・画像の置き場・作っている最中か（making）・似たもの（near）は、置かずにここで足す。paste は、ホストに貼る文、family・after… は、いっしょに分けたもの */
-const talkView = (t, cfg, making, state, sendTo = sendOf(t, state)) => ({ ...t, ...(hostPasteOf(t) ? { paste: hostPasteOf(t) } : {}), phase: T.talkPhase(t, cfg.now()), imageBase: P.talkImageBase(cfg.repo, t.id), making: Boolean(making), near: nearOf(t, state), ...familyOf(t, state.talkStore.list()),
+const talkView = (t, cfg, making, state, sendTo = sendOf(t, state)) => ({ ...t, ...(hostPasteOf(t) ? { paste: hostPasteOf(t) } : {}), phase: phaseOf(t, cfg.now(), state), imageBase: P.talkImageBase(cfg.repo, t.id), making: Boolean(making), near: nearOf(t, state), ...familyOf(t, state.talkStore.list()),
     // 設計待ちの EPIC の本文に足す文。画面が見せ、押したときに同じ文かを確かめる（D18）
     ...(T.talkPhase(t, cfg.now()) === 'add' ? { addText: additionOf(t, cfg).body } : {}),
     ...(t.proposal ? { proposal: { ...t.proposal, phase: T.talkPhase(t.proposal, cfg.now()) } } : {}), ...(t.inquiry ? { inquiry: { ...t.inquiry, phase: T.talkPhase(t.inquiry, cfg.now()) } } : {}),
+    ...(t.purpose === 'work' && !T.ENDS.includes(t.state) ? { ways: require('./talk-way').wayView(t, state) } : {}),
     ...(sendTo ? { sendTo } : {}) });
 /** GitHub に出る文。画面が見せるものと同じ関数・同じ材料で作る */
 const publicOf = (t, cfg, state) => ((talkPlace(t) || {}).kind === 'task' ? talkTaskPublic : P.talkPublic)({ ...t, imageBase: P.talkImageBase(cfg.repo, t.id), ...(state ? familyOf(t, state.talkStore.list()) : {}) });
@@ -110,6 +113,12 @@ const additionOf = (t, cfg) => P.talkAddition({ ...t, imageBase: P.talkImageBase
  * @param {(number|null)} [parent] GitHub で確かめた親。無ければ、前に聞いたときの親か、着手の前に読んだ親（`state.parents`）
  */
 function placeOf(state, issue, parent = null) {
+    const place = placeIn(state, issue, parent);
+    const returned = state.returns && place.ok ? require('./talk-way').returnedView(state, place.issue) : null;
+    return returned ? { ...place, returned } : place;
+}
+
+function placeIn(state, issue, parent) {
     const items = [...((state.board && state.board.items) || []),
         ...Object.values((state.finished && state.finished.items) || {}).map((x) => ({ ...x, kind: x.size === 'epic' ? 'EPIC' : 'Issue' }))];
     const at = workPlace(items, issue);
@@ -275,7 +284,7 @@ function talkOnce({ cfg, state, log }, op, body, as = {}) {
 const OPS = Object.freeze({ '/talks': 'add', '/talks/again': 'again', '/talks/stop': 'stop', '/talks/close': 'close', '/talks/pick': 'pick',
     '/talks/answer': 'answer', '/talks/choose': 'choose', '/talks/split': 'split', '/talks/first': 'first', '/talks/propose': 'propose',
     '/talks/unknown': 'unknown', '/talks/draft': 'draft', '/talks/mark': 'mark', '/talks/images': 'images', '/talks/make': 'make', '/talks/task': 'task', '/talks/handed': 'handed', '/talks/add': 'addTo', '/talks/remove': 'remove',
-    '/talks/ask': 'ask', '/talks/seen': 'seen', '/talks/got': 'got', '/talks/send': 'send' });
+    '/talks/ask': 'ask', '/talks/seen': 'seen', '/talks/got': 'got', '/talks/send': 'send', '/talks/return': 'return', '/talks/summary': 'summary', '/talks/go-on': 'goOn', '/talks/later': 'later' });
 
 /**
  * `GET /talks`・`GET /talks/image`・`POST /talks` と {@link OPS} の口。扱ったら true。GitHub に触るのは、人間が押した `/talks/make`・`/talks/add`・`/talks/task` と、板に無い番号を確かめる `/talks/ask`・`/talks/send` だけ。
@@ -321,7 +330,8 @@ function handleTalkHttp(req, res, url, ctx) {
         const made = op !== 'ask' && body && typeof body.id === 'string' && store.get(body.id);
         const refused = made && ['make', 'addTo', 'task'].includes(op) ? W.refuseWorkOp(made, op, body, cfg.now()) : null;
         if (refused) return send(400, { error: 'not for this talk', message: refused });
-        const slow = { ask: () => require('./talk-work-io').askWork, send: () => require('./talk-work-io').sendTalk, make: () => require('./talk-make').makeTalk, addTo: () => require('./talk-add').addTalk, task: () => require('./talk-task-io').openTaskPage }[op];
+        const slow = { ask: () => require('./talk-work-io').askWork, send: () => require('./talk-work-io').sendTalk, make: () => require('./talk-make').makeTalk, addTo: () => require('./talk-add').addTalk, task: () => require('./talk-task-io').openTaskPage,
+            return: () => require('./talk-way').returnTalk, summary: () => require('./talk-way').addSummary, goOn: () => require('./talk-way').goOn, later: () => require('./talk-way').laterTalk }[op];
         if (slow) {
             slow()(ctx, body).then((r) => send(r.status, r.body), (e) => {
                 ctx.log(`talks: ${op} failed: ${e.code || e.name}`);

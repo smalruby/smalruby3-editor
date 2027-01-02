@@ -115,6 +115,8 @@ const settleInquiry = (t, now, { waiting = 0, limits = DEFAULT_TALK_LIMITS } = {
 
 /** 画面に出す様子。`late` は置かずに時刻から決める（daemon を起動し直しても、書き直さずに正しく出る） */
 function talkPhase(t, now) {
+    // 設計に戻した EPIC（#6276）。合意しなおすまで、だれも直さない
+    if (t.state === 'read' && t.way === 'design' && !t.picked) return 'returned';
     // 作業の所で頼んだこと（talk-fix.js）。足す文を見せる・合意を変える・直すのを待つ
     if (t.state === 'read' && t.fix && !t.picked) return t.fix.add ? 'add' : t.fix.state === 'changes' ? 'changes' : t.fix.error || now > t.fix.etaAt ? 'late' : 'fixing';
     return t.state === 'reading' && (t.error || now > t.etaAt) ? 'late' : t.state;

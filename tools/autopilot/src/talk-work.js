@@ -11,6 +11,7 @@ const { workTalks } = require('./monitor-work');
 const { talkSwap } = require('./talk-public');
 const { AUTOPILOT_LABEL, TRACKING_LABEL } = require('./phases');
 const F = require('./talk-fix');
+const M = require('./talk-summary');
 
 /** AI が返してよい種類。答えた・頼みを受け取った・作っている AI に聞かないと分からない・ここでは答えられない（ホストに貼る文にする） */
 const WORK_KINDS = Object.freeze(['answer', 'request', 'maker', 'host']);
@@ -69,6 +70,7 @@ function checkAnswerReply(raw) {
 /** 返事を受け取る。答えは付いたら終わり。頼みと、作っている AI に聞くことは、直すのを待つ（talk-fix.js）。受けない条件は talk.js と同じ */
 function takeWorkReply(t, r) {
     const next = T.takeReply(t, r);
+    if (next !== t && t.way === 'design') return M.startSummary(next, { now: r.now, waiting: 0, limits: r.limits || T.DEFAULT_TALK_LIMITS });
     return next === t ? next : r.reply.kind !== 'answer' ? F.adoptFix(next, r.now, r.limits || T.DEFAULT_TALK_LIMITS) : { ...T.endTalk(next, 'done', r.now), result: { kind: 'answer' } };
 }
 
@@ -85,6 +87,8 @@ function refuseWorkOp(t, op, body, now) {
     const phase = T.talkPhase(t, now);
     // 設計待ちの EPIC の本文に足す文を見せているときだけ、#6013 の「足す」と、公開しない言葉・画像の選びを使う（D18・D53）
     if (['addTo', 'mark', 'images'].includes(op) && phase === 'add') return null;
+    // 設計に戻す・あとの EPIC に入れるときに GitHub に出す、AI のまとめの印（#6276）
+    if (op === 'mark' && t.reply && t.reply.kind === 'request' && (t.marks || []).length) return null;
     if (op === 'pick') return body.to !== 'host' ? 'ここの話は、ホストに貼る文にだけ替えられます。' : ['late', 'changes'].includes(phase) ? null : 'めやすの時刻を過ぎると、ホストに貼る文にできます。';
     return WORK_OPS.includes(op) ? null : 'ここの話では使えません。';
 }

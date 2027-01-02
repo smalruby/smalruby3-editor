@@ -290,6 +290,8 @@ function normalizeProjectItem(i) {
         lookDate: typeof i['次に見る日'] === 'string' ? i['次に見る日'].slice(0, 10) : null,
         // だれが・何を待って設計しているか（#6126・D29）。人間とセッションの AI が書く文。gh の item-list は頭を小文字にして返す
         epicWait: [i['EPIC なに待ち'], i['ePIC なに待ち']].find((v) => typeof v === 'string') ?? null,
+        // 段階。設計に戻すのを取り消すときに、前の値へ戻す（#6276）
+        epicStage: typeof i['段階'] === 'string' ? i['段階'] : null,
         assignees: Array.isArray(i.assignees) ? i.assignees : [],
         // REST＋ETag の一覧だけが持つ（gh の item-list には無い）。自動のアーカイブ（#2706）が使う
         contentState: (i.content && i.content.state) || null,
@@ -623,6 +625,25 @@ async function archiveItem(projectId, itemId, token, deps = {}) {
         await ghFn(['api', 'graphql',
             '-f', 'query=mutation($p:ID!,$i:ID!){archiveProjectV2Item(input:{projectId:$p,itemId:$i}){item{id}}}',
             '-f', `p=${projectId}`, '-f', `i=${itemId}`], { token: token || await botToken(), caller: 'archiveItem' });
+    } finally {
+        invalidateItemsMemo();
+    }
+}
+
+/**
+ * Project の項目を、別の項目のすぐ下へ動かす（設計の並びのいちばん下に入れる・#6276）。
+ * @param {string} projectId
+ * @param {string} itemId
+ * @param {string} afterId この項目のすぐ下に置く
+ * @param {string} token Bot のトークン
+ * @param {{gh?:Function}} [deps]
+ */
+async function moveItemAfter(projectId, itemId, afterId, token, deps = {}) {
+    const ghFn = deps.gh || gh;
+    try {
+        await ghFn(['api', 'graphql',
+            '-f', 'query=mutation($p:ID!,$i:ID!,$a:ID!){updateProjectV2ItemPosition(input:{projectId:$p,itemId:$i,afterId:$a}){clientMutationId}}',
+            '-f', `p=${projectId}`, '-f', `i=${itemId}`, '-f', `a=${afterId}`], { token, caller: 'moveItemAfter' });
     } finally {
         invalidateItemsMemo();
     }
@@ -1958,7 +1979,7 @@ async function listOpenTopicPrs(repo, base, token, deps = {}) {
 module.exports = {
     getEpicMergeFacts, listPrFeedbackSources, listSubIssueBodies, findMergedTopicPr, findOpenPr, listOpenTopicPrs,
     botToken, readToken, boardToken, gh, withLargeFieldsInFiles, tokenKindOf, deliverCiFailures, ghWithReadFallback, getReadExhaustion, onReadExhaustion,
-    getProject, getFields, listItems, listItemsRest, listItemsMemoized, invalidateItemsMemo, archiveItem, normalizeProjectItem, findItemId, addIssue, setField, applyIntents, branchExists, addAssignees, updateIssueBody,
+    getProject, getFields, listItems, listItemsRest, listItemsMemoized, invalidateItemsMemo, archiveItem, moveItemAfter, normalizeProjectItem, findItemId, addIssue, setField, applyIntents, branchExists, addAssignees, updateIssueBody,
     setPriority, PRIORITY_FIELD_FALLBACK, parentIssueNumber, hideOutsideTitles, getHostThreads, getHostOthers,
     botIdentity, findPrForIssue, selectClosingPr, selectHeadPr, hasMergedHeadPr,
     getGateContext, hasMergedPullRequest, REPO_ROOT,

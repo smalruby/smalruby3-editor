@@ -179,6 +179,8 @@ const talkSortJob = require('./talk-sort-job');
 const talkIo = require('./talk-io');
 const { deliverTalks } = require('./talk-work-io');
 const talkFixIo = require('./talk-fix-io');
+const epicReturnIo = require('./epic-return-io');
+const { applyReturns } = require('./epic-return-write');
 // モニターで答える（ui-policy §8 の U1・U2）。判断は phases.js、置き場・HTTP・GitHub のつなぎは monitor-answers.js
 const monitorAnswers = require('./monitor-answers');
 const epicDesignGate = require('./epic-design-gate');
@@ -1363,7 +1365,7 @@ async function recoverStalledInFlightWorkers(items, cfg, state, log, deps = {}) 
         ...liveWorkerIssuesFromSessions(listSess()),
     ]);
     state.stopRequests = pruneStopRequests(state.stopRequests, items);
-    const stalled = selectStalledInFlightItems(items, live, state.stopRequests);
+    const stalled = selectStalledInFlightItems(items.filter((it) => !epicReturnIo.isReturned(state, it.issue)), live, state.stopRequests);
     const byIssue = new Map(items.map((it) => [it.issue, it]));
     const directivesOf = deps.getDirectives || ((issue) => getDirectives(cfg, state, issue, log));
     const afterCtx = deps.afterCtx || afterContextFor(items, new Set());
@@ -1931,6 +1933,8 @@ async function dispatch(item, cfg, state, log) {
     if (isHostOnlyItem(known)) { log(`#${item.issue}: ホストで続ける Issue なので起こさない`); return undefined; }
     // モニターで設計中の EPIC を、どの入口からも一緒に動かさない（#6126）
     if (designIo.isDesignHeld(state, { ...(known || {}), ...item }, item.phase)) { log(`#${item.issue}: 設計中なので ${item.phase} を起こさない`); return undefined; }
+    // 設計に戻した EPIC は、始まっている子も、合意しなおすまで動かさない（#6276）
+    if (epicReturnIo.isReturned(state, item.issue)) { log(`#${item.issue}: 設計に戻した EPIC なので ${item.phase} を起こさない`); return undefined; }
     // モニターで話したことが済むまで、確かめの段へ進めない（#6274）
     if (talkFixIo.isHeld(state, item, item.phase)) { log(`#${item.issue}: モニターで話したことが済むのを待つので ${item.phase} を起こさない`); return undefined; }
     return apiLedgerIo.withApiScope('dispatch', () => dispatchInScope(item, cfg, state, log));
@@ -1948,6 +1952,7 @@ async function dispatchInScope(item, cfg, state, log) {
     asideIo.forgetAside(state, item.issue, log);
     // 着手は人間が再開した（🙋 を外した・/inject）か、ゲートを通った結果。前に止めた印は役目を終える（#3500）
     if (state.stopRequests instanceof Set) state.stopRequests.delete(item.issue);
+    epicReturnIo.forgetReturnStop(state, item.issue);
     // worker を起こしたら受け渡しの記録は役目を終える。stalled 復帰以外の経路（selectActionable 等）で
     // 起動したあとに worker が消えても、古い記録で「受け渡し」と見誤らないよう消す（#2582）
     if (state.handOffs) state.handOffs.delete(item.issue);
@@ -2056,6 +2061,13 @@ async function dispatchInScope(item, cfg, state, log) {
                     await handOverToHost(item, resolved.outside, cfg, state, log);
                     return;
                 }
+                if (resolved.returned) {
+                    // 次に起こすときに同じ段から始められるよう、解消中の値を戻す（#6276）
+                    await mark('AI Status', meta.aiStatus);
+                    patchBoardCache(state, item.issue, [{ field: 'AI Status', value: meta.aiStatus }]);
+                    record('stopped', '設計に戻したので止めた');
+                    return;
+                }
                 if (!resolved.ok) {
                     // 人間が止めたときは、ほかの止めた run と同じく stopped で残す（#3506）
                     record(resolved.stopped ? 'stopped' : 'base-follow-conflict', `${follow.baseRef}: ${resolved.reason}`);
@@ -2143,6 +2155,11 @@ async function dispatchInScope(item, cfg, state, log) {
             return;
         }
         if (!res.ok) {
+            if (res.action === 'stopped' && epicReturnIo.takeReturnStop(state, item.issue)) {
+                // 様子を残すと、「続きから動かす」で同じ段から起こし直せる（#6276）
+                record('stopped', '設計に戻したので止めた');
+                return;
+            }
             if (res.action === 'stopped') {
                 // 人間が止めた。起動し直さず、人間が再開するまで待つ人間ゲート（Blocked + 🙋）にする（#3500）
                 log(`#${item.issue}: stopped by human -> Blocked`);
@@ -2284,7 +2301,7 @@ async function dispatchInScope(item, cfg, state, log) {
 /**
  * 着手時の base 追従がコンフリクトしたとき、本来のフェーズの前に resolve-conflict の worker を
  * 走らせる（#1348）。実行中の表示（モニタの phase・セッション・AI Status）を解消中に切り替える。
- * @returns {Promise<{ok: boolean, summary?: string, reason?: string, stopped?: boolean}>}
+ * @returns {Promise<{ok: boolean, summary?: string, reason?: string, stopped?: boolean, returned?: boolean}>} returned は、設計に戻したので止めた（#6276）
  */
 async function resolveInline(item, p) {
     const { cwd, baseBranch, follow, pr, cfg, state, log, setAi } = p;
@@ -2300,10 +2317,11 @@ async function resolveInline(item, p) {
     await setAi(PHASE_BY_COMMAND['resolve-conflict'].aiStatus);
     patchBoardCache(state, item.issue, [{ field: 'AI Status', value: PHASE_BY_COMMAND['resolve-conflict'].aiStatus }]);
     try {
-        return await (p.runConflictResolver || runConflictResolver)({
+        const r = await (p.runConflictResolver || runConflictResolver)({
             issue: item.issue, cwd, baseBranch, baseRef: follow.baseRef, files: follow.files, pr, cfg, log,
             shouldStop: conflictStopProbe(state, item.issue),
         });
+        return r.stopped ? { ...r, returned: epicReturnIo.takeReturnStop(state, item.issue) } : r;
     } finally {
         if (running && prevPhase) running.phase = prevPhase;
         if (running && prevSession) running.session = prevSession;
@@ -2329,19 +2347,21 @@ function rememberTopicPrOf(state, log) {
 function topicSyncDeps(cfg, state, log, items) {
     const statuses = Object.fromEntries((items || []).map((it) => [it.issue, it.status]));
     const runDeps = (t) => ({
+        stoppedByReturn: () => epicReturnIo.takeReturnStop(state, t.epic),
         execFileP, followBaseBranch, runConflictResolver, abortMerge, hasSession, worktreeBin: WORKTREE_BIN, botGitBin: BOT_GIT_BIN,
         stopLeftovers: () => stopWorktreeLeftovers({ issues: [t.epic], runningIssues: [...state.running.keys()] }, log),
     });
     return {
         hasCapacity: conflictCapacity(cfg, state, 'sync'),
         isRunning: (epic) => state.running.has(epic),
+        isReturned: (epic) => epicReturnIo.isReturned(state, epic),
         // 取り込む PR の CI が落ちたら、AI が直す（#5086）。例外を投げない
-        startFix: (t) => runTopicSyncFix(t, cfg, state, log, runDeps(t)),
-        startSync: (t) => runTopicSync(t, cfg, state, log, runDeps(t)).catch((e) => {
+        startFix: (t) => { epicReturnIo.forgetReturnStop(state, t.epic); return runTopicSyncFix(t, cfg, state, log, runDeps(t)); },
+        startSync: (t) => { epicReturnIo.forgetReturnStop(state, t.epic); return runTopicSync(t, cfg, state, log, runDeps(t)).catch((e) => {
             // running のまま残すと二度と見直さないので、追跡をやめる（次に子を topic に入れたときに見つけ直す）
             if (state.topicSyncs) delete state.topicSyncs[t.epic];
             log(`EPIC #${t.epic}: topic sync error: ${e.message}`);
-        }),
+        }); },
         // 取り込んだら、topic → develop の PR の本文（プレビューの状態）を直す
         refreshTopicPr: (epic, topic) => applyEpicTopicPrs([{ epic, base: topic }], cfg, log, {
             defaultBase: DEFAULT_BASE_BRANCH, statuses, onTopicPr: rememberTopicPrOf(state, log),
@@ -2363,6 +2383,7 @@ async function dispatchResolveConflict(item, cfg, state, log, deps = {}) {
     const phase = 'resolve-conflict';
     const startedAt = cfg.now();
     state.running.set(item.issue, { phase, session: `autopilot-${phase}-${item.issue}`, since: startedAt });
+    epicReturnIo.forgetReturnStop(state, item.issue);
     const record = (outcome, note) => recordHistory(state, {
         issue: item.issue, phase, outcome, note: note ? sanitizeForSurface(note, 200) : null, startedAt, endedAt: cfg.now(),
     });
@@ -2447,6 +2468,11 @@ async function dispatchResolveConflict(item, cfg, state, log, deps = {}) {
         if (r.outside) {
             record('outside-text', '外の人の文があるので、ホストに渡した');
             await (io.handOverToHost || handOverToHost)({ ...(snapshot || {}), ...item, itemId: itemId || undefined }, r.outside, cfg, state, log);
+            return;
+        }
+        if (r.stopped && epicReturnIo.takeReturnStop(state, item.issue)) {
+            // 人間の番にすると、「続きから動かす」を押しても、この子だけ止まったままになる（#6276）
+            record('stopped', '設計に戻したので止めた');
             return;
         }
         // 人間が止めたときも、理由を書いて 🙋 で人間へ渡す（Status は変えない・#3506）
@@ -3445,7 +3471,10 @@ async function tickInScope(cfg, state, log) {
     // 設計中に閉じた EPIC の AI を止めて、知らせる（#6126・#6137・D28）
     designIo.designsClosed(designContext(cfg, state, log), closedSet);
     // モニターで頼まれたこと（#6274）。引き戻した item を、このあとの復帰・着手・自動マージが新しい様子で見る
-    await talkFixIo.applyTalkFixes(cfg, state, openItems, log, {
+    // 設計に戻した EPIC とその下は、引き戻し・着手・自動マージのどれからも外す（#6276）
+    await applyReturns({ state, cfg, log });
+    const active = (list) => epicReturnIo.activeItems(state, list);
+    await talkFixIo.applyTalkFixes(cfg, state, active(openItems), log, {
         syncFaces: (it, intents) => syncFacesAfterIntents(it, intents, cfg, log),
         enroll: (r, parent) => applyFollowUpEnroll(r, { ...parent, answerStore: state.answerStore }, cfg, log),
     }).catch((e) => log(`talk fixes error: ${e.code || e.name}`));
@@ -3471,7 +3500,7 @@ async function tickInScope(cfg, state, log) {
     Object.assign(contexts, await collectContinuationContexts(items, running, log));
     // 候補は上限なしで Board 順に列挙し、autopilot-after の未完了依存を持つ item を
     // スキップしながら空き容量まで拾う（依存でブロックされた分は次点候補が繰り上がる）
-    const candidates = selectActionable(openItems, {
+    const candidates = selectActionable(active(openItems), {
         paused: state.paused,
         running,
         limit: Infinity,
@@ -3548,9 +3577,9 @@ async function tickInScope(cfg, state, log) {
     // topic 宛ての PR（Review + 🙋 なし）を CI 通過・コンフリクト無しで自動マージ（#2385）。
     // マージした PR は直後の merge-progression が Close + GitHub の Issue を閉じる。
     // 人間が 🙋 を外した topic 宛ての PR は、直しの回数を数え直す（#2721）。自動マージの直しの判断より先に
-    await applyEpicHumanReleases(items, contexts, cfg, log)
+    await applyEpicHumanReleases(active(items), contexts, cfg, log)
         .catch((e) => log(`epic human release error: ${e.message}`));
-    const autoMerged = await applyEpicAutoMerge(items, contexts, cfg, state, log, {
+    const autoMerged = await applyEpicAutoMerge(active(items), contexts, cfg, state, log, {
         resolveConflict: (it) => dispatchResolveConflict(it, cfg, state, log),
         hasCapacity: conflictCapacity(cfg, state, 'merge'),
         patchBoard: (issue, intents) => patchBoardCache(state, issue, intents),
@@ -3589,9 +3618,9 @@ async function tickInScope(cfg, state, log) {
     // 非終端 item に 🤖 autopilot / 🧭 tracking ラベルを担保（問い合わせのラベル限定の前提）
     await applyLabelHealing(items, cfg, state, log);
     // In Progress + AI 作業中のまま止まった item を検知して Blocked へ（#816）
-    await detectStuck(items.filter((it) => !(it.aiStatus === 'Running DoD' && talkFixIo.isHeld(state, it, 'verify'))), cfg, state, log);
+    await detectStuck(active(items).filter((it) => !(it.aiStatus === 'Running DoD' && talkFixIo.isHeld(state, it, 'verify'))), cfg, state, log);
     // Status=DoD の leaf に headful 検証の引き継ぎコメントを 1 回だけ投稿（#821・冪等）
-    await applyDodHandoffs(items, cfg, state, log);
+    await applyDodHandoffs(active(items), cfg, state, log);
     // PR/Issue の面（ラベル/Draft/sticky）は低優先: レート残量が僅少ならこの tick はスキップ
     if (state.ratePlan && state.ratePlan.skipLowPriority) {
         log(`rate limit low (${state.ratePlan.minAt}=${state.ratePlan.minRemaining}) — PR 投影をスキップ`);
@@ -3936,6 +3965,7 @@ async function refreshBoard(cfg, state, log, deps = {}) {
         const boardItems = orderItemsLikeBoard(withDirectives, cfg.statusOrder);
         let enrichment = {};
         let partial = null;
+        const readAt = cfg.now();
         const topicPrs = Object.fromEntries(boardItems.map((it) => [it.issue, releaseCheckHttp.topicPrNumber(state, it)]).filter(([, pr]) => pr));
         try {
             // 本文は EPIC の分だけ頼む（合意の行を見る・#6029）
@@ -4038,6 +4068,9 @@ async function refreshBoard(cfg, state, log, deps = {}) {
         await designOrderIo.refreshDesignOrder(cfg, state, log, { ...deps, token });
         await attachHitlAnswered(enriched, cfg, state, log, { ...deps, token });
         state.board = { updatedAt: cfg.now(), items: enriched };
+        // 一部しか読めなかった板は、前の合意を写しているので使わない（#6276）
+        if (partial) epicReturnIo.markReturned(state);
+        else epicReturnIo.settleReagreed({ state, cfg, log }, enriched, readAt);
         designIo.reconcileDesigns(designContext(cfg, state, log));
         state.boardError = null;
         if (partial) rememberBoardError(cfg, state, 'partial', partial.message);
@@ -4158,7 +4191,7 @@ async function refreshBoardAndProjectTrackers(cfg, state, log, deps = {}) {
     // develop を topic に取りこむ。子のマージが起きないので、tick の取りこみの確かめには入らない（#3341）。
     // 取りこみは worker を起こすので、一時停止中は始めない
     if (!state.paused) {
-        const boardItems = state.board ? state.board.items : [];
+        const boardItems = (state.board ? state.board.items : []).filter((it) => !epicReturnIo.isReturned(state, it.issue));
         const directives = state.directives instanceof Map ? state.directives : null;
         const baseOf = (n) => (directives && directives.get(n) ? directives.get(n).base : null);
         await applyEpicTopicConflictWatch(boardItems, cfg, state, log, {
@@ -4566,7 +4599,7 @@ function startHttp(cfg, state, log, hooks = {}) {
         // 作業机の「いまはやらない」（POST /aside・#6033）
         if (asideIo.handleAsideHttp(req, res, url, { cfg, state, log })) return;
         // 人間が話したこと（GET・POST /talks*・#6130）
-        if (talkIo.handleTalkHttp(req, res, url, { cfg, state, log, onChange: () => startTalkReads(cfg, state, log), onMade: () => delegateHttpContext(cfg, state, log).afterRelease() })) return;
+        if (talkIo.handleTalkHttp(req, res, url, { cfg, state, log, killSession, enroll: (r) => applyFollowUpEnroll(r, { answerStore: state.answerStore }, cfg, log), onChange: () => startTalkReads(cfg, state, log), onMade: () => delegateHttpContext(cfg, state, log).afterRelease() })) return;
         // 設計の順番の［同期］（POST /design-order/sync・#6124）
         if (designOrderIo.handleDesignOrderHttp(req, res, url, { cfg, state, log })) return;
         // 設計を頼む（POST /design/ask・#6126）
@@ -4805,6 +4838,8 @@ function startHttp(cfg, state, log, hooks = {}) {
             const issue = Number(url.searchParams.get('issue'));
             if (!issue) return send(400, { error: 'issue required' });
             if (state.running.has(issue)) return send(409, { error: 'already running', issue, notNow: true });
+            // EPIC の取り込みは dispatch を通らないので、ここで断る（#6276）
+            if (epicReturnIo.isReturned(state, issue)) return send(409, { error: 'the epic was returned to design', issue, notNow: true, message: '設計に戻したので、もう一度合意するまで、コンフリクトは直しません。' });
             const it = state.board && Array.isArray(state.board.items) ? state.board.items.find((x) => x && x.issue === issue) : null;
             // EPIC のまとめの PR は板に載らないことがある（本文が Refs）。resolveEpicTopicConflict が PR を探してから決める
             const noPr = !!it && prConflictState(it.prs) === null;
@@ -5032,6 +5067,7 @@ async function main(opts = {}) {
     // 人間が「いまはやらない」に外したもの（#6033）
     state.aside = asideIo.loadAside();
     state.designs = designIo.loadDesigns({ now: cfg.now(), log });
+    state.returns = epicReturnIo.loadReturns({ log });
     // 確認の画面の書きかけ（#6076）
     state.releaseDrafts = releaseDraftIo.loadDrafts();
     state.releaseVersions = releaseVersionIo.loadVersions();
@@ -5107,7 +5143,7 @@ async function main(opts = {}) {
             defaultBase: DEFAULT_BASE_BRANCH, onFacts: (f) => bootSync.push(topicSyncTarget(f)), onTopicPr: rememberTopicPrOf(state, log),
         })
             // 起動時に競合を見つけたものは、取り込みの追跡に載せる（次の tick で取り込む・#2485）
-            .then(() => applyEpicTopicSync(bootSync, cfg, state, log, topicSyncDeps(cfg, state, log, [])))
+            .then(() => applyEpicTopicSync(bootSync.filter((t) => !epicReturnIo.isReturned(state, t.epic)), cfg, state, log, topicSyncDeps(cfg, state, log, [])))
             .catch((e) => log(`epic topic PR (boot) error: ${e.message}`));
     }
     /* eslint-disable no-constant-condition */
