@@ -14,6 +14,7 @@ const { answerTurn } = require('./release-turn');
 const { checkView } = require('./screen-check');
 const sc = require('./screen-check-io');
 const { startFix } = require('./screen-fix-io');
+const { ciOf } = require('./project');
 const a = require('./release-approve');
 const s = require('./screen-approve');
 
@@ -85,7 +86,9 @@ async function screenMergeCheck(ctx, issue, deps = {}, { auto = false } = {}) {
     http.inFlight.add(issue);
     try {
         let facts;
+        let readAt = 0;
         const at = await settle(ctx, issue, io, deps, async (pr, token) => {
+            readAt = (cfg.now || Date.now)();
             facts = await io.getEpicMergeFacts(cfg.repo, pr, token);
             return { headSha: facts.headRefOid, merged: facts.state === 'MERGED', closed: facts.state === 'CLOSED' };
         }, auto ? null : 'もう一度押すと開きます。');
@@ -95,7 +98,7 @@ async function screenMergeCheck(ctx, issue, deps = {}, { auto = false } = {}) {
         const version = shortVersion(head);
         const plan = s.planScreenMerge({ facts, pr, head, issue });
         if (plan.action === 'refuse') {
-            const fix = s.FIX_OF[plan.code] ? startFix(ctx, item, { pr, kind: s.FIX_OF[plan.code], head }) : null;
+            const fix = s.FIX_OF[plan.code] ? startFix(ctx, item, { at: readAt, live: { head, mergeable: facts.mergeable, ...ciOf(facts.statusCheckRollup), ...(facts.reviewDecision ? { review: facts.reviewDecision } : {}) } }) : null;
             return no(plan.code, s.refuseText(plan.code, plan.reason, fix), at.turn, { words, version });
         }
         ctx.log(`#${issue}: screen merge check passed for PR #${pr} (${version})`);

@@ -109,7 +109,7 @@ test('M2: topic 宛ての PR は Bot がマージするので、Approve して�
     assert.strictEqual(r.button, '🙋 を外して再開する');
 });
 test('M2（D2）: 直している途中で Approve されたら、直すと外れると伝える', () => {
-    const r = view([{ ...ROWS.認める(pr(10, 'OPEN', { review: 'APPROVED' })), screenSort: { ...SORT, check: { state: 'ok' }, fix: 'running' } }],
+    const r = view([{ ...ROWS.認める(pr(10, 'OPEN', { review: 'APPROVED' })), screenSort: { ...SORT, check: { state: 'ok' } }, care: { pr: 10, ci: 'failure', clash: false, fix: 'running', fixKind: 'ci' } }],
         { board: { running: [{ issue: 1 }] } }).desk.next;
     assert.strictEqual(r.now, 'AI が直しています。直すと Approve が外れます');
 });

@@ -687,7 +687,7 @@ test('MONITOR_HTML: 作業机の主ボタンが resolve なら POST /resolve-con
     assert.match(ops[0].ok(), /#2457 のコンフリクト解消を受け付けました/);
     assert.strictEqual(refreshed, 1);
     // 行の ⋯ の「🔀 コンフリクトを解消」は残す
-    assert.ok(MONITOR_HTML.includes("label: '🔀 コンフリクトを解消'"));
+    assert.ok(MONITOR_HTML.includes("'🔀 コンフリクトを解消'"));
 });
 
 test('MONITOR_HTML: monitor-inbox.js の純粋関数を verbatim で埋め込む（二重定義しない）', () => {
