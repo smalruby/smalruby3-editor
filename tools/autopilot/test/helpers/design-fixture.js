@@ -2,6 +2,7 @@
 /** design-fixture.js — 設計の検証（#6131）のテストで使う、作った例の記録と操作。 */
 const { designStep } = require('../../src/design');
 const { emptyForm } = require('../../src/design-answer');
+const { criteriaDigest, renderVerification } = require('../../src/epic-verify');
 
 const E = '無かった（探した言葉: 便り）';
 const STORY = `## ストーリー
@@ -49,6 +50,11 @@ function work(rec, step, o = {}, files) {
 function ran(rec, outcome) { const s = start(rec); return must(designStep(s, { type: 'ran', run: s.run, outcome, at: 6 })); }
 const toRun = () => work(work(work(atVerify(), 'spec'), 'scenes'), 'proto');
 const good = () => ({ ok: true, scenes: 4, passed: 4, bugs: 2, found: 2, open: 0, opens: [], failed: [], missed: [], problems: [], section: '## 試作での検証' });
+/** 分解の前の検査（epic-verify check）を通る、本物の形の節の付いた合格 */
+function passedOutcome(o = {}) {
+    const result = { criteria: criteriaDigest(criteriaPage.items), scenes: 4, passed: 4, bugs: 2, found: 2, open: 0, covered: ['S1', 'A1', 'A2'], screen: {}, ...o };
+    return { ...good(), section: renderVerification(result, ['S1', 'A1', 'A2'].map((id) => ({ id, scenes: 1, passed: 1, screen: result.screen[id] || '' }))) };
+}
 const bad = () => ({ ...good(), ok: false, passed: 3, failed: [{ name: '2 人で押す', why: '2 回出た' }], problems: ['試作に合わない場面がある（3 / 4）'] });
 
-module.exports = { E, FILES, STORY, storyPage, criteriaPage, start, asked, page, answer: (rec, o) => answer(rec, rec.stage === 'story' ? { ...pick, ...o } : o), atStory, atCriteria, atVerify, work, ran, toRun, good, bad };
+module.exports = { E, FILES, STORY, storyPage, criteriaPage, start, asked, page, answer: (rec, o) => answer(rec, rec.stage === 'story' ? { ...pick, ...o } : o), atStory, atCriteria, atVerify, work, ran, toRun, good, bad, passedOutcome };

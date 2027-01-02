@@ -244,3 +244,33 @@ test('ほかのセッションが設計中なら、だれが進めているか�
     assert.deepStrictEqual(p.posts().at(-1), ['/design/ask', { issue: 3, seen: owner }]);
     assert.ok(!p.html().includes('design-ask-confirm'));
 });
+
+/** 渡した設計（#6136） */
+const handed = (at) => view({ ...working(), stage: 'handoff', turn: 'done', startedAt: null, doneAt: at, answers: [{ stage: 'story', run: 1, at: 1, next: 'agree', page: draft, form: { rows: {}, choices: { Q1: { choice: 0, words: '' } }, free: '', next: 'agree' } }] });
+
+test('渡した日は、完了の文と EPIC へのリンクを緑の地で出し、答えは読むだけにする。ボタン・欄を置かない（G8）', () => {
+    const p = page();
+    p.render(board([epic(3, { agreed: true, designBlock: null, status: 'Sprint Backlog', design: handed(Date.now()) })]));
+    const card = part(p.html(), 'design-card');
+    assert.match(card, /渡した<\/span>/);
+    assert.match(card, /class="dsg-note done"[^>]*>設計は完了しました。実装に渡しました（\d{4}-\d\d-\d\d）[\s\S]*issues\/3"[\s\S]*ここまでの答え[\s\S]*違う所は無し/);
+    assert.match(card, /aria-current="step"[^>]*>autopilot に渡す/);
+    assert.ok(!/<button type="button" class="vbtn|<textarea|<iframe/.test(card));
+});
+
+test('渡した次の日からは、たたんで数だけを出す。設計中のものの場所を取らない', () => {
+    const p = page();
+    p.render(board([epic(3, { agreed: true, designBlock: null, status: 'In Progress', design: handed(Date.parse('2026-12-01T00:00:00Z')) }), epic(2, { design: view({ ...working(), epic: 2 }) })]));
+    const html = p.html();
+    const fold = html.slice(html.indexOf('data-testid="design-handed"'));
+    assert.match(fold, /^[^>]*><summary>渡した設計 · 1<\/summary>[\s\S]*data-issue="3"/);
+    assert.ok(html.indexOf('data-testid="design-card" data-issue="2"') < html.indexOf('design-handed'));
+    assert.ok(!/^[^>]* open/.test(fold));
+});
+
+test('書けずに止まったら、理由と［もう一度頼む］を出す（D40）', () => {
+    const p = page();
+    const rec = { ...working(), stage: 'handoff', turn: 'human', startedAt: null, stopped: { at: 1, reason: 'HTTP 502' }, handoff: { step: 'write', fails: 3, nextAt: 9 } };
+    p.render(board([epic(3, { design: view(rec) })]));
+    assert.match(part(p.html(), 'design-card'), /書けませんでした（3 回め）[\s\S]*HTTP 502[\s\S]*もう一度頼む/);
+});

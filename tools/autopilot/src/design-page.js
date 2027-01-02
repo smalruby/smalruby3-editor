@@ -14,7 +14,7 @@ const { escapeHtml } = require('./frame-page');
 const { embedTemplateData } = require('./current-status');
 const { designRows, designLacks, answerNext, mergeDesignPatch } = require('./design-answer');
 
-const TITLES = { story: 'ストーリー', criteria: '見本と受け入れ基準', changes: '検証で変わる所', failed: '検証に合格しませんでした' };
+const TITLES = { story: 'ストーリー', criteria: '見本と受け入れ基準', changes: '検証で変わる所', failed: '検証に合格しませんでした', private: '公開しないことかもしれない言葉' };
 const DATA_TOKEN = '__DESIGN_PAGE_DATA__';
 
 // 色の値は monitor.js のトークンと同じ（design-page.test.js が見張る）

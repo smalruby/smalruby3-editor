@@ -20,6 +20,7 @@ const DESIGN_CSS = `
   .dsg-stages li[data-state="done"] { color: var(--ap-done); }
   .dsg-note { padding: 8px 12px; border-radius: 6px; font-size: var(--ap-font-sm); background: var(--ap-ai-wash); color: var(--ap-ai); overflow-wrap: anywhere; }
   .dsg-note.human { background: var(--ap-human-wash); color: var(--ap-human); }
+  .dsg-note.done { background: var(--ap-done-wash); color: var(--ap-done); }
   .dsg-frame { border: 2px solid var(--ap-line); border-radius: 8px; background: var(--ap-surface-2); min-width: 0; overflow: hidden; }
   .dsg-frame iframe { display: block; width: 100%; height: 420px; border: 0; }
   .dsg-bar { display: flex; justify-content: flex-end; padding: 6px 8px; border-bottom: 1px solid var(--ap-line); background: var(--ap-surface); }
@@ -63,14 +64,15 @@ function designHistoryHtml(v) {
   return (v.left ? '<div class="dsg-left" role="status" data-testid="design-left"><b>まだ送っていない言葉</b><span class="small">先に答えが送られていたので、次のページに残します</span><div class="w">' + lr(v.left) + '</div></div>' : '')
     + (v.history && v.history.length ? '<div class="dsg-hist" data-testid="design-history"><h4>ここまでの答え</h4>' + v.history.map(row).join('') + '</div>' : '');
 }
-// 設計中の EPIC を 1 つずつ。人間の番 → AI の番の順
+// 設計中の EPIC を 1 つずつ。人間の番 → AI の番 → 渡したもの。渡した次の日からは、場所を取らないようにたたむ（#6136）
 function designCardsHtml(d) {
   const read = deskReadNote(d, deskOffline);
   if (read && read.blind) return '';
   const finding = String(findQuery() || '').trim();
   const list = (d.items || []).filter((it) => it.design && (!finding || matchesQuery(it, findQuery())));
   const rank = { human: 0, ai: 1, done: 2 };
-  return list.sort((a, b) => rank[a.design.turn] - rank[b.design.turn] || a.issue - b.issue).map((it) => {
+  const old = (it) => it.design.turn === 'done' && it.design.doneOn !== deskToday();
+  const card = (it) => {
     const v = it.design;
     const tone = { human: 'c-human', ai: 'c-ai', done: 'c-done' }[v.turn];
     return '<section class="dsg" id="design-' + it.issue + '" tabindex="-1" data-testid="design-card" data-issue="' + it.issue + '" data-turn="' + v.turn + '" aria-label="設計中の EPIC #' + it.issue + '">'
@@ -79,10 +81,14 @@ function designCardsHtml(d) {
       + '<ol class="dsg-stages" aria-label="設計の段">' + v.stages.map((s) => '<li data-stage="' + s.key + '" data-state="' + s.state + '"' + (s.state === 'now' ? ' aria-current="step"' : '') + '>'
         + (s.state === 'done' ? '✓ ' : '') + esc(s.label) + '</li>').join('') + '</ol>'
       // ページが出ているあいだは、札とページで足りる（合意した絵と同じ）
-      + (v.page ? '' : '<div class="dsg-note' + (v.turn === 'human' ? ' human' : '') + '" role="status" data-testid="design-note">' + lr(v.note) + '</div>')
+      + (v.page ? '' : '<div class="dsg-note' + ({ human: ' human', done: ' done' }[v.turn] || '') + '" role="status" data-testid="design-note">' + lr(v.note) + '</div>')
       + (v.again ? '<div class="dk-acts">' + designAskBtn(it.issue, true, 'もう一度頼む') + '</div>' : '')
       + (v.page ? designFrameHtml(it.issue, v) : '') + designHistoryHtml(v) + '</section>';
-  }).join('');
+  };
+  list.sort((a, b) => rank[a.design.turn] - rank[b.design.turn] || a.issue - b.issue);
+  const past = list.filter(old);
+  return list.filter((it) => !old(it)).map(card).join('')
+    + (past.length ? '<details class="fy-fold" data-fold="designHanded" data-testid="design-handed"' + (deskFolds.designHanded || finding ? ' open' : '') + '><summary>渡した設計 · ' + past.length + '</summary>' + past.map(card).join('') + '</details>' : '');
 }
 async function askDesign(issue, btn, seen) {
   const body = seen ? { issue, seen } : { issue };

@@ -10,6 +10,7 @@
  */
 const { MAX_ROWS, MAX_TEXT, MAX_SAMPLE_HTML, str, isObject, textProblems, earlierOf, optionProblems, numberedRows } = require('./design-check');
 const { checkEpicStory, sectionProblems } = require('./epic-story');
+const { escapeMarkers } = require('./phases');
 
 /** 続けて合格しなければ人間の番に出す回数（D3） */
 const VERIFY_MAX_FAILS = 3;
@@ -52,16 +53,38 @@ function applyChange(g, c) {
 }
 
 /**
+ * 公開しないことのページ（design-handoff.js の `kind:'private'`）への答え。言い換えると決めた言葉と、出してよいと答えた言葉（D39）。
+ * @param {object[]} answers 設計の記録の answers
+ * @returns {{swaps:Array<{word:string, say:string}>, allowed:string[]}}
+ */
+function privateAnswers(answers) {
+    const swaps = [];
+    const allowed = [];
+    for (const { page, form } of answers) {
+        for (const h of (page && page.kind === 'private' && form && page.hits) || []) {
+            const c = form.choices[h.id];
+            if (c && c.choice === 0) swaps.push({ word: h.word, say: h.say });
+            else if (c && c.choice === 1) allowed.push(h.word);
+        }
+    }
+    return { swaps, allowed };
+}
+
+/** 言い換えると決めた言葉を、文に当てる */
+const swapWords = (text, swaps) => swaps.reduce((t, s) => t.split(s.word).join(s.say), String(text || ''));
+
+/**
  * これまでの答えから、人間が合意した内容を組み立てる。検証で変わった所は、合意された答えがあるときだけ入る。
  * 選ばれた答えには、段をまたいで重ならない番号（H1…）を付ける。言葉で書いた答え（どれでもない）は、AI が案に直してから合意されるので入れない。
  * @param {object[]} answers 設計の記録の answers
- * @returns {{stories:object[], criteria:object[], decided:object[], samples:object[], choices:Array<{id:string, text:string, answer:string}>}}
+ * 公開しないことの言い換えは、全部の文に当てる（聞いたこと自体は、決まったこととして残さない。残すと、その言葉が公開の文に出る）。
+ * @returns {{stories:object[], criteria:object[], decided:object[], samples:object[], choices:Array<{id:string, text:string, answer:string}>, swaps:Array<{word:string, say:string}>}}
  */
 function agreedOf(answers) {
     const g = { stories: [], criteria: [], decided: [], samples: [], choices: [] };
     let n = 0;
     for (const { page, form, next } of answers) {
-        if (!page || !form) continue;
+        if (!page || !form || page.kind === 'private') continue;
         for (const q of page.questions || []) {
             const c = form.choices[q.id];
             if (!c) continue;
@@ -75,11 +98,24 @@ function agreedOf(answers) {
         else if (page.stage === 'criteria') Object.assign(g, { criteria: [...page.items], decided: [...(page.decided || [])], samples: [...(page.samples || [])] });
         else if (page.kind === 'changes') for (const c of page.items) applyChange(g, c);
     }
-    return g;
+    const { swaps } = privateAnswers(answers);
+    const said = (row) => Object.fromEntries(Object.entries(row).map(([k, v]) => [k, k === 'id' || k === 'html' ? v : Array.isArray(v) ? v.map((t) => (typeof t === 'string' ? swapWords(t, swaps) : t)) : typeof v === 'string' ? swapWords(v, swaps) : v]));
+    if (swaps.length) for (const k of Object.keys(g)) g[k] = g[k].map(said);
+    return { ...g, swaps };
 }
 
-/** 表の 1 行に入る文にする（改行と `|` で、表・節が壊れないように） */
-const oneLine = (s) => String(s || '').replace(/\s*\n\s*/g, ' ').replace(/\|/g, '｜').trim();
+/** 表の 1 行に入る文にする（改行と `|` で、表・節が壊れないように。コメントの目印も作らせない）。検証と EPIC の本文が同じ文になるよう、どちらもこれを通す */
+const oneLine = (s) => escapeMarkers(s || '').replace(/\s*\n\s*/g, ' ').replace(/\|/g, '｜').trim();
+
+/** 「人間が決めたこと」の行（合意したストーリー・選ばれた答え・見本の変更）。検証の仕様書と EPIC の本文で同じものを使う */
+function decidedByHuman(agreed, storyMd) {
+    // 見本の変更は、絵だけが変わり基準の文に出ない。合意した文を渡さないと、場面の AI がまた「決まらない」と書く
+    const drawn = (agreed.samples || []).flatMap((s) => (s.changed || []).map((t) => `- 画面の見本「${oneLine(s.text)}」の変更: ${oneLine(t)}`));
+    // ストーリーの節は AI が書き、機械は番号しか照らさない。合意した文をいつも並べ、変更に合意したあとの古い文や、意味のずれを、場面の AI が見つけられるようにする
+    const ids = /^### S\d/m.test(String(storyMd || '')) ? sceneStoryIds(agreed.stories) : null;
+    const stories = agreed.stories.map((s, i) => `- ストーリー${ids ? ` ${ids[i]}` : ''}: ${oneLine(s.text)}`);
+    return [...stories, ...agreed.choices.map((c) => `- ${oneLine(c.text)} → ${oneLine(c.answer)}`), ...drawn];
+}
 
 /**
  * 検証に使う EPIC の本文（GitHub には書かない）。仕様書は `epic-verify spec` と同じ関数がここから作る。
@@ -90,17 +126,13 @@ const oneLine = (s) => String(s || '').replace(/\s*\n\s*/g, ' ').replace(/\|/g, 
  * @returns {string}
  */
 function verifyBody(agreed, decided, storyMd) {
+    const swap = (t) => swapWords(t, agreed.swaps || []);
     const list = (head, rows) => (rows.length ? [`## ${head}`, '', ...rows, ''] : []);
-    // 見本の変更は、絵だけが変わり基準の文に出ない。合意した文を渡さないと、場面の AI がまた「決まらない」と書く
-    const drawn = (agreed.samples || []).flatMap((s) => (s.changed || []).map((t) => `- 画面の見本「${oneLine(s.text)}」の変更: ${oneLine(t)}`));
-    // ストーリーの節は AI が書き、機械は番号しか照らさない。合意した文をいつも並べ、変更に合意したあとの古い文や、意味のずれを、場面の AI が見つけられるようにする
-    const ids = /^### S\d/m.test(String(storyMd || '')) ? sceneStoryIds(agreed.stories) : null;
-    const stories = agreed.stories.map((s, i) => `- ストーリー${ids ? ` ${ids[i]}` : ''}: ${oneLine(s.text)}`);
-    return [String(storyMd || '').trim(), '',
-        ...list('人間が決めたこと', [...stories, ...agreed.choices.map((c) => `- ${oneLine(c.text)} → ${oneLine(c.answer)}`), ...drawn]),
+    return [swap(storyMd).trim(), '',
+        ...list('人間が決めたこと', decidedByHuman(agreed, storyMd)),
         '## 受け入れ基準', '', '| 番号 | 基準 |', '|---|---|', ...agreed.criteria.map((c) => `| ${c.id} | ${oneLine(c.text)} |`), '',
         ...list('AI が決めたこと', agreed.decided.map((d) => `- **${d.id}** ${oneLine(d.text)}`)),
-        ...list('検証で決めたこと', decided.map((d) => `- **${d.id}** ${oneLine(d.text)}`))].join('\n');
+        ...list('検証で決めたこと', decided.map((d) => `- **${d.id}** ${oneLine(swap(d.text))}`))].join('\n');
 }
 
 // ---- ファイルの検査 ----
@@ -305,19 +337,19 @@ function verifyNote(rec, o) {
     if (rec.stopped) return `検証を続けられませんでした。${rec.stopped.reason}`;
     if (rec.turn === 'human') {
         if (!rec.draft) return '検証は、もう一度頼むと始まります。';
-        return rec.draft.kind === 'failed' ? '試作での検証に合格しませんでした。どう進めるかを決めてください。'
+        return rec.draft.clash ? '進行中の、ほかの設計と食い違う所がありました。まだ渡していません。' : rec.draft.kind === 'failed' ? '試作での検証に合格しませんでした。どう進めるかを決めてください。'
             : rec.draft.items.length ? '検証で、合意した内容に変わる所が出ました。' : '検証の途中で、決めてほしいことが出ました。';
     }
     if (rec.startedAt) return `AI が試作で検証しています。全部合格して、合意が変わらなければ、次へ進みます。${v ? DOING[v.step] : ''}`;
     return o.paused ? '検証の続きは、autopilot を再開すると自動で始まります。' : '検証の続きは、AI の手が空くと、自動で始まります。';
 }
 
-/** 合格して、渡す段まで来たときの文 */
-function passedNote(v) {
+/** 合格した結果の 1 文 */
+function passedLine(v) {
     const r = v.result;
-    return `検証が全部合格しました（場面 ${r.passed} / ${r.scenes}・わざと入れたまちがい ${r.found} / ${r.bugs}）。autopilot に渡すところは、まだモニターから始められません。続きは、セッションの /epic-design で進めてください。`;
+    return `検証が全部合格しました（場面 ${r.passed} / ${r.scenes}・わざと入れたまちがい ${r.found} / ${r.bugs}）。`;
 }
 
 module.exports = {
-    VERIFY_MAX_FAILS, VERIFY_MAX_ROUNDS, VERIFY_MAX_MORE, newVerify, isVerify, agreedOf, verifyBody, storyProblems, noteOpens, verifyWork, verifyRan, verifyAnswer, verifyNote, passedNote,
+    VERIFY_MAX_FAILS, VERIFY_MAX_ROUNDS, VERIFY_MAX_MORE, newVerify, isVerify, agreedOf, privateAnswers, swapWords, oneLine, decidedByHuman, verifyBody, storyProblems, noteOpens, verifyWork, verifyRan, verifyAnswer, verifyNote, passedLine,
 };

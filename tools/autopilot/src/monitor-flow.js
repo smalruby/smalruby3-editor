@@ -99,7 +99,7 @@ function flowModel(o) {
         const replying = !it.hitl && ['Backlog', 'Icebox'].indexOf(it.status) < 0 && it.releaseReply && it.releaseReply.left.length;
         // だれも EPIC 自身を進めていないか。子が人間の番なだけなら、設計を待つ並びから消さない（D30）。設計中・作業中は並びに出さない（D27）。
         // 止まった印（stale）は、作業机に行が出ていれば own で外れる。行の出ないもの（Icebox など）は並びに残す
-        const idle = !own && !it.design && !(it.turn && !it.turn.stale) && !handed && !replying && stopped.indexOf(n) < 0 && hosting.indexOf(n) < 0 && running.indexOf(n) < 0;
+        const idle = !own && !(it.design && it.design.turn !== 'done') && !(it.turn && !it.turn.stale) && !handed && !replying && stopped.indexOf(n) < 0 && hosting.indexOf(n) < 0 && running.indexOf(n) < 0;
         const say = (who, now) => cards.push({
             issue: n, title: it.title || '', url: it.url || null, stage, who, now, prs: it.prs || [], status: it.status || null,
             priority: deskPriority(it, byIssue), behind: deskBehind(n, waiters, byIssue).count, queued: stage === 0 && (who === 'wait' || idle),
