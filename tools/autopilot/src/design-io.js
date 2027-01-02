@@ -20,6 +20,7 @@ const { cleanHostMarks } = require('./design-host');
 const { collectHostResults, removeHostFiles, hostsFileWriter } = require('./design-host-io');
 const { askPlan, askView, aheadView, recheckDue, othersFor } = require('./design-ahead');
 const { DESIGN_STAGES, designStep, designView, designOwner, designIsOpen, designNext, designHolds, designKeptView, normalizeDesignRecord } = require('./design');
+const { unreadGapMs } = require('./design-back');
 const { WORK_DIR, giveFiles, takeFiles, verifyMaterial, sceneMaterial, sceneDeny, runVerify, removeVerifyFiles, keepVerifyFiles, restoreVerifyFiles } = require('./design-verify-io');
 const { readForCheck, writeHandoff } = require('./design-handoff-io');
 const asideIo = require('./aside-io');
@@ -181,7 +182,7 @@ async function runOne(ctx, rec, noSlot) {
     const mine = () => { const r = (state.designs || {})[epic]; return Boolean(r) && r.run === run && r.askedAt === rec.askedAt; };
     const fail = (reason, final) => apply(ctx, epic, { type: 'fail', run, reason: sanitizeForSurface(String(reason || '理由は分かりません'), 300), final });
     // 読めなかった回は、失敗に数えない（GitHub が落ちているあいだに、3 回を使い切らない）。何を待っているかだけを残し、次の巡回でもう一度（#6216）
-    const unread = () => { if (!mine()) return true; apply(ctx, epic, { type: 'unread', run }); return false; };
+    const unread = () => { if (!mine()) return true; apply(ctx, epic, { type: 'unread', run, gapMs: unreadGapMs(ctx.cfg.intervalMs) }); return false; };
     try {
         const trust = deps.checkTrust && readsIssue(rec) ? await deps.checkTrust({ ...(itemOf(state, epic) || {}), issue: epic, phase: DESIGN_PHASE }) : 'ok';
         if (isWrite(rec)) { if (mine()) await runWrite(ctx, rec, mine, trust); return true; }
