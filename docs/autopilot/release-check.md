@@ -141,7 +141,7 @@ topic の head）、結果ファイルに `allOk` / `pr` / `headSha` を書く�
   関わる観点があれば `autopilot-release-reopen` を書き、🙋 を外して受け入れ確認に戻す（段は `collect`。関わらない観点の「よい」は引き継ぐ）。
   無ければ、いまの版で「全部 OK」の目印を書き直し、CI が通るまで押せないままにする（AI の worker は起こさない）。
 - **［まだ出さない］**: 理由（`autopilot-release-notyet`）を Issue に書いて 🙋 を外す → 段 `plan` の worker が代わりの案（`autopilot-release-plan`・
-  `bin/release-plan`）を返す → 人間の番に戻る。CI の失敗・コンフリクト・確かめの途中でも、理由があれば送れる。版が変わると案は画面から消え、理由は Issue に残る。
+  `bin/release-plan`）を返す → 人間の番に戻る。案が返ると、作業机・EPIC の流れ・表は「代わりの案が返りました」と出し、作業机の主ボタンは「確認の画面を開く」になる。CI の失敗・コンフリクト・確かめの途中でも、理由があれば送れる。版が変わると案は画面から消え、理由は Issue に残る。
 - **残った気になる所**: 確認が済む前に人間が GitHub でじかにマージしたら、EPIC を閉じる前に、まだ直していない［気になる］・気づき・案を返していない理由を
   Issue にして、フォローアップの EPIC の子にする（`src/release-left.js`）。できないあいだは閉じるのを待ち、3 回だめなら、そう Issue に書いて閉じる。
 - **人間が GitHub でマージしたら**、EPIC を終わらせる: ボードを更新したあと、Release Check の EPIC ごとに
@@ -166,6 +166,8 @@ topic の head）、結果ファイルに `allOk` / `pr` / `headSha` を書く�
   （`gh pr view --json files` は 100 件で切れる）。`changedFiles` より少なければ、断らずに注意（`files-incomplete`）を添える。
 
 ![全部 OK の EPIC の行](screenshots/monitor-release-merge-row-light.png)
+
+![代わりの案が返った EPIC の行](screenshots/monitor-release-plan-back-light.png)
 
 ![確かめが通らなかったところ（理由を出す）](screenshots/monitor-release-merge-refused-light.png)
 

@@ -67,7 +67,7 @@ function answerTurn(item, o) {
     const sub = item.subIssues || {};
     if (!item.hitl || (item.aiStatus === 'EPIC Decomposed' && sub.completed < sub.total)) return shut('fixing', 'AI が直し中', 'ai', what + closing, 'not-release-check');
     if (item.aiStatus !== 'Release Check') return shut('other', '人間の番', 'human', 'いまは、この画面では答えられません。作業机の #' + item.issue + ' の行のボタンから進めてください。', 'not-release-check');
-    if (item.releaseMerge) return shut('approve', '人間の番', 'human', '全部「よい」と届いています。確認の画面の［GitHub を開く］か［まだ出さない］で進めてください。', 'already-answered');
+    if (item.releaseMerge) return shut('approve', '人間の番', 'human', (item.releaseMerge.plan ? '代わりの案が返りました。確認の画面で読んで、' : '全部「よい」と届いています。確認の画面の') + '［GitHub を開く］か［まだ出さない］で進めてください。', 'already-answered');
     return { key: 'human', label: '人間の番', tone: 'human', note: '', open: true, code: null, at: null };
 }
 

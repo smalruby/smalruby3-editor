@@ -41,6 +41,7 @@ function flowWords(r, kid) {
     if (r.type === 'assist') return '手伝い待ち';
     // 定期のタスクは、作業机の一文の 1 文めを写す（#6073）。「タスクを」は省く（「子の #N が」に続けて読め、表の狭い列でも「始められない」が切れない）
     if (r.task) return r.now.split('。')[0].replace(/^タスクを/, '');
+    if (w.planBack) return w.planBack; // コンフリクトしていても、案が返ったことを先に伝える（#6101）
     if (w.act === 'merge-epic') return '全部 OK。マージ待ち';
     if (w.act === 'close-epic') return 'マージ済み。EPIC を閉じる';
     if (w.act === 'resolve') return 'コンフリクトの解消待ち';

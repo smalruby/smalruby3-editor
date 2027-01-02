@@ -156,6 +156,20 @@ function approveOf(comments, { round, pr, head }) {
 }
 
 /**
+ * いまの版への理由に、代わりの案が返っているか（#6101）。作業机・EPIC の流れ・表が「代わりの案が返りました」と出す材料。
+ * {@link approveOf} の asks と同じく、同じ回・同じ版のものだけを数える。理由のコメントは見ない（板に届くのは更新の新しい 10 件だけなので、
+ * 案より古い理由が先に外れる）。
+ * @param {object[]} comments 会話の一部でよい
+ * @param {{round:number, head:string}|null} merge 全部 OK の材料
+ * @returns {{round:number, head:string, n:number}|null} いちばん新しい案
+ */
+function planBack(comments, merge) {
+    if (!merge) return null;
+    const found = (comments || []).map(parseOne).filter((x) => x && x.kind === 'plan' && x.round === merge.round && sameVersion(x.head, merge.head));
+    return found.length ? { round: merge.round, head: shortVersion(merge.head), n: Math.max(...found.map((x) => x.n)) } : null;
+}
+
+/**
  * 画面から届いた理由を確かめる。
  * @param {object} body `{issue, round, notYet: {reason, version?}}`
  * @returns {{ok:true, issue:number, round:number, reason:string, version:(string|null)}|{ok:false, message:string}}
@@ -170,4 +184,4 @@ function cleanAsk(body) {
     return { ok: true, issue, round, reason, version: shortVersion(notYet.version) };
 }
 
-module.exports = { REASON_MAX, askComment, planComment, reopenComment, approveTalk, pendingAsk, isPlan, isReopen, approveWords, approveOf, cleanAsk };
+module.exports = { REASON_MAX, askComment, planComment, reopenComment, approveTalk, pendingAsk, isPlan, isReopen, approveWords, approveOf, planBack, cleanAsk };

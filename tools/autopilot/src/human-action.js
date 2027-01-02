@@ -89,8 +89,9 @@ function restartSteps(it) {
  *   kidsOf: Object<number, object[]>（親の番号 → 子の board item。入れ子の EPIC の人間の番を孫から決めるのに使う・#3179）,
  *   path: number[]（たどってきた EPIC の番号。内部用） }
  * @returns {object|null} { kind, button, happens, state, act, url, targets, epicPhase?, proposalUrl?, mergePr?, mergeHead?, secondary? }
- *   secondary は主ボタンの右の 2 つ目のボタン `{button, act, targets, happens}`（「答えた」「渡すのを取り消す」「確認の画面を開く」）
- *   mergePr / mergeHead は merge-epic の行だけ: 確かめる PR と topic の SHA（モニターが確かめの結果を覚える鍵）
+ *   secondary は主ボタンの右の 2 つ目のボタン `{button, act, targets, happens}`（「答えた」「渡すのを取り消す」「確認の画面を開く」「GitHub で Approve してマージする」）
+ *   mergePr / mergeHead は merge-epic のボタンがある行だけ: 確かめる PR と topic の SHA（モニターが確かめの結果を覚える鍵）
+ *   planBack は［まだ出さない］の代わりの案が返った行（#6101）: EPIC の流れと表にも出す、同じ言葉
  *   kept は合意の行が無い Backlog の EPIC だけ: 前に作業机に出していた行（⋯ から使う・#6030）
  *   proposalUrl は分解案の確認待ちの EPIC だけ: ⋯ の「分解案を開く」の行き先（分解案のコメントのある Issue）
  *   epicPhase は分解済み EPIC だけ: autonomous（自律で進行中・人間の番ではない）/ before-delegate（任せる前）/
@@ -255,7 +256,14 @@ function humanAction(it, ctx) {
         const kidsIn = !sub.total ? '' : sub.completed >= sub.total ? '子は全部 topic に入りました（' + sub.completed + '/' + sub.total + ' 済み）。'
             : '子は ' + (sub.completed || 0) + '/' + sub.total + ' 済み。';
         const conflicted = conflictRow();
-        if (conflicted) return conflicted;
+        // ［まだ出さない］の代わりの案が返っている（#6101）。案を読む前にマージへ進まないよう、先に確認の画面を開いてもらう
+        const rm = it.releaseMerge;
+        const back = rm && rm.pr && rm.plan ? '代わりの案が返りました。確認の画面で読んでください' : null;
+        const view = (happens) => ({ button: '確認の画面を開く', act: 'open-review', targets: [it.issue], happens });
+        const readPlan = 'モニターの中に「認める」の画面を開く。AI の案を読んで、［GitHub を開く］か、もう一度［まだ出さない］を選ぶ';
+        if (conflicted) {
+            return back && s === 'In Progress' ? Object.assign(conflicted, { state: back + '。' + conflicted.state, planBack: back, secondary: view(readPlan) }) : conflicted;
+        }
         // daemon がリリース確認を進めるのは In Progress だけ。答えても動かないので、［確かめる］を出さない（#6089）。
         // 人間の答えを待っている所なので、restartSteps と違って 🙋 は残す（外すと、答え終えた確認も AI がまとめ直す）
         if (s !== 'In Progress') return r('check', 'Issue を見る', 'Issue を開く。GitHub の Project で Status を In Progress に戻す。🙋 は外さない（外すと、AI が観点をまとめ直す）。戻すと、確認の続きができる', s + ' / ' + ai + ' のままでは、AI が先へ進めない', 'open', issueUrl);
@@ -263,17 +271,21 @@ function humanAction(it, ctx) {
         // 全部 OK でマージを待っている（#2544）。board の releaseMerge は daemon が release-check の結果から載せる。
         // develop は人間の Approve が必須なので、autopilot はマージしない（#3259）。押すと daemon がトラッカー・PR を
         // 読み直して確かめ、通れば GitHub の PR を開く（ここでは出すかだけを決める）
-        const rm = it.releaseMerge;
         if (rm && rm.pr) {
             // 本番へ出す時間はデプロイの側で守るので、いつマージしてもよい（#3886・#4297）。リリースの分類は押したあとの確かめで添える
             const note = '。エディタが変わるものは、授業の時間にマージしても、本番へは授業の時間の外に出る';
             const sha = typeof rm.head === 'string' && rm.head ? '（確かめる topic ' + rm.head.slice(0, 7) + '）' : '';
-            return Object.assign(phase('final-check', r('check', 'GitHub で Approve してマージする',
-                'autopilot が topic → develop の PR #' + rm.pr + ' を確かめ' + sha + '、通れば PR を新しいタブで開く。'
-                + 'Approve とマージは GitHub で人間が行う。マージされたら EPIC #' + it.issue + ' は autopilot が Close にする' + note,
+            const merging = 'autopilot が topic → develop の PR #' + rm.pr + ' を確かめ' + sha + '、通れば PR を新しいタブで開く。'
+                + 'Approve とマージは GitHub で人間が行う。マージされたら EPIC #' + it.issue + ' は autopilot が Close にする' + note;
+            const key = { mergePr: rm.pr, mergeHead: rm.head || null };
+            if (back) {
+                return Object.assign(phase('final-check', r('check', '確認の画面を開く', readPlan, back, 'review', null, [it.issue])), key, { planBack: back,
+                    secondary: { button: 'GitHub で Approve してマージする', act: 'merge-epic', targets: [it.issue], happens: merging } });
+            }
+            return Object.assign(phase('final-check', r('check', 'GitHub で Approve してマージする', merging,
                 'リリース確認は全部 OK' + (rm.round ? '（round ' + rm.round + '）' : '') + '。本番に出してよければ、GitHub で Approve してマージしてください。まだ出さないときは、確認の画面で理由を書いてください',
-                'merge-epic', it.releasePageUrl || null, [it.issue])), { mergePr: rm.pr, mergeHead: rm.head || null,
-                secondary: { button: '確認の画面を開く', act: 'open-review', targets: [it.issue], happens: 'モニターの中に「認める」の画面を開く。何を出すか・いつ本番に出るか・元に戻せるかを読んで、［GitHub を開く］か［まだ出さない］を選ぶ' } });
+                'merge-epic', it.releasePageUrl || null, [it.issue])), key,
+                { secondary: view('モニターの中に「認める」の画面を開く。何を出すか・いつ本番に出るか・元に戻せるかを読んで、［GitHub を開く］か［まだ出さない］を選ぶ') });
         }
         // 見て答えるのは、モニターの中の確認の画面（#6075・#6076）。1 回送ると AI が動くので、行に「AI に渡す」は出さない。
         // claude.ai の確認ページと、そこで送った答えを渡す口は ⋯ にある
