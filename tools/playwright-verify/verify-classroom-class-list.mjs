@@ -222,7 +222,7 @@ const r6Detail = (m) =>
 
 // Presses a ⋮ and looks at its items where they are drawn: a locator's click scrolls to the item, and
 // jsdom has no layout, so neither sees an item that is cut off. Returns what is wrong, or null.
-// `scroll`: for a list taller than the frame (a phone), each item may be scrolled to first.
+// `scroll`: on a phone the frame of the assignments is lower than the list, so each item may be scrolled to first.
 const cutMenu = async (menuId, scroll) => {
     await page.locator(tid(menuId)).click({ timeout: 5000 });
     await page.waitForSelector(tid(`${menuId}-list`), { timeout: 5000 });
@@ -304,7 +304,7 @@ const menuPart = async () => {
     for (const [width, height] of MENU_SIZES) {
         await page.setViewportSize({ width, height });
         await page.waitForTimeout(500);
-        await checkMenus(`⋮ of the topics ${width}x${height}`, 'classroom-topic-menu-', `topic-menu-${width}`);
+        await checkMenus(`⋮ of the topics ${width}x${height}`, 'classroom-topic-menu-', `topic-menu-${width}`, height < 600);
         await checkMenus(`⋮ of the assignments ${width}x${height}`, 'classroom-board-row-menu-', `row-menu-${width}`, height < 600);
     }
     await page.setViewportSize(VIEWPORT);
