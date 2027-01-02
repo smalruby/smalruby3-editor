@@ -136,13 +136,24 @@ function wkFixHtml(t) {
   const ask = t.reply.kind === 'maker';
   if (f.said) return '<p class="tk-words" data-testid="work-fixed"><b>AI</b>' + (f.did === 'fixed' ? '直しました: ' : '') + lr(f.said) + '</p>' + (t.result && t.result.by ? '<p class="tk-sub">' + lr('直した所: #' + t.result.by) + '</p>' : '');
   if (t.phase === 'add') return '<div class="tk-form" data-testid="work-add"><h4>' + lr('#' + t.issue) + ' の本文に足す文（公開されます）</h4><p class="tk-sub">設計待ちなので、設計のときに読みます。もとの本文は変わりません。</p><div class="wk-text" data-testid="work-add-text">' + esc(t.addText || '') + '</div></div>' + tkMarksHtml(t) + tkPubImagesHtml(t);
-  if (t.phase === 'changes') return '<div class="tk-note" role="status" data-testid="work-changes"><b>合意した内容を変えます。</b>まだ直していません。<p>変わること: ' + lr(t.reply.changes || '') + '</p><p class="tk-sub">' + (wkPlace.returned ? (t.small ? 'もう EPIC にしてあります。まとめを本文に足すか、別の小さなタスクにするかを選んでください。' : 'もう設計に戻してあります。まとめを本文に足すか、あとの EPIC に入れるかを選んでください。')
-    : t.small && !(t.ways && t.ways.design) ? lr('#' + t.issue) + ' はもう済んでいるので、別の小さなタスクにするかを決めてください。' // 道は 1 つだけ（D90）
-    : (t.small ? 'EPIC にするか、別の小さなタスクにするかを選んでください。' : '設計に戻すか、あとの EPIC に入れるかを選んでください。') + '選ぶまで、確かめには進みません。') + '</p></div>';
+  if (t.phase === 'changes') return '<div class="tk-note" role="status" data-testid="work-changes"><b>合意した内容を変えます。</b>まだ直していません。<p>変わること: ' + lr(t.reply.changes || '') + '</p><p class="tk-sub">' + wkChooseHtml(t) + '</p></div>';
   if (wkPlace.returned && !f.error && f.state !== 'given' && ['fixing', 'late'].indexOf(t.phase) >= 0) return '<p class="tk-note" role="status" data-testid="work-waiting-design">' + lr('#' + wkPlace.returned.epic) + (wkPlace.returned.small ? ' を EPIC にした' : ' を設計に戻した') + 'ので、もう一度合意するまで待ってから' + (ask ? '答えます' : '直します') + '。</p>';
   if (t.phase === 'late') return '<p class="tk-note" role="status" data-testid="work-late">' + (f.error ? (ask ? '答えられませんでした。' : '直せませんでした。') + 'わけ: ' + lr(f.error) : 'めやす（' + wkTime(f.etaAt) + '）を過ぎても、' + (ask ? '答えが付いていません。' : '直っていません。')) + (f.to ? lr('#' + f.to) + ' の AI には渡してあります。' : '') + '</p>';
   if (t.phase !== 'fixing') return '';
   return '<p class="tk-note ai" role="status" data-testid="work-fixing">' + (f.state === 'given' ? lr('#' + f.to) + ' を作っている AI に渡しました。' : '作業は止めずに、いまの作業の切れ目で、作っている AI に渡します。') + '<b>' + wkTime(f.etaAt) + ' ごろ</b>までに' + (ask ? '答えます' : '直します') + '（めやす）。過ぎたら、作業机に出ます。</p>';
+}
+// 選べる道の名前だけを並べる。選べない道を、文や見出しに出さない
+function wkWayNames(t, design, later) {
+  const w = t.ways || {};
+  return [w.design ? design : '', w.later ? later : ''].filter(Boolean);
+}
+// 合意を変える頼みで、人間に決めてもらう文。設計しなおした頼み（redone）のように道が 1 つも無いときは、いつも出ている 2 つのボタンを案内する
+function wkChooseHtml(t) {
+  const w = t.ways || {};
+  // 済んだ小さなタスクでは、道は 1 つだけ（D90）
+  if (!wkPlace.returned && t.small && w.later && !w.design) return lr('#' + t.issue) + ' はもう済んでいるので、別の小さなタスクにするかを決めてください。';
+  const names = (w.sumText ? ['まとめを本文に足すか'] : []).concat(wkWayNames(t, t.small ? 'EPIC にするか' : '設計に戻すか', t.small ? '別の小さなタスクにするか' : 'あとの EPIC に入れるか'));
+  return (wkPlace.returned ? (t.small ? 'もう EPIC にしてあります。' : 'もう設計に戻してあります。') : '') + (names.length ? names : ['言い直すか', 'ホストに貼る文にするか']).join('、') + 'を選んでください。' + (wkPlace.returned ? '' : '選ぶまで、確かめには進みません。');
 }
 // 合意を変えるときの 2 つの道（#6276）。公開される文と、押すと起きることを、押す前に見せる
 function wkWaysHtml(t) {
@@ -164,7 +175,7 @@ function wkWaysHtml(t) {
   if (!all) return '';
   const marks = t.phase === 'add' ? '' : tkMarksHtml(t);
   // 済んだ小さなタスクでは、道が 1 つしか無いので、たたまない（D90）
-  return t.phase === 'changes' || t.phase === 'returned' || workOver(t) ? marks + all : '<details class="fy-fold" data-testid="work-ways" data-wk-fold="' + t.id + '"><summary>' + (small ? [w.design ? '作業を止めて EPIC にする' : '', w.later ? '別の小さなタスクにする' : ''].filter(Boolean).join('・') : '作業を止めて設計に戻す・あとの EPIC に入れる') + '</summary>' + marks + all + '</details>';
+  return t.phase === 'changes' || t.phase === 'returned' || workOver(t) ? marks + all : '<details class="fy-fold" data-testid="work-ways" data-wk-fold="' + t.id + '"><summary>' + wkWayNames(t, '作業を止めて' + back, small ? '別の小さなタスクにする' : 'あとの EPIC に入れる').join('・') + '</summary>' + marks + all + '</details>';
 }
 // 止まった EPIC の帯。子の所でも同じものが出る
 function wkReturnedHtml(r) {
