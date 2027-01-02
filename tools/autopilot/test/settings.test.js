@@ -214,3 +214,8 @@ test('mergeSettings: watchdog は部分指定を既定とマージする', () =>
     assert.deepEqual(merged.watchdog, { maxMinutes: 90, softMinutes: 52 });
     assert.deepEqual(DEFAULT_SETTINGS.watchdog, { maxMinutes: 60, softMinutes: 52 });
 });
+
+test('talk の設定は部分指定でき、残りは既定のまま（#6130）', () => {
+    const s = mergeSettings(DEFAULT_SETTINGS, { talk: { baseMinutes: 3 } });
+    assert.deepStrictEqual(s.talk, { ...DEFAULT_SETTINGS.talk, baseMinutes: 3 });
+});

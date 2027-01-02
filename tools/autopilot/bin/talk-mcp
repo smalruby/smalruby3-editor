@@ -1,0 +1,14 @@
+#!/usr/bin/env node
+// SPDX-License-Identifier: MIT
+'use strict';
+// 話したことを見分ける worker の道具（MCP の stdio サーバー）。起こすのは talk-sort-job.js だけ。中身は src/talk-tools.js
+const readline = require('readline');
+const { createTalkTools, handleRpc } = require('../src/talk-tools');
+
+const tools = createTalkTools(process.env);
+readline.createInterface({ input: process.stdin }).on('line', (line) => {
+    let msg;
+    try { msg = JSON.parse(line); } catch { return; }
+    const answer = handleRpc(msg, tools);
+    if (answer) process.stdout.write(`${JSON.stringify(answer)}\n`);
+});

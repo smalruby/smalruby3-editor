@@ -5,6 +5,8 @@
  * タスクの Issue 1 つがタスク 1 つ。本文の行頭に予定を書き、残りの本文が「させること」になる:
  *   autopilot-task-at: 2026-12-27 09:00     一度きり（JST）
  *   autopilot-task-cron: 0 9 * * 1          定期（JST。cron の読み方は tasks.js）
+ *   autopilot-task-from: 2027-01-08 17:00   任意。定期のときだけ。これより前の回は行わない（JST・#6138）
+ *   autopilot-task-last: human 読んで決める   任意。最後に人間（human）かホストの Claude（host）がすること。autopilot は用意までをする（#6138）
  *   autopilot-task-where: host              任意。ホストでしかできない作業
  *   autopilot-task-weight: heavy            任意。並列の計画の重さ（heavy / light）
  *   autopilot-task-builtin: seo-monthly     組みこみのタスク（本文の文は worker に渡さない）
@@ -18,6 +20,9 @@
  * （再起動・開発者ごとの daemon に左右されないため。手本は recheck.js）。
  * ホストへの頼み（`assist` の `kind:"host"`）で `asked` になったコメントは、2 行目に置き場の目印も持つ（#4645）:
  *   <!-- autopilot-task-host dir=notes/host-handoff/<名前> -->
+ * 最後に人間かホストがすることのあるタスクは、`done` のコメントの 2 行目に「だれの番か」を持ち、済んだら別のコメントで消す（#6138）:
+ *   <!-- autopilot-task-last who=human|host what=<すること> -->  /  <!-- autopilot-task-last-done run=<この回まで済み> -->
+ * 🙋 は付けない（🙋 が無いことをゴーサインと読むので、済ませる前に次の回が止まる・済ませたことがゴーサインに見える）。
  * 実行の途中で daemon が落ちると `running` のまま残る。済んだか分からないので、{@link taskStepPlan} は
  * `interrupted` を返し、もう一度は動かさない（二重の実行を防ぐ）。
  *
@@ -40,12 +45,22 @@ const TZ_MIN = parseTzOffset(DEFAULT_TASK_TZ);
 const BUILTIN_RETRY_MS = 60 * MINUTE_MS;
 
 /** 本文に書ける項目（`autopilot-task-<名前>:`） */
-const TASK_DIRECTIVES = Object.freeze(['at', 'cron', 'where', 'weight', 'builtin']);
+const TASK_DIRECTIVES = Object.freeze(['at', 'cron', 'from', 'last', 'where', 'weight', 'builtin']);
 const TASK_WHERES = Object.freeze(['host']);
 const TASK_WEIGHTS = Object.freeze(['heavy', 'light']);
 
 /** 目印の状態。`waiting` は実行の前、`running` は実行の途中、ほかは実行のあと */
 const TASK_STATES = Object.freeze(['waiting', 'running', 'done', 'asked', 'failed']);
+
+/** 最後にすることの文の長さ */
+const LAST_WHAT_MAX = 500;
+const LAST_WHAT_CUT = '…（続きは Issue の本文）';
+
+/** 長ければ切り、切ったと分かるようにする。絵文字の途中で切ると、目印（encodeURIComponent）を書けない */
+function cutLastWhat(what) {
+    if (what.length <= LAST_WHAT_MAX) return what;
+    return what.slice(0, LAST_WHAT_MAX - LAST_WHAT_CUT.length).replace(/[\ud800-\udbff]$/, '') + LAST_WHAT_CUT;
+}
 
 const TASK_MARKER_PREFIX = '<!-- autopilot-task ';
 const TIME_PATTERN = '\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}\\+09:00';
@@ -125,7 +140,7 @@ function quoteValue(v) {
  * 1 つでも誤りがあれば task は null（読めたところだけで動かさない）。`errors` は人間にそのまま見せる文。
  * @param {string|null|undefined} body
  * @returns {{ok: boolean, errors: string[], task: ({type: 'once'|'cron', at: (number|null), cron: (string|null),
- *   where: ('host'|null), weight: ('heavy'|'light'|null), builtin: (string|null)}|null)}}
+ *   where: ('host'|null), weight: ('heavy'|'light'|null), builtin: (string|null), from?: number, last?: {who: string, what: string}}|null)}}
  */
 function parseTaskDirectives(body) {
     const values = {};
@@ -170,6 +185,19 @@ function parseTaskDirectives(body) {
         errors.push('予定がありません。行頭に `autopilot-task-at: 2026-12-27 09:00`（一度きり）か '
             + '`autopilot-task-cron: 0 9 * * 1`（定期）を書いてください（JST）。');
     }
+    let from = null;
+    if (values.from) {
+        from = parseJstMinute(values.from);
+        if (from == null) errors.push(`\`autopilot-task-from:\` の${quoteValue(values.from)}を日時として読めません。\`2027-01-08 17:00\` の形（JST）で、実在する日時を書いてください。`);
+        else if ('at' in values) errors.push('`autopilot-task-from:` は、定期（`autopilot-task-cron:`）のときだけ書けます。');
+    }
+    let last = null;
+    if (values.last) {
+        const m = /^(human|host)[ \t]+(\S.*)$/.exec(values.last);
+        if (!m) errors.push(`\`autopilot-task-last:\` の${quoteValue(values.last)}を読めません。\`human 結果を読んで決める\` のように、だれが（human / host）と、することを書いてください。`);
+        else last = { who: m[1], what: cutLastWhat(m[2]) };
+        if ('builtin' in values) errors.push('`autopilot-task-builtin:`（組みこみ）と `autopilot-task-last:` は一緒に書けません。');
+    }
     for (const [name, allowed] of [['where', TASK_WHERES], ['weight', TASK_WEIGHTS], ['builtin', BUILTIN_TASKS]]) {
         if (values[name] && !allowed.includes(values[name])) {
             errors.push(`\`autopilot-task-${name}:\` の${quoteValue(values[name])}は使えません（使えるのは ${allowed.join(' / ')}）。`);
@@ -192,6 +220,8 @@ function parseTaskDirectives(body) {
             where: values.where || null,
             weight: values.weight || null,
             builtin: values.builtin || null,
+            ...(from == null ? {} : { from }),
+            ...(last ? { last } : {}),
         },
     };
 }
@@ -254,7 +284,7 @@ function latestTaskRecord(comments) {
  */
 function nextTaskRunAfter(task, afterMs) {
     if (!task || task.type !== 'cron' || afterMs == null) return null;
-    return nextCronRun(parseCron(task.cron), afterMs, TZ_MIN);
+    return nextCronRun(parseCron(task.cron), task.from == null ? afterMs : Math.max(afterMs, task.from - 1), TZ_MIN);
 }
 
 /**
@@ -439,6 +469,21 @@ const SUMMARY_MAX = 2000;
 const ASK_EXCERPT_MAX = 2000;
 const PROMPT_COMMENT_MAX = 4000;
 
+/** モニターで話して作ったタスクの印（talk-task.js の talkTaskInput が書く）。1 行がこれだけのとき */
+const TALK_TASK_RE = /^<!-- autopilot-talk-task id=(t-[A-Za-z0-9-]{1,40}) -->$/;
+
+/**
+ * 本文の印から、もとの話の id を読む（純粋関数・#6138）。無ければ null。書いた人は見ない。
+ * @param {string|null} body
+ * @returns {string|null}
+ */
+function talkIdOfTask(body) {
+    const hit = linesWithCode(body).map(({ line, code }) => (code ? null : TALK_TASK_RE.exec(line))).find(Boolean);
+    return hit ? hit[1] : null;
+}
+
+const lastWho = (who) => (who === 'host' ? 'ホストの Claude' : '人間');
+
 /**
  * 人間に見せる「これから行うこと」（純粋関数）。本文から予定の行を除いたもの。長ければ切り、切ったことを返す。
  * worker には本文がそのまま渡る。見えていないものにゴーサインを出させないよう、落とすのは予定として読んだ行だけにし、
@@ -447,7 +492,8 @@ const PROMPT_COMMENT_MAX = 4000;
  * @returns {{text: string, cut: boolean}}
  */
 function taskWhatText(body) {
-    const isSchedule = (line) => { const d = parseDirectiveLine(line); return Boolean(d) && !d.trailing; };
+    // 最後にすること（last）は予定でなく中身なので見せる。モニターで話して作った印（#6138）は、ほかに何も書いていない行だけを落とす
+    const isSchedule = (line) => { const d = parseDirectiveLine(line); return d ? !d.trailing && d.name !== 'last' : TALK_TASK_RE.test(line); };
     const what = linesWithCode(body).filter(({ line, code }) => code || !isSchedule(line)).map(({ line }) => line).join('\n').trim();
     return { text: what.slice(0, ASK_EXCERPT_MAX), cut: what.length > ASK_EXCERPT_MAX };
 }
@@ -476,6 +522,7 @@ function renderTaskAskComment(rec, o) {
         ...(cut ? ['', '⚠️ 長いので途中までです。続きは、この Issue の本文を読んでから決めてください。'] : []),
         '',
         `- 予定: ${o.task.cron ? `\`${o.task.cron}\`・` : ''}${askedRunLabel(rec, o.task)}${o.task.where === 'host' ? '・ホストでしかできない作業' : ''}`,
+        ...(o.task.last ? [`- 最後にすること: ${lastWho(o.task.last.who)}が「${safeText(o.task.last.what, LAST_WHAT_MAX)}」。autopilot は用意までをし、用意ができるとモニターの作業机に出ます`] : []),
         `- 前回の結果: ${o.last ? `${OUTCOME_LABELS[o.last.outcome]}（${o.last.run} 回目・${jstLabel(o.last.at)}）` : 'まだ無い'}`,
         ...(o.last && o.last.summary ? ['', quote(safeText(o.last.summary, 600))] : []),
         '',
@@ -517,7 +564,7 @@ function renderTaskStartedComment(rec, askedBody) {
 /**
  * 結果のコメント（純粋関数）。要約は引用にして、{@link latestTaskResult} が読み戻す。
  * @param {object} rec 目印（state は `done` / `asked` / `failed`）
- * @param {{type: string, summary: string, issue?: number, links?: string[], questions?: object[], assist?: (object|null), builtin?: (string|null)}} o
+ * @param {{type: string, summary: string, issue?: number, links?: string[], questions?: object[], assist?: (object|null), builtin?: (string|null), last?: {who: string, what: string}}} o
  *   questions・assist は人間に聞くこと（検証済み。`assist` の `kind:"host"` はホストへの頼み）、builtin は組みこみのタスクの名前
  * @returns {string}
  */
@@ -525,8 +572,10 @@ function renderTaskResultComment(rec, o) {
     const once = o.type === 'once';
     const assist = rec.state === 'asked' && o.assist ? o.assist : null;
     const host = assist && assist.kind === 'host' ? assist : null;
+    const last = rec.state === 'done' && o.last ? o.last : null;
     const tail = {
-        done: once ? '一度きりのタスクなので、この Issue を閉じます。' : `次の予定: ${jstLabel(rec.next)}`,
+        done: [...(last ? [`**${lastWho(last.who)}がすること**: ${safeText(last.what, LAST_WHAT_MAX)}。用意はできています。済んだら、モニターの作業机で${last.who === 'host' ? '［渡した］' : '［済ませた］'}を押してください${once ? '（この Issue を閉じても済みになります）' : ''}。`] : []),
+            ...(once ? (last ? [] : ['一度きりのタスクなので、この Issue を閉じます。']) : [`次の予定: ${jstLabel(rec.next)}`])].join('\n\n'),
         asked: host ? '**人間の対応**: 上の「引き継ぎの文」をコピーして、ホストの Claude に渡してください。'
             + '同じ場所に `RESULT.md` ができたら、GitHub で `🙋 HITL` を外してください。AI が結果を確かめて、この回を済みにします。'
             : '**人間の対応**: ここに人間の名義でコメントして答えてから、GitHub で `🙋 HITL` を外してください。AI が同じ回の続きを行います。'
@@ -540,11 +589,12 @@ function renderTaskResultComment(rec, o) {
     return [
         taskMarker(rec),
         ...(host ? [`${HOST_MARKER_PREFIX}dir=${host.instructions.replace(/\/INSTRUCTIONS\.md$/, '')} -->`] : []),
+        ...(last ? [`${LAST_MARKER_PREFIX}who=${last.who} what=${encodeURIComponent(last.what)} -->`] : []),
         `🗓 autopilot: ${OUTCOME_LABELS[rec.state]}（${rec.run} 回目・${jstLabel(rec.at)} に開始）`,
         '',
         quote(safeText(o.summary, SUMMARY_MAX)),
         '',
-        ...(links.length ? ['作ったもの:', ...links, ''] : []),
+        ...(links.length ? [MADE_HEAD, ...links, ''] : []),
         ...(rec.state === 'asked' ? askedLines(o.questions, assist) : []),
         ...(host ? [`- 指示書: \`${HOST_CHECKOUT_PREFIX}${host.instructions}\``, `- sha256: \`${host.sha256}\``, '',
             '引き継ぎの文（ホスト用の clone の Claude に渡す）:', '', codeBlock(hostHandoffText({ issue: o.issue, assist: host })), ''] : []),
@@ -601,6 +651,50 @@ function latestTaskResult(comments) {
         out = parseTaskResult(c.body) || out;
     }
     return out;
+}
+
+/** 結果のコメントの「作ったもの」の見出し */
+const MADE_HEAD = '作ったもの:';
+/** 最後に人間かホストがすることの目印（結果のコメントの 2 行目）と、済ませた目印（#6138） */
+const LAST_MARKER_PREFIX = '<!-- autopilot-task-last ';
+const LAST_MARKER_RE = new RegExp(`^[^\\n]*\\n${LAST_MARKER_PREFIX}who=(human|host) what=([^ \\n]+) -->`);
+const LAST_DONE_RE = /^<!-- autopilot-task-last-done run=(\d+) -->/;
+/** 覚えて見せる用意の数 */
+const LASTS_MAX = 5;
+
+/** 人間が［済ませた］［渡した］を押したときのコメント（純粋関数）。この回より新しい用意は残る */
+function renderTaskLastDoneComment(run) {
+    return `<!-- autopilot-task-last-done run=${run} -->\n✅ autopilot: 人間がモニターで、${run} 回目までの用意を済みにしました。`;
+}
+
+/** 1 つの結果のコメントの本文から、最後の番を読む（純粋関数）。無ければ null */
+function parseTaskLast(body) {
+    const text = String(body || '').replace(/\r\n/g, '\n');
+    const r = parseTaskResult(text);
+    const m = r && r.outcome === 'done' ? LAST_MARKER_RE.exec(text) : null;
+    if (!m) return null;
+    let what;
+    try { what = decodeURIComponent(m[2]); } catch { return null; }
+    // 要約は引用なので、行の頭の見出しは daemon が書いたものだけ
+    const made = (text.split(`\n${MADE_HEAD}\n`)[1] || '').split('\n\n')[0].split('\n').filter((l) => l.startsWith('- ')).map((l) => l.slice(2));
+    return { run: r.run, at: r.at, who: m[1], what, summary: r.summary, made };
+}
+
+/**
+ * まだ済んでいない、最後に人間かホストがすること（純粋関数・#6138・D46）。Bot のコメントだけを読む。
+ * @param {{body: string, user: object}[]|null} comments 古い順
+ * @returns {{rows: object[], more: number}} rows は新しい用意が先。more は、古くて載せない数
+ */
+function taskLasts(comments) {
+    const bot = (comments || []).filter((c) => c && isAutopilotBot(c.user));
+    const done = Math.max(0, ...bot.map((c) => LAST_DONE_RE.exec(String(c.body || ''))).filter(Boolean).map((m) => Number(m[1])));
+    return keepLasts(bot.map((c) => parseTaskLast(c.body)).filter(Boolean).reverse(), done);
+}
+
+/** doneRun 回目までを済みにして、載せる数にそろえる（純粋関数） */
+function keepLasts(rows, doneRun, more = 0) {
+    const left = rows.filter((r) => r.run > doneRun);
+    return { rows: left.slice(0, LASTS_MAX), more: left.length < rows.length ? 0 : more + Math.max(0, left.length - LASTS_MAX) };
 }
 
 /** ホストへの頼みの置き場（指示書と RESULT.md のディレクトリ）の目印。結果のコメントの 2 行目（#4645） */
@@ -721,6 +815,12 @@ function hostLeadLines(o) {
         ? ['**ホストでしかできない作業**（`autopilot-task-where: host`）。自分では行わず、ホストへの頼み（`assist` の `kind:"host"`）で返す。', ''] : [];
 }
 
+/** 最後に人間かホストがすることがあるとき（#6138）。用意で止め、質問や頼みで返さない */
+function lastLeadLines(last) {
+    return last ? [`**最後に${lastWho(last.who)}がすること: ${last.what}**。自分では行わず、質問や頼みにもせず、そのために要る用意までをして \`done\` で返す。`
+        + '用意できたものと、それがどこにあるかを `summary` に書く（作った PR は `prUrl`）。済んだと書かない。daemon が、用意できたものを人間の番に出す。', ''] : [];
+}
+
 /** 本文の予定の誤りを知らせるコメントの目印。同じ本文には 1 度だけ書く */
 function taskInvalidMarker(sha) {
     return `<!-- autopilot-task-invalid sha=${sha} -->`;
@@ -767,6 +867,7 @@ function taskPromptText(o) {
         `# タスクの Issue #${o.issue}（${o.run} 回目）`,
         '',
         ...hostLeadLines(o),
+        ...lastLeadLines(o.task.last),
         '## させること（Issue の本文。人間がゴーサインを出した版）',
         '',
         o.body,
@@ -787,7 +888,7 @@ const PROMPT_MAX = 20000;
 /**
  * モニターの「＋ タスクの下書きを作る」の入力から、タスクの Issue の題と本文を作る（純粋関数・#4647）。
  * 作った本文を {@link parseTaskDirectives} で読み戻し、動かない Issue は作らせない。
- * @param {{title: string, prompt: string, at?: string, cron?: string, where?: string, weight?: string}|null} input
+ * @param {{title: string, prompt: string, at?: string, cron?: string, from?: string, last?: string, where?: string, weight?: string}|null} input
  * @returns {{ok: boolean, errors: string[], title?: string, body?: string}}
  */
 function taskIssueFromInput(input) {
@@ -797,16 +898,16 @@ function taskIssueFromInput(input) {
     const prompt = text(i.prompt);
     const errors = [];
     if (!title) errors.push('題を書いてください。');
-    if (title.length > TITLE_MAX) errors.push(`題は ${TITLE_MAX} 字までです。`);
+    if (Array.from(title).length > TITLE_MAX) errors.push(`題は ${TITLE_MAX} 字までです。`);
     if (!prompt) errors.push('AI にさせることを書いてください。');
     if (prompt.length > PROMPT_MAX) errors.push(`させることは ${PROMPT_MAX} 字までです。`);
     // builtin は受けない（組みこみのタスクは決まったコードを動かすもの）
-    const values = ['at', 'cron', 'where', 'weight'].map((k) => [k, text(i[k])]).filter(([, v]) => v);
+    const values = ['at', 'cron', 'from', 'last', 'where', 'weight'].map((k) => [k, text(i[k])]).filter(([, v]) => v);
     if (!values.some(([k]) => k === 'at' || k === 'cron')) errors.push('いつ行うか（日時・時刻）を選んでください。');
     // 改行を通すと、予定の欄からほかのディレクティブの行を足せる
     if ([title, ...values.map(([, v]) => v)].some((v) => /[\r\n]/.test(v))) errors.push('題と予定に改行は入れられません。');
     if (errors.length) return { ok: false, errors };
-    const lines = values.map(([k, v]) => `autopilot-task-${k}: ${k === 'at' ? v.replace('T', ' ') : v}`);
+    const lines = values.map(([k, v]) => `autopilot-task-${k}: ${k === 'at' || k === 'from' ? v.replace('T', ' ') : v}`);
     const body = `${lines.join('\n')}\n\n${prompt}\n`;
     const parsed = parseTaskDirectives(body);
     if (!parsed.ok) return { ok: false, errors: parsed.errors };
@@ -848,7 +949,7 @@ function taskRunKey(issue) {
  * `GET /tasks` の `issues` の 1 行（純粋関数・#4644）。形の説明は docs/autopilot/learnings-and-tasks.md。
  * 信用できない・まだ読めていない Issue は、本文から読んだものを出さない（`type` などは null）。
  * `ask` はゴーサイン待ちのときだけ: 人間に見せる「これから行うこと」と、その回（#4647）。`why` は書き手で止めた理由（#5042）。
- * @param {object} f daemon の控え { issue, title, status, held, waitingOn, errors, task, record, sha, sinceMs, last, step, what }
+ * @param {object} f daemon の控え { issue, title, status, held, waitingOn, errors, task, record, sha, sinceMs, last, step, what, lasts }
  * @param {{running: boolean}} o
  * @returns {object}
  */
@@ -882,6 +983,8 @@ function taskIssueRow(f, o) {
         run: schedule ? schedule.run : null,
         nextRunAt,
         last: f.last || null,
+        ...(t.last ? { lastTurn: t.last } : {}),
+        ...(f.lasts && f.lasts.rows.length ? { lasts: f.lasts } : {}),
         ask: state === 'waiting' && f.record && f.what ? { run: f.record.run, ...f.what } : null,
     };
 }
@@ -911,6 +1014,11 @@ module.exports = {
     renderTaskResultComment,
     parseTaskResult,
     latestTaskResult,
+    talkIdOfTask,
+    renderTaskLastDoneComment,
+    parseTaskLast,
+    taskLasts,
+    keepLasts,
     latestHostHandoff,
     latestHostAsk,
     hostHandoffStep,

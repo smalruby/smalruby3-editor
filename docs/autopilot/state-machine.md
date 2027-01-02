@@ -197,6 +197,12 @@ Backlog の Issue（#5 の Kind=EPIC・Task 以外）も、モニターの「AI 
 作業机に出す「任せる」系の操作（`act: 'delegate'`）は、必ず `planDelegate` が受けるものだけにする
 （`test/human-action.test.js` が Status × AI Status × Kind × 🙋 × 🧭 を並べて確かめる）。
 
+### モニターで話して作った Issue の入口（#6134）
+
+人間が「新しいアイデアを話す」の窓で、公開される文を確かめて押したときだけ、daemon が Bot の名前で作る（付けるものの表は [`talk.md`](talk.md) の「GitHub に作る」）。
+EPIC は Backlog + 🙋 + 段階 `✏️ 設計の順番を決める`（人間が設計を合意するまで始めない）、小さなタスクは Sprint Backlog・Kind=Issue・Size=small（triage を通さず implement から）。
+頼みを分けて作ったもので「1 つめのあとで」とあれば、本文に `autopilot-after: #<1 つめ>` が入り、ふだんの順番待ちと同じに待つ（1 つめを先に作ったときだけ）。案を待っているあいだは、何も作らない。
+
 ### follow-up の Issue の入口（#3785）
 
 review・address-review などの worker が作った follow-up の Issue は、結果の `followUps` を受けて daemon が
@@ -290,7 +296,8 @@ daemon の tick が、担当の Kind=Task（終端と Icebox を除く。ほか�
 
 - **始める直前に、最後に 🙋 を外した人を毎回見る**（`hitlReleasePlan`）。書きこみの権限がある人間でなければ始めず、🙋 を付け直して聞き直す
   （`asked` のときは説明だけを書いて `asked` のまま）。確かめられなければ見送る。
-- 一度きりは `done` で Issue を閉じる。定期は開いたまま次の予定を待つ。`failed` は、どちらも 🙋 で止める。
+- 一度きりは `done` で Issue を閉じる（`autopilot-task-last:` があれば、人間が済ませたときに閉じる）。定期は開いたまま次の予定を待つ。`failed` は、どちらも 🙋 で止める。
+- **最後に人間かホストがすること**（`autopilot-task-last:`）は、この表の状態を増やさない。`done` の結果のコメントに別の目印を足すだけで、🙋 も次の予定も動かさない。
 - 書く順は「🙋 → `waiting`」「`running` → worker の起動」。途中で落ちても、人間を待たずに動く・二重に動くことが無い。
 - `⏳`（`autopilot-after`）・`🚀 after-release` のあいだは聞かない。予定の形が誤っていれば、誤りを 1 度だけ書いて 🙋。
 
