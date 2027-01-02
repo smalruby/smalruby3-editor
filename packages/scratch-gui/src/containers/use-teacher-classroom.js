@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import useGoogleClassImport from './use-google-class-import.js';
 import useGoogleClassroom from './use-google-classroom.js';
+import useNotificationTarget from './use-notification-target.js';
 import useSharedAssignments from './use-shared-assignments.js';
 import useStandardAssign from './use-standard-assign.js';
 import useStandardLeft from './use-standard-left.js';
@@ -277,6 +278,12 @@ const useTeacherClassroom = ({
     const notifications = useTeacherNotifications({
         idToken: auth.idToken,
         handleTeacher401: auth.handleTeacher401,
+        visible,
+        place: [
+            phase,
+            groups.selectedGroup && groups.selectedGroup.groupId,
+            classrooms.selectedClassroom && classrooms.selectedClassroom.classroomId,
+        ].join('/'),
     });
 
     // Hiding class management closes the panel (cancelled, #3220): Escape,
@@ -332,6 +339,18 @@ const useTeacherClassroom = ({
     // みんなの課題の「自分の投稿」を開くよう頼まれ、クラスの一覧を待っているログイン（#5483）。
     const [catalogWaitsFor, setCatalogWaitsFor] = useState(null);
 
+    // クラスが 1 つも無いとカタログや共有の画面を載せる場所が無い。黙って
+    // 何も起きないのが最悪なので理由を表示する。
+    const showNoClass = useCallback(() => {
+        showError(
+            intl.formatMessage({
+                defaultMessage: 'Create a class first to open みんなの課題.',
+                description: 'Error when a notification link needs a class but the teacher has none (#1110)',
+                id: 'gui.classroom.shared.noClassForCatalog',
+            }),
+        );
+    }, [showError, intl]);
+
     /** Open「自分の投稿」of みんなの課題. The class list has to be read: the catalog is shown in a class. */
     const openCatalogMine = useCallback(() => {
         // カタログはボード内サブビューなので、課題詳細など別フェーズに
@@ -342,18 +361,10 @@ const useTeacherClassroom = ({
             groups.handleSelectGroup(target);
             shared.handleOpenCatalogMine();
         } else if (groups.groupsKnown) {
-            // クラスが 1 つも無いとカタログを載せる場所が無い。黙って
-            // 何も起きないのが最悪なので理由を表示する。
-            showError(
-                intl.formatMessage({
-                    defaultMessage: 'Create a class first to open みんなの課題.',
-                    description: 'Error when a notification link needs a class but the teacher has none (#1110)',
-                    id: 'gui.classroom.shared.noClassForCatalog',
-                }),
-            );
+            showNoClass();
         }
         // Not read: the class list, where the teacher waited, says so with［もう一度読み込む］.
-    }, [groups, shared, showError, intl]);
+    }, [groups, shared, showNoClass]);
 
     useEffect(() => {
         if (catalogWaitsFor === null) return;
@@ -366,107 +377,42 @@ const useTeacherClassroom = ({
         }
     }, [catalogWaitsFor, login, phase, groups.groupsLoaded, openCatalogMine]);
 
-    /**
-     * Open the view an お知らせ links to. Kinds are a small whitelist the
-     * admin side also enforces; unknown kinds just close the panel (a newer
-     * server may send kinds this build doesn't know yet).
-     * @param {object|null} link - {kind, ...} from the notification item
-     */
-    const handleOpenNotificationLink = useCallback(
-        (link) => {
-            notifications.handleCloseNotifications();
-            setCatalogWaitsFor(null);
-            if (!link || !link.kind) return;
-            if (link.kind === 'classroom') {
-                // Scope the board to the owning class first (breadcrumbs and
-                // back-navigation then behave as if opened from the board),
-                // then open the assignment detail itself.
-                const all = [...(classrooms.classrooms || []), ...(classrooms.archivedClassrooms || [])];
-                const target = all.find((c) => c.classroomId === link.classroomId);
-                // The API answers 401 for an assignment that is gone or that this teacher can
-                // no longer manage, which reads as an expired login (#3860). With the list
-                // read, say what happened instead of calling it. Before it has been read (or
-                // when reading it failed), open through the API as before.
-                if (classrooms.classroomsListed) {
-                    if (!target) {
-                        showError(
-                            intl.formatMessage({
-                                defaultMessage:
-                                    'The assignment in this notification could not be found. ' +
-                                    'It may have been deleted, or you may no longer manage it.',
-                                description:
-                                    'Error when a notification links to an assignment the teacher does not have (#3860)',
-                                id: 'gui.classroom.notifications.classroomNotFound',
-                            }),
-                        );
-                        return;
-                    }
-                    if ((classrooms.archivedClassrooms || []).includes(target)) {
-                        showError(
-                            intl.formatMessage({
-                                defaultMessage:
-                                    'The assignment in this notification is archived. ' +
-                                    'Restore it from the archive to open it.',
-                                description: 'Error when a notification links to an archived assignment (#3860)',
-                                id: 'gui.classroom.notifications.classroomArchived',
-                            }),
-                        );
-                        return;
-                    }
-                }
-                if (target && target.groupId) {
-                    const group = (groups.groups || []).find((g) => g.groupId === target.groupId);
-                    if (group) groups.handleSelectGroup(group);
-                }
-                classrooms.handleSelectClassroom(link.classroomId);
-            } else if (link.kind === 'shared-mine') {
-                // 推薦通知 (#1110) のジャンプ先: みんなの課題の「自分の投稿」。
-                if (groups.selectedGroup || groups.groupsKnown) {
-                    openCatalogMine();
-                    return;
-                }
-                // クラスの一覧をまだ読めていない: クラスが無いとは言わず、クラスの一覧
-                // （読み込み中か、読めなかったことが出る）で待つ（#5483）。
-                groups.handleShowClassList();
-                setCatalogWaitsFor(login);
-                if (groups.groupsLoaded) handleReloadGroups();
-            }
-        },
-        [notifications, classrooms, groups, openCatalogMine, handleReloadGroups, login, showError, intl],
-    );
-
-    /**
-     * Whether opening this link moves to another screen (#5831). A notification without a link
-     * (or of a kind this build does not know) only closes the panel, and one whose assignment is
-     * gone or archived only says so: nothing on the screen is lost, so there is nothing to ask.
-     * Keep it in step with handleOpenNotificationLink above.
-     * @param {object|null} link - {kind, ...} from the notification item
-     * @returns {boolean} true when the screen changes
-     */
-    const notificationLinkLeaves = useCallback(
-        (link) => {
-            if (!link) return false;
-            if (link.kind === 'classroom') {
-                return (
-                    !classrooms.classroomsListed ||
-                    (classrooms.classrooms || []).some((c) => c.classroomId === link.classroomId)
-                );
-            }
-            if (link.kind === 'shared-mine') {
-                return (
-                    !!groups.selectedGroup ||
-                    !groups.groupsKnown ||
-                    (groups.groups || []).some((g) => g.status !== 'archived')
-                );
-            }
-            return false;
-        },
-        [classrooms, groups],
-    );
+    // 推薦のお知らせ (#1110) の行き先: みんなの課題の「自分の投稿」。
+    const openMine = () => {
+        if (groups.selectedGroup || groups.groupsKnown) {
+            openCatalogMine();
+            return;
+        }
+        // クラスの一覧をまだ読めていない: クラスが無いとは言わず、クラスの一覧
+        // （読み込み中か、読めなかったことが出る）で待つ（#5483）。
+        groups.handleShowClassList();
+        setCatalogWaitsFor(login);
+        if (groups.groupsLoaded) handleReloadGroups();
+    };
+    const notificationTarget = useNotificationTarget({
+        idToken: auth.idToken,
+        handleTeacher401: auth.handleTeacher401,
+        isCurrent: () => isCurrentLogin(login),
+        phase,
+        visible,
+        notifications,
+        classrooms,
+        groups,
+        shared,
+        openMine,
+        showNoClass,
+    });
+    // 説明を開く: 待っていた移動はやめ、行き先があるかを先に確かめておく。
+    const openNotification = (open) => (notification) => {
+        setCatalogWaitsFor(null);
+        open(notification);
+        notificationTarget.check(notification);
+    };
 
     // お知らせパネルの「すべて見る」→ 全件一覧ページ（#1111 レビュー）。
     const handleShowAllNotifications = useCallback(() => {
         notifications.handleCloseNotifications();
+        notifications.handleOpenPage();
         setPhase('teacher-notifications');
     }, [notifications, setPhase]);
 
@@ -606,14 +552,29 @@ const useTeacherClassroom = ({
         notificationsCenter: {
             notifications: notifications.notifications,
             unreadCount: notifications.unreadCount,
+            loading: notifications.loading,
+            failed: notifications.failed,
+            handleMarkAllRead: notifications.handleMarkAllRead,
+            handleShowAll: handleShowAllNotifications,
+            // 青いボタンを押して、行き先を確かめているあいだ。
+            going: notificationTarget.goingId !== null,
+            handleGo: notificationTarget.go,
+            // ベルのパネル
             isOpen: notifications.isOpen,
+            opened: notifications.opened,
+            target: notifications.opened && notificationTarget.describe(notifications.opened),
             handleToggleNotifications: notifications.handleToggleNotifications,
             // Hiding class management closes the panel (#3220, #3231).
             handleCloseNotifications: notifications.handleCloseNotifications,
-            handleMarkAllRead: notifications.handleMarkAllRead,
-            handleOpenLink: handleOpenNotificationLink,
-            linkLeaves: notificationLinkLeaves,
-            handleShowAll: handleShowAllNotifications,
+            handleOpenNotification: openNotification(notifications.handleOpenNotification),
+            handleBackToList: notifications.handleBackToList,
+            // 全件のページ
+            page: notifications.page,
+            pageOpened: notifications.pageOpened,
+            pageTarget: notifications.pageOpened && notificationTarget.describe(notifications.pageOpened),
+            handlePageChange: notifications.handlePageChange,
+            handleOpenOnPage: openNotification(notifications.handleOpenOnPage),
+            handleBackToPage: notifications.handleBackToPage,
         },
 
         // Groups (組)

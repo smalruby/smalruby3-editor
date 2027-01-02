@@ -10,6 +10,9 @@ import TeacherNotifications from '../../../src/components/classroom-teacher-moda
 import TeacherEscapeScope, { pressEscape } from '../../helpers/teacher-escape-scope.jsx';
 
 const notification = (over = {}) => ({
+    category: 'personal',
+    broadcast: false,
+    postedAt: '2026-07-25T01:00:00.000Z',
     notificationId: '2026-07-25T01:00:00.000Z#n1',
     type: 'admin_message',
     title: '運営からのお知らせ',
@@ -23,10 +26,14 @@ const notification = (over = {}) => ({
 const defaultProps = () => ({
     isOpen: false,
     notifications: [],
+    opened: null,
+    target: null,
     unreadCount: 0,
+    onBackToList: jest.fn(),
     onClose: jest.fn(),
+    onGo: jest.fn(),
     onMarkAllRead: jest.fn(),
-    onOpenLink: jest.fn(),
+    onOpenNotification: jest.fn(),
     onShowAll: jest.fn(),
     onToggle: jest.fn(),
 });
@@ -68,15 +75,15 @@ describe('TeacherNotifications (EPIC #1111)', () => {
         expect(screen.getByTestId('classroom-notifications-empty')).toBeInTheDocument();
     });
 
-    test('lists items with unread dots and forwards the link on click', () => {
-        const onOpenLink = jest.fn();
+    test('lists items with unread dots and opens the pressed one', () => {
+        const onOpenNotification = jest.fn();
         const unread = notification();
         const read = notification({
             notificationId: '2026-07-24T01:00:00.000Z#n0',
             readAt: '2026-07-24T02:00:00.000Z',
             title: '既読のお知らせ',
         });
-        renderNotifications({ isOpen: true, notifications: [unread, read], onOpenLink });
+        renderNotifications({ isOpen: true, notifications: [unread, read], onOpenNotification });
 
         const unreadItem = screen.getByTestId(`classroom-notification-item-${unread.notificationId}`);
         expect(unreadItem).toHaveTextContent('運営からのお知らせ');
@@ -85,7 +92,7 @@ describe('TeacherNotifications (EPIC #1111)', () => {
         expect(screen.getAllByTestId('classroom-notification-unread-dot')).toHaveLength(1);
 
         fireEvent.click(unreadItem);
-        expect(onOpenLink).toHaveBeenCalledWith({ kind: 'classroom', classroomId: 'c1' });
+        expect(onOpenNotification).toHaveBeenCalledWith(unread);
     });
 
     test('パネルは先頭5件のみプレビュー表示する (#1111)', () => {
@@ -179,9 +186,10 @@ describe('TeacherNotifications (EPIC #1111)', () => {
 });
 
 // ヘッダーの右端と同じ並び（ベル → 名前）。開け閉めの状態は、実際と同じく外で持つ。
-// confirmLeave: お知らせ 1 件を押すと、採点の画面と同じく、離れる前の確認が出る。
-const Header = ({ confirmLeave = false, onOpenLink = jest.fn(), onLogout = jest.fn() }) => {
+// confirmLeave: 説明の青いボタンを押すと、採点の画面と同じく、離れる前の確認が出る。
+const Header = ({ confirmLeave = false, onGo = jest.fn(), onLogout = jest.fn() }) => {
     const [isOpen, setOpen] = React.useState(false);
+    const [opened, setOpened] = React.useState(null);
     const [asking, setAsking] = React.useState(false);
     return (
         <IntlProvider locale="en">
@@ -192,9 +200,16 @@ const Header = ({ confirmLeave = false, onOpenLink = jest.fn(), onLogout = jest.
                         {...defaultProps()}
                         isOpen={isOpen}
                         notifications={many(2)}
+                        opened={opened}
+                        target={opened && { kind: 'classroom', state: 'ok' }}
                         unreadCount={2}
-                        onClose={() => setOpen(false)}
-                        onOpenLink={confirmLeave ? () => setAsking(true) : onOpenLink}
+                        onBackToList={() => setOpened(null)}
+                        onClose={() => {
+                            setOpen(false);
+                            setOpened(null);
+                        }}
+                        onGo={confirmLeave ? () => setAsking(true) : onGo}
+                        onOpenNotification={setOpened}
                         onToggle={() => setOpen((v) => !v)}
                     />
                     {asking && (
@@ -235,6 +250,8 @@ const pressWithKeyboard = (el) => {
 const bell = () => screen.getByTestId('classroom-notifications-button');
 const avatar = () => screen.getByTestId('classroom-avatar-button');
 const panel = () => screen.queryByTestId('classroom-notifications-panel');
+const detail = () => screen.queryByTestId('classroom-notification-detail');
+const goButton = () => screen.getByTestId('classroom-notification-go');
 const popup = () => screen.queryByTestId('classroom-avatar-popup');
 
 describe('お知らせの欄の外側を押したとき (#5458)', () => {
@@ -290,15 +307,14 @@ describe('お知らせの欄の外側を押したとき (#5458)', () => {
     });
 
     test('欄の中を押しても閉じない。⋮ のメニューとお知らせ 1 件は、いままでどおり', () => {
-        const onOpenLink = jest.fn();
-        render(<Header onOpenLink={onOpenLink} />);
+        render(<Header />);
         press(bell());
         press(screen.getByTestId('classroom-notifications-menu-button'));
         press(screen.getByTestId('classroom-notifications-mark-all-read'));
         expect(panel()).toBeInTheDocument();
         expect(screen.queryByTestId('classroom-notifications-menu')).toBeNull();
         press(screen.getByTestId('classroom-notification-item-id-0'));
-        expect(onOpenLink).toHaveBeenCalledTimes(1);
+        expect(detail()).toBeInTheDocument();
         expect(panel()).toBeInTheDocument();
     });
 
@@ -322,22 +338,19 @@ describe('お知らせの欄の外側を押したとき (#5458)', () => {
     test.each([
         ['マウス', press],
         ['キーボード', pressWithKeyboard],
-    ])(
-        '離れる前の確認で［キャンセル］を%sで押すと、欄は開いたままで、押したお知らせへフォーカスが戻る',
-        (_, push) => {
-            render(<Header confirmLeave />);
-            press(bell());
-            const item = screen.getByTestId('classroom-notification-item-id-0');
-            pressWithKeyboard(item);
-            // 後ろの灰色の所を押しても、確認も欄もそのまま。
-            press(screen.getByTestId('leave-dialog').parentElement);
-            expect(panel()).toBeInTheDocument();
-            push(screen.getByTestId('leave-cancel'));
-            expect(screen.queryByTestId('leave-dialog')).toBeNull();
-            expect(panel()).toBeInTheDocument();
-            expect(document.activeElement).toBe(item);
-        },
-    );
+    ])('離れる前の確認で［キャンセル］を%sで押すと、欄は開いたままで、青いボタンへフォーカスが戻る', (_, push) => {
+        render(<Header confirmLeave />);
+        press(bell());
+        press(screen.getByTestId('classroom-notification-item-id-0'));
+        pressWithKeyboard(goButton());
+        // 後ろの灰色の所を押しても、確認も欄もそのまま。
+        press(screen.getByTestId('leave-dialog').parentElement);
+        expect(panel()).toBeInTheDocument();
+        push(screen.getByTestId('leave-cancel'));
+        expect(screen.queryByTestId('leave-dialog')).toBeNull();
+        expect(panel()).toBeInTheDocument();
+        expect(document.activeElement).toBe(goButton());
+    });
 
     test('ファイルの保存が終わったとき（プログラムからのクリック）は閉じない', () => {
         render(<Header />);
@@ -355,13 +368,18 @@ describe('お知らせの欄の外側を押したとき (#5458)', () => {
 // 「離れるとき」）。確かめる・取りやめる・離れるは use-teacher-evaluation.js と同じ形で、外で持つ。
 const GradingScreen = ({ onLeft = jest.fn(), view = 'assignment' }) => {
     const [isOpen, setOpen] = React.useState(false);
+    const [opened, setOpened] = React.useState(null);
+    const closePanel = () => {
+        setOpen(false);
+        setOpened(null);
+    };
     const [toastOpen, setToastOpen] = React.useState(true);
     const [jump, setJump] = React.useState(false);
     const [leaveRequest, setLeaveRequest] = React.useState(null);
     const requestLeave = (action, kind) => setLeaveRequest({ kind, action });
     const guard = (name) => () =>
         requestLeave(() => {
-            setOpen(false);
+            closePanel();
             onLeft(name);
         }, 'leave');
     // 退室依頼の知らせの「課題を開く」: 知らせは押した時点で消え、確認はそのあとに出る
@@ -379,9 +397,13 @@ const GradingScreen = ({ onLeft = jest.fn(), view = 'assignment' }) => {
                         {...defaultProps()}
                         isOpen={isOpen}
                         notifications={many(2)}
+                        opened={opened}
+                        target={opened && { kind: 'classroom', state: 'ok' }}
                         unreadCount={2}
-                        onClose={() => setOpen(false)}
-                        onOpenLink={guard('link')}
+                        onBackToList={() => setOpened(null)}
+                        onClose={closePanel}
+                        onGo={guard('link')}
+                        onOpenNotification={setOpened}
                         onShowAll={guard('all')}
                         onToggle={() => setOpen((v) => !v)}
                     />
@@ -447,17 +469,17 @@ describe.each([
     ['マウス', pressAndFocus],
     ['キーボード', pressWithKeyboard],
 ])('採点の画面の離れる前の確認と、お知らせの欄（%s・#5481）', (_, push) => {
-    test('お知らせ 1 件 →［採点を続ける］で、欄は開いたまま、押したお知らせへフォーカスが戻る', () => {
+    test('お知らせの青いボタン →［採点を続ける］で、欄は開いたまま、青いボタンへフォーカスが戻る', () => {
         const onLeft = jest.fn();
         render(<GradingScreen onLeft={onLeft} />);
         push(bell());
-        const item = screen.getByTestId('classroom-notification-item-id-1');
-        push(item);
+        push(screen.getByTestId('classroom-notification-item-id-1'));
+        push(goButton());
         expect(stay()).toHaveFocus();
         push(stay());
         expect(question()).toBeNull();
         expect(panel()).toBeInTheDocument();
-        expect(item).toHaveFocus();
+        expect(goButton()).toHaveFocus();
         expect(onLeft).not.toHaveBeenCalled();
     });
 
@@ -475,6 +497,7 @@ describe.each([
         render(<GradingScreen />);
         push(bell());
         push(screen.getByTestId('classroom-notification-item-id-0'));
+        push(goButton());
         push(screen.getByTestId('classroom-eval-leave-export'));
         expect(panel()).toBeInTheDocument();
         expect(question()).toBeInTheDocument();
@@ -485,6 +508,7 @@ describe.each([
         render(<GradingScreen onLeft={onLeft} />);
         push(bell());
         push(screen.getByTestId('classroom-notification-item-id-0'));
+        push(goButton());
         push(leave());
         expect(onLeft.mock.calls).toEqual([['link']]);
         expect(panel()).toBeNull();
@@ -496,6 +520,7 @@ describe.each([
         render(<GradingScreen onLeft={onLeft} />);
         push(bell());
         push(screen.getByTestId('classroom-notification-item-id-0'));
+        push(goButton());
         push(avatar());
         expect(panel()).toBeNull();
         push(screen.getByTestId('classroom-teacher-logout'));
@@ -516,12 +541,12 @@ describe.each([
         render(<GradingScreen />);
         push(screen.getByTestId('tab'));
         push(bell());
-        const item = screen.getByTestId('classroom-notification-item-id-0');
-        push(item);
+        push(screen.getByTestId('classroom-notification-item-id-0'));
+        push(goButton());
         expect(stay()).toHaveFocus();
         push(stay());
         expect(panel()).toBeInTheDocument();
-        expect(item).toHaveFocus();
+        expect(goButton()).toHaveFocus();
     });
 
     test('ヘッダーの「クラス管理」→［採点を続ける］で、押したところへフォーカスが戻る', () => {
@@ -595,19 +620,161 @@ describe('採点の画面の離れる前の確認と、お知らせの欄 (#5481
         render(<GradingScreen />);
         press(bell());
         press(screen.getByTestId('classroom-notification-item-id-0'));
+        press(goButton());
         press(question());
         expect(panel()).toBeInTheDocument();
         press(screen.getByTestId('classroom-eval-leave').parentElement);
         expect(panel()).toBeInTheDocument();
     });
 
-    test('Esc は、いままでどおり欄だけを閉じる', () => {
+    test('Esc は、確認を残して、説明 → 欄の順に閉じる', () => {
         render(<GradingScreen />);
         pressAndFocus(bell());
         pressAndFocus(screen.getByTestId('classroom-notification-item-id-0'));
+        pressAndFocus(goButton());
+        pressEscape(fireEvent);
+        expect(detail()).toBeNull();
+        expect(panel()).toBeInTheDocument();
         pressEscape(fireEvent);
         expect(panel()).toBeNull();
         expect(question()).toBeInTheDocument();
+        expect(bell()).toHaveFocus();
+    });
+});
+
+describe('見出しと説明 (#5981)', () => {
+    const important = notification({
+        notificationId: 'i1',
+        category: 'important',
+        broadcast: true,
+        title: '大事な題',
+        postedAt: '2027-01-05T00:00:00.000Z',
+    });
+    const suggestion = notification({ notificationId: 's1', type: 'share_suggestion', body: '共有しませんか？' });
+    const show = (props) => renderNotifications({ isOpen: true, notifications: [important, suggestion], ...props });
+    const ok = (kind, more = {}) => ({ kind, state: 'ok', ...more });
+
+    test('中身のある見出しだけを、決まった順に出す', () => {
+        show();
+        const headings = screen.getAllByTestId(/classroom-notifications-section-/);
+        expect(headings.map((h) => h.textContent)).toEqual(['Important', 'For you']);
+    });
+
+    test('読み込み中と、読めなかったことを伝える。読めた分は出す', () => {
+        show({ notifications: [], loading: true });
+        expect(screen.getByTestId('classroom-notifications-loading')).toBeInTheDocument();
+        expect(screen.queryByTestId('classroom-notifications-empty')).toBeNull();
+    });
+
+    test('読めなかったときは「ありません」と言わない', () => {
+        show({ notifications: [], failed: true });
+        expect(screen.getByTestId('classroom-notifications-failed')).toBeInTheDocument();
+        expect(screen.queryByTestId('classroom-notifications-empty')).toBeNull();
+    });
+
+    test('一部だけ読めなかったときは、読めた分と、読めなかったことの両方を出す', () => {
+        show({ failed: true });
+        expect(screen.getByTestId('classroom-notifications-failed')).toBeInTheDocument();
+        expect(screen.getByTestId('classroom-notification-item-i1')).toBeInTheDocument();
+    });
+
+    test('説明は、一覧の代わりに出る。見出しの名前・題・本文・青いボタン', () => {
+        const onGo = jest.fn();
+        show({ opened: important, target: ok('classroom'), onGo });
+        const shown = screen.getByTestId('classroom-notification-detail');
+        expect(shown).toHaveTextContent('Important');
+        expect(shown).toHaveTextContent('大事な題');
+        expect(screen.queryByTestId('classroom-notification-item-i1')).toBeNull();
+        expect(screen.queryByTestId('classroom-notifications-menu-button')).toBeNull();
+        expect(goButton()).toHaveTextContent('Open the assignment');
+        fireEvent.click(goButton());
+        expect(onGo).toHaveBeenCalledWith(important);
+    });
+
+    test.each([
+        ['share', 'Open the sharing screen'],
+        ['post', 'Open your post'],
+    ])('青いボタンの文字（%s）', (kind, label) => {
+        show({ opened: suggestion, target: ok(kind) });
+        expect(goButton()).toHaveTextContent(label);
+    });
+
+    test('共有のすすめだけ、共有するときにすることを出す', () => {
+        const { unmount } = show({ opened: suggestion, target: ok('share') });
+        expect(screen.getByTestId('classroom-notification-share-steps').querySelectorAll('li')).toHaveLength(3);
+        unmount();
+        show({ opened: important, target: ok('classroom') });
+        expect(screen.queryByTestId('classroom-notification-share-steps')).toBeNull();
+    });
+
+    test('使い方のページは、新しいタブで開くリンク', () => {
+        show({ opened: important, target: ok('guide', { href: 'https://smalruby.app/guide/' }) });
+        expect(goButton().tagName).toBe('A');
+        expect(goButton()).toHaveAttribute('href', 'https://smalruby.app/guide/');
+        expect(goButton()).toHaveAttribute('target', '_blank');
+        expect(goButton()).toHaveAttribute('rel', 'noopener noreferrer');
+    });
+
+    test.each([
+        ['classroom', 'notFound', 'could not be found'],
+        ['classroom', 'archived', 'archived'],
+        ['share', 'classArchived', 'class'],
+        ['post', 'postNotFound', 'This post could not be found'],
+        ['post', 'postNotMine', 'Only the teacher who shared'],
+    ])('行き先が無いとき（%s・%s）は、ボタンの代わりに理由', (kind, state, text) => {
+        show({ opened: suggestion, target: { kind, state } });
+        expect(screen.getByTestId('classroom-notification-reason')).toHaveTextContent(text);
+        expect(screen.queryByTestId('classroom-notification-go')).toBeNull();
+        expect(screen.queryByTestId('classroom-notification-share-steps')).toBeNull();
+    });
+
+    test('確かめ中はボタンも理由も出さない。確かめられなければボタンを出す', () => {
+        const { unmount } = show({ opened: important, target: { kind: 'classroom', state: 'checking' } });
+        expect(screen.queryByTestId('classroom-notification-go')).toBeNull();
+        expect(screen.getByTestId('classroom-notification-checking')).toBeInTheDocument();
+        unmount();
+        show({ opened: important, target: { kind: 'classroom', state: 'unknown' } });
+        expect(goButton()).toBeInTheDocument();
+    });
+
+    test('行き先の無いお知らせは、本文だけ', () => {
+        show({ opened: important, target: null });
+        for (const id of ['go', 'reason', 'checking']) {
+            expect(screen.queryByTestId(`classroom-notification-${id}`)).toBeNull();
+        }
+    });
+
+    test('ほかの作業の途中は、移るボタンだけを押せなくする', () => {
+        show({ disabled: true, opened: important, target: ok('classroom') });
+        expect(goButton()).toBeDisabled();
+        expect(screen.getByTestId('classroom-notification-back')).toBeEnabled();
+    });
+
+    test('説明を開くと題へ、「← お知らせの一覧」と Esc で戻ると押した項目へフォーカスが移る', () => {
+        render(<Header />);
+        for (const back of [
+            () => pressWithKeyboard(screen.getByTestId('classroom-notification-back')),
+            () => pressEscape(fireEvent),
+        ]) {
+            if (!panel()) pressWithKeyboard(bell());
+            pressWithKeyboard(screen.getByTestId('classroom-notification-item-id-1'));
+            expect(screen.getByRole('heading', { name: 'お知らせ1' })).toHaveFocus();
+            back();
+            expect(detail()).toBeNull();
+            expect(panel()).toBeInTheDocument();
+            expect(screen.getByTestId('classroom-notification-item-id-1')).toHaveFocus();
+        }
+        pressEscape(fireEvent);
+        expect(panel()).toBeNull();
+        expect(bell()).toHaveFocus();
+    });
+
+    test('説明の ✕ はパネルを閉じ、フォーカスをベルへ戻す', () => {
+        render(<Header />);
+        press(bell());
+        press(screen.getByTestId('classroom-notification-item-id-0'));
+        pressWithKeyboard(screen.getByTestId('classroom-notification-close'));
+        expect(panel()).toBeNull();
         expect(bell()).toHaveFocus();
     });
 });

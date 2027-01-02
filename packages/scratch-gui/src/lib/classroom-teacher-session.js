@@ -190,6 +190,16 @@ let loginsEnded = 0;
  */
 const teacherLoginsEnded = () => loginsEnded;
 
+const loginEndListeners = new Set();
+
+/**
+ * Called each time a login ends, for what is kept in the memory of the page about the teacher (the notifications).
+ * @param {Function} listener - forgets it
+ */
+const onTeacherLoginEnded = (listener) => {
+    loginEndListeners.add(listener);
+};
+
 /** The login has ended (logout, or expired): forget it, and what tells who the teacher is. */
 const clearTeacherSession = () => {
     loginsEnded += 1;
@@ -201,6 +211,7 @@ const clearTeacherSession = () => {
     } catch {
         // ignore
     }
+    for (const listener of loginEndListeners) listener();
 };
 
 /**
@@ -279,6 +290,7 @@ export {
     saveTeacherToken,
     loadTeacherToken,
     clearTeacherSession,
+    onTeacherLoginEnded,
     teacherLoginsEnded,
     decideTeacherRestore,
     teacherMenuItems,

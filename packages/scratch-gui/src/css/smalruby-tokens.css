@@ -58,6 +58,8 @@ $color-info-background: $ui-primary;
    赤は入力の誤りだけ（#3015） */
 $color-suggestion: $color-info;
 $color-suggestion-background: $color-info-background;
+/* 一覧を区切る見出しの帯の地（お知らせの「大事なお知らせ」など）: 淡い灰紫。文字（$color-text）は地に 5.5:1 以上 */
+$color-section-heading-background: #f2f2f7;
 /* 文言の中の強調（レッスンのヒントの `**…**`）: 見落としやすいところを、淡い注意の地に濃い朱色の文字で出す。
    上流の朱色（$red-tertiary・#E64D00）は淡い地に 3.5:1 で足りないので濃くしたもの（地に 5.9:1・白に 6.5:1） */
 $color-emphasis: #a33d00;

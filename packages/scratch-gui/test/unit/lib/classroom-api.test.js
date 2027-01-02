@@ -253,6 +253,15 @@ describe('ClassroomAPI notification methods (EPIC #1111)', () => {
         expect(JSON.parse(opts.body)).toEqual({});
     });
 
+    test('markBroadcasts POSTs the ids with what to mark (#5981)', async () => {
+        mockOk({ updated: 1 });
+        await classroomAPI.markBroadcasts('id-token', ['b1'], { read: true, dismissed: true });
+        const [url, opts] = global.fetch.mock.calls[0];
+        expect(url).toContain('/notifications/broadcasts/mark');
+        expect(opts.method).toBe('POST');
+        expect(JSON.parse(opts.body)).toEqual({ notificationIds: ['b1'], read: true, dismissed: true });
+    });
+
     test('markNotificationsRead forwards specific ids when given', async () => {
         mockOk({ updated: 1 });
         await classroomAPI.markNotificationsRead('id-token', ['n1']);

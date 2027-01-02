@@ -27,6 +27,7 @@ jest.mock('../../../src/containers/use-teacher-classroom.js', () => {
             const [idToken, setIdToken] = useState(mockApi.token);
             const [classrooms, setClassrooms] = useState(mockApi.classrooms);
             const [isOpen, setIsOpen] = useState(false);
+            const [opened, setOpened] = useState(null);
             const handleSelectGroup = (group) => {
                 setSelectedGroup(group);
                 setPhase('teacher-dashboard');
@@ -51,11 +52,15 @@ jest.mock('../../../src/containers/use-teacher-classroom.js', () => {
                 setIdToken,
                 notificationsCenter: {
                     isOpen,
-                    notifications: [{ notificationId: 'n1', title: 'お知らせ', link: { kind: 'classroom' } }],
+                    notifications: [{ notificationId: 'n1', category: 'personal', title: 'お知らせ' }],
+                    opened,
+                    target: opened && { kind: 'classroom', state: 'ok' },
                     unreadCount: 1,
+                    handleBackToList: () => setOpened(null),
                     handleCloseNotifications: () => setIsOpen(false),
+                    handleOpenNotification: setOpened,
                     handleMarkAllRead: () => {},
-                    handleOpenLink: mockApi.openLink,
+                    handleGo: mockApi.openLink,
                     handleShowAll: mockApi.showAll,
                     handleToggleNotifications: () => setIsOpen((open) => !open),
                 },
@@ -173,7 +178,12 @@ const TABS = [
     'classroom-board-tab-grading',
 ];
 const PATH = ['classroom-breadcrumb-class-list', 'classroom-breadcrumb-assignments', 'classroom-close-row-close'];
-const NOTICES = ['classroom-notification-item-n1', 'classroom-notifications-open-all'];
+const NOTICES = ['classroom-notifications-open-all'];
+// 中身は読める。移る青いボタンだけが押せない。
+const expectGoButton = (disabled) => {
+    press('classroom-notification-item-n1');
+    expect(byTestId('classroom-notification-go').disabled).toBe(disabled);
+};
 
 let originalFetch;
 let creating;
@@ -229,12 +239,14 @@ describe('while the standard assignments are being made (#5912)', () => {
         for (const id of [...TABS, ...PATH, 'classroom-standard-cancel', ...NOTICES]) {
             expect([id, byTestId(id).disabled]).toEqual([id, true]);
         }
+        expectGoButton(true);
         expect(byTestId('classroom-teacher-back-to-editor')).toBeEnabled();
         await act(async () => creating.resolve({ made: 2, found: 0 }));
         expect(byTestId('classroom-standard-view')).not.toBeInTheDocument();
         expect(byTestId('classroom-standard-success')).toHaveTextContent('Created 2 assignments (in the order of the unit).');
         expect(tab('classwork')).toHaveAttribute('aria-selected', 'true');
-        for (const id of [...TABS, PATH[0], ...NOTICES]) expect([id, byTestId(id).disabled]).toEqual([id, false]);
+        for (const id of [...TABS, PATH[0]]) expect([id, byTestId(id).disabled]).toEqual([id, false]);
+        expect(byTestId('classroom-notification-go')).toBeEnabled();
     });
 
     test('1b. they are off from the reading of the files, before anything is sent', async () => {
@@ -408,6 +420,7 @@ describe('while a class is being archived (#5912)', () => {
         for (const id of [...TABS, ...PATH, ...NOTICES]) {
             expect([id, byTestId(id).disabled]).toEqual([id, true]);
         }
+        expectGoButton(true);
         expect(byTestId('classroom-teacher-back-to-editor')).toBeEnabled();
         expect(mockApi.showClassList).not.toHaveBeenCalled();
         await act(async () => archiving.resolve(true));

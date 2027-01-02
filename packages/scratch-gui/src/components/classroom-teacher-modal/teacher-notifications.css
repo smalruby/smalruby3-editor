@@ -1,0 +1,463 @@
+/* お知らせ（ベル・パネル・全件のページ・説明）。決まりは docs/classroom-notification-center/README.md。 */
+@import '../../css/smalruby-tokens.css';
+
+/* ベルとお知らせのパネルをまとめる枠（外側を押したかの判定用）。ヘッダーの並びは変えない。 */
+.notifications-wrapper {
+    display: contents;
+}
+
+/* お知らせ (notification center #1111) bell button — 白一色。アバターの左。 */
+.title-bar-notifications {
+    position: relative;
+    flex: none;
+    z-index: $z-index-teacher-header-menu;
+    border: none;
+    background: transparent;
+    color: white;
+    line-height: 0;
+    padding: 0.3rem;
+    cursor: pointer;
+}
+
+.bell-icon {
+    display: block;
+    color: white;
+}
+
+.notifications-badge {
+    position: absolute;
+    top: -0.15rem;
+    right: -0.1rem;
+    min-width: 0.95rem;
+    padding: 0 0.25rem;
+    border-radius: 0.6rem;
+    background: #e74c3c;
+    color: white;
+    font-size: 0.6rem;
+    font-weight: bold;
+    line-height: 1.1rem;
+    text-align: center;
+}
+
+/* ベルの下のパネル。共有の Modal の本文は透けるので、白い地をここで付ける（.claude/rules/scratch-gui/modals.md）。
+   低い画面（スマホの横・320px）でも画面の中に収め、スクロールするのは中の一覧か本文だけにする。パネルそのものに
+   overflow を付けると、ヘッダーの ⋮ のメニューが切れる。 */
+.notifications-panel {
+    position: fixed;
+    top: 3.2rem;
+    right: 1rem;
+    z-index: $z-index-teacher-notifications-panel;
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    width: 22rem;
+    max-width: calc(100vw - 2rem);
+    max-height: calc(100vh - 3.2rem - 0.5rem);
+    background-color: $color-surface;
+    border: 1px solid #d9d9d9;
+    border-radius: $radius-medium;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+    color: $color-text;
+    text-align: left;
+}
+
+.notifications-header {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.6rem 0.8rem;
+    font-size: 0.9rem;
+    font-weight: bold;
+    border-bottom: 1px solid #e0e0e0;
+}
+
+/* ヘッダーの ⋮ メニュー（すべて既読にする / お知らせを開く）。 */
+.notifications-menu {
+    position: relative;
+}
+
+.notifications-menu-button {
+    border: none;
+    background: none;
+    color: #888;
+    font-size: 1.1rem;
+    line-height: 1;
+    padding: 0.1rem 0.3rem;
+    border-radius: 0.3rem;
+    cursor: pointer;
+}
+
+.notifications-menu-button:hover {
+    background: #f0f0f6;
+    color: #575e75;
+}
+
+.notifications-menu-popup {
+    position: absolute;
+    top: 1.8rem;
+    right: 0;
+    z-index: $z-index-teacher-notifications-popup;
+    min-width: 12rem;
+    background: white;
+    border: 1px solid #d9d9d9;
+    border-radius: 0.5rem;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+    overflow: hidden;
+}
+
+.notifications-menu-item {
+    display: block;
+    width: 100%;
+    padding: 0.6rem 0.9rem;
+    border: none;
+    background: none;
+    text-align: left;
+    font-size: 0.85rem;
+    font-weight: normal;
+    color: #575e75;
+    cursor: pointer;
+}
+
+.notifications-menu-item:hover:not(:disabled) {
+    background: #f0f6ff;
+}
+
+.notifications-menu-item:disabled {
+    color: #bbb;
+    cursor: default;
+}
+
+.notifications-empty {
+    padding: 1rem;
+    font-size: 0.85rem;
+    color: #888;
+    text-align: center;
+}
+
+/* パネルの中でスクロールする所（一覧）。 */
+.notifications-scroll {
+    flex: 0 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.notifications-failed {
+    margin: 0;
+    padding: 0.6rem 0.8rem;
+    border-bottom: 1px solid #e0e0e0;
+    background-color: $color-confirm-background;
+    color: $color-confirm-text;
+    font-size: $font-size-dialog;
+}
+
+/* 見出し（大事なお知らせ・新しいこと・あなたへ）の帯。 */
+.section-heading {
+    margin: 0;
+    padding: 0.35rem 0.8rem;
+    background-color: $color-section-heading-background;
+    color: $color-text;
+    font-size: $font-size-small;
+    font-weight: bold;
+}
+
+.notifications-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.notification-item {
+    display: block;
+    width: 100%;
+    padding: 0.6rem 0.8rem;
+    border: none;
+    border-bottom: 1px solid #f0f0f0;
+    background: none;
+    text-align: left;
+    cursor: pointer;
+    color: inherit;
+}
+
+.notification-item:hover:not(:disabled) {
+    background-color: #f0f6ff;
+}
+
+.notification-item:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.notification-title {
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+    font-size: 0.85rem;
+    font-weight: bold;
+}
+
+.notification-unread-dot {
+    flex: none;
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+    background: #4c97ff;
+}
+
+/* 一覧の本文は 3 行まで。続きは説明で読む。 */
+.notification-body {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    overflow: hidden;
+    margin-top: 0.15rem;
+    font-size: 0.8rem;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+.notification-date {
+    display: block;
+    margin-top: 0.15rem;
+    font-size: 0.7rem;
+    color: $color-text-muted;
+}
+
+/* お知らせ全件一覧ページ + ページネーション。 */
+.notifications-page {
+    padding: 1.25rem 2rem;
+}
+
+.notifications-page-title {
+    font-size: 1.3rem;
+    /* 他のクラス管理画面のタイトル (.teacher-view-title) と同じ濃い太字に揃える (#1123)。 */
+    font-weight: bold;
+    color: #575e75;
+    margin: 0.25rem 0 1rem;
+}
+
+.notifications-page-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    border: 1px solid #e0e0e0;
+    border-radius: 0.5rem;
+    overflow: hidden;
+}
+
+.notification-page-item {
+    display: block;
+    width: 100%;
+    padding: 0.75rem 1rem;
+    border: none;
+    border-bottom: 1px solid #f0f0f0;
+    background: none;
+    text-align: left;
+    color: #575e75;
+    cursor: pointer;
+}
+
+.notification-page-item:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.notification-page-item:hover:not(:disabled) {
+    background-color: #f0f6ff;
+}
+
+.notifications-pager {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+    margin-top: 1rem;
+}
+
+.notifications-pager button {
+    border: 1px solid #d0d7e3;
+    border-radius: 0.4rem;
+    background: white;
+    color: #575e75;
+    padding: 0.3rem 0.9rem;
+    cursor: pointer;
+}
+
+.notifications-pager button:disabled {
+    opacity: 0.4;
+    cursor: default;
+}
+
+.notifications-pager-label {
+    font-size: 0.85rem;
+    color: #888;
+    font-variant-numeric: tabular-nums;
+}
+
+/* キャンセルが不適切な画面の左下戻るボタン（ポリシー・#1111 レビュー）。 */
+.notifications-page-footer {
+    margin-top: 1.5rem;
+}
+
+.notifications-back-button {
+    border: 1px solid #d0d7e3;
+    border-radius: 0.4rem;
+    background: white;
+    color: #575e75;
+    padding: 0.4rem 1.1rem;
+    font-size: 0.9rem;
+    cursor: pointer;
+}
+
+.notifications-back-button:hover {
+    background: #f0f6ff;
+}
+
+/* 1 件の説明（パネルの中と、全件のページの中）。スクロールするのは本文だけで、戻る・青いボタンはいつも見える。 */
+.detail {
+    display: flex;
+    flex-direction: column;
+    flex: 0 1 auto;
+    min-height: 0;
+}
+
+.detail-header {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.35rem 0.5rem;
+    border-bottom: 1px solid #e0e0e0;
+}
+
+.detail-back,
+.detail-close {
+    border: none;
+    border-radius: $radius-small;
+    background: none;
+    font-family: inherit;
+    cursor: pointer;
+}
+
+.detail-back {
+    padding: 0.35rem 0.4rem;
+    color: $color-action;
+    font-size: $font-size-dialog;
+    font-weight: bold;
+}
+
+.detail-close {
+    padding: 0.25rem;
+    color: $color-text;
+    line-height: 0;
+}
+
+.detail-back:hover,
+.detail-close:hover {
+    background-color: $color-background;
+}
+
+.detail-scroll {
+    flex: 0 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 0.75rem 0.9rem;
+}
+
+.detail-meta {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: $color-text-muted;
+    font-size: $font-size-small;
+}
+
+.detail-category {
+    padding: 0.1rem 0.4rem;
+    border: 1px solid $color-border;
+    border-radius: $radius-small;
+    color: $color-text;
+    font-weight: bold;
+}
+
+.detail-title {
+    margin: 0.5rem 0;
+    font-size: $font-size-heading-small;
+    font-weight: bold;
+    line-height: 1.4;
+    word-break: break-word;
+}
+
+/* 開いたときにフォーカスが来る（読み上げのため）。Tab では止まらない。 */
+.detail-title:focus {
+    outline: none;
+}
+
+.detail-body {
+    margin: 0;
+    font-size: $font-size-medium;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+.detail-steps {
+    margin-top: 0.75rem;
+    font-size: $font-size-dialog;
+    line-height: 1.5;
+}
+
+.detail-steps-title {
+    margin: 0 0 0.25rem;
+    font-weight: bold;
+}
+
+.detail-steps ol {
+    margin: 0;
+    padding-left: 1.4rem;
+}
+
+.detail-footer {
+    flex: none;
+    padding: 0.6rem 0.9rem 0.75rem;
+}
+
+.detail-checking {
+    margin: 0;
+    color: $color-text-muted;
+    font-size: $font-size-dialog;
+}
+
+.detail-reason {
+    margin: 0;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid $error-primary;
+    border-radius: $radius-small;
+    background-color: $color-confirm-background;
+    color: $color-confirm-text;
+    font-size: $font-size-dialog;
+    line-height: 1.5;
+}
+
+/* 全件のページの説明: 画面の高さに収め、本文だけをスクロールさせる。 */
+.notifications-page-detail {
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    max-height: 100%;
+}
+
+.notifications-page-detail .detail {
+    border: 1px solid #e0e0e0;
+    border-radius: $radius-medium;
+    color: $color-text;
+}
+
+@media (max-height: 500px) {
+    .notifications-page-detail {
+        padding-top: 0;
+        padding-bottom: 0;
+    }
+}
