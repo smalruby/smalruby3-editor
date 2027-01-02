@@ -113,7 +113,8 @@ test('1 回だけのタスクは、済ませたときに閉じる。書けなけ
 });
 
 test('D65: 人間が作ったタスクを読むと話が済み、読む回数は変わらない。Bot が作ったものでは済まない', async () => {
-    const body = 'autopilot-task-cron: 0 9 * * 1\n\n<!-- autopilot-talk-task id=t-a-1 -->\n\n## 何をする\n\n> 数を読む\n';
+    const bodyWith = (mark) => `autopilot-task-cron: 0 9 * * 1\n\n${mark}\n## 何をする\n\n> 数を読む\n`;
+    const body = bodyWith('<!-- autopilot-talk-task id=t-a-1 -->\n');
     const run = async (text, trust) => {
         const c = setup(text);
         c.trust = trust;
@@ -125,6 +126,6 @@ test('D65: 人間が作ったタスクを読むと話が済み、読む回数は
     };
     const ok = await run(body, 'ok');
     assert.deepStrictEqual([ok.t.state, ok.t.result], ['done', { issue: 5, kind: 'task' }]);
-    assert.deepStrictEqual(ok.ops, (await run(body.replace(/<!--.*-->\n/, ''), 'ok')).ops);
+    assert.deepStrictEqual(ok.ops, (await run(bodyWith(''), 'ok')).ops);
     assert.strictEqual((await run(body, 'block')).t.state, 'read');
 });

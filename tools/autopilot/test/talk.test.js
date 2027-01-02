@@ -36,6 +36,13 @@ test('めやす: 読めなかったもの・人間が行き先を選んだもの
     assert.equal(T.waitingCount([failed, picked, talk({ id: 'a' })]), 1);
 });
 
+test('置き場の表: 話したこと 1 件の欄が、docs/autopilot/talk.md の「だれが書き・だれが読み・いつ変わるか」に全部ある', () => {
+    const doc = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'docs', 'autopilot', 'talk.md'), 'utf8');
+    const rows = doc.split('\n| 欄 |')[1].split('\n\n')[0].split('\n').slice(2);
+    const named = new Set(rows.flatMap((r) => [...r.split('|')[1].matchAll(/`(\w+)`/g)].map((m) => m[1])));
+    assert.deepEqual(Object.keys(talk()).filter((k) => !named.has(k)), []);
+});
+
 test('様子: ちょうどの時刻はまだ過ぎていない。過ぎたら late。返事が来れば read に戻る（D9・D15）', () => {
     const t = talk();
     assert.equal(T.talkPhase(t, 10 * MIN), 'reading');
