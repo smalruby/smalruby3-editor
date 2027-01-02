@@ -173,6 +173,8 @@ function answerLines(a) {
     const wrong = Object.entries(a.form.rows).map(([id, r]) => `${id} は違う: ${r.words.trim()}`);
     const free = a.form.free.trim();
     if (a.page.kind === 'failed' && !free) return ['合格しなかったので、もう一度試してもらう'];
+    // 公開しないことのページには、「違う」を付ける項目が無い
+    if (a.page.kind === 'private') return [...choices, ...(free ? [`ほかに: ${free}`] : [])];
     return [...(wrong.length || free ? wrong : ['違う所は無し']), ...choices, ...(free ? [`ほかに: ${free}${a.next === 'agree' ? '（合意して、次へ）' : ''}`] : [])];
 }
 

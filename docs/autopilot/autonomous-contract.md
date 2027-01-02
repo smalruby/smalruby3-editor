@@ -413,7 +413,7 @@ PR の base が `topic/...` の Issue（EPIC の sub-issue）では、daemon が
 ### 2.7 設計の job の結果（`phase:"design"`・#6126）
 
 モニターの［設計を頼む］で動く `autopilot-design`（`AUTOPILOT_ISSUE=0`）は、`signal:"done"` のとき `design` を必ず書く
-（`contract.js` が `design-check.js` の `designResultErrors` で形を、daemon が `designDraftProblems` で中身を見る）。GitHub には何も書かない。
+（`contract.js` が `design-check.js` の `designResultErrors` で形を、daemon が `designDraftProblems` で中身を見る）。worker は GitHub には何も書かない（検証に合格したあとの 1 回だけ、daemon が書く）。
 
 | key | 型 | 説明 |
 |---|---|---|
@@ -440,6 +440,15 @@ PR の base が `topic/...` の Issue（EPIC の sub-issue）では、daemon が
 | `design.epic` | number | 場面を書く worker では省く（番号を教えていない） |
 | `design.step` | `"spec"`\|`"scenes"`\|`"proto"`\|`"fix"` | いまの区切り（`AUTOPILOT_DESIGN_STEP`）。違えば捨てる |
 | `design.work` | object | 空でよい。欄は `decided`・`openAnswers`・`again`・`changes`・`questions`・`summary`・`more`・`memo`（`scenes` は `more`・`memo` だけ）。中身は手順書 `autopilot-design.md` の「手順（verify）」、検査は `design-verify.js` の `verifyWork` |
+
+渡す段（`AUTOPILOT_DESIGN_STAGE=handoff`・#6136）では、`design.step` は `"check"`、`design.work` は次の欄（検査は `design-handoff.js` の `handoffWork`。くわしくは手順書の「手順（handoff）」）。
+「渡してよい」と書く欄は無い。
+
+| key | 型 | 説明 |
+|---|---|---|
+| `work.compared` / `work.apart` | object[] / number[] | 進行中の EPIC ごとに `{epic, touch, result}` か、触る所の無い番号。材料の `handoff.others` の全部がどちらかに無ければ差し戻す |
+| `work.hits` | object[]（30 まで） | 公開しないことに当たりそうな言葉。`{word, where, kind, say}` |
+| `work.changes` / `questions` / `summary` | | ほかの設計との食い違い。形は `verify` と同じ |
 
 ファイル（`tmp/design-verify/`）は結果に入れない。daemon が取りこむ。**「合格した」と書く欄は無い**（daemon が流した結果だけで決める）。
 

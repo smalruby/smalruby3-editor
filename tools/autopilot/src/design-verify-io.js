@@ -37,6 +37,9 @@ function write(dir, name, text) {
     fs.writeFileSync(path.join(dir, name), text, { mode: 0o600 });
 }
 
+/** 検証で使った「## ストーリー」の節。EPIC の本文にも、同じものを書く */
+const readStory = (env, epic) => read(verifyDir(env, epic), 'story.md') || '';
+
 const bodyOf = (rec, dir) => verifyBody(agreedOf(rec.answers), rec.verify.decided, read(dir, 'story.md') || '');
 
 /** worktree に、その区切りで見せるものだけを置く */
@@ -127,4 +130,4 @@ async function runVerify(env, rec, deps = {}, shouldStop = undefined) {
     } catch (e) { return { ok: false, problems: [`検証の道具が最後まで動かなかった: ${e.message}`] }; }
 }
 
-module.exports = { WORK_DIR, giveFiles, takeFiles, verifyMaterial, sceneMaterial, sceneDeny, runVerify, removeVerifyFiles };
+module.exports = { WORK_DIR, giveFiles, takeFiles, verifyMaterial, sceneMaterial, sceneDeny, runVerify, removeVerifyFiles, readStory };

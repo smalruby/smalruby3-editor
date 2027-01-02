@@ -130,7 +130,7 @@ test('見え方: 4 つの段の済み・いま・先と、番の言葉（G4）',
     const verify = designView({ ...started(), stage: 'verify' }, { now: 250, staleMs: 1000, running: true });
     assert.deepStrictEqual(verify.stages.map((s) => s.state), ['done', 'done', 'now', 'todo']);
     const done = designView({ ...started(), stage: 'handoff', turn: 'done' }, { now: 250, staleMs: 1000 });
-    assert.deepStrictEqual([done.who, done.stages.every((s) => s.state === 'done')], ['渡した', true]);
+    assert.deepStrictEqual([done.who, done.stages.map((s) => s.state)], ['渡した', ['done', 'done', 'done', 'now']]);
     assert.strictEqual(DESIGN_STAGES.length, 4);
 });
 

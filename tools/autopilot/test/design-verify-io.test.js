@@ -27,6 +27,8 @@ function setup(worker, rec = F.atVerify()) {
     const cfg = { repo: 'o/r', now: () => (now += 10), settings: {} };
     const state = { board: { items: [{ issue: 5, title: '題', kind: 'EPIC', labels: [], status: 'Backlog' }] }, running: new Map(), designs: { 5: rec } };
     const deps = {
+        // 渡す段は design-handoff-io.test.js。ここでは、EPIC を読めずにその手前で待つ
+        readToken: async () => 't', getIssueMeta: async () => { throw new Error('読まない'); },
         env, checkTrust: async () => 'ok', pickSlot: () => true, alignToDevelop: async () => {},
         runDetachedWorker: async (p) => {
             const cwd = tmp('design-cwd-');
@@ -53,7 +55,7 @@ test('合意から、仕様書・場面・試作を別々の worker が書き、
     await idle(s);
     const rec = s.state.designs[5];
     assert.deepStrictEqual(s.calls.map((c) => c.step), ['spec', 'scenes', 'proto']);
-    assert.deepStrictEqual([rec.stage, rec.turn, rec.verify.result.scenes, rec.verify.result.found], ['handoff', 'human', 2, 2], JSON.stringify(rec.verify.last));
+    assert.deepStrictEqual([rec.stage, rec.turn, rec.verify.result.scenes, rec.verify.result.found], ['handoff', 'ai', 2, 2], JSON.stringify(rec.verify.last));
     assert.match(rec.verify.result.section, /## 試作での検証[\s\S]*<!-- epic-verify/);
     assert.strictEqual(s.calls[0].env.AUTOPILOT_DESIGN_STAGE, 'verify');
 });

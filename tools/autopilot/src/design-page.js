@@ -14,7 +14,7 @@ const { escapeHtml } = require('./frame-page');
 const { embedTemplateData } = require('./current-status');
 const { designRows, designLacks, answerNext, mergeDesignPatch } = require('./design-answer');
 
-const TITLES = { story: 'ストーリー', criteria: '見本と受け入れ基準', changes: '検証で変わる所', failed: '検証に合格しませんでした' };
+const TITLES = { story: 'ストーリー', criteria: '見本と受け入れ基準', changes: '検証で変わる所', failed: '検証に合格しませんでした', private: '公開しないことかもしれない言葉' };
 const DATA_TOKEN = '__DESIGN_PAGE_DATA__';
 
 // 色の値は monitor.js のトークンと同じ（design-page.test.js が見張る）
@@ -179,7 +179,7 @@ function renderDesignPage({ page, form, theme, repo }) {
         + q.options.map((o, i) => option(q, i, `${t(o)}${i === q.recommend ? ' <span class="rec">おすすめ</span>' : ''}`)).join('')
         + option(q, 'other', 'どれでもない（言葉で書く）')
         + `<textarea data-other="${q.id}" aria-label="${q.id} は、どうしたいか" placeholder="どうしたいか" hidden></textarea></fieldset>`;
-    const body = `<h1>${TITLES[page.kind || page.stage]}（相談のページ）</h1>${page.kind === 'failed' ? '' : '<p class="small">違うものだけ押し、言葉で足してください。</p>'}<p class="sum">${t(page.summary)}</p>`
+    const body = `<h1>${TITLES[page.kind || page.stage]}（相談のページ）</h1>${page.kind === 'failed' ? '' : `<p class="small">${page.kind === 'private' ? '言葉ごとに選んでください。' : '違うものだけ押し、言葉で足してください。'}</p>`}<p class="sum">${t(page.summary)}</p>`
         + (page.failed ? `<ul class="fails">${page.failed.map((f) => `<li>${t(f)}</li>`).join('')}</ul>` : '')
         + (page.noSample && !(page.samples || []).length ? `<p class="small sum">見本は無し: ${t(page.noSample)}</p>` : '')
         + (page.samples || []).map(sample).join('') + page.items.map((x) => row(x, detail(x))).join('') + (page.decided || []).map((x) => row(x, `<p class="small">AI が決めたこと</p>${earlier(x)}`)).join('')

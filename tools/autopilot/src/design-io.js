@@ -3,7 +3,7 @@
  * design-io.js — モニターから頼む設計（design.js）の記録・worker・口（#6126・EPIC #6012）。
  *
  * 記録は EPIC ごとに `<状態の置き場>/design/<EPIC>.json`。git に入らず、daemon を起動し直しても残り、EPIC が閉じたら消す。
- * GitHub には何も書かない（渡すまで EPIC の本文を書かない・D8。会話の設計の印 `epic-turn` にも触らない）。
+ * GitHub に書くのは、検証に合格したあとの 1 回だけ（D8。書くのは design-handoff-io.js）。会話の設計の印 `epic-turn` には触らない。
  * worker は Issue のフェーズではないので、Project の AI Status の選択肢は要らない。段の移り方は design.js の `designStep` だけが決める。
  */
 const fs = require('fs');
@@ -18,6 +18,7 @@ const { renderDesignPage } = require('./design-page');
 const { cleanDesignPatch, emptyForm, answersForWorker } = require('./design-answer');
 const { designStep, designView, designOwner, designNext, designHolds, normalizeDesignRecord } = require('./design');
 const { WORK_DIR, giveFiles, takeFiles, verifyMaterial, sceneMaterial, sceneDeny, runVerify, removeVerifyFiles } = require('./design-verify-io');
+const { readForCheck, writeHandoff } = require('./design-handoff-io');
 const project = require('./project');
 
 const DESIGN_PHASE = 'design';
@@ -92,10 +93,11 @@ function workOf(rec) {
 const readsIssue = (rec) => !(rec.stage === 'verify' && rec.verify && ['run', 'scenes'].includes(rec.verify.step));
 
 /** その段・その区切りの worker を 1 回走らせる。書いたものは、止まったときも取りこむ */
-async function runWorker(ctx, rec, mine) {
+async function runWorker(ctx, rec, mine, handoff) {
     const { cfg, state, log, deps = {} } = ctx;
     const { epic, run, stage } = rec;
-    const step = stage === 'verify' ? rec.verify.step : null;
+    const verifying = stage === 'verify';
+    const step = verifying ? rec.verify.step : handoff ? 'check' : null;
     const scenes = step === 'scenes';
     const key = scenes ? SCENES_KEY : `design-${epic}`;
     const file = path.join('tmp', `autopilot-${key}.json`);
@@ -116,15 +118,38 @@ async function runWorker(ctx, rec, mine) {
             await (deps.alignToDevelop || alignToDevelop)(cwd, scenes ? 'design scenes' : `design #${epic}`, log, deps);
             fs.mkdirSync(path.join(cwd, 'tmp'), { recursive: true });
             // 検証の段でなければ、前の回の残りだけを消す
-            if (step) giveFiles(deps.env, rec, cwd);
+            if (verifying) giveFiles(deps.env, rec, cwd);
             else fs.rmSync(path.join(cwd, WORK_DIR), { recursive: true, force: true });
-            fs.writeFileSync(path.join(cwd, file), JSON.stringify(scenes ? sceneMaterial(rec) : workOf(rec), null, 2), { mode: 0o600 });
+            fs.writeFileSync(path.join(cwd, file), JSON.stringify(scenes ? sceneMaterial(rec) : { ...workOf(rec), ...(handoff ? { handoff } : {}) }, null, 2), { mode: 0o600 });
         },
     }, deps).finally(() => { if (at) fs.rmSync(path.join(at, file), { force: true }); });
-    if (!step || !at) return { ...r, step };
+    if (!verifying || !at) return { ...r, step };
     // 閉じた・頼み直したあとの分は、置き場に戻さずに消す
     if (!mine()) { fs.rmSync(path.join(at, WORK_DIR), { recursive: true, force: true }); return { ...r, step }; }
     return { ...r, step, ...takeFiles(deps.env, rec, at) };
+}
+
+/** GitHub に書く番か。worker を使わない */
+const isWrite = (rec) => rec.stage === 'handoff' && Boolean(rec.handoff) && rec.handoff.step === 'write';
+const OUTSIDE = '外の人が書いた文があるため、コンテナの AI では設計を始められません。理由は Issue のコメントにあります';
+
+/** autopilot に渡す（渡す段の write）。書けなければ、間をあけて自分で書き直す（D9・D40） */
+async function runWrite(ctx, rec, mine, trust) {
+    const { cfg, state, log, deps = {} } = ctx;
+    const { epic, run } = rec;
+    if (!apply(ctx, epic, { type: 'start' }).ok) return;
+    let r;
+    try {
+        r = trust === 'unavailable' ? { error: 'GitHub で、だれが書いた文かを確かめられませんでした' } : trust !== 'ok' ? { bad: OUTSIDE }
+            : await writeHandoff(ctx, state.designs[epic], { mine, sending: () => apply(ctx, epic, { type: 'sending', run }) });
+    } catch (e) { r = { error: sanitizeForSurface(e.message, 300) }; }
+    if (!r || !mine()) { log(`design: #${epic} を渡すのをやめた（閉じたか、もう一度頼まれた）`); return; }
+    if (r.over) { closeDesigns(ctx, [epic], r.over); return; }
+    apply(ctx, epic, { type: 'wrote', run, ...r });
+    log(`design: #${epic} ${r.done ? 'を autopilot に渡した' : r.moved ? 'の本文が変わったか時間がたったので、確かめ直す' : `に書けない: ${r.bad || r.error}`}`);
+    const { nextAt } = state.designs[epic].handoff;
+    // 巡回を待たずに、決めた間で書き直す。起動し直したときは、巡回が拾う
+    if (r.error && nextAt) (deps.later || ((f, ms) => setTimeout(f, ms).unref()))(() => startNextDesign(ctx), nextAt - cfg.now());
 }
 
 /** 1 回分を走らせ、結果を状態の機械に通す */
@@ -136,10 +161,18 @@ async function runOne(ctx, rec) {
     const fail = (reason, final) => apply(ctx, epic, { type: 'fail', run, reason: sanitizeForSurface(String(reason || '理由は分かりません'), 300), final });
     try {
         const trust = deps.checkTrust && readsIssue(rec) ? await deps.checkTrust({ ...(itemOf(state, epic) || {}), issue: epic, phase: DESIGN_PHASE }) : 'ok';
+        if (isWrite(rec)) { if (mine()) await runWrite(ctx, rec, mine, trust); return true; }
         // 確かめられなかった回は数えない。次の巡回でもう一度
         if (trust === 'unavailable') return false;
         if (!mine()) return true; // 確かめているあいだに閉じた・頼み直した
-        if (trust !== 'ok') { fail('外の人が書いた文があるため、コンテナの AI では設計を始められません。理由は Issue のコメントにあります', true); return true; }
+        if (trust !== 'ok') { fail(OUTSIDE, true); return true; }
+        let check = null;
+        if (stage === 'handoff') {
+            // 読めなかった回は数えない（GitHub が落ちているあいだに、3 回を使い切らない）
+            try { check = await readForCheck(ctx, rec); } catch (e) { log(`design: #${epic} を読めない: ${sanitizeForSurface(e.message)}`); return false; }
+            if (!mine()) return true;
+            if (check.over) { closeDesigns(ctx, [epic], check.over); return true; }
+        }
         if (!apply(ctx, epic, { type: 'start' }).ok) return true;
         log(`design: #${epic} の ${stage}${stage === 'verify' ? `（${rec.verify.step}）` : ''} を始める（回 ${run}）`);
         if (stage === 'verify' && rec.verify.step === 'run') {
@@ -147,13 +180,14 @@ async function runOne(ctx, rec) {
             if (mine()) apply(ctx, epic, { type: 'ran', run, outcome });
             return true;
         }
-        const r = await runWorker(ctx, rec, mine);
+        const r = await runWorker(ctx, rec, mine, check && check.material);
         if (!mine()) { log(`design: #${epic} の回 ${run} は、もう使わない（閉じたか、もう一度頼まれた）`); return true; }
         if (!r.ok) { fail(r.reason); return true; }
         const { signal, design, reason, error } = r.result;
         if (signal === 'hitl') fail(reason, true); // 秘密を出すよう頼む文を見つけた など。くり返しても同じ
         else if (signal !== 'done' || !design) fail(error || 'worker が結果を返さなかった');
         else if (r.step !== 'scenes' && design.epic !== epic) fail('ほかの EPIC の案が返った');
+        else if (check) { if (design.step === 'check') apply(ctx, epic, { type: 'checked', run: design.run, work: design.work, story: check.story, others: check.others, base: check.base }); }
         else if (r.step) apply(ctx, epic, { type: 'work', run: design.run, step: design.step, work: design.work, files: r.files, fileProblems: r.problems });
         else apply(ctx, epic, { type: 'result', run: design.run, stage, draft: design.draft });
         // 回の番号が違う案は上で捨てられる。この回の案は来なかったので、失敗として次へ進める
@@ -171,11 +205,11 @@ async function runOne(ctx, rec) {
  * @returns {boolean} 始めたか
  */
 function startNextDesign(ctx) {
-    const { state, log, deps = {} } = ctx;
-    if (state.paused || state.designBusy) return false;
-    const rec = designNext(records(state).filter((r) => !isHostOnlyItem(itemOf(state, r.epic))));
+    const { cfg, state, log, deps = {} } = ctx;
+    if (state.paused || state.designBusy || !records(state).length) return false;
+    const rec = designNext(records(state).filter((r) => !isHostOnlyItem(itemOf(state, r.epic))), cfg.now());
     if (!rec) return false;
-    if (deps.pickSlot && !deps.pickSlot({ issue: `design-${rec.epic}`, weight: 'light' })) return false;
+    if (!isWrite(rec) && deps.pickSlot && !deps.pickSlot({ issue: `design-${rec.epic}`, weight: 'light' })) return false;
     state.designBusy = rec.epic;
     if (!state.designJobs) state.designJobs = new Set();
     const job = runOne(ctx, rec).catch((e) => { log(`design: ${e.message}`); return false; }).then((went) => {
@@ -208,11 +242,15 @@ async function askDesign(ctx, body) {
     if (state.running && state.running.has(issue)) return no('AI がこの EPIC で作業中です。済んでから頼んでください');
     const meta = await (deps.getIssueMeta || project.getIssueMeta)(cfg.repo, issue, await (deps.readToken || project.readToken)());
     if (String(meta.state).toUpperCase() === 'CLOSED') return no('この EPIC は閉じています');
-    if (hasAgreementLine(meta.body)) return no('この EPIC は、もう合意ずみです（本文に「合意:」の行があります）');
     const rec = (state.designs || {})[issue] || null;
-    const owner = rec ? null : designOwner(it);
+    const open = Boolean(rec) && rec.turn !== 'done';
+    // 渡す途中で書けなくなったものは、自分の書いた合意の行が本文にあることがある
+    if (hasAgreementLine(meta.body) && !(open && rec.handoff && rec.handoff.sent)) return no('この EPIC は、もう合意ずみです（本文に「合意:」の行があります）');
+    const owner = open ? null : designOwner(it);
     if (owner && body.seen !== owner.text) return no('ほかで設計が進んでいます', { code: 'owner', owner: owner.text });
-    const stale = Boolean(rec) && viewOf(cfg, state, rec).stale;
+    // 渡したあとで合意の行が消えた EPIC。前の設計の仕様書・試作を、新しい設計に混ぜない
+    if (rec && !open) closeDesigns(ctx, [issue], '新しく頼み直した');
+    const stale = open && viewOf(cfg, state, rec).stale;
     const r = apply(ctx, issue, { type: 'ask', epic: issue, title: it.title, stale, firstRun: firstRunAt(cfg.now()) });
     if (!r.ok) return no(r.why);
     startNextDesign(ctx);
@@ -296,11 +334,15 @@ function closeDesigns(ctx, epics, why) {
     }
 }
 
-/** 板を読み直したあとに呼ぶ。終わった EPIC と、会話の設計で合意の行が書かれた EPIC の記録を消し、見え方を載せる */
+/** 板を読み直したあとに呼ぶ。終わった EPIC と、会話の設計で合意の行が書かれた EPIC の記録を消し、見え方を載せる。
+ * 渡した設計の答えは、EPIC が終わるまで残す。渡す途中で自分が書いた合意の行（sent）では消さない */
 function reconcileDesigns(ctx) {
     const { cfg, state } = ctx;
-    const over = records(state).filter((r) => r.turn !== 'done').map((r) => itemOf(state, r.epic)).filter((it) => it && (it.agreed === true || ['Close', 'Done'].includes(it.status)));
-    closeDesigns(ctx, over.map((it) => it.issue), '閉じたか、合意の行が書かれた');
+    const over = records(state).filter((r) => {
+        const it = itemOf(state, r.epic);
+        return it && (['Close', 'Done'].includes(it.status) || (it.agreed === true && r.turn !== 'done' && !(r.handoff && r.handoff.sent)));
+    });
+    closeDesigns(ctx, over.map((r) => r.epic), '閉じたか、合意の行が書かれた');
     attachDesigns(cfg, state);
 }
 

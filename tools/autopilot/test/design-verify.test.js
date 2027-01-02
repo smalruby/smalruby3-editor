@@ -26,7 +26,7 @@ test('仕様書 → 場面 → 試作 → 流す、を 1 つずつ区切って�
     assert.deepStrictEqual([rec.stage, rec.draft, rec.verify.result.scenes], ['handoff', null, 4]);
     const v = designView(rec, { now: 1, staleMs: 1e9 });
     assert.match(v.note, /検証が全部合格しました（場面 4 \/ 4・わざと入れたまちがい 2 \/ 2）/);
-    assert.match(v.note, /まだモニターから始められません/);
+    assert.match(v.note, /自動で渡します/);
 });
 
 test('合格は epic-verify の結果だけで決める。worker が「合格した」と返しても、流す前に渡すへは進まない（G7）', () => {

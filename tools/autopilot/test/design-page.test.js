@@ -79,3 +79,10 @@ test('合格しなかったページ: 合わなかった所を並べ、何も書
     assert.doesNotMatch(h, /違うものだけ押し/);
     assert.match(scriptOf(h), /"kind":"failed"/);
 });
+
+test('公開しないことのページには、「違う」を押す案内も項目も出さず、言葉ごとの選びだけを出す（#6136・D39）', () => {
+    const page = { stage: 'handoff', kind: 'private', summary: 'まとめ', items: [], hits: [], questions: [{ id: 'Q1', text: '「あ」を書いてよいですか', earlier: '無かった（探した言葉: あ）', options: ['「い」に言い換える', 'この言葉は出してよい'], recommend: 0 }] };
+    const h = renderDesignPage({ page, form: { run: 1, rev: 0, rows: {}, choices: {}, free: '', next: 'again' }, repo: 'o/r' });
+    assert.match(h, /公開しないことかもしれない言葉（相談のページ）[\s\S]*言葉ごとに選んでください[\s\S]*この言葉は出してよい/);
+    assert.doesNotMatch(h, /違うものだけ押し|data-wrong="/);
+});
