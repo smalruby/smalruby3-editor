@@ -12,6 +12,7 @@
 import JSZip from 'jszip';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { defineMessages } from 'react-intl';
+import { answerMessage } from '../components/lesson-answer/answer-messages.js';
 import classroomAPI from '../lib/classroom-api.js';
 import {
     ASSIGNMENT_IMAGE_CONTENT_TYPES,
@@ -50,6 +51,7 @@ import {
 } from '../lib/classroom-standard-assignments.js';
 import { standardLessonsText, standardTextMessages } from '../lib/classroom-standard-messages.js';
 import { putLessonProgramInProject } from '../lib/lessons/answer-problems/lesson-program.js';
+import { isSaveStopped } from '../lib/lessons/answer-problems/lesson-save-stop.js';
 import { COURSES, findCourse } from '../lib/lessons/courses.js';
 import translateError from './classroom-error-utils.js';
 import useStandardSource from './use-standard-source.js';
@@ -731,6 +733,10 @@ const useTeacherAssignment = ({
             if (starterMode === 'new') {
                 if (starterSource?.source === 'file') {
                     starterData = starterSource.blob;
+                } else if (isSaveStopped()) {
+                    // 通し練習で時間を計っているあいだは、いまの作品をひな形にしない
+                    showError(intl.formatMessage(answerMessage('practice.saveStopped')));
+                    return;
                 } else {
                     try {
                         // 答えを書く問題のレッスンのあいだは、見えているプログラムを作品に入れてから

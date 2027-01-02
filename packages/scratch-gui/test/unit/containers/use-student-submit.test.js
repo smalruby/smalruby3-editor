@@ -5,7 +5,8 @@
  */
 import { act, renderHook } from '@testing-library/react';
 import useStudentSubmit from '../../../src/containers/use-student-submit.js';
-import { setSubmittedWorkMark } from '../../../src/reducers/classroom.js';
+import { setSaveStopped } from '../../../src/lib/lessons/answer-problems/lesson-save-stop';
+import { closeClassroomModal, setSubmittedWorkMark } from '../../../src/reducers/classroom.js';
 import { setProjectUnchanged } from '../../../src/reducers/project-changed.js';
 
 const mockWorkMark = jest.fn();
@@ -599,4 +600,21 @@ describe('useStudentSubmit — the session is gone (#5374)', () => {
         expect(hookDeps.showSessionExpiredError).toHaveBeenCalledTimes(1);
         expect(hookDeps.setPhase).toHaveBeenLastCalledWith('student-join');
     });
+});
+
+// 通し練習で時間を計っているあいだ（提出した作品に、選んでいない空欄の正しい答えが入る）
+test('保存と提出を止めているあいだは、送らずに、わけを知らせて窓を閉じる', async () => {
+    const targetCodeToBlocks = jest.fn();
+    const hook = setup([target('t0', 'Stage')], { targetCodeToBlocks });
+    setSaveStopped(true);
+    try {
+        await act(() => hook.result.current.handleConfirmSubmit());
+    } finally {
+        setSaveStopped(false);
+    }
+    expect(targetCodeToBlocks).not.toHaveBeenCalled();
+    expect(hookDeps.vm.saveProjectSb3).not.toHaveBeenCalled();
+    const actions = hookDeps.dispatch.mock.calls.map(([action]) => action);
+    expect(actions).toContainEqual(expect.objectContaining({ alertId: 'lessonSaveStopped' }));
+    expect(actions).toContainEqual(closeClassroomModal());
 });

@@ -51,6 +51,7 @@ const LessonGoalWatcher = ({
     lastAssignmentChallengeId = null,
     justCompletedId,
     justCompletedNew = false,
+    justCompletedWith = [],
     lesson = null,
     onCompleted,
     onDismiss,
@@ -198,7 +199,11 @@ const LessonGoalWatcher = ({
     // この「できた」ではじめて課題クリアになったときだけ「課題クリア！」（段 1 の「レッスン n ぜんぶできた！」
     // より優先・1 回だけ）。課題クリアのあとにできたものはふつうの「できた！」に戻る
     const assignmentCleared =
-        toastShown && Boolean(challenge) && isAssignmentJustCleared(lesson, progress, challenge.id, justCompletedNew);
+        toastShown &&
+        Boolean(challenge) &&
+        [...justCompletedWith, { id: challenge.id, isNew: justCompletedNew }].some(({ id, isNew }) =>
+            isAssignmentJustCleared(lesson, progress, id, isNew),
+        );
     // 答えを書く問題は、画面の中で結果と次の行き先を見せる（components/lesson-answer/）。「できた！」は重ねず、
     // 課題クリアだけを知らせる
     const toldByScreen = toastShown && Boolean(challenge && challenge.answerProblem) && !assignmentCleared;
@@ -290,6 +295,10 @@ LessonGoalWatcher.propTypes = {
     justCompletedId: PropTypes.string,
     // 「できた！」のチャレンジが、この「できた」ではじめて記録に入ったか
     justCompletedNew: PropTypes.bool,
+    // 一度にできた、ほかのチャレンジ（reducers/lesson-mode.js の justCompletedWith）
+    justCompletedWith: PropTypes.arrayOf(
+        PropTypes.shape({ id: PropTypes.string.isRequired, isNew: PropTypes.bool.isRequired }),
+    ),
     // 参加している課題のレッスンの設定（assignment-progress.js）。無ければ null
     lesson: PropTypes.shape({
         challengeIds: PropTypes.arrayOf(PropTypes.string).isRequired,
@@ -331,6 +340,7 @@ const mapStateToProps = (state) => ({
     lastAssignmentChallengeId: state.scratchGui.lessonMode.lastAssignmentChallengeId || null,
     justCompletedId: state.scratchGui.lessonMode.justCompletedId,
     justCompletedNew: Boolean(state.scratchGui.lessonMode.justCompletedNew),
+    justCompletedWith: state.scratchGui.lessonMode.justCompletedWith,
     lesson: selectStudentLesson(state),
     progress: state.scratchGui.lessonMode.progress,
     role: state.scratchGui.lessonMode.role || null,

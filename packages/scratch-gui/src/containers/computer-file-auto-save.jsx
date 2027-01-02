@@ -12,6 +12,7 @@ import { connect, useStore } from 'react-redux';
 import { ComputerFileAutoSaver } from '../lib/computer-file-autosave';
 import { COMPUTER_FILE_ALERT_IDS, notifyComputerFile } from '../lib/computer-file-prompts';
 import intlShape from '../lib/intlShape.js';
+import { isSaveStopped, onSaveResumed } from '../lib/lessons/answer-problems/lesson-save-stop';
 import log from '../lib/log';
 import RubyToBlocksConverterHOC from '../lib/ruby-to-blocks-converter-hoc.jsx';
 import {
@@ -33,6 +34,8 @@ const ComputerFileAutoSave = ({ intl, targetCodeToBlocks, vm }) => {
         if (!vm) return () => {};
         const controller = attachSaveTarget(vm, store);
         const save = async ({ generation }) => {
+            // 通し練習で時間を計っているあいだは、黙って見送る。終わったら、下の onSaveResumed がまた待ち始める
+            if (isSaveStopped()) return { written: false, reason: 'lesson' };
             try {
                 const converter = await latest.current.targetCodeToBlocks(latest.current.intl, { silent: true });
                 // Ruby・日本語に誤りがある: 画面を出さずに見送り、「変更あり」を残す（F2）
@@ -58,8 +61,12 @@ const ComputerFileAutoSave = ({ intl, targetCodeToBlocks, vm }) => {
         };
         const saver = new ComputerFileAutoSaver({ controller, save, notify });
         saver.start();
+        const stopWaiting = onSaveResumed(() => {
+            if (controller.dirtyCount() > 0) saver.handleChange();
+        });
 
         const saveBeforeReplace = () => {
+            if (isSaveStopped()) return null;
             if (controller.isLoadingProject() || !controller.hasComputerFile() || controller.dirtyCount() === 0) {
                 return null;
             }
@@ -89,6 +96,7 @@ const ComputerFileAutoSave = ({ intl, targetCodeToBlocks, vm }) => {
         const unregister = registerSaveBeforeReplace(vm, saveBeforeReplace);
         return () => {
             unregister();
+            stopWaiting();
             saver.stop();
         };
     }, [vm, store]);

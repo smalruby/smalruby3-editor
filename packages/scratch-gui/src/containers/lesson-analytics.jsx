@@ -28,6 +28,7 @@ const LessonAnalytics = ({
     hintVisible = false,
     hintIndex = 0,
     justCompletedId = null,
+    completedWith = null,
     mostlyDoneCourseId = null,
     libraryVisible = false,
     libraryFocus = false,
@@ -48,6 +49,7 @@ const LessonAnalytics = ({
             hintVisible,
             hintIndex,
             justCompletedId,
+            completedWith,
             mostlyDoneCourseId,
             libraryVisible,
             libraryFocus,
@@ -71,6 +73,7 @@ const LessonAnalytics = ({
         hintVisible,
         hintIndex,
         justCompletedId,
+        completedWith,
         mostlyDoneCourseId,
         libraryVisible,
         libraryFocus,
@@ -83,6 +86,8 @@ const LessonAnalytics = ({
 
 LessonAnalytics.propTypes = {
     challengeId: PropTypes.string,
+    // justCompletedId と一度にできた、ほかのチャレンジの id（空白でつなぐ）
+    completedWith: PropTypes.string,
     courseId: PropTypes.string,
     fromAssignment: PropTypes.bool,
     hintIndex: PropTypes.number,

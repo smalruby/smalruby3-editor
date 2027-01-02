@@ -1909,6 +1909,9 @@ const RubyTab = (props) => {
         // `lessonToRun` (lib/lessons/answer-problems/lesson-program.js) runs its program instead of the program
         // of the project, started over if it runs already; the editor keeps the text of the lesson.
         async (lineNumber, { greenFlag = false, lessonToRun = null } = {}) => {
+            // While the time of a practice is measured, nothing runs from any button, key or line
+            const shownProgram = getLessonProgram();
+            if (shownProgram && shownProgram.stopsRunning) return;
             const greenFlagRun = greenFlagRunRef.current;
             const isStartedOver = () => Boolean(greenFlag || lessonToRun) && greenFlagRunRef.current !== greenFlagRun;
             // A run of the Japanese tab keeps the Japanese mode. PROJECT_RUN_START does not tell it when
@@ -2527,7 +2530,7 @@ const RubyTab = (props) => {
         else if (shownLesson && shownLesson.canRun) shownLesson.onRun();
     }, []);
     const lessonWords = (key, params) => intl.formatMessage(answerMessage(key), params);
-    const lessonNote = lesson && lessonWords(lesson.blanks ? 'blankOnly' : 'readOnly');
+    const lessonNote = lesson && lessonWords(lesson.blanks && !lesson.isLocked ? 'blankOnly' : 'readOnly');
     const lessonToolbar = lesson && {
         canRun: lesson.canRun,
         hasProgram: lesson.hasProgram,
@@ -2629,6 +2632,8 @@ const RubyTab = (props) => {
     // In the Japanese mode it runs the Japanese program as well, on any tab (Issues #2552, #2858).
     useEffect(() => {
         const handleProjectStart = () => {
+            const shownProgram = getLessonProgram();
+            if (shownProgram && shownProgram.stopsRunning) return;
             greenFlagRunRef.current += 1;
             const state = { dnclMode: dnclModeRef.current, activeTabIndex: activeTabIndexRef.current };
             const run = japaneseGreenFlagRun(state);

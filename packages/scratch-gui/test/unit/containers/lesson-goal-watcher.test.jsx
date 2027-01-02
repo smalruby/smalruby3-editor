@@ -704,6 +704,29 @@ describe('LessonGoalWatcher', () => {
             expect(getByTestId('lesson-completed-toast')).toHaveAttribute('data-assignment-cleared', 'true');
             expect(onDismiss).not.toHaveBeenCalled();
         });
+
+        // 通し練習を計って解くと、1 回分が一度にできる。開いている問だけ、前にできていることがある
+        test.each([
+            [true, 'true'],
+            [false, null],
+        ])('an assignment cleared by another challenge done at once (new: %s)', (isNew, cleared) => {
+            const challenges = { 'answer-challenge': doneRecord, 'drag-challenge': doneRecord };
+            const { queryByTestId } = answerWatcher({
+                justCompletedNew: false,
+                justCompletedWith: [{ id: 'drag-challenge', isNew }],
+                progress: { version: 1, challenges },
+                lesson: {
+                    courseId: 'c',
+                    challengeIds: ['answer-challenge', 'drag-challenge'],
+                    requiredChallengeIds: [],
+                    completion: { type: 'all' },
+                    submitWork: false,
+                    scoring: null,
+                },
+            });
+            const toast = queryByTestId('lesson-completed-toast');
+            expect(toast && toast.getAttribute('data-assignment-cleared')).toBe(cleared);
+        });
     });
 
     test('tells which phrases are done and that the student ran it in vain (#5858)', () => {

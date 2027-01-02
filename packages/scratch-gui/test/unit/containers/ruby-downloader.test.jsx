@@ -3,6 +3,7 @@ import React from 'react';
 import { Provider } from 'react-redux';
 import configureStore from 'redux-mock-store';
 import RubyDownloader from '../../../src/containers/ruby-downloader';
+import { setSaveStopped } from '../../../src/lib/lessons/answer-problems/lesson-save-stop';
 import _RubyGenerator from '../../../src/lib/ruby-generator';
 import { targetCodeToBlocks as _targetCodeToBlocks } from '../../../src/lib/ruby-to-blocks-converter';
 
@@ -89,6 +90,30 @@ describe('RubyDownloader Container', () => {
         await waitFor(() => {
             expect(onSaveError).toHaveBeenCalledWith(error);
         });
+    });
+
+    // 通し練習で時間を計っているあいだ（保存した作品を開くと、答えが分かる）
+    test('saves nothing and tells why while saving is stopped in a lesson', async () => {
+        window.showSaveFilePicker = jest.fn();
+        const onSaveFinished = jest.fn();
+        const { getByText } = render(
+            <Provider store={store}>
+                <RubyDownloader onSaveFinished={onSaveFinished}>
+                    {(className, downloadProject) => <button onClick={downloadProject}>Download</button>}
+                </RubyDownloader>
+            </Provider>,
+        );
+        setSaveStopped(true);
+        try {
+            fireEvent.click(getByText('Download'));
+            await waitFor(() =>
+                expect(store.getActions()).toContainEqual(expect.objectContaining({ alertId: 'lessonSaveStopped' })),
+            );
+        } finally {
+            setSaveStopped(false);
+        }
+        expect(window.showSaveFilePicker).not.toHaveBeenCalled();
+        expect(onSaveFinished).not.toHaveBeenCalled();
     });
 
     describe('block conversion validation before save', () => {

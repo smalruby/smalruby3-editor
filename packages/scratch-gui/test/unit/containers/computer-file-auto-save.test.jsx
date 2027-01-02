@@ -7,6 +7,7 @@ import { combineReducers, createStore } from 'redux';
 import ComputerFileAutoSave from '../../../src/containers/computer-file-auto-save.jsx';
 import ComputerFilePrompts from '../../../src/containers/computer-file-prompts.jsx';
 import { AUTO_SAVE_DELAY_MS } from '../../../src/lib/computer-file-autosave';
+import { setSaveStopped } from '../../../src/lib/lessons/answer-problems/lesson-save-stop';
 import { holdSavingWhile } from '../../../src/lib/project-loader-utils';
 import RubyToBlocksConverterHOC from '../../../src/lib/ruby-to-blocks-converter-hoc.jsx';
 import { saveBeforeReplace } from '../../../src/lib/save-before-replace';
@@ -129,6 +130,23 @@ describe('ComputerFileAutoSave', () => {
         await waitDelay();
         expect(handle.contents).toEqual(['sb3']);
         expect(store.getState().scratchGui.saveTarget.dirtyCount).toBe(0);
+    });
+
+    // 通し練習で時間を計っているあいだ（保存した作品を開くと、答えが分かる）
+    test('while saving is stopped in a lesson: writes nothing and says nothing, then saves by itself', async () => {
+        targetCodeToBlocks.mockResolvedValue({ result: true, errors: [], apply: jest.fn(async () => {}) });
+        setSaveStopped(true);
+        act(() => {
+            vm.emit('PROJECT_CHANGED');
+        });
+        await waitDelay();
+        expect(saveBeforeReplace(vm)).toBeNull();
+        expect(handle.contents).toEqual([]);
+        expect(shownAlertIds(store)).toEqual([]);
+        expect(store.getState().scratchGui.saveTarget.dirtyCount).toBeGreaterThan(0);
+        act(() => setSaveStopped(false));
+        await waitDelay();
+        expect(handle.contents).toEqual(['sb3']);
     });
 
     test('F1: an edit in the Ruby tab is converted to blocks before saving', async () => {

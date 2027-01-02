@@ -12,6 +12,7 @@ import { workMarkOf } from '../lib/classroom-open-work.js';
 import { CLASSROOM_STUDENT_EVENTS, secondsSince } from '../lib/classroom-student-analytics.js';
 import { submittedWorkMarkOf } from '../lib/classroom-unsent-changes.js';
 import { captureStage } from '../lib/classroom-work-images.js';
+import { stopSaveInLesson } from '../lib/lessons/answer-problems/lesson-save-stop.js';
 import { activeNow } from '../lib/lessons/lesson-analytics.js';
 import { getProjectThumbnail } from '../lib/store-project-thumbnail.js';
 import { isMobileGuiNow } from '../lib/use-is-mobile-gui.js';
@@ -182,6 +183,11 @@ const useStudentSubmit = ({
     const send = useCallback(
         async ({ thumbnail, onDone, onFailed = null }) => {
             if (!classroomState.sessionToken || !classroomState.classroomId) return;
+            // 通し練習で時間を計っているあいだは、提出しない。お知らせが見えるように、窓を閉じる
+            if (stopSaveInLesson(dispatch)) {
+                dispatch(closeClassroomModal());
+                return;
+            }
             clearError();
             setIsLoading(true);
             setIsSubmitting(true);

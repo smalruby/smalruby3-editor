@@ -8,7 +8,9 @@ import { IntlProvider } from 'react-intl';
 import { Provider } from 'react-redux';
 import { combineReducers, createStore } from 'redux';
 import { PlayShareModal } from '../../../src/containers/play-share-modal.jsx';
+import { setSaveStopped } from '../../../src/lib/lessons/answer-problems/lesson-save-stop';
 import ja from '../../../src/locales/ja.js';
+import alerts from '../../../src/reducers/alerts.js';
 import classroomReducer, {
     clearClassroomSession,
     openPlayShareModal,
@@ -69,7 +71,7 @@ const setup = ({ joined = true, project = { size: 100 }, convert = null } = {}) 
     const store = createStore(
         combineReducers({
             locales: (state = { isRtl: false, locale: 'ja', messagesByLocale: { ja } }) => state,
-            scratchGui: combineReducers({ classroom: classroomReducer, vm: (state = vm) => state }),
+            scratchGui: combineReducers({ alerts, classroom: classroomReducer, vm: (state = vm) => state }),
         }),
     );
     if (joined) {
@@ -692,4 +694,22 @@ describe('先生が、開いた生徒の作品で出す', () => {
         expect(state().teacherPlaySource).toBeNull();
         expect(state().playShareModalOpen).toBe(false);
     });
+});
+
+// 通し練習で時間を計っているあいだ（見せた作品に、選んでいない空欄の正しい答えが入る）
+test('保存と提出を止めているあいだは、出さずに、わけを知らせて窓を閉じる', async () => {
+    const { send, state, store, vm } = setup();
+    send(openPlayShareModal());
+    setSaveStopped(true);
+    try {
+        await press('play-share-issue');
+    } finally {
+        setSaveStopped(false);
+    }
+    expect(vm.saveProjectSb3).not.toHaveBeenCalled();
+    expect(mockApi.createPlayShare).not.toHaveBeenCalled();
+    expect(state().playShareModalOpen).toBe(false);
+    expect(store.getState().scratchGui.alerts.alertsList.map(({ alertId }) => alertId)).toEqual([
+        'lessonSaveStopped',
+    ]);
 });
