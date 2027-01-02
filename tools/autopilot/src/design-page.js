@@ -152,8 +152,8 @@ el('hosts').addEventListener('click', (e) => { const b = e.target.closest('[data
 // 見本を大きくする（iPhone だけ）。枠を作り直さないので、見本の動きは消えない
 all('button[data-big]').forEach((b) => { b.onclick = () => {
   const on = b.parentNode.classList.toggle('big');
-  b.setAttribute('aria-pressed', String(on));
   b.textContent = on ? '元の大きさに戻す' : '大きくする';
+  b.setAttribute('aria-label', b.dataset.big + 'を' + b.textContent);
   document.body.style.overflow = on ? 'hidden' : '';
 }; });
 // 結果が戻ったら、ここだけを描き直す。書いている途中の言葉とカーソルは、そのまま
@@ -210,7 +210,7 @@ function renderDesignPage({ page, form, hosts, theme, repo, epic, phone }) {
         + `<button type="button" class="btn" data-wrong="${x.id}" aria-pressed="false" aria-controls="w-${x.id}" aria-describedby="t-${x.id}" data-testid="design-wrong">違う</button>`
         + `<textarea id="w-${x.id}" data-row="${x.id}" aria-label="${x.id} は、どう違うか" placeholder="どう違うか・こうしたい" hidden></textarea></section>`;
     const sampleFrame = (name, source) => `<iframe class="sample" title="${name}" sandbox="allow-scripts" referrerpolicy="no-referrer" srcdoc="${escapeHtml(source)}"></iframe>`;
-    const frame = (name, source) => (phone ? `<div class="pic"><button type="button" class="btn" data-big aria-pressed="false" aria-label="${name}を大きくする" data-testid="design-big">大きくする</button><div class="pan">${sampleFrame(name, source)}</div></div>` : sampleFrame(name, source));
+    const frame = (name, source) => (phone ? `<div class="pic"><button type="button" class="btn" data-big="${name}" aria-label="${name}を大きくする" data-testid="design-big">大きくする</button><div class="pan">${sampleFrame(name, source)}</div></div>` : sampleFrame(name, source));
     const sample = (x) => row(x, frame(`見本 ${x.id}`, x.html));
     // 検証で変わる所（#6131）。どこが変わったかが、前と後で分かるようにする
     const pair = (name, before, after) => `<dt>${name[0]}</dt><dd>${t(before)}</dd><dt>${name[1]}</dt><dd><b>${after}</b></dd>`;

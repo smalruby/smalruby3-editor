@@ -170,6 +170,7 @@ test('J7・J8: 切れて送り、閉じて、開き直して、つなぐと、1 
     await p.sendIt({ free: '言葉' });
     assert.match(p.last('monitor:sent').message, /まだ送れていません。答えは、このスマホに残っています/);
     assert.match(p.bar(), /まだ送れていません/);
+    assert.doesNotMatch(p.bar(), /GitHub/, '設計は、GitHub では答えられない');
     const again = open(mon, clock, p.local);
     mon.up = true;
     await again.run('enterDesk()');
@@ -186,6 +187,7 @@ test('J8: 届いたのに返事だけが来なくても、送り直しで 1 回�
     await p.sendIt({ free: '言葉' });
     assert.equal(mon.answers().length, 1);
     assert.match(p.bar(), /まだ送れていません/);
+    await p.sendIt({ free: '言葉' }); // もう一度押しても、同じ答えの送り直し。「ほかで答えずみ」にしない
     mon.up = true;
     await p.poll();
     assert.deepEqual(mon.answers(), [['story', '言葉']]);

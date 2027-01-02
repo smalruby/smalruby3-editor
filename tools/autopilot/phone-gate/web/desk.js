@@ -404,6 +404,8 @@ function tellOffline() {
 const offWords = () => `つながっていません。書いた言葉は、このスマホに残っています。つながったら、送る前に確かめます。${lastBoard ? seenAt() : ''}`;
 /** 窓に開いているもの: 確認の画面（look）か、設計の相談のページ（design）。無ければ null */
 const viewNow = () => (relViewIssue != null ? { as: 'look', issue: relViewIssue } : designOpen ? { as: 'design', issue: designOpen.issue } : null);
+/** 設計の相談は、GitHub では答えられない */
+const onGitHub = (as) => (as === 'design' ? [] : [linkTo('btn', 'GitHub で答える', $('github').href)]);
 const VIEW_NAMES = { look: '確認の画面', design: '相談のページ' };
 /** 確認の画面の、つながりの知らせ。上の帯（#net）は確認の画面に隠れるので、別に出す。同じ Issue の同じ言葉なら描き直さない（押しているボタンを消さない） */
 let viewOff = '';
@@ -428,7 +430,7 @@ function tellView() {
     note.setAttribute('role', 'status');
     const acts = make('div', 'actions');
     const again = (text, doing) => waitButton('', text, doing, () => { mayReread(); return refresh('act'); });
-    acts.append(online ? again('もう一度読む', '読んでいます…') : unsent ? resendButton('つなぎ直して送る', issue) : again('もう一度つなぐ', 'つないでいます…'), linkTo('btn', 'GitHub で答える', $('github').href));
+    acts.append(online ? again('もう一度読む', '読んでいます…') : unsent ? resendButton('つなぎ直して送る', issue) : again('もう一度つなぐ', 'つないでいます…'), ...onGitHub(view.as));
     bar.replaceChildren(note, acts);
 }
 function tellKept(entry) {
@@ -793,7 +795,7 @@ function drawLook(issue, as = 'look') {
         if (words.length) acts.append(copyButton(words, note), button('', '消す', () => { putLook(issue, { ...k, words: null, why: '' }, as); openList(); }));
         if (!isDesign) acts.append(button('', '画面を開く', open));
         else if (designNow(issue)) acts.append(button('', '新しいページを開く', open));
-    } else if (kind === 'wait') acts.append(resendButton('つなぎ直して送る', issue), linkTo('btn', 'GitHub で答える', $('github').href), button('', '書き直す', back));
+    } else if (kind === 'wait') acts.append(resendButton('つなぎ直して送る', issue), ...onGitHub(as), button('', '書き直す', back));
     else acts.append(button('main', isDesign ? 'ページを開く' : '画面を開く', open));
     const card = make('section', 'pt');
     card.append(make('h2', '', isDesign ? '設計の相談の答え' : '画面の確かめの答え'), ...words.map((t) => make('p', 'sub words', t)), acts);
