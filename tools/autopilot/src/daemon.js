@@ -177,6 +177,7 @@ const currentStatusJob = require('./current-status-job');
 const releaseAnswerJob = require('./release-answer-job');
 // モニターで答える（ui-policy §8 の U1・U2）。判断は phases.js、置き場・HTTP・GitHub のつなぎは monitor-answers.js
 const monitorAnswers = require('./monitor-answers');
+const { keepDeliveredMs } = require('./answer-draft');
 const epicDesignGate = require('./epic-design-gate');
 const releaseCheckHttp = require('./release-check-http');
 const { attachReply } = require('./release-reply-io');
@@ -4243,6 +4244,8 @@ function boardResponse(cfg, state) {
         currentStatus: state.currentStatus || null,
         // モニターで答える質問（答え待ちと、答えて worker を待っているもの）
         monitorQuestions: state.answerStore ? state.answerStore.list() : [],
+        // 届いた答えの番号。画面が、残した書きかけを消してよいかを決める（#6129）
+        deliveredAnswers: state.answerStore ? state.answerStore.deliveredView() : [],
         // 「作業机」の人間待ち（🙋）と「AI に任せる」が押せるか（#2404）
         humanWait: humanWaitRows(state.board ? state.board.items : [], {
             running: state.running.keys(),
@@ -4892,7 +4895,7 @@ async function main(opts = {}) {
     configureRunner(cfg.settings, log);
     // モニターで答える質問の置き場（再起動をまたいで残す）と、モニターで外した 🙋 の覚え（メモリだけ）
     state.answerStore = monitorAnswers.createAnswerStore({
-        file: path.join(currentStatusJob.stateDir(), 'monitor-answers.json'), now: cfg.now, log,
+        file: path.join(currentStatusJob.stateDir(), 'monitor-answers.json'), now: cfg.now, log, keepMs: keepDeliveredMs(cfg.settings && cfg.settings.answers),
     });
     state.monitorReleases = {};
     // 読み取りのトークンが上限に当たったら Bot へ切りかえた、を state と見張りの計画へ写す（#2690）

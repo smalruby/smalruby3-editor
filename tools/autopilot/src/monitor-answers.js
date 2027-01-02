@@ -27,10 +27,16 @@ const {
 const { isEpicLike, isDesignStart, designBlocks, freshDesignBlock } = require('./epic-design-gate');
 const { takeFreshTurn } = require('./epic-turn-http');
 const { isCheckTurn } = require('./epic-turn');
+const { carryWords, keepDeliveredMs } = require('./answer-draft');
 const { FIRST_MESSAGE, renderGithubAnswersForPrompt } = require('./github-answers');
 const { recheckChoice, planRecheckPark } = require('./recheck');
 
 const TASK_GATE_ERROR = 'タスク（Kind=Task）の Issue は、モニターでは答えられません。GitHub で、人間の名義でコメントしてから 🙋 を外してください';
+
+/** 画面が見ていた質問が、もう替わっていた（#6129・J8） */
+const NEW_ROUND_MESSAGE = '質問が新しくなりました。前の答えは送っていません。新しい質問を読んで、答え直してください';
+/** 送る直前に、もう片方の画面の書きかけのほうが新しかった（#6129・D27） */
+const DRAFT_CHANGED_MESSAGE = 'ほかの画面で、答えが書き直されていました。まだ送っていません。いまの中身を確かめてから、もう一度押してください';
 
 /** 既定の GitHub の I/O（テストは deps で差し替える。実 GitHub に触るテストを書かない） */
 function defaultIo() {
@@ -66,7 +72,9 @@ function surfaceError(e, ctx, io) {
 const MAX_BODY_BYTES = 64 * 1024;
 
 /**
- * @param {object} [opts] { file, now, log, fs }（file を省くとファイルに書かない＝テスト用）
+ * 届いた答えの番号（`delivered`）と、Issue ごとの最後の回（`rounds`）は、worker が答えを取り出したあとも要るので、
+ * 隣のファイル（`…-delivered.json`）に分けて残す（#6129）。中身は番号と時刻だけで、言葉は入れない。
+ * @param {object} [opts] { file, now, log, fs, keepMs }（file を省くとファイルに書かない＝テスト用）
  * @returns {object}
  */
 function createAnswerStore(opts = {}) {
@@ -77,6 +85,27 @@ function createAnswerStore(opts = {}) {
     if (opts.file) {
         try { entries = JSON.parse(fsx.readFileSync(opts.file, 'utf8')) || {}; } catch { entries = {}; }
     }
+    const keepMs = opts.keepMs || keepDeliveredMs();
+    const ledgerFile = opts.file ? opts.file.replace(/\.json$/, '') + '-delivered.json' : null;
+    let ledger = { delivered: [], rounds: {} };
+    if (ledgerFile) {
+        try {
+            const v = JSON.parse(fsx.readFileSync(ledgerFile, 'utf8'));
+            ledger = { delivered: Array.isArray(v.delivered) ? v.delivered : [], rounds: v.rounds || {} };
+        } catch { /* まだ無い・壊れている。空から始める */ }
+    }
+    const kept = () => ledger.delivered.filter((x) => now() - x.at <= keepMs);
+    function saveLedger(next) {
+        ledger = next;
+        if (!ledgerFile) return;
+        try {
+            fsx.mkdirSync(path.dirname(ledgerFile), { recursive: true });
+            fsx.writeFileSync(`${ledgerFile}.tmp`, JSON.stringify(ledger));
+            fsx.renameSync(`${ledgerFile}.tmp`, ledgerFile);
+        } catch (e) { log(`monitor answers: save delivered failed: ${e.message}`); }
+    }
+    /** 答えが届いたことを残す。番号の無い答え（GitHub・セッションの AI）も「その回は答えずみ」として残す */
+    const deliver = (issue, round, id) => saveLedger({ ...ledger, delivered: [...kept(), { issue, round, id: id || null, at: now() }] });
     function save() {
         if (!opts.file) return;
         try {
@@ -85,16 +114,41 @@ function createAnswerStore(opts = {}) {
         } catch (e) { log(`monitor answers: save failed: ${e.message}`); }
     }
     return {
-        /** worker の hitl の質問を置く（同じ Issue の前の質問・メモは置き換える） */
+        /**
+         * worker の hitl の質問を置く（同じ Issue の前の質問は置き換える）。まだ送っていない言葉は、次の質問の
+         * 書きかけに残す（選んだものは残さない・#6129・D20）。同じ回を置き直したときは、書きかけをそのまま残す
+         */
         setQuestions(issue, q) {
+            const before = entries[issue] && entries[issue].status === 'open' ? entries[issue] : null;
+            const same = Boolean(before) && before.round === q.round;
+            const ids = new Set(q.questions.map((x) => x.id));
+            const drafts = !before ? {}
+                : same ? Object.fromEntries(Object.entries(before.drafts || {}).filter(([k]) => ids.has(k)))
+                    : Object.fromEntries(Object.entries(carryWords({}, before.drafts, q.questions, now())).map(([k, x]) => [k, { key: null, note: x.note, at: now() }]));
             entries[issue] = {
                 issue, phase: q.phase || null, round: q.round, reason: q.reason || null,
-                questions: q.questions, askedAt: new Date(now()).toISOString(), status: 'open', drafts: {},
+                questions: q.questions, askedAt: new Date(now()).toISOString(), status: 'open', drafts,
                 // worker の頼み（#3821）。モニターは作業机に札「🤝 手伝ってほしい」の行で出す
                 ...(q.assist ? { assist: q.assist } : {}),
             };
             save();
+            saveLedger({ ...ledger, delivered: kept(), rounds: { ...ledger.rounds, [issue]: Math.max(ledger.rounds[issue] || 0, q.round || 0) } });
         },
+        /** その番号の答えが、もう届いているか */
+        delivered: (issue, id) => kept().some((x) => x.issue === issue && x.id === id),
+        /** 板に出す「届いた番号」。回ごとにまとめる */
+        deliveredView() {
+            const by = new Map();
+            for (const x of kept()) {
+                const k = `${x.issue}:${x.round}`;
+                if (!by.has(k)) by.set(k, { issue: x.issue, round: x.round, ids: [] });
+                if (x.id) by.get(k).ids.push(x.id);
+            }
+            return [...by.values()];
+        },
+        markDelivered: deliver,
+        /** その Issue で、いちばん新しい質問の回（知らなければ 0） */
+        lastRound: (issue) => Math.max(ledger.rounds[issue] || 0, (entries[issue] && entries[issue].round) || 0),
         get: (issue) => entries[issue] || null,
         /** 「メモだけ保存」 */
         saveDrafts(issue, drafts) {
@@ -118,6 +172,7 @@ function createAnswerStore(opts = {}) {
             if (!e || e.status !== 'open') return false;
             Object.assign(e, { round, records: [], via: 'github', githubAnswers: comments, status: 'answered', answeredAt: new Date(now()).toISOString() });
             save();
+            deliver(issue, round, null);
             return true;
         },
         /**
@@ -165,7 +220,7 @@ function createAnswerStore(opts = {}) {
 
 /**
  * daemon の HTTP に `POST /answer` を足す。扱ったら true を返す。
- * body: `{issue, answers:[{q, key, note?}], proceed}`。
+ * body: `{issue, answers:[{q, key, note?, at?, age?}], proceed, round?, id?}`。
  * @param {object} req
  * @param {object} res
  * @param {URL} url
@@ -197,6 +252,9 @@ function readJsonPost(req, res, run) {
     return true;
 }
 
+/** 置き場の書きかけを、板と同じ形で返す */
+const draftAnswers = (drafts) => Object.entries(drafts || {}).map(([q, d]) => ({ q, key: d.key, note: d.note, at: d.at }));
+
 /** 同じ Issue の「答えて先へ進める」を重ねて走らせない（二重に書かない） */
 const inFlight = new Set();
 
@@ -218,22 +276,30 @@ const ALREADY_GOING_CODES = new Set(['tracker', 'not-human-wait', 'running', 'in
 async function answerOnce(ctx, body) {
     const n = normalizeMonitorAnswerBody(body);
     if (!n.ok) return { status: 400, body: { error: n.error } };
+    // 返事だけが戻らずに送り直した答え。もう届いているので、次の質問にも当てない（#6129・D26）
+    if (n.id && ctx.store.delivered(n.issue, n.id)) return { status: 200, body: { issue: n.issue, saved: true, proceed: n.proceed, delivered: true } };
     const entry = ctx.store.get(n.issue);
     const plan = planMonitorAnswer(entry, n, (ctx.now || Date.now)());
     if (!plan.ok) {
+        if (plan.code === 'new-round') return { status: 409, body: { error: plan.error, code: plan.code, round: entry.round, issue: n.issue, message: NEW_ROUND_MESSAGE, notNow: true } };
+        if (plan.code === 'draft-changed') {
+            ctx.store.saveDrafts(n.issue, plan.drafts);
+            return { status: 409, body: { error: plan.error, code: plan.code, issue: n.issue, answers: draftAnswers(plan.drafts), message: DRAFT_CHANGED_MESSAGE, notNow: true } };
+        }
         // GitHub に書いた答えが先に届いていた（#6122・D18）
-        if (entry && entry.status === 'answered' && entry.via === 'github') return { status: 409, body: { error: plan.error, message: FIRST_MESSAGE, notNow: true } };
-        return { status: plan.status, body: { error: plan.error } };
+        if (entry && entry.status === 'answered' && entry.via === 'github') return { status: 409, body: { error: plan.error, code: plan.code, message: FIRST_MESSAGE, notNow: true } };
+        return { status: plan.status, body: { error: plan.error, ...(plan.code ? { code: plan.code } : {}) } };
     }
     if (!n.proceed) {
         ctx.store.saveDrafts(n.issue, plan.drafts);
-        return { status: 200, body: { issue: n.issue, saved: true, proceed: false, answered: plan.records.length, total: entry.questions.length } };
+        return { status: 200, body: { issue: n.issue, saved: true, proceed: false, answered: plan.records.length, total: entry.questions.length, answers: draftAnswers(plan.drafts) } };
     }
     if (inFlight.has(n.issue)) return { status: 409, body: { error: 'already proceeding', notNow: true } }; // 処理中の二度押し（#3026）
     inFlight.add(n.issue);
     try {
         const r = await ctx.onProceed(n.issue, entry, plan);
         if (r && r.status && r.status !== 200) return r;
+        ctx.store.markDelivered(n.issue, entry.round, n.id);
         // 確かめ直しに置いた（#4299）ときは、答えを次の worker に渡さない。次に worker が来るのは確かめ直しで
         // 進められると分かったあとで、「Icebox に置く」の答えは古い（答えは Issue のコメントに残っている）
         // 設計がまだで続きを始めなかった（#6029）ときも同じ。答えは Issue のコメントに残っている
@@ -325,15 +391,20 @@ async function recordHitlQuestions(issue, result, ctx, deps = {}) {
     const questions = assist ? assistToQuestions(assist) : result.questions;
     if (!Array.isArray(questions) || !questions.length) return { recorded: false };
     const io = { ...defaultIo(), ...deps };
-    const opts = { phase: result.phase, reason: result.reason, ...(assist ? { assist } : {}) };
+    // 答え待ちの同じ質問を置き直すときは、同じ回のまま。答えが届いたあと・worker を起こし直したあとの聞き直しは、
+    // 同じ文でも新しい回にする（前の質問への答えを当てないため・#6129・D20）
+    const open = ctx.store.get(issue);
+    const again = Boolean(open) && open.status === 'open' && JSON.stringify(open.questions) === JSON.stringify(questions);
+    const minRound = again ? open.round : ctx.store.lastRound(issue) + 1;
+    const opts = { phase: result.phase, reason: result.reason, minRound, ...(assist ? { assist } : {}) };
     let plan = null;
     try {
         plan = await writeQuestionsComment(ctx.cfg.repo, issue, questions, opts, io, await io.botToken());
     } catch (e) {
         ctx.log(`#${issue}: monitor questions comment failed: ${sanitizeForSurface(e.message)}`);
     }
-    // Issue に書けなかったときも置く（round は 1。答えのコメントの書き込みでもう一度確かめる）
-    const round = plan ? plan.round : 1;
+    // Issue に書けなかったときも置く（前の回の番号は使い回さない）
+    const round = plan ? plan.round : minRound;
     ctx.store.setQuestions(issue, {
         phase: result.phase, round, reason: sanitizeForSurface(result.reason || ''), questions, ...(assist ? { assist } : {}),
     });

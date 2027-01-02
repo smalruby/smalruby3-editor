@@ -133,7 +133,7 @@ async function githubCameFirst(issue, ctx, deps = {}) {
     } catch (e) {
         return { status: 502, body: { error: sanitizeForSurface(e.message || ''), message: 'GitHub を読めないので、答えを送れませんでした。少し待ってから、もう一度押してください' } };
     }
-    return { status: 409, body: { error: 'already answered on GitHub', message: G.FIRST_MESSAGE, issue, notNow: true } };
+    return { status: 409, body: { error: 'already answered on GitHub', code: 'answered', message: G.FIRST_MESSAGE, issue, notNow: true } };
 }
 
 /** あとから GitHub に書いた答えに「先の答えで進めています」と返す（tick ごと） */

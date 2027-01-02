@@ -12,6 +12,7 @@ const { isWebpackServerProcess } = require('./dev-server');
 const { isDesignStart, hasAgreementLine } = require('./epic-design-gate');
 const { latestTurn } = require('./epic-turn');
 const { epicHalted } = require('./human-action');
+const { sameAnswer, emptyAnswer } = require('./answer-draft');
 
 /**
  * 子 claude を起動する既定コマンド。
@@ -5454,20 +5455,25 @@ function renderAssistComment(issue, round, qs, opts) {
 /**
  * 質問を Issue に書く計画（純粋関数・冪等）。いちばん新しい質問のコメントと同じ内容なら書かない
  * （同じ結果を 2 回処理しても重複しない）。違えば round を 1 つ進めて新しく書く。
+ * 同じ文でも、その round にもう答えがあるか、`opts.minRound` より前の round なら、聞き直しなので新しい round にする
+ * （画面は、質問が替わったかを文でなく round で見分ける・#6129・D20）。
  * @param {Array<{id:*, body:string}>} comments その Issue のコメント一覧
  * @param {number} issue
  * @param {object[]} questions
- * @param {object} [opts] { phase, reason }
+ * @param {object} [opts] { phase, reason, minRound }
  * @returns {{action:'post'|'skip', round:number, body:string}}
  */
 function planMonitorQuestionsComment(comments, issue, questions, opts = {}) {
     const found = findMonitorQuestionsComments(comments, issue);
     const last = found.length ? found[found.length - 1] : null;
-    if (last) {
+    const minRound = opts.minRound || 1;
+    const answerHead = last ? `<!-- autopilot-monitor-answer issue=${Number(issue)} round=${last.round} ` : '';
+    const answered = Boolean(last) && (comments || []).some((c) => c && typeof c.body === 'string' && c.body.startsWith(answerHead));
+    if (last && !answered && last.round >= minRound) {
         const same = renderMonitorQuestionsComment(issue, last.round, questions, opts);
         if (last.body === same) return { action: 'skip', round: last.round, body: same };
     }
-    const round = last ? last.round + 1 : 1;
+    const round = Math.max(last ? last.round + 1 : 1, minRound);
     return { action: 'post', round, body: renderMonitorQuestionsComment(issue, round, questions, opts) };
 }
 
@@ -5736,6 +5742,8 @@ function failureRequestInfo({ body = '', bodyBytes = 0, userAgent = '', async = 
  * `POST /answer` の body を検証して形をそろえる（純粋関数）。
  * body: `{issue, answers:[{q, key, note?}], proceed}`。key は選択肢の key。選択肢で答えず
  * メモだけで答えるときは key を省いて note を書く。`q` の代わりに質問の JSON と同じ `id` でも受ける（#3551）。
+ * 画面は `round`（見ていた質問の回）・`id`（送る中身ごとの番号）と、答えごとの `at`（前に daemon が返した印）か
+ * `age`（書いてからのミリ秒）も送る（#6129）。`at` か `age` があれば、空の答え（消した）も受ける。
  * @param {object} body
  * @returns {{ok:boolean, error?:string, issue?:number, answers?:object[], proceed?:boolean}}
  */
@@ -5746,6 +5754,8 @@ function normalizeMonitorAnswerBody(body) {
     if (typeof body.proceed !== 'boolean') return { ok: false, error: 'proceed (boolean) required' };
     const raw = body.answers == null ? [] : body.answers;
     if (!Array.isArray(raw)) return { ok: false, error: 'answers must be an array' };
+    if (body.round != null && !(Number.isInteger(body.round) && body.round > 0)) return { ok: false, error: 'round must be a positive integer' };
+    if (body.id != null && !(typeof body.id === 'string' && /^[A-Za-z0-9-]{1,64}$/.test(body.id))) return { ok: false, error: 'id must be 1-64 letters, digits or -' };
     const answers = [];
     for (const [i, a] of raw.entries()) {
         // 質問の JSON は `id`、答えは `q` と名前がちがう。画面の外から答えるときに取りちがえやすいので、
@@ -5764,10 +5774,12 @@ function normalizeMonitorAnswerBody(body) {
         if (a.note != null && typeof a.note !== 'string') return { ok: false, error: `answers[${i}].note must be a string` };
         const note = a.note ? a.note.trim() : '';
         if (note.length > MAX_MONITOR_NOTE) return { ok: false, error: `answers[${i}].note is too long (max ${MAX_MONITOR_NOTE})` };
-        if (key === null && !note) return { ok: false, error: `answers[${i}]: key or note required` };
-        answers.push({ q, key, note: note || null });
+        const times = ['at', 'age'].filter((k) => a[k] != null);
+        for (const k of times) if (!(Number.isFinite(a[k]) && a[k] >= 0)) return { ok: false, error: `answers[${i}].${k} must be a number >= 0` };
+        if (key === null && !note && !times.length) return { ok: false, error: `answers[${i}]: key or note required` };
+        answers.push({ q, key, note: note || null, ...(times.length ? { [times[0]]: a[times[0]] } : {}) });
     }
-    return { ok: true, issue, answers, proceed: body.proceed };
+    return { ok: true, issue, answers, proceed: body.proceed, ...(body.round != null ? { round: body.round } : {}), ...(body.id != null ? { id: body.id } : {}) };
 }
 
 /**
@@ -5777,28 +5789,40 @@ function normalizeMonitorAnswerBody(body) {
  * @param {object|null} entry 質問の置き場の 1 件 { questions, drafts, status }
  * @param {{answers:object[], proceed:boolean}} input {@link normalizeMonitorAnswerBody} の結果
  * @param {number} nowMs 答えた時刻
- * @returns {{ok:boolean, status:number, error?:string, drafts?:object, records?:object[]}}
+ *
+ * 2 つの画面で違う書きかけをしたら、新しいほうを残す。先へ進めるときに、置き場のほうが新しくて中身が違えば、
+ * 送らずに返す（`code: 'draft-changed'`・#6129・D27）。見ていた回（round）が違えば当てない（`new-round`・D20）。
+ * @returns {{ok:boolean, status:number, error?:string, code?:string, drafts?:object, records?:object[]}}
  */
 function planMonitorAnswer(entry, input, nowMs) {
     if (!entry || !Array.isArray(entry.questions)) return { ok: false, status: 404, error: 'no questions for this issue' };
-    if (entry.status === 'answered') return { ok: false, status: 409, error: 'already answered' };
+    if (entry.status === 'answered') return { ok: false, status: 409, error: 'already answered', code: 'answered' };
+    if (input.round && input.round !== entry.round) return { ok: false, status: 409, error: 'the questions have changed', code: 'new-round' };
     const byId = new Map(entry.questions.map((q) => [q.id, q]));
     const drafts = { ...(entry.drafts || {}) };
+    let changed = false;
     for (const a of input.answers || []) {
         const q = byId.get(a.q);
         if (!q) return { ok: false, status: 400, error: `unknown question: ${a.q}` };
         if (a.key !== null && !(q.options || []).some((o) => o.key === a.key)) {
             return { ok: false, status: 400, error: `unknown option for ${a.q}: ${a.key}` };
         }
-        drafts[a.q] = { key: a.key, note: a.note || null, at: nowMs };
+        const at = a.at != null ? a.at : Math.max(0, nowMs - (a.age || 0));
+        const there = drafts[a.q];
+        if (there && there.at > at) {
+            if (!sameAnswer(there, a)) changed = true;
+            continue;
+        }
+        drafts[a.q] = { key: a.key, note: a.note || null, at };
     }
-    const records = entry.questions.filter((q) => drafts[q.id]).map((q) => {
+    if (changed && input.proceed) return { ok: false, status: 409, error: 'the draft is newer on another screen', code: 'draft-changed', drafts };
+    const records = entry.questions.filter((q) => !emptyAnswer(drafts[q.id])).map((q) => {
         const d = drafts[q.id];
         const opt = d.key === null ? null : (q.options || []).find((o) => o.key === d.key);
         return { q: q.id, key: d.key, label: opt ? opt.label : null, note: d.note || null, at: d.at };
     });
     if (input.proceed) {
-        const missing = entry.questions.filter((q) => !drafts[q.id]).map((q) => q.id);
+        const missing = entry.questions.filter((q) => emptyAnswer(drafts[q.id])).map((q) => q.id);
         if (missing.length) return { ok: false, status: 400, error: `unanswered: ${missing.join(', ')}` };
     }
     return { ok: true, status: 200, drafts, records };
@@ -5914,7 +5938,7 @@ function monitorQuestionsView(entries) {
             issue: e.issue, phase: e.phase || null, round: e.round, reason: e.reason || null, assist: e.assist || null,
             askedAt: e.askedAt || null, status: e.status || 'open', answeredAt: e.answeredAt || null,
             questions: e.questions, answers,
-            answered: answers.length, total: e.questions.length,
+            answered: answers.filter((a) => e.status === 'answered' || !emptyAnswer(a)).length, total: e.questions.length,
         };
     }).sort((a, b) => toMs(a.askedAt) - toMs(b.askedAt));
 }
