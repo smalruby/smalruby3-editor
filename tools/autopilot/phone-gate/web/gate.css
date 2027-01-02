@@ -97,6 +97,7 @@ summary { cursor: pointer; padding: 10px 0; color: var(--muted); font-size: 14px
     display: block; width: 100%; min-height: 84px; margin-top: 6px; font: inherit; font-weight: 400; font-size: 16px; color: inherit;
     background: var(--field); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px;
 }
+ol.steps { margin: 0 0 10px; padding-left: 1.6em; }
 #ask-why { margin-top: 12px; }
 .about { display: grid; gap: 6px; padding: 0 4px; overflow-wrap: anywhere; }
 .about a, .rv-top a { color: var(--check); }

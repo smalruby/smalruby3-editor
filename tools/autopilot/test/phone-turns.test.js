@@ -10,6 +10,7 @@ const { deskModel } = require('../src/monitor-desk');
 const { inboxModel } = require('../src/monitor-inbox');
 const { forYouModel } = require('../src/human-action');
 const { DOORS } = require('../phone-gate/allow');
+const { scriptOf } = require('./helpers/page-script');
 
 const REPO = 'https://github.com/o/r';
 const NOW = { today: '2027-01-02', now: Date.parse('2027-01-02T03:00:00Z') };
@@ -28,6 +29,32 @@ const BOARD = {
     aside: [],
     desk: { learn: { count: 3, action: { action: 'create', label: '規則に足す' } }, tasks: { issues: [] }, blocked: [{ issue: 13 }] },
 };
+/** desk.js を、にせの DOM と通信で動かす。モニターへの頼みを記録する */
+function deskPage(board) {
+    const asks = [];
+    const element = (tag) => {
+        const e = {
+            tag, kids: [], dataset: {}, attrs: {}, text: '', hidden: false, value: '', contentWindow: { postMessage() {} }, classList: { add() {}, remove() {} },
+            append(...l) { e.kids.push(...l); }, replaceChildren(...l) { e.kids = l; e.text = ''; }, setAttribute(k, v) { e.attrs[k] = v; }, addEventListener() {}, focus() {},
+            querySelectorAll: () => [], get children() { return e.kids; }, get textContent() { return e.text + e.kids.map((k) => k.textContent).join(''); }, set textContent(v) { e.text = String(v); e.kids = []; },
+        };
+        return e;
+    };
+    const known = {};
+    const byId = (id) => (known[id] = known[id] || element(id));
+    const heard = {};
+    const document = { hidden: false, addEventListener: (type, run) => { heard[type] = run; }, createElement: element, querySelector: () => null, getElementById: (id) => byId(id === 'ask-why' ? 'why' : id) };
+    const page = vm.createContext({
+        document, $: byId, window: { scrollTo() {}, addEventListener() {} }, show() {}, readKeys: async () => ({}), setTimeout: () => 0, clearTimeout() {}, setInterval() {}, URLSearchParams,
+        send: async (_path, body) => { asks.push(body); return { state: 'ok', status: 200, data: body.door === 'GET /board' ? board : { html: '' } }; },
+    });
+    vm.runInContext(`${sharedScript()}\n${fs.readFileSync(path.join(__dirname, '../phone-gate/web/desk.js'), 'utf8')}\ndeskOn = true; lastBoard = ${JSON.stringify(board)};`, page);
+    return {
+        run: async (code) => { const r = await vm.runInContext(code, page); await new Promise((ok) => setImmediate(ok)); return r; },
+        hide: () => { document.hidden = true; heard.visibilitychange(); },
+        sent: (door) => asks.filter((a) => a.door === door).map((a) => a.data), uses: (door) => asks.filter((a) => a.door === door).map((a) => a.use), text: () => byId('desk').textContent,
+    };
+}
 const byIssue = (m) => Object.fromEntries(m.rows.map((r) => [r.issue, r]));
 
 test('番の並びと数は、モニターの作業机と同じ（2 つめの数え方を作らない・J5）', () => {
@@ -56,6 +83,69 @@ test('行ごとに、どこで進めるかが決まる。ホストの作業・�
     assert.deepEqual(shape(r[12]), ['ask', '手伝ってほしいことがあります', '']);
     for (const n of [6, 11, 13, null]) assert.equal(r[n].go, 'mac', `${n} は Mac でする`);
     assert.match(r[6].title, /ホストの作業/);
+});
+
+test('「マージを待っています」は、Approve を待つ PR だけ。ほかの番を、確かめる前のマージへ誘わない', () => {
+    const pr = (n) => [{ number: n, state: 'OPEN', url: `${REPO}/pull/${n}` }];
+    const r = byIssue(phoneTurns({ items: [
+        it(1, { status: 'DoD', prs: pr(91) }),
+        it(2, { status: 'Review', prs: pr(92), hitlAnswered: { kind: 'comment', face: 'pr', url: `${REPO}/pull/92` } }),
+        epic(3, { aiStatus: 'EPIC Decomposed', agreed: true, prs: pr(93) }),
+        it(4, { status: 'Review', prs: pr(94) }),
+        it(5, { labels: ['🖥 ホストで続ける'], status: 'Blocked', host: { kind: 'outside', state: 'review', pr: 95 } }),
+    ] }, NOW));
+    for (const n of [1, 2, 3]) {
+        assert.deepEqual([r[n].go, r[n].title], ['link', '確かめることがあります'], `${n}`);
+        assert.ok(!/マージは/.test(r[n].sub), r[n].sub);
+    }
+    assert.match(r[1].sub, /動作の確認/);
+    assert.match(r[2].sub, /🙋/);
+    assert.match(r[3].sub, /プレビューで成果物を確かめる/);
+    for (const n of [4, 5]) assert.equal(r[n].title, 'マージを待っています', `${n}`);
+});
+
+test('EPIC の行でも、🙋 を外す相手が子なら、子の Issue へ案内する', () => {
+    const kid = (n) => it(n, { status: 'Sprint Backlog', parent: { number: 4 }, delegate: { ok: true } });
+    const at = (...kids) => byIssue(phoneTurns({ items: [epic(4, { aiStatus: 'EPIC Decomposed', agreed: true, subIssues: { total: 3, completed: 1 } }), ...kids] }, NOW))[4];
+    assert.deepEqual([at(kid(5)).go, at(kid(5)).url], ['link', `${REPO}/issues/5`]);
+    assert.match(at(kid(5)).sub, /#5 の 🙋 を外す/);
+    assert.ok(!at(kid(5)).sub.includes('。。'));
+    assert.equal(at(kid(5), kid(6)).go, 'mac');
+});
+
+test('自動の読み直しで確認の画面を読み直しても、人間が使ったことにしない（D11・D32）', async () => {
+    const page = deskPage({ items: [epic(7)], running: [], finished: [] });
+    await page.run('openReleaseView(7)');
+    assert.deepEqual(page.uses('GET /release-check/page'), ['act']);
+    await page.run("relPageTurn = { key: 'reading', open: false, tone: 'ai' }; refresh()");
+    assert.deepEqual(page.uses('GET /release-check/page'), ['act', 'auto']);
+});
+
+test('ほかのアプリへ移っただけでは、確認の画面を「閉じた」と記録しない（戻っても時間を数えなくなる）', async () => {
+    const page = deskPage({ items: [epic(7)], running: [], finished: [] });
+    await page.run('startDesk(); openReleaseView(7)');
+    await page.run("relPageTurn = { key: 'answer', open: true }; relDraftRound = 5; relDrafts[7] = { round: 5, comment: '途中' }");
+    page.hide();
+    for (let i = 0; i < 5; i++) await page.run('0');
+    assert.deepEqual(page.sent('POST /release-check/draft').map((d) => [d.comment, d.event]), [['途中', undefined]]);
+});
+
+test('忘れさせた・入口が閉じたら、番と板の写しを iPhone のページに残さない（J11）', async () => {
+    const page = deskPage({ items: [it(5)], monitorQuestions: [ask(5)], running: [], finished: [] });
+    await page.run('refresh()');
+    await page.run('openAsk(5)');
+    assert.ok(page.text().includes('どちら'));
+    await page.run('leaveDesk()');
+    assert.equal(page.text(), '');
+    assert.equal(await page.run('lastBoard === null && asked === null && deskScreen'), 'list');
+});
+
+test('手伝いの頼みは、してほしいこと・確かめ方も読める', async () => {
+    const assist = { kind: 'human', what: '音を聞く', steps: ['ページを開く', '再生を押す'], verify: '音が鳴る' };
+    const page = deskPage({ items: [it(12)], monitorQuestions: [ask(12, { assist })], running: [], finished: [] });
+    await page.run('refresh()');
+    await page.run('openAsk(12)');
+    for (const w of ['ページを開く', '再生を押す', '音が鳴る']) assert.ok(page.text().includes(w), w);
 });
 
 test('リンクは https だけ。GitHub でないものは、そう分かる名前にする', () => {
@@ -100,7 +190,7 @@ test('iPhone のページが使う口は、通す一覧にあるものだけ。�
 
 test('確認の画面の枠は、自分の名前を残さない。残すと、あとから書きこむ中身の同じ名前とぶつかって、画面が出ない（#6127）', () => {
     const html = fs.readFileSync(path.join(__dirname, '../phone-gate/web/view-frame.html'), 'utf8');
-    const code = /<script>([\s\S]*)<\/script>\s*<\/html>/.exec(html)[1];
+    const code = scriptOf(html);
     const window = { addEventListener() {}, parent: { postMessage() {} } };
     const page = vm.createContext({ window, setInterval: () => 1, clearInterval() {} });
     vm.runInContext(code, page);

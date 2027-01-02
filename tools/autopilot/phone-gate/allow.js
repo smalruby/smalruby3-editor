@@ -18,6 +18,8 @@ const ITEM = [
 const QUESTION = ['issue', 'phase', 'round', 'reason', 'askedAt', 'status', 'answeredAt', 'questions', 'answers', 'answered', 'total'];
 /** 頼みの中身。指示書の場所と照らし合わせの値は、Mac の前で使うものなので渡さない */
 const ASSIST = ['kind', 'what', 'doneSay', 'fallback', 'estimateMin'];
+/** 人間・セッションへの頼みは、何をするかも渡す（ホストの作業は Mac の前で手順を見る） */
+const ASSIST_HERE = [...ASSIST, 'steps', 'verify'];
 /** 書きこみの口の返事 */
 const RESULT = [
     'ok', 'issue', 'round', 'action', 'ng', 'saved', 'proceed', 'answered', 'total', 'released', 'held', 'recheck', 'unchanged', 'turn', 'code', 'message',
@@ -44,7 +46,7 @@ function boardForPhone(b) {
         };
     }
     if (b.monitorQuestions) {
-        out.monitorQuestions = rows(b.monitorQuestions, [...QUESTION, 'assist']).map((q) => (q.assist ? { ...q, assist: pick(q.assist, ASSIST) } : q));
+        out.monitorQuestions = rows(b.monitorQuestions, [...QUESTION, 'assist']).map((q) => (q.assist ? { ...q, assist: pick(q.assist, q.assist.kind === 'host' ? ASSIST : ASSIST_HERE) } : q));
     }
     return out;
 }

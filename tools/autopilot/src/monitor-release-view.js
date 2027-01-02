@@ -44,7 +44,7 @@ function openReleaseView(issue) {
   relReply = replySeen(lastBoard, issue);
   relDraftRound = null;
   relSig = approveSig(lastBoard, issue);
-  loadReleaseView(issue);
+  loadReleaseView(issue, true); // 人間が開いた（ほかの所からは、自動の読み直し）
   document.getElementById('relview').classList.add('open');
   document.getElementById('relviewback').focus();
 }

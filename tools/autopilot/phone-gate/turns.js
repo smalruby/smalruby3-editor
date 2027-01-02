@@ -52,6 +52,7 @@ function phoneRow(r, item) {
         return row('link', title, sub, Object.assign({ url: to, label: to.indexOf('https://github.com/') === 0 ? 'GitHub' : '開く' }, more));
     };
     const MERGE = 'Approve とマージは、GitHub で人間が行います';
+    const now = String(r.now || '').replace(/。$/, '');
     const issueUrl = item.url || 'https://github.com/smalruby/smalruby3-editor/issues/' + n;
     if (r.type === 'question') return row('ask', '質問が ' + r.entry.questions.length + ' つあります', '答えると、作業が続きます', { label: '答える' });
     if (r.type === 'assist') return row('ask', '手伝ってほしいことがあります', r.now, { label: '答える' });
@@ -62,13 +63,19 @@ function phoneRow(r, item) {
         const m = phoneMergeLink(item);
         return m.ok ? link(m.link, 'マージを待っています', MERGE, { look: true }) : Object.assign(mac('マージを待っています', m.message), { look: true });
     }
-    if (w.act === 'open' && /\/pull\/\d+$/.test(w.url || '')) return link(w.url, 'マージを待っています', MERGE);
+    // PR を開く番のうち、Approve を待つものだけ。動作の確認・プレビュー・答えたあとの 🙋 の番を、確かめる前のマージへ誘わない
+    const approving = r.host || (r.status === 'Review' && !w.epicPhase && !w.reminder);
+    if (w.act === 'open' && approving && /\/pull\/\d+$/.test(w.url || '')) return link(w.url, 'マージを待っています', MERGE);
     const title = { go: '返事を待っています', answer: '答えを待っています', hand: '人間の作業があります' }[(r.tag || {}).key] || '確かめることがあります';
     // 設計の相談。答えたことを知らせる口は、まだ iPhone に無い
     const told = w.secondary && w.secondary.act === 'turn-answered' ? '。答えたら、Mac のモニターで［答えた］を押します' : '';
-    if (w.act === 'open') return link(w.url, title, r.now + told);
+    if (w.act === 'open') return link(w.url, title, now + told);
     // 🙋 を外すと AI が始める。子の 🙋 をまとめて外すものは、1 つずつ外すことになるので Mac でする
-    if (w.act === 'delegate' && (w.targets || []).length <= 1) return link(issueUrl, title, r.now + '。よければ、GitHub で 🙋 を外すと始まります');
+    if (w.act === 'delegate' && (w.targets || []).length <= 1) {
+        const to = (w.targets || [])[0] || n;
+        return link(to === n ? issueUrl : issueUrl.replace(/\/issues\/\d+$/, '/issues/' + to), title,
+            now + '。よければ、GitHub で' + (to === n ? '' : '子 #' + to + ' の') + ' 🙋 を外すと始まります');
+    }
     return mac(title, r.now);
 }
 

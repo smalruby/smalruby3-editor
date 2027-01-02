@@ -8,6 +8,7 @@
 const READ_MS = 10000;
 let lastBoard = null; // 確認の画面の窓（/shared.js）も読む
 let deskOn = false;
+let online = true; // 前に聞いたとき、つながったか
 let deskScreen = 'list';
 let asked = null; // 答えている質問（monitorQuestions の 1 件）
 let sendingAnswer = false;
@@ -68,6 +69,7 @@ async function readBoard(use) {
     const out = await askMonitor('GET /board', {}, use);
     if (!deskOn) return false;
     const ok = out.state === 'ok';
+    online = ok;
     if (ok) {
         lastBoard = out.data;
         syncReleaseView(lastBoard);
@@ -127,7 +129,7 @@ function drawList(connected) {
 function openList() {
     deskScreen = 'list';
     drawn = '';
-    drawList(true);
+    drawList(online);
     toTop();
     refresh('act');
 }
@@ -149,6 +151,17 @@ function openAsk(issue) {
     deskScreen = 'ask';
     drawAsk();
     toTop();
+}
+/** 手伝いの頼みの、してほしいことと確かめ方 */
+function assistHow(a) {
+    const out = [];
+    if (a && Array.isArray(a.steps) && a.steps.length) {
+        const list = make('ol', 'steps');
+        list.append(...a.steps.map((t) => make('li', '', t)));
+        out.push(list);
+    }
+    if (a && a.verify) out.push(make('p', 'sub', `確かめ方: ${a.verify}`));
+    return out;
 }
 function drawAsk() {
     const entry = asked;
@@ -176,7 +189,7 @@ function drawAsk() {
             if (o.recheck && o.recheck.days) b.append(make('small', '', `選ぶと Icebox に置き、${o.recheck.days} 日後に AI が確かめ直します`));
             options.append(b);
         }
-        if (options.children.length) card.append(options);
+        if (options.children.length) card.append(...assistHow(entry.assist), options);
         const label = make('label', '', options.children.length ? 'ひとこと（任意）' : '答え');
         const t = make('textarea');
         t.maxLength = 2000; // 受け口の上限（phases.js の MAX_MONITOR_NOTE）
@@ -208,7 +221,7 @@ async function sendAnswer(entry) {
     for (const x of fields) x.disabled = true;
     const out = await askMonitor('POST /answer', { data: { issue: entry.issue, answers: a.answers, proceed: true } }, 'act');
     sendingAnswer = false;
-    if (!deskOn) return;
+    if (!deskOn || asked !== entry) return; // 送っているあいだに、忘れさせた・閉じた
     if (out.state === 'ok' && out.status === 200) {
         written.delete(`${entry.issue}:${entry.round}`);
         await drawDone(entry, out.data);
@@ -240,11 +253,11 @@ async function drawDone(entry, data) {
 // ---- 画面を確かめる: 窓の動き（書きかけ・答え・番）は、モニターと同じもの（/shared.js の RELEASE_VIEW_CORE） ----
 let viewLoad = 0;
 let viewPage = null; // 枠に渡すもの
-async function loadReleaseView(issue) {
+async function loadReleaseView(issue, byHand = false) {
     const mine = ++viewLoad;
     viewPage = null;
     $('relviewframe').src = '/view-frame.html';
-    const out = await askMonitor('GET /release-check/page', { query: { issue: String(issue) } }, 'act');
+    const out = await askMonitor('GET /release-check/page', { query: { issue: String(issue) } }, byHand ? 'act' : 'auto');
     if (mine !== viewLoad) return;
     viewPage = out.state === 'ok' ? { type: 'phone:page', html: out.data.html }
         : { type: 'phone:notice', text: 'Mac のモニターにつながりません。［← 番の一覧に戻る］を押して、もう一度開いてください。' };
@@ -282,23 +295,29 @@ const openMergePr = async (issue) => ({ result: await askMergeCheck(issue), bloc
 const noteMergeCheck = () => {};
 
 // ---- 出入り（phone.js から呼ぶ） ----
-/** 覚えてある iPhone だと分かった。途中の画面があれば、そこへ戻る */
+/** 覚えてある iPhone だと分かった。答えている途中なら、その画面のまま */
 function enterDesk() {
     const first = !deskOn;
     deskOn = true;
     $('front').hidden = true;
     $('desk').hidden = false;
-    if (first && deskScreen === 'list') {
-        drawn = '';
-        if (lastBoard) drawList(true);
-        else { say('人間の番'); $('desk').replaceChildren(make('p', 'sub', '読んでいます…')); }
+    if (first) {
+        say('人間の番');
+        $('desk').replaceChildren(make('p', 'sub', '読んでいます…'));
     }
     if (deskScreen === 'ask') say(askTitle(asked));
     refresh('open');
 }
+/** 番を片づける。見えなくするだけでなく、ページにも残さない（書いた言葉は written に残る） */
 function leaveDesk() {
     deskOn = false;
     closeReleaseView();
+    lastBoard = null;
+    asked = null;
+    deskScreen = 'list';
+    drawn = '';
+    online = true;
+    $('desk').replaceChildren();
     $('desk').hidden = true;
     $('front').hidden = false;
 }
@@ -312,8 +331,8 @@ function startDesk() {
     $('relviewback').addEventListener('click', () => { closeReleaseView(); openList(); });
     window.addEventListener('message', releaseViewMessage);
     window.addEventListener('message', frameMessage);
-    const save = () => { if (relViewIssue != null) { markReleaseClosed(relViewIssue); flushReleaseDraft(relViewIssue); } };
-    window.addEventListener('pagehide', save);
-    document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+    window.addEventListener('pagehide', () => { if (relViewIssue != null) { markReleaseClosed(relViewIssue); flushReleaseDraft(relViewIssue); } });
+    // ほかのアプリへ移っただけなら「閉じた」にしない。離れた時間は、中の画面が知らせる（閉じたにすると、戻っても時間を数えなくなる）
+    document.addEventListener('visibilitychange', () => { if (document.hidden && relViewIssue != null) flushReleaseDraft(relViewIssue); });
     setInterval(() => { if (deskOn && !document.hidden && (deskScreen === 'list' || relViewIssue != null)) refresh(); }, READ_MS);
 }
