@@ -453,9 +453,30 @@ try {
     await phone.getByRole('button', {name: '次の番へ（あと 4 件）'}).waitFor();
     await shot('done');
     ok('質問: 選ぶまで送れない。答えると、次の番へ進める');
+    // 切れて、自動の送り直しで届いたあとの数も、一覧へ進んだときの件数と同じ（#6203）
+    await phone.getByRole('button', {name: /次の番へ/}).tap();
+    ask(10, BACK);
+    await look();
+    await openAsk();
+    await phone.getByRole('button', {name: /課題の画面に残る/}).tap();
+    await mine.setOffline(true);
+    await send().tap();
+    await phone.getByText('まだ送れていません').first().waitFor();
+    await mine.setOffline(false);
+    await look();
+    await phone.getByText('答えを受け取りました').waitFor();
+    const next = phone.getByRole('button', {name: '次の番へ（あと 4 件）'});
+    await next.waitFor();
+    await phone.setViewportSize({width: 320, height: 640});
+    await fits(next);
+    await shot('done-resent-320');
+    await phone.setViewportSize({width: 390, height: 760});
+    await next.tap();
+    assert.equal(await phone.locator('#title').textContent(), '人間の番 4 件');
+    await row(5786).waitFor({state: 'detached'});
+    ok('切れて、送り直しで届いたあとの残りの数は、一覧の件数と同じ');
 
     // ---- 画面を確かめる ----
-    await phone.getByRole('button', {name: /次の番へ/}).tap();
     await row(6021).getByRole('button', {name: '見る'}).tap();
     const view = phone.frameLocator('#relviewframe');
     const inner = async () => (await phone.locator('#relviewframe').elementHandle()).contentFrame();
