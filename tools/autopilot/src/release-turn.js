@@ -27,6 +27,14 @@ function answerTurn(item, o) {
     if (gone) return shut('closed', '終わり', 'idle', 'この Issue は閉じています。答えは送れません。', 'closed');
     // 子が残ったままマージされた EPIC は、板には残る（作業机の［EPIC を閉じる］・#6080 の D25）
     if (item.epicCloseOffer) return shut('waiting', '本番へ出るのを待っています', 'idle', 'マージに気づきました。授業の時間の外に、本番に出ます。終わっていない子があるかもしれないので、作業机の #' + item.issue + ' の行の［EPIC を閉じる］で閉じてください。', 'merged');
+    // 小さな PR（#6118）。人間が 🙋 を外した DoD は AI Status が空なので、撮る前とは見分けられる
+    if (item.kind !== 'EPIC' && !item.tracker && ((item.status === 'DoD' && !item.hitl && item.aiStatus === 'Running DoD') || o.running === 'verify')) {
+        return shut('shooting', 'AI が画面を撮っています', 'ai', 'AI が、前の画面とあとの画面を撮っています。撮り終えると、人間の番になります。', 'ai-turn');
+    }
+    const sort = item.screenSort;
+    if (item.status === 'DoD' && item.hitl && sort && sort.kind === 'human' && sort.shot && !o.running) {
+        return shut('screen', '人間の番', 'human', '前の画面とあとの画面を見比べてください。この画面からは、まだ答えを送れません。よければ PR で Approve してマージし、気になる所は PR に書いて 🙋 を外してください。', 'screen-check');
+    }
     const closing = '終わるまで、答える所は閉じています。画面は見られます。';
     const t = item.turn && !item.turn.stale ? item.turn : null;
     if (t && t.state === 'checking') return shut('checking', 'AI が確かめ中', 'ai', 'AI が確かめています。' + closing, 'ai-turn', t.at);

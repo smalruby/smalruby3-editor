@@ -138,6 +138,8 @@ Playwright / 実 Chrome）に渡す引き継ぎを生成する**」。LLM は in
 
 ### 引き継ぎのトリガと生成（daemon の tick ステップ・限定ケース）
 
+「人間が先に見る」小さな PR は、レビューのあと daemon が DoD へ移して画面を撮る（[`small-pr-check.md`](small-pr-check.md)）。この節の引き継ぎは、人間が手で DoD にしたものだけに書く。
+
 人間がコードレビューを終え「次は DoD 検証」と判断して Status を **Review → DoD** にすると、daemon は
 ポーリングのたびに `Status=DoD` の leaf について次を行う（`applyDodHandoffs`、`🙋 HITL` は維持）:
 
@@ -149,7 +151,7 @@ Playwright / 実 Chrome）に渡す引き継ぎを生成する**」。LLM は in
    コメントを PR に投稿する。本文は「プレビュー URL ＋ Issue の DoD チェックリスト転記 ＋ 定型 headful
    手順（`?no_beforeunload=1`、スクショは `tmp/`→`docs/<feature>/screenshots/`、秘密情報は本文に
    書かずローカル `.env` 参照、本番 Chrome で確認）＋ 報告の出口」。
-4. sticky ステータスコメントに「DoD 引き継ぎあり」の 1 行ポインタが出る（`renderSticky`。sticky 本体は
+4. sticky ステータスコメントに「動作の確認」の 1 行ポインタが出る（画面を撮った小さな PR は、モニターで見ると書く）（`renderSticky`。sticky 本体は
    上書きされない別コメント）。
 
 **冪等**: 既に `autopilot:dod-handoff` コメントがあれば再投稿しない（`hasDodHandoffComment` /

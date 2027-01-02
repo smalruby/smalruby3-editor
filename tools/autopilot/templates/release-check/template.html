@@ -749,6 +749,8 @@ function renderPoint(p) {
   return c;
 }
 // 合意した絵と、いまの画面を並べる。答えたあとで変わった観点は、合意した絵を小さくし、直す前と直したあとを大きく並べる（#6079）
+// 小さな PR（#6118）では、合意した絵の代わりに前の画面が並ぶ
+const AGREED = (HOSTED && HOSTED.small && HOSTED.small.side) || '合意した絵';
 function pairOf(p, c) {
   const x = (HOSTED.points || {})[p.id] || { agreed: { shots: [], why: '', look: '' }, now: { shots: [], why: '' } };
   const before = x.before; const was = x.fixed ? '直す前' : '前に答えたときの画面';
@@ -762,12 +764,12 @@ function pairOf(p, c) {
       picture(b, img, p.id, q, () => openViewer(p.id, from + i, b), frames);
       f.append(b); if (q.caption) f.append(linked('figcaption', null, q.caption)); d.append(f);
     });
-    if (s.why) { const n = el('div', 'none'); n.append(linked('p', 'muted', s.why)); if (s.look) n.append(linked('p', null, '見ること: ' + s.look)); d.append(n); }
+    if (s.why) { const n = el('div', 'none'); n.append(linked('p', 'muted', s.why)); if (s.look) n.append(linked('p', null, '見ること: ' + s.look)); if (HOSTED.small && s === x.now && DATA.previewUrl) { const q = el('p'); q.append(link(DATA.previewUrl, '▶ プレビューを開いて見る')); n.append(q); } d.append(n); }
     return d;
   };
   // 絵が無いのに版を書くと、撮ったように見える
   const taken = (v) => (v.version && v.shots.length ? '撮った版 ' + v.version : ''); const n = x.agreed.shots.length;
-  pair.append(side('合意した絵', x.agreed, '', 0));
+  pair.append(side(AGREED, x.agreed, HOSTED.small ? taken(x.agreed) : '', 0));
   if (before) pair.append(side(was, before, taken(before), n));
   pair.append(side(before && x.fixed ? '直したあと' : 'いまの画面', x.now, taken(x.now), n + (before ? before.shots.length : 0)));
   c.append(pair);
@@ -839,6 +841,8 @@ function renderHostedPoint(p, a, c) {
   pairOf(p, c);
   renderTalk(talkOf(p.id), c, p.id);
   // 本物が要る観点は、AI の確かめが途中なので、見比べる前に分かるようにする（AI の判定そのものは claude.ai の db にあり、ここには無い）
+  // 小さな PR の見る点には、手順も問いも無い（#6118）
+  if (HOSTED.small) return c;
   const line = aiLine(p, null);
   if (line) { const b = el('p', 'ailine warn', line.text); b.dataset.testid = 'release-page-ai-line'; c.append(b); }
   // 相談のある観点は、読まないと答えられないので畳まず、答えるボタンより先に出す
@@ -1066,7 +1070,7 @@ function viewerList() {
   if (viewer.list) return viewer.list;
   const h = HOSTED && (HOSTED.points || {})[viewer.id];
   const name = (list, n) => list.map((s) => ({ src: s.src, name: n, caption: s.caption, round: s.round, version: s.version, file: s.file }));
-  const list = h ? name(h.agreed.shots, '合意した絵').concat(h.before ? name(h.before.shots, (h.fixed ? '直す前' : '前に答えたときの画面') + (h.before.version ? '（撮った版 ' + h.before.version + '）' : '')) : [], name(h.now.shots, (h.before && h.fixed ? '直したあと' : 'いまの画面') + (h.now.version ? '（撮った版 ' + h.now.version + '）' : ''))) : (shots[viewer.id] || {}).shots || [];
+  const list = h ? name(h.agreed.shots, AGREED + (HOSTED.small && h.agreed.version ? '（撮った版 ' + h.agreed.version + '）' : '')).concat(h.before ? name(h.before.shots, (h.fixed ? '直す前' : '前に答えたときの画面') + (h.before.version ? '（撮った版 ' + h.before.version + '）' : '')) : [], name(h.now.shots, (h.before && h.fixed ? '直したあと' : 'いまの画面') + (h.now.version ? '（撮った版 ' + h.now.version + '）' : ''))) : (shots[viewer.id] || {}).shots || [];
   return list.filter(shotSrc);
 }
 // 開いたボタン。閉じたらフォーカスを戻す（戻さないと、次の Tab でページのいちばん上へ飛ぶ）。画面が作り直されてボタンが替わっていれば、同じ目印（pic）のものを探す
@@ -1369,7 +1373,7 @@ function renderHosted(app, d) {
   const over = isOver(); // マージしたもの・閉じたものは、番だけを出す
   const top = el('header', 'htop'); top.dataset.testid = 'release-page-top';
   if (turn.label) top.append(el('span', 'chip' + (TURN_CHIP[turn.tone] || ''), turn.label));
-  top.append(linked('h1', null, '受け入れ確認: ' + (d.title || '')));
+  top.append(linked('h1', null, (HOSTED.small ? '画面の確認: ' : '受け入れ確認: ') + (d.title || '')));
   if (!over) { const ver = el('span', 'small muted', HOSTED.version ? '見ている版 ' + HOSTED.version : '見ている版は、いま読めません'); ver.dataset.testid = 'release-page-version'; top.append(ver); }
   app.append(top);
   if (!turn.open && !(approving && turn.key === 'approve')) app.append(hostedBand());
@@ -1377,8 +1381,9 @@ function renderHosted(app, d) {
   const links = el('div', 'links small');
   if (d.previewUrl && !over) links.append(link(d.previewUrl, '▶ プレビューを開く'));
   // 「認める」では、GitHub を開く口を［GitHub を開く］の 1 つだけにする（B10）
-  if (d.prNumber && !approving) links.append(link(d.prUrl, 'topic → develop の PR #' + d.prNumber));
-  if (d.trackerUrl) links.append(link(d.checkUrl || d.trackerUrl, 'トラッカー #' + d.epic));
+  if (d.prNumber && !approving) links.append(link(d.prUrl, (HOSTED.small ? 'PR #' : 'topic → develop の PR #') + d.prNumber));
+  if (d.trackerUrl) links.append(link(d.checkUrl || d.trackerUrl, (HOSTED.small ? 'Issue #' : 'トラッカー #') + d.epic));
+  if (HOSTED.small && !over) { const w = linked('p', 'small muted', '変わる理由: ' + HOSTED.small.reason + '（' + HOSTED.small.when + '）。前の画面は、develop のプレビューで撮ったものです。'); w.dataset.testid = 'release-page-small-why'; app.append(w); }
   if (approving) renderApprove(app);
   if (over || approving) leftoverBox(app, over);
   app.append(links);

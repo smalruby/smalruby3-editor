@@ -151,3 +151,51 @@ test('板: 読めなかった PR は、覚えずに次の回で読む', async ()
     await attachSorts(items, cfg, state, () => {}, w.deps);
     assert.strictEqual(items[0].screenSort.kind, 'human');
 });
+
+test('撮り終えた版を PR のコメントに残し、中身が変わるまで引き継ぐ（#6118）', async () => {
+    const { recordShot } = require('../src/screen-sort-io');
+    const w = world();
+    const state = { board: { items: [row()] } };
+    assert.strictEqual((await w.run({ screenSort: human }, {}, state)).kind, 'human');
+    w.head = 'bbbbbbb2'; // 撮る前に base を取りこむと、版が進む
+    assert.strictEqual((await recordShot({ issue: 1 }, 9, cfg, state, () => {}, w.deps)).shot, 'bbbbbbb');
+    assert.deepStrictEqual([w.comments.length, latestSort(w.comments).shot, latestSort(w.comments).head], [1, 'bbbbbbb', 'bbbbbbb']);
+    assert.strictEqual((await w.run({ phase: 'address-review' }, {}, state)).shot, 'bbbbbbb');
+    w.head = 'ccccccc3';
+    assert.ok(!(await w.run({ phase: 'address-review', screenSort: human }, {}, state)).shot);
+});
+
+test('分けられなければ、前の分けを返す。板のために読めないときも、前の行を残す（#6118）', async () => {
+    const w = world();
+    const state = {};
+    await w.run({ screenSort: human }, {}, state);
+    w.deps.getPrFacts = async () => { throw new Error('HTTP 502'); };
+    assert.strictEqual((await w.run({ phase: 'address-review', screenSort: human }, {}, state)).kind, 'human');
+    const kept = { pr: 9, kind: 'human' };
+    const items = [row()];
+    await attachSorts(items, cfg, { board: { items: [row({ screenSort: kept })] } }, () => {}, { listIssueComments: async () => { throw new Error('HTTP 502'); } });
+    assert.deepStrictEqual(items[0].screenSort, kept);
+});
+
+test('撮っているあいだに PR が進んだら、撮った絵の版を残し、次に撮り直す（#6118）', async () => {
+    const fs = require('node:fs');
+    const os = require('node:os');
+    const path = require('node:path');
+    const { recordShot } = require('../src/screen-sort-io');
+    const { planShot } = require('../src/screen-sort');
+    const shots = require('../src/release-shots-io');
+    const w = world();
+    const state = {};
+    const first = await w.run({ screenSort: human }, {}, state);
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'record-shot-'));
+    const env = { AUTOPILOT_STATE_DIR: root };
+    const put = (version, title, now) => shots.addMissing({ root: shots.shotsRoot(root, env), issue: 1, round: 1, version, point: 'R1', title, reason: '訳', now });
+    put('bbbbbbb', first.points[0].title, 1);
+    put('ddddddd', 'もう無い点', 2);
+    w.head = 'ccccccc3';
+    const shot = await recordShot({ issue: 1 }, 9, { ...cfg, repoRoot: root }, state, () => {}, { ...w.deps, env });
+    assert.deepStrictEqual([shot.shot, shot.head], ['bbbbbbb', 'ccccccc']);
+    const sort = await w.run({ phase: 'address-review' }, {}, state);
+    const review = [{ field: 'Status', value: 'Review' }];
+    assert.strictEqual(planShot({ intents: review, hitl: true, sort, result: { phase: 'address-review', signal: 'done' } }).hitl, false, '撮り直しへ');
+});

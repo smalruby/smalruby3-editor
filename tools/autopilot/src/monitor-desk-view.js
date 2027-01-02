@@ -135,7 +135,7 @@ function deskParts(r, isNext) {
   const mc = w.act === 'merge-epic' || (w.secondary && w.secondary.act === 'merge-epic') ? mergeCheckOf(w) : null;
   const refused = Boolean(mc && !mc.ok);
   // ページを開くだけのボタンは、確かめを挟まずに開く（D26）。🙋 や Status を動かすものは、行の中で確かめてから行う
-  const opens = w.act === 'open' || w.act === 'review' || w.act === 'release' || w.act === 'answer' || w.act === 'merge-epic';
+  const opens = w.act === 'open' || w.act === 'review' || w.act === 'screen' || w.act === 'release' || w.act === 'answer' || w.act === 'merge-epic';
   const btn = r.button ? '<button type="button" class="vbtn a-' + r.tag.key + '" data-act="' + (opens ? 'fy-do' : 'fy-ask') + '" data-issue="' + w.issue + '" data-testid="inbox-action"'
     + ' title="' + esc('押すと: ' + w.happens) + '">' + esc(r.button) + '</button>' : '';
   // 2 つ目のボタン: 「答えた」（設計の相談・#6030）と「渡すのを取り消す」。押すとすぐ送る。案が返った行の「GitHub で Approve してマージする」は、確かめてから PR を開く（#6101）

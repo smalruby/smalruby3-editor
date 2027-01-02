@@ -2364,7 +2364,7 @@ function openRowMenu(anchor, issue) {
   const entries = [{ label: 'GitHub で開く', href: it.url || (repoUrl + '/issues/' + issue) }];
   if (it.title) entries.push({ label: '📋 Issue と PR をコピー', act: () => copyIssue(issue) });
   for (const p of (splitPrsForTitle(it.prs).menu.length ? splitPrsForTitle(it.prs).menu : splitPrsForTitle(it.prs).inline.map((x) => Object.assign({ kind: x.isDraft ? 'draft' : 'open' }, x)))) {
-    entries.push({ label: PR_KIND_ICON[p.kind] + ' PR#' + p.number, note: p.kind, href: repoUrl + '/pull/' + p.number });
+    entries.push({ label: PR_KIND_ICON[p.kind] + ' PR#' + p.number, note: screenUnseen(it, p.number) ? 'まだ画面を見ていません' : p.kind, href: repoUrl + '/pull/' + p.number });
   }
   if (running.indexOf(issue) >= 0) entries.push({ label: 'worker の log を見る', act: () => openLog(issue) });
   const wait = (lastInbox.waits || []).find((w) => w.issue === issue);
@@ -2434,6 +2434,7 @@ async function doForYou(issue, btn, row) {
   const wurl = w.url ? safeHref(w.url) : '#'; // 作業机の行き先も https だけ（#2903）
   if (w.act === 'open' && wurl !== '#') window.open(wurl, '_blank', 'noopener');
   else if (w.act === 'review') openReleaseView(issue);
+  else if (w.act === 'screen') { await openScreenView(issue, btn); return; }
   else if (w.act === 'release') { if (wurl !== '#') window.open(wurl, '_blank', 'noopener'); openRelease(issue); }
   else if (w.act === 'answer') { openQuestion = (w.targets && w.targets[0]) || issue; lastQuestionsHtml = ''; }
   else if (w.act === 'resolve') {
@@ -2452,6 +2453,25 @@ async function doForYou(issue, btn, row) {
   else if (w.act === 'delegate') { for (const n of w.targets) await delegateIssue(n, btn, btn ? opKeyForControl(controlOf(btn)) : null); return; }
   rerender();
 }
+// ［画面を見る］（#6118）: 行の版と GitHub の版が違えば、開かずに知らせて行を新しくする（daemon が決める）。つながらなくても、画面は開いてみる
+async function openScreenView(issue, btn) {
+  let r = null;
+  await runOp({ op: 'screen-check/open', issue, btn, query: { issue }, body: {}, ok: (j) => (j.open === false ? j.message : null), err: (m, e) => (e && e.status === 404 ? m : null),
+    onOk: (j) => { r = j; }, onErr: (e) => { r = { open: !(e && e.status === 404) }; } });
+  if (r && r.open) { noteScreenSeen(issue); openReleaseView(issue); } else if (r) refresh();
+  rerender();
+}
+const SCREEN_SEEN_KEY = 'autopilot:screenSeen';
+function screenSeen() { try { return JSON.parse(localStorage.getItem(SCREEN_SEEN_KEY)) || {}; } catch (e) { return {}; } }
+// 見た版は、いま板にある Issue の分だけを残す
+function noteScreenSeen(issue) {
+  const it = findItem(issue); const seen = screenSeen(); const next = {};
+  for (const n of Object.keys(seen)) if (findItem(Number(n))) next[n] = seen[n];
+  if (it && it.screenSort) next[issue] = it.screenSort.shot;
+  try { localStorage.setItem(SCREEN_SEEN_KEY, JSON.stringify(next)); } catch (e) { /* storage 不可でも動く */ }
+}
+// まだ見ていない画面がある PR か（⋯ から PR を開く人に添える・D18。開くのは止めない）
+function screenUnseen(it, pr) { const s = it.screenSort; return Boolean(it.status === 'DoD' && it.hitl && s && s.kind === 'human' && s.shot && s.pr === pr && screenSeen()[it.issue] !== s.shot); }
 // 「GitHub で Approve してマージする」（#2544・#3259・#6080）: develop は人間の Approve が必須なので、autopilot はマージしない。
 // 押すと daemon がトラッカー・PR を読み直して確かめ、通れば GitHub の PR を新しいタブで開く。確認の画面の［GitHub を開く］と
 // 同じ道（monitor-release-view.js の openMergePr）を通る。通らなければ、理由を行に出す（押し直すと、もう一度確かめる）。

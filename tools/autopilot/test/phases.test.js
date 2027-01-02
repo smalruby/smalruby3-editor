@@ -1393,7 +1393,8 @@ test('hitlLabelAction: DoD with force (authoritative) sets the label', () => {
 
 test('renderSticky: DoD adds a 1-line handoff pointer (separate comment, not overwritten)', () => {
     const body = renderSticky({ issue: 821, status: 'DoD', aiStatus: null, hitlLabel: true, size: 'small' });
-    assert.match(body, /DoD 引き継ぎあり/);
+    assert.match(body, /動作の確認/);
+    assert.match(body, /［画面を見る］/, '画面を撮った小さな PR には、引き継ぎのコメントが無い（#6118）');
     assert.match(body, /autopilot:dod-handoff/);
     // sticky body itself keeps its own marker (it is not the handoff comment)
     assert.match(body, new RegExp(STICKY_MARKER.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
@@ -1401,7 +1402,9 @@ test('renderSticky: DoD adds a 1-line handoff pointer (separate comment, not ove
 
 test('renderSticky: non-DoD has no handoff pointer', () => {
     const body = renderSticky({ issue: 1, status: 'Review', aiStatus: null, hitlLabel: true, size: null });
-    assert.ok(!/DoD 引き継ぎあり/.test(body));
+    assert.ok(!/dod-handoff/.test(body));
+    const shooting = renderSticky({ issue: 1, status: 'DoD', aiStatus: 'Running DoD', hitlLabel: false });
+    assert.ok(/画面を撮/.test(shooting) && !/dod-handoff/.test(shooting), '画面を撮る前は、AI の番だと書く（#6118）');
 });
 
 test('dodHandoffMarker / isDodHandoffComment / hasDodHandoffComment', () => {

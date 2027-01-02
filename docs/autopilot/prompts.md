@@ -33,7 +33,7 @@ AI に読ませる文がどこにあり、いつ読まれ、どれだけトー�
 | `implement` | TDD で実装し、Draft PR を作る | `ask-human`・`workflow-files` |
 | `review` | 敵対的レビューと直し | `ask-human`・`screen-sort` |
 | `address-review` | 人間の指示・Must・落ちた CI に対応する | `ask-human`・`learnings-reason`・`screen-sort` |
-| `verify` | DoD を画面で確かめる | `ask-human` |
+| `verify` | DoD を画面で確かめる。「人間が先に見る」小さな PR は、前とあとの画面を撮る | `ask-human`・`small-pr-screens` |
 | `resolve-conflict` | コンフリクトと取りこみの CI を直す | — |
 | `release-check` | EPIC のリリース確認 | 段ごとに `release-check-collect` / `-verify` / `-result` |
 | `recheck`・`task` | 外のものの確かめ直し・タスクの Issue | — |
@@ -46,6 +46,7 @@ AI に読ませる文がどこにあり、いつ読まれ、どれだけトー�
 | `workflow-files` | push が `route=refused` で断られた |
 | `learnings-reason` | PR のコメントに `autopilot-learnings-reason-request` の目印がある |
 | `screen-sort` | develop 宛ての PR（`AUTOPILOT_EPIC_FLOW` が `1` でない）の結果を書く前 |
+| `small-pr-screens` | `verify` の手順 2 で `"shoot":true` と出た |
 | `release-check-*` | リリース確認の段が決まった |
 
 ## 3. セッション（人間と対話する AI）が使うもの

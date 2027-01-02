@@ -184,6 +184,8 @@ const releaseViewHttp = require('./release-view-http');
 const epicTurnHttp = require('./epic-turn-http');
 const hostTurnHttp = require('./host-turn-http');
 const screenSortIo = require('./screen-sort-io');
+const { planShot, latestSort } = require('./screen-sort');
+const { handleScreenViewHttp } = require('./screen-view-http');
 const finishedIo = require('./finished-io');
 const releaseDraftIo = require('./release-draft-io');
 const releaseVersionIo = require('./release-version-io');
@@ -2158,7 +2160,12 @@ async function dispatchInScope(item, cfg, state, log) {
         const startIntents = startEpicChildIntents(outcome.intents, parsed.result, {
             priorStatus: item.status, parent: await triageParentItem(item, parsed.result, cfg, log),
         });
-        const intents = closedRunIntents(startIntents, { signal: parsed.result.signal, closed: closedByRun });
+        const closedIntents = closedRunIntents(startIntents, { signal: parsed.result.signal, closed: closedByRun });
+        // 小さな PR を、画面をだれが確かめるかで分けて PR に残し（#6117）、人間が先に見るものは画面を撮る段へ移す（#6118）
+        const sort = epicFlow || parsed.result.phase !== 'verify' ? await screenSortIo.recordSort(item, parsed.result, { pr, epicFlow }, cfg, state, log)
+            : parsed.result.signal === 'done' ? await screenSortIo.recordShot(item, pr, cfg, state, log) : null;
+        const shot = planShot({ intents: closedIntents, hitl: outcome.hitl, sort, result: parsed.result, closed: closedByRun, epicFlow });
+        const intents = shot.intents;
         if (closedByRun) log(`#${item.issue}: ${phase} が Issue を閉じた → Status=Close`);
         const applied = await project.applyIntents(ctx, itemId, intents, await project.botToken());
         // ローカルで把握した状態変化を board キャッシュにも反映（#888）。GraphQL は増やさない。
@@ -2174,8 +2181,6 @@ async function dispatchInScope(item, cfg, state, log) {
         if ((phase === 'decompose' || phase === 'release-check') && parsed.result.signal === 'done') {
             await applyDecomposeSubIssueSetup(parsed.result, cfg, log);
         }
-        // 小さな PR を、画面をだれが確かめるかで分けて PR に残す（#6117）。作業机の行に出す
-        await screenSortIo.recordSort(item, parsed.result, { pr, epicFlow }, cfg, state, log);
         // レビューなどで作った follow-up を autopilot に乗せる（#3785）。signal を問わない（address-review の (c) は hitl）
         await applyFollowUpEnroll(parsed.result, { parentBase: baseBranch, parentPrOpen: Boolean(pr), answerStore: state.answerStore }, cfg, log)
             .catch((e) => log(`#${item.issue}: follow-up enroll failed: ${e.message}`));
@@ -2203,7 +2208,7 @@ async function dispatchInScope(item, cfg, state, log) {
         // 権威的な面同期（contract §7）: 🙋/🤖 ラベル・Draft・sticky を Project 状態 + HITL 希望へ合わせる。
         // HITL は Project フィールドではなくラベルなので、結果から導いた希望を hitlLabel として渡す（#813）。
         // 閉じた Issue は終端なので、人間の番にしない（🙋 を付けない）
-        const wantHitl = closedByRun ? false : outcome.hitl;
+        const wantHitl = closedByRun ? false : shot.hitl;
         await syncFacesAfterIntents({ ...item, hitlLabel: wantHitl }, intents, cfg, log);
         // hitl の質問（questions）をモニターに出し、Issue にもマーカー付きで書く（U2）
         // 後続の EPIC へ出した相談（#5391）は、人間に聞かないので出さない
@@ -2844,6 +2849,8 @@ async function applyDodHandoffs(items, cfg, state, log, deps = {}) {
         try {
             const pr = await findPrForIssue(cfg.repo, item.issue, readTok);
             const prComments = pr ? await listIssueComments(cfg.repo, pr.number, readTok) : [];
+            // 画面を撮って人間に渡した PR は、モニターの確認の画面で見る（#6118）。ホストへの引き継ぎは要らない
+            if ((latestSort(prComments) || {}).shot) continue;
             const ctx = { hasHandoffComment: hasDodHandoffComment(prComments), hasPr: Boolean(pr) };
             if (!needsDodHandoff(item, ctx)) continue;
             const previewUrl = extractPreviewUrl(prComments);
@@ -4432,6 +4439,7 @@ function startHttp(cfg, state, log, hooks = {}) {
         if (releaseViewHttp.handleReleaseViewHttp(req, res, url, { cfg, state, log, now: cfg.now })) return;
         // 設計の相談に「答えた」（POST /epic-turn/answered・#6030）
         if (epicTurnHttp.handleEpicTurnHttp(req, res, url, delegateHttpContext(cfg, state, log))) return;
+        if (handleScreenViewHttp(req, res, url, delegateHttpContext(cfg, state, log))) return;
         // ホストの手が要る 1 件を読み直す（POST /host-turn/check・#6032）
         if (hostTurnHttp.handleHostTurnHttp(req, res, url, { cfg, state, log })) return;
         // 済みを、人間がモニターの画面で見た（POST /finished/seen・#6031）

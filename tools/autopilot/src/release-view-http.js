@@ -27,6 +27,7 @@ const { talkOf } = require('./release-reply');
 const { MARK_RULES } = require('./release-marks');
 const { reviewOf, topicPrOf } = require('./release-review-http');
 const { versionOf, settleVersion, closeForRecheck } = require('./release-version-io');
+const { screenView } = require('./screen-view-http');
 const { shotsRoot, listShots, readShot, readAgreed, sweepShots } = require('./release-shots-io');
 
 const PAGE_HEADERS = {
@@ -67,6 +68,10 @@ async function releaseViewOnce(ctx, q, deps = {}) {
         return render(releaseViewData({ data, issue, records: [], turn: first, pageUrl: item && item.releasePageUrl, theme: q.theme, marks: MARK_RULES, leftover: leftoverText(draftOf(state, issue), { reason: true }) }));
     }
     if (!item) return notice(404, `#${issue} は、モニターの一覧にありません。`);
+    // EPIC を作らない小さな PR は、前の画面とあとの画面を並べる（#6118）
+    const small = screenView(ctx, item, { turn: first, theme: q.theme });
+    if (small) return render(small);
+    if (first.key === 'shooting') return notice(409, first.note); // 再起動のあとで、見る点をまだ覚えていない
     const io = { readToken: project.readToken, listIssueComments: project.listIssueComments, getIssueMeta: project.getIssueMeta, getPrInfo: project.getPrInfo, ...deps };
     const pr = topicPrOf(item);
     let comments;
@@ -128,7 +133,8 @@ async function releaseViewOnce(ctx, q, deps = {}) {
 function releaseShotOnce(ctx, q) {
     const want = { issue: q.get('issue'), round: q.get('round'), version: q.get('version'), file: q.get('file') };
     const kind = q.get('kind');
-    const r = kind === 'agreed' ? readAgreed(ctx.cfg.repoRoot, want) : kind === 'now' ? readShot(shotsRoot(ctx.cfg.repoRoot, ctx.env), want) : null;
+    const r = kind === 'agreed' ? readAgreed(ctx.cfg.repoRoot, want) : kind === 'now' ? readShot(shotsRoot(ctx.cfg.repoRoot, ctx.env), want)
+        : kind === 'before' ? readShot(shotsRoot(ctx.cfg.repoRoot, ctx.env), { ...want, round: 'before' }) : null;
     return r ? { status: 200, ...r } : { status: 404 };
 }
 

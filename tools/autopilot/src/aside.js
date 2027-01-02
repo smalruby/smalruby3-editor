@@ -85,6 +85,8 @@ function itemNeeds(it, ctx) {
     if (closing) return [...out, `close#${closing}`];
     const halted = epicHalted(it);
     if (it.releaseHandover && it.status === 'In Progress' && !it.hitl && !halted) return it.releaseHandover.stale ? [...out, `handover#${it.releaseHandover.at || ''}`] : out;
+    // 画面を撮る段が止まっているかもしれない（#6118）
+    if (!it.hitl && it.shotStale) return [...out, `shoot#${(it.prs.find((p) => p.state === 'OPEN') || {}).number || ''}`];
     // 送った言葉に返事が無いまま止まっている（#6079）。残りが変われば、別の用
     if (!it.hitl && !halted && it.status !== 'Backlog' && it.releaseReply && it.releaseReply.stale) return [...out, `reply#${it.releaseReply.round}:${it.releaseReply.left.join(',')}`];
     return it.hitl || halted ? out.concat(conflictNeeds(it, ctx), hitlNeeds(it, ctx)) : out;

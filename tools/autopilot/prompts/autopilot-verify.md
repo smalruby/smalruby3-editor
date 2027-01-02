@@ -78,7 +78,21 @@ bin/bot-gh pr view "$PR" --repo "$AUTOPILOT_REPO" --json body,statusCheckRollup
 
 PR 本文/Issue の **Definition of Done** の各項目を読む。
 
-### 2. CI を確認
+### 2. 画面を撮る PR かを見分ける
+
+`AUTOPILOT_EPIC_FLOW` が空なら、先に流す（#6118）:
+
+```bash
+bin/bot-gh api "repos/$AUTOPILOT_REPO/issues/$PR/comments?per_page=100" --paginate | node -e '
+const { latestSort } = require((process.env.AUTOPILOT_TOOLS || "./tools/autopilot") + "/src/screen-sort");
+const s = latestSort(JSON.parse(require("fs").readFileSync(0, "utf8")));
+console.log(JSON.stringify(s && s.kind === "human" ? { shoot: true, points: s.points } : { shoot: false }));'
+```
+
+`"shoot":true` なら、この手順書と同じフォルダの `parts/small-pr-screens.md` を Read して、そのとおりに前の画面とあとの画面を撮る。
+下の「CI を確認」は飛ばす（CI が落ちていても、画面は人間に見せる）。`false` なら、いままでどおり続ける。
+
+### 2-B. CI を確認
 
 ```bash
 bin/bot-gh pr checks "$PR" --repo "$AUTOPILOT_REPO"

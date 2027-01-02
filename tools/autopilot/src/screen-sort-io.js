@@ -8,7 +8,10 @@ const fs = require('fs');
 const path = require('path');
 const { pathToFileURL } = require('url');
 const project = require('./project');
-const { sanitizeForSurface, stickyUpsertPlan, isCheckpointResult } = require('./phases');
+const { sanitizeForSurface, stickyUpsertPlan, isCheckpointResult, isShotWaiting } = require('./phases');
+const { latestOf, shotTitle } = require('./release-view');
+const { shotsRoot, listShots } = require('./release-shots-io');
+const { staleMsOf } = require('./epic-turn-http');
 const { screenSortErrors } = require('./contract');
 const { fileAreas, decideSort, sortTarget, releaseWhen, renderSortComment, sortComments, latestSort, sortView, shortHead } = require('./screen-sort');
 
@@ -53,13 +56,14 @@ async function parentOf(issue, cfg, state, deps, readToken) {
  * @param {object} state screenSorts（PR → 分け）と板の行を書く
  * @param {Function} log
  * @param {object} [deps] { readToken, token, getParentIssueNumber, getIssueMeta, getPrFacts, applyCommentPlans }
+ * @returns {Promise<object|null>} いまの分け。残せなければ、覚えている前の分け。分けない PR は null
  */
 async function recordSort(item, result, { pr, epicFlow }, cfg, state, log, deps = {}) {
-    if (!['review', 'address-review'].includes(result.phase) || result.signal === 'error' || isCheckpointResult(result)) return;
-    if (epicFlow || !pr) return;
+    if (!['review', 'address-review'].includes(result.phase) || result.signal === 'error' || isCheckpointResult(result)) return null;
+    if (epicFlow || !pr) return null;
     try {
         const readToken = deps.readToken || await project.readToken();
-        if (!sortTarget({ epicFlow, pr, parent: await parentOf(item.issue, cfg, state, deps, readToken) })) return;
+        if (!sortTarget({ epicFlow, pr, parent: await parentOf(item.issue, cfg, state, deps, readToken) })) return null;
         const errors = result.screenSort == null ? ['screenSort が無い'] : screenSortErrors(result.screenSort);
         if (errors.length) log(`#${item.issue}: 画面の確認の分け方を読めない（${sanitizeForSurface(errors.join('; '), 200)}）`);
         const clean = (p) => ({ title: sanitizeForSurface(p.title), files: (p.files || []).map((f) => sanitizeForSurface(f)) });
@@ -75,16 +79,74 @@ async function recordSort(item, result, { pr, epicFlow }, cfg, state, log, deps 
         await (deps.applyCommentPlans || project.applyCommentPlans)(cfg.repo, pr, (comments) => {
             const prior = latestSort(comments);
             const same = !facts && result.phase === 'address-review' && prior && prior.head && prior.head === shortHead(pull.headRefOid);
-            sort = same ? prior : { ...decideSort({ areas, facts, prior }), when, head: pull.headRefOid };
+            sort = same ? prior : { ...decideSort({ areas, facts, prior }), when, head: pull.headRefOid, shot: prior && prior.shot === shortHead(pull.headRefOid) ? prior.shot : null };
             const body = renderSortComment(sort);
             return [{ body, ...stickyUpsertPlan(sortComments(comments), body) }];
         }, deps.token || await project.botToken(), { readToken });
-        sortsOf(state).set(pr, sort);
-        const row = ((state.board && state.board.items) || []).find((x) => x.issue === item.issue);
-        if (row) row.screenSort = sortView(sort, pr);
+        remember(state, item.issue, pr, sort);
         log(`#${item.issue}: PR #${pr} の画面の確認 = ${sort.kind}`);
+        return sort;
     } catch (e) {
         log(`#${item.issue}: 画面の確認の分け方を残せない: ${sanitizeForSurface(e.message || '')}`);
+        return sortsOf(state).get(pr) || null;
+    }
+}
+
+/** 分けを覚え、板の行にすぐ映す */
+function remember(state, issue, pr, sort) {
+    sortsOf(state).set(pr, sort);
+    const row = ((state.board && state.board.items) || []).find((x) => x.issue === issue);
+    if (row) row.screenSort = sortView(sort, pr);
+}
+
+/**
+ * 見る点の、あとの画面（か撮れない訳）をいちばん最近に置いた版。撮っているあいだに PR が進むと、いまの版とは違う。
+ * いまの版で残すと、次の段で「もう撮ってある」とみなして、古い絵のまま人間に渡してしまう。
+ */
+function takenVersion(issue, sort, cfg, env) {
+    const titles = sort.points.map((p) => shotTitle(p.title));
+    const mine = listShots(shotsRoot(cfg.repoRoot, env), issue).filter((r) => titles.includes(r.title));
+    return mine.length ? latestOf(mine).version : null;
+}
+
+/**
+ * 画面を撮り終えた版を、分けのコメントに残す（verify のあと・#6118）。版が同じあいだは撮り直さない。
+ * @returns {Promise<object|null>} いまの分け。分けの無い PR（手で DoD にしたもの）は null
+ */
+async function recordShot(item, pr, cfg, state, log, deps = {}) {
+    if (!pr) return null;
+    try {
+        const readToken = deps.readToken || await project.readToken();
+        const pull = await (deps.getPrFacts || project.getEpicMergeFacts)(cfg.repo, pr, readToken, {}, { files: false });
+        let sort = null;
+        await (deps.applyCommentPlans || project.applyCommentPlans)(cfg.repo, pr, (comments) => {
+            const prior = latestSort(comments);
+            const head = shortHead(pull.headRefOid);
+            sort = prior && prior.kind === 'human' ? { ...prior, head, shot: takenVersion(item.issue, prior, cfg, deps.env) || head } : prior;
+            if (sort === prior) return [];
+            const body = renderSortComment(sort);
+            return [{ body, ...stickyUpsertPlan(sortComments(comments), body) }];
+        }, deps.token || await project.botToken(), { readToken });
+        if (sort) remember(state, item.issue, pr, sort);
+        return sort;
+    } catch (e) {
+        log(`#${item.issue}: 画面を撮った版を残せない: ${sanitizeForSurface(e.message || '')}`);
+        // 絵はもう置き場にある。書けなかっただけで［画面を見る］が消えないように、手元では撮ったことにする
+        const known = sortsOf(state).get(pr);
+        if (known && known.kind === 'human' && known.head) remember(state, item.issue, pr, { ...known, shot: shortHead(known.head) });
+        return sortsOf(state).get(pr) || null;
+    }
+}
+
+/** 画面を撮る前のまま長く動いていないものに shotStale を載せる（D44）。待ち始めは daemon の覚えなので、再起動で数え直す */
+function markShotWaits(items, cfg, state) {
+    const waits = state.shotWaits instanceof Map ? state.shotWaits : new Map();
+    state.shotWaits = new Map();
+    for (const x of items) {
+        if (!isShotWaiting(x) || x.hitl || (state.running && state.running.has(x.issue))) continue;
+        const since = waits.has(x.issue) ? waits.get(x.issue) : cfg.now();
+        state.shotWaits.set(x.issue, since);
+        x.shotStale = cfg.now() - since >= staleMsOf(cfg);
     }
 }
 
@@ -96,16 +158,23 @@ async function recordSort(item, result, { pr, epicFlow }, cfg, state, log, deps 
  */
 async function attachSorts(items, cfg, state, log, deps = {}) {
     const sorts = sortsOf(state);
+    markShotWaits(items, cfg, state);
     for (const x of items) {
         x.screenSort = null;
         const pr = (x.prs || []).find((p) => p.state === 'OPEN');
         if (!pr || pr.base !== 'develop' || !x.hitl || !['Review', 'DoD'].includes(x.status) || x.kind === 'EPIC' || x.tracker || x.kind === 'Task') continue;
         if (!sorts.has(pr.number)) {
             try { sorts.set(pr.number, latestSort(await (deps.listIssueComments || project.listIssueComments)(cfg.repo, pr.number, deps.token))); }
-            catch (e) { log(`PR #${pr.number}: 画面の確認の分け方を読めない: ${sanitizeForSurface(e.message || '')}`); continue; }
+            catch (e) {
+                log(`PR #${pr.number}: 画面の確認の分け方を読めない: ${sanitizeForSurface(e.message || '')}`);
+                // 読めないあいだに、ボタンが前の形へ戻らないようにする（D22）
+                const was = ((state.board && state.board.items) || []).find((y) => y.issue === x.issue);
+                if (was && was.screenSort && was.screenSort.pr === pr.number) x.screenSort = was.screenSort;
+                continue;
+            }
         }
         x.screenSort = sortView(sorts.get(pr.number), pr.number);
     }
 }
 
-module.exports = { siteFileTest, recordSort, attachSorts };
+module.exports = { siteFileTest, recordSort, recordShot, attachSorts };

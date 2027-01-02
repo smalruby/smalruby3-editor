@@ -96,6 +96,9 @@ function nowOf(point, records, round) {
     return latestOf(list);
 }
 
+/** 見る点の題を、絵に付けて残す形にする。探す側も同じものを通す（長い題は切って残すので、そのまま比べると見つからない） */
+const shotTitle = (title) => String(title || '').trim().slice(0, 400);
+
 /** 撮ったもののうち、いちばん新しい版の絵 */
 function latestOf(list) {
     const last = list.reduce((a, r) => (r.takenAt > a.takenAt ? r : a));
@@ -278,5 +281,5 @@ function shotDirsToDrop(dirs, items, now) {
 }
 
 module.exports = {
-    isPictureName, SHOT_VERSION_RE, SHOT_FILE_RE, parseAgreedPictures, agreedOf, nowOf, beforeOf, lastReply, pairFor, backText, changeOf, releaseViewData, shotDirsToDrop,
+    isPictureName, SHOT_VERSION_RE, SHOT_FILE_RE, parseAgreedPictures, agreedOf, shotTitle, latestOf, nowOf, beforeOf, lastReply, pairFor, backText, changeOf, releaseViewData, shotDirsToDrop,
 };
