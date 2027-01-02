@@ -2325,11 +2325,13 @@ export default {
     'gui.play.retry': 'もういちどためす',
     'gui.play.turnSideways': 'スマホをよこにむけてください',
     'gui.play.partUnsupported': 'このさくひんのいちぶは、スマホではうごきません',
+    // \u200B: 幅の狭い列で折り返してよい場所（play/controls.css の .mesh-state。1 行に 8 文字・5 行まで）
     'gui.play.mesh.connecting': 'つないでいます…',
     'gui.play.mesh.connected': 'つながりました',
     'gui.play.mesh.lost': 'きれました',
-    'gui.play.mesh.notYet': 'つくったひとのがめんで［スマホとメッシュでつなぐ］をおしてもらってください',
-    'gui.play.mesh.failed': 'つながりませんでした',
+    'gui.play.mesh.notYet':
+        'つくったひとの\u200Bがめんで\u200B［スマホと\u200Bメッシュで\u200Bつなぐ］を\u200Bおして\u200Bもらって\u200Bください',
+    'gui.play.mesh.failed': 'つながり\u200Bませんでした',
     'gui.play.mesh.connect': 'もういちどつなぐ',
     'gui.play.tapToAnswer': 'おして こたえる',
     'gui.play.answer': 'こたえ',

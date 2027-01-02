@@ -33,26 +33,35 @@ const messages = defineMessages({
 });
 
 /**
+ * 訳の折り返しの目印（U+200B）を `<wbr>` にする。目印の文字を、読み上げと、コピーした文に残さない。
+ * @param {string} text - 訳。
+ * @returns {Array} 文の部分と `<wbr>`。
+ */
+const withBreaks = (text) =>
+    text.split('\u200B').flatMap((part, index) => (index === 0 ? [part] : [<wbr key={`${index}-${part}`} />, part]));
+
+/**
  * ステージの左の、メッシュがつながっているかと［もう一度つなぐ］。
  * @param {object} props - props。
- * @param {boolean} [props.hasKeysBelow] - 左の列にキーのボタンがあるか。あれば、ボタンをその下に置く。
+ * @param {boolean} [props.hasArrows] - 左の列に矢印のボタンがあるか。あれば、文をその上、ボタンをその下に置く。
+ * @param {boolean} [props.isCovered] - 画面の文字盤を開いているか。ボタンに重なるので、そのあいだは出さない。
  * @param {object} props.mesh - 接続（phone-mesh.js）。
  * @returns {React.ReactElement} 表示。
  */
-const MeshStatus = ({ hasKeysBelow = false, mesh }) => {
+const MeshStatus = ({ hasArrows = false, isCovered = false, mesh }) => {
     const intl = useIntl();
     const state = useSyncExternalStore(mesh.subscribe, mesh.getState);
     const handleConnect = useCallback(() => mesh.connect(), [mesh]);
     return (
-        <div className={classNames(styles.mesh, { [styles.meshAroundKeys]: hasKeysBelow })} data-testid="play-mesh">
+        <div className={classNames(styles.mesh, { [styles.meshAroundKeys]: hasArrows })} data-testid="play-mesh">
             <p
                 className={classNames(styles.meshState, { [styles.meshConnected]: state === 'connected' })}
                 data-testid="play-mesh-state"
                 role="status"
             >
-                {intl.formatMessage(messages[state])}
+                {withBreaks(intl.formatMessage(messages[state]))}
             </p>
-            {state === 'connected' ? null : (
+            {state === 'connected' || isCovered ? null : (
                 <button
                     className={styles.meshConnect}
                     data-testid="play-mesh-connect"
@@ -71,13 +80,18 @@ const MeshStatus = ({ hasKeysBelow = false, mesh }) => {
     );
 };
 
+/** 作った生徒の端末との接続（phone-mesh.js）。 */
+const meshShape = PropTypes.shape({
+    connect: PropTypes.func,
+    getState: PropTypes.func,
+    subscribe: PropTypes.func,
+});
+
 MeshStatus.propTypes = {
-    hasKeysBelow: PropTypes.bool,
-    mesh: PropTypes.shape({
-        connect: PropTypes.func,
-        getState: PropTypes.func,
-        subscribe: PropTypes.func,
-    }).isRequired,
+    hasArrows: PropTypes.bool,
+    isCovered: PropTypes.bool,
+    mesh: meshShape.isRequired,
 };
 
+export { meshShape };
 export default MeshStatus;

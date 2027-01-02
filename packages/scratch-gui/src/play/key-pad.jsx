@@ -5,6 +5,7 @@ import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 import { usePortraitOrientation } from '../lib/mobile-orientation-gate-state.js';
 import styles from './controls.css';
 import { scratchKeyOf } from './key-presses.js';
+import MeshStatus, { meshShape } from './mesh-status.jsx';
 import { KEYBOARD_ROWS } from './project-keys.js';
 
 const messages = defineMessages({
@@ -152,14 +153,15 @@ const useKeyboardAndRelease = (presses, isPortrait) => {
 };
 
 /**
- * 作品が使うキーのボタン（ステージの左右）と、画面の文字盤。
+ * 作品が使うキーのボタン（ステージの左右）と、画面の文字盤。メッシュの表示も、ボタンに重ならない所に置く。
  * @param {object} props - props。
+ * @param {?object} [props.mesh] - 作った生徒の端末との接続（phone-mesh.js）。メッシュを使わない作品では null。
  * @param {object} props.pad - 何をどこに出すか（project-keys.js の `keyPadOf`）。
  * @param {object} props.presses - 押したキーの記録（key-presses.js）。
  * @param {?number} [props.questionId] - いまの質問の番号。質問が無ければ null。
  * @returns {React.ReactElement} ボタン。
  */
-const KeyPad = ({ pad, presses, questionId = null }) => {
+const KeyPad = ({ mesh = null, pad, presses, questionId = null }) => {
     const [keyboardOpen, setKeyboardOpen] = useState(false);
     const openKeyboard = useCallback(() => setKeyboardOpen(true), []);
     const closeKeyboard = useCallback(() => setKeyboardOpen(false), []);
@@ -179,38 +181,45 @@ const KeyPad = ({ pad, presses, questionId = null }) => {
         return classNames(styles.column, { [styles.raisedColumn]: rows <= RAISED_ROWS });
     };
     const columnKey = (key) => keyButton(key, key.length > 1 ? styles.wideKey : null);
+    const meshStatus = mesh ? (
+        <MeshStatus hasArrows={pad.arrows.length > 0} isCovered={keyboardOpen} mesh={mesh} />
+    ) : null;
     // 文字盤は左右のボタンに重なるので、開いているあいだは文字盤だけを出す
     if (keyboardOpen) {
         return (
-            <div className={styles.keyboard} data-testid="play-keyboard">
-                {KEYBOARD_ROWS.map((row, index) => (
-                    <div className={styles.keyboardRow} key={row[0]}>
-                        {row.map((key) => keyButton(key))}
-                        {index === KEYBOARD_ROWS.length - 1 ? (
-                            <>
-                                {keyButton('space', styles.keyboardWideKey)}
-                                {keyButton('enter', styles.keyboardWideKey)}
-                                <button
-                                    className={classNames(styles.key, styles.keyboardWideKey, styles.closeKey)}
-                                    data-testid="play-keyboard-close"
-                                    type="button"
-                                    onClick={closeKeyboard}
-                                >
-                                    <FormattedMessage
-                                        defaultMessage="Close"
-                                        description="Button that hides the keyboard on the phone page"
-                                        id="gui.play.closeKeyboard"
-                                    />
-                                </button>
-                            </>
-                        ) : null}
-                    </div>
-                ))}
-            </div>
+            <>
+                {meshStatus}
+                <div className={styles.keyboard} data-testid="play-keyboard">
+                    {KEYBOARD_ROWS.map((row, index) => (
+                        <div className={styles.keyboardRow} key={row[0]}>
+                            {row.map((key) => keyButton(key))}
+                            {index === KEYBOARD_ROWS.length - 1 ? (
+                                <>
+                                    {keyButton('space', styles.keyboardWideKey)}
+                                    {keyButton('enter', styles.keyboardWideKey)}
+                                    <button
+                                        className={classNames(styles.key, styles.keyboardWideKey, styles.closeKey)}
+                                        data-testid="play-keyboard-close"
+                                        type="button"
+                                        onClick={closeKeyboard}
+                                    >
+                                        <FormattedMessage
+                                            defaultMessage="Close"
+                                            description="Button that hides the keyboard on the phone page"
+                                            id="gui.play.closeKeyboard"
+                                        />
+                                    </button>
+                                </>
+                            ) : null}
+                        </div>
+                    ))}
+                </div>
+            </>
         );
     }
     return (
         <>
+            {meshStatus}
             {pad.arrows.length > 0 ? (
                 <div className={styles.arrows}>{pad.arrows.map((key) => keyButton(key, ARROW_CLASSES[key]))}</div>
             ) : null}
@@ -241,6 +250,7 @@ const KeyPad = ({ pad, presses, questionId = null }) => {
 };
 
 KeyPad.propTypes = {
+    mesh: meshShape,
     pad: PropTypes.shape({
         arrows: PropTypes.arrayOf(PropTypes.string),
         keyboard: PropTypes.bool,

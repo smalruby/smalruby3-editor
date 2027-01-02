@@ -11,7 +11,7 @@ import AnswerBar from './answer-bar.jsx';
 import { extensionIdsOf, loadExtensionChunks } from './extension-chunks.js';
 import KeyPad from './key-pad.jsx';
 import createKeyPresses from './key-presses.js';
-import MeshStatus from './mesh-status.jsx';
+import { meshShape } from './mesh-status.jsx';
 import noCamera, { refuseMedia } from './no-camera.js';
 import { createPhoneMesh, usesMesh } from './phone-mesh.js';
 import { PlayError } from './play-api.js';
@@ -69,15 +69,19 @@ const PlayerStage = ({ keyPad, mesh = null, store, usesConsole }) => {
                     <AnswerBar key={question.id} question={question.text} onAnswer={handleAnswer} />
                 )}
             </div>
-            {mesh ? <MeshStatus hasKeysBelow={keyPad.arrows.length > 0 || keyPad.keyboard} mesh={mesh} /> : null}
-            <KeyPad pad={keyPad} presses={presses} questionId={question.text === null ? null : question.id} />
+            <KeyPad
+                mesh={mesh}
+                pad={keyPad}
+                presses={presses}
+                questionId={question.text === null ? null : question.id}
+            />
         </>
     );
 };
 
 PlayerStage.propTypes = {
     keyPad: KeyPad.propTypes.pad,
-    mesh: MeshStatus.propTypes.mesh,
+    mesh: meshShape,
     store: PropTypes.shape({ getState: PropTypes.func }).isRequired,
     usesConsole: PropTypes.bool.isRequired,
 };

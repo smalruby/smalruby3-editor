@@ -55,4 +55,27 @@ describe('MeshStatus', () => {
         change('connected');
         expect(screen.getByRole('status')).toHaveTextContent('つながりました');
     });
+
+    // 1 行は 8 文字、667 x 320 で矢印の上に置けるのは 5 行（controls.css の .mesh-state）
+    test.each([
+        ['failed', ['つながり', 'ませんでした']],
+        ['notYet', ['作った人の画面で', '［スマホと', 'メッシュで', 'つなぐ］を押して', 'もらってください']],
+        ['connecting', ['つないでいます…']],
+        ['connected', ['つながりました']],
+        ['lost', ['切れました']],
+    ])('breaks the words only between words, in lines of 8 letters (%s)', (state, lines) => {
+        show(state);
+        const words = screen.getByRole('status');
+        const parts = [...words.childNodes]
+            .filter(({ nodeName }) => nodeName !== 'WBR')
+            .map((node) => node.textContent);
+        const filled = parts.reduce((done, part) => {
+            const last = done.at(-1);
+            return last && (last + part).length <= 8 ? [...done.slice(0, -1), last + part] : [...done, part];
+        }, []);
+        expect(filled).toEqual(lines);
+        expect(words.querySelectorAll('wbr')).toHaveLength(parts.length - 1);
+        // 目印は、読み上げと、文をコピーしたときに残さない
+        expect(words.textContent).not.toContain('\u200B');
+    });
 });
