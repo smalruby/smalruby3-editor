@@ -37,7 +37,7 @@ async function readForCheck(ctx, rec) {
     // 一覧が無いまま比べると、「ほかの EPIC は無かった」と書いてしまう（D44）
     if (!state.board) throw new Error('一覧をまだ読めていない');
     const meta = await (deps.getIssueMeta || project.getIssueMeta)(cfg.repo, rec.epic, await (deps.readToken || project.readToken)());
-    if (String(meta.state).toUpperCase() === 'CLOSED') return { over: 'GitHub で閉じた' };
+    if (String(meta.state).toUpperCase() === 'CLOSED') return { over: 'GitHub で閉じた', closed: true };
     if (hasAgreementLine(meta.body) && !rec.handoff.sent) return { over: '会話の設計で、合意の行が書かれた' };
     const story = readStory(deps.env, rec.epic);
     const others = othersOf(state, rec.epic);
@@ -66,8 +66,8 @@ function patchBoard(state, epic, status) {
  * GitHub に書く。
  * @param {object} ctx
  * @param {object} rec
- * @param {{mine:function():boolean, sending:function():void}} o mine はまだこの設計か・sending は本文を書く直前に呼ぶ
- * @returns {Promise<{done?:boolean, moved?:boolean, bad?:string, over?:string}|null>} 失敗は throw（呼ぶ側が間をあけて書き直す）。null は、途中で閉じた
+ * @param {{mine:function():boolean, sending:function():boolean}} o mine はまだこの設計か・sending は本文を書く直前に呼ぶ（false なら書かない）
+ * @returns {Promise<{done?:boolean, moved?:boolean, bad?:string, over?:string, closed?:boolean}|null>} 失敗は throw（呼ぶ側が間をあけて書き直す）。null は、途中で閉じた
  */
 async function writeHandoff(ctx, rec, { mine, sending }) {
     const { cfg, state, log, deps = {} } = ctx;
@@ -78,7 +78,7 @@ async function writeHandoff(ctx, rec, { mine, sending }) {
     const agreedAt = rec.answers.filter((a) => a.next === 'agree').pop();
     const planOf = (meta) => (String(meta.state).toUpperCase() === 'CLOSED' ? { act: 'closed' }
         : bodyPlan({ body: meta.body, sections, handoff: rec.handoff, day: dayOf(agreedAt ? agreedAt.at : cfg.now()), now: cfg.now() }));
-    const stop = { moved: { moved: true }, agreed: { over: '会話の設計で、合意の行が書かれた' }, closed: { over: 'GitHub で閉じた' } };
+    const stop = { moved: { moved: true }, agreed: { over: '会話の設計で、合意の行が書かれた' }, closed: { over: 'GitHub で閉じた', closed: true } };
 
     let meta = await read();
     let plan = planOf(meta);
@@ -112,7 +112,8 @@ async function writeHandoff(ctx, rec, { mine, sending }) {
     if (stop[plan.act]) return stop[plan.act];
     if (plan.act === 'write') {
         const token = await d('botToken')();
-        sending();
+        // 戻した・やめた・閉じたあとなら、書かない（D1・D28）
+        if (!sending()) return null;
         await d('updateIssueBody')(cfg.repo, epic, plan.text, token);
     }
     if (!mine()) return null;

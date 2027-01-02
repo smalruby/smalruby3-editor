@@ -72,6 +72,8 @@ function flowModel(o) {
     // 「いまはやらない」に外しても、人間の番のまま（D40）。まだ日の来ていないもの（when）は、もともと人間の番ではない
     const rows = [o.desk.next].concat(o.desk.after, (o.desk.aside || []).filter((r) => !r.when)).filter((r) => r && r.issue != null);
     const hosting = (o.desk.hosting || []).map((r) => r.issue);
+    // 設計を待つ並びから外したもの（#6137）
+    const shelved = (o.desk.aside || []).filter((r) => r.shelved).map((r) => r.issue);
     const order = board.designOrder || {};
     const numbers = Array.isArray(order.numbers) ? order.numbers : null;
     const under = (issue, epic) => {
@@ -102,7 +104,8 @@ function flowModel(o) {
         const idle = !own && !(it.design && it.design.turn !== 'done') && !(it.turn && !it.turn.stale) && !handed && !replying && stopped.indexOf(n) < 0 && hosting.indexOf(n) < 0 && running.indexOf(n) < 0;
         const say = (who, now) => cards.push({
             issue: n, title: it.title || '', url: it.url || null, stage, who, now, prs: it.prs || [], status: it.status || null,
-            priority: deskPriority(it, byIssue), behind: deskBehind(n, waiters, byIssue).count, queued: stage === 0 && (who === 'wait' || idle),
+            priority: deskPriority(it, byIssue), behind: deskBehind(n, waiters, byIssue).count, queued: stage === 0 && shelved.indexOf(n) < 0 && (who === 'wait' || idle),
+            kept: it.designKept || null,
         });
         // 人間の番: EPIC 自身 → 作業机でいちばん上の子（D6）。止まっている worker は作業机でも先に出る
         if (stopped.indexOf(n) >= 0) { say('human', '返事待ちで止まっています'); continue; }
@@ -122,7 +125,7 @@ function flowModel(o) {
             continue;
         }
         // 設計前のものは、ほかを待っていても順番待ちのまま並びに残す（D47）。順番は下で付ける
-        if (stage === 0) { say('wait', ''); continue; }
+        if (stage === 0) { say('wait', shelved.indexOf(n) >= 0 ? '「いまはやらない」に外してあります' : ''); continue; }
         if (it.waitReason ? it.waitReason === 'waiting' : it.waiting) {
             say('wait', ((it.waitingOn || []).map((x) => '#' + x).join('・') || 'ほかの Issue') + ' のあと');
             continue;
@@ -152,10 +155,11 @@ function flowModel(o) {
         const turn = { human: 0, ai: 1, done: 2 };
         const on = list.filter((c) => c.who !== 'wait').sort((a, b) => turn[a.who] - turn[b.who] || byRank(a, b));
         const waits = list.filter((c) => c.who === 'wait');
-        waits.sort(s === 0 ? (a, b) => rankOf[a.issue] - rankOf[b.issue] : byRank);
+        waits.sort(s === 0 ? (a, b) => (a.issue in rankOf ? rankOf[a.issue] : Infinity) - (b.issue in rankOf ? rankOf[b.issue] : Infinity) || a.issue - b.issue : byRank);
         if (s === 0) {
             for (const c of waits) {
                 const r = design[rankOf[c.issue]];
+                if (!r) continue;
                 c.now = !numbers ? '設計の順番待ち' : r.rank ? '設計の順番 ' + r.rank + ' 番め' : '設計の順番待ち（ビューに無い）';
             }
         }

@@ -1,0 +1,121 @@
+'use strict';
+// SPDX-License-Identifier: MIT
+/**
+ * design-back.js — モニターから頼む設計を、前の答えまで戻す・やめる・閉じられて休む・止まった回数を数える判断の純粋関数（#6137・EPIC #6012）。
+ *
+ * どれも `designStep`（design.js）の `STEPS` からだけ呼ぶ。返すのは { rec } か { why, code? }（受け取らない理由）。
+ * AI が作業中に状態が変わるときは、必ず回（run）を進める。前の回の worker は止まり、あとから届いた結果も使われない（D31）。
+ * I/O・時計を持ち込まない。検証のファイルを戻すのは design-verify-io.js。
+ */
+const { emptyForm, sentForm, formWords, answerLines } = require('./design-answer');
+const { newVerify } = require('./design-verify');
+const { newHandoff, isHandoff } = require('./design-handoff');
+
+/** この回数続けて止まったら、「ホストで続ける」道も出す（D19） */
+const HOST_AFTER_STALLS = 3;
+/** 閉じられたままの EPIC の設計を残しておく長さ */
+const CLOSED_KEEP_MS = 30 * 24 * 60 * 60_000;
+
+/** いま書いているか（渡す段の write）。人間の番に出したあとの自動の書き直しも含むので、番では見分けない */
+const isWriting = (rec) => rec.stage === 'handoff' && isHandoff(rec.handoff) && rec.handoff.step === 'write' && Boolean(rec.startedAt);
+
+/** 戻す・やめる・あとで を断る理由（D1）。空なら受ける。書き始めたものは、GitHub に半分だけ残りうるので、書けるまで進める */
+function lockedWhy(rec) {
+    if (rec.turn === 'done') return 'もう autopilot に渡したので、ここからは戻す・やめることができません。止めたいときは、GitHub でこの EPIC を閉じてください';
+    return isWriting(rec) || (rec.handoff && rec.handoff.sent) ? 'いま GitHub に書いて autopilot に渡しているところなので、戻す・やめることができません。止めたいときは、GitHub でこの EPIC を閉じてください' : '';
+}
+
+/** その回に人間が見ていたページ（送った答え・取り消した答えに残っている。まだ送っていなければ、いまの案） */
+function pageOfRun(rec, run) {
+    const a = rec.answers.find((x) => x.run === run) || (rec.undone || []).find((x) => x.run === run);
+    return (a && a.page) || (run === rec.run ? rec.draft : null) || null;
+}
+
+/** 答えたときの検証・渡す段の途中。戻すときに、そのまま使う（D41） */
+const wasOf = (rec) => ({ ...(rec.verify ? { verify: rec.verify } : {}), ...(rec.handoff ? { handoff: rec.handoff } : {}) });
+
+/** 1 つの答えまで戻す。その答えから後ろを全部取り消し、そのときのページを、書いた中身の入った形で出し直す（D13） */
+function backStep(rec, ev) {
+    const locked = lockedWhy(rec);
+    if (locked) return { why: locked, code: 'locked' };
+    if (rec.rest) return { why: 'この設計はやめてあります。続きから頼んでから、戻してください', code: 'moved' };
+    const at = rec.answers.findIndex((a) => a.run === ev.run);
+    // 見ていない答えまで取り消さない
+    if (at < 0 || ev.count !== rec.answers.length) return { why: '別の画面で、答えが進んでいるか、もう取り消してあります。いまの「ここまでの答え」を見てから、もう一度押してください', code: 'moved' };
+    const a = rec.answers[at];
+    const page = rec.form ? pageOfRun(rec, rec.form.run) : null;
+    const unsent = page && formWords(rec.form, page) ? [{ stage: page.stage || rec.stage, run: rec.form.run, page, form: sentForm(page, rec.form), words: formWords(rec.form, page) }] : [];
+    const { verify, handoff, ...rest } = rec;
+    void verify; void handoff;
+    const run = rec.run + 1;
+    return { rec: {
+        ...rest, stage: a.stage, turn: 'human', run, tries: 0, stalls: 0, stalledAt: null, startedAt: null, stopped: null, problems: [], draft: a.page, redo: true,
+        answers: rec.answers.slice(0, at),
+        undone: [...(rec.undone || []), ...rec.answers.slice(at), ...unsent].map((x) => (x.undoneAt ? x : { ...x, undoneAt: ev.at })),
+        // 「合意して、次へ」は、言葉だけの答えで人間が選んだときだけ戻す（D34）
+        form: { ...emptyForm(run), ...a.form, run, rev: 1, next: a.form.free.trim() && a.next === 'agree' ? 'agree' : 'again' },
+        ...(a.was || {}),
+        ...(a.stage === 'verify' && !(a.was && a.was.verify) ? { verify: newVerify() } : {}),
+        ...(a.stage === 'handoff' && !(a.was && a.was.handoff) ? { handoff: newHandoff() } : {}),
+    } };
+}
+
+/** 休ませる。案・答え・書きかけは残す（D26）。AI の番なら回を進めて、worker を止める */
+const restOf = (rec, at, why) => ({ ...rec, rest: { at, why }, ...(rec.turn === 'ai' || rec.startedAt ? { run: rec.run + 1, startedAt: null, stalledAt: null } : {}) });
+
+/** 人間がやめる（G12） */
+function quitStep(rec, ev) {
+    const locked = lockedWhy(rec);
+    if (locked) return { why: locked, code: 'locked' };
+    return rec.rest ? { why: 'この設計は、もうやめてあります', code: 'moved' } : { rec: restOf(rec, ev.at, 'quit') };
+}
+
+/** GitHub で EPIC が閉じられた（D28）。渡したあとの記録は、ここで終わり */
+function closedStep(rec, ev) {
+    if (rec.turn === 'done') return { rec: null };
+    if (rec.rest && rec.rest.why === 'closed') return ev.at - rec.rest.at > CLOSED_KEEP_MS ? { rec: null } : { why: 'もう休ませてある' };
+    // 人間がもうやめていた設計は、閉じられても知らせない
+    const next = restOf(rec, ev.at, 'closed');
+    return { rec: rec.rest ? { ...next, rest: { ...next.rest, seen: true } } : next };
+}
+
+/** 休んでいる設計の続きを始める。答える途中の案があれば、そのページから（D26・D48） */
+function resumeStep(rec, ev) {
+    const { rest, ...r } = rec;
+    void rest;
+    if (r.turn === 'human' && r.draft && !r.stopped) return { rec: { ...r, askedAt: ev.at } };
+    return { rec: askAgain(r, ev.at) };
+}
+
+/** 答えを残したまま、同じ段の次の回を頼む（G11） */
+function askAgain(rec, at) {
+    return { ...rec, turn: 'ai', run: rec.run + 1, tries: 0, stopped: null, askedAt: at, startedAt: null, stalledAt: null,
+        ...(rec.stage === 'handoff' ? { handoff: { ...(rec.handoff || newHandoff()), fails: 0, error: '', nextAt: null } } : {}) };
+}
+
+/** AI の番のまま、長く動いていないか（D18）。始まるのを待つあいだは数えない（D42） */
+const isStale = (rec, now, staleMs) => rec.turn === 'ai' && Boolean(rec.startedAt) && now - rec.aiAt > staleMs;
+
+/** 止まったことを 1 回だけ数える。頼み直す前に daemon を起動し直しても、回数が残るように（D37） */
+function stallStep(rec, ev) {
+    if (rec.stalledAt || !isStale(rec, ev.at, ev.staleMs)) return { why: '止まっていない' };
+    return { rec: { ...rec, stalledAt: ev.at, stalls: (rec.stalls || 0) + 1 } };
+}
+
+const labelOf = (stages, key) => (stages.find((s) => s.key === key) || { label: '' }).label;
+
+/** 「ここまでの答え」の行。取り消した答えは、印を付けて残す（D13） */
+function historyView(rec, stages, canBack) {
+    const row = (a, undone) => ({ run: a.run, label: labelOf(stages, a.stage) + (a.words ? '（まだ送っていなかった言葉）' : ''),
+        lines: a.words ? a.words.split('\n') : answerLines(a), undone, canBack: canBack && !undone });
+    return [...rec.answers.map((a) => row(a, false)), ...(rec.undone || []).map((a) => row(a, true))].sort((a, b) => a.run - b.run);
+}
+
+/** ホストの Claude に貼る文。ホストからは記録が見えないので、ここまでの答えを入れる（D19） */
+function hostText(rec, stages) {
+    const said = rec.answers.map((a) => `- ${labelOf(stages, a.stage)}: ${answerLines(a).join(' / ')}`);
+    return [`EPIC #${rec.epic}「${rec.title}」の設計を、/epic-design の手順で引き継いでください。コンテナの AI が「${labelOf(stages, rec.stage)}」で続けて止まりました。`,
+        ...(said.length ? ['ここまでの人間の答え:', ...said] : [])].join('\n');
+}
+
+module.exports = { HOST_AFTER_STALLS, CLOSED_KEEP_MS, isWriting, lockedWhy, pageOfRun, wasOf, backStep, quitStep, closedStep, resumeStep, askAgain, isStale, stallStep, historyView, hostText };

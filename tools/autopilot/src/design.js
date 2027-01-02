@@ -6,10 +6,11 @@
  * 会話で進める設計の印（epic-turn.js・GitHub のコメント）とは別の記録で、互いに書きかえない。記録の I/O は design-io.js。
  * I/O・時計を持ち込まない。
  */
-const { emptyForm, designLacks, mergeDesignPatch, sentForm, sameForm, formWords, carryForm, answerLines } = require('./design-answer');
+const { emptyForm, designLacks, mergeDesignPatch, sentForm, sameForm, formWords, carryForm } = require('./design-answer');
 const { MAX_ROWS, MAX_TEXT, MAX_SAMPLE_HTML, str, isObject, textProblems, earlierOf, optionProblems, numberedRows, designResultErrors } = require('./design-check');
 const { newVerify, isVerify, agreedOf, verifyWork, verifyRan, verifyAnswer, verifyNote } = require('./design-verify');
 const { newHandoff, isHandoff, handoffHold, writeDue, handoffWork, handoffAnswer, handoffWrote, handoffNote, dayOf } = require('./design-handoff');
+const { HOST_AFTER_STALLS, isWriting, lockedWhy, pageOfRun, wasOf, backStep, quitStep, closedStep, resumeStep, askAgain, isStale, stallStep, historyView, hostText } = require('./design-back');
 
 /** 設計の段。並びは進む順（docs/autopilot/state-machine.md の「設計の段と番」） */
 const DESIGN_STAGES = Object.freeze([
@@ -90,13 +91,7 @@ function retryOrStop(rec, { at, problems, final }) {
     const tries = rec.tries + 1;
     const base = { ...rec, tries, problems, draft: null, startedAt: null, aiAt: at };
     if (!final && tries < DESIGN_MAX_TRIES) return { ...base, turn: 'ai', run: rec.run + 1 };
-    return { ...base, turn: 'human', stopped: { at, reason: problems.join('。').slice(0, MAX_TEXT) } };
-}
-
-/** その回に人間が見ていたページ（送った答えに残っている。まだ送っていなければ、いまの案） */
-function pageOfRun(rec, run) {
-    const a = rec.answers.find((x) => x.run === run);
-    return (a && a.page) || (run === rec.run ? rec.draft : null) || null;
+    return { ...base, turn: 'human', stalls: (rec.stalls || 0) + (rec.stalledAt ? 0 : 1), stalledAt: null, stopped: { at, reason: problems.join('。').slice(0, MAX_TEXT) } };
 }
 
 /** いま答えてよいページか（内部用） */
@@ -111,27 +106,27 @@ function notMine(rec, ev) {
 /** ページを人間に出す。送る前に残っていた言葉は、出し直したページに移す（D21・D36） */
 function showPage(rec, draft, at) {
     const form = rec.form ? carryForm(rec.form, pageOfRun(rec, rec.form.run), draft, rec.run) : null;
-    return { ...rec, turn: 'human', draft, form, problems: [], tries: 0, startedAt: null, aiAt: at };
+    return { ...rec, turn: 'human', draft, form, redo: false, problems: [], tries: 0, stalls: 0, stalledAt: null, startedAt: null, aiAt: at };
 }
 
 /** 次の区切りへ進める（検証） */
-const nextStep = (rec, at, problems = []) => ({ ...rec, run: rec.run + 1, tries: 0, problems, startedAt: null, aiAt: at });
+const nextStep = (rec, at, problems = []) => ({ ...rec, run: rec.run + 1, tries: 0, stalls: 0, stalledAt: null, problems, startedAt: null, aiAt: at });
 
-/** いま書いているか（渡す段の write）。人間の番に出したあとの自動の書き直しも含むので、番では見分けない */
-const isWriting = (rec) => rec.stage === 'handoff' && isHandoff(rec.handoff) && rec.handoff.step === 'write' && Boolean(rec.startedAt);
-
-/** 起きることごとの移り方。back・quit は、作る子がここに足す（無いものは受け取らない） */
+/** 起きることごとの移り方。戻す・やめる・閉じた・止まったの中身は design-back.js */
 const STEPS = {
     // firstRun は、はじめの回の番号。閉じて頼み直した設計の回が前の設計の回と重なると、開いたままの前のページから、見ていない案に答えられてしまう
     // 渡したあとに頼めるのは、合意の行が消えたときだけ（行は design-io.js が見る）。新しい設計として始める
     ask(was, ev) {
         const rec = was && was.turn === 'done' ? null : was;
+        if (rec && rec.rest) return resumeStep(rec, ev);
         if (rec && !(rec.stopped || (ev.stale === true && rec.turn === 'ai'))) return { why: 'この EPIC は、もう設計を頼んであります' };
-        if (rec) return { rec: { ...rec, turn: 'ai', run: rec.run + 1, tries: 0, stopped: null, askedAt: ev.at, startedAt: null, ...(rec.stage === 'handoff' ? { handoff: { ...(rec.handoff || newHandoff()), fails: 0, error: '', nextAt: null } } : {}) } };
+        // 数える前に頼み直されたものも、止まった 1 回に数える
+        if (rec) return { rec: askAgain({ ...rec, stalls: (rec.stalls || 0) + (!rec.stopped && !rec.stalledAt ? 1 : 0) }, ev.at) };
         return { rec: { epic: ev.epic, title: ev.title || '', stage: 'story', turn: 'ai', run: ev.firstRun || 1, tries: 0, askedAt: ev.at, startedAt: null, aiAt: null,
             draft: null, problems: [], answers: [], form: null, stopped: null } };
     },
     start(rec, ev) {
+        if (rec.rest) return { why: 'この設計はやめてあります' };
         if (rec.stage === 'handoff' && handoffHold(rec)) return { why: 'ホストの結果を待っています' };
         if (rec.stage === 'handoff' && rec.handoff && rec.handoff.step === 'write') return !rec.startedAt && writeDue(rec, ev.at) ? { rec: { ...rec, startedAt: ev.at, aiAt: ev.at } } : { why: 'いまは書く番ではない' };
         return rec.turn === 'ai' && !rec.startedAt ? { rec: { ...rec, startedAt: ev.at, aiAt: ev.at } } : { why: 'AI の番ではないか、もう動いています' };
@@ -185,7 +180,7 @@ const STEPS = {
     // 動いている印（D18）
     beat(rec, ev) {
         const why = notMine(rec, ev);
-        return why ? { why } : { rec: { ...rec, aiAt: ev.at } };
+        return why ? { why } : { rec: { ...rec, aiAt: ev.at, ...(rec.stalledAt ? { stalledAt: null, stalls: Math.max(0, rec.stalls - 1) } : {}) } };
     },
     // 書きかけ（D20）。先に送られたあとに届いた言葉も捨てず、次のページに残す
     save(rec, ev) {
@@ -206,6 +201,7 @@ const STEPS = {
     answer(rec, ev) {
         const sent = rec.answers.find((a) => a.run === ev.run);
         if (sent) return sent.key === ev.key ? { rec } : { code: 'sent', why: 'もう 1 つの画面から、先に答えが送られています。書き足すことは、次のページで書いてください' };
+        if (rec.rest) return { code: 'moved', why: 'この設計はやめてあります。続きから頼んでから、答えてください' };
         if (!isAnswerable(rec, ev.run)) return { code: 'moved', why: 'いまは、このページの答えを受け取れません。ページが新しくなっています' };
         const page = rec.draft;
         const form = rec.form || emptyForm(rec.run);
@@ -213,11 +209,11 @@ const STEPS = {
         const lacks = designLacks(page, form);
         if (lacks.length) return { code: 'lacks', why: lacks.join('') };
         const said = sentForm(page, form);
-        const answers = [...rec.answers, { stage: rec.stage, run: rec.run, at: ev.at, next: said.next, page, form: said, key: ev.key }];
+        const answers = [...rec.answers, { stage: rec.stage, run: rec.run, at: ev.at, next: said.next, page, form: said, key: ev.key, was: wasOf(rec) }];
         const to = rec.stage === 'verify' ? verifyAnswer(rec.verify, page, said) : rec.stage === 'handoff' ? handoffAnswer(rec, page, said) : { stage: said.next === 'agree' ? STAGE_KEYS[STAGE_KEYS.indexOf(rec.stage) + 1] : rec.stage };
         // 見本と基準に（もう一度）合意したら、検証ははじめから。前の検証で決めたことは、合意したページに入っている
         if (rec.stage === 'criteria' && to.stage === 'verify') to.verify = newVerify();
-        return { rec: { ...rec, ...to, answers, turn: 'ai', run: rec.run + 1, tries: 0, problems: [], draft: null, form: null, startedAt: null } };
+        return { rec: { ...rec, ...to, answers, turn: 'ai', run: rec.run + 1, tries: 0, problems: [], draft: null, form: null, redo: false, startedAt: null } };
     },
     fail(rec, ev) {
         if (rec.turn !== 'ai' || ev.run !== rec.run) return { why: '前の回の失敗' };
@@ -225,14 +221,23 @@ const STEPS = {
     },
     // daemon を起動し直すと worker も止まる（shutdownTerminal）。失敗に数えず、同じ段を始め直す（D19）
     restart(rec, ev) {
+        if (rec.rest) return { why: '休んでいる' };
         // 検証の AI が無かったころに、検証の段で止まった記録。続きを始められるようにする
         if (rec.stage === 'verify' && !rec.verify) return { rec: { ...rec, verify: newVerify(), turn: 'ai', run: rec.run + 1, startedAt: null, aiAt: ev.at } };
         // 渡す段を作る前に、合格して止まった記録も同じ
         if (rec.stage === 'handoff' && !rec.handoff && rec.turn !== 'done') return { rec: { ...rec, handoff: newHandoff(), turn: 'ai', run: rec.run + 1, tries: 0, stopped: null, startedAt: null, aiAt: ev.at } };
         if (isWriting(rec)) return { rec: { ...rec, startedAt: null } };
-        return rec.turn === 'ai' && rec.startedAt ? { rec: { ...rec, run: rec.run + 1, startedAt: null, aiAt: ev.at } } : { why: '始め直すものが無い' };
+        return rec.turn === 'ai' && rec.startedAt ? { rec: { ...rec, run: rec.run + 1, startedAt: null, stalledAt: null, aiAt: ev.at } } : { why: '始め直すものが無い' };
     },
-    // 閉じた・会話の設計で合意の行が書かれた。どちらも、この設計は終わり
+    // 人間の操作: 前の答えまで戻す（D13）・設計をやめる（G12）
+    back: backStep,
+    quit: quitStep,
+    // 長く動いていないことを、1 回だけ数える（daemon の巡回・D19）
+    stall: stallStep,
+    // EPIC が閉じられた（D28）・その知らせを人間が見た
+    closed: closedStep,
+    seen(rec) { return rec.rest && !rec.rest.seen ? { rec: { ...rec, rest: { ...rec.rest, seen: true } } } : { rec }; },
+    // 会話の設計で合意の行が書かれた・渡したあとに閉じた。この設計は終わり
     close() { return { rec: null }; },
 };
 
@@ -249,8 +254,8 @@ function designStep(rec, ev) {
     return r.why ? { ok: false, rec, why: r.why, ...(r.code ? { code: r.code } : {}) } : { ok: true, rec: r.rec, ...(r.late ? { late: true } : {}) };
 }
 
-/** まだ autopilot に渡していない設計か */
-function designIsOpen(rec) { return Boolean(rec) && rec.turn !== 'done'; }
+/** 進めている設計か（渡したもの・やめたもの・閉じられたものは入れない） */
+function designIsOpen(rec) { return Boolean(rec) && rec.turn !== 'done' && !rec.rest; }
 
 /**
  * 次に AI を動かす設計。AI は 1 つずつなので、動いているものがあれば null。人間の答えを受けたものを先に、次に案を作るもの、
@@ -261,9 +266,9 @@ function designIsOpen(rec) { return Boolean(rec) && rec.turn !== 'done'; }
  * @returns {object|null}
  */
 function designNext(recs, now) {
-    if (recs.some((r) => r && r.turn !== 'done' && r.startedAt)) return null;
+    if (recs.some((r) => designIsOpen(r) && r.startedAt)) return null;
     const writes = (r) => r.stage === 'handoff' && r.handoff && r.handoff.step === 'write';
-    const ai = recs.filter((r) => r && (writes(r) ? writeDue(r, now) : r.turn === 'ai' && !(r.stage === 'handoff' && handoffHold(r))));
+    const ai = recs.filter((r) => designIsOpen(r) && (writes(r) ? writeDue(r, now) : r.turn === 'ai' && !(r.stage === 'handoff' && handoffHold(r))));
     const rank = (r) => (writes(r) ? 0 : r.stage === 'handoff' ? (r.handoff && r.handoff.reply ? 0 : 2) : r.stage === 'verify' ? (r.verify && r.verify.fresh ? 0 : 2) : r.answers.length ? 0 : 1);
     return ai.sort((a, b) => rank(a) - rank(b) || a.askedAt - b.askedAt || a.epic - b.epic)[0] || null;
 }
@@ -311,15 +316,17 @@ function designOwner(it) {
  * @returns {object}
  */
 function designView(rec, o) {
-    // 始まるのを待つあいだは数えない（D42）
-    const stale = rec.turn === 'ai' && Boolean(rec.startedAt) && o.now - rec.aiAt > o.staleMs;
+    const stale = isStale(rec, o.now, o.staleMs);
+    const again = !o.hostOnly && (stale || Boolean(rec.stopped));
+    const stalls = (rec.stalls || 0) + (stale && !rec.stalledAt ? 1 : 0);
+    const locked = lockedWhy(rec);
     const turn = stale ? 'human' : rec.turn;
     const at = STAGE_KEYS.indexOf(rec.stage);
     const label = DESIGN_STAGES[at].label;
     const last = rec.answers[rec.answers.length - 1] || null;
     const page = rec.turn === 'human' && Boolean(rec.draft);
     const got = last ? '答えを受け取りました。' : '頼んであります。';
-    const note = stale ? 'AI が長く動いていません。止まっているかもしれません。'
+    const note = stale ? 'AI が長く動いていません。止まっているかもしれません。［もう一度頼む］を押すと、答えを残したまま続きから始まります。'
         : rec.stage === 'verify' ? verifyNote(rec, o)
         : rec.stage === 'handoff' ? handoffNote(rec, o)
         : rec.stopped ? `AI が ${label} の案を作れませんでした。${rec.stopped.reason}`
@@ -327,14 +334,21 @@ function designView(rec, o) {
                 : rec.startedAt ? last && last.next === 'again' && last.stage === rec.stage ? `AI が、答えを読んで、${label}の案を直しています。` : WORKING[rec.stage]
                     : o.paused ? `${got}autopilot を一時停止しているので、再開すると自動で始まります。` : `${got}AI の手が空くと、自動で始まります。`;
     return {
-        epic: rec.epic, title: rec.title, stage: rec.stage, turn, who: WHO[turn], stale, stopped: Boolean(rec.stopped), again: !o.hostOnly && (stale || Boolean(rec.stopped)), note,
+        epic: rec.epic, title: rec.title, stage: rec.stage, turn, who: WHO[turn], stale, stopped: Boolean(rec.stopped), again, note,
+        canQuit: !locked, locked: rec.turn === 'done' ? locked : '', redo: page && Boolean(rec.redo), hostText: again && stalls >= HOST_AFTER_STALLS ? hostText(rec, DESIGN_STAGES) : '', stalls,
         stages: DESIGN_STAGES.map((s, i) => ({ key: s.key, label: s.label, state: i < at ? 'done' : i === at ? 'now' : 'todo' })),
         ...(rec.doneAt ? { doneOn: dayOf(rec.doneAt) } : {}),
         page, samples: page && Boolean((rec.draft.samples || []).length || rec.draft.items.some((x) => x.html || x.htmlBefore)), form: page ? rec.form || emptyForm(rec.run) : null, run: rec.run, aiAt: rec.aiAt,
         // 送る前に先を越された言葉（次のページに入る）と、ここまでの答え
         left: page ? '' : formWords(rec.form || null, rec.form ? pageOfRun(rec, rec.form.run) : null),
-        history: rec.answers.map((a) => ({ label: DESIGN_STAGES.find((s) => s.key === a.stage).label, lines: answerLines(a) })),
+        history: historyView(rec, DESIGN_STAGES, !locked && !o.hostOnly), answered: rec.answers.length,
     };
+}
+
+/** 休んでいる設計の、並びの行に出す形（作りかけがどこまであるか） */
+function designKeptView(rec) {
+    const label = DESIGN_STAGES.find((s) => s.key === rec.stage).label;
+    return { epic: rec.epic, title: rec.title, why: rec.rest.why, at: rec.rest.at, seen: Boolean(rec.rest.seen), label, page: rec.turn === 'human' && Boolean(rec.draft) };
 }
 
 /** ファイルから読んだ記録。形の合わないものは使わない（null） */
@@ -346,5 +360,5 @@ function normalizeDesignRecord(v) {
 }
 
 module.exports = {
-    DESIGN_STAGES, DESIGN_MAX_TRIES, designStep, designDraftProblems, designResultErrors, designView, designOwner, designIsOpen, designHolds, designNext, normalizeDesignRecord,
+    DESIGN_STAGES, DESIGN_MAX_TRIES, designStep, designDraftProblems, designResultErrors, designView, designOwner, designIsOpen, designHolds, designNext, designKeptView, normalizeDesignRecord,
 };

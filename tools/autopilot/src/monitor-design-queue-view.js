@@ -22,7 +22,9 @@ function designQueueRow(r, top) {
   return '<div class="dk-row" data-testid="design-queue-row" data-issue="' + r.issue + '"><div class="dk-title">'
     + tipTitle('span', 'q:' + r.issue, { issue: r.issue, title: r.title, status: r.status, note: '' }, shortTitle(r.title)) + '</div>'
     + '<div class="dk-meta">' + ilink(r.issue, r.url) + (r.place ? '<span class="dk-now">' + esc(r.place) + '</span>' : '')
-    + '<span class="acts-r">' + designAskBtn(r.issue, top) + '</span></div>' + designAskConfirm(r.issue) + '</div>';
+    // やめた・閉じられた設計の作りかけ（#6137）
+    + (r.kept ? '<span class="kind c-idle" data-testid="design-kept">作りかけあり（' + esc(r.kept.label) + '）</span>' : '')
+    + '<span class="acts-r">' + designAskBtn(r.issue, top, r.kept ? '続きから頼む' : '') + asideBtn(r, 'queue') + '</span></div>' + designAskConfirm(r.issue) + '</div>';
 }
 // 並びは右の「EPIC の流れ」と同じ flowModel から取る。板をまだ読めていないあいだは出さない（「ありません」と言わない）
 function designQueueHtml(d) {

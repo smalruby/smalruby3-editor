@@ -30,6 +30,27 @@ const verifyDir = (env, epic) => path.join(stateDir(env), 'design', `${epic}-ver
 const ranDir = (env, epic) => path.join(verifyDir(env, epic), 'ran');
 const removeVerifyFiles = (env, epic) => fs.rmSync(verifyDir(env, epic), { recursive: true, force: true });
 
+/** 答えたときのファイルの写し（#6137）。戻したときに、あとから書いたものを混ぜない（D41） */
+const KEPT_RE = /^at-\d+$/;
+function copyFiles(from, to, skip = () => false) {
+    fs.mkdirSync(to, { recursive: true, mode: 0o700 });
+    for (const n of fs.readdirSync(from).filter((x) => !skip(x))) fs.cpSync(path.join(from, n), path.join(to, n), { recursive: true });
+}
+/** 答えを受ける前に、いまのファイルを写しておく。検証のファイルがまだ無ければ何もしない */
+function keepVerifyFiles(env, epic, run) {
+    const dir = verifyDir(env, epic);
+    if (!fs.existsSync(dir)) return;
+    fs.rmSync(path.join(dir, `at-${run}`), { recursive: true, force: true });
+    copyFiles(dir, path.join(dir, `at-${run}`), (n) => KEPT_RE.test(n));
+}
+/** その答えを送ったときのファイルに戻す。写しが無いのは、まだ検証のファイルが無かったとき */
+function restoreVerifyFiles(env, epic, run) {
+    const dir = verifyDir(env, epic);
+    if (!fs.existsSync(dir)) return;
+    for (const n of fs.readdirSync(dir).filter((x) => !KEPT_RE.test(x))) fs.rmSync(path.join(dir, n), { recursive: true, force: true });
+    if (fs.existsSync(path.join(dir, `at-${run}`))) copyFiles(path.join(dir, `at-${run}`), dir);
+}
+
 /** 読めなければ null */
 function read(dir, name) { try { return fs.readFileSync(path.join(dir, name), 'utf8'); } catch { return null; } }
 function write(dir, name, text) {
@@ -130,4 +151,4 @@ async function runVerify(env, rec, deps = {}, shouldStop = undefined) {
     } catch (e) { return { ok: false, problems: [`検証の道具が最後まで動かなかった: ${e.message}`] }; }
 }
 
-module.exports = { WORK_DIR, giveFiles, takeFiles, verifyMaterial, sceneMaterial, sceneDeny, runVerify, removeVerifyFiles, readStory };
+module.exports = { WORK_DIR, giveFiles, takeFiles, verifyMaterial, sceneMaterial, sceneDeny, runVerify, removeVerifyFiles, keepVerifyFiles, restoreVerifyFiles, readStory };

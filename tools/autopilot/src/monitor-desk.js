@@ -273,6 +273,12 @@ function deskModel(o) {
     // 人間が「いまはやらない」に外したもの（#6033）。どの用を外したかは daemon（aside.js）が決める。日を先へ変えた人間の作業も、ここに置いたままにする
     const isAside = (r) => (o.aside || []).indexOf(r.type === 'learn' ? 'learn' : r.issue) >= 0;
     const aside = live.concat(out.notYet.filter((r) => stopped.indexOf(r.issue) < 0)).filter(isAside);
+    // 設計を待つ並びから外した EPIC（#6137）。作業机の行が無いので、ここで足す。when があるので、人間の番には数えない
+    for (const it of items) {
+        if (!(it.kind === 'EPIC' || it.tracker) || it.designBlock !== it.issue || it.status === 'Close' || it.status === 'Done' || (it.design && it.design.turn !== 'done')
+            || (o.aside || []).indexOf(it.issue) < 0 || aside.some((r) => r.issue === it.issue)) continue;
+        aside.push(make('wait', it.issue, { shelved: true, when: '設計の順番から外してあります' + (it.designKept ? '。設計の作りかけ（' + it.designKept.label + '）が残っています' : '') }));
+    }
     const all = live.filter((r) => !isAside(r)).sort(order);
     const q = String(o.query || '').trim();
     const hit = (list) => (q ? list.filter((r) => matchesQuery(r, q)) : list);

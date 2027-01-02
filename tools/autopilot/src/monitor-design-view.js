@@ -30,6 +30,11 @@ const DESIGN_CSS = `
   .dsg-hist h4 { margin: 0 0 4px; font-size: var(--ap-font-md); }
   .dsg-hist ul { margin: 0; padding-left: 20px; }
   .dsg-ans, .dsg-left .w { white-space: pre-wrap; }
+  .dsg-ans.undone { color: var(--ap-muted); }
+  .dsg-ans .ibtn { margin-left: 8px; white-space: nowrap; }
+  .dsg-hist .fy-confirm { margin: 6px 0 10px; }
+  .dsg-hint { font-size: var(--ap-font-sm); color: var(--ap-ink-2); overflow-wrap: anywhere; }
+  .dsg-stop { border-top: 1px solid var(--ap-line); padding-top: 10px; }
   .dsg-left { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border: 1px solid var(--ap-line); border-radius: 6px; font-size: var(--ap-font-sm); overflow-wrap: anywhere; }
   .dsg-head > .ilink, .dsg-note .ilink { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
   .dq .dk-meta .vbtn.a-check { font-size: var(--ap-font-md); min-height: 36px; padding: 6px 16px; }
@@ -59,10 +64,45 @@ function designFrameHtml(issue, v) {
     + ' src="/design/page?issue=' + issue + '&amp;run=' + v.run + (theme ? '&amp;theme=' + encodeURIComponent(theme) : '') + '"></iframe></div>';
 }
 // ここまでの答え（G6）と、先に送られたので届かなかった言葉（D20）
-function designHistoryHtml(v) {
-  const row = (h) => '<div class="dsg-ans">' + esc(h.label) + ': ' + (h.lines.length === 1 ? lr(h.lines[0]) : '<ul>' + h.lines.map((l) => '<li>' + lr(l) + '</li>').join('') + '</ul>') + '</div>';
+let designBacking = null; // ［ここまで戻す］の確かめを出している行 { issue, run }
+function designHistoryHtml(issue, v) {
+  const btn = (h) => h.canBack ? '<button type="button" class="ibtn" data-act="design-back" data-issue="' + issue + '" data-run="' + h.run + '" data-testid="design-back" aria-label="' + esc(h.label) + 'の答えまで戻す"'
+    + ' title="この答えと、あとの答えを取り消して、このときのページをもう一度出す">ここまで戻す</button>' : '';
+  const row = (h) => '<div class="dsg-ans' + (h.undone ? ' undone' : '') + '">' + (h.undone ? '<span class="kind c-idle">取り消した</span> ' : '') + esc(h.label) + ': '
+    + (h.lines.length === 1 ? lr(h.lines[0]) + btn(h) : btn(h) + '<ul>' + h.lines.map((l) => '<li>' + lr(l) + '</li>').join('') + '</ul>') + '</div>' + (h.canBack ? designBackConfirm(issue, v, h) : '');
   return (v.left ? '<div class="dsg-left" role="status" data-testid="design-left"><b>まだ送っていない言葉</b><span class="small">先に答えが送られていたので、次のページに残します</span><div class="w">' + lr(v.left) + '</div></div>' : '')
     + (v.history && v.history.length ? '<div class="dsg-hist" data-testid="design-history"><h4>ここまでの答え</h4>' + v.history.map(row).join('') + '</div>' : '');
+}
+// 戻すと、あとの答えと検証も取り消しになるので、何が起きるかを見せてから行う（D13）
+function designBackConfirm(issue, v, h) {
+  if (!designBacking || designBacking.issue !== issue || designBacking.run !== h.run) return '';
+  const after = v.history.filter((x) => x.canBack && x.run > h.run).length;
+  return '<div class="fy-confirm" role="status" data-testid="design-back-confirm"><span>' + esc(h.label) + 'への答え' + (after ? 'と、そのあとの答え ' + after + ' つ' : '') + 'を取り消し、そのときのページを、書いた中身の入った形でもう一度出します。'
+    + (v.turn === 'ai' ? 'AI の作業は止まり、途中の結果は使いません。' : '') + '</span><span class="cbtns">'
+    + '<button type="button" class="vbtn a-answer" data-act="design-back-do" data-issue="' + issue + '" data-run="' + h.run + '" data-op-key="' + opKey('design/back', issue) + '" data-testid="design-back-do">戻す</button>'
+    + '<button type="button" class="ibtn" data-act="design-back-cancel">やめる</button></span></div>';
+}
+// 続けて止まったときの、もう 1 つの道（D19）
+function designHostHtml(issue, v) {
+  return v.hostText ? '<div class="fy-confirm" data-testid="design-host"><span>' + v.stalls + ' 回続けて止まりました。ホストで続けることもできます。ホストの Claude に、ここまでの答えの入った文を貼ってください。'
+    + 'ホストで合意の行が EPIC に書かれると、ここは自動で片づきます。</span><span class="cbtns"><button type="button" class="ibtn" data-act="design-host-copy" data-issue="' + issue + '" data-testid="design-host-copy">ホストに貼る文をコピー</button></span></div>' : '';
+}
+// やめる・あとで（G12）。渡したあとは、代わりにどうすればよいかを出す（D1）
+function designStopHtml(issue, v) {
+  if (!v.canQuit) return v.locked ? '<div class="dsg-hint" data-testid="design-locked">' + esc(v.locked) + '。</div>' : '';
+  const key = opKey('design/quit', issue);
+  const btn = (act, label, title) => '<button type="button" class="ibtn" data-act="' + act + '" data-issue="' + issue + '" data-op-key="' + key + '" data-testid="' + act + '"' + (busyOps.has(key) ? ' disabled' : '') + ' title="' + title + '">' + label + '</button>';
+  return '<div class="dk-acts dsg-stop">' + btn('design-quit', '設計をやめる', '設計の順番の並びに戻す。作りかけは残り、続きから頼める')
+    + btn('design-later', 'あとで', '設計を止めて、並びからも外し、「いまはやらない」に移す。作りかけは残る') + '</div>';
+}
+// 設計中に GitHub で閉じられた EPIC（D28）。板に出なくなったものもあるので、daemon の記録から出す
+function designClosedHtml(d) {
+  const row = (x) => '<section class="dsg" data-testid="design-closed" data-issue="' + x.epic + '" aria-label="閉じられた設計 #' + x.epic + '"><div class="dsg-head"><span class="kind c-idle">止めた</span>'
+    + ilink(x.epic) + '<span class="dk-title">' + esc(shortTitle(x.title)) + '</span></div>'
+    + '<div class="dsg-note human" role="status">設計中に EPIC が GitHub で閉じられたので、AI を止めました。作りかけ（' + esc(x.label) + '）は残してあります。続けるなら、GitHub で開き直してから［続きから頼む］を押してください。</div>'
+    + '<div class="dk-acts">' + designAskBtn(x.epic, false, '続きから頼む')
+    + '<button type="button" class="ibtn" data-act="design-seen" data-issue="' + x.epic + '" data-op-key="' + opKey('design/seen', x.epic) + '" data-testid="design-seen" title="この知らせを消す。作りかけは 30 日残る">分かった</button></div></section>';
+  return (d.designClosed || []).map(row).join('');
 }
 // 設計中の EPIC を 1 つずつ。人間の番 → AI の番 → 渡したもの。渡した次の日からは、場所を取らないようにたたむ（#6136）
 function designCardsHtml(d) {
@@ -82,8 +122,9 @@ function designCardsHtml(d) {
         + (s.state === 'done' ? '✓ ' : '') + esc(s.label) + '</li>').join('') + '</ol>'
       // ページが出ているあいだは、札とページで足りる（合意した絵と同じ）
       + (v.page ? '' : '<div class="dsg-note' + ({ human: ' human', done: ' done' }[v.turn] || '') + '" role="status" data-testid="design-note">' + lr(v.note) + '</div>')
-      + (v.again ? '<div class="dk-acts">' + designAskBtn(it.issue, true, 'もう一度頼む') + '</div>' : '')
-      + (v.page ? designFrameHtml(it.issue, v) : '') + designHistoryHtml(v) + '</section>';
+      + (v.again ? '<div class="dk-acts">' + designAskBtn(it.issue, true, 'もう一度頼む') + '</div>' : '') + designHostHtml(it.issue, v)
+      + (v.redo ? '<div class="dsg-note human" role="status" data-testid="design-redo">答えを取り消して、ページを出し直しました。前に送った中身が入っています。直して、もう一度送ってください。</div>' : '')
+      + (v.page ? designFrameHtml(it.issue, v) : '') + designHistoryHtml(it.issue, v) + designStopHtml(it.issue, v) + '</section>';
   };
   list.sort((a, b) => rank[a.design.turn] - rank[b.design.turn] || a.issue - b.issue);
   const past = list.filter(old);
@@ -98,7 +139,7 @@ async function askDesign(issue, btn, seen) {
     throw e;
   });
   await runOp({ op: 'design/ask', issue, btn, run,
-    ok: (j) => j.owner ? '' : '#' + issue + ' の設計を頼みました。' + (j.waiting ? 'AI の手が空くと、自動で始まります' : 'AI がストーリーの案を作り始めます'),
+    ok: (j) => j.owner ? '' : j.page ? '#' + issue + ' の設計の続きです。答える途中だったページを出しました' : '#' + issue + ' の設計を頼みました。' + (j.waiting ? 'AI の手が空くと、自動で始まります' : 'AI が始めます'),
     onOk: (j) => { designAsking = j.owner ? { issue, owner: j.owner } : null; },
     err: (m) => '#' + issue + ' の設計を頼めませんでした: ' + m });
   rerender();
@@ -106,6 +147,35 @@ async function askDesign(issue, btn, seen) {
 }
 function askDesignSeen(issue, btn) { return askDesign(issue, btn, designAsking && designAsking.issue === issue ? designAsking.owner : null); }
 function cancelDesignAsk() { designAsking = null; rerender(); }
+function askDesignBack(issue, run) { designBacking = issue ? { issue, run } : null; rerender(); }
+const designOf = (issue) => (findItem(issue) || {}).design || {};
+async function backDesign(issue, run, btn) {
+  // 書いている途中の言葉を、先に残す（D20）
+  const v = designOf(issue);
+  if (v.page) await flushDesign(issue, v.run);
+  await runOp({ op: 'design/back', issue, btn, body: { issue, run, count: v.answered },
+    ok: () => '#' + issue + ' の設計を戻しました。そのときのページを、もう一度出しています',
+    err: (m) => '#' + issue + ' の設計を戻せませんでした: ' + m });
+  designBacking = null;
+  rerender();
+  await refresh();
+}
+async function quitDesign(issue, later, btn) {
+  const v = designOf(issue);
+  if (v.page) await flushDesign(issue, v.run);
+  await runOp({ op: 'design/quit', issue, btn, body: { issue, later },
+    ok: (j) => '#' + issue + (!later ? ' の設計をやめて、並びに戻しました。作りかけは残っていて、続きから頼めます'
+      : j.aside ? ' の設計を止めて、「いまはやらない」に移しました。作りかけは残っています' : ' の設計を止めました。ほかにすることがあるので、作業机には残っています'),
+    err: (m) => '#' + issue + ' の設計をやめられませんでした: ' + m });
+  await refresh();
+}
+async function seenDesign(issue, btn) {
+  await runOp({ op: 'design/seen', issue, btn, body: { issue }, ok: () => '#' + issue + ' の知らせを消しました。作りかけは残っています', err: (m) => '#' + issue + ' の知らせを消せませんでした: ' + m });
+  await refresh();
+}
+async function copyDesignHost(issue) {
+  if (await copyText(designOf(issue).hostText || '')) toast('コピーしました。ホストの Claude に貼ってください');
+}
 function openDesign(issue) {
   const el = document.getElementById('design-' + issue);
   if (el) { el.scrollIntoView({ block: 'start' }); el.focus({ preventScroll: true }); }

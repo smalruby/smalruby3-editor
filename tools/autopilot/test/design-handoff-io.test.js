@@ -180,11 +180,11 @@ test('確かめているあいだ・書く直前に人間が本文を直した�
     assert.match(s.gh.body, /人間が足した行/);
 });
 
-test('会話の設計で合意の行が書かれた・閉じたら、書かずに記録を消す。Status も変えない', async () => {
+test('会話の設計で合意の行が書かれたら記録を消し、閉じたら休ませる。どちらも GitHub に書かない', async () => {
     for (const gh of [{ body: '原文\n合意: https://x（2027-01-01）' }, { state: 'CLOSED' }]) {
         const s = setup({ gh });
         await s.go();
-        assert.deepStrictEqual([s.rec(), s.writes()], [undefined, []]);
+        assert.deepStrictEqual([s.rec() && s.rec().rest.why, s.writes()], [gh.state ? 'closed' : undefined, []]);
     }
 });
 

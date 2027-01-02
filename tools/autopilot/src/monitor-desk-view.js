@@ -104,6 +104,8 @@ function asideBtn(r, where) {
   const key = r.type === 'learn' ? 'learn' : r.issue;
   const head = '<button type="button" class="' + (where === 'row' ? 'ibtn dk-aside' : 'ibtn') + '" data-act="' + (where === 'aside' ? 'aside-back' : 'aside') + '" data-key="' + key
     + '" data-op-key="' + opKey('aside', key) + '" data-testid="' + (where === 'aside' ? 'desk-aside-back' : 'desk-aside-btn') + '"';
+  // 設計を待つ並びの行（#6137）。外せる用が無いとき（ほかで設計が進んでいる など）は出さない
+  if (where === 'queue') return (lastBoard.deskNeeds || {})[key] ? head + ' title="設計の順番の並びから外して、「いまはやらない」に移す。優先度と GitHub の順番は変わらない">あとで</button>' : '';
   if (where === 'aside') return head + ' title="作業机に戻す">戻す</button>';
   return where === 'next' ? head + ' title="作業机から外す。優先度は変わらない">いまはやらない</button>'
     : head + ' aria-label="いまはやらない" title="いまはやらない">' + ICON_ASIDE + '</button>';
@@ -303,7 +305,7 @@ function renderInbox(d) {
     + (m.filtered ? '' : m.answered.map((q) => '<div class="fi"><span class="kind c-done">答えた</span><span class="t">' + ilink(q.issue)
       + ' <span class="small">worker が答えを読んで先へ進めるのを待っています</span></span></div>').join(''))
     // 設計中の EPIC（#6126）と、次に設計する EPIC（#6124）。数に入れない。［同期］と並べかえの入口があるので、たたまない
-    + queue
+    + designClosedHtml(d) + queue
     // 人間が外したもの（#6033）。数に入れない
     + deskFold('aside', 'desk-aside', 'いまはやらない', m.aside, '新しい質問や確認が来たら、作業机に出し直します')
     + deskSmall(m.small)
