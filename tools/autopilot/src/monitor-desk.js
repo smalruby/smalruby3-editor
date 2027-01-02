@@ -16,7 +16,9 @@
 const { matchesQuery, recommendedSummary } = require('./monitor-inbox');
 const { assistSummary } = require('./monitor-assist');
 const { hostRowOf, hostNow } = require('./monitor-host');
-const { epicHalted } = require('./human-action');
+const { epicHalted, latestPr, prFate } = require('./human-action');
+const { talkDeskRow } = require('./monitor-talk');
+const { taskLastView, taskLastNow } = require('./monitor-task-last');
 const { humanPlanView } = require('./human-plan');
 
 /**
@@ -92,7 +94,8 @@ function deskBehind(issue, waiters, byIssue) {
 
 /**
  * 行の大きさの印（D37・D51）。EPIC / EPIC の子 / 小さなタスク（EPIC を作らない Issue）。
- * 親が EPIC でない Issue の子は小さなタスク。親が板に無いときは EPIC とみなす（言い切れないものを小さなタスクにしない）。
+ * 親が EPIC でない Issue の子は小さなタスク。板に無い親は、daemon が調べた種類（parent.epic・#6149）を見る。閉じた EPIC の子は EPIC の子のまま、
+ * 分からなければ EPIC とみなす（言い切れないものを小さなタスクにしない）。親の親は見ない（D37）。
  * @param {object} it board item
  * @param {Object<number, object>} byIssue
  * @returns {{key:('epic'|'kid'|'small'), label:string, parent:(number|null)}}
@@ -102,7 +105,7 @@ function deskSize(it, byIssue) {
     if (x.kind === 'EPIC' || x.tracker) return { key: 'epic', label: 'EPIC', parent: null };
     const n = x.parent && x.parent.number != null ? x.parent.number : null;
     const p = n == null ? null : byIssue[n];
-    if (n != null && (!p || p.kind === 'EPIC' || p.tracker)) return { key: 'kid', label: 'EPIC #' + n + ' の子', parent: n };
+    if (n != null && (p ? p.kind === 'EPIC' || p.tracker : x.parent.epic !== false)) return { key: 'kid', label: 'EPIC #' + n + ' の子', parent: n };
     return { key: 'small', label: '小さなタスク', parent: null };
 }
 
@@ -126,7 +129,8 @@ function deskReason(priority, behind) {
 function deskWords(w, it) {
     const LABEL = { check: '確かめる', answer: '答える', go: '返事', hand: '人間の作業' };
     const r = { tag: { key: w.kind, label: w.act === 'merge-epic' || (w.planBack && w.act === 'review') ? '認める' : LABEL[w.kind] || '' }, now: w.state || '', button: w.button || null };
-    const pr = (w.prs || []).find((p) => p.state === 'OPEN');
+    if (w.approved) return r; // Approve ずみの文は human-action.js が決める（#6166）
+    const pr = latestPr(w.prs, 'OPEN');
     if (it.status === 'Review' && w.act === 'open' && w.kind === 'check' && !w.reminder && !w.epicPhase && !w.beforeLook && pr) r.now = 'PR #' + pr.number + ' の Approve 待ち';
     if (w.kind === 'go' && it.status === 'Sprint Backlog' && !w.epicPhase && !w.reminder) {
         r.now = '始めてよいかの返事待ち';
@@ -154,7 +158,7 @@ function deskWords(w, it) {
 function deskSort(w, it, byIssue) {
     const s = it.screenSort;
     const size = deskSize(it, byIssue);
-    const pr = (w.prs || []).find((p) => p.state === 'OPEN');
+    const pr = latestPr(w.prs, 'OPEN');
     return s && pr && pr.number === s.pr && w.kind === 'check' && (size.key === 'small' || (size.key === 'kid' && !byIssue[size.parent])) ? s : null;
 }
 
@@ -162,9 +166,9 @@ function deskSort(w, it, byIssue) {
  * 作業机の中身。次の 1 件・そのあと・たたんで出すものに分ける。
  * @param {object} o { board: GET /board, inbox: inboxModel の結果, forYou: forYouModel の結果（絞る前）,
  *   blocked: [{key, issue}]（止まっている worker）, tasks: GET /tasks, today: 'YYYY-MM-DD', query: 探す欄の文字,
- *   aside: 「いまはやらない」に外した鍵（Issue の番号か 'learn'） }
+ *   aside: 「いまはやらない」に外した鍵（Issue の番号・'learn'・話の id）, talks: GET /talks の talks（話したこと） }
  * @returns {object} { next, after, hosting（ホストで進めているもの。数に入れない）, handed, answered, aside（「いまはやらない」。数に入れない）, notYet, undated, design, idle, start, blocked, count, total, filtered }
- *   行は { type: 'host'|'question'|'assist'|'learn'|'wait', issue, title, url, prs, priority, size, tag, now, button, reason, behind, w, entry, learn, when }。
+ *   行は { type: 'host'|'question'|'assist'|'learn'|'talk'|'last'|'wait', issue, title, url, prs, priority, size, tag, now, button, reason, behind, w, entry, learn, when }。
  *   task は定期のタスクの状態（GET /tasks の state）。付いている行は、表と EPIC の流れも now の言葉を写す（#6073）。
  *   kept は設計の順番を待つ EPIC の、いままでのボタン（番号 → 行）。count は見出しの「いま動けるもの」、total は探す欄で絞る前の数（帯とタブに出す）
  */
@@ -200,7 +204,10 @@ function deskModel(o) {
     // ホストの手が要るもの（#6032）。理由が重なったら、質問などの行は出さない（D5）
     const hosted = [];
     const hosting = [];
+    // マージしたものは、質問・頼み・ホストの行も出さない（M1・#6166）。することが無い
+    const merged = items.filter((it) => prFate(it).state === 'merged').map((it) => it.issue);
     for (const it of items) {
+        if (merged.indexOf(it.issue) >= 0) continue;
         const entry = o.inbox.assists.find((q) => q.issue === it.issue && q.assist && q.assist.kind === 'host') || null;
         const h = hostRowOf(it, entry);
         if (!h) continue;
@@ -215,7 +222,7 @@ function deskModel(o) {
                     happens: 'GitHub の' + (h.pr ? ' PR #' + h.pr : ' Issue') + ' を開く' } }));
         } else rows.push(make('host', it.issue, { host: h, entry, tag: { key: 'hand', label: '🖥 ホストですること' }, now: hostNow(h, entry), button: '手順を見て進める' }));
     }
-    const free = (issue) => hosted.indexOf(issue) < 0;
+    const free = (issue) => hosted.indexOf(issue) < 0 && merged.indexOf(issue) < 0;
     for (const q of o.inbox.questions.filter((x) => free(x.issue))) {
         const rec = recommendedSummary(q);
         rows.push(make('question', q.issue, { entry: q, tag: { key: 'answer', label: '答える' }, button: '答える',
@@ -227,6 +234,16 @@ function deskModel(o) {
     }
     for (const l of o.inbox.learn) {
         rows.push(make('learn', null, { learn: l, title: 'ためた学び ' + l.count + ' 件を規則に足しますか', tag: { key: 'check', label: '確かめる' }, button: l.label, now: l.reason || '' }));
+    }
+    // 話したこと（#6133）。Issue がまだ無いので、番号の代わりに話の id で見分ける
+    for (const t of o.talks || []) {
+        const x = talkDeskRow(t);
+        if (x) rows.push(make('talk', null, { talk: t, title: x.title, now: x.now, at: t.at, tag: x.host ? { key: 'hand', label: '🖥 ホストに渡す' } : x.late || x.ready ? { key: 'check', label: '確かめる' } : { key: 'answer', label: '答える' }, button: x.late ? 'もう一度頼む' : x.host ? '貼る文を見る' : '中を見て答える' }));
+    }
+    // 定期タスクの用意ができて、最後に人間かホストがすること（#6138）。1 つの Issue に 1 行（D46）
+    const lasting = Object.values(taskOf).map(taskLastView).filter(Boolean);
+    for (const v of lasting) {
+        rows.push(make('last', v.issue, { title: (byIssue[v.issue] || {}).title || v.title, task: 'last', size: { key: 'small', label: 'タスク', parent: null }, tag: { key: 'hand', label: v.who === 'host' ? '🖥 ホストに渡す' : '人間の作業' }, now: taskLastNow(v), button: '用意できたものを見る' }));
     }
     const after = (on) => ((on || []).length ? on.map((n) => '#' + n).join('・') : 'ほかの Issue') + ' のあと';
     // 定期のタスクなど（Kind=Task）。案・質問ができていれば、ほかを待っていても出す（D45）。始めてよいかの返事は、待つあいだ出さない（D14）
@@ -281,7 +298,7 @@ function deskModel(o) {
     for (const n of Object.keys(taskOf)) {
         const t = taskOf[n];
         const it = byIssue[t.issue];
-        if (t.type !== 'cron' || t.builtin || ['scheduled', 'queued', 'running'].indexOf(t.state) < 0 || (it && it.hitl) || !free(t.issue)) continue;
+        if (t.type !== 'cron' || t.builtin || ['scheduled', 'queued', 'running'].indexOf(t.state) < 0 || (it && it.hitl) || !free(t.issue) || lasting.some((v) => v.issue === t.issue)) continue;
         const d = t.nextRunAt ? new Date(t.nextRunAt) : null;
         const iso = d ? d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') : null;
         out.notYet.push(make('wait', t.issue, { title: t.title || (it && it.title) || '#' + t.issue, sort: iso || 'x',
@@ -291,11 +308,11 @@ function deskModel(o) {
     const blocked = o.blocked || [];
     const stopped = blocked.map((b) => b.issue);
     const order = (a, b) => (a.priority < b.priority ? -1 : a.priority > b.priority ? 1 : 0)
-        || b.behind.count - a.behind.count || (a.issue == null ? 1 : b.issue == null ? -1 : a.issue - b.issue);
+        || b.behind.count - a.behind.count || (a.issue == null && b.issue == null ? (a.at || Infinity) - (b.at || Infinity) || 0 : a.issue == null ? 1 : b.issue == null ? -1 : a.issue - b.issue);
     // 止まっている worker の欄に出ている Issue は、行を重ねない（D5）
     const live = rows.filter((r) => r.issue == null || stopped.indexOf(r.issue) < 0);
     // 人間が「いまはやらない」に外したもの（#6033）。どの用を外したかは daemon（aside.js）が決める。日を先へ変えた人間の作業も、ここに置いたままにする
-    const isAside = (r) => (o.aside || []).indexOf(r.type === 'learn' ? 'learn' : r.issue) >= 0;
+    const isAside = (r) => (o.aside || []).indexOf(r.type === 'learn' ? 'learn' : r.type === 'talk' ? r.talk.id : r.issue) >= 0;
     const aside = live.concat(out.notYet.filter((r) => stopped.indexOf(r.issue) < 0)).filter(isAside);
     // 設計を待つ並びから外した EPIC（#6137）。作業机の行が無いので、ここで足す。when があるので、人間の番には数えない
     for (const it of items) {
@@ -330,6 +347,7 @@ function deskAiCount(items) {
     const r = { epics: 0, small: 0 };
     for (const it of items || []) {
         const labels = it.labels || [];
+        if (prFate(it).state === 'merged') continue; // 片づけを待つだけ（D78）
         // モニターから頼んだ設計（#6126）
         if (it.design && it.design.turn !== 'done' && it.status !== 'Close' && it.status !== 'Done') { if (it.design.turn === 'ai') r.epics++; continue; }
         if (it.designAhead && it.designAhead.state === 'making') { r.epics++; continue; }
@@ -345,15 +363,16 @@ function deskAiCount(items) {
 
 /**
  * 板を読めていないときの文（D26）。前に読めた中身は、いつの時点かを付けて残す。blind は、まだ一度も読めていない
- * （「することはありません」と言わない）。
- * @param {object} board { updatedAt, boardError }
+ * （「することはありません」と言わない）。入れ直したあと、読めないまま・認証で止まったままのときは、そう言う（D34・D75）。
+ * @param {object} board { updatedAt, boardError, bootWait, authError, pausedBy }
  * @param {boolean} [offline] daemon につながらない
  * @returns {{text:string, blind:boolean}|null}
  */
 function deskReadNote(board, offline) {
     const b = board || {};
     const bad = offline ? 'いま autopilot につながりません' : b.boardError ? 'いま GitHub を読めません' : '';
-    if (!b.updatedAt) return { text: bad || 'GitHub を読んでいます', blind: true };
+    const stuck = b.boardError || b.bootWait || b.authError || b.pausedBy === 'auth';
+    if (!b.updatedAt) return { text: offline ? bad : stuck ? 'まだ GitHub を読めていません' : 'GitHub を読んでいます', blind: true };
     if (!bad) return null;
     const t = new Date(b.updatedAt);
     return { text: t.getHours() + ':' + String(t.getMinutes()).padStart(2, '0') + ' の時点（' + bad + '）', blind: false };
@@ -371,12 +390,25 @@ function undatedNoticePlan(prev, today) {
     return { show: true, save: today };
 }
 
+/**
+ * GitHub の画面から戻ったときに、daemon に 1 件だけ読み直してもらう Issue（M5・#6166）。次の 1 件に PR があるときだけで、
+ * PR が閉じていても読む（D21。新しい PR が開いているかもしれない）。
+ * @param {object} desk deskModel の結果（探す欄で絞る前）
+ * @param {object} board
+ * @returns {number|null}
+ */
+function deskRereadTarget(desk, board) {
+    const n = desk && desk.next ? desk.next.issue : null;
+    const it = n == null ? null : ((board && board.items) || []).find((x) => x && x.issue === n);
+    return it && it.kind !== 'Task' && ((it.prs || []).length || it.topicPr) ? n : null;
+}
+
 /** ブラウザへ埋め込む関数（monitor.js の SHARED_CLIENT_FNS） */
 const DESK_CLIENT_FNS = [
-    deskDateLabel, deskPriority, deskWaiters, deskBehind, deskSize, deskReason, deskWords, deskSort, deskModel, deskAiCount, deskReadNote, undatedNoticePlan,
+    deskDateLabel, deskPriority, deskWaiters, deskBehind, deskSize, deskReason, deskWords, deskSort, deskModel, deskAiCount, deskReadNote, deskRereadTarget, undatedNoticePlan,
 ];
 
 module.exports = {
-    deskDateLabel, deskPriority, deskWaiters, deskBehind, deskSize, deskReason, deskWords, deskSort, deskModel, deskAiCount, deskReadNote, undatedNoticePlan,
+    deskDateLabel, deskPriority, deskWaiters, deskBehind, deskSize, deskReason, deskWords, deskSort, deskModel, deskAiCount, deskReadNote, deskRereadTarget, undatedNoticePlan,
     DESK_CLIENT_FNS,
 };

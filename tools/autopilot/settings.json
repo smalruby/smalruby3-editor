@@ -2,6 +2,7 @@
   "designView": 5,
   "turnStaleMinutes": 120,
   "hostStaleMinutes": 1440,
+  "talk": { "baseMinutes": 10, "perWaitingMinutes": 5, "maxMinutes": 60, "maxWorkers": 2 },
   "watchdog": { "maxMinutes": 60, "softMinutes": 52 },
   "phases": {
     "default": { "model": "opus", "effort": "medium" },
@@ -18,6 +19,7 @@
     "design": { "model": "opus", "effort": "high" },
     "design-scenes": { "model": "opus", "effort": "high" },
     "current-status": { "model": "opus", "effort": "medium" },
+    "talk-sort": { "model": "opus", "effort": "medium" },
     "learnings-review": { "model": "opus", "effort": "high" }
   }
 }

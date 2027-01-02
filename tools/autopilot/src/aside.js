@@ -9,13 +9,15 @@
  *
  * 何をするかの判断は human-action.js をそのまま使い、ここで決め直さない。I/O・`Date.now()` は持ち込まない（置き場は aside-io.js）。
  */
-const { humanAction, epicHalted } = require('./human-action');
+const { humanAction, epicHalted, latestPr, prFate } = require('./human-action');
 const { hostRowOf } = require('./monitor-host');
 const { wantsHostThread } = require('./host-turn');
 const { planNeed } = require('./human-plan');
 
 /** 学びの行の鍵（Issue が無い）。ほかの行の鍵は Issue の番号 */
 const LEARN_KEY = 'learn';
+/** 話したこと（#6133）の鍵の形。話の id をそのまま使う */
+const TALK_KEY_RE = /^t-[A-Za-z0-9-]{1,40}$/;
 /** ホストの時刻は、ラベルとコメントのどちらから読めたかで少しずれる。このくらいのずれは同じ用とみなす */
 const SAME_TIME_MS = 10 * 60_000;
 /** 作業机に出さない Status */
@@ -31,7 +33,7 @@ const bare = (it) => ({
 /** 人間が AI に解消を頼めるコンフリクトの鍵。途中の相談の行は子のコンフリクトを指すので、自分の PR のときだけ */
 function conflictNeeds(it, ctx) {
     const a = humanAction({ ...bare(it), prs: it.prs || [] }, ctx);
-    return a && a.act === 'resolve' && a.targets[0] === it.issue ? [`conflict#${it.prs.find((p) => p.state === 'OPEN').number}`] : [];
+    return a && a.act === 'resolve' && a.targets[0] === it.issue ? [`conflict#${latestPr(it.prs, 'OPEN').number}`] : [];
 }
 
 /** 🙋 の用の鍵（コンフリクトの下にある、もとの用） */
@@ -39,11 +41,13 @@ function hitlNeeds(it, ctx) {
     const x = bare(it);
     const a = humanAction(x, ctx);
     if (!a || !['check', 'answer', 'go', 'hand'].includes(a.kind)) return [];
-    const pr = (x.prs.find((p) => p.state === 'OPEN') || {}).number || '';
+    const pr = (latestPr(x.prs, 'OPEN') || {}).number || '';
     if (it.kind === 'Task') {
         const t = ctx.task;
         return [t ? `task#${t.state}:${t.run == null ? '' : t.run}` : 'task#'];
     }
+    // マージせずに閉じたのは、レビューとは別の用（#6166）
+    if (a.prClosed) return [`closed#${a.prClosed}`];
     if (a.epicPhase === 'before-delegate') return a.targets.map((n) => `start#${n}`);
     if (a.epicPhase === 'consult') return a.targets.map((n) => `consult#${n}`);
     // 止まったのは、確認とは別の用（#6067）
@@ -69,6 +73,9 @@ function hitlNeeds(it, ctx) {
     return [a.kind === 'answer' ? 'discuss' : a.kind === 'check' ? `check#${it.status}/${it.aiStatus || ''}` : a.kind];
 }
 
+/** 作る前の案（#6140）の用。待つあいだは AI の番で、届くか、めやすを過ぎると、別の用として戻ってくる */
+const proposalNeeds = (p) => (p.phase === 'reading' ? [] : p.phase === 'late' ? [`talk-proposal-late#${p.try}`] : [`talk-proposal#${p.readAt || ''}`]);
+
 /** 設計を待つ並びにいるだけの EPIC の用（#6137）。［あとで］で並びから外すための鍵 */
 const DESIGN_QUEUE_NEED = 'design-queue#';
 /** 設計の順番を待っているか。ほかの用（質問・確認）が来たら別の用なので、外したことは消えて戻ってくる */
@@ -87,6 +94,8 @@ function itemNeeds(it, ctx) {
 /** 作業机の行になる用 */
 function deskNeedsOf(it, ctx) {
     if (ctx.running.includes(it.issue)) return null;
+    // 人間がマージしたら、片づけを待つだけで用は無い（#6166）。EPIC はリリース確認の段だけなので、設計中とは重ならない
+    if (prFate(it).state === 'merged') return [];
     // モニターから頼んだ設計（#6126）。Icebox のままでも作業机に出る
     const design = it.design && it.design.turn !== 'done' && !['Close', 'Done'].includes(it.status) ? it.design : null;
     if (AWAY.includes(it.status) && !design && !(it.designAhead && it.designAhead.human)) return [];
@@ -113,7 +122,7 @@ function deskNeedsOf(it, ctx) {
     const halted = epicHalted(it);
     if (it.releaseHandover && it.status === 'In Progress' && !it.hitl && !halted) return it.releaseHandover.stale ? [...out, `handover#${it.releaseHandover.at || ''}`] : out;
     // 画面を撮る段が止まっているかもしれない（#6118）
-    if (!it.hitl && it.shotStale) return [...out, `shoot#${(it.prs.find((p) => p.state === 'OPEN') || {}).number || ''}`];
+    if (!it.hitl && it.shotStale) return [...out, `shoot#${(latestPr(it.prs, 'OPEN') || {}).number || ''}`];
     // 送った言葉に返事が無いまま止まっている（#6079）。残りが変われば、別の用
     if (!it.hitl && !halted && it.status !== 'Backlog' && it.releaseReply && it.releaseReply.stale) return [...out, `reply#${it.releaseReply.round}:${it.releaseReply.left.join(',')}`];
     return it.hitl || halted ? out.concat(conflictNeeds(it, ctx), hitlNeeds(it, ctx)) : out;
@@ -122,8 +131,8 @@ function deskNeedsOf(it, ctx) {
 /**
  * 板に出ている Issue ごとの、いまの用。
  * @param {object} board { items, running: [{issue}], monitorQuestions, humanWait }
- * @param {object} [x] { tasks: GET /tasks, turnMarks: Map（issue → 最後の印）, marksRead: 印を読めているか（無いことと、読めていないことを分ける）, learn: {action, number}（学びの次の一手。読めていなければ null） }
- * @returns {Object<string, string[]|null>} null は「いまは決められない」。鍵は Issue の番号と {@link LEARN_KEY}
+ * @param {object} [x] { tasks: GET /tasks, turnMarks: Map（issue → 最後の印）, marksRead: 印を読めているか（無いことと、読めていないことを分ける）, learn: {action, number}（学びの次の一手。読めていなければ null）, talks: 話したこと（`phase` つき） }
+ * @returns {Object<string, string[]|null>} null は「いまは決められない」。鍵は Issue の番号・{@link LEARN_KEY}・話の id
  */
 function boardNeeds(board, x = {}) {
     const items = (board.items || []).filter(Boolean);
@@ -142,6 +151,13 @@ function boardNeeds(board, x = {}) {
             questions: open.map((q) => q.issue).filter((n) => n !== it.issue),
         });
     }
+    // 定期タスクの用意ができて、最後に人間かホストがすること（#6138）。いちばん新しい回で見分けるので、次の用意ができたら戻ってくる
+    for (const t of Object.values(taskOf)) {
+        const rows = (t.lasts && t.lasts.rows) || [];
+        if (rows.length && out[t.issue]) out[t.issue] = [...out[t.issue], `task-last#${rows[0].run}`];
+    }
+    // 話したこと: めやすを過ぎた（何回めか）・読み終わって人間が決める。作業机に出す行（monitor-talk.js の talkDeskRow）と同じもの
+    for (const t of x.talks || []) out[t.id] = t.phase === 'late' ? [`talk-late#${t.try}`] : t.phase !== 'read' ? [] : t.proposal ? proposalNeeds(t.proposal) : [`talk-read#${t.readAt || ''}`];
     const learn = x.learn;
     out[LEARN_KEY] = !learn || ['creating', 'reviewing', 'merging'].includes(learn.action) ? null
         : ['create', 'merge'].includes(learn.action) ? [`learn-${learn.action}#${learn.number || ''}`] : [];
@@ -162,8 +178,8 @@ function sameNeed(now, rec) {
 }
 const covered = (need, recs) => recs.some((r) => sameNeed(need, r));
 
-/** 鍵の形。Issue の番号は数、学びは文字 */
-const keyOf = (k) => (k === LEARN_KEY ? k : Number(k));
+/** 鍵の形。Issue の番号は数、学びと話したことは文字 */
+const keyOf = (k) => (k === LEARN_KEY || TALK_KEY_RE.test(k) ? k : Number(k));
 
 /**
  * いま「いまはやらない」に出す鍵。
@@ -201,7 +217,7 @@ function pruneAside(store, board, needs) {
         // ホストの様子（会話）を読めなかったら host は空になる。済んだとは言えないので残す
         const unread = Boolean(it && !AWAY.includes(it.status) && !it.host && wantsHostThread(it, asked.has(it.issue)));
         // GitHub がコンフリクトを計算しなおしているあいだ（UNKNOWN）は、解けたとは言えない
-        const pr = it && (it.prs || []).find((p) => p.state === 'OPEN');
+        const pr = it && latestPr(it.prs, 'OPEN');
         const unsure = pr && pr.mergeable !== 'MERGEABLE' ? `conflict#${pr.number}` : null;
         const keep = rec.needs.filter((r) => now.some((n) => sameNeed(n, r)) || (unread && r.startsWith('host')) || (now.length && r === unsure));
         if (keep.length !== rec.needs.length) changed = true;
@@ -210,4 +226,4 @@ function pruneAside(store, board, needs) {
     return changed ? next : store;
 }
 
-module.exports = { LEARN_KEY, DESIGN_QUEUE_NEED, boardNeeds, sameNeed, asideKeys, putAside, pruneAside };
+module.exports = { LEARN_KEY, TALK_KEY_RE, DESIGN_QUEUE_NEED, boardNeeds, sameNeed, asideKeys, putAside, pruneAside };

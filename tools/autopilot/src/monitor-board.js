@@ -11,6 +11,7 @@
 
 // ブラウザでは、同じ名前の関数が並べて埋め込まれている
 const { flowModel, flowWords } = require('./monitor-flow');
+const { prFate } = require('./human-action');
 
 /**
  * 表の行ごとの番。まとまり（EPIC の行）の札は、これをもとに monitor-inbox.js の `boardRows` が決める。
@@ -60,6 +61,7 @@ function boardTurns(o) {
         if (rows.some((r) => r.w && r.w.epicPhase === 'before-delegate' && r.w.targets.indexOf(n) >= 0)) { human('始めてよいかの返事待ち'); continue; }
         if (hosting.indexOf(n) >= 0) { say('ai', 'ホストで進めています', 'ホストで進めています'); continue; }
         if (running.indexOf(n) >= 0) { say('ai', 'AI が作業中'); continue; }
+        if (prFate(it).state === 'merged') { say('idle', 'マージした', 'マージを受け取りました'); continue; }
         if (answered.indexOf(n) >= 0) { say('ai', 'AI の番', 'AI が答えを読んでいます'); continue; }
         const later = notYet.find((r) => r.issue === n);
         if (later) { say('idle', 'まだ出さない作業', later.when); continue; }

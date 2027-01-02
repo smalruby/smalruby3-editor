@@ -310,6 +310,7 @@ daemon の `GET /`（既定 `http://localhost:8787/`）は、人間と同意し�
 | `tools/autopilot/bin/current-status-render.js` | 材料 → 下書き、下書き → HTML |
 | `tools/autopilot/src/release-answer-job.js` / `prompts/autopilot-release-answer.md` | 確認ページの答えをすぐ読んで Issue に書く job（#5614） |
 | `tools/autopilot/src/human-plan.js` / `human-plan-io.js` / `prompts/autopilot-human-plan.md` | 人間の作業の予定（本文の「人間がすること」）の判断（純粋） / 板への載せ方・済み・案の口（`POST /human-plan/…`） / 案を書く job（[`screens/desk.md`](screens/desk.md#人間の作業の予定)） |
+| `tools/autopilot/src/talk.js`・`talk-io.js`・`talk-sort-job.js`・`talk-tools.js`・`talk-public.js`・`talk-make.js`・`talk-similar.js`・`talk-add.js`・`talk-task.js`・`talk-task-io.js`・`talk-host.js`・`talk-split.js`・`talk-propose.js` / `prompts/autopilot-talk-sort.md`・`prompts/autopilot-talk-propose.md` | 人間が話したことの置き場と、行き先を見分ける読むだけの worker・公開される文を確かめて EPIC か小さなタスクを作る・似た EPIC に足す・定期タスクを作る画面を開く・ホストの Claude に貼る文を出す所（[`talk.md`](talk.md)） |
 | `tools/autopilot/src/design.js`・`design-io.js` / `prompts/autopilot-design.md` | モニターから頼む EPIC の設計の段と番・記録・worker（#6126） |
 | `tools/autopilot/src/design-verify.js`・`design-verify-io.js`・`design-check.js` / `prompts/autopilot-design-scenes.md` | 設計の検証の区切り・合意した内容・変わる所の判断（純粋） / ファイルの置き場と流し方 / 案と結果の欄の検査（純粋） / 場面だけを書く別の worker（#6131） |
 | `tools/autopilot/src/design-handoff.js`・`design-handoff-io.js` | 検証に合格した設計を autopilot に渡す判断（純粋。公開しないこと・食い違い・書く本文） / GitHub への書きこみ（#6136） |

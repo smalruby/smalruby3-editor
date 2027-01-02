@@ -23,7 +23,7 @@ const desk = (items, o = {}) => {
     const board = { updatedAt: 1, items, running: [], monitorQuestions: [], ...o.board };
     return deskModel({
         board, inbox: inboxModel(board, o.learn || null), forYou: forYouModel(board, { repoUrl: REPO }),
-        blocked: o.blocked || [], tasks: o.tasks || null, today: TODAY, query: o.query || '', repoUrl: REPO, aside: o.aside,
+        blocked: o.blocked || [], tasks: o.tasks || null, today: TODAY, query: o.query || '', repoUrl: REPO, aside: o.aside, talks: o.talks,
     });
 };
 const nums = (rows) => rows.map((r) => r.issue);
@@ -228,7 +228,7 @@ test('D26: 読めないときは、いつの時点かを出す。一度も読め
     assert.strictEqual(deskReadNote({ updatedAt: at }), null);
     assert.deepStrictEqual(deskReadNote({ updatedAt: at, boardError: { at: 1, kind: 'github' } }), { text: '10:00 の時点（いま GitHub を読めません）', blind: false });
     assert.deepStrictEqual(deskReadNote({ updatedAt: at }, true), { text: '10:00 の時点（いま autopilot につながりません）', blind: false });
-    assert.deepStrictEqual(deskReadNote({ updatedAt: null, boardError: { at: 1 } }), { text: 'いま GitHub を読めません', blind: true });
+    assert.deepStrictEqual(deskReadNote({ updatedAt: null, boardError: { at: 1 } }), { text: 'まだ GitHub を読めていません', blind: true });
     assert.deepStrictEqual(deskReadNote({ updatedAt: null }), { text: 'GitHub を読んでいます', blind: true });
 });
 
@@ -256,7 +256,7 @@ test('deskDateLabel: 同じ年は月/日、違う年は年も', () => {
 test('ブラウザへ埋め込んでも動く（モジュールの外を参照しない）', () => {
     const ctx = vm.createContext({});
     const board = { updatedAt: 1, items: [go(1), hand(2)], running: [], monitorQuestions: [] };
-    vm.runInContext([...INBOX_CLIENT_FNS, ...HUMAN_ACTION_CLIENT_FNS, ...require('../src/monitor-assist').ASSIST_CLIENT_FNS, ...require('../src/monitor-host').HOST_CLIENT_FNS, ...require('../src/human-plan').HUMAN_PLAN_CLIENT_FNS, ...DESK_CLIENT_FNS].map(String).join('\n')
+    vm.runInContext([...INBOX_CLIENT_FNS, ...HUMAN_ACTION_CLIENT_FNS, ...require('../src/monitor-assist').ASSIST_CLIENT_FNS, ...require('../src/monitor-host').HOST_CLIENT_FNS, ...require('../src/human-plan').HUMAN_PLAN_CLIENT_FNS, ...require('../src/monitor-task-last').TASK_LAST_CLIENT_FNS, ...DESK_CLIENT_FNS].map(String).join('\n')
         + `\nconst b = ${JSON.stringify(board)}; this.out = deskModel({ board: b, inbox: inboxModel(b, null), forYou: forYouModel(b, {}), blocked: [], tasks: null, today: '${TODAY}', query: '' }).count;`, ctx);
     assert.strictEqual(ctx.out, 1);
 });
@@ -280,6 +280,18 @@ test('M10: 質問・学びも外せる。探すと、外したものも当たる
     assert.deepStrictEqual(nums(desk([go(1), go(2)], { aside: [2], query: '#2' }).aside), [2]);
     const stop = desk([go(1)], { aside: [1], blocked: [{ key: 'a', issue: 1 }] });
     assert.deepStrictEqual([stop.count, stop.aside], [1, []]);
+});
+
+test('話したこと（#6133）: めやすを過ぎたものと聞かれているものが、人間の番に数えられる。番号の無い行どうしの順も決まる', () => {
+    const talk = (id, at, phase) => ({ id, at, phase, state: phase === 'late' ? 'reading' : phase, text: `話 ${id}`, try: 1, etaAt: 1, images: [] });
+    const talks = [talk('t-2', 20, 'late'), talk('t-1', 10, 'late'), talk('t-3', 5, 'reading'), talk('t-4', 1, 'stopped')];
+    const m = desk([go(3)], { talks, learn: { count: 2, action: { action: 'create', label: 'PR にする' } } });
+    assert.deepStrictEqual([m.next, ...m.after].map((r) => (r.talk ? r.talk.id : r.issue || r.type)), [3, 't-1', 't-2', 'learn']);
+    assert.strictEqual(m.total, 4);
+    const out = desk([go(3)], { talks, aside: ['t-1'] });
+    assert.deepStrictEqual(out.aside.map((r) => r.talk.id), ['t-1']);
+    assert.strictEqual(out.total, 2);
+    assert.deepStrictEqual(desk([], { talks, query: 't-2' }).after.map((r) => r.talk.id), ['t-2']);
 });
 
 test('C6: 「PR を見る」の行に、分けた先・理由・いつ本番に出るかを足す。札とボタンは変えない（#6117）', () => {
