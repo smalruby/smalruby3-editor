@@ -13,6 +13,8 @@ const T = require('../src/talk');
 const { addTalk } = require('../src/talk-add');
 const { mergeCheckHeld } = require('../src/talk-fix-io');
 const { DEFAULT_SETTINGS } = require('../src/settings');
+const P = require('../src/phases');
+const daemon = require('../src/daemon');
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'talkfix-'));
 const EPIC = { issue: 10, itemId: 'E', kind: 'EPIC', title: 'EPIC', status: 'In Progress', aiStatus: 'EPIC Decomposed', labels: ['🧭 tracking'], agreed: true, subIssues: { total: 1, completed: 0 } };
@@ -25,7 +27,7 @@ function setup(items) {
     const cfg = { repo: 'o/r', now: () => clock.now, settings: DEFAULT_SETTINGS, projectId: 'P', fields: {} };
     const state = { talkStore: io.createTalkStore({ dir: path.join(tmp(), 's') }), running: new Map(), board: { items }, directives: new Map([[11, { base: 'topic/autopilot-epic-10' }]]) };
     const say = (n) => (...a) => { calls.push([n, ...a]); };
-    const deps = { botToken: async () => 'b', readToken: async () => 'r', applyIntents: async (...a) => say('intents')(...a.slice(1, 3)), syncFaces: async (it) => say('faces')(it.issue, it.hitlLabel),
+    const deps = { botToken: async () => 'b', readToken: async () => 'r', applyIntents: async (...a) => say('intents')(...a.slice(1, 3)), editLabels: async (r, n, type, d) => say('labels')(n, type, d), syncFaces: async (it) => say('faces')(it.issue, it.hitlLabel),
         createIssue: async (repo, x) => { say('create')(x); return 77; }, addSubIssue: async (r, p, c) => say('link')(p, c), listOpenIssuesByLabel: async () => [],
         getIssueMeta: async () => ({ parent: null }), enroll: async (r, p) => { say('enroll')(r.followUps[0].number, p.parentBase); return { failed: [] }; }, check: async () => [] };
     const put = (x = {}, reply = { kind: 'request', request: '題名を短くする', fits: true }) => {
@@ -74,7 +76,80 @@ test('自動マージを待つ子・人間の確かめを待つ小さなタス�
     s.put({ id: 't-b', issue: 20 });
     await s.tick();
     assert.deepEqual(s.state.board.items.slice(1).map((x) => [x.status, x.aiStatus, Boolean(x.hitl)]), [['In Progress', 'Self-Reviewing', false], ['In Progress', 'Self-Reviewing', false]]);
-    assert.deepEqual(s.names(), ['intents', 'faces', 'intents', 'faces']);
+    assert.deepEqual(s.names(), ['intents', 'faces', 'labels', 'intents', 'faces']);
+    assert.deepEqual(s.calls[2], ['labels', 20, 'issue', { remove: ['🙋 HITL'] }]);
+});
+
+/**
+ * GitHub のラベルと列を持つ小さなタスク 1 つ。面の同期は本物（`syncFacesForItem` → `labelActions`）を通し、
+ * 巡回のたびに、板を GitHub のとおりに作り直す
+ */
+function onGithub(at) {
+    const gh = { status: 'Review', aiStatus: null, issue: ['🤖 autopilot', '🙋 HITL'], pr: ['🤖 autopilot', '🙋 HITL'], ...at };
+    const s = setup([]);
+    const edits = [];
+    const editLabels = async (repo, n, type, { add = [], remove = [] }) => {
+        if (!add.length && !remove.length) return;
+        edits.push([type, n, add, remove]);
+        gh[type] = [...gh[type].filter((l) => !remove.includes(l)), ...add];
+    };
+    const faces = { token: 'b', readToken: 'r', editLabels, findPrForIssue: async () => ({ number: 21, baseRefName: 'develop' }), getPrInfo: async () => ({ labels: [...gh.pr], isDraft: false }),
+        setPrDraft: async () => {}, upsertStickyComment: async () => {}, upsertMarkedComment: async () => {} };
+    s.deps.editLabels = editLabels;
+    s.deps.applyIntents = async (ctx, id, intents) => { for (const { field, value } of intents) gh[field === 'Status' ? 'status' : 'aiStatus'] = value; };
+    s.deps.syncFaces = (it, intents) => daemon.syncFacesForItem(P.applyIntentsToItem(it, intents), faces, s.cfg, () => {}, { force: true });
+    const reread = () => {
+        const hitl = gh.issue.includes('🙋 HITL');
+        s.state.board = { items: [{ issue: 20, itemId: 'S', kind: 'Issue', title: '小', status: gh.status, aiStatus: gh.aiStatus, hitl, hitlLabel: hitl, labels: [...gh.issue] }] };
+    };
+    const started = [];
+    const round = async (free) => {
+        reread();
+        // 空きが無いときは、ほかの作業が 1 つの枠を使っている
+        if (free) s.state.running.delete(99); else s.state.running.set(99, { phase: 'implement' });
+        await s.tick();
+        await daemon.recoverStalledInFlightWorkers(s.state.board.items, { ...s.cfg, concurrency: 1 }, s.state, () => {},
+            { listSessions: () => [], getDirectives: async () => ({ after: [], base: null }), dispatch: (it) => started.push([it.issue, it.phase]) });
+    };
+    const offIssue = () => edits.filter(([type, , , remove]) => type === 'issue' && remove.includes('🙋 HITL')).length;
+    reread();
+    s.put({ issue: 20 });
+    return { ...s, gh, edits, started, round, offIssue };
+}
+
+for (const at of [{ status: 'Review' }, { status: 'DoD' }]) {
+    test(`確かめの番（${at.status}）の小さなタスクに頼むと、GitHub の Issue と PR から 🙋 が 1 回ずつ外れ、空きの無い巡回をはさんでも直す worker が始まる`, async () => {
+        const s = onGithub(at);
+        await s.round(false);
+        assert.equal(s.offIssue(), 1);
+        assert.deepEqual([s.gh.issue, s.gh.pr], [['🤖 autopilot'], ['🤖 autopilot']]);
+        assert.deepEqual(s.started, []);
+        await s.round(false);
+        assert.deepEqual(fixIo.routeTalks(s.state, s.cfg, () => {}).map((x) => x.route), [{ to: 'worker', issue: 20, pull: false }], '「GitHub で止まっています」にならない');
+        await s.round(true);
+        assert.deepEqual(s.started, [[20, 'review']]);
+        workIo.deliverTalks(s.state, 20, tmp(), { phase: 'review' });
+        assert.deepEqual([s.get().fix.state, s.get().fix.to, s.offIssue()], ['given', 20, 1]);
+    });
+}
+
+test('🙋 を外せなかったら、確かめの番のまま残し、次の巡回でやり直す', async () => {
+    const s = onGithub();
+    const edit = s.deps.editLabels;
+    s.deps.editLabels = async () => { throw new Error('x'); };
+    await s.round(false);
+    assert.deepEqual([s.gh.status, s.gh.issue.includes('🙋 HITL')], ['Review', true]);
+    s.deps.editLabels = edit;
+    await s.round(true);
+    assert.deepEqual([s.gh.status, s.gh.issue.includes('🙋 HITL'), s.started], ['In Progress', false, [[20, 'review']]]);
+});
+
+test('確かめの番でない 🙋（人間が自分で付けたもの・Blocked）は外さず、頼みは残る', async () => {
+    for (const at of [{ status: 'In Progress', aiStatus: 'Implementing' }, { status: 'Blocked' }]) {
+        const s = onGithub(at);
+        await s.round(false);
+        assert.deepEqual([s.edits, s.gh.status, s.get().fix.state], [[], at.status, 'waiting']);
+    }
 });
 
 test('人間が GitHub で止めたものは動かさず、頼みは残る（D96）', async () => {

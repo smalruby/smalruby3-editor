@@ -84,8 +84,13 @@ function takeReplies(state, issue, result, cfg, log) {
     }
 }
 
-/** 確かめの番から、レビューの段へ戻す。レビューの worker が頼みを直してから、いつもの道で確かめへ進む */
+/**
+ * 確かめの番から、レビューの段へ戻す。レビューの worker が頼みを直してから、いつもの道で確かめへ進む。
+ * 🙋 は、手元のラベルを消す前に直接外す。`syncFaces` は手元のラベルとの差で決めるので、先に消すと外す操作が出ない（#6325）。
+ * Status より先に外すのは、外せなかったときに確かめの番のまま残し、次の巡回でやり直すため（In Progress + 🙋 は、人間が止めたものと見分けられない）。
+ */
 async function pullBack(item, cfg, state, log, io) {
+    if ((item.labels || []).includes(HITL_LABEL)) await io.editLabels(cfg.repo, item.issue, 'issue', { remove: [HITL_LABEL] }, await io.botToken());
     const intents = [{ field: 'Status', value: 'In Progress' }, { field: 'AI Status', value: 'Self-Reviewing' }];
     await io.applyIntents({ projectId: cfg.projectId, fields: cfg.fields }, item.itemId, intents, await io.botToken());
     const board = itemsOf(state).find((x) => x.issue === item.issue);
@@ -93,6 +98,7 @@ async function pullBack(item, cfg, state, log, io) {
         Object.assign(it, { status: 'In Progress', aiStatus: 'Self-Reviewing', hitl: false, hitlLabel: false, labels: (it.labels || []).filter((l) => l !== HITL_LABEL) });
     }
     log(`#${item.issue}: モニターで頼まれたことを直すので、レビューの段へ戻した`);
+    // PR の 🙋・Draft・sticky をそろえる（PR のラベルは GitHub から読む）
     await io.syncFaces(item, intents);
 }
 
@@ -127,7 +133,7 @@ async function linkChild(epic, child, base, cfg, state, log, io) {
 function defaultIo() {
     const project = require('./project');
     const make = require('./talk-make');
-    return { botToken: project.botToken, readToken: project.readToken, applyIntents: project.applyIntents, createIssue: project.createIssue, addSubIssue: project.addSubIssue,
+    return { botToken: project.botToken, readToken: project.readToken, applyIntents: project.applyIntents, editLabels: project.editLabels, createIssue: project.createIssue, addSubIssue: project.addSubIssue,
         listOpenIssuesByLabel: project.listOpenIssuesByLabel, getIssueMeta: project.getIssueMeta, findMade: make.findMade, check: make.checkPublicText };
 }
 
