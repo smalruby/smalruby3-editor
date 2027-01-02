@@ -269,9 +269,11 @@ function deskRow(r, isNext, quiet, aside) {
   const btns = r.sort && !aside ? sortBtns(r) : '';
   const sortText = r.sort ? '<b>' + esc(r.sort.label) + '</b> ' + lr(r.sort.reason) + ' · ' + esc(r.sort.when) : '';
   const sort = r.sort ? '<div class="dk-sub' + (btns ? ' dk-sort' : '') + '" data-testid="desk-sort" data-sort="' + esc(r.sort.kind) + '">' + (btns ? '<span>' + sortText + '</span>' + btns : sortText) + '</div>' + switchConfirm(r) : '';
+  // CI・develop とのぶつかりの理由（C1・#6175）
+  const why = w.why && !aside ? '<div class="dk-sub" data-testid="desk-pr-why">' + lr(w.why) + '</div>' : '';
   if (isNext) {
     return '<div' + attrs + '><div class="dk-head"><b>次の 1 件</b>' + tag + size + later + '</div>' + title
-      + '<div class="dk-sub">' + link + (link ? '　' : '') + lr(now) + '</div>' + sort
+      + '<div class="dk-sub">' + link + (link ? '　' : '') + lr(now) + '</div>' + why + sort
       + (r.plan && r.plan.why ? '<div class="dk-why" data-testid="desk-plan-why"><b>いま出たわけ:</b> ' + esc(r.plan.why) + '</div>' : '')
       + '<div class="dk-why" data-testid="desk-reason"><b>先にする理由:</b> ' + esc(r.reason) + '</div>'
       + '<div class="dk-acts">' + p.btn + '</div>' + p.below + '</div>';
@@ -279,7 +281,7 @@ function deskRow(r, isNext, quiet, aside) {
   return '<div class="dk-row"' + attrs + '>' + title
     + '<div class="dk-meta" data-testid="inbox-wait-meta">' + (quiet ? '' : tag) + size + link
     + '<span class="gprio ' + r.priority.toLowerCase() + '">' + r.priority + '</span>' + later
-    + (now && r.plan && !r.when ? '<span class="dk-now dk-plan" title="' + esc(now) + '">' + lr(now) + '</span>' : now ? '<span class="dk-now">' + lr(now) + '</span>' : '') + (r.plan && r.plan.why ? '<span class="small" data-testid="desk-plan-why">' + esc(r.plan.why) + '</span>' : '') + '<span class="acts-r">' + p.btn + '</span></div>' + sort + p.below + '</div>';
+    + (now && r.plan && !r.when ? '<span class="dk-now dk-plan" title="' + esc(now) + '">' + lr(now) + '</span>' : now ? '<span class="dk-now">' + lr(now) + '</span>' : '') + (r.plan && r.plan.why ? '<span class="small" data-testid="desk-plan-why">' + esc(r.plan.why) + '</span>' : '') + '<span class="acts-r">' + p.btn + '</span></div>' + why + sort + p.below + '</div>';
 }
 function deskFold(key, testid, label, rows, hint) {
   return rows.length ? '<details class="fy-fold" data-fold="' + key + '" data-testid="' + testid + '"' + (deskFolds[key] ? ' open' : '') + '><summary>'

@@ -14,8 +14,6 @@ const { humanReviewsOf } = require('./release-check');
 
 /** AI が自分で直し始めるもの（D41）。断る理由の code → 直し方 */
 const FIX_OF = { conflict: 'conflict', 'ci-failed': 'ci' };
-/** CI の直しは、1 つの PR で 2 回まで（直し続けない。EPIC の取り込む PR と同じ） */
-const MAX_CI_FIXES = 2;
 const WHAT = { conflict: 'PR が develop とコンフリクトしています', 'ci-failed': 'PR の CI が落ちています' };
 const AFTER = { conflict: '解消して、CI が通ると', 'ci-failed': '直して CI が通ると' };
 const COULD_NOT = { conflict: '解消できませんでした', 'ci-failed': '直せませんでした' };
@@ -24,12 +22,13 @@ const COULD_NOT = { conflict: '解消できませんでした', 'ci-failed': '�
  * 押せない理由の文。EPIC 向けの言葉（topic・トラッカー）を使わず、AI が直しているかを添える。
  * @param {string} code release-merge.js の planReleaseMerge の code
  * @param {string} reason もとの文
- * @param {string|null} fix 直しの様子（'running'|'done'|'failed'。始めていなければ null）
+ * @param {string|null} fix 直しの様子（'running'|'failed'|'approved'（Approve ずみなので始めない・C3）。まだ始めていなければ null）
  * @returns {string}
  */
 function refuseText(code, reason, fix) {
     if (!FIX_OF[code]) return reason.replace(/topic → develop の PR/g, 'PR').replace(/topic/g, 'PR');
     if (fix === 'running') return `${WHAT[code]}。AI が${AFTER[code]}、押せるようになります`;
+    if (fix === 'approved') return `${WHAT[code]}。Approve ずみなので、AI は自動では直しません（直すと Approve が外れます）。作業机の、この行の ⋯ から頼めます`;
     if (fix) return `${WHAT[code]}。AI が直そうとしましたが、${COULD_NOT[code]}。［まだ出さない］の理由に書くと、AI がもう一度直します`;
     return `${WHAT[code]}。直って CI が通ると、押せるようになります`;
 }
@@ -97,4 +96,4 @@ function lastAskOf(comments, approveRound = null) {
     return { round, n, reason, plan, version: reply ? reply.head : null, waits: Boolean(openNotYet(comments)) };
 }
 
-module.exports = { FIX_OF, MAX_CI_FIXES, refuseText, planScreenMerge, openNotYet, screenApproveOf, lastAskOf };
+module.exports = { FIX_OF, refuseText, planScreenMerge, openNotYet, screenApproveOf, lastAskOf };

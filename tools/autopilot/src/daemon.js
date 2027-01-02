@@ -189,7 +189,8 @@ const screenSortIo = require('./screen-sort-io');
 const { planShot, latestSort } = require('./screen-sort');
 const { handleScreenViewHttp } = require('./screen-view-http');
 const screenCheckIo = require('./screen-check-io');
-const { runCiFix } = require('./screen-fix-io');
+const { runCiFix, loadFixes, attachCare, askFix } = require('./screen-fix-io');
+const { wantsCi } = require('./pr-care');
 const finishedIo = require('./finished-io');
 const mergedIo = require('./merged-io');
 const mergeTidy = require('./merge-tidy');
@@ -3952,7 +3953,9 @@ async function refreshBoard(cfg, state, log, deps = {}) {
         try {
             // 本文は EPIC（合意の行・#6029）と、人間の作業（予定・#6182）の分だけ頼む
             enrichment = await getBoardEnrichment(cfg.repo, boardItems.map((i) => i.issue), token,
-                { bodyOf: boardItems.filter(epicDesignGate.isEpicLike).map((i) => i.issue), planOf: boardItems.filter(isHumanWork).map((i) => i.issue), topicPrs });
+                { bodyOf: boardItems.filter(epicDesignGate.isEpicLike).map((i) => i.issue), planOf: boardItems.filter(isHumanWork).map((i) => i.issue), topicPrs,
+                    // 人間の番の PR の CI の様子（#6175）。問い合わせの回数は増えない
+                    ciOf: boardItems.filter((i) => wantsCi({ ...i, tracker: isTrackerItem(i) })).map((i) => i.issue) });
         } catch (e) {
             log(`board enrichment failed: ${e.message}`);
             // PR・子の件数・親が消えると、作業机のボタンと並びが変わってしまう。前に読めた値を使う（#6028）
@@ -3964,6 +3967,7 @@ async function refreshBoard(cfg, state, log, deps = {}) {
             }
         }
         let unread = 0;
+        const stale = new Set(); // PR を読めず、前の様子を使っている行
         const rowBefore = new Map(((state.board && state.board.items) || []).map((x) => [x.issue, x]));
         const enriched = [];
         const titleOf = new Map(items.map((x) => [x.issue, x.title]));
@@ -3971,9 +3975,10 @@ async function refreshBoard(cfg, state, log, deps = {}) {
         for (const it of boardItems) {
             const extra = enrichment[it.issue] || { subIssues: { total: 0, completed: 0, percent: 0 }, prs: [] };
             // close リンクに PR が出ない（非デフォルト base 宛て等）item は head ブランチで補完
-            const found = await mergedIo.completePrs(cfg, { ...it, hitl: Boolean(it.hitlLabel) }, extra.prs, rowBefore.get(it.issue) || null, { listHeadPrs, token, log });
+            const found = await mergedIo.completePrs(cfg, { ...it, hitl: Boolean(it.hitlLabel), tracker: isTrackerItem(it) }, extra.prs, rowBefore.get(it.issue) || null, { listHeadPrs, token, log });
             extra.prs = found.prs;
             if (found.unread && it.hitlLabel) unread++;
+            if (found.failed) stale.add(it.issue);
             let continuationRemaining = null;
             if (it.aiStatus === AWAITING_CONTINUATION_STATUS) {
                 continuationRemaining = await readContinuationRemainingCount(it.issue, log, deps);
@@ -4060,6 +4065,10 @@ async function refreshBoard(cfg, state, log, deps = {}) {
         await designOrderIo.refreshDesignOrder(cfg, state, log, { ...deps, token });
         await attachHitlAnswered(enriched, cfg, state, log, { ...deps, token });
         mergedIo.attachMerged(enriched, cfg, state, startedAt); // 下の読み取りのあいだに戻ってきた回も拾う
+        // CI・ぶつかりの理由と、直しの様子（#6175）。読めずに前の値を使っている行では、記録を進めない
+        const careOpts = { items: enriched, env: deps.env, log };
+        attachCare(enriched.filter((x) => !partial && !stale.has(x.issue)), state, { ...careOpts, at: startedAt });
+        attachCare(enriched.filter((x) => partial || stale.has(x.issue)), state, { ...careOpts, at: null });
         state.board = { updatedAt: cfg.now(), items: enriched };
         designIo.reconcileDesigns(designContext(cfg, state, log));
         state.boardError = null;
@@ -4518,7 +4527,9 @@ async function fixScreenPr({ issue, itemId, pr, kind }, cfg, state, log, deps = 
         const from = cfg.now();
         await (deps.dispatch || dispatch)({ issue, phase: 'resolve-conflict', itemId, pr }, cfg, state, log);
         const run = (state.history || []).find((h) => h.issue === issue && h.phase === 'resolve-conflict' && h.startedAt >= from);
-        return run && run.outcome === 'skipped' ? null : Boolean(run && run.outcome === 'done');
+        // 始められなかったもの・認証の失敗で切れたものは、直せなかったことにしない（D69）
+        if (run && (run.outcome === 'skipped' || (run.outcome === 'exception' && isAuthError(run.note)))) return null;
+        return Boolean(run && run.outcome === 'done');
     }
     // 書き手を確かめているあいだに、同じ worktree で address-review などが始まらないよう、先に作業中にする
     if (state.running.has(issue)) return null;
@@ -4850,6 +4861,9 @@ function startHttp(cfg, state, log, hooks = {}) {
             if (state.running.has(issue)) return send(409, { error: 'already running', issue, notNow: true });
             const it = state.board && Array.isArray(state.board.items) ? state.board.items.find((x) => x && x.issue === issue) : null;
             // EPIC のまとめの PR は板に載らないことがある（本文が Refs）。resolveEpicTopicConflict が PR を探してから決める
+            // 小さなタスクの行は、自動の直しと同じ記録を通す（C3・#6175）。CI の失敗も受ける
+            const asked = askFix(delegateHttpContext(cfg, state, log), issue);
+            if (asked) return send(asked.status, asked.body);
             const noPr = !!it && prConflictState(it.prs) === null;
             if (noPr && !isEpicBoardItem(it)) return send(409, { error: 'no open PR', issue });
             // EPIC の topic → develop の PR は、develop を topic に取り込む PR を作って解く（#2536）。それ以外は従来どおり
@@ -5073,6 +5087,9 @@ async function main(opts = {}) {
     // マージしたものと、人間が済みを見た日（#6031）
     state.finished = finishedIo.loadFinished();
     state.merged = mergedIo.loadMerged();
+    // 小さなタスクの PR を、AI が直した回数と版（#6175）
+    state.screenFixes = loadFixes();
+    state.persistScreenFixes = true;
     // 途中で止まった、マージしたものの片づけ（#6190）
     state.mergeTidy = mergeTidy.loadTidies();
     // 人間が「いまはやらない」に外したもの（#6033）

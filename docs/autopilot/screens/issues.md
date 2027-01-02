@@ -89,7 +89,7 @@ EPIC の行だけが当たるときは、子の行も「表示する sub-issue �
 ## 行の ⋯
 
 GitHub で開く・📋 Issue と PR をコピー（`issueCopyText`。コピーした行は一瞬光る）・PR の一覧・
-worker の log・🔀 コンフリクトを解消（`POST /resolve-conflict`）・💤 あとで / ↩ 今やる（`POST /later`）・
+worker の log・🔀 コンフリクトを解消 / 🔧 CI の失敗を直してもらう（どちらか 1 つ。CI は小さなタスクだけ・`POST /resolve-conflict`）・💤 あとで / ↩ 今やる（`POST /later`）・
 優先度の P0〜P3（`POST /priority`）・`check autopilot #N` のコピー。一時停止・やめる は今後の操作（押せない）。
 - **「開く」ボタンは置かない**。`#番号` が GitHub へのリンク。
 
@@ -129,7 +129,7 @@ Issues はふだん `💤 later` の Issue を隠し、チップ「💤 あと�
 （#1348）
 
 GitHub が判定した `mergeable` で、コンフリクトしている OPEN の PR の「PR」のリンクに枠（title に理由）。
-「作業机」では、レビューより先に「コンフリクトを解消してもらう」を主ボタンにする（行の ⋯ の 🔀 も残す）。
+「作業机」では、レビューより先に「コンフリクトを解消してもらう」を主ボタンにする（行の ⋯ の 🔀 も残す）。小さなタスクの行は、もとのボタンのまま理由を 1 行出し、AI が自分で直す（[決まり](../small-pr-check.md#ci-の失敗とぶつかりを行を残したまま-ai-が直す)）。
 
 ## 除外
 

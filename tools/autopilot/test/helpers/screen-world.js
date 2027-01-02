@@ -12,6 +12,8 @@ const { draftOnce } = require('../../src/release-draft-io');
 const { addReply } = require('../../src/release-reply');
 const { stickyUpsertPlan } = require('../../src/phases');
 const { attachSorts } = require('../../src/screen-sort-io');
+const { attachCare } = require('../../src/screen-fix-io');
+const { ciOf } = require('../../src/project');
 const { renderSortComment, latestSort } = require('../../src/screen-sort');
 
 const BOT = { login: 'smalruby3-editor-bot[bot]', type: 'Bot', id: 297607354 };
@@ -63,7 +65,7 @@ function world() {
         }
     };
     w.shoot(1, ['見出し', 'ボタン']);
-    w.board = async () => { const x = { ...w.row, hitl: w.labels.length > 0, prs: [{ ...w.row.prs[0], head: w.head, mergeable: w.facts.mergeable || 'MERGEABLE', state: w.merged ? 'MERGED' : w.closed ? 'CLOSED' : 'OPEN' }] }; await attachSorts([x], w.cfg, w.state, () => {}, w.deps); w.row = x; w.state.board = { items: [x], updatedAt: w.clock }; return x; };
+    w.board = async () => { const x = { ...w.row, hitl: w.labels.length > 0, prs: [{ ...w.row.prs[0], head: w.head, mergeable: w.facts.mergeable || 'MERGEABLE', ...ciOf(w.facts.statusCheckRollup || GREEN), state: w.merged ? 'MERGED' : w.closed ? 'CLOSED' : 'OPEN' }] }; await attachSorts([x], w.cfg, w.state, () => {}, w.deps); attachCare([x], w.state, { at: ++w.clock }); w.row = x; w.state.board = { items: [x], updatedAt: w.clock }; return x; };
     w.page = async () => { const r = await releaseViewOnce(w.ctx, { issue: '7' }, w.deps); const m = r.html.split('\n').find((l) => l.startsWith('const DATA = ')); return m ? JSON.parse(m.slice('const DATA = '.length, -1)) : r; };
     w.send = async (results, comment = '', o = {}) => {
         const d = o.page || await w.page();
@@ -74,7 +76,7 @@ function world() {
     };
     /** 全部［よい］と答えて「認める」にする */
     w.approve = async () => { await w.board(); const r = await w.send({ R1: ok, R2: ok }); assert.strictEqual(r.body.turn.key, 'approve', JSON.stringify(r.body)); return w.board(); };
-    w.check = () => releaseMergeCheckOnce(w.ctx, 7, w.deps);
+    w.check = () => { w.clock++; return releaseMergeCheckOnce(w.ctx, 7, w.deps); };
     /** 画面を開いているあいだの、自動の確かめ */
     w.auto = () => releaseMergeCheckOnce(w.ctx, 7, w.deps, { auto: true });
     w.notYet = (reason, version = w.head.slice(0, 7), round = 2) => releaseReviewOnce(w.ctx, { issue: 7, round, notYet: { reason, version } }, w.deps);

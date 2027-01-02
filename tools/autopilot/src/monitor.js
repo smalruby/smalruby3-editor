@@ -22,7 +22,6 @@
 const { BLOCKED_PANEL_HTML } = require('./blocked-panel');
 const {
     canToggleLater, effectiveLater, splitLaterBoard, laterPendingReducer, splitPrsForTitle, issueCopyText,
-    canResolveConflict,
 } = require('./phases');
 // 学び・タスクの欄（EPIC #2384）。部品は monitor-learn-tasks.js にまとめ、ここは横の欄に埋め込むだけ
 const { LEARN_TASKS_CSS, LEARN_TASKS_HTML, LEARN_TASKS_SCRIPT } = require('./monitor-learn-tasks');
@@ -80,7 +79,6 @@ const { RELEASE_MERGE_CLIENT_FNS } = require('./release-merge');
 // ブラウザへ埋め込むクライアント共有の純粋関数（自己完結。later.test.js / spike.test.js / monitor-inbox.test.js で単独評価を担保）
 const SHARED_CLIENT_FNS = [
     canToggleLater, effectiveLater, splitLaterBoard, laterPendingReducer, splitPrsForTitle, issueCopyText,
-    canResolveConflict,
     ...INBOX_CLIENT_FNS, ...SPLIT_CLIENT_FNS, ...HUMAN_ACTION_CLIENT_FNS, daemonLogClock, renderApiUsageHtml, ...OPS_CLIENT_FNS, ...TOPLINE_CLIENT_FNS,
     ...FAILURE_CLIENT_FNS, ...PRIORITY_CLIENT_FNS, ...ASSIST_CLIENT_FNS, ...HOST_CLIENT_FNS, ...HUMAN_PLAN_CLIENT_FNS, ...TALK_CLIENT_FNS, ...TALK_PUBLIC_CLIENT_FNS, ...TALK_TASK_CLIENT_FNS, ...TASK_ISSUE_CLIENT_FNS, ...TASK_LAST_CLIENT_FNS, ...RELEASE_MERGE_CLIENT_FNS, ...DESK_CLIENT_FNS, ...FLOW_CLIENT_FNS, ...DESIGN_QUEUE_CLIENT_FNS, ...DESIGN_ANSWER_CLIENT_FNS, ...FINISHED_CLIENT_FNS, ...BOARD_CLIENT_FNS, ...TURN_CLIENT_FNS,
 ]
@@ -2425,9 +2423,13 @@ function openRowMenu(anchor, issue) {
     entries.push(busyOps.has(opKey('delegate', issue)) ? { label: '⏳ 依頼中', disabled: true }
       : { label: '✨ AI に始めてもらう（Sprint Backlog へ）', note: hand ? '人間の作業。確かめてから渡す' : '🙋 なし', act: () => startBacklog(issue, hand) });
   }
-  if (it.title && canResolveConflict(it, running)) {
+  const fix = it.title ? fixOffer(it, running) : null;
+  if (fix) {
+    // Approve ずみの版は、push すると Approve が外れる（C3・#6175）
+    const open = latestPr(it.prs, 'OPEN');
+    const note = it.care && open && open.review === 'APPROVED' ? '直すと Approve が外れる' : 'Status と 🙋 は変えない';
     entries.push(busyOps.has(opKey('resolve-conflict', issue)) ? { label: '⏳ 依頼中', disabled: true }
-      : { label: '🔀 コンフリクトを解消', note: 'Status と 🙋 は変えない', act: () => resolveConflict(issue) });
+      : { label: fix === 'ci' ? '🔧 CI の失敗を直してもらう' : '🔀 コンフリクトを解消', note, act: () => resolveConflict(issue, null, fix) });
   }
   // 画面の確認に替える（#6121）。文書だけ・サーバーだけの PR には見る画面が無いので、押せない形で理由を伝える
   const swap = it.hitl && it.screenSort ? it.screenSort.swap : null;
@@ -2813,10 +2815,11 @@ function answerAction(act, issue, btn) {
 // コンフリクト解消（#1348）。押すと POST /resolve-conflict。daemon は Status と 🙋 を変えずに解消だけ行う
 // （daemon は受け付けたら返し、worker を後ろで起こす。解消の結果は行の AI Status に出る。EPIC の取り込みを
 // 待っているあいだは、何を待っているか（message）を返すので、それを見せる・#3308）
-async function resolveConflict(issue, btn) {
+async function resolveConflict(issue, btn, kind) {
+  const what = kind === 'ci' ? ' の CI の失敗の直し' : ' のコンフリクト解消';
   await runOp({ op: 'resolve-conflict', issue, btn, query: { issue },
-    ok: (j) => (j && j.already && j.message) ? '#' + issue + ': ' + j.message : '#' + issue + ' のコンフリクト解消を受け付けました',
-    err: (m) => '#' + issue + ' のコンフリクト解消を頼めませんでした: ' + m });
+    ok: (j) => (j && j.already && j.message) ? '#' + issue + ': ' + j.message : '#' + issue + what + 'を受け付けました',
+    err: (m) => '#' + issue + what + 'を頼めませんでした: ' + m });
   await refresh();
 }
 // 楽観的更新: 先に画面上で移動 → 裏で POST /later → 失敗時は最後に確定した状態へ戻す（#1190）

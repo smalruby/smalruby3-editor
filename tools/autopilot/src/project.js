@@ -25,7 +25,8 @@ const {
 } = require('./phases');
 const { userFromGhJson } = require('./outside-text');
 const { checkThread } = require('./outside-text-io');
-const { topicSyncBranch } = require('./epic-pr');
+const { topicSyncBranch, hasUnfinishedChecks } = require('./epic-pr');
+const { ciStateFromRollup } = require('./epic-flow');
 const { hostThreadQuery, hostOtherQuery, maskTitles } = require('./host-turn');
 const projectRest = require('./project-rest');
 const apiLedgerIo = require('./api-ledger-io');
@@ -1357,6 +1358,49 @@ async function closeIssue(repo, issueNumber, token, deps = {}) {
     await ghFn(['issue', 'close', String(issueNumber), '--repo', repo], { token, caller: 'closeIssue' });
 }
 
+/** 板の PR に足す、CI の様子の欄。時刻と workflow 名は、同じ check の古い run を外すのに使う（epic-flow.js の latestChecks） */
+const CI_FIELDS = ' commits(last:1){nodes{commit{statusCheckRollup{contexts(first:100){nodes{__typename '
+    + '... on CheckRun{name status conclusion startedAt completedAt checkSuite{workflowRun{workflow{name}}}} ... on StatusContext{context state createdAt}}}}}}}';
+
+/**
+ * CI の様子（#6175）。決め方は、マージの確かめと同じ（epic-flow.js の ciStateFromRollup）。
+ * @param {object[]|null|undefined} rollup statusCheckRollup。無ければ読めなかったとみなす
+ * @returns {{ci:('success'|'failure'|'pending'|'none'|null), ciOpen:boolean}} ciOpen は、落ちたものがあるが、まだ流れているものもあるか
+ */
+function ciOf(rollup) {
+    if (!Array.isArray(rollup)) return { ci: null, ciOpen: false };
+    const ci = ciStateFromRollup(rollup);
+    return { ci, ciOpen: ci === 'failure' && hasUnfinishedChecks(rollup) };
+}
+
+/** GraphQL の PR から CI の様子を出す。commit に CI がまだ 1 つも無ければ none、欄が無い・伏せられた（読めない）なら null */
+function rollupCi(node) {
+    if (node && node.ciUnread) return ciOf(null);
+    const commit = (((node || {}).commits || {}).nodes || []).filter(Boolean)[0];
+    if (!commit || !commit.commit || commit.commit.statusCheckRollup === undefined) return ciOf(null);
+    const rollup = commit.commit.statusCheckRollup;
+    return ciOf(rollup ? ((rollup.contexts || {}).nodes || []).filter(Boolean).map(flattenCheckSuite) : []);
+}
+
+/**
+ * CI の欄だけを読めなかった応答（GraphQL の errors があると gh は失敗で終わる）から、ほかの中身を取り出す（D36）。
+ * 読めなかった PR には印（ciUnread）を付ける。ほかの欄の誤りがあれば、もとの失敗を投げる。
+ * @param {Error} e gh の失敗
+ * @returns {string} 応答の JSON
+ */
+function withoutCiErrors(e) {
+    let res = null;
+    try { res = JSON.parse(String(e.stdout || '')); } catch { throw e; }
+    const errors = (res && res.errors) || [];
+    const only = res && res.data && res.data.repository && errors.length && errors.every((x) => Array.isArray(x.path) && x.path.includes('commits'));
+    if (!only) throw e;
+    for (const { path: at } of errors) {
+        const pr = at.slice(0, at.indexOf('commits')).reduce((x, k) => (x ? x[k] : null), res.data);
+        if (pr) pr.ciUnread = true;
+    }
+    return JSON.stringify(res);
+}
+
 const PLAN_ACTOR = '__typename login ... on User{databaseId} ... on Bot{databaseId}';
 const PLAN_FIELDS = `body author{${PLAN_ACTOR}} userContentEdits(first:100){totalCount nodes{editor{${PLAN_ACTOR}}}} `
     + `comments(first:100,orderBy:{field:UPDATED_AT,direction:DESC}){nodes{body author{${PLAN_ACTOR}}}} `;
@@ -1380,6 +1424,7 @@ function normalizePlanSource(node) {
  * @param {string} token
  * @param {{gh?:Function, bodyOf?:number[], topicPrs?:Object<number, number>}} [deps] bodyOf は本文と、更新の新しいコメント 10 件も頼む番号（EPIC の合意の行・#6029 と、印・#6030 を見るため。問い合わせの回数は増えない）。
  *   topicPrs は EPIC の番号 → topic → develop の PR の番号。EPIC を閉じない PR で連携 PR に出ないので、同じ問い合わせに足して読み、結果の `topicPr` に入れる（#6142）
+ *   ciOf は、PR の CI の様子も頼む番号（人間の番の小さなタスク・#6175）。結果の PR に `ci`（{@link ciOf}）が付く
  * @returns {Promise<object>} issue 番号 → normalizeBoardEnrichment の結果
  */
 async function getBoardEnrichment(repo, issueNumbers, token, deps = {}) {
@@ -1392,6 +1437,7 @@ async function getBoardEnrichment(repo, issueNumbers, token, deps = {}) {
     const planOf = new Set(deps.planOf || []);
     const topicPrs = deps.topicPrs || {};
     const prFields = 'number state isDraft mergeable headRefName headRefOid baseRefName reviewDecision';
+    const wantCi = new Set(deps.ciOf || []);
     for (let i = 0; i < nums.length; i += 50) {
         const chunk = nums.slice(i, i + 50);
         const fields = chunk.map((n) =>
@@ -1399,22 +1445,26 @@ async function getBoardEnrichment(repo, issueNumbers, token, deps = {}) {
                 ? 'body comments(first:10,orderBy:{field:UPDATED_AT,direction:DESC}){nodes{body createdAt author{__typename login ... on Bot{databaseId}}}} '
                 : planOf.has(n) ? PLAN_FIELDS : ''}` +
             'subIssuesSummary{ total completed percentCompleted } parent{ number title labels(first:20){nodes{name}} } ' +
-            'closedByPullRequestsReferences(first:10,includeClosedPrs:true){nodes{' + prFields + '}} }' +
+            'closedByPullRequestsReferences(first:10,includeClosedPrs:true){nodes{' + prFields + (wantCi.has(n) ? CI_FIELDS : '') + '}} }' +
             (Number.isInteger(topicPrs[n]) ? ` t${n}: pullRequest(number:${topicPrs[n]}){ ${prFields} }` : ''),
         ).join(' ');
         const query = `query{repository(owner:"${owner}",name:"${name}"){ ${fields} }}`;
         const res = JSON.parse(await ghFn(
             ['api', 'graphql', '-H', 'GraphQL-Features: sub_issues', '-f', `query=${query}`],
             { token, caller: 'getBoardEnrichment' },
-        ));
+        ).catch((e) => withoutCiErrors(e)));
         const repoData = (res.data && res.data.repository) || {};
         for (const n of chunk) {
             const node = repoData[`i${n}`];
             const topicPr = repoData[`t${n}`];
-            if (node && planOf.has(n)) {
+            if (!node) continue;
+            if (planOf.has(n)) {
                 // 合意の行・印は EPIC だけのものなので、本文とコメントを渡さない
                 out[n] = { ...normalizeBoardEnrichment({ ...node, body: undefined, comments: undefined }), plan: normalizePlanSource(node) };
-            } else if (node) out[n] = { ...normalizeBoardEnrichment(node), ...(topicPr ? { topicPr: normalizeBoardPr(topicPr) } : {}) };
+            } else out[n] = { ...normalizeBoardEnrichment(node), ...(topicPr ? { topicPr: normalizeBoardPr(topicPr) } : {}) };
+            if (!wantCi.has(n)) continue;
+            const nodes = ((node.closedByPullRequestsReferences || {}).nodes || []).filter(Boolean);
+            out[n].prs = out[n].prs.map((p) => ({ ...p, ...rollupCi(nodes.find((x) => x.number === p.number)) }));
         }
     }
     return out;
@@ -1541,7 +1591,7 @@ async function getIssueHitlUnlabels(repo, issue, token, deps = {}) {
 /**
  * autopilot の head ブランチ（topic/autopilot-<N>）の PR を全状態で列挙する。
  * 非デフォルト base 宛て PR は close リンクに出ないため、ボード表示の補完に使う（#831 と同じ理由）。
- * branch / base は作業机の一文で topic 宛てかを見分ける材料（#3179）。
+ * branch / base は作業机の一文で topic 宛てかを見分ける材料（#3179）。deps.ci を渡すと、同じ 1 回で、版と CI の様子も読む（#6175）。
  * @returns {Promise<Array<{number:number, state:string, isDraft:boolean, mergeable:(string|null),
  *   branch:(string|null), base:(string|null)}>>}
  */
@@ -1549,7 +1599,7 @@ async function listHeadPrs(repo, issueNumber, token, deps = {}) {
     const ghFn = deps.gh || gh;
     const out = await ghFn(
         ['pr', 'list', '--repo', repo, '--head', headBranchFor(issueNumber), '--state', 'all',
-            '--json', 'number,state,isDraft,mergeable,headRefName,baseRefName,reviewDecision', '--limit', '10'],
+            '--json', `number,state,isDraft,mergeable,headRefName,baseRefName,reviewDecision${deps.ci ? ',headRefOid,statusCheckRollup' : ''}`, '--limit', '10'],
         { token, caller: 'listHeadPrs' },
     );
     const arr = JSON.parse(out);
@@ -1561,6 +1611,7 @@ async function listHeadPrs(repo, issueNumber, token, deps = {}) {
         branch: p.headRefName || null,
         base: p.baseRefName || null,
         ...(p.reviewDecision ? { review: p.reviewDecision } : {}),
+        ...(deps.ci ? { ...(p.headRefOid ? { head: p.headRefOid } : {}), ...ciOf(p.statusCheckRollup) } : {}),
     }));
 }
 
@@ -1922,7 +1973,7 @@ async function paginateJson(ghFn, path, token, caller = 'paginateJson') {
 async function getEpicMergeFacts(repo, prNumber, token, deps = {}, opts = {}) {
     const ghFn = deps.gh || gh;
     const out = await ghFn(['pr', 'view', String(prNumber), '--repo', repo, '--json',
-        'number,state,isDraft,baseRefName,headRefName,headRefOid,mergeable,statusCheckRollup,changedFiles,labels'], { token, caller: 'getEpicMergeFacts' });
+        'number,state,isDraft,baseRefName,headRefName,headRefOid,mergeable,reviewDecision,statusCheckRollup,changedFiles,labels'], { token, caller: 'getEpicMergeFacts' });
     const facts = JSON.parse(out);
     if (opts.files === false) return facts;
     const files = await paginateJson(ghFn, `repos/${repo}/pulls/${prNumber}/files?per_page=100`, token, 'getEpicMergeFacts');
@@ -2011,7 +2062,7 @@ module.exports = {
     resolvePermissions,
     setTrustLog,
     postIssueComment, createIssue, listOpenIssuesByLabel, searchOpenIssuesByText, searchIssuesByTitle, listClosedIssueNumbers, getIssueStates, getIssueMeta, closeIssue, getViewOrder,
-    setDateField, getBoardEnrichment, getHitlActivity, getHitlUnlabels, getIssueHitlUnlabels, getHitlEvents, listHeadPrs, getRateLimit,
+    setDateField, getBoardEnrichment, ciOf, getHitlActivity, getHitlUnlabels, getIssueHitlUnlabels, getHitlEvents, listHeadPrs, getRateLimit,
     getParentIssueNumber, getPrMergeFacts, mergePr, listPrReviews,
     getPrMergeStatus,
     getEpicPrFacts, createDraftPr, createBranchFrom, putImagesOnBranch, deleteBranch, updateIssueText, getBodyRevisions, updatePrBody, listRecentMergedPrs,

@@ -230,21 +230,6 @@ function prConflictState(prs) {
 }
 
 /**
- * モニタの「コンフリクト解消」ボタンを出してよいか（クライアント共有・自己完結・#1348）。
- * OPEN の PR がコンフリクトしていて、終端でなく、worker が走っていないときだけ。
- * ブラウザに埋め込むため {@link prConflictState} を呼ばずに同じ判定を内側に持つ。
- * @param {object} item board item（status / issue / prs）
- * @param {number[]} [runningIssues] 実行中の Issue 番号
- * @returns {boolean}
- */
-function canResolveConflict(item, runningIssues) {
-    if (!item || ['Close', 'Done'].includes(item.status)) return false;
-    if ((runningIssues || []).includes(item.issue)) return false;
-    const prs = Array.isArray(item.prs) ? item.prs : [];
-    return prs.some((p) => p && p.state === 'OPEN' && p.mergeable === 'CONFLICTING');
-}
-
-/**
  * base 追従（#950）後にリモートへ push すべきか（純粋関数）。
  *
  * `followBaseBranch` は base をローカルブランチへ merge するだけで push しない。
@@ -6455,7 +6440,6 @@ module.exports = {
     dirtyWorktreeBlockBody,
     humanStepsText,
     prConflictState,
-    canResolveConflict,
     shouldPushAfterFollow,
     applyResult,
     blockedResumePhase,

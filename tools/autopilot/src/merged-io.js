@@ -16,6 +16,8 @@ const { PR_SYNC_STATUSES, isTrackerItem, isTaskItem, sanitizeForSurface } = requ
 const { latestPr } = require('./human-action');
 const { publicFinished } = require('./finished');
 const { tidyView } = require('./merge-tidy');
+const { wantsCi } = require('./pr-care');
+const { attachCare } = require('./screen-fix-io');
 const { emptyMerged, noteMerged, reconcileMerged, settledPr, mergedNotices, parentIsEpic, canReread } = require('./merged');
 
 const mergedPath = (env) => path.join(stateDir(env), 'merged.json');
@@ -63,7 +65,7 @@ async function completePrs(cfg, it, prs, before, { listHeadPrs, token, log }) {
         && (!prs.length || (it.hitl && !latestPr(prs, 'OPEN')));
     if (!wants) return { prs: sort(prs), unread: false, failed: false };
     try {
-        const heads = await listHeadPrs(cfg.repo, it.issue, token);
+        const heads = await listHeadPrs(cfg.repo, it.issue, token, { ci: wantsCi(it) });
         return { prs: sort([...prs, ...heads.filter((h) => !prs.some((p) => p.number === h.number))]), unread: false, failed: false };
     } catch (e) {
         log(`#${it.issue}: board head pr lookup failed: ${sanitizeForSurface(e.message)}`);
@@ -140,7 +142,7 @@ async function rereadOnce({ cfg, state, log }, issue, deps = {}) {
     try {
         const token = deps.token || await project.boardToken();
         const number = row.topicPr ? row.topicPr.number : null;
-        const extra = (await (deps.getBoardEnrichment || project.getBoardEnrichment)(cfg.repo, [issue], token, { topicPrs: number ? { [issue]: number } : {} }))[issue];
+        const extra = (await (deps.getBoardEnrichment || project.getBoardEnrichment)(cfg.repo, [issue], token, { topicPrs: number ? { [issue]: number } : {}, ciOf: wantsCi(row) ? [issue] : [] }))[issue];
         if (!extra) return { read: false };
         const got = await completePrs(cfg, row, extra.prs || [], row, { listHeadPrs: deps.listHeadPrs || project.listHeadPrs, token, log });
         if (got.failed) return { read: false };
@@ -152,6 +154,8 @@ async function rereadOnce({ cfg, state, log }, issue, deps = {}) {
         const open = latestPr(live.prs, 'OPEN');
         if (open && live.screenSort && live.screenSort.pr !== open.number) live.screenSort = null;
         delete live.prsUnread;
+        // 直し始めるのは、次の板の読み直し（D19）
+        attachCare([live], state, { at: now, items: state.board.items, env: deps.env, log });
         (state.prReads || (state.prReads = new Map())).set(issue, { at: nowOf(cfg), prs: live.prs, topicPr: live.topicPr || null });
         reconcileBoard(cfg, state, log, deps);
         return { read: true };

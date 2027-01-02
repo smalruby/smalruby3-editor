@@ -73,7 +73,7 @@ test('押せないとき: CI の失敗・待ち・コンフリクトは理由を
         assert.doesNotMatch(r.body.message, /topic|EPIC/, code);
         const a = humanAction(await w.board(), {});
         assert.strictEqual(a.act, 'merge-epic', code);
-        if (code === 'conflict') assert.match(a.state, /コンフリクト/);
+        if (code === 'conflict') assert.match(a.why, /develop とぶつかっています/);
         w.facts = {};
         assert.strictEqual((await w.check()).status, 200, code);
         w.facts = facts;
@@ -81,7 +81,7 @@ test('押せないとき: CI の失敗・待ち・コンフリクトは理由を
     }
 });
 
-test('CI の失敗とコンフリクトは、行を残したまま AI が直し始める。同じ版では 1 回だけ。直らなければ、そう書く', async () => {
+test('CI の失敗とコンフリクトは、行を残したまま AI が直し始める。コンフリクトは同じ版で 1 回、CI は 2 回まで。直らなければ、そう書く', async () => {
     const w = world();
     await w.approve();
     let done; w.fixing = new Promise((res) => { done = res; });
@@ -95,8 +95,10 @@ test('CI の失敗とコンフリクトは、行を残したまま AI が直し�
     w.state.running.clear();
     done(false);
     await new Promise((res) => { setImmediate(res); });
+    assert.match((await w.check()).body.message, /AI が直して/, 'CI は、もう 1 回直す');
+    await new Promise((res) => { setImmediate(res); });
     assert.match((await w.check()).body.message, /直せませんでした/);
-    assert.strictEqual(w.fixes.length, 1);
+    assert.strictEqual(w.fixes.length, 2);
 
     const x = world();
     await x.approve();
@@ -613,7 +615,7 @@ test('始められなかった直しは、失敗にも回数にも数えない',
         await new Promise((res) => { setImmediate(res); });
     }
     assert.strictEqual(w.fixes.length, 4);
-    assert.doesNotMatch(humanAction(w.state.board.items[0], {}).state, /直せませんでした/);
+    assert.strictEqual(humanAction(await w.board(), {}).why, 'CI が落ちています。AI が直します');
 });
 
 test('［まだ出さない］の返事がマージより後なら、直しは入っていないので、理由を新しい Issue に残す', async () => {
@@ -665,7 +667,5 @@ test('GitHub がコンフリクトを計算し直しているあいだも、直�
     await w.board();
     await watchScreens(w.ctx, w.deps);
     w.facts = { mergeable: 'UNKNOWN' };
-    const s = humanAction(await w.board(), {}).state;
-    assert.match(s, /コンフリクト/);
-    assert.doesNotMatch(s, /CI が落ちた/);
+    assert.strictEqual(humanAction(await w.board(), {}).why, 'develop とぶつかっています。AI が直しています');
 });

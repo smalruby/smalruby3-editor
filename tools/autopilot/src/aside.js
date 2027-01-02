@@ -9,7 +9,7 @@
  *
  * 何をするかの判断は human-action.js をそのまま使い、ここで決め直さない。I/O・`Date.now()` は持ち込まない（置き場は aside-io.js）。
  */
-const { humanAction, epicHalted, latestPr, prFate } = require('./human-action');
+const { humanAction, epicHalted, latestPr, prFate, prApproved } = require('./human-action');
 const { hostRowOf } = require('./monitor-host');
 const { wantsHostThread } = require('./host-turn');
 const { planNeed } = require('./human-plan');
@@ -30,8 +30,15 @@ const bare = (it) => ({
     prs: (it.prs || []).map((p) => ({ ...p, mergeable: null })),
 });
 
-/** 人間が AI に解消を頼めるコンフリクトの鍵。途中の相談の行は子のコンフリクトを指すので、自分の PR のときだけ */
+/**
+ * 人間が AI に解消を頼めるコンフリクトの鍵。途中の相談の行は子のコンフリクトを指すので、自分の PR のときだけ。
+ * 小さなタスクの行（care）は AI が自分で直すので、直せなかったときと、Approve ずみで始めないときだけ、人間の用になる（#6175）
+ */
 function conflictNeeds(it, ctx) {
+    if (it.care) {
+        const pr = latestPr(it.prs, 'OPEN');
+        return pr && it.care.clash && (it.care.fix === 'failed' || prApproved(it, pr)) ? [`conflict#${pr.number}`] : [];
+    }
     const a = humanAction({ ...bare(it), prs: it.prs || [] }, ctx);
     return a && a.act === 'resolve' && a.targets[0] === it.issue ? [`conflict#${latestPr(it.prs, 'OPEN').number}`] : [];
 }

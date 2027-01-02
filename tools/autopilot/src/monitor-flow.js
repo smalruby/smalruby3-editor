@@ -46,6 +46,7 @@ function flowWords(r, kid) {
     if (r.task) return r.now.split('。')[0].replace(/^タスクを/, '');
     if (w.planBack) return w.planBack; // コンフリクトしていても、案が返ったことを先に伝える（#6101）
     if (w.approved) return w.state;
+    if (w.why) return w.why; // CI・develop とのぶつかりの理由。Approve を頼む言葉より先（C1・#6175）
     if (w.prClosed) return 'PR #' + w.prClosed + ' を閉じたあとの返事待ち';
     if (w.act === 'merge-epic') return '全部 OK。マージ待ち';
     if (w.act === 'close-epic') return 'マージ済み。EPIC を閉じる';
