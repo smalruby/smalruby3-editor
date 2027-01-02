@@ -39,6 +39,7 @@ function openReleaseView(issue) {
   relPageTurn = null;
   relReply = replySeen(lastBoard, issue);
   relDraftRound = null;
+  relSig = approveSig(lastBoard, issue);
   loadReleaseView(issue);
   document.getElementById('relview').classList.add('open');
   document.getElementById('relviewback').focus();
@@ -55,6 +56,8 @@ let relTimer = null;
 let relPageTurn = null;  // 中の画面に出ている番
 let relSending = false;
 let relDraftRound = null; // 中の画面の回
+let relCheckTimer = null; // 「認める」が押せないあいだの、次の確かめ（#6080）
+let relSig = null;       // 板で見た、マージ待ちの様子（番・確かめた版・PR の版）
 let relReply = null;     // 中の画面に出ている、AI の返事の様子（#6079）
 function replySeen(d, issue) { const it = ((d && d.items) || []).find((x) => x && x.issue === issue); return JSON.stringify((it && it.releaseReply && [it.releaseReply.round, it.releaseReply.left, it.releaseReply.fix]) || null); }
 function tellReleaseView(m) { const w = document.getElementById('relviewframe').contentWindow; if (relViewIssue != null && w) w.postMessage(m, '*'); }
@@ -105,12 +108,76 @@ function showReleaseTurn(turn) {
   relPageTurn = turn;
   tellReleaseView({ type: 'autopilot:turn', turn });
 }
+// ---- 認める（#6080） ----
+// 確かめ（POST /release-check/merge-check。読むだけ）。結果は画面と作業机の行で同じものを使う。通らない理由も、中身として返す
+async function askMergeCheck(issue, btn) {
+  let r = null;
+  await runOp({ op: 'release-check/merge-check', issue, btn, query: { issue }, body: {}, ok: () => null, err: () => null,
+    onOk: (j) => { r = j; },
+    onErr: (e) => { r = Object.assign({}, e && e.body, { ok: false, message: (e && e.body && e.body.message) || (e && e.status ? e.message : 'autopilot とつながりません。つながると、もう一度確かめます。') }); } });
+  return r || { ok: false, message: 'いま確かめています。終わるまで待ってください。' };
+}
+// 確かめてから、GitHub の PR を新しいタブで開く。確かめを待つとブラウザがタブを止めるので、押したその場で空のタブを開いておく
+async function openMergePr(issue, btn) {
+  const tab = window.open('', '_blank');
+  if (tab) { try { tab.opener = null; tab.document.title = '確かめています'; tab.document.body.textContent = '版と CI を確かめています。通ると、ここに GitHub の PR が開きます。'; } catch (e) { /* 文は無くてもよい */ } }
+  const r = await askMergeCheck(issue, btn);
+  const href = r.ok && r.url ? safeHref(r.url) : '#';
+  if (tab) { if (href !== '#') tab.location.href = href; else tab.close(); }
+  return { result: r, blocked: !tab && href !== '#' };
+}
+const MERGE_RECHECK_MS = 120000;
+async function checkReleaseApprove(issue) {
+  clearTimeout(relCheckTimer);
+  if (relViewIssue !== issue) return;
+  // 見ていないあいだは、GitHub を読まない
+  if (!document.hidden) tellApprove(issue, await askMergeCheck(issue));
+  else relCheckTimer = setTimeout(() => checkReleaseApprove(issue), MERGE_RECHECK_MS);
+}
+function tellApprove(issue, r, blocked) {
+  if (relViewIssue !== issue) return;
+  if (r.turn) relPageTurn = r.turn;
+  tellReleaseView({ type: 'autopilot:approve', result: r, blocked: Boolean(blocked) });
+  clearTimeout(relCheckTimer);
+  if (!r.ok && (!r.turn || r.turn.key === 'approve')) relCheckTimer = setTimeout(() => checkReleaseApprove(issue), MERGE_RECHECK_MS);
+}
+async function sendNotYet(issue, m) {
+  const reply = (r) => { if (relViewIssue === issue) { if (r.turn) relPageTurn = r.turn; tellReleaseView(Object.assign({ type: 'autopilot:notyet-sent' }, r)); } };
+  if (!(await flushReleaseDraft(issue))) { reply({ ok: false, message: '書きかけを保存できないので、送りませんでした。少し待ってから、もう一度押してください。' }); return; }
+  let answered = false;
+  await runOp({ op: 'release-check/review', issue, body: { issue, round: m.round, notYet: { reason: m.reason, version: m.version } },
+    ok: () => '#' + issue + ' の理由が AI に届きました', err: () => null,
+    onOk: (j) => { answered = true; reply({ ok: true, turn: j.turn }); },
+    onErr: (e) => { answered = true; const b = (e && e.body) || {}; reply({ ok: false, turn: b.turn, version: b.version, message: e && e.status ? b.message || e.message : 'autopilot とつながりません。送れたか分かりません。もう一度押しても、二重には書きません。' }); } });
+  if (!answered) reply({ ok: false, message: 'いま、ほかの所から送っています。少し待ってください。' });
+  refresh();
+}
+function approveSig(d, issue) {
+  const it = ((d && d.items) || []).find((x) => x && x.issue === issue) || null;
+  const run = ((d && d.running) || []).find((r) => r.issue === issue);
+  const turn = answerTurn(it, { running: run ? run.phase : null, finished: ((d && d.finished) || []).find((f) => f.issue === issue) || null });
+  const pr = it && it.releaseMerge ? (it.prs || []).find((p) => p && p.number === it.releaseMerge.pr) || {} : {};
+  return JSON.stringify([turn.key, it && it.releaseMerge ? [it.releaseMerge.head, pr.head, pr.state, pr.mergeable] : null]);
+}
+// 「認める」・案を考えている・マージのあとは、画面ごと作り直す（案・書きかけ・3 つの文が変わる）。板の様子が変わったときに 1 回だけ
+function reloadForApprove(d, turn) {
+  const sig = approveSig(d, relViewIssue);
+  if (sig === relSig) return false;
+  relSig = sig;
+  if (['approve', 'thinking', 'waiting', 'done', 'closed'].indexOf(turn.key) < 0) return false;
+  const issue = relViewIssue;
+  flushReleaseDraft(issue).then((ok) => { if (relViewIssue !== issue) return; if (ok) loadReleaseView(issue); else showReleaseTurn(turn); });
+  return true;
+}
 // 板が変わったら、中の画面の番もそろえる。人間の番に戻ったら、新しい画面を読み直す
 function syncReleaseView(d) {
   if (relViewIssue == null || !relPageTurn || relSending) return;
   const run = (d.running || []).find((r) => r.issue === relViewIssue);
   const turn = answerTurn((d.items || []).find((x) => x && x.issue === relViewIssue) || null, { running: run ? run.phase : null, finished: (d.finished || []).find((f) => f.issue === relViewIssue) || null });
   const reply = replySeen(d, relViewIssue);
+  if (reloadForApprove(d, turn)) { relReply = reply; return; }
+  // 画面のほうが先にマージに気づいていることがある（GitHub を読み直した結果）。板が追いつくまで戻さない
+  if (relPageTurn.key === 'waiting' && ['waiting', 'done', 'closed'].indexOf(turn.key) < 0) return;
   if (!turn.open) {
     // 送った言葉と返事は、書き足されるたびに読み直して見せる（AI の番は打っているものが無い・D18・D20）
     if (reply !== relReply) { relReply = reply; loadReleaseView(relViewIssue); }
@@ -134,6 +201,7 @@ function closeReleaseView() {
   flushReleaseDraft(issue);
   relViewIssue = null;
   relPageTurn = null;
+  clearTimeout(relCheckTimer);
   document.getElementById('relview').classList.remove('open');
   document.getElementById('relviewframe').src = 'about:blank';
   // 開いた行に戻る。行が描き直されていることがあるので、番号で探す
@@ -155,7 +223,10 @@ function releaseViewMessage(ev) {
     relDrafts[issue] = mergeReleaseDraft(relDrafts[issue], m.patch);
     clearTimeout(relTimer);
     relTimer = setTimeout(() => flushReleaseDraft(issue), 500);
-  } else if (m.type === 'autopilot:send' || m.type === 'autopilot:resume') sendReleaseView(issue, m);
+  } else if (m.type === 'autopilot:check') checkReleaseApprove(issue);
+  else if (m.type === 'autopilot:github') openMergePr(issue).then((x) => { noteMergeCheck(issue, x.result); tellApprove(issue, x.result, x.blocked); });
+  else if (m.type === 'autopilot:notyet') sendNotYet(issue, m);
+  else if (m.type === 'autopilot:send' || m.type === 'autopilot:resume') sendReleaseView(issue, m);
 }
 `;
 

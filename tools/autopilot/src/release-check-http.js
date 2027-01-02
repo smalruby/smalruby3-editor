@@ -49,6 +49,7 @@ const { stateDir } = require('./current-status-job');
 const { buildTimingRecord } = require('./release-timing');
 const { saveTimingRecord } = require('./release-timing-io');
 const { missingPoints } = require('./release-draft');
+const { approveWords } = require('./release-approve');
 
 /** 既定の GitHub の I/O（テストは deps で差し替える。実 GitHub に触るテストを書かない） */
 function defaultIo() {
@@ -57,6 +58,8 @@ function defaultIo() {
         listIssueComments: project.listIssueComments, postIssueComment: project.postIssueComment,
         getEpicMergeFacts: project.getEpicMergeFacts, listPrFeedbackSources: project.listPrFeedbackSources,
         listSubIssueBodies: project.listSubIssueBodies,
+        getIssueMeta: project.getIssueMeta, createIssue: project.createIssue,
+        addFollowUps: (epic, issues, cfg) => require('./deferral').addToFollowUpEpic(epic, issues, cfg, { next: false }),
         editLabels: project.editLabels, closeIssue: project.closeIssue, findMergedTopicPr: project.findMergedTopicPr,
         resolvePermissions: project.resolvePermissions, setPrDraft: project.setPrDraft,
         getIssueMeta: project.getIssueMeta, getPrInfo: project.getPrInfo,
@@ -281,6 +284,9 @@ async function releaseAiRedoOnce(ctx, issueRaw, deps = {}) {
  */
 async function finishEpicMerge(ctx, item, io, token, pr) {
     const { cfg, state, log } = ctx;
+    // 確認が済む前にマージされたときは、残った気になる所を先にフォローアップへ移す（#6080・D25）。閉じると、板から外れてやり直せない
+    const held = await require('./release-left').keepLeft(ctx, item, io);
+    if (held) return [held];
     const failed = [];
     const intents = releaseMergeCloseIntents();
     const step = async (name, fn) => {
@@ -352,16 +358,18 @@ async function releaseMergeCheckOnce(ctx, issueRaw, deps = {}) {
     const io = { ...defaultIo(), ...deps };
     const item = boardItem(state, issue);
     if (!item) return { status: 404, body: { error: 'not a board item', code: 'unknown-item', issue } };
-    if (item.aiStatus !== 'Release Check' || !item.hitl) {
-        return { status: 409, body: { error: 'not waiting for a release check', code: 'not-release-check', issue } };
-    }
+    const turnNow = () => require('./release-draft-io').turnFor(state, issue);
+    const no = (code, error, message, more) => ({ status: 409, body: { error, code, issue, notNow: true, message: message || error, turn: turnNow(), ...more } }); // 自動でも確かめるので、断りを失敗の一覧にためない
+    if (item.aiStatus !== 'Release Check' || !item.hitl) return no('not-release-check', 'not waiting for a release check', turnNow().note);
     if (state.running && typeof state.running.has === 'function' && state.running.has(issue)) {
-        return { status: 409, body: { error: 'a worker is running on this EPIC', code: 'busy', issue, notNow: true } };
+        return no('busy', 'a worker is running on this EPIC', turnNow().note);
     }
-    if (inFlight.has(issue)) return { status: 409, body: { error: 'already sending', code: 'in-flight', issue, notNow: true } };
+    if (inFlight.has(issue)) return no('in-flight', 'already sending', 'いま、ほかの操作を送っています。終わるまで待ってください');
     inFlight.add(issue);
     try {
         let plan;
+        let words = null;
+        let version = null;
         try {
             const readTok = await io.readToken();
             const comments = await io.listIssueComments(cfg.repo, issue, readTok);
@@ -371,8 +379,8 @@ async function releaseMergeCheckOnce(ctx, issueRaw, deps = {}) {
             if (mergeHeldByFix((state.releaseMerges && state.releaseMerges[issue]) || {}, turn)) {
                 const fixing = turn.state === 'fixing';
                 log(`#${issue}: release merge check refused (${fixing ? 'fixing' : 'fixed-after-ok'})`);
-                return { status: 409, body: { error: fixing ? '全部 OK のあとで、AI が直しています。直ったら、もう一度確かめてください'
-                    : '全部 OK のあとで、AI が直しました。確認ページで、直したところを確かめてください', code: fixing ? 'fixing' : 'fixed-after-ok', issue } };
+                return no(fixing ? 'fixing' : 'fixed-after-ok', fixing ? '全部 OK のあとで、AI が直しています。直ったら、もう一度確かめてください'
+                    : '全部 OK のあとで、AI が直しました。確認ページで、直したところを確かめてください');
             }
             if (started) return refuseAiTurn(issue, log);
             const r = releaseCheckRounds(comments);
@@ -396,22 +404,37 @@ async function releaseMergeCheckOnce(ctx, issueRaw, deps = {}) {
                 }
                 pr = await io.getEpicMergeFacts(cfg.repo, marker.pr, readTok);
             }
+            if (pr && pr.state === 'MERGED') {
+                log(`#${issue}: release merge check: PR #${pr.number} is already merged`);
+                const turn = require('./release-turn').answerTurn(null, { finished: {} });
+                return no('merged', turn.note, null, { turn });
+            }
             const readiness = releaseMergeReadiness({ comments, prFeedback, unknownFeedback });
+            // マージを待っているあいだに版が変わっていれば、先に合わせる（#6080・D8）
+            if (readiness.ready && pr && pr.state === 'OPEN' && pr.number === readiness.pr && shortVersion(pr.headRefOid)) {
+                const s = await require('./release-approve-io').settleApproval(ctx, issue, pr.headRefOid, comments, deps);
+                if (s.state === 'reopened') return no('version-changed', s.message);
+                readiness.head = pr.headRefOid;
+            }
+            if (pr && readiness.head) {
+                version = shortVersion(readiness.head);
+                words = approveWords({ pr: pr.number, head: readiness.head, labels: pr.labels || [], files: pr.files });
+            }
             plan = planReleaseMerge({ readiness, pr, epic: issue });
         } catch (e) {
             const error = sanitizeForSurface(e.message);
             log(`#${issue}: release merge check failed: ${error}`);
-            return { status: 502, body: { error, issue } };
+            return { status: 502, body: { error, issue, message: 'いま GitHub を読めないので、確かめられませんでした。少し待つと、もう一度確かめます' } };
         }
         if (plan.action === 'refuse') {
             log(`#${issue}: release merge check refused (${plan.code})`);
-            return { status: 409, body: { error: plan.reason, code: plan.code, issue } };
+            return no(plan.code, plan.reason, null, { words, version });
         }
         log(`#${issue}: release merge check passed for PR #${plan.pr} (${plan.head}) -> the human approves and merges on GitHub`);
         return {
             status: 200,
             body: {
-                ok: true, issue, pr: plan.pr, head: plan.head, notes: plan.notes, reason: plan.reason,
+                ok: true, issue, pr: plan.pr, head: plan.head, notes: plan.notes, reason: plan.reason, words, version, turn: turnNow(),
                 url: `https://github.com/${cfg.repo}/pull/${plan.pr}`,
             },
         };
@@ -561,7 +584,11 @@ function saveReleaseMerges(merges, deps = {}) {
 function rememberReleaseMerge(state, issue, result, log = () => {}, deps = {}) {
     const found = releaseMergeCandidate(result);
     // いつ全部 OK になったか。そのあとで直したら、確かめ直すまでマージへ進めない（epic-turn.js の mergeHeldByFix・#6030）
-    const cand = found && deps.now ? { ...found, at: deps.now } : found;
+    return setReleaseMerge(state, issue, found && deps.now ? { ...found, at: deps.now } : found, log, deps);
+}
+
+/** 全部 OK の材料を置きかえる（null なら消す）。変わったら true */
+function setReleaseMerge(state, issue, cand, log = () => {}, deps = {}) {
     const cur = state.releaseMerges && state.releaseMerges[issue];
     if (!cand && !cur) return false;
     if (cand && cur && JSON.stringify(cand) === JSON.stringify(cur)) return false;
@@ -951,5 +978,5 @@ module.exports = {
     releasePagesPath, loadReleasePages, saveReleasePages, releasePageTemplateDir, releasePageEnv, rememberReleasePage,
     postReleasePageAnswer, releaseMergeCheckOnce, applyReleaseMergedEpics, finishEpicMerge, releaseMergesPath, loadReleaseMerges,
     epicTopicPrsPath, loadEpicTopicPrs, rememberEpicTopicPr, forgetEpicTopicPr,
-    saveReleaseMerges, rememberReleaseMerge, readyReleasePr, forgetReleaseMerge, releaseMergeOf, releaseCloseOnce, epicCloseOfferOf,
+    saveReleaseMerges, rememberReleaseMerge, setReleaseMerge, readyReleasePr, forgetReleaseMerge, releaseMergeOf, releaseCloseOnce, epicCloseOfferOf,
 };

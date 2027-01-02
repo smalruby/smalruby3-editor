@@ -22,6 +22,8 @@ function answerTurn(item, o) {
     if (f && f.doneAt) return shut('done', '済み', 'done', (f.toProd === false ? 'マージしました。本番へは出ない変更です。' : '本番に出ました。') + 'することはありません。', 'merged');
     if (f) return shut('waiting', '本番へ出るのを待っています', 'idle', 'マージに気づきました。授業の時間の外に、本番に出ます。することはありません。', 'merged');
     if (gone) return shut('closed', '終わり', 'idle', 'この Issue は閉じています。答えは送れません。', 'closed');
+    // 子が残ったままマージされた EPIC は、板には残る（作業机の［EPIC を閉じる］・#6080 の D25）
+    if (item.epicCloseOffer) return shut('waiting', '本番へ出るのを待っています', 'idle', 'マージに気づきました。授業の時間の外に、本番に出ます。終わっていない子があるかもしれないので、作業机の #' + item.issue + ' の行の［EPIC を閉じる］で閉じてください。', 'merged');
     const closing = '終わるまで、答える所は閉じています。画面は見られます。';
     const t = item.turn && !item.turn.stale ? item.turn : null;
     if (t && t.state === 'checking') return shut('checking', 'AI が確かめ中', 'ai', 'AI が確かめています。' + closing, 'ai-turn', t.at);
@@ -30,6 +32,11 @@ function answerTurn(item, o) {
         return shut('fixing', 'AI が直し中', 'ai', 'AI が直しています' + (what ? '（' + what + '）' : '') + '。' + closing, 'ai-turn', t.at);
     }
     const running = o.running && o.running !== 'resolve-conflict' ? o.running : null;
+    if (!item.hitl && item.releaseHandover && item.releaseHandover.plan) {
+        return shut('thinking', 'AI が案を考え中', 'ai', item.releaseHandover.stale && !running
+            ? '理由は届いていますが、止まっているかもしれません。作業机の #' + item.issue + ' の行から進めてください。'
+            : 'AI が理由を読んで、代わりの案を考えています。終わると、ここに出ます。', 'ai-turn');
+    }
     if (!item.hitl && !running && item.releaseHandover && item.releaseHandover.stale) {
         return shut('reading', 'AI が答えを読んでいます', 'ai', '答えは届いていますが、読み取りが止まっているかもしれません。作業机の #' + item.issue + ' の行から進めてください。', 'ai-turn');
     }
@@ -47,7 +54,7 @@ function answerTurn(item, o) {
     const what = fix.length ? fix.map((x) => (x.id === 'C' ? '気づいたこと' : x.id)).join('・') + ' を直しています（' + fix.map((x) => (x.pr ? 'PR #' + x.pr : '#' + x.issue)).filter((x, i, all) => all.indexOf(x) === i).join('・') + '）。' : 'AI が直しています。';
     if (!item.hitl) return shut('fixing', 'AI が直し中', 'ai', what + closing, 'not-release-check');
     if (item.aiStatus !== 'Release Check') return shut('other', '人間の番', 'human', 'いまは、この画面では答えられません。作業机の #' + item.issue + ' の行のボタンから進めてください。', 'not-release-check');
-    if (item.releaseMerge) return shut('approve', '人間の番', 'human', '全部「よい」と届いています。残りは Approve とマージです。作業机の #' + item.issue + ' の行のボタンから進めてください。', 'already-answered');
+    if (item.releaseMerge) return shut('approve', '人間の番', 'human', '全部「よい」と届いています。確認の画面の［GitHub を開く］か［まだ出さない］で進めてください。', 'already-answered');
     return { key: 'human', label: '人間の番', tone: 'human', note: '', open: true, code: null, at: null };
 }
 

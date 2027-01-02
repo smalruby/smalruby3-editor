@@ -647,7 +647,7 @@ test('MONITOR_HTML: 作業机は動詞のボタン → 行の中の確かめ →
     // EPIC にまとめたゴーサインは、子ごとに既存の POST /delegate
     assert.match(MONITOR_HTML, /for \(const n of w\.targets\) await delegateIssue\(n, btn, btn \? opKeyForControl\(controlOf\(btn\)\) : null\)/);
     // 「押すと」はボタンの title と題名のツールチップに出し、いまの一文の #N は別タブのリンクにする（#6028）
-    assert.ok(MONITOR_HTML.includes("' title=\"' + esc(refused ? '確かめが通りません: ' + mc.reason : '押すと: ' + w.happens)"));
+    assert.ok(MONITOR_HTML.includes("' title=\"' + esc('押すと: ' + w.happens)"));
     assert.ok(MONITOR_HTML.includes("'<span class=\"dk-now\">' + lr(now)"));
     // 人間の番ではないものは最後にたたむ
     assert.ok(MONITOR_HTML.includes("deskFold('idle', 'inbox-idle'"));

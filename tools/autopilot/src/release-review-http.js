@@ -61,6 +61,8 @@ function screenRequest(b) {
  * @returns {Promise<{status:number, body:object}>} 断るときは code・message（人間向け）・turn（いまの番）を返す
  */
 async function releaseReviewOnce(ctx, body, deps = {}) {
+    // 全部［よい］のあとの［まだ出さない］（#6080）
+    if (body && body.notYet) return require('./release-approve-io').notYetOnce(ctx, body, deps);
     const screen = Boolean(body && typeof body === 'object' && (body.seen || body.resume === true));
     const req = screen ? screenRequest(body) : normalizeReleaseReviewBody(body);
     if (!req.ok) return { status: 400, body: { error: req.error } };

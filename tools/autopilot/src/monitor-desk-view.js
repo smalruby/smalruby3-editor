@@ -131,32 +131,32 @@ function deskParts(r, isNext) {
   }
   const w = r.w;
   if (!w) return { btn: moreBtn(r.issue), below: '' };
-  // 「GitHub で Approve してマージする」の確かめの結果（#3259）。通らなければ押せなくして理由を出す
+  // 「GitHub で Approve してマージする」の確かめの結果（#3259）。通らなければ理由を出す。押すたびに確かめ直すので、押せるままにする（#6080）
   const mc = w.act === 'merge-epic' ? mergeCheckOf(w) : null;
   const refused = Boolean(mc && !mc.ok);
   // ページを開くだけのボタンは、確かめを挟まずに開く（D26）。🙋 や Status を動かすものは、行の中で確かめてから行う
-  const opens = w.act === 'open' || w.act === 'review' || w.act === 'release' || w.act === 'answer';
+  const opens = w.act === 'open' || w.act === 'review' || w.act === 'release' || w.act === 'answer' || w.act === 'merge-epic';
   const btn = r.button ? '<button type="button" class="vbtn a-' + r.tag.key + '" data-act="' + (opens ? 'fy-do' : 'fy-ask') + '" data-issue="' + w.issue + '" data-testid="inbox-action"'
-    + (refused ? ' disabled' : '')
-    + ' title="' + esc(refused ? '確かめが通りません: ' + mc.reason : '押すと: ' + w.happens) + '">' + esc(r.button) + '</button>' : '';
+    + ' title="' + esc('押すと: ' + w.happens) + '">' + esc(r.button) + '</button>' : '';
   // 2 つ目のボタン（#3267）: 確認ページのある Release Check の行の「答えを AI に渡す」。⋯ の項目と同じ 🙋 を外す操作で、押すとすぐ送る
   // 「答えた」（設計の相談・#6030）と「渡すのを取り消す」も同じ形
   const secOp = w.secondary ? { 'turn-answered': 'epic-turn/answered', 'undo-handover': 'release-check/undo' }[w.secondary.act] : null;
-  const sec = secOp
+  // 確認の画面を開くだけのもの（「認める」・#6080）
+  const sec = w.secondary && w.secondary.act === 'open-review' ? '<button type="button" class="ibtn" data-act="open-review" data-issue="' + w.issue + '" data-testid="inbox-secondary" title="' + esc('押すと: ' + w.secondary.happens) + '">' + esc(w.secondary.button) + '</button>'
+    : secOp
     ? '<button type="button" class="ibtn" data-act="' + w.secondary.act + '" data-issue="' + w.issue + '" data-op-key="' + opKey(secOp, w.issue) + '" data-testid="inbox-secondary"'
       + (busyOps.has(opKey(secOp, w.issue)) ? ' disabled' : '')
       + ' title="' + esc('押すと: ' + w.secondary.happens) + '">' + esc(w.secondary.button) + '</button>' : '';
   const refusedNote = refused
-    ? '<div class="fy-state" data-testid="inbox-merge-refused">⛔ 確かめが通りません: ' + esc(mc.reason) + '（直ったら ⋯ の「もう一度確かめる」）</div>' : '';
-  // 確かめが通った: 行の中で PR を開く（開くのは人間の操作。Approve とマージは GitHub で）
-  const mergeOpen = mc && mc.ok
-    ? lr('GitHub で PR #' + mc.pr + ' を開く（確かめた topic ') + '<code data-testid="inbox-merge-sha">' + esc(mc.sha) + '</code>'
+    ? '<div class="fy-state" data-testid="inbox-merge-refused">⛔ まだ GitHub を開けません: ' + esc(mc.reason) + '（もう一度押すと、確かめ直します）</div>'
+    // 確かめが通って、GitHub を開いた。Approve とマージは GitHub で
+    : mc ? '<div class="fy-state" data-testid="inbox-merge-opened">' + lr('GitHub で PR #' + mc.pr + ' を開きました（確かめた topic ') + '<code data-testid="inbox-merge-sha">' + esc(mc.sha) + '</code>'
       + lr('）。Approve とマージは GitHub で行う。マージされたら EPIC #' + w.issue + ' は autopilot が閉じる')
-      + mergeNotesHtml(mc.notes, esc) : ''; // 分類の案内には ⚠️ を付けない（mergeNoteIcon）
+      + mergeNotesHtml(mc.notes, esc) + '</div>' : ''; // 分類の案内には ⚠️ を付けない（mergeNoteIcon）
   // 押すとすぐ行わず、行の中で「これを行います」と確かめる
-  const confirm = fyConfirm === w.issue && r.button && (w.act !== 'merge-epic' || (mc && mc.ok))
-    ? '<div class="fy-confirm" role="status" data-testid="inbox-confirm"><span>これを行います: ' + (mergeOpen || lr(w.happens)) + '</span><span class="cbtns">'
-      + '<button type="button" class="vbtn a-' + r.tag.key + '" data-act="fy-do" data-issue="' + w.issue + '" data-testid="inbox-confirm-do">' + (mergeOpen ? 'PR を開く' : '行う') + '</button>'
+  const confirm = fyConfirm === w.issue && r.button
+    ? '<div class="fy-confirm" role="status" data-testid="inbox-confirm"><span>これを行います: ' + lr(w.happens) + '</span><span class="cbtns">'
+      + '<button type="button" class="vbtn a-' + r.tag.key + '" data-act="fy-do" data-issue="' + w.issue + '" data-testid="inbox-confirm-do">行う</button>'
       + '<button type="button" class="ibtn" data-act="fy-cancel" data-testid="inbox-confirm-cancel">やめる</button></span></div>' : '';
   // 人間の作業（🙋 付きの Backlog）を AI に渡す確かめ（#3167）。「AI に渡す」で初めて送る
   const handOver = fyHandOver === w.issue

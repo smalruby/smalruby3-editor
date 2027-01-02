@@ -30,6 +30,7 @@ const { previewStatusText, issueFromHeadBranch } = require('./epic-pr');
 const { pointConsultationProblems } = require('./consultation');
 const { MARKS_MAX, cleanMarks, marksLines } = require('./release-marks');
 const { shortVersion, pendingRecheck } = require('./release-version');
+const { pendingAsk } = require('./release-approve');
 
 /**
  * リリース確認で AI が観点ごとに判定する 3 つの観点（人間の回では AI の結果として見せ、人間には押させない）（#3418・docs/personas/README.md の「3 つの観点」）。
@@ -339,6 +340,9 @@ function releaseCheckMode(comments, opts = {}) {
     // AI の回からのやり直し（#3944）: 人間の答えを待っていた round は使わず、やり直しの最初の round の観点をまとめる
     const start = aiReleaseStartRound(comments);
     if (start > round) round = start;
+    // 全部 OK のあとの［まだ出さない］の理由に、代わりの案を返す（#6080）。PR のレビューより先（理由を置き去りにしない）
+    const ask = check > 0 && result >= check && start <= result ? pendingAsk(comments, result) : null;
+    if (ask) return { mode: 'plan', ...ask };
     if (opts.pendingPrFeedback > 0) return { mode: 'result', round, prOnly: true };
     if (check > 0 && round === check && isAiReleaseRound(check, aiReleaseEndRound(comments), start)) return { mode: 'verify', round };
     // 人間の回の途中で、観点に関わる所が変わった（#6078）。その観点だけを確かめて撮り直し、人間に返す

@@ -90,7 +90,7 @@ function draftOnce(ctx, body) {
     if (stale) {
         // 古い回の画面で書いた言葉。番号が合わないので、気づきの欄に移す
         const words = Object.values(p.results).filter((r) => r.verdict !== 'ok').map(d.wordsOf).filter(Boolean)
-            .concat(p.comment && p.comment.trim() ? [p.comment.trim()] : []).filter((t) => !was.comment.includes(t));
+            .concat([p.comment, p.notYet].filter((t) => t && t.trim()).map((t) => t.trim())).filter((t) => !was.comment.includes(t));
         next = words.length ? { ...was, comment: [was.comment, ...words].filter(Boolean).join('\n'), updatedAt: now } : was;
     } else next = d.settleDraft(d.applyPatch(was, p, { now, shut: !turn.open }), turn.at);
     try { putDraft(ctx, p.issue, next); } catch (e) {

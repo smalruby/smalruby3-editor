@@ -39,6 +39,7 @@ function cleanPatch(body, now) {
     if (!Number.isInteger(b.issue) || b.issue <= 0 || !Number.isInteger(b.round) || b.round <= 0) return no('issue and round (positive integers) required');
     if (!isMap(b.results) || !isMap(b.decisions)) return no('results and decisions must be objects');
     if (!isText(b.comment, MAX_DRAFT_TEXT)) return no('comment must be a string and not too long');
+    if (!isText(b.notYet, MAX_DRAFT_TEXT)) return no('notYet must be a string and not too long');
     const results = {};
     for (const [id, r] of Object.entries(b.results || {})) {
         if (!/^R\d{1,3}$/.test(id) || !r || ![undefined, null, 'ok', 'ng'].includes(r.verdict) || !isText(r.note, MAX_DRAFT_TEXT) || !isText(r.title, 500)) return no(`results ${id.slice(0, 10)} is malformed`);
@@ -56,7 +57,7 @@ function cleanPatch(body, now) {
     if (b.event != null && !['open', 'close', 'away'].includes(b.event)) return no('event must be open, close or away');
     if (b.event === 'away' && !(Number.isFinite(b.from) && b.from > 0 && b.from < now)) return no('away needs from');
     const event = b.event ? { type: b.event, ...(b.event === 'away' ? { from: b.from } : {}) } : null;
-    return { ok: true, issue: b.issue, round: b.round, results, decisions, comment: b.comment == null ? null : b.comment, event };
+    return { ok: true, issue: b.issue, round: b.round, results, decisions, comment: b.comment == null ? null : b.comment, ...(b.notYet == null ? {} : { notYet: b.notYet }), event };
 }
 
 /** 画面の開け閉めを、確認ページの［はじめる］［待っててね］［続ける］と同じ種類の時刻にする。変わらないときは足さない */
@@ -94,7 +95,7 @@ function applyPatch(draft, patch, { now, shut }) {
     if (picked && events.length && !events.some((e) => e.type === 'first-answer')) events = [...events, { type: 'first-answer', at: now }];
     return {
         ...d, results: merge(d.results, patch.results, 'verdict'), decisions: merge(d.decisions, patch.decisions, 'choice'),
-        comment: patch.comment == null ? d.comment : patch.comment, events, updatedAt: now,
+        comment: patch.comment == null ? d.comment : patch.comment, ...(patch.notYet == null ? {} : { notYet: patch.notYet }), events, updatedAt: now,
     };
 }
 
@@ -165,8 +166,10 @@ function carryDraft(draft, data, { answered }) {
     };
     const results = move(draft.results, data.points, 'verdict');
     const decisions = move(draft.decisions, data.decisions, 'choice');
+    // 前の回の［まだ出さない］に書きかけた理由。新しい回では、その欄が無い
+    if (!sameRound && text(draft.notYet).trim()) comment.push(draft.notYet.trim());
     if (sameRound && JSON.stringify([results, decisions]) === JSON.stringify([draft.results, draft.decisions])) return draft;
-    return { ...draft, round: data.round, results, decisions, comment: comment.filter((s) => s && s.trim()).join('\n'), events: sameRound ? draft.events : [] };
+    return { ...withNotYet(draft, sameRound ? draft.notYet : '', true), round: data.round, results, decisions, comment: comment.filter((s) => s && s.trim()).join('\n'), events: sameRound ? draft.events : [] };
 }
 
 const marksOf = (r) => (r && Array.isArray(r.marks) ? r.marks : []);
@@ -264,7 +267,28 @@ function dropSent(draft, review) {
         ...draft, results: keep(draft.results, review.results, 'verdict'), decisions: keep(draft.decisions, review.decisions, 'choice'),
         comment: same(draft.comment, review.comment) ? '' : draft.comment, events: [],
     };
-    return Object.keys(next.results).length || Object.keys(next.decisions).length || next.comment.trim() ? next : null;
+    return Object.keys(next.results).length || Object.keys(next.decisions).length || next.comment.trim() || text(next.notYet).trim() ? next : null;
+}
+
+/** ［まだ出さない］の理由の書きかけだけを置きかえる（空なら消す）。keep でなければ、ほかに何も無い書きかけは null にする */
+function withNotYet(draft, notYet, keep) {
+    if (!draft) return draft;
+    const { notYet: _, ...rest } = draft;
+    const next = text(notYet).trim() ? { ...rest, notYet } : rest;
+    return keep || next.notYet || next.comment.trim() || Object.keys(next.results).length || Object.keys(next.decisions).length ? next : null;
+}
+
+/**
+ * 送っていない書きかけを、写せる 1 つの文にする（D29・D34）。答えを送る番が終わったあとの画面に出す。
+ * @param {object|null} draft
+ * @param {{reason:boolean}} o reason は［まだ出さない］の理由も入れるか（欄が出ている画面では入れない）
+ * @returns {string} 無ければ空
+ */
+function leftoverText(draft, { reason }) {
+    if (!draft) return '';
+    return [...Object.values(draft.results).filter((r) => r.verdict !== 'ok').map(wordsOf),
+        ...Object.values(draft.decisions).filter((r) => r.choice !== 'recommended').map((r) => wordsOf({ title: r.title, note: [r.alternative, r.note].filter((s) => s && s.trim()).join('\n') })),
+        draft.comment.trim(), reason ? text(draft.notYet).trim() : ''].filter(Boolean).join('\n');
 }
 
 /** 閉じた Issue・板に無い Issue の書きかけを、30 日たったら消す（D34） */
@@ -274,5 +298,6 @@ function pruneDrafts(drafts, items, now) {
 }
 
 module.exports = {
+    withNotYet, leftoverText,
     MAX_DRAFT_TEXT, cleanPatch, applyPatch, settleDraft, resetPoints, carryDraft, visibleAnswers, sameAnswers, answersToSend, lacking, missingPoints, lackingText, tooLongText, dropSent, pruneDrafts, wordsOf,
 };
