@@ -35,8 +35,8 @@ function deskPage(board, replies = {}) {
     let seq = 0;
     const element = (tag) => {
         const e = {
-            tag, kids: [], dataset: {}, attrs: {}, text: '', hidden: false, value: '', contentWindow: { postMessage() {} }, classList: { add() {}, remove() {} },
-            append(...l) { e.kids.push(...l); }, replaceChildren(...l) { e.kids = l; e.text = ''; }, setAttribute(k, v) { e.attrs[k] = v; }, addEventListener() {}, focus() {},
+            tag, kids: [], on: {}, dataset: {}, attrs: {}, text: '', hidden: false, value: '', contentWindow: { postMessage() {} }, classList: { add() {}, remove() {} },
+            append(...l) { e.kids.push(...l); }, replaceChildren(...l) { e.kids = l; e.text = ''; }, setAttribute(k, v) { e.attrs[k] = v; }, addEventListener(type, run) { e.on[type] = run; }, focus() {},
             querySelectorAll: () => [], get children() { return e.kids; }, get textContent() { return e.text + e.kids.map((k) => k.textContent).join(''); }, set textContent(v) { e.text = String(v); e.kids = []; },
         };
         return e;
@@ -50,7 +50,9 @@ function deskPage(board, replies = {}) {
         send: async (_path, body) => { asks.push(body); if (replies[body.door]) return replies[body.door]; return { state: 'ok', status: 200, data: body.door === 'GET /board' ? board : { html: '' } }; },
     });
     vm.runInContext(`${sharedScript()}\n${['keep.js', 'desk.js'].map((f) => fs.readFileSync(path.join(__dirname, '../phone-gate/web', f), 'utf8')).join('\n')}\ndeskOn = true; lastBoard = ${JSON.stringify(board)};`, page);
+    const all = (e) => [e].concat(...e.kids.map(all));
     return {
+        all: () => all(byId('desk')),
         run: async (code) => { const r = await vm.runInContext(code, page); await new Promise((ok) => setImmediate(ok)); return r; },
         hide: () => { document.hidden = true; heard.visibilitychange(); },
         sent: (door) => asks.filter((a) => a.door === door).map((a) => a.data), uses: (door) => asks.filter((a) => a.door === door).map((a) => a.use), text: () => byId('desk').textContent, net: () => byId('net').textContent,
@@ -205,8 +207,67 @@ test('選ぶものがある質問は、選ぶまで送れない。言葉だけ�
     no({ q1: 'a' }, {});
     no({ q1: 'a' }, { q2: '  ' });
     no({ q1: '無い選択肢' }, { q2: 'x' });
-    assert.deepEqual(phoneAnswer(e, { q1: 'b' }, { q1: ' 急がない ', q2: 'x' }), { ok: true, answers: [{ q: 'q1', key: 'b', note: '急がない' }, { q: 'q2', key: null, note: 'x' }] });
+    assert.deepEqual(phoneAnswer(e, { q1: 'b' }, { q1: ' 急がない ', q2: 'x' }), { ok: true, answers: [{ q: 'q1', key: 'b', note: '急がない' }, { q: 'q2', key: null, note: 'x' }], left: 0 });
     assert.equal(phoneAnswer({ questions: [] }, {}, {}).ok, false);
+});
+
+const choice = (id) => ({ ...ask(1).questions[0], id });
+const wordsOnly = (id) => ({ id, text: '言葉だけ', options: [] });
+/** 質問の画面を開き、人間が押す・書くのと同じ入口で動かす */
+async function askPage(questions, entry = {}) {
+    const page = deskPage({ items: [it(5)], monitorQuestions: [ask(5, { questions, ...entry })], running: [], finished: [] });
+    await page.run('openAsk(5)');
+    const left = () => page.all().find((e) => e.id === 'ask-left');
+    return {
+        ...page,
+        pick: (i, n = 0) => page.all().filter((e) => e.className === 'options')[i].kids[n].on.click(),
+        write: (i, words) => { const t = page.all().filter((e) => e.tag === 'textarea')[i]; t.value = words; t.on.input(); },
+        /** 見えている訳（無ければ空）と、［答えて、先へ進める］を押せるか */
+        now: () => [left() && !left().hidden ? left().textContent : '', !page.all().find((e) => e.text === '答えて、先へ進める').disabled],
+    };
+}
+const LEFT = (n) => [`あと ${n} つの質問に答えると、送れます`, false];
+
+test('質問が 1 つなら、選ぶまで「あと 1 つ」を出し、選ぶと消えて送れる（J5・D21）', async () => {
+    const page = await askPage([choice('q1')]);
+    assert.deepEqual(page.now(), LEFT(1));
+    page.write(0, '選ばずに、ひとことだけ');
+    assert.deepEqual(page.now(), LEFT(1));
+    page.pick(0);
+    assert.deepEqual(page.now(), ['', true]);
+});
+
+test('質問が 3 つなら、選ぶ・書くたびに残りの数が減る。言葉だけの質問も 1 つに数え、消すと戻る（J5・D21）', async () => {
+    const page = await askPage([choice('q1'), choice('q2'), wordsOnly('q3')]);
+    assert.deepEqual(page.now(), LEFT(3));
+    page.pick(1);
+    assert.deepEqual(page.now(), LEFT(2));
+    page.pick(1, 1); // 選び直しても、数は変わらない
+    assert.deepEqual(page.now(), LEFT(2));
+    page.pick(0);
+    assert.deepEqual(page.now(), LEFT(1));
+    page.write(2, '  ');
+    assert.deepEqual(page.now(), LEFT(1));
+    page.write(2, '書いた');
+    assert.deepEqual(page.now(), ['', true]);
+    page.write(2, '');
+    assert.deepEqual(page.now(), LEFT(1));
+});
+
+test('言葉だけの質問は、書くまで「あと 1 つ」を出す（J5・D21）', async () => {
+    const page = await askPage([wordsOnly('q1')]);
+    assert.deepEqual(page.now(), LEFT(1));
+    page.write(0, '書いた');
+    assert.deepEqual(page.now(), ['', true]);
+});
+
+test('Mac で選んだ分は、開いたときから残りに数えない。ひとことが長すぎるときは、そちらの訳だけを出す', async () => {
+    const page = await askPage([choice('q1'), choice('q2')], { answers: [{ q: 'q1', key: 'b', note: null }] });
+    assert.deepEqual(page.now(), LEFT(1));
+    page.write(0, 'あ'.repeat(2001));
+    assert.deepEqual(page.now(), ['', false]);
+    page.write(0, '短い');
+    assert.deepEqual(page.now(), LEFT(1));
 });
 
 test('ページに渡すスクリプトは、単独で動き、同じ結果になる', () => {
