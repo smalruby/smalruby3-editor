@@ -6,6 +6,7 @@
  * - {@link screenView}: `GET /release-check/page` が、EPIC でない Issue のときに使うデータ。人間が開いたときだけ PR の会話・版・Issue を 3 回読む。
  *   読めなければ、手元の絵と覚えている会話で作る（D22・D43）
  * - `POST /screen-check/open?issue=N`: ［画面を見る］を押したとき。行が見せている版と GitHub の版が違えば、開かずに知らせて行を新しくする（D15・D40）
+ * - `POST /screen-check/switch?issue=N`: ［画面の確認に替える］（#6121・screen-switch-io.js）
  * - `POST /screen-check/new-issue`: 終わったあとに残った書きかけを、新しい Issue にする（D42）
  */
 const project = require('./project');
@@ -25,14 +26,15 @@ const { talkOf } = require('./release-reply');
 const { MARK_RULES } = require('./release-marks');
 const { withCheck, beforeOfParts, joinTalk, checkView } = require('./screen-check');
 const { screenApproveOf } = require('./screen-approve');
+const { switchOnce } = require('./screen-switch-io');
 const { talksOf, rememberTalk, planFor, overTurn, newIssueOnce } = require('./screen-check-io');
 
 const boardItem = (state, issue) => ((state.board && state.board.items) || []).find((x) => x && x.issue === issue) || null;
-/** 人間が先に見る PR の分け。撮っているあいだは 🙋 が無く板に載らないので、daemon の覚えも見る */
-function humanSort(item, state) {
+/** 画面を見せる PR の分け（人間が先に見るもの・AI が前と後を撮ったもの）。撮っているあいだは 🙋 が無く板に載らないので、daemon の覚えも見る */
+function shownSort(item, state) {
     const pr = (item.prs || []).find((p) => p.state === 'OPEN');
     const s = item.screenSort || (pr && state.screenSorts instanceof Map ? sortView(state.screenSorts.get(pr.number), pr.number) : null);
-    return s && s.kind === 'human' ? s : null;
+    return s && (s.kind === 'human' || s.shown) ? s : null;
 }
 
 /**
@@ -58,11 +60,11 @@ function screenData(ctx, item, sort, comments, plan) {
  * @param {object} item 板の行
  * @param {{turn:object, theme?:string}} o
  * @param {object} [deps] GitHub の読み取りの差し替え
- * @returns {Promise<object|null>} テンプレートに入れるデータ。人間が先に見る PR でなければ null
+ * @returns {Promise<object|null>} テンプレートに入れるデータ。見せる画面の無い PR なら null
  */
 async function screenView(ctx, item, { turn: first, theme }, deps = {}) {
     const { cfg, state } = ctx;
-    const sort = humanSort(item, state);
+    const sort = shownSort(item, state);
     if (!sort) return null;
     const { issue } = item;
     const io = { ...project, ...deps };
@@ -80,7 +82,7 @@ async function screenView(ctx, item, { turn: first, theme }, deps = {}) {
     try { if (comments) plan = await planFor(cfg, comments, sort.points, (pull && pull.headSha) || pr.head || sort.shot, deps); } catch (e) { ctx.log(`#${issue}: screen view: version not checked: ${sanitizeForSurface(e.message)}`); }
     let turn = over || first;
     // 読んでいるあいだに変わったことも入れて、番を決め直す
-    if (!over && turn.tone === 'human' && plan) {
+    if (!over && sort.kind === 'human' && turn.tone === 'human' && plan) {
         const row = boardItem(state, issue) || item;
         if (row.screenSort) row.screenSort = { ...row.screenSort, check: checkView(plan, sort) };
         turn = talkTurn(turnFor(state, issue), { human: true, reviewed: plan.state === 'sent' });
@@ -93,7 +95,7 @@ async function screenView(ctx, item, { turn: first, theme }, deps = {}) {
     const review = known.state === 'sent' ? humanReviewsOf(comments).filter((x) => x.round === known.round).pop().review : null;
     const was = draftOf(state, issue);
     const answered = Boolean(was && humanReviewsOf(comments || []).some((x) => x.round === was.round));
-    const draft = plan && !over ? openDraft(ctx, issue, data, { answered, review }) : was;
+    const draft = plan && !over && sort.kind === 'human' ? openDraft(ctx, issue, data, { answered, review }) : was;
     const root = shotsRoot(cfg.repoRoot, ctx.env);
     const after = listShots(root, issue);
     const talk = joinTalk(talkOf(withCheck(comments || [], known), known.round), data.points);
@@ -126,7 +128,7 @@ async function openScreenOnce(ctx, issueRaw, deps = {}) {
     const issue = /^[1-9]\d*$/.test(String(issueRaw || '')) ? Number(issueRaw) : null;
     if (!issue) return { status: 400, body: { error: 'issue (positive integer) required' } };
     const item = boardItem(ctx.state, issue);
-    const sort = item && humanSort(item, ctx.state);
+    const sort = item && shownSort(item, ctx.state);
     if (!sort) return { status: 404, body: { error: 'no screens to look at', issue, message: '見る画面がありません。モニターを更新して、状態を確かめてください' } };
     let pull = null;
     try { pull = await (deps.getPrInfo || project.getPrInfo)(ctx.cfg.repo, sort.pr, await (deps.readToken || project.readToken)()); }
@@ -139,12 +141,13 @@ async function openScreenOnce(ctx, issueRaw, deps = {}) {
     return { status: 200, body: { ok: true, issue, open: false, message: `#${issue} の PR の版が変わりました（${from} → ${shortVersion(pull.headSha)}）。行を新しくしました。もう一度押すと開きます` } };
 }
 
-/** daemon の HTTP に `POST /screen-check/open`・`POST /screen-check/new-issue` を足す。扱ったら true */
+/** daemon の HTTP に `POST /screen-check/open`・`/switch`・`/new-issue` を足す。扱ったら true */
 function handleScreenViewHttp(req, res, url, ctx) {
-    if (!ctx || !['/screen-check/open', '/screen-check/new-issue'].includes(url.pathname)) return false;
+    if (!ctx || !['/screen-check/open', '/screen-check/switch', '/screen-check/new-issue'].includes(url.pathname)) return false;
     const send = (code, obj) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(obj)); };
     if (req.method !== 'POST') { send(405, { error: 'method not allowed' }); return true; }
-    const run = url.pathname === '/screen-check/open' ? () => openScreenOnce(ctx, url.searchParams.get('issue'), ctx.deps) : (raw) => {
+    const run = url.pathname === '/screen-check/open' ? () => openScreenOnce(ctx, url.searchParams.get('issue'), ctx.deps)
+        : url.pathname === '/screen-check/switch' ? () => switchOnce(ctx, url.searchParams.get('issue'), ctx.deps) : (raw) => {
         let body = null;
         try { body = JSON.parse(raw); } catch { /* 形の誤りとして断る */ }
         return newIssueOnce(ctx, body, ctx.deps);

@@ -428,6 +428,13 @@ function humanAction(it, ctx) {
             (ck.state === 'sent' ? '答えは届いているが、AI に渡すところで止まった。画面の［続きを送る］で進む'
                 : (ck.again || []).length ? ck.again.join('・') + ' を、もう一度見て答える' : '画面が変わる。前と後を見て答える') + (conflict ? '（PR が develop とコンフリクトしています。' + (ss.fix === 'failed' ? 'AI は解消できませんでした' : 'AI が解消します') + '）' : ''), 'screen', null, [it.issue]);
     }
+    // AI が前と後の画面を確かめた、崩れの直し（#6121）。Approve とマージは GitHub で行う。コンフリクトしても行は残す（D17）
+    if (s === 'DoD' && it.hitl && ss && ss.kind === 'ai' && ss.shot && openPr && !it.hitlAnswered) {
+        const clash = ss.fix === 'failed' ? '。develop とコンフリクトしていて、AI は解消できませんでした。⋯ から、もう一度頼めます'
+            : openPr.mergeable === 'CONFLICTING' || ss.fix === 'running' ? '。develop とコンフリクトしています。AI が解消すると、マージできます' : '';
+        return r('check', 'PR を見る', 'PR #' + ss.pr + ' の版を確かめて、新しいタブで開く。よければ GitHub で Approve してマージする。直してほしいときは、PR に書いて 🙋 を外す',
+            'PR の Approve 待ち。AI が画面を確かめた（' + (ss.before ? '前と後あり' : '後だけ') + '）' + clash, 'screen-pr', prUrl);
+    }
     // 画面を撮る段が長く動いていない（daemon が shotStale を載せる・#6118）。番が消えたままにならないように出す
     if (s === 'DoD' && !it.hitl && it.shotStale) {
         return r('check', 'Issue を見る', 'Issue を開く。autopilot が止まっていないかを確かめる', '画面を撮るのが止まっているかもしれません', 'open', issueUrl);

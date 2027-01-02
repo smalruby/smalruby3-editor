@@ -148,7 +148,7 @@ function deskWords(w, it) {
  * @param {object} w forYouModel の行
  * @param {object} it board item
  * @param {Object<number, object>} byIssue
- * @returns {{pr:number, kind:string, label:string, reason:string, when:string}|null}
+ * @returns {{pr:number, kind:string, label:string, reason:string, when:string, shown:boolean, swap:(string|null)}|null} shown は前と後の画面を見られるか、swap は画面の確認に替えられるか（#6121）
  */
 function deskSort(w, it, byIssue) {
     const s = it.screenSort;
@@ -191,7 +191,7 @@ function deskModel(o) {
     const wait = (w, extra) => {
         const it = byIssue[w.issue] || {};
         const words = deskWords(w, it);
-        return make('wait', w.issue, Object.assign({ w, sort: deskSort(w, it, byIssue), title: w.title, url: w.url && w.act === 'open' ? it.url : w.url, prs: w.prs || [], later: w.later }, words, extra));
+        return make('wait', w.issue, Object.assign({ w, sort: deskSort(w, it, byIssue), title: w.title, url: w.url && (w.act === 'open' || w.act === 'screen-pr') ? it.url : w.url, prs: w.prs || [], later: w.later }, words, extra));
     };
     const rows = [];
     const out = { handed: [], notYet: [], design: [], idle: [], start: [] };

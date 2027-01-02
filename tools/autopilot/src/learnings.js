@@ -146,7 +146,7 @@ function newLearningEntry(input, opts) {
 // 同じ答えを 2 度ためないよう、出どころ（origin）と ref の鍵を置き場の `.seen.json` に覚える（学びを PR にして消したあとも）。
 
 /** 出どころ（`source.origin`）の一覧。`manual` は人の手（`autopilot-learn`・`POST /learnings`）でためたもの。`judgment-check` は、もうやめた確かめでためた古い学びを読むために残す */
-const LEARNING_ORIGINS = ['manual', 'release-check', 'decision-page', 'monitor-answer', 'judgment-check', 'address-review'];
+const LEARNING_ORIGINS = ['manual', 'release-check', 'decision-page', 'monitor-answer', 'judgment-check', 'address-review', 'screen-switch'];
 
 /** 出どころの表示名（モニター・docs と同じ） */
 const LEARNING_ORIGIN_LABELS = {
@@ -156,6 +156,7 @@ const LEARNING_ORIGIN_LABELS = {
     'monitor-answer': 'モニターの質問の答え',
     'judgment-check': '迷った判断の確かめ',
     'address-review': '人間のレビューの指摘',
+    'screen-switch': '画面の確認に替えた PR',
 };
 
 /** ref の形（`#<issue>/r<round>/<id>` など。空白・山かっこは許さない） */
@@ -356,6 +357,24 @@ function draftsFromResult(issue, result) {
         });
     }
     return out;
+}
+
+/**
+ * 人間が画面の確認に替えた小さな PR（#6121）から、下書きの学びの入力を作る（純粋関数）。全部ためるが、まちがいとは決めつけない（D28・D32）。
+ * @param {{issue:number, pr:number, from:{label:string, reason:string}}} p from は、もとの分けと理由
+ * @returns {object[]}
+ */
+function draftsFromScreenSwitch({ issue, pr, from }) {
+    const was = `${from.label}（${draftSnippet(from.reason)}）`;
+    return [{
+        kind: 'review',
+        areas: [GENERAL_AREA],
+        draft: true,
+        text: `（下書き）#${issue} の PR #${pr} の画面の確認を、AI は「${from.label}」に分けたが、人間が画面の確認に替えた。分け方のまちがいとは限らない。`
+            + '似たものがたまったら、分け方の決まり（docs/autopilot/small-pr-check.md）を見直す材料にする。',
+        reason: null,
+        source: { origin: 'screen-switch', ref: `#${issue}/pr:${pr}`, issue, question: '画面をだれが確かめるか', recommendation: was, answer: '人間が、画面を見ると決めた' },
+    }];
 }
 
 /** 結果の `learningDrafts[].ref` の形（`review:<id>` / `comment:<id>`。contract.js と同じ） */
@@ -1147,6 +1166,7 @@ module.exports = {
     learningOrigin,
     draftsFromReleaseAnswer,
     draftsFromMonitorAnswer,
+    draftsFromScreenSwitch,
     draftsFromResult,
     planLearningsReviewOutcome,
     LEARNINGS_REVIEW_FILE,

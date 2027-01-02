@@ -152,7 +152,7 @@ test('いつ本番に出るかは、リリースの分類と同じ', () => {
     // 使い方のページのもとの文書だけは、それだけでは出ず、次にエディタが出るときに出る
     assert.strictEqual(releaseWhen({ category: 'A', timing: 'anytime' }, { page: true }), 'next');
     assert.deepStrictEqual(sortView({ kind: 'none', reason: 'r', points: [], when: 'none' }, 7),
-        { pr: 7, kind: 'none', label: '画面の確認なし', reason: 'r', when: '本番には出ない', points: [] });
+        { pr: 7, kind: 'none', label: '画面の確認なし', reason: 'r', when: '本番には出ない', points: [], swap: 'yes', shown: false });
 });
 
 test('review と address-review の手順書が、分け方と手本を持つ', () => {
@@ -173,16 +173,16 @@ const REVIEWED = [{ field: 'Status', value: 'Review' }, { field: 'AI Status', va
 const shotSort = (o = {}) => ({ kind: 'human', reason: 'r', points: [{ title: 'a', files: [] }], once: true, when: 'next', head: 'aaaaaaa', ...o });
 const plan = (o = {}) => planShot({ intents: REVIEWED, hitl: true, sort: shotSort(), result: { phase: 'review', signal: 'done' }, ...o });
 
-test('レビューが済んだ「人間が先に見る」PR は、🙋 を付けずに、画面を撮る DoD へ移す', () => {
-    for (const phase of ['review', 'address-review']) {
-        const p = plan({ result: { phase, signal: 'done' } });
+test('レビューが済んだ「人間が先に見る」「AI が確かめる」PR は、🙋 を付けずに、画面を撮る DoD へ移す', () => {
+    for (const [phase, kind] of [['review', 'human'], ['address-review', 'human'], ['review', 'ai'], ['address-review', 'ai']]) {
+        const p = plan({ sort: shotSort({ kind }), result: { phase, signal: 'done' } });
         assert.deepStrictEqual(p, { intents: [{ field: 'Status', value: 'DoD' }, { field: 'AI Status', value: 'Running DoD' }], hitl: false });
     }
 });
 
 test('人間が見ないもの・Must が残るもの・区切り・相談・閉じたもの・EPIC の子は、いままでどおり', () => {
     const same = { intents: REVIEWED, hitl: true };
-    for (const o of [{ sort: null }, { sort: shotSort({ kind: 'ai' }) }, { sort: shotSort({ kind: 'none' }) }, { closed: true }, { epicFlow: true },
+    for (const o of [{ sort: null }, { sort: shotSort({ kind: 'none' }) }, { closed: true }, { epicFlow: true },
         { result: { phase: 'review', signal: 'hitl' } }, { result: { phase: 'review', signal: 'done', mustCount: 1 } }, { result: { phase: 'implement', signal: 'done' } }]) {
         assert.deepStrictEqual(plan(o), same, JSON.stringify(o));
     }

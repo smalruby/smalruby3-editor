@@ -10,14 +10,14 @@ const { pathToFileURL } = require('url');
 const project = require('./project');
 const { sanitizeForSurface, stickyUpsertPlan, isCheckpointResult, isShotWaiting } = require('./phases');
 const { latestOf, shotTitle } = require('./release-view');
-const { shotsRoot, listShots } = require('./release-shots-io');
+const { shotsRoot, listShots, listBefore } = require('./release-shots-io');
 const { staleMsOf } = require('./epic-turn-http');
 const { screenSortErrors } = require('./contract');
 const { settlePoints } = require('./screen-check');
 const { rememberTalk, refreshTalk } = require('./screen-check-io');
 const { fixOnRow } = require('./screen-fix-io');
 const { priorAnswers } = require('./release-version');
-const { fileAreas, decideSort, sortTarget, releaseWhen, renderSortComment, sortComments, latestSort, sortView, shortHead } = require('./screen-sort');
+const { fileAreas, decideSort, sortTarget, releaseWhen, renderSortComment, sortComments, latestSort, sortView, shortHead, shotSort } = require('./screen-sort');
 
 const GUIDE_SOURCE_RE = /<!-- Built by guide\/src\/build\.mjs from (\S+) /;
 
@@ -38,6 +38,13 @@ async function siteFileTest(repoRoot) {
     const ignore = pathsIgnoreOf(gate, repoRoot);
     const pages = new Set(guideSources(repoRoot));
     return (f) => pages.has(f) || gate.classifyFiles([f], ignore).deployedFiles.length > 0;
+}
+
+/** PR の変えたファイルの分け。名前を変えた・動かしたファイルは、元の場所でも分ける（エディタから外へ出したものを見落とさない。release-gate.yml と同じ） */
+async function areasOf(pull, cfg, deps = {}) {
+    const files = (pull.files || []).flatMap((f) => (f.previous ? [f.path, f.previous] : [f.path]));
+    const fileCount = { listed: (pull.files || []).length, changed: pull.changedFiles || 0 };
+    return { files, fileCount, areas: fileAreas(files, { isSite: await (deps.siteFileTest || siteFileTest)(cfg.repoRoot), incomplete: fileCount.listed < fileCount.changed }) };
 }
 
 const sortsOf = (state) => { if (!(state.screenSorts instanceof Map)) state.screenSorts = new Map(); return state.screenSorts; };
@@ -73,17 +80,14 @@ async function recordSort(item, result, { pr, epicFlow }, cfg, state, log, deps 
         const clean = (p) => ({ title: sanitizeForSurface(p.title), files: (p.files || []).map((f) => sanitizeForSurface(f)) });
         const facts = errors.length ? null : { ...result.screenSort, reason: sanitizeForSurface(result.screenSort.reason), points: (result.screenSort.points || []).map(clean) };
         const pull = await (deps.getPrFacts || project.getEpicMergeFacts)(cfg.repo, pr, readToken);
-        // 名前を変えた・動かしたファイルは、元の場所でも分ける（エディタから外へ出したものを見落とさない。release-gate.yml と同じ）
-        const files = (pull.files || []).flatMap((f) => (f.previous ? [f.path, f.previous] : [f.path]));
-        const fileCount = { listed: (pull.files || []).length, changed: pull.changedFiles || 0 };
+        const { files, fileCount, areas } = await areasOf(pull, cfg);
         const gate = await loadGate(cfg.repoRoot);
-        const areas = fileAreas(files, { isSite: await siteFileTest(cfg.repoRoot), incomplete: fileCount.listed < fileCount.changed });
         const when = releaseWhen(gate.releaseDecision({ files, now: new Date(cfg.now()), pathsIgnore: pathsIgnoreOf(gate, cfg.repoRoot), fileCount }), { page: areas.site.length > 0 });
         let sort = null;
         await (deps.applyCommentPlans || project.applyCommentPlans)(cfg.repo, pr, (comments) => {
             const prior = latestSort(comments);
             const same = !facts && result.phase === 'address-review' && prior && prior.head && prior.head === shortHead(pull.headRefOid);
-            sort = same ? prior : { ...decideSort({ areas, facts, prior }), when, head: pull.headRefOid, shot: prior && prior.shot === shortHead(pull.headRefOid) ? prior.shot : null };
+            sort = same ? prior : { ...decideSort({ areas, facts, prior }), when, head: pull.headRefOid, ...(prior && prior.shot === shortHead(pull.headRefOid) ? { shot: prior.shot, before: prior.before } : { shot: null }) };
             // 前に答えた点と合わせる（［気になる］の点を落とさない・#6119）。撮る段は、ここで決めた題で撮る
             if (!same && sort.kind === 'human') sort.points = settlePoints(priorAnswers(comments, Infinity), sort.points, (prior && prior.points) || []);
             // 直しの一言。PR に直接書いて戻したとき、［よい］のままなら行に添える（D31）
@@ -113,11 +117,29 @@ function remember(state, issue, pr, sort) {
 /**
  * 見る点の、あとの画面（か撮れない訳）をいちばん最近に置いた版。撮っているあいだに PR が進むと、いまの版とは違う。
  * いまの版で残すと、次の段で「もう撮ってある」とみなして、古い絵のまま人間に渡してしまう。
+ * 見る点ごとに、その版のあとの画面があるか（sides）と、前の画面が全部あるか（before）も見る。訳が置いてある点は、絵があっても確かめられていない。
  */
-function takenVersion(issue, sort, cfg, env) {
-    const titles = sort.points.map((p) => shotTitle(p.title));
-    const mine = listShots(shotsRoot(cfg.repoRoot, env), issue).filter((r) => titles.includes(r.title));
-    return mine.length ? latestOf(mine).version : null;
+function takenShots(issue, sort, cfg, env) {
+    const root = shotsRoot(cfg.repoRoot, env);
+    const of = (list, p) => list.filter((r) => r.title === shotTitle(p.title));
+    const after = listShots(root, issue);
+    const mine = sort.points.flatMap((p) => of(after, p));
+    const taken = mine.length ? latestOf(mine).version : null;
+    const sides = sort.points.map((p) => {
+        const now = of(after, p).filter((r) => r.version === taken);
+        const gap = now.find((r) => r.missing);
+        return { title: p.title, ok: now.some((r) => r.file) && !gap, why: gap ? gap.missing : 'まだ撮れていない' };
+    });
+    const before = listBefore(root, issue);
+    return { taken, sides, before: sort.points.every((p) => of(before, p).some((r) => r.file)) };
+}
+
+/** 撮り終えたあとの分け（screen-sort.js の shotSort）を、置き場の絵から決める */
+function afterShot(issue, pr, prior, head, cfg, state, env) {
+    if (!prior || prior.kind === 'none') return prior;
+    const shoots = state.screenShoots instanceof Map ? state.screenShoots : new Map();
+    const next = shotSort(prior, { head, asked: shoots.get(pr) || null, ...takenShots(issue, prior, cfg, env) });
+    return { ...next, reason: sanitizeForSurface(next.reason) };
 }
 
 /**
@@ -134,7 +156,7 @@ async function recordShot(item, pr, cfg, state, log, deps = {}) {
             const prior = latestSort(comments);
             rememberTalk(state, item.issue, pr, comments);
             const head = shortHead(pull.headRefOid);
-            sort = prior && prior.kind === 'human' ? { ...prior, head, shot: takenVersion(item.issue, prior, cfg, deps.env) || head } : prior;
+            sort = afterShot(item.issue, pr, prior, head, cfg, state, deps.env);
             if (sort === prior) return [];
             const body = renderSortComment(sort);
             return [{ body, ...stickyUpsertPlan(sortComments(comments), body) }];
@@ -145,7 +167,7 @@ async function recordShot(item, pr, cfg, state, log, deps = {}) {
         log(`#${item.issue}: 画面を撮った版を残せない: ${sanitizeForSurface(e.message || '')}`);
         // 絵はもう置き場にある。書けなかっただけで［画面を見る］が消えないように、手元では撮ったことにする
         const known = sortsOf(state).get(pr);
-        if (known && known.kind === 'human' && known.head) remember(state, item.issue, pr, { ...known, shot: shortHead(known.head) });
+        if (known && known.kind !== 'none' && known.head) remember(state, item.issue, pr, afterShot(item.issue, pr, known, shortHead(known.head), cfg, state, deps.env));
         return sortsOf(state).get(pr) || null;
     }
 }
@@ -196,4 +218,4 @@ async function attachSorts(items, cfg, state, log, deps = {}) {
     }
 }
 
-module.exports = { siteFileTest, recordSort, recordShot, attachSorts };
+module.exports = { siteFileTest, areasOf, remember, recordSort, recordShot, attachSorts };

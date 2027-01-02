@@ -15,7 +15,7 @@ const act = (o) => { const a = humanAction(item(o), {}); return [a.act, a.button
 test('撮り終えた PR の行は［画面を見る］。分けが違う・手で DoD にした・Review のものは、いままでどおり', () => {
     const a = humanAction(item(), {});
     assert.deepStrictEqual([a.act, a.button, a.kind, a.state], ['screen', '画面を見る', 'check', '画面が変わる。前と後を見て答える']);
-    for (const o of [{ screenSort: null }, { screenSort: { ...SORT, kind: 'ai' } }, { screenSort: { ...SORT, shot: null } }, { status: 'Review' }]) {
+    for (const o of [{ screenSort: null }, { screenSort: { ...SORT, kind: 'ai', shot: null } }, { screenSort: { ...SORT, shot: null } }, { status: 'Review' }]) {
         assert.deepStrictEqual(act(o), ['open', 'PR を見る'], JSON.stringify(o));
     }
 });
