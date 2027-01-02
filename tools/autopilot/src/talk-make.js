@@ -99,6 +99,33 @@ async function reviewText(t, plain, { cfg, store, io, log }) {
     return { t: store.put(marked), refuse: [409, 'words to settle', `公開しないほうがよい言葉があるので、書いていません: 「${found.map((f) => f.words).join('」「')}」`, true] };
 }
 
+/**
+ * GitHub に新しく作る前に済ませること: 足しかけの片づけ → 似たものの探しなおし → 言葉の見直し。定期タスクの作成の画面（talk-task-io.js）と共通。
+ * @returns {Promise<{t:object, refuse:(Array|null), warn:string}>} refuse は {@link reviewText} と同じ。warn は、進めたうえで人間に伝えること
+ */
+async function settleBefore(t, plain, { cfg, state, io, log, skipSearch }) {
+    const store = state.talkStore;
+    let warn = '';
+    if (t.adding) {
+        const was = t.adding;
+        const { settleAdding, unseenWarn } = require('./talk-add');
+        t = store.put(await settleAdding(t, cfg, io));
+        if (t.state === 'done') return { t, warn, refuse: [409, 'already added', `もう #${was} に足してありました。新しくは作っていません。${unseenWarn(was)}`, true] };
+    }
+    // 前の回で作れているかもしれないものは探さない（自分が作ったものが「似たもの」に当たる）
+    if (t.searched !== true && !skipSearch) {
+        let hit = null;
+        try { hit = await io.findSimilar(t, { cfg, state, io }); } catch (e) { log(`talk ${t.id}: similar not searched: ${reasonOf(e)}`); }
+        // 探せなければ、そう伝えて進める（D7）
+        if (!hit) warn = '似たものは、探せないまま作りました。';
+        t = store.put(hit ? { ...t, searched: true, ...(hit.similar.length ? { similar: hit.similar, seen: hit.seen, rev: T.revOf(t) + 1 } : {}) } : { ...t, searched: false });
+        // もう画面に出ていたものでは止めない
+        const rows = hit ? talkView(t, cfg, true, state).near.filter((x) => hit.similar.some((s) => (x.issue ? s.issue === x.issue : s.talk === x.talk))) : [];
+        if (rows.length) return { t, warn, refuse: [409, 'similar found', `似たものが見つかったので、まだ作っていません（${rows.map((x) => (x.issue ? `#${x.issue}` : '前に話したこと')).join('・')}）。見てから、もう一度押すと作れます。`, true] };
+    }
+    return { warn, ...await reviewText(t, plain, { cfg, store, io, log }) };
+}
+
 /** 前に作ったのに、番号を覚えられなかった Issue。目印は autopilot の Bot のものだけを信じる */
 async function findMade(t, cfg, io, token) {
     const marker = `${P.TALK_MARKER_PREFIX}${t.id} -->`;
@@ -180,26 +207,10 @@ async function makeTalk({ cfg, state, log, onMade }, body, deps = {}) {
             else if (body.title !== doc.title || body.text !== doc.body) refused = no(409, 'the text has changed', 'GitHub に出る文が変わりました。いまの文を見て、もう一度押してください。', true);
             else if (doc.body.length > BODY_MAX) refused = no(400, 'too long', '文が長すぎて、GitHub に出せません。欄を短くするか、言い直して短くしてください。');
             if (refused) return refused;
-            if (t.adding) {
-                const was = t.adding;
-                const { settleAdding, unseenWarn } = require('./talk-add');
-                t = store.put(await settleAdding(t, cfg, io));
-                if (t.state === 'done') return (refused = no(409, 'already added', `もう #${was} に足してありました。新しくは作っていません。${unseenWarn(was)}`, true));
-            }
-            // 前の回で作れているかもしれないものは探さない（自分が作ったものが「似たもの」に当たる）
-            if (t.searched !== true && !t.creating) {
-                let hit = null;
-                try { hit = await io.findSimilar(t, { cfg, state, io }); } catch (e) { log(`talk ${id}: similar not searched: ${reasonOf(e)}`); }
-                // 探せなければ、そう伝えて進める（D7）
-                if (!hit) warn = '似たものは、探せないまま作りました。';
-                t = store.put(hit ? { ...t, searched: true, ...(hit.similar.length ? { similar: hit.similar, seen: hit.seen, rev: T.revOf(t) + 1 } : {}) } : { ...t, searched: false });
-                // もう画面に出ていたものでは止めない
-                const rows = hit ? talkView(t, cfg, true, state).near.filter((x) => hit.similar.some((s) => (x.issue ? s.issue === x.issue : s.talk === x.talk))) : [];
-                if (rows.length) return (refused = no(409, 'similar found', `似たものが見つかったので、まだ作っていません（${rows.map((x) => (x.issue ? `#${x.issue}` : '前に話したこと')).join('・')}）。見てから、もう一度押すと作れます。`, true));
-            }
-            const checked = await reviewText(t, doc.plain, { cfg, store, io, log });
-            t = checked.t;
-            if (checked.refuse) return (refused = no(...checked.refuse));
+            const ready = await settleBefore(t, doc.plain, { cfg, state, io, log, skipSearch: Boolean(t.creating) });
+            t = ready.t;
+            warn = ready.warn;
+            if (ready.refuse) return (refused = no(...ready.refuse));
             const images = publicImages(t, store);
             const token = await io.botToken();
             const before = t.creating ? await findMade(t, cfg, io, token) : null;
@@ -242,4 +253,4 @@ async function makeTalk({ cfg, state, log, onMade }, body, deps = {}) {
     }
 }
 
-module.exports = { makeTalk, checkPublicText, findSimilar, makeIo, reviewText, findMade, publicImages, reasonOf };
+module.exports = { makeTalk, checkPublicText, findSimilar, makeIo, reviewText, settleBefore, findMade, publicImages, reasonOf };

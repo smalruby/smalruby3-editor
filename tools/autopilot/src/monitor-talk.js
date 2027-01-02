@@ -122,7 +122,7 @@ function talkText(t) {
 /**
  * 作業机に出す行。めやすを過ぎたものと、読み終わって人間が決めるもの。ほかは null。
  * @param {object} t GET /talks の 1 件（`phase` つき）
- * @returns {{title:string, now:string, late:boolean, ready:boolean}|null}
+ * @returns {{title:string, now:string, late:boolean, ready:boolean, host?:boolean}|null} host は、ホストに貼る文を渡す番
  */
 function talkDeskRow(t) {
     const title = talkText(t).slice(0, 200);
@@ -131,6 +131,8 @@ function talkDeskRow(t) {
     if (t.made) return { title, now: '#' + t.made.issue + ' はできました。続きを押すと、並びに入ります', late: false, ready: true };
     const place = talkPlace(t);
     const r = talkReady(t);
+    if (t.paste) return { title, now: talkPlaceWords(place).label + ' · 文をコピーして、ホストの Claude に渡す', late: false, ready: true, host: true };
+    if (t.opening && place.kind === 'task') return { title, now: '定期タスク · GitHub で作るのを待っています', late: false, ready: true };
     const more = place.kind === 'which' ? (t.reply && t.reply.ask) || '' : !r.makes ? '' : r.missing.length ? '教えてほしいこと ' + r.missing.length + ' つ' : r.marks ? '公開しないほうがよい言葉 ' + r.marks + ' つ' : '欄は全部そろいました';
     return { title, now: talkPlaceWords(place).label + (more ? ' · ' + more : ''), late: false, ready: r.ok };
 }

@@ -9,6 +9,7 @@
  */
 
 const { talkPlace, talkPlaceKey, talkChoices, talkFields } = require('./monitor-talk');
+const { talkHostText } = require('./talk-host');
 
 /** AI が返してよい行き先（`prompts/parts/talk-sorting.md` の表と同じ） */
 const KINDS = Object.freeze(['which', 'split', 'send', 'host', 'answer', 'task', 'vague', 'epic', 'small', 'unsure']);
@@ -120,11 +121,19 @@ function askAgain(t, { now, waiting, limits }) {
  * AI の返事を受け取る。先に来たほうを使い、あとから来たもの・人間が行き先を替えたあとのもの・終えたあとのものは捨てる（D81）。
  * 捨てたときは、同じものをそのまま返す。
  * @param {object} t
- * @param {{no:number, reply:object, now:number}} r no は何回めに頼んだものか
+ * @param {{no:number, reply:object, now:number, searched?:boolean}} r no は何回めに頼んだものか。searched は、似たものを GitHub で探せたか
  */
-function takeReply(t, { no, reply, now }) {
+function takeReply(t, { no, reply, now, searched }) {
     if (t.state !== 'reading' || t.picked) return t;
-    return { ...t, ...pressed(t), state: 'read', readAt: now, error: null, repliedTry: no, reply, marks: (reply.secret || []).map((m) => ({ ...m, state: 'open' })) };
+    return withPaste({ ...t, ...pressed(t), state: 'read', readAt: now, error: null, repliedTry: no, reply, marks: (reply.secret || []).map((m) => ({ ...m, state: 'open' })),
+        ...(searched === undefined ? {} : { searched }) });
+}
+
+/** ホストに貼る文（talk-host.js）を、行き先が決まったときに作って置く。ほかの行き先に替えたら外す */
+function withPaste(t) {
+    const { paste: _, ...rest } = t;
+    const paste = talkHostText(rest);
+    return paste ? { ...rest, paste } : rest;
 }
 
 /** 読めなかった。前の回の失敗は、いまの回を待つあいだは関係が無い */
@@ -152,12 +161,14 @@ function pickPlace(t, to, now) {
     const kind = to === 'bug' ? 'small' : to;
     // 小さなタスクと EPIC の行き来では、欄の形（不具合か）を保つ（D40）
     const form = to === 'bug' ? 'bug' : to === 'epic' ? (cur && cur.form) || (t.reply && t.reply.form) || 'story' : to === 'small' ? 'story' : null;
-    return {
-        ...t, ...pressed(t), state: 'read', error: null, picked: { kind, form, at: now },
+    // ホストに貼る文に「いまの欄」を入れるため、替える前の作れる行き先を覚える
+    const was = kind === 'host' && cur && MAKE_KINDS.includes(cur.kind) ? { was: { kind: cur.kind, form: cur.form } } : {};
+    return withPaste({
+        ...t, ...pressed(t), state: 'read', error: null, picked: { kind, form, at: now, ...was },
         // 替えた言葉と先をためる（D43）。話したことと一緒に置くので、消すと一緒に消える
         moves: [...(t.moves || []), { from: cur ? talkPlaceKey(cur) : null, to, at: now }],
         unknown: kind === 'epic' ? t.unknown || [] : [],
-    };
+    });
 }
 
 /** 「まだ分からない（設計で決める）」。EPIC の空の欄だけ（D51） */

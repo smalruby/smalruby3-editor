@@ -140,6 +140,7 @@ daemon / プロンプトが GitHub に置く「機械が識別するコメント
 | `<!-- autopilot-pr-link -->` | 非デフォルト base 宛て PR の Issue 側リンク | **base 非デフォルト時のみ**投稿（`needsPrLinkSticky`） |
 | `<!-- autopilot-talk id=… -->`（`TALK_MARKER_PREFIX`・`talk-public.js`） | モニターで話して作った Issue の本文の 1 行め | 作ったのに番号を覚えられなかったとき、もう 1 つ作らずに見つける。autopilot の Bot が書いたものだけを信じる |
 | `<!-- autopilot-talk-add id=… -->`（`TALK_ADD_MARKER_PREFIX`・`talk-public.js`） | モニターで話したことを EPIC の本文に足した節の、見出しの下（#6135）。**書くのは daemon だけ** | 本文に同じ id の目印があれば足さない。書いたあとに版を見て、消えていれば足し直す（`afterWrite`） |
+| `<!-- autopilot-talk-task id=… -->`（`talk-task.js`） | モニターで話して作る定期タスクの本文の 1 行（#6138）。画面が下書きに入れ、**人間が GitHub で作る** | 人間が作った Issue のものだけを信じ、話を済みにする（`linkTaskTalk`）。Bot の書いたものでは結ばない |
 | `<!-- autopilot-continuation ... -->` | checkpoint の残タスク | ファイル + コメント。iteration で世代管理 |
 | `<!-- autopilot-tracker-status -->`（`TRACKER_STICKY_MARKER`） | 分解済み EPIC（トラッカー）Issue 本体の sub-issue 進捗 + Close 指示（#934） | `upsertMarkedComment` → 内部で `stickyUpsertPlan` を再利用（本文同一なら PATCH スキップ）。対象選別は `needsTrackerSticky`（トラッカー && 非終端 && sub-issue total>0） |
 | `<!-- autopilot-epic-decisions count=N -->`（`EPIC_DECISIONS_MARKER`・`epic-flow.js`） | EPIC の Issue の「決定待ち」まとめコメント（1 つ）。**書くのは daemon だけ**（worker は結果の `decisions` で渡す） | `nextEpicDecisionsBody` — 埋めた JSON と合わせて同じものは置きかえ、変わらなければ書かない（`upsertMarkedComment`） |
@@ -168,6 +169,8 @@ daemon / プロンプトが GitHub に置く「機械が識別するコメント
 | `<!-- autopilot-task-migrated id=… -->`（`MIGRATED_MARKER_PREFIX`・`builtin-tasks.js`） | 以前の手元の定義から移したタスクの Issue の本文の 1 行目（#4646）。`bin/autopilot-tasks-to-issues` が下書きに入れ、**人間が Issue に貼る** | `taskMigrationPlan`（書きこみの権限がある人間が作った同じ id の Issue があれば、下書きを出さない） |
 | `<!-- autopilot-task-release-refused -->`（`task-issues.js`） | 質問・頼みの答え待ちのタスクで、🙋 を外したのが書きこみの権限がある人間でなかったときの説明（#5042）。**書くのは daemon だけ** | 書くたびに 🙋 を付け直すので、また外されるまで次は書かない。機械は読まない |
 | `<!-- autopilot-task-host dir=… -->`（`HOST_MARKER_PREFIX`・`task-issues.js`） | タスクの結果のコメント（`asked`）の 2 行目。ホストへの頼みの置き場（#4645）。**書くのは daemon だけ** | `latestHostHandoff`（同じ回の最後の結果のコメントの 2 行目だけを読む） |
+| `<!-- autopilot-task-last who=… what=… -->`（`task-issues.js`） | タスクの結果のコメント（`done`）の 2 行目。用意のあと、人間かホストが最後にすること（#6138）。**書くのは daemon だけ** | `taskLasts`（済んだ回より後の、Bot のものだけを読む）。🙋 は付けない |
+| `<!-- autopilot-task-last-done run=N -->`（`task-issues.js`） | 上のことを、N 回目まで人間が済ませた記録（#6138）。**書くのは daemon だけ**（`POST /tasks/last-done`） | 同じ回まで済んでいれば書かない |
 | `<!-- autopilot-task-host-missing dir=… -->`（`hostMissingMarker`・`task-issues.js`） | `RESULT.md` が無いまま 🙋 が外れたときの説明（#4645）。**書くのは daemon だけ** | 同じ `dir` の目印があれば書かない（🙋 は付け直す）。これより後の人間のコメントは、`RESULT.md` の代わりの答えとみなす |
 | `<!-- autopilot-task-invalid sha=… -->`（`taskInvalidMarker`・`task-issues.js`） | タスクの Issue の予定を読めないときの誤りの説明（#4644）。**書くのは daemon だけ** | `hasTaskInvalidComment` — 同じ本文（sha256）の目印があれば書かない |
 | `<!-- autopilot-learnings-reason-request issue=N -->`（`LEARNINGS_REASON_REQUEST_MARKER`・`learnings.js`） | 学びの PR で、変えた・捨てた理由を人間に頼むコメント（#5055）。**書くのは daemon だけ**（`handOffLearningsPr`） | `findLearningReasonRequest` — Bot の同じ目印があれば書かない。これより後の人間のコメントを `selectLearningReasonAnswers` が選び、扱った ID は `handled-instructions` に残す |

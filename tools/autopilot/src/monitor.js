@@ -61,6 +61,9 @@ const { HOST_CSS, HOST_MODAL_HTML, HOST_SCRIPT, HOST_EVENTS } = require('./monit
 // 新しいアイデアを話す（#6133）
 const { TALK_CLIENT_FNS } = require('./monitor-talk');
 const { TALK_PUBLIC_CLIENT_FNS } = require('./talk-public');
+const { TALK_TASK_CLIENT_FNS } = require('./talk-task');
+const { TASK_LAST_CLIENT_FNS } = require('./monitor-task-last');
+const { TASK_LAST_CSS, TASK_LAST_MODAL_HTML, TASK_LAST_SCRIPT, TASK_LAST_EVENTS } = require('./monitor-task-last-view');
 const { TALK_CSS, TALK_OPEN_HTML, TALK_MODAL_HTML, TALK_SCRIPT, TALK_EVENTS } = require('./monitor-talk-view');
 const { TURN_CLIENT_FNS } = require('./release-turn');
 const { RELEASE_VIEW_CSS, RELEASE_VIEW_HTML, RELEASE_VIEW_SCRIPT, RELEASE_VIEW_EVENTS } = require('./monitor-release-view');
@@ -72,7 +75,7 @@ const SHARED_CLIENT_FNS = [
     canToggleLater, effectiveLater, splitLaterBoard, laterPendingReducer, splitPrsForTitle, issueCopyText,
     canResolveConflict,
     ...INBOX_CLIENT_FNS, ...SPLIT_CLIENT_FNS, ...HUMAN_ACTION_CLIENT_FNS, daemonLogClock, renderApiUsageHtml, ...OPS_CLIENT_FNS, ...TOPLINE_CLIENT_FNS,
-    ...FAILURE_CLIENT_FNS, ...PRIORITY_CLIENT_FNS, ...ASSIST_CLIENT_FNS, ...HOST_CLIENT_FNS, ...TALK_CLIENT_FNS, ...TALK_PUBLIC_CLIENT_FNS, ...TASK_ISSUE_CLIENT_FNS, ...RELEASE_MERGE_CLIENT_FNS, ...DESK_CLIENT_FNS, ...FLOW_CLIENT_FNS, ...FINISHED_CLIENT_FNS, ...BOARD_CLIENT_FNS, ...TURN_CLIENT_FNS,
+    ...FAILURE_CLIENT_FNS, ...PRIORITY_CLIENT_FNS, ...ASSIST_CLIENT_FNS, ...HOST_CLIENT_FNS, ...TALK_CLIENT_FNS, ...TALK_PUBLIC_CLIENT_FNS, ...TALK_TASK_CLIENT_FNS, ...TASK_ISSUE_CLIENT_FNS, ...TASK_LAST_CLIENT_FNS, ...RELEASE_MERGE_CLIENT_FNS, ...DESK_CLIENT_FNS, ...FLOW_CLIENT_FNS, ...FINISHED_CLIENT_FNS, ...BOARD_CLIENT_FNS, ...TURN_CLIENT_FNS,
 ]
     .map(String).join('\n');
 
@@ -752,7 +755,7 @@ ${TOKEN_META_EMPTY}
                        color: var(--ap-ink); padding: 6px 10px; font: inherit; font-size: var(--ap-font-md); resize: vertical; box-sizing: border-box; }
   #relmodal #relnote { min-height: 80px; }
   #relmodal .acts { justify-content: flex-end; }
-${DESK_CSS}${HOST_CSS}${TALK_CSS}${RELEASE_VIEW_CSS}${FLOW_CSS}${LEARN_TASKS_CSS}</style></head><body>
+${DESK_CSS}${HOST_CSS}${TASK_LAST_CSS}${TALK_CSS}${RELEASE_VIEW_CSS}${FLOW_CSS}${LEARN_TASKS_CSS}</style></head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
   <linearGradient id="goGrad" x1="0" y1="0" x2="1" y2="1">
     <stop offset="0" style="stop-color:var(--ap-go-1)"/><stop offset=".35" style="stop-color:var(--ap-go-2)"/>
@@ -884,6 +887,7 @@ ${DESK_CSS}${HOST_CSS}${TALK_CSS}${RELEASE_VIEW_CSS}${FLOW_CSS}${LEARN_TASKS_CSS
   </div>
 </div></div>
 ${HOST_MODAL_HTML}
+${TASK_LAST_MODAL_HTML}
 ${RELEASE_VIEW_HTML}
 ${TALK_MODAL_HTML}
 <div id="relmodal" data-testid="release-modal"><div class="mbox" role="dialog" aria-modal="true" aria-labelledby="reltitle">
@@ -1934,6 +1938,7 @@ async function assistAction(act, issue, t) {
 }
 ${DESK_SCRIPT}
 ${HOST_SCRIPT}
+${TASK_LAST_SCRIPT}
 ${TALK_SCRIPT}
 ${RELEASE_VIEW_SCRIPT}
 ${FLOW_SCRIPT}
@@ -3109,6 +3114,7 @@ document.addEventListener('click', (ev) => {
     if (fold) { fold.scrollIntoView({ block: 'nearest' }); fold.querySelector('summary').focus(); }
     return;
   }
+  if (act && act.indexOf('tl-') === 0) { taskLastAction(act, issue, t); return; }
   if (act && act.indexOf('hg-') === 0) { hostAction(act, issue, t); return; }
   if (act && act.indexOf('as-') === 0) { assistAction(act, issue, t); return; }
   if (act === 'pick') {
@@ -3157,13 +3163,14 @@ function findFromHash() {
   if (lastBoard) { renderInbox(lastBoard); renderBoard(lastBoard); }
 }
 ${HOST_EVENTS}
+${TASK_LAST_EVENTS}
 ${TALK_EVENTS}
 ${RELEASE_VIEW_EVENTS}
 findFromHash();
 window.addEventListener('hashchange', findFromHash);
 // 数字キー 1〜4: 欄へ移る（入力欄の中・⌘/Ctrl/Alt との組み合わせでは効かない）
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') { closeDaemonLogTip(); titleTipEvent({ type: 'escape' }); closeFailureRequest(); closeFix(); closeRelease(); closeReleaseView(); closeHostGuide(); closeModal(); closeUpdateModal(); closeApiUsage(); closeUsagePop(); closePrMenu(); closeMenus(); closeDrawer(); return; }
+  if (e.key === 'Escape') { closeDaemonLogTip(); titleTipEvent({ type: 'escape' }); closeFailureRequest(); closeFix(); closeRelease(); closeReleaseView(); closeHostGuide(); closeTaskLast(); closeModal(); closeUpdateModal(); closeApiUsage(); closeUsagePop(); closePrMenu(); closeMenus(); closeDrawer(); return; }
   const tag = (e.target.tagName || '').toLowerCase();
   const inInput = tag === 'input' || tag === 'textarea' || tag === 'select' || Boolean(e.target.isContentEditable);
   // 「/」で探す欄へ（入力欄の外・⌘ / Ctrl / Alt なし。⌘K はブラウザと重なるので使わない）

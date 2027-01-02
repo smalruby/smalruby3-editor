@@ -48,6 +48,13 @@ function talkQuote(text) {
     return String(text).replace(/\r\n|[\r\u2028\u2029\u000b\u000c\u0085]/g, '\n').split('\n').map((l) => '> ' + safe(l)).join('\n');
 }
 
+/** 題の中身（頭の `feat: ` などは付けない）。題の案が無いのは、AI を待たずに種類を選んだとき */
+function talkName(t) {
+    const name = talkSwap((t.reply && t.reply.title) || '', t.marks) || talkSwap(talkText(t), t.marks).trim().split(/[\r\n\u2028\u2029]/)[0].slice(0, 60);
+    // GitHub の題は 256 字まで
+    return Array.from(name.replace(/\s+/g, ' ').trim()).slice(0, 200).join('');
+}
+
 /** 公開すると選んだ画像の行 */
 function talkImageLines(t) {
     return (t.images || []).filter((x) => (t.publish || []).indexOf(x.n) >= 0).flatMap((im) => ['', '![人間が付けた画像 ' + im.n + '](' + t.imageBase + im.n + '.' + im.type + ')']);
@@ -82,10 +89,7 @@ function talkPublic(t) {
     const bug = place.form === 'bug';
     const epic = place.kind === 'epic';
     const words = swap(talkText(t));
-    // 題の案が無いのは、AI を待たずに種類を選んだとき
-    let name = swap((t.reply && t.reply.title) || '') || words.trim().split(/[\r\n\u2028\u2029]/)[0].slice(0, 60);
-    // GitHub の題は 256 字まで
-    name = Array.from(name.replace(/\s+/g, ' ').trim()).slice(0, 200).join('');
+    let name = talkName(t);
     // 後続の EPIC は題でも見分けるので、その形で終わらせない（epic-followup.js）
     if (name.endsWith('のフォローアップ')) name += 'をする';
     const title = /^[a-z]+(\([^()]*\))?: /.test(name) ? name : (epic ? 'epic: ' : bug ? 'fix: ' : 'feat: ') + name;
@@ -204,9 +208,9 @@ function readPublicCheck(out, text) {
 }
 
 /** ブラウザへ埋め込む関数（monitor.js の SHARED_CLIENT_FNS） */
-const TALK_PUBLIC_CLIENT_FNS = [talkSwap, talkQuote, talkImageLines, talkAddition, talkPublic, talkBodyView, talkMake, talkAdds];
+const TALK_PUBLIC_CLIENT_FNS = [talkSwap, talkQuote, talkName, talkImageLines, talkAddition, talkPublic, talkBodyView, talkMake, talkAdds];
 
 module.exports = {
-    TALK_MARKER_PREFIX, TALK_ADD_MARKER_PREFIX, ADD_HEADING, talkAddition, talkAdds, talkImageBranch, talkImageBase, talkSwap, talkQuote, talkPublic, talkBodyView, talkMake, chooseImage, settleMark, addMarks, readPublicCheck,
+    TALK_MARKER_PREFIX, TALK_ADD_MARKER_PREFIX, ADD_HEADING, talkAddition, talkAdds, talkImageBranch, talkImageBase, talkSwap, talkQuote, talkName, talkPublic, talkBodyView, talkMake, chooseImage, settleMark, addMarks, readPublicCheck,
     TALK_PUBLIC_CLIENT_FNS,
 };

@@ -137,6 +137,9 @@ function deskParts(r, isNext) {
     return { btn: t.phase === 'late' ? '<button type="button" class="vbtn a-check" data-act="tk-again" data-talk="' + t.id + '" data-op-key="' + opKey('talks', t.id) + '" data-testid="desk-talk-again">' + esc(r.button) + '</button>' + open('ibtn', '開く')
       : open('vbtn a-' + r.tag.key, esc(r.button)), below: '' };
   }
+  if (r.type === 'last') {
+    return { btn: '<button type="button" class="vbtn a-hand" data-act="tl-open" data-issue="' + r.issue + '" data-testid="desk-last-open">' + esc(r.button) + '</button>' + moreBtn(r.issue), below: '' };
+  }
   const w = r.w;
   if (!w) return { btn: moreBtn(r.issue), below: '' };
   // 「GitHub で Approve してマージする」の確かめの結果（#3259）。通らなければ理由を出す。押すたびに確かめ直すので、押せるままにする（#6080）
@@ -174,7 +177,7 @@ function deskParts(r, isNext) {
       + '<button type="button" class="ibtn" data-act="fy-handover-cancel" data-testid="inbox-handover-cancel">やめる</button></span></div>' : '';
   return { btn: btn + sec + moreBtn(w.issue), below: refusedNote + confirm + handOver };
 }
-const DESK_TESTID = { host: 'inbox-host', question: 'inbox-question', assist: 'inbox-assist', learn: 'inbox-learning', talk: 'inbox-talk', wait: 'inbox-wait' };
+const DESK_TESTID = { host: 'inbox-host', question: 'inbox-question', assist: 'inbox-assist', learn: 'inbox-learning', talk: 'inbox-talk', last: 'inbox-last', wait: 'inbox-wait' };
 // 1 件の行。isNext は「次の 1 件」の大きい形。quiet はたたんだ欄の行（札の代わりに、いつ出るかを書く）
 function deskRow(r, isNext, quiet, aside) {
   const w = r.w || {};
@@ -257,6 +260,7 @@ function renderInbox(d) {
   if (fyHandOver != null && !rows.some((r) => r.issue === fyHandOver)) fyHandOver = null;
   renderRail();
   renderHostGuide();
+  renderTaskLast();
   const note = deskReadNote(d, deskOffline);
   const noteEl = document.getElementById('desknote');
   noteEl.textContent = note ? note.text : '';

@@ -126,8 +126,8 @@ async function runOne(cfg, state, t, log, deps) {
     try {
         const got = await askWorker(cfg, state, t, log, deps);
         const used = got && apply((cur) => {
-            const next = T.takeReply(cur, { no: t.try, reply: got.reply, now: cfg.now() });
-            return next === cur ? cur : { ...next, searched: got.searched, seen: got.seen };
+            const next = T.takeReply(cur, { no: t.try, reply: got.reply, now: cfg.now(), searched: got.searched });
+            return next === cur ? cur : { ...next, seen: got.seen };
         });
         log(`talk ${t.id}: ${used ? `sorted (${got.reply.kind})` : 'reply not used'}`);
     } catch (e) {

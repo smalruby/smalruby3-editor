@@ -61,12 +61,12 @@ function tkMakeHtml(t) {
 function tkMakeButtons(t) {
   const add = tkAddOf(t);
   if (add) return tkBtn('tk-add', 'この文を #' + add.issue + ' に足す', { id: t.id, to: String(add.issue), op: true, cls: 'vbtn a-check tk-main', attr: ' id="tkadd" data-testid="talk-add"' }) + tkBtn('tk-addback', '足さずに戻る', { id: t.id });
-  return tkMakeButton(t) + talkAdds(t).map((x) => tkBtn('tk-addto', '#' + x.issue + ' に足す', { id: t.id, to: String(x.issue), attr: ' data-testid="talk-addto"' })).join('');
+  return (tkIsTask(t) ? tkTaskButton(t) : tkMakeButton(t)) + talkAdds(t).map((x) => tkBtn('tk-addto', '#' + x.issue + ' に足す', { id: t.id, to: String(x.issue), attr: ' data-testid="talk-addto"' })).join('');
 }
 const tkMakeButton = (t) => (talkMake(t) ? tkBtn('tk-make', talkMake(t).label, { id: t.id, op: true, cls: 'vbtn a-check tk-main', attr: ' id="tkmake" data-testid="talk-make"' }) : '');
-/** now は、書きかけの欄を重ねた話 */
-function tkOutOf(now, doc) {
-  const publish = now.publish || [];
+/** now は、書きかけの欄を重ねた話。task は、定期タスクの作る画面に入る文のとき */
+function tkOutOf(now, doc, task) {
+  const publish = task ? [] : now.publish || [];
   const shown = (now.images || []).filter((im) => publish.indexOf(im.n) >= 0);
   let at = 0;
   return (doc.title ? '<p class="tk-title">' + lr(doc.title) + '</p>' : '') + talkBodyView(doc.body).map((r) => {
@@ -75,23 +75,26 @@ function tkOutOf(now, doc) {
     const im = r.kind === 'image' ? shown[at++] : null;
     return (im ? '<img alt="" src' + tkImgSrc(now, im.n) + '>' : '') + '<p>' + lr(r.text) + '</p>';
   }).join('')
-    + '<p class="tk-sub">' + ((now.marks || []).some((m) => m.state === 'open') ? '印の付いた言葉が入っています。選ぶまで、GitHub には出しません。' : '押すと、公開しないほうがよい言葉が無いかを AI がもう一度見てから書きます。見つかったら、書かずにお知らせします。')
-    + (shown.length ? '画像は ' + shown.length + ' 枚出します（撮った場所などの情報は落とします）。' : '画像は出しません。') + 'ほかに、二重に作らないための見えない印が 1 行入ります。</p>';
+    + '<p class="tk-sub">' + ((now.marks || []).some((m) => m.state === 'open') ? '印の付いた言葉が入っています。選ぶまで、GitHub には出しません。' : '押すと、公開しないほうがよい言葉が無いかを AI がもう一度見てから' + (task ? '作る画面を開きます。見つかったら、開かずにお知らせします。' : '書きます。見つかったら、書かずにお知らせします。'))
+    + (shown.length ? '画像は ' + shown.length + ' 枚出します（撮った場所などの情報は落とします）。' : '画像は出しません。') + 'ほかに、' + (task ? 'この話と結ぶ' : '二重に作らない') + 'ための見えない印が 1 行入ります。</p>';
 }
 function paintTalkMake(now) {
   for (const el of Array.from(tkEl('talkbody').querySelectorAll('[data-act="tk-word"]'))) {
     const typed = (tkWords[now.id] || {})[el.dataset.words];
     if (typed !== undefined && el.value !== typed) el.value = typed;
   }
-  const mk = talkMake(now);
+  const task = talkTaskMake(now, Date.now());
+  const mk = talkMake(now) || task;
+  const when = tkEl('tkwhen');
+  if (when) { when.hidden = !(task && task.when); when.textContent = task && task.when ? '予定: ' + task.when + '（日本時間）' : ''; }
   const out = tkEl('tkout');
   const add = tkAddOf(now);
   if (!(add || mk) || !out) return;
-  const doc = add ? talkAddition(now) : talkPublic(now);
+  const doc = add ? talkAddition(now) : task ? talkTaskPublic(now) : talkPublic(now);
   tkOutDoc = { id: now.id, title: doc.title || '', body: doc.body, issue: add ? add.issue : null };
-  const html = tkOutOf(now, doc);
+  const html = tkOutOf(now, doc, Boolean(task && !add));
   if (html !== tkOutHtml || !out.innerHTML) { out.innerHTML = html; tkOutHtml = html; }
-  const b = tkEl(add ? 'tkadd' : 'tkmake');
+  const b = tkEl(add ? 'tkadd' : task ? 'tktask' : 'tkmake');
   // 通信中の印（op-busy）が付いているあいだは、押せるかを触らない
   if (b && !b.classList.contains('op-busy')) b.disabled = !(add || mk).ok;
 }
@@ -101,7 +104,7 @@ function talkWordInput(el) {
 }
 const tkMadeWords = (made) => '#' + made.issue + (made.kind === 'epic' ? '（EPIC）' : '（小さなタスク）');
 const tkAddedHtml = (made) => '<p class="tk-note ai" data-testid="talk-done">' + lr('#' + made.issue) + ' に足しました。設計するときに、ストーリーに入れるかを決めます。まだ作り始めません。</p>';
-const tkMakingHtml = () => '<p class="tk-note ai" role="status" data-testid="talk-making">GitHub に書いています。公開しないほうがよい言葉が無いかを見てから書くので、1〜2 分かかることがあります。窓を閉じても続きます。</p>';
+const tkMakingHtml = (t) => tkIsTask(t) ? '<p class="tk-note ai" role="status" data-testid="talk-making">公開しないほうがよい言葉が無いかを見ています。1〜2 分かかることがあります。</p>' : '<p class="tk-note ai" role="status" data-testid="talk-making">GitHub に書いています。公開しないほうがよい言葉が無いかを見てから書くので、1〜2 分かかることがあります。窓を閉じても続きます。</p>';
 // Issue はできたが、並びに入れる所で止まったもの
 const tkMadeHtml = (t) => '<p class="tk-note" role="status" data-testid="talk-made">' + lr(tkMadeWords(t.made)) + ' はできましたが、並びに入れる所で止まっています。続きをすると、そこから進みます（もう 1 つできることはありません）。</p>'
   + '<div class="tk-acts">' + tkBtn('tk-make', '続きをする', { id: t.id, op: true, cls: 'vbtn a-check tk-main' }) + tkBtn('tk-stop', 'やめる', { id: t.id, op: true }) + '</div>';

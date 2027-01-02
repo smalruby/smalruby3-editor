@@ -18,6 +18,7 @@ const { assistSummary } = require('./monitor-assist');
 const { hostRowOf, hostNow } = require('./monitor-host');
 const { epicHalted } = require('./human-action');
 const { talkDeskRow } = require('./monitor-talk');
+const { taskLastView, taskLastNow } = require('./monitor-task-last');
 
 /**
  * 「YYYY-MM-DD」を画面の日付にする。今年なら「1/4」、ほかの年は「2028/3/31」。
@@ -148,7 +149,7 @@ function deskWords(w, it) {
  *   blocked: [{key, issue}]（止まっている worker）, tasks: GET /tasks, today: 'YYYY-MM-DD', query: 探す欄の文字,
  *   aside: 「いまはやらない」に外した鍵（Issue の番号・'learn'・話の id）, talks: GET /talks の talks（話したこと） }
  * @returns {object} { next, after, hosting（ホストで進めているもの。数に入れない）, handed, answered, aside（「いまはやらない」。数に入れない）, notYet, undated, design, idle, start, blocked, count, total, filtered }
- *   行は { type: 'host'|'question'|'assist'|'learn'|'talk'|'wait', issue, title, url, prs, priority, size, tag, now, button, reason, behind, w, entry, learn, when }。
+ *   行は { type: 'host'|'question'|'assist'|'learn'|'talk'|'last'|'wait', issue, title, url, prs, priority, size, tag, now, button, reason, behind, w, entry, learn, when }。
  *   task は定期のタスクの状態（GET /tasks の state）。付いている行は、表と EPIC の流れも now の言葉を写す（#6073）。
  *   kept は設計の順番を待つ EPIC の、いままでのボタン（番号 → 行）。count は見出しの「いま動けるもの」、total は探す欄で絞る前の数（帯とタブに出す）
  */
@@ -214,7 +215,12 @@ function deskModel(o) {
     // 話したこと（#6133）。Issue がまだ無いので、番号の代わりに話の id で見分ける
     for (const t of o.talks || []) {
         const x = talkDeskRow(t);
-        if (x) rows.push(make('talk', null, { talk: t, title: x.title, now: x.now, at: t.at, tag: x.late || x.ready ? { key: 'check', label: '確かめる' } : { key: 'answer', label: '答える' }, button: x.late ? 'もう一度頼む' : '中を見て答える' }));
+        if (x) rows.push(make('talk', null, { talk: t, title: x.title, now: x.now, at: t.at, tag: x.host ? { key: 'hand', label: '🖥 ホストに渡す' } : x.late || x.ready ? { key: 'check', label: '確かめる' } : { key: 'answer', label: '答える' }, button: x.late ? 'もう一度頼む' : x.host ? '貼る文を見る' : '中を見て答える' }));
+    }
+    // 定期タスクの用意ができて、最後に人間かホストがすること（#6138）。1 つの Issue に 1 行（D46）
+    const lasting = Object.values(taskOf).map(taskLastView).filter(Boolean);
+    for (const v of lasting) {
+        rows.push(make('last', v.issue, { title: (byIssue[v.issue] || {}).title || v.title, task: 'last', size: { key: 'small', label: 'タスク', parent: null }, tag: { key: 'hand', label: v.who === 'host' ? '🖥 ホストに渡す' : '人間の作業' }, now: taskLastNow(v), button: '用意できたものを見る' }));
     }
     const after = (on) => ((on || []).length ? on.map((n) => '#' + n).join('・') : 'ほかの Issue') + ' のあと';
     // 定期のタスクなど（Kind=Task）。案・質問ができていれば、ほかを待っていても出す（D45）。始めてよいかの返事は、待つあいだ出さない（D14）
@@ -263,7 +269,7 @@ function deskModel(o) {
     for (const n of Object.keys(taskOf)) {
         const t = taskOf[n];
         const it = byIssue[t.issue];
-        if (t.type !== 'cron' || t.builtin || ['scheduled', 'queued', 'running'].indexOf(t.state) < 0 || (it && it.hitl) || !free(t.issue)) continue;
+        if (t.type !== 'cron' || t.builtin || ['scheduled', 'queued', 'running'].indexOf(t.state) < 0 || (it && it.hitl) || !free(t.issue) || lasting.some((v) => v.issue === t.issue)) continue;
         const d = t.nextRunAt ? new Date(t.nextRunAt) : null;
         const iso = d ? d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') : null;
         out.notYet.push(make('wait', t.issue, { title: t.title || (it && it.title) || '#' + t.issue, sort: iso || 'x',

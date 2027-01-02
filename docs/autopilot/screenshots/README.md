@@ -60,4 +60,8 @@ autopilot モニタ（`tools/autopilot/src/monitor.js` の Web UI）の動作イ
 | `monitor-talk-similar-light.png` / `monitor-talk-similar-busy.png` | 似ているものと「#N に足す」/ 作っている途中の EPIC だけのとき（足すボタンが無い） |
 | `monitor-talk-add-light.png` / `monitor-talk-add-dark.png` / `monitor-talk-add-phone.png` | EPIC に足す前に出る文。ライト・ダーク・スマホの幅 |
 | `monitor-talk-add-compare.png` | 合意した絵（左）と、「#N に足す」の実装（右） |
+| `monitor-talk-task-light.png` / `monitor-talk-task-dark.png` / `monitor-talk-task-phone.png` / `monitor-talk-task-opened.png` | 定期タスク。予定とだれがするか（1470×830・ダーク・スマホの幅）/ 作る画面を開いたあと |
+| `monitor-talk-host-light.png` / `monitor-talk-host-dark.png` / `monitor-talk-host-phone.png` | ホストの Claude に貼る文（1470×830・ダーク・スマホの幅） |
+| `monitor-task-last-light.png` / `monitor-task-last-dark.png` / `monitor-task-last-phone.png` | 用意ができたあと、最後に人間・ホストがすることの窓 |
+| `monitor-talk-hand-compare.png` | 合意した絵（左）と、定期タスク・最後が人間のもの・貼る文の実装（右） |
 | `monitor-talk-compare.png` | 合意した絵（左）と実装（右）を並べたもの |

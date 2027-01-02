@@ -15,7 +15,7 @@
 | 止まっている worker | worker が入力を待っているとき。「次の 1 件」より上 | `blocked-panel` |
 | 次の 1 件 | いま動けるものがあるとき。探す欄で絞っているあいだは出さない | `desk-next`（先にする理由 `desk-reason`） |
 | そのあと | 2 件目から | 見出し `desk-after-head`・列 `desk-after` |
-| 行 | ホストですること・質問・頼み・学び・そのほかの 5 種類。次の 1 件も同じ testid を持つ | `inbox-host`・`inbox-question`・`inbox-assist`・`inbox-learning`・`inbox-wait`（`data-issue`・`data-kind`。EPIC は `data-epic-phase`、答えたのに 🙋 が付いたままは `data-reminder="1"`）・題名 `inbox-wait-title`・2 行目 `inbox-wait-meta`・札 `desk-tag`・大きさの印 `desk-size` |
+| 行 | ホストですること・質問・頼み・学び・そのほかと、話したこと（`inbox-talk`）・タスクの最後にすること（`inbox-last`）。次の 1 件も同じ testid を持つ | `inbox-host`・`inbox-question`・`inbox-assist`・`inbox-learning`・`inbox-wait`（`data-issue`・`data-kind`。EPIC は `data-epic-phase`、答えたのに 🙋 が付いたままは `data-reminder="1"`）・題名 `inbox-wait-title`・2 行目 `inbox-wait-meta`・札 `desk-tag`・大きさの印 `desk-size` |
 | 行のボタン | ページを開くだけのものはすぐ開く。🙋 や Status を動かすものは、行の中で「これを行います」と確かめる | `inbox-action` → `inbox-confirm`（`inbox-confirm-do` / `inbox-confirm-cancel`） |
 | 行の 2 つ目のボタン | 設計の相談の「答えた」・止まっているかもしれない答えの「渡すのを取り消す」は、押すとすぐ送る。マージ待ちの「確認の画面を開く」は画面を開き、代わりの案が返ったときの「GitHub で Approve してマージする」は、確かめが通れば PR を開く | `inbox-secondary` |
 | ［いまはやらない］ | 次の 1 件は文字のボタン、そのあとは「↓」。作業机から外す（下の「[いまはやらない](#いまはやらない)」） | `desk-aside-btn` |
@@ -46,6 +46,17 @@
 
 「新しいアイデアを話す」で渡したもののうち、読み終わって人間が決めるのを待つものと、めやすを過ぎたものが行になる（`inbox-talk`。[talk.md](talk.md)）。
 Issue の番号がまだ無いので、「いまはやらない」の鍵は話の id を使う。同じ優先度・後ろで待つ数なら、番号のある行のあとに、話した順で並べる。
+
+## タスクの最後にすること
+
+用意までを autopilot がするタスク（`autopilot-task-last:`）は、用意ができるたびに人間の番になる（`inbox-last`）。1 つの Issue に 1 行で、済ませる前に次の用意ができても増えない。
+［用意できたものを見る］（`desk-last-open`）で窓（`task-last`）が開き、する人・すること・用意できたものを新しい順に見せる。
+
+![用意できたもの（人間がすること）](../screenshots/monitor-task-last-light.png)
+
+- ホストがすることなら、貼る文（`task-last-paste`）と［文をコピーする］・［渡した］。人間がすることなら［済ませた］（どちらも `task-last-done`）。
+- 押すと、見えていた回までが済みになり、Issue に記録が残る。開いているあいだにできた次の用意は残る。ゴーサイン（🙋）は変えない。
+- 「いまはやらない」で外せる。次の用意ができたら戻ってくる。
 
 ## 並べ方と、数えるもの
 
