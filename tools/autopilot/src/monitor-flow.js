@@ -33,6 +33,29 @@ function flowStage(it) {
 }
 
 /**
+ * EPIC・小さなタスクの作業の、いまの様子（#6327）。「作業は続きます」「確かめには進みません」を出してよいかを、画面も daemon もこれで決める。
+ * @param {object[]} items 板の item
+ * @param {number} issue
+ * @param {object[]} [finished] マージして板から外れたもの（{ issue }）
+ * @returns {'going'|'returned'|'design'|'stopped'|'over'|''} 動いている（確かめる番も） / 設計に戻した / 設計待ち / 人間が GitHub で止めた・まだ始めていない / 済んだ / 分からない
+ */
+function flowNow(items, issue, finished) {
+    const it = (items || []).find((x) => x && x.issue === issue);
+    if (!it) return (finished || []).some((x) => x && x.issue === issue) ? 'over' : '';
+    if (it.status === 'Done' || it.status === 'Close') return 'over';
+    if (it.returned) return 'returned';
+    // マージずみで、［EPIC を閉じる］を待つもの。確かめはもう無いが、残った子が動いていることがあるので、どちらとも言わない
+    if (it.epicCloseOffer) return '';
+    const epic = it.kind === 'EPIC' || Boolean(it.tracker) || (it.labels || []).indexOf('🧭 tracking') >= 0;
+    const stage = epic ? flowStage(it) : 1;
+    if (stage === 0) return 'design';
+    // 確かめる番の 🙋 は人間の用。ほかの 🙋 は、人間が止めているか人間の返事待ち（talk-fix.js の workerRoute と同じ）
+    const gate = epic ? stage >= 2 : it.status === 'Review' || it.status === 'DoD';
+    const hitl = it.hitl || it.hitlLabel || (it.labels || []).indexOf('🙋 HITL') >= 0;
+    return ['Sprint Backlog', 'In Progress', 'Review', 'DoD'].indexOf(it.status) < 0 || it.aiStatus === 'Discussing' || (hitl && !gate) ? 'stopped' : 'going';
+}
+
+/**
  * 作業机の行を、EPIC のカードに出す短い言葉にする。
  * @param {object} r deskModel の行
  * @param {boolean} kid 子の行か（「子の #N が」に続ける）
@@ -179,6 +202,6 @@ function flowModel(o) {
 }
 
 /** ブラウザへ埋め込む関数（monitor.js の SHARED_CLIENT_FNS） */
-const FLOW_CLIENT_FNS = [flowStage, flowWords, flowModel];
+const FLOW_CLIENT_FNS = [flowStage, flowNow, flowWords, flowModel];
 
-module.exports = { flowStage, flowWords, flowModel, FLOW_CLIENT_FNS };
+module.exports = { flowStage, flowNow, flowWords, flowModel, FLOW_CLIENT_FNS };

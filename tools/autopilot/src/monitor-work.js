@@ -108,6 +108,18 @@ function workState(t) {
     return t.reply && t.reply.kind === 'request' && !t.paste ? { label: '頼みを受け取りました', tone: 'done' } : { label: 'ホストに渡すのを待っています', tone: 'human' };
 }
 
+/** 済んだ話が入った先。番号が無ければ空。結果の言葉は workState（#6327） */
+function workWent(t) {
+    const r = t.state === 'done' && t.result;
+    if (!r || ['later', 'added'].indexOf(r.kind) < 0) return '';
+    return '#' + r.issue + (r.kind === 'later' && r.epic ? '（あとの EPIC #' + r.epic + ' の子）' : '');
+}
+
+/** 「あとの EPIC に入れる」の説明の頭に書く、いまの作業の様子。`now` は monitor-flow.js の flowNow。当てはまる文が無ければ空（#6327） */
+function workNowText(now, issue) {
+    return { going: 'いまの作業は続きます。', returned: '#' + issue + ' は設計に戻したので、作業は止まったままです。', over: '#' + issue + ' はもう済んでいます。' }[now] || '';
+}
+
 /**
  * その所（EPIC・小さなタスク）の確かめを待たせている話（D87）。まだ読まれていないもの・直すか答えるのを待つもの・どうするかを決めていないもの・
  * 直した子がまだ入っていないもの。やめる・言い直す・消す・ホストに貼る文にすると外れるので、永久には止まらない。
@@ -141,6 +153,6 @@ function workShown(el, box, ms) {
 }
 
 /** ブラウザへ埋め込む関数（monitor.js の SHARED_CLIENT_FNS） */
-const WORK_CLIENT_FNS = [workPlace, workTalks, workUnseen, workNews, workOver, workDeskRow, workState, workHold, workHoldText, workShown];
+const WORK_CLIENT_FNS = [workPlace, workTalks, workUnseen, workNews, workOver, workDeskRow, workState, workWent, workNowText, workHold, workHoldText, workShown];
 
-module.exports = { workPlace, workTalks, workUnseen, workNews, workOver, workDeskRow, workState, workHold, workHoldText, workShown, WORK_CLIENT_FNS };
+module.exports = { workPlace, workTalks, workUnseen, workNews, workOver, workDeskRow, workState, workWent, workNowText, workHold, workHoldText, workShown, WORK_CLIENT_FNS };

@@ -357,7 +357,7 @@ function renderTalkRows() {
     const s = talkState(t);
     const place = t.purpose === 'work' ? null : talkPlace(t);
     return '<div class="tk-row" data-testid="talk-row" data-talk="' + t.id + '"><div class="tk-t">' + esc(talkText(t)) + '</div><div class="tk-m"><span class="kind c-' + s.tone + '">' + esc(s.label) + '</span>'
-      + '<span>' + esc(talkClock(t.at, Date.now())) + '</span>' + (place ? '<span>' + esc(talkPlaceWords(place).label) + '</span>' : '') + (t.issue ? lr('#' + t.issue) : '') + (t.made ? lr('#' + t.made.issue) : '') + tkBtn('tk-show', '開く', { id: t.id }) + gone(t.id) + '</div></div>';
+      + '<span>' + esc(talkClock(t.at, Date.now())) + '</span>' + (place ? '<span>' + esc(talkPlaceWords(place).label) + '</span>' : '') + (t.issue ? lr('#' + t.issue) : '') + (t.purpose === 'work' && workWent(t) && workWent(t) !== '#' + t.issue ? '<span>' + lr(workWent(t)) + '</span>' : '') + (t.made ? lr('#' + t.made.issue) : '') + tkBtn('tk-show', '開く', { id: t.id }) + gone(t.id) + '</div></div>';
   }).join('') + (tkEl('talkq').value.trim() ? '' : talkBroken.map((id) => '<div class="tk-row" data-testid="talk-broken"><div class="tk-t">壊れていて読めないものがあります（' + esc(id) + '）</div><div class="tk-m">' + gone(id) + '</div></div>').join(''))
     + (talkAll && !list.length && !talkBroken.length ? '<p class="tk-sub">当たるものはありません</p>' : '');
   if (html === tkRowsHtml) return;

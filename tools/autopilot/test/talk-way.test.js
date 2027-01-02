@@ -39,7 +39,7 @@ function setup(over = {}, epic = {}) {
     const killed = [];
     const ctx = { state, env, cfg: { repo: 'o/r', now: () => 500, settings: {}, projectId: 'P', fields: {} }, log: () => {}, killSession: (s) => killed.push(s) };
     const get = () => state.talkStore.get('t-1');
-    const go = (fn, x = {}) => fn(ctx, { id: 't-1', rev: T.revOf(get()), text: W.wayTexts(get())[fn === W.laterTalk ? 'later' : 'design'], ...x }, deps);
+    const go = (fn, x = {}) => fn(ctx, { id: 't-1', rev: T.revOf(get()), text: W.wayTexts(get(), state)[fn === W.laterTalk ? 'later' : 'design'], ...x }, deps);
     return { ctx, state, gh, calls, killed, deps, get, go };
 }
 
@@ -84,7 +84,7 @@ test('印が残っていても、GitHub が止まっていても、止めるの�
 test('2 つの画面で違うものを押したら、先の 1 つだけが効く（D55）', async () => {
     const s = setup();
     const body = { id: 't-1', rev: T.revOf(s.get()), ...{ text: W.wayTexts(s.get()).design } };
-    const [a, b] = await Promise.all([W.returnTalk(s.ctx, body, s.deps), W.laterTalk(s.ctx, { ...body, text: W.wayTexts(s.get()).later }, s.deps)]);
+    const [a, b] = await Promise.all([W.returnTalk(s.ctx, body, s.deps), W.laterTalk(s.ctx, { ...body, text: W.wayTexts(s.get(), s.state).later }, s.deps)]);
     assert.deepEqual([a.status, b.status], [200, 409]);
     assert.deepEqual(s.calls, []);
     assert.notEqual((await s.go(W.laterTalk)).status, 200, 'あとから別の道も選べない');
@@ -177,7 +177,7 @@ test('設計待ちの EPIC への頼みでは、どちらの受け口も断り�
 test('画面は、選べる道と公開される文を受け取る。印を片づける操作も使える', async () => {
     const s = setup({ marks: [{ words: '基準', why: 'x', state: 'open' }] });
     const view = () => talkIo.talkView(s.get(), s.ctx.cfg, false, s.state);
-    assert.deepEqual(view().ways, { design: true, later: true, designText: W.wayTexts(s.get()).design, laterText: W.wayTexts(s.get()).later, sumText: '', marks: true });
+    assert.deepEqual(view().ways, { design: true, later: true, now: 'going', designText: W.wayTexts(s.get(), s.state).design, laterText: W.wayTexts(s.get(), s.state).later, sumText: '', marks: true });
     const r = talkIo.talkOnce(s.ctx, 'mark', { id: 't-1', rev: T.revOf(s.get()), words: '基準' });
     assert.equal(r.status, 200, JSON.stringify(r.body.message));
     await s.go(W.returnTalk);
@@ -336,4 +336,40 @@ test('止まっているあいだは、めやすを過ぎても「まだ直っ�
     assert.equal(phase(), 'late');
     s.state.returns = { 10: { epic: 10, state: 'stopped' } };
     assert.equal(phase(), 'fixing');
+});
+
+// 作業の様子ごとの、GitHub に出る文（#6327）。画面の説明は monitor-work-view.test.js
+const KIDS = { subIssues: { total: 1, completed: 1 } };
+const NOW_TABLE = [
+    ['作っている', {}, 'going', /#10 の作業はそのまま続けます。/],
+    ['確かめる番', { ...KIDS, aiStatus: 'Release Check', hitl: true }, 'going', /#10 の作業はそのまま続けます。/],
+    ['設計に戻した', { back: true }, 'returned', /#10 は設計に戻したので、もう一度合意するまで止まっています。/],
+    ['済んだ', { status: 'Done' }, 'over', /#10 はもう済んでいます。/],
+    ['済んで一覧から外れた', { off: true }, 'over', /#10 はもう済んでいます。/],
+    ['GitHub で止めた', { status: 'Blocked' }, 'stopped', null],
+];
+
+test('「あとの EPIC に入れる」で出る文は、作業の様子に合う。見せた文がそのまま書かれる（#6327）', async () => {
+    for (const [name, { back, off, ...epic }, now, words] of NOW_TABLE) {
+        const s = setup({}, epic);
+        if (back) s.state.returns[10] = { epic: 10, talk: 't-0', at: 1, state: 'stopped', was: {}, wrote: {} };
+        if (off) { s.state.board.items.shift(); s.state.finished = { items: { 10: { issue: 10, size: 'epic' } } }; }
+        const ways = W.wayView(s.get(), s.state);
+        assert.equal(ways.now, now, name);
+        if (words) assert.match(ways.laterText, words, name);
+        if (now !== 'going') assert.doesNotMatch(ways.laterText, /続けます/, name);
+        const r = await s.go(W.laterTalk, { text: ways.laterText });
+        assert.equal(r.status, 200, `${name}: ${JSON.stringify(r.body)}`);
+        const made = s.calls.find((c) => c[0] === 'create')[1];
+        assert.equal(`${made.title}\n\n${made.body}`, ways.laterText, name);
+    }
+});
+
+test('言葉を見直しているあいだに様子が変わり、見せた文と違ったら、作らない（#6327）', async () => {
+    const s = setup();
+    const { laterText } = W.wayView(s.get(), s.state);
+    s.deps.check = async () => { s.state.board.items[0].status = 'Done'; return []; };
+    assert.equal((await s.go(W.laterTalk, { text: laterText })).status, 409);
+    assert.deepEqual(s.calls, []);
+    assert.equal(s.get().way, undefined, '道は、まだ選べる');
 });

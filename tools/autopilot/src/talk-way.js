@@ -16,6 +16,7 @@ const ret = require('./epic-return-io');
 const write = require('./epic-return-write');
 const M = require('./talk-summary');
 const make = require('./talk-make');
+const { flowNow } = require('./monitor-flow');
 const { talkView } = require('./talk-io');
 const { AUTOPILOT_LABEL, SPEC_CHANGE_LABEL } = require('./phases');
 
@@ -31,14 +32,16 @@ function summaryText(t) {
 
 /** あとの EPIC の子にする Issue の目印。直しの子（talk-fix.js の fixChild）と同じにすると、開いている直しの子をあとの EPIC へ移してしまう */
 const laterId = (t) => `${t.id}-later`;
-/** あとの EPIC の子にする Issue */
-function laterIssue(t) {
+/** もとの作業のいま。続くと書くのは、動いているときだけ（#6327） */
+const NOW_WORDS = { going: 'の作業はそのまま続けます。', returned: 'は設計に戻したので、もう一度合意するまで止まっています。', over: 'はもう済んでいます。' };
+/** あとの EPIC の子にする Issue。`now` は flowNow */
+function laterIssue(t, now) {
     const words = requestOf(t);
     const changes = changesOf(t);
     return {
         title: `feat: ${Array.from(words.replace(/</g, '＜').replace(/@/g, '＠')).slice(0, 80).join('')}`,
         body: [`${P.TALK_MARKER_PREFIX}${laterId(t)} -->`, '## すること', '', P.talkQuote(words), ...(changes ? ['', '## 前の EPIC の内容から変わること', '', P.talkQuote(changes)] : []), '',
-            `上は、#${t.issue} について人間がモニターで頼んだことを、AI がまとめたものです。#${t.issue} の作業はそのまま続けます。`, '', `Refs #${t.issue}`, ''].join('\n'),
+            `上は、#${t.issue} について人間がモニターで頼んだことを、AI がまとめたものです。${NOW_WORDS[now] ? `#${t.issue} ${NOW_WORDS[now]}` : ''}`, '', `Refs #${t.issue}`, ''].join('\n'),
     };
 }
 
@@ -52,11 +55,13 @@ function wayTexts(t, state = {}) {
     const sum = summaryText(t);
     const small = smallOf(t, state);
     if (small) return { design: write.returnBlock({ talk: t.id, ...extraOf(t, state) }) + (sum ? `\n${sum}` : ''), later: requestOf(t) ? P.talkSwap(Small.separateText(t), t.marks) : '' };
-    const later = requestOf(t) ? laterIssue(t) : null;
+    const later = requestOf(t) ? laterIssue(t, nowOf(t, state)) : null;
     return { design: write.returnBlock({ talk: t.id }) + (sum ? `\n${sum}` : ''), later: later ? `${later.title}\n\n${later.body}` : '' };
 }
 
 const itemsOf = (state) => (state.board && state.board.items) || [];
+/** 作業のいまの様子。設計に戻したかは、板より新しい記録で見る */
+const nowOf = (t, state) => flowNow(itemsOf(state).map((x) => (x && x.issue === t.issue ? { ...x, returned: R.returnedEpic(state.returns, itemsOf(state), t.issue) } : x)), t.issue, Object.values((state.finished && state.finished.items) || {}));
 const itemOf = (state, n) => itemsOf(state).find((x) => x && x.issue === n) || null;
 /** 作っている AI か直しの子が、いま直しているか。あとの EPIC にも入れると、同じことを 2 回作る */
 const beingFixed = (t) => Boolean(t.fix) && !t.fix.error && (t.fix.state === 'given' || (t.fix.state === 'waiting' && Boolean(t.fix.child)));
@@ -75,7 +80,7 @@ const waysOf = (t, state) => ({
 const wayView = (t, state) => {
     const ways = waysOf(t, state);
     const texts = wayTexts(t, state);
-    return { ...ways, designText: ways.design ? texts.design : '', laterText: ways.later ? texts.later : '', sumText: canSum(t, state) ? summaryText(t) : '', marks: T.openMarks(t).length > 0 };
+    return { ...ways, now: nowOf(t, state), designText: ways.design ? texts.design : '', laterText: ways.later ? texts.later : '', sumText: canSum(t, state) ? summaryText(t) : '', marks: T.openMarks(t).length > 0 };
 };
 /** 止まっている EPIC のこと。無ければ null */
 function returnedView(state, issue) {
@@ -195,7 +200,7 @@ function separate({ cfg, state }, t) {
     return { status: 200, body: { ok: true, open: id, opened: talkView(store.get(id), cfg, false, state) } };
 }
 
-/** `POST /talks/later` あとの EPIC に入れる（小さなタスクでは、別の小さなタスクにする）。いまの作業は続く */
+/** `POST /talks/later` あとの EPIC に入れる（小さなタスクでは、別の小さなタスクにする）。いまの作業は変えない */
 const laterTalk = (ctx, body, deps = {}) => once(ctx, body, async (t) => {
     const { cfg, state, log } = ctx;
     const io = toolsOf({ enroll: ctx.enroll, ...deps });
@@ -210,10 +215,13 @@ const laterTalk = (ctx, body, deps = {}) => once(ctx, body, async (t) => {
         if (checked.refuse) return no(...checked.refuse.slice(0, 3));
         // 見直しているあいだに、作っている AI へ渡ったかもしれない
         if (!waysOf(checked.t, state).later) return no(409, ...CHANGED);
+        // 様子が変わると、文も変わる。見せていない文は出さない
+        if (wayTexts(checked.t, state).later !== body.text) return no(409, ...CHANGED);
+        const doc = laterIssue(checked.t, nowOf(checked.t, state));
         // 作る前に道を決める。作れたのに返事が届かなかったあとで「設計に戻す」も選ぶと、両方に入る
         t = store.put({ ...checked.t, ...T.pressed(checked.t), way: 'later' });
         const token = await io.botToken();
-        child = await io.findMade({ ...t, id: laterId(t) }, cfg, io, token) || await io.createIssue(cfg.repo, { ...laterIssue(t), labels: [AUTOPILOT_LABEL, SPEC_CHANGE_LABEL] }, token);
+        child = await io.findMade({ ...t, id: laterId(t) }, cfg, io, token) || await io.createIssue(cfg.repo, { ...doc, labels: [AUTOPILOT_LABEL, SPEC_CHANGE_LABEL] }, token);
         t = store.put({ ...t, later: child });
     }
     const { followUpEpic } = await io.addToFollowUpEpic(t.issue, [child], cfg);

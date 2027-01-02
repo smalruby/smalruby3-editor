@@ -92,8 +92,10 @@ async function wkAddImages(files) {
 const workNewsOf = (issue) => workNews(lastTalks).find((x) => x.issue === issue) || null;
 const workMark = (issue) => (workNewsOf(issue) ? '<button type="button" class="kind c-done wk-new" data-act="wk-open" data-issue="' + Number(issue) + '" data-testid="work-new">新しい答え</button>' : '');
 const workBtn = (issue, label) => '<button type="button" class="ibtn wk-ask" data-act="wk-open" data-issue="' + Number(issue) + '" data-testid="work-open">' + (label || '聞く・頼む') + '</button>';
-// 確かめに進まないわけ（D87）。本文に足すのを待つもの（設計待ち）には、確かめがまだ無い
-const workHoldHtml = (issue, talks, more) => { const text = workHoldText(workHold(talks || lastTalks, issue, (lastBoard || {}).items).filter((t) => t.phase !== 'add')); return text ? '<p class="tk-sub wk-hold" data-testid="work-hold">⏳ ' + esc(text + (more || '')) + '</p>' : ''; };
+// 確かめがこれからある所か。済んだもの・設計待ち・設計に戻したものには、進む先の確かめが無い（#6327）
+const wkAhead = (issue) => ['going', 'stopped'].indexOf(flowNow((lastBoard || {}).items, issue, (lastBoard || {}).finished)) >= 0;
+// 確かめに進まないわけ（D87）。本文に足すのを待つもの（設計待ち）は数えない
+const workHoldHtml = (issue, talks, more) => { const text = wkAhead(issue) ? workHoldText(workHold(talks || lastTalks, issue, (lastBoard || {}).items).filter((t) => t.phase !== 'add')) : ''; return text ? '<p class="tk-sub wk-hold" data-testid="work-hold">⏳ ' + esc(text + (more || '')) + '</p>' : ''; };
 // 人間の番ではないので、作業机の数に入れない（D48）
 function workNewsHtml() {
   const rows = workNews(lastTalks);
@@ -153,7 +155,7 @@ function wkChooseHtml(t) {
   // 済んだ小さなタスクでは、道は 1 つだけ（D90）
   if (!wkPlace.returned && t.small && w.later && !w.design) return lr('#' + t.issue) + ' はもう済んでいるので、別の小さなタスクにするかを決めてください。';
   const names = (w.sumText ? ['まとめを本文に足すか'] : []).concat(wkWayNames(t, t.small ? 'EPIC にするか' : '設計に戻すか', t.small ? '別の小さなタスクにするか' : 'あとの EPIC に入れるか'));
-  return (wkPlace.returned ? (t.small ? 'もう EPIC にしてあります。' : 'もう設計に戻してあります。') : '') + (names.length ? names : ['言い直すか', 'ホストに貼る文にするか']).join('、') + 'を選んでください。' + (wkPlace.returned ? '' : '選ぶまで、確かめには進みません。');
+  return (wkPlace.returned ? (t.small ? 'もう EPIC にしてあります。' : 'もう設計に戻してあります。') : '') + (names.length ? names : ['言い直すか', 'ホストに貼る文にするか']).join('、') + 'を選んでください。' + (wkPlace.returned || !wkAhead(t.issue) ? '' : '選ぶまで、確かめには進みません。');
 }
 // 合意を変えるときの 2 つの道（#6276）。公開される文と、押すと起きることを、押す前に見せる
 function wkWaysHtml(t) {
@@ -165,9 +167,9 @@ function wkWaysHtml(t) {
   const design = w.design ? '<div class="tk-form" data-testid="work-return"><p><b>' + back + '</b></p><p class="tk-sub">' + lr('#' + t.issue) + ' の作業はすぐ止まります。' + (small ? 'この Issue が、そのまま EPIC になります。' : '') + 'できている所は残ります。設計の並びのいちばん下に入り、もう一度合意するまで始まりません。設計の相談が始まるまでは［続きから動かす］で取り消せます。</p>'
     + text(w.designText) + (w.marks ? '<p class="tk-sub">すぐ止まります。まとめは、印の付いた言葉をどうするか決めてから足します。</p>' : '')
     + '<div class="tk-acts">' + tkBtn('wk-return', back, { id: t.id, to: t.id, op: true, cls: 'vbtn a-hand' }) + '</div></div>' : '';
-  const later = w.later && small ? '<div class="tk-form" data-testid="work-later"><p><b>別の小さなタスクにする</b></p><p class="tk-sub">' + (w.design ? 'いまの作業は続きます。' : '') + '下のまとめを入れた、新しいアイデアが開きます。まだ GitHub には出ません。足りない欄を書き、公開される文を見てから作ります。</p>'
+  const later = w.later && small ? '<div class="tk-form" data-testid="work-later"><p><b>別の小さなタスクにする</b></p><p class="tk-sub">' + (w.now === 'going' ? workNowText(w.now, t.issue) : '') + '下のまとめを入れた、新しいアイデアが開きます。まだ GitHub には出ません。足りない欄を書き、公開される文を見てから作ります。</p>'
     + '<h4>新しいアイデアに入る文</h4><div class="wk-text">' + esc(w.laterText) + '</div><div class="tk-acts">' + tkBtn('wk-later', '別の小さなタスクにする', { id: t.id, to: t.id, op: true, cls: 'vbtn a-check' }) + '</div></div>'
-    : w.later ? '<div class="tk-form" data-testid="work-later"><p><b>あとの EPIC に入れる</b></p><p class="tk-sub">いまの作業は続きます。頼みは、' + lr('#' + t.issue) + ' のあとの EPIC の子になります。</p>'
+    : w.later ? '<div class="tk-form" data-testid="work-later"><p><b>あとの EPIC に入れる</b></p><p class="tk-sub">' + lr(workNowText(w.now, t.issue)) + '頼みは、' + lr('#' + t.issue) + ' のあとの EPIC の子になります。</p>'
     + text(w.laterText) + '<div class="tk-acts">' + tkBtn('wk-later', 'あとの EPIC に入れる', { id: t.id, to: t.id, op: true, off: w.marks, tip: w.marks ? '先に、公開しないほうがよい言葉をどうするか決めてください' : '', cls: 'vbtn a-check' }) + '</div></div>' : '';
   const sum = w.sumText ? '<div class="tk-form" data-testid="work-summary"><h4>' + lr('#' + t.issue) + ' の本文に足すまとめ（公開されます）</h4><div class="wk-text">' + esc(w.sumText) + '</div><div class="tk-acts">'
     + tkBtn('wk-summary', 'まとめを本文に足す', { id: t.id, to: t.id, op: true, off: w.marks, tip: w.marks ? '先に、公開しないほうがよい言葉をどうするか決めてください' : '', cls: 'vbtn a-check' }) + '</div></div>' : '';
@@ -184,6 +186,13 @@ function wkReturnedHtml(r) {
     + (r.wrote ? '' : 'まだ GitHub に書けていません（あとで自動で書きます）。') + (r.undo ? '<div class="tk-acts"><button type="button" class="vbtn a-check" data-act="wk-go-on" data-issue="' + Number(r.epic) + '" data-fk="wk-go-on" data-op-key="' + esc(opKey('talks/go-on', r.epic)) + '" data-testid="work-go-on">続きから動かす</button></div><p class="tk-sub">' + (r.small ? 'EPIC にするのを取り消し、小さなタスクのまま、止めたところから続けます。' : '合意した内容は、戻す前のままになります。') + '足した文は、消さずに「取り消しました」と書き足します。</p>'
       : r.broken ? '<p class="tk-sub">止めた記録が壊れています。GitHub で本文の「前の合意:」を「合意:」に直し（小さなタスクを EPIC にしていたものは、Project の Kind を Issue に戻し、🧭 tracking が付いていれば外し）、一覧が新しくなると［続きから動かす］が出ます。</p>' : '<p class="tk-sub">設計の相談が始まっています。相談で合意すると、続きが動きます。</p>') + '</div>';
 }
+// 済んだ話の結果。言葉は「前に話したこと」の札と同じ（workState）。答えと直したものは、その文がもう出ている（#6327）
+function wkResultHtml(t) {
+  if (t.state !== 'done' || !t.result || ['answer', 'fixed'].indexOf(t.result.kind) >= 0) return '';
+  const s = workState(t);
+  return '<div class="tk-note end" data-testid="work-result"><p><span class="kind c-' + s.tone + '">' + esc(s.label) + '</span> ' + lr(workWent(t)) + '</p>'
+    + (t.result.kind === 'small' ? '<div class="tk-acts">' + tkBtn('tk-show', '新しいアイデアを開く', { id: t.result.talk, to: t.id }) + '</div>' : '') + '</div>';
+}
 function wkTalkHtml(t) {
   const ended = ['stopped', 'closed'].indexOf(t.state) >= 0;
   const waiting = ['reading', 'late', 'fixing', 'changes', 'add'].indexOf(t.phase) >= 0;
@@ -194,7 +203,7 @@ function wkTalkHtml(t) {
   return '<section class="wk-one" data-testid="work-talk" data-wk="' + t.id + '" data-phase="' + esc(t.phase || t.state) + '"><p class="tk-words"><b>人間</b>' + esc(t.text.trim() || '（画像だけ）') + '</p>' + tkImgs(t)
     + '<p class="tk-sub">' + wkTime(t.at) + (t.about ? ' · ' + lr('#' + t.about) + ' のこと' : '') + (workUnseen(t) ? ' <span class="kind c-done">新しい答え</span>' : '') + (ended ? ' · ' + esc(workState(t).label) : '') + '</p>'
     + (ended ? '' : wkReplyHtml(t)) + (workUnseen(t) ? '<i data-wk-end="' + t.id + '"></i>' : '')
-    + (t.result && t.result.kind === 'small' ? '<div class="tk-note end" data-testid="work-separated">別の小さなタスクにしました。<div class="tk-acts">' + tkBtn('tk-show', '新しいアイデアを開く', { id: t.result.talk, to: t.id }) + '</div></div>' : '')
+    + wkResultHtml(t)
     + (t.paste ? tkPasteHtml(t, open) : '') + (ended ? '' : wkWaysHtml(t))
     + '<div class="tk-acts">' + (t.phase === 'add' ? tkBtn('wk-add', 'この文を #' + t.issue + ' に足す', { id: t.id, to: t.id, op: true, off: openMark, tip: openMark ? '先に、公開しないほうがよい言葉をどうするか決めてください' : '', cls: 'vbtn a-check' }) : '')
     + (t.phase === 'late' && !workOver(t) ? tkBtn('tk-again', 'もう一度頼む', { id: t.id, to: t.id, op: true, cls: 'vbtn a-check' }) : '') + (t.phase === 'late' || t.phase === 'changes' ? tkBtn('wk-pick', 'ホストに貼る文にする', { id: t.id, to: t.id, op: true }) : '')
@@ -212,7 +221,7 @@ function workBodyHtml() {
     + (p.known ? '' : '<p class="tk-sub" data-testid="work-unknown">' + lr('#' + (p.about || p.issue)) + ' は、いまの一覧にありません。済んだ EPIC・小さなタスクなら、そのまま聞けます（送るときに GitHub で確かめます）。</p>')
     + (wkFailed ? '<p class="tk-note">前に話したことを読めませんでした。つながったら、読み直します。</p>' : wkLoaded ? '' : '<p class="tk-sub">読んでいます…</p>')
     + (at.idea.length ? '<h4 class="wk-sub">アイデアのときに話したこと</h4>' + at.idea.map(wkIdeaHtml).join('') + (at.here.length ? '<h4 class="wk-sub">ここで話したこと</h4>' : '') : '')
-    + at.here.map(wkTalkHtml).join('') + workHoldHtml(p.issue, at.here, '直したものが入るか、やめる・ホストに貼る文にすると進みます。');
+    + at.here.map(wkTalkHtml).join('') + (p.returned ? '' : workHoldHtml(p.issue, at.here, '直したものが入るか、やめる・ホストに貼る文にすると進みます。'));
 }
 // 題の行。番の札は決め直さず、表・流れと同じもの（boardTurns）を写す
 function wkTitleHtml() {
