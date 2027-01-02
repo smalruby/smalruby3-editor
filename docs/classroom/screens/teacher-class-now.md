@@ -3,7 +3,7 @@
 - **前の画面**: [クラスの画面](teacher-class-stream.md)のタブ
 - **次の画面**: 課題の詳細（［メンバー］のタブで、押した席）
 - **部品**: `teacher-presence-tab.jsx`
-- **画像の撮り直し**: `DOCS_SHOTS=1 node tools/playwright-verify/verify-classroom-presence.mjs` と `verify-classroom-board-legend-now.mjs`
+- **画像の撮り直し**: `DOCS_SHOTS=1 node tools/playwright-verify/verify-classroom-presence.mjs` と `verify-classroom-board-legend-now.mjs`。メッシュ（0292）は `DOCS_SHOTS=1 node tools/playwright-verify/on-preview.mjs --pr <PR> verify-classroom-now-mesh.mjs`
 
 - 座席（出席番号）を格子に並べ、席ごとに**いま開いている課題**の名前（短く）を、課題ごとの色で塗る。開いていない席は「—」。「いま開いている」は、課題の参加か verify-session から **1 時間以内**（着席中と同じ目安・[自動更新](common-teacher.md#自動の読み直し)）。
 - 色だけで伝えないよう、席には課題名の文字を入れ、格子の下に凡例「■ 課題名（N 人）」と「— = 開いていない」を置く（R5）。
@@ -18,6 +18,20 @@
 ![［いまの様子］のタブ（1300×600）](../screenshots/0247-board-now.png)
 
 ![席を押すと、その課題のメンバータブでその席の詳細が開く](../screenshots/0248-board-now-seat-detail.png)
+
+## メッシュにつながっていない席
+
+![メッシュを使っている課題と、使っていない課題が開いているとき（1300×600）](../screenshots/0292-board-now-mesh.png)
+
+「メッシュにつなごう」と言ったあと、まだの生徒の席へ行けるように、つながっていない席にだけ札を付ける。つながっている席には何も付けない（声をかける席だけが目に入るように）。
+
+- **席の札「未接続」**: 席に出ている課題のメッシュにつながっていない席。「—」の席と、メッシュを使っていない課題の席には付けない。
+- **数「メッシュ 13 / 27」**: 説明の行の右（席の枠の右端にそろえる。広い画面でも席から離さない）。メッシュを使っている課題の席だけを合わせる。どの課題もメッシュを使っていなければ、数・札・凡例のどれも出さない。
+- **メッシュを使っている課題**: 生徒が 1 人でもつながった課題。全員が切れてもその日は出し続ける（印は[課題の状況](teacher-status-panel.md)のパネルと共通）。
+- **パネルの数と少し違うことがある**: ここでは 1 人を、いちばん新しい課題で 1 回だけ数える。つながっていても「—」の席（最後に開いてから 1 時間より後）は数えない。
+- **読む所はパネルと同じ**（[Mesh v2 — クラス管理との連動](../../mesh-v2/classroom.md#先生の画面でメッシュの様子を見る)）。席に出ている課題だけを 30 秒に 1 回読み、パネルで同じ課題を見ていても回数は増えない。
+- **読めなかったとき**: 数の左に「メッシュの様子を読めませんでした」と小さく出し、前の数と札を残す。メッシュを使った課題をまだ一度も読めていなければ、数は「メッシュ - / -」（一部の課題だけの数は出さない）。
+- 札・数・知らせが出ても、席の位置と大きさは変わらない（`verify-classroom-now-mesh.mjs` が、まだの人 0〜40 人 × 日本語・ひらがな・英語 × 1300×600・1024×600 で測る）。
 
 **1300×600 での測り方:** `tools/playwright-verify/verify-classroom-board-legend-now.mjs` が、課題 7 つ（トピックなし 3・トピック 2 つに 4・📌 あり）と
 32 席（28 席が 4 つの課題を開いている）のクラスを開いて測る（API はスタブ）。どちらもページとクラスの画面（`classroom-board`・518/518）はスクロールせず、
@@ -37,4 +51,7 @@
 | `classroom-board-now-grid` | ul | 座席の格子（この枠の中だけスクロール） |
 | `classroom-board-now-seat-{seatNumber}` | button / li | 席。開いている課題があれば button（押すとその課題のメンバータブでその席を開く）、無ければ「—」の li |
 | `classroom-board-now-legend` / `classroom-board-now-legend-{classroomId}` | ul / li | 凡例（課題名と人数・「— = 開いていない」） |
+| `classroom-board-now-mesh` | span | 「メッシュ 13 / 27」 |
+| `classroom-board-now-mesh-failed` | span | 「メッシュの様子を読めませんでした」 |
+| `classroom-board-now-legend-mesh` | li | 凡例「未接続 = メッシュにまだつながっていない」 |
 | `classroom-board-now-loading` / `classroom-board-now-failed` | p | 読み込み中・読めなかったときの 1 行 |

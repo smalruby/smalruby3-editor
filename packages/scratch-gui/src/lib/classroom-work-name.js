@@ -61,6 +61,14 @@ const submittedWorkName = ({ projectName, projectNameWritten }, assignmentName, 
 };
 
 /**
+ * 先生が開いた作品を見せるときの題（EPIC #5707）に使う、生徒が書いた名前。
+ * @param {{projectName: ?string, projectNameWritten: ?boolean}} submission - 提出
+ * @returns {?string} 名前。課題名のままなら null
+ */
+const writtenProjectName = ({ projectName, projectNameWritten }) =>
+    (projectNameWritten !== false && projectName) || null;
+
+/**
  * 参加したときに残す名前。提出の途中で席を失い、同じ課題の同じ席に戻ったときだけ残す
  * （共用のパソコンで、次の生徒に前の生徒の名前を出さない）。
  * @param {?{name: string, seat: ?{classroomId: string, seatNumber: number}}} studentWorkName - redux の値
@@ -72,4 +80,11 @@ const rejoinedWorkName = (studentWorkName, { classroomId, seatNumber }) => {
     return seat && seat.classroomId === classroomId && seat.seatNumber === seatNumber ? studentWorkName.name : null;
 };
 
-export { DEFAULT_TITLE_MESSAGE, MAX_WORK_NAME_LENGTH, rejoinedWorkName, submittedWorkName, workNameOf };
+export {
+    DEFAULT_TITLE_MESSAGE,
+    MAX_WORK_NAME_LENGTH,
+    rejoinedWorkName,
+    submittedWorkName,
+    workNameOf,
+    writtenProjectName,
+};

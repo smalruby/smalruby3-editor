@@ -3,8 +3,9 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const { MONITOR_HTML } = require('../src/monitor');
+const { scriptOf } = require('./helpers/page-script');
 
-const script = MONITOR_HTML.match(/<script>([\s\S]*)<\/script>/)[1];
+const script = scriptOf(MONITOR_HTML);
 const pick = (name) => {
     const m = script.match(new RegExp(`function ${name}\\(it\\) \\{[\\s\\S]*?\\n\\}`));
     assert.ok(m, `${name} exists`);

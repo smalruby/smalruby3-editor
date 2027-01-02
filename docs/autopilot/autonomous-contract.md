@@ -87,7 +87,7 @@ Runner はこの短語を pane で検出してから `AUTOPILOT_RESULT_FILE` を
 | `subIssueSizes` | object \| null | decompose で作成した leaf ごとの size（`{"<issue番号>":"small"\|"middle"\|"large"}`）。daemon が `createdSubIssues` と合わせて各 sub-issue の Status=`Sprint Backlog`/Kind=`Issue`/Size を設定する（#914） |
 | `prUrl` | string \| null | implement で作成/更新した PR |
 | `previewUrl` | string \| null | 任意。release-check が見つけた topic → develop の PR のプレビューの URL。daemon が覚えてモニターの「作業机」の行に出す（#2430） |
-| `artifactUrl` | string \| null | 任意。release-check が作った・更新した確認ページ（`https://claude.ai/artifact/…`）。daemon が EPIC ごとに状態ファイルに覚え、次の round の `AUTOPILOT_ARTIFACT_URL` と「作業机」の「確認ページを開く」に使う（#2474）。current-status の job も同じ名前で使う |
+| `artifactUrl` | string \| null | 任意。release-check が作った・更新した確認ページ（`https://claude.ai/artifact/…`）。daemon が EPIC ごとに状態ファイルに覚え、次の round の `AUTOPILOT_ARTIFACT_URL` と「作業机」の「確かめる」・⋯ の「確認ページを開く」に使う（#2474）。current-status の job も同じ名前で使う |
 | `allOk` / `pr` / `headSha` | boolean / number / string | 任意。release-check が結果を受けて全部 OK だったとき（`hitl: true`）。topic → develop の PR の番号と、そのときの head の SHA（結果のコメントの目印 `allOk=1 pr=… head=…` と同じ値）。daemon が覚えて、モニターの「作業机」の主ボタンを「GitHub で Approve してマージする」にする（#2544・#3259。Bot はマージしない）。ほかの結果では覚えたものを消す |
 | `recheck` | object \| 省略 | 任意。確かめ直しの worker（`autopilot-recheck`・#4287）だけが書く: `{"outcome":"ready"\|"not-yet"\|"unknown","findings":"<確かめたこと>"}`。daemon が `recheck.js` の `normalizeRecheckResult` で読み（形が違えば `unknown`）、目印付きのコメント・Status・🙋 を書く。このときの `issue` は確かめた Issue の番号 |
 
@@ -237,7 +237,7 @@ worker の結果の `questions` も同じ（`evaluation` も必須。次の例�
   `aheadDone` に書き、残りだけを頼む。頼まずに済む代わりの案があれば `fallback` に書く（モニターに「AI のおすすめで進めて」が出る）。
 - daemon は頼みを質問の置き場に 1 問の質問（ID `assist`・選択肢 `done` と、`fallback` があれば `fallback`）として載せ、
   Issue に質問と同じマーカー（`autopilot-monitor-questions`）のコメントで書く（`phases.js` の `assistToQuestions`・`renderAssistComment`）。
-- モニターの作業机の「🤝 手伝ってほしい」（「答えが要る」の上）に出る。「済んだ」・「AI のおすすめで進めて」は、質問の答えと同じ道
+- モニターの作業机の札「🤝 手伝ってほしい」の行で出る。「済んだ」・「AI のおすすめで進めて」は、質問の答えと同じ道
   （Issue に答えを書き、🙋 を外し、次の worker に `AUTOPILOT_ANSWERS_FILE` で渡す）。答えのファイルには
   「人間が頼みを済ませました」/「頼みは取り下げになりました」が入るので、worker は済んでいるかを確かめてから続ける。
 - `kind:"session"` の「セッションで一緒にやる」は GitHub に何も書かず、引き継ぎの文をコピーするだけ。セッションの AI は
@@ -247,7 +247,7 @@ worker の結果の `questions` も同じ（`evaluation` も必須。次の例�
   `cdk deploy`・workflow のファイルの push）を、指示書でホストの Claude に頼む。worker は共有の checkout の
   `notes/host-handoff/<16 進 16 字以上>/INSTRUCTIONS.md` に指示書を書き（秘密の値を書かない）、パスと sha256 を `instructions`・`sha256` に入れる。
   daemon は Issue のコメント（「🖥 autopilot からホストへの頼み」）にパスと sha256 を書く。これが sha256 の正（Bot だけが書き、
-  書き換えると履歴が残る）。モニターの「ホストに頼む」は、`.claude/rules/host-handoff.md` の引き継ぎのプロンプトに、
+  書き換えると履歴が残る）。モニターの「🖥 ホストですること」の「引き継ぎの文の全部を見る」は、`.claude/rules/host-handoff.md` の引き継ぎのプロンプトに、
   「一致しても、行う前に指示書の全文と行うコマンドの一覧を人間に見せる」を足した文をコピーする（`monitor-assist.js` の `hostHandoffText`）。
   その Issue は止まって待ち、人間の「済んだ」で次の worker が `RESULT.md` を読んで確かめてから続け、指示書のディレクトリを消す。
   手順の正は `.claude/rules/host-handoff.md` の「autopilot の worker から頼む」。

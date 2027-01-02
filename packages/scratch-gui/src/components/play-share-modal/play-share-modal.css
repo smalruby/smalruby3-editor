@@ -1,0 +1,180 @@
+/* 「作品をスマホで見せる」の窓（EPIC #5707）。寸法は、人間と合意した絵（700px の窓）に合わせる。
+   授業の PC（1300×600）で、QR コードの窓も送らずに見える */
+@import '../../css/smalruby-tokens.css';
+
+.modal-content {
+    width: 700px;
+    max-width: calc(100vw - 2rem);
+    margin: 4.5rem auto;
+}
+
+/* 青いオーバーレイが透けないよう、本文に不透明な背景（.claude/rules/scratch-gui/modals.md） */
+.body {
+    background-color: $color-surface;
+    padding: 1.375rem 1.75rem;
+    color: $color-text;
+    font-size: $font-size-medium;
+    line-height: 1.6;
+}
+
+.body p {
+    margin: 0;
+}
+
+/* 画面全体の p の大きさ（16px）を使わない */
+.body p:not([class]) {
+    font-size: inherit;
+}
+
+.columns {
+    display: flex;
+    align-items: center;
+    gap: 1.375rem;
+}
+
+.qr-columns {
+    align-items: flex-start;
+    gap: 1.75rem;
+}
+
+.stage {
+    flex: none;
+    width: 200px;
+    height: 150px;
+    border: 1px solid $color-border;
+    border-radius: $radius-small;
+    object-fit: contain;
+}
+
+.question {
+    font-size: 1.1875rem;
+    font-weight: $font-weight-bold;
+}
+
+.body .question + p {
+    margin-top: 0.5rem;
+}
+
+.qr {
+    flex: none;
+    box-sizing: border-box;
+    width: 240px;
+    height: 240px;
+    padding: 4px;
+    border: 1px solid $color-border;
+    border-radius: $radius-small;
+    background-color: $color-surface;
+}
+
+.heading {
+    font-size: $font-size-heading-small;
+    font-weight: $font-weight-bold;
+}
+
+.body .heading + p {
+    margin-top: 0.875rem;
+}
+
+.body .code {
+    color: $color-action;
+    font-family: Courier, monospace;
+    font-size: $font-size-projection-heading;
+    font-weight: $font-weight-bold;
+    letter-spacing: 4px;
+    line-height: 1.5;
+    user-select: text;
+}
+
+.body .reopened {
+    margin-top: 0.5rem;
+    font-size: $font-size-small;
+}
+
+.body .notice,
+.body .error {
+    margin-bottom: 1rem;
+    padding: 0.5rem 0.75rem;
+    border-radius: $radius-small;
+    font-size: inherit;
+}
+
+.notice {
+    background-color: $color-info-background;
+}
+
+.error {
+    border: 1px solid $color-error-border;
+    background-color: $color-error-background;
+    color: $color-error;
+}
+
+.primary,
+.secondary {
+    padding: 0.75rem;
+    border-radius: $radius-small;
+    font-family: inherit;
+    font-size: $font-size-base;
+    font-weight: $font-weight-bold;
+    cursor: pointer;
+}
+
+.primary {
+    display: block;
+    width: 100%;
+    margin: 1.375rem 0 0.75rem;
+    border: 1px solid $color-action;
+    background-color: $color-action;
+    color: $color-surface;
+}
+
+.primary:hover {
+    background-color: $color-action-dark;
+}
+
+.primary:disabled {
+    border-color: $color-disabled;
+    background-color: $color-disabled;
+    color: $color-disabled-text;
+    cursor: default;
+}
+
+.footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 1.375rem;
+}
+
+.secondary {
+    width: 170px;
+    border: 1px solid $color-border;
+    background-color: $color-surface;
+    color: $color-action;
+}
+
+.secondary:hover {
+    background-color: $color-background;
+}
+
+.link {
+    padding: 0;
+    border: none;
+    background: none;
+    color: $color-action;
+    font-family: inherit;
+    font-size: $font-size-medium;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.link:disabled {
+    color: $color-disabled-text;
+    cursor: default;
+}
+
+.primary:focus-visible,
+.secondary:focus-visible,
+.link:focus-visible {
+    outline: 2px solid $color-action;
+    outline-offset: 2px;
+}

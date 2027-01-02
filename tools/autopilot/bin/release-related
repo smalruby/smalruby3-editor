@@ -1,0 +1,44 @@
+#!/usr/bin/env node
+'use strict';
+// SPDX-License-Identifier: MIT
+/**
+ * 前の人間の回の答えのうち、次の回へ引き継いでよいものを、変えたファイルで決める（#6078）。release-check の worker とセッションの AI が使う。
+ * 決め方はモニターの確認の画面と同じ（src/release-version.js）。GitHub は読まず、手元の git で比べる（無い版は取ってくる）。
+ *
+ *   release-related carry --comments <会話の JSON> --round <次の round> --to <topic → develop の PR の headRefOid>
+ *     → 観点ごとに {id, title, round, version, carry, why}。carry が true のものだけ `carryOverLine(round)` の行を書く
+ *   release-related points --body <観点のコメントの本文>
+ *     → 「- 関わるファイル: 」の行が無い観点の番号。1 つでもあれば終了コード 1
+ *   release-related between --body <観点のコメントの本文> --from <版> --to <版>
+ *     → 2 つの版のあいだで変わった所に関わる観点 {ids, unknown}
+ */
+const fs = require('fs');
+const path = require('path');
+const { execFileSync } = require('child_process');
+const { parseReleaseCheckPoints, pointFiles } = require('../src/release-check');
+const { priorAnswers, versionsOf, carryPlan, touchedPoints, pointsWithoutFiles } = require('../src/release-version');
+const { changeBetween } = require('../src/release-version-io');
+
+const arg = (name) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : null; };
+const points = () => parseReleaseCheckPoints(fs.readFileSync(arg('body'), 'utf8')).map((p) => ({ id: p.id, files: pointFiles(p.body) }));
+const root = () => path.dirname(execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { encoding: 'utf8' }).trim());
+
+async function main() {
+    const cmd = process.argv[2];
+    if (cmd === 'points' && arg('body')) {
+        const lack = pointsWithoutFiles(points());
+        console.log(JSON.stringify(lack));
+        process.exitCode = lack.length ? 1 : 0;
+    } else if (cmd === 'between' && arg('body') && arg('from') && arg('to')) {
+        console.log(JSON.stringify(touchedPoints(points(), await changeBetween(root(), arg('from'), arg('to')))));
+    } else if (cmd === 'carry' && arg('comments') && Number(arg('round')) > 0 && arg('to')) {
+        const prior = priorAnswers(JSON.parse(fs.readFileSync(arg('comments'), 'utf8')), Number(arg('round')));
+        const changes = {};
+        for (const from of versionsOf(prior)) changes[from] = await changeBetween(root(), from, arg('to'));
+        console.log(JSON.stringify(carryPlan(prior, changes).map(({ id, title, round, version, carry, why }) => ({ id, title, round, version, carry, why })), null, 2));
+    } else {
+        process.stderr.write('usage: release-related carry --comments F --round N --to SHA | points --body F | between --body F --from SHA --to SHA\n');
+        process.exitCode = 2;
+    }
+}
+main().catch((e) => { process.stderr.write(`release-related: ${e.message}\n`); process.exitCode = 1; });

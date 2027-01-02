@@ -210,7 +210,7 @@ stateDiagram-v2
 
 | キー | 内容 |
 |------|------|
-| `smalruby:classroom` | 生徒のセッション情報 (JSON) |
+| `smalruby:classroom` | 生徒のセッション情報 (JSON)。「作品をスマホで見せる」の設定と、見せているもの（合言葉・期限）も入り、セッションと一緒に消える（[`docs/play/README.md`](../../play/README.md) の「設定・データ永続化」） |
 | `smalruby:classroom:lastSeats` | この PC で前に入った出席番号。キーは `group:<groupId>`（クラス（学級）に入っている課題。`groupId` は `POST /classrooms/lookup` の応答）か `assignment:<classroomId>`（クラスに入っていない課題）、値は出席番号。番号選びの「前回は NN 番でした」に使う。「出席番号がちがう」で空けた番号と、先生に退室させられた番号は消す（自分の番号ではなかったため） |
 | `smalruby:classroom:kickRequest` | 退室依頼の中身（`joinCode`・`seatNumber`・`requestId`・`createdAt`）。依頼が生きている間（最長 1 時間）だけ残し、モーダルを閉じても承認・却下を見張るのに使う。課題を移るときの依頼（設計・「クラスの課題を選ぶ」）は `joinCode` の代わりに `toClassroomId` を持つ |
 | `smalruby:classroom:classSeatIds` | （「クラスの課題を選ぶ」）クラスごとの `classSeatId`。キーは `group:<groupId>`、値は `{seatNumber, classSeatId}`。参加・移ったときに残し、同じクラスの課題に同じ出席番号で参加するときだけ `POST /classrooms/join` に送る。`lastSeats` と同じく、「出席番号がちがう」で空けた番号と先生に退室させられた番号のものは消す |
@@ -241,6 +241,7 @@ stateDiagram-v2
 | `smalruby:classroomStandardPlans` | [標準課題を割り当てる画面](teacher-standard-assign.md)で割り当てようとして、まだ作り終えていない単元（先生のログインの ID → クラス → 単元の名前）。全部できたら消す |
 | `smalruby:classroomStandardNotes` | 標準課題を割り当てるときの、クラスごとの覚え書き（先生のログインの ID → クラス → 「なにもしない」と決めた印・席の数を変えた理由）。書くとき・消すときは [端末に残すもの](teacher-standard-assign.md#端末に残すもの) |
 | `smalruby:classroomTeacherPanelPosition` | 課題の状況のパネルの位置 |
+| `smalruby:classroomMeshSeen`（sessionStorage） | その日にメッシュを使った課題の印（課題の id → 日付）。全員が切れても、[課題の状況](teacher-status-panel.md)のパネル・[［いまの様子］](teacher-class-now.md)・[映す画面](teacher-projection.md)にメッシュの数を出し続けるため。次の日には効かない。**ログインが終わると消す** |
 | `smalruby:classroomNotifications` | お知らせセンターの控え（取ったお知らせと、まだ送れていない既読の印）。だれの控えかは先生のログインの ID で見分ける（メールアドレスは入れない）。別の先生のもの・メールアドレスが入った前の形のものは、読まずに消す。**ログインが終わると消す** |
 | `smalruby:sharedAuthorProfile` | みんなの課題に投稿したときの表示名と所属。**ログインが終わると消す**（次は、自分の投稿から表示名を入れる） |
 | `smalruby:classroomOverallGrade:<groupId>` | [総合評価](teacher-grading-overall.md)の設定 |

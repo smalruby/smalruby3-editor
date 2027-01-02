@@ -160,7 +160,7 @@ test('renderReleaseReviewComment ↔ parseReleaseReview: `-->` を含むメモ�
     // データの HTML コメントは途中で閉じない
     const data = body.split('\n')[1];
     assert.equal(data.indexOf('-->'), data.length - 3);
-    assert.deepEqual(rc.parseReleaseReview(body), { round: 2, results, comment: 'ほか -- もある' });
+    assert.deepEqual(rc.parseReleaseReview(body), { round: 2, results, comment: 'ほか -- もある', reply: true });
     assert.equal(rc.parseReleaseReview('ただのコメント'), null);
 });
 
@@ -358,7 +358,7 @@ test('renderReleaseReviewComment ↔ parseReleaseReview: 確認ページの答�
     assert.match(body, /  > 案: 案 B/);
     const data = body.split('\n')[1];
     assert.equal(data.indexOf('-->'), data.length - 3);
-    assert.deepEqual(rc.parseReleaseReview(body), { round: 1, results: [], comment: '', decisions, source: 'page' });
+    assert.deepEqual(rc.parseReleaseReview(body), { round: 1, results: [], comment: '', decisions, source: 'page', reply: true });
     // 決定待ちが無いときは今までと同じ形
     assert.doesNotMatch(rc.renderReleaseReviewComment({ round: 1, results: [], comment: 'x' }), /決定待ち/);
 });

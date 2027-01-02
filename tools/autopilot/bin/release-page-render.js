@@ -5,7 +5,7 @@
  * リリース確認の確認ページ（#2474）のデータの下書きと HTML を作る。release-check の worker が使う。
  *
  *   release-page-render.js --comments comments.json --epic N [--title T] [--repo o/r] [--pr N] [--pr-url U] [--monitor-url U]
- *     [--evaluations evaluations.json] --draft data.json
+ *     [--evaluations evaluations.json] [--version <PR の headRefOid>] --draft data.json
  *       トラッカーの会話コメント（REST の JSON 配列）から、テンプレートのデータの下書きを書く。
  *       観点の相談（#5319）か、新しい決定待ち（#5331）に AI の評価が無ければ、理由を出して終了コード 1 で止まる。
  *       決定待ちのまとめコメントは daemon だけが書くので、足りない評価は --evaluations（`{"D3":{"teacher","student","basis"}}`）で補う
@@ -53,6 +53,7 @@ if (comments && draft) {
         timingRecords,
         epic, title: arg('title') || '', repo: arg('repo') || process.env.AUTOPILOT_REPO || '',
         comments: commentList,
+        version: arg('version'), // 見ている版。前の版を見て送った答えを断るために、ページの答えに付ける（#6078）
         prNumber: pr && /^\d+$/.test(pr) ? Number(pr) : null, prUrl: arg('pr-url'), generatedAt: new Date().toISOString(),
         // 送ったあとの「モニターで開く」（#2687）。daemon が AUTOPILOT_MONITOR_URL で渡す
         monitorUrl: arg('monitor-url') || process.env.AUTOPILOT_MONITOR_URL || null,

@@ -208,7 +208,7 @@ daemon の `GET /`（既定 `http://localhost:8787/`）は、人間と同意し�
 |---|---|
 | 並べ方・数字キー・ツールチップ・「時点」の印・データの読み方・色のトークン | [`screens/common.md`](./screens/common.md) |
 | 上の帯（探す欄・Claude 使用量・残API） | [`screens/topbar.md`](./screens/topbar.md) |
-| 作業机（することごとの欄・答えたのに 🙋 が付いたまま・EPIC を AI に任せる流れ） | [`screens/desk.md`](./screens/desk.md) |
+| 作業机（次の 1 件とそのあと・読めないとき・答えたのに 🙋 が付いたまま・EPIC を AI に任せる流れ） | [`screens/desk.md`](./screens/desk.md) |
 | Issues（列・絞り込み・EPIC ごとの進み具合・あとでやる） | [`screens/issues.md`](./screens/issues.md) |
 | 下の帯（動作ログ・稼働バージョンと更新検知） | [`screens/footer.md`](./screens/footer.md) |
 | 操作の反応・トースト・失敗の一覧・「AI に調べてもらう」・後ろで続ける操作 | [`screens/operations.md`](./screens/operations.md) |
@@ -265,6 +265,9 @@ daemon の `GET /`（既定 `http://localhost:8787/`）は、人間と同意し�
 | `tools/autopilot/src/http-guard.js` | HTTP の受け付けの守りの判断（Host / Origin の許可・合言葉の時間一定の照合。純粋関数） |
 | `tools/autopilot/src/blocked-panel.js` | モニターの「止まっている worker」の欄 |
 | `tools/autopilot/src/monitor-answers.js` | モニターで答える質問の置き場・`POST /answer`・`POST /questions`（`bin/autopilot-ask` の質問を載せる）・`POST /delegate`（AI に任せる・指示つき）と `GET /delegate/findings` の受け口・Issue への記録と 🙋 の解除・worker への受け渡し |
+| `tools/autopilot/src/monitor-flow.js`・`monitor-flow-view.js` | モニターの「EPIC の流れ」の判断（純粋）と見た目（[`screens/epic-flow.md`](screens/epic-flow.md)） |
+| `tools/autopilot/src/finished.js`・`finished-io.js`・`monitor-finished.js` | マージしたものが本番に出たかの判断（純粋）・GitHub の読み取りと記録・画面の言葉（純粋）（[`screens/epic-flow.md`](screens/epic-flow.md#マージから本番まで)） |
+| `tools/autopilot/src/epic-design-gate.js` | 設計がまだの EPIC（合意の行が無い）を、モニターから始めさせない判断（純粋） |
 | `tools/autopilot/src/monitor-actions.js` | モニターの操作（POST）の失敗の記録（`GET /board` の `actions.failures`・再起動しても残す・片づける）と、`?async=1` の時間のかかる操作を 202 で先に返して後ろで続ける仕組み（`actions.jobs`）・#2873 |
 | `tools/autopilot/src/monitor-failures.js` | 失敗の一覧と「AI に調べてもらう」の判断の純粋関数（ログの行の選び方・ページだけの失敗・合わせ方・依頼文）・#2875 |
 | `tools/autopilot/src/monitor-ops.js` | モニターの操作の一覧（`MONITOR_OPERATIONS`）と、押したらすぐ反応してトーストで知らせる部品（`runOp`）の判断の純粋関数（鍵・URL・後ろの処理の突き合わせ・「処理中」の札）・#2874 |
@@ -273,6 +276,12 @@ daemon の `GET /`（既定 `http://localhost:8787/`）は、人間と同意し�
 | `tools/autopilot/src/epic-verify.js`・`tools/autopilot/bin/epic-verify` | 合意した受け入れ基準を試作で検証する道具と、結果の無い EPIC を分解の前で止める検査（手順は `.claude/skills/epic-design/verify.md`） |
 | `tools/autopilot/src/epic-story.js`・`tools/autopilot/bin/epic-story` | EPIC の本文のストーリーの検査・書き込みと、子からたどれるかの確かめ（[`epic-story.md`](epic-story.md)） |
 | `tools/autopilot/src/release-page.js` | リリース確認の確認ページ（artifact）のデータの下書き・描画・答えの読み取り・URL の状態（純粋） |
+| `tools/autopilot/src/release-approve.js`・`release-approve-io.js`・`release-left.js`・`tools/autopilot/bin/release-plan` | 「認める」と［まだ出さない］（#6080）。判断（純粋）・版合わせと理由の受け口・残った気になる所をフォローアップへ移す・代わりの案を書く道具 |
+| `tools/autopilot/src/release-view.js`・`release-view-http.js`・`release-shots-io.js`・`monitor-release-view.js`・`tools/autopilot/bin/release-shots` | モニターの中で開く確認の画面（合意した絵といまの画面を並べる・#6075）。判断（純粋）・HTTP の口・絵の置き場・窓の見た目・撮った画面を置く道具 |
+| `tools/autopilot/src/release-marks.js` | 確認の画面で絵に付けた印の検査・場所の言葉・コメントの行（純粋） |
+| `tools/autopilot/src/release-version.js`・`release-version-io.js`・`bin/release-related` | 確認のあいだに版が変わったとき、どの観点を見直すか（純粋）・git での比べと、見た版の覚え・手順書から使う道具 |
+| `tools/autopilot/src/release-reply.js`・`release-reply-io.js`・`bin/release-reply` | 確認の画面の［気になる］と気づきへの、AI の返事（そろったか・やりとり・もう一度出す観点） |
+| `tools/autopilot/src/release-turn.js`・`release-draft.js`・`release-draft-io.js`・`release-review-http.js` | 確認の画面の答え。だれの番か（純粋）・書きかけ（純粋）・書きかけの置き場と保存の口・答えを受ける口 |
 | `tools/autopilot/src/release-timing.js`・`tools/autopilot/src/release-timing-io.js`・`tools/autopilot/bin/release-timing.js` | リリース確認の人間の回にかかった時間の記録・めやす・EPIC ごとの表（公開の Issue には書かない） |
 | `tools/autopilot/templates/release-check/` | 確認ページのテンプレート（`template.html`。形の正） |
 | `tools/autopilot/bin/release-page-render.js` | トラッカーのコメント → 確認ページのデータの下書き（評価の無い相談・決定待ちがあれば止まる。`--evaluations` で決定待ちの評価を補う）、下書き → HTML |
@@ -283,7 +292,9 @@ daemon の `GET /`（既定 `http://localhost:8787/`）は、人間と同意し�
 | `tools/autopilot/src/monitor.js` | Web モニタ（作業机＋表・自己完結 HTML） |
 | `tools/autopilot/src/icon-data.js` | モニターのアイコン（favicon・見出し）の data URI。`tools/autopilot/assets/make-icon.py` が作る |
 | `tools/autopilot/assets/` | アイコンの元（`autopilot-icon-512.png`）と作り方（`make-icon.py`） |
-| `tools/autopilot/src/human-action.js` | 「作業机」で人間がすること（確かめる / 答える / ゴーサイン / 分解 / 人間の作業 / 人間の番ではない）と、動詞のボタン・「押すと」・状態の一文、`#N` のリンク（純粋）。ページへ `fn.toString()` で埋め込む |
+| `tools/autopilot/src/human-action.js` | 「作業机」で人間がすること（確かめる / 答える / 返事 / 分解 / 人間の作業 / 人間の番ではない）と、動詞のボタン・「押すと」・状態の一文、`#N` のリンク（純粋）。ページへ `fn.toString()` で埋め込む |
+| `tools/autopilot/src/monitor-desk.js` | 作業机の「次の 1 件」と「そのあと」の判断の純粋関数（順・数・札・いつ出るか・読めないときの文）。ページへ `fn.toString()` で埋め込む |
+| `tools/autopilot/src/monitor-desk-view.js` | 作業机の見た目（monitor.js に差しこむ CSS とスクリプトの断片） |
 | `tools/autopilot/src/monitor-split.js` | 作業机と Issues の仕切りの幅（割合のはみ出しの抑え・左端で閉じる判定・キー）と見出しの「時点」の文（純粋）。ページへ `fn.toString()` で埋め込む |
 | `tools/autopilot/src/monitor-inbox.js` | モニターの判断の純粋関数（意味の色・作業机・人間待ちの札とまとまり・Issues の行・答えの組み立て・数字キー）。ページへ `fn.toString()` で埋め込む |
 | `tools/autopilot/src/epic-summary.js` | EPIC ごとのまとめ・次の確認の見込み・現在地の材料・モニタの EPIC 欄の HTML（純粋） |

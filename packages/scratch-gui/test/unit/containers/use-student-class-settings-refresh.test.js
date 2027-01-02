@@ -18,6 +18,9 @@ const genaiOf = (dispatch) =>
 const rubyteeOf = (dispatch) =>
     dispatch.mock.calls.map(([a]) => a).find((a) => a.type === 'scratch-gui/classroom/SET_RUBYTEE_ENABLED');
 
+const playShareOf = (dispatch) =>
+    dispatch.mock.calls.map(([a]) => a).find((a) => a.type === 'scratch-gui/classroom/SET_PLAY_SHARE_ENABLED');
+
 describe('useStudentClassSettingsRefresh', () => {
     beforeEach(() => mockVerifySession.mockReset());
 
@@ -29,6 +32,19 @@ describe('useStudentClassSettingsRefresh', () => {
         expect(mockVerifySession).toHaveBeenCalledWith('s1');
         expect(genaiOf(dispatch).genai).toEqual({ enabled: false });
         expect(rubyteeOf(dispatch).enabled).toBe(true);
+    });
+
+    // 「作品をスマホで見せる」（EPIC #5707）も、AI の設定と同じ道で届く
+    test.each([
+        ['on', { playShare: { enabled: true } }, true],
+        ['off', { playShare: { enabled: false } }, false],
+        ['an older class without it', {}, false],
+    ])('should apply the play share setting (%s)', async (_label, answer, enabled) => {
+        mockVerifySession.mockResolvedValue({ genai: null, ...answer });
+        const dispatch = jest.fn();
+        renderHook(() => useStudentClassSettingsRefresh({ role: 'student', sessionToken: 's1', dispatch }));
+        await waitFor(() => expect(playShareOf(dispatch)).toBeTruthy());
+        expect(playShareOf(dispatch).enabled).toBe(enabled);
     });
 
     test('should ask only once even when the session changes later', async () => {
@@ -58,6 +74,7 @@ describe('useStudentClassSettingsRefresh', () => {
         await waitFor(() => expect(genaiOf(dispatch)).toBeTruthy());
         expect(genaiOf(dispatch).genai).toBeNull();
         expect(rubyteeOf(dispatch).enabled).toBe(false);
+        expect(playShareOf(dispatch).enabled).toBe(false);
     });
 
     test('should keep the saved settings on a network error', async () => {
@@ -276,6 +293,7 @@ describe('useStudentClassSettingsRefresh when the page is shown again (#5557)', 
         expect(dispatch.mock.calls.map(([a]) => a.type)).toEqual([
             'scratch-gui/classroom/SET_STUDENT_GENAI',
             'scratch-gui/classroom/SET_RUBYTEE_ENABLED',
+            'scratch-gui/classroom/SET_PLAY_SHARE_ENABLED',
         ]);
         expect(genaiOf(dispatch).genai).toBeNull();
         expect(rubyteeOf(dispatch).enabled).toBe(false);
@@ -337,6 +355,7 @@ describe('useStudentClassSettingsRefresh when the page is shown again (#5557)', 
         expect(dispatch.mock.calls.map(([a]) => a.type)).toEqual([
             'scratch-gui/classroom/SET_STUDENT_GENAI',
             'scratch-gui/classroom/SET_RUBYTEE_ENABLED',
+            'scratch-gui/classroom/SET_PLAY_SHARE_ENABLED',
         ]);
     });
 });

@@ -1,92 +1,26 @@
 // 問題のデータの検査。どの問題も、答えが 1 つに決まり、画面の判定と合う（A3・A6・A7・A8・A12・A14）。
 //
+// コースによらない検査は test/helpers/answer-problem-checks.js。
 // expected-runs.json は、19 問・空欄の選び方の総当たり・書きかえの数を替えたものの、行の順・表示・止まる行・表の値。
-// VM で動かした記録とは別に、構文木から 1 行ずつ計算する道具（いまは無い）で作った。問題のデータを変えたら、手で確かめて直す。
-import ANSWER_PANELS from '../../../../../src/components/lesson-answer/answer-panels.jsx';
+// VM で動かした記録とは別に、構文木から 1 行ずつ計算する道具（リポジトリには無い）で作った。問題のデータを変えたら、手で確かめて直す。
 import { ARRAY_INDEX } from '../../../../../src/lib/lessons/answer-problems/array-index';
-import {
-    EDIT_REASONS,
-    checkEdit,
-    planEdit,
-    replaceNumbers,
-} from '../../../../../src/lib/lessons/answer-problems/edit-judge';
+import { checkEdit } from '../../../../../src/lib/lessons/answer-problems/edit-judge';
 import { ANSWER_RESULTS } from '../../../../../src/lib/lessons/answer-problems/judge-answers';
 import { judgeBlanks } from '../../../../../src/lib/lessons/answer-problems/judge-blanks';
-import {
-    countAnswers,
-    fillBlanks,
-    findStep,
-    goalOf,
-    programOf,
-    sourceOf,
-    tableOf,
-} from '../../../../../src/lib/lessons/answer-problems/problem-program';
-import { saysTable, validateProblemCourse } from '../../../../../src/lib/lessons/answer-problems/problem-shape';
-import { runProgram } from '../../../../../src/lib/lessons/answer-problems/run-program';
+import { countAnswers, sourceOf } from '../../../../../src/lib/lessons/answer-problems/problem-program';
 import { TRACE_TABLE } from '../../../../../src/lib/lessons/answer-problems/trace-table';
-import '../../../../helpers/performance-marks';
+import { describeProblems, problemsOf } from '../../../../helpers/answer-problem-checks';
 import expected from './expected-runs.json';
 
 const COURSES = [TRACE_TABLE, ARRAY_INDEX];
-const ALL = COURSES.flatMap((course) =>
-    course.lessons.flatMap((lesson) => lesson.steps.map((step) => [step.id, course, step])),
-);
+const ALL = problemsOf(COURSES);
 const ofKind = (kind) => ALL.filter(([, , step]) => step.kind === kind);
 
-/** 空欄の選び方の総当たり。 */
-const allPicks = (blanks) =>
-    Object.entries(blanks).reduce(
-        (picks, [name, options]) => picks.flatMap((pick) => options.map((option) => ({ ...pick, [name]: option }))),
-        [{}],
-    );
-
-/** 記録を、期待値の表と同じ形にする。 */
-const briefOf = ({ steps, out, error }) => ({
-    order: steps
-        .map(({ line }) => line)
-        .filter((line) => line !== null)
-        .join(' '),
-    out,
-    ...(error ? { stop: error.line } : {}),
-});
+describeProblems(COURSES, expected);
 
 test('there are 6 lessons and 19 problems', () => {
     expect(COURSES.flatMap((course) => course.lessons)).toHaveLength(6);
     expect(['table', 'count', 'blank', 'edit'].map((kind) => ofKind(kind).length)).toEqual([6, 3, 4, 6]);
-});
-
-test.each(COURSES.map((course) => [course.id, course]))('%s has the shape of the problems', async (_id, course) => {
-    expect(await validateProblemCourse(course)).toEqual([]);
-});
-
-// 名前を書きまちがえると、画面に何も出ない
-test('every panel the problems ask for is there', () => {
-    const missing = ALL.flatMap(([id, , { panels = [] }]) =>
-        panels.filter(({ kind }) => !(kind in ANSWER_PANELS)).map(({ kind }) => `${id}: ${kind}`),
-    );
-    expect(missing).toEqual([]);
-});
-
-describe('the record of the VM: the lines in order, what is shown, and where it stops (A14)', () => {
-    test.each([...ofKind('table'), ...ofKind('count')])('%s', async (id, course, step) => {
-        expect(briefOf(await runProgram(sourceOf(course, programOf(course, step))))).toEqual(expected.programs[id]);
-    });
-
-    test.each(ofKind('edit'))(
-        '%s, before and after it is written, also with the other numbers',
-        async (id, course, step) => {
-            const programs = {
-                src: step.src,
-                answer: step.answer,
-                ...Object.fromEntries(step.alt.map((alt, i) => [`alt${i}`, replaceNumbers(step.answer, alt)])),
-            };
-            const records = {};
-            for (const [name, program] of Object.entries(programs)) {
-                records[name] = briefOf(await runProgram(sourceOf(course, program)));
-            }
-            expect(records).toEqual(expected.edits[id]);
-        },
-    );
 });
 
 /** 吹き出しの行の数。1 行は、全角 20 字（半角 40 字）。 */
@@ -112,50 +46,7 @@ test('the later hints of trace-table-l3-edit are one line, and only the last one
     expect(hints.map((hint) => hint.includes('kaisu = kaisu + 1'))).toEqual([false, false, true]);
 });
 
-describe('the tables', () => {
-    test.each(ofKind('table'))('%s has its values (A12)', async (id, course, step) => {
-        expect((await tableOf(course, step)).rows).toEqual(expected.tables[id]);
-    });
-
-    test.each(ofKind('table'))('%s asks for at least one value in each table', async (_id, course, step) => {
-        const { rows, given } = await tableOf(course, step);
-        expect(given.map((row) => row.length)).toEqual(rows.map((row) => row.length));
-        expect(given.flat()).toContain(0);
-    });
-
-    test.each(ALL.filter(([, , step]) => saysTable(step)))(
-        '%s says 表, and the screen has one (A5)',
-        async (_id, course, step) => {
-            expect(await tableOf(course, step)).not.toBeNull();
-        },
-    );
-
-    test.each(ALL.filter(([, , step]) => step.showTable && saysTable(step)))(
-        '%s with its table taken off is told (A5)',
-        async (id, course, step) => {
-            const steps = course.lessons.flatMap((lesson) => lesson.steps);
-            const without = steps.map((other) => (other === step ? { ...step, showTable: null } : other));
-            const broken = { ...course, lessons: [{ ...course.lessons[0], steps: without }] };
-            const problems = await validateProblemCourse(broken);
-            expect(problems.some((problem) => problem.startsWith(`${id}: showTable`))).toBe(true);
-        },
-    );
-
-    test.each(ALL.filter(([, , step]) => step.showTable && step.src))(
-        '%s has the same data as the table it shows',
-        (_id, course, step) => {
-            const firstData = (program) => program.split('\n').find((row) => /= \[/.test(row));
-            expect(firstData(step.src)).toBe(firstData(programOf(course, findStep(course, step.showTable))));
-        },
-    );
-});
-
 describe('the counts', () => {
-    test.each(ofKind('count'))('%s has a table and whole numbers for its answers', async (_id, course, step) => {
-        expect(await tableOf(course, step)).not.toBeNull();
-        (await countAnswers(course, step)).forEach((n) => expect(n).toBeGreaterThan(0));
-    });
-
     test('are those of the material', async () => {
         expect(await Promise.all(ofKind('count').map(([, course, step]) => countAnswers(course, step)))).toEqual([
             [5, 1],
@@ -166,20 +57,6 @@ describe('the counts', () => {
 });
 
 describe('the blanks', () => {
-    test.each(ofKind('blank'))('%s has just one right set of choices (A7)', async (id, course, step) => {
-        Object.values(step.blanks).forEach((options) => expect(new Set(options).size).toBe(4));
-        const shown = {};
-        const right = [];
-        for (const pick of allPicks(step.blanks)) {
-            const { kind, record } = await judgeBlanks(course, step, pick);
-            shown[Object.values(pick).join(' | ')] = record.error ? record.error.line : record.out.join('\n');
-            if (kind === ANSWER_RESULTS.RIGHT) right.push(pick);
-        }
-        expect(right).toEqual([step.key]);
-        // 選び方ごとの表示か、止まる行
-        expect(shown).toEqual(expected.blanks[id]);
-    });
-
     // 表示だけを見ると、配列の番号の外れるまちがいが、正解と同じ表示になる
     test('a wrong set of choices of array-index-l1-blank which would show the goal is stopped', async () => {
         const [, course, step] = ALL.find(([id]) => id === 'array-index-l1-blank');
@@ -187,88 +64,6 @@ describe('the blanks', () => {
         const { kind, record } = await judgeBlanks(course, step, wrong);
         expect(kind).toBe(ANSWER_RESULTS.WRONG);
         expect(record.error).toMatchObject({ kind: 'runtime', line: 4 });
-    });
-});
-
-describe('the programs to write', () => {
-    const passes = async (course, step, program) => (await checkEdit(course, step, program)).ok;
-
-    test.each(ofKind('edit'))(
-        '%s: the answer is right, the program before is not (A8)',
-        async (_id, course, step) => {
-            expect(await checkEdit(course, step, step.answer)).toMatchObject({ ok: true, reason: null });
-            const before = await checkEdit(course, step, step.src);
-            expect(before.ok).toBe(false);
-            expect(before.reason).toBe(before.error ? EDIT_REASONS.ERROR : EDIT_REASONS.OUTPUT);
-        },
-    );
-
-    test.each(ofKind('edit'))('%s: the text says every line of the goal', async (_id, course, step) => {
-        (await goalOf(course, step)).forEach((line) => expect(step.text.join('')).toContain(line));
-    });
-
-    test.each(ofKind('edit'))('%s: the other numbers change the goal', async (_id, course, step) => {
-        const goals = [];
-        for (const { answer } of planEdit(course, step, step.answer).runs) {
-            goals.push((await runProgram(answer)).out.join('\n'));
-        }
-        const [goal, ...others] = goals;
-        expect(others.length).toBeGreaterThan(0);
-        others.forEach((other) => expect(other).not.toBe(goal));
-    });
-
-    test.each(ofKind('edit').filter(([, , step]) => step.traps))(
-        '%s: the traps are not right',
-        async (_id, course, step) => {
-            for (const [from, to] of step.traps) {
-                // まちがいは、答えを直しそこねた形か、はじめのプログラムをまちがえて直した形
-                const wrong = [step.answer, step.src]
-                    .filter((program) => program.includes(from))
-                    .map((program) => program.replace(from, to));
-                expect(wrong.length).toBeGreaterThan(0);
-                for (const program of wrong) {
-                    expect([program, await passes(course, step, program)]).toEqual([program, false]);
-                }
-            }
-        },
-    );
-
-    test.each(ofKind('edit'))('%s: the goal written as it is is not right', async (_id, course, step) => {
-        const shows = (await goalOf(course, step)).map((line) => `表示する("${line}")`);
-        const keep = step.src.split('\n').filter((row) => step.alt.some(([from]) => row.includes(from)));
-        const kept = keep.flatMap((row) => (row.endsWith(':') ? [row, '    x = 0'] : [row]));
-        expect((await checkEdit(course, step, shows.join('\n'))).reason).toBe(EDIT_REASONS.MISSING_LINE);
-        const withNumbers = await checkEdit(course, step, ['mizu = 100', ...kept, ...shows].join('\n'));
-        expect(withNumbers.reason).toBe(EDIT_REASONS.OTHER_NUMBERS);
-    });
-
-    // 見た目だけのちがい。どの問題でも、答えのプログラムを次のように書きかえたものは正解
-    const RESTYLES = [
-        [
-            'the variables have other names',
-            (program) => program.replace(/"[^"]*"|\b[A-Za-z]\w*/g, (word) => (word[0] === '"' ? word : `${word}2`)),
-        ],
-        ['there are no spaces after the commas', (program) => program.replace(/, /g, ',')],
-        ['there are spaces at the ends of the lines', (program) => program.replace(/$/gm, '  ')],
-        [
-            'there are empty lines and comments',
-            (program) => program.replace(/^( *)(.*)$/gm, '\n$1# めも\n$1$2 # 1 を足す'),
-        ],
-        [
-            'the numbers are full-width',
-            (program) =>
-                program.replace(/[0-9](?=[^"]*(?:"[^"]*"[^"]*)*$)/g, (n) =>
-                    String.fromCharCode(n.charCodeAt(0) + 0xfee0),
-                ),
-        ],
-    ];
-    test.each(
-        ofKind('edit').flatMap(([id, ...rest]) => RESTYLES.map(([name, restyle]) => [id, name, restyle, ...rest])),
-    )('%s: right when %s', async (_id, _name, restyle, course, step) => {
-        const program = restyle(step.answer);
-        expect(program).not.toBe(step.answer);
-        const { reason, error } = await checkEdit(course, step, program);
-        expect({ program, reason, error }).toEqual({ program, reason: null, error: null });
     });
 });
 

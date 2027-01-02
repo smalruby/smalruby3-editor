@@ -53,6 +53,7 @@ smalruby3-editor の機能ドキュメントは **ユーザーストーリー単
 |---|---|---|
 | [`google-drive/`](google-drive/) — Google Drive 保存・読込 | 🆕 独自 | ✅ |
 | [`classroom/`](classroom/) — クラスルーム機能 | 🆕 独自 | ✅ |
+| [`play/`](play/) — 作品をスマホで見せる: QR コードと合言葉を出す窓と、開いた作品を動かすスマホのページ（`/play/`）。先生向けの説明は[手引き](classroom/teacher-guide.md#作品をスマホで見せる) | 🆕 独自 | ✅ |
 | [`standard-assignments/`](standard-assignments/) — 標準課題（`assignments/`。授業 1 時間ごとのワークシート・評価規準を CC0 で公開） | 🆕 独自 | ✏️ |
 | [`mesh-v2/`](mesh-v2/) — Mesh v2 ネットワーク | 🆕 独自 | ✅ |
 | [`device-connection/`](device-connection/) — connection-modal 共通基盤 | 🔧 改良 | ✅ |
@@ -122,6 +123,7 @@ smalruby3-editor の機能ドキュメントは **ユーザーストーリー単
 - [`security/data-placement.md`](security/data-placement.md) — データの置き場の方針（一時的な状態はブラウザ・一人ひとりの情報をサーバーに持たない）
 - [`architecture-overview.md`](architecture-overview.md) — モノレポ全体のアーキテクチャ概要 (パッケージ・インフラ・gem の関係 1 枚図)
 - [`adr/`](adr/) — Architecture Decision Records (Smalruby 独自の ADR)
+- [`maintenance/host-development.md`](maintenance/host-development.md) — ホスト（人間の Mac）で作業するときの手引き（道具の版・重いときの見方・ディスクの片づけ）
 - [`maintenance/ci-runners.md`](maintenance/ci-runners.md) — GitHub Actions の runner の版固定（`ubuntu-latest` を使わない）
 - `smalruby-language-spec*.md` — Smalruby 言語仕様（機能 docs とは別カテゴリ）
 - `smalruby-dncl-spec.ja.md` — DNCL モードの言語仕様

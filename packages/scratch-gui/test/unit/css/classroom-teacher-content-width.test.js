@@ -75,4 +75,10 @@ describe('the width of the teacher screens (#5833)', () => {
         expect(valueOf(modal, '.shared-catalog-filters', 'max-width')).toBe('56rem');
         expect(valueOf(modal, '.presence-grid-frame', 'max-width')).toBe('56rem');
     });
+
+    test('the mesh count of［いまの様子］stays over the right end of the seats (#5706 A11)', () => {
+        expect(valueOf(modal, '.presence-head', 'max-width')).toBe(
+            valueOf(modal, '.presence-grid-frame', 'max-width'),
+        );
+    });
 });
