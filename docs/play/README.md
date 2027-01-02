@@ -119,6 +119,50 @@ QR コードか 8 文字の合言葉で開く。
 | `play-share-reopened` | 見せている作品の題（開きなおしたとき） |
 | `play-share-stop` / `play-share-close` | ［見せるのをやめる］ / ［閉じる］ |
 
+### スマホとメッシュでつなぐ
+
+QR コードを読んだスマホだけと、生徒の端末をメッシュでつなぐ（設計の元は Issue #5772）。QR コードの窓の、使える時刻の下の枠から始める。
+接続のしくみ（1 回の接続だけのドメイン・席番号を外す・元に戻す）は [`docs/mesh-v2/one-time-connection.md`](../mesh-v2/one-time-connection.md)。
+
+| 枠の中身 | いつ | 画像 |
+|---|---|---|
+| ［スマホとメッシュでつなぐ］ | 作品がメッシュのブロックを使っていて、QR コードが使えるあいだ。使っていなければ、枠ごと出ない | [0311](screenshots/0311-mesh-connect-1300x600.png) |
+| いまのグループから抜けます。［抜けて、スマホとつなぐ］［やめる］ | 押したときに、どこかのグループにいた。グループを作った人には「はんの人のメッシュも切れます。」も出す。枠と窓のボタンの代わりに出し、Esc は［やめる］と同じ（[`confirm.md`](../design-system/components/confirm.md) の「モーダルの中の確かめる知らせ」） | [0312](screenshots/0312-mesh-leave-1300x600.png) |
+| スマホを待っています・あと N 分・［つなぐのをやめる］ | グループを作った。スマホが 0 台に戻ったときも | [0313](screenshots/0313-mesh-waiting-1300x600.png) |
+| スマホ N 台とつながっています・あと N 分・［つなぐのをやめる］ | つながっているあいだ | [0314](screenshots/0314-mesh-connected-1300x600.png) |
+| 時間が来たので切れました。／メッシュが切れました。／つながりませんでした。 | 切れた・つながらなかった。もう一度押せる | [0316](screenshots/0316-mesh-time-up-1300x600.png) |
+
+合意した絵と並べたもの: [0904](screenshots/0904-agreed-and-built-mesh.png)。
+
+- **窓を閉じても、つながったまま**（生徒がエディタで作品を動かすため）。閉じているあいだに、はじめのスマホがつながる・切れる・つながらないと、
+  お知らせで 1 度出す（[0315](screenshots/0315-mesh-alert-1300x600.png)）。メッシュのいつもの「切れました」は、これに替えて、2 つ重ねない。
+  お知らせは、切れたら「つながりました」を、クラスから出る・課題を移る・つなぎ直すと「切れました」を消す。
+- つなぐ準備は 15 秒であきらめ、「つながりませんでした」を出す。通信が全部止まっていると、メッシュの通信の部品がずっと送り直し、返事が来ないため。
+- ドメインは、QR コードを出したときにサーバーが返す `meshDomain`。QR コードを出し直すと変わる。スマホは、作品を開いたときの返事で同じ値を受け取る。
+- 確かめている途中で窓を閉じる・ログアウトするのは、やめるのと同じ。そのあいだに前のグループが終わっても、確かめは残る。
+- つないでいるあいだに、いつものメッシュの画面でつなぐと、先にスマホとのメッシュが切れる。
+- QR コードの期限が来ても、つながっているメッシュは続く。窓は出す前の確かめに戻るので、その中に同じ枠を出す
+  （[0317](screenshots/0317-mesh-after-qr-1300x600.png)）。［スマホとメッシュでつなぐ］は、QR コードを出し直すと押せる。
+
+| 起きたこと | メッシュ |
+|---|---|
+| つなぐのをやめる・35 分たつ・通信が切れる・ページを読み直す | 切れる |
+| 見せるのをやめる・QR コードを出し直す | 切れる |
+| クラスから出る・別の課題へ移る・次の生徒が参加する・参加が切れたと分かって、この画面がクラスから出る | 切れる |
+| 先生: ログアウト・別の生徒の作品を開く・別の作品を読みこむ | 切れる |
+| 先生が設定を切にする・課題を終える・席を空ける（生徒の画面がまだクラスにいるあいだ）・先生のログインの期限が切れる | 続く（35 分まで） |
+| 別のタブで QR コードを出し直す | 前のタブは続く |
+
+切れたあとは「つないでいない」になり、元のグループには自動で戻らない。「出席番号でつながる」は、いつもどおり、いまのクラスでつながる。
+どこにも保存しない（つないでいることは、ページを読み直すと忘れる）。
+
+| data-testid | 要素 |
+|---|---|
+| `play-share-mesh` / `play-share-mesh-minutes` | 枠 / あと何分か |
+| `play-share-mesh-connect` / `play-share-mesh-stop` | ［スマホとメッシュでつなぐ］ / ［つなぐのをやめる］ |
+| `play-share-mesh-leave` / `play-share-mesh-leave-confirm` / `play-share-mesh-leave-cancel` | 抜ける確かめ / ［抜けて、スマホとつなぐ］ / ［やめる］ |
+| `play-mesh-alert-<id>` | お知らせ（`playMeshJoined`・`playMeshTimeLimit`・`playMeshLost`・`playMeshFailed`） |
+
 ## 質問に答える
 
 「聞いて待つ」と、コンソールの「入力する」は、どちらもこのページの欄（`answer-bar.jsx`）で答える。
@@ -205,7 +249,7 @@ category は `play_share`。使われた数だけを数え、`action` のほか�
 | 環境変数 | `CLASSROOM_API_ENDPOINT` | 作品を開く API（エディタと同じ） |
 | `history.state` | `playShare` | `{id}` か `{code}`。タブを閉じると消える |
 | localStorage | — | 使わない（開く側） |
-| localStorage | `smalruby:classroom` の `playShareEnabled`・`studentPlayShare` | 出す側（生徒）: 設定と、見せているもの（値・合言葉・題・期限）。クラスから出る・参加しなおすと消える。課題を移っただけなら残る |
+| localStorage | `smalruby:classroom` の `playShareEnabled`・`studentPlayShare` | 出す側（生徒）: 設定と、見せているもの（値・合言葉・題・期限・メッシュのドメイン）。クラスから出る・参加しなおすと消える。課題を移っただけなら残る |
 
 先生が見せているものは画面のあいだだけ覚え（redux の `teacherPlayShare`）、ログアウトで消える。読みこみなおすと忘れるので、出しなおすと前のものは使えなくなる。
 
@@ -215,6 +259,7 @@ category は `play_share`。使われた数だけを数え、`action` のほか�
 |---|---|
 | `webpack.play.config.js` | ビルド。`webpack.config.js` のマーカー `phone play page` から呼ぶ |
 | `src/components/play-share-modal/`・`src/containers/play-share-modal.jsx` | 見せる窓と、その動き |
+| `src/containers/use-play-mesh.js`・`src/components/play-share-modal/play-share-mesh.jsx` | ［スマホとメッシュでつなぐ］の動きと枠。お知らせの文は `src/lib/play-mesh-alerts.js` |
 | `src/lib/play-share.js` | QR コードの中身・預ける流れ・失敗のわけ。QR コードは `assignments/src/pages/qrcode.mjs` で描く |
 | `src/lib/play-share-analytics.js` | 使われた数を数える |
 | `src/reducers/classroom.js` | 設定と見せているもの。だれが出せるかは `selectPlaySource` |
