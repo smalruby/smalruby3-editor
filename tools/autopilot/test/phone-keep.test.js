@@ -344,7 +344,7 @@ function lookMonitor(clock) {
     const ask = m.send;
     Object.assign(m, { drafts: [], reviews: [], kept: null, refuse: null });
     const post = async (body) => {
-        if (m.refuse) return { status: 409, body: { code: m.refuse, message: `断り: ${m.refuse}`, notNow: true } };
+        if (m.refuse) return { status: 409, body: { code: m.refuse, message: `断り: ${m.refuse}`, notNow: true, ...(m.turn ? { turn: m.turn } : {}) } };
         if (body.late) return { status: 409, body: { code: 'late', message: '時間がたった答えです', notNow: true } };
         if (!m.reviews.some((x) => x.id === body.id)) { m.reviews.push(body); m.store.markDelivered(7, `look:${body.round}`, body.id); }
         return { status: 200, body: { ok: true, issue: 7, turn: { key: 'reading', open: false } } };
@@ -356,6 +356,7 @@ function lookMonitor(clock) {
         const want = planDoor(JSON.parse(JSON.stringify(body)));
         assert.ok(want.ok, `通さない口・項目: ${JSON.stringify(body)}`);
         if (want.door.endsWith('/page?issue=7') || want.door === 'GET /release-check/page') return { state: 'ok', status: 200, data: { html: '' } };
+        if (want.door === 'POST /release-check/draft' && m.draftStatus) { m.drafts.push(want.data); return { state: 'ok', status: m.draftStatus, data: { message: '保存できませんでした。' } }; }
         const r = want.door === 'POST /release-check/draft' ? (m.drafts.push(want.data), { status: 200, body: { ok: true, ...(m.kept ? { kept: m.kept } : {}) } }) : await post(want.data);
         if (m.loseReply) throw new Error('lost');
         return { state: 'ok', ...shapeReply(want.door, { status: r.status, type: 'application/json', body: Buffer.from(JSON.stringify(r.body)) }) };
@@ -384,9 +385,11 @@ test('J7: 確認の画面の書きかけも、切れたら残り、開き直す�
     assert.ok(saved.includes('鳴らない') && !saved.includes('音が鳴る'), saved);
     mon.up = true;
     clock.now += 5000;
+    mon.draftStatus = 500; // 開き直したときには、まだ写せなかった
     const again = open(mon, clock, p.local);
     await again.run('enterDesk()');
     assert.match(again.text(), /書きかけの確認があります/);
+    mon.draftStatus = 0;
     await again.press('見る');
     await again.run("releaseViewMessage({ source: document.getElementById('relviewframe').contentWindow, data: { type: 'autopilot:ready', round: 5, turn: { key: 'answer', open: true } } })");
     const last = mon.drafts[mon.drafts.length - 1];
@@ -462,4 +465,74 @@ test('D27: 確認の書きかけで、ほかの画面のほうが新しければ
     await draft();
     await p.later();
     assert.equal(pages(), before + 1);
+});
+
+test('J7・f10: 確認の書きかけは、画面を閉じたあとでも、つながると Mac に写る。断られたものは送り続けない', async () => {
+    const { mon, p, draft } = await look();
+    mon.up = false;
+    await draft();
+    await p.later();
+    await p.run('closeReleaseView(); openList()');
+    mon.up = true;
+    await p.poll();
+    assert.equal(mon.drafts.filter((d) => d.results && d.results.R1 && d.results.R1.note === '鳴らない').length, 1);
+    assert.equal(p.local.map.size, 0);
+    assert.ok(mon.doors.filter(([d]) => d === 'POST /release-check/draft').slice(-1).every(([, use]) => use === 'auto'));
+
+    const no = await look();
+    no.mon.up = false;
+    await no.draft();
+    await no.p.later();
+    await no.p.run('closeReleaseView(); openList()');
+    no.mon.up = true;
+    no.mon.draftStatus = 500;
+    for (let i = 0; i < 3; i++) await no.p.poll();
+    assert.equal(no.mon.drafts.length, 1);
+    assert.match(no.p.text(), /書きかけの確認があります/);
+});
+
+test('D17: 確認の画面も、ほかで答えずみなら、そう出して、書いた言葉を写せるように残す', async () => {
+    const { mon, p, press } = await look();
+    mon.up = false;
+    await press();
+    await p.run('closeReleaseView(); openList()');
+    mon.up = true;
+    mon.refuse = 'ai-turn';
+    mon.turn = { key: 'reading', open: false };
+    for (let i = 0; i < 3; i++) await p.poll();
+    assert.match(p.text(), /ほかで答えずみです/);
+    await p.press('見る');
+    assert.ok(p.text().includes('この答えは送っていません') && p.text().includes('鳴らない'), p.text());
+    await p.press('言葉を写す');
+    assert.equal(p.page.copied, '鳴らない');
+    await p.press('消す');
+    assert.equal(p.local.map.size, 0);
+});
+
+test('読み直しの途中で［送る］を押しても、次の読み直しで送る', async () => {
+    const { clock, mon, p } = await start();
+    await write(p);
+    mon.up = false;
+    await p.press('答えて、先へ進める');
+    clock.now += 11 * MIN;
+    mon.up = true;
+    await p.poll();
+    assert.match(p.text(), /送ってよいですか/);
+    // 先に始まっていた読み直しが、この答えを見終わったところで押した
+    await p.run('globalThis.freed = null; reading = new Promise((ok) => { freed = ok; }).then(() => { reading = null; }); 0');
+    await p.press('送る');
+    await p.run('freed()');
+    assert.equal(mon.got.length, 1);
+});
+
+test('きのう書いた答えは、日も付けて聞く', async () => {
+    const { clock, mon, p } = await start();
+    await write(p);
+    mon.up = false;
+    await p.press('答えて、先へ進める');
+    clock.now += 24 * 60 * MIN;
+    mon.up = true;
+    await p.poll();
+    const d = new Date(START);
+    assert.ok(p.text().includes(`${d.getMonth() + 1}月${d.getDate()}日 ${d.getHours()}:`), p.text());
 });

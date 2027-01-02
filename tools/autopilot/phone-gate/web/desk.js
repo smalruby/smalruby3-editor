@@ -52,7 +52,12 @@ const say = (title, connected = true) => {
     $('net').textContent = connected ? 'つながっています' : 'つながっていません';
 };
 const linked = (out) => ['ok', 'host-only', 'not-allowed'].includes(out.state);
-const clock = (ms) => `${new Date(ms).getHours()}:${String(new Date(ms).getMinutes()).padStart(2, '0')}`;
+/** 何時何分。きょうでなければ、日も付ける */
+const clock = (ms) => {
+    const d = new Date(ms);
+    const day = d.toDateString() === new Date().toDateString() ? '' : `${d.getMonth() + 1}月${d.getDate()}日 `;
+    return `${day}${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
+};
 
 /** モニターに 1 回聞く。つながらなければ state は off。use は phone-gate.md の「通す口」 */
 async function askMonitor(door, more, use) {
@@ -248,6 +253,21 @@ async function deliver(issue, use) {
     return { code: data.code };
 }
 
+/** 人間が［送る］を押した。もう始まっていた読み直しは、この答えを見終わっているかもしれないので、済んでから読み直す */
+async function resend(issue) {
+    if (reading) await reading;
+    pressed.add(issue);
+    await refresh('act');
+    pressed.delete(issue);
+}
+/** 書いた言葉を写すボタン。結果は note に出す */
+const copyButton = (words, note) => button('main', '言葉を写す', async () => {
+    try {
+        await navigator.clipboard.writeText(words.join('\n'));
+        note.textContent = '写しました。';
+    } catch { note.textContent = '写せませんでした。下の言葉を長押しして、写してください。'; }
+});
+
 /** 板を読めたら、残した答えを 1 つずつ片づける: 届いていれば消す・送り直す・聞く・言葉を残して選び直してもらう */
 async function settleAnswers() {
     for (const { issue } of keepAll('answer')) {
@@ -315,16 +335,10 @@ function drawKept(issue, kind) {
     }[kind]);
     note.setAttribute('role', 'status');
     const rewrite = () => { keepPut('answer', issue, { ...d, pending: false }); openAsk(issue); };
-    const resend = async () => { pressed.add(issue); await refresh('act'); pressed.delete(issue); };
-    if (kind === 'wait') acts.append(button('main', 'つなぎ直して送る', resend), linkTo('btn', 'GitHub で答える', $('github').href), button('', '書き直す', rewrite));
-    else if (kind === 'confirm') acts.append(button('main', '送る', resend), button('', 'いいえ', rewrite));
+    if (kind === 'wait') acts.append(button('main', 'つなぎ直して送る', () => resend(issue)), linkTo('btn', 'GitHub で答える', $('github').href), button('', '書き直す', rewrite));
+    else if (kind === 'confirm') acts.append(button('main', '送る', () => resend(issue)), button('', 'いいえ', rewrite));
     else if (words.length) {
-        acts.append(button('main', '言葉を写す', async () => {
-            try {
-                await navigator.clipboard.writeText(words.join('\n'));
-                note.textContent = '写しました。';
-            } catch { note.textContent = '写せませんでした。下の言葉を長押しして、写してください。'; }
-        }), button('', '消す', () => { keepDrop('answer', issue); openList(); }));
+        acts.append(copyButton(words, note), button('', '消す', () => { keepDrop('answer', issue); openList(); }));
     }
     if (words.length || kind === 'wait' || kind === 'confirm') {
         card.append(make('h2', '', kind === 'wait' || kind === 'confirm' ? '送っていない答え 1 件' : '送っていない言葉'));
@@ -506,12 +520,14 @@ async function runOp(o) {
 }
 
 // ---- 確認の画面の書きかけと答えを、このスマホに残す（#6129）。窓（RELEASE_VIEW_CORE）が呼ぶ ----
-// 1 件: {issue, round, patch: まだ写していない変更, send: 押したが届いたと分からない答え, id, at, ask: 送ってよいかを聞く, why: 断られた訳}
+// 1 件: {issue, round, patch: まだ写していない変更, send: 押したが届いたと分からない答え, id, at, ask: 送ってよいかを聞く, why: 断られた訳, words: ほかで答えずみで送らなかった言葉}
 let autoLook = null; // 自動で送り直している Issue
 const lookWrote = new Map(); // 最後に選んだ・書いた時刻
-const LOOK_TITLES = { confirm: '送ってよいですか', wait: 'まだ送れていません', failed: '送れませんでした', draft: '書きかけの確認があります' };
-const lookKind = (k) => (k.send ? (k.ask ? 'confirm' : 'wait') : k.why ? 'failed' : 'draft');
+const lookRefused = new Map(); // 写すのを断られた書きかけ（同じものを送り続けない）
+const LOOK_TITLES = { confirm: '送ってよいですか', wait: 'まだ送れていません', elsewhere: 'ほかで答えずみです', failed: '送れませんでした', draft: '書きかけの確認があります' };
+const lookKind = (k) => (k.send ? (k.ask ? 'confirm' : 'wait') : k.words ? 'elsewhere' : k.why ? 'failed' : 'draft');
 const lookWords = (k) => {
+    if (k.words && !k.send) return k.words;
     const s = (k.send && k.send.seen) || k.patch || {};
     return [...Object.values(s.results || {}), ...Object.values(s.decisions || {})].flatMap((x) => [x.alternative, x.note]).concat(s.comment, k.send && k.send.notYet ? k.send.notYet.reason : s.notYet)
         .map((t) => String(t || '').trim()).filter(Boolean);
@@ -521,7 +537,7 @@ function wipeKept() {
     relDrafts = {};
 }
 function putLook(issue, k) {
-    if (k.patch || k.send || k.why) keepPut('look', issue, k);
+    if (k.patch || k.send || k.why || k.words) keepPut('look', issue, k);
     else keepDrop('look', issue);
 }
 /** 変更を残す・写せた分を消す。観点の題は、画面の中身なので残さない。written は、いま書いた変更（送る予定は取り消す） */
@@ -553,6 +569,10 @@ function releaseOutcome(issue, body, e) {
     if (e && !e.status) return 'まだ送れていません。答えは、このスマホに残っています。つながると、送ります。';
     if (code === 'in-flight') return '';
     if (code === 'late') putLook(issue, { ...k, ask: true });
+    else if (code === 'already-answered' || (e && e.body && e.body.turn && e.body.turn.key === 'reading')) { // ほかで答えずみ（D17）
+        const words = lookWords(k);
+        putLook(issue, { ...k, send: null, ask: false, why: '', words: words.length ? words : null });
+    }
     else putLook(issue, { ...k, send: null, ask: false, why: e ? e.message || '送れませんでした。' : '' });
     return '';
 }
@@ -561,10 +581,20 @@ async function sendKeptLook(k) {
     const { round, seen, notYet } = k.send;
     await (notYet ? sendNotYet(k.issue, { round, ...notYet }) : sendReleaseView(k.issue, { type: 'autopilot:send', round, seen }));
 }
+/** 閉じたあとに残っている書きかけを、Mac にも写す（f10）。開いている画面の分は、窓が写す */
+async function mirrorLook({ issue, patch }) {
+    if (!patch || relViewIssue === issue || lookRefused.get(issue) === JSON.stringify(patch)) return;
+    relDrafts[issue] = relDrafts[issue] || patch;
+    autoLook = issue;
+    const ok = await flushReleaseDraft(issue);
+    autoLook = null;
+    if (!ok && !relSaveLost) lookRefused.set(issue, JSON.stringify((keepGet('look', issue) || {}).patch));
+}
 async function settleLooks() {
     for (const k of keepAll('look')) {
         if (!deskOn) return;
-        if (!k.send || relSending) continue;
+        if (relSending) continue;
+        if (!k.send) { await mirrorLook(k); continue; }
         if ((lastBoard.deliveredAnswers || []).some((x) => x.issue === k.issue && x.ids.includes(k.id))) {
             putLook(k.issue, { ...k, send: null, ask: false });
             if (relViewIssue === k.issue) loadReleaseView(k.issue);
@@ -581,24 +611,24 @@ async function settleLooks() {
 let lookShown = null;
 function openLook(issue) {
     const k = keepGet('look', issue);
-    if (!k || !k.send) { openReleaseView(issue); return; }
+    if (!k || !(k.send || k.words)) { openReleaseView(issue); return; }
     drawLook(issue);
     toTop();
 }
 function drawLook(issue) {
     const k = keepGet('look', issue);
-    if (!k || (!k.send && !k.why)) { drawDone(issue, {}); return; }
+    if (!k || (!k.send && !k.why && !k.words)) { drawDone(issue, {}); return; }
     deskScreen = 'look';
     lookShown = issue;
     say(`#${issue}`, online);
     const kind = lookKind(k);
-    const note = make('p', 'note warn', { confirm: `${clock(k.at)} に書いた答えが、まだ送れていません。送ってよいですか。`, wait: 'まだ送れていません。答えは、このスマホに残っています。', failed: k.why }[kind]);
+    const note = make('p', 'note warn', { confirm: `${clock(k.at)} に書いた答えが、まだ送れていません。送ってよいですか。`, wait: 'まだ送れていません。答えは、このスマホに残っています。', elsewhere: 'ほかで答えずみです。この答えは送っていません。書いた言葉は、下に残しました。', failed: k.why }[kind]);
     note.setAttribute('role', 'status');
-    const resend = async () => { pressed.add(issue); await refresh('act'); pressed.delete(issue); };
     const back = () => { putLook(issue, { ...k, send: null, ask: false }); openReleaseView(issue); };
     const acts = make('div', 'actions');
-    if (kind === 'confirm') acts.append(button('main', '送る', resend), button('', 'いいえ', back));
-    else if (kind === 'wait') acts.append(button('main', 'つなぎ直して送る', resend), linkTo('btn', 'GitHub で答える', $('github').href), button('', '書き直す', back));
+    if (kind === 'confirm') acts.append(button('main', '送る', () => resend(issue)), button('', 'いいえ', back));
+    else if (kind === 'elsewhere') acts.append(copyButton(k.words, note), button('', '消す', () => { putLook(issue, { ...k, words: null, why: '' }); openList(); }), button('', '画面を開く', () => openReleaseView(issue)));
+    else if (kind === 'wait') acts.append(button('main', 'つなぎ直して送る', () => resend(issue)), linkTo('btn', 'GitHub で答える', $('github').href), button('', '書き直す', back));
     else acts.append(button('main', '画面を開く', () => openReleaseView(issue)));
     const card = make('section', 'pt');
     card.append(make('h2', '', '画面の確かめの答え'), ...lookWords(k).map((t) => make('p', 'sub words', t)), acts);

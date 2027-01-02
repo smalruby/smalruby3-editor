@@ -136,6 +136,21 @@ function newerOnly(draft, patch, now) {
 }
 
 /**
+ * 版が変わって見直す観点（D6）に、変わる前に選んだ答えがあとから届いたら、選んだことにしない。言葉と印は残す。
+ * @param {object} patch {@link cleanPatch}
+ * @param {Object<string, number>} moved 観点 → 最後に見直しになった時刻（release-versions.json の `moved`）
+ * @param {number} now
+ * @returns {{patch:object, ids:string[]}} ids は、答えを戻した観点
+ */
+function beforeMove(patch, moved, now) {
+    const ids = Object.keys(patch.results).filter((id) => patch.results[id].verdict && patch.ages && patch.ages[id] != null && now - patch.ages[id] < (moved || {})[id]);
+    if (!ids.length) return { patch, ids };
+    const results = { ...patch.results };
+    for (const id of ids) results[id] = { ...results[id], verdict: null, unverified: undefined, resolved: undefined };
+    return { patch: { ...patch, results }, ids };
+}
+
+/**
  * 変更を重ねる。届いた観点だけを置きかえるので、ほかの画面で書いた観点は消えない。
  * @param {object|null} draft
  * @param {object} patch {@link cleanPatch}
@@ -372,5 +387,5 @@ function pruneDrafts(drafts, items, now) {
 
 module.exports = {
     withNotYet, leftoverText, withoutLong, longText,
-    MAX_DRAFT_TEXT, SEND_MAX, cleanPatch, applyPatch, newerOnly, settleDraft, resetPoints, carryDraft, visibleAnswers, sameAnswers, answersToSend, lacking, missingPoints, lackingText, tooLongText, dropSent, pruneDrafts, wordsOf,
+    MAX_DRAFT_TEXT, SEND_MAX, cleanPatch, applyPatch, newerOnly, beforeMove, settleDraft, resetPoints, carryDraft, visibleAnswers, sameAnswers, answersToSend, lacking, missingPoints, lackingText, tooLongText, dropSent, pruneDrafts, wordsOf,
 };

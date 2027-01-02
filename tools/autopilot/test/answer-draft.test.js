@@ -230,3 +230,17 @@ test('答えが届いたあとに同じ文で聞き直したら、新しい回�
     assert.equal(planMonitorQuestionsComment([{ id: 1, body }], 5, QS, {}).action, 'skip');
     assert.equal(planMonitorQuestionsComment([{ id: 1, body }, { id: 2, body: monitorAnswerMarker(5, 1, 'q1') }], 5, QS, {}).round, 2);
 });
+
+test('自動で写した書きかけが、終わった質問に届いても、失敗の一覧に載せない断りにする', async () => {
+    const store = createAnswerStore({ now: () => 1000 });
+    store.setQuestions(5, { phase: 'implement', round: 1, questions: [{ id: 'q1', text: 'どちら', options: [{ key: 'a', label: 'A' }] }] });
+    const ctx = { store, now: () => 1000, onProceed: async () => ({ status: 200, body: {} }) };
+    const save = () => answerOnce(ctx, { issue: 5, round: 1, proceed: false, answers: [{ q: 'q1', key: 'a', age: 0 }] });
+    await answerOnce(ctx, { issue: 5, round: 1, id: 'x', proceed: true, answers: [{ q: 'q1', key: 'a', age: 0 }] });
+    for (const taken of [false, true]) {
+        if (taken) store.take(5);
+        const r = await save();
+        assert.deepEqual([r.status, r.body.code, r.body.notNow], [409, 'answered', true], `worker が取り出した: ${taken}`);
+        assert.match(r.body.message, /送っていません/);
+    }
+});

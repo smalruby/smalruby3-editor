@@ -38,6 +38,9 @@ const NEW_ROUND_MESSAGE = '質問が新しくなりました。前の答えは�
 /** 送る直前に、もう片方の画面の書きかけのほうが新しかった（#6129・D27） */
 const DRAFT_CHANGED_MESSAGE = 'ほかの画面で、答えが書き直されていました。まだ送っていません。いまの中身を確かめてから、もう一度押してください';
 
+/** ほかの画面か GitHub で答えずみ・worker がもう受け取った（#6129・D17） */
+const ENDED_MESSAGE = 'この質問は、もう答えを待っていません。この答えは送っていません';
+
 /** 既定の GitHub の I/O（テストは deps で差し替える。実 GitHub に触るテストを書かない） */
 function defaultIo() {
     // daemon と同じ project.js を遅延で読む（このモジュール単体のテストで gh を読み込まないため）
@@ -288,7 +291,9 @@ async function answerOnce(ctx, body) {
         }
         // GitHub に書いた答えが先に届いていた（#6122・D18）
         if (entry && entry.status === 'answered' && entry.via === 'github') return { status: 409, body: { error: plan.error, code: plan.code, message: FIRST_MESSAGE, notNow: true } };
-        return { status: plan.status, body: { error: plan.error, ...(plan.code ? { code: plan.code } : {}) } };
+        // 画面は書きかけを自動で写すので、終わった質問に届くのはふつうのこと。失敗の一覧に載せない
+        if (plan.code === 'answered' || (plan.status === 404 && n.round)) return { status: 409, body: { error: plan.error, code: 'answered', message: ENDED_MESSAGE, notNow: true } };
+        return { status: plan.status, body: { error: plan.error } };
     }
     if (!n.proceed) {
         ctx.store.saveDrafts(n.issue, plan.drafts);
@@ -349,9 +354,9 @@ function registerQuestionsOnce(ctx, body) {
     if (!reg.ok) return { status: 400, body: { error: reg.error } };
     const { store, state, log } = ctx;
     const plan = planQuestionsRegistration(store.get(reg.issue), reg, {
-        running: Boolean(state && state.running && state.running.has(reg.issue)),
+        running: Boolean(state && state.running && state.running.has(reg.issue)), lastRound: store.lastRound(reg.issue),
     });
-    if (!plan.ok) return { status: plan.status, body: { error: plan.error, issue: reg.issue, ...(plan.notNow ? { notNow: true } : {}) } };
+    if (!plan.ok) return { status: plan.status, body: { error: plan.error, issue: reg.issue, ...(plan.minRound ? { minRound: plan.minRound } : {}), ...(plan.notNow ? { notNow: true } : {}) } };
     if (plan.action === 'set') {
         store.setQuestions(reg.issue, {
             phase: reg.phase, round: reg.round, reason: sanitizeForSurface(reg.reason || ''), questions: reg.questions,

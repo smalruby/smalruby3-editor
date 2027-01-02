@@ -5631,10 +5631,12 @@ function normalizeQuestionsRegistration(body) {
  * 消え、worker に答えのファイルが渡らない（#2568）。道具は 409 で止まり、worker が受け取ったあとに流し直す。
  * ただし worker が来ない Issue（セッションが進めている・人間の作業・閉じた）ではずっと 409 になるので、
  * 質問を出す側が `reg.replace`（`--replace`）で明示したときだけ置き換える（#2603）。
+ * 前に置いて、もう片づいた round（GitHub で答えた・答えずに 🙋 を外した）は使い回さない。前の質問への答えを、聞き直した質問に
+ * 当てないため、使ってよい round（minRound）を返して、コメントから書き直してもらう（#6129・D20）。
  * @param {object|null} entry 置き場の 1 件
  * @param {object} reg {@link normalizeQuestionsRegistration} の結果
- * @param {{running:boolean}} opts
- * @returns {{ok:boolean, status:number, action?:'set'|'keep', error?:string, notNow?:boolean}}
+ * @param {{running:boolean, lastRound?:number}} opts lastRound: この Issue で置いた、いちばん新しい round
+ * @returns {{ok:boolean, status:number, action?:'set'|'keep', error?:string, minRound?:number, notNow?:boolean}}
  */
 function planQuestionsRegistration(entry, reg, opts = {}) {
     // worker が走っているあいだは待てば通る「いまはできない」の断り（失敗の一覧に載せない・#3026）
@@ -5645,6 +5647,9 @@ function planQuestionsRegistration(entry, reg, opts = {}) {
     }
     if (entry && entry.status === 'answered' && !reg.replace) {
         return { ok: false, status: 409, error: 'answers not yet delivered' };
+    }
+    if (!entry && reg.round <= (opts.lastRound || 0)) {
+        return { ok: false, status: 409, error: 'this round is already over', minRound: opts.lastRound + 1, notNow: true };
     }
     return { ok: true, status: 200, action: 'set' };
 }

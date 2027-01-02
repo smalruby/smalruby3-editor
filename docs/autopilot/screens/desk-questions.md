@@ -37,7 +37,7 @@ daemon が覚えるもの（モニターの質問・確認ページの URL・人
 質問があるとき、daemon は:
 
 1. 質問を Issue にマーカー付きで書く（`<!-- autopilot-monitor-questions issue=N round=R -->`。同じ質問なら書き直さない。
-   新しい質問なら round を 1 つ進める）。worker の文字列は `sanitizeForSurface` を通す。
+   新しい質問なら round を 1 つ進める。同じ文でも、もう片づいた質問の聞き直しなら進める）。worker の文字列は `sanitizeForSurface` を通す。
 2. 質問をローカルの置き場（`tmp/autopilot-state/monitor-answers.json`。`AUTOPILOT_STATE_DIR` で変更可）に置き、
    `GET /board`・`GET /status` の `monitorQuestions` に載せる（`answered / total` と、答えた内容・時刻）。
 3. 人間がモニターで答える（`POST /answer`）:

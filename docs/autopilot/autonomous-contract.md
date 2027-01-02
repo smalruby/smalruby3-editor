@@ -211,6 +211,7 @@ worker の結果の `questions` も同じ（`evaluation` も必須。次の例�
 `POST /questions`（body `{issue, round, questions, phase, reason, replace?}`）で置き場に載せる。答えたあとの流れは worker の質問と同じ。
 `replace: true`（`bin/autopilot-ask --replace`）は、答え済みでまだ worker に渡していない質問も置き換えてよいと明示する
 （既定は 409 `answers not yet delivered`。worker が来ない Issue でだけ使う。README の「モニターで答える」）。
+同じ文の質問がもう片づいていれば（GitHub で答えた・答えずに 🙋 を外した）、daemon は 409 と `minRound` を返し、道具が新しい round で書き直す。
 
 **人間に作業を頼むとき**（ログを置いてほしい・本物のアカウントで確かめてほしい など・#2719）も、コメントで頼むだけにせず、
 決まった形の質問にする。worker は結果の `questions` に書く（daemon が `bin/autopilot-ask` と同じ質問のコメントを書き、

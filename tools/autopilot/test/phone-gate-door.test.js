@@ -188,8 +188,12 @@ test('忘れさせる: その iPhone だけが、すぐ使えなくなる。書�
     assert.deepEqual((await a.open()).json, { state: 'unknown', wipe: true });
     assert.equal((await b.open()).json.state, 'known');
     assert.deepEqual((await c.open()).json, { state: 'unknown' });
+    assert.equal((await a.pair(await env.newCode())).json.wipe, true, '忘れさせたあと、開かずにじかに QR コードを読んでも、書きかけを消す（D29）');
+    await env.admin('/api/qr/cancel', { id: (await env.state()).pairing.id });
     await env.learn(a);
     assert.equal((await a.open()).json.state, 'known', '覚え直せる');
+    assert.equal((await a.pair(await env.newCode())).json.wipe, undefined, '覚えている iPhone の覚え直しでは、残す');
+    await env.admin('/api/qr/cancel', { id: (await env.state()).pairing.id });
     env.now += 180 * DAY;
     await env.newCode();
     assert.deepEqual((await a.open()).json, { state: 'unknown' }, '期限が切れただけなら、書きかけを残す（D31）');

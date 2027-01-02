@@ -8,6 +8,7 @@ const path = require('node:path');
 const rc = require('../src/release-check');
 const { releaseReviewOnce } = require('../src/release-review-http');
 const { draftOnce, loadDrafts } = require('../src/release-draft-io');
+const { settleVersion, putVersion } = require('../src/release-version-io');
 const { createAnswerStore } = require('../src/monitor-answers');
 const { HITL_LABEL } = require('../src/phases');
 
@@ -89,4 +90,35 @@ test('［まだ出さない］の理由も、同じ決まりで 1 回だけ届�
     assert.equal((await ask({ id: 'n' })).status, 200);
     assert.equal((await ask({ id: 'n' })).body.delivered, true);
     assert.equal(w.posted.length, 1);
+});
+
+test('版が変わって見直す観点に、変わる前に選んだ答えがあとから届いても、選んだことにしない。言葉は残す', async () => {
+    const MIN = 60_000;
+    const late = (id, verdict, note, minutes) => ({ results: { [id]: { verdict, note } }, ages: { [id]: minutes * MIN } });
+    const w = world();
+    w.clock = 1000 * MIN;
+    putVersion(w.ctx, 7, { round: 5, version: 'aaaaaaa111' });
+    const points = [{ id: 'R1', files: '`a.js`' }, { id: 'R2', files: '`b.js`' }];
+    const move = (head, file) => settleVersion(w.ctx, { issue: 7, round: 5, points, head }, { changeBetween: async () => ({ own: [file], develop: [] }) });
+    assert.deepEqual((await move('bbbbbbb222', 'a.js')).points, ['R1']);
+    w.clock += 60 * MIN;
+    w.item.turn = null;
+    assert.deepEqual(w.save(late('R1', 'ng', '前の版の言葉', 61)).body.kept, ['R1'], '画面に、選び直しを見せる');
+    assert.deepEqual([w.draft().results.R1.verdict, w.draft().results.R1.note], [null, '前の版の言葉']);
+    assert.equal(w.save(late('R2', 'ok', '', 61)).body.kept, undefined);
+    assert.equal(w.draft().results.R2.verdict, 'ok', '変わっていない観点の答えは使う');
+    w.save(late('R1', 'ok', '', 1));
+    assert.equal(w.draft().results.R1.verdict, 'ok', '変わったあとに選んだものは使う');
+    await move('ccccccc333', 'b.js');
+    w.clock += MIN;
+    w.save(late('R1', 'ok', '見た', 2));
+    assert.equal(w.draft().results.R1.verdict, 'ok', 'ほかの観点の変更では戻さない');
+});
+
+test('前の回の書きかけが、書きかけの無い所に届いても、いまの回の答えを断らない', () => {
+    const w = world();
+    putVersion(w.ctx, 7, { round: 6, version: 'aaaaaaa111' });
+    assert.equal(w.save({ results: { R1: { verdict: 'ng', note: '前の回の言葉' } }, ages: { R1: 5 } }).body.code, 'stale-round');
+    assert.equal(w.save({ round: 6, results: { R1: { verdict: 'ok', note: '' } } }).status, 200);
+    assert.deepEqual([w.draft().round, w.draft().comment], [6, '前の回の言葉']);
 });

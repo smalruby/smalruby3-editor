@@ -394,7 +394,7 @@ function createGate({ store, limits, adminPort, gatePort, now, address, router, 
             if (!past.some((p) => p.keyId === keyId)) setPast(keyId, false);
             if (!r.ok) return [403, { state: r.reason }];
             pairing = r.pairing;
-            return [200, { state: 'waiting', digits: pairing.claim.digits, learnedAt: rules.learnedAtOf(devices, keyId) }];
+            return [200, { state: 'waiting', digits: pairing.claim.digits, learnedAt: rules.learnedAtOf(devices, keyId), ...wipeOf(keyId) }];
         },
         '/api/open': (req, body, keyId) => {
             const state = rules.phoneState({ devices, pairing, keyId, now: now(), limits });
@@ -434,8 +434,12 @@ function createGate({ store, limits, adminPort, gatePort, now, address, router, 
 
     /** 覚えていない鍵への返事。前に QR コードを読んだことのある鍵は、まちがいに数えない（D45） */
     function stranger(keyId) {
-        const before = past.find((p) => p.keyId === keyId);
-        return [401, { state: 'unknown', ...(before && before.forgotten ? { wipe: true } : {}) }, !before];
+        return [401, { state: 'unknown', ...wipeOf(keyId) }, !past.some((p) => p.keyId === keyId)];
+    }
+
+    /** 忘れさせた iPhone には、残っている書きかけを消してもらう（D29）。じかに QR コードを読んで覚え直すときも同じ */
+    function wipeOf(keyId) {
+        return past.some((p) => p.keyId === keyId && p.forgotten) ? { wipe: true } : {};
     }
 
     /** まちがいを数え、続いていたら入口を閉じる（f9） */
