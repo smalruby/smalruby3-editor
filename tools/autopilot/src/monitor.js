@@ -3140,6 +3140,7 @@ document.addEventListener('click', (ev) => {
     return;
   }
   const act = t.dataset.act;
+  if (!act) return; // data-act の無いボタン・リンクは、それぞれの受け口（data-away・onclick・id）で動く（#6295）
   if (act.startsWith('tk-')) { if (act !== 'tk-field') talkAction(act, t); return; }
   const issue = Number(t.dataset.issue);
   if (act === 'rowmenu') { ev.stopPropagation(); openRowMenu(t, issue); return; }
@@ -3185,9 +3186,9 @@ document.addEventListener('click', (ev) => {
     if (fold) { fold.scrollIntoView({ block: 'nearest' }); fold.querySelector('summary').focus(); }
     return;
   }
-  if (act && act.indexOf('tl-') === 0) { taskLastAction(act, issue, t); return; }
-  if (act && act.indexOf('hg-') === 0) { hostAction(act, issue, t); return; }
-  if (act && act.indexOf('as-') === 0) { assistAction(act, issue, t); return; }
+  if (act.indexOf('tl-') === 0) { taskLastAction(act, issue, t); return; }
+  if (act.indexOf('hg-') === 0) { hostAction(act, issue, t); return; }
+  if (act.indexOf('as-') === 0) { assistAction(act, issue, t); return; }
   if (act === 'pick') {
     writeQ(issue, t.dataset.q, { key: t.dataset.k });
     lastQuestionsHtml = '';
