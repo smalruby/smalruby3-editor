@@ -113,7 +113,7 @@ async function screenNotYet(ctx, body, deps = {}) {
     const { cfg, state } = ctx;
     const { issue } = body;
     const io = { ...http.defaultIo(), ...deps };
-    const req = a.cleanAsk(body);
+    const req = a.cleanAsk(body, { small: true });
     let turn = turnFor(state, issue);
     const kept = '書いた理由は残っています。';
     const refuse = (code, message, more) => { ctx.log(`#${issue}: screen not-yet refused (${code})`); return { status: 409, body: { error: `refused: ${code}`, code, issue, notNow: true, message, turn, ...more } }; };
@@ -138,7 +138,7 @@ async function screenNotYet(ctx, body, deps = {}) {
         // 理由を書いたあと、🙋 を外す所で落ちた回は、続きから進める（二重に書かない）
         const again = last && !last.plan && last.reason === reason && sameVersion(last.head, head);
         if (!again) {
-            try { await io.postIssueComment(cfg.repo, pr, a.askComment({ round: plan.round, head, n: (last ? last.n : 0) + 1, reason }), await io.botToken()); } catch (e) { return broken(e, `理由を GitHub に書けませんでした。${kept}もう一度押してください。`); }
+            try { await io.postIssueComment(cfg.repo, pr, a.askComment({ round: plan.round, head, n: (last ? last.n : 0) + 1, reason, small: true }), await io.botToken()); } catch (e) { return broken(e, `理由を GitHub に書けませんでした。${kept}もう一度押してください。`); }
         }
         const release = deps.releaseHumanGate || require('./monitor-answers').releaseHumanGate;
         const r = await release(issue, ctx, { ...deps, getIssueLabels: async () => meta.labels || [] }, { intents: [], itemId: item.itemId });

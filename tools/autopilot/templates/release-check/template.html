@@ -446,7 +446,7 @@ function onParent(e) {
   }
   if (m.type === 'autopilot:notyet-sent' && HOSTED.approve) {
     const A = HOSTED.approve; sending = false; notice = m.ok ? '' : m.message || '送れませんでした';
-    if (m.ok) { A.asks = A.asks.concat([{ reason: A.reason.trim(), plan: null }]); A.reason = ''; asking = false; }
+    if (m.ok) { const said = { reason: A.reason.trim(), plan: null, waits: true }; A.asks = A.asks.concat([said]); if (HOSTED.small) HOSTED.lastAsk = said; A.reason = ''; asking = false; }
     if (m.version && m.version !== A.version) { A.version = m.version; HOSTED.version = m.version; check = null; A.dropped = A.dropped || A.asks.length > 0; A.asks = []; tell({ type: 'autopilot:check' }); }
     if (m.turn) turn = m.turn;
     render();
@@ -1396,7 +1396,8 @@ function renderHosted(app, d) {
   app.append(links);
   if (over) return;
   const pts = el('section', 'section'); pts.id = 'sec-points'; appendPoints(pts);
-  if (approving) { renderMoreTalk(app); const f = el('details', 'fold'); f.open = open.has('answered'); f.ontoggle = () => { if (f.open) open.add('answered'); else open.delete('answered'); }; f.append(el('summary', null, '答えた観点を見る'), pts); app.append(f); paintMarks(); return; }
+  if (approving) { if (!HOSTED.approve.asks.length) renderLastAsk(app); renderMoreTalk(app); const f = el('details', 'fold'); f.open = open.has('answered'); f.ontoggle = () => { if (f.open) open.add('answered'); else open.delete('answered'); }; f.append(el('summary', null, '答えた観点を見る'), pts); app.append(f); paintMarks(); return; }
+  renderLastAsk(app);
   app.append(pts); paintMarks();
   renderMoreTalk(app);
   appendDecisionTiers(app);
@@ -1405,6 +1406,22 @@ function renderHosted(app, d) {
 // ---- 認める（#6080・B10・B11）: 何を出すか・押すと起きること・元に戻せるか → ［GitHub を開く］［まだ出さない］ ----
 let check = null; // 自動の確かめの結果（親が daemon に聞く）。null は、確かめている途中
 let opening = false; let asking = Boolean(HOSTED && HOSTED.approve && HOSTED.approve.reason);
+// ［まだ出さない］の理由と返事を 1 組ずつ並べる。none は、返事がまだ無いときの文（空なら書かない）
+function sayAsk(box, x, none) {
+  const say = (who, text, cls) => { const l = el('div', 'say'); l.append(el('b', null, who), linked('p', cls, text)); box.append(l); };
+  say('人間', x.reason);
+  if (x.plan) say('AI', x.plan.text + (x.plan.issues.length ? '（' + x.plan.issues.map((n) => '#' + n).join('・') + '）' : '')); else if (none) say('AI', none, 'noreply');
+}
+// 小さな PR: 前の回の［まだ出さない］の理由と返事（#6192）。直した所をもう一度見る画面の上と、次の「認める」に出す
+function renderLastAsk(app) {
+  const x = HOSTED.lastAsk; if (!x) return;
+  const s = el('section', 'card'); s.dataset.testid = 'release-page-last-ask';
+  const box = el('div', 'talk'); box.setAttribute('role', 'group'); box.setAttribute('aria-label', '前に書いた［まだ出さない］のやりとり');
+  sayAsk(box, x, x.waits && turn.tone === 'human' ? 'まだ返事がありません' : '');
+  s.append(el('h3', null, '［まだ出さない］の理由と、AI の返事'), box);
+  if (x.plan && x.version && x.version !== HOSTED.version) s.append(el('p', 'small muted', '返事は、前の版（' + x.version + '）のときに書いたものです。'));
+  app.append(s);
+}
 function renderApprove(app) {
   const A = HOSTED.approve; const thinking = turn.key === 'thinking';
   const c = el('section', 'card approve'); c.dataset.testid = 'release-page-approve';
@@ -1413,8 +1430,7 @@ function renderApprove(app) {
   if (A.dropped) { const p = el('p', 'small muted', '版が変わったので、前の代わりの案は消しました。書いた理由は ' + (HOSTED.small ? 'PR' : 'Issue') + ' に残っています。'); p.dataset.testid = 'release-page-plan-dropped'; c.append(p); }
   if (A.asks.length) {
     const box = el('div', 'talk'); box.dataset.testid = 'release-page-plan'; box.setAttribute('role', 'group'); box.setAttribute('aria-label', '［まだ出さない］のやりとり');
-    const say = (who, text, cls) => { const l = el('div', 'say'); l.append(el('b', null, who), linked('p', cls, text)); box.append(l); };
-    for (const x of A.asks) { say('人間', x.reason); if (x.plan) say('AI', x.plan.text + (x.plan.issues.length ? '（' + x.plan.issues.map((n) => '#' + n).join('・') + '）' : '')); else if (!thinking) say('AI', 'まだ案がありません', 'noreply'); }
+    for (const x of A.asks) sayAsk(box, x, thinking ? '' : 'まだ案がありません');
     c.append(box);
     if (!thinking && A.asks[A.asks.length - 1].plan) c.append(el('p', 'small muted', '案は読むだけです。案のとおりにしてほしいときも、［まだ出さない］の理由に書いてください。'));
   }
