@@ -31,7 +31,7 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
 /** 行き先 → web/ のファイル。ここに無いものは出さない */
 const ADMIN_GET = { '/': 'admin.html', '/admin.js': 'admin.js', '/gate.css': 'gate.css' };
 const PHONE_GET = {
-    '/': 'phone.html', '/phone.js': 'phone.js', '/desk.js': 'desk.js', '/signed-text.js': 'signed-text.js', '/gate.css': 'gate.css',
+    '/': 'phone.html', '/phone.js': 'phone.js', '/desk.js': 'desk.js', '/keep.js': 'keep.js', '/signed-text.js': 'signed-text.js', '/gate.css': 'gate.css',
     '/view-frame.html': 'view-frame.html',
 };
 
@@ -57,9 +57,6 @@ const PHONE_HEADERS = {
         'x-frame-options': 'SAMEORIGIN',
     },
 };
-/** モニターと同じ判断の関数（turns.js）。このホスト用の clone のコードから 1 回だけ作る */
-const SHARED_JS = `'use strict';\n${sharedScript()}\n`;
-
 const reply = (res, status, body, type = 'application/json; charset=utf-8', extra = {}) => {
     res.writeHead(status, { ...HEADERS, 'content-type': type, ...extra });
     res.end(typeof body === 'string' ? body : JSON.stringify(body));
@@ -121,6 +118,8 @@ function createGate({ store, limits, adminPort, gatePort, now, address, router, 
     let open = null; // { server, sockets, at: 番地 }
     let timer = null;
     const token = crypto.randomBytes(32).toString('base64url');
+    /** モニターと同じ判断の関数（turns.js）。このホスト用の clone のコードから 1 回だけ作る */
+    const sharedJs = `'use strict';\n${sharedScript(limits)}\n`;
     const nonces = nonceBox({ secret: crypto.randomBytes(32), limitMs: limits.nonceMs });
 
     const plan = () => rules.certPlan({ name: macName(), root: certs.root, leaf: certs.leaf, now: now(), limits });
@@ -459,7 +458,7 @@ function createGate({ store, limits, adminPort, gatePort, now, address, router, 
         if (!certs.root.seen) setCerts({ ...certs, root: { ...certs.root, seen: true } });
         if (req.method === 'GET') {
             if (Object.hasOwn(PHONE_GET, req.url)) return sendFile(res, PHONE_GET[req.url], { headers: PHONE_HEADERS[req.url] });
-            if (req.url === '/shared.js') return reply(res, 200, SHARED_JS, TYPES['.js']);
+            if (req.url === '/shared.js') return reply(res, 200, sharedJs, TYPES['.js']);
             if (req.url === '/api/nonce') return reply(res, 200, { nonce: nonces.issue(now(), crypto.randomBytes(16)) });
             return reply(res, 404, { error: 'not found' });
         }

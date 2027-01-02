@@ -30,7 +30,8 @@ function show(name, digits = '') {
     $('title').textContent = s.title;
     $('net').textContent = name === 'off' ? 'つながっていません' : 'つながっています';
     $('note').className = `note ${s.tone || ''}`;
-    for (const [id, value] of [['note', s.note], ['sub', s.sub || ''], ['digits', digits]]) {
+    const sub = [name === 'off' ? unsentWords() : '', s.sub || ''].join('');
+    for (const [id, value] of [['note', s.note], ['sub', sub], ['digits', digits]]) {
         if ($(id).textContent !== value) $(id).textContent = value;
         $(id).hidden = !value;
     }
@@ -96,6 +97,7 @@ async function check(use) {
     if (out.state !== 'known' && !SCREENS[out.state]) out = { state: 'off' }; // Mac の側の失敗を「覚えていない」と言わない
     if (mine !== turn) return; // あとから始めた確かめがあれば、古い返事は使わない
     if (out.state !== 'off') unread = '';
+    if (out.wipe) keepWipe(); // Mac で忘れさせた（D29）
     if (out.state === 'waiting') {
         waiting = true;
         firstTime = true;

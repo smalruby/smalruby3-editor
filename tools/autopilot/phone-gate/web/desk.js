@@ -6,15 +6,20 @@
  */
 'use strict';
 const READ_MS = 10000;
+const SAVE_MS = 800; // 書いてから、Mac にも写すまで
+const MAX_NOTE = 2000; // 受け口の上限（phases.js の MAX_MONITOR_NOTE）
 let lastBoard = null; // 確認の画面の窓（/shared.js）も読む
 let deskOn = false;
 let online = true; // 前に聞いたとき、つながったか
 let deskScreen = 'list';
 let asked = null; // 答えている質問（monitorQuestions の 1 件）
-let sendingAnswer = false;
+const sending = new Set(); // 答えを送っている Issue
+const saving = new Set(); // 書きかけを Mac に写している Issue
+const refused = new Set(); // 写すのを断られた書きかけの番号（同じものを送り続けない）
+const pressed = new Set(); // 人間が［送る］を押した Issue（10 分を超えても、もう聞かない・D23）
+let saveTimer = 0;
 let reading = null;
 let drawn = ''; // 前に描いた一覧。同じなら描き直さない（押している途中のボタンを消さない）
-const written = new Map(); // 質問ごとの、選んだもの・書いた言葉（この画面を開いているあいだ）
 const busyOps = new Set();
 
 const make = (tag, cls, text) => {
@@ -46,6 +51,8 @@ const say = (title, connected = true) => {
     $('title').textContent = title;
     $('net').textContent = connected ? 'つながっています' : 'つながっていません';
 };
+const linked = (out) => ['ok', 'host-only', 'not-allowed'].includes(out.state);
+const clock = (ms) => `${new Date(ms).getHours()}:${String(new Date(ms).getMinutes()).padStart(2, '0')}`;
 
 /** モニターに 1 回聞く。つながらなければ state は off。use は phone-gate.md の「通す口」 */
 async function askMonitor(door, more, use) {
@@ -56,7 +63,10 @@ async function askMonitor(door, more, use) {
     } catch {
         out = { state: 'off' };
     }
-    if (out.state === 'unknown') show('unknown'); // 忘れさせた・期限が切れた
+    if (out.state === 'unknown') { // 忘れさせた・期限が切れた
+        if (out.wipe) keepWipe();
+        show('unknown');
+    }
     return out;
 }
 
@@ -75,6 +85,10 @@ async function readBoard(use) {
         syncReleaseView(lastBoard);
     }
     if (deskScreen === 'list') drawList(ok);
+    else if (relViewIssue == null) tellOffline();
+    if (!ok) { pressed.clear(); return ok; }
+    await settleAnswers();
+    if (deskOn && deskScreen === 'list') drawList(online);
     return ok;
 }
 
@@ -90,15 +104,27 @@ function drawList(connected) {
     const note = deskReadNote(lastBoard, !connected);
     const { count, rows } = turnsNow();
     say(note && note.blind ? '人間の番' : `人間の番 ${count} 件`, connected);
-    const now = JSON.stringify([note, rows]);
+    const kept = keptRows();
+    const now = JSON.stringify([note, rows, kept]);
     if (now === drawn) return;
     drawn = now;
     const out = [];
-    if (note) out.push(make('p', 'note warn', connected ? note.text : `Mac のモニターにつながりません。${note.blind ? '' : `見えているのは、${note.text.split('（')[0]}のものです。`}`));
+    if (note) out.push(make('p', 'note warn', connected ? note.text : `Mac につながりません。${note.blind ? '' : `見えているのは ${clock(lastBoard.updatedAt)} の様子です。`}GitHub でなら、いま答えられます。`));
     if (!connected) {
-        const acts = make('div', 'actions');
-        acts.append(button('', 'もう一度つなぐ', () => refresh('act')), linkTo('btn', 'GitHub で答える', $('github').href));
-        out.push(acts);
+        out.push(linkTo('btn main wide', 'GitHub で答える', $('github').href), button('wide', 'もう一度つなぐ', () => refresh('act')));
+    }
+    if (kept.length) {
+        const list = make('section', 'pt');
+        list.dataset.testid = 'phone-kept';
+        list.append(make('h2', '', `送っていない答え ${kept.length} 件`));
+        for (const k of kept) {
+            const row = make('div', 'turn');
+            const words = make('div');
+            words.append(make('strong', '', `#${k.issue}　${k.title}`), make('small', 'clip', k.words));
+            row.append(words, button('', '見る', () => openAsk(k.issue)));
+            list.append(row);
+        }
+        out.push(list);
     }
     if (!(note && note.blind)) {
         const list = make('section', 'pt');
@@ -127,6 +153,8 @@ function drawList(connected) {
     $('desk').replaceChildren(...out);
 }
 function openList() {
+    if (asked) saveAnswers(asked.issue);
+    asked = null;
     deskScreen = 'list';
     drawn = '';
     drawList(online);
@@ -139,27 +167,171 @@ function toTop() {
 }
 
 // ---- 質問に答える ----
-/** 選んだものと言葉。iPhone でさわるまでは、Mac で［メモだけ保存］したものを出す（出さずに送ると、Mac で書いた言葉が消える） */
+/** 板の、その Issue の質問（答え待ちのもの） */
+const openQuestion = (issue) => ((lastBoard && lastBoard.monitorQuestions) || []).find((q) => q.issue === issue && q.status !== 'answered') || null;
+/** 選んだものと言葉。このスマホの書きかけに、Mac の新しいものを合わせる（D27） */
 const draftOf = (entry) => {
-    const key = `${entry.issue}:${entry.round}`;
-    if (!written.has(key) || !written.get(key).touched) {
-        const draft = { picks: {}, notes: {}, touched: false };
-        for (const a of entry.answers || []) {
-            if (a.key) draft.picks[a.q] = a.key;
-            if (a.note) draft.notes[a.q] = a.note;
-        }
-        written.set(key, draft);
-    }
-    return written.get(key);
+    const d = keepGet('answer', entry.issue);
+    return d && d.pending && d.round === entry.round ? d : adoptAnswers(d, entry, Date.now(), newId());
 };
-const touch = (entry) => Object.assign(draftOf(entry), { touched: true });
+/** 選ぶ・書くたびに残し、少し待って Mac にも写す */
+function writeDown(entry, q, change) {
+    keepPut('answer', entry.issue, { ...writeAnswer(draftOf(entry), q, change, Date.now(), newId()), why: '' });
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => saveAnswers(entry.issue), SAVE_MS);
+    tellKept(entry);
+}
+const answerOf = (entry) => {
+    const { items } = draftOf(entry);
+    const at = (k) => Object.fromEntries(Object.entries(items).map(([q, x]) => [q, x[k]]));
+    return phoneAnswer(entry, at('key'), at('note'));
+};
+const tooLong = (d) => Object.values(d.items).some((x) => String(x.note || '').trim().length > MAX_NOTE);
 const askTitle = (entry) => `#${entry.issue}　${entry.assist ? '手伝い' : '質問'}`;
-function openAsk(issue) {
-    asked = ((lastBoard && lastBoard.monitorQuestions) || []).find((q) => q.issue === issue && q.status !== 'answered') || null;
+const stepOf = (d) => draftStep(d, lastBoard, { now: Date.now(), limitMs: ASK_AGAIN_MS, byHand: pressed.has(d.issue) });
+/** 答えを待っていない質問の言い方 */
+const endedHow = (d) => (draftStep({ ...d, items: { words: { note: '-' } } }, lastBoard, { now: 0, limitMs: 0 }) === 'gone' ? 'gone' : 'elsewhere');
+const KEPT_TITLES = { confirm: '送ってよいですか', wait: 'まだ送れていません', elsewhere: 'ほかで答えずみです', gone: 'もう答えを待っていません', failed: '送れませんでした' };
+/** 人間に見せる、残した答えの様子。ふつうの書きかけ（質問の画面を開けば出る）なら null */
+function keptKind(d) {
+    const step = stepOf(d);
+    if (['confirm', 'elsewhere', 'gone'].includes(step)) return step;
+    return d.pending ? 'wait' : d.why ? 'failed' : null;
+}
+const keptRows = () => keepAll('answer').map((d) => ({ issue: d.issue, title: KEPT_TITLES[keptKind(d)], words: draftWords(d).join(' / ') })).filter((k) => k.title);
+
+/** 書きかけを Mac のモニターにも写す。Mac のほうが新しければ、そちらを受け取る */
+async function saveAnswers(issue, use = 'act') {
+    clearTimeout(saveTimer);
+    const d = keepGet('answer', issue);
+    if (!deskOn || !d || d.pending || saving.has(issue) || refused.has(d.id) || !unsavedAnswers(d) || tooLong(d)) return;
+    saving.add(issue);
+    const out = await askMonitor('POST /answer', { data: answerBody(d, Date.now(), false) }, use);
+    saving.delete(issue);
+    if (!deskOn) return;
+    online = linked(out);
+    const now = keepGet('answer', issue);
+    if (out.state === 'ok' && out.status === 200) {
+        if (now && !now.pending) keepPut('answer', issue, applySaved(now, d, out.data.answers));
+    } else if (online) refused.add(d.id);
+    if (!asked || asked.issue !== issue || deskScreen !== 'ask') return;
+    fillAsk();
+    tellOffline();
+}
+
+/** 答えを 1 回送る。届いたと分かるまで、このスマホから消さない */
+async function deliver(issue, use) {
+    const d = keepGet('answer', issue);
+    sending.add(issue);
+    const out = await askMonitor('POST /answer', { data: answerBody(d, Date.now(), true) }, use);
+    sending.delete(issue);
+    pressed.delete(issue);
+    const data = out.data || {};
+    const mine = (x) => Boolean(x) && x.id === d.id;
+    if (out.state === 'ok' && out.status === 200) {
+        if (mine(keepGet('answer', issue))) keepDrop('answer', issue);
+        return { done: true, data };
+    }
+    if (out.state === 'unknown') return {};
+    online = linked(out);
+    if (!online || data.error === 'already proceeding') return { wait: true };
+    const now = keepGet('answer', issue);
+    if (mine(now)) {
+        const why = data.code === 'draft-changed' ? 'ほかの画面で、答えが書き直されていました。まだ送っていません。いまの中身を確かめてから、もう一度押してください。'
+            : out.state === 'host-only' ? 'ホストの作業の頼みです。Mac の前で答えてください。'
+                : ['answered', 'new-round'].includes(data.code) ? '' : `送れませんでした。${data.message || data.error || ''}`;
+        keepPut('answer', issue, { ...(data.answers ? applySaved(now, d, data.answers) : now), id: newId(), pending: false, why });
+    }
+    return { code: data.code };
+}
+
+/** 板を読めたら、残した答えを 1 つずつ片づける: 届いていれば消す・送り直す・聞く・言葉を残して選び直してもらう */
+async function settleAnswers() {
+    for (const { issue } of keepAll('answer')) {
+        const d = keepGet('answer', issue);
+        if (!deskOn) return;
+        if (!d || sending.has(issue)) continue;
+        const here = () => Boolean(asked) && asked.issue === issue && ['ask', 'kept'].includes(deskScreen);
+        const step = stepOf(d);
+        if (step === 'delivered') {
+            keepDrop('answer', issue);
+            if (here()) drawDone(issue, {});
+        } else if (step === 'drop') {
+            const how = endedHow(d);
+            keepDrop('answer', issue);
+            if (here()) drawKept(issue, how);
+        } else if (step === 'replaced') {
+            keepPut('answer', issue, draftOf(openQuestion(issue)));
+            if (here()) openAsk(issue);
+        } else if (step === 'send') {
+            const r = await deliver(issue, pressed.has(issue) ? 'act' : 'auto');
+            if (!deskOn) return;
+            if (!here()) continue;
+            if (r.done) drawDone(issue, r.data);
+            else if (r.wait) drawKept(issue, 'wait');
+            else openAsk(issue);
+        } else if (step !== 'keep') {
+            if (here()) drawKept(issue, step);
+        } else await saveAnswers(issue, 'auto');
+    }
+    if (!deskOn || deskScreen !== 'ask' || !asked || sending.has(asked.issue)) return;
+    const entry = openQuestion(asked.issue);
+    if (!entry) drawKept(asked.issue, endedHow({ issue: asked.issue, round: asked.round, id: '', items: {} }));
+    else if (entry.round !== asked.round) openAsk(asked.issue, true);
+    else { asked = entry; fillAsk(); }
+}
+
+function openAsk(issue, renewed = false) {
+    const d = keepGet('answer', issue);
+    const kind = d && keptKind(d);
+    if (kind && kind !== 'failed') { drawKept(issue, kind); toTop(); return; }
+    asked = openQuestion(issue);
     if (!asked) { openList(); return; }
     deskScreen = 'ask';
-    drawAsk();
+    drawAsk(renewed);
     toTop();
+}
+
+/** 送っていない答え・ほかで答えずみの答え */
+function drawKept(issue, kind) {
+    const d = keepGet('answer', issue);
+    asked = { ...(openQuestion(issue) || {}), issue, round: d ? d.round : asked && asked.round };
+    deskScreen = 'kept';
+    say(`#${issue}`, online);
+    const q = ((lastBoard && lastBoard.monitorQuestions) || []).find((x) => x.issue === issue && d && x.round === d.round);
+    const acts = make('div', 'actions');
+    const words = d ? draftWords(d) : [];
+    const card = make('section', 'pt');
+    card.dataset.testid = 'phone-kept-one';
+    const note = make('p', 'note warn', {
+        wait: 'まだ送れていません。答えは、このスマホに残っています。',
+        confirm: d ? `${clock(wroteAt(d))} に書いた答えが、まだ送れていません。送ってよいですか。` : '',
+        elsewhere: `ほかで答えずみです。この答えは送っていません。${words.length ? '書いた言葉は、下に残しました。' : ''}`,
+        gone: `もう答えを待っていません。この答えは送っていません。${words.length ? '書いた言葉は、下に残しました。' : ''}`,
+    }[kind]);
+    note.setAttribute('role', 'status');
+    const rewrite = () => { keepPut('answer', issue, { ...d, pending: false }); openAsk(issue); };
+    const resend = async () => { pressed.add(issue); await refresh('act'); pressed.delete(issue); };
+    if (kind === 'wait') acts.append(button('main', 'つなぎ直して送る', resend), linkTo('btn', 'GitHub で答える', $('github').href), button('', '書き直す', rewrite));
+    else if (kind === 'confirm') acts.append(button('main', '送る', resend), button('', 'いいえ', rewrite));
+    else if (words.length) {
+        acts.append(button('main', '言葉を写す', async () => {
+            try {
+                await navigator.clipboard.writeText(words.join('\n'));
+                note.textContent = '写しました。';
+            } catch { note.textContent = '写せませんでした。下の言葉を長押しして、写してください。'; }
+        }), button('', '消す', () => { keepDrop('answer', issue); openList(); }));
+    }
+    if (words.length || kind === 'wait' || kind === 'confirm') {
+        card.append(make('h2', '', kind === 'wait' || kind === 'confirm' ? '送っていない答え 1 件' : '送っていない言葉'));
+        for (const [id, x] of Object.entries(d.items)) {
+            const o = ((((q && q.questions) || []).find((y) => y.id === id) || {}).options || []).find((y) => y.key === x.key);
+            if (o && q.status !== 'answered') card.append(make('p', 'picked', o.label));
+            if (String(x.note || '').trim()) card.append(make('p', 'sub words', x.note));
+        }
+    }
+    card.append(acts);
+    $('desk').replaceChildren(note, ...(acts.children.length ? [card] : []), ...(kind === 'confirm' ? [] : [button('wide', '番の一覧へ', openList)]));
 }
 /** 手伝いの頼みの、してほしいことと確かめ方 */
 function assistHow(a) {
@@ -172,14 +344,42 @@ function assistHow(a) {
     if (a && a.verify) out.push(make('p', 'sub', `確かめ方: ${a.verify}`));
     return out;
 }
-function drawAsk() {
+/** 質問の画面の、つながり・残したことの知らせ */
+function tellOffline() {
+    $('net').textContent = online ? 'つながっています' : 'つながっていません';
+    if (deskScreen === 'ask') $('ask-off').hidden = online;
+}
+function tellKept(entry) {
+    const d = keepGet('answer', entry.issue);
+    $('ask-kept').textContent = keepsSafely('answer', entry.issue) ? 'このスマホに残しました（送ると消えます）' : 'このスマホに残せません。閉じると消えます';
+    $('ask-kept').hidden = !d || Object.values(d.items).every(emptyAnswer);
+}
+let fillAsk = () => {}; // いまの書きかけを、欄に出し直す（欄は作り直さない。打っている途中のフォーカスを外さない）
+function drawAsk(renewed) {
     const entry = asked;
     const draft = draftOf(entry);
-    say(askTitle(entry));
+    const fields = [];
+    say(askTitle(entry), online);
     const card = make('section', 'pt');
     card.dataset.testid = 'phone-ask';
+    const top = (id, text, hidden) => {
+        const p = make('p', 'note warn', text);
+        p.id = id;
+        p.setAttribute('role', 'status');
+        p.hidden = hidden;
+        return p;
+    };
+    const renew = draft.carried || renewed;
+    const notes = [
+        top('ask-off', 'つながっていません。書いた言葉は、このスマホに残っています。つながったら、送る前に確かめます。', online),
+        top('ask-new', `質問が新しくなりました。前の答えは送っていません。${draftWords(draft).length ? '書いた言葉は、下に残しました。' : ''}`, !renew),
+    ];
     const go = button('main', '答えて、先へ進める', () => sendAnswer(entry));
-    const check = () => { go.disabled = sendingAnswer || !phoneAnswer(entry, draftOf(entry).picks, draftOf(entry).notes).ok; };
+    const check = () => {
+        const long = tooLong(draftOf(entry));
+        go.disabled = sending.has(entry.issue) || long || !answerOf(entry).ok;
+        $('ask-long').hidden = !long;
+    };
     for (const q of entry.questions) {
         card.append(make('h2', 'words', q.text));
         const earlier = q.evaluation && q.evaluation.earlier;
@@ -189,11 +389,10 @@ function drawAsk() {
         options.setAttribute('aria-label', q.text);
         for (const o of q.options || []) {
             const b = button('op', o.label + (q.recommended === o.key ? '（AI のおすすめ）' : ''), () => {
-                touch(entry).picks[q.id] = o.key;
-                for (const x of options.children) x.setAttribute('aria-pressed', String(x === b));
-                check();
+                writeDown(entry, q.id, { key: o.key });
+                fillAsk();
             });
-            b.setAttribute('aria-pressed', String(draft.picks[q.id] === o.key));
+            fields.push((items) => b.setAttribute('aria-pressed', String(Boolean(items[q.id]) && items[q.id].key === o.key)));
             if (o.desc) b.append(make('small', '', o.desc));
             if (o.recheck && o.recheck.days) b.append(make('small', '', `選ぶと Icebox に置き、${o.recheck.days} 日後に AI が確かめ直します`));
             options.append(b);
@@ -201,54 +400,53 @@ function drawAsk() {
         if (options.children.length) card.append(...assistHow(entry.assist), options);
         const label = make('label', '', options.children.length ? 'ひとこと（任意）' : '答え');
         const t = make('textarea');
-        t.maxLength = 2000; // 受け口の上限（phases.js の MAX_MONITOR_NOTE）
-        t.value = draft.notes[q.id] || '';
-        t.addEventListener('input', () => { touch(entry).notes[q.id] = t.value; check(); });
+        t.maxLength = MAX_NOTE;
+        fields.push((items) => {
+            const words = (items[q.id] && items[q.id].note) || '';
+            if (t.value !== words) t.value = words;
+        });
+        t.addEventListener('input', () => { writeDown(entry, q.id, { note: t.value }); check(); });
         label.append(t);
         card.append(label);
     }
-    const why = make('p', 'note warn');
-    why.id = 'ask-why';
-    why.setAttribute('role', 'status');
-    why.hidden = true;
+    const kept = make('p', 'sub');
+    kept.id = 'ask-kept';
+    const why = top('ask-why', draft.why || '', !draft.why);
+    const long = top('ask-long', `ひとことが長すぎます。${MAX_NOTE} 字までにすると、送れます。`, true);
     const acts = make('div', 'actions');
     acts.append(go, button('', 'あとで', openList));
-    card.append(why, acts);
+    card.append(kept, long, why, acts);
     const item = findItem(entry.issue) || {};
     const more = make('section', 'about');
     if (item.title) more.append(make('p', 'sub', shortTitle(item.title)));
     if (entry.reason) more.append(make('p', 'sub', entry.reason));
     if (safeHref(item.url) !== '#') more.append(linkTo('', 'Issue を GitHub で見る', item.url));
-    $('desk').replaceChildren(card, more);
-    check();
+    $('desk').replaceChildren(...notes, card, more);
+    fillAsk = () => {
+        if (deskScreen !== 'ask' || !asked || asked.issue !== entry.issue || asked.round !== entry.round) return;
+        const { items } = draftOf(asked);
+        for (const put of fields) put(items);
+        check();
+        tellKept(entry);
+    };
+    fillAsk();
 }
 async function sendAnswer(entry) {
-    const a = phoneAnswer(entry, draftOf(entry).picks, draftOf(entry).notes);
-    if (sendingAnswer || !a.ok) return;
-    sendingAnswer = true;
-    const fields = [...$('desk').querySelectorAll('button, textarea')];
-    for (const x of fields) x.disabled = true;
-    const out = await askMonitor('POST /answer', { data: { issue: entry.issue, answers: a.answers, proceed: true } }, 'act');
-    sendingAnswer = false;
-    if (!deskOn || asked !== entry) return; // 送っているあいだに、忘れさせた・閉じた
-    if (out.state === 'ok' && out.status === 200) {
-        written.delete(`${entry.issue}:${entry.round}`);
-        await drawDone(entry, out.data);
-        return;
-    }
-    drawAsk(); // 書いた言葉は残る
-    say(askTitle(entry), ['ok', 'host-only', 'not-allowed'].includes(out.state));
-    const data = out.data || {};
-    $('ask-why').textContent = out.state === 'host-only' ? 'ホストの作業の頼みです。Mac の前で答えてください。'
-        : data.error === 'already answered' ? 'ほかで答えずみです。この答えは送っていません。'
-            : out.state === 'ok' ? `送れませんでした。${data.message || data.error || ''}`
-                : 'Mac のモニターにつながりません。届いたか分かりません。もう一度押しても、届くのは 1 回だけです。';
-    $('ask-why').hidden = false;
+    const { issue } = entry;
+    if (sending.has(issue) || !answerOf(entry).ok || tooLong(draftOf(entry))) return;
+    keepPut('answer', issue, { ...draftOf(entry), pending: true, why: '' });
+    for (const x of $('desk').querySelectorAll('button, textarea')) x.disabled = true;
+    const r = await deliver(issue, 'act');
+    if (!deskOn || !asked || asked.issue !== issue) return; // 送っているあいだに、忘れさせた・閉じた
+    if (r.done) { await drawDone(issue, r.data); return; }
+    if (r.wait) { drawKept(issue, 'wait'); return; }
+    if (['answered', 'new-round'].includes(r.code)) await refresh('act');
+    if (deskOn && deskScreen === 'ask' && asked && asked.issue === issue) openAsk(issue);
 }
-async function drawDone(entry, data) {
+async function drawDone(issue, data) {
     deskScreen = 'done';
     asked = null;
-    say(`#${entry.issue}`);
+    say(`#${issue}`);
     const ok = make('p', 'note ok', data.held || data.recheck ? `答えを受け取りました。${data.message || ''}` : '答えを受け取りました。AI が続きを始めます。');
     ok.setAttribute('role', 'status');
     const next = button('main wide', '番の一覧へ', openList);
@@ -314,13 +512,15 @@ function enterDesk() {
         say('人間の番');
         $('desk').replaceChildren(make('p', 'sub', '読んでいます…'));
     }
-    if (deskScreen === 'ask') say(askTitle(asked));
+    if (deskScreen === 'ask') say(askTitle(asked), online);
     refresh('open');
 }
-/** 番を片づける。見えなくするだけでなく、ページにも残さない（書いた言葉は written に残る） */
+/** 番を片づける。見えなくするだけでなく、ページにも残さない（書いた言葉は、このスマホに残る・keep.js） */
 function leaveDesk() {
     deskOn = false;
     closeReleaseView();
+    clearTimeout(saveTimer);
+    pressed.clear();
     lastBoard = null;
     viewPage = null;
     asked = null;
@@ -331,10 +531,12 @@ function leaveDesk() {
     $('desk').hidden = true;
     $('front').hidden = false;
 }
-/** 答えている途中・確かめている途中なら、つながらなくても画面を替えない */
+/** もう見えている画面は、つながらなくても替えない（D30）。切れたまま開いたときは、何も見せない（D28） */
 function keepDesk() {
-    if (!deskOn || (deskScreen !== 'ask' && relViewIssue == null)) return false;
-    $('net').textContent = 'つながっていません';
+    if (!deskOn || !lastBoard) return false;
+    online = false;
+    if (deskScreen === 'list') drawList(false);
+    else tellOffline();
     return true;
 }
 function startDesk() {
@@ -343,6 +545,9 @@ function startDesk() {
     window.addEventListener('message', frameMessage);
     window.addEventListener('pagehide', () => { if (relViewIssue != null) { markReleaseClosed(relViewIssue); flushReleaseDraft(relViewIssue); } });
     // ほかのアプリへ移っただけなら「閉じた」にしない。離れた時間は、中の画面が知らせる（閉じたにすると、戻っても時間を数えなくなる）
-    document.addEventListener('visibilitychange', () => { if (document.hidden && relViewIssue != null) flushReleaseDraft(relViewIssue); });
-    setInterval(() => { if (deskOn && !document.hidden && (deskScreen === 'list' || relViewIssue != null)) refresh(); }, READ_MS);
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden && relViewIssue != null) flushReleaseDraft(relViewIssue);
+        if (document.hidden && deskOn && asked) saveAnswers(asked.issue);
+    });
+    setInterval(() => { if (deskOn && !document.hidden) refresh(); }, READ_MS);
 }

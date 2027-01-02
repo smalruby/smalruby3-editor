@@ -98,7 +98,10 @@ summary { cursor: pointer; padding: 10px 0; color: var(--muted); font-size: 14px
     background: var(--field); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px;
 }
 ol.steps { margin: 0 0 10px; padding-left: 1.6em; }
-#ask-why { margin-top: 12px; }
+#ask-why, #ask-long { margin-top: 12px; }
+#ask-kept { margin-top: 6px; }
+.picked { font-weight: 700; }
+.sub.words { white-space: pre-line; }
 .about { display: grid; gap: 6px; padding: 0 4px; overflow-wrap: anywhere; }
 .about a, .rv-top a { color: var(--check); }
 #relview { position: fixed; inset: 0; z-index: 5; display: none; flex-direction: column; background: var(--bg); }

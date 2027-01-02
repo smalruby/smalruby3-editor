@@ -32,6 +32,7 @@ const BOARD = {
 /** desk.js を、にせの DOM と通信で動かす。モニターへの頼みを記録する */
 function deskPage(board, replies = {}) {
     const asks = [];
+    let seq = 0;
     const element = (tag) => {
         const e = {
             tag, kids: [], dataset: {}, attrs: {}, text: '', hidden: false, value: '', contentWindow: { postMessage() {} }, classList: { add() {}, remove() {} },
@@ -45,10 +46,10 @@ function deskPage(board, replies = {}) {
     const heard = {};
     const document = { hidden: false, addEventListener: (type, run) => { heard[type] = run; }, createElement: element, querySelector: () => null, getElementById: (id) => byId(id === 'ask-why' ? 'why' : id) };
     const page = vm.createContext({
-        document, $: byId, window: { scrollTo() {}, addEventListener() {} }, show() {}, readKeys: async () => ({}), setTimeout: () => 0, clearTimeout() {}, setInterval() {}, URLSearchParams,
+        document, $: byId, window: { scrollTo() {}, addEventListener() {} }, show() {}, readKeys: async () => ({}), setTimeout: () => 0, clearTimeout() {}, setInterval() {}, URLSearchParams, crypto: { randomUUID: () => `id-${++seq}` }, localStorage: { length: 0, key: () => null, getItem: () => null, setItem() { throw new Error('none'); }, removeItem() {} },
         send: async (_path, body) => { asks.push(body); if (replies[body.door]) return replies[body.door]; return { state: 'ok', status: 200, data: body.door === 'GET /board' ? board : { html: '' } }; },
     });
-    vm.runInContext(`${sharedScript()}\n${fs.readFileSync(path.join(__dirname, '../phone-gate/web/desk.js'), 'utf8')}\ndeskOn = true; lastBoard = ${JSON.stringify(board)};`, page);
+    vm.runInContext(`${sharedScript()}\n${['keep.js', 'desk.js'].map((f) => fs.readFileSync(path.join(__dirname, '../phone-gate/web', f), 'utf8')).join('\n')}\ndeskOn = true; lastBoard = ${JSON.stringify(board)};`, page);
     return {
         run: async (code) => { const r = await vm.runInContext(code, page); await new Promise((ok) => setImmediate(ok)); return r; },
         hide: () => { document.hidden = true; heard.visibilitychange(); },
@@ -159,18 +160,18 @@ test('Mac で［メモだけ保存］した選びと言葉は、iPhone の質問
 test('開いただけで何も書いていなければ、あとから Mac で残した言葉が出る。iPhone で書いていれば、そのまま残る', async () => {
     const page = deskPage({ items: [it(5)], monitorQuestions: [ask(5)], running: [], finished: [] });
     const later = JSON.stringify([{ q: 'q1', key: null, note: 'あとで Mac に書いた' }]);
-    const notes = () => page.run('JSON.stringify(draftOf(asked).notes)');
+    const notes = () => page.run('JSON.stringify(Object.fromEntries(Object.entries(draftOf(asked).items).map(([q, x]) => [q, x.note])))');
     await page.run('openAsk(5)');
     await page.run(`lastBoard.monitorQuestions[0].answers = ${later}; openAsk(5)`);
     assert.equal(await notes(), '{"q1":"あとで Mac に書いた"}');
-    await page.run("touch(asked).notes.q1 = 'iPhone で書いた'; openAsk(5)");
+    await page.run("writeDown(asked, 'q1', { note: 'iPhone で書いた' }); openAsk(5)");
     assert.equal(await notes(), '{"q1":"iPhone で書いた"}');
 });
 
 test('答えを送れなかったとき、モニターにつながらないなら、上の帯も「つながっていません」にする', async () => {
     const page = deskPage({ items: [it(5)], monitorQuestions: [ask(5)], running: [], finished: [] }, { 'POST /answer': { state: 'monitor-off' } });
     await page.run('openAsk(5)');
-    await page.run("touch(asked).picks.q1 = 'a'; sendAnswer(asked)");
+    await page.run("writeDown(asked, 'q1', { key: 'a' }); sendAnswer(asked)");
     assert.equal(page.net(), 'つながっていません');
 });
 

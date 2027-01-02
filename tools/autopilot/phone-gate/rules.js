@@ -19,6 +19,7 @@ const DEFAULT_LIMITS = Object.freeze({
     leafRenewMs: 30 * DAY, // Mac の証明書を、期限の何日前に作り直すか
     mistakeMs: 10 * MIN, // まちがいを数える長さ（D46）
     mistakeMax: 5, // この数で入口を閉じる（f9）
+    askAgainMs: 10 * MIN, // 書いてからこれを過ぎた答えは、自動の送り直しの前に、送ってよいかを聞く（D22）
     nonceMs: MIN, // 署名に使う 1 回だけの番号が使える長さ
     rootDays: 1826, // もとの証明書は 5 年（D52）
     leafDays: 365, // Mac の証明書は 1 年（D52）
@@ -30,6 +31,7 @@ const SETTINGS = {
     approveMinutes: ['approveMs', MIN, 60],
     rememberDays: ['rememberMs', DAY, 365],
     rootWarnDays: ['rootWarnMs', DAY, 365],
+    askAgainMinutes: ['askAgainMs', MIN, 24 * 60],
     mistakeMinutes: ['mistakeMs', MIN, 24 * 60],
 };
 

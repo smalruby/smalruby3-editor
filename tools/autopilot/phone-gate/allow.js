@@ -23,7 +23,7 @@ const ASSIST_HERE = [...ASSIST, 'steps', 'verify'];
 /** 書きこみの口の返事 */
 const RESULT = [
     'ok', 'issue', 'round', 'action', 'ng', 'saved', 'proceed', 'answered', 'total', 'released', 'held', 'recheck', 'unchanged', 'turn', 'code', 'message',
-    'notNow', 'answers', 'version', 'change', 'lacking', 'long', 'error',
+    'notNow', 'answers', 'version', 'change', 'lacking', 'long', 'error', 'delivered',
 ];
 
 const isMap = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v);
@@ -45,6 +45,7 @@ function boardForPhone(b) {
             blocked: rows(blocked, ['issue']),
         };
     }
+    if (b.deliveredAnswers) out.deliveredAnswers = rows(b.deliveredAnswers, ['issue', 'round', 'ids']); // 残した書きかけを消してよいか（#6129）
     if (b.monitorQuestions) {
         out.monitorQuestions = rows(b.monitorQuestions, [...QUESTION, 'assist']).map((q) => (q.assist ? { ...q, assist: pick(q.assist, q.assist.kind === 'host' ? ASSIST : ASSIST_HERE) } : q));
     }
@@ -57,7 +58,7 @@ function boardForPhone(b) {
  */
 const DOORS = Object.freeze({
     'GET /board': { kind: 'board' },
-    'POST /answer': { kind: 'result', data: ['issue', 'answers', 'proceed'], notHost: true },
+    'POST /answer': { kind: 'result', data: ['issue', 'answers', 'proceed', 'round', 'id'], notHost: true },
     'GET /release-check/page': { kind: 'page', query: ['issue', 'theme'] },
     'GET /release-check/shot': { kind: 'picture', query: ['issue', 'round', 'version', 'file', 'kind'] },
     'POST /release-check/draft': { kind: 'result', data: ['issue', 'round', 'results', 'decisions', 'comment', 'notYet', 'event', 'from', 'current'] },
