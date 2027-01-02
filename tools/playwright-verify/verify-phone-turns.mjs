@@ -202,6 +202,8 @@ try {
     const go = phone.getByRole('button', {name: '答えて、先へ進める'});
     await go.waitFor();
     assert.equal(await go.isDisabled(), true, '選ぶまで送れない（D21）');
+    const left = async words => assert.deepEqual([await phone.locator('#ask-left:visible').allTextContents(), await phone.getByRole('button', {name: '答えて、先へ進める'}).isDisabled()], [words ? [words] : [], Boolean(words)]);
+    await left('あと 1 つの質問に答えると、送れます');
     await shot('ask');
     await phone.getByLabel('ひとこと（任意）').fill('残るほうが、次に書き直しやすい');
     assert.equal(await go.isDisabled(), true);
@@ -209,6 +211,7 @@ try {
     await row(5786).getByRole('button', {name: '答える'}).tap();
     assert.equal(await phone.getByLabel('ひとこと（任意）').inputValue(), '残るほうが、次に書き直しやすい');
     await phone.getByRole('button', {name: '課題の画面に残る（AI のおすすめ）'}).tap();
+    await left('');
     for (const b of await phone.locator('#desk button').all()) await fits(b);
     await shot('ask-picked');
     const NOTE = '残るほうが、次に書き直しやすい';
@@ -424,6 +427,30 @@ try {
     // ---- 幅 320・つながらない ----
     await phone.setViewportSize({width: 320, height: 640});
     await shot('list-320');
+    const three = {phase: 'implement', round: 99, questions: [WORDS, {...WORDS, id: 'q2', text: '時刻の書き方は、どちらがよいですか（見本）'}, {id: 'q3', text: 'ほかに気になることを書いてください（見本）', options: []}]};
+    store.take(5786);
+    store.setQuestions(5786, three);
+    Object.assign(state.board.items.find(x => x.issue === 5786), {hitl: true, status: 'Blocked'});
+    await look();
+    await openAsk();
+    await left('あと 3 つの質問に答えると、送れます');
+    await shot('ask-three-320');
+    await phone.getByRole('button', {name: '出した時刻も付ける'}).nth(1).tap();
+    await left('あと 2 つの質問に答えると、送れます');
+    await phone.setViewportSize({width: 390, height: 760});
+    await shot('ask-three');
+    await phone.setViewportSize({width: 320, height: 640});
+    await phone.getByRole('button', {name: '出した時刻も付ける'}).first().tap();
+    await left('あと 1 つの質問に答えると、送れます');
+    await phone.getByLabel('答え', {exact: true}).fill('ありません');
+    await left('');
+    await fits(send());
+    await phone.getByRole('button', {name: 'あとで'}).tap();
+    store.take(5786);
+    Object.assign(state.board.items.find(x => x.issue === 5786), {hitl: false, status: 'In Progress'});
+    await look();
+    await row(5786).waitFor({state: 'detached'});
+    ok('質問 3 つ: 選ぶ・書くたびに残りの数が減り、そろうと消えて押せる。幅 320 でもはみ出さない');
     const uncut = async () => {
         const words = await row(6031).locator('small').first().evaluate(x => ({text: x.textContent, cut: x.scrollHeight > x.clientHeight}));
         assert.ok(!words.cut && /🙋 を外すと始まります$/.test(words.text), `次にすることが切れない: ${JSON.stringify(words)}`);

@@ -108,13 +108,14 @@ function phoneTurns(board, o) {
  * @param {object} entry monitorQuestions の 1 件
  * @param {object} picks 質問の番号 → 選んだもの
  * @param {object} notes 質問の番号 → ひとこと
- * @returns {{ok:boolean, answers:object[]}}
+ * @returns {{ok:boolean, answers:object[], left:number}} left は、まだ答えていない質問の数
  */
 function phoneAnswer(entry, picks, notes) {
     const qs = (entry && entry.questions) || [];
     const answers = qs.map((q) => ({ q: q.id, key: picks[q.id] || null, note: String(notes[q.id] || '').trim() || null }));
-    const ok = qs.length > 0 && qs.every((q, i) => ((q.options || []).length ? q.options.some((o) => o.key === answers[i].key) : Boolean(answers[i].note)));
-    return ok ? { ok, answers } : { ok: false, answers: [] };
+    const left = qs.filter((q, i) => !((q.options || []).length ? q.options.some((o) => o.key === answers[i].key) : answers[i].note)).length;
+    const ok = qs.length > 0 && left === 0;
+    return { ok, answers: ok ? answers : [], left };
 }
 
 const PHONE_CLIENT_FNS = [phoneMergeLink, phoneRow, phoneTurns, phoneAnswer];
