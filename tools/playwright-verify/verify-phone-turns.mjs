@@ -116,15 +116,17 @@ const monitor = http.createServer((req, res) => {
         res.end = () => { down = true; req.socket.destroy(); return res; };
     }
     if (url.pathname === '/') { send(200, MONITOR_HTML.replace('name="autopilot-token" content=""', `name="autopilot-token" content="${token}"`), 'text/html'); return; }
+    const cut = () => req.socket.destroy(); // daemon を閉じる所に読み直しが重なったら、モニターが切れたのと同じにする（道具ごと落とさない）
     if (daemon && req.method === 'GET' && ['/board', '/talks', '/tasks', '/learnings'].includes(url.pathname)) {
-        fetch(`http://127.0.0.1:${daemon.address().port}${req.url}`).then(async r => send(r.status, await r.json()));
+        fetch(`http://127.0.0.1:${daemon.address().port}${req.url}`).then(async r => send(r.status, await r.json())).catch(cut);
         return;
     }
     if (daemon && /^\/(design|talks)(\/|$)/.test(url.pathname)) {
         const parts = [];
         req.on('data', d => parts.push(d)).on('end', async () => {
             if (url.pathname === '/talks/make') { const r = await onMake(JSON.parse(Buffer.concat(parts).toString())); send(r.status, r.body); return; }
-            const r = await fetch(`http://127.0.0.1:${daemon.address().port}${req.url}`, {method: req.method, headers: {'content-type': 'application/json', 'x-autopilot-token': DAEMON_TOKEN}, ...(req.method === 'POST' ? {body: Buffer.concat(parts)} : {})});
+            const r = await fetch(`http://127.0.0.1:${daemon.address().port}${req.url}`, {method: req.method, headers: {'content-type': 'application/json', 'x-autopilot-token': DAEMON_TOKEN}, ...(req.method === 'POST' ? {body: Buffer.concat(parts)} : {})}).catch(() => null);
+            if (!r) { cut(); return; }
             res.writeHead(r.status, Object.fromEntries(r.headers));
             res.end(await r.text());
         });

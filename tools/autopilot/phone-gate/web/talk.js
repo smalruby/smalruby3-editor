@@ -7,7 +7,7 @@
  * 残すもの（keep.js の kind は talk）:
  *   new   {text, wrote}                         まだ渡していないアイデア
  *   話の id {fields, wrote, swaps, answer, words}  まだ写していない欄・言い換える言葉・答え・渡さなかった言葉
- *   どちらも、押したが届いたと分からないときは {send, id, at, ask}、断られたら {why}
+ *   どちらも、押したが届いたと分からないときは {send, id, at, ask}、そこから書き直しているときは {back}、断られたら {why}
  */
 'use strict';
 const TALK_MAX = 20000; // 受け口の上限（src/talk.js の TEXT_MAX）
@@ -15,10 +15,10 @@ const TALK_ENDS = ['done', 'stopped', 'closed'];
 const talksSeen = new Map(); // 読んだ話。画面の中だけに持ち、このスマホには残さない
 let talkOpen = null; // 開いている話の id
 let talkGone = false; // 開いている話が、もう無い
-let talkMore = false; // 種類を替える所を開いたか
+let talkMore = null; // 種類を替える所を、人間が開いたか閉じたか。null は、まだ押していない
 let talkAddTo = null; // 足す文を見ている EPIC
 let talkNote = null; // 押した結果 {text, ok}
-let talkBusy = ''; // 押して、返事を待っている口
+const talkBusy = new Map(); // 話の id → 押して、返事を待っている口。作るのは 1〜2 分かかるので、そのあいだに別の話を開ける
 let talkTried = false; // 作ると押したが、返事が来なかった
 let talkDrawn = '';
 let talkFills = [];
@@ -34,6 +34,8 @@ function putKept(id, k) {
 }
 const joinWords = (...list) => list.filter((x) => String(x || '').trim()).join('\n\n');
 const isEnded = (t) => TALK_ENDS.includes(t.state);
+/** もう書きかえられないか。Issue ができて並びに入れる所で止まったもの（made）も、欄と答えを受け取らない */
+const isFixed = (t) => isEnded(t) || Boolean(t.made);
 /** 読んだものを覚える。あとから着いた古い中身で、新しいものを戻さない */
 function putTalk(t) {
     const old = talksSeen.get(t.id);
@@ -72,9 +74,9 @@ async function sendWords(id, use) {
     if (data.talk) { putTalk(data.talk); sortWords(data.talk); }
     return null;
 }
-/** 押したときに残すもの。同じものの送り直しは、同じ番号のまま */
-const readyToSend = (k, send) => ({ ...k, send, id: newId(), at: k.wrote && k.wrote.words ? k.wrote.words : Date.now(), ask: false, why: '' });
-const takeBack = (id, as) => { const k = talkKept(id); putKept(id, { ...k, [as]: joinWords(k.send.text, k[as]), send: null, ask: false, id: null }); };
+/** 押したときに残すもの。同じものの送り直しは、同じ番号のまま（［書き直す］で戻して、変えずに渡したものも。前のが届いていることがある） */
+const readyToSend = (k, send) => ({ ...k, send, id: k.back && k.back.text === send.text ? k.back.id : newId(), back: null, at: k.wrote && k.wrote.words ? k.wrote.words : Date.now(), ask: false, why: '' });
+const takeBack = (id, as) => { const k = talkKept(id); putKept(id, { ...k, [as]: joinWords(k.send.text, k[as]), send: null, ask: false, id: null, back: { id: k.id, text: k.send.text } }); };
 
 // ---- 一覧の下の欄 ----
 let ideaParts = null;
@@ -161,15 +163,18 @@ function sortWords(t) {
     if (!k || k.send) return;
     const over = [];
     const next = { ...k };
-    if (String(k.answer || '').trim() && (isEnded(t) || (!talkAsk(t) && !t.making))) { over.push(k.answer); next.answer = ''; }
-    if (isEnded(t) && k.fields) { over.push(...Object.entries(k.fields).filter(([n, v]) => v.trim() && v !== (t.fields || {})[n]).map(([, v]) => v)); next.fields = null; }
+    if (String(k.answer || '').trim() && (isFixed(t) || (!talkAsk(t) && !t.making))) {
+        if (!(t.answers || []).some((a) => a.text === k.answer)) over.push(k.answer); // 届いていたものを「渡していない」と言わない
+        next.answer = '';
+    }
+    if (isFixed(t) && k.fields) { over.push(...Object.entries(k.fields).filter(([n, v]) => v.trim() && v !== (t.fields || {})[n]).map(([, v]) => v)); next.fields = null; }
     for (const [w, to] of Object.entries(k.swaps || {})) {
         const m = (t.marks || []).find((x) => x.words === w);
         if (!isEnded(t) && m && m.state === 'open') continue;
         next.swaps = Object.fromEntries(Object.entries(next.swaps).filter(([x]) => x !== w));
         if (to.trim() && !(m && m.to === to.trim())) over.push(to);
     }
-    if (over.length || next.fields !== k.fields || next.swaps !== k.swaps) putKept(t.id, { ...next, words: [...new Set([...(k.words || []), ...over])] });
+    if (over.length || next.answer !== k.answer || next.fields !== k.fields || next.swaps !== k.swaps) putKept(t.id, { ...next, words: [...new Set([...(k.words || []), ...over])] });
 }
 /** 話そのものが消された */
 function dropTalk(id) {
@@ -242,7 +247,7 @@ async function settleTalks() {
     }
     if (!deskOn || deskScreen !== 'talk') return;
     const id = talkOpen;
-    if (!talkBusy) await readTalk(id, 'auto');
+    if (!talkBusy.has(id)) await readTalk(id, 'auto');
     if (deskOn && deskScreen === 'talk' && talkOpen === id) drawTalk();
 }
 function leaveTalks() {
@@ -250,7 +255,7 @@ function leaveTalks() {
     clearTimeout(talkTimer);
     talkOpen = null;
     talkNote = null;
-    talkBusy = '';
+    talkBusy.clear();
     talkTried = false;
     talkDrawn = '';
     talkFills = [];
@@ -261,7 +266,7 @@ function leaveTalks() {
 async function openTalk(id) {
     talkOpen = id;
     talkGone = false;
-    talkMore = false;
+    talkMore = null;
     talkAddTo = null;
     talkNote = null;
     talkTried = false;
@@ -283,14 +288,14 @@ function closeTalk() {
  */
 async function talkDo(door, extra, more = {}) {
     const id = talkOpen;
-    if (talkBusy || !talksSeen.get(id)) return null;
-    talkBusy = door;
+    if (talkBusy.has(id) || !talksSeen.get(id)) return null;
+    talkBusy.set(id, door);
     talkNote = null;
     drawTalk();
     const saved = await flushTalk(id);
     const t = talksSeen.get(id);
     const out = !deskOn || !t ? null : saved || !online ? await askMonitor(door, { data: { id, rev: t.rev || 0, ...extra } }, 'act') : { state: 'ok', status: 0, data: { message: '書いた所を、まだ Mac に写せていません。もう一度押してください。' } };
-    talkBusy = '';
+    talkBusy.delete(id);
     if (!deskOn) return null;
     const here = talkOpen === id;
     const data = (out && out.data) || {};
@@ -298,12 +303,12 @@ async function talkDo(door, extra, more = {}) {
     const ok = Boolean(out) && out.state === 'ok' && out.status === 200;
     if (ok && more.done) more.done(data);
     if (data.talk) sortWords(data.talk);
-    if (!here) return null;
+    if (!here) { redrawTalks(); return null; }
     if (!ok && out) {
         talkNote = { text: linked(out) ? data.message || '受け取れませんでした。少し待ってから、もう一度押してください。' : more.lost || '返事がありません。つながると、いまの様子が出ます。' };
         if (!linked(out) && more.lost) talkTried = true;
     }
-    if (ok) { talkMore = false; talkNote = data.warn ? { text: data.warn } : null; }
+    if (ok) { talkMore = null; talkNote = data.warn ? { text: data.warn } : null; }
     drawTalk();
     return ok ? data : null;
 }
@@ -314,15 +319,16 @@ async function splitNow() {
     const to = r && r.talk.result && r.talk.result.talks;
     if (to && to.length && isOpenTalk(id)) await openTalk(to[0]);
 }
-/** 話した言葉を、一覧の欄へ写して書き直す。書きかけがあれば、うしろに足す */
-function rewriteIdea(t) {
+/** 話した言葉を、一覧の欄へ写す。書きかけがあれば、うしろに足す */
+function wordsBack(t) {
     const k = talkKept('new');
     putKept('new', { ...k, text: joinWords(k.text, t.text), wrote: { words: Date.now() } });
-    closeTalk();
 }
+function rewriteIdea(t) { wordsBack(t); closeTalk(); }
+/** 閉じた話は一覧に出なくなるので、返事を待たずに画面を離れていても、言葉は戻す */
 async function sayAgain(t) {
-    const r = await talkDo('POST /talks/close', {});
-    if (r && isOpenTalk(t.id)) rewriteIdea(t);
+    const r = await talkDo('POST /talks/close', {}, { done: () => wordsBack(t) });
+    if (r && isOpenTalk(t.id)) closeTalk();
 }
 const LOST_MAKE = '返事がありません。作れたかどうかは、つながると出ます。';
 /** 見えていた文を送る。モニターは、いまの文と違えば書かない */
@@ -335,7 +341,7 @@ async function makeNow(issue) {
 async function answerNow(t) {
     const k = talkKept(t.id);
     if (k.send || !String(k.answer || '').trim()) return;
-    putKept(t.id, { ...readyToSend(k, { rev: t.rev || 0, text: k.answer }), answer: '' });
+    putKept(t.id, { ...readyToSend(k, { rev: (talksSeen.get(t.id) || t).rev || 0, text: k.answer }), answer: '' });
     talkNote = null;
     await handOver(t.id);
 }
@@ -343,7 +349,7 @@ async function answerNow(t) {
 const card = (title, ...kids) => { const s = make('section', 'pt'); if (title) s.append(make('h2', '', title)); s.append(...kids.filter(Boolean)); return s; };
 const acts = (...kids) => { const d = make('div', 'actions'); d.append(...kids.filter(Boolean)); return d; };
 /** 押すと 1 つの話を変えるボタン。返事を待つあいだは、どれも押せない */
-const opButton = (cls, text, run, off) => { const b = button(cls, text, run); b.disabled = Boolean(talkBusy || off); return b; };
+const opButton = (cls, text, run, off) => { const b = button(cls, text, run); b.disabled = Boolean(talkBusy.has(talkOpen) || off); return b; };
 const onMac = (text) => { const d = make('div'); d.append(make('span', 'on-mac', 'Mac でします'), make('p', 'sub', text)); return d; };
 /** 書く欄。読み直しでは、中身だけを替える */
 function field(tag, name, label, value, write) {
@@ -379,7 +385,9 @@ function choicesOf(t) {
     }
     return box;
 }
-const moreButton = (open, shut) => { const b = button('', talkMore ? shut : open, () => { talkMore = !talkMore; drawTalk(); }); b.setAttribute('aria-expanded', String(talkMore)); return b; };
+/** AI が迷ったときは、はじめから開いておく（Mac と同じ・#6013 の D41） */
+const moreOpen = (t) => (talkMore === null ? t.phase === 'read' && Boolean(talkDoubt(t)) : talkMore);
+const moreButton = (t, open, shut) => { const on = moreOpen(t); const b = button('', on ? shut : open, () => { talkMore = !on; drawTalk(); }); b.setAttribute('aria-expanded', String(on)); return b; };
 const endButtons = (t) => [opButton('', '言い直す', () => sayAgain(t)), opButton('', 'やめる', () => talkDo('POST /talks/stop', {}))];
 
 function answerCard(t) {
@@ -395,7 +403,7 @@ function answerCard(t) {
     const why = make('p', 'note warn');
     talkFills.push(() => {
         const x = talkKept(t.id);
-        go.disabled = Boolean(talkBusy) || !String(x.answer || '').trim();
+        go.disabled = talkBusy.has(t.id) || !String(x.answer || '').trim();
         kept.hidden = !String(x.answer || '').trim();
         kept.textContent = keptWords(t.id);
         why.hidden = !x.why;
@@ -424,7 +432,8 @@ function formCard(t) {
         const unknown = place.kind === 'epic' ? opButton('unknown', 'まだ分からない（設計で決める）', () => talkDo('POST /talks/unknown', { field: name })) : null;
         talkFills.push(() => {
             const f = now();
-            words.rows = Math.min(6, Math.max(1, Math.ceil(f.value.length / 16), f.value.split('\n').length)); // 1 行の高さから、中身に合わせて伸ばす
+            const per = Math.floor(((words.clientWidth || 276) - 20) / 16); // 1 行に入る字の数（左右の余白 20px・1 字 16px）
+            words.rows = Math.min(6, f.value.split('\n').reduce((n, l) => n + Math.max(1, Math.ceil(l.length / per)), 0)); // 1 行の高さから、中身に合わせて伸ばす
             tag.hidden = !f.missing && !f.unknown;
             tag.textContent = f.unknown ? '設計で決める' : '教えてください';
             if (unknown) unknown.hidden = !f.missing;
@@ -488,7 +497,7 @@ function outCards(t) {
                     + ((now.publish || []).length ? `画像は ${now.publish.length} 枚出します（撮った場所などの情報は落とします）。` : '画像は出しません。') + 'ほかに、二重に作らないための見えない印が 1 行入ります。'));
         }
         const m = add ? talkAdds(now).find((x) => x.issue === add.issue) : talkMake(now);
-        if (go) go.disabled = Boolean(talkBusy) || !m.ok;
+        if (go) go.disabled = talkBusy.has(t.id) || !m.ok;
         why.textContent = (m && m.why) || '';
         why.hidden = !why.textContent;
     });
@@ -514,7 +523,7 @@ function readCards(t) {
     const mine = place.by === 'human';
     const makes = talkReady(t).makes;
     const top = card('', make('p', 'sub', '種類'), make('h2', '', w.label), talkDoubt(t) ? make('p', 'sub', talkDoubt(t)) : null, make('p', 'sub', talkFirst(t).on ? '先に案を見せます。「よい」と答えると、作り始めます。' : w.note),
-        !mine && r.mismatch ? make('p', 'note warn', r.mismatch) : null, r.cannot ? make('p', 'note warn', `autopilot だけではできない見こみです: ${r.cannot}`) : null, t.afterNote ? make('p', 'sub', t.afterNote) : null, acts(moreButton('種類を替える', '替えない')), talkMore ? choicesOf(t) : null);
+        !mine && r.mismatch ? make('p', 'note warn', r.mismatch) : null, r.cannot ? make('p', 'note warn', `autopilot だけではできない見こみです: ${r.cannot}`) : null, t.afterNote ? make('p', 'sub', t.afterNote) : null, acts(moreButton(t, '種類を替える', '替えない')), moreOpen(t) ? choicesOf(t) : null);
     const ask = talkAsk(t) ? answerCard(t) : null;
     if (place.kind === 'task') return [top, ask, card('', onMac(t.opening ? 'GitHub で作るのを待っています。続きは Mac のモニターで進めます。' : 'いつ・どんな間隔で・何をするかは、Mac のモニターで決めます。'), acts(...endButtons(t)))];
     if (place.kind === 'vague') {
@@ -550,13 +559,13 @@ function endCards(t) {
 function talkCards(t) {
     if (isEnded(t)) return endCards(t);
     const wait = (text) => { const p = make('p', 'note ok', text); p.setAttribute('role', 'status'); return p; };
-    if (t.making || ['POST /talks/make', 'POST /talks/add'].includes(talkBusy)) return [wait('GitHub に書いています。公開しないほうがよい言葉が無いかを見てから書くので、1〜2 分かかることがあります。閉じても続きます。')];
+    if (t.making || ['POST /talks/make', 'POST /talks/add'].includes(talkBusy.get(t.id))) return [wait('GitHub に書いています。公開しないほうがよい言葉が無いかを見てから書くので、1〜2 分かかることがあります。閉じても続きます。')];
     if (t.made) return [card('', make('p', 'note warn', `#${t.made.issue} はできましたが、並びに入れる所で止まっています。続きをすると、そこから進みます（もう 1 つできることはありません）。`), acts(opButton('main', '続きをする', () => makeNow(null)), opButton('', 'やめる', () => talkDo('POST /talks/stop', {}))))];
     if (['reading', 'late'].includes(t.phase)) {
         const late = t.phase === 'late';
         const note = late ? make('p', 'note warn', `めやす（${clock(t.etaAt)}）を過ぎても、読み終わっていません。`) : make('p', 'note ok', `AI が、行き先と、同じ話がもう無いかを調べています。${clock(t.etaAt)} ごろまでに読み終わります（めやす）。過ぎたら、番の一覧に出ます。${pausedNote()}`);
         note.setAttribute('role', 'status');
-        return [card('', note, acts(late ? opButton('main', 'もう一度頼む', () => talkDo('POST /talks/again', {})) : null, moreButton('待たずに、種類を自分で選ぶ', '種類を選ばない'), ...endButtons(t)), talkMore ? choicesOf(t) : null)];
+        return [card('', note, acts(late ? opButton('main', 'もう一度頼む', () => talkDo('POST /talks/again', {})) : null, moreButton(t, '待たずに、種類を自分で選ぶ', '種類を選ばない'), ...endButtons(t)), moreOpen(t) ? choicesOf(t) : null)];
     }
     return readCards(t);
 }
@@ -568,7 +577,7 @@ function drawTalk() {
     const t = talksSeen.get(id) || null;
     const k = talkKept(id);
     // 欄の中身は talkFills がそろえる
-    const now = JSON.stringify([id, t && { ...t, seq: 0, rev: 0, fields: 0, text: t.text }, talkGone, talkMore, talkAddTo, talkNote, talkBusy, online, k.send, k.ask, k.words, talkSending.has(id), Boolean(lastBoard && lastBoard.paused)]);
+    const now = JSON.stringify([id, t && { ...t, seq: 0, rev: 0, fields: 0, text: t.text }, talkGone, talkMore, talkAddTo, talkNote, talkBusy.get(id), online, k.send, k.ask, k.words, talkSending.has(id), Boolean(lastBoard && lastBoard.paused)]);
     if (now !== talkDrawn) {
         talkDrawn = now;
         talkFills = [];

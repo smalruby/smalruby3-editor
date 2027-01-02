@@ -405,3 +405,107 @@ test('忘れさせたら、書きかけのアイデアと答えも消える', as
     await p.poll();
     assert.deepEqual(p.kept(), []);
 });
+
+test('GitHub に書いているあいだに別の話を開いても、その話を「書いています」と言わず、ボタンも押せる', async (t) => {
+    const { mon, p } = await start(t);
+    await tell(p);
+    mon.reply(small());
+    const first = mon.only().id;
+    await p.poll();
+    const other = mon.op('add', { text: '別の話' }).body.talk.id;
+    mon.reply(small({ title: '別の題' }), other);
+    const real = mon.send;
+    let end;
+    mon.send = async (b) => { if (b.door === 'POST /talks/make') await new Promise((ok) => { end = ok; }); return real(b); };
+    await p.press('作ってもらう');
+    assert.match(p.text(), /GitHub に書いています/);
+    await p.press('番の一覧へ');
+    await p.run(`openTalk('${other}')`);
+    assert.doesNotMatch(p.text(), /GitHub に書いています/);
+    assert.match(p.text(), /feat: 別の題/);
+    await p.press('やめる');
+    assert.equal(mon.state.talkStore.get(other).state, 'stopped');
+    await p.run(`openTalk('${first}')`);
+    assert.match(p.text(), /GitHub に書いています/, '書いている話は、開き直しても押せない');
+    end();
+    await p.run('0');
+    assert.match(p.text(), /#70（小さなタスク）を作りました/);
+});
+
+test('Issue ができたあと途中で止まった話は、iPhone に書きかけが残っていても、続きもやめるもできる。言葉は写せる', async (t) => {
+    const { mon, p } = await start(t);
+    await tell(p);
+    mon.reply(small());
+    await p.poll();
+    mon.up = false;
+    await p.write('who', '切れて書いた');
+    const { id } = mon.only();
+    mon.state.talkStore.put({ ...mon.state.talkStore.get(id), made: { issue: 70, kind: 'small' } });
+    mon.up = true;
+    await p.poll();
+    assert.match(p.text(), /#70 はできましたが[\s\S]*渡していない言葉[\s\S]*切れて書いた/);
+    await p.press('続きをする');
+    assert.match(p.text(), /#70（小さなタスク）を作りました/);
+});
+
+test('返事だけが届かなかったあと、［書き直す］から同じ言葉をもう一度渡しても、1 つだけ', async (t) => {
+    const { mon, p } = await start(t);
+    mon.loseReply = 'POST /talks';
+    await tell(p);
+    await p.press('書き直す');
+    assert.equal(p.box('idea').value, WORDS);
+    mon.up = true;
+    await p.press('AI に渡す');
+    const { id } = mon.only();
+    mon.reply({ kind: 'which', ask: 'どの画面のことですか' });
+    await p.run(`openTalk('${id}')`);
+    await p.write('answer', '答え');
+    mon.loseReply = 'POST /talks/answer';
+    await p.press('答えを渡す');
+    await p.press('書き直す');
+    mon.up = true;
+    await p.press('答えを渡す');
+    assert.deepEqual(mon.only().answers.map((a) => a.text), ['答え']);
+    assert.doesNotMatch(p.text(), /渡していません/);
+    assert.deepEqual(p.kept(), []);
+    // 書き直しているあいだにつながり、前のが届いていたと分かったとき
+    mon.reply({ kind: 'which', ask: 'だれのことですか' });
+    await p.poll();
+    await p.write('answer', '先生');
+    mon.loseReply = 'POST /talks/answer';
+    await p.press('答えを渡す');
+    await p.press('書き直す');
+    mon.up = true;
+    await p.poll();
+    assert.deepEqual(mon.only().answers.map((a) => a.text), ['答え', '先生']);
+    assert.doesNotMatch(p.text(), /渡していない/);
+    assert.deepEqual(p.kept(), []);
+});
+
+test('AI が種類に迷ったときは、替える先をはじめから開いておく（Mac と同じ）', async (t) => {
+    const { mon, p } = await start(t);
+    await tell(p);
+    mon.reply(small({ second: 'epic' }));
+    await p.poll();
+    assert.match(p.text(), /とも迷いました/);
+    assert.ok(p.find('EPIC（大きいこと）'));
+    await p.press('替えない');
+    assert.equal(p.find('EPIC（大きいこと）'), undefined);
+});
+
+test('［言い直す］の返事を待たずに一覧へ戻っても、言葉は欄に戻る', async (t) => {
+    const { mon, p } = await start(t);
+    await tell(p);
+    mon.reply(small());
+    await p.poll();
+    const real = mon.send;
+    let end;
+    mon.send = async (b) => { if (b.door === 'POST /talks/close') await new Promise((ok) => { end = ok; }); return real(b); };
+    await p.press('言い直す');
+    await p.press('番の一覧へ');
+    end();
+    await p.run('0');
+    assert.equal(mon.only().state, 'closed');
+    await p.poll();
+    assert.equal(p.box('idea').value, WORDS);
+});
