@@ -1,7 +1,7 @@
 import classNames from 'classnames';
 import PropTypes from 'prop-types';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { FormattedMessage, useIntl } from 'react-intl';
+import { defineMessages, FormattedMessage, useIntl } from 'react-intl';
 import { canDescribeFromStarter } from '../../lib/classroom-assignment-utils.js';
 import {
     isAssignmentExpired,
@@ -31,13 +31,10 @@ import { seatChallengeDetails } from '../../lib/classroom-lesson-summary.js';
 import { isMemberSeated } from '../../lib/classroom-presence.js';
 import { retentionLevel } from '../../lib/classroom-retention.js';
 import { standardTeacherFiles } from '../../lib/classroom-standard-assignments.js';
-import isImeComposing from '../../lib/ime-composing.js';
 import { findCourse } from '../../lib/lessons/courses.js';
 import googleClassroomIcon from '../classroom-teacher-modal/google-classroom-icon.png';
-import ExternalLinkIcon from '../external-link-icon/external-link-icon.jsx';
 import Spinner from '../spinner/spinner.jsx';
 import AssignmentPageText from './assignment-page-text.jsx';
-import BoardMenu, { BoardMenuItem } from './board-menu.jsx';
 import ClassroomButton from './classroom-button.jsx';
 import classroomIconMessages from './classroom-icon-messages.js';
 import styles from './classroom-modal.css';
@@ -60,11 +57,19 @@ import SeatColorLegend, {
 } from './seat-color-legend.jsx';
 import StudentAssignmentGoal from './student-assignment-goal.jsx';
 import TeacherAssignmentEditor from './teacher-assignment-editor.jsx';
+import TeacherAssignmentName from './teacher-assignment-name.jsx';
 import TeacherCloseRow, { closeRowMessages } from './teacher-close-row.jsx';
+import TeacherDetailMenu from './teacher-detail-menu.jsx';
+import TeacherDetailNotices from './teacher-detail-notices.jsx';
 import TeacherLessonProgress from './teacher-lesson-progress.jsx';
 import TeacherMemberDetail from './teacher-member-detail.jsx';
-import TeacherProjectionView, { projectionMessages } from './teacher-projection-view.jsx';
-import TodayPostStatus, { MakeTodayButton, NO_TODAY, todayShape } from './teacher-today-post.jsx';
+import TeacherProjectionView from './teacher-projection-view.jsx';
+import TodayPostStatus, {
+    NO_TODAY,
+    todayPostPlace,
+    todayPostProblemText,
+    todayShape,
+} from './teacher-today-post.jsx';
 
 // Lesson assignments (#1602): the seat colour shows the lesson progress, so
 // the legend lists presence and leave requests (+ submission when work is
@@ -119,6 +124,40 @@ const MEMBER_LEGEND_STATUSES = [
  */
 const isAssignmentPreviewEmpty = (pages) =>
     pages.every((p) => !(p.text || '').trim() && !p.previewUrl && !p.imageUrl);
+
+const noticeMessages = defineMessages({
+    keptUntil: {
+        defaultMessage: 'Kept until {date}',
+        description: 'Retention deadline in assignment detail',
+        id: 'gui.classroom.teacherDetail.expiresAt',
+    },
+    retentionNear: {
+        defaultMessage: 'Once the deadline passes, this assignment and its submissions are deleted automatically.',
+        description: 'Inline retention warning next to the deadline',
+        id: 'gui.classroom.teacherDetail.retentionInline',
+    },
+    retentionExpired: {
+        defaultMessage: 'Past retention date ({date}). It will be deleted automatically soon.',
+        description: 'Line in assignment detail whose retention date has passed (#4059)',
+        id: 'gui.classroom.teacherDetail.retentionExpiredInline',
+    },
+    retentionHint: {
+        defaultMessage: 'Download them to keep a copy.',
+        description: 'Retention hint omitted on narrow widths',
+        id: 'gui.classroom.teacherDetail.retentionInlineHint',
+    },
+    notPosted: {
+        defaultMessage: 'Not posted to Google Classroom yet',
+        description: "Red line: today's assignment is not on Google Classroom, so students do not see it there",
+        id: 'gui.classroom.todayPost.unposted',
+    },
+    shareSuggestion: {
+        defaultMessage:
+            'Why not share this assignment to みんなの課題? Operators picked it as worth sharing with teachers nationwide.',
+        description: 'Banner prompting the teacher to share an operator-recommended assignment (#1106)',
+        id: 'gui.classroom.teacherDetail.shareSuggestion',
+    },
+});
 
 const TeacherClassDetail = ({
     selectedClassroom,
@@ -209,30 +248,8 @@ const TeacherClassDetail = ({
     const [activeTab, setActiveTab] = useState(currentTab || entryTab);
     const entryAppliedRef = useRef(Boolean(currentTab));
     const [previewPage, setPreviewPage] = useState(0);
-    const nameInputId = `classroom-detail-assignment-name-${selectedClassroom.classroomId}`;
-    const [editAssignmentName, setEditAssignmentName] = useState(selectedClassroom.assignmentName || '');
-    // Save feedback for the assignment name (#1388): how it is saved while the
-    // field is focused, then whether it was saved.
-    const [nameFocused, setNameFocused] = useState(false);
-    const [nameSaveStatus, setNameSaveStatus] = useState(null); // null | 'saved' | 'error'
-    const nameSavedTimerRef = useRef(null);
-    // Bumped whenever the shown result becomes stale (new edit, another
-    // assignment, unmount), so a save that resolves late does not show it.
-    const nameSaveSeqRef = useRef(0);
-    const clearNameSavedTimer = useCallback(() => {
-        nameSaveSeqRef.current += 1;
-        if (nameSavedTimerRef.current) {
-            clearTimeout(nameSavedTimerRef.current);
-            nameSavedTimerRef.current = null;
-        }
-    }, []);
-    useEffect(() => clearNameSavedTimer, [clearNameSavedTimer]);
-
     // Sync local state when a different classroom is selected
     useEffect(() => {
-        setEditAssignmentName(selectedClassroom.assignmentName || '');
-        clearNameSavedTimer();
-        setNameSaveStatus(null);
         setShowDeleteConfirm(false);
         // The stream's request is used once: the container forgets it, so the detail
         // mounted again later (e.g. back from posting to Google Classroom) does not
@@ -310,60 +327,6 @@ const TeacherClassDetail = ({
         if (deleteOpenerRef.current) deleteOpenerRef.current.focus();
     }, []);
 
-    const handleAssignmentNameChange = useCallback(
-        (e) => {
-            setEditAssignmentName(e.target.value);
-            // A new edit makes the previous result stale.
-            clearNameSavedTimer();
-            setNameSaveStatus(null);
-        },
-        [clearNameSavedTimer],
-    );
-
-    const handleAssignmentNameFocus = useCallback(() => {
-        setNameFocused(true);
-    }, []);
-
-    // Enter saves and leaves the name field (the value is saved on blur).
-    const handleAssignmentNameKeyDown = useCallback((e) => {
-        // The Enter that commits an IME conversion must not end the edit.
-        if (isImeComposing(e)) return;
-        if (e.key === 'Enter') {
-            e.preventDefault();
-            e.target.blur();
-        }
-    }, []);
-
-    const handleAssignmentNameBlur = useCallback(() => {
-        setNameFocused(false);
-        const trimmed = editAssignmentName.trim();
-        // An unchanged name is not saved, so nothing is shown (#1388).
-        if (!trimmed || trimmed === (selectedClassroom.assignmentName || '') || !onUpdateAssignmentName) {
-            return;
-        }
-        clearNameSavedTimer();
-        setNameSaveStatus(null);
-        const seq = nameSaveSeqRef.current;
-        // The handler resolves false when the save failed; anything else is a save.
-        Promise.resolve(onUpdateAssignmentName(trimmed)).then(
-            (ok) => {
-                if (seq !== nameSaveSeqRef.current) return;
-                if (ok === false) {
-                    setNameSaveStatus('error');
-                    return;
-                }
-                setNameSaveStatus('saved');
-                nameSavedTimerRef.current = setTimeout(() => {
-                    nameSavedTimerRef.current = null;
-                    setNameSaveStatus(null);
-                }, 2000);
-            },
-            () => {
-                if (seq === nameSaveSeqRef.current) setNameSaveStatus('error');
-            },
-        );
-    }, [editAssignmentName, selectedClassroom, onUpdateAssignmentName, clearNameSavedTimer]);
-
     const intl = useIntl();
 
     // 授業日が未定の課題（標準課題から作ったもの・#3470）: 授業をする日に、ここで 1 回押して今日にする。
@@ -372,6 +335,7 @@ const TeacherClassDetail = ({
     // ［今日にする］と日付の欄を出さない（#4194）。
     const lessonDateUndecided =
         isLessonDateUndecided(selectedClassroom) && !isAssignmentExpired(selectedClassroom, Date.now());
+    const canDecideLessonDate = lessonDateUndecided && !!onUpdateAssignmentMeta;
     const saveLessonDate = useCallback(
         (dateKey) => {
             if (!dateKey || !onUpdateAssignmentMeta) return;
@@ -389,7 +353,7 @@ const TeacherClassDetail = ({
         !!group &&
         !isAssignmentExpired(selectedClassroom, Date.now()) &&
         !(isPinnedToday && lessonDateKey(selectedClassroom) === localDateKey(Date.now()));
-    const showTodayPost = isPinnedToday && !!today.posts[selectedClassroom.classroomId];
+    const postPlace = isPinnedToday ? todayPostPlace(today, group, selectedClassroom) : null;
     const handleLessonDateToday = useCallback(() => saveLessonDate(localDateKey(Date.now())), [saveLessonDate]);
     const handleLessonDatePick = useCallback((e) => saveLessonDate(e.target.value), [saveLessonDate]);
 
@@ -436,6 +400,162 @@ const TeacherClassDetail = ({
         if (onVerifyGoogleCourseAccess) onVerifyGoogleCourseAccess(group);
     }, [onVerifyGoogleCourseAccess, group]);
 
+    // 下の 1 段に出す知らせ（#6320・D11）。並べた順に、大事なもの。わけが無くなると消える（D18）。
+    const notices = [];
+    if (retentionUrgent) {
+        const lead = retentionExpired
+            ? intl.formatMessage(noticeMessages.retentionExpired, { date: expiresAtLabel })
+            : intl.formatMessage(noticeMessages.retentionNear);
+        const keptUntil = retentionExpired
+            ? ''
+            : intl.formatMessage(noticeMessages.keptUntil, { date: expiresAtLabel });
+        const hint = intl.formatMessage(noticeMessages.retentionHint);
+        notices.push({
+            key: 'retention',
+            text: [keptUntil, lead, hint].filter(Boolean).join(' '),
+            content: (
+                // 残り 7 日以内は赤、切れたらもう対処できないので灰色の地と砂時計（R4・#4059）。
+                <div
+                    className={retentionExpired ? styles.detailNoticeExpired : styles.detailNoticeNear}
+                    data-expiry={retentionExpired ? 'expired' : 'near'}
+                    data-testid="classroom-detail-expires-at"
+                >
+                    {keptUntil ? <span className={styles.detailNoticeFixed}>{keptUntil}</span> : null}
+                    <span className={styles.detailNoticeBody} data-testid="classroom-retention-banner">
+                        <span className={styles.retentionLead}>
+                            {retentionExpired ? (
+                                <span className={styles.retentionLeadHourglass}>
+                                    <HourglassIcon />
+                                </span>
+                            ) : (
+                                <span className={styles.retentionLeadMark}>{'⚠'}</span>
+                            )}
+                            <span className={styles.detailNoticeText}>{lead}</span>
+                        </span>
+                        <span className={styles.detailNoticeHint}>{hint}</span>
+                        {/* 先生の提出の一覧は ttl で絞らないので、行が消えるまではダウンロードできる（#4043）。 */}
+                        <button
+                            className={styles.expiresAtDownload}
+                            data-testid="classroom-retention-banner-download"
+                            disabled={isLoading || !!downloadProgress}
+                            type="button"
+                            onClick={onDownloadAll}
+                        >
+                            <FormattedMessage
+                                defaultMessage="Download All"
+                                description="Download all submissions button"
+                                id="gui.classroom.teacherDetail.downloadAll"
+                            />
+                        </button>
+                    </span>
+                </div>
+            ),
+        });
+    }
+    if (postPlace === 'notice') {
+        notices.push({
+            key: 'postProblem',
+            text: todayPostProblemText(intl, today, group, selectedClassroom),
+            content: (
+                <TodayPostStatus
+                    brief
+                    classroom={selectedClassroom}
+                    disabled={isLoading}
+                    group={group}
+                    today={today}
+                />
+            ),
+        });
+    }
+    // Google Classroom linkage lives on the class (group), so an assignment posts to the group's course even
+    // without its own courseId. 共有できない理由（GC コースの教師ではない共同担当）もここに出し、本当に GC の
+    // 共同教師である先生だけが「確認する」で自分で解除できる（#1184）。
+    if (gcShareAvailable) {
+        const text = gcShareBlockedText || intl.formatMessage(noticeMessages.notPosted);
+        notices.push({
+            key: 'post',
+            text: `${text}${isVerifyingGoogleCourseAccess ? '…' : ''}`,
+            content: (
+                <div className={styles.detailNoticeBody} data-testid="classroom-detail-post-notice">
+                    <img alt="" className={styles.gcImportIcon} src={googleClassroomIcon} />
+                    {/* 左に「まだ配信していません」が出ているときは、同じ文をくり返さない。 */}
+                    {gcShareBlocked || postPlace !== 'notice' ? (
+                        <span
+                            className={styles.detailNoticeText}
+                            data-testid={gcShareBlocked ? 'classroom-post-assignment-blocked' : null}
+                        >
+                            {text}
+                        </span>
+                    ) : null}
+                    <button
+                        className={styles.detailNoticeButton}
+                        data-testid="classroom-post-assignment"
+                        disabled={gcShareBlocked}
+                        title={gcShareBlockedText || null}
+                        type="button"
+                        onClick={onShowPostAssignment}
+                    >
+                        <FormattedMessage
+                            defaultMessage="Post Assignment"
+                            description="Post assignment title"
+                            id="gui.classroom.postAssignment.title"
+                        />
+                    </button>
+                    {gcCanVerify && (
+                        <button
+                            className={styles.detailNoticeButton}
+                            data-testid="classroom-post-assignment-verify"
+                            disabled={isVerifyingGoogleCourseAccess}
+                            type="button"
+                            onClick={handleVerifyGcAccess}
+                        >
+                            {isVerifyingGoogleCourseAccess ? (
+                                <FormattedMessage
+                                    defaultMessage="Checking…"
+                                    description="Label while checking the teacher's Google Classroom access"
+                                    id="gui.classroom.googleShare.verifying"
+                                />
+                            ) : (
+                                <FormattedMessage
+                                    defaultMessage="I am a teacher of this Google Classroom class (check)"
+                                    description="Button that lets a Google Classroom co-teacher prove their access and share"
+                                    id="gui.classroom.googleShare.verify"
+                                />
+                            )}
+                        </button>
+                    )}
+                </div>
+            ),
+        });
+    }
+    // 共有推奨 (#1106): 運営が「みんなの課題に共有する価値がある」と判断した課題。公開は CC BY 同意を伴う先生
+    // 本人の共有フローのみ。hasAssignment ゲートはボード行の共有ボタンと同じ（中身が無いと共有 API がエラーに
+    // なる — 推奨後に先生が説明を空にしたケースもここで吸収）。
+    if (selectedClassroom.recommendedForSharing && selectedClassroom.hasAssignment && onOpenShareSuggestion) {
+        const text = intl.formatMessage(noticeMessages.shareSuggestion);
+        notices.push({
+            key: 'share',
+            text,
+            content: (
+                <div className={styles.detailNoticeShare} data-testid="classroom-share-suggestion-banner">
+                    <span className={styles.detailNoticeText}>{text}</span>
+                    <button
+                        className={styles.shareSuggestionButton}
+                        data-testid="classroom-share-suggestion-open"
+                        type="button"
+                        onClick={onOpenShareSuggestion}
+                    >
+                        <FormattedMessage
+                            defaultMessage="Open the share form"
+                            description="Banner CTA that opens the existing share flow (#1106)"
+                            id="gui.classroom.teacherDetail.shareSuggestionOpen"
+                        />
+                    </button>
+                </div>
+            ),
+        });
+    }
+
     // The seats come from the refresh that runs on the members / progress tabs (every 30 s).
     // The tab shown underneath stays as it was; only the refresh is asked for while
     // projecting from the description tab, and given back on close.
@@ -461,13 +581,6 @@ const TeacherClassDetail = ({
         // After the screen is gone, so the focus lands on the page again.
         if (button) setTimeout(() => button.isConnected && button.focus(), 0);
     }, [projection, onBackToBoard, onDetailTabChange, activeTab]);
-
-    const [inviteCopied, setInviteCopied] = useState(false);
-    const handleCopyInvite = useCallback(() => {
-        onCopyInviteLink(selectedClassroom);
-        setInviteCopied(true);
-        setTimeout(() => setInviteCopied(false), 2000);
-    }, [onCopyInviteLink, selectedClassroom]);
 
     const isSeated = useCallback((member) => isMemberSeated(member), []);
 
@@ -513,24 +626,6 @@ const TeacherClassDetail = ({
             ? seatChallengeDetails(rowsByMember[selectedMember] || null, lessonCtx, progressNow)
             : null;
     const showProgressTab = Boolean(lesson);
-    // The progress tab needs the height for the table (#1767 M1): the
-    // assignment name (editable in the description tab) and the retention
-    // line fold away, the join code becomes one small line.
-    const compactHeader = activeTab === 'progress' && showProgressTab;
-
-    // 授業日が未定の行があれば、その右に並べる（1 行にして、座席の場所を狭くしない）。
-    const makeTodayButton =
-        canMakeToday && !compactHeader ? (
-            <MakeTodayButton
-                classroom={selectedClassroom}
-                dataTestId="classroom-detail-make-today"
-                disabled={isLoading}
-                group={group}
-                today={today}
-                variant="secondary"
-            />
-        ) : null;
-
     const handleDownloadProgressCsv = useCallback(() => {
         if (!lessonCtx || !progressData) return;
         const now = Date.now();
@@ -559,238 +654,92 @@ const TeacherClassDetail = ({
                     {'<'} <FormattedMessage defaultMessage="Back" description="Back button" id="gui.classroom.back" />
                 </button>
             )}
-            {/* 「✕ ＋ 見出し」の行（#2089・Google Classroom の編集の画面と同じ）: ✕ で［授業］へ戻る。
-                課題名の欄・参加コード・［課題を保存］をこの 1 行にまとめ、1300×600 で本文を広くする。 */}
+            {/* 上の 1 行（#6320・EPIC #5787 の C1・D19）: ✕・課題名・タブ・参加コード・［全画面で映す］・⋮。
+                離れる前に聞くあいだは、課題名より右を隠して、そこに確認を重ねる。 */}
             <TeacherCloseRow
                 closeLabel={intl.formatMessage(closeRowMessages.backToAssignments)}
-                heading={
-                    <div className={styles.nameCol}>
-                        <label className={styles.assignmentNameLabel} htmlFor={nameInputId}>
-                            <FormattedMessage
-                                defaultMessage="Assignment Name"
-                                description="Assignment name label in class detail"
-                                id="gui.classroom.teacherDetail.assignmentNameLabel"
-                            />
-                            {': '}
-                        </label>
-                        <div className={styles.assignmentNameField}>
-                            <input
-                                className={styles.assignmentNameInput}
-                                data-testid="classroom-detail-assignment-name"
-                                id={nameInputId}
-                                maxLength={50}
-                                type="text"
-                                value={editAssignmentName}
-                                onBlur={handleAssignmentNameBlur}
-                                onChange={handleAssignmentNameChange}
-                                onFocus={handleAssignmentNameFocus}
-                                onKeyDown={handleAssignmentNameKeyDown}
-                            />
-                            {nameFocused && (
-                                <div
-                                    className={styles.assignmentNameSaveHint}
-                                    data-testid="classroom-detail-assignment-name-save-hint"
-                                >
-                                    <FormattedMessage
-                                        defaultMessage="Press Enter or click outside the field to save"
-                                        description="Shown under the assignment name field while it is focused: how the name is saved"
-                                        id="gui.classroom.teacherDetail.assignmentNameSaveHint"
-                                    />
-                                </div>
-                            )}
-                        </div>
-                        {nameSaveStatus === 'saved' && (
-                            <span
-                                className={styles.assignmentNameSaved}
-                                data-testid="classroom-detail-assignment-name-saved"
-                                role="status"
-                            >
-                                {'✓ '}
-                                <FormattedMessage
-                                    defaultMessage="Saved"
-                                    description="Shown next to the assignment name for a moment after it was saved"
-                                    id="gui.classroom.teacherDetail.assignmentNameSaved"
-                                />
-                            </span>
-                        )}
-                        {nameSaveStatus === 'error' && (
-                            <span
-                                className={styles.assignmentNameSaveError}
-                                data-testid="classroom-detail-assignment-name-save-error"
-                                role="alert"
-                            >
-                                <FormattedMessage
-                                    defaultMessage="Couldn't save"
-                                    description="Shown next to the assignment name when saving it failed"
-                                    id="gui.classroom.teacherDetail.assignmentNameSaveFailed"
-                                />
-                            </span>
-                        )}
-                    </div>
-                }
                 discardQuestion={discardQuestion}
+                heading={
+                    <TeacherAssignmentName
+                        classroomId={selectedClassroom.classroomId}
+                        name={selectedClassroom.assignmentName || ''}
+                        onSave={onUpdateAssignmentName}
+                    />
+                }
                 onClose={onClose}
             >
-                <div className={styles.joinCodeCard}>
-                    <span className={styles.joinCodeCodePart}>
-                        <span className={styles.joinCodeLabel}>
+                <div className={styles.detailTabs}>
+                    <div className={styles.tabList} role="tablist">
+                        <ClassroomTab
+                            dataTab="description"
+                            dataTestId="classroom-tab-description"
+                            selected={activeTab === 'description'}
+                            onClick={handleTabClick}
+                        >
                             <FormattedMessage
-                                defaultMessage="Join Code"
-                                description="Join code label"
-                                id="gui.classroom.joinCode.label"
+                                defaultMessage="Description"
+                                description="Assignment description tab label"
+                                id="gui.classroom.teacherDetail.descriptionTab"
                             />
-                            {': '}
-                        </span>
-                        <span className={styles.joinCodeValue} data-testid="classroom-detail-join-code">
-                            {selectedClassroom.joinCode.toLowerCase()}
-                        </span>
-                    </span>
-                    {/* 全画面表示: アイコンの横に「全画面」の文字（#1924 C11） */}
-                    <button
-                        className={styles.joinCodeAction}
-                        data-testid="classroom-detail-expand-code"
-                        title={intl.formatMessage({
-                            id: 'gui.classroom.joinCode.fullscreen',
-                            defaultMessage: 'Show fullscreen',
-                            description: 'Fullscreen the join code',
-                        })}
-                        type="button"
-                        onClick={handleProject}
-                    >
-                        <span aria-hidden="true" className={styles.joinCodeIcon}>
-                            {'⛶'}
-                        </span>
-                        {intl.formatMessage(classroomIconMessages.fullscreen)}
-                    </button>
-                    {/* 招待リンクをコピー: アイコンのみ。クリックすると
-                                    アイコンがチェックに変わり、コピー完了を示す。 */}
-                    <button
-                        className={classNames(styles.joinCodeAction, {
-                            [styles.joinCodeActionCopied]: inviteCopied,
-                        })}
-                        data-testid="classroom-detail-copy-link"
-                        title={intl.formatMessage(
-                            inviteCopied
-                                ? {
-                                      id: 'gui.classroom.codeDisplay.copied',
-                                      defaultMessage: 'Copied',
-                                      description: 'Confirmation after copying invite link',
-                                  }
-                                : {
-                                      id: 'gui.classroom.codeDisplay.copyLink',
-                                      defaultMessage: 'Copy invite link',
-                                      description: 'Button to copy classroom invite link',
-                                  },
+                        </ClassroomTab>
+                        <ClassroomTab
+                            dataTab="members"
+                            dataTestId="classroom-tab-members"
+                            selected={activeTab === 'members'}
+                            onClick={handleTabClick}
+                        >
+                            <FormattedMessage
+                                defaultMessage="Members"
+                                description="Members list title"
+                                id="gui.classroom.members.title"
+                            />
+                        </ClassroomTab>
+                        {showProgressTab && (
+                            <ClassroomTab
+                                dataTab="progress"
+                                dataTestId="classroom-tab-progress"
+                                selected={activeTab === 'progress'}
+                                onClick={handleTabClick}
+                            >
+                                <FormattedMessage
+                                    defaultMessage="Progress"
+                                    description="Tab of a lesson assignment: the seat × challenge progress table"
+                                    id="gui.classroom.teacherDetail.progressTab"
+                                />
+                            </ClassroomTab>
                         )}
-                        type="button"
-                        onClick={handleCopyInvite}
-                    >
-                        {inviteCopied ? (
-                            <svg
-                                className={styles.joinCodeIcon}
-                                fill="none"
-                                height="15"
-                                stroke="currentColor"
-                                strokeWidth="2.5"
-                                viewBox="0 0 24 24"
-                                width="15"
-                            >
-                                <path d="M20 6L9 17l-5-5" />
-                            </svg>
-                        ) : (
-                            <svg
-                                className={styles.joinCodeIcon}
-                                fill="none"
-                                height="15"
-                                stroke="currentColor"
-                                strokeWidth="2"
-                                viewBox="0 0 24 24"
-                                width="15"
-                            >
-                                <rect height="13" rx="2" ry="2" width="13" x="9" y="9" />
-                                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-                            </svg>
-                        )}
-                    </button>
-                    {/* Google Classroom linkage lives on the class
-                                    (group), so an assignment posts to the group's
-                                    course even without its own courseId. ボタンは
-                                    幅に関わらず "[アイコン]に共有" の短縮表示で固定。 */}
-                    {(selectedClassroom.googleClassroomCourseId || (group && group.googleClassroomCourseId)) &&
-                        (selectedClassroom.googleClassroomAlternateLink ? (
-                            <a
-                                className={classNames(styles.joinCodeAction, styles.joinCodeActionGc)}
-                                data-testid="classroom-view-assignment"
-                                href={selectedClassroom.googleClassroomAlternateLink}
-                                rel="noopener noreferrer"
-                                target="_blank"
-                            >
-                                <img alt="" className={styles.gcImportIcon} src={googleClassroomIcon} />
-                                <span className={styles.joinCodeGcLabel}>
-                                    <FormattedMessage
-                                        defaultMessage="Open"
-                                        description="Short label (icon shows Google Classroom) to open the assignment"
-                                        id="gui.classroom.joinCode.openInGcShort"
-                                    />
-                                </span>
-                                <ExternalLinkIcon />
-                            </a>
-                        ) : (
-                            <button
-                                className={classNames(styles.joinCodeAction, styles.joinCodeActionGc)}
-                                data-testid="classroom-post-assignment"
-                                disabled={gcShareBlocked}
-                                title={gcShareBlockedText || null}
-                                type="button"
-                                onClick={onShowPostAssignment}
-                            >
-                                <img alt="" className={styles.gcImportIcon} src={googleClassroomIcon} />
-                                <span className={styles.joinCodeGcLabel}>
-                                    <FormattedMessage
-                                        defaultMessage="Share join code"
-                                        description="Short label (icon shows Google Classroom) to share the join code"
-                                        id="gui.classroom.joinCode.shareToGcShort"
-                                    />
-                                </span>
-                            </button>
-                        ))}
-                    {/* 共有できない理由（GC コースの教師ではない共同担当）
-                                をボタンの近くに出す。本当に GC の共同教師である
-                                先生だけが「確認する」で自分で解除できる。#1184 */}
-                    {gcShareBlocked && (
-                        <div className={styles.joinCodeGcBlockedNote} data-testid="classroom-post-assignment-blocked">
-                            {gcShareBlockedText}
-                            {gcCanVerify && (
-                                <button
-                                    className={styles.joinCodeGcVerifyButton}
-                                    data-testid="classroom-post-assignment-verify"
-                                    disabled={isVerifyingGoogleCourseAccess}
-                                    type="button"
-                                    onClick={handleVerifyGcAccess}
-                                >
-                                    {isVerifyingGoogleCourseAccess ? (
-                                        <FormattedMessage
-                                            defaultMessage="Checking…"
-                                            description="Label while checking the teacher's Google Classroom access"
-                                            id="gui.classroom.googleShare.verifying"
-                                        />
-                                    ) : (
-                                        <FormattedMessage
-                                            defaultMessage="I am a teacher of this Google Classroom class (check)"
-                                            description="Button that lets a Google Classroom co-teacher prove their access and share"
-                                            id="gui.classroom.googleShare.verify"
-                                        />
-                                    )}
-                                </button>
-                            )}
-                        </div>
-                    )}
+                    </div>
                 </div>
+                <span className={styles.detailJoinCode}>
+                    <span className={styles.detailJoinCodeLabel}>
+                        <FormattedMessage
+                            defaultMessage="Join Code"
+                            description="Join code label"
+                            id="gui.classroom.joinCode.label"
+                        />
+                    </span>
+                    <span className={styles.detailJoinCodeValue} data-testid="classroom-detail-join-code">
+                        {selectedClassroom.joinCode.toLowerCase()}
+                    </span>
+                </span>
+                <ClassroomButton
+                    className={styles.detailRowButton}
+                    dataTestId="classroom-detail-project"
+                    onClick={handleProject}
+                >
+                    <span aria-hidden="true">{'⛶ '}</span>
+                    <FormattedMessage
+                        defaultMessage="Show on the full screen"
+                        description="Stream card button: shows the join code on the full screen for the class"
+                        id="gui.classroom.board.currentFullscreen"
+                    />
+                </ClassroomButton>
                 {activeTab === 'description' && assignmentEditor ? (
-                    <button
-                        className={styles.primaryButton}
-                        data-testid="classroom-assignment-save"
+                    <ClassroomButton
+                        className={styles.detailRowButton}
+                        dataTestId="classroom-assignment-save"
                         disabled={descEditor.isSaving}
+                        variant="primary"
                         onClick={handleDescSave}
                     >
                         {descEditor.isSaving ? (
@@ -802,10 +751,37 @@ const TeacherClassDetail = ({
                                 id="gui.classroom.assignmentEditor.save"
                             />
                         )}
-                    </button>
+                    </ClassroomButton>
                 ) : null}
+                {/* ダウンロード中は ⋮ が閉じるので、進み具合は ⋮ の横に出す。 */}
+                <span className={styles.detailMenu}>
+                    {downloadProgress ? (
+                        <span className={styles.detailDownloadProgress} data-testid="classroom-download-progress">
+                            {`${downloadProgress.current}/${downloadProgress.total}`}
+                        </span>
+                    ) : null}
+                    <TeacherDetailMenu
+                        canMakeToday={canMakeToday}
+                        classroom={selectedClassroom}
+                        disabled={isLoading}
+                        downloading={!!downloadProgress}
+                        expiresAtLabel={retentionUrgent ? '' : expiresAtLabel}
+                        group={group}
+                        showTodayPost={postPlace === 'menu'}
+                        today={today}
+                        onArchive={handleDeleteClick}
+                        onCopyInviteLink={onCopyInviteLink}
+                        onDownloadAll={onDownloadAll}
+                        onDownloadProgressCsv={
+                            activeTab === 'progress' && lessonCtx && progressData ? handleDownloadProgressCsv : null
+                        }
+                        onPickLessonDate={canDecideLessonDate ? handleLessonDatePick : null}
+                        onSetLessonDateToday={handleLessonDateToday}
+                    />
+                </span>
             </TeacherCloseRow>
-            {/* ［説明］: the area under the ✕ row is the one frame that scrolls (#3434). */}
+            {notices.length > 0 ? <TeacherDetailNotices notices={notices} /> : null}
+            {/* ［説明］: the area under the top rows is the one frame that scrolls (#3434). */}
             <div
                 className={classNames(
                     styles.detailTwoPaneLayout,
@@ -815,300 +791,6 @@ const TeacherClassDetail = ({
             >
                 {/* Left pane */}
                 <div className={styles.detailLeftPane}>
-                    {lessonDateUndecided && onUpdateAssignmentMeta ? (
-                        <div className={styles.detailLessonDate} data-testid="classroom-detail-lesson-date-undecided">
-                            <span className={styles.boardRowMeta}>
-                                <span className={styles.boardRowMetaLabel}>
-                                    <FormattedMessage
-                                        defaultMessage="Lesson date"
-                                        description="Label of the lesson date on an assignment row"
-                                        id="gui.classroom.board.lessonDateLabel"
-                                    />
-                                </span>
-                                <FormattedMessage
-                                    defaultMessage="Undecided"
-                                    description="Lesson date of an assignment row whose lesson date is not decided yet (#3470)"
-                                    id="gui.classroom.board.lessonDateUndecided"
-                                />
-                            </span>
-                            <ClassroomButton
-                                dataTestId="classroom-detail-lesson-date-today"
-                                disabled={isLoading}
-                                variant="secondary"
-                                onClick={handleLessonDateToday}
-                            >
-                                <FormattedMessage
-                                    defaultMessage="Set to today"
-                                    description="Button on the assignment screen that sets an undecided lesson date to today (#3470)"
-                                    id="gui.classroom.teacherDetail.lessonDateToday"
-                                />
-                            </ClassroomButton>
-                            <label className={styles.boardRowMeta}>
-                                <span className={styles.boardRowMetaLabel}>
-                                    <FormattedMessage
-                                        defaultMessage="Pick a date"
-                                        description="Label of the date field next to [Set to today] on the assignment screen (#3470)"
-                                        id="gui.classroom.teacherDetail.lessonDatePick"
-                                    />
-                                </span>
-                                <input
-                                    className={styles.boardRowDate}
-                                    data-testid="classroom-detail-lesson-date-input"
-                                    disabled={isLoading}
-                                    type="date"
-                                    value=""
-                                    onChange={handleLessonDatePick}
-                                />
-                            </label>
-                            {makeTodayButton}
-                        </div>
-                    ) : null}
-                    {makeTodayButton && !(lessonDateUndecided && onUpdateAssignmentMeta) ? (
-                        <div className={styles.detailLessonDate}>{makeTodayButton}</div>
-                    ) : null}
-                    {showTodayPost ? (
-                        <TodayPostStatus
-                            classroom={selectedClassroom}
-                            disabled={isLoading}
-                            group={group}
-                            today={today}
-                        />
-                    ) : null}
-                    {/* 保存期限（#1303 D1・R4）: ふだんは灰色の小さな 1 行。
-                                残り 7 日以内のときだけ赤い警告と「全作品ダウンロード」を
-                                日付の右に出す（課題一覧の行と同じ扱い）。期限が切れたら
-                                赤にせず、灰色の地と砂時計の 1 行にする（#4059）。狭い幅では
-                                「ダウンロードして保存してください」を省略する。 */}
-                    {selectedClassroom.expiresAt && (!compactHeader || retentionUrgent) && (
-                        <div
-                            className={classNames(styles.expiresAtText, {
-                                [styles.expiresAtWarning]: retentionUrgent && !retentionExpired,
-                                [styles.expiresAtExpired]: retentionExpired,
-                            })}
-                            data-expiry={retentionExpired ? 'expired' : retentionUrgent ? 'near' : null}
-                            data-testid="classroom-detail-expires-at"
-                        >
-                            {retentionExpired ? null : (
-                                <span className={styles.expiresAtDate}>
-                                    <FormattedMessage
-                                        defaultMessage="Kept until {date}"
-                                        description="Retention deadline in assignment detail"
-                                        id="gui.classroom.teacherDetail.expiresAt"
-                                        values={{ date: expiresAtLabel }}
-                                    />
-                                </span>
-                            )}
-                            {retentionUrgent && (
-                                <span className={styles.expiresAtAlert} data-testid="classroom-retention-banner">
-                                    <span className={styles.retentionLead}>
-                                        {retentionExpired ? (
-                                            <span className={styles.retentionLeadHourglass}>
-                                                <HourglassIcon />
-                                            </span>
-                                        ) : (
-                                            <span className={styles.retentionLeadMark}>{'⚠'}</span>
-                                        )}
-                                        <span className={styles.retentionLeadText}>
-                                            {retentionExpired ? (
-                                                <FormattedMessage
-                                                    defaultMessage="Past retention date ({date}). It will be deleted automatically soon."
-                                                    description="Line in assignment detail whose retention date has passed (#4059)"
-                                                    id="gui.classroom.teacherDetail.retentionExpiredInline"
-                                                    values={{ date: expiresAtLabel }}
-                                                />
-                                            ) : (
-                                                <FormattedMessage
-                                                    defaultMessage={
-                                                        'Once the deadline passes, this assignment ' +
-                                                        'and its submissions are deleted automatically.'
-                                                    }
-                                                    description="Inline retention warning next to the deadline"
-                                                    id="gui.classroom.teacherDetail.retentionInline"
-                                                />
-                                            )}
-                                        </span>
-                                    </span>
-                                    <span className={styles.expiresAtHint}>
-                                        <FormattedMessage
-                                            defaultMessage="Download them to keep a copy."
-                                            description="Retention hint omitted on narrow widths"
-                                            id="gui.classroom.teacherDetail.retentionInlineHint"
-                                        />
-                                    </span>
-                                    {/* 先生の提出の一覧は ttl で絞らないので、行が消えるまではダウンロードできる（#4043）。 */}
-                                    <button
-                                        className={styles.expiresAtDownload}
-                                        data-testid="classroom-retention-banner-download"
-                                        disabled={isLoading || !!downloadProgress}
-                                        type="button"
-                                        onClick={onDownloadAll}
-                                    >
-                                        <FormattedMessage
-                                            defaultMessage="Download All"
-                                            description="Download all submissions button"
-                                            id="gui.classroom.teacherDetail.downloadAll"
-                                        />
-                                    </button>
-                                </span>
-                            )}
-                        </div>
-                    )}
-
-                    {/* 共有推奨バナー (#1106): 運営が「みんなの課題に
-                                共有する価値がある」と判断した課題。公開は
-                                CC BY 同意を伴う先生本人の共有フローのみ。
-                                hasAssignment ゲートはボード行の共有ボタンと同じ
-                                (中身が無いと共有 API がエラーになる — 推奨後に
-                                先生が説明を空にしたケースもここで吸収)。 */}
-                    {selectedClassroom.recommendedForSharing &&
-                        selectedClassroom.hasAssignment &&
-                        onOpenShareSuggestion && (
-                            <div
-                                className={styles.shareSuggestionBanner}
-                                data-testid="classroom-share-suggestion-banner"
-                            >
-                                <span className={styles.shareSuggestionText}>
-                                    <FormattedMessage
-                                        defaultMessage="Why not share this assignment to みんなの課題? Operators picked it as worth sharing with teachers nationwide."
-                                        description="Banner prompting the teacher to share an operator-recommended assignment (#1106)"
-                                        id="gui.classroom.teacherDetail.shareSuggestion"
-                                    />
-                                </span>
-                                <button
-                                    className={styles.shareSuggestionButton}
-                                    data-testid="classroom-share-suggestion-open"
-                                    type="button"
-                                    onClick={onOpenShareSuggestion}
-                                >
-                                    <FormattedMessage
-                                        defaultMessage="Open the share form"
-                                        description="Banner CTA that opens the existing share flow (#1106)"
-                                        id="gui.classroom.teacherDetail.shareSuggestionOpen"
-                                    />
-                                </button>
-                            </div>
-                        )}
-
-                    {/* Tabs: Description / Members (/ Progress). ［⛶ 映す］and ⋮ are
-                        buttons, not tabs: same row, outside the tablist (#1958 Q3). */}
-                    <div className={styles.classTabsRow}>
-                        <div className={styles.tabList} role="tablist">
-                            <ClassroomTab
-                                dataTab="description"
-                                dataTestId="classroom-tab-description"
-                                selected={activeTab === 'description'}
-                                onClick={handleTabClick}
-                            >
-                                <FormattedMessage
-                                    defaultMessage="Description"
-                                    description="Assignment description tab label"
-                                    id="gui.classroom.teacherDetail.descriptionTab"
-                                />
-                            </ClassroomTab>
-                            <ClassroomTab
-                                dataTab="members"
-                                dataTestId="classroom-tab-members"
-                                selected={activeTab === 'members'}
-                                onClick={handleTabClick}
-                            >
-                                <FormattedMessage
-                                    defaultMessage="Members"
-                                    description="Members list title"
-                                    id="gui.classroom.members.title"
-                                />
-                            </ClassroomTab>
-                            {showProgressTab && (
-                                <ClassroomTab
-                                    dataTab="progress"
-                                    dataTestId="classroom-tab-progress"
-                                    selected={activeTab === 'progress'}
-                                    onClick={handleTabClick}
-                                >
-                                    <FormattedMessage
-                                        defaultMessage="Progress"
-                                        description="Tab of a lesson assignment: the seat × challenge progress table"
-                                        id="gui.classroom.teacherDetail.progressTab"
-                                    />
-                                </ClassroomTab>
-                            )}
-                        </div>
-                        {/* まれな操作は⋮の中（R2・#1303 D1）。ダウンロード中は
-                                    メニューが閉じるので、進み具合は⋮の横に出す。 */}
-                        <span className={classNames(styles.tabListEnd, styles.detailTabsMore)}>
-                            <ClassroomButton
-                                dataTestId="classroom-detail-project"
-                                variant="text"
-                                onClick={handleProject}
-                            >
-                                <span aria-hidden="true">{'⛶'}</span>
-                                <FormattedMessage {...projectionMessages.open} />
-                            </ClassroomButton>
-                            {downloadProgress ? (
-                                <span
-                                    className={styles.detailDownloadProgress}
-                                    data-testid="classroom-download-progress"
-                                >
-                                    {`${downloadProgress.current}/${downloadProgress.total}`}
-                                </span>
-                            ) : null}
-                            <BoardMenu
-                                alignRight
-                                ariaLabel={intl.formatMessage({
-                                    defaultMessage: 'More actions',
-                                    description: 'Accessible name of the ⋮ menu of the assignment detail',
-                                    id: 'gui.classroom.teacherDetail.moreMenu',
-                                })}
-                                buttonClassName={styles.boardKebab}
-                                label="⋮"
-                                testId="classroom-detail-more-menu"
-                            >
-                                {(close) => (
-                                    <React.Fragment>
-                                        {activeTab === 'progress' && lessonCtx && progressData ? (
-                                            <BoardMenuItem
-                                                close={close}
-                                                testId="classroom-lesson-progress-csv"
-                                                onSelect={handleDownloadProgressCsv}
-                                            >
-                                                <FormattedMessage
-                                                    defaultMessage="Download the progress (CSV)"
-                                                    description="… menu of the progress tab: save the seat × challenge table as CSV"
-                                                    id="gui.classroom.teacherDetail.progressCsv"
-                                                />
-                                            </BoardMenuItem>
-                                        ) : null}
-                                        <BoardMenuItem
-                                            close={close}
-                                            disabled={isLoading || !!downloadProgress}
-                                            testId="classroom-download-all"
-                                            onSelect={onDownloadAll}
-                                        >
-                                            <FormattedMessage
-                                                defaultMessage="Download All"
-                                                description="Download all submissions button"
-                                                id="gui.classroom.teacherDetail.downloadAll"
-                                            />
-                                        </BoardMenuItem>
-                                        <BoardMenuItem
-                                            close={close}
-                                            disabled={isLoading}
-                                            testId="classroom-delete-classroom"
-                                            onSelect={handleDeleteClick}
-                                        >
-                                            <FormattedMessage
-                                                defaultMessage="Archive the assignment"
-                                                description="Archive assignment button (soft-delete, restorable)"
-                                                id="gui.classroom.teacherDetail.archiveClassroom"
-                                            />
-                                        </BoardMenuItem>
-                                    </React.Fragment>
-                                )}
-                            </BoardMenu>
-                        </span>
-                        {/* 共有導線はボード（課題一覧）の各行「共有」に一本化した
-                                    （#1109）。課題詳細タブ行の共有ボタンは廃止。 */}
-                    </div>
-
                     {/* Description tab: the student-facing pages editor.
                                 Changes reach students only on save. */}
                     {activeTab === 'description' && assignmentEditor && (

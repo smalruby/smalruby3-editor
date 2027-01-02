@@ -58,6 +58,9 @@ const renderDetailInTeacher = (props) =>
         </IntlProvider>,
     );
 
+// What is not needed right now is in ⋮ (#6320).
+const openMenu = () => fireEvent.click(document.querySelector('[data-testid="classroom-detail-more-menu"]'));
+
 describe('TeacherClassDetail — Google Classroom post button', () => {
     test('should show the post button when only the class (group) is linked to Google Classroom', () => {
         // Post-refactor: the assignment itself has no courseId; the link lives on the group.
@@ -92,6 +95,7 @@ describe('TeacherClassDetail — Google Classroom post button', () => {
             }),
             group: { groupId: 'g1', googleClassroomCourseId: 'course-123' },
         });
+        openMenu();
         expect(document.querySelector('[data-testid="classroom-view-assignment"]')).toBeInTheDocument();
         expect(document.querySelector('[data-testid="classroom-post-assignment"]')).not.toBeInTheDocument();
         // It opens a new tab, so it carries the external link icon (#3000).
@@ -227,6 +231,7 @@ describe('TeacherClassDetail — Google Classroom share gate (issue #1184)', () 
             group: { groupId: 'g1', googleClassroomCourseId: 'course-123' },
             googleCourseAccess: { groupId: 'g1', status: 'notTeacher', linkedByEmail: 'owner@example.com' },
         });
+        openMenu();
         expect(document.querySelector('[data-testid="classroom-view-assignment"]')).toBeInTheDocument();
         expect(blockedNote()).not.toBeInTheDocument();
     });
@@ -239,6 +244,7 @@ describe('TeacherClassDetail — retention banner (issue #1052)', () => {
 
     test('shows only the grey deadline while more than 7 days are left (R4)', () => {
         renderDetail({ selectedClassroom: classroom({ expiresAt: inDays(20) }) });
+        openMenu();
         expect(byTestId('classroom-retention-banner')).not.toBeInTheDocument();
         expect(byTestId('classroom-detail-expires-at').textContent).toContain('Kept until');
     });
@@ -298,12 +304,14 @@ describe('TeacherClassDetail — retention banner (issue #1052)', () => {
                 <TeacherClassDetail {...defaultProps()} selectedClassroom={classroom({ expiresAt })} />
             </IntlProvider>,
         );
+        openMenu();
         expect(byTestId('classroom-detail-expires-at').textContent).toContain('2027/3/5');
     });
 
     test('the en deadline reads "Kept until {date}" without a colon, like the board (#4362)', () => {
         const expiresAt = '2027-03-05T12:00:00.000Z';
         renderDetail({ selectedClassroom: classroom({ expiresAt }) });
+        openMenu();
         const line = byTestId('classroom-detail-expires-at');
         expect(line.textContent).toContain('Kept until 3/5/2027');
         expect(line.textContent).not.toContain('Kept until:');
@@ -1124,10 +1132,10 @@ describe('TeacherClassDetail — アイコンだけのボタンに名前 (#1924 
         expect(button.getAttribute('title')).toBe('Reload');
     });
 
-    test('参加コードの ⛶ の横に「全画面」の文字を出す', () => {
+    test('参加コードの横の ⛶ に「全画面で映す」の文字を出す', () => {
         renderDetail();
-        const button = document.querySelector('[data-testid="classroom-detail-expand-code"]');
-        expect(button.textContent).toContain('Full screen');
+        const button = document.querySelector('[data-testid="classroom-detail-project"]');
+        expect(button.textContent).toContain('Show on the full screen');
     });
 });
 
@@ -1150,7 +1158,7 @@ describe('TeacherClassDetail — ［⛶ 映す］ (#1961)', () => {
         const tablist = document.querySelector('[role="tablist"]');
         expect(tablist.contains(byTestId('classroom-detail-project'))).toBe(false);
         expect(tablist.contains(byTestId('classroom-detail-more-menu'))).toBe(false);
-        expect(byTestId('classroom-detail-project').textContent).toContain('Project');
+        expect(byTestId('classroom-detail-project').textContent).toContain('Show on the full screen');
     });
 
     test('the class name heading above the body is gone (the header shows it)', () => {
@@ -1209,10 +1217,6 @@ describe('TeacherClassDetail — ［⛶ 映す］ (#1961)', () => {
         fireEvent.click(byTestId('classroom-detail-project'));
         fireEvent.click(byTestId('classroom-projection-close'));
         expect(byTestId('classroom-projection')).toBeNull();
-        fireEvent.click(byTestId('classroom-detail-expand-code'));
-        expect(byTestId('classroom-projection')).not.toBeNull();
-        fireEvent.click(byTestId('classroom-projection-close'));
-        expect(byTestId('classroom-projection')).toBeNull();
     });
 
     test('projecting from the description tab keeps that tab; only the refresh runs meanwhile (Q2)', () => {
@@ -1231,7 +1235,7 @@ describe('TeacherClassDetail — ［⛶ 映す］ (#1961)', () => {
         jest.useFakeTimers();
         try {
             renderDetail();
-            const button = byTestId('classroom-detail-expand-code');
+            const button = byTestId('classroom-detail-project');
             button.focus();
             fireEvent.click(button);
             expect(document.activeElement).toBe(byTestId('classroom-projection-close'));
@@ -1289,8 +1293,9 @@ describe('TeacherClassDetail — a lesson date left undecided (#3470)', () => {
             selectedClassroom: classroom({ lessonDateUndecided: true, standardSource: { id: 'x', version: '1' } }),
             onUpdateAssignmentMeta,
         });
+        openMenu();
         expect(document.querySelector('[data-testid="classroom-detail-lesson-date-undecided"]')).toHaveTextContent(
-            'Lesson dateUndecided',
+            'Lesson date Undecided',
         );
         fireEvent.click(document.querySelector('[data-testid="classroom-detail-lesson-date-today"]'));
         const now = new Date();
@@ -1300,6 +1305,7 @@ describe('TeacherClassDetail — a lesson date left undecided (#3470)', () => {
             sortDate: new Date(`${today}T00:00:00`).toISOString(),
             lessonDateUndecided: false,
         });
+        openMenu();
         fireEvent.change(document.querySelector('[data-testid="classroom-detail-lesson-date-input"]'), {
             target: { value: '2026-12-19' },
         });
@@ -1319,12 +1325,14 @@ describe('TeacherClassDetail — a lesson date left undecided (#3470)', () => {
             }),
             onUpdateAssignmentMeta: jest.fn(),
         });
+        openMenu();
         expect(document.querySelector('[data-testid="classroom-detail-lesson-date-today"]')).toBeNull();
         expect(document.querySelector('[data-testid="classroom-detail-lesson-date-input"]')).toBeNull();
     });
 
     test('nothing is shown when the lesson date is decided', () => {
         renderDetail({ onUpdateAssignmentMeta: jest.fn() });
+        openMenu();
         expect(document.querySelector('[data-testid="classroom-detail-lesson-date-undecided"]')).toBeNull();
     });
 });
@@ -1349,6 +1357,7 @@ describe("TeacherClassDetail — making it today's assignment (#5488)", () => {
         const props = today();
         const selectedClassroom = classroom({ lessonDateUndecided: true });
         renderDetail({ selectedClassroom, group: group(), today: props, onUpdateAssignmentMeta: jest.fn() });
+        openMenu();
         expect(byTestId('classroom-detail-lesson-date-today')).toBeInTheDocument();
         expect(byTestId('classroom-detail-make-today')).toHaveTextContent('post it');
         fireEvent.click(byTestId('classroom-detail-make-today'));
@@ -1359,10 +1368,12 @@ describe("TeacherClassDetail — making it today's assignment (#5488)", () => {
         const pinned = group({ todayAssignmentId: 'c1' });
         const now = classroom({ sortDate: new Date().toISOString() });
         const { unmount } = renderDetail({ selectedClassroom: now, group: pinned, today: today() });
+        openMenu();
         expect(byTestId('classroom-detail-make-today')).toBeNull();
         unmount();
         const old = classroom({ sortDate: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString() });
         renderDetail({ selectedClassroom: old, group: pinned, today: today() });
+        openMenu();
         expect(byTestId('classroom-detail-make-today')).toBeInTheDocument();
     });
 
@@ -1372,6 +1383,7 @@ describe("TeacherClassDetail — making it today's assignment (#5488)", () => {
             group: group(),
             today: today(),
         });
+        openMenu();
         expect(byTestId('classroom-detail-make-today')).toBeNull();
     });
 

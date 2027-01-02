@@ -661,9 +661,13 @@ const useTeacherClassrooms = ({
             if (!idToken || !selectedClassroom) return false;
             clearError();
             try {
-                await classroomAPI.updateClassroom(idToken, selectedClassroom.classroomId, { assignmentName });
+                const { classroomId } = selectedClassroom;
+                await classroomAPI.updateClassroom(idToken, classroomId, { assignmentName });
                 if (!isCurrentLogin(login)) return true;
-                setSelectedClassroom((prev) => ({ ...prev, assignmentName }));
+                // Another assignment (or none) may be open by now: change only the one that was saved (#6320).
+                const rename = (c) => (c && c.classroomId === classroomId ? { ...c, assignmentName } : c);
+                setClassrooms((prev) => prev.map(rename));
+                setSelectedClassroom(rename);
                 return true;
             } catch (err) {
                 if (err.status === 401) {
