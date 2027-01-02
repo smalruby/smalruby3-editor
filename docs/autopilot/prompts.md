@@ -39,6 +39,7 @@ AI に読ませる文がどこにあり、いつ読まれ、どれだけトー�
 | `recheck`・`task` | 外のものの確かめ直し・タスクの Issue | — |
 | `learnings`・`learnings-review` | 学びを PR にする・PR の前に見直す | — |
 | `current-status`・`release-answer` | 現在地のページ・確認ページの答えを写す（Issue に属さない job） | — |
+| `talk-sort` | 人間が話したことの行き先を見分ける（Issue に属さない job。Bash も書きこみも使えない・[`talk.md`](talk.md)） | いつも `talk-sorting` |
 
 | parts | 読むとき |
 |---|---|
@@ -46,6 +47,7 @@ AI に読ませる文がどこにあり、いつ読まれ、どれだけトー�
 | `workflow-files` | push が `route=refused` で断られた |
 | `learnings-reason` | PR のコメントに `autopilot-learnings-reason-request` の目印がある |
 | `release-check-*` | リリース確認の段が決まった |
+| `talk-sorting` | 人間が話した言葉の行き先を見分ける（見分けの決まりと手本。人間も直せるよう、手順書と分けてある） |
 
 ## 3. セッション（人間と対話する AI）が使うもの
 
