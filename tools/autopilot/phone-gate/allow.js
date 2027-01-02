@@ -26,13 +26,13 @@ const DESIGN_FORM = ['run', 'rev', 'rows', 'choices', 'free', 'next'];
 const DESIGN_HOST = ['n', 'state', 'what', 'why', 'check', 'text'];
 /** 小さな PR の画面の確認。分けた理由・見る点・AI の返事は渡さない（#6296） */
 const SCREEN_SORT = ['pr', 'kind', 'shot', 'before', 'fix', 'fixKind'];
-/** 話したことの行。言葉は題（作業机の行に出すもの）だけ（#6296） */
-const TALK_ROW = ['title', 'late', 'ready', 'host', 'asks', 'task'];
+/** 話したことの行。言葉は題（作業机の行に出すもの）だけ（#6296）。made は、もうできた Issue の番号 */
+const TALK_ROW = ['title', 'late', 'ready', 'host', 'asks', 'task', 'made'];
 /**
  * 開いた話の 1 件（#6298）。人間の言葉と、公開される文を Mac と同じ関数で作るのに要るものだけ。
  * AI が調べたこと・ホストに貼る文・失敗のわけ（手元の場所が入ることがある）・分ける前の言葉の全部・ほかの話の中身は渡さない
  */
-const TALK = ['id', 'seq', 'rev', 'text', 'at', 'state', 'phase', 'etaAt', 'making', 'creating', 'first', 'fields', 'unknown', 'publish', 'imageBase', 'searched', 'afterIssue', 'afterNote'];
+const TALK = ['id', 'seq', 'rev', 'text', 'at', 'state', 'phase', 'etaAt', 'making', 'creating', 'adding', 'first', 'fields', 'unknown', 'publish', 'imageBase', 'searched', 'afterIssue', 'afterNote'];
 const TALK_REPLY = ['kind', 'form', 'title', 'first', 'ask', 'second', 'cannot', 'mismatch'];
 const TALK_FIELDS = ['who', 'when', 'what', 'joy', 'screen', 'act', 'happens', 'want', 'from', 'every'];
 const QUESTION = ['issue', 'phase', 'round', 'reason', 'askedAt', 'status', 'answeredAt', 'questions', 'answers', 'answered', 'total'];

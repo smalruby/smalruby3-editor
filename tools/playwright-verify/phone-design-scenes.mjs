@@ -185,10 +185,13 @@ export async function designScenes(h) {
     await view().getByText('保存しました').first().waitFor();
     await answerOnMac('Mac の言葉');
     await Promise.race([send().tap({timeout: 3000}).catch(() => {}), phone().waitForTimeout(3000)]);
-    await phone().getByText('この答えは送っていません。').waitFor();
+    await phone().getByText('ほかで答えずみです。この答えは送っていません。').waitFor();
     await phone().getByText('iPhone の言葉').waitFor();
+    assert.equal(await phone().getByRole('button', {name: 'ページを開く'}).count(), 0, '新しいページは、まだ無い');
+    await tall(phone().locator('#desk'), 'ほかで答えずみの画面');
     nextPage(STORY);
     await look();
+    await phone().getByText('ページが新しくなりました。この答えは送っていません。').waitFor();
     await phone().getByRole('button', {name: '新しいページを開く'}).waitFor();
     await tall(phone().locator('#desk'), '残った言葉の画面');
     await shot('design-moved');
@@ -222,6 +225,16 @@ export async function designScenes(h) {
     assert.equal(await view().getByTestId('design-free').inputValue(), 'Mac で足した言葉');
     await phone().locator('#relviewback').tap();
     ok('設計の書きかけ: Mac で書いたものが、開いたままの iPhone にも出る');
+
+    // ---- 開いているあいだに、Mac で設計をやめた ----
+    await open();
+    state.designs = {5: designStep(rec(), {type: 'quit', at: Date.now()}).rec};
+    await look();
+    await phone().getByText('もう答えを待っていません。この答えは送っていません。').waitFor();
+    assert.equal(await phone().getByText('ページが新しくなりました').count(), 0);
+    await shot('design-gone');
+    await phone().getByRole('button', {name: '番の一覧へ'}).tap();
+    ok('設計の相談: 開いているあいだに Mac でやめたら、「もう答えを待っていません」と出る');
 
     // ---- ほかの /design の口は、iPhone の鍵でじかに送っても断る ----
     const before = seen.length;

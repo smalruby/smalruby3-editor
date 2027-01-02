@@ -36,6 +36,7 @@ function talkKinds(now) {
         ask: read('t-ask', { kind: 'which', ask: `${SECRET} どの画面ですか` }),
         host: read('t-host', { kind: 'host' }),
         task: read('t-task', { kind: 'task', title: SECRET, fields: { from: SECRET, every: SECRET, what: SECRET } }),
+        made: read('t-made', { kind: 'small', title: SECRET, fields: story, ask: `${SECRET} どの画面ですか` }, { made: { issue: 77, kind: 'small' } }),
         // 人間の番ではないもの
         reading: fresh('t-reading', { etaAt: now + 600_000 }),
         done: { ...read('t-done', { kind: 'host' }), state: 'done', endedAt: now },
