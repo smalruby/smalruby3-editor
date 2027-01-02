@@ -16,6 +16,7 @@
 | 次の 1 件 | いま動けるものがあるとき。探す欄で絞っているあいだは出さない | `desk-next`（先にする理由 `desk-reason`） |
 | そのあと | 2 件目から | 見出し `desk-after-head`・列 `desk-after` |
 | 行 | ホストですること・質問・頼み・学び・そのほかの 5 種類。次の 1 件も同じ testid を持つ | `inbox-host`・`inbox-question`・`inbox-assist`・`inbox-learning`・`inbox-wait`（`data-issue`・`data-kind`。EPIC は `data-epic-phase`、答えたのに 🙋 が付いたままは `data-reminder="1"`）・題名 `inbox-wait-title`・2 行目 `inbox-wait-meta`・札 `desk-tag`・大きさの印 `desk-size` |
+| 画面の確認の分け | 小さなタスクの「PR を見る」の行。分けた先（人間が先に見る / AI が確かめる / 画面の確認なし）・理由・いつ本番に出るか。AI のレビューのあとに付く。EPIC の子と、分けを始める前からある PR には出ない（[決まり](../small-pr-check.md)） | `desk-sort`（`data-sort` は `human`・`ai`・`none`） |
 | 行のボタン | ページを開くだけのものはすぐ開く。🙋 や Status を動かすものは、行の中で「これを行います」と確かめる | `inbox-action` → `inbox-confirm`（`inbox-confirm-do` / `inbox-confirm-cancel`） |
 | 行の 2 つ目のボタン | 設計の相談の「答えた」・止まっているかもしれない答えの「渡すのを取り消す」は、押すとすぐ送る。マージ待ちの「確認の画面を開く」は画面を開き、代わりの案が返ったときの「GitHub で Approve してマージする」は、確かめが通れば PR を開く | `inbox-secondary` |
 | ［いまはやらない］ | 次の 1 件は文字のボタン、そのあとは「↓」。作業机から外す（下の「[いまはやらない](#いまはやらない)」） | `desk-aside-btn` |
@@ -35,6 +36,9 @@
 ![作業机（ライト）](../screenshots/monitor-for-you-light.png)
 ![作業机（ダーク）](../screenshots/monitor-for-you-dark.png)
 ![作業机（スマホの幅）](../screenshots/monitor-for-you-phone.png)
+![画面の確認の分け（ライト）](../screenshots/monitor-desk-sort-light.png)
+![画面の確認の分け（ダーク）](../screenshots/monitor-desk-sort-dark.png)
+![画面の確認の分け（スマホの幅）](../screenshots/monitor-desk-sort-phone.png)
 ![することが無いとき](../screenshots/monitor-desk-empty.png)
 ![外したものを開いたところ（ライト）](../screenshots/monitor-aside-light.png)
 ![外したものを開いたところ（ダーク）](../screenshots/monitor-aside-dark.png)

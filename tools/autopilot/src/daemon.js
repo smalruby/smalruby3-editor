@@ -183,6 +183,7 @@ const { attachReply } = require('./release-reply-io');
 const releaseViewHttp = require('./release-view-http');
 const epicTurnHttp = require('./epic-turn-http');
 const hostTurnHttp = require('./host-turn-http');
+const screenSortIo = require('./screen-sort-io');
 const finishedIo = require('./finished-io');
 const releaseDraftIo = require('./release-draft-io');
 const releaseVersionIo = require('./release-version-io');
@@ -2173,6 +2174,8 @@ async function dispatchInScope(item, cfg, state, log) {
         if ((phase === 'decompose' || phase === 'release-check') && parsed.result.signal === 'done') {
             await applyDecomposeSubIssueSetup(parsed.result, cfg, log);
         }
+        // 小さな PR を、画面をだれが確かめるかで分けて PR に残す（#6117）。作業机の行に出す
+        await screenSortIo.recordSort(item, parsed.result, { pr, epicFlow }, cfg, state, log);
         // レビューなどで作った follow-up を autopilot に乗せる（#3785）。signal を問わない（address-review の (c) は hitl）
         await applyFollowUpEnroll(parsed.result, { parentBase: baseBranch, parentPrOpen: Boolean(pr), answerStore: state.answerStore }, cfg, log)
             .catch((e) => log(`#${item.issue}: follow-up enroll failed: ${e.message}`));
@@ -3953,6 +3956,7 @@ async function refreshBoard(cfg, state, log, deps = {}) {
         const blocks = epicDesignGate.designBlocks(enriched);
         for (const x of enriched) x.designBlock = blocks[x.issue] || null;
         await hostTurnHttp.attachHosts(enriched, cfg, state, log, { ...deps, token });
+        await screenSortIo.attachSorts(enriched, cfg, state, log, { ...deps, token });
         await refreshDesignOrder(cfg, state, log, { ...deps, token });
         await attachHitlAnswered(enriched, cfg, state, log, { ...deps, token });
         state.board = { updatedAt: cfg.now(), items: enriched };

@@ -64,6 +64,7 @@ paths:
 | `src/monitor-ops.js` | モニターの操作の一覧（`MONITOR_OPERATIONS`）と、操作の部品（monitor.js の `runOp`）の判断の**純粋関数**（#2874）。`OPS_CLIENT_FNS` はモニターへ `fn.toString()` で埋め込むので**モジュールの外を参照しない** | モニターの POST を `runOp` の外で送らない（`opPost` の 1 か所だけ）。操作を足したら一覧も足す（`test/monitor-ops.test.js`） |
 | `src/monitor-desk.js` / `src/monitor-desk-view.js` | 作業机の「次の 1 件」と「そのあと」の判断の**純粋関数**（`DESK_CLIENT_FNS` をモニターへ埋め込む・#6028） / その見た目（CSS とスクリプトの断片の文字列） | 判断の側に I/O・時計を持ち込まない（今日の日付は引数）。人間が何をするか（ボタン・押すと起きること）は human-action.js に置き、ここに二重に書かない。題名・本文は `esc` か `linkIssueRefs` を通す |
 | `src/epic-design-gate.js` | 設計がまだの EPIC を始めさせない判断の**純粋関数**（合意の行・`designBlock`・始める段・#6029）。画面のボタンと daemon の口（`/delegate`・`/answer`・`/inject`）が同じものを使う | phases.js を require しない（循環する）。始める口を足したら `freshDesignBlock` で本文を読み直す |
+| `src/screen-sort.js` / `src/screen-sort-io.js` | 小さな PR を、画面をだれが確かめるかで分ける**純粋関数**（#6117） / PR の目印のコメントと板への重ね方 | worker の書いた種類をそのまま使わない（`decideSort` が事実から決め直す）。決められないものを軽いほうに倒さない。エディタのファイルかを別に決めない（`release-gate.mjs` を読む）。板のために、覚えている PR のコメントを読み直さない |
 | `src/monitor-flow.js` / `src/monitor-flow-view.js` | 「EPIC の流れ」の段・番・言葉・順番の判断の**純粋関数**（`FLOW_CLIENT_FNS` をモニターへ埋め込む・#6029） / その見た目 | 人間の番かを別に決めない（`deskModel` の行を使う）。カードにボタンを置かない |
 | `src/monitor-board.js` | 右の［表］の行がだれの番かの**純粋関数**（`BOARD_CLIENT_FNS` をモニターへ埋め込む・#6060） | 番を 🙋・Status から決め直さない（`deskModel` の行と `flowModel` のカードを写す）。`boardRows` にも判断を足さない |
 | `src/aside.js` / `src/aside-io.js` | 作業机の「いまはやらない」。いまの用の鍵・隠すか・片づけの**純粋関数** / 記録（`aside.json`）と `POST /aside` | 作業机に出る行の種類を足したら、`boardNeeds` にも用の鍵を足す（無いと外せない。`aside.test.js` が見張る） |

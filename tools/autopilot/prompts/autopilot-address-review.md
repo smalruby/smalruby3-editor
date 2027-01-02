@@ -361,6 +361,9 @@ Issue は `bin/bot-gh api "repos/$AUTOPILOT_REPO/issues/$AUTOPILOT_ISSUE/comment
 
 ### 4. 終了する（3 つの出口）
 
+**develop 宛ての PR（`AUTOPILOT_EPIC_FLOW` が `1` でない）では、どの出口でも結果に `screenSort` を足す**（画面をだれが確かめるかの分け直し）。
+結果を書く前に、この手順書と同じフォルダの `parts/screen-sort.md` を Read する。コードを直さなかったときも書く。
+
 **先に「終わる前の後片付け」（下の節）を行う**（dev server・ブラウザを使ったとき。`"${AUTOPILOT_TOOLS:-tools/autopilot}"/bin/cleanup-leftovers`）。
 
 **(a) 質問・改善依頼に対応した → 再び人間レビューへ**（再レビュー/マージ判断を仰ぐ）:

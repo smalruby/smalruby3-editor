@@ -266,3 +266,15 @@ test('表と流れ（#6073）: ホストに頼んでいる定期のタスクは�
     }
     assert.deepStrictEqual(m.table[14], ['stop', '人間: 止まった']);
 });
+
+test('分けた先・理由・いつ本番に出るかを、次の 1 件とそのあとの両方に出す。文はエスケープする（#6117）', () => {
+    const p = page();
+    const pr = (issue, number, screenSort) => item(issue, { status: 'Review', waitReason: 'review', prs: [{ number, state: 'OPEN' }], screenSort: { pr: number, points: [], ...screenSort } });
+    p.render(board([
+        pr(1, 11, { kind: 'human', label: '人間が先に見る', reason: EVIL, when: '授業の時間の外に本番に出る' }),
+        pr(2, 12, { kind: 'none', label: '画面の確認なし', reason: '文書だけ', when: '本番には出ない' }),
+    ]));
+    assert.match(p.html(), /data-testid="desk-sort" data-sort="human"><b>人間が先に見る<\/b>/);
+    assert.match(p.html(), /data-testid="desk-sort" data-sort="none"><b>画面の確認なし<\/b> 文書だけ · 本番には出ない/);
+    assert.ok(!p.html().includes('<img'));
+});

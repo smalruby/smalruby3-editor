@@ -1,0 +1,111 @@
+'use strict';
+// SPDX-License-Identifier: MIT
+/**
+ * screen-sort-io.js — 小さな PR の分け（screen-sort.js・#6117）の I/O。review / address-review のあとに PR へ目印つきで残し、
+ * 板の item に `screenSort` を載せる。判断は screen-sort.js。
+ */
+const fs = require('fs');
+const path = require('path');
+const { pathToFileURL } = require('url');
+const project = require('./project');
+const { sanitizeForSurface, stickyUpsertPlan, isCheckpointResult } = require('./phases');
+const { screenSortErrors } = require('./contract');
+const { fileAreas, decideSort, sortTarget, releaseWhen, renderSortComment, sortComments, latestSort, sortView, shortHead } = require('./screen-sort');
+
+const GUIDE_SOURCE_RE = /<!-- Built by guide\/src\/build\.mjs from (\S+) /;
+
+const loadGate = (repoRoot) => import(pathToFileURL(path.join(repoRoot, 'scripts', 'release-gate.mjs')).href);
+const pathsIgnoreOf = (gate, repoRoot) => gate.readPathsIgnore(fs.readFileSync(path.join(repoRoot, '.github', 'workflows', 'ci-cd.yml'), 'utf8'));
+
+/** 使い方のページ（guide/）のもとになる docs の文書。作ったページの頭のコメントから拾う（docs/docs-site/README.md） */
+function guideSources(repoRoot) {
+    const dir = path.join(repoRoot, 'guide');
+    if (!fs.existsSync(dir)) return [];
+    return fs.readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => path.join(dir, d.name, 'index.html'))
+        .filter((f) => fs.existsSync(f)).map((f) => (GUIDE_SOURCE_RE.exec(fs.readFileSync(f, 'utf8')) || [])[1]).filter(Boolean);
+}
+
+/** エディタか公開のページが変わるファイルか。分け方の正は scripts/release-gate.mjs（読むだけ） */
+async function siteFileTest(repoRoot) {
+    const gate = await loadGate(repoRoot);
+    const ignore = pathsIgnoreOf(gate, repoRoot);
+    const pages = new Set(guideSources(repoRoot));
+    return (f) => pages.has(f) || gate.classifyFiles([f], ignore).deployedFiles.length > 0;
+}
+
+const sortsOf = (state) => { if (!(state.screenSorts instanceof Map)) state.screenSorts = new Map(); return state.screenSorts; };
+
+/** 親の Issue と、EPIC かを見分ける材料。閉じてアーカイブされた親は一覧に無いので、ラベル（分解した EPIC には 🧭 が残る）を読む */
+async function parentOf(issue, cfg, state, deps, readToken) {
+    const known = state.parents instanceof Map ? state.parents.get(issue) : null;
+    const number = known || await (deps.getParentIssueNumber || project.getParentIssueNumber)(cfg.repo, issue, readToken);
+    if (!number) return null;
+    const item = ((state.itemsCache && state.itemsCache.items) || []).find((x) => x.issue === number);
+    return { number, item: item || { kind: null, labels: (await (deps.getIssueMeta || project.getIssueMeta)(cfg.repo, number, readToken)).labels } };
+}
+
+/**
+ * review / address-review の結果から PR を分け、PR の 1 つのコメントに残す。失敗しても run の反映は止めない（ログだけ）。
+ * @param {object} item
+ * @param {object} result 検証済みの結果（`screenSort` は、形が違うことがある）
+ * @param {{pr:(number|null), epicFlow:boolean}} info
+ * @param {object} cfg { repo, repoRoot, now }
+ * @param {object} state screenSorts（PR → 分け）と板の行を書く
+ * @param {Function} log
+ * @param {object} [deps] { readToken, token, getParentIssueNumber, getIssueMeta, getPrFacts, applyCommentPlans }
+ */
+async function recordSort(item, result, { pr, epicFlow }, cfg, state, log, deps = {}) {
+    if (!['review', 'address-review'].includes(result.phase) || result.signal === 'error' || isCheckpointResult(result)) return;
+    if (epicFlow || !pr) return;
+    try {
+        const readToken = deps.readToken || await project.readToken();
+        if (!sortTarget({ epicFlow, pr, parent: await parentOf(item.issue, cfg, state, deps, readToken) })) return;
+        const errors = result.screenSort == null ? ['screenSort が無い'] : screenSortErrors(result.screenSort);
+        if (errors.length) log(`#${item.issue}: 画面の確認の分け方を読めない（${sanitizeForSurface(errors.join('; '), 200)}）`);
+        const clean = (p) => ({ title: sanitizeForSurface(p.title), files: (p.files || []).map((f) => sanitizeForSurface(f)) });
+        const facts = errors.length ? null : { ...result.screenSort, reason: sanitizeForSurface(result.screenSort.reason), points: (result.screenSort.points || []).map(clean) };
+        const pull = await (deps.getPrFacts || project.getEpicMergeFacts)(cfg.repo, pr, readToken);
+        // 名前を変えた・動かしたファイルは、元の場所でも分ける（エディタから外へ出したものを見落とさない。release-gate.yml と同じ）
+        const files = (pull.files || []).flatMap((f) => (f.previous ? [f.path, f.previous] : [f.path]));
+        const fileCount = { listed: (pull.files || []).length, changed: pull.changedFiles || 0 };
+        const gate = await loadGate(cfg.repoRoot);
+        const areas = fileAreas(files, { isSite: await siteFileTest(cfg.repoRoot), incomplete: fileCount.listed < fileCount.changed });
+        const when = releaseWhen(gate.releaseDecision({ files, now: new Date(cfg.now()), pathsIgnore: pathsIgnoreOf(gate, cfg.repoRoot), fileCount }), { page: areas.site.length > 0 });
+        let sort = null;
+        await (deps.applyCommentPlans || project.applyCommentPlans)(cfg.repo, pr, (comments) => {
+            const prior = latestSort(comments);
+            const same = !facts && result.phase === 'address-review' && prior && prior.head && prior.head === shortHead(pull.headRefOid);
+            sort = same ? prior : { ...decideSort({ areas, facts, prior }), when, head: pull.headRefOid };
+            const body = renderSortComment(sort);
+            return [{ body, ...stickyUpsertPlan(sortComments(comments), body) }];
+        }, deps.token || await project.botToken(), { readToken });
+        sortsOf(state).set(pr, sort);
+        const row = ((state.board && state.board.items) || []).find((x) => x.issue === item.issue);
+        if (row) row.screenSort = sortView(sort, pr);
+        log(`#${item.issue}: PR #${pr} の画面の確認 = ${sort.kind}`);
+    } catch (e) {
+        log(`#${item.issue}: 画面の確認の分け方を残せない: ${sanitizeForSurface(e.message || '')}`);
+    }
+}
+
+/**
+ * 板の item に、いまの分け（screenSort）を載せる（refreshBoard から呼ぶ）。daemon が覚えていない PR だけ、コメントを 1 回読む
+ * （再起動のあと。目印が無い PR も「無い」と覚えるので、1 周ごとの読み取りは増えない）。
+ * @param {object[]} items 板の item（書きかえる）
+ * @param {object} deps { token, listIssueComments }
+ */
+async function attachSorts(items, cfg, state, log, deps = {}) {
+    const sorts = sortsOf(state);
+    for (const x of items) {
+        x.screenSort = null;
+        const pr = (x.prs || []).find((p) => p.state === 'OPEN');
+        if (!pr || pr.base !== 'develop' || !x.hitl || !['Review', 'DoD'].includes(x.status) || x.kind === 'EPIC' || x.tracker || x.kind === 'Task') continue;
+        if (!sorts.has(pr.number)) {
+            try { sorts.set(pr.number, latestSort(await (deps.listIssueComments || project.listIssueComments)(cfg.repo, pr.number, deps.token))); }
+            catch (e) { log(`PR #${pr.number}: 画面の確認の分け方を読めない: ${sanitizeForSurface(e.message || '')}`); continue; }
+        }
+        x.screenSort = sortView(sorts.get(pr.number), pr.number);
+    }
+}
+
+module.exports = { siteFileTest, recordSort, attachSorts };
