@@ -48,6 +48,8 @@ git に入れず、コンテナの外に出さない。コンテナを作り直�
 | `picked` | 人間が選んだ行き先 `{kind, form, at}` | `POST /talks/pick` | job（入ったあとに来た返事は捨てる）・画面・作る子 | 人間が替えたとき。AI が聞いたことに答えると外れ、返事が来ると戻る |
 | `moves` | 替えた記録 `{from, to, at}`。話した言葉といっしょに残し、見分けの決まりを直す材料にする（話を消すと消える） | `POST /talks/pick` | 見分けの決まりを直す人・AI | 替えるたびに足す |
 | `fields` | 人間が書いた欄（欄の名前 → 文）。AI の案（`reply.fields`）より先に使う | `POST /talks/draft` | 画面・作る子 | 書くたび |
+| `fieldsAt` | 欄ごとの、書いた時刻。切れていた iPhone の古い書きかけで、新しいものを消さないために見る | `POST /talks/draft` | `talk-io.js` の `writeDraft` | 書くたび |
+| `key` | 渡した側の番号（`answers` の 1 件にも付く）。返事だけが届かなかったときの送り直しを、2 つめにしない | `POST /talks`・`/talks/answer` | `talk-io.js` | 変わらない |
 | `unknown` | 「まだ分からない（設計で決める）」にした欄の名前。EPIC だけ | `POST /talks/unknown` | 画面・作る子 | 選んだとき・その欄に書いたとき・EPIC 以外に替えたとき |
 | `rev` | 人間が押した・返事が来た回数。画面が見ていた番号と違えば受けない（先勝ち） | `talk.js` の `pressed` | 受け口・画面 | 押す・返事が来る。書いているだけでは変えない |
 | `seq` | 置き場に書いた回数。画面が、あとから届いた古い一覧で戻さないために見る | `talk-io.js` の `put` | 画面 | 書くたび |
@@ -88,17 +90,18 @@ git に入れず、コンテナの外に出さない。コンテナを作り直�
 | 口 | すること |
 |---|---|
 | `GET /talks` | 全部（古い順）と、壊れて読めないものの id。`phase` に様子（`late` を含む）が入る。GitHub は読まない。`?live=1` は終えたものを除く（画面の 5 秒ごとの読み直し） |
+| `GET /talks/one?id=` | 1 件だけ（終えたものも）。無ければ 404。iPhone が開いた話を読む（[`phone-gate.md`](./phone-gate.md)） |
 | `GET /talks/image?id=&n=` | 画像 1 枚 |
-| `POST /talks` | `{text, images:[{data: base64}], issue?}`。言葉は 20000 字、画像は 6 枚・1 枚 5 MB まで（PNG・JPEG・GIF・WebP。中身で見分ける） |
+| `POST /talks` | `{text, images:[{data: base64}], issue?, key?}`。`key` は送る側が作る番号で、同じ番号の 2 回めは、新しく作らずに前の話を返す。言葉は 20000 字、画像は 6 枚・1 枚 5 MB まで（PNG・JPEG・GIF・WebP。中身で見分ける） |
 | `POST /talks/again` | `{id}` もう一度頼む（読むのも、案も）。`late` のときだけ（ほかは 409） |
 | `POST /talks/pick` | `{id, rev, to}` 行き先を替える。`to` は `epic`・`small`・`bug`・`task`・`host`（`答える`・`いまの作業に送る` は選べない）。替えたあとは、AI の見立てに戻す `which`・`vague`・`split` も選べる |
-| `POST /talks/answer` | `{id, rev, text, images}` AI が聞いたこと（`reply.ask`）に答える。AI がもう一度読む。聞いていなければ 400 |
+| `POST /talks/answer` | `{id, rev, text, images, key?}` AI が聞いたこと（`reply.ask`）に答える。同じ `key` の 2 回めは、何も変えずにいまの話を返す。AI がもう一度読む。聞いていなければ 400 |
 | `POST /talks/choose` | `{id, rev, n}` 案を選ぶ（0 から） |
 | `POST /talks/split` | `{id, rev}` 分ける。応答の `talks` に分けたものが入る |
 | `POST /talks/first` | `{id, rev, on}` 作る前に案を見るか |
 | `POST /talks/propose` | `{id, rev}` 案を頼む・頼み直す |
 | `POST /talks/unknown` | `{id, rev, field}` 「まだ分からない」にする |
-| `POST /talks/draft` | `{id, fields}` 欄の書きかけ。`rev` は見ない（欄ごとに、あとから書いたほうが残る） |
+| `POST /talks/draft` | `{id, fields, ages?}` 欄の書きかけ。`rev` は見ない（欄ごとに、あとから書いたほうが残る）。`ages`（欄 → 書いてからのミリ秒）は iPhone だけが付け、あとから書かれた新しい欄は変えない |
 | `POST /talks/mark` | `{id, rev, words, to?}` 印の言葉を片づける。`to` があれば言い換え、無ければ「出してよい」。もとの言葉が残る言い換えは 400 |
 | `POST /talks/images` | `{id, rev, n, on}` 画像を 1 枚、公開する・しない |
 | `POST /talks/make` | `{id, rev, title, text}` GitHub に作る。`title`・`text` は、押した画面で見えていた文。GitHub に触るのは、この口と `/talks/add` だけ |

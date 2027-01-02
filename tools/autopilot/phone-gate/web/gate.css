@@ -117,6 +117,8 @@ ol.steps { margin: 0 0 10px; padding-left: 1.6em; }
 .pt .unknown { margin-top: 6px; }
 .mark { border-top: 1px solid var(--line); padding: 10px 0; }
 .pt > .options { margin-top: 10px; }
+.pt > .actions:first-child { margin-top: 0; }
+.pt > .actions + .sub, .pt > textarea + .sub, .pt > label + .sub { margin-top: 8px; }
 .picked { margin-bottom: 0; }
 p.words { white-space: pre-line; }
 .about { display: grid; gap: 6px; padding: 0 4px; overflow-wrap: anywhere; }

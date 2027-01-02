@@ -41,7 +41,7 @@ function putTalk(t) {
 }
 /** まだ写していない欄を重ねた、いまの話 */
 const talkNow = (t) => ({ ...t, fields: { ...t.fields, ...talkKept(t.id).fields } });
-const issueLink = (n) => linkTo('btn', `#${n} を GitHub で見る`, `${$('github').href.split('?')[0]}/${Number(n)}`);
+const issueLink = (n, cls = 'btn') => linkTo(cls, `#${n} を GitHub で見る`, `${$('github').href.split('?')[0]}/${Number(n)}`);
 const keptWords = (kind) => (keepsSafely('talk', kind) ? 'このスマホに残しました（渡すと消えます）' : 'このスマホに残せません。閉じると消えます');
 
 // ---- 渡す（新しいアイデアと、聞き返しの答え） ----
@@ -424,6 +424,7 @@ function formCard(t) {
         const unknown = place.kind === 'epic' ? opButton('unknown', 'まだ分からない（設計で決める）', () => talkDo('POST /talks/unknown', { field: name })) : null;
         talkFills.push(() => {
             const f = now();
+            words.rows = Math.min(6, Math.max(1, Math.ceil(f.value.length / 16), f.value.split('\n').length)); // 1 行の高さから、中身に合わせて伸ばす
             tag.hidden = !f.missing && !f.unknown;
             tag.textContent = f.unknown ? '設計で決める' : '教えてください';
             if (unknown) unknown.hidden = !f.missing;
@@ -542,7 +543,7 @@ function endCards(t) {
     const r = t.result || {};
     const left = [button('', '言葉を写して、書き直す', () => rewriteIdea(t))];
     const ok = (text) => { const p = make('p', 'note ok', text); p.setAttribute('role', 'status'); return p; };
-    if (r.issue) return [ok(r.kind === 'added' ? `#${r.issue} に足しました。設計するときに、ストーリーに入れるかを決めます。まだ作り始めません。` : `#${r.issue}${r.kind === 'epic' ? '（EPIC）' : '（小さなタスク）'}を作りました。${MADE_NEXT[r.kind] || ''}${r.kind === 'small' ? pausedNote() : ''}`), issueLink(r.issue)];
+    if (r.issue) return [ok(r.kind === 'added' ? `#${r.issue} に足しました。設計するときに、ストーリーに入れるかを決めます。まだ作り始めません。` : `#${r.issue}${r.kind === 'epic' ? '（EPIC）' : '（小さなタスク）'}を作りました。${MADE_NEXT[r.kind] || ''}${r.kind === 'small' ? pausedNote() : ''}`), issueLink(r.issue, 'btn wide')];
     if (r.kind === 'split') return [ok('分けました。それぞれを開いて、1 つずつ決めてください。'), ...(r.talks || []).map((id, i) => button('wide', `${i + 1} つめを開く`, () => openTalk(id)))];
     return [card(talkState(t).label, make('p', 'sub', r.kind === 'host' ? 'ホストの Claude に渡しました。' : 'ここからは、もう作れません。同じことを話すときは、言葉を写してから渡してください。'), acts(...left))];
 }
