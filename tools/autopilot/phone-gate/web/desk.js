@@ -495,7 +495,7 @@ async function loadReleaseView(issue, byHand = false) {
     const out = await askMonitor('GET /release-check/page', { query: { issue: String(issue) } }, byHand ? 'act' : 'auto');
     if (mine !== viewLoad) return;
     viewPage = out.state === 'ok' ? { type: 'phone:page', html: out.data.html }
-        : { type: 'phone:notice', text: 'Mac のモニターにつながりません。［← 番の一覧に戻る］を押して、もう一度開いてください。' };
+        : { type: 'phone:notice', text: 'Mac につながりません。［← 番の一覧に戻る］を押して、もう一度開いてください。' };
 }
 /** 枠からの頼み。絵は、いま開いている Issue のものだけを渡す */
 async function frameMessage(ev) {

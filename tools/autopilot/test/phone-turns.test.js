@@ -177,6 +177,14 @@ test('答えを送れなかったとき、モニターにつながらないな�
     assert.equal(page.net(), 'つながっていません');
 });
 
+test('つながらないときの言い方は、番の一覧も確認の画面も「Mac につながりません」にそろえる（#6204）', async () => {
+    const page = deskPage(BOARD, { 'GET /board': { state: 'off' }, 'GET /release-check/page': { state: 'off' } });
+    await page.run('loadReleaseView(7)');
+    assert.deepEqual(JSON.parse(await page.run('JSON.stringify(viewPage)')), { type: 'phone:notice', text: 'Mac につながりません。［← 番の一覧に戻る］を押して、もう一度開いてください。' });
+    await page.run('refresh()');
+    assert.match(page.text(), /Mac につながりません。/);
+});
+
 test('次にすることを書いた理由は、途中で切らない。切ってよいのは、開くと全部読める頼みの文だけ', () => {
     const rows = phoneTurns({ ...BOARD, items: BOARD.items.concat(it(20, { aiStatus: 'Decomposing', delegate: { ok: true } })) }, NOW).rows;
     const clipped = rows.filter((r) => r.clip).map((r) => r.issue);
