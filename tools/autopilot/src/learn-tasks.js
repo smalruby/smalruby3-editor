@@ -239,13 +239,13 @@ async function runDetachedWorker(p, deps) {
     const resultDir = path.join(cwd, 'tmp');
     fs.mkdirSync(resultDir, { recursive: true });
     const resultFile = path.join(resultDir, `autopilot-result-${key}.json`);
-    const { command, promptDir } = deps.workerCommand(cfg, phase, cwd);
+    const { command, promptDir } = deps.workerCommand(cfg, phase, cwd, { deny: p.deny });
     const runPhase = deps.runPhase || require('./runner').runPhase;
     const res = await runPhase({
         session: `autopilot-${key}`, cwd, command, promptDir, skill, issue: 0, resultFile,
         env: { AUTOPILOT_ISSUE: '0', AUTOPILOT_PHASE: phase, AUTOPILOT_RESULT_FILE: resultFile,
             AUTOPILOT_REPO: cfg.repo, ...env },
-        log: (m) => log(`${key}: ${m}`), watchdog: cfg.watchdog,
+        log: (m) => log(`${key}: ${m}`), watchdog: cfg.watchdog, shouldStop: p.shouldStop, onAlive: p.onAlive,
         // blocked で人間を待つ口（モニターの「止まっている worker」・#2387）
         blocked: p.state && p.state.blockedHub ? p.state.blockedHub.channel(0, phase, `autopilot-${key}`) : undefined,
     });
@@ -841,11 +841,11 @@ function runningWorkers(state) {
 
 // ---------------------------------------------------------------- HTTP
 
-function readBody(req, cb) {
+function readBody(req, cb, max = 60_000) {
     // 日本語の 1 文字の途中で分かれて届いても、文字化けさせない（タスクの Issue の本文になる・#4647）
     const utf8 = new StringDecoder('utf8');
     let raw = '';
-    req.on('data', (c) => { raw += utf8.write(c); if (raw.length > 60_000) req.destroy(); });
+    req.on('data', (c) => { raw += utf8.write(c); if (raw.length > max) req.destroy(); });
     req.on('end', () => {
         let body;
         try { body = JSON.parse(raw || '{}'); } catch { return cb(null); }

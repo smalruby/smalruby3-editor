@@ -193,6 +193,8 @@ const releaseDraftIo = require('./release-draft-io');
 const releaseVersionIo = require('./release-version-io');
 const releaseApproveIo = require('./release-approve-io');
 const asideIo = require('./aside-io');
+const designOrderIo = require('./design-order-io');
+const designIo = require('./design-io');
 const { publicFinished } = require('./finished');
 const monitorActions = require('./monitor-actions');
 const { releasePageUrl } = require('./release-page');
@@ -421,11 +423,12 @@ async function abortMerge(cwd, exec = execFileP) {
  * すべての worker に共有の checkout の一部を足すと書ける範囲が広がるので、止まると分かるまでは足さない。
  * @returns {{command: string, promptDir: string|undefined}}
  */
-function workerCommand(cfg, phase, cwd) {
+function workerCommand(cfg, phase, cwd, { deny } = {}) {
     const envCmd = process.env.AUTOPILOT_CLAUDE_CMD;
     const command = envCmd
         || buildClaudeCommand(cfg.settings, phase, {
             extraDirs: cfg.snapshotDir ? [cfg.snapshotDir] : [],
+            deny,
             snapshotDir: cfg.snapshotDir,
             // Claude 使用率抽出（#879）: worker の status line にスクリプトを仕込む。
             // script は worker の worktree 内の絶対パス（動作中ブランチのものに一致）、
@@ -723,6 +726,7 @@ function runningWorkersForPlan(state, deps = {}) {
     const extra = learnTasks.runningWorkers(state);
     if (state.currentStatusJob) extra.push({ issue: 'current-status', weight: 'light' });
     for (const n of state.releaseAnswerJobs || []) extra.push({ issue: `release-answer-${n}`, weight: 'light' });
+    extra.push(...designIo.designWorkers(state));
     return [...issues, ...extra];
 }
 
@@ -1920,6 +1924,8 @@ async function dispatch(item, cfg, state, log) {
     const known = Array.isArray(item.labels) ? item : [state.itemsCache, state.board]
         .flatMap((c) => (c && c.items) || []).find((it) => it && it.issue === item.issue);
     if (isHostOnlyItem(known)) { log(`#${item.issue}: ホストで続ける Issue なので起こさない`); return undefined; }
+    // モニターで設計中の EPIC を、どの入口からも一緒に動かさない（#6126）
+    if (designIo.isDesignHeld(state, { ...(known || {}), ...item }, item.phase)) { log(`#${item.issue}: 設計中なので ${item.phase} を起こさない`); return undefined; }
     return apiLedgerIo.withApiScope('dispatch', () => dispatchInScope(item, cfg, state, log));
 }
 
@@ -3423,6 +3429,8 @@ async function tickInScope(cfg, state, log) {
     const { closedSet } = afterCtx;
     // 拾う判定に使う item（閉じた Issue を除く）。Close へそろえるのは下の applyClosedReconcile
     const openItems = excludeClosedItems(items, closedSet);
+    // 設計中に閉じた EPIC の AI を止めて、知らせる（#6126・#6137・D28）
+    designIo.designsClosed(designContext(cfg, state, log), closedSet);
     // ストール復帰（#995）: In Progress + 実作業系 AI Status のまま worker が不在の item を
     // 対応フェーズへ再ディスパッチする（#972 のデッドエンド解消）。dispatch は running を
     // 同期的に set するので、直後の running スナップショットに含まれ selectActionable /
@@ -3471,6 +3479,8 @@ async function tickInScope(cfg, state, log) {
     const eligible = [];
     const directivesByIssue = new Map();
     for (const item of candidates) {
+        // 設計中の EPIC は、枠を取らせずに飛ばす（#6126。dispatch でも止める）
+        if (designIo.isDesignHeld(state, item, item.phase)) continue;
         const hasWaitLabel = (item.labels || []).includes(WAITING_LABEL);
         // 空きが無い tick は、⏳ を外すための再評価が要る候補だけ本文を読む（API 削減の趣旨を維持）。
         // 空きがあるときは優先度の継承（親）と重さの推定のために全候補を読む（TTL キャッシュつき）。
@@ -3597,7 +3607,8 @@ async function applyAutoArchive(items, cfg, state, log, deps = {}) {
     const targets = selectArchivableItems(items, {
         now,
         afterDays: cfg.archiveAfterDays != null ? cfg.archiveAfterDays : archiveAfterDays(process.env.AUTOPILOT_ARCHIVE_AFTER_DAYS),
-        running: new Set(state.running ? state.running.keys() : []),
+        // 設計の途中で閉じられ、作りかけを残している EPIC も外す（#6137）
+        running: new Set([...(state.running ? state.running.keys() : []), ...designIo.closedEpics(state)]),
         skipUntil: state.archiveSkipUntil,
     });
     if (!targets.length) return [];
@@ -3968,6 +3979,8 @@ async function refreshBoard(cfg, state, log, deps = {}) {
                 waitingLoop: splitAfterLoop(it.issue, state.afterGraph || new Map()).loop,
                 // 人間の作業を、作業机にいつ出すか（Project の「次に見る日」・#6028）
                 lookDate: it.lookDate || null,
+                // Project の「EPIC なに待ち」。設計を頼む前に、だれが進めているかを知らせる（#6126・D29）
+                epicWait: it.epicWait || null,
                 // 💤 later（#1190）: モニタの [通常] / [あとでやる] タブ振り分け用。labels も渡し、
                 // POST /later の成功時はキャッシュ上の labels を書き換えて追従させる。
                 labels: Array.isArray(it.labels) ? it.labels : [],
@@ -4004,9 +4017,10 @@ async function refreshBoard(cfg, state, log, deps = {}) {
         for (const x of enriched) x.designBlock = blocks[x.issue] || null;
         await hostTurnHttp.attachHosts(enriched, cfg, state, log, { ...deps, token });
         await screenSortIo.attachSorts(enriched, cfg, state, log, { ...deps, token });
-        await refreshDesignOrder(cfg, state, log, { ...deps, token });
+        await designOrderIo.refreshDesignOrder(cfg, state, log, { ...deps, token });
         await attachHitlAnswered(enriched, cfg, state, log, { ...deps, token });
         state.board = { updatedAt: cfg.now(), items: enriched };
+        designIo.reconcileDesigns(designContext(cfg, state, log));
         state.boardError = null;
         if (partial) rememberBoardError(cfg, state, 'partial', partial.message);
     } catch (e) {
@@ -4014,28 +4028,6 @@ async function refreshBoard(cfg, state, log, deps = {}) {
         rememberBoardError(cfg, state, 'github', e.message);
     } finally {
         state.boardRefreshing = false;
-    }
-}
-
-/**
- * 設計の順番（settings の designView のビューの並び）を読み直す（#6029・D17）。読めなければ、ほかの順に置きかえず、
- * 前に読めた並びと理由を残す（モニターが「読めていません」と出す）。
- * @param {object} cfg
- * @param {object} state designOrder を書く
- * @param {Function} log
- * @param {object} deps { token, getViewOrder }
- */
-async function refreshDesignOrder(cfg, state, log, deps) {
-    const view = cfg.settings && cfg.settings.designView;
-    if (!view) return;
-    const prev = state.designOrder && state.designOrder.view === view ? state.designOrder.numbers : null;
-    const url = `https://github.com/orgs/${cfg.owner}/projects/${cfg.project}/views/${view}`;
-    try {
-        const numbers = await (deps.getViewOrder || project.getViewOrder)(cfg.owner, cfg.project, view, deps.token);
-        state.designOrder = { view, url, numbers, error: null };
-    } catch (e) {
-        log(`design order failed: ${e.message}`);
-        state.designOrder = { view, url, numbers: prev, error: sanitizeForSurface(e.message || '', 200) };
     }
 }
 
@@ -4189,12 +4181,15 @@ function maybeRefreshBoardPeriodic(cfg, state, log, deps = {}) {
  */
 async function runTickOnce(cfg, state, log, deps = {}) {
     const tickFn = deps.tick || tick;
+    const startDesign = deps.startNextDesign || (() => designIo.startNextDesign(designContext(cfg, state, log)));
     if (state.booting) return { ran: false, booting: true, running: [] };
     if (state.ticking) return { ran: false, busy: true };
     state.ticking = true;
     try {
         startAnswerReads(cfg, state, log);
         const summary = await tickFn(cfg, state, log);
+        // 頼まれた設計を始める・続ける（#6126）。閉じた EPIC の記録を片づけたあと
+        startDesign();
         return { ran: true, ...summary, running: [...state.running.keys()] };
     } catch (e) {
         // tick 途中で bot-token 由来の認証エラー等が飛んでも **プロセスを落とさない**（#949）。
@@ -4205,6 +4200,8 @@ async function runTickOnce(cfg, state, log, deps = {}) {
             return { ran: false, authPaused: true, running: [...state.running.keys()] };
         }
         log(`tick error（プロセス継続）: ${sanitizeForSurface(`${(e && e.message) || e}`, 300)}`);
+        // GitHub が落ちて巡回が失敗しても、頼まれた設計は試す。読めなければ、何を待っているかが画面に残る（#6216）
+        try { startDesign(); } catch (err) { log(`design: 始められない: ${sanitizeForSurface(`${(err && err.message) || err}`, 300)}`); }
         return { ran: false, error: true, running: [...state.running.keys()] };
     } finally {
         state.ticking = false;
@@ -4231,12 +4228,15 @@ function reauthHintFor(state) {
  * @returns {object}
  */
 function boardResponse(cfg, state) {
+    designIo.attachDesigns(cfg, state); // 巡回を待たずに、いまの段と番を見せる（#6126）
     return {
         updatedAt: state.board ? state.board.updatedAt : null,
         // ボードを読めなかったとき（#6028）。items は前に読めたもの
         boardError: state.boardError || null,
-        // 設計を待つ EPIC の順番（#6029）。{ view, url, numbers, error }。設定が無ければ null
-        designOrder: state.designOrder || null,
+        // 設計を待つ EPIC の順番（#6029）。{ view, url, numbers, at, error, failedAt }。設定が無ければ null
+        designOrder: designOrderIo.designOrderView(cfg, state),
+        // 設計中に GitHub で閉じられた EPIC（#6137）。板に出なくなったものも知らせる
+        designClosed: designIo.closedDesigns(state),
         paused: state.paused,
         pausedBy: state.pausedBy || (state.paused ? 'human' : null),
         authError: state.authError || null,
@@ -4399,6 +4399,20 @@ function answerHttpContext(cfg, state, log) {
     };
 }
 
+/** モニターから頼む設計（design-io.js・#6126）に渡す ctx */
+function designContext(cfg, state, log) {
+    return {
+        cfg, state, log,
+        deps: {
+            workerCommand, pickSlot: (cand) => planExtraSlots([cand], cfg, state).length > 0,
+            checkTrust: (item) => apiLedgerIo.withApiScope('design', async () => {
+                const trust = await checkIssueTrust(item, cfg, state, log);
+                return trust === 'ok' ? checkOutsideText(item, undefined, cfg, state, log) : trust;
+            }),
+        },
+    };
+}
+
 /** 渡された確認ページの答えを読み始め、読み終わったら続きを始める（#5614） */
 function startAnswerReads(cfg, state, log) {
     releaseAnswerJob.startPendingAnswerReads(cfg, state, log, {
@@ -4527,6 +4541,10 @@ function startHttp(cfg, state, log, hooks = {}) {
         if (finishedIo.handleFinishedHttp(req, res, url, { cfg, state, log })) return;
         // 作業机の「いまはやらない」（POST /aside・#6033）
         if (asideIo.handleAsideHttp(req, res, url, { cfg, state, log })) return;
+        // 設計の順番の［同期］（POST /design-order/sync・#6124）
+        if (designOrderIo.handleDesignOrderHttp(req, res, url, { cfg, state, log })) return;
+        // 設計を頼む（POST /design/ask・#6126）
+        if (designIo.handleDesignHttp(req, res, url, designContext(cfg, state, log))) return;
         // タスクの下書き（POST /tasks/draft）。作る・ゴーサインを出すのは人間が GitHub で行う（#5042）
         if (taskIssuesIo.handleTaskIssuesHttp(req, res, url, { cfg })) return;
         // 学び・タスクの口（/learnings*・/tasks*）は learn-tasks.js が受ける
@@ -4559,6 +4577,8 @@ function startHttp(cfg, state, log, hooks = {}) {
             // 観測時刻を記録する（D）: 誰も見ていない間は定期 refreshBoard を抑制して
             // board の read（listItems/enrichment）を撃たないため（shouldRefreshBoardPeriodic）。
             state.boardWatchedAt = cfg.now();
+            // ホストから戻った結果も、巡回を待たずに出す（手元のファイルだけを見る・#6139）
+            designIo.collectHosts(designContext(cfg, state, log));
             return send(200, boardResponse(cfg, state));
         }
         if (req.method === 'GET' && url.pathname === '/status') {
@@ -4985,6 +5005,7 @@ async function main(opts = {}) {
     state.finished = finishedIo.loadFinished();
     // 人間が「いまはやらない」に外したもの（#6033）
     state.aside = asideIo.loadAside();
+    state.designs = designIo.loadDesigns({ now: cfg.now(), log });
     // 確認の画面の書きかけ（#6076）
     state.releaseDrafts = releaseDraftIo.loadDrafts();
     state.releaseVersions = releaseVersionIo.loadVersions();

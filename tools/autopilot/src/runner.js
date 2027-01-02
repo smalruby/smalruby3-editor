@@ -116,6 +116,7 @@ const sendLine = (session, text) => getTerminal().sendLine(session, text);
  * @param {string} [opts.answersFile] モニターで人間が答えた答えのファイル（あれば起動の指示で先に読ませる）
  * @param {function} [opts.readLoad] マシンの負荷 `{load1, cpus}` を返す（daemon の readResources。
  *   受理を待つ時間を重さに合わせて延ばす・#2504）
+ * @param {function} [opts.onAlive] worker が動いている（画面が変わった・作業中）のを見るたびに呼ぶ（#6131）
  * @param {function} [opts.shouldStop] 人間が止めたら true を返す（POST /stop・#3500）。true なら restart せずに
  *   `{ok:false, action:'stopped'}` で終える（止めた worker を attempt 2 で起動し直さない）
  * @returns {Promise<{ok:boolean, action:string, reason:string}>}
@@ -194,7 +195,12 @@ async function runPhase(opts) {
             // herdr は判定（blocked）を持つのでそれを使う。tmux は画面の形で見る。
             const blockedNow = !dead && (snap.status ? snap.status === 'blocked' : (!busy && PROMPT_RE.test(pane)));
             blockedPolls = blockedNow ? blockedPolls + 1 : 0;
-            if (pane !== prevPane || busy) { lastChangeAt = t; prevPane = pane; }
+            if (pane !== prevPane || busy) {
+                lastChangeAt = t;
+                prevPane = pane;
+                // 動いている印（人間を待っているあいだは付けない）。印の失敗で worker を止めない
+                if (opts.onAlive && !blockedNow) { try { opts.onAlive(); } catch { /* noop */ } }
+            }
 
             let paused = false;
             if (handler) {
