@@ -202,11 +202,21 @@ test('M1: Bot が topic にマージした子（🙋 なし）では知らせを
 });
 test('M1（D73）: サーバーの本番への作業が失敗したら、知らせに止まっている印を付ける。出たら外れる。エディタだけの失敗・別の PR では付けない', () => {
     const s = reconcileMerged(emptyMerged(), { rows: [merged(1, { labels: ['🧱 infra'] })], items: [list(1, 'Close')], now: T });
-    const notice = (f) => mergedNotices(s, [], T + 60 * MIN, [{ issue: 1, pr: 10, doneAt: null, ...f }]);
+    const notice = (f) => mergedNotices(s, [], T + 60 * MIN, { finished: [{ issue: 1, pr: 10, doneAt: null, ...f }] });
     assert.deepStrictEqual(notice({ failed: [{ where: 'infra', projects: ['a'], url: 'u' }] }), [{ issue: 1, stopped: true }]);
     assert.deepStrictEqual(notice({ failed: [{ where: 'site', projects: [], url: 'u' }] }), [{ issue: 1 }]);
     assert.deepStrictEqual(notice({ pr: 9, failed: [{ where: 'infra', projects: ['a'], url: 'u' }] }), [{ issue: 1 }]);
     assert.deepStrictEqual(notice({}), [{ issue: 1 }]);
+});
+test('M1（D27・D71）: 閉じられないあいだは知らせを残し、3 回続いたら stuck を付ける。閉じられたら、10 分を過ぎていれば消える', () => {
+    const tidy = (stuck) => [{ issue: 1, kind: 'merged', left: ['close'], stuck }];
+    const at = T + 60 * MIN;
+    const o = { rows: [], items: [list(1, 'Close')], now: at };
+    let s = reconcileMerged(emptyMerged(), { rows: [merged(1)], items: [list(1, 'Review')], now: T });
+    s = reconcileMerged(s, { ...o, tidies: tidy(false) });
+    assert.deepStrictEqual(mergedNotices(s, [], at, { tidies: tidy(false) }), [{ issue: 1 }]);
+    assert.deepStrictEqual(mergedNotices(s, [merged(1, { status: 'Close' })], at, { tidies: tidy(true) }), [{ issue: 1, stuck: true }]);
+    assert.deepStrictEqual(mergedNotices(reconcileMerged(s, o), [], at), []);
 });
 test('M1（D72）: 開き直した Issue は、前のマージでは知らせも行の消えも起こさない。次のマージは受け取る', () => {
     let s = reconcileMerged(emptyMerged(), { rows: [merged(1)], items: [list(1, 'Review')], now: T });

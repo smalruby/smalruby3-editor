@@ -19,6 +19,8 @@ const REREAD_MS = 30_000;
 const MAX_SETTLED = 300;
 
 const ended = (it) => it.status === 'Close' || it.status === 'Done';
+/** まだ Issue を閉じられていない片づけ（merge-tidy.js の tidyView）。Status が Close でも、片づいたとはみなさない（D27） */
+const closing = (tidies, n) => (tidies || []).find((x) => x.issue === Number(n) && x.kind === 'merged' && x.left.includes('close')) || null;
 const emptyMerged = () => ({ items: {}, settled: {}, parents: {} });
 
 /**
@@ -41,10 +43,10 @@ function noteMerged(store, row, { now, pr }) {
 /**
  * 板を読み直したあとの記録。新しいマージを足し、片づいたものを見て、用の済んだ知らせを消す。
  * @param {object} store
- * @param {{rows:object[], items:(object[]|null), now:number}} o rows は板の行、items は Project の一覧（終わったものも入る。読めていなければ null）
+ * @param {{rows:object[], items:(object[]|null), now:number, tidies?:object[]}} o rows は板の行、items は Project の一覧（終わったものも入る。読めていなければ null）、tidies は残っている片づけ
  * @returns {object}
  */
-function reconcileMerged(store, { rows, items, now }) {
+function reconcileMerged(store, { rows, items, now, tidies }) {
     let next = store;
     for (const row of rows) if (row.hitl && prFate(row).state === 'merged') next = noteMerged(next, row, { now });
     const keep = {};
@@ -52,7 +54,7 @@ function reconcileMerged(store, { rows, items, now }) {
     for (const [n, rec] of Object.entries(next.items)) {
         const it = items && items.find((x) => x.issue === Number(n));
         const row = rows.find((x) => x.issue === Number(n));
-        const done = Boolean(items) && (!it || (ended(it) && (!rec.infra || Boolean(it.closedAt))));
+        const done = Boolean(items) && !closing(tidies, n) && (!it || (ended(it) && (!rec.infra || Boolean(it.closedAt))));
         if (!done && rec.cleanedAt && now - rec.cleanedAt >= SETTLE_MS) continue; // 片づいたあと、開き直した（D71）
         if (row && row.epicCloseOffer) continue; // 子が残った EPIC は、［EPIC を閉じる］が人間の番（D25）
         // マージのあとに新しい PR が開いた・閉じた（D32）。まだ片づいていないので、受け取ったと言わない
@@ -75,22 +77,25 @@ function settledPr(store, row, now) {
 }
 
 /**
- * 作業机の上に出す知らせ。片づくまでと、読んでから 10 分のあいだ。サーバーの本番への作業が失敗したら stopped を付け、文を替える（D73）。
+ * 作業机の上に出す知らせ。片づくまでと、読んでから 10 分のあいだ。サーバーの本番への作業が失敗したら stopped、3 回続けて Issue を閉じられなければ stuck を付け、文を替える（D73・D27）。
  * @param {object} store
  * @param {object[]} rows 板の行
  * @param {number} now
- * @param {object[]} [finished] finished.js の publicFinished（failed は、まだ出ていない先の失敗だけ）
- * @returns {{issue:number, stopped?:boolean}[]}
+ * @param {{finished?:object[], tidies?:object[]}} [o] finished は finished.js の publicFinished（failed は、まだ出ていない先の失敗だけ）、tidies は残っている片づけ
+ * @returns {{issue:number, stopped?:boolean, stuck?:boolean}[]}
  */
-function mergedNotices(store, rows, now, finished = []) {
+function mergedNotices(store, rows, now, { finished = [], tidies = [] } = {}) {
     const stopped = (n, pr) => finished.some((f) => f.issue === Number(n) && f.pr === pr && (f.failed || []).some((x) => x.where === 'infra'));
     return Object.entries(store.items).filter(([n, rec]) => {
         const row = (rows || []).find((x) => x.issue === Number(n));
         if (row && row.epicCloseOffer) return false;
         // tick が片づけたばかりで、一覧をまだ読み直していない
-        const cleaned = rec.cleanedAt || (row && ended(row) && !rec.infra);
+        const cleaned = rec.cleanedAt || (row && ended(row) && !rec.infra && !closing(tidies, n));
         return !cleaned || now - rec.readAt < NOTICE_MS;
-    }).map(([n, rec]) => ({ issue: Number(n), ...(stopped(n, rec.pr) ? { stopped: true } : {}) }));
+    }).map(([n, rec]) => {
+        const left = closing(tidies, n);
+        return { issue: Number(n), ...(left && left.stuck ? { stuck: true } : stopped(n, rec.pr) ? { stopped: true } : {}) };
+    });
 }
 
 /**

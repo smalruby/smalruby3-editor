@@ -46,11 +46,12 @@ test('M1: 知らせは作業机の上に 1 行だけ。2 件以上もまとめ�
     p.render(board([item(3, 'OPEN')], { merged: [] }));
     assert.ok(!p.html().includes('desk-merged'));
 });
-test('M1（D73）: サーバーの本番への作業が失敗したものは、知らせの文を替える。ほかの知らせはそのまま', () => {
+test('M1（D27・D73）: 閉じられないもの・サーバーの本番への作業が失敗したものは、知らせの文を替える。ほかの知らせはそのまま', () => {
     const p = page(async () => ({}));
-    p.render(board([item(3, 'OPEN')], { merged: [{ issue: 1 }, { issue: 2, stopped: true }] }));
+    p.render(board([item(3, 'OPEN')], { merged: [{ issue: 1 }, { issue: 2, stopped: true }, { issue: 4, stuck: true }] }));
     assert.strictEqual(textBetween(p.html(), 'data-testid="desk-merged">', '</div>'), '#1 のマージを受け取りました。することはありません');
     assert.strictEqual(textBetween(p.html(), 'data-testid="desk-merged-stopped">', '</div>'), '#2 は、本番へのデプロイが止まっているかもしれません');
+    assert.strictEqual(textBetween(p.html(), 'data-testid="desk-merged-stuck">', '</div>'), '#4 を閉じられません。GitHub で閉じてください');
     p.render(board([item(3, 'OPEN')], { merged: [{ issue: 2, stopped: true }] }));
     assert.ok(!p.html().includes('data-testid="desk-merged"'));
 });

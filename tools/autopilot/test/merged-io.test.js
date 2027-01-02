@@ -58,6 +58,26 @@ test('M1（D73）: 本番へのデプロイが止まったことが、板の知�
     w.state.finished = { items: { 1: { issue: 1, pr: 10, doneAt: null, targets: { site: false, infra: ['a'] }, deployed: {}, failed: { 'infra/a': { at: T, url: 'u' } } } } };
     assert.deepStrictEqual(w.board().merged, [{ issue: 1, stopped: true }]);
 });
+test('M1（D27）: 片づけが Issue を 3 回続けて閉じられなければ、知らせを替える。閉じられたら戻る', async () => {
+    const w = world();
+    await w.refresh();
+    let closes = 0;
+    const deps = { env: w.env, token: 't', hasMergedPullRequest: async () => true, applyIntents: async () => ['x'], syncFaces: async () => {}, cleanupWorktree: async () => {},
+        keepWords: async () => false, getIssueStates: async () => ({ 1: 'OPEN' }), getMergeFacts: async () => ({ state: 'OPEN', merged: true, reopened: false }),
+        closeIssue: async () => { closes++; if (closes <= 3) throw new Error('down'); } };
+    const tick = () => applyMergeProgression([{ issue: 1, itemId: 'I1', ...LIST, status: closes ? 'Close' : 'Review' }], w.cfg, w.state, w.log, deps);
+    await tick();
+    assert.deepStrictEqual(w.board().merged, [{ issue: 1 }]);
+    await tick();
+    await tick();
+    w.items = [{ issue: 1, ...LIST, status: 'Close' }];
+    w.now += 60 * 60_000;
+    await w.refresh();
+    assert.deepStrictEqual(w.board().merged, [{ issue: 1, stuck: true }]);
+    await tick();
+    await w.refresh();
+    assert.deepStrictEqual(w.board().merged, []);
+});
 test('M1: Refs #N の infra（板の問い合わせに PR が出ない）も、枝の PR から分かる', async () => {
     const w = world();
     w.enrich[1].prs = [];
