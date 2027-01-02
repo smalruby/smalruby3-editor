@@ -393,10 +393,17 @@ function drawAsk(renewed) {
         top('ask-new', `質問が新しくなりました。前の答えは送っていません。${draftWords(draft).length ? '書いた言葉は、下に残しました。' : ''}`, !renew),
     ];
     const go = button('main', '答えて、先へ進める', () => sendAnswer(entry));
+    const rest = make('p', 'sub');
+    rest.id = 'ask-left';
+    rest.setAttribute('role', 'status');
     const check = () => {
         const long = tooLong(draftOf(entry));
-        go.disabled = sending.has(entry.issue) || long || !answerOf(entry).ok;
+        const { ok, left } = answerOf(entry);
+        go.disabled = sending.has(entry.issue) || long || !ok;
         $('ask-long').hidden = !long;
+        const words = left ? `あと ${left} つの質問に答えると、送れます` : '';
+        if (rest.textContent !== words) rest.textContent = words; // 同じ数を、打つたびに読み上げさせない
+        rest.hidden = long || !left;
     };
     for (const q of entry.questions) {
         card.append(make('h2', 'words', q.text));
@@ -433,7 +440,7 @@ function drawAsk(renewed) {
     const long = top('ask-long', `ひとことが長すぎます。${MAX_NOTE} 字までにすると、送れます。`, true);
     const acts = make('div', 'actions');
     acts.append(go, button('', 'あとで', openList));
-    card.append(kept, long, why, acts);
+    card.append(kept, long, why, rest, acts);
     const item = findItem(entry.issue) || {};
     const more = make('section', 'about');
     if (item.title) more.append(make('p', 'sub', shortTitle(item.title)));
@@ -488,7 +495,7 @@ async function loadReleaseView(issue, byHand = false) {
     const out = await askMonitor('GET /release-check/page', { query: { issue: String(issue) } }, byHand ? 'act' : 'auto');
     if (mine !== viewLoad) return;
     viewPage = out.state === 'ok' ? { type: 'phone:page', html: out.data.html }
-        : { type: 'phone:notice', text: 'Mac のモニターにつながりません。［← 番の一覧に戻る］を押して、もう一度開いてください。' };
+        : { type: 'phone:notice', text: 'Mac につながりません。［← 番の一覧に戻る］を押して、もう一度開いてください。' };
 }
 /** 枠からの頼み。絵は、いま開いている Issue のものだけを渡す */
 async function frameMessage(ev) {
