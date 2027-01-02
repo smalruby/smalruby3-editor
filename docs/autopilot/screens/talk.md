@@ -18,6 +18,8 @@
 
 ![案から選ぶ](../screenshots/monitor-talk-vague-light.png)
 
+![作る前に AI が聞く](../screenshots/monitor-talk-ask-light.png)
+
 ![頼みを分ける](../screenshots/monitor-talk-split-light.png)
 
 ![AI の案を見て「よい」](../screenshots/monitor-talk-first-light.png)
