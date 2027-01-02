@@ -83,6 +83,7 @@ import {
   createRateLimiter,
   isPlayShareAllowed,
   isPlayShareId,
+  newPlayMeshDomain,
   isPlayShareOpenable,
   nextPlayShareSetting,
   normalizePlayCode,
@@ -9282,6 +9283,8 @@ async function handleCreatePlayShare(
       shareKey: owner.ownerKey,
       shareId,
       code,
+      // スマホとつなぐメッシュの、この QR コードだけのドメイン（#6021）。出し直すと変わる。
+      meshDomain: newPlayMeshDomain(),
       role: owner.role,
       classroomId,
       // 開くたびに、同じ生徒が座り続けているかを見るための写し。
@@ -9313,6 +9316,8 @@ async function handleCompletePlayShare(
       shareId,
       code: item.code,
       projectName: item.projectName,
+      // この項目ができる前に出した記録には無い（JSON に出ない）。
+      meshDomain: item.meshDomain,
       expiresAt: new Date(item.expiresAt as number).toISOString(),
     }),
   });
@@ -9400,7 +9405,7 @@ async function findOpenablePlayShare(pointerKey: string): Promise<Record<string,
 
 /**
  * POST /play/open・/play/start（QR）と /play/code/open・/play/code/start（合言葉）。参加もログインも要らない。
- * open は題と期限だけを返し、start（［はじめる］）は作品を受け取る URL も返す。
+ * open は題と期限だけを返し、start（［はじめる］）は作品を受け取る URL と、メッシュのドメインも返す。
  */
 async function handlePlay(
   by: 'id' | 'code', start: boolean, sourceIp: string, body: Record<string, unknown>,
@@ -9419,7 +9424,7 @@ async function handlePlay(
     new GetObjectCommand({ Bucket: SUBMISSIONS_BUCKET, Key: playShareObjectKey(share.shareId as string) }),
     { expiresIn: Math.min(PLAY_SHARE_DOWNLOAD_URL_SECONDS, remaining) },
   );
-  return { statusCode: 200, body: JSON.stringify({ ...opened, projectUrl }) };
+  return { statusCode: 200, body: JSON.stringify({ ...opened, projectUrl, meshDomain: share.meshDomain }) };
 }
 
 // --- Main handler ---

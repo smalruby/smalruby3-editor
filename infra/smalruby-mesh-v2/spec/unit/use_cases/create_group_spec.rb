@@ -54,6 +54,15 @@ RSpec.describe CreateGroupUseCase do
         )
       end
 
+      it "unlisted は、渡したときだけグループに付く" do
+        allow(repository).to receive(:find_group_by_host_and_domain).and_return(nil)
+        allow(repository).to receive(:save_group)
+        args = {name: "スマホ", host_id: "host-001", domain: "example.com"}
+
+        expect(use_case.execute(**args).unlisted).to eq(false)
+        expect(use_case.execute(**args, unlisted: true).unlisted).to eq(true)
+      end
+
       it "グループIDが自動生成される" do
         allow(repository).to receive(:find_group_by_host_and_domain)
           .and_return(nil)
