@@ -408,7 +408,7 @@ test('案作りが続けて止まったら、ふつうの設計と同じ枠で�
     s.state.designs[6] = { ...s.state.designs[6], draft: null, stalls: 3, stopped: { at: 1, reason: '理由' } };
     const it = item(6);
     assert.strictEqual(it.designAhead, undefined);
-    assert.deepStrictEqual([it.design.turn, it.design.again, it.design.canQuit, it.design.hostText !== ''], ['human', true, true, true]);
+    assert.deepStrictEqual([it.design.turn, it.design.again, it.design.canQuit, it.design.canHost], ['human', true, true, true]);
     const r = await io.askDesign(s.ctx, { issue: 6 });
     assert.deepStrictEqual([r.status, r.body.ahead], [200, true], '頼み直しても、相談中は案まで');
 });

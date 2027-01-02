@@ -12,6 +12,8 @@ const { isStale } = require('./design-back');
 
 const isOpen = (r) => Boolean(r) && r.turn !== 'done' && !r.rest;
 const isReady = (r) => r.turn === 'human' && Boolean(r.draft) && !r.stopped;
+/** ホストへの頼みだけのページか（design-host.js・#6139） */
+const isHostPage = (r) => Boolean(r.draft) && r.draft.kind === 'host';
 /** 人間と相談中か。検証と渡す段は人間を待たせないので数えず（D14）、ページが出ているあいだだけ数える */
 const isTalk = (r) => isOpen(r) && !r.ahead && (['story', 'criteria'].includes(r.stage) || isReady(r));
 
@@ -39,9 +41,9 @@ function tookBasis(rec) {
     return giving ? { ...rest, basis: giving } : rest;
 }
 
-/** 案を、人間に出す前に直すか（D17）。人間がもう見たもの（答えたことがある）は、渡す直前の照らし合わせで見る（D44） */
+/** 案を、人間に出す前に直すか（D17）。ホストへの頼みだけのページは、案ではないので直さない。人間がもう見たもの（案に答えたことがある）は、渡す直前の照らし合わせで見る（D44） */
 function outdated(rec, recs) {
-    return rec.stage === 'story' && (Boolean(rec.ahead) || !rec.answers.length) && !(rec.ahead && talksOf(recs, rec.epic).length) && freshOf(rec, recs).length > 0;
+    return rec.stage === 'story' && !isHostPage(rec) && (Boolean(rec.ahead) || rec.answers.every((a) => a.page && a.page.kind === 'host')) && !(rec.ahead && talksOf(recs, rec.epic).length) && freshOf(rec, recs).length > 0;
 }
 const recheckDue = (rec, recs) => isOpen(rec) && Boolean(rec.ahead) && isReady(rec) && outdated(rec, recs);
 
@@ -99,7 +101,7 @@ function aheadView(rec, o) {
     const wait = o.paused ? 'autopilot を再開すると自動で始まります。' : waitText(rec.epic, o) || 'AI の手が空くと、自動で始まります。';
     const note = stale ? 'AI が長く動いていません。止まっているかもしれません'
         : rec.stopped ? `AI がストーリーの案を作れませんでした。${rec.stopped.reason}`
-            : ready ? 'ストーリーの案ができています'
+            : ready ? isHostPage(rec) ? 'ホストに頼みたいことがあります' : 'ストーリーの案ができています'
                 : rec.seed ? `先の相談で決まったことに合わせて、AI がストーリーの案を${rec.startedAt ? '直しています' : `直します。${wait}`}`
                     : rec.startedAt ? 'AI が、ストーリーの案を作っています' : `ストーリーの案を頼んであります。${wait}`;
     const plan = askPlan(rec, { epic: rec.epic, recs: o.recs, stale });

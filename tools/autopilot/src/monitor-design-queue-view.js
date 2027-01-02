@@ -24,7 +24,7 @@ function designQueueRow(r, top) {
     + tipTitle('span', 'q:' + r.issue, { issue: r.issue, title: r.title, status: r.status, note: '' }, shortTitle(r.title)) + '</div>'
     + '<div class="dk-meta">' + ilink(r.issue, r.url) + (r.place ? '<span class="dk-now">' + esc(r.place) + '</span>' : '')
     // やめた・閉じられた設計の作りかけ（#6137）
-    + (r.kept ? '<span class="kind c-idle" data-testid="design-kept">作りかけあり（' + esc(r.kept.label) + '）</span>' : '')
+    + (r.kept ? '<span class="kind c-idle" data-testid="design-kept">作りかけあり（' + esc(r.kept.label) + '）</span>' + (r.kept.hostBack ? '<span class="kind c-human">ホストの結果が届いています</span>' : '') : '')
     + (r.ahead ? '<span class="kind ' + (r.ahead.state === 'ready' ? 'c-done' : 'c-ai') + '" data-testid="design-ahead" data-state="' + r.ahead.state + '">' + esc(r.ahead.note) + '</span>' : '')
     // 押せないわけ。全部の行に同じもの（slot）は、並びの上に 1 回だけ出す
     + (ask && ask.why && ask.code !== 'slot' ? '<span class="small" data-testid="design-ask-why">' + esc(ask.why) + '</span>' : '')

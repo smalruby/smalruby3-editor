@@ -45,6 +45,8 @@ const MONITOR_OPERATIONS = [
     { op: 'design/answer', label: '相談の答えを送る', background: false },
     { op: 'design/back', label: '設計を前の答えまで戻す', background: false },
     { op: 'design/quit', label: '設計をやめる', background: false },
+    { op: 'design/withdraw', label: 'ホストへの頼みを取り下げる', background: false },
+    { op: 'design/host', label: '設計の続きをホストに頼む', background: false },
     { op: 'design/seen', label: '設計中に閉じられた知らせを消す', background: false },
     { op: 'design-order/sync', label: '設計の順番を読み直す', background: false },
     { op: 'tick', label: 'tick を走らせる', background: true },

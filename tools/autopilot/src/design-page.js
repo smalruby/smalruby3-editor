@@ -12,9 +12,10 @@
  */
 const { escapeHtml } = require('./frame-page');
 const { embedTemplateData } = require('./current-status');
+const { hostAsksHtml, hostsForPage } = require('./design-host');
 const { designRows, designLacks, answerNext, mergeDesignPatch } = require('./design-answer');
 
-const TITLES = { story: 'ストーリー', criteria: '見本と受け入れ基準', changes: '検証で変わる所', failed: '検証に合格しませんでした', private: '公開しないことかもしれない言葉' };
+const TITLES = { story: 'ストーリー', criteria: '見本と受け入れ基準', changes: '検証で変わる所', failed: '検証に合格しませんでした', private: '公開しないことかもしれない言葉', host: 'ホストの手が要ります' };
 const DATA_TOKEN = '__DESIGN_PAGE_DATA__';
 
 // 色の値は monitor.js のトークンと同じ（design-page.test.js が見張る）
@@ -52,6 +53,14 @@ textarea { display: block; width: 100%; min-height: 64px; margin-top: 8px; paddi
 label.opt { display: flex; gap: 8px; align-items: center; min-height: 40px; cursor: pointer; }
 .opt input { width: 18px; height: 18px; flex: none; margin: 0; accent-color: var(--ap-act-check); }
 .rec { border-radius: 999px; padding: 0 8px; font-size: 12px; font-weight: 700; color: var(--ap-human); background: var(--ap-human-wash); white-space: nowrap; }
+#hosts h2 { font-size: 14px; margin: 12px 0 2px; }
+.ask { border-top: 1px solid var(--ap-line); margin-top: 8px; padding: 10px 0 4px; }
+.ask strong { display: block; font-weight: 600; }
+.ask .id { color: var(--ap-muted); font-weight: 400; margin-right: 6px; }
+.ask .st { font-size: 13px; font-weight: 700; margin-top: 6px; color: var(--ap-human); }
+.ask[data-state="refused"] .st { color: var(--ap-stop); }
+.ask[data-state="waiting"] .st, .ask[data-state="withdrawn"] .st { color: var(--ap-muted); }
+.res { white-space: pre-wrap; margin-top: 4px; padding: 8px 10px; border: 1px solid var(--ap-line-strong); border-radius: 6px; background: var(--ap-surface); max-height: 320px; overflow: auto; }
 .free { display: block; font-weight: 700; margin-top: 12px; }
 .free textarea { font-weight: 400; }
 .act { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
@@ -65,9 +74,11 @@ label.opt { display: flex; gap: 8px; align-items: center; min-height: 40px; curs
 /** ページのスクリプト。モニターとは postMessage だけで話す */
 const SCRIPT = String.raw`
 const DATA = ${DATA_TOKEN};
-${[designRows, designLacks, answerNext, mergeDesignPatch].map((f) => f.toString()).join('\n')}
+const escapeHtml = ${escapeHtml.toString()};
+${[designRows, designLacks, answerNext, mergeDesignPatch, hostAsksHtml].map((f) => f.toString()).join('\n')}
 const page = DATA.page;
 let form = DATA.form;
+let hosts = DATA.hosts;
 let sending = false;
 let sent = false;
 const el = (id) => document.getElementById(id);
@@ -92,7 +103,7 @@ function paint() {
   all('input[name="next"]').forEach((i) => { i.checked = i.value === form.next; });
   // 言葉だけを書いたときだけ、どちらにするかを選べる（D34）。合意にしてみて、どちらに進むかで見分ける
   el('next').hidden = !(form.free.trim() && answerNext(page, Object.assign({}, form, { next: 'agree' })) === 'agree');
-  const lacks = designLacks(page, form);
+  const lacks = designLacks(page, form, hosts);
   el('why').textContent = sent ? '' : lacks.join(' ');
   el('send').disabled = sending || sent || lacks.length > 0;
 }
@@ -115,12 +126,25 @@ all('textarea[data-other]').forEach((t) => { t.oninput = () => change({ choices:
 el('free').oninput = (e) => change({ free: e.target.value });
 all('input[name="next"]').forEach((i) => { i.onchange = () => change({ next: i.value }); });
 el('send').onclick = () => {
-  if (sending || sent || designLacks(page, form).length) return;
+  if (sending || sent || designLacks(page, form, hosts).length) return;
   sending = true;
   say('送っています…');
   paint();
-  tell({ type: 'design:send', seen: { rows: form.rows, choices: form.choices, free: form.free, next: form.next } });
+  tell({ type: 'design:send', hosts: hosts.map((h) => ({ n: h.n, state: h.state })), seen: { rows: form.rows, choices: form.choices, free: form.free, next: form.next } });
 };
+// ホストへの頼み。案内はモニターの側で開く（このページから送れるのは答えだけ）
+el('hosts').addEventListener('click', (e) => { const b = e.target.closest('[data-host]'); if (b) tell({ type: 'design:host', n: Number(b.dataset.host) }); });
+// 結果が戻ったら、ここだけを描き直す。書いている途中の言葉とカーソルは、そのまま
+function showHosts(next) {
+  if (JSON.stringify(next) === JSON.stringify(hosts)) return;
+  const was = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.host : null;
+  const back = next.some((h) => ['done', 'refused'].includes(h.state) && !hosts.some((x) => x.n === h.n && x.state === h.state));
+  hosts = next;
+  el('hosts').innerHTML = hostAsksHtml(hosts, escapeHtml, page.kind === 'host');
+  const b = was && document.querySelector('[data-host="' + was + '"]');
+  if (b) b.focus();
+  if (back) say('ホストの結果が戻りました。「ホストに頼むこと」を見てください');
+}
 // 枠の中を押したあとは、キーがモニターに届かない。広げた見本を Esc で戻せるように知らせる（変換をやめる Esc は除く）
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.isComposing) tell({ type: 'design:narrow' }); });
 window.addEventListener('message', (e) => {
@@ -129,6 +153,7 @@ window.addEventListener('message', (e) => {
   const m = e.data;
   if (m.type === 'monitor:form') form = m.form;
   else if (m.type === 'monitor:pending') form = mergeDesignPatch(form, m.patch);
+  else if (m.type === 'monitor:hosts') showHosts(m.hosts);
   else if (m.type === 'monitor:saved') say(m.ok ? '書きかけを保存しました' : m.message, !m.ok);
   else if (m.type === 'monitor:sent') {
     sending = false;
@@ -151,10 +176,11 @@ function textHtml(s, repo) {
 
 /**
  * 相談のページを作る。
- * @param {{page:object, form:object, theme?:string, repo:string, epic?:{issue:number, title:string}}} o epic は、ページが 2 つ出ているときに、どちらに答えているかを見せるため（D33）。page は検査を通った案（design.js の designDraftProblems）、form はいまの書きかけ
+ * @param {{page:object, form:object, hosts?:object[], theme?:string, repo:string, epic?:{issue:number, title:string}}} o epic は、ページが 2 つ出ているときに、どちらに答えているかを見せるため（D33）。page は検査を通った案（design.js の designDraftProblems）、form はいまの書きかけ、hosts はホストへの頼み
  * @returns {string} HTML
  */
-function renderDesignPage({ page, form, theme, repo, epic }) {
+function renderDesignPage({ page, form, hosts, theme, repo, epic }) {
+    const asks = hostsForPage(hosts);
     const t = (s) => textHtml(s, repo);
     const title = (x) => `<strong id="t-${x.id}"><span class="id">${x.id}</span>${t(x.text)}</strong>`;
     const earlier = (x) => `<p class="small">前の決め: ${t(x.earlier)}</p>`;
@@ -179,11 +205,12 @@ function renderDesignPage({ page, form, theme, repo, epic }) {
         + q.options.map((o, i) => option(q, i, `${t(o)}${i === q.recommend ? ' <span class="rec">おすすめ</span>' : ''}`)).join('')
         + option(q, 'other', 'どれでもない（言葉で書く）')
         + `<textarea data-other="${q.id}" aria-label="${q.id} は、どうしたいか" placeholder="どうしたいか" hidden></textarea></fieldset>`;
-    const body = `${epic ? `<p class="small" data-testid="design-page-epic">#${epic.issue} ${escapeHtml(epic.title || '')}</p>` : ''}<h1>${TITLES[page.kind || page.stage]}（相談のページ）</h1>${page.kind === 'failed' ? '' : `<p class="small">${page.kind === 'private' ? '言葉ごとに選んでください。' : '違うものだけ押し、言葉で足してください。'}</p>`}<p class="sum">${t(page.summary)}</p>`
+    const body = `${epic ? `<p class="small" data-testid="design-page-epic">#${epic.issue} ${escapeHtml(epic.title || '')}</p>` : ''}<h1>${TITLES[page.kind || page.stage]}（相談のページ）</h1>${page.kind === 'failed' || page.kind === 'host' ? '' : `<p class="small">${page.kind === 'private' ? '言葉ごとに選んでください。' : '違うものだけ押し、言葉で足してください。'}</p>`}<p class="sum">${t(page.summary)}</p>`
         + (page.failed ? `<ul class="fails">${page.failed.map((f) => `<li>${t(f)}</li>`).join('')}</ul>` : '')
         + (page.noSample && !(page.samples || []).length ? `<p class="small sum">見本は無し: ${t(page.noSample)}</p>` : '')
         + (page.samples || []).map(sample).join('') + page.items.map((x) => row(x, detail(x))).join('') + (page.decided || []).map((x) => row(x, `<p class="small">AI が決めたこと</p>${earlier(x)}`)).join('')
         + (page.questions || []).map(question).join('')
+        + `<section id="hosts" data-testid="design-page-hosts">${hostAsksHtml(asks, escapeHtml, page.kind === 'host')}</section>`
         + '<label class="free">ほかに伝えたいこと<textarea id="free" data-testid="design-free"></textarea></label>'
         + '<fieldset class="it" id="next" data-testid="design-next" hidden><legend class="small">「違う」は無く、言葉だけがあります。どちらにしますか</legend>'
         + '<label class="opt"><input type="radio" name="next" value="again"><span>この段でもう一度見る</span></label>'
@@ -193,7 +220,7 @@ function renderDesignPage({ page, form, theme, repo, epic }) {
         + '<p class="small" id="say" role="status" data-testid="design-say"></p>';
     // 判断に要るものだけを渡す（文と見本は、上の HTML にある）
     const ids = (list) => (list || []).map((x) => ({ id: x.id }));
-    const data = { page: { kind: page.kind, samples: ids(page.samples), items: ids(page.items), decided: ids(page.decided), questions: (page.questions || []).map((q) => ({ id: q.id, options: q.options.map(() => '') })) }, form };
+    const data = { page: { kind: page.kind, samples: ids(page.samples), items: ids(page.items), decided: ids(page.decided), questions: (page.questions || []).map((q) => ({ id: q.id, options: q.options.map(() => '') })) }, form, hosts: asks };
     return `<!doctype html><html lang="ja"${['light', 'dark'].includes(theme) ? ` data-theme="${theme}"` : ''}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">`
         + `<title>相談のページ</title><style>${CSS}</style></head><body>${body}<script>${embedTemplateData(SCRIPT, DATA_TOKEN, data)}</script></body></html>`;
 }

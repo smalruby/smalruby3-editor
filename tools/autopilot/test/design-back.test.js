@@ -136,11 +136,10 @@ test('止まった回数は、起動し直しても残る。3 回続けて止ま
         rec = step(fx.start(rec), { type: 'stall', staleMs: 10 }).rec;
         assert.strictEqual(rec.stalls, i);
         assert.ok(!step(rec, { type: 'stall', staleMs: 10 }).ok, '同じ止まりを 2 度数えない');
-        assert.strictEqual(Boolean(view(rec, { staleMs: 10 }).hostText), i === 3, String(i));
+        assert.strictEqual(view(rec, { staleMs: 10 }).canHost, i === 3, String(i));
         if (i === 1) { rec = step(rec, { type: 'restart' }).rec; assert.deepStrictEqual([rec.turn, rec.startedAt, rec.stalls], ['ai', null, 1]); }
         else if (i < 3) rec = step(rec, { type: 'ask', epic: 5, stale: true }).rec;
     }
-    assert.match(view(rec, { staleMs: 10 }).hostText, /#5[\s\S]*ストーリー/);
     const alive = step(rec, { type: 'beat', run: rec.run }).rec;
     assert.strictEqual(alive.stalls, 2, '動いていたと分かったら、数えたことを取り消す');
 });

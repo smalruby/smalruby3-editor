@@ -8,6 +8,7 @@
  * I/O・時計を持ち込まない。検証のファイルを戻すのは design-verify-io.js。
  */
 const { emptyForm, sentForm, formWords, answerLines } = require('./design-answer');
+const { unseeHosts } = require('./design-host');
 const { newVerify } = require('./design-verify');
 const { newHandoff, isHandoff } = require('./design-handoff');
 
@@ -56,6 +57,7 @@ function backStep(rec, ev) {
         undone: [...(rec.undone || []), ...rec.answers.slice(at), ...unsent].map((x) => (x.undoneAt ? x : { ...x, undoneAt: ev.at })),
         // 「合意して、次へ」は、言葉だけの答えで人間が選んだときだけ戻す（D34）
         form: { ...emptyForm(run), ...a.form, run, rev: 1, next: a.form.free.trim() && a.next === 'agree' ? 'agree' : 'again' },
+        ...unseeHosts(rec, a.run),
         ...(a.was || {}),
         ...(a.stage === 'verify' && !(a.was && a.was.verify) ? { verify: newVerify() } : {}),
         ...(a.stage === 'handoff' && !(a.was && a.was.handoff) ? { handoff: newHandoff() } : {}),
@@ -113,11 +115,13 @@ function historyView(rec, stages, canBack) {
     return [...rec.answers.map((a) => row(a, false)), ...(rec.undone || []).map((a) => row(a, true))].sort((a, b) => a.run - b.run);
 }
 
-/** ホストの Claude に貼る文。ホストからは記録が見えないので、ここまでの答えを入れる（D19） */
-function hostText(rec, stages) {
+/** ［ホストで続ける］の頼み（D19・D45）。ホストからは記録が見えないので、ここまでの答えを入れる */
+function continueAsk(rec, stages) {
+    const label = labelOf(stages, rec.stage);
     const said = rec.answers.map((a) => `- ${labelOf(stages, a.stage)}: ${answerLines(a).join(' / ')}`);
-    return [`EPIC #${rec.epic}「${rec.title}」の設計を、/epic-design の手順で引き継いでください。コンテナの AI が「${labelOf(stages, rec.stage)}」で続けて止まりました。`,
-        ...(said.length ? ['ここまでの人間の答え:', ...said] : [])].join('\n');
+    return { kind: 'continue', what: `#${rec.epic} の設計の「${label}」の続きを、人間と相談して決める`, why: `コンテナの AI が「${label}」で続けて止まった`,
+        check: '人間が合意した中身が、結果に全部書いてある。コンテナの AI は、それだけを読んで続きを進める',
+        detail: [`EPIC #${rec.epic}「${rec.title}」。いまの段は「${label}」。設計の進め方は .claude/skills/epic-design/SKILL.md。`, ...(said.length ? ['ここまでの人間の答え:', ...said] : [])].join('\n') };
 }
 
-module.exports = { HOST_AFTER_STALLS, CLOSED_KEEP_MS, isWriting, lockedWhy, pageOfRun, wasOf, backStep, quitStep, closedStep, resumeStep, askAgain, isStale, stallStep, historyView, hostText };
+module.exports = { HOST_AFTER_STALLS, CLOSED_KEEP_MS, isWriting, lockedWhy, pageOfRun, wasOf, backStep, quitStep, closedStep, resumeStep, askAgain, isStale, stallStep, historyView, continueAsk };

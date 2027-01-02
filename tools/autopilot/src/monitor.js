@@ -3109,7 +3109,7 @@ document.addEventListener('click', (ev) => {
   if (act === 'design-back-cancel') { askDesignBack(null); return; }
   if (act === 'design-quit' || act === 'design-later') { quitDesign(issue, act === 'design-later', t); return; }
   if (act === 'design-seen') { seenDesign(issue, t); return; }
-  if (act === 'design-host-copy') { copyDesignHost(issue); return; }
+  if (act === 'design-host-continue') { continueDesignOnHost(issue, t); return; }
   if (act === 'design-open') { openDesign(issue); return; }
   if (act === 'design-wide') { toggleDesignWide(t); return; }
   if (act === 'desk-undated') {

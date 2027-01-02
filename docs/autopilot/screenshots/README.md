@@ -26,6 +26,10 @@ autopilot モニタ（`tools/autopilot/src/monitor.js` の Web UI）の動作イ
 | `monitor-design-done-compare.png` | 合意した絵（左）と実装した枠（右）（#6136） |
 | `monitor-design-private-light.png` / `monitor-design-private-dark.png` / `monitor-design-private-phone.png` | 公開しないことかもしれない言葉を聞くページ（#6136） |
 | `monitor-design-retry.png` | GitHub に 1・2・3 回書けなかったときの枠（#6136） |
+| `monitor-design-host-light.png` / `monitor-design-host-dark.png` / `monitor-design-host-phone.png` | 相談のページの「ホストに頼むこと」（1470×830・スマホの幅）（#6139） |
+| `monitor-design-host-guide-light.png` / `monitor-design-host-guide-dark.png` / `monitor-design-host-guide-phone.png` | そこから開いた手順の案内（#6139） |
+| `monitor-design-host-states.png` | 結果と断りが戻った・頼みだけのページ・取り下げた・ホストで続ける（#6139） |
+| `monitor-design-host-compare.png` | 合意した絵（左）と実装した枠（右）（#6139） |
 | `monitor-design-queue-compare.png` | 合意した絵（上）と実装した欄（下）（#6124） |
 | `monitor-design-ahead-ask.png` / `monitor-design-ahead-light.png` / `monitor-design-ahead-dark.png` / `monitor-design-ahead-phone.png` | 相談中の並び（［ストーリーの案まで頼む］）と、案ができたとき（1470×830・スマホの幅）（#6141） |
 | `monitor-design-ahead-turn.png` / `monitor-design-both.png` | 相談が終わって人間の番に出たとき / 相談のページが 2 つあるとき（#6141） |
