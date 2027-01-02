@@ -1120,7 +1120,7 @@ function planLearningsReviewOutcome(rec, run, ctx) {
             round === 1 ? `学びの見直しのページを作った: ${url}` : `学びの見直しのページを直した（${round} 回目・前の答えとコメントは残してある）: ${url}`,
             '',
             'ページで学びごとに「採る・直して採る・考え直して・捨てる」を選び、「答えを送る」を押してから、モニターの「📨 答えを送った」を押してください。',
-            r.summary ? `\n${String(r.summary).slice(0, 600)}` : '',
+            r.summary ? `\n${escapeMarkers(String(r.summary).slice(0, 600))}` : '',
         ].join('\n');
         return { rec: { ...base, stage: 'waiting', url, round, lastError: null }, action: 'comment', comment };
     }

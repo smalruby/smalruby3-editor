@@ -13,7 +13,7 @@ const { renderDeferredComment, applyDeferrals } = require('../src/deferral');
 const { recheckOutcomePlan, planRecheckPark } = require('../src/recheck');
 const { topicSyncHitlBody } = require('../src/epic-merge');
 const { writeTurnMark } = require('../src/epic-turn-http');
-const { learningsReviewIssueBody } = require('../src/learnings');
+const { learningsReviewIssueBody, planLearningsReviewOutcome } = require('../src/learnings');
 
 const bot = { login: 'smalruby3-editor-bot[bot]', type: 'Bot' };
 const say = (body, i = 0) => ({ id: i + 1, body, user: bot });
@@ -110,6 +110,8 @@ test('AI の文を載せるほかのコメント: 中の目印で、届いた答
         取りこみの失敗: [topicSyncHitlBody({ topic: 't', base: 'develop', syncPr: 3, fixNotes: [w] }, w, 'ci'), 1],
         競合を解けなかった: [p.resolveConflictFailureBody('origin/develop', [], w), 0],
         追いつけなかった: [p.baseFollowConflictBody('s', 7, 'origin/develop', w), 0],
+        学びの見直しの知らせ: [planLearningsReviewOutcome({ ids: [], round: 1 }, { ok: true, result: { signal: 'done', next: 'drafted', artifactUrl: 'https://a', summary: w } },
+            { mode: 'draft', now: 0, isArtifactUrl: () => true }).comment, 1],
         レビューのまとめ: [p.renderReviewFindingsComment({ round: 1, findings: [{ category: 'Must', text: w, handling: `修正済み（abc）${w}` }] }), 1],
     };
     for (const [name, [body, n]] of Object.entries(BODIES)) {
