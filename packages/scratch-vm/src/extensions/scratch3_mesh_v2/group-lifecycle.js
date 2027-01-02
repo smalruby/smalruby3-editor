@@ -169,6 +169,8 @@ const GroupLifecycleMixin = {
 
             this.costTracking.mutationCount++;
             this.lastFetchTime = new Date().toISOString();
+            // サーバーの記録は秒の単位なので、ミリ秒まで付けると、同じ 1 秒のうちの合図（ホストが抜けた）を読めない
+            if (oneTime) this.lastFetchTime = this.lastFetchTime.slice(0, 19);
             // issue #556: orderKey の連番をリセット
             this.eventSequence = 0;
             // 新しいグループでは履歴を始めからにする (#1844)

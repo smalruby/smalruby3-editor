@@ -298,6 +298,16 @@ test('ポーリングでは、解散の前に合図を書き、入った側は�
     await checkRestored(t, w);
 });
 
+test('ポーリングでは、入ったのと同じ 1 秒のうちにホストが抜けても、合図を読める', async (t) => {
+    const w = setUp(t, { polling: true });
+    w.addGroup({ hostId: 'host' });
+    await w.blocks.joinOneTimeGroup(ONE_TIME_DOMAIN);
+    await w.service.pollEvents();
+    const [{ since }] = w.of('PollGroupData');
+    // サーバーは、秒の単位の時刻で並べたキーが since より大きいものだけを返す
+    t.ok(`EVENT#${since.slice(0, 19)}+00:00#` > `EVENT#${since}`, since);
+});
+
 test('合図を書けなくても、解散する。WebSocket とふつうの接続では合図を書かない', async (t) => {
     const w = setUp(t, { polling: true });
     w.server.answers.RecordEventsByNode = () => Promise.reject(new Error('boom'));
