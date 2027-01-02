@@ -710,6 +710,23 @@
         padding-bottom: 0.375rem;
     }
 
+    /* 点の付く問題は、表と問いを一緒に出すので、もう少し詰める。ほかのコースの見た目は変えない */
+    .panel[data-scored='true'] {
+        padding-top: 0.25rem;
+        padding-bottom: 0.25rem;
+    }
+
+    /* 上の余白と同じだけ上げる。多く上げると、送ったときに、問の切りかえの上が切れる */
+    .practice-bar {
+        top: -0.25rem;
+    }
+
+    /* 字の高さが少しちがうパソコンでも送らずに済むように、いちばん長い問でも数 px 余らせる */
+    .panel[data-scored='true'] .table-area,
+    .panel[data-scored='true'] .question {
+        margin-bottom: $space-small;
+    }
+
     .table th,
     .table td {
         height: 1.625rem;

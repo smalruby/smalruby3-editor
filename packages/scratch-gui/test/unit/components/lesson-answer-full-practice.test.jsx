@@ -8,6 +8,7 @@ import LessonAnswer from '../../../src/components/lesson-answer/lesson-answer.js
 import { earlierAnswers } from '../../../src/lib/lessons/answer-problems/earlier-answers';
 import { FULL_PRACTICE } from '../../../src/lib/lessons/answer-problems/full-practice';
 import { publishLessonProgram, setLessonRunner } from '../../../src/lib/lessons/answer-problems/lesson-program';
+import { TRACE_TABLE } from '../../../src/lib/lessons/answer-problems/trace-table';
 import { ja } from '../../../src/lib/lessons/lessons.locale';
 import LessonProgramStub from '../../helpers/lesson-program-stub.jsx';
 import '../../helpers/performance-marks';
@@ -85,6 +86,15 @@ describe('a table and a question, with no program (問 1)', () => {
         expect(id('program').querySelector('[data-marked="true"]')).toBeNull();
         expect(id('run')).toHaveAttribute('aria-disabled', 'true');
         expect(id('run')).toHaveAttribute('title', 'この問には、動かすプログラムがありません');
+    });
+
+    // 低い画面で余白を詰めるのは、点の付く問題だけ（lesson-answer.css）。公開したコースの見た目は変えない
+    test('only the problems with points are packed on a low screen', async () => {
+        const { unmount } = await open(<Harness step={TABLE} />);
+        expect(id('panel')).toHaveAttribute('data-scored', 'true');
+        unmount();
+        await open(<Harness step={TRACE_TABLE.lessons[0].steps[0]} />);
+        expect(id('panel')).toHaveAttribute('data-scored', 'false');
     });
 
     test('the empty fields are told by their marks', async () => {
