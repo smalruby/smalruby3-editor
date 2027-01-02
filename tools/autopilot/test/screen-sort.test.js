@@ -179,6 +179,21 @@ test('セッションの AI の頼み方の表だけで、前と後をどこで�
     assert.match(section, /preview-status --pr <PR>/);
 });
 
+test('リリース確認の手順書は、比べる相手を develop のプレビューにする（本番はコンテナから開けない・#6194）', () => {
+    const read = (f) => fs.readFileSync(path.join(ROOT, 'tools/autopilot/prompts', f), 'utf8');
+    const lineOf = (text, key) => text.split(/\n *- /).find((l) => l.includes(key));
+    const collect = read('parts/release-check-collect.md');
+    for (const [text, key] of [
+        [collect, '「公開したコースが、授業の途中の先生と生徒に'],
+        [collect, '「生徒が見る画面・操作と、年度始めの設定が変わっていない」'],
+        [read('autopilot-release-check.md'), '前からあるかは、'],
+    ]) {
+        const item = lineOf(text, key);
+        assert.match(item, /develop のプレビュー/, key);
+        assert.doesNotMatch(item, /本番(の版|か)/, key);
+    }
+});
+
 // ---- 画面を撮る段へ移す（#6118） ----
 const { planShot, renderSortComment: renderSort, latestSort: readSort } = require('../src/screen-sort');
 const REVIEWED = [{ field: 'Status', value: 'Review' }, { field: 'AI Status', value: null }];
