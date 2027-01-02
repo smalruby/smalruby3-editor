@@ -177,7 +177,7 @@ function approveSig(d, issue) {
   const it = ((d && d.items) || []).find((x) => x && x.issue === issue) || null;
   const run = ((d && d.running) || []).find((r) => r.issue === issue);
   const turn = answerTurn(it, { running: run ? run.phase : null, finished: ((d && d.finished) || []).find((f) => f.issue === issue) || null });
-  const pr = it && it.releaseMerge ? (it.prs || []).find((p) => p && p.number === it.releaseMerge.pr) || {} : {};
+  const pr = it && it.releaseMerge ? [it.topicPr].concat(it.prs || []).find((p) => p && p.number === it.releaseMerge.pr) || {} : {};
   return JSON.stringify([turn.key, it && it.releaseMerge ? [it.releaseMerge.head, pr.head, pr.state] : null, pr.mergeable || null]);
 }
 // 「認める」・案を考えている・マージのあとは、画面ごと作り直す（案・書きかけ・3 つの文が変わる）。板の様子が変わったときに 1 回だけ

@@ -25,7 +25,8 @@ const { approveOf } = require('./release-approve');
 const { turnFor, openDraft, draftOf } = require('./release-draft-io');
 const { talkOf } = require('./release-reply');
 const { MARK_RULES } = require('./release-marks');
-const { reviewOf, topicPrOf } = require('./release-review-http');
+const { reviewOf } = require('./release-review-http');
+const { topicPrOf } = require('./release-version');
 const { versionOf, settleVersion, closeForRecheck } = require('./release-version-io');
 const { shotsRoot, listShots, readShot, readAgreed, sweepShots } = require('./release-shots-io');
 
@@ -68,7 +69,7 @@ async function releaseViewOnce(ctx, q, deps = {}) {
     }
     if (!item) return notice(404, `#${issue} は、モニターの一覧にありません。`);
     const io = { readToken: project.readToken, listIssueComments: project.listIssueComments, getIssueMeta: project.getIssueMeta, getPrInfo: project.getPrInfo, ...deps };
-    const pr = topicPrOf(item);
+    const pr = (topicPrOf(item) || {}).number || null;
     let comments;
     let meta;
     let head;

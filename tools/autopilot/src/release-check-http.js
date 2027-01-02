@@ -727,6 +727,19 @@ function rememberEpicTopicPr(state, epic, pr, topic, log = () => {}, deps = {}) 
     return true;
 }
 
+/** 板といっしょに読む topic → develop の PR の番号（#6142）。全部 OK でマージを待っていれば、確かめた PR を見る。分からなければ null */
+function topicPrNumber(state, it) {
+    const merge = it.aiStatus === 'Release Check' && it.hitlLabel ? state.releaseMerges && state.releaseMerges[it.issue] : null;
+    const { pr } = merge || (state.epicTopicPrs && state.epicTopicPrs[it.issue]) || {};
+    return Number.isInteger(pr) && pr > 0 ? pr : null;
+}
+
+/** 板の行に載せる topic → develop の PR。読めなかった・番号が変わったばかりなら、番号だけを持つ（state は null） */
+function topicPrRow(number, read) {
+    if (!number) return null;
+    return read && read.number === number ? read : { number, state: null };
+}
+
 /** 覚えた topic → develop の PR を忘れる（EPIC を閉じたあと） */
 function forgetEpicTopicPr(state, epic, deps = {}) {
     if (!state.epicTopicPrs || !state.epicTopicPrs[epic]) return;
@@ -1036,6 +1049,6 @@ module.exports = {
     applyReleaseCheckEntries, releaseCheckViewOnce, releaseReviewOnce, releaseAiRedoOnce, handleReleaseCheckHttp, rememberPreview,
     releasePagesPath, loadReleasePages, saveReleasePages, releasePageTemplateDir, releasePageEnv, rememberReleasePage,
     postReleasePageAnswer, releaseMergeCheckOnce, applyReleaseMergedEpics, finishEpicMerge, releaseMergesPath, loadReleaseMerges,
-    epicTopicPrsPath, loadEpicTopicPrs, rememberEpicTopicPr, forgetEpicTopicPr,
+    epicTopicPrsPath, loadEpicTopicPrs, rememberEpicTopicPr, forgetEpicTopicPr, topicPrNumber, topicPrRow,
     saveReleaseMerges, rememberReleaseMerge, setReleaseMerge, readyReleasePr, forgetReleaseMerge, loadReleasePlans, releaseMergeOf, releaseCloseOnce, epicCloseOfferOf,
 };

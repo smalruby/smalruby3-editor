@@ -203,7 +203,26 @@ function recheckComment(p) {
         '', '済むまで、答える所は閉じています。書きかけの印と言葉は残っています。'].join('\n');
 }
 
+/**
+ * 板の行から、確認の版を見る PR（topic → develop）を選ぶ（#6142）。EPIC を閉じない PR なので `prs` には出ず、daemon が覚えた番号で読んだ
+ * `topicPr` を先に見る。マージされずに閉じたものは使わない。
+ * @param {object} item 板の行
+ * @returns {{number:number, state?:(string|null), head?:string}|null} 分からなければ null
+ */
+function topicPrOf(item) {
+    const own = item.topicPr;
+    if (own && own.state !== 'CLOSED') return own;
+    return (item.prs || []).find((p) => p && p.state === 'OPEN') || (item.releaseMerge && item.releaseMerge.pr ? { number: item.releaseMerge.pr } : null);
+}
+
+/** 板で読めた、いまの版（開いている PR の先頭の commit）。分からなければ null */
+function boardHead(item) {
+    const pr = topicPrOf(item);
+    return (pr && pr.state === 'OPEN' && pr.head) || null;
+}
+
 module.exports = {
+    topicPrOf, boardHead,
     shortVersion, sameVersion, filePatterns, matchesFile, isQuietFile, splitChange, patchLines, touchedPoints, pointsWithoutFiles,
     recheckMarker, recheckedMarker, pendingRecheck, recheckComment, priorAnswers, versionsOf, carryPlan, changeText,
 };

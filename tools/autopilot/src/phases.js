@@ -3167,19 +3167,24 @@ function normalizeBoardEnrichment(node) {
             completed: summary.completed || 0,
             percent: summary.percentCompleted || 0,
         },
-        prs: nodes.filter(Boolean).map((n) => ({
-            number: n.number,
-            state: n.state,
-            isDraft: Boolean(n.isDraft),
-            // GitHub が判定するコンフリクト有無（MERGEABLE / CONFLICTING / UNKNOWN・#1348）。
-            // 初回は非同期計算中の UNKNOWN になりうる（次の再取得で確定する）。
-            mergeable: n.mergeable || null,
-            // head / base のブランチ（#3179。EPIC の topic があるかを作業机の一文で見分ける・探す欄で PR のブランチを引く）
-            branch: n.headRefName || null,
-            base: n.baseRefName || null,
-            // 先頭の commit（#6078。人間の確認のあいだに版が変わったかを、追加の読み取りなしで見る）
-            ...(n.headRefOid ? { head: n.headRefOid } : {}),
-        })),
+        prs: nodes.filter(Boolean).map(normalizeBoardPr),
+    };
+}
+
+/** 板に載せる PR 1 つ（連携 PR と、topic → develop の PR・#6142） */
+function normalizeBoardPr(n) {
+    return {
+        number: n.number,
+        state: n.state,
+        isDraft: Boolean(n.isDraft),
+        // GitHub が判定するコンフリクト有無（MERGEABLE / CONFLICTING / UNKNOWN・#1348）。
+        // 初回は非同期計算中の UNKNOWN になりうる（次の再取得で確定する）。
+        mergeable: n.mergeable || null,
+        // head / base のブランチ（#3179。EPIC の topic があるかを作業机の一文で見分ける・探す欄で PR のブランチを引く）
+        branch: n.headRefName || null,
+        base: n.baseRefName || null,
+        // 先頭の commit（#6078。人間の確認のあいだに版が変わったかを、追加の読み取りなしで見る）
+        ...(n.headRefOid ? { head: n.headRefOid } : {}),
     };
 }
 
@@ -6616,7 +6621,7 @@ module.exports = {
     READY_STATUSES,
     selectPrSyncCandidates,
     selectBoardItems,
-    normalizeBoardEnrichment,
+    normalizeBoardEnrichment, normalizeBoardPr,
     selectHitlActivityTargets,
     normalizeHitlTimeline, normalizeHitlUnlabels,
     hitlAnsweredAfter,
