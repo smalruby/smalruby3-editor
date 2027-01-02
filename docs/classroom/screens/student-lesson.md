@@ -2,7 +2,7 @@
 
 レッスンを紐付けた課題で、生徒の画面に足すもの。レッスンの側の決まり（入口・必須・完了の条件・課題の帯・課題クリア・本人の確認・進み具合の送り方・GA）は [`docs/lessons/design.md`](../../lessons/design.md) の「段 2: クラスの課題とレッスン」が正。ここには、クラス管理の画面を書く。
 
-- **部品**: `student-assignment-goal.jsx`・`student-status-view.jsx`（`packages/scratch-gui/src/components/classroom-modal/`）。レッスン表と課題の帯は `docs/lessons/README.md`
+- **部品**: `student-assignment-goal.jsx`・`student-status-view.jsx`（`packages/scratch-gui/src/components/classroom-modal/`）。レッスン表は `docs/lessons/lesson-table.md`、課題の帯は `docs/lessons/lesson-mode.md`
 - **画像の撮り直し**: `DOCS_SHOTS=1 node tools/playwright-verify/verify-classroom-viewport.mjs`（「課題クリア！」の 0322 だけは、撮るスクリプトが無い）
 - **先生の側**: [レッスン欄](teacher-lesson-settings.md)
 
@@ -43,7 +43,7 @@
 - 課題のコースにじゅんびチェックがあるとき（チャットをつくろう）は、課題だけのレッスン表の最後に「**おさらい（課題の外）**」を
   出す（じゅんびチェックと、その「おすすめ」のチャレンジだけ）。開くと、チャレンジの中の帯のかわりに「おさらい中 — 課題の数には
   入らない」と［課題にもどる］を出す。課題の数・課題クリアには入らない。先生が止める設定は無い。詳しくは
-  [`docs/lessons/README.md` の「課題の「おさらい（課題の外）」」](../../lessons/README.md#課題のおさらい課題の外)。
+  [`docs/lessons/quizzes.md` の「課題の「おさらい（課題の外）」」](../../lessons/quizzes.md#課題のおさらい課題の外)。
 
 ![課題クリア！（作品も提出する課題）](../screenshots/0322-lesson-assignment-cleared.png)
 

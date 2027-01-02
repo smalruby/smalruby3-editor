@@ -53,7 +53,7 @@ import Carousel from '../carousel/carousel.jsx';
 
 ## 1 行の小さなカルーセル（関連する教材）
 
-レッスンの「関連する教材」（[`../../lessons/README.md`](../../lessons/README.md) の「関連する教材（1 行のカルーセル）」）は、上の大きなカルーセルとは
+レッスンの「関連する教材」（[`../../lessons/lesson-table.md`](../../lessons/lesson-table.md) の「関連する教材（1 行のカルーセル）」）は、上の大きなカルーセルとは
 **別の部品**（`packages/scratch-gui/src/components/lesson-materials/`）にした。レッスン表のコース名の下や「できた！」の中のように
 置き場の高さが限られ、授業中に目を引きたくないため。値は、人間と同意したモックアップ（EPIC #2773 の相談のページの `.promo`）のもの。見せていない点の色だけは変えた（下の表）。
 

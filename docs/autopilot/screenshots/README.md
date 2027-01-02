@@ -41,6 +41,17 @@ autopilot モニタ（`tools/autopilot/src/monitor.js` の Web UI）の動作イ
 | `monitor-global-menu-closed.png` | 上の行の「⋯」から「tick を 1 回走らせる」を選んだ直後。メニューはすぐ閉じ、「tick を頼みました」のトーストが出る（#2525） |
 | `monitor-heading-icon.png` | 上の行の見出しのアイコン（虹色の ∞ + A・ダーク・3 倍に拡大）（#2413） |
 | `monitor-daemon-log.png` | 下の帯に流す daemon の動作ログの最新の行（時刻つき・入りきらないときは `…`）と、押して全文をツールチップで出したところ（#2668） |
+| `monitor-desk-sort-light.png` / `monitor-desk-sort-dark.png` / `monitor-desk-sort-phone.png` | 作業机の「PR を見る」の行に、画面の確認の分け・理由・いつ本番に出るかが出たところ（見本のデータ） |
+| `monitor-desk-screen-light.png` / `-dark.png` / `-phone.png` | 作業机の［画面を見る］の行と、「小さなタスクのいま」の撮る順番を待つ行（見本のデータ） |
+| `monitor-desk-checked-light.png` / `-dark.png` / `-phone.png` | 作業机の、AI が前と後の画面を確かめた「PR を見る」の行（見本のデータ） |
+| `monitor-desk-switch-confirm.png` | 画面の確認に替える前の、行の中の確かめ（見本のデータ） |
+| `monitor-screen-checked-light.png` | 「AI が確かめる」小さな PR の確認の画面。答える所が無い（見本のデータ） |
+| `monitor-desk-approve-light.png` / `-dark.png` / `-phone.png` / `-blocked.png` | 作業机の小さなタスクの「認める」の行と、CI が落ちて押せないとき（見本のデータ） |
+| `monitor-screen-approve-light.png` / `-dark.png` / `-phone.png` | 小さな PR の確認の画面の「認める」（見本のデータ） |
+| `monitor-screen-approve-blocked-light.png` / `-dark.png` / `-phone.png` | 同じ画面で、CI が落ちて［GitHub を開く］を押せないとき（見本のデータ） |
+| `monitor-screen-last-ask-light.png` / `-dark.png` / `-phone.png` | 小さな PR で、［まだ出さない］の理由で直した所をもう一度見るとき。上に理由と AI の返事が出る（見本のデータ） |
+| `monitor-screen-check-back-light.png` / `-dark.png` / `-phone.png` | 小さな PR の確認の画面で、［気になる］を直したあと。前の画面・直す前・直したあとの 3 つと、たたんだ［よい］の点（見本のデータ） |
+| `monitor-screen-check-light.png` / `-dark.png` / `-phone.png` / `-three.png` | 小さな PR の確認の画面。見る点 1 つと、3 つ（前がある・もともと無い・撮れなかった。見本のデータ） |
 | `monitor-aside-light.png` / `monitor-aside-dark.png` / `monitor-aside-phone.png` | 作業机の「いまはやらない」を開いたところ。次の 1 件の文字のボタンと、そのあとの「↓」 |
 | `monitor-aside-empty.png` | 全部を「いまはやらない」に外したとき |
 | `monitor-aside-compare.png` | 合意した絵（左）と実装（右）を並べたもの |

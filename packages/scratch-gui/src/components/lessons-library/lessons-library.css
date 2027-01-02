@@ -66,15 +66,21 @@
 /*
     ジャンル（カテゴリ）へのリンクの段（#3286・同意したモックアップの「色の点＋文字」）。2 段目、押すとそのジャンルまで
     スクロール。点線の枠は付けない（進み具合は各コースにあるので、リンクには要らない）。4 つなので折り返して全部見せる。
-    いま見ているジャンルは白い地＋ジャンルの色の 2px の輪。色は style の --genre-color（ブロックのなかまの色）
+    いま見ているジャンルは白い地＋ジャンルの色の 2px の輪。色は style の --genre-color（ブロックのなかまの色）。
+    右の余りには、高校の「情報」の知らせ（high-school-joho-notice）が入る。リンクが折り返すときは余りが無いので出ない
 */
-.category-nav {
+.category-row {
     display: flex;
     flex-shrink: 0;
-    flex-wrap: wrap;
-    gap: 0.375rem 0.5rem;
     padding: 0.5rem 1rem;
     border-bottom: 1px solid $ui-black-transparent;
+}
+
+.category-nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.375rem 0.5rem;
+    min-width: 0;
 }
 
 .category-nav-link {
@@ -653,7 +659,7 @@
         gap: 0.5rem;
     }
 
-    .category-nav {
+    .category-row {
         padding: 0.375rem 0.5rem;
     }
 

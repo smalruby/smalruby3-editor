@@ -449,6 +449,8 @@ test('getEpicMergeFacts: ファイルは REST でページを送って全部読�
     const f = await project.getEpicMergeFacts('o/r', 7, 't', { gh });
     assert.deepEqual(f.files, [{ path: 'a.js' }, { path: 'b.js' }]);
     assert.ok(!calls[0].join(' ').includes('files'), 'gh pr view では files を取らない');
+    const moved = await project.getEpicMergeFacts('o/r', 7, 't', { gh: async (args) => (args[0] === 'pr' ? '{}' : '{"filename":"docs/a.js","previous_filename":"packages/a.js"}') });
+    assert.deepEqual(moved.files, [{ path: 'docs/a.js', previous: 'packages/a.js' }], '名前を変えたファイルは、元の場所も返す');
     assert.ok(calls[0].join(' ').includes('labels'), 'リリースの分類のラベルを読む（#4297）');
     assert.deepEqual(calls[1].slice(0, 3), ['api', '--paginate', 'repos/o/r/pulls/7/files?per_page=100']);
     calls.length = 0;

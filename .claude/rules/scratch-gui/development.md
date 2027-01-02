@@ -138,6 +138,17 @@ AI 機能はクラス管理で先生が有効にしたクラスの生徒だけ�
   （`lib/class-hours.js` が呼ぶたびに読む。その画面のあいだだけ）/ `assignments_date`（標準課題の並べ方の日付）。
 - メッシュの `mesh` / `force_polling` は scratch-vm の `scratch3_mesh_v2/utils.js` が読む（url-params.js には無い）。
 
+### エラーのお知らせは、同じものを直るまでくり返し出さない
+
+- 自動でくり返すもの（自動保存・つなぎ直し・定期的な問い合わせなど）の**エラーのお知らせを足す・直すときは、
+  `src/lib/error-notices.js` の `ErrorNotices` を使う**（人間の決め・2027-01-01。授業中に、生徒が大量のエラーに困らないようにするため）。
+  失敗したら `notices.failed(alertId, { scope, show, byUser })`、うまくいったら `notices.recovered({ scope })` を呼ぶだけで、
+  出すかどうかは部品が決める。自分で「もう知らせた」の印を作らない。
+- 人が自分で押した操作の失敗は `byUser: true`（毎回知らせる）。作品・保存先などが替わったら、`scope` を変える（また知らせる）。
+- 使わなくてよいのは、人が押したときにだけ起きるエラー・一度失敗したら自動では試し直さないもの・お知らせを出さず状態の表示だけを変えるもの。
+- いまあるほかのお知らせは、触るときに入れる（まとめて替えない）。例と詳しい決まりは
+  `docs/design-system/components/alerts.md` の「同じエラーは、直るまで 1 回だけ」。
+
 ### コンポーネント規約
 
 - 新規は**関数コンポーネント + hooks**（`ruby-toolbar.jsx` / `classroom-modal.jsx` の形。

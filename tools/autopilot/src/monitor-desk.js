@@ -126,7 +126,7 @@ function deskWords(w, it) {
     const LABEL = { check: '確かめる', answer: '答える', go: '返事', hand: '人間の作業' };
     const r = { tag: { key: w.kind, label: w.act === 'merge-epic' || (w.planBack && w.act === 'review') ? '認める' : LABEL[w.kind] || '' }, now: w.state || '', button: w.button || null };
     const pr = (w.prs || []).find((p) => p.state === 'OPEN');
-    if (it.status === 'Review' && w.act === 'open' && w.kind === 'check' && !w.reminder && !w.epicPhase && pr) r.now = 'PR #' + pr.number + ' の Approve 待ち';
+    if (it.status === 'Review' && w.act === 'open' && w.kind === 'check' && !w.reminder && !w.epicPhase && !w.beforeLook && pr) r.now = 'PR #' + pr.number + ' の Approve 待ち';
     if (w.kind === 'go' && it.status === 'Sprint Backlog' && !w.epicPhase && !w.reminder) {
         r.now = '始めてよいかの返事待ち';
         if (it.kind !== 'EPIC') r.button = '始めてもらう'; // EPIC は「分解を始めてもらう」のまま（#6067）
@@ -139,6 +139,22 @@ function deskWords(w, it) {
         r.now = (note ? note[0] : '') + kids + '画面を見て答える';
     }
     return r;
+}
+
+/**
+ * 「PR を見る」の行に足す、画面の確認の分け（#6117）。言葉は daemon が載せる（screen-sort.js の sortView）。
+ * EPIC の子と、始める前からある PR（分けが無い）は null。親が板に無いものは、閉じた小さなタスクの後続かもしれないので、
+ * 分けがあれば出す（EPIC の子なら、daemon が分けを書かない）。
+ * @param {object} w forYouModel の行
+ * @param {object} it board item
+ * @param {Object<number, object>} byIssue
+ * @returns {{pr:number, kind:string, label:string, reason:string, when:string, shown:boolean, swap:(string|null)}|null} shown は前と後の画面を見られるか、swap は画面の確認に替えられるか（#6121）
+ */
+function deskSort(w, it, byIssue) {
+    const s = it.screenSort;
+    const size = deskSize(it, byIssue);
+    const pr = (w.prs || []).find((p) => p.state === 'OPEN');
+    return s && pr && pr.number === s.pr && w.kind === 'check' && (size.key === 'small' || (size.key === 'kid' && !byIssue[size.parent])) ? s : null;
 }
 
 /**
@@ -173,8 +189,9 @@ function deskModel(o) {
         }, extra);
     };
     const wait = (w, extra) => {
-        const words = deskWords(w, byIssue[w.issue] || {});
-        return make('wait', w.issue, Object.assign({ w, title: w.title, url: w.url && w.act === 'open' ? (byIssue[w.issue] || {}).url : w.url, prs: w.prs || [], later: w.later }, words, extra));
+        const it = byIssue[w.issue] || {};
+        const words = deskWords(w, it);
+        return make('wait', w.issue, Object.assign({ w, sort: deskSort(w, it, byIssue), title: w.title, url: w.url && (w.act === 'open' || w.act === 'screen-pr') ? it.url : w.url, prs: w.prs || [], later: w.later }, words, extra));
     };
     const rows = [];
     const out = { handed: [], notYet: [], design: [], idle: [], start: [] };
@@ -340,10 +357,10 @@ function undatedNoticePlan(prev, today) {
 
 /** ブラウザへ埋め込む関数（monitor.js の SHARED_CLIENT_FNS） */
 const DESK_CLIENT_FNS = [
-    deskDateLabel, deskPriority, deskWaiters, deskBehind, deskSize, deskReason, deskWords, deskModel, deskAiCount, deskReadNote, undatedNoticePlan,
+    deskDateLabel, deskPriority, deskWaiters, deskBehind, deskSize, deskReason, deskWords, deskSort, deskModel, deskAiCount, deskReadNote, undatedNoticePlan,
 ];
 
 module.exports = {
-    deskDateLabel, deskPriority, deskWaiters, deskBehind, deskSize, deskReason, deskWords, deskModel, deskAiCount, deskReadNote, undatedNoticePlan,
+    deskDateLabel, deskPriority, deskWaiters, deskBehind, deskSize, deskReason, deskWords, deskSort, deskModel, deskAiCount, deskReadNote, undatedNoticePlan,
     DESK_CLIENT_FNS,
 };

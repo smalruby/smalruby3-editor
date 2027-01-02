@@ -17,7 +17,7 @@ const { turnFor, openDraft, draftOf, putDraft } = require('./release-draft-io');
 const d = require('./release-draft');
 const { unknownMarks } = require('./release-marks');
 const { shotsRoot, listShots } = require('./release-shots-io');
-const { sameVersion, shortVersion, changeText } = require('./release-version');
+const { sameVersion, shortVersion, changeText, topicPrOf } = require('./release-version');
 const { versionOf, putVersion, settleVersion, startRecheck } = require('./release-version-io');
 const http = require('./release-check-http');
 
@@ -41,11 +41,6 @@ function lostMarks(ctx, issue, results) {
     if (!results.some((r) => r.marks)) return [];
     const records = listShots(shotsRoot(ctx.cfg.repoRoot, ctx.env), issue);
     return results.flatMap((r) => unknownMarks(r.marks, records).map((m) => `${r.id} の印 ${m.n}`));
-}
-
-/** topic → develop の PR の番号（無ければ null） */
-function topicPrOf(item) {
-    return ((item.prs || []).find((p) => p && p.state === 'OPEN') || {}).number || (item.releaseMerge && item.releaseMerge.pr) || null;
 }
 
 /** 画面からの送り方（`seen` は画面に見えていた答え、`resume` は続きだけ）を確かめる */
@@ -80,7 +75,10 @@ async function releaseReviewOnce(ctx, body, deps = {}) {
  */
 async function receive(ctx, body, deps = {}) {
     // 全部［よい］のあとの［まだ出さない］（#6080）
-    if (body && body.notYet) return require('./release-approve-io').notYetOnce(ctx, body, deps);
+    // EPIC を作らない小さな PR は、会話が PR にある（#6119・#6120）
+    const small = Boolean(body && Number.isInteger(body.issue) && require('./screen-check-io').isSmall(ctx.state, body.issue));
+    if (body && body.notYet) return small ? require('./screen-approve-io').screenNotYet(ctx, body, deps) : require('./release-approve-io').notYetOnce(ctx, body, deps);
+    if (small) return require('./screen-check-io').screenReviewOnce(ctx, body, deps);
     const screen = Boolean(body && typeof body === 'object' && (body.seen || body.resume === true));
     const req = screen ? screenRequest(body) : normalizeReleaseReviewBody(body);
     if (!req.ok) return { status: 400, body: { error: req.error } };
@@ -108,7 +106,7 @@ async function receive(ctx, body, deps = {}) {
         let comments; let meta; let pr;
         try {
             const token = await io.readToken();
-            const n = topicPrOf(item);
+            const { number: n } = topicPrOf(item) || {};
             [comments, meta, pr] = await Promise.all([io.listIssueComments(cfg.repo, issue, token), io.getIssueMeta(cfg.repo, issue, token), n ? io.getPrInfo(cfg.repo, n, token) : null]);
         } catch (e) { return broken(e, 'いま GitHub を読めないので、送りませんでした。書いたものは残っています。少し待ってから、もう一度押してください。'); }
         const view = releaseCheckView(comments);
@@ -157,7 +155,7 @@ async function receive(ctx, body, deps = {}) {
         if (screen) {
             // AI の回でも、答えがもう届いていれば続きは進める（画面に［続きを送る］が出ている・talkTurn）
             if (!human && !before) { turn = talk; return shut(); }
-            data = draftReleasePageData({ epic: issue, title: item.title || '', repo: cfg.repo, comments, prNumber: topicPrOf(item) });
+            data = draftReleasePageData({ epic: issue, title: item.title || '', repo: cfg.repo, comments, prNumber: (topicPrOf(item) || {}).number || null });
             if (before) {
                 // 引き継いだ観点は、ページの答えにだけ入っていることがある。この回に答えたものではないので比べない
                 const own = { ...before, results: before.results.filter((r) => !data.points.some((p) => p.id === r.id && Number.isInteger(p.carriedFrom))) };
@@ -224,4 +222,4 @@ async function receive(ctx, body, deps = {}) {
     }
 }
 
-module.exports = { releaseReviewOnce, reviewOf, topicPrOf };
+module.exports = { releaseReviewOnce, lostMarks, reviewOf };

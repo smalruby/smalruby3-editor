@@ -41,6 +41,17 @@ const GUIDES = [
         // 本の紹介のページは、ほかの使い方のページへつながない（つなぐ先はレッスンと出版社）
         linksToGuides: false,
     },
+    {
+        dir: 'high-school-joho',
+        title: '高校の「情報」を、スモウルビーで学ぶ（無料）',
+        heading: '高校の「情報」を、スモウルビーで学ぼう',
+        crumb: '高校の「情報」',
+        source: 'docs/lessons/high-school-joho.ja.md',
+        h2: ['いまあるコース'],
+        // 高校生がレッスンを始めるためのページ。つなぐ先はレッスンだけで、表も無い
+        linksToGuides: false,
+        tables: false,
+    },
 ];
 
 describe('guide pages (guide/src/build.mjs)', () => {
@@ -58,14 +69,14 @@ describe('guide pages (guide/src/build.mjs)', () => {
             expect(html).toContain('<header class="head">');
             expect(html).toContain('background:#855CD6');
             expect(html).toContain('← スモウルビーに戻る');
-            expect(html).toMatch(new RegExp(`<a href="\\.\\./">使い方</a> › <b>${g.title}</b>`));
+            expect(html).toMatch(new RegExp(`<a href="\\.\\./">使い方</a> › <b>${g.crumb || g.title}</b>`));
             expect(html).toContain('<meta name="viewport" content="width=device-width, initial-scale=1.0">');
         });
 
         test('has the title of the search rules and one h1', () => {
             expect(html).toContain(`<title>${g.title} | スモウルビー</title>`);
             expect([...html.matchAll(/<h1[ >]/g)]).toHaveLength(1);
-            expect(html).toContain(`<h1>${g.title}</h1>`);
+            expect(html).toContain(`<h1>${g.heading || g.title}</h1>`);
             expect(html).toContain(`<link rel="canonical" href="https://smalruby.app/guide/${dir}/">`);
         });
 
@@ -76,7 +87,7 @@ describe('guide pages (guide/src/build.mjs)', () => {
 
         test('wraps the tables so that a wide one scrolls on a phone', () => {
             const tables = [...html.matchAll(/<table[ >]/g)].length;
-            expect(tables).toBeGreaterThan(0);
+            expect({ dir, tables: tables > 0 }).toEqual({ dir, tables: g.tables !== false });
             expect([...html.matchAll(/<div class="scroll"><table[ >]/g)]).toHaveLength(tables);
         });
 
@@ -243,6 +254,57 @@ describe('guide pages (guide/src/build.mjs)', () => {
                 expect(markers.filter((m) => (m >= 0xe1 && m <= 0xef) || m === 0xfe)).toEqual([]);
                 expect(fs.statSync(file).size).toBeLessThan(250 * 1024);
             });
+        });
+    });
+
+    // 高校生向けの案内のページ（#5970）。ふりかえりとレッスン表の知らせが開く
+    describe('the page for high school students (/guide/high-school-joho/)', () => {
+        const html = readPage('high-school-joho', 'index.html');
+        const main = html.slice(html.indexOf('<main>'), html.indexOf('</main>'));
+        const data = JSON.parse(fs.readFileSync(path.join(ROOT, 'src/high-school-joho.json'), 'utf8'));
+        const anchors = [...main.matchAll(/<a [^>]*>/g)].map((m) => m[0]);
+
+        test('the only primary button starts "表で追う" in the same tab, and the note on phones is right under it', () => {
+            expect(main.match(/class="btn primary[^"]*"/g)).toHaveLength(1);
+            expect(main).toMatch(
+                /<a class="btn primary" href="\.\.\/\.\.\/\?lesson=trace-table">「表で追う」を始める<\/a><\/p>\s*<p[^>]*>スマホには対応していません。学校の Chromebook などのパソコンか、タブレットで開いてください。<\/p>/,
+            );
+            expect(anchors.length).toBeGreaterThan(0);
+            anchors.forEach((a) => expect(a).not.toContain('target='));
+        });
+
+        test('tells that it is free, needs no login, and that junior high school students can try it', () => {
+            expect(main).toContain('無料で、ログインもいりません。');
+            expect(main).toContain('高校 1 年生で学ぶ内容です。中学生が先に試してもかまいません。');
+            expect(main).not.toContain('中学生向け');
+        });
+
+        test('has a card for every high school course of informatics, with the names of the editor', () => {
+            const courses = COURSES.filter(
+                (c) => PUBLISHED_LESSON_IDS.courses.includes(c.id) && c.audience.subject === 'informatics',
+            );
+            // コースを足したら guide/src/high-school-joho.json にも足す
+            expect(data.courses.map((c) => c.course)).toEqual(courses.map((c) => c.id));
+            courses.forEach((c) => {
+                const m = main.match(new RegExp(`<div class="card" data-course="${c.id}">.*?</div></div>`, 's'));
+                expect({ course: c.id, card: !!m }).toEqual({ course: c.id, card: true });
+                expect(m[0]).toContain(`<b>${lessonsJa[`gui.lessons.course.${c.id}.name`]}</b>`);
+                expect(m[0]).toContain(`情報・高校 1 年生・${c.lessons.length} レッスン`);
+                expect(m[0]).toContain(`<a class="btn text" href="../../?lesson=${c.id}">コースを開く</a>`);
+            });
+        });
+
+        test('shows the picture of the lesson', () => {
+            const m = main.match(/<img src="([^"]+)" alt="[^"]+" width="(\d+)" height="(\d+)">/);
+            expect(m).not.toBeNull();
+            const png = fs.readFileSync(path.join(ROOT, 'high-school-joho', m[1]));
+            expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([Number(m[2]), Number(m[3])]);
+            expect(png.length).toBeLessThan(250 * 1024);
+        });
+
+        test('the page of the standard assignments for high school links to it', () => {
+            const hs = fs.readFileSync(path.join(REPO, 'assignments/hs/index.html'), 'utf8');
+            expect(hrefs(hs)).toContain('../../guide/high-school-joho/');
         });
     });
 

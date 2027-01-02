@@ -23,7 +23,7 @@ import { APIGatewayProxyEventV2, APIGatewayProxyStructuredResultV2 } from 'aws-l
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import {
   BatchGetCommand, DynamoDBDocumentClient, GetCommand, PutCommand, QueryCommand, ScanCommand,
-  UpdateCommand,
+  TransactWriteCommand, UpdateCommand,
 } from '@aws-sdk/lib-dynamodb';
 import { GetObjectCommand, HeadObjectCommand, ListObjectsV2Command, S3Client } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
@@ -34,7 +34,8 @@ import {
 } from './restore-plan';
 import { buildOverview, buildRestoreFacets, ClassroomRow } from './classroom-overview';
 import {
-  BROADCAST_PARTITION, isUtcTimestamp, managerInboxPartitions, mapBroadcastForAdmin, normalizeLink,
+  BROADCAST_PARTITION, broadcastSendPartition, isSameBroadcast, isSendId, isUtcTimestamp,
+  managerInboxPartitions, mapBroadcastForAdmin, normalizeLink,
 } from './notification-lib';
 
 // --- Configuration ---
@@ -61,6 +62,8 @@ const PRESIGNED_URL_DOWNLOAD_EXPIRY = parseInt(process.env.PRESIGNED_URL_DOWNLOA
 const NOTIFICATIONS_TABLE = process.env.NOTIFICATIONS_TABLE_NAME || 'ClassroomNotifications';
 const NOTIFICATION_TTL_DAYS = parseInt(process.env.NOTIFICATION_TTL_DAYS || '180', 10);
 const MAX_NOTIFICATION_TITLE_LENGTH = 100;
+// 全員へのお知らせの題は、先生の画面の上の帯に 1 行で出る。
+const MAX_BROADCAST_TITLE_LENGTH = 40;
 const MAX_NOTIFICATION_MESSAGE_LENGTH = 1000;
 
 const dynamoClient = new DynamoDBClient({});
@@ -1141,11 +1144,13 @@ async function putNotification(
   return notificationId;
 }
 
-/** 題と本文を確かめる（個別・全員へのお知らせで同じ上限）。 */
-function requireNotificationText(body: Record<string, unknown>): { title: string; message: string } {
+/** 題と本文を確かめる（本文の上限は、個別・全員へのお知らせで同じ）。 */
+function requireNotificationText(
+  body: Record<string, unknown>, maxTitleLength = MAX_NOTIFICATION_TITLE_LENGTH,
+): { title: string; message: string } {
   const title = typeof body.title === 'string' ? body.title.trim() : '';
-  if (!title || title.length > MAX_NOTIFICATION_TITLE_LENGTH) {
-    throw new ValidationError(`title is required (at most ${MAX_NOTIFICATION_TITLE_LENGTH} characters)`);
+  if (!title || title.length > maxTitleLength) {
+    throw new ValidationError(`title is required (at most ${maxTitleLength} characters)`);
   }
   const message = typeof body.message === 'string' ? body.message.trim() : '';
   if (!message || message.length > MAX_NOTIFICATION_MESSAGE_LENGTH) {
@@ -1193,15 +1198,97 @@ async function handleSendNotification(
 
 // --- 全員へのお知らせ (EPIC #3859・issue #5144) ---
 
-/** POST /admin/notifications/broadcasts — 全員の先生へのお知らせを作る。 */
+/** 番号の取り合いでトランザクションが取りやめになったときに、やり直す回数と間。 */
+const SEND_ATTEMPTS = 4;
+const SEND_RETRY_MS = 50;
+
+/**
+ * 送信の番号を使ったことを残す行と、お知らせを、1 つのトランザクションで書く。
+ * 片方だけが残らないので、失敗のあとは中身を直して同じ番号で送り直せる。
+ * @returns 書けたら true。番号がもう使われていれば false
+ */
+async function putBroadcastOnce(item: Record<string, unknown>, sendId: string): Promise<boolean> {
+  const claim = {
+    teacherSub: broadcastSendPartition(sendId),
+    notificationId: 'claim',
+    createdAt: item.createdAt,
+    ttl: item.ttl,
+  };
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await docClient.send(new TransactWriteCommand({
+        TransactItems: [
+          {
+            Put: {
+              TableName: NOTIFICATIONS_TABLE,
+              Item: claim,
+              ConditionExpression: 'attribute_not_exists(notificationId)',
+            },
+          },
+          { Put: { TableName: NOTIFICATIONS_TABLE, Item: { ...item, sendId } } },
+        ],
+      }));
+      return true;
+    } catch (err) {
+      const reasons = (err as { CancellationReasons?: { Code?: string }[] }).CancellationReasons || [];
+      if (reasons.some(({ Code }) => Code === 'ConditionalCheckFailed')) return false;
+      if (attempt >= SEND_ATTEMPTS || !reasons.some(({ Code }) => Code === 'TransactionConflict')) throw err;
+      await new Promise(resolve => setTimeout(resolve, SEND_RETRY_MS * attempt));
+    }
+  }
+}
+
+/** その番号で前に送ったお知らせ。番号の行は読む権限が無いので、お知らせの側から探す。 */
+async function findBroadcastBySendId(sendId: string): Promise<Record<string, unknown> | null> {
+  let lastKey: Record<string, unknown> | undefined;
+  do {
+    const page = await docClient.send(new QueryCommand({
+      TableName: NOTIFICATIONS_TABLE,
+      KeyConditionExpression: 'teacherSub = :partition',
+      FilterExpression: 'sendId = :sendId',
+      ExpressionAttributeValues: { ':partition': BROADCAST_PARTITION, ':sendId': sendId },
+      ScanIndexForward: false,
+      // すぐ前に書かれたお知らせを見落とさない。
+      ConsistentRead: true,
+      ExclusiveStartKey: lastKey,
+    }));
+    if (page.Items?.length) return page.Items[0];
+    lastKey = page.LastEvaluatedKey;
+  } while (lastKey);
+  return null;
+}
+
+/** もう使われた番号への返事。同じ中身なら前の 1 件、取り消し済み・違う中身なら 409。 */
+async function answerResend(
+  item: Record<string, unknown>, sendId: string, now: number,
+): Promise<APIGatewayProxyStructuredResultV2> {
+  const sent = await findBroadcastBySendId(sendId);
+  const broadcast = sent && mapBroadcastForAdmin(sent, now);
+  if (sent && !sent.canceledAt && isSameBroadcast(sent, item)) {
+    return { statusCode: 200, body: JSON.stringify(broadcast) };
+  }
+  const [reason, error] = sent?.canceledAt
+    ? ['broadcastCanceled', 'This broadcast was already sent and canceled']
+    : ['broadcastAlreadySent', 'A broadcast was already sent with this sendId'];
+  return { statusCode: 409, body: JSON.stringify({ error, reason, broadcast }) };
+}
+
+/**
+ * POST /admin/notifications/broadcasts — 全員の先生へのお知らせを作る。
+ * 送信の番号 `sendId`（任意）が付いていれば、同じ番号は 1 件にする（#5980）。
+ */
 async function handleSendBroadcast(
   identity: AdminIdentity, body: Record<string, unknown>,
 ): Promise<APIGatewayProxyStructuredResultV2> {
-  const { category, startsAt, endsAt } = body;
+  const { category, startsAt, endsAt, sendId } = body;
   if (category !== 'important' && category !== 'news') {
     throw new ValidationError('category must be "important" or "news"');
   }
-  const { title, message } = requireNotificationText(body);
+  // 読めない番号を黙って「番号なし」にすると、送り直しが 2 件になる。
+  if (sendId !== undefined && !isSendId(sendId)) {
+    throw new ValidationError('sendId must be 8 to 64 letters, digits or hyphens');
+  }
+  const { title, message } = requireNotificationText(body, MAX_BROADCAST_TITLE_LENGTH);
   if (!isUtcTimestamp(startsAt) || !isUtcTimestamp(endsAt)) {
     throw new ValidationError('startsAt and endsAt are required (UTC, e.g. 2027-01-10T03:00:00.000Z)');
   }
@@ -1233,7 +1320,11 @@ async function handleSendBroadcast(
     // 期間の途中で行が消えないよう、終わりの日から数える。
     ttl: notificationTtl(Date.parse(endsAt)),
   };
-  await docClient.send(new PutCommand({ TableName: NOTIFICATIONS_TABLE, Item: item }));
+  if (sendId === undefined) {
+    await docClient.send(new PutCommand({ TableName: NOTIFICATIONS_TABLE, Item: item }));
+  } else if (!(await putBroadcastOnce(item, sendId))) {
+    return answerResend(item, sendId, now);
+  }
   audit('notification.sendBroadcast', identity, {
     notificationId: item.notificationId, category, startsAt, endsAt,
   });
