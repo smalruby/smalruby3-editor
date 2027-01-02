@@ -96,7 +96,7 @@ const WORKER_RULES = Object.freeze({
     'human-wait.md': {
         keep: [],
         when: '🙋・Status・EPIC の「段階」の意味を確かめる',
-        must: '🙋 と Project の値は daemon が書く（worker は書かない）。分解の前の EPIC に sub-issue を付けない。',
+        must: '🙋 と Project の値は daemon が書く（worker は書かない）。分解の前の EPIC に付ける sub-issue は Icebox に置く。',
     },
 });
 
