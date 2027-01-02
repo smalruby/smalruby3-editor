@@ -458,3 +458,13 @@ test('withLargeFieldsInFiles: the file is removed when gh fails, and small calls
     const small = ['api', 'x', '-f', 'body=a'];
     await withLargeFieldsInFiles(small, async (a) => assert.equal(a, small));
 });
+
+test('getIssueMeta は子の数を、getBodyRevisions は本文の版を新しい順に返す（#6135）', async () => {
+    const { getIssueMeta, getBodyRevisions } = require('../src/project');
+    assert.strictEqual((await getIssueMeta('o/r', 5, 't', { gh: () => JSON.stringify({ sub_issues_summary: { total: 6 } }) })).subTotal, 6);
+    let args;
+    const nodes = [{ diff: '新' }, { diff: '旧' }];
+    const r = await getBodyRevisions('o/r', 5, 't', { gh: (a) => { args = a; return JSON.stringify({ data: { repository: { issue: { userContentEdits: { nodes } } } } }); } });
+    assert.deepStrictEqual(r, [{ body: '新' }, { body: '旧' }]);
+    assert.ok(args.includes('n=5'));
+});

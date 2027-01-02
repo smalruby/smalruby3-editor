@@ -20,7 +20,7 @@ const {
     autopilotHeadBranch, normalizeBoardEnrichment, normalizeBoardPr, normalizeHitlTimeline, normalizeHitlUnlabels, normalizeHitlEvents, hasMergedHeadPr, botTokenFromOutput,
     isReadExhausted, readExhaustionFromError, shouldRetryReadWithBot,
     listItemsMemoAction, itemsMemoTtlMs,
-    isTrustedAuthor, screenComments, untrustedLogLine, permissionLoginsFor, permissionCachePlan, loginKey,
+    isAutopilotBot, isTrustedAuthor, screenComments, untrustedLogLine, permissionLoginsFor, permissionCachePlan, loginKey,
     normalizeIssueAuthorship, parseBotEmailOutput,
 } = require('./phases');
 const { userFromGhJson } = require('./outside-text');
@@ -610,6 +610,17 @@ async function setField(ctx, itemId, fieldName, value, token) {
     }
 }
 
+/** 日付の欄を書く（YYYY-MM-DD）。field-list の型では文字の欄と見分けられないので、{@link setField} と分ける */
+async function setDateField(ctx, itemId, fieldName, date, token) {
+    const f = ctx.fields[fieldName];
+    if (!f) throw new Error(`unknown field: ${fieldName}`);
+    try {
+        await gh(['project', 'item-edit', '--id', itemId, '--project-id', ctx.projectId, '--field-id', f.id, '--date', date], { token, caller: 'setDateField' });
+    } finally {
+        invalidateItemsMemo();
+    }
+}
+
 /**
  * Project の項目をアーカイブする（#2706）。アーカイブした項目は一覧（REST）に出なくなり、Project の画面の
  * 「アーカイブした項目」から戻せる。書いたら一覧の使い回しを捨てる（#2705）。
@@ -818,6 +829,8 @@ async function getIssueMeta(repo, issueNumber, token, deps = {}) {
         assignees: (j.assignees || []).map((a) => (a && a.login) || '').filter(Boolean),
         // 親 Issue（sub-issue の親 EPIC）。REST の parent_issue_url から番号だけ取る（追加の API なし）
         parent: parentIssueNumber(j.parent_issue_url),
+        // 子の数（話したことを EPIC の本文に足してよいか・#6135）
+        ...(j.sub_issues_summary ? { subTotal: j.sub_issues_summary.total || 0 } : {}),
         // 作った時刻（定期のタスクの、最初の予定の起点・#4644）
         ...(j.created_at ? { createdAt: j.created_at } : {}),
     };
@@ -1388,6 +1401,20 @@ function withoutCiErrors(e) {
     return JSON.stringify(res);
 }
 
+const PLAN_ACTOR = '__typename login ... on User{databaseId} ... on Bot{databaseId}';
+const PLAN_FIELDS = `body author{${PLAN_ACTOR}} userContentEdits(first:100){totalCount nodes{editor{${PLAN_ACTOR}}}} `
+    + `comments(first:100,orderBy:{field:UPDATED_AT,direction:DESC}){nodes{body author{${PLAN_ACTOR}}}} `;
+
+/** 人間の作業の予定の材料（human-plan.js の buildPlan に渡す形）。Bot のもの以外のコメントは、ここで捨てる */
+function normalizePlanSource(node) {
+    const edits = node.userContentEdits || {};
+    const nodes = (edits.nodes || []).filter(Boolean);
+    return {
+        body: node.body || '', author: node.author || null, editors: nodes.map((e) => e.editor || null), editCount: edits.totalCount || 0,
+        comments: ((node.comments && node.comments.nodes) || []).filter((c) => c && isAutopilotBot(c.author)).map((c) => ({ body: c.body, author: c.author })),
+    };
+}
+
 /**
  * 俯瞰ボード用の enrichment（sub-issue 進捗 + 連携 PR 群）を **1〜数回の GraphQL** で
  * まとめて取得する（#Web モニタ）。issue ごとに個別クエリを撃つと item 数に比例して
@@ -1406,6 +1433,8 @@ async function getBoardEnrichment(repo, issueNumbers, token, deps = {}) {
     const out = {};
     const nums = [...new Set(issueNumbers)].filter((n) => Number.isInteger(n));
     const bodyOf = new Set(deps.bodyOf || []);
+    // 人間の作業の予定（#6182）。本文・書いた人・書きかえた人の全部と、控えのコメントを読む
+    const planOf = new Set(deps.planOf || []);
     const topicPrs = deps.topicPrs || {};
     const prFields = 'number state isDraft mergeable headRefName headRefOid baseRefName reviewDecision';
     const wantCi = new Set(deps.ciOf || []);
@@ -1413,7 +1442,8 @@ async function getBoardEnrichment(repo, issueNumbers, token, deps = {}) {
         const chunk = nums.slice(i, i + 50);
         const fields = chunk.map((n) =>
             `i${n}: issue(number:${n}){ number state ${bodyOf.has(n)
-                ? 'body comments(first:10,orderBy:{field:UPDATED_AT,direction:DESC}){nodes{body createdAt author{__typename login ... on Bot{databaseId}}}} ' : ''}` +
+                ? 'body comments(first:10,orderBy:{field:UPDATED_AT,direction:DESC}){nodes{body createdAt author{__typename login ... on Bot{databaseId}}}} '
+                : planOf.has(n) ? PLAN_FIELDS : ''}` +
             'subIssuesSummary{ total completed percentCompleted } parent{ number title labels(first:20){nodes{name}} } ' +
             'closedByPullRequestsReferences(first:10,includeClosedPrs:true){nodes{' + prFields + (wantCi.has(n) ? CI_FIELDS : '') + '}} }' +
             (Number.isInteger(topicPrs[n]) ? ` t${n}: pullRequest(number:${topicPrs[n]}){ ${prFields} }` : ''),
@@ -1428,7 +1458,10 @@ async function getBoardEnrichment(repo, issueNumbers, token, deps = {}) {
             const node = repoData[`i${n}`];
             const topicPr = repoData[`t${n}`];
             if (!node) continue;
-            out[n] = { ...normalizeBoardEnrichment(node), ...(topicPr ? { topicPr: normalizeBoardPr(topicPr) } : {}) };
+            if (planOf.has(n)) {
+                // 合意の行・印は EPIC だけのものなので、本文とコメントを渡さない
+                out[n] = { ...normalizeBoardEnrichment({ ...node, body: undefined, comments: undefined }), plan: normalizePlanSource(node) };
+            } else out[n] = { ...normalizeBoardEnrichment(node), ...(topicPr ? { topicPr: normalizeBoardPr(topicPr) } : {}) };
             if (!wantCi.has(n)) continue;
             const nodes = ((node.closedByPullRequestsReferences || {}).nodes || []).filter(Boolean);
             out[n].prs = out[n].prs.map((p) => ({ ...p, ...rollupCi(nodes.find((x) => x.number === p.number)) }));
@@ -1764,6 +1797,36 @@ async function createBranchFrom(repo, branch, from, token, deps = {}) {
 }
 
 /**
+ * 画像を、ほかの枝とつながらない枝 1 本に置く（REST・Bot 名義・#6134）。本文から raw の URL で見せるため。枝を消せば、置いた画像だけが消える。
+ * もう枝があれば（前の回が途中で止まった）、中身を置きかえる。
+ * @param {string} repo `owner/name`
+ * @param {string} branch
+ * @param {{path:string, bytes:Buffer}[]} files
+ */
+async function putImagesOnBranch(repo, branch, files, token, deps = {}) {
+    const ghFn = deps.gh || gh;
+    const post = async (what, args) => String(await ghFn(['api', '--method', 'POST', `repos/${repo}/git/${what}`, ...args, '--jq', '.sha // .object.sha'], { token, caller: 'putImagesOnBranch' })).trim();
+    const tree = [];
+    for (const f of files) {
+        const sha = await post('blobs', ['-f', `content=${f.bytes.toString('base64')}`, '-f', 'encoding=base64']);
+        tree.push('-f', `tree[][path]=${f.path}`, '-f', 'tree[][mode]=100644', '-f', 'tree[][type]=blob', '-f', `tree[][sha]=${sha}`);
+    }
+    const commit = await post('commits', ['-f', `message=chore: images for ${branch}`, '-f', `tree=${await post('trees', tree)}`]);
+    try { await post('refs', ['-f', `ref=refs/heads/${branch}`, '-f', `sha=${commit}`]); } catch (e) {
+        if (!/Reference already exists/i.test(`${(e && e.message) || ''} ${(e && e.stderr) || ''} ${(e && e.stdout) || ''}`)) throw e;
+        await ghFn(['api', '--method', 'PATCH', `repos/${repo}/git/refs/heads/${branch}`, '-f', `sha=${commit}`, '-F', 'force=true'], { token, caller: 'putImagesOnBranch' });
+    }
+}
+
+/** 枝を消す（REST・Bot 名義・#6134）。もう無ければ、そのままでよい */
+async function deleteBranch(repo, branch, token, deps = {}) {
+    const ghFn = deps.gh || gh;
+    try { await ghFn(['api', '--method', 'DELETE', `repos/${repo}/git/refs/heads/${branch}`], { token, caller: 'deleteBranch' }); } catch (e) {
+        if (!/Reference does not exist|HTTP 404/i.test(`${(e && e.message) || ''} ${(e && e.stderr) || ''} ${(e && e.stdout) || ''}`)) throw e;
+    }
+}
+
+/**
  * ブランチがあるか（REST 1 回・follow-up の base を決める・#3785）。404 なら false、
  * ほかの失敗は分からない（null）として返す（呼び出し側は「ある」側に倒す）。
  * @returns {Promise<boolean|null>}
@@ -1796,6 +1859,25 @@ async function addAssignees(repo, issueNumber, logins, token, deps = {}) {
 async function updateIssueBody(repo, issueNumber, body, token, deps = {}) {
     const ghFn = deps.gh || gh;
     await ghFn(['api', '--method', 'PATCH', `repos/${repo}/issues/${issueNumber}`, '-f', `body=${body}`], { token, caller: 'updateIssueBody' });
+}
+
+/**
+ * Issue の本文の、新しい順の版（GraphQL 1 回・#6135）。書いたあとに、同じときに直した人の文が消えていないかを確かめるためだけに使う。
+ * 一度も直していない Issue では空。
+ * @returns {Promise<{body:string}[]>}
+ */
+async function getBodyRevisions(repo, issueNumber, token, deps = {}) {
+    const ghFn = deps.gh || gh;
+    const [owner, name] = String(repo).split('/');
+    const query = 'query($owner:String!,$name:String!,$n:Int!){repository(owner:$owner,name:$name){issue(number:$n){userContentEdits(first:10){nodes{diff}}}}}';
+    const out = await ghFn(['api', 'graphql', '-f', `query=${query}`, '-f', `owner=${owner}`, '-f', `name=${name}`, '-F', `n=${Number(issueNumber)}`], { token, caller: 'getBodyRevisions' });
+    return JSON.parse(out).data.repository.issue.userContentEdits.nodes.map((e) => ({ body: (e && e.diff) || '' }));
+}
+
+/** Issue の題と本文を書きかえる（REST・Bot 名義・話したことから作った Issue・#6134） */
+async function updateIssueText(repo, issueNumber, { title, body }, token, deps = {}) {
+    const ghFn = deps.gh || gh;
+    await ghFn(['api', '--method', 'PATCH', `repos/${repo}/issues/${issueNumber}`, '-f', `title=${title}`, '-f', `body=${body}`], { token, caller: 'updateIssueText' });
 }
 
 /** PR の本文を書きかえる（REST・Bot 名義） */
@@ -1980,8 +2062,8 @@ module.exports = {
     resolvePermissions,
     setTrustLog,
     postIssueComment, createIssue, listOpenIssuesByLabel, searchOpenIssuesByText, searchIssuesByTitle, listClosedIssueNumbers, getIssueStates, getIssueMeta, closeIssue, getViewOrder,
-    getBoardEnrichment, ciOf, getHitlActivity, getHitlUnlabels, getIssueHitlUnlabels, getHitlEvents, listHeadPrs, getRateLimit,
+    setDateField, getBoardEnrichment, ciOf, getHitlActivity, getHitlUnlabels, getIssueHitlUnlabels, getHitlEvents, listHeadPrs, getRateLimit,
     getParentIssueNumber, getPrMergeFacts, mergePr, listPrReviews,
     getPrMergeStatus,
-    getEpicPrFacts, createDraftPr, createBranchFrom, updatePrBody, listRecentMergedPrs,
+    getEpicPrFacts, createDraftPr, createBranchFrom, putImagesOnBranch, deleteBranch, updateIssueText, getBodyRevisions, updatePrBody, listRecentMergedPrs,
 };

@@ -46,6 +46,7 @@ Status / AI Status / ラベルの集合を変更したら、**必ず次の 3 つ
 | 書き込み対象 | 書いてよいのは | 備考 |
 |---|---|---|
 | Project フィールド（Status / AI Status / Size / Kind） | **daemon / CLI のみ**（`project.applyIntents`） | プロンプトは結果ファイルで意図を伝えるだけ（`applyResult` が意図に変換） |
+| Project の「次に見る日」 | **人間**と、人間の作業の予定を写す **daemon**（`human-plan-io.js`・#6182） | 人間が替えた日を daemon が書きもどさない（`planLookChange`）。worker は書かない |
 | `🙋 HITL` ラベル（Issue/PR 両面） | **daemon のみ**（face sync） | プロンプトは `hitl` / `signal=hitl` で希望を伝える（`hitlDesireFromResult`） |
 | Issue / PR への副作用（コメント・PR 作成・sub-issue 作成・commit・sub-issue の assignee / `🤖 autopilot` ラベル） | **プロンプト（worker）** | Issue 自体のプロパティは Project 状態と別物（#914） |
 | follow-up の Issue（worker が作ったもの）の Project・担当・`🤖 autopilot`・🙋・本文の `autopilot-base:` / `autopilot-after:` | **daemon のみ**（`applyFollowUpEnroll`） | worker は Issue を作って結果の `followUps` で渡すだけ。判断は `followUpEnrollPlan`（#3785） |
@@ -138,6 +139,9 @@ daemon / プロンプトが GitHub に置く「機械が識別するコメント
 | `<!-- autopilot-sticky-status -->`（`STICKY_MARKER`。旧 `<!-- autopilot:sticky -->` も検出対象） | sticky ステータスコメント | `stickyUpsertPlan` — 本文が同一なら **PATCH スキップ**、重複は先頭に集約して削除 |
 | `<!-- autopilot:dod-handoff issue=N pr=M -->` | DoD headful 引き継ぎ | `hasDodHandoffComment` — 既にあれば再投稿しない |
 | `<!-- autopilot-pr-link -->` | 非デフォルト base 宛て PR の Issue 側リンク | **base 非デフォルト時のみ**投稿（`needsPrLinkSticky`） |
+| `<!-- autopilot-talk id=… -->`（`TALK_MARKER_PREFIX`・`talk-public.js`） | モニターで話して作った Issue の本文の 1 行め | 作ったのに番号を覚えられなかったとき、もう 1 つ作らずに見つける。autopilot の Bot が書いたものだけを信じる |
+| `<!-- autopilot-talk-add id=… -->`（`TALK_ADD_MARKER_PREFIX`・`talk-public.js`） | モニターで話したことを EPIC の本文に足した節の、見出しの下（#6135）。**書くのは daemon だけ** | 本文に同じ id の目印があれば足さない。書いたあとに版を見て、消えていれば足し直す（`afterWrite`） |
+| `<!-- autopilot-talk-task id=… -->`（`talk-task.js`） | モニターで話して作る定期タスクの本文の 1 行（#6138）。画面が下書きに入れ、**人間が GitHub で作る** | 人間が作った Issue のものだけを信じ、話を済みにする（`linkTaskTalk`）。Bot の書いたものでは結ばない |
 | `<!-- autopilot-continuation ... -->` | checkpoint の残タスク | ファイル + コメント。iteration で世代管理 |
 | `<!-- autopilot-tracker-status -->`（`TRACKER_STICKY_MARKER`） | 分解済み EPIC（トラッカー）Issue 本体の sub-issue 進捗 + Close 指示（#934） | `upsertMarkedComment` → 内部で `stickyUpsertPlan` を再利用（本文同一なら PATCH スキップ）。対象選別は `needsTrackerSticky`（トラッカー && 非終端 && sub-issue total>0） |
 | `<!-- autopilot-epic-decisions count=N -->`（`EPIC_DECISIONS_MARKER`・`epic-flow.js`） | EPIC の Issue の「決定待ち」まとめコメント（1 つ）。**書くのは daemon だけ**（worker は結果の `decisions` で渡す） | `nextEpicDecisionsBody` — 埋めた JSON と合わせて同じものは置きかえ、変わらなければ書かない（`upsertMarkedComment`） |
@@ -166,10 +170,13 @@ daemon / プロンプトが GitHub に置く「機械が識別するコメント
 | `<!-- autopilot-task-migrated id=… -->`（`MIGRATED_MARKER_PREFIX`・`builtin-tasks.js`） | 以前の手元の定義から移したタスクの Issue の本文の 1 行目（#4646）。`bin/autopilot-tasks-to-issues` が下書きに入れ、**人間が Issue に貼る** | `taskMigrationPlan`（書きこみの権限がある人間が作った同じ id の Issue があれば、下書きを出さない） |
 | `<!-- autopilot-task-release-refused -->`（`task-issues.js`） | 質問・頼みの答え待ちのタスクで、🙋 を外したのが書きこみの権限がある人間でなかったときの説明（#5042）。**書くのは daemon だけ** | 書くたびに 🙋 を付け直すので、また外されるまで次は書かない。機械は読まない |
 | `<!-- autopilot-task-host dir=… -->`（`HOST_MARKER_PREFIX`・`task-issues.js`） | タスクの結果のコメント（`asked`）の 2 行目。ホストへの頼みの置き場（#4645）。**書くのは daemon だけ** | `latestHostHandoff`（同じ回の最後の結果のコメントの 2 行目だけを読む） |
+| `<!-- autopilot-task-last who=… what=… -->`（`task-issues.js`） | タスクの結果のコメント（`done`）の 2 行目。用意のあと、人間かホストが最後にすること（#6138）。**書くのは daemon だけ** | `taskLasts`（済んだ回より後の、Bot のものだけを読む）。🙋 は付けない |
+| `<!-- autopilot-task-last-done run=N -->`（`task-issues.js`） | 上のことを、N 回目まで人間が済ませた記録（#6138）。**書くのは daemon だけ**（`POST /tasks/last-done`） | 同じ回まで済んでいれば書かない |
 | `<!-- autopilot-task-host-missing dir=… -->`（`hostMissingMarker`・`task-issues.js`） | `RESULT.md` が無いまま 🙋 が外れたときの説明（#4645）。**書くのは daemon だけ** | 同じ `dir` の目印があれば書かない（🙋 は付け直す）。これより後の人間のコメントは、`RESULT.md` の代わりの答えとみなす |
 | `<!-- autopilot-task-invalid sha=… -->`（`taskInvalidMarker`・`task-issues.js`） | タスクの Issue の予定を読めないときの誤りの説明（#4644）。**書くのは daemon だけ** | `hasTaskInvalidComment` — 同じ本文（sha256）の目印があれば書かない |
 | `<!-- autopilot-learnings-reason-request issue=N -->`（`LEARNINGS_REASON_REQUEST_MARKER`・`learnings.js`） | 学びの PR で、変えた・捨てた理由を人間に頼むコメント（#5055）。**書くのは daemon だけ**（`handOffLearningsPr`） | `findLearningReasonRequest` — Bot の同じ目印があれば書かない。これより後の人間のコメントを `selectLearningReasonAnswers` が選び、扱った ID は `handled-instructions` に残す |
 | `<!-- autopilot-turn state=S at=… fixed=… pr=N url=… note=… -->`（`TURN_MARKER`・`epic-turn.js`） | EPIC の Issue の「だれの番か」の印（#6030）。**書くのは、セッションの AI（`bin/epic-turn`）と、人間が「答えた」を押したときの daemon**。worker は書かない | コメントは 1 つで、書きかえる（`stickyUpsertPlan`）。Bot のものだけを読む（`latestTurn`）。板には、更新の新しい 10 件のコメントから載せる |
+| `<!-- autopilot-human-plan {JSON} -->`（`PLAN_MARKER`・`human-plan.js`） | 人間の作業の予定の控え（済み・autopilot が「次に見る日」へ写した日・AI の案・#6182）。**書くのは daemon だけ**（`human-plan-io.js`） | Issue に 1 つで、書きかえる（`stickyUpsertPlan`）。Bot のものだけを読む（`planRecordOf`）。予定そのものは本文の `人間がすること:` の行が正 |
 | `<!-- autopilot-screen-sort kind=K head=… -->`（`renderSortComment`・`screen-sort.js`） | 小さな PR の画面の確認の分け（PR へのコメント・#6117）。2 行目に JSON（理由・見る点・一度でも「人間が先に見る」になったか・いつ本番に出るか・画面を撮り終えた版 `shot`・人間が画面の確認に替えた印 `chosen` と、もとの分け `from`）。**書くのは daemon だけ**（`recordSort`・`recordShot`・`switchOnce`） | PR に 1 つで、書きかえる（`stickyUpsertPlan`）。Bot のものだけを読む（`latestSort`）。review / address-review の done を DoD（画面を撮る段）へ移すかを `planShot` が決めるのに使う |
 | `<!-- autopilot-screen-left issue=N -->`（`screen-check-io.js`） | 小さな PR が直しの途中でマージされ、残った言葉を Issue #N にした印（PR へのコメント・#6119）。**書くのは daemon だけ**（`keepWords`） | Bot の同じ頭のコメントがあれば、もう作らない |
 | `<!-- autopilot-untrusted-issue -->`（`UNTRUSTED_ISSUE_MARKER`） | 外部の人が書いた Issue・本文を外部の人が書きかえた Issue（タスクの Issue では、Bot が書いたものも・#5042）を、worker を起こさずに Blocked にしたときの説明（#2901）。**書くのは daemon だけ**（`checkIssueTrust`） | `hasUntrustedIssueComment` — Bot の同じ目印があれば書かない（Blocked にはする） |

@@ -210,6 +210,7 @@ function uncoveredStories({ epic, story, children }) {
 module.exports = {
     STORY_HEADING,
     STORY_ITEMS,
+    visibleLines,
     checkEpicStory,
     sectionProblems,
     upsertStorySection,

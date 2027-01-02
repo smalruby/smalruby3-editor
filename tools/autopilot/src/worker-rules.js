@@ -17,7 +17,8 @@ const { MEMORY_RULE } = require('./worker-memory');
 /** 手順書（`prompts/autopilot-<名前>.md`）のあるフェーズと job */
 const WORKER_PHASES = Object.freeze([
     'triage', 'understand', 'discuss', 'decompose', 'implement', 'review', 'address-review', 'verify',
-    'resolve-conflict', 'release-check', 'recheck', 'task', 'learnings', 'learnings-review', 'current-status', 'release-answer', 'design', 'design-scenes',
+    'resolve-conflict', 'release-check', 'recheck', 'task', 'learnings', 'learnings-review', 'current-status', 'release-answer', 'human-plan', 'design', 'design-scenes',
+    'talk-sort', 'talk-propose',
 ]);
 
 /** 案を作るフェーズ */
@@ -34,7 +35,7 @@ const JUDGE = [...PLAN, ...CODE, 'verify', 'release-check'];
 const WORKER_RULES = Object.freeze({
     'communication.md': { keep: WORKER_PHASES.filter((p) => !['release-answer', 'design-scenes'].includes(p)), when: '人間への文・Issue の題名を書く' },
     'working-practices.md': { keep: JUDGE, when: 'worktree を作る・画面の大きさや実機の扱いを決める・upstream の方針を変える（ADR）' },
-    'product-principles.md': { keep: JUDGE, when: '機能・レッスン・画面を考える' },
+    'product-principles.md': { keep: [...JUDGE, 'talk-sort', 'talk-propose'], when: '機能・レッスン・画面を考える' },
     'user-content-settings.md': { keep: JUDGE, when: '設定で何かを隠す・リセットする' },
     'state-change-impact.md': { keep: JUDGE, when: 'その場で状態を書き換える案を出す・データを増やす' },
     'ui-mockup-first.md': { keep: [...PLAN, ...CODE], when: '画面の見た目・使い心地を変える' },
