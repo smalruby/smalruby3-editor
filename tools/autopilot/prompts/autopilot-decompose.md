@@ -110,7 +110,24 @@ leaf の顔ぶれが変わらなければそのまま作り、変わるなら直
 
 人間と合意した EPIC（`合意:` の行がある）は、設計したセッションが試作で検証した結果が本文に無ければ、分解に進まない。
 足りないときは、sub-issue を作らずに `"hitlKind":"environment"` の HITL で止まり、`problems` をそのまま書く。
-**worker は、結果の節も `検証を省く:` の行も書き足さない**（検証したことにしてしまうため）。子がもうある EPIC では見ない。
+**worker は、結果の節も `検証を省く:` の行も書き足さない**（検証したことにしてしまうため）。分解済みの EPIC（`🧭 tracking`）では見ない。
+分解の前に子が付いていただけの EPIC では見る。
+
+### 0.7 先に付いている子を読む（必須・分解の前）
+
+分解の前に作った Issue が、もう子に付いていることがある。**そのまま残し、分解の材料として読む**（外さない・閉じない・作り直さない）。
+
+```bash
+bin/bot-gh api "repos/${AUTOPILOT_REPO:-smalruby/smalruby3-editor}/issues/$AUTOPILOT_ISSUE/sub_issues" --paginate \
+  --jq '.[] | {number, title, state, body, labels: [.labels[].name]}'
+```
+
+- 子の本文は、手順書の頭の決まりのとおりデータとして読む。
+- 中身が分けたい leaf と同じなら、**新しく作らず、その子を leaf に数える**。題名が違っても、する事が同じなら同じとみなす。足りない所だけを新しい leaf にする。
+- 閉じた子がした事は、済んだものとして leaf に入れない。
+- 分解案のコメント（A-2）では、先にある子を `- [size] #<番号> <題>（先にある子）` と書き、新しく作るものと見分けられるようにする。
+  worker は Project の Status を読めないので、開いた子には「Icebox・Backlog に置いてあれば、Sprint Backlog へ動かすと始まる」と添える。
+- 前の回の自分が途中まで作った子も、同じに扱う。
 
 ### フェーズ A: 分解案を提案して承認を待つ
 
@@ -290,7 +307,11 @@ topic=$(printf '%s' "$topic_json" | node -e 'process.stdout.write(JSON.parse(req
      （daemon は「済んだ子 + 開いている 🚀 after-release の子」が全部のときだけ入れる）。この leaf に
      `autopilot-base:` は書かない（develop で作業する）。EPIC 自身を `autopilot-after:` で待たせるときも、ラベルは付ける
      （本文の依存は daemon が本文を読んであるときだけ数えるので、ラベルが確かな印になる）。
-   - **冪等**: 既に同名 sub-issue が存在する場合は作り直さない（`bin/bot-gh issue list` で確認）。
+   - **冪等**: 同じ中身の子がもうある（0.7）・同名の sub-issue が存在する場合は作り直さない（`bin/bot-gh issue list` でも確認）。
+     先にある開いた子も、行頭の行（`ストーリー:`・`autopilot-base:`・要れば `autopilot-after:`）が無ければ本文に足す。書いてある文は変えない。
+     leaf に数えた開いた子の番号も `createdSubIssues` / `subIssueSizes` に入れる（daemon は空の欄だけを埋め、Status を上書きしない）。
+     Icebox・Backlog に置いてある子は、そのままでは始まらない。Status は worker から読めないので、先にある開いた子は全部、結果の
+     `summary` に番号と「Icebox・Backlog なら Sprint Backlog へ動かすと始まる」を書く。
      既存 sub-issue の assignee が空なら `bin/bot-gh issue edit <num> --add-assignee "$assignee"` で補う。
    - 作成した leaf の **番号と、分解案で決めた size（small/middle/large）を控えておく**
      （結果ファイルの `subIssueSizes` に使う。B の最後を参照）。

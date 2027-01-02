@@ -77,7 +77,7 @@ describe('useTeacherGroups handleCreateFromStandard (#3036)', () => {
         await act(async () => {
             made = await result.current.handleCreateFromStandard(group, [creation('a'), creation('b')]);
         });
-        expect(made).toEqual({ made: 2, found: 0 });
+        expect(made).toEqual({ made: 2, found: 0, firstId: 'id-a' });
         expect(mockCreateClassroom.mock.calls[0][6]).toEqual(
             expect.objectContaining({
                 topic: 'チャット',
@@ -119,7 +119,7 @@ describe('useTeacherGroups handleCreateFromStandard (#3036)', () => {
                 creation('c'),
             ]);
         });
-        expect(made).toEqual({ made: 1, found: 0 });
+        expect(made).toEqual({ made: 1, found: 0, firstId: 'id-a' });
         expect(mockCreateClassroom).toHaveBeenCalledTimes(2);
         expect(list().map((c) => [c.classroomId, c.hasAssignment])).toEqual([
             ['id-a', true],
@@ -158,12 +158,27 @@ describe('useTeacherGroups handleCreateFromStandard (#3036)', () => {
         const { made, created, list } = await createAll({}, [there('a'), there('b', { hasAssignment: false })]);
         expect(created).toEqual(['c']);
         expect(mockSetAssignment.mock.calls.map((call) => call[1])).toEqual(['old-b', 'id-c']);
-        expect(made).toEqual({ made: 2, found: 1 });
+        expect(made).toEqual({ made: 2, found: 1, firstId: 'old-b' });
         expect(list().map((c) => [c.classroomId, c.hasAssignment])).toEqual([
             ['old-a', true],
             ['old-b', true],
             ['id-c', true],
         ]);
+    });
+
+    test('tells the first one that was made, for the list to open (#6000)', async () => {
+        expect((await createAll({}, [])).made.firstId).toBe('id-a');
+        expect((await createAll({}, [there('a')])).made.firstId).toBe('id-b');
+        // The one left empty is filled in, not made: it is the first of what was made all the same.
+        expect((await createAll({}, [there('a', { hasAssignment: false })])).made.firstId).toBe('old-a');
+        expect((await createAll({}, [there('a'), there('b')])).made.firstId).toBe('id-c');
+    });
+
+    test('tells the first one also when it stopped in the middle, and none when none was finished (#6000)', async () => {
+        mockSetAssignment.mockResolvedValueOnce({}).mockRejectedValueOnce(new Error('boom'));
+        expect((await createAll({}, [])).made).toEqual({ made: 1, found: 0, firstId: 'id-a' });
+        mockSetAssignment.mockRejectedValueOnce(new Error('boom'));
+        expect((await createAll({}, [])).made.firstId).toBeFalsy();
     });
 
     test('tells when everything was there already, and tells nothing of it when it stopped', async () => {

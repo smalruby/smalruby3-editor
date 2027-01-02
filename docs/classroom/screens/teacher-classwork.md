@@ -5,8 +5,31 @@
 - **部品**: `teacher-assignment-board.jsx`・`retention-icons.jsx`（`packages/scratch-gui/src/components/classroom-modal/`）
 - **画像の撮り直し**: `DOCS_SHOTS=1 node tools/playwright-verify/verify-classroom-board-classwork.mjs`・`verify-classroom-board-expiry.mjs`（保存期限の札）・
   `verify-classroom-assignment-detail.mjs`（課題を作成）・`verify-classroom-standard-empty.mjs`（課題が無いとき）。0282 は `capture-classroom-current-assignment-docs.mjs`
+- **確かめ**: `node tools/playwright-verify/verify-classroom-board-list-detail.mjs`（左右の形と、標準課題 8 件の行の数。API はまねる）・`verify-classroom-retention-notice.mjs`（保存期限の知らせの折り返し）
 
 ![クラスの画面 — 授業のタブ](../screenshots/0211-teacher-assignment-board.png)
+
+## 左に一覧・右に選んだ課題
+
+[左で選んで、右で見る画面](common-teacher.md)の 1 つ。左に［＋ 作成 ▾］・一覧・凡例、右に**選んだ課題 1 つの中身**を出す。行を押しても一覧は見えたまま。
+
+- **右に出す課題**（`shownBoardAssignment`・`lib/classroom-today-assignment.js`）: 先生が選んだ課題 → 今日の課題 → これから使う課題（`suggestFirstAssignment`）→ 一覧のいちばん上、の順に決める。右に出ている課題の行に色を付ける。今日の課題なら、右の題の横にも「今日の課題」の札を出す。課題が 1 つも無い・一覧をまだ読めていないときは、右の枠を出さず、左だけを全幅で出す
+- **選んだ扱いになるもの**: 行を押した課題・標準課題から作った課題・［ストリーム］の「確かめること」と記録から開いた課題・［全画面で映す］を押した課題。自動で出しているあいだだけ、📌 を付けかえると右も替わる
+- **もう一度押す**: 数を読み直し、フォーカスを右の題へ移す。読み直しているあいだは前の数を残す。読めなかったときも前の数を残し、「数を読めませんでした。…」を出す。読み込み中に続けて押しても、読むのは 1 回
+- **覚えるもの**: 選んだ課題と読んだ数。課題の画面・映す画面・ほかのタブから戻っても同じ課題を出し、数は読み直す。エディタへ隠して戻したときも同じ課題で、数は読んだものをそのまま使う。クラス一覧へ戻る・別のクラスを開く・ログアウトで忘れる。端末には保存しない。選んだ課題をしまったら、次の課題を自動で出す（元に戻しても、選んだ扱いには戻らない）
+- **読む数**: ［授業］を開いたときに読むのは、右に出す 1 件だけ（名簿・提出・課題の 3 つ）。「いま N 人」はクラスの presence 1 回で全部の行に付く
+- **見える所へ送る**: 右に出た課題の行が見えなければ、一覧の枠の中だけを送る。閉じた「これからの課題」の中なら開く。手で閉じたものは、右の課題が替わるまで開け直さない
+- **1023px 以下**は左右に並べず、いままでどおり行がその場で開く（開く行は 1 つだけ）。ほかの画面から［ストリーム］に戻ったときは、開いていた行の数を、［授業］を開くまで読まない。広い幅から狭めると、右に出ていた課題の行が開く。狭い幅から広げると、開いていた行（閉じていれば、前に選んだ課題）が右に出る
+
+| data-testid | 要素 | 説明 |
+|---|---|---|
+| `classroom-board-pane` | div (region) | 右の枠（1024px 以上で、出す課題があるときだけ） |
+| `classroom-board-pane-title` | h3 | 右の題（もう一度押すと、ここへフォーカスが移る） |
+| `classroom-board-pane-current-mark` | span | 右の題の横の「今日の課題」 |
+| `classroom-board-pane-share-suggested` | span | 右の題の横の「共有おすすめ」（運営が共有をすすめた課題だけ。行の印は縮むので、全文をここで読む）。題と 1 段に入らない印は、題の下へ回る |
+| `classroom-board-pane-tag-{種類}-{classroomId}` | span | 右の「いまの数」の札（`now`・`joined`・`submitted`・`cleared`・`unreturned`） |
+| `classroom-board-pane-failed` | p (status) | 「数を読めませんでした。…」 |
+| `classroom-board-row-failed-{classroomId}` | p (status) | 1023px 以下の開いた行の「数を読めませんでした。行を閉じて、もう一度開くと読み直します。」（前の数は残す） |
 
 ## ［＋ 作成 ▾］
 
@@ -60,7 +83,7 @@
 - **トピックの中の並びは、生徒の課題の一覧と同じ**（先生が見ているものと生徒が見ているものを合わせる。Google Classroom も先生と生徒で同じ並び）。単元のトピックも、ほかのトピック・トピックなしも同じ決まり。**同じ授業日の課題の並べ方（第何時の順）も先生と生徒で同じ**で、どちらも同じ比べ方（`compareLessonOrder`・`lib/classroom-group-utils.js`）を使う（生徒の一覧の帯・行の分け方は[課題の一覧](student-class-assignments.md)）:
   1. **今日の課題**: 📌 で決めた課題と、授業日が今日の課題（📌 が先。ほかは第何時の小さい順。生徒の一覧で帯に出なかった授業日が今日の課題も同じ順）。
      📌 が無いときは、授業日がいちばん近い課題（［ストリーム］のカードと同じ決め方。生徒の一覧の帯に出る課題）をいちばん上に置く。どちらのときも、今日の課題の行に「**今日の課題**」の札（「📘 第 N 時」と同じ形の文字の札・`classroom-board-current-mark-{classroomId}`）を付ける。札のクラスは 📘 の札と分けてある（`.board-row-current-mark`。見た目は今は同じ）。
-     札が並んで行の幅が足りないときは、名前より先に数の札（いま N 人・参加・提出・返却）を丸ごと隠し、名前を残す（札の途中で切らない）。名前が切れたときは、名前に重ねると全文が出る（`title`）。
+     1023px 以下で札が並んで行の幅が足りないときは、名前より先に数の札（いま N 人・参加・提出・返却）を丸ごと隠し、名前を残す（札の途中で切らない）。名前が切れたときは、名前に重ねると全文が出る（`title`）。
      今日の授業日の課題が無い日は、いちばん近い授業日の課題が今日の課題になる。その課題を過ぎた課題（新しい順・同じ日は第何時の大きい順）や「これからの課題」の中に置いたままにすると、生徒の一覧では帯（いちばん上）に出るので、同じ日の課題の上下が先生と生徒で逆になる（先生「第 2 時 → 第 1 時」、生徒「帯に第 1 時 → 行に第 2 時」）。先生が口で言う「上から 2 つ目」がそろうように、その課題だけを上へ動かし、同じ日のほかの課題はもとのまとまりの並びのまま。決めていないときに授業日が今日の課題があれば、それはもともと今日のまとまりの先頭なので、並びは変わらない。
 
      ![今日の授業日の課題が無い日の［授業］（いちばん近い過去の授業日の第 1 時が今日の課題。「今日の課題」の札が付いていちばん上に来て、その下に同じ日の第 2 時が並ぶ）](../screenshots/0282-board-current-past-lesson-date.png)
@@ -101,40 +124,47 @@
 
 ## 課題の行
 
-- **課題の行（アコーディオン）**: ふだんは「課題名・数の札・授業日・⋮」。押すとその場で開く（開く行は 1 つだけ）。
-  - **数の札**（Google Classroom の「提出済み・割り当て済み」の数にあたる）: 「参加 24/40」（青）「提出 12」（緑。レッスンの課題は「クリア 31」）「返却していない 3」（だいだい）。一覧のすべての行の数は読まないので、出すのは**いまある値だけ**: 参加・提出・クリアは、行を開いたか「今日の課題」カードで数を読み込んだ課題と、**生徒がいる課題**。［授業］を開いたとき・読み直したとき（「いま N 人」の読み込み〔presence〕が届いたとき）に、**今日の課題**（📌 か、授業日がいちばん近い課題。生徒が参加コードで参加する・移ってくる課題）と、**いま開いている生徒がいる課題**（人数の多い順）の数を、行を開かなくても読む。合わせて **3 件まで**（`BOARD_SUMMARY_MAX`。1 件で名簿・提出・課題の 3 つを読むので、［授業］を開くたびに多くても 9 回）。［いまの様子］の 30 秒ごとの読み直しでは読まない（授業中の画面を重くしないため）。返却していない数は課題の一覧の `unreturnedCount`（1 以上のとき。数を持たない古い課題・レッスンの課題には無い）。**返却した数**は一覧にも行の数にも無いので出さない
+- **課題の行**: 「📌・第 N 時・課題名・札・授業日・⋮」。押すと右の中身が替わる（1023px 以下では、その場で開く）。
+  - **札は 1 つ**（1024px 以上）: 保存期限が 7 日以内なら「保存期限」、無ければ「いま N 人」、それも無ければ「返却していない N」。課題名は全角 8 文字より縮めず、札が入らなければ「返却していない N」は「…」、保存期限は「⚠ …」にする（重ねると全文）。「いま N 人」と「保存期限切れ」は縮めず、いつも全文を見せる。「第 N 時」は、どの行でも課題名の前に出す。そのあとに「今日の課題」「レッスン」「共有おすすめ」・札・授業日の順に続ける。分からない数は札を出さない
+  - **入りきらないとき**（1024px 以上）: 1 行に収めるため、長い「共有おすすめ」は「共…」まで縮める（重ねると全文。右の題の横にも全文を出す）。空きは「保存期限 → 共有おすすめ → 返却していない N → 課題名」の順に使い、「第 N 時」と、「今日の課題」か「レッスン」も並ぶ行だけは、全文が入らない札より共有おすすめを先にする。「第 N 時」「レッスン」と「いま N 人」が並ぶ行（今日の課題を除く）は、「共…」まで縮めても入らないので、そのあいだ「共有おすすめ」を行に出さない（右の題の横には出る）。保存期限が近く「共有おすすめ」も付いた行と、「いま N 人」のある行では、英語の「Undecided」（授業日が未定）も、入らなければ縮める（重ねると全文）。「第 N 時」「今日の課題」「レッスン」・日付は縮めない。それでも入りきらないもの（「今日の課題」の行の「いま N 人」と授業日や、「保存期限切れ」の行）は、消さずに後ろの方から 2 行目へ回す
+  - **1023px 以下の行の札**: 「参加 24/40」「提出 12」（レッスンの課題は「クリア 31」）「返却していない 3」も、いまある値だけを並べる。presence が届いたときに、**今日の課題**と**いま開いている生徒がいる課題**（人数の多い順）の数を、合わせて **3 件まで**（`BOARD_SUMMARY_MAX`）読む。［いまの様子］の 30 秒ごとの読み直しでは読まない
+  - 返却していない数は課題の一覧の `unreturnedCount`（レッスンの課題には無い）。課題の数を読んだら、数えた値をこの一覧の値に書きもどすので、行の札と［ストリーム］の「確かめること」もそろう
   - 授業日は利用者の時間帯の日付で出す（⋮ の「授業日」の入力も同じ）
-  - 開いた中: **参加コード**、保存期限、説明の 1 行目、「提出済み N ・ 参加済み N（N 人中）」、［**課題を開く**］（課題詳細へ。Google Classroom の「手順を表示」にあたる）。数と説明は**行を開いたときに読み込む**（一覧の表示を遅くしない。`listMembers` + `listSubmissions` + `getAssignment`）。**開くたびに読み直す**（参加した生徒の数を新しくする。読み直しているあいだは前に読んだ数を出したままにし、読み直しに失敗しても前の数を残す）。「N 人中」の席の数は、読み込んだ数ではなく課題の一覧の `studentCount` を使う。クラスの設定で人数を変えたら、課題の一覧を読み直す（サーバーがクラスの人数を課題へ書き写すため）。［⚙ クラスの設定］から課題のボードに戻ったときも、開いている行と「今日の課題」カードの数を読み直す。課題ごとの人数を変えたときも一覧の値をそろえる
+  - **選んだ課題の中身**（右の枠と、1023px 以下の開いた行で同じ部品 `AssignmentDetail`）: 参加コードと［⛶ **全画面で映す**］（これからの課題でも出す）、いまの数、説明の 1 行目、保存期限。下に［**説明を直す**］（課題の画面の［説明］）・［**課題を開く**］（主ボタン。［メンバー］）・［**採点**］（その課題の採点）。右では、返却していない数が分からなければ「-」と出す（0 は出さない）
+  - 中身の数と説明は**選ぶたびに読み直す**（`listMembers` + `listSubmissions` + `getAssignment`）。席の数は課題の一覧の `studentCount` を使い、クラスの設定で人数を変えたら一覧を読み直す。［⚙ クラスの設定］から戻ったときも読み直す
   - 表示だけの値にもラベル（「参加コード」「授業日」）を付ける（R1）
   - 行の ⋮: 「トピック」「授業日」の変更と「共有」（中身＝説明ページかスターターがある課題だけ）。標準課題から作った課題で授業日が決まっているものには「授業日を未定にする」も出す
   - 授業日が未定の課題は、閉じた行に「授業日 未定」と出す（ラベル付き）
   - レッスンの課題: 開いた中に「課題クリア N」、閉じた行に「レッスン」の印（[レッスンの課題](student-lesson.md)）
 
-![開いた課題の行（保存期限 7 日以内）](../screenshots/0213-board-expiry-badge-download.png)
+![選んだ課題の保存期限が 7 日以内のとき](../screenshots/0213-board-expiry-badge-download.png)
 
 | data-testid | 要素 | 説明 |
 |---|---|---|
 | `classroom-board-standard-mark-{classroomId}` | span | 課題の行の「📘 第 N 時」（標準課題から作った課題で、同じ単元の番号が 2 種類以上あるときだけ） |
 | `classroom-board-name-{classroomId}` | span | 課題の行の名前（切れたときは `title` に全文） |
 | `classroom-board-row-{classroomId}` | li | 課題行 |
-| `classroom-board-row-toggle-{classroomId}` | button | 課題行本体（押すとその場で開く・`aria-expanded`。開く行は 1 つだけ） |
+| `classroom-board-row-toggle-{classroomId}` | button | 課題行本体（押すと右の中身が替わる・`aria-pressed`・`aria-controls`。1023px 以下はその場で開く・`aria-expanded`） |
 | `classroom-board-row-date-{classroomId}` | span | 閉じた行の「授業日」（ラベル付き。利用者の時間帯の日付） |
 | `classroom-board-row-date-undecided-{classroomId}` | span | 閉じた行の「授業日 未定」（授業日が未定の課題・#3470） |
 | `classroom-board-row-tags-{classroomId}` | span | 行の数の札のまとまり（出す札が無い行には無い） |
-| `classroom-board-row-tag-joined-{classroomId}` / `classroom-board-row-tag-submitted-{classroomId}` / `classroom-board-row-tag-cleared-{classroomId}` | span | 「参加 N/N」「提出 N」（レッスンの課題は「クリア N」）。**今日の課題の行の「参加」は、その日に入った生徒**（[ストリームのカード](teacher-class-stream.md#今日の課題のカード)と同じ数）、ほかの行は単元を通した数。行を開いたか、今日の課題カードで数を読み込んだ課題だけ |
+| `classroom-board-row-tag-joined-{classroomId}` / `classroom-board-row-tag-submitted-{classroomId}` / `classroom-board-row-tag-cleared-{classroomId}` | span | 「参加 N/N」「提出 N」（レッスンの課題は「クリア N」）。**今日の課題の行の「参加」は、その日に入った生徒**（[ストリームのカード](teacher-class-stream.md#今日の課題のカード)と同じ数）、ほかの行は単元を通した数。1023px 以下だけ。数を読み込んだ課題だけ |
 | `classroom-board-row-tag-unreturned-{classroomId}` | span | 「返却していない N」（課題の一覧の `unreturnedCount` が 1 以上の課題） |
 | `classroom-board-row-tag-now-{classroomId}` | span | 「いま N 人」（青。その課題をいま開いている席の数。1 人以上のときだけ） |
 | `classroom-board-row-menu-{classroomId}` | button | 課題行の ⋮（中にトピック・授業日・共有） |
 | `classroom-board-topic-{classroomId}` | select | ⋮ の「トピック」 |
 | `classroom-board-date-{classroomId}` | input | ⋮ の「授業日」（並び順キー） |
 | `classroom-board-date-undecide-{classroomId}` | button | ⋮ の「授業日を未定にする」（標準課題から作り、授業日が決まっている課題だけ・#3470） |
-| `classroom-board-row-detail-{classroomId}` | div | 開いた行の中身 |
-| `classroom-board-row-code-{classroomId}` | span | 開いた中の「参加コード」 |
+| `classroom-board-row-detail-{classroomId}` | div | 選んだ課題の中身（右の枠か、開いた行の中） |
+| `classroom-board-row-code-{classroomId}` | span | 選んだ課題の「参加コード」 |
 | `classroom-board-row-description-{classroomId}` | p | 開いた中の説明の 1 行目（読み込み後・説明があるときだけ） |
-| `classroom-board-row-counts-{classroomId}` | span | 開いた中の「提出済み・参加済み（N 人中）」（参加の数え方は上の札と同じ。開いたときに読み込む） |
+| `classroom-board-row-counts-{classroomId}` | span | いまの数（右では札、1023px 以下の開いた行では「提出済み・参加済み（N 人中）」。参加の数え方は上の札と同じ） |
 | `classroom-board-row-lesson-cleared-{classroomId}` | span | 開いた中の「課題クリア N」（レッスンの課題だけ・#1603） |
 | `classroom-board-lesson-mark-{classroomId}` | span | 閉じた行の「レッスン」の印（レッスンの課題だけ・#1603） |
-| `classroom-board-open-{classroomId}` | button | 開いた中の［課題を開く］（課題詳細へ） |
+| `classroom-board-row-fullscreen-{classroomId}` | button | 参加コードの横の［⛶ 全画面で映す］ |
+| `classroom-board-edit-description-{classroomId}` | button | ［説明を直す］（課題の画面の［説明］へ） |
+| `classroom-board-open-{classroomId}` | button | ［課題を開く］（課題詳細へ） |
+| `classroom-board-open-grading-{classroomId}` | button | ［採点］（その課題の採点へ） |
 | `classroom-board-share-{classroomId}` | button (menuitem) | 課題行の ⋮ の「共有」（説明ページかスターターがある課題だけ） |
 
 ## 保存期限
@@ -150,6 +180,7 @@
   - 期限切れの札に点線の枠を使わない（点線はプレースホルダーだけ。[`../design-system/README.md`](../../design-system/README.md) の「点線の使いどころ」）。濃い赤の塗りで強めることもしない（もう対処できないものを強調しない）。
   - 印は絵文字ではなく、札の文字の色で描く（絵文字の ⌛ は色つきで出て、灰色の札に沈まない）。
   - 期限の切れた課題を**開いた中**も、赤の警告にせず、札と同じ灰色の地と砂時計の 1 行にする（`.board-row-retention-expired`・地 `$color-expired-background`・文字 `$color-expired-text`。太字にしない）。文は「保存期限切れ（2026/11/11）。まもなく自動で削除されます。ダウンロードして保存してください。」と、過ぎた日付を未来の形（「〜に削除されます」）で書かない。ダウンロードのヒントは期限の近い警告（「この課題と提出物は 2026/11/11 に自動削除されます。ダウンロードして保存してください。」）と同じ言い方にする。開いた中の日付は、近い方も切れた方も期限まで 8 日より先の灰色の 1 行も、課題詳細と同じ年つきの書式（利用者の言葉の書式 `intl`）で書き、ブラウザの言葉に従わない。閉じた行の札は幅が狭いので月/日のまま。［全作品ダウンロード］は残す（DynamoDB の TTL で行が消えるまでは、先生の提出の一覧 `GET /classrooms/{id}/submissions` は ttl で絞らずに読めるため）。ボタンのふだんの地は白で、hover の地は札と同じ灰色（`$color-expired-background`・白に約 1.16:1）にし、期限が近いボタンの淡い赤の hover（約 1.14:1）と同じくらい見分けられるようにする。
+  - 開いた中の 1 行（期限が近い・期限切れの両方）は、幅が足りないと［全作品ダウンロード］だけが下の段へ回り、文は印（⚠・砂時計）の右で折り返す。印は文の 1 行めにそろえ、印だけの段を作らない（`.retention-lead`。課題の画面の保存期限も同じ部品の形）。
   - 見た目はモックアップで人間と決めた（案 A。https://claude.ai/artifact/WPxeDXPNs9HMuN2AHpuCCj ・決めた値 `plan=a`・`dim=on`）。
 
 ![閉じた行の保存期限の札（期限が近い淡い赤の札と、期限の切れた灰色の札・薄くした行）](../screenshots/0279-board-expiry-marks.png)

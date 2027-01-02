@@ -11,6 +11,7 @@ export const GOOGLE_DRIVE_ALERT = {
     DOWNLOAD_FAILED: 'googleDriveDownloadFailed',
     INVALID_FILE: 'googleDriveInvalidFile',
     SAVE_FAILED: 'googleDriveSaveFailed',
+    SIGN_IN_EXPIRED: 'googleDriveSignInExpired',
     FILENAME_REQUIRED: 'googleDriveFilenameRequired',
 };
 
@@ -18,7 +19,11 @@ export const GOOGLE_DRIVE_ALERT = {
 export const GOOGLE_DRIVE_ALERT_IDS = [...Object.values(GOOGLE_DRIVE_ALERT), ...Object.values(GOOGLE_AUTH_ALERT)];
 
 /** The alerts that are out of date once a save succeeds. */
-export const GOOGLE_DRIVE_SAVE_ALERT_IDS = [GOOGLE_DRIVE_ALERT.SAVE_FAILED, ...Object.values(GOOGLE_AUTH_ALERT)];
+export const GOOGLE_DRIVE_SAVE_ALERT_IDS = [
+    GOOGLE_DRIVE_ALERT.SAVE_FAILED,
+    GOOGLE_DRIVE_ALERT.SIGN_IN_EXPIRED,
+    ...Object.values(GOOGLE_AUTH_ALERT),
+];
 
 /** The alerts about the "Save a copy to Google Drive" dialog. They are out of date once it closes. */
 export const GOOGLE_DRIVE_SAVE_DIALOG_ALERT_IDS = [
@@ -51,6 +56,14 @@ export const googleDriveAlertMessages = defineMessages({
         id: 'gui.googleDriveAlerts.saveFailed',
         defaultMessage: 'Could not save to Google Drive. Please check the network and save again.',
         description: 'Alert when a project could not be saved to Google Drive',
+    },
+    [GOOGLE_DRIVE_ALERT.SIGN_IN_EXPIRED]: {
+        id: 'gui.googleDriveAlerts.signInExpired',
+        defaultMessage:
+            'Your Google sign-in ran out, so the project was not saved. Choose "Save" in the menu and sign in again.',
+        description:
+            'Alert on the mobile screen when the auto-save stopped because the Google sign-in ran out; ' +
+            '"Save" is the item of the mobile menu (gui.mobile.drawer.file.save)',
     },
     [GOOGLE_DRIVE_ALERT.FILENAME_REQUIRED]: {
         id: 'gui.googleDriveAlerts.filenameRequired',

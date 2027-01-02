@@ -182,6 +182,8 @@ describe('useStandardAssign', () => {
         expect([madeIn('g3'), madeIn('g1'), madeIn('g2')]).toEqual([[], CHAT, SENSOR]);
         expect(mockServer.rows.every((r) => r.lessonDateUndecided && r.hasAssignment)).toBe(true);
         expect(result.current.classrooms).toHaveLength(5);
+        // Nothing is submitted yet: the count is known without reading the list again (#6048).
+        expect(result.current.classrooms.every((c) => c.unreturnedCount === 0)).toBe(true);
         expect(result.current.groups.find((g) => g.groupId === 'g1').topics).toEqual(['chat']);
         expect(loadStandardPlans(token)).toEqual({});
     });

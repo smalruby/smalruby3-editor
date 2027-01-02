@@ -270,6 +270,7 @@ autopilot が EPIC を Release Check にし、観点のコメント（`<!-- auto
     道具は、フォローアップの EPIC を探し（無ければ作る・2 回目からは同じものに足す）、子をその sub-issue にし（親があれば付けかえる）、
     本文の行頭を `autopilot-base: <フォローアップの topic>` と `autopilot-after: #<EPIC>` にする
     （元の EPIC が develop に入ってから着手する。確認中の topic とぶつからない）。
+    Project #4 にも道具が入れる（出力の `"enrolled":true` を確かめる。失敗したら同じコマンドをもう一度流す）。
     フォローアップの EPIC は元の EPIC の sub-issue にしない。EPIC の外の develop 宛ての単発の Issue にはしない
     （人間が 1 つずつマージすることになり、確認もまとめられない）。
   - 決定待ち・コメントで「後で」とされたものも、後回し（(a)）と同じにする。

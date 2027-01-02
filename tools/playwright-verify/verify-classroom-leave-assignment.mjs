@@ -80,7 +80,7 @@ const openDetail = async (dirty = true) => {
         await wait('classroom-board');
     }
     await click('classroom-board-tab-classwork');
-    if ((await page.getAttribute(tid('classroom-board-row-toggle-c1'), 'aria-expanded')) !== 'true') {
+    if (!(await page.$(tid('classroom-board-open-c1')))) {
         await click('classroom-board-row-toggle-c1');
     }
     await click('classroom-board-open-c1');

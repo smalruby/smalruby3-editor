@@ -17,6 +17,7 @@ import {
 import {
     createdStandardRow,
     createStandardClassroom,
+    filledStandardRow,
     fillStandardClassroom,
     resendStandardStarter,
 } from '../lib/classroom-standard-create.js';
@@ -196,11 +197,7 @@ const useStandardAssign = ({
                 const onFilled = () => {
                     if (current.cancelled) return;
                     setClassrooms((prev) =>
-                        prev.map((c) =>
-                            c.classroomId === classroomId
-                                ? { ...c, hasAssignment: true, hasLesson: !!creation.lesson }
-                                : c,
-                        ),
+                        prev.map((c) => (c.classroomId === classroomId ? filledStandardRow(c, creation) : c)),
                     );
                 };
                 await call((token) =>

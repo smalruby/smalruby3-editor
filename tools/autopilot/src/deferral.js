@@ -164,10 +164,15 @@ function addToFollowUpEpic(epic, issues, cfg, { next = true } = {}) {
     return run;
 }
 
+/** 道具に渡す引数。Project には daemon が自分で入れる（`deps.enroll`）ので、道具には入れさせない */
+function followUpAddArgs(epic, issues, cfg, next) {
+    return ['add', String(epic), ...issues.map(String), '--repo', cfg.repo, '--no-enroll', ...(next ? ['--next'] : [])];
+}
+
 async function runEpicFollowUpAdd(epic, issues, cfg, next) {
     const bin = path.join(__dirname, '..', 'bin', 'epic-followup');
     const { stdout } = await promisify(execFile)(process.execPath,
-        [bin, 'add', String(epic), ...issues.map(String), '--repo', cfg.repo, ...(next ? ['--next'] : [])], { maxBuffer: 8 * 1024 * 1024, timeout: ADD_TIMEOUT_MS });
+        [bin, ...followUpAddArgs(epic, issues, cfg, next)], { maxBuffer: 8 * 1024 * 1024, timeout: ADD_TIMEOUT_MS });
     return JSON.parse(stdout.trim().split('\n').pop());
 }
 
@@ -234,5 +239,5 @@ async function applyDeferrals(item, result, outcome, info, cfg, log, deps) {
 
 module.exports = {
     MAX_DEFER_RUNS, isDeferrableHitl, isDeferredDecision, deferralsFromResult, deferredIssueTitle, renderDeferredIssueBody,
-    renderDeferredComment, deferredState, addToFollowUpEpic, applyDeferrals,
+    renderDeferredComment, deferredState, followUpAddArgs, addToFollowUpEpic, applyDeferrals,
 };

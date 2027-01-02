@@ -102,8 +102,9 @@ EPIC の sub-issue を作り（本文に目印 `<!-- autopilot-release-pr epic=E
 - topic は元の EPIC が develop に入る前に develop から作るので、daemon は子の新しいブランチを topic から切る前に、
   **独自のコミットの無い topic を develop へ早送り**する（`topicFastForwardPlan`・`fastForwardTopicBase`）。
 - Project #4 のフィールドと 🙋 は daemon が書く。worker は結果の `followUps` に、フォローアップの EPIC を `mode:"epic"`
-  （Kind=EPIC・Backlog・EPIC Decomposed・🙋）、子を `deferred`（Icebox・🙋 なし）で入れる。セッションは `epic-followup` に
-  `--enroll` を付ける（EPIC を同じ形で Project に入れる。子はセッションが Icebox に入れる）。
+  （Kind=EPIC・Backlog・EPIC Decomposed・🙋）、子を `deferred`（Icebox・🙋 なし）で入れる。セッションが流した
+  `epic-followup` は、何も付けなくても EPIC と足した子を同じ形で Project に入れる（付け忘れて、どの画面にも出ない EPIC ができたため）。
+  worker の中では入れず、daemon は `--no-enroll` を付けて呼ぶ（書くのは daemon だけ）。
 - はじめて入れるときだけ、列「段階」に `⏸ まだ設計できない` を入れ、列「EPIC なに待ち」に元の EPIC の番号を書く。人間に見せるだけの印で、あとから読まない・
   直さない。名前は `src/phases.js` の `EPIC_STAGE_FIELD`・`EPIC_STAGE_NOT_READY`・`EPIC_WAIT_FIELD`。
 - **始めるとき**: Backlog のあいだも、子を足す・同じ元の EPIC のものを探して使い回すのは変わらない（開いている Issue の印で探し、Status を見ない）。

@@ -727,6 +727,7 @@ test/helpers/*
 !test/helpers/lesson-hint-text-rules.js
 !test/helpers/compile-css.js
 !test/helpers/web-locks.js
+!test/helpers/window-width.js
 
 # Level 2: test/integration/*
 test/integration/*
@@ -828,6 +829,7 @@ test/unit/components/*
 !test/unit/components/classroom-session-expired-alert.test.jsx
 !test/unit/components/board-menu.test.jsx
 !test/unit/components/teacher-assignment-board-row-marks.test.jsx
+!test/unit/components/teacher-assignment-board-list-detail.test.jsx
 !test/unit/components/use-escape-to-close.test.jsx
 !test/unit/components/close-button-keys.test.jsx
 !test/unit/components/action-menu.test.jsx
@@ -1083,6 +1085,7 @@ test/unit/containers/*
 !test/unit/containers/use-teacher-assignment-starter-describe.test.js
 !test/unit/containers/use-teacher-classrooms-loaded.test.js
 !test/unit/containers/use-teacher-classrooms-rename.test.js
+!test/unit/containers/use-teacher-classrooms-row-summary.test.js
 !test/unit/containers/use-teacher-classrooms-project.test.js
 !test/unit/containers/use-teacher-classrooms-enrich.test.js
 !test/unit/containers/use-teacher-classrooms-seat.test.js
@@ -1099,6 +1102,7 @@ test/unit/containers/*
 !test/unit/containers/use-teacher-groups-update.test.js
 !test/unit/containers/use-teacher-groups-presence.test.js
 !test/unit/containers/use-teacher-groups-standard.test.js
+!test/unit/containers/use-teacher-groups-unreturned.test.js
 !test/unit/containers/use-teacher-assignment-standard.test.js
 !test/unit/components/teacher-assignment-editor-standard.test.jsx
 !test/unit/components/teacher-standard-assignments.test.jsx
@@ -1113,6 +1117,7 @@ test/unit/containers/*
 !test/unit/containers/use-teacher-evaluation-stale-runs.test.js
 !test/unit/containers/use-teacher-evaluation-status.test.js
 !test/unit/containers/use-teacher-evaluation-open-work.test.js
+!test/unit/containers/use-teacher-evaluation-open-assignment.test.js
 !test/unit/containers/use-teacher-evaluation-token-refresh.test.js
 !test/unit/containers/use-teacher-submissions-open.test.js
 !test/unit/containers/use-teacher-submissions-download.test.js
@@ -1197,6 +1202,7 @@ test/unit/lib/lessons/published-courses.json
 !test/unit/lib/play-share-analytics.test.js
 !test/unit/lib/reset-display.test.js
 !test/unit/lib/reset-all.test.js
+!test/unit/lib/classroom-standard-create.test.js
 !test/unit/lib/classroom-standard-created.test.js
 !test/unit/lib/ruby-to-blocks-converter-hoc.test.jsx
 !test/unit/lib/classroom-error-messages.test.js

@@ -813,9 +813,11 @@ export default {
     'gui.classroom.projection.meshMissingPeople': 'Not connected yet',
     'gui.classroom.projection.lessonLoading': 'Loading…',
     'gui.classroom.projection.lessonError': "Couldn't load the lesson progress",
-    'gui.classroom.board.retentionTitle': 'Retention',
+    'gui.classroom.board.checkTitle': 'To check',
+    'gui.classroom.board.checkName': 'Session {number}: {name}',
+    'gui.classroom.board.checkNone': 'Nothing to check.',
+    'gui.classroom.board.checkUnknown': 'Some assignments have an unknown number.',
     'gui.classroom.board.retentionItem': '"{name}" is deleted on {date}',
-    'gui.classroom.board.retentionNone': 'No assignment is deleted within 7 days.',
     'gui.classroom.board.retentionNext': 'Next: "{name}" on {date}',
     'gui.classroom.board.tabStream': 'Stream',
     'gui.classroom.board.tabClasswork': 'Classwork',
@@ -845,6 +847,14 @@ export default {
     'gui.classroom.board.topicDialogTitle': 'Add topic',
     'gui.classroom.board.topicNamePlaceholder': 'e.g. Unit 1: Animation',
     'gui.classroom.board.lessonDateLabel': 'Lesson date',
+    'gui.classroom.board.editDescription': 'Edit the description',
+    'gui.classroom.board.countsLabel': 'Counts',
+    'gui.classroom.board.descriptionLabel': 'Description',
+    'gui.classroom.board.retentionLabel': 'Kept until',
+    'gui.classroom.board.countsFailed':
+        'The counts could not be read. Press the row in the list again to read them again.',
+    'gui.classroom.board.countsFailedInRow':
+        'The counts could not be read. Close the row and open it again to read them again.',
     'gui.classroom.board.joinCodeLabel': 'Join code',
     'gui.classroom.board.rowMenu': 'Assignment options',
     'gui.classroom.board.rowCounts': 'Submitted {submitted} · Joined {joined} of {capacity}',
@@ -3121,6 +3131,8 @@ export default {
     'gui.googleDriveAlerts.invalidFile':
         'Could not read this file as a project. Please choose a Smalruby project file (.sb3).',
     'gui.googleDriveAlerts.saveFailed': 'Could not save to Google Drive. Please check the network and save again.',
+    'gui.googleDriveAlerts.signInExpired':
+        'Your Google sign-in ran out, so the project was not saved. Choose "Save" in the menu and sign in again.',
     'gui.googleDriveAlerts.filenameRequired':
         'The project cannot be saved without a file name. Please enter a file name.',
     'gui.menuBar.cannotSwitchToV1':
