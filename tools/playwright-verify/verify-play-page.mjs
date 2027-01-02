@@ -1,4 +1,4 @@
-// スマホのページ（`/play/`・docs/play/README.md）を確かめる。1 分ほどで終わる。
+// スマホのページ（`/play/`・docs/play/README.md）を確かめる。2 分ほどで終わる。
 // 作品は、このスクリプトの中で作る。API は画面の中でまねる。
 // --stg を付けると、stg にクラスと課題を作り、生徒として作品を出して、本物の API で確かめる（終わったら片づける。
 // .env の DEV_BYPASS_TOKEN を使い、値は出さない）。
@@ -391,42 +391,109 @@ try {
         };
         await Promise.all([openNext(), openNext(), openNext()]);
 
-        // メッシュの表示が、矢印のボタン・ステージに重ならない（いちばん長い文で。生徒がまだつないでいないことにする）
-        const tab = await context.newPage();
-        await mockShares(await makeWork({
-            flag: { opcode: 'event_whenkeypressed', fields: { KEY_OPTION: ['up arrow', null] } },
-            left: { opcode: 'event_whenkeypressed', fields: { KEY_OPTION: ['left arrow', null] } },
-            down: { opcode: 'event_whenkeypressed', fields: { KEY_OPTION: ['down arrow', null] } },
-            mesh: { opcode: 'meshV2_messageValue' },
-        }, { extensions: ['meshV2'] }), tab, { meshDomain: 'verifyplaypage' });
-        await tab.route('**/graphql', (route) => route.fulfill({
-            headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' },
-            json: { data: { listGroupsByDomain: [] } },
-        }));
-        for (const [locale, asks] of [['ja', '作った人の画面で'], ['en', 'Ask the maker']]) {
-            await tab.goto('about:blank');
-            await tab.setViewportSize({ width: 667, height: 320 });
-            await tab.goto(`${BASE_URL}/play/?locale=${locale}#${share.shareId}`);
-            await tab.getByTestId('play-start').tap({ timeout: 30000 });
-            await tab.getByTestId('play-restart').waitFor({ timeout: 30000 });
-            const text = await tab.getByTestId('play-mesh-state').innerText();
-            check(`生徒がまだなら、頼むことが出る（${locale}）`, text.startsWith(asks), text);
-            for (const [width, height] of [[667, 320], [844, 390], [1024, 768]]) {
-                await tab.setViewportSize({ width, height });
-                await tab.waitForTimeout(500);
-                const hits = await tab.evaluate(() => {
-                    const shown = ['play-mesh-state', 'play-mesh-connect', 'play-key-up-arrow', 'play-key-left-arrow', 'play-key-down-arrow', 'play-restart']
-                        .map((id) => document.querySelector(`[data-testid="${id}"]`));
-                    const boxes = [...shown, document.querySelector('canvas')].map((element) => element.getBoundingClientRect());
-                    return boxes.flatMap((a, i) => boxes.slice(i + 1).map((b, j) => [i, i + 1 + j, a, b]))
-                        .filter(([, , a, b]) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1)
-                        .map(([i, j]) => `${i}-${j}`);
-                });
-                check(`メッシュの表示が、キーのボタンとステージに重ならない（${locale}・${width}×${height}）`, hits.length === 0, hits.join());
-                await tab.screenshot({ path: resolve(SHOT_DIR, `play-mesh-keys-${locale}-${width}.png`) });
+        // メッシュの表示が、キーのボタン・ステージ・［最初から］に重ならず、日本語が語の途中で折れない（#6353）。
+        // 作品の 4 種 × 5 つの状態 × 3 つの大きさ × 2 つの言葉。状態は、画面の中の接続（mesh）の答えを替えて作る
+        const arrowKeys = ['up arrow', 'left arrow', 'right arrow', 'down arrow'];
+        const letterKeys = [...'abcdefghijk'];
+        const meshWorks = {
+            keyboard: letterKeys,
+            'arrows-keyboard': [...arrowKeys, ...letterKeys],
+            arrows: arrowKeys,
+            none: [],
+        };
+        const setMeshState = (tab, state) => tab.evaluate((next) => {
+            const element = document.querySelector('[data-testid="play-mesh"]');
+            let fiber = element[Object.keys(element).find((key) => key.startsWith('__reactFiber$'))];
+            while (!fiber.memoizedProps?.mesh) fiber = fiber.return;
+            fiber.memoizedProps.mesh.getState = () => next;
+            // ステージの大きさを測り直すときに、左右の列も描き直される
+            window.dispatchEvent(new Event('resize'));
+        }, state);
+        const readMesh = (tab) => tab.evaluate(() => {
+            const of = (id) => document.querySelector(`[data-testid="${id}"]`);
+            const shown = [...document.querySelectorAll('main button'), of('play-mesh-state'), of('play-keyboard')]
+                .filter((element) => element && !of('play-keyboard')?.contains(element.parentElement));
+            const named = [...shown, document.querySelector('canvas')]
+                .map((element) => [element.dataset.testid || element.tagName, element.getBoundingClientRect()]);
+            // 文字盤は、開いているあいだ、ステージの下に重なる（メッシュの表示とだけ比べる）
+            const pairs = named.flatMap((one, i) => named.slice(i + 1).map((other) => [one, other]))
+                .filter((pair) => !(pair.some(([name]) => name === 'play-keyboard') && pair.some(([name]) => name === 'CANVAS')));
+            const hits = pairs
+                .filter(([[, x], [, y]]) => x.left < y.right - 1 && y.left < x.right - 1 && x.top < y.bottom - 1 && y.top < x.bottom - 1)
+                .map(([[x], [y]]) => `${x} と ${y}`);
+            const words = of('play-mesh-state');
+            const lines = [];
+            let broken = false;
+            for (const node of words.childNodes) {
+                if (node.nodeType !== Node.TEXT_NODE) continue;
+                const range = document.createRange();
+                range.selectNodeContents(node);
+                const tops = [...new Set([...range.getClientRects()].map((rect) => Math.round(rect.top)))];
+                if (tops.length > 1) broken = true;
+                const last = lines.at(-1);
+                if (last && last.top === tops[0]) last.text += node.textContent;
+                else lines.push({ top: tops[0], text: node.textContent });
             }
-        }
-        await tab.close();
+            const button = of('play-mesh-connect')?.getBoundingClientRect();
+            const box = words.getBoundingClientRect();
+            return {
+                hits, broken, lines: lines.map(({ text }) => text).join('／'), height: box.height,
+                gap: button ? button.top - box.bottom : null, overflows: words.scrollWidth > words.clientWidth,
+            };
+        });
+        const sizes = [[667, 320], [844, 390], [1024, 768]];
+        const checkMeshWork = async ([name, keys]) => {
+            const tab = await context.newPage();
+            await tab.route('**/graphql', (route) => route.fulfill({
+                headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' },
+                json: { data: { listGroupsByDomain: [] } },
+            }));
+            await mockShares(await makeWork({
+                ...Object.fromEntries(keys.map((key) => [key, { opcode: 'event_whenkeypressed', fields: { KEY_OPTION: [key, null] } }])),
+                mesh: { opcode: 'meshV2_messageValue' },
+            }, { extensions: ['meshV2'] }), tab, { meshDomain: 'verifyplaypage' });
+            for (const [locale, asks] of [['ja', '作った人の画面で'], ['en', 'Ask the maker']]) {
+                await tab.goto('about:blank');
+                await tab.setViewportSize({ width: 667, height: 320 });
+                await tab.goto(`${BASE_URL}/play/?locale=${locale}#${share.shareId}`);
+                await tab.getByTestId('play-start').tap({ timeout: 30000 });
+                await tab.getByTestId('play-restart').waitFor({ timeout: 30000 });
+                const text = await tab.getByTestId('play-mesh-state').innerText();
+                check(`生徒がまだなら、頼むことが出る（${name}・${locale}）`, text.startsWith(asks) && !text.includes('\u200B'), text);
+                for (const [width, height] of sizes) {
+                    await tab.setViewportSize({ width, height });
+                    await tab.waitForTimeout(300);
+                    for (const state of ['connecting', 'connected', 'lost', 'notYet', 'failed']) {
+                        await setMeshState(tab, state);
+                        await tab.waitForTimeout(50);
+                        const seen = await readMesh(tab);
+                        const what = `${name}・${state}・${locale}・${width}×${height}`;
+                        check(`メッシュの表示が重ならない（${what}）`, seen.hits.length === 0 && !seen.overflows, seen.hits.join());
+                        if (locale === 'ja') check(`語の途中で折れない（${what}）`, !seen.broken, seen.lines);
+                        if (keys.includes('up arrow')) check(`文が 84px まで（${what}）`, seen.height <= 84, `${seen.height}px`);
+                        else if (state !== 'connected') check(`ボタンが文のすぐ下（${what}）`, Math.abs(seen.gap - 24) <= 1, `${seen.gap}px`);
+                        if (width === 667) await tab.screenshot({ path: resolve(SHOT_DIR, `play-mesh-${name}-${state}-${locale}.png`) });
+                    }
+                    if (!(await tab.getByTestId('play-keyboard-open').count())) continue;
+                    await tab.getByTestId('play-keyboard-open').tap();
+                    for (const state of ['lost', 'notYet', 'failed']) {
+                        await setMeshState(tab, state);
+                        await tab.waitForTimeout(50);
+                        const seen = await readMesh(tab);
+                        check(`文字盤を開くと、文は見え、［もう一度つなぐ］は出ない（${name}・${state}・${locale}・${width}×${height}）`,
+                            seen.hits.length === 0 && seen.gap === null, seen.hits.join());
+                        if (width === 667) await tab.screenshot({ path: resolve(SHOT_DIR, `play-mesh-${name}-open-${state}-${locale}.png`) });
+                    }
+                    await tab.getByTestId('play-keyboard-close').tap();
+                }
+            }
+            await tab.close();
+        };
+        const meshWaiting = Object.entries(meshWorks);
+        const checkNextMesh = async () => {
+            for (let work = meshWaiting.shift(); work; work = meshWaiting.shift()) await checkMeshWork(work);
+        };
+        await Promise.all([checkNextMesh(), checkNextMesh()]);
     }
 
     if (!onStg) {

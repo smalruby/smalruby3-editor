@@ -7,6 +7,8 @@ import AnswerBar from '../../../src/play/answer-bar.jsx';
 import KeyPad from '../../../src/play/key-pad.jsx';
 import createKeyPresses from '../../../src/play/key-presses.js';
 
+jest.mock('../../../src/play/controls.css', () => ({ meshAroundKeys: 'meshAroundKeys' }));
+
 const show = (element) =>
     render(
         <IntlProvider locale="ja" messages={messages}>
@@ -180,5 +182,35 @@ describe('KeyPad', () => {
         fireEvent.click(screen.getByRole('button', { name: '文字盤' }));
         rerender(element(null));
         expect(screen.getByTestId('play-keyboard')).toBeInTheDocument();
+    });
+
+    describe('with the mesh', () => {
+        const lostMesh = { connect: jest.fn(), getState: () => 'lost', subscribe: () => () => {} };
+        const showWithMesh = (more) =>
+            show(<KeyPad mesh={lostMesh} pad={{ ...pad, ...more }} presses={makePresses()} />);
+
+        test.each([
+            ['arrows', { arrows: ['up arrow'], keyboard: false }, true],
+            ['arrows and the keyboard', { arrows: ['up arrow'], keyboard: true }, true],
+            ['only the keyboard', { arrows: [], keyboard: true }, false],
+            ['no keys on the left', { arrows: [], keyboard: false }, false],
+        ])('parts the words and the button only around the arrows (%s)', (_, keys, parted) => {
+            showWithMesh(keys);
+            expect(screen.getByTestId('play-mesh').classList.contains('meshAroundKeys')).toBe(parted);
+        });
+
+        test('hides the button to connect, but not the words, while the keyboard covers it', () => {
+            showWithMesh({ arrows: [], keyboard: true });
+            fireEvent.click(screen.getByTestId('play-keyboard-open'));
+            expect(screen.getByTestId('play-mesh-state')).toHaveTextContent('切れました');
+            expect(screen.queryByTestId('play-mesh-connect')).not.toBeInTheDocument();
+            fireEvent.click(screen.getByTestId('play-keyboard-close'));
+            expect(screen.getByTestId('play-mesh-connect')).toBeInTheDocument();
+        });
+
+        test('shows nothing about the mesh in a work without it', () => {
+            show(<KeyPad pad={pad} presses={makePresses()} />);
+            expect(screen.queryByTestId('play-mesh')).not.toBeInTheDocument();
+        });
     });
 });

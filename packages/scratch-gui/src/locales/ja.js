@@ -3542,11 +3542,13 @@ export default {
     'gui.play.retry': 'もう一度ためす',
     'gui.play.turnSideways': 'スマホを横に向けてください',
     'gui.play.partUnsupported': 'この作品の一部は、スマホでは動きません',
+    // \u200B: 幅の狭い列で折り返してよい場所（play/controls.css の .mesh-state。1 行に 8 文字・5 行まで）
     'gui.play.mesh.connecting': 'つないでいます…',
     'gui.play.mesh.connected': 'つながりました',
     'gui.play.mesh.lost': '切れました',
-    'gui.play.mesh.notYet': '作った人の画面で［スマホとメッシュでつなぐ］を押してもらってください',
-    'gui.play.mesh.failed': 'つながりませんでした',
+    'gui.play.mesh.notYet':
+        '作った人の画面で\u200B［スマホと\u200Bメッシュで\u200Bつなぐ］を\u200B押して\u200Bもらって\u200Bください',
+    'gui.play.mesh.failed': 'つながり\u200Bませんでした',
     'gui.play.mesh.connect': 'もう一度つなぐ',
     'gui.play.tapToAnswer': 'おして こたえる',
     'gui.play.answer': 'こたえ',
