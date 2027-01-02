@@ -666,11 +666,50 @@ try {
     await left('');
     await fits(send());
     await phone.getByRole('button', {name: 'あとで'}).tap();
+    ok('質問 3 つ: 選ぶ・書くたびに残りの数が減り、そろうと消えて押せる。幅 320 でもはみ出さない');
+    // iPhone で開いたまま、Mac で答える（#6237）。数とボタンは、iPhone に出ている答えのとおりに変わる
+    store.take(5786);
+    await phone.evaluate(() => localStorage.removeItem('autopilot:answer:5786')); // 前の回の言葉を引き継がせない（D20）
+    store.setQuestions(5786, {...three, round: 100});
+    await look();
+    await openAsk();
+    await left('あと 3 つの質問に答えると、送れます');
+    const macSaves = async (...answers) => {
+        const r = await fetch(`http://localhost:${monitor.address().port}/answer`, {
+            method: 'POST', headers: {'content-type': 'application/json', 'x-autopilot-token': token},
+            body: JSON.stringify({issue: 5786, round: 100, proceed: false, answers: answers.map(([q, key, note]) => ({q, key, note, age: 0}))})
+        });
+        assert.equal(r.status, 200, await r.text());
+        await look();
+    };
+    const count = async n => {
+        await phone.locator('#ask-left', {hasText: `あと ${n} つ`}).waitFor();
+        await left(`あと ${n} つの質問に答えると、送れます`);
+    };
+    await macSaves(['q1', 'a', null]);
+    await count(2);
+    await macSaves(['q3', null, 'Mac で書いた言葉']);
+    await count(1);
+    await macSaves(['q3', null, null]);
+    await count(2);
+    await macSaves(['q2', 'b', null], ['q3', null, 'Mac で書いた言葉']);
+    await phone.locator('#ask-left').waitFor({state: 'hidden'});
+    await left('');
+    assert.equal(await phone.getByLabel('答え', {exact: true}).inputValue(), 'Mac で書いた言葉');
+    await fits(send());
+    await shot('ask-from-mac-320');
+    const sentBefore = proceeded.length;
+    await send().tap();
+    await phone.getByText('答えを受け取りました').waitFor();
+    await look();
+    await phone.waitForTimeout(1000);
+    assert.deepEqual(proceeded.slice(sentBefore), [[5786, 100, [['a', null], ['b', null], [null, 'Mac で書いた言葉']]]]);
+    await phone.getByRole('button', {name: /次の番へ|番の一覧へ/}).tap();
+    ok('Mac で答えると、開いたままの iPhone の残りの数も変わり、そろうとそのまま送れて 1 回だけ届く');
     store.take(5786);
     Object.assign(state.board.items.find(x => x.issue === 5786), {hitl: false, status: 'In Progress'});
     await look();
     await row(5786).waitFor({state: 'detached'});
-    ok('質問 3 つ: 選ぶ・書くたびに残りの数が減り、そろうと消えて押せる。幅 320 でもはみ出さない');
     const uncut = async () => {
         const words = await row(6031).locator('small').first().evaluate(x => ({text: x.textContent, cut: x.scrollHeight > x.clientHeight}));
         assert.ok(!words.cut && /🙋 を外すと始まります$/.test(words.text), `次にすることが切れない: ${JSON.stringify(words)}`);
