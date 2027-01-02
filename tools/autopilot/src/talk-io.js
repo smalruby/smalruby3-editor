@@ -94,9 +94,24 @@ const talkView = (t, cfg, making, state) => ({ ...t, ...(hostPasteOf(t) ? { past
 const publicOf = (t, cfg, state) => ((talkPlace(t) || {}).kind === 'task' ? talkTaskPublic : P.talkPublic)({ ...t, imageBase: P.talkImageBase(cfg.repo, t.id), ...(state ? familyOf(t, state.talkStore.list()) : {}) });
 const additionOf = (t, cfg) => P.talkAddition({ ...t, imageBase: P.talkImageBase(cfg.repo, t.id) });
 
-/** 話す所（monitor-work.js）。板と、マージして板から外れたものの記録から決める。GitHub は読まない */
-const placeOf = (state, issue) => workPlace([...((state.board && state.board.items) || []),
-    ...Object.values((state.finished && state.finished.items) || {}).map((x) => ({ ...x, kind: x.size === 'epic' ? 'EPIC' : 'Issue' }))], issue);
+/**
+ * 話す所（monitor-work.js）。板と、マージして板から外れたものの記録から決める。GitHub は読まない。
+ * どちらにも無い子（済んで外れた子・起動し直して板をまだ読んでいないとき）は、分かっている親の所にする。送ったあとに、答えの付く所と開いている所が分かれないように。
+ * @param {object} state
+ * @param {number} issue
+ * @param {(number|null)} [parent] GitHub で確かめた親。無ければ、前に聞いたときの親か、着手の前に読んだ親（`state.parents`）
+ */
+function placeOf(state, issue, parent = null) {
+    const items = [...((state.board && state.board.items) || []),
+        ...Object.values((state.finished && state.finished.items) || {}).map((x) => ({ ...x, kind: x.size === 'epic' ? 'EPIC' : 'Issue' }))];
+    const at = workPlace(items, issue);
+    if (at.known) return at;
+    const asked = state.talkStore && state.talkStore.list().find((t) => t.purpose === 'work' && t.about === issue);
+    const up = parent || (asked && asked.issue) || (state.parents && state.parents.get(issue));
+    if (!up) return at;
+    const raw = ((state.itemsCache && state.itemsCache.items) || []).find((x) => x && x.issue === issue);
+    return { ...workPlace([...items, { kind: 'Issue', ...raw, issue, parent: { number: up } }], issue), known: false };
+}
 
 /** 答える worker が途中で置いた「分かった所」。いちばん多く書いたもの（頼み直すと 2 つ動く） */
 function readNotes(state, id) {

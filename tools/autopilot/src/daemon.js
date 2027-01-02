@@ -2128,8 +2128,7 @@ async function dispatchInScope(item, cfg, state, log) {
             blocked: state.blockedHub ? state.blockedHub.channel(item.issue, phase, session) : undefined,
             // 人間が POST /stop で止めたら、restart せずに終える（#3500）
             shouldStop: () => state.stopRequests instanceof Set && state.stopRequests.has(item.issue),
-        });
-        if (talksFile) fs.rmSync(talksFile, { force: true });
+        }).finally(() => { if (talksFile) fs.rmSync(talksFile, { force: true }); });
         // 止めが効かずに終わった run（結果を書き終えていた・失敗）の印は捨てる。残すと、次の実作業系フェーズを
         // 待つ形になった item を stalled の復帰が拾わない（#3500）
         if (state.stopRequests instanceof Set) state.stopRequests = stopRequestsAfterRun(state.stopRequests, item.issue, res.action);

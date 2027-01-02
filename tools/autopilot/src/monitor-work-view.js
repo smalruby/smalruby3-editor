@@ -141,7 +141,7 @@ function workBodyHtml() {
   if (!p.ok) return '<p class="tk-note" data-testid="work-cannot">' + esc(p.why) + '</p><p class="tk-sub">' + lr('#' + wkAsked) + '</p>';
   const at = workTalks(wkTalks, p.issue);
   return (p.about ? '<p class="tk-sub" data-testid="work-about">' + lr('#' + p.about + ' は #' + p.issue + ' の子なので、話は #' + p.issue + ' にまとめて残します。') + '</p>' : '')
-    + (p.known ? '' : '<p class="tk-sub" data-testid="work-unknown">' + lr('#' + p.issue) + ' は、いまの一覧にありません。済んだ EPIC・小さなタスクなら、そのまま聞けます（送るときに GitHub で確かめます）。</p>')
+    + (p.known ? '' : '<p class="tk-sub" data-testid="work-unknown">' + lr('#' + (p.about || p.issue)) + ' は、いまの一覧にありません。済んだ EPIC・小さなタスクなら、そのまま聞けます（送るときに GitHub で確かめます）。</p>')
     + (wkFailed ? '<p class="tk-note">前に話したことを読めませんでした。つながったら、読み直します。</p>' : wkLoaded ? '' : '<p class="tk-sub">読んでいます…</p>')
     + (at.idea.length ? '<h4 class="wk-sub">アイデアのときに話したこと</h4>' + at.idea.map(wkIdeaHtml).join('') + (at.here.length ? '<h4 class="wk-sub">ここで話したこと</h4>' : '') : '')
     + at.here.map(wkTalkHtml).join('');
@@ -181,8 +181,25 @@ async function loadWork() {
   }
   renderWork();
 }
-// 板が古くて、どの EPIC の子かがあとで分かったとき。書いた言葉はそのまま残す
-function wkMoveBox(place) { wkKeepBox(); wkPlace = place; wkKeepBox(); }
+// どの EPIC の子かが、あとで分かったとき。書いた言葉と画像を親の所へ移し、親の所の書きかけも残す
+function wkMoveBox(place) {
+  const box = document.getElementById('workbox');
+  const old = wkPlace.issue;
+  const at = place.issue;
+  delete wkBoxes[old];
+  wkPlace = place;
+  box.value = [wkBoxes[at], box.value].filter((x) => x && x.trim()).join('\n\n');
+  wkKeepBox();
+  const read = (n) => tkDb('readonly', (s) => s.get('work-' + n)).then((list) => (Array.isArray(list) ? list : []));
+  Promise.all([read(at), read(old)]).then(([there, here]) => {
+    if (!wkShown || wkPlace.issue !== at) return;
+    const all = there.concat(wkImages.length ? wkImages : here).slice(0, TALK_IMAGES_MAX);
+    if (!all.length) return;
+    wkImages = all;
+    wkPaintImages();
+    wkKeepImages(at, all).then(() => wkKeepImages(old, []));
+  });
+}
 const syncWork = () => { if (wkShown) return loadWork(); };
 
 // ---- 見たこと。答えの終わりが画面に 1 秒入ったら、daemon に残す（ほかの画面でも消える） ----

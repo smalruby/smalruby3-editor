@@ -8,17 +8,17 @@
  */
 
 const TALK_SHAPE_CSS = `
-  #talkscroll .tk-options .ibtn { display: block; width: 100%; text-align: left; margin-top: 8px; background: var(--ap-surface); }
+  :is(#talkscroll, #workscroll) .tk-options .ibtn { display: block; width: 100%; text-align: left; margin-top: 8px; background: var(--ap-surface); }
   .tk-options .tk-sub { display: block; font-weight: 400; }
   .tk-parts { margin: 6px 0 0; padding: 0; list-style: none; }
   .tk-parts li { border-top: 1px solid var(--ap-line); padding: 8px 0; overflow-wrap: anywhere; }
   .tk-parts li:last-child { padding-bottom: 0; }
   .tk-parts b, .tk-parts .tk-sub { display: block; }
-  #talkscroll .tk-parts .ibtn { min-height: 28px; padding: 2px 10px; font-size: var(--ap-font-sm); }
+  :is(#talkscroll, #workscroll) .tk-parts .ibtn { min-height: 28px; padding: 2px 10px; font-size: var(--ap-font-sm); }
   .tk-whole > summary { cursor: pointer; padding: 6px 0; color: var(--ap-muted); font-size: var(--ap-font-sm); }
-  #talkscroll .tk-check { display: flex; align-items: center; gap: 10px; min-height: 40px; margin-top: 8px; font-weight: 700; width: fit-content; cursor: pointer; }
+  :is(#talkscroll, #workscroll) .tk-check { display: flex; align-items: center; gap: 10px; min-height: 40px; margin-top: 8px; font-weight: 700; width: fit-content; cursor: pointer; }
   .tk-check input { width: 20px; height: 20px; margin: 0; }
-  @media (max-width: 899px) { #talkscroll .tk-parts .ibtn { min-height: 36px; } }
+  @media (max-width: 899px) { :is(#talkscroll, #workscroll) .tk-parts .ibtn { min-height: 36px; } }
 `;
 
 const TALK_SHAPE_SCRIPT = String.raw`

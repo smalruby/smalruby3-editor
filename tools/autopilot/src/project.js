@@ -817,6 +817,8 @@ async function getIssueMeta(repo, issueNumber, token, deps = {}) {
         assignees: (j.assignees || []).map((a) => (a && a.login) || '').filter(Boolean),
         // 親 Issue（sub-issue の親 EPIC）。REST の parent_issue_url から番号だけ取る（追加の API なし）
         parent: parentIssueNumber(j.parent_issue_url),
+        // PR の番号でも同じ口が答える（作業の所で聞くのは Issue だけ・#6273）
+        ...(j.pull_request ? { pullRequest: true } : {}),
         // 子の数（話したことを EPIC の本文に足してよいか・#6135）
         ...(j.sub_issues_summary ? { subTotal: j.sub_issues_summary.total || 0 } : {}),
         // 作った時刻（定期のタスクの、最初の予定の起点・#4644）

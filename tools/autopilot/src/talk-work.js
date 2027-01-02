@@ -8,6 +8,7 @@
  */
 const T = require('./talk');
 const { workTalks } = require('./monitor-work');
+const { talkSwap } = require('./talk-public');
 const { AUTOPILOT_LABEL, TRACKING_LABEL } = require('./phases');
 
 /** AI が返してよい種類。答えた・頼みを受け取った・ここでは答えられない（ホストに貼る文にする） */
@@ -74,10 +75,12 @@ function refuseWorkOp(t, op, body, now) {
 
 /**
  * 板に無い番号（済んで外れた EPIC など）の話す所を、GitHub の中身で決める。
- * @param {{body:string, labels:string[], parent:(number|null)}} meta project.getIssueMeta
+ * @param {{body:string, labels:string[], parent:(number|null), pullRequest?:boolean}} meta project.getIssueMeta
  * @param {number} issue
  */
 function githubPlace(meta, issue) {
+    // autopilot のラベルは PR にも付く
+    if (meta.pullRequest) return { ok: false, why: `#${issue} は PR なので、ここでは聞けません。EPIC か小さなタスクの番号で開いてください。` };
     if (/^(?:<!--\s*)?autopilot-task-(?:at|from|once)\b/m.test(meta.body)) return { ok: false, why: '定期タスクのことは、ここでは聞けません。GitHub で直してください。' };
     if (!meta.labels.includes(AUTOPILOT_LABEL) && !meta.labels.includes(TRACKING_LABEL)) return { ok: false, why: `#${issue} は、autopilot の EPIC・小さなタスクではないので、ここでは聞けません。` };
     return meta.parent && !meta.labels.includes(TRACKING_LABEL) ? { ok: true, issue: meta.parent, about: issue } : { ok: true, issue, about: null };
@@ -86,14 +89,16 @@ function githubPlace(meta, issue) {
 // ---- 次の AI に渡す文（H11） ----
 
 const quote = (s) => String(s || '').trim().split(/\r?\n/).map((l) => `> ${l}`).join('\n');
+/** 人間の言葉。公開しないと決めて言い換えた所は、言い換えたあとの言葉で渡す（もとの言葉が GitHub に出る道を作らない） */
+const wordsOf = (t, text) => quote(talkSwap(text, t.marks).trim() || '（画像だけ）');
 /** 渡してよいか。まだ読んでいないもの・言い直した・やめたもの・公開しない言葉の印が残るものは渡さない（D83） */
 const canGive = (t) => Boolean(t.reply) && !['closed', 'stopped'].includes(t.state) && !T.openMarks(t).length;
 
 function oneTalk(t) {
     const r = t.reply;
     const head = `### ${t.purpose === 'work' ? (r.kind === 'request' ? '頼み' : '聞いたこと') : 'アイデアのとき'}${t.about ? `（#${t.about} のこと）` : ''}`;
-    const out = [head, '', '人間:', '', quote(t.text.trim() || '（画像だけ）')];
-    for (const a of t.answers || []) out.push('', `AI が聞いたこと: ${a.ask}`, '', '人間の答え:', '', quote(a.text.trim() || '（画像だけ）'));
+    const out = [head, '', '人間:', '', wordsOf(t, t.text)];
+    for (const a of t.answers || []) out.push('', `AI が聞いたこと: ${talkSwap(a.ask, t.marks)}`, '', '人間の答え:', '', wordsOf(t, a.text));
     if (t.purpose === 'work') {
         if (r.request) out.push('', `AI の読み取り（参考）: ${r.request}`);
         if (r.text) out.push('', 'AI の答え（参考）:', '', quote(r.text));

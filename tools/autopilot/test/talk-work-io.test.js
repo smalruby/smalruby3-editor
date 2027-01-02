@@ -60,6 +60,24 @@ test('定期タスク・GitHub で確かめられないものは断り、何も�
     assert.equal((await done.ask({ issue: 99, text: 'x' })).body.talk.issue, 99, '板から外れた、済んだ EPIC');
 });
 
+test('板から外れた子で聞いても、答えは聞いた番号の所から見える。同じ番号で開き直しても、親の話になる（H5）', async () => {
+    const s = setup({ meta: async () => ({ body: '', labels: ['🤖 autopilot'], state: 'CLOSED', parent: 10 }) });
+    const { body } = await s.ask({ issue: 99, text: 'x' });
+    assert.deepEqual([body.talk.issue, body.talk.about], [10, 99]);
+    const at = s.get('/talks?issue=99');
+    assert.deepEqual([at.place.issue, at.place.about, at.place.title, at.talks.map((t) => t.id)], [10, 99, 'EPIC', [body.talk.id]]);
+});
+
+test('PR の番号では聞けない（autopilot のラベルは PR にも付く）', async () => {
+    const s = setup({ meta: async () => ({ body: '', labels: ['🤖 autopilot'], state: 'OPEN', parent: null, pullRequest: true }) });
+    const r = await s.ask({ issue: 99, text: 'x' });
+    assert.equal(r.status, 400);
+    assert.match(r.body.message, /PR/);
+    assert.equal(s.state.talkStore.list().length, 0);
+    const gh = async () => JSON.stringify({ number: 99, labels: [], pull_request: { url: 'x' } });
+    assert.equal((await require('../src/project').getIssueMeta('o/r', 99, 't', { gh })).pullRequest, true);
+});
+
 test('答える worker: 読むだけの道具で動き、EPIC とアイデアの話を受け取り、答えが同じ所に付く（e1・D29・D31）', async () => {
     const s = setup();
     s.state.talkStore.put({ ...T.newTalk({ id: 't-i', text: 'アイデアの言葉' }, { now: 1, waiting: 0, limits: T.talkLimits({}) }), state: 'done', reply: { kind: 'epic', title: 't', similar: [] }, result: { issue: 10, kind: 'epic' } });
@@ -117,6 +135,9 @@ test('次の AI に渡すファイル: 子の worker にも EPIC の話を渡し
     const file = workIo.deliverTalks(s.state, 11, cwd);
     assert.match(fs.readFileSync(file, 'utf8'), /出どころは/);
     assert.match(phasePromptCommand('autopilot-implement', 11, '/p', { talksFile: file }), new RegExp(path.basename(file)));
+    // 起動し直したすぐあとは、板をまだ読んでいない。着手の前に読んだ親（state.parents）で決める
+    const booting = { talkStore: s.state.talkStore, board: null, parents: new Map([[11, 10]]) };
+    assert.match(fs.readFileSync(workIo.deliverTalks(booting, 11, tmp()), 'utf8'), /出どころは/);
     io.talkOnce(s.ctx, 'remove', { id: body.talk.id });
     assert.equal(workIo.deliverTalks(s.state, 11, cwd), null);
     assert.equal(fs.existsSync(file), false);

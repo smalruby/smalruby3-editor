@@ -26,6 +26,7 @@ async function askWork(ctx, body, deps = {}) {
             return no(502, 'issue not read', 'GitHub でこの番号を確かめられなかったので、渡せませんでした。もう一度押してください。');
         }
         place = W.githubPlace(meta, issue);
+        if (place.ok && place.about) place = talkIo.placeOf(state, issue, place.issue);
     }
     if (!place.ok) return no(400, 'not a place to ask', place.why);
     const r = talkIo.talkOnce(ctx, 'add', { text: body.text, images: body.images, issue: place.issue }, { purpose: 'work', about: place.about });

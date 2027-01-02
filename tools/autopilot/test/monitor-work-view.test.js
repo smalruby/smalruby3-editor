@@ -25,7 +25,7 @@ function setup({ talks = [], place = { ok: true, known: true, issue: 10, about: 
     const json = (status, body) => ({ ok: status < 400, status, json: async () => body, headers: { get: () => 'application/json' }, text: async () => JSON.stringify(body) });
     const p = page({ store, fetch: async (url, init) => {
         calls.push([String(url), init && init.body ? JSON.parse(init.body) : null]);
-        if (!init || !init.method || init.method === 'GET') return json(200, { place, talks });
+        if (!init || !init.method || init.method === 'GET') return json(200, { place: typeof place === 'function' ? place(Number(String(url).split('issue=')[1])) : place, talks });
         return post ? post(String(url), json) : json(200, { ok: true, talk: talk({ id: 't-20270102-bbbb', state: 'reading', phase: 'reading', reply: null, result: null }) });
     } });
     vm.runInContext('this.work = { open: openWork, act: workAction, draw: renderWork, send: () => sendWork(null), close: closeWork, flow: (x) => flowHtml(x), shown: () => wkShown };', p.ctx);
@@ -100,12 +100,21 @@ test('送ると番号と言葉を渡し、欄が空になる。断られたら�
 
 test('書きかけは所ごとに残り、閉じて開き直しても戻る', async () => {
     const store = { 'autopilot:workBox': JSON.stringify({ 10: '書きかけ' }) };
-    const p = setup({ store });
+    const p = setup({ store, place: (n) => ({ ok: true, known: true, issue: n === 20 ? 20 : 10, about: n === 11 ? 11 : null, title: '', why: '' }) });
     await p.work.open(11); // 子から開いても、同じ所
     assert.equal(p.el('workbox').value, '書きかけ');
     p.work.close();
     await p.work.open(20);
     assert.equal(p.el('workbox').value, '');
+});
+
+test('開いたあとで親の EPIC の所だと分かったら、書いた言葉も、親の所の書きかけも残る', async () => {
+    const store = { 'autopilot:workBox': JSON.stringify({ 10: '親の書きかけ', 99: '子の書きかけ' }) };
+    const p = setup({ store, place: { ok: true, known: false, issue: 10, about: 99, title: '大きな作業', why: '' } });
+    await p.work.open(99);
+    assert.match(p.el('workbox').value, /親の書きかけ/);
+    assert.match(p.el('workbox').value, /子の書きかけ/);
+    assert.deepEqual(Object.keys(JSON.parse(store['autopilot:workBox'])), ['10']);
 });
 
 test('描き直しても、書く欄は作り直さない', async () => {

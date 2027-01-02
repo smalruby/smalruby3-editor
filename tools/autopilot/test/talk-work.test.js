@@ -27,6 +27,7 @@ const ITEMS = [
     { issue: 30, title: '定期', kind: 'Task', status: 'Backlog' },
     { issue: 40, title: '設計待ち', kind: 'EPIC', status: 'Icebox' },
     { issue: 50, title: '板に親が無い子', kind: 'Issue', parent: { number: 49, title: '' }, status: 'Review' },
+    { issue: 21, title: '小さなタスクのフォローアップ', kind: 'Issue', parent: { number: 20, title: '小さなタスク' }, status: 'Review' },
 ];
 
 test('どこから開いても同じ所になる: EPIC・小さなタスクは自分、子は親の EPIC、定期タスクは断る（H5・D14）', () => {
@@ -35,6 +36,7 @@ test('どこから開いても同じ所になる: EPIC・小さなタスクは�
     assert.deepEqual(at(11), [true, true, 10, 11]);
     assert.deepEqual(at(12), [true, true, 10, 12]);
     assert.deepEqual(at(20), [true, true, 20, null], '済んだもの');
+    assert.deepEqual(at(21), [true, true, 21, null], '親が EPIC でなければ、それも小さなタスク（deskSize と同じ）');
     assert.deepEqual(at(40), [true, true, 40, null], '設計待ち');
     assert.deepEqual(at(50), [true, true, 49, 50]);
     assert.deepEqual(at(30), [false, true, 30, null]);
@@ -147,6 +149,8 @@ test('次の AI に渡す文: アイデアと EPIC の両方が入り、GitHub �
     for (const s of ['アイデアの言葉', 'この数字の出どころを教えて', '資料の 24 ページです。', '題名を短くして', 'そのままでは GitHub に写さ', '決まったことだけ', '認めたことには使わない', '勝手に始めない']) assert.ok(text.includes(s), s);
     for (const s of ['まだ読んでいない', '言い直した', '印の残る言葉']) assert.ok(!text.includes(s), s);
     assert.equal(W.talksForWorker(talks, 99), null);
+    const swapped = W.talksForWorker([{ ...idea, text: '山田さんの画面', marks: [{ words: '山田さん', state: 'reworded', to: '先生' }] }], 10);
+    assert.ok(swapped.includes('先生の画面') && !swapped.includes('山田'), '人間が言い換えた言葉は、もとのまま渡さない');
 });
 
 test('「いまはやらない」の用は、作業机に出る行と同じ', () => {

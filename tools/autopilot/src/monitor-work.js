@@ -12,6 +12,7 @@
 
 /**
  * 番号から、話す所を決める。EPIC と小さなタスクは自分、子はいちばん近い親の EPIC（どこから開いても、同じ 1 つの話になる）。
+ * たどっても EPIC が無いもの（小さなタスクのフォローアップ）は、それも小さなタスク（monitor-desk.js の deskSize と同じ）。
  * @param {object[]} items 板の item（マージしたものの記録を足してよい）
  * @param {number} issue
  * @returns {{ok:boolean, known:boolean, issue:number, about:(number|null), title:string, why:string}}
@@ -29,6 +30,7 @@ function workPlace(items, issue) {
         if (!up) { x = { issue: x.parent.number, title: x.parent.title || '', kind: 'EPIC' }; break; }
         x = up;
     }
+    if (!isEpic(x)) x = it;
     return { ok: true, known: true, issue: x.issue, about: x.issue === issue ? null : issue, title: x.title || '', why: '' };
 }
 
