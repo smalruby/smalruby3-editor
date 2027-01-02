@@ -62,7 +62,7 @@ const makeTeacher = () => ({
     notificationsCenter: {
         unreadCount: 0,
         handleShowAll: jest.fn(),
-        handleOpenLink: jest.fn(),
+        handleGo: jest.fn(),
         handleCloseNotifications: jest.fn(),
     },
     evaluation: { hasUnsavedWork: false, handleRequestLeave: jest.fn(), handleCancelLeave: jest.fn() },

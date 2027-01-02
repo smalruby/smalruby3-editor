@@ -3,13 +3,11 @@
  *
  * classroom API を route interception でスタブするので stg デプロイ不要
  * （dev server 8601 だけが前提）。確認する流れ:
- *   1. share_suggestion 通知 (link.kind='classroom') をクリック → 該当課題の
- *      詳細へジャンプ
- *   2. 詳細に「この課題、みんなの課題に共有しませんか？」バナー
+ *   1. share_suggestion のお知らせの説明を開き、青いボタン → 共有ステップが開く
+ *   2. 課題を開くと、詳細に「この課題、みんなの課題に共有しませんか？」バナー
  *   3. バナーの CTA → ボードへ戻って共有ステップ (share-step) が開く
  *   4. ボード行に「共有おすすめ」マーク
- *   5. 未グループ (レガシー groupId) の課題でも CTA が先頭のアクティブ
- *      クラスのボードへフォールバックして共有ステップが開く
+ *   5. 未グループの課題でも、青いボタンが先頭のアクティブなクラスに共有ステップを開く
  *
  *   node verify-share-suggestion.mjs                     # コンテナ内 (headless)
  *   HEADLESS=false CHANNEL=chrome node verify-share-suggestion.mjs
@@ -62,6 +60,8 @@ const notification = {
 const browser = await chromium.launch({ headless: HEADLESS, channel: CHANNEL });
 const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
 
+// 下で答えない API も本物に送らない（401 でログインの画面へ戻ってしまう）。あとに書いたものが先に効く。
+await page.route((url) => /classroom/.test(url.host), (r) => r.fulfill({ json: {} }));
 await page.route('**/notifications', (r) => r.fulfill({ json: { notifications: [notification], unreadCount: 1 } }));
 await page.route('**/notifications/mark-read', (r) => r.fulfill({ json: { updated: 1 } }));
 await page.route('**/classroom-groups', (r) => r.fulfill({
@@ -91,6 +91,17 @@ await page.waitForTimeout(500);
 const item = page.locator(`[data-testid="classroom-notification-item-${notification.notificationId}"]`);
 check('share_suggestion notice rendered', await item.isVisible().catch(() => false));
 await item.click();
+check('the blue button says the sharing screen', (await page.locator('[data-testid="classroom-notification-go"]').textContent()).includes('共有の画面を開く'));
+await page.locator('[data-testid="classroom-notification-go"]').click();
+await page.waitForTimeout(1500);
+check('the notice opens the share step', await page.locator('[data-testid="classroom-phase-share-step"]').isVisible().catch(() => false));
+// 課題の画面のバナーは、課題を開いて確かめる。
+await page.locator('[data-testid="classroom-board-tab-classwork"]').click();
+// 共有の画面から戻った行は、もう開いていることがある。
+const openC1 = page.locator('[data-testid="classroom-board-open-c1"]');
+await page.waitForTimeout(800);
+if (!(await openC1.isVisible())) await page.locator('[data-testid="classroom-board-row-toggle-c1"]').click();
+await openC1.click();
 await page.waitForTimeout(2500);
 
 // 2. 詳細バナー。
@@ -109,10 +120,10 @@ await page.locator('[data-testid="classroom-breadcrumb-assignments"]').click();
 await page.waitForTimeout(1000);
 check('board row mark', await page.locator('[data-testid="classroom-board-share-suggested-c1"]').isVisible().catch(() => false));
 
-// 5. 未グループ (レガシー) の課題: 通知ジャンプではグループが選ばれず、
-// CTA のフォールバック (#1106 レビュー Must 1 対応) が効くことを確認。
+// 5. 未グループ (レガシー) の課題: お知らせの青いボタンから、先頭のクラスに共有ステップが開く。
 const page2 = await browser.newPage({ viewport: { width: 1280, height: 800 } });
-const legacyClassroom = { ...classroomSummary, groupId: 'g-legacy' };
+const legacyClassroom = { ...classroomSummary, groupId: null };
+await page2.route((url) => /classroom/.test(url.host), (r) => r.fulfill({ json: {} }));
 await page2.route('**/notifications', (r) => r.fulfill({ json: { notifications: [notification], unreadCount: 1 } }));
 await page2.route('**/notifications/mark-read', (r) => r.fulfill({ json: { updated: 1 } }));
 await page2.route('**/classroom-groups', (r) => r.fulfill({
@@ -136,9 +147,7 @@ await page2.waitForTimeout(2000);
 await page2.locator('[data-testid="classroom-notifications-button"]').click();
 await page2.waitForTimeout(500);
 await page2.locator(`[data-testid="classroom-notification-item-${notification.notificationId}"]`).click();
-await page2.waitForTimeout(2500);
-check('ungrouped: banner on detail', await page2.locator('[data-testid="classroom-share-suggestion-banner"]').isVisible().catch(() => false));
-await page2.locator('[data-testid="classroom-share-suggestion-open"]').click();
+await page2.locator('[data-testid="classroom-notification-go"]').click();
 await page2.waitForTimeout(1500);
 check('ungrouped: share step opens via fallback group',
     await page2.locator('[data-testid="classroom-phase-share-step"]').isVisible().catch(() => false));

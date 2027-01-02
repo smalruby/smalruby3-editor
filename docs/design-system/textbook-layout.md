@@ -80,7 +80,7 @@ reducer が React の hooks や UI の部品を読みこまないように、hoo
 | `smalruby:classroomTeacher`（先生のログインの記録） | localStorage | 先生 | ログアウト・復元の失敗で消える | `lib/classroom-teacher-session.js` |
 | `smalruby:classroomTeacherToken` | sessionStorage | 先生 | ログアウト・ログイン切れ・タブを閉じると消える | `lib/classroom-teacher-session.js` |
 | `smalruby:classroomTeacherPanelPosition` | localStorage | 先生 | 残る | `lib/classroom-teacher-storage-keys.js` |
-| `smalruby:classroomNotifications` | localStorage | 先生 | ログアウト・ログイン切れで消える | `lib/classroom-teacher-storage-keys.js` |
+| `smalruby:classroomNotifications` | localStorage | 先生 | ログアウト・ログイン切れで消える | `lib/teacher-notifications-store.js` |
 | `smalruby:sharedAuthorProfile` | localStorage | 先生 | ログアウト・ログイン切れで消える | `lib/shared-author-profile.js` |
 | `smalruby:classroom:standardSchool`（標準課題の学校の種類） | localStorage | 先生 | 残る | `lib/classroom-standard-school-storage.js` |
 | `smalruby:classroomStandardPlans`（割り当ての途中の標準課題） | localStorage | 先生 | 残る | `lib/classroom-standard-plan-storage.js` |

@@ -1,111 +1,319 @@
 /**
- * お知らせセンター (EPIC #1111) のリグレッション確認。
+ * お知らせセンター（ベル）の確かめ (EPIC #1111・#5981)。
  *
- * classroom API を route interception でスタブするので stg デプロイ不要
- * （dev server 8601 だけが前提）。教師モーダル右上の 🔔 + 未読バッジ +
- * 一覧パネル + 開いた時点の mark-read + クリックでパネルが閉じることを
- * 確認する。
+ * 画面の大きさ 3 つ（1300×600・1024×600・667×320）× 言葉 3 つ（日本語・ひらがな・英語）で、見出し・説明・全件のページ・
+ * 行き先が無い理由を開き、収まり（パネルが画面の中・スクロールは一覧か本文だけ・青いボタンと ⋮ がいつも押せる）を測る。
+ * あわせて、先生メニューの「!」・既読の送り直し・書きかけがあるときの確認・ログアウトで端末から消えることを見る。
+ * classroom の API は route interception で答えるので、ログインも stg も要らない。1 つでも外れたら exit 1。
  *
- *   node verify-notification-center.mjs                     # コンテナ内 (headless)
- *   HEADLESS=false CHANNEL=chrome node verify-notification-center.mjs  # ホストで目視
+ *   node tools/playwright-verify/on-preview.mjs --pr <PR> tools/playwright-verify/verify-notification-center.mjs
+ * 最後に layout か flow を付けると、その部分だけを流す（全部で 1 分ほど）。
  */
-import { chromium } from 'playwright';
+import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright';
 
-const HEADLESS = process.env.HEADLESS !== 'false';
-const CHANNEL = process.env.CHANNEL || undefined;
 const BASE = process.env.BASE || 'http://localhost:8601';
+const SHOT_DIR = process.env.SHOT_DIR || resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', 'tmp');
+mkdirSync(SHOT_DIR, { recursive: true });
+const SIZES = [[1300, 600], [1024, 600], [667, 320]];
+const T = 20000;
+const KEY = 'smalruby:classroomNotifications';
+const only = process.argv[2];
+const part = (name) => !only || only === name;
 
-// スクショは repo ルートの tmp/ へ（cwd 非依存）。
-const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
-
-const results = [];
-const check = (name, ok, extra = '') => {
-    results.push({ name, ok });
-    console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${extra ? ` — ${extra}` : ''}`);
+let failed = 0;
+const check = (name, ok, detail = '') => {
+    if (!ok) failed += 1;
+    console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail ? ` — ${detail}` : ''}`);
 };
 
-const notifications = [
-    {
-        notificationId: '2026-07-25T02:00:00.000Z#n2',
-        type: 'admin_message',
-        title: '運営からのお知らせ',
-        body: 'この課題、みんなの課題に共有しませんか？',
-        link: { kind: 'classroom', classroomId: 'cls-1' },
-        readAt: null,
-        createdAt: '2026-07-25T02:00:00.000Z',
-    },
-    {
-        notificationId: '2026-07-24T02:00:00.000Z#n1',
-        type: 'admin_message',
-        title: '既読のお知らせ',
-        body: '以前のお知らせです。',
-        link: null,
-        readAt: '2026-07-24T03:00:00.000Z',
-        createdAt: '2026-07-24T02:00:00.000Z',
-    },
-];
-
-const browser = await chromium.launch({ headless: HEADLESS, channel: CHANNEL });
-const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
-
-let markReadCalled = false;
-await page.route('**/notifications', (route) => {
-    route.fulfill({ json: { notifications, unreadCount: 1 } });
+const iso = (days) => new Date(Date.now() + days * 86400000).toISOString();
+const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+// だれのものか分かるトークン（端末の控えは、先生の ID があるときだけ残る）。
+const TOKEN = `${b64({ alg: 'none' })}.${b64({ sub: 'teacher-1', email: 'teacher@example.com', exp: 4e9 })}.x`;
+const classroom = (classroomId, assignmentName) => ({
+    classroomId, assignmentName, joinCode: `abc${classroomId}`, className: '技術', studentCount: 20,
+    googleClassroomCourseId: null, coTeacherEmails: [], groupId: 'g1', topic: null, hasAssignment: true,
+    status: 'active', role: 'owner', createdAt: iso(-10), sortDate: iso(-2), expiresAt: iso(80), meshGroupLimit: 6,
 });
-await page.route('**/notifications/mark-read', (route) => {
-    markReadCalled = true;
-    route.fulfill({ json: { updated: 1 } });
+const group = { groupId: 'g1', name: '技術', year: 2026, section: '2年1組', status: 'active', schemaVersion: 2, topics: [] };
+const LONG = Array.from({ length: 14 }, (_, i) => `${i + 1} 行目。長いお知らせの本文です。本文だけがスクロールします。`).join('\n');
+
+const makeState = () => ({
+    classrooms: [classroom('c1', '迷路'), classroom('c2', 'チャット')],
+    failMarks: false,
+    marks: [],
+    reads: 0,
+    personal: [
+        {
+            notificationId: 'share', type: 'share_suggestion', title: 'この課題を「みんなの課題」に共有しませんか？',
+            body: '「迷路」は、ほかの先生の授業にも役立ちそうです。よければ「みんなの課題」に共有してください。共有するかどうかは、先生が決めます。',
+            link: { kind: 'classroom', classroomId: 'c1' }, readAt: null, createdAt: iso(-3),
+        },
+        { notificationId: 'gone', type: 'shared_recommended', title: '投稿がおすすめに選ばれました', body: 'みんなの課題の「迷路」が、おすすめに選ばれました。', link: { kind: 'shared-mine', sharedId: 's-gone' }, readAt: null, createdAt: iso(-4) },
+        { notificationId: 'nolink', type: 'admin_message', title: 'リンクの無いお知らせ', body: 'お問い合わせに答えました。', link: null, readAt: iso(-4), createdAt: iso(-5) },
+        ...Array.from({ length: 12 }, (_, i) => ({
+            notificationId: `old${i}`, type: 'admin_message', title: `前のお知らせ ${i + 1}`, body: '前に届いたお知らせです。', link: null,
+            readAt: i < 7 ? null : iso(-9), createdAt: iso(-10 - i),
+        })),
+    ],
+    broadcasts: [
+        { notificationId: 'stop', category: 'important', title: '1月10日（日）22:00〜23:00 メンテナンスで止まります', body: LONG, link: null, startsAt: iso(-1), endsAt: iso(9), readAt: null, dismissedAt: null, createdAt: iso(-1) },
+        { notificationId: 'new', category: 'news', title: '使い方のページができました', body: 'クラス管理のはじめ方を、画面の絵で説明しています。', link: { kind: 'guide', path: '/guide/classroom/' }, startsAt: iso(-2), endsAt: iso(20), readAt: null, dismissedAt: null, createdAt: iso(-2) },
+    ],
 });
-// 教師 API の残りもスタブして、stg なしでダッシュボードを開けるようにする。
-await page.route('**/classroom-groups', (route) => route.fulfill({ json: { groups: [] } }));
-await page.route('**/classroom-groups/migrate', (route) => route.fulfill({ json: { migrated: 0 } }));
-await page.route('**/classrooms?**', (route) => route.fulfill({ json: { classrooms: [] } }));
-await page.route(/\/classrooms$/, (route) => route.fulfill({ json: { classrooms: [] } }));
+let state = makeState();
 
-await page.goto(`${BASE}/?no_beforeunload=1&locale=ja&devlogin=stub-token`, { waitUntil: 'load' });
-await page.waitForTimeout(3000);
+const browser = await chromium.launch({ headless: process.env.HEADLESS !== 'false', args: ['--disable-dev-shm-usage'] });
+const context = await browser.newContext({ locale: 'ja-JP', timezoneId: 'Asia/Tokyo' });
+const page = await context.newPage();
+page.on('pageerror', (e) => check('pageerror', false, e.message));
+await page.route((url) => /classroom/.test(url.host), (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    const id = (path.match(/\/classrooms\/(c\d)/) || [])[1];
+    const json = (value, status = 200) => route.fulfill({ json: value, status });
+    if (/\/mark(-read)?$/.test(path)) {
+        if (request.method() === 'POST') state.marks.push({ path, ...request.postDataJSON() });
+        return state.failMarks ? json({ error: 'x' }, 500) : json({ updated: 1 });
+    }
+    if (/\/notifications$/.test(path)) {
+        if (request.method() === 'GET') state.reads += 1;
+        return json({ notifications: state.personal, unreadCount: 99, broadcasts: state.broadcasts });
+    }
+    if (/\/shared-assignments\/s-gone$/.test(path)) return json({ error: 'not found' }, 404);
+    if (/\/shared-assignments/.test(path)) return json({ items: [] });
+    if (/\/kick-requests/.test(path)) return json({ requests: [] });
+    if (/\/classroom-groups$/.test(path)) return json({ groups: [group] });
+    if (/\/classrooms$/.test(path)) return json({ classrooms: state.classrooms });
+    if (/\/members$/.test(path)) return json({ members: [] });
+    if (/\/submissions$/.test(path)) return json({ submissions: [] });
+    if (/\/assignment$/.test(path)) return json({ assignment: { pages: [{ text: 'はじめの説明' }] } });
+    if (id && /\/c\d$/.test(path)) return json(state.classrooms.find((c) => c.classroomId === id) || {});
+    return json({});
+});
 
-// 設定メニュー → クラス管理 で教師モーダルを開く。
-const settingsMenu = page.locator('[data-testid="settings-menu"]');
-await settingsMenu.waitFor({ state: 'visible', timeout: 15000 });
-await settingsMenu.click();
-await page.waitForTimeout(500);
-const manageItem = page.locator('[data-testid="settings-classroom-management"]');
-await manageItem.waitFor({ state: 'visible', timeout: 5000 });
-await manageItem.click();
-await page.waitForTimeout(2000);
+const tid = (id) => `[data-testid="${id}"]`;
+const has = async (id) => !!(await page.$(tid(id)));
+const wait = (id) => page.waitForSelector(tid(id), { timeout: T });
+const gone = (id) => page.waitForSelector(tid(id), { state: 'detached', timeout: T });
+const click = (id) => page.locator(tid(id)).first().click({ timeout: T });
+const shot = (name) => page.screenshot({ path: resolve(SHOT_DIR, `notification-${name}.png`) });
+const focused = () => page.evaluate(() => document.activeElement?.getAttribute('data-testid') || document.activeElement?.tagName);
+const until = (fn, arg) => page.waitForFunction(fn, arg, { timeout: T });
 
-check('teacher modal opens', await page.locator('[data-testid="classroom-teacher-modal"]').isVisible().catch(() => false));
+/** 箱の大きさと、スクロールの要・不要、真ん中が見えていて押せるか。 */
+const box = (id) => page.evaluate((sel) => {
+    const el = document.querySelector(sel);
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+    return {
+        top: Math.round(r.top), bottom: Math.round(r.bottom), left: Math.round(r.left), right: Math.round(r.right),
+        scroll: el.scrollHeight, client: el.clientHeight, over: el.scrollWidth > el.clientWidth + 1,
+        pressable: !!hit && (el.contains(hit) || hit.contains(el)), h: window.innerHeight, w: window.innerWidth,
+    };
+}, tid(id));
+const inside = (b) => !!b && b.top >= 0 && b.left >= 0 && b.bottom <= b.h && b.right <= b.w;
 
-const bell = page.locator('[data-testid="classroom-notifications-button"]');
-check('bell button rendered', await bell.isVisible().catch(() => false));
+const open = async (locale) => {
+    await page.goto(`${BASE}/?no_beforeunload=1&class_hours=off&locale=${locale}&devlogin=${TOKEN}`, { waitUntil: 'load' });
+    await page.waitForSelector(tid('settings-menu'), { timeout: 60000 });
+    await wait('classroom-teacher-menu-button');
+};
+const openClassManagement = async () => {
+    await click('classroom-teacher-menu-button');
+    await click('classroom-teacher-menu-class-list');
+    await wait('classroom-class-open-g1');
+};
+const closePanel = async () => {
+    if (await has('classroom-notification-detail')) await click('classroom-notification-close');
+    else if (await has('classroom-notifications-panel')) await click('classroom-notifications-button');
+};
+const toClassList = async () => {
+    await closePanel();
+    if (await has('classroom-class-open-g1')) return;
+    await click((await has('classroom-breadcrumb-top')) ? 'classroom-breadcrumb-top' : 'classroom-breadcrumb-class-list');
+    await wait('classroom-class-open-g1');
+};
 
-const badge = page.locator('[data-testid="classroom-notifications-badge"]');
-check('unread badge shows 1', (await badge.textContent().catch(() => '')) === '1');
+const layout = async (locale) => {
+    await page.setViewportSize({ width: 1300, height: 600 });
+    await open(locale);
+    await openClassManagement();
+    for (const [width, height] of SIZES) {
+        const at = `${locale} ${width}x${height}`;
+        await page.setViewportSize({ width, height });
+        check(`${at}: バッジは 9+`, (await page.textContent(tid('classroom-notifications-badge'))) === '9+');
+        await shot(`bell-${locale}-${width}`);
+        await click('classroom-notifications-button');
+        const panel = await box('classroom-notifications-panel');
+        check(`${at}: 一覧が画面の中`, inside(panel) && !panel.over, JSON.stringify(panel));
+        check(`${at}: 5 件`, (await page.locator('[data-testid^="classroom-notification-item-"]').count()) === 5);
+        check(`${at}: 見出し 3 つ`, (await page.locator('[data-testid^="classroom-notifications-section-"]').count()) === 3);
+        await shot(`list-${locale}-${width}`);
+        await click('classroom-notifications-menu-button');
+        const all = await box('classroom-notifications-open-all');
+        check(`${at}: ⋮ のメニューが切れない`, inside(all) && all.pressable, JSON.stringify(all));
+        await shot(`menu-${locale}-${width}`);
+        await page.keyboard.press('Escape');
 
-await bell.click();
-await page.waitForTimeout(800);
-const panel = page.locator('[data-testid="classroom-notifications-panel"]');
-check('panel opens', await panel.isVisible().catch(() => false));
-check('mark-read called on open', markReadCalled);
-check('badge cleared after open', !(await badge.isVisible().catch(() => false)));
+        for (const id of ['stop', 'share', 'gone', 'new']) {
+            await click(`classroom-notification-item-${id}`);
+            const foot = id === 'gone' ? 'classroom-notification-reason' : 'classroom-notification-go';
+            if (id !== 'stop') await wait(foot);
+            const shown = await box('classroom-notifications-panel');
+            const body = await box('classroom-notification-detail-body');
+            const end = id === 'stop' ? shown : await box(foot);
+            check(`${at}: 説明 ${id} が収まり、ボタン（理由）が見える`, inside(shown) && !body.over && inside(end) && end.pressable,
+                `panel.bottom=${shown.bottom}/${shown.h} foot.bottom=${end.bottom} body=${body.scroll}/${body.client}`);
+            if (id === 'stop') check(`${at}: 長い本文は、本文だけがスクロール`, body.scroll > body.client && shown.scroll <= shown.client + 1);
+            await shot(`detail-${id}-${locale}-${width}`);
+            await page.keyboard.press('Escape');
+            await gone('classroom-notification-detail');
+        }
+        await page.mouse.click(20, height - 20);
+        check(`${at}: 外側を押すと閉じる`, !(await has('classroom-notifications-panel')));
 
-const item = page.locator('[data-testid="classroom-notification-item-2026-07-25T02:00:00.000Z#n2"]');
-check('unread item rendered', await item.isVisible().catch(() => false));
-const dots = await page.locator('[data-testid="classroom-notification-unread-dot"]').count();
-check('exactly one unread dot', dots === 1, `dots=${dots}`);
+        await click('classroom-notifications-button');
+        await click('classroom-notifications-menu-button');
+        await click('classroom-notifications-open-all');
+        await wait('classroom-notifications-page');
+        await shot(`page-${locale}-${width}`);
+        await click('classroom-notification-page-item-stop');
+        const back = await box('classroom-notification-back');
+        const body = await box('classroom-notification-detail-body');
+        const pageDetail = await box('classroom-notification-detail');
+        check(`${at}: 全件のページの説明が収まる`, inside(back) && inside(pageDetail), `detail.bottom=${pageDetail.bottom}/${pageDetail.h} body=${body.scroll}/${body.client}`);
+        await shot(`page-detail-${locale}-${width}`);
+        await page.keyboard.press('Escape');
+        await toClassList();
+        // 読んだ分を戻す（次の大きさでも 9+ になるように）。
+        await page.evaluate((key) => localStorage.removeItem(key), KEY);
+        await page.setViewportSize({ width: 1300, height: 600 });
+        await open(locale);
+        await openClassManagement();
+    }
+};
 
-await page.screenshot({ path: resolve(REPO_ROOT, 'tmp', 'notification-center-panel.png') });
+const flow = async () => {
+    await page.setViewportSize({ width: 1300, height: 600 });
+    state = makeState();
+    state.failMarks = true;
+    await open('ja');
+    await wait('classroom-teacher-menu-badge');
+    check('先生メニューを開く前に「!」が出て、取得は 1 回', state.reads === 1, `reads=${state.reads}`);
+    await openClassManagement();
+    check('クラス管理を開いても、1 分以内は取り直さない', state.reads === 1, `reads=${state.reads}`);
 
-// お知らせクリックでパネルが閉じる（リンク先ロードはスタブ環境では失敗して
-// よい — クローズはクライアント側の挙動）。
-await item.click();
-await page.waitForTimeout(800);
-check('panel closes on item click', !(await panel.isVisible().catch(() => false)));
+    // 保存できない既読は端末に残り、読み直しても既読のまま。
+    await click('classroom-notifications-button');
+    await click('classroom-notification-item-share');
+    await wait('classroom-notification-go');
+    check('説明を開くと題へフォーカス', (await focused()) === 'H2');
+    check('使うのは［共有の画面を開く］', (await page.textContent(tid('classroom-notification-go'))) === '共有の画面を開く');
+    await page.waitForTimeout(300);
+    const kept = await page.evaluate((key) => localStorage.getItem(key), KEY);
+    check('保存できなかった既読が、端末に残る（メールアドレスは無い）', JSON.parse(kept).marks.length === 1 && !kept.includes('example.com'));
+    await click('classroom-notification-back');
+    check('戻ると、押した項目へフォーカス', (await focused()) === 'classroom-notification-item-share');
+    state.failMarks = false;
+    state.marks = [];
+    await page.evaluate((key) => localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)), at: null })), KEY);
+    await open('ja');
+    await openClassManagement();
+    await click('classroom-notifications-button');
+    check('読み直しても既読のまま、送り直した',
+        !(await page.$(`${tid('classroom-notification-item-share')} ${tid('classroom-notification-unread-dot')}`)) &&
+        state.marks.some((m) => m.notificationIds.includes('share')));
+
+    // 共有のすすめ → 共有の画面。
+    await click('classroom-notification-item-share');
+    await click('classroom-notification-go');
+    await wait('classroom-phase-share-step');
+    check('共有のすすめ → 共有の画面。パネルは閉じる', !(await has('classroom-notifications-panel')));
+    await shot('share-step');
+    await toClassList();
+
+    // 新しいタブ。
+    await click('classroom-notifications-button');
+    await click('classroom-notification-item-new');
+    const link = page.locator(tid('classroom-notification-go'));
+    check('使い方のページは新しいタブ', (await link.getAttribute('target')) === '_blank' && (await link.getAttribute('href')) === 'https://smalruby.app/guide/classroom/');
+    await closePanel();
+
+    // すべて既読: ベルと「!」の両方。全員へと個別を分けて送る。
+    await click('classroom-notifications-button');
+    await click('classroom-notifications-menu-button');
+    state.marks = [];
+    await click('classroom-notifications-mark-all-read');
+    await gone('classroom-notifications-badge');
+    await page.waitForTimeout(300);
+    check('すべて既読は、id を渡して両方の API へ', state.marks.length === 2 && state.marks.every((m) => m.notificationIds.length > 0),
+        JSON.stringify(state.marks.map((m) => [m.path.split('/').slice(-2).join('/'), m.notificationIds.length])));
+    await click('classroom-notifications-button');
+
+    // 書きかけの説明がある課題から、ほかの課題のお知らせへ。
+    state.personal = [
+        { notificationId: 'to-c2', type: 'admin_message', title: 'チャットについて', body: '課題「チャット」のことです。', link: { kind: 'classroom', classroomId: 'c2' }, readAt: null, createdAt: iso(-1) },
+        { notificationId: 'to-c1', type: 'admin_message', title: '迷路について', body: '課題「迷路」のことです。', link: { kind: 'classroom', classroomId: 'c1' }, readAt: null, createdAt: iso(-2) },
+    ];
+    await page.evaluate((key) => localStorage.removeItem(key), KEY);
+    await open('ja');
+    await openClassManagement();
+    await click('classroom-class-open-g1');
+    await wait('classroom-board');
+    await click('classroom-board-tab-classwork');
+    await click('classroom-board-row-toggle-c1');
+    await click('classroom-board-open-c1');
+    await click('classroom-tab-description');
+    const TEXT = 'textarea[data-testid^="classroom-assignment-page-text"]';
+    await until((s) => document.querySelector(s)?.value === 'はじめの説明', TEXT);
+    await page.locator(TEXT).first().fill('書きかけ');
+    const press = async (id) => {
+        await click('classroom-notifications-button');
+        await click(`classroom-notification-item-${id}`);
+        await click('classroom-notification-go');
+    };
+    await press('to-c1');
+    await gone('classroom-notifications-panel');
+    check('いま開いている課題: 聞かずに閉じ、書きかけが残る', !(await has('classroom-close-row-discard-message')) && (await page.inputValue(TEXT)) === '書きかけ');
+    await press('to-c2');
+    await wait('classroom-close-row-discard-message');
+    check('ほかの課題: 聞く。パネルは閉じる', !(await has('classroom-notifications-panel')));
+    await shot('leave-question');
+    await click('classroom-close-row-discard-cancel');
+    check('［キャンセル］のあと、フォーカスはベル', (await focused()) === 'classroom-notifications-button', await focused());
+    await click('classroom-notifications-button');
+    check('次にベルを押すと、同じ説明から', ((await page.textContent(tid('classroom-notification-detail'))) || '').includes('チャットについて'));
+    await closePanel();
+    await click('classroom-notifications-button');
+    check('ふつうに閉じたあとは、一覧から', !(await has('classroom-notification-detail')));
+    await closePanel();
+    // 開いたあとで無くなった行き先。
+    await click('classroom-notifications-button');
+    await click('classroom-notification-item-to-c2');
+    await wait('classroom-notification-go');
+    state.classrooms = [state.classrooms[0]];
+    await click('classroom-notification-go');
+    await wait('classroom-notification-reason');
+    check('押したときに無くなっていたら、聞かずに理由へ変わる', !(await has('classroom-close-row-discard-message')));
+    await shot('reason-after-press');
+    await closePanel();
+
+    // ログアウト。
+    await click('classroom-avatar-button');
+    await click('classroom-teacher-logout');
+    if (await has('classroom-logout-confirm-ok')) await click('classroom-logout-confirm-ok');
+    await until((key) => localStorage.getItem(key) === null, KEY);
+    check('ログアウトで、端末から消える', true);
+};
+
+if (part('layout')) for (const locale of ['ja', 'ja-Hira', 'en']) await layout(locale);
+if (part('flow')) await flow();
 
 await browser.close();
-const failed = results.filter((r) => !r.ok);
-console.log(`\n${results.length - failed.length}/${results.length} checks passed`);
-process.exit(failed.length ? 1 : 0);
+console.log(failed ? `${failed} 件が外れた` : 'ぜんぶ通った');
+process.exit(failed ? 1 : 0);
