@@ -17,8 +17,8 @@ description: "SP (スマホ) / iPad 対応のレビュー観点・影響範囲�
 
 # SP / iPad Responsive Support
 
-> **設計意図と全画面の説明は [`docs/mobile-ui/ui-ux.md`](../../../docs/mobile-ui/ui-ux.md) を参照。**
-> **Playwright での確認手順と data-testid 一覧は [`docs/mobile-ui/playwright.md`](../../../docs/mobile-ui/playwright.md) に集約。**
+> **設計意図は [`docs/mobile-ui/ui-ux.md`](../../../docs/mobile-ui/ui-ux.md) を参照。スマホの画面の説明と data-testid は、画面ごとに 1 ファイル（`docs/mobile-ui/screens/`）。**
+> **Playwright での確認手順は [`docs/mobile-ui/playwright.md`](../../../docs/mobile-ui/playwright.md) に集約。**
 
 このファイルは SP / iPad 対応に関する **開発・レビュー時のチェックリスト** をまとめたもの。`docs/mobile-ui/` は対外ドキュメント (設計意図 + 操作手順)、本ファイルはコードを書く側のルール。
 
@@ -104,13 +104,13 @@ URL パラメータ `?mobile_gui=1` のような **オプトインフラグは�
 - どの viewport プリセットで動作確認したか (`docs/mobile-ui/playwright.md` §2 のプリセット名で記述)
 - iPad landscape にも影響あるかどうか、ない場合はその根拠。iPad portrait は、操作ができなくなる影響があるときだけ書く（§1 の「iPad は横で使う想定にする」）
 - 上記 §2.2 の設計原則に違反していないか
-- 新しい `data-testid` を追加した場合、`docs/mobile-ui/playwright.md` §3 の表に追記したか
+- 新しい `data-testid` を追加した場合、その画面のファイル（`docs/mobile-ui/screens/`）の表に追記したか
 
 ---
 
 ## 3. Playwright での動作確認
 
-**SP / iPad 関連の動作確認は必ず [`docs/mobile-ui/playwright.md`](../../../docs/mobile-ui/playwright.md) を最初に参照する。** viewport プリセット、data-testid 一覧、共通操作パターン、リグレッションチェックリストはすべてそちらに集約してある。重複を避けるためここでは要点のみ:
+**SP / iPad 関連の動作確認は必ず [`docs/mobile-ui/playwright.md`](../../../docs/mobile-ui/playwright.md) を最初に参照する。** viewport プリセット、共通操作パターン、リグレッションチェックリストはすべてそちらに集約してある。重複を避けるためここでは要点のみ:
 
 - viewport プリセット: iPhone 14 横 (844×390)、iPad landscape (1024×768) を最低限カバー。iPad portrait (768×1024) は、切替・レイアウトの CSS を変えたときに、操作が続けられることだけを見る（見た目の崩れは NG にしない・§1）
 - MobileGui への切替確認: `mobile-side-rail` testid の visibility
@@ -150,8 +150,8 @@ upstream ファイル内のマーカーは `docs/maintenance/smalruby-markers-gu
 
 ## 5. 関連ドキュメント
 
-- [`docs/mobile-ui/ui-ux.md`](../../../docs/mobile-ui/ui-ux.md) — 設計意図 + 全画面の説明 (対外ドキュメント)
-- [`docs/mobile-ui/playwright.md`](../../../docs/mobile-ui/playwright.md) — Playwright での確認手順と data-testid 一覧
+- [`docs/mobile-ui/ui-ux.md`](../../../docs/mobile-ui/ui-ux.md) — 設計意図と、画面ごとのファイル (`screens/`) の表 (対外ドキュメント)
+- [`docs/mobile-ui/playwright.md`](../../../docs/mobile-ui/playwright.md) — Playwright での確認手順
 - `docs/maintenance/smalruby-markers-gui.md` — upstream マーカー一覧
 - `.claude/rules/scratch-gui/e2e-test.md` — data-testid 命名規則 (SP に限らない一般則)
 - `.claude/rules/scratch-gui/development.md` — scratch-gui の基本コマンド

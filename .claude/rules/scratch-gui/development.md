@@ -224,7 +224,7 @@ docker compose run --rm app bash -c "cd packages/scratch-gui && npm run format:c
 
 - 影響範囲とレビュー観点: [`.claude/rules/scratch-gui/mobile-ui.md`](mobile-ui.md)
 - Playwright での確認手順: [`docs/mobile-ui/playwright.md`](../../../docs/mobile-ui/playwright.md)
-- 設計意図と画面説明: [`docs/mobile-ui/ui-ux.md`](../../../docs/mobile-ui/ui-ux.md)
+- 設計意図: [`docs/mobile-ui/ui-ux.md`](../../../docs/mobile-ui/ui-ux.md)・画面ごとの説明と data-testid: `docs/mobile-ui/screens/`
 
 ## Development Notes
 
